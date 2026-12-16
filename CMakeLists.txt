@@ -1,4 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
+include(cmake/CheckWindowsGenerator.cmake)
 project(Voxel LANGUAGES C CXX VERSION 0.1.0)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -8,6 +9,13 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
+endif()
+
+if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+    message(FATAL_ERROR
+        "32-Bit-Compiler erkannt. Die normale Developer PowerShell richtet x86 ein.\n"
+        "Bitte die \"x64 Native Tools-Eingabeaufforderung fuer VS 2026\" verwenden, den Ordner "
+        "${CMAKE_BINARY_DIR} loeschen und neu konfigurieren.")
 endif()
 
 option(VOX_NATIVE_ARCH "Optimize for the CPU of the build machine (AVX2 etc.)" OFF)
@@ -30,7 +38,8 @@ foreach(SRC ${SHADER_SOURCES})
         COMMAND ${CMAKE_COMMAND} -E make_directory ${SHADER_OUTPUT_DIR}
         COMMAND ${GLSLC_EXECUTABLE} --target-env=vulkan1.3 -O -I${PROJECT_SOURCE_DIR}/shaders ${SRC} -o ${OUT}
         DEPENDS ${SRC} ${SHADER_INCLUDES}
-        COMMENT "Compiling shader ${NAME}")
+        COMMENT "Compiling shader ${NAME}"
+        VERBATIM)
     list(APPEND SPIRV_FILES ${OUT})
 endforeach()
 add_custom_target(shaders ALL DEPENDS ${SPIRV_FILES})
