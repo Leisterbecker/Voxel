@@ -56,6 +56,8 @@
       "params": { "colors": ["flower_poppy"], "center": "timber_dark", "bigHeads": 1.0, "stemMin": 0.3, "stemMax": 0.7 } },
     { "id": "daisies", "generator": "flower_clump", "variants": 6, "sink": 0.0,
       "params": { "colors": ["flower_white"], "center": "flower_center", "bigHeads": 1.0, "stemMin": 0.15, "stemMax": 0.35 } },
+    { "id": "wall_ruin", "generator": "wall_ruin", "variants": 8, "sink": 0.0, "replaceSolid": true, "maxSlope": 0.35 },
+    { "id": "ruin_small", "generator": "ruin_small", "variants": 6, "sink": 0.0, "replaceSolid": true, "maxSlope": 0.25 },
     { "id": "rock", "generator": "rock", "variants": 10, "params": { "size": [0.4, 1.0] } },
     { "id": "rock_sandstone", "generator": "rock", "variants": 6,
       "params": { "size": [0.4, 0.9], "stone": "sandstone_orange", "stoneAlt": "sandstone_red", "mossAmount": 0.0 } },

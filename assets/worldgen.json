@@ -15,6 +15,12 @@
     "riverDepth": 2.2,
     "cliffSlope": 1.6
   },
+  "ground": {
+    "//": "Ground features (D26). trailWidth/oldPathWidth: half-width in m (biomes scale it), mudDepth: wallow depth in m.",
+    "trailWidth": 0.45,
+    "oldPathWidth": 1.0,
+    "mudDepth": 0.3
+  },
   "caves": {
     "minDepth": 3.0,
     "maxLevel": 2,
@@ -35,7 +41,11 @@
     "caveTunnelA": { "type": "simplex", "frequency": 0.016, "seed": 11 },
     "caveTunnelB": { "type": "simplex", "frequency": 0.016, "seed": 12 },
     "undergroundA": { "type": "simplex", "frequency": 0.005, "seed": 13 },
-    "undergroundB": { "type": "simplex", "frequency": 0.005, "seed": 14 }
+    "undergroundB": { "type": "simplex", "frequency": 0.005, "seed": 14 },
+    "trails": { "type": "fbm", "frequency": 0.004, "octaves": 2, "seed": 20, "warp": { "amplitude": 25, "frequency": 0.012 } },
+    "oldPaths": { "type": "fbm", "frequency": 0.0015, "octaves": 2, "seed": 21, "warp": { "amplitude": 40, "frequency": 0.005 } },
+    "mud": { "type": "fbm", "frequency": 0.03, "octaves": 2, "seed": 22 },
+    "groundMask": { "type": "fbm", "frequency": 0.0025, "octaves": 2, "seed": 23 }
   },
   "vegetationLayers": [
     { "name": "large", "cellSize": 7.0, "maxRadius": 9.0, "maxLevel": 5 },

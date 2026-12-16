@@ -177,3 +177,14 @@ Pilze sind eine Funktion mit Arten (`kind`), damit Gruppen, Hexenringe und Pilze
 Felsen bekommen Schnittebenen (`facets`, `ModelBuilder::cutPlane`) statt nur runder Blobs.
 `nearWater` an einer Struktur erlaubt sie nur an Flüssen (river > 0,04) oder bis 2,5 m über dem Meeresspiegel –
 die Weide wächst damit nur an Ufern. Wird beim Wassersystem (Paket 3) auf echte Uferabstände umgestellt.
+
+## D26 – Bodenmerkmale als Spaltenflags: Pfade, alte Wege, Schlamm
+Trampelpfade und alte Wege sind Isolinien eigener verzerrter Rauschfelder (`trails`, `oldPaths`), nur wo eine
+großflächige Maske (`groundMask`) sie erlaubt – so entsteht ein Netz mit Enden und Lücken, das auch in Dörfer läuft.
+Die Breite wird über |n| / |∇n| in echte Meter umgerechnet (sonst verbreitern sich Pfade in flachen Rauschbereichen
+zu Flächen). Alte Wege zeigen Pflaster in Flecken (3-m-Raster, einzelne Steine fehlen), dazwischen überwachsen.
+Schlamm: Flecken eines mittelfrequenten Rauschens; der Kern sinkt um bis zu `mudDepth` ab (Suhle) und ist nass.
+Alles wird pro Spalte als Flag (`COL_TRAIL`, `COL_OLDPATH`, `COL_COBBLE`, `COL_MUD`, `COL_WET`, `COL_BARE`) gesetzt und
+steuert Oberflächenmaterial, Gras (Pfadrand spärlich, Mitte kahl) und Platzierungen (keine Bäume auf Wegen).
+Stärke je Biom unter `ground` in `biomes.json`. Die Karte (`--map`) zeigt Pfade, Wege und Schlamm.
+Mauerreste und kleine Ruinen sind Strukturen (`wall_ruin`, `ruin_small`) mit gemeinsamer Trockenmauer-Funktion.

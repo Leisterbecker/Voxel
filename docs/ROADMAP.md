@@ -46,6 +46,8 @@
 - [x] Farne länger, teils eingerollt, junge Farnschnecken; Pilzarten (Fliegenpilz mit Ring und Punkten, Steinpilz,
       Pfifferling, Totentrompete, Hexenring, Krause Glucke an Totholz); Ameisen- und Maulwurfshügel (D25)
 - [x] Felsen kantig (Schnittflächen), auch ohne Moos; Moos ohne Ringmuster (D25)
+- [x] Spuren im Gelände: Trampelpfade, alte Wege mit Pflasterresten, Schlammstellen und Suhlen (Senken),
+      Mauerreste, kleine überwucherte Ruinen (D26)
 - [ ] Schilf/Rohrkolben an Ufern; Efeu an Stämmen
 - [ ] Mehr Biome (Sumpf, Wüste, Vulkan, Pilzwald), Vulkane, Wasserfälle
 - [ ] Größere Bauwerke (Burgen, Brücken), Innenräume, Dorfvarianten nach Biom

@@ -1374,6 +1374,137 @@ VoxelModel treeWillow(Ctx& c) {
     return b.build();
 }
 
+// ---------------------------------------------------------------------------- traces of the past
+// Dry-stone wall segment along +X from `start`: rows of irregular stones, broken top, gaps, moss on top, vines.
+struct WallStyle {
+    MaterialId stones[3];
+    MaterialId moss, vine;
+    float mossAmount = 0.6f, vineChance = 0.15f;
+};
+
+void stoneWall(ModelBuilder& b, Rng& rng, ivec3 start, bool alongX, int len, int maxH, int thick, const WallStyle& ws) {
+    const u64 seed = rng.next();
+    for (int i = 0; i < len; ++i) {
+        // Broken profile: noise top, sometimes collapsed to a stub.
+        const float n = valueNoise3(vec3(i * 0.09f, 0, 0), seed);
+        int h = static_cast<int>(maxH * glm::clamp(0.55f + 0.6f * n, 0.0f, 1.0f));
+        if (valueNoise3(vec3(i * 0.05f, 3, 0), seed) < -0.45f) h = std::min(h, 2);
+        for (int y = -3; y < h; ++y)
+            for (int t = 0; t < thick; ++t) {
+                const ivec3 p = start + (alongX ? ivec3(i, y, t) : ivec3(t, y, i));
+                // Stones: rows of 3, staggered blocks of 4-6 (by hash), mortar-free gaps at the outer faces.
+                const int row = (y + 64) / 3;
+                const int blk = (i + (row % 2) * 3) / 5;
+                const u64 hs = hash3(row, blk, t / 3, seed);
+                if ((t == 0 || t == thick - 1) && (i + (row % 2) * 3) % 5 == 0 && hashToFloat(hashCombine(hs, 1)) < 0.5f)
+                    continue; // joint
+                MaterialId m = ws.stones[hs % 3];
+                b.set(p, m);
+            }
+        // Moss on the top, vines hanging down the sides.
+        for (int t = 0; t < thick; ++t) {
+            const ivec3 top = start + (alongX ? ivec3(i, h - 1, t) : ivec3(t, h - 1, i));
+            if (h > 0 && valueNoise3(vec3(top) * 0.2f, seed + 5) > 0.3f - ws.mossAmount * 0.6f) b.set(top, ws.moss);
+        }
+        if (h > 3 && rng.chance(ws.vineChance))
+            for (int side : {-1, thick}) {
+                const int drop = rng.rangeInt(2, h);
+                for (int k = 0; k < drop; ++k)
+                    b.setIfAir(start + (alongX ? ivec3(i, h - 1 - k, side) : ivec3(side, h - 1 - k, i)), ws.vine);
+            }
+    }
+}
+
+WallStyle wallStyle(Ctx& c) {
+    WallStyle ws;
+    ws.stones[0] = c.mat("stone", "cobblestone");
+    ws.stones[1] = c.mat("stoneAlt", "stone_brick_dark");
+    ws.stones[2] = c.mat("stoneLight", "stone_light");
+    ws.moss = c.mat("moss", "moss");
+    ws.vine = c.mat("vine", "vine");
+    ws.mossAmount = c.num("mossAmount", 0.6f);
+    ws.vineChance = c.num("vineChance", 0.15f);
+    return ws;
+}
+
+void rubble(ModelBuilder& b, Rng& rng, vec3 center, float spread, int count, const WallStyle& ws) {
+    for (int i = 0; i < count; ++i) {
+        const vec3 p = center + vec3(rng.range(-spread, spread), 0.3f, rng.range(-spread, spread));
+        const float r = rng.range(0.8f, 2.2f);
+        b.blob(p, vec3(r * 1.2f, r * 0.7f, r), ws.stones[rng.next() % 3], 0.2f, 0.6f, rng.next(), false);
+    }
+}
+
+// Remnant of a field or boundary wall: one or two (L-shaped) segments, partly collapsed, with rubble.
+VoxelModel wallRuin(Ctx& c) {
+    Rng& rng = c.rng;
+    const WallStyle ws = wallStyle(c);
+    const int len = static_cast<int>(c.lenRange("length", 30.0f, 80.0f));
+    const int maxH = static_cast<int>(c.lenRange("height", 5.0f, 14.0f));
+    const int thick = rng.rangeInt(4, 6);
+    const int ext = len + 10;
+    ModelBuilder b({-ext, -4, -ext}, {ext + 1, maxH + 4, ext + 1}, c.scale);
+    const ivec3 start(-len / 2, 0, -thick / 2);
+    stoneWall(b, rng, start, true, len, maxH, thick, ws);
+    if (rng.chance(0.4f)) {
+        const int len2 = rng.rangeInt(len / 3, len * 2 / 3);
+        stoneWall(b, rng, start + ivec3(len - thick, 0, thick), false, len2, maxH, thick, ws);
+    }
+    rubble(b, rng, vec3(0, 0, thick * 1.5f), len * 0.4f, rng.rangeInt(3, 9), ws);
+    return b.build();
+}
+
+// Small overgrown ruin: rectangular foundation with partly standing walls (one higher with a window gap), a door
+// gap, a broken stone floor with grass in the cracks, rubble, vines and a bush growing inside.
+VoxelModel ruinSmall(Ctx& c) {
+    Rng& rng = c.rng;
+    const WallStyle ws = wallStyle(c);
+    const MaterialId floorM = c.mat("floor", "cobblestone");
+    const MaterialId grassM = c.mat("grass", "grass_blade_dark");
+    const int W = static_cast<int>(c.lenRange("width", 40.0f, 70.0f));
+    const int D = static_cast<int>(c.lenRange("depth", 40.0f, 65.0f));
+    const int H = static_cast<int>(c.lenRange("height", 14.0f, 32.0f));
+    const int t = 5;
+    const int ext = std::max(W, D) / 2 + 14;
+    ModelBuilder b({-ext, -4, -ext}, {ext + 1, H + 6, ext + 1}, c.scale);
+    const ivec3 o(-W / 2, 0, -D / 2);
+    const int high = rng.rangeInt(0, 3); // which wall stays standing
+    const int lens[4] = {W, D, W, D};
+    const ivec3 starts[4] = {o, o + ivec3(W - t, 0, 0), o + ivec3(0, 0, D - t), o};
+    const bool along[4] = {true, false, true, false};
+    for (int i = 0; i < 4; ++i) {
+        const int h = i == high ? H : static_cast<int>(H * rng.range(0.15f, 0.5f));
+        stoneWall(b, rng, starts[i], along[i], lens[i], h, t, ws);
+    }
+    // Door gap in the front wall, window gap in the high wall.
+    const int door = rng.rangeInt(W / 4, W / 2);
+    b.box(o + ivec3(door, 0, -1), o + ivec3(door + 9, H + 2, t + 1), AIR);
+    if (H > 18) {
+        const ivec3 s = starts[high];
+        const int at = lens[high] / 2 - 4;
+        b.box(s + (along[high] ? ivec3(at, H / 2, -1) : ivec3(-1, H / 2, at)),
+              s + (along[high] ? ivec3(at + 7, H / 2 + 8, t + 1) : ivec3(t + 1, H / 2 + 8, at + 7)), AIR);
+    }
+    // Floor: cobbles with gaps, grass growing through.
+    const u64 seed = rng.next();
+    for (int z = o.z + t; z < o.z + D - t; ++z)
+        for (int x = o.x + t; x < o.x + W - t; ++x) {
+            const float n = valueNoise3(vec3(x * 0.15f, 0, z * 0.15f), seed);
+            if (n > 0.1f) continue;
+            if (hashToFloat(hash3(x, 0, z, seed)) < 0.2f) b.set({x, -1, z}, grassM), b.set({x, 0, z}, grassM);
+            else b.set({x, -1, z}, floorM);
+        }
+    rubble(b, rng, vec3(0, 0, 0), std::max(W, D) * 0.6f, rng.rangeInt(6, 14), ws);
+    // A bush that took over a corner.
+    const LeafTones tones = leafTones(c, "bush_leaves", "oak_leaves_dark", "oak_leaves_light");
+    FoliageStyle st;
+    st.puffR = vec2(2.5f, 4.0f);
+    st.puffsPerLobe = 8;
+    const vec3 corner = vec3(o) + vec3(rng.chance(0.5f) ? t + 6 : W - t - 6, 5, rng.chance(0.5f) ? t + 6 : D - t - 6);
+    drawLobe(b, rng, {corner, 7.0f}, vec3(0, 1, 0), 0.5f, tones, st);
+    return b.build();
+}
+
 using GenFn = VoxelModel (*)(Ctx&);
 const std::unordered_map<std::string, GenFn>& registry() {
     static const std::unordered_map<std::string, GenFn> r = {
@@ -1385,6 +1516,7 @@ const std::unordered_map<std::string, GenFn>& registry() {
         {"stump", stump},                  {"twigs", twigs},              {"pebbles", pebbles},
         {"mushrooms", mushrooms},          {"flower_clump", flowerClump}, {"fairy_ring", fairyRing},
         {"anthill", anthill},              {"molehill", molehill},        {"tree_willow", treeWillow},
+        {"wall_ruin", wallRuin},           {"ruin_small", ruinSmall},
     };
     return r;
 }
