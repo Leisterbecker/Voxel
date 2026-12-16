@@ -78,6 +78,16 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     oceanDepthScale_ = t.value("oceanDepthScale", 1.0f);
 
     const auto& c = wg.at("caves");
+    if (c.contains("entrances")) {
+        const auto& en = c["entrances"];
+        entranceCell_ = en.value("cellSize", 160.0) * toVox;
+        entranceChance_ = en.value("chance", 0.5f);
+        entranceDepthMin_ = en.value("depth", nlohmann::json::array({15.0, 35.0}))[0].get<float>() * toVox;
+        entranceDepthMax_ = en.value("depth", nlohmann::json::array({15.0, 35.0}))[1].get<float>() * toVox;
+        const char* names[5] = {"hillside", "sinkhole", "roots", "mine", "seaCave"};
+        if (en.contains("weights"))
+            for (int i = 0; i < 5; ++i) entranceWeights_[i] = en["weights"].value(names[i], 1.0f);
+    }
     caveMinDepth_ = c.value("minDepth", 3.0f) * toVox;
     caveMaxLevel_ = c.value("maxLevel", 2);
     cheeseThreshold_ = c.value("cheeseThreshold", 0.55f);
@@ -127,6 +137,9 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     }
 
     water_ = mats_.id("water");
+    timberMat_ = mats_.id("timber_dark");
+    rimMat_ = mats_.id("stone");
+    mossMat_ = mats_.id("moss");
     {
         const auto hy = wg.value("hydrology", nlohmann::json::object());
         riverbedMat_ = mats_.id(hy.value("riverbedMaterial", std::string("gravel")));
@@ -319,6 +332,8 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         lampStructure_ = structureIndex(v.value("lamp", "lamp_post"));
         pathWidth_ = v.value("pathWidth", 1.3f) * toVox;
     }
+    if (wg.at("caves").contains("entrances"))
+        oldTreeStructure_ = structures_.index(wg["caves"]["entrances"].value("rootTree", std::string("oak_ancient")));
     log::info("World generator ready: {} surface biomes, {} underground biomes, {} POI types", surface_.size(),
               underground_.size(), poiDefs_.size());
 }
@@ -713,6 +728,8 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             col->maxHeight = std::max(col->maxHeight, h);
         }
 
+    entrancesNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + N * step),
+                  static_cast<double>(z0 + N * step), col->entrances);
     collectPlacements(*col, level, x0, z0, static_cast<i64>(N) * step);
     return col;
 }
@@ -764,6 +781,14 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                     continue;
                 }
                 if (onGroundFeature(x, z, c.biome)) continue;
+                bool blocked = false;
+                for (const CaveEntrance* e : col.entrances)
+                    for (size_t ni = 0; ni < std::min<size_t>(2, e->nodes.size()) && !blocked; ++ni) {
+                        const vec4& n = e->nodes[ni];
+                        const double dx = e->origin.x + n.x - x, dz = e->origin.z + n.z - z;
+                        if (std::sqrt(dx * dx + dz * dz) < n.w + 2.0 / voxelSize_ + s.radiusMeters / voxelSize_ * 0.3) blocked = true;
+                    }
+                if (blocked) continue;
                 if (s.nearWater && c.river < 0.04f && c.rawHeight > std::max(seaLevel_, c.water) + 2.5f / voxelSize_) continue;
                 const double probe = 1.2 / voxelSize_;
                 const float hx = compose(sampleRaw(x + probe, z), x + probe, z, false).rawHeight;
@@ -780,6 +805,10 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 col.placements.push_back(p);
             }
     }
+
+    // Old trees over root caves.
+    for (const CaveEntrance* e : col.entrances)
+        if (e->hasTree && level <= 5) col.placements.push_back(e->tree);
 
     // Points of interest (towers, stone circles, ruins).
     for (size_t t = 0; t < poiDefs_.size(); ++t) {
@@ -887,11 +916,14 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
         if (py1 >= yMin && py0 < yMax) placements.push_back(&p);
     }
 
+    bool entranceHere = false;
+    for (const CaveEntrance* e : col->entrances)
+        if (e->hi.y >= yMin && e->lo.y < yMax) entranceHere = true;
     const float top = std::max(col->maxHeight, col->maxWater) + static_cast<float>(8 * step);
     if (yMin >= top && placements.empty()) return {nullptr, AIR};
     const bool deep = yMax < col->minHeight - std::max(30.0f / voxelSize_, static_cast<float>(4 * step));
     const bool caves = level <= caveMaxLevel_ && yMin < col->maxHeight - caveMinDepth_;
-    if (deep && !caves && placements.empty()) return {nullptr, stone_};
+    if (deep && !caves && placements.empty() && !entranceHere) return {nullptr, stone_};
 
     thread_local std::vector<MaterialId> wsStorage(CHUNK_VOLUME);
     thread_local std::vector<u8> ugStorage(CHUNK_VOLUME);
@@ -1175,6 +1207,7 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
     }
 
     for (const Placement* p : placements) stamp(ws, level, originL, *p);
+    if (entranceHere) carveEntrances(ws, *col, level, origin);
 
     // Uniform check (cheap early-out for the common all-air/all-stone case).
     const MaterialId first = ws[0];
@@ -1281,6 +1314,11 @@ std::vector<PointOfInterest> WorldGenerator::pointsOfInterest(dvec3 center, doub
     std::sort(out.begin(), out.end(), [&](const auto& a, const auto& b) {
         return glm::length(a.position - center) < glm::length(b.position - center);
     });
+    {
+        std::vector<const CaveEntrance*> es;
+        entrancesNear(center.x - radius, center.z - radius, center.x + radius, center.z + radius, es);
+        for (const CaveEntrance* e : es) out.push_back({"cave", e->name, e->origin});
+    }
     return out;
 }
 

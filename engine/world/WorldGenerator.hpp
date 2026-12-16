@@ -89,6 +89,23 @@ struct Placement {
     i64vec3 anchor{0};  // level-0 voxel coords
 };
 
+// Cave entrance (D-G1): a tunnel/shaft from the surface down into the cave layer, carved after everything else.
+// Nodes are relative to `origin` (level-0 voxels): xyz + radius (w).
+struct CaveEntrance {
+    enum class Type { Hillside, Sinkhole, Roots, Mine, SeaCave };
+    bool valid = false;
+    Type type = Type::Hillside;
+    dvec3 origin{0.0};
+    std::vector<vec4> nodes;
+    dvec3 lo{0.0}, hi{0.0}; // absolute bounding box (voxels)
+    bool flatFloor = true;   // tunnels get a flat floor; shafts don't
+    bool square = false;     // mine: square profile with timber frames
+    u64 seed = 0;
+    std::string name;
+    bool hasTree = false;
+    Placement tree;          // root cave: the old tree growing over the opening
+};
+
 struct PointOfInterest {
     std::string kind; // "village", structure id, ...
     std::string name;
@@ -183,6 +200,7 @@ private:
         u8 waterKind[CHUNK_SIZE * CHUNK_SIZE];
         float minHeight, maxHeight, maxWater;
         std::vector<Placement> placements;
+        std::vector<const CaveEntrance*> entrances;
     };
     enum ColumnFlags : u8 {
         COL_PATH = 1, COL_RIVERBED = 2,
@@ -218,6 +236,12 @@ private:
     Poi buildPoi(int type, i64 cellX, i64 cellZ) const;
     bool reserved(double x, double z) const;
     int undergroundBiome(float a, float b, float depthMeters, int surfaceBiome) const;
+    // Cave entrances (CaveEntrances.cpp).
+    const CaveEntrance& entrance(i64 cellX, i64 cellZ) const;
+    CaveEntrance buildEntrance(i64 cellX, i64 cellZ) const;
+    void entrancesNear(double x0, double z0, double x1, double z1, std::vector<const CaveEntrance*>& out) const;
+    bool nearEntrance(double x, double z, double margin) const;
+    void carveEntrances(MaterialId* ws, const Column& col, int level, i64vec3 origin) const;
     void stamp(MaterialId* ws, int level, i64vec3 originL, const Placement& p) const;
 
     const MaterialRegistry& mats_;
@@ -267,6 +291,14 @@ private:
     mutable std::mutex settlementMutex_;
     mutable std::unordered_map<u64, std::unique_ptr<Village>> villages_;
     mutable std::unordered_map<u64, std::unique_ptr<Poi>> pois_;
+    mutable std::unordered_map<u64, std::unique_ptr<CaveEntrance>> entrances_;
+    // Cave entrance parameters (voxels unless noted).
+    double entranceCell_ = 0;
+    float entranceChance_ = 0;
+    float entranceDepthMin_ = 0, entranceDepthMax_ = 0;
+    float entranceWeights_[5] = {1, 1, 1, 1, 1};
+    int oldTreeStructure_ = -1;
+    MaterialId timberMat_ = AIR, rimMat_ = AIR, mossMat_ = AIR;
 };
 
 } // namespace vox
