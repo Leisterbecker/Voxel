@@ -1,4 +1,5 @@
-// Procedural structure generators. Units are voxels (default 10 cm).
+// Procedural structure generators. Code draws in design units of 0.1 m (decimeters); ModelBuilder rasterizes at
+// the world's real voxel size. Lengths in structures.json params are meters (converted by Ctx::len*).
 // Each generator gets its own deterministic Rng, so every variant is reproducible.
 #include "world/Structures.hpp"
 
@@ -22,7 +23,17 @@ struct Ctx {
     MaterialId mat(const char* key, const char* fallback) const {
         return mats.id(params.value(key, std::string(fallback)));
     }
+    float scale; // actual voxels per design unit (0.1 m / voxelSize)
+
     float num(const char* key, float fallback) const { return params.value(key, fallback); }
+    // Length parameters: JSON in meters, fallback and result in design units (0.1 m).
+    float lenNum(const char* key, float fallback) const {
+        return params.contains(key) ? params[key].get<float>() * 10.0f : fallback;
+    }
+    float lenRange(const char* key, float lo, float hi) const {
+        if (params.contains(key)) return rng.range(params[key][0].get<float>(), params[key][1].get<float>()) * 10.0f;
+        return rng.range(lo, hi);
+    }
     float rangeParam(const char* key, float lo, float hi) const {
         if (params.contains(key)) return rng.range(params[key][0].get<float>(), params[key][1].get<float>());
         return rng.range(lo, hi);
@@ -166,13 +177,13 @@ VoxelModel treeBroadleaf(Ctx& c) {
     const MaterialId bark = c.mat("bark", "oak_bark");
     const MaterialId leaves = c.mat("leaves", "oak_leaves");
     const MaterialId leavesAlt = c.mat("leavesAlt", "oak_leaves_dark");
-    const float height = c.rangeParam("height", 140, 200);       // total, voxels
-    const float r0 = c.rangeParam("trunkRadius", 5.0f, 7.0f);
-    const float crown = c.rangeParam("crownRadius", 48, 68);      // horizontal crown radius
+    const float height = c.lenRange("height", 140, 200);       // total, design units
+    const float r0 = c.lenRange("trunkRadius", 5.0f, 7.0f);
+    const float crown = c.lenRange("crownRadius", 48, 68);      // horizontal crown radius
     const float baseT = c.rangeParam("crownBase", 0.38f, 0.48f);  // fork height / total height
-    const vec2 puffR(c.num("puffMin", 7.0f), c.num("puffMax", 12.0f));
+    const vec2 puffR(c.lenNum("puffMin", 7.0f), c.lenNum("puffMax", 12.0f));
     const int ext = extentFor(crown * 1.35f);
-    ModelBuilder b({-ext, -12, -ext}, {ext, static_cast<int>(height) + 24, ext});
+    ModelBuilder b({-ext, -12, -ext}, {ext, static_cast<int>(height) + 24, ext}, c.scale);
 
     const auto trunk = trunkPath(rng, height * baseT, c.num("bend", 0.6f), 4);
     drawTrunk(b, trunk, r0, r0 * 0.8f, bark);
@@ -214,12 +225,12 @@ VoxelModel treeBirch(Ctx& c) {
     const MaterialId barkDark = c.mat("barkDark", "birch_bark_dark");
     const MaterialId leaves = c.mat("leaves", "birch_leaves");
     const MaterialId leavesAlt = c.mat("leavesAlt", "birch_leaves_light");
-    const float height = c.rangeParam("height", 130, 180);
-    const float r0 = c.rangeParam("trunkRadius", 2.6f, 3.6f);
-    const float crown = c.rangeParam("crownRadius", 22, 32);
-    const vec2 puffR(c.num("puffMin", 5.0f), c.num("puffMax", 8.0f));
+    const float height = c.lenRange("height", 130, 180);
+    const float r0 = c.lenRange("trunkRadius", 2.6f, 3.6f);
+    const float crown = c.lenRange("crownRadius", 22, 32);
+    const vec2 puffR(c.lenNum("puffMin", 5.0f), c.lenNum("puffMax", 8.0f));
     const int ext = extentFor(crown * 1.4f);
-    ModelBuilder b({-ext, -6, -ext}, {ext, static_cast<int>(height) + 20, ext});
+    ModelBuilder b({-ext, -6, -ext}, {ext, static_cast<int>(height) + 20, ext}, c.scale);
 
     const auto trunk = trunkPath(rng, height * 0.92f, 0.45f, 6);
     drawTrunk(b, trunk, r0, 1.2f, bark);
@@ -255,11 +266,11 @@ VoxelModel treeConifer(Ctx& c) {
     const MaterialId bark = c.mat("bark", "pine_bark");
     const MaterialId needles = c.mat("leaves", "pine_needles");
     const MaterialId needlesAlt = c.mat("leavesAlt", "pine_needles_dark");
-    const float height = c.rangeParam("height", 180, 270);
-    const float r0 = c.rangeParam("trunkRadius", 3.8f, 5.2f);
-    const float maxR = c.rangeParam("crownRadius", 34, 46);
+    const float height = c.lenRange("height", 180, 270);
+    const float r0 = c.lenRange("trunkRadius", 3.8f, 5.2f);
+    const float maxR = c.lenRange("crownRadius", 34, 46);
     const int ext = extentFor(maxR * 1.2f);
-    ModelBuilder b({-ext, -10, -ext}, {ext, static_cast<int>(height) + 24, ext});
+    ModelBuilder b({-ext, -10, -ext}, {ext, static_cast<int>(height) + 24, ext}, c.scale);
 
     const auto trunk = trunkPath(rng, height, 0.25f, 6);
     drawTrunk(b, trunk, r0, 0.9f, bark);
@@ -301,11 +312,11 @@ VoxelModel treeAcacia(Ctx& c) {
     const MaterialId bark = c.mat("bark", "acacia_bark");
     const MaterialId leaves = c.mat("leaves", "acacia_leaves");
     const MaterialId leavesAlt = c.mat("leavesAlt", "acacia_leaves_dark");
-    const float height = c.rangeParam("height", 80, 120);
-    const float r0 = c.rangeParam("trunkRadius", 3.5f, 5.0f);
-    const float reach = c.rangeParam("reach", 35, 55);
+    const float height = c.lenRange("height", 80, 120);
+    const float r0 = c.lenRange("trunkRadius", 3.5f, 5.0f);
+    const float reach = c.lenRange("reach", 35, 55);
     const int ext = extentFor(reach + 40);
-    ModelBuilder b({-ext, -8, -ext}, {ext, static_cast<int>(height) + 50, ext});
+    ModelBuilder b({-ext, -8, -ext}, {ext, static_cast<int>(height) + 50, ext}, c.scale);
 
     const vec3 fork(rng.range(-6, 6), height * rng.range(0.45f, 0.6f), rng.range(-6, 6));
     b.capsule(vec3(0), fork, r0, r0 * 0.7f, bark);
@@ -334,9 +345,9 @@ VoxelModel bush(Ctx& c) {
     const MaterialId leaves = c.mat("leaves", "bush_leaves");
     const MaterialId leavesAlt = c.mat("leavesAlt", "oak_leaves_dark");
     const MaterialId berry = c.mat("berry", "berry_red");
-    const float r = c.rangeParam("radius", 6, 11);
+    const float r = c.lenRange("radius", 6, 11);
     const int ext = static_cast<int>(r * 2.0f) + 8;
-    ModelBuilder b({-ext, -4, -ext}, {ext, ext, ext});
+    ModelBuilder b({-ext, -4, -ext}, {ext, ext, ext}, c.scale);
     // A few puffs sitting on the ground.
     const auto puffs = scatterPuffs(rng, vec3(0, r * 0.55f, 0), vec3(r, r * 0.55f, r), vec2(r * 0.4f, r * 0.6f), 0.7f,
                                     -0.6f, 0.75f, rng.rangeInt(3, 6));
@@ -365,9 +376,9 @@ VoxelModel rock(Ctx& c) {
     const MaterialId stone = c.mat("stone", "stone");
     const MaterialId stoneAlt = c.mat("stoneAlt", "stone_dark");
     const MaterialId moss = c.mat("moss", "moss");
-    const float s = c.rangeParam("size", 5, 12);
+    const float s = c.lenRange("size", 5, 12);
     const int ext = static_cast<int>(s * 2.2f) + 4;
-    ModelBuilder b({-ext, -ext / 2, -ext}, {ext, ext, ext});
+    ModelBuilder b({-ext, -ext / 2, -ext}, {ext, ext, ext}, c.scale);
     const int parts = rng.rangeInt(1, 3);
     for (int i = 0; i < parts; ++i) {
         const vec3 r(s * rng.range(0.8f, 1.3f), s * rng.range(0.5f, 0.85f), s * rng.range(0.8f, 1.3f));
@@ -410,7 +421,7 @@ VoxelModel house(Ctx& c) {
     const int over = 4;                   // roof overhang
     const float slope = rng.range(0.65f, 0.9f);
     const int ridge = top + static_cast<int>((hw + over) * slope) + 3;
-    ModelBuilder b({-hw - over - 2, -26, -hd - over - 2}, {hw + over + 3, ridge + 14, hd + over + 3});
+    ModelBuilder b({-hw - over - 2, -26, -hd - over - 2}, {hw + over + 3, ridge + 14, hd + over + 3}, c.scale);
 
     b.box({-hw - 1, -26, -hd - 1}, {hw + 1, fy - 1, hd + 1}, found);
     b.box({-hw, fy - 1, -hd}, {hw, fy - 1, hd}, floor);
@@ -488,7 +499,7 @@ VoxelModel well(Ctx& c) {
     const MaterialId water = c.mat("water", "water");
     const MaterialId wood = c.mat("wood", "timber_dark");
     const MaterialId roof = c.mat("roof", "roof_tile");
-    ModelBuilder b({-14, -40, -14}, {15, 40, 15});
+    ModelBuilder b({-14, -40, -14}, {15, 40, 15}, c.scale);
     for (int z = -10; z <= 10; ++z)
         for (int x = -10; x <= 10; ++x) {
             const float d = std::sqrt(static_cast<float>(x * x + z * z));
@@ -515,7 +526,7 @@ VoxelModel lampPost(Ctx& c) {
     const MaterialId wood = c.mat("wood", "timber_dark");
     const MaterialId lamp = c.mat("lamp", "lantern_glow");
     const MaterialId iron = c.mat("metal", "iron_dark");
-    ModelBuilder b({-8, -6, -8}, {9, 40, 9});
+    ModelBuilder b({-8, -6, -8}, {9, 40, 9}, c.scale);
     b.box({-1, -6, -1}, {1, 30, 1}, wood);
     b.box({-1, 30, -1}, {6, 31, 1}, wood);
     b.box({3, 24, -2}, {7, 28, 2}, lamp);
@@ -537,7 +548,7 @@ VoxelModel tower(Ctx& c) {
     const int H = rng.rangeInt(130, 190);
     const int wall = 5;
     const int roofH = static_cast<int>(R * rng.range(1.8f, 2.4f));
-    ModelBuilder b({-R - 26, -32, -R - 26}, {R + 27, H + roofH + 12, R + 27});
+    ModelBuilder b({-R - 26, -32, -R - 26}, {R + 27, H + roofH + 12, R + 27}, c.scale);
     const u64 seed = rng.next();
 
     for (int z = -R; z <= R; ++z)
@@ -602,7 +613,7 @@ VoxelModel stoneCircle(Ctx& c) {
     const MaterialId moss = c.mat("moss", "moss");
     const int count = rng.rangeInt(9, 13);
     const float radius = rng.range(55, 75);
-    ModelBuilder b({-90, -14, -90}, {91, 50, 91});
+    ModelBuilder b({-90, -14, -90}, {91, 50, 91}, c.scale);
     const u64 seed = rng.next();
     for (int i = 0; i < count; ++i) {
         if (rng.chance(0.15f)) continue; // fallen / missing stones
@@ -637,7 +648,7 @@ VoxelModel ruins(Ctx& c) {
     const MaterialId brickA = c.mat("brick", "sandstone_brick");
     const MaterialId brickB = c.mat("brickAlt", "sandstone_brick_dark");
     const MaterialId moss = c.mat("overgrowth", "vine");
-    ModelBuilder b({-60, -12, -60}, {61, 60, 61});
+    ModelBuilder b({-60, -12, -60}, {61, 60, 61}, c.scale);
     const u64 seed = rng.next();
     const int walls = rng.rangeInt(3, 6);
     for (int w = 0; w < walls; ++w) {
@@ -680,10 +691,11 @@ const std::unordered_map<std::string, GenFn>& registry() {
 
 } // namespace
 
-VoxelModel generate(const std::string& name, Rng& rng, const MaterialRegistry& mats, const nlohmann::json& params) {
+VoxelModel generate(const std::string& name, Rng& rng, const MaterialRegistry& mats, const nlohmann::json& params,
+                    float voxelSize) {
     auto it = registry().find(name);
     if (it == registry().end()) throw std::runtime_error("Unknown structure generator: " + name);
-    Ctx ctx{rng, mats, params};
+    Ctx ctx{rng, mats, params, 0.1f / voxelSize};
     return it->second(ctx);
 }
 

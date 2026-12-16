@@ -4,6 +4,7 @@
 #include "core/Paths.hpp"
 
 #include <chrono>
+#include <cmath>
 #include <future>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
@@ -17,7 +18,7 @@ namespace {
 
 // Loads the first model of a MagicaVoxel file. MagicaVoxel is Z-up, we are Y-up.
 VoxelModel loadVox(const std::string& file, MaterialRegistry& mats, const std::string& baseMaterial,
-                   const nlohmann::json& paletteMap) {
+                   const nlohmann::json& paletteMap, float scale) {
     const std::vector<char> bytes = paths::readBinary(paths::asset(file));
     const ogt_vox_scene* scene =
         ogt_vox_read_scene(reinterpret_cast<const uint8_t*>(bytes.data()), static_cast<uint32_t>(bytes.size()));
@@ -47,6 +48,19 @@ VoxelModel loadVox(const std::string& file, MaterialRegistry& mats, const std::s
                 dense[x + static_cast<size_t>(z) * size.x + static_cast<size_t>(y) * size.x * size.y] = paletteToMat[idx];
             }
     ogt_vox_destroy_scene(scene);
+    if (std::abs(scale - 1.0f) > 1e-4f) {
+        // Model voxel size differs from the world's: nearest-neighbor resample (sample at voxel centers).
+        const ivec3 ns = glm::max(ivec3(glm::round(vec3(size) * scale)), ivec3(1));
+        std::vector<MaterialId> scaled(static_cast<size_t>(ns.x) * ns.y * ns.z, AIR);
+        for (int z = 0; z < ns.z; ++z)
+            for (int y = 0; y < ns.y; ++y)
+                for (int x = 0; x < ns.x; ++x) {
+                    const ivec3 s = glm::min(ivec3((vec3(x, y, z) + 0.5f) / scale), size - 1);
+                    scaled[x + static_cast<size_t>(y) * ns.x + static_cast<size_t>(z) * ns.x * ns.y] =
+                        dense[s.x + static_cast<size_t>(s.y) * size.x + static_cast<size_t>(s.z) * size.x * size.y];
+                }
+        return VoxelModel(ns, ivec3(ns.x / 2, 0, ns.z / 2), scaled);
+    }
     const ivec3 anchor(size.x / 2, 0, size.z / 2);
     return VoxelModel(size, anchor, dense);
 }
@@ -59,14 +73,15 @@ void StructureLibrary::load(const nlohmann::json& j, MaterialRegistry& materials
     for (const auto& def : j.at("structures")) {
         Structure s;
         s.id = def.at("id").get<std::string>();
-        s.sink = def.value("sink", 2);
+        s.sink = static_cast<int>(std::lround(def.value("sink", 0.2f) / voxelSize));
         s.replaceSolid = def.value("replaceSolid", false);
         const nlohmann::json params = def.value("params", nlohmann::json::object());
 
         std::vector<VoxelModel> bases;
         if (def.contains("vox")) {
             bases.push_back(loadVox(def["vox"].get<std::string>(), materials, def.value("material", "vox_default"),
-                                    def.value("paletteMaterials", nlohmann::json::object())));
+                                    def.value("paletteMaterials", nlohmann::json::object()),
+                                    def.value("voxelSize", 0.1f) / voxelSize));
         } else {
             const std::string gen = def.at("generator").get<std::string>();
             const int variants = def.value("variants", 1);
@@ -76,7 +91,7 @@ void StructureLibrary::load(const nlohmann::json& j, MaterialRegistry& materials
             for (int v = 0; v < variants; ++v)
                 futures.push_back(std::async(std::launch::async, [&, v] {
                     Rng rng(hashCombine(seed, static_cast<u64>(v)));
-                    return generators::generate(gen, rng, materials, params);
+                    return generators::generate(gen, rng, materials, params, voxelSize);
                 }));
             for (auto& f : futures) bases.push_back(f.get());
         }

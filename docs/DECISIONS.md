@@ -130,3 +130,14 @@ Ein Storage-Buffer ist je nach GPU begrenzt (lavapipe 128 MB, viele GPUs 2–4 G
 16 Puffern mit je 2^n Bricks (höchstens 1 GiB); Brick *b* liegt in Puffer `b >> n` an Stelle `b & (2^n−1)`. Der
 Shader wählt den Puffer per `switch`, damit kein „non-uniform descriptor indexing“ nötig ist. So läuft auch die
 Standardwelt (~1,3 GB) auf lavapipe, und Tests in der Cloud bilden die echten Einstellungen ab.
+
+## D22 – Strukturgeneratoren unabhängig von der Voxelgröße (Entwurfseinheit 0,1 m)
+Generatoren zeichnen weiter in festen Entwurfseinheiten von 0,1 m; `ModelBuilder` bekommt den Maßstab
+`0,1 m / voxelSize` und rastert Primitive (Box, Blob, Kapsel) pro echtem Voxel, `set/get` füllen bzw. lesen eine
+ganze Entwurfszelle. Längen in `structures.json` (Höhe, Radien, Büschelgrößen, `sink`) stehen in Metern,
+`.vox`-Modelle haben ein eigenes `voxelSize` (Standard 0,1 m) und werden nächstliegend umgerechnet. Bei 10 cm ist
+das Ergebnis identisch zu vorher; mit `voxelSize` 0,05 stimmen Größen von Bäumen und Häusern, Kronen und Stämme
+werden feiner, Häuser bleiben im 10-cm-Raster. Damit lässt sich der Maßstab ohne Umbau der Generatoren testen.
+Messung (Dorf, Standardgitter): 5 cm braucht 360 MB gebackene Strukturen (10 cm: 67 MB), Backen 7 s statt 1 s, und
+mit höchstens 6 Ebenen halbiert sich die Sichtweite. D12 (10 cm) bleibt bestehen – die *Lay of the Land*-Referenzen
+zeigen ebenfalls etwa 10-cm-Voxel; der Unterschied liegt an den Modellen (viele kleine, klar getrennte Büschel).

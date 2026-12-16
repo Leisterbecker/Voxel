@@ -19,7 +19,8 @@
 ### Optik & Maßstab
 - [x] Voxelgröße mit Referenzbildern abgestimmt: bleibt 10 cm (D12)
 - [x] Modelle nach Referenz: Baumkronen aus Blattbüscheln, größere Bäume, Grasbüschel, gedämpftes Farbrauschen (D16)
-- [ ] Generator-Maße in Metern statt Voxeln (nur nötig, falls die Voxelgröße doch geändert wird)
+- [x] Generator-Maße unabhängig von der Voxelgröße: Entwurfseinheit 0,1 m, JSON in Metern (D22)
+- [ ] Strukturen mit Einzelvoxel-Schleifen (Häuser, Nadelbaum-Etagen, Turm) für feinere Voxel auf Primitive umstellen
 - [x] Temporale Akkumulation des Lichts: weiche Schatten, 1 Abprall indirektes Licht (D13)
 - [x] Augenanpassung (D14), Höhennebel mit Sonnenstreuung
 - [x] Anti-Aliasing: Jitter + TAA auf Farbe (D18)

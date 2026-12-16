@@ -22,7 +22,7 @@ struct StructureVariant {
 struct Structure {
     std::string id;
     std::vector<StructureVariant> variants;
-    int sink = 0;              // voxels the model is lowered into the ground
+    int sink = 0;              // voxels the model is lowered into the ground (JSON: meters)
     bool replaceSolid = false; // buildings overwrite terrain, plants only fill air
     float radiusMeters = 0.0f; // horizontal extent from the anchor (for placement queries)
 };
@@ -41,8 +41,10 @@ private:
 };
 
 namespace generators {
-// Procedural model generators. `params` comes from structures.json.
-VoxelModel generate(const std::string& name, Rng& rng, const MaterialRegistry& mats, const nlohmann::json& params);
+// Procedural model generators. `params` comes from structures.json (lengths in meters); the model is
+// rasterized at `voxelSize`.
+VoxelModel generate(const std::string& name, Rng& rng, const MaterialRegistry& mats, const nlohmann::json& params,
+                    float voxelSize);
 } // namespace generators
 
 } // namespace vox

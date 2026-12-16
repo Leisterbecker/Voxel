@@ -44,19 +44,22 @@ private:
 
 // Dense scratch grid with drawing helpers, used by procedural model generators.
 // Coordinates are relative to the anchor (0,0,0) = placement point on the ground.
+//
+// Generators draw in *design units* of 0.1 m (decimeters), independent of the world's voxel size. The builder
+// rasterizes at the real voxel size: `scale` = actual voxels per design unit (0.1 m / voxelSize). Primitives
+// (box, blob, capsule) are rasterized per actual voxel, so curved shapes get finer with smaller voxels;
+// set/get address whole design cells (a design cell covers scale^3 voxels).
 class ModelBuilder {
 public:
-    ModelBuilder(ivec3 minCorner, ivec3 maxCorner);
+    ModelBuilder(ivec3 minCorner, ivec3 maxCorner, float scale = 1.0f);
 
-    void set(ivec3 p, MaterialId m) {
-        if (inside(p)) data_[index(p)] = m;
-    }
-    void setIfAir(ivec3 p, MaterialId m) {
-        if (inside(p) && data_[index(p)] == AIR) data_[index(p)] = m;
-    }
-    MaterialId get(ivec3 p) const { return inside(p) ? data_[index(p)] : AIR; }
-    bool inside(ivec3 p) const {
-        return p.x >= min_.x && p.y >= min_.y && p.z >= min_.z && p.x < max_.x && p.y < max_.y && p.z < max_.z;
+    float scale() const { return scale_; }
+
+    void set(ivec3 p, MaterialId m) { fillCell(p, m, false); }
+    void setIfAir(ivec3 p, MaterialId m) { fillCell(p, m, true); }
+    MaterialId get(ivec3 p) const {
+        const ivec3 v = ivec3(glm::floor((vec3(p) + 0.5f) * scale_));
+        return insideV(v) ? data_[index(v)] : AIR;
     }
     ivec3 minCorner() const { return min_; }
     ivec3 maxCorner() const { return max_; }
@@ -70,12 +73,26 @@ public:
     VoxelModel build() const; // crops to content, anchor stays at (0,0,0) in builder space
 
 private:
-    size_t index(ivec3 p) const {
-        const ivec3 q = p - min_;
+    void fillCell(ivec3 p, MaterialId m, bool onlyAir);
+    void put(ivec3 v, MaterialId m, bool onlyAir) {
+        if (!insideV(v)) return;
+        MaterialId& d = data_[index(v)];
+        if (!onlyAir || d == AIR) d = m;
+    }
+    bool insideV(ivec3 v) const {
+        return v.x >= vmin_.x && v.y >= vmin_.y && v.z >= vmin_.z && v.x < vmax_.x && v.y < vmax_.y && v.z < vmax_.z;
+    }
+    // Actual voxel range covering design coordinates [lo, hi) (lo inclusive, hi exclusive).
+    ivec3 toVoxLo(vec3 d) const { return ivec3(glm::floor(d * scale_)); }
+    size_t index(ivec3 v) const {
+        const ivec3 q = v - vmin_;
         return static_cast<size_t>(q.x) + static_cast<size_t>(q.y) * dims_.x +
                static_cast<size_t>(q.z) * dims_.x * dims_.y;
     }
-    ivec3 min_, max_, dims_;
+    ivec3 min_, max_;   // design units
+    ivec3 vmin_, vmax_; // actual voxels
+    ivec3 dims_;
+    float scale_;
     std::vector<MaterialId> data_;
 };
 

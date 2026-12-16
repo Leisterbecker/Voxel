@@ -62,31 +62,46 @@ VoxelModel VoxelModel::downsample() const {
     return VoxelModel(ns, anchor_ / 2, dense);
 }
 
-ModelBuilder::ModelBuilder(ivec3 minCorner, ivec3 maxCorner) : min_(minCorner), max_(maxCorner) {
-    dims_ = max_ - min_;
+ModelBuilder::ModelBuilder(ivec3 minCorner, ivec3 maxCorner, float scale)
+    : min_(minCorner), max_(maxCorner), scale_(scale) {
+    vmin_ = ivec3(glm::floor(vec3(min_) * scale_));
+    vmax_ = ivec3(glm::ceil(vec3(max_) * scale_));
+    dims_ = vmax_ - vmin_;
     data_.assign(static_cast<size_t>(dims_.x) * dims_.y * dims_.z, AIR);
 }
 
+// Fills every voxel whose center lies in the design cell p (with scale >= 1 that is a scale^3 block; with
+// scale < 1 only every 1/scale-th cell owns a voxel).
+void ModelBuilder::fillCell(ivec3 p, MaterialId m, bool onlyAir) {
+    if (scale_ == 1.0f) {
+        put(p, m, onlyAir);
+        return;
+    }
+    const ivec3 lo = ivec3(glm::ceil(vec3(p) * scale_ - 0.5f));
+    const ivec3 hi = ivec3(glm::ceil(vec3(p + 1) * scale_ - 0.5f)); // exclusive
+    for (int z = lo.z; z < hi.z; ++z)
+        for (int y = lo.y; y < hi.y; ++y)
+            for (int x = lo.x; x < hi.x; ++x) put({x, y, z}, m, onlyAir);
+}
+
 void ModelBuilder::box(ivec3 a, ivec3 b, MaterialId m, bool onlyAir) {
-    const ivec3 lo = glm::max(glm::min(a, b), min_);
-    const ivec3 hi = glm::min(glm::max(a, b), max_ - 1);
-    for (int z = lo.z; z <= hi.z; ++z)
-        for (int y = lo.y; y <= hi.y; ++y)
-            for (int x = lo.x; x <= hi.x; ++x) {
-                if (onlyAir) setIfAir({x, y, z}, m);
-                else set({x, y, z}, m);
-            }
+    const vec3 lo = vec3(glm::min(a, b)), hi = vec3(glm::max(a, b) + 1); // design range [lo, hi)
+    const ivec3 vlo = glm::max(ivec3(glm::ceil(lo * scale_ - 0.5f)), vmin_);
+    const ivec3 vhi = glm::min(ivec3(glm::ceil(hi * scale_ - 0.5f)), vmax_); // exclusive
+    for (int z = vlo.z; z < vhi.z; ++z)
+        for (int y = vlo.y; y < vhi.y; ++y)
+            for (int x = vlo.x; x < vhi.x; ++x) put({x, y, z}, m, onlyAir);
 }
 
 void ModelBuilder::blob(vec3 c, vec3 r, MaterialId m, float noiseAmp, float noiseFreq, u64 seed,
                         bool onlyAir, float holeChance, MaterialId alt, float altFreq) {
     const vec3 ext = r * (1.0f + noiseAmp);
-    const ivec3 lo = glm::max(ivec3(glm::floor(c - ext)), min_);
-    const ivec3 hi = glm::min(ivec3(glm::ceil(c + ext)), max_ - 1);
+    const ivec3 lo = glm::max(toVoxLo(c - ext), vmin_);
+    const ivec3 hi = glm::min(toVoxLo(c + ext), vmax_ - 1);
     for (int z = lo.z; z <= hi.z; ++z)
         for (int y = lo.y; y <= hi.y; ++y)
             for (int x = lo.x; x <= hi.x; ++x) {
-                const vec3 p = vec3(x, y, z) + 0.5f;
+                const vec3 p = (vec3(x, y, z) + 0.5f) / scale_;
                 const vec3 d = (p - c) / r;
                 float dist = glm::length(d);
                 if (noiseAmp > 0.0f) dist -= noiseAmp * valueNoise3(p * noiseFreq, seed);
@@ -95,34 +110,36 @@ void ModelBuilder::blob(vec3 c, vec3 r, MaterialId m, float noiseAmp, float nois
                 if (holeChance > 0.0f && hashToFloat(h) < holeChance * dist) continue;
                 MaterialId mat = m;
                 if (alt != AIR && valueNoise3(p * altFreq, seed + 7) > 0.15f) mat = alt;
-                if (onlyAir) setIfAir({x, y, z}, mat);
-                else set({x, y, z}, mat);
+                put({x, y, z}, mat, onlyAir);
             }
 }
 
 void ModelBuilder::capsule(vec3 a, vec3 b, float ra, float rb, MaterialId m, bool onlyAir) {
+    // Keep thin twigs connected when voxels are coarser than the design unit.
+    const float minR = 0.5f / scale_;
+    ra = std::max(ra, minR);
+    rb = std::max(rb, minR);
     const float rmax = std::max(ra, rb);
-    const ivec3 lo = glm::max(ivec3(glm::floor(glm::min(a, b) - rmax)), min_);
-    const ivec3 hi = glm::min(ivec3(glm::ceil(glm::max(a, b) + rmax)), max_ - 1);
+    const ivec3 lo = glm::max(toVoxLo(glm::min(a, b) - rmax), vmin_);
+    const ivec3 hi = glm::min(toVoxLo(glm::max(a, b) + rmax), vmax_ - 1);
     const vec3 ab = b - a;
     const float len2 = std::max(glm::dot(ab, ab), 1e-6f);
     for (int z = lo.z; z <= hi.z; ++z)
         for (int y = lo.y; y <= hi.y; ++y)
             for (int x = lo.x; x <= hi.x; ++x) {
-                const vec3 p = vec3(x, y, z) + 0.5f;
+                const vec3 p = (vec3(x, y, z) + 0.5f) / scale_;
                 const float t = glm::clamp(glm::dot(p - a, ab) / len2, 0.0f, 1.0f);
                 const float r = ra + (rb - ra) * t;
                 if (glm::length(p - (a + ab * t)) > r) continue;
-                if (onlyAir) setIfAir({x, y, z}, m);
-                else set({x, y, z}, m);
+                put({x, y, z}, m, onlyAir);
             }
 }
 
 VoxelModel ModelBuilder::build() const {
     ivec3 lo(INT32_MAX), hi(INT32_MIN);
-    for (int z = min_.z; z < max_.z; ++z)
-        for (int y = min_.y; y < max_.y; ++y)
-            for (int x = min_.x; x < max_.x; ++x)
+    for (int z = vmin_.z; z < vmax_.z; ++z)
+        for (int y = vmin_.y; y < vmax_.y; ++y)
+            for (int x = vmin_.x; x < vmax_.x; ++x)
                 if (data_[index({x, y, z})] != AIR) {
                     lo = glm::min(lo, ivec3(x, y, z));
                     hi = glm::max(hi, ivec3(x, y, z));
