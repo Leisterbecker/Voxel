@@ -952,9 +952,9 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                     for (int dx = -1; dx <= 1; ++dx) {
                         const u64 hc = hash2(tcx + dx, tcz + dz, static_cast<u64>(seed_) ^ 0x7AF7);
                         if (hashToFloat(hc) > biome.grassDensity) continue;
-                        const vec2 center(static_cast<float>((tcx + dx) * TUFT_CELL) + hashToFloat(hc >> 8) * TUFT_CELL,
-                                          static_cast<float>((tcz + dz) * TUFT_CELL) + hashToFloat(hc >> 20) * TUFT_CELL);
-                        const float radius = 1.3f + 1.7f * hashToFloat(hc >> 32);
+                        const vec2 center(static_cast<float>((tcx + dx) * TUFT_CELL) + hashToFloat(hashCombine(hc, 8)) * TUFT_CELL,
+                                          static_cast<float>((tcz + dz) * TUFT_CELL) + hashToFloat(hashCombine(hc, 20)) * TUFT_CELL);
+                        const float radius = 1.3f + 1.7f * hashToFloat(hashCombine(hc, 32));
                         const float d = glm::length(vec2(static_cast<float>(w.x) + 0.5f, static_cast<float>(w.z) + 0.5f) - center) / radius;
                         if (d < best) {
                             best = d;
@@ -962,31 +962,40 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                             tuftCenter = center;
                         }
                     }
-                const float patch = 0.82f + 0.18f * valueNoise3(vec3(w.x * 0.03f, 0, w.z * 0.03f), 0x6A5);
+                // Large patches of taller and shorter grass, so meadows are not one even carpet.
+                const float patch = 0.75f + 0.3f * valueNoise3(vec3(w.x * 0.02f, 0, w.z * 0.02f), 0x6A5);
                 int height;
                 if (best <= 1.0f) {
-                    if (hashToFloat(hsh >> 7) > 1.0f - 0.35f * best) continue; // thinner at the rim
-                    const float tuftScale = 0.7f + 0.3f * hashToFloat(tuftHash >> 44);
-                    height = static_cast<int>(std::lround(biome.grassMaxHeight * patch * tuftScale * (1.0f - 0.35f * best) *
-                                                          (0.8f + 0.2f * hashToFloat(hsh >> 30))));
+                    // Single blades with gaps (reference: loose clumps, ground visible between blades).
+                    if (hashToFloat(hashCombine(hsh, 7)) > 0.72f - 0.3f * best) continue;
+                    const float tuftScale = 0.75f + 0.25f * hashToFloat(hashCombine(tuftHash, 44));
+                    const float blade = 0.55f + 0.45f * hashToFloat(hashCombine(hsh, 30)); // ragged top: every blade its own length
+                    height = static_cast<int>(std::lround(biome.grassMaxHeight * patch * tuftScale * (1.0f - 0.25f * best) * blade));
+                    height = std::max(height, 1);
                 } else {
-                    if (r > biome.grassDensity * 0.15f) continue;
-                    height = 1 + static_cast<int>(hashToFloat(hsh >> 7) * 2.0f);
+                    if (r > biome.grassDensity * 0.12f) continue;
+                    height = 1 + static_cast<int>(hashToFloat(hashCombine(hsh, 7)) * 2.0f);
                 }
                 if (level == 1) height = (height + 1) / 2;
                 if (height <= 0) continue;
-                const MaterialId blade = biome.grass[(hsh >> 24) % biome.grass.size()];
-                // Rim blades of taller tufts bend away from the tuft center in their upper part.
+                // A tuft mostly shares one blade color; some blades deviate.
+                const u64 colorHash = best <= 1.0f && hashToFloat(hashCombine(hsh, 40)) < 0.75f ? tuftHash >> 12 : hsh >> 24;
+                const MaterialId blade = biome.grass[colorHash % biome.grass.size()];
+                // Taller blades bend away from the tuft center, the tallest twice (one voxel at ~55 % and ~85 %).
                 ivec2 lean(0);
-                if (level == 0 && best <= 1.0f && best > 0.45f && height >= 4) {
-                    const vec2 away = vec2(static_cast<float>(w.x) + 0.5f, static_cast<float>(w.z) + 0.5f) - tuftCenter;
+                if (level == 0 && height >= 4) {
+                    vec2 away = vec2(static_cast<float>(w.x) + 0.5f, static_cast<float>(w.z) + 0.5f) - tuftCenter;
+                    if (best > 1.0f || glm::dot(away, away) < 0.3f) // lone or central blades lean in a random direction
+                        away = vec2(hashToFloat(hashCombine(hsh, 50)) - 0.5f, hashToFloat(hashCombine(hsh, 56)) - 0.5f);
                     if (std::abs(away.x) > std::abs(away.y)) lean.x = away.x > 0 ? 1 : -1;
                     else lean.y = away.y > 0 ? 1 : -1;
+                    if (hashToFloat(hashCombine(hsh, 3)) < 0.25f) lean = ivec2(0); // some stand straight
                 }
-                const int bendAt = static_cast<int>(std::ceil(height * 0.6f));
+                const int bend1 = static_cast<int>(std::ceil(height * 0.55f));
+                const int bend2 = height >= 7 ? static_cast<int>(std::ceil(height * 0.85f)) : height;
                 for (int k = 0; k < height; ++k) {
                     const int y = firstAir + k;
-                    const ivec2 o = k >= bendAt ? lean : ivec2(0);
+                    const ivec2 o = lean * ((k >= bend1 ? 1 : 0) + (k >= bend2 ? 1 : 0));
                     const int bx = x + o.x, bz = z + o.y;
                     if (bx < 0 || bz < 0 || bx >= N || bz >= N) continue;
                     if (y >= 0 && y < N && ws[voxelIndex(bx, y, bz)] == AIR) ws[voxelIndex(bx, y, bz)] = blade;

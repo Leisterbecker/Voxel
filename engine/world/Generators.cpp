@@ -142,18 +142,78 @@ vec3 nearestOnSkeleton(const std::vector<std::vector<vec3>>& skeleton, vec3 p) {
     return best;
 }
 
-// Twigs from the skeleton to every puff, then the puffs themselves. Each puff picks the main or the alternative
-// leaf color, so neighboring puffs differ slightly in tone.
-void drawPuffs(ModelBuilder& b, Rng& rng, const std::vector<Puff>& puffs, const std::vector<std::vector<vec3>>& skeleton,
-               MaterialId bark, MaterialId leaves, MaterialId leavesAlt, float altChance, float squash) {
-    for (const Puff& p : puffs) {
-        const vec3 from = nearestOnSkeleton(skeleton, p.center);
-        if (glm::length(p.center - from) > p.radius * 0.6f) b.capsule(from, p.center, 1.3f, 0.8f, bark, true);
+// ---- foliage
+// Reference look (Lay of the Land): a crown is a set of distinct *lobes* (leaf clusters 1-2 m across) with deep gaps
+// between them; every lobe is a heap of small round puffs (0.3-0.6 m) with flat-ish, shaded undersides. Lit from
+// above, each puff gets a bright top and a dark bottom, which reads as foliage at 10 cm voxels.
+
+// Three leaf tones; lobes high in the crown lean to the light tone, low ones to the dark tone.
+struct LeafTones {
+    MaterialId dark, main, light;
+    MaterialId pick(Rng& rng, float height01) const {
+        const float r = rng.range(0.0f, 1.0f) + (height01 - 0.5f) * 0.6f;
+        return r < 0.28f ? dark : (r < 0.78f ? main : light);
     }
+    MaterialId darker(MaterialId m) const { return m == light ? main : dark; }
+};
+
+LeafTones leafTones(Ctx& c, const char* main, const char* dark, const char* light) {
+    return {c.mat("leavesAlt", dark), c.mat("leaves", main), c.mat("leavesLight", light)};
+}
+
+struct FoliageStyle {
+    vec2 puffR{4.0f, 6.5f}; // puff radius range (design units)
+    int puffsPerLobe = 14;
+    float squash = 0.8f;    // vertical / horizontal puff radius
+    float flatBottom = -0.45f; // underside cut (normalized puff y)
+    float hole = 0.35f;     // ragged edge: chance of dropping surface voxels
+    float branchR = 1.4f;   // twig radius towards each lobe
+};
+
+// Puffs of one lobe: biased to the upper/outer half so the lobe has a rounded top and a shaded, open underside.
+// `up01` = height of the lobe within the crown (0 bottom, 1 top) for tone selection.
+void drawLobe(ModelBuilder& b, Rng& rng, const Puff& lobe, vec3 outward, float up01, const LeafTones& tones,
+              const FoliageStyle& st) {
+    const MaterialId tone = tones.pick(rng, up01);
+    // Dark core keeps the lobe opaque from below without filling the gaps between puffs.
+    b.blob(lobe.center - vec3(0, lobe.radius * 0.1f, 0), vec3(lobe.radius * 0.65f, lobe.radius * 0.5f, lobe.radius * 0.65f),
+           tones.darker(tone), 0.2f, 0.3f, rng.next(), true);
+    const vec3 bias = glm::normalize(outward * vec3(1, 0, 1) + vec3(0, 0.8f, 0)) * lobe.radius * 0.25f;
+    auto puffs = scatterPuffs(rng, lobe.center + bias, vec3(lobe.radius, lobe.radius * 0.75f, lobe.radius) * 0.85f,
+                              st.puffR, 0.55f, -0.6f, 0.68f, st.puffsPerLobe);
     for (const Puff& p : puffs) {
-        const bool alt = rng.chance(altChance);
-        b.blob(p.center, vec3(p.radius, p.radius * squash, p.radius), alt ? leavesAlt : leaves, 0.22f, 0.22f, rng.next(),
-               true, 0.3f, alt ? leaves : leavesAlt, 0.2f);
+        const MaterialId m = rng.chance(0.8f) ? tone : tones.pick(rng, up01);
+        b.blob(p.center, vec3(p.radius, p.radius * st.squash, p.radius), m, 0.25f, 0.35f, rng.next(), true, st.hole,
+               tones.darker(m), 0.3f, st.flatBottom);
+    }
+}
+
+// Twigs from the skeleton to every lobe (thin, kinked), then the lobes. Twigs are drawn first so leaves never get
+// replaced by wood, and stay hidden inside the lobe cores.
+void drawLobes(ModelBuilder& b, Rng& rng, const std::vector<Puff>& lobes, const std::vector<std::vector<vec3>>& skeleton,
+               vec3 crownCenter, vec3 crownRadii, MaterialId bark, const LeafTones& tones, const FoliageStyle& st) {
+    for (const Puff& l : lobes) {
+        const vec3 from = nearestOnSkeleton(skeleton, l.center);
+        if (glm::length(l.center - from) > l.radius * 0.4f) {
+            const vec3 mid = glm::mix(from, l.center, 0.5f) + vec3(rng.range(-1, 1), rng.range(0, 1.5f), rng.range(-1, 1)) * 2.0f;
+            b.capsule(from, mid, st.branchR, st.branchR * 0.8f, bark, true);
+            b.capsule(mid, l.center, st.branchR * 0.8f, 0.6f, bark, true);
+        }
+    }
+    for (const Puff& l : lobes) {
+        const vec3 rel = (l.center - crownCenter) / crownRadii;
+        const float up01 = glm::clamp(rel.y * 0.5f + 0.5f, 0.0f, 1.0f);
+        drawLobe(b, rng, l, rel, up01, tones, st);
+    }
+}
+
+// Sparse dark leaf mass inside the crown: you never see it directly, but it closes the view through the crown
+// between the outer lobes (as dense real crowns do) and gives the underside depth instead of sky.
+void fillCrownCore(ModelBuilder& b, Rng& rng, vec3 center, vec3 radii, MaterialId dark) {
+    const int n = 6;
+    for (int i = 0; i < n; ++i) {
+        const vec3 p = center + randomInBall(rng) * radii * 0.35f;
+        b.blob(p, radii * vec3(0.38f, 0.3f, 0.38f), dark, 0.3f, 0.15f, rng.next(), true, 0.0f, AIR, 0.0f, -0.6f);
     }
 }
 
@@ -172,16 +232,28 @@ void drawLimb(ModelBuilder& b, const std::vector<vec3>& pts, float r0, float r1,
 
 int extentFor(float radius) { return static_cast<int>(radius) + 16; }
 
+FoliageStyle foliageStyle(Ctx& c, FoliageStyle st) {
+    st.puffR = vec2(c.lenNum("puffMin", st.puffR.x), c.lenNum("puffMax", st.puffR.y));
+    st.puffsPerLobe = static_cast<int>(c.num("puffsPerLobe", static_cast<float>(st.puffsPerLobe)));
+    st.squash = c.num("puffSquash", st.squash);
+    st.flatBottom = c.num("flatBottom", st.flatBottom);
+    return st;
+}
+
+// Broadleaf (oak, beech, maple ...): trunk up to the fork, 3-5 main limbs with a side branch each, lobes spread over
+// the crown envelope (mostly near its surface, the inside stays open).
 VoxelModel treeBroadleaf(Ctx& c) {
     Rng& rng = c.rng;
     const MaterialId bark = c.mat("bark", "oak_bark");
-    const MaterialId leaves = c.mat("leaves", "oak_leaves");
-    const MaterialId leavesAlt = c.mat("leavesAlt", "oak_leaves_dark");
-    const float height = c.lenRange("height", 140, 200);       // total, design units
+    const LeafTones tones = leafTones(c, "oak_leaves", "oak_leaves_dark", "oak_leaves_light");
+    const float height = c.lenRange("height", 150, 210);         // total, design units
     const float r0 = c.lenRange("trunkRadius", 5.0f, 7.0f);
-    const float crown = c.lenRange("crownRadius", 48, 68);      // horizontal crown radius
-    const float baseT = c.rangeParam("crownBase", 0.38f, 0.48f);  // fork height / total height
-    const vec2 puffR(c.lenNum("puffMin", 7.0f), c.lenNum("puffMax", 12.0f));
+    const float crown = c.lenRange("crownRadius", 50, 70);        // horizontal crown radius
+    const float baseT = c.rangeParam("crownBase", 0.42f, 0.52f); // fork height / total height
+    const float tall = c.rangeParam("crownTall", 0.95f, 1.1f);   // vertical crown radius factor
+    const vec2 lobeR(c.lenNum("lobeMin", 12.0f), c.lenNum("lobeMax", 20.0f));
+    const int lobeCount = static_cast<int>(c.num("lobes", 50));
+    const FoliageStyle st = foliageStyle(c, FoliageStyle{});
     const int ext = extentFor(crown * 1.35f);
     ModelBuilder b({-ext, -12, -ext}, {ext, static_cast<int>(height) + 24, ext}, c.scale);
 
@@ -190,32 +262,33 @@ VoxelModel treeBroadleaf(Ctx& c) {
     roots(b, rng, r0, bark);
     const vec3 fork = trunk.back();
     const float crownH = height - fork.y;
-    const vec3 center = fork + vec3(rng.range(-0.08f, 0.08f) * crown, crownH * 0.52f, rng.range(-0.08f, 0.08f) * crown);
-    const vec3 radii(crown * rng.range(0.9f, 1.1f), crownH * 0.55f, crown * rng.range(0.9f, 1.1f));
+    const vec3 center = fork + vec3(rng.range(-0.08f, 0.08f) * crown, crownH * 0.5f, rng.range(-0.08f, 0.08f) * crown);
+    const vec3 radii(crown * rng.range(0.9f, 1.1f), crownH * 0.5f * tall, crown * rng.range(0.9f, 1.1f));
 
-    // Skeleton: a short leader plus 3-5 main limbs that fork once.
     std::vector<std::vector<vec3>> skeleton;
-    const auto leader = limb(rng, fork, center + vec3(0, radii.y * 0.45f, 0), crown * 0.12f);
-    drawLimb(b, leader, r0 * 0.7f, 1.6f, bark);
+    const auto leader = limb(rng, fork, center + vec3(0, radii.y * 0.5f, 0), crown * 0.12f);
+    drawLimb(b, leader, r0 * 0.65f, 1.6f, bark);
     skeleton.push_back(leader);
     const int limbs = rng.rangeInt(3, 5);
     const float az0 = rng.range(0, 2 * PI);
     for (int i = 0; i < limbs; ++i) {
         const float az = az0 + i * 2 * PI / limbs + rng.range(-0.35f, 0.35f);
-        const vec3 dir = dirFromAngles(az, rng.range(0.35f, 0.75f));
-        const vec3 end = center + vec3(dir.x * radii.x, dir.y * radii.y, dir.z * radii.z) * 0.62f;
+        const vec3 dir = dirFromAngles(az, rng.range(0.25f, 0.7f));
+        const vec3 end = center + vec3(dir.x * radii.x, dir.y * radii.y, dir.z * radii.z) * 0.7f;
         const auto main = limb(rng, fork + vec3(0, rng.range(-4.0f, 4.0f), 0), end, crown * 0.15f);
-        drawLimb(b, main, r0 * 0.58f, 1.8f, bark);
+        drawLimb(b, main, r0 * 0.55f, 1.6f, bark);
         skeleton.push_back(main);
-        // One side branch from the middle of the limb.
-        const vec3 side = main[1] + dirFromAngles(az + rng.range(-1.2f, 1.2f), rng.range(0.2f, 0.7f)) * crown * 0.45f;
-        const auto sub = limb(rng, main[1], side, crown * 0.08f);
-        drawLimb(b, sub, r0 * 0.3f, 1.2f, bark);
-        skeleton.push_back(sub);
+        for (int k = 0; k < 2; ++k) {
+            const vec3 side = main[1] + dirFromAngles(az + rng.range(-1.3f, 1.3f), rng.range(0.1f, 0.7f)) * crown * 0.5f;
+            const auto sub = limb(rng, main[1], side, crown * 0.08f);
+            drawLimb(b, sub, r0 * 0.28f, 1.1f, bark);
+            skeleton.push_back(sub);
+        }
     }
-
-    const auto puffs = scatterPuffs(rng, center, radii, puffR, 0.45f, -0.55f, 0.78f, static_cast<int>(c.num("puffs", 110)));
-    drawPuffs(b, rng, puffs, skeleton, bark, leaves, leavesAlt, 0.35f, 0.85f);
+    const vec3 lobeSpace = radii - vec3(lobeR.y * 0.6f);
+    const auto lobes = scatterPuffs(rng, center, lobeSpace, lobeR, 0.35f, -0.6f, 0.8f, lobeCount);
+    fillCrownCore(b, rng, center, radii, tones.dark);
+    drawLobes(b, rng, lobes, skeleton, center, radii, bark, tones, st);
     return b.build();
 }
 
@@ -223,12 +296,17 @@ VoxelModel treeBirch(Ctx& c) {
     Rng& rng = c.rng;
     const MaterialId bark = c.mat("bark", "birch_bark");
     const MaterialId barkDark = c.mat("barkDark", "birch_bark_dark");
-    const MaterialId leaves = c.mat("leaves", "birch_leaves");
-    const MaterialId leavesAlt = c.mat("leavesAlt", "birch_leaves_light");
-    const float height = c.lenRange("height", 130, 180);
+    const LeafTones tones = leafTones(c, "birch_leaves", "birch_leaves_dark", "birch_leaves_light");
+    const float height = c.lenRange("height", 140, 190);
     const float r0 = c.lenRange("trunkRadius", 2.6f, 3.6f);
-    const float crown = c.lenRange("crownRadius", 22, 32);
-    const vec2 puffR(c.lenNum("puffMin", 5.0f), c.lenNum("puffMax", 8.0f));
+    const float crown = c.lenRange("crownRadius", 24, 34);
+    const vec2 lobeR(c.lenNum("lobeMin", 8.0f), c.lenNum("lobeMax", 12.0f));
+    const int lobeCount = static_cast<int>(c.num("lobes", 34));
+    FoliageStyle def;
+    def.puffR = vec2(3.0f, 4.5f);
+    def.puffsPerLobe = 10;
+    def.branchR = 0.9f;
+    const FoliageStyle st = foliageStyle(c, def);
     const int ext = extentFor(crown * 1.4f);
     ModelBuilder b({-ext, -6, -ext}, {ext, static_cast<int>(height) + 20, ext}, c.scale);
 
@@ -242,22 +320,22 @@ VoxelModel treeBirch(Ctx& c) {
             for (int x = -rr; x <= rr; ++x)
                 if (b.get({x, y, z}) == bark && hashToFloat(hash3(x / 2, y, z / 2, seed)) < 0.1f) b.set({x, y, z}, barkDark);
 
-    // Slender crown along the upper 60% of the trunk, with short side branches.
-    const float base = height * rng.range(0.32f, 0.42f);
+    // Slender, airy crown along the upper part of the trunk; lobes hang on short drooping branches.
+    const float base = height * rng.range(0.36f, 0.46f);
     const vec3 center = pathPoint(trunk, (base + height) * 0.5f / height) + vec3(0, 4, 0);
     const vec3 radii(crown, (height - base) * 0.55f, crown);
     std::vector<std::vector<vec3>> skeleton{trunk};
-    const int branches = rng.rangeInt(5, 8);
+    const int branches = rng.rangeInt(6, 9);
     for (int i = 0; i < branches; ++i) {
         const float t = rng.range(base / height, 0.9f);
         const vec3 start = pathPoint(trunk, t);
-        const vec3 end = start + dirFromAngles(rng.range(0, 2 * PI), rng.range(0.3f, 0.8f)) * crown * rng.range(0.5f, 0.85f);
+        const vec3 end = start + dirFromAngles(rng.range(0, 2 * PI), rng.range(0.1f, 0.6f)) * crown * rng.range(0.55f, 0.9f);
         const auto br = limb(rng, start, end, 3.0f);
         drawLimb(b, br, 1.4f, 0.9f, bark);
         skeleton.push_back(br);
     }
-    const auto puffs = scatterPuffs(rng, center, radii, puffR, 0.5f, -0.9f, 0.75f, static_cast<int>(c.num("puffs", 70)));
-    drawPuffs(b, rng, puffs, skeleton, bark, leaves, leavesAlt, 0.4f, 0.9f);
+    const auto lobes = scatterPuffs(rng, center, radii - vec3(lobeR.y * 0.5f), lobeR, 0.45f, -0.9f, 0.8f, lobeCount);
+    drawLobes(b, rng, lobes, skeleton, center, radii, bark, tones, st);
     return b.build();
 }
 
@@ -310,11 +388,16 @@ VoxelModel treeConifer(Ctx& c) {
 VoxelModel treeAcacia(Ctx& c) {
     Rng& rng = c.rng;
     const MaterialId bark = c.mat("bark", "acacia_bark");
-    const MaterialId leaves = c.mat("leaves", "acacia_leaves");
-    const MaterialId leavesAlt = c.mat("leavesAlt", "acacia_leaves_dark");
+    const LeafTones tones = leafTones(c, "acacia_leaves", "acacia_leaves_dark", "acacia_leaves_light");
     const float height = c.lenRange("height", 80, 120);
     const float r0 = c.lenRange("trunkRadius", 3.5f, 5.0f);
     const float reach = c.lenRange("reach", 35, 55);
+    FoliageStyle def;
+    def.puffR = vec2(3.0f, 5.0f);
+    def.puffsPerLobe = 6;
+    def.squash = 0.6f;
+    def.flatBottom = -0.2f; // flat umbrella undersides
+    const FoliageStyle st = foliageStyle(c, def);
     const int ext = extentFor(reach + 40);
     ModelBuilder b({-ext, -8, -ext}, {ext, static_cast<int>(height) + 50, ext}, c.scale);
 
@@ -322,7 +405,8 @@ VoxelModel treeAcacia(Ctx& c) {
     b.capsule(vec3(0), fork, r0, r0 * 0.7f, bark);
     roots(b, rng, r0, bark);
     std::vector<std::vector<vec3>> skeleton;
-    std::vector<Puff> puffs;
+    std::vector<Puff> lobes;
+    vec3 top(0.0f);
     const int arms = rng.rangeInt(2, 4);
     const float az0 = rng.range(0, 2 * PI);
     for (int i = 0; i < arms; ++i) {
@@ -331,39 +415,41 @@ VoxelModel treeAcacia(Ctx& c) {
         const auto arm = limb(rng, fork, end, 5.0f);
         drawLimb(b, arm, r0 * 0.6f, 1.4f, bark);
         skeleton.push_back(arm);
-        // Flat umbrella of puffs on top of each arm.
+        // Flat umbrella of lobes on top of each arm.
         const float r = rng.range(18, 26);
-        auto top = scatterPuffs(rng, end + vec3(0, 3, 0), vec3(r, 3.5f, r), vec2(5.0f, 8.0f), 0.8f, -1.0f, 0.8f, 30);
-        puffs.insert(puffs.end(), top.begin(), top.end());
+        auto t = scatterPuffs(rng, end + vec3(0, 3, 0), vec3(r, 2.5f, r), vec2(7.0f, 10.0f), 0.8f, -1.0f, 0.85f, 7);
+        lobes.insert(lobes.end(), t.begin(), t.end());
+        top += end;
     }
-    drawPuffs(b, rng, puffs, skeleton, bark, leaves, leavesAlt, 0.35f, 0.6f);
+    top /= static_cast<float>(arms);
+    drawLobes(b, rng, lobes, skeleton, top, vec3(reach, 6.0f, reach), bark, tones, st);
     return b.build();
 }
 
 VoxelModel bush(Ctx& c) {
     Rng& rng = c.rng;
-    const MaterialId leaves = c.mat("leaves", "bush_leaves");
-    const MaterialId leavesAlt = c.mat("leavesAlt", "oak_leaves_dark");
+    const LeafTones tones = leafTones(c, "bush_leaves", "oak_leaves_dark", "oak_leaves_light");
     const MaterialId berry = c.mat("berry", "berry_red");
     const float r = c.lenRange("radius", 6, 11);
+    FoliageStyle st;
+    st.puffR = vec2(c.lenNum("puffMin", 2.5f), c.lenNum("puffMax", 4.5f));
+    st.puffsPerLobe = 6;
+    st.flatBottom = -0.6f;
     const int ext = static_cast<int>(r * 2.0f) + 8;
     ModelBuilder b({-ext, -4, -ext}, {ext, ext, ext}, c.scale);
-    // A few puffs sitting on the ground.
-    const auto puffs = scatterPuffs(rng, vec3(0, r * 0.55f, 0), vec3(r, r * 0.55f, r), vec2(r * 0.4f, r * 0.6f), 0.7f,
-                                    -0.6f, 0.75f, rng.rangeInt(3, 6));
-    for (const Puff& p : puffs) {
-        const bool alt = rng.chance(0.35f);
-        b.blob(p.center, vec3(p.radius, p.radius * 0.85f, p.radius), alt ? leavesAlt : leaves, 0.25f, 0.25f, rng.next(),
-               true, 0.25f, alt ? leaves : leavesAlt, 0.2f);
-    }
+    // A few lobes sitting on the ground, each a heap of small puffs.
+    const auto lobes = scatterPuffs(rng, vec3(0, r * 0.5f, 0), vec3(r * 0.8f, r * 0.4f, r * 0.8f),
+                                    vec2(r * 0.45f, r * 0.65f), 0.7f, -0.6f, 0.85f, rng.rangeInt(2, 5));
+    for (const Puff& l : lobes) drawLobe(b, rng, l, l.center / r, 0.4f + 0.4f * l.center.y / r, tones, st);
     const bool berries = rng.chance(c.num("berryChance", 0.35f));
     if (berries) {
+        const MaterialId leafA = tones.main, leafB = tones.dark, leafC = tones.light;
         const u64 seed = rng.next();
         for (int z = -ext; z < ext; ++z)
             for (int y = 0; y < ext; ++y)
                 for (int x = -ext; x < ext; ++x) {
                     const MaterialId m = b.get({x, y, z});
-                    if ((m == leaves || m == leavesAlt) && b.get({x, y + 1, z}) == AIR &&
+                    if ((m == leafA || m == leafB || m == leafC) && b.get({x, y + 1, z}) == AIR &&
                         hashToFloat(hash3(x, y, z, seed)) < 0.06f)
                         b.set({x, y, z}, berry);
                 }

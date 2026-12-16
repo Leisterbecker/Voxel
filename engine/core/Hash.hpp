@@ -25,6 +25,7 @@ constexpr u64 hash3(i64 x, i64 y, i64 z, u64 seed) {
 constexpr u64 hash2(i64 x, i64 z, u64 seed) { return hash3(x, 0x5bd1e995, z, seed); }
 
 // Uniform float in [0, 1) from a hash.
+// Uses the top 24 bits. To get several values from one hash use hashCombine(h, k), never h >> k.
 constexpr float hashToFloat(u64 h) { return static_cast<float>(h >> 40) * (1.0f / 16777216.0f); }
 
 // Small deterministic random stream (PCG-ish) for procedural model generation.

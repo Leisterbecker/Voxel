@@ -36,6 +36,9 @@
 - [ ] Grasfarbe jenseits von Ebene 1 angleichen
 
 ### Welt & Inhalte
+- [x] Kronen nach Referenz: Laubballen aus kleinen Büscheln, drei Blatttöne, neue Arten Buche, Ahorn, alte Eiche (D23)
+- [x] Gras aus einzelnen Halmen mit Lücken, unterschiedlich lang, geneigt (D23)
+- [ ] Nadelbäume und Büsche weiter verfeinern, Totholz, Baumstümpfe, Farne, Pilze am Waldboden
 - [ ] Mehr Biome (Sumpf, Wüste, Vulkan, Pilzwald), Vulkane, Wasserfälle
 - [ ] Größere Bauwerke (Burgen, Brücken), Innenräume, Dorfvarianten nach Biom
 - [ ] Erzadern, Untergrundseen, unterirdische Flüsse

@@ -67,7 +67,8 @@ public:
     void box(ivec3 a, ivec3 b, MaterialId m, bool onlyAir = false); // inclusive corners
     // Organic blob: ellipsoid whose surface is displaced by value noise.
     void blob(vec3 center, vec3 radius, MaterialId m, float noiseAmp, float noiseFreq, u64 seed,
-              bool onlyAir = true, float holeChance = 0.0f, MaterialId alt = AIR, float altFreq = 0.0f);
+              bool onlyAir = true, float holeChance = 0.0f, MaterialId alt = AIR, float altFreq = 0.0f,
+              float cutBelow = -2.0f); // cutBelow: drop voxels with normalized (y - c.y) / r.y below this
     void capsule(vec3 a, vec3 b, float ra, float rb, MaterialId m, bool onlyAir = false);
 
     VoxelModel build() const; // crops to content, anchor stays at (0,0,0) in builder space
