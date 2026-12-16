@@ -258,8 +258,9 @@ voxelgame --compare vorher nachher --out vergleich
 ```
 
 `vergleich/` enthält je Bild eine Gegenüberstellung *vorher | nachher | Differenz* und `compare.json`;
-Benchmarks werden mit Abweichung in Prozent ausgegeben. In Szenen ist die Wolkenanimation fest, zwei Läufe
-mit gleichem Stand sind daher bitgleich (ohne GPU: zusätzlich `--settings scenes/headless.json`).
+Benchmarks werden mit Abweichung in Prozent ausgegeben. In Szenen ist die Wolkenanimation fest und `waitload` wartet die
+Lichtakkumulation ab; zwei Läufe mit gleichem Stand unterscheiden sich daher nur in < 1 % der Pixel (Restrauschen
+der temporalen Beleuchtung), was `--compare` nicht als Unterschied wertet (ohne GPU: `--settings scenes/headless.json`).
 Für Generator-Experimente reicht ein Lauf mit
 `--exec "set worldgen.caves.cheeseThreshold 0.45"` bzw. `patches` in der Szene.
 

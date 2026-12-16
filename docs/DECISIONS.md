@@ -318,7 +318,7 @@ auf eine Asset-Datei (`set worldgen.caves.cheeseThreshold 0.45` = JSON-Pointer `
 in `worldgen.json`), angewendet nach dem Laden der Dateien und bei jedem Reload erneut. Patches werden bewusst
 nicht gespeichert; `patches` gibt sie als JSON aus, damit man sie in die Datei übernehmen kann.
 
-## D14 – Szenen als Konsolenskripte, gemeinsame Orte im Repo
+## D-T3 – Szenen als Konsolenskripte, gemeinsame Orte im Repo
 Reproduzierbare Läufe bauen auf der Konsole auf: Befehle laufen aus einer Warteschlange und können warten
 (`wait`, `waitload`, `screenshot`, `path play`). Eine Szenendatei (`--scene`) wird nur in ein solches Skript
 übersetzt (Kamera setzen, Standardwerte zurücksetzen, Befehle, `waitload`, Screenshot) – es gibt also genau
@@ -329,15 +329,17 @@ keine fehlenden Kartenkacheln, mehrere Frames in Folge. Bookmarks und Kamerapfad
 mit konstanter Geschwindigkeit; Benchmarks starten erst, wenn der Startpunkt geladen ist, und speichern
 Kontext (Gerät, Auflösung, Einstellungen, Patches) mit, damit Vergleiche nachvollziehbar bleiben.
 
-## D15 – Reproduzierbare Bilder: feste Animationszeit, Uploads nach Verdrängung wiederholen
-Damit Vergleiche nur echte Änderungen zeigen, müssen zwei Läufe bitgleiche Bilder liefern. Zwei Quellen von
-Zufall wurden entfernt: (1) Die Shader-Zeit (Wolken) ist in Skripten, Szenen und `--screenshot` fest
-(`render.animTime`). (2) Bei einem Kamerasprung hält jede LOD-Ebene alten und neuen Bereich gleichzeitig;
-war der Brick-Speicher dabei voll, blieben Chunks ohne GPU-Speicher und fehlten dauerhaft – welche, hing von der
-Ladereihenfolge ab. `World::commit` verdrängt jetzt zuerst den alten Bereich und wiederholt danach
-gescheiterte Uploads auf allen Ebenen (`retryUploads`); `stats`/`waitload` kennen fehlende GPU-Chunks.
+## D-T4 – Reproduzierbare Bilder für Vorher-Nachher-Vergleiche
+Damit Vergleiche nur echte Änderungen zeigen, sollen zwei Läufe gleiche Bilder liefern. Die Shader-Zeit (Wolken) ist
+in Skripten, Szenen und `--screenshot` fest (`render.animTime`). `waitload` wartet wie `--screenshot`, bis die Welt
+geladen ist (alle Ebenen auf dem Zielbereich, keine Jobs/Uploads, keine fehlenden Kartenkacheln, keine Chunks ohne
+GPU-Speicher außer bei vollem Budget) und danach `renderer.screenshotAccumulateFrames` Frames, damit die
+temporale Beleuchtung (D13, D18) eingeschwungen ist. Durch deren stochastische Strahlen bleiben zwischen zwei
+gleichen Läufen kleine Restunterschiede (< 1 % der Pixel, PSNR > 40 dB, vor allem in dunklen Höhlen); `--compare`
+wertet erst mehr als 1 % geänderte Pixel als Unterschied. Fehlende Chunks nach Kamerasprüngen behandelt die
+Welt selbst (D15, D20); ein früherer eigener Wiederholungsmechanismus wurde dafür beim Rebase verworfen.
 
-## D16 – Eigener Profiler zuerst, Tracy optional
+## D-T5 – Eigener Profiler zuerst, Tracy optional
 Ein eingebauter Profiler (`engine/core/Profiler`) läuft immer mit: `VOX_PROFILE_SCOPE` misst Bereiche (zwei
 Zeitstempel; Summen je Frame nur auf dem Hauptthread), GPU-Durchgänge kommen aus den Timestamp-Queries des Renderers (D-R1), Zähler und
 Job-Kategorien (`JobSystem::submit(…, "Chunk L2")`) liefern Warteschlange, Durchsatz und Laufzeiten. So sind die

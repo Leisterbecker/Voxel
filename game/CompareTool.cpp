@@ -165,7 +165,8 @@ int compareRuns(const LaunchOptions& options) {
             ++differing;
             return;
         }
-        const bool differs = r["changedPercent"].get<double>() > 0.5;
+        // Temporal lighting leaves a little noise between identical runs (< 1 % of the pixels, mostly dark caves).
+        const bool differs = r["changedPercent"].get<double>() > 1.0;
         differing += differs;
         log::info("{:28} mittl. Abw. {:6.2f}  geaendert {:6.2f}%  max {:3}  PSNR {:6.2f} dB  {}", name, r["meanAbsDiff"].get<double>(),
                   r["changedPercent"].get<double>(), r["maxDiff"].get<int>(), r["psnr"].get<double>(),
