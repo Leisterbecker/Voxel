@@ -65,6 +65,7 @@ int writeWorldMap(const LaunchOptions& options) {
     std::vector<float> height((size + 1) * (size + 1));
     std::vector<int> biome((size + 1) * (size + 1));
     std::vector<u8> village((size + 1) * (size + 1));
+    std::vector<u8> ground((size + 1) * (size + 1));
     const int bands = 16;
     std::vector<std::future<void>> tasks;
     for (int band = 0; band < bands; ++band)
@@ -78,6 +79,7 @@ int writeWorldMap(const LaunchOptions& options) {
                     height[i] = s.height;
                     biome[i] = s.biome;
                     village[i] = s.inVillage;
+                    ground[i] = s.ground;
                 }
         }));
     for (auto& t : tasks) t.get();
@@ -93,6 +95,12 @@ int writeWorldMap(const LaunchOptions& options) {
             const vec3 n = glm::normalize(vec3(-dx, static_cast<float>(metersPerPixel), -dz));
             vec3 c = biomeColor(gen.biomeName(biome[i]));
             if (village[i]) c = glm::mix(c, vec3(0.75f, 0.6f, 0.4f), 0.5f);
+            // Ground features: footpaths, old paths (cobbles), mud and wallows.
+            if (ground[i] & 128) c = vec3(0.22f, 0.16f, 0.10f);
+            else if (ground[i] & 64) c = glm::mix(c, vec3(0.30f, 0.22f, 0.14f), 0.7f);
+            else if (ground[i] & 32) c = vec3(0.55f, 0.53f, 0.50f);
+            else if (ground[i] & 16) c = glm::mix(c, vec3(0.62f, 0.52f, 0.38f), 0.6f);
+            else if (ground[i] & 4) c = glm::mix(c, vec3(0.55f, 0.42f, 0.28f), 0.7f);
             c *= 0.45f + 0.75f * std::max(0.0f, glm::dot(n, light));
             if (h < sea) {
                 const float depth = static_cast<float>((sea - h) * voxelSize);

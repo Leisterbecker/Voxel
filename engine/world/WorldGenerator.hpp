@@ -39,6 +39,9 @@ struct SurfaceBiome {
     float strataThickness = 2.0f; // meters
     float grassDensity = 0.0f;
     int grassMaxHeight = 4; // voxels
+    // Ground features (D26): footpath and old-path networks (multipliers on the path width, 0 = none), mud share.
+    float trails = 0.0f, oldPaths = 0.0f, mud = 0.0f;
+    MaterialId trailMat = AIR, oldPathMat = AIR, cobbleMat = AIR, mudMat = AIR, mudWetMat = AIR;
     float grassTallShare = 0.0f; // rough share of the area covered by tall-grass patches
     int grassTallHeight = 0;     // voxels, tallest blade inside such a patch
     MaterialId grassSeed = AIR;  // optional seed-head tip on tall blades
@@ -103,6 +106,7 @@ public:
         float height = 0;     // level-0 voxels
         int biome = 0;
         bool inVillage = false;
+        u8 ground = 0;        // ColumnFlags of ground features (trails, old paths, mud)
     };
     SurfaceInfo surfaceAt(double x, double z) const;
     const std::string& biomeName(int index) const { return surface_[index].name; }
@@ -169,7 +173,24 @@ private:
         float minHeight, maxHeight;
         std::vector<Placement> placements;
     };
-    enum ColumnFlags : u8 { COL_PATH = 1, COL_RIVERBED = 2 };
+    enum ColumnFlags : u8 {
+        COL_PATH = 1, COL_RIVERBED = 2,
+        COL_TRAIL = 4,    // footpath: worn earth, sparse grass at the edge
+        COL_BARE = 8,     // no grass at all (path center, cobbles, wet mud)
+        COL_OLDPATH = 16, // overgrown old path (earth, partly grass)
+        COL_COBBLE = 32,  // cobblestone remnant of an old path
+        COL_MUD = 64,     // muddy ground / boar wallow (lowered)
+        COL_WET = 128,    // wet mud in the middle of a wallow
+    };
+    struct Ground {
+        u8 flags = 0;
+        float lower = 0.0f; // voxels the ground sinks (wallows)
+    };
+    // trailDist/oldPathDist: approximate distance (voxels) to the path's center line (|noise| / |gradient|).
+    Ground groundAt(const SurfaceBiome& b, float trailDist, float oldPathDist, float mud, float mask, double x, double z,
+                    float slope) const;
+    float isoDistance(const NoiseField& n, double x, double z) const;
+    bool onGroundFeature(double x, double z, int biome) const; // for placements
 
     Raw sampleRaw(double x, double z) const;
     Composed compose(const Raw& r, double x, double z, bool applySettlements) const;
@@ -203,6 +224,8 @@ private:
 
     NoiseField nCont_, nHills_, nMountMask_, nMount_, nRiver_, nTemp_, nHumid_, nDetail_, nStrata_;
     NoiseField nCheese_, nTunnelA_, nTunnelB_, nUgA_, nUgB_;
+    NoiseField nTrail_, nOldPath_, nMud_, nGroundMask_;
+    float trailWidth_ = 0, oldPathWidth_ = 0, mudDepth_ = 0; // voxels
 
     std::vector<SurfaceBiome> surface_;
     std::vector<int> biomeOrder_; // by priority

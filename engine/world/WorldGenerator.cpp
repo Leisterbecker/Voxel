@@ -98,6 +98,16 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     nTunnelB_ = noise("caveTunnelB");
     nUgA_ = noise("undergroundA");
     nUgB_ = noise("undergroundB");
+    nTrail_ = noise("trails");
+    nOldPath_ = noise("oldPaths");
+    nMud_ = noise("mud");
+    nGroundMask_ = noise("groundMask");
+    if (wg.contains("ground")) {
+        const auto& g = wg["ground"];
+        trailWidth_ = g.value("trailWidth", 0.5f) * toVox;
+        oldPathWidth_ = g.value("oldPathWidth", 1.0f) * toVox;
+        mudDepth_ = g.value("mudDepth", 0.25f) * toVox;
+    }
 
     water_ = mats_.id("water");
     stone_ = mats_.id("stone");
@@ -143,6 +153,17 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         s.cliff = mats_.id(b.value("cliff", "stone"));
         s.path = mats_.id(b.value("path", "path"));
         s.subsurfaceDepth = b.value("subsurfaceDepth", 0.8f) * toVox;
+        if (b.contains("ground")) {
+            const auto& g = b["ground"];
+            s.trails = g.value("trails", 0.0f);
+            s.oldPaths = g.value("oldPaths", 0.0f);
+            s.mud = g.value("mud", 0.0f);
+            s.trailMat = mats_.id(g.value("trailMaterial", "trail"));
+            s.oldPathMat = mats_.id(g.value("oldPathMaterial", "path_old"));
+            s.cobbleMat = mats_.id(g.value("cobbleMaterial", "cobblestone"));
+            s.mudMat = mats_.id(g.value("mudMaterial", "mud"));
+            s.mudWetMat = mats_.id(g.value("mudWetMaterial", "mud_wet"));
+        }
         s.strata = matList(b, "strata");
         if (s.strata.empty()) s.strata.push_back(stone_);
         s.strataThickness = b.value("strataThickness", 2.0f) * toVox;
@@ -529,6 +550,10 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
                                    &nTemp_, &nHumid_, &nDetail_, &nStrata_};
     for (int i = 0; i < 9; ++i) fields[i]->grid2D(raw[i].data(), bx, bz, NP, NP, step);
 
+    std::array<std::array<float, NP * NP>, 4> groundN;
+    const NoiseField* gfields[4] = {&nTrail_, &nOldPath_, &nMud_, &nGroundMask_};
+    for (int i = 0; i < 4; ++i) gfields[i]->grid2D(groundN[i].data(), bx, bz, NP, NP, step);
+
     std::array<float, NP * NP> heights;
     std::array<int, NP * NP> biomes;
     std::array<float, NP * NP> rivers;
@@ -577,6 +602,16 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             col->slope[o] = std::sqrt(dx * dx + dz * dz) / static_cast<float>(step);
             u8 flags = 0;
             if (rivers[k] > 0.45f && h < seaLevel_ + 0.5f / voxelSize_) flags |= COL_RIVERBED;
+            if (!(flags & COL_RIVERBED) && h > seaLevel_ + 0.4f / voxelSize_ && rivers[k] < 0.2f) {
+                auto iso = [&](const std::array<float, NP * NP>& n) {
+                    const float gx = (n[k + 1] - n[k - 1]) / (2.0f * step), gz = (n[k + NP] - n[k - NP]) / (2.0f * step);
+                    return std::abs(n[k]) / std::max(std::sqrt(gx * gx + gz * gz), 1e-6f);
+                };
+                const Ground g = groundAt(surface_[biomes[k]], iso(groundN[0]), iso(groundN[1]), groundN[2][k], groundN[3][k],
+                                          static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step), col->slope[o]);
+                flags |= g.flags;
+                col->height[o] = h - g.lower;
+            }
             if (!near.empty()) {
                 const dvec2 p(static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step));
                 for (const Village* v : near)
@@ -584,7 +619,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
                         if (distToSegment(p, a, b) < pathWidth_ + 0.5 * step) flags |= COL_PATH;
             }
             col->flags[o] = flags;
-            col->minHeight = std::min(col->minHeight, h);
+            col->minHeight = std::min(col->minHeight, col->height[o]);
             col->maxHeight = std::max(col->maxHeight, h);
         }
 
@@ -625,6 +660,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 if (chosen < 0) continue;
                 // Avoid steep slopes (per structure: fallen logs need almost flat ground).
                 const Structure& s = structures_.get(chosen);
+                if (onGroundFeature(x, z, c.biome)) continue;
                 if (s.nearWater && c.river < 0.04f && c.rawHeight > seaLevel_ + 2.5f / voxelSize_) continue;
                 const double probe = 1.2 / voxelSize_;
                 const float hx = compose(sampleRaw(x + probe, z), x + probe, z, false).rawHeight;
@@ -792,6 +828,11 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
             const u8 flags = col->flags[ci];
             MaterialId surfaceMat = biome.surface, subMat = biome.subsurface;
             if (flags & COL_PATH) surfaceMat = biome.path;
+            else if (flags & COL_WET) surfaceMat = biome.mudWetMat;
+            else if (flags & COL_MUD) surfaceMat = biome.mudMat;
+            else if (flags & COL_COBBLE) surfaceMat = biome.cobbleMat;
+            else if (flags & COL_OLDPATH) surfaceMat = biome.oldPathMat;
+            else if (flags & COL_TRAIL) surfaceMat = biome.trailMat;
             if (h < seaLevel_ + 0.3f / voxelSize_ || (flags & COL_RIVERBED)) surfaceMat = subMat = biome.underwater;
             else if (col->slope[ci] > cliffSlope_) surfaceMat = subMat = biome.cliff;
             const float strataWarp = col->strata[ci] * biome.strataThickness * 1.5f;
@@ -923,7 +964,11 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
             for (int x = 0; x < N; ++x) {
                 const int ci = x + z * N;
                 const SurfaceBiome& biome = surface_[col->biome[ci]];
-                if (biome.grassDensity <= 0.0f || biome.grass.empty() || (col->flags[ci] & (COL_PATH | COL_RIVERBED))) continue;
+                const u8 gf = col->flags[ci];
+                if (biome.grassDensity <= 0.0f || biome.grass.empty() || (gf & (COL_PATH | COL_RIVERBED | COL_BARE | COL_MUD))) continue;
+                // Worn ground: only a few blades on footpath edges, more on overgrown old paths.
+                if ((gf & COL_TRAIL) && hashToFloat(hash2(origin.x + x * step, origin.z + z * step, 0x7121)) < 0.8f) continue;
+                if ((gf & COL_OLDPATH) && hashToFloat(hash2(origin.x + x * step, origin.z + z * step, 0x7122)) < 0.45f) continue;
                 const float h = col->height[ci];
                 if (h < seaLevel_ + 0.3f / voxelSize_ || col->slope[ci] > cliffSlope_) continue;
                 // First air voxel above the surface, in this chunk's local coordinates.
@@ -1040,6 +1085,55 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
 // Queries
 // ------------------------------------------------------------------------------------------
 
+// Footpaths and old paths are iso-lines of warped noise (|n| < width), present only where a low-frequency mask
+// allows (so the network has ends and gaps). Old paths show cobblestones in patches, overgrown in between.
+// Mud patches are blobs of a mid-frequency noise; their core sinks into a wallow with wet mud.
+float WorldGenerator::isoDistance(const NoiseField& n, double x, double z) const {
+    const double d = 4.0;
+    const float c = n.point2D(x, z);
+    const float gx = (n.point2D(x + d, z) - n.point2D(x - d, z)) / (2.0f * static_cast<float>(d));
+    const float gz = (n.point2D(x, z + d) - n.point2D(x, z - d)) / (2.0f * static_cast<float>(d));
+    return std::abs(c) / std::max(std::sqrt(gx * gx + gz * gz), 1e-6f);
+}
+
+WorldGenerator::Ground WorldGenerator::groundAt(const SurfaceBiome& b, float trail, float oldPath, float mud, float mask,
+                                                double x, double z, float slope) const {
+    Ground g;
+    if (slope > 0.9f) return g;
+    if (b.trails > 0.0f && mask > -0.15f) {
+        const float w = trailWidth_ * b.trails * (0.75f + 0.5f * std::abs(mud));
+        const float t = trail;
+        if (t < w) g.flags |= COL_TRAIL | (t < w * 0.5f ? COL_BARE : 0);
+    }
+    if (b.oldPaths > 0.0f && mask < 0.35f) {
+        const float w = oldPathWidth_ * b.oldPaths;
+        if (oldPath < w) {
+            g.flags |= COL_OLDPATH;
+            // Cobbles in patches along the path, single stones missing.
+            const u64 h = hash2(static_cast<i64>(std::floor(x / 3.0)), static_cast<i64>(std::floor(z / 3.0)), 0x0C0B);
+            if (mask < 0.0f && hashToFloat(h) < 0.6f && hashToFloat(hash2(static_cast<i64>(x), static_cast<i64>(z), 0x0C0C)) < 0.75f)
+                g.flags |= COL_COBBLE | COL_BARE;
+        }
+    }
+    if (b.mud > 0.0f) {
+        const float thr = 1.0f - b.mud * 2.0f;
+        if (mud > thr) {
+            g.flags |= COL_MUD;
+            g.lower = std::min((mud - thr) * 4.0f, 1.0f) * mudDepth_;
+            if (mud > thr + 0.12f) g.flags |= COL_WET | COL_BARE;
+        }
+    }
+    return g;
+}
+
+bool WorldGenerator::onGroundFeature(double x, double z, int biome) const {
+    const SurfaceBiome& b = surface_[biome];
+    if (b.trails <= 0.0f && b.oldPaths <= 0.0f && b.mud <= 0.0f) return false;
+    const Ground g = groundAt(b, isoDistance(nTrail_, x, z), isoDistance(nOldPath_, x, z), nMud_.point2D(x, z), nGroundMask_.point2D(x, z),
+                              x, z, 0.0f);
+    return (g.flags & (COL_TRAIL | COL_OLDPATH | COL_MUD)) != 0;
+}
+
 WorldGenerator::SurfaceInfo WorldGenerator::surfaceAt(double x, double z) const {
     const Raw raw = sampleRaw(x, z);
     Composed c = compose(raw, x, z, false);
@@ -1048,6 +1142,8 @@ WorldGenerator::SurfaceInfo WorldGenerator::surfaceAt(double x, double z) const 
     info.height = settle(c.rawHeight, x, z, nullptr, &inVillage);
     info.biome = selectBiome(info.height, raw.temp * 0.5f + 0.5f, raw.humid * 0.5f + 0.5f, raw.detail * 0.03f);
     info.inVillage = inVillage;
+    info.ground = groundAt(surface_[info.biome], isoDistance(nTrail_, x, z), isoDistance(nOldPath_, x, z), nMud_.point2D(x, z),
+                           nGroundMask_.point2D(x, z), x, z, 0.0f).flags;
     return info;
 }
 
