@@ -220,5 +220,9 @@ Primärstrahl ~36 %, indirekter Strahl samt Schatten am Abprallpunkt ~60 %, AO ~
    stammen (Gauß, σ = 2 px) – bis zu 9 unabhängige Strahlen pro Pixel und Frame, ruhiger als vorher ein Strahl in
    voller Auflösung, kein Licht über Kanten. Ohne passendes Sample behält der Pixel in diesem Frame seine History.
    Sonnenschatten und AO bleiben in voller Auflösung, Wassergrund rechnet weiter vollständig im Raymarch-Pass.
-Ergebnis auf lavapipe (Wald, 640×360): 400 → ~195 ms gesamt, mittlere Bildhelligkeit gleich.
+3. **Belegungsmaske je Brick** (bitgleiche Geometrie): 2 Wörter vor den Voxeln, ein Bit je 2³-Zelle; der Strahl
+   überspringt leere Zellen in dichten Bricks in einem Schritt (Blattbüschel, Gras). Primärstrahl nochmals −20 %,
+   Speicher +0,8 %.
+Ergebnis auf lavapipe (Wald, 640×360): 400 → ~165 ms gesamt, mittlere Bildhelligkeit gleich. Verworfen: Nebelfarbe
+ohne Wolken (kein messbarer Gewinn, minimal anderes Bild).
 GPU-Zeit je Pass steht im F1-Fenster und im Log (`passTimings`).

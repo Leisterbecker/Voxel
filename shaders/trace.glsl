@@ -65,6 +65,7 @@ bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, 
     ivec3 curChunk = ivec3(-2147483647);
     ivec3 curBrick = ivec3(-2147483647);
     uint sv = 0u, be = 0u;
+    uvec2 occ = uvec2(0u);
     for (int i = 0; i < MAX_STEPS; ++i) {
         if (t >= tEnd) return false;
         h.steps++;
@@ -102,9 +103,16 @@ bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, 
         if (bAbs != curBrick) {
             curBrick = bAbs;
             be = records[(sv - 1u) * 64u + uint(b.x + b.y * 4 + b.z * 16)];
+            if (be != 0u && (be & SLOT_UNIFORM) == 0u) occ = brickOccupancy(be - 1u);
         }
         if (be == 0u || ((be & SLOT_UNIFORM) != 0u && skipMaterial(be & 0xFFFFu, skipMask))) {
             t = max(t, cellExit(ro, invDir, vec3(c * 32 + b * 8), 8.0, axis));
+            normal = ivec3(0); normal[axis] = -sgn[axis];
+            continue;
+        }
+        if ((be & SLOT_UNIFORM) == 0u && !cellOccupied(occ, local & 7)) {
+            // Empty 2^3 cell inside a dense brick: skip it in one step.
+            t = max(t, cellExit(ro, invDir, vec3(v & ~1), 2.0, axis));
             normal = ivec3(0); normal[axis] = -sgn[axis];
             continue;
         }
