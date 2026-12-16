@@ -84,6 +84,7 @@ struct UndergroundBiome {
     std::unordered_map<int, float> surfaceAffinity; // surface biome index -> score bonus
     float affinityDepth = 40.0f;                    // affinity fades out over this depth (m)
     vec3 mapColor{0.5f};                            // sRGB 0..1 ("mapColor", else the floor/wall material color)
+    float seepage = 0.3f; // 0..1, water seeping through the rock (drips from cave ceilings)
 };
 
 // Surface data of one map sample (see WorldGenerator::sampleSurfaceGrid).
@@ -159,6 +160,18 @@ public:
     int undergroundBiomeCount() const { return static_cast<int>(underground_.size()); }
     const UndergroundBiome& undergroundBiomeInfo(int i) const { return underground_[i]; }
     const MaterialRegistry& materials() const { return mats_; }
+
+    // Point queries for other systems (audio; later weather and fauna). Pure and thread-safe like generate().
+    struct ClimateInfo {
+        float temperature = 0.5f, humidity = 0.5f; // 0..1
+        float river = 0.0f;                        // 0..1 river channel influence
+        float height = 0.0f;                       // terrain surface, level-0 voxels (settled)
+        int biome = 0;
+    };
+    ClimateInfo climateAt(double x, double z) const;
+    // Underground biome at a level-0 voxel position, -1 above the cave zone (less than caveMinDepth below the surface).
+    int undergroundBiomeAt(dvec3 p) const;
+    const UndergroundBiome& undergroundBiomeDef(int index) const { return underground_[index]; }
 
 private:
     struct Raw {

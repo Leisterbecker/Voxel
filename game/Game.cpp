@@ -1,5 +1,6 @@
 #include "Game.hpp"
 
+#include "audio/WorldSounds.hpp"
 #include "core/Log.hpp"
 #include "core/Paths.hpp"
 #include "core/Profiler.hpp"
@@ -120,6 +121,12 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
         else if (a == "--move-realtime") o.moveRealtime = true;
         else if (a == "--capture-every") o.captureEvery = std::stoi(next());
         else if (a == "--map-verify") o.mapVerify = true;
+        else if (a == "--audio-test") o.audioTest = std::stod(next());
+        else if (a == "--audio-out") o.audioOut = next();
+        else if (a == "--audio-log") o.audioLog = next();
+        else if (a == "--synth-sounds") o.synthSounds = next();
+        else if (a == "--gait") o.gait = next();
+        else if (a == "--jump-every") o.jumpEvery = std::stod(next());
         else if (a == "--help") {
             std::printf("voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--weather preset] [--volumetric 0-3]\n"
                         "          [--fly] [--size w,h]\n"
@@ -131,7 +138,9 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
                         "          [--map file.bmp [--map-radius m] [--map-size px] [--find-caves] [--map-verify]]\n"
                         "          [--map-layer biomes|height|temperature|humidity|underground|caves]\n"
                         "          [--map-depth m | --map-y m] [--exec \"befehl; befehl\"] [--script datei]\n"
-                        "          [--scene szene.json [--out ordner]] [--bookmark name] [--compare a b [--out ordner]]\n");
+                        "          [--scene szene.json [--out ordner]] [--bookmark name] [--compare a b [--out ordner]]\n"
+                        "          [--audio-test seconds [--gait sneak|walk|run] [--jump-every s]] [--audio-out mix.wav]\n"
+                        "          [--audio-log events.csv] [--synth-sounds dir]\n");
             std::exit(0);
         }
     }
@@ -228,6 +237,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         if (b->hour && !options.hour) hour_ = *b->hour;
     }
     if (options.showMap) map_->setFullscreen(true, tr.position);
+    initAudio();
     log::info("Spawn at ({:.1f}, {:.1f}, {:.1f}) m", tr.position.x * voxelSize_, tr.position.y * voxelSize_,
               tr.position.z * voxelSize_);
 
@@ -240,6 +250,8 @@ Game::Game(const LaunchOptions& options) : options_(options) {
 
 Game::~Game() {
     if (vk_.device) vkDeviceWaitIdle(vk_.device);
+    playerAudio_.reset();
+    audio_.reset();
     map_.reset();
     world_.reset();
     console_.reset();
@@ -290,9 +302,14 @@ void Game::updateEditing(const Input& in, const dvec3& eye, const vec3& fwd) {
     if (!(dig || build) || (now < editCooldown_ && !(in.mousePressed[0] || in.mousePressed[1]))) return;
     editCooldown_ = now + 0.12;
     const dvec3 center = dvec3(target_->voxel) + 0.5;
-    if (dig) world_->editSphere(center, brushRadius_, AIR);
-    else world_->editSphere(center + dvec3(target_->normal) * static_cast<double>(brushRadius_), brushRadius_,
-                            buildMaterials_[buildIndex_]);
+    if (dig) {
+        if (playerAudio_) playerAudio_->onDig(target_->material, center);
+        world_->editSphere(center, brushRadius_, AIR);
+    } else {
+        const dvec3 at = center + dvec3(target_->normal) * static_cast<double>(brushRadius_);
+        if (playerAudio_) playerAudio_->onPlace(buildMaterials_[buildIndex_], at);
+        world_->editSphere(at, brushRadius_, buildMaterials_[buildIndex_]);
+    }
 }
 
 FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time, float skyTime) {
@@ -553,6 +570,7 @@ void Game::drawUi(double fps, const dvec3& eye) {
         ImGui::Combo("Ansicht", &debugView_, views, 8);
     }
     drawWeatherUi();
+    drawAudioUi();
     if (ImGui::CollapsingHeader("Bauen")) {
         ImGui::SliderFloat("Pinselradius", &brushRadius_, 1.0f, 40.0f, "%.0f Voxel");
         for (int i = 0; i < static_cast<int>(buildMaterials_.size()); ++i) {
@@ -581,6 +599,43 @@ void Game::drawUi(double fps, const dvec3& eye) {
                                : "Klicke ins Fenster, um die Maus zu fangen.");
     ImGui::End();
     (void)eye;
+}
+
+// Audio: a device in the game; offline into a WAV with --audio-out (automated tests). Called again after a world
+// rebuild (hot reload), because the audio system keeps references to the material table.
+void Game::initAudio() {
+    playerAudio_.reset();
+    audio_.reset();
+    try {
+        audio::AudioSettings as = audio::AudioSettings::fromJson(assetJson_.settings.value("audio", nlohmann::json::object()));
+        const audio::OfflineOutput out{options_.audioOut, options_.audioLog};
+        audio_ = std::make_unique<audio::AudioSystem>(as, loadJson("sounds.json"), *materials_, voxelSize_,
+                                                      !options_.audioOut.empty(), out);
+        audio::addWorldSoundCauses(*audio_);
+        playerAudio_ = std::make_unique<PlayerAudio>(*audio_, *materials_, voxelSize_);
+    } catch (const std::exception& e) {
+        log::error("Audio aus: {}", e.what());
+        playerAudio_.reset();
+        audio_.reset();
+    }
+}
+
+void Game::drawAudioUi() {
+    if (!audio_ || !ImGui::CollapsingHeader("Audio")) return;
+    audio::AudioSettings& as = audio_->settings();
+    bool changed = ImGui::SliderFloat("Gesamt", &as.master, 0.0f, 1.0f, "%.2f");
+    const char* busLabels[audio::BUS_COUNT] = {"Effekte", "Umgebung", "Musik", "Oberflaeche"};
+    for (int b = 0; b < audio::BUS_COUNT; ++b) changed |= ImGui::SliderFloat(busLabels[b], &as.bus[b], 0.0f, 1.0f, "%.2f");
+    if (changed) audio_->applyVolumes();
+    if (!audio_->active()) ImGui::TextColored(ImVec4(1, 0.6f, 0.3f, 1), "Kein Audiogeraet - Ton aus");
+    const auto& a = audio_->acousticState();
+    ImGui::Text("Raum: %s  Einschluss %.2f  Himmel %.2f", a.label, a.enclosure, a.skyOpen);
+    ImGui::Text("Abstand %.1f m  Absorption %.2f  Nachhall %.2f s  Hallanteil %.2f", a.meanDistance, a.absorption,
+                a.reverbTime, a.reverbWet);
+    const auto st = audio_->stats();
+    ImGui::Text("Stimmen %d/%d  Quellen %d (virtuell %d)", st.voices, st.voiceCapacity, st.sources, st.virtualSources);
+    if (playerAudio_) ImGui::Text("Gangart: %s  Untergrund: %s", playerAudio_->gaitName(), playerAudio_->surfaceName().c_str());
+    for (const auto& line : audio_->providerStatus()) ImGui::TextUnformatted(line.c_str());
 }
 
 int Game::run() {
@@ -704,6 +759,20 @@ int Game::run() {
         updateFogBase(eye, dt);
         world_->update(eye);
         updateEditing(input, eye, fwd);
+        if (audio_) {
+            playerAudio_->update(tr, body, pc, *world_, time, dt);
+            audio::AudioSystem::Frame af;
+            af.world = world_.get();
+            af.generator = generator_.get();
+            af.jobs = jobs_.get();
+            af.registry = &registry_;
+            af.listener = eye;
+            af.forward = fwd;
+            af.time = time;
+            af.dt = std::min(dt, 0.1f);
+            af.hour = hour_;
+            audio_->update(af);
+        }
 
         poiRefresh_ -= dt;
         if (poiRefresh_ <= 0) {

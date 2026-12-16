@@ -158,6 +158,7 @@ bool Game::reloadAssets(bool forceRebuild) {
             vkDeviceWaitIdle(vk_.device);
             *materials_ = std::move(*a.materials);
             gpuWorld_.updateMaterials(materials_->gpuData());
+            if (audio_) audio_->bank().bindMaterials(*materials_); // acoustic categories may have changed
         }
         if (settingsChanged) applyLiveSettings(a.json.settings);
         assetJson_ = std::move(a.json);
@@ -175,6 +176,8 @@ bool Game::reloadAssets(bool forceRebuild) {
         log::warn("Bearbeitungen verworfen: Material-IDs oder Voxelgroesse haben sich geaendert");
 
     vkDeviceWaitIdle(vk_.device);
+    playerAudio_.reset(); // the audio system references the material table and the world
+    audio_.reset();
     map_->setGenerator(*a.generator); // stops jobs that use the old generator
     world_.reset();                   // waits for its generation jobs
     generator_ = std::move(a.generator);
@@ -200,6 +203,7 @@ bool Game::reloadAssets(bool forceRebuild) {
     else resolveBuildMaterials(a.json.settings);
     players_->configureBody(body);
     assetJson_ = std::move(a.json);
+    initAudio();
     target_.reset();
     poiRefresh_ = 0.0;
     log::info("Welt neu aufgebaut in {} ms (Generierung laeuft)",

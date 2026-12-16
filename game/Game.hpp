@@ -5,6 +5,8 @@
 #include "MapView.hpp"
 #include "Player.hpp"
 #include "ProfilerView.hpp"
+#include "PlayerAudio.hpp"
+#include "audio/AudioSystem.hpp"
 #include "core/JobSystem.hpp"
 #include "platform/Window.hpp"
 #include "render/GpuWorld.hpp"
@@ -66,6 +68,13 @@ struct LaunchOptions {
     std::filesystem::path out;              // --out: output directory of a scene
     std::string bookmark;                   // --bookmark: start at a bookmark
     std::vector<std::filesystem::path> compare; // --compare a b: image/benchmark comparison, no GPU
+    // Audio (see docs/SOUND.md)
+    double audioTest = 0.0;              // > 0: headless audio test for this many seconds (no GPU, no audio device)
+    std::filesystem::path audioOut;      // render the mix offline into this WAV (game or --audio-test)
+    std::filesystem::path audioLog;      // CSV log of every sound event and the acoustic state
+    std::filesystem::path synthSounds;   // write the procedural placeholder sounds into this folder and exit
+    std::string gait = "walk";           // --audio-test: sneak | walk | run
+    double jumpEvery = 0.0;              // --audio-test: jump every n seconds
     static LaunchOptions parse(int argc, char** argv);
 };
 
@@ -162,6 +171,11 @@ private:
     std::vector<std::pair<std::string, nlohmann::json>> patches_; // "file:/json/pointer" -> value
     std::unique_ptr<MaterialRegistry> materials_;
     std::unique_ptr<StructureLibrary> structures_;
+    std::unique_ptr<audio::AudioSystem> audio_;
+    std::unique_ptr<PlayerAudio> playerAudio_;
+    void drawAudioUi();
+    void initAudio();
+
     std::unique_ptr<WorldGenerator> generator_;
     std::unique_ptr<JobSystem> jobs_;
     std::unique_ptr<Window> window_;
