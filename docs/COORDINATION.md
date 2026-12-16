@@ -102,7 +102,7 @@ diese Runde), danach Branches umbenennen und Sitzungen „Voxel: <branch>“ nen
 |---|---|---|
 | 1 | Rendering `claude/dreamy-meitner-4mepd0` | wartet auf „bereit“ |
 | 2 | Wetter `claude/weather-atmosphere` | wartet auf „bereit“ |
-| 3 | Welt `claude/worldgen` | wartet auf „bereit“ |
+| 3 | Welt `claude/worldgen` | nichts zu mergen (alles bereits integriert bis `5b34f83`) |
 | 4 | Tools `claude/happy-franklin-w5xoia` | wartet auf „bereit“ |
 | 5 | Sound `claude/sound` | wartet auf „bereit“ |
 
