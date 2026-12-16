@@ -67,7 +67,24 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
         } else if (a == "--debug-view") o.debugView = std::stoi(next());
         else if (a == "--settings") o.settingsOverride = next();
         else if (a == "--map") o.map = next();
-        else if (a == "--map-radius") o.mapRadius = std::stod(next());
+        else if (a == "--map-radius") {
+            o.mapRadius = std::stod(next());
+            o.mapRadiusSet = true;
+        } else if (a == "--map-size") o.mapSize = std::clamp(std::stoi(next()), 64, 8192);
+        else if (a == "--map-layer") {
+            const std::string id = next();
+            const auto layer = parseMapLayer(id);
+            if (!layer) throw std::runtime_error("Unknown map layer: " + id +
+                                                 " (biomes, height, temperature, humidity, underground, caves)");
+            o.mapParams.layer = *layer;
+        } else if (a == "--map-depth") {
+            o.mapParams.depth = std::stof(next());
+            o.mapParams.absolute = false;
+        } else if (a == "--map-y") {
+            o.mapParams.y = std::stof(next());
+            o.mapParams.absolute = true;
+        } else if (a == "--show-map") o.showMap = true;
+        else if (a == "--ui") o.screenshotUi = true;
         else if (a == "--find-caves") o.findCaves = true;
         else if (a == "--catalog") o.catalog = next();
         else if (a == "--catalog-filter") o.catalogFilter = next();
@@ -92,15 +109,18 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
         }
         else if (a == "--move-realtime") o.moveRealtime = true;
         else if (a == "--capture-every") o.captureEvery = std::stoi(next());
+        else if (a == "--map-verify") o.mapVerify = true;
         else if (a == "--help") {
             std::printf("voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--weather preset] [--volumetric 0-3]\n"
                         "          [--fly] [--size w,h]\n"
-                        "          [--screenshot file.bmp] [--validation] [--debug-view 0-7]\n"
+                        "          [--screenshot file.bmp [--ui]] [--validation] [--debug-view 0-7]\n"
                         "          [--move vx,vy,vz] [--move-frames n] [--walk] [--move-realtime]\n"
                         "          [--capture-every n] [--stream-test seconds]\n"
                         "          [--features-off shadows,ao,indirect,water,temporal,exposure,volumetric]\n"
-                        "          [--settings override.json] [--map file.bmp [--map-radius m] [--find-caves]]\n"
-                        "          [--catalog dir [--catalog-filter id,id]]\n");
+                        "          [--settings override.json] [--show-map] [--catalog dir [--catalog-filter id,id]]\n"
+                        "          [--map file.bmp [--map-radius m] [--map-size px] [--find-caves] [--map-verify]]\n"
+                        "          [--map-layer biomes|height|temperature|humidity|underground|caves]\n"
+                        "          [--map-depth m | --map-y m]\n");
             std::exit(0);
         }
     }
@@ -175,6 +195,9 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     renderer_.init(vk_, window_->handle(), gpuWorld_, renderSettings);
 
     world_ = std::make_unique<World>(worldSettings, *generator_, materials_, *jobs_, gpuWorld_);
+    map_ = std::make_unique<MapView>(vk_, renderer_, *jobs_, *generator_);
+    map_->params() = options.mapParams;
+    if (options.mapRadiusSet) map_->setViewRadius(options.mapRadius);
     players_ = std::make_unique<PlayerSystem>(PlayerSettings::fromJson(settings.at("player")), voxelSize_);
 
     // Player entity.
@@ -191,12 +214,14 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     }
     pc.flying = options.fly;
     body.position = tr.position;
+    if (options.showMap) map_->setFullscreen(true, tr.position);
     log::info("Spawn at ({:.1f}, {:.1f}, {:.1f}) m", tr.position.x * voxelSize_, tr.position.y * voxelSize_,
               tr.position.z * voxelSize_);
 }
 
 Game::~Game() {
     if (vk_.device) vkDeviceWaitIdle(vk_.device);
+    map_.reset();
     world_.reset();
     jobs_.reset();
     renderer_.shutdown();
@@ -206,19 +231,27 @@ Game::~Game() {
     vk_.shutdown();
 }
 
-void Game::teleport(dvec3 voxelPos) {
+void Game::teleport(dvec3 voxelPos, double liftMeters) {
     auto& tr = registry_.get<Transform>(player_);
     auto& body = registry_.get<CharacterBody>(player_);
     auto& pc = registry_.get<PlayerControl>(player_);
-    tr.position = voxelPos + dvec3(0, 2.0 / voxelSize_, 0);
+    tr.position = voxelPos + dvec3(0, liftMeters / voxelSize_, 0);
+    log::info("Teleport to {:.1f}, {:.1f}, {:.1f} m", tr.position.x * voxelSize_, tr.position.y * voxelSize_,
+              tr.position.z * voxelSize_);
+    body.position = tr.position;
     body.velocity = dvec3(0);
     pc.flying = true;
+}
+
+void Game::setMapOpen(bool open) {
+    map_->setFullscreen(open, registry_.get<Transform>(player_).position);
+    if (options_.screenshot.empty() && !options_.hidden) window_->setMouseCaptured(!open);
 }
 
 void Game::updateEditing(const Input& in, const dvec3& eye, const vec3& fwd) {
     target_ = world_->raycast(eye, dvec3(fwd), 12.0 / voxelSize_);
     if (in.wheel != 0) brushRadius_ = std::clamp(brushRadius_ + in.wheel, 1.0f, 40.0f);
-    for (int i = 0; i < 9 && i < static_cast<int>(buildMaterials_.size()); ++i)
+    for (int i = 0; i < 9 && i < static_cast<int>(buildMaterials_.size()) && !map_->fullscreen(); ++i)
         if (in.keyPressed(static_cast<SDL_Scancode>(SDL_SCANCODE_1 + i))) buildIndex_ = i;
     if (!window_->mouseCaptured() || !target_) return;
     const double now = SDL_GetTicks() / 1000.0;
@@ -392,6 +425,11 @@ void Game::drawUi(double fps, const dvec3& eye) {
     const auto& body = registry_.get<CharacterBody>(player_);
     ImGuiIO& io = ImGui::GetIO();
 
+    // Map (minimap, or the full-screen map that replaces the rest of the UI).
+    const MapView::Frame mapFrame{tr.position, players_->forward(tr), &pois_};
+    if (auto a = map_->draw(mapFrame, showUi_)) teleport(a->target, a->lift);
+    if (map_->fullscreen()) return;
+
     // Crosshair.
     ImDrawList* fg = ImGui::GetForegroundDrawList();
     const ImVec2 c(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f);
@@ -421,7 +459,7 @@ void Game::drawUi(double fps, const dvec3& eye) {
     const dvec3 m = tr.position * static_cast<double>(voxelSize_);
     ImGui::Text("Position: %.1f / %.1f / %.1f m", m.x, m.y, m.z);
     const auto surf = generator_->surfaceAt(tr.position.x, tr.position.z);
-    ImGui::Text("Biom: %s%s", generator_->biomeName(surf.biome).c_str(), surf.inVillage ? " (Dorf)" : "");
+    ImGui::Text("Biom: %s%s", generator_->surfaceBiome(surf.biome).label.c_str(), surf.inVillage ? " (Dorf)" : "");
     ImGui::Text("Modus: %s%s%s", pc.flying ? "Fliegen" : "Laufen", pc.noclip ? " + Noclip" : "",
                 pc.sprinting ? " (Sprint)" : "");
     ImGui::Text("Boden: %s  Wasser: %s", body.onGround ? "ja" : "nein", body.inLiquid ? "ja" : "nein");
@@ -501,7 +539,7 @@ void Game::drawUi(double fps, const dvec3& eye) {
     ImGui::TextUnformatted(window_->mouseCaptured()
                                ? "WASD laufen | Shift rennen | Leertaste springen | F / 2x Leertaste fliegen | N Noclip\n"
                                  "Fliegen: Leertaste hoch, C runter, Strg Turbo | Linksklick graben, Rechtsklick bauen\n"
-                                 "Mausrad Pinselgroesse | 1-9 Material | F1 Debug | F2 Screenshot | Esc Maus freigeben"
+                                 "Mausrad Pinselgroesse | 1-9 Material | M Karte | F1 Debug | F2 Screenshot | Esc Maus freigeben"
                                : "Klicke ins Fenster, um die Maus zu fangen.");
     ImGui::End();
     (void)eye;
@@ -537,8 +575,12 @@ int Game::run() {
         const ImGuiIO& io = ImGui::GetIO();
         if (!window_->poll(input, io.WantCaptureMouse, io.WantCaptureKeyboard)) break;
         if (window_->consumeResized()) renderer_.requestResize();
-        if (input.keyPressed(SDL_SCANCODE_ESCAPE)) window_->setMouseCaptured(false);
-        if (!window_->mouseCaptured() && input.mousePressed[0] && !io.WantCaptureMouse && !automated) {
+        if (input.keyPressed(SDL_SCANCODE_ESCAPE)) {
+            if (map_->fullscreen()) setMapOpen(false);
+            else window_->setMouseCaptured(false);
+        }
+        if (input.keyPressed(SDL_SCANCODE_M) && !io.WantTextInput) setMapOpen(!map_->fullscreen());
+        if (!window_->mouseCaptured() && input.mousePressed[0] && !io.WantCaptureMouse && !automated && !map_->fullscreen()) {
             window_->setMouseCaptured(true);
             input.mousePressed[0] = false;
             input.mouseDown[0] = false;
@@ -591,14 +633,14 @@ int Game::run() {
         ImGui_ImplVulkan_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
-        if (!automated) drawUi(fps, eye);
+        if (!automated || options_.screenshotUi || options_.showMap) drawUi(fps, eye);
         ImGui::Render();
         renderer_.render([&] { return buildUniforms(eye, fwd, static_cast<float>(time)); });
 
         if (automated) {
             const World::Stats st = world_->stats();
             const bool done = st.committedLevels == world_->settings().levels && st.pendingJobs == 0 &&
-                              gpuWorld_.stats().pendingBytes == 0;
+                              gpuWorld_.stats().pendingBytes == 0 && map_->missingTiles() == 0;
             settleFrames = done ? settleFrames + 1 : 0;
             // Wait for the world, then let the temporal accumulation converge before capturing. With --move,
             // fly for the given number of frames first and capture right away (streaming artifacts stay visible).
@@ -638,7 +680,7 @@ int Game::run() {
                 }
                 log::info("  total: {} records, {} bricks ({:.0f} MB), {} chunks waiting for GPU memory", records, bricks,
                           bricks / 1024.0, d.missing);
-                renderer_.requestScreenshot(options_.screenshot);
+                renderer_.requestScreenshot(options_.screenshot, options_.screenshotUi || options_.showMap);
                 screenshotRequested = true;
             } else if (screenshotRequested && !renderer_.screenshotPending()) {
                 break;

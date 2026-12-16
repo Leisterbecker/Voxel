@@ -1,0 +1,537 @@
+#include "MapView.hpp"
+
+#include "core/Hash.hpp"
+#include "core/Log.hpp"
+
+#include <imgui_impl_vulkan.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+namespace game {
+
+namespace {
+
+void barrier(VkCommandBuffer cmd, VkImage image, VkImageLayout from, VkImageLayout to, VkPipelineStageFlags2 srcStage,
+             VkAccessFlags2 srcAccess, VkPipelineStageFlags2 dstStage, VkAccessFlags2 dstAccess) {
+    VkImageMemoryBarrier2 b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2};
+    b.srcStageMask = srcStage;
+    b.srcAccessMask = srcAccess;
+    b.dstStageMask = dstStage;
+    b.dstAccessMask = dstAccess;
+    b.oldLayout = from;
+    b.newLayout = to;
+    b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    b.image = image;
+    b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    VkDependencyInfo di{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+    di.imageMemoryBarrierCount = 1;
+    di.pImageMemoryBarriers = &b;
+    vkCmdPipelineBarrier2(cmd, &di);
+}
+
+i64 floorDivI(i64 a, i64 b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
+
+ImU32 toImColor(vec3 srgb, float alpha = 1.0f) {
+    return IM_COL32(static_cast<int>(std::clamp(srgb.r, 0.0f, 1.0f) * 255), static_cast<int>(std::clamp(srgb.g, 0.0f, 1.0f) * 255),
+                    static_cast<int>(std::clamp(srgb.b, 0.0f, 1.0f) * 255), static_cast<int>(alpha * 255));
+}
+
+// "Nice" length (1, 2, 5 x 10^n) close to `target`.
+double niceLength(double target) {
+    const double e = std::pow(10.0, std::floor(std::log10(target)));
+    for (double m : {1.0, 2.0, 5.0, 10.0})
+        if (m * e >= target * 0.7) return m * e;
+    return 10.0 * e;
+}
+
+std::string formatMeters(double m) {
+    if (m >= 1000.0) return std::format("{:g} km", m / 1000.0);
+    return std::format("{:g} m", m);
+}
+
+const char* caveStateLabel(CaveSample::State s) {
+    switch (s) {
+    case CaveSample::ROCK: return "Fels";
+    case CaveSample::AIR: return "Hoehle";
+    case CaveSample::LIQUID: return "Fluessigkeit";
+    case CaveSample::OPEN_AIR: return "ueber der Oberflaeche";
+    case CaveSample::OPEN_WATER: return "Wasser (Oberflaeche)";
+    }
+    return "?";
+}
+
+} // namespace
+
+size_t MapView::KeyHash::operator()(const Key& k) const {
+    return static_cast<size_t>(hash3(k.tx, k.zoom, k.tz, k.params));
+}
+
+MapView::MapView(VulkanContext& vk, Renderer& renderer, JobSystem& jobs, const WorldGenerator& gen)
+    : vk_(vk), gen_(gen), jobs_(jobs), shared_(std::make_shared<Shared>()), renderer_(renderer) {
+    shared_->gen = &gen;
+    // The overlay renders into an sRGB swapchain: use an sRGB texture so colors are not encoded twice.
+    const VkFormat swap = renderer.swapchainFormat();
+    const bool srgb = swap == VK_FORMAT_B8G8R8A8_SRGB || swap == VK_FORMAT_R8G8B8A8_SRGB;
+    atlas_ = vk.createImage2D({ATLAS, ATLAS}, srgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM,
+                              VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, "map atlas");
+    vk.immediateSubmit([&](VkCommandBuffer cmd) {
+        barrier(cmd, atlas_.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_NONE, 0,
+                VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+        const VkClearColorValue clear{{0.0f, 0.0f, 0.0f, 1.0f}};
+        const VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        vkCmdClearColorImage(cmd, atlas_.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &clear, 1, &range);
+        barrier(cmd, atlas_.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+                VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    });
+    VkSamplerCreateInfo sci{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
+    sci.magFilter = sci.minFilter = VK_FILTER_NEAREST; // nearest: no bleeding between atlas slots
+    sci.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+    sci.addressModeU = sci.addressModeV = sci.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    sci.maxLod = 0.0f;
+    VK_CHECK(vkCreateSampler(vk.device, &sci, nullptr, &sampler_));
+    texture_ = ImGui_ImplVulkan_AddTexture(sampler_, atlas_.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    for (auto& b : staging_)
+        b = vk.createBuffer(static_cast<VkDeviceSize>(MAX_UPLOADS) * TILE * TILE * 4, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true,
+                            "map staging");
+    freeSlots_.reserve(SLOTS);
+    for (int i = SLOTS - 1; i >= 0; --i) freeSlots_.push_back(i);
+    slotOwner_.resize(SLOTS);
+    hookId_ = renderer.addUploadHook([this](VkCommandBuffer cmd, int slot) { recordUploads(cmd, slot); });
+}
+
+MapView::~MapView() {
+    shared_->alive = false; // queued jobs return immediately
+    renderer_.removeUploadHook(hookId_);
+    vkDeviceWaitIdle(vk_.device);
+    ImGui_ImplVulkan_RemoveTexture(texture_);
+    vkDestroySampler(vk_.device, sampler_, nullptr);
+    vk_.destroyImage(atlas_);
+    for (auto& b : staging_) vk_.destroyBuffer(b);
+}
+
+void MapView::setFullscreen(bool open, const dvec3& player) {
+    fullscreen_ = open;
+    if (open) {
+        follow_ = true;
+        center_ = dvec2(player.x, player.z);
+    }
+}
+
+// ------------------------------------------------------------------------------------------
+// Tile cache
+// ------------------------------------------------------------------------------------------
+
+void MapView::recordUploads(VkCommandBuffer cmd, int frameSlot) {
+    if (uploads_.empty()) return;
+    const int n = std::min<int>(MAX_UPLOADS, static_cast<int>(uploads_.size()));
+    Buffer& staging = staging_[frameSlot];
+    std::vector<VkBufferImageCopy> regions(n);
+    for (int i = 0; i < n; ++i) {
+        const auto& [slot, pixels] = uploads_[i];
+        const VkDeviceSize offset = static_cast<VkDeviceSize>(i) * TILE * TILE * 4;
+        std::memcpy(static_cast<u8*>(staging.mapped) + offset, pixels.data(), TILE * TILE * 4);
+        VkBufferImageCopy& r = regions[i];
+        r.bufferOffset = offset;
+        r.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        r.imageOffset = {(slot % SLOTS_PER_ROW) * TILE, (slot / SLOTS_PER_ROW) * TILE, 0};
+        r.imageExtent = {TILE, TILE, 1};
+    }
+    vmaFlushAllocation(vk_.allocator, staging.allocation, 0, VK_WHOLE_SIZE);
+    // The barrier also orders against the overlay of earlier frames still sampling a reused slot.
+    barrier(cmd, atlas_.image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+            VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, VK_PIPELINE_STAGE_2_COPY_BIT,
+            VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    vkCmdCopyBufferToImage(cmd, staging.buffer, atlas_.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, static_cast<u32>(n),
+                           regions.data());
+    barrier(cmd, atlas_.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+            VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    for (int i = 0; i < n; ++i) {
+        const int slot = uploads_[i].first;
+        if (auto it = tiles_.find(slotOwner_[slot]); it != tiles_.end() && it->second.slot == slot) it->second.ready = true;
+    }
+    uploads_.erase(uploads_.begin(), uploads_.begin() + n);
+}
+
+int MapView::allocateSlot() {
+    if (!freeSlots_.empty()) {
+        const int s = freeSlots_.back();
+        freeSlots_.pop_back();
+        return s;
+    }
+    // Evict the least recently used uploaded tile that was not drawn this frame.
+    auto victim = tiles_.end();
+    for (auto it = tiles_.begin(); it != tiles_.end(); ++it)
+        if (it->second.ready && it->second.lastUsed < frame_ && (victim == tiles_.end() || it->second.lastUsed < victim->second.lastUsed))
+            victim = it;
+    if (victim == tiles_.end()) return -1;
+    const int s = victim->second.slot;
+    tiles_.erase(victim);
+    return s;
+}
+
+void MapView::collectResults() {
+    std::vector<Result> done;
+    {
+        std::lock_guard lock(shared_->mutex);
+        done.swap(shared_->done);
+    }
+    for (Result& r : done) {
+        auto it = tiles_.find(r.key);
+        if (it == tiles_.end() || it->second.slot >= 0) continue;
+        const int slot = allocateSlot();
+        it = tiles_.find(r.key); // eviction may have rehashed
+        if (it == tiles_.end()) {
+            if (slot >= 0) freeSlots_.push_back(slot);
+            continue;
+        }
+        if (slot < 0) {
+            it->second.requested = false; // atlas full of visible tiles: ask again later
+            continue;
+        }
+        it->second.slot = slot;
+        slotOwner_[slot] = r.key;
+        uploads_.emplace_back(slot, std::move(r.pixels));
+    }
+}
+
+void MapView::submitRequests() {
+    std::sort(requests_.begin(), requests_.end(), [](const Request& a, const Request& b) { return a.priority < b.priority; });
+    // Leave threads for world streaming.
+    const int maxInFlight = std::max(1, static_cast<int>(jobs_.threadCount()) / 2);
+    for (const Request& r : requests_) {
+        if (shared_->inFlight.load() >= maxInFlight) break;
+        Tile& t = tiles_[r.key];
+        if (t.requested) continue;
+        t.requested = true;
+        shared_->inFlight++;
+        jobs_.submit(-1.0f, [sh = shared_, key = r.key, params = r.params] {
+            if (sh->alive) {
+                Result res{key, std::vector<u32>(TILE * TILE)};
+                const i64 step = i64(1) << key.zoom;
+                renderMapTile(*sh->gen, params, key.tx * TILE * step, key.tz * TILE * step, TILE, static_cast<int>(step),
+                              res.pixels.data());
+                std::lock_guard lock(sh->mutex);
+                sh->done.push_back(std::move(res));
+            }
+            sh->inFlight--;
+        });
+    }
+    requests_.clear();
+
+    // Forget tiles that never got data and are no longer wanted.
+    if (frame_ % 120 == 0)
+        std::erase_if(tiles_, [&](const auto& kv) {
+            return kv.second.slot < 0 && !kv.second.requested && kv.second.lastUsed + 60 < frame_;
+        });
+}
+
+void MapView::drawTiles(ImDrawList* dl, ImVec2 p0, ImVec2 p1, dvec2 center, double vpp) {
+    // A tile pixel covers 0.76..1.5 screen pixels; coarser if the view would need too much of the atlas.
+    int zoom = std::clamp(static_cast<int>(std::floor(std::log2(vpp) + 0.4)), 0, MAX_ZOOM);
+    const ImVec2 mid((p0.x + p1.x) * 0.5f, (p0.y + p1.y) * 0.5f);
+    const double wx0 = center.x + (p0.x - mid.x) * vpp, wx1 = center.x + (p1.x - mid.x) * vpp;
+    const double wz0 = center.y + (p0.y - mid.y) * vpp, wz1 = center.y + (p1.y - mid.y) * vpp;
+    i64 tileVox = 0, tx0 = 0, tx1 = 0, tz0 = 0, tz1 = 0;
+    for (;; ++zoom) {
+        tileVox = TILE * (i64(1) << zoom);
+        tx0 = floorDivI(static_cast<i64>(std::floor(wx0)), tileVox), tx1 = floorDivI(static_cast<i64>(std::floor(wx1)), tileVox);
+        tz0 = floorDivI(static_cast<i64>(std::floor(wz0)), tileVox), tz1 = floorDivI(static_cast<i64>(std::floor(wz1)), tileVox);
+        if ((tx1 - tx0 + 1) * (tz1 - tz0 + 1) <= SLOTS / 3 || zoom >= MAX_ZOOM) break;
+    }
+    const u64 pk = params_.key();
+    const float uvTile = static_cast<float>(TILE) / ATLAS;
+    auto slotUv = [&](int slot) { return ImVec2((slot % SLOTS_PER_ROW) * uvTile, (slot / SLOTS_PER_ROW) * uvTile); };
+    auto toScreen = [&](double wx, double wz) {
+        return ImVec2(static_cast<float>(mid.x + (wx - center.x) / vpp), static_cast<float>(mid.y + (wz - center.y) / vpp));
+    };
+
+    dl->PushClipRect(p0, p1, true);
+    dl->AddRectFilled(p0, p1, IM_COL32(18, 20, 24, 255));
+    const ImTextureID tex = reinterpret_cast<ImTextureID>(texture_);
+    for (i64 tz = tz0; tz <= tz1; ++tz)
+        for (i64 tx = tx0; tx <= tx1; ++tx) {
+            const ImVec2 a = toScreen(static_cast<double>(tx * tileVox), static_cast<double>(tz * tileVox));
+            const ImVec2 b = toScreen(static_cast<double>((tx + 1) * tileVox), static_cast<double>((tz + 1) * tileVox));
+            const Key key{pk, zoom, tx, tz};
+            Tile& t = tiles_[key];
+            t.lastUsed = frame_;
+            if (t.ready) {
+                const ImVec2 uv = slotUv(t.slot);
+                dl->AddImage(tex, a, b, uv, ImVec2(uv.x + uvTile, uv.y + uvTile));
+                continue;
+            }
+            missingVisible_++;
+            const float dist = std::hypot((a.x + b.x) * 0.5f - mid.x, (a.y + b.y) * 0.5f - mid.y);
+            if (!t.requested) requests_.push_back({key, params_, dist});
+            // Placeholder: part of a cached coarser tile. Request a coarse overview first (covers 16 tiles).
+            bool placeholder = false;
+            for (int k = 1; k <= 4 && zoom + k <= MAX_ZOOM; ++k) {
+                const i64 f = i64(1) << k;
+                const Key pkey{pk, zoom + k, floorDivI(tx, f), floorDivI(tz, f)};
+                auto it = tiles_.find(pkey);
+                if (k == 2 && (it == tiles_.end() || !it->second.requested)) {
+                    requests_.push_back({pkey, params_, dist - 1e6f});
+                    it = tiles_.find(pkey);
+                }
+                if (it == tiles_.end() || !it->second.ready) continue;
+                it->second.lastUsed = frame_;
+                const ImVec2 uv = slotUv(it->second.slot);
+                const float sub = uvTile / static_cast<float>(f);
+                const ImVec2 uv0(uv.x + static_cast<float>(tx - pkey.tx * f) * sub, uv.y + static_cast<float>(tz - pkey.tz * f) * sub);
+                dl->AddImage(tex, a, b, uv0, ImVec2(uv0.x + sub, uv0.y + sub));
+                placeholder = true;
+                break;
+            }
+            if (!placeholder) dl->AddRect(a, b, IM_COL32(60, 64, 72, 255));
+        }
+    dl->PopClipRect();
+}
+
+// ------------------------------------------------------------------------------------------
+// Overlays and UI
+// ------------------------------------------------------------------------------------------
+
+void MapView::refreshPois(dvec2 center, double radiusVox) {
+    const double maxRadius = 6000.0 / gen_.voxelSize(); // keep the (main thread) query cheap
+    radiusVox = std::min(radiusVox, maxRadius);
+    if (glm::length(center - poiCenter_) < radiusVox * 0.25 && radiusVox < poiRadius_ * 1.5 && radiusVox > poiRadius_ / 1.5)
+        return;
+    viewPois_ = gen_.pointsOfInterest(dvec3(center.x, 0.0, center.y), radiusVox * 1.2);
+    poiCenter_ = center;
+    poiRadius_ = radiusVox;
+}
+
+void MapView::drawOverlays(ImDrawList* dl, ImVec2 p0, ImVec2 p1, dvec2 center, double vpp, const Frame& frame, bool labels) {
+    const ImVec2 mid((p0.x + p1.x) * 0.5f, (p0.y + p1.y) * 0.5f);
+    auto toScreen = [&](double wx, double wz) {
+        return ImVec2(static_cast<float>(mid.x + (wx - center.x) / vpp), static_cast<float>(mid.y + (wz - center.y) / vpp));
+    };
+    dl->PushClipRect(p0, p1, true);
+
+    if (showGrid_) {
+        // Chunk grid when it is at least 8 px wide, else the coarsest of 256 / 2048 / 16384 voxels that fits.
+        double spacing = CHUNK_SIZE;
+        for (double s : {256.0, 2048.0, 16384.0, 131072.0})
+            if (spacing / vpp < 8.0) spacing = s;
+        const double wx0 = center.x + (p0.x - mid.x) * vpp, wx1 = center.x + (p1.x - mid.x) * vpp;
+        const double wz0 = center.y + (p0.y - mid.y) * vpp, wz1 = center.y + (p1.y - mid.y) * vpp;
+        const ImU32 col = IM_COL32(255, 255, 255, 50);
+        for (double x = std::floor(wx0 / spacing) * spacing; x <= wx1; x += spacing)
+            dl->AddLine(toScreen(x, wz0), toScreen(x, wz1), col);
+        for (double z = std::floor(wz0 / spacing) * spacing; z <= wz1; z += spacing)
+            dl->AddLine(toScreen(wx0, z), toScreen(wx1, z), col);
+    }
+
+    if (showPois_) {
+        const auto& pois = labels ? viewPois_ : *frame.pois;
+        for (const auto& p : pois) {
+            const ImVec2 s = toScreen(p.position.x, p.position.z);
+            if (s.x < p0.x - 50 || s.y < p0.y - 20 || s.x > p1.x + 50 || s.y > p1.y + 20) continue;
+            const bool village = p.kind == "village";
+            const float r = village ? 5.0f : 3.5f;
+            if (village) {
+                dl->AddRectFilled(ImVec2(s.x - r, s.y - r), ImVec2(s.x + r, s.y + r), IM_COL32(230, 50, 40, 255));
+                dl->AddRect(ImVec2(s.x - r, s.y - r), ImVec2(s.x + r, s.y + r), IM_COL32(0, 0, 0, 255));
+            } else {
+                dl->AddQuadFilled(ImVec2(s.x, s.y - r), ImVec2(s.x + r, s.y), ImVec2(s.x, s.y + r), ImVec2(s.x - r, s.y),
+                                  IM_COL32(255, 220, 40, 255));
+                dl->AddQuad(ImVec2(s.x, s.y - r), ImVec2(s.x + r, s.y), ImVec2(s.x, s.y + r), ImVec2(s.x - r, s.y),
+                            IM_COL32(0, 0, 0, 255));
+            }
+            if (labels && (village || vpp < 40.0)) {
+                const ImVec2 tp(s.x + r + 3, s.y - 7);
+                dl->AddText(ImVec2(tp.x + 1, tp.y + 1), IM_COL32(0, 0, 0, 200), p.name.c_str());
+                dl->AddText(tp, IM_COL32(255, 255, 255, 230), p.name.c_str());
+            }
+        }
+    }
+
+    // Player arrow (screen down = +z).
+    const ImVec2 s = toScreen(frame.player.x, frame.player.z);
+    vec2 dir(frame.forward.x, frame.forward.z);
+    dir = glm::length(dir) > 1e-4f ? glm::normalize(dir) : vec2(0, -1);
+    const vec2 perp(-dir.y, dir.x);
+    auto pt = [&](vec2 v) { return ImVec2(s.x + v.x, s.y + v.y); };
+    const ImVec2 tip = pt(dir * 11.0f), left = pt(-dir * 6.0f + perp * 7.0f), back = pt(-dir * 3.0f), right = pt(-dir * 6.0f - perp * 7.0f);
+    dl->AddQuadFilled(tip, left, back, right, IM_COL32(255, 255, 255, 255));
+    dl->AddQuad(tip, left, back, right, IM_COL32(0, 0, 0, 255), 1.5f);
+    dl->PopClipRect();
+}
+
+void MapView::drawMinimap(const Frame& frame) {
+    const ImGuiIO& io = ImGui::GetIO();
+    const float size = miniSize_;
+    const ImVec2 p0(io.DisplaySize.x - size - 10.0f, 10.0f), p1(io.DisplaySize.x - 10.0f, 10.0f + size);
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    const dvec2 center(frame.player.x, frame.player.z);
+    drawTiles(dl, p0, p1, center, miniVpp_);
+    drawOverlays(dl, p0, p1, center, miniVpp_, frame, false);
+    dl->AddRect(ImVec2(p0.x - 1, p0.y - 1), ImVec2(p1.x + 1, p1.y + 1), IM_COL32(0, 0, 0, 220), 0.0f, 0, 2.0f);
+    dl->AddText(ImVec2((p0.x + p1.x) * 0.5f - 3, p0.y + 3), IM_COL32(255, 255, 255, 230), "N");
+    std::string caption = mapLayerLabel(params_.layer);
+    if (mapLayerUsesDepth(params_.layer))
+        caption += params_.absolute ? std::format(" (y {:.0f} m)", params_.y) : std::format(" ({:.0f} m tief)", params_.depth);
+    caption += "  " + formatMeters(niceLength(size * 0.25 * miniVpp_ * gen_.voxelSize())) + "/Strich";
+    const double tick = niceLength(size * 0.25 * miniVpp_ * gen_.voxelSize()) / gen_.voxelSize() / miniVpp_;
+    dl->AddLine(ImVec2(p0.x + 6, p1.y - 6), ImVec2(p0.x + 6 + static_cast<float>(tick), p1.y - 6), IM_COL32(255, 255, 255, 230), 2.0f);
+    const ImVec2 ts = ImGui::CalcTextSize(caption.c_str());
+    dl->AddRectFilled(ImVec2(p1.x - ts.x - 6, p1.y + 2), ImVec2(p1.x, p1.y + ts.y + 6), IM_COL32(0, 0, 0, 140));
+    dl->AddText(ImVec2(p1.x - ts.x - 3, p1.y + 4), IM_COL32(255, 255, 255, 230), caption.c_str());
+}
+
+void MapView::drawPanel(const Frame& frame) {
+    const float vs = gen_.voxelSize();
+    ImGui::TextUnformatted("Karte  (M / Esc schliesst)");
+    ImGui::Separator();
+    int layer = static_cast<int>(params_.layer);
+    for (int i = 0; i < static_cast<int>(MapLayer::Count); ++i) {
+        const std::string label = std::format("{}: {}", i + 1, mapLayerLabel(static_cast<MapLayer>(i)));
+        if (ImGui::RadioButton(label.c_str(), layer == i)) layer = i;
+    }
+    params_.layer = static_cast<MapLayer>(layer);
+    if (mapLayerUsesDepth(params_.layer)) {
+        ImGui::Checkbox("Absolute Hoehe", &params_.absolute);
+        if (params_.absolute) {
+            ImGui::SliderFloat("Hoehe", &params_.y, -300.0f, 300.0f, "%.0f m");
+            if (ImGui::Button("Spielerhoehe")) params_.y = static_cast<float>(std::round(frame.player.y * vs));
+        } else {
+            ImGui::SliderFloat("Tiefe", &params_.depth, 1.0f, 200.0f, "%.0f m", ImGuiSliderFlags_Logarithmic);
+        }
+    }
+    ImGui::Checkbox("Hoehenlinien", &params_.contours);
+    ImGui::SameLine();
+    ImGui::Checkbox("Orte", &showPois_);
+    ImGui::SameLine();
+    ImGui::Checkbox("Gitter", &showGrid_);
+    ImGui::Checkbox("Spieler folgen", &follow_);
+    ImGui::Checkbox("Minimap", &minimap_);
+    float miniMpp = static_cast<float>(miniVpp_ * vs);
+    if (ImGui::SliderFloat("Minimap", &miniMpp, 0.1f, 50.0f, "%.1f m/px", ImGuiSliderFlags_Logarithmic))
+        miniVpp_ = miniMpp / vs;
+    ImGui::SliderFloat("Groesse", &miniSize_, 120.0f, 400.0f, "%.0f px");
+
+    ImGui::Separator();
+    ImGui::Text("Massstab: %.2f m/px", vpp_ * vs);
+    int cached = 0;
+    for (const auto& [k, t] : tiles_) cached += t.ready ? 1 : 0;
+    ImGui::Text("Kacheln: %d/%d im Atlas, %d in Arbeit", cached, SLOTS, shared_->inFlight.load());
+    ImGui::Text("Fehlend (sichtbar): %d", missingVisible_);
+
+    ImGui::Separator();
+    ImGui::TextUnformatted("Legende");
+    for (const MapLegendEntry& e : mapLegend(gen_, params_)) {
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        const float h = ImGui::GetTextLineHeight();
+        ImGui::GetWindowDrawList()->AddRectFilled(p, ImVec2(p.x + h, p.y + h), toImColor(e.color));
+        ImGui::Dummy(ImVec2(h, h));
+        ImGui::SameLine();
+        ImGui::TextUnformatted(e.label.c_str());
+    }
+    ImGui::Separator();
+    ImGui::TextWrapped("Ziehen: verschieben | Mausrad: zoomen | Klick: teleportieren "
+                       "(Hoehlen-Ebene: in die Hoehle, sonst auf die Oberflaeche) | 1-6: Ebene");
+}
+
+std::optional<MapView::Action> MapView::drawFullscreen(const Frame& frame) {
+    const ImGuiIO& io = ImGui::GetIO();
+    const float vs = gen_.voxelSize();
+    if (follow_) center_ = dvec2(frame.player.x, frame.player.z);
+
+    ImGui::SetNextWindowPos(ImVec2(0, 0));
+    ImGui::SetNextWindowSize(io.DisplaySize);
+    ImGui::SetNextWindowBgAlpha(0.92f);
+    ImGui::Begin("##worldmap", nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                     ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBringToFrontOnFocus);
+    const float panelW = 290.0f;
+    const ImVec2 avail = ImGui::GetContentRegionAvail();
+    const ImVec2 size(std::max(64.0f, avail.x - panelW - ImGui::GetStyle().ItemSpacing.x), std::max(64.0f, avail.y));
+    if (vpp_ <= 0) vpp_ = 2.0 * viewRadiusM_ / vs / std::min(size.x, size.y);
+    const ImVec2 p0 = ImGui::GetCursorScreenPos();
+    const ImVec2 p1(p0.x + size.x, p0.y + size.y);
+    const ImVec2 mid((p0.x + p1.x) * 0.5f, (p0.y + p1.y) * 0.5f);
+    ImGui::InvisibleButton("##maparea", size);
+    const bool hovered = ImGui::IsItemHovered();
+    auto toWorld = [&](ImVec2 s) { return center_ + dvec2(s.x - mid.x, s.y - mid.y) * vpp_; };
+
+    std::optional<Action> action;
+    if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 3.0f)) {
+        center_ -= dvec2(io.MouseDelta.x, io.MouseDelta.y) * vpp_;
+        follow_ = false;
+    }
+    if (ImGui::IsItemDeactivated() && hovered && io.MouseDragMaxDistanceSqr[0] < 9.0f) {
+        const dvec2 w = toWorld(io.MousePos);
+        const MapProbe probe = probeMap(gen_, params_, w.x, w.y);
+        if (mapLayerUsesDepth(params_.layer) && probe.cave.state == CaveSample::AIR)
+            action = Action{dvec3(w.x, probe.sectionY, w.y), 0.0};
+        else
+            action = Action{dvec3(w.x, std::max(probe.surface.height, gen_.seaLevelVoxels()), w.y), 2.0};
+    }
+    if (hovered && io.MouseWheel != 0.0f) {
+        const dvec2 anchor = toWorld(io.MousePos);
+        vpp_ = std::clamp(vpp_ * std::pow(0.8, static_cast<double>(io.MouseWheel)), 0.25, std::ldexp(1.0, MAX_ZOOM) * 1.5);
+        center_ = anchor - dvec2(io.MousePos.x - mid.x, io.MousePos.y - mid.y) * vpp_;
+    }
+    if (!io.WantTextInput)
+        for (int i = 0; i < static_cast<int>(MapLayer::Count); ++i)
+            if (ImGui::IsKeyPressed(static_cast<ImGuiKey>(ImGuiKey_1 + i), false)) params_.layer = static_cast<MapLayer>(i);
+
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    drawTiles(dl, p0, p1, center_, vpp_);
+    refreshPois(center_, std::hypot(size.x, size.y) * 0.5 * vpp_);
+    drawOverlays(dl, p0, p1, center_, vpp_, frame, true);
+
+    // Scale bar.
+    const double barM = niceLength(150.0 * vpp_ * vs);
+    const float barPx = static_cast<float>(barM / vs / vpp_);
+    const ImVec2 b0(p0.x + 16, p1.y - 20);
+    dl->AddRectFilled(ImVec2(b0.x - 6, b0.y - 20), ImVec2(b0.x + barPx + 6, b0.y + 8), IM_COL32(0, 0, 0, 140));
+    dl->AddLine(b0, ImVec2(b0.x + barPx, b0.y), IM_COL32(255, 255, 255, 255), 3.0f);
+    dl->AddText(ImVec2(b0.x, b0.y - 17), IM_COL32(255, 255, 255, 255), formatMeters(barM).c_str());
+
+    if (hovered && !ImGui::IsMouseDragging(ImGuiMouseButton_Left, 3.0f)) {
+        const dvec2 w = toWorld(io.MousePos);
+        const MapProbe probe = probeMap(gen_, params_, w.x, w.y);
+        const MapSample& s = probe.surface;
+        ImGui::BeginTooltip();
+        ImGui::Text("x %.1f  z %.1f m", w.x * vs, w.y * vs);
+        ImGui::Text("Hoehe %.1f m%s", s.height * vs, s.height < gen_.seaLevelVoxels() ? " (unter Wasser)" : "");
+        ImGui::Text("Biom: %s%s%s", gen_.surfaceBiome(s.biome).label.c_str(), (s.flags & MapSample::VILLAGE) ? ", Dorf" : "",
+                    (s.flags & MapSample::PATH) ? ", Weg" : "");
+        ImGui::Text("Temperatur %.2f  Feuchte %.2f", s.temperature, s.humidity);
+        ImGui::Text("Chunk %lld, %lld", static_cast<long long>(std::floor(w.x / CHUNK_SIZE)),
+                    static_cast<long long>(std::floor(w.y / CHUNK_SIZE)));
+        if (mapLayerUsesDepth(params_.layer)) {
+            ImGui::Separator();
+            ImGui::Text("Schnitt bei y %.1f m: %s", probe.sectionY * vs, caveStateLabel(probe.cave.state));
+            if (probe.cave.state != CaveSample::OPEN_AIR && probe.cave.state != CaveSample::OPEN_WATER)
+                ImGui::Text("Untergrund: %s", gen_.undergroundBiomeInfo(probe.cave.underground).label.c_str());
+        }
+        ImGui::TextDisabled("Klick: hierher teleportieren");
+        ImGui::EndTooltip();
+    }
+
+    ImGui::SameLine();
+    ImGui::BeginChild("##mappanel", ImVec2(panelW, 0));
+    drawPanel(frame);
+    ImGui::EndChild();
+    ImGui::End();
+    return action;
+}
+
+std::optional<MapView::Action> MapView::draw(const Frame& frame, bool minimap) {
+    frame_++;
+    missingVisible_ = 0;
+    collectResults();
+    std::optional<Action> action;
+    if (fullscreen_) action = drawFullscreen(frame);
+    else if (minimap && minimap_) drawMinimap(frame);
+    submitRequests();
+    return action;
+}
+
+} // namespace game

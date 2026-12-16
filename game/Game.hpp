@@ -1,4 +1,5 @@
 #pragma once
+#include "MapView.hpp"
 #include "Player.hpp"
 #include "core/JobSystem.hpp"
 #include "platform/Window.hpp"
@@ -11,6 +12,7 @@
 #include "world/Structures.hpp"
 #include "world/World.hpp"
 #include "world/WorldGenerator.hpp"
+#include "world/WorldMap.hpp"
 
 #include <entt/entt.hpp>
 
@@ -34,8 +36,13 @@ struct LaunchOptions {
     bool hidden = false;
     int width = 0, height = 0;
     int debugView = 0;
+    bool screenshotUi = false;           // --ui: screenshot includes the ImGui overlay (debug window, map)
     std::filesystem::path map;           // write a top-down world map and exit
     double mapRadius = 1500.0;           // meters
+    bool mapRadiusSet = false;
+    int mapSize = 768;                   // pixels (--map)
+    MapLayerParams mapParams;            // --map-layer, --map-depth, --map-y (also the in-game map's start layer)
+    bool showMap = false;                // open the in-game map at start
     bool findCaves = false;              // with --map: also list cave spots
     std::filesystem::path catalog;       // render every structure variant to <dir>/<id>.bmp and exit
     std::string catalogFilter;           // with --catalog: comma-separated structure ids (empty = all)
@@ -46,6 +53,7 @@ struct LaunchOptions {
     int captureEvery = 0;                // with --move: also save a frame every n frames (<screenshot>_NNNN.bmp)
     u32 featuresOff = 0;                 // --features-off shadows,ao,indirect,water,temporal,exposure (profiling)
     double streamTest = 0.0;             // > 0: headless streaming test for this many seconds (see StreamTest.hpp)
+    bool mapVerify = false;              // with --map: compare the cave section with generated chunks
     std::filesystem::path settingsOverride; // JSON merge-patch applied on top of assets/settings.json
     static LaunchOptions parse(int argc, char** argv);
 };
@@ -60,7 +68,8 @@ private:
     void updateEditing(const Input& in, const dvec3& eye, const vec3& fwd);
     void drawUi(double fps, const dvec3& eye);
     FrameUniforms buildUniforms(const dvec3& eye, const vec3& fwd, float time);
-    void teleport(dvec3 voxelPos);
+    void teleport(dvec3 voxelPos, double liftMeters = 2.0);
+    void setMapOpen(bool open);
     void drawWeatherUi();
     void updateFogBase(const dvec3& eye, float dt);
     VolumetricSettings volumetricSettings() const;
@@ -103,6 +112,7 @@ private:
     Renderer renderer_;
     std::unique_ptr<World> world_;
     std::unique_ptr<PlayerSystem> players_;
+    std::unique_ptr<MapView> map_;
 
     entt::registry registry_;
     entt::entity player_ = entt::null;

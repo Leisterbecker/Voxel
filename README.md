@@ -128,6 +128,7 @@ Linux: `cmake --preset ninja-release && cmake --build --preset ninja-release`, S
 | Rechte Maustaste | Bauen (Kugel) |
 | Mausrad | Pinselgröße |
 | 1–9 | Baumaterial |
+| M | Karte (Vollbild) ein/aus |
 | F1 | Oberfläche ein/aus |
 | F2 | Screenshot |
 | F3 | Debug-Ansicht durchschalten |
@@ -136,22 +137,34 @@ Linux: `cmake --preset ninja-release && cmake --build --preset ninja-release`, S
 Im Debug-Fenster: Tageszeit, Grafikoptionen, Wetter (Voreinstellungen, Regler für jeden Wert, Mondphase,
 Qualität des volumetrischen Lichts), LOD-Statistik, nahe Orte mit Teleport.
 
+**Karte:** Oben rechts läuft eine Minimap mit. `M` öffnet die Vollbildkarte: Ziehen verschiebt, das Mausrad zoomt,
+ein Klick teleportiert (auf der Höhlen-Ebene in die Höhle, sonst auf die Oberfläche). Ebenen (Tasten 1–6): Biome,
+Höhe, Temperatur, Feuchte, Untergrundbiome und Höhlen-Querschnitt in wählbarer Tiefe oder absoluter Höhe.
+Der Tooltip zeigt Höhe, Biom, Klima, Chunk und am Schnitt Fels/Höhle samt Untergrundbiom.
+
 ## Kommandozeile
 
 ```
 voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--weather name] [--volumetric 0-3]
-          [--fly] [--size w,h] [--screenshot datei.bmp] [--validation] [--debug-view 0-7]
+          [--fly] [--size w,h] [--screenshot datei.bmp [--ui]] [--validation] [--debug-view 0-7]
           [--move vx,vy,vz] [--move-frames n] [--walk] [--move-realtime]
           [--capture-every n] [--stream-test sekunden]
           [--features-off shadows,ao,indirect,water,temporal,exposure,volumetric]
-          [--settings override.json] [--map karte.bmp [--map-radius m] [--find-caves]]
+          [--settings override.json] [--show-map]
+          [--map karte.bmp [--map-radius m] [--map-size px] [--find-caves] [--map-verify]]
+          [--map-layer biomes|height|temperature|humidity|underground|caves] [--map-depth m | --map-y m]
 ```
 
-* `--map` rendert eine Draufsicht der Welt (Biome, Relief, Wasser, Dörfer, POIs) ohne GPU und beendet sich.
-  Mit `--find-caves` werden zusätzlich Höhlen mit Startpositionen aufgelistet.
+* `--map` rendert eine Draufsicht der Welt ohne GPU und beendet sich (derselbe Kachel-Renderer wie die Ingame-Karte:
+  Biome, Relief, Wasser mit eigenem Spiegel, Pfade, Dörfer, POIs). `--map-layer` wählt die Ebene, `--map-depth`
+  (Meter unter der Oberfläche) bzw. `--map-y` (absolute Höhe) den Schnitt der Untergrund-Ebenen. Mit `--find-caves`
+  werden zusätzlich Höhlen mit Startpositionen aufgelistet, `--map-verify` vergleicht die Karte mit echt
+  generierten Chunks.
 * `--screenshot` wartet, bis die Welt vollständig geladen ist, lässt die Lichtakkumulation einschwingen
   (`renderer.screenshotAccumulateFrames`, Standard 48), speichert ein Bild und beendet sich. Das Log nennt
-  danach den GPU-Speicherbedarf je LOD-Ebene.
+  danach den GPU-Speicherbedarf je LOD-Ebene. Mit `--ui` enthält das Bild die Oberfläche (Debug-Fenster, Minimap);
+  `--show-map` öffnet die Vollbildkarte (Ebene und Ausschnitt über `--map-layer`, `--map-depth`/`--map-y`,
+  `--map-radius`).
 * `--move` (mit `--screenshot`): fliegt nach dem Laden mit dieser Geschwindigkeit (m/s) für `--move-frames`
   Schritte à 1/30 s und nimmt das Bild sofort auf – Test für Streaming-Artefakte.
 * `--walk` läuft bei `--move` wie ein Spieler (W gedrückt, ab 5 m/s mit Shift; Richtung aus `--move`, echte Physik), `--move-realtime` bewegt nach echter Frame-Zeit,
@@ -170,7 +183,7 @@ Fast alles ist datengetrieben in `assets/`:
 
 * `settings.json` – Voxelgröße, LOD-Ebenen, Sichtweite, GPU-Budget, Spielerwerte
 * `materials.json` – Farben, Variation, Leuchtkraft, Typ (fest / flüssig / Pflanze)
-* `biomes.json` – Ober- und Untergrundbiome
+* `biomes.json` – Ober- und Untergrundbiome (inkl. Anzeigename `label` und Kartenfarbe `mapColor`)
 * `worldgen.json` – Gelände, Flüsse, Höhlen, Noise, Dörfer, POIs
 * `structures.json` – Bäume, Häuser, Türme … (prozedurale Generatoren oder MagicaVoxel `.vox`)
 * `weather.json` – Wetter-Voreinstellungen (Dunst, Nebel, Wolken, Wind, Niederschlag, Nässe, Schnee, Gewitter)
