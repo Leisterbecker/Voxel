@@ -206,6 +206,13 @@ void BenchRecorder::frame(double frameMs, double gpuMs, size_t pendingJobs, doub
     maxBricks_ = std::max(maxBricks_, brickUsage);
 }
 
+void BenchRecorder::profile(const prof::FrameRecord& f) {
+    for (int i = 0; i < prof::MAX_SCOPES; ++i) scopeSum_[i] += f.scopeMs[i];
+    for (int i = 0; i < prof::MAX_GPU_PASSES; ++i) gpuPassSum_[i] += f.gpuPassMs[i];
+    for (int i = 0; i < prof::MAX_COUNTERS; ++i) counterSum_[i] += f.counters[i];
+    ++profiled_;
+}
+
 nlohmann::json BenchRecorder::result(const nlohmann::json& context, u64 chunksGenerated) const {
     double total = 0;
     for (double x : frameMs_) total += x;
@@ -218,6 +225,18 @@ nlohmann::json BenchRecorder::result(const nlohmann::json& context, u64 chunksGe
     r["chunksGenerated"] = chunksGenerated;
     r["maxPendingJobs"] = maxPending_;
     r["maxBrickUsagePercent"] = std::round(maxBricks_ * 1000.0) / 10.0;
+    if (profiled_ > 0) {
+        const double n = static_cast<double>(profiled_);
+        auto r3 = [](double v) { return std::round(v * 1000.0) / 1000.0; };
+        nlohmann::json cpu = nlohmann::json::object(), gpu = nlohmann::json::object(), counters = nlohmann::json::object();
+        for (int i = 0; i < prof::scopeCount(); ++i)
+            if (scopeSum_[i] > 0) cpu[prof::scopeName(i)] = r3(scopeSum_[i] / n);
+        for (int i = 0; i < prof::gpuPassCount(); ++i) gpu[prof::gpuPassName(i)] = r3(gpuPassSum_[i] / n);
+        for (int i = 0; i < prof::counterCount(); ++i) counters[prof::counterName(i)] = r3(counterSum_[i] / n);
+        r["cpuMs"] = cpu;         // average per frame, main thread, inclusive
+        r["gpuPassMs"] = gpu;     // average per frame
+        r["countersAvg"] = counters;
+    }
     return r;
 }
 

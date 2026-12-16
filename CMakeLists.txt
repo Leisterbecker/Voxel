@@ -19,6 +19,7 @@ if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
 endif()
 
 option(VOX_NATIVE_ARCH "Optimize for the CPU of the build machine (AVX2 etc.)" OFF)
+option(VOX_TRACY "Tracy profiler client (connect with the Tracy GUI of the same version, see cmake/Dependencies.cmake)" OFF)
 
 include(cmake/Dependencies.cmake)
 
@@ -52,6 +53,10 @@ add_library(engine STATIC ${ENGINE_SOURCES})
 target_include_directories(engine PUBLIC ${PROJECT_SOURCE_DIR}/engine)
 target_link_libraries(engine PUBLIC
     volk vma SDL3::SDL3-static glm::glm FastNoise nlohmann_json::nlohmann_json EnTT::EnTT imgui ogt_vox)
+if(VOX_TRACY)
+    target_link_libraries(engine PUBLIC Tracy::TracyClient)
+    target_compile_definitions(engine PUBLIC VOX_TRACY)
+endif()
 target_compile_definitions(engine PUBLIC
     GLM_FORCE_DEPTH_ZERO_TO_ONE GLM_FORCE_RADIANS GLM_ENABLE_EXPERIMENTAL
     VOX_SOURCE_DIR="${PROJECT_SOURCE_DIR}"

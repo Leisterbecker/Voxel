@@ -102,6 +102,16 @@ public:
     // drawn at this level yet (not generated or no GPU memory). `nearFraction` counts only the inner part.
     size_t notShownInRegion(int level, dvec3 camera, double radiusXZ, double radiusY, double nearFraction = 1.0) const;
 
+    // CPU memory of the loaded chunks (iterates all chunks: call a few times per second at most).
+    struct MemoryStats {
+        size_t entries[MAX_LEVELS] = {};     // loaded or pending chunk slots
+        size_t denseChunks[MAX_LEVELS] = {}; // chunks with voxel data (not uniform)
+        size_t denseBricks[MAX_LEVELS] = {};
+        size_t modifiedChunks = 0;
+        double cpuMB = 0;                    // chunk objects + dense bricks
+    };
+    MemoryStats memoryStats() const;
+
     // Player edits (modified level-0 chunks), e.g. to carry them over when the world is rebuilt.
     using ModifiedChunks = std::unordered_map<i64vec3, std::shared_ptr<Chunk>, I64Vec3Hash>;
     const ModifiedChunks& modifiedChunks() const { return modified_; }

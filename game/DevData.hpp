@@ -1,6 +1,7 @@
 #pragma once
 // Data for reproducible debugging: bookmarks (named camera positions), camera paths and benchmark results.
 // Bookmarks and paths live in scenes/bookmarks.json and scenes/paths.json, so they are shared through the repo.
+#include "core/Profiler.hpp"
 #include "core/Types.hpp"
 
 #include <nlohmann/json.hpp>
@@ -63,6 +64,7 @@ private:
 class BenchRecorder {
 public:
     void frame(double frameMs, double gpuMs, size_t pendingJobs, double brickUsage);
+    void profile(const prof::FrameRecord& f); // CPU scopes, GPU passes and counters of a finished frame
     // Summary as JSON; `context` (settings, device, path, ...) is stored with it.
     nlohmann::json result(const nlohmann::json& context, u64 chunksGenerated) const;
     size_t frames() const { return frameMs_.size(); }
@@ -71,6 +73,10 @@ private:
     std::vector<double> frameMs_, gpuMs_;
     size_t maxPending_ = 0;
     double maxBricks_ = 0;
+    std::array<double, prof::MAX_SCOPES> scopeSum_{};
+    std::array<double, prof::MAX_GPU_PASSES> gpuPassSum_{};
+    std::array<double, prof::MAX_COUNTERS> counterSum_{};
+    size_t profiled_ = 0;
 };
 
 } // namespace game

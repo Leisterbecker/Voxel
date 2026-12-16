@@ -2,6 +2,7 @@
 
 #include "core/Hash.hpp"
 #include "core/Log.hpp"
+#include "core/Profiler.hpp"
 
 #include <imgui_impl_vulkan.h>
 
@@ -239,7 +240,7 @@ void MapView::submitRequests() {
                 sh->done.push_back(std::move(res));
             }
             sh->inFlight--;
-        });
+        }, "Kartenkachel");
     }
     requests_.clear();
 
@@ -571,6 +572,7 @@ std::optional<MapView::Action> MapView::drawFullscreen(const Frame& frame) {
 }
 
 std::optional<MapView::Action> MapView::draw(const Frame& frame, bool minimap) {
+    VOX_PROFILE_SCOPE("Karte");
     frame_++;
     missingVisible_ = 0;
     collectResults();

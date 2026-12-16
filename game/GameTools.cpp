@@ -3,6 +3,7 @@
 
 #include "core/Log.hpp"
 #include "core/Paths.hpp"
+#include "core/Profiler.hpp"
 
 #include <chrono>
 #include <ctime>
@@ -65,6 +66,7 @@ void Game::updatePlayback(float dt) {
             p.loading = false;
             p.elapsed = 0;
             p.chunksAtStart = world_->stats().chunksGenerated;
+            p.jobsAtStart = jobs_->categoryStats();
             log::info("Pfad {}: Start, {:.0f} m in {:.1f} s{}", p.name, p.path.length(), p.seconds,
                       p.benchOut.empty() ? "" : " (Benchmark)");
         }
@@ -74,6 +76,7 @@ void Game::updatePlayback(float dt) {
         const auto gs = gpuWorld_.stats();
         p.bench.frame(dt * 1000.0, renderer_.gpuLastFrameMs(), world_->stats().pendingJobs,
                       static_cast<double>(gs.bricksUsed) / std::max(1u, gs.bricksCapacity));
+        if (const auto last = prof::history(1); !last.empty()) p.bench.profile(last.back());
     }
     p.elapsed += dt;
     const double t = p.elapsed / p.seconds;
@@ -103,7 +106,16 @@ void Game::updatePlayback(float dt) {
             {"seed", generator_->seed()},
             {"patches", patches},
         };
-        const nlohmann::json r = p.bench.result(context, world_->stats().chunksGenerated - p.chunksAtStart);
+        nlohmann::json r = p.bench.result(context, world_->stats().chunksGenerated - p.chunksAtStart);
+        // Jobs during the run: count and mean execution time per category (chunk generation per LOD level).
+        nlohmann::json jobs = nlohmann::json::object();
+        for (const auto& c : jobs_->categoryStats()) {
+            double count = static_cast<double>(c.completed), total = c.totalMs;
+            for (const auto& s : p.jobsAtStart)
+                if (std::string(s.name) == c.name) count -= static_cast<double>(s.completed), total -= s.totalMs;
+            if (count > 0) jobs[c.name] = {{"count", count}, {"avgMs", std::round(total / count * 1000.0) / 1000.0}};
+        }
+        r["jobs"] = jobs;
         std::error_code ec;
         if (p.benchOut.has_parent_path()) fs::create_directories(p.benchOut.parent_path(), ec);
         std::ofstream(p.benchOut) << r.dump(2) << "\n";

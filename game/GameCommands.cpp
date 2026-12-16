@@ -2,6 +2,7 @@
 #include "Game.hpp"
 
 #include "core/Log.hpp"
+#include "core/Profiler.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -236,6 +237,26 @@ void Game::registerCommands() {
     c.bindInt("debug.view", "Debug-Ansicht (0 normal, 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Himmel, 6 AO, 7 Laterne)",
               debugView_, 0, 7);
     c.bindBool("ui.show", "Oberflaeche (F1)", showUi_);
+    c.bindBool("ui.profiler", "Profiler-Fenster (F5)", profiler_.open);
+    c.addCommand(
+        "profile", "profile [frames] | trace <sekunden> [datei.json] | pause | resume",
+        "Profil der letzten Frames als Text; trace = Chrome/Perfetto-Trace aller Threads (wartet bis fertig)",
+        [this](const Args& a) {
+            const std::string sub = a.size() > 1 ? a[1] : "";
+            if (sub == "trace") {
+                const double seconds = a.size() > 2 ? std::stod(a[2]) : 5.0;
+                const auto stamp = std::chrono::system_clock::now().time_since_epoch().count() / 1000000;
+                const std::filesystem::path file = a.size() > 3 ? a[3] : "trace_" + std::to_string(stamp) + ".json";
+                if (!prof::startTrace(seconds, file)) throw std::runtime_error("Es laeuft schon ein Trace");
+                log::info("Trace {:.1f} s -> {}", seconds, file.string());
+                console_->waitFor([] { return !prof::tracing(); }, "profile trace", seconds + 60.0);
+            } else if (sub == "pause" || sub == "resume") {
+                prof::setPaused(sub == "pause");
+            } else {
+                ProfilerView::logSummary(profilerContext(), sub.empty() ? 120 : std::stoi(sub));
+            }
+        },
+        [] { return std::vector<std::string>{"trace", "pause", "resume"}; });
     c.addVar(
         "ui.console", "Konsole offen (0/1)", [this] { return std::string(console_->isOpen() ? "1" : "0"); },
         [this](const std::string& s) {
