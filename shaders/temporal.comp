@@ -17,10 +17,35 @@ void main() {
     if (px.x >= size.x || px.y >= size.y) return;
 
     vec4 cur = imageLoad(gPos[curBuf()], px);
-    vec3 sampleLight = imageLoad(gLight, px).rgb;
+    vec4 lightSample = imageLoad(gLight, px);
+    vec3 sampleLight = lightSample.rgb;
     if (cur.w < 0.0) {
         imageStore(history[curBuf()], px, vec4(sampleLight, 0.0));
         return;
+    }
+    // Indirect light from indirect.comp: a distance-weighted average of the samples of the 3x3 surrounding 2x2 blocks
+    // that were traced from the same surface (up to 9 independent rays per pixel and frame, so less noise than one
+    // full-resolution ray, and no light across edges). None found (thin features): this frame keeps the history.
+    bool haveSample = true;
+    if (lightSample.a >= 0.0) {
+        ivec2 blk = px / 2;
+        ivec2 halfSize = (ivec2(U.flags.zw) + 1) / 2;
+        vec3 indirect = vec3(0.0);
+        float wsum = 0.0;
+        for (int i = 0; i < 9; ++i) {
+            ivec2 b = blk + ivec2(i % 3, i / 3) - 1;
+            if (any(lessThan(b, ivec2(0))) || any(greaterThanEqual(b, halfSize))) continue;
+            vec4 v = imageLoad(gIndirect, b);
+            if (v.a < 0.0) continue;
+            ivec2 src = b * 2 + ivec2(int(v.a) & 1, int(v.a) >> 1);
+            if (src != px && !sameSurface(cur, imageLoad(gPos[curBuf()], src))) continue;
+            vec2 d = vec2(src - px);
+            float w = exp(-dot(d, d) * 0.125); // sigma 2 px
+            indirect += v.rgb * w;
+            wsum += w;
+        }
+        haveSample = wsum > 0.0;
+        if (haveSample) sampleLight += indirect / wsum * (U.sunColor.w * U.lighting.y * lightSample.a);
     }
 
     vec3 histLight = vec3(0.0);
@@ -55,6 +80,10 @@ void main() {
                 histCount = acc.a;
             }
         }
+    }
+    if (!haveSample && histCount > 0.0) {
+        imageStore(history[curBuf()], px, vec4(histLight, histCount));
+        return;
     }
     float count = min(histCount + 1.0, max(U.lighting.z, 1.0));
     vec3 light = mix(histLight, sampleLight, 1.0 / count);

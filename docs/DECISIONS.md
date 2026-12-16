@@ -208,3 +208,30 @@ Wasserpflanzen: `inWater`/`onWater` mit `waterDepth` und `waterBody` (still/sea/
 Pflanzen dürfen Wasser überschreiben. Meer: Tiefe unter 0 m mit `oceanDepthScale` (3) gestreckt, Küste unverändert.
 Bekannt: an Kachelgrenzen können Flüsse versetzt sein (Einzugsgebiete über den Rand hinaus); Wasserfälle sind bisher
 steile Stufen im Wasserspiegel, kein Wasservorhang.
+
+## D-R1 – Performance: schnellere Traversierung, indirektes Licht in halber Auflösung
+Messung (GTX 1660, 1600×900): 17–29 fps, GPU-gebunden. Aufschlüsselung des Raymarch-Passes (`--features-off`):
+Primärstrahl ~36 %, indirekter Strahl samt Schatten am Abprallpunkt ~60 %, AO ~1 %; Nachpässe ~5 %.
+1. **Traversierung** (bitgleiches Bild): Slot ohne Integer-Modulo (CPU liefert den Slot der Box-Ecke, Shader
+   subtrahiert und klappt einmal um), Chunk-Slot und Brick-Eintrag werden nur beim Wechsel neu geladen, die
+   Materialtabelle nur bei gesetzter Skip-Maske. Primärstrahl −27 %.
+2. **Indirektes Licht in halber Auflösung** (`indirect.comp`): ein Strahl je 2×2-Block, der Startpixel rotiert pro
+   Frame. Der Temporal-Pass mittelt für jeden Pixel die Samples der 3×3 Nachbarblöcke, die von derselben Fläche
+   stammen (Gauß, σ = 2 px) – bis zu 9 unabhängige Strahlen pro Pixel und Frame, ruhiger als vorher ein Strahl in
+   voller Auflösung, kein Licht über Kanten. Ohne passendes Sample behält der Pixel in diesem Frame seine History.
+   Sonnenschatten und AO bleiben in voller Auflösung, Wassergrund rechnet weiter vollständig im Raymarch-Pass.
+3. **Belegungsmaske je Brick** (bitgleiche Geometrie): 2 Wörter vor den Voxeln, ein Bit je 2³-Zelle; der Strahl
+   überspringt leere Zellen in dichten Bricks in einem Schritt (Blattbüschel, Gras). Primärstrahl nochmals −20 %,
+   Speicher +0,8 %.
+4. **Inhaltsobergrenze je Ebene** (bitgleich): Beim Grid-Upload wird die höchste Chunk-Reihe mit Inhalt bestimmt
+   (fehlende Chunks zählen als Inhalt); Strahlen nach oben verlassen die Ebene dort statt erst an der Box-Oberkante.
+   Offenes Gelände −8 %, Wald kaum messbar (eine Bergspitze hebt die Grenze für die ganze Ebene).
+5. **Direkter Folgeschritt** (bildgleich bis auf Rundung an 1 Pixel, gleiche Schrittzahl): Nach einem Luftvoxel
+   in einem dichten Brick ist das nächste Voxel durch die Austrittsachse bekannt; Position, `floor` und
+   Achsenkorrektur entfallen. **Brick-Pools als Spezialisierungskonstante**: Der Treiber faltet die Poolauswahl auf
+   die tatsächliche Zahl (GTX 1660: 2 statt 16 Zweige). Abwechselnd gemessen: Raymarch −8,5 %, gesamt −6,5 %.
+Messhinweis: lavapipe-Zeiten schwanken mit der Container-Last um ±10 %; Vergleiche nur abwechselnd mit zwei
+Programmkopien (alt/neu) messen, nie gegen ältere Läufe.
+Ergebnis auf lavapipe (Wald, 640×360): 400 → ~165 ms gesamt, mittlere Bildhelligkeit gleich. Verworfen: Nebelfarbe
+ohne Wolken (kein messbarer Gewinn, minimal anderes Bild).
+GPU-Zeit je Pass steht im F1-Fenster und im Log (`passTimings`).

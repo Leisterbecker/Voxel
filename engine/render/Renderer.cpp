@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <format>
 
 namespace vox {
 
@@ -51,7 +52,7 @@ void computeBarrier(VkCommandBuffer cmd, VkPipelineStageFlags2 srcStage = VK_PIP
     vkCmdPipelineBarrier2(cmd, &dep);
 }
 
-constexpr uint32_t BINDING_COUNT = 14;
+constexpr uint32_t BINDING_COUNT = 15;
 
 // Halton sequence value (base 2 or 3) for TAA jitter.
 float halton(u32 index, u32 base) {
@@ -94,7 +95,7 @@ void Renderer::init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, cons
         f.uniforms = vk.createBuffer(sizeof(FrameUniforms), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true, "frame.uniforms");
         VkQueryPoolCreateInfo qci{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
         qci.queryType = VK_QUERY_TYPE_TIMESTAMP;
-        qci.queryCount = 2;
+        qci.queryCount = PASS_COUNT + 1;
         VK_CHECK(vkCreateQueryPool(vk.device, &qci, nullptr, &f.timestamps));
     }
 
@@ -121,7 +122,8 @@ void Renderer::shutdown() {
         vkDestroyFence(vk_->device, f.fence, nullptr);
         vkDestroyCommandPool(vk_->device, f.pool, nullptr);
     }
-    for (VkPipeline p : {raymarchPipeline_, temporalPipeline_, exposurePipeline_, compositePipeline_, taaPipeline_})
+    for (VkPipeline p :
+         {raymarchPipeline_, indirectPipeline_, temporalPipeline_, exposurePipeline_, compositePipeline_, taaPipeline_})
         vkDestroyPipeline(vk_->device, p, nullptr);
     vk_->destroyBuffer(exposureBuffer_);
     vkDestroyPipelineLayout(vk_->device, pipelineLayout_, nullptr);
@@ -227,11 +229,13 @@ void Renderer::createTarget() {
     gDirect_ = vk_->createImage2D(extent, VK_FORMAT_R16G16B16A16_SFLOAT, storage, "gbuffer.direct");
     gLight_ = vk_->createImage2D(extent, VK_FORMAT_R16G16B16A16_SFLOAT, storage, "gbuffer.light");
     gColor_ = vk_->createImage2D(extent, VK_FORMAT_R16G16B16A16_SFLOAT, storage, "color.ldr");
+    gIndirect_ = vk_->createImage2D({(extent.width + 1) / 2, (extent.height + 1) / 2}, VK_FORMAT_R16G16B16A16_SFLOAT, storage,
+                                    "light.indirect");
     for (Image& img : colorHistory_) img = vk_->createImage2D(extent, VK_FORMAT_R16G16B16A16_SFLOAT, storage, "color.history");
     vk_->immediateSubmit([&](VkCommandBuffer cmd) {
         for (VkImage img : {target_.image, gPos_[0].image, gPos_[1].image, history_[0].image, history_[1].image,
                             gAlbedo_.image, gDirect_.image, gLight_.image, gColor_.image, colorHistory_[0].image,
-                            colorHistory_[1].image})
+                            colorHistory_[1].image, gIndirect_.image})
             imageBarrier(cmd, img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_NONE, 0,
                          VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
     });
@@ -246,12 +250,13 @@ void Renderer::destroyTargets() {
     vk_->destroyImage(gDirect_);
     vk_->destroyImage(gLight_);
     vk_->destroyImage(gColor_);
+    vk_->destroyImage(gIndirect_);
     for (Image& img : colorHistory_) vk_->destroyImage(img);
 }
 
 void Renderer::createPipelines() {
     // One layout for all passes: 0 output image, 1 uniforms, 2-5 world buffers, 6-10 lighting G-buffer,
-    // 11 exposure state, 12 color before TAA, 13 TAA history.
+    // 11 exposure state, 12 color before TAA, 13 TAA history, 14 indirect light (half resolution).
     VkDescriptorSetLayoutBinding bindings[BINDING_COUNT]{};
     bindings[0] = {0, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[1] = {1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
@@ -263,12 +268,13 @@ void Renderer::createPipelines() {
     bindings[11] = {11, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[12] = {12, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[13] = {13, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 2, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    bindings[14] = {14, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     VkDescriptorSetLayoutCreateInfo lci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     lci.bindingCount = BINDING_COUNT;
     lci.pBindings = bindings;
     VK_CHECK(vkCreateDescriptorSetLayout(vk_->device, &lci, nullptr, &setLayout_));
 
-    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 12 * FRAMES},
+    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 13 * FRAMES},
                                     {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, FRAMES},
                                     {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (5 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
     VkDescriptorPoolCreateInfo dpci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
@@ -296,6 +302,11 @@ void Renderer::createPipelines() {
         cpci.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
         cpci.stage.module = module;
         cpci.stage.pName = "main";
+        // Specialization: number of brick pools in use (shaders/common.glsl, BRICK_POOL_COUNT).
+        const int32_t poolCount = world_->brickPoolCount();
+        const VkSpecializationMapEntry entry{0, 0, sizeof(int32_t)};
+        const VkSpecializationInfo spec{1, &entry, sizeof(int32_t), &poolCount};
+        cpci.stage.pSpecializationInfo = &spec;
         cpci.layout = pipelineLayout_;
         VkPipeline pipeline = VK_NULL_HANDLE;
         VK_CHECK(vkCreateComputePipelines(vk_->device, VK_NULL_HANDLE, 1, &cpci, nullptr, &pipeline));
@@ -307,6 +318,7 @@ void Renderer::createPipelines() {
     exposurePipeline_ = create("exposure.comp.spv");
     compositePipeline_ = create("composite.comp.spv");
     taaPipeline_ = create("taa.comp.spv");
+    indirectPipeline_ = create("indirect.comp.spv");
 }
 
 void Renderer::writeDescriptors() {
@@ -356,6 +368,8 @@ void Renderer::writeDescriptors() {
         writes[12].pImageInfo = &color;
         writes[13].descriptorCount = 2;
         writes[13].pImageInfo = colorHist;
+        const VkDescriptorImageInfo indirect = info(gIndirect_);
+        writes[14].pImageInfo = &indirect;
         vkUpdateDescriptorSets(vk_->device, BINDING_COUNT, writes, 0, nullptr);
     }
 }
@@ -412,10 +426,13 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
 
     // GPU timing of the previous use of this frame slot.
     if (f.timestampsValid) {
-        uint64_t ts[2];
-        if (vkGetQueryPoolResults(vk_->device, f.timestamps, 0, 2, sizeof(ts), ts, sizeof(uint64_t),
-                                  VK_QUERY_RESULT_64_BIT) == VK_SUCCESS)
-            gpuMs_ = gpuMs_ * 0.9 + 0.1 * (static_cast<double>(ts[1] - ts[0]) * timestampPeriod_ * 1e-6);
+        uint64_t ts[PASS_COUNT + 1];
+        if (vkGetQueryPoolResults(vk_->device, f.timestamps, 0, PASS_COUNT + 1, sizeof(ts), ts, sizeof(uint64_t),
+                                  VK_QUERY_RESULT_64_BIT) == VK_SUCCESS) {
+            const auto ms = [&](int a, int b) { return static_cast<double>(ts[b] - ts[a]) * timestampPeriod_ * 1e-6; };
+            gpuMs_ = gpuMs_ * 0.9 + 0.1 * ms(0, PASS_COUNT);
+            for (int i = 0; i < PASS_COUNT; ++i) passMs_[i] = passMs_[i] * 0.9 + 0.1 * ms(i, i + 1);
+        }
     }
     if (screenshotCopied_ && screenshotFrame_ == current_) saveScreenshot();
 
@@ -459,7 +476,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
     bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     VK_CHECK(vkBeginCommandBuffer(cmd, &bi));
-    vkCmdResetQueryPool(cmd, f.timestamps, 0, 2);
+    vkCmdResetQueryPool(cmd, f.timestamps, 0, PASS_COUNT + 1);
 
     world_->recordUploads(cmd, current_);
 
@@ -471,21 +488,18 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
                  VK_ACCESS_2_TRANSFER_READ_BIT, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
     vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, f.timestamps, 0);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipelineLayout_, 0, 1, &f.set, 0, nullptr);
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, raymarchPipeline_);
-    vkCmdDispatch(cmd, gx, gy, 1);
-    computeBarrier(cmd);
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, temporalPipeline_);
-    vkCmdDispatch(cmd, gx, gy, 1);
-    computeBarrier(cmd);
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, exposurePipeline_);
-    vkCmdDispatch(cmd, 1, 1, 1);
-    computeBarrier(cmd);
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, compositePipeline_);
-    vkCmdDispatch(cmd, gx, gy, 1);
-    computeBarrier(cmd);
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, taaPipeline_);
-    vkCmdDispatch(cmd, gx, gy, 1);
-    vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, f.timestamps, 1);
+    // Passes, each followed by a timestamp (GPU time per pass in the debug UI and logs).
+    const VkPipeline passes[PASS_COUNT] = {raymarchPipeline_, indirectPipeline_, temporalPipeline_, exposurePipeline_,
+                                           compositePipeline_, taaPipeline_};
+    const uint32_t hx = ((target_.extent.width + 1) / 2 + 7) / 8, hy = ((target_.extent.height + 1) / 2 + 7) / 8;
+    for (int i = 0; i < PASS_COUNT; ++i) {
+        if (i > 0) computeBarrier(cmd);
+        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, passes[i]);
+        if (passes[i] == exposurePipeline_) vkCmdDispatch(cmd, 1, 1, 1);
+        else if (passes[i] == indirectPipeline_) vkCmdDispatch(cmd, hx, hy, 1);
+        else vkCmdDispatch(cmd, gx, gy, 1);
+        vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, f.timestamps, static_cast<uint32_t>(i + 1));
+    }
 
     // Blit to the swapchain (scales and converts to sRGB).
     imageBarrier(cmd, target_.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
@@ -569,6 +583,12 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
 
     current_ = (current_ + 1) % FRAMES;
     frameCounter_++;
+}
+
+std::string Renderer::passTimings() const {
+    std::string s;
+    for (int i = 0; i < PASS_COUNT; ++i) s += std::format("{}{} {:.2f}", i ? ", " : "", PASS_NAMES[i], passMs_[i]);
+    return s + std::format(" | total {:.2f} ms", gpuMs_);
 }
 
 float Renderer::exposure() const {

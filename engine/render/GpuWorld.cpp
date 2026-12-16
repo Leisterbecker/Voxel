@@ -2,6 +2,7 @@
 
 #include "core/Log.hpp"
 
+#include <algorithm>
 #include <cstring>
 #include <unordered_set>
 
@@ -21,18 +22,18 @@ void GpuWorld::init(VulkanContext& vk, const WorldSettings& settings, size_t bri
     // buffers as the budget needs (up to MAX_BRICK_POOLS).
     const VkDeviceSize maxRange = std::min<VkDeviceSize>(vk.properties.limits.maxStorageBufferRange, VkDeviceSize(1) << 30);
     brickPoolShift_ = 0;
-    while ((VkDeviceSize(sizeof(Brick)) << (brickPoolShift_ + 1)) <= maxRange) brickPoolShift_++;
+    while ((VkDeviceSize(GPU_BRICK_BYTES) << (brickPoolShift_ + 1)) <= maxRange) brickPoolShift_++;
     const VkDeviceSize poolBricks = VkDeviceSize(1) << brickPoolShift_;
-    VkDeviceSize budgetBricks = static_cast<VkDeviceSize>(brickBudgetMB) * 1024 * 1024 / sizeof(Brick);
+    VkDeviceSize budgetBricks = static_cast<VkDeviceSize>(brickBudgetMB) * 1024 * 1024 / GPU_BRICK_BYTES;
     if (budgetBricks > poolBricks * MAX_BRICK_POOLS) {
         log::warn("Brick budget {} MB exceeds {} pools of {} MB, clamping", brickBudgetMB, MAX_BRICK_POOLS,
-                  poolBricks * sizeof(Brick) / 1048576);
+                  poolBricks * GPU_BRICK_BYTES / 1048576);
         budgetBricks = poolBricks * MAX_BRICK_POOLS;
     }
     brickCapacity_ = static_cast<u32>(budgetBricks);
     for (VkDeviceSize first = 0; first < budgetBricks; first += poolBricks) {
         const VkDeviceSize count = std::min(poolBricks, budgetBricks - first);
-        brickPools_.push_back(vk.createBuffer(count * sizeof(Brick), usage, false, "world.bricks"));
+        brickPools_.push_back(vk.createBuffer(count * GPU_BRICK_BYTES, usage, false, "world.bricks"));
     }
 
     stagingSize_ = stagingMB * 1024 * 1024;
@@ -59,7 +60,7 @@ void GpuWorld::init(VulkanContext& vk, const WorldSettings& settings, size_t bri
     });
     vk.destroyBuffer(upload);
     log::info("GPU world: {} brick slots ({} MB in {} pools), {} chunk records", brickCapacity_,
-              static_cast<size_t>(brickCapacity_) * sizeof(Brick) / 1048576, brickPools_.size(), recordCapacity_);
+              static_cast<size_t>(brickCapacity_) * GPU_BRICK_BYTES / 1048576, brickPools_.size(), recordCapacity_);
 }
 
 void GpuWorld::shutdown() {
@@ -103,9 +104,20 @@ u32 GpuWorld::uploadChunk(const Chunk& chunk) {
             freeBricks_.pop_back();
             slot = bi;
             entries[b] = bi + 1;
+            // Occupancy: bit (cx + 4 cy + 16 cz) is set if the 2^3 cell at (cx, cy, cz) holds a non-air voxel.
+            std::array<u32, GPU_BRICK_WORDS> words{};
+            u64 occupancy = 0;
+            for (int z = 0; z < BRICK_SIZE; ++z)
+                for (int y = 0; y < BRICK_SIZE; ++y)
+                    for (int x = 0; x < BRICK_SIZE; ++x)
+                        if (br->v[inBrickIndex(x, y, z)] != AIR)
+                            occupancy |= u64(1) << ((x >> 1) + 4 * (y >> 1) + 16 * (z >> 1));
+            words[0] = static_cast<u32>(occupancy);
+            words[1] = static_cast<u32>(occupancy >> 32);
+            std::memcpy(&words[2], br->v.data(), sizeof(br->v));
             const u32 mask = (1u << brickPoolShift_) - 1u;
-            push(BRICKS + static_cast<int>(bi >> brickPoolShift_), static_cast<VkDeviceSize>(bi & mask) * sizeof(Brick),
-                 br->v.data(), sizeof(Brick));
+            push(BRICKS + static_cast<int>(bi >> brickPoolShift_), static_cast<VkDeviceSize>(bi & mask) * GPU_BRICK_BYTES,
+                 words.data(), GPU_BRICK_BYTES);
         } else {
             slot = INVALID;
             const MaterialId m = chunk.brickUniform(b);
@@ -128,8 +140,20 @@ void GpuWorld::freeChunk(u32 record) {
 
 void GpuWorld::uploadGrid(int level, const std::vector<u32>& slots, i64vec3 boxMin) {
     push(GRID, static_cast<VkDeviceSize>(level) * slots.size() * 4, slots.data(), slots.size() * 4);
+    // Highest box row with content (not generated / missing counts as content): above it a level holds only air,
+    // so upward rays can leave the level there (exact, see traceRay).
+    const ivec3 g = settings_.grid;
+    const int rowOfBoxMin = static_cast<int>(floorMod(boxMin.y, static_cast<i64>(g.y)));
+    int topRow = -1;
+    for (size_t i = 0; i < slots.size(); ++i) {
+        if (slots[i] == 0u) continue;
+        const int sy = static_cast<int>((i / static_cast<size_t>(g.x)) % static_cast<size_t>(g.y));
+        topRow = std::max(topRow, (sy - rowOfBoxMin + g.y) % g.y);
+        if (topRow == g.y - 1) break;
+    }
     pendingOps_.back().level = level;
     pendingOps_.back().boxMin = boxMin;
+    pendingOps_.back().topChunkY = boxMin.y + topRow + 1;
 }
 
 void GpuWorld::stageUploads(int frame) {
@@ -157,7 +181,7 @@ void GpuWorld::stageUploads(int frame) {
         std::memcpy(static_cast<u8*>(staging.mapped) + used, pendingData_.data() + op.srcOffset, op.size);
         groups.back().regions[op.target].push_back({used, op.dstOffset, op.size});
         used += op.size;
-        if (op.target == GRID) gridBoxes_[op.level] = {op.boxMin, true};
+        if (op.target == GRID) gridBoxes_[op.level] = {op.boxMin, true, op.topChunkY};
     }
 
     if (consumed == pendingOps_.size()) {
