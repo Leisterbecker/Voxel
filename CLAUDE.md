@@ -1,0 +1,79 @@
+# CLAUDE.md – Arbeitsgrundlage für dieses Repo
+
+Das Repo ist die einzige Wahrheit. Vor größeren Änderungen `docs/ROADMAP.md` und `docs/DECISIONS.md`
+lesen; neue Architekturentscheidungen dort eintragen, erledigte Roadmap-Punkte abhaken.
+Sprache: Code, Kommentare, Bezeichner Englisch; Doku und UI-Texte Deutsch.
+
+## Überblick
+
+Micro-Voxel-Engine (C++20, Vulkan 1.3) + Spiel. Rendering per Compute-Raymarching direkt auf einer
+spärlichen Voxelstruktur, keine Meshes.
+
+```
+engine/core      Typen (glm), Logging, Hashes/RNG, JobSystem (Prioritäts-Threadpool), Pfade
+engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBuilder, Structures (+Generators),
+                 Noise (FastNoise2-Wrapper), WorldGenerator, World (Clipmap-Streaming, Edits, Raycast)
+engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer
+engine/platform  SDL3-Fenster und Eingabe
+engine/physics   CharacterController (AABB gegen Level-0-Voxel, Step-up)
+game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten + System), MapTool
+shaders/         raymarch.comp (+ common.glsl), mit glslc nach build/shaders/*.spv
+assets/          JSON-Daten (siehe README)
+```
+
+### Weltmodell
+
+* Voxelgröße `settings.voxelSize` (Standard 0,1 m). Weltkoordinaten = Level-0-Voxel als `i64`/`double`.
+* **Clipmap**: `levels` Ebenen, Ebene *l* hat Voxel der Größe 2^l. Jede Ebene ist ein toroidales Gitter
+  aus `grid` Chunks um die Kamera. Eine Ebene wird erst „committed“, wenn alle Chunks ihres Zielbereichs
+  generiert sind (kein Flackern), Hysterese verhindert ständiges Nachladen.
+* **Chunks**: 32³, 4³ Bricks; Brick ist uniform (ein Material) oder dicht (512 × u16).
+  Uniforme Chunks (Luft, Stein) kosten fast nichts → vertikal unbegrenzt.
+* **Generator** ist eine reine Funktion `(seed, level, chunk) → Chunk` → threadsicher, deterministisch,
+  beliebig weit erkundbar. Spalten-Cache (Höhe, Biom, Strata, Strukturen) pro Spalte.
+* **Edits**: `World::editSphere` ändert Level-0-Chunks, gibt sie per Mehrheits-Downsampling an gröbere
+  Ebenen weiter. Geänderte Chunks bleiben in `modified_` (noch keine Persistenz auf Platte).
+* **Strukturen**: werden beim Start gebacken (Generator + Varianten oder `.vox`), mit Mip-Kette pro
+  LOD-Ebene. Platzierung = Stempeln mit 90°-Rotationen, keine Generierung pro Baum.
+
+### GPU
+
+* Buffer: Grid (Slot pro Chunk und Ebene), Chunk-Records (64 u32 Brick-Einträge), Brick-Pool, Materialien.
+  Slotkodierung: 0 = leer, `0x80000000|mat` = uniform, sonst Record+1.
+* Raymarching hierarchisch (Chunk 32 → Brick 8 → Voxel), Ebene für Ebene von fein nach grob. Grenzübertritte
+  setzen die Zellachse explizit (kein Epsilon-Nudge; sonst hängen streifende Strahlen fest).
+* Render-Origin ist auf die gröbste Chunkgröße ausgerichtet → alle Shaderwerte sind kamerarelative Floats.
+* Licht: Sonnenschatten-Strahl, Voxel-AO, 2 Himmelssicht-Strahlen (Höhlen werden dunkel), Laterne,
+  Emissive, Wasser (Fresnel, Brechung, Absorption), Wolken, Nebel, ACES.
+* Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Himmelssicht, 6 AO, 7 Laterne.
+
+### ECS
+
+EnTT für Entitäten (Spieler; später NPCs, Tiere, Projektile). Voxel und die spätere Makro-Simulation
+haben eigene, spezialisierte Datenstrukturen – nicht ins ECS zwängen.
+
+## Bauen & Testen
+
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+```
+
+Neue `.cpp`/`.comp`-Dateien werden per Glob gefunden → nach dem Anlegen neu konfigurieren.
+
+Headless-Test ohne GPU (Linux, Mesa lavapipe + Xvfb):
+
+```bash
+xvfb-run -a ./build/voxelgame --settings small.json --size 640,360 --screenshot shot.bmp --pos 619,16,700
+```
+
+`small.json` z. B. `{"world":{"levels":4,"grid":[16,8,16]},"renderer":{"brickBudgetMB":256,"vsync":false}}`.
+lavapipe begrenzt Speicherpuffer auf 128 MB; dann fehlen Chunks in der Ferne (Warnung im Log).
+`./build/voxelgame --map map.bmp --find-caves` prüft die Weltgenerierung in < 2 s ohne GPU.
+
+## Konventionen
+
+* Performance zuerst: keine Allokation pro Voxel, Arbeit in Jobs, Daten zusammenhängend.
+* Alles Inhaltliche gehört nach `assets/*.json`, nicht in den Code.
+* Generator-Funktionen bleiben rein (keine globale Zustandsänderung), damit Chunks parallel entstehen.
+* Fehlende Material- oder Strukturnamen werfen beim Laden eine Exception mit dem Namen.

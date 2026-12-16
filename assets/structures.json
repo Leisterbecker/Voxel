@@ -1,0 +1,22 @@
+{
+  "//": "Structure library. Procedural ones are baked into N variants at startup (generator + params, sizes in voxels). MagicaVoxel models: { \"id\": \"my_statue\", \"vox\": \"models/statue.vox\", \"material\": \"vox_default\", \"replaceSolid\": true }. sink = voxels the model is lowered into the ground.",
+  "structures": [
+    { "id": "oak", "generator": "tree_broadleaf", "variants": 12 },
+    { "id": "birch", "generator": "tree_birch", "variants": 10 },
+    { "id": "pine", "generator": "tree_conifer", "variants": 12 },
+    { "id": "acacia", "generator": "tree_acacia", "variants": 8 },
+    { "id": "bush", "generator": "bush", "variants": 10, "sink": 1 },
+    { "id": "bush_dry", "generator": "bush", "variants": 6, "sink": 1,
+      "params": { "leaves": "acacia_leaves", "leavesAlt": "acacia_leaves_dark", "radius": [3, 6], "berryChance": 0 } },
+    { "id": "rock", "generator": "rock", "variants": 10, "params": { "size": [4, 10] } },
+    { "id": "rock_sandstone", "generator": "rock", "variants": 6,
+      "params": { "size": [4, 9], "stone": "sandstone_orange", "stoneAlt": "sandstone_red", "mossAmount": 0.0 } },
+    { "id": "boulder", "generator": "rock", "variants": 6, "sink": 4, "params": { "size": [14, 26] } },
+    { "id": "house", "generator": "house", "variants": 10, "sink": 0, "replaceSolid": true },
+    { "id": "well", "generator": "well", "variants": 1, "sink": 0, "replaceSolid": true },
+    { "id": "lamp_post", "generator": "lamp_post", "variants": 1, "sink": 0 },
+    { "id": "tower", "generator": "tower", "variants": 6, "sink": 2, "replaceSolid": true },
+    { "id": "stone_circle", "generator": "stone_circle", "variants": 3, "sink": 2 },
+    { "id": "ruins", "generator": "ruins", "variants": 5, "sink": 2, "replaceSolid": true }
+  ]
+}

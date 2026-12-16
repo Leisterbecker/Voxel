@@ -1,0 +1,167 @@
+#include "render/GpuWorld.hpp"
+
+#include "core/Log.hpp"
+
+#include <cstring>
+
+namespace vox {
+
+void GpuWorld::init(VulkanContext& vk, const WorldSettings& settings, size_t brickBudgetMB, u32 recordCapacity,
+                    size_t stagingMB, const std::vector<GpuMaterial>& materials) {
+    vk_ = &vk;
+    settings_ = settings;
+    const VkBufferUsageFlags usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+    const size_t slots = static_cast<size_t>(settings.grid.x) * settings.grid.y * settings.grid.z * settings.levels;
+    grid_ = vk.createBuffer(slots * 4, usage, false, "world.grid");
+
+    recordCapacity_ = recordCapacity;
+    records_ = vk.createBuffer(static_cast<VkDeviceSize>(recordCapacity_) * BRICKS_PER_CHUNK * 4, usage, false, "world.records");
+    const VkDeviceSize maxRange = vk.properties.limits.maxStorageBufferRange;
+    VkDeviceSize brickBytes = static_cast<VkDeviceSize>(brickBudgetMB) * 1024 * 1024;
+    if (brickBytes > maxRange) {
+        log::warn("Brick budget {} MB exceeds maxStorageBufferRange, clamping", brickBudgetMB);
+        brickBytes = maxRange - (maxRange % sizeof(Brick));
+    }
+    brickCapacity_ = static_cast<u32>(brickBytes / sizeof(Brick));
+    bricks_ = vk.createBuffer(static_cast<VkDeviceSize>(brickCapacity_) * sizeof(Brick), usage, false, "world.bricks");
+
+    stagingSize_ = stagingMB * 1024 * 1024;
+    for (int i = 0; i < FRAMES; ++i)
+        staging_[i] = vk.createBuffer(stagingSize_, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true, "world.staging");
+
+    freeRecords_.reserve(recordCapacity_);
+    for (u32 i = recordCapacity_; i-- > 0;) freeRecords_.push_back(i);
+    freeBricks_.reserve(brickCapacity_);
+    for (u32 i = brickCapacity_; i-- > 0;) freeBricks_.push_back(i);
+    recordBricks_.assign(static_cast<size_t>(recordCapacity_) * BRICKS_PER_CHUNK, INVALID);
+
+    // Materials and an empty grid are uploaded once, synchronously.
+    const size_t matBytes = materials.size() * sizeof(GpuMaterial);
+    materials_ = vk.createBuffer(matBytes, usage, false, "world.materials");
+    Buffer upload = vk.createBuffer(matBytes + slots * 4, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true, "upload");
+    std::memcpy(upload.mapped, materials.data(), matBytes);
+    std::memset(static_cast<u8*>(upload.mapped) + matBytes, 0, slots * 4);
+    vk.immediateSubmit([&](VkCommandBuffer cmd) {
+        VkBufferCopy c1{0, 0, matBytes};
+        vkCmdCopyBuffer(cmd, upload.buffer, materials_.buffer, 1, &c1);
+        VkBufferCopy c2{matBytes, 0, slots * 4};
+        vkCmdCopyBuffer(cmd, upload.buffer, grid_.buffer, 1, &c2);
+    });
+    vk.destroyBuffer(upload);
+    log::info("GPU world: {} brick slots ({} MB), {} chunk records", brickCapacity_,
+              static_cast<size_t>(brickCapacity_) * sizeof(Brick) / 1048576, recordCapacity_);
+}
+
+void GpuWorld::shutdown() {
+    if (!vk_) return;
+    vk_->destroyBuffer(grid_);
+    vk_->destroyBuffer(records_);
+    vk_->destroyBuffer(bricks_);
+    vk_->destroyBuffer(materials_);
+    for (auto& s : staging_) vk_->destroyBuffer(s);
+}
+
+void GpuWorld::push(Target t, VkDeviceSize dstOffset, const void* data, size_t size) {
+    const size_t src = pendingData_.size();
+    pendingData_.resize(src + size);
+    std::memcpy(pendingData_.data() + src, data, size);
+    pendingOps_.push_back({t, dstOffset, src, size});
+}
+
+u32 GpuWorld::uploadChunk(const Chunk& chunk) {
+    const int dense = chunk.denseBrickCount();
+    if (freeRecords_.empty() || freeBricks_.size() < static_cast<size_t>(dense)) {
+        if (!outOfMemory_) log::warn("GPU world memory full: raise renderer.brickBudgetMB in settings.json");
+        outOfMemory_ = true;
+        return INVALID;
+    }
+    const u32 record = freeRecords_.back();
+    freeRecords_.pop_back();
+    std::array<u32, BRICKS_PER_CHUNK> entries{};
+    for (int b = 0; b < BRICKS_PER_CHUNK; ++b) {
+        u32& slot = recordBricks_[static_cast<size_t>(record) * BRICKS_PER_CHUNK + b];
+        if (const Brick* br = chunk.brick(b)) {
+            const u32 bi = freeBricks_.back();
+            freeBricks_.pop_back();
+            slot = bi;
+            entries[b] = bi + 1;
+            push(BRICKS, static_cast<VkDeviceSize>(bi) * sizeof(Brick), br->v.data(), sizeof(Brick));
+        } else {
+            slot = INVALID;
+            const MaterialId m = chunk.brickUniform(b);
+            entries[b] = m == AIR ? 0u : (World::SLOT_UNIFORM | m);
+        }
+    }
+    push(RECORDS, static_cast<VkDeviceSize>(record) * sizeof(entries), entries.data(), sizeof(entries));
+    return record;
+}
+
+void GpuWorld::freeChunk(u32 record) {
+    for (int b = 0; b < BRICKS_PER_CHUNK; ++b) {
+        u32& slot = recordBricks_[static_cast<size_t>(record) * BRICKS_PER_CHUNK + b];
+        if (slot != INVALID) freeBricks_.push_back(slot);
+        slot = INVALID;
+    }
+    freeRecords_.push_back(record);
+    outOfMemory_ = false;
+}
+
+void GpuWorld::uploadGrid(int level, const std::vector<u32>& slots) {
+    push(GRID, static_cast<VkDeviceSize>(level) * slots.size() * 4, slots.data(), slots.size() * 4);
+}
+
+void GpuWorld::recordUploads(VkCommandBuffer cmd, int frame) {
+    if (pendingOps_.empty()) return;
+    Buffer& staging = staging_[frame];
+    std::array<std::vector<VkBufferCopy>, 3> regions;
+    size_t used = 0;
+    size_t consumed = 0;
+    for (; consumed < pendingOps_.size(); ++consumed) {
+        const Op& op = pendingOps_[consumed];
+        if (used + op.size > stagingSize_) break;
+        std::memcpy(static_cast<u8*>(staging.mapped) + used, pendingData_.data() + op.srcOffset, op.size);
+        regions[op.target].push_back({used, op.dstOffset, op.size});
+        used += op.size;
+    }
+
+    VkMemoryBarrier2 before{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
+    before.srcStageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+    before.srcAccessMask = VK_ACCESS_2_SHADER_STORAGE_READ_BIT;
+    before.dstStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+    before.dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+    VkDependencyInfo dep{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+    dep.memoryBarrierCount = 1;
+    dep.pMemoryBarriers = &before;
+    vkCmdPipelineBarrier2(cmd, &dep);
+
+    const VkBuffer targets[3] = {grid_.buffer, records_.buffer, bricks_.buffer};
+    for (int t = 0; t < 3; ++t)
+        if (!regions[t].empty())
+            vkCmdCopyBuffer(cmd, staging.buffer, targets[t], static_cast<uint32_t>(regions[t].size()), regions[t].data());
+
+    VkMemoryBarrier2 after{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
+    after.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+    after.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+    after.dstStageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+    after.dstAccessMask = VK_ACCESS_2_SHADER_STORAGE_READ_BIT;
+    dep.pMemoryBarriers = &after;
+    vkCmdPipelineBarrier2(cmd, &dep);
+
+    if (consumed == pendingOps_.size()) {
+        pendingOps_.clear();
+        pendingData_.clear();
+    } else {
+        // Keep the rest for the next frame (only happens during big streaming bursts).
+        const size_t dataStart = pendingOps_[consumed].srcOffset;
+        pendingData_.erase(pendingData_.begin(), pendingData_.begin() + static_cast<std::ptrdiff_t>(dataStart));
+        pendingOps_.erase(pendingOps_.begin(), pendingOps_.begin() + static_cast<std::ptrdiff_t>(consumed));
+        for (Op& op : pendingOps_) op.srcOffset -= dataStart;
+    }
+}
+
+GpuWorld::Stats GpuWorld::stats() const {
+    return {brickCapacity_ - static_cast<u32>(freeBricks_.size()), brickCapacity_,
+            recordCapacity_ - static_cast<u32>(freeRecords_.size()), recordCapacity_, pendingData_.size(), outOfMemory_};
+}
+
+} // namespace vox

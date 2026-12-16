@@ -1,0 +1,95 @@
+#include "world/Materials.hpp"
+
+#include "core/Log.hpp"
+
+#include <cmath>
+#include <format>
+#include <nlohmann/json.hpp>
+#include <stdexcept>
+
+namespace vox {
+
+namespace {
+float srgbToLinear(float c) {
+    return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
+}
+} // namespace
+
+vec3 srgbHexToLinear(const std::string& hex) {
+    std::string h = hex[0] == '#' ? hex.substr(1) : hex;
+    if (h.size() != 6) throw std::runtime_error("Invalid color: " + hex);
+    const unsigned v = std::stoul(h, nullptr, 16);
+    return {srgbToLinear(((v >> 16) & 0xFF) / 255.0f), srgbToLinear(((v >> 8) & 0xFF) / 255.0f),
+            srgbToLinear((v & 0xFF) / 255.0f)};
+}
+
+MaterialRegistry::MaterialRegistry() {
+    MaterialDef air;
+    air.name = "air";
+    air.flags = 0;
+    defs_.push_back(air);
+    flags_.push_back(0);
+    byName_["air"] = AIR;
+}
+
+void MaterialRegistry::loadFromJson(const nlohmann::json& j) {
+    for (const auto& m : j.at("materials")) {
+        MaterialDef def;
+        def.name = m.at("name").get<std::string>();
+        def.color = srgbHexToLinear(m.at("color").get<std::string>());
+        def.variation = m.value("variation", def.variation);
+        def.emissive = m.value("emissive", 0.0f);
+        def.tint = m.value("tint", def.tint);
+        def.flags = 0;
+        const std::string type = m.value("type", "solid");
+        if (type == "solid") def.flags |= MAT_SOLID;
+        else if (type == "liquid") def.flags |= MAT_LIQUID;
+        else if (type == "plant") def.flags |= MAT_PLANT;
+        else throw std::runtime_error("Unknown material type: " + type);
+        if (def.emissive > 0.0f) def.flags |= MAT_EMISSIVE;
+        if (byName_.contains(def.name)) throw std::runtime_error("Duplicate material: " + def.name);
+        if (defs_.size() >= 0xFFFF) throw std::runtime_error("Too many materials");
+        byName_[def.name] = static_cast<MaterialId>(defs_.size());
+        flags_.push_back(def.flags);
+        defs_.push_back(std::move(def));
+    }
+    log::info("Loaded {} materials", defs_.size() - 1);
+}
+
+MaterialId MaterialRegistry::id(const std::string& name) const {
+    auto it = byName_.find(name);
+    if (it == byName_.end()) throw std::runtime_error("Unknown material: " + name);
+    return it->second;
+}
+
+MaterialId MaterialRegistry::find(const std::string& name) const {
+    auto it = byName_.find(name);
+    return it == byName_.end() ? AIR : it->second;
+}
+
+MaterialId MaterialRegistry::addColorMaterial(const std::string& baseName, vec3 linearColor) {
+    // Quantize so identical palette colors share one material.
+    const int r = static_cast<int>(std::round(linearColor.r * 1023.0f));
+    const int g = static_cast<int>(std::round(linearColor.g * 1023.0f));
+    const int b = static_cast<int>(std::round(linearColor.b * 1023.0f));
+    const std::string key = std::format("{}#{}_{}_{}", baseName, r, g, b);
+    if (auto it = byName_.find(key); it != byName_.end()) return it->second;
+    MaterialDef def = defs_[id(baseName)];
+    def.name = key;
+    def.color = linearColor;
+    byName_[key] = static_cast<MaterialId>(defs_.size());
+    flags_.push_back(def.flags);
+    defs_.push_back(std::move(def));
+    return static_cast<MaterialId>(defs_.size() - 1);
+}
+
+std::vector<GpuMaterial> MaterialRegistry::gpuData() const {
+    std::vector<GpuMaterial> out;
+    out.reserve(defs_.size());
+    for (const auto& d : defs_)
+        out.push_back({vec4(d.color, d.variation),
+                       vec4(d.emissive, static_cast<float>(d.flags), d.tint, 0.0f)});
+    return out;
+}
+
+} // namespace vox

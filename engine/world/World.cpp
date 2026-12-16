@@ -1,0 +1,375 @@
+#include "world/World.hpp"
+
+#include "core/Log.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <thread>
+
+namespace vox {
+
+World::World(const WorldSettings& settings, const WorldGenerator& generator, const MaterialRegistry& materials,
+             JobSystem& jobs, ChunkGpuSink& gpu)
+    : settings_(settings), generator_(generator), materials_(materials), jobs_(jobs), gpu_(gpu) {
+    if (settings_.levels < 1 || settings_.levels > 6) throw std::runtime_error("levels must be between 1 and 6");
+    if (settings_.grid.x % 2 || settings_.grid.y % 2 || settings_.grid.z % 2)
+        throw std::runtime_error("grid dimensions must be even");
+    levels_.resize(settings_.levels);
+    const size_t slots = static_cast<size_t>(settings_.grid.x) * settings_.grid.y * settings_.grid.z;
+    for (auto& l : levels_) l.slots.assign(slots, 0);
+}
+
+World::~World() {
+    // Jobs reference the generator and this object: wait for them to drain.
+    while (inFlight_->load() > 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+}
+
+bool World::inBox(const i64vec3& k, const i64vec3& min) const {
+    return k.x >= min.x && k.y >= min.y && k.z >= min.z && k.x < min.x + settings_.grid.x &&
+           k.y < min.y + settings_.grid.y && k.z < min.z + settings_.grid.z;
+}
+
+size_t World::slotIndex(const i64vec3& key) const {
+    const ivec3 g = settings_.grid;
+    const i64vec3 s(floorMod(key.x, static_cast<i64>(g.x)), floorMod(key.y, static_cast<i64>(g.y)),
+                    floorMod(key.z, static_cast<i64>(g.z)));
+    return static_cast<size_t>(s.x + s.y * g.x + s.z * g.x * g.y);
+}
+
+u32 World::slotValue(const Entry& e) const {
+    if (!e.ready) return 0;
+    if (!e.chunk) return e.uniform == AIR ? 0u : (SLOT_UNIFORM | e.uniform);
+    return e.gpu == ChunkGpuSink::INVALID ? 0u : e.gpu + 1;
+}
+
+void World::ensureGpu(Entry& e) {
+    if (e.chunk && e.gpu == ChunkGpuSink::INVALID) {
+        e.gpu = gpu_.uploadChunk(*e.chunk);
+        if (e.gpu != ChunkGpuSink::INVALID) gpuChunks_++;
+    }
+}
+
+void World::releaseGpu(Entry& e) {
+    if (e.gpu != ChunkGpuSink::INVALID) {
+        gpu_.freeChunk(e.gpu);
+        gpuChunks_--;
+    }
+    e.gpu = ChunkGpuSink::INVALID;
+}
+
+void World::update(dvec3 camera) {
+    const i64vec3 camVoxel = floorToVoxel(camera);
+    for (int l = 0; l < settings_.levels; ++l) {
+        Level& level = levels_[l];
+        const i64vec3 camChunk = floorDiv(camVoxel, static_cast<i64>(CHUNK_SIZE) << l);
+        const i64vec3 desired = camChunk - i64vec3(settings_.grid / 2);
+        const i64vec3 d = glm::abs(desired - level.targetMin);
+        if (!level.hasTarget || d.x >= settings_.hysteresis || d.y >= settings_.hysteresis || d.z >= settings_.hysteresis)
+            setTarget(l, desired, camera);
+    }
+
+    std::vector<Completed> done;
+    {
+        std::lock_guard lock(completedMutex_);
+        done.swap(completed_);
+    }
+    for (Completed& c : done) {
+        Level& level = levels_[c.level];
+        auto it = level.chunks.find(c.key);
+        if (it == level.chunks.end()) continue;
+        Entry& e = it->second;
+        const bool inTarget = level.hasTarget && inBox(c.key, level.targetMin);
+        const bool inCommitted = level.hasCommitted && inBox(c.key, level.committedMin);
+        if (!inTarget && !inCommitted) {
+            level.chunks.erase(it);
+            continue;
+        }
+        e.ready = true;
+        e.uniform = c.result.uniform;
+        if (c.result.chunk) e.chunk = std::shared_ptr<Chunk>(std::move(c.result.chunk));
+        if (c.level > 0) applyModifications(c.level, c.key, e);
+        ensureGpu(e);
+        if (inTarget) level.missing--;
+    }
+
+    for (int l = 0; l < settings_.levels; ++l) {
+        Level& level = levels_[l];
+        if (level.hasTarget && level.missing <= 0 && (!level.hasCommitted || level.committedMin != level.targetMin))
+            commit(l);
+    }
+}
+
+void World::setTarget(int l, i64vec3 min, dvec3 camera) {
+    Level& level = levels_[l];
+    level.targetMin = min;
+    level.hasTarget = true;
+    level.missing = 0;
+    const i64 chunkVoxels = static_cast<i64>(CHUNK_SIZE) << l;
+    for (i64 z = 0; z < settings_.grid.z; ++z)
+        for (i64 y = 0; y < settings_.grid.y; ++y)
+            for (i64 x = 0; x < settings_.grid.x; ++x) {
+                const i64vec3 key = min + i64vec3(x, y, z);
+                auto [it, inserted] = level.chunks.try_emplace(key);
+                Entry& e = it->second;
+                if (!inserted) {
+                    if (e.ready) ensureGpu(e);
+                    else level.missing++;
+                    continue;
+                }
+                if (l == 0) {
+                    if (auto m = modified_.find(key); m != modified_.end()) {
+                        e.ready = true;
+                        e.chunk = m->second;
+                        ensureGpu(e);
+                        continue;
+                    }
+                }
+                level.missing++;
+                const dvec3 center = (dvec3(key) + 0.5) * static_cast<double>(chunkVoxels);
+                const double dist = glm::length(center - camera);
+                // Near chunks first; coarse levels slightly favored so the horizon fills early.
+                const float priority = static_cast<float>(dist / (1.0 + 0.6 * l));
+                auto inFlight = inFlight_;
+                (*inFlight)++;
+                jobs_.submit(priority, [this, l, key, inFlight] {
+                    WorldGenerator::Result r = generator_.generate(l, key);
+                    {
+                        std::lock_guard lock(completedMutex_);
+                        completed_.push_back({l, key, std::move(r)});
+                    }
+                    (*inFlight)--;
+                });
+            }
+}
+
+void World::commit(int l) {
+    Level& level = levels_[l];
+    level.committedMin = level.targetMin;
+    level.hasCommitted = true;
+    std::fill(level.slots.begin(), level.slots.end(), 0u);
+    for (i64 z = 0; z < settings_.grid.z; ++z)
+        for (i64 y = 0; y < settings_.grid.y; ++y)
+            for (i64 x = 0; x < settings_.grid.x; ++x) {
+                const i64vec3 key = level.committedMin + i64vec3(x, y, z);
+                auto it = level.chunks.find(key);
+                if (it != level.chunks.end()) level.slots[slotIndex(key)] = slotValue(it->second);
+            }
+    gpu_.uploadGrid(l, level.slots);
+    // Evict everything outside the box (pending jobs are discarded when they finish).
+    for (auto it = level.chunks.begin(); it != level.chunks.end();) {
+        if (it->second.ready && !inBox(it->first, level.committedMin)) {
+            releaseGpu(it->second);
+            it = level.chunks.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+World::LevelView World::levelView(int l) const {
+    const Level& level = levels_[l];
+    return {level.committedMin, level.hasCommitted};
+}
+
+MaterialId World::voxel(i64vec3 p, bool* loaded) const {
+    const i64vec3 key = floorDiv(p, static_cast<i64>(CHUNK_SIZE));
+    const auto& chunks = levels_[0].chunks;
+    auto it = chunks.find(key);
+    if (it == chunks.end() || !it->second.ready) {
+        if (loaded) *loaded = false;
+        return AIR;
+    }
+    if (loaded) *loaded = true;
+    const Entry& e = it->second;
+    if (!e.chunk) return e.uniform;
+    const i64vec3 local = p - key * static_cast<i64>(CHUNK_SIZE);
+    return e.chunk->get(static_cast<int>(local.x), static_cast<int>(local.y), static_cast<int>(local.z));
+}
+
+bool World::isSolid(i64vec3 p) const { return materials_.isSolid(voxel(p)); }
+
+bool World::isLoadedAround(dvec3 p) const {
+    bool loaded = false;
+    voxel(floorToVoxel(p), &loaded);
+    return loaded && levels_[0].hasCommitted;
+}
+
+std::optional<RayHit> World::raycast(dvec3 origin, dvec3 dir, double maxDistance) const {
+    dir = glm::normalize(dir);
+    i64vec3 cell = floorToVoxel(origin);
+    const i64vec3 step(dir.x > 0 ? 1 : -1, dir.y > 0 ? 1 : -1, dir.z > 0 ? 1 : -1);
+    const dvec3 inv(1.0 / (std::abs(dir.x) > 1e-12 ? dir.x : 1e-12), 1.0 / (std::abs(dir.y) > 1e-12 ? dir.y : 1e-12),
+                    1.0 / (std::abs(dir.z) > 1e-12 ? dir.z : 1e-12));
+    dvec3 tMax = (dvec3(cell) + glm::max(dvec3(step), 0.0) - origin) * inv;
+    const dvec3 tDelta = glm::abs(inv);
+    ivec3 normal(0);
+    double t = 0;
+    while (t <= maxDistance) {
+        const MaterialId m = voxel(cell);
+        if (m != AIR && !materials_.isLiquid(m)) return RayHit{cell, normal, t, m};
+        int axis = tMax.x < tMax.y ? (tMax.x < tMax.z ? 0 : 2) : (tMax.y < tMax.z ? 1 : 2);
+        t = tMax[axis];
+        tMax[axis] += tDelta[axis];
+        cell[axis] += step[axis];
+        normal = ivec3(0);
+        normal[axis] = static_cast<int>(-step[axis]);
+    }
+    return std::nullopt;
+}
+
+void World::refreshEntry(int l, const i64vec3& key, Entry& e) {
+    Level& level = levels_[l];
+    releaseGpu(e);
+    MaterialId uniform;
+    if (e.chunk && e.chunk->optimize() && e.chunk->isUniform(uniform) && l > 0) {
+        e.chunk.reset();
+        e.uniform = uniform;
+    }
+    ensureGpu(e);
+    if (level.hasCommitted && inBox(key, level.committedMin)) level.slots[slotIndex(key)] = slotValue(e);
+}
+
+void World::downsampleInto(Chunk& coarse, int l, const i64vec3& coarseKey, const i64vec3& key0, const Chunk& fine) {
+    const int factor = 1 << l;
+    const int extent = CHUNK_SIZE / factor; // coarse voxels covered by one level-0 chunk
+    if (extent < 1) return;
+    const i64vec3 off = (key0 - coarseKey * static_cast<i64>(factor)) * static_cast<i64>(extent);
+    for (int z = 0; z < extent; ++z)
+        for (int y = 0; y < extent; ++y)
+            for (int x = 0; x < extent; ++x) {
+                std::array<std::pair<MaterialId, int>, 8> counts{};
+                int solid = 0;
+                for (int dz = 0; dz < factor; ++dz)
+                    for (int dy = 0; dy < factor; ++dy)
+                        for (int dx = 0; dx < factor; ++dx) {
+                            const MaterialId m = fine.get(x * factor + dx, y * factor + dy, z * factor + dz);
+                            if (m == AIR) continue;
+                            solid++;
+                            for (auto& c : counts) {
+                                if (c.second == 0) c.first = m;
+                                if (c.first == m) {
+                                    c.second++;
+                                    break;
+                                }
+                            }
+                        }
+                MaterialId result = AIR;
+                if (solid * 2 >= factor * factor * factor) {
+                    int best = 0;
+                    for (const auto& c : counts)
+                        if (c.second > best) {
+                            best = c.second;
+                            result = c.first;
+                        }
+                }
+                coarse.set(static_cast<int>(off.x) + x, static_cast<int>(off.y) + y, static_cast<int>(off.z) + z, result);
+            }
+}
+
+void World::applyModifications(int l, const i64vec3& key, Entry& e) {
+    const i64 factor = i64(1) << l;
+    bool changed = false;
+    for (const auto& [key0, chunk] : modified_) {
+        if (floorDiv(key0, factor) != key) continue;
+        if (!e.chunk) {
+            e.chunk = std::make_shared<Chunk>();
+            if (e.uniform != AIR)
+                for (int z = 0; z < CHUNK_SIZE; ++z)
+                    for (int y = 0; y < CHUNK_SIZE; ++y)
+                        for (int x = 0; x < CHUNK_SIZE; ++x) e.chunk->set(x, y, z, e.uniform);
+        }
+        downsampleInto(*e.chunk, l, key, key0, *chunk);
+        changed = true;
+    }
+    if (changed) {
+        MaterialId uniform;
+        if (e.chunk->optimize() && e.chunk->isUniform(uniform)) {
+            e.chunk.reset();
+            e.uniform = uniform;
+        }
+    }
+}
+
+void World::editSphere(dvec3 center, float radius, MaterialId material) {
+    const i64vec3 lo = floorToVoxel(center - dvec3(radius));
+    const i64vec3 hi = floorToVoxel(center + dvec3(radius));
+    const i64vec3 k0 = floorDiv(lo, static_cast<i64>(CHUNK_SIZE)), k1 = floorDiv(hi, static_cast<i64>(CHUNK_SIZE));
+    Level& level0 = levels_[0];
+    std::vector<i64vec3> touched;
+    for (i64 kz = k0.z; kz <= k1.z; ++kz)
+        for (i64 ky = k0.y; ky <= k1.y; ++ky)
+            for (i64 kx = k0.x; kx <= k1.x; ++kx) {
+                const i64vec3 key(kx, ky, kz);
+                auto it = level0.chunks.find(key);
+                if (it == level0.chunks.end() || !it->second.ready) continue;
+                Entry& e = it->second;
+                if (!e.chunk) {
+                    e.chunk = std::make_shared<Chunk>();
+                    if (e.uniform != AIR)
+                        for (int z = 0; z < CHUNK_SIZE; ++z)
+                            for (int y = 0; y < CHUNK_SIZE; ++y)
+                                for (int x = 0; x < CHUNK_SIZE; ++x) e.chunk->set(x, y, z, e.uniform);
+                }
+                bool changed = false;
+                const i64vec3 base = key * static_cast<i64>(CHUNK_SIZE);
+                for (int z = 0; z < CHUNK_SIZE; ++z)
+                    for (int y = 0; y < CHUNK_SIZE; ++y)
+                        for (int x = 0; x < CHUNK_SIZE; ++x) {
+                            const dvec3 p = dvec3(base + i64vec3(x, y, z)) + 0.5;
+                            if (glm::length(p - center) > radius) continue;
+                            const MaterialId cur = e.chunk->get(x, y, z);
+                            if (material == AIR) {
+                                if (cur == AIR) continue;
+                            } else if (cur != AIR && !materials_.isPlant(cur) && !materials_.isLiquid(cur)) {
+                                continue;
+                            }
+                            e.chunk->set(x, y, z, material);
+                            changed = true;
+                        }
+                if (!changed) continue;
+                modified_[key] = e.chunk;
+                refreshEntry(0, key, e);
+                touched.push_back(key);
+            }
+    if (touched.empty()) return;
+    gpu_.uploadGrid(0, level0.slots);
+
+    // Propagate to coarser levels so edits stay visible from afar.
+    for (int l = 1; l < settings_.levels; ++l) {
+        Level& level = levels_[l];
+        const i64 factor = i64(1) << l;
+        bool any = false;
+        for (const i64vec3& key0 : touched) {
+            const i64vec3 key = floorDiv(key0, factor);
+            auto it = level.chunks.find(key);
+            if (it == level.chunks.end() || !it->second.ready) continue;
+            Entry& e = it->second;
+            if (!e.chunk) {
+                e.chunk = std::make_shared<Chunk>();
+                if (e.uniform != AIR)
+                    for (int z = 0; z < CHUNK_SIZE; ++z)
+                        for (int y = 0; y < CHUNK_SIZE; ++y)
+                            for (int x = 0; x < CHUNK_SIZE; ++x) e.chunk->set(x, y, z, e.uniform);
+            }
+            downsampleInto(*e.chunk, l, key, key0, *modified_[key0]);
+            refreshEntry(l, key, e);
+            any = true;
+        }
+        if (any) gpu_.uploadGrid(l, level.slots);
+    }
+}
+
+World::Stats World::stats() const {
+    Stats s;
+    for (int l = 0; l < settings_.levels; ++l) {
+        s.chunks[l] = levels_[l].chunks.size();
+        s.committedLevels += levels_[l].hasCommitted;
+    }
+    s.gpuChunks = gpuChunks_;
+    s.pendingJobs = jobs_.pending();
+    s.modifiedChunks = modified_.size();
+    return s;
+}
+
+} // namespace vox

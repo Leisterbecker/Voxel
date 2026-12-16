@@ -1,0 +1,20 @@
+#include "Game.hpp"
+#include "MapTool.hpp"
+
+#include "core/Log.hpp"
+
+#include <SDL3/SDL_main.h>
+
+#include <exception>
+
+int main(int argc, char** argv) {
+    try {
+        const game::LaunchOptions options = game::LaunchOptions::parse(argc, argv);
+        if (!options.map.empty()) return game::writeWorldMap(options);
+        game::Game g(options);
+        return g.run();
+    } catch (const std::exception& e) {
+        vox::log::error("Fatal: {}", e.what());
+        return 1;
+    }
+}

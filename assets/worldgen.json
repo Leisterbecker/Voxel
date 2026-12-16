@@ -1,0 +1,60 @@
+{
+  "//": "World generation. Distances in meters, noise frequencies in 1/m. A noise entry may also use {\"encoded\": \"...\"} from the FastNoise2 NoiseTool.",
+  "seed": 1337,
+  "terrain": {
+    "seaLevel": 0.0,
+    "baseHeight": 7.0,
+    "continentalAmplitude": 12.0,
+    "hillAmplitude": 11.0,
+    "mountainAmplitude": 165.0,
+    "mountainStart": 0.12,
+    "mountainEnd": 0.55,
+    "detailAmplitude": 0.45,
+    "riverWidth": 0.022,
+    "riverValley": 0.1,
+    "riverDepth": 2.2,
+    "cliffSlope": 1.6
+  },
+  "caves": {
+    "minDepth": 3.0,
+    "maxLevel": 2,
+    "cheeseThreshold": 0.5,
+    "tunnelWidth": 0.085
+  },
+  "noise": {
+    "continental": { "type": "fbm", "frequency": 0.0007, "octaves": 4, "seed": 1 },
+    "hills": { "type": "fbm", "frequency": 0.006, "octaves": 5, "seed": 2 },
+    "mountainMask": { "type": "fbm", "frequency": 0.0011, "octaves": 2, "seed": 3 },
+    "mountains": { "type": "ridged", "frequency": 0.0035, "octaves": 6, "seed": 4, "warp": { "amplitude": 60, "frequency": 0.004 } },
+    "river": { "type": "fbm", "frequency": 0.0012, "octaves": 3, "seed": 5, "warp": { "amplitude": 70, "frequency": 0.003 } },
+    "temperature": { "type": "fbm", "frequency": 0.0008, "octaves": 3, "seed": 6 },
+    "humidity": { "type": "fbm", "frequency": 0.001, "octaves": 3, "seed": 7 },
+    "detail": { "type": "fbm", "frequency": 0.09, "octaves": 3, "seed": 8 },
+    "strata": { "type": "fbm", "frequency": 0.012, "octaves": 2, "seed": 9 },
+    "caveCheese": { "type": "fbm", "frequency": 0.022, "octaves": 3, "seed": 10 },
+    "caveTunnelA": { "type": "simplex", "frequency": 0.016, "seed": 11 },
+    "caveTunnelB": { "type": "simplex", "frequency": 0.016, "seed": 12 },
+    "undergroundA": { "type": "simplex", "frequency": 0.005, "seed": 13 },
+    "undergroundB": { "type": "simplex", "frequency": 0.005, "seed": 14 }
+  },
+  "vegetationLayers": [
+    { "name": "large", "cellSize": 4.5, "maxRadius": 9.0, "maxLevel": 5 },
+    { "name": "small", "cellSize": 2.2, "maxRadius": 2.5, "maxLevel": 2 }
+  ],
+  "pointsOfInterest": [
+    { "structure": "tower", "cellSize": 480, "chance": 0.5, "biomes": ["meadow", "forest", "birch_forest", "mountains", "taiga"], "minHeight": 1.5, "maxHeight": 90, "reserve": 10 },
+    { "structure": "stone_circle", "cellSize": 520, "chance": 0.45, "biomes": ["meadow", "birch_forest", "taiga"], "minHeight": 1.5, "maxHeight": 60, "reserve": 4 },
+    { "structure": "ruins", "cellSize": 400, "chance": 0.5, "biomes": ["badlands", "meadow"], "minHeight": 1.0, "maxHeight": 80, "reserve": 6 }
+  ],
+  "villages": {
+    "cellSize": 420,
+    "chance": 0.75,
+    "radius": 42,
+    "houses": [4, 7],
+    "biomes": ["meadow", "birch_forest", "forest"],
+    "house": "house",
+    "well": "well",
+    "lamp": "lamp_post",
+    "pathWidth": 1.4
+  }
+}

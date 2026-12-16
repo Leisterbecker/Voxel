@@ -1,0 +1,57 @@
+# Architekturentscheidungen
+
+Kurz begründet, damit spätere Änderungen bewusst passieren. Neue Einträge unten anhängen.
+
+## D1 – C++20, Vulkan 1.3, CMake + FetchContent
+Maximale Performance und Kontrolle. Vulkan 1.3 mit dynamic rendering und synchronization2 hält den Code
+schlank (keine Renderpässe/Framebuffer). Abhängigkeiten werden versioniert per Git geladen, kein Paketmanager nötig.
+
+## D2 – Bibliotheken
+volk (Loader), VMA (Speicher), SDL3 (Fenster/Eingabe), GLM (Mathe), FastNoise2 (SIMD-Noise),
+nlohmann/json (Assets), EnTT (ECS), Dear ImGui (Debug-UI), ogt_vox (MagicaVoxel). Physik ist eigen,
+weil sie direkt auf der Voxelstruktur arbeiten muss; Jolt kann später für Starrkörper dazukommen.
+
+## D3 – Raymarching statt Meshing
+Bei 10-cm-Voxeln wären Meshes riesig und ständig neu zu bauen. Ein hierarchischer Compute-Raymarcher
+über die spärliche Brick-Struktur skaliert mit Bildpixeln statt mit Voxelzahl, Edits sind nur Buffer-Uploads,
+und Schatten/AO/Spiegelungen sind weitere Strahlen auf derselben Struktur.
+
+## D4 – Kubische Chunks 32³ mit 8³-Bricks
+32³ (3,2 m) ist groß genug, dass Bewegung selten neue Chunks erfordert, und klein genug für schnelle
+Generierung (~ms). Bricks erlauben, leere und uniforme Bereiche (Luft, Fels) ohne Speicher zu speichern
+→ vertikal unbegrenzte Welt. 64-bit-Chunkkoordinaten, Render-Origin-Verschiebung → keine Präzisionsprobleme
+weit vom Ursprung.
+
+## D5 – Clipmap-LOD
+Jede Ebene verdoppelt die Voxelgröße und deckt den doppelten Bereich ab. Speicher ist pro Ebene konstant,
+die Sichtweite wächst exponentiell (6 Ebenen × 32 Chunks ≈ 3 km). Ebenen werden atomar umgeschaltet,
+sobald ihr Zielbereich fertig ist.
+
+## D6 – Deterministischer Generator, Edits als Delta
+Generator = reine Funktion. Gespeichert werden später nur geänderte Chunks → Speicherstände bleiben klein,
+egal wie viel erkundet wurde.
+
+## D7 – Hybrid-ECS
+EnTT für Entitäten mit heterogenen Komponenten (Spieler, NPCs, Tiere). Voxel, Strukturen und die
+Makro-Simulation nutzen eigene datenorientierte Strukturen (Gitter, Arrays), weil dort Zugriffsmuster
+räumlich und nicht entitätsbasiert sind.
+
+## D8 – Datengetrieben über JSON
+Materialien, Biome, Generierung, Strukturen und Einstellungen liegen in `assets/*.json` (Kommentare erlaubt).
+Neue Inhalte brauchen keinen Rebuild.
+
+## D9 – Strukturen vorgebacken
+Bäume, Häuser usw. entstehen beim Start als N Varianten (prozedural oder `.vox`) inkl. Mip-Kette je LOD-Ebene.
+Platzierung ist ein deterministischer Stempel (Zellraster + Hash) mit 90°-Rotation – keine Generierungsroutine
+pro Baum. Modellierung neuer Presets bevorzugt in MagicaVoxel (Voxel-nativ), nicht Blender.
+
+## D10 – LOD-Simulation (Konzept, noch nicht umgesetzt)
+Simulation in Detailstufen analog zur Grafik: fern nur Regionszustände und Ereignisse (billig, große Zeitschritte),
+mittel Gruppen/Agenten, nah volle Entitäten. Beim Annähern werden Ereignisse deterministisch „nachgezogen“
+(z. B. Generator + Ereignis-Delta → Voxeländerungen). Jeder Zustand ist aus (Seed, Zeit, Ereignisliste)
+reproduzierbar.
+
+## D11 – Robuster Zellübertritt im Raymarcher
+Statt die Strahlposition per Epsilon über die Zellgrenze zu schieben, wird die Zellkoordinate der
+überschrittenen Achse explizit gesetzt. Epsilons verschwinden bei streifenden Strahlen in der Float-Genauigkeit
+und führten zu Endlosschleifen (sichtbar als Linien).

@@ -1,0 +1,87 @@
+#pragma once
+#include "Player.hpp"
+#include "core/JobSystem.hpp"
+#include "platform/Window.hpp"
+#include "render/GpuWorld.hpp"
+#include "render/Renderer.hpp"
+#include "render/VulkanContext.hpp"
+#include "world/Materials.hpp"
+#include "world/Structures.hpp"
+#include "world/World.hpp"
+#include "world/WorldGenerator.hpp"
+
+#include <entt/entt.hpp>
+
+#include <filesystem>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace game {
+
+struct LaunchOptions {
+    std::filesystem::path screenshot; // automated capture: render once the world is loaded, save, quit
+    std::optional<dvec3> position;    // meters
+    std::optional<vec2> look;         // yaw, pitch in degrees
+    std::optional<float> hour;
+    bool fly = false;
+    bool validation = false;
+    bool hidden = false;
+    int width = 0, height = 0;
+    int debugView = 0;
+    std::filesystem::path map;           // write a top-down world map and exit
+    double mapRadius = 1500.0;           // meters
+    bool findCaves = false;              // with --map: also list cave spots
+    std::filesystem::path settingsOverride; // JSON merge-patch applied on top of assets/settings.json
+    static LaunchOptions parse(int argc, char** argv);
+};
+
+class Game {
+public:
+    explicit Game(const LaunchOptions& options);
+    ~Game();
+    int run();
+
+private:
+    void updateEditing(const Input& in, const dvec3& eye, const vec3& fwd);
+    void drawUi(double fps, const dvec3& eye);
+    FrameUniforms buildUniforms(const dvec3& eye, const vec3& fwd, float time);
+    void teleport(dvec3 voxelPos);
+
+    LaunchOptions options_;
+    float voxelSize_ = 0.1f;
+    float fovDeg_ = 75.0f;
+    float hour_ = 9.5f;
+    bool timeRuns_ = false;
+    bool showUi_ = true;
+    u32 features_ = FEATURE_SHADOWS | FEATURE_AO | FEATURE_SKY_OCCLUSION | FEATURE_WATER;
+    int debugView_ = 0;
+    bool lanternAuto_ = true;
+
+    MaterialRegistry materials_;
+    StructureLibrary structures_;
+    std::unique_ptr<WorldGenerator> generator_;
+    std::unique_ptr<JobSystem> jobs_;
+    std::unique_ptr<Window> window_;
+    VulkanContext vk_;
+    GpuWorld gpuWorld_;
+    Renderer renderer_;
+    std::unique_ptr<World> world_;
+    std::unique_ptr<PlayerSystem> players_;
+
+    entt::registry registry_;
+    entt::entity player_ = entt::null;
+
+    // Editing
+    float brushRadius_ = 4.0f; // voxels
+    std::vector<MaterialId> buildMaterials_;
+    int buildIndex_ = 0;
+    std::optional<RayHit> target_;
+    double editCooldown_ = 0.0;
+
+    std::vector<PointOfInterest> pois_;
+    double poiRefresh_ = 0.0;
+};
+
+} // namespace game

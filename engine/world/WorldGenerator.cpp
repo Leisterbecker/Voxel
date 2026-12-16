@@ -1,0 +1,1020 @@
+#include "world/WorldGenerator.hpp"
+
+#include "core/Hash.hpp"
+#include "core/Log.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <nlohmann/json.hpp>
+#include <numbers>
+#include <stdexcept>
+
+namespace vox {
+
+namespace {
+
+constexpr float PI = std::numbers::pi_v<float>;
+constexpr size_t COLUMN_CACHE_SIZE = 6144;
+
+float smoothstep(float a, float b, float x) {
+    const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+float membership(float v, vec2 range, float blend) {
+    return smoothstep(range.x - blend, range.x + blend, v) * (1.0f - smoothstep(range.y - blend, range.y + blend, v));
+}
+vec2 readRange(const nlohmann::json& j, const char* key, vec2 fallback) {
+    if (!j.contains(key)) return fallback;
+    return {j[key][0].get<float>(), j[key][1].get<float>()};
+}
+u64 columnKey(int level, i64 cx, i64 cz) {
+    return hash3(cx, level, cz, 0xC0111);
+}
+u64 cellKey(int type, i64 cx, i64 cz) { return hash3(cx, type, cz, 0x5E771E); }
+
+// Rotate a model-space XZ offset into world space (90° steps).
+ivec2 rotateXZ(int x, int z, int r) {
+    switch (r & 3) {
+    case 0: return {x, z};
+    case 1: return {-z, x};
+    case 2: return {-x, -z};
+    default: return {z, -x};
+    }
+}
+ivec2 inverseRotateXZ(int x, int z, int r) { return rotateXZ(x, z, (4 - (r & 3)) & 3); }
+
+double distToSegment(dvec2 p, dvec2 a, dvec2 b) {
+    const dvec2 ab = b - a;
+    const double t = std::clamp(glm::dot(p - a, ab) / std::max(glm::dot(ab, ab), 1e-9), 0.0, 1.0);
+    return glm::length(p - (a + ab * t));
+}
+
+const char* const VILLAGE_NAMES[] = {"Eichenhain", "Mühlbach",  "Rotfurt",    "Lindenau",  "Hirschtal",
+                                     "Wolfsried",  "Birkenhof", "Steinbrunn", "Falkenweil", "Moosgrund",
+                                     "Erlengrund", "Kalterbach", "Sonnfeld",   "Weidenrode", "Ahornbühl"};
+
+} // namespace
+
+WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& biomes, const MaterialRegistry& materials,
+                               const StructureLibrary& structures, float voxelSize, int levels)
+    : mats_(materials), structures_(structures), voxelSize_(voxelSize), levels_(levels) {
+    const float toVox = 1.0f / voxelSize;
+    seed_ = wg.value("seed", 1337);
+
+    const auto& t = wg.at("terrain");
+    seaLevel_ = t.value("seaLevel", 0.0f) * toVox;
+    baseHeight_ = t.value("baseHeight", 7.0f) * toVox;
+    continentalAmp_ = t.value("continentalAmplitude", 12.0f) * toVox;
+    hillAmp_ = t.value("hillAmplitude", 12.0f) * toVox;
+    mountainAmp_ = t.value("mountainAmplitude", 160.0f) * toVox;
+    detailAmp_ = t.value("detailAmplitude", 0.5f) * toVox;
+    mountainStart_ = t.value("mountainStart", 0.15f);
+    mountainEnd_ = t.value("mountainEnd", 0.6f);
+    riverWidth_ = t.value("riverWidth", 0.025f);
+    riverValley_ = t.value("riverValley", 0.11f);
+    riverDepth_ = t.value("riverDepth", 2.0f) * toVox;
+    cliffSlope_ = t.value("cliffSlope", 1.5f);
+
+    const auto& c = wg.at("caves");
+    caveMinDepth_ = c.value("minDepth", 3.0f) * toVox;
+    caveMaxLevel_ = c.value("maxLevel", 2);
+    cheeseThreshold_ = c.value("cheeseThreshold", 0.55f);
+    tunnelWidth_ = c.value("tunnelWidth", 0.08f);
+
+    const auto& n = wg.at("noise");
+    auto noise = [&](const char* name) { return NoiseField(n.at(name), seed_, voxelSize); };
+    nCont_ = noise("continental");
+    nHills_ = noise("hills");
+    nMountMask_ = noise("mountainMask");
+    nMount_ = noise("mountains");
+    nRiver_ = noise("river");
+    nTemp_ = noise("temperature");
+    nHumid_ = noise("humidity");
+    nDetail_ = noise("detail");
+    nStrata_ = noise("strata");
+    nCheese_ = noise("caveCheese");
+    nTunnelA_ = noise("caveTunnelA");
+    nTunnelB_ = noise("caveTunnelB");
+    nUgA_ = noise("undergroundA");
+    nUgB_ = noise("undergroundB");
+
+    water_ = mats_.id("water");
+    stone_ = mats_.id("stone");
+    lavaDefault_ = mats_.id("lava");
+
+    for (const auto& l : wg.at("vegetationLayers"))
+        layers_.push_back({l.at("name").get<std::string>(), l.at("cellSize").get<double>() * toVox,
+                           l.at("maxRadius").get<double>() * toVox, l.value("maxLevel", 5)});
+    auto layerIndex = [&](const std::string& name) {
+        for (size_t i = 0; i < layers_.size(); ++i)
+            if (layers_[i].name == name) return static_cast<int>(i);
+        throw std::runtime_error("Unknown vegetation layer: " + name);
+    };
+    auto structureIndex = [&](const std::string& id) {
+        const int i = structures_.index(id);
+        if (i < 0) throw std::runtime_error("Unknown structure: " + id);
+        return i;
+    };
+    auto matOrAir = [&](const nlohmann::json& j, const char* key) {
+        return j.contains(key) && !j[key].is_null() ? mats_.id(j[key].get<std::string>()) : AIR;
+    };
+    auto matList = [&](const nlohmann::json& j, const char* key) {
+        std::vector<MaterialId> out;
+        if (j.contains(key))
+            for (const auto& m : j[key]) out.push_back(mats_.id(m.get<std::string>()));
+        return out;
+    };
+
+    // Surface biomes.
+    for (const auto& b : biomes.at("surface")) {
+        SurfaceBiome s;
+        s.name = b.at("name").get<std::string>();
+        s.priority = b.value("priority", 0);
+        if (b.contains("climate")) {
+            s.climateRestricted = true;
+            s.temperature = readRange(b["climate"], "temperature", s.temperature);
+            s.humidity = readRange(b["climate"], "humidity", s.humidity);
+        }
+        s.elevation = readRange(b, "elevation", s.elevation) * toVox;
+        s.surface = mats_.id(b.at("surface").get<std::string>());
+        s.subsurface = mats_.id(b.value("subsurface", "dirt"));
+        s.underwater = mats_.id(b.value("underwater", "sand"));
+        s.cliff = mats_.id(b.value("cliff", "stone"));
+        s.path = mats_.id(b.value("path", "path"));
+        s.subsurfaceDepth = b.value("subsurfaceDepth", 0.8f) * toVox;
+        s.strata = matList(b, "strata");
+        if (s.strata.empty()) s.strata.push_back(stone_);
+        s.strataThickness = b.value("strataThickness", 2.0f) * toVox;
+        if (b.contains("grass")) {
+            const auto& g = b["grass"];
+            s.grassDensity = g.value("density", 0.0f);
+            s.grassMaxHeight = g.value("maxHeight", 4);
+            s.grass = matList(g, "materials");
+        }
+        if (b.contains("flowers")) {
+            const auto& f = b["flowers"];
+            s.flowerDensity = f.value("density", 0.0f);
+            s.flowers = matList(f, "materials");
+            s.flowerStem = mats_.id(f.value("stem", "grass_blade"));
+        }
+        if (b.contains("vegetation"))
+            for (const auto& v : b["vegetation"])
+                s.vegetation.push_back({layerIndex(v.at("layer").get<std::string>()),
+                                        structureIndex(v.at("structure").get<std::string>()),
+                                        v.at("density").get<float>()});
+        if (b.contains("terrain")) {
+            const auto& tr = b["terrain"];
+            s.heightOffset = tr.value("heightOffset", 0.0f) * toVox;
+            s.terraceStep = tr.value("terraceStep", 0.0f) * toVox;
+            s.terraceStrength = tr.value("terraceStrength", 0.0f);
+        }
+        surface_.push_back(std::move(s));
+    }
+    biomeOrder_.resize(surface_.size());
+    for (size_t i = 0; i < surface_.size(); ++i) biomeOrder_[i] = static_cast<int>(i);
+    std::stable_sort(biomeOrder_.begin(), biomeOrder_.end(),
+                     [&](int a, int b) { return surface_[a].priority > surface_[b].priority; });
+    auto biomeIndex = [&](const std::string& name) {
+        for (size_t i = 0; i < surface_.size(); ++i)
+            if (surface_[i].name == name) return static_cast<int>(i);
+        throw std::runtime_error("Unknown biome: " + name);
+    };
+
+    // Underground biomes.
+    for (const auto& b : biomes.at("underground")) {
+        UndergroundBiome u;
+        u.name = b.at("name").get<std::string>();
+        u.center = readRange(b, "center", {0, 0});
+        u.minDepth = b.value("minDepth", 0.0f);
+        u.maxDepth = b.value("maxDepth", 1e9f);
+        u.caveBias = b.value("caveBias", 0.0f);
+        u.wall = matOrAir(b, "wall");
+        u.floor = matOrAir(b, "floor");
+        u.ceiling = matOrAir(b, "ceiling");
+        u.liquid = matOrAir(b, "liquid");
+        u.liquidBelow = b.value("liquidBelow", -1e9f);
+        u.affinityDepth = b.value("affinityDepth", 40.0f);
+        if (b.contains("surfaceAffinity"))
+            for (const auto& [name, val] : b["surfaceAffinity"].items())
+                u.surfaceAffinity[biomeIndex(name)] = val.get<float>();
+        if (b.contains("decorations"))
+            for (const auto& d : b["decorations"]) {
+                CaveDecoration deco;
+                const std::string type = d.at("type").get<std::string>();
+                if (type == "crystal") deco.type = CaveDecoration::Type::Crystal;
+                else if (type == "stalactite") deco.type = CaveDecoration::Type::Stalactite;
+                else if (type == "stalagmite") deco.type = CaveDecoration::Type::Stalagmite;
+                else if (type == "mushroom") deco.type = CaveDecoration::Type::Mushroom;
+                else if (type == "vine") deco.type = CaveDecoration::Type::Vine;
+                else throw std::runtime_error("Unknown cave decoration: " + type);
+                deco.material = mats_.id(d.at("material").get<std::string>());
+                deco.material2 = matOrAir(d, "material2");
+                deco.density = d.at("density").get<float>();
+                u.decorations.push_back(deco);
+            }
+        underground_.push_back(std::move(u));
+    }
+    if (underground_.empty()) throw std::runtime_error("biomes.json needs at least one underground biome");
+
+    // Points of interest.
+    if (wg.contains("pointsOfInterest"))
+        for (const auto& p : wg["pointsOfInterest"]) {
+            PoiDef d;
+            d.structure = structureIndex(p.at("structure").get<std::string>());
+            d.cellSize = p.at("cellSize").get<double>() * toVox;
+            d.chance = p.value("chance", 0.5f);
+            for (const auto& b : p.at("biomes")) d.biomes.push_back(biomeIndex(b.get<std::string>()));
+            d.minHeight = p.value("minHeight", -1e6f) * toVox;
+            d.maxHeight = p.value("maxHeight", 1e6f) * toVox;
+            d.reserve = p.value("reserve", 10.0f) * toVox;
+            d.maxLevel = p.value("maxLevel", levels - 1);
+            poiDefs_.push_back(d);
+        }
+
+    // Villages.
+    if (wg.contains("villages")) {
+        const auto& v = wg["villages"];
+        villageCell_ = v.at("cellSize").get<double>() * toVox;
+        villageChance_ = v.value("chance", 0.6f);
+        villageRadius_ = v.value("radius", 40.0f) * toVox;
+        villageHousesMin_ = v.at("houses")[0].get<int>();
+        villageHousesMax_ = v.at("houses")[1].get<int>();
+        for (const auto& b : v.at("biomes")) villageBiomes_.push_back(biomeIndex(b.get<std::string>()));
+        houseStructure_ = structureIndex(v.value("house", "house"));
+        wellStructure_ = structureIndex(v.value("well", "well"));
+        lampStructure_ = structureIndex(v.value("lamp", "lamp_post"));
+        pathWidth_ = v.value("pathWidth", 1.3f) * toVox;
+    }
+    log::info("World generator ready: {} surface biomes, {} underground biomes, {} POI types", surface_.size(),
+              underground_.size(), poiDefs_.size());
+}
+
+WorldGenerator::~WorldGenerator() = default;
+
+// ------------------------------------------------------------------------------------------
+// Terrain shape
+// ------------------------------------------------------------------------------------------
+
+WorldGenerator::Raw WorldGenerator::sampleRaw(double x, double z) const {
+    return {nCont_.point2D(x, z),  nHills_.point2D(x, z), nMountMask_.point2D(x, z),
+            nMount_.point2D(x, z), nRiver_.point2D(x, z), nTemp_.point2D(x, z),
+            nHumid_.point2D(x, z), nDetail_.point2D(x, z), nStrata_.point2D(x, z)};
+}
+
+WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double z, bool applySettlements) const {
+    const float temp = r.temp * 0.5f + 0.5f;
+    const float humid = r.humid * 0.5f + 0.5f;
+    const float landness = smoothstep(-0.6f, 0.3f, r.cont);
+    float h = baseHeight_ + r.cont * continentalAmp_;
+    h += r.hills * hillAmp_ * (0.35f + 0.65f * landness);
+    const float mm = smoothstep(mountainStart_, mountainEnd_, r.mmask);
+    const float ridge = std::clamp(r.mount * 0.5f + 0.5f, 0.0f, 1.0f);
+    h += mm * std::pow(ridge, 1.6f) * mountainAmp_ * landness;
+    h += r.detail * detailAmp_;
+
+    // Biome-specific terrain shaping (badland mesas etc.), blended by climate membership.
+    for (const SurfaceBiome& b : surface_) {
+        if (!b.climateRestricted || (b.heightOffset == 0 && b.terraceStrength == 0)) continue;
+        const float w = membership(temp, b.temperature, 0.06f) * membership(humid, b.humidity, 0.06f) * (1.0f - mm);
+        if (w <= 0.0f) continue;
+        h += b.heightOffset * w;
+        if (b.terraceStep > 0) {
+            const float k = h / b.terraceStep;
+            const float f = k - std::floor(k);
+            const float terr = (std::floor(k) + smoothstep(0.75f, 1.0f, f)) * b.terraceStep;
+            h = glm::mix(h, terr, w * b.terraceStrength);
+        }
+    }
+
+    // Rivers carve valleys down to just below sea level; they fade out in mountains.
+    float river = 0.0f;
+    const float rv = std::abs(r.river);
+    const float strength = (1.0f - mm) * smoothstep(-0.7f, -0.35f, r.cont);
+    if (strength > 0.0f && rv < riverValley_) {
+        const float t = smoothstep(riverWidth_, riverValley_, rv);
+        const float bed = seaLevel_ - riverDepth_ * (1.0f - std::min(rv / riverWidth_, 1.0f)) - 2.0f;
+        const float carved = std::min(h, glm::mix(bed, h, t));
+        h = glm::mix(h, carved, strength);
+        river = (1.0f - t) * strength;
+    }
+
+    Composed c;
+    c.rawHeight = h;
+    c.height = applySettlements ? settle(h, x, z, nullptr, nullptr) : h;
+    c.biome = selectBiome(c.height, temp, humid, r.detail * 0.03f);
+    c.river = river;
+    c.strata = r.strata;
+    return c;
+}
+
+int WorldGenerator::selectBiome(float heightVox, float temp, float humid, float jitter) const {
+    const float t = temp + jitter, hm = humid - jitter;
+    const float h = heightVox + jitter * (150.0f / voxelSize_); // ragged elevation borders (about +-4.5 m)
+    for (int i : biomeOrder_) {
+        const SurfaceBiome& b = surface_[i];
+        if (h < b.elevation.x || h > b.elevation.y) continue;
+        if (t < b.temperature.x || t > b.temperature.y || hm < b.humidity.x || hm > b.humidity.y) continue;
+        return i;
+    }
+    return biomeOrder_.back();
+}
+
+// Flatten terrain around villages and mark paths.
+float WorldGenerator::settle(float h, double x, double z, bool* onPath, bool* inVillage) const {
+    if (villageCell_ <= 0) return h;
+    std::vector<const Village*> near;
+    villagesNear(x, z, x, z, near);
+    for (const Village* v : near) {
+        const double d = glm::length(dvec2(x, z) - v->center);
+        const float w = 1.0f - smoothstep(v->radius * 0.8f, v->radius * 1.3f, static_cast<float>(d));
+        if (w <= 0) continue;
+        h = glm::mix(h, v->baseHeight, w);
+        if (inVillage && d < v->radius) *inVillage = true;
+        if (onPath)
+            for (const auto& [a, b] : v->paths)
+                if (distToSegment({x, z}, a, b) < pathWidth_) *onPath = true;
+    }
+    return h;
+}
+
+// ------------------------------------------------------------------------------------------
+// Settlements and points of interest
+// ------------------------------------------------------------------------------------------
+
+const WorldGenerator::Village& WorldGenerator::village(i64 cellX, i64 cellZ) const {
+    const u64 key = cellKey(-1, cellX, cellZ);
+    {
+        std::lock_guard lock(settlementMutex_);
+        if (auto it = villages_.find(key); it != villages_.end()) return *it->second;
+    }
+    auto v = std::make_unique<Village>(buildVillage(cellX, cellZ));
+    std::lock_guard lock(settlementMutex_);
+    auto [it, inserted] = villages_.emplace(key, std::move(v));
+    return *it->second;
+}
+
+WorldGenerator::Village WorldGenerator::buildVillage(i64 cellX, i64 cellZ) const {
+    Village v;
+    Rng rng(hash2(cellX, cellZ, static_cast<u64>(seed_) ^ 0x7111A6Eull));
+    if (!rng.chance(villageChance_)) return v;
+    v.center = dvec2((cellX + rng.range(0.25f, 0.75f)) * villageCell_, (cellZ + rng.range(0.25f, 0.75f)) * villageCell_);
+    v.radius = villageRadius_ * rng.range(0.85f, 1.15f);
+    const Composed c = compose(sampleRaw(v.center.x, v.center.y), v.center.x, v.center.y, false);
+    if (std::find(villageBiomes_.begin(), villageBiomes_.end(), c.biome) == villageBiomes_.end()) return v;
+    if (c.rawHeight < seaLevel_ + 1.5f / voxelSize_ || c.river > 0.01f) return v;
+    // Reject steep sites.
+    float lo = c.rawHeight, hi = c.rawHeight;
+    for (int i = 0; i < 8; ++i) {
+        const double a = i * PI / 4;
+        const dvec2 p = v.center + dvec2(std::cos(a), std::sin(a)) * static_cast<double>(v.radius);
+        const Composed s = compose(sampleRaw(p.x, p.y), p.x, p.y, false);
+        if (s.river > 0.01f || s.rawHeight < seaLevel_ + 0.5f / voxelSize_) return v;
+        lo = std::min(lo, s.rawHeight);
+        hi = std::max(hi, s.rawHeight);
+    }
+    if (hi - lo > 9.0f / voxelSize_) return v;
+    v.baseHeight = std::round(c.rawHeight);
+    v.seed = rng.next();
+    v.name = VILLAGE_NAMES[v.seed % std::size(VILLAGE_NAMES)];
+
+    const Structure& house = structures_.get(houseStructure_);
+    const int count = rng.rangeInt(villageHousesMin_, villageHousesMax_);
+    const float angle0 = rng.range(0, 2 * PI);
+    for (int i = 0; i < count; ++i) {
+        const float a = angle0 + i * 2 * PI / count + rng.range(-0.2f, 0.2f);
+        const float dist = v.radius * rng.range(0.45f, 0.72f);
+        House hs;
+        hs.pos = v.center + dvec2(std::cos(a), std::sin(a)) * static_cast<double>(dist);
+        hs.variant = static_cast<int>(rng.next() % house.variants.size());
+        // Rotate so the door (model -Z) faces the village center.
+        const dvec2 toCenter = glm::normalize(v.center - hs.pos);
+        const dvec2 fronts[4] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+        int best = 0;
+        for (int r = 1; r < 4; ++r)
+            if (glm::dot(fronts[r], toCenter) > glm::dot(fronts[best], toCenter)) best = r;
+        hs.rotation = best;
+        const VoxelModel& m = house.variants[hs.variant].mips[0];
+        hs.door = hs.pos + fronts[best] * static_cast<double>(m.anchor().z + 4);
+        v.houses.push_back(hs);
+        v.paths.push_back({v.center, hs.door});
+        const dvec2 side(fronts[best].y, -fronts[best].x);
+        v.lamps.push_back({hs.door + side * (1.8 / voxelSize_) + fronts[best] * (0.6 / voxelSize_), best});
+    }
+    v.valid = true;
+    return v;
+}
+
+void WorldGenerator::villagesNear(double x0, double z0, double x1, double z1, std::vector<const Village*>& out) const {
+    if (villageCell_ <= 0) return;
+    const double margin = villageRadius_ * 1.6;
+    const i64 cx0 = static_cast<i64>(std::floor((x0 - margin) / villageCell_));
+    const i64 cx1 = static_cast<i64>(std::floor((x1 + margin) / villageCell_));
+    const i64 cz0 = static_cast<i64>(std::floor((z0 - margin) / villageCell_));
+    const i64 cz1 = static_cast<i64>(std::floor((z1 + margin) / villageCell_));
+    for (i64 cz = cz0; cz <= cz1; ++cz)
+        for (i64 cx = cx0; cx <= cx1; ++cx) {
+            const Village& v = village(cx, cz);
+            if (!v.valid) continue;
+            const double r = v.radius * 1.3;
+            if (v.center.x + r < x0 || v.center.x - r > x1 || v.center.y + r < z0 || v.center.y - r > z1) continue;
+            out.push_back(&v);
+        }
+}
+
+const WorldGenerator::Poi& WorldGenerator::poi(int type, i64 cellX, i64 cellZ) const {
+    const u64 key = cellKey(type, cellX, cellZ);
+    {
+        std::lock_guard lock(settlementMutex_);
+        if (auto it = pois_.find(key); it != pois_.end()) return *it->second;
+    }
+    auto p = std::make_unique<Poi>(buildPoi(type, cellX, cellZ));
+    std::lock_guard lock(settlementMutex_);
+    auto [it, inserted] = pois_.emplace(key, std::move(p));
+    return *it->second;
+}
+
+WorldGenerator::Poi WorldGenerator::buildPoi(int type, i64 cellX, i64 cellZ) const {
+    Poi p;
+    const PoiDef& d = poiDefs_[type];
+    Rng rng(hash2(cellX, cellZ, static_cast<u64>(seed_) ^ (0x9017ull + type * 7919ull)));
+    if (!rng.chance(d.chance)) return p;
+    const double x = (cellX + rng.range(0.2f, 0.8f)) * d.cellSize;
+    const double z = (cellZ + rng.range(0.2f, 0.8f)) * d.cellSize;
+    bool inVillage = false;
+    const Raw raw = sampleRaw(x, z);
+    Composed c = compose(raw, x, z, false);
+    c.height = settle(c.rawHeight, x, z, nullptr, &inVillage);
+    if (inVillage || c.river > 0.01f) return p;
+    if (c.height < d.minHeight || c.height > d.maxHeight) return p;
+    if (std::find(d.biomes.begin(), d.biomes.end(), c.biome) == d.biomes.end()) return p;
+    const Structure& s = structures_.get(d.structure);
+    p.placement.structure = d.structure;
+    p.placement.variant = static_cast<int>(rng.next() % s.variants.size());
+    p.placement.rotation = rng.rangeInt(0, 3);
+    p.placement.anchor = i64vec3(static_cast<i64>(x), static_cast<i64>(std::ceil(c.height - 0.5f)) - s.sink,
+                                 static_cast<i64>(z));
+    p.reserveRadius = s.radiusMeters / voxelSize_ + d.reserve;
+    p.type = type;
+    p.valid = true;
+    return p;
+}
+
+bool WorldGenerator::reserved(double x, double z) const {
+    std::vector<const Village*> near;
+    villagesNear(x, z, x, z, near);
+    for (const Village* v : near)
+        if (glm::length(dvec2(x, z) - v->center) < v->radius * 1.05) return true;
+    for (size_t t = 0; t < poiDefs_.size(); ++t) {
+        const PoiDef& d = poiDefs_[t];
+        const i64 cx = static_cast<i64>(std::floor(x / d.cellSize));
+        const i64 cz = static_cast<i64>(std::floor(z / d.cellSize));
+        for (i64 dz = -1; dz <= 1; ++dz)
+            for (i64 dx = -1; dx <= 1; ++dx) {
+                const Poi& p = poi(static_cast<int>(t), cx + dx, cz + dz);
+                if (!p.valid) continue;
+                const double dist = glm::length(dvec2(x - p.placement.anchor.x, z - p.placement.anchor.z));
+                if (dist < p.reserveRadius) return true;
+            }
+    }
+    return false;
+}
+
+// ------------------------------------------------------------------------------------------
+// Columns
+// ------------------------------------------------------------------------------------------
+
+std::shared_ptr<const WorldGenerator::Column> WorldGenerator::column(int level, i64 cx, i64 cz) const {
+    const u64 key = columnKey(level, cx, cz);
+    {
+        std::lock_guard lock(columnMutex_);
+        if (auto it = columns_.find(key); it != columns_.end()) {
+            columnLru_.splice(columnLru_.begin(), columnLru_, it->second.second);
+            return it->second.first;
+        }
+    }
+    std::shared_ptr<const Column> col = buildColumn(level, cx, cz);
+    std::lock_guard lock(columnMutex_);
+    if (auto it = columns_.find(key); it != columns_.end()) return it->second.first;
+    columnLru_.push_front(key);
+    columns_.emplace(key, std::make_pair(col, columnLru_.begin()));
+    while (columns_.size() > COLUMN_CACHE_SIZE) {
+        columns_.erase(columnLru_.back());
+        columnLru_.pop_back();
+    }
+    return col;
+}
+
+std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i64 cx, i64 cz) const {
+    constexpr int N = CHUNK_SIZE;
+    constexpr int NP = N + 2; // one sample border for slopes
+    const int step = 1 << level;
+    const i64 x0 = cx * N * step, z0 = cz * N * step;
+    const i64 bx = x0 - step, bz = z0 - step;
+
+    std::array<std::array<float, NP * NP>, 9> raw;
+    const NoiseField* fields[9] = {&nCont_, &nHills_, &nMountMask_, &nMount_, &nRiver_,
+                                   &nTemp_, &nHumid_, &nDetail_, &nStrata_};
+    for (int i = 0; i < 9; ++i) fields[i]->grid2D(raw[i].data(), bx, bz, NP, NP, step);
+
+    std::array<float, NP * NP> heights;
+    std::array<int, NP * NP> biomes;
+    std::array<float, NP * NP> rivers;
+    std::array<float, NP * NP> strata;
+    for (int j = 0; j < NP; ++j)
+        for (int i = 0; i < NP; ++i) {
+            const int k = i + j * NP;
+            const Raw r{raw[0][k], raw[1][k], raw[2][k], raw[3][k], raw[4][k], raw[5][k], raw[6][k], raw[7][k], raw[8][k]};
+            const Composed c = compose(r, static_cast<double>(bx + i * step), static_cast<double>(bz + j * step), false);
+            heights[k] = c.rawHeight;
+            biomes[k] = c.biome;
+            rivers[k] = c.river;
+            strata[k] = c.strata;
+        }
+
+    auto col = std::make_shared<Column>();
+    col->minHeight = 1e30f;
+    col->maxHeight = -1e30f;
+    // Settlements: only evaluate the expensive per-sample work if a village is nearby.
+    std::vector<const Village*> near;
+    villagesNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + N * step),
+                 static_cast<double>(z0 + N * step), near);
+    if (!near.empty())
+        for (int j = 0; j < NP; ++j)
+            for (int i = 0; i < NP; ++i) {
+                const int k = i + j * NP;
+                const double x = static_cast<double>(bx + i * step), z = static_cast<double>(bz + j * step);
+                const float h = settle(heights[k], x, z, nullptr, nullptr);
+                if (h != heights[k]) {
+                    heights[k] = h;
+                    const float temp = raw[5][k] * 0.5f + 0.5f, humid = raw[6][k] * 0.5f + 0.5f;
+                    biomes[k] = selectBiome(h, temp, humid, raw[7][k] * 0.03f);
+                }
+            }
+
+    for (int j = 0; j < N; ++j)
+        for (int i = 0; i < N; ++i) {
+            const int k = (i + 1) + (j + 1) * NP;
+            const int o = i + j * N;
+            const float h = heights[k];
+            col->height[o] = h;
+            col->biome[o] = static_cast<u8>(biomes[k]);
+            col->strata[o] = strata[k];
+            const float dx = (heights[k + 1] - heights[k - 1]) * 0.5f;
+            const float dz = (heights[k + NP] - heights[k - NP]) * 0.5f;
+            col->slope[o] = std::sqrt(dx * dx + dz * dz) / static_cast<float>(step);
+            u8 flags = 0;
+            if (rivers[k] > 0.45f && h < seaLevel_ + 0.5f / voxelSize_) flags |= COL_RIVERBED;
+            if (!near.empty()) {
+                const dvec2 p(static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step));
+                for (const Village* v : near)
+                    for (const auto& [a, b] : v->paths)
+                        if (distToSegment(p, a, b) < pathWidth_ + 0.5 * step) flags |= COL_PATH;
+            }
+            col->flags[o] = flags;
+            col->minHeight = std::min(col->minHeight, h);
+            col->maxHeight = std::max(col->maxHeight, h);
+        }
+
+    collectPlacements(*col, level, x0, z0, static_cast<i64>(N) * step);
+    return col;
+}
+
+void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i64 extent) const {
+    // Vegetation: one candidate per cell, chosen by the biome's densities.
+    for (size_t li = 0; li < layers_.size(); ++li) {
+        const VegLayer& layer = layers_[li];
+        if (level > layer.maxLevel) continue;
+        const double r = layer.maxRadius;
+        const i64 cx0 = static_cast<i64>(std::floor((x0 - r) / layer.cellSize));
+        const i64 cx1 = static_cast<i64>(std::floor((x0 + extent + r) / layer.cellSize));
+        const i64 cz0 = static_cast<i64>(std::floor((z0 - r) / layer.cellSize));
+        const i64 cz1 = static_cast<i64>(std::floor((z0 + extent + r) / layer.cellSize));
+        for (i64 cz = cz0; cz <= cz1; ++cz)
+            for (i64 cx = cx0; cx <= cx1; ++cx) {
+                Rng rng(hash3(cx, static_cast<i64>(li), cz, static_cast<u64>(seed_) ^ 0x7EEull));
+                const double x = (cx + rng.uniform()) * layer.cellSize;
+                const double z = (cz + rng.uniform()) * layer.cellSize;
+                const float roll = rng.uniform();
+                const Raw raw = sampleRaw(x, z);
+                const Composed c = compose(raw, x, z, false);
+                if (c.rawHeight < seaLevel_ + 0.3f / voxelSize_ || c.river > 0.3f) continue;
+                const SurfaceBiome& biome = surface_[c.biome];
+                float acc = 0.0f;
+                int chosen = -1;
+                for (const auto& v : biome.vegetation) {
+                    if (v.layer != static_cast<int>(li)) continue;
+                    acc += v.density;
+                    if (roll < acc) {
+                        chosen = v.structure;
+                        break;
+                    }
+                }
+                if (chosen < 0) continue;
+                // Avoid steep slopes for trees.
+                const float hx = compose(sampleRaw(x + 12, z), x + 12, z, false).rawHeight;
+                const float hz = compose(sampleRaw(x, z + 12), x, z + 12, false).rawHeight;
+                if (std::max(std::abs(hx - c.rawHeight), std::abs(hz - c.rawHeight)) > 14.0f) continue;
+                if (reserved(x, z)) continue;
+                const Structure& s = structures_.get(chosen);
+                Placement p;
+                p.structure = chosen;
+                p.variant = static_cast<int>(rng.next() % s.variants.size());
+                p.rotation = rng.rangeInt(0, 3);
+                p.anchor = i64vec3(static_cast<i64>(x), static_cast<i64>(std::ceil(c.rawHeight - 0.5f)) - s.sink,
+                                   static_cast<i64>(z));
+                col.placements.push_back(p);
+            }
+    }
+
+    // Points of interest (towers, stone circles, ruins).
+    for (size_t t = 0; t < poiDefs_.size(); ++t) {
+        const PoiDef& d = poiDefs_[t];
+        if (level > d.maxLevel) continue;
+        const double r = structures_.get(d.structure).radiusMeters / voxelSize_ + 8;
+        const i64 cx0 = static_cast<i64>(std::floor((x0 - r) / d.cellSize));
+        const i64 cx1 = static_cast<i64>(std::floor((x0 + extent + r) / d.cellSize));
+        const i64 cz0 = static_cast<i64>(std::floor((z0 - r) / d.cellSize));
+        const i64 cz1 = static_cast<i64>(std::floor((z0 + extent + r) / d.cellSize));
+        for (i64 cz = cz0; cz <= cz1; ++cz)
+            for (i64 cx = cx0; cx <= cx1; ++cx) {
+                const Poi& p = poi(static_cast<int>(t), cx, cz);
+                if (p.valid) col.placements.push_back(p.placement);
+            }
+    }
+
+    // Villages: houses, well, lamp posts.
+    std::vector<const Village*> near;
+    villagesNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + extent),
+                 static_cast<double>(z0 + extent), near);
+    for (const Village* v : near) {
+        const i64 base = static_cast<i64>(v->baseHeight);
+        for (const House& h : v->houses)
+            col.placements.push_back({houseStructure_, h.variant, h.rotation,
+                                      i64vec3(static_cast<i64>(h.pos.x), base, static_cast<i64>(h.pos.y))});
+        col.placements.push_back({wellStructure_, 0, 0,
+                                  i64vec3(static_cast<i64>(v->center.x), base, static_cast<i64>(v->center.y))});
+        for (const auto& [pos, rot] : v->lamps)
+            col.placements.push_back({lampStructure_, 0, rot,
+                                      i64vec3(static_cast<i64>(pos.x), base, static_cast<i64>(pos.y))});
+    }
+}
+
+int WorldGenerator::undergroundBiome(float a, float b, float depth, int surfaceBiome) const {
+    int best = 0;
+    float bestScore = -1e30f;
+    for (size_t i = 0; i < underground_.size(); ++i) {
+        const UndergroundBiome& u = underground_[i];
+        if (depth < u.minDepth || depth > u.maxDepth) continue;
+        float score = -((a - u.center.x) * (a - u.center.x) + (b - u.center.y) * (b - u.center.y));
+        if (auto it = u.surfaceAffinity.find(surfaceBiome); it != u.surfaceAffinity.end())
+            score += it->second * std::max(0.0f, 1.0f - depth / u.affinityDepth);
+        if (score > bestScore) {
+            bestScore = score;
+            best = static_cast<int>(i);
+        }
+    }
+    return best;
+}
+
+// ------------------------------------------------------------------------------------------
+// Chunk generation
+// ------------------------------------------------------------------------------------------
+
+void WorldGenerator::stamp(MaterialId* ws, int level, i64vec3 originL, const Placement& p) const {
+    const Structure& s = structures_.get(p.structure);
+    const auto& mips = s.variants[p.variant].mips;
+    const VoxelModel& m = mips[std::min<size_t>(level, mips.size() - 1)];
+    const int step = 1 << level;
+    const i64vec3 anchorL = floorDiv(p.anchor, static_cast<i64>(step));
+    const ivec3 a = m.anchor(), sz = m.size();
+    // World-space AABB of the rotated model (level-l voxels).
+    const ivec2 c0 = rotateXZ(-a.x, -a.z, p.rotation);
+    const ivec2 c1 = rotateXZ(sz.x - 1 - a.x, sz.z - 1 - a.z, p.rotation);
+    const ivec2 lo = glm::min(c0, c1), hi = glm::max(c0, c1);
+    const i64 relX0 = anchorL.x + lo.x - originL.x, relX1 = anchorL.x + hi.x - originL.x;
+    const i64 relZ0 = anchorL.z + lo.y - originL.z, relZ1 = anchorL.z + hi.y - originL.z;
+    const i64 relY0 = anchorL.y - a.y - originL.y, relY1 = relY0 + sz.y - 1;
+    const int x0 = static_cast<int>(std::max<i64>(relX0, 0)), x1 = static_cast<int>(std::min<i64>(relX1, CHUNK_SIZE - 1));
+    const int y0 = static_cast<int>(std::max<i64>(relY0, 0)), y1 = static_cast<int>(std::min<i64>(relY1, CHUNK_SIZE - 1));
+    const int z0 = static_cast<int>(std::max<i64>(relZ0, 0)), z1 = static_cast<int>(std::min<i64>(relZ1, CHUNK_SIZE - 1));
+    if (x0 > x1 || y0 > y1 || z0 > z1) return;
+    for (int z = z0; z <= z1; ++z)
+        for (int x = x0; x <= x1; ++x) {
+            const ivec2 mxz = inverseRotateXZ(static_cast<int>(originL.x + x - anchorL.x),
+                                              static_cast<int>(originL.z + z - anchorL.z), p.rotation) +
+                              ivec2(a.x, a.z);
+            for (int y = y0; y <= y1; ++y) {
+                const int my = static_cast<int>(originL.y + y - anchorL.y) + a.y;
+                const MaterialId mat = m.get(mxz.x, my, mxz.y);
+                if (mat == AIR) continue;
+                MaterialId& dst = ws[voxelIndex(x, y, z)];
+                if (s.replaceSolid || dst == AIR || mats_.isPlant(dst) || mats_.isLiquid(dst)) dst = mat;
+            }
+        }
+}
+
+WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
+    constexpr int N = CHUNK_SIZE;
+    const int step = 1 << level;
+    const i64vec3 origin = cc * static_cast<i64>(N * step); // level-0 voxel coords
+    const i64vec3 originL = cc * static_cast<i64>(N);       // level-l voxel coords
+    const auto col = column(level, cc.x, cc.z);
+    const float yMin = static_cast<float>(origin.y);
+    const float yMax = yMin + static_cast<float>(N * step);
+
+    // Which structures reach into this chunk vertically?
+    std::vector<const Placement*> placements;
+    for (const Placement& p : col->placements) {
+        const Structure& s = structures_.get(p.structure);
+        const VoxelModel& m = s.variants[p.variant].mips[0];
+        const float py0 = static_cast<float>(p.anchor.y - m.anchor().y);
+        const float py1 = py0 + static_cast<float>(m.size().y);
+        if (py1 >= yMin && py0 < yMax) placements.push_back(&p);
+    }
+
+    const float top = std::max(col->maxHeight, seaLevel_) + static_cast<float>(8 * step);
+    if (yMin >= top && placements.empty()) return {nullptr, AIR};
+    const bool deep = yMax < col->minHeight - std::max(30.0f / voxelSize_, static_cast<float>(4 * step));
+    const bool caves = level <= caveMaxLevel_ && yMin < col->maxHeight - caveMinDepth_;
+    if (deep && !caves && placements.empty()) return {nullptr, stone_};
+
+    thread_local std::vector<MaterialId> wsStorage(CHUNK_VOLUME);
+    thread_local std::vector<u8> ugStorage(CHUNK_VOLUME);
+    MaterialId* ws = wsStorage.data();
+    u8* ug = ugStorage.data();
+    std::fill(ug, ug + CHUNK_VOLUME, 0xFF);
+
+    // Cave noise at half resolution (17^3 lattice), trilinearly interpolated.
+    constexpr int CN = N / 2 + 1;
+    std::array<float, CN * CN * CN> cheese{}, tunA{}, tunB{};
+    constexpr int UN = N / 8 + 1;
+    std::array<float, UN * UN * UN> ugA{}, ugB{};
+    if (caves) {
+        nCheese_.grid3D(cheese.data(), origin.x, origin.y, origin.z, CN, 2 * step);
+        nTunnelA_.grid3D(tunA.data(), origin.x, origin.y, origin.z, CN, 2 * step);
+        nTunnelB_.grid3D(tunB.data(), origin.x, origin.y, origin.z, CN, 2 * step);
+        nUgA_.grid3D(ugA.data(), origin.x, origin.y, origin.z, UN, 8 * step);
+        nUgB_.grid3D(ugB.data(), origin.x, origin.y, origin.z, UN, 8 * step);
+    }
+    auto lerp3 = [](const float* g, int n, float fx, float fy, float fz) {
+        const int ix = std::min(static_cast<int>(fx), n - 2), iy = std::min(static_cast<int>(fy), n - 2),
+                  iz = std::min(static_cast<int>(fz), n - 2);
+        const float tx = fx - ix, ty = fy - iy, tz = fz - iz;
+        auto at = [&](int x, int y, int z) { return g[x + y * n + z * n * n]; };
+        const float a = glm::mix(at(ix, iy, iz), at(ix + 1, iy, iz), tx);
+        const float b = glm::mix(at(ix, iy + 1, iz), at(ix + 1, iy + 1, iz), tx);
+        const float c = glm::mix(at(ix, iy, iz + 1), at(ix + 1, iy, iz + 1), tx);
+        const float d = glm::mix(at(ix, iy + 1, iz + 1), at(ix + 1, iy + 1, iz + 1), tx);
+        return glm::mix(glm::mix(a, b, ty), glm::mix(c, d, ty), tz);
+    };
+
+    const float caveFade = 8.0f / voxelSize_;
+    for (int z = 0; z < N; ++z)
+        for (int x = 0; x < N; ++x) {
+            const int ci = x + z * N;
+            const float h = col->height[ci];
+            const SurfaceBiome& biome = surface_[col->biome[ci]];
+            const u8 flags = col->flags[ci];
+            MaterialId surfaceMat = biome.surface, subMat = biome.subsurface;
+            if (flags & COL_PATH) surfaceMat = biome.path;
+            if (h < seaLevel_ + 0.3f / voxelSize_ || (flags & COL_RIVERBED)) surfaceMat = subMat = biome.underwater;
+            else if (col->slope[ci] > cliffSlope_) surfaceMat = subMat = biome.cliff;
+            const float strataWarp = col->strata[ci] * biome.strataThickness * 1.5f;
+            for (int y = 0; y < N; ++y) {
+                const float wy = yMin + (static_cast<float>(y) + 0.5f) * step;
+                MaterialId m;
+                if (wy >= h) {
+                    m = wy < seaLevel_ ? water_ : AIR;
+                } else {
+                    const float depth = h - wy;
+                    if (depth <= std::max(static_cast<float>(step), 1.0f)) m = surfaceMat;
+                    else if (depth < biome.subsurfaceDepth + step) m = subMat;
+                    else {
+                        const i64 band = static_cast<i64>(std::floor((wy + strataWarp) / biome.strataThickness));
+                        m = biome.strata[hash2(band, 0, 0x57A7A) % biome.strata.size()];
+                    }
+                    if (caves && depth > caveMinDepth_) {
+                        const float fx = (x + 0.5f) / 2.0f, fy = (y + 0.5f) / 2.0f, fz = (z + 0.5f) / 2.0f;
+                        const float ua = lerp3(ugA.data(), UN, (x + 0.5f) / 8.0f, (y + 0.5f) / 8.0f, (z + 0.5f) / 8.0f);
+                        const float ub = lerp3(ugB.data(), UN, (x + 0.5f) / 8.0f, (y + 0.5f) / 8.0f, (z + 0.5f) / 8.0f);
+                        const int ubi = undergroundBiome(ua, ub, depth * voxelSize_, col->biome[ci]);
+                        ug[voxelIndex(x, y, z)] = static_cast<u8>(ubi);
+                        const UndergroundBiome& ubiome = underground_[ubi];
+                        const float fade = smoothstep(caveMinDepth_, caveMinDepth_ + caveFade, depth);
+                        const float ch = lerp3(cheese.data(), CN, fx, fy, fz);
+                        const float ta = lerp3(tunA.data(), CN, fx, fy, fz);
+                        const float tb = lerp3(tunB.data(), CN, fx, fy, fz);
+                        const bool cheeseCave = ch > cheeseThreshold_ - ubiome.caveBias + (1.0f - fade) * 0.4f;
+                        const bool tunnel = ta * ta + tb * tb < tunnelWidth_ * tunnelWidth_ * fade;
+                        if (cheeseCave || tunnel) {
+                            m = AIR;
+                            if (ubiome.liquid != AIR && wy * voxelSize_ < ubiome.liquidBelow) m = ubiome.liquid;
+                        }
+                    }
+                }
+                ws[voxelIndex(x, y, z)] = m;
+            }
+        }
+
+    // Cave surfaces and decorations (near levels only).
+    if (caves && level <= 1) {
+        auto isAir = [&](int x, int y, int z) { return ws[voxelIndex(x, y, z)] == AIR; };
+        for (int z = 0; z < N; ++z)
+            for (int y = 0; y < N; ++y)
+                for (int x = 0; x < N; ++x) {
+                    const int vi = voxelIndex(x, y, z);
+                    if (ws[vi] == AIR || ug[vi] == 0xFF || mats_.isLiquid(ws[vi])) continue;
+                    const UndergroundBiome& u = underground_[ug[vi]];
+                    const bool airAbove = y + 1 < N && isAir(x, y + 1, z);
+                    const bool airBelow = y > 0 && isAir(x, y - 1, z);
+                    const bool airSide = (x > 0 && isAir(x - 1, y, z)) || (x + 1 < N && isAir(x + 1, y, z)) ||
+                                         (z > 0 && isAir(x, y, z - 1)) || (z + 1 < N && isAir(x, y, z + 1));
+                    if (airAbove && u.floor != AIR) ws[vi] = u.floor;
+                    else if (airBelow && u.ceiling != AIR) ws[vi] = u.ceiling;
+                    else if ((airAbove || airBelow || airSide) && u.wall != AIR) ws[vi] = u.wall;
+                    if (level != 0 || u.decorations.empty() || !(airAbove || airBelow)) continue;
+                    const i64vec3 w = origin + i64vec3(x, y, z);
+                    const u64 hsh = hash3(w.x, w.y, w.z, static_cast<u64>(seed_) ^ 0xDEC0);
+                    const float roll = hashToFloat(hsh);
+                    float acc = 0.0f;
+                    for (const CaveDecoration& d : u.decorations) {
+                        acc += d.density;
+                        if (roll >= acc) continue;
+                        Rng rng(hsh);
+                        const int dir = airAbove ? 1 : -1;
+                        auto put = [&](int px, int py, int pz, MaterialId m) {
+                            if (px < 0 || py < 0 || pz < 0 || px >= N || py >= N || pz >= N) return;
+                            MaterialId& dst = ws[voxelIndex(px, py, pz)];
+                            if (dst == AIR) dst = m;
+                        };
+                        switch (d.type) {
+                        case CaveDecoration::Type::Crystal: {
+                            const int spikes = rng.rangeInt(2, 5);
+                            for (int s = 0; s < spikes; ++s) {
+                                const vec3 v = glm::normalize(vec3(rng.range(-0.6f, 0.6f), dir, rng.range(-0.6f, 0.6f)));
+                                const int len = rng.rangeInt(4, 13);
+                                for (int k = 0; k < len; ++k) {
+                                    const ivec3 p = ivec3(x, y, z) + ivec3(glm::round(v * static_cast<float>(k + 1)));
+                                    put(p.x, p.y, p.z, d.material);
+                                    if (k < len / 3) put(p.x + 1, p.y, p.z, d.material);
+                                }
+                            }
+                            break;
+                        }
+                        case CaveDecoration::Type::Stalactite:
+                        case CaveDecoration::Type::Stalagmite: {
+                            const bool down = d.type == CaveDecoration::Type::Stalactite;
+                            if (down != (dir < 0)) break;
+                            const int len = rng.rangeInt(5, 16);
+                            const float r0 = rng.range(1.0f, 2.6f);
+                            for (int k = 0; k < len; ++k) {
+                                const float r = r0 * (1.0f - static_cast<float>(k) / len);
+                                const int ri = static_cast<int>(std::ceil(r));
+                                for (int dz = -ri; dz <= ri; ++dz)
+                                    for (int dx = -ri; dx <= ri; ++dx)
+                                        if (dx * dx + dz * dz <= r * r + 0.3f) put(x + dx, y + dir * (k + 1), z + dz, d.material);
+                            }
+                            break;
+                        }
+                        case CaveDecoration::Type::Mushroom: {
+                            if (dir < 0) break;
+                            const int hgt = rng.rangeInt(4, 10);
+                            for (int k = 1; k <= hgt; ++k) put(x, y + k, z, d.material);
+                            const int cr = rng.rangeInt(2, 4);
+                            for (int dz = -cr; dz <= cr; ++dz)
+                                for (int dx = -cr; dx <= cr; ++dx)
+                                    if (dx * dx + dz * dz <= cr * cr) {
+                                        put(x + dx, y + hgt + 1, z + dz, d.material2 != AIR ? d.material2 : d.material);
+                                        if (dx * dx + dz * dz <= (cr - 1) * (cr - 1))
+                                            put(x + dx, y + hgt + 2, z + dz, d.material2 != AIR ? d.material2 : d.material);
+                                    }
+                            break;
+                        }
+                        case CaveDecoration::Type::Vine: {
+                            if (dir > 0) break;
+                            const int len = rng.rangeInt(4, 18);
+                            for (int k = 1; k <= len; ++k) put(x, y - k, z, d.material);
+                            break;
+                        }
+                        }
+                        break;
+                    }
+                }
+    }
+
+    // Grass blades and flowers on top of the surface (levels 0 and 1).
+    if (level <= 1) {
+        for (int z = 0; z < N; ++z)
+            for (int x = 0; x < N; ++x) {
+                const int ci = x + z * N;
+                const SurfaceBiome& biome = surface_[col->biome[ci]];
+                if (biome.grassDensity <= 0.0f || biome.grass.empty() || (col->flags[ci] & (COL_PATH | COL_RIVERBED))) continue;
+                const float h = col->height[ci];
+                if (h < seaLevel_ + 0.3f / voxelSize_ || col->slope[ci] > cliffSlope_) continue;
+                // First air voxel above the surface, in this chunk's local coordinates.
+                const int firstAir = static_cast<int>(std::ceil((h - yMin) / step - 0.5f));
+                if (firstAir < 0 || firstAir >= N + 6) continue;
+                if (firstAir > 0 && firstAir <= N && ws[voxelIndex(x, std::min(firstAir, N) - 1, z)] == AIR) continue; // cave opening
+                const i64vec3 w(origin.x + x * step, 0, origin.z + z * step);
+                const u64 hsh = hash2(w.x, w.z, static_cast<u64>(seed_) ^ 0x6A55);
+                const float r = hashToFloat(hsh);
+                if (biome.flowerDensity > 0 && !biome.flowers.empty() && level == 0 && r < biome.flowerDensity) {
+                    // Small flower clump: stem + colored head.
+                    const int stem = 2 + static_cast<int>((hsh >> 8) % 4);
+                    const MaterialId head = biome.flowers[(hsh >> 16) % biome.flowers.size()];
+                    for (int k = 0; k < stem; ++k) {
+                        const int y = firstAir + k;
+                        if (y >= 0 && y < N && ws[voxelIndex(x, y, z)] == AIR) ws[voxelIndex(x, y, z)] = biome.flowerStem;
+                    }
+                    const int y = firstAir + stem;
+                    if (y >= 0 && y < N && ws[voxelIndex(x, y, z)] == AIR) ws[voxelIndex(x, y, z)] = head;
+                    continue;
+                }
+                if (r > biome.grassDensity) continue;
+                // Blade height varies smoothly (patches of taller grass) plus per-blade jitter.
+                const float patch = 0.5f + 0.5f * valueNoise3(vec3(w.x * 0.05f, 0, w.z * 0.05f), 0x6A5);
+                int height = 1 + static_cast<int>(patch * biome.grassMaxHeight * hashToFloat(hsh >> 7) + 0.5f);
+                if (level == 1) height = (height + 1) / 2 - 1;
+                const MaterialId blade = biome.grass[(hsh >> 24) % biome.grass.size()];
+                for (int k = 0; k < height; ++k) {
+                    const int y = firstAir + k;
+                    if (y >= 0 && y < N && ws[voxelIndex(x, y, z)] == AIR) ws[voxelIndex(x, y, z)] = blade;
+                }
+            }
+    }
+
+    for (const Placement* p : placements) stamp(ws, level, originL, *p);
+
+    // Uniform check (cheap early-out for the common all-air/all-stone case).
+    const MaterialId first = ws[0];
+    bool uniform = true;
+    for (int i = 1; i < CHUNK_VOLUME; ++i)
+        if (ws[i] != first) {
+            uniform = false;
+            break;
+        }
+    if (uniform) return {nullptr, first};
+    return {Chunk::fromDense(ws), AIR};
+}
+
+// ------------------------------------------------------------------------------------------
+// Queries
+// ------------------------------------------------------------------------------------------
+
+WorldGenerator::SurfaceInfo WorldGenerator::surfaceAt(double x, double z) const {
+    const Raw raw = sampleRaw(x, z);
+    Composed c = compose(raw, x, z, false);
+    SurfaceInfo info;
+    bool inVillage = false;
+    info.height = settle(c.rawHeight, x, z, nullptr, &inVillage);
+    info.biome = selectBiome(info.height, raw.temp * 0.5f + 0.5f, raw.humid * 0.5f + 0.5f, raw.detail * 0.03f);
+    info.inVillage = inVillage;
+    return info;
+}
+
+std::vector<PointOfInterest> WorldGenerator::pointsOfInterest(dvec3 center, double radius) const {
+    std::vector<PointOfInterest> out;
+    std::vector<const Village*> near;
+    villagesNear(center.x - radius, center.z - radius, center.x + radius, center.z + radius, near);
+    for (const Village* v : near)
+        out.push_back({"village", v->name, dvec3(v->center.x, v->baseHeight, v->center.y)});
+    for (size_t t = 0; t < poiDefs_.size(); ++t) {
+        const PoiDef& d = poiDefs_[t];
+        const i64 cx0 = static_cast<i64>(std::floor((center.x - radius) / d.cellSize));
+        const i64 cx1 = static_cast<i64>(std::floor((center.x + radius) / d.cellSize));
+        const i64 cz0 = static_cast<i64>(std::floor((center.z - radius) / d.cellSize));
+        const i64 cz1 = static_cast<i64>(std::floor((center.z + radius) / d.cellSize));
+        for (i64 cz = cz0; cz <= cz1; ++cz)
+            for (i64 cx = cx0; cx <= cx1; ++cx) {
+                const Poi& p = poi(static_cast<int>(t), cx, cz);
+                if (!p.valid) continue;
+                const Structure& s = structures_.get(p.placement.structure);
+                out.push_back({s.id, s.id, dvec3(p.placement.anchor) + dvec3(0, s.sink, 0)});
+            }
+    }
+    std::sort(out.begin(), out.end(), [&](const auto& a, const auto& b) {
+        return glm::length(a.position - center) < glm::length(b.position - center);
+    });
+    return out;
+}
+
+dvec3 WorldGenerator::findSpawn() const {
+    // Prefer spawning next to the nearest village so the first playtest shows something.
+    const double searchRadius = villageCell_ > 0 ? villageCell_ * 4 : 0;
+    if (searchRadius > 0) {
+        std::vector<const Village*> near;
+        villagesNear(-searchRadius, -searchRadius, searchRadius, searchRadius, near);
+        const Village* best = nullptr;
+        for (const Village* v : near)
+            if (!best || glm::length(v->center) < glm::length(best->center)) best = v;
+        if (best) {
+            const dvec2 p = best->center + dvec2(best->radius * 0.25, best->radius * 0.1);
+            return {p.x, best->baseHeight + 1.0, p.y};
+        }
+    }
+    const SurfaceInfo s = surfaceAt(0, 0);
+    return {0.0, std::max(s.height, seaLevel_) + 2.0, 0.0};
+}
+
+} // namespace vox
