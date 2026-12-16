@@ -59,6 +59,26 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug"
       }
+    },
+    {
+      "name": "windows-tracy",
+      "displayName": "Windows (neuestes Visual Studio, Release + Tracy-Profiler)",
+      "inherits": "windows-release",
+      "binaryDir": "${sourceDir}/build/vs-tracy",
+      "cacheVariables": {
+        "VOX_NATIVE_ARCH": "ON",
+        "VOX_TRACY": "ON"
+      }
+    },
+    {
+      "name": "ninja-tracy",
+      "displayName": "Ninja (Release + Tracy-Profiler)",
+      "inherits": "ninja-release",
+      "binaryDir": "${sourceDir}/build/ninja-tracy",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "VOX_TRACY": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -78,6 +98,15 @@
     {
       "name": "ninja-debug",
       "configurePreset": "ninja-debug"
+    },
+    {
+      "name": "windows-tracy",
+      "configurePreset": "windows-tracy",
+      "configuration": "Release"
+    },
+    {
+      "name": "ninja-tracy",
+      "configurePreset": "ninja-tracy"
     }
   ]
 }

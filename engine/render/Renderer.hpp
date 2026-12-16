@@ -119,12 +119,16 @@ public:
     static constexpr int PASS_COUNT = 8;
     static constexpr const char* PASS_NAMES[PASS_COUNT] = {"sky",      "raymarch", "indirect",  "temporal",
                                                           "volumetric", "exposure", "composite", "taa"};
+    static constexpr const char* PASS_LABELS[PASS_COUNT] = {"Himmel",      "Raymarching", "Indirektes Licht",
+                                                            "Licht (temporal)", "Volumetrik", "Belichtung",
+                                                            "Composite",   "TAA"}; // profiler (German UI)
     double passMs(int pass) const { return passMs_[pass]; }
     std::string passTimings() const;
     // Eye adaptation state from the GPU (one frame or so behind).
     float exposure() const;
     float averageLuminance() const;
     double gpuLastFrameMs() const { return gpuLastMs_; } // all passes of the last measured frame (benchmarks)
+    const std::vector<std::pair<const char*, float>>& gpuPasses() const { return gpuPasses_; } // last frame, raw
     const char* deviceName() const { return vk_->properties.deviceName; }
 
 private:
@@ -210,6 +214,7 @@ private:
     double gpuMs_ = 0.0;
     std::array<double, PASS_COUNT> passMs_{};
     double gpuLastMs_ = 0.0;
+    std::vector<std::pair<const char*, float>> gpuPasses_;
     float timestampPeriod_ = 1.0f;
 };
 

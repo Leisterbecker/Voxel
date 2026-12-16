@@ -2,6 +2,7 @@
 
 #include "core/Log.hpp"
 #include "core/Paths.hpp"
+#include "core/Profiler.hpp"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
@@ -14,6 +15,7 @@
 #include <cmath>
 #include <cstring>
 #include <format>
+#include <optional>
 
 namespace vox {
 
@@ -482,9 +484,12 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     }
 
     Frame& f = frames_[current_];
-    VK_CHECK(vkWaitForFences(vk_->device, 1, &f.fence, VK_TRUE, UINT64_MAX));
+    {
+        VOX_PROFILE_SCOPE("Render: Warten auf GPU");
+        VK_CHECK(vkWaitForFences(vk_->device, 1, &f.fence, VK_TRUE, UINT64_MAX));
+    }
 
-    // GPU timing of the previous use of this frame slot.
+    // GPU timing of the previous use of this frame slot: uploads, ray march, blit/copies, overlay.
     if (f.timestampsValid) {
         uint64_t ts[PASS_COUNT + 1];
         if (vkGetQueryPoolResults(vk_->device, f.timestamps, 0, PASS_COUNT + 1, sizeof(ts), ts, sizeof(uint64_t),
@@ -493,6 +498,9 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
             gpuMs_ = gpuMs_ * 0.9 + 0.1 * ms(0, PASS_COUNT);
             for (int i = 0; i < PASS_COUNT; ++i) passMs_[i] = passMs_[i] * 0.9 + 0.1 * ms(i, i + 1);
             gpuLastMs_ = ms(0, PASS_COUNT);
+            gpuPasses_.clear();
+            for (int i = 0; i < PASS_COUNT; ++i) gpuPasses_.emplace_back(PASS_LABELS[i], static_cast<float>(ms(i, i + 1)));
+            prof::gpuPasses(gpuPasses_); // profiler: raw times of this frame
         }
     }
     if (screenshotCopied_ && screenshotFrame_ == current_) {
@@ -501,6 +509,10 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     }
 
     uint32_t imageIndex = 0;
+    static const int S_ACQUIRE = prof::registerScope("Render: Acquire");
+    static const int S_RECORD = prof::registerScope("Render: Aufzeichnen");
+    static const int S_SUBMIT = prof::registerScope("Render: Submit + Present");
+    std::optional<prof::Scope> phase(std::in_place, S_ACQUIRE);
     VkResult acquire = vkAcquireNextImageKHR(vk_->device, swapchain_, UINT64_MAX, f.imageAvailable, VK_NULL_HANDLE, &imageIndex);
     if (acquire == VK_ERROR_OUT_OF_DATE_KHR) {
         resizeRequested_ = true;
@@ -536,6 +548,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     prev_ = u;
     historyValid_ = true;
 
+    phase.emplace(S_RECORD);
     VkCommandBuffer cmd = f.cmd;
     VK_CHECK(vkResetCommandBuffer(cmd, 0));
     VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
@@ -652,6 +665,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     }
     VK_CHECK(vkEndCommandBuffer(cmd));
 
+    phase.emplace(S_SUBMIT);
     VkSemaphoreSubmitInfo wait{VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO};
     wait.semaphore = f.imageAvailable;
     wait.stageMask = VK_PIPELINE_STAGE_2_BLIT_BIT | VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;

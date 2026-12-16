@@ -180,6 +180,7 @@ void GpuWorld::uploadGrid(int level, const std::vector<u32>& slots, i64vec3 boxM
 void GpuWorld::stageUploads(int frame) {
     std::vector<CopyGroup>& groups = staged_[frame];
     groups.clear();
+    uploadedLastFrame_ = 0;
     if (pendingOps_.empty()) return;
     Buffer& staging = staging_[frame];
     groups.emplace_back();
@@ -205,6 +206,7 @@ void GpuWorld::stageUploads(int frame) {
         if (op.target == GRID) gridBoxes_[op.level] = {op.boxMin, true, op.topChunkY};
     }
 
+    uploadedLastFrame_ = used;
     if (consumed == pendingOps_.size()) {
         pendingOps_.clear();
         pendingData_.clear();
@@ -255,7 +257,8 @@ void GpuWorld::recordUploads(VkCommandBuffer cmd, int frame) {
 
 GpuWorld::Stats GpuWorld::stats() const {
     return {brickCapacity_ - static_cast<u32>(freeBricks_.size()), brickCapacity_,
-            recordCapacity_ - static_cast<u32>(freeRecords_.size()), recordCapacity_, pendingData_.size(), outOfMemory_};
+            recordCapacity_ - static_cast<u32>(freeRecords_.size()), recordCapacity_, pendingData_.size(), outOfMemory_,
+            uploadedLastFrame_};
 }
 
 } // namespace vox

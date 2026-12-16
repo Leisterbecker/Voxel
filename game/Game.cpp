@@ -2,6 +2,7 @@
 
 #include "core/Log.hpp"
 #include "core/Paths.hpp"
+#include "core/Profiler.hpp"
 
 #include <SDL3/SDL.h>
 #include <imgui.h>
@@ -576,7 +577,7 @@ void Game::drawUi(double fps, const dvec3& eye) {
     ImGui::TextUnformatted(window_->mouseCaptured()
                                ? "WASD laufen | Shift rennen | Leertaste springen | F / 2x Leertaste fliegen | N Noclip\n"
                                  "Fliegen: Leertaste hoch, C runter, Strg Turbo | Linksklick graben, Rechtsklick bauen\n"
-                                 "Mausrad Pinselgroesse | 1-9 Material | M Karte | ^ Konsole | F1 Debug | F2 Screenshot | Esc Maus freigeben"
+                                 "Mausrad Pinselgroesse | 1-9 Material | M Karte | ^ Konsole | F1 Debug | F2 Screenshot | F5 Profiler | Esc Maus freigeben"
                                : "Klicke ins Fenster, um die Maus zu fangen.");
     ImGui::End();
     (void)eye;
@@ -602,7 +603,21 @@ int Game::run() {
     if (automated || scripted_) animTime_ = 0.0f; // identical images in repeated runs
     const double scriptTimeout = scene_.is_object() ? scene_.value("timeout", 3600.0) : 3600.0;
 
+    // Main loop phases for the profiler (stacked in the frame graph, see ProfilerView).
+    static const int PH_INPUT = prof::registerScope("Eingabe + Konsole");
+    static const int PH_SIM = prof::registerScope("Simulation");
+    static const int PH_UI = prof::registerScope("UI");
+    static const int PH_RENDER = prof::registerScope("Render");
+    static const int PH_POST = prof::registerScope("Nach Frame");
+    static const int C_JOBS = prof::registerCounter("Jobs offen");
+    static const int C_BRICKS = prof::registerCounter("Bricks %");
+    static const int C_UPLOAD = prof::registerCounter("Upload KB");
+    static const int C_GPUCHUNKS = prof::registerCounter("GPU-Chunks");
+    static const int C_TILES = prof::registerCounter("Kartenkacheln fehlend");
+
     for (;;) {
+        prof::beginFrame();
+        std::optional<prof::Scope> phase(std::in_place, PH_INPUT);
         const auto now = clock::now();
         const float dt = std::chrono::duration<float>(now - last).count();
         lastFrameMs_ = dt * 1000.0;
@@ -638,6 +653,11 @@ int Game::run() {
             renderer_.requestScreenshot("screenshot_" + std::to_string(stamp) + ".bmp");
         }
         if (input.keyPressed(SDL_SCANCODE_F3)) debugView_ = (debugView_ + 1) % 8;
+        if (input.keyPressed(SDL_SCANCODE_F5)) {
+            profiler_.open = !profiler_.open;
+            if (profiler_.open) window_->setMouseCaptured(false); // the window needs the mouse
+        }
+        if (const auto trace = prof::pollTraceFinished(); !trace.empty()) log::info("Trace fertig: {}", trace.string());
         if (timeRuns_) hour_ = std::fmod(hour_ + dt / 60.0f * timeSpeed_, 24.0f); // time.speed hours per minute
         weather_.update(dt, hour_);
         sky_.update(dt, weather_.state());
@@ -654,6 +674,7 @@ int Game::run() {
             return 1;
         }
 
+        phase.emplace(PH_SIM);
         auto& tr = registry_.get<Transform>(player_);
         auto& body = registry_.get<CharacterBody>(player_);
         auto& pc = registry_.get<PlayerControl>(player_);
@@ -690,16 +711,20 @@ int Game::run() {
             poiRefresh_ = 2.0;
         }
 
+        phase.emplace(PH_UI);
         ImGui_ImplVulkan_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
         if (!automated || options_.screenshotUi || options_.showMap || scripted_) {
             drawUi(fps, eye);
+            if (!map_->fullscreen()) profiler_.draw(profilerContext());
             console_->draw(); // last: on top of all other windows
         }
         ImGui::Render();
+        phase.emplace(PH_RENDER);
         renderer_.render([&] { return buildUniforms(eye, fwd, animTime_ >= 0.0f ? animTime_ : static_cast<float>(time)); });
 
+        phase.emplace(PH_POST);
         updateSettled();
         if (automated) {
             // Wait for the world, then let the temporal accumulation converge before capturing. With --move,
@@ -750,6 +775,14 @@ int Game::run() {
                 return 1;
             }
         }
+        phase.reset();
+        const auto gs = gpuWorld_.stats();
+        prof::counter(C_JOBS, static_cast<double>(jobs_->pending()));
+        prof::counter(C_BRICKS, 100.0 * gs.bricksUsed / std::max(1u, gs.bricksCapacity));
+        prof::counter(C_UPLOAD, gs.uploadedLastFrame / 1024.0);
+        prof::counter(C_GPUCHUNKS, static_cast<double>(gs.recordsUsed));
+        prof::counter(C_TILES, map_->missingTiles());
+        prof::endFrame();
     }
     return console_->timeouts() > 0 ? 1 : 0;
 }

@@ -102,13 +102,16 @@ nlohmann::json readJson(const fs::path& f) { return nlohmann::json::parse(paths:
 nlohmann::json compareBench(const fs::path& a, const fs::path& b) {
     const auto ja = readJson(a), jb = readJson(b);
     nlohmann::json r = nlohmann::json::object();
+    // Breakdown values (ms per frame/job) count as changed only above 5 % and 0.05 ms; totals above 2 %.
     auto metric = [&](const std::string& label, const nlohmann::json::json_pointer& p, bool lowerIsBetter) {
         if (!ja.contains(p) || !jb.contains(p)) return;
         const double va = ja[p].get<double>(), vb = jb[p].get<double>();
         const double pct = va != 0 ? (vb - va) / va * 100.0 : 0.0;
         const bool better = lowerIsBetter ? vb < va : vb > va;
-        log::info("  {:16} {:10.2f} -> {:10.2f}  {:+7.1f}%  {}", label, va, vb, pct,
-                  std::abs(pct) < 2.0 ? "~" : better ? "besser" : "schlechter");
+        const bool breakdown = label.find('.') != std::string::npos && label.find("frameMs") == std::string::npos &&
+                               label.find("gpuMs") == std::string::npos;
+        const bool noise = breakdown ? (std::abs(pct) < 5.0 || std::abs(vb - va) < 0.05) : std::abs(pct) < 2.0;
+        log::info("  {:36} {:10.2f} -> {:10.2f}  {:+7.1f}%  {}", label, va, vb, pct, noise ? "~" : better ? "besser" : "schlechter");
         r[label] = {{"a", va}, {"b", vb}, {"percent", std::round(pct * 10.0) / 10.0}};
     };
     using P = nlohmann::json::json_pointer;
@@ -124,6 +127,19 @@ nlohmann::json compareBench(const fs::path& a, const fs::path& b) {
     metric("gpuMs.avg", P("/gpuMs/avg"), true);
     metric("gpuMs.p95", P("/gpuMs/p95"), true);
     metric("chunksGenerated", P("/chunksGenerated"), false);
+    // Breakdown (from the profiler): CPU scopes, GPU passes, job execution times.
+    auto escape = [](std::string k) {
+        std::string o;
+        for (char c : k) o += c == '~' ? std::string("~0") : c == '/' ? std::string("~1") : std::string(1, c);
+        return o;
+    };
+    for (const char* group : {"cpuMs", "gpuPassMs"})
+        if (ja.contains(group) && jb.contains(group))
+            for (const auto& [k, v] : ja[group].items())
+                if (jb[group].contains(k)) metric(std::string(group) + "." + k, P("/" + std::string(group) + "/" + escape(k)), true);
+    if (ja.contains("jobs") && jb.contains("jobs"))
+        for (const auto& [k, v] : ja["jobs"].items())
+            if (jb["jobs"].contains(k)) metric("jobs." + k + ".avgMs", P("/jobs/" + escape(k) + "/avgMs"), true);
     return r;
 }
 

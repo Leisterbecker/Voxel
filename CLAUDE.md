@@ -21,7 +21,8 @@ Micro-Voxel-Engine (C++20, Vulkan 1.3) + Spiel. Rendering per Compute-Raymarchin
 spärlichen Voxelstruktur, keine Meshes.
 
 ```
-engine/core      Typen (glm), Logging, Hashes/RNG, JobSystem (Prioritäts-Threadpool), Pfade
+engine/core      Typen (glm), Logging, Hashes/RNG, JobSystem (Prioritäts-Threadpool mit Kategorien), Pfade,
+                 Profiler (VOX_PROFILE_SCOPE, Frame-Historie, Zähler, Chrome-Trace, optional Tracy)
 engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBuilder, Structures (+Generators),
                  Noise (FastNoise2-Wrapper), WorldGenerator, World (Clipmap-Streaming, Edits, Raycast),
                  Atmosphere (AtmosphereState = Wetter, WeatherController: Voreinstellungen, Tagesablauf, Überblendung),
@@ -34,7 +35,8 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  MapView (Minimap + Vollbildkarte: Kachelcache im GPU-Atlas, Jobs, Teleport),
                  Console (Befehle, cvars, Log-Ansicht), GameCommands (alle Befehle/Variablen),
                  GameAssets (Laden + Hot-Reload), AssetWatcher (Dateiänderungen in assets/),
-                 GameTools + DevData (Bookmarks, Kamerapfade, Benchmarks, Szenen), CompareTool (--compare)
+                 GameTools + DevData (Bookmarks, Kamerapfade, Benchmarks, Szenen), CompareTool (--compare),
+                 ProfilerView (F5)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, raymarch, indirect, temporal, sun_shadow, volumetric, exposure,
                  composite, taa (.comp) + common.glsl, trace.glsl, atmosphere.glsl
@@ -159,6 +161,10 @@ Konsolenbefehle beim Start: `--exec "set time.hour 18; tp Steinbrunn; set worldg
 `*_vergleich.bmp` ansehen (mit lavapipe ca. 2 Minuten je Lauf; zwei Läufe ohne Änderung sind bitgleich). Neue interessante Orte als Bookmark in
 `scenes/bookmarks.json` aufnehmen (`bm add`), damit beide Seiten dieselben Stellen prüfen.
 Benchmarks unter lavapipe sind nur relativ zueinander aussagekräftig; echte Zahlen liefert die RTX des Nutzers.
+**Performance untersuchen:** `--exec "waitload; profile 300"` (Text) oder `profile trace 4 t.json` und die
+Trace-JSON auswerten (Ereignisse `ph:X` je Thread). Unter lavapipe steckt die GPU-Arbeit in „Render: Submit +
+Present“ (CPU-Rasterizer), auf echter GPU in „Render: Warten auf GPU“. Neue teure Stellen mit
+`VOX_PROFILE_SCOPE("Name")` markieren, Jobs beim `submit` mit einer Kategorie versehen.
 UI im Screenshot: `--ui` (Debug-Fenster + Minimap) bzw. `--show-map` (Vollbildkarte); die Aufnahme wartet,
 bis alle sichtbaren Kartenkacheln da sind. Mit lavapipe dauert ein Screenshot ca. 1–2 Minuten.
 

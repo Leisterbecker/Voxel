@@ -4,6 +4,7 @@
 #include "DevData.hpp"
 #include "MapView.hpp"
 #include "Player.hpp"
+#include "ProfilerView.hpp"
 #include "core/JobSystem.hpp"
 #include "platform/Window.hpp"
 #include "render/GpuWorld.hpp"
@@ -169,6 +170,8 @@ private:
     std::unique_ptr<PlayerSystem> players_;
     std::unique_ptr<MapView> map_;
     std::unique_ptr<Console> console_;
+    ProfilerView profiler_;
+    ProfilerContext profilerContext() const { return {jobs_.get(), world_.get(), &gpuWorld_, &renderer_}; }
     std::unique_ptr<AssetWatcher> watcher_;
     bool autoReload_ = true;
     float timeSpeed_ = 1.0f; // in-game hours per real minute while time runs
@@ -190,6 +193,7 @@ private:
         bool loading = true;
         std::filesystem::path benchOut; // empty: no benchmark
         BenchRecorder bench;
+        std::vector<JobSystem::CategoryStats> jobsAtStart;
         u64 chunksAtStart = 0;
     };
     std::optional<Playback> playback_;

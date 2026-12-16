@@ -336,3 +336,12 @@ Zufall wurden entfernt: (1) Die Shader-Zeit (Wolken) ist in Skripten, Szenen und
 war der Brick-Speicher dabei voll, blieben Chunks ohne GPU-Speicher und fehlten dauerhaft – welche, hing von der
 Ladereihenfolge ab. `World::commit` verdrängt jetzt zuerst den alten Bereich und wiederholt danach
 gescheiterte Uploads auf allen Ebenen (`retryUploads`); `stats`/`waitload` kennen fehlende GPU-Chunks.
+
+## D16 – Eigener Profiler zuerst, Tracy optional
+Ein eingebauter Profiler (`engine/core/Profiler`) läuft immer mit: `VOX_PROFILE_SCOPE` misst Bereiche (zwei
+Zeitstempel; Summen je Frame nur auf dem Hauptthread), GPU-Durchgänge kommen aus den Timestamp-Queries des Renderers (D-R1), Zähler und
+Job-Kategorien (`JobSystem::submit(…, "Chunk L2")`) liefern Warteschlange, Durchsatz und Laufzeiten. So sind die
+Zahlen im Spiel (F5), in Skripten (`profile`) und in Benchmark-JSONs verfügbar – auch headless, wo Claude sie
+auswerten kann. Für Zeitachsen aller Threads gibt es einen Chrome-Trace-Export (Perfetto) statt eines eigenen
+Viewers. Tracy (Option `VOX_TRACY`, „on demand“) nutzt dieselben Makros für tiefere Analysen auf dem
+Entwicklungsrechner, ist aber keine Pflichtabhängigkeit.

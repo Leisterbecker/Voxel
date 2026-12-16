@@ -9,3 +9,4 @@ imgui.ini
 scene_out/
 compare_out/
 screenshot_*.bmp
+build-*/

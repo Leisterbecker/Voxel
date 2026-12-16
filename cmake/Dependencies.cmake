@@ -75,3 +75,13 @@ target_link_libraries(imgui PUBLIC volk SDL3::SDL3-static)
 # --- ogt_vox: MagicaVoxel .vox reader (vendored single header) ---------------------
 add_library(ogt_vox INTERFACE)
 target_include_directories(ogt_vox SYSTEM INTERFACE ${PROJECT_SOURCE_DIR}/third_party/ogt)
+
+# --- Tracy (optional, -DVOX_TRACY=ON): CPU zones, frame marks and plots for the Tracy profiler GUI ------
+# The GUI must match this version (https://github.com/wolfpld/tracy/releases/tag/v0.15.0).
+if(VOX_TRACY)
+    FetchContent_Declare(tracy
+        GIT_REPOSITORY https://github.com/wolfpld/tracy.git GIT_TAG v0.15.0 GIT_SHALLOW TRUE)
+    set(TRACY_ENABLE ON CACHE BOOL "" FORCE)
+    set(TRACY_ON_DEMAND ON CACHE BOOL "" FORCE) # only collects while the GUI is connected
+    FetchContent_MakeAvailable(tracy)
+endif()

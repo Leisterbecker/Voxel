@@ -66,6 +66,7 @@ public:
         u32 bricksUsed, bricksCapacity, recordsUsed, recordsCapacity;
         size_t pendingBytes;
         bool outOfMemory;
+        size_t uploadedLastFrame; // bytes copied in the last recorded frame
     };
     Stats stats() const;
 
@@ -103,6 +104,7 @@ private:
     std::array<std::vector<CopyGroup>, FRAMES> staged_;
     std::array<GridBox, MAX_LEVELS> gridBoxes_{};
     bool outOfMemory_ = false;
+    size_t uploadedLastFrame_ = 0;
 };
 
 } // namespace vox

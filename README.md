@@ -133,6 +133,7 @@ Linux: `cmake --preset ninja-release && cmake --build --preset ninja-release`, S
 | F1 | Oberfläche ein/aus |
 | F2 | Screenshot |
 | F3 | Debug-Ansicht durchschalten |
+| F5 | Profiler |
 | Esc | Maus freigeben (Klick ins Fenster fängt sie wieder) |
 
 Im Debug-Fenster: Tageszeit, Grafikoptionen, Wetter (Voreinstellungen, Regler für jeden Wert, Mondphase,
@@ -158,6 +159,7 @@ Der Tooltip zeigt Höhe, Biom, Klima, Chunk und am Schnitt Fels/Höhle samt Unte
 | `bm …`, `path …`, `cam`, `look` | Bookmarks, Kamerapfade, Kamera exakt setzen (siehe *Reproduzierbare Läufe*) |
 | `wait <s>`, `waitframes <n>`, `waitload`, `stop` | Skripte: warten bzw. Warteschlange leeren |
 | `stats` | Welt-, Job- und GPU-Speicherstatistik |
+| `profile [frames]`, `profile trace <s> [datei]` | Profil als Text; Trace aller Threads für ui.perfetto.dev |
 | `fly`, `noclip`, `map [ebene]`, `screenshot [datei] [ui]`, `exec <datei>`, `quit` | |
 
 **Hot-Reload:** Änderungen an `assets/*.json` und `.vox`-Modellen werden automatisch übernommen
@@ -206,6 +208,23 @@ voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--weather name] [--volume
 * `--exec` führt Konsolenbefehle beim Start aus (mehrfach möglich), z. B.
   `--exec "set time.hour 19; tp Steinbrunn; set worldgen.terrain.hillAmplitude 20" --screenshot test.bmp`.
 * `--settings` legt eine JSON-Datei als Merge-Patch über `assets/settings.json`.
+
+## Profiling
+
+* **F5** öffnet den Profiler: Frame-Graph (gestapelte CPU-Phasen *Eingabe, Simulation, UI, Render, Nach Frame*,
+  GPU-Zeit als weiße Linie, Ziel-Framezeit; Maus darüber zeigt den einzelnen Frame), CPU-Bereiche mit Mittel und
+  Maximum, GPU-Zeit je Durchgang (Raymarching, indirektes Licht, Licht temporal, Belichtung, Composite, TAA – dieselbe
+  Messung wie im F1-Fenster), Job-Warteschlange je Kategorie
+  (Chunk-Generierung je LOD-Ebene, Kartenkacheln) mit Durchsatz und Worker-Auslastung, Speicher (Bricks, Records,
+  Upload je Frame, CPU-Chunks je Ebene).
+* **Trace:** Knopf „Trace 5 s“ oder `profile trace 5 datei.json` zeichnet alle Threads auf (Hauptthread-Phasen,
+  jeder Job als Balken auf seinem Worker, Zähler als Kurven). Die Datei in https://ui.perfetto.dev hineinziehen.
+* `profile [frames]` schreibt dieselben Zahlen ins Log; Benchmarks (`path play … bench`) speichern zusätzlich
+  CPU-Bereiche, GPU-Durchgänge und Job-Zeiten, `--compare` vergleicht auch diese.
+* Eigene Messpunkte: `VOX_PROFILE_SCOPE("Name");` (`engine/core/Profiler.hpp`), Zähler mit `prof::registerCounter`.
+* **Tracy** (optional): Preset `windows-tracy` bzw. `-DVOX_TRACY=ON` baut den Tracy-Client ein (alle Bereiche, Jobs,
+  Frames, Zähler). Dazu den Tracy-Profiler **v0.15.0** von https://github.com/wolfpld/tracy/releases starten und
+  verbinden; ohne verbundene GUI wird nichts aufgezeichnet.
 
 ## Reproduzierbare Läufe (Bookmarks, Kamerapfade, Szenen, Benchmarks)
 
