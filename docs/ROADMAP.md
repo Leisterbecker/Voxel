@@ -28,7 +28,8 @@
       Quellen Light-Propagation oder Probe-Gitter
 - [ ] Wind in Gras/Blättern, animiertes Wasser, Wasserfälle
 - [ ] Atmosphärische Streuung, bessere Wolken, Sterne/Mond
-- [ ] Übergänge zwischen LOD-Ebenen glätten (Dithering)
+- [x] LOD-Wechsel an Ellipsoiden um die Kamera: Naht wandert stufenlos, keine Boxkanten-Wände (D17)
+- [ ] LOD-Übergangsband überblenden (Dithering + Farb-TAA); Grasfarbe jenseits von Ebene 1 angleichen
 
 ### Welt & Inhalte
 - [ ] Mehr Biome (Sumpf, Wüste, Vulkan, Pilzwald), Vulkane, Wasserfälle

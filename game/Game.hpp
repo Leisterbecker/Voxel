@@ -65,6 +65,7 @@ private:
     vec4 exposureParams_{0.3f, 0.65f, 0.5f, 3.5f}; // reference luminance, adaptation strength, min, max     // automated screenshots: frames to accumulate before capture
     int debugView_ = 0;
     bool lanternAuto_ = true;
+    bool lodRegions_ = true; // switch LOD levels at ellipsoids around the camera instead of at the box faces
 
     MaterialRegistry materials_;
     StructureLibrary structures_;

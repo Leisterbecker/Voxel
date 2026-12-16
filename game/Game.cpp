@@ -101,6 +101,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     indirectStrength_ = rs.value("indirectStrength", indirectStrength_);
     historyFrames_ = rs.value("historyFrames", historyFrames_);
     accumulateFrames_ = rs.value("screenshotAccumulateFrames", accumulateFrames_);
+    lodRegions_ = rs.value("lodRegions", lodRegions_);
     if (rs.contains("autoExposure")) {
         const auto& ae = rs["autoExposure"];
         exposureParams_ = vec4(ae.value("referenceLuminance", exposureParams_.x), ae.value("strength", exposureParams_.y),
@@ -239,6 +240,15 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time)
     u.lantern = vec4(vec3(1.0f, 0.72f, 0.42f) * 1.5f, 3.0f); // color * intensity, falloff radius in meters
     u.lighting = vec4(glm::radians(sunSoftnessDeg_), indirectStrength_, historyFrames_, 0.0f);
     u.exposureParams = exposureParams_;
+    {
+        // LOD regions: the largest ellipsoid around the camera that stays inside every level's box, given that a
+        // box re-centers only after the camera drifted `hysteresis` chunks (plus one chunk for the camera's
+        // position inside its chunk).
+        const float marginChunks = static_cast<float>(ws.hysteresis + 1);
+        const float rxz = (static_cast<float>(std::min(ws.grid.x, ws.grid.z)) * 0.5f - marginChunks) * CHUNK_SIZE;
+        const float ry = std::max(static_cast<float>(ws.grid.y) * 0.5f - marginChunks, 1.0f) * CHUNK_SIZE;
+        u.lod = vec4(rxz, rxz / ry, lodRegions_ ? 1.0f : 0.0f, 0.0f);
+    }
     for (int l = 0; l < ws.levels; ++l) {
         // Box of the grid the GPU actually holds this frame (World's committed box can be ahead of it).
         const GpuWorld::GridBox lv = gpuWorld_.gridBox(l);
@@ -324,6 +334,8 @@ void Game::drawUi(double fps, const dvec3& eye) {
         flag("Laterne", FEATURE_LANTERN);
         ImGui::SameLine();
         ImGui::Checkbox("Laterne auto", &lanternAuto_);
+        ImGui::SameLine();
+        ImGui::Checkbox("LOD-Ellipsoide", &lodRegions_);
         ImGui::SliderFloat("Sonnenweichheit", &sunSoftnessDeg_, 0.0f, 5.0f, "%.1f Grad");
         ImGui::SliderFloat("Indirektes Licht", &indirectStrength_, 0.0f, 4.0f, "%.2f");
         ImGui::SliderFloat("Verlauf (Frames)", &historyFrames_, 1.0f, 128.0f, "%.0f");
