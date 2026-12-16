@@ -18,7 +18,8 @@
 
 ### Optik & Maßstab
 - [x] Voxelgröße mit Referenzbildern abgestimmt: bleibt 10 cm (D12)
-- [ ] Modelle nach Referenz: Baumkronen aus Blattbüscheln, größere Bäume, lockeres Gras, gedämpftes Farbrauschen
+- [x] Modelle nach Referenz: Baumkronen aus Blattbüscheln, größere Bäume, Grasbüschel, gedämpftes Farbrauschen (D16)
+- [ ] Generator-Maße in Metern statt Voxeln (nur nötig, falls die Voxelgröße doch geändert wird)
 - [x] Temporale Akkumulation des Lichts: weiche Schatten, 1 Abprall indirektes Licht (D13)
 - [x] Augenanpassung (D14), Höhennebel mit Sonnenstreuung
 - [ ] Anti-Aliasing (Jitter + TAA auf Farbe) und Bloom
