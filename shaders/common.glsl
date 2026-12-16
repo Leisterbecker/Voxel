@@ -39,11 +39,13 @@ layout(std430, set = 0, binding = 3) readonly buffer RecordBuffer { uint records
 // Brick pools: brick b lives in pool b >> U.misc.x at index b & mask (see GpuWorld). Selected with a switch so
 // no non-uniform descriptor indexing is needed.
 const int MAX_BRICK_POOLS = 16;
+// Dense brick layout: 2 occupancy words (bit cx + 4 cy + 16 cz set if the 2^3 cell holds a voxel), then 512 u16.
+const uint BRICK_WORDS = 258u;
 layout(std430, set = 0, binding = 4) readonly buffer BrickBuffer { uint words[]; } brickPools[MAX_BRICK_POOLS];
 
 uint brickWord(uint brick, uint word) {
     uint pool = brick >> uint(U.misc.x);
-    uint i = (brick & ((1u << uint(U.misc.x)) - 1u)) * 256u + word;
+    uint i = (brick & ((1u << uint(U.misc.x)) - 1u)) * BRICK_WORDS + word;
     switch (pool) {
     case 0u: return brickPools[0].words[i];
     case 1u: return brickPools[1].words[i];
@@ -163,9 +165,15 @@ bool chunkInLevel(int level, ivec3 chunkRel) {
     return all(greaterThanEqual(chunkRel, lo)) && all(lessThan(chunkRel, lo + U.grid.xyz));
 }
 
+uvec2 brickOccupancy(uint brick) { return uvec2(brickWord(brick, 0u), brickWord(brick, 1u)); }
+bool cellOccupied(uvec2 occ, ivec3 local) {
+    uint bit = uint((local.x >> 1) + 4 * (local.y >> 1) + 16 * (local.z >> 1));
+    return ((bit < 32u ? occ.x >> bit : occ.y >> (bit - 32u)) & 1u) != 0u;
+}
+
 uint brickVoxel(uint brick, ivec3 local) {
     uint vi = uint(local.x + local.y * 8 + local.z * 64);
-    uint word = brickWord(brick, vi >> 1);
+    uint word = brickWord(brick, 2u + (vi >> 1));
     return (word >> ((vi & 1u) * 16u)) & 0xFFFFu;
 }
 

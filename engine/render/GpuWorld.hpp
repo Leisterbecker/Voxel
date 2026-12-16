@@ -5,7 +5,8 @@
 //                   otherwise chunk record index + 1. Slots are addressed toroidally.
 //   record buffer:  64 u32 per chunk, one per 8^3 brick, same encoding as slots but
 //                   pointing into the brick pool.
-//   brick pools:    512 u16 materials per dense brick, split over up to MAX_BRICK_POOLS buffers of
+//   brick pools:    per dense brick 2 u32 occupancy words (one bit per 2^3 cell, 4^3 cells, so rays skip
+//                   empty cells) + 512 u16 materials; split over up to MAX_BRICK_POOLS buffers of
 //                   2^brickPoolShift bricks each (GPUs limit the size of one storage buffer:
 //                   lavapipe 128 MB, many others 2-4 GB).
 //   material buffer: GpuMaterial per material id.
@@ -27,6 +28,8 @@ class GpuWorld : public ChunkGpuSink {
 public:
     static constexpr int FRAMES = 2;
     static constexpr int MAX_BRICK_POOLS = 16; // must match shaders/common.glsl
+    static constexpr size_t GPU_BRICK_WORDS = 2 + BRICK_VOLUME / 2; // must match BRICK_WORDS in common.glsl
+    static constexpr size_t GPU_BRICK_BYTES = GPU_BRICK_WORDS * 4;
 
     void init(VulkanContext& vk, const WorldSettings& settings, size_t brickBudgetMB, u32 recordCapacity,
               size_t stagingMB, const std::vector<GpuMaterial>& materials);
