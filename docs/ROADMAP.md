@@ -38,7 +38,11 @@
 ### Welt & Inhalte
 - [x] Kronen nach Referenz: Laubballen aus kleinen Büscheln, drei Blatttöne, neue Arten Buche, Ahorn, alte Eiche (D23)
 - [x] Gras aus einzelnen Halmen mit Lücken, unterschiedlich lang, geneigt (D23)
-- [ ] Nadelbäume und Büsche weiter verfeinern, Totholz, Baumstümpfe, Farne, Pilze am Waldboden
+- [x] Nadelbäume (Fichte, junge Fichte, Tanne mit Schnee, Waldkiefer), Büsche (klein, groß, Wacholder) (D24)
+- [x] Waldboden: Farne, Totholz, Baumstümpfe, Zweige mit Laub, Kiesel, Pilze; Blumenbüschel (Mohn, Gänseblümchen) (D24)
+- [x] Gras: Büscheltypen (niedrig, normal, hoch), Hochgrasflächen, Samenstände (D24)
+- [x] Strukturkatalog `--catalog` (CPU-Rendering aller Varianten)
+- [ ] Felsen: Moos weniger ringförmig, Felsformen kantiger; Schilf/Rohrkolben an Ufern; Efeu an Stämmen
 - [ ] Mehr Biome (Sumpf, Wüste, Vulkan, Pilzwald), Vulkane, Wasserfälle
 - [ ] Größere Bauwerke (Burgen, Brücken), Innenräume, Dorfvarianten nach Biom
 - [ ] Erzadern, Untergrundseen, unterirdische Flüsse

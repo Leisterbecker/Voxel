@@ -152,6 +152,9 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             // Tallest blade in meters; density = share of tuft cells that hold a tuft.
             s.grassMaxHeight = std::max(1, static_cast<int>(std::lround(g.value("maxHeight", 0.5f) * toVox)));
             s.grass = matList(g, "materials");
+            s.grassTallShare = g.value("tallShare", 0.0f);
+            s.grassTallHeight = static_cast<int>(std::lround(g.value("tallHeight", 0.0f) * toVox));
+            if (g.contains("seed")) s.grassSeed = mats_.id(g["seed"].get<std::string>());
         }
         if (b.contains("flowers")) {
             const auto& f = b["flowers"];
@@ -620,12 +623,13 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                     }
                 }
                 if (chosen < 0) continue;
-                // Avoid steep slopes for trees.
-                const float hx = compose(sampleRaw(x + 12, z), x + 12, z, false).rawHeight;
-                const float hz = compose(sampleRaw(x, z + 12), x, z + 12, false).rawHeight;
-                if (std::max(std::abs(hx - c.rawHeight), std::abs(hz - c.rawHeight)) > 14.0f) continue;
-                if (reserved(x, z)) continue;
+                // Avoid steep slopes (per structure: fallen logs need almost flat ground).
                 const Structure& s = structures_.get(chosen);
+                const double probe = 1.2 / voxelSize_;
+                const float hx = compose(sampleRaw(x + probe, z), x + probe, z, false).rawHeight;
+                const float hz = compose(sampleRaw(x, z + probe), x, z + probe, false).rawHeight;
+                if (std::max(std::abs(hx - c.rawHeight), std::abs(hz - c.rawHeight)) > s.maxSlope * 1.2f / voxelSize_) continue;
+                if (reserved(x, z)) continue;
                 Placement p;
                 p.structure = chosen;
                 p.variant = static_cast<int>(rng.next() % s.variants.size());
@@ -965,12 +969,24 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                 // Large patches of taller and shorter grass, so meadows are not one even carpet.
                 const float patch = 0.75f + 0.3f * valueNoise3(vec3(w.x * 0.02f, 0, w.z * 0.02f), 0x6A5);
                 int height;
+                // Tall-grass patches (meadow corners, forest clearings): larger maximum height.
+                float maxH = static_cast<float>(biome.grassMaxHeight);
+                if (biome.grassTallShare > 0.0f && biome.grassTallHeight > biome.grassMaxHeight) {
+                    const float n = valueNoise3(vec3(w.x * 0.012f, 0, w.z * 0.012f), 0x7A11);
+                    const float thr = 0.55f - 1.2f * biome.grassTallShare;
+                    const float k = glm::smoothstep(thr, thr + 0.2f, n);
+                    maxH = glm::mix(maxH, static_cast<float>(biome.grassTallHeight), k);
+                }
                 if (best <= 1.0f) {
+                    // Tuft kinds: mostly normal, some low and dense, some tall and thin.
+                    const float kind = hashToFloat(hashCombine(tuftHash, 61));
+                    const float kindScale = kind < 0.25f ? 0.55f : (kind > 0.85f ? 1.35f : 1.0f);
+                    const float gaps = kind < 0.25f ? 0.85f : (kind > 0.85f ? 0.55f : 0.72f);
                     // Single blades with gaps (reference: loose clumps, ground visible between blades).
-                    if (hashToFloat(hashCombine(hsh, 7)) > 0.72f - 0.3f * best) continue;
+                    if (hashToFloat(hashCombine(hsh, 7)) > gaps - 0.3f * best) continue;
                     const float tuftScale = 0.75f + 0.25f * hashToFloat(hashCombine(tuftHash, 44));
                     const float blade = 0.55f + 0.45f * hashToFloat(hashCombine(hsh, 30)); // ragged top: every blade its own length
-                    height = static_cast<int>(std::lround(biome.grassMaxHeight * patch * tuftScale * (1.0f - 0.25f * best) * blade));
+                    height = static_cast<int>(std::lround(maxH * patch * kindScale * tuftScale * (1.0f - 0.25f * best) * blade));
                     height = std::max(height, 1);
                 } else {
                     if (r > biome.grassDensity * 0.12f) continue;
@@ -998,7 +1014,9 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                     const ivec2 o = lean * ((k >= bend1 ? 1 : 0) + (k >= bend2 ? 1 : 0));
                     const int bx = x + o.x, bz = z + o.y;
                     if (bx < 0 || bz < 0 || bx >= N || bz >= N) continue;
-                    if (y >= 0 && y < N && ws[voxelIndex(bx, y, bz)] == AIR) ws[voxelIndex(bx, y, bz)] = blade;
+                    const bool tip = k == height - 1 && height >= 6 && biome.grassSeed != AIR &&
+                                     hashToFloat(hashCombine(hsh, 71)) < 0.3f;
+                    if (y >= 0 && y < N && ws[voxelIndex(bx, y, bz)] == AIR) ws[voxelIndex(bx, y, bz)] = tip ? biome.grassSeed : blade;
                 }
             }
     }

@@ -39,7 +39,8 @@
   },
   "vegetationLayers": [
     { "name": "large", "cellSize": 7.0, "maxRadius": 9.0, "maxLevel": 5 },
-    { "name": "small", "cellSize": 2.2, "maxRadius": 2.5, "maxLevel": 2 }
+    { "name": "small", "cellSize": 2.2, "maxRadius": 2.5, "maxLevel": 2 },
+    { "name": "floor", "cellSize": 1.1, "maxRadius": 1.0, "maxLevel": 1 }
   ],
   "pointsOfInterest": [
     { "structure": "tower", "cellSize": 480, "chance": 0.5, "biomes": ["meadow", "forest", "birch_forest", "mountains", "taiga"], "minHeight": 1.5, "maxHeight": 90, "reserve": 10 },

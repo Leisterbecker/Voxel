@@ -155,3 +155,15 @@ Gras: Büschel aus einzelnen Halmen mit Lücken (Boden sichtbar), jeder Halm eig
 zweimal nach außen, großflächige Höhenflecken, eine Farbe je Büschel mit Abweichlern.
 Fehler dabei behoben: `hashToFloat` nutzt die oberen 24 Bit, `hashToFloat(h >> 30)` war daher immer ≈ 0 (Büschelmitten,
 -größen und -höhen waren nie zufällig). Weitere Werte aus einem Hash nur per `hashCombine(h, k)`.
+
+## D24 – Waldboden als eigene Vegetationsebene, Strukturkatalog
+Kleinzeug (Farne, Zweige, Kiesel, Pilze, Blumenbüschel) liegt in einer dritten Vegetationsebene `floor` mit 1,1-m-Zellen,
+nur auf Ebene 0–1 (darüber unsichtbar und reiner Speicher). Totholz und Stümpfe liegen in `small`. Alles sind
+normale gebackene Strukturen (Generatoren in `Generators.cpp`, Varianten in `structures.json`), Dichten je Biom.
+Pro Struktur begrenzt `maxSlope` (Anstieg pro Meter) die Hangneigung am Platz – liegende Stämme brauchen fast ebenen
+Boden, sonst schweben die Enden. Nadelbäume: Fichte/Tanne aus Astquirlen mit hängenden, zur Spitze kleiner werdenden
+Nadelpolstern; Waldkiefer mit langem Stamm (oben orange Rinde) und hoher, flacher Krone aus Laubballen.
+Gras: Büscheltypen (25 % niedrig/dicht, 15 % hoch/licht), Hochgrasflächen per Rauschen (`tallShare`, `tallHeight`),
+optionale Samenstände (`seed`). Kosten: GPU-Bricks ~1,30 GB statt 1,22 GB, Backen ~1,5 s.
+`--catalog` rendert alle Varianten auf der CPU (orthografisch, Sonnenschatten, 1,8-m-Figur) in wenigen Sekunden –
+Modelle werden damit verglichen, ohne die Welt zu laden.

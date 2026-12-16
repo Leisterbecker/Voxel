@@ -1,4 +1,5 @@
 #include "Game.hpp"
+#include "CatalogTool.hpp"
 #include "MapTool.hpp"
 #include "StreamTest.hpp"
 
@@ -12,6 +13,7 @@ int main(int argc, char** argv) {
     try {
         const game::LaunchOptions options = game::LaunchOptions::parse(argc, argv);
         if (!options.map.empty()) return game::writeWorldMap(options);
+        if (!options.catalog.empty()) return game::writeStructureCatalog(options);
         if (options.streamTest > 0.0) return game::runStreamTest(options);
         game::Game g(options);
         return g.run();

@@ -25,6 +25,7 @@ struct Structure {
     int sink = 0;              // voxels the model is lowered into the ground (JSON: meters)
     bool replaceSolid = false; // buildings overwrite terrain, plants only fill air
     float radiusMeters = 0.0f; // horizontal extent from the anchor (for placement queries)
+    float maxSlope = 1.15f;    // vegetation placement: max terrain rise per meter (JSON "maxSlope")
 };
 
 class StructureLibrary {
