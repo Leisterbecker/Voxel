@@ -101,4 +101,4 @@
 - [x] Höhleneingänge: Höhlenmund am Hang, Doline, Wurzelhöhle unter uralter Eiche, alter Stollen mit Holzrahmen,
       Meereshöhle; Gang 15–35 m hinab bis zu einer Kammer (D-G1)
 - [ ] Höhleneingänge: Bachschwinde (Bach verschwindet im Berg), Höhle hinter Wasserfall, Lichtschacht-Effekt
-- [ ] Inspektor-Abfrage für Tools (Biom, Untergrundbiom, Wasser an einer Position)
+- [x] Inspektor-Abfrage für Tools: `WorldGenerator::probe` (D-G2)

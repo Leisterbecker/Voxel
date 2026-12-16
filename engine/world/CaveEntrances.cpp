@@ -297,4 +297,48 @@ void WorldGenerator::carveEntrances(MaterialId* ws, const Column& col, int level
     }
 }
 
+// Inspector query (D-G2).
+WorldGenerator::Probe WorldGenerator::probe(dvec3 pos) const {
+    Probe p;
+    const Raw raw = sampleRaw(pos.x, pos.z);
+    const Composed c = compose(raw, pos.x, pos.z, true);
+    bool inVillage = false;
+    settle(c.rawHeight, pos.x, pos.z, nullptr, &inVillage);
+    const float temp = raw.temp * 0.5f + 0.5f, humid = raw.humid * 0.5f + 0.5f;
+    p.surfaceY = c.height * voxelSize_;
+    const float water = std::max(seaLevel_, c.water);
+    p.waterY = water * voxelSize_;
+    p.surfaceBiome = surface_[c.biome].name;
+    p.climateBiome = surface_[selectBiome(c.height, temp, humid, raw.detail * 0.03f)].name;
+    p.temperature = temp;
+    p.humidity = humid;
+    p.river = c.river;
+    if (c.height < water) p.waterKind = c.water > seaLevel_ ? (c.waterKind == 1 ? "river" : "lake") : "sea";
+    p.inVillage = inVillage;
+    const SurfaceInfo si = surfaceAt(pos.x, pos.z);
+    if (si.ground & COL_WET) p.ground = "wallow";
+    else if (si.ground & COL_MUD) p.ground = "mud";
+    else if (si.ground & COL_COBBLE) p.ground = "cobbles";
+    else if (si.ground & COL_OLDPATH) p.ground = "old path";
+    else if (si.ground & COL_TRAIL) p.ground = "trail";
+    const double depthVox = c.height - pos.y;
+    p.depth = depthVox * voxelSize_;
+    if (depthVox > caveMinDepth_ && !underground_.empty()) {
+        const float a = nUgA_.point3D(pos.x, pos.y, pos.z), b = nUgB_.point3D(pos.x, pos.y, pos.z);
+        p.undergroundBiome = underground_[undergroundBiome(a, b, static_cast<float>(p.depth), c.biome)].name;
+    }
+    std::vector<const CaveEntrance*> es;
+    entrancesNear(pos.x - 1, pos.z - 1, pos.x + 1, pos.z + 1, es);
+    for (const CaveEntrance* e : es) {
+        const vec3 q = vec3(pos - e->origin);
+        for (size_t i = 0; i + 1 < e->nodes.size(); ++i) {
+            const vec3 a(e->nodes[i]), b(e->nodes[i + 1]);
+            const vec3 ab = b - a;
+            const float t = std::clamp(glm::dot(q - a, ab) / std::max(glm::dot(ab, ab), 1e-6f), 0.0f, 1.0f);
+            if (glm::length(q - (a + ab * t)) < glm::mix(e->nodes[i].w, e->nodes[i + 1].w, t) * 1.3f) p.caveEntrance = e->name;
+        }
+    }
+    return p;
+}
+
 } // namespace vox

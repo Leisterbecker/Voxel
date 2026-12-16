@@ -80,7 +80,7 @@ Neue Sitzungen tragen sich hier ein (Bereich, Session-ID, Branch `claude/<bereic
 | Wetter & Atmosphäre | Rendering: Commits `4730ea2`, `ed50643` (Basis von `claude/weather-atmosphere`) | Wetter-Branch baut auf dem Rendering-Branch auf → Rendering zuerst mergen, dann Wetter rebasen |
 | Sound (Wind, Wellen, Wetterdämpfung) | Wetter & Atmosphäre: Wetterzustand mit Wind, Niederschlag | Sound baut nur Schnittstellen; nachziehen, sobald Wetter gemergt ist |
 | Sound (Vögel, Eule, Grillen) | Fauna (noch keine Sitzung) | nur Schnittstelle, siehe `docs/SOUND.md` |
-| Tools (Inspektor: Biom/Untergrundbiom unter dem Fadenkreuz) | Welt: Abfrage-API im Generator | offen |
+| Tools (Inspektor: Biom/Untergrundbiom unter dem Fadenkreuz) | Welt: Abfrage-API im Generator | bereit in `claude/worldgen`: `WorldGenerator::probe(dvec3 posVoxels)` → `Probe` (Oberflächen-/Klimabiom, Temperatur/Feuchte, Wasser, Bodenmerkmal, Tiefe, Untergrundbiom, Höhleneingang), D-G2; wartet auf Merge |
 
 ## Merge-Runde 1 und Umbenennung (vom Nutzer beauftragt, 2026-12-16)
 
