@@ -16,8 +16,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer
 engine/platform  SDL3-Fenster und Eingabe
 engine/physics   CharacterController (AABB gegen Level-0-Voxel, Step-up)
-game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten + System), MapTool
-shaders/         raymarch.comp, temporal.comp, exposure.comp, composite.comp (+ common.glsl), glslc → build/shaders
+game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten + System), MapTool, StreamTest
+shaders/         raymarch, temporal, exposure, composite, taa (.comp, + common.glsl), glslc → build/shaders
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -25,8 +25,8 @@ assets/          JSON-Daten (siehe README)
 
 * Voxelgröße `settings.voxelSize` (Standard 0,1 m). Weltkoordinaten = Level-0-Voxel als `i64`/`double`.
 * **Clipmap**: `levels` Ebenen, Ebene *l* hat Voxel der Größe 2^l. Jede Ebene ist ein toroidales Gitter
-  aus `grid` Chunks um die Kamera. Eine Ebene wird erst „committed“, wenn alle Chunks ihres Zielbereichs
-  generiert sind (kein Flackern), Hysterese verhindert ständiges Nachladen.
+  aus `grid` Chunks um die Kamera. Nach `hysteresis` Chunks Bewegung wechselt eine Ebene sofort in die neue Box;
+  noch fehlende Chunks sind `SLOT_MISSING` (gröbere Ebene sichtbar) und kommen einzeln nach (D20).
 * **Chunks**: 32³, 4³ Bricks; Brick ist uniform (ein Material) oder dicht (512 × u16).
   Uniforme Chunks (Luft, Stein) kosten fast nichts → vertikal unbegrenzt.
 * **Generator** ist eine reine Funktion `(seed, level, chunk) → Chunk` → threadsicher, deterministisch,
@@ -84,6 +84,8 @@ xvfb-run -a ./build/voxelgame --settings small.json --size 640,360 --screenshot 
 lavapipe begrenzt Speicherpuffer auf 128 MB; dann fehlen Chunks in der Ferne (Warnung im Log).
 `./build/voxelgame --map map.bmp --find-caves` prüft die Weltgenerierung in < 2 s ohne GPU.
 Streaming-Test: `--fly --move 0,0,40 --move-frames 60` fliegt nach dem Laden und nimmt sofort auf.
+Ohne GPU: `--stream-test 20 --pos x,0,z --move 4.3,0,0` geht in Echtzeit über den Boden und misst je Ebene
+Umschaltungen, Lücken im Sichtbereich und GPU-Speicher (Budget nur verbucht).
 Screenshots warten auf die Lichtakkumulation (`renderer.screenshotAccumulateFrames`, für schnelle Tests klein setzen).
 Mit `--validation` `renderer.stagingMB` klein setzen (z. B. 2): Die Validierung prüft Kopierregionen quadratisch
 und hängt sonst beim Laden minutenlang.

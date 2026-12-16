@@ -66,7 +66,7 @@ Im Debug-Fenster: Tageszeit, Grafikoptionen, LOD-Statistik, nahe Orte mit Telepo
 ```
 voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--fly] [--size w,h]
           [--screenshot datei.bmp] [--validation] [--debug-view 0-7]
-          [--move vx,vy,vz] [--move-frames n]
+          [--move vx,vy,vz] [--move-frames n] [--stream-test sekunden]
           [--settings override.json] [--map karte.bmp [--map-radius m] [--find-caves]]
 ```
 
@@ -77,6 +77,8 @@ voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--fly] [--size w,h]
   danach den GPU-Speicherbedarf je LOD-Ebene.
 * `--move` (mit `--screenshot`): fliegt nach dem Laden mit dieser Geschwindigkeit (m/s) für `--move-frames`
   Schritte à 1/30 s und nimmt das Bild sofort auf – Test für Streaming-Artefakte.
+* `--stream-test` (ohne GPU): bewegt die Kamera in Echtzeit mit `--move` (Standard Gehtempo) über den Boden und
+  meldet je LOD-Ebene Umschaltungen, Lücken im Sichtbereich und den GPU-Speicherbedarf.
 * `--settings` legt eine JSON-Datei als Merge-Patch über `assets/settings.json`.
 
 ## Anpassen

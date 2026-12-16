@@ -70,10 +70,11 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
             const auto v = parseNumbers(next());
             if (v.size() == 3) o.move = dvec3(v[0], v[1], v[2]);
         } else if (a == "--move-frames") o.moveFrames = std::stoi(next());
+        else if (a == "--stream-test") o.streamTest = std::stod(next());
         else if (a == "--help") {
             std::printf("voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--fly] [--size w,h]\n"
                         "          [--screenshot file.bmp] [--validation] [--debug-view 0-7]\n"
-                        "          [--move vx,vy,vz] [--move-frames n]\n"
+                        "          [--move vx,vy,vz] [--move-frames n] [--stream-test seconds]\n"
                         "          [--settings override.json] [--map file.bmp [--map-radius m] [--find-caves]]\n");
             std::exit(0);
         }
