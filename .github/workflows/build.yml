@@ -3,7 +3,9 @@ on:
   push:
   pull_request:
 jobs:
-  windows:
+  # Same setup as a Windows 11 machine with Visual Studio 2026: the runner image only has VS 2026,
+  # so this also checks that the presets pick the newest Visual Studio on their own.
+  windows-vs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -12,10 +14,32 @@ jobs:
         with:
           version: 1.4.304.0
           cache: true
+      - name: CMake version
+        run: cmake --version
       - name: Configure
-        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+        run: cmake --preset windows-release
       - name: Build
-        run: cmake --build build --config Release --parallel
+        run: cmake --build --preset windows-release --parallel
+      - name: World map smoke test
+        run: build\vs\Release\voxelgame.exe --map map.bmp --map-radius 300
+  # The fallback path from the README: Ninja inside the Developer PowerShell environment.
+  windows-ninja:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Vulkan SDK (glslc)
+        uses: humbletim/install-vulkan-sdk@v1.2
+        with:
+          version: 1.4.304.0
+          cache: true
+      - name: Developer environment
+        uses: ilammy/msvc-dev-cmd@v1
+      - name: Configure
+        run: cmake --preset windows-ninja
+      - name: Build
+        run: cmake --build --preset windows-ninja
+      - name: World map smoke test
+        run: build\ninja-win\voxelgame.exe --map map.bmp --map-radius 300
   linux:
     runs-on: ubuntu-24.04
     steps:
@@ -23,8 +47,8 @@ jobs:
       - name: Dependencies
         run: sudo apt-get update && sudo apt-get install -y ninja-build glslc libvulkan-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libwayland-dev libxkbcommon-dev
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+        run: cmake --preset ninja-release
       - name: Build
-        run: cmake --build build
+        run: cmake --build --preset ninja-release
       - name: World map smoke test
-        run: ./build/voxelgame --map map.bmp --map-radius 500 --find-caves
+        run: ./build/ninja-release/voxelgame --map map.bmp --map-radius 500 --find-caves
