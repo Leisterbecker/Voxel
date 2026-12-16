@@ -49,6 +49,7 @@
     { "name": "vine", "color": "#3f6b2a", "variation": 0.15, "type": "plant" },
 
     { "name": "oak_bark", "color": "#5a4330", "variation": 0.14 },
+    { "name": "oak_bark_dark", "color": "#3f3025", "variation": 0.14 },
     { "name": "oak_leaves", "color": "#4f8a2e", "variation": 0.12, "tint": 0.20 },
     { "name": "oak_leaves_dark", "color": "#3d6f25", "variation": 0.12, "tint": 0.20 },
     { "name": "oak_leaves_light", "color": "#64a03a", "variation": 0.12, "tint": 0.20 },
@@ -80,6 +81,11 @@
     { "name": "maple_leaves", "color": "#c9662b", "variation": 0.12, "tint": 0.25 },
     { "name": "maple_leaves_dark", "color": "#a3441f", "variation": 0.12, "tint": 0.25 },
     { "name": "maple_leaves_light", "color": "#df963c", "variation": 0.12, "tint": 0.25 },
+    { "name": "willow_bark", "color": "#5e554a", "variation": 0.14 },
+    { "name": "willow_bark_dark", "color": "#433c35", "variation": 0.14 },
+    { "name": "willow_leaves", "color": "#7fa449", "variation": 0.12, "tint": 0.20 },
+    { "name": "willow_leaves_dark", "color": "#668b3a", "variation": 0.12, "tint": 0.20 },
+    { "name": "willow_leaves_light", "color": "#9dbd5c", "variation": 0.12, "tint": 0.20 },
     { "name": "berry_red", "color": "#b8202a", "variation": 0.10 },
 
     { "name": "cobblestone", "color": "#77736d", "variation": 0.20 },
@@ -106,6 +112,16 @@
     { "name": "mushroom_cap_red", "color": "#c22a22", "variation": 0.08, "type": "plant" },
     { "name": "mushroom_cap_brown", "color": "#8a5a34", "variation": 0.10 },
     { "name": "mushroom_dots", "color": "#f0ebe0", "variation": 0.04, "type": "plant" },
+    { "name": "mushroom_ring", "color": "#ece6d8", "variation": 0.04, "type": "plant" },
+    { "name": "porcini_stem", "color": "#d9cba4", "variation": 0.08 },
+    { "name": "porcini_cap", "color": "#7b4a27", "variation": 0.10 },
+    { "name": "chanterelle", "color": "#e2a228", "variation": 0.10, "type": "plant" },
+    { "name": "black_trumpet", "color": "#2f2a29", "variation": 0.10, "type": "plant" },
+    { "name": "fairy_cap", "color": "#d8c4a0", "variation": 0.08, "type": "plant" },
+    { "name": "cauliflower_fungus", "color": "#dcc48c", "variation": 0.12 },
+    { "name": "anthill", "color": "#6a5136", "variation": 0.18 },
+    { "name": "anthill_light", "color": "#8a6a42", "variation": 0.16 },
+    { "name": "dirt_loose", "color": "#5a3f29", "variation": 0.14 },
     { "name": "glowshroom_cap", "color": "#3fd0c8", "variation": 0.10, "emissive": 1.5 },
     { "name": "vox_default", "color": "#ffffff", "variation": 0.04 }
   ]

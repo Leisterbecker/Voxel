@@ -167,3 +167,13 @@ Gras: Büscheltypen (25 % niedrig/dicht, 15 % hoch/licht), Hochgrasflächen per 
 optionale Samenstände (`seed`). Kosten: GPU-Bricks ~1,30 GB statt 1,22 GB, Backen ~1,5 s.
 `--catalog` rendert alle Varianten auf der CPU (orthografisch, Sonnenschatten, 1,8-m-Figur) in wenigen Sekunden –
 Modelle werden damit verglichen, ohne die Welt zu laden.
+
+## D25 – Knorrige Stämme als Feld, Pilzarten, Platzierung am Wasser
+Stämme werden nicht mehr als glatte Kapselketten gezeichnet, sondern als Feld (`ModelBuilder::field`): Radius entlang
+der Höhe verrauscht (Verdickungen), um den Umfang langsam gedrehte Rippen (Furchen, dunklere Rinde), am Fuß ein
+gelappter Wurzelanlauf; dazu Maserknollen und bei alten Bäumen lange Oberflächenwurzeln. Stärke über `gnarl`, `flare`,
+`burlChance`, `surfaceRootChance`, `deadLimbs` (Buche glatt, Eiche mittel, uralte Eiche und Weide stark).
+Pilze sind eine Funktion mit Arten (`kind`), damit Gruppen, Hexenringe und Pilze an Totholz dieselben Modelle nutzen.
+Felsen bekommen Schnittebenen (`facets`, `ModelBuilder::cutPlane`) statt nur runder Blobs.
+`nearWater` an einer Struktur erlaubt sie nur an Flüssen (river > 0,04) oder bis 2,5 m über dem Meeresspiegel –
+die Weide wächst damit nur an Ufern. Wird beim Wassersystem (Paket 3) auf echte Uferabstände umgestellt.
