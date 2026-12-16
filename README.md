@@ -13,14 +13,53 @@ Ziel: eine immersive, detailreiche Fantasywelt im Stil von *Lay of the Land*.
 
 ## Bauen (Windows 11)
 
-Voraussetzungen:
+### Voraussetzungen (einmalig)
 
-1. **Visual Studio 2022 oder 2026** mit „Desktopentwicklung mit C++“
-2. **CMake ≥ 3.25** (in VS enthalten; nur in der *Developer PowerShell* im PATH,
-   sonst `winget install Kitware.CMake`)
-3. **Vulkan SDK** (https://vulkan.lunarg.com) – wird für `glslc` (Shader-Compiler) und optional für
-   die Validation-Layer gebraucht. Nach der Installation ist `VULKAN_SDK` gesetzt.
-4. Git (die Abhängigkeiten werden beim ersten Konfigurieren automatisch geladen, das dauert einige Minuten)
+1. **Visual Studio 2026** (oder 2022) mit der Arbeitsauslastung „Desktopentwicklung mit C++“.
+   Sie enthält die „C++-CMake-Tools für Windows“ und damit auch CMake und Ninja.
+2. **CMake ≥ 4.2** für das Preset `windows-release` mit Visual Studio 2026. Ältere CMake-Versionen
+   kennen VS 2026 nicht. Version prüfen mit `cmake --version`, aktualisieren mit
+   `winget install Kitware.CMake` und danach ein neues Terminal öffnen.
+   Das Preset `windows-ninja` reicht schon ab CMake 3.25.
+3. **Vulkan SDK** von https://vulkan.lunarg.com. Es liefert `glslc` (Shader-Compiler) und die
+   Validation-Layer und setzt `VULKAN_SDK`. Danach ein neues Terminal öffnen.
+4. **Git**. Die Bibliotheken werden beim ersten Konfigurieren automatisch geladen, das dauert ein paar Minuten.
+
+Pfade mit Leerzeichen (z. B. unter „Eigene Dateien“) sind kein Problem, beim `cd` nur Anführungszeichen setzen.
+
+### Holen bzw. aktualisieren
+
+Beim ersten Mal:
+
+```bash
+git clone -b claude/micro-voxel-engine https://github.com/Leisterbecker/Voxel.git
+```
+
+Später im Projektordner:
+
+```bash
+git pull
+```
+
+### Schnellweg: `rebuild.bat`
+
+Holt den neuesten Stand (`git pull`), baut und startet das Spiel. Die Visual-Studio-x64-Umgebung richtet das
+Skript selbst ein, es geht also per Doppelklick oder aus jeder Eingabeaufforderung oder PowerShell:
+
+```bash
+.\rebuild.bat
+```
+
+**Desktop-Icon:** `desktop-verknuepfung.bat` einmal per Doppelklick ausführen. Es legt auf dem Desktop die
+Verknüpfung „Voxel“ mit eigenem Icon an, die `rebuild.bat` startet.
+
+Optionen: `clean` (Build-Ordner vorher löschen), `vs` (Visual-Studio-Projekt statt Ninja), `nopull`, `nostart`.
+Alles andere geht ans Spiel, z. B. `.\rebuild.bat --fly --hour 18`. Werte mit Komma in Anführungszeichen:
+`--pos "619,16,700"`.
+
+### Weg A: Visual-Studio-Projekt (empfohlen)
+
+In einer Eingabeaufforderung oder PowerShell, in der `cmake --version` mindestens 4.2 zeigt:
 
 ```bash
 cmake --preset windows-release
@@ -31,13 +70,48 @@ cmake --build --preset windows-release
 ```
 
 ```bash
-build\vs\Release\voxelgame.exe
+.\build\vs\Release\voxelgame.exe
 ```
 
-Das Preset nimmt automatisch die neueste installierte Visual-Studio-Version. Alternativ den Ordner in
-Visual Studio öffnen („Ordner öffnen“) und das Preset *Windows (neuestes Visual Studio, Release)* wählen. Startprojekt ist `voxelgame`.
+Das Preset nimmt automatisch das neueste installierte Visual Studio. Alternativ den Ordner in Visual Studio
+öffnen („Ordner öffnen“) und das Preset *Windows (neuestes Visual Studio, Release)* wählen. Das Startprojekt ist `voxelgame`.
 
-Linux: `cmake --preset ninja-release && cmake --build --preset ninja-release`.
+### Weg B: Ninja (falls Weg A scheitert)
+
+Im Startmenü die **„x64 Native Tools-Eingabeaufforderung für VS 2026“** öffnen. Die normale
+„Developer PowerShell“ richtet 32 Bit ein und bricht mit einer Fehlermeldung ab. Dann in den Projektordner wechseln:
+
+```bash
+cmake --preset windows-ninja
+```
+
+```bash
+cmake --build --preset windows-ninja
+```
+
+```bash
+.\build\ninja-win\voxelgame.exe
+```
+
+### Wenn das Konfigurieren scheitert
+
+Meldungen wie „could not find any instance of Visual Studio“ kommen fast immer von einem alten Build-Ordner
+oder einem zu alten CMake. Dann den Build-Ordner löschen und neu konfigurieren.
+
+In der Eingabeaufforderung:
+
+```bash
+rmdir /s /q build
+```
+
+In PowerShell:
+
+```bash
+Remove-Item -Recurse -Force build
+```
+
+Linux: `cmake --preset ninja-release && cmake --build --preset ninja-release`, Start mit
+`./build/ninja-release/voxelgame` (Pakete siehe `.github/workflows/build.yml`).
 
 ## Steuerung
 

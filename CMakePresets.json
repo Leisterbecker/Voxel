@@ -23,11 +23,13 @@
     },
     {
       "name": "windows-ninja",
-      "displayName": "Windows (Ninja, Developer PowerShell, Release)",
+      "displayName": "Windows (Ninja, x64 Native Tools-Eingabeaufforderung, Release)",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/ninja-win",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_C_COMPILER": "cl",
+        "CMAKE_CXX_COMPILER": "cl",
         "VOX_NATIVE_ARCH": "ON"
       },
       "warnings": {
