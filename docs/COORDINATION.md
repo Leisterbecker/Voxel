@@ -100,7 +100,7 @@ diese Runde), danach Branches umbenennen und Sitzungen „Voxel: <branch>“ nen
 
 | Schritt | Branch | Status |
 |---|---|---|
-| 1 | Rendering `claude/dreamy-meitner-4mepd0` | bereit (`b07b542`, rebased, getestet) – wartet auf OK des Nutzers im Rendering-Chat und grüne CI |
+| 1 | Rendering `claude/dreamy-meitner-4mepd0` | OK des Nutzers erhalten, CI grün – wird gemergt |
 | 2 | Wetter `claude/weather-atmosphere` | wartet auf „bereit“ |
 | 3 | Welt `claude/worldgen` | nichts zu mergen (alles bereits integriert bis `5b34f83`) |
 | 4 | Tools `claude/happy-franklin-w5xoia` | wartet auf „bereit“ |
@@ -110,7 +110,7 @@ diese Runde), danach Branches umbenennen und Sitzungen „Voxel: <branch>“ nen
 
 | Branch | Inhalt | Getestet | Gemeinsame Dateien | Status |
 |---|---|---|---|---|
-| – | – | – | – | – |
+| `claude/dreamy-meitner-4mepd0` | Performance D-R1: schnellere Traversierung, indirektes Licht in halber Auflösung, Brick-Belegungsmasken, Inhaltsobergrenze, Pool-Spezialisierung; GPU-ms je Pass; `--features-off`, `--walk` mit Laufphysik | rebased auf 66fb791, baut, lavapipe-Bilder Wald/Spawn gleich wie Integration, Vulkan-Validierung ohne Meldungen, CI vorher grün | `Game.*`, `Renderer.*`, `GpuWorld.*`, `common.glsl`, `FrameUniforms`, Docs | wartet auf OK des Nutzers |
 
 ### Bekannte Konflikte für die nächsten Merges
 - **Entscheidungsnummern:** `claude/happy-franklin-w5xoia` nutzt D12–D16 (Karte, Hot-Reload, Szenen,
