@@ -1,0 +1,344 @@
+#version 460
+// Hierarchical voxel ray marcher over nested clipmap levels.
+//
+// Each level is a toroidal grid of 32^3 chunks; chunks contain 4^3 bricks of 8^3 voxels.
+// A ray walks level 0 first (finest), and continues in the next coarser level when it
+// leaves the current level's box. Inside a level it skips empty chunks, then empty bricks,
+// and only steps voxel by voxel inside occupied bricks.
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+layout(set = 0, binding = 0, rgba16f) uniform writeonly image2D outImage;
+
+#include "common.glsl"
+
+const int MAX_STEPS = 768;
+
+struct Hit {
+    bool hit;
+    float t;      // level-0 units along the ray
+    int level;
+    ivec3 voxel;  // level-relative voxel coords
+    ivec3 normal;
+    uint mat;
+    int steps;
+};
+
+// Ray vs axis aligned box. Returns (tNear, tFar); entry and exit axes in `axisIn`/`axisOut`.
+vec2 rayBox(vec3 ro, vec3 invDir, vec3 lo, vec3 hi, out int axisIn, out int axisOut) {
+    vec3 t0 = (lo - ro) * invDir;
+    vec3 t1 = (hi - ro) * invDir;
+    vec3 tmin = min(t0, t1), tmax = max(t0, t1);
+    float tn = max(max(tmin.x, tmin.y), tmin.z);
+    float tf = min(min(tmax.x, tmax.y), tmax.z);
+    axisIn = tmin.x >= tmin.y && tmin.x >= tmin.z ? 0 : (tmin.y >= tmin.z ? 1 : 2);
+    axisOut = tmax.x <= tmax.y && tmax.x <= tmax.z ? 0 : (tmax.y <= tmax.z ? 1 : 2);
+    return vec2(tn, tf);
+}
+
+bool skipMaterial(uint m, uint skipMask) { return m == 0u || (materialFlags(m) & skipMask) != 0u; }
+
+// Distance along the ray to leave the axis-aligned cell [cellMin, cellMin + size).
+float cellExit(vec3 ro, vec3 invDir, vec3 cellMin, float size, out int axis) {
+    vec3 bound = cellMin + step(0.0, invDir) * size;
+    vec3 t = (bound - ro) * invDir;
+    axis = t.x < t.y ? (t.x < t.z ? 0 : 2) : (t.y < t.z ? 1 : 2);
+    return min(min(t.x, t.y), t.z);
+}
+
+// March one level. ro/t in level units.
+// `crossAxis` is the axis whose cell boundary the ray sits on at tStart (-1 if none). Instead of nudging t
+// by an epsilon (which is lost in float precision for grazing rays and stalls the march), the cell index on
+// that axis is set explicitly to the cell beyond the boundary.
+bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, int crossAxis, uint skipMask,
+                inout Hit h) {
+    float t = tStart;
+    ivec3 sgn = ivec3(sign(rd));
+    ivec3 normal = ivec3(0);
+    if (crossAxis >= 0) normal[crossAxis] = -sgn[crossAxis];
+    int axis = crossAxis;
+    for (int i = 0; i < MAX_STEPS; ++i) {
+        if (t >= tEnd) return false;
+        h.steps++;
+        vec3 p = ro + rd * t;
+        ivec3 v = ivec3(floor(p));
+        if (axis >= 0) {
+            int bnd = int(round(p[axis]));
+            v[axis] = sgn[axis] > 0 ? bnd : bnd - 1;
+        }
+        ivec3 c = v >> 5;
+        if (!chunkInLevel(L, c)) return false;
+        uint sv = slotValue(L, c);
+        if (sv == 0u || ((sv & SLOT_UNIFORM) != 0u && skipMaterial(sv & 0xFFFFu, skipMask))) {
+            t = max(t, cellExit(ro, invDir, vec3(c * 32), 32.0, axis));
+            normal = ivec3(0); normal[axis] = -sgn[axis];
+            continue;
+        }
+        if ((sv & SLOT_UNIFORM) != 0u) {
+            h.hit = true; h.t = t; h.voxel = v; h.normal = normal; h.mat = sv & 0xFFFFu; h.level = L;
+            return true;
+        }
+        ivec3 local = v & 31;
+        ivec3 b = local >> 3;
+        uint be = records[(sv - 1u) * 64u + uint(b.x + b.y * 4 + b.z * 16)];
+        if (be == 0u || ((be & SLOT_UNIFORM) != 0u && skipMaterial(be & 0xFFFFu, skipMask))) {
+            t = max(t, cellExit(ro, invDir, vec3(c * 32 + b * 8), 8.0, axis));
+            normal = ivec3(0); normal[axis] = -sgn[axis];
+            continue;
+        }
+        uint m = (be & SLOT_UNIFORM) != 0u ? (be & 0xFFFFu) : brickVoxel(be - 1u, local & 7);
+        if (skipMaterial(m, skipMask)) {
+            t = max(t, cellExit(ro, invDir, vec3(v), 1.0, axis));
+            normal = ivec3(0); normal[axis] = -sgn[axis];
+            continue;
+        }
+        h.hit = true; h.t = t; h.voxel = v; h.normal = normal; h.mat = m; h.level = L;
+        return true;
+    }
+    return false;
+}
+
+// Trace through all levels starting at `startLevel`. ro, t in level-0 units.
+Hit traceRay(vec3 ro, vec3 rd, float tMin, float tMax, int startLevel, uint skipMask) {
+    Hit h;
+    h.hit = false; h.t = tMax; h.level = 0; h.steps = 0; h.mat = 0u; h.voxel = ivec3(0); h.normal = ivec3(0, 1, 0);
+    vec3 safeDir = rd;
+    for (int a = 0; a < 3; ++a) if (abs(safeDir[a]) < 1e-7) safeDir[a] = 1e-7;
+    vec3 invDir = 1.0 / safeDir;
+    float t = tMin;
+    int carryAxis = -1; // boundary axis of the finer level's box the ray left through
+    for (int L = startLevel; L < U.grid.w; ++L) {
+        if (U.levels[L].gridMinRel.w == 0) continue;
+        float s = float(1 << L);
+        vec3 roL = ro / s;
+        vec3 lo = vec3(U.levels[L].gridMinRel.xyz * 32);
+        vec3 hi = lo + vec3(U.grid.xyz * 32);
+        int axisIn, axisOut;
+        vec2 tb = rayBox(roL, invDir, lo, hi, axisIn, axisOut);
+        float t0 = t / s;
+        int cross = carryAxis;
+        if (tb.x > t0) { t0 = tb.x; cross = axisIn; }
+        float t1 = min(tb.y, tMax / s);
+        if (t0 < t1) {
+            if (marchLevel(L, roL, safeDir, invDir, t0, t1, cross, skipMask, h)) {
+                h.t *= s;
+                return h;
+            }
+        }
+        if (tb.y * s > t) { t = tb.y * s; carryAxis = axisOut; }
+        if (t >= tMax) break;
+    }
+    return h;
+}
+
+// ---------------------------------------------------------------------------------------
+// Shading
+// ---------------------------------------------------------------------------------------
+
+vec3 skyColor(vec3 rd) {
+    vec3 sun = U.sunDir.xyz;
+    float y = rd.y;
+    vec3 col = mix(U.skyHorizon.rgb, U.skyZenith.rgb, pow(clamp(y, 0.0, 1.0), 0.45));
+    col = mix(col, U.skyHorizon.rgb * 0.6, clamp(-y * 3.0, 0.0, 1.0));
+    float sd = max(dot(rd, sun), 0.0);
+    col += U.sunColor.rgb * (pow(sd, 8.0) * 0.12 + pow(sd, 128.0) * 0.6);
+    col += U.sunColor.rgb * smoothstep(0.99955, 0.99975, sd) * 30.0 * U.sunDir.w;
+    // Simple cloud layer.
+    if (y > 0.01) {
+        vec2 uv = rd.xz / y * 0.6 + vec2(U.camUp.w * 0.004, 0.0);
+        float n = 0.0, amp = 0.55, freq = 1.0;
+        for (int i = 0; i < 4; ++i) { n += valueNoise2(uv * freq) * amp; freq *= 2.1; amp *= 0.5; }
+        float cover = smoothstep(0.48, 0.78, n) * smoothstep(0.01, 0.2, y);
+        vec3 cloud = mix(vec3(0.75, 0.78, 0.85), vec3(1.0), clamp(dot(sun, vec3(0, 1, 0)) * 0.5 + 0.5, 0.0, 1.0));
+        cloud *= U.sunColor.rgb * 0.35 * U.sunDir.w + U.skyZenith.rgb * 0.6;
+        col = mix(col, cloud, cover * 0.85);
+    }
+    return col;
+}
+
+float solidForAO(int L, ivec3 v) {
+    uint m = voxelAt(L, v);
+    return (m != 0u && (materialFlags(m) & MAT_LIQUID) == 0u) ? 1.0 : 0.0;
+}
+
+// Classic per-vertex voxel AO, bilinearly interpolated across the face.
+float voxelAO(int L, ivec3 v, ivec3 n, vec3 hitPosL) {
+    int a = n.x != 0 ? 0 : (n.y != 0 ? 1 : 2);
+    ivec3 u = ivec3(0), w = ivec3(0);
+    u[(a + 1) % 3] = 1;
+    w[(a + 2) % 3] = 1;
+    ivec3 f = v + n;
+    float s1 = solidForAO(L, f + u), s2 = solidForAO(L, f - u), s3 = solidForAO(L, f + w), s4 = solidForAO(L, f - w);
+    float c1 = solidForAO(L, f + u + w), c2 = solidForAO(L, f + u - w), c3 = solidForAO(L, f - u + w), c4 = solidForAO(L, f - u - w);
+    // Corner occlusion (0..3).
+    float o_pp = s1 + s3 + ((s1 * s3) > 0.5 ? 1.0 : c1);
+    float o_pm = s1 + s4 + ((s1 * s4) > 0.5 ? 1.0 : c2);
+    float o_mp = s2 + s3 + ((s2 * s3) > 0.5 ? 1.0 : c3);
+    float o_mm = s2 + s4 + ((s2 * s4) > 0.5 ? 1.0 : c4);
+    vec3 local = hitPosL - vec3(v);
+    float fu = clamp(local[(a + 1) % 3], 0.0, 1.0);
+    float fw = clamp(local[(a + 2) % 3], 0.0, 1.0);
+    float occ = mix(mix(o_mm, o_pm, fu), mix(o_mp, o_pp, fu), fw);
+    return 1.0 - occ * 0.2;
+}
+
+vec3 materialAlbedo(uint m, ivec3 absVoxel, vec3 worldMeters) {
+    Material mat = materials[m];
+    vec3 c = mat.color.rgb;
+    c *= 1.0 + mat.color.w * (hashF(absVoxel) - 0.5) * 2.0;
+    float tint = mat.params.z;
+    if (tint > 0.0) {
+        float n1 = valueNoise3(worldMeters * 0.12);
+        float n2 = valueNoise3(worldMeters * 0.035 + 17.0);
+        c *= 1.0 + tint * n1;
+        c = mix(c, c * vec3(1.15, 1.05, 0.7), clamp(n2 * tint * 2.0, 0.0, 1.0));
+    }
+    return max(c, vec3(0.0));
+}
+
+vec4 gDebugLight; // lighting terms of the primary hit for debug views 4-7
+
+vec3 shadeHit(Hit h, vec3 ro, vec3 rd, out float hitDist) {
+    float s = float(1 << h.level);
+    vec3 pos = ro + rd * h.t;            // level-0 units, relative
+    hitDist = h.t;
+    vec3 n = vec3(h.normal);
+    ivec3 originL = U.origin.xyz / (1 << h.level);
+    ivec3 absVoxel = h.voxel + originL;
+    vec3 worldMeters = (pos + vec3(U.origin.xyz)) * U.camPos.w;
+    vec3 albedo = materialAlbedo(h.mat, absVoxel, worldMeters);
+    Material mat = materials[h.mat];
+    uint features = U.flags.x;
+
+    vec3 sun = U.sunDir.xyz;
+    float ndl = max(dot(n, sun), 0.0);
+    float shadow = 1.0;
+    vec3 offsetPos = pos + n * (0.02 * s);
+    if ((features & FEATURE_SHADOWS) != 0u && ndl > 0.0) {
+        Hit sh = traceRay(offsetPos, sun, 0.0, 1e6, h.level, MAT_LIQUID);
+        shadow = sh.hit ? 0.0 : 1.0;
+    }
+    float ao = (features & FEATURE_AO) != 0u ? voxelAO(h.level, h.voxel, h.normal, pos / s) : 1.0;
+    // Sky visibility: two hemisphere rays per voxel (stable per voxel, so no temporal noise). A ray that
+    // travels 120 m without hitting anything counts as open sky; caves therefore end up (almost) black and
+    // rely on the lantern and emissive materials, while forests get a dappled, partially occluded ambient.
+    float skyVis = 1.0;
+    if ((features & FEATURE_SKY_OCCLUSION) != 0u) {
+        float maxT = 1200.0;
+        float open = 0.0;
+        for (int k = 0; k < 2; ++k) {
+            ivec3 seed = absVoxel * (k + 1) + ivec3(k * 13, 7, k * 29);
+            vec3 r = vec3(hashF(seed), hashF(seed + 3), hashF(seed + 11)) * 2.0 - 1.0;
+            vec3 dir = normalize(n * 1.1 + vec3(0.0, 0.45, 0.0) + r);
+            Hit sk = traceRay(offsetPos, dir, 0.0, maxT, h.level, MAT_LIQUID);
+            open += sk.hit ? smoothstep(0.35, 1.0, sk.t / maxT) * 0.5 : 1.0;
+        }
+        skyVis = 0.02 + 0.98 * open * 0.5;
+    }
+
+    vec3 skyUp = U.skyZenith.rgb;
+    vec3 ground = vec3(0.32, 0.27, 0.2) * U.sunDir.w * 0.35;
+    vec3 ambient = mix(ground, skyUp, 0.5 + 0.5 * n.y) * U.sunColor.w;
+    gDebugLight.w = 0.0;
+    vec3 light = U.sunColor.rgb * U.sunDir.w * ndl * shadow + ambient * ao * skyVis;
+    // Bounce light approximation for sunlit surfaces.
+    light += U.sunColor.rgb * U.sunDir.w * 0.06 * ao * skyVis;
+    if ((features & FEATURE_LANTERN) != 0u) {
+        // Lantern carried slightly to the right of and below the eye; inverse-square-like falloff in meters.
+        vec3 lpos = U.camPos.xyz + (U.camRight.xyz * 0.45 - U.camUp.xyz * 0.45) / U.camPos.w;
+        vec3 toL = lpos - pos;
+        float dm = length(toL) * U.camPos.w;
+        float atten = 1.0 / (1.0 + (dm * dm) / (U.lantern.w * U.lantern.w));
+        float lambert = max(dot(n, toL / max(length(toL), 1e-4)), 0.0);
+        light += U.lantern.rgb * atten * (0.15 + 0.85 * lambert) * (0.3 + 0.7 * ao);
+        gDebugLight.w = atten * (0.15 + 0.85 * lambert);
+    }
+    vec3 col = albedo * light + albedo * mat.params.x;
+    gDebugLight.xyz = vec3(shadow * ndl, skyVis, ao);
+
+    // Brush highlight.
+    if (U.cursor.w > 0.0 && h.level == 0) {
+        float d = length(vec3(h.voxel) + 0.5 - U.cursor.xyz);
+        if (d <= U.cursor.w) col = mix(col, vec3(1.0, 0.95, 0.6), 0.15);
+    }
+    return col;
+}
+
+vec3 applyFog(vec3 col, vec3 rd, float distVoxels) {
+    float meters = distVoxels * U.camPos.w;
+    float f = 1.0 - exp(-meters * U.skyZenith.w);
+    vec3 fogCol = mix(U.skyHorizon.rgb, skyColor(normalize(vec3(rd.x, max(rd.y, 0.02), rd.z))), 0.4);
+    return mix(col, fogCol, clamp(f, 0.0, 1.0));
+}
+
+vec3 aces(vec3 x) {
+    const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+}
+
+void main() {
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = ivec2(U.flags.zw);
+    if (px.x >= size.x || px.y >= size.y) return;
+
+    vec2 uv = (vec2(px) + 0.5) / vec2(size) * 2.0 - 1.0;
+    uv.y = -uv.y;
+    float tanHalf = U.camForward.w;
+    vec3 rd = normalize(U.camForward.xyz + uv.x * tanHalf * U.camRight.w * U.camRight.xyz + uv.y * tanHalf * U.camUp.xyz);
+    vec3 ro = U.camPos.xyz;
+    uint features = U.flags.x;
+    uint debugView = U.flags.y;
+
+    uint skip = (features & FEATURE_WATER) != 0u ? 0u : MAT_LIQUID;
+    Hit h = traceRay(ro, rd, 0.0, 1e7, 0, skip);
+    vec3 col;
+    if (!h.hit) {
+        col = skyColor(rd);
+    } else if (debugView == 1u) {
+        col = vec3(h.normal) * 0.5 + 0.5;
+    } else if (debugView == 2u) {
+        vec3 lv[6] = vec3[](vec3(1, 0.3, 0.3), vec3(0.3, 1, 0.3), vec3(0.3, 0.3, 1), vec3(1, 1, 0.3), vec3(1, 0.3, 1), vec3(0.3, 1, 1));
+        col = lv[h.level % 6] * (0.6 + 0.4 * float(abs(h.normal.y)));
+    } else if (debugView == 3u) {
+        float k = float(h.steps) / 256.0;
+        col = vec3(k, k * 0.5, 1.0 - k);
+    } else if (debugView >= 4u && debugView <= 7u) {
+        float dist;
+        shadeHit(h, ro, rd, dist);
+        col = vec3(gDebugLight[debugView - 4u]); // 4 sun*shadow, 5 sky visibility, 6 ambient occlusion, 7 lantern
+    } else {
+        float dist;
+        if ((materialFlags(h.mat) & MAT_LIQUID) != 0u) {
+            // Water: reflection of the sky plus the refracted bottom, absorbed by depth.
+            vec3 n = vec3(h.normal);
+            vec3 surf = ro + rd * h.t;
+            float cosTheta = clamp(dot(-rd, n), 0.0, 1.0);
+            float fresnel = 0.02 + 0.98 * pow(1.0 - cosTheta, 5.0);
+            vec3 refl = skyColor(reflect(rd, n));
+            Hit bottom = traceRay(surf + rd * 0.01, rd, 0.0, 4000.0, h.level, MAT_LIQUID);
+            vec3 below;
+            float depthM;
+            if (bottom.hit) {
+                float dummy;
+                below = shadeHit(bottom, surf + rd * 0.01, rd, dummy);
+                depthM = bottom.t * U.camPos.w;
+            } else {
+                below = vec3(0.02, 0.05, 0.06);
+                depthM = 50.0;
+            }
+            vec3 absorb = exp(-depthM * vec3(0.55, 0.14, 0.09));
+            vec3 waterCol = materials[h.mat].color.rgb * (U.sunColor.rgb * U.sunDir.w * 0.25 + U.skyZenith.rgb * 0.4);
+            vec3 refr = below * absorb + waterCol * (1.0 - absorb);
+            col = mix(refr, refl, fresnel);
+            // Sun glint.
+            col += U.sunColor.rgb * pow(max(dot(reflect(rd, n), U.sunDir.xyz), 0.0), 400.0) * 4.0 * U.sunDir.w;
+            dist = h.t;
+        } else {
+            col = shadeHit(h, ro, rd, dist);
+        }
+        col = applyFog(col, rd, dist);
+    }
+
+    col = aces(col * U.skyHorizon.w);
+    imageStore(outImage, px, vec4(col, 1.0));
+}

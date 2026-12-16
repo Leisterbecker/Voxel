@@ -1,0 +1,229 @@
+#pragma once
+// Procedural world generator.
+//
+// Everything is a pure function of (seed, position): any chunk at any level of detail can
+// be generated independently, in parallel and in any order. Coarse levels sample the same
+// functions at a coarser step, so distant terrain matches near terrain.
+//
+// Pipeline per chunk:
+//   1. Column data (cached per 32x32 column): height, surface biome, slope, rivers, paths,
+//      plus the list of structures (trees, houses, ruins...) touching that column.
+//   2. Terrain fill: surface / subsurface / rock strata, water below sea level.
+//   3. Caves (3D noise: large caverns + tunnels), painted by underground biome.
+//   4. Small details: grass blades, flowers, crystals, stalactites, mushrooms, vines.
+//   5. Structure stamping from the pre-baked StructureLibrary.
+#include "world/Chunk.hpp"
+#include "world/Materials.hpp"
+#include "world/Noise.hpp"
+#include "world/Structures.hpp"
+
+#include <list>
+#include <memory>
+#include <mutex>
+#include <nlohmann/json_fwd.hpp>
+#include <optional>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace vox {
+
+struct SurfaceBiome {
+    std::string name;
+    int priority = 0;
+    vec2 temperature{-10, 10}, humidity{-10, 10}, elevation{-1e9f, 1e9f};
+    bool climateRestricted = false;
+    MaterialId surface = AIR, subsurface = AIR, underwater = AIR, cliff = AIR, path = AIR;
+    float subsurfaceDepth = 0.6f; // meters
+    std::vector<MaterialId> strata;
+    float strataThickness = 2.0f; // meters
+    float grassDensity = 0.0f;
+    int grassMaxHeight = 4; // voxels
+    std::vector<MaterialId> grass;
+    float flowerDensity = 0.0f;
+    std::vector<MaterialId> flowers;
+    MaterialId flowerStem = AIR;
+    struct Vegetation {
+        int layer;
+        int structure;
+        float density;
+    };
+    std::vector<Vegetation> vegetation;
+    // Terrain shaping, blended by climate membership.
+    float heightOffset = 0.0f, terraceStep = 0.0f, terraceStrength = 0.0f;
+};
+
+struct CaveDecoration {
+    enum class Type { Crystal, Stalactite, Stalagmite, Mushroom, Vine } type;
+    MaterialId material = AIR, material2 = AIR;
+    float density = 0.0f;
+};
+
+struct UndergroundBiome {
+    std::string name;
+    vec2 center{0, 0};
+    float minDepth = 0.0f, maxDepth = 1e9f; // meters below surface
+    float caveBias = 0.0f;                  // > 0: larger caverns
+    MaterialId wall = AIR, floor = AIR, ceiling = AIR, liquid = AIR;
+    float liquidBelow = -1e9f; // absolute height (m) below which cave air is filled with `liquid`
+    std::vector<CaveDecoration> decorations;
+    std::unordered_map<int, float> surfaceAffinity; // surface biome index -> score bonus
+    float affinityDepth = 40.0f;                    // affinity fades out over this depth (m)
+};
+
+struct Placement {
+    int structure = 0;
+    int variant = 0;
+    int rotation = 0;   // 90° steps around Y
+    i64vec3 anchor{0};  // level-0 voxel coords
+};
+
+struct PointOfInterest {
+    std::string kind; // "village", structure id, ...
+    std::string name;
+    dvec3 position;   // level-0 voxel coords (ground level)
+};
+
+class WorldGenerator {
+public:
+    WorldGenerator(const nlohmann::json& worldgen, const nlohmann::json& biomes, const MaterialRegistry& materials,
+                   const StructureLibrary& structures, float voxelSize, int levels);
+    ~WorldGenerator();
+
+    struct Result {
+        std::unique_ptr<Chunk> chunk; // null if the chunk is uniform
+        MaterialId uniform = AIR;
+    };
+    Result generate(int level, i64vec3 chunkCoord) const;
+
+    struct SurfaceInfo {
+        float height = 0;     // level-0 voxels
+        int biome = 0;
+        bool inVillage = false;
+    };
+    SurfaceInfo surfaceAt(double x, double z) const;
+    const std::string& biomeName(int index) const { return surface_[index].name; }
+    std::vector<PointOfInterest> pointsOfInterest(dvec3 center, double radiusVoxels) const;
+    dvec3 findSpawn() const;
+    float voxelSize() const { return voxelSize_; }
+    float seaLevelVoxels() const { return seaLevel_; }
+
+private:
+    struct Raw {
+        float cont, hills, mmask, mount, river, temp, humid, detail, strata;
+    };
+    struct Composed {
+        float height;    // voxels, final
+        float rawHeight; // voxels, before settlement flattening
+        int biome;
+        float river;     // 0..1 river influence
+        float strata;
+    };
+    struct House {
+        dvec2 pos;
+        dvec2 door;
+        int rotation;
+        int variant;
+    };
+    struct Village {
+        bool valid = false;
+        dvec2 center{0};
+        float baseHeight = 0; // voxels
+        float radius = 0;     // voxels
+        u64 seed = 0;
+        std::vector<House> houses;
+        std::vector<std::pair<dvec2, dvec2>> paths;
+        std::vector<std::pair<dvec2, int>> lamps; // position, rotation
+        std::string name;
+    };
+    struct Poi {
+        bool valid = false;
+        int type = 0; // index into poiDefs_
+        Placement placement;
+        float reserveRadius = 0; // voxels
+    };
+    struct PoiDef {
+        int structure;
+        double cellSize; // voxels
+        float chance;
+        std::vector<int> biomes;
+        float minHeight, maxHeight; // voxels
+        float reserve;              // voxels
+        int maxLevel;
+    };
+    struct VegLayer {
+        std::string name;
+        double cellSize;  // voxels
+        double maxRadius; // voxels
+        int maxLevel;
+    };
+    struct Column {
+        float height[CHUNK_SIZE * CHUNK_SIZE];
+        float slope[CHUNK_SIZE * CHUNK_SIZE];
+        float strata[CHUNK_SIZE * CHUNK_SIZE];
+        u8 biome[CHUNK_SIZE * CHUNK_SIZE];
+        u8 flags[CHUNK_SIZE * CHUNK_SIZE];
+        float minHeight, maxHeight;
+        std::vector<Placement> placements;
+    };
+    enum ColumnFlags : u8 { COL_PATH = 1, COL_RIVERBED = 2 };
+
+    Raw sampleRaw(double x, double z) const;
+    Composed compose(const Raw& r, double x, double z, bool applySettlements) const;
+    float settle(float h, double x, double z, bool* onPath, bool* inVillage) const;
+    int selectBiome(float heightVox, float temp, float humid, float jitter) const;
+    std::shared_ptr<const Column> column(int level, i64 cx, i64 cz) const;
+    std::shared_ptr<Column> buildColumn(int level, i64 cx, i64 cz) const;
+    void collectPlacements(Column& col, int level, i64 x0, i64 z0, i64 extent) const;
+    const Village& village(i64 cellX, i64 cellZ) const;
+    Village buildVillage(i64 cellX, i64 cellZ) const;
+    void villagesNear(double x0, double z0, double x1, double z1, std::vector<const Village*>& out) const;
+    const Poi& poi(int type, i64 cellX, i64 cellZ) const;
+    Poi buildPoi(int type, i64 cellX, i64 cellZ) const;
+    bool reserved(double x, double z) const;
+    int undergroundBiome(float a, float b, float depthMeters, int surfaceBiome) const;
+    void stamp(MaterialId* ws, int level, i64vec3 originL, const Placement& p) const;
+
+    const MaterialRegistry& mats_;
+    const StructureLibrary& structures_;
+    float voxelSize_;
+    int levels_;
+    int seed_;
+
+    // Terrain parameters (stored in voxels unless noted).
+    float seaLevel_, baseHeight_, continentalAmp_, hillAmp_, mountainAmp_, detailAmp_;
+    float mountainStart_, mountainEnd_;
+    float riverWidth_, riverValley_, riverDepth_;
+    float cliffSlope_;
+    float caveMinDepth_, cheeseThreshold_, tunnelWidth_;
+    int caveMaxLevel_;
+
+    NoiseField nCont_, nHills_, nMountMask_, nMount_, nRiver_, nTemp_, nHumid_, nDetail_, nStrata_;
+    NoiseField nCheese_, nTunnelA_, nTunnelB_, nUgA_, nUgB_;
+
+    std::vector<SurfaceBiome> surface_;
+    std::vector<int> biomeOrder_; // by priority
+    std::vector<UndergroundBiome> underground_;
+    std::vector<VegLayer> layers_;
+    std::vector<PoiDef> poiDefs_;
+
+    // Villages
+    double villageCell_ = 0;
+    float villageChance_ = 0, villageRadius_ = 0;
+    int villageHousesMin_ = 3, villageHousesMax_ = 6;
+    std::vector<int> villageBiomes_;
+    int houseStructure_ = -1, wellStructure_ = -1, lampStructure_ = -1;
+    float pathWidth_ = 0;
+
+    MaterialId water_, stone_, lavaDefault_;
+
+    // Caches (thread-safe).
+    mutable std::mutex columnMutex_;
+    mutable std::unordered_map<u64, std::pair<std::shared_ptr<const Column>, std::list<u64>::iterator>> columns_;
+    mutable std::list<u64> columnLru_;
+    mutable std::mutex settlementMutex_;
+    mutable std::unordered_map<u64, std::unique_ptr<Village>> villages_;
+    mutable std::unordered_map<u64, std::unique_ptr<Poi>> pois_;
+};
+
+} // namespace vox

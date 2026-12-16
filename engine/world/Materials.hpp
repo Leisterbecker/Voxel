@@ -1,0 +1,62 @@
+#pragma once
+// Material registry, loaded from assets/materials.json.
+// Imported MagicaVoxel models may add extra "color materials" at load time.
+#include "core/Types.hpp"
+#include "world/Chunk.hpp"
+
+#include <nlohmann/json_fwd.hpp>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace vox {
+
+enum MaterialFlags : u32 {
+    MAT_SOLID = 1u << 0,   // blocks movement
+    MAT_LIQUID = 1u << 1,  // rendered transparent with absorption, swimmable later
+    MAT_PLANT = 1u << 2,   // visible but does not collide (grass blades, flowers)
+    MAT_EMISSIVE = 1u << 3,
+};
+
+struct MaterialDef {
+    std::string name;
+    vec3 color{1.0f};    // linear RGB
+    float variation = 0.08f; // per-voxel brightness jitter
+    float emissive = 0.0f;
+    float tint = 0.1f;       // strength of low-frequency color patches
+    u32 flags = MAT_SOLID;
+};
+
+// Layout must match `Material` in shaders/common.glsl (std430).
+struct GpuMaterial {
+    vec4 color;  // rgb, variation
+    vec4 params; // emissive, flags, tint, unused
+};
+
+class MaterialRegistry {
+public:
+    MaterialRegistry();
+    void loadFromJson(const nlohmann::json& j);
+
+    MaterialId id(const std::string& name) const;   // throws if missing
+    MaterialId find(const std::string& name) const; // AIR if missing
+    MaterialId addColorMaterial(const std::string& baseName, vec3 linearColor);
+
+    const MaterialDef& get(MaterialId id) const { return defs_[id]; }
+    size_t count() const { return defs_.size(); }
+    bool isSolid(MaterialId m) const { return (flags_[m] & MAT_SOLID) != 0; }
+    bool isLiquid(MaterialId m) const { return (flags_[m] & MAT_LIQUID) != 0; }
+    bool isPlant(MaterialId m) const { return (flags_[m] & MAT_PLANT) != 0; }
+    u32 flags(MaterialId m) const { return flags_[m]; }
+
+    std::vector<GpuMaterial> gpuData() const;
+
+private:
+    std::vector<MaterialDef> defs_;
+    std::vector<u32> flags_;
+    std::unordered_map<std::string, MaterialId> byName_;
+};
+
+vec3 srgbHexToLinear(const std::string& hex);
+
+} // namespace vox

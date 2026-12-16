@@ -1,0 +1,38 @@
+{
+  "//": "Engine and game settings. voxelSize in meters.",
+  "voxelSize": 0.1,
+  "startHour": 9.5,
+  "workerThreads": 0,
+  "window": { "width": 1600, "height": 900 },
+  "world": {
+    "//": "levels: nested level-of-detail rings (each doubles voxel size and range). grid: chunks per level (32 voxels each, must be even).",
+    "levels": 6,
+    "grid": [32, 16, 32],
+    "hysteresis": 2
+  },
+  "renderer": {
+    "renderScale": 1.0,
+    "vsync": true,
+    "fov": 75,
+    "brickBudgetMB": 768,
+    "chunkRecords": 65536,
+    "stagingMB": 64,
+    "validation": false
+  },
+  "player": {
+    "walkSpeed": 4.3,
+    "sprintSpeed": 7.5,
+    "crouchSpeed": 2.0,
+    "flySpeed": 12.0,
+    "flySprintSpeed": 45.0,
+    "flyTurboSpeed": 180.0,
+    "jumpHeight": 1.25,
+    "gravity": 24.0,
+    "eyeHeight": 1.62,
+    "height": 1.8,
+    "width": 0.6,
+    "stepHeight": 0.55,
+    "mouseSensitivity": 0.0022
+  },
+  "buildMaterials": ["stone_brick", "planks", "cobblestone", "plaster_white", "timber_dark", "glass", "dirt", "sand", "lantern_glow"]
+}

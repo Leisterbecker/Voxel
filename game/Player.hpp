@@ -1,0 +1,50 @@
+#pragma once
+// First-person player: walking, sprinting, jumping, flying (with optional noclip).
+#include "physics/CharacterController.hpp"
+#include "platform/Window.hpp"
+
+#include <nlohmann/json_fwd.hpp>
+
+namespace game {
+
+using namespace vox;
+
+struct PlayerSettings {
+    // Meters / seconds; converted to voxels internally.
+    float walkSpeed = 4.3f, sprintSpeed = 7.5f, crouchSpeed = 2.0f;
+    float flySpeed = 12.0f, flySprintSpeed = 45.0f, flyTurboSpeed = 180.0f;
+    float jumpHeight = 1.25f, gravity = 24.0f;
+    float eyeHeight = 1.62f, height = 1.8f, width = 0.6f, stepHeight = 0.55f;
+    float mouseSensitivity = 0.0022f;
+    static PlayerSettings fromJson(const nlohmann::json& j);
+};
+
+// ECS components.
+struct Transform {
+    dvec3 position{0}; // feet, level-0 voxels
+    float yaw = 0.0f, pitch = 0.0f;
+};
+struct PlayerControl {
+    bool flying = false;
+    bool noclip = false;
+    double lastJumpPress = -1.0;
+    bool sprinting = false;
+};
+
+class PlayerSystem {
+public:
+    PlayerSystem(const PlayerSettings& s, float voxelSize) : s_(s), voxelSize_(voxelSize) {}
+    void configureBody(CharacterBody& body) const;
+    // worldReady: physics only runs once the chunks around the player exist.
+    void update(Transform& tr, CharacterBody& body, PlayerControl& pc, const Input& in, bool mouseCaptured,
+                const World& world, const MaterialRegistry& mats, bool worldReady, double time, float dt);
+    dvec3 eyePosition(const Transform& tr, const CharacterBody& body) const;
+    vec3 forward(const Transform& tr) const;
+    const PlayerSettings& settings() const { return s_; }
+
+private:
+    PlayerSettings s_;
+    float voxelSize_;
+};
+
+} // namespace game

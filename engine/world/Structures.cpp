@@ -1,0 +1,110 @@
+#include "world/Structures.hpp"
+
+#include "core/Log.hpp"
+#include "core/Paths.hpp"
+
+#include <chrono>
+#include <future>
+#include <nlohmann/json.hpp>
+#include <stdexcept>
+
+#define OGT_VOX_IMPLEMENTATION
+#include <ogt_vox.h>
+
+namespace vox {
+
+namespace {
+
+// Loads the first model of a MagicaVoxel file. MagicaVoxel is Z-up, we are Y-up.
+VoxelModel loadVox(const std::string& file, MaterialRegistry& mats, const std::string& baseMaterial,
+                   const nlohmann::json& paletteMap) {
+    const std::vector<char> bytes = paths::readBinary(paths::asset(file));
+    const ogt_vox_scene* scene =
+        ogt_vox_read_scene(reinterpret_cast<const uint8_t*>(bytes.data()), static_cast<uint32_t>(bytes.size()));
+    if (!scene || scene->num_models == 0) throw std::runtime_error("Invalid .vox file: " + file);
+    const ogt_vox_model* model = scene->models[0];
+    const ivec3 size(static_cast<int>(model->size_x), static_cast<int>(model->size_z), static_cast<int>(model->size_y));
+    std::vector<MaterialId> dense(static_cast<size_t>(size.x) * size.y * size.z, AIR);
+    MaterialId paletteToMat[256] = {};
+    // Palette indices can be mapped to named materials; all others become color materials.
+    for (int i = 1; i < 256; ++i)
+        if (paletteMap.contains(std::to_string(i)))
+            paletteToMat[i] = mats.id(paletteMap[std::to_string(i)].get<std::string>());
+    for (uint32_t z = 0; z < model->size_z; ++z)
+        for (uint32_t y = 0; y < model->size_y; ++y)
+            for (uint32_t x = 0; x < model->size_x; ++x) {
+                const uint8_t idx = model->voxel_data[x + y * model->size_x + z * model->size_x * model->size_y];
+                if (idx == 0) continue;
+                if (paletteToMat[idx] == 0) {
+                    const ogt_vox_rgba c = scene->palette.color[idx];
+                    auto lin = [](uint8_t v) {
+                        const float f = v / 255.0f;
+                        return f <= 0.04045f ? f / 12.92f : std::pow((f + 0.055f) / 1.055f, 2.4f);
+                    };
+                    paletteToMat[idx] = mats.addColorMaterial(baseMaterial, vec3(lin(c.r), lin(c.g), lin(c.b)));
+                }
+                // vox (x, y, z) -> ours (x, z, y)
+                dense[x + static_cast<size_t>(z) * size.x + static_cast<size_t>(y) * size.x * size.y] = paletteToMat[idx];
+            }
+    ogt_vox_destroy_scene(scene);
+    const ivec3 anchor(size.x / 2, 0, size.z / 2);
+    return VoxelModel(size, anchor, dense);
+}
+
+} // namespace
+
+void StructureLibrary::load(const nlohmann::json& j, MaterialRegistry& materials, int levels, float voxelSize) {
+    const auto start = std::chrono::steady_clock::now();
+    size_t totalBytes = 0;
+    for (const auto& def : j.at("structures")) {
+        Structure s;
+        s.id = def.at("id").get<std::string>();
+        s.sink = def.value("sink", 2);
+        s.replaceSolid = def.value("replaceSolid", false);
+        const nlohmann::json params = def.value("params", nlohmann::json::object());
+
+        std::vector<VoxelModel> bases;
+        if (def.contains("vox")) {
+            bases.push_back(loadVox(def["vox"].get<std::string>(), materials, def.value("material", "vox_default"),
+                                    def.value("paletteMaterials", nlohmann::json::object())));
+        } else {
+            const std::string gen = def.at("generator").get<std::string>();
+            const int variants = def.value("variants", 1);
+            const u64 seed = def.value("seed", static_cast<u64>(std::hash<std::string>{}(s.id)));
+            // Variants are independent, bake them in parallel.
+            std::vector<std::future<VoxelModel>> futures;
+            for (int v = 0; v < variants; ++v)
+                futures.push_back(std::async(std::launch::async, [&, v] {
+                    Rng rng(hashCombine(seed, static_cast<u64>(v)));
+                    return generators::generate(gen, rng, materials, params);
+                }));
+            for (auto& f : futures) bases.push_back(f.get());
+        }
+
+        for (VoxelModel& base : bases) {
+            if (base.empty()) continue;
+            StructureVariant var;
+            var.mips.push_back(std::move(base));
+            for (int l = 1; l < levels; ++l) var.mips.push_back(var.mips.back().downsample());
+            const ivec3 sz = var.mips[0].size();
+            const ivec3 an = var.mips[0].anchor();
+            const int r = std::max({an.x, sz.x - an.x, an.z, sz.z - an.z});
+            s.radiusMeters = std::max(s.radiusMeters, static_cast<float>(r) * voxelSize);
+            for (const auto& m : var.mips) totalBytes += m.memoryBytes();
+            s.variants.push_back(std::move(var));
+        }
+        if (s.variants.empty()) throw std::runtime_error("Structure produced no voxels: " + s.id);
+        byId_[s.id] = static_cast<int>(structures_.size());
+        structures_.push_back(std::move(s));
+    }
+    const double ms =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    log::info("Baked {} structures in {:.0f} ms ({:.1f} MB)", structures_.size(), ms, totalBytes / 1048576.0);
+}
+
+int StructureLibrary::index(const std::string& id) const {
+    auto it = byId_.find(id);
+    return it == byId_.end() ? -1 : it->second;
+}
+
+} // namespace vox
