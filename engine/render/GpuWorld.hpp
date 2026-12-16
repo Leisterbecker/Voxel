@@ -5,7 +5,9 @@
 //                   otherwise chunk record index + 1. Slots are addressed toroidally.
 //   record buffer:  64 u32 per chunk, one per 8^3 brick, same encoding as slots but
 //                   pointing into the brick pool.
-//   brick buffer:   512 u16 materials per dense brick.
+//   brick pools:    512 u16 materials per dense brick, split over up to MAX_BRICK_POOLS buffers of
+//                   2^brickPoolShift bricks each (GPUs limit the size of one storage buffer:
+//                   lavapipe 128 MB, many others 2-4 GB).
 //   material buffer: GpuMaterial per material id.
 //
 // All writes go through a per-frame staging buffer and are recorded as copy regions
@@ -24,6 +26,7 @@ namespace vox {
 class GpuWorld : public ChunkGpuSink {
 public:
     static constexpr int FRAMES = 2;
+    static constexpr int MAX_BRICK_POOLS = 16; // must match shaders/common.glsl
 
     void init(VulkanContext& vk, const WorldSettings& settings, size_t brickBudgetMB, u32 recordCapacity,
               size_t stagingMB, const std::vector<GpuMaterial>& materials);
@@ -47,7 +50,10 @@ public:
 
     const Buffer& gridBuffer() const { return grid_; }
     const Buffer& recordBuffer() const { return records_; }
-    const Buffer& brickBuffer() const { return bricks_; }
+    // Brick pool i (i < brickPoolCount(); the shader binds MAX_BRICK_POOLS, unused ones alias pool 0).
+    const Buffer& brickPool(int i) const { return brickPools_[i]; }
+    int brickPoolCount() const { return static_cast<int>(brickPools_.size()); }
+    u32 brickPoolShift() const { return brickPoolShift_; }
     const Buffer& materialBuffer() const { return materials_; }
 
     struct Stats {
@@ -58,9 +64,11 @@ public:
     Stats stats() const;
 
 private:
-    enum Target { GRID, RECORDS, BRICKS };
+    // Upload targets: GRID, RECORDS, then one per brick pool (BRICKS + pool index).
+    enum Target : int { GRID = 0, RECORDS = 1, BRICKS = 2 };
+    static constexpr int TARGET_COUNT = BRICKS + MAX_BRICK_POOLS;
     struct Op {
-        Target target;
+        int target;
         VkDeviceSize dstOffset;
         size_t srcOffset;
         size_t size;
@@ -69,13 +77,15 @@ private:
     };
     // Copies whose destinations do not overlap; groups are separated by barriers.
     struct CopyGroup {
-        std::array<std::vector<VkBufferCopy>, 3> regions;
+        std::array<std::vector<VkBufferCopy>, TARGET_COUNT> regions;
     };
-    void push(Target t, VkDeviceSize dstOffset, const void* data, size_t size);
+    void push(int target, VkDeviceSize dstOffset, const void* data, size_t size);
 
     VulkanContext* vk_ = nullptr;
     WorldSettings settings_;
-    Buffer grid_, records_, bricks_, materials_;
+    Buffer grid_, records_, materials_;
+    std::vector<Buffer> brickPools_;
+    u32 brickPoolShift_ = 0;
     std::array<Buffer, FRAMES> staging_;
     size_t stagingSize_ = 0;
     u32 brickCapacity_ = 0, recordCapacity_ = 0;

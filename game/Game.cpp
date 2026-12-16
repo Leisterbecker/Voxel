@@ -13,6 +13,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <format>
 #include <numbers>
 #include <sstream>
 
@@ -71,10 +73,14 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
             if (v.size() == 3) o.move = dvec3(v[0], v[1], v[2]);
         } else if (a == "--move-frames") o.moveFrames = std::stoi(next());
         else if (a == "--stream-test") o.streamTest = std::stod(next());
+        else if (a == "--walk") o.walk = true;
+        else if (a == "--move-realtime") o.moveRealtime = true;
+        else if (a == "--capture-every") o.captureEvery = std::stoi(next());
         else if (a == "--help") {
             std::printf("voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--fly] [--size w,h]\n"
                         "          [--screenshot file.bmp] [--validation] [--debug-view 0-7]\n"
-                        "          [--move vx,vy,vz] [--move-frames n] [--stream-test seconds]\n"
+                        "          [--move vx,vy,vz] [--move-frames n] [--walk] [--move-realtime]\n"
+                        "          [--capture-every n] [--stream-test seconds]\n"
                         "          [--settings override.json] [--map file.bmp [--map-radius m] [--find-caves]]\n");
             std::exit(0);
         }
@@ -433,8 +439,11 @@ int Game::run() {
         const bool ready = world_->isLoadedAround(tr.position);
         players_->update(tr, body, pc, input, window_->mouseCaptured(), *world_, materials_, ready, time, dt);
         if (automated && options_.move && movedFrames >= 0) {
-            // Deterministic fly-through for streaming tests: fixed 1/30 s steps, independent of the frame rate.
-            tr.position += *options_.move * (1.0 / 30.0) / static_cast<double>(voxelSize_);
+            // Streaming tests: fixed 1/30 s steps (deterministic) or the real frame time (--move-realtime, so world
+            // generation competes for time as in the game). --walk keeps the feet on the terrain surface.
+            const double step = options_.moveRealtime ? std::min(static_cast<double>(dt), 0.25) : 1.0 / 30.0;
+            tr.position += *options_.move * step / static_cast<double>(voxelSize_);
+            if (options_.walk) tr.position.y = std::ceil(generator_->surfaceAt(tr.position.x, tr.position.z).height);
             body.position = tr.position;
             body.velocity = dvec3(0);
             pc.flying = true;
@@ -468,6 +477,16 @@ int Game::run() {
             if (options_.move) {
                 if (movedFrames < 0 && capture) movedFrames = 0;
                 capture = movedFrames >= 0 && ++movedFrames > options_.moveFrames;
+                if (!capture && movedFrames > 0 && options_.captureEvery > 0 && movedFrames % options_.captureEvery == 0 &&
+                    !renderer_.screenshotPending()) {
+                    // Frame series for spotting pops: <name>_NNNN.bmp, numbered by moved frames.
+                    std::filesystem::path p = options_.screenshot;
+                    p.replace_filename(p.stem().string() + std::format("_{:04}", movedFrames) + p.extension().string());
+                    const dvec3 m = tr.position * static_cast<double>(voxelSize_);
+                    log::info("Series frame {} at ({:.1f}, {:.1f}, {:.1f}) m, t={:.2f} s, exposure {:.2f}, luminance {:.4f}",
+                              movedFrames, m.x, m.y, m.z, time, renderer_.exposure(), renderer_.averageLuminance());
+                    renderer_.requestScreenshot(p);
+                }
             }
             if (!screenshotRequested && capture) {
                 const dvec3 m = tr.position * static_cast<double>(voxelSize_);

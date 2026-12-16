@@ -40,7 +40,8 @@ assets/          JSON-Daten (siehe README)
 
 ### GPU
 
-* Buffer: Grid (Slot pro Chunk und Ebene), Chunk-Records (64 u32 Brick-Einträge), Brick-Pool, Materialien.
+* Buffer: Grid (Slot pro Chunk und Ebene), Chunk-Records (64 u32 Brick-Einträge), Brick-Pool (bis 16 Puffer, D21),
+  Materialien.
   Slotkodierung: 0 = leer, `0x80000000|mat` = uniform, `0x7FFFFFFF` = fehlt (kein GPU-Speicher → Strahl läuft
   in der gröberen Ebene weiter, Upload wird jedes Frame neu versucht), sonst Record+1.
 * Grid-Uploads tragen ihre Box mit; `GpuWorld::gridBox()` liefert die Box, deren Grid in diesem Frame wirklich auf
@@ -81,7 +82,11 @@ xvfb-run -a ./build/voxelgame --settings small.json --size 640,360 --screenshot 
 ```
 
 `small.json` z. B. `{"world":{"levels":4,"grid":[16,8,16]},"renderer":{"brickBudgetMB":256,"vsync":false}}`.
-lavapipe begrenzt Speicherpuffer auf 128 MB; dann fehlen Chunks in der Ferne (Warnung im Log).
+lavapipe begrenzt einen Speicherpuffer auf 128 MB; der Brick-Pool wird deshalb auf mehrere Puffer verteilt, die
+Standardwelt (`{"renderer":{"vsync":false}}`) läuft damit auch auf lavapipe (16 GB RAM im Container).
+**Vor jeder Erfolgsmeldung im echten Renderer prüfen**, nicht nur mit Messwerkzeugen: Bildserie beim Gehen
+(`--walk --move-realtime --move 4.3,0,0 --move-frames 120 --capture-every 2`, Log nennt Position und Belichtung
+je Bild), LOD-Ansicht `--debug-view 2` mit `renderer.taa=false` für deterministische Geometrievergleiche.
 `./build/voxelgame --map map.bmp --find-caves` prüft die Weltgenerierung in < 2 s ohne GPU.
 Streaming-Test: `--fly --move 0,0,40 --move-frames 60` fliegt nach dem Laden und nimmt sofort auf.
 Ohne GPU: `--stream-test 20 --pos x,0,z --move 4.3,0,0` geht in Echtzeit über den Boden und misst je Ebene

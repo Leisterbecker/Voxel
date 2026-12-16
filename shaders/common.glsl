@@ -30,12 +30,39 @@ layout(std140, set = 0, binding = 1) uniform Frame {
                          //    level), y: vertical stretch (horizontal / vertical radius), z: 1 = use the regions,
                          //    w: width of the dithered transition band (fraction of the radius)
     vec4 taa;            // xy: subpixel jitter of this frame (pixels), z: 1 = TAA on, w: weight of the new frame
+    ivec4 misc;          // x: brick pool shift (bricks per pool = 1 << x)
     LevelUniform levels[8];
 } U;
 
 layout(std430, set = 0, binding = 2) readonly buffer GridBuffer { uint gridSlots[]; };
 layout(std430, set = 0, binding = 3) readonly buffer RecordBuffer { uint records[]; };
-layout(std430, set = 0, binding = 4) readonly buffer BrickBuffer { uint bricks[]; };
+// Brick pools: brick b lives in pool b >> U.misc.x at index b & mask (see GpuWorld). Selected with a switch so
+// no non-uniform descriptor indexing is needed.
+const int MAX_BRICK_POOLS = 16;
+layout(std430, set = 0, binding = 4) readonly buffer BrickBuffer { uint words[]; } brickPools[MAX_BRICK_POOLS];
+
+uint brickWord(uint brick, uint word) {
+    uint pool = brick >> uint(U.misc.x);
+    uint i = (brick & ((1u << uint(U.misc.x)) - 1u)) * 256u + word;
+    switch (pool) {
+    case 0u: return brickPools[0].words[i];
+    case 1u: return brickPools[1].words[i];
+    case 2u: return brickPools[2].words[i];
+    case 3u: return brickPools[3].words[i];
+    case 4u: return brickPools[4].words[i];
+    case 5u: return brickPools[5].words[i];
+    case 6u: return brickPools[6].words[i];
+    case 7u: return brickPools[7].words[i];
+    case 8u: return brickPools[8].words[i];
+    case 9u: return brickPools[9].words[i];
+    case 10u: return brickPools[10].words[i];
+    case 11u: return brickPools[11].words[i];
+    case 12u: return brickPools[12].words[i];
+    case 13u: return brickPools[13].words[i];
+    case 14u: return brickPools[14].words[i];
+    default: return brickPools[15].words[i];
+    }
+}
 
 struct Material {
     vec4 color;  // rgb, variation
@@ -132,7 +159,7 @@ bool chunkInLevel(int level, ivec3 chunkRel) {
 
 uint brickVoxel(uint brick, ivec3 local) {
     uint vi = uint(local.x + local.y * 8 + local.z * 64);
-    uint word = bricks[brick * 256u + (vi >> 1)];
+    uint word = brickWord(brick, vi >> 1);
     return (word >> ((vi & 1u) * 16u)) & 0xFFFFu;
 }
 

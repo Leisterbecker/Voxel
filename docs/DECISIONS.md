@@ -124,3 +124,9 @@ Bereich fertig war; die Ebene hinkte hinterher, der sichtbare LOD-Bereich ragte 
 noch nicht generierte Chunks sind `SLOT_MISSING` und werden aus der gröberen Ebene gezeichnet, fertige Chunks
 einzeln eingesetzt (nächste zuerst). Ergebnis: 0 % Lücken im Sichtbereich von Ebene 0/1, geringere Speicherspitze
 (alter und neuer Bereich liegen nicht mehr gleichzeitig im Speicher).
+
+## D21 – Brick-Pool auf mehrere Speicherpuffer verteilt
+Ein Storage-Buffer ist je nach GPU begrenzt (lavapipe 128 MB, viele GPUs 2–4 GB). Der Brick-Pool besteht aus bis zu
+16 Puffern mit je 2^n Bricks (höchstens 1 GiB); Brick *b* liegt in Puffer `b >> n` an Stelle `b & (2^n−1)`. Der
+Shader wählt den Puffer per `switch`, damit kein „non-uniform descriptor indexing“ nötig ist. So läuft auch die
+Standardwelt (~1,3 GB) auf lavapipe, und Tests in der Cloud bilden die echten Einstellungen ab.

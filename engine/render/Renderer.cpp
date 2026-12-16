@@ -256,6 +256,7 @@ void Renderer::createPipelines() {
     bindings[0] = {0, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[1] = {1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     for (uint32_t i = 2; i < 6; ++i) bindings[i] = {i, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    bindings[4].descriptorCount = GpuWorld::MAX_BRICK_POOLS;
     bindings[6] = {6, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 2, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     for (uint32_t i = 7; i < 10; ++i) bindings[i] = {i, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[10] = {10, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 2, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
@@ -269,7 +270,7 @@ void Renderer::createPipelines() {
 
     VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 12 * FRAMES},
                                     {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, FRAMES},
-                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 5 * FRAMES}};
+                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (5 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
     VkDescriptorPoolCreateInfo dpci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     dpci.maxSets = FRAMES;
     dpci.poolSizeCount = 3;
@@ -318,8 +319,11 @@ void Renderer::writeDescriptors() {
         VkDescriptorBufferInfo ubo{f.uniforms.buffer, 0, sizeof(FrameUniforms)};
         VkDescriptorBufferInfo bufs[4] = {{world_->gridBuffer().buffer, 0, VK_WHOLE_SIZE},
                                           {world_->recordBuffer().buffer, 0, VK_WHOLE_SIZE},
-                                          {world_->brickBuffer().buffer, 0, VK_WHOLE_SIZE},
+                                          {VK_NULL_HANDLE, 0, VK_WHOLE_SIZE},
                                           {world_->materialBuffer().buffer, 0, VK_WHOLE_SIZE}};
+        std::array<VkDescriptorBufferInfo, GpuWorld::MAX_BRICK_POOLS> pools{};
+        for (int i = 0; i < GpuWorld::MAX_BRICK_POOLS; ++i)
+            pools[i] = {world_->brickPool(i < world_->brickPoolCount() ? i : 0).buffer, 0, VK_WHOLE_SIZE};
         VkWriteDescriptorSet writes[BINDING_COUNT]{};
         for (uint32_t i = 0; i < BINDING_COUNT; ++i) {
             writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
@@ -335,6 +339,8 @@ void Renderer::writeDescriptors() {
             writes[2 + i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
             writes[2 + i].pBufferInfo = &bufs[i];
         }
+        writes[4].descriptorCount = GpuWorld::MAX_BRICK_POOLS;
+        writes[4].pBufferInfo = pools.data();
         writes[6].descriptorCount = 2;
         writes[6].pImageInfo = pos;
         writes[7].pImageInfo = &albedo;
@@ -434,6 +440,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     u.prevRight = prev_.camRight;
     u.prevUp = prev_.camUp;
     u.lighting.w = std::clamp(u.camUp.w - prev_.camUp.w, 0.0f, 0.25f);
+    u.misc.x = static_cast<int>(world_->brickPoolShift());
     if (u.taa.z > 0.5f) {
         const u32 i = frameCounter_ % 16u + 1u;
         u.taa.x = halton(i, 2) - 0.5f;
