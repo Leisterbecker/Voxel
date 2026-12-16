@@ -41,6 +41,19 @@ Später im Projektordner:
 git pull
 ```
 
+### Schnellweg: `rebuild.bat`
+
+Holt den neuesten Stand (`git pull`), baut und startet das Spiel. Die Visual-Studio-x64-Umgebung richtet das
+Skript selbst ein, es geht also per Doppelklick oder aus jeder Eingabeaufforderung oder PowerShell:
+
+```bash
+.\rebuild.bat
+```
+
+Optionen: `clean` (Build-Ordner vorher löschen), `vs` (Visual-Studio-Projekt statt Ninja), `nopull`, `nostart`.
+Alles andere geht ans Spiel, z. B. `.\rebuild.bat --fly --hour 18`. Werte mit Komma in Anführungszeichen:
+`--pos "619,16,700"`.
+
 ### Weg A: Visual-Studio-Projekt (empfohlen)
 
 In einer Eingabeaufforderung oder PowerShell, in der `cmake --version` mindestens 4.2 zeigt:
