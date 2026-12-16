@@ -24,8 +24,8 @@ weit vom Ursprung.
 
 ## D5 – Clipmap-LOD
 Jede Ebene verdoppelt die Voxelgröße und deckt den doppelten Bereich ab. Speicher ist pro Ebene konstant,
-die Sichtweite wächst exponentiell (6 Ebenen × 32 Chunks ≈ 3 km). Ebenen werden atomar umgeschaltet,
-sobald ihr Zielbereich fertig ist.
+die Sichtweite wächst exponentiell (6 Ebenen × 32 Chunks ≈ 3 km). ~~Ebenen werden atomar umgeschaltet,
+sobald ihr Zielbereich fertig ist.~~ Ersetzt durch D20.
 
 ## D6 – Deterministischer Generator, Edits als Delta
 Generator = reine Funktion. Gespeichert werden später nur geänderte Chunks → Speicherstände bleiben klein,
@@ -116,3 +116,11 @@ Maßstab), sonst würde das Licht im Band ständig neu beginnen.
 Die Augenanpassung darf nachts und unter Tage nur bis 1,4× aufhellen (Tag: 3,5×), sonst wirkt die Nacht wie ein
 grauer Tag. Laterne: Abfall `(r²/(r²+d²))²` – Lichtkegel nahe der Laterne, dunkel dahinter. Fehlt ein Chunk
 auf der gröbsten Ebene (kein GPU-Speicher), gilt er für Schatten- und Lichtstrahlen als dunkler Verdecker.
+
+## D20 – Ebenen wechseln sofort, Chunks kommen einzeln nach
+Atomares Umschalten (D5) hielt beim Gehen nicht mit: Das Ziel rückte alle 2 Chunks weiter, bevor der ganze neue
+Bereich fertig war; die Ebene hinkte hinterher, der sichtbare LOD-Bereich ragte aus den geladenen Daten
+(`--stream-test`: Gehen 10 %, Rennen 43 % der Frames, bis 27 m). Jetzt übernimmt eine Ebene ihre neue Box sofort;
+noch nicht generierte Chunks sind `SLOT_MISSING` und werden aus der gröberen Ebene gezeichnet, fertige Chunks
+einzeln eingesetzt (nächste zuerst). Ergebnis: 0 % Lücken im Sichtbereich von Ebene 0/1, geringere Speicherspitze
+(alter und neuer Bereich liegen nicht mehr gleichzeitig im Speicher).

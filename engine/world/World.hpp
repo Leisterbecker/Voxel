@@ -6,10 +6,10 @@
 // larger than level 0 and a fixed grid of G = (gx, gy, gz) chunks, so every level costs
 // the same memory while covering twice the distance of the previous one.
 //
-// When the camera moves, a level gets a new target box. Missing chunks are generated on
-// worker threads; the level switches ("commits") to the new box only when all of them are
-// ready, so the renderer never sees holes. Chunks outside every box are evicted, except
-// chunks the player modified, which stay in memory (and later on disk).
+// When the camera moves `hysteresis` chunks, a level switches to a new box at once. Chunks that are not
+// generated yet are marked SLOT_MISSING; the renderer shows the next coarser level there until they arrive
+// (nearest first), so the fine level never lags behind a moving camera. Chunks outside the box are evicted,
+// except chunks the player modified, which stay in memory (and later on disk).
 #include "core/JobSystem.hpp"
 #include "world/Chunk.hpp"
 #include "world/Materials.hpp"
@@ -56,8 +56,8 @@ struct RayHit {
 class World {
 public:
     static constexpr u32 SLOT_UNIFORM = 0x80000000u;
-    // Chunk with content that could not get GPU memory yet. The ray marcher continues such rays in the next
-    // coarser level instead of treating the chunk as air (which showed up as holes while moving).
+    // Chunk that is not generated yet or could not get GPU memory. The ray marcher continues such rays in the
+    // next coarser level instead of treating the chunk as air (which showed up as holes while moving).
     static constexpr u32 SLOT_MISSING = 0x7FFFFFFFu;
 
     World(const WorldSettings& settings, const WorldGenerator& generator, const MaterialRegistry& materials,
@@ -96,6 +96,9 @@ public:
         size_t missing = 0; // chunks shown from a coarser level because they have no GPU memory
     };
     Demand gpuDemand() const;
+    // Diagnostics: chunks of `level` inside the ellipsoid (radii in level-0 voxels, around `camera`) that are not
+    // drawn at this level yet (not generated or no GPU memory). `nearFraction` counts only the inner part.
+    size_t notShownInRegion(int level, dvec3 camera, double radiusXZ, double radiusY, double nearFraction = 1.0) const;
 
 private:
     struct Entry {

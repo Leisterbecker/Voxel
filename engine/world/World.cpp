@@ -38,7 +38,7 @@ size_t World::slotIndex(const i64vec3& key) const {
 }
 
 u32 World::slotValue(const Entry& e) const {
-    if (!e.ready) return 0;
+    if (!e.ready) return SLOT_MISSING; // not generated yet: drawn from the next coarser level
     if (!e.chunk) return e.uniform == AIR ? 0u : (SLOT_UNIFORM | e.uniform);
     return e.gpu == ChunkGpuSink::INVALID ? SLOT_MISSING : e.gpu + 1;
 }
@@ -101,8 +101,12 @@ void World::update(dvec3 camera) {
         const i64vec3 camChunk = floorDiv(camVoxel, static_cast<i64>(CHUNK_SIZE) << l);
         const i64vec3 desired = camChunk - i64vec3(settings_.grid / 2);
         const i64vec3 d = glm::abs(desired - level.targetMin);
-        if (!level.hasTarget || d.x >= settings_.hysteresis || d.y >= settings_.hysteresis || d.z >= settings_.hysteresis)
+        if (!level.hasTarget || d.x >= settings_.hysteresis || d.y >= settings_.hysteresis || d.z >= settings_.hysteresis) {
+            // The level moves to the new box at once; chunks that are not generated yet are SLOT_MISSING and the
+            // ray marcher shows the next coarser level there until they arrive (one by one, nearest first).
             setTarget(l, desired, camera);
+            commit(l);
+        }
     }
 
     std::vector<Completed> done;
@@ -127,13 +131,12 @@ void World::update(dvec3 camera) {
         if (c.level > 0) applyModifications(c.level, c.key, e);
         ensureGpu(c.level, c.key, e);
         if (inTarget) level.missing--;
+        if (inCommitted) {
+            level.slots[slotIndex(c.key)] = slotValue(e);
+            level.gridDirty = true;
+        }
     }
 
-    for (int l = 0; l < settings_.levels; ++l) {
-        Level& level = levels_[l];
-        if (level.hasTarget && level.missing <= 0 && (!level.hasCommitted || level.committedMin != level.targetMin))
-            commit(l);
-    }
     retryUploads();
     for (int l = 0; l < settings_.levels; ++l) {
         Level& level = levels_[l];
@@ -189,7 +192,7 @@ void World::commit(int l) {
     Level& level = levels_[l];
     level.committedMin = level.targetMin;
     level.hasCommitted = true;
-    std::fill(level.slots.begin(), level.slots.end(), 0u);
+    std::fill(level.slots.begin(), level.slots.end(), SLOT_MISSING);
     for (i64 z = 0; z < settings_.grid.z; ++z)
         for (i64 y = 0; y < settings_.grid.y; ++y)
             for (i64 x = 0; x < settings_.grid.x; ++x) {
@@ -223,6 +226,24 @@ World::Demand World::gpuDemand() const {
         }
     }
     return d;
+}
+
+size_t World::notShownInRegion(int l, dvec3 camera, double radiusXZ, double radiusY, double nearFraction) const {
+    const Level& level = levels_[l];
+    if (!level.hasCommitted) return 0;
+    const double cv = static_cast<double>(CHUNK_SIZE << l);
+    const double k = radiusXZ / radiusY, r = radiusXZ * nearFraction;
+    size_t n = 0;
+    for (i64 z = 0; z < settings_.grid.z; ++z)
+        for (i64 y = 0; y < settings_.grid.y; ++y)
+            for (i64 x = 0; x < settings_.grid.x; ++x) {
+                const i64vec3 key = level.committedMin + i64vec3(x, y, z);
+                const dvec3 d = (dvec3(key) + 0.5) * cv - camera;
+                if (glm::length(dvec3(d.x, d.y * k, d.z)) > r) continue;
+                auto it = level.chunks.find(key);
+                if (it == level.chunks.end() || slotValue(it->second) == SLOT_MISSING) n++;
+            }
+    return n;
 }
 
 World::LevelView World::levelView(int l) const {

@@ -64,6 +64,9 @@
 
 ### Technik
 - [x] Löcher beim Bewegen behoben: Rückfall auf gröbere Ebene, Upload-Wiederholung, Grid/Box-Synchronität (D15)
+- [x] Nachladen beim Gehen: Ebenen wechseln sofort, Chunks kommen einzeln nach (D20), Messwerkzeug `--stream-test`
+- [ ] Schatten/indirektes Licht wechseln an den springenden Boxgrenzen auf grobe Daten (evtl. sichtbar in 35–50 m)
+- [ ] Generator beschleunigen (Erstladen ~16 s mit 3 Threads)
 - [ ] Brick-Kompression (Palette 4/8 bit) – Bedarf mit Standardeinstellungen ≈ 1,2 GB
 - [ ] Tracy-Profiler einbinden, GPU-Zeiten pro Pass
 - [ ] Chunk-Kompression im Speicher (Palette/RLE) für größere Sichtweite
