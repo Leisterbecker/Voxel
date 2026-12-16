@@ -23,7 +23,8 @@ namespace vox {
 // Must match `Frame` in shaders/common.glsl (std140).
 struct LevelUniform {
     ivec4 gridMinRel; // xyz: min chunk relative to the render origin (this level's chunks), w: committed
-    ivec4 slotOffset; // xyz: toroidal slot of the box's min chunk (gridMin mod grid)
+    ivec4 slotOffset; // xyz: toroidal slot of the box's min chunk (gridMin mod grid), w: top of content (chunk y,
+                      //    relative to the render origin; only air at and above it)
 };
 struct FrameUniforms {
     vec4 camPos;     // xyz: camera relative to render origin (level-0 voxels), w: voxel size (m)

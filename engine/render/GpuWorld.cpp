@@ -2,6 +2,7 @@
 
 #include "core/Log.hpp"
 
+#include <algorithm>
 #include <cstring>
 #include <unordered_set>
 
@@ -139,8 +140,20 @@ void GpuWorld::freeChunk(u32 record) {
 
 void GpuWorld::uploadGrid(int level, const std::vector<u32>& slots, i64vec3 boxMin) {
     push(GRID, static_cast<VkDeviceSize>(level) * slots.size() * 4, slots.data(), slots.size() * 4);
+    // Highest box row with content (not generated / missing counts as content): above it a level holds only air,
+    // so upward rays can leave the level there (exact, see traceRay).
+    const ivec3 g = settings_.grid;
+    const int rowOfBoxMin = static_cast<int>(floorMod(boxMin.y, static_cast<i64>(g.y)));
+    int topRow = -1;
+    for (size_t i = 0; i < slots.size(); ++i) {
+        if (slots[i] == 0u) continue;
+        const int sy = static_cast<int>((i / static_cast<size_t>(g.x)) % static_cast<size_t>(g.y));
+        topRow = std::max(topRow, (sy - rowOfBoxMin + g.y) % g.y);
+        if (topRow == g.y - 1) break;
+    }
     pendingOps_.back().level = level;
     pendingOps_.back().boxMin = boxMin;
+    pendingOps_.back().topChunkY = boxMin.y + topRow + 1;
 }
 
 void GpuWorld::stageUploads(int frame) {
@@ -168,7 +181,7 @@ void GpuWorld::stageUploads(int frame) {
         std::memcpy(static_cast<u8*>(staging.mapped) + used, pendingData_.data() + op.srcOffset, op.size);
         groups.back().regions[op.target].push_back({used, op.dstOffset, op.size});
         used += op.size;
-        if (op.target == GRID) gridBoxes_[op.level] = {op.boxMin, true};
+        if (op.target == GRID) gridBoxes_[op.level] = {op.boxMin, true, op.topChunkY};
     }
 
     if (consumed == pendingOps_.size()) {

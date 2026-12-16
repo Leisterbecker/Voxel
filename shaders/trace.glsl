@@ -174,6 +174,9 @@ Hit traceRay(vec3 ro, vec3 rd, float tMin, float tMax, int startLevel, uint skip
         if (tb.x > t0) { t0 = tb.x; cross = axisIn; }
         float tRegion = lodRegionExit(ro, rd, L);
         float t1 = min(min(tb.y, tMax / s), tRegion / s);
+        // Above the level's highest content row there is only air: an upward ray cannot hit anything there, so
+        // marching stops at that height and the ray continues where it would have anyway (region or box exit).
+        if (safeDir.y > 0.0) t1 = min(t1, (float(U.levels[L].slotOffset.w * 32) - roL.y) * invDir.y);
         if (t0 < t1) {
             float tMissing;
             int missingAxis;

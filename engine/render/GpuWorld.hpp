@@ -47,6 +47,7 @@ public:
     struct GridBox {
         i64vec3 min{0};
         bool valid = false;
+        i64 topChunkY = 0; // one above the highest chunk row holding anything but air (level chunk coords)
     };
     // Box of the grid that the GPU sees once this frame's staged copies ran.
     GridBox gridBox(int level) const { return gridBoxes_[level]; }
@@ -77,6 +78,7 @@ private:
         size_t size;
         int level = -1; // GRID only
         i64vec3 boxMin{0};
+        i64 topChunkY = 0;
     };
     // Copies whose destinations do not overlap; groups are separated by barriers.
     struct CopyGroup {
