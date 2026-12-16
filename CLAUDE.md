@@ -158,7 +158,7 @@ Konsolenbefehle beim Start: `--exec "set time.hour 18; tp Steinbrunn; set worldg
 **Vorher-Nachher bei Änderungen am Aussehen oder an der Generierung:** vor der Änderung
 `xvfb-run -a ./build/voxelgame --settings scenes/headless.json --scene scenes/overview.json --out /tmp/vorher`, danach mit
 `--out /tmp/nachher`, dann `./build/voxelgame --compare /tmp/vorher /tmp/nachher --out /tmp/vergleich` und die
-`*_vergleich.bmp` ansehen (mit lavapipe ca. 2 Minuten je Lauf; zwei Läufe ohne Änderung sind bitgleich). Neue interessante Orte als Bookmark in
+`*_vergleich.bmp` ansehen (mit lavapipe ca. 6 Minuten je Lauf; zwei Läufe ohne Änderung sind nahezu gleich, < 1 % Pixel Restrauschen der temporalen Beleuchtung). Neue interessante Orte als Bookmark in
 `scenes/bookmarks.json` aufnehmen (`bm add`), damit beide Seiten dieselben Stellen prüfen.
 Benchmarks unter lavapipe sind nur relativ zueinander aussagekräftig; echte Zahlen liefert die RTX des Nutzers.
 **Performance untersuchen:** `--exec "waitload; profile 300"` (Text) oder `profile trace 4 t.json` und die
