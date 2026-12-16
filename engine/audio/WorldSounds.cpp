@@ -53,25 +53,39 @@ void WaterFlowSounds::update(const CauseContext& ctx, AudioSystem& audio) {
     const WorldGenerator* gen = ctx.generator;
     const float vs = ctx.voxelSize, radius = radius_ / vs, cell = cellSize_ / vs, minFlow = minFlow_;
     auto job = [scan, gen, vs, radius, cell, minFlow] {
-        const float sea = gen->seaLevelVoxels();
         const int n = static_cast<int>(std::ceil(radius / cell));
+        const int side = 2 * n + 1;
         const double cx = std::floor(scan->center.x / cell) * cell, cz = std::floor(scan->center.z / cell) * cell;
+        // Pass 1: water surface of river cells (lakes and the sea are still water: no flow sound without wind).
+        std::vector<float> level(static_cast<size_t>(side) * side, -1e30f), depth(level.size(), 0.0f), river(level.size(), 0.0f);
         for (int j = -n; j <= n; ++j)
             for (int i = -n; i <= n; ++i) {
                 if (i * i + j * j > n * n) continue;
-                const double x = cx + i * cell, z = cz + j * cell;
-                const WorldGenerator::ClimateInfo c = gen->climateAt(x, z);
-                const float depth = (sea - c.height) * vs;
-                if (depth < 0.05f || c.river < minFlow) continue; // dry, or still water (lake, sea)
-                // The water surface is flat (sea level), so the flow is estimated from the channel: strongest in the
-                // middle of the channel and where the valley around it is steep (mountain streams).
-                const float bankRise = std::max(0.0f, (gen->climateAt(x + 12.0 / vs, z).height +
-                                                      gen->climateAt(x - 12.0 / vs, z).height +
-                                                      gen->climateAt(x, z + 12.0 / vs).height +
-                                                      gen->climateAt(x, z - 12.0 / vs).height) * 0.25f - sea) * vs;
-                const float steep = std::clamp(bankRise / 6.0f, 0.0f, 1.0f);
-                const float flow = std::clamp(c.river, 0.0f, 1.0f) * (0.45f + 0.55f * steep);
-                scan->cells.push_back({static_cast<float>(x), static_cast<float>(z), flow, depth});
+                const WorldGenerator::ClimateInfo c = gen->climateAt(cx + i * cell, cz + j * cell);
+                const float d = (c.water - c.height) * vs;
+                if (c.waterKind != 1 || d < 0.05f) continue;
+                const size_t k = static_cast<size_t>(j + n) * side + (i + n);
+                level[k] = c.water;
+                depth[k] = d;
+                river[k] = c.river;
+            }
+        // Pass 2: flow from the slope of the water surface (the river drops downstream; cascades are steep steps).
+        for (int j = -n; j <= n; ++j)
+            for (int i = -n; i <= n; ++i) {
+                const size_t k = static_cast<size_t>(j + n) * side + (i + n);
+                if (level[k] < -1e29f || river[k] < minFlow) continue;
+                float slope = 0.0f;
+                const int di[4] = {1, -1, 0, 0}, dj[4] = {0, 0, 1, -1};
+                for (int q = 0; q < 4; ++q) {
+                    const int ii = i + di[q], jj = j + dj[q];
+                    if (ii < -n || ii > n || jj < -n || jj > n) continue;
+                    const float l2 = level[static_cast<size_t>(jj + n) * side + (ii + n)];
+                    if (l2 > -1e29f) slope = std::max(slope, std::abs(level[k] - l2) / cell);
+                }
+                const float turbulence = std::clamp(slope / 0.03f, 0.0f, 1.0f) + (slope > 0.15f ? 0.5f : 0.0f);
+                const float flow = std::clamp(river[k], 0.0f, 1.0f) * (0.35f + 0.65f * turbulence);
+                scan->cells.push_back({static_cast<float>(cx + i * cell), static_cast<float>(cz + j * cell), flow, depth[k],
+                                       level[k], slope});
             }
         scan->done.store(true, std::memory_order_release);
     };
@@ -81,16 +95,20 @@ void WaterFlowSounds::update(const CauseContext& ctx, AudioSystem& audio) {
 
 void WaterFlowSounds::apply(const CauseContext& ctx, AudioSystem& audio, const Scan& scan) {
     lastCells_ = static_cast<int>(scan.cells.size());
+    maxSlope_ = 0.0f;
+    for (const Cell& c : scan.cells) maxSlope_ = std::max(maxSlope_, c.slope);
     const float vs = ctx.voxelSize, bin = binSize_ / vs;
     struct Bin {
         double x = 0, z = 0, w = 0;
-        float flow = 0, depth = 0;
+        float flow = 0, depth = 0, level = -1e30f, slope = 0;
         int n = 0;
     };
     std::unordered_map<u64, Bin> bins;
     for (const Cell& c : scan.cells) {
         const i64 bx = static_cast<i64>(std::floor(c.x / bin)), bz = static_cast<i64>(std::floor(c.z / bin));
         Bin& b = bins[hash2(bx, bz, 0x3A7E2)];
+        b.level = std::max(b.level, c.level);
+        b.slope = std::max(b.slope, c.slope);
         b.x += c.x * c.flow;
         b.z += c.z * c.flow;
         b.w += c.flow;
@@ -106,10 +124,9 @@ void WaterFlowSounds::apply(const CauseContext& ctx, AudioSystem& audio, const S
     };
     std::vector<Candidate> cands;
     const float cellsPerBin = (binSize_ / cellSize_) * (binSize_ / cellSize_);
-    const float sea = ctx.generator->seaLevelVoxels();
     for (auto& [key, b] : bins) {
         if (b.w <= 0.0) continue;
-        dvec3 p(b.x / b.w, std::floor(sea) - 0.5, b.z / b.w);
+        dvec3 p(b.x / b.w, std::floor(b.level) - 0.5, b.z / b.w);
         // Only where the water really is there (edits can drain it); unloaded chunks trust the generator.
         bool loaded = false;
         const MaterialId m = ctx.world->voxel(floorToVoxel(p), &loaded);
@@ -117,7 +134,9 @@ void WaterFlowSounds::apply(const CauseContext& ctx, AudioSystem& audio, const S
         p.y += 0.6; // sound sits on the surface
         const float gain = std::clamp(b.flow / (cellsPerBin * 0.6f), 0.15f, 1.0f);
         const double dist = glm::length(p - ctx.listener) * vs;
-        cands.push_back({key, p, gain, static_cast<float>(gain / (1.0 + dist * dist / 100.0)), b.depth / b.n > deepWater_});
+        // Deep, calm water rushes; shallow or steep water (rapids, cascades) babbles and splashes.
+        const bool deep = b.depth / b.n > deepWater_ && b.slope < 0.05f;
+        cands.push_back({key, p, gain, static_cast<float>(gain / (1.0 + dist * dist / 100.0)), deep});
     }
     std::sort(cands.begin(), cands.end(), [](const Candidate& a, const Candidate& b) { return a.score > b.score; });
     if (static_cast<int>(cands.size()) > maxSources_) cands.resize(maxSources_);
@@ -145,7 +164,7 @@ void WaterFlowSounds::apply(const CauseContext& ctx, AudioSystem& audio, const S
 }
 
 std::string WaterFlowSounds::status() const {
-    return std::format("{} Quellen, {} fliessende Zellen", emitters_.size(), lastCells_);
+    return std::format("{} Quellen, {} fliessende Zellen (max. Gefaelle {:.3f})", emitters_.size(), lastCells_, maxSlope_);
 }
 
 // ---------------------------------------------------------------------------------------------------------------

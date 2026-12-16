@@ -121,3 +121,17 @@
 - [ ] Tracy-GPU-Zonen (TracyVkZone) für die Vulkan-Durchgänge
 - [ ] Chunk-Kompression im Speicher (Palette/RLE) für größere Sichtweite
 - [ ] Streaming-Priorität nach Blickrichtung
+
+### Sound (Sitzung Sound, siehe `docs/SOUND.md`)
+- [x] Audio-Grundlage: miniaudio, Busse, Stimmenpool mit Virtualisierung, Lautstärken in `settings.json`, Offline-Mix (D-S1)
+- [x] Schnittstellen für Verursacher: `SoundEmitter` (ECS), `SoundCauseProvider`, `EnvironmentProvider` (D-S2)
+- [x] Spielergeräusche: Schritte je Untergrund und Gangart, Rascheln, Sprung, Landung, Waten, Schwimmen, Platschen,
+      Abbauen/Bauen (D-S3)
+- [x] Umgebungsakustik aus Voxelstrahlen: Hall/Raumklasse, Verdeckung, Unterwasser (D-S1)
+- [x] Fließendes Wasser (Hydrologie, Gefälle), Höhlentropfen (Untergrundbiom, Nässe)
+- [x] Test ohne Audiogerät `--audio-test`, prozedurale Platzhalter `--synth-sounds` (D-S4)
+- [ ] Echte Aufnahmen (CC0) statt Platzhalter
+- [ ] Wind, Wellen, Regen, Donner, Wetterdämpfung – sobald das Wettersystem gemergt ist
+- [ ] Tiere (Vögel, Eule, Grillen, Frösche) – sobald es Fauna gibt
+- [ ] Beugung über Wegsuche (Portale/Öffnungen) statt fester Obergrenze der Verdeckung
+- [ ] HRTF (Kopfhörer), Doppler für schnelle Quellen

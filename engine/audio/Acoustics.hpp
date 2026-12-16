@@ -18,7 +18,7 @@ class SoundBank;
 
 struct AcousticsSettings {
     int probeRays = 48;        // directions per full probe
-    int raysPerUpdate = 12;    // spread over updates
+    int raysPerUpdate = 8;     // spread over updates
     float probeRange = 60.0f;  // meters
     float smoothing = 0.35f;   // seconds, time constant of the parameter smoothing
     float maxOcclusionDb = 30.0f; // cap: sound bends around obstacles (crude diffraction)

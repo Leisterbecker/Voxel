@@ -239,8 +239,8 @@ void Acoustics::probe(const World& world, dvec3 listener, float dt) {
     t.reverbWet = std::clamp(0.05f + 0.75f * std::pow(t.enclosure, 1.5f) * (1.0f - 0.5f * t.skyOpen), 0.0f, 0.8f);
     t.reverbSize = std::clamp(t.meanDistance / 25.0f, 0.05f, 1.0f);
     t.damping = std::clamp(0.15f + t.absorption * 0.7f + foliageShare * 0.2f, 0.0f, 0.9f);
-    if (t.skyOpen < 0.15f && t.enclosure > 0.85f) t.label = t.meanDistance < 4.0f ? "Innenraum/Gang" : "Hoehle/Halle";
-    else if (foliageShare > 0.4f && t.enclosure > 0.25f) t.label = "Wald";
+    if (foliageShare > 0.35f && t.enclosure > 0.25f) t.label = t.skyOpen < 0.3f ? "dichter Wald" : "Wald";
+    else if (t.skyOpen < 0.15f && t.enclosure > 0.85f) t.label = t.meanDistance < 4.0f ? "Innenraum/Gang" : "Hoehle/Halle";
     else if (t.enclosure > 0.45f && t.skyOpen > 0.4f) t.label = "Schlucht";
     else if (t.enclosure > 0.45f) t.label = "ueberdacht";
     else t.label = "offen";
