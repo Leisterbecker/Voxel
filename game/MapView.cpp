@@ -371,6 +371,22 @@ void MapView::drawOverlays(ImDrawList* dl, ImVec2 p0, ImVec2 p1, dvec2 center, d
         }
     }
 
+    // Bookmarks: cyan pins.
+    if (showPois_ && frame.bookmarks) {
+        const float vs = gen_->voxelSize();
+        for (const Bookmark& b : *frame.bookmarks) {
+            const ImVec2 s = toScreen(b.camera.pos.x / vs, b.camera.pos.z / vs);
+            if (s.x < p0.x - 50 || s.y < p0.y - 20 || s.x > p1.x + 50 || s.y > p1.y + 20) continue;
+            dl->AddCircleFilled(s, 4.5f, IM_COL32(60, 220, 255, 255));
+            dl->AddCircle(s, 4.5f, IM_COL32(0, 0, 0, 255), 0, 1.5f);
+            if (labels) {
+                const ImVec2 tp(s.x + 7, s.y - 7);
+                dl->AddText(ImVec2(tp.x + 1, tp.y + 1), IM_COL32(0, 0, 0, 200), b.name.c_str());
+                dl->AddText(tp, IM_COL32(150, 235, 255, 255), b.name.c_str());
+            }
+        }
+    }
+
     // Player arrow (screen down = +z).
     const ImVec2 s = toScreen(frame.player.x, frame.player.z);
     vec2 dir(frame.forward.x, frame.forward.z);
@@ -404,7 +420,8 @@ void MapView::drawMinimap(const Frame& frame) {
     dl->AddText(ImVec2(p1.x - ts.x - 3, p1.y + 4), IM_COL32(255, 255, 255, 230), caption.c_str());
 }
 
-void MapView::drawPanel(const Frame& frame) {
+std::optional<MapView::Action> MapView::drawPanel(const Frame& frame) {
+    std::optional<Action> action;
     const float vs = gen_->voxelSize();
     ImGui::TextUnformatted("Karte  (M / Esc schliesst)");
     ImGui::Separator();
@@ -452,9 +469,18 @@ void MapView::drawPanel(const Frame& frame) {
         ImGui::SameLine();
         ImGui::TextUnformatted(e.label.c_str());
     }
+    if (frame.bookmarks && !frame.bookmarks->empty()) {
+        ImGui::Separator();
+        ImGui::TextUnformatted("Bookmarks (bm add <name>)");
+        for (const Bookmark& b : *frame.bookmarks) {
+            if (ImGui::SmallButton(b.name.c_str())) action = Action{b.camera.pos / static_cast<double>(vs), 0.0, b};
+            if (!b.note.empty() && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", b.note.c_str());
+        }
+    }
     ImGui::Separator();
     ImGui::TextWrapped("Ziehen: verschieben | Mausrad: zoomen | Klick: teleportieren "
                        "(Hoehlen-Ebene: in die Hoehle, sonst auf die Oberflaeche) | 1-6: Ebene");
+    return action;
 }
 
 std::optional<MapView::Action> MapView::drawFullscreen(const Frame& frame) {
@@ -538,7 +564,7 @@ std::optional<MapView::Action> MapView::drawFullscreen(const Frame& frame) {
 
     ImGui::SameLine();
     ImGui::BeginChild("##mappanel", ImVec2(panelW, 0));
-    drawPanel(frame);
+    if (auto a = drawPanel(frame)) action = a;
     ImGui::EndChild();
     ImGui::End();
     return action;

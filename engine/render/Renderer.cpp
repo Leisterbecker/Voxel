@@ -492,6 +492,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
             const auto ms = [&](int a, int b) { return static_cast<double>(ts[b] - ts[a]) * timestampPeriod_ * 1e-6; };
             gpuMs_ = gpuMs_ * 0.9 + 0.1 * ms(0, PASS_COUNT);
             for (int i = 0; i < PASS_COUNT; ++i) passMs_[i] = passMs_[i] * 0.9 + 0.1 * ms(i, i + 1);
+            gpuLastMs_ = ms(0, PASS_COUNT);
         }
     }
     if (screenshotCopied_ && screenshotFrame_ == current_) {

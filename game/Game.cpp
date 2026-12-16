@@ -86,6 +86,14 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
         } else if (a == "--show-map") o.showMap = true;
         else if (a == "--ui") o.screenshotUi = true;
         else if (a == "--exec") o.exec.push_back(next());
+        else if (a == "--script") o.script = next();
+        else if (a == "--scene") o.scene = next();
+        else if (a == "--out") o.out = next();
+        else if (a == "--bookmark") o.bookmark = next();
+        else if (a == "--compare") {
+            o.compare.push_back(next());
+            o.compare.push_back(next());
+        }
         else if (a == "--find-caves") o.findCaves = true;
         else if (a == "--catalog") o.catalog = next();
         else if (a == "--catalog-filter") o.catalogFilter = next();
@@ -121,7 +129,8 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
                         "          [--settings override.json] [--show-map] [--catalog dir [--catalog-filter id,id]]\n"
                         "          [--map file.bmp [--map-radius m] [--map-size px] [--find-caves] [--map-verify]]\n"
                         "          [--map-layer biomes|height|temperature|humidity|underground|caves]\n"
-                        "          [--map-depth m | --map-y m] [--exec \"befehl; befehl\"]\n");
+                        "          [--map-depth m | --map-y m] [--exec \"befehl; befehl\"] [--script datei]\n"
+                        "          [--scene szene.json [--out ordner]] [--bookmark name] [--compare a b [--out ordner]]\n");
             std::exit(0);
         }
     }
@@ -130,6 +139,8 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
 
 Game::Game(const LaunchOptions& options) : options_(options) {
     console_ = std::make_unique<Console>(); // first, so it shows the startup log
+    prepareScene();                         // scene settings, patches and window size go into the first load
+    scripted_ = scripted_ || !options_.script.empty();
     LoadedAssets assets = loadAssets();
     assetJson_ = std::move(assets.json);
     voxelSize_ = assets.voxelSize;
@@ -176,8 +187,8 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     log::info("Job system: {} worker threads", jobs_->threadCount());
 
     const auto& win = settings.at("window");
-    window_ = std::make_unique<Window>("Voxel", options.width ? options.width : win.value("width", 1600),
-                                       options.height ? options.height : win.value("height", 900), options.hidden);
+    window_ = std::make_unique<Window>("Voxel", options_.width ? options_.width : win.value("width", 1600),
+                                       options_.height ? options_.height : win.value("height", 900), options.hidden);
     vk_.init(window_->handle(), renderSettings.validation);
     initGpuWorld(settings);
 
@@ -209,6 +220,12 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     }
     pc.flying = options.fly;
     body.position = tr.position;
+    if (!options.bookmark.empty()) {
+        const Bookmark* b = dev_->findBookmark(options.bookmark);
+        if (!b) throw std::runtime_error("Unbekannter Bookmark: " + options.bookmark);
+        setCamera(b->camera);
+        if (b->hour && !options.hour) hour_ = *b->hour;
+    }
     if (options.showMap) map_->setFullscreen(true, tr.position);
     log::info("Spawn at ({:.1f}, {:.1f}, {:.1f}) m", tr.position.x * voxelSize_, tr.position.y * voxelSize_,
               tr.position.z * voxelSize_);
@@ -217,6 +234,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     if (!options.settingsOverride.empty()) extra.push_back(std::filesystem::absolute(options.settingsOverride));
     watcher_ = std::make_unique<AssetWatcher>(paths::assetRoot(), std::move(extra));
     registerCommands();
+    registerToolCommands();
 }
 
 Game::~Game() {
@@ -256,7 +274,7 @@ void Game::setConsoleOpen(bool open) {
 
 // Overlays that need the mouse (map, console) release it; closing the last one captures it again.
 void Game::updateMouseCapture() {
-    if (!options_.screenshot.empty() || options_.hidden) return;
+    if (!options_.screenshot.empty() || options_.hidden || scripted_) return;
     window_->setMouseCaptured(!map_->fullscreen() && !console_->isOpen());
 }
 
@@ -438,8 +456,15 @@ void Game::drawUi(double fps, const dvec3& eye) {
     ImGuiIO& io = ImGui::GetIO();
 
     // Map (minimap, or the full-screen map that replaces the rest of the UI).
-    const MapView::Frame mapFrame{tr.position, players_->forward(tr), &pois_};
-    if (auto a = map_->draw(mapFrame, showUi_)) teleport(a->target, a->lift);
+    const MapView::Frame mapFrame{tr.position, players_->forward(tr), &pois_, &dev_->bookmarks()};
+    if (auto a = map_->draw(mapFrame, showUi_)) {
+        if (a->bookmark) {
+            setCamera(a->bookmark->camera);
+            if (a->bookmark->hour) hour_ = *a->bookmark->hour;
+        } else {
+            teleport(a->target, a->lift);
+        }
+    }
     if (map_->fullscreen()) return;
 
     // Crosshair.
@@ -566,16 +591,21 @@ int Game::run() {
     double fps = 0;
     Input input;
     bool screenshotRequested = false;
-    int settleFrames = 0;
     int movedFrames = -1; // automated --move: frames moved so far, -1 = not started
     const bool automated = !options_.screenshot.empty();
-    if (!automated && !options_.hidden) window_->setMouseCaptured(true);
+    if (!automated && !options_.hidden && !scripted_) window_->setMouseCaptured(true);
     for (const std::string& line : options_.exec) console_->execute(line); // --exec
     options_.exec.clear();
+    if (!options_.script.empty()) console_->execute("exec " + options_.script.generic_string());
+    if (!scene_.is_null())
+        for (const std::string& line : compileScene()) console_->execute(line);
+    if (automated || scripted_) animTime_ = 0.0f; // identical images in repeated runs
+    const double scriptTimeout = scene_.is_object() ? scene_.value("timeout", 3600.0) : 3600.0;
 
     for (;;) {
         const auto now = clock::now();
         const float dt = std::chrono::duration<float>(now - last).count();
+        lastFrameMs_ = dt * 1000.0;
         last = now;
         const double time = std::chrono::duration<double>(now - start).count();
         fpsAccum += dt;
@@ -617,7 +647,12 @@ int Game::run() {
             log::info("Geaendert: {} -> neu laden", list);
             reloadAssets(false);
         }
+        console_->update(); // queued and waiting script commands
         if (quit_) break;
+        if (scripted_ && time > scriptTimeout) {
+            log::error("Skript/Szene nach {:.0f} s abgebrochen (Zeitlimit)", scriptTimeout);
+            return 1;
+        }
 
         auto& tr = registry_.get<Transform>(player_);
         auto& body = registry_.get<CharacterBody>(player_);
@@ -642,6 +677,7 @@ int Game::run() {
             body.velocity = dvec3(0);
             pc.flying = true;
         }
+        updatePlayback(dt);
         const dvec3 eye = players_->eyePosition(tr, body);
         const vec3 fwd = players_->forward(tr);
         updateFogBase(eye, dt);
@@ -657,21 +693,18 @@ int Game::run() {
         ImGui_ImplVulkan_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
-        if (!automated || options_.screenshotUi || options_.showMap) {
+        if (!automated || options_.screenshotUi || options_.showMap || scripted_) {
             drawUi(fps, eye);
             console_->draw(); // last: on top of all other windows
         }
         ImGui::Render();
-        renderer_.render([&] { return buildUniforms(eye, fwd, static_cast<float>(time)); });
+        renderer_.render([&] { return buildUniforms(eye, fwd, animTime_ >= 0.0f ? animTime_ : static_cast<float>(time)); });
 
+        updateSettled();
         if (automated) {
-            const World::Stats st = world_->stats();
-            const bool done = st.committedLevels == world_->settings().levels && st.pendingJobs == 0 &&
-                              gpuWorld_.stats().pendingBytes == 0 && map_->missingTiles() == 0;
-            settleFrames = done ? settleFrames + 1 : 0;
             // Wait for the world, then let the temporal accumulation converge before capturing. With --move,
             // fly for the given number of frames first and capture right away (streaming artifacts stay visible).
-            bool capture = settleFrames > 3 + accumulateFrames_;
+            bool capture = settleFrames_ > 3 + accumulateFrames_; // updateSettled() above
             if (options_.move) {
                 if (movedFrames < 0 && capture) movedFrames = 0;
                 capture = movedFrames >= 0 && ++movedFrames > options_.moveFrames;
@@ -718,7 +751,7 @@ int Game::run() {
             }
         }
     }
-    return 0;
+    return console_->timeouts() > 0 ? 1 : 0;
 }
 
 } // namespace game

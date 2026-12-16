@@ -87,6 +87,8 @@ public:
         size_t modifiedChunks = 0;
         size_t waitingForGpu = 0; // chunks without GPU memory (drawn from a coarser level until a retry succeeds)
         int committedLevels = 0;
+        int syncedLevels = 0;       // committed box == target box (nothing left to load for the current camera)
+        u64 chunksGenerated = 0;    // total since the world was created
     };
     Stats stats() const;
     // GPU memory the committed boxes need: chunk records (non-uniform chunks) and dense bricks, per level.
@@ -153,6 +155,7 @@ private:
     std::mutex completedMutex_;
     std::vector<Completed> completed_;
     size_t gpuChunks_ = 0;
+    u64 chunksGenerated_ = 0;
     std::shared_ptr<std::atomic<int>> inFlight_ = std::make_shared<std::atomic<int>>(0);
 };
 

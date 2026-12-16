@@ -1,6 +1,7 @@
 #pragma once
 #include "AssetWatcher.hpp"
 #include "Console.hpp"
+#include "DevData.hpp"
 #include "MapView.hpp"
 #include "Player.hpp"
 #include "core/JobSystem.hpp"
@@ -59,6 +60,11 @@ struct LaunchOptions {
     bool mapVerify = false;              // with --map: compare the cave section with generated chunks
     std::filesystem::path settingsOverride; // JSON merge-patch applied on top of assets/settings.json
     std::vector<std::string> exec;          // console commands to run at start (--exec, repeatable)
+    std::filesystem::path script;           // --script: console script to run at start
+    std::filesystem::path scene;            // --scene: screenshot series / benchmarks from a JSON scene
+    std::filesystem::path out;              // --out: output directory of a scene
+    std::string bookmark;                   // --bookmark: start at a bookmark
+    std::vector<std::filesystem::path> compare; // --compare a b: image/benchmark comparison, no GPU
     static LaunchOptions parse(int argc, char** argv);
 };
 
@@ -111,6 +117,15 @@ private:
     // --- Console commands and variables (GameCommands.cpp) ---
     void registerCommands();
 
+    // --- Tools for reproducible runs: bookmarks, camera paths, benchmarks, scenes (GameTools.cpp) ---
+    void registerToolCommands();
+    CameraKey camera() const;
+    void setCamera(const CameraKey& k);
+    void updateSettled();   // after rendering: counts frames in which nothing is left to load
+    void updatePlayback(float dt);
+    void prepareScene();    // before loading assets: scene settings, patches, window size
+    std::vector<std::string> compileScene() const;
+
     LaunchOptions options_;
     float voxelSize_ = 0.1f;
     float fovDeg_ = 75.0f;
@@ -157,7 +172,27 @@ private:
     std::unique_ptr<AssetWatcher> watcher_;
     bool autoReload_ = true;
     float timeSpeed_ = 1.0f; // in-game hours per real minute while time runs
+    float animTime_ = -1.0f; // shader animation time (clouds); < 0: real time. Fixed in automated runs
     bool quit_ = false;
+
+    std::unique_ptr<DevStore> dev_;
+    nlohmann::json scene_;          // loaded --scene file
+    nlohmann::json sceneSettings_;  // scene "settings": merge patch over settings.json
+    std::filesystem::path sceneOut_;
+    bool scripted_ = false;         // --script / --scene: no mouse capture, quit at the end
+    int settleFrames_ = 0;
+    double lastFrameMs_ = 0;
+    struct Playback {
+        std::string name;
+        CameraPath path;
+        double seconds = 10;
+        double elapsed = 0;
+        bool loading = true;
+        std::filesystem::path benchOut; // empty: no benchmark
+        BenchRecorder bench;
+        u64 chunksAtStart = 0;
+    };
+    std::optional<Playback> playback_;
 
     entt::registry registry_;
     entt::entity player_ = entt::null;

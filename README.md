@@ -155,6 +155,9 @@ Der Tooltip zeigt Höhe, Biom, Klima, Chunk und am Schnitt Fels/Höhle samt Unte
 | `time [h]`, `seed [zahl]` | Uhrzeit; Seed anzeigen bzw. setzen (neue Welt) |
 | `give <material> [platz]`, `materials` | Baumaterial auf Platz 1–9 legen; Materialien auflisten |
 | `reload`, `regen` | Assets neu laden; Welt neu generieren |
+| `bm …`, `path …`, `cam`, `look` | Bookmarks, Kamerapfade, Kamera exakt setzen (siehe *Reproduzierbare Läufe*) |
+| `wait <s>`, `waitframes <n>`, `waitload`, `stop` | Skripte: warten bzw. Warteschlange leeren |
+| `stats` | Welt-, Job- und GPU-Speicherstatistik |
 | `fly`, `noclip`, `map [ebene]`, `screenshot [datei] [ui]`, `exec <datei>`, `quit` | |
 
 **Hot-Reload:** Änderungen an `assets/*.json` und `.vox`-Modellen werden automatisch übernommen
@@ -173,7 +176,8 @@ voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--weather name] [--volume
           [--settings override.json] [--show-map]
           [--map karte.bmp [--map-radius m] [--map-size px] [--find-caves] [--map-verify]]
           [--map-layer biomes|height|temperature|humidity|underground|caves] [--map-depth m | --map-y m]
-          [--exec "befehl; befehl"]
+          [--exec "befehl; befehl"] [--script datei] [--bookmark name]
+          [--scene szene.json [--out ordner]] [--compare a b [--out ordner]]
 ```
 
 * `--map` rendert eine Draufsicht der Welt ohne GPU und beendet sich (derselbe Kachel-Renderer wie die Ingame-Karte:
@@ -196,9 +200,49 @@ voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--weather name] [--volume
 * `--features-off` schaltet Lichtanteile ab (Profiling); die GPU-Zeit je Pass steht im Log und im F1-Fenster.
 * `--stream-test` (ohne GPU): bewegt die Kamera in Echtzeit mit `--move` (Standard Gehtempo) über den Boden und
   meldet je LOD-Ebene Umschaltungen, Lücken im Sichtbereich und den GPU-Speicherbedarf.
+* `--scene` erzeugt eine Screenshot-Serie und Benchmarks aus einer Szenendatei und beendet sich
+  (siehe *Reproduzierbare Läufe*). `--script` führt eine Befehlsdatei aus, `--bookmark` startet an einem Bookmark.
+* `--compare a b` vergleicht zwei Screenshots, zwei Ordner oder zwei Benchmark-JSONs (ohne GPU).
 * `--exec` führt Konsolenbefehle beim Start aus (mehrfach möglich), z. B.
   `--exec "set time.hour 19; tp Steinbrunn; set worldgen.terrain.hillAmplitude 20" --screenshot test.bmp`.
 * `--settings` legt eine JSON-Datei als Merge-Patch über `assets/settings.json`.
+
+## Reproduzierbare Läufe (Bookmarks, Kamerapfade, Szenen, Benchmarks)
+
+Gemeinsame Orte und Pfade liegen im Repo, damit Entwickler und Claude dieselben Stellen ansehen:
+
+* `scenes/bookmarks.json` – Bookmarks: `bm add <name> [notiz]` speichert Position, Blick und Uhrzeit,
+  `bm <name>` springt hin, auf der Karte erscheinen sie als blaue Punkte (Liste im Kartenpanel).
+* `scenes/paths.json` – Kamerapfade: an mehreren Stellen `path key <name>`, dann `path save`.
+  `path play <name> <sekunden>` fliegt ihn ab (wartet vorher, bis der Start geladen ist),
+  mit `bench <datei.json>` als Benchmark (Frame- und GPU-Zeiten mit Perzentilen, erzeugte Chunks, Speicher).
+  `path shots <name> <anzahl> <praefix>` erzeugt eine Bildserie entlang des Pfads.
+* Skripte: Konsolenbefehle warten mit `wait <s>`, `waitframes <n>` und `waitload` (Welt, Uploads und
+  Kartenkacheln fertig); `screenshot` wartet auf das Bild. `exec datei` bzw. `--script datei` führt sie aus.
+* Szenen (`scenes/overview.json` als Vorlage): Liste von Aufnahmen (`bookmark` oder `pos`/`look`,
+  `hour`, `debugView`, `fov`, `ui`, `commands`, Pfad-Bildserien mit `path`/`frames`), Benchmarks entlang
+  von Pfaden sowie optional `settings` (Merge-Patch auf settings.json), `patches` (wie `set datei.pfad`),
+  `size` und `timeout`. Ergebnis: ein Ordner mit BMPs und Benchmark-JSONs.
+
+Vorher-Nachher-Vergleich:
+
+```bash
+voxelgame --scene scenes/overview.json --out vorher
+```
+
+```bash
+voxelgame --scene scenes/overview.json --out nachher
+```
+
+```bash
+voxelgame --compare vorher nachher --out vergleich
+```
+
+`vergleich/` enthält je Bild eine Gegenüberstellung *vorher | nachher | Differenz* und `compare.json`;
+Benchmarks werden mit Abweichung in Prozent ausgegeben. In Szenen ist die Wolkenanimation fest, zwei Läufe
+mit gleichem Stand sind daher bitgleich (ohne GPU: zusätzlich `--settings scenes/headless.json`).
+Für Generator-Experimente reicht ein Lauf mit
+`--exec "set worldgen.caves.cheeseThreshold 0.45"` bzw. `patches` in der Szene.
 
 ## Anpassen
 

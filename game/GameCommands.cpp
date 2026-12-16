@@ -162,7 +162,11 @@ void Game::registerCommands() {
         const auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
         const std::string file = a.size() > 1 && a[1] != "ui" ? a[1] : "screenshot_" + std::to_string(stamp) + ".bmp";
         const bool ui = std::find(a.begin() + 1, a.end(), "ui") != a.end();
+        std::error_code ec;
+        if (std::filesystem::path(file).has_parent_path())
+            std::filesystem::create_directories(std::filesystem::path(file).parent_path(), ec);
         renderer_.requestScreenshot(file, ui);
+        console_->waitFor([this] { return !renderer_.screenshotPending(); }, "screenshot", 60.0);
     });
     c.addCommand(
         "map", "map [ebene]", "Karte oeffnen/schliessen, optional mit Ebene",
@@ -182,6 +186,19 @@ void Game::registerCommands() {
             return v;
         });
     c.addCommand("quit", "quit", "Spiel beenden", [this](const Args&) { quit_ = true; });
+    c.addCommand("stats", "stats", "Welt- und GPU-Statistik", [this](const Args&) {
+        const World::Stats st = world_->stats();
+        const auto gs = gpuWorld_.stats();
+        std::string per;
+        for (int l = 0; l < world_->settings().levels; ++l) per += std::to_string(st.chunks[l]) + " ";
+        log::info("Ebenen fertig {}/{} (auf Ziel {}), Jobs {}, Chunks je Ebene {}, GPU-Chunks {}, erzeugt {}", st.committedLevels,
+                  world_->settings().levels, st.syncedLevels, st.pendingJobs, per, st.gpuChunks, st.chunksGenerated);
+        log::info("Bricks {}/{} ({:.0f}%), Records {}/{}, Upload offen {:.1f} MB, ohne GPU-Speicher {}{}", gs.bricksUsed,
+                  gs.bricksCapacity, 100.0 * gs.bricksUsed / std::max(1u, gs.bricksCapacity), gs.recordsUsed,
+                  gs.recordsCapacity, gs.pendingBytes / 1048576.0, st.waitingForGpu, gs.outOfMemory ? ", GPU-SPEICHER VOLL" : "");
+        log::info("{:.0f} FPS, GPU {:.2f} ms, Aufloesung {}x{}, Bearbeitete Chunks {}", 1000.0 / std::max(1e-3, lastFrameMs_),
+                  renderer_.gpuFrameMs(), renderer_.renderExtent().width, renderer_.renderExtent().height, st.modifiedChunks);
+    });
 
     // --- Variables ---
     c.bindFloat("time.hour", "Uhrzeit", hour_, 0.0f, 24.0f);
@@ -214,6 +231,7 @@ void Game::registerCommands() {
     feature("render.skyOcclusion", "Himmelsverdeckung", FEATURE_SKY_OCCLUSION);
     feature("render.water", "Wasser", FEATURE_WATER);
     feature("render.lantern", "Laterne", FEATURE_LANTERN);
+    c.bindFloat("render.animTime", "Animationszeit der Wolken in s (-1 = echte Zeit; Skripte: 0)", animTime_, -1.0f, 1e6f);
     c.bindBool("render.lanternAuto", "Laterne automatisch (Nacht, Hoehlen)", lanternAuto_);
     c.bindInt("debug.view", "Debug-Ansicht (0 normal, 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Himmel, 6 AO, 7 Laterne)",
               debugView_, 0, 7);
@@ -277,6 +295,12 @@ void Game::registerCommands() {
     c.bindFloat("map.y", "Schnitthoehe absolut (m)", map_->params().y, -5000.0f, 5000.0f);
     c.bindBool("map.absolute", "Schnitt in absoluter Hoehe statt Tiefe", map_->params().absolute);
     c.bindBool("map.contours", "Hoehenlinien", map_->params().contours);
+    c.addVar(
+        "map.open", "Vollbildkarte offen (0/1)", [this] { return std::string(map_->fullscreen() ? "1" : "0"); },
+        [this](const std::string& s) {
+            setMapOpen(s == "1" || s == "true" || s == "on");
+            return true;
+        });
     c.addVar("world.seed", "Seed (aendern mit 'seed <zahl>')", [this] { return std::to_string(generator_->seed()); });
     c.addVar("world.voxelSize", "Voxelgroesse in m ('set settings.voxelSize x' baut neu)",
              [this] { return std::format("{:g}", voxelSize_); });

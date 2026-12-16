@@ -1,0 +1,5 @@
+{
+  "//": "Einstellungen fuer Tests ohne GPU (Mesa lavapipe, max. 128 MB Speicherpuffer): --settings scenes/headless.json. Passt an allen Bookmarks in den Brick-Speicher, damit Laeufe reproduzierbar sind.",
+  "world": { "levels": 4, "grid": [12, 8, 12] },
+  "renderer": { "brickBudgetMB": 128, "vsync": false }
+}

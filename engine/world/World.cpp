@@ -118,6 +118,7 @@ void World::update(dvec3 camera) {
         std::lock_guard lock(completedMutex_);
         done.swap(completed_);
     }
+    chunksGenerated_ += done.size();
     for (Completed& c : done) {
         Level& level = levels_[c.level];
         auto it = level.chunks.find(c.key);
@@ -449,8 +450,10 @@ World::Stats World::stats() const {
         s.chunks[l] = levels_[l].chunks.size();
         s.committedLevels += levels_[l].hasCommitted;
         s.waitingForGpu += levels_[l].gpuRetry.size();
+        s.syncedLevels += levels_[l].hasCommitted && levels_[l].hasTarget && levels_[l].committedMin == levels_[l].targetMin;
     }
     s.gpuChunks = gpuChunks_;
+    s.chunksGenerated = chunksGenerated_;
     s.pendingJobs = jobs_.pending();
     s.modifiedChunks = modified_.size();
     return s;
