@@ -127,6 +127,13 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     }
 
     water_ = mats_.id("water");
+    {
+        const auto hy = wg.value("hydrology", nlohmann::json::object());
+        riverbedMat_ = mats_.id(hy.value("riverbedMaterial", std::string("gravel")));
+        lakebedMat_ = mats_.id(hy.value("lakebedMaterial", std::string("dirt")));
+        shoreHeight_ = hy.value("shoreHeight", 1.0f) * toVox;
+        bogPoolDepth_ = hy.value("bogPoolDepth", 0.35f) * toVox;
+    }
     stone_ = mats_.id("stone");
     lavaDefault_ = mats_.id("lava");
 
@@ -219,12 +226,28 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             s.terraceStep = tr.value("terraceStep", 0.0f) * toVox;
             s.terraceStrength = tr.value("terraceStrength", 0.0f);
         }
+        s.special = b.value("special", std::string());
         surface_.push_back(std::move(s));
     }
-    biomeOrder_.resize(surface_.size());
-    for (size_t i = 0; i < surface_.size(); ++i) biomeOrder_[i] = static_cast<int>(i);
+    // Climate selection only sees normal biomes; special ones are assigned from hydrology.
+    for (size_t i = 0; i < surface_.size(); ++i)
+        if (surface_[i].special.empty()) biomeOrder_.push_back(static_cast<int>(i));
     std::stable_sort(biomeOrder_.begin(), biomeOrder_.end(),
                      [&](int a, int b) { return surface_[a].priority > surface_[b].priority; });
+    {
+        size_t bi = 0;
+        for (const auto& b : biomes.at("surface")) {
+            SurfaceBiome& sb = surface_[bi];
+            if (!sb.special.empty()) {
+                for (const auto& n : b.value("from", nlohmann::json::array()))
+                    for (size_t k = 0; k < surface_.size(); ++k)
+                        if (surface_[k].name == n.get<std::string>()) sb.specialFrom.push_back(static_cast<int>(k));
+                if (sb.special == "wetland") wetlandBiome_ = static_cast<int>(bi);
+                if (sb.special == "shore") shoreBiome_ = static_cast<int>(bi);
+            }
+            ++bi;
+        }
+    }
     auto biomeIndex = [&](const std::string& name) {
         for (size_t i = 0; i < surface_.size(); ++i)
             if (surface_[i].name == name) return static_cast<int>(i);
@@ -354,9 +377,26 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         river = hs.river;
         water = hs.water;
         Composed c;
+        c.waterKind = water > -1e29f ? (hs.lake > 0.0f ? 2 : 1) : 0;
+        c.biome = selectBiome(h, temp, humid, r.detail * 0.03f);
+        auto allowed = [&](int special) {
+            if (special < 0) return false;
+            const auto& from = surface_[special].specialFrom;
+            return std::find(from.begin(), from.end(), c.biome) != from.end();
+        };
+        if (hs.wet > 0.45f && allowed(wetlandBiome_)) {
+            c.biome = wetlandBiome_;
+            // Bog pools: small open water spots in the wettest parts.
+            if (hs.wet > 0.6f && r.detail < -0.3f && water < h) {
+                water = h - 0.05f / voxelSize_;
+                h -= bogPoolDepth_ * std::min(1.0f, (-0.3f - r.detail) * 5.0f + 0.4f);
+                c.waterKind = 2;
+            }
+        } else if (water > -1e29f && h >= water - 0.1f / voxelSize_ && h < water + shoreHeight_ && allowed(shoreBiome_)) {
+            c.biome = shoreBiome_;
+        }
         c.rawHeight = h;
         c.height = applySettlements ? settle(h, x, z, nullptr, nullptr) : h;
-        c.biome = selectBiome(c.height, temp, humid, r.detail * 0.03f);
         c.river = river;
         c.strata = r.strata;
         c.water = water;
@@ -600,6 +640,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
     std::array<int, NP * NP> biomes;
     std::array<float, NP * NP> rivers;
     std::array<float, NP * NP> waters;
+    std::array<u8, NP * NP> waterKinds;
     std::array<float, NP * NP> strata;
     for (int j = 0; j < NP; ++j)
         for (int i = 0; i < NP; ++i) {
@@ -610,6 +651,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             biomes[k] = c.biome;
             rivers[k] = c.river;
             waters[k] = std::max(c.water, seaLevel_);
+            waterKinds[k] = c.water > seaLevel_ ? c.waterKind : 0;
             strata[k] = c.strata;
         }
 
@@ -647,6 +689,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             col->slope[o] = std::sqrt(dx * dx + dz * dz) / static_cast<float>(step);
             u8 flags = 0;
             col->water[o] = waters[k];
+            col->waterKind[o] = waterKinds[k];
             col->maxWater = std::max(col->maxWater, waters[k]);
             if (h < waters[k] + 0.3f / voxelSize_ && (rivers[k] > 0.3f || waters[k] > seaLevel_)) flags |= COL_RIVERBED;
             if (!(flags & COL_RIVERBED) && h > waters[k] + 0.4f / voxelSize_ && rivers[k] < 0.2f) {
@@ -692,7 +735,8 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 const float roll = rng.uniform();
                 const Raw raw = sampleRaw(x, z);
                 const Composed c = compose(raw, x, z, false);
-                if (c.rawHeight < std::max(seaLevel_, c.water) + 0.3f / voxelSize_ || c.river > 0.3f) continue;
+                const float waterTop = std::max(seaLevel_, c.water);
+                const bool wet = c.rawHeight < waterTop + 0.3f / voxelSize_ || c.river > 0.3f;
                 const SurfaceBiome& biome = surface_[c.biome];
                 float acc = 0.0f;
                 int chosen = -1;
@@ -707,6 +751,18 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 if (chosen < 0) continue;
                 // Avoid steep slopes (per structure: fallen logs need almost flat ground).
                 const Structure& s = structures_.get(chosen);
+                // Water plants: only at matching depth and kind of water; everything else only on dry ground.
+                const bool aquatic = s.inWater || s.onWater;
+                if (aquatic) {
+                    const float depth = (waterTop - c.rawHeight) * voxelSize_;
+                    if (depth < s.waterDepth.x || depth > s.waterDepth.y) continue;
+                    const bool sea = c.water <= seaLevel_;
+                    if (s.waterBody == 1 && (sea || c.waterKind != 2)) continue; // still water: lakes, ponds, bog pools
+                    if (s.waterBody == 2 && !sea) continue;                         // sea only
+                    if (s.waterBody == 3 && (sea || c.waterKind != 1)) continue;   // rivers only
+                } else if (wet) {
+                    continue;
+                }
                 if (onGroundFeature(x, z, c.biome)) continue;
                 if (s.nearWater && c.river < 0.04f && c.rawHeight > std::max(seaLevel_, c.water) + 2.5f / voxelSize_) continue;
                 const double probe = 1.2 / voxelSize_;
@@ -718,8 +774,9 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 p.structure = chosen;
                 p.variant = static_cast<int>(rng.next() % s.variants.size());
                 p.rotation = rng.rangeInt(0, 3);
-                p.anchor = i64vec3(static_cast<i64>(x), static_cast<i64>(std::ceil(c.rawHeight - 0.5f)) - s.sink,
-                                   static_cast<i64>(z));
+                const i64 ay = s.onWater ? static_cast<i64>(std::ceil(waterTop - 0.5f))
+                                         : static_cast<i64>(std::ceil(c.rawHeight - 0.5f)) - s.sink;
+                p.anchor = i64vec3(static_cast<i64>(x), ay, static_cast<i64>(z));
                 col.placements.push_back(p);
             }
     }
@@ -880,7 +937,10 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
             else if (flags & COL_COBBLE) surfaceMat = biome.cobbleMat;
             else if (flags & COL_OLDPATH) surfaceMat = biome.oldPathMat;
             else if (flags & COL_TRAIL) surfaceMat = biome.trailMat;
-            if (h < col->water[ci] + 0.3f / voxelSize_ || (flags & COL_RIVERBED)) surfaceMat = subMat = biome.underwater;
+            if (h < col->water[ci] + 0.3f / voxelSize_ || (flags & COL_RIVERBED)) {
+                const u8 wk = col->waterKind[ci];
+                surfaceMat = subMat = wk == 1 ? riverbedMat_ : (wk == 2 ? lakebedMat_ : biome.underwater);
+            }
             else if (col->slope[ci] > cliffSlope_) surfaceMat = subMat = biome.cliff;
             const float strataWarp = col->strata[ci] * biome.strataThickness * 1.5f;
             for (int y = 0; y < N; ++y) {
@@ -1187,7 +1247,9 @@ WorldGenerator::SurfaceInfo WorldGenerator::surfaceAt(double x, double z) const 
     SurfaceInfo info;
     bool inVillage = false;
     info.height = settle(c.rawHeight, x, z, nullptr, &inVillage);
-    info.biome = selectBiome(info.height, raw.temp * 0.5f + 0.5f, raw.humid * 0.5f + 0.5f, raw.detail * 0.03f);
+    info.biome = !surface_[c.biome].special.empty() && !inVillage
+                     ? c.biome
+                     : selectBiome(info.height, raw.temp * 0.5f + 0.5f, raw.humid * 0.5f + 0.5f, raw.detail * 0.03f);
     info.inVillage = inVillage;
     info.water = std::max(seaLevel_, c.water);
     info.river = c.river;

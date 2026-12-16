@@ -25,7 +25,10 @@ struct Structure {
     int sink = 0;              // voxels the model is lowered into the ground (JSON: meters)
     bool replaceSolid = false; // buildings overwrite terrain, plants only fill air
     float radiusMeters = 0.0f; // horizontal extent from the anchor (for placement queries)
-    bool nearWater = false;    // vegetation placement: only next to rivers, lakes and the sea
+    bool nearWater = false;
+    bool inWater = false, onWater = false; // water plants: grow from the bed / float on the surface
+    vec2 waterDepth{0.0f, 1e9f};           // allowed water depth (m) for in/onWater
+    int waterBody = 0;                      // 0 any, 1 still (lakes, ponds, bogs), 2 sea, 3 rivers    // vegetation placement: only next to rivers, lakes and the sea
     float maxSlope = 1.15f;    // vegetation placement: max terrain rise per meter (JSON "maxSlope")
 };
 

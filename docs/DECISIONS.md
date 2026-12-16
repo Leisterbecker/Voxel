@@ -188,3 +188,23 @@ Alles wird pro Spalte als Flag (`COL_TRAIL`, `COL_OLDPATH`, `COL_COBBLE`, `COL_M
 steuert Oberflächenmaterial, Gras (Pfadrand spärlich, Mitte kahl) und Platzierungen (keine Bäume auf Wegen).
 Stärke je Biom unter `ground` in `biomes.json`. Die Karte (`--map`) zeigt Pfade, Wege und Schlamm.
 Mauerreste und kleine Ruinen sind Strukturen (`wall_ruin`, `ruin_small`) mit gemeinsamer Trockenmauer-Funktion.
+
+## D27 – Hydrologie auf groben Regionskacheln
+Flüsse aus Rauschen hatten kein Gefälle, keine Quelle und lagen immer auf Meereshöhe. Jetzt berechnet `Hydrology`
+pro Kachel (2 km Kern + 0,8 km Rand, 8-m-Raster, ~0,35 s, gecacht, deterministisch):
+1. Priority-Flood (Barnes): Empfänger je Zelle (Abflussbaum) und gefüllte Höhe. Die gefüllte Höhe ist Seespiegel und
+   zugleich ein flussabwärts nie steigender Flusswasserspiegel – Wasser fließt dadurch immer bergab.
+2. Abflussmenge mit Steigungsregen (mehr Regen in der Höhe → Quellen in den Bergen).
+3. Stream-Power-Erosion (implizit, Braun & Willett), 8 Durchgänge: Täler vertiefen sich, Grate bleiben.
+4. Senken: tief und groß → See; tief und klein → mit 25 % Teich; sonst verlandet (Gelände auf Überlaufhöhe) –
+   größere verlandete Senken werden im Inneren zu Feuchtgebieten (Biom `wetland`, Moorpfützen).
+5. Flüsse: Zellen über einer Einzugsfläche werden von der Quelle bis zum Meer/See/Zusammenfluss verkettet, versetzt
+   (Mäander) und per Chaikin geglättet; Breite/Tiefe wachsen mit der Wurzel der Einzugsfläche.
+Das Voxelgelände behält sein feines Rauschen; aufgeschlagen wird nur die grobe Erosionsdifferenz (bilinear), dazu
+Flussbett und Ufer (Uferbreite wächst mit der Höhe über dem Wasser → höchstens ~45°, Schluchten nur wo das Tal enger
+ist). Jede Spalte trägt ihren Wasserspiegel (`Column::water`, `waterKind`: Fluss/See). Uferbiom `shore` (bis 1 m über
+Wasser) und `wetland` sind Sonderbiome, die nur auf den in `from` genannten Klimabiomen entstehen.
+Wasserpflanzen: `inWater`/`onWater` mit `waterDepth` und `waterBody` (still/sea/river) in `structures.json`;
+Pflanzen dürfen Wasser überschreiben. Meer: Tiefe unter 0 m mit `oceanDepthScale` (3) gestreckt, Küste unverändert.
+Bekannt: an Kachelgrenzen können Flüsse versetzt sein (Einzugsgebiete über den Rand hinaus); Wasserfälle sind bisher
+steile Stufen im Wasserspiegel, kein Wasservorhang.

@@ -33,6 +33,7 @@ vec3 biomeColor(const std::string& name) {
         {"meadow", {0.47f, 0.70f, 0.33f}},   {"forest", {0.20f, 0.45f, 0.18f}}, {"birch_forest", {0.45f, 0.62f, 0.25f}},
         {"taiga", {0.22f, 0.38f, 0.30f}},    {"badlands", {0.78f, 0.45f, 0.25f}}, {"mountains", {0.50f, 0.50f, 0.45f}},
         {"snow", {0.94f, 0.95f, 0.97f}},     {"beach", {0.86f, 0.80f, 0.58f}},
+        {"wetland", {0.42f, 0.42f, 0.22f}},  {"shore", {0.55f, 0.75f, 0.45f}},
     };
     auto it = colors.find(name);
     if (it != colors.end()) return it->second;
