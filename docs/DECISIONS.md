@@ -291,3 +291,16 @@ Proben vergleichen nur noch Tiefen (bilinear über 4 Texel). Ergebnis Abend: 284
 Kosten (lavapipe, Standardwelt, 960×540, Qualität 2 = 8 Proben): `sky` 4–7 ms, `volumetric` 29–49 ms
 (12–20 % des Raymarch-Passes); Frame gesamt gegenüber vorher etwa +10 %. Auf der GTX 1660 noch nicht gemessen –
 F1 und die Log-Zeilen zeigen beide Pässe; Qualität 1 (4 Proben) oder 0 (aus) über F1 / `--volumetric`.
+
+## D-T1 – Karte aus Kacheln, ein Renderer für Spiel und Kommandozeile
+Die Karte wird nicht aus geladenen Chunks gebaut, sondern direkt aus dem Generator abgefragt
+(`WorldGenerator::sampleSurfaceGrid`/`sampleCaves`, Noise per Raster bzw. Positionsarray). Dadurch zeigt sie
+beliebig große, ungeladene Gebiete und Höhlen in jeder Tiefe. `world/WorldMap` rendert 128-px-Kacheln
+(Zoomstufe z = 2^z Voxel pro Pixel) rein auf der CPU; dieselbe Funktion nutzen `--map` und die Ingame-Karte.
+Ingame entstehen Kacheln in Jobs (höchstens halb so viele gleichzeitig wie Worker, damit das Welt-Streaming
+weiterläuft) und liegen in einem einzigen 4096²-Atlas (eine ImGui-Textur, LRU-Verdrängung); fehlende Kacheln
+werden aus einer gröberen Kachel vergrößert. Die Entscheidung „Höhle oder Fels“ teilen sich Chunk-Generator
+und Karte (`caveCarved`), damit sie nicht auseinanderlaufen; `--map-verify` misst die Abweichung.
+Seit der Hydrologie (D27) übernimmt `sampleSurfaceGrid` die Regeln von `surfaceAt` (Wasserspiegel je Spalte,
+Sonderbiome `wetland`/`shore`) und die Bodenmerkmale aus `buildColumn` (D26); die Karte färbt Wasser nach dem
+eigenen Spiegel und zeigt Pfade, alte Wege und Schlamm wie zuvor `--map`.

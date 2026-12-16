@@ -14,6 +14,17 @@
 - [x] Welt bearbeiten (Kugel-Pinsel, Abbauen/Bauen)
 - [x] Weltkarte (`--map`), automatische Screenshots für Tests
 
+## Entwickler-Tools & Debugging
+
+- [x] Ingame-Karte: Minimap und Vollbildkarte (M) mit Spieler, Biomen, POIs, Zoom/Verschieben, Klick-Teleport
+- [x] Kartenebenen: Biome, Höhe, Temperatur, Feuchte, Untergrundbiome, Höhlen-Querschnitt (Tiefe oder absolute Höhe)
+- [x] `--map` mit denselben Ebenen, `--map-verify`; Screenshots mit UI (`--ui`, `--show-map`)
+- [ ] Debug-Konsole (`tp`, `time`, `seed`, `give`, `set renderer.x`) und Hot-Reload der JSON-Assets
+- [ ] Inspektor: Voxel unter dem Fadenkreuz, Chunk-/Brick-Grenzen, Strukturbrowser
+- [ ] Profiling: Frame-/CPU-/GPU-Zeiten als Graph, Job-Queue, Generierungszeiten, Speicher (ggf. Tracy)
+- [ ] Testszenen/Kamerapfade (JSON) für Screenshot-Serien, Vorher-Nachher-Vergleiche, Benchmarks per Kommandozeile
+- [ ] Bookmarks für Orte (auch auf der Karte), Debug-Einstellungen speichern (Fenster, Kartenebene, Minimap)
+
 ## Nächste Schritte (Vorschlag, Reihenfolge offen)
 
 ### Optik & Maßstab

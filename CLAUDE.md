@@ -24,12 +24,14 @@ spärlichen Voxelstruktur, keine Meshes.
 engine/core      Typen (glm), Logging, Hashes/RNG, JobSystem (Prioritäts-Threadpool), Pfade
 engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBuilder, Structures (+Generators),
                  Noise (FastNoise2-Wrapper), WorldGenerator, World (Clipmap-Streaming, Edits, Raycast),
-                 Atmosphere (AtmosphereState = Wetter, WeatherController: Voreinstellungen, Tagesablauf, Überblendung)
+                 Atmosphere (AtmosphereState = Wetter, WeatherController: Voreinstellungen, Tagesablauf, Überblendung),
+                 WorldMap (Kartenkacheln je Ebene, rein CPU, für Ingame-Karte und --map)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
 engine/physics   CharacterController (AABB gegen Level-0-Voxel, Step-up)
-game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten + System), MapTool, StreamTest
+game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten + System), MapTool (--map), StreamTest,
+                 MapView (Minimap + Vollbildkarte: Kachelcache im GPU-Atlas, Jobs, Teleport)
 shaders/         sky_transmittance, sky_view, raymarch, indirect, temporal, sun_shadow, volumetric, exposure,
                  composite, taa (.comp) + common.glsl, trace.glsl, atmosphere.glsl
 assets/          JSON-Daten (siehe README)
@@ -138,6 +140,11 @@ Wetter und Tageszeit für Testbilder: `--weather clear|hazy|morningMist|fog|over
 volumetrisches Licht `--volumetric 0-3` (aus / 4 / 8 / 16 Proben).
 Mit `--validation` `renderer.stagingMB` klein setzen (z. B. 2): Die Validierung prüft Kopierregionen quadratisch
 und hängt sonst beim Laden minutenlang.
+Weitere Ebenen: `--map-layer height|temperature|humidity|underground|caves`, Schnitt mit `--map-depth m` oder
+`--map-y m`; `--map-verify` meldet, wie gut der Höhlen-Querschnitt der Karte mit echten Chunks übereinstimmt
+(Soll: > 95 % der Höhlenzellen; Rest = Deko und Rausch-Interpolation).
+UI im Screenshot: `--ui` (Debug-Fenster + Minimap) bzw. `--show-map` (Vollbildkarte); die Aufnahme wartet,
+bis alle sichtbaren Kartenkacheln da sind. Mit lavapipe dauert ein Screenshot ca. 1–2 Minuten.
 
 ## Konventionen
 
