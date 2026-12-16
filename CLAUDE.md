@@ -71,7 +71,7 @@ assets/          JSON-Daten (siehe README)
   (D17, D18).
 * Render-Origin ist auf die gröbste Chunkgröße ausgerichtet → alle Shaderwerte sind kamerarelative Floats.
 * Pässe pro Frame: `raymarch` (Primärstrahl + Sonnen-Lichtsample in einen G-Buffer) → `indirect` (1 indirekter
-  Strahl je 2×2-Block, D22) → `temporal` (indirekte Samples gleicher Fläche aus 3×3 Blöcken mitteln, Reprojektion,
+  Strahl je 2×2-Block, D-R1) → `temporal` (indirekte Samples gleicher Fläche aus 3×3 Blöcken mitteln, Reprojektion,
   Mittelung nur des Lichts) → `exposure`
   (Augenanpassung) → `composite` (Licht × Albedo + Direktanteil, kurzer Kantenfilter bei junger History,
   Höhennebel, ACES) → `taa` (Jitter, Reprojektion, Varianz-Clipping; blendet auch das LOD-Band). Licht pro Pixel und Frame: Sonnenstrahl mit Kegel-Jitter (weiche Schatten) + 1 indirekter
