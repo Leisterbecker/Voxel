@@ -113,6 +113,7 @@ diese Runde), danach Branches umbenennen und Sitzungen „Voxel: <branch>“ nen
 
 | Branch | Inhalt | Getestet | Gemeinsame Dateien | Status |
 |---|---|---|---|---|
+| `claude/dreamy-meitner-4mepd0` | Fix Rendering: Belegungsmasken in eigenem Puffer, Bricks wieder 1 KiB → lavapipe-Brick-Pool wieder 2 GB statt 1 GB (Meldung der Welt-Sitzung: ~4800 fehlende Chunks) | Standardwelt auf lavapipe: 0 wartende Chunks, Normalen-Ansicht gleich wie Integration vor dem Merge (3 Kantenpixel), Vulkan-Validierung ohne Meldungen | `GpuWorld.*`, `Renderer.cpp`, `common.glsl` | wartet auf OK des Nutzers |
 
 ### Bekannte Konflikte für die nächsten Merges
 - **Entscheidungsnummern:** `claude/happy-franklin-w5xoia` nutzt D12–D16 (Karte, Hot-Reload, Szenen,
