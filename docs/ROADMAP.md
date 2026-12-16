@@ -135,3 +135,9 @@
 - [ ] Tiere (Vögel, Eule, Grillen, Frösche) – sobald es Fauna gibt
 - [ ] Beugung über Wegsuche (Portale/Öffnungen) statt fester Obergrenze der Verdeckung
 - [ ] HRTF (Kopfhörer), Doppler für schnelle Quellen
+
+### Welt (Sitzung Weltgenerierung, ab D-G1)
+- [x] Höhleneingänge: Höhlenmund am Hang, Doline, Wurzelhöhle unter uralter Eiche, alter Stollen mit Holzrahmen,
+      Meereshöhle; Gang 15–35 m hinab bis zu einer Kammer (D-G1)
+- [ ] Höhleneingänge: Bachschwinde (Bach verschwindet im Berg), Höhle hinter Wasserfall, Lichtschacht-Effekt
+- [ ] Inspektor-Abfrage für Tools (Biom, Untergrundbiom, Wasser an einer Position)
