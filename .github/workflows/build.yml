@@ -22,7 +22,8 @@ jobs:
         run: cmake --build --preset windows-release --parallel
       - name: World map smoke test
         run: build\vs\Release\voxelgame.exe --map map.bmp --map-radius 300
-  # The fallback path from the README: Ninja inside the Developer PowerShell environment.
+  # The fallback path from the README via rebuild.bat, which sets up the x64 MSVC environment itself
+  # (as when the script is double-clicked).
   windows-ninja:
     runs-on: windows-latest
     steps:
@@ -32,14 +33,12 @@ jobs:
         with:
           version: 1.4.304.0
           cache: true
-      - name: Developer environment
-        uses: ilammy/msvc-dev-cmd@v1
-      - name: Configure
-        run: cmake --preset windows-ninja
-      - name: Build
-        run: cmake --build --preset windows-ninja
-      - name: World map smoke test
-        run: build\ninja-win\voxelgame.exe --map map.bmp --map-radius 300
+      - name: rebuild.bat (build + world map smoke test)
+        shell: cmd
+        run: call rebuild.bat nopull --map map.bmp --map-radius 300
+      - name: Check map output
+        shell: cmd
+        run: dir map.bmp
   linux:
     runs-on: ubuntu-24.04
     steps:
