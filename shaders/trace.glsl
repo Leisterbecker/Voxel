@@ -66,14 +66,24 @@ bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, 
     ivec3 curBrick = ivec3(-2147483647);
     uint sv = 0u, be = 0u;
     uvec2 occ = uvec2(0u);
+    // After a single-voxel step the next voxel is known from the exit axis, so position, floor and the axis fix-up
+    // are skipped (`next` valid). Larger skips (chunk, brick, 2^3 cell) recompute the voxel from the position.
+    ivec3 next = ivec3(0);
+    bool haveNext = false;
     for (int i = 0; i < MAX_STEPS; ++i) {
         if (t >= tEnd) return false;
         h.steps++;
-        vec3 p = ro + rd * t;
-        ivec3 v = ivec3(floor(p));
-        if (axis >= 0) {
-            int bnd = int(round(p[axis]));
-            v[axis] = sgn[axis] > 0 ? bnd : bnd - 1;
+        ivec3 v;
+        if (haveNext) {
+            v = next;
+            haveNext = false;
+        } else {
+            vec3 p = ro + rd * t;
+            v = ivec3(floor(p));
+            if (axis >= 0) {
+                int bnd = int(round(p[axis]));
+                v[axis] = sgn[axis] > 0 ? bnd : bnd - 1;
+            }
         }
         ivec3 c = v >> 5;
         if (c != curChunk) {
@@ -118,8 +128,14 @@ bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, 
         }
         uint m = (be & SLOT_UNIFORM) != 0u ? (be & 0xFFFFu) : brickVoxel(be - 1u, local & 7);
         if (skipMaterial(m, skipMask)) {
-            t = max(t, cellExit(ro, invDir, vec3(v), 1.0, axis));
+            float tExit = cellExit(ro, invDir, vec3(v), 1.0, axis);
             normal = ivec3(0); normal[axis] = -sgn[axis];
+            if (tExit >= t) {
+                t = tExit;
+                next = v;
+                next[axis] += sgn[axis];
+                haveNext = true;
+            }
             continue;
         }
         h.hit = true; h.t = t; h.voxel = v; h.normal = normal; h.mat = m; h.level = L;

@@ -37,9 +37,11 @@ layout(std140, set = 0, binding = 1) uniform Frame {
 
 layout(std430, set = 0, binding = 2) readonly buffer GridBuffer { uint gridSlots[]; };
 layout(std430, set = 0, binding = 3) readonly buffer RecordBuffer { uint records[]; };
-// Brick pools: brick b lives in pool b >> U.misc.x at index b & mask (see GpuWorld). Selected with a switch so
-// no non-uniform descriptor indexing is needed.
+// Brick pools: brick b lives in pool b >> U.misc.x at index b & mask (see GpuWorld). Selected with a chain of
+// branches (no non-uniform descriptor indexing needed); the specialization constant removes the unused ones.
 const int MAX_BRICK_POOLS = 16;
+// Pools actually in use (set at pipeline creation): the pool selection below folds to that many branches.
+layout(constant_id = 0) const int BRICK_POOL_COUNT = MAX_BRICK_POOLS;
 // Dense brick layout: 2 occupancy words (bit cx + 4 cy + 16 cz set if the 2^3 cell holds a voxel), then 512 u16.
 const uint BRICK_WORDS = 258u;
 layout(std430, set = 0, binding = 4) readonly buffer BrickBuffer { uint words[]; } brickPools[MAX_BRICK_POOLS];
@@ -47,24 +49,22 @@ layout(std430, set = 0, binding = 4) readonly buffer BrickBuffer { uint words[];
 uint brickWord(uint brick, uint word) {
     uint pool = brick >> uint(U.misc.x);
     uint i = (brick & ((1u << uint(U.misc.x)) - 1u)) * BRICK_WORDS + word;
-    switch (pool) {
-    case 0u: return brickPools[0].words[i];
-    case 1u: return brickPools[1].words[i];
-    case 2u: return brickPools[2].words[i];
-    case 3u: return brickPools[3].words[i];
-    case 4u: return brickPools[4].words[i];
-    case 5u: return brickPools[5].words[i];
-    case 6u: return brickPools[6].words[i];
-    case 7u: return brickPools[7].words[i];
-    case 8u: return brickPools[8].words[i];
-    case 9u: return brickPools[9].words[i];
-    case 10u: return brickPools[10].words[i];
-    case 11u: return brickPools[11].words[i];
-    case 12u: return brickPools[12].words[i];
-    case 13u: return brickPools[13].words[i];
-    case 14u: return brickPools[14].words[i];
-    default: return brickPools[15].words[i];
-    }
+    if (BRICK_POOL_COUNT <= 1 || pool == 0u) return brickPools[0].words[i];
+    if (BRICK_POOL_COUNT <= 2 || pool == 1u) return brickPools[1].words[i];
+    if (BRICK_POOL_COUNT <= 3 || pool == 2u) return brickPools[2].words[i];
+    if (BRICK_POOL_COUNT <= 4 || pool == 3u) return brickPools[3].words[i];
+    if (BRICK_POOL_COUNT <= 5 || pool == 4u) return brickPools[4].words[i];
+    if (BRICK_POOL_COUNT <= 6 || pool == 5u) return brickPools[5].words[i];
+    if (BRICK_POOL_COUNT <= 7 || pool == 6u) return brickPools[6].words[i];
+    if (BRICK_POOL_COUNT <= 8 || pool == 7u) return brickPools[7].words[i];
+    if (BRICK_POOL_COUNT <= 9 || pool == 8u) return brickPools[8].words[i];
+    if (BRICK_POOL_COUNT <= 10 || pool == 9u) return brickPools[9].words[i];
+    if (BRICK_POOL_COUNT <= 11 || pool == 10u) return brickPools[10].words[i];
+    if (BRICK_POOL_COUNT <= 12 || pool == 11u) return brickPools[11].words[i];
+    if (BRICK_POOL_COUNT <= 13 || pool == 12u) return brickPools[12].words[i];
+    if (BRICK_POOL_COUNT <= 14 || pool == 13u) return brickPools[13].words[i];
+    if (BRICK_POOL_COUNT <= 15 || pool == 14u) return brickPools[14].words[i];
+    return brickPools[15].words[i];
 }
 
 struct Material {
