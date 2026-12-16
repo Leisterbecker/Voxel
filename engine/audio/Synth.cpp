@@ -127,7 +127,6 @@ void trim(Buffer& b, float threshold = 0.0005f) {
     b.resize(std::min<size_t>(b.size(), static_cast<size_t>(last) + samplesFor(0.01f)));
 }
 
-const auto FLAT = [](float) { return 1.0f; };
 const auto FRONT = [](float u) { return std::exp(-u * 3.0f); };
 const auto ROLL = [](float u) { return std::sin(PI * std::min(u * 1.3f, 1.0f)) + 0.05f; };
 

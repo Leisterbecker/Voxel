@@ -33,7 +33,7 @@
     "volumes": { "sfx": 1.0, "ambience": 0.8, "music": 0.6, "ui": 0.8 },
     "voices": 48,
     "occlusionRaysPerUpdate": 6,
-    "acoustics": { "probeRays": 48, "raysPerUpdate": 12, "probeRange": 60, "smoothing": 0.35, "maxOcclusionDb": 30 }
+    "acoustics": { "probeRays": 48, "raysPerUpdate": 8, "probeRange": 60, "smoothing": 0.35, "maxOcclusionDb": 30 }
   },
   "player": {
     "walkSpeed": 4.3,

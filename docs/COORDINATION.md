@@ -80,6 +80,11 @@ Neue Sitzungen tragen sich hier ein (Bereich, Session-ID, Branch `claude/<bereic
 | Wetter & Atmosphäre | Rendering: Commits `4730ea2`, `ed50643` (Basis von `claude/weather-atmosphere`) | erledigt: Rendering gemergt, Wetter auf `61c84a9` rebased |
 | Sound (Wind, Wellen, Wetterdämpfung) | Wetter & Atmosphäre: Wetterzustand mit Wind, Niederschlag | Sound baut nur Schnittstellen; nachziehen, sobald Wetter gemergt ist |
 | Sound (Vögel, Eule, Grillen) | Fauna (noch keine Sitzung) | nur Schnittstelle, siehe `docs/SOUND.md` |
+| Wetter (Info von Sound) | – | Andockpunkt fürs Wetter: `audio::EnvironmentProvider` (`engine/audio/AudioTypes.hpp`) implementieren und mit `AudioSystem::setEnvironmentProvider` registrieren; Wind, Böen, Niederschlag, Nebel, Gewitter werden dann hörbar |
+| Welt (Info von Sound) | – | `claude/sound` fügt dem Generator `climateAt()` (Temperatur, Feuchte, Fluss, Höhe, Wasserspiegel/-art, Biom) und `undergroundBiomeAt()` hinzu sowie `seepage` je Untergrundbiom in `biomes.json` – kleine Abfrage-API, nutzbar auch für den Tools-Inspektor |
+| Rendering/Welt (Info von Sound) | – | `materials.json`: jedes Material hat `"acoustic"`; neue Materialien bitte mit Kategorie aus `assets/sounds.json` anlegen (sonst Standard je Typ) |
+| Alle (Info von Sound) | – | Hooks in gemeinsamen Dateien: `game/Game.*` (Audio-Init, Update nach `world_->update`, Abbauen/Bauen, Debug-Abschnitt „Audio“), `game/Player.*` (`PlayerControl::sneaking`), `World::chunk0()` (schneller Chunk-Zugriff für Strahlen), `MaterialDef::acoustic`, `settings.json` → `audio` |
+| Build (Info von Sound) | – | neue Abhängigkeit miniaudio 0.11.26 in `cmake/Dependencies.cmake` (C-Bibliothek, Backends WASAPI/DSound/Pulse/ALSA/CoreAudio/Null) |
 | Tools (Inspektor: Biom/Untergrundbiom unter dem Fadenkreuz) | Welt: Abfrage-API im Generator | offen. Hinweis: `claude/happy-franklin-w5xoia` ergänzt für die Karte bereits `WorldGenerator::sampleSurfaceGrid`/`sampleCaves` (+ `caveCarved`, `label`/`mapColor` je Biom); spiegelt die Regeln von `surfaceAt`/`buildColumn` – bei Änderungen dort bitte mitziehen oder Tools Bescheid geben |
 
 ## Merge-Runde 1 und Umbenennung (vom Nutzer beauftragt, 2026-12-16)

@@ -1,6 +1,6 @@
 #pragma once
 // Sound causes of the inanimate world that already exist in the simulation:
-//   * WaterFlowSounds: flowing water in river channels (generator river data + water voxels).
+//   * WaterFlowSounds: flowing water in rivers (hydrology: river water level and its slope, water voxels).
 //   * CaveDripSounds:  water dripping from cave ceilings (ceiling above air, seepage of the underground biome,
 //                      surface humidity).
 // Still water (lakes, sea) stays silent: waves need wind, and there is no weather system yet (docs/SOUND.md).
@@ -28,6 +28,8 @@ public:
         float x, z;      // level-0 voxels
         float flow;      // 0..1
         float depth;     // meters of water above the bed
+        float level;     // water surface, level-0 voxels
+        float slope;     // drop of the water surface per distance (m/m)
     };
 
 private:
@@ -51,6 +53,7 @@ private:
     double lastScanTime_ = -1e9;
     std::unordered_map<u64, Emitter> emitters_;
     int lastCells_ = 0;
+    float maxSlope_ = 0.0f;
 };
 
 class CaveDripSounds : public SoundCauseProvider {

@@ -166,6 +166,8 @@ public:
         float temperature = 0.5f, humidity = 0.5f; // 0..1
         float river = 0.0f;                        // 0..1 river channel influence
         float height = 0.0f;                       // terrain surface, level-0 voxels (settled)
+        float water = 0.0f;                        // water surface (voxels): sea level or river/lake surface
+        u8 waterKind = 0;                          // 0 none/sea, 1 river, 2 lake/pond/bog pool
         int biome = 0;
     };
     ClimateInfo climateAt(double x, double z) const;

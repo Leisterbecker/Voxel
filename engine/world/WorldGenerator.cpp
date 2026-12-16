@@ -1291,6 +1291,8 @@ WorldGenerator::ClimateInfo WorldGenerator::climateAt(double x, double z) const 
     info.humidity = raw.humid * 0.5f + 0.5f;
     info.river = c.river;
     info.height = settle(c.rawHeight, x, z, nullptr, nullptr);
+    info.water = std::max(seaLevel_, c.water);
+    info.waterKind = c.water > seaLevel_ ? c.waterKind : 0;
     info.biome = selectBiome(info.height, info.temperature, info.humidity, raw.detail * 0.03f);
     return info;
 }
