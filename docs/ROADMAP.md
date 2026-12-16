@@ -89,8 +89,8 @@
 - [ ] Generator beschleunigen (Erstladen ~16 s mit 3 Threads)
 - [ ] Brick-Kompression (Palette 4/8 bit) – Bedarf mit Standardeinstellungen ≈ 1,2 GB
 - [x] GPU-Zeiten pro Pass (F1, Log), `--features-off` zum Aufschlüsseln
-- [x] Traversierung beschleunigt, indirektes Licht in halber Auflösung (D22)
-- [x] Brick-Belegungsbits: leere 2³-Zellen überspringen (D22)
+- [x] Traversierung beschleunigt, indirektes Licht in halber Auflösung (D-R1)
+- [x] Brick-Belegungsbits: leere 2³-Zellen überspringen (D-R1)
 - [ ] Weitere Performance: Schattenstrahl am Abprallpunkt
       einsparen/cachen, Render-Skalierung mit TAA-Hochskalierung
 - [ ] Tracy-Profiler einbinden (CPU-Seite)
