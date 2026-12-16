@@ -15,8 +15,9 @@ Ziel: eine immersive, detailreiche Fantasywelt im Stil von *Lay of the Land*.
 
 Voraussetzungen:
 
-1. **Visual Studio 2022** mit „Desktopentwicklung mit C++“
-2. **CMake ≥ 3.24** (in VS enthalten)
+1. **Visual Studio 2022 oder 2026** mit „Desktopentwicklung mit C++“
+2. **CMake ≥ 3.25** (in VS enthalten; nur in der *Developer PowerShell* im PATH,
+   sonst `winget install Kitware.CMake`)
 3. **Vulkan SDK** (https://vulkan.lunarg.com) – wird für `glslc` (Shader-Compiler) und optional für
    die Validation-Layer gebraucht. Nach der Installation ist `VULKAN_SDK` gesetzt.
 4. Git (die Abhängigkeiten werden beim ersten Konfigurieren automatisch geladen, das dauert einige Minuten)
@@ -33,8 +34,8 @@ cmake --build --preset windows-release
 build\vs\Release\voxelgame.exe
 ```
 
-Alternativ den Ordner in Visual Studio öffnen („Ordner öffnen“) und das Preset *Windows (VS 2022, Release)*
-wählen. Startprojekt ist `voxelgame`.
+Das Preset nimmt automatisch die neueste installierte Visual-Studio-Version. Alternativ den Ordner in
+Visual Studio öffnen („Ordner öffnen“) und das Preset *Windows (neuestes Visual Studio, Release)* wählen. Startprojekt ist `voxelgame`.
 
 Linux: `cmake --preset ninja-release && cmake --build --preset ninja-release`.
 

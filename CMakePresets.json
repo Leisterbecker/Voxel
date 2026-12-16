@@ -3,31 +3,79 @@
   "configurePresets": [
     {
       "name": "windows-release",
-      "displayName": "Windows (VS 2022, Release)",
-      "generator": "Visual Studio 17 2022",
-      "architecture": "x64",
+      "displayName": "Windows (neuestes Visual Studio, Release)",
+      "architecture": {
+        "value": "x64",
+        "strategy": "set"
+      },
       "binaryDir": "${sourceDir}/build/vs",
-      "cacheVariables": { "VOX_NATIVE_ARCH": "ON" },
-      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+      "cacheVariables": {
+        "VOX_NATIVE_ARCH": "ON"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "warnings": {
+        "dev": false
+      }
+    },
+    {
+      "name": "windows-ninja",
+      "displayName": "Windows (Ninja, Developer PowerShell, Release)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/ninja-win",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "VOX_NATIVE_ARCH": "ON"
+      },
+      "warnings": {
+        "dev": false
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
     },
     {
       "name": "ninja-release",
       "displayName": "Ninja (Release)",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/ninja-release",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "VOX_NATIVE_ARCH": "ON" }
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "VOX_NATIVE_ARCH": "ON"
+      }
     },
     {
       "name": "ninja-debug",
       "displayName": "Ninja (Debug)",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/ninja-debug",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
     }
   ],
   "buildPresets": [
-    { "name": "windows-release", "configurePreset": "windows-release", "configuration": "Release" },
-    { "name": "ninja-release", "configurePreset": "ninja-release" },
-    { "name": "ninja-debug", "configurePreset": "ninja-debug" }
+    {
+      "name": "windows-release",
+      "configurePreset": "windows-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-ninja",
+      "configurePreset": "windows-ninja"
+    },
+    {
+      "name": "ninja-release",
+      "configurePreset": "ninja-release"
+    },
+    {
+      "name": "ninja-debug",
+      "configurePreset": "ninja-debug"
+    }
   ]
 }
