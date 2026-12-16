@@ -79,6 +79,33 @@ Neue Sitzungen tragen sich hier ein (Bereich, Session-ID, Branch `claude/<bereic
 | Sound (Vögel, Eule, Grillen) | Fauna (noch keine Sitzung) | nur Schnittstelle, siehe `docs/SOUND.md` |
 | Tools (Inspektor: Biom/Untergrundbiom unter dem Fadenkreuz) | Welt: Abfrage-API im Generator | offen |
 
+## Merge-Runde 1 und Umbenennung (vom Nutzer beauftragt, 2026-12-16)
+
+Der Nutzer hat beauftragt: alle Branches in sinnvoller Reihenfolge zusammenführen (das gilt als sein OK für
+diese Runde), danach Branches umbenennen und Sitzungen „Voxel: <branch>“ nennen. Ablauf:
+
+1. Jede Sitzung bringt ihre laufende Arbeit zu einem **stabilen Stand** (baut, getestet), pusht ihren Branch und
+   meldet der Koordinations-Sitzung (`session_013DcUwJQWvtdAHRV3zZ3aVX`) „bereit“ mit einer Zeile zum Inhalt.
+   Danach **keine neue Arbeit beginnen**, bis die Umbenennung durch ist.
+2. Die Koordination gibt das Startsignal der Reihe nach. Die jeweilige Sitzung rebased auf den aktuellen
+   Integrationsbranch, löst Konflikte (Entscheidungen umbenennen: `D-R…`, `D-T…`, `D-W…`), baut, testet, mergt mit
+   `--no-ff`, pusht und meldet „gemergt“ zurück. Erst dann kommt die nächste dran.
+   Reihenfolge: **1 Rendering → 2 Wetter → 3 Welt → 4 Tools → 5 Sound** (Sound nur, wenn etwas fertig ist).
+   Begründung: Wetter baut auf Rendering auf; Welt ist bereits fast vollständig integriert; Tools hat die meisten
+   Überschneidungen (`Game.*`, `Renderer.*`, `GpuWorld.*`) und löst sie einmal gegen den fertigen Stand.
+3. Danach legt die Koordination neue Branches an, alle auf dem Stand nach der Runde:
+   `main` (Integration), `rendering`, `weather`, `worldgen`, `tools`, `sound`. Die alten Branches werden gelöscht,
+   die Tabelle oben wird aktualisiert, und jede Sitzung wechselt auf ihren neuen Branch
+   (`git fetch && git checkout -B <neu> origin/<neu>`).
+
+| Schritt | Branch | Status |
+|---|---|---|
+| 1 | Rendering `claude/dreamy-meitner-4mepd0` | wartet auf „bereit“ |
+| 2 | Wetter `claude/weather-atmosphere` | wartet auf „bereit“ |
+| 3 | Welt `claude/worldgen` | wartet auf „bereit“ |
+| 4 | Tools `claude/happy-franklin-w5xoia` | wartet auf „bereit“ |
+| 5 | Sound `claude/sound` | wartet auf „bereit“ |
+
 ## Merge-Warteschlange (wartet auf OK des Nutzers)
 
 | Branch | Inhalt | Getestet | Gemeinsame Dateien | Status |
