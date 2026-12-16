@@ -111,6 +111,8 @@ Hydrology::Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelV
     bankWidth_ = cfg.value("bankWidth", 4.0f) * toVox;
     bankHeight_ = cfg.value("bankHeight", 0.4f) * toVox;
     lakeMinDepth_ = cfg.value("lakeMinDepth", 0.3f) * toVox;
+    bankSlope_ = cfg.value("bankSlope", 1.0f);
+    bankMax_ = cfg.value("bankMax", 20.0f) * toVox;
     lakeDepth_ = cfg.value("lakeDepth", 4.0f) * toVox;
     lakeArea_ = cfg.value("lakeArea", 0.01f) * 1e6f / ((cellVox_ * voxelSize) * (cellVox_ * voxelSize)); // km^2 -> cells
     pondDepth_ = cfg.value("pondDepth", 1.2f) * toVox;
@@ -226,15 +228,28 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             const u64 hh = hash2(static_cast<i64>(id % n) + t->x0 / cellVox_, static_cast<i64>(id / n) + t->z0 / cellVox_, 0xB0D1);
             const bool lake = maxDepth >= lakeDepth_ && cells.size() >= lakeArea_;
             const bool pond = !lake && maxDepth >= pondDepth_ && hashToFloat(hh) < pondChance_;
+            const bool bog = cells.size() >= 10; // only larger basins become wetlands; small ones just silt up
             for (int k : cells) {
                 if (lake || pond) {
                     keepWater[k] = 1;
                 } else {
                     const float depth = filled[k] - h[k];
-                    t->wet[k] = static_cast<u8>(std::clamp(depth / (pondDepth_ * 2.0f), 0.3f, 1.0f) * 255.0f);
+                    if (bog) t->wet[k] = static_cast<u8>(std::clamp(depth / (pondDepth_ * 2.0f), 0.3f, 1.0f) * 255.0f);
                     h[k] = filled[k] - 0.05f * depth; // silted up, a hair below the spill level
                 }
             }
+            // Wetland only well inside the basin: rim cells (a neighbor outside) stay dry.
+            if (bog)
+                for (int k : cells) {
+                    const int i = k % n, j = k / n;
+                    for (int d = 0; d < 4; ++d) {
+                        const int ni = i + DX[d], nj = j + DZ[d];
+                        if (ni < 0 || nj < 0 || ni >= n || nj >= n || comp[ni + nj * n] != id) {
+                            t->wet[k] = 0;
+                            break;
+                        }
+                    }
+                }
         }
     }
     priorityFlood(h, n, sea_, filled, recv, order);
@@ -322,7 +337,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             const int idx = static_cast<int>(t->segs.size());
             t->segs.push_back(s);
             // Insert into every bucket its influence box touches.
-            const float reach = std::max(s.ra, s.rb) * 2.5f + bankWidth_ + cellVox_;
+            const float reach = std::max(s.ra, s.rb) * 2.5f + bankWidth_ + bankMax_ + cellVox_;
             const vec2 lo = glm::min(s.a, s.b) - reach, hi = glm::max(s.a, s.b) + reach;
             const float bv = static_cast<float>(bpc * cellVox_);
             const int bi0 = std::max(0, static_cast<int>(std::floor((lo.x - t->x0) / bv)));
@@ -370,7 +385,10 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
         const float u = std::clamp(glm::dot(p - s.a, ab) / std::max(glm::dot(ab, ab), 1e-6f), 0.0f, 1.0f);
         const float dist = glm::length(p - (s.a + ab * u));
         const float r = glm::mix(s.ra, s.rb, u);
-        const float bank = bankWidth_ + r * 1.5f;
+        // Bank width grows with the height of the terrain above the water: slopes of at most ~45 degrees instead of
+        // gorges along every stream (steep walls remain where the valley is narrower than that, e.g. in mountains).
+        const float w0 = glm::mix(s.wa, s.wb, u);
+        const float bank = bankWidth_ + r * 1.5f + std::clamp((out.height - w0) * bankSlope_, 0.0f, bankMax_);
         if (dist > r + bank) continue;
         const float w = glm::mix(s.wa, s.wb, u);
         const float depth = glm::mix(s.da, s.db, u);

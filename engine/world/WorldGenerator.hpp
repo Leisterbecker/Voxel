@@ -56,6 +56,10 @@ struct SurfaceBiome {
         float density;
     };
     std::vector<Vegetation> vegetation;
+    // "wetland" / "shore": never chosen by climate; set from hydrology (silted basins, water edges) where the
+    // climate biome is listed in `from`.
+    std::string special;
+    std::vector<int> specialFrom;
     // Terrain shaping, blended by climate membership.
     float heightOffset = 0.0f, terraceStep = 0.0f, terraceStrength = 0.0f;
 };
@@ -129,6 +133,7 @@ private:
         float river;     // 0..1 river influence
         float strata;
         float water = -1e30f; // river/lake surface (voxels) at this column, -inf if none (sea is separate)
+        u8 waterKind = 0;     // 0 none/sea, 1 river, 2 lake/pond/bog pool
     };
     struct House {
         dvec2 pos;
@@ -175,6 +180,7 @@ private:
         u8 biome[CHUNK_SIZE * CHUNK_SIZE];
         u8 flags[CHUNK_SIZE * CHUNK_SIZE];
         float water[CHUNK_SIZE * CHUNK_SIZE]; // water surface (voxels), at least sea level
+        u8 waterKind[CHUNK_SIZE * CHUNK_SIZE];
         float minHeight, maxHeight, maxWater;
         std::vector<Placement> placements;
     };
@@ -249,6 +255,9 @@ private:
 
     MaterialId water_, stone_, lavaDefault_;
     std::unique_ptr<Hydrology> hydro_;
+    MaterialId riverbedMat_ = AIR, lakebedMat_ = AIR;
+    int wetlandBiome_ = -1, shoreBiome_ = -1;
+    float shoreHeight_ = 0, bogPoolDepth_ = 0;
     float oceanDepthScale_ = 1.0f;
 
     // Caches (thread-safe).

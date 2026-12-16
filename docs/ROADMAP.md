@@ -48,8 +48,14 @@
 - [x] Felsen kantig (Schnittflächen), auch ohne Moos; Moos ohne Ringmuster (D25)
 - [x] Spuren im Gelände: Trampelpfade, alte Wege mit Pflasterresten, Schlammstellen und Suhlen (Senken),
       Mauerreste, kleine überwucherte Ruinen (D26)
-- [ ] Schilf/Rohrkolben an Ufern; Efeu an Stämmen
-- [ ] Mehr Biome (Sumpf, Wüste, Vulkan, Pilzwald), Vulkane, Wasserfälle
+- [ ] Efeu an Stämmen
+- [x] Wassersystem: Erosion, Abfluss, Flüsse aus den Bergen mit fallendem Wasserspiegel, Bergseen und Teiche mit
+      eigenem Wasserspiegel, verlandete Senken als Moor/Sumpf, Uferbiom, tieferes Meer (D27)
+- [x] Wasser- und Uferpflanzen: Schilf, Rohrkolben, Seggen, Seerosen, Laichkraut, Seegras; Treibholz, Muscheln, tote
+      Bäume im Moor (D27)
+- [ ] Echte Wasserfälle (Wasservorhang statt Stufen), Fließrichtung/Animation (Rendering), Gischt
+- [ ] Hydrologie-Kacheln: Übergänge an Kachelgrenzen überblenden; Laden der ersten Kacheln (16 × ~0,35 s) im Hintergrund
+- [ ] Mehr Biome (Wüste, Vulkan, Pilzwald)
 - [ ] Größere Bauwerke (Burgen, Brücken), Innenräume, Dorfvarianten nach Biom
 - [ ] Erzadern, Untergrundseen, unterirdische Flüsse
 - [ ] Strukturen in MagicaVoxel modellieren (`assets/models/`)

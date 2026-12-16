@@ -2,6 +2,51 @@
   "//": "Surface biomes are picked by priority (highest first): the first whose elevation (m) and climate (temperature/humidity, 0..1) ranges match wins. Underground biomes are picked per voxel from two 3D noise values (center = preferred noise coordinates), depth limits and an optional affinity to the surface biome above. grass: density = share of 0.5 m cells holding a tuft, maxHeight in m.",
   "surface": [
     {
+      "name": "wetland", "special": "wetland", "from": ["meadow", "forest", "birch_forest", "taiga"],
+      "//": "Silted-up basins from the hydrology: moor and swamp with sedges, bog pools, birches and dead trees.",
+      "surface": "bog_moss", "subsurface": "peat", "underwater": "peat", "path": "trail",
+      "strata": ["stone", "stone_dark"], "strataThickness": 2.5,
+      "ground": { "trails": 0.0, "oldPaths": 0.0, "mud": 0.12, "mudMaterial": "peat", "mudWetMaterial": "mud_wet" },
+      "grass": { "density": 0.6, "maxHeight": 0.6, "tallShare": 0.3, "tallHeight": 1.0, "seed": "reed_dry",
+                 "materials": ["sedge", "sedge_dark", "grass_blade_dark", "sphagnum"] },
+      "flowers": { "density": 0.01, "materials": ["flower_white", "flower_purple"] },
+      "vegetation": [
+        { "layer": "large", "structure": "snag", "density": 0.03 },
+        { "layer": "large", "structure": "birch", "density": 0.04 },
+        { "layer": "large", "structure": "willow", "density": 0.03 },
+        { "layer": "large", "structure": "spruce_small", "density": 0.02 },
+        { "layer": "small", "structure": "bush_small", "density": 0.04 },
+        { "layer": "small", "structure": "juniper", "density": 0.02 },
+        { "layer": "floor", "structure": "sedges", "density": 0.18 },
+        { "layer": "floor", "structure": "cattails", "density": 0.06 },
+        { "layer": "floor", "structure": "lily_pads", "density": 0.08 },
+        { "layer": "floor", "structure": "reeds", "density": 0.05 },
+        { "layer": "floor", "structure": "twigs", "density": 0.03 },
+        { "layer": "floor", "structure": "stones_small", "density": 0.01 }
+      ]
+    },
+    {
+      "name": "shore", "special": "shore", "from": ["meadow", "forest", "birch_forest", "taiga", "mountains"],
+      "//": "Banks of rivers, lakes and ponds (up to shoreHeight above the water).",
+      "surface": "grass", "subsurface": "dirt", "underwater": "lakebed", "cliff": "stone",
+      "strata": ["stone", "stone_light"], "strataThickness": 2.5,
+      "grass": { "density": 0.55, "maxHeight": 0.7, "tallShare": 0.3, "tallHeight": 1.1, "materials": ["grass_blade", "grass_blade_dark", "sedge"] },
+      "flowers": { "density": 0.02, "materials": ["flower_yellow", "flower_purple", "flower_blue"] },
+      "vegetation": [
+        { "layer": "large", "structure": "willow", "density": 0.3 },
+        { "layer": "large", "structure": "oak", "density": 0.02 },
+        { "layer": "small", "structure": "bush_small", "density": 0.04 },
+        { "layer": "small", "structure": "driftwood", "density": 0.02 },
+        { "layer": "floor", "structure": "reeds", "density": 0.18 },
+        { "layer": "floor", "structure": "cattails", "density": 0.08 },
+        { "layer": "floor", "structure": "sedges", "density": 0.08 },
+        { "layer": "floor", "structure": "lily_pads", "density": 0.06 },
+        { "layer": "floor", "structure": "pondweed", "density": 0.05 },
+        { "layer": "floor", "structure": "stones_small", "density": 0.03 },
+        { "layer": "floor", "structure": "pebbles", "density": 0.02 }
+      ]
+    },
+    {
       "name": "snow", "priority": 100, "elevation": [92, 100000],
       "surface": "snow", "subsurface": "snow", "cliff": "stone", "underwater": "gravel",
       "strata": ["stone", "stone_dark", "stone_light"], "strataThickness": 2.5,
@@ -39,7 +84,13 @@
     {
       "name": "beach", "priority": 80, "elevation": [-3, 0.9],
       "surface": "sand", "subsurface": "sand", "underwater": "sand", "cliff": "stone",
-      "strata": ["sandstone_light", "stone"], "strataThickness": 1.5
+      "strata": ["sandstone_light", "stone"], "strataThickness": 1.5,
+      "vegetation": [
+        { "layer": "floor", "structure": "shells", "density": 0.06 },
+        { "layer": "small", "structure": "driftwood", "density": 0.03 },
+        { "layer": "floor", "structure": "seagrass", "density": 0.06 },
+        { "layer": "floor", "structure": "stones_small", "density": 0.01 }
+      ]
     },
     {
       "name": "badlands", "priority": 50, "climate": { "temperature": [0.6, 1.0], "humidity": [0.0, 0.44] },
@@ -61,6 +112,9 @@
       "flowers": { "density": 0.01, "materials": ["flower_blue", "flower_white"] },
       "ground": { "trails": 0.9, "oldPaths": 0.8, "mud": 0.06 },
       "vegetation": [
+        { "layer": "floor", "structure": "lily_pads", "density": 0.04 },
+        { "layer": "floor", "structure": "pondweed", "density": 0.05 },
+        { "layer": "floor", "structure": "seagrass", "density": 0.03 },
         { "layer": "large", "structure": "wall_ruin", "density": 0.002 },
         { "layer": "small", "structure": "anthill", "density": 0.01 },
         { "layer": "floor", "structure": "chanterelles", "density": 0.006 },
@@ -91,6 +145,9 @@
       "flowers": { "density": 0.03, "materials": ["flower_white", "flower_yellow", "flower_purple"] },
       "ground": { "trails": 1.0, "oldPaths": 1.0, "mud": 0.04 },
       "vegetation": [
+        { "layer": "floor", "structure": "lily_pads", "density": 0.04 },
+        { "layer": "floor", "structure": "pondweed", "density": 0.05 },
+        { "layer": "floor", "structure": "seagrass", "density": 0.03 },
         { "layer": "large", "structure": "wall_ruin", "density": 0.003 },
         { "layer": "large", "structure": "ruin_small", "density": 0.0015 },
         { "layer": "large", "structure": "willow", "density": 0.25 },
@@ -118,6 +175,9 @@
       "flowers": { "density": 0.008, "materials": ["flower_white", "flower_purple"] },
       "ground": { "trails": 1.0, "oldPaths": 1.0, "mud": 0.07 },
       "vegetation": [
+        { "layer": "floor", "structure": "lily_pads", "density": 0.04 },
+        { "layer": "floor", "structure": "pondweed", "density": 0.05 },
+        { "layer": "floor", "structure": "seagrass", "density": 0.03 },
         { "layer": "large", "structure": "wall_ruin", "density": 0.003 },
         { "layer": "large", "structure": "ruin_small", "density": 0.0015 },
         { "layer": "large", "structure": "oak_ancient", "density": 0.006 },
@@ -125,7 +185,7 @@
         { "layer": "floor", "structure": "porcini", "density": 0.008 },
         { "layer": "floor", "structure": "chanterelles", "density": 0.008 },
         { "layer": "floor", "structure": "black_trumpets", "density": 0.006 },
-        { "layer": "floor", "structure": "fairy_ring", "density": 0.002 },
+        { "layer": "small", "structure": "fairy_ring", "density": 0.002 },
         { "layer": "small", "structure": "anthill", "density": 0.006 },
         { "layer": "small", "structure": "rock_bare", "density": 0.008 },
         { "layer": "small", "structure": "bush_large", "density": 0.03 },
@@ -155,11 +215,14 @@
       "flowers": { "density": 0.045, "materials": ["flower_red", "flower_yellow", "flower_white", "flower_blue", "flower_purple"] },
       "ground": { "trails": 0.8, "oldPaths": 1.2, "mud": 0.02 },
       "vegetation": [
+        { "layer": "floor", "structure": "lily_pads", "density": 0.04 },
+        { "layer": "floor", "structure": "pondweed", "density": 0.05 },
+        { "layer": "floor", "structure": "seagrass", "density": 0.03 },
         { "layer": "large", "structure": "wall_ruin", "density": 0.006 },
         { "layer": "large", "structure": "ruin_small", "density": 0.0025 },
         { "layer": "large", "structure": "willow", "density": 0.35 },
         { "layer": "large", "structure": "oak_ancient", "density": 0.002 },
-        { "layer": "floor", "structure": "fairy_ring", "density": 0.003 },
+        { "layer": "small", "structure": "fairy_ring", "density": 0.003 },
         { "layer": "floor", "structure": "molehill", "density": 0.004 },
         { "layer": "floor", "structure": "stones_small", "density": 0.01 },
         { "layer": "small", "structure": "rock_bare", "density": 0.006 },

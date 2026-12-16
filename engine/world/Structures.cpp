@@ -77,6 +77,13 @@ void StructureLibrary::load(const nlohmann::json& j, MaterialRegistry& materials
         s.replaceSolid = def.value("replaceSolid", false);
         s.maxSlope = def.value("maxSlope", s.maxSlope);
         s.nearWater = def.value("nearWater", false);
+        s.inWater = def.value("inWater", false);
+        s.onWater = def.value("onWater", false);
+        if (def.contains("waterDepth")) s.waterDepth = vec2(def["waterDepth"][0].get<float>(), def["waterDepth"][1].get<float>());
+        {
+            const std::string wb = def.value("waterBody", std::string("any"));
+            s.waterBody = wb == "still" ? 1 : wb == "sea" ? 2 : wb == "river" ? 3 : 0;
+        }
         const nlohmann::json params = def.value("params", nlohmann::json::object());
 
         std::vector<VoxelModel> bases;

@@ -85,7 +85,7 @@ private:
     float rainMountain_ = 2.0f, rainHeight_ = 0;
     float streamArea_ = 0, riverArea_ = 0; // catchment (cells * rain) for a stream / a wide river
     float minWidth_ = 0, maxWidth_ = 0, minDepth_ = 0, maxDepth_ = 0;
-    float bankWidth_ = 0, bankHeight_ = 0;
+    float bankWidth_ = 0, bankHeight_ = 0, bankSlope_ = 1.0f, bankMax_ = 0;
     float lakeMinDepth_ = 0;
     float lakeDepth_ = 0, lakeArea_ = 0, pondDepth_ = 0, pondChance_ = 0; // which basins keep open water
     float meander_ = 0.3f;

@@ -1102,7 +1102,7 @@ VoxelModel fallenLog(Ctx& c) {
         const vec3 p = glm::mix(a, e, rng.range(0.2f, 0.8f)) + vec3(0, 1.5f, (rng.chance(0.5f) ? 1.0f : -1.0f) * (r + 1.5f));
         b.blob(p, vec3(2.6f, 2.0f, 2.6f), c.mat("cauliflower", "cauliflower_fungus"), 0.45f, 0.9f, rng.next(), true, 0.45f);
     }
-    if (rng.chance(0.5f))
+    if (rng.chance(c.num("fungusChance", 0.5f)))
         for (int i = rng.rangeInt(2, 5); i > 0; --i) {
             const float side = rng.chance(0.5f) ? 1.0f : -1.0f;
             const vec3 p = glm::mix(a, e, rng.range(0.15f, 0.85f)) + vec3(0, rng.range(-0.3f, 0.3f) * r, side * (r + 0.5f));
@@ -1505,6 +1505,131 @@ VoxelModel ruinSmall(Ctx& c) {
     return b.build();
 }
 
+// ---------------------------------------------------------------------------- water and shore
+// Reeds / cattails / sedges: a clump of upright stalks; tall ones bend at the top, some carry a cattail head.
+VoxelModel reeds(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId stalk = c.mat("stalk", "reed");
+    const MaterialId stalkAlt = c.mat("stalkAlt", "reed_dark");
+    const MaterialId head = c.mat("head", "cattail");
+    const float cattail = c.num("cattailChance", 0.3f);
+    const float spread = c.lenRange("radius", 4.0f, 9.0f);
+    const vec2 hr(c.lenNum("heightMin", 8.0f), c.lenNum("heightMax", 18.0f));
+    const int ext = static_cast<int>(spread) + 4;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, static_cast<int>(hr.y) + 6, ext + 1}, c.scale);
+    const int n = static_cast<int>(spread * spread * c.num("density", 0.45f));
+    for (int i = 0; i < n; ++i) {
+        const ivec3 base(static_cast<int>(std::round(rng.range(-spread, spread))), 0, static_cast<int>(std::round(rng.range(-spread, spread))));
+        if (glm::length(vec2(base.x, base.z)) > spread) continue;
+        const int h = static_cast<int>(rng.range(hr.x, hr.y) * (1.0f - 0.35f * glm::length(vec2(base.x, base.z)) / spread));
+        const ivec3 lean = rng.chance(0.4f) ? ivec3(rng.rangeInt(-1, 1), 0, rng.rangeInt(-1, 1)) : ivec3(0);
+        const MaterialId m = rng.chance(0.35f) ? stalkAlt : stalk;
+        const bool ct = rng.chance(cattail) && h > 8;
+        for (int y = 0; y < h; ++y) {
+            const ivec3 p = base + ivec3(0, y, 0) + (y > h * 0.75f ? lean : ivec3(0));
+            b.set(p, ct && y >= h - 4 && y < h - 1 ? head : m);
+        }
+    }
+    return b.build();
+}
+
+// Water lilies: flat round pads with a notch on the water surface, some white or pink flowers.
+VoxelModel lilyPads(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId pad = c.mat("pad", "lily_pad"), padDark = c.mat("padAlt", "lily_pad_dark");
+    const MaterialId petal = c.mat("petal", rng.chance(0.5f) ? "flower_white" : "flower_pink");
+    const MaterialId center = c.mat("center", "flower_center");
+    const float spread = c.lenRange("radius", 6.0f, 14.0f);
+    const int ext = static_cast<int>(spread) + 6;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 4, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(3, 9); i > 0; --i) {
+        const vec2 p(rng.range(-spread, spread), rng.range(-spread, spread));
+        const float r = rng.range(1.6f, 3.6f);
+        const float notch = rng.range(0, 2 * PI);
+        const MaterialId m = rng.chance(0.35f) ? padDark : pad;
+        b.field(vec3(p.x - r - 1, 0, p.y - r - 1), vec3(p.x + r + 1, 0.9f, p.y + r + 1), [&](vec3 q) -> MaterialId {
+            const vec2 d = vec2(q.x, q.z) - p;
+            if (glm::length(d) > r) return AIR;
+            float a = std::atan2(d.y, d.x) - notch;
+            a = std::atan2(std::sin(a), std::cos(a));
+            return std::abs(a) < 0.35f && glm::length(d) > 0.5f ? AIR : m;
+        }, true);
+        if (rng.chance(0.3f)) {
+            const ivec3 f(static_cast<int>(std::floor(p.x)), 1, static_cast<int>(std::floor(p.y)));
+            for (const ivec3 o : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 0, 1), ivec3(0, 0, -1)}) b.set(f + o, petal);
+            b.set(f, center);
+            b.set(f + ivec3(0, 1, 0), petal);
+        }
+    }
+    return b.build();
+}
+
+// Submerged plants: pondweed (leafy stalks) or seagrass (long ribbons), always shorter than the minimum depth.
+VoxelModel waterweed(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId m = c.mat("material", "pondweed"), mAlt = c.mat("materialAlt", "pondweed_dark");
+    const bool ribbons = c.num("ribbons", 0.0f) > 0.5f;
+    const float spread = c.lenRange("radius", 4.0f, 9.0f);
+    const vec2 hr(c.lenNum("heightMin", 3.0f), c.lenNum("heightMax", 7.0f));
+    const int ext = static_cast<int>(spread) + 3;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, static_cast<int>(hr.y) + 3, ext + 1}, c.scale);
+    for (int i = static_cast<int>(spread * spread * 0.3f); i > 0; --i) {
+        vec3 p(rng.range(-spread, spread), 0, rng.range(-spread, spread));
+        const int h = static_cast<int>(rng.range(hr.x, hr.y));
+        const vec2 sway(rng.range(-0.25f, 0.25f), rng.range(-0.25f, 0.25f));
+        const MaterialId mm = rng.chance(0.4f) ? mAlt : m;
+        for (int y = 0; y < h; ++y) {
+            p += vec3(sway.x, 1.0f, sway.y);
+            b.setIfAir(ivec3(glm::floor(p)), mm);
+            if (!ribbons && y % 2 == 1) b.setIfAir(ivec3(glm::floor(p)) + (y % 4 == 1 ? ivec3(1, 0, 0) : ivec3(0, 0, -1)), mm);
+        }
+    }
+    return b.build();
+}
+
+// Shells and pebbles on a beach.
+VoxelModel shells(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId kinds[3] = {c.mat("a", "shell_white"), c.mat("b", "shell_pink"), c.mat("c", "shell_blue")};
+    const float spread = c.lenRange("radius", 4.0f, 10.0f);
+    const int ext = static_cast<int>(spread) + 2;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 3, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(3, 10); i > 0; --i) {
+        const ivec3 p(static_cast<int>(rng.range(-spread, spread)), 0, static_cast<int>(rng.range(-spread, spread)));
+        const MaterialId m = kinds[rng.next() % 3];
+        b.set(p, m);
+        if (rng.chance(0.5f)) b.set(p + (rng.chance(0.5f) ? ivec3(1, 0, 0) : ivec3(0, 0, 1)), m);
+    }
+    return b.build();
+}
+
+// Dead standing tree (snag): gnarled grey trunk, broken top, a few bare limbs, shelf fungi.
+VoxelModel snag(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId bark = c.mat("bark", "deadwood");
+    const MaterialId fungus = c.mat("fungus", "mushroom_cap_brown");
+    const float height = c.lenRange("height", 50.0f, 110.0f);
+    const float r0 = c.lenRange("trunkRadius", 2.5f, 4.5f);
+    const int ext = static_cast<int>(height * 0.5f) + 12;
+    ModelBuilder b({-ext, -8, -ext}, {ext + 1, static_cast<int>(height) + 10, ext + 1}, c.scale);
+    const auto trunk = trunkPath(rng, height, 0.7f, 5);
+    TrunkStyle ts;
+    ts.gnarl = rng.range(0.4f, 0.8f);
+    ts.flare = rng.range(0.4f, 0.8f);
+    gnarledTrunk(b, trunk, r0, r0 * 0.55f, bark, rng.next(), ts);
+    roots(b, rng, r0, bark);
+    for (int i = rng.rangeInt(1, 4); i > 0; --i) {
+        const vec3 at = pathPoint(trunk, rng.range(0.4f, 0.9f));
+        b.capsule(at, at + dirFromAngles(rng.range(0, 2 * PI), rng.range(0.1f, 0.7f)) * rng.range(10.0f, 30.0f), r0 * 0.3f, 0.6f, bark);
+    }
+    for (int i = rng.rangeInt(0, 4); i > 0; --i) {
+        const vec3 at = pathPoint(trunk, rng.range(0.1f, 0.6f));
+        const float az = rng.range(0, 2 * PI);
+        b.blob(at + vec3(std::cos(az), 0, std::sin(az)) * (r0 + 1.0f), vec3(2.2f, 0.7f, 2.2f), fungus, 0.1f, 0.5f, rng.next(), true);
+    }
+    return b.build();
+}
+
 using GenFn = VoxelModel (*)(Ctx&);
 const std::unordered_map<std::string, GenFn>& registry() {
     static const std::unordered_map<std::string, GenFn> r = {
@@ -1517,6 +1642,8 @@ const std::unordered_map<std::string, GenFn>& registry() {
         {"mushrooms", mushrooms},          {"flower_clump", flowerClump}, {"fairy_ring", fairyRing},
         {"anthill", anthill},              {"molehill", molehill},        {"tree_willow", treeWillow},
         {"wall_ruin", wallRuin},           {"ruin_small", ruinSmall},
+        {"reeds", reeds},                  {"lily_pads", lilyPads},       {"waterweed", waterweed},
+        {"shells", shells},                {"snag", snag},
     };
     return r;
 }

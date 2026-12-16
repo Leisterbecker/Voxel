@@ -24,7 +24,9 @@
     "rainMountain": 2.0, "rainHeight": 80.0,
     "streamArea": 0.15, "riverArea": 6.0,
     "minWidth": 1.2, "maxWidth": 16.0, "minDepth": 0.3, "maxDepth": 2.5,
-    "bankWidth": 4.0, "bankHeight": 0.4, "lakeMinDepth": 0.3, "meander": 0.35
+    "bankWidth": 4.0, "bankHeight": 0.4, "lakeMinDepth": 0.3, "meander": 0.35,
+    "lakeDepth": 4.0, "lakeArea": 0.01, "pondDepth": 1.2, "pondChance": 0.25,
+    "riverbedMaterial": "riverbed", "lakebedMaterial": "lakebed", "shoreHeight": 1.0, "bogPoolDepth": 0.35
   },
   "ground": {
     "//": "Ground features (D26). trailWidth/oldPathWidth: half-width in m (biomes scale it), mudDepth: wallow depth in m.",

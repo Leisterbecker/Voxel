@@ -39,6 +39,9 @@ assets/          JSON-Daten (siehe README)
   Baumkronen = Laubballen (Lobes) aus kleinen Büscheln an einem Astskelett, drei Blatttöne (`drawLobes` in
   `Generators.cpp`, D23). Arten: Eiche, alte Eiche, Buche, Ahorn, Birke, Fichte, Tanne, Waldkiefer, Akazie;
   Waldboden (Ebene `floor`, 1,1-m-Zellen): Farne, Totholz, Stümpfe, Zweige, Kiesel, Pilze, Blumenbüschel (D24).
+* **Wasser** (D27): `Hydrology` rechnet pro 2-km-Kachel Erosion, Abfluss, Seen und Flüsse auf einem 8-m-Raster;
+  jede Spalte hat einen eigenen Wasserspiegel (`Column::water`). Sonderbiome `shore`/`wetland` kommen aus der Hydrologie.
+  `--map … --pos x,0,z` loggt Boden- und Wasserhöhe an der Position.
 * **Gras**: Büschel auf 0,5-m-Raster aus einzelnen Halmen mit Lücken, `biomes.json` → `grass.density` (Anteil Zellen),
   `maxHeight` in Metern. Mehrere Zufallswerte aus einem Hash nur per `hashCombine(h, k)`, nie `h >> k` (D23).
 
