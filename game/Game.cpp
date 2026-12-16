@@ -76,6 +76,18 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
         } else if (a == "--move-frames") o.moveFrames = std::stoi(next());
         else if (a == "--stream-test") o.streamTest = std::stod(next());
         else if (a == "--walk") o.walk = true;
+        else if (a == "--features-off") {
+            std::stringstream list(next());
+            for (std::string f; std::getline(list, f, ',');) {
+                if (f == "shadows") o.featuresOff |= FEATURE_SHADOWS;
+                else if (f == "ao") o.featuresOff |= FEATURE_AO;
+                else if (f == "indirect") o.featuresOff |= FEATURE_SKY_OCCLUSION;
+                else if (f == "water") o.featuresOff |= FEATURE_WATER;
+                else if (f == "temporal") o.featuresOff |= FEATURE_TEMPORAL;
+                else if (f == "exposure") o.featuresOff |= FEATURE_AUTO_EXPOSURE;
+                else throw std::runtime_error("Unknown feature: " + f);
+            }
+        }
         else if (a == "--move-realtime") o.moveRealtime = true;
         else if (a == "--capture-every") o.captureEvery = std::stoi(next());
         else if (a == "--help") {
@@ -83,6 +95,7 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
                         "          [--screenshot file.bmp] [--validation] [--debug-view 0-7]\n"
                         "          [--move vx,vy,vz] [--move-frames n] [--walk] [--move-realtime]\n"
                         "          [--capture-every n] [--stream-test seconds]\n"
+                        "          [--features-off shadows,ao,indirect,water,temporal,exposure]\n"
                         "          [--settings override.json] [--map file.bmp [--map-radius m] [--find-caves]]\n"
                         "          [--catalog dir [--catalog-filter id,id]]\n");
             std::exit(0);
@@ -121,6 +134,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     }
     hour_ = options.hour.value_or(settings.value("startHour", 9.5f));
     debugView_ = options.debugView;
+    features_ &= ~options.featuresOff;
 
     materials_.loadFromJson(loadJson("materials.json"));
     structures_.load(loadJson("structures.json"), materials_, worldSettings.levels, voxelSize_);
@@ -270,10 +284,10 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time)
         const i64 chunkVoxels = static_cast<i64>(CHUNK_SIZE) << l;
         const i64vec3 originChunk = origin / chunkVoxels; // exact, origin is aligned
         const i64vec3 rel = lv.min - originChunk;
-        const i64vec3 mod(floorMod(originChunk.x, static_cast<i64>(ws.grid.x)), floorMod(originChunk.y, static_cast<i64>(ws.grid.y)),
-                          floorMod(originChunk.z, static_cast<i64>(ws.grid.z)));
+        const i64vec3 mod(floorMod(lv.min.x, static_cast<i64>(ws.grid.x)), floorMod(lv.min.y, static_cast<i64>(ws.grid.y)),
+                          floorMod(lv.min.z, static_cast<i64>(ws.grid.z)));
         u.levels[l].gridMinRel = ivec4(ivec3(rel), lv.valid ? 1 : 0);
-        u.levels[l].slotOffset = ivec4(ivec3(mod), 0);
+        u.levels[l].slotOffset = ivec4(ivec3(mod), static_cast<int>(lv.topChunkY - originChunk.y));
     }
     return u;
 }
@@ -302,6 +316,9 @@ void Game::drawUi(double fps, const dvec3& eye) {
     ImGui::SetNextWindowBgAlpha(0.75f);
     ImGui::Begin("Debug (F1)", nullptr, ImGuiWindowFlags_AlwaysAutoResize);
     ImGui::Text("%.0f FPS  (%.2f ms)  GPU %.2f ms", fps, 1000.0 / std::max(fps, 1.0), renderer_.gpuFrameMs());
+    ImGui::Text("GPU ms: Raymarch %.2f  Indirekt %.2f  Licht-Mittel %.2f  Belichtung %.2f  Composite %.2f  TAA %.2f",
+                renderer_.passMs(0), renderer_.passMs(1), renderer_.passMs(2), renderer_.passMs(3), renderer_.passMs(4),
+                renderer_.passMs(5));
     const VkExtent2D re = renderer_.renderExtent();
     ImGui::Text("Aufloesung: %ux%u", re.width, re.height);
     const dvec3 m = tr.position * static_cast<double>(voxelSize_);
@@ -440,13 +457,21 @@ int Game::run() {
         auto& body = registry_.get<CharacterBody>(player_);
         auto& pc = registry_.get<PlayerControl>(player_);
         const bool ready = world_->isLoadedAround(tr.position);
+        if (automated && options_.move && options_.walk && movedFrames >= 0) {
+            // Walking test: hold W (and Shift above walking speed) towards the --move direction, so the player
+            // moves with real physics, collisions and step-ups at the real frame rate.
+            const dvec3 v = *options_.move;
+            tr.yaw = static_cast<float>(std::atan2(v.x, -v.z));
+            input.down[SDL_SCANCODE_W] = true;
+            input.down[SDL_SCANCODE_LSHIFT] = glm::length(dvec2(v.x, v.z)) > 5.0;
+            pc.flying = false;
+        }
         players_->update(tr, body, pc, input, window_->mouseCaptured(), *world_, materials_, ready, time, dt);
-        if (automated && options_.move && movedFrames >= 0) {
-            // Streaming tests: fixed 1/30 s steps (deterministic) or the real frame time (--move-realtime, so world
-            // generation competes for time as in the game). --walk keeps the feet on the terrain surface.
+        if (automated && options_.move && !options_.walk && movedFrames >= 0) {
+            // Fly-through streaming tests: fixed 1/30 s steps (deterministic) or the real frame time
+            // (--move-realtime, so world generation competes for time as in the game).
             const double step = options_.moveRealtime ? std::min(static_cast<double>(dt), 0.25) : 1.0 / 30.0;
             tr.position += *options_.move * step / static_cast<double>(voxelSize_);
-            if (options_.walk) tr.position.y = std::ceil(generator_->surfaceAt(tr.position.x, tr.position.z).height);
             body.position = tr.position;
             body.velocity = dvec3(0);
             pc.flying = true;
@@ -486,14 +511,22 @@ int Game::run() {
                     std::filesystem::path p = options_.screenshot;
                     p.replace_filename(p.stem().string() + std::format("_{:04}", movedFrames) + p.extension().string());
                     const dvec3 m = tr.position * static_cast<double>(voxelSize_);
-                    log::info("Series frame {} at ({:.1f}, {:.1f}, {:.1f}) m, t={:.2f} s, exposure {:.2f}, luminance {:.4f}",
-                              movedFrames, m.x, m.y, m.z, time, renderer_.exposure(), renderer_.averageLuminance());
+                    log::info("Series frame {} at ({:.1f}, {:.1f}, {:.1f}) m, t={:.2f} s, exposure {:.2f}, luminance {:.4f}, "
+                              "GPU {}",
+                              movedFrames, m.x, m.y, m.z, time, renderer_.exposure(), renderer_.averageLuminance(),
+                              renderer_.passTimings());
                     renderer_.requestScreenshot(p);
                 }
             }
             if (!screenshotRequested && capture) {
                 const dvec3 m = tr.position * static_cast<double>(voxelSize_);
-                log::info("Capturing at ({:.1f}, {:.1f}, {:.1f}) m", m.x, m.y, m.z);
+                log::info("Capturing at ({:.1f}, {:.1f}, {:.1f}) m, GPU {}", m.x, m.y, m.z, renderer_.passTimings());
+                for (int l = 0; l < world_->settings().levels; ++l) {
+                    const GpuWorld::GridBox b = gpuWorld_.gridBox(l);
+                    const double cm = static_cast<double>(CHUNK_SIZE << l) * voxelSize_;
+                    log::info("  level {} box y {:.0f}..{:.0f} m, content top {:.0f} m", l, b.min.y * cm,
+                              (b.min.y + world_->settings().grid.y) * cm, b.topChunkY * cm);
+                }
                 const World::Demand d = world_->gpuDemand();
                 size_t records = 0, bricks = 0;
                 for (int l = 0; l < world_->settings().levels; ++l) {

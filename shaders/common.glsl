@@ -2,7 +2,8 @@
 
 struct LevelUniform {
     ivec4 gridMinRel; // xyz: min chunk relative to render origin (level chunks), w: committed (0/1)
-    ivec4 slotOffset; // xyz: render origin chunk mod grid
+    ivec4 slotOffset; // xyz: toroidal slot of the box's min chunk (gridMin mod grid), w: top of content (chunk y,
+                      //    relative to the render origin; only air at and above it)
 };
 
 layout(std140, set = 0, binding = 1) uniform Frame {
@@ -36,32 +37,34 @@ layout(std140, set = 0, binding = 1) uniform Frame {
 
 layout(std430, set = 0, binding = 2) readonly buffer GridBuffer { uint gridSlots[]; };
 layout(std430, set = 0, binding = 3) readonly buffer RecordBuffer { uint records[]; };
-// Brick pools: brick b lives in pool b >> U.misc.x at index b & mask (see GpuWorld). Selected with a switch so
-// no non-uniform descriptor indexing is needed.
+// Brick pools: brick b lives in pool b >> U.misc.x at index b & mask (see GpuWorld). Selected with a chain of
+// branches (no non-uniform descriptor indexing needed); the specialization constant removes the unused ones.
 const int MAX_BRICK_POOLS = 16;
+// Pools actually in use (set at pipeline creation): the pool selection below folds to that many branches.
+layout(constant_id = 0) const int BRICK_POOL_COUNT = MAX_BRICK_POOLS;
+// Dense brick layout: 2 occupancy words (bit cx + 4 cy + 16 cz set if the 2^3 cell holds a voxel), then 512 u16.
+const uint BRICK_WORDS = 258u;
 layout(std430, set = 0, binding = 4) readonly buffer BrickBuffer { uint words[]; } brickPools[MAX_BRICK_POOLS];
 
 uint brickWord(uint brick, uint word) {
     uint pool = brick >> uint(U.misc.x);
-    uint i = (brick & ((1u << uint(U.misc.x)) - 1u)) * 256u + word;
-    switch (pool) {
-    case 0u: return brickPools[0].words[i];
-    case 1u: return brickPools[1].words[i];
-    case 2u: return brickPools[2].words[i];
-    case 3u: return brickPools[3].words[i];
-    case 4u: return brickPools[4].words[i];
-    case 5u: return brickPools[5].words[i];
-    case 6u: return brickPools[6].words[i];
-    case 7u: return brickPools[7].words[i];
-    case 8u: return brickPools[8].words[i];
-    case 9u: return brickPools[9].words[i];
-    case 10u: return brickPools[10].words[i];
-    case 11u: return brickPools[11].words[i];
-    case 12u: return brickPools[12].words[i];
-    case 13u: return brickPools[13].words[i];
-    case 14u: return brickPools[14].words[i];
-    default: return brickPools[15].words[i];
-    }
+    uint i = (brick & ((1u << uint(U.misc.x)) - 1u)) * BRICK_WORDS + word;
+    if (BRICK_POOL_COUNT <= 1 || pool == 0u) return brickPools[0].words[i];
+    if (BRICK_POOL_COUNT <= 2 || pool == 1u) return brickPools[1].words[i];
+    if (BRICK_POOL_COUNT <= 3 || pool == 2u) return brickPools[2].words[i];
+    if (BRICK_POOL_COUNT <= 4 || pool == 3u) return brickPools[3].words[i];
+    if (BRICK_POOL_COUNT <= 5 || pool == 4u) return brickPools[4].words[i];
+    if (BRICK_POOL_COUNT <= 6 || pool == 5u) return brickPools[5].words[i];
+    if (BRICK_POOL_COUNT <= 7 || pool == 6u) return brickPools[6].words[i];
+    if (BRICK_POOL_COUNT <= 8 || pool == 7u) return brickPools[7].words[i];
+    if (BRICK_POOL_COUNT <= 9 || pool == 8u) return brickPools[8].words[i];
+    if (BRICK_POOL_COUNT <= 10 || pool == 9u) return brickPools[9].words[i];
+    if (BRICK_POOL_COUNT <= 11 || pool == 10u) return brickPools[10].words[i];
+    if (BRICK_POOL_COUNT <= 12 || pool == 11u) return brickPools[11].words[i];
+    if (BRICK_POOL_COUNT <= 13 || pool == 12u) return brickPools[12].words[i];
+    if (BRICK_POOL_COUNT <= 14 || pool == 13u) return brickPools[13].words[i];
+    if (BRICK_POOL_COUNT <= 15 || pool == 14u) return brickPools[14].words[i];
+    return brickPools[15].words[i];
 }
 
 struct Material {
@@ -99,6 +102,9 @@ layout(set = 0, binding = 10, rgba16f) uniform image2D history[2];
 // Tone-mapped color before anti-aliasing (composite.comp) and the TAA history (taa.comp).
 layout(set = 0, binding = 12, rgba16f) uniform image2D gColor;
 layout(set = 0, binding = 13, rgba16f) uniform image2D colorHistory[2];
+// Indirect light at half resolution (indirect.comp): one sample per 2x2 block, rgb radiance, a = index (0..3) of
+// the pixel in the block it was traced from, or -1 for none.
+layout(set = 0, binding = 14, rgba16f) uniform image2D gIndirect;
 
 // Eye adaptation state, written by exposure.comp, persistent across frames.
 layout(std430, set = 0, binding = 11) buffer ExposureBuffer {
@@ -146,9 +152,12 @@ uint materialFlags(uint m) { return uint(materials[m].params.y); }
 // World lookup
 // ---------------------------------------------------------------------------------------
 
+// Slot of a chunk inside the level's box (callers check chunkInLevel first). The grid is toroidal; slotOffset holds
+// the slot of the box's min corner, so a subtraction and one conditional wrap replace an integer modulo per step.
 uint slotValue(int level, ivec3 chunkRel) {
     ivec3 g = U.grid.xyz;
-    ivec3 s = (chunkRel + U.levels[level].slotOffset.xyz + g * 4096) % g;
+    ivec3 s = chunkRel - U.levels[level].gridMinRel.xyz + U.levels[level].slotOffset.xyz;
+    s -= g * ivec3(greaterThanEqual(s, g));
     return gridSlots[level * g.x * g.y * g.z + s.x + g.x * (s.y + g.y * s.z)];
 }
 
@@ -157,9 +166,15 @@ bool chunkInLevel(int level, ivec3 chunkRel) {
     return all(greaterThanEqual(chunkRel, lo)) && all(lessThan(chunkRel, lo + U.grid.xyz));
 }
 
+uvec2 brickOccupancy(uint brick) { return uvec2(brickWord(brick, 0u), brickWord(brick, 1u)); }
+bool cellOccupied(uvec2 occ, ivec3 local) {
+    uint bit = uint((local.x >> 1) + 4 * (local.y >> 1) + 16 * (local.z >> 1));
+    return ((bit < 32u ? occ.x >> bit : occ.y >> (bit - 32u)) & 1u) != 0u;
+}
+
 uint brickVoxel(uint brick, ivec3 local) {
     uint vi = uint(local.x + local.y * 8 + local.z * 64);
-    uint word = brickWord(brick, vi >> 1);
+    uint word = brickWord(brick, 2u + (vi >> 1));
     return (word >> ((vi & 1u) * 16u)) & 0xFFFFu;
 }
 

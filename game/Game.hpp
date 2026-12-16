@@ -37,9 +37,10 @@ struct LaunchOptions {
     std::string catalogFilter;           // with --catalog: comma-separated structure ids (empty = all)
     std::optional<dvec3> move;           // automated: after loading, fly with this velocity (m/s) ...
     int moveFrames = 90;                 // ... for this many frames of 1/30 s, then capture without waiting
-    bool walk = false;                   // --move on the ground (feet on the terrain surface) instead of flying
+    bool walk = false;                   // --move by holding W (Shift above 5 m/s) with real player physics
     bool moveRealtime = false;           // --move by the real frame time instead of fixed 1/30 s steps
     int captureEvery = 0;                // with --move: also save a frame every n frames (<screenshot>_NNNN.bmp)
+    u32 featuresOff = 0;                 // --features-off shadows,ao,indirect,water,temporal,exposure (profiling)
     double streamTest = 0.0;             // > 0: headless streaming test for this many seconds (see StreamTest.hpp)
     std::filesystem::path settingsOverride; // JSON merge-patch applied on top of assets/settings.json
     static LaunchOptions parse(int argc, char** argv);
