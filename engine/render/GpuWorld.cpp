@@ -3,6 +3,7 @@
 #include "core/Log.hpp"
 
 #include <cstring>
+#include <unordered_set>
 
 namespace vox {
 
@@ -71,7 +72,14 @@ void GpuWorld::push(Target t, VkDeviceSize dstOffset, const void* data, size_t s
 u32 GpuWorld::uploadChunk(const Chunk& chunk) {
     const int dense = chunk.denseBrickCount();
     if (freeRecords_.empty() || freeBricks_.size() < static_cast<size_t>(dense)) {
-        if (!outOfMemory_) log::warn("GPU world memory full: raise renderer.brickBudgetMB in settings.json");
+        if (!outOfMemory_) {
+            if (freeRecords_.empty())
+                log::warn("GPU world memory full: all {} chunk records used, raise renderer.chunkRecords in settings.json",
+                          recordCapacity_);
+            else
+                log::warn("GPU world memory full: {} of {} bricks used, raise renderer.brickBudgetMB in settings.json",
+                          brickCapacity_ - freeBricks_.size(), brickCapacity_);
+        }
         outOfMemory_ = true;
         return INVALID;
     }
@@ -106,46 +114,39 @@ void GpuWorld::freeChunk(u32 record) {
     outOfMemory_ = false;
 }
 
-void GpuWorld::uploadGrid(int level, const std::vector<u32>& slots) {
+void GpuWorld::uploadGrid(int level, const std::vector<u32>& slots, i64vec3 boxMin) {
     push(GRID, static_cast<VkDeviceSize>(level) * slots.size() * 4, slots.data(), slots.size() * 4);
+    pendingOps_.back().level = level;
+    pendingOps_.back().boxMin = boxMin;
 }
 
-void GpuWorld::recordUploads(VkCommandBuffer cmd, int frame) {
+void GpuWorld::stageUploads(int frame) {
+    std::vector<CopyGroup>& groups = staged_[frame];
+    groups.clear();
     if (pendingOps_.empty()) return;
     Buffer& staging = staging_[frame];
-    std::array<std::vector<VkBufferCopy>, 3> regions;
+    groups.emplace_back();
+    std::unordered_set<u64> written; // (target, dstOffset) in the current group
     size_t used = 0;
     size_t consumed = 0;
     for (; consumed < pendingOps_.size(); ++consumed) {
         const Op& op = pendingOps_[consumed];
         if (used + op.size > stagingSize_) break;
+        // Destination regions of one vkCmdCopyBuffer must not overlap. The same grid level, record or brick can
+        // be written twice within one frame (commit + retry, repeated edits, freed and reused slots); writes of
+        // one kind always cover the same aligned ranges, so equal offsets are the only possible overlap. On a
+        // repeat, start a new group that is ordered after the previous one.
+        const u64 key = (static_cast<u64>(op.target) << 62) | op.dstOffset;
+        if (!written.insert(key).second) {
+            groups.emplace_back();
+            written.clear();
+            written.insert(key);
+        }
         std::memcpy(static_cast<u8*>(staging.mapped) + used, pendingData_.data() + op.srcOffset, op.size);
-        regions[op.target].push_back({used, op.dstOffset, op.size});
+        groups.back().regions[op.target].push_back({used, op.dstOffset, op.size});
         used += op.size;
+        if (op.target == GRID) gridBoxes_[op.level] = {op.boxMin, true};
     }
-
-    VkMemoryBarrier2 before{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
-    before.srcStageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
-    before.srcAccessMask = VK_ACCESS_2_SHADER_STORAGE_READ_BIT;
-    before.dstStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
-    before.dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
-    VkDependencyInfo dep{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
-    dep.memoryBarrierCount = 1;
-    dep.pMemoryBarriers = &before;
-    vkCmdPipelineBarrier2(cmd, &dep);
-
-    const VkBuffer targets[3] = {grid_.buffer, records_.buffer, bricks_.buffer};
-    for (int t = 0; t < 3; ++t)
-        if (!regions[t].empty())
-            vkCmdCopyBuffer(cmd, staging.buffer, targets[t], static_cast<uint32_t>(regions[t].size()), regions[t].data());
-
-    VkMemoryBarrier2 after{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
-    after.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
-    after.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
-    after.dstStageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
-    after.dstAccessMask = VK_ACCESS_2_SHADER_STORAGE_READ_BIT;
-    dep.pMemoryBarriers = &after;
-    vkCmdPipelineBarrier2(cmd, &dep);
 
     if (consumed == pendingOps_.size()) {
         pendingOps_.clear();
@@ -157,6 +158,39 @@ void GpuWorld::recordUploads(VkCommandBuffer cmd, int frame) {
         pendingOps_.erase(pendingOps_.begin(), pendingOps_.begin() + static_cast<std::ptrdiff_t>(consumed));
         for (Op& op : pendingOps_) op.srcOffset -= dataStart;
     }
+}
+
+void GpuWorld::recordUploads(VkCommandBuffer cmd, int frame) {
+    const std::vector<CopyGroup>& groups = staged_[frame];
+    if (groups.empty()) return;
+    const VkBuffer targets[3] = {grid_.buffer, records_.buffer, bricks_.buffer};
+    VkMemoryBarrier2 barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
+    VkDependencyInfo dep{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+    dep.memoryBarrierCount = 1;
+    dep.pMemoryBarriers = &barrier;
+    barrier.srcStageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+    barrier.srcAccessMask = VK_ACCESS_2_SHADER_STORAGE_READ_BIT;
+    barrier.dstStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+    barrier.dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+    vkCmdPipelineBarrier2(cmd, &dep);
+    for (size_t g = 0; g < groups.size(); ++g) {
+        if (g > 0) {
+            barrier.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+            barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+            barrier.dstStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+            barrier.dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+            vkCmdPipelineBarrier2(cmd, &dep);
+        }
+        for (int t = 0; t < 3; ++t) {
+            const auto& r = groups[g].regions[t];
+            if (!r.empty()) vkCmdCopyBuffer(cmd, staging_[frame].buffer, targets[t], static_cast<uint32_t>(r.size()), r.data());
+        }
+    }
+    barrier.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+    barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+    barrier.dstStageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+    barrier.dstAccessMask = VK_ACCESS_2_SHADER_STORAGE_READ_BIT;
+    vkCmdPipelineBarrier2(cmd, &dep);
 }
 
 GpuWorld::Stats GpuWorld::stats() const {

@@ -55,3 +55,30 @@ reproduzierbar.
 Statt die Strahlposition per Epsilon über die Zellgrenze zu schieben, wird die Zellkoordinate der
 überschrittenen Achse explizit gesetzt. Epsilons verschwinden bei streifenden Strahlen in der Float-Genauigkeit
 und führten zu Endlosschleifen (sichtbar als Linien).
+
+## D12 – Voxelgröße bleibt 10 cm
+Referenz *Lay of the Land* nutzt laut Entwickler ebenfalls 10-cm-Voxel. Der Unterschied im Look liegt an Licht
+(weiche Schatten, Bounce, Augenanpassung, Dunst) und an den Modellen (Kronen aus vielen Blattbüscheln, größere
+Bäume, lockeres Gras), nicht am Raster. Kleinere Voxel würden Speicher und Sichtweite kosten, ohne das zu lösen.
+
+## D13 – Stochastisches Licht mit temporaler Akkumulation (nur Licht, nicht Farbe)
+Pro Pixel und Frame ein Sonnenstrahl mit Jitter im Sonnenkegel und ein kosinusgewichteter indirekter Strahl
+(Himmel oder ein Abprall mit Sonne + Emission), R2-Folge je Pixel. Akkumuliert wird nur das Licht (demoduliert),
+Albedo und Direktanteil bleiben pro Frame scharf. Reprojektion über die Trefferposition; History wird nur
+übernommen, wenn Flächencode (Normale + LOD-Ebene) und Ebene übereinstimmen – keine Farb-Clamps, die das Rauschen
+wieder einführen würden, und kein Ghosting an Kanten. Junge History wird im Composite kantenbewusst geglättet.
+Ersetzt die zwei festen Himmelssicht-Strahlen pro Voxel (die als Salz-und-Pfeffer-Muster sichtbar waren).
+Emissive Voxel beleuchten ihre Umgebung damit bereits über den Abprall (grob, rauscht bei kleinen Quellen).
+
+## D14 – Augenanpassung
+Geometrisches Mittel der Szenenhelligkeit (64×64 Stichproben) → Belichtung `(ref/lum)^strength`, begrenzt und
+zeitlich geglättet. Teilanpassung (strength < 1): Wald wird lesbar, bleibt aber dunkler als die Wiese; Höhlen
+bleiben dunkel (max. Belichtung).
+
+## D15 – Fehlende Chunks: Rückfall auf gröbere Ebene statt Luft
+Reicht der GPU-Speicher nicht, bekommt ein Chunk den Slot `SLOT_MISSING`; der Raymarcher setzt den Strahl dort in
+der nächstgröberen Ebene fort (deren Box enthält die feinere). Fehlgeschlagene Uploads werden jedes Frame erneut
+versucht (fein vor grob, direkt nach Commits, die Speicher freigeben). Früher war ein solcher Chunk Luft → Löcher
+mit Blick auf Dahinterliegendes. Zusätzlich: Grid-Uploads tragen ihre Box, die Uniforms nutzen die Box, deren Grid
+in diesem Frame auf der GPU liegt; überlappende Kopierziele werden in getrennte, per Barriere geordnete Gruppen
+aufgeteilt (überlappende Regionen in einem `vkCmdCopyBuffer` sind undefiniert).

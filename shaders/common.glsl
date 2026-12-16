@@ -19,6 +19,13 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     uvec4 flags;     // x: features, y: debug view, zw: size
     vec4 cursor;     // xyz: brush center (relative), w: radius
     vec4 lantern;    // rgb, w: range (voxels)
+    vec4 prevCamPos;  // xyz: previous frame's camera relative to the current render origin, w: history valid (0/1)
+    vec4 prevForward; // w: previous tan(fovY/2)
+    vec4 prevRight;   // w: previous aspect
+    vec4 prevUp;      // w: unused
+    vec4 lighting;    // x: sun angular radius (rad), y: indirect light strength, z: max history frames, w: frame time (s)
+    ivec4 temporal;   // xyz: previous render origin minus current (level-0 voxels), w: index of the current buffers (0/1)
+    vec4 exposureParams; // x: reference luminance, y: adaptation strength (0..1), z: min exposure, w: max exposure
     LevelUniform levels[8];
 } U;
 
@@ -33,6 +40,7 @@ struct Material {
 layout(std430, set = 0, binding = 5) readonly buffer MaterialBuffer { Material materials[]; };
 
 const uint SLOT_UNIFORM = 0x80000000u;
+const uint SLOT_MISSING = 0x7FFFFFFFu; // content without GPU memory yet: use the next coarser level there
 const uint MAT_SOLID = 1u;
 const uint MAT_LIQUID = 2u;
 const uint MAT_PLANT = 4u;
@@ -43,6 +51,52 @@ const uint FEATURE_AO = 2u;
 const uint FEATURE_SKY_OCCLUSION = 4u;
 const uint FEATURE_LANTERN = 8u;
 const uint FEATURE_WATER = 16u;
+const uint FEATURE_TEMPORAL = 32u;
+const uint FEATURE_AUTO_EXPOSURE = 64u;
+
+// Lighting G-buffer shared by raymarch.comp (writes), temporal.comp and composite.comp.
+// gPos: xyz hit position relative to the render origin (level-0 voxels), w: surface code (normal index + 6 * level)
+//       or -1 when the pixel has no accumulated lighting (sky, debug views).
+// gAlbedo: rgb factor applied to the accumulated light, w: fog distance (level-0 voxels) or -1 for no fog.
+// gDirect: radiance that is not accumulated (sky, emission, lantern, water reflection).
+// gLight: this frame's noisy light sample (sun + indirect), history: accumulated light, w: frame count.
+layout(set = 0, binding = 6, rgba32f) uniform image2D gPos[2];
+layout(set = 0, binding = 7, rgba16f) uniform image2D gAlbedo;
+layout(set = 0, binding = 8, rgba16f) uniform image2D gDirect;
+layout(set = 0, binding = 9, rgba16f) uniform image2D gLight;
+layout(set = 0, binding = 10, rgba16f) uniform image2D history[2];
+
+// Eye adaptation state, written by exposure.comp, persistent across frames.
+layout(std430, set = 0, binding = 11) buffer ExposureBuffer {
+    float exposure;   // multiplier applied before tone mapping
+    float averageLum; // geometric mean scene luminance (before exposure)
+    float pad0, pad1;
+} E;
+
+float luminance(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+
+int curBuf() { return U.temporal.w; }
+int prevBuf() { return 1 - U.temporal.w; }
+
+vec3 normalFromCode(float code) {
+    int k = int(code) % 6;
+    vec3 n = vec3(0.0);
+    n[k >> 1] = (k & 1) == 0 ? 1.0 : -1.0;
+    return n;
+}
+float levelScaleFromCode(float code) { return float(1 << (int(code) / 6)); }
+float surfaceCode(ivec3 n, int level) {
+    int k = n.x != 0 ? (n.x > 0 ? 0 : 1) : (n.y != 0 ? (n.y > 0 ? 2 : 3) : (n.z > 0 ? 4 : 5));
+    return float(k + 6 * level);
+}
+
+// Camera ray through pixel center `px` (current frame).
+vec3 cameraRay(vec2 px, ivec2 size) {
+    vec2 uv = (px + 0.5) / vec2(size) * 2.0 - 1.0;
+    uv.y = -uv.y;
+    float tanHalf = U.camForward.w;
+    return normalize(U.camForward.xyz + uv.x * tanHalf * U.camRight.w * U.camRight.xyz + uv.y * tanHalf * U.camUp.xyz);
+}
 
 uint materialFlags(uint m) { return uint(materials[m].params.y); }
 
@@ -72,7 +126,7 @@ uint voxelAt(int level, ivec3 v) {
     ivec3 c = v >> 5;
     if (!chunkInLevel(level, c)) return 0u;
     uint sv = slotValue(level, c);
-    if (sv == 0u) return 0u;
+    if (sv == 0u || sv == SLOT_MISSING) return 0u;
     if ((sv & SLOT_UNIFORM) != 0u) return sv & 0xFFFFu;
     ivec3 local = v & 31;
     ivec3 b = local >> 3;
@@ -114,3 +168,51 @@ float valueNoise2(vec2 p) {
     float c = hashF(ivec3(i + ivec2(0, 1), 0)), d = hashF(ivec3(i + ivec2(1, 1), 0));
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
+
+// ---------------------------------------------------------------------------------------
+// Sky, fog, tone mapping
+// ---------------------------------------------------------------------------------------
+
+// Sky radiance. `sunDisk` = 0 leaves out the sun disc (indirect rays sample the sun separately).
+vec3 skyColor(vec3 rd, float sunDisk) {
+    vec3 sun = U.sunDir.xyz;
+    float y = rd.y;
+    vec3 col = mix(U.skyHorizon.rgb, U.skyZenith.rgb, pow(clamp(y, 0.0, 1.0), 0.45));
+    col = mix(col, U.skyHorizon.rgb * 0.6, clamp(-y * 3.0, 0.0, 1.0));
+    float sd = max(dot(rd, sun), 0.0);
+    col += U.sunColor.rgb * (pow(sd, 8.0) * 0.12 + pow(sd, 128.0) * 0.6);
+    col += U.sunColor.rgb * smoothstep(0.99955, 0.99975, sd) * 30.0 * U.sunDir.w * sunDisk;
+    // Simple cloud layer.
+    if (y > 0.01) {
+        vec2 uv = rd.xz / y * 0.6 + vec2(U.camUp.w * 0.004, 0.0);
+        float n = 0.0, amp = 0.55, freq = 1.0;
+        for (int i = 0; i < 4; ++i) { n += valueNoise2(uv * freq) * amp; freq *= 2.1; amp *= 0.5; }
+        float cover = smoothstep(0.48, 0.78, n) * smoothstep(0.01, 0.2, y);
+        vec3 cloud = mix(vec3(0.75, 0.78, 0.85), vec3(1.0), clamp(dot(sun, vec3(0, 1, 0)) * 0.5 + 0.5, 0.0, 1.0));
+        cloud *= U.sunColor.rgb * 0.35 * U.sunDir.w + U.skyZenith.rgb * 0.6;
+        col = mix(col, cloud, cover * 0.85);
+    }
+    return col;
+}
+
+// Aerial perspective: exponential height fog (dense in valleys, thin on peaks) integrated along the view ray,
+// tinted towards the sun color when looking into the sun. Density U.skyZenith.w is per meter at sea level.
+vec3 applyFog(vec3 col, vec3 rd, float distVoxels) {
+    const float falloff = 0.012; // 1/m: density halves about every 58 m of altitude
+    float meters = distVoxels * U.camPos.w;
+    float camHeight = (U.camPos.y + float(U.origin.y)) * U.camPos.w;
+    float density = U.skyZenith.w * exp(-falloff * max(camHeight, 0.0));
+    float k = falloff * rd.y * meters;
+    float heightTerm = abs(k) > 1e-3 ? (1.0 - exp(-k)) / k : 1.0 - 0.5 * k;
+    float f = 1.0 - exp(-density * meters * heightTerm);
+    vec3 fogCol = mix(U.skyHorizon.rgb, skyColor(normalize(vec3(rd.x, max(rd.y, 0.02), rd.z)), 0.0), 0.4);
+    float sunAmount = pow(max(dot(rd, U.sunDir.xyz), 0.0), 6.0);
+    fogCol = mix(fogCol, U.sunColor.rgb * U.sunDir.w * 0.45, sunAmount * 0.5);
+    return mix(col, fogCol, clamp(f, 0.0, 1.0));
+}
+
+vec3 aces(vec3 x) {
+    const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+}
+

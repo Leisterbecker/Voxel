@@ -40,13 +40,49 @@ size_t World::slotIndex(const i64vec3& key) const {
 u32 World::slotValue(const Entry& e) const {
     if (!e.ready) return 0;
     if (!e.chunk) return e.uniform == AIR ? 0u : (SLOT_UNIFORM | e.uniform);
-    return e.gpu == ChunkGpuSink::INVALID ? 0u : e.gpu + 1;
+    return e.gpu == ChunkGpuSink::INVALID ? SLOT_MISSING : e.gpu + 1;
 }
 
-void World::ensureGpu(Entry& e) {
-    if (e.chunk && e.gpu == ChunkGpuSink::INVALID) {
-        e.gpu = gpu_.uploadChunk(*e.chunk);
-        if (e.gpu != ChunkGpuSink::INVALID) gpuChunks_++;
+bool World::ensureGpu(int l, const i64vec3& key, Entry& e) {
+    if (!e.chunk || e.gpu != ChunkGpuSink::INVALID) return true;
+    e.gpu = gpu_.uploadChunk(*e.chunk);
+    if (e.gpu != ChunkGpuSink::INVALID) {
+        gpuChunks_++;
+        return true;
+    }
+    if (!e.retryQueued) {
+        e.retryQueued = true;
+        levels_[l].gpuRetry.push_back(key);
+    }
+    return false;
+}
+
+// Uploads chunks that failed earlier, finest level first, as soon as memory is free again (typically right
+// after a commit evicted the chunks the camera left behind). Stops at the first failure: memory is still full.
+void World::retryUploads() {
+    for (int l = 0; l < settings_.levels; ++l) {
+        Level& level = levels_[l];
+        size_t i = 0;
+        for (; i < level.gpuRetry.size(); ++i) {
+            const i64vec3 key = level.gpuRetry[i];
+            auto it = level.chunks.find(key);
+            if (it == level.chunks.end()) continue;
+            Entry& e = it->second;
+            e.retryQueued = false;
+            const bool inCommitted = level.hasCommitted && inBox(key, level.committedMin);
+            const bool inTarget = level.hasTarget && inBox(key, level.targetMin);
+            if (!inCommitted && !inTarget) continue;
+            if (!ensureGpu(l, key, e)) {
+                // ensureGpu queued it again at the end; keep the remaining order and try next frame.
+                level.gpuRetry.erase(level.gpuRetry.begin(), level.gpuRetry.begin() + static_cast<std::ptrdiff_t>(i + 1));
+                return;
+            }
+            if (inCommitted) {
+                level.slots[slotIndex(key)] = slotValue(e);
+                level.gridDirty = true;
+            }
+        }
+        level.gpuRetry.clear();
     }
 }
 
@@ -89,7 +125,7 @@ void World::update(dvec3 camera) {
         e.uniform = c.result.uniform;
         if (c.result.chunk) e.chunk = std::shared_ptr<Chunk>(std::move(c.result.chunk));
         if (c.level > 0) applyModifications(c.level, c.key, e);
-        ensureGpu(e);
+        ensureGpu(c.level, c.key, e);
         if (inTarget) level.missing--;
     }
 
@@ -97,6 +133,12 @@ void World::update(dvec3 camera) {
         Level& level = levels_[l];
         if (level.hasTarget && level.missing <= 0 && (!level.hasCommitted || level.committedMin != level.targetMin))
             commit(l);
+    }
+    retryUploads();
+    for (int l = 0; l < settings_.levels; ++l) {
+        Level& level = levels_[l];
+        if (level.gridDirty) gpu_.uploadGrid(l, level.slots, level.committedMin);
+        level.gridDirty = false;
     }
 }
 
@@ -113,7 +155,7 @@ void World::setTarget(int l, i64vec3 min, dvec3 camera) {
                 auto [it, inserted] = level.chunks.try_emplace(key);
                 Entry& e = it->second;
                 if (!inserted) {
-                    if (e.ready) ensureGpu(e);
+                    if (e.ready) ensureGpu(l, key, e);
                     else level.missing++;
                     continue;
                 }
@@ -121,7 +163,7 @@ void World::setTarget(int l, i64vec3 min, dvec3 camera) {
                     if (auto m = modified_.find(key); m != modified_.end()) {
                         e.ready = true;
                         e.chunk = m->second;
-                        ensureGpu(e);
+                        ensureGpu(l, key, e);
                         continue;
                     }
                 }
@@ -155,7 +197,8 @@ void World::commit(int l) {
                 auto it = level.chunks.find(key);
                 if (it != level.chunks.end()) level.slots[slotIndex(key)] = slotValue(it->second);
             }
-    gpu_.uploadGrid(l, level.slots);
+    gpu_.uploadGrid(l, level.slots, level.committedMin);
+    level.gridDirty = false;
     // Evict everything outside the box (pending jobs are discarded when they finish).
     for (auto it = level.chunks.begin(); it != level.chunks.end();) {
         if (it->second.ready && !inBox(it->first, level.committedMin)) {
@@ -165,6 +208,21 @@ void World::commit(int l) {
             ++it;
         }
     }
+}
+
+World::Demand World::gpuDemand() const {
+    Demand d;
+    for (int l = 0; l < settings_.levels; ++l) {
+        const Level& level = levels_[l];
+        if (!level.hasCommitted) continue;
+        for (const auto& [key, e] : level.chunks) {
+            if (!e.ready || !e.chunk || !inBox(key, level.committedMin)) continue;
+            d.records[l]++;
+            d.bricks[l] += static_cast<size_t>(e.chunk->denseBrickCount());
+            if (e.gpu == ChunkGpuSink::INVALID) d.missing++;
+        }
+    }
+    return d;
 }
 
 World::LevelView World::levelView(int l) const {
@@ -226,7 +284,7 @@ void World::refreshEntry(int l, const i64vec3& key, Entry& e) {
         e.chunk.reset();
         e.uniform = uniform;
     }
-    ensureGpu(e);
+    ensureGpu(l, key, e);
     if (level.hasCommitted && inBox(key, level.committedMin)) level.slots[slotIndex(key)] = slotValue(e);
 }
 
@@ -333,7 +391,7 @@ void World::editSphere(dvec3 center, float radius, MaterialId material) {
                 touched.push_back(key);
             }
     if (touched.empty()) return;
-    gpu_.uploadGrid(0, level0.slots);
+    gpu_.uploadGrid(0, level0.slots, level0.committedMin);
 
     // Propagate to coarser levels so edits stay visible from afar.
     for (int l = 1; l < settings_.levels; ++l) {
@@ -356,7 +414,7 @@ void World::editSphere(dvec3 center, float radius, MaterialId material) {
             refreshEntry(l, key, e);
             any = true;
         }
-        if (any) gpu_.uploadGrid(l, level.slots);
+        if (any) gpu_.uploadGrid(l, level.slots, level.committedMin);
     }
 }
 
@@ -365,6 +423,7 @@ World::Stats World::stats() const {
     for (int l = 0; l < settings_.levels; ++l) {
         s.chunks[l] = levels_[l].chunks.size();
         s.committedLevels += levels_[l].hasCommitted;
+        s.waitingForGpu += levels_[l].gpuRetry.size();
     }
     s.gpuChunks = gpuChunks_;
     s.pendingJobs = jobs_.pending();

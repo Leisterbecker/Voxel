@@ -17,9 +17,14 @@
 ## Nächste Schritte (Vorschlag, Reihenfolge offen)
 
 ### Optik & Maßstab
-- [ ] Voxelgröße und Modellmaßstab mit Referenzbildern abstimmen (z. B. 5 cm Voxel, feinere Bäume)
-- [ ] Temporale Akkumulation (TAA / Reprojektion) für weiche Schatten und GI-Annäherung
-- [ ] Licht von emissiven Voxeln (Fackeln, Kristalle, Lava) – Light-Propagation oder Probe-Gitter
+- [x] Voxelgröße mit Referenzbildern abgestimmt: bleibt 10 cm (D12)
+- [ ] Modelle nach Referenz: Baumkronen aus Blattbüscheln, größere Bäume, lockeres Gras, gedämpftes Farbrauschen
+- [x] Temporale Akkumulation des Lichts: weiche Schatten, 1 Abprall indirektes Licht (D13)
+- [x] Augenanpassung (D14), Höhennebel mit Sonnenstreuung
+- [ ] Anti-Aliasing (Jitter + TAA auf Farbe) und Bloom
+- [ ] Mehrfach-Abprall / Lichtdurchlässigkeit von Blättern (Waldboden ist noch sehr dunkel)
+- [ ] Licht von emissiven Voxeln (Fackeln, Kristalle, Lava) – grob schon über den Abprall (D13); für kleine
+      Quellen Light-Propagation oder Probe-Gitter
 - [ ] Wind in Gras/Blättern, animiertes Wasser, Wasserfälle
 - [ ] Atmosphärische Streuung, bessere Wolken, Sterne/Mond
 - [ ] Übergänge zwischen LOD-Ebenen glätten (Dithering)
@@ -53,6 +58,8 @@
 - [ ] Wetter mit Auswirkungen (Regen, Schnee, Gewitter)
 
 ### Technik
+- [x] Löcher beim Bewegen behoben: Rückfall auf gröbere Ebene, Upload-Wiederholung, Grid/Box-Synchronität (D15)
+- [ ] Brick-Kompression (Palette 4/8 bit) – Bedarf mit Standardeinstellungen ≈ 1,2 GB
 - [ ] Tracy-Profiler einbinden, GPU-Zeiten pro Pass
 - [ ] Chunk-Kompression im Speicher (Palette/RLE) für größere Sichtweite
 - [ ] Streaming-Priorität nach Blickrichtung

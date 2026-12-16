@@ -66,12 +66,17 @@ Im Debug-Fenster: Tageszeit, Grafikoptionen, LOD-Statistik, nahe Orte mit Telepo
 ```
 voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--fly] [--size w,h]
           [--screenshot datei.bmp] [--validation] [--debug-view 0-7]
+          [--move vx,vy,vz] [--move-frames n]
           [--settings override.json] [--map karte.bmp [--map-radius m] [--find-caves]]
 ```
 
 * `--map` rendert eine Draufsicht der Welt (Biome, Relief, Wasser, Dörfer, POIs) ohne GPU und beendet sich.
   Mit `--find-caves` werden zusätzlich Höhlen mit Startpositionen aufgelistet.
-* `--screenshot` wartet, bis die Welt vollständig geladen ist, speichert ein Bild und beendet sich.
+* `--screenshot` wartet, bis die Welt vollständig geladen ist, lässt die Lichtakkumulation einschwingen
+  (`renderer.screenshotAccumulateFrames`, Standard 48), speichert ein Bild und beendet sich. Das Log nennt
+  danach den GPU-Speicherbedarf je LOD-Ebene.
+* `--move` (mit `--screenshot`): fliegt nach dem Laden mit dieser Geschwindigkeit (m/s) für `--move-frames`
+  Schritte à 1/30 s und nimmt das Bild sofort auf – Test für Streaming-Artefakte.
 * `--settings` legt eine JSON-Datei als Merge-Patch über `assets/settings.json`.
 
 ## Anpassen

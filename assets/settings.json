@@ -14,10 +14,15 @@
     "renderScale": 1.0,
     "vsync": true,
     "fov": 75,
-    "brickBudgetMB": 768,
+    "brickBudgetMB": 2048,
     "chunkRecords": 65536,
     "stagingMB": 64,
-    "validation": false
+    "validation": false,
+    "//lighting": "sunSoftnessDeg: angular radius for soft shadows. indirectStrength scales sky + bounce light. historyFrames: temporal averaging length.",
+    "sunSoftnessDeg": 1.5,
+    "indirectStrength": 1.6,
+    "historyFrames": 32,
+    "autoExposure": { "referenceLuminance": 0.3, "strength": 0.65, "min": 0.5, "max": 3.5 }
   },
   "player": {
     "walkSpeed": 4.3,

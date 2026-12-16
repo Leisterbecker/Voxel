@@ -33,6 +33,8 @@ struct LaunchOptions {
     std::filesystem::path map;           // write a top-down world map and exit
     double mapRadius = 1500.0;           // meters
     bool findCaves = false;              // with --map: also list cave spots
+    std::optional<dvec3> move;           // automated: after loading, fly with this velocity (m/s) ...
+    int moveFrames = 90;                 // ... for this many frames of 1/30 s, then capture without waiting
     std::filesystem::path settingsOverride; // JSON merge-patch applied on top of assets/settings.json
     static LaunchOptions parse(int argc, char** argv);
 };
@@ -55,7 +57,12 @@ private:
     float hour_ = 9.5f;
     bool timeRuns_ = false;
     bool showUi_ = true;
-    u32 features_ = FEATURE_SHADOWS | FEATURE_AO | FEATURE_SKY_OCCLUSION | FEATURE_WATER;
+    u32 features_ = FEATURE_SHADOWS | FEATURE_AO | FEATURE_SKY_OCCLUSION | FEATURE_WATER | FEATURE_TEMPORAL | FEATURE_AUTO_EXPOSURE;
+    float sunSoftnessDeg_ = 1.5f;   // angular radius used for soft sun shadows
+    float indirectStrength_ = 1.6f; // scales the indirect (sky + bounce) light
+    float historyFrames_ = 32.0f;   // max frames averaged by the temporal accumulation
+    int accumulateFrames_ = 48;
+    vec4 exposureParams_{0.3f, 0.65f, 0.5f, 3.5f}; // reference luminance, adaptation strength, min, max     // automated screenshots: frames to accumulate before capture
     int debugView_ = 0;
     bool lanternAuto_ = true;
 

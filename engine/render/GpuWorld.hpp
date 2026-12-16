@@ -9,7 +9,9 @@
 //   material buffer: GpuMaterial per material id.
 //
 // All writes go through a per-frame staging buffer and are recorded as copy regions
-// at the start of the frame, before the ray marching dispatch.
+// at the start of the frame, before the ray marching dispatch. Each grid upload carries the
+// box it describes; gridBox() reports the box whose grid is on the GPU after this frame's
+// copies, so the shader never reads a new box from an old (toroidally shifted) grid.
 #include "render/VulkanContext.hpp"
 #include "world/Materials.hpp"
 #include "world/World.hpp"
@@ -29,10 +31,19 @@ public:
 
     u32 uploadChunk(const Chunk& chunk) override;
     void freeChunk(u32 record) override;
-    void uploadGrid(int level, const std::vector<u32>& slots) override;
+    void uploadGrid(int level, const std::vector<u32>& slots, i64vec3 boxMin) override;
 
-    // Copies as much pending data as fits into this frame's staging buffer.
+    // Copies as much pending data as fits into this frame's staging buffer (call after the frame's fence).
+    void stageUploads(int frame);
+    // Records the copies staged for this frame.
     void recordUploads(VkCommandBuffer cmd, int frame);
+
+    struct GridBox {
+        i64vec3 min{0};
+        bool valid = false;
+    };
+    // Box of the grid that the GPU sees once this frame's staged copies ran.
+    GridBox gridBox(int level) const { return gridBoxes_[level]; }
 
     const Buffer& gridBuffer() const { return grid_; }
     const Buffer& recordBuffer() const { return records_; }
@@ -53,6 +64,12 @@ private:
         VkDeviceSize dstOffset;
         size_t srcOffset;
         size_t size;
+        int level = -1; // GRID only
+        i64vec3 boxMin{0};
+    };
+    // Copies whose destinations do not overlap; groups are separated by barriers.
+    struct CopyGroup {
+        std::array<std::vector<VkBufferCopy>, 3> regions;
     };
     void push(Target t, VkDeviceSize dstOffset, const void* data, size_t size);
 
@@ -66,6 +83,8 @@ private:
     std::vector<u32> recordBricks_; // recordCapacity * 64 brick indices (or INVALID)
     std::vector<u8> pendingData_;
     std::vector<Op> pendingOps_;
+    std::array<std::vector<CopyGroup>, FRAMES> staged_;
+    std::array<GridBox, MAX_LEVELS> gridBoxes_{};
     bool outOfMemory_ = false;
 };
 
