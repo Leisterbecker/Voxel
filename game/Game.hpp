@@ -65,6 +65,8 @@ private:
     vec4 exposureParams_{0.3f, 0.65f, 0.5f, 3.5f}; // reference luminance, adaptation strength, min, max     // automated screenshots: frames to accumulate before capture
     int debugView_ = 0;
     bool lanternAuto_ = true;
+    bool taa_ = true;        // temporal anti-aliasing (also cross-fades the LOD band)
+    float lodBand_ = 0.25f;  // dithered LOD transition band, fraction of the region radius
     bool lodRegions_ = true; // switch LOD levels at ellipsoids around the camera instead of at the box faces
 
     MaterialRegistry materials_;

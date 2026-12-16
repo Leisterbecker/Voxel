@@ -22,14 +22,17 @@
 - [ ] Generator-Maße in Metern statt Voxeln (nur nötig, falls die Voxelgröße doch geändert wird)
 - [x] Temporale Akkumulation des Lichts: weiche Schatten, 1 Abprall indirektes Licht (D13)
 - [x] Augenanpassung (D14), Höhennebel mit Sonnenstreuung
-- [ ] Anti-Aliasing (Jitter + TAA auf Farbe) und Bloom
+- [x] Anti-Aliasing: Jitter + TAA auf Farbe (D18)
+- [ ] Bloom, leichtes Nachschärfen nach TAA
+- [ ] Abendlicht: goldene Färbung bei tiefer Sonne, Himmelsfarben (Teil von Atmosphäre)
 - [ ] Mehrfach-Abprall / Lichtdurchlässigkeit von Blättern (Waldboden ist noch sehr dunkel)
 - [ ] Licht von emissiven Voxeln (Fackeln, Kristalle, Lava) – grob schon über den Abprall (D13); für kleine
       Quellen Light-Propagation oder Probe-Gitter
 - [ ] Wind in Gras/Blättern, animiertes Wasser, Wasserfälle
 - [ ] Atmosphärische Streuung, bessere Wolken, Sterne/Mond
 - [x] LOD-Wechsel an Ellipsoiden um die Kamera: Naht wandert stufenlos, keine Boxkanten-Wände (D17)
-- [ ] LOD-Übergangsband überblenden (Dithering + Farb-TAA); Grasfarbe jenseits von Ebene 1 angleichen
+- [x] LOD-Übergangsband überblenden (Dithering + Farb-TAA, D18)
+- [ ] Grasfarbe jenseits von Ebene 1 angleichen
 
 ### Welt & Inhalte
 - [ ] Mehr Biome (Sumpf, Wüste, Vulkan, Pilzwald), Vulkane, Wasserfälle

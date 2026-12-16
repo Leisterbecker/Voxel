@@ -48,12 +48,13 @@ assets/          JSON-Daten (siehe README)
 * Bedarf mit Standardeinstellungen ≈ 1,2 GB Bricks (Log nach `--screenshot`), Budget 2048 MB.
 * Raymarching hierarchisch (Chunk 32 → Brick 8 → Voxel), Ebene für Ebene von fein nach grob. Grenzübertritte
   setzen die Zellachse explizit (kein Epsilon-Nudge; sonst hängen streifende Strahlen fest). Ebenenwechsel am
-  LOD-Ellipsoid um die Kamera (`U.lod`, `lodRegionExit`), das stets in der Box liegt (D17).
+  LOD-Ellipsoid um die Kamera (`U.lod`, `lodRegionExit`), das stets in der Box liegt – nur für Primärstrahlen
+  (D17, D18).
 * Render-Origin ist auf die gröbste Chunkgröße ausgerichtet → alle Shaderwerte sind kamerarelative Floats.
 * Pässe pro Frame: `raymarch` (Primärstrahl + verrauschtes Lichtsample in einen G-Buffer) → `temporal`
   (Reprojektion, Mittelung nur des Lichts, Annahme nur bei gleicher Fläche/Ebene) → `exposure`
   (Augenanpassung) → `composite` (Licht × Albedo + Direktanteil, kurzer Kantenfilter bei junger History,
-  Höhennebel, ACES). Licht pro Pixel und Frame: Sonnenstrahl mit Kegel-Jitter (weiche Schatten) + 1 indirekter
+  Höhennebel, ACES) → `taa` (Jitter, Reprojektion, Varianz-Clipping; blendet auch das LOD-Band). Licht pro Pixel und Frame: Sonnenstrahl mit Kegel-Jitter (weiche Schatten) + 1 indirekter
   Strahl (Himmel oder 1 Abprall inkl. Emission) + Voxel-AO. Laterne, Emission, Himmel, Wasserspiegelung sind
   Direktanteil (nicht akkumuliert).
 * Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Licht (akkumuliert, ohne
@@ -84,6 +85,8 @@ lavapipe begrenzt Speicherpuffer auf 128 MB; dann fehlen Chunks in der Ferne (Wa
 `./build/voxelgame --map map.bmp --find-caves` prüft die Weltgenerierung in < 2 s ohne GPU.
 Streaming-Test: `--fly --move 0,0,40 --move-frames 60` fliegt nach dem Laden und nimmt sofort auf.
 Screenshots warten auf die Lichtakkumulation (`renderer.screenshotAccumulateFrames`, für schnelle Tests klein setzen).
+Mit `--validation` `renderer.stagingMB` klein setzen (z. B. 2): Die Validierung prüft Kopierregionen quadratisch
+und hängt sonst beim Laden minutenlang.
 
 ## Konventionen
 

@@ -2,7 +2,9 @@
 // Frame loop: uploads world changes, then three compute passes (optionally at reduced resolution):
 //   raymarch.comp  - primary rays + one noisy light sample per pixel into a lighting G-buffer
 //   temporal.comp  - reprojects and accumulates the light over frames (ping-pong history)
-//   composite.comp - light * albedo + direct radiance, fog, tone mapping into an HDR image
+//   exposure.comp  - eye adaptation
+//   composite.comp - light * albedo + direct radiance, fog, tone mapping
+//   taa.comp       - temporal anti-aliasing (jittered primary rays) into the output image
 // The result is blitted to the swapchain and the Dear ImGui overlay is drawn on top.
 #include "render/GpuWorld.hpp"
 #include "render/VulkanContext.hpp"
@@ -46,7 +48,9 @@ struct FrameUniforms {
     ivec4 temporal;   // xyz: previous render origin minus current (filled by the Renderer), w: buffer index
     vec4 exposureParams; // x: reference luminance, y: adaptation strength (0..1), z/w: min/max exposure
     vec4 lod;            // x: level-0 region radius around the camera (voxels, doubles per level),
-                         // y: horizontal / vertical radius, z: 1 = switch levels at these regions (else at boxes)
+                         // y: horizontal / vertical radius, z: 1 = switch levels at these regions (else at boxes),
+                         // w: dithered transition band (fraction of the radius)
+    vec4 taa;            // xy: sub-pixel jitter (filled by the Renderer), z: 1 = TAA on, w: weight of the new frame
     LevelUniform levels[MAX_LEVELS];
 };
 
@@ -129,6 +133,8 @@ private:
     std::array<Image, 2> gPos_{};
     Image gAlbedo_, gDirect_, gLight_;
     std::array<Image, 2> history_{};
+    Image gColor_;                        // tone-mapped color before TAA
+    std::array<Image, 2> colorHistory_{}; // TAA history (ping-pong)
     bool historyValid_ = false;
     u32 historyIndex_ = 0;
     FrameUniforms prev_{};
@@ -144,6 +150,7 @@ private:
     VkPipeline temporalPipeline_ = VK_NULL_HANDLE;
     VkPipeline compositePipeline_ = VK_NULL_HANDLE;
     VkPipeline exposurePipeline_ = VK_NULL_HANDLE;
+    VkPipeline taaPipeline_ = VK_NULL_HANDLE;
     Buffer exposureBuffer_; // persistent eye adaptation state (host visible for the debug UI)
 
     std::array<Frame, FRAMES> frames_;

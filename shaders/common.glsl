@@ -27,7 +27,9 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     ivec4 temporal;   // xyz: previous render origin minus current (level-0 voxels), w: index of the current buffers (0/1)
     vec4 exposureParams; // x: reference luminance, y: adaptation strength (0..1), z: min exposure, w: max exposure
     vec4 lod;            // x: horizontal radius of level 0's region around the camera (level-0 voxels; doubles per
-                         //    level), y: vertical stretch (horizontal / vertical radius), z: 1 = use the regions
+                         //    level), y: vertical stretch (horizontal / vertical radius), z: 1 = use the regions,
+                         //    w: width of the dithered transition band (fraction of the radius)
+    vec4 taa;            // xy: subpixel jitter of this frame (pixels), z: 1 = TAA on, w: weight of the new frame
     LevelUniform levels[8];
 } U;
 
@@ -67,6 +69,9 @@ layout(set = 0, binding = 7, rgba16f) uniform image2D gAlbedo;
 layout(set = 0, binding = 8, rgba16f) uniform image2D gDirect;
 layout(set = 0, binding = 9, rgba16f) uniform image2D gLight;
 layout(set = 0, binding = 10, rgba16f) uniform image2D history[2];
+// Tone-mapped color before anti-aliasing (composite.comp) and the TAA history (taa.comp).
+layout(set = 0, binding = 12, rgba16f) uniform image2D gColor;
+layout(set = 0, binding = 13, rgba16f) uniform image2D colorHistory[2];
 
 // Eye adaptation state, written by exposure.comp, persistent across frames.
 layout(std430, set = 0, binding = 11) buffer ExposureBuffer {
@@ -87,14 +92,22 @@ vec3 normalFromCode(float code) {
     return n;
 }
 float levelScaleFromCode(float code) { return float(1 << (int(code) / 6)); }
+int normalIndexFromCode(float code) { return int(code) % 6; }
+// Same surface for light reuse: same face orientation and the same plane within the coarser of the two voxel
+// sizes. The LOD level may differ (pixels in the dithered transition band alternate between levels).
+bool sameSurface(vec4 a, vec4 b) {
+    if (a.w < 0.0 || b.w < 0.0 || normalIndexFromCode(a.w) != normalIndexFromCode(b.w)) return false;
+    float s = max(levelScaleFromCode(a.w), levelScaleFromCode(b.w));
+    return abs(dot(a.xyz - b.xyz, normalFromCode(a.w))) <= 0.6 * s;
+}
 float surfaceCode(ivec3 n, int level) {
     int k = n.x != 0 ? (n.x > 0 ? 0 : 1) : (n.y != 0 ? (n.y > 0 ? 2 : 3) : (n.z > 0 ? 4 : 5));
     return float(k + 6 * level);
 }
 
-// Camera ray through pixel center `px` (current frame).
+// Camera ray through pixel `px` (current frame), including this frame's TAA jitter.
 vec3 cameraRay(vec2 px, ivec2 size) {
-    vec2 uv = (px + 0.5) / vec2(size) * 2.0 - 1.0;
+    vec2 uv = (px + 0.5 + U.taa.xy) / vec2(size) * 2.0 - 1.0;
     uv.y = -uv.y;
     float tanHalf = U.camForward.w;
     return normalize(U.camForward.xyz + uv.x * tanHalf * U.camRight.w * U.camRight.xyz + uv.y * tanHalf * U.camUp.xyz);

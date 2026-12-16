@@ -99,4 +99,20 @@ entsprechend `grid.y`), der immer innerhalb der Box liegt. Vorher wechselte er a
 deren Abstand von der Lage der Kamera in der Box abhing und die beim Nachrücken der Box (2 Chunks) sprangen, plus
 senkrechte „Wände“ an der Boxfläche, wo grobes Gelände höher ist. Jetzt wandert die Naht stufenlos mit der Kamera.
 Startet ein Strahl nach dem Wechsel in einem festen groben Voxel, bekommt er die dem Strahl zugewandte Fläche als
-Normale. Überblenden (Dithering) folgt mit Farb-TAA, sonst flimmert das Band. Umschaltbar (`renderer.lodRegions`).
+Normale. Umschaltbar (`renderer.lodRegions`).
+**Nur für Primärstrahlen**: Schatten- und indirekte Strahlen wechseln weiter an den Boxflächen und nutzen so die
+feinsten Daten. Grobe Ebenen sind nicht konservativ (Höhlenrauschen mit grober Schrittweite öffnet Tunnel zur
+Oberfläche, die es in Ebene 0 nicht gibt) – Lichtstrahlen fanden dort den Himmel und erhellten Höhlen.
+
+## D18 – TAA auf der tonegemappten Farbe, LOD-Band per Dithering
+Primärstrahlen werden pro Frame subpixelweise verschoben (Halton 2,3, 16 Schritte). `taa.comp` reprojiziert über
+die Trefferposition (Himmel über die Richtung), liest die History mit Catmull-Rom und begrenzt sie per
+Varianz-Clipping (YCoCg, 3×3, γ = 1,25); neues Bild mit 10 % Gewicht. Der LOD-Ellipsoid bekommt pro Pixel und Frame
+einen Radiusversatz im Band (25 % des Radius); TAA mittelt die beiden Ebenen dort zu einer Überblendung.
+Die Lichtakkumulation erkennt dieselbe Fläche jetzt ohne LOD-Ebene (gleiche Normale, gleiche Ebene im groben
+Maßstab), sonst würde das Licht im Band ständig neu beginnen.
+
+## D19 – Nacht und Höhlen bleiben dunkel
+Die Augenanpassung darf nachts und unter Tage nur bis 1,4× aufhellen (Tag: 3,5×), sonst wirkt die Nacht wie ein
+grauer Tag. Laterne: Abfall `(r²/(r²+d²))²` – Lichtkegel nahe der Laterne, dunkel dahinter. Fehlt ein Chunk
+auf der gröbsten Ebene (kein GPU-Speicher), gilt er für Schatten- und Lichtstrahlen als dunkler Verdecker.

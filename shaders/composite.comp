@@ -1,10 +1,9 @@
 #version 460
-// Final image: accumulated light (with a small edge-aware blur while the history is still short) times albedo,
-// plus direct radiance, fog and tone mapping.
+// Accumulated light (with a small edge-aware blur while the history is still short) times albedo, plus direct
+// radiance, fog and tone mapping. taa.comp anti-aliases the result into the final image.
 #extension GL_GOOGLE_include_directive : require
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
-layout(set = 0, binding = 0, rgba16f) uniform writeonly image2D outImage;
 
 #include "common.glsl"
 
@@ -23,8 +22,6 @@ void main() {
         int radius = h.a < 4.0 ? 2 : (h.a < 12.0 ? 1 : 0);
         if (radius > 0) {
             int stride = h.a < 4.0 ? 2 : 1;
-            vec3 n = normalFromCode(pos.w);
-            float s = levelScaleFromCode(pos.w);
             vec3 sum = light * 2.0;
             float wsum = 2.0;
             for (int y = -radius; y <= radius; ++y)
@@ -33,7 +30,7 @@ void main() {
                     ivec2 q = px + ivec2(x, y) * stride;
                     if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, size))) continue;
                     vec4 qp = imageLoad(gPos[curBuf()], q);
-                    if (qp.w != pos.w || abs(dot(qp.xyz - pos.xyz, n)) > 0.25 * s) continue;
+                    if (!sameSurface(pos, qp)) continue;
                     vec4 qh = imageLoad(history[curBuf()], q);
                     float w = 1.0 + qh.a;
                     sum += qh.rgb * w;
@@ -45,5 +42,5 @@ void main() {
     }
     if (albedo.w >= 0.0) col = applyFog(col, cameraRay(vec2(px), size), albedo.w);
     col = aces(col * U.skyHorizon.w * E.exposure);
-    imageStore(outImage, px, vec4(col, 1.0));
+    imageStore(gColor, px, vec4(col, 1.0));
 }

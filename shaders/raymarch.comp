@@ -125,9 +125,16 @@ bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, 
 // that always lies inside the level's box. Switching levels there instead of at the box faces keeps the seam at a
 // constant distance that moves smoothly with the camera (the boxes re-center in 2-chunk jumps) and avoids box-face
 // "walls" where coarse terrain is higher than fine terrain. Returns 1e30 when there is no limit.
+// LOD regions apply to what is seen (primary rays) only. Shadow and indirect rays keep switching at the box
+// faces and so use the finest data available: coarse levels are not conservative (cave noise sampled at a coarse
+// step can open tunnels to the surface that do not exist in level 0), and light rays through them leaked sky
+// light into caves.
+bool gUseLodRegions = false;
+float gLodJitter = 0.0; // per pixel and frame, 0..1: dithers the region border over a band (blended by TAA)
+
 float lodRegionExit(vec3 ro, vec3 rd, int L) {
-    if (U.lod.z < 0.5 || L >= U.grid.w - 1) return 1e30;
-    float radius = U.lod.x * float(1 << L);
+    if (!gUseLodRegions || U.lod.z < 0.5 || L >= U.grid.w - 1) return 1e30;
+    float radius = U.lod.x * float(1 << L) * (1.0 - U.lod.w * gLodJitter);
     vec3 k = vec3(1.0, U.lod.y, 1.0);
     vec3 oc = (ro - U.camPos.xyz) * k;
     vec3 dc = rd * k;
@@ -166,6 +173,14 @@ Hit traceRay(vec3 ro, vec3 rd, float tMin, float tMax, int startLevel, uint skip
                 return h;
             }
             if (tMissing >= 0.0) {
+                if (L == U.grid.w - 1) {
+                    // No coarser level left: the content is unknown. Report an occluder without material
+                    // (mat 0) so shadow and indirect rays do not leak sky light into caves; primary rays
+                    // show the sky there.
+                    h.hit = true; h.t = tMissing * s; h.mat = 0u; h.level = L;
+                    h.voxel = ivec3(floor(roL + safeDir * tMissing)); h.normal = startNormal(safeDir);
+                    return h;
+                }
                 // Chunk boundaries of this level are voxel boundaries of the coarser one, so the crossed axis
                 // carries over exactly.
                 t = tMissing * s;
@@ -273,6 +288,7 @@ vec3 bounceRadiance(vec3 ro, vec3 dir, int level) {
     const float maxT = 1200.0; // 120 m at 10 cm voxels; beyond that the ray counts as open sky
     Hit g = traceRay(ro, dir, 0.0, maxT, level, MAT_LIQUID);
     if (!g.hit) return skyColor(dir, 0.0);
+    if (g.mat == 0u) return vec3(0.0); // unknown content (no GPU memory): treat as dark occluder
     float s = float(1 << g.level);
     vec3 p = ro + dir * g.t;
     vec3 n = vec3(g.normal);
@@ -331,7 +347,10 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd) {
         vec3 lpos = U.camPos.xyz + (U.camRight.xyz * 0.45 - U.camUp.xyz * 0.45) / U.camPos.w;
         vec3 toL = lpos - pos;
         float dm = length(toL) * U.camPos.w;
-        float atten = 1.0 / (1.0 + (dm * dm) / (U.lantern.w * U.lantern.w));
+        // Smooth near the lantern, falling off like 1/d^4 beyond the radius: a pool of light, dark further away.
+        float r2 = U.lantern.w * U.lantern.w;
+        float atten = r2 / (r2 + dm * dm);
+        atten *= atten;
         float lambert = max(dot(n, toL / max(length(toL), 1e-4)), 0.0);
         o.direct += o.albedo * U.lantern.rgb * atten * (0.15 + 0.85 * lambert) * (0.3 + 0.7 * ao);
         o.lantern = atten * (0.15 + 0.85 * lambert);
@@ -363,6 +382,7 @@ void main() {
     ivec2 size = ivec2(U.flags.zw);
     if (px.x >= size.x || px.y >= size.y) return;
     gPixel = px;
+    gLodJitter = sample2(7u).x;
 
     vec3 rd = cameraRay(vec2(px), size);
     vec3 ro = U.camPos.xyz;
@@ -370,9 +390,11 @@ void main() {
     uint debugView = U.flags.y;
 
     uint skip = (features & FEATURE_WATER) != 0u ? 0u : MAT_LIQUID;
+    gUseLodRegions = true;
     Hit h = traceRay(ro, rd, 0.0, 1e7, 0, skip);
+    gUseLodRegions = false;
     const vec4 noPos = vec4(0.0, 0.0, 0.0, -1.0);
-    if (!h.hit) {
+    if (!h.hit || h.mat == 0u) {
         writeOutputs(noPos, vec3(0.0), -1.0, skyColor(rd, 1.0), vec3(0.0));
         return;
     }
@@ -405,7 +427,7 @@ void main() {
         Hit bottom = traceRay(surfPos + rd * 0.01, rd, 0.0, 4000.0, h.level, MAT_LIQUID);
         vec3 waterCol = materials[h.mat].color.rgb * (U.sunColor.rgb * U.sunDir.w * 0.25 + U.skyZenith.rgb * 0.4);
         vec3 albedo = vec3(0.0), light = vec3(0.0), direct;
-        if (bottom.hit) {
+        if (bottom.hit && bottom.mat != 0u) {
             Shade b = shadeHit(bottom, surfPos + rd * 0.01, rd);
             vec3 absorb = exp(-bottom.t * U.camPos.w * vec3(0.55, 0.14, 0.09));
             albedo = b.albedo * absorb * (1.0 - fresnel);
