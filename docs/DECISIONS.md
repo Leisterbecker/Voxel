@@ -304,3 +304,16 @@ und Karte (`caveCarved`), damit sie nicht auseinanderlaufen; `--map-verify` miss
 Seit der Hydrologie (D27) übernimmt `sampleSurfaceGrid` die Regeln von `surfaceAt` (Wasserspiegel je Spalte,
 Sonderbiome `wetland`/`shore`) und die Bodenmerkmale aus `buildColumn` (D26); die Karte färbt Wasser nach dem
 eigenen Spiegel und zeigt Pfade, alte Wege und Schlamm wie zuvor `--map`.
+
+## D-T2 – Hot-Reload durch Neuaufbau, Konsole mit Laufzeit-Patches
+Statt einzelne Systeme inkrementell nachzuführen, lädt ein Reload alle Assets vollständig neu (Materialien,
+Strukturen backen, Generator) und tauscht dann aus: Haben sich nur Materialwerte bei gleichen Namen/IDs
+geändert, wird nur die GPU-Materialtabelle ersetzt; Spieler- und Grafikwerte werden live gesetzt; sonst wird die
+Welt (inkl. GPU-Welt) neu aufgebaut. Spielerposition und – bei gleichen Material-IDs und Voxelgröße – die
+eigenen Bauten (geänderte Level-0-Chunks) bleiben erhalten. Geladen wird zuerst in neue Objekte; schlägt das
+fehl, läuft die alte Welt unverändert weiter. Das hält den Code einfach, weil der Generator rein und
+unveränderlich bleibt; ein Neuaufbau kostet nur das Backen der Strukturen (~0,4 s) plus Neugenerierung.
+Die Konsole setzt registrierte Variablen live (`set renderer.fov 90`) und alles andere als Laufzeit-Patch
+auf eine Asset-Datei (`set worldgen.caves.cheeseThreshold 0.45` = JSON-Pointer `/caves/cheeseThreshold`
+in `worldgen.json`), angewendet nach dem Laden der Dateien und bei jedem Reload erneut. Patches werden bewusst
+nicht gespeichert; `patches` gibt sie als JSON aus, damit man sie in die Datei übernehmen kann.

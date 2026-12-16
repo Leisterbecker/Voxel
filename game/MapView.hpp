@@ -51,6 +51,8 @@ public:
     // Visible tiles that are not ready yet (automated screenshots wait for 0).
     int missingTiles() const { return missingVisible_; }
     MapLayerParams& params() { return params_; }
+    // The world was regenerated: drop all tiles and use the new generator (waits for running jobs).
+    void setGenerator(const WorldGenerator& gen);
     void setViewRadius(double meters) { viewRadiusM_ = meters; }
 
 private:
@@ -106,9 +108,10 @@ private:
     std::optional<Action> drawFullscreen(const Frame& frame);
     void drawMinimap(const Frame& frame);
     void refreshPois(dvec2 center, double radiusVox);
+    void stopJobs();
 
     VulkanContext& vk_;
-    const WorldGenerator& gen_;
+    const WorldGenerator* gen_;
     JobSystem& jobs_;
     std::shared_ptr<Shared> shared_;
 

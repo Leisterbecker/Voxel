@@ -100,6 +100,13 @@ public:
     // drawn at this level yet (not generated or no GPU memory). `nearFraction` counts only the inner part.
     size_t notShownInRegion(int level, dvec3 camera, double radiusXZ, double radiusY, double nearFraction = 1.0) const;
 
+    // Player edits (modified level-0 chunks), e.g. to carry them over when the world is rebuilt.
+    using ModifiedChunks = std::unordered_map<i64vec3, std::shared_ptr<Chunk>, I64Vec3Hash>;
+    const ModifiedChunks& modifiedChunks() const { return modified_; }
+    void restoreModified(ModifiedChunks chunks) { modified_ = std::move(chunks); } // before the first update()
+    // Waits until no generation job of this world runs (no new ones start without update()).
+    void waitIdle() const;
+
 private:
     struct Entry {
         bool ready = false;
@@ -141,7 +148,7 @@ private:
     JobSystem& jobs_;
     ChunkGpuSink& gpu_;
     std::vector<Level> levels_;
-    std::unordered_map<i64vec3, std::shared_ptr<Chunk>, I64Vec3Hash> modified_; // level-0 chunks
+    ModifiedChunks modified_; // level-0 chunks
 
     std::mutex completedMutex_;
     std::vector<Completed> completed_;

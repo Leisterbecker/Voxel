@@ -34,6 +34,8 @@ public:
     void init(VulkanContext& vk, const WorldSettings& settings, size_t brickBudgetMB, u32 recordCapacity,
               size_t stagingMB, const std::vector<GpuMaterial>& materials);
     void shutdown();
+    // Replaces the material table (same count). The GPU must be idle.
+    void updateMaterials(const std::vector<GpuMaterial>& materials);
 
     u32 uploadChunk(const Chunk& chunk) override;
     void freeChunk(u32 record) override;
