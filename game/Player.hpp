@@ -41,6 +41,7 @@ public:
     dvec3 eyePosition(const Transform& tr, const CharacterBody& body) const;
     vec3 forward(const Transform& tr) const;
     const PlayerSettings& settings() const { return s_; }
+    PlayerSettings& settings() { return s_; } // live tuning (console); call configureBody after size changes
 
 private:
     PlayerSettings s_;

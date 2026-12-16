@@ -129,6 +129,7 @@ Linux: `cmake --preset ninja-release && cmake --build --preset ninja-release`, S
 | Mausrad | Pinselgröße |
 | 1–9 | Baumaterial |
 | M | Karte (Vollbild) ein/aus |
+| ^ (bzw. \`) oder F4 | Konsole ein/aus |
 | F1 | Oberfläche ein/aus |
 | F2 | Screenshot |
 | F3 | Debug-Ansicht durchschalten |
@@ -142,6 +143,25 @@ ein Klick teleportiert (auf der Höhlen-Ebene in die Höhle, sonst auf die Oberf
 Höhe, Temperatur, Feuchte, Untergrundbiome und Höhlen-Querschnitt in wählbarer Tiefe oder absoluter Höhe.
 Der Tooltip zeigt Höhe, Biom, Klima, Chunk und am Schnitt Fels/Höhle samt Untergrundbiom.
 
+**Konsole** (`^` oder F4): Befehle mit Tab-Ergänzung und Verlauf (Pfeiltasten), mehrere Befehle mit `;` trennen.
+
+| Befehl | Wirkung |
+|---|---|
+| `help [befehl]`, `cvars [filter]` | Befehle bzw. Variablen mit Wert auflisten |
+| `set <var> <wert>`, `get`, `toggle` | Variable ändern, z. B. `set renderer.fov 90`, `set player.walkSpeed 8`, `set time.hour 18` |
+| `set <datei>.<pfad> <wert>` | Laufzeit-Patch einer Asset-Datei, z. B. `set worldgen.caves.cheeseThreshold 0.45` oder `set biomes.surface.0.mapColor "#ff0000"`; die Welt wird neu aufgebaut. `patches` zeigt, `unset` entfernt Patches (nicht gespeichert). |
+| `tp x y z`, `tp x z`, `tp <ort>`, `tp spawn` | Teleport (Meter, `~` relativ) |
+| `pos`, `pois [filter]` | Position mit Startoptionen zum Wiederholen; Orte in der Nähe |
+| `time [h]`, `seed [zahl]` | Uhrzeit; Seed anzeigen bzw. setzen (neue Welt) |
+| `give <material> [platz]`, `materials` | Baumaterial auf Platz 1–9 legen; Materialien auflisten |
+| `reload`, `regen` | Assets neu laden; Welt neu generieren |
+| `fly`, `noclip`, `map [ebene]`, `screenshot [datei] [ui]`, `exec <datei>`, `quit` | |
+
+**Hot-Reload:** Änderungen an `assets/*.json` und `.vox`-Modellen werden automatisch übernommen
+(`assets.autoReload`). Nur Materialfarben → ohne Neugenerierung; Spieler- und Grafikwerte → sofort;
+alles andere baut die Welt neu auf (Position und, bei unveränderten Materialien, die eigenen Bauten bleiben).
+Fehlerhafte Dateien werden mit Zeile/Spalte gemeldet, die bisherige Welt läuft weiter.
+
 ## Kommandozeile
 
 ```
@@ -153,6 +173,7 @@ voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--weather name] [--volume
           [--settings override.json] [--show-map]
           [--map karte.bmp [--map-radius m] [--map-size px] [--find-caves] [--map-verify]]
           [--map-layer biomes|height|temperature|humidity|underground|caves] [--map-depth m | --map-y m]
+          [--exec "befehl; befehl"]
 ```
 
 * `--map` rendert eine Draufsicht der Welt ohne GPU und beendet sich (derselbe Kachel-Renderer wie die Ingame-Karte:
@@ -175,6 +196,8 @@ voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--weather name] [--volume
 * `--features-off` schaltet Lichtanteile ab (Profiling); die GPU-Zeit je Pass steht im Log und im F1-Fenster.
 * `--stream-test` (ohne GPU): bewegt die Kamera in Echtzeit mit `--move` (Standard Gehtempo) über den Boden und
   meldet je LOD-Ebene Umschaltungen, Lücken im Sichtbereich und den GPU-Speicherbedarf.
+* `--exec` führt Konsolenbefehle beim Start aus (mehrfach möglich), z. B.
+  `--exec "set time.hour 19; tp Steinbrunn; set worldgen.terrain.hillAmplitude 20" --screenshot test.bmp`.
 * `--settings` legt eine JSON-Datei als Merge-Patch über `assets/settings.json`.
 
 ## Anpassen

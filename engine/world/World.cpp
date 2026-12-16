@@ -25,6 +25,10 @@ World::~World() {
     while (inFlight_->load() > 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
 }
 
+void World::waitIdle() const {
+    while (inFlight_->load() > 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+}
+
 bool World::inBox(const i64vec3& k, const i64vec3& min) const {
     return k.x >= min.x && k.y >= min.y && k.z >= min.z && k.x < min.x + settings_.grid.x &&
            k.y < min.y + settings_.grid.y && k.z < min.z + settings_.grid.z;

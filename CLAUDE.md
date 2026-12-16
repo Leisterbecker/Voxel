@@ -31,7 +31,9 @@ engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + U
 engine/platform  SDL3-Fenster und Eingabe
 engine/physics   CharacterController (AABB gegen Level-0-Voxel, Step-up)
 game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten + System), MapTool (--map), StreamTest,
-                 MapView (Minimap + Vollbildkarte: Kachelcache im GPU-Atlas, Jobs, Teleport)
+                 MapView (Minimap + Vollbildkarte: Kachelcache im GPU-Atlas, Jobs, Teleport),
+                 Console (Befehle, cvars, Log-Ansicht), GameCommands (alle Befehle/Variablen),
+                 GameAssets (Laden + Hot-Reload), AssetWatcher (Dateiänderungen in assets/)
 shaders/         sky_transmittance, sky_view, raymarch, indirect, temporal, sun_shadow, volumetric, exposure,
                  composite, taa (.comp) + common.glsl, trace.glsl, atmosphere.glsl
 assets/          JSON-Daten (siehe README)
@@ -143,6 +145,9 @@ und hängt sonst beim Laden minutenlang.
 Weitere Ebenen: `--map-layer height|temperature|humidity|underground|caves`, Schnitt mit `--map-depth m` oder
 `--map-y m`; `--map-verify` meldet, wie gut der Höhlen-Querschnitt der Karte mit echten Chunks übereinstimmt
 (Soll: > 95 % der Höhlenzellen; Rest = Deko und Rausch-Interpolation).
+Konsolenbefehle beim Start: `--exec "set time.hour 18; tp Steinbrunn; set worldgen.caves.cheeseThreshold 0.45"`
+(Ausgabe landet im Log; `pos` druckt die Startoptionen zum Wiederholen, `ui.console 1` zeigt die Konsole im
+`--ui`-Screenshot). Generator-Parameter lassen sich so ohne Dateiänderung durchprobieren (`set <datei>.<pfad>`).
 UI im Screenshot: `--ui` (Debug-Fenster + Minimap) bzw. `--show-map` (Vollbildkarte); die Aufnahme wartet,
 bis alle sichtbaren Kartenkacheln da sind. Mit lavapipe dauert ein Screenshot ca. 1–2 Minuten.
 
@@ -152,3 +157,5 @@ bis alle sichtbaren Kartenkacheln da sind. Mit lavapipe dauert ein Screenshot ca
 * Alles Inhaltliche gehört nach `assets/*.json`, nicht in den Code.
 * Generator-Funktionen bleiben rein (keine globale Zustandsänderung), damit Chunks parallel entstehen.
 * Fehlende Material- oder Strukturnamen werfen beim Laden eine Exception mit dem Namen.
+* Neue Einstellungen, die man live tunen will, als Konsolenvariable in `GameCommands.cpp` registrieren
+  (Namen wie in `settings.json`, z. B. `renderer.fov`).

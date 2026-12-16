@@ -85,6 +85,7 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
             o.mapParams.absolute = true;
         } else if (a == "--show-map") o.showMap = true;
         else if (a == "--ui") o.screenshotUi = true;
+        else if (a == "--exec") o.exec.push_back(next());
         else if (a == "--find-caves") o.findCaves = true;
         else if (a == "--catalog") o.catalog = next();
         else if (a == "--catalog-filter") o.catalogFilter = next();
@@ -120,7 +121,7 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
                         "          [--settings override.json] [--show-map] [--catalog dir [--catalog-filter id,id]]\n"
                         "          [--map file.bmp [--map-radius m] [--map-size px] [--find-caves] [--map-verify]]\n"
                         "          [--map-layer biomes|height|temperature|humidity|underground|caves]\n"
-                        "          [--map-depth m | --map-y m]\n");
+                        "          [--map-depth m | --map-y m] [--exec \"befehl; befehl\"]\n");
             std::exit(0);
         }
     }
@@ -128,15 +129,15 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
 }
 
 Game::Game(const LaunchOptions& options) : options_(options) {
-    nlohmann::json settings = loadJson("settings.json");
-    if (!options.settingsOverride.empty())
-        settings.merge_patch(nlohmann::json::parse(paths::readText(options.settingsOverride), nullptr, true, true));
-    voxelSize_ = settings.value("voxelSize", 0.1f);
-    const auto& ws = settings.at("world");
-    WorldSettings worldSettings;
-    worldSettings.levels = ws.value("levels", 6);
-    worldSettings.grid = ivec3(ws.at("grid")[0].get<int>(), ws.at("grid")[1].get<int>(), ws.at("grid")[2].get<int>());
-    worldSettings.hysteresis = ws.value("hysteresis", 2);
+    console_ = std::make_unique<Console>(); // first, so it shows the startup log
+    LoadedAssets assets = loadAssets();
+    assetJson_ = std::move(assets.json);
+    voxelSize_ = assets.voxelSize;
+    worldSettings_ = assets.world;
+    materials_ = std::move(assets.materials);
+    structures_ = std::move(assets.structures);
+    generator_ = std::move(assets.generator);
+    const nlohmann::json& settings = assetJson_.settings;
     const auto& rs = settings.at("renderer");
     RenderSettings renderSettings;
     renderSettings.renderScale = rs.value("renderScale", 1.0f);
@@ -169,12 +170,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     debugView_ = options.debugView;
     features_ &= ~options.featuresOff;
 
-    materials_.loadFromJson(loadJson("materials.json"));
-    structures_.load(loadJson("structures.json"), materials_, worldSettings.levels, voxelSize_);
-    generator_ = std::make_unique<WorldGenerator>(loadJson("worldgen.json"), loadJson("biomes.json"), materials_, structures_,
-                                                  voxelSize_, worldSettings.levels);
-    for (const auto& name : settings.value("buildMaterials", std::vector<std::string>{"stone_brick"}))
-        buildMaterials_.push_back(materials_.id(name));
+    resolveBuildMaterials(settings);
 
     jobs_ = std::make_unique<JobSystem>(settings.value("workerThreads", 0));
     log::info("Job system: {} worker threads", jobs_->threadCount());
@@ -183,8 +179,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     window_ = std::make_unique<Window>("Voxel", options.width ? options.width : win.value("width", 1600),
                                        options.height ? options.height : win.value("height", 900), options.hidden);
     vk_.init(window_->handle(), renderSettings.validation);
-    gpuWorld_.init(vk_, worldSettings, rs.value("brickBudgetMB", 2048), rs.value("chunkRecords", 65536u),
-                   rs.value("stagingMB", 64), materials_.gpuData());
+    initGpuWorld(settings);
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -194,7 +189,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     ImGui_ImplSDL3_InitForVulkan(window_->handle());
     renderer_.init(vk_, window_->handle(), gpuWorld_, renderSettings);
 
-    world_ = std::make_unique<World>(worldSettings, *generator_, materials_, *jobs_, gpuWorld_);
+    world_ = std::make_unique<World>(worldSettings_, *generator_, *materials_, *jobs_, gpuWorld_);
     map_ = std::make_unique<MapView>(vk_, renderer_, *jobs_, *generator_);
     map_->params() = options.mapParams;
     if (options.mapRadiusSet) map_->setViewRadius(options.mapRadius);
@@ -217,12 +212,18 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     if (options.showMap) map_->setFullscreen(true, tr.position);
     log::info("Spawn at ({:.1f}, {:.1f}, {:.1f}) m", tr.position.x * voxelSize_, tr.position.y * voxelSize_,
               tr.position.z * voxelSize_);
+
+    std::vector<std::filesystem::path> extra;
+    if (!options.settingsOverride.empty()) extra.push_back(std::filesystem::absolute(options.settingsOverride));
+    watcher_ = std::make_unique<AssetWatcher>(paths::assetRoot(), std::move(extra));
+    registerCommands();
 }
 
 Game::~Game() {
     if (vk_.device) vkDeviceWaitIdle(vk_.device);
     map_.reset();
     world_.reset();
+    console_.reset();
     jobs_.reset();
     renderer_.shutdown();
     ImGui_ImplSDL3_Shutdown();
@@ -245,7 +246,18 @@ void Game::teleport(dvec3 voxelPos, double liftMeters) {
 
 void Game::setMapOpen(bool open) {
     map_->setFullscreen(open, registry_.get<Transform>(player_).position);
-    if (options_.screenshot.empty() && !options_.hidden) window_->setMouseCaptured(!open);
+    updateMouseCapture();
+}
+
+void Game::setConsoleOpen(bool open) {
+    console_->setOpen(open);
+    updateMouseCapture();
+}
+
+// Overlays that need the mouse (map, console) release it; closing the last one captures it again.
+void Game::updateMouseCapture() {
+    if (!options_.screenshot.empty() || options_.hidden) return;
+    window_->setMouseCaptured(!map_->fullscreen() && !console_->isOpen());
 }
 
 void Game::updateEditing(const Input& in, const dvec3& eye, const vec3& fwd) {
@@ -518,7 +530,7 @@ void Game::drawUi(double fps, const dvec3& eye) {
     if (ImGui::CollapsingHeader("Bauen")) {
         ImGui::SliderFloat("Pinselradius", &brushRadius_, 1.0f, 40.0f, "%.0f Voxel");
         for (int i = 0; i < static_cast<int>(buildMaterials_.size()); ++i) {
-            const std::string label = std::to_string(i + 1) + ": " + materials_.get(buildMaterials_[i]).name;
+            const std::string label = std::to_string(i + 1) + ": " + materials_->get(buildMaterials_[i]).name;
             if (ImGui::RadioButton(label.c_str(), buildIndex_ == i)) buildIndex_ = i;
         }
     }
@@ -539,7 +551,7 @@ void Game::drawUi(double fps, const dvec3& eye) {
     ImGui::TextUnformatted(window_->mouseCaptured()
                                ? "WASD laufen | Shift rennen | Leertaste springen | F / 2x Leertaste fliegen | N Noclip\n"
                                  "Fliegen: Leertaste hoch, C runter, Strg Turbo | Linksklick graben, Rechtsklick bauen\n"
-                                 "Mausrad Pinselgroesse | 1-9 Material | M Karte | F1 Debug | F2 Screenshot | Esc Maus freigeben"
+                                 "Mausrad Pinselgroesse | 1-9 Material | M Karte | ^ Konsole | F1 Debug | F2 Screenshot | Esc Maus freigeben"
                                : "Klicke ins Fenster, um die Maus zu fangen.");
     ImGui::End();
     (void)eye;
@@ -558,6 +570,8 @@ int Game::run() {
     int movedFrames = -1; // automated --move: frames moved so far, -1 = not started
     const bool automated = !options_.screenshot.empty();
     if (!automated && !options_.hidden) window_->setMouseCaptured(true);
+    for (const std::string& line : options_.exec) console_->execute(line); // --exec
+    options_.exec.clear();
 
     for (;;) {
         const auto now = clock::now();
@@ -575,12 +589,15 @@ int Game::run() {
         const ImGuiIO& io = ImGui::GetIO();
         if (!window_->poll(input, io.WantCaptureMouse, io.WantCaptureKeyboard)) break;
         if (window_->consumeResized()) renderer_.requestResize();
-        if (input.keyPressed(SDL_SCANCODE_ESCAPE)) {
-            if (map_->fullscreen()) setMapOpen(false);
+        if (input.keyPressedRaw(SDL_SCANCODE_GRAVE) || input.keyPressedRaw(SDL_SCANCODE_F4)) setConsoleOpen(!console_->isOpen());
+        if (input.keyPressedRaw(SDL_SCANCODE_ESCAPE)) {
+            if (console_->isOpen()) setConsoleOpen(false);
+            else if (map_->fullscreen()) setMapOpen(false);
             else window_->setMouseCaptured(false);
         }
         if (input.keyPressed(SDL_SCANCODE_M) && !io.WantTextInput) setMapOpen(!map_->fullscreen());
-        if (!window_->mouseCaptured() && input.mousePressed[0] && !io.WantCaptureMouse && !automated && !map_->fullscreen()) {
+        if (!window_->mouseCaptured() && input.mousePressed[0] && !io.WantCaptureMouse && !automated && !map_->fullscreen() &&
+            !console_->isOpen()) {
             window_->setMouseCaptured(true);
             input.mousePressed[0] = false;
             input.mouseDown[0] = false;
@@ -591,9 +608,16 @@ int Game::run() {
             renderer_.requestScreenshot("screenshot_" + std::to_string(stamp) + ".bmp");
         }
         if (input.keyPressed(SDL_SCANCODE_F3)) debugView_ = (debugView_ + 1) % 8;
-        if (timeRuns_) hour_ = std::fmod(hour_ + dt / 60.0f, 24.0f); // one in-game hour per minute
+        if (timeRuns_) hour_ = std::fmod(hour_ + dt / 60.0f * timeSpeed_, 24.0f); // time.speed hours per minute
         weather_.update(dt, hour_);
         sky_.update(dt, weather_.state());
+        if (const auto changed = watcher_->poll(); !changed.empty() && autoReload_) {
+            std::string list;
+            for (const auto& f : changed) list += (list.empty() ? "" : ", ") + f;
+            log::info("Geaendert: {} -> neu laden", list);
+            reloadAssets(false);
+        }
+        if (quit_) break;
 
         auto& tr = registry_.get<Transform>(player_);
         auto& body = registry_.get<CharacterBody>(player_);
@@ -608,7 +632,7 @@ int Game::run() {
             input.down[SDL_SCANCODE_LSHIFT] = glm::length(dvec2(v.x, v.z)) > 5.0;
             pc.flying = false;
         }
-        players_->update(tr, body, pc, input, window_->mouseCaptured(), *world_, materials_, ready, time, dt);
+        players_->update(tr, body, pc, input, window_->mouseCaptured(), *world_, *materials_, ready, time, dt);
         if (automated && options_.move && !options_.walk && movedFrames >= 0) {
             // Fly-through streaming tests: fixed 1/30 s steps (deterministic) or the real frame time
             // (--move-realtime, so world generation competes for time as in the game).
@@ -633,7 +657,10 @@ int Game::run() {
         ImGui_ImplVulkan_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
-        if (!automated || options_.screenshotUi || options_.showMap) drawUi(fps, eye);
+        if (!automated || options_.screenshotUi || options_.showMap) {
+            drawUi(fps, eye);
+            console_->draw(); // last: on top of all other windows
+        }
         ImGui::Render();
         renderer_.render([&] { return buildUniforms(eye, fwd, static_cast<float>(time)); });
 

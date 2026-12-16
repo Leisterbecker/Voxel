@@ -1,0 +1,248 @@
+// Asset loading and hot reload for Game.
+#include "Game.hpp"
+
+#include "core/Log.hpp"
+#include "core/Paths.hpp"
+
+#include <imgui.h>
+
+#include <chrono>
+
+namespace game {
+
+namespace {
+
+const char* const ASSET_FILES[] = {"settings", "materials", "structures", "worldgen", "biomes"};
+
+nlohmann::json* assetByName(Game::AssetJson& a, const std::string& file);
+
+// Settings that require rebuilding the world (and the GPU world) when they change.
+nlohmann::json worldPart(const nlohmann::json& s) {
+    nlohmann::json w;
+    w["voxelSize"] = s.value("voxelSize", 0.1f);
+    w["world"] = s.at("world");
+    const auto& r = s.at("renderer");
+    for (const char* key : {"brickBudgetMB", "chunkRecords", "stagingMB"}) w[key] = r.contains(key) ? r[key] : nlohmann::json();
+    return w;
+}
+
+std::vector<std::string> materialNames(const MaterialRegistry& m) {
+    std::vector<std::string> v;
+    for (size_t i = 0; i < m.count(); ++i) v.push_back(m.get(static_cast<MaterialId>(i)).name);
+    return v;
+}
+
+} // namespace
+
+Game::LoadedAssets Game::loadAssets() const {
+    LoadedAssets a;
+    auto read = [](const std::string& file) {
+        try {
+            return nlohmann::json::parse(paths::readText(paths::asset(file)), nullptr, true, true);
+        } catch (const std::exception& e) {
+            throw std::runtime_error(file + ": " + e.what());
+        }
+    };
+    a.json.settings = read("settings.json");
+    if (!options_.settingsOverride.empty()) {
+        try {
+            a.json.settings.merge_patch(nlohmann::json::parse(paths::readText(options_.settingsOverride), nullptr, true, true));
+        } catch (const std::exception& e) {
+            throw std::runtime_error(options_.settingsOverride.string() + ": " + e.what());
+        }
+    }
+    a.json.materials = read("materials.json");
+    a.json.structures = read("structures.json");
+    a.json.worldgen = read("worldgen.json");
+    a.json.biomes = read("biomes.json");
+    for (const auto& [key, value] : patches_) {
+        const auto colon = key.find(':');
+        AssetJson& target = a.json;
+        nlohmann::json* j = nullptr;
+        const std::string file = key.substr(0, colon);
+        if (file == "settings") j = &target.settings;
+        else if (file == "materials") j = &target.materials;
+        else if (file == "structures") j = &target.structures;
+        else if (file == "worldgen") j = &target.worldgen;
+        else if (file == "biomes") j = &target.biomes;
+        if (j) (*j)[nlohmann::json::json_pointer(key.substr(colon + 1))] = value;
+    }
+
+    try {
+        const auto& s = a.json.settings;
+        a.voxelSize = s.value("voxelSize", 0.1f);
+        const auto& ws = s.at("world");
+        a.world.levels = ws.value("levels", 6);
+        a.world.grid = ivec3(ws.at("grid")[0].get<int>(), ws.at("grid")[1].get<int>(), ws.at("grid")[2].get<int>());
+        a.world.hysteresis = ws.value("hysteresis", 2);
+        if (a.world.levels < 1 || a.world.levels > MAX_LEVELS) throw std::runtime_error("world.levels must be 1..6");
+    } catch (const std::exception& e) {
+        throw std::runtime_error(std::string("settings.json: ") + e.what());
+    }
+    try {
+        a.materials = std::make_unique<MaterialRegistry>();
+        a.materials->loadFromJson(a.json.materials);
+    } catch (const std::exception& e) {
+        throw std::runtime_error(std::string("materials.json: ") + e.what());
+    }
+    try {
+        a.structures = std::make_unique<StructureLibrary>();
+        a.structures->load(a.json.structures, *a.materials, a.world.levels, a.voxelSize);
+    } catch (const std::exception& e) {
+        throw std::runtime_error(std::string("structures.json: ") + e.what());
+    }
+    try {
+        a.generator = std::make_unique<WorldGenerator>(a.json.worldgen, a.json.biomes, *a.materials, *a.structures,
+                                                       a.voxelSize, a.world.levels);
+    } catch (const std::exception& e) {
+        throw std::runtime_error(std::string("worldgen.json/biomes.json: ") + e.what());
+    }
+    return a;
+}
+
+void Game::initGpuWorld(const nlohmann::json& settings) {
+    const auto& rs = settings.at("renderer");
+    gpuWorld_.init(vk_, worldSettings_, rs.value("brickBudgetMB", 2048), rs.value("chunkRecords", 65536u),
+                   rs.value("stagingMB", 64), materials_->gpuData());
+}
+
+void Game::resolveBuildMaterials(const nlohmann::json& settings) {
+    std::vector<MaterialId> mats;
+    for (const auto& name : settings.value("buildMaterials", std::vector<std::string>{"stone_brick"})) {
+        const MaterialId m = materials_->find(name);
+        if (m == AIR) log::warn("buildMaterials: unbekanntes Material {}", name);
+        else mats.push_back(m);
+    }
+    if (mats.empty()) mats.push_back(materials_->find("stone") != AIR ? materials_->find("stone") : MaterialId(1));
+    buildMaterials_ = std::move(mats);
+    buildIndex_ = std::min(buildIndex_, static_cast<int>(buildMaterials_.size()) - 1);
+}
+
+void Game::applyLiveSettings(const nlohmann::json& settings) {
+    const auto& rs = settings.at("renderer");
+    fovDeg_ = rs.value("fov", fovDeg_);
+    renderer_.setRenderScale(rs.value("renderScale", renderer_.renderScale()));
+    renderer_.setVsync(rs.value("vsync", renderer_.vsync()));
+    players_->settings() = PlayerSettings::fromJson(settings.at("player"));
+    players_->configureBody(registry_.get<CharacterBody>(player_));
+    resolveBuildMaterials(settings);
+}
+
+bool Game::reloadAssets(bool forceRebuild) {
+    using clock = std::chrono::steady_clock;
+    const auto t0 = clock::now();
+    LoadedAssets a;
+    try {
+        a = loadAssets();
+    } catch (const std::exception& e) {
+        log::error("Neu laden fehlgeschlagen, die bisherige Welt bleibt: {}", e.what());
+        return false;
+    }
+    const bool sameIds = materialNames(*a.materials) == materialNames(*materials_);
+    const bool settingsChanged = a.json.settings != assetJson_.settings;
+    const bool materialsChanged = a.json.materials != assetJson_.materials;
+    const bool rebuild = forceRebuild || !sameIds || a.json.structures != assetJson_.structures ||
+                         a.json.worldgen != assetJson_.worldgen || a.json.biomes != assetJson_.biomes ||
+                         worldPart(a.json.settings) != worldPart(assetJson_.settings);
+    if (!rebuild && !settingsChanged && !materialsChanged) {
+        log::info("Assets unveraendert");
+        return true;
+    }
+
+    if (!rebuild) {
+        if (materialsChanged) {
+            // Same material ids: swap the table in place and upload it, no regeneration needed.
+            world_->waitIdle();
+            map_->setGenerator(*generator_); // stops map jobs, drops tiles (liquid colors)
+            vkDeviceWaitIdle(vk_.device);
+            *materials_ = std::move(*a.materials);
+            gpuWorld_.updateMaterials(materials_->gpuData());
+        }
+        if (settingsChanged) applyLiveSettings(a.json.settings);
+        assetJson_ = std::move(a.json);
+        log::info("Neu geladen ({}{}) in {} ms", materialsChanged ? "Materialfarben" : "",
+                  settingsChanged ? (materialsChanged ? ", Einstellungen" : "Einstellungen") : "",
+                  std::chrono::duration_cast<std::chrono::milliseconds>(clock::now() - t0).count());
+        return true;
+    }
+
+    auto& tr = registry_.get<Transform>(player_);
+    auto& body = registry_.get<CharacterBody>(player_);
+    World::ModifiedChunks edits;
+    if (sameIds && a.voxelSize == voxelSize_) edits = world_->modifiedChunks();
+    else if (!world_->modifiedChunks().empty())
+        log::warn("Bearbeitungen verworfen: Material-IDs oder Voxelgroesse haben sich geaendert");
+
+    vkDeviceWaitIdle(vk_.device);
+    map_->setGenerator(*a.generator); // stops jobs that use the old generator
+    world_.reset();                   // waits for its generation jobs
+    generator_ = std::move(a.generator);
+    structures_ = std::move(a.structures);
+    materials_ = std::move(a.materials);
+
+    if (a.voxelSize != voxelSize_) {
+        const double scale = static_cast<double>(voxelSize_) / a.voxelSize;
+        tr.position *= scale;
+        brushRadius_ = std::clamp(static_cast<float>(brushRadius_ * scale), 1.0f, 40.0f);
+        voxelSize_ = a.voxelSize;
+        players_ = std::make_unique<PlayerSystem>(players_->settings(), voxelSize_);
+    }
+    body.position = tr.position;
+    body.velocity = dvec3(0);
+    worldSettings_ = a.world;
+    gpuWorld_.shutdown();
+    initGpuWorld(a.json.settings);
+    renderer_.rebindWorld();
+    world_ = std::make_unique<World>(worldSettings_, *generator_, *materials_, *jobs_, gpuWorld_);
+    world_->restoreModified(std::move(edits));
+    if (settingsChanged) applyLiveSettings(a.json.settings);
+    else resolveBuildMaterials(a.json.settings);
+    players_->configureBody(body);
+    assetJson_ = std::move(a.json);
+    target_.reset();
+    poiRefresh_ = 0.0;
+    log::info("Welt neu aufgebaut in {} ms (Generierung laeuft)",
+              std::chrono::duration_cast<std::chrono::milliseconds>(clock::now() - t0).count());
+    return true;
+}
+
+bool Game::setAssetPatch(const std::string& path, const std::string& value) {
+    const auto dot = path.find('.');
+    if (dot == std::string::npos) return false;
+    const std::string file = path.substr(0, dot);
+    if (std::find(std::begin(ASSET_FILES), std::end(ASSET_FILES), file) == std::end(ASSET_FILES)) return false;
+    std::string ptr = "/" + path.substr(dot + 1);
+    std::replace(ptr.begin(), ptr.end(), '.', '/');
+    nlohmann::json::json_pointer jp(ptr);
+    const nlohmann::json* current = assetByName(assetJson_, file);
+    if (!current->contains(jp) && !(file == "worldgen" && ptr == "/seed")) {
+        log::error("{} gibt es nicht in {}.json", ptr, file);
+        return true;
+    }
+    nlohmann::json v;
+    try {
+        v = nlohmann::json::parse(value);
+    } catch (...) {
+        v = value; // plain string, e.g. a material name
+    }
+    const auto before = patches_;
+    const std::string key = file + ":" + ptr;
+    auto it = std::find_if(patches_.begin(), patches_.end(), [&](const auto& p) { return p.first == key; });
+    if (it != patches_.end()) it->second = v;
+    else patches_.emplace_back(key, v);
+    if (!reloadAssets(false)) patches_ = before;
+    else log::info("{} = {} (Laufzeit-Patch, nicht gespeichert; 'patches' listet alle)", path, v.dump());
+    return true;
+}
+
+namespace {
+nlohmann::json* assetByName(Game::AssetJson& a, const std::string& file) {
+    if (file == "settings") return &a.settings;
+    if (file == "materials") return &a.materials;
+    if (file == "structures") return &a.structures;
+    if (file == "worldgen") return &a.worldgen;
+    return &a.biomes;
+}
+} // namespace
+
+} // namespace game

@@ -14,6 +14,7 @@ namespace vox {
 struct Input {
     std::array<bool, SDL_SCANCODE_COUNT> down{};
     std::array<bool, SDL_SCANCODE_COUNT> pressed{}; // went down this frame
+    std::array<bool, SDL_SCANCODE_COUNT> rawPressed{}; // like pressed, even while ImGui has the keyboard (toggle keys)
     vec2 mouseDelta{0};
     float wheel = 0;
     bool mouseDown[3] = {};
@@ -21,6 +22,7 @@ struct Input {
 
     bool key(SDL_Scancode s) const { return down[s]; }
     bool keyPressed(SDL_Scancode s) const { return pressed[s]; }
+    bool keyPressedRaw(SDL_Scancode s) const { return rawPressed[s]; }
 };
 
 class Window {

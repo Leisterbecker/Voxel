@@ -1,4 +1,6 @@
 #pragma once
+#include "AssetWatcher.hpp"
+#include "Console.hpp"
 #include "MapView.hpp"
 #include "Player.hpp"
 #include "core/JobSystem.hpp"
@@ -15,6 +17,7 @@
 #include "world/WorldMap.hpp"
 
 #include <entt/entt.hpp>
+#include <nlohmann/json.hpp>
 
 #include <filesystem>
 #include <memory>
@@ -55,6 +58,7 @@ struct LaunchOptions {
     double streamTest = 0.0;             // > 0: headless streaming test for this many seconds (see StreamTest.hpp)
     bool mapVerify = false;              // with --map: compare the cave section with generated chunks
     std::filesystem::path settingsOverride; // JSON merge-patch applied on top of assets/settings.json
+    std::vector<std::string> exec;          // console commands to run at start (--exec, repeatable)
     static LaunchOptions parse(int argc, char** argv);
 };
 
@@ -73,6 +77,39 @@ private:
     void drawWeatherUi();
     void updateFogBase(const dvec3& eye, float dt);
     VolumetricSettings volumetricSettings() const;
+    void setConsoleOpen(bool open);
+    void updateMouseCapture();
+
+public:
+    // --- Assets and hot reload (GameAssets.cpp) ---
+    // The JSON files after the --settings override and console patches.
+    struct AssetJson {
+        nlohmann::json settings, materials, structures, worldgen, biomes;
+        bool operator==(const AssetJson&) const = default;
+    };
+    struct LoadedAssets {
+        AssetJson json;
+        WorldSettings world;
+        float voxelSize = 0.1f;
+        std::unique_ptr<MaterialRegistry> materials; // declared before what references it
+        std::unique_ptr<StructureLibrary> structures;
+        std::unique_ptr<WorldGenerator> generator;
+    };
+
+private:
+    LoadedAssets loadAssets() const; // throws with the offending file in the message
+    // Reloads all assets. Material colors only: updates the GPU table. Otherwise rebuilds the world,
+    // keeping the player position and (with unchanged material ids) the player's edits. Keeps the old
+    // world if loading fails.
+    bool reloadAssets(bool forceRebuild);
+    void applyLiveSettings(const nlohmann::json& settings);
+    void initGpuWorld(const nlohmann::json& settings);
+    void resolveBuildMaterials(const nlohmann::json& settings);
+    // Console patch "file.a.b.0" -> sets /a/b/0 in assets/<file>.json at runtime and reloads.
+    bool setAssetPatch(const std::string& path, const std::string& value);
+
+    // --- Console commands and variables (GameCommands.cpp) ---
+    void registerCommands();
 
     LaunchOptions options_;
     float voxelSize_ = 0.1f;
@@ -102,8 +139,11 @@ private:
     float fogBaseTimer_ = 0.0f;
     bool fogBaseValid_ = false;
 
-    MaterialRegistry materials_;
-    StructureLibrary structures_;
+    AssetJson assetJson_;
+    WorldSettings worldSettings_;
+    std::vector<std::pair<std::string, nlohmann::json>> patches_; // "file:/json/pointer" -> value
+    std::unique_ptr<MaterialRegistry> materials_;
+    std::unique_ptr<StructureLibrary> structures_;
     std::unique_ptr<WorldGenerator> generator_;
     std::unique_ptr<JobSystem> jobs_;
     std::unique_ptr<Window> window_;
@@ -113,6 +153,11 @@ private:
     std::unique_ptr<World> world_;
     std::unique_ptr<PlayerSystem> players_;
     std::unique_ptr<MapView> map_;
+    std::unique_ptr<Console> console_;
+    std::unique_ptr<AssetWatcher> watcher_;
+    bool autoReload_ = true;
+    float timeSpeed_ = 1.0f; // in-game hours per real minute while time runs
+    bool quit_ = false;
 
     entt::registry registry_;
     entt::entity player_ = entt::null;

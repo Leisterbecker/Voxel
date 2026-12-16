@@ -19,7 +19,9 @@
 - [x] Ingame-Karte: Minimap und Vollbildkarte (M) mit Spieler, Biomen, POIs, Zoom/Verschieben, Klick-Teleport
 - [x] Kartenebenen: Biome, Höhe, Temperatur, Feuchte, Untergrundbiome, Höhlen-Querschnitt (Tiefe oder absolute Höhe)
 - [x] `--map` mit denselben Ebenen, `--map-verify`; Screenshots mit UI (`--ui`, `--show-map`)
-- [ ] Debug-Konsole (`tp`, `time`, `seed`, `give`, `set renderer.x`) und Hot-Reload der JSON-Assets
+- [x] Debug-Konsole (`tp`, `time`, `seed`, `give`, `set`/`get`/`cvars`, `--exec`) mit Tab-Ergänzung und Verlauf
+- [x] Hot-Reload der JSON-Assets und `.vox`-Modelle (Dateiwächter), Laufzeit-Patches per `set <datei>.<pfad>`
+- [ ] Konsole: Befehle mit Wartezeit für Skripte (`wait`, „warten bis geladen“), Patches in Dateien schreiben
 - [ ] Inspektor: Voxel unter dem Fadenkreuz, Chunk-/Brick-Grenzen, Strukturbrowser
 - [ ] Profiling: Frame-/CPU-/GPU-Zeiten als Graph, Job-Queue, Generierungszeiten, Speicher (ggf. Tracy)
 - [ ] Testszenen/Kamerapfade (JSON) für Screenshot-Serien, Vorher-Nachher-Vergleiche, Benchmarks per Kommandozeile

@@ -90,6 +90,9 @@ public:
     void setRenderScale(float scale);
     float renderScale() const { return settings_.renderScale; }
     void setVsync(bool vsync);
+    bool vsync() const { return settings_.vsync; }
+    // The world's GPU buffers were recreated (asset reload): rebind them. The GPU must be idle.
+    void rebindWorld() { writeDescriptors(); }
     VkExtent2D renderExtent() const { return target_.extent; }
     VkExtent2D swapchainExtent() const { return swapExtent_; }
     u32 frameIndex() const { return frameCounter_; }

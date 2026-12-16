@@ -7,7 +7,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <chrono>
 #include <cstring>
+#include <thread>
 
 namespace game {
 
@@ -69,7 +71,7 @@ size_t MapView::KeyHash::operator()(const Key& k) const {
 }
 
 MapView::MapView(VulkanContext& vk, Renderer& renderer, JobSystem& jobs, const WorldGenerator& gen)
-    : vk_(vk), gen_(gen), jobs_(jobs), shared_(std::make_shared<Shared>()), renderer_(renderer) {
+    : vk_(vk), gen_(&gen), jobs_(jobs), shared_(std::make_shared<Shared>()), renderer_(renderer) {
     shared_->gen = &gen;
     // The overlay renders into an sRGB swapchain: use an sRGB texture so colors are not encoded twice.
     const VkFormat swap = renderer.swapchainFormat();
@@ -102,8 +104,27 @@ MapView::MapView(VulkanContext& vk, Renderer& renderer, JobSystem& jobs, const W
     hookId_ = renderer.addUploadHook([this](VkCommandBuffer cmd, int slot) { recordUploads(cmd, slot); });
 }
 
+void MapView::stopJobs() {
+    shared_->alive = false; // queued jobs return immediately, running ones finish their tile
+    while (shared_->inFlight.load() > 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+}
+
+void MapView::setGenerator(const WorldGenerator& gen) {
+    stopJobs();
+    gen_ = &gen;
+    shared_ = std::make_shared<Shared>();
+    shared_->gen = &gen;
+    tiles_.clear();
+    uploads_.clear();
+    requests_.clear();
+    freeSlots_.clear();
+    for (int i = SLOTS - 1; i >= 0; --i) freeSlots_.push_back(i);
+    viewPois_.clear();
+    poiCenter_ = dvec2(1e30);
+}
+
 MapView::~MapView() {
-    shared_->alive = false; // queued jobs return immediately
+    stopJobs();
     renderer_.removeUploadHook(hookId_);
     vkDeviceWaitIdle(vk_.device);
     ImGui_ImplVulkan_RemoveTexture(texture_);
@@ -296,11 +317,11 @@ void MapView::drawTiles(ImDrawList* dl, ImVec2 p0, ImVec2 p1, dvec2 center, doub
 // ------------------------------------------------------------------------------------------
 
 void MapView::refreshPois(dvec2 center, double radiusVox) {
-    const double maxRadius = 6000.0 / gen_.voxelSize(); // keep the (main thread) query cheap
+    const double maxRadius = 6000.0 / gen_->voxelSize(); // keep the (main thread) query cheap
     radiusVox = std::min(radiusVox, maxRadius);
     if (glm::length(center - poiCenter_) < radiusVox * 0.25 && radiusVox < poiRadius_ * 1.5 && radiusVox > poiRadius_ / 1.5)
         return;
-    viewPois_ = gen_.pointsOfInterest(dvec3(center.x, 0.0, center.y), radiusVox * 1.2);
+    viewPois_ = gen_->pointsOfInterest(dvec3(center.x, 0.0, center.y), radiusVox * 1.2);
     poiCenter_ = center;
     poiRadius_ = radiusVox;
 }
@@ -375,8 +396,8 @@ void MapView::drawMinimap(const Frame& frame) {
     std::string caption = mapLayerLabel(params_.layer);
     if (mapLayerUsesDepth(params_.layer))
         caption += params_.absolute ? std::format(" (y {:.0f} m)", params_.y) : std::format(" ({:.0f} m tief)", params_.depth);
-    caption += "  " + formatMeters(niceLength(size * 0.25 * miniVpp_ * gen_.voxelSize())) + "/Strich";
-    const double tick = niceLength(size * 0.25 * miniVpp_ * gen_.voxelSize()) / gen_.voxelSize() / miniVpp_;
+    caption += "  " + formatMeters(niceLength(size * 0.25 * miniVpp_ * gen_->voxelSize())) + "/Strich";
+    const double tick = niceLength(size * 0.25 * miniVpp_ * gen_->voxelSize()) / gen_->voxelSize() / miniVpp_;
     dl->AddLine(ImVec2(p0.x + 6, p1.y - 6), ImVec2(p0.x + 6 + static_cast<float>(tick), p1.y - 6), IM_COL32(255, 255, 255, 230), 2.0f);
     const ImVec2 ts = ImGui::CalcTextSize(caption.c_str());
     dl->AddRectFilled(ImVec2(p1.x - ts.x - 6, p1.y + 2), ImVec2(p1.x, p1.y + ts.y + 6), IM_COL32(0, 0, 0, 140));
@@ -384,7 +405,7 @@ void MapView::drawMinimap(const Frame& frame) {
 }
 
 void MapView::drawPanel(const Frame& frame) {
-    const float vs = gen_.voxelSize();
+    const float vs = gen_->voxelSize();
     ImGui::TextUnformatted("Karte  (M / Esc schliesst)");
     ImGui::Separator();
     int layer = static_cast<int>(params_.layer);
@@ -423,7 +444,7 @@ void MapView::drawPanel(const Frame& frame) {
 
     ImGui::Separator();
     ImGui::TextUnformatted("Legende");
-    for (const MapLegendEntry& e : mapLegend(gen_, params_)) {
+    for (const MapLegendEntry& e : mapLegend(*gen_, params_)) {
         const ImVec2 p = ImGui::GetCursorScreenPos();
         const float h = ImGui::GetTextLineHeight();
         ImGui::GetWindowDrawList()->AddRectFilled(p, ImVec2(p.x + h, p.y + h), toImColor(e.color));
@@ -438,7 +459,7 @@ void MapView::drawPanel(const Frame& frame) {
 
 std::optional<MapView::Action> MapView::drawFullscreen(const Frame& frame) {
     const ImGuiIO& io = ImGui::GetIO();
-    const float vs = gen_.voxelSize();
+    const float vs = gen_->voxelSize();
     if (follow_) center_ = dvec2(frame.player.x, frame.player.z);
 
     ImGui::SetNextWindowPos(ImVec2(0, 0));
@@ -465,11 +486,11 @@ std::optional<MapView::Action> MapView::drawFullscreen(const Frame& frame) {
     }
     if (ImGui::IsItemDeactivated() && hovered && io.MouseDragMaxDistanceSqr[0] < 9.0f) {
         const dvec2 w = toWorld(io.MousePos);
-        const MapProbe probe = probeMap(gen_, params_, w.x, w.y);
+        const MapProbe probe = probeMap(*gen_, params_, w.x, w.y);
         if (mapLayerUsesDepth(params_.layer) && probe.cave.state == CaveSample::AIR)
             action = Action{dvec3(w.x, probe.sectionY, w.y), 0.0};
         else
-            action = Action{dvec3(w.x, std::max(probe.surface.height, gen_.seaLevelVoxels()), w.y), 2.0};
+            action = Action{dvec3(w.x, std::max(probe.surface.height, gen_->seaLevelVoxels()), w.y), 2.0};
     }
     if (hovered && io.MouseWheel != 0.0f) {
         const dvec2 anchor = toWorld(io.MousePos);
@@ -495,12 +516,12 @@ std::optional<MapView::Action> MapView::drawFullscreen(const Frame& frame) {
 
     if (hovered && !ImGui::IsMouseDragging(ImGuiMouseButton_Left, 3.0f)) {
         const dvec2 w = toWorld(io.MousePos);
-        const MapProbe probe = probeMap(gen_, params_, w.x, w.y);
+        const MapProbe probe = probeMap(*gen_, params_, w.x, w.y);
         const MapSample& s = probe.surface;
         ImGui::BeginTooltip();
         ImGui::Text("x %.1f  z %.1f m", w.x * vs, w.y * vs);
-        ImGui::Text("Hoehe %.1f m%s", s.height * vs, s.height < gen_.seaLevelVoxels() ? " (unter Wasser)" : "");
-        ImGui::Text("Biom: %s%s%s", gen_.surfaceBiome(s.biome).label.c_str(), (s.flags & MapSample::VILLAGE) ? ", Dorf" : "",
+        ImGui::Text("Hoehe %.1f m%s", s.height * vs, s.height < gen_->seaLevelVoxels() ? " (unter Wasser)" : "");
+        ImGui::Text("Biom: %s%s%s", gen_->surfaceBiome(s.biome).label.c_str(), (s.flags & MapSample::VILLAGE) ? ", Dorf" : "",
                     (s.flags & MapSample::PATH) ? ", Weg" : "");
         ImGui::Text("Temperatur %.2f  Feuchte %.2f", s.temperature, s.humidity);
         ImGui::Text("Chunk %lld, %lld", static_cast<long long>(std::floor(w.x / CHUNK_SIZE)),
@@ -509,7 +530,7 @@ std::optional<MapView::Action> MapView::drawFullscreen(const Frame& frame) {
             ImGui::Separator();
             ImGui::Text("Schnitt bei y %.1f m: %s", probe.sectionY * vs, caveStateLabel(probe.cave.state));
             if (probe.cave.state != CaveSample::OPEN_AIR && probe.cave.state != CaveSample::OPEN_WATER)
-                ImGui::Text("Untergrund: %s", gen_.undergroundBiomeInfo(probe.cave.underground).label.c_str());
+                ImGui::Text("Untergrund: %s", gen_->undergroundBiomeInfo(probe.cave.underground).label.c_str());
         }
         ImGui::TextDisabled("Klick: hierher teleportieren");
         ImGui::EndTooltip();
