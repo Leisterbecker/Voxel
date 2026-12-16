@@ -47,7 +47,8 @@ assets/          JSON-Daten (siehe README)
   der GPU liegt (Uniforms nie aus `World::levelView`, sonst liest der Shader eine neue Box aus einem alten Grid).
 * Bedarf mit Standardeinstellungen ≈ 1,2 GB Bricks (Log nach `--screenshot`), Budget 2048 MB.
 * Raymarching hierarchisch (Chunk 32 → Brick 8 → Voxel), Ebene für Ebene von fein nach grob. Grenzübertritte
-  setzen die Zellachse explizit (kein Epsilon-Nudge; sonst hängen streifende Strahlen fest).
+  setzen die Zellachse explizit (kein Epsilon-Nudge; sonst hängen streifende Strahlen fest). Ebenenwechsel am
+  LOD-Ellipsoid um die Kamera (`U.lod`, `lodRegionExit`), das stets in der Box liegt (D17).
 * Render-Origin ist auf die gröbste Chunkgröße ausgerichtet → alle Shaderwerte sind kamerarelative Floats.
 * Pässe pro Frame: `raymarch` (Primärstrahl + verrauschtes Lichtsample in einen G-Buffer) → `temporal`
   (Reprojektion, Mittelung nur des Lichts, Annahme nur bei gleicher Fläche/Ebene) → `exposure`

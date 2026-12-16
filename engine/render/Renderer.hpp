@@ -45,6 +45,8 @@ struct FrameUniforms {
                       // w: frame time in s (filled by the Renderer)
     ivec4 temporal;   // xyz: previous render origin minus current (filled by the Renderer), w: buffer index
     vec4 exposureParams; // x: reference luminance, y: adaptation strength (0..1), z/w: min/max exposure
+    vec4 lod;            // x: level-0 region radius around the camera (voxels, doubles per level),
+                         // y: horizontal / vertical radius, z: 1 = switch levels at these regions (else at boxes)
     LevelUniform levels[MAX_LEVELS];
 };
 

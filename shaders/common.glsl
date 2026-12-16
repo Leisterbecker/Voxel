@@ -26,6 +26,8 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     vec4 lighting;    // x: sun angular radius (rad), y: indirect light strength, z: max history frames, w: frame time (s)
     ivec4 temporal;   // xyz: previous render origin minus current (level-0 voxels), w: index of the current buffers (0/1)
     vec4 exposureParams; // x: reference luminance, y: adaptation strength (0..1), z: min exposure, w: max exposure
+    vec4 lod;            // x: horizontal radius of level 0's region around the camera (level-0 voxels; doubles per
+                         //    level), y: vertical stretch (horizontal / vertical radius), z: 1 = use the regions
     LevelUniform levels[8];
 } U;
 

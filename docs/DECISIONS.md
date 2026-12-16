@@ -92,3 +92,11 @@ Vegetationsebene wird beim Laden auf die größte Struktur angehoben (sonst Absc
 Gras: Büschel auf einem verrauschten 0,5-m-Raster (Dichte = Anteil belegter Zellen), Mitte höher, Rand neigt sich
 nach außen, dazwischen nur vereinzelte kurze Halme; Grashöhe in Metern. Strukturmaße der Generatoren bleiben in
 Voxeln (bei 10 cm, siehe D12).
+
+## D17 – LOD-Wechsel an Ellipsoiden um die Kamera statt an den Boxkanten
+Ein Strahl verlässt Ebene *L* am Ellipsoid mit Radius `(min(grid.xz)/2 − hysteresis − 1)` Chunks (vertikal
+entsprechend `grid.y`), der immer innerhalb der Box liegt. Vorher wechselte er an der Boxkante: gerade Nahtlinien,
+deren Abstand von der Lage der Kamera in der Box abhing und die beim Nachrücken der Box (2 Chunks) sprangen, plus
+senkrechte „Wände“ an der Boxfläche, wo grobes Gelände höher ist. Jetzt wandert die Naht stufenlos mit der Kamera.
+Startet ein Strahl nach dem Wechsel in einem festen groben Voxel, bekommt er die dem Strahl zugewandte Fläche als
+Normale. Überblenden (Dithering) folgt mit Farb-TAA, sonst flimmert das Band. Umschaltbar (`renderer.lodRegions`).
