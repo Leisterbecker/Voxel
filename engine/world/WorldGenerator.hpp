@@ -13,6 +13,7 @@
 //   4. Small details: grass blades, flowers, crystals, stalactites, mushrooms, vines.
 //   5. Structure stamping from the pre-baked StructureLibrary.
 #include "world/Chunk.hpp"
+#include "world/Hydrology.hpp"
 #include "world/Materials.hpp"
 #include "world/Noise.hpp"
 #include "world/Structures.hpp"
@@ -107,6 +108,8 @@ public:
         int biome = 0;
         bool inVillage = false;
         u8 ground = 0;        // ColumnFlags of ground features (trails, old paths, mud)
+        float water = 0;      // water surface (voxels): sea level or the river/lake surface, whichever is higher
+        float river = 0;      // 0..1 river channel/bank influence
     };
     SurfaceInfo surfaceAt(double x, double z) const;
     const std::string& biomeName(int index) const { return surface_[index].name; }
@@ -125,6 +128,7 @@ private:
         int biome;
         float river;     // 0..1 river influence
         float strata;
+        float water = -1e30f; // river/lake surface (voxels) at this column, -inf if none (sea is separate)
     };
     struct House {
         dvec2 pos;
@@ -170,7 +174,8 @@ private:
         float strata[CHUNK_SIZE * CHUNK_SIZE];
         u8 biome[CHUNK_SIZE * CHUNK_SIZE];
         u8 flags[CHUNK_SIZE * CHUNK_SIZE];
-        float minHeight, maxHeight;
+        float water[CHUNK_SIZE * CHUNK_SIZE]; // water surface (voxels), at least sea level
+        float minHeight, maxHeight, maxWater;
         std::vector<Placement> placements;
     };
     enum ColumnFlags : u8 {
@@ -194,6 +199,7 @@ private:
 
     Raw sampleRaw(double x, double z) const;
     Composed compose(const Raw& r, double x, double z, bool applySettlements) const;
+    float baseHeight(const Raw& r, float& mountainMask) const; // noise terrain without rivers (voxels)
     float settle(float h, double x, double z, bool* onPath, bool* inVillage) const;
     int selectBiome(float heightVox, float temp, float humid, float jitter) const;
     std::shared_ptr<const Column> column(int level, i64 cx, i64 cz) const;
@@ -242,6 +248,8 @@ private:
     float pathWidth_ = 0;
 
     MaterialId water_, stone_, lavaDefault_;
+    std::unique_ptr<Hydrology> hydro_;
+    float oceanDepthScale_ = 1.0f;
 
     // Caches (thread-safe).
     mutable std::mutex columnMutex_;
