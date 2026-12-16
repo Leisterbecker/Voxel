@@ -37,6 +37,22 @@ void imageBarrier(VkCommandBuffer cmd, VkImage image, VkImageLayout from, VkImag
     vkCmdPipelineBarrier2(cmd, &dep);
 }
 
+// Orders compute passes that communicate through storage images (all images stay in GENERAL layout).
+void computeBarrier(VkCommandBuffer cmd, VkPipelineStageFlags2 srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT) {
+    VkMemoryBarrier2 b{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
+    b.srcStageMask = srcStage;
+    b.srcAccessMask = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
+    if (srcStage & VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT) b.srcAccessMask |= VK_ACCESS_2_TRANSFER_WRITE_BIT;
+    b.dstStageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+    b.dstAccessMask = VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
+    VkDependencyInfo dep{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+    dep.memoryBarrierCount = 1;
+    dep.pMemoryBarriers = &b;
+    vkCmdPipelineBarrier2(cmd, &dep);
+}
+
+constexpr uint32_t BINDING_COUNT = 12;
+
 void checkImGuiVk(VkResult r) {
     if (r != VK_SUCCESS) log::error("ImGui Vulkan error {}", static_cast<int>(r));
 }
@@ -72,9 +88,14 @@ void Renderer::init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, cons
         VK_CHECK(vkCreateQueryPool(vk.device, &qci, nullptr, &f.timestamps));
     }
 
+    exposureBuffer_ = vk.createBuffer(16, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "exposure");
+    std::memset(exposureBuffer_.mapped, 0, 16);
+    static_cast<float*>(exposureBuffer_.mapped)[0] = 1.0f;
+    vmaFlushAllocation(vk.allocator, exposureBuffer_.allocation, 0, VK_WHOLE_SIZE);
+
     createSwapchain();
     createTarget();
-    createPipeline();
+    createPipelines();
     writeDescriptors();
     initImGui();
 }
@@ -90,11 +111,13 @@ void Renderer::shutdown() {
         vkDestroyFence(vk_->device, f.fence, nullptr);
         vkDestroyCommandPool(vk_->device, f.pool, nullptr);
     }
-    vkDestroyPipeline(vk_->device, pipeline_, nullptr);
+    for (VkPipeline p : {raymarchPipeline_, temporalPipeline_, exposurePipeline_, compositePipeline_})
+        vkDestroyPipeline(vk_->device, p, nullptr);
+    vk_->destroyBuffer(exposureBuffer_);
     vkDestroyPipelineLayout(vk_->device, pipelineLayout_, nullptr);
     vkDestroyDescriptorPool(vk_->device, descriptorPool_, nullptr);
     vkDestroyDescriptorSetLayout(vk_->device, setLayout_, nullptr);
-    vk_->destroyImage(target_);
+    destroyTargets();
     vk_->destroyBuffer(screenshotBuffer_);
     destroySwapchain();
     vk_ = nullptr;
@@ -185,25 +208,51 @@ void Renderer::createTarget() {
                             std::max(1u, static_cast<uint32_t>(swapExtent_.height * settings_.renderScale))};
     target_ = vk_->createImage2D(extent, VK_FORMAT_R16G16B16A16_SFLOAT,
                                  VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, "render.target");
+    constexpr VkImageUsageFlags storage = VK_IMAGE_USAGE_STORAGE_BIT;
+    for (int i = 0; i < 2; ++i) {
+        gPos_[i] = vk_->createImage2D(extent, VK_FORMAT_R32G32B32A32_SFLOAT, storage, "gbuffer.pos");
+        history_[i] = vk_->createImage2D(extent, VK_FORMAT_R16G16B16A16_SFLOAT, storage, "light.history");
+    }
+    gAlbedo_ = vk_->createImage2D(extent, VK_FORMAT_R16G16B16A16_SFLOAT, storage, "gbuffer.albedo");
+    gDirect_ = vk_->createImage2D(extent, VK_FORMAT_R16G16B16A16_SFLOAT, storage, "gbuffer.direct");
+    gLight_ = vk_->createImage2D(extent, VK_FORMAT_R16G16B16A16_SFLOAT, storage, "gbuffer.light");
     vk_->immediateSubmit([&](VkCommandBuffer cmd) {
-        imageBarrier(cmd, target_.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_NONE, 0,
-                     VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+        for (VkImage img : {target_.image, gPos_[0].image, gPos_[1].image, history_[0].image, history_[1].image,
+                            gAlbedo_.image, gDirect_.image, gLight_.image})
+            imageBarrier(cmd, img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_NONE, 0,
+                         VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
     });
+    historyValid_ = false;
 }
 
-void Renderer::createPipeline() {
-    VkDescriptorSetLayoutBinding bindings[6]{};
+void Renderer::destroyTargets() {
+    vk_->destroyImage(target_);
+    for (Image& img : gPos_) vk_->destroyImage(img);
+    for (Image& img : history_) vk_->destroyImage(img);
+    vk_->destroyImage(gAlbedo_);
+    vk_->destroyImage(gDirect_);
+    vk_->destroyImage(gLight_);
+}
+
+void Renderer::createPipelines() {
+    // One layout for all passes: 0 output image, 1 uniforms, 2-5 world buffers, 6-10 lighting G-buffer,
+    // 11 exposure state.
+    VkDescriptorSetLayoutBinding bindings[BINDING_COUNT]{};
     bindings[0] = {0, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[1] = {1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     for (uint32_t i = 2; i < 6; ++i) bindings[i] = {i, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    bindings[6] = {6, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 2, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    for (uint32_t i = 7; i < 10; ++i) bindings[i] = {i, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    bindings[10] = {10, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 2, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    bindings[11] = {11, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     VkDescriptorSetLayoutCreateInfo lci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
-    lci.bindingCount = 6;
+    lci.bindingCount = BINDING_COUNT;
     lci.pBindings = bindings;
     VK_CHECK(vkCreateDescriptorSetLayout(vk_->device, &lci, nullptr, &setLayout_));
 
-    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, FRAMES},
+    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 9 * FRAMES},
                                     {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, FRAMES},
-                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 4 * FRAMES}};
+                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 5 * FRAMES}};
     VkDescriptorPoolCreateInfo dpci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     dpci.maxSets = FRAMES;
     dpci.poolSizeCount = 3;
@@ -222,41 +271,63 @@ void Renderer::createPipeline() {
     plci.pSetLayouts = &setLayout_;
     VK_CHECK(vkCreatePipelineLayout(vk_->device, &plci, nullptr, &pipelineLayout_));
 
-    VkShaderModule module = vk_->loadShader(paths::shaderDir() / "raymarch.comp.spv");
-    VkComputePipelineCreateInfo cpci{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
-    cpci.stage = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};
-    cpci.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
-    cpci.stage.module = module;
-    cpci.stage.pName = "main";
-    cpci.layout = pipelineLayout_;
-    VK_CHECK(vkCreateComputePipelines(vk_->device, VK_NULL_HANDLE, 1, &cpci, nullptr, &pipeline_));
-    vkDestroyShaderModule(vk_->device, module, nullptr);
+    auto create = [&](const char* file) {
+        VkShaderModule module = vk_->loadShader(paths::shaderDir() / file);
+        VkComputePipelineCreateInfo cpci{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
+        cpci.stage = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};
+        cpci.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
+        cpci.stage.module = module;
+        cpci.stage.pName = "main";
+        cpci.layout = pipelineLayout_;
+        VkPipeline pipeline = VK_NULL_HANDLE;
+        VK_CHECK(vkCreateComputePipelines(vk_->device, VK_NULL_HANDLE, 1, &cpci, nullptr, &pipeline));
+        vkDestroyShaderModule(vk_->device, module, nullptr);
+        return pipeline;
+    };
+    raymarchPipeline_ = create("raymarch.comp.spv");
+    temporalPipeline_ = create("temporal.comp.spv");
+    exposurePipeline_ = create("exposure.comp.spv");
+    compositePipeline_ = create("composite.comp.spv");
 }
 
 void Renderer::writeDescriptors() {
+    auto info = [](const Image& img) { return VkDescriptorImageInfo{VK_NULL_HANDLE, img.view, VK_IMAGE_LAYOUT_GENERAL}; };
     for (Frame& f : frames_) {
-        VkDescriptorImageInfo img{VK_NULL_HANDLE, target_.view, VK_IMAGE_LAYOUT_GENERAL};
+        const VkDescriptorImageInfo target = info(target_);
+        const VkDescriptorImageInfo pos[2] = {info(gPos_[0]), info(gPos_[1])};
+        const VkDescriptorImageInfo albedo = info(gAlbedo_), direct = info(gDirect_), light = info(gLight_);
+        const VkDescriptorImageInfo hist[2] = {info(history_[0]), info(history_[1])};
         VkDescriptorBufferInfo ubo{f.uniforms.buffer, 0, sizeof(FrameUniforms)};
         VkDescriptorBufferInfo bufs[4] = {{world_->gridBuffer().buffer, 0, VK_WHOLE_SIZE},
                                           {world_->recordBuffer().buffer, 0, VK_WHOLE_SIZE},
                                           {world_->brickBuffer().buffer, 0, VK_WHOLE_SIZE},
                                           {world_->materialBuffer().buffer, 0, VK_WHOLE_SIZE}};
-        VkWriteDescriptorSet writes[6]{};
-        for (int i = 0; i < 6; ++i) {
+        VkWriteDescriptorSet writes[BINDING_COUNT]{};
+        for (uint32_t i = 0; i < BINDING_COUNT; ++i) {
             writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
             writes[i].dstSet = f.set;
-            writes[i].dstBinding = static_cast<uint32_t>(i);
+            writes[i].dstBinding = i;
             writes[i].descriptorCount = 1;
+            writes[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
         }
-        writes[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
-        writes[0].pImageInfo = &img;
+        writes[0].pImageInfo = &target;
         writes[1].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
         writes[1].pBufferInfo = &ubo;
         for (int i = 0; i < 4; ++i) {
             writes[2 + i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
             writes[2 + i].pBufferInfo = &bufs[i];
         }
-        vkUpdateDescriptorSets(vk_->device, 6, writes, 0, nullptr);
+        writes[6].descriptorCount = 2;
+        writes[6].pImageInfo = pos;
+        writes[7].pImageInfo = &albedo;
+        writes[8].pImageInfo = &direct;
+        writes[9].pImageInfo = &light;
+        writes[10].descriptorCount = 2;
+        writes[10].pImageInfo = hist;
+        VkDescriptorBufferInfo exposure{exposureBuffer_.buffer, 0, VK_WHOLE_SIZE};
+        writes[11].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        writes[11].pBufferInfo = &exposure;
+        vkUpdateDescriptorSets(vk_->device, BINDING_COUNT, writes, 0, nullptr);
     }
 }
 
@@ -292,7 +363,7 @@ void Renderer::setVsync(bool vsync) {
     resizeRequested_ = true;
 }
 
-void Renderer::render(const FrameUniforms& uniforms) {
+void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     if (resizeRequested_) {
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(window_, &w, &h);
@@ -300,7 +371,7 @@ void Renderer::render(const FrameUniforms& uniforms) {
         vkDeviceWaitIdle(vk_->device);
         destroySwapchain();
         createSwapchain();
-        vk_->destroyImage(target_);
+        destroyTargets();
         createTarget();
         writeDescriptors();
         ImGui_ImplVulkan_SetMinImageCount(2);
@@ -328,11 +399,23 @@ void Renderer::render(const FrameUniforms& uniforms) {
     if (acquire != VK_SUCCESS && acquire != VK_SUBOPTIMAL_KHR) VK_CHECK(acquire);
     VK_CHECK(vkResetFences(vk_->device, 1, &f.fence));
 
-    FrameUniforms u = uniforms;
+    world_->stageUploads(current_);
+    FrameUniforms u = makeUniforms();
     u.flags.z = target_.extent.width;
     u.flags.w = target_.extent.height;
     u.origin.w = static_cast<int>(frameCounter_);
+    // Previous camera for reprojection, moved into the current render origin's frame.
+    const ivec3 originDelta = ivec3(prev_.origin) - ivec3(u.origin);
+    u.prevCamPos = vec4(vec3(prev_.camPos) + vec3(originDelta), historyValid_ ? 1.0f : 0.0f);
+    u.prevForward = prev_.camForward;
+    u.prevRight = prev_.camRight;
+    u.prevUp = prev_.camUp;
+    u.lighting.w = std::clamp(u.camUp.w - prev_.camUp.w, 0.0f, 0.25f);
+    historyIndex_ ^= 1u;
+    u.temporal = ivec4(originDelta, static_cast<int>(historyIndex_));
     std::memcpy(f.uniforms.mapped, &u, sizeof(u));
+    prev_ = u;
+    historyValid_ = true;
 
     VkCommandBuffer cmd = f.cmd;
     VK_CHECK(vkResetCommandBuffer(cmd, 0));
@@ -343,13 +426,25 @@ void Renderer::render(const FrameUniforms& uniforms) {
 
     world_->recordUploads(cmd, current_);
 
-    // Ray march.
+    // Ray march -> temporal accumulation -> composite. The first barrier also orders this frame's writes after
+    // the previous frame's reads of the same images (they share one queue).
+    const uint32_t gx = (target_.extent.width + 7) / 8, gy = (target_.extent.height + 7) / 8;
+    computeBarrier(cmd, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT);
     imageBarrier(cmd, target_.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,
                  VK_ACCESS_2_TRANSFER_READ_BIT, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
     vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, f.timestamps, 0);
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline_);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipelineLayout_, 0, 1, &f.set, 0, nullptr);
-    vkCmdDispatch(cmd, (target_.extent.width + 7) / 8, (target_.extent.height + 7) / 8, 1);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, raymarchPipeline_);
+    vkCmdDispatch(cmd, gx, gy, 1);
+    computeBarrier(cmd);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, temporalPipeline_);
+    vkCmdDispatch(cmd, gx, gy, 1);
+    computeBarrier(cmd);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, exposurePipeline_);
+    vkCmdDispatch(cmd, 1, 1, 1);
+    computeBarrier(cmd);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, compositePipeline_);
+    vkCmdDispatch(cmd, gx, gy, 1);
     vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, f.timestamps, 1);
 
     // Blit to the swapchain (scales and converts to sRGB).
@@ -436,6 +531,15 @@ void Renderer::render(const FrameUniforms& uniforms) {
     frameCounter_++;
 }
 
+float Renderer::exposure() const {
+    vmaInvalidateAllocation(vk_->allocator, exposureBuffer_.allocation, 0, VK_WHOLE_SIZE);
+    return static_cast<const volatile float*>(exposureBuffer_.mapped)[0];
+}
+float Renderer::averageLuminance() const {
+    vmaInvalidateAllocation(vk_->allocator, exposureBuffer_.allocation, 0, VK_WHOLE_SIZE);
+    return static_cast<const volatile float*>(exposureBuffer_.mapped)[1];
+}
+
 void Renderer::saveScreenshot() {
     const u32 w = target_.extent.width, h = target_.extent.height;
     const u16* src = static_cast<const u16*>(screenshotBuffer_.mapped);
@@ -452,7 +556,8 @@ void Renderer::saveScreenshot() {
             for (int c = 0; c < 3; ++c) row[x * 3 + c] = toSrgb(glm::unpackHalf1x16(src[(y * w + x) * 4 + c]));
     }
     if (!SDL_SaveBMP(surface, screenshotPath_.string().c_str())) log::error("Saving screenshot failed: {}", SDL_GetError());
-    else log::info("Screenshot saved: {}", screenshotPath_.string());
+    else log::info("Screenshot saved: {} (exposure {:.2f}, scene luminance {:.3f})", screenshotPath_.string(), exposure(),
+                   averageLuminance());
     SDL_DestroySurface(surface);
     screenshotPath_.clear();
     screenshotCopied_ = false;

@@ -1,0 +1,49 @@
+#version 460
+// Final image: accumulated light (with a small edge-aware blur while the history is still short) times albedo,
+// plus direct radiance, fog and tone mapping.
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+layout(set = 0, binding = 0, rgba16f) uniform writeonly image2D outImage;
+
+#include "common.glsl"
+
+void main() {
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = ivec2(U.flags.zw);
+    if (px.x >= size.x || px.y >= size.y) return;
+
+    vec4 albedo = imageLoad(gAlbedo, px);
+    vec3 col = imageLoad(gDirect, px).rgb;
+    vec4 pos = imageLoad(gPos[curBuf()], px);
+    if (pos.w >= 0.0) {
+        vec4 h = imageLoad(history[curBuf()], px);
+        vec3 light = h.rgb;
+        // Freshly disoccluded pixels have only a few samples: borrow light from neighbors on the same plane.
+        int radius = h.a < 4.0 ? 2 : (h.a < 12.0 ? 1 : 0);
+        if (radius > 0) {
+            int stride = h.a < 4.0 ? 2 : 1;
+            vec3 n = normalFromCode(pos.w);
+            float s = levelScaleFromCode(pos.w);
+            vec3 sum = light * 2.0;
+            float wsum = 2.0;
+            for (int y = -radius; y <= radius; ++y)
+                for (int x = -radius; x <= radius; ++x) {
+                    if (x == 0 && y == 0) continue;
+                    ivec2 q = px + ivec2(x, y) * stride;
+                    if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, size))) continue;
+                    vec4 qp = imageLoad(gPos[curBuf()], q);
+                    if (qp.w != pos.w || abs(dot(qp.xyz - pos.xyz, n)) > 0.25 * s) continue;
+                    vec4 qh = imageLoad(history[curBuf()], q);
+                    float w = 1.0 + qh.a;
+                    sum += qh.rgb * w;
+                    wsum += w;
+                }
+            light = sum / wsum;
+        }
+        col += albedo.rgb * light;
+    }
+    if (albedo.w >= 0.0) col = applyFog(col, cameraRay(vec2(px), size), albedo.w);
+    col = aces(col * U.skyHorizon.w * E.exposure);
+    imageStore(outImage, px, vec4(col, 1.0));
+}

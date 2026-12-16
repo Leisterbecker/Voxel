@@ -17,7 +17,7 @@ engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + U
 engine/platform  SDL3-Fenster und Eingabe
 engine/physics   CharacterController (AABB gegen Level-0-Voxel, Step-up)
 game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten + System), MapTool
-shaders/         raymarch.comp (+ common.glsl), mit glslc nach build/shaders/*.spv
+shaders/         raymarch.comp, temporal.comp, exposure.comp, composite.comp (+ common.glsl), glslc → build/shaders
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -39,13 +39,22 @@ assets/          JSON-Daten (siehe README)
 ### GPU
 
 * Buffer: Grid (Slot pro Chunk und Ebene), Chunk-Records (64 u32 Brick-Einträge), Brick-Pool, Materialien.
-  Slotkodierung: 0 = leer, `0x80000000|mat` = uniform, sonst Record+1.
+  Slotkodierung: 0 = leer, `0x80000000|mat` = uniform, `0x7FFFFFFF` = fehlt (kein GPU-Speicher → Strahl läuft
+  in der gröberen Ebene weiter, Upload wird jedes Frame neu versucht), sonst Record+1.
+* Grid-Uploads tragen ihre Box mit; `GpuWorld::gridBox()` liefert die Box, deren Grid in diesem Frame wirklich auf
+  der GPU liegt (Uniforms nie aus `World::levelView`, sonst liest der Shader eine neue Box aus einem alten Grid).
+* Bedarf mit Standardeinstellungen ≈ 1,2 GB Bricks (Log nach `--screenshot`), Budget 2048 MB.
 * Raymarching hierarchisch (Chunk 32 → Brick 8 → Voxel), Ebene für Ebene von fein nach grob. Grenzübertritte
   setzen die Zellachse explizit (kein Epsilon-Nudge; sonst hängen streifende Strahlen fest).
 * Render-Origin ist auf die gröbste Chunkgröße ausgerichtet → alle Shaderwerte sind kamerarelative Floats.
-* Licht: Sonnenschatten-Strahl, Voxel-AO, 2 Himmelssicht-Strahlen (Höhlen werden dunkel), Laterne,
-  Emissive, Wasser (Fresnel, Brechung, Absorption), Wolken, Nebel, ACES.
-* Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Himmelssicht, 6 AO, 7 Laterne.
+* Pässe pro Frame: `raymarch` (Primärstrahl + verrauschtes Lichtsample in einen G-Buffer) → `temporal`
+  (Reprojektion, Mittelung nur des Lichts, Annahme nur bei gleicher Fläche/Ebene) → `exposure`
+  (Augenanpassung) → `composite` (Licht × Albedo + Direktanteil, kurzer Kantenfilter bei junger History,
+  Höhennebel, ACES). Licht pro Pixel und Frame: Sonnenstrahl mit Kegel-Jitter (weiche Schatten) + 1 indirekter
+  Strahl (Himmel oder 1 Abprall inkl. Emission) + Voxel-AO. Laterne, Emission, Himmel, Wasserspiegelung sind
+  Direktanteil (nicht akkumuliert).
+* Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Licht (akkumuliert, ohne
+  Albedo), 6 AO, 7 Laterne.
 
 ### ECS
 
@@ -70,6 +79,8 @@ xvfb-run -a ./build/voxelgame --settings small.json --size 640,360 --screenshot 
 `small.json` z. B. `{"world":{"levels":4,"grid":[16,8,16]},"renderer":{"brickBudgetMB":256,"vsync":false}}`.
 lavapipe begrenzt Speicherpuffer auf 128 MB; dann fehlen Chunks in der Ferne (Warnung im Log).
 `./build/voxelgame --map map.bmp --find-caves` prüft die Weltgenerierung in < 2 s ohne GPU.
+Streaming-Test: `--fly --move 0,0,40 --move-frames 60` fliegt nach dem Laden und nimmt sofort auf.
+Screenshots warten auf die Lichtakkumulation (`renderer.screenshotAccumulateFrames`, für schnelle Tests klein setzen).
 
 ## Konventionen
 

@@ -1,12 +1,15 @@
 #pragma once
-// Frame loop: uploads world changes, ray marches the world in a compute shader into an
-// HDR storage image (optionally at reduced resolution), blits it to the swapchain and
-// draws the Dear ImGui overlay on top.
+// Frame loop: uploads world changes, then three compute passes (optionally at reduced resolution):
+//   raymarch.comp  - primary rays + one noisy light sample per pixel into a lighting G-buffer
+//   temporal.comp  - reprojects and accumulates the light over frames (ping-pong history)
+//   composite.comp - light * albedo + direct radiance, fog, tone mapping into an HDR image
+// The result is blitted to the swapchain and the Dear ImGui overlay is drawn on top.
 #include "render/GpuWorld.hpp"
 #include "render/VulkanContext.hpp"
 
 #include <array>
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -33,6 +36,15 @@ struct FrameUniforms {
     uvec4 flags;     // x: feature bits, y: debug view, z/w: render size
     vec4 cursor;     // xyz: brush center (relative, level-0 voxels), w: brush radius (0 = off)
     vec4 lantern;    // rgb: color * intensity, w: range (voxels)
+    // Filled by the Renderer: previous frame's camera for reprojection.
+    vec4 prevCamPos;  // xyz: relative to the current render origin, w: history valid (0/1)
+    vec4 prevForward; // w: tan(fovY / 2)
+    vec4 prevRight;   // w: aspect ratio
+    vec4 prevUp;
+    vec4 lighting;    // x: sun angular radius (rad), y: indirect light strength, z: max history frames,
+                      // w: frame time in s (filled by the Renderer)
+    ivec4 temporal;   // xyz: previous render origin minus current (filled by the Renderer), w: buffer index
+    vec4 exposureParams; // x: reference luminance, y: adaptation strength (0..1), z/w: min/max exposure
     LevelUniform levels[MAX_LEVELS];
 };
 
@@ -42,6 +54,8 @@ enum RenderFeatures : u32 {
     FEATURE_SKY_OCCLUSION = 1u << 2,
     FEATURE_LANTERN = 1u << 3,
     FEATURE_WATER = 1u << 4,
+    FEATURE_TEMPORAL = 1u << 5,
+    FEATURE_AUTO_EXPOSURE = 1u << 6,
 };
 
 struct RenderSettings {
@@ -55,8 +69,9 @@ public:
     void init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, const RenderSettings& settings);
     void shutdown();
 
-    // Renders and presents one frame. ImGui::Render() must have been called before.
-    void render(const FrameUniforms& uniforms);
+    // Renders and presents one frame. ImGui::Render() must have been called before. `makeUniforms` runs after
+    // this frame's world uploads were staged, so it can use GpuWorld::gridBox() for the level boxes.
+    void render(const std::function<FrameUniforms()>& makeUniforms);
     void requestResize() { resizeRequested_ = true; }
     void setRenderScale(float scale);
     float renderScale() const { return settings_.renderScale; }
@@ -68,12 +83,16 @@ public:
     void requestScreenshot(const std::filesystem::path& path) { screenshotPath_ = path; }
     bool screenshotPending() const { return !screenshotPath_.empty(); }
     double gpuFrameMs() const { return gpuMs_; }
+    // Eye adaptation state from the GPU (one frame or so behind).
+    float exposure() const;
+    float averageLuminance() const;
 
 private:
     void createSwapchain();
     void destroySwapchain();
     void createTarget();
-    void createPipeline();
+    void createPipelines();
+    void destroyTargets();
     void initImGui();
     void writeDescriptors();
     void saveScreenshot();
@@ -104,6 +123,13 @@ private:
     bool resizeRequested_ = false;
 
     Image target_;
+    // Lighting G-buffer (see shaders/common.glsl). gPos_ and history_ are ping-ponged between frames.
+    std::array<Image, 2> gPos_{};
+    Image gAlbedo_, gDirect_, gLight_;
+    std::array<Image, 2> history_{};
+    bool historyValid_ = false;
+    u32 historyIndex_ = 0;
+    FrameUniforms prev_{};
     Buffer screenshotBuffer_;
     std::filesystem::path screenshotPath_;
     bool screenshotCopied_ = false;
@@ -112,7 +138,11 @@ private:
     VkDescriptorSetLayout setLayout_ = VK_NULL_HANDLE;
     VkDescriptorPool descriptorPool_ = VK_NULL_HANDLE;
     VkPipelineLayout pipelineLayout_ = VK_NULL_HANDLE;
-    VkPipeline pipeline_ = VK_NULL_HANDLE;
+    VkPipeline raymarchPipeline_ = VK_NULL_HANDLE;
+    VkPipeline temporalPipeline_ = VK_NULL_HANDLE;
+    VkPipeline compositePipeline_ = VK_NULL_HANDLE;
+    VkPipeline exposurePipeline_ = VK_NULL_HANDLE;
+    Buffer exposureBuffer_; // persistent eye adaptation state (host visible for the debug UI)
 
     std::array<Frame, FRAMES> frames_;
     int current_ = 0;

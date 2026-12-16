@@ -37,7 +37,9 @@ public:
     virtual ~ChunkGpuSink() = default;
     virtual u32 uploadChunk(const Chunk& chunk) = 0; // record index or INVALID if out of memory
     virtual void freeChunk(u32 record) = 0;
-    virtual void uploadGrid(int level, const std::vector<u32>& slots) = 0;
+    // `boxMin`: min chunk of the committed box these slots describe. The renderer must only use a box together
+    // with the grid contents that belong to it (uploads can lag behind by frames).
+    virtual void uploadGrid(int level, const std::vector<u32>& slots, i64vec3 boxMin) = 0;
 };
 
 struct I64Vec3Hash {
@@ -54,6 +56,9 @@ struct RayHit {
 class World {
 public:
     static constexpr u32 SLOT_UNIFORM = 0x80000000u;
+    // Chunk with content that could not get GPU memory yet. The ray marcher continues such rays in the next
+    // coarser level instead of treating the chunk as air (which showed up as holes while moving).
+    static constexpr u32 SLOT_MISSING = 0x7FFFFFFFu;
 
     World(const WorldSettings& settings, const WorldGenerator& generator, const MaterialRegistry& materials,
           JobSystem& jobs, ChunkGpuSink& gpu);
@@ -80,9 +85,17 @@ public:
         size_t pendingJobs = 0;
         size_t gpuChunks = 0;
         size_t modifiedChunks = 0;
+        size_t waitingForGpu = 0; // chunks without GPU memory (drawn from a coarser level until a retry succeeds)
         int committedLevels = 0;
     };
     Stats stats() const;
+    // GPU memory the committed boxes need: chunk records (non-uniform chunks) and dense bricks, per level.
+    struct Demand {
+        size_t records[MAX_LEVELS] = {};
+        size_t bricks[MAX_LEVELS] = {};
+        size_t missing = 0; // chunks shown from a coarser level because they have no GPU memory
+    };
+    Demand gpuDemand() const;
 
 private:
     struct Entry {
@@ -90,6 +103,7 @@ private:
         std::shared_ptr<Chunk> chunk; // null => uniform
         MaterialId uniform = AIR;
         u32 gpu = ChunkGpuSink::INVALID;
+        bool retryQueued = false; // in Level::gpuRetry
     };
     struct Level {
         std::unordered_map<i64vec3, Entry, I64Vec3Hash> chunks;
@@ -97,6 +111,8 @@ private:
         bool hasCommitted = false, hasTarget = false;
         int missing = 0;
         std::vector<u32> slots;
+        std::vector<i64vec3> gpuRetry; // chunks whose upload failed (GPU memory full), retried every update
+        bool gridDirty = false;
     };
     struct Completed {
         int level;
@@ -107,7 +123,8 @@ private:
     bool inBox(const i64vec3& key, const i64vec3& min) const;
     void setTarget(int level, i64vec3 min, dvec3 camera);
     void commit(int level);
-    void ensureGpu(Entry& e);
+    bool ensureGpu(int level, const i64vec3& key, Entry& e);
+    void retryUploads();
     void releaseGpu(Entry& e);
     u32 slotValue(const Entry& e) const;
     size_t slotIndex(const i64vec3& key) const;
