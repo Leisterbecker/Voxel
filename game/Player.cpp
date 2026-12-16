@@ -73,6 +73,7 @@ void PlayerSystem::update(Transform& tr, CharacterBody& body, PlayerControl& pc,
     if (in.key(SDL_SCANCODE_A)) wish -= right;
     if (glm::length(wish) > 0) wish = glm::normalize(wish);
     pc.sprinting = in.key(SDL_SCANCODE_LSHIFT) || in.key(SDL_SCANCODE_RSHIFT);
+    pc.sneaking = !pc.flying && in.key(SDL_SCANCODE_LCTRL);
 
     // Liquid check at waist height.
     const i64vec3 waist = floorToVoxel(tr.position + dvec3(0, body.height * 0.4, 0));

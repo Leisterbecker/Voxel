@@ -299,6 +299,16 @@ MaterialId World::voxel(i64vec3 p, bool* loaded) const {
     return e.chunk->get(static_cast<int>(local.x), static_cast<int>(local.y), static_cast<int>(local.z));
 }
 
+const Chunk* World::chunk0(i64vec3 key, MaterialId& uniform, bool& loaded) const {
+    const auto& chunks = levels_[0].chunks;
+    auto it = chunks.find(key);
+    uniform = AIR;
+    loaded = it != chunks.end() && it->second.ready;
+    if (!loaded) return nullptr;
+    uniform = it->second.uniform;
+    return it->second.chunk.get();
+}
+
 bool World::isSolid(i64vec3 p) const { return materials_.isSolid(voxel(p)); }
 
 bool World::isLoadedAround(dvec3 p) const {

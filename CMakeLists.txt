@@ -52,7 +52,7 @@ file(GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS engine/*.cpp engine/*.hpp)
 add_library(engine STATIC ${ENGINE_SOURCES})
 target_include_directories(engine PUBLIC ${PROJECT_SOURCE_DIR}/engine)
 target_link_libraries(engine PUBLIC
-    volk vma SDL3::SDL3-static glm::glm FastNoise nlohmann_json::nlohmann_json EnTT::EnTT imgui ogt_vox)
+    volk vma SDL3::SDL3-static glm::glm FastNoise nlohmann_json::nlohmann_json EnTT::EnTT imgui ogt_vox miniaudio)
 if(VOX_TRACY)
     target_link_libraries(engine PUBLIC Tracy::TracyClient)
     target_compile_definitions(engine PUBLIC VOX_TRACY)

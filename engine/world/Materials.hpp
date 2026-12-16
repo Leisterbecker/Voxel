@@ -25,6 +25,7 @@ struct MaterialDef {
     float emissive = 0.0f;
     float tint = 0.1f;       // strength of low-frequency color patches
     u32 flags = MAT_SOLID;
+    std::string acoustic; // sound category (sounds.json); empty = default for the material type
 };
 
 // Layout must match `Material` in shaders/common.glsl (std430).
