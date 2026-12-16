@@ -1,0 +1,8 @@
+[   0.001] info  Loaded 74 materials
+[   0.516] info  Baked 15 structures in 509 ms (62.7 MB)
+[   0.517] info  World generator ready: 9 surface biomes, 6 underground biomes, 3 POI types
+[   0.518] info  Job system: 15 worker threads
+[   0.730] info  GPU: NVIDIA GeForce GTX 1660 (Vulkan 1.4.341)
+[   0.867] info  GPU world: 2097152 brick slots (2048 MB in 2 pools), 65536 chunk records
+[   1.119] info  Spawn at (619.2, 15.3, 696.2) m
+[ 187.050] info  Screenshot saved: screenshot_17974439530923478.bmp (exposure 2.62, scene luminance 0.068)
