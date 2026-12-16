@@ -157,6 +157,24 @@ public:
         float river = 0;      // 0..1 river channel/bank influence
     };
     SurfaceInfo surfaceAt(double x, double z) const;
+
+    // Inspector query (D-G2) for debugging tools: everything the generator knows about one position.
+    // Pure and thread-safe like generate(); costs a few noise samples (no chunk generation).
+    struct Probe {
+        double surfaceY = 0;          // m, terrain surface of the column
+        double waterY = 0;            // m, water surface (sea level or the river/lake surface above it)
+        std::string surfaceBiome;     // biome actually used (incl. special biomes "shore", "wetland")
+        std::string climateBiome;     // biome chosen by climate and elevation alone
+        float temperature = 0, humidity = 0; // 0..1
+        float river = 0;              // 0..1 river channel/bank influence
+        std::string waterKind;        // "", "sea", "river", "lake"
+        std::string ground;           // "", "trail", "old path", "cobbles", "mud", "wallow"
+        bool inVillage = false;
+        double depth = 0;             // m below the surface at the queried height (negative above it)
+        std::string undergroundBiome; // at the queried point if it is at least caves.minDepth below the surface
+        std::string caveEntrance;     // name of a cave entrance whose volume contains the point, else ""
+    };
+    Probe probe(dvec3 posVoxels) const;
     const std::string& biomeName(int index) const { return surface_[index].name; }
     std::vector<PointOfInterest> pointsOfInterest(dvec3 center, double radiusVoxels) const;
     dvec3 findSpawn() const;
