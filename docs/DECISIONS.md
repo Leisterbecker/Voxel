@@ -82,3 +82,13 @@ versucht (fein vor grob, direkt nach Commits, die Speicher freigeben). Früher w
 mit Blick auf Dahinterliegendes. Zusätzlich: Grid-Uploads tragen ihre Box, die Uniforms nutzen die Box, deren Grid
 in diesem Frame auf der GPU liegt; überlappende Kopierziele werden in getrennte, per Barriere geordnete Gruppen
 aufgeteilt (überlappende Regionen in einem `vkCmdCopyBuffer` sind undefiniert).
+
+## D16 – Baumkronen aus Blattbüscheln, Gras in Büscheln
+Kronen sind viele runde Büschel (0,5–1,2 m) mit Mindestabstand, verteilt in einer Hüllellipse (zur Oberfläche hin
+gewichtet), jedes über einen Zweig mit dem Astskelett (Stamm → Gabel → 3–5 Hauptäste mit Seitenast) verbunden; jedes
+Büschel wählt Haupt- oder Alternativfarbe. Das ergibt mit dem indirekten Licht hell/dunkel modellierte Büschel und
+Lücken für Sonnenflecken. Bäume sind 13–27 m hoch, große Bäume liegen in 7-m-Zellen. Der Suchradius einer
+Vegetationsebene wird beim Laden auf die größte Struktur angehoben (sonst Abschneiden an Chunkgrenzen).
+Gras: Büschel auf einem verrauschten 0,5-m-Raster (Dichte = Anteil belegter Zellen), Mitte höher, Rand neigt sich
+nach außen, dazwischen nur vereinzelte kurze Halme; Grashöhe in Metern. Strukturmaße der Generatoren bleiben in
+Voxeln (bei 10 cm, siehe D12).

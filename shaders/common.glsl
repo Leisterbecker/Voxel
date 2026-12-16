@@ -208,6 +208,9 @@ vec3 applyFog(vec3 col, vec3 rd, float distVoxels) {
     vec3 fogCol = mix(U.skyHorizon.rgb, skyColor(normalize(vec3(rd.x, max(rd.y, 0.02), rd.z)), 0.0), 0.4);
     float sunAmount = pow(max(dot(rd, U.sunDir.xyz), 0.0), 6.0);
     fogCol = mix(fogCol, U.sunColor.rgb * U.sunDir.w * 0.45, sunAmount * 0.5);
+    // The air around the viewer is shaded too (forest, canyon, cave): scale the in-scattered light with the
+    // measured scene brightness, otherwise eye adaptation turns the haze into a grey veil under a canopy.
+    fogCol *= clamp(E.averageLum / 0.22, 0.08, 1.0);
     return mix(col, fogCol, clamp(f, 0.0, 1.0));
 }
 

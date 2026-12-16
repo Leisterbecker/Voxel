@@ -149,7 +149,8 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         if (b.contains("grass")) {
             const auto& g = b["grass"];
             s.grassDensity = g.value("density", 0.0f);
-            s.grassMaxHeight = g.value("maxHeight", 4);
+            // Tallest blade in meters; density = share of tuft cells that hold a tuft.
+            s.grassMaxHeight = std::max(1, static_cast<int>(std::lround(g.value("maxHeight", 0.5f) * toVox)));
             s.grass = matList(g, "materials");
         }
         if (b.contains("flowers")) {
@@ -159,10 +160,18 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             s.flowerStem = mats_.id(f.value("stem", "grass_blade"));
         }
         if (b.contains("vegetation"))
-            for (const auto& v : b["vegetation"])
-                s.vegetation.push_back({layerIndex(v.at("layer").get<std::string>()),
-                                        structureIndex(v.at("structure").get<std::string>()),
-                                        v.at("density").get<float>()});
+            for (const auto& v : b["vegetation"]) {
+                const int li = layerIndex(v.at("layer").get<std::string>());
+                const int si = structureIndex(v.at("structure").get<std::string>());
+                s.vegetation.push_back({li, si, v.at("density").get<float>()});
+                // A structure wider than the layer's search radius would be cut off at chunk borders.
+                const double needed = structures_.get(si).radiusMeters * toVox + 2.0;
+                if (layers_[li].maxRadius < needed) {
+                    log::info("Vegetation layer '{}': maxRadius raised to {:.1f} m for '{}'", layers_[li].name,
+                              needed * voxelSize, structures_.get(si).id);
+                    layers_[li].maxRadius = needed;
+                }
+            }
         if (b.contains("terrain")) {
             const auto& tr = b["terrain"];
             s.heightOffset = tr.value("heightOffset", 0.0f) * toVox;
@@ -931,15 +940,56 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                     if (y >= 0 && y < N && ws[voxelIndex(x, y, z)] == AIR) ws[voxelIndex(x, y, z)] = head;
                     continue;
                 }
-                if (r > biome.grassDensity) continue;
-                // Blade height varies smoothly (patches of taller grass) plus per-blade jitter.
-                const float patch = 0.5f + 0.5f * valueNoise3(vec3(w.x * 0.05f, 0, w.z * 0.05f), 0x6A5);
-                int height = 1 + static_cast<int>(patch * biome.grassMaxHeight * hashToFloat(hsh >> 7) + 0.5f);
-                if (level == 1) height = (height + 1) / 2 - 1;
+                // Tufts: jittered 5x5-voxel cells, each holding a tuft with probability `grassDensity`. A column
+                // belongs to the nearest tuft; blades are tallest in the middle and lean outwards at the rim.
+                // Between tufts only a few short single blades, so the ground stays visible.
+                constexpr int TUFT_CELL = 5;
+                const i64 tcx = floorDiv(w.x, static_cast<i64>(TUFT_CELL)), tcz = floorDiv(w.z, static_cast<i64>(TUFT_CELL));
+                float best = 1e9f;
+                u64 tuftHash = 0;
+                vec2 tuftCenter(0.0f);
+                for (int dz = -1; dz <= 1; ++dz)
+                    for (int dx = -1; dx <= 1; ++dx) {
+                        const u64 hc = hash2(tcx + dx, tcz + dz, static_cast<u64>(seed_) ^ 0x7AF7);
+                        if (hashToFloat(hc) > biome.grassDensity) continue;
+                        const vec2 center(static_cast<float>((tcx + dx) * TUFT_CELL) + hashToFloat(hc >> 8) * TUFT_CELL,
+                                          static_cast<float>((tcz + dz) * TUFT_CELL) + hashToFloat(hc >> 20) * TUFT_CELL);
+                        const float radius = 1.3f + 1.7f * hashToFloat(hc >> 32);
+                        const float d = glm::length(vec2(static_cast<float>(w.x) + 0.5f, static_cast<float>(w.z) + 0.5f) - center) / radius;
+                        if (d < best) {
+                            best = d;
+                            tuftHash = hc;
+                            tuftCenter = center;
+                        }
+                    }
+                const float patch = 0.82f + 0.18f * valueNoise3(vec3(w.x * 0.03f, 0, w.z * 0.03f), 0x6A5);
+                int height;
+                if (best <= 1.0f) {
+                    if (hashToFloat(hsh >> 7) > 1.0f - 0.35f * best) continue; // thinner at the rim
+                    const float tuftScale = 0.7f + 0.3f * hashToFloat(tuftHash >> 44);
+                    height = static_cast<int>(std::lround(biome.grassMaxHeight * patch * tuftScale * (1.0f - 0.35f * best) *
+                                                          (0.8f + 0.2f * hashToFloat(hsh >> 30))));
+                } else {
+                    if (r > biome.grassDensity * 0.15f) continue;
+                    height = 1 + static_cast<int>(hashToFloat(hsh >> 7) * 2.0f);
+                }
+                if (level == 1) height = (height + 1) / 2;
+                if (height <= 0) continue;
                 const MaterialId blade = biome.grass[(hsh >> 24) % biome.grass.size()];
+                // Rim blades of taller tufts bend away from the tuft center in their upper part.
+                ivec2 lean(0);
+                if (level == 0 && best <= 1.0f && best > 0.45f && height >= 4) {
+                    const vec2 away = vec2(static_cast<float>(w.x) + 0.5f, static_cast<float>(w.z) + 0.5f) - tuftCenter;
+                    if (std::abs(away.x) > std::abs(away.y)) lean.x = away.x > 0 ? 1 : -1;
+                    else lean.y = away.y > 0 ? 1 : -1;
+                }
+                const int bendAt = static_cast<int>(std::ceil(height * 0.6f));
                 for (int k = 0; k < height; ++k) {
                     const int y = firstAir + k;
-                    if (y >= 0 && y < N && ws[voxelIndex(x, y, z)] == AIR) ws[voxelIndex(x, y, z)] = blade;
+                    const ivec2 o = k >= bendAt ? lean : ivec2(0);
+                    const int bx = x + o.x, bz = z + o.y;
+                    if (bx < 0 || bz < 0 || bx >= N || bz >= N) continue;
+                    if (y >= 0 && y < N && ws[voxelIndex(bx, y, bz)] == AIR) ws[voxelIndex(bx, y, bz)] = blade;
                 }
             }
     }

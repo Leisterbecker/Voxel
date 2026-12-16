@@ -34,7 +34,9 @@ assets/          JSON-Daten (siehe README)
 * **Edits**: `World::editSphere` ändert Level-0-Chunks, gibt sie per Mehrheits-Downsampling an gröbere
   Ebenen weiter. Geänderte Chunks bleiben in `modified_` (noch keine Persistenz auf Platte).
 * **Strukturen**: werden beim Start gebacken (Generator + Varianten oder `.vox`), mit Mip-Kette pro
-  LOD-Ebene. Platzierung = Stempeln mit 90°-Rotationen, keine Generierung pro Baum.
+  LOD-Ebene. Platzierung = Stempeln mit 90°-Rotationen, keine Generierung pro Baum. Generator-Maße in Voxeln.
+  Baumkronen = Blattbüschel an einem Astskelett (`scatterPuffs`/`drawPuffs` in `Generators.cpp`).
+* **Gras**: Büschel auf 0,5-m-Raster, `biomes.json` → `grass.density` (Anteil Zellen), `maxHeight` in Metern.
 
 ### GPU
 

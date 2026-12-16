@@ -38,7 +38,7 @@
     "undergroundB": { "type": "simplex", "frequency": 0.005, "seed": 14 }
   },
   "vegetationLayers": [
-    { "name": "large", "cellSize": 4.5, "maxRadius": 9.0, "maxLevel": 5 },
+    { "name": "large", "cellSize": 7.0, "maxRadius": 9.0, "maxLevel": 5 },
     { "name": "small", "cellSize": 2.2, "maxRadius": 2.5, "maxLevel": 2 }
   ],
   "pointsOfInterest": [
