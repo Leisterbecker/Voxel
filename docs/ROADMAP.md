@@ -42,7 +42,11 @@
 - [x] Waldboden: Farne, Totholz, Baumstümpfe, Zweige mit Laub, Kiesel, Pilze; Blumenbüschel (Mohn, Gänseblümchen) (D24)
 - [x] Gras: Büscheltypen (niedrig, normal, hoch), Hochgrasflächen, Samenstände (D24)
 - [x] Strukturkatalog `--catalog` (CPU-Rendering aller Varianten)
-- [ ] Felsen: Moos weniger ringförmig, Felsformen kantiger; Schilf/Rohrkolben an Ufern; Efeu an Stämmen
+- [x] Knorrige Stämme (Verdickungen, Furchen, Wurzelanläufe, Maserknollen, Oberflächenwurzeln), uralte Eiche, Trauerweide am Wasser (D25)
+- [x] Farne länger, teils eingerollt, junge Farnschnecken; Pilzarten (Fliegenpilz mit Ring und Punkten, Steinpilz,
+      Pfifferling, Totentrompete, Hexenring, Krause Glucke an Totholz); Ameisen- und Maulwurfshügel (D25)
+- [x] Felsen kantig (Schnittflächen), auch ohne Moos; Moos ohne Ringmuster (D25)
+- [ ] Schilf/Rohrkolben an Ufern; Efeu an Stämmen
 - [ ] Mehr Biome (Sumpf, Wüste, Vulkan, Pilzwald), Vulkane, Wasserfälle
 - [ ] Größere Bauwerke (Burgen, Brücken), Innenräume, Dorfvarianten nach Biom
 - [ ] Erzadern, Untergrundseen, unterirdische Flüsse

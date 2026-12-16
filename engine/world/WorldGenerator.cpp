@@ -625,6 +625,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 if (chosen < 0) continue;
                 // Avoid steep slopes (per structure: fallen logs need almost flat ground).
                 const Structure& s = structures_.get(chosen);
+                if (s.nearWater && c.river < 0.04f && c.rawHeight > seaLevel_ + 2.5f / voxelSize_) continue;
                 const double probe = 1.2 / voxelSize_;
                 const float hx = compose(sampleRaw(x + probe, z), x + probe, z, false).rawHeight;
                 const float hz = compose(sampleRaw(x, z + probe), x, z + probe, false).rawHeight;

@@ -71,6 +71,25 @@ public:
               float cutBelow = -2.0f); // cutBelow: drop voxels with normalized (y - c.y) / r.y below this
     void capsule(vec3 a, vec3 b, float ra, float rb, MaterialId m, bool onlyAir = false);
 
+    // Generic per-voxel fill over the design-space box [lo, hi]: f(designPos) returns a material or AIR (skip).
+    template <class F> void field(vec3 lo, vec3 hi, F&& f, bool onlyAir = false) {
+        const ivec3 vlo = glm::max(toVoxLo(lo), vmin_), vhi = glm::min(toVoxLo(hi), vmax_ - 1);
+        for (int z = vlo.z; z <= vhi.z; ++z)
+            for (int y = vlo.y; y <= vhi.y; ++y)
+                for (int x = vlo.x; x <= vhi.x; ++x) {
+                    const MaterialId m = f((vec3(x, y, z) + 0.5f) / scale_);
+                    if (m != AIR) put({x, y, z}, m, onlyAir);
+                }
+    }
+
+    // Removes every voxel on the positive side of the plane dot(p, n) > d (design units).
+    void cutPlane(vec3 n, float d) {
+        for (int z = vmin_.z; z < vmax_.z; ++z)
+            for (int y = vmin_.y; y < vmax_.y; ++y)
+                for (int x = vmin_.x; x < vmax_.x; ++x)
+                    if (glm::dot((vec3(x, y, z) + 0.5f) / scale_, n) > d) data_[index({x, y, z})] = AIR;
+    }
+
     VoxelModel build() const; // crops to content, anchor stays at (0,0,0) in builder space
 
 private:
