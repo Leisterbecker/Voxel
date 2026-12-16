@@ -287,7 +287,7 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time)
         const i64vec3 mod(floorMod(lv.min.x, static_cast<i64>(ws.grid.x)), floorMod(lv.min.y, static_cast<i64>(ws.grid.y)),
                           floorMod(lv.min.z, static_cast<i64>(ws.grid.z)));
         u.levels[l].gridMinRel = ivec4(ivec3(rel), lv.valid ? 1 : 0);
-        u.levels[l].slotOffset = ivec4(ivec3(mod), 0);
+        u.levels[l].slotOffset = ivec4(ivec3(mod), static_cast<int>(lv.topChunkY - originChunk.y));
     }
     return u;
 }
@@ -521,6 +521,12 @@ int Game::run() {
             if (!screenshotRequested && capture) {
                 const dvec3 m = tr.position * static_cast<double>(voxelSize_);
                 log::info("Capturing at ({:.1f}, {:.1f}, {:.1f}) m, GPU {}", m.x, m.y, m.z, renderer_.passTimings());
+                for (int l = 0; l < world_->settings().levels; ++l) {
+                    const GpuWorld::GridBox b = gpuWorld_.gridBox(l);
+                    const double cm = static_cast<double>(CHUNK_SIZE << l) * voxelSize_;
+                    log::info("  level {} box y {:.0f}..{:.0f} m, content top {:.0f} m", l, b.min.y * cm,
+                              (b.min.y + world_->settings().grid.y) * cm, b.topChunkY * cm);
+                }
                 const World::Demand d = world_->gpuDemand();
                 size_t records = 0, bricks = 0;
                 for (int l = 0; l < world_->settings().levels; ++l) {

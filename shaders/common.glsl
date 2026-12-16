@@ -2,7 +2,8 @@
 
 struct LevelUniform {
     ivec4 gridMinRel; // xyz: min chunk relative to render origin (level chunks), w: committed (0/1)
-    ivec4 slotOffset; // xyz: toroidal slot of the box's min chunk (gridMin mod grid)
+    ivec4 slotOffset; // xyz: toroidal slot of the box's min chunk (gridMin mod grid), w: top of content (chunk y,
+                      //    relative to the render origin; only air at and above it)
 };
 
 layout(std140, set = 0, binding = 1) uniform Frame {

@@ -223,6 +223,9 @@ Primärstrahl ~36 %, indirekter Strahl samt Schatten am Abprallpunkt ~60 %, AO ~
 3. **Belegungsmaske je Brick** (bitgleiche Geometrie): 2 Wörter vor den Voxeln, ein Bit je 2³-Zelle; der Strahl
    überspringt leere Zellen in dichten Bricks in einem Schritt (Blattbüschel, Gras). Primärstrahl nochmals −20 %,
    Speicher +0,8 %.
+4. **Inhaltsobergrenze je Ebene** (bitgleich): Beim Grid-Upload wird die höchste Chunk-Reihe mit Inhalt bestimmt
+   (fehlende Chunks zählen als Inhalt); Strahlen nach oben verlassen die Ebene dort statt erst an der Box-Oberkante.
+   Offenes Gelände −8 %, Wald kaum messbar (eine Bergspitze hebt die Grenze für die ganze Ebene).
 Ergebnis auf lavapipe (Wald, 640×360): 400 → ~165 ms gesamt, mittlere Bildhelligkeit gleich. Verworfen: Nebelfarbe
 ohne Wolken (kein messbarer Gewinn, minimal anderes Bild).
 GPU-Zeit je Pass steht im F1-Fenster und im Log (`passTimings`).
