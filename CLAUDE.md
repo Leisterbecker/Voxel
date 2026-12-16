@@ -71,8 +71,8 @@ assets/          JSON-Daten (siehe README)
 
 ### GPU
 
-* Buffer: Grid (Slot pro Chunk und Ebene), Chunk-Records (64 u32 Brick-Einträge), Brick-Pool (bis 16 Puffer, D21),
-  Materialien.
+* Buffer: Grid (Slot pro Chunk und Ebene), Chunk-Records (64 u32 Brick-Einträge), Brick-Pool (bis 16 Puffer à 2^n
+  Bricks zu 1 KiB, D21), Belegungsmasken (2 u32 je Brick, eigener Puffer, D-R1), Materialien.
   Slotkodierung: 0 = leer, `0x80000000|mat` = uniform, `0x7FFFFFFF` = fehlt (kein GPU-Speicher → Strahl läuft
   in der gröberen Ebene weiter, Upload wird jedes Frame neu versucht), sonst Record+1.
 * Grid-Uploads tragen ihre Box mit; `GpuWorld::gridBox()` liefert die Box, deren Grid in diesem Frame wirklich auf

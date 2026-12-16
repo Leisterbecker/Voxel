@@ -32,6 +32,7 @@ void GpuWorld::init(VulkanContext& vk, const WorldSettings& settings, size_t bri
         budgetBricks = poolBricks * MAX_BRICK_POOLS;
     }
     brickCapacity_ = static_cast<u32>(budgetBricks);
+    occupancy_ = vk.createBuffer(std::max<VkDeviceSize>(budgetBricks, 1) * 8, usage, false, "world.occupancy");
     for (VkDeviceSize first = 0; first < budgetBricks; first += poolBricks) {
         const VkDeviceSize count = std::min(poolBricks, budgetBricks - first);
         brickPools_.push_back(vk.createBuffer(count * GPU_BRICK_BYTES, usage, false, "world.bricks"));
@@ -79,6 +80,7 @@ void GpuWorld::updateMaterials(const std::vector<GpuMaterial>& materials) {
 void GpuWorld::shutdown() {
     if (!vk_) return;
     vk_->destroyBuffer(grid_);
+    vk_->destroyBuffer(occupancy_);
     vk_->destroyBuffer(records_);
     for (Buffer& b : brickPools_) vk_->destroyBuffer(b);
     brickPools_.clear();
@@ -126,19 +128,17 @@ u32 GpuWorld::uploadChunk(const Chunk& chunk) {
             slot = bi;
             entries[b] = bi + 1;
             // Occupancy: bit (cx + 4 cy + 16 cz) is set if the 2^3 cell at (cx, cy, cz) holds a non-air voxel.
-            std::array<u32, GPU_BRICK_WORDS> words{};
             u64 occupancy = 0;
             for (int z = 0; z < BRICK_SIZE; ++z)
                 for (int y = 0; y < BRICK_SIZE; ++y)
                     for (int x = 0; x < BRICK_SIZE; ++x)
                         if (br->v[inBrickIndex(x, y, z)] != AIR)
                             occupancy |= u64(1) << ((x >> 1) + 4 * (y >> 1) + 16 * (z >> 1));
-            words[0] = static_cast<u32>(occupancy);
-            words[1] = static_cast<u32>(occupancy >> 32);
-            std::memcpy(&words[2], br->v.data(), sizeof(br->v));
+            const u32 occWords[2] = {static_cast<u32>(occupancy), static_cast<u32>(occupancy >> 32)};
+            push(OCCUPANCY, static_cast<VkDeviceSize>(bi) * sizeof(occWords), occWords, sizeof(occWords));
             const u32 mask = (1u << brickPoolShift_) - 1u;
             push(BRICKS + static_cast<int>(bi >> brickPoolShift_), static_cast<VkDeviceSize>(bi & mask) * GPU_BRICK_BYTES,
-                 words.data(), GPU_BRICK_BYTES);
+                 br->v.data(), GPU_BRICK_BYTES);
         } else {
             slot = INVALID;
             const MaterialId m = chunk.brickUniform(b);
@@ -225,6 +225,7 @@ void GpuWorld::recordUploads(VkCommandBuffer cmd, int frame) {
     std::array<VkBuffer, TARGET_COUNT> targets{};
     targets[GRID] = grid_.buffer;
     targets[RECORDS] = records_.buffer;
+    targets[OCCUPANCY] = occupancy_.buffer;
     for (size_t i = 0; i < brickPools_.size(); ++i) targets[BRICKS + i] = brickPools_[i].buffer;
     VkMemoryBarrier2 barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
     VkDependencyInfo dep{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
