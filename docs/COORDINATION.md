@@ -113,6 +113,7 @@ diese Runde), danach Branches umbenennen und Sitzungen „Voxel: <branch>“ nen
 
 | Branch | Inhalt | Getestet | Gemeinsame Dateien | Status |
 |---|---|---|---|---|
+| `claude/worldgen` | Höhleneingänge (Doline, Höhlenmund, Wurzelhöhle, Stollen, Meereshöhle; D-G1) und Inspektor-Abfrage `WorldGenerator::probe` (D-G2) | rebased auf 61c84a9, baut; `--map` listet 15 Eingänge im 1,2-km-Radius, Probe-Ausgabe geprüft, Screenshot Doline, Katalog | `docs/DECISIONS.md`, `docs/ROADMAP.md` (angehängt), `game/MapTool.cpp` (+5 Zeilen Probe-Ausgabe) | wartet auf OK des Nutzers |
 
 ### Bekannte Konflikte für die nächsten Merges
 - **Entscheidungsnummern:** `claude/happy-franklin-w5xoia` nutzt D12–D16 (Karte, Hot-Reload, Szenen,
