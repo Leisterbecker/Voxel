@@ -2,7 +2,7 @@
 
 struct LevelUniform {
     ivec4 gridMinRel; // xyz: min chunk relative to render origin (level chunks), w: committed (0/1)
-    ivec4 slotOffset; // xyz: render origin chunk mod grid
+    ivec4 slotOffset; // xyz: toroidal slot of the box's min chunk (gridMin mod grid)
 };
 
 layout(std140, set = 0, binding = 1) uniform Frame {
@@ -99,6 +99,9 @@ layout(set = 0, binding = 10, rgba16f) uniform image2D history[2];
 // Tone-mapped color before anti-aliasing (composite.comp) and the TAA history (taa.comp).
 layout(set = 0, binding = 12, rgba16f) uniform image2D gColor;
 layout(set = 0, binding = 13, rgba16f) uniform image2D colorHistory[2];
+// Indirect light at half resolution (indirect.comp): one sample per 2x2 block, rgb radiance, a = index (0..3) of
+// the pixel in the block it was traced from, or -1 for none.
+layout(set = 0, binding = 14, rgba16f) uniform image2D gIndirect;
 
 // Eye adaptation state, written by exposure.comp, persistent across frames.
 layout(std430, set = 0, binding = 11) buffer ExposureBuffer {
@@ -146,9 +149,12 @@ uint materialFlags(uint m) { return uint(materials[m].params.y); }
 // World lookup
 // ---------------------------------------------------------------------------------------
 
+// Slot of a chunk inside the level's box (callers check chunkInLevel first). The grid is toroidal; slotOffset holds
+// the slot of the box's min corner, so a subtraction and one conditional wrap replace an integer modulo per step.
 uint slotValue(int level, ivec3 chunkRel) {
     ivec3 g = U.grid.xyz;
-    ivec3 s = (chunkRel + U.levels[level].slotOffset.xyz + g * 4096) % g;
+    ivec3 s = chunkRel - U.levels[level].gridMinRel.xyz + U.levels[level].slotOffset.xyz;
+    s -= g * ivec3(greaterThanEqual(s, g));
     return gridSlots[level * g.x * g.y * g.z + s.x + g.x * (s.y + g.y * s.z)];
 }
 

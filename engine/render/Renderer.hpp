@@ -1,6 +1,7 @@
 #pragma once
 // Frame loop: uploads world changes, then three compute passes (optionally at reduced resolution):
-//   raymarch.comp  - primary rays + one noisy light sample per pixel into a lighting G-buffer
+//   raymarch.comp  - primary rays + sun light sample per pixel into a lighting G-buffer
+//   indirect.comp  - one indirect ray per 2x2 block (half resolution)
 //   temporal.comp  - reprojects and accumulates the light over frames (ping-pong history)
 //   exposure.comp  - eye adaptation
 //   composite.comp - light * albedo + direct radiance, fog, tone mapping
@@ -22,7 +23,7 @@ namespace vox {
 // Must match `Frame` in shaders/common.glsl (std140).
 struct LevelUniform {
     ivec4 gridMinRel; // xyz: min chunk relative to the render origin (this level's chunks), w: committed
-    ivec4 slotOffset; // xyz: render-origin chunk coord mod grid
+    ivec4 slotOffset; // xyz: toroidal slot of the box's min chunk (gridMin mod grid)
 };
 struct FrameUniforms {
     vec4 camPos;     // xyz: camera relative to render origin (level-0 voxels), w: voxel size (m)
@@ -90,6 +91,12 @@ public:
     void requestScreenshot(const std::filesystem::path& path) { screenshotPath_ = path; }
     bool screenshotPending() const { return !screenshotPath_.empty(); }
     double gpuFrameMs() const { return gpuMs_; }
+    // Smoothed GPU time per pass (see PASS_NAMES).
+    static constexpr int PASS_COUNT = 6;
+    static constexpr const char* PASS_NAMES[PASS_COUNT] = {"raymarch", "indirect", "temporal", "exposure", "composite",
+                                                          "taa"};
+    double passMs(int pass) const { return passMs_[pass]; }
+    std::string passTimings() const;
     // Eye adaptation state from the GPU (one frame or so behind).
     float exposure() const;
     float averageLuminance() const;
@@ -135,6 +142,7 @@ private:
     Image gAlbedo_, gDirect_, gLight_;
     std::array<Image, 2> history_{};
     Image gColor_;                        // tone-mapped color before TAA
+    Image gIndirect_;                     // indirect light, half resolution
     std::array<Image, 2> colorHistory_{}; // TAA history (ping-pong)
     bool historyValid_ = false;
     u32 historyIndex_ = 0;
@@ -152,12 +160,14 @@ private:
     VkPipeline compositePipeline_ = VK_NULL_HANDLE;
     VkPipeline exposurePipeline_ = VK_NULL_HANDLE;
     VkPipeline taaPipeline_ = VK_NULL_HANDLE;
+    VkPipeline indirectPipeline_ = VK_NULL_HANDLE;
     Buffer exposureBuffer_; // persistent eye adaptation state (host visible for the debug UI)
 
     std::array<Frame, FRAMES> frames_;
     int current_ = 0;
     u32 frameCounter_ = 0;
     double gpuMs_ = 0.0;
+    std::array<double, PASS_COUNT> passMs_{};
     float timestampPeriod_ = 1.0f;
 };
 
