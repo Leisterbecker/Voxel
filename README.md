@@ -50,6 +50,9 @@ Skript selbst ein, es geht also per Doppelklick oder aus jeder Eingabeaufforderu
 .\rebuild.bat
 ```
 
+**Desktop-Icon:** `desktop-verknuepfung.bat` einmal per Doppelklick ausführen. Es legt auf dem Desktop die
+Verknüpfung „Voxel“ mit eigenem Icon an, die `rebuild.bat` startet.
+
 Optionen: `clean` (Build-Ordner vorher löschen), `vs` (Visual-Studio-Projekt statt Ninja), `nopull`, `nostart`.
 Alles andere geht ans Spiel, z. B. `.\rebuild.bat --fly --hour 18`. Werte mit Komma in Anführungszeichen:
 `--pos "619,16,700"`.
