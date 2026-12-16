@@ -302,6 +302,11 @@ void Renderer::createPipelines() {
         cpci.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
         cpci.stage.module = module;
         cpci.stage.pName = "main";
+        // Specialization: number of brick pools in use (shaders/common.glsl, BRICK_POOL_COUNT).
+        const int32_t poolCount = world_->brickPoolCount();
+        const VkSpecializationMapEntry entry{0, 0, sizeof(int32_t)};
+        const VkSpecializationInfo spec{1, &entry, sizeof(int32_t), &poolCount};
+        cpci.stage.pSpecializationInfo = &spec;
         cpci.layout = pipelineLayout_;
         VkPipeline pipeline = VK_NULL_HANDLE;
         VK_CHECK(vkCreateComputePipelines(vk_->device, VK_NULL_HANDLE, 1, &cpci, nullptr, &pipeline));
