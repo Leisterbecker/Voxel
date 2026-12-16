@@ -52,7 +52,10 @@ void computeBarrier(VkCommandBuffer cmd, VkPipelineStageFlags2 srcStage = VK_PIP
     vkCmdPipelineBarrier2(cmd, &dep);
 }
 
-constexpr uint32_t BINDING_COUNT = 15;
+constexpr uint32_t BINDING_COUNT = 20;
+constexpr VkExtent2D TRANSMITTANCE_LUT_SIZE{256, 64}; // must match atmosphere.glsl
+constexpr VkExtent2D SKY_VIEW_LUT_SIZE{192, 108};
+constexpr VkExtent2D SUN_SHADOW_SIZE{512, 512};
 
 // Halton sequence value (base 2 or 3) for TAA jitter.
 float halton(u32 index, u32 base) {
@@ -93,6 +96,7 @@ void Renderer::init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, cons
         VkSemaphoreCreateInfo sci{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
         VK_CHECK(vkCreateSemaphore(vk.device, &sci, nullptr, &f.imageAvailable));
         f.uniforms = vk.createBuffer(sizeof(FrameUniforms), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true, "frame.uniforms");
+        f.atmosphere = vk.createBuffer(sizeof(AtmosphereUniforms), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true, "frame.atmosphere");
         VkQueryPoolCreateInfo qci{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
         qci.queryType = VK_QUERY_TYPE_TIMESTAMP;
         qci.queryCount = PASS_COUNT + 1;
@@ -106,6 +110,7 @@ void Renderer::init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, cons
 
     createSwapchain();
     createTarget();
+    createLuts();
     createPipelines();
     writeDescriptors();
     initImGui();
@@ -118,18 +123,23 @@ void Renderer::shutdown() {
     for (Frame& f : frames_) {
         vkDestroyQueryPool(vk_->device, f.timestamps, nullptr);
         vk_->destroyBuffer(f.uniforms);
+        vk_->destroyBuffer(f.atmosphere);
         vkDestroySemaphore(vk_->device, f.imageAvailable, nullptr);
         vkDestroyFence(vk_->device, f.fence, nullptr);
         vkDestroyCommandPool(vk_->device, f.pool, nullptr);
     }
     for (VkPipeline p :
-         {raymarchPipeline_, indirectPipeline_, temporalPipeline_, exposurePipeline_, compositePipeline_, taaPipeline_})
+         {raymarchPipeline_, indirectPipeline_, temporalPipeline_, exposurePipeline_, compositePipeline_, taaPipeline_,
+          skyTransmittancePipeline_, skyViewPipeline_, volumetricPipeline_, sunShadowPipeline_})
         vkDestroyPipeline(vk_->device, p, nullptr);
     vk_->destroyBuffer(exposureBuffer_);
     vkDestroyPipelineLayout(vk_->device, pipelineLayout_, nullptr);
     vkDestroyDescriptorPool(vk_->device, descriptorPool_, nullptr);
     vkDestroyDescriptorSetLayout(vk_->device, setLayout_, nullptr);
     destroyTargets();
+    vk_->destroyImage(transmittanceLut_);
+    vk_->destroyImage(skyViewLut_);
+    vk_->destroyImage(sunShadowMap_);
     vk_->destroyBuffer(screenshotBuffer_);
     destroySwapchain();
     vk_ = nullptr;
@@ -232,14 +242,39 @@ void Renderer::createTarget() {
     gIndirect_ = vk_->createImage2D({(extent.width + 1) / 2, (extent.height + 1) / 2}, VK_FORMAT_R16G16B16A16_SFLOAT, storage,
                                     "light.indirect");
     for (Image& img : colorHistory_) img = vk_->createImage2D(extent, VK_FORMAT_R16G16B16A16_SFLOAT, storage, "color.history");
+    for (Image& img : volume_)
+        img = vk_->createImage2D({(extent.width + 1) / 2, (extent.height + 1) / 2}, VK_FORMAT_R16G16B16A16_SFLOAT, storage,
+                                 "volume.light");
     vk_->immediateSubmit([&](VkCommandBuffer cmd) {
         for (VkImage img : {target_.image, gPos_[0].image, gPos_[1].image, history_[0].image, history_[1].image,
                             gAlbedo_.image, gDirect_.image, gLight_.image, gColor_.image, colorHistory_[0].image,
-                            colorHistory_[1].image, gIndirect_.image})
+                            colorHistory_[1].image, gIndirect_.image, volume_[0].image, volume_[1].image})
             imageBarrier(cmd, img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_NONE, 0,
                          VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
     });
     historyValid_ = false;
+}
+
+void Renderer::createLuts() {
+    transmittanceLut_ = vk_->createImage2D(TRANSMITTANCE_LUT_SIZE, VK_FORMAT_R16G16B16A16_SFLOAT, VK_IMAGE_USAGE_STORAGE_BIT,
+                                           "sky.transmittance");
+    skyViewLut_ = vk_->createImage2D(SKY_VIEW_LUT_SIZE, VK_FORMAT_R16G16B16A16_SFLOAT, VK_IMAGE_USAGE_STORAGE_BIT, "sky.view");
+    sunShadowMap_ = vk_->createImage2D(SUN_SHADOW_SIZE, VK_FORMAT_R32G32B32A32_SFLOAT,
+                                       VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, "sun.shadow");
+    vk_->immediateSubmit([&](VkCommandBuffer cmd) {
+        for (VkImage img : {transmittanceLut_.image, skyViewLut_.image})
+            imageBarrier(cmd, img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_NONE, 0,
+                         VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+        // The shadow map is read before all its texels were traced: clear it to "not traced" (w = 0).
+        imageBarrier(cmd, sunShadowMap_.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_NONE,
+                     0, VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+        const VkClearColorValue zero{};
+        const VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        vkCmdClearColorImage(cmd, sunShadowMap_.image, VK_IMAGE_LAYOUT_GENERAL, &zero, 1, &range);
+        imageBarrier(cmd, sunShadowMap_.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_CLEAR_BIT,
+                     VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+                     VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+    });
 }
 
 void Renderer::destroyTargets() {
@@ -252,11 +287,14 @@ void Renderer::destroyTargets() {
     vk_->destroyImage(gColor_);
     vk_->destroyImage(gIndirect_);
     for (Image& img : colorHistory_) vk_->destroyImage(img);
+    for (Image& img : volume_) vk_->destroyImage(img);
 }
 
 void Renderer::createPipelines() {
     // One layout for all passes: 0 output image, 1 uniforms, 2-5 world buffers, 6-10 lighting G-buffer,
-    // 11 exposure state, 12 color before TAA, 13 TAA history, 14 indirect light (half resolution).
+    // 11 exposure state, 12 color before TAA, 13 TAA history, 14 indirect light (half resolution),
+    // 15 atmosphere uniforms, 16/17 transmittance / sky view LUT, 18 volumetric light (half resolution, ping-pong),
+    // 19 sun shadow map.
     VkDescriptorSetLayoutBinding bindings[BINDING_COUNT]{};
     bindings[0] = {0, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[1] = {1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
@@ -269,13 +307,18 @@ void Renderer::createPipelines() {
     bindings[12] = {12, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[13] = {13, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 2, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[14] = {14, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    bindings[15] = {15, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    bindings[16] = {16, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    bindings[17] = {17, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    bindings[18] = {18, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 2, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    bindings[19] = {19, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     VkDescriptorSetLayoutCreateInfo lci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     lci.bindingCount = BINDING_COUNT;
     lci.pBindings = bindings;
     VK_CHECK(vkCreateDescriptorSetLayout(vk_->device, &lci, nullptr, &setLayout_));
 
-    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 13 * FRAMES},
-                                    {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, FRAMES},
+    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 18 * FRAMES},
+                                    {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 2 * FRAMES},
                                     {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (5 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
     VkDescriptorPoolCreateInfo dpci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     dpci.maxSets = FRAMES;
@@ -319,6 +362,10 @@ void Renderer::createPipelines() {
     compositePipeline_ = create("composite.comp.spv");
     taaPipeline_ = create("taa.comp.spv");
     indirectPipeline_ = create("indirect.comp.spv");
+    skyTransmittancePipeline_ = create("sky_transmittance.comp.spv");
+    skyViewPipeline_ = create("sky_view.comp.spv");
+    volumetricPipeline_ = create("volumetric.comp.spv");
+    sunShadowPipeline_ = create("sun_shadow.comp.spv");
 }
 
 void Renderer::writeDescriptors() {
@@ -370,6 +417,17 @@ void Renderer::writeDescriptors() {
         writes[13].pImageInfo = colorHist;
         const VkDescriptorImageInfo indirect = info(gIndirect_);
         writes[14].pImageInfo = &indirect;
+        VkDescriptorBufferInfo atmo{f.atmosphere.buffer, 0, sizeof(AtmosphereUniforms)};
+        writes[15].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+        writes[15].pBufferInfo = &atmo;
+        const VkDescriptorImageInfo transmittance = info(transmittanceLut_), skyView = info(skyViewLut_);
+        const VkDescriptorImageInfo volume[2] = {info(volume_[0]), info(volume_[1])};
+        writes[16].pImageInfo = &transmittance;
+        writes[17].pImageInfo = &skyView;
+        writes[18].descriptorCount = 2;
+        writes[18].pImageInfo = volume;
+        const VkDescriptorImageInfo sunShadow = info(sunShadowMap_);
+        writes[19].pImageInfo = &sunShadow;
         vkUpdateDescriptorSets(vk_->device, BINDING_COUNT, writes, 0, nullptr);
     }
 }
@@ -468,6 +526,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     historyIndex_ ^= 1u;
     u.temporal = ivec4(originDelta, static_cast<int>(historyIndex_));
     std::memcpy(f.uniforms.mapped, &u, sizeof(u));
+    std::memcpy(f.atmosphere.mapped, &atmosphere_, sizeof(atmosphere_));
     prev_ = u;
     historyValid_ = true;
 
@@ -489,14 +548,27 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, f.timestamps, 0);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipelineLayout_, 0, 1, &f.set, 0, nullptr);
     // Passes, each followed by a timestamp (GPU time per pass in the debug UI and logs).
-    const VkPipeline passes[PASS_COUNT] = {raymarchPipeline_, indirectPipeline_, temporalPipeline_, exposurePipeline_,
-                                           compositePipeline_, taaPipeline_};
+    const VkPipeline passes[PASS_COUNT] = {skyViewPipeline_,   raymarchPipeline_, indirectPipeline_,  temporalPipeline_,
+                                           volumetricPipeline_, exposurePipeline_, compositePipeline_, taaPipeline_};
     const uint32_t hx = ((target_.extent.width + 1) / 2 + 7) / 8, hy = ((target_.extent.height + 1) / 2 + 7) / 8;
     for (int i = 0; i < PASS_COUNT; ++i) {
         if (i > 0) computeBarrier(cmd);
+        if (passes[i] == skyViewPipeline_) {
+            // The sky view LUT reads the transmittance LUT: two dispatches, one timing slot.
+            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, skyTransmittancePipeline_);
+            vkCmdDispatch(cmd, (TRANSMITTANCE_LUT_SIZE.width + 7) / 8, (TRANSMITTANCE_LUT_SIZE.height + 7) / 8, 1);
+            computeBarrier(cmd);
+        } else if (passes[i] == volumetricPipeline_) {
+            // Refresh a quarter of the sun shadow map (read by the volumetric samples); same timing slot.
+            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, sunShadowPipeline_);
+            vkCmdDispatch(cmd, (SUN_SHADOW_SIZE.width + 7) / 8, (SUN_SHADOW_SIZE.height / 4 + 7) / 8, 1);
+            computeBarrier(cmd);
+        }
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, passes[i]);
         if (passes[i] == exposurePipeline_) vkCmdDispatch(cmd, 1, 1, 1);
-        else if (passes[i] == indirectPipeline_) vkCmdDispatch(cmd, hx, hy, 1);
+        else if (passes[i] == indirectPipeline_ || passes[i] == volumetricPipeline_) vkCmdDispatch(cmd, hx, hy, 1);
+        else if (passes[i] == skyViewPipeline_)
+            vkCmdDispatch(cmd, (SKY_VIEW_LUT_SIZE.width + 7) / 8, (SKY_VIEW_LUT_SIZE.height + 7) / 8, 1);
         else vkCmdDispatch(cmd, gx, gy, 1);
         vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, f.timestamps, static_cast<uint32_t>(i + 1));
     }

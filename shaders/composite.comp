@@ -7,6 +7,31 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 #include "common.glsl"
 
+// Depth-aware upsampling of the half-resolution volumetric light: bilinear weights times depth similarity of the
+// block's representative pixel (the one volumetric.comp traced from).
+vec4 upsampleVolume(ivec2 px, ivec2 size, float distM) {
+    ivec2 halfSize = (size + 1) / 2;
+    vec2 hp = vec2(px) * 0.5;
+    ivec2 b0 = ivec2(floor(hp));
+    vec2 f = hp - vec2(b0);
+    float range = A.volume.y;
+    float d0 = min(distM, range);
+    vec4 sum = vec4(0.0);
+    float wsum = 0.0;
+    for (int i = 0; i < 4; ++i) {
+        ivec2 o = ivec2(i & 1, i >> 1);
+        float wb = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
+        if (wb <= 0.0) continue;
+        ivec2 b = min(b0 + o, halfSize - 1);
+        float fd = imageLoad(gAlbedo, min(b * 2, size - 1)).w;
+        float dq = min(fd >= 0.0 ? fd * U.camPos.w : 1e9, range);
+        float w = wb * (exp(-abs(dq - d0) / (0.05 * d0 + 0.3)) + 1e-4);
+        sum += imageLoad(volumeLight[curBuf()], b) * w;
+        wsum += w;
+    }
+    return sum / max(wsum, 1e-6);
+}
+
 void main() {
     ivec2 px = ivec2(gl_GlobalInvocationID.xy);
     ivec2 size = ivec2(U.flags.zw);
@@ -40,7 +65,17 @@ void main() {
         }
         col += albedo.rgb * light;
     }
-    if (albedo.w >= 0.0) col = applyFog(col, cameraRay(vec2(px), size), albedo.w);
+    // Haze and fog: analytic beyond the volumetric range, volumetric light (shadowed, half resolution) in front.
+    // albedo.w: distance in level-0 voxels, -2 = sky (fogged up to A.hazeTint.w meters), -1 = no fog (debug views).
+    if (albedo.w >= 0.0 || albedo.w < -1.5) {
+        float distM = albedo.w >= 0.0 ? albedo.w * U.camPos.w : A.hazeTint.w;
+        bool volumetric = A.volume.x > 0.5;
+        col = applyAerial(col, cameraRay(vec2(px), size), volumetric ? min(A.volume.y, distM) : 0.0, distM);
+        if (volumetric) {
+            vec4 v = upsampleVolume(px, size, albedo.w >= 0.0 ? distM : 1e9);
+            col = col * v.a + v.rgb;
+        }
+    }
     col = aces(col * U.skyHorizon.w * E.exposure);
     imageStore(gColor, px, vec4(col, 1.0));
 }

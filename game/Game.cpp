@@ -9,6 +9,7 @@
 #include <imgui_impl_vulkan.h>
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -34,8 +35,6 @@ std::vector<double> parseNumbers(const std::string& s) {
     return out;
 }
 
-vec3 mixColor(vec3 a, vec3 b, float t) { return a + (b - a) * std::clamp(t, 0.0f, 1.0f); }
-
 } // namespace
 
 LaunchOptions LaunchOptions::parse(int argc, char** argv) {
@@ -54,6 +53,8 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
             const auto v = parseNumbers(next());
             if (v.size() == 2) o.look = vec2(static_cast<float>(v[0]), static_cast<float>(v[1]));
         } else if (a == "--hour") o.hour = std::stof(next());
+        else if (a == "--weather") o.weather = next();
+        else if (a == "--volumetric") o.volumetricQuality = std::stoi(next());
         else if (a == "--fly") o.fly = true;
         else if (a == "--validation") o.validation = true;
         else if (a == "--hidden") o.hidden = true;
@@ -85,17 +86,19 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
                 else if (f == "water") o.featuresOff |= FEATURE_WATER;
                 else if (f == "temporal") o.featuresOff |= FEATURE_TEMPORAL;
                 else if (f == "exposure") o.featuresOff |= FEATURE_AUTO_EXPOSURE;
+                else if (f == "volumetric") o.volumetricQuality = 0;
                 else throw std::runtime_error("Unknown feature: " + f);
             }
         }
         else if (a == "--move-realtime") o.moveRealtime = true;
         else if (a == "--capture-every") o.captureEvery = std::stoi(next());
         else if (a == "--help") {
-            std::printf("voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--fly] [--size w,h]\n"
+            std::printf("voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--weather preset] [--volumetric 0-3]\n"
+                        "          [--fly] [--size w,h]\n"
                         "          [--screenshot file.bmp] [--validation] [--debug-view 0-7]\n"
                         "          [--move vx,vy,vz] [--move-frames n] [--walk] [--move-realtime]\n"
                         "          [--capture-every n] [--stream-test seconds]\n"
-                        "          [--features-off shadows,ao,indirect,water,temporal,exposure]\n"
+                        "          [--features-off shadows,ao,indirect,water,temporal,exposure,volumetric]\n"
                         "          [--settings override.json] [--map file.bmp [--map-radius m] [--find-caves]]\n"
                         "          [--catalog dir [--catalog-filter id,id]]\n");
             std::exit(0);
@@ -133,6 +136,16 @@ Game::Game(const LaunchOptions& options) : options_(options) {
                                ae.value("min", exposureParams_.z), ae.value("max", exposureParams_.w));
     }
     hour_ = options.hour.value_or(settings.value("startHour", 9.5f));
+    if (rs.contains("volumetric")) {
+        const auto& v = rs["volumetric"];
+        volumetricQuality_ = v.value("quality", volumetricQuality_);
+        volumetricRange_ = v.value("range", volumetricRange_);
+    }
+    if (options.volumetricQuality >= 0) volumetricQuality_ = options.volumetricQuality;
+    weather_.load(loadJson("weather.json"));
+    sky_.load(loadJson("atmosphere.json"));
+    if (!options.weather.empty()) weather_.usePreset(weather_.presetIndex(options.weather));
+    weather_.snap(hour_);
     debugView_ = options.debugView;
     features_ &= ~options.featuresOff;
 
@@ -233,21 +246,18 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time)
     u.camRight = vec4(right, static_cast<float>(ext.width) / static_cast<float>(std::max(1u, ext.height)));
     u.camUp = vec4(up, time);
 
-    // Sun path and sky colors from the time of day.
-    const float dayAngle = (hour_ - 6.0f) / 12.0f * std::numbers::pi_v<float>;
-    const vec3 sun = glm::normalize(vec3(std::cos(dayAngle) * 0.85f, std::sin(dayAngle), 0.35f));
-    const float elev = sun.y;
-    const float day = std::clamp(elev * 4.0f + 0.2f, 0.0f, 1.0f);
-    const float sunset = std::clamp(1.0f - std::abs(elev) * 4.0f, 0.0f, 1.0f);
-    vec3 sunColor = mixColor(vec3(1.0f, 0.97f, 0.9f), vec3(1.0f, 0.55f, 0.25f), sunset);
-    vec3 zenith = mixColor(vec3(0.015f, 0.02f, 0.05f), vec3(0.22f, 0.42f, 0.85f), day);
-    vec3 horizon = mixColor(vec3(0.03f, 0.04f, 0.08f), vec3(0.62f, 0.75f, 0.92f), day);
-    horizon = mixColor(horizon, vec3(0.95f, 0.55f, 0.35f), sunset * 0.7f);
-    const float sunIntensity = std::clamp(elev * 3.0f + 0.15f, 0.0f, 1.0f) * 3.2f;
-    u.sunDir = vec4(elev > -0.1f ? sun : -sun, elev > -0.1f ? sunIntensity : 0.12f);
-    u.sunColor = vec4(elev > -0.1f ? sunColor : vec3(0.5f, 0.6f, 1.0f), 0.55f + 0.25f * (1.0f - day));
-    u.skyZenith = vec4(zenith, 0.0018f); // w: fog density per meter at sea level (thins with altitude)
-    u.skyHorizon = vec4(horizon, 1.0f);
+    // Sun / moon and sky from the time of day and the weather (render/Sky, shaders/atmosphere.glsl).
+    const AtmosphereState& weather = weather_.state();
+    const float altitude = static_cast<float>(eye.y) * voxelSize_;
+    const SkyLight light = sky_.light(hour_, altitude, weather);
+    const float day = light.day;
+    // The main light as direction + intensity and a normalized color (shaders multiply the two).
+    const float intensity = std::max({light.lightColor.r, light.lightColor.g, light.lightColor.b, 1e-4f});
+    u.sunDir = vec4(light.lightDir, intensity);
+    u.sunColor = vec4(light.lightColor / intensity, 0.55f + 0.25f * (1.0f - day));
+    u.skyZenith = vec4(0.0f);
+    u.skyHorizon = vec4(0.0f, 0.0f, 0.0f, 1.0f); // w: exposure
+    renderer_.setAtmosphere(sky_.uniforms(hour_, altitude, fogBase_, time, weather, volumetricSettings()));
 
     u.grid = ivec4(ws.grid, ws.levels);
     u.origin = ivec4(static_cast<int>(origin.x), static_cast<int>(origin.y), static_cast<int>(origin.z), 0);
@@ -292,6 +302,90 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time)
     return u;
 }
 
+VolumetricSettings Game::volumetricSettings() const {
+    static constexpr int STEPS[4] = {0, 4, 8, 16};
+    VolumetricSettings v;
+    v.steps = STEPS[std::clamp(volumetricQuality_, 0, 3)];
+    v.range = volumetricRange_;
+    return v;
+}
+
+// Ground fog lies on the valley floor around the camera: a mix of the lowest and the average terrain height within
+// ~150 m, smoothed over time (no pops when walking over a hill).
+void Game::updateFogBase(const dvec3& eye, float dt) {
+    fogBaseTimer_ -= dt;
+    if (fogBaseTimer_ <= 0.0f || !fogBaseValid_) {
+        fogBaseTimer_ = 0.5f;
+        const double r = 150.0 / voxelSize_;
+        float lo = 1e9f, sum = 0.0f;
+        int n = 0;
+        for (int i = -1; i <= 1; ++i)
+            for (int k = -1; k <= 1; ++k) {
+                const float h = generator_->surfaceAt(eye.x + i * r, eye.z + k * r).height * voxelSize_;
+                lo = std::min(lo, std::max(h, 0.0f)); // water surfaces: sea level
+                sum += std::max(h, 0.0f);
+                ++n;
+            }
+        fogBaseTarget_ = 0.6f * lo + 0.4f * sum / static_cast<float>(n);
+    }
+    if (!fogBaseValid_) fogBase_ = fogBaseTarget_;
+    fogBase_ += (fogBaseTarget_ - fogBase_) * (1.0f - std::exp(-dt / 4.0f));
+    fogBaseValid_ = true;
+}
+
+void Game::drawWeatherUi() {
+    if (!ImGui::CollapsingHeader("Wetter & Atmosphaere", ImGuiTreeNodeFlags_DefaultOpen)) return;
+    const auto& presets = weather_.presets();
+    const bool schedule = weather_.source() == WeatherController::Source::Schedule;
+    if (ImGui::RadioButton("Tagesablauf", schedule)) weather_.useSchedule();
+    if (schedule) {
+        ImGui::SameLine();
+        ImGui::TextDisabled("(%s)", weather_.scheduleLabel(hour_).c_str());
+    }
+    for (size_t i = 0; i < presets.size(); ++i) {
+        if (i % 4 != 0) ImGui::SameLine();
+        const bool active = weather_.source() == WeatherController::Source::Preset && weather_.activePreset() == static_cast<int>(i);
+        if (ImGui::RadioButton((presets[i].label + "##w" + std::to_string(i)).c_str(), active))
+            weather_.usePreset(static_cast<int>(i));
+    }
+    if (weather_.source() == WeatherController::Source::Manual) ImGui::TextColored(ImVec4(1, 0.8f, 0.4f, 1), "Manuell (Regler)");
+    if (ImGui::TreeNode("Regler")) {
+        // Editing a slider switches to a manual state that starts from the current one.
+        AtmosphereState s = weather_.state();
+        bool changed = false;
+        changed |= ImGui::SliderFloat("Dunst", &s.hazeDensity, 0.0f, 0.01f, "%.4f /m", ImGuiSliderFlags_Logarithmic);
+        changed |= ImGui::SliderFloat("Dunst-Hoehenabfall", &s.hazeFalloff, 0.001f, 0.05f, "%.3f /m");
+        changed |= ImGui::ColorEdit3("Dunstfarbe", &s.hazeTint.x, ImGuiColorEditFlags_NoInputs);
+        changed |= ImGui::SliderFloat("Nebel", &s.fogDensity, 0.0f, 0.1f, "%.4f /m", ImGuiSliderFlags_Logarithmic);
+        changed |= ImGui::SliderFloat("Nebelhoehe", &s.fogTop, 0.0f, 80.0f, "%.0f m");
+        changed |= ImGui::SliderFloat("Nebel-Abfall", &s.fogFalloff, 0.01f, 1.0f, "%.2f /m");
+        changed |= ImGui::SliderFloat("Nebelflecken", &s.fogNoise, 0.0f, 1.0f, "%.2f");
+        changed |= ImGui::ColorEdit3("Nebelfarbe", &s.fogTint.x, ImGuiColorEditFlags_NoInputs);
+        changed |= ImGui::SliderFloat("Bedeckung", &s.cloudCover, 0.0f, 1.0f, "%.2f");
+        changed |= ImGui::SliderFloat("Wolkendichte", &s.cloudDensity, 0.0f, 1.0f, "%.2f");
+        changed |= ImGui::SliderFloat("Wolkenhoehe", &s.cloudBase, 300.0f, 4000.0f, "%.0f m");
+        changed |= ImGui::SliderFloat("Wolkendicke", &s.cloudThickness, 100.0f, 3000.0f, "%.0f m");
+        changed |= ImGui::SliderFloat("Haufenwolken", &s.cloudCumulus, 0.0f, 1.0f, "%.2f");
+        changed |= ImGui::SliderFloat("Schichtwolken", &s.cloudStratus, 0.0f, 1.0f, "%.2f");
+        changed |= ImGui::SliderFloat("Federwolken", &s.cloudCirrus, 0.0f, 1.0f, "%.2f");
+        changed |= ImGui::SliderFloat("Windrichtung", &s.windDir, 0.0f, 360.0f, "%.0f Grad");
+        changed |= ImGui::SliderFloat("Windstaerke", &s.windSpeed, 0.0f, 30.0f, "%.1f m/s");
+        changed |= ImGui::SliderFloat("Boeen", &s.windGust, 0.0f, 1.0f, "%.2f");
+        changed |= ImGui::SliderFloat("Regen", &s.rain, 0.0f, 1.0f, "%.2f");
+        changed |= ImGui::SliderFloat("Schneefall", &s.snow, 0.0f, 1.0f, "%.2f");
+        changed |= ImGui::SliderFloat("Naesse", &s.wetness, 0.0f, 1.0f, "%.2f");
+        changed |= ImGui::SliderFloat("Schneedecke", &s.snowCover, 0.0f, 1.0f, "%.2f");
+        changed |= ImGui::SliderFloat("Gewitter", &s.storm, 0.0f, 1.0f, "%.2f");
+        if (changed) weather_.manual() = s;
+        ImGui::TreePop();
+    }
+    ImGui::SliderFloat("Mondphase", &sky_.moonPhase, 0.0f, 1.0f, "%.2f");
+    const char* quality[] = {"Aus", "Niedrig (4)", "Mittel (8)", "Hoch (16)"};
+    ImGui::Combo("Volumetrisches Licht", &volumetricQuality_, quality, 4);
+    ImGui::SliderFloat("Volumetrik-Reichweite", &volumetricRange_, 16.0f, 256.0f, "%.0f m");
+    ImGui::Text("Talboden fuer Bodennebel: %.1f m", fogBase_);
+}
+
 void Game::drawUi(double fps, const dvec3& eye) {
     const auto& tr = registry_.get<Transform>(player_);
     const auto& pc = registry_.get<PlayerControl>(player_);
@@ -316,9 +410,12 @@ void Game::drawUi(double fps, const dvec3& eye) {
     ImGui::SetNextWindowBgAlpha(0.75f);
     ImGui::Begin("Debug (F1)", nullptr, ImGuiWindowFlags_AlwaysAutoResize);
     ImGui::Text("%.0f FPS  (%.2f ms)  GPU %.2f ms", fps, 1000.0 / std::max(fps, 1.0), renderer_.gpuFrameMs());
-    ImGui::Text("GPU ms: Raymarch %.2f  Indirekt %.2f  Licht-Mittel %.2f  Belichtung %.2f  Composite %.2f  TAA %.2f",
-                renderer_.passMs(0), renderer_.passMs(1), renderer_.passMs(2), renderer_.passMs(3), renderer_.passMs(4),
-                renderer_.passMs(5));
+    {
+        std::string passes = "GPU ms:";
+        for (int i = 0; i < Renderer::PASS_COUNT; ++i)
+            passes += std::format("{} {} {:.2f}", i == 4 ? "\n       " : " ", Renderer::PASS_NAMES[i], renderer_.passMs(i));
+        ImGui::TextUnformatted(passes.c_str());
+    }
     const VkExtent2D re = renderer_.renderExtent();
     ImGui::Text("Aufloesung: %ux%u", re.width, re.height);
     const dvec3 m = tr.position * static_cast<double>(voxelSize_);
@@ -379,6 +476,7 @@ void Game::drawUi(double fps, const dvec3& eye) {
         const char* views[] = {"Normal", "Normalen", "LOD-Ebenen", "Schritte", "Sonne+Schatten", "Licht (akkumuliert)", "Umgebungsverdeckung", "Laterne"};
         ImGui::Combo("Ansicht", &debugView_, views, 8);
     }
+    drawWeatherUi();
     if (ImGui::CollapsingHeader("Bauen")) {
         ImGui::SliderFloat("Pinselradius", &brushRadius_, 1.0f, 40.0f, "%.0f Voxel");
         for (int i = 0; i < static_cast<int>(buildMaterials_.size()); ++i) {
@@ -452,6 +550,8 @@ int Game::run() {
         }
         if (input.keyPressed(SDL_SCANCODE_F3)) debugView_ = (debugView_ + 1) % 8;
         if (timeRuns_) hour_ = std::fmod(hour_ + dt / 60.0f, 24.0f); // one in-game hour per minute
+        weather_.update(dt, hour_);
+        sky_.update(dt, weather_.state());
 
         auto& tr = registry_.get<Transform>(player_);
         auto& body = registry_.get<CharacterBody>(player_);
@@ -478,6 +578,7 @@ int Game::run() {
         }
         const dvec3 eye = players_->eyePosition(tr, body);
         const vec3 fwd = players_->forward(tr);
+        updateFogBase(eye, dt);
         world_->update(eye);
         updateEditing(input, eye, fwd);
 

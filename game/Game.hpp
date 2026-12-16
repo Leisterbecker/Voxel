@@ -3,8 +3,10 @@
 #include "core/JobSystem.hpp"
 #include "platform/Window.hpp"
 #include "render/GpuWorld.hpp"
+#include "render/Sky.hpp"
 #include "render/Renderer.hpp"
 #include "render/VulkanContext.hpp"
+#include "world/Atmosphere.hpp"
 #include "world/Materials.hpp"
 #include "world/Structures.hpp"
 #include "world/World.hpp"
@@ -25,6 +27,8 @@ struct LaunchOptions {
     std::optional<dvec3> position;    // meters
     std::optional<vec2> look;         // yaw, pitch in degrees
     std::optional<float> hour;
+    std::string weather;              // --weather <preset>: fixed weather instead of the time-of-day schedule
+    int volumetricQuality = -1;       // --volumetric 0-3 (-1: from settings)
     bool fly = false;
     bool validation = false;
     bool hidden = false;
@@ -57,6 +61,9 @@ private:
     void drawUi(double fps, const dvec3& eye);
     FrameUniforms buildUniforms(const dvec3& eye, const vec3& fwd, float time);
     void teleport(dvec3 voxelPos);
+    void drawWeatherUi();
+    void updateFogBase(const dvec3& eye, float dt);
+    VolumetricSettings volumetricSettings() const;
 
     LaunchOptions options_;
     float voxelSize_ = 0.1f;
@@ -75,6 +82,16 @@ private:
     bool taa_ = true;        // temporal anti-aliasing (also cross-fades the LOD band)
     float lodBand_ = 0.25f;  // dithered LOD transition band, fraction of the region radius
     bool lodRegions_ = true; // switch LOD levels at ellipsoids around the camera instead of at the box faces
+
+    // Weather and sky (assets/weather.json, assets/atmosphere.json).
+    WeatherController weather_;
+    Sky sky_;
+    int volumetricQuality_ = 2;         // 0 off, 1-3: 4 / 8 / 16 samples per view ray
+    float volumetricRange_ = 96.0f;     // meters covered by the volumetric samples
+    float fogBase_ = 0.0f;              // valley floor around the camera (world m), ground fog sits on it
+    float fogBaseTarget_ = 0.0f;
+    float fogBaseTimer_ = 0.0f;
+    bool fogBaseValid_ = false;
 
     MaterialRegistry materials_;
     StructureLibrary structures_;

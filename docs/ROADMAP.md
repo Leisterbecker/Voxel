@@ -25,12 +25,17 @@
 - [x] Augenanpassung (D14), Höhennebel mit Sonnenstreuung
 - [x] Anti-Aliasing: Jitter + TAA auf Farbe (D18)
 - [ ] Bloom, leichtes Nachschärfen nach TAA
-- [ ] Abendlicht: goldene Färbung bei tiefer Sonne, Himmelsfarben (Teil von Atmosphäre)
+- [x] Abendlicht: goldene Färbung bei tiefer Sonne, Himmelsfarben aus Rayleigh/Mie-Streuung (D-W2)
 - [ ] Mehrfach-Abprall / Lichtdurchlässigkeit von Blättern (Waldboden ist noch sehr dunkel)
 - [ ] Licht von emissiven Voxeln (Fackeln, Kristalle, Lava) – grob schon über den Abprall (D13); für kleine
       Quellen Light-Propagation oder Probe-Gitter
 - [ ] Wind in Gras/Blättern, animiertes Wasser, Wasserfälle
-- [ ] Atmosphärische Streuung, bessere Wolken, Sterne/Mond
+- [x] Atmosphärische Streuung (Transmittance-/Sky-View-LUT), Wolkenschicht mit Typen und Schatten, Sterne/Mond (D-W2)
+- [x] `AtmosphereState` als einzige Quelle für Dunst, Nebel, Wolken, Wind, Niederschlag; Voreinstellungen und
+      Tagesablauf in `weather.json`, weiche Übergänge, F1-Regler (D-W1)
+- [x] Volumetrisches Licht: Lichtschächte in Dunst/Nebel, raygetracte Sonnen-Schattenkarte, halbe Auflösung (D-W3)
+- [ ] Volumetrische Wolken (bisher eine 2D-Schicht), Wolkenschatten auch im indirekten Licht des Himmels
+- [ ] Farbtreues Tonemapping für helle, gesättigte Töne (Sonnennähe wird unter ACES weißlich)
 - [x] LOD-Wechsel an Ellipsoiden um die Kamera: Naht wandert stufenlos, keine Boxkanten-Wände (D17)
 - [x] LOD-Übergangsband überblenden (Dithering + Farb-TAA, D18)
 - [ ] Grasfarbe jenseits von Ebene 1 angleichen
@@ -80,7 +85,9 @@
 ### NPCs & Gameplay
 - [ ] Charaktermodelle (Voxel), Animation, Pfadfindung auf Voxeln
 - [ ] Inventar, Abbau mit Werkzeugen, Handwerk
-- [ ] Wetter mit Auswirkungen (Regen, Schnee, Gewitter)
+- [ ] Wetter mit Auswirkungen: Regen-/Schneepartikel, nasse Oberflächen (Glanz, dunkler), Schneedecke auf
+      Oberseiten, Blitze mit Lichtblitz in der Szene (Zustand dafür existiert, D-W1)
+- [ ] Wettersystem: wandernde Fronten / Makrosimulation setzt `AtmosphereState` (statt Tagesablauf)
 
 ### Technik
 - [x] Löcher beim Bewegen behoben: Rückfall auf gröbere Ebene, Upload-Wiederholung, Grid/Box-Synchronität (D15)
