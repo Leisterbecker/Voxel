@@ -1,0 +1,16 @@
+﻿[   0.001] info  Loaded 74 materials
+[   0.535] info  Baked 15 structures in 534 ms (62.7 MB)
+[   0.536] info  World generator ready: 9 surface biomes, 6 underground biomes, 3 POI types
+[   0.536] info  Job system: 15 worker threads
+[   0.745] info  GPU: NVIDIA GeForce GTX 1660 (Vulkan 1.4.341)
+[   0.846] info  GPU world: 2097152 brick slots (2048 MB in 2 pools), 65536 chunk records
+[   1.006] info  Spawn at (690.0, 19.0, 840.0) m
+[   6.224] info  Capturing at (690.0, 14.7, 840.0) m
+[   6.234] info    level 0: 8154 chunk records, 216465 dense bricks (211 MB)
+[   6.234] info    level 1: 9377 chunk records, 280525 dense bricks (274 MB)
+[   6.234] info    level 2: 9764 chunk records, 429839 dense bricks (420 MB)
+[   6.234] info    level 3: 3338 chunk records, 148687 dense bricks (145 MB)
+[   6.234] info    level 4: 2311 chunk records, 106530 dense bricks (104 MB)
+[   6.234] info    level 5: 2140 chunk records, 90937 dense bricks (89 MB)
+[   6.234] info    total: 35084 records, 1272983 bricks (1243 MB), 0 chunks waiting for GPU memory
+[   6.726] info  Screenshot saved: test-results\2026-12-16_18-46\forest.bmp (exposure 3.50, scene luminance 0.008)

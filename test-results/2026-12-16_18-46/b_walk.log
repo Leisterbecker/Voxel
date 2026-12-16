@@ -1,0 +1,75 @@
+﻿[   0.001] info  Loaded 74 materials
+[   0.532] info  Baked 15 structures in 531 ms (62.7 MB)
+[   0.532] info  World generator ready: 9 surface biomes, 6 underground biomes, 3 POI types
+[   0.533] info  Job system: 15 worker threads
+[   0.748] info  GPU: NVIDIA GeForce GTX 1660 (Vulkan 1.4.341)
+[   0.883] info  GPU world: 2097152 brick slots (2048 MB in 2 pools), 65536 chunk records
+[   1.263] info  Spawn at (690.0, 19.0, 840.0) m
+[   7.234] info  Series frame 20 at (693.0, 15.4, 840.0) m, t=5.93 s, exposure 3.50, luminance 0.0071
+[   7.737] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0020.bmp (exposure 3.50, scene luminance 0.007)
+[   8.359] info  Series frame 40 at (697.0, 16.4, 840.0) m, t=7.06 s, exposure 3.50, luminance 0.0083
+[   8.869] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0040.bmp (exposure 3.50, scene luminance 0.009)
+[   9.473] info  Series frame 60 at (701.0, 16.2, 840.0) m, t=8.17 s, exposure 3.50, luminance 0.0137
+[   9.965] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0060.bmp (exposure 3.50, scene luminance 0.016)
+[  10.534] info  Series frame 80 at (704.9, 16.8, 840.0) m, t=9.23 s, exposure 3.50, luminance 0.0096
+[  11.027] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0080.bmp (exposure 3.50, scene luminance 0.010)
+[  11.625] info  Series frame 100 at (708.8, 17.3, 840.0) m, t=10.32 s, exposure 3.50, luminance 0.0081
+[  12.117] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0100.bmp (exposure 3.50, scene luminance 0.009)
+[  12.739] info  Series frame 120 at (712.9, 15.8, 840.0) m, t=11.44 s, exposure 3.50, luminance 0.0079
+[  13.222] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0120.bmp (exposure 3.50, scene luminance 0.008)
+[  13.849] info  Series frame 140 at (717.0, 14.6, 840.0) m, t=12.55 s, exposure 3.50, luminance 0.0096
+[  14.317] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0140.bmp (exposure 3.50, scene luminance 0.010)
+[  14.957] info  Series frame 160 at (721.1, 13.0, 840.0) m, t=13.65 s, exposure 3.50, luminance 0.0108
+[  15.457] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0160.bmp (exposure 3.50, scene luminance 0.013)
+[  16.066] info  Series frame 180 at (725.2, 11.7, 840.0) m, t=14.76 s, exposure 3.50, luminance 0.0081
+[  16.558] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0180.bmp (exposure 3.50, scene luminance 0.010)
+[  17.175] info  Series frame 200 at (729.3, 10.2, 840.0) m, t=15.87 s, exposure 3.50, luminance 0.0088
+[  17.679] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0200.bmp (exposure 3.50, scene luminance 0.009)
+[  18.284] info  Series frame 220 at (733.3, 9.4, 840.0) m, t=16.98 s, exposure 3.50, luminance 0.0081
+[  18.748] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0220.bmp (exposure 3.50, scene luminance 0.008)
+[  19.360] info  Series frame 240 at (737.3, 10.4, 840.0) m, t=18.06 s, exposure 3.50, luminance 0.0076
+[  19.834] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0240.bmp (exposure 3.50, scene luminance 0.008)
+[  20.473] info  Series frame 260 at (741.4, 10.5, 840.0) m, t=19.17 s, exposure 3.50, luminance 0.0070
+[  20.958] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0260.bmp (exposure 3.50, scene luminance 0.007)
+[  21.475] info  Series frame 280 at (745.2, 11.0, 840.0) m, t=20.20 s, exposure 3.50, luminance 0.0353
+[  21.902] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0280.bmp (exposure 3.50, scene luminance 0.001)
+[  22.557] info  Series frame 300 at (749.0, 11.8, 840.0) m, t=21.25 s, exposure 3.50, luminance 0.0090
+[  23.039] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0300.bmp (exposure 3.50, scene luminance 0.009)
+[  23.657] info  Series frame 320 at (753.1, 12.0, 840.0) m, t=22.36 s, exposure 3.50, luminance 0.0059
+[  24.123] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0320.bmp (exposure 3.50, scene luminance 0.006)
+[  24.757] info  Series frame 340 at (757.2, 11.8, 840.0) m, t=23.46 s, exposure 3.50, luminance 0.0064
+[  25.228] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0340.bmp (exposure 3.50, scene luminance 0.006)
+[  25.861] info  Series frame 360 at (761.4, 11.9, 840.0) m, t=24.56 s, exposure 3.50, luminance 0.0059
+[  26.329] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0360.bmp (exposure 3.50, scene luminance 0.006)
+[  26.949] info  Series frame 380 at (765.4, 11.1, 840.0) m, t=25.65 s, exposure 3.50, luminance 0.0076
+[  27.429] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0380.bmp (exposure 3.50, scene luminance 0.007)
+[  28.058] info  Series frame 400 at (769.5, 11.2, 840.0) m, t=26.76 s, exposure 3.50, luminance 0.0060
+[  28.559] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0400.bmp (exposure 3.50, scene luminance 0.006)
+[  29.205] info  Series frame 420 at (773.7, 10.4, 840.0) m, t=27.90 s, exposure 3.50, luminance 0.0079
+[  29.704] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0420.bmp (exposure 3.50, scene luminance 0.009)
+[  30.306] info  Series frame 440 at (777.7, 9.8, 840.0) m, t=29.00 s, exposure 3.50, luminance 0.0124
+[  30.797] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0440.bmp (exposure 3.50, scene luminance 0.015)
+[  31.434] info  Series frame 460 at (781.9, 9.9, 840.0) m, t=30.13 s, exposure 3.50, luminance 0.0138
+[  31.934] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0460.bmp (exposure 3.50, scene luminance 0.013)
+[  32.578] info  Series frame 480 at (786.1, 9.5, 840.0) m, t=31.27 s, exposure 3.50, luminance 0.0073
+[  33.068] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0480.bmp (exposure 3.50, scene luminance 0.006)
+[  33.704] info  Series frame 500 at (790.2, 8.5, 840.0) m, t=32.40 s, exposure 3.50, luminance 0.0064
+[  34.190] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0500.bmp (exposure 3.50, scene luminance 0.007)
+[  34.828] info  Series frame 520 at (794.4, 7.9, 840.0) m, t=33.52 s, exposure 3.50, luminance 0.0079
+[  35.305] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0520.bmp (exposure 3.50, scene luminance 0.009)
+[  35.943] info  Series frame 540 at (798.5, 7.6, 840.0) m, t=34.64 s, exposure 3.50, luminance 0.0060
+[  36.423] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0540.bmp (exposure 3.50, scene luminance 0.006)
+[  37.067] info  Series frame 560 at (802.7, 8.0, 840.0) m, t=35.76 s, exposure 3.50, luminance 0.0036
+[  37.538] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0560.bmp (exposure 3.50, scene luminance 0.004)
+[  38.185] info  Series frame 580 at (806.9, 7.0, 840.0) m, t=36.88 s, exposure 3.50, luminance 0.0039
+[  38.657] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w_0580.bmp (exposure 3.50, scene luminance 0.005)
+[  39.302] info  Series frame 600 at (811.1, 5.8, 840.0) m, t=38.00 s, exposure 3.50, luminance 0.0043
+[  39.342] info  Capturing at (811.3, 5.8, 840.0) m
+[  39.352] info    level 0: 11284 chunk records, 289083 dense bricks (282 MB)
+[  39.353] info    level 1: 11084 chunk records, 337580 dense bricks (330 MB)
+[  39.353] info    level 2: 10481 chunk records, 471133 dense bricks (460 MB)
+[  39.353] info    level 3: 3308 chunk records, 147760 dense bricks (144 MB)
+[  39.353] info    level 4: 2320 chunk records, 106745 dense bricks (104 MB)
+[  39.353] info    level 5: 2140 chunk records, 90937 dense bricks (89 MB)
+[  39.353] info    total: 40617 records, 1443238 bricks (1409 MB), 0 chunks waiting for GPU memory
+[  39.772] info  Screenshot saved: test-results\2026-12-16_18-46\walk\w.bmp (exposure 3.50, scene luminance 0.004)

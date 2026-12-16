@@ -1,0 +1,31 @@
+﻿[   0.001] info  Loaded 74 materials
+[   0.507] info  Baked 15 structures in 506 ms (62.7 MB)
+[   0.507] info  World generator ready: 9 surface biomes, 6 underground biomes, 3 POI types
+[   0.508] info  Stream test: 15 worker threads, budget 2048 MB
+[   4.259] info  Initial load: 3.75 s, 1286 MB bricks
+[   5.281] info  t= 1.0s jobs=  970 gpuWaiting=    0 bricks= 1268MB | L0:1c/+1.0 L1:1c/+1.0 L2:0c/+1.5 L3:0c/+1.7 L4:0c/+2.4 L5:0c/+2.2
+[   6.277] info  t= 2.0s jobs=    0 gpuWaiting=    0 bricks= 1288MB | L0:2c/+1.0 L1:1c/+1.0 L2:1c/+1.0 L3:0c/+1.5 L4:0c/+2.2 L5:0c/+2.1
+[   7.277] info  t= 3.0s jobs=    0 gpuWaiting=    0 bricks= 1288MB | L0:3c/+1.0 L1:2c/+1.0 L2:1c/+1.0 L3:0c/+1.2 L4:0c/+2.1 L5:0c/+2.0
+[   8.292] info  t= 4.0s jobs= 1765 gpuWaiting=    0 bricks= 1277MB | L0:5c/+1.0 L1:2c/+1.0 L2:1c/+1.0 L3:1c/+1.0 L4:0c/+1.9 L5:0c/+2.0
+[   9.277] info  t= 5.0s jobs=  411 gpuWaiting=    0 bricks= 1325MB | L0:6c/+1.0 L1:3c/+1.0 L2:1c/+1.0 L3:1c/+1.0 L4:0c/+1.8 L5:0c/+1.9
+[  10.285] info  t= 6.0s jobs=    0 gpuWaiting=    0 bricks= 1367MB | L0:7c/+1.0 L1:3c/+1.0 L2:2c/+1.0 L3:1c/+1.0 L4:0c/+1.6 L5:0c/+1.8
+[  11.285] info  t= 7.0s jobs=    0 gpuWaiting=    0 bricks= 1392MB | L0:8c/+1.0 L1:4c/+1.0 L2:2c/+1.0 L3:1c/+1.0 L4:0c/+1.5 L5:0c/+1.7
+[  12.286] info  t= 8.0s jobs=    0 gpuWaiting=    0 bricks= 1363MB | L0:9c/+1.0 L1:5c/+1.0 L2:2c/+1.0 L3:1c/+1.0 L4:0c/+1.3 L5:0c/+1.7
+[  13.269] info  t= 9.0s jobs=    0 gpuWaiting=    0 bricks= 1306MB | L0:10c/+1.0 L1:5c/+1.0 L2:3c/+1.0 L3:1c/+1.0 L4:0c/+1.2 L5:0c/+1.6
+[  14.272] info  t=10.0s jobs=  317 gpuWaiting=    0 bricks= 1302MB | L0:12c/+1.0 L1:6c/+1.0 L2:3c/+1.0 L3:1c/+1.0 L4:0c/+1.1 L5:0c/+1.5
+[  15.265] info  t=11.0s jobs=  283 gpuWaiting=    0 bricks= 1325MB | L0:13c/+1.0 L1:6c/+1.0 L2:3c/+1.0 L3:2c/+1.0 L4:1c/+1.0 L5:0c/+1.5
+[  16.263] info  t=12.0s jobs=    0 gpuWaiting=    0 bricks= 1363MB | L0:14c/+1.0 L1:7c/+1.0 L2:3c/+1.0 L3:2c/+1.0 L4:1c/+1.0 L5:0c/+1.4
+[  17.264] info  t=13.0s jobs=  331 gpuWaiting=    0 bricks= 1396MB | L0:15c/+1.0 L1:8c/+1.0 L2:4c/+1.0 L3:2c/+1.0 L4:1c/+1.0 L5:0c/+1.3
+[  18.264] info  t=14.0s jobs=    0 gpuWaiting=    0 bricks= 1403MB | L0:16c/+1.0 L1:8c/+1.0 L2:4c/+1.0 L3:2c/+1.0 L4:1c/+1.0 L5:0c/+1.2
+[  19.265] info  t=15.0s jobs=    0 gpuWaiting=    0 bricks= 1409MB | L0:17c/+1.0 L1:9c/+1.0 L2:4c/+1.0 L3:2c/+1.0 L4:1c/+1.0 L5:0c/+1.2
+[  20.260] info  t=16.0s jobs=    0 gpuWaiting=    0 bricks= 1409MB | L0:19c/+1.0 L1:9c/+1.0 L2:5c/+1.0 L3:2c/+1.0 L4:1c/+1.0 L5:0c/+1.1
+[  21.260] info  t=17.0s jobs=    0 gpuWaiting=    0 bricks= 1407MB | L0:20c/+1.0 L1:10c/+1.0 L2:5c/+1.0 L3:2c/+1.0 L4:1c/+1.0 L5:0c/+1.0
+[  22.261] info  t=18.0s jobs=    0 gpuWaiting=    0 bricks= 1414MB | L0:21c/+1.0 L1:10c/+1.0 L2:5c/+1.0 L3:3c/+1.0 L4:1c/+1.0 L5:1c/+1.0
+[  23.261] info  t=19.0s jobs=  107 gpuWaiting=    0 bricks= 1448MB | L0:22c/+1.0 L1:11c/+1.0 L2:6c/+1.0 L3:3c/+1.0 L4:1c/+1.0 L5:1c/+1.0
+[  24.262] info  Frames 1200, max chunks waiting for GPU memory 0, upload failures 0, peak 1456 MB
+[  24.262] info    level 0: 23 commits, region outside box 0% (margin +1.0), chunks shown coarser: avg 0.0 / max 0 in region, avg 0.0 / max 0 in inner half
+[  24.262] info    level 1: 12 commits, region outside box 0% (margin +1.0), chunks shown coarser: avg 0.0 / max 0 in region, avg 0.0 / max 0 in inner half
+[  24.262] info    level 2: 6 commits, region outside box 0% (margin +1.0), chunks shown coarser: avg 0.0 / max 0 in region, avg 0.0 / max 0 in inner half
+[  24.262] info    level 3: 3 commits, region outside box 0% (margin +1.0), chunks shown coarser: avg 0.0 / max 0 in region, avg 0.0 / max 0 in inner half
+[  24.262] info    level 4: 1 commits, region outside box 0% (margin +1.0), chunks shown coarser: avg 0.0 / max 0 in region, avg 0.0 / max 0 in inner half
+[  24.262] info    level 5: 1 commits, region outside box 0% (margin +1.0), chunks shown coarser: avg 0.0 / max 0 in region, avg 0.0 / max 0 in inner half
