@@ -1,0 +1,12 @@
+{
+  "//": "Kamerapfade: Liste von Schluesselpunkten (pos in m, look in Grad). Konsole: path key/play/shots",
+  "paths": {
+    "rundflug": [
+      {"pos":[450.0,70.0,820.0],"look":[73.0,-13.0]},
+      {"pos":[609.0,55.0,770.0],"look":[52.0,-6.0]},
+      {"pos":[760.0,60.0,650.0],"look":[-25.0,-2.0]},
+      {"pos":[700.0,80.0,520.0],"look":[-104.0,-3.0]},
+      {"pos":[540.0,95.0,560.0],"look":[152.0,-35.0]}
+    ]
+  }
+}

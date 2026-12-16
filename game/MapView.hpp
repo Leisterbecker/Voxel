@@ -4,6 +4,7 @@
 // Map tiles (128 px, see world/WorldMap) are rendered by worker jobs and cached in one GPU atlas texture
 // that ImGui draws from. Tiles are addressed by (layer params, zoom, tile x, tile z); zoom z means 2^z
 // level-0 voxels per tile pixel. Missing tiles are drawn from a cached coarser tile until they arrive.
+#include "DevData.hpp"
 #include "core/JobSystem.hpp"
 #include "render/Renderer.hpp"
 #include "render/VulkanContext.hpp"
@@ -35,10 +36,12 @@ public:
         dvec3 player;                                // level-0 voxels (feet)
         vec3 forward;                                // camera forward
         const std::vector<PointOfInterest>* pois = nullptr;
+        const std::vector<Bookmark>* bookmarks = nullptr;
     };
     struct Action {
         dvec3 target; // level-0 voxels
         double lift;  // meters above target (2 m on the surface, 0 for cave spots)
+        std::optional<Bookmark> bookmark; // set: go to this bookmark (camera and hour)
     };
 
     // Call once per frame inside the ImGui frame. Returns a teleport request from the full-screen map.
@@ -104,7 +107,7 @@ private:
     // Draws the map into a screen rectangle; center in level-0 voxels, scale in voxels per screen pixel.
     void drawTiles(ImDrawList* dl, ImVec2 p0, ImVec2 p1, dvec2 center, double vpp);
     void drawOverlays(ImDrawList* dl, ImVec2 p0, ImVec2 p1, dvec2 center, double vpp, const Frame& frame, bool labels);
-    void drawPanel(const Frame& frame);
+    std::optional<Action> drawPanel(const Frame& frame);
     std::optional<Action> drawFullscreen(const Frame& frame);
     void drawMinimap(const Frame& frame);
     void refreshPois(dvec2 center, double radiusVox);

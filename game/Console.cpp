@@ -151,12 +151,50 @@ Console::Args Console::tokenize(const std::string& command) {
     return out;
 }
 
-void Console::execute(const std::string& line, bool echo) {
+void Console::execute(const std::string& line) {
     for (const std::string& cmd : splitCommands(line)) {
-        const Args args = tokenize(cmd);
-        if (args.empty()) continue;
-        if (echo) log::info("> {}", cmd.substr(cmd.find_first_not_of(' ')));
-        runOne(args);
+        if (tokenize(cmd).empty()) continue;
+        if (running_) inserted_.push_back(cmd);
+        else queue_.push_back(cmd);
+    }
+    if (!running_) pump();
+}
+
+void Console::waitFor(std::function<bool()> done, std::string what, double timeoutSeconds) {
+    waitUntil_ = std::move(done);
+    waitWhat_ = std::move(what);
+    waitStart_ = std::chrono::steady_clock::now();
+    waitTimeout_ = timeoutSeconds;
+}
+
+void Console::update() {
+    ++frame_;
+    pump();
+}
+
+void Console::pump() {
+    while (true) {
+        if (waitUntil_) {
+            const double waited = std::chrono::duration<double>(std::chrono::steady_clock::now() - waitStart_).count();
+            if (waitUntil_()) {
+                if (waited > 0.5) log::info("{}: fertig nach {:.1f} s", waitWhat_, waited);
+            } else if (waited > waitTimeout_) {
+                log::error("{}: Zeitlimit {:.0f} s ueberschritten, Skript laeuft weiter", waitWhat_, waitTimeout_);
+                ++timeouts_;
+            } else {
+                return;
+            }
+            waitUntil_ = {};
+        }
+        if (queue_.empty()) return;
+        const std::string cmd = queue_.front();
+        queue_.pop_front();
+        log::info("> {}", cmd.substr(cmd.find_first_not_of(" \t")));
+        running_ = true;
+        runOne(tokenize(cmd));
+        running_ = false;
+        queue_.insert(queue_.begin(), inserted_.begin(), inserted_.end());
+        inserted_.clear();
     }
 }
 
@@ -247,6 +285,21 @@ void Console::addBuiltins() {
         std::string s;
         for (size_t i = 1; i < a.size(); ++i) s += (i > 1 ? " " : "") + a[i];
         log::info("{}", s);
+    });
+    addCommand("wait", "wait <sekunden>", "Skript: warten", [this](const Args& a) {
+        if (a.size() < 2) throw std::runtime_error("wait <sekunden>");
+        const auto until = std::chrono::steady_clock::now() + std::chrono::duration<double>(std::stod(a[1]));
+        waitFor([until] { return std::chrono::steady_clock::now() >= until; }, "wait", std::stod(a[1]) + 1.0);
+    });
+    addCommand("waitframes", "waitframes <n>", "Skript: n Frames warten", [this](const Args& a) {
+        if (a.size() < 2) throw std::runtime_error("waitframes <n>");
+        const u64 until = frame_ + std::stoull(a[1]);
+        waitFor([this, until] { return frame_ >= until; }, "waitframes");
+    });
+    addCommand("stop", "stop", "Skript abbrechen (Warteschlange leeren)", [this](const Args&) {
+        queue_.clear();
+        inserted_.clear();
+        waitUntil_ = {};
     });
     addCommand("exec", "exec <datei>", "Befehle aus einer Datei ausfuehren (eine Zeile je Befehl, # Kommentar)",
                [this](const Args& a) {

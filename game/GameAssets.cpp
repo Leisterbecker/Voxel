@@ -51,6 +51,7 @@ Game::LoadedAssets Game::loadAssets() const {
             throw std::runtime_error(options_.settingsOverride.string() + ": " + e.what());
         }
     }
+    if (!sceneSettings_.is_null() && !sceneSettings_.empty()) a.json.settings.merge_patch(sceneSettings_);
     a.json.materials = read("materials.json");
     a.json.structures = read("structures.json");
     a.json.worldgen = read("worldgen.json");

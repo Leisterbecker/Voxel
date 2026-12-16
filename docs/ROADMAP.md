@@ -21,11 +21,14 @@
 - [x] `--map` mit denselben Ebenen, `--map-verify`; Screenshots mit UI (`--ui`, `--show-map`)
 - [x] Debug-Konsole (`tp`, `time`, `seed`, `give`, `set`/`get`/`cvars`, `--exec`) mit Tab-Ergänzung und Verlauf
 - [x] Hot-Reload der JSON-Assets und `.vox`-Modelle (Dateiwächter), Laufzeit-Patches per `set <datei>.<pfad>`
-- [ ] Konsole: Befehle mit Wartezeit für Skripte (`wait`, „warten bis geladen“), Patches in Dateien schreiben
+- [x] Konsole: Skripte mit Wartebefehlen (`wait`, `waitframes`, `waitload`), `--script`
+- [ ] Konsole: Laufzeit-Patches in die Asset-Dateien schreiben
 - [ ] Inspektor: Voxel unter dem Fadenkreuz, Chunk-/Brick-Grenzen, Strukturbrowser
 - [ ] Profiling: Frame-/CPU-/GPU-Zeiten als Graph, Job-Queue, Generierungszeiten, Speicher (ggf. Tracy)
-- [ ] Testszenen/Kamerapfade (JSON) für Screenshot-Serien, Vorher-Nachher-Vergleiche, Benchmarks per Kommandozeile
-- [ ] Bookmarks für Orte (auch auf der Karte), Debug-Einstellungen speichern (Fenster, Kartenebene, Minimap)
+- [x] Szenen (JSON) für Screenshot-Serien (`--scene`), Kamerapfade, Benchmarks mit JSON-Ergebnis
+- [x] Vorher-Nachher-Vergleich von Bildern, Ordnern und Benchmarks (`--compare`)
+- [x] Bookmarks (`scenes/bookmarks.json`, Konsole `bm`, auf der Karte)
+- [ ] Debug-Einstellungen speichern (Fenster, Kartenebene, Minimap, Konsolenverlauf)
 
 ## Nächste Schritte (Vorschlag, Reihenfolge offen)
 

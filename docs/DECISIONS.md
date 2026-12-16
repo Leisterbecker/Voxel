@@ -317,3 +317,22 @@ Die Konsole setzt registrierte Variablen live (`set renderer.fov 90`) und alles 
 auf eine Asset-Datei (`set worldgen.caves.cheeseThreshold 0.45` = JSON-Pointer `/caves/cheeseThreshold`
 in `worldgen.json`), angewendet nach dem Laden der Dateien und bei jedem Reload erneut. Patches werden bewusst
 nicht gespeichert; `patches` gibt sie als JSON aus, damit man sie in die Datei übernehmen kann.
+
+## D14 – Szenen als Konsolenskripte, gemeinsame Orte im Repo
+Reproduzierbare Läufe bauen auf der Konsole auf: Befehle laufen aus einer Warteschlange und können warten
+(`wait`, `waitload`, `screenshot`, `path play`). Eine Szenendatei (`--scene`) wird nur in ein solches Skript
+übersetzt (Kamera setzen, Standardwerte zurücksetzen, Befehle, `waitload`, Screenshot) – es gibt also genau
+einen Ablaufmechanismus, und alles, was eine Szene kann, geht auch interaktiv oder per `--exec`/`--script`.
+„Geladen“ heißt: alle LOD-Ebenen auf dem Zielbereich der aktuellen Kamera, keine offenen Jobs und Uploads,
+keine fehlenden Kartenkacheln, mehrere Frames in Folge. Bookmarks und Kamerapfade liegen als JSON in
+`scenes/` im Repo, damit Entwickler und Claude dieselben Stellen prüfen. Kamerapfade sind Catmull-Rom-Splines
+mit konstanter Geschwindigkeit; Benchmarks starten erst, wenn der Startpunkt geladen ist, und speichern
+Kontext (Gerät, Auflösung, Einstellungen, Patches) mit, damit Vergleiche nachvollziehbar bleiben.
+
+## D15 – Reproduzierbare Bilder: feste Animationszeit, Uploads nach Verdrängung wiederholen
+Damit Vergleiche nur echte Änderungen zeigen, müssen zwei Läufe bitgleiche Bilder liefern. Zwei Quellen von
+Zufall wurden entfernt: (1) Die Shader-Zeit (Wolken) ist in Skripten, Szenen und `--screenshot` fest
+(`render.animTime`). (2) Bei einem Kamerasprung hält jede LOD-Ebene alten und neuen Bereich gleichzeitig;
+war der Brick-Speicher dabei voll, blieben Chunks ohne GPU-Speicher und fehlten dauerhaft – welche, hing von der
+Ladereihenfolge ab. `World::commit` verdrängt jetzt zuerst den alten Bereich und wiederholt danach
+gescheiterte Uploads auf allen Ebenen (`retryUploads`); `stats`/`waitload` kennen fehlende GPU-Chunks.

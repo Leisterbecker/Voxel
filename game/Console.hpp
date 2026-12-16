@@ -3,8 +3,14 @@
 //
 // Lines may hold several commands separated by ';'. Arguments are split at whitespace, "quotes" group.
 // Command output goes through the log, so it also appears on stdout (automated runs, --exec).
+//
+// Commands run from a queue, so scripts can wait: a command may call waitFor(condition), and the
+// following commands run once the condition holds (checked every frame in update()). Commands queued
+// while a command runs (e.g. by `exec`) run next, before the rest of the queue.
 #include "core/Log.hpp"
+#include "core/Types.hpp"
 
+#include <chrono>
 #include <deque>
 #include <functional>
 #include <map>
@@ -13,6 +19,8 @@
 #include <vector>
 
 namespace game {
+
+using vox::u64;
 
 class Console {
 public:
@@ -43,7 +51,15 @@ public:
     // Called by `set` for names that are not cvars (e.g. settings/worldgen patches). Returns false if unknown.
     std::function<bool(const std::string& name, const std::string& value)> fallbackSet;
 
-    void execute(const std::string& line, bool echo = true);
+    // Queues the commands of `line` and runs them until one waits.
+    void execute(const std::string& line);
+    // Runs queued commands whose wait condition is met. Call once per frame.
+    void update();
+    // Blocks the queue until `done` returns true (or the timeout passes, which is logged as an error).
+    void waitFor(std::function<bool()> done, std::string what, double timeoutSeconds = 600.0);
+    bool busy() const { return !queue_.empty() || static_cast<bool>(waitUntil_); }
+    u64 frame() const { return frame_; }
+    int timeouts() const { return timeouts_; } // waits that hit their time limit
     const Var* findVar(const std::string& name) const;
 
     bool isOpen() const { return open_; }
@@ -64,6 +80,7 @@ private:
         std::string text;
     };
     void runOne(const Args& args);
+    void pump();
     void complete(std::string& input, int& cursor);
     void addBuiltins();
 
@@ -81,6 +98,16 @@ private:
     std::vector<std::string> history_;
     int historyPos_ = -1;
     std::vector<std::string> lastCandidates_;
+
+    std::deque<std::string> queue_;
+    std::vector<std::string> inserted_; // queued by the running command
+    bool running_ = false;
+    std::function<bool()> waitUntil_;
+    std::string waitWhat_;
+    std::chrono::steady_clock::time_point waitStart_{};
+    double waitTimeout_ = 0;
+    u64 frame_ = 0;
+    int timeouts_ = 0;
 };
 
 } // namespace game

@@ -124,6 +124,8 @@ public:
     // Eye adaptation state from the GPU (one frame or so behind).
     float exposure() const;
     float averageLuminance() const;
+    double gpuLastFrameMs() const { return gpuLastMs_; } // all passes of the last measured frame (benchmarks)
+    const char* deviceName() const { return vk_->properties.deviceName; }
 
 private:
     void createSwapchain();
@@ -207,6 +209,7 @@ private:
     u32 frameCounter_ = 0;
     double gpuMs_ = 0.0;
     std::array<double, PASS_COUNT> passMs_{};
+    double gpuLastMs_ = 0.0;
     float timestampPeriod_ = 1.0f;
 };
 
