@@ -66,6 +66,7 @@ int writeWorldMap(const LaunchOptions& options) {
     std::vector<int> biome((size + 1) * (size + 1));
     std::vector<u8> village((size + 1) * (size + 1));
     std::vector<u8> ground((size + 1) * (size + 1));
+    std::vector<float> water((size + 1) * (size + 1));
     const int bands = 16;
     std::vector<std::future<void>> tasks;
     for (int band = 0; band < bands; ++band)
@@ -80,6 +81,7 @@ int writeWorldMap(const LaunchOptions& options) {
                     biome[i] = s.biome;
                     village[i] = s.inVillage;
                     ground[i] = s.ground;
+                    water[i] = s.water;
                 }
         }));
     for (auto& t : tasks) t.get();
@@ -102,8 +104,8 @@ int writeWorldMap(const LaunchOptions& options) {
             else if (ground[i] & 16) c = glm::mix(c, vec3(0.62f, 0.52f, 0.38f), 0.6f);
             else if (ground[i] & 4) c = glm::mix(c, vec3(0.55f, 0.42f, 0.28f), 0.7f);
             c *= 0.45f + 0.75f * std::max(0.0f, glm::dot(n, light));
-            if (h < sea) {
-                const float depth = static_cast<float>((sea - h) * voxelSize);
+            if (h < water[i]) {
+                const float depth = static_cast<float>((water[i] - h) * voxelSize);
                 c = glm::mix(vec3(0.25f, 0.55f, 0.75f), vec3(0.05f, 0.18f, 0.40f), std::min(1.0f, depth / 12.0f));
             }
             // Contour lines every 20 m.
@@ -131,6 +133,11 @@ int writeWorldMap(const LaunchOptions& options) {
         log::info("{:14} {:24} x={:8.1f} y={:6.1f} z={:8.1f}", poi.kind, poi.name, px, poi.position.y * voxelSize, pz);
         if (poi.kind == "village") mark(px, pz, 5, 255, 40, 40);
         else mark(px, pz, 3, 255, 230, 0);
+    }
+    if (options.position) {
+        const auto s = gen.surfaceAt(centerM.x / voxelSize, centerM.y / voxelSize);
+        log::info("At x={:.1f} z={:.1f}: ground {:.2f} m, water {:.2f} m, river {:.2f}, biome {}", centerM.x, centerM.y,
+                  s.height * voxelSize, s.water * voxelSize, s.river, gen.biomeName(s.biome));
     }
     const dvec3 spawn = gen.findSpawn();
     mark(spawn.x * voxelSize, spawn.z * voxelSize, 2, 255, 0, 255);

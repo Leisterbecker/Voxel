@@ -1,0 +1,396 @@
+#include "world/Hydrology.hpp"
+
+#include "core/Hash.hpp"
+#include "core/Log.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <nlohmann/json.hpp>
+#include <queue>
+
+namespace vox {
+
+namespace {
+
+constexpr float NONE = -1e30f;
+constexpr int DX[8] = {1, -1, 0, 0, 1, 1, -1, -1};
+constexpr int DZ[8] = {0, 0, 1, -1, 1, -1, 1, -1};
+
+u64 tileKey(i64 tx, i64 tz) { return (static_cast<u64>(tx) << 32) ^ (static_cast<u64>(tz) & 0xFFFFFFFFull); }
+
+float smooth01(float e0, float e1, float x) {
+    const float t = std::clamp((x - e0) / (e1 - e0), 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+// Priority-flood: fills depressions, returns receivers (drainage tree), pop order (outlets first) and filled heights.
+// Outlets are the grid border and every cell below sea level.
+void priorityFlood(const std::vector<float>& h, int n, float sea, std::vector<float>& filled, std::vector<int>& recv,
+                   std::vector<int>& order) {
+    const size_t N = static_cast<size_t>(n) * n;
+    filled.assign(N, 0.0f);
+    recv.assign(N, -1);
+    order.clear();
+    order.reserve(N);
+    std::vector<u8> done(N, 0);
+    using Item = std::pair<float, int>;
+    std::priority_queue<Item, std::vector<Item>, std::greater<Item>> pq;
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i) {
+            const int k = i + j * n;
+            if (i == 0 || j == 0 || i == n - 1 || j == n - 1 || h[k] < sea) {
+                filled[k] = h[k];
+                done[k] = 1;
+                pq.push({h[k], k});
+            }
+        }
+    constexpr float EPS = 1e-3f;
+    while (!pq.empty()) {
+        const auto [hc, k] = pq.top();
+        pq.pop();
+        order.push_back(k);
+        const int i = k % n, j = k / n;
+        for (int d = 0; d < 8; ++d) {
+            const int ni = i + DX[d], nj = j + DZ[d];
+            if (ni < 0 || nj < 0 || ni >= n || nj >= n) continue;
+            const int nk = ni + nj * n;
+            if (done[nk]) continue;
+            done[nk] = 1;
+            filled[nk] = std::max(h[nk], hc + EPS);
+            recv[nk] = k;
+            pq.push({filled[nk], nk});
+        }
+    }
+}
+
+struct Node {
+    vec2 p;
+    float water, area;
+};
+
+// Chaikin corner cutting, endpoints kept.
+std::vector<Node> chaikin(const std::vector<Node>& in) {
+    if (in.size() < 3) return in;
+    std::vector<Node> out;
+    out.reserve(in.size() * 2);
+    out.push_back(in.front());
+    auto mix = [](const Node& a, const Node& b, float t) {
+        return Node{glm::mix(a.p, b.p, t), glm::mix(a.water, b.water, t), glm::mix(a.area, b.area, t)};
+    };
+    for (size_t i = 0; i + 1 < in.size(); ++i) {
+        out.push_back(mix(in[i], in[i + 1], 0.25f));
+        out.push_back(mix(in[i], in[i + 1], 0.75f));
+    }
+    out.push_back(in.back());
+    return out;
+}
+
+} // namespace
+
+Hydrology::Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelVox, BaseFn base)
+    : voxelSize_(voxelSize), sea_(seaLevelVox), base_(std::move(base)) {
+    enabled_ = cfg.value("enabled", false);
+    const float toVox = 1.0f / voxelSize;
+    cellVox_ = std::max(1, static_cast<int>(std::lround(cfg.value("cellSize", 8.0f) * toVox)));
+    coreCells_ = static_cast<int>(cfg.value("tileSize", 2048.0f) * toVox / cellVox_);
+    marginCells_ = static_cast<int>(cfg.value("margin", 768.0f) * toVox / cellVox_);
+    erosionIters_ = cfg.value("erosionIterations", 8);
+    erosionK_ = cfg.value("erosionK", 0.12f);
+    erosionM_ = cfg.value("erosionM", 0.5f);
+    rainMountain_ = cfg.value("rainMountain", 2.0f);
+    rainHeight_ = cfg.value("rainHeight", 80.0f) * toVox;
+    // Catchment thresholds in km^2 -> cells (rain-weighted).
+    const float cellKm2 = (cellVox_ * voxelSize) * (cellVox_ * voxelSize) / 1e6f;
+    streamArea_ = cfg.value("streamArea", 0.15f) / cellKm2;
+    riverArea_ = cfg.value("riverArea", 6.0f) / cellKm2;
+    minWidth_ = cfg.value("minWidth", 1.0f) * toVox;
+    maxWidth_ = cfg.value("maxWidth", 16.0f) * toVox;
+    minDepth_ = cfg.value("minDepth", 0.3f) * toVox;
+    maxDepth_ = cfg.value("maxDepth", 2.5f) * toVox;
+    bankWidth_ = cfg.value("bankWidth", 4.0f) * toVox;
+    bankHeight_ = cfg.value("bankHeight", 0.4f) * toVox;
+    lakeMinDepth_ = cfg.value("lakeMinDepth", 0.3f) * toVox;
+    lakeDepth_ = cfg.value("lakeDepth", 4.0f) * toVox;
+    lakeArea_ = cfg.value("lakeArea", 0.01f) * 1e6f / ((cellVox_ * voxelSize) * (cellVox_ * voxelSize)); // km^2 -> cells
+    pondDepth_ = cfg.value("pondDepth", 1.2f) * toVox;
+    pondChance_ = cfg.value("pondChance", 0.25f);
+    meander_ = cfg.value("meander", 0.35f);
+}
+
+Hydrology::~Hydrology() = default;
+
+Hydrology::Stats Hydrology::stats() const {
+    std::lock_guard lock(mutex_);
+    return stats_;
+}
+
+std::shared_ptr<const Hydrology::Tile> Hydrology::tile(i64 tx, i64 tz) const {
+    const u64 key = tileKey(tx, tz);
+    std::promise<std::shared_ptr<const Tile>> promise;
+    std::shared_future<std::shared_ptr<const Tile>> fut;
+    bool build = false;
+    {
+        std::lock_guard lock(mutex_);
+        auto it = tiles_.find(key);
+        if (it != tiles_.end()) {
+            fut = it->second;
+        } else {
+            fut = promise.get_future().share();
+            tiles_.emplace(key, fut);
+            lru_.push_back(key);
+            build = true;
+            while (lru_.size() > 24) { // keep memory bounded (~4 MB per tile)
+                tiles_.erase(lru_.front());
+                lru_.pop_front();
+            }
+        }
+    }
+    if (build) {
+        const auto t0 = std::chrono::steady_clock::now();
+        promise.set_value(buildTile(tx, tz));
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        std::lock_guard lock(mutex_);
+        stats_.tiles++;
+        stats_.buildMs += ms;
+        log::info("Hydrology tile ({}, {}) built in {:.0f} ms", tx, tz, ms);
+    }
+    return fut.get();
+}
+
+std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
+    auto t = std::make_shared<Tile>();
+    const i64 tileVox = static_cast<i64>(coreCells_) * cellVox_;
+    const int n = coreCells_ + 2 * marginCells_ + 1;
+    t->n = n;
+    t->x0 = tx * tileVox - static_cast<i64>(marginCells_) * cellVox_;
+    t->z0 = tz * tileVox - static_cast<i64>(marginCells_) * cellVox_;
+    const size_t N = static_cast<size_t>(n) * n;
+
+    std::vector<float> h0(N);
+    base_(h0.data(), t->x0, t->z0, n, cellVox_);
+    std::vector<float> h = h0;
+
+    std::vector<float> filled, area(N);
+    std::vector<int> recv, order;
+    auto rain = [&](float hh) { return 1.0f + rainMountain_ * std::clamp((hh - sea_) / rainHeight_, 0.0f, 1.0f); };
+    auto accumulate = [&] {
+        for (size_t k = 0; k < N; ++k) area[k] = rain(h[k]);
+        for (auto it = order.rbegin(); it != order.rend(); ++it)
+            if (recv[*it] >= 0) area[recv[*it]] += area[*it];
+    };
+
+    // Stream-power erosion: h_i <- (h_i + F h_r) / (1 + F), F = K A^m / dist, processed from the outlets upwards.
+    for (int it = 0; it < erosionIters_; ++it) {
+        priorityFlood(h, n, sea_, filled, recv, order);
+        accumulate();
+        for (int k : order) {
+            const int r = recv[k];
+            if (r < 0 || h[k] < sea_ || filled[k] > h[k] + lakeMinDepth_) continue;
+            const int di = std::abs(k % n - r % n) + std::abs(k / n - r / n);
+            const float dist = cellVox_ * (di == 2 ? 1.4142f : 1.0f);
+            const float F = erosionK_ * std::pow(area[k], erosionM_) * cellVox_ / dist / 8.0f;
+            const float hn = (h[k] + F * h[r]) / (1.0f + F);
+            h[k] = std::max(hn, std::max(h[r], sea_ - 1.0f)); // never cut below the receiver (no new pits)
+        }
+    }
+    // Basins: connected regions where the flood fill stands above the terrain. Large deep ones stay lakes, some
+    // small deep ones stay ponds, the rest silts up (terrain raised to just below the spill level) -> wetlands.
+    priorityFlood(h, n, sea_, filled, recv, order);
+    t->wet.assign(N, 0);
+    std::vector<u8> keepWater(N, 0);
+    {
+        std::vector<int> comp(N, -1), stack;
+        for (size_t s0 = 0; s0 < N; ++s0) {
+            if (comp[s0] >= 0 || h[s0] < sea_ || filled[s0] - h[s0] <= lakeMinDepth_) continue;
+            const int id = static_cast<int>(s0);
+            std::vector<int> cells;
+            float maxDepth = 0.0f;
+            stack.push_back(id);
+            comp[s0] = id;
+            while (!stack.empty()) {
+                const int k = stack.back();
+                stack.pop_back();
+                cells.push_back(k);
+                maxDepth = std::max(maxDepth, filled[k] - h[k]);
+                const int i = k % n, j = k / n;
+                for (int d = 0; d < 8; ++d) {
+                    const int ni = i + DX[d], nj = j + DZ[d];
+                    if (ni < 0 || nj < 0 || ni >= n || nj >= n) continue;
+                    const int nk = ni + nj * n;
+                    if (comp[nk] >= 0 || h[nk] < sea_ || filled[nk] - h[nk] <= lakeMinDepth_) continue;
+                    comp[nk] = id;
+                    stack.push_back(nk);
+                }
+            }
+            const u64 hh = hash2(static_cast<i64>(id % n) + t->x0 / cellVox_, static_cast<i64>(id / n) + t->z0 / cellVox_, 0xB0D1);
+            const bool lake = maxDepth >= lakeDepth_ && cells.size() >= lakeArea_;
+            const bool pond = !lake && maxDepth >= pondDepth_ && hashToFloat(hh) < pondChance_;
+            for (int k : cells) {
+                if (lake || pond) {
+                    keepWater[k] = 1;
+                } else {
+                    const float depth = filled[k] - h[k];
+                    t->wet[k] = static_cast<u8>(std::clamp(depth / (pondDepth_ * 2.0f), 0.3f, 1.0f) * 255.0f);
+                    h[k] = filled[k] - 0.05f * depth; // silted up, a hair below the spill level
+                }
+            }
+        }
+    }
+    priorityFlood(h, n, sea_, filled, recv, order);
+    accumulate();
+
+    t->delta.resize(N);
+    t->lake.assign(N, NONE);
+    for (size_t k = 0; k < N; ++k) {
+        t->delta[k] = h[k] - h0[k];
+        if (keepWater[k] && h[k] >= sea_ && filled[k] - h[k] > lakeMinDepth_) t->lake[k] = filled[k];
+    }
+    // Lakes need some area: drop single-cell puddles (their noise detail would make them look random).
+    for (size_t k = 0; k < N; ++k) {
+        if (t->lake[k] == NONE) continue;
+        const int i = static_cast<int>(k) % n, j = static_cast<int>(k) / n;
+        int nb = 0;
+        for (int d = 0; d < 8; ++d) {
+            const int ni = i + DX[d], nj = j + DZ[d];
+            if (ni >= 0 && nj >= 0 && ni < n && nj < n && t->lake[ni + nj * n] != NONE) ++nb;
+        }
+        if (nb < 2) t->lake[k] = NONE;
+    }
+
+    // Rivers: chains of cells above the stream threshold, from each head downstream to the sea, a lake or a junction.
+    std::vector<u8> isRiver(N, 0), visited(N, 0);
+    std::vector<int> donors(N, 0);
+    for (size_t k = 0; k < N; ++k)
+        if (area[k] >= streamArea_ && h[k] >= sea_) isRiver[k] = 1;
+    for (size_t k = 0; k < N; ++k)
+        if (isRiver[k] && recv[k] >= 0) donors[recv[k]]++;
+    auto cellPos = [&](int k) {
+        return vec2(static_cast<float>(t->x0 + static_cast<i64>(k % n) * cellVox_),
+                    static_cast<float>(t->z0 + static_cast<i64>(k / n) * cellVox_));
+    };
+    auto halfWidth = [&](float a) {
+        const float s = std::sqrt(std::clamp((a - streamArea_) / (riverArea_ - streamArea_), 0.0f, 1.0f));
+        return 0.5f * glm::mix(minWidth_, maxWidth_, s);
+    };
+    auto depthOf = [&](float a) {
+        const float s = std::sqrt(std::clamp((a - streamArea_) / (riverArea_ - streamArea_), 0.0f, 1.0f));
+        return glm::mix(minDepth_, maxDepth_, s);
+    };
+    const int bpc = t->bucketCells;
+    t->bucketsPerSide = (n + bpc - 1) / bpc;
+    t->buckets.assign(static_cast<size_t>(t->bucketsPerSide) * t->bucketsPerSide, {});
+    const u64 seed = hashCombine(static_cast<u64>(tx) * 31 + static_cast<u64>(tz), 0x41D0);
+    for (size_t head = 0; head < N; ++head) {
+        if (!isRiver[head] || donors[head] != 0) continue;
+        std::vector<Node> chain;
+        int k = static_cast<int>(head);
+        while (k >= 0) {
+            const bool join = visited[k];
+            const bool sea = h[k] < sea_;
+            // Meander: offset interior nodes sideways by hashed amounts (cells), breaks the D8 zig-zag.
+            vec2 p = cellPos(k);
+            if (!join && !sea && !chain.empty()) {
+                const u64 hh = hash2(k % n, k / n, seed);
+                p += (vec2(hashToFloat(hh), hashToFloat(hashCombine(hh, 1))) - 0.5f) * (2.0f * meander_ * cellVox_);
+            }
+            chain.push_back({p, sea ? sea_ : filled[k], area[k]});
+            if (join || sea) break;
+            visited[k] = 1;
+            k = recv[k];
+        }
+        if (chain.size() < 2) continue;
+        // Junction: the joined river is wider; keep the tributary's own width up to the junction.
+        const auto smooth = chaikin(chaikin(chain));
+        for (size_t i = 0; i + 1 < smooth.size(); ++i) {
+            const Node& a = smooth[i];
+            const Node& b = smooth[i + 1];
+            // Inside a lake the lake provides the water; no channel.
+            auto lakeAt = [&](vec2 p) {
+                const int ci = std::clamp(static_cast<int>(std::lround((p.x - t->x0) / cellVox_)), 0, n - 1);
+                const int cj = std::clamp(static_cast<int>(std::lround((p.y - t->z0) / cellVox_)), 0, n - 1);
+                return t->lake[ci + cj * n] != NONE;
+            };
+            if (lakeAt(a.p) && lakeAt(b.p)) continue;
+            Segment s;
+            s.a = a.p, s.b = b.p;
+            s.wa = std::max(a.water, sea_), s.wb = std::max(b.water, sea_);
+            s.ra = halfWidth(a.area), s.rb = halfWidth(b.area);
+            s.da = depthOf(a.area), s.db = depthOf(b.area);
+            const float len = std::max(glm::length(b.p - a.p), 1.0f);
+            s.fall = (s.wa - s.wb) / len > 0.35f;
+            const int idx = static_cast<int>(t->segs.size());
+            t->segs.push_back(s);
+            // Insert into every bucket its influence box touches.
+            const float reach = std::max(s.ra, s.rb) * 2.5f + bankWidth_ + cellVox_;
+            const vec2 lo = glm::min(s.a, s.b) - reach, hi = glm::max(s.a, s.b) + reach;
+            const float bv = static_cast<float>(bpc * cellVox_);
+            const int bi0 = std::max(0, static_cast<int>(std::floor((lo.x - t->x0) / bv)));
+            const int bj0 = std::max(0, static_cast<int>(std::floor((lo.y - t->z0) / bv)));
+            const int bi1 = std::min(t->bucketsPerSide - 1, static_cast<int>(std::floor((hi.x - t->x0) / bv)));
+            const int bj1 = std::min(t->bucketsPerSide - 1, static_cast<int>(std::floor((hi.y - t->z0) / bv)));
+            for (int bj = bj0; bj <= bj1; ++bj)
+                for (int bi = bi0; bi <= bi1; ++bi) t->buckets[bi + bj * t->bucketsPerSide].push_back(idx);
+        }
+    }
+    return t;
+}
+
+Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
+    Sample out;
+    out.height = h;
+    if (!enabled_) return out;
+    const i64 tileVox = static_cast<i64>(coreCells_) * cellVox_;
+    const i64 tx = static_cast<i64>(std::floor(x / tileVox)), tz = static_cast<i64>(std::floor(z / tileVox));
+    const auto t = tile(tx, tz);
+    const int n = t->n;
+    const double gx = (x - t->x0) / cellVox_, gz = (z - t->z0) / cellVox_;
+    const int i = std::clamp(static_cast<int>(std::floor(gx)), 0, n - 2);
+    const int j = std::clamp(static_cast<int>(std::floor(gz)), 0, n - 2);
+    const float fx = static_cast<float>(gx - i), fz = static_cast<float>(gz - j);
+    const int k = i + j * n;
+    // Erosion: bilinear coarse difference on top of the fine noise terrain.
+    const float d = glm::mix(glm::mix(t->delta[k], t->delta[k + 1], fx), glm::mix(t->delta[k + n], t->delta[k + n + 1], fx), fz);
+    out.height = h + d;
+    // Lakes and ponds: surface of the nearest lake cell among the four corners.
+    const int ks[4] = {k, k + 1, k + n, k + n + 1};
+    for (int c : ks)
+        if (t->lake[c] != NONE) {
+            out.water = std::max(out.water, t->lake[c]);
+            out.lake = 1.0f;
+        }
+    out.wet = glm::mix(glm::mix(t->wet[k], t->wet[k + 1], fx), glm::mix(t->wet[k + n], t->wet[k + n + 1], fx), fz) / 255.0f;
+    // Rivers: nearest segment of this bucket.
+    const int bi = std::clamp(i / t->bucketCells, 0, t->bucketsPerSide - 1);
+    const int bj = std::clamp(j / t->bucketCells, 0, t->bucketsPerSide - 1);
+    const vec2 p(static_cast<float>(x), static_cast<float>(z));
+    for (int si : t->buckets[bi + bj * t->bucketsPerSide]) {
+        const Segment& s = t->segs[si];
+        const vec2 ab = s.b - s.a;
+        const float u = std::clamp(glm::dot(p - s.a, ab) / std::max(glm::dot(ab, ab), 1e-6f), 0.0f, 1.0f);
+        const float dist = glm::length(p - (s.a + ab * u));
+        const float r = glm::mix(s.ra, s.rb, u);
+        const float bank = bankWidth_ + r * 1.5f;
+        if (dist > r + bank) continue;
+        const float w = glm::mix(s.wa, s.wb, u);
+        const float depth = glm::mix(s.da, s.db, u);
+        float carved;
+        if (dist < r) {
+            const float q = dist / r;
+            carved = w - depth * (1.0f - q * q);
+        } else {
+            // Banks: slope from just above the water up to the natural terrain.
+            carved = glm::mix(w + bankHeight_, out.height, smooth01(0.0f, 1.0f, (dist - r) / bank));
+        }
+        if (carved < out.height) out.height = carved;
+        if (dist < r + bank * 0.35f) out.water = std::max(out.water, w);
+        const float infl = 1.0f - smooth01(r, r + bank, dist);
+        if (infl > out.river) {
+            out.river = infl;
+            out.width = r * 2.0f;
+        }
+    }
+    return out;
+}
+
+} // namespace vox

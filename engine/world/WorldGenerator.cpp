@@ -75,6 +75,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     riverValley_ = t.value("riverValley", 0.11f);
     riverDepth_ = t.value("riverDepth", 2.0f) * toVox;
     cliffSlope_ = t.value("cliffSlope", 1.5f);
+    oceanDepthScale_ = t.value("oceanDepthScale", 1.0f);
 
     const auto& c = wg.at("caves");
     caveMinDepth_ = c.value("minDepth", 3.0f) * toVox;
@@ -102,6 +103,22 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     nOldPath_ = noise("oldPaths");
     nMud_ = noise("mud");
     nGroundMask_ = noise("groundMask");
+    // Regional hydrology (D27): sampled on a coarse grid of the base terrain (no detail, no rivers).
+    hydro_ = std::make_unique<Hydrology>(
+        wg.value("hydrology", nlohmann::json::object()), voxelSize, seaLevel_,
+        [this](float* out, i64 x0, i64 z0, int n, int step) {
+            const size_t N = static_cast<size_t>(n) * n;
+            std::vector<float> f[6];
+            const NoiseField* src[6] = {&nCont_, &nHills_, &nMountMask_, &nMount_, &nTemp_, &nHumid_};
+            for (int i = 0; i < 6; ++i) {
+                f[i].resize(N);
+                src[i]->grid2D(f[i].data(), x0, z0, n, n, step);
+            }
+            for (size_t k = 0; k < N; ++k) {
+                float mm;
+                out[k] = baseHeight({f[0][k], f[1][k], f[2][k], f[3][k], 0.0f, f[4][k], f[5][k], 0.0f, 0.0f}, mm);
+            }
+        });
     if (wg.contains("ground")) {
         const auto& g = wg["ground"];
         trailWidth_ = g.value("trailWidth", 0.5f) * toVox;
@@ -295,13 +312,13 @@ WorldGenerator::Raw WorldGenerator::sampleRaw(double x, double z) const {
             nHumid_.point2D(x, z), nDetail_.point2D(x, z), nStrata_.point2D(x, z)};
 }
 
-WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double z, bool applySettlements) const {
+float WorldGenerator::baseHeight(const Raw& r, float& mm) const {
     const float temp = r.temp * 0.5f + 0.5f;
     const float humid = r.humid * 0.5f + 0.5f;
     const float landness = smoothstep(-0.6f, 0.3f, r.cont);
     float h = baseHeight_ + r.cont * continentalAmp_;
     h += r.hills * hillAmp_ * (0.35f + 0.65f * landness);
-    const float mm = smoothstep(mountainStart_, mountainEnd_, r.mmask);
+    mm = smoothstep(mountainStart_, mountainEnd_, r.mmask);
     const float ridge = std::clamp(r.mount * 0.5f + 0.5f, 0.0f, 1.0f);
     h += mm * std::pow(ridge, 1.6f) * mountainAmp_ * landness;
     h += r.detail * detailAmp_;
@@ -319,9 +336,34 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
             h = glm::mix(h, terr, w * b.terraceStrength);
         }
     }
+    // Deeper sea: the coast stays where it is, depth below sea level is scaled.
+    if (h < seaLevel_) h = seaLevel_ - (seaLevel_ - h) * oceanDepthScale_;
+    return h;
+}
 
-    // Rivers carve valleys down to just below sea level; they fade out in mountains.
+WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double z, bool applySettlements) const {
+    const float temp = r.temp * 0.5f + 0.5f;
+    const float humid = r.humid * 0.5f + 0.5f;
+    float mm;
+    float h = baseHeight(r, mm);
     float river = 0.0f;
+    float water = -1e30f;
+    if (hydro_->enabled()) {
+        const Hydrology::Sample hs = hydro_->sample(x, z, h);
+        h = hs.height;
+        river = hs.river;
+        water = hs.water;
+        Composed c;
+        c.rawHeight = h;
+        c.height = applySettlements ? settle(h, x, z, nullptr, nullptr) : h;
+        c.biome = selectBiome(c.height, temp, humid, r.detail * 0.03f);
+        c.river = river;
+        c.strata = r.strata;
+        c.water = water;
+        return c;
+    }
+
+    // Legacy noise rivers (hydrology disabled): carve valleys down to just below sea level, fade out in mountains.
     const float rv = std::abs(r.river);
     const float strength = (1.0f - mm) * smoothstep(-0.7f, -0.35f, r.cont);
     if (strength > 0.0f && rv < riverValley_) {
@@ -395,14 +437,14 @@ WorldGenerator::Village WorldGenerator::buildVillage(i64 cellX, i64 cellZ) const
     v.radius = villageRadius_ * rng.range(0.85f, 1.15f);
     const Composed c = compose(sampleRaw(v.center.x, v.center.y), v.center.x, v.center.y, false);
     if (std::find(villageBiomes_.begin(), villageBiomes_.end(), c.biome) == villageBiomes_.end()) return v;
-    if (c.rawHeight < seaLevel_ + 1.5f / voxelSize_ || c.river > 0.01f) return v;
+    if (c.rawHeight < std::max(seaLevel_, c.water) + 1.5f / voxelSize_ || c.river > 0.01f) return v;
     // Reject steep sites.
     float lo = c.rawHeight, hi = c.rawHeight;
     for (int i = 0; i < 8; ++i) {
         const double a = i * PI / 4;
         const dvec2 p = v.center + dvec2(std::cos(a), std::sin(a)) * static_cast<double>(v.radius);
         const Composed s = compose(sampleRaw(p.x, p.y), p.x, p.y, false);
-        if (s.river > 0.01f || s.rawHeight < seaLevel_ + 0.5f / voxelSize_) return v;
+        if (s.river > 0.01f || s.rawHeight < std::max(seaLevel_, s.water) + 0.5f / voxelSize_) return v;
         lo = std::min(lo, s.rawHeight);
         hi = std::max(hi, s.rawHeight);
     }
@@ -557,6 +599,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
     std::array<float, NP * NP> heights;
     std::array<int, NP * NP> biomes;
     std::array<float, NP * NP> rivers;
+    std::array<float, NP * NP> waters;
     std::array<float, NP * NP> strata;
     for (int j = 0; j < NP; ++j)
         for (int i = 0; i < NP; ++i) {
@@ -566,12 +609,14 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             heights[k] = c.rawHeight;
             biomes[k] = c.biome;
             rivers[k] = c.river;
+            waters[k] = std::max(c.water, seaLevel_);
             strata[k] = c.strata;
         }
 
     auto col = std::make_shared<Column>();
     col->minHeight = 1e30f;
     col->maxHeight = -1e30f;
+    col->maxWater = seaLevel_;
     // Settlements: only evaluate the expensive per-sample work if a village is nearby.
     std::vector<const Village*> near;
     villagesNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + N * step),
@@ -601,8 +646,10 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             const float dz = (heights[k + NP] - heights[k - NP]) * 0.5f;
             col->slope[o] = std::sqrt(dx * dx + dz * dz) / static_cast<float>(step);
             u8 flags = 0;
-            if (rivers[k] > 0.45f && h < seaLevel_ + 0.5f / voxelSize_) flags |= COL_RIVERBED;
-            if (!(flags & COL_RIVERBED) && h > seaLevel_ + 0.4f / voxelSize_ && rivers[k] < 0.2f) {
+            col->water[o] = waters[k];
+            col->maxWater = std::max(col->maxWater, waters[k]);
+            if (h < waters[k] + 0.3f / voxelSize_ && (rivers[k] > 0.3f || waters[k] > seaLevel_)) flags |= COL_RIVERBED;
+            if (!(flags & COL_RIVERBED) && h > waters[k] + 0.4f / voxelSize_ && rivers[k] < 0.2f) {
                 auto iso = [&](const std::array<float, NP * NP>& n) {
                     const float gx = (n[k + 1] - n[k - 1]) / (2.0f * step), gz = (n[k + NP] - n[k - NP]) / (2.0f * step);
                     return std::abs(n[k]) / std::max(std::sqrt(gx * gx + gz * gz), 1e-6f);
@@ -645,7 +692,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 const float roll = rng.uniform();
                 const Raw raw = sampleRaw(x, z);
                 const Composed c = compose(raw, x, z, false);
-                if (c.rawHeight < seaLevel_ + 0.3f / voxelSize_ || c.river > 0.3f) continue;
+                if (c.rawHeight < std::max(seaLevel_, c.water) + 0.3f / voxelSize_ || c.river > 0.3f) continue;
                 const SurfaceBiome& biome = surface_[c.biome];
                 float acc = 0.0f;
                 int chosen = -1;
@@ -661,7 +708,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 // Avoid steep slopes (per structure: fallen logs need almost flat ground).
                 const Structure& s = structures_.get(chosen);
                 if (onGroundFeature(x, z, c.biome)) continue;
-                if (s.nearWater && c.river < 0.04f && c.rawHeight > seaLevel_ + 2.5f / voxelSize_) continue;
+                if (s.nearWater && c.river < 0.04f && c.rawHeight > std::max(seaLevel_, c.water) + 2.5f / voxelSize_) continue;
                 const double probe = 1.2 / voxelSize_;
                 const float hx = compose(sampleRaw(x + probe, z), x + probe, z, false).rawHeight;
                 const float hz = compose(sampleRaw(x, z + probe), x, z + probe, false).rawHeight;
@@ -783,7 +830,7 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
         if (py1 >= yMin && py0 < yMax) placements.push_back(&p);
     }
 
-    const float top = std::max(col->maxHeight, seaLevel_) + static_cast<float>(8 * step);
+    const float top = std::max(col->maxHeight, col->maxWater) + static_cast<float>(8 * step);
     if (yMin >= top && placements.empty()) return {nullptr, AIR};
     const bool deep = yMax < col->minHeight - std::max(30.0f / voxelSize_, static_cast<float>(4 * step));
     const bool caves = level <= caveMaxLevel_ && yMin < col->maxHeight - caveMinDepth_;
@@ -833,14 +880,14 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
             else if (flags & COL_COBBLE) surfaceMat = biome.cobbleMat;
             else if (flags & COL_OLDPATH) surfaceMat = biome.oldPathMat;
             else if (flags & COL_TRAIL) surfaceMat = biome.trailMat;
-            if (h < seaLevel_ + 0.3f / voxelSize_ || (flags & COL_RIVERBED)) surfaceMat = subMat = biome.underwater;
+            if (h < col->water[ci] + 0.3f / voxelSize_ || (flags & COL_RIVERBED)) surfaceMat = subMat = biome.underwater;
             else if (col->slope[ci] > cliffSlope_) surfaceMat = subMat = biome.cliff;
             const float strataWarp = col->strata[ci] * biome.strataThickness * 1.5f;
             for (int y = 0; y < N; ++y) {
                 const float wy = yMin + (static_cast<float>(y) + 0.5f) * step;
                 MaterialId m;
                 if (wy >= h) {
-                    m = wy < seaLevel_ ? water_ : AIR;
+                    m = wy < col->water[ci] ? water_ : AIR;
                 } else {
                     const float depth = h - wy;
                     if (depth <= std::max(static_cast<float>(step), 1.0f)) m = surfaceMat;
@@ -970,7 +1017,7 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                 if ((gf & COL_TRAIL) && hashToFloat(hash2(origin.x + x * step, origin.z + z * step, 0x7121)) < 0.8f) continue;
                 if ((gf & COL_OLDPATH) && hashToFloat(hash2(origin.x + x * step, origin.z + z * step, 0x7122)) < 0.45f) continue;
                 const float h = col->height[ci];
-                if (h < seaLevel_ + 0.3f / voxelSize_ || col->slope[ci] > cliffSlope_) continue;
+                if (h < col->water[ci] + 0.3f / voxelSize_ || col->slope[ci] > cliffSlope_) continue;
                 // First air voxel above the surface, in this chunk's local coordinates.
                 const int firstAir = static_cast<int>(std::ceil((h - yMin) / step - 0.5f));
                 if (firstAir < 0 || firstAir >= N + 6) continue;
@@ -1142,6 +1189,8 @@ WorldGenerator::SurfaceInfo WorldGenerator::surfaceAt(double x, double z) const 
     info.height = settle(c.rawHeight, x, z, nullptr, &inVillage);
     info.biome = selectBiome(info.height, raw.temp * 0.5f + 0.5f, raw.humid * 0.5f + 0.5f, raw.detail * 0.03f);
     info.inVillage = inVillage;
+    info.water = std::max(seaLevel_, c.water);
+    info.river = c.river;
     info.ground = groundAt(surface_[info.biome], isoDistance(nTrail_, x, z), isoDistance(nOldPath_, x, z), nMud_.point2D(x, z),
                            nGroundMask_.point2D(x, z), x, z, 0.0f).flags;
     return info;
@@ -1188,7 +1237,7 @@ dvec3 WorldGenerator::findSpawn() const {
         }
     }
     const SurfaceInfo s = surfaceAt(0, 0);
-    return {0.0, std::max(s.height, seaLevel_) + 2.0, 0.0};
+    return {0.0, std::max(s.height, s.water) + 2.0, 0.0};
 }
 
 } // namespace vox

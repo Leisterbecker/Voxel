@@ -13,7 +13,18 @@
     "riverWidth": 0.022,
     "riverValley": 0.1,
     "riverDepth": 2.2,
-    "cliffSlope": 1.6
+    "cliffSlope": 1.6,
+    "oceanDepthScale": 3.0
+  },
+  "hydrology": {
+    "//": "Regional erosion, lakes and rivers (D27). Sizes in m, catchments in km^2 (rain-weighted).",
+    "enabled": true,
+    "cellSize": 8.0, "tileSize": 2048.0, "margin": 768.0,
+    "erosionIterations": 8, "erosionK": 0.12, "erosionM": 0.5,
+    "rainMountain": 2.0, "rainHeight": 80.0,
+    "streamArea": 0.15, "riverArea": 6.0,
+    "minWidth": 1.2, "maxWidth": 16.0, "minDepth": 0.3, "maxDepth": 2.5,
+    "bankWidth": 4.0, "bankHeight": 0.4, "lakeMinDepth": 0.3, "meander": 0.35
   },
   "ground": {
     "//": "Ground features (D26). trailWidth/oldPathWidth: half-width in m (biomes scale it), mudDepth: wallow depth in m.",
