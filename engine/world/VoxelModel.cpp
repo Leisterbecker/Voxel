@@ -94,7 +94,7 @@ void ModelBuilder::box(ivec3 a, ivec3 b, MaterialId m, bool onlyAir) {
 }
 
 void ModelBuilder::blob(vec3 c, vec3 r, MaterialId m, float noiseAmp, float noiseFreq, u64 seed,
-                        bool onlyAir, float holeChance, MaterialId alt, float altFreq) {
+                        bool onlyAir, float holeChance, MaterialId alt, float altFreq, float cutBelow) {
     const vec3 ext = r * (1.0f + noiseAmp);
     const ivec3 lo = glm::max(toVoxLo(c - ext), vmin_);
     const ivec3 hi = glm::min(toVoxLo(c + ext), vmax_ - 1);
@@ -103,6 +103,7 @@ void ModelBuilder::blob(vec3 c, vec3 r, MaterialId m, float noiseAmp, float nois
             for (int x = lo.x; x <= hi.x; ++x) {
                 const vec3 p = (vec3(x, y, z) + 0.5f) / scale_;
                 const vec3 d = (p - c) / r;
+                if (d.y < cutBelow) continue;
                 float dist = glm::length(d);
                 if (noiseAmp > 0.0f) dist -= noiseAmp * valueNoise3(p * noiseFreq, seed);
                 if (dist > 1.0f) continue;

@@ -141,3 +141,17 @@ werden feiner, Häuser bleiben im 10-cm-Raster. Damit lässt sich der Maßstab o
 Messung (Dorf, Standardgitter): 5 cm braucht 360 MB gebackene Strukturen (10 cm: 67 MB), Backen 7 s statt 1 s, und
 mit höchstens 6 Ebenen halbiert sich die Sichtweite. D12 (10 cm) bleibt bestehen – die *Lay of the Land*-Referenzen
 zeigen ebenfalls etwa 10-cm-Voxel; der Unterschied liegt an den Modellen (viele kleine, klar getrennte Büschel).
+
+## D23 – Kronen aus Laubballen, Gras aus Einzelhalmen (Referenz *Lay of the Land*)
+Die Referenzbilder zeigen ebenfalls ~10-cm-Voxel; der Unterschied lag in den Modellen. Kronen bestehen jetzt aus
+klar getrennten **Laubballen** (1,2–2 m, Eiche ~50, alte Eiche ~70) nahe der Kronenhülle, jeder ein Haufen aus 10–14
+kleinen Büscheln (0,4–0,65 m) mit abgeflachter, verschatteter Unterseite und dunklem Kern; innen ein paar dunkle
+Füllballen, damit man nicht durch die Krone in den Himmel sieht. Ein Ballen wählt einen von drei Blatttönen
+(dunkel/mittel/hell, oben eher hell), einzelne Büschel weichen ab. Die Krone sitzt höher (Gabel bei 42–52 % der Höhe),
+der Stamm bleibt sichtbar. Alles über `structures.json` steuerbar (`lobes`, `lobeMin/Max`, `puffMin/Max`,
+`puffsPerLobe`, `crownBase`, `crownTall`, `leavesLight`); daraus neue Arten Buche, Ahorn (Herbstfarben als Akzent) und
+alte Eiche. Kosten: Backen 1,8 s statt 1 s, 94 MB statt 67 MB; GPU-Bricks unverändert (~1,2 GB).
+Gras: Büschel aus einzelnen Halmen mit Lücken (Boden sichtbar), jeder Halm eigene Länge, hohe Halme knicken ein- oder
+zweimal nach außen, großflächige Höhenflecken, eine Farbe je Büschel mit Abweichlern.
+Fehler dabei behoben: `hashToFloat` nutzt die oberen 24 Bit, `hashToFloat(h >> 30)` war daher immer ≈ 0 (Büschelmitten,
+-größen und -höhen waren nie zufällig). Weitere Werte aus einem Hash nur per `hashCombine(h, k)`.

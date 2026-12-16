@@ -36,8 +36,10 @@ assets/          JSON-Daten (siehe README)
 * **Strukturen**: werden beim Start gebacken (Generator + Varianten oder `.vox`), mit Mip-Kette pro
   LOD-Ebene. Platzierung = Stempeln mit 90°-Rotationen, keine Generierung pro Baum. Generatoren zeichnen in Entwurfseinheiten
   zu 0,1 m, `ModelBuilder` rastert bei der echten `voxelSize` (D22); Längen in `structures.json` in Metern.
-  Baumkronen = Blattbüschel an einem Astskelett (`scatterPuffs`/`drawPuffs` in `Generators.cpp`).
-* **Gras**: Büschel auf 0,5-m-Raster, `biomes.json` → `grass.density` (Anteil Zellen), `maxHeight` in Metern.
+  Baumkronen = Laubballen (Lobes) aus kleinen Büscheln an einem Astskelett, drei Blatttöne (`drawLobes` in
+  `Generators.cpp`, D23). Arten: Eiche, alte Eiche, Buche, Ahorn, Birke, Kiefer, Akazie.
+* **Gras**: Büschel auf 0,5-m-Raster aus einzelnen Halmen mit Lücken, `biomes.json` → `grass.density` (Anteil Zellen),
+  `maxHeight` in Metern. Mehrere Zufallswerte aus einem Hash nur per `hashCombine(h, k)`, nie `h >> k` (D23).
 
 ### GPU
 
