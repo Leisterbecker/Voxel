@@ -102,6 +102,8 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     historyFrames_ = rs.value("historyFrames", historyFrames_);
     accumulateFrames_ = rs.value("screenshotAccumulateFrames", accumulateFrames_);
     lodRegions_ = rs.value("lodRegions", lodRegions_);
+    taa_ = rs.value("taa", taa_);
+    lodBand_ = rs.value("lodBand", lodBand_);
     if (rs.contains("autoExposure")) {
         const auto& ae = rs["autoExposure"];
         exposureParams_ = vec4(ae.value("referenceLuminance", exposureParams_.x), ae.value("strength", exposureParams_.y),
@@ -226,20 +228,22 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time)
     u.grid = ivec4(ws.grid, ws.levels);
     u.origin = ivec4(static_cast<int>(origin.x), static_cast<int>(origin.y), static_cast<int>(origin.z), 0);
     u32 features = features_;
-    if (lanternAuto_) {
-        // Lantern switches on at night and when the sky is far away (caves).
-        const auto& tr = registry_.get<Transform>(player_);
-        const auto surf = generator_->surfaceAt(tr.position.x, tr.position.z);
-        if (day < 0.5f || tr.position.y < surf.height - 3.0f / voxelSize_) features |= FEATURE_LANTERN;
-    }
+    const auto& playerTr = registry_.get<Transform>(player_);
+    const bool underground = playerTr.position.y < generator_->surfaceAt(playerTr.position.x, playerTr.position.z).height -
+                                                       3.0f / voxelSize_;
+    // Lantern switches on at night and when the sky is far away (caves).
+    if (lanternAuto_ && (day < 0.5f || underground)) features |= FEATURE_LANTERN;
     u.flags = uvec4(features, static_cast<u32>(debugView_), 0, 0);
     if (target_) {
         const dvec3 c = dvec3(target_->voxel) + 0.5 - dvec3(origin);
         u.cursor = vec4(vec3(c), brushRadius_);
     }
-    u.lantern = vec4(vec3(1.0f, 0.72f, 0.42f) * 1.5f, 3.0f); // color * intensity, falloff radius in meters
+    u.lantern = vec4(vec3(1.0f, 0.72f, 0.42f) * 1.9f, 3.0f); // color * intensity, falloff radius in meters
     u.lighting = vec4(glm::radians(sunSoftnessDeg_), indirectStrength_, historyFrames_, 0.0f);
+    // Eye adaptation may lift dark scenes only partly at night and underground: night should read as night and
+    // caves as dark places lit by the lantern, not as a grey day.
     u.exposureParams = exposureParams_;
+    u.exposureParams.w = glm::mix(std::min(1.4f, exposureParams_.w), exposureParams_.w, underground ? 0.0f : day);
     {
         // LOD regions: the largest ellipsoid around the camera that stays inside every level's box, given that a
         // box re-centers only after the camera drifted `hysteresis` chunks (plus one chunk for the camera's
@@ -247,8 +251,9 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time)
         const float marginChunks = static_cast<float>(ws.hysteresis + 1);
         const float rxz = (static_cast<float>(std::min(ws.grid.x, ws.grid.z)) * 0.5f - marginChunks) * CHUNK_SIZE;
         const float ry = std::max(static_cast<float>(ws.grid.y) * 0.5f - marginChunks, 1.0f) * CHUNK_SIZE;
-        u.lod = vec4(rxz, rxz / ry, lodRegions_ ? 1.0f : 0.0f, 0.0f);
+        u.lod = vec4(rxz, rxz / ry, lodRegions_ ? 1.0f : 0.0f, taa_ ? lodBand_ : 0.0f);
     }
+    u.taa = vec4(0.0f, 0.0f, taa_ ? 1.0f : 0.0f, 0.1f);
     for (int l = 0; l < ws.levels; ++l) {
         // Box of the grid the GPU actually holds this frame (World's committed box can be ahead of it).
         const GpuWorld::GridBox lv = gpuWorld_.gridBox(l);
@@ -336,6 +341,9 @@ void Game::drawUi(double fps, const dvec3& eye) {
         ImGui::Checkbox("Laterne auto", &lanternAuto_);
         ImGui::SameLine();
         ImGui::Checkbox("LOD-Ellipsoide", &lodRegions_);
+        ImGui::SameLine();
+        ImGui::Checkbox("TAA", &taa_);
+        ImGui::SliderFloat("LOD-Ueberblendung", &lodBand_, 0.0f, 0.5f, "%.2f");
         ImGui::SliderFloat("Sonnenweichheit", &sunSoftnessDeg_, 0.0f, 5.0f, "%.1f Grad");
         ImGui::SliderFloat("Indirektes Licht", &indirectStrength_, 0.0f, 4.0f, "%.2f");
         ImGui::SliderFloat("Verlauf (Frames)", &historyFrames_, 1.0f, 128.0f, "%.0f");

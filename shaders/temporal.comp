@@ -3,7 +3,7 @@
 //
 // Only the light is averaged, not the final color: albedo detail stays sharp and per-voxel color noise is not
 // smeared. Each pixel's surface point is projected into the previous frame; the four surrounding history pixels
-// are accepted only if they saw the same surface (same face orientation and LOD level, same plane), so moving
+// are accepted only if they saw the same surface (same face orientation, same plane), so moving
 // the camera does not drag light across edges (no ghosting at disocclusions).
 #extension GL_GOOGLE_include_directive : require
 
@@ -27,8 +27,6 @@ void main() {
     float histCount = 0.0;
     bool temporal = (U.flags.x & FEATURE_TEMPORAL) != 0u && U.prevCamPos.w > 0.5;
     if (temporal) {
-        vec3 n = normalFromCode(cur.w);
-        float s = levelScaleFromCode(cur.w);
         vec3 d = cur.xyz - U.prevCamPos.xyz;
         float z = dot(d, U.prevForward.xyz);
         if (z > 1e-3) {
@@ -45,9 +43,8 @@ void main() {
                 ivec2 q = p0 + o;
                 if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, size))) continue;
                 vec4 prev = imageLoad(gPos[prevBuf()], q);
-                if (prev.w != cur.w) continue; // other face orientation or LOD level
-                vec3 prevPos = prev.xyz + vec3(U.temporal.xyz);
-                if (abs(dot(cur.xyz - prevPos, n)) > 0.25 * s) continue; // other plane
+                prev.xyz += vec3(U.temporal.xyz); // into the current render origin
+                if (!sameSurface(cur, prev)) continue;
                 float w = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
                 acc += imageLoad(history[prevBuf()], q) * w;
                 wsum += w;

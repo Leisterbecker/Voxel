@@ -51,7 +51,17 @@ void computeBarrier(VkCommandBuffer cmd, VkPipelineStageFlags2 srcStage = VK_PIP
     vkCmdPipelineBarrier2(cmd, &dep);
 }
 
-constexpr uint32_t BINDING_COUNT = 12;
+constexpr uint32_t BINDING_COUNT = 14;
+
+// Halton sequence value (base 2 or 3) for TAA jitter.
+float halton(u32 index, u32 base) {
+    float f = 1.0f, r = 0.0f;
+    for (; index > 0; index /= base) {
+        f /= static_cast<float>(base);
+        r += f * static_cast<float>(index % base);
+    }
+    return r;
+}
 
 void checkImGuiVk(VkResult r) {
     if (r != VK_SUCCESS) log::error("ImGui Vulkan error {}", static_cast<int>(r));
@@ -111,7 +121,7 @@ void Renderer::shutdown() {
         vkDestroyFence(vk_->device, f.fence, nullptr);
         vkDestroyCommandPool(vk_->device, f.pool, nullptr);
     }
-    for (VkPipeline p : {raymarchPipeline_, temporalPipeline_, exposurePipeline_, compositePipeline_})
+    for (VkPipeline p : {raymarchPipeline_, temporalPipeline_, exposurePipeline_, compositePipeline_, taaPipeline_})
         vkDestroyPipeline(vk_->device, p, nullptr);
     vk_->destroyBuffer(exposureBuffer_);
     vkDestroyPipelineLayout(vk_->device, pipelineLayout_, nullptr);
@@ -216,9 +226,12 @@ void Renderer::createTarget() {
     gAlbedo_ = vk_->createImage2D(extent, VK_FORMAT_R16G16B16A16_SFLOAT, storage, "gbuffer.albedo");
     gDirect_ = vk_->createImage2D(extent, VK_FORMAT_R16G16B16A16_SFLOAT, storage, "gbuffer.direct");
     gLight_ = vk_->createImage2D(extent, VK_FORMAT_R16G16B16A16_SFLOAT, storage, "gbuffer.light");
+    gColor_ = vk_->createImage2D(extent, VK_FORMAT_R16G16B16A16_SFLOAT, storage, "color.ldr");
+    for (Image& img : colorHistory_) img = vk_->createImage2D(extent, VK_FORMAT_R16G16B16A16_SFLOAT, storage, "color.history");
     vk_->immediateSubmit([&](VkCommandBuffer cmd) {
         for (VkImage img : {target_.image, gPos_[0].image, gPos_[1].image, history_[0].image, history_[1].image,
-                            gAlbedo_.image, gDirect_.image, gLight_.image})
+                            gAlbedo_.image, gDirect_.image, gLight_.image, gColor_.image, colorHistory_[0].image,
+                            colorHistory_[1].image})
             imageBarrier(cmd, img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_NONE, 0,
                          VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
     });
@@ -232,11 +245,13 @@ void Renderer::destroyTargets() {
     vk_->destroyImage(gAlbedo_);
     vk_->destroyImage(gDirect_);
     vk_->destroyImage(gLight_);
+    vk_->destroyImage(gColor_);
+    for (Image& img : colorHistory_) vk_->destroyImage(img);
 }
 
 void Renderer::createPipelines() {
     // One layout for all passes: 0 output image, 1 uniforms, 2-5 world buffers, 6-10 lighting G-buffer,
-    // 11 exposure state.
+    // 11 exposure state, 12 color before TAA, 13 TAA history.
     VkDescriptorSetLayoutBinding bindings[BINDING_COUNT]{};
     bindings[0] = {0, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[1] = {1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
@@ -245,12 +260,14 @@ void Renderer::createPipelines() {
     for (uint32_t i = 7; i < 10; ++i) bindings[i] = {i, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[10] = {10, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 2, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[11] = {11, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    bindings[12] = {12, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    bindings[13] = {13, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 2, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     VkDescriptorSetLayoutCreateInfo lci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     lci.bindingCount = BINDING_COUNT;
     lci.pBindings = bindings;
     VK_CHECK(vkCreateDescriptorSetLayout(vk_->device, &lci, nullptr, &setLayout_));
 
-    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 9 * FRAMES},
+    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 12 * FRAMES},
                                     {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, FRAMES},
                                     {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 5 * FRAMES}};
     VkDescriptorPoolCreateInfo dpci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
@@ -288,6 +305,7 @@ void Renderer::createPipelines() {
     temporalPipeline_ = create("temporal.comp.spv");
     exposurePipeline_ = create("exposure.comp.spv");
     compositePipeline_ = create("composite.comp.spv");
+    taaPipeline_ = create("taa.comp.spv");
 }
 
 void Renderer::writeDescriptors() {
@@ -327,6 +345,11 @@ void Renderer::writeDescriptors() {
         VkDescriptorBufferInfo exposure{exposureBuffer_.buffer, 0, VK_WHOLE_SIZE};
         writes[11].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         writes[11].pBufferInfo = &exposure;
+        const VkDescriptorImageInfo color = info(gColor_);
+        const VkDescriptorImageInfo colorHist[2] = {info(colorHistory_[0]), info(colorHistory_[1])};
+        writes[12].pImageInfo = &color;
+        writes[13].descriptorCount = 2;
+        writes[13].pImageInfo = colorHist;
         vkUpdateDescriptorSets(vk_->device, BINDING_COUNT, writes, 0, nullptr);
     }
 }
@@ -411,6 +434,13 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     u.prevRight = prev_.camRight;
     u.prevUp = prev_.camUp;
     u.lighting.w = std::clamp(u.camUp.w - prev_.camUp.w, 0.0f, 0.25f);
+    if (u.taa.z > 0.5f) {
+        const u32 i = frameCounter_ % 16u + 1u;
+        u.taa.x = halton(i, 2) - 0.5f;
+        u.taa.y = halton(i, 3) - 0.5f;
+    } else {
+        u.taa.x = u.taa.y = 0.0f;
+    }
     historyIndex_ ^= 1u;
     u.temporal = ivec4(originDelta, static_cast<int>(historyIndex_));
     std::memcpy(f.uniforms.mapped, &u, sizeof(u));
@@ -444,6 +474,9 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     vkCmdDispatch(cmd, 1, 1, 1);
     computeBarrier(cmd);
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, compositePipeline_);
+    vkCmdDispatch(cmd, gx, gy, 1);
+    computeBarrier(cmd);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, taaPipeline_);
     vkCmdDispatch(cmd, gx, gy, 1);
     vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, f.timestamps, 1);
 

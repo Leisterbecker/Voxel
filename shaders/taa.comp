@@ -1,0 +1,81 @@
+#version 460
+// Temporal anti-aliasing of the tone-mapped color.
+//
+// The primary rays are jittered by a sub-pixel offset every frame (Halton 2,3). Each pixel's surface point is
+// projected into the previous frame (sky pixels by direction only) and the history is fetched with a Catmull-Rom
+// filter (stays sharp under motion). The history is clipped to the variance box of the current 3x3 neighborhood
+// in YCoCg, which removes ghosting at disocclusions and lighting changes. The same averaging blends the dithered
+// LOD transition band (raymarch.comp) into a smooth cross-fade.
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+layout(set = 0, binding = 0, rgba16f) uniform writeonly image2D outImage;
+
+#include "common.glsl"
+
+vec3 toYCoCg(vec3 c) {
+    return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25)));
+}
+vec3 fromYCoCg(vec3 c) { return vec3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); }
+
+vec3 loadHistory(ivec2 q, ivec2 size) { return imageLoad(colorHistory[prevBuf()], clamp(q, ivec2(0), size - 1)).rgb; }
+
+// Bicubic Catmull-Rom fetch of the previous frame's color at continuous pixel coordinates (centers at +0.5).
+vec3 sampleHistory(vec2 coord, ivec2 size) {
+    vec2 p = coord - 0.5;
+    ivec2 i = ivec2(floor(p));
+    vec2 f = p - vec2(i);
+    vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+    vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+    vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+    vec2 w3 = f * f * (-0.5 + 0.5 * f);
+    float wx[4] = float[](w0.x, w1.x, w2.x, w3.x);
+    float wy[4] = float[](w0.y, w1.y, w2.y, w3.y);
+    vec3 sum = vec3(0.0);
+    for (int y = 0; y < 4; ++y)
+        for (int x = 0; x < 4; ++x) sum += loadHistory(i + ivec2(x - 1, y - 1), size) * (wx[x] * wy[y]);
+    return max(sum, vec3(0.0));
+}
+
+void main() {
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = ivec2(U.flags.zw);
+    if (px.x >= size.x || px.y >= size.y) return;
+
+    vec3 cur = imageLoad(gColor, px).rgb;
+    vec3 result = cur;
+    if (U.taa.z > 0.5 && U.prevCamPos.w > 0.5) {
+        // Where was this pixel's surface point (or sky direction) in the previous frame?
+        vec4 pos = imageLoad(gPos[curBuf()], px);
+        vec3 p = pos.w >= 0.0 ? pos.xyz : U.camPos.xyz + cameraRay(vec2(px), size) * 1e6;
+        vec3 d = p - U.prevCamPos.xyz;
+        float z = dot(d, U.prevForward.xyz);
+        if (z > 1e-3) {
+            vec2 ndc = vec2(dot(d, U.prevRight.xyz) / (z * U.prevForward.w * U.prevRight.w),
+                            dot(d, U.prevUp.xyz) / (z * U.prevForward.w));
+            // The sample was taken at the jittered position: remove this frame's jitter to address the
+            // (converged, unjittered) history.
+            vec2 coord = (vec2(ndc.x, -ndc.y) * 0.5 + 0.5) * vec2(size) - U.taa.xy;
+            if (all(greaterThanEqual(coord, vec2(0.0))) && all(lessThan(coord, vec2(size)))) {
+                // Variance clipping box of the current neighborhood.
+                vec3 m1 = vec3(0.0), m2 = vec3(0.0), lo = vec3(1e9), hi = vec3(-1e9);
+                for (int y = -1; y <= 1; ++y)
+                    for (int x = -1; x <= 1; ++x) {
+                        vec3 c = toYCoCg(imageLoad(gColor, clamp(px + ivec2(x, y), ivec2(0), size - 1)).rgb);
+                        m1 += c;
+                        m2 += c * c;
+                        lo = min(lo, c);
+                        hi = max(hi, c);
+                    }
+                m1 /= 9.0;
+                vec3 sigma = sqrt(max(m2 / 9.0 - m1 * m1, vec3(0.0)));
+                vec3 boxLo = max(lo, m1 - 1.25 * sigma), boxHi = min(hi, m1 + 1.25 * sigma);
+                vec3 hist = toYCoCg(sampleHistory(coord, size));
+                hist = clamp(hist, boxLo, boxHi);
+                result = mix(fromYCoCg(hist), cur, U.taa.w);
+            }
+        }
+    }
+    imageStore(colorHistory[curBuf()], px, vec4(result, 1.0));
+    imageStore(outImage, px, vec4(result, 1.0));
+}
