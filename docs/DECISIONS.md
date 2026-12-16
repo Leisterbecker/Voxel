@@ -208,3 +208,17 @@ Wasserpflanzen: `inWater`/`onWater` mit `waterDepth` und `waterBody` (still/sea/
 Pflanzen dürfen Wasser überschreiben. Meer: Tiefe unter 0 m mit `oceanDepthScale` (3) gestreckt, Küste unverändert.
 Bekannt: an Kachelgrenzen können Flüsse versetzt sein (Einzugsgebiete über den Rand hinaus); Wasserfälle sind bisher
 steile Stufen im Wasserspiegel, kein Wasservorhang.
+
+## D-R1 – Performance: schnellere Traversierung, indirektes Licht in halber Auflösung
+Messung (GTX 1660, 1600×900): 17–29 fps, GPU-gebunden. Aufschlüsselung des Raymarch-Passes (`--features-off`):
+Primärstrahl ~36 %, indirekter Strahl samt Schatten am Abprallpunkt ~60 %, AO ~1 %; Nachpässe ~5 %.
+1. **Traversierung** (bitgleiches Bild): Slot ohne Integer-Modulo (CPU liefert den Slot der Box-Ecke, Shader
+   subtrahiert und klappt einmal um), Chunk-Slot und Brick-Eintrag werden nur beim Wechsel neu geladen, die
+   Materialtabelle nur bei gesetzter Skip-Maske. Primärstrahl −27 %.
+2. **Indirektes Licht in halber Auflösung** (`indirect.comp`): ein Strahl je 2×2-Block, der Startpixel rotiert pro
+   Frame. Der Temporal-Pass mittelt für jeden Pixel die Samples der 3×3 Nachbarblöcke, die von derselben Fläche
+   stammen (Gauß, σ = 2 px) – bis zu 9 unabhängige Strahlen pro Pixel und Frame, ruhiger als vorher ein Strahl in
+   voller Auflösung, kein Licht über Kanten. Ohne passendes Sample behält der Pixel in diesem Frame seine History.
+   Sonnenschatten und AO bleiben in voller Auflösung, Wassergrund rechnet weiter vollständig im Raymarch-Pass.
+Ergebnis auf lavapipe (Wald, 640×360): 400 → ~195 ms gesamt, mittlere Bildhelligkeit gleich.
+GPU-Zeit je Pass steht im F1-Fenster und im Log (`passTimings`).

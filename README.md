@@ -142,6 +142,7 @@ voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--fly] [--size w,h]
           [--screenshot datei.bmp] [--validation] [--debug-view 0-7]
           [--move vx,vy,vz] [--move-frames n] [--walk] [--move-realtime]
           [--capture-every n] [--stream-test sekunden]
+          [--features-off shadows,ao,indirect,water,temporal,exposure]
           [--settings override.json] [--map karte.bmp [--map-radius m] [--find-caves]]
 ```
 
@@ -152,8 +153,9 @@ voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--fly] [--size w,h]
   danach den GPU-Speicherbedarf je LOD-Ebene.
 * `--move` (mit `--screenshot`): fliegt nach dem Laden mit dieser Geschwindigkeit (m/s) für `--move-frames`
   Schritte à 1/30 s und nimmt das Bild sofort auf – Test für Streaming-Artefakte.
-* `--walk` hält die Füße bei `--move` auf dem Gelände, `--move-realtime` bewegt nach echter Frame-Zeit,
+* `--walk` läuft bei `--move` wie ein Spieler (W gedrückt, ab 5 m/s mit Shift; Richtung aus `--move`, echte Physik), `--move-realtime` bewegt nach echter Frame-Zeit,
   `--capture-every n` speichert zusätzlich jedes n-te Bild als `<name>_NNNN.bmp` (Bildserie).
+* `--features-off` schaltet Lichtanteile ab (Profiling); die GPU-Zeit je Pass steht im Log und im F1-Fenster.
 * `--stream-test` (ohne GPU): bewegt die Kamera in Echtzeit mit `--move` (Standard Gehtempo) über den Boden und
   meldet je LOD-Ebene Umschaltungen, Lücken im Sichtbereich und den GPU-Speicherbedarf.
 * `--settings` legt eine JSON-Datei als Merge-Patch über `assets/settings.json`.

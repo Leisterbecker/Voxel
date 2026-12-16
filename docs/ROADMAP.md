@@ -88,6 +88,10 @@
 - [ ] Schatten/indirektes Licht wechseln an den springenden Boxgrenzen auf grobe Daten (evtl. sichtbar in 35–50 m)
 - [ ] Generator beschleunigen (Erstladen ~16 s mit 3 Threads)
 - [ ] Brick-Kompression (Palette 4/8 bit) – Bedarf mit Standardeinstellungen ≈ 1,2 GB
-- [ ] Tracy-Profiler einbinden, GPU-Zeiten pro Pass
+- [x] GPU-Zeiten pro Pass (F1, Log), `--features-off` zum Aufschlüsseln
+- [x] Traversierung beschleunigt, indirektes Licht in halber Auflösung (D22)
+- [ ] Weitere Performance: Brick-Belegungsbits (leere 2³-Bereiche überspringen), Schattenstrahl am Abprallpunkt
+      einsparen/cachen, Render-Skalierung mit TAA-Hochskalierung
+- [ ] Tracy-Profiler einbinden (CPU-Seite)
 - [ ] Chunk-Kompression im Speicher (Palette/RLE) für größere Sichtweite
 - [ ] Streaming-Priorität nach Blickrichtung

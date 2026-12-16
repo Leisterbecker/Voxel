@@ -28,7 +28,7 @@ engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + U
 engine/platform  SDL3-Fenster und Eingabe
 engine/physics   CharacterController (AABB gegen Level-0-Voxel, Step-up)
 game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten + System), MapTool, StreamTest
-shaders/         raymarch, temporal, exposure, composite, taa (.comp, + common.glsl), glslc → build/shaders
+shaders/         raymarch, indirect, temporal, exposure, composite, taa (.comp) + common.glsl, trace.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -70,8 +70,9 @@ assets/          JSON-Daten (siehe README)
   LOD-Ellipsoid um die Kamera (`U.lod`, `lodRegionExit`), das stets in der Box liegt – nur für Primärstrahlen
   (D17, D18).
 * Render-Origin ist auf die gröbste Chunkgröße ausgerichtet → alle Shaderwerte sind kamerarelative Floats.
-* Pässe pro Frame: `raymarch` (Primärstrahl + verrauschtes Lichtsample in einen G-Buffer) → `temporal`
-  (Reprojektion, Mittelung nur des Lichts, Annahme nur bei gleicher Fläche/Ebene) → `exposure`
+* Pässe pro Frame: `raymarch` (Primärstrahl + Sonnen-Lichtsample in einen G-Buffer) → `indirect` (1 indirekter
+  Strahl je 2×2-Block, D22) → `temporal` (indirekte Samples gleicher Fläche aus 3×3 Blöcken mitteln, Reprojektion,
+  Mittelung nur des Lichts) → `exposure`
   (Augenanpassung) → `composite` (Licht × Albedo + Direktanteil, kurzer Kantenfilter bei junger History,
   Höhennebel, ACES) → `taa` (Jitter, Reprojektion, Varianz-Clipping; blendet auch das LOD-Band). Licht pro Pixel und Frame: Sonnenstrahl mit Kegel-Jitter (weiche Schatten) + 1 indirekter
   Strahl (Himmel oder 1 Abprall inkl. Emission) + Voxel-AO. Laterne, Emission, Himmel, Wasserspiegelung sind
@@ -112,6 +113,8 @@ Streaming-Test: `--fly --move 0,0,40 --move-frames 60` fliegt nach dem Laden und
 Ohne GPU: `--stream-test 20 --pos x,0,z --move 4.3,0,0` geht in Echtzeit über den Boden und misst je Ebene
 Umschaltungen, Lücken im Sichtbereich und GPU-Speicher (Budget nur verbucht).
 Screenshots warten auf die Lichtakkumulation (`renderer.screenshotAccumulateFrames`, für schnelle Tests klein setzen).
+Profiling: GPU-ms je Pass im F1-Fenster und in den Log-Zeilen von `--screenshot`/`--capture-every`;
+`--features-off shadows,ao,indirect,water,temporal,exposure` schaltet Teile ab, um Kosten aufzuschlüsseln.
 Mit `--validation` `renderer.stagingMB` klein setzen (z. B. 2): Die Validierung prüft Kopierregionen quadratisch
 und hängt sonst beim Laden minutenlang.
 
