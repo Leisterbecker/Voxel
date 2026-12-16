@@ -51,6 +51,7 @@ struct FrameUniforms {
                          // y: horizontal / vertical radius, z: 1 = switch levels at these regions (else at boxes),
                          // w: dithered transition band (fraction of the radius)
     vec4 taa;            // xy: sub-pixel jitter (filled by the Renderer), z: 1 = TAA on, w: weight of the new frame
+    ivec4 misc;          // x: brick pool shift (filled by the Renderer)
     LevelUniform levels[MAX_LEVELS];
 };
 

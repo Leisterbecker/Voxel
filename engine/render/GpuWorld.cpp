@@ -17,14 +17,23 @@ void GpuWorld::init(VulkanContext& vk, const WorldSettings& settings, size_t bri
 
     recordCapacity_ = recordCapacity;
     records_ = vk.createBuffer(static_cast<VkDeviceSize>(recordCapacity_) * BRICKS_PER_CHUNK * 4, usage, false, "world.records");
-    const VkDeviceSize maxRange = vk.properties.limits.maxStorageBufferRange;
-    VkDeviceSize brickBytes = static_cast<VkDeviceSize>(brickBudgetMB) * 1024 * 1024;
-    if (brickBytes > maxRange) {
-        log::warn("Brick budget {} MB exceeds maxStorageBufferRange, clamping", brickBudgetMB);
-        brickBytes = maxRange - (maxRange % sizeof(Brick));
+    // Brick pools: the largest power-of-two brick count one storage buffer may hold (at most 1 GiB), as many
+    // buffers as the budget needs (up to MAX_BRICK_POOLS).
+    const VkDeviceSize maxRange = std::min<VkDeviceSize>(vk.properties.limits.maxStorageBufferRange, VkDeviceSize(1) << 30);
+    brickPoolShift_ = 0;
+    while ((VkDeviceSize(sizeof(Brick)) << (brickPoolShift_ + 1)) <= maxRange) brickPoolShift_++;
+    const VkDeviceSize poolBricks = VkDeviceSize(1) << brickPoolShift_;
+    VkDeviceSize budgetBricks = static_cast<VkDeviceSize>(brickBudgetMB) * 1024 * 1024 / sizeof(Brick);
+    if (budgetBricks > poolBricks * MAX_BRICK_POOLS) {
+        log::warn("Brick budget {} MB exceeds {} pools of {} MB, clamping", brickBudgetMB, MAX_BRICK_POOLS,
+                  poolBricks * sizeof(Brick) / 1048576);
+        budgetBricks = poolBricks * MAX_BRICK_POOLS;
     }
-    brickCapacity_ = static_cast<u32>(brickBytes / sizeof(Brick));
-    bricks_ = vk.createBuffer(static_cast<VkDeviceSize>(brickCapacity_) * sizeof(Brick), usage, false, "world.bricks");
+    brickCapacity_ = static_cast<u32>(budgetBricks);
+    for (VkDeviceSize first = 0; first < budgetBricks; first += poolBricks) {
+        const VkDeviceSize count = std::min(poolBricks, budgetBricks - first);
+        brickPools_.push_back(vk.createBuffer(count * sizeof(Brick), usage, false, "world.bricks"));
+    }
 
     stagingSize_ = stagingMB * 1024 * 1024;
     for (int i = 0; i < FRAMES; ++i)
@@ -49,20 +58,21 @@ void GpuWorld::init(VulkanContext& vk, const WorldSettings& settings, size_t bri
         vkCmdCopyBuffer(cmd, upload.buffer, grid_.buffer, 1, &c2);
     });
     vk.destroyBuffer(upload);
-    log::info("GPU world: {} brick slots ({} MB), {} chunk records", brickCapacity_,
-              static_cast<size_t>(brickCapacity_) * sizeof(Brick) / 1048576, recordCapacity_);
+    log::info("GPU world: {} brick slots ({} MB in {} pools), {} chunk records", brickCapacity_,
+              static_cast<size_t>(brickCapacity_) * sizeof(Brick) / 1048576, brickPools_.size(), recordCapacity_);
 }
 
 void GpuWorld::shutdown() {
     if (!vk_) return;
     vk_->destroyBuffer(grid_);
     vk_->destroyBuffer(records_);
-    vk_->destroyBuffer(bricks_);
+    for (Buffer& b : brickPools_) vk_->destroyBuffer(b);
+    brickPools_.clear();
     vk_->destroyBuffer(materials_);
     for (auto& s : staging_) vk_->destroyBuffer(s);
 }
 
-void GpuWorld::push(Target t, VkDeviceSize dstOffset, const void* data, size_t size) {
+void GpuWorld::push(int t, VkDeviceSize dstOffset, const void* data, size_t size) {
     const size_t src = pendingData_.size();
     pendingData_.resize(src + size);
     std::memcpy(pendingData_.data() + src, data, size);
@@ -93,7 +103,9 @@ u32 GpuWorld::uploadChunk(const Chunk& chunk) {
             freeBricks_.pop_back();
             slot = bi;
             entries[b] = bi + 1;
-            push(BRICKS, static_cast<VkDeviceSize>(bi) * sizeof(Brick), br->v.data(), sizeof(Brick));
+            const u32 mask = (1u << brickPoolShift_) - 1u;
+            push(BRICKS + static_cast<int>(bi >> brickPoolShift_), static_cast<VkDeviceSize>(bi & mask) * sizeof(Brick),
+                 br->v.data(), sizeof(Brick));
         } else {
             slot = INVALID;
             const MaterialId m = chunk.brickUniform(b);
@@ -136,7 +148,7 @@ void GpuWorld::stageUploads(int frame) {
         // be written twice within one frame (commit + retry, repeated edits, freed and reused slots); writes of
         // one kind always cover the same aligned ranges, so equal offsets are the only possible overlap. On a
         // repeat, start a new group that is ordered after the previous one.
-        const u64 key = (static_cast<u64>(op.target) << 62) | op.dstOffset;
+        const u64 key = (static_cast<u64>(op.target) << 56) | op.dstOffset;
         if (!written.insert(key).second) {
             groups.emplace_back();
             written.clear();
@@ -163,7 +175,10 @@ void GpuWorld::stageUploads(int frame) {
 void GpuWorld::recordUploads(VkCommandBuffer cmd, int frame) {
     const std::vector<CopyGroup>& groups = staged_[frame];
     if (groups.empty()) return;
-    const VkBuffer targets[3] = {grid_.buffer, records_.buffer, bricks_.buffer};
+    std::array<VkBuffer, TARGET_COUNT> targets{};
+    targets[GRID] = grid_.buffer;
+    targets[RECORDS] = records_.buffer;
+    for (size_t i = 0; i < brickPools_.size(); ++i) targets[BRICKS + i] = brickPools_[i].buffer;
     VkMemoryBarrier2 barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
     VkDependencyInfo dep{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
     dep.memoryBarrierCount = 1;
@@ -181,7 +196,7 @@ void GpuWorld::recordUploads(VkCommandBuffer cmd, int frame) {
             barrier.dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
             vkCmdPipelineBarrier2(cmd, &dep);
         }
-        for (int t = 0; t < 3; ++t) {
+        for (int t = 0; t < TARGET_COUNT; ++t) {
             const auto& r = groups[g].regions[t];
             if (!r.empty()) vkCmdCopyBuffer(cmd, staging_[frame].buffer, targets[t], static_cast<uint32_t>(r.size()), r.data());
         }
