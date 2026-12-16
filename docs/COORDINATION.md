@@ -100,11 +100,11 @@ diese Runde), danach Branches umbenennen und Sitzungen „Voxel: <branch>“ nen
 
 | Schritt | Branch | Status |
 |---|---|---|
-| 1 | Rendering `claude/dreamy-meitner-4mepd0` | wartet auf „bereit“ |
+| 1 | Rendering `claude/dreamy-meitner-4mepd0` | bereit (`b07b542`, rebased, getestet) – wartet auf OK des Nutzers im Rendering-Chat und grüne CI |
 | 2 | Wetter `claude/weather-atmosphere` | wartet auf „bereit“ |
 | 3 | Welt `claude/worldgen` | nichts zu mergen (alles bereits integriert bis `5b34f83`) |
 | 4 | Tools `claude/happy-franklin-w5xoia` | wartet auf „bereit“ |
-| 5 | Sound `claude/sound` | wartet auf „bereit“ |
+| 5 | Sound `claude/sound` | bereit (2 Commits auf `66fb791`, `--audio-test`); berührt auch `WorldGenerator` (`climateAt`, `undergroundBiomeAt`) – Welt nutzt das für den Inspektor |
 
 ## Merge-Warteschlange (wartet auf OK des Nutzers)
 
