@@ -68,6 +68,8 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
         else if (a == "--map") o.map = next();
         else if (a == "--map-radius") o.mapRadius = std::stod(next());
         else if (a == "--find-caves") o.findCaves = true;
+        else if (a == "--catalog") o.catalog = next();
+        else if (a == "--catalog-filter") o.catalogFilter = next();
         else if (a == "--move") {
             const auto v = parseNumbers(next());
             if (v.size() == 3) o.move = dvec3(v[0], v[1], v[2]);
@@ -81,7 +83,8 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
                         "          [--screenshot file.bmp] [--validation] [--debug-view 0-7]\n"
                         "          [--move vx,vy,vz] [--move-frames n] [--walk] [--move-realtime]\n"
                         "          [--capture-every n] [--stream-test seconds]\n"
-                        "          [--settings override.json] [--map file.bmp [--map-radius m] [--find-caves]]\n");
+                        "          [--settings override.json] [--map file.bmp [--map-radius m] [--find-caves]]\n"
+                        "          [--catalog dir [--catalog-filter id,id]]\n");
             std::exit(0);
         }
     }

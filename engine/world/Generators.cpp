@@ -248,8 +248,8 @@ VoxelModel treeBroadleaf(Ctx& c) {
     const LeafTones tones = leafTones(c, "oak_leaves", "oak_leaves_dark", "oak_leaves_light");
     const float height = c.lenRange("height", 150, 210);         // total, design units
     const float r0 = c.lenRange("trunkRadius", 5.0f, 7.0f);
-    const float crown = c.lenRange("crownRadius", 50, 70);        // horizontal crown radius
-    const float baseT = c.rangeParam("crownBase", 0.42f, 0.52f); // fork height / total height
+    const float crown = c.lenRange("crownRadius", 55, 75);        // horizontal crown radius
+    const float baseT = c.rangeParam("crownBase", 0.34f, 0.44f); // fork height / total height
     const float tall = c.rangeParam("crownTall", 0.95f, 1.1f);   // vertical crown radius factor
     const vec2 lobeR(c.lenNum("lobeMin", 12.0f), c.lenNum("lobeMax", 20.0f));
     const int lobeCount = static_cast<int>(c.num("lobes", 50));
@@ -339,49 +339,106 @@ VoxelModel treeBirch(Ctx& c) {
     return b.build();
 }
 
+// Spruce / fir: conical, branches in whorls that droop and turn up at the tip; every branch carries flat needle
+// sprays that get smaller towards the tip. Gaps between whorls let light in and show the layered silhouette.
 VoxelModel treeConifer(Ctx& c) {
     Rng& rng = c.rng;
     const MaterialId bark = c.mat("bark", "pine_bark");
-    const MaterialId needles = c.mat("leaves", "pine_needles");
-    const MaterialId needlesAlt = c.mat("leavesAlt", "pine_needles_dark");
+    const LeafTones tones = leafTones(c, "spruce_needles", "spruce_needles_dark", "spruce_needles_light");
     const float height = c.lenRange("height", 180, 270);
-    const float r0 = c.lenRange("trunkRadius", 3.8f, 5.2f);
-    const float maxR = c.lenRange("crownRadius", 34, 46);
+    const float r0 = c.lenRange("trunkRadius", 3.5f, 5.0f);
+    const float maxR = c.lenRange("crownRadius", 30, 42);
+    const float baseT = c.rangeParam("crownBase", 0.1f, 0.22f);
+    const float droopK = c.rangeParam("droop", 0.15f, 0.35f);
     const int ext = extentFor(maxR * 1.2f);
     ModelBuilder b({-ext, -10, -ext}, {ext, static_cast<int>(height) + 24, ext}, c.scale);
 
-    const auto trunk = trunkPath(rng, height, 0.25f, 6);
-    drawTrunk(b, trunk, r0, 0.9f, bark);
+    const auto trunk = trunkPath(rng, height, 0.2f, 6);
+    drawTrunk(b, trunk, r0, 0.8f, bark);
     roots(b, rng, r0, bark);
 
-    // Tiers of drooping, ragged discs; the gap between tiers lets light into the tree.
-    const float y0 = height * rng.range(0.18f, 0.28f);
-    const u64 seed = rng.next();
-    for (float y = y0; y < height + 6; y += rng.range(7.0f, 11.0f)) {
-        const float t = (y - y0) / (height + 6 - y0);
-        const float r = 3.0f + (maxR - 3.0f) * std::pow(1.0f - t, 0.9f) * rng.range(0.85f, 1.05f);
-        const vec3 center = pathPoint(trunk, std::min(y / height, 1.0f));
-        const MaterialId tierMat = rng.chance(0.4f) ? needlesAlt : needles;
-        const MaterialId tierAlt = tierMat == needles ? needlesAlt : needles;
-        for (int z = -static_cast<int>(r) - 3; z <= static_cast<int>(r) + 3; ++z)
-            for (int x = -static_cast<int>(r) - 3; x <= static_cast<int>(r) + 3; ++x) {
-                const float d = std::sqrt(static_cast<float>(x * x + z * z));
-                const vec3 p = center + vec3(x, 0, z);
-                // Star-shaped outline: branches stick out between gaps.
-                const float ang = std::atan2(static_cast<float>(z), static_cast<float>(x));
-                const float star = 0.82f + 0.18f * std::sin(ang * 7.0f + y * 0.7f);
-                const float edge = r * star * (0.85f + 0.3f * valueNoise3(p * 0.2f, seed));
-                if (d > edge) continue;
-                const float droop = d * 0.45f;
-                const int thick = 2 + static_cast<int>(3.0f * (1.0f - d / edge));
-                for (int k = 0; k < thick; ++k) {
-                    const ivec3 v(static_cast<int>(std::floor(p.x)), static_cast<int>(center.y - droop + k),
-                                  static_cast<int>(std::floor(p.z)));
-                    if (hashToFloat(hash3(v.x, v.y, v.z, seed)) < 0.08f) continue;
-                    b.setIfAir(v, valueNoise3(vec3(v) * 0.15f, seed + 1) > 0.25f ? tierAlt : tierMat);
-                }
+    const float y0 = height * baseT;
+    for (float y = y0; y < height - 6; y += rng.range(4.5f, 7.0f)) {
+        const float t = (y - y0) / (height - y0);
+        const float R = 3.0f + (maxR - 3.0f) * std::pow(1.0f - t, 1.05f) * rng.range(0.85f, 1.05f);
+        const vec3 at = pathPoint(trunk, y / height);
+        const int n = rng.rangeInt(5, 8);
+        const float az0 = rng.range(0, 2 * PI);
+        for (int i = 0; i < n; ++i) {
+            const float az = az0 + i * 2 * PI / n + rng.range(-0.3f, 0.3f);
+            const float L = R * rng.range(0.75f, 1.05f);
+            const vec3 dir(std::cos(az), 0.0f, std::sin(az));
+            const float droop = droopK * rng.range(0.7f, 1.3f);
+            auto branchAt = [&](float s) { // droops along the branch, tip turns slightly up
+                return at + dir * (L * s) + vec3(0, -L * droop * s * s + L * 0.12f * std::pow(s, 4.0f), 0);
+            };
+            if (L > 6.0f) {
+                b.capsule(at, branchAt(0.5f), 0.9f, 0.7f, bark, true);
+                b.capsule(branchAt(0.5f), branchAt(0.9f), 0.7f, 0.5f, bark, true);
             }
+            const MaterialId tone = tones.pick(rng, t);
+            for (float s = 0.2f; s <= 1.0f; s += 2.6f / std::max(L, 3.0f)) {
+                const float pr = (1.6f + 2.4f * (1.0f - s)) * std::min(1.0f, 0.4f + L / 25.0f);
+                const vec3 p = branchAt(s) + vec3(rng.range(-0.6f, 0.6f), 0.6f, rng.range(-0.6f, 0.6f));
+                const MaterialId m = rng.chance(0.85f) ? tone : tones.pick(rng, t);
+                b.blob(p, vec3(pr * 1.3f, pr * 0.55f, pr * 1.3f), m, 0.3f, 0.4f, rng.next(), true, 0.3f, tones.darker(m),
+                       0.35f, -0.4f);
+            }
+        }
     }
+    // Spire.
+    const vec3 top = trunk.back();
+    b.capsule(top - vec3(0, 8, 0), top + vec3(0, 6, 0), 2.2f, 0.6f, tones.main, true);
+    return b.build();
+}
+
+// Scots pine: long, straight bole (orange bark higher up), a few dead branch stubs, and a high, flat, irregular
+// crown of needle lobes.
+VoxelModel treePine(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId bark = c.mat("bark", "pine_bark");
+    const MaterialId barkUpper = c.mat("barkUpper", "pine_bark_upper");
+    const LeafTones tones = leafTones(c, "pine_needles", "pine_needles_dark", "pine_needles_light");
+    const float height = c.lenRange("height", 200, 280);
+    const float r0 = c.lenRange("trunkRadius", 3.2f, 4.5f);
+    const float crown = c.lenRange("crownRadius", 30, 45);
+    const float baseT = c.rangeParam("crownBase", 0.6f, 0.72f);
+    FoliageStyle def;
+    def.puffR = vec2(3.0f, 5.0f);
+    def.puffsPerLobe = 10;
+    def.squash = 0.55f;
+    def.flatBottom = -0.25f;
+    def.branchR = 1.0f;
+    const FoliageStyle st = foliageStyle(c, def);
+    const int ext = extentFor(crown * 1.4f);
+    ModelBuilder b({-ext, -10, -ext}, {ext, static_cast<int>(height) + 24, ext}, c.scale);
+
+    const auto trunk = trunkPath(rng, height * 0.9f, 0.35f, 6);
+    const int n = static_cast<int>(trunk.size()) - 1;
+    for (int i = 0; i < n; ++i) {
+        const float ta = static_cast<float>(i) / n, tb = static_cast<float>(i + 1) / n;
+        b.capsule(trunk[i], trunk[i + 1], glm::mix(r0, 1.2f, ta), glm::mix(r0, 1.2f, tb), ta > 0.45f ? barkUpper : bark);
+    }
+    roots(b, rng, r0, bark);
+    for (int i = rng.rangeInt(2, 5); i > 0; --i) { // dead stubs
+        const vec3 at = pathPoint(trunk, rng.range(0.3f, baseT * 0.95f));
+        b.capsule(at, at + dirFromAngles(rng.range(0, 2 * PI), rng.range(-0.2f, 0.3f)) * rng.range(4.0f, 12.0f), 0.8f, 0.5f, bark);
+    }
+    const vec3 fork = pathPoint(trunk, baseT / 0.9f > 1.0f ? 1.0f : baseT / 0.9f);
+    const float crownH = height - fork.y;
+    const vec3 center = fork + vec3(rng.range(-6, 6), crownH * 0.55f, rng.range(-6, 6));
+    const vec3 radii(crown * rng.range(0.85f, 1.1f), crownH * 0.4f, crown * rng.range(0.85f, 1.1f));
+    std::vector<std::vector<vec3>> skeleton{trunk};
+    for (int i = rng.rangeInt(3, 6); i > 0; --i) {
+        const vec3 start = pathPoint(trunk, rng.range(baseT, 0.98f));
+        const vec3 end = center + vec3(rng.range(-1, 1) * radii.x, rng.range(-0.3f, 0.8f) * radii.y, rng.range(-1, 1) * radii.z) * 0.8f;
+        const auto br = limb(rng, start, end, 5.0f);
+        drawLimb(b, br, 1.8f, 1.0f, barkUpper);
+        skeleton.push_back(br);
+    }
+    const auto lobes = scatterPuffs(rng, center, radii, vec2(c.lenNum("lobeMin", 8.0f), c.lenNum("lobeMax", 13.0f)), 0.5f, -0.7f,
+                                    0.85f, static_cast<int>(c.num("lobes", 18)));
+    drawLobes(b, rng, lobes, skeleton, center, radii, barkUpper, tones, st);
     return b.build();
 }
 
@@ -764,6 +821,236 @@ VoxelModel ruins(Ctx& c) {
     return b.build();
 }
 
+// ---------------------------------------------------------------------------- forest floor
+// Small things that make the ground look alive: ferns, dead wood, twigs, pebbles, mushrooms, flower clumps.
+
+// Fern: arching fronds from a center, each with alternating leaflets that are longest in the middle of the frond.
+VoxelModel fern(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId leaf = c.mat("leaves", "fern");
+    const MaterialId leafDark = c.mat("leavesAlt", "fern_dark");
+    const float size = c.lenRange("radius", 5.0f, 9.0f);
+    const int ext = static_cast<int>(size * 1.3f) + 4;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, ext + 1, ext + 1}, c.scale);
+    const int fronds = rng.rangeInt(6, 10);
+    const float az0 = rng.range(0, 2 * PI);
+    for (int f = 0; f < fronds; ++f) {
+        const float az = az0 + f * 2 * PI / fronds + rng.range(-0.25f, 0.25f);
+        const float L = size * rng.range(0.75f, 1.1f);
+        const float rise = rng.range(2.0f, 3.2f);
+        const vec3 dir(std::cos(az), 0, std::sin(az)), perp(-dir.z, 0, dir.x);
+        const MaterialId m = rng.chance(0.4f) ? leafDark : leaf;
+        const int steps = static_cast<int>(L * 1.5f);
+        for (int i = 0; i <= steps; ++i) {
+            const float s = static_cast<float>(i) / steps;
+            const vec3 p = dir * (L * s) + vec3(0, L * rise * s * (1.0f - s) * 1.2f + 0.5f, 0);
+            b.setIfAir(ivec3(glm::floor(p)), leafDark);
+            if (s < 0.12f || i % 2) continue;
+            const float w = L * 0.3f * std::pow(std::sin(PI * s), 0.8f);
+            for (int side = -1; side <= 1; side += 2)
+                for (int k = 1; k <= static_cast<int>(w); ++k) {
+                    const vec3 q = p + perp * static_cast<float>(side * k) + dir * (k * 0.35f) - vec3(0, k * 0.25f, 0);
+                    b.setIfAir(ivec3(glm::floor(q)), m);
+                }
+        }
+    }
+    return b.build();
+}
+
+// Mushrooms on a cap material; red caps get white dots.
+void mushroomCap(ModelBuilder& b, Rng& rng, vec3 top, float r, MaterialId cap, MaterialId dots) {
+    b.blob(top, vec3(r, r * 0.55f, r), cap, 0.1f, 0.5f, rng.next(), true, 0.0f, AIR, 0.0f, -0.05f);
+    if (dots == AIR) return;
+    for (int i = 0; i < 2 + static_cast<int>(r); ++i) {
+        const vec3 u = randomInBall(rng);
+        const vec3 p = top + glm::normalize(vec3(u.x, std::abs(u.y) + 0.6f, u.z)) * vec3(r, r * 0.55f, r);
+        b.set(ivec3(glm::floor(p)), dots);
+    }
+}
+
+// Fallen log: lying trunk with cut ends, moss on top, broken branch stubs, sometimes shelf fungi.
+VoxelModel fallenLog(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId bark = c.mat("bark", "deadwood");
+    const MaterialId cut = c.mat("cut", "wood_cut");
+    const MaterialId moss = c.mat("moss", "moss");
+    const MaterialId fungus = c.mat("fungus", "mushroom_cap_brown");
+    const float L = c.lenRange("length", 25.0f, 55.0f);
+    const float r = c.lenRange("radius", 2.5f, 4.5f);
+    const int ext = static_cast<int>(L * 0.5f + r) + 6;
+    ModelBuilder b({-ext, -4, -ext}, {ext + 1, static_cast<int>(r * 3) + 8, ext + 1}, c.scale);
+    const vec3 a(-L * 0.5f, r * 0.8f, rng.range(-2, 2)), e(L * 0.5f, r * 0.75f + rng.range(-1, 1), rng.range(-2, 2));
+    b.capsule(a, e, r, r * rng.range(0.75f, 0.95f), bark);
+    // Cut faces: flatten the rounded capsule ends and show light wood.
+    const u64 seed = rng.next();
+    for (int z = -ext; z <= ext; ++z)
+        for (int y = -4; y < static_cast<int>(r * 3) + 8; ++y)
+            for (int x = -ext; x <= ext; ++x) {
+                const MaterialId m = b.get({x, y, z});
+                if (m == AIR) continue;
+                if (x < static_cast<int>(a.x) || x > static_cast<int>(e.x)) b.set({x, y, z}, AIR);
+                else if (x == static_cast<int>(a.x) || x == static_cast<int>(e.x)) b.set({x, y, z}, cut);
+                else if (b.get({x, y + 1, z}) == AIR && valueNoise3(vec3(x, y, z) * 0.2f, seed) > -0.1f) b.set({x, y, z}, moss);
+            }
+    for (int i = rng.rangeInt(1, 3); i > 0; --i) {
+        const vec3 p = glm::mix(a, e, rng.range(0.2f, 0.8f)) + vec3(0, r * 0.6f, 0);
+        b.capsule(p, p + dirFromAngles(rng.range(0, 2 * PI), rng.range(0.2f, 1.0f)) * rng.range(4.0f, 10.0f), 1.0f, 0.6f, bark);
+    }
+    if (rng.chance(0.5f))
+        for (int i = rng.rangeInt(2, 5); i > 0; --i) {
+            const float side = rng.chance(0.5f) ? 1.0f : -1.0f;
+            const vec3 p = glm::mix(a, e, rng.range(0.15f, 0.85f)) + vec3(0, rng.range(-0.3f, 0.3f) * r, side * (r + 0.5f));
+            b.blob(p, vec3(rng.range(1.5f, 2.8f), 0.8f, rng.range(1.5f, 2.5f)), fungus, 0.1f, 0.5f, rng.next(), true);
+        }
+    return b.build();
+}
+
+// Tree stump: short trunk with roots, cut or broken top, moss and occasional mushrooms.
+VoxelModel stump(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId bark = c.mat("bark", "deadwood");
+    const MaterialId cut = c.mat("cut", "wood_cut");
+    const MaterialId moss = c.mat("moss", "moss");
+    const float r = c.lenRange("radius", 3.0f, 5.0f);
+    const float h = c.lenRange("height", 4.0f, 9.0f);
+    const bool broken = rng.chance(0.45f);
+    const int ext = static_cast<int>(r * 3.2f) + 4;
+    ModelBuilder b({-ext, -6, -ext}, {ext + 1, static_cast<int>(h) + 10, ext + 1}, c.scale);
+    b.capsule(vec3(0, -3, 0), vec3(0, h + 4, 0), r * 1.1f, r, bark);
+    roots(b, rng, r, bark);
+    const u64 seed = rng.next();
+    const int R = static_cast<int>(r) + 2;
+    for (int z = -R; z <= R; ++z)
+        for (int x = -R; x <= R; ++x) {
+            const float top = broken ? h + 3.5f * (0.5f + 0.5f * valueNoise3(vec3(x * 0.6f, 0, z * 0.6f), seed)) : h;
+            bool first = true;
+            for (int y = static_cast<int>(h) + 9; y >= 0; --y) {
+                if (b.get({x, y, z}) == AIR) continue;
+                if (y > top) {
+                    b.set({x, y, z}, AIR);
+                    continue;
+                }
+                if (first) b.set({x, y, z}, broken ? bark : cut);
+                first = false;
+            }
+        }
+    // Moss on one side, low down.
+    const float mossAz = rng.range(0, 2 * PI);
+    for (int z = -ext; z <= ext; ++z)
+        for (int y = 0; y < static_cast<int>(h * 0.7f); ++y)
+            for (int x = -ext; x <= ext; ++x)
+                if (b.get({x, y, z}) == bark && std::cos(std::atan2(static_cast<float>(z), static_cast<float>(x)) - mossAz) > 0.3f &&
+                    valueNoise3(vec3(x, y, z) * 0.3f, seed + 1) > -0.2f)
+                    b.set({x, y, z}, moss);
+    if (rng.chance(0.4f)) {
+        const MaterialId capM = c.mat("cap", "mushroom_cap_brown");
+        for (int i = rng.rangeInt(1, 3); i > 0; --i) {
+            const float az = rng.range(0, 2 * PI);
+            const vec3 base(std::cos(az) * (r + 2.5f), 0, std::sin(az) * (r + 2.5f));
+            const float sh = rng.range(1.5f, 3.0f);
+            b.capsule(base, base + vec3(0, sh, 0), 0.6f, 0.6f, c.mat("stem", "mushroom_stem"), true);
+            mushroomCap(b, rng, base + vec3(0, sh + 0.5f, 0), rng.range(1.2f, 2.0f), capM, AIR);
+        }
+    }
+    return b.build();
+}
+
+// Twigs and leaf litter: a few thin sticks with side twigs lying on the ground, some brown leaves.
+VoxelModel twigs(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId wood = c.mat("wood", "deadwood");
+    const MaterialId litterA = c.mat("litter", "leaf_litter");
+    const MaterialId litterB = c.mat("litterAlt", "leaf_litter_dark");
+    const float spread = c.lenRange("radius", 5.0f, 9.0f);
+    const int ext = static_cast<int>(spread) + 14;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 6, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(2, 6); i > 0; --i) {
+        const vec3 p(rng.range(-spread, spread) * 0.6f, 0.5f, rng.range(-spread, spread) * 0.6f);
+        const float az = rng.range(0, 2 * PI);
+        const vec3 d(std::cos(az), rng.range(0.0f, 0.08f), std::sin(az));
+        const float len = rng.range(4.0f, 14.0f);
+        b.capsule(p, p + d * len, 0.55f, 0.5f, wood);
+        if (len > 7.0f) {
+            const vec3 q = p + d * (len * rng.range(0.3f, 0.7f));
+            const float az2 = az + (rng.chance(0.5f) ? 0.7f : -0.7f);
+            b.capsule(q, q + vec3(std::cos(az2), 0.05f, std::sin(az2)) * rng.range(2.0f, 5.0f), 0.5f, 0.5f, wood);
+        }
+    }
+    for (int i = rng.rangeInt(6, 20); i > 0; --i)
+        b.setIfAir(ivec3(static_cast<int>(rng.range(-spread, spread)), 0, static_cast<int>(rng.range(-spread, spread))),
+                   rng.chance(0.5f) ? litterA : litterB);
+    return b.build();
+}
+
+// Pebbles: a small group of round stones, partly sunk into the ground.
+VoxelModel pebbles(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId stones[3] = {c.mat("stone", "stone"), c.mat("stoneAlt", "stone_dark"), c.mat("stoneLight", "stone_light")};
+    const float spread = c.lenRange("radius", 3.0f, 7.0f);
+    const vec2 size(c.lenNum("sizeMin", 0.7f), c.lenNum("sizeMax", 2.2f));
+    const int ext = static_cast<int>(spread + size.y) + 3;
+    ModelBuilder b({-ext, -3, -ext}, {ext + 1, static_cast<int>(size.y * 2) + 3, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(2, 7); i > 0; --i) {
+        const float r = rng.range(size.x, size.y);
+        const vec3 p(rng.range(-spread, spread), r * 0.2f, rng.range(-spread, spread));
+        b.blob(p, vec3(r * rng.range(0.9f, 1.3f), r * rng.range(0.6f, 0.9f), r * rng.range(0.9f, 1.3f)), stones[rng.next() % 3],
+               0.2f, 0.8f, rng.next(), false);
+    }
+    return b.build();
+}
+
+// Mushroom group: 1-6 mushrooms of one kind (cap material from params), different sizes.
+VoxelModel mushrooms(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId stem = c.mat("stem", "mushroom_stem");
+    const MaterialId cap = c.mat("cap", "mushroom_cap_red");
+    const MaterialId dots = c.params.contains("dots") ? c.mat("dots", "mushroom_dots") : AIR;
+    const float spread = c.lenRange("radius", 2.0f, 5.0f);
+    const int ext = static_cast<int>(spread) + 6;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 12, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(1, 6); i > 0; --i) {
+        const vec3 p(rng.range(-spread, spread), 0, rng.range(-spread, spread));
+        const float big = rng.range(0.0f, 1.0f);
+        const float h = 1.0f + big * 3.5f;
+        b.capsule(p, p + vec3(0, h, 0), 0.5f + big * 0.4f, 0.5f, stem);
+        mushroomCap(b, rng, p + vec3(0, h + 0.4f, 0), 1.1f + big * 1.8f, cap, dots);
+    }
+    return b.build();
+}
+
+// Flower clump: a few flowers of mostly one color on stems of different height, leaves at the base. Big heads are
+// a plus shape (poppy, daisy), small ones a single voxel.
+VoxelModel flowerClump(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId stem = c.mat("stem", "grass_blade_dark");
+    std::vector<MaterialId> heads;
+    if (c.params.contains("colors"))
+        for (const auto& n : c.params["colors"]) heads.push_back(c.mats.id(n.get<std::string>()));
+    if (heads.empty()) heads.push_back(c.mats.id("flower_red"));
+    const MaterialId center = c.params.contains("center") ? c.mat("center", "flower_center") : AIR;
+    const bool bigHeads = c.num("bigHeads", 0.5f) > rng.range(0.0f, 1.0f);
+    const MaterialId mainHead = heads[rng.next() % heads.size()];
+    const float spread = c.lenRange("radius", 1.5f, 3.5f);
+    const vec2 hRange(c.lenNum("stemMin", 2.0f), c.lenNum("stemMax", 6.0f));
+    const int ext = static_cast<int>(spread) + 3;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, static_cast<int>(hRange.y) + 4, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(3, 8); i > 0; --i) {
+        const ivec3 base(static_cast<int>(std::round(rng.range(-spread, spread))), 0, static_cast<int>(std::round(rng.range(-spread, spread))));
+        const int h = static_cast<int>(rng.range(hRange.x, hRange.y));
+        for (int y = 0; y < h; ++y) b.setIfAir(base + ivec3(0, y, 0), stem);
+        b.setIfAir(base + ivec3(rng.chance(0.5f) ? 1 : -1, 0, 0), stem); // leaf
+        const MaterialId head = rng.chance(0.8f) ? mainHead : heads[rng.next() % heads.size()];
+        const ivec3 top = base + ivec3(0, h, 0);
+        if (bigHeads) {
+            for (const ivec3 o : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 0, 1), ivec3(0, 0, -1)}) b.set(top + o, head);
+            b.set(top, center != AIR ? center : head);
+        } else {
+            b.set(top, head);
+        }
+    }
+    return b.build();
+}
+
 using GenFn = VoxelModel (*)(Ctx&);
 const std::unordered_map<std::string, GenFn>& registry() {
     static const std::unordered_map<std::string, GenFn> r = {
@@ -771,6 +1058,9 @@ const std::unordered_map<std::string, GenFn>& registry() {
         {"tree_acacia", treeAcacia},       {"bush", bush},                {"rock", rock},
         {"house", house},                  {"well", well},                {"lamp_post", lampPost},
         {"tower", tower},                  {"stone_circle", stoneCircle}, {"ruins", ruins},
+        {"tree_pine", treePine},           {"fern", fern},                {"fallen_log", fallenLog},
+        {"stump", stump},                  {"twigs", twigs},              {"pebbles", pebbles},
+        {"mushrooms", mushrooms},          {"flower_clump", flowerClump},
     };
     return r;
 }

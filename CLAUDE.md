@@ -37,7 +37,8 @@ assets/          JSON-Daten (siehe README)
   LOD-Ebene. Platzierung = Stempeln mit 90°-Rotationen, keine Generierung pro Baum. Generatoren zeichnen in Entwurfseinheiten
   zu 0,1 m, `ModelBuilder` rastert bei der echten `voxelSize` (D22); Längen in `structures.json` in Metern.
   Baumkronen = Laubballen (Lobes) aus kleinen Büscheln an einem Astskelett, drei Blatttöne (`drawLobes` in
-  `Generators.cpp`, D23). Arten: Eiche, alte Eiche, Buche, Ahorn, Birke, Kiefer, Akazie.
+  `Generators.cpp`, D23). Arten: Eiche, alte Eiche, Buche, Ahorn, Birke, Fichte, Tanne, Waldkiefer, Akazie;
+  Waldboden (Ebene `floor`, 1,1-m-Zellen): Farne, Totholz, Stümpfe, Zweige, Kiesel, Pilze, Blumenbüschel (D24).
 * **Gras**: Büschel auf 0,5-m-Raster aus einzelnen Halmen mit Lücken, `biomes.json` → `grass.density` (Anteil Zellen),
   `maxHeight` in Metern. Mehrere Zufallswerte aus einem Hash nur per `hashCombine(h, k)`, nie `h >> k` (D23).
 
@@ -91,6 +92,8 @@ Standardwelt (`{"renderer":{"vsync":false}}`) läuft damit auch auf lavapipe (16
 (`--walk --move-realtime --move 4.3,0,0 --move-frames 120 --capture-every 2`, Log nennt Position und Belichtung
 je Bild), LOD-Ansicht `--debug-view 2` mit `renderer.taa=false` für deterministische Geometrievergleiche.
 `./build/voxelgame --map map.bmp --find-caves` prüft die Weltgenerierung in < 2 s ohne GPU.
+`./build/voxelgame --catalog dir [--catalog-filter oak,fern]` rendert alle Strukturvarianten (CPU, < 5 s) nach
+`dir/<id>.bmp`, mit 1,8-m-Figur als Maßstab – für Modellarbeit statt Screenshots im Spiel.
 Streaming-Test: `--fly --move 0,0,40 --move-frames 60` fliegt nach dem Laden und nimmt sofort auf.
 Ohne GPU: `--stream-test 20 --pos x,0,z --move 4.3,0,0` geht in Echtzeit über den Boden und misst je Ebene
 Umschaltungen, Lücken im Sichtbereich und GPU-Speicher (Budget nur verbucht).

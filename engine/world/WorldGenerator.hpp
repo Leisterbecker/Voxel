@@ -39,6 +39,9 @@ struct SurfaceBiome {
     float strataThickness = 2.0f; // meters
     float grassDensity = 0.0f;
     int grassMaxHeight = 4; // voxels
+    float grassTallShare = 0.0f; // rough share of the area covered by tall-grass patches
+    int grassTallHeight = 0;     // voxels, tallest blade inside such a patch
+    MaterialId grassSeed = AIR;  // optional seed-head tip on tall blades
     std::vector<MaterialId> grass;
     float flowerDensity = 0.0f;
     std::vector<MaterialId> flowers;

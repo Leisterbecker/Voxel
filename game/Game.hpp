@@ -33,6 +33,8 @@ struct LaunchOptions {
     std::filesystem::path map;           // write a top-down world map and exit
     double mapRadius = 1500.0;           // meters
     bool findCaves = false;              // with --map: also list cave spots
+    std::filesystem::path catalog;       // render every structure variant to <dir>/<id>.bmp and exit
+    std::string catalogFilter;           // with --catalog: comma-separated structure ids (empty = all)
     std::optional<dvec3> move;           // automated: after loading, fly with this velocity (m/s) ...
     int moveFrames = 90;                 // ... for this many frames of 1/30 s, then capture without waiting
     bool walk = false;                   // --move on the ground (feet on the terrain surface) instead of flying

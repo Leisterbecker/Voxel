@@ -75,6 +75,7 @@ void StructureLibrary::load(const nlohmann::json& j, MaterialRegistry& materials
         s.id = def.at("id").get<std::string>();
         s.sink = static_cast<int>(std::lround(def.value("sink", 0.2f) / voxelSize));
         s.replaceSolid = def.value("replaceSolid", false);
+        s.maxSlope = def.value("maxSlope", s.maxSlope);
         const nlohmann::json params = def.value("params", nlohmann::json::object());
 
         std::vector<VoxelModel> bases;
