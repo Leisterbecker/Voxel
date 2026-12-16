@@ -220,7 +220,9 @@ Primärstrahl ~36 %, indirekter Strahl samt Schatten am Abprallpunkt ~60 %, AO ~
    stammen (Gauß, σ = 2 px) – bis zu 9 unabhängige Strahlen pro Pixel und Frame, ruhiger als vorher ein Strahl in
    voller Auflösung, kein Licht über Kanten. Ohne passendes Sample behält der Pixel in diesem Frame seine History.
    Sonnenschatten und AO bleiben in voller Auflösung, Wassergrund rechnet weiter vollständig im Raymarch-Pass.
-3. **Belegungsmaske je Brick** (bitgleiche Geometrie): 2 Wörter vor den Voxeln, ein Bit je 2³-Zelle; der Strahl
+3. **Belegungsmaske je Brick** (bitgleiche Geometrie): 2 Wörter in einem eigenen Puffer (Binding 15), ein Bit je
+   2³-Zelle – so bleibt ein Brick genau 1 KiB und die Pools füllen das Puffer-Limit (zuerst lagen die Wörter vor den
+   Voxeln: 1032 B je Brick, auf lavapipe nur noch 64-MB-Pools, 1 GB statt 2 GB, ~4800 fehlende Chunks); der Strahl
    überspringt leere Zellen in dichten Bricks in einem Schritt (Blattbüschel, Gras). Primärstrahl nochmals −20 %,
    Speicher +0,8 %.
 4. **Inhaltsobergrenze je Ebene** (bitgleich): Beim Grid-Upload wird die höchste Chunk-Reihe mit Inhalt bestimmt
