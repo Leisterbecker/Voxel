@@ -235,3 +235,59 @@ Programmkopien (alt/neu) messen, nie gegen ältere Läufe.
 Ergebnis auf lavapipe (Wald, 640×360): 400 → ~165 ms gesamt, mittlere Bildhelligkeit gleich. Verworfen: Nebelfarbe
 ohne Wolken (kein messbarer Gewinn, minimal anderes Bild).
 GPU-Zeit je Pass steht im F1-Fenster und im Log (`passTimings`).
+
+## D-W1 – Wetter als einzige Quelle der Atmosphäre (`AtmosphereState`)
+Nebeldichte, Himmels- und Sonnenfarben waren fest in `Game::buildUniforms` und `skyColor`/`applyFog` verdrahtet.
+Jetzt beschreibt `AtmosphereState` (engine/world/Atmosphere.hpp) alles, was in der Luft ist: Dunst (Dichte,
+Höhenabfall, Farbe), Bodennebel (Dichte, Höhe über dem Talboden, Abfall, Flecken, Farbe), Wolken (Bedeckung,
+Dichte, Höhe, Dicke, Gewichte für Haufen-, Schicht- und Federwolken), Wind (Richtung, Stärke, Böen), Regen und
+Schneefall getrennt (Regen → Schnee blendet weich), Nässe, Schneedecke, Gewitter. Alle Felder sind Floats/Farben,
+Zustände werden linear überblendet (Windrichtung über den kürzeren Bogen). Voreinstellungen mit Vererbung (`base`)
+und ein Tagesablauf (z. B. Morgendunst 6:30, Dunst am Abend) stehen in `assets/weather.json`; der
+`WeatherController` nähert den aktuellen Zustand exponentiell dem Ziel (≈ 95 % nach `transitionSeconds`), egal ob
+das Ziel aus dem Tagesablauf, einer festen Voreinstellung (F1, `--weather`) oder den Reglern kommt. Später setzt
+ein Wettersystem bzw. die Makrosimulation (D10) das Ziel per `setTarget`.
+Nicht im Zustand: Licht- und Himmelsfarben. Sie folgen aus Tageszeit + Zustand + physikalischen Konstanten
+(`assets/atmosphere.json`, D-W2). Bodennebel liegt auf dem „Talboden“ um die Kamera (Mischung aus tiefster und
+mittlerer Geländehöhe im Umkreis von 150 m, zeitlich geglättet), sammelt sich also in Senken.
+Regen-/Schneepartikel, nasse und verschneite Oberflächen und Wind in Gras/Blättern sind als Zustand vorhanden,
+aber noch nicht dargestellt; Regen und Schnee wirken bisher über Wolken, Dunst und Licht.
+
+## D-W2 – Physikalischer Himmel mit LUTs, Sonne/Mond aus der Atmosphäre
+Himmel nach Hillaire (2020): Transmittance-LUT (256×64, Bruneton-Parametrisierung) und Sky-View-LUT (192×108,
+Einfachstreuung Rayleigh + Mie + Ozonabsorption plus isotroper Mehrfachstreu-Näherung), beide jedes Frame neu
+(Pass `sky`, < 2 % der Framezeit), weil der Dunst die Mie-Trübung ändert (`hazeDensity / hazeReference`).
+Sonnen- und Mondlicht am Boden = Beleuchtungsstärke × Transmission zur Kamerahöhe (CPU, gleiche Integration),
+deshalb wird tiefe Sonne von selbst golden und rot, ohne Farbtabellen. Der Spiel-Himmel ist heller als reine
+Einfachstreuung (`skyScale` 3), damit Schatten wie bisher aufgehellt bleiben. Nachts wird der Mond zum Hauptlicht
+(Phase als beleuchteter Anteil, bläulich), sobald er heller als die Sonne ist. Sterne (Hash-Zellen, drehen um den
+Himmelspol), Mondscheibe mit Phase und Halo, Nachthimmel-Leuchten (`airglow`).
+Wolken: eine Schicht (Höhe und Dicke aus dem Zustand) mit Haufen-/Schichtwolken als Mischung zweier fbm-Formen,
+Selbstverschattung durch eine zweite Probe zur Sonne, Licht in Wolkenhöhe aus der Transmittance-LUT (Wolken
+glühen nach Sonnenuntergang noch rot), Federwolken als dünne Streifen entlang des Windes. Wolken ziehen mit dem
+Wind; ihr Schatten am Boden wird in `sunShadow()` pro Punkt ausgewertet (wandernde Wolkenschatten, Bedeckung
+dunkelt das direkte Licht ab). Unter einer Wolkendecke wird das Umgebungslicht nach Dichte × Dicke gedämpft.
+Ferner Dunst nimmt die Horizontfarbe der Sky-View-LUT an (ein langer Weg durch Luft konvergiert gegen sie): ferne
+Berge verschwimmen farbrichtig mit dem Himmel, golden zur Sonne hin, blau gegenüber. Erster Versuch mit
+„Sonnenlicht × Phase + Himmelsmittel“ als Dunstfarbe ergab einen weißlichen Schleier über dem Abendhimmel.
+
+## D-W3 – Volumetrisches Licht: raygetracte Sonnen-Schattenkarte + halbe Auflösung
+Lichtschächte durch Baumkronen und im Nebel: Der Pass `volumetric` tastet je 2×2-Block den Sichtstrahl bis zur
+Oberfläche (höchstens `range`, Standard 96 m) mit 4/8/16 Proben ab (quadratische Abstände, Jitter je Pixel und
+Frame über die Goldener-Schnitt-Folge), summiert Dunst- und Nebel-Einstreuung (Henyey-Greenstein, Sonne/Mond
+verschattet + Himmelslicht) und mittelt das Ergebnis (Einstreuung, Transmission) über ~10 Frames. Reprojektion über
+den Endpunkt des Strahlabschnitts, History nur bei gleicher Abschnittslänge (keine Schlieren an Tiefenkanten).
+`composite` skaliert tiefenbewusst hoch (4 Nachbarn, Gewicht nach Tiefenähnlichkeit) und legt den analytischen
+Dunst/Nebel (Höhenprofil geschlossen integriert) für den Rest bis zur Oberfläche dahinter. Der Höhennebel ist damit
+Teil dieses Modells; ohne Volumetrik (Qualität 0) gilt die analytische Lösung über die ganze Strecke.
+Verschattung der Proben: Ein Schattenstrahl je Probe kostete auf lavapipe am Abend mehr als der ganze
+Raymarch-Pass (284 vs. 237 ms). Stattdessen eine **raygetracte Schattenkarte** (512² Texel in der Ebene senkrecht
+zum Licht, Texel `2,2 · range / 512` ≈ 0,4 m, in Weltkoordinaten verankert und toroidal adressiert, jedes Frame
+ein Viertel der Zeilen neu). Je Texel ein Strahl ab der sonnenseitigen Kante der Ebene-1-Box (20-cm-Daten) durch
+die Kamera-Ebene hindurch; der erste Treffer ergibt die Lichttiefe. Ein zusätzlicher grober Strahl von dort zur
+Sonne (ab Ebene 2) erfasst ferne Verdecker (Berge bei Sonnenuntergang) und verschattet die ganze Spalte. Die
+Proben vergleichen nur noch Tiefen (bilinear über 4 Texel). Ergebnis Abend: 284 → 43 ms, Lichtschächte gleich.
+(`traceRay` wechselt Ebenen nur von fein nach grob, deshalb starten die Strahlen innerhalb der Ebene-1-Box.)
+Kosten (lavapipe, Standardwelt, 960×540, Qualität 2 = 8 Proben): `sky` 4–7 ms, `volumetric` 29–49 ms
+(12–20 % des Raymarch-Passes); Frame gesamt gegenüber vorher etwa +10 %. Auf der GTX 1660 noch nicht gemessen –
+F1 und die Log-Zeilen zeigen beide Pässe; Qualität 1 (4 Proben) oder 0 (aus) über F1 / `--volumetric`.

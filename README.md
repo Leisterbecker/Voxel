@@ -133,16 +133,17 @@ Linux: `cmake --preset ninja-release && cmake --build --preset ninja-release`, S
 | F3 | Debug-Ansicht durchschalten |
 | Esc | Maus freigeben (Klick ins Fenster fängt sie wieder) |
 
-Im Debug-Fenster: Tageszeit, Grafikoptionen, LOD-Statistik, nahe Orte mit Teleport.
+Im Debug-Fenster: Tageszeit, Grafikoptionen, Wetter (Voreinstellungen, Regler für jeden Wert, Mondphase,
+Qualität des volumetrischen Lichts), LOD-Statistik, nahe Orte mit Teleport.
 
 ## Kommandozeile
 
 ```
-voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--fly] [--size w,h]
-          [--screenshot datei.bmp] [--validation] [--debug-view 0-7]
+voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--weather name] [--volumetric 0-3]
+          [--fly] [--size w,h] [--screenshot datei.bmp] [--validation] [--debug-view 0-7]
           [--move vx,vy,vz] [--move-frames n] [--walk] [--move-realtime]
           [--capture-every n] [--stream-test sekunden]
-          [--features-off shadows,ao,indirect,water,temporal,exposure]
+          [--features-off shadows,ao,indirect,water,temporal,exposure,volumetric]
           [--settings override.json] [--map karte.bmp [--map-radius m] [--find-caves]]
 ```
 
@@ -155,6 +156,9 @@ voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--fly] [--size w,h]
   Schritte à 1/30 s und nimmt das Bild sofort auf – Test für Streaming-Artefakte.
 * `--walk` läuft bei `--move` wie ein Spieler (W gedrückt, ab 5 m/s mit Shift; Richtung aus `--move`, echte Physik), `--move-realtime` bewegt nach echter Frame-Zeit,
   `--capture-every n` speichert zusätzlich jedes n-te Bild als `<name>_NNNN.bmp` (Bildserie).
+* `--weather` wählt eine Wetter-Voreinstellung aus `assets/weather.json` (`clear`, `hazy`, `morningMist`, `fog`,
+  `overcast`, `rain`, `storm`, `snow`) statt des Tagesablaufs; `--volumetric` setzt die Qualität des volumetrischen
+  Lichts (0 aus, 1–3 = 4/8/16 Proben je Sichtstrahl).
 * `--features-off` schaltet Lichtanteile ab (Profiling); die GPU-Zeit je Pass steht im Log und im F1-Fenster.
 * `--stream-test` (ohne GPU): bewegt die Kamera in Echtzeit mit `--move` (Standard Gehtempo) über den Boden und
   meldet je LOD-Ebene Umschaltungen, Lücken im Sichtbereich und den GPU-Speicherbedarf.
@@ -169,6 +173,9 @@ Fast alles ist datengetrieben in `assets/`:
 * `biomes.json` – Ober- und Untergrundbiome
 * `worldgen.json` – Gelände, Flüsse, Höhlen, Noise, Dörfer, POIs
 * `structures.json` – Bäume, Häuser, Türme … (prozedurale Generatoren oder MagicaVoxel `.vox`)
+* `weather.json` – Wetter-Voreinstellungen (Dunst, Nebel, Wolken, Wind, Niederschlag, Nässe, Schnee, Gewitter)
+  und der Tagesablauf (z. B. Morgendunst)
+* `atmosphere.json` – physikalische Himmelskonstanten (Rayleigh/Mie/Ozon), Sonne, Mond, Sterne
 
 Weitere Doku: [`CLAUDE.md`](CLAUDE.md) (Architektur), [`docs/ROADMAP.md`](docs/ROADMAP.md),
 [`docs/DECISIONS.md`](docs/DECISIONS.md).

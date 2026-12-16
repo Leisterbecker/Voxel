@@ -1,0 +1,179 @@
+#include "render/Sky.hpp"
+
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
+namespace vox {
+
+namespace {
+
+constexpr float PI = std::numbers::pi_v<float>;
+
+vec3 readVec3(const nlohmann::json& j, const char* key, vec3 fallback) {
+    if (!j.contains(key)) return fallback;
+    const auto& a = j.at(key);
+    if (a.is_number()) return vec3(a.get<float>());
+    return vec3(a.at(0).get<float>(), a.at(1).get<float>(), a.at(2).get<float>());
+}
+
+float smoothstep(float e0, float e1, float x) {
+    const float t = std::clamp((x - e0) / (e1 - e0), 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+// Path of a body across the sky for a given angle (0 = rising in the east, pi/2 = highest, pi = setting). The
+// path is tilted towards +z (the sun stands in the south-ish at noon), as before the atmosphere model.
+vec3 orbitDir(float angle) { return glm::normalize(vec3(std::cos(angle) * 0.85f, std::sin(angle), 0.35f)); }
+
+float luminance(vec3 c) { return glm::dot(c, vec3(0.2126f, 0.7152f, 0.0722f)); }
+
+vec2 windVector(const AtmosphereState& w) {
+    const float d = glm::radians(w.windDir);
+    return vec2(std::sin(d), -std::cos(d)) * w.windSpeed;
+}
+
+} // namespace
+
+void Sky::load(const nlohmann::json& j) {
+    groundRadius_ = j.value("planetRadius", groundRadius_);
+    topRadius_ = groundRadius_ + j.value("atmosphereHeight", topRadius_ - groundRadius_);
+    rayleigh_ = readVec3(j, "rayleighScattering", rayleigh_);
+    rayleighH_ = j.value("rayleighScaleHeight", rayleighH_);
+    mieScattering_ = j.value("mieScattering", mieScattering_);
+    mieAbsorption_ = j.value("mieAbsorption", mieAbsorption_);
+    mieH_ = j.value("mieScaleHeight", mieH_);
+    mieG_ = j.value("mieG", mieG_);
+    ozone_ = readVec3(j, "ozoneAbsorption", ozone_);
+    ozoneCenter_ = j.value("ozoneCenter", ozoneCenter_);
+    ozoneWidth_ = j.value("ozoneWidth", ozoneWidth_);
+    hazeReference_ = j.value("hazeReference", hazeReference_);
+    sunIlluminance_ = j.value("sunIlluminance", 3.5f) * readVec3(j, "sunColor", vec3(1.0f));
+    sunRadius_ = glm::radians(j.value("sunAngularRadiusDeg", glm::degrees(sunRadius_)));
+    skyScale_ = j.value("skyScale", skyScale_);
+    multipleScattering_ = j.value("multipleScattering", multipleScattering_);
+    moonIlluminance_ = j.value("moonIlluminance", 0.16f) * readVec3(j, "moonColor", vec3(1.0f));
+    moonPhase = j.value("moonPhase", moonPhase);
+    moonRadius_ = glm::radians(j.value("moonAngularRadiusDeg", glm::degrees(moonRadius_)));
+    starBrightness_ = j.value("starBrightness", starBrightness_);
+    airglow_ = readVec3(j, "airglow", airglow_);
+    poleElevation_ = glm::radians(j.value("starPoleElevationDeg", glm::degrees(poleElevation_)));
+}
+
+float Sky::turbidity(const AtmosphereState& w) const {
+    return std::clamp(w.hazeDensity / std::max(hazeReference_, 1e-6f), 0.3f, 12.0f);
+}
+
+vec3 Sky::transmittance(float h, float mu, float turb) const {
+    const float r = groundRadius_ + std::max(h, 1.0f);
+    const float disc = r * r * (mu * mu - 1.0f);
+    if (mu < 0.0f && disc + groundRadius_ * groundRadius_ >= 0.0f) return vec3(0.0f); // hits the ground
+    const float d = -r * mu + std::sqrt(std::max(disc + topRadius_ * topRadius_, 0.0f));
+    constexpr int N = 64;
+    vec3 tau(0.0f);
+    for (int i = 0; i < N; ++i) {
+        // Quadratic sample distribution: dense near the start, where the air is densest.
+        const float a = static_cast<float>(i) / N, b = static_cast<float>(i + 1) / N;
+        const float t = d * (a + b) * 0.5f * (a + b) * 0.5f;
+        const float dt = d * (b * b - a * a);
+        const float ri = std::sqrt(r * r + t * t + 2.0f * r * mu * t);
+        const float hi = ri - groundRadius_;
+        const float dO = std::max(0.0f, 1.0f - std::abs(hi - ozoneCenter_) / ozoneWidth_);
+        tau += dt * (rayleigh_ * std::exp(-hi / rayleighH_) + (mieScattering_ + mieAbsorption_) * turb * std::exp(-hi / mieH_) +
+                     ozone_ * dO);
+    }
+    return glm::exp(-tau);
+}
+
+void Sky::update(float dt, const AtmosphereState& w) {
+    // Clouds drift with the wind (stronger aloft); the fog noise drifts with the surface wind.
+    const vec2 wind = windVector(w);
+    cloudDrift_ += wind * 3.0f * dt;
+    fogDrift_ += wind * dt;
+    // Keep the drift bounded (the shaders use it as noise offset; float precision).
+    for (vec2* v : {&cloudDrift_, &fogDrift_})
+        for (int i = 0; i < 2; ++i) (*v)[i] = std::fmod((*v)[i], 1.0e6f);
+
+    // Lightning: random flashes, each a short double flicker.
+    flash_ *= std::exp(-dt * 9.0f);
+    if (w.storm > 0.01f) {
+        flashTimer_ -= dt;
+        if (flashTimer_ <= 0.0f) {
+            rng_ = rng_ * 1664525u + 1013904223u;
+            const float u = static_cast<float>(rng_ >> 8) / 16777216.0f;
+            flash_ = 1.0f;
+            // Mean interval shrinks with storm strength (about 10 s at 0.5, 5 s at 1).
+            flashTimer_ = -std::log(std::max(u, 1e-4f)) * 5.0f / w.storm;
+            if (u < 0.35f) flashTimer_ = std::min(flashTimer_, 0.15f); // second stroke right after
+        }
+    } else {
+        flashTimer_ = 0.0f;
+    }
+}
+
+SkyLight Sky::light(float hour, float cameraAltitude, const AtmosphereState& w) const {
+    SkyLight l;
+    const float dayAngle = (hour - 6.0f) / 12.0f * PI;
+    l.sunDir = orbitDir(dayAngle);
+    // The moon lags the sun by its phase: full moon (0.5) rises at sunset.
+    l.moonDir = orbitDir(dayAngle - moonPhase * 2.0f * PI);
+    const float turb = turbidity(w);
+    const float h = std::max(cameraAltitude, 1.0f);
+    const float r = groundRadius_ + h;
+    const float horizonMu = -std::sqrt(std::max(0.0f, 1.0f - (groundRadius_ / r) * (groundRadius_ / r)));
+    // Light of a disc of angular radius `radius` partly below the horizon: transmittance just above the
+    // horizon times the visible fraction.
+    auto bodyLight = [&](vec3 dir, float radius) {
+        const float elev = std::asin(std::clamp(dir.y, -1.0f, 1.0f)) - std::asin(horizonMu);
+        const float visible = smoothstep(-radius, radius, elev);
+        if (visible <= 0.0f) return vec3(0.0f);
+        return transmittance(h, std::max(dir.y, horizonMu + 1e-4f), turb) * visible;
+    };
+    const vec3 sun = sunIlluminance_ * bodyLight(l.sunDir, sunRadius_);
+    const float moonLit = 0.5f - 0.5f * std::cos(moonPhase * 2.0f * PI);
+    const vec3 moon = moonIlluminance_ * moonLit * bodyLight(l.moonDir, moonRadius_);
+    l.moonIsLight = luminance(moon) > luminance(sun);
+    l.lightDir = l.moonIsLight ? l.moonDir : l.sunDir;
+    l.lightColor = l.moonIsLight ? moon : sun;
+    l.day = std::clamp(l.sunDir.y * 4.0f + 0.2f, 0.0f, 1.0f);
+    return l;
+}
+
+AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBaseAltitude, float time,
+                                 const AtmosphereState& w, const VolumetricSettings& vol) const {
+    const SkyLight l = light(hour, cameraAltitude, w);
+    AtmosphereUniforms a{};
+    a.sunDir = vec4(l.sunDir, sunRadius_);
+    a.sunIlluminance = vec4(sunIlluminance_, skyScale_);
+    const float moonLit = 0.5f - 0.5f * std::cos(moonPhase * 2.0f * PI);
+    a.moonDir = vec4(l.moonDir, moonLit);
+    a.moonIlluminance = vec4(moonIlluminance_, moonRadius_);
+    const float turb = turbidity(w);
+    a.rayleigh = vec4(rayleigh_, rayleighH_);
+    a.mie = vec4(mieScattering_ * turb, mieAbsorption_ * turb, mieH_, mieG_);
+    a.ozone = vec4(ozone_, ozoneCenter_);
+    a.planet = vec4(groundRadius_, topRadius_, std::max(cameraAltitude, 1.0f), ozoneWidth_);
+    a.haze = vec4(w.hazeDensity, w.hazeFalloff, multipleScattering_, 0.7f);
+    a.hazeTint = vec4(w.hazeTint, 2000.0f);
+    a.fog = vec4(w.fogDensity, fogBaseAltitude + w.fogTop, w.fogFalloff, w.fogNoise);
+    a.fogTint = vec4(w.fogTint, 0.45f);
+    a.clouds = vec4(std::clamp(w.cloudCover, 0.0f, 1.0f), std::clamp(w.cloudDensity, 0.0f, 1.0f), w.cloudBase,
+                    w.cloudThickness);
+    a.cloudType = vec4(w.cloudCumulus, w.cloudStratus, w.cloudCirrus, std::fmod(time, 10000.0f));
+    a.wind = vec4(cloudDrift_, w.windSpeed, w.windGust);
+    a.weather = vec4(w.rain, w.snow, w.wetness, w.snowCover);
+    const float night = smoothstep(0.02f, -0.18f, l.sunDir.y);
+    a.storm = vec4(w.storm, flash_, starBrightness_, night);
+    a.airglow = vec4(airglow_, 0.0f);
+    // Celestial pole towards the north (-z), stars turn once per day.
+    a.starAxis = vec4(glm::normalize(vec3(0.0f, std::sin(poleElevation_), -std::cos(poleElevation_))),
+                      hour / 24.0f * 2.0f * PI);
+    a.volume = vec4(static_cast<float>(std::max(vol.steps, 0)), vol.range, 0.0f, std::fmod(time, 10000.0f));
+    // The sun shadow map (512 texels) covers the volumetric range around the camera with some margin.
+    a.fogBase = vec4(fogDrift_, vol.range * 2.2f / 512.0f, 0.0f);
+    return a;
+}
+
+} // namespace vox

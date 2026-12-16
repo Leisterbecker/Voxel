@@ -305,10 +305,12 @@ vec3 coneDir(vec3 d, vec2 u, float radius) {
     return normalize(d + t * (r * cos(phi)) + b * (r * sin(phi)));
 }
 
+// Visibility of the main light: voxel shadow times the drifting cloud shadow (atmosphere.glsl).
 float sunShadow(vec3 pos, int level, vec2 u) {
-    if ((U.flags.x & FEATURE_SHADOWS) == 0u) return 1.0;
+    float clouds = cloudShadow((pos + vec3(U.origin.xyz)) * U.camPos.w);
+    if ((U.flags.x & FEATURE_SHADOWS) == 0u) return clouds;
     Hit sh = traceRay(pos, coneDir(U.sunDir.xyz, u, U.lighting.x), 0.0, 1e6, level, MAT_LIQUID);
-    return sh.hit ? 0.0 : 1.0;
+    return sh.hit ? 0.0 : clouds;
 }
 
 // Radiance arriving along an indirect ray: sky, or the sunlit / emissive surface it hits (one bounce).

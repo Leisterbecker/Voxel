@@ -1,13 +1,16 @@
 #pragma once
-// Frame loop: uploads world changes, then three compute passes (optionally at reduced resolution):
+// Frame loop: uploads world changes, then compute passes (optionally at reduced resolution):
+//   sky_*.comp     - atmosphere LUTs (transmittance, sky view) for the current weather and sun
 //   raymarch.comp  - primary rays + sun light sample per pixel into a lighting G-buffer
 //   indirect.comp  - one indirect ray per 2x2 block (half resolution)
 //   temporal.comp  - reprojects and accumulates the light over frames (ping-pong history)
+//   volumetric.comp - shadowed haze / fog in-scattering near the camera (half resolution, accumulated)
 //   exposure.comp  - eye adaptation
 //   composite.comp - light * albedo + direct radiance, fog, tone mapping
 //   taa.comp       - temporal anti-aliasing (jittered primary rays) into the output image
 // The result is blitted to the swapchain and the Dear ImGui overlay is drawn on top.
 #include "render/GpuWorld.hpp"
+#include "render/Sky.hpp"
 #include "render/VulkanContext.hpp"
 
 #include <array>
@@ -31,10 +34,10 @@ struct FrameUniforms {
     vec4 camForward; // w: tan(fovY / 2)
     vec4 camRight;   // w: aspect ratio
     vec4 camUp;      // w: time (s)
-    vec4 sunDir;     // xyz: direction towards the sun, w: sun intensity
-    vec4 sunColor;   // rgb, w: ambient strength
-    vec4 skyZenith;  // rgb, w: fog density (1/m)
-    vec4 skyHorizon; // rgb, w: exposure
+    vec4 sunDir;     // xyz: direction towards the main light (sun, or the moon at night), w: its intensity
+    vec4 sunColor;   // rgb: its color after the atmosphere, w: ambient strength
+    vec4 skyZenith;  // unused (sky and fog come from AtmosphereUniforms)
+    vec4 skyHorizon; // rgb: unused, w: exposure
     ivec4 grid;      // xyz: chunks per level, w: level count
     ivec4 origin;    // xyz: render origin (low 32 bits, level-0 voxels), w: frame index
     uvec4 flags;     // x: feature bits, y: debug view, z/w: render size
@@ -81,6 +84,8 @@ public:
     // Renders and presents one frame. ImGui::Render() must have been called before. `makeUniforms` runs after
     // this frame's world uploads were staged, so it can use GpuWorld::gridBox() for the level boxes.
     void render(const std::function<FrameUniforms()>& makeUniforms);
+    // Weather and sky for the next rendered frame (see render/Sky.hpp).
+    void setAtmosphere(const AtmosphereUniforms& a) { atmosphere_ = a; }
     void requestResize() { resizeRequested_ = true; }
     void setRenderScale(float scale);
     float renderScale() const { return settings_.renderScale; }
@@ -93,9 +98,9 @@ public:
     bool screenshotPending() const { return !screenshotPath_.empty(); }
     double gpuFrameMs() const { return gpuMs_; }
     // Smoothed GPU time per pass (see PASS_NAMES).
-    static constexpr int PASS_COUNT = 6;
-    static constexpr const char* PASS_NAMES[PASS_COUNT] = {"raymarch", "indirect", "temporal", "exposure", "composite",
-                                                          "taa"};
+    static constexpr int PASS_COUNT = 8;
+    static constexpr const char* PASS_NAMES[PASS_COUNT] = {"sky",      "raymarch", "indirect",  "temporal",
+                                                          "volumetric", "exposure", "composite", "taa"};
     double passMs(int pass) const { return passMs_[pass]; }
     std::string passTimings() const;
     // Eye adaptation state from the GPU (one frame or so behind).
@@ -106,6 +111,7 @@ private:
     void createSwapchain();
     void destroySwapchain();
     void createTarget();
+    void createLuts();
     void createPipelines();
     void destroyTargets();
     void initImGui();
@@ -119,6 +125,7 @@ private:
         VkFence fence = VK_NULL_HANDLE;
         VkSemaphore imageAvailable = VK_NULL_HANDLE;
         Buffer uniforms;
+        Buffer atmosphere;
         VkDescriptorSet set = VK_NULL_HANDLE;
         VkQueryPool timestamps = VK_NULL_HANDLE;
         bool timestampsValid = false;
@@ -145,6 +152,10 @@ private:
     Image gColor_;                        // tone-mapped color before TAA
     Image gIndirect_;                     // indirect light, half resolution
     std::array<Image, 2> colorHistory_{}; // TAA history (ping-pong)
+    std::array<Image, 2> volume_{};       // volumetric light, half resolution (ping-pong)
+    Image transmittanceLut_, skyViewLut_; // atmosphere LUTs (fixed size)
+    Image sunShadowMap_;                  // ray-traced shadow map for the volumetric light (persistent)
+    AtmosphereUniforms atmosphere_{};
     bool historyValid_ = false;
     u32 historyIndex_ = 0;
     FrameUniforms prev_{};
@@ -162,6 +173,10 @@ private:
     VkPipeline exposurePipeline_ = VK_NULL_HANDLE;
     VkPipeline taaPipeline_ = VK_NULL_HANDLE;
     VkPipeline indirectPipeline_ = VK_NULL_HANDLE;
+    VkPipeline skyTransmittancePipeline_ = VK_NULL_HANDLE;
+    VkPipeline skyViewPipeline_ = VK_NULL_HANDLE;
+    VkPipeline volumetricPipeline_ = VK_NULL_HANDLE;
+    VkPipeline sunShadowPipeline_ = VK_NULL_HANDLE;
     Buffer exposureBuffer_; // persistent eye adaptation state (host visible for the debug UI)
 
     std::array<Frame, FRAMES> frames_;

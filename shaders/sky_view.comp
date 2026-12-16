@@ -1,0 +1,43 @@
+#version 460
+// Sky view LUT: single scattering (Rayleigh + Mie, ozone absorption) plus an isotropic multiple-scattering
+// approximation, integrated from the camera altitude for every view direction relative to the sun. Low sun light
+// travels through much air, so evenings turn golden and red by themselves.
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+#include "common.glsl"
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(p, SKY_VIEW_SIZE))) return;
+    float r = cameraRadius();
+    float viewMu, lightViewCos;
+    skyViewParams((vec2(p) + 0.5) / vec2(SKY_VIEW_SIZE), r, viewMu, lightViewCos);
+    // Local frame: camera at (0, r, 0), sun in the x-y plane.
+    float sunMu = A.sunDir.y;
+    vec3 sunLocal = vec3(sqrt(max(1.0 - sunMu * sunMu, 0.0)), sunMu, 0.0);
+    float sinView = sqrt(max(1.0 - viewMu * viewMu, 0.0));
+    vec3 view = vec3(sinView * lightViewCos, viewMu, sinView * sqrt(max(1.0 - lightViewCos * lightViewCos, 0.0)));
+    float tMax = rayHitsGround(r, viewMu) ? distanceToGround(r, viewMu) : distanceToTop(r, viewMu);
+    float c = dot(view, sunLocal);
+    float pR = phaseRayleigh(c), pM = phaseMie(c, A.mie.w);
+    const int N = 32;
+    vec3 L = vec3(0.0), T = vec3(1.0);
+    for (int i = 0; i < N; ++i) {
+        float a = float(i) / float(N), b = float(i + 1) / float(N);
+        float t = tMax * 0.25 * (a + b) * (a + b);
+        float dt = tMax * (b * b - a * a);
+        vec3 pos = vec3(0.0, r, 0.0) + view * t;
+        float ri = length(pos);
+        AirSample s = airAt(ri - groundRadius());
+        float muS = dot(pos / ri, sunLocal);
+        vec3 sunT = transmittanceToTop(ri, muS);
+        vec3 scatter = s.scatterR + vec3(s.scatterM);
+        vec3 src = (s.scatterR * pR + s.scatterM * pM) * sunT + scatter * (A.haze.z / (4.0 * PI)) * sunT;
+        vec3 stepT = exp(-s.extinction * dt);
+        L += T * src * (1.0 - stepT) / max(s.extinction, vec3(1e-12));
+        T *= stepT;
+    }
+    imageStore(skyViewLut, p, vec4(L * A.sunIlluminance.rgb * A.sunIlluminance.w, 1.0));
+}

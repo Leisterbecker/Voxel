@@ -1,0 +1,90 @@
+#version 460
+// Volumetric light at half resolution: light shafts through canopies and light beams in fog.
+//
+// For each 2x2 pixel block the view ray up to the surface (at most A.volume.y meters) is sampled at A.volume.x
+// points with a per-pixel, per-frame jitter. Each sample adds the haze and ground fog in-scattering of the main
+// light (sun or moon), shadowed by the ray-traced sun shadow map (sun_shadow.comp) and the cloud layer, plus
+// ambient sky light. The result
+// (in-scattered light, transmittance) is reprojected and averaged over ~10 frames; composite.comp upsamples it
+// depth-aware and adds the analytic haze beyond the range.
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+#include "common.glsl"
+
+void main() {
+    ivec2 blk = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = ivec2(U.flags.zw);
+    ivec2 halfSize = (size + 1) / 2;
+    if (any(greaterThanEqual(blk, halfSize))) return;
+    ivec2 px = min(blk * 2, size - 1); // representative pixel (composite.comp reads its depth for upsampling)
+
+    float vs = U.camPos.w;
+    float fogDist = imageLoad(gAlbedo, px).w;
+    int steps = int(A.volume.x);
+    if (fogDist > -1.5 && fogDist < 0.0 || steps <= 0) { // debug views, or volumetrics off
+        imageStore(volumeLight[curBuf()], blk, vec4(0.0, 0.0, 0.0, 1.0));
+        return;
+    }
+    float range = A.volume.y;
+    float distM = fogDist >= 0.0 ? fogDist * vs : 1e9; // sky: up to the range
+    float tEnd = min(distM, range);
+    vec3 rd = cameraRay(vec2(px), size);
+    vec3 camW = cameraWorldMeters();
+
+    vec3 light = U.sunColor.rgb * U.sunDir.w * cloudShadow(camW);
+    bool lit = dot(light, vec3(1.0)) > 1e-5 && (U.flags.x & FEATURE_SHADOWS) != 0u;
+    float c = dot(rd, U.sunDir.xyz);
+    float pH = phaseHG(c, A.haze.w), pF = phaseHG(c, A.fogTint.w);
+    vec3 amb = skyAmbient() * ambientShade();
+
+    vec3 S = vec3(0.0);
+    float T = 1.0;
+    // Per-pixel offset plus the golden ratio sequence over frames (temporal accumulation averages the jitter).
+    uint hp = hash32(uint(blk.x) * 1973u ^ hash32(uint(blk.y) * 9277u ^ 11u * 26699u));
+    float jitter = fract(float(hp & 0xFFFFu) / 65536.0 + float(uint(U.origin.w) % 1024u) * 0.6180339887);
+    float inv = 1.0 / float(steps);
+    for (int i = 0; i < steps; ++i) {
+        // Quadratic spacing (denser near the camera), one jittered sample per segment.
+        float a = float(i) * inv, b = float(i + 1) * inv;
+        float u = a + (b - a) * jitter;
+        float t = tEnd * u * u;
+        float dt = tEnd * (b * b - a * a);
+        vec3 pW = camW + rd * t;
+        float sH = hazeAt(pW.y), sF = fogAt(pW);
+        float sigma = sH + sF;
+        if (sigma < 1e-7) continue;
+        float vis = 1.0;
+        if (lit) vis = sunShadowMapVisibility(pW);
+        vec3 src = sH * (light * vis * pH + amb) * A.hazeTint.rgb + sF * (light * vis * pF + amb) * A.fogTint.rgb;
+        float stepT = exp(-sigma * dt);
+        S += T * src * (1.0 - stepT) / sigma;
+        T *= stepT;
+    }
+    vec4 result = vec4(S, T);
+
+    // Temporal accumulation: reproject the end point of the integrated segment. History is used if the previous
+    // frame's segment at that pixel ended at about the same distance (no smearing across depth edges).
+    if (U.prevCamPos.w > 0.5) {
+        vec3 pEnd = U.camPos.xyz + rd * (tEnd / vs);
+        vec3 d = pEnd - U.prevCamPos.xyz;
+        float z = dot(d, U.prevForward.xyz);
+        if (z > 1e-3) {
+            vec2 ndc = vec2(dot(d, U.prevRight.xyz) / (z * U.prevForward.w * U.prevRight.w),
+                            dot(d, U.prevUp.xyz) / (z * U.prevForward.w));
+            vec2 coord = (vec2(ndc.x, -ndc.y) * 0.5 + 0.5) * vec2(size);
+            ivec2 q = ivec2(floor(coord * 0.5));
+            if (all(greaterThanEqual(q, ivec2(0))) && all(lessThan(q, halfSize))) {
+                vec4 prevPos = imageLoad(gPos[prevBuf()], min(q * 2, size - 1));
+                float prevDist = prevPos.w >= 0.0 ? length(prevPos.xyz + vec3(U.temporal.xyz) - U.prevCamPos.xyz) * vs : 1e9;
+                float expect = length(d) * vs;
+                if (abs(min(prevDist, range) - expect) < 0.08 * expect + 0.5) {
+                    vec4 hist = imageLoad(volumeLight[prevBuf()], q);
+                    result = mix(hist, result, 0.12);
+                }
+            }
+        }
+    }
+    imageStore(volumeLight[curBuf()], blk, result);
+}
