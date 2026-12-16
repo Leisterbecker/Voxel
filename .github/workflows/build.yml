@@ -33,6 +33,14 @@ jobs:
         with:
           version: 1.4.304.0
           cache: true
+      - name: desktop-verknuepfung.bat
+        shell: pwsh
+        run: |
+          cmd /c desktop-verknuepfung.bat
+          if ($LASTEXITCODE) { exit 1 }
+          $l = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Voxel.lnk'))
+          "Ziel: $($l.TargetPath) | Ordner: $($l.WorkingDirectory) | Icon: $($l.IconLocation)"
+          if (-not (Test-Path $l.TargetPath) -or -not (Test-Path ($l.IconLocation -replace ',0$', ''))) { exit 1 }
       - name: rebuild.bat (build + world map smoke test)
         shell: cmd
         run: call rebuild.bat nopull --map map.bmp --map-radius 300
