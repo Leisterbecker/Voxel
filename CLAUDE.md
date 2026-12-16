@@ -4,6 +4,17 @@ Das Repo ist die einzige Wahrheit. Vor größeren Änderungen `docs/ROADMAP.md` 
 lesen; neue Architekturentscheidungen dort eintragen, erledigte Roadmap-Punkte abhaken.
 Sprache: Code, Kommentare, Bezeichner Englisch; Doku und UI-Texte Deutsch.
 
+## Zusammenarbeit mehrerer Sitzungen (zuerst lesen)
+
+Mehrere Sitzungen arbeiten parallel. **Vor jeder Arbeit `git fetch` und `docs/COORDINATION.md` lesen.** Kurzfassung:
+* Jede Sitzung arbeitet nur im **eigenen Branch** (Tabelle in `docs/COORDINATION.md`), nie direkt im
+  Integrationsbranch `claude/micro-voxel-engine`.
+* **Gemergt wird nur nach ausdrücklichem OK des Nutzers**: rebasen, testen, in die Merge-Warteschlange eintragen,
+  im Chat fragen, nach dem OK mergen und betroffene Sitzungen benachrichtigen.
+* Gemeinsame Dateien (`game/Game.*`, `World.*`, `materials.json`, Uniforms …) vor größeren Umbauten reservieren;
+  Wünsche an fremde Bereiche als Abhängigkeit eintragen und die zuständige Sitzung per Nachricht informieren.
+* Neue Entscheidungen mit Bereichskürzel (`D-R1`, `D-G1`, `D-T1`, `D-S1`, `D-W1`, `D-B1`) am Ende anhängen.
+
 ## Überblick
 
 Micro-Voxel-Engine (C++20, Vulkan 1.3) + Spiel. Rendering per Compute-Raymarching direkt auf einer
