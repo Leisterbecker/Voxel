@@ -52,7 +52,9 @@
 - [ ] Leuchtende Voxel auch für gröbere Ebenen und den Abprallpunkt (zweiter Abprall) direkt abtasten
 - [x] Dynamische Voxel-Instanzen für Tiere/NPCs (D-R3): Modelle + Instanzen je Bild, Licht ohne History, Schatten
 - [ ] Instanzen: LOD-Stufen der Modelle, im Abprall/Spiegelungen sichtbar, weiche Schatten
-- [ ] Wind in Gras/Blättern, animiertes Wasser, Wasserfälle
+- [x] Windfeld mit ziehenden Böen, gleich auf CPU und GPU (`WindField`, `windAt`, Debug-Ansicht 8, Befehl `wind`; D-W7)
+- [ ] Wind in Gras/Blättern (Biegung im Raymarcher bzw. Instanzen, Rendering) und Wegdrücken beim Durchlaufen
+      (Interaktionskarte, Wetter), animiertes Wasser, Wasserfälle
 - [x] Atmosphärische Streuung (Transmittance-/Sky-View-LUT), Wolkenschicht mit Typen und Schatten, Sterne/Mond (D-W2)
 - [x] `AtmosphereState` als einzige Quelle für Dunst, Nebel, Wolken, Wind, Niederschlag; Voreinstellungen und
       Tagesablauf in `weather.json`, weiche Übergänge, F1-Regler (D-W1)
@@ -114,8 +116,10 @@
 - [ ] Inventar, Abbau mit Werkzeugen, Handwerk
 - [x] Wetter mit Auswirkungen: Regen-/Schneepartikel, nasse Oberflächen (Glanz, dunkler, Pfützen), Schneedecke auf
       Oberseiten mit Kanten, überdachte Stellen bleiben trocken (Niederschlagskarte, D-W5)
-- [ ] Blitze mit Ort und Lichtblitz in der Szene (Donner mit Laufzeit für den Ton); Regenringe auf Wasser und
-      Pfützen, Spritzer; Schnee, der sich langsam aufbaut bzw. taut (`snowCover` über die Zeit)
+- [x] Blitze mit Ort: Kanal mit Verzweigung am Himmel, Wolken leuchten über dem Einschlag, Blitzlicht mit Schatten in
+      der Szene, Donner mit echter Entfernung und Richtung (D-W6)
+- [ ] Regenringe auf Wasser und Pfützen, Spritzer; Schnee, der sich langsam aufbaut bzw. taut (`snowCover` über die
+      Zeit); Einschläge in hohe Punkte (Bäume, Türme)
 - [ ] Wettersystem: wandernde Fronten / Makrosimulation setzt `AtmosphereState` (statt Tagesablauf)
 - [x] Wetter für den Ton: `EnvironmentProvider` aus dem `AtmosphereState` (Wind, Böen, Niederschlag, Gewitter, Nebel; D-W4)
 - [ ] Wetter für den Ton: Blitz-Ereignisse mit Ort (Donner mit Laufzeit), Temperatur und Luftfeuchte im Wetterzustand

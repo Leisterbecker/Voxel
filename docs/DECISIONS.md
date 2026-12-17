@@ -567,3 +567,43 @@ gleich dicht, Gelände unterhalb der Hügel nur mit ±0,45 m Rauschen. Alles ble
   Pflanzen Heidekraut, Heidelbeere, Fingerhut, Lupinen (Materialien am Ende von `materials.json`).
 Kosten: Rauschen als schlankes 2D-Wertrauschen (4 Hashes), zweite Oktaven nur nahe der Schwelle; Chunk-Generierung
 +13–24 % gegenüber vor D-G3, überwiegend durch mehr Inhalt (Pflanzen, Strukturen).
+
+## D-W6 – Blitze mit Ort
+`Sky` legt jeden Einschlag an einen Weltort um den Beobachter (`setObserver`, je Bild die Spielerposition und der
+Talboden): 300 m bis 8 km, nahe seltener (Verteilung wie vorher beim Ton), Richtung gleichverteilt. Ein Drittel
+der Blitze schlägt kurz danach noch einmal durch denselben Kanal (Folgeentladung, gleicher Ort, kein neuer Donner).
+`Sky::strike()` liefert Zähler, Ort, Entfernung, Helligkeitsfaktor und Form-Seed; Bild und Ton nutzen denselben Ort.
+* **Himmel** (`lightningBolt` in `atmosphere.glsl`, nur Primärstrahlen in den Himmel): senkrechter Kanal von der
+  Wolkenbasis bis unter den Talboden, horizontal versetzt durch drei Rauschoktaven (Knicke bis ±130 m, feine Zacken),
+  eine Verzweigung, die in der Luft endet. Gemessen wird der seitliche Abstand des Kanals zur Sichtlinie. Unter
+  Pixelbreite wird der Kanal pixelbreit und entsprechend dunkler (kein Flimmern). Sehr hohe Leuchtdichte, damit er
+  auch durch Regendunst sichtbar bleibt; Gelände davor verdeckt ihn.
+* **Wolken** leuchten über dem Einschlag stärker auf (Abfall über ~1,8 km), der globale Anteil (Himmel, Umgebung)
+  sinkt mit der Entfernung (`strength`).
+* **Szene**: Blitzlicht als Direktanteil in `shadeHit` (`lightningLight` in `trace.glsl`) aus einem Punkt auf
+  halber Kanalhöhe mit Schattenstrahl, Beleuchtungsstärke 1,2 × (800 m / d)²; nur während des Blitzes, nicht
+  akkumuliert. Abschaltbar mit dem Wetter (`FEATURE_WEATHER`).
+* **Ton**: `WeatherEnvironment` übergibt Zähler, Entfernung (vom Hörer zum unteren Kanal, 300 m über dem Fuß) und die
+  neue horizontale Richtung `EnvironmentState::lightningDirection`; die Laufzeit ergibt sich wie bisher aus der
+  Entfernung.
+* Testbefehl `strike [entfernung] [richtung_grad] [hold]` (Konsole, `--exec`); `hold` hält den Blitz für Bilder an.
+Grenzen: Der Fuß liegt auf dem Talboden um den Spieler, nicht auf dem echten Gelände am Einschlagsort (die
+Höhe dort kann Hydrologie-Kacheln kosten); keine bevorzugten Einschläge in hohe Punkte; Blitzlicht nicht in
+Wasserspiegelungen.
+
+## D-W7 – Windfeld als gemeinsame Funktion auf CPU und GPU
+Damit Gras, Laub, Partikel und Ton derselben Bö folgen, gibt es eine Windfunktion statt eines einzelnen Wertes:
+`WindField::at(Weltposition)` (`engine/world/Wind.*`, ohne Abhängigkeit vom Renderer) und `windAt` in
+`shaders/weather.glsl` rechnen dasselbe: Mittelwind aus dem `AtmosphereState` (`windDir`, `windSpeed`) mal Böenfaktor
+aus zwei Oktaven Wertrauschen (gleicher Hash wie `valueNoise3` in `common.glsl`, auf der CPU bitgleich nachgebaut),
+schief verteilt (kurze starke Böen, längere Flauten), dazu eine Drehung der Richtung in Böen. Das Böenmuster zieht mit
+dem Wind (`gustAdvect`) und verändert sich langsam (`gustEvolve`). Drift und Phase werden auf der CPU integriert und
+als Uniforms übergeben (`A.windMean`, `A.windGusts`), damit Wetterwechsel das Muster nicht springen lassen.
+Der Wert gilt für freie Luft in ~10 m Höhe; Nutzer skalieren nach Höhe und Schutz (Gras am Boden weniger, Waldboden
+fast nichts – dafür bietet sich die Niederschlagskarte an, D-W5). `Sky` besitzt das Feld (`Sky::wind()`).
+Erste Nutzer: Regenschlieren kippen mit der örtlichen Bö, Flocken werden von ihr seitlich versetzt.
+Prüfen: Debug-Ansicht 8 (Farbton = Drehung gegen den Mittelwind, Helligkeit = Stärke), Befehl `wind [x z]`.
+Parameter: `assets/atmosphere.json` → `wind`.
+Nächste Schritte (vereinbart, Status-Issue #1): Wetter baut eine Interaktionskarte (Spieler/NPCs drücken Pflanzen
+weg), Rendering biegt Pflanzen-Voxel (Raymarcher bzw. Vegetations-Instanzen) nach Wind + Interaktion.
+

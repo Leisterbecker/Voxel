@@ -422,6 +422,26 @@ vec3 emissiveLight(vec3 x, vec3 n, int level) {
     return le * (cosX * cosL / (3.14159265 * d2 * pdfArea * pdfLight));
 }
 
+// Light of the latest lightning bolt at a surface point (D-W6): from a point halfway up the channel, with a voxel
+// shadow ray. Only while it flashes; added as direct light (not accumulated).
+vec3 lightningLight(vec3 pos, vec3 n, int level) {
+    float flash = A.lightning.w;
+    if (flash < 0.02 || (U.flags.x & FEATURE_WEATHER) == 0u) return vec3(0.0);
+    float vs = U.camPos.w;
+    float mid = mix(A.lightningShape.y, A.lightningShape.x, 0.4) - cameraWorldMeters().y;
+    vec3 target = U.camPos.xyz + vec3(A.lightning.x, mid, A.lightning.z) / vs;
+    vec3 toL = target - pos;
+    float dist = length(toL);
+    vec3 L = toL / dist;
+    float ndl = max(dot(n, L), 0.0);
+    if (ndl <= 0.0) return vec3(0.0);
+    if ((U.flags.x & FEATURE_SHADOWS) != 0u) {
+        Hit sh = traceRay(pos, L, 0.0, min(dist, 3000.0 / vs), level, MAT_LIQUID);
+        if (sh.hit) return vec3(0.0);
+    }
+    return LIGHTNING_COLOR * A.lightningShape.w * flash * ndl;
+}
+
 // Radiance arriving along an indirect ray from ro (surface normal n): sky, or the sunlit / emissive surface it hits
 // (one bounce).
 vec3 bounceRadiance(vec3 ro, vec3 n0, vec3 dir, int level) {

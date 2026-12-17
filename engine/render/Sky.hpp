@@ -5,6 +5,7 @@
 // Physical constants come from assets/atmosphere.json.
 #include "core/Types.hpp"
 #include "world/Atmosphere.hpp"
+#include "world/Wind.hpp"
 
 #include <nlohmann/json_fwd.hpp>
 
@@ -45,6 +46,21 @@ struct AtmosphereUniforms {
                           // z: tolerance for plants (m; lower plants count as ground cover), w: map on (0/1)
     vec4 surfaceWet;      // x: darkening of wet surfaces, y: puddles, z: reflection strength, w: puddle noise scale (1/m)
     vec4 snowSurface;     // rgb: snow albedo, w: patchiness noise scale (1/m)
+    // Latest lightning strike (D-W6): bolt from the cloud base to the ground at a world position.
+    vec4 lightning;       // xyz: foot of the bolt relative to the camera (m), w: brightness of the bolt (flash, 0..1)
+    vec4 lightningShape;  // x: top altitude (m), y: foot altitude (m), z: shape seed, w: illuminance at the camera
+    // Wind field (D-W7, world/Wind.hpp, `windAt` in weather.glsl).
+    vec4 windMean;        // xy: mean wind (m/s, x/z), z: gustiness 0..1, w: gust size (m)
+    vec4 windGusts;       // xy: drift of the gust pattern (m), z: gust phase, w: veer (rad)
+};
+
+// A lightning strike placed in the world (D-W6). The thunder (audio) and the bolt (shaders) use the same place.
+struct LightningStrike {
+    u32 count = 0;          // strikes so far; a new value is a new strike (return strokes keep the count)
+    dvec3 position{0.0};    // foot of the bolt, world meters
+    float distance = 0.0f;  // horizontal distance from the camera when it struck (m)
+    float strength = 0.0f;  // flash brightness factor at the camera (nearer = brighter)
+    u32 seed = 0;           // shape of the bolt
 };
 
 struct SkyLight {
@@ -77,6 +93,12 @@ struct VolumetricSettings {
 class Sky {
 public:
     void load(const nlohmann::json& atmosphereJson);
+    // Camera (or listener) position and the ground altitude around it, before update(): lightning strikes are placed
+    // around it, the bolt's foot at that altitude.
+    void setObserver(dvec3 worldMeters, float groundAltitude) {
+        observer_ = worldMeters;
+        ground_ = groundAltitude;
+    }
     // Advances cloud drift and lightning.
     void update(float dt, const AtmosphereState& weather);
     SkyLight light(float hour, float cameraAltitude, const AtmosphereState& weather) const;
@@ -85,6 +107,11 @@ public:
 
     float moonPhase = 0.42f; // 0 new moon, 0.5 full moon (editable in the debug UI)
     float lightning() const { return flash_; }
+    const LightningStrike& strike() const { return strike_; }
+    const WindField& wind() const { return wind_; }
+    // A strike at `distance` m in compass direction `bearingDeg` (0 = north/-z, 90 = east/+x) from the observer.
+    // `hold` keeps the bolt lit until the next strike (screenshots, tuning). Placed in the next update().
+    void forceStrike(float distance, float bearingDeg, bool hold);
     const PrecipitationLook& precipitation() const { return precip_; }
 
 private:
@@ -92,6 +119,7 @@ private:
     // atmosphere (0 if the ray hits the ground).
     vec3 transmittance(float h, float mu, float turbidity) const;
     float turbidity(const AtmosphereState& w) const;
+    void placeStrike(float distance, float bearingDeg);
 
     float groundRadius_ = 6360000.0f, topRadius_ = 6460000.0f;
     vec3 rayleigh_{5.802e-6f, 13.558e-6f, 33.1e-6f};
@@ -110,12 +138,22 @@ private:
     float poleElevation_ = 0.87f;
 
     PrecipitationLook precip_;
+    WindField wind_;
     vec3 rainOffset_{0.0f}, snowOffset_{0.0f}; // particle field offsets (cells)
     vec3 rainVelocity_{0.0f, -7.5f, 0.0f};
 
     vec2 cloudDrift_{0.0f};
     vec2 fogDrift_{0.0f};
     float flash_ = 0.0f, flashTimer_ = 0.0f;
+    bool restrike_ = false; // the next flash is a return stroke of the same bolt
+    bool hold_ = false;     // forced strike stays lit
+    struct Forced {
+        bool pending = false, hold = false;
+        float distance = 0.0f, bearing = 0.0f;
+    } forced_;              // placed in the next update(), around the observer of that frame
+    LightningStrike strike_;
+    dvec3 observer_{0.0};
+    float ground_ = 0.0f;
     u32 rng_ = 0x9E3779B9u;
 };
 

@@ -60,6 +60,7 @@ void Sky::load(const nlohmann::json& j) {
     starBrightness_ = j.value("starBrightness", starBrightness_);
     airglow_ = readVec3(j, "airglow", airglow_);
     poleElevation_ = glm::radians(j.value("starPoleElevationDeg", glm::degrees(poleElevation_)));
+    if (j.contains("wind")) wind_.load(j.at("wind"));
     if (j.contains("precipitation")) {
         const auto& p = j.at("precipitation");
         PrecipitationLook& q = precip_;
@@ -121,8 +122,24 @@ vec3 Sky::transmittance(float h, float mu, float turb) const {
     return glm::exp(-tau);
 }
 
+void Sky::placeStrike(float dist, float bearingDeg) {
+    const float a = glm::radians(bearingDeg);
+    strike_.count++;
+    strike_.position = observer_ + dvec3(std::sin(a) * dist, 0.0, -std::cos(a) * dist);
+    strike_.position.y = ground_;
+    strike_.distance = dist;
+    strike_.strength = std::clamp(1500.0f / (dist + 500.0f), 0.15f, 1.6f);
+    rng_ = rng_ * 1664525u + 1013904223u;
+    strike_.seed = rng_;
+}
+
+void Sky::forceStrike(float distance, float bearingDeg, bool hold) {
+    forced_ = {true, hold, std::max(distance, 50.0f), bearingDeg};
+}
+
 void Sky::update(float dt, const AtmosphereState& w) {
     const vec2 wind = windVector(w);
+    wind_.update(dt, w);
     // Clouds drift with the wind (stronger aloft); the fog noise drifts with the surface wind.
     cloudDrift_ += wind * 3.0f * dt;
     fogDrift_ += wind * dt;
@@ -140,16 +157,35 @@ void Sky::update(float dt, const AtmosphereState& w) {
     snowOffset_ = glm::mod(snowOffset_ + snowVelocity * dt / precip_.snowCell, vec3(PERIOD));
 
     // Lightning: random flashes, each a short double flicker.
+    if (forced_.pending) {
+        placeStrike(forced_.distance, forced_.bearing);
+        flash_ = 1.0f;
+        hold_ = forced_.hold;
+        restrike_ = false;
+        forced_.pending = false;
+    }
+    if (hold_) return;
     flash_ *= std::exp(-dt * 9.0f);
     if (w.storm > 0.01f) {
         flashTimer_ -= dt;
         if (flashTimer_ <= 0.0f) {
-            rng_ = rng_ * 1664525u + 1013904223u;
-            const float u = static_cast<float>(rng_ >> 8) / 16777216.0f;
+            auto next = [&] {
+                rng_ = rng_ * 1664525u + 1013904223u;
+                return static_cast<float>(rng_ >> 8) / 16777216.0f;
+            };
+            if (!restrike_) {
+                // New bolt: 300 m .. 8 km around the observer, near strikes rarer (uniform over the area would
+                // put most of them far away; sqrt keeps a few close ones).
+                const float dist = 300.0f + 7700.0f * std::sqrt(next());
+                placeStrike(dist, next() * 360.0f);
+            }
+            const float u = next();
             flash_ = 1.0f;
             // Mean interval shrinks with storm strength (about 10 s at 0.5, 5 s at 1).
             flashTimer_ = -std::log(std::max(u, 1e-4f)) * 5.0f / w.storm;
-            if (u < 0.35f) flashTimer_ = std::min(flashTimer_, 0.15f); // second stroke right after
+            // About a third of the bolts strike again through the same channel right after.
+            restrike_ = !restrike_ && u < 0.35f;
+            if (restrike_) flashTimer_ = std::min(flashTimer_, 0.15f);
         }
     } else {
         flashTimer_ = 0.0f;
@@ -208,7 +244,8 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.wind = vec4(cloudDrift_, w.windSpeed, w.windGust);
     a.weather = vec4(w.rain, w.snow, w.wetness, w.snowCover);
     const float night = smoothstep(0.02f, -0.18f, l.sunDir.y);
-    a.storm = vec4(w.storm, flash_, starBrightness_, night);
+    // Flash: the global part (sky, clouds, ambient) is weaker for distant strikes.
+    a.storm = vec4(w.storm, flash_ * strike_.strength, starBrightness_, night);
     a.airglow = vec4(airglow_, 0.0f);
     // Celestial pole towards the north (-z), stars turn once per day.
     a.starAxis = vec4(glm::normalize(vec3(0.0f, std::sin(poleElevation_), -std::cos(poleElevation_))),
@@ -230,6 +267,16 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.precipMap = vec4(p.mapTexel, p.solidTolerance, p.plantTolerance, mapNeeded ? 1.0f : 0.0f);
     a.surfaceWet = vec4(p.wetDarkening, p.puddles, p.wetReflection, p.puddleScale);
     a.snowSurface = vec4(p.snowAlbedo, p.snowPatchScale);
+
+    // Latest bolt, visible while it flashes. Illuminance at the camera falls off with the squared distance
+    // (1.2 scene units at 800 m, about a third of the midday sun; at night it lights up the landscape).
+    const vec3 rel = vec3(strike_.position - observer_);
+    a.lightning = vec4(rel.x, rel.y, rel.z, flash_);
+    a.windMean = wind_.uniformMean();
+    a.windGusts = wind_.uniformGusts();
+    const float d = std::max(glm::length(rel), 100.0f);
+    a.lightningShape = vec4(std::max(w.cloudBase, ground_ + 200.0f), ground_ - 30.0f,
+                            static_cast<float>(strike_.seed % 1000u), std::min(1.2f * (800.0f / d) * (800.0f / d), 2.0f));
     return a;
 }
 

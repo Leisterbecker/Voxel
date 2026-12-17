@@ -37,6 +37,10 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 precipMap;       // x: map texel (m), y: solid tolerance (m), z: plant tolerance (m), w: map on
     vec4 surfaceWet;      // x: wet darkening, y: puddles, z: reflection, w: puddle noise scale (1/m)
     vec4 snowSurface;     // rgb: snow albedo, w: patchiness noise scale (1/m)
+    vec4 lightning;       // xyz: foot of the latest bolt relative to the camera (m), w: bolt brightness (0..1)
+    vec4 lightningShape;  // x: top altitude (m), y: foot altitude (m), z: shape seed, w: illuminance at the camera
+    vec4 windMean;        // xy: mean wind (m/s, x/z), z: gustiness, w: gust size (m)
+    vec4 windGusts;       // xy: gust pattern drift (m), z: gust phase, w: veer (rad)
 } A;
 
 layout(set = 0, binding = 16, rgba16f) uniform image2D transmittanceLut;
@@ -242,6 +246,8 @@ vec3 cloudAmbient() {
     return (lit * 0.35 + zenith * 0.5) * deck + A.airglow.rgb * 4.0;
 }
 
+const vec3 LIGHTNING_COLOR = vec3(0.85, 0.88, 1.0);
+
 // rgb radiance, a coverage of the cloud layer seen along `rd` from the camera.
 vec4 cloudLayer(vec3 rd, vec3 camWorld, int octaves) {
     float cloudAlt = cloudPlane();
@@ -264,7 +270,9 @@ vec4 cloudLayer(vec3 rd, vec3 camWorld, int octaves) {
     float c = dot(rd, L);
     vec3 lit = (sunLit ? sunAtCloud : moonAtCloud) * lightT * (0.3 + 0.8 * phaseHG(c, 0.6));
     vec3 col = lit + cloudAmbient() * (1.0 - 0.45 * d);
-    col += vec3(0.85, 0.88, 1.0) * A.storm.y * 4.0 * d; // lightning inside the clouds
+    // Lightning lights the clouds from inside, strongest above the strike (D-W6).
+    float nearBolt = exp(-length(xz - (camWorld.xz + A.lightning.xz)) / 1800.0);
+    col += LIGHTNING_COLOR * A.storm.y * (1.0 + 6.0 * nearBolt) * d;
     return vec4(col, alpha);
 }
 
@@ -347,6 +355,55 @@ vec3 moonDisc(vec3 rd) {
 
 vec3 cameraWorldMeters() { return (U.camPos.xyz + vec3(U.origin.xyz)) * U.camPos.w; }
 
+// Horizontal offset (m) of the bolt's channel at height `s` above its foot: large kinks plus fine zigzag.
+vec2 boltOffset(float s, float seed) {
+    vec2 a = vec2(valueNoise2(vec2(s / 220.0, seed)), valueNoise2(vec2(s / 220.0, seed + 41.0))) - 0.5;
+    vec2 b = vec2(valueNoise2(vec2(s / 35.0, seed + 7.0)), valueNoise2(vec2(s / 35.0, seed + 19.0))) - 0.5;
+    vec2 c = vec2(valueNoise2(vec2(s / 6.0, seed + 3.0)), valueNoise2(vec2(s / 6.0, seed + 29.0))) - 0.5;
+    return a * 260.0 + b * 40.0 + c * 6.0;
+}
+
+// Radiance of the latest lightning bolt along `rd` (sky pixels; terrain in front hides it). The channel runs from
+// the cloud base down to its foot with one branch; it is a few meters wide, so far away it is thinner than a pixel:
+// then its width grows to the pixel and its brightness drops by the same factor (no flicker under motion).
+vec3 lightningBolt(vec3 rd, vec3 camW) {
+    float flash = A.lightning.w;
+    if (flash < 0.01) return vec3(0.0);
+    vec2 foot = A.lightning.xz;
+    float hl2 = dot(rd.xz, rd.xz);
+    if (hl2 < 1e-6) return vec3(0.0);
+    float t = dot(foot, rd.xz) / hl2; // along the ray to the point nearest to the bolt's vertical axis
+    if (t <= 0.0) return vec3(0.0);
+    float y = camW.y + rd.y * t;
+    float top = A.lightningShape.x, bottom = A.lightningShape.y;
+    float s = y - bottom, len = top - bottom;
+    if (s < -20.0 || s > len + 50.0) return vec3(0.0);
+    float seed = A.lightningShape.z;
+    vec2 u = rd.xz / sqrt(hl2); // horizontal view direction
+    float pixel = t * 2.0 * U.camForward.w / float(max(U.flags.w, 1u));
+    float core = 2.5;
+    float width = max(core, pixel);
+    // Main channel.
+    // Sideways distance of the channel from the view line (its offset along the view does not matter).
+    vec2 c = foot + boltOffset(s, seed);
+    float dist = abs(c.x * u.y - c.y * u.x);
+    float along = smoothstep(-20.0, 0.0, s) * (1.0 - smoothstep(len, len + 50.0, s));
+    float k = exp(-(dist / width) * (dist / width)) * core / width;
+    // One branch: leaves the channel at 55-75 % of its height and ends in the air.
+    float b0 = len * (0.55 + 0.2 * valueNoise2(vec2(seed, 5.0)));
+    if (s < b0 && s > b0 - len * 0.35) {
+        float down = b0 - s;
+        vec2 dir = normalize(vec2(valueNoise2(vec2(seed, 9.0)), valueNoise2(vec2(seed, 13.0))) - 0.5 + 1e-3);
+        vec2 branch = foot + boltOffset(b0, seed) + dir * down * 0.7 + boltOffset(s, seed + 77.0) * 0.3;
+        float db = abs(branch.x * u.y - branch.y * u.x);
+        float fadeB = 1.0 - down / (len * 0.35);
+        k += exp(-(db / width) * (db / width)) * core / width * 0.5 * fadeB;
+    }
+    // Glow of the air around the channel: a narrow halo and a faint wide one.
+    float glow = exp(-dist / 10.0) * 3.0 + exp(-dist / 120.0) * 0.2;
+    return LIGHTNING_COLOR * flash * along * (k * 40000.0 + glow);
+}
+
 // Sky radiance. `sunDisk` = 0 leaves out the sun disc, moon and stars (indirect rays sample the sun separately)
 // and uses cheaper clouds.
 vec3 skyColor(vec3 rd, float sunDisk) {
@@ -369,6 +426,8 @@ vec3 skyColor(vec3 rd, float sunDisk) {
     col = mix(col, ci.rgb, ci.a);
     vec4 cl = cloudLayer(rd, camW, sunDisk > 0.0 ? 5 : 3);
     col = mix(col, cl.rgb, cl.a);
+    // The bolt is below the cloud base: in front of the clouds.
+    if (sunDisk > 0.0) col += lightningBolt(rd, camW);
     return col;
 }
 
@@ -380,7 +439,7 @@ vec3 skyAmbient() {
     vec3 clear = skyViewRadiance(vec3(0.0, 1.0, 0.0)) * 0.5 + (skyViewRadiance(toward) + skyViewRadiance(away)) * 0.25;
     clear += A.airglow.rgb + A.moonIlluminance.rgb * A.moonDir.w * max(A.moonDir.y, 0.0) * 0.02;
     float overcast = A.clouds.x * A.clouds.y;
-    return mix(clear, cloudAmbient(), overcast * overcast) + vec3(0.85, 0.88, 1.0) * A.storm.y * 0.6;
+    return mix(clear, cloudAmbient(), overcast * overcast) + LIGHTNING_COLOR * A.storm.y * 0.35;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -452,7 +511,7 @@ void mediaSources(vec3 rd, float lightVisibility, out vec3 hazeSrc, out vec3 fog
 vec3 horizonRadiance(vec3 rd) {
     vec3 clear = skyViewRadiance(normalize(vec3(rd.x, max(rd.y, 0.02), rd.z))) + A.airglow.rgb;
     float overcast = A.clouds.x * A.clouds.y;
-    return mix(clear, cloudAmbient(), overcast * overcast) + vec3(0.85, 0.88, 1.0) * A.storm.y * 0.6;
+    return mix(clear, cloudAmbient(), overcast * overcast) + LIGHTNING_COLOR * A.storm.y * 0.35;
 }
 
 // Analytic haze + fog between distances t0 and t1 (meters) along rd: color behind * transmittance + in-scatter.

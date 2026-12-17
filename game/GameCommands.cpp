@@ -94,6 +94,28 @@ void Game::registerCommands() {
         if (a.size() > 1) hour_ = std::fmod(std::fmod(std::stof(a[1]), 24.0f) + 24.0f, 24.0f);
         log::info("Uhrzeit {:.2f} h{}", hour_, timeRuns_ ? " (laeuft)" : "");
     });
+    c.addCommand("strike", "strike [entfernung_m] [richtung_grad] [hold]",
+                 "Blitzeinschlag ausloesen (Richtung 0 = Norden, 90 = Osten); hold haelt den Blitz fuer Bilder an",
+                 [this](const Args& a) {
+                     const float dist = a.size() > 1 ? std::stof(a[1]) : 1500.0f;
+                     const float bearing = a.size() > 2 ? std::stof(a[2]) : 0.0f;
+                     sky_.forceStrike(dist, bearing, a.size() > 3 && a[3] == "hold");
+                     log::info("Blitz in {:.0f} m, Richtung {:.0f} Grad (im naechsten Bild)", dist, bearing);
+                 });
+    c.addCommand("wind", "wind [x z]", "Wind (Mittel und Boeen) an der Position des Spielers oder bei x z (m)",
+                 [this](const Args& a) {
+                     const Transform& tr = registry_.get<Transform>(player_);
+                     dvec3 p = tr.position * static_cast<double>(voxelSize_);
+                     if (a.size() > 2) p = dvec3(std::stod(a[1]), p.y, std::stod(a[2]));
+                     const WindField& w = sky_.wind();
+                     const vec3 v = w.at(p);
+                     const float speed = glm::length(v), mean = glm::length(w.mean());
+                     // Compass direction the wind blows to (0 = north/-z, 90 = east/+x), as in weather.json.
+                     const float dir = std::fmod(glm::degrees(std::atan2(v.x, -v.z)) + 360.0f, 360.0f);
+                     log::info("Wind bei {:.0f} {:.0f}: {:.1f} m/s nach {:.0f} Grad (Mittel {:.1f} m/s, Boe x{:.2f}, "
+                               "Boeigkeit {:.2f})",
+                               p.x, p.z, speed, dir, mean, speed / std::max(mean, 1e-3f), w.gustiness());
+                 });
     c.addCommand("seed", "seed [zahl]", "Seed anzeigen oder setzen (baut die Welt neu)", [this](const Args& a) {
         if (a.size() > 1) setAssetPatch("worldgen.seed", std::to_string(std::stoll(a[1])));
         log::info("Seed {}", generator_->seed());
@@ -260,8 +282,8 @@ void Game::registerCommands() {
                 renderer_.lightThreshold, 0.0f, 10.0f);
     c.bindFloat("render.animTime", "Animationszeit von Himmel und Wolken in s (-1 = echte Zeit; Skripte: 0)", animTime_, -1.0f, 1e6f);
     c.bindBool("render.lanternAuto", "Laterne automatisch (Nacht, Hoehlen)", lanternAuto_);
-    c.bindInt("debug.view", "Debug-Ansicht (0 normal, 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Himmel, 6 AO, 7 Laterne)",
-              debugView_, 0, 7);
+    c.bindInt("debug.view", "Debug-Ansicht (0 normal, 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Himmel, 6 AO, 7 Laterne, 8 Wind)",
+              debugView_, 0, 8);
     c.bindBool("ui.show", "Oberflaeche (F1)", showUi_);
     c.bindBool("ui.profiler", "Profiler-Fenster (F5)", profiler_.open);
     c.bindBool("ui.inspector", "Inspektor (F6)", inspector_.open);

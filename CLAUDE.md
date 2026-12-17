@@ -107,7 +107,7 @@ assets/          JSON-Daten (siehe README)
   kleine Modelle über der Welt, `Renderer::registerVoxelModel` + `setInstances` je Bild (Bindings 23/24), je Bild
   beleuchtet ohne Licht-History, Schatten auf die Welt je Bild; Test mit `instances demo 6`.
 * Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Licht (akkumuliert, ohne
-  Albedo), 6 AO, 7 Laterne.
+  Albedo), 6 AO, 7 Laterne, 8 Wind.
 
 ### Atmosphäre & Wetter (D-W1–D-W3)
 
@@ -126,6 +126,10 @@ assets/          JSON-Daten (siehe README)
   Hindernisses + Pflanzendecke) → nasse/verschneite Oberflächen in `shadeHit` und im Abprall, Regen-/Schneepartikel
   am Ende von `taa.comp` (nicht in der History). Parameter `assets/atmosphere.json` → `precipitation`;
   `--features-off weather` schaltet alles ab.
+* Blitze (D-W6): `Sky` legt Einschläge um den Spieler (`Sky::strike()`), Kanal in `skyColor`, Blitzlicht in
+  `shadeHit`, Donner mit Entfernung/Richtung über `WeatherEnvironment`. Test: `--exec "strike 800 0 hold"`.
+* Wind (D-W7): `WindField::at` (CPU, `engine/world/Wind.*`, über `Sky::wind()`) und `windAt` (weather.glsl) liefern
+  dasselbe Windfeld mit ziehenden Böen; Debug-Ansicht 8, Befehl `wind [x z]`, Parameter `atmosphere.json` → `wind`.
 
 ### ECS
 

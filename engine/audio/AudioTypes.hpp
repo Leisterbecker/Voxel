@@ -34,6 +34,7 @@ struct EnvironmentState {
     // Lightning strikes so far (a counter: thunder follows each new strike) and the latest strike's place.
     u32 lightningCount = 0;
     float lightningDistance = 3000.0f; // meters from the listener
+    vec3 lightningDirection{0, 0, -1}; // horizontal, from the listener towards the strike (D-W6)
 };
 
 // Anything that knows the weather implements this; until then a neutral default is used.
