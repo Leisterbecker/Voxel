@@ -15,6 +15,7 @@
   "presets": {
     "clear": {
       "label": "Klar",
+      "temperature": 16, "humidity": 0.55,
       "hazeDensity": 0.0011, "hazeFalloff": 0.012, "hazeTint": [1.0, 1.0, 1.0],
       "fogDensity": 0.0, "fogTop": 12, "fogFalloff": 0.15, "fogNoise": 0.5, "fogTint": [1.0, 1.0, 1.0],
       "cloudCover": 0.35, "cloudDensity": 0.85, "cloudBase": 1400, "cloudThickness": 900,
@@ -24,18 +25,21 @@
     },
     "hazy": {
       "label": "Dunstig",
+      "temperature": 20, "humidity": 0.6,
       "hazeDensity": 0.0032, "hazeFalloff": 0.008, "hazeTint": [1.0, 0.97, 0.92],
       "fogDensity": 0.002, "fogTop": 25, "fogNoise": 0.3,
       "cloudCover": 0.2, "cloudCirrus": 0.8, "windSpeed": 2
     },
     "morningMist": {
       "label": "Morgendunst",
+      "temperature": 9, "humidity": 0.95,
       "hazeDensity": 0.0022,
       "fogDensity": 0.012, "fogTop": 6, "fogFalloff": 0.2, "fogNoise": 0.6,
       "cloudCover": 0.25, "windSpeed": 1.5
     },
     "fog": {
       "label": "Nebel",
+      "temperature": 6, "humidity": 1.0,
       "hazeDensity": 0.004, "hazeFalloff": 0.006,
       "fogDensity": 0.03, "fogTop": 18, "fogFalloff": 0.08, "fogNoise": 0.45, "fogTint": [0.97, 0.98, 1.0],
       "cloudCover": 0.7, "cloudStratus": 0.8, "cloudCumulus": 0.3, "cloudBase": 900,
@@ -43,6 +47,7 @@
     },
     "overcast": {
       "label": "Bewoelkt",
+      "temperature": 12, "humidity": 0.75,
       "hazeDensity": 0.0018,
       "cloudCover": 0.95, "cloudDensity": 0.92, "cloudBase": 1000, "cloudThickness": 1200,
       "cloudCumulus": 0.35, "cloudStratus": 1.0, "cloudCirrus": 0.0,
@@ -50,6 +55,7 @@
     },
     "rain": {
       "label": "Regen",
+      "temperature": 10, "humidity": 0.95,
       "base": "overcast",
       "hazeDensity": 0.0045, "hazeFalloff": 0.006, "hazeTint": [0.92, 0.95, 1.0],
       "fogDensity": 0.003, "fogTop": 30, "fogNoise": 0.4,
@@ -65,12 +71,34 @@
     },
     "snow": {
       "label": "Schnee",
+      "temperature": -3, "humidity": 0.9,
       "base": "overcast",
       "hazeDensity": 0.004, "hazeFalloff": 0.006, "hazeTint": [0.95, 0.97, 1.0],
       "fogDensity": 0.004, "fogTop": 30, "fogNoise": 0.5, "fogTint": [0.96, 0.98, 1.0],
       "cloudCover": 1.0, "cloudDensity": 0.95, "cloudBase": 800,
       "windSpeed": 3, "windGust": 0.3,
       "snow": 0.7, "snowCover": 1.0
+    }
+  },
+  "//simulation": "Wettersimulation (D-W9, engine/world/WeatherSim.*): Wetterlagen folgen aufeinander, gewichtet nach Jahreszeit (seasons = Winter, Fruehling, Sommer, Herbst), Dauer hours = [min, max] Spielstunden, Uebergang ueber transitionHours (Front). temperature/humidity der Lage verschieben Temperatur und Feuchte. Niederschlag faellt je nach Temperatur als Regen oder Schnee; showers = Schauer kommen und gehen; min/maxSeasonTemperature = Lage nur, wenn die Jahreszeit so warm ist (Mittel auf Meereshoehe). climate: Jahresmittel (Meereshoehe), Jahres- und Tagesgang, lapseRate = Abkuehlung je m (fuer die Huegel verstaerkt). ground: Naesse und Schneedecke werden ueber die Zeit aufgebaut (wetRate, snowRate je Stunde bei voller Staerke) und bauen sich ab (dryRate, meltRate je Grad und Stunde); memoryHours = Gedaechtnis der Frostgrenze, darueber bleibt Schnee liegen. Quelle 'simulation' ist im Spiel Standard; Skripte/Screenshots nutzen den Tagesablauf, ausser --weather sim.",
+  "defaultSource": "simulation",
+  "simulation": {
+    "seed": 7,
+    "daysPerYear": 40,
+    "startDay": 12,
+    "transitionHours": 3,
+    "mistPreset": "morningMist",
+    "climate": { "meanTemperature": 9, "seasonAmplitude": 10, "dailyAmplitude": 5, "lapseRate": 0.03 },
+    "ground": { "wetRate": 2.0, "dryRate": 0.12, "snowRate": 0.3, "meltRate": 0.015, "snowLineWidth": 30, "memoryHours": 36 },
+    "regimes": {
+      "highPressure": { "label": "Hochdruck", "preset": "clear", "seasons": [1.0, 1.0, 1.4, 0.9], "hours": [12, 40], "temperature": 2, "humidity": 0.5 },
+      "summerHaze": { "label": "Sommerdunst", "minSeasonTemperature": 12, "preset": "hazy", "seasons": [0.0, 0.3, 1.0, 0.2], "hours": [8, 24], "temperature": 4, "humidity": 0.6 },
+      "cloudy": { "label": "Wolkig", "preset": "overcast", "seasons": [1.0, 1.0, 0.6, 1.0], "hours": [6, 18], "temperature": -1, "humidity": 0.75 },
+      "rainFront": { "label": "Regenfront", "preset": "rain", "seasons": [0.6, 1.0, 0.6, 1.2], "hours": [4, 12], "temperature": -2, "humidity": 0.95, "showers": 0.3 },
+      "showers": { "label": "Schauerwetter", "preset": "rain", "seasons": [0.3, 1.0, 0.7, 0.7], "hours": [6, 16], "temperature": -1, "humidity": 0.85, "showers": 0.9 },
+      "thunderstorm": { "label": "Gewitter", "minSeasonTemperature": 13, "preset": "storm", "seasons": [0.0, 0.3, 0.9, 0.2], "hours": [2, 5], "temperature": 1, "humidity": 0.9, "showers": 0.4 },
+      "fogSpell": { "label": "Nebellage", "maxSeasonTemperature": 14, "preset": "fog", "seasons": [1.0, 0.3, 0.1, 1.2], "hours": [8, 30], "temperature": -2, "humidity": 1.0 },
+      "snowfall": { "label": "Schneefall", "maxSeasonTemperature": 4, "preset": "snow", "seasons": [1.4, 0.3, 0.0, 0.3], "hours": [6, 20], "temperature": -4, "humidity": 0.9, "showers": 0.2 }
     }
   }
 }

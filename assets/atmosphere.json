@@ -41,7 +41,8 @@
     "wetReflection": 1.0,
     "puddleScale": 0.35,
     "snowAlbedo": [0.86, 0.89, 0.93],
-    "snowPatchScale": 0.6
+    "snowPatchScale": 0.6,
+    "snowLineWidth": 30
   },
   "//wind": "Windfeld (D-W7, engine/world/Wind.hpp, windAt in shaders/weather.glsl): Mittelwind aus weather.json (windDir, windSpeed), Boeen aus windGust. gustScale: Groesse einer Boe in m; gustEvolve: wie schnell sich Boeen beim Ziehen veraendern (1/s); gustAdvect: Anteil der Windgeschwindigkeit, mit dem Boeen ziehen; veer: Drehung der Windrichtung in Boeen bei voller Boeigkeit (rad).",
   "wind": { "gustScale": 35, "gustEvolve": 0.12, "gustAdvect": 1.0, "veer": 0.35 },

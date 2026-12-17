@@ -109,7 +109,9 @@ struct SurfaceWeather {
 // of the hit level (m). Snow lies on upward faces and as a thin rim on the side faces just below a snowy top.
 SurfaceWeather surfaceWeather(vec3 worldM, vec3 n, uint flags, float voxelM) {
     SurfaceWeather s = SurfaceWeather(0.0, 0.0, 0.0);
-    float wetness = A.weather.z, cover = A.weather.w;
+    float wetness = A.weather.z;
+    // Snow cover: the weather's, and above the snow line of the last days the ground keeps snow (D-W9).
+    float cover = max(A.weather.w, smoothstep(A.climate.x, A.climate.x + A.climate.y, worldM.y) * A.climate.z);
     if ((U.flags.x & FEATURE_WEATHER) == 0u || wetness + cover < 1e-3) return s;
     if ((flags & (MAT_LIQUID | MAT_EMISSIVE)) != 0u || n.y < -0.5) return s;
     bool up = n.y > 0.5;

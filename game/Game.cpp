@@ -124,6 +124,8 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
         else if (a == "--capture-every") o.captureEvery = std::stoi(next());
         else if (a == "--map-verify") o.mapVerify = true;
         else if (a == "--audio-test") o.audioTest = std::stod(next());
+        else if (a == "--weather-test") o.weatherTest = std::stod(next());
+        else if (a == "--weather-day") o.weatherTestDay = std::stoi(next());
         else if (a == "--audio-out") o.audioOut = next();
         else if (a == "--audio-log") o.audioLog = next();
         else if (a == "--synth-sounds") o.synthSounds = next();
@@ -201,9 +203,23 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         volumetricRange_ = v.value("range", volumetricRange_);
     }
     if (options.volumetricQuality >= 0) volumetricQuality_ = options.volumetricQuality;
-    weather_.load(loadJson("weather.json"));
+    {
+        const nlohmann::json wj = loadJson("weather.json");
+        weather_.load(wj);
+        // Weather simulation (D-W9): the game's default source; scripts and screenshots keep the day schedule
+        // (stable regression images) unless --weather sim asks for it.
+        if (wj.contains("simulation")) {
+            weatherSim_.load(wj.at("simulation"), weather_.presets());
+            weather_.setSimulation(&weatherSim_);
+            weather_.setDay(wj.at("simulation").value("startDay", 0));
+        }
+        const bool scripted = !options.screenshot.empty() || !options.exec.empty() ||
+                              !options.script.empty() || !options.scene.empty();
+        if (options.weather == "sim") weather_.useSimulation();
+        else if (!options.weather.empty()) weather_.usePreset(weather_.presetIndex(options.weather));
+        else if (!scripted && wj.value("defaultSource", "") == "simulation") weather_.useSimulation();
+    }
     sky_.load(loadJson("atmosphere.json"));
-    if (!options.weather.empty()) weather_.usePreset(weather_.presetIndex(options.weather));
     weather_.snap(hour_);
     debugView_ = options.debugView;
     features_ &= ~options.featuresOff;
@@ -455,6 +471,20 @@ void Game::drawWeatherUi() {
     if (!ImGui::CollapsingHeader("Wetter & Atmosphaere", ImGuiTreeNodeFlags_DefaultOpen)) return;
     const auto& presets = weather_.presets();
     const bool schedule = weather_.source() == WeatherController::Source::Schedule;
+    if (weather_.simulation()) {
+        const bool sim = weather_.source() == WeatherController::Source::Simulation;
+        if (ImGui::RadioButton("Simulation", sim)) weather_.useSimulation();
+        if (sim) {
+            const WeatherSim::Info in = weather_.simulation()->info();
+            const AtmosphereState& w = weather_.state();
+            ImGui::SameLine();
+            ImGui::TextDisabled("(Tag %d/%d, %s, %s -> %s)", in.dayOfYear + 1, in.daysPerYear, in.season.c_str(),
+                                in.regime.c_str(), in.nextRegime.c_str());
+            ImGui::Text("%.1f C, Feuchte %.0f %%, Naesse %.2f, Schnee %.2f, Schneegrenze %.0f m", in.temperature,
+                        w.humidity * 100.0f, w.wetness, w.snowCover, w.snowLine);
+        }
+        ImGui::SameLine();
+    }
     if (ImGui::RadioButton("Tagesablauf", schedule)) weather_.useSchedule();
     if (schedule) {
         ImGui::SameLine();
@@ -763,6 +793,7 @@ int Game::run() {
         }
         if (const auto trace = prof::pollTraceFinished(); !trace.empty()) log::info("Trace fertig: {}", trace.string());
         if (timeRuns_) hour_ = std::fmod(hour_ + dt / 60.0f * timeSpeed_, 24.0f); // time.speed hours per minute
+        weather_.setGroundAltitude(fogBase_); // ground state of the simulation on the valley floor
         weather_.update(dt, hour_);
         // Lightning strikes around the player (D-W6), the bolt's foot on the valley floor.
         sky_.setObserver(registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_), fogBase_);

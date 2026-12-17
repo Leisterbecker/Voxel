@@ -17,6 +17,7 @@
 #include "render/Renderer.hpp"
 #include "render/VulkanContext.hpp"
 #include "world/Atmosphere.hpp"
+#include "world/WeatherSim.hpp"
 #include "world/Materials.hpp"
 #include "world/Structures.hpp"
 #include "world/World.hpp"
@@ -72,6 +73,8 @@ struct LaunchOptions {
     std::string bookmark;                   // --bookmark: start at a bookmark
     std::vector<std::filesystem::path> compare; // --compare a b: image/benchmark comparison, no GPU
     // Audio (see docs/SOUND.md)
+    double weatherTest = 0.0;            // > 0: weather simulation for this many game days (no GPU, D-W9)
+    int weatherTestDay = -1;             // first day of --weather-test (default: startDay)
     double audioTest = 0.0;              // > 0: headless audio test for this many seconds (no GPU, no audio device)
     std::filesystem::path audioOut;      // render the mix offline into this WAV (game or --audio-test)
     std::filesystem::path audioLog;      // CSV log of every sound event and the acoustic state
@@ -168,6 +171,7 @@ private:
 
     // Weather and sky (assets/weather.json, assets/atmosphere.json).
     WeatherController weather_;
+    WeatherSim weatherSim_; // D-W9, drives weather_ when its source is the simulation
     Sky sky_;
     int volumetricQuality_ = 2;         // 0 off, 1-3: 4 / 8 / 16 samples per view ray
     float volumetricRange_ = 96.0f;     // meters covered by the volumetric samples

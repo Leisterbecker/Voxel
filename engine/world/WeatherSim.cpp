@@ -1,0 +1,246 @@
+#include "world/WeatherSim.hpp"
+
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <stdexcept>
+
+namespace vox {
+
+namespace {
+
+constexpr double TWO_PI = 2.0 * std::numbers::pi;
+
+u32 mix32(u32 x) {
+    x ^= x >> 16;
+    x *= 0x7feb352du;
+    x ^= x >> 15;
+    x *= 0x846ca68bu;
+    x ^= x >> 16;
+    return x;
+}
+float unit(u32 h, u32 k) { return static_cast<float>(mix32(h ^ (k * 0x9E3779B9u)) & 0xFFFFFFu) / 16777216.0f; }
+
+float smooth01(float x) {
+    x = std::clamp(x, 0.0f, 1.0f);
+    return x * x * (3.0f - 2.0f * x);
+}
+float smoothstepf(float e0, float e1, float x) { return smooth01((x - e0) / (e1 - e0)); }
+
+// Smooth 1D value noise over time (hours), 0..1.
+float noise1(double t, u32 seed) {
+    const double fl = std::floor(t);
+    const u32 i = static_cast<u32>(static_cast<i64>(fl));
+    const float f = smooth01(static_cast<float>(t - fl));
+    return unit(seed, i) * (1.0f - f) + unit(seed, i + 1) * f;
+}
+
+const char* SEASON_NAMES[4] = {"Winter", "Fruehling", "Sommer", "Herbst"};
+
+} // namespace
+
+void WeatherSim::load(const nlohmann::json& j, const std::vector<WeatherPreset>& presets) {
+    presets_ = presets;
+    auto presetIndex = [&](const std::string& name) {
+        for (size_t i = 0; i < presets_.size(); ++i)
+            if (presets_[i].name == name) return static_cast<int>(i);
+        throw std::runtime_error("weather.json simulation: unknown preset " + name);
+    };
+    seed_ = j.value("seed", 1u);
+    daysPerYear_ = std::max(j.value("daysPerYear", daysPerYear_), 1.0f);
+    transitionHours_ = std::max(j.value("transitionHours", transitionHours_), 0.1f);
+    if (j.contains("climate")) {
+        const auto& c = j.at("climate");
+        meanTemp_ = c.value("meanTemperature", meanTemp_);
+        seasonAmp_ = c.value("seasonAmplitude", seasonAmp_);
+        dailyAmp_ = c.value("dailyAmplitude", dailyAmp_);
+        lapse_ = c.value("lapseRate", lapse_);
+    }
+    if (j.contains("ground")) {
+        const auto& g = j.at("ground");
+        wetRate_ = g.value("wetRate", wetRate_);
+        dryRate_ = g.value("dryRate", dryRate_);
+        snowRate_ = g.value("snowRate", snowRate_);
+        meltRate_ = g.value("meltRate", meltRate_);
+        snowLineWidth_ = g.value("snowLineWidth", snowLineWidth_);
+        memoryHours_ = std::max(g.value("memoryHours", memoryHours_), 1.0f);
+    }
+    mistPreset_ = j.contains("mistPreset") ? presetIndex(j.at("mistPreset").get<std::string>()) : -1;
+    regimes_.clear();
+    for (const auto& [name, r] : j.at("regimes").items()) {
+        if (name.starts_with("//")) continue;
+        Regime g;
+        g.name = name;
+        g.label = r.value("label", name);
+        g.preset = presetIndex(r.at("preset").get<std::string>());
+        if (r.contains("seasons"))
+            for (int k = 0; k < 4; ++k) g.weights[k] = r.at("seasons").at(k).get<float>();
+        if (r.contains("hours")) {
+            g.minHours = r.at("hours").at(0).get<float>();
+            g.maxHours = std::max(r.at("hours").at(1).get<float>(), g.minHours);
+        }
+        g.tempOffset = r.value("temperature", 0.0f);
+        g.humidity = r.value("humidity", g.humidity);
+        g.showers = r.value("showers", 0.0f);
+        g.minTemp = r.value("minSeasonTemperature", -1e9f);
+        g.maxTemp = r.value("maxSeasonTemperature", 1e9f);
+        regimes_.push_back(g);
+    }
+    if (regimes_.empty()) throw std::runtime_error("weather.json simulation: no regimes");
+    segments_.clear();
+    time_ = -1e9;
+}
+
+float WeatherSim::yearPhase(double t) const {
+    const double days = t / 24.0;
+    const double y = std::fmod(days, static_cast<double>(daysPerYear_)) / daysPerYear_;
+    return static_cast<float>(y < 0.0 ? y + 1.0 : y);
+}
+
+// Weight of a regime at time t: the four season weights interpolated around the year (season centers at 0, 1/4, ...).
+float WeatherSim::seasonWeight(const Regime& r, double t) const {
+    const float p = yearPhase(t) * 4.0f;
+    const int a = static_cast<int>(std::floor(p)) % 4;
+    const float f = smooth01(p - std::floor(p));
+    return r.weights[a] * (1.0f - f) + r.weights[(a + 1) % 4] * f;
+}
+
+const WeatherSim::Segment& WeatherSim::segmentAt(double t) {
+    t = std::max(t, 0.0);
+    while (segments_.empty() || segments_.back().end <= t) {
+        const double start = segments_.empty() ? 0.0 : segments_.back().end;
+        const int prev = segments_.empty() ? -1 : segments_.back().regime;
+        const u32 h = mix32(seed_ * 0x51ED27u ^ mix32(static_cast<u32>(segments_.size()) + 0x1234u));
+        // Weighted choice by season; the same regime rarely follows itself.
+        float total = 0.0f;
+        std::vector<float> w(regimes_.size());
+        for (size_t i = 0; i < regimes_.size(); ++i) {
+            // Regimes need a fitting season temperature (no summer haze in winter, no snowfall in summer).
+            const Regime& r = regimes_[i];
+            const float seasonTemp = meanTemp_ - seasonAmp_ * std::cos(static_cast<float>(TWO_PI) * yearPhase(start));
+            const bool fits = seasonTemp >= r.minTemp && seasonTemp <= r.maxTemp;
+            w[i] = fits ? seasonWeight(r, start) * (static_cast<int>(i) == prev ? 0.15f : 1.0f) : 0.0f;
+            total += w[i];
+        }
+        if (total <= 0.0f) { // nothing fits: take the first regime
+            w[0] = 1.0f;
+            total = 1.0f;
+        }
+        float pick = unit(h, 1) * total;
+        int chosen = 0;
+        for (size_t i = 0; i < w.size(); ++i) {
+            chosen = static_cast<int>(i);
+            if ((pick -= w[i]) <= 0.0f) break;
+        }
+        const Regime& r = regimes_[chosen];
+        const double length = r.minHours + (r.maxHours - r.minHours) * unit(h, 2);
+        segments_.push_back({start, start + length, chosen, h});
+    }
+    auto it = std::upper_bound(segments_.begin(), segments_.end(), t, [](double v, const Segment& s) { return v < s.end; });
+    return *it;
+}
+
+AtmosphereState WeatherSim::air(double t) {
+    const Segment& seg = segmentAt(t);
+    const Segment* prevSeg = &seg == &segments_.front() ? &seg : &seg - 1;
+    const Regime& r = regimes_[seg.regime];
+    const Regime& q = regimes_[prevSeg->regime];
+    // The new regime moves in over a few hours (front passage).
+    const float b = smoothstepf(0.0f, transitionHours_, static_cast<float>(t - seg.start));
+    AtmosphereState s = lerp(presets_[q.preset].state, presets_[r.preset].state, b);
+
+    const float hour = static_cast<float>(std::fmod(t, 24.0));
+    const float tempOffset = q.tempOffset + (r.tempOffset - q.tempOffset) * b;
+    const float humidityBase = q.humidity + (r.humidity - q.humidity) * b;
+    // Temperature at sea level: season (coldest at midwinter), day (warmest at 15 h, damped under clouds), regime.
+    const float season = -std::cos(static_cast<float>(TWO_PI) * yearPhase(t));
+    const float daily = std::cos(static_cast<float>(TWO_PI) * (hour - 15.0f) / 24.0f) * (1.0f - 0.6f * s.cloudCover);
+    s.temperature = meanTemp_ + seasonAmp_ * season + dailyAmp_ * daily + tempOffset;
+    s.lapseRate = lapse_;
+    // Humidity: highest before dawn.
+    s.humidity = std::clamp(humidityBase + 0.15f * std::cos(static_cast<float>(TWO_PI) * (hour - 5.0f) / 24.0f), 0.15f, 1.0f);
+
+    // Showers: precipitation comes and goes within a regime.
+    const float showers = q.showers + (r.showers - q.showers) * b;
+    const float precipitation = std::max(s.rain, s.snow) *
+                                (1.0f - showers + showers * smoothstepf(0.35f, 0.75f, noise1(t / 1.5, seg.seed)) * 1.3f);
+    // Rain or snow by temperature at the valley floor (D-W9: game-scaled lapse rate).
+    const float snowShare = smoothstepf(2.0f, -1.0f, s.temperature);
+    s.rain = precipitation * (1.0f - snowShare);
+    s.snow = precipitation * snowShare;
+    s.storm *= 1.0f - snowShare;
+
+    // Morning mist on humid, calm mornings.
+    if (mistPreset_ >= 0) {
+        const float dawn = smoothstepf(4.0f, 6.5f, hour) * (1.0f - smoothstepf(8.5f, 10.5f, hour));
+        const float m = smoothstepf(0.8f, 0.95f, s.humidity) * smoothstepf(3.5f, 1.0f, s.windSpeed) * dawn;
+        if (m > 0.0f) {
+            const AtmosphereState& mist = presets_[mistPreset_].state;
+            s.fogDensity = std::max(s.fogDensity, mist.fogDensity * m);
+            s.fogTop = s.fogTop + (mist.fogTop - s.fogTop) * m;
+            s.fogNoise = s.fogNoise + (mist.fogNoise - s.fogNoise) * m;
+        }
+    }
+    return s;
+}
+
+void WeatherSim::stepGround(double t, double dtHours, float groundAltitude) {
+    const AtmosphereState a = air(t);
+    const float dt = static_cast<float>(dtHours);
+    const float temp = a.temperature - lapse_ * groundAltitude;
+    // Snow falls and stays below freezing, melts above it (faster in rain); melt water wets the ground.
+    const float fresh = a.snow * snowRate_ * dt * (temp < 1.5f ? 1.0f : 0.3f);
+    const float melt = temp > 0.0f ? std::min((meltRate_ * temp + 0.3f * a.rain) * dt, snow_ + fresh) : 0.0f;
+    snow_ = std::clamp(snow_ + fresh - melt, 0.0f, 1.0f);
+    const float drying = dryRate_ * dt * (1.0f + std::max(temp, 0.0f) / 10.0f + a.windSpeed / 8.0f) *
+                         (1.2f - a.humidity) * (1.0f - 0.5f * a.cloudCover);
+    wet_ = std::clamp(wet_ + a.rain * wetRate_ * dt + melt * 2.0f - drying * (1.0f - 0.8f * snow_),
+                      0.0f, 1.0f);
+    tAvg_ += (a.temperature - tAvg_) * (1.0f - std::exp(-dt / memoryHours_));
+    // Above the freezing level every precipitation is snow; it fades slowly (thaw from below, wind, sun).
+    highSnow_ = std::clamp(highSnow_ * std::exp(-dt / (4.0f * memoryHours_)) + (a.rain + a.snow) * snowRate_ * dt, 0.0f, 1.0f);
+}
+
+void WeatherSim::advance(double t, float groundAltitude) {
+    if (!loaded()) return;
+    // A jump (start, time command, large step): spin the ground state up over the preceding days.
+    if (std::abs(t - time_) > 1.0) {
+        const double spin = 3.0 * memoryHours_;
+        wet_ = 0.0f;
+        snow_ = 0.0f;
+        highSnow_ = 0.0f;
+        tAvg_ = air(std::max(t - spin, 0.0)).temperature;
+        for (double s = std::max(t - spin, 0.0); s < t; s += 0.25) stepGround(s, std::min(0.25, t - s), groundAltitude);
+    } else if (t > time_) {
+        for (double s = time_; s < t; s += 0.25) stepGround(s, std::min(0.25, t - s), groundAltitude);
+    }
+    time_ = t;
+    groundAltitude_ = groundAltitude;
+    state_ = air(t);
+    state_.wetness = wet_;
+    state_.snowCover = snow_;
+    // Freezing level of the last days: above it the ground keeps snow (mountains white while the valley is green).
+    state_.snowLine = tAvg_ > 0.0f ? tAvg_ / std::max(lapse_, 1e-4f) : -1000.0f;
+    state_.snowLineCover = highSnow_;
+}
+
+WeatherSim::Info WeatherSim::info() const {
+    Info i;
+    if (segments_.empty()) return i;
+    const double t = time_;
+    auto it = std::upper_bound(segments_.begin(), segments_.end(), t, [](double v, const Segment& s) { return v < s.end; });
+    if (it == segments_.end()) --it;
+    i.regime = regimes_[it->regime].label;
+    i.regimeEnds = it->end;
+    if (it + 1 != segments_.end()) i.nextRegime = regimes_[(it + 1)->regime].label;
+    const float p = yearPhase(t);
+    i.season = SEASON_NAMES[static_cast<int>(std::floor(p * 4.0f + 0.5f)) % 4];
+    i.daysPerYear = static_cast<int>(daysPerYear_);
+    i.dayOfYear = static_cast<int>(p * daysPerYear_);
+    i.temperature = state_.temperature - lapse_ * groundAltitude_;
+    return i;
+}
+
+} // namespace vox

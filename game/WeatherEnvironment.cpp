@@ -20,8 +20,8 @@ vox::audio::EnvironmentState environmentFromWeather(const vox::AtmosphereState& 
     const float fogProfile = std::min(1.0f, std::exp(-w.fogFalloff * (altitude - fogTop)));
     const float haze = w.hazeDensity * std::min(1.0f, std::exp(-w.hazeFalloff * altitude));
     e.fog = std::clamp(1.0f - std::exp(-(w.fogDensity * fogProfile + haze) * 100.0f), 0.0f, 1.0f);
-    // The weather has no temperature yet: keep the neutral default, below freezing while it snows.
-    if (w.snow > 0.05f) e.temperature = std::min(e.temperature, -2.0f);
+    // Temperature at the listener's altitude (D-W9; sea-level value minus the game-scaled lapse rate).
+    e.temperature = w.temperature - w.lapseRate * altitude;
     e.wetness = w.wetness;
     e.snowCover = w.snowCover;
     return e;

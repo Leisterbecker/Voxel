@@ -1,4 +1,5 @@
 #include "world/Atmosphere.hpp"
+#include "world/WeatherSim.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -26,6 +27,9 @@ constexpr FloatField FLOAT_FIELDS[] = {
     {"rain", &AtmosphereState::rain},                 {"snow", &AtmosphereState::snow},
     {"wetness", &AtmosphereState::wetness},           {"snowCover", &AtmosphereState::snowCover},
     {"storm", &AtmosphereState::storm},
+    {"temperature", &AtmosphereState::temperature},   {"lapseRate", &AtmosphereState::lapseRate},
+    {"humidity", &AtmosphereState::humidity},         {"snowLine", &AtmosphereState::snowLine},
+    {"snowLineCover", &AtmosphereState::snowLineCover},
 };
 struct ColorField {
     const char* name;
@@ -128,6 +132,7 @@ void WeatherController::setTarget(const AtmosphereState& s) {
 
 AtmosphereState WeatherController::desired(float hour) const {
     if (source_ == Source::Manual) return manual_;
+    if (source_ == Source::Simulation && sim_ && sim_->loaded()) return sim_->state();
     if (source_ == Source::Preset || schedule_.empty()) return presets_[preset_].state;
     // The schedule is a closed loop over the day: blend smoothly between the surrounding keys.
     const size_t n = schedule_.size();
@@ -142,6 +147,13 @@ AtmosphereState WeatherController::desired(float hour) const {
 }
 
 void WeatherController::update(float dt, float hour) {
+    // Day count: the hour wrapping forwards (or backwards, time command) changes the day.
+    if (lastHour_ >= 0.0f) {
+        if (hour < lastHour_ - 12.0f) ++day_;
+        else if (hour > lastHour_ + 12.0f) day_ = std::max(day_ - 1, 0);
+    }
+    lastHour_ = hour;
+    if (sim_ && sim_->loaded()) sim_->advance(gameTime(hour), groundAltitude_);
     if (!initialized_) return snap(hour);
     // Exponential approach: about 95 % of the way after `transitionSeconds`, from any state (preset switches,
     // schedule, manual edits all blend the same way).
@@ -150,6 +162,8 @@ void WeatherController::update(float dt, float hour) {
 }
 
 void WeatherController::snap(float hour) {
+    lastHour_ = hour;
+    if (sim_ && sim_->loaded()) sim_->advance(gameTime(hour), groundAltitude_);
     current_ = desired(hour);
     initialized_ = true;
 }

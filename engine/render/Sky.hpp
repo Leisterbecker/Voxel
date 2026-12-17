@@ -61,6 +61,7 @@ struct AtmosphereUniforms {
     vec4 interactionRate; // x: flatten rate (1/s), yzw: unused
     vec4 pushers[16];     // x, z: feet (world m), y: unused, w: radius (m)
     vec4 pusherVel[16];   // xy: horizontal velocity (m/s, x/z), zw: unused
+    vec4 climate;         // x: snow line (m), y: its transition width (m), z: snow cover above it, w: humidity
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -109,6 +110,7 @@ struct PrecipitationLook {
     float wetDarkening = 0.45f, puddles = 0.7f, wetReflection = 1.0f, puddleScale = 0.35f;
     vec3 snowAlbedo{0.86f, 0.89f, 0.93f};
     float snowPatchScale = 0.6f;
+    float snowLineWidth = 30.0f; // m over which snow cover sets in above the snow line (D-W9)
 };
 
 struct VolumetricSettings {

@@ -47,6 +47,7 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 interactionRate; // x: flatten rate (1/s)
     vec4 pushers[16];     // x, z: feet (world m), w: radius (m)
     vec4 pusherVel[16];   // xy: velocity (m/s, x/z)
+    vec4 climate;         // x: snow line (m), y: transition width (m), z: snow cover above it, w: humidity
 } A;
 
 layout(set = 0, binding = 16, rgba16f) uniform image2D transmittanceLut;

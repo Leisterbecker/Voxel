@@ -4,6 +4,7 @@
 #include "CompareTool.hpp"
 #include "MapTool.hpp"
 #include "StreamTest.hpp"
+#include "WeatherTest.hpp"
 #include "creatures/CreatureCatalog.hpp"
 #include "creatures/CreatureTest.hpp"
 
@@ -25,6 +26,7 @@ int main(int argc, char** argv) {
         if (options.streamTest > 0.0) return game::runStreamTest(options);
         if (!options.compare.empty()) return game::compareRuns(options);
         if (options.audioTest > 0.0) return game::runAudioTest(options);
+        if (options.weatherTest > 0.0) return game::runWeatherTest(options);
         if (!options.synthSounds.empty()) {
             const int n = vox::audio::synth::writeAll(options.synthSounds);
             vox::log::info("Wrote {} placeholder sounds to {}", n, options.synthSounds.string());
