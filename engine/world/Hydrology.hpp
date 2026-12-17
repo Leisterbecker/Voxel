@@ -56,6 +56,19 @@ public:
     // h: base height (voxels) at (x, z) as produced by the noise terrain (same function as BaseFn).
     Sample sample(double x, double z, float h) const;
 
+    // Game trails (D-G7): paths animals wear between the land and the nearest water, following the drainage tree
+    // downhill to a stream, river or lake shore, merging like the drainage itself. Distance (voxels) to the nearest
+    // trail centre line and that trail's half width (voxels); dist = 1e9 if none within reach. Pure, deterministic.
+    struct Trail {
+        float dist = 1e9f;
+        float halfWidth = 0.0f;
+    };
+    Trail gameTrail(double x, double z) const;
+    // True if any trail segment may pass through the box (bucket test): lets callers skip per-column queries.
+    bool gameTrailsInBox(double x0, double z0, double x1, double z1) const;
+    // Trail polylines (voxel coords, x/z) touching a box, for other systems (fauna paths, maps).
+    void gameTrailsNear(double x0, double z0, double x1, double z1, std::vector<std::vector<vec2>>& out) const;
+
     // Debug/statistics for the map tool.
     struct Stats {
         int tiles = 0;
@@ -84,10 +97,22 @@ private:
         std::vector<u8> waterDist;    // distance (grid cells * 16) to the nearest river or lake cell, 255 = beyond cap
         std::vector<Segment> segs;
         std::vector<std::vector<int>> buckets; // spatial hash over the tile
+        // Game trails (D-G7): segments (a, b, half width) and their buckets (same layout as the river buckets).
+        struct TrailSeg {
+            vec2 a, b;
+            float halfWidth;
+            int path; // index into trailPaths
+        };
+        std::vector<TrailSeg> trailSegs;
+        std::vector<std::vector<vec2>> trailPaths;
+        std::vector<std::vector<int>> trailBuckets;
+        int trailBucketCells = 2, trailBucketsPerSide = 0; // finer than the river buckets: many short segments
         int bucketCells = 8;                   // grid cells per bucket
         int bucketsPerSide = 0;
     };
     std::shared_ptr<const Tile> tile(i64 tx, i64 tz) const;
+    // Same, through a small per-thread cache (no lock): for the many per-column trail queries.
+    std::shared_ptr<const Tile> cachedTile(i64 tx, i64 tz) const;
     // Per-tile contribution to a sample, weighted for seam blending.
     struct Shore {
         float water = -1e30f; // highest water level of the zones containing the column
@@ -113,7 +138,14 @@ private:
     float lakeReach_ = 2.0f, lakeCap_ = 4.0f; // lake zone / distance cap (grid cells)
     float shoreSlope_ = 0.6f;                 // rim fall-off outside a water zone (height per horizontal distance)
     float seamBlend_ = 0.0f;                  // half width (voxels) of the blend band at tile borders
-    float waterCap_ = 12.0f;                  // grid cells: water distance field is computed up to this distance
+    float waterCap_ = 12.0f;
+    // Game trails (D-G7)
+    bool trailsOn_ = false;
+    int trailSpacing_ = 8, trailMaxLen_ = 50; // cells
+    float trailChance_ = 0.5f, trailMaxSlope_ = 0.5f, trailW0_ = 0, trailW1_ = 0; // half widths in voxels
+    float trailReach_ = 0;
+    u64 instanceId_ = 0; // distinguishes generator instances in the per-thread tile cache                    // voxels: max distance a trail runs from its start (tile lookup range)
+    void tilesForTrails(double x, double z, std::shared_ptr<const Tile>* out, int& count) const;                  // grid cells: water distance field is computed up to this distance
 
     mutable std::mutex mutex_;
     mutable std::unordered_map<u64, std::shared_future<std::shared_ptr<const Tile>>> tiles_;

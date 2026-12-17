@@ -1,0 +1,10 @@
+{
+  "//": "Wildwechsel zum Wasser (D-G7): Pfade aus dem Wald bergab zum Bach, Augenhoehe und von schraeg oben.",
+  "size": [960, 540],
+  "defaults": { "hour": 10, "debugView": 0 },
+  "shots": [
+    { "name": "wechsel_wald", "pos": [-389.8, 4.4, -279.4], "look": [-25.0, -12.0] },
+    { "name": "wechsel_taiga", "pos": [95.5, 15.2, 576.3], "look": [38.0, -12.0] },
+    { "name": "wechsel_oben", "pos": [-386.0, 18.0, -271.0], "look": [-25.0, -42.0] }
+  ]
+}
