@@ -1,5 +1,7 @@
 #include "WeatherEnvironment.hpp"
 
+#include "core/Hash.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -21,13 +23,27 @@ vox::audio::EnvironmentState environmentFromWeather(const vox::AtmosphereState& 
     e.fog = std::clamp(1.0f - std::exp(-(w.fogDensity * fogProfile + haze) * 100.0f), 0.0f, 1.0f);
     // The weather has no temperature yet: keep the neutral default, below freezing while it snows.
     if (w.snow > 0.05f) e.temperature = std::min(e.temperature, -2.0f);
+    e.wetness = w.wetness;
+    e.snowCover = w.snowCover;
     return e;
 }
 
 vox::audio::EnvironmentState WeatherEnvironment::environmentAt(vox::dvec3 position, double /*time*/) const {
     const float altitude = static_cast<float>(position.y) * voxelSize_;
     const vox::AtmosphereState& w = weather_.state();
-    return environmentFromWeather(w, hour_, altitude, fogBase_ + w.fogTop);
+    vox::audio::EnvironmentState e = environmentFromWeather(w, hour_, altitude, fogBase_ + w.fogTop);
+    e.lightningCount = lightningCount_;
+    e.lightningDistance = lightningDistance_;
+    return e;
+}
+
+void WeatherEnvironment::onLightning(float flash) {
+    if (flash > 0.8f && !flashHigh_) {
+        // The sky does not place its strikes yet: distance from a deterministic hash, 300 m .. 8 km, near ones rarer.
+        const float u = vox::hashToFloat(vox::splitmix64(++lightningCount_ * 0x9E37ull));
+        lightningDistance_ = 300.0f + 7700.0f * std::sqrt(u);
+    }
+    flashHigh_ = flash > 0.5f;
 }
 
 } // namespace game

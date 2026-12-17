@@ -15,8 +15,14 @@ public:
     WeatherEnvironment(const vox::WeatherController& weather, const float& hour, const float& fogBase, const float& voxelSize)
         : weather_(weather), hour_(hour), fogBase_(fogBase), voxelSize_(voxelSize) {}
     vox::audio::EnvironmentState environmentAt(vox::dvec3 position, double time) const override;
+    // Once per frame with the sky's lightning brightness (render::Sky::lightning()): a rising edge is a new strike,
+    // counted for the thunder (EnvironmentState::lightningCount).
+    void onLightning(float flash);
 
 private:
+    vox::u32 lightningCount_ = 0;
+    float lightningDistance_ = 3000.0f;
+    bool flashHigh_ = false;
     const vox::WeatherController& weather_;
     const float& hour_;
     const float& fogBase_;
