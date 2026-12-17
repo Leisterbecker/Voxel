@@ -355,7 +355,7 @@ private:
     std::unique_ptr<Hydrology> hydro_;
     MaterialId riverbedMat_ = AIR, lakebedMat_ = AIR;
     int wetlandBiome_ = -1, shoreBiome_ = -1;
-    float shoreHeight_ = 0, bogPoolDepth_ = 0;
+    float shoreHeight_ = 0, bogPoolDepth_ = 0, bogPoolSlope_ = 0.1f;
     float oceanDepthScale_ = 1.0f;
 
     // Caches (thread-safe).
