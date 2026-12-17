@@ -39,6 +39,8 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 snowSurface;     // rgb: snow albedo, w: patchiness noise scale (1/m)
     vec4 lightning;       // xyz: foot of the latest bolt relative to the camera (m), w: bolt brightness (0..1)
     vec4 lightningShape;  // x: top altitude (m), y: foot altitude (m), z: shape seed, w: illuminance at the camera
+    vec4 windMean;        // xy: mean wind (m/s, x/z), z: gustiness, w: gust size (m)
+    vec4 windGusts;       // xy: gust pattern drift (m), z: gust phase, w: veer (rad)
 } A;
 
 layout(set = 0, binding = 16, rgba16f) uniform image2D transmittanceLut;

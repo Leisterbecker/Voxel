@@ -132,7 +132,7 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
         else if (a == "--help") {
             std::printf("voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--weather preset] [--volumetric 0-3]\n"
                         "          [--fly] [--size w,h]\n"
-                        "          [--screenshot file.bmp [--ui]] [--validation] [--debug-view 0-7]\n"
+                        "          [--screenshot file.bmp [--ui]] [--validation] [--debug-view 0-8]\n"
                         "          [--move vx,vy,vz] [--move-frames n] [--walk] [--move-realtime]\n"
                         "          [--capture-every n] [--stream-test seconds]\n"
                         "          [--features-off shadows,ao,indirect,water,temporal,exposure,volumetric]\n"
@@ -589,8 +589,8 @@ void Game::drawUi(double fps, const dvec3& eye) {
         ImGui::SliderFloat("Verlauf (Frames)", &historyFrames_, 1.0f, 128.0f, "%.0f");
         ImGui::SliderFloat("Anpassungsstaerke", &exposureParams_.y, 0.0f, 1.0f, "%.2f");
         ImGui::Text("Belichtung %.2f  (Szenenhelligkeit %.3f)", renderer_.exposure(), renderer_.averageLuminance());
-        const char* views[] = {"Normal", "Normalen", "LOD-Ebenen", "Schritte", "Sonne+Schatten", "Licht (akkumuliert)", "Umgebungsverdeckung", "Laterne"};
-        ImGui::Combo("Ansicht", &debugView_, views, 8);
+        const char* views[] = {"Normal", "Normalen", "LOD-Ebenen", "Schritte", "Sonne+Schatten", "Licht (akkumuliert)", "Umgebungsverdeckung", "Laterne", "Wind"};
+        ImGui::Combo("Ansicht", &debugView_, views, 9);
     }
     drawWeatherUi();
     drawAudioUi();
@@ -737,7 +737,7 @@ int Game::run() {
             const auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
             renderer_.requestScreenshot("screenshot_" + std::to_string(stamp) + ".bmp");
         }
-        if (input.keyPressed(SDL_SCANCODE_F3)) debugView_ = (debugView_ + 1) % 8;
+        if (input.keyPressed(SDL_SCANCODE_F3)) debugView_ = (debugView_ + 1) % 9;
         if (input.keyPressed(SDL_SCANCODE_F6)) inspector_.open = !inspector_.open;
         if (input.keyPressed(SDL_SCANCODE_F5)) {
             profiler_.open = !profiler_.open;

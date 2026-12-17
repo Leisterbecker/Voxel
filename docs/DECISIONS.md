@@ -591,3 +591,19 @@ Grenzen: Der Fuß liegt auf dem Talboden um den Spieler, nicht auf dem echten Ge
 Höhe dort kann Hydrologie-Kacheln kosten); keine bevorzugten Einschläge in hohe Punkte; Blitzlicht nicht in
 Wasserspiegelungen.
 
+## D-W7 – Windfeld als gemeinsame Funktion auf CPU und GPU
+Damit Gras, Laub, Partikel und Ton derselben Bö folgen, gibt es eine Windfunktion statt eines einzelnen Wertes:
+`WindField::at(Weltposition)` (`engine/world/Wind.*`, ohne Abhängigkeit vom Renderer) und `windAt` in
+`shaders/weather.glsl` rechnen dasselbe: Mittelwind aus dem `AtmosphereState` (`windDir`, `windSpeed`) mal Böenfaktor
+aus zwei Oktaven Wertrauschen (gleicher Hash wie `valueNoise3` in `common.glsl`, auf der CPU bitgleich nachgebaut),
+schief verteilt (kurze starke Böen, längere Flauten), dazu eine Drehung der Richtung in Böen. Das Böenmuster zieht mit
+dem Wind (`gustAdvect`) und verändert sich langsam (`gustEvolve`). Drift und Phase werden auf der CPU integriert und
+als Uniforms übergeben (`A.windMean`, `A.windGusts`), damit Wetterwechsel das Muster nicht springen lassen.
+Der Wert gilt für freie Luft in ~10 m Höhe; Nutzer skalieren nach Höhe und Schutz (Gras am Boden weniger, Waldboden
+fast nichts – dafür bietet sich die Niederschlagskarte an, D-W5). `Sky` besitzt das Feld (`Sky::wind()`).
+Erste Nutzer: Regenschlieren kippen mit der örtlichen Bö, Flocken werden von ihr seitlich versetzt.
+Prüfen: Debug-Ansicht 8 (Farbton = Drehung gegen den Mittelwind, Helligkeit = Stärke), Befehl `wind [x z]`.
+Parameter: `assets/atmosphere.json` → `wind`.
+Nächste Schritte (vereinbart, Status-Issue #1): Wetter baut eine Interaktionskarte (Spieler/NPCs drücken Pflanzen
+weg), Rendering biegt Pflanzen-Voxel (Raymarcher bzw. Vegetations-Instanzen) nach Wind + Interaktion.
+

@@ -60,6 +60,7 @@ void Sky::load(const nlohmann::json& j) {
     starBrightness_ = j.value("starBrightness", starBrightness_);
     airglow_ = readVec3(j, "airglow", airglow_);
     poleElevation_ = glm::radians(j.value("starPoleElevationDeg", glm::degrees(poleElevation_)));
+    if (j.contains("wind")) wind_.load(j.at("wind"));
     if (j.contains("precipitation")) {
         const auto& p = j.at("precipitation");
         PrecipitationLook& q = precip_;
@@ -138,6 +139,7 @@ void Sky::forceStrike(float distance, float bearingDeg, bool hold) {
 
 void Sky::update(float dt, const AtmosphereState& w) {
     const vec2 wind = windVector(w);
+    wind_.update(dt, w);
     // Clouds drift with the wind (stronger aloft); the fog noise drifts with the surface wind.
     cloudDrift_ += wind * 3.0f * dt;
     fogDrift_ += wind * dt;
@@ -270,6 +272,8 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     // (1.2 scene units at 800 m, about a third of the midday sun; at night it lights up the landscape).
     const vec3 rel = vec3(strike_.position - observer_);
     a.lightning = vec4(rel.x, rel.y, rel.z, flash_);
+    a.windMean = wind_.uniformMean();
+    a.windGusts = wind_.uniformGusts();
     const float d = std::max(glm::length(rel), 100.0f);
     a.lightningShape = vec4(std::max(w.cloudBase, ground_ + 200.0f), ground_ - 30.0f,
                             static_cast<float>(strike_.seed % 1000u), std::min(1.2f * (800.0f / d) * (800.0f / d), 2.0f));

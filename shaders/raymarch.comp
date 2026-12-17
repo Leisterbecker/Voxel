@@ -197,6 +197,14 @@ void main() {
     } else if (debugView == 3u) {
         float k = float(h.steps) / 256.0;
         writeOutputs(noPos, vec3(0.0), -1.0, vec3(k, k * 0.5, 1.0 - k), vec3(0.0));
+    } else if (debugView == 8u) {
+        // Wind field (D-W7): hue = deviation of the direction from the mean wind, brightness = speed relative to it.
+        vec3 w = windAt((ro + rd * h.t + vec3(U.origin.xyz)) * U.camPos.w);
+        float mean = max(length(A.windMean.xy), 0.1);
+        float rel = length(w.xz) / mean;
+        float turn = atan(w.x * A.windMean.y - w.z * A.windMean.x, dot(w.xz, A.windMean.xy)) / max(A.windGusts.w, 0.05);
+        vec3 col = mix(vec3(0.15, 0.3, 1.0), vec3(1.0, 0.35, 0.15), clamp(0.5 + 0.5 * turn, 0.0, 1.0));
+        writeOutputs(noPos, vec3(0.0), -1.0, col * clamp(rel * 0.5, 0.0, 1.5) * (0.6 + 0.4 * float(abs(h.normal.y))), vec3(0.0));
     } else if (debugView >= 4u && debugView <= 7u) {
         Shade sh = shadeHit(h, ro, rd, debugView == 5u);
         if (debugView == 5u) {

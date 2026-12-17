@@ -5,6 +5,7 @@
 // Physical constants come from assets/atmosphere.json.
 #include "core/Types.hpp"
 #include "world/Atmosphere.hpp"
+#include "world/Wind.hpp"
 
 #include <nlohmann/json_fwd.hpp>
 
@@ -48,6 +49,9 @@ struct AtmosphereUniforms {
     // Latest lightning strike (D-W6): bolt from the cloud base to the ground at a world position.
     vec4 lightning;       // xyz: foot of the bolt relative to the camera (m), w: brightness of the bolt (flash, 0..1)
     vec4 lightningShape;  // x: top altitude (m), y: foot altitude (m), z: shape seed, w: illuminance at the camera
+    // Wind field (D-W7, world/Wind.hpp, `windAt` in weather.glsl).
+    vec4 windMean;        // xy: mean wind (m/s, x/z), z: gustiness 0..1, w: gust size (m)
+    vec4 windGusts;       // xy: drift of the gust pattern (m), z: gust phase, w: veer (rad)
 };
 
 // A lightning strike placed in the world (D-W6). The thunder (audio) and the bolt (shaders) use the same place.
@@ -104,6 +108,7 @@ public:
     float moonPhase = 0.42f; // 0 new moon, 0.5 full moon (editable in the debug UI)
     float lightning() const { return flash_; }
     const LightningStrike& strike() const { return strike_; }
+    const WindField& wind() const { return wind_; }
     // A strike at `distance` m in compass direction `bearingDeg` (0 = north/-z, 90 = east/+x) from the observer.
     // `hold` keeps the bolt lit until the next strike (screenshots, tuning). Placed in the next update().
     void forceStrike(float distance, float bearingDeg, bool hold);
@@ -133,6 +138,7 @@ private:
     float poleElevation_ = 0.87f;
 
     PrecipitationLook precip_;
+    WindField wind_;
     vec3 rainOffset_{0.0f}, snowOffset_{0.0f}; // particle field offsets (cells)
     vec3 rainVelocity_{0.0f, -7.5f, 0.0f};
 
