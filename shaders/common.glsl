@@ -42,8 +42,10 @@ layout(std430, set = 0, binding = 3) readonly buffer RecordBuffer { uint records
 const int MAX_BRICK_POOLS = 16;
 // Pools actually in use (set at pipeline creation): the pool selection below folds to that many branches.
 layout(constant_id = 0) const int BRICK_POOL_COUNT = MAX_BRICK_POOLS;
-// Dense brick layout: 2 occupancy words (bit cx + 4 cy + 16 cz set if the 2^3 cell holds a voxel), then 512 u16.
-const uint BRICK_WORDS = 258u;
+// Dense brick: 512 u16 materials (256 words). Its occupancy (bit cx + 4 cy + 16 cz set if the 2^3 cell holds a
+// voxel) lives in a separate buffer, so a brick stays 1 KiB and the pools fill the per-buffer size limit.
+const uint BRICK_WORDS = 256u;
+layout(std430, set = 0, binding = 20) readonly buffer OccupancyBuffer { uvec2 brickOcc[]; };
 layout(std430, set = 0, binding = 4) readonly buffer BrickBuffer { uint words[]; } brickPools[MAX_BRICK_POOLS];
 
 uint brickWord(uint brick, uint word) {
@@ -166,7 +168,7 @@ bool chunkInLevel(int level, ivec3 chunkRel) {
     return all(greaterThanEqual(chunkRel, lo)) && all(lessThan(chunkRel, lo + U.grid.xyz));
 }
 
-uvec2 brickOccupancy(uint brick) { return uvec2(brickWord(brick, 0u), brickWord(brick, 1u)); }
+uvec2 brickOccupancy(uint brick) { return brickOcc[brick]; }
 bool cellOccupied(uvec2 occ, ivec3 local) {
     uint bit = uint((local.x >> 1) + 4 * (local.y >> 1) + 16 * (local.z >> 1));
     return ((bit < 32u ? occ.x >> bit : occ.y >> (bit - 32u)) & 1u) != 0u;
@@ -174,7 +176,7 @@ bool cellOccupied(uvec2 occ, ivec3 local) {
 
 uint brickVoxel(uint brick, ivec3 local) {
     uint vi = uint(local.x + local.y * 8 + local.z * 64);
-    uint word = brickWord(brick, 2u + (vi >> 1));
+    uint word = brickWord(brick, vi >> 1);
     return (word >> ((vi & 1u) * 16u)) & 0xFFFFu;
 }
 

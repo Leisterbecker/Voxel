@@ -54,7 +54,7 @@ void computeBarrier(VkCommandBuffer cmd, VkPipelineStageFlags2 srcStage = VK_PIP
     vkCmdPipelineBarrier2(cmd, &dep);
 }
 
-constexpr uint32_t BINDING_COUNT = 20;
+constexpr uint32_t BINDING_COUNT = 21;
 constexpr VkExtent2D TRANSMITTANCE_LUT_SIZE{256, 64}; // must match atmosphere.glsl
 constexpr VkExtent2D SKY_VIEW_LUT_SIZE{192, 108};
 constexpr VkExtent2D SUN_SHADOW_SIZE{512, 512};
@@ -299,6 +299,7 @@ void Renderer::createPipelines() {
     // 11 exposure state, 12 color before TAA, 13 TAA history, 14 indirect light (half resolution),
     // 15 atmosphere uniforms, 16/17 transmittance / sky view LUT, 18 volumetric light (half resolution, ping-pong),
     // 19 sun shadow map.
+    // 20 brick occupancy.
     VkDescriptorSetLayoutBinding bindings[BINDING_COUNT]{};
     bindings[0] = {0, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[1] = {1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
@@ -316,6 +317,7 @@ void Renderer::createPipelines() {
     bindings[17] = {17, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[18] = {18, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 2, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[19] = {19, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    bindings[20] = {20, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     VkDescriptorSetLayoutCreateInfo lci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     lci.bindingCount = BINDING_COUNT;
     lci.pBindings = bindings;
@@ -323,7 +325,7 @@ void Renderer::createPipelines() {
 
     VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 18 * FRAMES},
                                     {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 2 * FRAMES},
-                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (5 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
+                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (6 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
     VkDescriptorPoolCreateInfo dpci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     dpci.maxSets = FRAMES;
     dpci.poolSizeCount = 3;
@@ -432,6 +434,9 @@ void Renderer::writeDescriptors() {
         writes[18].pImageInfo = volume;
         const VkDescriptorImageInfo sunShadow = info(sunShadowMap_);
         writes[19].pImageInfo = &sunShadow;
+        VkDescriptorBufferInfo occupancy{world_->occupancyBuffer().buffer, 0, VK_WHOLE_SIZE};
+        writes[20].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        writes[20].pBufferInfo = &occupancy;
         vkUpdateDescriptorSets(vk_->device, BINDING_COUNT, writes, 0, nullptr);
     }
 }
