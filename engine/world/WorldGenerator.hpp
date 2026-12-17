@@ -113,6 +113,23 @@ struct Placement {
     i64vec3 anchor{0};  // level-0 voxel coords
 };
 
+// Cave entrance (D-G1): a tunnel/shaft from the surface down into the cave layer, carved after everything else.
+// Nodes are relative to `origin` (level-0 voxels): xyz + radius (w).
+struct CaveEntrance {
+    enum class Type { Hillside, Sinkhole, Roots, Mine, SeaCave };
+    bool valid = false;
+    Type type = Type::Hillside;
+    dvec3 origin{0.0};
+    std::vector<vec4> nodes;
+    dvec3 lo{0.0}, hi{0.0}; // absolute bounding box (voxels)
+    bool flatFloor = true;   // tunnels get a flat floor; shafts don't
+    bool square = false;     // mine: square profile with timber frames
+    u64 seed = 0;
+    std::string name;
+    bool hasTree = false;
+    Placement tree;          // root cave: the old tree growing over the opening
+};
+
 struct PointOfInterest {
     std::string kind; // "village", structure id, ...
     std::string name;
@@ -140,6 +157,24 @@ public:
         float river = 0;      // 0..1 river channel/bank influence
     };
     SurfaceInfo surfaceAt(double x, double z) const;
+
+    // Inspector query (D-G2) for debugging tools: everything the generator knows about one position.
+    // Pure and thread-safe like generate(); costs a few noise samples (no chunk generation).
+    struct Probe {
+        double surfaceY = 0;          // m, terrain surface of the column
+        double waterY = 0;            // m, water surface (sea level or the river/lake surface above it)
+        std::string surfaceBiome;     // biome actually used (incl. special biomes "shore", "wetland")
+        std::string climateBiome;     // biome chosen by climate and elevation alone
+        float temperature = 0, humidity = 0; // 0..1
+        float river = 0;              // 0..1 river channel/bank influence
+        std::string waterKind;        // "", "sea", "river", "lake"
+        std::string ground;           // "", "trail", "old path", "cobbles", "mud", "wallow"
+        bool inVillage = false;
+        double depth = 0;             // m below the surface at the queried height (negative above it)
+        std::string undergroundBiome; // at the queried point if it is at least caves.minDepth below the surface
+        std::string caveEntrance;     // name of a cave entrance whose volume contains the point, else ""
+    };
+    Probe probe(dvec3 posVoxels) const;
     const std::string& biomeName(int index) const { return surface_[index].name; }
     std::vector<PointOfInterest> pointsOfInterest(dvec3 center, double radiusVoxels) const;
     dvec3 findSpawn() const;
@@ -168,7 +203,8 @@ public:
         float height = 0.0f;                       // terrain surface, level-0 voxels (settled)
         float water = 0.0f;                        // water surface (voxels): sea level or river/lake surface
         u8 waterKind = 0;                          // 0 none/sea, 1 river, 2 lake/pond/bog pool
-        int biome = 0;
+        int biome = 0;                             // climate biome (selectBiome)
+        int surfaceBiome = 0;                      // biome used for the surface, incl. "shore"/"wetland" (D27)
     };
     ClimateInfo climateAt(double x, double z) const;
     // Underground biome at a level-0 voxel position, -1 above the cave zone (less than caveMinDepth below the surface).
@@ -236,6 +272,7 @@ private:
         u8 waterKind[CHUNK_SIZE * CHUNK_SIZE];
         float minHeight, maxHeight, maxWater;
         std::vector<Placement> placements;
+        std::vector<const CaveEntrance*> entrances;
     };
     enum ColumnFlags : u8 {
         COL_PATH = 1, COL_RIVERBED = 2,
@@ -273,6 +310,12 @@ private:
     int undergroundBiome(float a, float b, float depthMeters, int surfaceBiome) const;
     // Shared by chunk generation and sampleCaves: is this point (depth below surface in voxels) cave space?
     bool caveCarved(float cheese, float tunnelA, float tunnelB, float depth, const UndergroundBiome& u) const;
+    // Cave entrances (CaveEntrances.cpp).
+    const CaveEntrance& entrance(i64 cellX, i64 cellZ) const;
+    CaveEntrance buildEntrance(i64 cellX, i64 cellZ) const;
+    void entrancesNear(double x0, double z0, double x1, double z1, std::vector<const CaveEntrance*>& out) const;
+    bool nearEntrance(double x, double z, double margin) const;
+    void carveEntrances(MaterialId* ws, const Column& col, int level, i64vec3 origin) const;
     void stamp(MaterialId* ws, int level, i64vec3 originL, const Placement& p) const;
 
     const MaterialRegistry& mats_;
@@ -322,6 +365,14 @@ private:
     mutable std::mutex settlementMutex_;
     mutable std::unordered_map<u64, std::unique_ptr<Village>> villages_;
     mutable std::unordered_map<u64, std::unique_ptr<Poi>> pois_;
+    mutable std::unordered_map<u64, std::unique_ptr<CaveEntrance>> entrances_;
+    // Cave entrance parameters (voxels unless noted).
+    double entranceCell_ = 0;
+    float entranceChance_ = 0;
+    float entranceDepthMin_ = 0, entranceDepthMax_ = 0;
+    float entranceWeights_[5] = {1, 1, 1, 1, 1};
+    int oldTreeStructure_ = -1;
+    MaterialId timberMat_ = AIR, rimMat_ = AIR, mossMat_ = AIR;
 };
 
 } // namespace vox

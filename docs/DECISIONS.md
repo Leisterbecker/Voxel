@@ -384,3 +384,20 @@ Kosten je Phase. Platzhalter-Klänge entstehen deterministisch in `engine/audio/
 liegen als WAV in `assets/sounds/synth/`; echte Aufnahmen ersetzen sie nur über `sounds.json` (Quellen und Lizenzen
 in `assets/sounds/README.md`).
 
+## D-G1 – Höhleneingänge als explizite Gänge
+Das Höhlenrauschen bleibt nahe der Oberfläche geschlossen (Überblendung, D17-Lichtproblem). Eingänge werden deshalb
+gezielt gegraben: ein Kandidat je 160-m-Zelle (`caves.entrances` in `worldgen.json`), Typ nach Gelände – steiler Hang
+am Meer → Meereshöhle (Gang auf Meereshöhe, teils geflutet), steiler Hang → Höhlenmund oder alter Stollen
+(Rechteckprofil, Holzrahmen alle 3 m), flach → Doline (Trichter + Schacht) oder Wurzelhöhle (schräges Loch, darüber
+eine uralte Eiche). Jeder Eingang ist eine Knotenkette (Position + Radius) bis 15–35 m Tiefe mit Kammer am Ende, so
+trifft er meist das Höhlensystem. Gegraben wird nach Gelände, Gras und Strukturen; eine 1,2-m-Schale um die Öffnung
+wird Fels (nahe der Oberfläche teils Moos), Pflanzen darin verschwinden; unter dem Wasserspiegel wird Wasser gesetzt.
+Keine Vegetation auf der Öffnung, nicht in Dörfern. Eingänge erscheinen als POI `cave` in `--map`.
+Code: `engine/world/CaveEntrances.cpp` (Teil von `WorldGenerator`), Liste je Spalte (`Column::entrances`).
+
+## D-G2 – Inspektor-Abfrage `WorldGenerator::probe`
+Für Debug-Werkzeuge (Inspektor unter dem Fadenkreuz) liefert `probe(dvec3 posVoxels)` alles, was der Generator über
+eine Stelle weiß, ohne Chunks zu erzeugen: Oberflächenbiom (inkl. `shore`/`wetland`) und reines Klimabiom,
+Temperatur/Feuchte, Wasserspiegel und -art (Meer/Fluss/See), Bodenmerkmal (Pfad, alter Weg, Pflaster, Schlamm, Suhle),
+Dorf, Tiefe unter der Oberfläche, Untergrundbiom (ab `caves.minDepth`) und einen Höhleneingang, falls der Punkt in
+dessen Volumen liegt. Rein und threadsicher; `--map … --pos x,y,z` gibt die Abfrage zum Testen aus.
