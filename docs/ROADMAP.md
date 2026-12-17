@@ -105,6 +105,8 @@
 - [ ] Wetter mit Auswirkungen: Regen-/Schneepartikel, nasse Oberflächen (Glanz, dunkler), Schneedecke auf
       Oberseiten, Blitze mit Lichtblitz in der Szene (Zustand dafür existiert, D-W1)
 - [ ] Wettersystem: wandernde Fronten / Makrosimulation setzt `AtmosphereState` (statt Tagesablauf)
+- [x] Wetter für den Ton: `EnvironmentProvider` aus dem `AtmosphereState` (Wind, Böen, Niederschlag, Gewitter, Nebel; D-W4)
+- [ ] Wetter für den Ton: Blitz-Ereignisse mit Ort (Donner mit Laufzeit), Temperatur und Luftfeuchte im Wetterzustand
 
 ### Technik
 - [x] Löcher beim Bewegen behoben: Rückfall auf gröbere Ebene, Upload-Wiederholung, Grid/Box-Synchronität (D15)

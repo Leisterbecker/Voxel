@@ -4,6 +4,7 @@
 #include "DevData.hpp"
 #include "MapView.hpp"
 #include "Player.hpp"
+#include "WeatherEnvironment.hpp"
 #include "ProfilerView.hpp"
 #include "PlayerAudio.hpp"
 #include "audio/AudioSystem.hpp"
@@ -165,6 +166,8 @@ private:
     float fogBaseTarget_ = 0.0f;
     float fogBaseTimer_ = 0.0f;
     bool fogBaseValid_ = false;
+    // Weather for the audio system (wind, rain, thunder, fog); registered in initAudio().
+    WeatherEnvironment weatherEnvironment_{weather_, hour_, fogBase_, voxelSize_};
 
     AssetJson assetJson_;
     WorldSettings worldSettings_;
