@@ -1,11 +1,24 @@
 name: build
+# Runs only where it matters, to stay within the free Actions minutes of a private repo (Windows minutes
+# count double): on pull requests into main (Linux + the rebuild.bat path) and once after a merge into main
+# (Visual Studio preset). Pure documentation changes and test reports do not trigger a build.
+# A newer push to the same PR cancels the running build. Manual start: "Run workflow" in the Actions tab.
 on:
-  push:
   pull_request:
+    branches: [main]
+    paths-ignore: ['docs/**', '**/*.md', 'test-results/**', 'scenes/**/*.md']
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**/*.md', 'test-results/**', 'scenes/**/*.md']
+  workflow_dispatch:
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   # Same setup as a Windows 11 machine with Visual Studio 2026: the runner image only has VS 2026,
   # so this also checks that the presets pick the newest Visual Studio on their own.
   windows-vs:
+    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,6 +40,7 @@ jobs:
   # The fallback path from the README via rebuild.bat, which sets up the x64 MSVC environment itself
   # (as when the script is double-clicked).
   windows-ninja:
+    if: github.event_name != 'push'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -50,6 +64,7 @@ jobs:
         shell: cmd
         run: dir map.bmp
   linux:
+    if: github.event_name != 'push'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
