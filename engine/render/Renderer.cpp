@@ -3,6 +3,7 @@
 #include "core/Log.hpp"
 #include "core/Paths.hpp"
 #include "core/Profiler.hpp"
+#include "world/VoxelModel.hpp"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
@@ -54,7 +55,7 @@ void computeBarrier(VkCommandBuffer cmd, VkPipelineStageFlags2 srcStage = VK_PIP
     vkCmdPipelineBarrier2(cmd, &dep);
 }
 
-constexpr uint32_t BINDING_COUNT = 23;
+constexpr uint32_t BINDING_COUNT = 25;
 constexpr VkExtent2D TRANSMITTANCE_LUT_SIZE{256, 64}; // must match atmosphere.glsl
 constexpr VkExtent2D SKY_VIEW_LUT_SIZE{192, 108};
 constexpr VkExtent2D SUN_SHADOW_SIZE{512, 512};
@@ -101,6 +102,9 @@ void Renderer::init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, cons
         f.uniforms = vk.createBuffer(sizeof(FrameUniforms), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true, "frame.uniforms");
         f.atmosphere = vk.createBuffer(sizeof(AtmosphereUniforms), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true, "frame.atmosphere");
         f.lights = vk.createBuffer(sizeof(GpuLight) * MAX_LIGHTS, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.lights");
+        f.instances = vk.createBuffer(sizeof(VoxelInstanceGpu) * MAX_INSTANCES +
+                                          sizeof(vec4) * 2 * (MAX_INSTANCES / INSTANCE_GROUP),
+                                      VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.instances");
         VkQueryPoolCreateInfo qci{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
         qci.queryType = VK_QUERY_TYPE_TIMESTAMP;
         qci.queryCount = PASS_COUNT + 1;
@@ -116,6 +120,7 @@ void Renderer::init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, cons
     createTarget();
     createLuts();
     createPipelines();
+    uploadVoxelModels();
     writeDescriptors();
     initImGui();
 }
@@ -129,6 +134,7 @@ void Renderer::shutdown() {
         vk_->destroyBuffer(f.uniforms);
         vk_->destroyBuffer(f.atmosphere);
         vk_->destroyBuffer(f.lights);
+        vk_->destroyBuffer(f.instances);
         vkDestroySemaphore(vk_->device, f.imageAvailable, nullptr);
         vkDestroyFence(vk_->device, f.fence, nullptr);
         vkDestroyCommandPool(vk_->device, f.pool, nullptr);
@@ -138,6 +144,7 @@ void Renderer::shutdown() {
           skyTransmittancePipeline_, skyViewPipeline_, volumetricPipeline_, sunShadowPipeline_, precipMapPipeline_})
         vkDestroyPipeline(vk_->device, p, nullptr);
     vk_->destroyBuffer(exposureBuffer_);
+    vk_->destroyBuffer(modelBuffer_);
     vkDestroyPipelineLayout(vk_->device, pipelineLayout_, nullptr);
     vkDestroyDescriptorPool(vk_->device, descriptorPool_, nullptr);
     vkDestroyDescriptorSetLayout(vk_->device, setLayout_, nullptr);
@@ -329,6 +336,8 @@ void Renderer::createPipelines() {
     bindings[20] = {20, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[21] = {21, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[22] = {22, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    bindings[23] = {23, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    bindings[24] = {24, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     VkDescriptorSetLayoutCreateInfo lci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     lci.bindingCount = BINDING_COUNT;
     lci.pBindings = bindings;
@@ -336,7 +345,7 @@ void Renderer::createPipelines() {
 
     VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 19 * FRAMES},
                                     {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 2 * FRAMES},
-                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (7 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
+                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (9 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
     VkDescriptorPoolCreateInfo dpci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     dpci.maxSets = FRAMES;
     dpci.poolSizeCount = 3;
@@ -430,6 +439,139 @@ void Renderer::selectLights(FrameUniforms& u, Frame& f) {
     u.lights = vec4(static_cast<float>(lightCount_), lightThreshold, 0.0f, 0.0f);
 }
 
+u32 Renderer::registerVoxelModel(const VoxelModel& model) {
+    const ivec3 size = model.size();
+    if (modelInfos_.size() >= MAX_INSTANCE_MODELS) throw std::runtime_error("registerVoxelModel: too many models");
+    if (glm::any(glm::greaterThan(size, ivec3(MAX_MODEL_SIZE))) || glm::any(glm::lessThan(size, ivec3(1))))
+        throw std::runtime_error(std::format("registerVoxelModel: size {}x{}x{} outside 1..{}", size.x, size.y, size.z,
+                                             MAX_MODEL_SIZE));
+    const u32 offset = static_cast<u32>(modelWords_.size());
+    const size_t count = static_cast<size_t>(size.x) * size.y * size.z;
+    modelWords_.resize(offset + (count + 1) / 2, 0u);
+    for (int z = 0; z < size.z; ++z)
+        for (int y = 0; y < size.y; ++y)
+            for (int x = 0; x < size.x; ++x) {
+                const size_t i = x + static_cast<size_t>(y) * size.x + static_cast<size_t>(z) * size.x * size.y;
+                modelWords_[offset + i / 2] |= static_cast<u32>(model.get(x, y, z)) << (16 * (i & 1));
+            }
+    modelInfos_.push_back({uvec4(uvec3(size), offset)});
+    modelAnchors_.push_back(model.anchor());
+    modelsDirty_ = true;
+    return static_cast<u32>(modelInfos_.size() - 1);
+}
+
+// Model buffer: MAX_INSTANCE_MODELS headers, then the voxel words of all models.
+void Renderer::uploadVoxelModels() {
+    if (modelBuffer_.buffer) vk_->destroyBuffer(modelBuffer_);
+    const size_t headerBytes = sizeof(VoxelModelInfoGpu) * MAX_INSTANCE_MODELS;
+    const size_t bytes = headerBytes + std::max<size_t>(modelWords_.size(), 4) * 4;
+    modelBuffer_ = vk_->createBuffer(bytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, false,
+                                     "instances.models");
+    Buffer upload = vk_->createBuffer(bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true, "upload");
+    std::memset(upload.mapped, 0, bytes);
+    std::memcpy(upload.mapped, modelInfos_.data(), modelInfos_.size() * sizeof(VoxelModelInfoGpu));
+    std::memcpy(static_cast<u8*>(upload.mapped) + headerBytes, modelWords_.data(), modelWords_.size() * 4);
+    vk_->immediateSubmit([&](VkCommandBuffer cmd) {
+        VkBufferCopy c{0, 0, bytes};
+        vkCmdCopyBuffer(cmd, upload.buffer, modelBuffer_.buffer, 1, &c);
+    });
+    vk_->destroyBuffer(upload);
+    modelsDirty_ = false;
+}
+
+// Instances for this frame (D-R3): nearest MAX_INSTANCES, affine maps relative to the render origin, last frame's
+// transform of the same id for reprojection.
+void Renderer::prepareInstances(FrameUniforms& u, Frame& f) {
+    instanceCount_ = 0;
+    u.instances = vec4(0.0f);
+    if (instances_.empty() || modelInfos_.empty()) return;
+    // Absolute level-0 coordinates -> render-relative, from the low 32 bits like the uniforms' origin.
+    auto rel = [&](const dvec3& a) {
+        dvec3 r;
+        for (int k = 0; k < 3; ++k) {
+            const double fl = std::floor(a[k]);
+            const i32 d = static_cast<i32>(static_cast<u32>(static_cast<i64>(fl)) - static_cast<u32>(u.origin[k]));
+            r[k] = static_cast<double>(d) + (a[k] - fl);
+        }
+        return vec3(r);
+    };
+    const vec3 cam = vec3(u.camPos);
+    std::vector<std::pair<float, const VoxelInstance*>> order;
+    order.reserve(instances_.size());
+    for (const VoxelInstance& in : instances_) {
+        if (in.model >= modelInfos_.size() || in.scale <= 0.0f) continue;
+        const vec3 d = rel(in.pos) - cam;
+        order.push_back({glm::dot(d, d), &in});
+    }
+    const size_t n = std::min<size_t>(order.size(), MAX_INSTANCES);
+    std::partial_sort(order.begin(), order.begin() + static_cast<std::ptrdiff_t>(n), order.end(),
+                      [](const auto& a, const auto& b) { return a.first < b.first; });
+    auto modelToWorld = [&](const dvec3& pos, const glm::quat& rot, float scale, u32 model, glm::mat3& m, vec3& t) {
+        m = glm::mat3_cast(glm::normalize(rot)) * scale;
+        t = rel(pos) - m * vec3(modelAnchors_[model]);
+    };
+    auto rows = [](const glm::mat3& m, const vec3& t, vec4* out) {
+        for (int r = 0; r < 3; ++r) out[r] = vec4(m[0][r], m[1][r], m[2][r], t[r]);
+    };
+    // Spatial order (Morton code of 2-m cells) so that groups of INSTANCE_GROUP neighbors get tight bounds.
+    auto morton = [&](const VoxelInstance* in) {
+        const vec3 c = (rel(in->pos) - cam) * (u.camPos.w * 0.5f) + vec3(512.0f);
+        u32 code = 0;
+        for (int b = 0; b < 10; ++b)
+            for (int k = 0; k < 3; ++k)
+                code |= ((static_cast<u32>(std::clamp(c[k], 0.0f, 1023.0f)) >> b) & 1u) << (3 * b + k);
+        return code;
+    };
+    std::vector<std::pair<u32, const VoxelInstance*>> spatial(n);
+    for (size_t i = 0; i < n; ++i) spatial[i] = {morton(order[i].second), order[i].second};
+    std::sort(spatial.begin(), spatial.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (size_t i = 0; i < n; ++i) order[i].second = spatial[i].second;
+    auto* out = static_cast<VoxelInstanceGpu*>(f.instances.mapped);
+    auto* groups = reinterpret_cast<vec4*>(out + MAX_INSTANCES);
+    for (size_t i = 0; i < n; ++i) {
+        const VoxelInstance& in = *order[i].second;
+        VoxelInstanceGpu g{};
+        glm::mat3 m;
+        vec3 t;
+        modelToWorld(in.pos, in.rot, in.scale, in.model, m, t);
+        rows(m, t, g.modelToWorld);
+        const glm::mat3 inv = glm::inverse(m);
+        rows(inv, -(inv * t), g.worldToModel);
+        const auto prev = prevInstances_.find(in.id);
+        if (prev != prevInstances_.end() && prev->second.model == in.model && prev->second.frame + 1 == frameCounter_) {
+            glm::mat3 pm;
+            vec3 pt;
+            modelToWorld(prev->second.pos, prev->second.rot, prev->second.scale, in.model, pm, pt);
+            rows(pm, pt, g.prevModelToWorld);
+        } else {
+            rows(m, t, g.prevModelToWorld);
+        }
+        // World bounds: the 8 corners of the model box.
+        const vec3 size = vec3(ivec3(modelInfos_[in.model].info));
+        vec3 lo(1e30f), hi(-1e30f);
+        for (int c = 0; c < 8; ++c) {
+            const vec3 corner = vec3(c & 1 ? size.x : 0.0f, c & 2 ? size.y : 0.0f, c & 4 ? size.z : 0.0f);
+            const vec3 w = m * corner + t;
+            lo = glm::min(lo, w);
+            hi = glm::max(hi, w);
+        }
+        g.boxMin = vec4(lo, static_cast<float>(in.model));
+        g.boxMax = vec4(hi, static_cast<float>(in.id & 0xFFFFFFu));
+        out[instanceCount_++] = g;
+        const size_t gi = i / INSTANCE_GROUP;
+        if (i % INSTANCE_GROUP == 0) groups[2 * gi] = vec4(lo, 0.0f), groups[2 * gi + 1] = vec4(hi, 0.0f);
+        groups[2 * gi] = glm::min(groups[2 * gi], vec4(lo, 0.0f));
+        groups[2 * gi + 1] = glm::max(groups[2 * gi + 1], vec4(hi, 0.0f));
+    }
+    for (size_t i = 0; i < n; ++i) {
+        const VoxelInstance& in = *order[i].second;
+        prevInstances_[in.id] = {in.pos, in.rot, in.scale, in.model, frameCounter_};
+    }
+    std::erase_if(prevInstances_, [&](const auto& e) { return e.second.frame + 2 < frameCounter_; });
+    u.instances = vec4(static_cast<float>(instanceCount_),
+                       static_cast<float>((instanceCount_ + INSTANCE_GROUP - 1) / INSTANCE_GROUP), 0.0f, 0.0f);
+}
+
 void Renderer::writeDescriptors() {
     auto info = [](const Image& img) { return VkDescriptorImageInfo{VK_NULL_HANDLE, img.view, VK_IMAGE_LAYOUT_GENERAL}; };
     for (Frame& f : frames_) {
@@ -498,6 +640,12 @@ void Renderer::writeDescriptors() {
         VkDescriptorBufferInfo lightBuf{f.lights.buffer, 0, VK_WHOLE_SIZE};
         writes[22].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         writes[22].pBufferInfo = &lightBuf;
+        VkDescriptorBufferInfo modelBuf{modelBuffer_.buffer, 0, VK_WHOLE_SIZE};
+        writes[23].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        writes[23].pBufferInfo = &modelBuf;
+        VkDescriptorBufferInfo instanceBuf{f.instances.buffer, 0, VK_WHOLE_SIZE};
+        writes[24].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        writes[24].pBufferInfo = &instanceBuf;
         vkUpdateDescriptorSets(vk_->device, BINDING_COUNT, writes, 0, nullptr);
     }
 }
@@ -587,6 +735,12 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     if (acquire != VK_SUCCESS && acquire != VK_SUBOPTIMAL_KHR) VK_CHECK(acquire);
     VK_CHECK(vkResetFences(vk_->device, 1, &f.fence));
 
+    if (modelsDirty_) {
+        // New voxel models after init: both frames' descriptor sets point at the model buffer.
+        vkDeviceWaitIdle(vk_->device);
+        uploadVoxelModels();
+        writeDescriptors();
+    }
     world_->stageUploads(current_);
     FrameUniforms u = makeUniforms();
     u.flags.z = target_.extent.width;
@@ -610,6 +764,8 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     historyIndex_ ^= 1u;
     u.temporal = ivec4(originDelta, static_cast<int>(historyIndex_));
     selectLights(u, f);
+    if (instanceProvider) instanceProvider(static_cast<double>(u.camUp.w), instances_);
+    prepareInstances(u, f);
     std::memcpy(f.uniforms.mapped, &u, sizeof(u));
     std::memcpy(f.atmosphere.mapped, &atmosphere_, sizeof(atmosphere_));
     prev_ = u;

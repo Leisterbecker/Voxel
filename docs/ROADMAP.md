@@ -47,6 +47,8 @@
 - [x] Licht von emissiven Voxeln (Laternen, Kristalle, Lava): direkt abgetastet über eine Liste leuchtender Kästen,
       ein Schattenstrahl je Pixel (D-R2); nur Ebene 0 (bis ~41 m), dahinter weiter über den Abprall
 - [ ] Leuchtende Voxel auch für gröbere Ebenen und den Abprallpunkt (zweiter Abprall) direkt abtasten
+- [x] Dynamische Voxel-Instanzen für Tiere/NPCs (D-R3): Modelle + Instanzen je Bild, Licht ohne History, Schatten
+- [ ] Instanzen: LOD-Stufen der Modelle, im Abprall/Spiegelungen sichtbar, weiche Schatten
 - [ ] Wind in Gras/Blättern, animiertes Wasser, Wasserfälle
 - [x] Atmosphärische Streuung (Transmittance-/Sky-View-LUT), Wolkenschicht mit Typen und Schatten, Sterne/Mond (D-W2)
 - [x] `AtmosphereState` als einzige Quelle für Dunst, Nebel, Wolken, Wind, Niederschlag; Voreinstellungen und

@@ -47,7 +47,7 @@ void main() {
     if (U.taa.z > 0.5 && U.prevCamPos.w > 0.5) {
         // Where was this pixel's surface point (or sky direction) in the previous frame?
         vec4 pos = imageLoad(gPos[curBuf()], px);
-        vec3 p = pos.w >= 0.0 ? pos.xyz : U.camPos.xyz + cameraRay(vec2(px), size) * 1e6;
+        vec3 p = (pos.w >= 0.0 || pos.w == GPOS_INSTANCE) ? pos.xyz : U.camPos.xyz + cameraRay(vec2(px), size) * 1e6;
         vec3 d = p - U.prevCamPos.xyz;
         float z = dot(d, U.prevForward.xyz);
         if (z > 1e-3) {

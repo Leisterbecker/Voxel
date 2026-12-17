@@ -42,10 +42,11 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  Console (Befehle, cvars, Log-Ansicht), GameCommands (alle Befehle/Variablen),
                  GameAssets (Laden + Hot-Reload), AssetWatcher (Dateiänderungen in assets/),
                  GameTools + DevData (Bookmarks, Kamerapfade, Benchmarks, Szenen), CompareTool (--compare),
-                 ProfilerView (F5)
+                 ProfilerView (F5), InstanceDemo (Test-Tiere für D-R3)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, raymarch, indirect, temporal, sun_shadow, volumetric,
-                 exposure, composite, taa (.comp) + common.glsl, trace.glsl, atmosphere.glsl, weather.glsl
+                 exposure, composite, taa (.comp) + common.glsl, trace.glsl, atmosphere.glsl, weather.glsl,
+                 instances.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -100,6 +101,9 @@ assets/          JSON-Daten (siehe README)
   `GpuWorld` sammelt Kästen emissiver Ebene-0-Voxel, der Renderer lädt die 32 mit dem größten Beitrag nach Binding 22,
   der Abprall zählt deren Emission nicht noch einmal; `renderer.lightSampling`, `stats` zeigt die Anzahl). Laterne,
   Emission, Himmel, Wasserspiegelung sind Direktanteil (nicht akkumuliert).
+* Dynamische Voxel-Instanzen (D-R3, `render/VoxelInstances.hpp`, `shaders/instances.glsl`): Tiere/Figuren als
+  kleine Modelle über der Welt, `Renderer::registerVoxelModel` + `setInstances` je Bild (Bindings 23/24), je Bild
+  beleuchtet ohne Licht-History, Schatten auf die Welt je Bild; Test mit `instances demo 6`.
 * Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Licht (akkumuliert, ohne
   Albedo), 6 AO, 7 Laterne.
 
