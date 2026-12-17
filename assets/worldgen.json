@@ -42,6 +42,12 @@
     "moistureBase": 0.15, "humidity": 0.6, "nearWater": 0.35, "waterReach": 40.0, "drainage": 0.25, "aspect": 0.12,
     "sandScale": 350.0, "sandShare": 0.18, "terraceSand": 0.6, "rockSlope": [0.55, 1.0]
   },
+  "moss": {
+    "//": "Moss on the north side (-z) of bark and stone (D-G6): strength from the site moisture range, fades out above `height` m on trunks, `top` = weight of upward faces (logs, rocks), patches of `patchSize` m.",
+    "material": "moss", "moisture": [0.4, 0.85], "height": 1.8, "top": 0.5, "patchSize": 0.5,
+    "on": ["oak_bark", "oak_bark_dark", "beech_bark", "maple_bark", "willow_bark", "willow_bark_dark", "alder_bark",
+           "pine_bark", "deadwood", "stone", "stone_dark", "stone_light", "limestone", "stone_brick", "stone_brick_dark"]
+  },
   "relief": {
     "//": "Micro relief (D-G4): hollows and knolls below the hydrology grid. scale = feature size in m, share = area shaped.",
     "scale": 26.0, "hollowDepth": 0.7, "knollHeight": 0.55, "share": 0.4

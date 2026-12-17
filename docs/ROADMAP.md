@@ -176,7 +176,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       der Nordseite (Stämme, Felsen), Pilze am Totholz, Wildwechsel zwischen Wasser und Wald, Trampelpfade dorthin, wo
       Tiere hingehen (Felder „Feuchte“, „Boden“, „Exposition“ je Spalte als Grundlage).
       - [x] Standortfelder Feuchte/Boden/Exposition, Arten und Bodenflecken nach Standort, Erle (D-G5)
-      - [ ] Moos an der Nordseite von Stämmen und Felsen, Pilze am Totholz
+      - [x] Moos an der Nordseite von Stämmen und Felsen, Pilze am Totholz (D-G6)
       - [ ] Wildwechsel und Trampelpfade zum Wasser
 2. - [ ] **Kanten und Übergänge**: Biomgrenzen als eigene Zonen – Waldmantel (Büsche, Jungbäume), Schilfgürtel,
       Geröllfelder am Hangfuß – statt harter Wechsel.

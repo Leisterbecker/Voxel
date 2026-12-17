@@ -83,6 +83,7 @@ assets/          JSON-Daten (siehe README)
 * **Standort** (D-G5): `siteAt(x, z)` → Feuchte, Boden (Lehm/Sand/Fels/Torf), Exposition, Abfluss, Wasserabstand
   (grobes Gelände aus der Hydrologie-Kachel); Arten und `groundPatches` wählen per `"site"`-Fenstern
   (`structures.json`/`biomes.json`). Kartenebenen `moisture|soil|aspect`, Testszene `scenes/site.json`.
+  Moos an der Nordseite beim Stempeln (`worldgen.json` → `moss`), Begleiter (`"companions"`, Pilze am Totholz, D-G6).
 
 ### GPU
 

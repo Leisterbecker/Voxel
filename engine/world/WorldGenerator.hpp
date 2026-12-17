@@ -145,6 +145,7 @@ struct Placement {
     int variant = 0;
     int rotation = 0;   // 90° steps around Y
     i64vec3 anchor{0};  // level-0 voxel coords
+    u8 moss = 0;        // 0..255 moss strength on bark/stone facing north (D-G6), from the site moisture
 };
 
 // Cave entrance (D-G1): a tunnel/shaft from the surface down into the cave layer, carved after everything else.
@@ -405,6 +406,14 @@ private:
     float waterReach_ = 40.0f; // m: moisture from nearby water fades over this distance
     float wNear_ = 0.35f, wFlow_ = 0.25f, wAspect_ = 0.12f, wHumid_ = 0.6f, moistureBase_ = 0.15f;
     vec2 rockSlope_{0.55f, 1.0f};
+    // Moss on the north side of trunks, rocks and walls (D-G6), worldgen.json "moss".
+    std::vector<u8> mossable_;             // per material: 1 = moss may grow on it
+    MaterialId mossOn_ = AIR;              // moss material
+    vec2 mossMoisture_{0.35f, 0.85f};      // moisture range from no moss to full strength
+    float mossHeight_ = 18.0f;             // voxels above the anchor where moss fades out on trunks
+    float mossTop_ = 0.5f, mossScale_ = 5.0f; // weight of upward faces; patch size (voxels)
+    u8 mossStrength(const SiteInfo& s) const;
+    void addCompanions(Column& col, const Placement& host, int level, const SiteInfo& site) const;
     // Density factor of a vegetation entry at (x, z): groups and gaps (mean 1).
     float vegetationFactor(const SurfaceBiome::Vegetation& v, double x, double z) const;
     float shareThreshold(float share) const;
