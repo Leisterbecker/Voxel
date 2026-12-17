@@ -112,7 +112,7 @@ diese Runde), danach Branches umbenennen und Sitzungen „Voxel: <branch>“ nen
 | 2 | Wetter `claude/weather-atmosphere` | **gemergt** (nach OK des Nutzers, `3181eb7`) |
 | 3 | Welt `claude/worldgen` | nichts zu mergen (alles bereits integriert bis `5b34f83`) |
 | 4 | Tools `claude/happy-franklin-w5xoia` | **gemergt** (`15c0ff2`, nach OK des Nutzers) |
-| 5 | Sound `claude/sound` | bereit (2 Commits auf `66fb791`, `--audio-test`); berührt auch `WorldGenerator` (`climateAt`, `undergroundBiomeAt`) – Welt nutzt das für den Inspektor |
+| 5 | Sound `claude/sound` | rebased auf `6b1278c`, baut, getestet (`--audio-test` Fluss/Höhle, Spiel unter Xvfb inkl. `regen`); Hot-Reload baut Audio mit neu auf (`Game::initAudio`, Hook in `GameAssets.cpp`) – wartet auf OK des Nutzers |
 
 ## Merge-Warteschlange (wartet auf OK des Nutzers)
 
