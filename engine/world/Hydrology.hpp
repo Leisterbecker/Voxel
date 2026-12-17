@@ -48,6 +48,10 @@ public:
         float lake = 0.0f;    // 1 inside a lake or pond
         float width = 0.0f;   // river width (voxels) of the nearest river, 0 if none
         float wet = 0.0f;     // 0..1 silted-up basin (moor, swamp, wet meadow)
+        // Site context (D-G5), from the coarse eroded grid:
+        float flow = 0.0f;         // 0..1 drainage (log catchment between a ridge and a stream): valley floors, hollows
+        vec2 gradient{0.0f};       // coarse terrain gradient (rise per horizontal distance) over ~16 m: aspect, slope
+        float waterDist = 1e9f;    // voxels to the nearest river/stream or lake cell (capped at waterCap, then 1e9)
     };
     // h: base height (voxels) at (x, z) as produced by the noise terrain (same function as BaseFn).
     Sample sample(double x, double z, float h) const;
@@ -75,6 +79,9 @@ private:
         std::vector<float> lakeDist;  // distance (grid cells) to the nearest lake cell, capped at lakeCap_
         std::vector<float> lakeLevel; // surface of that lake (voxels), -inf beyond the cap
         std::vector<u8> wet;      // 0..255 wetness of silted-up basins
+        std::vector<u8> flow;     // 0..255 drainage index (D-G5)
+        std::vector<i8> gradX, gradZ; // coarse gradient * 127 (clamped to +-1) (D-G5)
+        std::vector<u8> waterDist;    // distance (grid cells * 16) to the nearest river or lake cell, 255 = beyond cap
         std::vector<Segment> segs;
         std::vector<std::vector<int>> buckets; // spatial hash over the tile
         int bucketCells = 8;                   // grid cells per bucket
@@ -106,6 +113,7 @@ private:
     float lakeReach_ = 2.0f, lakeCap_ = 4.0f; // lake zone / distance cap (grid cells)
     float shoreSlope_ = 0.6f;                 // rim fall-off outside a water zone (height per horizontal distance)
     float seamBlend_ = 0.0f;                  // half width (voxels) of the blend band at tile borders
+    float waterCap_ = 12.0f;                  // grid cells: water distance field is computed up to this distance
 
     mutable std::mutex mutex_;
     mutable std::unordered_map<u64, std::shared_future<std::shared_ptr<const Tile>>> tiles_;

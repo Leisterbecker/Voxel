@@ -120,7 +120,7 @@
       "modelVoxel": 0.005,
       "collider": { "width": 0.07, "height": 0.05, "jumpHeight": 0.35 },
       "speeds": { "walk": 0.25, "hop": 1.2, "run": 2.4, "swim": 0.5, "turn": 5.0 },
-      "habitat": { "pond": true, "waterDistance": 4, "spawnSites": [0, 2] },
+      "habitat": { "pond": true, "waterDistance": 4, "spawnSites": [0, 1] },
       "density": 0,
       "group": [1, 3],
       "homeRadius": 8,
@@ -194,6 +194,87 @@
           "considerations": [["threat", [[0, 0], [0.55, 0.1], [0.75, 1]]]] },
         { "id": "drey", "type": "rest", "weight": 1.0, "duration": [30, 120], "tree": true,
           "considerations": [["daylight", [[0, 1], [0.1, 0.5], [0.25, 0]]], ["fatigue", [[0, 0.4], [1, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "tawny_owl", "label": "Waldkauz",
+      "body": "owl", "locomotion": "bird",
+      "modelVoxel": 0.012,
+      "collider": { "width": 0.2, "height": 0.35 },
+      "speeds": { "walk": 0.3, "hop": 0.4, "fly": 7.0, "turn": 5.0 },
+      "habitat": { "biomes": { "forest": 1.0, "birch_forest": 0.8, "taiga": 0.6 }, "village": 0.3, "needsTrees": true },
+      "density": 0.9,
+      "group": [1, 2],
+      "homeRadius": 40,
+      "perchHeight": [4.0, 9.0],
+      "senses": { "alert": 14, "flee": 7, "hearing": 1.4, "nightVision": 1.0, "groupAlarm": 0.2 },
+      "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
+      "sexes": [
+        { "id": "male", "label": "Maennchen", "share": 0.5 },
+        { "id": "female", "label": "Weibchen", "share": 0.5 }
+      ],
+      "young": { "label": "Aestling", "share": 0.15, "scale": 0.8 },
+      "variants": 6,
+      "appearance": {
+        "scale": [0.92, 1.08],
+        "morphs": ["#8a5a32", "#7a4f2c", "#94663e", "#6e6a62", "#7c766c"],
+        "pale": "#d9c7a6", "eye": "#120f0d", "beak": "#c9b48a", "feet": "#9a8c6c"
+      },
+      "sounds": { "hoot": "creature.owl.hoot", "kewick": "creature.owl.kewick" },
+      "actions": [
+        { "id": "roost", "type": "rest", "weight": 1.2, "duration": [40, 120], "perch": true,
+          "considerations": [["daylight", [[0, 0.05], [0.15, 0.6], [0.3, 1]]]] },
+        { "id": "hoot", "type": "call", "weight": 1.3, "duration": [20, 50], "sound": "hoot", "interval": [8, 20], "perch": true,
+          "considerations": [["daylight", [[0, 1], [0.2, 0]]], ["male", [[0, 0.15], [1, 1]]],
+                             ["hour", [[0, 1], [4, 0.8], [5.5, 0.1], [17, 0], [19, 0.4], [21, 1], [24, 1]]], ["rain", [[0, 1], [0.5, 0.2]]]] },
+        { "id": "kewick", "type": "call", "weight": 1.0, "duration": [15, 40], "sound": "kewick", "interval": [6, 15], "perch": true,
+          "considerations": [["daylight", [[0, 1], [0.2, 0]]], ["male", [[0, 1], [1, 0.2]]],
+                             ["hour", [[0, 1], [4, 0.8], [5.5, 0.1], [17, 0], [19, 0.4], [21, 1], [24, 1]]], ["rain", [[0, 1], [0.5, 0.2]]]] },
+        { "id": "watch", "type": "perch", "weight": 0.8, "duration": [15, 40],
+          "considerations": [["daylight", [[0, 1], [0.2, 0]]], ["random", [[0, 0.4], [1, 1]]]] },
+        { "id": "hunt", "type": "forage", "weight": 0.9, "duration": [3, 8], "gait": "hop", "radius": 2,
+          "considerations": [["daylight", [[0, 1], [0.15, 0]]], ["hunger", [[0, 0.1], [1, 1]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.2, "duration": [2, 6],
+          "considerations": [["alarm", [[0, 0], [0.3, 0.6], [0.7, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [4, 9], "gait": "fly", "distance": 25,
+          "considerations": [["threat", [[0, 0], [0.6, 0.1], [0.8, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "field_cricket", "label": "Feldgrille",
+      "body": "cricket", "locomotion": "hopper",
+      "modelVoxel": 0.002,
+      "collider": { "width": 0.02, "height": 0.015, "jumpHeight": 0.15 },
+      "speeds": { "walk": 0.05, "hop": 0.4, "run": 0.6, "turn": 6.0 },
+      "habitat": { "biomes": { "meadow": 1.0, "shore": 0.4, "birch_forest": 0.2 }, "village": 0.3 },
+      "spawnRadius": 22,
+      "density": 40,
+      "group": [2, 4],
+      "homeRadius": 3,
+      "senses": { "alert": 5, "flee": 1.8, "hearing": 1.6, "nightVision": 1.0, "groupAlarm": 0.9 },
+      "needs": { "hungerPerMinute": 0.05, "fatiguePerMinute": 0.02 },
+      "sexes": [
+        { "id": "male", "label": "Maennchen", "share": 0.6 },
+        { "id": "female", "label": "Weibchen", "share": 0.4 }
+      ],
+      "variants": 3,
+      "appearance": { "scale": [0.9, 1.1], "body": "#1a1614", "wingBase": "#c9a03a", "legs": "#2a221c" },
+      "sounds": { "chirp": "creature.cricket.chirp" },
+      "actions": [
+        { "id": "sit", "type": "idle", "weight": 0.6, "duration": [10, 30],
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "chirp", "type": "call", "weight": 1.4, "duration": [20, 60], "sound": "chirp", "interval": [0.35, 0.8],
+          "considerations": [["male", [[0, 0], [1, 1]]], ["hour", [[0, 1], [3, 0.7], [5, 0.15], [9, 0.05], [14, 0.25], [17, 0.5], [19.5, 1], [24, 1]]],
+                             ["temperature", [[0, 0], [0.4, 0.1], [0.55, 1]]], ["rain", [[0, 1], [0.2, 0.1], [0.4, 0]]],
+                             ["alarm", [[0, 1], [0.1, 0.15], [0.3, 0]]]] },
+        { "id": "forage", "type": "forage", "weight": 0.5, "duration": [6, 15], "gait": "hop", "radius": 0.5,
+          "considerations": [["hunger", [[0, 0.1], [1, 1]]]] },
+        { "id": "freeze", "type": "alert", "weight": 1.5, "duration": [5, 15],
+          "considerations": [["alarm", [[0, 0], [0.1, 0.8], [0.4, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 4], "gait": "run", "distance": 1,
+          "considerations": [["threat", [[0, 0], [0.6, 0.1], [0.85, 1]]]] }
       ]
     }
   ]

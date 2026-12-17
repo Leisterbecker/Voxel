@@ -10,10 +10,12 @@
 #include "Species.hpp"
 #include "audio/AudioTypes.hpp"
 #include "render/VoxelInstances.hpp"
+#include "ai/NavGrid.hpp"
 
 #include <entt/entt.hpp>
 
 #include <functional>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -91,6 +93,11 @@ public:
     void renderInstances(entt::registry& registry, dvec3 camera, double maxDistance, std::vector<VoxelInstance>& out);
     int registeredParts() const { return registeredParts_; }
 
+    // --- Navigation (D-C5) ---
+    vox::NavGrid* nav() { return nav_.get(); }
+    vox::NavAgent agentFor(int species, bool young) const;
+    int pathRequestsPerFrame = 3;
+
     // Sound events that were triggered (for logs/tests): species, event key, count.
     struct SoundCount {
         std::string species, sound;
@@ -126,11 +133,16 @@ private:
                      bool stopAtLiquid = true) const;
     double terrainHeight(const CreatureContext& ctx, dvec3 p) const; // loaded voxels, else the generator surface
     bool findTree(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3& trunk) const;
-    bool findPerch(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3 away, dvec3& perch) const;
+    bool findPerch(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3 away, dvec3& perch,
+                   vec2 heights = vec2(2.5f, 5.5f)) const;
     bool findWater(const CreatureContext& ctx, dvec3 around, double radius, dvec3& water) const;
     bool pathClear(const CreatureContext& ctx, dvec3 a, dvec3 b) const;
     void beginSegment(Motion& m, dvec3 from, dvec3 to, float duration, float arcVoxels);
 
+    void ensureNav(const CreatureContext& ctx);
+    std::unique_ptr<vox::NavGrid> nav_;
+    const MaterialRegistry* navMaterials_ = nullptr;
+    int pathBudget_ = 0;
     int renderVariant(int species, int model); // registered (or registrable) variant to draw, -1 if none
     std::function<int(const VoxelModel&)> registerModel_;
     std::vector<std::vector<std::vector<MaterialId>>> paletteMaterials_; // species -> model -> palette index
@@ -152,7 +164,12 @@ private:
 
     // Population bookkeeping: cells (and layer) filled around the player -> cell coords. Forgotten once the cell
     // is out of range, so it refills (deterministically) when the player returns.
-    std::unordered_map<u64, i64vec2> cellRecords_;
+    struct CellRecord {
+        i64vec2 cell;
+        int layer;
+    };
+    std::unordered_map<u64, CellRecord> cellRecords_;
+    float smallRadius_ = 0; // largest spawnRadius of the small-animal layer (2)
     std::vector<i64vec2> pendingCells_;
     i64vec2 lastCenter_{INT64_MAX, INT64_MAX};
     float retryIn_ = 0;

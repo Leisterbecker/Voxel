@@ -300,6 +300,7 @@ void AudioSystem::update(const Frame& f) {
     ctx.generator = f.generator;
     ctx.jobs = f.jobs;
     ctx.environment = &env_;
+    ctx.environmentAt = envProvider_;
     ctx.acoustics = &acoustics_->state();
     ctx.rays = acoustics_.get();
     ctx.listener = f.listener;

@@ -646,6 +646,78 @@ Gefahr = Abstand zum Spieler gegen Warn- und Fluchtdistanz der Art, skaliert mit
 Gruppe an; fliehende Tiere ziehen ihre Gruppe mit (`groupAlarm`). Wahrnehmung 5 Hz, Entscheidungen 3 Hz, beide je Tier
 zeitlich gestreut; Kosten mit ~40 Tieren im Wald ≈ 0,2 ms je Frame (Headless-Test).
 
+## D-S6 – Ton folgt dem Windfeld, nassem Boden und dem Blitzort
+Statt eigener Böen nutzt der Ton das Windfeld der Wetter-Sitzung (D-W7): `game/WeatherEnvironment` meldet den Wind am
+abgefragten Ort (`localWind`), `CauseContext::environmentAt` erlaubt Abfragen an anderen Orten. So hört man eine Bö
+im Takt des sichtbaren Grases und läuft sie durch den Wald (jede Laubquelle fragt den Wind an ihrem Ort ab). Nässe und
+Schneedecke (D-W5) gelten für Schritte nur, wo der Boden frei unter dem Himmel liegt: ein Strahl nach oben je Frame
+beim Gehen, dieselbe Regel wie die Niederschlagskarte des Bildes (Laub und Dächer schützen). Der Donner kommt aus der
+Richtung des Einschlags (D-W6) und wird vom Gelände dazwischen verdeckt.
+
+## D-C5 – Pfadfindung: Nav-Kacheln aus den Voxeln, A* je Tier
+Das 10-cm-Gitter ist für A* zu fein. `engine/ai/NavGrid` legt ein 2,5D-Gitter aus 0,5-m-Zellen in 16-m-Kacheln an,
+gebaut bei Bedarf aus den geladenen Ebene-0-Voxeln (nur Hauptthread, `World` ist dort nicht threadsicher; Budget 3 ms je
+Frame, eine Kachel ≈ 2 ms durch Lesen über den zuletzt benutzten Chunk statt `World::voxel` je Voxel). Je Zelle:
+Bodenhöhe unter der Mitte (erster fester Voxel von oben; Laub und Stämme – Materialgruppen `trunk`/`foliage` aus
+`creatures.json` – sind nie Boden, sondern Hindernis, damit Baumkronen keine Böden werden), freie Höhe darüber (Mitte und
+vier Seitenproben ab 0,3 m, so zählen Stämme und Mauern, Hänge nicht) und Wasser. Kacheln merken ihre Bezugshöhe
+(Anfrage > 6 m daneben baut neu) und verfallen nach 45 s (Bearbeitungen, Streaming).
+A* (8 Nachbarn, keine abgeschnittenen Ecken, Kosten = Weg + Steigung × `stepCost` + Wasserzuschlag) mit Grenzen je Tier
+(`NavAgent`: Höhe, Stufe/Sprung, Fallhöhe, Wasser meiden), Suchfenster höchstens 64 m um den Start, Knotenlimit 8000.
+Unerreichbare Ziele liefern den Weg zur nächstgelegenen erreichbaren Zelle („teilweise“). Danach Glättung durch
+Sichtlinien über das Gitter. Läufer planen ab 2,5 m Zielabstand, höchstens 3 Anfragen je Frame (sonst direkt steuern
+wie zuvor); neu geplant wird, wenn das Ziel um > 1,5 m wandert, nach 6 s oder wenn die Vorausprobe ein Hindernis findet,
+das das Gitter nicht kennt. Gemessen (Headless-Test, Wald am Teich, Spieler läuft auf Rehe zu): Suche ≈ 1,3 ms im Mittel.
+
+## D-G5 – Standortfelder: Feuchte, Boden, Exposition je Spalte
+Grundlage für „Natürliche Zusammenhänge“ (Roadmap „Welt mit Charakter“, Punkt 1): Pflanzen sollen Ursachen folgen statt
+fester Dichten je Biom. `WorldGenerator::siteAt(x, z)` liefert als reine Funktion ein `SiteInfo` (`engine/world/Site.hpp`):
+- **Grobes Gelände aus der Hydrologie-Kachel** (8-m-Raster, beim Kachelbau mitgerechnet, +7 % Bauzeit): Abflussindex
+  `flow` (Logarithmus der Einzugsfläche zwischen Grat und Bachschwelle), Gefälle über ±1 Zelle (Exposition und Hangneigung
+  ohne Rauschen des Feinreliefs) und Chamfer-Abstand zum nächsten Bach-/Fluss- oder Seefeld (bis ~100 m). `Hydrology::sample`
+  liefert sie mit, `compose` reicht sie durch – keine zusätzlichen Rauschabfragen.
+- **Exposition** `north` (−1 Süd … +1 Nord, Norden = −z wie Himmel und Wind), erst ab merklichem Gefälle.
+- **Boden**: Sandebenen (großes Wertrauschen, Flächenanteil `sandShare`, ausgefranster Rand) und niedrige Flussterrassen →
+  Sand; steile Hänge → flachgründig/Fels (`rockSlope`); verlandete Senken (Hydrologie `wet`) → Torf; sonst Lehm.
+- **Feuchte** = Grundwert + Klimafeuchte + Wassernähe (nur, wenn nicht weit darüber) + Abfluss + Nordlage − Sand/Fels;
+  Torf zieht gegen 1. Gewichte in `worldgen.json` → `site`.
+
+Verwendung:
+- `structures.json` → `"site"` je Art: weiche Fenster auf `moisture`, `sand`, `rock`, `peat`, `north`, `waterDist`
+  (`[lo, hi(, Randbreite)]`), Dichtefaktor `mix(outside, inside, Zugehörigkeit)`. Weil die Arten einer Zelle per Würfelwurf
+  nacheinander gewählt werden, verschiebt das die Mischung ohne neue Platzierungslogik: Erle (neu, `tree_broadleaf` mit
+  eigener Rinde/Laub) nur bei Feuchte ≥ 0,7 (Bäche, Ufer, Bruchwald), Kiefer ×3 auf Sand, Eiche/Buche/Ahorn meiden Sand,
+  Fichte bevorzugt Nordhänge, Farne/Pilze feuchte Stellen, Heide/Heidelbeere Sand, Blumen/Wacholder trockene Südlagen,
+  Felsen flachgründige Hänge. `nearWater` zählt jetzt auch den Abstand zu Bächen und Seen (< 14 m, nicht steil).
+- `groundPatches` → `"site"`: Fleck nur auf passendem Standort (Waldsand `sand_forest` auf Sand, Moos an Nordhängen und
+  auf nassem Boden).
+- Spalten speichern `moisture`/`soil` (für Moos an Stämmen, Nebel in Senken, Tiere); Inspektor und `--map … --pos` zeigen
+  die Werte, Kartenebenen `moisture`, `soil`, `aspect` (`--map-layer`, Ingame-Karte).
+
+Kosten: Chunk-Generierung +5–10 % (mehr Inhalt, Standort nur je Kandidat mit Regel und je Spalte), Hydrologie-Kachel +7 %.
+Testszene `scenes/site.json` (Bach in der Taiga, Sandwald, Nordhang).
+
+## D-G6 – Moos an der Nordseite, Begleiter (Pilze am Totholz)
+Roadmap „Welt mit Charakter“, Punkt 1, zweiter Teil; baut auf den Standortfeldern (D-G5) auf.
+- **Moos beim Stempeln**: Jede Vegetationsplatzierung trägt eine Moosstärke (`Placement::moss`, aus der Standortfeuchte
+  im Bereich `moss.moisture`, an Nordhängen etwas mehr). Beim Stempeln wird ein Voxel aus einem der Materialien in
+  `worldgen.json` → `moss.on` (Rinden, Totholz, Steine, Mauersteine) zu Moos, wenn seine Nordseite (−z) **im Modell selbst**
+  frei ist – so hängt das Ergebnis nicht von Chunkgrenzen oder Nachbarstrukturen ab und ist auf allen LOD-Ebenen gleich.
+  Oberseiten (liegende Stämme, Felsen) mit Gewicht `top`; an Stämmen nimmt es bis `height` (1,8 m) ab; Flecken über ein
+  Wertrauschen (`patchSize`) plus etwas Körnung. Kein Umbau der Modelle, keine Varianten je Himmelsrichtung nötig.
+- **Begleiter** (`structures.json` → `"companions"`): kleine Strukturen um eine platzierte Struktur, deterministisch aus deren
+  Anker. Jede Spalte, die den Wirt sammelt, sammelt dieselben Begleiter; der Suchradius der Ebene wird dafür um
+  Abstand + Radius des Begleiters angehoben. Chance × Standortfaktor des Begleiters (feucht → mehr Pilze), nur auf Ebene
+  ≤ `maxLevel` (1), nicht im Wasser und nicht auf Wegen. Bisher: Pilze an liegenden Stämmen, Stümpfen und Baumleichen.
+Kosten: Chunk-Generierung unverändert (innerhalb der Messstreuung). Testszene `scenes/moss.json`.
+
+## D-C6 – Kleine Tiere in eigener Nahzone, Sitzplatzhöhe je Vogelart
+Grillen sind zu zahlreich für die normale Spawn-Ebene (70 m Radius). Arten mit `spawnRadius` (m) bilden eine eigene
+Ebene: Zellen werden nur bis zu diesem Abstand besetzt und ab dem 1,4-Fachen geräumt; so entsteht der Chor um den
+Spieler aus echten Verursachern (D-S2), ohne die Obergrenze zu sprengen. Grillen nutzen Körperbau und Posen der Frösche
+(Hüpfer), der Waldkauz die des Vogels mit eigener Gestalt (Gesichtsschleier, Farbformen) und angepassten Posen
+(Flügel am aufrechten Körper nach unten). `perchHeight` legt fest, in welcher Höhe ein Vogel Sitzplätze sucht.
+
 ## D-R4 – Gras im Wind: Biegung im Raymarcher
 Wind kommt aus dem gemeinsamen Windfeld (D-W7, `windAt`). Erster Schritt der vereinbarten Aufteilung (Status-Issue #1):
 niedrige Pflanzen biegen sich direkt beim Raymarching, ohne Instanzierung.

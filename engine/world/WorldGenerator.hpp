@@ -16,6 +16,7 @@
 #include "world/Hydrology.hpp"
 #include "world/Materials.hpp"
 #include "world/Noise.hpp"
+#include "world/Site.hpp"
 #include "world/Structures.hpp"
 
 #include <list>
@@ -75,6 +76,7 @@ struct SurfaceBiome {
         float threshold = 1.0f; // noise level above which the patch exists (from its share)
         float grass = 0.0f;     // grass density factor inside
         u64 seed = 0;
+        SiteRule where;         // only on matching sites (D-G5, JSON "site"); thins the patch elsewhere
     };
     std::vector<GroundPatch> groundPatches;
     // Micro-biomes: patches of a variant biome inside this one (D-G4). `parent` links a variant to its biome.
@@ -125,6 +127,10 @@ struct MapSample {
     u8 biome = 0;
     u8 flags = 0;
     u8 ground = 0;         // ground feature bits (WorldGenerator column flags: trail 4, old path 16, cobble 32, mud 64, wallow 128)
+    // Site conditions (D-G5)
+    float moisture = 0;    // 0..1
+    float north = 0;       // -1 south-facing .. 1 north-facing
+    u8 soil = 0;           // Soil
 };
 
 // What a point below (or above) the surface is made of, without decorations and structures.
@@ -139,6 +145,7 @@ struct Placement {
     int variant = 0;
     int rotation = 0;   // 90° steps around Y
     i64vec3 anchor{0};  // level-0 voxel coords
+    u8 moss = 0;        // 0..255 moss strength on bark/stone facing north (D-G6), from the site moisture
 };
 
 // Cave entrance (D-G1): a tunnel/shaft from the surface down into the cave layer, carved after everything else.
@@ -201,6 +208,7 @@ public:
         double depth = 0;             // m below the surface at the queried height (negative above it)
         std::string undergroundBiome; // at the queried point if it is at least caves.minDepth below the surface
         std::string caveEntrance;     // name of a cave entrance whose volume contains the point, else ""
+        SiteInfo site;                // site conditions of the column (D-G5)
     };
     Probe probe(dvec3 posVoxels) const;
     const std::string& biomeName(int index) const { return surface_[index].name; }
@@ -235,6 +243,9 @@ public:
         int surfaceBiome = 0;                      // biome used for the surface, incl. "shore"/"wetland" (D27)
     };
     ClimateInfo climateAt(double x, double z) const;
+    // Site conditions (D-G5): moisture, soil, aspect, drainage, distance to water. For vegetation rules, maps and
+    // other systems (fauna, fog in hollows, sounds).
+    SiteInfo siteAt(double x, double z) const;
     // Underground biome at a level-0 voxel position, -1 above the cave zone (less than caveMinDepth below the surface).
     int undergroundBiomeAt(dvec3 p) const;
     const UndergroundBiome& undergroundBiomeDef(int index) const { return underground_[index]; }
@@ -251,6 +262,9 @@ private:
         float strata;
         float water = -1e30f; // river/lake surface (voxels) at this column, -inf if none (sea is separate)
         u8 waterKind = 0;     // 0 none/sea, 1 river, 2 lake/pond/bog pool
+        // Hydrology context for site conditions (D-G5)
+        float flow = 0.0f, wet = 0.0f, waterDist = 1e9f; // waterDist in voxels
+        vec2 gradient{0.0f};
     };
     struct House {
         dvec2 pos;
@@ -302,6 +316,8 @@ private:
         u8 waterKind[CHUNK_SIZE * CHUNK_SIZE];
         u8 extra[CHUNK_SIZE * CHUNK_SIZE];       // ColumnExtra bits | ground patch index + 1 in the upper nibble
         u8 grassFactor[CHUNK_SIZE * CHUNK_SIZE]; // grass density factor * 100 (patches, canopy, verges)
+        u8 moisture[CHUNK_SIZE * CHUNK_SIZE];    // site moisture * 255 (D-G5)
+        u8 soil[CHUNK_SIZE * CHUNK_SIZE];        // Soil (D-G5)
         float minHeight, maxHeight, maxWater;
         std::vector<Placement> placements;
         std::vector<const CaveEntrance*> entrances;
@@ -338,6 +354,7 @@ private:
     float baseHeight(const Raw& r, float& mountainMask) const; // noise terrain without rivers (voxels)
     float settle(float h, double x, double z, bool* onPath, bool* inVillage) const;
     int selectBiome(float heightVox, float temp, float humid, float jitter) const;
+    SiteInfo site(const Raw& r, const Composed& c, double x, double z) const;
     std::shared_ptr<const Column> column(int level, i64 cx, i64 cz) const;
     std::shared_ptr<Column> buildColumn(int level, i64 cx, i64 cz) const;
     void collectPlacements(Column& col, int level, i64 x0, i64 z0, i64 extent) const;
@@ -384,6 +401,19 @@ private:
     std::vector<float> noiseQuantiles_;
     float clusterNorm_ = 1.0f, reliefThreshold_ = 1.0f;
     MaterialId pebbleMat_ = AIR;
+    // Site conditions (D-G5), worldgen.json "site".
+    float sandScale_ = 0, sandThreshold_ = 1.0f, terraceSand_ = 0.6f;
+    float waterReach_ = 40.0f; // m: moisture from nearby water fades over this distance
+    float wNear_ = 0.35f, wFlow_ = 0.25f, wAspect_ = 0.12f, wHumid_ = 0.6f, moistureBase_ = 0.15f;
+    vec2 rockSlope_{0.55f, 1.0f};
+    // Moss on the north side of trunks, rocks and walls (D-G6), worldgen.json "moss".
+    std::vector<u8> mossable_;             // per material: 1 = moss may grow on it
+    MaterialId mossOn_ = AIR;              // moss material
+    vec2 mossMoisture_{0.35f, 0.85f};      // moisture range from no moss to full strength
+    float mossHeight_ = 18.0f;             // voxels above the anchor where moss fades out on trunks
+    float mossTop_ = 0.5f, mossScale_ = 5.0f; // weight of upward faces; patch size (voxels)
+    u8 mossStrength(const SiteInfo& s) const;
+    void addCompanions(Column& col, const Placement& host, int level, const SiteInfo& site) const;
     // Density factor of a vegetation entry at (x, z): groups and gaps (mean 1).
     float vegetationFactor(const SurfaceBiome::Vegetation& v, double x, double z) const;
     float shareThreshold(float share) const;

@@ -93,23 +93,24 @@ bool CreatureSystem::findTree(const CreatureContext& ctx, dvec3 around, double r
     return found;
 }
 
-bool CreatureSystem::findPerch(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3 away, dvec3& perch) const {
+bool CreatureSystem::findPerch(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3 away, dvec3& perch,
+                               vec2 heights) const {
     Rng rng(seed ^ 0x9E7C);
     const double toV = 1.0 / voxelSize_;
     const dvec3 center = around + flat(away) * radius * 0.6;
     const double base = terrainHeight(ctx, center + dvec3(0, 3.0 * toV, 0));
     for (int i = 0; i < 40; ++i) {
         const double a = rng.uniform() * 2 * PI, r = std::sqrt(rng.uniform()) * radius;
-        const dvec3 top = dvec3(center.x + std::cos(a) * r, base + rng.range(2.5f, 5.5f) * toV, center.z + std::sin(a) * r);
+        const dvec3 top = dvec3(center.x + std::cos(a) * r, base + rng.range(heights.x, heights.y) * toV, center.z + std::sin(a) * r);
         if (!loaded(ctx, top)) continue;
         const i64vec3 v = floorToVoxel(top);
         if (ctx.materials->isSolid(ctx.world->voxel(v))) continue; // start in the open
-        for (int k = 1; k < static_cast<int>(6.0 * toV); ++k) {
+        for (int k = 1; k < static_cast<int>((heights.y + 1.0f) * toV); ++k) {
             const i64vec3 q = v - i64vec3(0, k, 0);
             const MaterialId m = ctx.world->voxel(q);
             if (ctx.materials->isLiquid(m)) break;
             if (!ctx.materials->isSolid(m)) continue;
-            if (m < foliage_.size() && (foliage_[m] || trunk_[m]) && static_cast<double>(q.y + 1) > base + 0.4 * toV) {
+            if (m < foliage_.size() && (foliage_[m] || trunk_[m]) && static_cast<double>(q.y + 1) > base + std::max(0.4, heights.x * 0.6) * toV) {
                 perch = dvec3(static_cast<double>(q.x) + 0.5, static_cast<double>(q.y + 1), static_cast<double>(q.z) + 0.5);
                 return true;
             }
@@ -141,7 +142,9 @@ bool CreatureSystem::pathClear(const CreatureContext& ctx, dvec3 a, dvec3 b) con
     const double len = glm::length(d);
     if (len < 1.0) return true;
     const auto hit = ctx.world->raycast(a, d / len, len);
-    return !hit || hit->distance > len - 1.5;
+    if (!hit || hit->distance > len - 1.5) return true;
+    // Landing in a crown: leaves in the last meter before the perch do not block.
+    return hit->material < foliage_.size() && foliage_[hit->material] && hit->distance > len - 1.0 / voxelSize_;
 }
 
 void CreatureSystem::beginSegment(Motion& m, dvec3 from, dvec3 to, float duration, float arcVoxels) {
@@ -190,7 +193,8 @@ void CreatureSystem::act(entt::registry& reg, const CreatureContext& ctx, entt::
         if (b.soundIn <= 0) {
             const auto& m = reg.get<Motion>(e);
             bool ok = !m.moving;
-            if (a.perch && sp.locomotor == Locomotor::Bird) ok = ok && m.mode == Motion::Mode::Perch;
+            // Perch callers sing from a perch; if none was found for a while, from where they are.
+            if (a.perch && sp.locomotor == Locomotor::Bird) ok = ok && (m.mode == Motion::Mode::Perch || b.actionTime > 8.0f);
             if (a.type == ActionType::Climb) ok = m.mode == Motion::Mode::Climb;
             if (m.mode == Motion::Mode::Hidden || m.mode == Motion::Mode::Air) ok = false;
             if (ok) playSound(reg, e, a.sound);
@@ -301,11 +305,43 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
         gg.goal = c.home;
         b.target = c.home;
     }
+    // Path planning (D-C5): far goals go through the nav grid; waypoints replace the goal for steering.
+    dvec3 steer = gg.goal;
+    b.pathAge += dt;
+    if (gg.has && phys) {
+        const double goalDist = flatLen(gg.goal - tr.position) * voxelSize_;
+        const bool goalMoved = flatLen(b.pathGoal - gg.goal) * voxelSize_ > 1.5;
+        const bool stale = b.pathAge > 6.0f;
+        if (goalDist > 2.5 && (goalMoved || stale || (b.path.empty() && !b.pathFailed && !b.pathPartial)) && pathBudget_ > 0) {
+            --pathBudget_;
+            const auto r = nav_->findPath(*ctx.world, tr.position, gg.goal, agentFor(c.species, c.young));
+            if (r.status != vox::NavGrid::Status::Pending) {
+                b.path = r.points;
+                b.pathIndex = 0;
+                b.pathGoal = gg.goal;
+                b.pathAge = 0;
+                b.pathFailed = r.status == vox::NavGrid::Status::Failed;
+                b.pathPartial = r.status == vox::NavGrid::Status::Partial;
+            }
+        }
+        while (b.pathIndex < b.path.size() && flatLen(b.path[b.pathIndex] - tr.position) * voxelSize_ < 0.6) ++b.pathIndex;
+        if (b.pathIndex < b.path.size()) steer = b.path[b.pathIndex];
+        else if (b.pathPartial && !b.path.empty() && (a.type == ActionType::Forage || a.type == ActionType::Wander)) {
+            // The goal was not reachable: the end of the partial path counts as arrived.
+            b.hasTarget = false;
+            b.path.clear();
+            b.pathPartial = false;
+            b.pauseIn = rng.range(0.5f, 2.0f);
+            gg.has = false;
+        }
+    } else if (!phys) {
+        b.path.clear();
+    }
     dvec3 wish(0);
     float speed = 0;
     if (gg.has) {
-        const dvec3 d = flat(gg.goal - tr.position);
-        const double dist = flatLen(d) * voxelSize_;
+        const dvec3 d = flat(steer - tr.position);
+        const double dist = flatLen(flat(gg.goal - tr.position)) * voxelSize_;
         if (dist < gg.arrive) {
             if (a.type == ActionType::Forage || a.type == ActionType::Wander) {
                 b.hasTarget = false;
@@ -333,8 +369,13 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
                 if (blocked) {
                     // Detour: turn the goal away from the obstacle (side alternates per creature).
                     const double side = ((c.seed >> 3) & 1) ? 1.0 : -1.0;
-                    b.target = tr.position + rotateY(glm::normalize(d), side * rng.range(0.9f, 1.6f)) * std::max(dist, 4.0) * toV;
-                    b.hasTarget = true;
+                    if (b.pathIndex < b.path.size()) {
+                        b.path.clear(); // the grid did not see this obstacle: plan again
+                        b.pathAge = 1e3f;
+                    } else {
+                        b.target = tr.position + rotateY(glm::normalize(d), side * rng.range(0.9f, 1.6f)) * std::max(dist, 4.0) * toV;
+                        b.hasTarget = true;
+                    }
                     speed *= 0.3f;
                 } else if (rise > body.stepHeight + 0.5 && body.onGround) {
                     loco.jump = true;
@@ -695,7 +736,7 @@ void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, en
         b.hasTarget = true;
         const dvec3 away = flatLen(tr.position - per.threatPos) > 1e-3 ? glm::normalize(flat(tr.position - per.threatPos)) : forwardOf(tr.yaw);
         dvec3 to;
-        if (findPerch(ctx, tr.position + away * static_cast<double>(a.distance) * 0.5 * toV, a.distance * 0.5 * toV, rng.next(), away, to) && flyTo(to, Motion::Mode::Perch)) break;
+        if (findPerch(ctx, tr.position + away * static_cast<double>(a.distance) * 0.5 * toV, a.distance * 0.5 * toV, rng.next(), away, to, sp.perchHeight) && flyTo(to, Motion::Mode::Perch)) break;
         if (groundSpot(tr.position + away * static_cast<double>(a.distance) * toV, 3.0, to)) flyTo(to, Motion::Mode::Ground);
         break;
     }
@@ -737,7 +778,9 @@ void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, en
             return;
         }
         dvec3 to;
-        if (findPerch(ctx, tr.position, 8.0 * toV, rng.next(), dvec3(0), to) && flyTo(to, Motion::Mode::Perch)) return;
+        if (findPerch(ctx, tr.position, std::max(8.0, sp.perchHeight.y * 1.5) * toV, rng.next(), dvec3(0), to, sp.perchHeight) &&
+            flyTo(to, Motion::Mode::Perch))
+            return;
         b.pauseIn = 1.5f; // nothing found: try again later (sing or rest on the ground meanwhile)
     }
 }

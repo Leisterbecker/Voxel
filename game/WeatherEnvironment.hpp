@@ -19,8 +19,11 @@ public:
     // Once per frame with the sky's latest strike (render::Sky::strike(), D-W6): its count and place give the
     // thunder (EnvironmentState::lightningCount, distance and direction from the listener).
     void onLightning(const vox::LightningStrike& strike) { strike_ = strike; }
+    // The wind field (D-W7, owned by Sky): environmentAt() then reports the local wind with its gusts.
+    void setWindField(const vox::WindField* wind) { wind_ = wind; }
 
 private:
+    const vox::WindField* wind_ = nullptr;
     vox::LightningStrike strike_;
     const vox::WeatherController& weather_;
     const float& hour_;

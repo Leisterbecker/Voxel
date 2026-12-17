@@ -72,7 +72,7 @@ void Game::drawCreatures(const dvec3& eye, const vec3& fwd) {
     const vec3 sun = light.lightDir;
 
     std::vector<creatures::CreatureInstance> inst;
-    creatures_->instances(registry_, eye, 70.0, inst);
+    if (creatureOverlay_) creatures_->instances(registry_, eye, 70.0, inst);
     std::vector<Quad> quads;
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     for (const auto& ci : inst) {
@@ -123,6 +123,28 @@ void Game::drawCreatures(const dvec3& eye, const vec3& fwd) {
         dl->AddRectFilled(ImVec2(q.center.x - q.half, q.center.y - q.half), ImVec2(q.center.x + q.half, q.center.y + q.half), q.color);
 
     if (creatures_->debug) {
+        // Paths (D-C5): polyline from the creature over its remaining waypoints, 0.2 m above the ground.
+        auto project = [&](dvec3 p, ImVec2& out) {
+            const vec3 rel = vec3(p - eye);
+            const float z = glm::dot(rel, fwd);
+            if (z * voxelSize_ < 0.2f) return false;
+            out = ImVec2((glm::dot(rel, right) / (z * tanHalf * aspect) + 1) * 0.5f * screen.x,
+                         (1 - glm::dot(rel, up) / (z * tanHalf)) * 0.5f * screen.y);
+            return true;
+        };
+        const dvec3 lift(0, 0.2 / voxelSize_, 0);
+        for (auto [e, b, tr] : registry_.view<creatures::Brain, Transform>().each()) {
+            if (b.pathIndex >= b.path.size()) continue;
+            ImVec2 a, c;
+            bool ok = project(tr.position + lift, a);
+            for (size_t i = b.pathIndex; i < b.path.size(); ++i) {
+                const bool okc = project(b.path[i] + lift, c);
+                if (ok && okc) dl->AddLine(a, c, b.pathPartial ? IM_COL32(255, 140, 60, 220) : IM_COL32(90, 220, 255, 220), 2.0f);
+                if (okc) dl->AddCircleFilled(c, 3.0f, IM_COL32(255, 255, 255, 220));
+                a = c;
+                ok = okc;
+            }
+        }
         for (auto [e, cr, tr] : registry_.view<creatures::Creature, Transform>().each()) {
             const dvec3 head = tr.position + dvec3(0, creatures_->model(cr).height / voxelSize_ + 2.0, 0);
             const vec3 rel = vec3(head - eye);

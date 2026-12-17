@@ -240,6 +240,13 @@ int runCreatureTest(const LaunchOptions& options) {
         log::info("  {}:{}", sp, line);
     }
     for (const auto& s : creatures.soundCounts()) log::info("  Klang {}.{}: {}x", s.species, s.sound, s.count);
+    if (auto* nav = creatures.nav()) {
+        const auto& ns = nav->stats();
+        log::info("  Navigation: {} Kacheln gebaut ({:.1f} ms je Kachel), {} Anfragen: {} gefunden, {} teilweise, {} wartend, {} "
+                  "gescheitert, Suche {:.2f} ms im Mittel",
+                  ns.tilesBuilt, ns.buildMs / std::max<u64>(ns.tilesBuilt, 1), ns.requests, ns.found, ns.partial, ns.pending, ns.failed,
+                  ns.searchMs / std::max<u64>(ns.found + ns.partial, 1));
+    }
     return 0;
 }
 

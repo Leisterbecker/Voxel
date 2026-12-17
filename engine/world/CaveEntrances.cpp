@@ -320,6 +320,7 @@ WorldGenerator::Probe WorldGenerator::probe(dvec3 pos) const {
     else if (si.ground & COL_OLDPATH) p.ground = "old path";
     else if (si.ground & COL_TRAIL) p.ground = "trail";
     p.depth = (c.height - pos.y) * voxelSize_;
+    p.site = siteAt(pos.x, pos.z);
     if (const int ub = undergroundBiomeAt(pos); ub >= 0) p.undergroundBiome = underground_[ub].name;
     std::vector<const CaveEntrance*> es;
     entrancesNear(pos.x - 1, pos.z - 1, pos.x + 1, pos.z + 1, es);

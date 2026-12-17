@@ -11,7 +11,7 @@
 
 namespace vox {
 
-enum class MapLayer : int { Biomes, Height, Temperature, Humidity, Underground, Caves, Count };
+enum class MapLayer : int { Biomes, Height, Temperature, Humidity, Underground, Caves, Moisture, Soil, Aspect, Count };
 
 const char* mapLayerId(MapLayer layer);    // "biomes", "height", ... (command line, JSON)
 const char* mapLayerLabel(MapLayer layer); // German UI label

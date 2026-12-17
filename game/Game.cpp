@@ -651,6 +651,7 @@ void Game::initAudio() {
         audio_ = std::make_unique<audio::AudioSystem>(as, loadJson("sounds.json"), *materials_, voxelSize_,
                                                       !options_.audioOut.empty(), out);
         audio::addWorldSoundCauses(*audio_);
+        weatherEnvironment_.setWindField(&sky_.wind());
         audio_->setEnvironmentProvider(&weatherEnvironment_);
         playerAudio_ = std::make_unique<PlayerAudio>(*audio_, *materials_, voxelSize_);
         if (creatures_) creatures_->setSoundLookup([this](const std::string& n) { return audio_ ? audio_->bank().find(n) : audio::NO_EVENT; });
@@ -837,7 +838,7 @@ int Game::run() {
         ImGui_ImplVulkan_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
-        if (creatureOverlay_ && (!automated || options_.screenshotUi)) drawCreatures(eye, fwd);
+        if ((creatureOverlay_ || (creatures_ && creatures_->debug)) && (!automated || options_.screenshotUi)) drawCreatures(eye, fwd);
         if (!automated || options_.screenshotUi || options_.showMap || scripted_) {
             drawUi(fps, eye);
             if (!map_->fullscreen()) {

@@ -158,7 +158,8 @@
 - [ ] Echte Aufnahmen (CC0) statt Platzhalter
 - [x] Wind (Ausgesetztheit, Böen, Laub/Nadeln/Gras), Regen je Oberfläche, Wellen mit Anlauflänge, Donner nach Blitzen,
       Wetterdämpfung (D-S5)
-- [ ] Blitzort (Richtung/Entfernung), Schnee/Hagel, Tropfen nach dem Regen, Schritte auf nassem/verschneitem Boden
+- [x] Windfeld (wandernde Böen), Schritte auf nassem/verschneitem Boden, Donner aus der Richtung des Blitzes (D-S6)
+- [ ] Schnee/Hagel als Klang, Tropfen nach dem Regen
 - [x] Tierklänge (Reh, Rotkehlchen, Frosch, Eichhörnchen) als Platzhalter für die Tier-Entitäten (PR #19)
 - [ ] Weitere Arten (Eule, Grillen) mit der Fauna; echte Aufnahmen
 - [ ] Beugung über Wegsuche (Portale/Öffnungen) statt fester Obergrenze der Verdeckung
@@ -175,6 +176,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 1. - [ ] **Natürliche Zusammenhänge**: Pflanzen folgen Ursachen – Erlen/Weiden an Bächen, Kiefern auf Sand, Moos auf
       der Nordseite (Stämme, Felsen), Pilze am Totholz, Wildwechsel zwischen Wasser und Wald, Trampelpfade dorthin, wo
       Tiere hingehen (Felder „Feuchte“, „Boden“, „Exposition“ je Spalte als Grundlage).
+      - [x] Standortfelder Feuchte/Boden/Exposition, Arten und Bodenflecken nach Standort, Erle (D-G5)
+      - [x] Moos an der Nordseite von Stämmen und Felsen, Pilze am Totholz (D-G6)
+      - [ ] Wildwechsel und Trampelpfade zum Wasser
 2. - [ ] **Kanten und Übergänge**: Biomgrenzen als eigene Zonen – Waldmantel (Büsche, Jungbäume), Schilfgürtel,
       Geröllfelder am Hangfuß – statt harter Wechsel.
 3. - [ ] **Alter und Zerfall**: Bäume in Altersstufen, umgestürzte Riesen mit Jungwuchs, Efeu an Ruinen, eingesunkene
@@ -204,8 +208,11 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [ ] Mehr Platz für Instanzen (`MAX_INSTANCES` 256, `MAX_INSTANCE_MODELS` 256 reichen für ~35 Tiere bzw. ~35 Varianten)
 - [ ] Klänge der Tiere in `sounds.json` (Bereich Sound): Ereignisnamen in `docs/CREATURES.md`
 - [ ] Schritte der Tiere (`creature.deer.step`) aus der Gangart, wie bei `PlayerAudio`
-- [ ] Pfadfindung: Nav-Kacheln (0,5-m-Zellen, begehbare Höhen) + A* für feste Ziele (Tränke, Schlafplatz)
+- [x] Pfadfindung: Nav-Kacheln (0,5-m-Zellen, Bodenhöhe, freie Höhe, Wasser) + A* je Tier, Glättung (D-C5)
+- [ ] Pfadfindung: Kacheln im Job statt im Hauptthread (braucht threadsichere Chunk-Kopien), Kletterer/Hüpfer, feste
+      Ziele (Tränke, Schlafplatz), Fluchtziel unter mehreren Richtungen nach Erreichbarkeit wählen
 - [ ] Mittlere Stufe (D10): Gruppen ohne Entitäten bis ~250 m, Wanderungen; ferne Populationen je Region
-- [ ] Weitere Arten: Eule (nachts, Ruf), Grillen-Chöre (warm, Wiese, nachts), Wildschwein, Fuchs, Fische, Insekten
+- [x] Waldkauz (nachts rufen, tagsüber in der Krone) und Feldgrille (zirpt abends/nachts bei Wärme, eigene Nahzone)
+- [ ] Weitere Arten: Wildschwein, Fuchs, Fische, weitere Insekten, Fledermäuse
 - [ ] Jahreszeiten (Winterfell, Brunft, Gesang im Frühjahr), Tiere untereinander (Räuber und Beute)
 - [ ] NPCs: Dorfbewohner mit Tagesablauf (Wege, Arbeit, Schlafen), Gespräche

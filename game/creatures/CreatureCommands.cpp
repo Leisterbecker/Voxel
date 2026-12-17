@@ -85,6 +85,27 @@ void Game::registerCreatureCommands() {
             v.insert(v.begin(), {"spawn", "clear", "reload"});
             return v;
         });
+    c.addCommand("nav", "nav <x> <z> [art]", "Pfad vom Spieler zu x z (Meter) fuer eine Tierart (Standard: Reh); Laenge, Punkte, Zeit",
+                 [this](const Args& a) {
+                     if (!creatures_ || a.size() < 3) throw std::runtime_error("nav <x> <z> [art]");
+                     const int si = creatures_->config().find(a.size() >= 4 ? a[3] : "roe_deer");
+                     if (si < 0) throw std::runtime_error("Unbekannte Tierart");
+                     const dvec3 from = registry_.get<Transform>(player_).position;
+                     const dvec3 to(std::stod(a[1]) / voxelSize_, from.y, std::stod(a[2]) / voxelSize_);
+                     auto* nav = creatures_->nav();
+                     if (!nav) throw std::runtime_error("Navigation noch nicht bereit");
+                     vox::NavGrid::Path p;
+                     for (int i = 0; i < 200; ++i) { // build the needed tiles now (console: no frame budget)
+                         nav->beginFrame(*world_, 0.0, 1e9);
+                         p = nav->findPath(*world_, from, to, creatures_->agentFor(si, false));
+                         if (p.status != vox::NavGrid::Status::Pending) break;
+                     }
+                     static const char* names[] = {"gefunden", "teilweise", "wartend", "gescheitert"};
+                     log::info("Pfad {}: {:.1f} m, {} Punkte, {} Knoten, {:.2f} ms", names[static_cast<int>(p.status)], p.length,
+                               p.points.size(), p.expanded, p.ms);
+                     for (const dvec3& q : p.points)
+                         log::info("  ({:.1f}, {:.1f}, {:.1f})", q.x * voxelSize_, q.y * voxelSize_, q.z * voxelSize_);
+                 });
     c.addCommand("creatures", "creatures [filter]", "Die naechsten Tiere mit Aktion, Gefahr und Beduerfnissen", [this](const Args& a) {
         if (!creatures_) return;
         const dvec3 p = registry_.get<Transform>(player_).position;

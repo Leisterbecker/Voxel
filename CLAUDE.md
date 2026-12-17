@@ -35,6 +35,7 @@ engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + U
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
 engine/physics   CharacterController (AABB gegen Level-0-Voxel, Step-up), Locomotion (Bewegungsschritt für Spieler und Tiere)
+engine/ai        NavGrid (Nav-Kacheln aus Voxeln, A* je Tier, D-C5)
 engine/audio     miniaudio-Anbindung, SoundBank, Akustik (Voxelstrahlen), AudioSystem, Verursacher (docs/SOUND.md)
 game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten + System), PlayerAudio, MapTool (--map),
                  StreamTest, AudioTest,
@@ -79,6 +80,10 @@ assets/          JSON-Daten (siehe README)
   `maxHeight` in Metern. Mehrere Zufallswerte aus einem Hash nur per `hashCombine(h, k)`, nie `h >> k` (D23).
 * **Vielfalt** (D-G4): Vegetation in Gruppen (`cluster`/`clump`), Lichtungen, `groundPatches`, Karrenwege mit Pfützen,
   Kleinrelief (`worldgen.json` → `relief`), Mikrobiome als `patches` eines Bioms (eigene Biome mit `parent`, `rootBiome()`).
+* **Standort** (D-G5): `siteAt(x, z)` → Feuchte, Boden (Lehm/Sand/Fels/Torf), Exposition, Abfluss, Wasserabstand
+  (grobes Gelände aus der Hydrologie-Kachel); Arten und `groundPatches` wählen per `"site"`-Fenstern
+  (`structures.json`/`biomes.json`). Kartenebenen `moisture|soil|aspect`, Testszene `scenes/site.json`.
+  Moos an der Nordseite beim Stempeln (`worldgen.json` → `moss`), Begleiter (`"companions"`, Pilze am Totholz, D-G6).
 
 ### GPU
 

@@ -31,6 +31,11 @@ vox::audio::EnvironmentState WeatherEnvironment::environmentAt(vox::dvec3 positi
     const float altitude = static_cast<float>(position.y) * voxelSize_;
     const vox::AtmosphereState& w = weather_.state();
     vox::audio::EnvironmentState e = environmentFromWeather(w, hour_, altitude, fogBase_ + w.fogTop);
+    if (wind_) {
+        // Local wind with its travelling gusts (same function as grass, leaves and particles on the GPU).
+        e.localWind = wind_->at(position * static_cast<double>(voxelSize_));
+        e.hasLocalWind = true;
+    }
     // The strike's place (D-W6): distance from this position (the channel's lower part), direction horizontal.
     e.lightningCount = strike_.count;
     if (strike_.count > 0) {

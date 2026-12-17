@@ -32,7 +32,11 @@ float wrapAngle(float a) {
 }
 
 // Species that need loaded voxels to be placed (trees, pond banks) are filled in layer 1, once the cell is near.
-int layerOf(const SpeciesDef& sp) { return (sp.needsTrees || sp.pond || sp.locomotor == Locomotor::Bird) ? 1 : 0; }
+// Layer 2: small animals with their own (short) spawn radius (crickets).
+int layerOf(const SpeciesDef& sp) {
+    if (sp.spawnRadius > 0.0f) return 2;
+    return (sp.needsTrees || sp.pond || sp.locomotor == Locomotor::Bird) ? 1 : 0;
+}
 
 } // namespace
 
@@ -50,6 +54,7 @@ CreatureSystem::CreatureSystem(const nlohmann::json& config, const MaterialRegis
         modelBuckets_.push_back(std::move(buckets));
         soundIds_.emplace_back();
     }
+    for (const SpeciesDef& sp : cfg_.species) smallRadius_ = std::max(smallRadius_, sp.spawnRadius);
     trunk_.assign(materials.count(), false);
     foliage_.assign(materials.count(), false);
     for (size_t m = 0; m < materials.count(); ++m) {
@@ -89,6 +94,9 @@ void CreatureSystem::update(entt::registry& reg, const CreatureContext& ctx) {
         return;
     }
     updatePopulation(reg, ctx);
+    ensureNav(ctx);
+    nav_->beginFrame(*ctx.world, ctx.time, 3.0);
+    pathBudget_ = pathRequestsPerFrame;
 
     // Group alarm from the previous decisions: herd members warn each other.
     std::unordered_map<u64, float> groupAlarm, groupFlee;
@@ -158,7 +166,8 @@ void CreatureSystem::updatePopulation(entt::registry& reg, const CreatureContext
     std::vector<entt::entity> far;
     for (auto [e, cr, tr] : reg.view<Creature, Transform>().each()) {
         const double d = glm::length(dvec2(tr.position.x, tr.position.z) * toM - pm);
-        if (d > ps.despawnRadius) far.push_back(e);
+        const float small = cfg_.species[cr.species].spawnRadius;
+        if (d > ps.despawnRadius || (small > 0 && d > small * 1.4f + ps.cellSize)) far.push_back(e);
     }
     for (entt::entity e : far) reg.destroy(e);
 
@@ -174,7 +183,10 @@ void CreatureSystem::updatePopulation(entt::registry& reg, const CreatureContext
         });
     }
     // Cell records: key -> filled. Forget records of cells beyond the despawn radius.
-    std::erase_if(cellRecords_, [&](const auto& kv) { return glm::length(cellCenter(kv.second) - pm) > ps.despawnRadius; });
+    std::erase_if(cellRecords_, [&](const auto& kv) {
+        const double limit = kv.second.layer == 2 ? smallRadius_ * 1.4 + ps.cellSize : ps.despawnRadius;
+        return glm::length(cellCenter(kv.second.cell) - pm) > limit;
+    });
 
     int budget = ps.spawnChecksPerFrame;
     std::vector<i64vec2> keep;
@@ -183,10 +195,11 @@ void CreatureSystem::updatePopulation(entt::registry& reg, const CreatureContext
         pendingCells_.pop_back();
         const double d = glm::length(cellCenter(c) - pm);
         bool waiting = false;
-        for (int layer = 0; layer < 2; ++layer) {
+        for (int layer = 0; layer < 3; ++layer) {
             const u64 key = cellKey(c, layer);
             if (cellRecords_.contains(key)) continue;
-            const double limit = layer == 0 ? ps.spawnRadius : ps.physicsRadius * 0.8;
+            const double limit = layer == 0 ? ps.spawnRadius : (layer == 1 ? ps.physicsRadius * 0.8 : smallRadius_);
+            if (layer == 2 && smallRadius_ <= 0) continue;
             if (d > limit) {
                 waiting |= d < ps.spawnRadius + ps.cellSize; // may come into range later
                 continue;
@@ -195,11 +208,11 @@ void CreatureSystem::updatePopulation(entt::registry& reg, const CreatureContext
                 waiting = true;
                 continue;
             }
-            if (layer == 1 && !loaded(ctx, dvec3(cellCenter(c).x / toM, ctx.player.y, cellCenter(c).y / toM))) {
+            if (layer >= 1 && !loaded(ctx, dvec3(cellCenter(c).x / toM, ctx.player.y, cellCenter(c).y / toM))) {
                 waiting = true;
                 continue;
             }
-            cellRecords_[key] = c;
+            cellRecords_[key] = {c, layer};
             fillCell(reg, ctx, c, layer);
             --budget;
         }
@@ -651,8 +664,9 @@ std::string CreatureSystem::describe(entt::registry& reg, entt::entity e) const 
     const auto& n = reg.get<Needs>(e);
     static const char* modes[] = {"Boden", "Luft", "Klettert", "sitzt", "Wasser", "abgetaucht"};
     const std::string act = b.action >= 0 ? sp.actions[b.action].id : "-";
-    return std::format("{} ({}) {} [{}] Gefahr {:.2f} Alarm {:.2f} Hunger {:.2f} Muede {:.2f} {:.1f} m/s", sp.label, model(c).label, act,
-                       modes[static_cast<int>(m.mode)], per.threat, per.alarm, n.hunger, n.fatigue, m.speed);
+    const std::string path = b.path.empty() ? "" : std::format(" Pfad {}/{}{}", b.pathIndex, b.path.size(), b.pathPartial ? " (teilweise)" : "");
+    return std::format("{} ({}) {} [{}] Gefahr {:.2f} Alarm {:.2f} Hunger {:.2f} Muede {:.2f} {:.1f} m/s{}", sp.label, model(c).label, act,
+                       modes[static_cast<int>(m.mode)], per.threat, per.alarm, n.hunger, n.fatigue, m.speed, path);
 }
 
 void CreatureSystem::instances(entt::registry& reg, dvec3 camera, double maxDistance, std::vector<CreatureInstance>& out) const {
@@ -793,6 +807,35 @@ void CreatureSystem::renderInstances(entt::registry& reg, dvec3 camera, double m
             out.push_back(vi);
         }
     }
+}
+
+} // namespace game::creatures
+
+namespace game::creatures {
+
+// ---------------------------------------------------------------------------------------------------------------
+// Navigation (D-C5)
+// ---------------------------------------------------------------------------------------------------------------
+
+void CreatureSystem::ensureNav(const CreatureContext& ctx) {
+    if (nav_ && navMaterials_ == ctx.materials) return;
+    // (Re)created with the material table (it is replaced when the assets are reloaded).
+    nav_ = std::make_unique<vox::NavGrid>(*ctx.materials, voxelSize_);
+    navMaterials_ = ctx.materials;
+    std::vector<bool> obstacle(ctx.materials->count(), false);
+    for (size_t m = 0; m < obstacle.size() && m < trunk_.size(); ++m) obstacle[m] = trunk_[m] || foliage_[m];
+    nav_->setObstacleMaterials(std::move(obstacle));
+}
+
+vox::NavAgent CreatureSystem::agentFor(int species, bool young) const {
+    const SpeciesDef& sp = cfg_.species[species];
+    const float scale = young ? sp.youngScale : 1.0f;
+    vox::NavAgent a;
+    a.height = std::max(0.1f, sp.colliderHeight * scale * 0.9f);
+    a.maxStep = std::max(0.1f, std::min(sp.jumpHeight, 1.0f) * scale);
+    a.maxDrop = sp.locomotor == Locomotor::Walker ? 2.5f : 1.5f;
+    a.avoidWater = true;
+    return a;
 }
 
 } // namespace game::creatures

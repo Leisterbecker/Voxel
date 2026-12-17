@@ -498,6 +498,131 @@ void buildSquirrel(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool you
     d.m.label = young ? sp.youngLabel : (male ? "Maennchen" : "Weibchen");
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Tawny owl (Strix aluco): stocky, big round head without ear tufts, pale facial disc with a dark rim, large dark
+// eyes, mottled and streaked plumage in a rufous-brown and a grey morph. Uses the bird parts and poses.
+// ---------------------------------------------------------------------------------------------------------------
+void buildOwl(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, u64 seed) {
+    const auto& a = sp.appearance;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * (young ? sp.youngScale : 1.0f) * (male ? 0.95f : 1.05f);
+    Palette& pal = d.m.palette;
+    const vec3 baseC = pickColor(a, "morphs", rng, 0.05f);
+    const u16 plum = pal.add(baseC, 0.12f);
+    const u16 dark = pal.add(baseC * 0.45f, 0.10f);
+    const u16 light = pal.add(glm::mix(baseC, pickColor(a, "pale", rng, 0.03f), 0.6f), 0.08f);
+    const u16 disc = pal.add(glm::mix(baseC, pickColor(a, "pale", rng, 0.03f), 0.45f), 0.06f);
+    const u16 rim = pal.add(baseC * 0.35f, 0.06f);
+    const u16 eye = pal.add(pickColor(a, "eye", rng, 0.0f), 0.02f);
+    const u16 beak = pal.add(pickColor(a, "beak", rng, 0.03f), 0.04f);
+    const u16 feet = pal.add(pickColor(a, "feet", rng, 0.04f), 0.05f);
+    const u16 down = pal.add(pickColor(a, "pale", rng, 0.03f), 0.10f);
+    const u64 st = hashCombine(seed, 61);
+    // Mottling: dark vertical streaks on the breast, pale spots on the back and wings.
+    auto mottled = [&](vec3 p, bool front) -> u16 {
+        if (young) return valueNoise3(p * 120.0f, st) > 0.35f ? plum : down; // fluffy fledgling
+        const float n = valueNoise3(vec3(p.x * 90.0f, p.y * 25.0f, p.z * 90.0f), st);
+        if (front) return n > 0.45f ? dark : (n < -0.4f ? plum : light);
+        const float m = valueNoise3(p * 110.0f, st + 1);
+        return m > 0.5f ? light : (m < -0.45f ? dark : plum);
+    };
+
+    const float bodyY = 0.15f;
+    {
+        Sculpt b(sp.modelVoxel, s, vec3(-0.15f), vec3(0.15f));
+        b.ellipsoid(vec3(0, 0, 0.005f), vec3(0.085f, 0.11f, 0.075f), [&](vec3 p) { return mottled(p, p.z < -0.02f); }, true, rotX(0.25f));
+        d.add("body", b.build(), -1, vec3(0, bodyY * s, 0));
+    }
+    {
+        Sculpt h(sp.modelVoxel, s, vec3(-0.12f), vec3(0.12f));
+        const vec3 c(0, 0.06f, -0.005f);
+        h.ellipsoid(c, vec3(0.072f, 0.065f, 0.065f), [&](vec3 p) -> u16 {
+            const vec3 q = p - c;
+            if (q.z < -0.035f) {
+                // Facial disc: two pale rings around the eyes, dark rim and a pale "eyebrow" X.
+                const float r = std::min(glm::length(vec2(q.x - 0.026f, q.y)), glm::length(vec2(q.x + 0.026f, q.y)));
+                if (r > 0.036f && r < 0.044f) return rim;
+                if (std::abs(q.x) < 0.007f && q.y > 0.0f) return light;
+                return young ? down : disc;
+            }
+            return mottled(p, false);
+        });
+        for (int side = -1; side <= 1; side += 2) {
+            h.sphere(c + vec3(0.024f * side, 0.006f, -0.058f), 0.011f, solid(eye), false);
+        }
+        h.capsule(c + vec3(0, -0.012f, -0.06f), c + vec3(0, -0.026f, -0.07f), 0.006f, 0.003f, solid(beak), false);
+        d.add("head", h.build(), 0, vec3(0, 0.085f, -0.01f) * s);
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        const float x = static_cast<float>(side);
+        Sculpt w(sp.modelVoxel, s, vec3(-0.3f, -0.05f, -0.1f), vec3(0.3f, 0.05f, 0.12f));
+        w.ellipsoid(vec3(0.13f * x, 0, 0.02f), vec3(0.14f, 0.012f, 0.07f), [&](vec3 p) -> u16 {
+            // Barred flight feathers towards the tip.
+            if (std::abs(p.x) > 0.17f || p.z > 0.06f) return std::sin(std::abs(p.x) * 160.0f) > 0.3f ? dark : light;
+            return mottled(p, false);
+        });
+        d.add(side < 0 ? "wing_l" : "wing_r", w.build(), 0, vec3(0.07f * x, 0.035f, -0.01f) * s);
+    }
+    {
+        Sculpt t(sp.modelVoxel, s, vec3(-0.06f, -0.03f, -0.02f), vec3(0.06f, 0.04f, 0.12f));
+        t.fill(vec3(-0.05f, -0.01f, 0.0f), vec3(0.05f, 0.025f, 0.1f), [&](vec3 p) -> u16 {
+            const float hw = 0.028f + p.z * 0.15f;
+            return (std::abs(p.x) <= hw && std::abs(p.y - p.z * 0.1f) <= 0.006f) ? (std::sin(p.z * 220.0f) > 0.2f ? dark : plum) : u16(0);
+        });
+        d.add("tail", t.build(), 0, vec3(0, -0.06f, 0.06f) * s);
+    }
+    {
+        Sculpt l(sp.modelVoxel, s, vec3(-0.06f, -0.08f, -0.05f), vec3(0.06f, 0.02f, 0.04f));
+        for (int side = -1; side <= 1; side += 2) {
+            const float x = 0.03f * side;
+            l.capsule(vec3(x, 0, 0), vec3(x, -0.05f, -0.005f), 0.014f, 0.011f, solid(down)); // feathered legs
+            l.capsule(vec3(x - 0.008f, -0.055f, -0.004f), vec3(x - 0.01f, -0.057f, -0.03f), 0.004f, 0.003f, solid(feet));
+            l.capsule(vec3(x + 0.008f, -0.055f, -0.004f), vec3(x + 0.01f, -0.057f, -0.03f), 0.004f, 0.003f, solid(feet));
+        }
+        d.add("legs", l.build(), 0, vec3(0, -0.085f, 0.01f) * s);
+    }
+    d.m.label = young ? sp.youngLabel : (male ? "Maennchen" : "Weibchen");
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Field cricket (Gryllus campestris): shiny black body, big head, golden-yellow wing bases, long antennae, strong
+// hind legs; males chirp by rubbing the forewings. Uses the frog parts (hops) and poses.
+// ---------------------------------------------------------------------------------------------------------------
+void buildCricket(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool /*young*/, u64 seed) {
+    const auto& a = sp.appearance;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * (male ? 0.95f : 1.05f);
+    Palette& pal = d.m.palette;
+    const u16 body = pal.add(pickColor(a, "body", rng, 0.08f), 0.10f);
+    const u16 wing = pal.add(pickColor(a, "wingBase", rng, 0.08f), 0.08f);
+    const u16 leg = pal.add(pickColor(a, "legs", rng, 0.06f), 0.08f);
+    (void)seed;
+    const float bodyY = 0.006f;
+    {
+        Sculpt b(sp.modelVoxel, s, vec3(-0.03f), vec3(0.03f));
+        b.ellipsoid(vec3(0, 0, 0.002f), vec3(0.0045f, 0.004f, 0.011f), solid(body));
+        b.sphere(vec3(0, 0.0015f, -0.011f), 0.0045f, solid(body));                                   // head
+        b.ellipsoid(vec3(0, 0.003f, -0.002f), vec3(0.0042f, 0.0015f, 0.004f), solid(wing), false); // wing bases
+        for (int side = -1; side <= 1; side += 2) {
+            const float x = 0.002f * side;
+            b.capsule(vec3(x, 0.003f, -0.014f), vec3(x * 6, 0.006f, -0.03f), 0.0005f, 0.0004f, solid(leg)); // antennae
+        }
+        if (!male) b.capsule(vec3(0, 0, 0.012f), vec3(0, 0.001f, 0.024f), 0.0006f, 0.0005f, solid(leg)); // ovipositor
+        d.add("body", b.build(), -1, vec3(0, bodyY * s, 0));
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        const float x = static_cast<float>(side);
+        Sculpt h(sp.modelVoxel, s, vec3(-0.02f), vec3(0.02f));
+        h.capsule(vec3(0), vec3(0.004f * x, 0.004f, 0.007f), 0.0016f, 0.0011f, solid(body)); // thick femur
+        h.capsule(vec3(0.004f * x, 0.004f, 0.007f), vec3(0.005f * x, -0.005f, 0.011f), 0.0007f, 0.0006f, solid(leg));
+        d.add(side < 0 ? "leg_hl" : "leg_hr", h.build(), 0, vec3(0.0035f * x, -0.001f, 0.003f) * s);
+        Sculpt f(sp.modelVoxel, s, vec3(-0.01f), vec3(0.01f));
+        f.capsule(vec3(0), vec3(0.003f * x, -0.005f, -0.002f), 0.0006f, 0.0005f, solid(leg));
+        d.add(side < 0 ? "leg_fl" : "leg_fr", f.build(), 0, vec3(0.003f * x, -0.001f, -0.007f) * s);
+    }
+    d.m.label = male ? "Maennchen" : "Weibchen";
+}
+
 void finish(Draft& d, const SpeciesDef& sp) {
     CreatureModel& m = d.m;
     m.voxel = sp.modelVoxel;
@@ -552,6 +677,8 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
         else if (sp.body == "bird") buildBird(d, sp, rng, male, young, vs);
         else if (sp.body == "frog") buildFrog(d, sp, rng, male, young, vs);
         else if (sp.body == "squirrel") buildSquirrel(d, sp, rng, male, young, vs);
+        else if (sp.body == "owl") buildOwl(d, sp, rng, male, young, vs);
+        else if (sp.body == "cricket") buildCricket(d, sp, rng, male, young, vs);
         else throw std::runtime_error("creatures.json: unbekannter Koerperbau '" + sp.body + "' bei " + sp.id);
         d.m.sexIndex = sexIndex;
         d.m.young = young;
@@ -833,8 +960,16 @@ void poseSquirrel(const CreatureModel& m, const AnimState& an, std::vector<PartP
 void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& an, std::vector<mat4>& out) {
     std::vector<PartPose> p(m.parts.size());
     if (sp.body == "deer") poseDeer(m, an, p);
-    else if (sp.body == "bird") poseBird(m, an, p);
-    else if (sp.body == "frog") poseFrog(m, an, p);
+    else if (sp.body == "bird" || sp.body == "owl") {
+        poseBird(m, an, p);
+        if (sp.body == "owl" && an.pose != PoseKind::Fly) {
+            // Upright owls: folded wings and tail point down along the back.
+            for (const char* n : {"wing_l", "wing_r"})
+                if (const int i = m.find(n); i >= 0) p[i].r = rx(1.05f) * p[i].r;
+            if (const int t = m.find("tail"); t >= 0) p[t].r = rx(-0.9f) * p[t].r;
+        }
+    }
+    else if (sp.body == "frog" || sp.body == "cricket") poseFrog(m, an, p);
     else if (sp.body == "squirrel") poseSquirrel(m, an, p);
     out.resize(m.parts.size());
     const float toVox = 1.0f / m.voxel;

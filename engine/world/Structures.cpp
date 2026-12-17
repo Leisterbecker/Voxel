@@ -70,6 +70,11 @@ VoxelModel loadVox(const std::string& file, MaterialRegistry& mats, const std::s
 void StructureLibrary::load(const nlohmann::json& j, MaterialRegistry& materials, int levels, float voxelSize) {
     const auto start = std::chrono::steady_clock::now();
     size_t totalBytes = 0;
+    struct PendingCompanion {
+        size_t structure, index;
+        std::string id;
+    };
+    std::vector<PendingCompanion> pendingCompanions;
     for (const auto& def : j.at("structures")) {
         Structure s;
         s.id = def.at("id").get<std::string>();
@@ -77,6 +82,17 @@ void StructureLibrary::load(const nlohmann::json& j, MaterialRegistry& materials
         s.replaceSolid = def.value("replaceSolid", false);
         s.maxSlope = def.value("maxSlope", s.maxSlope);
         s.nearWater = def.value("nearWater", false);
+        if (def.contains("site")) s.site.parse(def["site"]);
+        if (def.contains("companions"))
+            for (const auto& c : def["companions"]) {
+                Structure::Companion comp;
+                pendingCompanions.push_back({structures_.size(), s.companions.size(), c.at("structure").get<std::string>()});
+                comp.chance = c.value("chance", 1.0f);
+                if (c.contains("count")) comp.count = ivec2(c["count"][0].get<int>(), c["count"][1].get<int>());
+                if (c.contains("distance")) comp.distance = vec2(c["distance"][0].get<float>(), c["distance"][1].get<float>());
+                comp.maxLevel = c.value("maxLevel", 1);
+                s.companions.push_back(comp);
+            }
         s.inWater = def.value("inWater", false);
         s.onWater = def.value("onWater", false);
         if (def.contains("waterDepth")) s.waterDepth = vec2(def["waterDepth"][0].get<float>(), def["waterDepth"][1].get<float>());
@@ -120,6 +136,11 @@ void StructureLibrary::load(const nlohmann::json& j, MaterialRegistry& materials
         if (s.variants.empty()) throw std::runtime_error("Structure produced no voxels: " + s.id);
         byId_[s.id] = static_cast<int>(structures_.size());
         structures_.push_back(std::move(s));
+    }
+    for (const auto& pc : pendingCompanions) {
+        const int i = index(pc.id);
+        if (i < 0) throw std::runtime_error("Unknown companion structure '" + pc.id + "' of " + structures_[pc.structure].id);
+        structures_[pc.structure].companions[pc.index].structure = i;
     }
     const double ms =
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
