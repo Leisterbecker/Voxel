@@ -34,6 +34,7 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     ivec4 misc;          // x: brick pool shift (bricks per pool = 1 << x)
     LevelUniform levels[8];
     vec4 lights;         // x: emissive lights in the light buffer (trace.glsl, D-R2), y: weight threshold (x E.averageLum), zw: unused
+    vec4 instances;      // x: dynamic voxel instances in the instance buffer (instances.glsl, D-R3), y: groups
 } U;
 
 layout(std430, set = 0, binding = 2) readonly buffer GridBuffer { uint gridSlots[]; };
@@ -83,6 +84,8 @@ const uint MAT_LIQUID = 2u;
 const uint MAT_PLANT = 4u;
 const uint MAT_EMISSIVE = 8u;
 
+const float GPOS_INSTANCE = -3.0;
+
 const uint FEATURE_SHADOWS = 1u;
 const uint FEATURE_AO = 2u;
 const uint FEATURE_SKY_OCCLUSION = 4u;
@@ -94,7 +97,8 @@ const uint FEATURE_WEATHER = 128u; // wet / snowy surfaces and precipitation par
 
 // Lighting G-buffer shared by raymarch.comp (writes), temporal.comp and composite.comp.
 // gPos: xyz hit position relative to the render origin (level-0 voxels), w: surface code (normal index + 6 * level)
-//       or -1 when the pixel has no accumulated lighting (sky, debug views).
+//       or -1 when the pixel has no accumulated lighting (sky, debug views), or GPOS_INSTANCE for dynamic voxel
+//       instances: then xyz is the point's position in the previous frame (TAA reprojection), no light history.
 // gAlbedo: rgb factor applied to the accumulated light, w: fog distance (level-0 voxels) or -1 for no fog.
 // gDirect: radiance that is not accumulated (sky, emission, lantern, water reflection).
 // gLight: this frame's noisy light sample (sun + indirect), history: accumulated light, w: frame count.

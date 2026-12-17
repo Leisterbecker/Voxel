@@ -11,17 +11,22 @@
 // The result is blitted to the swapchain and the Dear ImGui overlay is drawn on top.
 #include "render/GpuWorld.hpp"
 #include "render/Sky.hpp"
+#include "render/VoxelInstances.hpp"
 #include "render/VulkanContext.hpp"
 
 #include <array>
 #include <filesystem>
 #include <functional>
+#include <span>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 struct SDL_Window;
 
 namespace vox {
+
+class VoxelModel;
 
 // Must match `Frame` in shaders/common.glsl (std140).
 struct LevelUniform {
@@ -60,6 +65,7 @@ struct FrameUniforms {
     LevelUniform levels[MAX_LEVELS];
     vec4 lights;         // emissive lights sampled directly (filled by the Renderer, D-R2): x: count, y: weight
                          // threshold relative to the adapted scene luminance (lower: indirect ray only), zw: unused
+    vec4 instances;      // dynamic voxel instances (filled by the Renderer, D-R3): x: count, y: groups, zw: unused
 };
 
 // One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.
@@ -108,6 +114,20 @@ public:
     // luminance is left to the indirect ray there (no shadow ray; lamps in daylight).
     float lightThreshold = 0.1f;
     int lightCount() const { return lightCount_; }
+
+    // Dynamic voxel instances (render/VoxelInstances.hpp, D-R3). Models stay registered for the Renderer's life;
+    // registering after init re-uploads the model buffer at the next frame (waits for the GPU once).
+    static constexpr int MAX_INSTANCES = 256;
+    static constexpr int MAX_INSTANCE_MODELS = 256;
+    static constexpr int MAX_MODEL_SIZE = 64; // voxels per axis
+    u32 registerVoxelModel(const VoxelModel& model);
+    // Instances drawn from the next frame on (kept until replaced). At most MAX_INSTANCES, nearest first.
+    void setInstances(std::span<const VoxelInstance> instances) { instances_.assign(instances.begin(), instances.end()); }
+    // Optional: called at the start of every frame with the frame time (s) to fill the instance list (demo/tests).
+    std::function<void(double time, std::vector<VoxelInstance>& out)> instanceProvider;
+    int instanceCount() const { return instanceCount_; }
+    int voxelModelCount() const { return static_cast<int>(modelInfos_.size()); }
+    ivec3 voxelModelSize(u32 model) const { return ivec3(modelInfos_.at(model).info); }
     // The world's GPU buffers were recreated (asset reload): rebind them. The GPU must be idle.
     void rebindWorld() { writeDescriptors(); }
     VkExtent2D renderExtent() const { return target_.extent; }
@@ -169,6 +189,7 @@ private:
         Buffer uniforms;
         Buffer atmosphere;
         Buffer lights; // MAX_LIGHTS GpuLight
+        Buffer instances; // MAX_INSTANCES VoxelInstanceGpu
         VkDescriptorSet set = VK_NULL_HANDLE;
         VkQueryPool timestamps = VK_NULL_HANDLE;
         bool timestampsValid = false;
@@ -238,6 +259,23 @@ private:
     float timestampPeriod_ = 1.0f;
     int lightCount_ = 0;
     void selectLights(FrameUniforms& u, Frame& f);
+    void prepareInstances(FrameUniforms& u, Frame& f);
+    void uploadVoxelModels();
+    std::vector<VoxelInstance> instances_;
+    std::vector<VoxelModelInfoGpu> modelInfos_;
+    std::vector<ivec3> modelAnchors_;
+    std::vector<u32> modelWords_;
+    Buffer modelBuffer_;
+    bool modelsDirty_ = true;
+    struct PrevInstance {
+        dvec3 pos;
+        glm::quat rot;
+        float scale;
+        u32 model;
+        u32 frame;
+    };
+    std::unordered_map<u32, PrevInstance> prevInstances_;
+    int instanceCount_ = 0;
 };
 
 } // namespace vox

@@ -1,5 +1,6 @@
 // Console commands and variables of the game.
 #include "Game.hpp"
+#include "InstanceDemo.hpp"
 
 #include "core/Log.hpp"
 #include "core/Profiler.hpp"
@@ -206,6 +207,20 @@ void Game::registerCommands() {
         log::info("Leuchtende Voxel: {} Kaesten in Ebene 0 ({} ), {} direkt abgetastet", gpuWorld_.lights().size(), mats,
                   renderer_.lightCount());
     });
+
+    // Dynamic voxel instances (D-R3): test animals for the renderer.
+    auto demo = std::make_shared<std::unique_ptr<InstanceDemo>>();
+    c.addCommand("instances", "instances [demo n | off]", "Dynamische Voxel-Instanzen: Test-Tiere vor der Kamera",
+                 [this, demo](const Args& a) {
+                     if (a.size() > 1 && a[1] == "demo") {
+                         if (!*demo) *demo = std::make_unique<InstanceDemo>(renderer_, *materials_, *world_, voxelSize_);
+                         const auto& tr = registry_.get<Transform>(player_);
+                         (*demo)->start(tr.position, tr.yaw, a.size() > 2 ? std::stoi(a[2]) : 6);
+                     } else if (a.size() > 1 && a[1] == "off") {
+                         if (*demo) (*demo)->stop();
+                     }
+                     log::info("Instanzen: {} gezeichnet, {} Modelle", renderer_.instanceCount(), renderer_.voxelModelCount());
+                 });
 
     // --- Variables ---
     c.bindFloat("time.hour", "Uhrzeit", hour_, 0.0f, 24.0f);

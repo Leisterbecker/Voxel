@@ -76,6 +76,6 @@ void main() {
             col = col * v.a + v.rgb;
         }
     }
-    col = aces(col * U.skyHorizon.w * E.exposure);
+    col = aces(max(col, vec3(0.0)) * U.skyHorizon.w * E.exposure); // >= 0: instance shadows subtract sun light
     imageStore(gColor, px, vec4(col, 1.0));
 }

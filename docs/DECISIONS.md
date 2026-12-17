@@ -510,3 +510,31 @@ abwechselnd gemessen, ungünstigster Ort direkt an der Laternenwand): indirekter
 gesamt ≈ +8 % bzw. +4 %; die Auswahl-Schleife selbst ist nicht messbar, es zählen die Schattenstrahlen.
 Umschaltbar: `renderer.lightSampling` (aus = bisheriger Pfad), `stats` nennt Kästen und abgetastete Lichter.
 Regressionsszene `scenes/night.json` (Bookmark `laterne`).
+
+## D-R3 – Dynamische Voxel-Instanzen (Tiere, NPCs)
+Tiere und Figuren bewegen sich frei und drehen sich beliebig; sie in die Chunk-Daten zu stempeln hieße, jedes Bild
+Chunks neu zu bauen und hochzuladen. Stattdessen zeichnet der Renderer kleine, beim Start gebackene Voxelmodelle als
+Instanzen über der Welt:
+* **Schnittstelle** (`engine/render/VoxelInstances.hpp`): `Renderer::registerVoxelModel(VoxelModel)` → Modell-ID
+  (bis 256 Modelle, je Achse ≤ 64 Voxel, Drehpunkt = `anchor()`), je Bild `setInstances({model, pos, rot, scale,
+  id})` oder ein `instanceProvider`. Jedes starre Teil (Rumpf, Kopf, Bein) ist ein eigenes Modell; die Hierarchie
+  rechnet der Aufrufer. `id` ist über Bilder stabil. Höchstens 256 Teile je Bild (die nächsten).
+* **GPU**: Modellpuffer (Binding 23: Kopfdaten + u16-Voxel, 2 je Wort), Instanzpuffer je Bild (Binding 24: affine
+  Abbildungen Welt↔Modell relativ zum Render-Origin, Vorbild-Abbildung derselben `id`, Hüllquader). Die CPU sortiert
+  die Instanzen räumlich (Morton-Code, 2-m-Zellen) und fasst je 8 zu einer Gruppe mit gemeinsamem Hüllquader zusammen;
+  Strahlen prüfen erst die Gruppen, dann die Quader, dann eine DDA im Modellraster (Parameter t ist in beiden Räumen
+  gleich, Treffer vergleichen sich direkt mit der Welt). Ohne Gruppen kostete die Schleife +45 % Raymarching
+  (36 Teile, lavapipe), mit Gruppen ≈ +7 % (gesamt ≈ +4 %).
+* **Licht ohne History**: Instanzen werden je Bild deterministisch beleuchtet – Sonne/Mond mit hartem Schatten (Welt
+  und Instanzen), Himmel und Bodenabstrahlung mit zwei kurzen Verdeckungsstrahlen (6 m), Lampen aus der Lichtliste
+  (D-R2, ohne Schatten), Handlaterne, Emission. Kein Rauschen, keine Schlieren bei Bewegung. `gPos.w = GPOS_INSTANCE`
+  (−3): keine Lichtakkumulation, aber `gPos.xyz` = Lage des Punkts im Vorbild, damit TAA bewegte Teile richtig
+  reprojiziert.
+* **Schatten auf die Welt je Bild**: Würde der Instanzschatten in die akkumulierte Sonne eingehen, zöge ein laufendes
+  Tier ~0,5 s Schatten hinter sich her. Stattdessen prüft der Raymarch-Pass für Weltpixel mit Sonnenseite einen
+  Strahl zur Sonnenmitte gegen die Instanzen und zieht bei Treffer das Sonnenlicht dieses Bildes vom Direktanteil ab
+  (`composite` begrenzt auf ≥ 0). Indirektes Licht und Volumetrik sehen die Instanzen nicht.
+* Test: Konsole `instances demo [n]` (n laufende Test-Tiere aus 6 Teilen vor der Kamera), `instances off`,
+  `instances` (Anzahl). Echte Tiere liefert der Bereich creatures.
+Grenzen: keine Instanzen in Spiegelungen/Abprall, keine LOD-Stufen der Modelle (über ~40 m besser nicht zeichnen),
+Schatten der Instanzen hart.
