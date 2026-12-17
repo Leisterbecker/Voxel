@@ -84,6 +84,10 @@ dichten Wald). Mix im Audio-Thread: ~0,3 ms je 1/60 s bei 8–10 Stimmen plus Ha
 * **Sprung**: Abdruck auf dem Untergrund plus Kleidungsrascheln. **Landung**: Fallgeschwindigkeit des letzten
   Frames; ab 3 m/s ein Landegeräusch des Untergrunds, ab ≈ 5 m/s zusätzlich ein Körper-Aufprall.
 * **Wasser**: Eintauchen mit Tempo spritzt, Bewegung im Wasser erzeugt Schwimmzüge (Takt nach Tempo).
+* **Nasser und verschneiter Boden** (D-W5): Liegt der Boden frei unter dem Himmel (Strahl nach oben findet weder
+  Dach noch Krone – dieselbe Regel wie die Niederschlagskarte des Bildes), kommt bei `wetness` ≥ 0,15 eine nasse
+  Schicht (`step.wet`, Pegel nach Nässe) dazu, bei `snowCover` ≥ 0,35 knirscht der Schritt im Schnee. Unter Bäumen
+  und Dächern bleibt es trocken. F1 zeigt den Untergrund mit „(nass)“.
 * **Abbauen und Bauen**: `dig`/`place` der Kategorie des abgebauten bzw. gesetzten Materials, am Pinsel.
 
 ### Unbelebte Umwelt (Verursacher existieren)
@@ -107,7 +111,10 @@ Der Wetterzustand (`AtmosphereState`) kommt über `game/WeatherEnvironment` (D-W
 `EnvironmentState` ins Audiosystem: Wind (Stärke, Richtung, Böigkeit), Regen/Schnee, Gewitter, Nebel, Nässe,
 Schneedecke. Jeder neue Blitz des Himmels (`Sky::lightning()`, steigende Flanke) zählt `lightningCount` hoch.
 
-* **Wind** (`WindSounds`): Böen als glattes Rauschen über zwei Zeitskalen × `gustiness`.
+* **Wind** (`WindSounds`): Wind am Ort aus dem **Windfeld** der Wetter-Sitzung (D-W7, `EnvironmentState::localWind`):
+  dieselben wandernden Böen wie bei Gras, Laub und Partikeln im Bild. Das Rauschen folgt der Bö am Hörer, jede
+  Laubquelle der Bö an ihrem Ort, eine Bö läuft also hörbar durch den Wald. Ohne Windfeld: eigene Böen als glattes
+  Rauschen × `gustiness`.
   * *Rauschen* (nicht positioniert) nach **Ausgesetztheit** des Hörers: Himmelsöffnung und Einschluss aus der
     Raumsonde, auf Höhen etwas mehr. In Höhlen und unter Wasser verschwindet es, im Wald wird es leiser.
   * Ab 9 m/s kommt *Heulen* dazu.
@@ -120,9 +127,9 @@ Schneedecke. Jeder neue Blitz des Himmels (`Sky::lightning()`, steigende Flanke)
   sonst Boden. Je Oberflächenart läuft ein Loop am Schwerpunkt der Treffer, Pegel nach Anteil × Regenstärke. Ein
   Dach über dem Hörer ist eine nahe, unverdeckte Quelle (Trommeln), Regen über einer Höhle liegt hinter Fels
   (verdeckt, außer Reichweite). Dazu fernes Rauschen nach Himmelsöffnung. Schnee fällt lautlos.
-* **Donner** (`ThunderSounds`): je Blitz um Entfernung / 343 m/s verzögert. Unter 1,5 km mit Krachen, sonst
-  Grollen. Unter Dach gedämpft, tief in Höhlen fast weg. Der Himmel legt Blitze noch nicht an einen Ort; bis dahin
-  ist die Entfernung ein deterministischer Zufallswert (0,3–8 km, nahe seltener).
+* **Donner** (`ThunderSounds`): je Blitz um Entfernung / 343 m/s verzögert, aus der **Richtung** des Einschlags
+  (D-W6: Blitze haben einen Ort). Die Quelle liegt 80 m in dieser Richtung; Gelände dazwischen dämpft und filtert. Unter 1,5 km mit Krachen, sonst
+  Grollen. Unter Dach gedämpft, tief in Höhlen fast weg.
 * **Wellen** (Teil von `WaterFlowSounds`): Der Wasser-Scan findet auch stehendes Wasser (Seen, Teiche, Meer) und
   dessen **Uferzellen**. Für jede Uferzelle wird gegen den Wind über das Wasser gelaufen (**Anlauflänge**):
   Wellen kommen nur an Ufern an, über die der Wind vorher über offenes Wasser streicht. Energie aus
@@ -160,10 +167,8 @@ allen Quellen. Wann und wie oft ein Tier ruft, entscheidet allein sein Verhalten
 
 | Geräusch | Verursacher (fehlt) | Bedingungen / Wechselwirkung | Andockpunkt |
 |---|---|---|---|
-| Blitzort | Himmel/Wetter legt Blitze an einen Ort | Donner-Richtung und echte Entfernung statt Zufallswert | `EnvironmentState::lightningDistance` (+ Richtung) |
 | Schnee, Hagel | Niederschlag als Schnee/Hagel | Schnee fällt still (gedämpfte Welt: stärkere Absorption), Hagel prasselt je Material | `RainSounds` erweitern |
 | Tropfen von Blättern nach dem Regen | Nässe (`wetness`) | nach dem Regen noch Tropfen unter Bäumen | Provider |
-| Schritte auf nassem Boden, im Schnee | nasse/verschneite Oberflächen dargestellt (D-W1: noch nicht) | `wetness`/`snowCover` verändern den Schrittklang | `PlayerAudio` |
 | Wind in Höhleneingängen | Höhleneingänge (Welt, `worldgen`) | Pfeifen/Rauschen an engen Öffnungen zum Himmel | `WindSounds` |
 | Wasserfall (fallender Vorhang) | Wasserfälle als Geometrie (D27: bisher nur Stufen) | eigenes lautes Rauschen aus Fallhöhe und Abflussmenge | `WaterFlowSounds` erweitern |
 | Fließgeräusch aus echter Strömung | Fluidsimulation (Roadmap Physik) | Strömungsgeschwindigkeit statt Gefälle des Wasserspiegels | `WaterFlowSounds` |

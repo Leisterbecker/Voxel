@@ -90,8 +90,18 @@ void WindSounds::update(const CauseContext& ctx, AudioSystem& audio) {
     }
 
     // Gusts: smooth noise on two time scales, scaled by the gustiness of the weather.
-    gust_ = std::max(0.3f, 1.0f + env.gustiness * (0.7f * valueNoise(ctx.time, 2.7, 0x6057) + 0.3f * valueNoise(ctx.time, 0.8, 0x6058)));
-    const float wind = env.windSpeed * gust_;
+    // Wind at a place: the weather's wind field (gusts travelling across the land, D-W7) when available, otherwise
+    // the mean wind with gusts of our own (smooth noise on two time scales).
+    const float ownGust = std::max(0.3f, 1.0f + env.gustiness * (0.7f * valueNoise(ctx.time, 2.7, 0x6057) + 0.3f * valueNoise(ctx.time, 0.8, 0x6058)));
+    auto windAt = [&](dvec3 pos) {
+        if (env.hasLocalWind && ctx.environmentAt) {
+            const EnvironmentState e = ctx.environmentAt->environmentAt(pos, ctx.time);
+            if (e.hasLocalWind) return glm::length(e.localWind);
+        }
+        return env.windSpeed * ownGust;
+    };
+    const float wind = env.hasLocalWind ? glm::length(env.localWind) : env.windSpeed * ownGust;
+    gust_ = env.windSpeed > 0.1f ? wind / env.windSpeed : 1.0f;
     // Exposure of the listener: open sky and few obstacles around; hills and mountains are windier.
     const float altitude = static_cast<float>(ctx.listener.y) * vs - ctx.generator->seaLevelVoxels() * vs;
     const float boost = 1.0f + 0.4f * ramp(altitude, 0.0f, altitudeBoost_);
@@ -128,10 +138,11 @@ void WindSounds::update(const CauseContext& ctx, AudioSystem& audio) {
         sum[k] += h.position;
         count[k]++;
     }
-    const float leafLevel = std::pow(ramp(wind, 0.5f, 12.0f), 0.7f);
     for (int k = 0; k < 6; ++k) {
-        const float target = count[k] > 0 ? leafLevel * std::min(1.0f, count[k] / 6.0f) : 0.0f;
         const dvec3 pos = count[k] > 0 ? sum[k] / static_cast<double>(count[k]) : ctx.listener;
+        // Each group of trees rustles with the wind where it stands: a gust sweeps through the forest audibly.
+        const float leafLevel = count[k] > 0 ? std::pow(ramp(windAt(pos), 0.5f, 12.0f), 0.7f) : 0.0f;
+        const float target = count[k] > 0 ? leafLevel * std::min(1.0f, count[k] / 6.0f) : 0.0f;
         foliage_[k].update(audio, target, pos, dt, 0.6f);
     }
     grass_.update(audio, std::pow(ramp(wind, minSpeed_, 11.0f), 0.8f) * std::min(grassiness_ * 1.5f, 1.0f) * std::min(exposure_, 1.0f),
@@ -250,7 +261,7 @@ void ThunderSounds::update(const CauseContext& ctx, AudioSystem& audio) {
     }
     while (seen_ < env.lightningCount) {
         seen_++;
-        pending_.push_back({ctx.time + env.lightningDistance / 343.0, env.lightningDistance}); // speed of sound
+        pending_.push_back({ctx.time + env.lightningDistance / 343.0, env.lightningDistance, env.lightningDirection}); // speed of sound
     }
     const AcousticState& ac = *ctx.acoustics;
     for (auto it = pending_.begin(); it != pending_.end();) {
@@ -261,7 +272,10 @@ void ThunderSounds::update(const CauseContext& ctx, AudioSystem& audio) {
         // Louder when near; indoors it is muffled, deep in caves almost gone.
         const float gain = std::clamp(1500.0f / (it->distance + 500.0f), 0.2f, 1.5f);
         const float shelter = 0.05f + 0.95f * std::clamp(ac.skyOpen + (1.0f - ac.enclosure) * 0.5f, 0.0f, 1.0f);
-        audio.playOneShot(it->distance < nearDistance_ ? near_ : far_, ctx.listener, gain * shelter);
+        // From the strike's direction (D-W6): a source 80 m away that way, so panning and the terrain in between
+        // (occlusion) apply; the loudness comes from the real distance above.
+        const dvec3 from = ctx.listener + dvec3(it->direction) * (80.0 / ctx.voxelSize) + dvec3(0, 20.0 / ctx.voxelSize, 0);
+        audio.playOneShot(it->distance < nearDistance_ ? near_ : far_, from, gain * shelter);
         played_++;
         it = pending_.erase(it);
     }

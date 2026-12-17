@@ -35,6 +35,10 @@ PlayerAudio::PlayerAudio(AudioSystem& audio, const MaterialRegistry& materials, 
     landBody_ = bank.id(p.value("landBody", "player.land_body"));
     splash_ = bank.id(p.value("splash", "water.splash"));
     swim_ = bank.id(p.value("swim", "water.swim"));
+    wetStep_ = bank.find(p.value("wetStep", "step.wet"));
+    snowCat_ = bank.categoryIndex(p.value("snowCategory", "snow"));
+    snowMin_ = p.value("snowCoverMin", snowMin_);
+    wetMin_ = p.value("wetnessMin", wetMin_);
 }
 
 // Acoustic category of the ground under the feet: the most common solid material below the foot box, overridden
@@ -100,13 +104,35 @@ void PlayerAudio::update(const Transform& tr, const CharacterBody& body, const P
     EventId rustle = NO_EVENT;
     bool wading = false;
     const int cat = walking ? surfaceCategory(tr, body, world, rustle, wading) : -1;
-    surface_ = cat >= 0 ? bank.category(cat).name : std::string("-");
     const float speedGain = std::clamp(speed / g.refSpeed, 0.6f, 1.15f);
 
+    // Weather on the ground (D-W5): open to the sky (a ray up finds no roof or crown, like the precipitation map)
+    // means wet in the rain or snow-covered. Resolved once per frame, only when a step or landing sounds.
+    int groundCat = -2;
+    bool wet = false;
+    auto ground = [&]() {
+        if (groundCat != -2) return groundCat;
+        groundCat = cat;
+        const EnvironmentState& env = audio_.environment();
+        if (cat >= 0 && !wading && bank.category(cat).name != "water" && (env.snowCover >= snowMin_ || env.wetness >= wetMin_)) {
+            const Acoustics::Hit roof = audio_.acoustics().cast(world, feet + dvec3(0, 0.5 / voxelSize_, 0), dvec3(0, 1, 0), 60.0 / voxelSize_);
+            if (!roof.hit) {
+                if (env.snowCover >= snowMin_ && snowCat_ >= 0) groundCat = snowCat_;
+                else if (env.wetness >= wetMin_) wet = true;
+            }
+        }
+        surface_ = groundCat >= 0 ? bank.category(groundCat).name + (wet ? " (nass)" : "") : std::string("-");
+        return groundCat;
+    };
+    if (walking) ground(); // keeps the surface shown in the debug UI current (one short ray up)
+    else surface_ = "-";
     auto stepSound = [&](float gain, float pitch) {
-        if (cat < 0) return;
-        const AcousticCategory& c = bank.category(cat);
+        const int gc = ground();
+        if (gc < 0) return;
+        const AcousticCategory& c = bank.category(gc);
         if (c.step != NO_EVENT) audio_.playOneShot(c.step, feet, gain, pitch, AudioSystem::SELF);
+        if (wet && wetStep_ != NO_EVENT)
+            audio_.playOneShot(wetStep_, feet, gain * std::min(1.0f, audio_.environment().wetness * 1.2f), pitch, AudioSystem::SELF);
         if (rustle != NO_EVENT) audio_.playOneShot(rustle, feet + dvec3(0, 0.4 / voxelSize_, 0), gain * rustleGain_, pitch, AudioSystem::SELF);
     };
 
@@ -132,7 +158,7 @@ void PlayerAudio::update(const Transform& tr, const CharacterBody& body, const P
         const float impact = static_cast<float>(-prevVelY_) * voxelSize_;
         if (!prevOnGround_ && body.onGround && !body.inLiquid && impact > landMin_ && cat >= 0) {
             const float t = std::clamp((impact - landMin_) / std::max(landHeavy_ - landMin_, 0.1f), 0.0f, 1.0f);
-            const AcousticCategory& c = bank.category(cat);
+            const AcousticCategory& c = bank.category(ground());
             const EventId land = c.land != NO_EVENT ? c.land : c.step;
             if (land != NO_EVENT) audio_.playOneShot(land, feet, 0.6f + 0.6f * t, 1.0f - 0.1f * t, AudioSystem::SELF);
             if (t > 0.35f) audio_.playOneShot(landBody_, feet, t, 1.0f, AudioSystem::SELF);

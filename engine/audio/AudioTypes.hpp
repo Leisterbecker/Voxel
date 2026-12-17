@@ -23,6 +23,10 @@ struct EnvironmentState {
     float hour = 12.0f;          // time of day 0..24 (exists: Game)
     float windSpeed = 0.0f;      // m/s at 10 m height (no weather system yet)
     vec3 windDirection{1, 0, 0}; // direction the wind blows to (normalized, horizontal)
+    // Local wind at the queried position (wind field with travelling gusts, D-W7), m/s, horizontal. Only valid with
+    // `hasLocalWind`; otherwise consumers derive gusts themselves from windSpeed and gustiness.
+    vec3 localWind{0.0f};
+    bool hasLocalWind = false;
     float gustiness = 0.0f;      // 0..1
     float precipitation = 0.0f;  // 0..1 (rain or snow)
     bool snow = false;           // precipitation falls as snow

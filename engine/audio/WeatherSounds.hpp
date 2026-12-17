@@ -93,6 +93,7 @@ private:
     struct Pending {
         double time;
         float distance;
+        vec3 direction; // horizontal, listener -> strike
     };
     EventId near_, far_;
     float nearDistance_ = 1500.0f;

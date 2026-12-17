@@ -12,7 +12,12 @@
     "jump": "player.jump",
     "landBody": "player.land_body",
     "splash": "water.splash",
-    "swim": "water.swim"
+    "swim": "water.swim",
+    "//weather": "Ground open to the sky (ray up): wetness >= wetnessMin adds wetStep to each step, snowCover >= snowCoverMin steps on snowCategory (D-W5).",
+    "wetStep": "step.wet",
+    "snowCategory": "snow",
+    "wetnessMin": 0.15,
+    "snowCoverMin": 0.35
   },
   "water": {
     "//": "Flowing water from river channels. radius/cellSize/binSize in m; deepWater m: deeper channels use the river sound.",
@@ -69,6 +74,7 @@
     "lava": {"absorption": 0.1, "transmission": 80, "step": "step.stone", "land": "land.stone", "dig": "dig.stone", "place": "place.stone"}
   },
   "events": {
+    "step.wet": {"clips": ["synth:wet_step_00", "synth:wet_step_01", "synth:wet_step_02", "synth:wet_step_03"], "gain": 0.45, "gainJitter": 0.2, "pitch": [0.92, 1.08], "spatial": false, "reverb": 0.6, "priority": 6},
     "creature.deer.bark": {"clips": ["synth:deer_bark_00", "synth:deer_bark_01", "synth:deer_bark_02"], "bus": "ambience", "gain": 0.8, "gainJitter": 0.1, "pitch": [0.95, 1.05], "minDistance": 4, "maxDistance": 150, "rolloff": 0.6, "reverb": 0.8, "priority": 6},
     "creature.deer.step": {"clips": ["synth:hoof_step_00", "synth:hoof_step_01", "synth:hoof_step_02", "synth:hoof_step_03"], "bus": "sfx", "gain": 0.35, "gainJitter": 0.2, "pitch": [0.9, 1.1], "minDistance": 1.5, "maxDistance": 25, "reverb": 0.5, "priority": 3},
     "creature.robin.song": {"clips": ["synth:robin_song_00", "synth:robin_song_01", "synth:robin_song_02", "synth:robin_song_03"], "bus": "ambience", "gain": 0.45, "gainJitter": 0.15, "pitch": [0.97, 1.03], "minDistance": 3, "maxDistance": 80, "rolloff": 0.7, "reverb": 0.6, "priority": 5},
@@ -90,8 +96,8 @@
     "rain.wood": {"clips": "synth:rain_wood", "bus": "ambience", "gain": 0.55, "minDistance": 5, "maxDistance": 40, "rolloff": 0.7, "reverb": 0.6, "priority": 4},
     "rain.water": {"clips": "synth:rain_water", "bus": "ambience", "gain": 0.45, "minDistance": 6, "maxDistance": 45, "rolloff": 0.7, "reverb": 0.3, "priority": 4},
     "rain.distant": {"clips": "synth:rain_distant", "bus": "ambience", "gain": 0.3, "spatial": false, "reverb": 0.0, "priority": 3},
-    "thunder.near": {"clips": ["synth:thunder_near_00", "synth:thunder_near_01"], "bus": "ambience", "gain": 0.9, "spatial": false, "reverb": 0.6, "priority": 9},
-    "thunder.far": {"clips": ["synth:thunder_far_00", "synth:thunder_far_01"], "bus": "ambience", "gain": 0.7, "spatial": false, "reverb": 0.4, "priority": 8},
+    "thunder.near": {"clips": ["synth:thunder_near_00", "synth:thunder_near_01"], "bus": "ambience", "gain": 0.9, "reverb": 0.6, "priority": 9, "minDistance": 200, "maxDistance": 2000, "rolloff": 1.0},
+    "thunder.far": {"clips": ["synth:thunder_far_00", "synth:thunder_far_01"], "bus": "ambience", "gain": 0.7, "reverb": 0.4, "priority": 8, "minDistance": 200, "maxDistance": 2000, "rolloff": 1.0},
     "water.lap": {"clips": "synth:shore_lap", "bus": "ambience", "gain": 0.5, "minDistance": 3, "maxDistance": 35, "rolloff": 1.0, "reverb": 0.4, "priority": 4},
     "water.surf": {"clips": "synth:shore_surf", "bus": "ambience", "gain": 0.8, "minDistance": 8, "maxDistance": 120, "rolloff": 0.6, "reverb": 0.3, "priority": 5},
     "step.grass": {"clips": "synth/step_grass_*.wav", "gain": 0.45, "gainJitter": 0.15, "pitch": [0.93, 1.07], "spatial": false, "reverb": 0.8, "priority": 6},

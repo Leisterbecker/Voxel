@@ -44,7 +44,8 @@ struct CauseContext {
     const MaterialRegistry* materials = nullptr;
     const WorldGenerator* generator = nullptr;
     JobSystem* jobs = nullptr; // for analysis that only needs the (thread-safe) generator
-    const EnvironmentState* environment = nullptr;
+    const EnvironmentState* environment = nullptr;          // at the listener
+    const EnvironmentProvider* environmentAt = nullptr;     // query at other places (local wind), may be null
     const AcousticState* acoustics = nullptr;
     Acoustics* rays = nullptr; // voxel ray queries (main thread)
     dvec3 listener{0};         // level-0 voxels (eye)

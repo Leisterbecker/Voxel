@@ -157,7 +157,8 @@
 - [ ] Echte Aufnahmen (CC0) statt Platzhalter
 - [x] Wind (Ausgesetztheit, Böen, Laub/Nadeln/Gras), Regen je Oberfläche, Wellen mit Anlauflänge, Donner nach Blitzen,
       Wetterdämpfung (D-S5)
-- [ ] Blitzort (Richtung/Entfernung), Schnee/Hagel, Tropfen nach dem Regen, Schritte auf nassem/verschneitem Boden
+- [x] Windfeld (wandernde Böen), Schritte auf nassem/verschneitem Boden, Donner aus der Richtung des Blitzes (D-S6)
+- [ ] Schnee/Hagel als Klang, Tropfen nach dem Regen
 - [x] Tierklänge (Reh, Rotkehlchen, Frosch, Eichhörnchen) als Platzhalter für die Tier-Entitäten (PR #19)
 - [ ] Weitere Arten (Eule, Grillen) mit der Fauna; echte Aufnahmen
 - [ ] Beugung über Wegsuche (Portale/Öffnungen) statt fester Obergrenze der Verdeckung
