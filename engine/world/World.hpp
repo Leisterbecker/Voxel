@@ -105,6 +105,21 @@ public:
     // drawn at this level yet (not generated or no GPU memory). `nearFraction` counts only the inner part.
     size_t notShownInRegion(int level, dvec3 camera, double radiusXZ, double radiusY, double nearFraction = 1.0) const;
 
+    // Debug view of one level-0 voxel in LOD level `level` (inspector): the chunk containing it and its state.
+    struct ChunkDebug {
+        i64vec3 chunk{0};        // chunk coords in this level's chunk units
+        ivec3 brick{0};          // brick inside the chunk (0..3)
+        bool inBox = false;      // inside the level's committed box
+        bool loaded = false;     // generated and in memory
+        bool uniform = false;    // whole chunk is one material (no voxel data)
+        MaterialId uniformMaterial = AIR;
+        int denseBricks = 0;     // bricks with voxel data
+        bool brickDense = false; // the brick of this voxel has voxel data
+        u32 slot = 0;            // grid slot value as uploaded (0 empty, SLOT_UNIFORM|mat, SLOT_MISSING, record + 1)
+        bool modified = false;   // level 0: edited by the player
+    };
+    ChunkDebug chunkDebug(int level, i64vec3 voxel) const;
+
     // CPU memory of the loaded chunks (iterates all chunks: call a few times per second at most).
     struct MemoryStats {
         size_t entries[MAX_LEVELS] = {};     // loaded or pending chunk slots

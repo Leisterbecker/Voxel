@@ -264,6 +264,29 @@ void Game::registerCommands() {
               debugView_, 0, 7);
     c.bindBool("ui.show", "Oberflaeche (F1)", showUi_);
     c.bindBool("ui.profiler", "Profiler-Fenster (F5)", profiler_.open);
+    c.bindBool("ui.inspector", "Inspektor (F6)", inspector_.open);
+    c.bindBool("inspector.pin", "Inspektor: Ziel festhalten", inspector_.pinned);
+    c.bindFloat("inspector.range", "Inspektor: Reichweite (m)", inspector_.maxDistance, 5.0f, 400.0f);
+    c.bindBool("inspector.neighbors", "Inspektor: Nachbar-Chunks einblenden", inspector_.showNeighbors);
+    c.addCommand("inspect", "inspect [x y z]",
+                 "Voxel unter dem Fadenkreuz (oder an x y z in m, ~ = relativ) beschreiben: Material, Biom, Wasser, Chunk, LOD",
+                 [this](const Args& a) {
+                     const InspectorContext ctx = inspectorContext();
+                     std::vector<std::string> lines;
+                     if (a.size() == 4) {
+                         const dvec3 m = ctx.eye * static_cast<double>(voxelSize_);
+                         auto coord = [](const std::string& s, double cur) {
+                             return !s.empty() && s[0] == '~' ? cur + (s.size() > 1 ? std::stod(s.substr(1)) : 0.0) : std::stod(s);
+                         };
+                         const dvec3 p(coord(a[1], m.x), coord(a[2], m.y), coord(a[3], m.z));
+                         // Bias of 1/1000 voxel: 620.7 m / 0.1f m (float, slightly above 0.1) must give voxel 6207.
+                         lines = inspector_.reportAt(ctx, floorToVoxel(p / static_cast<double>(voxelSize_) + 1e-3));
+                     } else {
+                         if (!inspector_.pinned) inspector_.update(ctx);
+                         lines = inspector_.report(ctx);
+                     }
+                     for (const auto& l : lines) log::info("{}", l);
+                 });
     c.addCommand(
         "profile", "profile [frames] | trace <sekunden> [datei.json] | pause | resume",
         "Profil der letzten Frames als Text; trace = Chrome/Perfetto-Trace aller Threads (wartet bis fertig)",
