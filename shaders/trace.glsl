@@ -323,7 +323,10 @@ vec3 bounceRadiance(vec3 ro, vec3 dir, int level) {
     vec3 p = ro + dir * g.t;
     vec3 n = vec3(g.normal);
     ivec3 absVoxel = g.voxel + U.origin.xyz / (1 << g.level);
-    vec3 albedo = materialAlbedo(g.mat, absVoxel, (p + vec3(U.origin.xyz)) * U.camPos.w);
+    vec3 worldM = (p + vec3(U.origin.xyz)) * U.camPos.w;
+    vec3 albedo = materialAlbedo(g.mat, absVoxel, worldM);
+    uint flags = materialFlags(g.mat);
+    albedo = weatherAlbedo(albedo, surfaceWeather(worldM, n, flags, U.camPos.w * s), flags);
     float ndl = max(dot(n, U.sunDir.xyz), 0.0);
     vec3 sun = vec3(0.0);
     if (ndl > 0.0) sun = U.sunColor.rgb * U.sunDir.w * ndl * sunShadow(p + n * (0.02 * s), g.level, sample2(3u));

@@ -33,6 +33,18 @@ struct AtmosphereUniforms {
     vec4 starAxis;        // xyz: celestial pole, w: rotation angle (rad)
     vec4 volume;          // x: march steps (0 = off), y: range (m), z: unused, w: time (s)
     vec4 fogBase;         // xy: wind drift of the fog noise (m), z: sun shadow map texel size (m), w: unused
+    // Precipitation (shaders/weather.glsl). Particles live in cells that move with the fall velocity; the offsets
+    // are integrated on the CPU (cells, wrapped), so changes of wind or intensity never make the field jump.
+    vec4 rainCell;        // xyz: cell size (m), w: probability of a drop per cell (already times the intensity)
+    vec4 rainOffset;      // xyz: offset of the particle field (cells), w: range (m)
+    vec4 rainShape;       // xyz: fall velocity (m/s), w: streak length (m)
+    vec4 snowCell;        // xyz: cell size (m), w: probability of a flake per cell (times the intensity)
+    vec4 snowOffset;      // xyz: offset of the particle field (cells), w: range (m)
+    vec4 precipLook;      // x: snow flake radius (m), y: flake wobble (m), z: rain drop radius (m), w: rain opacity
+    vec4 precipMap;       // x: texel size of the precipitation map (m), y: tolerance for solid occluders (m),
+                          // z: tolerance for plants (m; lower plants count as ground cover), w: map on (0/1)
+    vec4 surfaceWet;      // x: darkening of wet surfaces, y: puddles, z: reflection strength, w: puddle noise scale (1/m)
+    vec4 snowSurface;     // rgb: snow albedo, w: patchiness noise scale (1/m)
 };
 
 struct SkyLight {
@@ -41,6 +53,20 @@ struct SkyLight {
     vec3 lightColor{1.0f};  // its color times intensity at the camera (after the atmosphere, before clouds)
     float day = 1.0f;       // 0 night .. 1 day (lantern, exposure limits)
     bool moonIsLight = false;
+};
+
+// Look of precipitation and weathered surfaces (assets/atmosphere.json, "precipitation").
+struct PrecipitationLook {
+    vec3 rainCell{0.45f, 1.4f, 0.45f};
+    float rainDensity = 0.85f, rainSpeed = 7.5f, rainWind = 0.7f, rainLength = 0.3f, rainRadius = 0.0025f;
+    float rainRange = 16.0f, rainOpacity = 0.45f;
+    vec3 snowCell{0.5f, 0.5f, 0.5f};
+    float snowDensity = 0.85f, snowSpeed = 1.1f, snowWind = 0.9f, snowRadius = 0.012f, snowWobble = 0.12f;
+    float snowRange = 14.0f;
+    float mapTexel = 0.3f, solidTolerance = 0.15f, plantTolerance = 1.4f;
+    float wetDarkening = 0.45f, puddles = 0.7f, wetReflection = 1.0f, puddleScale = 0.35f;
+    vec3 snowAlbedo{0.86f, 0.89f, 0.93f};
+    float snowPatchScale = 0.6f;
 };
 
 struct VolumetricSettings {
@@ -59,6 +85,7 @@ public:
 
     float moonPhase = 0.42f; // 0 new moon, 0.5 full moon (editable in the debug UI)
     float lightning() const { return flash_; }
+    const PrecipitationLook& precipitation() const { return precip_; }
 
 private:
     // Transmittance from altitude `h` (m) along direction with cosine `mu` to the zenith, through the whole
@@ -81,6 +108,10 @@ private:
     float starBrightness_ = 1.0f;
     vec3 airglow_{0.0016f, 0.0022f, 0.0045f};
     float poleElevation_ = 0.87f;
+
+    PrecipitationLook precip_;
+    vec3 rainOffset_{0.0f}, snowOffset_{0.0f}; // particle field offsets (cells)
+    vec3 rainVelocity_{0.0f, -7.5f, 0.0f};
 
     vec2 cloudDrift_{0.0f};
     vec2 fogDrift_{0.0f};
