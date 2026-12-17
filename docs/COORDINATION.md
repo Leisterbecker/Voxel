@@ -104,7 +104,7 @@ diese Runde), danach Branches umbenennen und Sitzungen „Voxel: <branch>“ nen
 | Schritt | Branch | Status |
 |---|---|---|
 | 1 | Rendering `claude/dreamy-meitner-4mepd0` | **gemergt** (nach OK des Nutzers) |
-| 2 | Wetter `claude/weather-atmosphere` | **bereit** – rebased auf `61c84a9`, baut, getestet; wartet auf OK des Nutzers zum Merge |
+| 2 | Wetter `claude/weather-atmosphere` | **gemergt** (nach OK des Nutzers, `3181eb7`) |
 | 3 | Welt `claude/worldgen` | nichts zu mergen (alles bereits integriert bis `5b34f83`) |
 | 4 | Tools `claude/happy-franklin-w5xoia` | wartet auf „bereit“ |
 | 5 | Sound `claude/sound` | bereit (2 Commits auf `66fb791`, `--audio-test`); berührt auch `WorldGenerator` (`climateAt`, `undergroundBiomeAt`) – Welt nutzt das für den Inspektor |
@@ -113,7 +113,6 @@ diese Runde), danach Branches umbenennen und Sitzungen „Voxel: <branch>“ nen
 
 | Branch | Inhalt | Getestet | Gemeinsame Dateien | Status |
 |---|---|---|---|---|
-| `claude/weather-atmosphere` | D-W1–D-W3: `AtmosphereState` + `weather.json` (Voreinstellungen, Tagesablauf, F1-Regler, `--weather`), physikalischer Himmel (LUTs, Sonne/Mond/Sterne, Wolken mit Schatten), volumetrisches Licht mit raygetracter Sonnen-Schattenkarte (`--volumetric`) | rebased auf `61c84a9`, baut ohne Warnungen; lavapipe-Bilder Mittag/Abend/Sonnenuntergang/Nacht/Wald/Morgendunst/Nebel/Regen/Schnee, Gehserie ohne Artefakte, Vulkan-Validierung ohne Meldungen; CI auf dem Stand vor dem Rebase grün (Linux, Windows Ninja) | `Game.*`, `Renderer.*` (+4 Bindings 15–19, 2 Pässe), `common.glsl` (alter Himmel/Nebel → `atmosphere.glsl`), `composite.comp`, `raymarch.comp` (3 Zeilen), `trace.glsl` (Wolkenschatten in `sunShadow`), `FrameUniforms` (Layout unverändert), `settings.json` (`renderer.volumetric`), Docs | wartet auf OK des Nutzers |
 
 ### Bekannte Konflikte für die nächsten Merges
 - **Entscheidungsnummern:** `claude/happy-franklin-w5xoia` nutzt D12–D16 (Karte, Hot-Reload, Szenen,
@@ -128,5 +127,6 @@ diese Runde), danach Branches umbenennen und Sitzungen „Voxel: <branch>“ nen
 
 | Datum | Branch | Inhalt |
 |---|---|---|
+| 2026-12-17 | `claude/weather-atmosphere` | Atmosphäre & Wetter D-W1–D-W3: `AtmosphereState`/`weather.json`, physikalischer Himmel, volumetrisches Licht (Merge `3181eb7`) |
 | 2026-12-16 | `claude/dreamy-meitner-4mepd0` → `e94cf9a` | Rendering-Performance D-R1 (Traversierung, indirektes Licht halbe Auflösung, Belegungsmasken, Inhaltsobergrenze, Pool-Spezialisierung, GPU-ms je Pass) |
 | 2026-12-16 | `claude/micro-voxel-engine` | Weltgenerierung bis „Wetlands, shores, water plants“ (`5b34f83`) direkt im Integrationsbranch (vor Einführung dieser Regeln) |
