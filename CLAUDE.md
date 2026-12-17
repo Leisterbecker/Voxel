@@ -75,6 +75,8 @@ assets/          JSON-Daten (siehe README)
   außerhalb hebt ein Uferwall den Boden über den Spiegel. Kachelgrenzen werden in einem 64-m-Band überblendet.
 * **Gras**: Büschel auf 0,5-m-Raster aus einzelnen Halmen mit Lücken, `biomes.json` → `grass.density` (Anteil Zellen),
   `maxHeight` in Metern. Mehrere Zufallswerte aus einem Hash nur per `hashCombine(h, k)`, nie `h >> k` (D23).
+* **Vielfalt** (D-G4): Vegetation in Gruppen (`cluster`/`clump`), Lichtungen, `groundPatches`, Karrenwege mit Pfützen,
+  Kleinrelief (`worldgen.json` → `relief`), Mikrobiome als `patches` eines Bioms (eigene Biome mit `parent`, `rootBiome()`).
 
 ### GPU
 

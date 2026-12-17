@@ -55,8 +55,36 @@ struct SurfaceBiome {
         int layer;
         int structure;
         float density;
+        float clusterScale = 0.0f; // voxels; groups and gaps of this size (0 = evenly scattered)
+        float clump = 0.0f;        // 0..1 strength of the grouping (mean density stays the same)
+        u64 seed = 0;
+        bool clearing = true; // thinned in clearings / thickened at their edges (layer role)
     };
     std::vector<Vegetation> vegetation;
+    // Landscape variety (D-G4). Clearings: forest gaps where large trees are missing, bushes and young trees thicken
+    // at their edges, and the grass under the closed canopy is thinner.
+    float clearingScale = 0.0f, clearingThreshold = 1.0f, clearingEdgeBoost = 0.0f, canopyGrass = 1.0f;
+    // Grass density varies in patches (0 = even carpet).
+    float grassVariation = 0.0f, grassVariationScale = 120.0f;
+    // Flowers grow in clumps of mostly one color (0 = evenly scattered).
+    float flowerClump = 0.0f;
+    // Ground patches: another surface material (moss, bare earth, leaf litter) in blobs, with less grass.
+    struct GroundPatch {
+        MaterialId material = AIR;
+        float scale = 0.0f;     // voxels
+        float threshold = 1.0f; // noise level above which the patch exists (from its share)
+        float grass = 0.0f;     // grass density factor inside
+        u64 seed = 0;
+    };
+    std::vector<GroundPatch> groundPatches;
+    // Micro-biomes: patches of a variant biome inside this one (D-G4). `parent` links a variant to its biome.
+    struct Patch {
+        int biome = -1;
+        float scale = 0.0f, threshold = 1.0f;
+        u64 seed = 0;
+    };
+    std::vector<Patch> patches;
+    int parent = -1;
     // "wetland" / "shore": never chosen by climate; set from hydrology (silted basins, water edges) where the
     // climate biome is listed in `from`.
     std::string special;
@@ -261,6 +289,8 @@ private:
         double cellSize;  // voxels
         double maxRadius; // voxels
         int maxLevel;
+        float clusterScale = 0.0f, clump = 0.0f; // defaults for the layer's vegetation (D-G4)
+        int role = 0;                            // 1 = canopy (thinned in clearings), 2 = understory (edges)
     };
     struct Column {
         float height[CHUNK_SIZE * CHUNK_SIZE];
@@ -270,6 +300,8 @@ private:
         u8 flags[CHUNK_SIZE * CHUNK_SIZE];
         float water[CHUNK_SIZE * CHUNK_SIZE]; // water surface (voxels), at least sea level
         u8 waterKind[CHUNK_SIZE * CHUNK_SIZE];
+        u8 extra[CHUNK_SIZE * CHUNK_SIZE];       // ColumnExtra bits | ground patch index + 1 in the upper nibble
+        u8 grassFactor[CHUNK_SIZE * CHUNK_SIZE]; // grass density factor * 100 (patches, canopy, verges)
         float minHeight, maxHeight, maxWater;
         std::vector<Placement> placements;
         std::vector<const CaveEntrance*> entrances;
@@ -283,9 +315,17 @@ private:
         COL_MUD = 64,     // muddy ground / boar wallow (lowered)
         COL_WET = 128,    // wet mud in the middle of a wallow
     };
+    enum ColumnExtra : u8 {
+        EXT_VERGE = 1,  // path verge: taller grass and more flowers
+        EXT_RUT = 2,    // cart rut of an old path
+        EXT_STONES = 4, // loose stones on a path
+        EXT_STRIP = 8,  // grassy middle strip between two ruts
+    };
     struct Ground {
         u8 flags = 0;
-        float lower = 0.0f; // voxels the ground sinks (wallows)
+        u8 extra = 0;
+        float lower = 0.0f;  // voxels the ground sinks (wallows, worn paths, ruts)
+        float puddle = 0.0f; // voxels of standing water in a rut or worn spot (0 = none)
     };
     // trailDist/oldPathDist: approximate distance (voxels) to the path's center line (|noise| / |gradient|).
     Ground groundAt(const SurfaceBiome& b, float trailDist, float oldPathDist, float mud, float mask, double x, double z,
@@ -336,6 +376,27 @@ private:
     NoiseField nCheese_, nTunnelA_, nTunnelB_, nUgA_, nUgB_;
     NoiseField nTrail_, nOldPath_, nMud_, nGroundMask_;
     float trailWidth_ = 0, oldPathWidth_ = 0, mudDepth_ = 0; // voxels
+    // Paths (D-G4): worn trails, cart ruts with puddles, loose stones, overgrown verges (voxels unless noted).
+    float trailDepth_ = 0, rutDepth_ = 0, puddleDepth_ = 0, vergeWidth_ = 0, puddleShare_ = 0, stoneChance_ = 0;
+    // Micro relief (D-G4): hollows and knolls below the hydrology grid (voxels).
+    float reliefScale_ = 0, hollowDepth_ = 0, knollHeight_ = 0, reliefShare_ = 0;
+    // Sorted samples of valueNoise3, to turn a share of the area into a noise threshold.
+    std::vector<float> noiseQuantiles_;
+    float clusterNorm_ = 1.0f, reliefThreshold_ = 1.0f;
+    MaterialId pebbleMat_ = AIR;
+    // Density factor of a vegetation entry at (x, z): groups and gaps (mean 1).
+    float vegetationFactor(const SurfaceBiome::Vegetation& v, double x, double z) const;
+    float shareThreshold(float share) const;
+    // Value noise in [-1, 1] at horizontal position (voxels) with feature size `scale` (voxels).
+    static float vnoise(double x, double z, float scale, u64 seed);
+    // Hollows and knolls (voxels) added to the terrain before the hydrology sees it.
+    float relief(double x, double z, float h) const;
+    // Terrain height (voxels) before special biomes: base terrain + relief + hydrology (erosion, rivers, shores).
+    float terrainAt(double x, double z) const;
+    // Micro-biome (patch variant) of `biome` at (x, z), or `biome` itself.
+    int patchBiome(int biome, double x, double z) const;
+    // The biome a patch variant belongs to (itself for normal biomes).
+    int rootBiome(int biome) const { return surface_[biome].parent >= 0 ? surface_[biome].parent : biome; }
 
     std::vector<SurfaceBiome> surface_;
     std::vector<int> biomeOrder_; // by priority

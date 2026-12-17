@@ -81,6 +81,9 @@
 - [ ] Echte Wasserfälle (Wasservorhang statt Stufen), Fließrichtung/Animation (Rendering), Gischt
 - [x] Hydrologie-Kacheln: Übergänge an Kachelgrenzen überblenden; wasserdichte Ufer ohne Wasserwände (D-G3)
 - [ ] Hydrologie-Kacheln: Laden der ersten Kacheln (16 × ~0,35 s) im Hintergrund
+- [x] Landschaftsvielfalt: Vegetation in Gruppen, Lichtungen, Bodenflecken, Karrenwege mit Pfützen, Kleinrelief, Mikrobiome (D-G4)
+- [ ] Weitere Mikrobiome (Lichtung mit Fingerhut, Quellmulde, Birkenhain, Wacholderheide …); echte Blütenähren für Fingerhut/Lupine
+- [ ] Seltene Bauwerke als Würze: verlassenes Haus, Köhlerplatz, Wegkreuz, Hochsitz
 - [ ] Mehr Biome (Wüste, Vulkan, Pilzwald)
 - [ ] Größere Bauwerke (Burgen, Brücken), Innenräume, Dorfvarianten nach Biom
 - [ ] Erzadern, Untergrundseen, unterirdische Flüsse
@@ -158,3 +161,27 @@
       Meereshöhle; Gang 15–35 m hinab bis zu einer Kammer (D-G1)
 - [ ] Höhleneingänge: Bachschwinde (Bach verschwindet im Berg), Höhle hinter Wasserfall, Lichtschacht-Effekt
 - [x] Inspektor-Abfrage für Tools: `WorldGenerator::probe` (D-G2)
+
+### Welt mit Charakter (vom Nutzer gewünscht, 2026-12-17; Reihenfolge = Vorschlag)
+Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (Gruppen, Lichtungen, Mikrobiome).
+1. - [ ] **Natürliche Zusammenhänge**: Pflanzen folgen Ursachen – Erlen/Weiden an Bächen, Kiefern auf Sand, Moos auf
+      der Nordseite (Stämme, Felsen), Pilze am Totholz, Wildwechsel zwischen Wasser und Wald, Trampelpfade dorthin, wo
+      Tiere hingehen (Felder „Feuchte“, „Boden“, „Exposition“ je Spalte als Grundlage).
+2. - [ ] **Kanten und Übergänge**: Biomgrenzen als eigene Zonen – Waldmantel (Büsche, Jungbäume), Schilfgürtel,
+      Geröllfelder am Hangfuß – statt harter Wechsel.
+3. - [ ] **Alter und Zerfall**: Bäume in Altersstufen, umgestürzte Riesen mit Jungwuchs, Efeu an Ruinen, eingesunkene
+      Wege, Spuren früherer Edits.
+4. - [ ] **Großformen**: Klammen, Felsbögen, Tafelberge, Wasserfälle (mit Rendering), Karstquellen, Findlingsfelder –
+      Orientierungspunkte, die man von Weitem sieht.
+5. - [ ] **Handgemachte Bausteine**: kuratierte Vorlagen (`.vox` oder Generator-Szenen) – Einsiedlerhaus, verlassener
+      Hof, Hochsitz, Köhlerplatz – passend platziert und ans Gelände angepasst.
+6. - [ ] **Einzigartigkeit über Seltenheit**: Seltenheitsskala; Riesenbaum, versteinerter Wald, Kristallgrotte an der
+      Oberfläche, verwunschener See – nur einmal in vielen Kilometern.
+7. - [ ] **Orte mit Bedeutung**: wenige gestaltete Orte (Quelltopf unter uralter Linde, Felsnadel mit Adlerhorst, Moor
+      mit einzelnem toten Baum, Steinkreis im Nebel), je mit Name, eigenen Klängen (Sound) und Licht (Rendering/Wetter).
+8. - [ ] **Namen und Karte**: Flur- und Ortsnamen aus Geländemerkmalen („Rabenmoor“, „Am Hohlen Stein“), auf der
+      Ingame-Karte und beim Betreten als Einblendung auf dem Bildschirm (Welt liefert Namen + Gebiet per Abfrage,
+      Anzeige mit Tools/UI).
+9. - [ ] **Licht und Atmosphäre je Ort** (mit Wetter/Rendering): Bodennebel in Senken und Mooren, Lichtschächte in
+      Buchenhallen, Glühwürmchen/Leuchtpilze in feuchten Wäldern bei Nacht, Tau am Morgen – Welt liefert die Orte
+      (Feuchte, Senke, Mikrobiom) als Abfrage.

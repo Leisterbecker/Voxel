@@ -538,3 +538,32 @@ Instanzen über der Welt:
   `instances` (Anzahl). Echte Tiere liefert der Bereich creatures.
 Grenzen: keine Instanzen in Spiegelungen/Abprall, keine LOD-Stufen der Modelle (über ~40 m besser nicht zeichnen),
 Schatten der Instanzen hart.
+
+## D-G4 – Landschaftsvielfalt: Gruppen, Lichtungen, Bodenflecken, Wege, Kleinrelief, Mikrobiome
+Spieltest: Die Landschaft wirkte gleichförmig – jede Art war je Biom mit fester Dichte gleichmäßig gestreut, Gras überall
+gleich dicht, Gelände unterhalb der Hügel nur mit ±0,45 m Rauschen. Alles bleibt eine reine Funktion der Position
+(kein Zustand, parallel erzeugbar); Parameter in `worldgen.json` und `biomes.json`.
+- **Gruppen statt Streuung**: Jeder Vegetationseintrag hat ein eigenes Rauschfeld (`cluster` in m, `clump` 0..1,
+  Standard je Ebene in `vegetationLayers`). Die Dichte wird mit einem kontrastreichen, auf Mittelwert 1 normierten
+  Faktor multipliziert → Baumgruppen, Lücken, Pilz- und Blumennester bei gleicher mittlerer Dichte.
+- **Lichtungen** (`clearings` je Biom): Ebenen mit `role: canopy` dünnen in Lichtungen aus, `role: understory` wird an
+  ihrem Rand dichter (`edgeBoost`), unter geschlossenem Dach wächst weniger Gras (`canopyGrass`). Ruinen und Felsen in
+  der Baumebene tragen `"clearing": false`.
+- **Bodenbewuchs**: Grasdichte schwankt (`grass.variation`, Standard 0,4), `groundPatches` legen Moos, lose Erde, Laub
+  oder Kies in Flecken mit weniger Gras; Blumen wachsen in Gruppen (`flowers.clump`, Standard 0,7) mit einer
+  vorherrschenden Farbe je 2,5-m-Zelle.
+- **Wege**: Trampelpfade sind eingetreten (`trailDepth`, ungleichmäßig), alte Wege sind Karrenwege mit zwei Spuren
+  (`rutDepth`), Grasstreifen in der Mitte, Kopfsteinresten nur außerhalb des Streifens; lose Steine (`stoneChance`),
+  hohes Gras und mehr Blumen am Rand (`vergeWidth`). Pfützen (`puddleShare`, `puddleDepth`) nur auf flachen Wegstellen;
+  ihr Spiegel liegt knapp unter dem umgebenden Weg, damit sie dicht sind (D-G3).
+- **Kleinrelief** (`relief`): Mulden und Kuppen (~26 m, bis 0,7 m tief / 0,55 m hoch) aus zwei Oktaven, nur in den
+  Ausläufern der Verteilung (`share`), vor der Hydrologie addiert – Ufer bleiben dadurch wasserdicht; zum Meer hin aus.
+- **Mikrobiome** (`patches` je Biom): Varianten des Bioms (dessen JSON mit den Schlüsseln des Patches überschrieben,
+  `vegetationExtra` ergänzt), gewählt über ein eigenes Rauschfeld mit ausgefranstem Rand; `share` wird über gemessene
+  Quantile des Rauschens in eine Schwelle umgerechnet. Sie sind normale Biome (Index in `Column::biome`, Karte, Inspektor),
+  `rootBiome()` führt sie für Dörfer, POIs und Untergrund-Affinität auf ihr Biom zurück. Bisher: Mohnfeld, Magerrasen,
+  Hutewiese (Wiese); Farnsenke, Buchenhalle, Windwurf (Wald); Heidelbeerteppich (Birkenwald); Moosblöcke, Heide (Taiga).
+- **Würze**: seltene Einzelstücke über `pointsOfInterest` (Solitäreiche auf Wiesen, Hexenringe im Wald); neue
+  Pflanzen Heidekraut, Heidelbeere, Fingerhut, Lupinen (Materialien am Ende von `materials.json`).
+Kosten: Rauschen als schlankes 2D-Wertrauschen (4 Hashes), zweite Oktaven nur nahe der Schwelle; Chunk-Generierung
++13–24 % gegenüber vor D-G3, überwiegend durch mehr Inhalt (Pflanzen, Strukturen).
