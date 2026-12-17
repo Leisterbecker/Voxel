@@ -153,6 +153,11 @@
     { "name": "berry_blue", "color": "#2e3a7a", "variation": 0.12, "acoustic": "foliage" },
     { "name": "heather", "color": "#8c5293", "variation": 0.14, "acoustic": "foliage" },
     { "name": "heather_dark", "color": "#5e3a66", "variation": 0.12, "acoustic": "foliage" },
-    { "name": "blueberry_leaves", "color": "#3f6b2e", "variation": 0.12, "acoustic": "foliage" }
+    { "name": "blueberry_leaves", "color": "#3f6b2e", "variation": 0.12, "acoustic": "foliage" },
+    { "name": "alder_bark", "color": "#4b453e", "variation": 0.12, "acoustic": "wood" },
+    { "name": "alder_leaves", "color": "#3b6a2b", "variation": 0.12, "tint": 0.18, "acoustic": "foliage" },
+    { "name": "alder_leaves_dark", "color": "#2d5622", "variation": 0.12, "tint": 0.18, "acoustic": "foliage" },
+    { "name": "alder_leaves_light", "color": "#4e7d36", "variation": 0.12, "tint": 0.18, "acoustic": "foliage" },
+    { "name": "sand_forest", "color": "#a58f64", "variation": 0.1, "tint": 0.1, "acoustic": "sand" }
   ]
 }

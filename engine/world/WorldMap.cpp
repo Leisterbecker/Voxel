@@ -17,6 +17,7 @@ struct LayerInfo {
 constexpr LayerInfo LAYERS[] = {
     {"biomes", "Biome"},         {"height", "Hoehe"},         {"temperature", "Temperatur"},
     {"humidity", "Feuchte"},     {"underground", "Untergrundbiome"}, {"caves", "Hoehlen-Querschnitt"},
+    {"moisture", "Bodenfeuchte"}, {"soil", "Boden"},           {"aspect", "Exposition"},
 };
 
 struct Stop {
@@ -37,6 +38,12 @@ constexpr Stop HEIGHT_STOPS[] = {{0.0f, {0.32f, 0.55f, 0.25f}},  {20.0f, {0.55f,
                                  {130.0f, {0.82f, 0.82f, 0.82f}}, {180.0f, {1.0f, 1.0f, 1.0f}}};
 constexpr Stop TEMP_STOPS[] = {{0.0f, {0.20f, 0.32f, 0.90f}}, {0.5f, {0.95f, 0.93f, 0.70f}}, {1.0f, {0.88f, 0.20f, 0.10f}}};
 constexpr Stop HUMID_STOPS[] = {{0.0f, {0.78f, 0.56f, 0.30f}}, {0.5f, {0.55f, 0.80f, 0.45f}}, {1.0f, {0.15f, 0.40f, 0.85f}}};
+
+// Site conditions (D-G5).
+constexpr Stop MOIST_STOPS[] = {{0.0f, {0.85f, 0.70f, 0.40f}}, {0.4f, {0.70f, 0.78f, 0.45f}}, {0.7f, {0.30f, 0.62f, 0.45f}},
+                                {1.0f, {0.10f, 0.30f, 0.70f}}};
+const vec3 SOIL_COLORS[] = {{0.55f, 0.42f, 0.28f}, {0.92f, 0.82f, 0.52f}, {0.55f, 0.55f, 0.58f}, {0.25f, 0.18f, 0.12f}};
+constexpr Stop ASPECT_STOPS[] = {{-1.0f, {0.95f, 0.65f, 0.25f}}, {0.0f, {0.85f, 0.85f, 0.80f}}, {1.0f, {0.25f, 0.40f, 0.75f}}};
 
 const vec3 WATER_SHALLOW{0.25f, 0.55f, 0.75f}, WATER_DEEP{0.05f, 0.18f, 0.40f};
 const vec3 VILLAGE{0.80f, 0.62f, 0.42f}, PATH{0.62f, 0.50f, 0.36f};
@@ -172,6 +179,17 @@ void renderMapTile(const WorldGenerator& gen, const MapLayerParams& params, i64 
                 if (biomeEdge) c *= 0.8f; // biome borders show where the climate thresholds are
                 break;
             }
+            case MapLayer::Moisture:
+            case MapLayer::Soil:
+            case MapLayer::Aspect: {
+                c = params.layer == MapLayer::Moisture ? ramp(MOIST_STOPS, 4, s.moisture)
+                    : params.layer == MapLayer::Soil   ? SOIL_COLORS[std::min<int>(s.soil, 3)]
+                                                       : ramp(ASPECT_STOPS, 3, s.north);
+                c *= 0.6f + 0.5f * lambert;
+                if (water) c = waterColor;
+                if (contour) c *= 0.85f;
+                break;
+            }
             case MapLayer::Underground:
             case MapLayer::Caves: {
                 const CaveSample& cs = caves[i + j * size];
@@ -232,6 +250,16 @@ std::vector<MapLegendEntry> mapLegend(const WorldGenerator& gen, const MapLayerP
     case MapLayer::Humidity:
         out = {{HUMID_STOPS[0].c, "trocken (0)"}, {HUMID_STOPS[1].c, "mittel (0,5)"}, {HUMID_STOPS[2].c, "nass (1)"}};
         out.push_back({vec3(0.3f), "Biomgrenze"});
+        break;
+    case MapLayer::Moisture:
+        out = {{MOIST_STOPS[0].c, "trocken (0)"}, {MOIST_STOPS[1].c, "frisch (0,4)"}, {MOIST_STOPS[2].c, "feucht (0,7)"},
+               {MOIST_STOPS[3].c, "nass (1)"}};
+        break;
+    case MapLayer::Soil:
+        out = {{SOIL_COLORS[0], "Lehm"}, {SOIL_COLORS[1], "Sand"}, {SOIL_COLORS[2], "Fels, flachgruendig"}, {SOIL_COLORS[3], "Torf"}};
+        break;
+    case MapLayer::Aspect:
+        out = {{ASPECT_STOPS[0].c, "Suedhang"}, {ASPECT_STOPS[1].c, "eben / Ost-West"}, {ASPECT_STOPS[2].c, "Nordhang"}};
         break;
     case MapLayer::Underground:
     case MapLayer::Caves:

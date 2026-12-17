@@ -77,6 +77,7 @@ void StructureLibrary::load(const nlohmann::json& j, MaterialRegistry& materials
         s.replaceSolid = def.value("replaceSolid", false);
         s.maxSlope = def.value("maxSlope", s.maxSlope);
         s.nearWater = def.value("nearWater", false);
+        if (def.contains("site")) s.site.parse(def["site"]);
         s.inWater = def.value("inWater", false);
         s.onWater = def.value("onWater", false);
         if (def.contains("waterDepth")) s.waterDepth = vec2(def["waterDepth"][0].get<float>(), def["waterDepth"][1].get<float>());

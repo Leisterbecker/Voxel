@@ -136,6 +136,7 @@ Hydrology::Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelV
     lakeReach_ = cfg.value("lakeReach", 16.0f) / cellM;
     lakeCap_ = lakeReach_ + 3.0f;
     shoreSlope_ = cfg.value("shoreSlope", 0.6f);
+    waterCap_ = std::min(15.0f, cfg.value("waterReach", 96.0f) / cellM);
     seamBlend_ = std::min(cfg.value("seamBlend", 64.0f) * toVox, 0.25f * coreCells_ * cellVox_);
 }
 
@@ -328,6 +329,49 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
         if (area[k] >= streamArea_ && h[k] >= sea_) isRiver[k] = 1;
     for (size_t k = 0; k < N; ++k)
         if (isRiver[k] && recv[k] >= 0) donors[recv[k]]++;
+
+    // Site context (D-G5): drainage index, coarse gradient and distance to water, per grid cell.
+    {
+        // Drainage: log catchment from a single cell (ridge, 0) up to the stream threshold (1).
+        const float lo = std::log(std::max(rain(sea_), 1.0f)), hi = std::log(std::max(streamArea_, 2.0f));
+        t->flow.resize(N);
+        for (size_t k = 0; k < N; ++k)
+            t->flow[k] = static_cast<u8>(std::clamp((std::log(std::max(area[k], 1.0f)) - lo) / (hi - lo), 0.0f, 1.0f) * 255.0f);
+        // Gradient by central differences over two cells (~16 m baseline per side): hillside aspect, not noise.
+        t->gradX.assign(N, 0);
+        t->gradZ.assign(N, 0);
+        for (int j = 0; j < n; ++j)
+            for (int i = 0; i < n; ++i) {
+                const int i0 = std::max(i - 1, 0), i1 = std::min(i + 1, n - 1), j0 = std::max(j - 1, 0), j1 = std::min(j + 1, n - 1);
+                const float gx = (h[i1 + j * n] - h[i0 + j * n]) / (static_cast<float>(i1 - i0) * cellVox_);
+                const float gz = (h[i + j1 * n] - h[i + j0 * n]) / (static_cast<float>(j1 - j0) * cellVox_);
+                t->gradX[i + j * n] = static_cast<i8>(std::lround(std::clamp(gx, -1.0f, 1.0f) * 127.0f));
+                t->gradZ[i + j * n] = static_cast<i8>(std::lround(std::clamp(gz, -1.0f, 1.0f) * 127.0f));
+            }
+        // Chamfer distance to the nearest stream or lake cell.
+        std::vector<float> d(N, waterCap_);
+        for (size_t k = 0; k < N; ++k)
+            if (isRiver[k] || t->lake[k] != NONE) d[k] = 0.0f;
+        constexpr float D1 = 1.0f, D2 = 1.41421356f;
+        auto relax = [&](int k, int i, int j, int di, int dj, float c) {
+            const int ni = i + di, nj = j + dj;
+            if (ni < 0 || nj < 0 || ni >= n || nj >= n) return;
+            d[k] = std::min(d[k], d[ni + nj * n] + c);
+        };
+        for (int j = 0; j < n; ++j)
+            for (int i = 0; i < n; ++i) {
+                const int k = i + j * n;
+                relax(k, i, j, -1, 0, D1), relax(k, i, j, 0, -1, D1), relax(k, i, j, -1, -1, D2), relax(k, i, j, 1, -1, D2);
+            }
+        for (int j = n - 1; j >= 0; --j)
+            for (int i = n - 1; i >= 0; --i) {
+                const int k = i + j * n;
+                relax(k, i, j, 1, 0, D1), relax(k, i, j, 0, 1, D1), relax(k, i, j, 1, 1, D2), relax(k, i, j, -1, 1, D2);
+            }
+        t->waterDist.resize(N);
+        for (size_t k = 0; k < N; ++k)
+            t->waterDist[k] = d[k] >= waterCap_ ? 255 : static_cast<u8>(std::min(254.0f, d[k] * 16.0f));
+    }
     auto cellPos = [&](int k) {
         return vec2(static_cast<float>(t->x0 + static_cast<i64>(k % n) * cellVox_),
                     static_cast<float>(t->z0 + static_cast<i64>(k / n) * cellVox_));
@@ -480,6 +524,8 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
 
     // Coarse fields: erosion delta, wetness, lake distance and surface (bilinear, blended across tiles).
     float delta = 0.0f, wet = 0.0f, lakeDist = 0.0f, levelSum = 0.0f, levelW = 0.0f;
+    float flow = 0.0f, waterDist = 0.0f;
+    vec2 grad(0.0f);
     for (int c = 0; c < count; ++c) {
         const Tile& t = *tiles[c];
         const float tw = weights[c];
@@ -496,12 +542,18 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
             delta += tw * bw[q] * t.delta[ks[q]];
             wet += tw * bw[q] * t.wet[ks[q]] / 255.0f;
             lakeDist += tw * bw[q] * t.lakeDist[ks[q]];
+            flow += tw * bw[q] * t.flow[ks[q]] / 255.0f;
+            grad += tw * bw[q] * vec2(t.gradX[ks[q]], t.gradZ[ks[q]]) / 127.0f;
+            waterDist += tw * bw[q] * (t.waterDist[ks[q]] == 255 ? waterCap_ + 2.0f : t.waterDist[ks[q]] / 16.0f);
             if (t.lakeLevel[ks[q]] != NONE) lw += bw[q], ls += bw[q] * t.lakeLevel[ks[q]];
         }
         if (lw > 0.0f) levelSum += tw * ls / lw, levelW += tw;
     }
     out.height = h + delta;
     out.wet = wet;
+    out.flow = flow;
+    out.gradient = grad;
+    out.waterDist = waterDist >= waterCap_ ? 1e9f : waterDist * cellVox_;
     Shore shore;
     if (levelW > 0.0f) {
         const float level = levelSum / levelW;

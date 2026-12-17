@@ -175,6 +175,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 1. - [ ] **Natürliche Zusammenhänge**: Pflanzen folgen Ursachen – Erlen/Weiden an Bächen, Kiefern auf Sand, Moos auf
       der Nordseite (Stämme, Felsen), Pilze am Totholz, Wildwechsel zwischen Wasser und Wald, Trampelpfade dorthin, wo
       Tiere hingehen (Felder „Feuchte“, „Boden“, „Exposition“ je Spalte als Grundlage).
+      - [x] Standortfelder Feuchte/Boden/Exposition, Arten und Bodenflecken nach Standort, Erle (D-G5)
+      - [ ] Moos an der Nordseite von Stämmen und Felsen, Pilze am Totholz
+      - [ ] Wildwechsel und Trampelpfade zum Wasser
 2. - [ ] **Kanten und Übergänge**: Biomgrenzen als eigene Zonen – Waldmantel (Büsche, Jungbäume), Schilfgürtel,
       Geröllfelder am Hangfuß – statt harter Wechsel.
 3. - [ ] **Alter und Zerfall**: Bäume in Altersstufen, umgestürzte Riesen mit Jungwuchs, Efeu an Ruinen, eingesunkene
