@@ -313,8 +313,118 @@ float sunShadow(vec3 pos, int level, vec2 u) {
     return sh.hit ? 0.0 : clouds;
 }
 
-// Radiance arriving along an indirect ray: sky, or the sunlit / emissive surface it hits (one bounce).
-vec3 bounceRadiance(vec3 ro, vec3 dir, int level) {
+// ---------------------------------------------------------------------------------------
+// Emissive voxels near the camera (lamps, crystals, lava) as lights sampled directly (D-R2).
+// The Renderer lists the nearest boxes of emissive voxels (one material each). A level-0 surface point picks one
+// box by its rough contribution, a point on a box face turned towards it, and traces a shadow ray through that
+// point; it counts the emission of the first voxel behind the face if that voxel belongs to the box. The box face
+// works as a portal: boxes that also contain air or other voxels stay unbiased. Indirect rays from the same point skip
+// the emission of exactly the voxels whose light is sampled there, so nothing is counted twice or lost.
+// ---------------------------------------------------------------------------------------
+
+struct EmissiveLight {
+    vec4 bmin; // xyz: box min relative to the render origin (level-0 voxels), w: material id
+    vec4 bmax; // xyz: box max (exclusive), w: luminance of the emission
+};
+layout(std430, set = 0, binding = 22) readonly buffer LightBuffer { EmissiveLight emissiveLights[]; };
+
+// Rough contribution of a light at x (selection weight; zero only if the box lies completely behind the surface).
+float lightWeight(EmissiveLight L, vec3 x, vec3 n) {
+    vec3 c = 0.5 * (L.bmin.xyz + L.bmax.xyz), h = 0.5 * (L.bmax.xyz - L.bmin.xyz);
+    float facing = dot(n, c - x);
+    if (facing + dot(abs(n), h) <= 0.0) return 0.0;
+    vec3 d = max(max(L.bmin.xyz - x, x - L.bmax.xyz), vec3(0.0));
+    float d2 = max(dot(d, d), 1.0);
+    float area = h.x * h.y + h.y * h.z + h.x * h.z; // a quarter of the surface: the faces seen from one side
+    float cosApprox = clamp(facing * inversesqrt(max(dot(c - x, c - x), 1e-4)), 0.2, 1.0);
+    return L.bmax.w * min(4.0 * area / d2, 6.2831853) * cosApprox;
+}
+
+// A light is sampled directly at x if its rough contribution reaches a small fraction of the scene brightness the
+// eye adapted to (E.averageLum, exposure.comp): lamps in daylight cost no shadow ray and stay with the indirect ray,
+// at night and underground nearly every light is sampled.
+bool lightHandled(float w) { return w > 0.0 && w >= U.lights.y * max(E.averageLum, 0.0); }
+
+// True if the emission at an indirect hit from x (normal n) is already sampled directly by emissiveLight(x, n): a
+// level-0 voxel inside a listed box of its material whose light is handled at x. Only called for emissive hits.
+bool emissionSampledDirectly(Hit g, vec3 x, vec3 n) {
+    if (g.level != 0) return false;
+    int count = int(U.lights.x);
+    vec3 c = vec3(g.voxel) + 0.5;
+    for (int i = 0; i < count; ++i) {
+        EmissiveLight L = emissiveLights[i];
+        if (uint(L.bmin.w + 0.5) == g.mat && all(greaterThan(c, L.bmin.xyz)) && all(lessThan(c, L.bmax.xyz)))
+            return lightHandled(lightWeight(L, x, n));
+    }
+    return false;
+}
+
+// Light from the listed emissive boxes arriving at the level-0 surface point x (offset along n), in the units of
+// bounceRadiance (cosine-weighted average radiance). One light and one shadow ray per call.
+vec3 emissiveLight(vec3 x, vec3 n, int level) {
+    int count = int(U.lights.x);
+    if (count == 0 || level != 0) return vec3(0.0);
+    vec2 u = sample2(4u), v = sample2(5u);
+    // Pick light i with probability w_i / wsum in one pass (weighted reservoir with a single uniform number that is
+    // rescaled after each decision).
+    float wsum = 0.0, wi = 0.0, r = u.x;
+    int li = -1;
+    for (int i = 0; i < count; ++i) {
+        float w = lightWeight(emissiveLights[i], x, n);
+        if (!lightHandled(w)) continue;
+        wsum += w;
+        float p = w / wsum;
+        if (r < p) {
+            li = i;
+            wi = w;
+            r = r / p;
+        } else {
+            r = (r - p) / (1.0 - p);
+        }
+    }
+    if (li < 0) return vec3(0.0);
+    EmissiveLight L = emissiveLights[li];
+    vec3 bmin = L.bmin.xyz, bmax = L.bmax.xyz;
+    vec3 ext = bmax - bmin;
+    vec3 area = vec3(ext.y * ext.z, ext.x * ext.z, ext.x * ext.y);
+    // Faces turned towards x (x outside the slab of that axis), chosen by projected area (u.y).
+    vec3 dc = normalize(0.5 * (bmin + bmax) - x);
+    vec3 vis = vec3(lessThan(x, bmin)) + vec3(greaterThan(x, bmax));
+    vec3 fw = abs(dc) * area * vis + vis * 1e-3 * area;
+    float fs = fw.x + fw.y + fw.z;
+    if (fs <= 0.0) return vec3(0.0); // inside the box
+    float fpick = u.y * fs;
+    int k = fpick < fw.x ? 0 : (fpick < fw.x + fw.y ? 1 : 2);
+    if (fw[k] <= 0.0) k = fw.z > 0.0 ? 2 : (fw.y > 0.0 ? 1 : 0);
+    // Uniform point on that face.
+    int a1 = (k + 1) % 3, a2 = (k + 2) % 3;
+    vec3 q;
+    q[k] = x[k] < bmin[k] ? bmin[k] : bmax[k];
+    q[a1] = bmin[a1] + v.x * ext[a1];
+    q[a2] = bmin[a2] + v.y * ext[a2];
+    vec3 to = q - x;
+    float d2 = dot(to, to);
+    float d = sqrt(d2);
+    vec3 dir = to / d;
+    float cosX = dot(n, dir);
+    float cosL = abs(dir[k]);
+    if (cosX <= 0.0 || cosL <= 0.0) return vec3(0.0);
+    uint mat = uint(L.bmin.w + 0.5);
+    Hit h = traceRay(x, dir, 0.0, d + ext.x + ext.y + ext.z + 2.0, 0, MAT_LIQUID);
+    if (!h.hit || h.mat != mat) return vec3(0.0);
+    vec3 vc = vec3(h.voxel) + 0.5;
+    if (h.level != 0 || any(lessThan(vc, bmin)) || any(greaterThan(vc, bmax))) return vec3(0.0); // another light's voxel
+    vec3 p = x + dir * h.t;
+    ivec3 absVoxel = h.voxel + U.origin.xyz;
+    vec3 le = materialAlbedo(mat, absVoxel, (p + vec3(U.origin.xyz)) * U.camPos.w) * materials[mat].params.x;
+    float pdfArea = (fw[k] / fs) / area[k];      // per unit area on the chosen face
+    float pdfLight = wi / wsum;
+    return le * (cosX * cosL / (3.14159265 * d2 * pdfArea * pdfLight));
+}
+
+// Radiance arriving along an indirect ray from ro (surface normal n): sky, or the sunlit / emissive surface it hits
+// (one bounce).
+vec3 bounceRadiance(vec3 ro, vec3 n0, vec3 dir, int level) {
     const float maxT = 1200.0; // 120 m at 10 cm voxels; beyond that the ray counts as open sky
     Hit g = traceRay(ro, dir, 0.0, maxT, level, MAT_LIQUID);
     if (!g.hit) return skyColor(dir, 0.0);
@@ -330,6 +440,8 @@ vec3 bounceRadiance(vec3 ro, vec3 dir, int level) {
     float ndl = max(dot(n, U.sunDir.xyz), 0.0);
     vec3 sun = vec3(0.0);
     if (ndl > 0.0) sun = U.sunColor.rgb * U.sunDir.w * ndl * sunShadow(p + n * (0.02 * s), g.level, sample2(3u));
-    return albedo * (sun + materials[g.mat].params.x);
+    float emission = materials[g.mat].params.x;
+    if (emission > 0.0 && emissionSampledDirectly(g, ro, n0)) emission = 0.0; // emissiveLight() covers it
+    return albedo * (sun + emission);
 }
 

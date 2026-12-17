@@ -172,6 +172,8 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     historyFrames_ = rs.value("historyFrames", historyFrames_);
     accumulateFrames_ = rs.value("screenshotAccumulateFrames", accumulateFrames_);
     lodRegions_ = rs.value("lodRegions", lodRegions_);
+    renderer_.lightSampling = rs.value("lightSampling", renderer_.lightSampling);
+    renderer_.lightThreshold = rs.value("lightThreshold", renderer_.lightThreshold);
     taa_ = rs.value("taa", taa_);
     lodBand_ = rs.value("lodBand", lodBand_);
     if (rs.contains("autoExposure")) {

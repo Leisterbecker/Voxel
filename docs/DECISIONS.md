@@ -480,3 +480,33 @@ Ergebnis (4 × 4 km bzw. 3 × 3 km): Wände zu trockenem Boden 1491 → 0 bzw. 9
 Wasserspiegeln in Flüssen (40 bzw. 42 Stellen, Kaskaden) – die gehören zu „echte Wasserfälle“ (Roadmap). Kartenaufbau
 gleich schnell (5,4 s für 5,2 km). Neue Parameter in `worldgen.json` → `hydrology`: `lakeReach`, `shoreSlope`,
 `seamBlend`, `bogPoolSlope`.
+
+## D-R2 – Leuchtende Voxel direkt abtasten (Next Event Estimation)
+Spieltest (RTX, nachts): Licht auf Hauswänden krisselig und in Bewegung. Ursache: Laternen (`lantern_glow`, ein
+0,5-m-Würfel) erhellten Wände nur über den zufälligen indirekten Strahl (D13, D-R1). Aus 3 m Abstand trifft ihn ein
+kosinusverteilter Strahl mit ~1 % Wahrscheinlichkeit; mit 32 Bildern Verlauf bleibt das Licht fleckig und wandert.
+Gemessen (8 Bilder, stehende Kamera, Standardwelt): zeitliche Standardabweichung an der Laternenwand 1,70 Grauwerte.
+Lösung:
+1. **Lichtliste**: `GpuWorld` sammelt beim Chunk-Upload je Brick einen Kasten je emissivem Material, fasst sich
+   berührende Kästen eines Materials im Chunk zusammen (eine Laterne über mehrere Bricks = ein Licht) und baut beim
+   Grid-Upload der Ebene 0 die Liste aller Kästen (auch uniforme leuchtende Chunks). Der Renderer lädt pro Bild die
+   32 mit dem größten Beitrag an der Kamera (Helligkeit × Fläche / Abstand²) in einen Puffer (Binding 22). Nach
+   Beitrag statt nach Abstand, weil unter Steinbrunn hunderte Amethyst-Kästen liegen (481 Kästen in Ebene 0: 439
+   Amethyst, 33 Leuchtpilze, 9 Laternen).
+2. **Abtastung im indirekten Pass** (halbe Auflösung, wie D-R1): je 2×2-Block ein Licht per gewichtetem Reservoir
+   (eine Schleife, eine Zufallszahl), ein Punkt auf einer zugewandten Kastenfläche, ein Schattenstrahl. Die Fläche
+   wirkt als Portal: gezählt wird die Emission des ersten Voxels dahinter, wenn es zum Kasten und seinem Material
+   gehört – Kästen mit Luft oder anderen Voxeln bleiben so unverzerrt. Der Temporal-Pass verteilt das Sample wie das
+   indirekte Licht auf gleiche Flächen der Nachbarblöcke.
+3. **Kein Doppelzählen**: Der indirekte Strahl vom selben Punkt lässt die Emission genau der Voxel weg, deren Licht
+   dort direkt abgetastet wird (gleiche Gewichtsfunktion). Lichter mit kleinem Beitrag (unter
+   `renderer.lightThreshold` × angepasster Szenenhelligkeit `E.averageLum`, z. B. Laternen am Tag in einigen Metern)
+   bleiben beim Abprall und kosten keinen Schattenstrahl; nachts und unter Tage werden fast alle abgetastet.
+Nur Ebene 0 (bis ~41 m mit Standardeinstellungen); gröbere Ebenen und der Abprallpunkt (zweiter Abprall) bekommen
+das Licht weiter nur über den indirekten Strahl.
+Ergebnis: Laternenwand 1,70 → 0,81 (Rest vor allem TAA-Kanten), Helligkeit gleich (40,2 / 40,7); beim Gehen ist die
+Wand glatt statt fleckig. Tagesszenen (`overview`) unverändert (Unterschiede nur in den Wolken). Kosten (lavapipe,
+abwechselnd gemessen, ungünstigster Ort direkt an der Laternenwand): indirekter Pass nachts +40–50 %, tags +18 %,
+gesamt ≈ +8 % bzw. +4 %; die Auswahl-Schleife selbst ist nicht messbar, es zählen die Schattenstrahlen.
+Umschaltbar: `renderer.lightSampling` (aus = bisheriger Pfad), `stats` nennt Kästen und abgetastete Lichter.
+Regressionsszene `scenes/night.json` (Bookmark `laterne`).

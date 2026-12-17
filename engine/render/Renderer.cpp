@@ -54,7 +54,7 @@ void computeBarrier(VkCommandBuffer cmd, VkPipelineStageFlags2 srcStage = VK_PIP
     vkCmdPipelineBarrier2(cmd, &dep);
 }
 
-constexpr uint32_t BINDING_COUNT = 22;
+constexpr uint32_t BINDING_COUNT = 23;
 constexpr VkExtent2D TRANSMITTANCE_LUT_SIZE{256, 64}; // must match atmosphere.glsl
 constexpr VkExtent2D SKY_VIEW_LUT_SIZE{192, 108};
 constexpr VkExtent2D SUN_SHADOW_SIZE{512, 512};
@@ -100,6 +100,7 @@ void Renderer::init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, cons
         VK_CHECK(vkCreateSemaphore(vk.device, &sci, nullptr, &f.imageAvailable));
         f.uniforms = vk.createBuffer(sizeof(FrameUniforms), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true, "frame.uniforms");
         f.atmosphere = vk.createBuffer(sizeof(AtmosphereUniforms), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true, "frame.atmosphere");
+        f.lights = vk.createBuffer(sizeof(GpuLight) * MAX_LIGHTS, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.lights");
         VkQueryPoolCreateInfo qci{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
         qci.queryType = VK_QUERY_TYPE_TIMESTAMP;
         qci.queryCount = PASS_COUNT + 1;
@@ -127,6 +128,7 @@ void Renderer::shutdown() {
         vkDestroyQueryPool(vk_->device, f.timestamps, nullptr);
         vk_->destroyBuffer(f.uniforms);
         vk_->destroyBuffer(f.atmosphere);
+        vk_->destroyBuffer(f.lights);
         vkDestroySemaphore(vk_->device, f.imageAvailable, nullptr);
         vkDestroyFence(vk_->device, f.fence, nullptr);
         vkDestroyCommandPool(vk_->device, f.pool, nullptr);
@@ -326,6 +328,7 @@ void Renderer::createPipelines() {
     bindings[19] = {19, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[20] = {20, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[21] = {21, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    bindings[22] = {22, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     VkDescriptorSetLayoutCreateInfo lci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     lci.bindingCount = BINDING_COUNT;
     lci.pBindings = bindings;
@@ -333,7 +336,7 @@ void Renderer::createPipelines() {
 
     VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 19 * FRAMES},
                                     {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 2 * FRAMES},
-                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (6 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
+                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (7 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
     VkDescriptorPoolCreateInfo dpci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     dpci.maxSets = FRAMES;
     dpci.poolSizeCount = 3;
@@ -381,6 +384,50 @@ void Renderer::createPipelines() {
     volumetricPipeline_ = create("volumetric.comp.spv");
     sunShadowPipeline_ = create("sun_shadow.comp.spv");
     precipMapPipeline_ = create("precip_map.comp.spv");
+}
+
+// The emissive boxes of the level-0 grid on the GPU that contribute most at the camera (D-R2): brightness times
+// surface over squared distance. Indirect rays skip the emission of exactly these boxes (trace.glsl), so any
+// subset is consistent; caves full of small crystals below a village do not push its lamps out of the list.
+void Renderer::selectLights(FrameUniforms& u, Frame& f) {
+    lightCount_ = 0;
+    u.lights = vec4(0.0f);
+    const auto& all = world_->lights();
+    if (!lightSampling || all.empty()) return;
+    // Render-relative coordinates from the low 32 bits (the origin in the uniforms is truncated the same way).
+    auto rel = [&](const i64vec3& a) {
+        return vec3(static_cast<float>(static_cast<i32>(static_cast<u32>(a.x) - static_cast<u32>(u.origin.x))),
+                    static_cast<float>(static_cast<i32>(static_cast<u32>(a.y) - static_cast<u32>(u.origin.y))),
+                    static_cast<float>(static_cast<i32>(static_cast<u32>(a.z) - static_cast<u32>(u.origin.z))));
+    };
+    const vec3 cam = vec3(u.camPos);
+    const std::vector<GpuMaterial>& mats = world_->materialTable();
+    struct Candidate {
+        float score, lum;
+        vec3 lo, hi;
+        MaterialId material;
+    };
+    std::vector<Candidate> c;
+    c.reserve(all.size());
+    const float soft = 1.0f / (u.camPos.w * u.camPos.w); // 1 m^2 in level-0 voxels
+    for (const GpuWorld::LightBox& l : all) {
+        const vec3 lo = rel(l.min), hi = rel(l.max);
+        const vec3 d = glm::max(glm::max(lo - cam, cam - hi), vec3(0.0f));
+        const vec3 e = hi - lo;
+        const GpuMaterial& m = mats[std::min<size_t>(l.material, mats.size() - 1)];
+        const float lum = (0.2126f * m.color.r + 0.7152f * m.color.g + 0.0722f * m.color.b) * m.params.x;
+        const float area = e.x * e.y + e.y * e.z + e.x * e.z;
+        c.push_back({lum * area / (glm::dot(d, d) + soft), lum, lo, hi, l.material});
+    }
+    const size_t n = std::min<size_t>(c.size(), MAX_LIGHTS);
+    std::partial_sort(c.begin(), c.begin() + static_cast<std::ptrdiff_t>(n), c.end(),
+                      [](const Candidate& a, const Candidate& b) { return a.score > b.score; });
+    auto* out = static_cast<GpuLight*>(f.lights.mapped);
+    for (size_t i = 0; i < n; ++i)
+        out[lightCount_++] = {vec4(c[i].lo, static_cast<float>(c[i].material)), vec4(c[i].hi, c[i].lum)};
+    // Lights whose selection weight at a point stays below lightThreshold x the adapted scene luminance are left to the
+    // indirect ray there (trace.glsl, lightHandled).
+    u.lights = vec4(static_cast<float>(lightCount_), lightThreshold, 0.0f, 0.0f);
 }
 
 void Renderer::writeDescriptors() {
@@ -448,6 +495,9 @@ void Renderer::writeDescriptors() {
         writes[20].pBufferInfo = &occupancy;
         const VkDescriptorImageInfo precip = info(precipMap_);
         writes[21].pImageInfo = &precip;
+        VkDescriptorBufferInfo lightBuf{f.lights.buffer, 0, VK_WHOLE_SIZE};
+        writes[22].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        writes[22].pBufferInfo = &lightBuf;
         vkUpdateDescriptorSets(vk_->device, BINDING_COUNT, writes, 0, nullptr);
     }
 }
@@ -559,6 +609,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     }
     historyIndex_ ^= 1u;
     u.temporal = ivec4(originDelta, static_cast<int>(historyIndex_));
+    selectLights(u, f);
     std::memcpy(f.uniforms.mapped, &u, sizeof(u));
     std::memcpy(f.atmosphere.mapped, &atmosphere_, sizeof(atmosphere_));
     prev_ = u;
