@@ -32,6 +32,15 @@ struct Structure {
     int waterBody = 0;                      // 0 any, 1 still (lakes, ponds, bogs), 2 sea, 3 rivers
     float maxSlope = 1.15f;    // vegetation placement: max terrain rise per meter (JSON "maxSlope")
     SiteRule site;             // vegetation placement: preferred site conditions (D-G5, JSON "site")
+    // Smaller structures placed around this one (D-G6, JSON "companions"): mushrooms at dead wood, ...
+    struct Companion {
+        int structure = -1;
+        float chance = 1.0f;       // probability of the group (times the companion's site factor)
+        ivec2 count{1, 1};         // number of pieces
+        vec2 distance{0.3f, 1.0f}; // m from the edge of the host (its radius in the direction is not known: from anchor)
+        int maxLevel = 1;          // finest LOD levels only
+    };
+    std::vector<Companion> companions;
 };
 
 class StructureLibrary {

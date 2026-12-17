@@ -1,0 +1,49 @@
+{
+  "//": "Moos an der Nordseite und Pilze am Totholz (D-G6): feuchter Wald im Binnenland, Blick nach Sueden auf die Nordseiten und nach Norden.",
+  "size": [
+    960,
+    540
+  ],
+  "defaults": {
+    "hour": 10,
+    "debugView": 0
+  },
+  "shots": [
+    {
+      "name": "moos_sued",
+      "pos": [
+        -432.0,
+        10.4,
+        -1706.0
+      ],
+      "look": [
+        180.0,
+        -6.0
+      ]
+    },
+    {
+      "name": "moos_nord",
+      "pos": [
+        -432.0,
+        10.2,
+        -1680.0
+      ],
+      "look": [
+        0.0,
+        -6.0
+      ]
+    },
+    {
+      "name": "bruchwald",
+      "pos": [
+        56.0,
+        10.3,
+        -1960.0
+      ],
+      "look": [
+        180.0,
+        -10.0
+      ]
+    }
+  ]
+}

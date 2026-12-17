@@ -183,6 +183,16 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     timberMat_ = mats_.id("timber_dark");
     rimMat_ = mats_.id("stone");
     mossMat_ = mats_.id("moss");
+    mossable_.assign(mats_.count(), 0);
+    if (wg.contains("moss")) {
+        const auto& ms = wg["moss"];
+        mossOn_ = mats_.id(ms.value("material", std::string("moss")));
+        for (const auto& m : ms.at("on")) mossable_[mats_.id(m.get<std::string>())] = 1;
+        mossMoisture_ = readRange(ms, "moisture", mossMoisture_);
+        mossHeight_ = ms.value("height", 1.8f) * toVox;
+        mossTop_ = ms.value("top", 0.5f);
+        mossScale_ = ms.value("patchSize", 0.5f) * toVox;
+    }
     {
         const auto hy = wg.value("hydrology", nlohmann::json::object());
         riverbedMat_ = mats_.id(hy.value("riverbedMaterial", std::string("gravel")));
@@ -292,7 +302,9 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                 veg.clearing = v.value("clearing", true);
                 s.vegetation.push_back(veg);
                 // A structure wider than the layer's search radius would be cut off at chunk borders.
-                const double needed = structures_.get(si).radiusMeters * toVox + 2.0;
+                double needed = structures_.get(si).radiusMeters * toVox + 2.0;
+                for (const auto& comp : structures_.get(si).companions) // companions sit around the anchor
+                    needed = std::max(needed, (comp.distance.y + structures_.get(comp.structure).radiusMeters) * toVox + 2.0);
                 if (layers_[li].maxRadius < needed) {
                     log::info("Vegetation layer '{}': maxRadius raised to {:.1f} m for '{}'", layers_[li].name,
                               needed * voxelSize, structures_.get(si).id);
@@ -1117,7 +1129,15 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 const i64 ay = s.onWater ? static_cast<i64>(std::ceil(waterTop - 0.5f))
                                          : static_cast<i64>(std::ceil(c.rawHeight - 0.5f)) - s.sink;
                 p.anchor = i64vec3(static_cast<i64>(x), ay, static_cast<i64>(z));
+                if (mossOn_ != AIR) {
+                    if (!haveSite) si = site(raw, c, x, z), haveSite = true;
+                    p.moss = mossStrength(si);
+                }
                 col.placements.push_back(p);
+                if (!s.companions.empty()) {
+                    if (!haveSite) si = site(raw, c, x, z), haveSite = true;
+                    addCompanions(col, p, level, si);
+                }
             }
     }
 
@@ -1215,9 +1235,61 @@ void WorldGenerator::stamp(MaterialId* ws, int level, i64vec3 originL, const Pla
                 const MaterialId mat = m.get(mxz.x, my, mxz.y);
                 if (mat == AIR) continue;
                 MaterialId& dst = ws[voxelIndex(x, y, z)];
-                if (s.replaceSolid || dst == AIR || mats_.isPlant(dst) || mats_.isLiquid(dst)) dst = mat;
+                if (!(s.replaceSolid || dst == AIR || mats_.isPlant(dst) || mats_.isLiquid(dst))) continue;
+                dst = mat;
+                // Moss (D-G6): on bark/stone whose north side (-z) is open in the model itself (so chunk borders and
+                // neighbouring structures don't matter), weaker on top faces, fading out with height on trunks.
+                if (p.moss == 0 || !mossable_[mat]) continue;
+                const ivec2 nxz = inverseRotateXZ(static_cast<int>(originL.x + x - anchorL.x),
+                                                  static_cast<int>(originL.z + z - 1 - anchorL.z), p.rotation) +
+                                  ivec2(a.x, a.z);
+                float face = m.get(nxz.x, my, nxz.y) == AIR ? 1.0f : 0.0f;
+                if (face == 0.0f && m.get(mxz.x, my + 1, mxz.y) == AIR) face = mossTop_;
+                if (face == 0.0f) continue;
+                const float above = static_cast<float>((my - a.y) * step);
+                const float pr = face * (p.moss / 255.0f) * (1.0f - smoothstep(mossHeight_ * 0.5f, mossHeight_, above));
+                if (pr <= 0.0f) continue;
+                const double wx = static_cast<double>((originL.x + x) * step), wz = static_cast<double>((originL.z + z) * step);
+                const double wy = static_cast<double>((originL.y + y) * step);
+                const float patch = vnoise(wx + wy * 0.61, wz - wy * 0.37, mossScale_, 0x4D055) * 0.5f + 0.5f;
+                const float grain = hashToFloat(hash3(static_cast<i64>(wx), static_cast<i64>(wy), static_cast<i64>(wz), 0x4D056));
+                if (0.7f * patch + 0.3f * grain < pr) dst = mossOn_;
             }
         }
+}
+
+u8 WorldGenerator::mossStrength(const SiteInfo& s) const {
+    const float m = smoothstep(mossMoisture_.x, mossMoisture_.y, s.moisture) * (0.75f + 0.25f * s.north);
+    return static_cast<u8>(std::clamp(m, 0.0f, 1.0f) * 255.0f);
+}
+
+// Companions (D-G6): small structures around a host placement, e.g. mushrooms at a log. Deterministic from the host,
+// so every column that collects the host also collects the same companions (layer radii are raised for them).
+void WorldGenerator::addCompanions(Column& col, const Placement& host, int level, const SiteInfo& site) const {
+    const Structure& hs = structures_.get(host.structure);
+    Rng rng(hashCombine(hash3(host.anchor.x, host.anchor.y, host.anchor.z, 0xC0A7), static_cast<u64>(host.structure)));
+    for (const auto& comp : hs.companions) {
+        if (level > comp.maxLevel) continue;
+        const Structure& cs = structures_.get(comp.structure);
+        if (!(rng.uniform() < comp.chance * cs.site.factor(site))) continue;
+        const int n = rng.rangeInt(comp.count.x, comp.count.y);
+        const float az0 = rng.range(0.0f, 6.2832f);
+        for (int i = 0; i < n; ++i) {
+            const float az = az0 + i * 6.2832f / static_cast<float>(n) + rng.range(-0.5f, 0.5f);
+            const float d = rng.range(comp.distance.x, comp.distance.y) / voxelSize_;
+            const double x = static_cast<double>(host.anchor.x) + std::cos(az) * d;
+            const double z = static_cast<double>(host.anchor.z) + std::sin(az) * d;
+            const Raw raw = sampleRaw(x, z);
+            const Composed c = compose(raw, x, z, false);
+            if (c.rawHeight < std::max(seaLevel_, c.water) + 0.3f / voxelSize_ || onGroundFeature(x, z, c.biome)) continue;
+            Placement p;
+            p.structure = comp.structure;
+            p.variant = static_cast<int>(rng.next() % cs.variants.size());
+            p.rotation = rng.rangeInt(0, 3);
+            p.anchor = i64vec3(static_cast<i64>(x), static_cast<i64>(std::ceil(c.rawHeight - 0.5f)) - cs.sink, static_cast<i64>(z));
+            col.placements.push_back(p);
+        }
+    }
 }
 
 WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {

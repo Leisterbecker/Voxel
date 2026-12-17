@@ -696,3 +696,17 @@ Verwendung:
 
 Kosten: Chunk-Generierung +5–10 % (mehr Inhalt, Standort nur je Kandidat mit Regel und je Spalte), Hydrologie-Kachel +7 %.
 Testszene `scenes/site.json` (Bach in der Taiga, Sandwald, Nordhang).
+
+## D-G6 – Moos an der Nordseite, Begleiter (Pilze am Totholz)
+Roadmap „Welt mit Charakter“, Punkt 1, zweiter Teil; baut auf den Standortfeldern (D-G5) auf.
+- **Moos beim Stempeln**: Jede Vegetationsplatzierung trägt eine Moosstärke (`Placement::moss`, aus der Standortfeuchte
+  im Bereich `moss.moisture`, an Nordhängen etwas mehr). Beim Stempeln wird ein Voxel aus einem der Materialien in
+  `worldgen.json` → `moss.on` (Rinden, Totholz, Steine, Mauersteine) zu Moos, wenn seine Nordseite (−z) **im Modell selbst**
+  frei ist – so hängt das Ergebnis nicht von Chunkgrenzen oder Nachbarstrukturen ab und ist auf allen LOD-Ebenen gleich.
+  Oberseiten (liegende Stämme, Felsen) mit Gewicht `top`; an Stämmen nimmt es bis `height` (1,8 m) ab; Flecken über ein
+  Wertrauschen (`patchSize`) plus etwas Körnung. Kein Umbau der Modelle, keine Varianten je Himmelsrichtung nötig.
+- **Begleiter** (`structures.json` → `"companions"`): kleine Strukturen um eine platzierte Struktur, deterministisch aus deren
+  Anker. Jede Spalte, die den Wirt sammelt, sammelt dieselben Begleiter; der Suchradius der Ebene wird dafür um
+  Abstand + Radius des Begleiters angehoben. Chance × Standortfaktor des Begleiters (feucht → mehr Pilze), nur auf Ebene
+  ≤ `maxLevel` (1), nicht im Wasser und nicht auf Wegen. Bisher: Pilze an liegenden Stämmen, Stümpfen und Baumleichen.
+Kosten: Chunk-Generierung unverändert (innerhalb der Messstreuung). Testszene `scenes/moss.json`.
