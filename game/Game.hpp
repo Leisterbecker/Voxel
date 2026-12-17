@@ -233,7 +233,8 @@ private:
 
     // --- Creatures (game/creatures, docs/CREATURES.md) ---
     std::unique_ptr<creatures::CreatureSystem> creatures_;
-    bool creatureOverlay_ = true; // voxel splat placeholder until the renderer draws creature instances
+    bool creatureOverlay_ = false; // ImGui voxel splats (fallback/debug; the renderer draws creatures as instances)
+    std::vector<VoxelInstance> creatureInstances_;
     void initCreatures();                                 // CreatureCommands.cpp
     void registerCreatureCommands();                      // CreatureCommands.cpp
     creatures::CreatureContext creatureContext(float dt, double time) const; // CreatureCommands.cpp

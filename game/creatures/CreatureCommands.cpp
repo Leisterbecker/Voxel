@@ -15,6 +15,11 @@ void Game::initCreatures() {
         const auto j = nlohmann::json::parse(paths::readText(paths::asset("creatures.json")), nullptr, true, true);
         creatures_ = std::make_unique<creatures::CreatureSystem>(j, *materials_, static_cast<u64>(generator_->seed()), voxelSize_);
         if (audio_) creatures_->setSoundLookup([this](const std::string& n) { return audio_ ? audio_->bank().find(n) : audio::NO_EVENT; });
+        // Draw the creatures as voxel instances of the ray marcher (D-R3).
+        creatures_->bindRenderer(*materials_, [this](const VoxelModel& m) {
+            if (renderer_.voxelModelCount() >= Renderer::MAX_INSTANCE_MODELS) return -1;
+            return static_cast<int>(renderer_.registerVoxelModel(m));
+        });
     } catch (const std::exception& e) {
         log::error("Kreaturen aus: {}", e.what());
         creatures_.reset();
@@ -93,7 +98,7 @@ void Game::registerCreatureCommands() {
         for (size_t i = 0; i < std::min<size_t>(list.size(), 20); ++i)
             log::info("  {:5.1f} m  {}", list[i].first, creatures_->describe(registry_, list[i].second));
     });
-    c.bindBool("creatures.overlay", "Platzhalter-Darstellung der Tiere (bis der Renderer sie zeichnet)", creatureOverlay_);
+    c.bindBool("creatures.overlay", "Tiere zusaetzlich als ImGui-Voxelpunkte zeichnen (Fehlersuche)", creatureOverlay_);
     c.addVar(
         "creatures.enabled", "Tiere an/aus (0/1)", [this] { return std::string(creatures_ && creatures_->enabled ? "1" : "0"); },
         [this](const std::string& s) {

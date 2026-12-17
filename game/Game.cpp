@@ -841,6 +841,10 @@ int Game::run() {
             console_->draw(); // last: on top of all other windows
         }
         ImGui::Render();
+        if (creatures_ && creatures_->rendererBound()) {
+            creatures_->renderInstances(registry_, eye, 60.0, creatureInstances_);
+            renderer_.setInstances(creatureInstances_);
+        }
         phase.emplace(PH_RENDER);
         renderer_.render([&] {
             return buildUniforms(eye, fwd, static_cast<float>(time), animTime_ >= 0.0f ? animTime_ : static_cast<float>(time));

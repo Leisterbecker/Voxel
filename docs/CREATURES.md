@@ -70,13 +70,15 @@ Stamm, im Flug und abgetaucht still). Ereignisnamen stehen in `creatures.json` �
 `creature.deer.bark`, `creature.deer.step`, `creature.robin.song`, `creature.robin.alarm`, `creature.robin.flap`,
 `creature.frog.croak`, `creature.frog.splash`, `creature.squirrel.scold`, `creature.squirrel.scratch`.
 
-**Rendering** (D-C2): `CreatureSystem::instances(registry, kamera, maxAbstand, out)` liefert je Tier das Modell
-(Teile als `VoxelModel` mit Palettenindizes, eigene Voxelgröße), Position, Gierwinkel und je Teil eine Matrix
-Teilraum → Tierraum (Modellvoxel). Tierraum → Welt: Drehung `Ry(-yaw)`, Skalierung `modelVoxel / voxelSize`,
-Verschiebung `position` (Füße, Ebene-0-Voxel). Bis der Raymarcher Instanzen zeichnet, malt
-`game/creatures/CreatureOverlay.cpp` die sichtbaren Oberflächenvoxel als Quadrate in die ImGui-Hintergrundliste
-(ein Strahl zum Tier blendet es hinter Gelände und Bäumen aus, Gras verdeckt nicht). Abschaltbar mit
-`set creatures.overlay 0`.
+**Rendering** (D-C2, D-R3): Die Tiere sind Voxel-Instanzen des Raymarchers. Beim Laden der Assets fügt
+`CreatureSystem::addMaterials` jede Palettenfarbe aller gebackenen Modelle als Material hinzu (`vox_default` +
+Farbe, ≈ 550 Materialien, immer in derselben Reihenfolge, damit die GPU-Tabelle beim Neuladen gleich bleibt). Beim
+ersten Zeichnen einer Variante werden ihre Teile mit Material-IDs registriert (`Renderer::registerVoxelModel`);
+ist der Modellspeicher des Renderers voll (`MAX_INSTANCE_MODELS`), nimmt das Tier eine schon geladene Variante
+gleichen Geschlechts und Alters. Je Frame liefert `renderInstances` eine Instanz je Teil (Position, Drehung,
+gleichmäßige Skalierung = Modellvoxel / Weltvoxel; nicht-gleichmäßige Posen-Skalierungen werden genähert) bis 60 m,
+nächste Tiere zuerst. `CreatureSystem::instances` liefert dieselben Daten als Matrizen (Werkzeuge, Platzhalter).
+`set creatures.overlay 1` zeichnet zusätzlich die alte ImGui-Punktdarstellung (Fehlersuche).
 
 ## Werkzeuge
 

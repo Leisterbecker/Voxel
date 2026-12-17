@@ -671,3 +671,128 @@ void CreatureSystem::instances(entt::registry& reg, dvec3 camera, double maxDist
 }
 
 } // namespace game::creatures
+
+namespace game::creatures {
+
+// ---------------------------------------------------------------------------------------------------------------
+// Rendering through voxel instances (D-R3)
+// ---------------------------------------------------------------------------------------------------------------
+
+void CreatureSystem::addMaterials(MaterialRegistry& materials, const nlohmann::json& config, u64 seed) {
+    const CreatureConfig cfg = CreatureConfig::fromJson(config);
+    size_t before = materials.count();
+    for (const SpeciesDef& sp : cfg.species)
+        for (const CreatureModel& m : buildSpeciesModels(sp, seed))
+            for (size_t i = 1; i < m.palette.colors.size(); ++i) materials.addColorMaterial("vox_default", m.palette.colors[i]);
+    log::info("Kreaturen: {} Farbmaterialien", materials.count() - before);
+}
+
+void CreatureSystem::bindRenderer(MaterialRegistry& materials, std::function<int(const VoxelModel&)> registerModel) {
+    registerModel_ = std::move(registerModel);
+    paletteMaterials_.assign(models_.size(), {});
+    partIds_.assign(models_.size(), {});
+    for (size_t s = 0; s < models_.size(); ++s)
+        for (const CreatureModel& m : models_[s]) {
+            std::vector<MaterialId> map(m.palette.colors.size(), AIR);
+            for (size_t i = 1; i < map.size(); ++i) map[i] = materials.addColorMaterial("vox_default", m.palette.colors[i]);
+            paletteMaterials_[s].push_back(std::move(map));
+            partIds_[s].push_back(std::vector<int>(m.parts.size(), -1));
+        }
+    registeredParts_ = 0;
+    rendererFull_ = false;
+}
+
+int CreatureSystem::renderVariant(int species, int model) {
+    auto ready = [&](int mi) {
+        for (int id : partIds_[species][mi])
+            if (id < 0) return false;
+        return true;
+    };
+    if (ready(model)) return model;
+    if (!rendererFull_) {
+        const CreatureModel& m = models_[species][model];
+        bool ok = true;
+        for (size_t p = 0; p < m.parts.size() && ok; ++p) {
+            int& id = partIds_[species][model][p];
+            if (id >= 0) continue;
+            const VoxelModel& src = m.parts[p].model;
+            if (src.empty()) {
+                id = -2;
+                ok = false;
+                break;
+            }
+            // Palette indices -> material ids.
+            const ivec3 sz = src.size();
+            std::vector<MaterialId> dense(static_cast<size_t>(sz.x) * sz.y * sz.z, AIR);
+            for (int z = 0; z < sz.z; ++z)
+                for (int y = 0; y < sz.y; ++y)
+                    for (int x = 0; x < sz.x; ++x) {
+                        const MaterialId v = src.get(x, y, z);
+                        if (v != AIR) dense[x + static_cast<size_t>(y) * sz.x + static_cast<size_t>(z) * sz.x * sz.y] = paletteMaterials_[species][model][v];
+                    }
+            try {
+                id = registerModel_(VoxelModel(sz, src.anchor(), dense));
+            } catch (const std::exception& e) {
+                log::warn("Kreaturen: Teil {} von {} nicht darstellbar: {}", m.parts[p].name, cfg_.species[species].id, e.what());
+                id = -2;
+            }
+            if (id == -1) {
+                rendererFull_ = true;
+                log::warn("Kreaturen: Modellspeicher des Renderers voll ({} Teile), weitere Varianten nutzen schon geladene", registeredParts_);
+            }
+            if (id < 0) ok = false;
+            else ++registeredParts_;
+        }
+        if (ok) return model;
+    }
+    // Fallback: a variant of the same sex and age that is already uploaded.
+    const CreatureModel& want = models_[species][model];
+    for (int mi = 0; mi < static_cast<int>(models_[species].size()); ++mi) {
+        const CreatureModel& o = models_[species][mi];
+        if (o.sexIndex == want.sexIndex && o.young == want.young && ready(mi)) return mi;
+    }
+    return -1;
+}
+
+void CreatureSystem::renderInstances(entt::registry& reg, dvec3 camera, double maxDistance, std::vector<VoxelInstance>& out) {
+    out.clear();
+    if (!registerModel_) return;
+    std::vector<std::pair<double, entt::entity>> list;
+    for (auto [e, c, tr] : reg.view<Creature, Transform>().each()) {
+        if (reg.get<Motion>(e).mode == Motion::Mode::Hidden) continue;
+        const double d = glm::length(tr.position - camera) * voxelSize_;
+        if (d <= maxDistance) list.emplace_back(d, e);
+    }
+    std::sort(list.begin(), list.end());
+    std::vector<mat4> parts;
+    for (const auto& [d, e] : list) {
+        const auto& c = reg.get<Creature>(e);
+        const auto& tr = reg.get<Transform>(e);
+        const int mi = renderVariant(c.species, c.model);
+        if (mi < 0) continue;
+        const CreatureModel& m = models_[c.species][mi];
+        computePose(cfg_.species[c.species], m, reg.get<CreatureAnim>(e).state, parts);
+        const glm::quat yawQ = glm::angleAxis(-tr.yaw, vec3(0, 1, 0)); // creature -> world (forward -z -> yaw)
+        const float toWorld = m.voxel / voxelSize_;                       // level-0 voxels per model voxel
+        for (size_t p = 0; p < m.parts.size(); ++p) {
+            const int id = partIds_[c.species][mi][p];
+            if (id < 0) continue;
+            // Part matrix = translation * rotation * uniform scale (non-uniform pose scales are approximated).
+            const glm::mat3 m3(parts[p]);
+            const float det = glm::determinant(m3);
+            if (det <= 1e-9f) continue;
+            const float s = std::cbrt(det);
+            const glm::quat r = glm::quat_cast(glm::mat3(glm::normalize(m3[0]), glm::normalize(m3[1]), glm::normalize(m3[2])));
+            const vec3 t = vec3(parts[p][3]);
+            VoxelInstance vi;
+            vi.model = static_cast<u32>(id);
+            vi.pos = tr.position + dvec3(yawQ * (t * toWorld));
+            vi.rot = yawQ * r;
+            vi.scale = s * toWorld;
+            vi.id = static_cast<u32>(entt::to_integral(e)) * 16u + static_cast<u32>(p) + 1u;
+            out.push_back(vi);
+        }
+    }
+}
+
+} // namespace game::creatures

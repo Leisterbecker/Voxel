@@ -9,6 +9,7 @@
 #include "CreatureModels.hpp"
 #include "Species.hpp"
 #include "audio/AudioTypes.hpp"
+#include "render/VoxelInstances.hpp"
 
 #include <entt/entt.hpp>
 
@@ -78,6 +79,18 @@ public:
     std::string describe(entt::registry& registry, entt::entity e) const; // one-line status
     void instances(entt::registry& registry, dvec3 camera, double maxDistance, std::vector<CreatureInstance>& out) const;
 
+    // --- Rendering through the ray marcher's voxel instances (D-R3) ---
+    // Adds every palette color of every baked model as a material ("vox_default" + color). Call while loading the
+    // assets, before the material table goes to the GPU; the same config and seed always add the same materials.
+    static void addMaterials(MaterialRegistry& materials, const nlohmann::json& config, u64 seed);
+    // `registerModel` uploads one rigid part (voxel values = material ids) and returns its id, or -1 if the renderer
+    // is full. Parts are registered when a variant is first drawn.
+    void bindRenderer(MaterialRegistry& materials, std::function<int(const VoxelModel&)> registerModel);
+    bool rendererBound() const { return static_cast<bool>(registerModel_); }
+    // One instance per visible part, nearest creatures first.
+    void renderInstances(entt::registry& registry, dvec3 camera, double maxDistance, std::vector<VoxelInstance>& out);
+    int registeredParts() const { return registeredParts_; }
+
     // Sound events that were triggered (for logs/tests): species, event key, count.
     struct SoundCount {
         std::string species, sound;
@@ -117,6 +130,13 @@ private:
     bool findWater(const CreatureContext& ctx, dvec3 around, double radius, dvec3& water) const;
     bool pathClear(const CreatureContext& ctx, dvec3 a, dvec3 b) const;
     void beginSegment(Motion& m, dvec3 from, dvec3 to, float duration, float arcVoxels);
+
+    int renderVariant(int species, int model); // registered (or registrable) variant to draw, -1 if none
+    std::function<int(const VoxelModel&)> registerModel_;
+    std::vector<std::vector<std::vector<MaterialId>>> paletteMaterials_; // species -> model -> palette index
+    std::vector<std::vector<std::vector<int>>> partIds_;                // species -> model -> part (-1 none, -2 failed)
+    int registeredParts_ = 0;
+    bool rendererFull_ = false;
 
     CreatureConfig cfg_;
     std::vector<std::vector<CreatureModel>> models_;

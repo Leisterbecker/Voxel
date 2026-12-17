@@ -137,7 +137,7 @@ assets/          JSON-Daten (siehe README)
 
 EnTT für Entitäten (Spieler, Tiere; später NPCs, Projektile). Der Spieler schreibt `Locomotion`, Tiere ebenso über
 ihre Utility-AI (`assets/creatures.json`); `updateMovement` bewegt alle Körper (D-C1). Tiermodelle haben eigene
-Voxelgröße und Palette (D-C2), der Renderer zeichnet sie noch nicht (ImGui-Platzhalter). Voxel und die spätere Makro-Simulation
+Voxelgröße und Palette (D-C2); die Palettenfarben werden beim Laden zu Materialien, gezeichnet als Voxel-Instanzen (D-R3). Voxel und die spätere Makro-Simulation
 haben eigene, spezialisierte Datenstrukturen – nicht ins ECS zwängen.
 
 ## Bauen & Testen

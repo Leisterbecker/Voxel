@@ -199,7 +199,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Utility-AI mit Bewertungskurven, Wahrnehmung mit Lärm/Licht/Deckung, Gruppenalarm (D-C3, D-C4)
 - [x] Fortbewegung: Läufer, Kletterer, Vogel, Hüpfer; Spawnen nach Biom, Bäumen und Teichen
 - [x] Werkzeuge: `--creature-catalog`, `--creature-test`, Konsole `creature …`, ImGui-Platzhalter
-- [ ] Rendering: dynamische Voxel-Instanzen im Raymarcher (Bereich Rendering), dann Platzhalter entfernen
+- [x] Rendering: Tiere als Voxel-Instanzen des Raymarchers (D-R3), Palettenfarben als Materialien
+- [ ] Mehr Platz für Instanzen (`MAX_INSTANCES` 256, `MAX_INSTANCE_MODELS` 256 reichen für ~35 Tiere bzw. ~35 Varianten)
 - [ ] Klänge der Tiere in `sounds.json` (Bereich Sound): Ereignisnamen in `docs/CREATURES.md`
 - [ ] Schritte der Tiere (`creature.deer.step`) aus der Gangart, wie bei `PlayerAudio`
 - [ ] Pfadfindung: Nav-Kacheln (0,5-m-Zellen, begehbare Höhen) + A* für feste Ziele (Tränke, Schlafplatz)

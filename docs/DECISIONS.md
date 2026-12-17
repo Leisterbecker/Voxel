@@ -626,8 +626,9 @@ Beine, Flügel, Schwanz …) mit Drehpunkt und Elternteil; Posen sind Funktionen
 (`computePose`). Tiere sind viel kleiner als das 10-cm-Weltgitter (Frosch 7 cm), daher hat jede Art eine eigene
 Modell-Voxelgröße (Reh 2,5 cm, Eichhörnchen 8 mm, Rotkehlchen 6 mm, Frosch 5 mm) und eine eigene Farbpalette
 (Voxelwert = Palettenindex) statt Einträgen in `materials.json`. Dünne Teile werden mindestens einen Voxel dick
-gerastert. Schnittstelle zum Renderer: Teile + Matrix Teil → Tier je Frame (`CreatureSystem::instances`); bis der
-Raymarcher Instanzen kann, zeichnet ein ImGui-Platzhalter die Oberflächenvoxel. Formen in Metern im Code
+gerastert. Gezeichnet werden die Teile als Voxel-Instanzen (D-R3): Die Palettenfarben werden beim Laden der Assets
+als Materialien angehängt (deterministisch, vor dem GPU-Upload der Materialtabelle), Teile beim ersten Gebrauch
+registriert; ein ImGui-Platzhalter bleibt zur Fehlersuche. Formen in Metern im Code
 (`CreatureModels.cpp`), Farben und Größenbereiche in `creatures.json` → `appearance`.
 
 ## D-C3 – Verhalten als datengetriebene Utility-AI

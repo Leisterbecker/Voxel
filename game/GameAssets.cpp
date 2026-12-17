@@ -98,6 +98,14 @@ Game::LoadedAssets Game::loadAssets() const {
     } catch (const std::exception& e) {
         throw std::runtime_error(std::string("worldgen.json/biomes.json: ") + e.what());
     }
+    try {
+        // Creature colors as extra materials (D-C2/D-R3): before the table goes to the GPU, same order every load.
+        creatures::CreatureSystem::addMaterials(
+            *a.materials, nlohmann::json::parse(paths::readText(paths::asset("creatures.json")), nullptr, true, true),
+            static_cast<u64>(a.generator->seed()));
+    } catch (const std::exception& e) {
+        log::error("creatures.json: {} (Tiere ohne Farben)", e.what());
+    }
     return a;
 }
 
