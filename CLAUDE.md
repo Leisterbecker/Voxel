@@ -114,6 +114,9 @@ assets/          JSON-Daten (siehe README)
 * Dynamische Voxel-Instanzen (D-R3, `render/VoxelInstances.hpp`, `shaders/instances.glsl`): Tiere/Figuren als
   kleine Modelle über der Welt, `Renderer::registerVoxelModel` + `setInstances` je Bild (Bindings 23/24), je Bild
   beleuchtet ohne Licht-History, Schatten auf die Welt je Bild; Test mit `instances demo 6`.
+* Gras im Wind (D-R4): Primärstrahlen in Ebene 0 zeigen biegsame Pflanzenvoxel (`materials.json` → `sway`) um ganze
+  Voxel windabwärts verschoben (`swayVoxel` in trace.glsl, Windfeld D-W7); Bricks mit `BRICK_SWAY`-Bit tragen im
+  Voxelwort die Höhe über dem Pflanzenfuß, Binding 25 die beweglichen Zellen; `settings.json` → `renderer.windSway`.
 * Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Licht (akkumuliert, ohne
   Albedo), 6 AO, 7 Laterne, 8 Wind.
 

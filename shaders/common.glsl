@@ -35,6 +35,9 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     LevelUniform levels[8];
     vec4 lights;         // x: emissive lights in the light buffer (trace.glsl, D-R2), y: weight threshold (x E.averageLum), zw: unused
     vec4 instances;      // x: dynamic voxel instances in the instance buffer (instances.glsl, D-R3), y: groups
+    vec4 sway;           // plants in the wind (trace.glsl, D-R4): x: strength (0 = off), y: range (level-0 voxels),
+                         //    z: lean, w: flutter (m of bend per m/s of wind and m^2 of height above the plant's base)
+    vec4 swayTime;       // x: animation time of the plants (s)
 } U;
 
 layout(std430, set = 0, binding = 2) readonly buffer GridBuffer { uint gridSlots[]; };
@@ -48,6 +51,8 @@ layout(constant_id = 0) const int BRICK_POOL_COUNT = MAX_BRICK_POOLS;
 // voxel) lives in a separate buffer, so a brick stays 1 KiB and the pools fill the per-buffer size limit.
 const uint BRICK_WORDS = 256u;
 layout(std430, set = 0, binding = 20) readonly buffer OccupancyBuffer { uvec2 brickOcc[]; };
+// Per BRICK_SWAY brick: cells with plant voxels that can bend in the wind (D-R4, same bit layout).
+layout(std430, set = 0, binding = 25) readonly buffer SwayOccupancyBuffer { uvec2 brickSwayOcc[]; };
 layout(std430, set = 0, binding = 4) readonly buffer BrickBuffer { uint words[]; } brickPools[MAX_BRICK_POOLS];
 
 uint brickWord(uint brick, uint word) {
@@ -78,6 +83,12 @@ struct Material {
 layout(std430, set = 0, binding = 5) readonly buffer MaterialBuffer { Material materials[]; };
 
 const uint SLOT_UNIFORM = 0x80000000u;
+// Dense brick entries in the record buffer: brick index + 1 in the low 30 bits, BRICK_SWAY if the brick holds plants
+// that bend in the wind (D-R4).
+const uint BRICK_SWAY = 0x40000000u;
+const uint BRICK_INDEX = 0x3FFFFFFFu;
+// In BRICK_SWAY bricks a voxel word is material (low 12 bits) | swaying voxels directly below it (top 4 bits).
+const uint SWAY_MATERIAL = 0xFFFu;
 const uint SLOT_MISSING = 0x7FFFFFFFu; // content without GPU memory yet: use the next coarser level there
 const uint MAT_SOLID = 1u;
 const uint MAT_LIQUID = 2u;
@@ -198,7 +209,23 @@ uint voxelAt(int level, ivec3 v) {
     uint be = records[(sv - 1u) * 64u + uint(b.x + b.y * 4 + b.z * 16)];
     if (be == 0u) return 0u;
     if ((be & SLOT_UNIFORM) != 0u) return be & 0xFFFFu;
-    return brickVoxel(be - 1u, local & 7);
+    uint raw = brickVoxel((be & BRICK_INDEX) - 1u, local & 7);
+    return (be & BRICK_SWAY) != 0u ? raw & SWAY_MATERIAL : raw;
+}
+// Raw voxel word at level 0 for the wind sway (D-R4): x material, y swaying voxels below it (0 outside sway bricks).
+uvec2 voxelSwayAt(ivec3 v) {
+    ivec3 c = v >> 5;
+    if (!chunkInLevel(0, c)) return uvec2(0u);
+    uint sv = slotValue(0, c);
+    if (sv == 0u || sv == SLOT_MISSING) return uvec2(0u);
+    if ((sv & SLOT_UNIFORM) != 0u) return uvec2(sv & 0xFFFFu, 0u);
+    ivec3 local = v & 31;
+    ivec3 b = local >> 3;
+    uint be = records[(sv - 1u) * 64u + uint(b.x + b.y * 4 + b.z * 16)];
+    if (be == 0u) return uvec2(0u);
+    if ((be & SLOT_UNIFORM) != 0u) return uvec2(be & 0xFFFFu, 0u);
+    uint raw = brickVoxel((be & BRICK_INDEX) - 1u, local & 7);
+    return (be & BRICK_SWAY) != 0u ? uvec2(raw & SWAY_MATERIAL, raw >> 12) : uvec2(raw, 0u);
 }
 
 // ---------------------------------------------------------------------------------------

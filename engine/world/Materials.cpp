@@ -40,6 +40,7 @@ void MaterialRegistry::loadFromJson(const nlohmann::json& j) {
         def.variation = m.value("variation", def.variation);
         def.emissive = m.value("emissive", 0.0f);
         def.tint = m.value("tint", def.tint);
+        def.sway = m.value("sway", 0.0f);
         def.acoustic = m.value("acoustic", std::string());
         def.flags = 0;
         const std::string type = m.value("type", "solid");
@@ -89,7 +90,7 @@ std::vector<GpuMaterial> MaterialRegistry::gpuData() const {
     out.reserve(defs_.size());
     for (const auto& d : defs_)
         out.push_back({vec4(d.color, d.variation),
-                       vec4(d.emissive, static_cast<float>(d.flags), d.tint, 0.0f)});
+                       vec4(d.emissive, static_cast<float>(d.flags), d.tint, d.sway)});
     return out;
 }
 

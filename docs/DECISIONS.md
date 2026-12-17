@@ -737,3 +737,34 @@ Hydrologie-Kachel (D27), deshalb entstehen die Wildwechsel beim Kachelbau:
 - `WorldGenerator::gameTrailsNear(center, radius)` liefert die Pfade als Polylinien – für Tierwege zur Tränke (creatures)
   und spätere Kartenanzeige.
 Testszene `scenes/trails.json`.
+
+## D-R4 – Gras im Wind: Biegung im Raymarcher
+Wind kommt aus dem gemeinsamen Windfeld (D-W7, `windAt`). Erster Schritt der vereinbarten Aufteilung (Status-Issue #1):
+niedrige Pflanzen biegen sich direkt beim Raymarching, ohne Instanzierung.
+* **Modell**: Pflanzenvoxel (Materialien mit `sway` > 0 in `materials.json`; Gras, Blumen, Farn, Schilf, Seggen)
+  werden waagerecht um ganze Voxel verschoben. Die Biegung wächst mit dem Quadrat der Höhe über dem Pflanzenfuß
+  (Zahl der biegsamen Voxel darunter) und der örtlichen Windgeschwindigkeit, dazu ein Wogen je 0,4-m-Spalte:
+  `bend = sway · Stärke · h² · |Wind| · (lean + flutter · sin(…))`, auf höchstens `SWAY_MAX_SHIFT` = 2 Voxel gerundet.
+  Ganze Voxel halten den Voxel-Stil (die Halme scheren stufig). Unterste zwei Voxel bleiben fest.
+* **Nur Primärstrahlen in Ebene 0, bis `renderer.windSway.range` (40 m)**: Ein angezeigtes Voxel v zeigt sich selbst,
+  wenn es nicht wandert, sonst das Pflanzenvoxel q = v − s aus Gegenwindrichtung, dessen eigene Verschiebung s auf v
+  führt. Starre Voxel wandern nie und verdecken hineingebogene. Farbe/Muster bleiben am Ursprungsvoxel (`Hit.shift`).
+  Schatten-, AO- und Abprallstrahlen sehen das ungebogene Feld; sie ignorieren das Pflanzenvoxel, in dem sie starten
+  (sonst stecken Strahlen gebogener Halme in ungebogenen und werden schwarz).
+* **Daten (GpuWorld)**: Bricks mit biegsamen Pflanzen tragen `BRICK_SWAY` (Bit 30 des Brick-Eintrags); in ihnen
+  enthält jedes Voxelwort Material (12 Bit) | Zahl der biegsamen Voxel darunter (4 Bit), beim Hochladen aus der
+  Chunk-Spalte gezählt – der Shader braucht dafür keine Suche. Bricks mit Material-IDs ≥ 4096 werden nicht markiert
+  (biegen sich dann nicht). Eine zweite Belegungsmaske je Brick (Binding 25) enthält die Zellen mit Voxeln, die sich
+  bewegen können (≥ 2 biegsame Voxel darunter).
+* **Kosten**: Beim Betreten eines Gras-Bricks wird die Belegung einmal pro Brick erweitert – eigene Belegung plus die
+  beweglichen Zellen des Bricks und seiner Gegenwind-Nachbarn, um 0–1 Zellen windabwärts verschoben (Bitschiebungen) –,
+  so bleiben leere Zellen übersprungen. Messung (lavapipe, Dorf bei Sturm, Gras füllt das halbe Bild, abwechselnd):
+  erste Fassung ohne Überspringen +65–75 % Raymarching; Zerlegung zeigte, dass fast alles aus den nicht mehr
+  übersprungenen Zellen kam, nicht aus der Voxellogik oder der Windabfrage. Mit Höhe im Voxelwort, beweglichen Zellen
+  und 2 statt 3 Voxeln Höchstausschlag ≈ +7–10 % Raymarching. Geometrie mit erweiterter Maske = ohne Überspringen
+  (Normalenansicht, abgesehen von Wolkenpixeln).
+* Einstellungen `settings.json` → `renderer.windSway` (`strength` 0 = aus, `range`, `lean`, `flutter`), Konsole
+  `renderer.windSway.*`; `renderer.windSway.time` setzt eine feste Animationszeit für Aufnahmen.
+Grenzen: Schatten folgen den Halmen nicht; Halmspitzen, die in einen Brick ohne biegsame Pflanzen gebogen würden
+(Wiesenrand), werden abgeschnitten; Licht-History wird an wandernden Voxeln verworfen (leichtes Rauschen an
+Halmspitzen bei Böen). Sträucher, Laub und Wegdrücken (Interaktionskarte, Wetter) folgen mit Vegetations-Instanzen.
