@@ -77,7 +77,8 @@
 - [x] Wasser- und Uferpflanzen: Schilf, Rohrkolben, Seggen, Seerosen, Laichkraut, Seegras; Treibholz, Muscheln, tote
       Bäume im Moor (D27)
 - [ ] Echte Wasserfälle (Wasservorhang statt Stufen), Fließrichtung/Animation (Rendering), Gischt
-- [ ] Hydrologie-Kacheln: Übergänge an Kachelgrenzen überblenden; Laden der ersten Kacheln (16 × ~0,35 s) im Hintergrund
+- [x] Hydrologie-Kacheln: Übergänge an Kachelgrenzen überblenden; wasserdichte Ufer ohne Wasserwände (D-G3)
+- [ ] Hydrologie-Kacheln: Laden der ersten Kacheln (16 × ~0,35 s) im Hintergrund
 - [ ] Mehr Biome (Wüste, Vulkan, Pilzwald)
 - [ ] Größere Bauwerke (Burgen, Brücken), Innenräume, Dorfvarianten nach Biom
 - [ ] Erzadern, Untergrundseen, unterirdische Flüsse
