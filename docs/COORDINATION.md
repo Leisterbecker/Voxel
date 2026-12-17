@@ -112,7 +112,7 @@ diese Runde), danach Branches umbenennen und Sitzungen „Voxel: <branch>“ nen
 | 2 | Wetter `claude/weather-atmosphere` | **gemergt** (nach OK des Nutzers, `3181eb7`) |
 | 3 | Welt `claude/worldgen` | nichts zu mergen (alles bereits integriert bis `5b34f83`) |
 | 4 | Tools `claude/happy-franklin-w5xoia` | **gemergt** (`15c0ff2`, nach OK des Nutzers) |
-| 5 | Sound `claude/sound` | rebased auf `6b1278c`, baut, getestet (`--audio-test` Fluss/Höhle, Spiel unter Xvfb inkl. `regen`); Hot-Reload baut Audio mit neu auf (`Game::initAudio`, Hook in `GameAssets.cpp`) – wartet auf OK des Nutzers |
+| 5 | Sound `claude/sound` | **gemergt** (`302b792`, nach OK des Nutzers) |
 
 ## Merge-Warteschlange (wartet auf OK des Nutzers)
 
@@ -136,3 +136,4 @@ diese Runde), danach Branches umbenennen und Sitzungen „Voxel: <branch>“ nen
 | 2026-12-17 | `claude/weather-atmosphere` | Atmosphäre & Wetter D-W1–D-W3: `AtmosphereState`/`weather.json`, physikalischer Himmel, volumetrisches Licht (Merge `3181eb7`) |
 | 2026-12-16 | `claude/dreamy-meitner-4mepd0` → `e94cf9a` | Rendering-Performance D-R1 (Traversierung, indirektes Licht halbe Auflösung, Belegungsmasken, Inhaltsobergrenze, Pool-Spezialisierung, GPU-ms je Pass) |
 | 2026-12-16 | `claude/micro-voxel-engine` | Weltgenerierung bis „Wetlands, shores, water plants“ (`5b34f83`) direkt im Integrationsbranch (vor Einführung dieser Regeln) |
+| 2026-12-17 | `claude/sound` | Audio-Grundlage (miniaudio), Spielergeräusche, Voxel-Akustik, Fließwasser und Höhlentropfen (`302b792`) |
