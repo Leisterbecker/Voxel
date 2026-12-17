@@ -199,6 +199,12 @@ void Game::registerCommands() {
                   gs.recordsCapacity, gs.pendingBytes / 1048576.0, st.waitingForGpu, gs.outOfMemory ? ", GPU-SPEICHER VOLL" : "");
         log::info("{:.0f} FPS, GPU {:.2f} ms, Aufloesung {}x{}, Bearbeitete Chunks {}", 1000.0 / std::max(1e-3, lastFrameMs_),
                   renderer_.gpuFrameMs(), renderer_.renderExtent().width, renderer_.renderExtent().height, st.modifiedChunks);
+        std::map<std::string, int> perMat;
+        for (const auto& l : gpuWorld_.lights()) perMat[materials_->get(l.material).name]++;
+        std::string mats;
+        for (const auto& [name, n] : perMat) mats += std::format(" {} {}", name, n);
+        log::info("Leuchtende Voxel: {} Kaesten in Ebene 0 ({} ), {} direkt abgetastet", gpuWorld_.lights().size(), mats,
+                  renderer_.lightCount());
     });
 
     // --- Variables ---
@@ -232,6 +238,11 @@ void Game::registerCommands() {
     feature("render.skyOcclusion", "Himmelsverdeckung", FEATURE_SKY_OCCLUSION);
     feature("render.water", "Wasser", FEATURE_WATER);
     feature("render.lantern", "Laterne", FEATURE_LANTERN);
+    c.bindBool("renderer.lightSampling", "Leuchtende Voxel direkt abtasten (Lampen, Kristalle, Lava; aus = nur ueber den Abprall)",
+               renderer_.lightSampling);
+    c.bindFloat("renderer.lightThreshold",
+                "Schwelle fuer direkt abgetastete Lichter relativ zur Szenenhelligkeit (darunter nur ueber den Abprall)",
+                renderer_.lightThreshold, 0.0f, 10.0f);
     c.bindFloat("render.animTime", "Animationszeit von Himmel und Wolken in s (-1 = echte Zeit; Skripte: 0)", animTime_, -1.0f, 1e6f);
     c.bindBool("render.lanternAuto", "Laterne automatisch (Nacht, Hoehlen)", lanternAuto_);
     c.bindInt("debug.view", "Debug-Ansicht (0 normal, 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Himmel, 6 AO, 7 Laterne)",

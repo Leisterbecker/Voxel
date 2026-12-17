@@ -33,6 +33,7 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     vec4 taa;            // xy: subpixel jitter of this frame (pixels), z: 1 = TAA on, w: weight of the new frame
     ivec4 misc;          // x: brick pool shift (bricks per pool = 1 << x)
     LevelUniform levels[8];
+    vec4 lights;         // x: emissive lights in the light buffer (trace.glsl, D-R2), y: weight threshold (x E.averageLum), zw: unused
 } U;
 
 layout(std430, set = 0, binding = 2) readonly buffer GridBuffer { uint gridSlots[]; };

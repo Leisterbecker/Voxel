@@ -1,0 +1,12 @@
+{
+  "//": "Nacht- und Hoehlenszene fuer das Licht leuchtender Voxel (Laternen, Kristalle, Pilze; D-R2). Vorher-Nachher: --settings mit renderer.lightSampling false/true, dann --compare.",
+  "size": [960, 540],
+  "defaults": { "hour": 23, "debugView": 0 },
+  "shots": [
+    { "name": "dorf_nacht", "bookmark": "dorf" },
+    { "name": "laterne", "bookmark": "laterne" },
+    { "name": "laterne_licht", "bookmark": "laterne", "debugView": 5 },
+    { "name": "kristallhoehle", "bookmark": "kristallhoehle", "hour": 12 },
+    { "name": "mooshoehle", "bookmark": "mooshoehle", "hour": 12 }
+  ]
+}
