@@ -216,3 +216,4 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [ ] Weitere Arten: Wildschwein, Fuchs, Fische, weitere Insekten, Fledermäuse
 - [ ] Jahreszeiten (Winterfell, Brunft, Gesang im Frühjahr), Tiere untereinander (Räuber und Beute)
 - [ ] NPCs: Dorfbewohner mit Tagesablauf (Wege, Arbeit, Schlafen), Gespräche
+- [x] Interaktionskarte: Körper drücken Pflanzen weg und treten sie nieder, Zurückfedern (`interactionAt`, D-W8)

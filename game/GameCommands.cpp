@@ -113,8 +113,8 @@ void Game::registerCommands() {
                      // Compass direction the wind blows to (0 = north/-z, 90 = east/+x), as in weather.json.
                      const float dir = std::fmod(glm::degrees(std::atan2(v.x, -v.z)) + 360.0f, 360.0f);
                      log::info("Wind bei {:.0f} {:.0f}: {:.1f} m/s nach {:.0f} Grad (Mittel {:.1f} m/s, Boe x{:.2f}, "
-                               "Boeigkeit {:.2f})",
-                               p.x, p.z, speed, dir, mean, speed / std::max(mean, 1e-3f), w.gustiness());
+                               "Boeigkeit {:.2f}), {} Koerper druecken Pflanzen weg",
+                               p.x, p.z, speed, dir, mean, speed / std::max(mean, 1e-3f), w.gustiness(), sky_.pusherCount());
                  });
     c.addCommand("seed", "seed [zahl]", "Seed anzeigen oder setzen (baut die Welt neu)", [this](const Args& a) {
         if (a.size() > 1) setAssetPatch("worldgen.seed", std::to_string(std::stoll(a[1])));

@@ -228,6 +228,7 @@ private:
     Image transmittanceLut_, skyViewLut_; // atmosphere LUTs (fixed size)
     Image sunShadowMap_;                  // ray-traced shadow map for the volumetric light (persistent)
     Image precipMap_;                     // occluders seen from above: dry / snow-free spots, sheltered rain (D-W5)
+    Image interactionMap_;                // plants pushed aside by bodies (D-W8, persistent)
     AtmosphereUniforms atmosphere_{};
     bool historyValid_ = false;
     u32 historyIndex_ = 0;
@@ -255,6 +256,7 @@ private:
     VkPipeline volumetricPipeline_ = VK_NULL_HANDLE;
     VkPipeline sunShadowPipeline_ = VK_NULL_HANDLE;
     VkPipeline precipMapPipeline_ = VK_NULL_HANDLE;
+    VkPipeline interactionPipeline_ = VK_NULL_HANDLE;
     Buffer exposureBuffer_; // persistent eye adaptation state (host visible for the debug UI)
 
     std::array<Frame, FRAMES> frames_;

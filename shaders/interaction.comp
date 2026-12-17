@@ -1,0 +1,51 @@
+#version 460
+// Interaction map (D-W8): plants pushed aside by bodies (player, animals, NPCs) and springing back.
+//
+// 256 x 256 texels around the camera, anchored in world space (toroidal addressing). Every frame each texel: cleared
+// when it has just entered the window, decays towards rest (sideways push with the spring-back time, trampling
+// slower), then every pusher within reach pulls it towards "pushed outwards from the body's center, leaning in its
+// direction of motion" and tramples it a little. Read with `interactionAt` (weather.glsl); the renderer adds the
+// push to the wind bend of plant voxels (D-R4).
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+#include "common.glsl"
+
+void main() {
+    ivec2 local = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(local, INTERACTION_SIZE))) return;
+    ivec2 cell = ivec2(A.interaction.xy) + local;
+    ivec2 addr = interactionAddr(cell);
+    vec4 s = imageLoad(interactionMap, addr);
+    ivec2 prev = ivec2(A.interactionPrev.xy);
+    bool fresh = A.interactionPrev.w < 0.5 || any(lessThan(cell, prev)) || any(greaterThanEqual(cell, prev + INTERACTION_SIZE));
+    if (fresh || (U.flags.x & FEATURE_WEATHER) == 0u) s = vec4(0.0);
+
+    float dt = A.interaction.w;
+    float push = A.interactionLook.x, lean = A.interactionLook.y;
+    s.xy *= exp(-dt / A.interactionLook.z);
+    s.z *= exp(-dt / A.interactionLook.w);
+
+    vec2 p = (vec2(cell) + 0.5) * A.interaction.z;
+    int count = int(A.interactionPrev.z);
+    for (int i = 0; i < count; ++i) {
+        vec4 q = A.pushers[i];
+        vec2 d = p - q.xz;
+        float dist = length(d);
+        float r = q.w;
+        float k = 1.0 - smoothstep(0.4 * r, 1.6 * r, dist);
+        if (k <= 0.0) continue;
+        vec2 v = A.pusherVel[i].xy;
+        vec2 outward = dist > 1e-3 ? d / dist : vec2(0.0);
+        // Pushed outwards (most at the body's edge), leaning with the motion; never more than 1.5 x push.
+        vec2 target = outward * push * (0.4 + 0.6 * k) + v * lean;
+        float len = length(target);
+        if (len > 1.5 * push) target *= 1.5 * push / len;
+        s.xy = mix(s.xy, target, k * (1.0 - exp(-dt * 15.0)));
+        // Trampled where the body stands, faster while it moves through.
+        float speed = clamp(length(v) / 2.0, 0.0, 1.0);
+        s.z = min(1.0, s.z + k * k * A.interactionRate.x * dt * (0.3 + 0.7 * speed));
+    }
+    imageStore(interactionMap, addr, s);
+}

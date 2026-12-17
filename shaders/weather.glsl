@@ -63,6 +63,32 @@ vec3 windAt(vec3 worldM) {
 }
 
 // ---------------------------------------------------------------------------------------
+// Interaction map (D-W8): bodies push plants aside (interaction.comp)
+// ---------------------------------------------------------------------------------------
+
+// 256 x 256 texels around the camera, anchored in world space (toroidal addressing). xy: sideways displacement of a
+// full-height plant tip (m, x/z), z: trampled 0..1 (plant lies flat), w: unused.
+layout(set = 0, binding = 26, rgba16f) uniform image2D interactionMap;
+const ivec2 INTERACTION_SIZE = ivec2(256, 256);
+
+ivec2 interactionAddr(ivec2 cell) { return (cell % INTERACTION_SIZE + INTERACTION_SIZE) % INTERACTION_SIZE; }
+vec3 interactionTexel(ivec2 cell) {
+    ivec2 rel = cell - ivec2(A.interaction.xy);
+    if (any(lessThan(rel, ivec2(0))) || any(greaterThanEqual(rel, INTERACTION_SIZE))) return vec3(0.0);
+    return imageLoad(interactionMap, interactionAddr(cell)).xyz;
+}
+// Displacement of plants at a world point (m): xy sideways push of the tip (x/z), z trampled 0..1. Scale the push
+// with the height above the plant's base like the wind bend. Zero outside the map.
+vec3 interactionAt(vec3 worldM) {
+    if ((U.flags.x & FEATURE_WEATHER) == 0u) return vec3(0.0);
+    vec2 p = worldM.xz / A.interaction.z - 0.5;
+    ivec2 i = ivec2(floor(p));
+    vec2 f = p - vec2(i);
+    return mix(mix(interactionTexel(i), interactionTexel(i + ivec2(1, 0)), f.x),
+               mix(interactionTexel(i + ivec2(0, 1)), interactionTexel(i + ivec2(1, 1)), f.x), f.y);
+}
+
+// ---------------------------------------------------------------------------------------
 // Surfaces
 // ---------------------------------------------------------------------------------------
 
