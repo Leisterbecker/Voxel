@@ -78,7 +78,9 @@ public:
 private:
     void updateEditing(const Input& in, const dvec3& eye, const vec3& fwd);
     void drawUi(double fps, const dvec3& eye);
-    FrameUniforms buildUniforms(const dvec3& eye, const vec3& fwd, float time);
+    // `time`: real seconds (the renderer derives the frame time from it, e.g. for eye adaptation);
+    // `skyTime`: animation time of sky and clouds (fixed in automated runs for reproducible images).
+    FrameUniforms buildUniforms(const dvec3& eye, const vec3& fwd, float time, float skyTime);
     void teleport(dvec3 voxelPos, double liftMeters = 2.0);
     void setMapOpen(bool open);
     void drawWeatherUi();
