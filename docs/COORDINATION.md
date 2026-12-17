@@ -56,7 +56,7 @@ Bereichscode. Der Nutzer kann ihn fragen: „Was ist offen, in welcher Reihenfol
 
 | Bereich | Sitzung (Titel / ID) | Branch | Eigene Pfade (Schwerpunkt) |
 |---|---|---|---|
-| Rendering | Voxel: rendering / `session_013DcUwNygpxmHaugo6nqNCm` | `rendering` | `shaders/`, `engine/render/` |
+| Rendering | Voxel: rendering / `session_013DcUwMzCZmH9Xzs7UzRQ2h` | `rendering` | `shaders/`, `engine/render/` |
 | Wetter & Atmosphäre | Voxel: weather / `session_013DcUwNxKUM2zx2mSEmgS1y` | `weather` | Wetterzustand, Himmel, Wolken, Nebel (Shader-Teile in Absprache mit Rendering) |
 | Welt, Biome, Strukturen | Voxel: worldgen / `session_013DcUwNyK1gv35EY6eQdqB5` | `worldgen` | `engine/world/` (außer `World.*`), `assets/biomes.json`, `assets/worldgen.json`, `assets/structures.json`, `assets/models/` |
 | Tools & Debugging | Voxel: tools / `session_013DcUwJhok4hemep85e54vY` | `tools` | `game/MapTool.*`, Konsole, Profiler, `scenes/`, Debug-UI |
