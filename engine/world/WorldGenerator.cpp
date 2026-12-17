@@ -267,6 +267,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             s.trails = g.value("trails", 0.0f);
             s.oldPaths = g.value("oldPaths", 0.0f);
             s.mud = g.value("mud", 0.0f);
+            s.gameTrails = g.value("gameTrails", s.trails > 0.0f ? 1.0f : 0.0f);
             s.trailMat = mats_.id(g.value("trailMaterial", "trail"));
             s.oldPathMat = mats_.id(g.value("oldPathMaterial", "path_old"));
             s.cobbleMat = mats_.id(g.value("cobbleMaterial", "cobblestone"));
@@ -955,6 +956,10 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
                 }
             }
 
+    // Game trails (D-G7) only near the player and only if a trail can pass through this column at all.
+    const bool gameTrailsHere = level <= 2 && hydro_->gameTrailsInBox(static_cast<double>(x0), static_cast<double>(z0),
+                                                                      static_cast<double>(x0 + N * step),
+                                                                      static_cast<double>(z0 + N * step));
     for (int j = 0; j < N; ++j)
         for (int i = 0; i < N; ++i) {
             const int k = (i + 1) + (j + 1) * NP;
@@ -978,7 +983,8 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
                     return std::abs(n[k]) / std::max(std::sqrt(gx * gx + gz * gz), 1e-6f);
                 };
                 const Ground g = groundAt(surface_[biomes[k]], iso(groundN[0]), iso(groundN[1]), groundN[2][k], groundN[3][k],
-                                          static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step), col->slope[o]);
+                                          static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step), col->slope[o],
+                                          gameTrailsHere);
                 flags |= g.flags;
                 extra |= g.extra;
                 col->height[o] = h - g.lower - g.puddle;
@@ -1649,7 +1655,7 @@ float WorldGenerator::isoDistance(const NoiseField& n, double x, double z) const
 }
 
 WorldGenerator::Ground WorldGenerator::groundAt(const SurfaceBiome& b, float trail, float oldPath, float mud, float mask,
-                                                double x, double z, float slope) const {
+                                                double x, double z, float slope, bool withGameTrails) const {
     Ground g;
     if (slope > 0.9f) return g;
     // Puddles (D-G4) collect in worn spots of flat paths: their water stands just below the surrounding path, so a
@@ -1680,6 +1686,19 @@ WorldGenerator::Ground WorldGenerator::groundAt(const SurfaceBiome& b, float tra
             if (q < 0.5f) puddle(1.0f), stones();
         } else if (t < w + vergeWidth_) {
             g.extra |= EXT_VERGE;
+        }
+    }
+    // Game trails (D-G7): narrow animal paths down to the water, worn bare in the middle, wider where several meet.
+    if (withGameTrails && b.gameTrails > 0.0f && hydro_->enabled()) {
+        const Hydrology::Trail gt = hydro_->gameTrail(x, z);
+        if (gt.dist < 1e8f) {
+            const float w = gt.halfWidth * b.gameTrails * (0.8f + 0.4f * (vnoise(x, z, 6.0f / voxelSize_, 0x6A7E) * 0.5f + 0.5f));
+            if (gt.dist < w) {
+                const float q = gt.dist / w;
+                g.flags |= COL_TRAIL | (q < 0.45f ? COL_BARE : 0);
+                g.lower = std::max(g.lower, trailDepth_ * (1.0f - q * q) * treadAt());
+                if (q < 0.45f) puddle(0.8f);
+            }
         }
     }
     if (b.oldPaths > 0.0f && mask < 0.35f) {
@@ -1858,7 +1877,8 @@ void WorldGenerator::sampleSurfaceGrid(i64 x0, i64 z0, int nx, int nz, int step,
                     const float ddx = (nv[g + 1] - nv[g - 1]) / (2.0f * step), ddz = (nv[g + gx] - nv[g - gx]) / (2.0f * step);
                     return std::abs(nv[g]) / std::max(std::sqrt(ddx * ddx + ddz * ddz), 1e-6f);
                 };
-                s.ground = groundAt(surface_[biome], iso(groundN[0]), iso(groundN[1]), groundN[2][g], groundN[3][g], x, z, 0.0f).flags;
+                s.ground = groundAt(surface_[biome], iso(groundN[0]), iso(groundN[1]), groundN[2][g], groundN[3][g], x, z, 0.0f,
+                                    step * voxelSize_ <= 2.0f).flags;
             }
         }
 }
@@ -1888,6 +1908,12 @@ void WorldGenerator::sampleCaves(int count, const double* x, const double* y, co
         if (caveCarved(ch[i], ta[i], tb[i], depth, u))
             s.state = u.liquid != AIR && wy * voxelSize_ < u.liquidBelow ? CaveSample::LIQUID : CaveSample::AIR;
     }
+}
+
+std::vector<std::vector<vec2>> WorldGenerator::gameTrailsNear(dvec3 c, double r) const {
+    std::vector<std::vector<vec2>> out;
+    hydro_->gameTrailsNear(c.x - r, c.z - r, c.x + r, c.z + r, out);
+    return out;
 }
 
 dvec3 WorldGenerator::findSpawn() const {

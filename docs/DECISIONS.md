@@ -718,3 +718,22 @@ Spieler aus echten Verursachern (D-S2), ohne die Obergrenze zu sprengen. Grillen
 (Hüpfer), der Waldkauz die des Vogels mit eigener Gestalt (Gesichtsschleier, Farbformen) und angepassten Posen
 (Flügel am aufrechten Körper nach unten). `perchHeight` legt fest, in welcher Höhe ein Vogel Sitzplätze sucht.
 
+## D-G7 – Wildwechsel zum Wasser entlang des Abflussbaums
+Roadmap „Welt mit Charakter“, Punkt 1, dritter Teil. Tiere laufen zum Wasser bergab und nehmen dabei den bequemsten Weg,
+den auch das Wasser nimmt; Pfade verschiedener Herkunft laufen zur Tränke zusammen. Genau das liefert der Abflussbaum der
+Hydrologie-Kachel (D27), deshalb entstehen die Wildwechsel beim Kachelbau:
+- Ein Startpunkt je `spacing` (56 m) mit `chance` im Kachelkern; von dort den Empfängern (8-m-Raster) folgen, bis die
+  nächste Zelle Bach, Fluss, See oder Meer ist (höchstens `maxLength`, nie steiler als `maxSlope` zwischen zwei Zellen –
+  sonst kein Pfad). Wie bei Flüssen endet jeder Pfad an der ersten schon gezeichneten Zelle (Einmündung); die Breite
+  wächst mit der Zahl der Pfade, die eine Zelle nutzen. Seitlicher Versatz je Zelle (gehasht, für zusammenlaufende Pfade
+  gleich) und Chaikin-Glättung gegen das D8-Zickzack.
+- Der Generator fragt je Spalte `Hydrology::gameTrail` (Abstand zur Mittellinie, Halbbreite) und behandelt das Ergebnis wie
+  einen Trampelpfad (`COL_TRAIL`, Mitte kahl, eingetreten, Pfützen) – nur auf Ebene ≤ 2 und nur, wenn ein Pfad den
+  Spaltenblock überhaupt berührt (`gameTrailsInBox`). Je Biom `ground.gameTrails` (Breitenfaktor, Standard 1, wo es
+  Trampelpfade gibt); am Strand, im Moor usw. keine.
+- Eigenes 16-m-Bucket-Raster für die vielen kurzen Segmente und ein kleiner Kachel-Cache je Thread: mit 64-m-Buckets kostete
+  die Abfrage +6–9 % Chunk-Generierung, jetzt ≈ 1 % (Messstreuung). Ein Pfad reicht höchstens `trailReach` über seinen
+  Kachelkern hinaus, deshalb fragt eine Stelle nahe einer Kachelgrenze auch die Nachbarkachel ab.
+- `WorldGenerator::gameTrailsNear(center, radius)` liefert die Pfade als Polylinien – für Tierwege zur Tränke (creatures)
+  und spätere Kartenanzeige.
+Testszene `scenes/trails.json`.

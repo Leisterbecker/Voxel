@@ -44,6 +44,7 @@ struct SurfaceBiome {
     int grassMaxHeight = 4; // voxels
     // Ground features (D26): footpath and old-path networks (multipliers on the path width, 0 = none), mud share.
     float trails = 0.0f, oldPaths = 0.0f, mud = 0.0f;
+    float gameTrails = 0.0f; // width multiplier of animal trails to water (D-G7), default 1 where trails > 0
     MaterialId trailMat = AIR, oldPathMat = AIR, cobbleMat = AIR, mudMat = AIR, mudWetMat = AIR;
     float grassTallShare = 0.0f; // rough share of the area covered by tall-grass patches
     int grassTallHeight = 0;     // voxels, tallest blade inside such a patch
@@ -214,6 +215,9 @@ public:
     const std::string& biomeName(int index) const { return surface_[index].name; }
     std::vector<PointOfInterest> pointsOfInterest(dvec3 center, double radiusVoxels) const;
     dvec3 findSpawn() const;
+    // Game trails (D-G7): polylines (level-0 voxel coords, x/z) of animal trails from the land down to water that touch
+    // the square around `center`. For fauna paths (drinking places) and maps. Pure, thread-safe.
+    std::vector<std::vector<vec2>> gameTrailsNear(dvec3 center, double radiusVoxels) const;
     float voxelSize() const { return voxelSize_; }
     float seaLevelVoxels() const { return seaLevel_; }
     int seed() const { return seed_; }
@@ -345,7 +349,7 @@ private:
     };
     // trailDist/oldPathDist: approximate distance (voxels) to the path's center line (|noise| / |gradient|).
     Ground groundAt(const SurfaceBiome& b, float trailDist, float oldPathDist, float mud, float mask, double x, double z,
-                    float slope) const;
+                    float slope, bool withGameTrails = true) const;
     float isoDistance(const NoiseField& n, double x, double z) const;
     bool onGroundFeature(double x, double z, int biome) const; // for placements
 
