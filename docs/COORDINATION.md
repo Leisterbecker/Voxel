@@ -126,7 +126,6 @@ Alte Branches zum Löschen (nur der Nutzer kann löschen; aus der Cloud gesperrt
 
 | Branch | Inhalt | Getestet | Gemeinsame Dateien | Status |
 |---|---|---|---|---|
-| `rendering` | Fix: Belegungsmasken in eigenem Puffer (Binding 20), Bricks wieder 1 KiB → lavapipe-Brick-Pool 2048 statt 1032 MB (Meldung Welt-Sitzung) | Standardwelt lavapipe: 0 statt 4836 wartende Chunks, Bild wie `main`, Vulkan-Validierung ohne Meldungen | `GpuWorld.*`, `Renderer.cpp`, `common.glsl` | wartet auf OK des Nutzers |
 
 ### Bekannte Konflikte für die nächsten Merges
 - **Entscheidungsnummern:** `claude/happy-franklin-w5xoia` nutzt D12–D16 (Karte, Hot-Reload, Szenen,
@@ -141,6 +140,7 @@ Alte Branches zum Löschen (nur der Nutzer kann löschen; aus der Cloud gesperrt
 
 | Datum | Branch | Inhalt |
 |---|---|---|
+| 2026-12-17 | `rendering` → `a848713` | Fix: Belegungsmasken in eigenem Puffer (Binding 20), lavapipe-Brick-Pool wieder 2048 MB |
 | 2026-12-17 | `worldgen` | Höhleneingänge (D-G1), Inspektor-Abfrage `probe` (D-G2), `ClimateInfo::surfaceBiome` (`d8d843f`) |
 | 2026-12-17 | `claude/happy-franklin-w5xoia` → `15c0ff2` | Tools D-T1…D-T5: Ingame-Karte + `--map`-Ebenen, Konsole/cvars/Laufzeit-Patches/Hot-Reload, Bookmarks, Kamerapfade, Szenen, Benchmarks, `--compare`, Profiler (F5), Perfetto-Trace, Tracy optional |
 | 2026-12-17 | `claude/weather-atmosphere` | Atmosphäre & Wetter D-W1–D-W3: `AtmosphereState`/`weather.json`, physikalischer Himmel, volumetrisches Licht (Merge `3181eb7`) |
