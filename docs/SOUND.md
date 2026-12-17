@@ -108,6 +108,8 @@ dichten Wald). Mix im Audio-Thread: ~0,3 ms je 1/60 s bei 8–10 Stimmen plus Ha
 * **Wetter**: Ein Wettersystem implementiert `EnvironmentProvider::environmentAt(pos, time)` und meldet sich mit
   `AudioSystem::setEnvironmentProvider`. Wind, Böen, Niederschlag, Gewitter und Nebel stehen dann allen Providern
   zur Verfügung (`CauseContext::environment`), und die Luftdämpfung nutzt Nebel und Niederschlag.
+  **Umgesetzt** (D-W4): `game/WeatherEnvironment` liefert die Werte aus dem `AtmosphereState`, `Game` meldet ihn an.
+  Im Offline-Test mit `--audio-test … --weather storm|rain|snow|fog` (das Sekundenlog nennt die Werte).
 * **Weitere Weltgeräusche**: neue Klasse `SoundCauseProvider` (siehe `WorldSounds.*`), registriert in
   `addWorldSoundCauses`. Sie darf Strahlen (`CauseContext::rays`), den Generator (auch im `JobSystem`) und den
   Umweltzustand lesen.

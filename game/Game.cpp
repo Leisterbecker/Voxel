@@ -612,6 +612,7 @@ void Game::initAudio() {
         audio_ = std::make_unique<audio::AudioSystem>(as, loadJson("sounds.json"), *materials_, voxelSize_,
                                                       !options_.audioOut.empty(), out);
         audio::addWorldSoundCauses(*audio_);
+        audio_->setEnvironmentProvider(&weatherEnvironment_);
         playerAudio_ = std::make_unique<PlayerAudio>(*audio_, *materials_, voxelSize_);
     } catch (const std::exception& e) {
         log::error("Audio aus: {}", e.what());

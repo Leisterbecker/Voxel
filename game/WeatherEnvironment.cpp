@@ -1,0 +1,33 @@
+#include "WeatherEnvironment.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace game {
+
+vox::audio::EnvironmentState environmentFromWeather(const vox::AtmosphereState& w, float hour, float altitude, float fogTop) {
+    vox::audio::EnvironmentState e;
+    e.hour = hour;
+    e.windSpeed = std::max(w.windSpeed, 0.0f);
+    const float d = glm::radians(w.windDir); // 0 = north (-z), 90 = east (+x), direction the wind blows to
+    e.windDirection = vox::vec3(std::sin(d), 0.0f, -std::cos(d));
+    e.gustiness = std::clamp(w.windGust, 0.0f, 1.0f);
+    e.precipitation = std::clamp(std::max(w.rain, w.snow), 0.0f, 1.0f);
+    e.snow = w.snow > w.rain;
+    e.thunder = std::clamp(w.storm, 0.0f, 1.0f);
+    // Fog as the share of light lost over 100 m at the listener's height (haze alone stays small, dense fog ~1).
+    const float fogProfile = std::min(1.0f, std::exp(-w.fogFalloff * (altitude - fogTop)));
+    const float haze = w.hazeDensity * std::min(1.0f, std::exp(-w.hazeFalloff * altitude));
+    e.fog = std::clamp(1.0f - std::exp(-(w.fogDensity * fogProfile + haze) * 100.0f), 0.0f, 1.0f);
+    // The weather has no temperature yet: keep the neutral default, below freezing while it snows.
+    if (w.snow > 0.05f) e.temperature = std::min(e.temperature, -2.0f);
+    return e;
+}
+
+vox::audio::EnvironmentState WeatherEnvironment::environmentAt(vox::dvec3 position, double /*time*/) const {
+    const float altitude = static_cast<float>(position.y) * voxelSize_;
+    const vox::AtmosphereState& w = weather_.state();
+    return environmentFromWeather(w, hour_, altitude, fogBase_ + w.fogTop);
+}
+
+} // namespace game
