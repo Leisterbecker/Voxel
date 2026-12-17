@@ -163,6 +163,14 @@ float lowpassCoef(float hz, float sr) {
     return 1.0f - std::exp(-2.0f * PI * std::max(hz, 20.0f) / sr);
 }
 
+// Output meter, fed from the engine's process callback (audio thread).
+void meterProcess(void* user, float* frames, ma_uint64 frameCount) {
+    auto* peak = static_cast<std::atomic<float>*>(user);
+    float p = peak->load(std::memory_order_relaxed) * 0.9f; // decays per callback (~10 ms)
+    for (ma_uint64 i = 0; i < frameCount * 2; ++i) p = std::max(p, std::abs(frames[i]));
+    peak->store(p, std::memory_order_relaxed);
+}
+
 } // namespace
 
 struct AudioEngine::Impl {
@@ -182,6 +190,8 @@ struct AudioEngine::Impl {
     bool reverbInit = false;
     std::vector<std::unique_ptr<Voice>> voices;
     u32 rate = 48000;
+    std::atomic<float> peak{0.0f};
+    std::string device;
 
     Voice* get(VoiceId id) {
         if (id == 0) return nullptr;
@@ -209,6 +219,8 @@ bool AudioEngine::init(const EngineConfig& config) {
     ma_engine_config ec = ma_engine_config_init();
     ec.channels = 2;
     ec.listenerCount = 1;
+    ec.onProcess = meterProcess;
+    ec.pProcessUserData = &m.peak;
     if (config.offline) {
         // Offline: no device; render() pulls the mix. Streams still decode on miniaudio's resource manager thread
         // (ma_sound waits for a stream's first page, which needs that thread).
@@ -261,7 +273,13 @@ bool AudioEngine::init(const EngineConfig& config) {
         ma_node_attach_output_bus(&v->node, 0, &m.groups[0], 0);
         ma_node_attach_output_bus(&v->node, 1, &m.reverb, 0);
     }
-    log::info("Audio: {} mode, {} Hz, {} voices", config.offline ? "offline" : "device", m.rate, m.voices.size());
+    if (ma_device* dev = ma_engine_get_device(&m.engine)) {
+        char name[256] = {};
+        ma_device_get_name(dev, ma_device_type_playback, name, sizeof(name), nullptr);
+        m.device = std::string(ma_get_backend_name(dev->pContext->backend)) + ": " + name;
+    }
+    log::info("Audio: {} mode, {} Hz, {} voices{}{}", config.offline ? "offline" : "device", m.rate, m.voices.size(),
+              m.device.empty() ? "" : ", ", m.device);
     return true;
 }
 
@@ -286,6 +304,9 @@ bool AudioEngine::active() const { return impl_->engineInit; }
 bool AudioEngine::offline() const { return impl_->cfg.offline; }
 u32 AudioEngine::sampleRate() const { return impl_->rate; }
 int AudioEngine::voiceCapacity() const { return static_cast<int>(impl_->voices.size()); }
+std::string AudioEngine::deviceDescription() const { return impl_->device; }
+float AudioEngine::outputPeak() const { return impl_->peak.load(std::memory_order_relaxed); }
+
 int AudioEngine::busyVoices() const {
     int n = 0;
     for (const auto& v : impl_->voices) n += v->busy ? 1 : 0;

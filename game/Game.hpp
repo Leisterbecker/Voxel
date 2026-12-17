@@ -76,6 +76,7 @@ struct LaunchOptions {
     std::filesystem::path synthSounds;   // write the procedural placeholder sounds into this folder and exit
     std::string gait = "walk";           // --audio-test: sneak | walk | run
     double jumpEvery = 0.0;              // --audio-test: jump every n seconds
+    bool audioDevice = false;            // --audio-test: play on the real output device instead of mixing offline
     static LaunchOptions parse(int argc, char** argv);
 };
 
