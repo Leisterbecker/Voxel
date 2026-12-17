@@ -203,7 +203,8 @@ public:
         float height = 0.0f;                       // terrain surface, level-0 voxels (settled)
         float water = 0.0f;                        // water surface (voxels): sea level or river/lake surface
         u8 waterKind = 0;                          // 0 none/sea, 1 river, 2 lake/pond/bog pool
-        int biome = 0;
+        int biome = 0;                             // climate biome (selectBiome)
+        int surfaceBiome = 0;                      // biome used for the surface, incl. "shore"/"wetland" (D27)
     };
     ClimateInfo climateAt(double x, double z) const;
     // Underground biome at a level-0 voxel position, -1 above the cave zone (less than caveMinDepth below the surface).

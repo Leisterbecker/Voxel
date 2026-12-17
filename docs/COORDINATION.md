@@ -86,7 +86,7 @@ Neue Branches zweigen von `origin/main` ab.
 | Rendering/Welt (Info von Sound) | – | `materials.json`: jedes Material hat `"acoustic"`; neue Materialien bitte mit Kategorie aus `assets/sounds.json` anlegen (sonst Standard je Typ) |
 | Alle (Info von Sound) | – | Hooks in gemeinsamen Dateien: `game/Game.*` (Audio-Init, Update nach `world_->update`, Abbauen/Bauen, Debug-Abschnitt „Audio“), `game/Player.*` (`PlayerControl::sneaking`), `World::chunk0()` (schneller Chunk-Zugriff für Strahlen), `MaterialDef::acoustic`, `settings.json` → `audio` |
 | Build (Info von Sound) | – | neue Abhängigkeit miniaudio 0.11.26 in `cmake/Dependencies.cmake` (C-Bibliothek, Backends WASAPI/DSound/Pulse/ALSA/CoreAudio/Null) |
-| Tools (Inspektor: Biom/Untergrundbiom unter dem Fadenkreuz) | Welt: Abfrage-API im Generator | offen. Hinweis: `claude/happy-franklin-w5xoia` ergänzt für die Karte bereits `WorldGenerator::sampleSurfaceGrid`/`sampleCaves` (+ `caveCarved`, `label`/`mapColor` je Biom); spiegelt die Regeln von `surfaceAt`/`buildColumn` – bei Änderungen dort bitte mitziehen oder Tools Bescheid geben |
+| Tools (Inspektor: Biom/Untergrundbiom unter dem Fadenkreuz) | Welt: Abfrage-API im Generator | bereit in `worldgen`: `WorldGenerator::probe(dvec3 posVoxels)` (D-G2), stützt sich auf `climateAt`/`undergroundBiomeAt`; `ClimateInfo::surfaceBiome` neu (inkl. shore/wetland), `undergroundBiomeAt` nutzt jetzt das Oberflächenbiom wie die Chunk-Erzeugung. Hinweis für `sampleCaves`: Höhleneingänge (D-G1, `carveEntrances`) werden nach dem Höhlenrauschen gegraben – die Karte kennt sie über `pointsOfInterest` (`cave`). Wartet auf Merge. |
 
 ## Merge-Runde 1 und Umbenennung (vom Nutzer beauftragt, 2026-12-16)
 
@@ -126,6 +126,7 @@ Alte Branches zum Löschen (nur der Nutzer kann löschen; aus der Cloud gesperrt
 
 | Branch | Inhalt | Getestet | Gemeinsame Dateien | Status |
 |---|---|---|---|---|
+| `worldgen` | Höhleneingänge (Doline, Höhlenmund, Wurzelhöhle, Stollen, Meereshöhle; D-G1), Inspektor-Abfrage `probe` auf `climateAt` (D-G2), `ClimateInfo::surfaceBiome` | auf cc7ab7c, baut; `--map` listet Eingänge, Probe geprüft (Doline, Moor, Fluss), Screenshot Doline | `docs/*` (angehängt), `game/MapTool.cpp` (+5 Zeilen), `WorldGenerator.*` (Sound-Abfragen erweitert) | wartet auf OK des Nutzers |
 
 ### Bekannte Konflikte für die nächsten Merges
 - **Entscheidungsnummern:** `claude/happy-franklin-w5xoia` nutzt D12–D16 (Karte, Hot-Reload, Szenen,
