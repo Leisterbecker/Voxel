@@ -181,6 +181,12 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     lodRegions_ = rs.value("lodRegions", lodRegions_);
     renderer_.lightSampling = rs.value("lightSampling", renderer_.lightSampling);
     renderer_.lightThreshold = rs.value("lightThreshold", renderer_.lightThreshold);
+    if (const auto ws = rs.find("windSway"); ws != rs.end() && ws->is_object()) {
+        renderer_.windSway = ws->value("strength", renderer_.windSway);
+        renderer_.windSwayRange = ws->value("range", renderer_.windSwayRange);
+        renderer_.windSwayLean = ws->value("lean", renderer_.windSwayLean);
+        renderer_.windSwayFlutter = ws->value("flutter", renderer_.windSwayFlutter);
+    }
     taa_ = rs.value("taa", taa_);
     lodBand_ = rs.value("lodBand", lodBand_);
     if (rs.contains("autoExposure")) {

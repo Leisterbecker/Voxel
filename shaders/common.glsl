@@ -35,6 +35,9 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     LevelUniform levels[8];
     vec4 lights;         // x: emissive lights in the light buffer (trace.glsl, D-R2), y: weight threshold (x E.averageLum), zw: unused
     vec4 instances;      // x: dynamic voxel instances in the instance buffer (instances.glsl, D-R3), y: groups
+    vec4 sway;           // plants in the wind (trace.glsl, D-R4): x: strength (0 = off), y: range (level-0 voxels),
+                         //    z: lean, w: flutter (m of bend per m/s of wind and m^2 of height above the plant's base)
+    vec4 swayTime;       // x: animation time of the plants (s)
 } U;
 
 layout(std430, set = 0, binding = 2) readonly buffer GridBuffer { uint gridSlots[]; };
@@ -78,6 +81,10 @@ struct Material {
 layout(std430, set = 0, binding = 5) readonly buffer MaterialBuffer { Material materials[]; };
 
 const uint SLOT_UNIFORM = 0x80000000u;
+// Dense brick entries in the record buffer: brick index + 1 in the low 30 bits, BRICK_SWAY if the brick holds plants
+// that bend in the wind (D-R4).
+const uint BRICK_SWAY = 0x40000000u;
+const uint BRICK_INDEX = 0x3FFFFFFFu;
 const uint SLOT_MISSING = 0x7FFFFFFFu; // content without GPU memory yet: use the next coarser level there
 const uint MAT_SOLID = 1u;
 const uint MAT_LIQUID = 2u;
@@ -198,7 +205,7 @@ uint voxelAt(int level, ivec3 v) {
     uint be = records[(sv - 1u) * 64u + uint(b.x + b.y * 4 + b.z * 16)];
     if (be == 0u) return 0u;
     if ((be & SLOT_UNIFORM) != 0u) return be & 0xFFFFu;
-    return brickVoxel(be - 1u, local & 7);
+    return brickVoxel((be & BRICK_INDEX) - 1u, local & 7);
 }
 
 // ---------------------------------------------------------------------------------------

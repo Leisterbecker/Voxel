@@ -51,6 +51,8 @@ void GpuWorld::init(VulkanContext& vk, const WorldSettings& settings, size_t bri
     emissive_.resize(materials.size());
     materialTable_ = materials;
     for (size_t i = 0; i < materials.size(); ++i) emissive_[i] = materials[i].params.x > 0.0f ? 1 : 0;
+    sway_.resize(materials.size());
+    for (size_t i = 0; i < materials.size(); ++i) sway_[i] = materials[i].params.w > 0.0f ? 1 : 0;
 
     // Materials and an empty grid are uploaded once, synchronously.
     const size_t matBytes = materials.size() * sizeof(GpuMaterial);
@@ -82,6 +84,7 @@ void GpuWorld::updateMaterials(const std::vector<GpuMaterial>& materials) {
     materialTable_ = materials;
     // Light boxes of chunks already on the GPU keep the old emissive set until they are uploaded again.
     for (size_t i = 0; i < materials.size(); ++i) emissive_[i] = materials[i].params.x > 0.0f ? 1 : 0;
+    for (size_t i = 0; i < materials.size(); ++i) sway_[i] = materials[i].params.w > 0.0f ? 1 : 0;
 }
 
 void GpuWorld::shutdown() {
@@ -154,13 +157,14 @@ u32 GpuWorld::uploadChunk(const Chunk& chunk) {
             u64 occupancy = 0;
             MaterialId glowMat = AIR; // bounds of the first emissive material in the brick (others: rare, own pass)
             std::array<int, 3> lo{BRICK_SIZE, BRICK_SIZE, BRICK_SIZE}, hi{0, 0, 0};
-            bool moreGlow = false;
+            bool moreGlow = false, swaying = false;
             for (int z = 0; z < BRICK_SIZE; ++z)
                 for (int y = 0; y < BRICK_SIZE; ++y)
                     for (int x = 0; x < BRICK_SIZE; ++x) {
                         const MaterialId m = br->v[inBrickIndex(x, y, z)];
                         if (m == AIR) continue;
                         occupancy |= u64(1) << ((x >> 1) + 4 * (y >> 1) + 16 * (z >> 1));
+                        if (m < sway_.size() && sway_[m]) swaying = true;
                         if (m >= emissive_.size() || !emissive_[m]) continue;
                         if (glowMat == AIR) glowMat = m;
                         if (m != glowMat) {
@@ -170,6 +174,7 @@ u32 GpuWorld::uploadChunk(const Chunk& chunk) {
                         lo = {std::min(lo[0], x), std::min(lo[1], y), std::min(lo[2], z)};
                         hi = {std::max(hi[0], x + 1), std::max(hi[1], y + 1), std::max(hi[2], z + 1)};
                     }
+            if (swaying) entries[b] |= BRICK_SWAY;
             if (glowMat != AIR) addLight(glowMat, b, lo, hi);
             if (moreGlow) {
                 // Further emissive materials in the same brick: one box each.

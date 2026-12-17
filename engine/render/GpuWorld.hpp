@@ -33,7 +33,9 @@ class GpuWorld : public ChunkGpuSink {
 public:
     static constexpr int FRAMES = 2;
     static constexpr int MAX_BRICK_POOLS = 16; // must match shaders/common.glsl
-    static constexpr size_t GPU_BRICK_BYTES = sizeof(Brick); // 1 KiB, must match BRICK_WORDS in common.glsl
+    static constexpr size_t GPU_BRICK_BYTES = sizeof(Brick);
+    // Flag on dense brick entries in the record buffer: the brick holds plants that bend in the wind (D-R4).
+    static constexpr u32 BRICK_SWAY = 0x40000000u; // must match shaders/common.glsl // 1 KiB, must match BRICK_WORDS in common.glsl
 
     void init(VulkanContext& vk, const WorldSettings& settings, size_t brickBudgetMB, u32 recordCapacity,
               size_t stagingMB, const std::vector<GpuMaterial>& materials);
@@ -127,6 +129,7 @@ private:
     };
     std::vector<std::vector<LocalLight>> recordLights_;
     std::vector<u8> emissive_; // per material id: 1 if it glows
+    std::vector<u8> sway_;     // per material id: 1 if it bends in the wind
     std::vector<GpuMaterial> materialTable_;
     std::shared_ptr<const std::vector<LightBox>> lights_ = std::make_shared<std::vector<LightBox>>();
     bool outOfMemory_ = false;

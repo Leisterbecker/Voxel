@@ -771,6 +771,8 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     selectLights(u, f);
     if (instanceProvider) instanceProvider(static_cast<double>(u.camUp.w), instances_);
     prepareInstances(u, f);
+    u.sway = vec4(std::max(windSway, 0.0f), windSwayRange / std::max(u.camPos.w, 1e-4f), windSwayLean, windSwayFlutter);
+    u.swayTime = vec4(windSwayTime >= 0.0f ? windSwayTime : u.camUp.w, 0.0f, 0.0f, 0.0f);
     std::memcpy(f.uniforms.mapped, &u, sizeof(u));
     std::memcpy(f.atmosphere.mapped, &atmosphere_, sizeof(atmosphere_));
     prev_ = u;
