@@ -115,8 +115,14 @@
 - [x] GPU-Zeiten pro Pass (F1, Log), `--features-off` zum Aufschlüsseln
 - [x] Traversierung beschleunigt, indirektes Licht in halber Auflösung (D-R1)
 - [x] Brick-Belegungsbits: leere 2³-Zellen überspringen (D-R1)
-- [ ] Weitere Performance: Schattenstrahl am Abprallpunkt
-      einsparen/cachen, Render-Skalierung mit TAA-Hochskalierung
+- [x] Direkter Folgeschritt im Brick, Inhaltsobergrenze je Ebene, Pool-Anzahl als Spezialisierungskonstante (D-R1)
+- [ ] Weitere Performance (siehe `docs/handoff/rendering.md`): Höhenkarte je Chunk-Spalte für Strahlen nach oben,
+      Schattenstrahl am Abprallpunkt aus dem Bild wiederverwenden, Render-Skalierung mit TAA-Hochskalierung als
+      Qualitätsstufe – zuerst auf der GTX 1660 messen
+- [ ] Abdeckung statt Mehrheit in den Mip-Stufen für Laub (ferne Kronen bleiben dicht, TAA mittelt), angelehnt an
+      Nanite Foliage
+- [ ] Vegetation instanzieren (Modell einmal im Speicher, Chunks halten Verweise; Strahl springt ins Modell):
+      weniger Speicher, schnelleres Streaming, Wind durch Biegen im Modellraum – gemeinsam mit Welt und Wetter
 - [x] Tracy-Profiler einbinden (optional, CPU-Seite), Profiler-Fenster F5 mit GPU-Zeiten pro Pass
 - [ ] Tracy-GPU-Zonen (TracyVkZone) für die Vulkan-Durchgänge
 - [ ] Chunk-Kompression im Speicher (Palette/RLE) für größere Sichtweite
