@@ -117,35 +117,79 @@ uvec2 swayBrickOcc(ivec3 bAbs) {
     return brickSwayOcc[(be & BRICK_INDEX) - 1u];
 }
 // Cells of brick bAbs that may show something once plants bend: its own occupancy, plus the cells with voxels that
-// can bend (GpuWorld: 2+ swaying voxels below them) of it and its upwind neighbor bricks, moved downwind by the
-// cells (up to SWAY_MAX_SHIFT voxels). Computed once per brick, so empty cells are skipped again.
-uvec2 swayDilate(uvec2 occOwn, uint ownIndex, ivec3 bAbs) {
+// can bend (GpuWorld: 2+ swaying voxels below them) of it and its neighbor bricks, moved by up to SWAY_MAX_SHIFT
+// voxels: downwind only, or in every direction where bodies push plants aside (`anyDir`). Computed once per brick,
+// so empty cells are skipped again.
+uvec2 swayDilate(uvec2 occOwn, uint ownIndex, ivec3 bAbs, bool anyDir) {
+    const int K = (SWAY_MAX_SHIFT + 1) / 2; // cells a voxel can move
     ivec2 sd = ivec2(sign(gSwayDir));
+    ivec2 lo = anyDir ? ivec2(-1) : min(-sd, ivec2(0)), hi = anyDir ? ivec2(1) : max(-sd, ivec2(0));
     uvec2 res = occOwn; // what stays in place
-    uvec2 movers = brickSwayOcc[ownIndex];
-    for (int bx = 0; bx <= (sd.x != 0 ? 1 : 0); ++bx)
-        for (int bz = 0; bz <= (sd.y != 0 ? 1 : 0); ++bz) {
-            ivec2 o = -sd * ivec2(bx, bz); // brick offset of the source brick
-            uvec2 m = (bx == 0 && bz == 0) ? movers : swayBrickOcc(bAbs + ivec3(o.x, 0, o.y));
+    for (int ox = lo.x; ox <= hi.x; ++ox)
+        for (int oz = lo.y; oz <= hi.y; ++oz) {
+            uvec2 m = (ox == 0 && oz == 0) ? brickSwayOcc[ownIndex] : swayBrickOcc(bAbs + ivec3(ox, 0, oz));
             if (m == uvec2(0u)) continue;
-            for (int kx = 0; kx <= (sd.x != 0 ? (SWAY_MAX_SHIFT + 1) / 2 : 0); ++kx)
-                for (int kz = 0; kz <= (sd.y != 0 ? (SWAY_MAX_SHIFT + 1) / 2 : 0); ++kz)
-                    res |= cellShiftZ(cellShiftX(m, 4 * o.x + kx * sd.x), 4 * o.y + kz * sd.y);
+            ivec2 kLo = anyDir ? ivec2(-K) : min(sd * K, ivec2(0)), kHi = anyDir ? ivec2(K) : max(sd * K, ivec2(0));
+            for (int kx = kLo.x; kx <= kHi.x; ++kx)
+                for (int kz = kLo.y; kz <= kHi.y; ++kz)
+                    res |= cellShiftZ(cellShiftX(m, 4 * ox + kx), 4 * oz + kz);
         }
     return res;
 }
 
-// Whole-voxel shift of plant voxel q (material m, `below` swaying voxels under it) along the ray's wind direction.
-ivec2 swayShiftOf(ivec3 q, uint m, uint below) {
+// Bodies pushing plants aside (interaction map, D-W8). The map is read per voxel only in bricks where samples at
+// the brick's corners and center show a push or trampling; elsewhere the wind alone bends the plants.
+// A body pushes a plant's voxels aside by the map's push times (h / SWAY_PUSH_HEIGHT)^2, at most the full push: short
+// grass gives way as much as tall grass, the base stays.
+const float SWAY_PUSH_HEIGHT = 0.3; // m
+bool gSwayPush = false;
+vec3 swayWorldM(ivec3 v) { return (vec3(v) + 0.5 + vec3(U.origin.xyz)) * U.camPos.w; }
+bool swayPushNear(ivec3 bAbs) {
+    vec3 c = swayWorldM(bAbs * 8 + 3) + 0.05; // brick center (m)
+    // Only near a body: its push reaches 1.6 x its radius, trampled trails spring back within seconds (10 m).
+    bool near = false;
+    for (int i = 0; i < int(A.interactionPrev.z) && !near; ++i) {
+        vec2 d = c.xz - A.pushers[i].xz;
+        near = dot(d, d) < 100.0;
+    }
+    if (!near) return false;
+    float m = 0.0;
+    for (int i = 0; i < 9; ++i) { // 3 x 3 samples reaching 0.2 m past the brick (pushes from next door)
+        vec3 a = interactionAt(c + vec3(float(i % 3 - 1), 0.0, float(i / 3 - 1)) * 0.6);
+        m = max(m, max(length(a.xy), a.z));
+    }
+    return m > 1e-3;
+}
+
+// Direction in which the plants at display voxel v bend (unit), and the push there (xy, m) and trampling (z).
+struct SwayField {
+    vec2 dir;
+    vec3 push;
+};
+SwayField swayField(ivec3 v) {
+    SwayField f;
+    f.push = gSwayPush ? interactionAt(swayWorldM(v)) : vec3(0.0);
+    vec2 d = gSwayDir * (gSwaySpeed * U.sway.x * U.sway.z * SWAY_PUSH_HEIGHT * SWAY_PUSH_HEIGHT) + f.push.xy;
+    f.dir = dot(d, d) > 1e-8 ? normalize(d) : gSwayDir;
+    return f;
+}
+
+// Whole-voxel shift of plant voxel q (material m, `below` swaying voxels under it) along f.dir, or (-99, -99) if the
+// voxel is trampled flat (not shown).
+ivec2 swayShiftOf(ivec3 q, uint m, uint below, SwayField f) {
+    if (f.push.z > 0.0 && float(below) >= mix(16.0, 2.0, f.push.z)) return ivec2(-99); // trampled: only the base stays
     if (below < 2u) return ivec2(0); // the base stays (matches the mover cells of GpuWorld)
     float vs = U.camPos.w;
     float hm = (float(below) + 0.5) * vs; // height above the plant's base
     ivec3 a = q + U.origin.xyz;
     float phase = float(hash32(uint(a.x >> 2) * 73856093u ^ uint(a.z >> 2) * 19349663u) & 1023u) * 0.00614;
     float flutter = sin(U.swayTime.x * (1.7 + 0.08 * gSwaySpeed) + phase);
-    float bend = swayOf(m) * U.sway.x * hm * hm * gSwaySpeed * max(U.sway.z + U.sway.w * flutter, 0.0); // meters
+    float sw = swayOf(m);
+    float wind = sw * U.sway.x * gSwaySpeed * max(U.sway.z + U.sway.w * flutter, 0.0) * dot(gSwayDir, f.dir) * hm * hm;
+    float push = sw * dot(f.push.xy, f.dir) * min(hm * hm / (SWAY_PUSH_HEIGHT * SWAY_PUSH_HEIGHT), 1.0);
+    float bend = wind + push; // meters along f.dir
     float cells = round(clamp(bend / vs, 0.0, float(SWAY_MAX_SHIFT)));
-    return ivec2(round(gSwayDir * cells));
+    return ivec2(round(f.dir * cells));
 }
 
 uint swayVoxel(ivec3 v, out ivec3 shift) {
@@ -154,18 +198,19 @@ uint swayVoxel(ivec3 v, out ivec3 shift) {
     float sw0 = swayOf(w0.x);
     if (w0.x != 0u && sw0 <= 0.0) return w0.x; // rigid content stays where it is
     swayWind(v);
+    SwayField f = swayField(v);
     // Most plant voxels (the lower parts) stay in place: then this voxel shows itself.
-    if (sw0 > 0.0 && swayShiftOf(v, w0.x, w0.y) == ivec2(0)) return w0.x;
+    if (sw0 > 0.0 && swayShiftOf(v, w0.x, w0.y, f) == ivec2(0)) return w0.x;
     // Otherwise a plant voxel from upwind may have been bent onto this one (upper parts first).
     ivec2 prev = ivec2(0);
     for (int k = SWAY_MAX_SHIFT; k >= 1; --k) {
-        ivec2 s2 = ivec2(round(gSwayDir * float(k)));
+        ivec2 s2 = ivec2(round(f.dir * float(k)));
         if (s2 == prev || s2 == ivec2(0)) continue;
         prev = s2;
         ivec3 q = v - ivec3(s2.x, 0, s2.y);
         uvec2 wq = swayLookup(q);
         if (swayOf(wq.x) <= 0.0) continue;
-        if (swayShiftOf(q, wq.x, wq.y) == s2) {
+        if (swayShiftOf(q, wq.x, wq.y, f) == s2) {
             shift = ivec3(s2.x, 0, s2.y);
             return wq.x;
         }
@@ -245,7 +290,8 @@ bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, 
                 gSwayBrick = bAbs;
                 gSwayBrickEntry = be;
                 swayWind(v);
-                occ = swayDilate(occ, (be & BRICK_INDEX) - 1u, bAbs);
+                gSwayPush = swayPushNear(bAbs);
+                occ = swayDilate(occ, (be & BRICK_INDEX) - 1u, bAbs, gSwayPush);
             }
         }
         if (be == 0u || ((be & SLOT_UNIFORM) != 0u && skipMaterial(be & 0xFFFFu, skipMask))) {
