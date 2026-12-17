@@ -17,7 +17,7 @@
     "oceanDepthScale": 3.0
   },
   "hydrology": {
-    "//": "Regional erosion, lakes and rivers (D27). Sizes in m, catchments in km^2 (rain-weighted).",
+    "//": "Regional erosion, lakes and rivers (D27). Sizes in m, catchments in km^2 (rain-weighted). Shores (D-G3): lakeReach = lake zone beyond the last lake cell, shoreSlope = rim fall-off, seamBlend = tile border blend half width, bogPoolSlope = max ground drop per m around a bog pool.",
     "enabled": true,
     "cellSize": 8.0, "tileSize": 2048.0, "margin": 768.0,
     "erosionIterations": 8, "erosionK": 0.12, "erosionM": 0.5,
@@ -26,7 +26,8 @@
     "minWidth": 1.2, "maxWidth": 16.0, "minDepth": 0.3, "maxDepth": 2.5,
     "bankWidth": 4.0, "bankHeight": 0.4, "lakeMinDepth": 0.3, "meander": 0.35,
     "lakeDepth": 4.0, "lakeArea": 0.01, "pondDepth": 1.2, "pondChance": 0.25,
-    "riverbedMaterial": "riverbed", "lakebedMaterial": "lakebed", "shoreHeight": 1.0, "bogPoolDepth": 0.35
+    "riverbedMaterial": "riverbed", "lakebedMaterial": "lakebed", "shoreHeight": 1.0, "bogPoolDepth": 0.35,
+    "lakeReach": 16.0, "shoreSlope": 0.6, "seamBlend": 64.0, "bogPoolSlope": 0.1
   },
   "ground": {
     "//": "Ground features (D26). trailWidth/oldPathWidth: half-width in m (biomes scale it), mudDepth: wallow depth in m.",

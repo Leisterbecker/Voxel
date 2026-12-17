@@ -16,6 +16,7 @@ Entscheidungen dieses Bereichs: D22–D27 (vor den Bereichskürzeln), danach D-G
 | Wasser-/Uferpflanzen (`inWater`/`onWater`, `waterDepth`, `waterBody`) | `structures.json`, `collectPlacements` | D27 |
 | Höhleneingänge (Höhlenmund, Doline, Wurzelhöhle, Stollen, Meereshöhle) | `CaveEntrances.cpp`, `worldgen.json` → `caves.entrances` | D-G1 |
 | Inspektor-Abfrage `probe` (auf `climateAt`/`undergroundBiomeAt` der Sound-Sitzung) | `CaveEntrances.cpp`, `WorldGenerator.hpp` | D-G2 |
+| Wasserdichte Ufer (Zonen + Uferwall), Kachel-Überblendung, Moorpfützen nur auf flachem Boden | `Hydrology.cpp` (`sample`, `sampleRivers`), `compose` | D-G3 |
 
 ## Werkzeuge, die sich bewährt haben
 
@@ -35,8 +36,10 @@ Entscheidungen dieses Bereichs: D22–D27 (vor den Bereichskürzeln), danach D-G
 - Pflanzen stempeln nur in Luft/Pflanzen/Flüssigkeit; Wasserpflanzen dürfen Wasser überschreiben.
 - `compose()` liefert Sonderbiome (`shore`, `wetland`); `selectBiome()` nur das Klimabiom. Für Untergrund, Gras
   und Vegetation zählt das Oberflächenbiom aus `compose`.
-- Hydrologie: Kachelränder können Flüsse versetzen (Einzugsgebiete über den Rand). Erste 16 Kacheln kosten beim
-  Start ~0,35 s je Kachel.
+- Hydrologie: Kachelränder werden überblendet (D-G3); ein Fluss, den nur eine Kachel kennt, läuft im Band schmal aus.
+  Erste 16 Kacheln kosten beim Start ~0,35 s je Kachel.
+- Wasser nie spaltenweise ohne Zone setzen (D-G3): jede neue Wasserquelle braucht einen stetigen Spiegel und einen
+  Uferwall bzw. darf nur dort entstehen, wo kein Nachbar tiefer liegt – sonst sieht man unter die Wasserfläche.
 - Die Tools-Sitzung spiegelt `surfaceAt`/`buildColumn` in `sampleSurfaceGrid`/`sampleCaves` (Karte). Bei Änderungen
   an Oberflächenregeln oder Höhlen dort Bescheid geben.
 - Materialien nur **am Ende** von `materials.json` anhängen und ein `"acoustic"` setzen (Sound).
@@ -44,7 +47,7 @@ Entscheidungen dieses Bereichs: D22–D27 (vor den Bereichskürzeln), danach D-G
 ## Offene Punkte (Vorschläge, Reihenfolge mit dem Nutzer klären)
 
 1. Echte Wasserfälle (Wasservorhang statt Stufen) – braucht wohl Rendering für Bewegung/Gischt.
-2. Hydrologie-Kachelränder überblenden; Kacheln im Hintergrund vorbauen.
+2. Hydrologie-Kacheln im Hintergrund vorbauen (Überblendung erledigt, D-G3).
 3. Höhleneingänge: Bachschwinde, Höhle hinter Wasserfall; Meereshöhle im Bild noch nicht geprüft.
 4. Mikrobiome innerhalb von Biomen (Farnsenke, Buchenhalle, Mohnfeld, Lichtung …) per `patches` in `biomes.json`.
 5. Weitere Biome, größere Bauwerke (Burgen, Brücken, Mühlen), Dorfvarianten je Biom, Felder und Zäune.

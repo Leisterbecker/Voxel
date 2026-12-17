@@ -12,6 +12,12 @@
 //      stored as segments (width, depth, water level) in a spatial hash.
 // The voxel generator then asks `sample(x, z, h)` per column: eroded height, carved channel, water level.
 // Tiles are deterministic functions of the seed and cached; building one takes well below a second.
+//
+// Watertight shores (D-G3): water is never allowed to end in a vertical face. Every water body has a continuous
+// zone (lakes: distance to the nearest lake cell, interpolated; rivers: distance to the channel). Inside the zone a
+// column is water wherever its ground lies below the water level, so the shore follows the fine terrain. Outside
+// the zone the ground is raised to a rim (water level + bankHeight, falling off with `shoreSlope`) wherever it would
+// otherwise lie below it. Near tile borders the neighbouring tiles are blended (`seamBlend`).
 #include "core/Types.hpp"
 
 #include <functional>
@@ -66,6 +72,8 @@ private:
         int n = 0;          // samples per side
         std::vector<float> delta; // erosion delta (voxels)
         std::vector<float> lake;  // lake surface (voxels) or -inf
+        std::vector<float> lakeDist;  // distance (grid cells) to the nearest lake cell, capped at lakeCap_
+        std::vector<float> lakeLevel; // surface of that lake (voxels), -inf beyond the cap
         std::vector<u8> wet;      // 0..255 wetness of silted-up basins
         std::vector<Segment> segs;
         std::vector<std::vector<int>> buckets; // spatial hash over the tile
@@ -73,6 +81,12 @@ private:
         int bucketsPerSide = 0;
     };
     std::shared_ptr<const Tile> tile(i64 tx, i64 tz) const;
+    // Per-tile contribution to a sample, weighted for seam blending.
+    struct Shore {
+        float water = -1e30f; // highest water level of the zones containing the column
+        float rim = -1e30f;   // highest rim floor of water bodies whose zone does not contain the column
+    };
+    void sampleRivers(const Tile& t, double x, double z, float weight, Sample& out, Shore& shore) const;
     std::shared_ptr<Tile> buildTile(i64 tx, i64 tz) const;
 
     bool enabled_ = false;
@@ -89,6 +103,9 @@ private:
     float lakeMinDepth_ = 0;
     float lakeDepth_ = 0, lakeArea_ = 0, pondDepth_ = 0, pondChance_ = 0; // which basins keep open water
     float meander_ = 0.3f;
+    float lakeReach_ = 2.0f, lakeCap_ = 4.0f; // lake zone / distance cap (grid cells)
+    float shoreSlope_ = 0.6f;                 // rim fall-off outside a water zone (height per horizontal distance)
+    float seamBlend_ = 0.0f;                  // half width (voxels) of the blend band at tile borders
 
     mutable std::mutex mutex_;
     mutable std::unordered_map<u64, std::shared_future<std::shared_ptr<const Tile>>> tiles_;
