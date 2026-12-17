@@ -650,6 +650,46 @@ Buffer frogCroak(Rng& rng) {
     return b;
 }
 
+// Tawny owl, male: a long "hooo", a pause, a short "hu", then a wavering "hu-hu-huhuhooo" (around 450-600 Hz).
+Buffer owlHoot(Rng& rng) {
+    Buffer b(samplesFor(4.2f), 0.0f);
+    const float f0 = rng.range(460.0f, 560.0f);
+    auto hoot = [&](float t, float dur, float glide, float wobble) {
+        voiced(b, t, dur, [&](float u) { return f0 * (1.0f + glide * std::sin(PI * u)) * (1.0f + wobble * std::sin(u * dur * 2 * PI * 7.0f)); },
+               [](float u) { return std::min(u * 6.0f, 1.0f) * std::min((1.0f - u) * 4.0f, 1.0f); }, 3, 0.25f, 0.6f);
+    };
+    hoot(0.0f, 0.9f, 0.06f, 0.0f);
+    hoot(1.9f, 0.15f, 0.0f, 0.0f);
+    float t = 2.25f;
+    for (int k = 0; k < 3; ++k, t += 0.17f) hoot(t, 0.11f, 0.0f, 0.0f);
+    hoot(t, 0.9f, 0.04f, 0.03f); // final wavering hoot
+    noiseBurst(b, rng, 0.0f, 0.2f, 0.6f, 0.03f, Biquad::bandpass(f0, 2.0f)); // breath
+    return b;
+}
+
+// Tawny owl, female: a sharp, rising and falling "ke-wick".
+Buffer owlKewick(Rng& rng) {
+    Buffer b(samplesFor(0.8f), 0.0f);
+    const float f = rng.range(1400.0f, 1800.0f);
+    voiced(b, 0.0f, 0.08f, [&](float u) { return f * (0.85f + 0.2f * u); }, [](float u) { return std::sin(PI * u); }, 6, 0.6f, 0.5f);
+    voiced(b, 0.12f, 0.22f, [&](float u) { return f * (1.0f + 0.35f * std::sin(PI * u * 0.8f)); },
+           [](float u) { return std::min(u * 8.0f, 1.0f) * (1.0f - u); }, 6, 0.6f, 0.6f);
+    noiseBurst(b, rng, 0.12f, 0.01f, 0.08f, 0.1f, Biquad::bandpass(f * 1.5f, 1.0f));
+    filter(b, Biquad::highpass(600.0f));
+    return b;
+}
+
+// Field cricket: one chirp = 3-4 sound pulses of a pure carrier (~4.5 kHz), ~20 ms each, ~30 per second.
+Buffer cricketChirp(Rng& rng) {
+    Buffer b(samplesFor(0.2f), 0.0f);
+    const float f = rng.range(4300.0f, 4800.0f);
+    const int pulses = rng.rangeInt(3, 4);
+    for (int k = 0; k < pulses; ++k)
+        voiced(b, 0.005f + k * 0.034f, 0.02f, [&](float) { return f; },
+               [](float u) { return std::sin(PI * u) * std::sin(PI * u); }, 2, 0.1f, 0.7f);
+    return b;
+}
+
 // Squirrel scolding: a fast series of harsh, noisy "chuk" calls.
 Buffer squirrelScold(Rng& rng) {
     Buffer b(samplesFor(1.4f), 0.0f);
@@ -794,6 +834,9 @@ bool generate(const std::string& name, u32 sampleRate, std::vector<float>& out) 
     else if (name.starts_with("frog_croak")) b = frogCroak(rng);
     else if (name.starts_with("frog_splash")) b = splash(rng, 0.15f);
     else if (name.starts_with("squirrel_scold")) b = squirrelScold(rng);
+    else if (name.starts_with("owl_hoot")) b = owlHoot(rng);
+    else if (name.starts_with("owl_kewick")) b = owlKewick(rng);
+    else if (name.starts_with("cricket_chirp")) b = cricketChirp(rng);
     else if (name.starts_with("bark_scratch")) b = barkScratch(rng);
     else if (name == "test_tone") { // two beeps for checking the output device
         b.assign(samplesFor(0.7f), 0.0f);

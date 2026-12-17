@@ -147,7 +147,9 @@ Jedes Tier trägt einen `SoundEmitter`; sein Verhalten löst Rufe als One-Shots 
 Tier. Ereignisse (Platzhalter per Laufzeit-Synthese, `synth:`): `creature.deer.bark` (heiseres Bellen, weit
 hörbar), `creature.deer.step` (Huf), `creature.robin.song` (Folge hoher Pfeiftöne und Triller), `creature.robin.alarm`
 („tick“-Reihe), `creature.robin.flap` (Flügelschlag), `creature.frog.croak` (pulsierendes Quaken),
-`creature.frog.splash`, `creature.squirrel.scold` (schnelles Schimpfen), `creature.squirrel.scratch` (Krallen an Rinde).
+`creature.frog.splash`, `creature.squirrel.scold` (schnelles Schimpfen), `creature.squirrel.scratch` (Krallen an Rinde),
+`creature.owl.hoot` (Waldkauz-Männchen „huu … hu-huhuhuu“, weit hörbar), `creature.owl.kewick` (Weibchen „kuwitt“),
+`creature.cricket.chirp` (Feldgrille: 3–4 Pulse bei ~4,5 kHz).
 Rufe laufen über den Bus `ambience`, Körpergeräusche über `sfx`; Verdeckung, Hall und Entfernung wirken wie bei
 allen Quellen. Wann und wie oft ein Tier ruft, entscheidet allein sein Verhalten (Bereich Tiere).
 
@@ -172,7 +174,6 @@ allen Quellen. Wann und wie oft ein Tier ruft, entscheidet allein sein Verhalten
 | Wind in Höhleneingängen | Höhleneingänge (Welt, `worldgen`) | Pfeifen/Rauschen an engen Öffnungen zum Himmel | `WindSounds` |
 | Wasserfall (fallender Vorhang) | Wasserfälle als Geometrie (D27: bisher nur Stufen) | eigenes lautes Rauschen aus Fallhöhe und Abflussmenge | `WaterFlowSounds` erweitern |
 | Fließgeräusch aus echter Strömung | Fluidsimulation (Roadmap Physik) | Strömungsgeschwindigkeit statt Gefälle des Wasserspiegels | `WaterFlowSounds` |
-| Grillen, Zikaden, Insekten | Insektenpopulation (Region/Spalte) | Zeit (Dämmerung/Nacht), Temperatur (`EnvironmentState::temperature`), Biom; verstummen bei Annäherung | Provider über Populationsdaten |
 | Tiere am Boden (Rehe, Wildschweine) | Fauna | Tritte je Untergrund wie beim Spieler, Rufe | `SoundEmitter` + Schritte aus `PlayerAudio` verallgemeinern |
 | NPCs, Dorfleben | NPC-Simulation | Stimmen, Arbeit (Schmiede, Holzhacken) aus deren Tätigkeit | `SoundEmitter` |
 | Feuer, Fackeln | Feuer-Simulation / Fackel-Entitäten | Knistern an der Flamme | `SoundEmitter` |

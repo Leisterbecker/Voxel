@@ -74,6 +74,9 @@
     "lava": {"absorption": 0.1, "transmission": 80, "step": "step.stone", "land": "land.stone", "dig": "dig.stone", "place": "place.stone"}
   },
   "events": {
+    "creature.owl.hoot": {"clips": ["synth:owl_hoot_00", "synth:owl_hoot_01", "synth:owl_hoot_02"], "bus": "ambience", "gain": 0.6, "gainJitter": 0.1, "pitch": [0.97, 1.03], "minDistance": 5, "maxDistance": 250, "rolloff": 0.5, "reverb": 0.9, "priority": 6},
+    "creature.owl.kewick": {"clips": ["synth:owl_kewick_00", "synth:owl_kewick_01", "synth:owl_kewick_02"], "bus": "ambience", "gain": 0.55, "gainJitter": 0.1, "pitch": [0.97, 1.03], "minDistance": 4, "maxDistance": 150, "rolloff": 0.6, "reverb": 0.8, "priority": 6},
+    "creature.cricket.chirp": {"clips": ["synth:cricket_chirp_00", "synth:cricket_chirp_01", "synth:cricket_chirp_02", "synth:cricket_chirp_03"], "bus": "ambience", "gain": 0.25, "gainJitter": 0.15, "pitch": [0.98, 1.02], "minDistance": 1.5, "maxDistance": 30, "rolloff": 1.0, "reverb": 0.2, "priority": 2},
     "step.wet": {"clips": ["synth:wet_step_00", "synth:wet_step_01", "synth:wet_step_02", "synth:wet_step_03"], "gain": 0.45, "gainJitter": 0.2, "pitch": [0.92, 1.08], "spatial": false, "reverb": 0.6, "priority": 6},
     "creature.deer.bark": {"clips": ["synth:deer_bark_00", "synth:deer_bark_01", "synth:deer_bark_02"], "bus": "ambience", "gain": 0.8, "gainJitter": 0.1, "pitch": [0.95, 1.05], "minDistance": 4, "maxDistance": 150, "rolloff": 0.6, "reverb": 0.8, "priority": 6},
     "creature.deer.step": {"clips": ["synth:hoof_step_00", "synth:hoof_step_01", "synth:hoof_step_02", "synth:hoof_step_03"], "bus": "sfx", "gain": 0.35, "gainJitter": 0.2, "pitch": [0.9, 1.1], "minDistance": 1.5, "maxDistance": 25, "reverb": 0.5, "priority": 3},

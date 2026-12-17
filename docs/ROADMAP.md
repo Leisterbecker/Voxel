@@ -160,7 +160,8 @@
 - [x] Windfeld (wandernde Böen), Schritte auf nassem/verschneitem Boden, Donner aus der Richtung des Blitzes (D-S6)
 - [ ] Schnee/Hagel als Klang, Tropfen nach dem Regen
 - [x] Tierklänge (Reh, Rotkehlchen, Frosch, Eichhörnchen) als Platzhalter für die Tier-Entitäten (PR #19)
-- [ ] Weitere Arten (Eule, Grillen) mit der Fauna; echte Aufnahmen
+- [x] Waldkauz und Feldgrille (PR #25)
+- [ ] Echte Aufnahmen für die Tierklänge
 - [ ] Beugung über Wegsuche (Portale/Öffnungen) statt fester Obergrenze der Verdeckung
 - [ ] HRTF (Kopfhörer), Doppler für schnelle Quellen
 
