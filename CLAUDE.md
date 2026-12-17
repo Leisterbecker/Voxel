@@ -34,7 +34,7 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
-engine/physics   CharacterController (AABB gegen Level-0-Voxel, Step-up)
+engine/physics   CharacterController (AABB gegen Level-0-Voxel, Step-up), Locomotion (Bewegungsschritt für Spieler und Tiere)
 engine/audio     miniaudio-Anbindung, SoundBank, Akustik (Voxelstrahlen), AudioSystem, Verursacher (docs/SOUND.md)
 game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten + System), PlayerAudio, MapTool (--map),
                  StreamTest, AudioTest,
@@ -42,7 +42,9 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  Console (Befehle, cvars, Log-Ansicht), GameCommands (alle Befehle/Variablen),
                  GameAssets (Laden + Hot-Reload), AssetWatcher (Dateiänderungen in assets/),
                  GameTools + DevData (Bookmarks, Kamerapfade, Benchmarks, Szenen), CompareTool (--compare),
-                 ProfilerView (F5), Inspector (F6, `inspect`), InstanceDemo (Test-Tiere für D-R3)
+                 ProfilerView (F5), Inspector (F6, `inspect`), InstanceDemo (Test-Tiere für D-R3),
+                 Movement (Physik aller Körper),
+                 creatures/ (Tiere: Arten, Modelle, Utility-AI, Fortbewegung, Katalog, Test; docs/CREATURES.md)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, raymarch, indirect, temporal, sun_shadow, volumetric,
                  exposure, composite, taa (.comp) + common.glsl, trace.glsl, atmosphere.glsl, weather.glsl,
@@ -133,7 +135,9 @@ assets/          JSON-Daten (siehe README)
 
 ### ECS
 
-EnTT für Entitäten (Spieler; später NPCs, Tiere, Projektile). Voxel und die spätere Makro-Simulation
+EnTT für Entitäten (Spieler, Tiere; später NPCs, Projektile). Der Spieler schreibt `Locomotion`, Tiere ebenso über
+ihre Utility-AI (`assets/creatures.json`); `updateMovement` bewegt alle Körper (D-C1). Tiermodelle haben eigene
+Voxelgröße und Palette (D-C2); die Palettenfarben werden beim Laden zu Materialien, gezeichnet als Voxel-Instanzen (D-R3). Voxel und die spätere Makro-Simulation
 haben eigene, spezialisierte Datenstrukturen – nicht ins ECS zwängen.
 
 ## Bauen & Testen
@@ -161,6 +165,8 @@ Für reproduzierbare Szenen und Vergleiche `scenes/headless.json` (kleineres Git
 `--screenshot` ist die Wolkenanimation fest (`render.animTime 0`); `waitload` wartet wie `--screenshot` auf die
 Lichtakkumulation. `stats` zeigt Welt- und GPU-Speicher.
 `./build/voxelgame --map map.bmp --find-caves` prüft die Weltgenerierung in < 2 s ohne GPU.
+`./build/voxelgame --creature-catalog dir` rendert alle Tiervarianten und Posen (CPU, ≈ 2 s);
+`--creature-test 30 [--approach roe_deer --gait sneak]` prüft das Verhalten ohne GPU (sucht Wald am Teich, loggt je Sekunde).
 `./build/voxelgame --catalog dir [--catalog-filter oak,fern]` rendert alle Strukturvarianten (CPU, < 5 s) nach
 `dir/<id>.bmp`, mit 1,8-m-Figur als Maßstab – für Modellarbeit statt Screenshots im Spiel.
 Streaming-Test: `--fly --move 0,0,40 --move-frames 60` fliegt nach dem Laden und nimmt sofort auf.

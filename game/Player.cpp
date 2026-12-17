@@ -38,9 +38,8 @@ dvec3 PlayerSystem::eyePosition(const Transform& tr, const CharacterBody& body) 
     return tr.position + dvec3(0, s_.eyeHeight / voxelSize_ + body.stepOffset, 0);
 }
 
-void PlayerSystem::update(Transform& tr, CharacterBody& body, PlayerControl& pc, const Input& in, bool mouseCaptured,
-                          const World& world, const MaterialRegistry& mats, bool worldReady, double time, float dt) {
-    dt = std::min(dt, 0.05f);
+void PlayerSystem::control(Transform& tr, PlayerControl& pc, Locomotion& loco, const Input& in, bool mouseCaptured,
+                           double time) {
     if (mouseCaptured) {
         tr.yaw += in.mouseDelta.x * s_.mouseSensitivity;
         tr.pitch -= in.mouseDelta.y * s_.mouseSensitivity;
@@ -63,7 +62,6 @@ void PlayerSystem::update(Transform& tr, CharacterBody& body, PlayerControl& pc,
     }
     if (!pc.flying) pc.noclip = false;
 
-    const float toVox = 1.0f / voxelSize_;
     const vec3 flatFwd = glm::normalize(vec3(std::sin(tr.yaw), 0, -std::cos(tr.yaw)));
     const vec3 right(-flatFwd.z, 0, flatFwd.x);
     vec3 wish(0);
@@ -75,51 +73,34 @@ void PlayerSystem::update(Transform& tr, CharacterBody& body, PlayerControl& pc,
     pc.sprinting = in.key(SDL_SCANCODE_LSHIFT) || in.key(SDL_SCANCODE_RSHIFT);
     pc.sneaking = !pc.flying && in.key(SDL_SCANCODE_LCTRL);
 
-    // Liquid check at waist height.
-    const i64vec3 waist = floorToVoxel(tr.position + dvec3(0, body.height * 0.4, 0));
-    body.inLiquid = mats.isLiquid(world.voxel(waist));
-
+    loco.gravity = s_.gravity;
+    loco.jumpHeight = s_.jumpHeight;
     if (pc.flying) {
+        loco.mode = pc.noclip ? Locomotion::Mode::Noclip : Locomotion::Mode::Fly;
         float speed = pc.sprinting ? s_.flySprintSpeed : s_.flySpeed;
         if (in.key(SDL_SCANCODE_LCTRL)) speed = s_.flyTurboSpeed;
         vec3 v = wish;
         if (in.key(SDL_SCANCODE_SPACE)) v.y += 1;
         if (in.key(SDL_SCANCODE_C) || in.key(SDL_SCANCODE_Q)) v.y -= 1;
-        const dvec3 target = dvec3(v) * static_cast<double>(speed * toVox);
-        const double k = 1.0 - std::exp(-dt * 10.0);
-        body.velocity += (target - body.velocity) * k;
+        loco.wish = dvec3(v) * static_cast<double>(speed);
+        loco.jump = loco.swimUp = false;
     } else {
+        loco.mode = Locomotion::Mode::Walk;
         float speed = s_.walkSpeed;
         if (pc.sprinting) speed = s_.sprintSpeed;
         if (in.key(SDL_SCANCODE_LCTRL)) speed = s_.crouchSpeed;
-        if (body.inLiquid) speed *= 0.6f;
-        const dvec3 target = dvec3(wish) * static_cast<double>(speed * toVox);
-        const double accel = body.onGround ? 14.0 : (body.inLiquid ? 4.0 : 2.5);
-        const double k = 1.0 - std::exp(-dt * accel);
-        body.velocity.x += (target.x - body.velocity.x) * k;
-        body.velocity.z += (target.z - body.velocity.z) * k;
-        if (worldReady) {
-            if (body.inLiquid) {
-                body.velocity.y -= s_.gravity * 0.15 * toVox * dt;
-                body.velocity.y *= std::exp(-dt * 2.0);
-                if (in.key(SDL_SCANCODE_SPACE)) body.velocity.y = 2.5 * toVox;
-            } else {
-                body.velocity.y -= s_.gravity * toVox * dt;
-                if (body.onGround && in.key(SDL_SCANCODE_SPACE))
-                    body.velocity.y = std::sqrt(2.0 * s_.gravity * s_.jumpHeight) * toVox;
-            }
-            body.velocity.y = std::max(body.velocity.y, -60.0 * toVox);
-        } else {
-            body.velocity.y = 0;
-        }
+        loco.wish = dvec3(wish) * static_cast<double>(speed);
+        loco.jump = loco.swimUp = in.key(SDL_SCANCODE_SPACE);
     }
+}
 
+void PlayerSystem::update(Transform& tr, CharacterBody& body, PlayerControl& pc, const Input& in, bool mouseCaptured,
+                          const World& world, const MaterialRegistry& mats, bool worldReady, double time, float dt) {
+    Locomotion loco;
+    control(tr, pc, loco, in, mouseCaptured, time);
     body.position = tr.position;
-    CharacterController::move(body, world, mats, body.velocity * static_cast<double>(dt), !pc.noclip && worldReady);
+    stepLocomotion(body, loco, world, mats, worldReady, voxelSize_, dt);
     tr.position = body.position;
-    // Smooth the camera after step-ups.
-    body.stepOffset *= std::exp(-dt * 14.0);
-    if (std::abs(body.stepOffset) < 0.01) body.stepOffset = 0;
 }
 
 } // namespace game

@@ -1,4 +1,5 @@
 #include "Game.hpp"
+#include "Movement.hpp"
 
 #include "audio/WorldSounds.hpp"
 #include "core/Log.hpp"
@@ -129,6 +130,10 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
         else if (a == "--gait") o.gait = next();
         else if (a == "--jump-every") o.jumpEvery = std::stod(next());
         else if (a == "--audio-device") o.audioDevice = true;
+        else if (a == "--creature-catalog") o.creatureCatalog = next();
+        else if (a == "--creature-test") o.creatureTest = std::stod(next());
+        else if (a == "--creatures") o.creatureSpawn = next();
+        else if (a == "--approach") o.creatureApproach = next();
         else if (a == "--help") {
             std::printf("voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--weather preset] [--volumetric 0-3]\n"
                         "          [--fly] [--size w,h]\n"
@@ -137,6 +142,8 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
                         "          [--capture-every n] [--stream-test seconds]\n"
                         "          [--features-off shadows,ao,indirect,water,temporal,exposure,volumetric]\n"
                         "          [--settings override.json] [--show-map] [--catalog dir [--catalog-filter id,id]]\n"
+                        "          [--creature-catalog dir [--catalog-filter robin,roe_deer]]\n"
+                        "          [--creature-test seconds [--creatures roe_deer:3,robin] [--approach roe_deer] [--gait sneak|walk|run]]\n"
                         "          [--map file.bmp [--map-radius m] [--map-size px] [--find-caves] [--map-verify]]\n"
                         "          [--map-layer biomes|height|temperature|humidity|underground|caves]\n"
                         "          [--map-depth m | --map-y m] [--exec \"befehl; befehl\"] [--script datei]\n"
@@ -225,6 +232,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     auto& tr = registry_.emplace<Transform>(player_);
     auto& body = registry_.emplace<CharacterBody>(player_);
     auto& pc = registry_.emplace<PlayerControl>(player_);
+    registry_.emplace<Locomotion>(player_);
     players_->configureBody(body);
     if (options.position) tr.position = *options.position / static_cast<double>(voxelSize_);
     else tr.position = generator_->findSpawn();
@@ -250,6 +258,8 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     watcher_ = std::make_unique<AssetWatcher>(paths::assetRoot(), std::move(extra));
     registerCommands();
     registerToolCommands();
+    initCreatures();
+    registerCreatureCommands();
 }
 
 Game::~Game() {
@@ -637,6 +647,7 @@ void Game::initAudio() {
         audio::addWorldSoundCauses(*audio_);
         audio_->setEnvironmentProvider(&weatherEnvironment_);
         playerAudio_ = std::make_unique<PlayerAudio>(*audio_, *materials_, voxelSize_);
+        if (creatures_) creatures_->setSoundLookup([this](const std::string& n) { return audio_ ? audio_->bank().find(n) : audio::NO_EVENT; });
     } catch (const std::exception& e) {
         log::error("Audio aus: {}", e.what());
         playerAudio_.reset();
@@ -766,7 +777,6 @@ int Game::run() {
         auto& tr = registry_.get<Transform>(player_);
         auto& body = registry_.get<CharacterBody>(player_);
         auto& pc = registry_.get<PlayerControl>(player_);
-        const bool ready = world_->isLoadedAround(tr.position);
         if (automated && options_.move && options_.walk && movedFrames >= 0) {
             // Walking test: hold W (and Shift above walking speed) towards the --move direction, so the player
             // moves with real physics, collisions and step-ups at the real frame rate.
@@ -776,7 +786,9 @@ int Game::run() {
             input.down[SDL_SCANCODE_LSHIFT] = glm::length(dvec2(v.x, v.z)) > 5.0;
             pc.flying = false;
         }
-        players_->update(tr, body, pc, input, window_->mouseCaptured(), *world_, *materials_, ready, time, dt);
+        players_->control(tr, pc, registry_.get<Locomotion>(player_), input, window_->mouseCaptured(), time);
+        if (creatures_) creatures_->update(registry_, creatureContext(dt, time));
+        updateMovement(registry_, *world_, *materials_, voxelSize_, dt); // player and creatures
         if (automated && options_.move && !options_.walk && movedFrames >= 0) {
             // Fly-through streaming tests: fixed 1/30 s steps (deterministic) or the real frame time
             // (--move-realtime, so world generation competes for time as in the game).
@@ -819,6 +831,7 @@ int Game::run() {
         ImGui_ImplVulkan_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
+        if (creatureOverlay_ && (!automated || options_.screenshotUi)) drawCreatures(eye, fwd);
         if (!automated || options_.screenshotUi || options_.showMap || scripted_) {
             drawUi(fps, eye);
             if (!map_->fullscreen()) {
@@ -828,6 +841,10 @@ int Game::run() {
             console_->draw(); // last: on top of all other windows
         }
         ImGui::Render();
+        if (creatures_ && creatures_->rendererBound()) {
+            creatures_->renderInstances(registry_, eye, 60.0, creatureInstances_);
+            renderer_.setInstances(creatureInstances_);
+        }
         phase.emplace(PH_RENDER);
         renderer_.render([&] {
             return buildUniforms(eye, fwd, static_cast<float>(time), animTime_ >= 0.0f ? animTime_ : static_cast<float>(time));

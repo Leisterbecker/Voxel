@@ -1,6 +1,8 @@
 #pragma once
 // First-person player: walking, sprinting, jumping, flying (with optional noclip).
 #include "physics/CharacterController.hpp"
+#include "physics/Locomotion.hpp"
+#include "Components.hpp"
 #include "platform/Window.hpp"
 
 #include <nlohmann/json_fwd.hpp>
@@ -19,11 +21,7 @@ struct PlayerSettings {
     static PlayerSettings fromJson(const nlohmann::json& j);
 };
 
-// ECS components.
-struct Transform {
-    dvec3 position{0}; // feet, level-0 voxels
-    float yaw = 0.0f, pitch = 0.0f;
-};
+// ECS components (Transform: game/Components.hpp).
 struct PlayerControl {
     bool flying = false;
     bool noclip = false;
@@ -36,7 +34,11 @@ class PlayerSystem {
 public:
     PlayerSystem(const PlayerSettings& s, float voxelSize) : s_(s), voxelSize_(voxelSize) {}
     void configureBody(CharacterBody& body) const;
-    // worldReady: physics only runs once the chunks around the player exist.
+    // Input -> Locomotion (look, toggles, wish velocity). The physics step is stepLocomotion (Game runs it for every
+    // entity with Transform + CharacterBody + Locomotion, see game/creatures/Movement).
+    void control(Transform& tr, PlayerControl& pc, Locomotion& loco, const Input& in, bool mouseCaptured, double time);
+    // control + physics step for this one player (headless tests). worldReady: physics only runs once the chunks
+    // around the player exist.
     void update(Transform& tr, CharacterBody& body, PlayerControl& pc, const Input& in, bool mouseCaptured,
                 const World& world, const MaterialRegistry& mats, bool worldReady, double time, float dt);
     dvec3 eyePosition(const Transform& tr, const CharacterBody& body) const;

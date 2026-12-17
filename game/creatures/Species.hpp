@@ -1,0 +1,112 @@
+#pragma once
+// Species definitions from assets/creatures.json: body plan, locomotion, habitat, senses, appearance and the
+// utility-AI actions with their considerations (docs/CREATURES.md).
+#include "core/Types.hpp"
+
+#include <nlohmann/json.hpp>
+
+#include <array>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace game::creatures {
+
+using namespace vox;
+
+// Inputs of the considerations (all 0..1 except Hour 0..24).
+enum class Input : u8 {
+    Threat, Alarm, Hunger, Fatigue, Daylight, Rain, Temperature, InWater, NearWater, OnTree, OnGround,
+    GroupDistance, Young, Male, Random, Hour, Count
+};
+const char* inputName(Input i);
+
+// Piecewise linear curve through (x, y) points, clamped at the ends.
+struct Curve {
+    std::vector<vec2> points;
+    float operator()(float x) const;
+};
+
+enum class ActionType : u8 { Idle, Wander, Forage, Alert, Flee, Rest, Call, Follow, Climb, Perch };
+const char* actionTypeName(ActionType t);
+
+enum class Gait : u8 { Stand, Walk, Hop, Trot, Run, Fly, Swim, Climb };
+const char* gaitName(Gait g);
+
+struct ActionDef {
+    std::string id;
+    ActionType type = ActionType::Idle;
+    float weight = 1.0f;
+    vec2 duration{5, 10};
+    Gait gait = Gait::Walk;
+    float radius = 5.0f;    // wander/forage: distance of the next target
+    float distance = 20.0f; // flee: how far to run
+    std::string sound;      // key into SpeciesDef::sounds
+    float soundChance = 0.0f; // one-shot when the action starts (if no interval)
+    vec2 interval{0, 0};      // repeated sound while the action runs
+    bool perch = false;       // birds: do it from a perch
+    bool tree = false;        // climbers: do it in a tree
+    bool water = false;       // hoppers: do it in / towards water
+    std::vector<std::pair<Input, Curve>> considerations;
+};
+
+enum class Locomotor : u8 { Walker, Hopper, Climber, Bird };
+
+struct SexDef {
+    std::string id, label;
+    float share = 0.5f;
+};
+
+struct SpeciesDef {
+    std::string id, label;
+    std::string body;   // model generator: deer, bird, frog, squirrel
+    Locomotor locomotor = Locomotor::Walker;
+    float modelVoxel = 0.02f; // m per model voxel (models are finer than the world grid)
+    float colliderWidth = 0.4f, colliderHeight = 0.8f, stepHeight = 0.3f, jumpHeight = 1.0f; // m
+    std::unordered_map<std::string, float> speeds; // walk, trot, run, hop, fly, swim, climb, turn (rad/s)
+    float speed(Gait g) const;
+    float turnRate() const;
+
+    // Habitat
+    std::unordered_map<std::string, float> biomes; // biome name -> suitability
+    float village = 0.0f;     // suitability inside villages (gardens)
+    float edge = 1.0f;        // forest-edge preference (walkers)
+    bool needsTrees = false;
+    bool pond = false;        // spawns at the banks of ponds/lakes
+    float waterDistance = 4.0f;
+    ivec2 spawnSites{2, 4};   // pond species: banks per cell checked
+    float density = 0.5f;     // groups' individuals per hectare (suitability 1)
+    ivec2 group{1, 1};
+    float homeRadius = 30.0f;
+
+    // Senses
+    float alertDistance = 30.0f, fleeDistance = 15.0f, hearing = 1.0f, nightVision = 0.5f, groupAlarm = 0.5f;
+    float hungerPerMinute = 0.1f, fatiguePerMinute = 0.05f;
+
+    std::vector<SexDef> sexes;
+    std::string youngLabel;
+    float youngShare = 0.0f, youngScale = 0.6f;
+    bool youngFollowsMother = false;
+    int variants = 6; // baked model variants per sex/age
+    nlohmann::json appearance;
+    std::unordered_map<std::string, std::string> sounds; // key -> sound event name
+    std::vector<ActionDef> actions;
+};
+
+struct PopulationSettings {
+    float cellSize = 24, spawnRadius = 70, despawnRadius = 95, physicsRadius = 42;
+    int maxCreatures = 80, spawnChecksPerFrame = 3;
+    float thinkHz = 3, senseHz = 5;
+};
+
+struct CreatureConfig {
+    PopulationSettings population;
+    std::vector<std::string> trunkPatterns, foliagePatterns;
+    std::vector<SpeciesDef> species;
+    static CreatureConfig fromJson(const nlohmann::json& j); // throws on unknown names
+    int find(const std::string& id) const;                   // -1 if missing
+};
+
+bool matchPattern(const std::string& pattern, const std::string& name); // '*' wildcards
+
+} // namespace game::creatures

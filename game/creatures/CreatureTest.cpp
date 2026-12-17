@@ -1,0 +1,246 @@
+// Headless creature test: world without GPU, creatures as in the game, player standing, walking (--move) or
+// approaching a species (--approach id, --gait sneak|walk|run). Logs every creature once per second and a summary
+// (actions per species, flights, sounds). Real-time pacing so world streaming behaves as in the game.
+#include "CreatureTest.hpp"
+
+#include "../Game.hpp"
+#include "../Movement.hpp"
+#include "../Player.hpp"
+#include "CreatureSystem.hpp"
+#include "core/JobSystem.hpp"
+#include "core/Log.hpp"
+#include "core/Paths.hpp"
+#include "render/Sky.hpp"
+#include "world/Atmosphere.hpp"
+#include "world/Materials.hpp"
+#include "world/Structures.hpp"
+#include "world/World.hpp"
+#include "world/WorldGenerator.hpp"
+
+#include <entt/entt.hpp>
+#include <nlohmann/json.hpp>
+
+#include <chrono>
+#include <cmath>
+#include <algorithm>
+#include <map>
+#include <sstream>
+#include <thread>
+
+namespace game::creatures {
+
+namespace {
+
+nlohmann::json loadAsset(const std::string& name) {
+    return nlohmann::json::parse(paths::readText(paths::asset(name)), nullptr, true, true);
+}
+
+class NullSink : public ChunkGpuSink {
+public:
+    u32 uploadChunk(const Chunk&) override { return next_++; }
+    void freeChunk(u32) override {}
+    void uploadGrid(int, const std::vector<u32>&, i64vec3) override {}
+
+private:
+    u32 next_ = 0;
+};
+
+} // namespace
+
+int runCreatureTest(const LaunchOptions& options) {
+    nlohmann::json settings = loadAsset("settings.json");
+    if (!options.settingsOverride.empty())
+        settings.merge_patch(nlohmann::json::parse(paths::readText(options.settingsOverride), nullptr, true, true));
+    const float voxelSize = settings.value("voxelSize", 0.1f);
+    const auto& ws = settings.at("world");
+    WorldSettings worldSettings;
+    worldSettings.levels = ws.value("levels", 6);
+    worldSettings.grid = ivec3(ws.at("grid")[0].get<int>(), ws.at("grid")[1].get<int>(), ws.at("grid")[2].get<int>());
+    worldSettings.hysteresis = ws.value("hysteresis", 2);
+
+    MaterialRegistry materials;
+    materials.loadFromJson(loadAsset("materials.json"));
+    StructureLibrary structures;
+    structures.load(loadAsset("structures.json"), materials, worldSettings.levels, voxelSize);
+    const nlohmann::json worldgen = loadAsset("worldgen.json");
+    WorldGenerator gen(worldgen, loadAsset("biomes.json"), materials, structures, voxelSize, worldSettings.levels);
+    JobSystem jobs(settings.value("workerThreads", 0));
+    NullSink sink;
+    World world(worldSettings, gen, materials, jobs, sink);
+
+    WeatherController weather;
+    weather.load(loadAsset("weather.json"));
+    Sky sky;
+    sky.load(loadAsset("atmosphere.json"));
+    if (!options.weather.empty()) weather.usePreset(weather.presetIndex(options.weather));
+    const float hour = options.hour.value_or(settings.value("startHour", 9.5f));
+    weather.snap(hour);
+
+    CreatureSystem creatures(loadAsset("creatures.json"), materials, static_cast<u64>(worldgen.value("seed", 1337)), voxelSize);
+
+    PlayerSystem players(PlayerSettings::fromJson(settings.at("player")), voxelSize);
+    entt::registry registry;
+    const entt::entity player = registry.create();
+    auto& tr = registry.emplace<Transform>(player);
+    auto& body = registry.emplace<CharacterBody>(player);
+    auto& pc = registry.emplace<PlayerControl>(player);
+    players.configureBody(body);
+    tr.position = options.position ? *options.position / static_cast<double>(voxelSize) : gen.findSpawn();
+    if (!options.position) {
+        // No --pos: look for forest at a pond near the spawn (all four species have a home there).
+        const dvec3 s0 = tr.position;
+        const double step = 12.0 / voxelSize;
+        bool found = false;
+        for (int r = 0; r < 160 && !found; ++r)
+            for (int i = -r; i <= r && !found; ++i)
+                for (int k = 0; k < 4 && !found; ++k) {
+                    const int x = k == 0 ? i : (k == 1 ? r : (k == 2 ? -i : -r));
+                    const int z = k == 0 ? -r : (k == 1 ? i : (k == 2 ? r : -i));
+                    const dvec3 p = s0 + dvec3(x * step, 0, z * step);
+                    const auto cl = gen.climateAt(p.x, p.z);
+                    if (cl.waterKind != 2 || cl.water < cl.height + 0.5f / voxelSize) continue;
+                    // A pond: is there forest within 25 m?
+                    for (int a = 0; a < 8; ++a) {
+                        const dvec3 q = p + dvec3(std::cos(a * 0.785) * 25.0 / voxelSize, 0, std::sin(a * 0.785) * 25.0 / voxelSize);
+                        const auto c2 = gen.climateAt(q.x, q.z);
+                        const std::string& b = gen.biomeName(c2.surfaceBiome);
+                        if ((b == "forest" || b == "birch_forest") && c2.water < c2.height) {
+                            tr.position = q;
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+        log::info("Creature test: {} ({:.0f}, {:.0f}) m", found ? "Wald am Teich bei" : "kein Wald am Teich gefunden, Start bei",
+                  tr.position.x * voxelSize, tr.position.z * voxelSize);
+    }
+    tr.position.y = std::ceil(gen.surfaceAt(tr.position.x, tr.position.z).height) + 2;
+    body.position = tr.position;
+
+    using clock = std::chrono::steady_clock;
+    const auto t0 = clock::now();
+    for (;;) {
+        world.update(players.eyePosition(tr, body));
+        const World::Stats st = world.stats();
+        if (st.committedLevels == worldSettings.levels && st.pendingJobs == 0) break;
+        if (std::chrono::duration<double>(clock::now() - t0).count() > 300) {
+            log::error("Creature test: world did not load");
+            return 1;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    const auto probe = gen.probe(tr.position);
+    log::info("Creature test: Welt geladen in {:.1f} s bei ({:.1f}, {:.1f}, {:.1f}) m, Biom {}, {:.1f} Uhr, Wetter {}",
+              std::chrono::duration<double>(clock::now() - t0).count(), tr.position.x * voxelSize, tr.position.y * voxelSize,
+              tr.position.z * voxelSize, probe.surfaceBiome, hour, options.weather.empty() ? "Tagesablauf" : options.weather);
+
+    CreatureContext ctx;
+    ctx.world = &world;
+    ctx.materials = &materials;
+    ctx.generator = &gen;
+    ctx.voxelSize = voxelSize;
+    ctx.playerEntity = player;
+    auto fillContext = [&](double t, float dt) {
+        ctx.time = t;
+        ctx.dt = dt;
+        ctx.hour = hour;
+        const AtmosphereState& atm = weather.state();
+        ctx.daylight = sky.light(hour, static_cast<float>(tr.position.y * voxelSize), atm).day;
+        ctx.rain = std::clamp(atm.rain + atm.snow, 0.0f, 1.0f);
+        ctx.player = tr.position;
+        ctx.playerVelocity = body.velocity;
+        ctx.playerSneaking = pc.sneaking;
+        ctx.playerFlying = pc.flying;
+    };
+    fillContext(0.0, 0.0f);
+    // Extra creatures near the start: --creatures roe_deer:3,robin
+    {
+        std::stringstream ss(options.creatureSpawn);
+        for (std::string item; std::getline(ss, item, ',');) {
+            if (item.empty()) continue;
+            const auto colon = item.find(':');
+            const std::string id = item.substr(0, colon);
+            const int n = colon == std::string::npos ? 1 : std::stoi(item.substr(colon + 1));
+            const int placed = creatures.spawnNear(registry, ctx, id, n, tr.position);
+            log::info("Creature test: {} x {} gesetzt", placed, id);
+        }
+    }
+
+    const double dt = 1.0 / 30.0;
+    const dvec3 move = options.move ? *options.move : dvec3(0);
+    std::map<std::string, std::map<std::string, int>> actionSeconds; // species -> action -> seconds
+    double nextReport = 0.0, simMsMax = 0.0, simMsSum = 0.0;
+    int frames = 0;
+    const auto start = clock::now();
+    for (double t = 0.0; t < options.creatureTest; t += dt) {
+        fillContext(t, static_cast<float>(dt));
+        vox::Input in;
+        bool walking = glm::length(dvec2(move.x, move.z)) > 1e-6;
+        if (walking) tr.yaw = static_cast<float>(std::atan2(move.x, -move.z));
+        if (!options.creatureApproach.empty()) {
+            // Walk towards the nearest creature of that species (stop at 2 m).
+            double best = 1e30;
+            dvec3 target{0};
+            for (auto [e, c, ct] : registry.view<Creature, Transform>().each()) {
+                if (creatures.species(c.species).id != options.creatureApproach) continue;
+                const double d = glm::length(ct.position - tr.position);
+                if (d < best) {
+                    best = d;
+                    target = ct.position;
+                }
+            }
+            walking = best * voxelSize > 2.0 && best < 1e29;
+            if (walking) tr.yaw = static_cast<float>(std::atan2(target.x - tr.position.x, -(target.z - tr.position.z)));
+        }
+        if (walking) in.down[SDL_SCANCODE_W] = true;
+        if (options.gait == "run") in.down[SDL_SCANCODE_LSHIFT] = true;
+        if (options.gait == "sneak") in.down[SDL_SCANCODE_LCTRL] = true;
+        const bool ready = world.isLoadedAround(tr.position);
+        players.update(tr, body, pc, in, false, world, materials, ready, t, static_cast<float>(dt));
+        world.update(players.eyePosition(tr, body));
+        weather.update(static_cast<float>(dt), hour);
+
+        const auto s0 = clock::now();
+        creatures.update(registry, ctx);
+        updateMovement(registry, world, materials, voxelSize, static_cast<float>(dt));
+        const double ms = std::chrono::duration<double, std::milli>(clock::now() - s0).count();
+        simMsSum += ms;
+        simMsMax = std::max(simMsMax, ms);
+        ++frames;
+
+        for (auto [e, c, b] : registry.view<Creature, Brain>().each())
+            if (b.action >= 0 && std::fmod(t, 1.0) < dt) ++actionSeconds[creatures.species(c.species).label][creatures.species(c.species).actions[b.action].id];
+
+        if (t >= nextReport) {
+            nextReport += 1.0;
+            std::map<std::string, int> perSpecies;
+            for (auto [e, c] : registry.view<Creature>().each()) ++perSpecies[creatures.species(c.species).label];
+            std::string counts;
+            for (const auto& [k, n] : perSpecies) counts += std::format(" {} {}", k, n);
+            log::info("t={:5.1f}s Spieler ({:.1f}, {:.1f}, {:.1f}) {} | {} Tiere:{} | Simulation {:.3f} ms", t, tr.position.x * voxelSize,
+                      tr.position.y * voxelSize, tr.position.z * voxelSize, pc.sneaking ? "schleicht" : (walking ? "geht" : "steht"),
+                      creatures.count(), counts, ms);
+            // The nearest creatures of every species (at most 3 each).
+            std::vector<std::pair<double, entt::entity>> near;
+            for (auto [e, c, ct] : registry.view<Creature, Transform>().each())
+                near.emplace_back(glm::length(ct.position - tr.position) * voxelSize, e);
+            std::sort(near.begin(), near.end());
+            std::map<u16, int> shown;
+            for (const auto& [d, e] : near) {
+                if (d > 45.0 || shown[registry.get<Creature>(e).species]++ >= 3) continue;
+                log::info("    {:5.1f} m  y {:6.1f}  {}", d, registry.get<Transform>(e).position.y * voxelSize, creatures.describe(registry, e));
+            }
+        }
+        std::this_thread::sleep_until(start + std::chrono::duration_cast<clock::duration>(std::chrono::duration<double>(t + dt)));
+    }
+    log::info("Creature test fertig: {} Frames, Simulation im Mittel {:.3f} ms, max {:.3f} ms", frames, simMsSum / std::max(frames, 1), simMsMax);
+    for (const auto& [sp, acts] : actionSeconds) {
+        std::string line;
+        for (const auto& [a, n] : acts) line += std::format(" {} {}s", a, n);
+        log::info("  {}:{}", sp, line);
+    }
+    for (const auto& s : creatures.soundCounts()) log::info("  Klang {}.{}: {}x", s.species, s.sound, s.count);
+    return 0;
+}
+
+} // namespace game::creatures

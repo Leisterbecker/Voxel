@@ -4,6 +4,8 @@
 #include "CompareTool.hpp"
 #include "MapTool.hpp"
 #include "StreamTest.hpp"
+#include "creatures/CreatureCatalog.hpp"
+#include "creatures/CreatureTest.hpp"
 
 #include "audio/Synth.hpp"
 #include "core/Log.hpp"
@@ -17,6 +19,9 @@ int main(int argc, char** argv) {
         const game::LaunchOptions options = game::LaunchOptions::parse(argc, argv);
         if (!options.map.empty()) return game::writeWorldMap(options);
         if (!options.catalog.empty()) return game::writeStructureCatalog(options);
+        if (!options.creatureCatalog.empty())
+            return game::creatures::writeCreatureCatalog(options.creatureCatalog, options.catalogFilter, 1);
+        if (options.creatureTest > 0.0) return game::creatures::runCreatureTest(options);
         if (options.streamTest > 0.0) return game::runStreamTest(options);
         if (!options.compare.empty()) return game::compareRuns(options);
         if (options.audioTest > 0.0) return game::runAudioTest(options);

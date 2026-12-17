@@ -1,0 +1,207 @@
+#include "Species.hpp"
+
+#include <algorithm>
+#include <stdexcept>
+
+namespace game::creatures {
+
+namespace {
+
+constexpr std::array<const char*, static_cast<size_t>(Input::Count)> INPUT_NAMES = {
+    "threat", "alarm", "hunger", "fatigue", "daylight", "rain", "temperature", "inWater", "nearWater", "onTree",
+    "onGround", "groupDistance", "young", "male", "random", "hour"};
+
+constexpr std::array<const char*, 10> ACTION_NAMES = {"idle", "wander", "forage", "alert", "flee",
+                                                      "rest", "call",   "follow", "climb", "perch"};
+constexpr std::array<const char*, 8> GAIT_NAMES = {"stand", "walk", "hop", "trot", "run", "fly", "swim", "climb"};
+
+template <size_t N> int indexOf(const std::array<const char*, N>& names, const std::string& s, const char* what) {
+    for (size_t i = 0; i < N; ++i)
+        if (s == names[i]) return static_cast<int>(i);
+    throw std::runtime_error(std::string("creatures.json: unbekannte(r) ") + what + " '" + s + "'");
+}
+
+vec2 readVec2(const nlohmann::json& j, const char* key, vec2 def) {
+    if (!j.contains(key)) return def;
+    const auto& a = j.at(key);
+    return {a.at(0).get<float>(), a.at(1).get<float>()};
+}
+
+} // namespace
+
+const char* inputName(Input i) { return INPUT_NAMES[static_cast<size_t>(i)]; }
+const char* actionTypeName(ActionType t) { return ACTION_NAMES[static_cast<size_t>(t)]; }
+const char* gaitName(Gait g) { return GAIT_NAMES[static_cast<size_t>(g)]; }
+
+float Curve::operator()(float x) const {
+    if (points.empty()) return 1.0f;
+    if (x <= points.front().x) return points.front().y;
+    for (size_t i = 1; i < points.size(); ++i)
+        if (x <= points[i].x) {
+            const vec2 a = points[i - 1], b = points[i];
+            const float t = (b.x > a.x) ? (x - a.x) / (b.x - a.x) : 1.0f;
+            return a.y + (b.y - a.y) * t;
+        }
+    return points.back().y;
+}
+
+float SpeciesDef::speed(Gait g) const {
+    const auto it = speeds.find(gaitName(g));
+    if (it != speeds.end()) return it->second;
+    switch (g) {
+    case Gait::Stand: return 0.0f;
+    case Gait::Trot: return speed(Gait::Walk) * 2.5f;
+    case Gait::Hop: return speed(Gait::Walk);
+    case Gait::Swim: return speed(Gait::Walk) * 0.6f;
+    case Gait::Climb: return speed(Gait::Walk);
+    default: break;
+    }
+    const auto w = speeds.find("walk");
+    return w != speeds.end() ? w->second : 1.0f;
+}
+
+float SpeciesDef::turnRate() const {
+    const auto it = speeds.find("turn");
+    return it != speeds.end() ? it->second : 4.0f;
+}
+
+bool matchPattern(const std::string& pattern, const std::string& name) {
+    // Iterative wildcard match ('*' only).
+    size_t p = 0, n = 0, star = std::string::npos, mark = 0;
+    while (n < name.size()) {
+        if (p < pattern.size() && pattern[p] == name[n]) {
+            ++p;
+            ++n;
+        } else if (p < pattern.size() && pattern[p] == '*') {
+            star = p++;
+            mark = n;
+        } else if (star != std::string::npos) {
+            p = star + 1;
+            n = ++mark;
+        } else {
+            return false;
+        }
+    }
+    while (p < pattern.size() && pattern[p] == '*') ++p;
+    return p == pattern.size();
+}
+
+int CreatureConfig::find(const std::string& id) const {
+    for (size_t i = 0; i < species.size(); ++i)
+        if (species[i].id == id) return static_cast<int>(i);
+    return -1;
+}
+
+CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
+    CreatureConfig c;
+    if (j.contains("population")) {
+        const auto& p = j.at("population");
+        auto& s = c.population;
+        s.cellSize = p.value("cellSize", s.cellSize);
+        s.spawnRadius = p.value("spawnRadius", s.spawnRadius);
+        s.despawnRadius = p.value("despawnRadius", s.despawnRadius);
+        s.physicsRadius = p.value("physicsRadius", s.physicsRadius);
+        s.maxCreatures = p.value("maxCreatures", s.maxCreatures);
+        s.spawnChecksPerFrame = p.value("spawnChecksPerFrame", s.spawnChecksPerFrame);
+        s.thinkHz = p.value("thinkHz", s.thinkHz);
+        s.senseHz = p.value("senseHz", s.senseHz);
+    }
+    if (j.contains("materials")) {
+        c.trunkPatterns = j.at("materials").value("trunk", std::vector<std::string>{});
+        c.foliagePatterns = j.at("materials").value("foliage", std::vector<std::string>{});
+    }
+    for (const auto& js : j.at("species")) {
+        SpeciesDef s;
+        s.id = js.at("id").get<std::string>();
+        s.label = js.value("label", s.id);
+        s.body = js.at("body").get<std::string>();
+        const std::string loc = js.value("locomotion", "walker");
+        if (loc == "walker") s.locomotor = Locomotor::Walker;
+        else if (loc == "hopper") s.locomotor = Locomotor::Hopper;
+        else if (loc == "climber") s.locomotor = Locomotor::Climber;
+        else if (loc == "bird") s.locomotor = Locomotor::Bird;
+        else throw std::runtime_error("creatures.json: unbekannte Fortbewegung '" + loc + "' bei " + s.id);
+        s.modelVoxel = js.value("modelVoxel", s.modelVoxel);
+        if (js.contains("collider")) {
+            const auto& co = js.at("collider");
+            s.colliderWidth = co.value("width", s.colliderWidth);
+            s.colliderHeight = co.value("height", s.colliderHeight);
+            s.stepHeight = co.value("stepHeight", s.stepHeight);
+            s.jumpHeight = co.value("jumpHeight", s.jumpHeight);
+        }
+        if (js.contains("speeds"))
+            for (const auto& [k, v] : js.at("speeds").items()) s.speeds[k] = v.get<float>();
+        if (js.contains("habitat")) {
+            const auto& h = js.at("habitat");
+            if (h.contains("biomes"))
+                for (const auto& [k, v] : h.at("biomes").items()) s.biomes[k] = v.get<float>();
+            s.village = h.value("village", s.village);
+            s.edge = h.value("edge", s.edge);
+            s.needsTrees = h.value("needsTrees", s.needsTrees);
+            s.pond = h.value("pond", s.pond);
+            s.waterDistance = h.value("waterDistance", s.waterDistance);
+            if (h.contains("spawnSites")) s.spawnSites = ivec2(h["spawnSites"][0].get<int>(), h["spawnSites"][1].get<int>());
+        }
+        s.density = js.value("density", s.density);
+        if (js.contains("group")) s.group = ivec2(js["group"][0].get<int>(), js["group"][1].get<int>());
+        s.homeRadius = js.value("homeRadius", s.homeRadius);
+        if (js.contains("senses")) {
+            const auto& se = js.at("senses");
+            s.alertDistance = se.value("alert", s.alertDistance);
+            s.fleeDistance = se.value("flee", s.fleeDistance);
+            s.hearing = se.value("hearing", s.hearing);
+            s.nightVision = se.value("nightVision", s.nightVision);
+            s.groupAlarm = se.value("groupAlarm", s.groupAlarm);
+        }
+        if (js.contains("needs")) {
+            s.hungerPerMinute = js["needs"].value("hungerPerMinute", s.hungerPerMinute);
+            s.fatiguePerMinute = js["needs"].value("fatiguePerMinute", s.fatiguePerMinute);
+        }
+        if (js.contains("sexes"))
+            for (const auto& x : js.at("sexes")) s.sexes.push_back({x.at("id"), x.value("label", x.at("id").get<std::string>()), x.value("share", 0.5f)});
+        if (s.sexes.empty()) s.sexes.push_back({"female", "Weibchen", 1.0f});
+        if (js.contains("young")) {
+            const auto& y = js.at("young");
+            s.youngLabel = y.value("label", "Jungtier");
+            s.youngShare = y.value("share", 0.0f);
+            s.youngScale = y.value("scale", s.youngScale);
+            s.youngFollowsMother = y.value("followsMother", false);
+        }
+        s.variants = std::max(1, js.value("variants", s.variants));
+        s.appearance = js.value("appearance", nlohmann::json::object());
+        if (js.contains("sounds"))
+            for (const auto& [k, v] : js.at("sounds").items()) s.sounds[k] = v.get<std::string>();
+        for (const auto& ja : js.at("actions")) {
+            ActionDef a;
+            a.id = ja.at("id").get<std::string>();
+            a.type = static_cast<ActionType>(indexOf(ACTION_NAMES, ja.at("type").get<std::string>(), "Aktion"));
+            a.weight = ja.value("weight", a.weight);
+            a.duration = readVec2(ja, "duration", a.duration);
+            if (ja.contains("gait")) a.gait = static_cast<Gait>(indexOf(GAIT_NAMES, ja.at("gait").get<std::string>(), "Gangart"));
+            else if (a.type == ActionType::Idle || a.type == ActionType::Alert || a.type == ActionType::Rest ||
+                     a.type == ActionType::Call)
+                a.gait = Gait::Stand;
+            a.radius = ja.value("radius", a.radius);
+            a.distance = ja.value("distance", a.distance);
+            a.sound = ja.value("sound", "");
+            if (!a.sound.empty() && !s.sounds.contains(a.sound))
+                throw std::runtime_error("creatures.json: Aktion " + s.id + "." + a.id + " nennt unbekannten Klang '" + a.sound + "'");
+            a.soundChance = ja.value("soundChance", a.soundChance);
+            a.interval = readVec2(ja, "interval", a.interval);
+            a.perch = ja.value("perch", false);
+            a.tree = ja.value("tree", false);
+            a.water = ja.value("water", false);
+            for (const auto& jc : ja.value("considerations", nlohmann::json::array())) {
+                const Input in = static_cast<Input>(indexOf(INPUT_NAMES, jc.at(0).get<std::string>(), "Eingabe"));
+                Curve curve;
+                for (const auto& pt : jc.at(1)) curve.points.emplace_back(pt.at(0).get<float>(), pt.at(1).get<float>());
+                a.considerations.emplace_back(in, std::move(curve));
+            }
+            s.actions.push_back(std::move(a));
+        }
+        c.species.push_back(std::move(s));
+    }
+    return c;
+}
+
+} // namespace game::creatures

@@ -1,0 +1,161 @@
+#pragma once
+// Creature system (docs/CREATURES.md): spawns animals around the player from (seed, cell, species), and runs
+// perception -> utility AI -> motion -> animation -> sound for every creature entity. Ground physics goes through
+// the shared movement system (game/Movement); flight, hops and climbing are kinematic here.
+//
+// Simulation levels (D10, D-C1): only the near level (full entities) exists so far. Cells are filled
+// deterministically, so walking away and back brings the same animals to the same homes.
+#include "Creature.hpp"
+#include "CreatureModels.hpp"
+#include "Species.hpp"
+#include "audio/AudioTypes.hpp"
+#include "render/VoxelInstances.hpp"
+
+#include <entt/entt.hpp>
+
+#include <functional>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+namespace vox {
+class World;
+class MaterialRegistry;
+class WorldGenerator;
+} // namespace vox
+
+namespace game::creatures {
+
+// Everything the creatures look at in one update. Pointers stay valid during the call.
+struct CreatureContext {
+    const World* world = nullptr;
+    const MaterialRegistry* materials = nullptr;
+    const WorldGenerator* generator = nullptr;
+    float voxelSize = 0.1f;
+    double time = 0;   // seconds
+    float dt = 0;
+    float hour = 12;
+    float daylight = 1; // 0 night .. 1 day (Sky)
+    float rain = 0;     // 0..1 (rain + snow of the weather state)
+    // The player as the (only) threat so far.
+    dvec3 player{0};    // feet, level-0 voxels
+    dvec3 playerVelocity{0}; // voxels/s
+    bool playerSneaking = false;
+    bool playerFlying = false;
+    entt::entity playerEntity = entt::null;
+};
+
+// One creature for the renderer (rendering interface, D-C2): parts with part -> world transforms (meters,
+// relative to `origin`, which the renderer may choose, e.g. its render origin).
+struct CreatureInstance {
+    const CreatureModel* model = nullptr;
+    dvec3 position{0}; // feet, level-0 voxels
+    float yaw = 0;
+    std::vector<mat4> parts; // part space (model voxels, origin = pivot) -> creature space (model voxels)
+    float modelVoxel = 0;    // m per model voxel
+};
+
+class CreatureSystem {
+public:
+    // `findSound` maps a sound event name to an id (NO_EVENT if missing); may be empty (headless test).
+    CreatureSystem(const nlohmann::json& config, const MaterialRegistry& materials, u64 worldSeed, float voxelSize);
+
+    void setSoundLookup(std::function<audio::EventId(const std::string&)> find);
+    void update(entt::registry& registry, const CreatureContext& ctx);
+    // Spawns `count` creatures of a species near `pos` (console, tests). Returns how many were placed.
+    int spawnNear(entt::registry& registry, const CreatureContext& ctx, const std::string& species, int count, dvec3 pos);
+    void clear(entt::registry& registry);
+
+    bool enabled = true;
+    float densityScale = 1.0f; // console: creatures.density
+    bool debug = false;        // labels in the overlay
+
+    const CreatureConfig& config() const { return cfg_; }
+    const SpeciesDef& species(int i) const { return cfg_.species[i]; }
+    const CreatureModel& model(const Creature& c) const { return models_[c.species][c.model]; }
+    const std::vector<CreatureModel>& models(int species) const { return models_[species]; }
+    size_t count() const { return count_; }
+    std::string describe(entt::registry& registry, entt::entity e) const; // one-line status
+    void instances(entt::registry& registry, dvec3 camera, double maxDistance, std::vector<CreatureInstance>& out) const;
+
+    // --- Rendering through the ray marcher's voxel instances (D-R3) ---
+    // Adds every palette color of every baked model as a material ("vox_default" + color). Call while loading the
+    // assets, before the material table goes to the GPU; the same config and seed always add the same materials.
+    static void addMaterials(MaterialRegistry& materials, const nlohmann::json& config, u64 seed);
+    // `registerModel` uploads one rigid part (voxel values = material ids) and returns its id, or -1 if the renderer
+    // is full. Parts are registered when a variant is first drawn.
+    void bindRenderer(MaterialRegistry& materials, std::function<int(const VoxelModel&)> registerModel);
+    bool rendererBound() const { return static_cast<bool>(registerModel_); }
+    // One instance per visible part, nearest creatures first.
+    void renderInstances(entt::registry& registry, dvec3 camera, double maxDistance, std::vector<VoxelInstance>& out);
+    int registeredParts() const { return registeredParts_; }
+
+    // Sound events that were triggered (for logs/tests): species, event key, count.
+    struct SoundCount {
+        std::string species, sound;
+        int count = 0;
+    };
+    const std::vector<SoundCount>& soundCounts() const { return soundCounts_; }
+
+private:
+    // --- Population (CreatureSystem.cpp) ---
+    void updatePopulation(entt::registry& reg, const CreatureContext& ctx);
+    void fillCell(entt::registry& reg, const CreatureContext& ctx, i64vec2 cell, int layer);
+    entt::entity spawn(entt::registry& reg, const CreatureContext& ctx, int species, dvec3 pos, u64 seed, u64 group, bool young,
+                       int sexIndex);
+    float suitability(const SpeciesDef& sp, const CreatureContext& ctx, dvec3 pos) const;
+    // --- Perception and decisions ---
+    void sense(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
+    void think(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
+    float input(entt::registry& reg, const CreatureContext& ctx, entt::entity e, Input in) const;
+    void startAction(entt::registry& reg, const CreatureContext& ctx, entt::entity e, int action);
+    void playSound(entt::registry& reg, entt::entity e, const std::string& key);
+    // --- Motion per locomotor (CreatureMotion.cpp) ---
+    void act(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
+    void actWalker(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
+    void actHopper(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
+    void actClimber(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
+    void actBird(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
+    void animate(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
+
+    // --- World queries (level-0 voxels; CreatureMotion.cpp) ---
+    bool loaded(const CreatureContext& ctx, dvec3 p) const;
+    // Top of the first solid voxel at or below p (within maxDown voxels); liquid stops the scan if stopAtLiquid.
+    bool groundBelow(const CreatureContext& ctx, dvec3 p, double maxDown, double& groundY, bool* liquid = nullptr,
+                     bool stopAtLiquid = true) const;
+    double terrainHeight(const CreatureContext& ctx, dvec3 p) const; // loaded voxels, else the generator surface
+    bool findTree(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3& trunk) const;
+    bool findPerch(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3 away, dvec3& perch) const;
+    bool findWater(const CreatureContext& ctx, dvec3 around, double radius, dvec3& water) const;
+    bool pathClear(const CreatureContext& ctx, dvec3 a, dvec3 b) const;
+    void beginSegment(Motion& m, dvec3 from, dvec3 to, float duration, float arcVoxels);
+
+    int renderVariant(int species, int model); // registered (or registrable) variant to draw, -1 if none
+    std::function<int(const VoxelModel&)> registerModel_;
+    std::vector<std::vector<std::vector<MaterialId>>> paletteMaterials_; // species -> model -> palette index
+    std::vector<std::vector<std::vector<int>>> partIds_;                // species -> model -> part (-1 none, -2 failed)
+    int registeredParts_ = 0;
+    bool rendererFull_ = false;
+
+    CreatureConfig cfg_;
+    std::vector<std::vector<CreatureModel>> models_;
+    std::vector<std::vector<std::vector<int>>> modelBuckets_; // species -> (sex*2 + young) -> model indices
+    std::vector<bool> trunk_, foliage_;                      // by material id
+    std::vector<std::unordered_map<std::string, audio::EventId>> soundIds_;
+    std::function<audio::EventId(const std::string&)> findSound_;
+    std::unordered_set<std::string> missingSounds_;
+    std::vector<SoundCount> soundCounts_;
+    u64 seed_;
+    float voxelSize_;
+    size_t count_ = 0;
+
+    // Population bookkeeping: cells (and layer) filled around the player -> cell coords. Forgotten once the cell
+    // is out of range, so it refills (deterministically) when the player returns.
+    std::unordered_map<u64, i64vec2> cellRecords_;
+    std::vector<i64vec2> pendingCells_;
+    i64vec2 lastCenter_{INT64_MAX, INT64_MAX};
+    float retryIn_ = 0;
+};
+
+} // namespace game::creatures
