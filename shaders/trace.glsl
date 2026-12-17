@@ -60,7 +60,7 @@ float cellExit(vec3 ro, vec3 invDir, vec3 cellMin, float size, out int axis) {
 // voxel below) and with the local wind (windAt, weather.glsl), plus a slow flutter. A displayed voxel v shows the
 // plant voxel q = v - shift whose own shift lands it on v; candidates are the voxels up to SWAY_MAX_SHIFT voxels
 // upwind. Rigid voxels never move and hide plants bent into them. Only bricks flagged BRICK_SWAY pay for this.
-const int SWAY_MAX_SHIFT = 3;
+const int SWAY_MAX_SHIFT = 2;
 bool gSway = false;     // set by raymarch.comp around the primary ray
 bool gSwayWindSet = false;
 vec2 gSwayDir = vec2(1.0, 0.0);
@@ -80,54 +80,94 @@ void swayWind(ivec3 v) {
 // Level-0 voxel, read directly from the current dense brick when it lies inside (most lookups), else via the grid.
 ivec3 gSwayBrick;   // absolute brick coords (level 0) of gSwayBrickEntry
 uint gSwayBrickEntry;
-uint swayLookup(ivec3 q) {
-    if ((q >> 3) == gSwayBrick) return brickVoxel((gSwayBrickEntry & BRICK_INDEX) - 1u, q & 7);
-    return voxelAt(0, q);
+uvec2 swayLookup(ivec3 q) {
+    if ((q >> 3) == gSwayBrick) {
+        uint raw = brickVoxel((gSwayBrickEntry & BRICK_INDEX) - 1u, q & 7);
+        return uvec2(raw & SWAY_MATERIAL, raw >> 12);
+    }
+    return voxelSwayAt(q);
 }
 
-// Upwind cells that could bend plants into the 2^3 cell `cell` (brick-local cell coords 0..3) are empty too, so the
-// cell can be skipped. Cells outside the brick count as occupied.
-bool swayCellEmpty(uvec2 occ, ivec3 cell) {
-    ivec2 sgnUp = ivec2(sign(-gSwayDir)); // upwind
-    for (int i = 0; i <= 2; ++i)
-        for (int j = 0; j <= 2; ++j) {
-            ivec3 c = cell + ivec3(sgnUp.x * i, 0, sgnUp.y * j);
-            if ((sgnUp.x == 0 && i > 0) || (sgnUp.y == 0 && j > 0)) continue;
-            if (any(lessThan(c, ivec3(0))) || any(greaterThan(c, ivec3(3)))) return false;
-            if (cellOccupied(occ, c * 2)) return false;
+// Occupancy of a brick's 4^3 cells (bit cx + 4 cy + 16 cz) moved by k cells along x or z, zero filled.
+uvec2 cellShiftX(uvec2 m, int k) {
+    if (k == 0) return m;
+    if (abs(k) >= 4) return uvec2(0u);
+    if (k > 0) return (m << uint(k)) & uvec2(((0xFu << uint(k)) & 0xFu) * 0x11111111u);
+    return (m >> uint(-k)) & uvec2((0xFu >> uint(-k)) * 0x11111111u);
+}
+uvec2 cellShiftZ(uvec2 m, int k) {
+    if (k == 0) return m;
+    if (k == 1) return uvec2(m.x << 16, (m.y << 16) | (m.x >> 16));
+    if (k == 2) return uvec2(0u, m.x);
+    if (k == 3) return uvec2(0u, m.x << 16);
+    if (k == -1) return uvec2((m.x >> 16) | (m.y << 16), m.y >> 16);
+    if (k == -2) return uvec2(m.y, 0u);
+    if (k == -3) return uvec2(m.y >> 16, 0u);
+    return uvec2(0u);
+}
+// Occupancy of a level-0 brick if it holds swaying plants (other bricks do not move), else empty.
+uvec2 swayBrickOcc(ivec3 bAbs) {
+    ivec3 c = bAbs >> 2;
+    if (!chunkInLevel(0, c)) return uvec2(0u);
+    uint sv = slotValue(0, c);
+    if (sv == 0u || sv == SLOT_MISSING || (sv & SLOT_UNIFORM) != 0u) return uvec2(0u);
+    ivec3 b = bAbs & 3;
+    uint be = records[(sv - 1u) * 64u + uint(b.x + b.y * 4 + b.z * 16)];
+    if ((be & (SLOT_UNIFORM | BRICK_SWAY)) != BRICK_SWAY) return uvec2(0u);
+    return brickSwayOcc[(be & BRICK_INDEX) - 1u];
+}
+// Cells of brick bAbs that may show something once plants bend: its own occupancy, plus the cells with voxels that
+// can bend (GpuWorld: 2+ swaying voxels below them) of it and its upwind neighbor bricks, moved downwind by the
+// cells (up to SWAY_MAX_SHIFT voxels). Computed once per brick, so empty cells are skipped again.
+uvec2 swayDilate(uvec2 occOwn, uint ownIndex, ivec3 bAbs) {
+    ivec2 sd = ivec2(sign(gSwayDir));
+    uvec2 res = occOwn; // what stays in place
+    uvec2 movers = brickSwayOcc[ownIndex];
+    for (int bx = 0; bx <= (sd.x != 0 ? 1 : 0); ++bx)
+        for (int bz = 0; bz <= (sd.y != 0 ? 1 : 0); ++bz) {
+            ivec2 o = -sd * ivec2(bx, bz); // brick offset of the source brick
+            uvec2 m = (bx == 0 && bz == 0) ? movers : swayBrickOcc(bAbs + ivec3(o.x, 0, o.y));
+            if (m == uvec2(0u)) continue;
+            for (int kx = 0; kx <= (sd.x != 0 ? (SWAY_MAX_SHIFT + 1) / 2 : 0); ++kx)
+                for (int kz = 0; kz <= (sd.y != 0 ? (SWAY_MAX_SHIFT + 1) / 2 : 0); ++kz)
+                    res |= cellShiftZ(cellShiftX(m, 4 * o.x + kx * sd.x), 4 * o.y + kz * sd.y);
         }
-    return true;
+    return res;
+}
+
+// Whole-voxel shift of plant voxel q (material m, `below` swaying voxels under it) along the ray's wind direction.
+ivec2 swayShiftOf(ivec3 q, uint m, uint below) {
+    if (below < 2u) return ivec2(0); // the base stays (matches the mover cells of GpuWorld)
+    float vs = U.camPos.w;
+    float hm = (float(below) + 0.5) * vs; // height above the plant's base
+    ivec3 a = q + U.origin.xyz;
+    float phase = float(hash32(uint(a.x >> 2) * 73856093u ^ uint(a.z >> 2) * 19349663u) & 1023u) * 0.00614;
+    float flutter = sin(U.swayTime.x * (1.7 + 0.08 * gSwaySpeed) + phase);
+    float bend = swayOf(m) * U.sway.x * hm * hm * gSwaySpeed * max(U.sway.z + U.sway.w * flutter, 0.0); // meters
+    float cells = round(clamp(bend / vs, 0.0, float(SWAY_MAX_SHIFT)));
+    return ivec2(round(gSwayDir * cells));
 }
 
 uint swayVoxel(ivec3 v, out ivec3 shift) {
     shift = ivec3(0);
-    uint m0 = swayLookup(v);
-    if (m0 != 0u && swayOf(m0) <= 0.0) return m0; // rigid content stays where it is
+    uvec2 w0 = swayLookup(v);
+    float sw0 = swayOf(w0.x);
+    if (w0.x != 0u && sw0 <= 0.0) return w0.x; // rigid content stays where it is
     swayWind(v);
-    float vs = U.camPos.w;
-    float time = U.swayTime.x;
-    ivec2 prev = ivec2(-99);
-    for (int k = SWAY_MAX_SHIFT; k >= 0; --k) {
+    // Most plant voxels (the lower parts) stay in place: then this voxel shows itself.
+    if (sw0 > 0.0 && swayShiftOf(v, w0.x, w0.y) == ivec2(0)) return w0.x;
+    // Otherwise a plant voxel from upwind may have been bent onto this one (upper parts first).
+    ivec2 prev = ivec2(0);
+    for (int k = SWAY_MAX_SHIFT; k >= 1; --k) {
         ivec2 s2 = ivec2(round(gSwayDir * float(k)));
-        if (s2 == prev) continue;
+        if (s2 == prev || s2 == ivec2(0)) continue;
         prev = s2;
         ivec3 q = v - ivec3(s2.x, 0, s2.y);
-        uint mq = k == 0 ? m0 : swayLookup(q);
-        float sw = swayOf(mq);
-        if (sw <= 0.0) continue;
-        // Height above the plant's base: plant voxels below q.
-        int below = 1;
-        for (; below <= 12; ++below)
-            if (swayOf(swayLookup(q - ivec3(0, below, 0))) <= 0.0) break;
-        float hm = (float(below) - 0.5) * vs;
-        ivec3 a = q + U.origin.xyz;
-        float phase = float(hash32(uint(a.x >> 2) * 73856093u ^ uint(a.z >> 2) * 19349663u) & 1023u) * 0.00614;
-        float flutter = sin(time * (1.7 + 0.08 * gSwaySpeed) + phase);
-        float bend = sw * U.sway.x * hm * hm * gSwaySpeed * max(U.sway.z + U.sway.w * flutter, 0.0); // meters
-        float cells = round(clamp(bend / vs, 0.0, float(SWAY_MAX_SHIFT)));
-        if (ivec2(round(gSwayDir * cells)) == s2) {
+        uvec2 wq = swayLookup(q);
+        if (swayOf(wq.x) <= 0.0) continue;
+        if (swayShiftOf(q, wq.x, wq.y) == s2) {
             shift = ivec3(s2.x, 0, s2.y);
-            return mq;
+            return wq.x;
         }
     }
     return 0u;
@@ -148,6 +188,7 @@ bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, 
     ivec3 curBrick = ivec3(-2147483647);
     uint sv = 0u, be = 0u;
     uvec2 occ = uvec2(0u);
+    bool swayBrick = false;
     // After a single-voxel step the next voxel is known from the exit axis, so position, floor and the axis fix-up
     // are skipped (`next` valid). Larger skips (chunk, brick, 2^3 cell) recompute the voxel from the position.
     ivec3 next = ivec3(0);
@@ -197,17 +238,23 @@ bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, 
             curBrick = bAbs;
             be = records[(sv - 1u) * 64u + uint(b.x + b.y * 4 + b.z * 16)];
             if (be != 0u && (be & SLOT_UNIFORM) == 0u) occ = brickOccupancy((be & BRICK_INDEX) - 1u);
+            // Plants in the wind (primary rays, level 0, near the camera): what a voxel shows depends on its
+            // upwind neighbors; the occupancy is widened accordingly and the material comes from swayVoxel.
+            swayBrick = gSway && L == 0 && (be & (SLOT_UNIFORM | BRICK_SWAY)) == BRICK_SWAY && t < U.sway.y;
+            if (swayBrick) {
+                gSwayBrick = bAbs;
+                gSwayBrickEntry = be;
+                swayWind(v);
+                occ = swayDilate(occ, (be & BRICK_INDEX) - 1u, bAbs);
+            }
         }
         if (be == 0u || ((be & SLOT_UNIFORM) != 0u && skipMaterial(be & 0xFFFFu, skipMask))) {
             t = max(t, cellExit(ro, invDir, vec3(c * 32 + b * 8), 8.0, axis));
             normal = ivec3(0); normal[axis] = -sgn[axis];
             continue;
         }
-        // Plants in the wind (primary rays, level 0, near the camera): what this voxel shows depends on its
-        // neighbors, so empty cells are not skipped and the material comes from swayVoxel.
-        bool sway = gSway && L == 0 && (be & (SLOT_UNIFORM | BRICK_SWAY)) == BRICK_SWAY && t < U.sway.y;
-        if (sway) { gSwayBrick = bAbs; gSwayBrickEntry = be; swayWind(v); }
-        if ((be & SLOT_UNIFORM) == 0u && !cellOccupied(occ, local & 7) && (!sway || swayCellEmpty(occ, (local & 7) >> 1))) {
+        bool sway = swayBrick;
+        if ((be & SLOT_UNIFORM) == 0u && !cellOccupied(occ, local & 7)) {
             // Empty 2^3 cell inside a dense brick: skip it in one step.
             t = max(t, cellExit(ro, invDir, vec3(v & ~1), 2.0, axis));
             normal = ivec3(0); normal[axis] = -sgn[axis];
@@ -215,7 +262,8 @@ bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, 
         }
         ivec3 shift = ivec3(0);
         uint m = (be & SLOT_UNIFORM) != 0u ? (be & 0xFFFFu)
-                 : (sway ? swayVoxel(v, shift) : brickVoxel((be & BRICK_INDEX) - 1u, local & 7));
+                 : (sway ? swayVoxel(v, shift)
+                        : brickVoxel((be & BRICK_INDEX) - 1u, local & 7) & ((be & BRICK_SWAY) != 0u ? SWAY_MATERIAL : 0xFFFFu));
         if (skipMaterial(m, skipMask)) {
             float tExit = cellExit(ro, invDir, vec3(v), 1.0, axis);
             normal = ivec3(0); normal[axis] = -sgn[axis];

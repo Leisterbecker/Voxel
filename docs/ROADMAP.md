@@ -53,7 +53,8 @@
 - [x] Dynamische Voxel-Instanzen für Tiere/NPCs (D-R3): Modelle + Instanzen je Bild, Licht ohne History, Schatten
 - [ ] Instanzen: LOD-Stufen der Modelle, im Abprall/Spiegelungen sichtbar, weiche Schatten
 - [x] Windfeld mit ziehenden Böen, gleich auf CPU und GPU (`WindField`, `windAt`, Debug-Ansicht 8, Befehl `wind`; D-W7)
-- [ ] Wind in Gras/Blättern (Biegung im Raymarcher bzw. Instanzen, Rendering) und Wegdrücken beim Durchlaufen
+- [x] Gras im Wind: Biegung im Raymarcher, Ebene 0, bis 40 m (D-R4)
+- [ ] Wind in Sträuchern/Laub (Vegetations-Instanzen, Rendering + Welt) und Wegdrücken beim Durchlaufen
       (Interaktionskarte, Wetter), animiertes Wasser, Wasserfälle
 - [x] Atmosphärische Streuung (Transmittance-/Sky-View-LUT), Wolkenschicht mit Typen und Schatten, Sterne/Mond (D-W2)
 - [x] `AtmosphereState` als einzige Quelle für Dunst, Nebel, Wolken, Wind, Niederschlag; Voreinstellungen und

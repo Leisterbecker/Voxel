@@ -33,6 +33,7 @@ void GpuWorld::init(VulkanContext& vk, const WorldSettings& settings, size_t bri
     }
     brickCapacity_ = static_cast<u32>(budgetBricks);
     occupancy_ = vk.createBuffer(std::max<VkDeviceSize>(budgetBricks, 1) * 8, usage, false, "world.occupancy");
+    swayOccupancy_ = vk.createBuffer(std::max<VkDeviceSize>(budgetBricks, 1) * 8, usage, false, "world.swayOccupancy");
     for (VkDeviceSize first = 0; first < budgetBricks; first += poolBricks) {
         const VkDeviceSize count = std::min(poolBricks, budgetBricks - first);
         brickPools_.push_back(vk.createBuffer(count * GPU_BRICK_BYTES, usage, false, "world.bricks"));
@@ -91,6 +92,7 @@ void GpuWorld::shutdown() {
     if (!vk_) return;
     vk_->destroyBuffer(grid_);
     vk_->destroyBuffer(occupancy_);
+    vk_->destroyBuffer(swayOccupancy_);
     vk_->destroyBuffer(records_);
     for (Buffer& b : brickPools_) vk_->destroyBuffer(b);
     brickPools_.clear();
@@ -157,7 +159,7 @@ u32 GpuWorld::uploadChunk(const Chunk& chunk) {
             u64 occupancy = 0;
             MaterialId glowMat = AIR; // bounds of the first emissive material in the brick (others: rare, own pass)
             std::array<int, 3> lo{BRICK_SIZE, BRICK_SIZE, BRICK_SIZE}, hi{0, 0, 0};
-            bool moreGlow = false, swaying = false;
+            bool moreGlow = false, swaying = false, smallIds = true;
             for (int z = 0; z < BRICK_SIZE; ++z)
                 for (int y = 0; y < BRICK_SIZE; ++y)
                     for (int x = 0; x < BRICK_SIZE; ++x) {
@@ -165,6 +167,7 @@ u32 GpuWorld::uploadChunk(const Chunk& chunk) {
                         if (m == AIR) continue;
                         occupancy |= u64(1) << ((x >> 1) + 4 * (y >> 1) + 16 * (z >> 1));
                         if (m < sway_.size() && sway_[m]) swaying = true;
+                        if (m > SWAY_MATERIAL_MASK) smallIds = false;
                         if (m >= emissive_.size() || !emissive_[m]) continue;
                         if (glowMat == AIR) glowMat = m;
                         if (m != glowMat) {
@@ -174,6 +177,7 @@ u32 GpuWorld::uploadChunk(const Chunk& chunk) {
                         lo = {std::min(lo[0], x), std::min(lo[1], y), std::min(lo[2], z)};
                         hi = {std::max(hi[0], x + 1), std::max(hi[1], y + 1), std::max(hi[2], z + 1)};
                     }
+            swaying = swaying && smallIds; // the height shares the voxel word with the material id
             if (swaying) entries[b] |= BRICK_SWAY;
             if (glowMat != AIR) addLight(glowMat, b, lo, hi);
             if (moreGlow) {
@@ -198,8 +202,41 @@ u32 GpuWorld::uploadChunk(const Chunk& chunk) {
             const u32 occWords[2] = {static_cast<u32>(occupancy), static_cast<u32>(occupancy >> 32)};
             push(OCCUPANCY, static_cast<VkDeviceSize>(bi) * sizeof(occWords), occWords, sizeof(occWords));
             const u32 mask = (1u << brickPoolShift_) - 1u;
-            push(BRICKS + static_cast<int>(bi >> brickPoolShift_), static_cast<VkDeviceSize>(bi & mask) * GPU_BRICK_BYTES,
-                 br->v.data(), GPU_BRICK_BYTES);
+            if (swaying) {
+                // Swaying plant voxels carry the number of swaying voxels directly below them (their height above
+                // the plant's base, capped at 15) in the top 4 bits, so the ray marcher needs no scan (D-R4).
+                Brick enc = *br;
+                u64 movers = 0; // cells with voxels that can bend (2+ swaying voxels below)
+                const int bx = (b % BRICKS_PER_AXIS) * BRICK_SIZE, by = (b / BRICKS_PER_AXIS % BRICKS_PER_AXIS) * BRICK_SIZE,
+                          bz = (b / (BRICKS_PER_AXIS * BRICKS_PER_AXIS)) * BRICK_SIZE;
+                for (int z = 0; z < BRICK_SIZE; ++z)
+                    for (int x = 0; x < BRICK_SIZE; ++x) {
+                        // Count downwards through the chunk column once: below = sway voxels under (x, y).
+                        int run = 0;
+                        for (int y = by - 1; y >= 0 && run < 15; --y) {
+                            const MaterialId m = chunk.get(bx + x, y, bz + z);
+                            if (m < sway_.size() && sway_[m]) ++run;
+                            else break;
+                        }
+                        for (int y = 0; y < BRICK_SIZE; ++y) {
+                            MaterialId& m = enc.v[inBrickIndex(x, y, z)];
+                            if (m < sway_.size() && sway_[m]) {
+                                m = static_cast<MaterialId>(m | (std::min(run, 15) << 12));
+                                if (run >= 2) movers |= u64(1) << ((x >> 1) + 4 * (y >> 1) + 16 * (z >> 1));
+                                ++run;
+                            } else {
+                                run = 0;
+                            }
+                        }
+                    }
+                push(BRICKS + static_cast<int>(bi >> brickPoolShift_), static_cast<VkDeviceSize>(bi & mask) * GPU_BRICK_BYTES,
+                     enc.v.data(), GPU_BRICK_BYTES);
+                const u32 moverWords[2] = {static_cast<u32>(movers), static_cast<u32>(movers >> 32)};
+                push(SWAY_OCCUPANCY, static_cast<VkDeviceSize>(bi) * sizeof(moverWords), moverWords, sizeof(moverWords));
+            } else {
+                push(BRICKS + static_cast<int>(bi >> brickPoolShift_), static_cast<VkDeviceSize>(bi & mask) * GPU_BRICK_BYTES,
+                     br->v.data(), GPU_BRICK_BYTES);
+            }
         } else {
             slot = INVALID;
             const MaterialId m = chunk.brickUniform(b);
@@ -335,6 +372,7 @@ void GpuWorld::recordUploads(VkCommandBuffer cmd, int frame) {
     targets[GRID] = grid_.buffer;
     targets[RECORDS] = records_.buffer;
     targets[OCCUPANCY] = occupancy_.buffer;
+    targets[SWAY_OCCUPANCY] = swayOccupancy_.buffer;
     for (size_t i = 0; i < brickPools_.size(); ++i) targets[BRICKS + i] = brickPools_[i].buffer;
     VkMemoryBarrier2 barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
     VkDependencyInfo dep{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
