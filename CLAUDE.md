@@ -23,12 +23,15 @@ spärlichen Voxelstruktur, keine Meshes.
 ```
 engine/core      Typen (glm), Logging, Hashes/RNG, JobSystem (Prioritäts-Threadpool), Pfade
 engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBuilder, Structures (+Generators),
-                 Noise (FastNoise2-Wrapper), WorldGenerator, World (Clipmap-Streaming, Edits, Raycast)
-engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer
+                 Noise (FastNoise2-Wrapper), WorldGenerator, World (Clipmap-Streaming, Edits, Raycast),
+                 Atmosphere (AtmosphereState = Wetter, WeatherController: Voreinstellungen, Tagesablauf, Überblendung)
+engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
+                 Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
 engine/physics   CharacterController (AABB gegen Level-0-Voxel, Step-up)
 game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten + System), MapTool, StreamTest
-shaders/         raymarch, indirect, temporal, exposure, composite, taa (.comp) + common.glsl, trace.glsl
+shaders/         sky_transmittance, sky_view, raymarch, indirect, temporal, sun_shadow, volumetric, exposure,
+                 composite, taa (.comp) + common.glsl, trace.glsl, atmosphere.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -70,15 +73,31 @@ assets/          JSON-Daten (siehe README)
   LOD-Ellipsoid um die Kamera (`U.lod`, `lodRegionExit`), das stets in der Box liegt – nur für Primärstrahlen
   (D17, D18).
 * Render-Origin ist auf die gröbste Chunkgröße ausgerichtet → alle Shaderwerte sind kamerarelative Floats.
-* Pässe pro Frame: `raymarch` (Primärstrahl + Sonnen-Lichtsample in einen G-Buffer) → `indirect` (1 indirekter
+* Pässe pro Frame: `sky` (Transmittance- + Sky-View-LUT für Wetter und Sonnenstand, D-W2) →
+  `raymarch` (Primärstrahl + Sonnen-Lichtsample in einen G-Buffer) → `indirect` (1 indirekter
   Strahl je 2×2-Block, D-R1) → `temporal` (indirekte Samples gleicher Fläche aus 3×3 Blöcken mitteln, Reprojektion,
-  Mittelung nur des Lichts) → `exposure`
+  Mittelung nur des Lichts) → `volumetric` (¼ der raygetracten Sonnen-Schattenkarte auffrischen, dann Dunst/Nebel
+  mit Lichtschächten in halber Auflösung, zeitlich gemittelt, D-W3) → `exposure`
   (Augenanpassung) → `composite` (Licht × Albedo + Direktanteil, kurzer Kantenfilter bei junger History,
-  Höhennebel, ACES) → `taa` (Jitter, Reprojektion, Varianz-Clipping; blendet auch das LOD-Band). Licht pro Pixel und Frame: Sonnenstrahl mit Kegel-Jitter (weiche Schatten) + 1 indirekter
+  analytischer Dunst jenseits der Volumetrik-Reichweite + hochskaliertes volumetrisches Licht, ACES) → `taa` (Jitter, Reprojektion, Varianz-Clipping; blendet auch das LOD-Band). Licht pro Pixel und Frame: Sonnenstrahl mit Kegel-Jitter (weiche Schatten) + 1 indirekter
   Strahl (Himmel oder 1 Abprall inkl. Emission) + Voxel-AO. Laterne, Emission, Himmel, Wasserspiegelung sind
   Direktanteil (nicht akkumuliert).
 * Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Licht (akkumuliert, ohne
   Albedo), 6 AO, 7 Laterne.
+
+### Atmosphäre & Wetter (D-W1–D-W3)
+
+* `AtmosphereState` (engine/world/Atmosphere.hpp) ist die **einzige Quelle** für Dunst, Bodennebel, Wolken, Wind,
+  Niederschlag, Nässe, Schneedecke, Gewitter. Nur Floats/Farben → lineare Überblendung. Voreinstellungen und
+  Tagesablauf in `assets/weather.json`; Quelle nach Vorrang: Regler (F1) → feste Voreinstellung (F1, `--weather`) →
+  Tagesablauf; später setzt ein Wettersystem/die Makrosimulation `WeatherController::setTarget`.
+* Licht und Himmelsfarben werden **nicht** im Zustand gespeichert, sondern aus Tageszeit + Atmosphäre berechnet
+  (render/Sky, `assets/atmosphere.json`): Sonnen-/Mondlicht = Beleuchtungsstärke × Transmission (CPU, gleiche
+  Formel wie die LUT), Himmel aus Transmittance- und Sky-View-LUT (Hillaire 2020). Keine festen Himmels- oder
+  Nebelfarben im Renderer; `Frame.skyZenith/skyHorizon.rgb` sind unbenutzt (Layout bleibt).
+* `U.sunDir`/`U.sunColor` = Hauptlicht (Sonne, nachts der Mond), inklusive Transmission, ohne Wolken. Wolkenschatten
+  multipliziert `sunShadow()` (trace.glsl) pro Punkt.
+* `gAlbedo.w`: Abstand in Ebene-0-Voxeln, −2 = Himmel (wird bis `A.hazeTint.w` Meter vernebelt), −1 = kein Nebel.
 
 ### ECS
 
@@ -114,7 +133,9 @@ Ohne GPU: `--stream-test 20 --pos x,0,z --move 4.3,0,0` geht in Echtzeit über d
 Umschaltungen, Lücken im Sichtbereich und GPU-Speicher (Budget nur verbucht).
 Screenshots warten auf die Lichtakkumulation (`renderer.screenshotAccumulateFrames`, für schnelle Tests klein setzen).
 Profiling: GPU-ms je Pass im F1-Fenster und in den Log-Zeilen von `--screenshot`/`--capture-every`;
-`--features-off shadows,ao,indirect,water,temporal,exposure` schaltet Teile ab, um Kosten aufzuschlüsseln.
+`--features-off shadows,ao,indirect,water,temporal,exposure,volumetric` schaltet Teile ab, um Kosten aufzuschlüsseln.
+Wetter und Tageszeit für Testbilder: `--weather clear|hazy|morningMist|fog|overcast|rain|storm|snow`, `--hour h`;
+volumetrisches Licht `--volumetric 0-3` (aus / 4 / 8 / 16 Proben).
 Mit `--validation` `renderer.stagingMB` klein setzen (z. B. 2): Die Validierung prüft Kopierregionen quadratisch
 und hängt sonst beim Laden minutenlang.
 
