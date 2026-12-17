@@ -149,7 +149,8 @@ hörbar), `creature.deer.step` (Huf), `creature.robin.song` (Folge hoher Pfeift�
 („tick“-Reihe), `creature.robin.flap` (Flügelschlag), `creature.frog.croak` (pulsierendes Quaken),
 `creature.frog.splash`, `creature.squirrel.scold` (schnelles Schimpfen), `creature.squirrel.scratch` (Krallen an Rinde),
 `creature.owl.hoot` (Waldkauz-Männchen „huu … hu-huhuhuu“, weit hörbar), `creature.owl.kewick` (Weibchen „kuwitt“),
-`creature.cricket.chirp` (Feldgrille: 3–4 Pulse bei ~4,5 kHz).
+`creature.cricket.chirp` (Feldgrille: 3–4 Pulse bei ~4,5 kHz), `creature.boar.grunt`/`squeal` (Wildschwein),
+`creature.fox.bark`/`scream` (Fuchs: Bellreihe, Schrei der Füchsin). Tierschritte nutzen die Akustik-Kategorien (`step`/`rustle`).
 Rufe laufen über den Bus `ambience`, Körpergeräusche über `sfx`; Verdeckung, Hall und Entfernung wirken wie bei
 allen Quellen. Wann und wie oft ein Tier ruft, entscheidet allein sein Verhalten (Bereich Tiere).
 
