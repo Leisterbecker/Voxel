@@ -40,6 +40,7 @@ void MaterialRegistry::loadFromJson(const nlohmann::json& j) {
         def.variation = m.value("variation", def.variation);
         def.emissive = m.value("emissive", 0.0f);
         def.tint = m.value("tint", def.tint);
+        def.acoustic = m.value("acoustic", std::string());
         def.flags = 0;
         const std::string type = m.value("type", "solid");
         if (type == "solid") def.flags |= MAT_SOLID;

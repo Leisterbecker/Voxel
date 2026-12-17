@@ -85,3 +85,21 @@ if(VOX_TRACY)
     set(TRACY_ON_DEMAND ON CACHE BOOL "" FORCE) # only collects while the GUI is connected
     FetchContent_MakeAvailable(tracy)
 endif()
+
+# --- miniaudio: audio device, mixing graph, 3D spatialization, decoding (public domain / MIT-0) ---------------
+# Download only; built here as one C translation unit (the header is the implementation).
+FetchContent_Declare(miniaudio
+    GIT_REPOSITORY https://github.com/mackron/miniaudio.git GIT_TAG 0.11.26 GIT_SHALLOW TRUE
+    SOURCE_SUBDIR do-not-add)
+FetchContent_MakeAvailable(miniaudio)
+set(MINIAUDIO_IMPL ${CMAKE_BINARY_DIR}/generated/miniaudio_impl.c)
+file(WRITE ${MINIAUDIO_IMPL}.in "#define MINIAUDIO_IMPLEMENTATION\n#include \"miniaudio.h\"\n")
+configure_file(${MINIAUDIO_IMPL}.in ${MINIAUDIO_IMPL} COPYONLY)
+add_library(miniaudio STATIC ${MINIAUDIO_IMPL})
+target_include_directories(miniaudio SYSTEM PUBLIC ${miniaudio_SOURCE_DIR})
+# Only the backends we ship on; encoding is done by our own WAV writer.
+target_compile_definitions(miniaudio PUBLIC MA_NO_ENCODING MA_NO_GENERATION MA_ENABLE_ONLY_SPECIFIC_BACKENDS
+    MA_ENABLE_WASAPI MA_ENABLE_DSOUND MA_ENABLE_PULSEAUDIO MA_ENABLE_ALSA MA_ENABLE_COREAUDIO MA_ENABLE_NULL)
+if(UNIX AND NOT APPLE)
+    target_link_libraries(miniaudio PUBLIC ${CMAKE_DL_LIBS} m pthread)
+endif()

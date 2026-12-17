@@ -1,9 +1,11 @@
 #include "Game.hpp"
+#include "AudioTest.hpp"
 #include "CatalogTool.hpp"
 #include "CompareTool.hpp"
 #include "MapTool.hpp"
 #include "StreamTest.hpp"
 
+#include "audio/Synth.hpp"
 #include "core/Log.hpp"
 
 #include <SDL3/SDL_main.h>
@@ -17,6 +19,12 @@ int main(int argc, char** argv) {
         if (!options.catalog.empty()) return game::writeStructureCatalog(options);
         if (options.streamTest > 0.0) return game::runStreamTest(options);
         if (!options.compare.empty()) return game::compareRuns(options);
+        if (options.audioTest > 0.0) return game::runAudioTest(options);
+        if (!options.synthSounds.empty()) {
+            const int n = vox::audio::synth::writeAll(options.synthSounds);
+            vox::log::info("Wrote {} placeholder sounds to {}", n, options.synthSounds.string());
+            return 0;
+        }
         game::Game g(options);
         return g.run();
     } catch (const std::exception& e) {

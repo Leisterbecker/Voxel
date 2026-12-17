@@ -280,6 +280,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         u.minDepth = b.value("minDepth", 0.0f);
         u.maxDepth = b.value("maxDepth", 1e9f);
         u.caveBias = b.value("caveBias", 0.0f);
+        u.seepage = b.value("seepage", u.seepage);
         u.wall = matOrAir(b, "wall");
         u.floor = matOrAir(b, "floor");
         u.ceiling = matOrAir(b, "ceiling");
@@ -1280,6 +1281,28 @@ WorldGenerator::SurfaceInfo WorldGenerator::surfaceAt(double x, double z) const 
     info.ground = groundAt(surface_[info.biome], isoDistance(nTrail_, x, z), isoDistance(nOldPath_, x, z), nMud_.point2D(x, z),
                            nGroundMask_.point2D(x, z), x, z, 0.0f).flags;
     return info;
+}
+
+WorldGenerator::ClimateInfo WorldGenerator::climateAt(double x, double z) const {
+    const Raw raw = sampleRaw(x, z);
+    const Composed c = compose(raw, x, z, false);
+    ClimateInfo info;
+    info.temperature = raw.temp * 0.5f + 0.5f;
+    info.humidity = raw.humid * 0.5f + 0.5f;
+    info.river = c.river;
+    info.height = settle(c.rawHeight, x, z, nullptr, nullptr);
+    info.water = std::max(seaLevel_, c.water);
+    info.waterKind = c.water > seaLevel_ ? c.waterKind : 0;
+    info.biome = selectBiome(info.height, info.temperature, info.humidity, raw.detail * 0.03f);
+    return info;
+}
+
+int WorldGenerator::undergroundBiomeAt(dvec3 p) const {
+    const ClimateInfo c = climateAt(p.x, p.z);
+    const float depth = c.height - static_cast<float>(p.y);
+    if (depth <= caveMinDepth_) return -1;
+    const float ua = nUgA_.point3D(p.x, p.y, p.z), ub = nUgB_.point3D(p.x, p.y, p.z);
+    return undergroundBiome(ua, ub, depth * voxelSize_, c.biome);
 }
 
 std::vector<PointOfInterest> WorldGenerator::pointsOfInterest(dvec3 center, double radius) const {

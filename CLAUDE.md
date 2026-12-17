@@ -31,7 +31,9 @@ engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + U
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
 engine/physics   CharacterController (AABB gegen Level-0-Voxel, Step-up)
-game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten + System), MapTool (--map), StreamTest,
+engine/audio     miniaudio-Anbindung, SoundBank, Akustik (Voxelstrahlen), AudioSystem, Verursacher (docs/SOUND.md)
+game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten + System), PlayerAudio, MapTool (--map),
+                 StreamTest, AudioTest,
                  MapView (Minimap + Vollbildkarte: Kachelcache im GPU-Atlas, Jobs, Teleport),
                  Console (Befehle, cvars, Log-Ansicht), GameCommands (alle Befehle/Variablen),
                  GameAssets (Laden + Hot-Reload), AssetWatcher (Dateiänderungen in assets/),
@@ -140,6 +142,9 @@ Lichtakkumulation. `stats` zeigt Welt- und GPU-Speicher.
 `./build/voxelgame --catalog dir [--catalog-filter oak,fern]` rendert alle Strukturvarianten (CPU, < 5 s) nach
 `dir/<id>.bmp`, mit 1,8-m-Figur als Maßstab – für Modellarbeit statt Screenshots im Spiel.
 Streaming-Test: `--fly --move 0,0,40 --move-frames 60` fliegt nach dem Laden und nimmt sofort auf.
+Audio ohne Gerät: `--audio-test 10 --pos x,y,z --move 1,0,0 [--gait run] --audio-out mix.wav --audio-log events.csv`
+(echte Physik, Offline-Mix, Pegel und Akustik je Sekunde; siehe `docs/SOUND.md`). Platzhalter-Klänge neu erzeugen:
+`--synth-sounds assets/sounds/synth`. Neue Materialien bekommen in `materials.json` ein `"acoustic"`.
 Ohne GPU: `--stream-test 20 --pos x,0,z --move 4.3,0,0` geht in Echtzeit über den Boden und misst je Ebene
 Umschaltungen, Lücken im Sichtbereich und GPU-Speicher (Budget nur verbucht).
 Screenshots warten auf die Lichtakkumulation (`renderer.screenshotAccumulateFrames`, für schnelle Tests klein setzen).

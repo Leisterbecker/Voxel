@@ -74,6 +74,9 @@ public:
     const WorldSettings& settings() const { return settings_; }
 
     MaterialId voxel(i64vec3 p, bool* loaded = nullptr) const;
+    // Level-0 chunk for fast traversal (audio rays): returns the chunk or null; `uniform` is set for uniform chunks,
+    // `loaded` false if the chunk is not generated yet. Main thread only, valid until the next update().
+    const Chunk* chunk0(i64vec3 key, MaterialId& uniform, bool& loaded) const;
     bool isSolid(i64vec3 p) const;
     bool isLoadedAround(dvec3 p) const;
     std::optional<RayHit> raycast(dvec3 origin, dvec3 dir, double maxDistance) const;
