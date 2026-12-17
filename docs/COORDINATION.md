@@ -126,7 +126,7 @@ Alte Branches zum Löschen (nur der Nutzer kann löschen; aus der Cloud gesperrt
 
 | Branch | Inhalt | Getestet | Gemeinsame Dateien | Status |
 |---|---|---|---|---|
-| – | – | – | – | – |
+| `rendering` | Fix: Belegungsmasken in eigenem Puffer (Binding 20), Bricks wieder 1 KiB → lavapipe-Brick-Pool 2048 statt 1032 MB (Meldung Welt-Sitzung) | Standardwelt lavapipe: 0 statt 4836 wartende Chunks, Bild wie `main`, Vulkan-Validierung ohne Meldungen | `GpuWorld.*`, `Renderer.cpp`, `common.glsl` | wartet auf OK des Nutzers |
 
 ### Bekannte Konflikte für die nächsten Merges
 - **Entscheidungsnummern:** `claude/happy-franklin-w5xoia` nutzt D12–D16 (Karte, Hot-Reload, Szenen,
