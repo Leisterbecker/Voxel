@@ -80,6 +80,9 @@ assets/          JSON-Daten (siehe README)
   `maxHeight` in Metern. Mehrere Zufallswerte aus einem Hash nur per `hashCombine(h, k)`, nie `h >> k` (D23).
 * **Vielfalt** (D-G4): Vegetation in Gruppen (`cluster`/`clump`), Lichtungen, `groundPatches`, Karrenwege mit Pfützen,
   Kleinrelief (`worldgen.json` → `relief`), Mikrobiome als `patches` eines Bioms (eigene Biome mit `parent`, `rootBiome()`).
+* **Standort** (D-G5): `siteAt(x, z)` → Feuchte, Boden (Lehm/Sand/Fels/Torf), Exposition, Abfluss, Wasserabstand
+  (grobes Gelände aus der Hydrologie-Kachel); Arten und `groundPatches` wählen per `"site"`-Fenstern
+  (`structures.json`/`biomes.json`). Kartenebenen `moisture|soil|aspect`, Testszene `scenes/site.json`.
 
 ### GPU
 

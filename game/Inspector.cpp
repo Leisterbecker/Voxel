@@ -108,6 +108,16 @@ std::vector<std::string> Inspector::describe(const InspectorContext& ctx, const 
     if (!p.waterKind.empty()) water += " (" + waterLabel(p.waterKind) + ")";
     if (p.river > 0.01f) water += std::format(", Flusseinfluss {:.2f}", p.river);
     out.push_back(water);
+    {
+        const SiteInfo& st = p.site; // D-G5
+        static const char* const SOILS[] = {"Lehm", "Sand", "Fels", "Torf"};
+        std::string site = std::format("Standort: Bodenfeuchte {:.2f}, Boden {} (Sand {:.2f}, Fels {:.2f}, Torf {:.2f}), "
+                                       "Exposition {:+.2f} (Nord +), Gefaelle {:.2f}, Abfluss {:.2f}",
+                                       st.moisture, SOILS[static_cast<int>(st.soil) & 3], st.sand, st.rock, st.peat, st.north,
+                                       st.slope, st.flow);
+        if (st.waterDist < 1e8f) site += std::format(", Wasser {:.0f} m entfernt", st.waterDist);
+        out.push_back(site);
+    }
     if (!p.ground.empty() || p.inVillage)
         out.push_back("Boden: " + (p.ground.empty() ? std::string("-") : groundLabel(p.ground)) + (p.inVillage ? ", im Dorf" : ""));
     std::string depth = p.depth >= 0 ? std::format("{:.1f} m unter der Oberflaeche", p.depth)

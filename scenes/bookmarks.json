@@ -1,6 +1,9 @@
 {
   "//": "Bookmarks: name, pos (Fuesse, m), look (yaw, pitch in Grad), hour. Konsole: bm add/go/del",
   "bookmarks": [
+    {"name":"erlenbach","pos":[228.0,1.0,1380.0],"look":[0.0,-6.0],"hour":10.0,"note":"Bach in der Taiga: Erlen, Farne, Moos (D-G5)"},
+    {"name":"sandwald","pos":[-588.0,6.0,-1500.0],"look":[0.0,-8.0],"hour":10.0,"note":"Wald auf Sandboden: Kiefern, Heide, Waldsand (D-G5)"},
+    {"name":"nordhang","pos":[772.0,40.0,-1580.0],"look":[180.0,-18.0],"hour":10.0,"note":"Nordhang in der Taiga von oben: Fichten (D-G5)"},
     {"name":"dorf","pos":[609.0,15.5,728.0],"look":[0.0,0.0],"hour":9.5,"note":"Steinbrunn vom Suedrand, Startdorf"},
     {"name":"turm","pos":[700.0,34.0,628.0],"look":[-6.0,-18.0],"hour":10.5,"note":"Turm noerdlich von Steinbrunn, ueber den Baeumen"},
     {"name":"ruinen","pos":[280.0,54.0,520.0],"look":[-37.0,-10.0],"hour":16.0,"note":"Ruinen in den Bergen, Blick von oben"},

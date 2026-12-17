@@ -1,0 +1,12 @@
+{
+  "//": "Standortfelder (D-G5): Bach in der Taiga (Erlen, Farne, Moos), Sandwald (Kiefern, Heide, Sandboden), Nordhang (Fichten, Moos). Schraegluftbilder fuer die Verteilung, Augenhoehe fuer den Boden.",
+  "size": [960, 540],
+  "defaults": { "hour": 10, "debugView": 0 },
+  "shots": [
+    { "name": "bach_luft", "pos": [228.0, 36.0, 1420.0], "look": [0.0, -28.0] },
+    { "name": "bach_auge", "pos": [228.0, 1.0, 1380.0], "look": [0.0, -6.0] },
+    { "name": "sandwald_luft", "pos": [-588.0, 38.0, -1445.0], "look": [180.0, -28.0] },
+    { "name": "sandwald_auge", "pos": [-588.0, 6.0, -1500.0], "look": [0.0, -8.0] },
+    { "name": "nordhang_luft", "pos": [772.0, 40.0, -1580.0], "look": [180.0, -18.0] }
+  ]
+}

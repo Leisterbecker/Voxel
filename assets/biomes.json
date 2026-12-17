@@ -11,6 +11,7 @@
                  "materials": ["sedge", "sedge_dark", "grass_blade_dark", "sphagnum"] },
       "flowers": { "density": 0.01, "materials": ["flower_white", "flower_purple"] },
       "vegetation": [
+        { "layer": "large", "structure": "alder", "density": 0.05, "clump": 0.5 },
         { "layer": "large", "structure": "snag", "density": 0.03 },
         { "layer": "large", "structure": "birch", "density": 0.04 },
         { "layer": "large", "structure": "willow", "density": 0.03 },
@@ -33,6 +34,7 @@
       "grass": { "density": 0.55, "maxHeight": 0.7, "tallShare": 0.3, "tallHeight": 1.1, "materials": ["grass_blade", "grass_blade_dark", "sedge"] },
       "flowers": { "density": 0.02, "materials": ["flower_yellow", "flower_purple", "flower_blue"] },
       "vegetation": [
+        { "layer": "large", "structure": "alder", "density": 0.18, "clump": 0.4 },
         { "layer": "large", "structure": "willow", "density": 0.3 },
         { "layer": "large", "structure": "oak", "density": 0.02 },
         { "layer": "small", "structure": "bush_small", "density": 0.04 },
@@ -110,6 +112,9 @@
       "name": "taiga", "label": "Taiga", "mapColor": "#38614d", "priority": 40, "climate": { "temperature": [0.0, 0.38] },
       "clearings": { "scale": 80, "share": 0.15, "edgeBoost": 1.5, "canopyGrass": 0.5 },
       "groundPatches": [
+        { "material": "sand_forest", "share": 0.35, "scale": 2.5, "grass": 0.3, "site": { "sand": [0.5, 1] } },
+        { "material": "moss", "share": 0.3, "scale": 3.0, "grass": 0.3, "site": { "north": [0.3, 1] } },
+        { "material": "moss", "share": 0.25, "scale": 3.0, "grass": 0.35, "site": { "moisture": [0.72, 1] } },
         { "material": "moss", "share": 0.18, "scale": 4.0, "grass": 0.3 },
         { "material": "leaf_litter_dark", "share": 0.06, "scale": 3.0, "grass": 0.2 }
       ],
@@ -132,6 +137,7 @@
       "flowers": { "density": 0.01, "materials": ["flower_blue", "flower_white"] },
       "ground": { "trails": 0.9, "oldPaths": 0.8, "mud": 0.06 },
       "vegetation": [
+        { "layer": "large", "structure": "alder", "density": 0.12, "cluster": 25, "clump": 0.5 },
         { "layer": "floor", "structure": "lily_pads", "density": 0.04 },
         { "layer": "floor", "structure": "pondweed", "density": 0.05 },
         { "layer": "floor", "structure": "seagrass", "density": 0.03 },
@@ -159,7 +165,9 @@
     {
       "name": "birch_forest", "label": "Birkenwald", "mapColor": "#739e40", "priority": 35, "climate": { "temperature": [0.38, 0.6], "humidity": [0.5, 0.6] },
       "clearings": { "scale": 60, "share": 0.2, "edgeBoost": 1.5, "canopyGrass": 0.7 },
-      "groundPatches": [ { "material": "moss", "share": 0.05, "scale": 3.0, "grass": 0.4 } ],
+      "groundPatches": [ { "material": "sand_forest", "share": 0.35, "scale": 2.5, "grass": 0.35, "site": { "sand": [0.5, 1] } },
+                         { "material": "moss", "share": 0.25, "scale": 3.0, "grass": 0.35, "site": { "north": [0.3, 1] } },
+                         { "material": "moss", "share": 0.05, "scale": 3.0, "grass": 0.4 } ],
       "patches": [
         { "name": "blueberry_floor", "label": "Heidelbeerteppich", "mapColor": "#4f6a4a", "scale": 55, "share": 0.1,
           "grass": { "density": 0.2 },
@@ -172,6 +180,9 @@
       "flowers": { "density": 0.03, "materials": ["flower_white", "flower_yellow", "flower_purple"] },
       "ground": { "trails": 1.0, "oldPaths": 1.0, "mud": 0.04 },
       "vegetation": [
+        { "layer": "large", "structure": "alder", "density": 0.1, "cluster": 25, "clump": 0.5 },
+        { "layer": "large", "structure": "pine", "density": 0.04 },
+        { "layer": "small", "structure": "heather", "density": 0.02, "clump": 0.6 },
         { "layer": "floor", "structure": "lily_pads", "density": 0.04 },
         { "layer": "floor", "structure": "pondweed", "density": 0.05 },
         { "layer": "floor", "structure": "seagrass", "density": 0.03 },
@@ -198,6 +209,9 @@
       "//variety": "D-G4: clearings with thick edges, thin grass under the canopy, leaf litter and moss; micro-biomes below.",
       "clearings": { "scale": 70, "share": 0.18, "edgeBoost": 2.0, "canopyGrass": 0.4 },
       "groundPatches": [
+        { "material": "sand_forest", "share": 0.35, "scale": 2.5, "grass": 0.3, "site": { "sand": [0.5, 1] } },
+        { "material": "moss", "share": 0.3, "scale": 3.0, "grass": 0.3, "site": { "north": [0.3, 1] } },
+        { "material": "moss", "share": 0.25, "scale": 3.0, "grass": 0.35, "site": { "moisture": [0.72, 1] } },
         { "material": "leaf_litter", "share": 0.14, "scale": 5.0, "grass": 0.15 },
         { "material": "moss", "share": 0.07, "scale": 3.0, "grass": 0.3 }
       ],
@@ -239,6 +253,9 @@
       "flowers": { "density": 0.008, "materials": ["flower_white", "flower_purple"] },
       "ground": { "trails": 1.0, "oldPaths": 1.0, "mud": 0.07 },
       "vegetation": [
+        { "layer": "large", "structure": "alder", "density": 0.14, "cluster": 25, "clump": 0.5 },
+        { "layer": "large", "structure": "pine", "density": 0.035 },
+        { "layer": "small", "structure": "heather", "density": 0.02, "clump": 0.6 },
         { "layer": "floor", "structure": "lily_pads", "density": 0.04 },
         { "layer": "floor", "structure": "pondweed", "density": 0.05 },
         { "layer": "floor", "structure": "seagrass", "density": 0.03 },
@@ -274,6 +291,7 @@
       "name": "meadow", "label": "Wiese", "mapColor": "#78b354", "priority": 0,
       "//variety": "D-G4: grass density varies, bare and mossy spots, flowers in single-color clumps; micro-biomes below.",
       "groundPatches": [
+        { "material": "sand_forest", "share": 0.2, "scale": 2.0, "grass": 0.45, "site": { "sand": [0.55, 1] } },
         { "material": "dirt_loose", "share": 0.025, "scale": 2.0, "grass": 0.1 },
         { "material": "moss", "share": 0.04, "scale": 3.5, "grass": 0.45 }
       ],
@@ -307,6 +325,7 @@
       "flowers": { "density": 0.045, "materials": ["flower_red", "flower_yellow", "flower_white", "flower_blue", "flower_purple"] },
       "ground": { "trails": 0.8, "oldPaths": 1.2, "mud": 0.02 },
       "vegetation": [
+        { "layer": "large", "structure": "alder", "density": 0.05, "cluster": 20, "clump": 0.5 },
         { "layer": "floor", "structure": "lily_pads", "density": 0.04 },
         { "layer": "floor", "structure": "pondweed", "density": 0.05 },
         { "layer": "floor", "structure": "seagrass", "density": 0.03 },

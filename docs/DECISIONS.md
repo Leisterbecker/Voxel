@@ -668,3 +668,31 @@ Unerreichbare Ziele liefern den Weg zur nächstgelegenen erreichbaren Zelle („
 Sichtlinien über das Gitter. Läufer planen ab 2,5 m Zielabstand, höchstens 3 Anfragen je Frame (sonst direkt steuern
 wie zuvor); neu geplant wird, wenn das Ziel um > 1,5 m wandert, nach 6 s oder wenn die Vorausprobe ein Hindernis findet,
 das das Gitter nicht kennt. Gemessen (Headless-Test, Wald am Teich, Spieler läuft auf Rehe zu): Suche ≈ 1,3 ms im Mittel.
+
+## D-G5 – Standortfelder: Feuchte, Boden, Exposition je Spalte
+Grundlage für „Natürliche Zusammenhänge“ (Roadmap „Welt mit Charakter“, Punkt 1): Pflanzen sollen Ursachen folgen statt
+fester Dichten je Biom. `WorldGenerator::siteAt(x, z)` liefert als reine Funktion ein `SiteInfo` (`engine/world/Site.hpp`):
+- **Grobes Gelände aus der Hydrologie-Kachel** (8-m-Raster, beim Kachelbau mitgerechnet, +7 % Bauzeit): Abflussindex
+  `flow` (Logarithmus der Einzugsfläche zwischen Grat und Bachschwelle), Gefälle über ±1 Zelle (Exposition und Hangneigung
+  ohne Rauschen des Feinreliefs) und Chamfer-Abstand zum nächsten Bach-/Fluss- oder Seefeld (bis ~100 m). `Hydrology::sample`
+  liefert sie mit, `compose` reicht sie durch – keine zusätzlichen Rauschabfragen.
+- **Exposition** `north` (−1 Süd … +1 Nord, Norden = −z wie Himmel und Wind), erst ab merklichem Gefälle.
+- **Boden**: Sandebenen (großes Wertrauschen, Flächenanteil `sandShare`, ausgefranster Rand) und niedrige Flussterrassen →
+  Sand; steile Hänge → flachgründig/Fels (`rockSlope`); verlandete Senken (Hydrologie `wet`) → Torf; sonst Lehm.
+- **Feuchte** = Grundwert + Klimafeuchte + Wassernähe (nur, wenn nicht weit darüber) + Abfluss + Nordlage − Sand/Fels;
+  Torf zieht gegen 1. Gewichte in `worldgen.json` → `site`.
+
+Verwendung:
+- `structures.json` → `"site"` je Art: weiche Fenster auf `moisture`, `sand`, `rock`, `peat`, `north`, `waterDist`
+  (`[lo, hi(, Randbreite)]`), Dichtefaktor `mix(outside, inside, Zugehörigkeit)`. Weil die Arten einer Zelle per Würfelwurf
+  nacheinander gewählt werden, verschiebt das die Mischung ohne neue Platzierungslogik: Erle (neu, `tree_broadleaf` mit
+  eigener Rinde/Laub) nur bei Feuchte ≥ 0,7 (Bäche, Ufer, Bruchwald), Kiefer ×3 auf Sand, Eiche/Buche/Ahorn meiden Sand,
+  Fichte bevorzugt Nordhänge, Farne/Pilze feuchte Stellen, Heide/Heidelbeere Sand, Blumen/Wacholder trockene Südlagen,
+  Felsen flachgründige Hänge. `nearWater` zählt jetzt auch den Abstand zu Bächen und Seen (< 14 m, nicht steil).
+- `groundPatches` → `"site"`: Fleck nur auf passendem Standort (Waldsand `sand_forest` auf Sand, Moos an Nordhängen und
+  auf nassem Boden).
+- Spalten speichern `moisture`/`soil` (für Moos an Stämmen, Nebel in Senken, Tiere); Inspektor und `--map … --pos` zeigen
+  die Werte, Kartenebenen `moisture`, `soil`, `aspect` (`--map-layer`, Ingame-Karte).
+
+Kosten: Chunk-Generierung +5–10 % (mehr Inhalt, Standort nur je Kandidat mit Regel und je Spalte), Hydrologie-Kachel +7 %.
+Testszene `scenes/site.json` (Bach in der Taiga, Sandwald, Nordhang).
