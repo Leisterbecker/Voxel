@@ -69,6 +69,15 @@
     "lava": {"absorption": 0.1, "transmission": 80, "step": "step.stone", "land": "land.stone", "dig": "dig.stone", "place": "place.stone"}
   },
   "events": {
+    "creature.deer.bark": {"clips": ["synth:deer_bark_00", "synth:deer_bark_01", "synth:deer_bark_02"], "bus": "ambience", "gain": 0.8, "gainJitter": 0.1, "pitch": [0.95, 1.05], "minDistance": 4, "maxDistance": 150, "rolloff": 0.6, "reverb": 0.8, "priority": 6},
+    "creature.deer.step": {"clips": ["synth:hoof_step_00", "synth:hoof_step_01", "synth:hoof_step_02", "synth:hoof_step_03"], "bus": "sfx", "gain": 0.35, "gainJitter": 0.2, "pitch": [0.9, 1.1], "minDistance": 1.5, "maxDistance": 25, "reverb": 0.5, "priority": 3},
+    "creature.robin.song": {"clips": ["synth:robin_song_00", "synth:robin_song_01", "synth:robin_song_02", "synth:robin_song_03"], "bus": "ambience", "gain": 0.45, "gainJitter": 0.15, "pitch": [0.97, 1.03], "minDistance": 3, "maxDistance": 80, "rolloff": 0.7, "reverb": 0.6, "priority": 5},
+    "creature.robin.alarm": {"clips": ["synth:robin_alarm_00", "synth:robin_alarm_01"], "bus": "ambience", "gain": 0.5, "gainJitter": 0.1, "pitch": [0.97, 1.03], "minDistance": 3, "maxDistance": 60, "rolloff": 0.7, "reverb": 0.5, "priority": 6},
+    "creature.robin.flap": {"clips": ["synth:wing_flap_00", "synth:wing_flap_01", "synth:wing_flap_02"], "bus": "sfx", "gain": 0.3, "gainJitter": 0.2, "pitch": [0.9, 1.1], "minDistance": 1.5, "maxDistance": 20, "reverb": 0.3, "priority": 4},
+    "creature.frog.croak": {"clips": ["synth:frog_croak_00", "synth:frog_croak_01", "synth:frog_croak_02", "synth:frog_croak_03"], "bus": "ambience", "gain": 0.55, "gainJitter": 0.15, "pitch": [0.92, 1.08], "minDistance": 3, "maxDistance": 70, "rolloff": 0.7, "reverb": 0.6, "priority": 5},
+    "creature.frog.splash": {"clips": ["synth:frog_splash_00", "synth:frog_splash_01", "synth:frog_splash_02"], "bus": "sfx", "gain": 0.4, "gainJitter": 0.2, "pitch": [0.9, 1.1], "minDistance": 1.5, "maxDistance": 25, "reverb": 0.5, "priority": 4},
+    "creature.squirrel.scold": {"clips": ["synth:squirrel_scold_00", "synth:squirrel_scold_01", "synth:squirrel_scold_02"], "bus": "ambience", "gain": 0.5, "gainJitter": 0.1, "pitch": [0.95, 1.05], "minDistance": 3, "maxDistance": 50, "rolloff": 0.8, "reverb": 0.5, "priority": 5},
+    "creature.squirrel.scratch": {"clips": ["synth:bark_scratch_00", "synth:bark_scratch_01", "synth:bark_scratch_02"], "bus": "sfx", "gain": 0.35, "gainJitter": 0.2, "pitch": [0.9, 1.1], "minDistance": 1.5, "maxDistance": 20, "reverb": 0.4, "priority": 3},
     "ui.test": {"clips": "synth:test_tone", "bus": "ui", "gain": 0.5, "spatial": false, "reverb": 0.0, "priority": 10},
     "wind.bed": {"clips": "synth:wind_bed", "bus": "ambience", "gain": 0.5, "spatial": false, "reverb": 0.0, "priority": 5},
     "wind.strong": {"clips": "synth:wind_strong", "bus": "ambience", "gain": 0.45, "spatial": false, "reverb": 0.0, "priority": 5},
