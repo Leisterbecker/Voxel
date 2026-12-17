@@ -35,6 +35,11 @@
     "mudDepth": 0.3
   },
   "caves": {
+    "entrances": {
+      "//": "Cave entrances (D-G1): one candidate per cell (m); type by terrain; depth range (m) down to a chamber.",
+      "cellSize": 160.0, "chance": 0.45, "depth": [15.0, 35.0], "rootTree": "oak_ancient",
+      "weights": { "hillside": 1.0, "sinkhole": 0.8, "roots": 0.5, "mine": 0.5, "seaCave": 1.0 }
+    },
     "minDepth": 3.0,
     "maxLevel": 2,
     "cheeseThreshold": 0.5,

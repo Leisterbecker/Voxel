@@ -109,6 +109,11 @@ int writeWorldMap(const LaunchOptions& options) {
         const auto s = gen.surfaceAt(centerM.x / voxelSize, centerM.y / voxelSize);
         log::info("At x={:.1f} z={:.1f}: ground {:.2f} m, water {:.2f} m, river {:.2f}, biome {}", centerM.x, centerM.y,
                   s.height * voxelSize, s.water * voxelSize, s.river, gen.biomeName(s.biome));
+        const auto pr = gen.probe(dvec3(options.position->x, options.position->y, options.position->z) / static_cast<double>(voxelSize));
+        log::info("Probe y={:.1f}: biome {} (climate {}), T {:.2f} H {:.2f}, water {} {:.2f} m, ground '{}', depth {:.1f} m, "
+                  "underground '{}', cave '{}'{}",
+                  options.position->y, pr.surfaceBiome, pr.climateBiome, pr.temperature, pr.humidity, pr.waterKind, pr.waterY,
+                  pr.ground, pr.depth, pr.undergroundBiome, pr.caveEntrance, pr.inVillage ? ", village" : "");
     }
     const dvec3 spawn = gen.findSpawn();
     mark(spawn.x * voxelSize, spawn.z * voxelSize, 2, 255, 0, 255);
