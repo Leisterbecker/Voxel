@@ -1,6 +1,7 @@
 #include "AudioTest.hpp"
 
 #include "PlayerAudio.hpp"
+#include "WeatherEnvironment.hpp"
 #include "audio/WorldSounds.hpp"
 #include "core/JobSystem.hpp"
 #include "core/Log.hpp"
@@ -15,6 +16,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <format>
 #include <thread>
 
 namespace game {
@@ -64,6 +66,17 @@ int runAudioTest(const LaunchOptions& options) {
     as.enabled = true;
     audio::AudioSystem audio(as, loadAsset("sounds.json"), materials, voxelSize, /*offline=*/true, out);
     audio::addWorldSoundCauses(audio);
+    // Weather (--weather <preset>): wind, precipitation, thunder and fog for the audio environment.
+    WeatherController weather;
+    const float hour = options.hour.value_or(settings.value("startHour", 9.5f));
+    const float fogBase = 0.0f; // sea level; the game uses the valley floor around the camera
+    WeatherEnvironment weatherEnv(weather, hour, fogBase, voxelSize);
+    if (!options.weather.empty()) {
+        weather.load(loadAsset("weather.json"));
+        weather.usePreset(weather.presetIndex(options.weather));
+        weather.snap(hour);
+        audio.setEnvironmentProvider(&weatherEnv);
+    }
 
     PlayerSystem players(PlayerSettings::fromJson(settings.at("player")), voxelSize);
     entt::registry registry;
@@ -143,6 +156,9 @@ int runAudioTest(const LaunchOptions& options) {
             const auto s = audio.stats();
             std::string prov;
             for (const auto& p : audio.providerStatus()) prov += " | " + p;
+            const auto& env = audio.environment();
+            prov += std::format(" | env wind {:.1f} m/s gust {:.2f} precip {:.2f}{} thunder {:.2f} fog {:.2f}", env.windSpeed,
+                                env.gustiness, env.precipitation, env.snow ? " (Schnee)" : "", env.thunder, env.fog);
             log::info("t={:4.1f}s pos=({:.1f},{:.1f},{:.1f}) {} {} ground={} water={} | {} encl={:.2f} sky={:.2f} d={:.1f}m "
                       "rt60={:.2f}s wet={:.2f} | voices {}/{} sources {} | peak {:.1f} dB rms {:.1f} dB{}",
                       t, tr.position.x * voxelSize, tr.position.y * voxelSize, tr.position.z * voxelSize, playerAudio.gaitName(),

@@ -403,3 +403,13 @@ eine Stelle weiß, ohne Chunks zu erzeugen: Oberflächenbiom (inkl. `shore`/`wet
 Temperatur/Feuchte, Wasserspiegel und -art (Meer/Fluss/See), Bodenmerkmal (Pfad, alter Weg, Pflaster, Schlamm, Suhle),
 Dorf, Tiefe unter der Oberfläche, Untergrundbiom (ab `caves.minDepth`) und einen Höhleneingang, falls der Punkt in
 dessen Volumen liegt. Rein und threadsicher; `--map … --pos x,y,z` gibt die Abfrage zum Testen aus.
+
+## D-W4 – Wetter für den Ton über den vorhandenen `EnvironmentProvider`
+Die Sound-Seite hatte die Schnittstelle schon festgelegt (`audio::EnvironmentProvider::environmentAt`,
+`EnvironmentState`, docs/SOUND.md). Statt einer zweiten Wetter-API übersetzt `game/WeatherEnvironment` den
+`AtmosphereState` dorthin; `Game` meldet ihn in `initAudio` an, `--audio-test` mit `--weather`. Abbildung:
+Wind (Richtung als Vektor, 0° = Norden/−z), Böen, Niederschlag = max(Regen, Schnee), `snow` wenn Schnee überwiegt,
+Gewitter = `storm`, Nebel = Lichtverlust über 100 m auf Hörerhöhe (Bodennebel über dem Talboden + Dunst; klar ≈ 0,1,
+Nebel ≈ 1). Der Wetterzustand hat noch keine Temperatur: neutraler Standard, bei Schnee unter 0 °C. Die Brücke liegt
+in `game/`, damit `engine/world` und `engine/audio` nichts voneinander wissen. Offen: Blitz-Ereignisse mit Ort
+(Donner mit Laufzeit), Temperatur/Luftfeuchte als Wetterfelder.
