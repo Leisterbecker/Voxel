@@ -824,3 +824,14 @@ Biegung aus D-R4 ein:
 Prüfen: Debug-Ansicht 8 zeigt die Karte; in der Ich-Perspektive liegt der eigene Druckbereich (≈ 0,6 m um die Füße)
 fast ganz unter dem Bildrand – sichtbar wird es vor allem bei Tieren (`creature spawn roe_deer 6`). Mechanik mit
 erzwungener Karte (0,3 m bzw. voll niedergetreten) im Bild geprüft.
+
+## D-C7 – Schritte aus dem Gangzyklus; Vierbeiner teilen Teile und Posen
+Tierschritte entstehen dort, wo die Animation einen Fuß aufsetzt: Die Gangphase (`AnimState::phase`) wird in
+`steps.perCycle` Fußaufsätze geteilt; jeder neue Aufsatz spielt den Schrittklang der Akustik-Kategorie des Bodens
+(`materials.json` → `acoustic`, wie `PlayerAudio`) und das Rascheln von Pflanzen an den Beinen, lauter im Galopp,
+leiser und höher bei Jungtieren. Abgespielt direkt über das Audiosystem (wie die Spielerschritte), nicht über den
+`SoundEmitter`, damit Rufe und Schritte sich nicht gegenseitig verdrängen. Wildschwein und Fuchs nutzen die Teile
+(Rumpf, Kopf, vier Beine) und Posen des Rehs; Höhen in den Posen skalieren mit der Rumpfhöhe des Modells, so passen
+Liegen und Galopp auch für kurzbeinige Tiere. Eigene Gestalt je Art im Generator (Keiler mit Hauern, gestreifte
+Frischlinge, Fuchs mit Schwanz als eigenem Teil, schwarzen Strümpfen, weißer Schwanzspitze).
+

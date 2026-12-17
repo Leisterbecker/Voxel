@@ -42,6 +42,7 @@
       ],
       "young": { "label": "Kitz", "share": 0.3, "scale": 0.58, "followsMother": true },
       "variants": 10,
+      "steps": { "perCycle": 4, "gain": 0.45, "pitch": 1.15, "minSpeed": 0.3 },
       "appearance": {
         "scale": [0.9, 1.1],
         "length": 1.15, "shoulder": 0.72,
@@ -173,6 +174,7 @@
         { "id": "female", "label": "Weibchen", "share": 0.5 }
       ],
       "variants": 10,
+      "steps": { "perCycle": 2, "gain": 0.15, "pitch": 1.6, "minSpeed": 0.4, "rustle": 0.4 },
       "appearance": {
         "scale": [0.9, 1.1],
         "length": 0.23, "tail": 0.19,
@@ -275,6 +277,91 @@
           "considerations": [["alarm", [[0, 0], [0.1, 0.8], [0.4, 1]]]] },
         { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 4], "gait": "run", "distance": 1,
           "considerations": [["threat", [[0, 0], [0.6, 0.1], [0.85, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "wild_boar", "label": "Wildschwein",
+      "body": "boar", "locomotion": "walker",
+      "modelVoxel": 0.025,
+      "collider": { "width": 0.5, "height": 0.8, "stepHeight": 0.4, "jumpHeight": 0.8 },
+      "speeds": { "walk": 1.0, "trot": 2.8, "run": 8.5, "turn": 3.0 },
+      "habitat": { "biomes": { "forest": 1.0, "birch_forest": 0.8, "taiga": 0.5, "wetland": 0.9, "shore": 0.5, "meadow": 0.3 } },
+      "density": 0.5,
+      "group": [1, 6],
+      "homeRadius": 50,
+      "senses": { "alert": 35, "flee": 18, "hearing": 1.2, "nightVision": 0.9, "groupAlarm": 0.9 },
+      "needs": { "hungerPerMinute": 0.08, "fatiguePerMinute": 0.03 },
+      "sexes": [
+        { "id": "male", "label": "Keiler", "share": 0.3 },
+        { "id": "female", "label": "Bache", "share": 0.7 }
+      ],
+      "young": { "label": "Frischling", "share": 0.55, "scale": 0.4, "followsMother": true },
+      "variants": 8,
+      "steps": { "perCycle": 4, "gain": 0.55, "pitch": 0.9, "minSpeed": 0.3 },
+      "appearance": {
+        "scale": [0.9, 1.1],
+        "furs": ["#3b322b", "#463a30", "#2e2824", "#4f4236", "#3a3530"],
+        "snout": "#5a4a44", "eye": "#120f0d", "hoof": "#1e1a17", "tusk": "#ece2c8",
+        "piglet": "#8a6a48", "pigletStripes": "#d9c29a"
+      },
+      "sounds": { "grunt": "creature.boar.grunt", "squeal": "creature.boar.squeal" },
+      "actions": [
+        { "id": "root", "type": "forage", "weight": 1.0, "duration": [8, 25], "gait": "walk", "radius": 5, "sound": "grunt", "interval": [2.5, 7],
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["hour", [[0, 1], [5, 0.9], [8, 0.3], [12, 0.15], [17, 0.4], [20, 1], [24, 1]]]] },
+        { "id": "wander", "type": "wander", "weight": 0.5, "duration": [8, 20], "gait": "walk", "radius": 20,
+          "considerations": [["random", [[0, 0.4], [1, 1]]], ["fatigue", [[0, 1], [1, 0.2]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.5, "duration": [2, 6], "sound": "grunt", "soundChance": 0.5,
+          "considerations": [["alarm", [[0, 0], [0.15, 0.6], [0.5, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [5, 10], "gait": "run", "distance": 40, "sound": "squeal", "soundChance": 0.7,
+          "considerations": [["threat", [[0, 0], [0.55, 0.1], [0.75, 1]]]] },
+        { "id": "rest", "type": "rest", "weight": 1.0, "duration": [30, 90],
+          "considerations": [["fatigue", [[0, 0.2], [1, 1]]], ["hour", [[0, 0.2], [6, 0.4], [9, 1], [16, 1], [19, 0.2], [24, 0.2]]]] },
+        { "id": "follow", "type": "follow", "weight": 1.5, "duration": [3, 8], "gait": "trot",
+          "considerations": [["groupDistance", [[0, 0], [0.5, 0.25], [1, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "red_fox", "label": "Rotfuchs",
+      "body": "fox", "locomotion": "walker",
+      "modelVoxel": 0.015,
+      "collider": { "width": 0.25, "height": 0.4, "stepHeight": 0.3, "jumpHeight": 1.0 },
+      "speeds": { "walk": 1.2, "trot": 3.5, "run": 11.0, "turn": 5.0 },
+      "habitat": { "biomes": { "forest": 0.8, "birch_forest": 0.9, "meadow": 1.0, "taiga": 0.6, "shore": 0.5 }, "village": 0.6 },
+      "density": 0.35,
+      "group": [1, 2],
+      "homeRadius": 60,
+      "senses": { "alert": 40, "flee": 22, "hearing": 1.6, "nightVision": 1.0, "groupAlarm": 0.5 },
+      "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
+      "sexes": [
+        { "id": "male", "label": "Rüde", "share": 0.5 },
+        { "id": "female", "label": "Fähe", "share": 0.5 }
+      ],
+      "young": { "label": "Welpe", "share": 0.3, "scale": 0.55, "followsMother": true },
+      "variants": 8,
+      "steps": { "perCycle": 4, "gain": 0.2, "pitch": 1.35, "minSpeed": 0.4 },
+      "appearance": {
+        "scale": [0.9, 1.1],
+        "furs": ["#c8642a", "#d07434", "#b5522a", "#a84a26", "#c98a4a"],
+        "cub": "#7a6658", "white": "#efe9de", "black": "#1e1916", "eye": "#b8862a"
+      },
+      "sounds": { "bark": "creature.fox.bark", "scream": "creature.fox.scream" },
+      "actions": [
+        { "id": "hunt", "type": "forage", "weight": 1.0, "duration": [8, 20], "gait": "walk", "radius": 8,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["hour", [[0, 1], [5, 1], [8, 0.4], [12, 0.2], [17, 0.6], [20, 1], [24, 1]]]] },
+        { "id": "roam", "type": "wander", "weight": 0.7, "duration": [10, 25], "gait": "trot", "radius": 30,
+          "considerations": [["random", [[0, 0.3], [1, 1]]], ["daylight", [[0, 1], [0.5, 0.5], [1, 0.3]]]] },
+        { "id": "bark", "type": "call", "weight": 0.6, "duration": [6, 15], "sound": "bark", "interval": [2, 5],
+          "considerations": [["daylight", [[0, 1], [0.2, 0]]], ["random", [[0, 0], [0.6, 0.2], [1, 1]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.5, "duration": [2, 5],
+          "considerations": [["alarm", [[0, 0], [0.15, 0.6], [0.5, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [4, 9], "gait": "run", "distance": 45,
+          "considerations": [["threat", [[0, 0], [0.55, 0.1], [0.75, 1]]]] },
+        { "id": "curl", "type": "rest", "weight": 1.0, "duration": [30, 90],
+          "considerations": [["fatigue", [[0, 0.2], [1, 1]]], ["daylight", [[0, 0.2], [0.4, 0.8], [1, 1]]]] },
+        { "id": "follow", "type": "follow", "weight": 1.4, "duration": [3, 8], "gait": "trot",
+          "considerations": [["groupDistance", [[0, 0], [0.5, 0.2], [1, 1]]]] }
       ]
     }
   ]

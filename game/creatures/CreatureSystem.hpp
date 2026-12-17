@@ -64,6 +64,9 @@ public:
     CreatureSystem(const nlohmann::json& config, const MaterialRegistry& materials, u64 worldSeed, float voxelSize);
 
     void setSoundLookup(std::function<audio::EventId(const std::string&)> find);
+    // Footsteps: the game plays the step sound of the ground's acoustic category (and the rustle of plants at the
+    // legs) like for the player (PlayerAudio). Empty in headless tests: steps are only counted.
+    std::function<void(MaterialId ground, MaterialId plant, dvec3 position, float gain, float pitch)> footstep;
     void update(entt::registry& registry, const CreatureContext& ctx);
     // Spawns `count` creatures of a species near `pos` (console, tests). Returns how many were placed.
     int spawnNear(entt::registry& registry, const CreatureContext& ctx, const std::string& species, int count, dvec3 pos);
