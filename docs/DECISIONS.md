@@ -451,6 +451,36 @@ Regen, Schnee, `wetness` und `snowCover` (D-W1) werden sichtbar, ohne Geometrie 
 Grenzen: Wände werden nur auf der Seite nass, vor der die Karte frei ist (keine Schlagregenrichtung); keine Regenringe
 auf Wasser, keine Spritzer; Schnee liegt sofort in voller Höhe der Decke (kein Aufbau über die Zeit).
 
+## D-G3 – Wasserdichte Ufer: Wasserzonen, Uferwall, Überblendung der Hydrologie-Kacheln
+Spieltest: Wasser endete an geraden, rechteckigen Kanten, das Ufer dahinter blieb trocken, und man sah unter die
+Wasserfläche. Ursache war jede Stelle, an der eine Spalte Wasser hat und die Nachbarspalte trocken ist und tiefer liegt
+als der Wasserspiegel (senkrechte Wasserwand). Messung mit Voxel-Nachbarn auf 4 × 4 km um den Ursprung: 1559 Stellen.
+1. **Seen** (häufigste Ursache): Seewasser gab es nur, wenn eine der vier Ecken der 8-m-Rasterzelle Seezelle war. Das feine
+   Gelände liegt aber auch daneben oft unter dem Seespiegel → Wasser endet an Zellkanten (treppig, rechteckig).
+2. **Flüsse**: Wasser nur bis `r + 0,35 · Uferbreite`; lag das Ufer dahinter unter dem Flussspiegel, entstand eine Wand.
+3. **Moorpfützen**: Spiegel 5 cm unter dem eigenen Boden; auf Hängen (das 8-m-Raster hält auch steiles Gelände für ein
+   verlandetes Becken) war die Fläche schräg und endete in Stufen.
+4. **Kachelgrenzen**: ohne Überblendung gerade Kanten (kleinster Anteil, ~1 %).
+
+Lösung (`Hydrology::sample`, `WorldGenerator::compose`):
+- Jede Wasserfläche hat eine **stetige Zone**: Seen über ein Abstandsfeld (Chamfer, in Zellen) zur nächsten Seezelle samt
+  deren Spiegel, bilinear interpoliert; Zonenrand `lakeReach` (16 m) mit Werterauschen ±6 m, damit kein gerader Damm
+  entsteht. Flüsse wie bisher über den Abstand zum Segment.
+- In der Zone ist eine Spalte Wasser, wo ihr Boden unter dem Spiegel liegt – das Ufer folgt dem feinen Gelände.
+- Außerhalb jeder Zone wird der Boden auf einen **Uferwall** angehoben, falls er darunter läge: Spiegel + `bankHeight`
+  am Zonenrand, Abfall `shoreSlope` (0,6) nach außen. Nasse Spalten werden nie angehoben. Damit liegt neben Wasser nie
+  trockener Boden unter dem Spiegel.
+- **Kachelgrenzen**: in einem Band von ±`seamBlend` (64 m) werden die angrenzenden Kacheln gewichtet gemischt (Erosion,
+  Nässe, Seeabstand und -spiegel); Flüsse beider Kacheln zählen, ein Fluss, den nur eine Kachel kennt, läuft in der
+  äußeren Bandhälfte schmal aus.
+- **Moorpfützen** nur, wo kein Nachbar im Abstand 1 m tiefer liegt als `bogPoolSlope` · 1 m, und nicht in Fluss- oder
+  Seezonen.
+
+Ergebnis (4 × 4 km bzw. 3 × 3 km): Wände zu trockenem Boden 1491 → 0 bzw. 978 → 0. Übrig sind nur Stufen zwischen zwei
+Wasserspiegeln in Flüssen (40 bzw. 42 Stellen, Kaskaden) – die gehören zu „echte Wasserfälle“ (Roadmap). Kartenaufbau
+gleich schnell (5,4 s für 5,2 km). Neue Parameter in `worldgen.json` → `hydrology`: `lakeReach`, `shoreSlope`,
+`seamBlend`, `bogPoolSlope`.
+
 ## D-R2 – Leuchtende Voxel direkt abtasten (Next Event Estimation)
 Spieltest (RTX, nachts): Licht auf Hauswänden krisselig und in Bewegung. Ursache: Laternen (`lantern_glow`, ein
 0,5-m-Würfel) erhellten Wände nur über den zufälligen indirekten Strahl (D13, D-R1). Aus 3 m Abstand trifft ihn ein

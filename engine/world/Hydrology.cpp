@@ -86,6 +86,20 @@ std::vector<Node> chaikin(const std::vector<Node>& in) {
     return out;
 }
 
+// Smooth value noise in [0, 1) (two octaves) for irregular zone borders; spacing in voxels.
+float valueNoise(double x, double z, double spacing, u64 seed) {
+    float sum = 0.0f, amp = 0.0f, a = 1.0f;
+    for (int o = 0; o < 2; ++o, spacing *= 0.37, a *= 0.5f) {
+        const double gx = x / spacing, gz = z / spacing;
+        const i64 ix = static_cast<i64>(std::floor(gx)), iz = static_cast<i64>(std::floor(gz));
+        const float fx = smooth01(0.0f, 1.0f, static_cast<float>(gx - ix)), fz = smooth01(0.0f, 1.0f, static_cast<float>(gz - iz));
+        auto v = [&](i64 i, i64 k) { return hashToFloat(hash2(i, k, seed + o)); };
+        sum += a * glm::mix(glm::mix(v(ix, iz), v(ix + 1, iz), fx), glm::mix(v(ix, iz + 1), v(ix + 1, iz + 1), fx), fz);
+        amp += a;
+    }
+    return sum / amp;
+}
+
 } // namespace
 
 Hydrology::Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelVox, BaseFn base)
@@ -118,6 +132,11 @@ Hydrology::Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelV
     pondDepth_ = cfg.value("pondDepth", 1.2f) * toVox;
     pondChance_ = cfg.value("pondChance", 0.25f);
     meander_ = cfg.value("meander", 0.35f);
+    const float cellM = cellVox_ * voxelSize;
+    lakeReach_ = cfg.value("lakeReach", 16.0f) / cellM;
+    lakeCap_ = lakeReach_ + 3.0f;
+    shoreSlope_ = cfg.value("shoreSlope", 0.6f);
+    seamBlend_ = std::min(cfg.value("seamBlend", 64.0f) * toVox, 0.25f * coreCells_ * cellVox_);
 }
 
 Hydrology::~Hydrology() = default;
@@ -272,6 +291,35 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
         }
         if (nb < 2) t->lake[k] = NONE;
     }
+    // Lake zones (D-G3): chamfer distance (cells) to the nearest lake cell and that lake's surface, two passes.
+    t->lakeDist.assign(N, lakeCap_);
+    t->lakeLevel.assign(N, NONE);
+    for (size_t k = 0; k < N; ++k)
+        if (t->lake[k] != NONE) t->lakeDist[k] = 0.0f, t->lakeLevel[k] = t->lake[k];
+    {
+        constexpr float D1 = 1.0f, D2 = 1.41421356f;
+        auto relax = [&](int k, int i, int j, int di, int dj, float c) {
+            const int ni = i + di, nj = j + dj;
+            if (ni < 0 || nj < 0 || ni >= n || nj >= n) return;
+            const int q = ni + nj * n;
+            if (t->lakeLevel[q] != NONE && t->lakeDist[q] + c < t->lakeDist[k]) {
+                t->lakeDist[k] = t->lakeDist[q] + c;
+                t->lakeLevel[k] = t->lakeLevel[q];
+            }
+        };
+        for (int j = 0; j < n; ++j)
+            for (int i = 0; i < n; ++i) {
+                const int k = i + j * n;
+                relax(k, i, j, -1, 0, D1), relax(k, i, j, 0, -1, D1), relax(k, i, j, -1, -1, D2), relax(k, i, j, 1, -1, D2);
+            }
+        for (int j = n - 1; j >= 0; --j)
+            for (int i = n - 1; i >= 0; --i) {
+                const int k = i + j * n;
+                relax(k, i, j, 1, 0, D1), relax(k, i, j, 0, 1, D1), relax(k, i, j, 1, 1, D2), relax(k, i, j, -1, 1, D2);
+            }
+        for (size_t k = 0; k < N; ++k)
+            if (t->lakeDist[k] >= lakeCap_) t->lakeDist[k] = lakeCap_, t->lakeLevel[k] = NONE;
+    }
 
     // Rivers: chains of cells above the stream threshold, from each head downstream to the sea, a lake or a junction.
     std::vector<u8> isRiver(N, 0), visited(N, 0);
@@ -351,47 +399,31 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
     return t;
 }
 
-Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
-    Sample out;
-    out.height = h;
-    if (!enabled_) return out;
-    const i64 tileVox = static_cast<i64>(coreCells_) * cellVox_;
-    const i64 tx = static_cast<i64>(std::floor(x / tileVox)), tz = static_cast<i64>(std::floor(z / tileVox));
-    const auto t = tile(tx, tz);
-    const int n = t->n;
-    const double gx = (x - t->x0) / cellVox_, gz = (z - t->z0) / cellVox_;
-    const int i = std::clamp(static_cast<int>(std::floor(gx)), 0, n - 2);
-    const int j = std::clamp(static_cast<int>(std::floor(gz)), 0, n - 2);
-    const float fx = static_cast<float>(gx - i), fz = static_cast<float>(gz - j);
-    const int k = i + j * n;
-    // Erosion: bilinear coarse difference on top of the fine noise terrain.
-    const float d = glm::mix(glm::mix(t->delta[k], t->delta[k + 1], fx), glm::mix(t->delta[k + n], t->delta[k + n + 1], fx), fz);
-    out.height = h + d;
-    // Lakes and ponds: surface of the nearest lake cell among the four corners.
-    const int ks[4] = {k, k + 1, k + n, k + n + 1};
-    for (int c : ks)
-        if (t->lake[c] != NONE) {
-            out.water = std::max(out.water, t->lake[c]);
-            out.lake = 1.0f;
-        }
-    out.wet = glm::mix(glm::mix(t->wet[k], t->wet[k + 1], fx), glm::mix(t->wet[k + n], t->wet[k + n + 1], fx), fz) / 255.0f;
-    // Rivers: nearest segment of this bucket.
-    const int bi = std::clamp(i / t->bucketCells, 0, t->bucketsPerSide - 1);
-    const int bj = std::clamp(j / t->bucketCells, 0, t->bucketsPerSide - 1);
+void Hydrology::sampleRivers(const Tile& t, double x, double z, float weight, Sample& out, Shore& shore) const {
+    // A river that only one of two blended tiles knows tapers off over the outer half of the seam band.
+    const float scale = std::min(1.0f, 2.0f * weight);
+    if (scale <= 0.0f) return;
+    const int n = t.n;
+    const int i = std::clamp(static_cast<int>(std::floor((x - t.x0) / cellVox_)), 0, n - 2);
+    const int j = std::clamp(static_cast<int>(std::floor((z - t.z0) / cellVox_)), 0, n - 2);
+    const int bi = std::clamp(i / t.bucketCells, 0, t.bucketsPerSide - 1);
+    const int bj = std::clamp(j / t.bucketCells, 0, t.bucketsPerSide - 1);
     const vec2 p(static_cast<float>(x), static_cast<float>(z));
-    for (int si : t->buckets[bi + bj * t->bucketsPerSide]) {
-        const Segment& s = t->segs[si];
+    for (int si : t.buckets[bi + bj * t.bucketsPerSide]) {
+        const Segment& s = t.segs[si];
         const vec2 ab = s.b - s.a;
         const float u = std::clamp(glm::dot(p - s.a, ab) / std::max(glm::dot(ab, ab), 1e-6f), 0.0f, 1.0f);
         const float dist = glm::length(p - (s.a + ab * u));
-        const float r = glm::mix(s.ra, s.rb, u);
+        const float r = std::max(glm::mix(s.ra, s.rb, u) * scale, 1e-3f);
+        const float w = glm::mix(s.wa, s.wb, u);
         // Bank width grows with the height of the terrain above the water: slopes of at most ~45 degrees instead of
         // gorges along every stream (steep walls remain where the valley is narrower than that, e.g. in mountains).
-        const float w0 = glm::mix(s.wa, s.wb, u);
-        const float bank = bankWidth_ + r * 1.5f + std::clamp((out.height - w0) * bankSlope_, 0.0f, bankMax_);
+        const float bank = (bankWidth_ + r * 1.5f + std::clamp((out.height - w) * bankSlope_, 0.0f, bankMax_)) * scale;
+        const float zone = r + bank * 0.35f;
+        if (dist >= zone) shore.rim = std::max(shore.rim, w + bankHeight_ - shoreSlope_ * (dist - zone));
+        else shore.water = std::max(shore.water, w);
         if (dist > r + bank) continue;
-        const float w = glm::mix(s.wa, s.wb, u);
-        const float depth = glm::mix(s.da, s.db, u);
+        const float depth = glm::mix(s.da, s.db, u) * scale;
         float carved;
         if (dist < r) {
             const float q = dist / r;
@@ -401,13 +433,92 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
             carved = glm::mix(w + bankHeight_, out.height, smooth01(0.0f, 1.0f, (dist - r) / bank));
         }
         if (carved < out.height) out.height = carved;
-        if (dist < r + bank * 0.35f) out.water = std::max(out.water, w);
-        const float infl = 1.0f - smooth01(r, r + bank, dist);
+        const float infl = (1.0f - smooth01(r, r + bank, dist)) * scale;
         if (infl > out.river) {
             out.river = infl;
             out.width = r * 2.0f;
         }
     }
+}
+
+Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
+    Sample out;
+    out.height = h;
+    if (!enabled_) return out;
+    // Tiles touching the column, with blend weights near tile borders (product of one weight per axis).
+    const i64 tileVox = static_cast<i64>(coreCells_) * cellVox_;
+    auto axis = [&](double v, i64* ts, float* ws) {
+        const i64 t = static_cast<i64>(std::floor(v / static_cast<double>(tileVox)));
+        const float l = static_cast<float>(v - static_cast<double>(t * tileVox));
+        ts[0] = t, ws[0] = 1.0f;
+        if (seamBlend_ <= 0.0f) return 1;
+        if (l < seamBlend_) {
+            ws[0] = smooth01(-1.0f, 1.0f, l / seamBlend_);
+            ts[1] = t - 1, ws[1] = 1.0f - ws[0];
+            return 2;
+        }
+        if (l > static_cast<float>(tileVox) - seamBlend_) {
+            ws[1] = smooth01(-1.0f, 1.0f, (l - static_cast<float>(tileVox)) / seamBlend_);
+            ts[1] = t + 1, ws[0] = 1.0f - ws[1];
+            return 2;
+        }
+        return 1;
+    };
+    i64 txs[2], tzs[2];
+    float wxs[2], wzs[2];
+    const int nx = axis(x, txs, wxs), nz = axis(z, tzs, wzs);
+    std::shared_ptr<const Tile> tiles[4];
+    float weights[4];
+    int count = 0;
+    for (int a = 0; a < nz; ++a)
+        for (int b = 0; b < nx; ++b) {
+            const float w = wxs[b] * wzs[a];
+            if (w <= 0.0f) continue;
+            tiles[count] = tile(txs[b], tzs[a]);
+            weights[count++] = w;
+        }
+
+    // Coarse fields: erosion delta, wetness, lake distance and surface (bilinear, blended across tiles).
+    float delta = 0.0f, wet = 0.0f, lakeDist = 0.0f, levelSum = 0.0f, levelW = 0.0f;
+    for (int c = 0; c < count; ++c) {
+        const Tile& t = *tiles[c];
+        const float tw = weights[c];
+        const int n = t.n;
+        const double gx = (x - t.x0) / cellVox_, gz = (z - t.z0) / cellVox_;
+        const int i = std::clamp(static_cast<int>(std::floor(gx)), 0, n - 2);
+        const int j = std::clamp(static_cast<int>(std::floor(gz)), 0, n - 2);
+        const float fx = std::clamp(static_cast<float>(gx - i), 0.0f, 1.0f), fz = std::clamp(static_cast<float>(gz - j), 0.0f, 1.0f);
+        const int k = i + j * n;
+        const int ks[4] = {k, k + 1, k + n, k + n + 1};
+        const float bw[4] = {(1 - fx) * (1 - fz), fx * (1 - fz), (1 - fx) * fz, fx * fz};
+        float lw = 0.0f, ls = 0.0f;
+        for (int q = 0; q < 4; ++q) {
+            delta += tw * bw[q] * t.delta[ks[q]];
+            wet += tw * bw[q] * t.wet[ks[q]] / 255.0f;
+            lakeDist += tw * bw[q] * t.lakeDist[ks[q]];
+            if (t.lakeLevel[ks[q]] != NONE) lw += bw[q], ls += bw[q] * t.lakeLevel[ks[q]];
+        }
+        if (lw > 0.0f) levelSum += tw * ls / lw, levelW += tw;
+    }
+    out.height = h + delta;
+    out.wet = wet;
+    Shore shore;
+    if (levelW > 0.0f) {
+        const float level = levelSum / levelW;
+        // Irregular zone border: a straight rim would show wherever the fine terrain stays below the lake level.
+        const float reach = lakeReach_ + (valueNoise(x, z, 3.0 * cellVox_, 0x5A0E) - 0.5f) * 1.5f;
+        if (lakeDist <= reach) {
+            shore.water = level;
+            out.lake = 1.0f;
+        } else {
+            shore.rim = level + bankHeight_ - shoreSlope_ * (lakeDist - reach) * cellVox_;
+        }
+    }
+    for (int c = 0; c < count; ++c) sampleRivers(*tiles[c], x, z, weights[c], out, shore);
+    // Watertight: a column inside a water zone is water where its ground lies below the level; any other column is
+    // raised to the rim of nearby water bodies, so water never ends in a vertical face above lower dry ground.
+    out.water = shore.water;
+    if (!(shore.water > out.height)) out.height = std::max(out.height, shore.rim);
     return out;
 }
 
