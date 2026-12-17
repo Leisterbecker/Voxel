@@ -832,7 +832,7 @@ int Game::run() {
         ImGui_ImplVulkan_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
-        if (creatureOverlay_ && (!automated || options_.screenshotUi)) drawCreatures(eye, fwd);
+        if ((creatureOverlay_ || (creatures_ && creatures_->debug)) && (!automated || options_.screenshotUi)) drawCreatures(eye, fwd);
         if (!automated || options_.screenshotUi || options_.showMap || scripted_) {
             drawUi(fps, eye);
             if (!map_->fullscreen()) {

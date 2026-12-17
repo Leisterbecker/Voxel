@@ -54,6 +54,13 @@ des Spielers prüft Deckung (verdeckt: nur gehört, × 0,55). Alarm klingt in ~7
   Rinde (Suche von oben nach unten), nur bei freiem Weg (Strahl).
 * Hüpfer (Frosch): Sprünge, landet im Wasser oder am Ufer, schwimmt an der Oberfläche, taucht bei Gefahr ab.
 
+**Pfadfindung** (D-C5, `engine/ai/NavGrid.*`): Läufer (Reh, Eichhörnchen am Boden) planen Ziele ab 2,5 m über ein
+Gitter aus 0,5-m-Zellen (Bodenhöhe, freie Höhe, Wasser), das in 16-m-Kacheln aus den Voxeln entsteht; A* mit den
+Grenzen der Art (`agentFor`: Körperhöhe, Stufe bis Sprunghöhe, Fallhöhe, Wasser meiden), danach geglättet. Die
+Wegpunkte ersetzen das Ziel beim Steuern; die Vorausprobe bleibt als Sicherung. Unerreichbare Ziele (im Teich,
+hinter Felsen) enden am nächsten erreichbaren Punkt. Konsole: `nav <x> <z> [art]` (Pfad vom Spieler),
+`set creatures.labels 1` zeichnet die Pfade (blau vollständig, orange teilweise).
+
 **Population** (Nahstufe von D10): Zellen 24 m. Ebene 0 (Läufer, Generatorhöhe genügt) bis `spawnRadius` 70 m,
 Ebene 1 (Arten, die Bäume oder Teiche in den Voxeln brauchen) bis 80 % des Physikradius und nur mit geladenen Chunks.
 Anzahl je Zelle = `density` (Tiere je ha bei Eignung 1, Spieldichte) × Fläche / mittlere Gruppengröße; Eignung aus

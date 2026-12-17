@@ -89,6 +89,9 @@ void CreatureSystem::update(entt::registry& reg, const CreatureContext& ctx) {
         return;
     }
     updatePopulation(reg, ctx);
+    ensureNav(ctx);
+    nav_->beginFrame(*ctx.world, ctx.time, 3.0);
+    pathBudget_ = pathRequestsPerFrame;
 
     // Group alarm from the previous decisions: herd members warn each other.
     std::unordered_map<u64, float> groupAlarm, groupFlee;
@@ -651,8 +654,9 @@ std::string CreatureSystem::describe(entt::registry& reg, entt::entity e) const 
     const auto& n = reg.get<Needs>(e);
     static const char* modes[] = {"Boden", "Luft", "Klettert", "sitzt", "Wasser", "abgetaucht"};
     const std::string act = b.action >= 0 ? sp.actions[b.action].id : "-";
-    return std::format("{} ({}) {} [{}] Gefahr {:.2f} Alarm {:.2f} Hunger {:.2f} Muede {:.2f} {:.1f} m/s", sp.label, model(c).label, act,
-                       modes[static_cast<int>(m.mode)], per.threat, per.alarm, n.hunger, n.fatigue, m.speed);
+    const std::string path = b.path.empty() ? "" : std::format(" Pfad {}/{}{}", b.pathIndex, b.path.size(), b.pathPartial ? " (teilweise)" : "");
+    return std::format("{} ({}) {} [{}] Gefahr {:.2f} Alarm {:.2f} Hunger {:.2f} Muede {:.2f} {:.1f} m/s{}", sp.label, model(c).label, act,
+                       modes[static_cast<int>(m.mode)], per.threat, per.alarm, n.hunger, n.fatigue, m.speed, path);
 }
 
 void CreatureSystem::instances(entt::registry& reg, dvec3 camera, double maxDistance, std::vector<CreatureInstance>& out) const {
@@ -793,6 +797,35 @@ void CreatureSystem::renderInstances(entt::registry& reg, dvec3 camera, double m
             out.push_back(vi);
         }
     }
+}
+
+} // namespace game::creatures
+
+namespace game::creatures {
+
+// ---------------------------------------------------------------------------------------------------------------
+// Navigation (D-C5)
+// ---------------------------------------------------------------------------------------------------------------
+
+void CreatureSystem::ensureNav(const CreatureContext& ctx) {
+    if (nav_ && navMaterials_ == ctx.materials) return;
+    // (Re)created with the material table (it is replaced when the assets are reloaded).
+    nav_ = std::make_unique<vox::NavGrid>(*ctx.materials, voxelSize_);
+    navMaterials_ = ctx.materials;
+    std::vector<bool> obstacle(ctx.materials->count(), false);
+    for (size_t m = 0; m < obstacle.size() && m < trunk_.size(); ++m) obstacle[m] = trunk_[m] || foliage_[m];
+    nav_->setObstacleMaterials(std::move(obstacle));
+}
+
+vox::NavAgent CreatureSystem::agentFor(int species, bool young) const {
+    const SpeciesDef& sp = cfg_.species[species];
+    const float scale = young ? sp.youngScale : 1.0f;
+    vox::NavAgent a;
+    a.height = std::max(0.1f, sp.colliderHeight * scale * 0.9f);
+    a.maxStep = std::max(0.1f, std::min(sp.jumpHeight, 1.0f) * scale);
+    a.maxDrop = sp.locomotor == Locomotor::Walker ? 2.5f : 1.5f;
+    a.avoidWater = true;
+    return a;
 }
 
 } // namespace game::creatures
