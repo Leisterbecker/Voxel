@@ -139,7 +139,9 @@
 - [x] Fließendes Wasser (Hydrologie, Gefälle), Höhlentropfen (Untergrundbiom, Nässe)
 - [x] Test ohne Audiogerät `--audio-test`, prozedurale Platzhalter `--synth-sounds` (D-S4)
 - [ ] Echte Aufnahmen (CC0) statt Platzhalter
-- [ ] Wind, Wellen, Regen, Donner, Wetterdämpfung – sobald das Wettersystem gemergt ist
+- [x] Wind (Ausgesetztheit, Böen, Laub/Nadeln/Gras), Regen je Oberfläche, Wellen mit Anlauflänge, Donner nach Blitzen,
+      Wetterdämpfung (D-S5)
+- [ ] Blitzort (Richtung/Entfernung), Schnee/Hagel, Tropfen nach dem Regen, Schritte auf nassem/verschneitem Boden
 - [ ] Tiere (Vögel, Eule, Grillen, Frösche) – sobald es Fauna gibt
 - [ ] Beugung über Wegsuche (Portale/Öffnungen) statt fester Obergrenze der Verdeckung
 - [ ] HRTF (Kopfhörer), Doppler für schnelle Quellen

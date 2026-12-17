@@ -146,7 +146,7 @@ Lichtakkumulation. `stats` zeigt Welt- und GPU-Speicher.
 `dir/<id>.bmp`, mit 1,8-m-Figur als Maßstab – für Modellarbeit statt Screenshots im Spiel.
 Streaming-Test: `--fly --move 0,0,40 --move-frames 60` fliegt nach dem Laden und nimmt sofort auf.
 Audio ohne Gerät: `--audio-test 10 --pos x,y,z --move 1,0,0 [--gait run] --audio-out mix.wav --audio-log events.csv`
-(echte Physik, Offline-Mix, Pegel und Akustik je Sekunde; siehe `docs/SOUND.md`). Platzhalter-Klänge neu erzeugen:
+(echte Physik, Offline-Mix, Pegel und Akustik je Sekunde, `--weather` wie im Spiel; siehe `docs/SOUND.md`). Platzhalter-Klänge neu erzeugen:
 `--synth-sounds assets/sounds/synth`. Neue Materialien bekommen in `materials.json` ein `"acoustic"`.
 Ohne GPU: `--stream-test 20 --pos x,0,z --move 4.3,0,0` geht in Echtzeit über den Boden und misst je Ebene
 Umschaltungen, Lücken im Sichtbereich und GPU-Speicher (Budget nur verbucht).

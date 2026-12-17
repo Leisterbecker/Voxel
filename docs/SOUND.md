@@ -100,16 +100,47 @@ dichten Wald). Mix im Audio-Thread: ~0,3 ms je 1/60 s bei 8–10 Stimmen plus Ha
   Deckenvoxel über Luft; ob eine Stelle tropft, hängt von ihrem Hash ab, also tropfen bei jedem Besuch dieselben
   Stellen. Jede Stelle tropft fast periodisch, unten in eine Pfütze (Plätschern) oder auf Stein (Tick).
 
+### Wetter (Verursacher: Wetterzustand, D-W1)
+
+Der Wetterzustand (`AtmosphereState`) kommt über `game/WeatherEnvironment` (D-W4) als
+`EnvironmentState` ins Audiosystem: Wind (Stärke, Richtung, Böigkeit), Regen/Schnee, Gewitter, Nebel, Nässe,
+Schneedecke. Jeder neue Blitz des Himmels (`Sky::lightning()`, steigende Flanke) zählt `lightningCount` hoch.
+
+* **Wind** (`WindSounds`): Böen als glattes Rauschen über zwei Zeitskalen × `gustiness`.
+  * *Rauschen* (nicht positioniert) nach **Ausgesetztheit** des Hörers: Himmelsöffnung und Einschluss aus der
+    Raumsonde, auf Höhen etwas mehr. In Höhlen und unter Wasser verschwindet es, im Wald wird es leiser.
+  * Ab 9 m/s kommt *Heulen* dazu.
+  * *Laub- und Nadelrauschen*: Strahlen um den Hörer finden echte Blatt- und Nadel-Voxel (Kategorie `foliage`,
+    Nadeln am Materialnamen erkannt). Je Art und Sektor entsteht eine Quelle am Schwerpunkt der Treffer. Laub
+    rauscht schon bei leichtem Wind; die Quellen sind positioniert und werden verdeckt.
+  * *Gras*: Grasmenge aus den Pflanzenmetern der abwärts gerichteten Strahlen.
+* **Regen** (`RainSounds`): Strahlen fallen von oberhalb des Geländes (bzw. des Hörers) auf zufällige Punkte im
+  Umkreis von 18 m. Getroffen wird, was der Regen wirklich trifft: Blätter, Wasser, Stein/Dach (`hard`), Holz,
+  sonst Boden. Je Oberflächenart läuft ein Loop am Schwerpunkt der Treffer, Pegel nach Anteil × Regenstärke. Ein
+  Dach über dem Hörer ist eine nahe, unverdeckte Quelle (Trommeln), Regen über einer Höhle liegt hinter Fels
+  (verdeckt, außer Reichweite). Dazu fernes Rauschen nach Himmelsöffnung. Schnee fällt lautlos.
+* **Donner** (`ThunderSounds`): je Blitz um Entfernung / 343 m/s verzögert. Unter 1,5 km mit Krachen, sonst
+  Grollen. Unter Dach gedämpft, tief in Höhlen fast weg. Der Himmel legt Blitze noch nicht an einen Ort; bis dahin
+  ist die Entfernung ein deterministischer Zufallswert (0,3–8 km, nahe seltener).
+* **Wellen** (Teil von `WaterFlowSounds`): Der Wasser-Scan findet auch stehendes Wasser (Seen, Teiche, Meer) und
+  dessen **Uferzellen**. Für jede Uferzelle wird gegen den Wind über das Wasser gelaufen (**Anlauflänge**):
+  Wellen kommen nur an Ufern an, über die der Wind vorher über offenes Wasser streicht. Energie aus
+  (Wind − 1,5 m/s) und √Anlauflänge. Kleine Seen plätschern, bei großer Anlauflänge und ≥ 6 m/s gibt es Brandung.
+  Ohne Wind bleibt stehendes Wasser still.
+* **Wetterdämpfung**: Nebel und Niederschlag verstärken die Luftdämpfung (Tiefpass über die Entfernung).
+
+Die Wetterklänge (Wind, Regen je Oberfläche, Wellen, Donner) sind **prozedurale Platzhalter**, die beim Laden in
+der Ausgaberate erzeugt werden (`"clips": "synth:wind_bed"`, parallel, ~0,3 s). Sie liegen nicht als Dateien vor;
+echte Aufnahmen ersetzen sie über `sounds.json`.
+
 ## Schnittstellen für künftige Verursacher
 
 * **Tiere, NPCs, Geschosse**: `SoundEmitter` an die Entität hängen. One-Shots über `trigger = true` (z. B. Ruf der
   Eule aus ihrem Verhalten), Dauerklänge über `loop = true` / `active` (z. B. Flügelschlag, Summen).
   `position` hält das eigene System aktuell. Wird die Entität gelöscht, verstummt ihr Loop.
-* **Wetter**: Ein Wettersystem implementiert `EnvironmentProvider::environmentAt(pos, time)` und meldet sich mit
-  `AudioSystem::setEnvironmentProvider`. Wind, Böen, Niederschlag, Gewitter und Nebel stehen dann allen Providern
-  zur Verfügung (`CauseContext::environment`), und die Luftdämpfung nutzt Nebel und Niederschlag.
-  **Umgesetzt** (D-W4): `game/WeatherEnvironment` liefert die Werte aus dem `AtmosphereState`, `Game` meldet ihn an.
-  Im Offline-Test mit `--audio-test … --weather storm|rain|snow|fog` (das Sekundenlog nennt die Werte).
+* **Wetter**: angebunden über `game/WeatherEnvironment` (D-W4, Wetter-Sitzung): `AtmosphereState` → `EnvironmentState`,
+  dazu der Blitz-Zähler aus `Sky::lightning()`. Ein späteres Wettersystem mit örtlichem Wetter implementiert
+  `EnvironmentProvider::environmentAt(pos, time)` selbst.
 * **Weitere Weltgeräusche**: neue Klasse `SoundCauseProvider` (siehe `WorldSounds.*`), registriert in
   `addWorldSoundCauses`. Sie darf Strahlen (`CauseContext::rays`), den Generator (auch im `JobSystem`) und den
   Umweltzustand lesen.
@@ -118,12 +149,11 @@ dichten Wald). Mix im Audio-Thread: ~0,3 ms je 1/60 s bei 8–10 Stimmen plus Ha
 
 | Geräusch | Verursacher (fehlt) | Bedingungen / Wechselwirkung | Andockpunkt |
 |---|---|---|---|
-| Wind (Rauschen, Pfeifen an Kanten) | Wettersystem mit Wind | Stärke aus `windSpeed`, Böen; lauter auf Höhen und offen (Raumsonde: Himmel, Einschluss), Pfeifen an Felskanten | Provider `WindSounds` |
-| Wind in Blättern / Gras | Wind + Vegetation | Laubrauschen nur, wo Laub-Voxel in der Nähe sind (Strahlen/Scan), Gras bei Wind auf Wiesen; Nadelbäume anders als Laub | Provider, später gekoppelt an Wind-Animation |
-| Wellen am Ufer | Wind (+ Wassersimulation) | nur an Seen/Meer mit Wind, Stärke aus Wind und Anlauflänge über offenes Wasser | Provider `ShoreSounds` |
-| Regen, Schnee, Hagel | Niederschlag | Aufprallgeräusch je Material (Blätter, Stein, Wasser, Dach); unter Dach/in Höhlen nur gedämpft; Tropfen von Blättern nach dem Regen | Provider `RainSounds`, Akustik-Kategorien |
-| Donner | Gewitter mit Blitzen | Verzögerung aus Entfernung (343 m/s), Grollen durch Hall/Gelände | Ereignis aus dem Wettersystem |
-| Wetterdämpfung | Nebel, Regen | Luftdämpfung über Abstand (Schnittstelle vorhanden: `EnvironmentState::fog`, `precipitation`) | `AudioSystem::voiceParams` |
+| Blitzort | Himmel/Wetter legt Blitze an einen Ort | Donner-Richtung und echte Entfernung statt Zufallswert | `EnvironmentState::lightningDistance` (+ Richtung) |
+| Schnee, Hagel | Niederschlag als Schnee/Hagel | Schnee fällt still (gedämpfte Welt: stärkere Absorption), Hagel prasselt je Material | `RainSounds` erweitern |
+| Tropfen von Blättern nach dem Regen | Nässe (`wetness`) | nach dem Regen noch Tropfen unter Bäumen | Provider |
+| Schritte auf nassem Boden, im Schnee | nasse/verschneite Oberflächen dargestellt (D-W1: noch nicht) | `wetness`/`snowCover` verändern den Schrittklang | `PlayerAudio` |
+| Wind in Höhleneingängen | Höhleneingänge (Welt, `worldgen`) | Pfeifen/Rauschen an engen Öffnungen zum Himmel | `WindSounds` |
 | Wasserfall (fallender Vorhang) | Wasserfälle als Geometrie (D27: bisher nur Stufen) | eigenes lautes Rauschen aus Fallhöhe und Abflussmenge | `WaterFlowSounds` erweitern |
 | Fließgeräusch aus echter Strömung | Fluidsimulation (Roadmap Physik) | Strömungsgeschwindigkeit statt Gefälle des Wasserspiegels | `WaterFlowSounds` |
 | Vögel (Gesang, Flattern) | Fauna: Vogel-Entitäten | Art, Tageszeit (Morgenchor), Biom, Wetter (bei Regen still) – entschieden vom Verhalten der Vögel | `SoundEmitter` |
@@ -149,6 +179,9 @@ dichten Wald). Mix im Audio-Thread: ~0,3 ms je 1/60 s bei 8–10 Stimmen plus Ha
 ./build/voxelgame --settings small.json --audio-test 12 --pos 59.5,-118.3,1.7 --gait sneak \
     --audio-out cave.wav --audio-log cave.csv            # Tropfsteinhöhle
 ./build/voxelgame --settings small.json --audio-test 10 --pos 640,40,720 --move 0,0,1 --gait run --jump-every 2.5
+# Wetter: --weather clear|rain|storm|snow|… wie im Spiel
+./build/voxelgame --settings small.json --audio-test 25 --pos 842,80,335 --weather storm --audio-out storm.wav
+./build/voxelgame --settings small.json --audio-test 6 --pos 283,80,-316 --weather storm   # Seeufer: Brandung
 # Im Spiel offline mitschneiden (z. B. mit --screenshot unter Xvfb)
 ./build/voxelgame --audio-out game.wav --audio-log game.csv ...
 ```

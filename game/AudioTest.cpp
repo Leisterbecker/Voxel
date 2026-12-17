@@ -3,6 +3,7 @@
 #include "PlayerAudio.hpp"
 #include "WeatherEnvironment.hpp"
 #include "audio/WorldSounds.hpp"
+#include "render/Sky.hpp"
 #include "core/JobSystem.hpp"
 #include "core/Log.hpp"
 #include "core/Paths.hpp"
@@ -66,17 +67,17 @@ int runAudioTest(const LaunchOptions& options) {
     as.enabled = true;
     audio::AudioSystem audio(as, loadAsset("sounds.json"), materials, voxelSize, /*offline=*/true, out);
     audio::addWorldSoundCauses(audio);
-    // Weather (--weather <preset>): wind, precipitation, thunder and fog for the audio environment.
+    // Weather as in the game: schedule or --weather preset; the sky's lightning for thunder.
     WeatherController weather;
+    weather.load(loadAsset("weather.json"));
+    Sky sky;
+    sky.load(loadAsset("atmosphere.json"));
+    if (!options.weather.empty()) weather.usePreset(weather.presetIndex(options.weather));
     const float hour = options.hour.value_or(settings.value("startHour", 9.5f));
+    weather.snap(hour);
     const float fogBase = 0.0f; // sea level; the game uses the valley floor around the camera
     WeatherEnvironment weatherEnv(weather, hour, fogBase, voxelSize);
-    if (!options.weather.empty()) {
-        weather.load(loadAsset("weather.json"));
-        weather.usePreset(weather.presetIndex(options.weather));
-        weather.snap(hour);
-        audio.setEnvironmentProvider(&weatherEnv);
-    }
+    audio.setEnvironmentProvider(&weatherEnv);
 
     PlayerSystem players(PlayerSettings::fromJson(settings.at("player")), voxelSize);
     entt::registry registry;
@@ -132,6 +133,9 @@ int runAudioTest(const LaunchOptions& options) {
         const dvec3 eye = players.eyePosition(tr, body);
         world.update(eye);
 
+        weather.update(static_cast<float>(dt), hour);
+        sky.update(static_cast<float>(dt), weather.state());
+        weatherEnv.onLightning(sky.lightning());
         const auto a0 = clock::now();
         playerAudio.update(tr, body, pc, world, t, static_cast<float>(dt));
         audio::AudioSystem::Frame f;
@@ -143,7 +147,7 @@ int runAudioTest(const LaunchOptions& options) {
         f.forward = players.forward(tr);
         f.time = t;
         f.dt = static_cast<float>(dt);
-        f.hour = options.hour.value_or(settings.value("startHour", 9.5f));
+        f.hour = hour;
         audio.update(f);
         const double ms = std::chrono::duration<double, std::milli>(clock::now() - a0).count();
         audioMsSum += ms;

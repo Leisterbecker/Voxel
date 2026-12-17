@@ -1,5 +1,7 @@
 #include "audio/SoundBank.hpp"
 
+#include "audio/Synth.hpp"
+
 #include "core/Log.hpp"
 #include "world/Materials.hpp"
 
@@ -7,6 +9,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <future>
 #include <memory>
 #include <stdexcept>
 
@@ -47,9 +50,20 @@ void SoundBank::load(const nlohmann::json& j, const std::filesystem::path& sound
     plantTransmission_ = j.value("plantTransmission", plantTransmission_);
     std::unordered_map<std::string, u32> clipByPath;
     size_t decodedFrames = 0;
+    std::vector<u32> synthClips;
 
     auto addClip = [&](const std::string& rel, bool stream) {
         if (auto it = clipByPath.find(rel); it != clipByPath.end()) return it->second;
+        if (rel.starts_with("synth:")) {
+            // Procedural clip, generated now at the engine rate (no file).
+            Clip c;
+            c.path = rel;
+            const u32 id = static_cast<u32>(clips_.size());
+            synthClips.push_back(id); // generated below, in parallel
+            clips_.push_back(std::move(c));
+            clipByPath[rel] = id;
+            return id;
+        }
         const std::filesystem::path file = soundDir / rel;
         if (!std::filesystem::exists(file)) throw std::runtime_error("Missing sound file: " + file.string());
         Clip c;
@@ -69,6 +83,7 @@ void SoundBank::load(const nlohmann::json& j, const std::filesystem::path& sound
         std::vector<std::string> out;
         if (!pattern.empty() && pattern.back() == '*') throw std::runtime_error("Clip pattern needs an extension: " + pattern);
         const size_t star = pattern.find('*');
+        if (pattern.starts_with("synth:")) return std::vector<std::string>{pattern};
         if (star == std::string::npos) return std::vector<std::string>{pattern};
         const std::filesystem::path relDir = std::filesystem::path(pattern).parent_path();
         const std::string fileGlob = std::filesystem::path(pattern).filename().string();
@@ -109,6 +124,21 @@ void SoundBank::load(const nlohmann::json& j, const std::filesystem::path& sound
         d.cooldown = e.value("cooldown", d.cooldown);
         eventByName_[name] = static_cast<EventId>(events_.size());
         events_.push_back(std::move(d));
+    }
+
+    // Procedural clips (weather loops, thunder): a few hundred ms of DSP each, so generate them in parallel.
+    {
+        std::vector<std::future<bool>> jobs;
+        for (u32 id : synthClips)
+            jobs.push_back(std::async(std::launch::async, [this, id, sampleRate] {
+                Clip& c = clips_[id];
+                const bool ok = synth::generate(c.path.substr(6), sampleRate, c.pcm);
+                c.seconds = static_cast<double>(c.pcm.size()) / sampleRate;
+                return ok;
+            }));
+        for (size_t k = 0; k < jobs.size(); ++k)
+            if (!jobs[k].get()) throw std::runtime_error("Unknown synth clip: " + clips_[synthClips[k]].path);
+        for (u32 id : synthClips) decodedFrames += clips_[id].pcm.size();
     }
 
     auto optEvent = [&](const nlohmann::json& c, const char* key) {
