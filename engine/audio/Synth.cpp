@@ -556,6 +556,121 @@ Buffer thunder(Rng& rng, bool near) {
     return b;
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Animals (placeholders, generated at load time). Calls are tonal on purpose; they come from the creatures' behavior.
+// ---------------------------------------------------------------------------------------------------------------
+
+// Harmonic tone with a pitch contour f(u) (u = 0..1 over the duration), amplitude envelope env(u).
+void voiced(Buffer& out, float t0, float dur, const std::function<float(float)>& f, const std::function<float(float)>& env,
+            int harmonics, float rolloff, float amp) {
+    const int start = samplesFor(t0), len = samplesFor(dur);
+    float ph = 0.0f;
+    for (int i = 0; i < len && start + i < static_cast<int>(out.size()); ++i) {
+        const float u = static_cast<float>(i) / std::max(len, 1);
+        const float freq = f(u);
+        ph += 2 * PI * freq / SR;
+        float v = 0.0f, a = 1.0f;
+        for (int h = 1; h <= harmonics && freq * h < SR * 0.45f; ++h, a *= rolloff) v += std::sin(ph * h) * a;
+        out[start + i] += v * env(u) * amp;
+    }
+}
+
+// Roe deer bark: a short, hoarse "bö" with a falling pitch and a lot of breath noise.
+Buffer deerBark(Rng& rng) {
+    Buffer b(samplesFor(0.6f), 0.0f);
+    const float f0 = rng.range(300.0f, 420.0f), dur = rng.range(0.18f, 0.28f);
+    voiced(b, 0.0f, dur, [&](float u) { return f0 * (1.1f - 0.35f * u); },
+           [](float u) { return std::min(u * 12.0f, 1.0f) * std::exp(-u * 2.5f); }, 10, 0.75f, 0.5f);
+    noiseBurst(b, rng, 0.0f, 0.01f, dur * 0.4f, 0.6f, Biquad::bandpass(rng.range(900.0f, 1400.0f), 1.2f));
+    filter(b, Biquad::bandpass(1000.0f, 0.5f));
+    return b;
+}
+
+// Hoof on soft ground: a light thud with a little crunch.
+Buffer hoofStep(Rng& rng) {
+    Buffer b(samplesFor(0.25f), 0.0f);
+    noiseBurst(b, rng, 0.0f, 0.002f, 0.015f, 0.8f, Biquad::lowpass(500.0f));
+    tone(b, 0.0f, rng.range(90.0f, 140.0f), 0.02f, 0.5f);
+    grains(b, rng, 0.003f, 0.06f, 15, 1500.0f, 5000.0f, 1.5f, 0.0015f, 0.25f, FRONT);
+    return b;
+}
+
+// Robin song: a run of thin, varied whistles and trills, high (2.5-7 kHz), each with its own glide.
+Buffer robinSong(Rng& rng) {
+    Buffer b(samplesFor(2.6f), 0.0f);
+    float t = 0.02f;
+    const int notes = rng.rangeInt(8, 16);
+    for (int n = 0; n < notes && t < 2.3f; ++n) {
+        const float dur = rng.range(0.03f, 0.14f), fa = rng.range(2500.0f, 6500.0f), fb = fa * rng.range(0.7f, 1.4f);
+        const bool trill = rng.chance(0.3f);
+        const float trillRate = rng.range(25.0f, 45.0f);
+        voiced(b, t, dur, [&](float u) { return fa + (fb - fa) * u; },
+               [&](float u) {
+                   const float e = std::sin(PI * u);
+                   return trill ? e * (0.5f + 0.5f * std::sin(u * dur * trillRate * 2 * PI)) : e;
+               },
+               2, 0.15f, rng.range(0.3f, 0.8f));
+        t += dur + rng.range(0.01f, 0.08f);
+    }
+    return b;
+}
+
+// Robin alarm: sharp, repeated "tick" calls.
+Buffer robinAlarm(Rng& rng) {
+    Buffer b(samplesFor(1.0f), 0.0f);
+    const int ticks = rng.rangeInt(3, 6);
+    for (int k = 0; k < ticks; ++k) {
+        const float t = k * rng.range(0.11f, 0.16f);
+        voiced(b, t, 0.012f, [&](float u) { return 5500.0f - 2500.0f * u; }, [](float u) { return std::sin(PI * u); }, 2, 0.3f, 0.8f);
+        noiseBurst(b, rng, t, 0.0003f, 0.002f, 0.3f, Biquad::highpass(4000.0f));
+    }
+    return b;
+}
+
+// Small wings: fast flutter of air (15-20 beats per second).
+Buffer wingFlap(Rng& rng) {
+    Buffer b(samplesFor(0.6f), 0.0f);
+    const float rate = rng.range(14.0f, 20.0f), dur = rng.range(0.3f, 0.5f);
+    for (float t = 0.0f; t < dur; t += 1.0f / rate)
+        noiseBurst(b, rng, t, 0.008f, 0.012f, rng.range(0.5f, 1.0f) * (1.0f - 0.5f * t / dur), Biquad::bandpass(rng.range(900.0f, 2200.0f), 0.8f));
+    return b;
+}
+
+// Common frog: a low, purring croak made of rapid pulses.
+Buffer frogCroak(Rng& rng) {
+    Buffer b(samplesFor(1.0f), 0.0f);
+    const float f0 = rng.range(220.0f, 380.0f), dur = rng.range(0.35f, 0.7f), pulseRate = rng.range(15.0f, 24.0f);
+    voiced(b, 0.0f, dur, [&](float u) { return f0 * (1.0f + 0.08f * std::sin(u * PI)); },
+           [&](float u) {
+               const float pulse = std::pow(std::max(0.0f, std::sin(u * dur * pulseRate * 2 * PI)), 3.0f);
+               return pulse * std::sin(PI * std::min(u * 1.2f, 1.0f));
+           },
+           12, 0.7f, 0.5f);
+    filter(b, Biquad::bandpass(700.0f, 0.7f));
+    return b;
+}
+
+// Squirrel scolding: a fast series of harsh, noisy "chuk" calls.
+Buffer squirrelScold(Rng& rng) {
+    Buffer b(samplesFor(1.4f), 0.0f);
+    const int calls = rng.rangeInt(6, 12);
+    const float rate = rng.range(8.0f, 13.0f);
+    for (int k = 0; k < calls; ++k) {
+        const float t = k / rate;
+        noiseBurst(b, rng, t, 0.002f, 0.02f, 0.7f, Biquad::bandpass(rng.range(3000.0f, 5000.0f), 2.0f));
+        voiced(b, t, 0.03f, [&](float u) { return 4200.0f - 1500.0f * u; }, [](float u) { return std::sin(PI * u); }, 3, 0.4f, 0.25f);
+    }
+    return b;
+}
+
+// Claws on bark: scratchy bursts.
+Buffer barkScratch(Rng& rng) {
+    Buffer b(samplesFor(0.5f), 0.0f);
+    grains(b, rng, 0.0f, rng.range(0.15f, 0.35f), 60, 2000.0f, 7000.0f, 2.0f, 0.002f, 0.6f, ROLL);
+    noiseBurst(b, rng, 0.0f, 0.02f, 0.05f, 0.2f, Biquad::bandpass(3500.0f, 1.0f));
+    return b;
+}
+
 } // namespace
 
 std::vector<ClipSpec> generateAll() {
@@ -664,6 +779,15 @@ bool generate(const std::string& name, u32 sampleRate, std::vector<float>& out) 
     else if (name == "shore_surf") b = shore(rng, true);
     else if (name.starts_with("thunder_near")) b = thunder(rng, true);
     else if (name.starts_with("thunder_far")) b = thunder(rng, false);
+    else if (name.starts_with("deer_bark")) b = deerBark(rng);
+    else if (name.starts_with("hoof_step")) b = hoofStep(rng);
+    else if (name.starts_with("robin_song")) b = robinSong(rng);
+    else if (name.starts_with("robin_alarm")) b = robinAlarm(rng);
+    else if (name.starts_with("wing_flap")) b = wingFlap(rng);
+    else if (name.starts_with("frog_croak")) b = frogCroak(rng);
+    else if (name.starts_with("frog_splash")) b = splash(rng, 0.15f);
+    else if (name.starts_with("squirrel_scold")) b = squirrelScold(rng);
+    else if (name.starts_with("bark_scratch")) b = barkScratch(rng);
     else if (name == "test_tone") { // two beeps for checking the output device
         b.assign(samplesFor(0.7f), 0.0f);
         tone(b, 0.0f, 660.0f, 0.08f, 1.0f);
@@ -674,6 +798,9 @@ bool generate(const std::string& name, u32 sampleRate, std::vector<float>& out) 
     if (name.starts_with("thunder")) {
         trim(b);
         fadeEdges(b, 0.001f, 0.3f);
+    } else if (!name.ends_with("_loop") && !name.starts_with("wind_") && !name.starts_with("rain_") && !name.starts_with("shore_")) {
+        trim(b); // one-shots
+        fadeEdges(b);
     }
     normalize(b, 0.6f);
     out = std::move(b);

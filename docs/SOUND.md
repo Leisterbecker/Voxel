@@ -134,6 +134,16 @@ Die Wetterklänge (Wind, Regen je Oberfläche, Wellen, Donner) sind **prozedural
 der Ausgaberate erzeugt werden (`"clips": "synth:wind_bed"`, parallel, ~0,3 s). Sie liegen nicht als Dateien vor;
 echte Aufnahmen ersetzen sie über `sounds.json`.
 
+### Tiere (Verursacher: Tier-Entitäten, `docs/CREATURES.md`)
+
+Jedes Tier trägt einen `SoundEmitter`; sein Verhalten löst Rufe als One-Shots aus (`trigger`), die Position folgt dem
+Tier. Ereignisse (Platzhalter per Laufzeit-Synthese, `synth:`): `creature.deer.bark` (heiseres Bellen, weit
+hörbar), `creature.deer.step` (Huf), `creature.robin.song` (Folge hoher Pfeiftöne und Triller), `creature.robin.alarm`
+(„tick“-Reihe), `creature.robin.flap` (Flügelschlag), `creature.frog.croak` (pulsierendes Quaken),
+`creature.frog.splash`, `creature.squirrel.scold` (schnelles Schimpfen), `creature.squirrel.scratch` (Krallen an Rinde).
+Rufe laufen über den Bus `ambience`, Körpergeräusche über `sfx`; Verdeckung, Hall und Entfernung wirken wie bei
+allen Quellen. Wann und wie oft ein Tier ruft, entscheidet allein sein Verhalten (Bereich Tiere).
+
 ## Schnittstellen für künftige Verursacher
 
 * **Tiere, NPCs, Geschosse**: `SoundEmitter` an die Entität hängen. One-Shots über `trigger = true` (z. B. Ruf der
@@ -157,10 +167,7 @@ echte Aufnahmen ersetzen sie über `sounds.json`.
 | Wind in Höhleneingängen | Höhleneingänge (Welt, `worldgen`) | Pfeifen/Rauschen an engen Öffnungen zum Himmel | `WindSounds` |
 | Wasserfall (fallender Vorhang) | Wasserfälle als Geometrie (D27: bisher nur Stufen) | eigenes lautes Rauschen aus Fallhöhe und Abflussmenge | `WaterFlowSounds` erweitern |
 | Fließgeräusch aus echter Strömung | Fluidsimulation (Roadmap Physik) | Strömungsgeschwindigkeit statt Gefälle des Wasserspiegels | `WaterFlowSounds` |
-| Vögel (Gesang, Flattern) | Fauna: Vogel-Entitäten | Art, Tageszeit (Morgenchor), Biom, Wetter (bei Regen still) – entschieden vom Verhalten der Vögel | `SoundEmitter` |
-| Eule | Eulen-Entität | ruft nachts, wenn eine in der Nähe ist | `SoundEmitter` |
 | Grillen, Zikaden, Insekten | Insektenpopulation (Region/Spalte) | Zeit (Dämmerung/Nacht), Temperatur (`EnvironmentState::temperature`), Biom; verstummen bei Annäherung | Provider über Populationsdaten |
-| Frösche | Amphibien an Gewässern | Uferabstand, Nacht, Jahreszeit | `SoundEmitter` oder Populations-Provider |
 | Tiere am Boden (Rehe, Wildschweine) | Fauna | Tritte je Untergrund wie beim Spieler, Rufe | `SoundEmitter` + Schritte aus `PlayerAudio` verallgemeinern |
 | NPCs, Dorfleben | NPC-Simulation | Stimmen, Arbeit (Schmiede, Holzhacken) aus deren Tätigkeit | `SoundEmitter` |
 | Feuer, Fackeln | Feuer-Simulation / Fackel-Entitäten | Knistern an der Flamme | `SoundEmitter` |
