@@ -145,7 +145,8 @@ private:
     float hour_ = 9.5f;
     bool timeRuns_ = false;
     bool showUi_ = true;
-    u32 features_ = FEATURE_SHADOWS | FEATURE_AO | FEATURE_SKY_OCCLUSION | FEATURE_WATER | FEATURE_TEMPORAL | FEATURE_AUTO_EXPOSURE;
+    u32 features_ = FEATURE_SHADOWS | FEATURE_AO | FEATURE_SKY_OCCLUSION | FEATURE_WATER | FEATURE_TEMPORAL | FEATURE_AUTO_EXPOSURE |
+                    FEATURE_WEATHER;
     float sunSoftnessDeg_ = 1.5f;   // angular radius used for soft sun shadows
     float indirectStrength_ = 1.6f; // scales the indirect (sky + bounce) light
     float historyFrames_ = 32.0f;   // max frames averaged by the temporal accumulation

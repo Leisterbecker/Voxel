@@ -1,0 +1,233 @@
+// Weather on surfaces and in the air (D-W5): precipitation map, wet and snow-covered surfaces, rain and snow
+// particles. All values come from the Atmosphere block (atmosphere.glsl, filled by render/Sky from the
+// AtmosphereState and assets/atmosphere.json "precipitation"). Included by common.glsl.
+
+// Precipitation map (precip_map.comp): texels on a horizontal grid around the camera, anchored in world space
+// (toroidal addressing). x: top (m) of plant cover when a plant is the first thing below the sky, else -1e30;
+// y: underside (m) of the first solid occluder, -1e30 for ground (thicker than a few meters); z: the texel's cell
+// (packed, validity check), w: 1 = traced.
+layout(set = 0, binding = 21, rgba32f) uniform image2D precipMap;
+const ivec2 PRECIP_MAP_SIZE = ivec2(512, 512);
+const int PRECIP_PERIOD = 1024; // hash period of the particle cells; render/Sky.cpp wraps the field offsets with it
+
+float precipCellCode(ivec2 cell) { return float((cell.x & 0xFFF) | ((cell.y & 0xFFF) << 12)); }
+ivec2 precipMapAddr(ivec2 cell) { return (cell % PRECIP_MAP_SIZE + PRECIP_MAP_SIZE) % PRECIP_MAP_SIZE; }
+ivec2 precipMapCell(vec2 worldXZ) { return ivec2(floor(worldXZ / A.precipMap.x)); }
+
+// How much rain and snow reaches a point at altitude y in texel `cell` (0..1): nothing below the underside of a
+// solid occluder (soft over the solid tolerance), and nothing below plant cover reaching more than the plant
+// tolerance above the point (grass counts as ground cover, bushes shelter).
+float precipTexelExposure(ivec2 cell, float y) {
+    vec4 t = imageLoad(precipMap, precipMapAddr(cell));
+    if (t.w < 0.5 || t.z != precipCellCode(cell)) return 1.0; // not traced yet: open sky
+    float solid = 1.0 - smoothstep(0.0, A.precipMap.y, t.y - y);
+    float plants = 1.0 - smoothstep(0.7 * A.precipMap.z, A.precipMap.z, t.x - y);
+    return solid * plants;
+}
+// Bilinear exposure at a world point (meters). Outside the map and while it is off: open sky.
+float precipExposure(vec3 w) {
+    if (A.precipMap.w < 0.5) return 1.0;
+    vec2 p = w.xz / A.precipMap.x - 0.5;
+    ivec2 i = ivec2(floor(p));
+    vec2 f = p - vec2(i);
+    return mix(mix(precipTexelExposure(i, w.y), precipTexelExposure(i + ivec2(1, 0), w.y), f.x),
+               mix(precipTexelExposure(i + ivec2(0, 1), w.y), precipTexelExposure(i + ivec2(1, 1), w.y), f.x), f.y);
+}
+// Is a point in the air below a solid occluder (roof, overhang, cave)? Rain particles are hidden there.
+bool precipSheltered(vec3 w) {
+    if (A.precipMap.w < 0.5) return false;
+    ivec2 cell = precipMapCell(w.xz);
+    vec4 t = imageLoad(precipMap, precipMapAddr(cell));
+    return t.w > 0.5 && t.z == precipCellCode(cell) && t.y > w.y;
+}
+
+// ---------------------------------------------------------------------------------------
+// Surfaces
+// ---------------------------------------------------------------------------------------
+
+// Snow cover 0..1 of an upward face at world xz: patchy while the cover is thin, closed when it is complete.
+float snowPattern(vec2 xz, float cover) {
+    float k = A.snowSurface.w;
+    float n = valueNoise2(xz * k) * 0.65 + valueNoise2(xz * k * 4.3 + 31.7) * 0.35;
+    return smoothstep(-0.08, 0.08, cover * 1.2 - 1.0 + n);
+}
+
+struct SurfaceWeather {
+    float wet;    // 0..1
+    float snow;   // 0..1
+    float puddle; // 0..1 (upward faces of solid ground)
+};
+
+// Wetness, snow and puddles of a surface point. `worldM`: hit position (m), `n`: face normal, `voxelM`: voxel size
+// of the hit level (m). Snow lies on upward faces and as a thin rim on the side faces just below a snowy top.
+SurfaceWeather surfaceWeather(vec3 worldM, vec3 n, uint flags, float voxelM) {
+    SurfaceWeather s = SurfaceWeather(0.0, 0.0, 0.0);
+    float wetness = A.weather.z, cover = A.weather.w;
+    if ((U.flags.x & FEATURE_WEATHER) == 0u || wetness + cover < 1e-3) return s;
+    if ((flags & (MAT_LIQUID | MAT_EMISSIVE)) != 0u || n.y < -0.5) return s;
+    bool up = n.y > 0.5;
+    // Side faces sample the map just in front of the face (the column above them is their own voxel).
+    vec3 probe = up ? worldM : worldM + n * (0.75 * A.precipMap.x);
+    float e = precipExposure(probe + vec3(0.0, 0.02, 0.0));
+    if (cover > 1e-3) {
+        if (up) {
+            s.snow = snowPattern(worldM.xz, cover) * e;
+        } else {
+            // Rim: the top part of the voxel's side, if the voxel's own top carries snow.
+            float rim = min(0.03, 0.3 * voxelM);
+            float top = (floor(worldM.y / voxelM + 1e-3) + 1.0) * voxelM;
+            vec3 inside = worldM - n * (0.25 * voxelM);
+            if (top - worldM.y < rim) s.snow = snowPattern(inside.xz, cover) * precipExposure(vec3(inside.x, top + 0.02, inside.z));
+        }
+    }
+    s.wet = wetness * e * (up ? 1.0 : 0.75) * (1.0 - s.snow);
+    if (up && (flags & MAT_PLANT) == 0u && A.surfaceWet.y > 0.0) {
+        float k = A.surfaceWet.w;
+        float n1 = valueNoise2(worldM.xz * k + 7.3) * 0.7 + valueNoise2(worldM.xz * k * 3.1 + 2.9) * 0.3;
+        s.puddle = smoothstep(0.62, 0.72, n1 + 0.25 * (wetness - 1.0)) * A.surfaceWet.y * s.wet;
+    }
+    return s;
+}
+
+// Wet surfaces are darker (water fills the pores), snow replaces the albedo.
+vec3 weatherAlbedo(vec3 albedo, SurfaceWeather s, uint flags) {
+    float dark = A.surfaceWet.x * ((flags & MAT_PLANT) != 0u ? 0.5 : 1.0);
+    albedo *= 1.0 - dark * s.wet - 0.25 * s.puddle;
+    return mix(albedo, A.snowSurface.rgb, s.snow);
+}
+
+// Specular reflection of wet surfaces and puddles (not accumulated, like the water surface): the sky in the
+// mirrored direction with Fresnel, plus the main light's glint where it is not shadowed (`lightVis`).
+vec3 weatherReflection(SurfaceWeather s, vec3 n, vec3 rd, float lightVis) {
+    float gloss = max(s.wet, s.puddle);
+    if (gloss <= 1e-3 || A.surfaceWet.z <= 0.0) return vec3(0.0);
+    vec3 r = reflect(rd, n);
+    float cosTheta = clamp(dot(-rd, n), 0.0, 1.0);
+    // Schlick with roughness: a wet rough surface never reaches mirror reflectance at grazing angles, a puddle does.
+    float smoothness = mix(0.1, 1.0, s.puddle / gloss);
+    float fresnel = 0.02 + (smoothness - 0.02) * pow(1.0 - cosTheta, 5.0);
+    vec3 col = skyColor(r, 0.0) * fresnel;
+    // Rough wet surface: broad, weak highlight; puddle: sharp glint.
+    float rough = pow(max(dot(r, U.sunDir.xyz), 0.0), 40.0) * 0.4;
+    float sharp = pow(max(dot(r, U.sunDir.xyz), 0.0), 600.0) * 6.0;
+    col += U.sunColor.rgb * U.sunDir.w * lightVis * fresnel * mix(rough, sharp, s.puddle / max(gloss, 1e-3));
+    return col * mix(0.5, 1.0, s.puddle / gloss) * gloss * A.surfaceWet.z;
+}
+
+// ---------------------------------------------------------------------------------------
+// Particles
+// ---------------------------------------------------------------------------------------
+
+// Camera ray through the pixel center without the TAA jitter (the particles are composited after TAA).
+vec3 cameraRayUnjittered(vec2 px, ivec2 size) {
+    vec2 uv = (px + 0.5) / vec2(size) * 2.0 - 1.0;
+    uv.y = -uv.y;
+    float tanHalf = U.camForward.w;
+    return normalize(U.camForward.xyz + uv.x * tanHalf * U.camRight.w * U.camRight.xyz + uv.y * tanHalf * U.camUp.xyz);
+}
+
+uint precipHash(ivec3 c, uint salt) {
+    ivec3 w = ((c % PRECIP_PERIOD) + PRECIP_PERIOD) % PRECIP_PERIOD;
+    return hash3i(w + ivec3(int(salt) * 1031, 0, 0));
+}
+float hashUnit(uint h, uint k) { return float(hash32(h ^ (k * 0x9E3779B9u)) & 0xFFFFFFu) / 16777216.0; }
+
+// One particle per occupied cell of a grid that moves with the fall velocity. The ray walks the cells front to
+// back (3D DDA) up to `range` or the scene, and composites the particles it passes close to (premultiplied).
+// rain = true: streaks along the velocity; false: round flakes with a slow wobble.
+vec4 particleField(vec3 rd, float sceneT, float pixelAngle, bool rain, vec3 color) {
+    vec3 cellM = rain ? A.rainCell.xyz : A.snowCell.xyz;
+    float density = rain ? A.rainCell.w : A.snowCell.w;
+    float range = min(rain ? A.rainOffset.w : A.snowOffset.w, sceneT);
+    vec3 camW = cameraWorldMeters();
+    // Camera in the moving field's cell coordinates (wrapped to the hash period for float precision).
+    vec3 oc = mod(camW / cellM, float(PRECIP_PERIOD)) - (rain ? A.rainOffset.xyz : A.snowOffset.xyz);
+    vec3 rdc = rd / cellM;
+    vec3 safe = vec3(abs(rdc.x) < 1e-6 ? 1e-6 : rdc.x, abs(rdc.y) < 1e-6 ? 1e-6 : rdc.y, abs(rdc.z) < 1e-6 ? 1e-6 : rdc.z);
+    ivec3 c = ivec3(floor(oc));
+    ivec3 stepI = ivec3(sign(safe));
+    vec3 tDelta = abs(1.0 / safe);
+    vec3 tNext = (vec3(c) + max(vec3(stepI), vec3(0.0)) - oc) / safe;
+    vec3 vel = A.rainShape.xyz;
+    vec3 dir = normalize(vel + vec3(0.0, -1e-4, 0.0));
+    float halfLen = min(A.rainShape.w * 0.5, cellM.y * 0.3);
+    float radius = rain ? A.precipLook.z : A.precipLook.x;
+    float opacity = rain ? A.precipLook.w : 0.9;
+    float time = A.volume.w;
+    vec4 acc = vec4(0.0);
+    float tCell = 0.0;
+    for (int i = 0; i < 96; ++i) {
+        if (tCell > range || acc.a > 0.97) break;
+        uint h = precipHash(c, rain ? 1u : 2u);
+        if (hashUnit(h, 0u) < density) {
+            // Particle position inside its cell (kept away from the faces so streaks stay inside).
+            vec3 j = vec3(hashUnit(h, 1u), hashUnit(h, 2u), hashUnit(h, 3u));
+            vec3 pc = vec3(c) + 0.15 + 0.7 * j;
+            vec3 P = (pc - oc) * cellM; // relative to the camera (m)
+            float tc = 0.0, sc, dist;
+            if (rain) {
+                // Closest approach between the view ray and the streak segment P + dir * [-halfLen, halfLen].
+                float b = dot(rd, dir), d = dot(rd, -P), e = dot(dir, -P);
+                float denom = max(1.0 - b * b, 1e-5);
+                tc = clamp((e - b * d) / denom, -halfLen, halfLen);
+                vec3 q = P + dir * tc;
+                sc = dot(q, rd);
+                dist = length(q - rd * sc);
+            } else {
+                float ph = hashUnit(h, 4u) * 6.2831853;
+                P += A.precipLook.y * vec3(sin(time * 1.3 + ph), 0.0, cos(time * 1.1 + ph * 1.7));
+                sc = dot(P, rd);
+                dist = length(P - rd * sc);
+            }
+            if (sc > 0.05 && sc < range) {
+                float w = sc * pixelAngle;            // pixel footprint at that distance (m)
+                float rr = max(radius, 0.6 * w);
+                float cov = 1.0 - smoothstep(0.5 * rr, rr, dist);
+                if (cov > 0.0) {
+                    cov *= rain ? radius / rr : (radius / rr) * (radius / rr);
+                    if (rain) cov *= 1.0 - smoothstep(0.55, 1.0, abs(tc) / max(halfLen, 1e-4)); // soft streak ends
+                    cov *= smoothstep(0.1, 0.5, sc) * (1.0 - smoothstep(0.6 * range, range, sc));
+                    cov *= opacity * (0.6 + 0.4 * hashUnit(h, 5u));
+                    if (cov > 1e-3 && !precipSheltered(camW + rd * sc)) {
+                        acc.rgb += (1.0 - acc.a) * cov * color;
+                        acc.a += (1.0 - acc.a) * cov;
+                    }
+                }
+            }
+        }
+        // Next cell.
+        if (tNext.x < tNext.y && tNext.x < tNext.z) { tCell = tNext.x; tNext.x += tDelta.x; c.x += stepI.x; }
+        else if (tNext.y < tNext.z) { tCell = tNext.y; tNext.y += tDelta.y; c.y += stepI.y; }
+        else { tCell = tNext.z; tNext.z += tDelta.z; c.z += stepI.z; }
+    }
+    return acc;
+}
+
+// Rain and snow in front of the scene, composited into the tone-mapped image `ldr` (called after TAA: the
+// particles move too fast for its reprojection and should stay crisp). Lit by the sky and the main light.
+vec3 applyPrecipitation(vec3 ldr, ivec2 px, ivec2 size) {
+    if ((U.flags.x & FEATURE_WEATHER) == 0u || U.flags.y != 0u) return ldr;
+    bool rain = A.rainCell.w > 1e-3, snow = A.snowCell.w > 1e-3;
+    if (!rain && !snow) return ldr;
+    float fd = imageLoad(gAlbedo, px).w; // fog distance (level-0 voxels), -2 sky
+    float sceneT = fd >= 0.0 ? fd * U.camPos.w : 1e9;
+    vec3 rd = cameraRayUnjittered(vec2(px), size);
+    float pixelAngle = 2.0 * U.camForward.w / float(size.y);
+    vec3 camW = cameraWorldMeters();
+    vec3 sky = skyAmbient();
+    vec3 sun = U.sunColor.rgb * U.sunDir.w * cloudShadow(camW);
+    vec4 acc = vec4(0.0);
+    if (snow) {
+        acc = particleField(rd, sceneT, pixelAngle, false, A.snowSurface.rgb * (sky + 0.5 * sun));
+    }
+    if (rain) {
+        // Drops refract and reflect their surroundings: mostly sky light, a glint towards the light.
+        float glint = 0.15 + 0.6 * pow(max(dot(rd, U.sunDir.xyz), 0.0), 8.0);
+        vec4 r = particleField(rd, sceneT, pixelAngle, true, sky * 0.9 + sun * glint);
+        acc.rgb = r.rgb + (1.0 - r.a) * acc.rgb;
+        acc.a = r.a + (1.0 - r.a) * acc.a;
+    }
+    if (acc.a <= 1e-4) return ldr;
+    vec3 particle = aces(acc.rgb / acc.a * U.skyHorizon.w * E.exposure);
+    return mix(ldr, particle, acc.a);
+}

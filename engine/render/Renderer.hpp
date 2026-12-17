@@ -68,6 +68,7 @@ enum RenderFeatures : u32 {
     FEATURE_WATER = 1u << 4,
     FEATURE_TEMPORAL = 1u << 5,
     FEATURE_AUTO_EXPOSURE = 1u << 6,
+    FEATURE_WEATHER = 1u << 7, // wet / snowy surfaces, rain and snow particles (shaders/weather.glsl)
 };
 
 struct RenderSettings {
@@ -180,6 +181,7 @@ private:
     std::array<Image, 2> volume_{};       // volumetric light, half resolution (ping-pong)
     Image transmittanceLut_, skyViewLut_; // atmosphere LUTs (fixed size)
     Image sunShadowMap_;                  // ray-traced shadow map for the volumetric light (persistent)
+    Image precipMap_;                     // occluders seen from above: dry / snow-free spots, sheltered rain (D-W5)
     AtmosphereUniforms atmosphere_{};
     bool historyValid_ = false;
     u32 historyIndex_ = 0;
@@ -206,6 +208,7 @@ private:
     VkPipeline skyViewPipeline_ = VK_NULL_HANDLE;
     VkPipeline volumetricPipeline_ = VK_NULL_HANDLE;
     VkPipeline sunShadowPipeline_ = VK_NULL_HANDLE;
+    VkPipeline precipMapPipeline_ = VK_NULL_HANDLE;
     Buffer exposureBuffer_; // persistent eye adaptation state (host visible for the debug UI)
 
     std::array<Frame, FRAMES> frames_;

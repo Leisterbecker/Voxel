@@ -115,6 +115,7 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
                 else if (f == "temporal") o.featuresOff |= FEATURE_TEMPORAL;
                 else if (f == "exposure") o.featuresOff |= FEATURE_AUTO_EXPOSURE;
                 else if (f == "volumetric") o.volumetricQuality = 0;
+                else if (f == "weather") o.featuresOff |= FEATURE_WEATHER;
                 else throw std::runtime_error("Unknown feature: " + f);
             }
         }
@@ -554,6 +555,8 @@ void Game::drawUi(double fps, const dvec3& eye) {
         flag("Wasser", FEATURE_WATER);
         ImGui::SameLine();
         flag("Laterne", FEATURE_LANTERN);
+        ImGui::SameLine();
+        flag("Niederschlag", FEATURE_WEATHER);
         ImGui::SameLine();
         ImGui::Checkbox("Laterne auto", &lanternAuto_);
         ImGui::SameLine();

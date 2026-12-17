@@ -44,8 +44,8 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  GameTools + DevData (Bookmarks, Kamerapfade, Benchmarks, Szenen), CompareTool (--compare),
                  ProfilerView (F5)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
-shaders/         sky_transmittance, sky_view, raymarch, indirect, temporal, sun_shadow, volumetric, exposure,
-                 composite, taa (.comp) + common.glsl, trace.glsl, atmosphere.glsl
+shaders/         sky_transmittance, sky_view, precip_map, raymarch, indirect, temporal, sun_shadow, volumetric,
+                 exposure, composite, taa (.comp) + common.glsl, trace.glsl, atmosphere.glsl, weather.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -112,6 +112,10 @@ assets/          JSON-Daten (siehe README)
 * `U.sunDir`/`U.sunColor` = Hauptlicht (Sonne, nachts der Mond), inklusive Transmission, ohne Wolken. Wolkenschatten
   multipliziert `sunShadow()` (trace.glsl) pro Punkt.
 * `gAlbedo.w`: Abstand in Ebene-0-Voxeln, −2 = Himmel (wird bis `A.hazeTint.w` Meter vernebelt), −1 = kein Nebel.
+* Niederschlag (D-W5, `shaders/weather.glsl`): Niederschlagskarte von oben (Binding 21, Unterseite des ersten festen
+  Hindernisses + Pflanzendecke) → nasse/verschneite Oberflächen in `shadeHit` und im Abprall, Regen-/Schneepartikel
+  am Ende von `taa.comp` (nicht in der History). Parameter `assets/atmosphere.json` → `precipitation`;
+  `--features-off weather` schaltet alles ab.
 
 ### ECS
 
@@ -153,7 +157,7 @@ Ohne GPU: `--stream-test 20 --pos x,0,z --move 4.3,0,0` geht in Echtzeit über d
 Umschaltungen, Lücken im Sichtbereich und GPU-Speicher (Budget nur verbucht).
 Screenshots warten auf die Lichtakkumulation (`renderer.screenshotAccumulateFrames`, für schnelle Tests klein setzen).
 Profiling: GPU-ms je Pass im F1-Fenster und in den Log-Zeilen von `--screenshot`/`--capture-every`;
-`--features-off shadows,ao,indirect,water,temporal,exposure,volumetric` schaltet Teile ab, um Kosten aufzuschlüsseln.
+`--features-off shadows,ao,indirect,water,temporal,exposure,volumetric,weather` schaltet Teile ab, um Kosten aufzuschlüsseln.
 Wetter und Tageszeit für Testbilder: `--weather clear|hazy|morningMist|fog|overcast|rain|storm|snow`, `--hour h`;
 volumetrisches Licht `--volumetric 0-3` (aus / 4 / 8 / 16 Proben).
 Mit `--validation` `renderer.stagingMB` klein setzen (z. B. 2): Die Validierung prüft Kopierregionen quadratisch

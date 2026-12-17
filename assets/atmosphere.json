@@ -26,5 +26,21 @@
   "moonAngularRadiusDeg": 1.6,
   "starBrightness": 1.0,
   "airglow": [0.0016, 0.0022, 0.0045],
-  "starPoleElevationDeg": 50
+  "starPoleElevationDeg": 50,
+  "//precipitation": "Niederschlag und Oberflaechen (D-W5, shaders/weather.glsl). Partikel: je Zelle hoechstens ein Tropfen/eine Flocke mit Wahrscheinlichkeit density (mal Wurzel der Intensitaet aus weather.json), Zellen in Metern; windFactor = Anteil der Windgeschwindigkeit, mit dem die Teilchen treiben. mapTexel: Rastergroesse der Niederschlagskarte (512 x 512 Texel um die Kamera). solidTolerance/plantTolerance: so weit (m) darf ein festes Hindernis bzw. eine Pflanze ueber einer Flaeche liegen, ohne sie zu ueberdachen (Gras bleibt Bodenbewuchs). wetDarkening: Abdunklung nasser Flaechen, puddles: Anteil Pfuetzen, wetReflection: Staerke der Spiegelung, Rauschskalen in 1/m.",
+  "precipitation": {
+    "rain": { "cell": [0.45, 1.4, 0.45], "density": 0.85, "fallSpeed": 7.5, "windFactor": 0.7, "streakLength": 0.3,
+              "dropRadius": 0.0025, "range": 16, "opacity": 0.45 },
+    "snow": { "cell": [0.5, 0.5, 0.5], "density": 0.85, "fallSpeed": 1.1, "windFactor": 0.9, "flakeRadius": 0.012,
+              "wobble": 0.12, "range": 14 },
+    "mapTexel": 0.3,
+    "solidTolerance": 0.15,
+    "plantTolerance": 1.4,
+    "wetDarkening": 0.45,
+    "puddles": 0.7,
+    "wetReflection": 1.0,
+    "puddleScale": 0.35,
+    "snowAlbedo": [0.86, 0.89, 0.93],
+    "snowPatchScale": 0.6
+  }
 }

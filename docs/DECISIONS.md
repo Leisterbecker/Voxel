@@ -422,3 +422,31 @@ Donner je Blitz um die Schalllaufzeit verzögert. Dächer, Höhlen und Wald wirk
 Raumsonde). Die Klänge sind lange, rauschartige Loops; als WAV wären es mehrere MB im Repo. Sie werden deshalb beim
 Laden prozedural in der Ausgaberate erzeugt (`synth:`-Clips, parallel, ~0,3 s) und bleiben über `sounds.json`
 durch Aufnahmen ersetzbar. Blitze haben noch keinen Ort; die Entfernung ist bis dahin ein Zufallswert.
+
+## D-W5 – Niederschlag: Niederschlagskarte, Oberflächen im Raymarch, Partikel nach dem TAA
+Regen, Schnee, `wetness` und `snowCover` (D-W1) werden sichtbar, ohne Geometrie zu ändern:
+* **Niederschlagskarte** (`precip_map.comp`, Binding 21): 512 × 512 Texel à 0,3 m um die Kamera, in Weltkoordinaten
+  verankert und toroidal adressiert wie die Sonnen-Schattenkarte, ein Viertel der Zeilen pro Frame (Zeitslot „sky“).
+  Je Texel ein Strahl senkrecht nach unten (Ebene 1 bis zur Box von Ebene 0, dann Ebene 0). Gespeichert wird die
+  **Unterseite** des ersten festen Hindernisses (erste Luft darunter, Suche in wachsenden Schritten bis 128 Voxel und
+  Halbierung; dicker = Gelände) und die Oberkante von Pflanzenbewuchs (`plant`). Die Unterseite statt der Oberkante,
+  weil sonst Stufen eines Dachs oder Hangs im selben Texel einander überdachen. Pflanzen bis `plantTolerance` (1,4 m)
+  über einer Fläche gelten als Bodenbewuchs (Gras), höhere als Dach; Laub ist ein festes Material und überdacht.
+  Außerhalb der Karte und vor dem ersten Durchlauf gilt freier Himmel.
+* **Oberflächen** (`surfaceWeather`/`weatherAlbedo`/`weatherReflection` in `weather.glsl`, aufgerufen in `shadeHit`
+  und im indirekten Abprall): nasse Flächen dunkler, Pfützen auf ebenen Oberseiten (Rauschmaske, nur fester Boden),
+  Spiegelung des Himmels mit Fresnel nach Rauheit plus Glanzpunkt der Sonne als Direktanteil (nicht akkumuliert, wie
+  Wasser). Schnee ersetzt die Albedo auf Oberseiten, bei dünner Decke fleckig, und als schmale Kante oben an den
+  Seitenflächen eines verschneiten Voxels. Kein Wetter auf Wasser, Leuchtmaterial und Unterseiten.
+* **Partikel** (`applyPrecipitation`, am Ende von `taa.comp`, nicht in der History): Je Zelle eines Gitters, das sich
+  mit der Fallgeschwindigkeit bewegt, höchstens ein Tropfen bzw. eine Flocke; der Sichtstrahl läuft die Zellen per
+  3D-DDA bis zur Reichweite oder zur Szene ab (Abstand aus `gAlbedo.w`). Regen als Schlieren entlang der Geschwindigkeit
+  (Bewegungsunschärfe), Schnee als runde Flocken mit leichtem Taumeln. Unter Pixelgröße wird die Deckung nach
+  Fläche verringert statt zu flimmern. Partikel unter einer Unterseite der Karte entfallen (Dach, Krone, Höhle). Die
+  Verschiebung des Teilchenfelds integriert `Sky::update` auf der CPU (in Zellen, Periode 1024), damit Wind- und
+  Wetterwechsel das Feld nicht springen lassen. Nach dem TAA, weil die Reprojektion schnelle Teilchen verschmiert.
+* Parameter in `assets/atmosphere.json` → `precipitation`, Intensität aus `weather.json`. Abschaltbar mit
+  `--features-off weather` bzw. „Niederschlag“ im F1-Fenster (`FEATURE_WEATHER`). Neue Uniforms nur im
+  Atmosphären-Block (`AtmosphereUniforms`), `FrameUniforms` unverändert.
+Grenzen: Wände werden nur auf der Seite nass, vor der die Karte frei ist (keine Schlagregenrichtung); keine Regenringe
+auf Wasser, keine Spritzer; Schnee liegt sofort in voller Höhe der Decke (kein Aufbau über die Zeit).
