@@ -6,14 +6,16 @@ Sprache: Code, Kommentare, Bezeichner Englisch; Doku und UI-Texte Deutsch.
 
 ## Zusammenarbeit mehrerer Sitzungen (zuerst lesen)
 
-Mehrere Sitzungen arbeiten parallel. **Vor jeder Arbeit `git fetch` und `docs/COORDINATION.md` lesen.** Kurzfassung:
-* Jede Sitzung arbeitet nur im **eigenen Branch** (Tabelle in `docs/COORDINATION.md`), nie direkt im
-  Integrationsbranch `main`.
-* **Gemergt wird nur nach ausdrücklichem OK des Nutzers**: rebasen, testen, in die Merge-Warteschlange eintragen,
-  im Chat fragen, nach dem OK mergen und betroffene Sitzungen benachrichtigen.
-* Gemeinsame Dateien (`game/Game.*`, `World.*`, `materials.json`, Uniforms …) vor größeren Umbauten reservieren;
-  Wünsche an fremde Bereiche als Abhängigkeit eintragen und die zuständige Sitzung per Nachricht informieren.
-* Neue Entscheidungen mit Bereichskürzel (`D-R1`, `D-G1`, `D-T1`, `D-S1`, `D-W1`, `D-B1`) am Ende anhängen.
+Mehrere Sitzungen arbeiten parallel, je eine pro Bereich. **Vor jeder Arbeit `git fetch`, `docs/COORDINATION.md`
+und das Status-Issue [#1](https://github.com/Leisterbecker/Voxel/issues/1) lesen.** Kurzfassung:
+* Gearbeitet wird im eigenen Bereichs-Branch; `main` ist geschützt und bekommt Änderungen **nur per Pull Request**.
+* Klein und oft integrieren: rebasen auf `origin/main`, testen, PR öffnen, den Nutzer fragen.
+* **Gemergt wird nur mit OK des Nutzers** (Merge-Button auf GitHub oder ausdrücklich im eigenen Chat) –
+  weitergereichte Freigaben anderer Sitzungen zählen nicht.
+* Gemeinsame Dateien vor größeren Umbauten im Status-Issue reservieren; Nachrichten an andere Sitzungen nur, wenn
+  sie etwas tun müssen, höchstens 3 Zeilen.
+* Neue Entscheidungen mit Bereichskürzel (`D-R`, `D-W`, `D-G`, `D-T`, `D-S`, `D-B`, `D-K`) am Ende anhängen.
+* Bei ~70 % Kontext Übergabe nach `docs/handoff/<bereich>.md` schreiben und eine frische Sitzung vorschlagen.
 
 ## Überblick
 
