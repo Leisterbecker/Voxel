@@ -58,11 +58,11 @@ Bereichscode. Der Nutzer kann ihn fragen: „Was ist offen, in welcher Reihenfol
 |---|---|---|---|
 | Rendering | Voxel: rendering / `session_013DcUwNygpxmHaugo6nqNCm` | `rendering` | `shaders/`, `engine/render/` |
 | Wetter & Atmosphäre | Voxel: weather / `session_013DcUwNxKUM2zx2mSEmgS1y` | `weather` | Wetterzustand, Himmel, Wolken, Nebel (Shader-Teile in Absprache mit Rendering) |
-| Welt, Biome, Strukturen | Voxel: worldgen / `session_013DcUwLNN1ChgZPUzPUP9xK` | `worldgen` | `engine/world/` (außer `World.*`), `assets/biomes.json`, `assets/worldgen.json`, `assets/structures.json`, `assets/models/` |
+| Welt, Biome, Strukturen | Voxel: worldgen / `session_013DcUwNyK1gv35EY6eQdqB5` | `worldgen` | `engine/world/` (außer `World.*`), `assets/biomes.json`, `assets/worldgen.json`, `assets/structures.json`, `assets/models/` |
 | Tools & Debugging | Voxel: tools / `session_013DcUwJhok4hemep85e54vY` | `tools` | `game/MapTool.*`, Konsole, Profiler, `scenes/`, Debug-UI |
 | Sound | Voxel: sound / `session_013DcUwKSNpsf2qnxJA1UxPx` | `sound` | `engine/audio/`, `assets/sounds/`, `assets/audio*.json`, `docs/SOUND.md` |
 | Build | Build-Anleitung und Build-Hilfe (Windows) / `session_013DcUwKuC82Av1Kv1TkuqdZ` | `build` (bei Bedarf anlegen) | `CMakeLists.txt`, `CMakePresets.json`, `cmake/`, `.github/`, Start-Skripte |
-| Merge-Koordination | Voxel: merge (Session-ID im Status-Issue) | – | Status-Issue, Reihenfolge der PRs; `docs/COORDINATION.md` per PR |
+| Merge-Koordination | Voxel: merge / `session_013DcUwLJsQek753yX3Zqjqs` | – | Status-Issue, Reihenfolge der PRs; `docs/COORDINATION.md` per PR |
 | Architektur / Grundgerüst | Voxel: main / `session_013DcUwJQWvtdAHRV3zZ3aVX` | `architecture` (Doku-PRs) | ruht; Ansprechpartner für übergreifende Architekturfragen |
 | Testberichte vom PC | voxel-engine tester (lokal) | `test-results/pc` | `test-results/` – wird nicht in `main` gemergt |
 
@@ -71,17 +71,6 @@ Gesicherte Übergaben und Chatverläufe je Bereich: `docs/history/<bereich>/` (s
 Neue Sitzungen: Bereich, Branch `<bereich>` und Titel „Voxel: <branch>“ per Kommentar im Status-Issue melden; der
 Koordinator nimmt sie mit dem nächsten Doku-PR in diese Tabelle auf.
 Neue Branches zweigen von `origin/main` ab.
-
-## Gemeinsame Stellen (Konfliktgefahr)
-
-- `game/Game.cpp`, `game/Game.hpp` – Hauptschleife, UI, Uniforms (Rendering, Tools, Sound, Wetter)
-- `engine/world/World.*`, `engine/world/Materials.*` – Welt-API, Materialeigenschaften (Welt, Rendering, Sound)
-- `assets/materials.json` – Farben (Rendering/Welt), Akustik (Sound); neue Materialien am Ende anhängen
-- `assets/settings.json` – jeder Bereich nur seinen eigenen Unterschlüssel (`renderer`, `audio`, `weather`, …)
-- `shaders/common.glsl`, `FrameUniforms` in `engine/render/Renderer.hpp` – Layout muss in beiden gleich sein
-  (Rendering, Wetter)
-- `CMakeLists.txt`, `cmake/Dependencies.cmake` – neue Abhängigkeiten (Build-Bereich informieren)
-- `CLAUDE.md`, `README.md`, `docs/DECISIONS.md`, `docs/ROADMAP.md` – nur anhängen bzw. eigenen Abschnitt pflegen
 
 ## Gemeinsame Stellen (Konfliktgefahr)
 
