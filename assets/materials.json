@@ -149,6 +149,10 @@
     { "name": "anthill_light", "color": "#8a6a42", "variation": 0.16, "acoustic": "dirt" },
     { "name": "dirt_loose", "color": "#5a3f29", "variation": 0.14, "acoustic": "dirt" },
     { "name": "glowshroom_cap", "color": "#3fd0c8", "variation": 0.10, "emissive": 1.5, "acoustic": "fungus" },
-    { "name": "vox_default", "color": "#ffffff", "variation": 0.04, "acoustic": "stone" }
+    { "name": "vox_default", "color": "#ffffff", "variation": 0.04, "acoustic": "stone" },
+    { "name": "berry_blue", "color": "#2e3a7a", "variation": 0.12, "acoustic": "foliage" },
+    { "name": "heather", "color": "#8c5293", "variation": 0.14, "acoustic": "foliage" },
+    { "name": "heather_dark", "color": "#5e3a66", "variation": 0.12, "acoustic": "foliage" },
+    { "name": "blueberry_leaves", "color": "#3f6b2e", "variation": 0.12, "acoustic": "foliage" }
   ]
 }

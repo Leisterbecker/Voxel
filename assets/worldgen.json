@@ -33,7 +33,13 @@
     "//": "Ground features (D26). trailWidth/oldPathWidth: half-width in m (biomes scale it), mudDepth: wallow depth in m.",
     "trailWidth": 0.45,
     "oldPathWidth": 1.0,
-    "mudDepth": 0.3
+    "mudDepth": 0.3,
+    "//2": "D-G4: worn trails and cart ruts (depth in m), puddles in flat worn spots, overgrown verges, loose stones.",
+    "trailDepth": 0.1, "rutDepth": 0.14, "puddleDepth": 0.08, "puddleShare": 0.14, "vergeWidth": 0.7, "stoneChance": 0.025
+  },
+  "relief": {
+    "//": "Micro relief (D-G4): hollows and knolls below the hydrology grid. scale = feature size in m, share = area shaped.",
+    "scale": 26.0, "hollowDepth": 0.7, "knollHeight": 0.55, "share": 0.4
   },
   "caves": {
     "entrances": {
@@ -67,14 +73,16 @@
     "groundMask": { "type": "fbm", "frequency": 0.0025, "octaves": 2, "seed": 23 }
   },
   "vegetationLayers": [
-    { "name": "large", "cellSize": 7.0, "maxRadius": 9.0, "maxLevel": 5 },
-    { "name": "small", "cellSize": 2.2, "maxRadius": 2.5, "maxLevel": 2 },
-    { "name": "floor", "cellSize": 1.1, "maxRadius": 1.0, "maxLevel": 1 }
+    { "name": "large", "cellSize": 7.0, "maxRadius": 9.0, "maxLevel": 5, "clusterScale": 45, "clump": 0.7, "role": "canopy" },
+    { "name": "small", "cellSize": 2.2, "maxRadius": 2.5, "maxLevel": 2, "clusterScale": 14, "clump": 0.65, "role": "understory" },
+    { "name": "floor", "cellSize": 1.1, "maxRadius": 1.0, "maxLevel": 1, "clusterScale": 6, "clump": 0.8 }
   ],
   "pointsOfInterest": [
     { "structure": "tower", "cellSize": 480, "chance": 0.5, "biomes": ["meadow", "forest", "birch_forest", "mountains", "taiga"], "minHeight": 1.5, "maxHeight": 90, "reserve": 10 },
     { "structure": "stone_circle", "cellSize": 520, "chance": 0.45, "biomes": ["meadow", "birch_forest", "taiga"], "minHeight": 1.5, "maxHeight": 60, "reserve": 4 },
-    { "structure": "ruins", "cellSize": 400, "chance": 0.5, "biomes": ["badlands", "meadow"], "minHeight": 1.0, "maxHeight": 80, "reserve": 6 }
+    { "structure": "ruins", "cellSize": 400, "chance": 0.5, "biomes": ["badlands", "meadow"], "minHeight": 1.0, "maxHeight": 80, "reserve": 6 },
+    { "structure": "oak_ancient", "cellSize": 300, "chance": 0.35, "biomes": ["meadow", "wood_pasture"], "minHeight": 2.0, "maxHeight": 70, "reserve": 8 },
+    { "structure": "fairy_ring", "cellSize": 220, "chance": 0.3, "biomes": ["forest", "birch_forest", "beech_hall"], "minHeight": 1.5, "maxHeight": 70, "reserve": 3, "maxLevel": 2 }
   ],
   "villages": {
     "cellSize": 420,
