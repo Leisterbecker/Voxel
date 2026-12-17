@@ -89,6 +89,7 @@ const uint FEATURE_LANTERN = 8u;
 const uint FEATURE_WATER = 16u;
 const uint FEATURE_TEMPORAL = 32u;
 const uint FEATURE_AUTO_EXPOSURE = 64u;
+const uint FEATURE_WEATHER = 128u; // wet / snowy surfaces and precipitation particles (weather.glsl)
 
 // Lighting G-buffer shared by raymarch.comp (writes), temporal.comp and composite.comp.
 // gPos: xyz hit position relative to the render origin (level-0 voxels), w: surface code (normal index + 6 * level)
@@ -238,4 +239,6 @@ vec3 aces(vec3 x) {
     const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
     return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
 }
+
+#include "weather.glsl"
 

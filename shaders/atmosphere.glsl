@@ -27,6 +27,16 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 starAxis;        // xyz: celestial pole, w: rotation (rad)
     vec4 volume;          // x: steps (0 = off), y: range (m), z: unused, w: time (s)
     vec4 fogBase;         // xy: fog noise drift (m), z: sun shadow map texel size (m)
+    // Precipitation and weathered surfaces (weather.glsl, render/Sky.hpp)
+    vec4 rainCell;        // xyz: cell size (m), w: drop probability per cell
+    vec4 rainOffset;      // xyz: particle field offset (cells), w: range (m)
+    vec4 rainShape;       // xyz: fall velocity (m/s), w: streak length (m)
+    vec4 snowCell;        // xyz: cell size (m), w: flake probability per cell
+    vec4 snowOffset;      // xyz: particle field offset (cells), w: range (m)
+    vec4 precipLook;      // x: flake radius (m), y: flake wobble (m), z: drop radius (m), w: rain opacity
+    vec4 precipMap;       // x: map texel (m), y: solid tolerance (m), z: plant tolerance (m), w: map on
+    vec4 surfaceWet;      // x: wet darkening, y: puddles, z: reflection, w: puddle noise scale (1/m)
+    vec4 snowSurface;     // rgb: snow albedo, w: patchiness noise scale (1/m)
 } A;
 
 layout(set = 0, binding = 16, rgba16f) uniform image2D transmittanceLut;
