@@ -295,7 +295,7 @@ void Game::updateEditing(const Input& in, const dvec3& eye, const vec3& fwd) {
                             buildMaterials_[buildIndex_]);
 }
 
-FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time) {
+FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time, float skyTime) {
     const WorldSettings& ws = world_->settings();
     FrameUniforms u{};
     // Render origin aligned to the coarsest chunk size so every level's chunk grid is integral.
@@ -321,7 +321,7 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time)
     u.sunColor = vec4(light.lightColor / intensity, 0.55f + 0.25f * (1.0f - day));
     u.skyZenith = vec4(0.0f);
     u.skyHorizon = vec4(0.0f, 0.0f, 0.0f, 1.0f); // w: exposure
-    renderer_.setAtmosphere(sky_.uniforms(hour_, altitude, fogBase_, time, weather, volumetricSettings()));
+    renderer_.setAtmosphere(sky_.uniforms(hour_, altitude, fogBase_, skyTime, weather, volumetricSettings()));
 
     u.grid = ivec4(ws.grid, ws.levels);
     u.origin = ivec4(static_cast<int>(origin.x), static_cast<int>(origin.y), static_cast<int>(origin.z), 0);
@@ -722,7 +722,9 @@ int Game::run() {
         }
         ImGui::Render();
         phase.emplace(PH_RENDER);
-        renderer_.render([&] { return buildUniforms(eye, fwd, animTime_ >= 0.0f ? animTime_ : static_cast<float>(time)); });
+        renderer_.render([&] {
+            return buildUniforms(eye, fwd, static_cast<float>(time), animTime_ >= 0.0f ? animTime_ : static_cast<float>(time));
+        });
 
         phase.emplace(PH_POST);
         updateSettled();

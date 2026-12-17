@@ -331,7 +331,8 @@ Kontext (Gerät, Auflösung, Einstellungen, Patches) mit, damit Vergleiche nachv
 
 ## D-T4 – Reproduzierbare Bilder für Vorher-Nachher-Vergleiche
 Damit Vergleiche nur echte Änderungen zeigen, sollen zwei Läufe gleiche Bilder liefern. Die Shader-Zeit (Wolken) ist
-in Skripten, Szenen und `--screenshot` fest (`render.animTime`). `waitload` wartet wie `--screenshot`, bis die Welt
+in Skripten, Szenen und `--screenshot` fest (`render.animTime`, nur Himmel/Wolken: Der Renderer leitet aus der
+echten Zeit die Framezeit für die Augenanpassung ab – eine feste Zeit fror sonst die Belichtung ein). `waitload` wartet wie `--screenshot`, bis die Welt
 geladen ist (alle Ebenen auf dem Zielbereich, keine Jobs/Uploads, keine fehlenden Kartenkacheln, keine Chunks ohne
 GPU-Speicher außer bei vollem Budget) und danach `renderer.screenshotAccumulateFrames` Frames, damit die
 temporale Beleuchtung (D13, D18) eingeschwungen ist. Durch deren stochastische Strahlen bleiben zwischen zwei
