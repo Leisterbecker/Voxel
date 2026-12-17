@@ -925,6 +925,26 @@ void poseDeer(const CreatureModel& m, const AnimState& an, std::vector<PartPose>
         head->r = rx(0.05f) * ry(0.4f * std::sin(an.time * 0.13f));
         break;
     }
+    case PoseKind::Wallow: {
+        // Wallowing (D-C8): lying in the mud, rolling onto one flank, rubbing, back, then the other flank.
+        const float k = an.blend;
+        const float s = std::sin(an.time * 0.45f);
+        const float roll = 1.25f * std::clamp(s * 1.8f, -1.0f, 1.0f) * k;
+        const float side = std::abs(roll) / 1.25f; // 0 upright .. 1 on the flank
+        const float rub = 0.08f * std::sin(an.time * 5.0f) * side;
+        body->t.y = (-0.34f - 0.06f * side) * q * k;
+        body->r = rz(roll + rub);
+        // Folded legs while upright, stretched out sideways (kicking a little) on the flank.
+        const float fold = 1.0f - side;
+        const float kick = 0.25f * std::sin(an.time * 3.1f) * side;
+        fl->r = rx(-1.45f * k * fold + kick);
+        fr->r = rx(-1.45f * k * fold - kick);
+        hl->r = rx(1.25f * k * fold - kick);
+        hr->r = rx(1.25f * k * fold + kick);
+        hl->t = hr->t = vec3(0, 0.06f * q * k * fold, 0);
+        head->r = rx(-0.25f + 0.15f * std::sin(an.time * 1.7f)) * ry(0.2f * std::sin(an.time * 0.6f));
+        break;
+    }
     case PoseKind::Jump: {
         fl->r = fr->r = rx(1.0f);
         hl->r = hr->r = rx(-0.9f);

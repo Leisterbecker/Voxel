@@ -69,8 +69,8 @@ void Game::registerCreatureCommands() {
         return v;
     };
     c.addCommand(
-        "creature", "creature spawn <art> [anzahl] | creature clear | creature reload",
-        "Tiere setzen (5-10 m um den Spieler), alle entfernen oder creatures.json neu laden",
+        "creature", "creature spawn <art> [anzahl] | creature do <aktion> [art] [sekunden] | creature clear | creature reload",
+        "Tiere setzen (5-10 m um den Spieler), eine Aktion erzwingen (z. B. wallow), alle entfernen oder creatures.json neu laden",
         [this](const Args& a) {
             if (a.size() >= 2 && a[1] == "reload") {
                 if (creatures_) creatures_->clear(registry_);
@@ -88,11 +88,17 @@ void Game::registerCreatureCommands() {
                 log::info("{} x {} gesetzt", placed, a[2]);
                 return;
             }
-            throw std::runtime_error("creature spawn <art> [anzahl] | creature clear | creature reload");
+            if (a.size() >= 3 && a[1] == "do") {
+                const float seconds = a.size() >= 5 ? std::stof(a[4]) : 60.0f;
+                const int n = creatures_->forceAction(registry_, creatureContext(0.0f, 0.0), a[2], a.size() >= 4 ? a[3] : "", seconds);
+                log::info("{} Tiere: {} fuer {:.0f} s", n, a[2], seconds);
+                return;
+            }
+            throw std::runtime_error("creature spawn <art> [anzahl] | creature do <aktion> [art] [sekunden] | creature clear | creature reload");
         },
         [speciesIds] {
             auto v = speciesIds();
-            v.insert(v.begin(), {"spawn", "clear", "reload"});
+            v.insert(v.begin(), {"spawn", "do", "clear", "reload"});
             return v;
         });
     c.addCommand("nav", "nav <x> <z> [art]", "Pfad vom Spieler zu x z (Meter) fuer eine Tierart (Standard: Reh); Laenge, Punkte, Zeit",
@@ -147,6 +153,13 @@ void Game::registerCreatureCommands() {
         [this] { return std::format("{:g}", creatures_ ? creatures_->densityScale : 0.0f); },
         [this](const std::string& s) {
             if (creatures_) creatures_->densityScale = std::clamp(std::stof(s), 0.0f, 10.0f);
+            return creatures_ != nullptr;
+        });
+    c.addVar(
+        "creatures.ignorePlayer", "1: Tiere nehmen den Spieler nicht wahr (Bilder, Verhalten aus der Naehe ansehen)",
+        [this] { return std::string(creatures_ && creatures_->ignorePlayer ? "1" : "0"); },
+        [this](const std::string& s) {
+            if (creatures_) creatures_->ignorePlayer = s == "1" || s == "true";
             return creatures_ != nullptr;
         });
     // Start options: --creatures roe_deer:3,robin

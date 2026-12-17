@@ -201,6 +201,7 @@ int writeCreatureCatalog(const std::filesystem::path& dir, const std::string& fi
             kinds.push_back(PoseKind::Swim);
         }
         if (sp.body == "deer" || sp.body == "boar" || sp.body == "fox") kinds.push_back(PoseKind::Jump);
+        if (sp.mudDistance > 0) kinds.push_back(PoseKind::Wallow);
         std::vector<const CreatureModel*> subjects;
         for (int sx = 0; sx < static_cast<int>(sp.sexes.size()); ++sx)
             for (const auto& m : models)
@@ -222,8 +223,9 @@ int writeCreatureCatalog(const std::filesystem::path& dir, const std::string& fi
             }
         const std::string poseFile = (dir / (sp.id + "_poses.bmp")).string();
         renderSheet(poses, sp.modelVoxel, poseFile, static_cast<int>(kinds.size()));
-        log::info("Creature catalog: {} (Posen je Zeile: Stehen, Gehen, Rennen, Fressen, Sichern, Ruhen, Rufen{})", poseFile,
-                  (sp.body == "bird" || sp.body == "owl") ? ", Fliegen" : (sp.body == "frog" || sp.body == "cricket") ? ", Sprung, Schwimmen" : (sp.body == "deer" || sp.body == "boar" || sp.body == "fox") ? ", Sprung" : "");
+        log::info("Creature catalog: {} (Posen je Zeile: Stehen, Gehen, Rennen, Fressen, Sichern, Ruhen, Rufen{}{})", poseFile,
+                  (sp.body == "bird" || sp.body == "owl") ? ", Fliegen" : (sp.body == "frog" || sp.body == "cricket") ? ", Sprung, Schwimmen" : (sp.body == "deer" || sp.body == "boar" || sp.body == "fox") ? ", Sprung" : "",
+                  sp.mudDistance > 0 ? ", Suhlen" : "");
     }
     return 0;
 }

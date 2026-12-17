@@ -103,7 +103,8 @@ void CreatureSystem::update(entt::registry& reg, const CreatureContext& ctx) {
     for (auto [e, c, p, b] : reg.view<Creature, Perception, Brain>().each()) {
         float& a = groupAlarm[c.group];
         a = std::max(a, p.alarm);
-        if (b.action >= 0 && cfg_.species[c.species].actions[b.action].type == ActionType::Flee) groupFlee[c.group] = 1.0f;
+        // Only members that sense the danger themselves pass the flight on, else a group keeps itself fleeing.
+        if (b.action >= 0 && cfg_.species[c.species].actions[b.action].type == ActionType::Flee && p.sensed > 0.3f) groupFlee[c.group] = 1.0f;
     }
 
     std::vector<entt::entity> list;
@@ -132,13 +133,18 @@ void CreatureSystem::update(entt::registry& reg, const CreatureContext& ctx) {
         const float minutes = ctx.dt / 60.0f;
         needs.hunger = std::clamp(needs.hunger + minutes * sp.hungerPerMinute * (at == ActionType::Forage ? -4.0f : 1.0f), 0.0f, 1.0f);
         needs.fatigue = std::clamp(needs.fatigue + minutes * sp.fatiguePerMinute * (at == ActionType::Rest ? -3.0f : (at == ActionType::Flee ? 4.0f : 1.0f)), 0.0f, 1.0f);
+        // Wallowing cools and cleans the coat; the need returns slowly.
+        const bool wallowing = at == ActionType::Wallow && reg.get<Motion>(e).wallowing;
+        needs.wallow = std::clamp(needs.wallow + minutes * sp.wallowPerMinute * (wallowing ? -12.0f : 1.0f), 0.0f, 1.0f);
+        if (wallowing) needs.fatigue = std::clamp(needs.fatigue - minutes * sp.fatiguePerMinute * 2.0f, 0.0f, 1.0f);
 
         brain.thinkIn -= ctx.dt;
         brain.actionTime += ctx.dt;
         for (float& cd : brain.cooldown) cd = std::max(0.0f, cd - ctx.dt);
         // Danger interrupts at once; otherwise decide at thinkHz.
         const bool danger = per.threat > 0.5f && at != ActionType::Flee;
-        if (brain.thinkIn <= 0 || danger || brain.action < 0) {
+        brain.forced = std::max(0.0f, brain.forced - ctx.dt);
+        if ((brain.thinkIn <= 0 && brain.forced <= 0) || danger || brain.action < 0) {
             think(reg, ctx, e);
             brain.thinkIn = 1.0f / cfg_.population.thinkHz * (0.8f + 0.4f * hashToFloat(hashCombine(c.seed, static_cast<u64>(ctx.time * 10))));
         }
@@ -368,6 +374,7 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
     auto& n = reg.emplace<Needs>(e);
     n.hunger = hashToFloat(hashCombine(seed, 8));
     n.fatigue = hashToFloat(hashCombine(seed, 9)) * 0.6f;
+    n.wallow = hashToFloat(hashCombine(seed, 10)) * 0.8f;
     auto& per = reg.emplace<Perception>(e);
     per.senseIn = hashToFloat(hashCombine(seed, 6)) / cfg_.population.senseHz;
     auto& m = reg.emplace<Motion>(e);
@@ -424,12 +431,12 @@ void CreatureSystem::sense(entt::registry& reg, const CreatureContext& ctx, entt
     const SpeciesDef& sp = cfg_.species[c.species];
     const auto& tr = reg.get<Transform>(e);
     auto& per = reg.get<Perception>(e);
-    const auto& m = reg.get<Motion>(e);
+    auto& m = reg.get<Motion>(e);
     const float senseDt = 1.0f / cfg_.population.senseHz;
 
     // The player as a threat: distance scaled by how much noise and how visible (sneaking, light, cover).
     const dvec3 d = (ctx.player - tr.position) * static_cast<double>(voxelSize_);
-    const float dist = static_cast<float>(glm::length(d));
+    const float dist = ignorePlayer ? 1e9f : static_cast<float>(glm::length(d));
     const float speed = static_cast<float>(glm::length(dvec2(ctx.playerVelocity.x, ctx.playerVelocity.z))) * voxelSize_;
     float noise = ctx.playerSneaking ? 0.45f : (speed < 0.3f ? 0.6f : (speed > 5.5f ? 1.35f : 1.0f));
     noise *= std::sqrt(sp.hearing);
@@ -455,6 +462,7 @@ void CreatureSystem::sense(entt::registry& reg, const CreatureContext& ctx, entt
     }
     if (m.mode == Motion::Mode::Hidden) threat *= 0.3f; // dived frogs feel safe
     per.threat = threat;
+    per.sensed = threat;
     per.threatDistance = dist;
     per.threatPos = ctx.player;
     per.alarm = std::max(per.alarm * std::exp(-senseDt / 7.0f), threat);
@@ -465,6 +473,16 @@ void CreatureSystem::sense(entt::registry& reg, const CreatureContext& ctx, entt
     else if (m.hasWater)
         per.nearWater = 1.0f - std::clamp(static_cast<float>(glm::length(m.water - tr.position) * voxelSize_) / sp.waterDistance, 0.0f, 1.0f);
     else per.nearWater = 0.0f;
+    if (sp.mudDistance > 0) {
+        if (!m.mudSearched) {
+            // The group wallows together: members use the leader's wallow (the leader searches around its home).
+            const entt::entity lead = reg.get<Brain>(e).leader;
+            const dvec3 from = (lead != entt::null && reg.valid(lead) && reg.all_of<Creature>(lead)) ? reg.get<Creature>(lead).home : c.home;
+            m.mudSearched = true;
+            m.hasMud = findMud(ctx, from, sp.mudDistance / voxelSize_, m.mud);
+        }
+        per.nearMud = m.hasMud ? 1.0f - std::clamp(static_cast<float>(glm::length(dvec2(m.mud.x - tr.position.x, m.mud.z - tr.position.z)) * voxelSize_) / sp.mudDistance, 0.0f, 1.0f) : 0.0f;
+    }
     // Slowly varying personal mood (0..1).
     const double ph = hashToFloat(c.seed) * 100.0;
     per.random = 0.5f + 0.3f * static_cast<float>(std::sin(ctx.time * 0.05 + ph)) + 0.2f * static_cast<float>(std::sin(ctx.time * 0.13 + ph * 1.7));
@@ -498,6 +516,8 @@ float CreatureSystem::input(entt::registry& reg, const CreatureContext& ctx, ent
     case Input::Male: return c.male ? 1.0f : 0.0f;
     case Input::Random: return per.random;
     case Input::Hour: return ctx.hour;
+    case Input::NearMud: return per.nearMud;
+    case Input::WallowNeed: return n.wallow;
     default: return 0.0f;
     }
 }
@@ -519,6 +539,7 @@ void CreatureSystem::think(entt::registry& reg, const CreatureContext& ctx, entt
         bool ok = true;
         if (a.type == ActionType::Climb) ok = sp.locomotor == Locomotor::Climber && m.hasTree;
         if (a.type == ActionType::Perch) ok = sp.locomotor == Locomotor::Bird;
+        if (a.type == ActionType::Wallow) ok = m.hasMud && sp.locomotor == Locomotor::Walker;
         if (a.type == ActionType::Follow) ok = b.leader != entt::null && reg.valid(b.leader) && b.leader != e;
         if (a.water && sp.locomotor == Locomotor::Hopper && a.type != ActionType::Flee) ok = m.hasWater || m.mode == Motion::Mode::Water;
         float s = ok ? a.weight : 0.0f;
@@ -541,6 +562,25 @@ void CreatureSystem::think(entt::registry& reg, const CreatureContext& ctx, entt
         // Same action again: new duration and target.
         startAction(reg, ctx, e, best);
     }
+}
+
+int CreatureSystem::forceAction(entt::registry& reg, const CreatureContext& ctx, const std::string& actionId, const std::string& species,
+                                float seconds) {
+    int n = 0;
+    for (auto [e, c, b] : reg.view<Creature, Brain>().each()) {
+        const SpeciesDef& sp = cfg_.species[c.species];
+        if (!species.empty() && sp.id != species) continue;
+        for (int i = 0; i < static_cast<int>(sp.actions.size()); ++i)
+            if (sp.actions[i].id == actionId) {
+                if (sp.actions[i].type == ActionType::Wallow) reg.get<Needs>(e).wallow = 1.0f;
+                startAction(reg, ctx, e, i);
+                b.actionDuration = seconds;
+                b.forced = seconds;
+                ++n;
+                break;
+            }
+    }
+    return n;
 }
 
 void CreatureSystem::startAction(entt::registry& reg, const CreatureContext& ctx, entt::entity e, int action) {
@@ -616,6 +656,7 @@ void CreatureSystem::animate(entt::registry& reg, const CreatureContext& ctx, en
         else if (m.speed > 0.12f) pose = PoseKind::Move;
         else if (at == ActionType::Forage) pose = PoseKind::Forage;
         else if (at == ActionType::Alert || at == ActionType::Flee) pose = PoseKind::Alert;
+        else if (at == ActionType::Wallow && m.wallowing) pose = PoseKind::Wallow;
         else if (at == ActionType::Rest) pose = PoseKind::Rest;
         else if (at == ActionType::Call) pose = PoseKind::Call;
         break;
@@ -688,8 +729,13 @@ std::string CreatureSystem::describe(entt::registry& reg, entt::entity e) const 
     static const char* modes[] = {"Boden", "Luft", "Klettert", "sitzt", "Wasser", "abgetaucht"};
     const std::string act = b.action >= 0 ? sp.actions[b.action].id : "-";
     const std::string path = b.path.empty() ? "" : std::format(" Pfad {}/{}{}", b.pathIndex, b.path.size(), b.pathPartial ? " (teilweise)" : "");
-    return std::format("{} ({}) {} [{}] Gefahr {:.2f} Alarm {:.2f} Hunger {:.2f} Muede {:.2f} {:.1f} m/s{}", sp.label, model(c).label, act,
-                       modes[static_cast<int>(m.mode)], per.threat, per.alarm, n.hunger, n.fatigue, m.speed, path);
+    std::string mud;
+    if (sp.mudDistance > 0)
+        mud = m.hasMud ? std::format(" Suhle {:.0f} m{} Suhlbedarf {:.2f}", glm::length(dvec2(m.mud.x - reg.get<Transform>(e).position.x, m.mud.z - reg.get<Transform>(e).position.z)) * voxelSize_,
+                                     m.wallowing ? " (suhlt)" : "", n.wallow)
+                       : " keine Suhle";
+    return std::format("{} ({}) {} [{}] Gefahr {:.2f} Alarm {:.2f} Hunger {:.2f} Muede {:.2f} {:.1f} m/s{}{}", sp.label, model(c).label, act,
+                       modes[static_cast<int>(m.mode)], per.threat, per.alarm, n.hunger, n.fatigue, m.speed, path, mud);
 }
 
 void CreatureSystem::instances(entt::registry& reg, dvec3 camera, double maxDistance, std::vector<CreatureInstance>& out) const {

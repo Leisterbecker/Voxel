@@ -15,9 +15,10 @@ namespace game::creatures {
 using namespace vox;
 
 // Inputs of the considerations (all 0..1 except Hour 0..24).
+// NearMud: 1 at the wallow .. 0 at mudDistance or without one; WallowNeed: grows with wallowPerMinute.
 enum class Input : u8 {
     Threat, Alarm, Hunger, Fatigue, Daylight, Rain, Temperature, InWater, NearWater, OnTree, OnGround,
-    GroupDistance, Young, Male, Random, Hour, Count
+    GroupDistance, Young, Male, Random, Hour, NearMud, WallowNeed, Count
 };
 const char* inputName(Input i);
 
@@ -27,7 +28,7 @@ struct Curve {
     float operator()(float x) const;
 };
 
-enum class ActionType : u8 { Idle, Wander, Forage, Alert, Flee, Rest, Call, Follow, Climb, Perch };
+enum class ActionType : u8 { Idle, Wander, Forage, Alert, Flee, Rest, Call, Follow, Climb, Perch, Wallow };
 const char* actionTypeName(ActionType t);
 
 enum class Gait : u8 { Stand, Walk, Hop, Trot, Run, Fly, Swim, Climb };
@@ -74,6 +75,7 @@ struct SpeciesDef {
     bool needsTrees = false;
     bool pond = false;        // spawns at the banks of ponds/lakes
     float waterDistance = 4.0f;
+    float mudDistance = 0.0f; // m; > 0: looks for a mud wallow (worldgen ground flags) within this distance of home
     ivec2 spawnSites{2, 4};   // pond species: banks per cell checked
     float density = 0.5f;     // groups' individuals per hectare (suitability 1)
     ivec2 group{1, 1};
@@ -83,7 +85,7 @@ struct SpeciesDef {
 
     // Senses
     float alertDistance = 30.0f, fleeDistance = 15.0f, hearing = 1.0f, nightVision = 0.5f, groupAlarm = 0.5f;
-    float hungerPerMinute = 0.1f, fatiguePerMinute = 0.05f;
+    float hungerPerMinute = 0.1f, fatiguePerMinute = 0.05f, wallowPerMinute = 0.0f;
 
     std::vector<SexDef> sexes;
     std::string youngLabel;
