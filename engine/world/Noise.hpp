@@ -22,6 +22,8 @@ public:
     void grid2D(float* out, i64 x0, i64 z0, int nx, int nz, int step) const;
     // Grid of n^3 samples at (x0 + i*step, ...). Output index: x + y*n + z*n*n.
     void grid3D(float* out, i64 x0, i64 y0, i64 z0, int n, int step) const;
+    // `count` arbitrary points (voxel coords).
+    void positions3D(float* out, int count, const double* x, const double* y, const double* z) const;
     float point2D(double x, double z) const;
     float point3D(double x, double y, double z) const;
 

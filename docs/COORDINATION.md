@@ -80,7 +80,7 @@ Neue Sitzungen tragen sich hier ein (Bereich, Session-ID, Branch `claude/<bereic
 | Wetter & Atmosphäre | Rendering: Commits `4730ea2`, `ed50643` (Basis von `claude/weather-atmosphere`) | erledigt: Rendering gemergt, Wetter auf `61c84a9` rebased |
 | Sound (Wind, Wellen, Wetterdämpfung) | Wetter & Atmosphäre: Wetterzustand mit Wind, Niederschlag | Sound baut nur Schnittstellen; nachziehen, sobald Wetter gemergt ist |
 | Sound (Vögel, Eule, Grillen) | Fauna (noch keine Sitzung) | nur Schnittstelle, siehe `docs/SOUND.md` |
-| Tools (Inspektor: Biom/Untergrundbiom unter dem Fadenkreuz) | Welt: Abfrage-API im Generator | offen |
+| Tools (Inspektor: Biom/Untergrundbiom unter dem Fadenkreuz) | Welt: Abfrage-API im Generator | offen. Hinweis: `claude/happy-franklin-w5xoia` ergänzt für die Karte bereits `WorldGenerator::sampleSurfaceGrid`/`sampleCaves` (+ `caveCarved`, `label`/`mapColor` je Biom); spiegelt die Regeln von `surfaceAt`/`buildColumn` – bei Änderungen dort bitte mitziehen oder Tools Bescheid geben |
 
 ## Merge-Runde 1 und Umbenennung (vom Nutzer beauftragt, 2026-12-16)
 
@@ -106,13 +106,14 @@ diese Runde), danach Branches umbenennen und Sitzungen „Voxel: <branch>“ nen
 | 1 | Rendering `claude/dreamy-meitner-4mepd0` | **gemergt** (nach OK des Nutzers) |
 | 2 | Wetter `claude/weather-atmosphere` | **gemergt** (nach OK des Nutzers, `3181eb7`) |
 | 3 | Welt `claude/worldgen` | nichts zu mergen (alles bereits integriert bis `5b34f83`) |
-| 4 | Tools `claude/happy-franklin-w5xoia` | wartet auf „bereit“ |
+| 4 | Tools `claude/happy-franklin-w5xoia` | **bereit** (rebased auf `0e8c4ea`), OK des Nutzers liegt vor |
 | 5 | Sound `claude/sound` | bereit (2 Commits auf `66fb791`, `--audio-test`); berührt auch `WorldGenerator` (`climateAt`, `undergroundBiomeAt`) – Welt nutzt das für den Inspektor |
 
 ## Merge-Warteschlange (wartet auf OK des Nutzers)
 
 | Branch | Inhalt | Getestet | Gemeinsame Dateien | Status |
 |---|---|---|---|---|
+| `claude/happy-franklin-w5xoia` (Tools) | Ingame-Karte (M, Minimap, 6 Ebenen, Teleport) + `--map`-Ebenen; Konsole (`^`/F4) mit cvars, Laufzeit-Patches `set datei.pfad`, Hot-Reload; Bookmarks, Kamerapfade, Szenen (`--scene`), Benchmarks, `--compare`; Profiler (F5), Perfetto-Trace, Tracy optional. Entscheidungen D-T1…D-T5 | Linux Release + Tracy-Build; `--map-verify` 98,8 %; `scenes/overview.json` zweimal, Vergleich gleich (< 1 % Restrauschen); Konsole/Reload/Profile/Trace per `--exec`; **nicht auf Windows gebaut** | `game/Game.*`, `engine/render/Renderer.*` (8 GPU-Zeitstempel, Upload-Hook, UI-Screenshot), `GpuWorld.*` (`updateMaterials`, Upload-Zähler), `World.*` (Statistik, `waitIdle`, Edits übernehmen), `WorldGenerator.*`/`Noise.*` (Kartenabfragen), `assets/biomes.json` (`label`, `mapColor`), `CMakeLists.txt`/`cmake/Dependencies.cmake`/`CMakePresets.json` (Option `VOX_TRACY`), Doku | rebased auf `0e8c4ea` (nach Rendering- und Wetter-Merge), OK des Nutzers liegt vor |
 
 ### Bekannte Konflikte für die nächsten Merges
 - **Entscheidungsnummern:** `claude/happy-franklin-w5xoia` nutzt D12–D16 (Karte, Hot-Reload, Szenen,

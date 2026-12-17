@@ -291,3 +291,60 @@ Proben vergleichen nur noch Tiefen (bilinear über 4 Texel). Ergebnis Abend: 284
 Kosten (lavapipe, Standardwelt, 960×540, Qualität 2 = 8 Proben): `sky` 4–7 ms, `volumetric` 29–49 ms
 (12–20 % des Raymarch-Passes); Frame gesamt gegenüber vorher etwa +10 %. Auf der GTX 1660 noch nicht gemessen –
 F1 und die Log-Zeilen zeigen beide Pässe; Qualität 1 (4 Proben) oder 0 (aus) über F1 / `--volumetric`.
+
+## D-T1 – Karte aus Kacheln, ein Renderer für Spiel und Kommandozeile
+Die Karte wird nicht aus geladenen Chunks gebaut, sondern direkt aus dem Generator abgefragt
+(`WorldGenerator::sampleSurfaceGrid`/`sampleCaves`, Noise per Raster bzw. Positionsarray). Dadurch zeigt sie
+beliebig große, ungeladene Gebiete und Höhlen in jeder Tiefe. `world/WorldMap` rendert 128-px-Kacheln
+(Zoomstufe z = 2^z Voxel pro Pixel) rein auf der CPU; dieselbe Funktion nutzen `--map` und die Ingame-Karte.
+Ingame entstehen Kacheln in Jobs (höchstens halb so viele gleichzeitig wie Worker, damit das Welt-Streaming
+weiterläuft) und liegen in einem einzigen 4096²-Atlas (eine ImGui-Textur, LRU-Verdrängung); fehlende Kacheln
+werden aus einer gröberen Kachel vergrößert. Die Entscheidung „Höhle oder Fels“ teilen sich Chunk-Generator
+und Karte (`caveCarved`), damit sie nicht auseinanderlaufen; `--map-verify` misst die Abweichung.
+Seit der Hydrologie (D27) übernimmt `sampleSurfaceGrid` die Regeln von `surfaceAt` (Wasserspiegel je Spalte,
+Sonderbiome `wetland`/`shore`) und die Bodenmerkmale aus `buildColumn` (D26); die Karte färbt Wasser nach dem
+eigenen Spiegel und zeigt Pfade, alte Wege und Schlamm wie zuvor `--map`.
+
+## D-T2 – Hot-Reload durch Neuaufbau, Konsole mit Laufzeit-Patches
+Statt einzelne Systeme inkrementell nachzuführen, lädt ein Reload alle Assets vollständig neu (Materialien,
+Strukturen backen, Generator) und tauscht dann aus: Haben sich nur Materialwerte bei gleichen Namen/IDs
+geändert, wird nur die GPU-Materialtabelle ersetzt; Spieler- und Grafikwerte werden live gesetzt; sonst wird die
+Welt (inkl. GPU-Welt) neu aufgebaut. Spielerposition und – bei gleichen Material-IDs und Voxelgröße – die
+eigenen Bauten (geänderte Level-0-Chunks) bleiben erhalten. Geladen wird zuerst in neue Objekte; schlägt das
+fehl, läuft die alte Welt unverändert weiter. Das hält den Code einfach, weil der Generator rein und
+unveränderlich bleibt; ein Neuaufbau kostet nur das Backen der Strukturen (~0,4 s) plus Neugenerierung.
+Die Konsole setzt registrierte Variablen live (`set renderer.fov 90`) und alles andere als Laufzeit-Patch
+auf eine Asset-Datei (`set worldgen.caves.cheeseThreshold 0.45` = JSON-Pointer `/caves/cheeseThreshold`
+in `worldgen.json`), angewendet nach dem Laden der Dateien und bei jedem Reload erneut. Patches werden bewusst
+nicht gespeichert; `patches` gibt sie als JSON aus, damit man sie in die Datei übernehmen kann.
+
+## D-T3 – Szenen als Konsolenskripte, gemeinsame Orte im Repo
+Reproduzierbare Läufe bauen auf der Konsole auf: Befehle laufen aus einer Warteschlange und können warten
+(`wait`, `waitload`, `screenshot`, `path play`). Eine Szenendatei (`--scene`) wird nur in ein solches Skript
+übersetzt (Kamera setzen, Standardwerte zurücksetzen, Befehle, `waitload`, Screenshot) – es gibt also genau
+einen Ablaufmechanismus, und alles, was eine Szene kann, geht auch interaktiv oder per `--exec`/`--script`.
+„Geladen“ heißt: alle LOD-Ebenen auf dem Zielbereich der aktuellen Kamera, keine offenen Jobs und Uploads,
+keine fehlenden Kartenkacheln, mehrere Frames in Folge. Bookmarks und Kamerapfade liegen als JSON in
+`scenes/` im Repo, damit Entwickler und Claude dieselben Stellen prüfen. Kamerapfade sind Catmull-Rom-Splines
+mit konstanter Geschwindigkeit; Benchmarks starten erst, wenn der Startpunkt geladen ist, und speichern
+Kontext (Gerät, Auflösung, Einstellungen, Patches) mit, damit Vergleiche nachvollziehbar bleiben.
+
+## D-T4 – Reproduzierbare Bilder für Vorher-Nachher-Vergleiche
+Damit Vergleiche nur echte Änderungen zeigen, sollen zwei Läufe gleiche Bilder liefern. Die Shader-Zeit (Wolken) ist
+in Skripten, Szenen und `--screenshot` fest (`render.animTime`, nur Himmel/Wolken: Der Renderer leitet aus der
+echten Zeit die Framezeit für die Augenanpassung ab – eine feste Zeit fror sonst die Belichtung ein). `waitload` wartet wie `--screenshot`, bis die Welt
+geladen ist (alle Ebenen auf dem Zielbereich, keine Jobs/Uploads, keine fehlenden Kartenkacheln, keine Chunks ohne
+GPU-Speicher außer bei vollem Budget) und danach `renderer.screenshotAccumulateFrames` Frames, damit die
+temporale Beleuchtung (D13, D18) eingeschwungen ist. Durch deren stochastische Strahlen bleiben zwischen zwei
+gleichen Läufen kleine Restunterschiede (< 1 % der Pixel, PSNR > 40 dB, vor allem in dunklen Höhlen); `--compare`
+wertet erst mehr als 1 % geänderte Pixel als Unterschied. Fehlende Chunks nach Kamerasprüngen behandelt die
+Welt selbst (D15, D20); ein früherer eigener Wiederholungsmechanismus wurde dafür beim Rebase verworfen.
+
+## D-T5 – Eigener Profiler zuerst, Tracy optional
+Ein eingebauter Profiler (`engine/core/Profiler`) läuft immer mit: `VOX_PROFILE_SCOPE` misst Bereiche (zwei
+Zeitstempel; Summen je Frame nur auf dem Hauptthread), GPU-Durchgänge kommen aus den Timestamp-Queries des Renderers (D-R1), Zähler und
+Job-Kategorien (`JobSystem::submit(…, "Chunk L2")`) liefern Warteschlange, Durchsatz und Laufzeiten. So sind die
+Zahlen im Spiel (F5), in Skripten (`profile`) und in Benchmark-JSONs verfügbar – auch headless, wo Claude sie
+auswerten kann. Für Zeitachsen aller Threads gibt es einen Chrome-Trace-Export (Perfetto) statt eines eigenen
+Viewers. Tracy (Option `VOX_TRACY`, „on demand“) nutzt dieselben Makros für tiefere Analysen auf dem
+Entwicklungsrechner, ist aber keine Pflichtabhängigkeit.

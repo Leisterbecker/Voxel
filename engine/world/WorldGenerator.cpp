@@ -24,6 +24,19 @@ float smoothstep(float a, float b, float x) {
 float membership(float v, vec2 range, float blend) {
     return smoothstep(range.x - blend, range.x + blend, v) * (1.0f - smoothstep(range.y - blend, range.y + blend, v));
 }
+// Map colors are kept in sRGB: "#rrggbb" in JSON, or a material's linear color converted.
+vec3 hexToSrgb(const std::string& hex) {
+    const vec3 lin = srgbHexToLinear(hex);
+    auto enc = [](float c) { return c <= 0.0031308f ? c * 12.92f : 1.055f * std::pow(c, 1.0f / 2.4f) - 0.055f; };
+    return {enc(lin.r), enc(lin.g), enc(lin.b)};
+}
+vec3 linearToSrgb(vec3 c) {
+    auto enc = [](float v) {
+        v = std::clamp(v, 0.0f, 1.0f);
+        return v <= 0.0031308f ? v * 12.92f : 1.055f * std::pow(v, 1.0f / 2.4f) - 0.055f;
+    };
+    return {enc(c.r), enc(c.g), enc(c.b)};
+}
 vec2 readRange(const nlohmann::json& j, const char* key, vec2 fallback) {
     if (!j.contains(key)) return fallback;
     return {j[key][0].get<float>(), j[key][1].get<float>()};
@@ -79,6 +92,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
 
     const auto& c = wg.at("caves");
     caveMinDepth_ = c.value("minDepth", 3.0f) * toVox;
+    caveFade_ = 8.0f * toVox;
     caveMaxLevel_ = c.value("maxLevel", 2);
     cheeseThreshold_ = c.value("cheeseThreshold", 0.55f);
     tunnelWidth_ = c.value("tunnelWidth", 0.08f);
@@ -164,6 +178,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     for (const auto& b : biomes.at("surface")) {
         SurfaceBiome s;
         s.name = b.at("name").get<std::string>();
+        s.label = b.value("label", s.name);
         s.priority = b.value("priority", 0);
         if (b.contains("climate")) {
             s.climateRestricted = true;
@@ -227,6 +242,8 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             s.terraceStrength = tr.value("terraceStrength", 0.0f);
         }
         s.special = b.value("special", std::string());
+        s.mapColor = b.contains("mapColor") ? hexToSrgb(b["mapColor"].get<std::string>())
+                                            : linearToSrgb(mats_.get(s.surface).color);
         surface_.push_back(std::move(s));
     }
     // Climate selection only sees normal biomes; special ones are assigned from hydrology.
@@ -258,6 +275,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     for (const auto& b : biomes.at("underground")) {
         UndergroundBiome u;
         u.name = b.at("name").get<std::string>();
+        u.label = b.value("label", u.name);
         u.center = readRange(b, "center", {0, 0});
         u.minDepth = b.value("minDepth", 0.0f);
         u.maxDepth = b.value("maxDepth", 1e9f);
@@ -268,6 +286,8 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         u.liquid = matOrAir(b, "liquid");
         u.liquidBelow = b.value("liquidBelow", -1e9f);
         u.affinityDepth = b.value("affinityDepth", 40.0f);
+        u.mapColor = b.contains("mapColor") ? hexToSrgb(b["mapColor"].get<std::string>())
+                                            : linearToSrgb(mats_.get(u.floor != AIR ? u.floor : u.wall != AIR ? u.wall : stone_).color);
         if (b.contains("surfaceAffinity"))
             for (const auto& [name, val] : b["surfaceAffinity"].items())
                 u.surfaceAffinity[biomeIndex(name)] = val.get<float>();
@@ -831,6 +851,14 @@ int WorldGenerator::undergroundBiome(float a, float b, float depth, int surfaceB
     return best;
 }
 
+bool WorldGenerator::caveCarved(float cheese, float tunnelA, float tunnelB, float depth, const UndergroundBiome& u) const {
+    if (depth <= caveMinDepth_) return false;
+    const float fade = smoothstep(caveMinDepth_, caveMinDepth_ + caveFade_, depth);
+    const bool cheeseCave = cheese > cheeseThreshold_ - u.caveBias + (1.0f - fade) * 0.4f;
+    const bool tunnel = tunnelA * tunnelA + tunnelB * tunnelB < tunnelWidth_ * tunnelWidth_ * fade;
+    return cheeseCave || tunnel;
+}
+
 // ------------------------------------------------------------------------------------------
 // Chunk generation
 // ------------------------------------------------------------------------------------------
@@ -923,7 +951,6 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
         return glm::mix(glm::mix(a, b, ty), glm::mix(c, d, ty), tz);
     };
 
-    const float caveFade = 8.0f / voxelSize_;
     for (int z = 0; z < N; ++z)
         for (int x = 0; x < N; ++x) {
             const int ci = x + z * N;
@@ -963,13 +990,10 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                         const int ubi = undergroundBiome(ua, ub, depth * voxelSize_, col->biome[ci]);
                         ug[voxelIndex(x, y, z)] = static_cast<u8>(ubi);
                         const UndergroundBiome& ubiome = underground_[ubi];
-                        const float fade = smoothstep(caveMinDepth_, caveMinDepth_ + caveFade, depth);
                         const float ch = lerp3(cheese.data(), CN, fx, fy, fz);
                         const float ta = lerp3(tunA.data(), CN, fx, fy, fz);
                         const float tb = lerp3(tunB.data(), CN, fx, fy, fz);
-                        const bool cheeseCave = ch > cheeseThreshold_ - ubiome.caveBias + (1.0f - fade) * 0.4f;
-                        const bool tunnel = ta * ta + tb * tb < tunnelWidth_ * tunnelWidth_ * fade;
-                        if (cheeseCave || tunnel) {
+                        if (caveCarved(ch, ta, tb, depth, ubiome)) {
                             m = AIR;
                             if (ubiome.liquid != AIR && wy * voxelSize_ < ubiome.liquidBelow) m = ubiome.liquid;
                         }
@@ -1282,6 +1306,89 @@ std::vector<PointOfInterest> WorldGenerator::pointsOfInterest(dvec3 center, doub
         return glm::length(a.position - center) < glm::length(b.position - center);
     });
     return out;
+}
+
+void WorldGenerator::sampleSurfaceGrid(i64 x0, i64 z0, int nx, int nz, int step, MapSample* out) const {
+    // Same rules as surfaceAt() (biome incl. special biomes, water level) and buildColumn() (ground features from
+    // gridded noise), evaluated on a raster so whole map tiles are cheap.
+    const size_t n = static_cast<size_t>(nx) * nz;
+    thread_local std::array<std::vector<float>, 9> raw;
+    const NoiseField* fields[9] = {&nCont_, &nHills_, &nMountMask_, &nMount_, &nRiver_,
+                                   &nTemp_, &nHumid_, &nDetail_, &nStrata_};
+    for (int i = 0; i < 9; ++i) {
+        raw[i].resize(n);
+        fields[i]->grid2D(raw[i].data(), x0, z0, nx, nz, step);
+    }
+    // Ground noise with a one-sample border for the iso-line distance (gradient).
+    const int gx = nx + 2, gz = nz + 2;
+    thread_local std::array<std::vector<float>, 4> groundN;
+    const NoiseField* gfields[4] = {&nTrail_, &nOldPath_, &nMud_, &nGroundMask_};
+    for (int i = 0; i < 4; ++i) {
+        groundN[i].resize(static_cast<size_t>(gx) * gz);
+        gfields[i]->grid2D(groundN[i].data(), x0 - step, z0 - step, gx, gz, step);
+    }
+    std::vector<const Village*> near;
+    villagesNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + i64(nx) * step),
+                 static_cast<double>(z0 + i64(nz) * step), near);
+    for (int j = 0; j < nz; ++j)
+        for (int i = 0; i < nx; ++i) {
+            const size_t k = i + static_cast<size_t>(j) * nx;
+            const Raw r{raw[0][k], raw[1][k], raw[2][k], raw[3][k], raw[4][k], raw[5][k], raw[6][k], raw[7][k], raw[8][k]};
+            const double x = static_cast<double>(x0 + i64(i) * step), z = static_cast<double>(z0 + i64(j) * step);
+            const Composed c = compose(r, x, z, false);
+            MapSample& s = out[k];
+            s.temperature = r.temp * 0.5f + 0.5f;
+            s.humidity = r.humid * 0.5f + 0.5f;
+            s.height = c.rawHeight;
+            s.water = std::max(seaLevel_, c.water);
+            s.flags = c.river > 0.5f ? MapSample::RIVER : 0;
+            s.ground = 0;
+            bool inVillage = false, onPath = false;
+            if (!near.empty()) {
+                s.height = settle(c.rawHeight, x, z, &onPath, &inVillage);
+                if (onPath) s.flags |= MapSample::PATH;
+                if (inVillage) s.flags |= MapSample::VILLAGE;
+            }
+            const int biome = !surface_[c.biome].special.empty() && !inVillage
+                                  ? c.biome
+                                  : (s.height == c.rawHeight ? c.biome : selectBiome(s.height, s.temperature, s.humidity, r.detail * 0.03f));
+            s.biome = static_cast<u8>(biome);
+            if (s.height > s.water + 0.4f / voxelSize_ && c.river < 0.2f) {
+                const size_t g = (i + 1) + static_cast<size_t>(j + 1) * gx;
+                auto iso = [&](const std::vector<float>& nv) {
+                    const float ddx = (nv[g + 1] - nv[g - 1]) / (2.0f * step), ddz = (nv[g + gx] - nv[g - gx]) / (2.0f * step);
+                    return std::abs(nv[g]) / std::max(std::sqrt(ddx * ddx + ddz * ddz), 1e-6f);
+                };
+                s.ground = groundAt(surface_[biome], iso(groundN[0]), iso(groundN[1]), groundN[2][g], groundN[3][g], x, z, 0.0f).flags;
+            }
+        }
+}
+
+void WorldGenerator::sampleCaves(int count, const double* x, const double* y, const double* z, const float* surfaceHeight,
+                                 const u8* surfaceBiome, CaveSample* out, const float* waterLevel) const {
+    thread_local std::vector<float> ch, ta, tb, ua, ub;
+    for (auto* v : {&ch, &ta, &tb, &ua, &ub}) v->resize(count);
+    nCheese_.positions3D(ch.data(), count, x, y, z);
+    nTunnelA_.positions3D(ta.data(), count, x, y, z);
+    nTunnelB_.positions3D(tb.data(), count, x, y, z);
+    nUgA_.positions3D(ua.data(), count, x, y, z);
+    nUgB_.positions3D(ub.data(), count, x, y, z);
+    for (int i = 0; i < count; ++i) {
+        CaveSample& s = out[i];
+        const float wy = static_cast<float>(y[i]);
+        const float depth = surfaceHeight[i] - wy;
+        if (depth <= 0.0f) {
+            s.state = wy < (waterLevel ? waterLevel[i] : seaLevel_) ? CaveSample::OPEN_WATER : CaveSample::OPEN_AIR;
+            s.underground = 0;
+            continue;
+        }
+        const int ubi = undergroundBiome(ua[i], ub[i], depth * voxelSize_, surfaceBiome[i]);
+        const UndergroundBiome& u = underground_[ubi];
+        s.underground = static_cast<u8>(ubi);
+        s.state = CaveSample::ROCK;
+        if (caveCarved(ch[i], ta[i], tb[i], depth, u))
+            s.state = u.liquid != AIR && wy * voxelSize_ < u.liquidBelow ? CaveSample::LIQUID : CaveSample::AIR;
+    }
 }
 
 dvec3 WorldGenerator::findSpawn() const {

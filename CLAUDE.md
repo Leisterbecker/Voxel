@@ -21,15 +21,23 @@ Micro-Voxel-Engine (C++20, Vulkan 1.3) + Spiel. Rendering per Compute-Raymarchin
 spärlichen Voxelstruktur, keine Meshes.
 
 ```
-engine/core      Typen (glm), Logging, Hashes/RNG, JobSystem (Prioritäts-Threadpool), Pfade
+engine/core      Typen (glm), Logging, Hashes/RNG, JobSystem (Prioritäts-Threadpool mit Kategorien), Pfade,
+                 Profiler (VOX_PROFILE_SCOPE, Frame-Historie, Zähler, Chrome-Trace, optional Tracy)
 engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBuilder, Structures (+Generators),
                  Noise (FastNoise2-Wrapper), WorldGenerator, World (Clipmap-Streaming, Edits, Raycast),
-                 Atmosphere (AtmosphereState = Wetter, WeatherController: Voreinstellungen, Tagesablauf, Überblendung)
+                 Atmosphere (AtmosphereState = Wetter, WeatherController: Voreinstellungen, Tagesablauf, Überblendung),
+                 WorldMap (Kartenkacheln je Ebene, rein CPU, für Ingame-Karte und --map)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
 engine/physics   CharacterController (AABB gegen Level-0-Voxel, Step-up)
-game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten + System), MapTool, StreamTest
+game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten + System), MapTool (--map), StreamTest,
+                 MapView (Minimap + Vollbildkarte: Kachelcache im GPU-Atlas, Jobs, Teleport),
+                 Console (Befehle, cvars, Log-Ansicht), GameCommands (alle Befehle/Variablen),
+                 GameAssets (Laden + Hot-Reload), AssetWatcher (Dateiänderungen in assets/),
+                 GameTools + DevData (Bookmarks, Kamerapfade, Benchmarks, Szenen), CompareTool (--compare),
+                 ProfilerView (F5)
+scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, raymarch, indirect, temporal, sun_shadow, volumetric, exposure,
                  composite, taa (.comp) + common.glsl, trace.glsl, atmosphere.glsl
 assets/          JSON-Daten (siehe README)
@@ -113,10 +121,10 @@ cmake --build build -j
 
 Neue `.cpp`/`.comp`-Dateien werden per Glob gefunden → nach dem Anlegen neu konfigurieren.
 
-Headless-Test ohne GPU (Linux, Mesa lavapipe + Xvfb):
+Headless-Test ohne GPU (Linux, Mesa lavapipe + Xvfb; Pakete: `mesa-vulkan-drivers glslc xvfb imagemagick`):
 
 ```bash
-xvfb-run -a ./build/voxelgame --settings small.json --size 640,360 --screenshot shot.bmp --pos 619,16,700
+xvfb-run -a ./build/voxelgame --settings scenes/headless.json --size 640,360 --screenshot shot.bmp --bookmark dorf
 ```
 
 `small.json` z. B. `{"world":{"levels":4,"grid":[16,8,16]},"renderer":{"brickBudgetMB":256,"vsync":false}}`.
@@ -125,6 +133,9 @@ Standardwelt (`{"renderer":{"vsync":false}}`) läuft damit auch auf lavapipe (16
 **Vor jeder Erfolgsmeldung im echten Renderer prüfen**, nicht nur mit Messwerkzeugen: Bildserie beim Gehen
 (`--walk --move-realtime --move 4.3,0,0 --move-frames 120 --capture-every 2`, Log nennt Position und Belichtung
 je Bild), LOD-Ansicht `--debug-view 2` mit `renderer.taa=false` für deterministische Geometrievergleiche.
+Für reproduzierbare Szenen und Vergleiche `scenes/headless.json` (kleineres Gitter, schneller). In Skripten/Szenen/
+`--screenshot` ist die Wolkenanimation fest (`render.animTime 0`); `waitload` wartet wie `--screenshot` auf die
+Lichtakkumulation. `stats` zeigt Welt- und GPU-Speicher.
 `./build/voxelgame --map map.bmp --find-caves` prüft die Weltgenerierung in < 2 s ohne GPU.
 `./build/voxelgame --catalog dir [--catalog-filter oak,fern]` rendert alle Strukturvarianten (CPU, < 5 s) nach
 `dir/<id>.bmp`, mit 1,8-m-Figur als Maßstab – für Modellarbeit statt Screenshots im Spiel.
@@ -138,6 +149,24 @@ Wetter und Tageszeit für Testbilder: `--weather clear|hazy|morningMist|fog|over
 volumetrisches Licht `--volumetric 0-3` (aus / 4 / 8 / 16 Proben).
 Mit `--validation` `renderer.stagingMB` klein setzen (z. B. 2): Die Validierung prüft Kopierregionen quadratisch
 und hängt sonst beim Laden minutenlang.
+Weitere Ebenen: `--map-layer height|temperature|humidity|underground|caves`, Schnitt mit `--map-depth m` oder
+`--map-y m`; `--map-verify` meldet, wie gut der Höhlen-Querschnitt der Karte mit echten Chunks übereinstimmt
+(Soll: > 95 % der Höhlenzellen; Rest = Deko und Rausch-Interpolation).
+Konsolenbefehle beim Start: `--exec "set time.hour 18; tp Steinbrunn; set worldgen.caves.cheeseThreshold 0.45"`
+(Ausgabe landet im Log; `pos` druckt die Startoptionen zum Wiederholen, `ui.console 1` zeigt die Konsole im
+`--ui`-Screenshot). Generator-Parameter lassen sich so ohne Dateiänderung durchprobieren (`set <datei>.<pfad>`).
+**Vorher-Nachher bei Änderungen am Aussehen oder an der Generierung:** vor der Änderung
+`xvfb-run -a ./build/voxelgame --settings scenes/headless.json --scene scenes/overview.json --out /tmp/vorher`, danach mit
+`--out /tmp/nachher`, dann `./build/voxelgame --compare /tmp/vorher /tmp/nachher --out /tmp/vergleich` und die
+`*_vergleich.bmp` ansehen (mit lavapipe ca. 6 Minuten je Lauf; zwei Läufe ohne Änderung sind nahezu gleich, < 1 % Pixel Restrauschen der temporalen Beleuchtung). Neue interessante Orte als Bookmark in
+`scenes/bookmarks.json` aufnehmen (`bm add`), damit beide Seiten dieselben Stellen prüfen.
+Benchmarks unter lavapipe sind nur relativ zueinander aussagekräftig; echte Zahlen liefert die RTX des Nutzers.
+**Performance untersuchen:** `--exec "waitload; profile 300"` (Text) oder `profile trace 4 t.json` und die
+Trace-JSON auswerten (Ereignisse `ph:X` je Thread). Unter lavapipe steckt die GPU-Arbeit in „Render: Submit +
+Present“ (CPU-Rasterizer), auf echter GPU in „Render: Warten auf GPU“. Neue teure Stellen mit
+`VOX_PROFILE_SCOPE("Name")` markieren, Jobs beim `submit` mit einer Kategorie versehen.
+UI im Screenshot: `--ui` (Debug-Fenster + Minimap) bzw. `--show-map` (Vollbildkarte); die Aufnahme wartet,
+bis alle sichtbaren Kartenkacheln da sind. Mit lavapipe dauert ein Screenshot ca. 1–2 Minuten.
 
 ## Konventionen
 
@@ -145,3 +174,5 @@ und hängt sonst beim Laden minutenlang.
 * Alles Inhaltliche gehört nach `assets/*.json`, nicht in den Code.
 * Generator-Funktionen bleiben rein (keine globale Zustandsänderung), damit Chunks parallel entstehen.
 * Fehlende Material- oder Strukturnamen werfen beim Laden eine Exception mit dem Namen.
+* Neue Einstellungen, die man live tunen will, als Konsolenvariable in `GameCommands.cpp` registrieren
+  (Namen wie in `settings.json`, z. B. `renderer.fov`).

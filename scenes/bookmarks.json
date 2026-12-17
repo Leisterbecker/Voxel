@@ -1,0 +1,12 @@
+{
+  "//": "Bookmarks: name, pos (Fuesse, m), look (yaw, pitch in Grad), hour. Konsole: bm add/go/del",
+  "bookmarks": [
+    {"name":"dorf","pos":[609.0,15.5,728.0],"look":[0.0,0.0],"hour":9.5,"note":"Steinbrunn vom Suedrand, Startdorf"},
+    {"name":"turm","pos":[700.0,34.0,628.0],"look":[-6.0,-18.0],"hour":10.5,"note":"Turm noerdlich von Steinbrunn, ueber den Baeumen"},
+    {"name":"ruinen","pos":[280.0,54.0,520.0],"look":[-37.0,-10.0],"hour":16.0,"note":"Ruinen in den Bergen, Blick von oben"},
+    {"name":"luftbild","pos":[609.0,60.0,790.0],"look":[0.0,-25.0],"hour":8.5,"note":"Dorf und Umgebung aus der Luft"},
+    {"name":"kristallhoehle","pos":[620.7,-102.3,716.5],"look":[49.0,2.0],"hour":12.0,"note":"Amethyst-Hoehle (--find-caves)"},
+    {"name":"tropfsteinhoehle","pos":[638.6,-6.3,676.6],"look":[-48.0,2.0],"hour":12.0,"note":"Kalkstein-Hoehle mit Tropfsteinen"},
+    {"name":"mooshoehle","pos":[676.9,-15.9,735.0],"look":[-48.0,1.0],"hour":12.0,"note":"Moos-Hoehle nahe der Oberflaeche"}
+  ]
+}

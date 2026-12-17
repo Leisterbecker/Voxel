@@ -31,6 +31,7 @@ namespace vox {
 
 struct SurfaceBiome {
     std::string name;
+    std::string label; // display name (UI), defaults to name
     int priority = 0;
     vec2 temperature{-10, 10}, humidity{-10, 10}, elevation{-1e9f, 1e9f};
     bool climateRestricted = false;
@@ -62,6 +63,7 @@ struct SurfaceBiome {
     std::vector<int> specialFrom;
     // Terrain shaping, blended by climate membership.
     float heightOffset = 0.0f, terraceStep = 0.0f, terraceStrength = 0.0f;
+    vec3 mapColor{0.5f}; // sRGB 0..1, for maps ("mapColor" in biomes.json, else the surface material color)
 };
 
 struct CaveDecoration {
@@ -72,6 +74,7 @@ struct CaveDecoration {
 
 struct UndergroundBiome {
     std::string name;
+    std::string label; // display name (UI), defaults to name
     vec2 center{0, 0};
     float minDepth = 0.0f, maxDepth = 1e9f; // meters below surface
     float caveBias = 0.0f;                  // > 0: larger caverns
@@ -80,6 +83,26 @@ struct UndergroundBiome {
     std::vector<CaveDecoration> decorations;
     std::unordered_map<int, float> surfaceAffinity; // surface biome index -> score bonus
     float affinityDepth = 40.0f;                    // affinity fades out over this depth (m)
+    vec3 mapColor{0.5f};                            // sRGB 0..1 ("mapColor", else the floor/wall material color)
+};
+
+// Surface data of one map sample (see WorldGenerator::sampleSurfaceGrid).
+struct MapSample {
+    enum Flags : u8 { VILLAGE = 1, PATH = 2, RIVER = 4 };
+    float height = 0;      // level-0 voxels
+    float water = 0;       // water surface (voxels): sea level or a river/lake above it
+    float temperature = 0; // 0..1
+    float humidity = 0;    // 0..1
+    u8 biome = 0;
+    u8 flags = 0;
+    u8 ground = 0;         // ground feature bits (WorldGenerator column flags: trail 4, old path 16, cobble 32, mud 64, wallow 128)
+};
+
+// What a point below (or above) the surface is made of, without decorations and structures.
+struct CaveSample {
+    enum State : u8 { ROCK, AIR, LIQUID, OPEN_AIR, OPEN_WATER }; // OPEN_*: above the terrain surface
+    State state = ROCK;
+    u8 underground = 0; // underground biome index (valid below the surface)
 };
 
 struct Placement {
@@ -121,6 +144,21 @@ public:
     dvec3 findSpawn() const;
     float voxelSize() const { return voxelSize_; }
     float seaLevelVoxels() const { return seaLevel_; }
+    int seed() const { return seed_; }
+
+    // --- Map and debug queries (pure, thread-safe) ---
+    // nx*nz samples at level-0 voxel coords (x0 + i*step, z0 + j*step); x0 and z0 must be multiples of step.
+    // Output index i + j*nx. Same results as the chunk generator (height incl. village flattening).
+    void sampleSurfaceGrid(i64 x0, i64 z0, int nx, int nz, int step, MapSample* out) const;
+    // Classifies `count` points (level-0 voxel coords) whose column has the given surface height and biome.
+    // Cave noise is sampled exactly here, while chunks interpolate it, so borders can differ by a voxel or two.
+    void sampleCaves(int count, const double* x, const double* y, const double* z, const float* surfaceHeight,
+                     const u8* surfaceBiome, CaveSample* out, const float* waterLevel = nullptr) const;
+    int surfaceBiomeCount() const { return static_cast<int>(surface_.size()); }
+    const SurfaceBiome& surfaceBiome(int i) const { return surface_[i]; }
+    int undergroundBiomeCount() const { return static_cast<int>(underground_.size()); }
+    const UndergroundBiome& undergroundBiomeInfo(int i) const { return underground_[i]; }
+    const MaterialRegistry& materials() const { return mats_; }
 
 private:
     struct Raw {
@@ -218,6 +256,8 @@ private:
     Poi buildPoi(int type, i64 cellX, i64 cellZ) const;
     bool reserved(double x, double z) const;
     int undergroundBiome(float a, float b, float depthMeters, int surfaceBiome) const;
+    // Shared by chunk generation and sampleCaves: is this point (depth below surface in voxels) cave space?
+    bool caveCarved(float cheese, float tunnelA, float tunnelB, float depth, const UndergroundBiome& u) const;
     void stamp(MaterialId* ws, int level, i64vec3 originL, const Placement& p) const;
 
     const MaterialRegistry& mats_;
@@ -231,7 +271,7 @@ private:
     float mountainStart_, mountainEnd_;
     float riverWidth_, riverValley_, riverDepth_;
     float cliffSlope_;
-    float caveMinDepth_, cheeseThreshold_, tunnelWidth_;
+    float caveMinDepth_, caveFade_, cheeseThreshold_, tunnelWidth_;
     int caveMaxLevel_;
 
     NoiseField nCont_, nHills_, nMountMask_, nMount_, nRiver_, nTemp_, nHumid_, nDetail_, nStrata_;

@@ -1,8 +1,8 @@
 {
-  "//": "Surface biomes are picked by priority (highest first): the first whose elevation (m) and climate (temperature/humidity, 0..1) ranges match wins. Underground biomes are picked per voxel from two 3D noise values (center = preferred noise coordinates), depth limits and an optional affinity to the surface biome above. grass: density = share of 0.5 m cells holding a tuft, maxHeight in m.",
+  "//": "label/mapColor: name and color (sRGB hex) on maps; mapColor defaults to the surface (or cave floor) material color. Surface biomes are picked by priority (highest first): the first whose elevation (m) and climate (temperature/humidity, 0..1) ranges match wins. Underground biomes are picked per voxel from two 3D noise values (center = preferred noise coordinates), depth limits and an optional affinity to the surface biome above. grass: density = share of 0.5 m cells holding a tuft, maxHeight in m.",
   "surface": [
     {
-      "name": "wetland", "special": "wetland", "from": ["meadow", "forest", "birch_forest", "taiga"],
+      "name": "wetland", "label": "Feuchtgebiet", "mapColor": "#6b6b38", "special": "wetland", "from": ["meadow", "forest", "birch_forest", "taiga"],
       "//": "Silted-up basins from the hydrology: moor and swamp with sedges, bog pools, birches and dead trees.",
       "surface": "bog_moss", "subsurface": "peat", "underwater": "peat", "path": "trail",
       "strata": ["stone", "stone_dark"], "strataThickness": 2.5,
@@ -26,7 +26,7 @@
       ]
     },
     {
-      "name": "shore", "special": "shore", "from": ["meadow", "forest", "birch_forest", "taiga", "mountains"],
+      "name": "shore", "label": "Ufer", "mapColor": "#8cbf73", "special": "shore", "from": ["meadow", "forest", "birch_forest", "taiga", "mountains"],
       "//": "Banks of rivers, lakes and ponds (up to shoreHeight above the water).",
       "surface": "grass", "subsurface": "dirt", "underwater": "lakebed", "cliff": "stone",
       "strata": ["stone", "stone_light"], "strataThickness": 2.5,
@@ -47,7 +47,7 @@
       ]
     },
     {
-      "name": "snow", "priority": 100, "elevation": [92, 100000],
+      "name": "snow", "label": "Schnee", "mapColor": "#f0f2f7", "priority": 100, "elevation": [92, 100000],
       "surface": "snow", "subsurface": "snow", "cliff": "stone", "underwater": "gravel",
       "strata": ["stone", "stone_dark", "stone_light"], "strataThickness": 2.5,
       "vegetation": [
@@ -56,14 +56,14 @@
       ]
     },
     {
-      "name": "mesa_peaks", "priority": 95, "elevation": [46, 110], "climate": { "temperature": [0.6, 1.0], "humidity": [0.0, 0.44] },
+      "name": "mesa_peaks", "label": "Mesa-Gipfel", "mapColor": "#b5532e", "priority": 95, "elevation": [46, 110], "climate": { "temperature": [0.6, 1.0], "humidity": [0.0, 0.44] },
       "surface": "red_sand", "subsurface": "sandstone_orange", "cliff": "sandstone_red", "underwater": "red_sand", "path": "red_sand",
       "strata": ["sandstone_red", "sandstone_orange", "sandstone_light", "sandstone_red_dark", "sandstone_orange", "sandstone_light"], "strataThickness": 1.6,
       "grass": { "density": 0.08, "maxHeight": 0.25, "materials": ["grass_blade_dry"] },
       "vegetation": [ { "layer": "small", "structure": "rock_sandstone", "density": 0.03 } ]
     },
     {
-      "name": "mountains", "priority": 90, "elevation": [46, 92],
+      "name": "mountains", "label": "Berge", "mapColor": "#807f73", "priority": 90, "elevation": [46, 92],
       "surface": "mountain_grass", "subsurface": "gravel", "cliff": "stone", "underwater": "gravel",
       "strata": ["stone", "stone_dark", "stone_light", "stone"], "strataThickness": 2.0,
       "grass": { "density": 0.35, "maxHeight": 0.3, "materials": ["grass_blade_cold", "grass_blade"] },
@@ -82,7 +82,7 @@
       ]
     },
     {
-      "name": "beach", "priority": 80, "elevation": [-3, 0.9],
+      "name": "beach", "label": "Strand", "mapColor": "#dbcc94", "priority": 80, "elevation": [-3, 0.9],
       "surface": "sand", "subsurface": "sand", "underwater": "sand", "cliff": "stone",
       "strata": ["sandstone_light", "stone"], "strataThickness": 1.5,
       "vegetation": [
@@ -93,7 +93,7 @@
       ]
     },
     {
-      "name": "badlands", "priority": 50, "climate": { "temperature": [0.6, 1.0], "humidity": [0.0, 0.44] },
+      "name": "badlands", "label": "Badlands", "mapColor": "#c77340", "priority": 50, "climate": { "temperature": [0.6, 1.0], "humidity": [0.0, 0.44] },
       "surface": "red_sand", "subsurface": "sandstone_orange", "cliff": "sandstone_red", "underwater": "red_sand", "path": "red_sand",
       "strata": ["sandstone_red", "sandstone_orange", "sandstone_light", "sandstone_red_dark", "sandstone_orange"], "strataThickness": 1.2,
       "terrain": { "heightOffset": 6, "terraceStep": 3.5, "terraceStrength": 0.85 },
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "name": "taiga", "priority": 40, "climate": { "temperature": [0.0, 0.38] },
+      "name": "taiga", "label": "Taiga", "mapColor": "#38614d", "priority": 40, "climate": { "temperature": [0.0, 0.38] },
       "surface": "grass_cold", "subsurface": "dirt",
       "strata": ["stone", "stone_dark"], "strataThickness": 2.5,
       "grass": { "density": 0.4, "maxHeight": 0.5, "tallShare": 0.15, "tallHeight": 0.8, "materials": ["grass_blade_cold", "grass_blade_dark"] },
@@ -137,7 +137,7 @@
       ]
     },
     {
-      "name": "birch_forest", "priority": 35, "climate": { "temperature": [0.38, 0.6], "humidity": [0.5, 0.6] },
+      "name": "birch_forest", "label": "Birkenwald", "mapColor": "#739e40", "priority": 35, "climate": { "temperature": [0.38, 0.6], "humidity": [0.5, 0.6] },
       "surface": "grass", "subsurface": "dirt",
       "strata": ["stone", "stone_light"], "strataThickness": 2.5,
       "grass": { "density": 0.6, "maxHeight": 0.7, "tallShare": 0.25, "tallHeight": 1.2, "seed": "grass_seed",
@@ -167,7 +167,7 @@
       ]
     },
     {
-      "name": "forest", "priority": 30, "climate": { "humidity": [0.56, 1.0] },
+      "name": "forest", "label": "Wald", "mapColor": "#33732e", "priority": 30, "climate": { "humidity": [0.56, 1.0] },
       "surface": "grass", "subsurface": "dirt",
       "strata": ["stone", "stone_dark"], "strataThickness": 2.5,
       "grass": { "density": 0.38, "maxHeight": 0.6, "tallShare": 0.12, "tallHeight": 1.0,
@@ -207,7 +207,7 @@
       ]
     },
     {
-      "name": "meadow", "priority": 0,
+      "name": "meadow", "label": "Wiese", "mapColor": "#78b354", "priority": 0,
       "surface": "grass", "subsurface": "dirt",
       "strata": ["stone", "stone_light", "stone"], "strataThickness": 2.5,
       "grass": { "density": 0.7, "maxHeight": 0.8, "tallShare": 0.3, "tallHeight": 1.3, "seed": "grass_seed",
@@ -241,14 +241,14 @@
   ],
   "underground": [
     {
-      "name": "stone_caves", "center": [0.0, 0.0],
+      "name": "stone_caves", "label": "Steinhoehlen", "mapColor": "#8c8c8c", "center": [0.0, 0.0],
       "decorations": [
         { "type": "stalactite", "material": "stone_dark", "density": 0.004 },
         { "type": "stalagmite", "material": "stone", "density": 0.003 }
       ]
     },
     {
-      "name": "mossy_caves", "center": [0.35, 0.25], "maxDepth": 50, "floor": "moss",
+      "name": "mossy_caves", "label": "Mooshoehlen", "mapColor": "#4f9a3a", "center": [0.35, 0.25], "maxDepth": 50, "floor": "moss",
       "surfaceAffinity": { "forest": 0.35, "birch_forest": 0.3, "meadow": 0.15 },
       "decorations": [
         { "type": "vine", "material": "vine", "density": 0.04 },
@@ -256,12 +256,12 @@
       ]
     },
     {
-      "name": "crystal_caves", "center": [-0.4, 0.3], "minDepth": 20, "caveBias": 0.06,
+      "name": "crystal_caves", "label": "Kristallhoehlen", "mapColor": "#a070e0", "center": [-0.4, 0.3], "minDepth": 20, "caveBias": 0.06,
       "wall": "amethyst_rock", "floor": "amethyst_rock", "ceiling": "amethyst_rock",
       "decorations": [ { "type": "crystal", "material": "amethyst_crystal", "density": 0.012 } ]
     },
     {
-      "name": "dripstone_caves", "center": [0.15, -0.4],
+      "name": "dripstone_caves", "label": "Tropfsteinhoehlen", "mapColor": "#c9a070", "center": [0.15, -0.4],
       "wall": "limestone", "floor": "limestone", "ceiling": "limestone",
       "surfaceAffinity": { "badlands": 0.5 },
       "decorations": [
@@ -270,13 +270,13 @@
       ]
     },
     {
-      "name": "frozen_caves", "center": [0.45, -0.1], "maxDepth": 60,
+      "name": "frozen_caves", "label": "Eishoehlen", "mapColor": "#a8dcf2", "center": [0.45, -0.1], "maxDepth": 60,
       "wall": "ice", "floor": "snow", "ceiling": "ice",
       "surfaceAffinity": { "snow": 0.8, "taiga": 0.35 },
       "decorations": [ { "type": "stalactite", "material": "ice", "density": 0.02 } ]
     },
     {
-      "name": "magma_depths", "center": [-0.3, -0.35], "minDepth": 70, "caveBias": 0.05,
+      "name": "magma_depths", "label": "Magmatiefen", "mapColor": "#c0402a", "center": [-0.3, -0.35], "minDepth": 70, "caveBias": 0.05,
       "wall": "basalt", "floor": "basalt", "ceiling": "basalt", "liquid": "lava", "liquidBelow": -95,
       "decorations": [ { "type": "stalagmite", "material": "basalt", "density": 0.01 } ]
     }

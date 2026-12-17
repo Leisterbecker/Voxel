@@ -90,22 +90,46 @@ public:
     void setRenderScale(float scale);
     float renderScale() const { return settings_.renderScale; }
     void setVsync(bool vsync);
+    bool vsync() const { return settings_.vsync; }
+    // The world's GPU buffers were recreated (asset reload): rebind them. The GPU must be idle.
+    void rebindWorld() { writeDescriptors(); }
     VkExtent2D renderExtent() const { return target_.extent; }
     VkExtent2D swapchainExtent() const { return swapExtent_; }
     u32 frameIndex() const { return frameCounter_; }
-    // Saves the next rendered frame as BMP (used for automated screenshots).
-    void requestScreenshot(const std::filesystem::path& path) { screenshotPath_ = path; }
+    // Saves the next rendered frame as BMP (used for automated screenshots). With `withUi` the final
+    // swapchain image including the ImGui overlay is saved instead of the HDR scene.
+    void requestScreenshot(const std::filesystem::path& path, bool withUi = false) {
+        screenshotPath_ = path;
+        screenshotUi_ = withUi && swapchainReadable_;
+    }
+    VkFormat swapchainFormat() const { return swapFormat_; }
+    // Called each frame while recording, after the world uploads and before the overlay is drawn.
+    // `frameSlot` (0..FRAMES-1) identifies resources the GPU may still use from FRAMES frames ago.
+    using UploadHook = std::function<void(VkCommandBuffer cmd, int frameSlot)>;
+    int addUploadHook(UploadHook hook) {
+        uploadHooks_.emplace_back(++hookCounter_, std::move(hook));
+        return hookCounter_;
+    }
+    void removeUploadHook(int id) {
+        std::erase_if(uploadHooks_, [id](const auto& h) { return h.first == id; });
+    }
     bool screenshotPending() const { return !screenshotPath_.empty(); }
     double gpuFrameMs() const { return gpuMs_; }
     // Smoothed GPU time per pass (see PASS_NAMES).
     static constexpr int PASS_COUNT = 8;
     static constexpr const char* PASS_NAMES[PASS_COUNT] = {"sky",      "raymarch", "indirect",  "temporal",
                                                           "volumetric", "exposure", "composite", "taa"};
+    static constexpr const char* PASS_LABELS[PASS_COUNT] = {"Himmel",      "Raymarching", "Indirektes Licht",
+                                                            "Licht (temporal)", "Volumetrik", "Belichtung",
+                                                            "Composite",   "TAA"}; // profiler (German UI)
     double passMs(int pass) const { return passMs_[pass]; }
     std::string passTimings() const;
     // Eye adaptation state from the GPU (one frame or so behind).
     float exposure() const;
     float averageLuminance() const;
+    double gpuLastFrameMs() const { return gpuLastMs_; } // all passes of the last measured frame (benchmarks)
+    const std::vector<std::pair<const char*, float>>& gpuPasses() const { return gpuPasses_; } // last frame, raw
+    const char* deviceName() const { return vk_->properties.deviceName; }
 
 private:
     void createSwapchain();
@@ -117,6 +141,7 @@ private:
     void initImGui();
     void writeDescriptors();
     void saveScreenshot();
+    void saveUiScreenshot();
 
     static constexpr int FRAMES = GpuWorld::FRAMES;
     struct Frame {
@@ -162,6 +187,10 @@ private:
     Buffer screenshotBuffer_;
     std::filesystem::path screenshotPath_;
     bool screenshotCopied_ = false;
+    bool screenshotUi_ = false;
+    bool swapchainReadable_ = false;
+    std::vector<std::pair<int, UploadHook>> uploadHooks_;
+    int hookCounter_ = 0;
     int screenshotFrame_ = -1;
 
     VkDescriptorSetLayout setLayout_ = VK_NULL_HANDLE;
@@ -184,6 +213,8 @@ private:
     u32 frameCounter_ = 0;
     double gpuMs_ = 0.0;
     std::array<double, PASS_COUNT> passMs_{};
+    double gpuLastMs_ = 0.0;
+    std::vector<std::pair<const char*, float>> gpuPasses_;
     float timestampPeriod_ = 1.0f;
 };
 

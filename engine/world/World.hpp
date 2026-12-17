@@ -87,6 +87,8 @@ public:
         size_t modifiedChunks = 0;
         size_t waitingForGpu = 0; // chunks without GPU memory (drawn from a coarser level until a retry succeeds)
         int committedLevels = 0;
+        int syncedLevels = 0;       // committed box == target box (nothing left to load for the current camera)
+        u64 chunksGenerated = 0;    // total since the world was created
     };
     Stats stats() const;
     // GPU memory the committed boxes need: chunk records (non-uniform chunks) and dense bricks, per level.
@@ -99,6 +101,23 @@ public:
     // Diagnostics: chunks of `level` inside the ellipsoid (radii in level-0 voxels, around `camera`) that are not
     // drawn at this level yet (not generated or no GPU memory). `nearFraction` counts only the inner part.
     size_t notShownInRegion(int level, dvec3 camera, double radiusXZ, double radiusY, double nearFraction = 1.0) const;
+
+    // CPU memory of the loaded chunks (iterates all chunks: call a few times per second at most).
+    struct MemoryStats {
+        size_t entries[MAX_LEVELS] = {};     // loaded or pending chunk slots
+        size_t denseChunks[MAX_LEVELS] = {}; // chunks with voxel data (not uniform)
+        size_t denseBricks[MAX_LEVELS] = {};
+        size_t modifiedChunks = 0;
+        double cpuMB = 0;                    // chunk objects + dense bricks
+    };
+    MemoryStats memoryStats() const;
+
+    // Player edits (modified level-0 chunks), e.g. to carry them over when the world is rebuilt.
+    using ModifiedChunks = std::unordered_map<i64vec3, std::shared_ptr<Chunk>, I64Vec3Hash>;
+    const ModifiedChunks& modifiedChunks() const { return modified_; }
+    void restoreModified(ModifiedChunks chunks) { modified_ = std::move(chunks); } // before the first update()
+    // Waits until no generation job of this world runs (no new ones start without update()).
+    void waitIdle() const;
 
 private:
     struct Entry {
@@ -141,11 +160,12 @@ private:
     JobSystem& jobs_;
     ChunkGpuSink& gpu_;
     std::vector<Level> levels_;
-    std::unordered_map<i64vec3, std::shared_ptr<Chunk>, I64Vec3Hash> modified_; // level-0 chunks
+    ModifiedChunks modified_; // level-0 chunks
 
     std::mutex completedMutex_;
     std::vector<Completed> completed_;
     size_t gpuChunks_ = 0;
+    u64 chunksGenerated_ = 0;
     std::shared_ptr<std::atomic<int>> inFlight_ = std::make_shared<std::atomic<int>>(0);
 };
 

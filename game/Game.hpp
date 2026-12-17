@@ -1,5 +1,10 @@
 #pragma once
+#include "AssetWatcher.hpp"
+#include "Console.hpp"
+#include "DevData.hpp"
+#include "MapView.hpp"
 #include "Player.hpp"
+#include "ProfilerView.hpp"
 #include "core/JobSystem.hpp"
 #include "platform/Window.hpp"
 #include "render/GpuWorld.hpp"
@@ -11,8 +16,10 @@
 #include "world/Structures.hpp"
 #include "world/World.hpp"
 #include "world/WorldGenerator.hpp"
+#include "world/WorldMap.hpp"
 
 #include <entt/entt.hpp>
+#include <nlohmann/json.hpp>
 
 #include <filesystem>
 #include <memory>
@@ -34,8 +41,13 @@ struct LaunchOptions {
     bool hidden = false;
     int width = 0, height = 0;
     int debugView = 0;
+    bool screenshotUi = false;           // --ui: screenshot includes the ImGui overlay (debug window, map)
     std::filesystem::path map;           // write a top-down world map and exit
     double mapRadius = 1500.0;           // meters
+    bool mapRadiusSet = false;
+    int mapSize = 768;                   // pixels (--map)
+    MapLayerParams mapParams;            // --map-layer, --map-depth, --map-y (also the in-game map's start layer)
+    bool showMap = false;                // open the in-game map at start
     bool findCaves = false;              // with --map: also list cave spots
     std::filesystem::path catalog;       // render every structure variant to <dir>/<id>.bmp and exit
     std::string catalogFilter;           // with --catalog: comma-separated structure ids (empty = all)
@@ -46,7 +58,14 @@ struct LaunchOptions {
     int captureEvery = 0;                // with --move: also save a frame every n frames (<screenshot>_NNNN.bmp)
     u32 featuresOff = 0;                 // --features-off shadows,ao,indirect,water,temporal,exposure (profiling)
     double streamTest = 0.0;             // > 0: headless streaming test for this many seconds (see StreamTest.hpp)
+    bool mapVerify = false;              // with --map: compare the cave section with generated chunks
     std::filesystem::path settingsOverride; // JSON merge-patch applied on top of assets/settings.json
+    std::vector<std::string> exec;          // console commands to run at start (--exec, repeatable)
+    std::filesystem::path script;           // --script: console script to run at start
+    std::filesystem::path scene;            // --scene: screenshot series / benchmarks from a JSON scene
+    std::filesystem::path out;              // --out: output directory of a scene
+    std::string bookmark;                   // --bookmark: start at a bookmark
+    std::vector<std::filesystem::path> compare; // --compare a b: image/benchmark comparison, no GPU
     static LaunchOptions parse(int argc, char** argv);
 };
 
@@ -59,11 +78,56 @@ public:
 private:
     void updateEditing(const Input& in, const dvec3& eye, const vec3& fwd);
     void drawUi(double fps, const dvec3& eye);
-    FrameUniforms buildUniforms(const dvec3& eye, const vec3& fwd, float time);
-    void teleport(dvec3 voxelPos);
+    // `time`: real seconds (the renderer derives the frame time from it, e.g. for eye adaptation);
+    // `skyTime`: animation time of sky and clouds (fixed in automated runs for reproducible images).
+    FrameUniforms buildUniforms(const dvec3& eye, const vec3& fwd, float time, float skyTime);
+    void teleport(dvec3 voxelPos, double liftMeters = 2.0);
+    void setMapOpen(bool open);
     void drawWeatherUi();
     void updateFogBase(const dvec3& eye, float dt);
     VolumetricSettings volumetricSettings() const;
+    void setConsoleOpen(bool open);
+    void updateMouseCapture();
+
+public:
+    // --- Assets and hot reload (GameAssets.cpp) ---
+    // The JSON files after the --settings override and console patches.
+    struct AssetJson {
+        nlohmann::json settings, materials, structures, worldgen, biomes;
+        bool operator==(const AssetJson&) const = default;
+    };
+    struct LoadedAssets {
+        AssetJson json;
+        WorldSettings world;
+        float voxelSize = 0.1f;
+        std::unique_ptr<MaterialRegistry> materials; // declared before what references it
+        std::unique_ptr<StructureLibrary> structures;
+        std::unique_ptr<WorldGenerator> generator;
+    };
+
+private:
+    LoadedAssets loadAssets() const; // throws with the offending file in the message
+    // Reloads all assets. Material colors only: updates the GPU table. Otherwise rebuilds the world,
+    // keeping the player position and (with unchanged material ids) the player's edits. Keeps the old
+    // world if loading fails.
+    bool reloadAssets(bool forceRebuild);
+    void applyLiveSettings(const nlohmann::json& settings);
+    void initGpuWorld(const nlohmann::json& settings);
+    void resolveBuildMaterials(const nlohmann::json& settings);
+    // Console patch "file.a.b.0" -> sets /a/b/0 in assets/<file>.json at runtime and reloads.
+    bool setAssetPatch(const std::string& path, const std::string& value);
+
+    // --- Console commands and variables (GameCommands.cpp) ---
+    void registerCommands();
+
+    // --- Tools for reproducible runs: bookmarks, camera paths, benchmarks, scenes (GameTools.cpp) ---
+    void registerToolCommands();
+    CameraKey camera() const;
+    void setCamera(const CameraKey& k);
+    void updateSettled();   // after rendering: counts frames in which nothing is left to load
+    void updatePlayback(float dt);
+    void prepareScene();    // before loading assets: scene settings, patches, window size
+    std::vector<std::string> compileScene() const;
 
     LaunchOptions options_;
     float voxelSize_ = 0.1f;
@@ -93,8 +157,11 @@ private:
     float fogBaseTimer_ = 0.0f;
     bool fogBaseValid_ = false;
 
-    MaterialRegistry materials_;
-    StructureLibrary structures_;
+    AssetJson assetJson_;
+    WorldSettings worldSettings_;
+    std::vector<std::pair<std::string, nlohmann::json>> patches_; // "file:/json/pointer" -> value
+    std::unique_ptr<MaterialRegistry> materials_;
+    std::unique_ptr<StructureLibrary> structures_;
     std::unique_ptr<WorldGenerator> generator_;
     std::unique_ptr<JobSystem> jobs_;
     std::unique_ptr<Window> window_;
@@ -103,6 +170,35 @@ private:
     Renderer renderer_;
     std::unique_ptr<World> world_;
     std::unique_ptr<PlayerSystem> players_;
+    std::unique_ptr<MapView> map_;
+    std::unique_ptr<Console> console_;
+    ProfilerView profiler_;
+    ProfilerContext profilerContext() const { return {jobs_.get(), world_.get(), &gpuWorld_, &renderer_}; }
+    std::unique_ptr<AssetWatcher> watcher_;
+    bool autoReload_ = true;
+    float timeSpeed_ = 1.0f; // in-game hours per real minute while time runs
+    float animTime_ = -1.0f; // shader animation time (clouds); < 0: real time. Fixed in automated runs
+    bool quit_ = false;
+
+    std::unique_ptr<DevStore> dev_;
+    nlohmann::json scene_;          // loaded --scene file
+    nlohmann::json sceneSettings_;  // scene "settings": merge patch over settings.json
+    std::filesystem::path sceneOut_;
+    bool scripted_ = false;         // --script / --scene: no mouse capture, quit at the end
+    int settleFrames_ = 0;
+    double lastFrameMs_ = 0;
+    struct Playback {
+        std::string name;
+        CameraPath path;
+        double seconds = 10;
+        double elapsed = 0;
+        bool loading = true;
+        std::filesystem::path benchOut; // empty: no benchmark
+        BenchRecorder bench;
+        std::vector<JobSystem::CategoryStats> jobsAtStart;
+        u64 chunksAtStart = 0;
+    };
+    std::optional<Playback> playback_;
 
     entt::registry registry_;
     entt::entity player_ = entt::null;

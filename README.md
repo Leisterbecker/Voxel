@@ -128,30 +128,70 @@ Linux: `cmake --preset ninja-release && cmake --build --preset ninja-release`, S
 | Rechte Maustaste | Bauen (Kugel) |
 | Mausrad | Pinselgröße |
 | 1–9 | Baumaterial |
+| M | Karte (Vollbild) ein/aus |
+| ^ (bzw. \`) oder F4 | Konsole ein/aus |
 | F1 | Oberfläche ein/aus |
 | F2 | Screenshot |
 | F3 | Debug-Ansicht durchschalten |
+| F5 | Profiler |
 | Esc | Maus freigeben (Klick ins Fenster fängt sie wieder) |
 
 Im Debug-Fenster: Tageszeit, Grafikoptionen, Wetter (Voreinstellungen, Regler für jeden Wert, Mondphase,
 Qualität des volumetrischen Lichts), LOD-Statistik, nahe Orte mit Teleport.
 
+**Karte:** Oben rechts läuft eine Minimap mit. `M` öffnet die Vollbildkarte: Ziehen verschiebt, das Mausrad zoomt,
+ein Klick teleportiert (auf der Höhlen-Ebene in die Höhle, sonst auf die Oberfläche). Ebenen (Tasten 1–6): Biome,
+Höhe, Temperatur, Feuchte, Untergrundbiome und Höhlen-Querschnitt in wählbarer Tiefe oder absoluter Höhe.
+Der Tooltip zeigt Höhe, Biom, Klima, Chunk und am Schnitt Fels/Höhle samt Untergrundbiom.
+
+**Konsole** (`^` oder F4): Befehle mit Tab-Ergänzung und Verlauf (Pfeiltasten), mehrere Befehle mit `;` trennen.
+
+| Befehl | Wirkung |
+|---|---|
+| `help [befehl]`, `cvars [filter]` | Befehle bzw. Variablen mit Wert auflisten |
+| `set <var> <wert>`, `get`, `toggle` | Variable ändern, z. B. `set renderer.fov 90`, `set player.walkSpeed 8`, `set time.hour 18` |
+| `set <datei>.<pfad> <wert>` | Laufzeit-Patch einer Asset-Datei, z. B. `set worldgen.caves.cheeseThreshold 0.45` oder `set biomes.surface.0.mapColor "#ff0000"`; die Welt wird neu aufgebaut. `patches` zeigt, `unset` entfernt Patches (nicht gespeichert). |
+| `tp x y z`, `tp x z`, `tp <ort>`, `tp spawn` | Teleport (Meter, `~` relativ) |
+| `pos`, `pois [filter]` | Position mit Startoptionen zum Wiederholen; Orte in der Nähe |
+| `time [h]`, `seed [zahl]` | Uhrzeit; Seed anzeigen bzw. setzen (neue Welt) |
+| `give <material> [platz]`, `materials` | Baumaterial auf Platz 1–9 legen; Materialien auflisten |
+| `reload`, `regen` | Assets neu laden; Welt neu generieren |
+| `bm …`, `path …`, `cam`, `look` | Bookmarks, Kamerapfade, Kamera exakt setzen (siehe *Reproduzierbare Läufe*) |
+| `wait <s>`, `waitframes <n>`, `waitload`, `stop` | Skripte: warten bzw. Warteschlange leeren |
+| `stats` | Welt-, Job- und GPU-Speicherstatistik |
+| `profile [frames]`, `profile trace <s> [datei]` | Profil als Text; Trace aller Threads für ui.perfetto.dev |
+| `fly`, `noclip`, `map [ebene]`, `screenshot [datei] [ui]`, `exec <datei>`, `quit` | |
+
+**Hot-Reload:** Änderungen an `assets/*.json` und `.vox`-Modellen werden automatisch übernommen
+(`assets.autoReload`). Nur Materialfarben → ohne Neugenerierung; Spieler- und Grafikwerte → sofort;
+alles andere baut die Welt neu auf (Position und, bei unveränderten Materialien, die eigenen Bauten bleiben).
+Fehlerhafte Dateien werden mit Zeile/Spalte gemeldet, die bisherige Welt läuft weiter.
+
 ## Kommandozeile
 
 ```
 voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--weather name] [--volumetric 0-3]
-          [--fly] [--size w,h] [--screenshot datei.bmp] [--validation] [--debug-view 0-7]
+          [--fly] [--size w,h] [--screenshot datei.bmp [--ui]] [--validation] [--debug-view 0-7]
           [--move vx,vy,vz] [--move-frames n] [--walk] [--move-realtime]
           [--capture-every n] [--stream-test sekunden]
           [--features-off shadows,ao,indirect,water,temporal,exposure,volumetric]
-          [--settings override.json] [--map karte.bmp [--map-radius m] [--find-caves]]
+          [--settings override.json] [--show-map]
+          [--map karte.bmp [--map-radius m] [--map-size px] [--find-caves] [--map-verify]]
+          [--map-layer biomes|height|temperature|humidity|underground|caves] [--map-depth m | --map-y m]
+          [--exec "befehl; befehl"] [--script datei] [--bookmark name]
+          [--scene szene.json [--out ordner]] [--compare a b [--out ordner]]
 ```
 
-* `--map` rendert eine Draufsicht der Welt (Biome, Relief, Wasser, Dörfer, POIs) ohne GPU und beendet sich.
-  Mit `--find-caves` werden zusätzlich Höhlen mit Startpositionen aufgelistet.
+* `--map` rendert eine Draufsicht der Welt ohne GPU und beendet sich (derselbe Kachel-Renderer wie die Ingame-Karte:
+  Biome, Relief, Wasser mit eigenem Spiegel, Pfade, Dörfer, POIs). `--map-layer` wählt die Ebene, `--map-depth`
+  (Meter unter der Oberfläche) bzw. `--map-y` (absolute Höhe) den Schnitt der Untergrund-Ebenen. Mit `--find-caves`
+  werden zusätzlich Höhlen mit Startpositionen aufgelistet, `--map-verify` vergleicht die Karte mit echt
+  generierten Chunks.
 * `--screenshot` wartet, bis die Welt vollständig geladen ist, lässt die Lichtakkumulation einschwingen
   (`renderer.screenshotAccumulateFrames`, Standard 48), speichert ein Bild und beendet sich. Das Log nennt
-  danach den GPU-Speicherbedarf je LOD-Ebene.
+  danach den GPU-Speicherbedarf je LOD-Ebene. Mit `--ui` enthält das Bild die Oberfläche (Debug-Fenster, Minimap);
+  `--show-map` öffnet die Vollbildkarte (Ebene und Ausschnitt über `--map-layer`, `--map-depth`/`--map-y`,
+  `--map-radius`).
 * `--move` (mit `--screenshot`): fliegt nach dem Laden mit dieser Geschwindigkeit (m/s) für `--move-frames`
   Schritte à 1/30 s und nimmt das Bild sofort auf – Test für Streaming-Artefakte.
 * `--walk` läuft bei `--move` wie ein Spieler (W gedrückt, ab 5 m/s mit Shift; Richtung aus `--move`, echte Physik), `--move-realtime` bewegt nach echter Frame-Zeit,
@@ -162,7 +202,67 @@ voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--weather name] [--volume
 * `--features-off` schaltet Lichtanteile ab (Profiling); die GPU-Zeit je Pass steht im Log und im F1-Fenster.
 * `--stream-test` (ohne GPU): bewegt die Kamera in Echtzeit mit `--move` (Standard Gehtempo) über den Boden und
   meldet je LOD-Ebene Umschaltungen, Lücken im Sichtbereich und den GPU-Speicherbedarf.
+* `--scene` erzeugt eine Screenshot-Serie und Benchmarks aus einer Szenendatei und beendet sich
+  (siehe *Reproduzierbare Läufe*). `--script` führt eine Befehlsdatei aus, `--bookmark` startet an einem Bookmark.
+* `--compare a b` vergleicht zwei Screenshots, zwei Ordner oder zwei Benchmark-JSONs (ohne GPU).
+* `--exec` führt Konsolenbefehle beim Start aus (mehrfach möglich), z. B.
+  `--exec "set time.hour 19; tp Steinbrunn; set worldgen.terrain.hillAmplitude 20" --screenshot test.bmp`.
 * `--settings` legt eine JSON-Datei als Merge-Patch über `assets/settings.json`.
+
+## Profiling
+
+* **F5** öffnet den Profiler: Frame-Graph (gestapelte CPU-Phasen *Eingabe, Simulation, UI, Render, Nach Frame*,
+  GPU-Zeit als weiße Linie, Ziel-Framezeit; Maus darüber zeigt den einzelnen Frame), CPU-Bereiche mit Mittel und
+  Maximum, GPU-Zeit je Durchgang (Raymarching, indirektes Licht, Licht temporal, Belichtung, Composite, TAA – dieselbe
+  Messung wie im F1-Fenster), Job-Warteschlange je Kategorie
+  (Chunk-Generierung je LOD-Ebene, Kartenkacheln) mit Durchsatz und Worker-Auslastung, Speicher (Bricks, Records,
+  Upload je Frame, CPU-Chunks je Ebene).
+* **Trace:** Knopf „Trace 5 s“ oder `profile trace 5 datei.json` zeichnet alle Threads auf (Hauptthread-Phasen,
+  jeder Job als Balken auf seinem Worker, Zähler als Kurven). Die Datei in https://ui.perfetto.dev hineinziehen.
+* `profile [frames]` schreibt dieselben Zahlen ins Log; Benchmarks (`path play … bench`) speichern zusätzlich
+  CPU-Bereiche, GPU-Durchgänge und Job-Zeiten, `--compare` vergleicht auch diese.
+* Eigene Messpunkte: `VOX_PROFILE_SCOPE("Name");` (`engine/core/Profiler.hpp`), Zähler mit `prof::registerCounter`.
+* **Tracy** (optional): Preset `windows-tracy` bzw. `-DVOX_TRACY=ON` baut den Tracy-Client ein (alle Bereiche, Jobs,
+  Frames, Zähler). Dazu den Tracy-Profiler **v0.15.0** von https://github.com/wolfpld/tracy/releases starten und
+  verbinden; ohne verbundene GUI wird nichts aufgezeichnet.
+
+## Reproduzierbare Läufe (Bookmarks, Kamerapfade, Szenen, Benchmarks)
+
+Gemeinsame Orte und Pfade liegen im Repo, damit Entwickler und Claude dieselben Stellen ansehen:
+
+* `scenes/bookmarks.json` – Bookmarks: `bm add <name> [notiz]` speichert Position, Blick und Uhrzeit,
+  `bm <name>` springt hin, auf der Karte erscheinen sie als blaue Punkte (Liste im Kartenpanel).
+* `scenes/paths.json` – Kamerapfade: an mehreren Stellen `path key <name>`, dann `path save`.
+  `path play <name> <sekunden>` fliegt ihn ab (wartet vorher, bis der Start geladen ist),
+  mit `bench <datei.json>` als Benchmark (Frame- und GPU-Zeiten mit Perzentilen, erzeugte Chunks, Speicher).
+  `path shots <name> <anzahl> <praefix>` erzeugt eine Bildserie entlang des Pfads.
+* Skripte: Konsolenbefehle warten mit `wait <s>`, `waitframes <n>` und `waitload` (Welt, Uploads und
+  Kartenkacheln fertig); `screenshot` wartet auf das Bild. `exec datei` bzw. `--script datei` führt sie aus.
+* Szenen (`scenes/overview.json` als Vorlage): Liste von Aufnahmen (`bookmark` oder `pos`/`look`,
+  `hour`, `debugView`, `fov`, `ui`, `commands`, Pfad-Bildserien mit `path`/`frames`), Benchmarks entlang
+  von Pfaden sowie optional `settings` (Merge-Patch auf settings.json), `patches` (wie `set datei.pfad`),
+  `size` und `timeout`. Ergebnis: ein Ordner mit BMPs und Benchmark-JSONs.
+
+Vorher-Nachher-Vergleich:
+
+```bash
+voxelgame --scene scenes/overview.json --out vorher
+```
+
+```bash
+voxelgame --scene scenes/overview.json --out nachher
+```
+
+```bash
+voxelgame --compare vorher nachher --out vergleich
+```
+
+`vergleich/` enthält je Bild eine Gegenüberstellung *vorher | nachher | Differenz* und `compare.json`;
+Benchmarks werden mit Abweichung in Prozent ausgegeben. In Szenen ist die Wolkenanimation fest und `waitload` wartet die
+Lichtakkumulation ab; zwei Läufe mit gleichem Stand unterscheiden sich daher nur in < 1 % der Pixel (Restrauschen
+der temporalen Beleuchtung), was `--compare` nicht als Unterschied wertet (ohne GPU: `--settings scenes/headless.json`).
+Für Generator-Experimente reicht ein Lauf mit
+`--exec "set worldgen.caves.cheeseThreshold 0.45"` bzw. `patches` in der Szene.
 
 ## Anpassen
 
@@ -170,7 +270,7 @@ Fast alles ist datengetrieben in `assets/`:
 
 * `settings.json` – Voxelgröße, LOD-Ebenen, Sichtweite, GPU-Budget, Spielerwerte
 * `materials.json` – Farben, Variation, Leuchtkraft, Typ (fest / flüssig / Pflanze)
-* `biomes.json` – Ober- und Untergrundbiome
+* `biomes.json` – Ober- und Untergrundbiome (inkl. Anzeigename `label` und Kartenfarbe `mapColor`)
 * `worldgen.json` – Gelände, Flüsse, Höhlen, Noise, Dörfer, POIs
 * `structures.json` – Bäume, Häuser, Türme … (prozedurale Generatoren oder MagicaVoxel `.vox`)
 * `weather.json` – Wetter-Voreinstellungen (Dunst, Nebel, Wolken, Wind, Niederschlag, Nässe, Schnee, Gewitter)
