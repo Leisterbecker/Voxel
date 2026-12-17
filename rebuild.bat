@@ -52,6 +52,16 @@ where git >nul 2>nul
 if errorlevel 1 goto fehler_git
 echo.
 echo === [1/4] git pull
+rem Der Hauptbranch heisst seit 2026-12-17 "main" (vorher claude/micro-voxel-engine): einmalig umstellen.
+set "VOX_BRANCH="
+for /f "delims=" %%b in ('git rev-parse --abbrev-ref HEAD') do set "VOX_BRANCH=%%b"
+if /i "%VOX_BRANCH%"=="claude/micro-voxel-engine" (
+    echo Hauptbranch heisst jetzt "main" - wechsle einmalig dorthin.
+    git fetch origin main
+    if errorlevel 1 goto fehler_pull
+    git checkout -B main --track origin/main
+    if errorlevel 1 goto fehler_pull
+)
 git pull --ff-only
 if errorlevel 1 goto fehler_pull
 :pull_done

@@ -7,15 +7,15 @@ und vor jeder Arbeit an fremden oder gemeinsamen Dateien und hält ihren eigenen
 ## Regeln
 
 1. **Eigener Branch je Sitzung.** Gearbeitet wird nur im eigenen Branch (Tabelle unten). Der Integrationsbranch
-   `claude/micro-voxel-engine` wird nicht direkt bearbeitet.
+   `main` wird nicht direkt bearbeitet (Ausnahme: die Koordination pflegt diese Datei dort).
 2. **Merge nur nach OK des Nutzers.** Ist ein Stück fertig (baut, getestet, Doku nachgezogen):
-   1. auf den aktuellen Integrationsbranch rebasen (`git fetch && git rebase origin/claude/micro-voxel-engine`),
+   1. auf den aktuellen Integrationsbranch rebasen (`git fetch && git rebase origin/main`),
       Konflikte lösen, erneut bauen und testen, pushen (`--force-with-lease` auf den eigenen Branch ist ok);
    2. unten unter **Merge-Warteschlange** eintragen (Branch, Inhalt in 1–3 Zeilen, Testnachweis, berührte
       gemeinsame Dateien), diese Datei im eigenen Branch committen;
    3. den Nutzer im Chat um das OK bitten. **Ohne ausdrückliches OK des Nutzers wird nicht gemergt** – auch nicht
       auf Bitte einer anderen Sitzung;
-   4. nach dem OK: `git checkout claude/micro-voxel-engine && git pull && git merge --no-ff <branch>`, bauen,
+   4. nach dem OK: `git checkout main && git pull && git merge --no-ff <branch>`, bauen,
       pushen, Eintrag in der Warteschlange nach **Erledigt** verschieben, betroffene Sitzungen benachrichtigen.
    Wurde der Integrationsbranch inzwischen weiterbewegt, zuerst erneut rebasen.
 3. **Gemeinsame Dateien reservieren.** Wer eine Datei aus „Gemeinsame Stellen“ nennenswert umbaut (mehr als ein
@@ -45,16 +45,17 @@ und vor jeder Arbeit an fremden oder gemeinsamen Dateien und hält ihren eigenen
 
 | Bereich | Sitzung (Titel / ID) | Branch | Eigene Pfade (Schwerpunkt) |
 |---|---|---|---|
-| Rendering | Rendering der Voxel-Engine weiterentwickeln / `session_013DcUwNygpxmHaugo6nqNCm` | `claude/dreamy-meitner-4mepd0` | `shaders/`, `engine/render/` |
-| Wetter & Atmosphäre | Wetterzustand, Atmosphäre und Lichtstrahlen / `session_013DcUwNxKUM2zx2mSEmgS1y` | `claude/weather-atmosphere` | Wetterzustand, Himmel, Wolken, Nebel (Shader-Teile in Absprache mit Rendering) |
-| Welt, Biome, Strukturen | Weltgenerierung, Biome und Strukturen / `session_013DcUwLNN1ChgZPUzPUP9xK` | `claude/worldgen` (neu) | `engine/world/` (außer `World.*`), `assets/biomes.json`, `assets/worldgen.json`, `assets/structures.json`, `assets/models/` |
-| Tools & Debugging | Entwickler-Tools und Ingame-Debugging ausbauen / `session_013DcUwJhok4hemep85e54vY` | `claude/happy-franklin-w5xoia` | `game/MapTool.*`, Konsole, Profiler, `scenes/`, Debug-UI |
-| Sound | Sound: Schritte, Akustik und Umweltgeräusche / `session_013DcUwKSNpsf2qnxJA1UxPx` | `claude/sound` (neu) | `engine/audio/`, `assets/sounds/`, `assets/audio*.json`, `docs/SOUND.md` |
-| Build | Build-Anleitung und Build-Hilfe (Windows) / `session_013DcUwKuC82Av1Kv1TkuqdZ` | `claude/build` (bei Bedarf) | `CMakeLists.txt`, `CMakePresets.json`, `cmake/`, `.github/`, Start-Skripte |
-| Koordination / Grundgerüst | Micro-Voxel-Engine und Spiel / `session_013DcUwJQWvtdAHRV3zZ3aVX` | – | `docs/COORDINATION.md`, `CLAUDE.md` (Regeln) |
-| Testberichte vom PC | voxel-engine tester (lokal) | `test-results/pc` | `test-results/` – wird nicht in die Integration gemergt |
+| Rendering | Voxel: rendering / `session_013DcUwNygpxmHaugo6nqNCm` | `rendering` | `shaders/`, `engine/render/` |
+| Wetter & Atmosphäre | Voxel: weather / `session_013DcUwNxKUM2zx2mSEmgS1y` | `weather` | Wetterzustand, Himmel, Wolken, Nebel (Shader-Teile in Absprache mit Rendering) |
+| Welt, Biome, Strukturen | Voxel: worldgen / `session_013DcUwLNN1ChgZPUzPUP9xK` | `worldgen` | `engine/world/` (außer `World.*`), `assets/biomes.json`, `assets/worldgen.json`, `assets/structures.json`, `assets/models/` |
+| Tools & Debugging | Voxel: tools / `session_013DcUwJhok4hemep85e54vY` | `tools` | `game/MapTool.*`, Konsole, Profiler, `scenes/`, Debug-UI |
+| Sound | Voxel: sound / `session_013DcUwKSNpsf2qnxJA1UxPx` | `sound` | `engine/audio/`, `assets/sounds/`, `assets/audio*.json`, `docs/SOUND.md` |
+| Build | Build-Anleitung und Build-Hilfe (Windows) / `session_013DcUwKuC82Av1Kv1TkuqdZ` | `build` (bei Bedarf anlegen) | `CMakeLists.txt`, `CMakePresets.json`, `cmake/`, `.github/`, Start-Skripte |
+| Koordination / Grundgerüst | Voxel: main / `session_013DcUwJQWvtdAHRV3zZ3aVX` | `main` (nur Koordination) | `docs/COORDINATION.md`, `CLAUDE.md` (Regeln) |
+| Testberichte vom PC | voxel-engine tester (lokal) | `test-results/pc` | `test-results/` – wird nicht in `main` gemergt |
 
-Neue Sitzungen tragen sich hier ein (Bereich, Session-ID, Branch `claude/<bereich>`).
+Neue Sitzungen tragen sich hier ein (Bereich, Session-ID, Branch `<bereich>`, Sitzungstitel „Voxel: <branch>“).
+Neue Branches zweigen von `origin/main` ab.
 
 ## Gemeinsame Stellen (Konfliktgefahr)
 
@@ -105,6 +106,13 @@ diese Runde), danach Branches umbenennen und Sitzungen „Voxel: <branch>“ nen
    `main` (Integration), `rendering`, `weather`, `worldgen`, `tools`, `sound`. Die alten Branches werden gelöscht,
    die Tabelle oben wird aktualisiert, und jede Sitzung wechselt auf ihren neuen Branch
    (`git fetch && git checkout -B <neu> origin/<neu>`).
+
+**Umbenennung erledigt (2026-12-17):** `main`, `rendering`, `weather`, `worldgen`, `tools`, `sound` stehen alle auf
+dem Endstand der Runde. `claude/micro-voxel-engine` steht auf demselben Commit und wird nicht mehr bewegt.
+Alte Branches zum Löschen (nur der Nutzer kann löschen; aus der Cloud gesperrt): `claude/micro-voxel-engine`,
+`claude/dreamy-meitner-4mepd0`, `claude/weather-atmosphere`, `claude/happy-franklin-w5xoia`, `claude/sound`,
+`claude/worldgen` (erst nachdem die Welt-Sitzung ihre neuen Commits nach `worldgen` übertragen hat), `coord-push-test`.
+`rebuild.bat` wechselt eine lokale Kopie auf `claude/micro-voxel-engine` einmalig nach `main`.
 
 | Schritt | Branch | Status |
 |---|---|---|

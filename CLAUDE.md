@@ -8,7 +8,7 @@ Sprache: Code, Kommentare, Bezeichner Englisch; Doku und UI-Texte Deutsch.
 
 Mehrere Sitzungen arbeiten parallel. **Vor jeder Arbeit `git fetch` und `docs/COORDINATION.md` lesen.** Kurzfassung:
 * Jede Sitzung arbeitet nur im **eigenen Branch** (Tabelle in `docs/COORDINATION.md`), nie direkt im
-  Integrationsbranch `claude/micro-voxel-engine`.
+  Integrationsbranch `main`.
 * **Gemergt wird nur nach ausdrücklichem OK des Nutzers**: rebasen, testen, in die Merge-Warteschlange eintragen,
   im Chat fragen, nach dem OK mergen und betroffene Sitzungen benachrichtigen.
 * Gemeinsame Dateien (`game/Game.*`, `World.*`, `materials.json`, Uniforms …) vor größeren Umbauten reservieren;
