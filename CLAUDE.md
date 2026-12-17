@@ -84,6 +84,7 @@ assets/          JSON-Daten (siehe README)
   (grobes Gelände aus der Hydrologie-Kachel); Arten und `groundPatches` wählen per `"site"`-Fenstern
   (`structures.json`/`biomes.json`). Kartenebenen `moisture|soil|aspect`, Testszene `scenes/site.json`.
   Moos an der Nordseite beim Stempeln (`worldgen.json` → `moss`), Begleiter (`"companions"`, Pilze am Totholz, D-G6).
+  Wildwechsel zum Wasser aus dem Abflussbaum (`hydrology.gameTrails`, `gameTrailsNear()` für Tierwege, D-G7).
 
 ### GPU
 

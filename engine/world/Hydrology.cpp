@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cmath>
 #include <nlohmann/json.hpp>
+#include <atomic>
 #include <queue>
 
 namespace vox {
@@ -104,6 +105,8 @@ float valueNoise(double x, double z, double spacing, u64 seed) {
 
 Hydrology::Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelVox, BaseFn base)
     : voxelSize_(voxelSize), sea_(seaLevelVox), base_(std::move(base)) {
+    static std::atomic<u64> instances{0};
+    instanceId_ = ++instances;
     enabled_ = cfg.value("enabled", false);
     const float toVox = 1.0f / voxelSize;
     cellVox_ = std::max(1, static_cast<int>(std::lround(cfg.value("cellSize", 8.0f) * toVox)));
@@ -136,11 +139,38 @@ Hydrology::Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelV
     lakeReach_ = cfg.value("lakeReach", 16.0f) / cellM;
     lakeCap_ = lakeReach_ + 3.0f;
     shoreSlope_ = cfg.value("shoreSlope", 0.6f);
+    if (cfg.contains("gameTrails")) {
+        const auto& gt = cfg["gameTrails"];
+        trailsOn_ = gt.value("enabled", true);
+        trailSpacing_ = std::max(1, static_cast<int>(std::lround(gt.value("spacing", 64.0f) * toVox / cellVox_)));
+        trailChance_ = gt.value("chance", 0.5f);
+        trailMaxLen_ = std::max(2, static_cast<int>(gt.value("maxLength", 400.0f) * toVox / cellVox_));
+        trailMaxSlope_ = gt.value("maxSlope", 0.5f);
+        trailW0_ = gt.value("width", nlohmann::json::array({0.25, 0.5}))[0].get<float>() * toVox;
+        trailW1_ = gt.value("width", nlohmann::json::array({0.25, 0.5}))[1].get<float>() * toVox;
+        trailReach_ = std::min(static_cast<float>(trailMaxLen_) * cellVox_ * 1.5f, 0.45f * coreCells_ * cellVox_);
+    }
     waterCap_ = std::min(15.0f, cfg.value("waterReach", 96.0f) / cellM);
     seamBlend_ = std::min(cfg.value("seamBlend", 64.0f) * toVox, 0.25f * coreCells_ * cellVox_);
 }
 
 Hydrology::~Hydrology() = default;
+
+std::shared_ptr<const Hydrology::Tile> Hydrology::cachedTile(i64 tx, i64 tz) const {
+    struct Entry {
+        u64 owner = 0, key = 0;
+        std::shared_ptr<const Tile> tile;
+    };
+    thread_local Entry cache[8];
+    thread_local int next = 0;
+    const u64 key = tileKey(tx, tz);
+    for (Entry& e : cache)
+        if (e.owner == instanceId_ && e.key == key && e.tile) return e.tile;
+    Entry& e = cache[next];
+    next = (next + 1) & 7;
+    e.owner = instanceId_, e.key = key, e.tile = tile(tx, tz);
+    return e.tile;
+}
 
 Hydrology::Stats Hydrology::stats() const {
     std::lock_guard lock(mutex_);
@@ -440,7 +470,170 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
                 for (int bi = bi0; bi <= bi1; ++bi) t->buckets[bi + bj * t->bucketsPerSide].push_back(idx);
         }
     }
+    // Game trails (D-G7): from start points spread over the tile core, follow the drainage tree downhill to the first
+    // stream, lake or sea cell. Paths that get there (not too steep, not too long) become trails; where several meet,
+    // the trail gets wider. Emitted like rivers: each path up to the first cell an earlier path already emitted.
+    if (trailsOn_) {
+        std::vector<std::vector<int>> paths;
+        std::vector<u16> use(N, 0);
+        const int c0 = marginCells_, c1 = marginCells_ + coreCells_;
+        auto water = [&](int k) { return isRiver[k] || t->lake[k] != NONE || h[k] < sea_; };
+        for (int bj = c0; bj < c1; bj += trailSpacing_)
+            for (int bi = c0; bi < c1; bi += trailSpacing_) {
+                const u64 hh = hash2(bi + t->x0 / cellVox_, bj + t->z0 / cellVox_, 0x7A11);
+                if (hashToFloat(hh) >= trailChance_) continue;
+                const int i = bi + static_cast<int>(hashToFloat(hashCombine(hh, 1)) * trailSpacing_);
+                const int j = bj + static_cast<int>(hashToFloat(hashCombine(hh, 2)) * trailSpacing_);
+                if (i >= n || j >= n) continue;
+                int k = i + j * n;
+                if (water(k)) continue;
+                std::vector<int> path{k};
+                bool ok = false;
+                for (int step = 0; step < trailMaxLen_; ++step) {
+                    const int r = recv[k];
+                    if (r < 0) break;
+                    if (water(r)) {
+                        path.push_back(r);
+                        ok = true;
+                        break;
+                    }
+                    const int di = std::abs(k % n - r % n) + std::abs(k / n - r / n);
+                    if (std::abs(h[r] - h[k]) / (cellVox_ * (di == 2 ? 1.4142f : 1.0f)) > trailMaxSlope_) break;
+                    k = r;
+                    path.push_back(k);
+                }
+                if (!ok || path.size() < 4) continue;
+                for (size_t q = 0; q + 1 < path.size(); ++q) use[path[q]]++;
+                paths.push_back(std::move(path));
+            }
+        t->trailBucketsPerSide = (n + t->trailBucketCells - 1) / t->trailBucketCells;
+        t->trailBuckets.assign(static_cast<size_t>(t->trailBucketsPerSide) * t->trailBucketsPerSide, {});
+        std::vector<u8> emitted(N, 0);
+        const u64 tseed = hashCombine(seed, 0x7A12);
+        for (const auto& path : paths) {
+            // Points: cell centres with a hashed sideways offset per cell (shared by merging paths); the last point is
+            // the water cell itself (the generator stops the trail where the ground meets the water).
+            std::vector<vec3> pts; // x, z, half width
+            for (size_t q = 0; q < path.size(); ++q) {
+                const int c = path[q];
+                vec2 p = cellPos(c);
+                if (q + 1 < path.size()) {
+                    const u64 hh = hash2(c % n, c / n, tseed);
+                    p += (vec2(hashToFloat(hh), hashToFloat(hashCombine(hh, 1))) - 0.5f) * (0.7f * cellVox_);
+                }
+                const float u = std::clamp(std::log2(static_cast<float>(std::max<u16>(use[c], 1))) / 3.0f, 0.0f, 1.0f);
+                pts.push_back(vec3(p.x, p.y, glm::mix(trailW0_, trailW1_, u)));
+                const bool join = emitted[c] != 0;
+                emitted[c] = 1;
+                if (join) break;
+            }
+            if (pts.size() < 2) continue;
+            for (int it = 0; it < 2 && pts.size() >= 3; ++it) { // Chaikin, endpoints kept
+                std::vector<vec3> o{pts.front()};
+                for (size_t q = 0; q + 1 < pts.size(); ++q) {
+                    o.push_back(glm::mix(pts[q], pts[q + 1], 0.25f));
+                    o.push_back(glm::mix(pts[q], pts[q + 1], 0.75f));
+                }
+                o.push_back(pts.back());
+                pts.swap(o);
+            }
+            const int pathIdx = static_cast<int>(t->trailPaths.size());
+            std::vector<vec2> poly;
+            for (const vec3& p : pts) poly.push_back(vec2(p.x, p.y));
+            t->trailPaths.push_back(std::move(poly));
+            for (size_t q = 0; q + 1 < pts.size(); ++q) {
+                Tile::TrailSeg sg{vec2(pts[q].x, pts[q].y), vec2(pts[q + 1].x, pts[q + 1].y), 0.5f * (pts[q].z + pts[q + 1].z),
+                                  pathIdx};
+                const int idx = static_cast<int>(t->trailSegs.size());
+                t->trailSegs.push_back(sg);
+                const float reach = sg.halfWidth * 1.5f + 4.0f;
+                const vec2 lo = glm::min(sg.a, sg.b) - reach, hi = glm::max(sg.a, sg.b) + reach;
+                const float bv = static_cast<float>(t->trailBucketCells * cellVox_);
+                const int bi0 = std::max(0, static_cast<int>(std::floor((lo.x - t->x0) / bv)));
+                const int bj0 = std::max(0, static_cast<int>(std::floor((lo.y - t->z0) / bv)));
+                const int bi1 = std::min(t->trailBucketsPerSide - 1, static_cast<int>(std::floor((hi.x - t->x0) / bv)));
+                const int bj1 = std::min(t->trailBucketsPerSide - 1, static_cast<int>(std::floor((hi.y - t->z0) / bv)));
+                for (int bj = bj0; bj <= bj1; ++bj)
+                    for (int bi = bi0; bi <= bi1; ++bi) t->trailBuckets[bi + bj * t->trailBucketsPerSide].push_back(idx);
+            }
+        }
+    }
     return t;
+}
+
+void Hydrology::tilesForTrails(double x, double z, std::shared_ptr<const Tile>* out, int& count) const {
+    // A trail starts in a tile's core and runs at most trailReach_ from there, so only tiles whose core lies within
+    // that distance can hold one passing (x, z).
+    const i64 tileVox = static_cast<i64>(coreCells_) * cellVox_;
+    auto range = [&](double v, i64& a, i64& b) {
+        a = static_cast<i64>(std::floor((v - trailReach_) / static_cast<double>(tileVox)));
+        b = static_cast<i64>(std::floor((v + trailReach_) / static_cast<double>(tileVox)));
+    };
+    i64 x0, x1, z0, z1;
+    range(x, x0, x1);
+    range(z, z0, z1);
+    count = 0;
+    for (i64 tz = z0; tz <= z1; ++tz)
+        for (i64 tx = x0; tx <= x1; ++tx) out[count++] = cachedTile(tx, tz);
+}
+
+Hydrology::Trail Hydrology::gameTrail(double x, double z) const {
+    Trail out;
+    if (!enabled_ || !trailsOn_) return out;
+    std::shared_ptr<const Tile> tiles[4];
+    int count = 0;
+    tilesForTrails(x, z, tiles, count);
+    const vec2 p(static_cast<float>(x), static_cast<float>(z));
+    float best = 1e9f; // distance relative to the half width
+    for (int c = 0; c < count; ++c) {
+        const Tile& t = *tiles[c];
+        const double bv = static_cast<double>(t.trailBucketCells) * cellVox_;
+        const int bi = static_cast<int>(std::floor((x - t.x0) / bv)), bj = static_cast<int>(std::floor((z - t.z0) / bv));
+        if (bi < 0 || bj < 0 || bi >= t.trailBucketsPerSide || bj >= t.trailBucketsPerSide) continue;
+        for (int si : t.trailBuckets[bi + bj * t.trailBucketsPerSide]) {
+            const Tile::TrailSeg& s = t.trailSegs[si];
+            const vec2 ab = s.b - s.a;
+            const float u = std::clamp(glm::dot(p - s.a, ab) / std::max(glm::dot(ab, ab), 1e-6f), 0.0f, 1.0f);
+            const float d = glm::length(p - (s.a + ab * u));
+            if (d / s.halfWidth < best) best = d / s.halfWidth, out.dist = d, out.halfWidth = s.halfWidth;
+        }
+    }
+    return out;
+}
+
+bool Hydrology::gameTrailsInBox(double x0, double z0, double x1, double z1) const {
+    if (!enabled_ || !trailsOn_) return false;
+    std::shared_ptr<const Tile> tiles[4];
+    int count = 0;
+    tilesForTrails(0.5 * (x0 + x1), 0.5 * (z0 + z1), tiles, count);
+    for (int c = 0; c < count; ++c) {
+        const Tile& t = *tiles[c];
+        const double bv = static_cast<double>(t.trailBucketCells) * cellVox_;
+        const int bi0 = std::max(0, static_cast<int>(std::floor((x0 - t.x0) / bv)));
+        const int bj0 = std::max(0, static_cast<int>(std::floor((z0 - t.z0) / bv)));
+        const int bi1 = std::min(t.trailBucketsPerSide - 1, static_cast<int>(std::floor((x1 - t.x0) / bv)));
+        const int bj1 = std::min(t.trailBucketsPerSide - 1, static_cast<int>(std::floor((z1 - t.z0) / bv)));
+        for (int bj = bj0; bj <= bj1; ++bj)
+            for (int bi = bi0; bi <= bi1; ++bi)
+                if (!t.trailBuckets[bi + bj * t.trailBucketsPerSide].empty()) return true;
+    }
+    return false;
+}
+
+void Hydrology::gameTrailsNear(double x0, double z0, double x1, double z1, std::vector<std::vector<vec2>>& out) const {
+    if (!enabled_ || !trailsOn_) return;
+    std::shared_ptr<const Tile> tiles[4];
+    int count = 0;
+    // Tiles around the box centre; boxes are expected to be small compared to the trail reach.
+    tilesForTrails(0.5 * (x0 + x1), 0.5 * (z0 + z1), tiles, count);
+    const vec2 lo(static_cast<float>(x0), static_cast<float>(z0)), hi(static_cast<float>(x1), static_cast<float>(z1));
+    for (int c = 0; c < count; ++c)
+        for (const auto& path : tiles[c]->trailPaths)
+            for (const vec2& q : path)
+                if (q.x >= lo.x && q.x <= hi.x && q.y >= lo.y && q.y <= hi.y) {
+                    out.push_back(path);
+                    break;
+                }
 }
 
 void Hydrology::sampleRivers(const Tile& t, double x, double z, float weight, Sample& out, Shore& shore) const {
