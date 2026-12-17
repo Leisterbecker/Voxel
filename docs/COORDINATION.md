@@ -64,6 +64,7 @@ Bereichscode. Der Nutzer kann ihn fragen: „Was ist offen, in welcher Reihenfol
 | Build | Build-Anleitung und Build-Hilfe (Windows) / `session_013DcUwKuC82Av1Kv1TkuqdZ` | `build` (bei Bedarf anlegen) | `CMakeLists.txt`, `CMakePresets.json`, `cmake/`, `.github/`, Start-Skripte |
 | Merge-Koordination | Voxel: merge / `session_013DcUwLJsQek753yX3Zqjqs` | – | Status-Issue, Reihenfolge der PRs; `docs/COORDINATION.md` per PR |
 | Architektur / Grundgerüst | Voxel: main / `session_013DcUwJQWvtdAHRV3zZ3aVX` | `architecture` (Doku-PRs) | ruht; Ansprechpartner für übergreifende Architekturfragen |
+| Kreaturen (NPCs, Tiere, Verhalten) | Voxel: creatures / `session_013DcUwNijv5bDPcHVkS6u6g` | `creatures` | `game/creatures/`, `engine/ai/`, `assets/creatures.json`, `docs/CREATURES.md` |
 | Testberichte vom PC | voxel-engine tester (lokal) | `test-results/pc` | `test-results/` – wird nicht in `main` gemergt |
 
 Gesicherte Übergaben und Chatverläufe je Bereich: `docs/history/<bereich>/` (siehe Regel 9).
