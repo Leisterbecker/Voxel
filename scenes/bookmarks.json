@@ -7,6 +7,7 @@
     {"name":"luftbild","pos":[609.0,60.0,790.0],"look":[0.0,-25.0],"hour":8.5,"note":"Dorf und Umgebung aus der Luft"},
     {"name":"kristallhoehle","pos":[620.7,-102.3,716.5],"look":[49.0,2.0],"hour":12.0,"note":"Amethyst-Hoehle (--find-caves)"},
     {"name":"tropfsteinhoehle","pos":[638.6,-6.3,676.6],"look":[-48.0,2.0],"hour":12.0,"note":"Kalkstein-Hoehle mit Tropfsteinen"},
-    {"name":"mooshoehle","pos":[676.9,-15.9,735.0],"look":[-48.0,1.0],"hour":12.0,"note":"Moos-Hoehle nahe der Oberflaeche"}
+    {"name":"mooshoehle","pos":[676.9,-15.9,735.0],"look":[-48.0,1.0],"hour":12.0,"note":"Moos-Hoehle nahe der Oberflaeche"},
+    {"name":"laterne","pos":[622.0,16.0,694.0],"look":[0.0,-5.0],"hour":23.0,"note":"Steinbrunn nachts, Hauswand am Laternenpfahl (Licht leuchtender Voxel)"}
   ]
 }

@@ -1,6 +1,6 @@
 #version 460
-// Indirect light at half resolution: one cosine-weighted ray (sky or one bounce with sun and emission) per 2x2
-// pixel block and frame. The pixel the ray starts from rotates through the block every frame, so after temporal
+// Indirect light at half resolution: one cosine-weighted ray (sky or one bounce with sun and emission) plus one
+// shadow ray towards a nearby emissive box (D-R2) per 2x2 pixel block and frame. The pixel the ray starts from rotates through the block every frame, so after temporal
 // accumulation every pixel has its own samples; the temporal pass hands each sample to the pixels of the same
 // surface nearby. Indirect light is smooth, so this costs a quarter of the rays without a visible difference.
 #extension GL_GOOGLE_include_directive : require
@@ -25,7 +25,8 @@ void main() {
         vec3 n = normalFromCode(pos.w);
         int level = int(pos.w) / 6;
         vec3 ro = pos.xyz + n * (0.02 * float(1 << level));
-        vec3 radiance = bounceRadiance(ro, cosineDir(n, sample2(2u)), level);
+        vec3 radiance = bounceRadiance(ro, n, cosineDir(n, sample2(2u)), level);
+        radiance += emissiveLight(ro, n, level); // lamps, crystals, lava nearby (D-R2)
         imageStore(gIndirect, blk, vec4(min(radiance, vec3(60000.0)), float(idx)));
         return;
     }

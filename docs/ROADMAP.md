@@ -44,8 +44,9 @@
 - [ ] Bloom, leichtes Nachschärfen nach TAA
 - [x] Abendlicht: goldene Färbung bei tiefer Sonne, Himmelsfarben aus Rayleigh/Mie-Streuung (D-W2)
 - [ ] Mehrfach-Abprall / Lichtdurchlässigkeit von Blättern (Waldboden ist noch sehr dunkel)
-- [ ] Licht von emissiven Voxeln (Fackeln, Kristalle, Lava) – grob schon über den Abprall (D13); für kleine
-      Quellen Light-Propagation oder Probe-Gitter
+- [x] Licht von emissiven Voxeln (Laternen, Kristalle, Lava): direkt abgetastet über eine Liste leuchtender Kästen,
+      ein Schattenstrahl je Pixel (D-R2); nur Ebene 0 (bis ~41 m), dahinter weiter über den Abprall
+- [ ] Leuchtende Voxel auch für gröbere Ebenen und den Abprallpunkt (zweiter Abprall) direkt abtasten
 - [ ] Wind in Gras/Blättern, animiertes Wasser, Wasserfälle
 - [x] Atmosphärische Streuung (Transmittance-/Sky-View-LUT), Wolkenschicht mit Typen und Schatten, Sterne/Mond (D-W2)
 - [x] `AtmosphereState` als einzige Quelle für Dunst, Nebel, Wolken, Wind, Niederschlag; Voreinstellungen und

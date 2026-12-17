@@ -96,8 +96,10 @@ assets/          JSON-Daten (siehe README)
   mit Lichtschächten in halber Auflösung, zeitlich gemittelt, D-W3) → `exposure`
   (Augenanpassung) → `composite` (Licht × Albedo + Direktanteil, kurzer Kantenfilter bei junger History,
   analytischer Dunst jenseits der Volumetrik-Reichweite + hochskaliertes volumetrisches Licht, ACES) → `taa` (Jitter, Reprojektion, Varianz-Clipping; blendet auch das LOD-Band). Licht pro Pixel und Frame: Sonnenstrahl mit Kegel-Jitter (weiche Schatten) + 1 indirekter
-  Strahl (Himmel oder 1 Abprall inkl. Emission) + Voxel-AO. Laterne, Emission, Himmel, Wasserspiegelung sind
-  Direktanteil (nicht akkumuliert).
+  Strahl (Himmel oder 1 Abprall inkl. Emission) + Voxel-AO + 1 Schattenstrahl zu einem leuchtenden Kasten (D-R2:
+  `GpuWorld` sammelt Kästen emissiver Ebene-0-Voxel, der Renderer lädt die 32 mit dem größten Beitrag nach Binding 22,
+  der Abprall zählt deren Emission nicht noch einmal; `renderer.lightSampling`, `stats` zeigt die Anzahl). Laterne,
+  Emission, Himmel, Wasserspiegelung sind Direktanteil (nicht akkumuliert).
 * Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Licht (akkumuliert, ohne
   Albedo), 6 AO, 7 Laterne.
 
