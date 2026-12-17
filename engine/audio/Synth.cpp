@@ -335,17 +335,49 @@ Buffer makeLoop(float seconds, float fade, const std::function<void(Buffer&)>& g
     return out;
 }
 
-// Babbling brook: soft noise bed plus many bubbles and small splashes, density swelling slowly.
+// Smooth value noise in [-1, 1] over time (cells of `period` seconds), deterministic per seed.
+float valueNoise(float t, float period, u64 seed) {
+    const float x = t / period;
+    const i64 i = static_cast<i64>(std::floor(x));
+    const float f = x - static_cast<float>(i), u = f * f * (3 - 2 * f);
+    const float a = hashToFloat(hash2(i, 0, seed)) * 2 - 1, b = hashToFloat(hash2(i + 1, 0, seed)) * 2 - 1;
+    return a + (b - a) * u;
+}
+
+// Babbling brook. Mostly noise: water over stones is broadband; the "babble" comes from fast, irregular swells and
+// from a few moving resonances (gurgling), not from tones. Bubbles are kept very short and quiet so they fuse into
+// the texture - long, rising bubble tones on their own sound like bird chirps.
 Buffer streamLoop(Rng& rng) {
     return makeLoop(8.0f, 0.5f, [&](Buffer& b) {
-        Biquad lp = Biquad::lowpass(2500.0f), hp = Biquad::highpass(150.0f);
-        for (size_t i = 0; i < b.size(); ++i) b[i] += hp(lp(rng.uniform() * 2 - 1)) * 0.12f;
         const float dur = static_cast<float>(b.size()) / SR;
+        Biquad hp = Biquad::highpass(120.0f), lp = Biquad::lowpass(6000.0f);
+        // Gurgle layers: band-passed noise with slowly wandering centers (low Q, so no pitch is heard).
+        constexpr int G = 3;
+        Biquad gurgle[G];
+        const float centers[G] = {450.0f, 1100.0f, 2400.0f};
+        const int block = std::max(1, samplesFor(0.005f));
+        for (size_t i = 0; i < b.size(); ++i) {
+            const float t = static_cast<float>(i) / SR;
+            const float w = rng.uniform() * 2 - 1;
+            // Babble: fast irregular amplitude swells (30-80 ms) on the broadband bed.
+            const float babble = 0.55f + 0.45f * valueNoise(t, 0.045f, 61) * valueNoise(t, 0.11f, 62);
+            float y = hp(lp(w)) * 0.35f * babble;
+            for (int g = 0; g < G; ++g) {
+                if (i % static_cast<size_t>(block) == 0) {
+                    const float c = centers[g] * (1.0f + 0.35f * valueNoise(t, 0.09f + 0.05f * g, 70 + g));
+                    const Biquad n = Biquad::bandpass(c, 1.4f);
+                    gurgle[g].b0 = n.b0, gurgle[g].b1 = n.b1, gurgle[g].b2 = n.b2, gurgle[g].a1 = n.a1, gurgle[g].a2 = n.a2;
+                }
+                y += gurgle[g](w) * 0.25f * std::max(0.0f, valueNoise(t, 0.07f, 80 + g));
+            }
+            b[i] = y;
+        }
+        // Many tiny, quiet bubbles and splashes that blend into the noise.
         for (float t = 0.0f; t < dur;) {
-            const float density = 35.0f + 25.0f * std::sin(t * 1.3f) * std::sin(t * 0.37f);
-            t += -std::log(std::max(rng.uniform(), 1e-4f)) / density;
-            bubble(b, t, rng.range(350.0f, 2200.0f), rng.range(0.006f, 0.035f), rng.range(0.05f, 0.35f));
-            if (rng.chance(0.08f)) noiseBurst(b, rng, t, 0.004f, 0.03f, 0.25f, Biquad::bandpass(rng.range(800.0f, 2500.0f), 1.0f));
+            t += -std::log(std::max(rng.uniform(), 1e-4f)) / 140.0f;
+            tone(b, t, rng.range(300.0f, 1300.0f), rng.range(0.002f, 0.006f), rng.range(0.01f, 0.05f), 0.1f);
+            if (rng.chance(0.15f))
+                noiseBurst(b, rng, t, 0.002f, rng.range(0.01f, 0.04f), rng.range(0.1f, 0.3f), Biquad::bandpass(rng.range(600.0f, 3000.0f), 0.8f));
         }
     });
 }
@@ -365,7 +397,7 @@ Buffer riverLoop(Rng& rng) {
         const float dur = static_cast<float>(b.size()) / SR;
         for (float t = 0.0f; t < dur;) {
             t += -std::log(std::max(rng.uniform(), 1e-4f)) / 12.0f;
-            bubble(b, t, rng.range(300.0f, 1200.0f), rng.range(0.01f, 0.04f), rng.range(0.05f, 0.15f));
+            tone(b, t, rng.range(300.0f, 1000.0f), rng.range(0.004f, 0.012f), rng.range(0.02f, 0.06f), 0.1f);
         }
     });
 }
@@ -375,14 +407,6 @@ Buffer riverLoop(Rng& rng) {
 // Weather loops (generated at load time at the engine rate, see generate()).
 // ---------------------------------------------------------------------------------------------------------------
 
-// Smooth value noise in [-1, 1] over time (cells of `period` seconds), deterministic per seed.
-float valueNoise(float t, float period, u64 seed) {
-    const float x = t / period;
-    const i64 i = static_cast<i64>(std::floor(x));
-    const float f = x - static_cast<float>(i), u = f * f * (3 - 2 * f);
-    const float a = hashToFloat(hash2(i, 0, seed)) * 2 - 1, b = hashToFloat(hash2(i + 1, 0, seed)) * 2 - 1;
-    return a + (b - a) * u;
-}
 
 // Wind in the open: low broadband roar with slow swells (gusts are added at runtime).
 Buffer windBed(Rng& rng) {

@@ -93,7 +93,8 @@ dichten Wald). Mix im Audio-Thread: ~0,3 ms je 1/60 s bei 8–10 Stimmen plus Ha
   bleiben still, denn Wellen brauchen Wind. Die Fließstärke ergibt sich aus der Lage im Flussbett und dem
   **Gefälle des Wasserspiegels** zwischen Nachbarzellen; steile Stufen (Kaskaden, > 0,15 m/m) zählen extra.
   Zellen werden in 9-m-Feldern gebündelt, die stärksten 6 werden Loop-Quellen auf der Wasseroberfläche: tief und
-  ruhig als Fluss (rauschen), flach oder steil als Bach (plätschern). Fehlt das Wasser-Voxel (abgegraben),
+  ruhig als Fluss (rauschen), flach oder steil als Bach (plätschern). Der Bach-Platzhalter ist bewusst rauschbasiert
+  (Gluckern über wandernde, breite Bandpässe); lange, aufwärts gleitende Blasentöne klangen wie Vogelzwitschern. Fehlt das Wasser-Voxel (abgegraben),
   verstummt die Quelle.
 * **Höhlentropfen** (`CaveDripSounds`): nur unter Tage (≥ 4 m unter der Oberfläche, kaum Himmel). Die Nässe kommt
   aus `seepage` des Untergrundbioms (`biomes.json`) × Feuchte der Oberfläche und sinkt bei Frost. Strahlen suchen
