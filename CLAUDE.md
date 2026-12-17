@@ -119,6 +119,7 @@ assets/          JSON-Daten (siehe README)
 * Gras im Wind (D-R4): Primärstrahlen in Ebene 0 zeigen biegsame Pflanzenvoxel (`materials.json` → `sway`) um ganze
   Voxel windabwärts verschoben (`swayVoxel` in trace.glsl, Windfeld D-W7); Bricks mit `BRICK_SWAY`-Bit tragen im
   Voxelwort die Höhe über dem Pflanzenfuß, Binding 25 die beweglichen Zellen; `settings.json` → `renderer.windSway`.
+  Körper drücken Pflanzen weg und treten sie nieder (D-R5, Interaktionskarte D-W8 `interactionAt`).
 * Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Licht (akkumuliert, ohne
   Albedo), 6 AO, 7 Laterne, 8 Wind.
 

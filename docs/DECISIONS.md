@@ -806,3 +806,21 @@ Roadmap „Welt mit Charakter“, Punkt 2. Biomgrenzen sollen eigene Zonen bilde
 - Neue Bodenflecken werden **hinten** an `groundPatches` angehängt: Das Rauschfeld eines Flecks hängt von seinem Index ab,
   vorn eingefügte Einträge verschieben sonst alle vorhandenen Flecken.
 Kosten: Chunk-Generierung unverändert (Messstreuung). Testszene `scenes/edges.json`.
+
+
+## D-R5 – Pflanzen weichen Körpern aus (Interaktionskarte in der Grasbiegung)
+Die Interaktionskarte der Wetter-Sitzung (D-W8, `interactionAt`: xy Auslenkung, z niedergetreten) geht in die
+Biegung aus D-R4 ein:
+* **Wegdrücken**: Verschiebung = Wind (∝ h²) + Karte × min((h / 0,3 m)², 1) – kurzes Gras weicht so weit wie hohes
+  (zuerst ∝ (h / 0,6 m)²: Gras von 0,2–0,4 m bewegte sich wegen der Rundung auf ganze Voxel gar nicht). Die Richtung
+  ist je angezeigtem Voxel die der Summe aus Wind und Karte; Kandidaten und eigene Verschiebung werden auf diese
+  Richtung projiziert, damit Suche und Verschiebung zusammenpassen. Höchstens 2 Voxel wie beim Wind.
+* **Niedertreten**: Von einer niedergetretenen Pflanze bleiben nur die untersten `mix(16, 2, z)` Voxel sichtbar
+  (Voxel liegen nicht um, der Halm wirkt platt).
+* **Kosten**: Die Karte wird nur gelesen, wo beim Betreten eines Gras-Bricks einer der höchstens 16 drückenden
+  Körper ≤ 10 m entfernt ist und 9 Stichproben um den Brick einen Ausschlag zeigen; dort wird die Belegung in alle
+  Richtungen erweitert (Wegdrücken geht in jede Richtung). Messung Dorf bei Sturm (Spieler als Körper): kein
+  messbarer Unterschied zu ohne Wegdrücken.
+Prüfen: Debug-Ansicht 8 zeigt die Karte; in der Ich-Perspektive liegt der eigene Druckbereich (≈ 0,6 m um die Füße)
+fast ganz unter dem Bildrand – sichtbar wird es vor allem bei Tieren (`creature spawn roe_deer 6`). Mechanik mit
+erzwungener Karte (0,3 m bzw. voll niedergetreten) im Bild geprüft.
