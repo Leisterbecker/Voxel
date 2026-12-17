@@ -121,7 +121,10 @@
       der Szene, Donner mit echter Entfernung und Richtung (D-W6)
 - [ ] Regenringe auf Wasser und Pfützen, Spritzer; Schnee, der sich langsam aufbaut bzw. taut (`snowCover` über die
       Zeit); Einschläge in hohe Punkte (Bäume, Türme)
-- [ ] Wettersystem: wandernde Fronten / Makrosimulation setzt `AtmosphereState` (statt Tagesablauf)
+- [x] Wettersimulation: Jahreszeiten, Wetterlagen nach Jahreszeit mit Frontübergängen, Temperatur/Feuchte,
+      Regen oder Schnee nach Temperatur, Morgennebel, Nässe und Schneedecke über die Zeit, Schneegrenze (D-W9)
+- [ ] Wetter je Region (Fronten, die über die Karte ziehen; Klima je Biom/Höhe), Sonnenbahn nach Jahreszeit,
+      Makrosimulation (D10) setzt die Wetterlage
 - [x] Wetter für den Ton: `EnvironmentProvider` aus dem `AtmosphereState` (Wind, Böen, Niederschlag, Gewitter, Nebel; D-W4)
 - [ ] Wetter für den Ton: Blitz-Ereignisse mit Ort (Donner mit Laufzeit), Temperatur und Luftfeuchte im Wetterzustand
 

@@ -104,6 +104,7 @@ void Sky::load(const nlohmann::json& j) {
         q.puddleScale = p.value("puddleScale", q.puddleScale);
         q.snowAlbedo = readVec3(p, "snowAlbedo", q.snowAlbedo);
         q.snowPatchScale = p.value("snowPatchScale", q.snowPatchScale);
+        q.snowLineWidth = std::max(p.value("snowLineWidth", q.snowLineWidth), 1.0f);
     }
 }
 
@@ -300,6 +301,9 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.lightning = vec4(rel.x, rel.y, rel.z, flash_);
     a.windMean = wind_.uniformMean();
     a.windGusts = wind_.uniformGusts();
+
+    // Snow line (D-W9): above the freezing level of the last days the ground keeps snow.
+    a.climate = vec4(w.snowLine, precip_.snowLineWidth, w.snowLineCover, w.humidity);
 
     const InteractionSettings& is = interaction_;
     a.interaction = vec4(vec2(interactionBase_), is.texel, frameDt_);

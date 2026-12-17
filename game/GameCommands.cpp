@@ -116,6 +116,28 @@ void Game::registerCommands() {
                                "Boeigkeit {:.2f}), {} Koerper druecken Pflanzen weg",
                                p.x, p.z, speed, dir, mean, speed / std::max(mean, 1e-3f), w.gustiness(), sky_.pusherCount());
                  });
+    c.addCommand("weather", "weather [sim|schedule|<voreinstellung>|day <n>]",
+                 "Wetterquelle waehlen oder Zustand der Simulation anzeigen (Tag, Jahreszeit, Lage, Temperatur, Boden)",
+                 [this](const Args& a) {
+                     if (a.size() > 2 && a[1] == "day") weather_.setDay(std::stoi(a[2]));
+                     else if (a.size() > 1 && a[1] == "sim") weather_.useSimulation();
+                     else if (a.size() > 1 && a[1] == "schedule") weather_.useSchedule();
+                     else if (a.size() > 1) weather_.usePreset(weather_.presetIndex(a[1]));
+                     const AtmosphereState& w = weather_.state();
+                     const char* sources[] = {"Tagesablauf", "Voreinstellung", "Manuell", "Simulation"};
+                     log::info("Wetter: Quelle {}, Tag {} {:.2f} h", sources[static_cast<int>(weather_.source())],
+                               weather_.day(), hour_);
+                     if (const WeatherSim* sim = weather_.simulation(); sim && sim->loaded()) {
+                         const WeatherSim::Info in = sim->info();
+                         log::info("  Simulation: Tag {}/{} ({}), Lage {} bis {:.1f} h, danach {}, {:.1f} C am Talboden",
+                                   in.dayOfYear + 1, in.daysPerYear, in.season, in.regime, in.regimeEnds, in.nextRegime,
+                                   in.temperature);
+                     }
+                     log::info("  Zustand: Regen {:.2f}, Schnee {:.2f}, Naesse {:.2f}, Schneedecke {:.2f}, Schneegrenze {:.0f} m, "
+                               "Feuchte {:.0f} %, Wind {:.1f} m/s, Wolken {:.2f}, Nebel {:.4f}",
+                               w.rain, w.snow, w.wetness, w.snowCover, w.snowLine, w.humidity * 100.0f, w.windSpeed,
+                               w.cloudCover, w.fogDensity);
+                 });
     c.addCommand("seed", "seed [zahl]", "Seed anzeigen oder setzen (baut die Welt neu)", [this](const Args& a) {
         if (a.size() > 1) setAssetPatch("worldgen.seed", std::to_string(std::stoll(a[1])));
         log::info("Seed {}", generator_->seed());

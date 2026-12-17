@@ -45,6 +45,14 @@ struct AtmosphereState {
     float snowCover = 0.0f;
     // Thunderstorm: lightning frequency 0..1.
     float storm = 0.0f;
+    // Climate (D-W9): air temperature at sea level (°C), its drop with altitude (°C per m; game-scaled so that the
+    // hills show it), relative humidity 0..1, and the altitude (m) above which the ground keeps snow (freezing level
+    // of the last days; very high = none).
+    float temperature = 15.0f;
+    float lapseRate = 0.03f;
+    float humidity = 0.6f;
+    float snowLine = 10000.0f;
+    float snowLineCover = 0.0f; // snow cover 0..1 above the snow line (precipitation fell as snow up there)
 };
 
 AtmosphereState lerp(const AtmosphereState& a, const AtmosphereState& b, float t);
@@ -60,13 +68,23 @@ struct WeatherPreset {
 // Chooses the current atmosphere state and blends smoothly towards it. Sources by priority: a manually edited
 // state (debug UI), a fixed preset (debug UI, --weather), the time-of-day schedule from assets/weather.json.
 // Later a weather simulation sets the target via setTarget().
+class WeatherSim;
+
 class WeatherController {
 public:
-    enum class Source { Schedule, Preset, Manual };
+    enum class Source { Schedule, Preset, Manual, Simulation };
 
     void load(const nlohmann::json& weatherJson);
-    // Advances the blend; `hour` drives the schedule.
+    // Advances the blend; `hour` drives the schedule and, with the day count kept here, the simulation.
     void update(float dt, float hour);
+    // Weather simulation (D-W9), owned by the caller; Source::Simulation uses it.
+    void setSimulation(WeatherSim* sim) { sim_ = sim; }
+    WeatherSim* simulation() const { return sim_; }
+    void useSimulation() { if (sim_) source_ = Source::Simulation; }
+    void setGroundAltitude(float meters) { groundAltitude_ = meters; }
+    int day() const { return day_; }
+    void setDay(int day) { day_ = day; }
+    double gameTime(float hour) const { return day_ * 24.0 + hour; }
     // Jumps to the target without blending (screenshots, start-up).
     void snap(float hour);
 
@@ -100,6 +118,10 @@ private:
     AtmosphereState manual_;
     AtmosphereState current_;
     bool initialized_ = false;
+    WeatherSim* sim_ = nullptr;
+    float groundAltitude_ = 0.0f;
+    int day_ = 0;
+    float lastHour_ = -1.0f;
 };
 
 } // namespace vox

@@ -835,3 +835,29 @@ leiser und höher bei Jungtieren. Abgespielt direkt über das Audiosystem (wie d
 Liegen und Galopp auch für kurzbeinige Tiere. Eigene Gestalt je Art im Generator (Keiler mit Hauern, gestreifte
 Frischlinge, Fuchs mit Schwanz als eigenem Teil, schwarzen Strümpfen, weißer Schwanzspitze).
 
+## D-W9 – Wettersimulation: Jahreszeiten, Wetterlagen, Boden mit Gedächtnis
+`WeatherSim` (`engine/world/WeatherSim.*`) erzeugt den `AtmosphereState`, dem `WeatherController` folgt, wenn seine
+Quelle `Simulation` ist (im Spiel Standard; Skripte, Szenen und Screenshots nutzen weiter den Tagesablauf, damit
+Vergleichsbilder stabil bleiben, außer `--weather sim`).
+* **Zeit** = Spielzeit in Stunden (`Tag × 24 + Stunde`); der Controller zählt die Tage (Stundenumbruch).
+  Das Jahr hat `daysPerYear` Tage (40), Phase 0 = Mittwinter.
+* **Wetterlagen** (`weather.json` → `simulation.regimes`): je Lage eine Voreinstellung, Gewichte je Jahreszeit,
+  Dauer, Temperatur- und Feuchteverschiebung, Schauerneigung, erlaubte Jahreszeit-Temperatur. Die Folge ist eine reine
+  Funktion von Seed und Zeit (ab Tag 0 erzeugt), dieselbe Stunde hat also immer dasselbe Wetter. Übergang über
+  `transitionHours` (Frontdurchgang).
+* **Klima**: Temperatur = Jahresmittel + Jahresgang + Tagesgang (unter Wolken gedämpft) + Lage; Abkühlung mit der
+  Höhe spielerisch verstärkt (0,03 °C/m statt 0,0065), damit die Hügel sie zeigen. Feuchte = Lage + Tagesgang.
+  Niederschlag fällt unter ~0,5 °C als Schnee, darüber als Regen (Gewitter nur bei Regen). Morgennebel bei hoher
+  Feuchte und Windstille.
+* **Boden mit Gedächtnis** (integriert): Nässe steigt mit Regen und Schmelzwasser, trocknet nach Temperatur, Wind,
+  Feuchte und Bewölkung; Schneedecke wächst mit Schneefall und taut über 0 °C (schneller im Regen). Die Frostgrenze
+  der letzten Tage (`memoryHours`) ist die **Schneegrenze**; darüber fällt jeder Niederschlag als Schnee
+  (`snowLineCover`, schwindet langsam). Der Shader deckt Oberflächen über der Schneegrenze entsprechend ein
+  (`A.climate`). Nach Zeitsprüngen wird der Boden über die vorangehenden Tage neu eingeschwungen.
+* Neue Felder im `AtmosphereState`: `temperature` (Meereshöhe), `lapseRate`, `humidity`, `snowLine`,
+  `snowLineCover`; Voreinstellungen haben passende Temperaturen. Der Ton bekommt die Temperatur am Hörer.
+* Werkzeuge: `--weather-test <tage> [--weather-day n] [--pos x,alt,z]` (ohne GPU, eine Zeile je Tag), Befehl
+  `weather [sim|schedule|<voreinstellung>|day n]`, F1 „Simulation“ mit Tag, Jahreszeit, Lage, Temperatur, Boden.
+Grenzen: Das Wetter ist überall gleich (keine Fronten, die über die Karte ziehen), die Sonnenbahn hängt nicht von der
+Jahreszeit ab, Biome haben kein eigenes Klima.
+
