@@ -15,7 +15,8 @@ und das Status-Issue [#1](https://github.com/Leisterbecker/Voxel/issues/1) lesen
 * Gemeinsame Dateien vor größeren Umbauten im Status-Issue reservieren; Nachrichten an andere Sitzungen nur, wenn
   sie etwas tun müssen, höchstens 3 Zeilen.
 * Neue Entscheidungen mit Bereichskürzel (`D-R`, `D-W`, `D-G`, `D-T`, `D-S`, `D-B`, `D-K`) am Ende anhängen.
-* Bei ~70 % Kontext Übergabe nach `docs/handoff/<bereich>.md` schreiben und eine frische Sitzung vorschlagen.
+* Bei ~70 % Kontext Übergabe und Chatverlauf nach `docs/history/<bereich>/` sichern (`scripts/export_chat.py`) und
+  eine frische Sitzung vorschlagen.
 
 ## Überblick
 
