@@ -1,0 +1,94 @@
+# Tiere und NPCs (Bereich creatures)
+
+Stand: erste Arten im Nahbereich. Code in `game/creatures/`, Daten in `assets/creatures.json`, gemeinsame
+Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen: D-C1 bis D-C4 in
+`docs/DECISIONS.md`.
+
+## Arten
+
+| Art | Fortbewegung | Lebensraum | Varianten | Verhalten (Aktionen) | Klänge |
+|---|---|---|---|---|---|
+| Reh | Läufer (Physik) | Wald, Birkenwald, Wiese, Taiga | Bock (Spießer, Gabler, Sechser), Ricke, Kitz mit Flecken; Größe, Statur, Fellfarbe rot- bis graubraun | äsen, umherziehen, sichern (mit Hufstampfen), fliehen (Galopp), sich niederlegen, der Ricke folgen (Kitz) | `alarm` (Schrecken), `step` |
+| Rotkehlchen | Vogel (kinematisch) | Wald, Birkenwald, Dorfgärten, braucht Bäume | Männchen, Weibchen (Brust etwas blasser), Jungvogel (braun, gefleckt); Größe, Brust- und Rückenfarbe | am Boden hüpfen und picken, auf einen Ast fliegen, singen von der Warte (Morgen- und Abendgesang, bei Regen still), warnen (Schwanzzucken), wegfliegen, schlafen im Laub | `song`, `alarm`, `flap` |
+| Teichfrosch | Hüpfer (kinematisch) | Ufer von Teichen und Seen | Männchen (mit Schallblasen), Weibchen; Grün bis olivbraun, Rückenstreifen, Flecken, Größe | sitzen, Insekten schnappen, quaken (nachts und abends, warm), schwimmen, ins Wasser springen und abtauchen | `croak`, `splash` |
+| Eichhörnchen | Kletterer (Physik + Stamm) | Wald, Taiga, Birkenwald, braucht Bäume | Männchen, Weibchen; Fell fuchsrot bis fast schwarz, Ohrpinsel von keinen bis lang, Größe | am Boden suchen und sitzend fressen, umherspringen, Stamm hinauf und hinab (kopfüber), schimpfen mit Schwanzzucken, in den Baum flüchten, im Kobel schlafen | `scold`, `scratch` |
+
+Die Varianten werden beim Start gebacken (Seed der Welt): `--creature-catalog dir` schreibt alle Varianten je Art
+(`<art>.bmp`) und einen Posenbogen (`<art>_poses.bmp`) mit Maßstab (Balken 10 cm bzw. 1 cm). Dauer ≈ 2 s, ohne GPU.
+
+## Aufbau
+
+```
+CreatureSystem::update (einmal je Frame, vor updateMovement)
+  Population   Zellen (24 m) im Spawn-Radius deterministisch aus (Seed, Zelle, Art) besetzen, weit entfernte Tiere entfernen
+  je Tier:     Wahrnehmung (5 Hz, gestaffelt) → Bedürfnisse → Entscheidung (3 Hz, Gefahr sofort)
+               → Bewegung je Fortbewegungsart → Animationszustand → Position des SoundEmitters
+updateMovement Physik für alle Entitäten mit Transform + CharacterBody + Locomotion (Spieler und Tiere)
+```
+
+**Komponenten** (`game/creatures/Creature.hpp`): `Creature` (Art, Modell, Geschlecht, Jungtier, Seed, Gruppe,
+Heimatpunkt), `Brain` (Aktion, Ziel, Abklingzeiten, Anführer), `Needs` (Hunger, Müdigkeit), `Perception`
+(Gefahr, Alarm, Temperatur, Wassernähe, Laune), `Motion` (Boden, Luft, Klettern, Sitzplatz, Wasser, abgetaucht;
+Sprung- und Flugsegmente), `CreatureAnim`, dazu `Transform`, `audio::SoundEmitter` und für Läufer und Kletterer
+`CharacterBody` + `Locomotion`.
+
+**Verhalten** = Utility-AI (D-C3). Jede Aktion in `creatures.json` hat einen Typ (`idle`, `wander`, `forage`,
+`alert`, `flee`, `rest`, `call`, `follow`, `climb`, `perch`), ein Gewicht und Bewertungskurven über Eingaben
+(`threat`, `alarm`, `hunger`, `fatigue`, `daylight`, `rain`, `temperature`, `inWater`, `nearWater`, `onTree`,
+`onGround`, `groupDistance`, `young`, `male`, `random`, `hour`). Punkte = Gewicht × Π Kurve(Eingabe). Die laufende
+Aktion bekommt ×1,3, bis ihre Dauer um ist; beendete Aktionen ×0,25 für 6 s (außer Flucht und Sichern). Was eine
+Aktion konkret tut, hängt von der Fortbewegungsart ab (`game/creatures/CreatureMotion.cpp`).
+
+**Gefahr**: derzeit nur der Spieler. Abstand gegen `senses.alert`/`flee`, skaliert mit Lärm (Schleichen 0,45,
+Stehen 0,6, Gehen 1, Rennen 1,35, × √`hearing`) und Licht (`nightVision` nachts). Ein Strahl von den Augen zum Kopf
+des Spielers prüft Deckung (verdeckt: nur gehört, × 0,55). Alarm klingt in ~7 s ab; die Gruppe steckt sich an
+(`groupAlarm`): Flieht ein Tier, steigt die Gefahr der anderen auf diesen Wert.
+
+**Fortbewegung**
+* Läufer (Reh): im Physikradius (42 m, geladene Chunks) über `Locomotion` mit Stufen und Sprüngen; Vorausprobe
+  erkennt Klippen, Wasser, Stämme und Mauern und biegt ab; festgefahren → neues Ziel. Weiter weg kinematisch auf der
+  Generatorhöhe ohne Kollision.
+* Kletterer (Eichhörnchen): am Boden wie ein Läufer; zum Stamm (Material `trunk` in `creatures.json`), Achse und
+  Höhe des Stamms bestimmen, kinematisch hinauf und kopfüber hinunter, leicht spiralig.
+* Vogel (Rotkehlchen): Hüpfer am Boden (0,08–0,16 m), Flüge als Bögen zwischen Boden und Sitzplätzen auf Laub oder
+  Rinde (Suche von oben nach unten), nur bei freiem Weg (Strahl).
+* Hüpfer (Frosch): Sprünge, landet im Wasser oder am Ufer, schwimmt an der Oberfläche, taucht bei Gefahr ab.
+
+**Population** (Nahstufe von D10): Zellen 24 m. Ebene 0 (Läufer, Generatorhöhe genügt) bis `spawnRadius` 70 m,
+Ebene 1 (Arten, die Bäume oder Teiche in den Voxeln brauchen) bis 80 % des Physikradius und nur mit geladenen Chunks.
+Anzahl je Zelle = `density` (Tiere je ha bei Eignung 1, Spieldichte) × Fläche / mittlere Gruppengröße; Eignung aus
+dem Oberflächenbiom (`habitat.biomes`), im Dorf `habitat.village`. Teichfrösche suchen Ufer stehender Gewässer
+(`climateAt.waterKind == 2`). Jenseits von `despawnRadius` (95 m) verschwinden Tiere; die Zelle wird bei Rückkehr
+gleich wieder besetzt (gleiche Tiere, gleicher Heimatpunkt). Obergrenze `maxCreatures`.
+
+## Schnittstellen
+
+**Sound** (D-S2): Jedes Tier hat einen `audio::SoundEmitter`; Rufe sind One-Shots aus dem Verhalten (Aktion mit
+`sound` + `soundChance` beim Start bzw. `interval` wiederholt; Vögel singen nur auf der Warte, Kletterer kratzen nur am
+Stamm, im Flug und abgetaucht still). Ereignisnamen stehen in `creatures.json` → `sounds`; fehlt ein Ereignis in
+`assets/sounds.json`, loggt das Spiel das einmal und das Tier bleibt stumm. Bisher genutzt:
+`creature.deer.bark`, `creature.deer.step`, `creature.robin.song`, `creature.robin.alarm`, `creature.robin.flap`,
+`creature.frog.croak`, `creature.frog.splash`, `creature.squirrel.scold`, `creature.squirrel.scratch`.
+
+**Rendering** (D-C2): `CreatureSystem::instances(registry, kamera, maxAbstand, out)` liefert je Tier das Modell
+(Teile als `VoxelModel` mit Palettenindizes, eigene Voxelgröße), Position, Gierwinkel und je Teil eine Matrix
+Teilraum → Tierraum (Modellvoxel). Tierraum → Welt: Drehung `Ry(-yaw)`, Skalierung `modelVoxel / voxelSize`,
+Verschiebung `position` (Füße, Ebene-0-Voxel). Bis der Raymarcher Instanzen zeichnet, malt
+`game/creatures/CreatureOverlay.cpp` die sichtbaren Oberflächenvoxel als Quadrate in die ImGui-Hintergrundliste
+(ein Strahl zum Tier blendet es hinter Gelände und Bäumen aus, Gras verdeckt nicht). Abschaltbar mit
+`set creatures.overlay 0`.
+
+## Werkzeuge
+
+* `--creature-catalog dir [--catalog-filter robin,roe_deer]`: Modelle und Posen als Bilder.
+* `--creature-test sekunden [--pos x,y,z] [--hour h] [--weather w] [--creatures roe_deer:3,robin] [--approach roe_deer]
+  [--gait sneak|walk|run] [--move vx,vy,vz]`: ohne GPU, Echtzeit. Ohne `--pos` sucht der Test Wald an einem Teich
+  nahe dem Spawn. Loggt je Sekunde die nächsten drei Tiere jeder Art (Abstand, Höhe, Aktion, Modus, Gefahr,
+  Bedürfnisse, Tempo) und am Ende die Sekunden je Aktion sowie die ausgelösten Klänge.
+* Im Spiel: `creature spawn <art> [n]`, `creature clear`, `creature reload` (creatures.json neu), `creatures [filter]`
+  (Liste mit Zustand), `set creatures.labels 1` (Beschriftung über den Tieren), `creatures.enabled`,
+  `creatures.density`, `creatures.overlay`. Startoption `--creatures roe_deer:3,robin` setzt Tiere nach dem Laden.
+
+## Offen
+
+Siehe `docs/ROADMAP.md`, Abschnitt Tiere und NPCs.

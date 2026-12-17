@@ -6,6 +6,7 @@
 #include "Player.hpp"
 #include "WeatherEnvironment.hpp"
 #include "Inspector.hpp"
+#include "creatures/CreatureSystem.hpp"
 #include "ProfilerView.hpp"
 #include "PlayerAudio.hpp"
 #include "audio/AudioSystem.hpp"
@@ -78,6 +79,11 @@ struct LaunchOptions {
     std::string gait = "walk";           // --audio-test: sneak | walk | run
     double jumpEvery = 0.0;              // --audio-test: jump every n seconds
     bool audioDevice = false;            // --audio-test: play on the real output device instead of mixing offline
+    // Creatures (docs/CREATURES.md)
+    std::filesystem::path creatureCatalog; // render all creature variants and poses into this folder and exit
+    double creatureTest = 0.0;             // > 0: headless creature test for this many seconds (no GPU)
+    std::string creatureSpawn;             // --creatures id[:n],...: spawn these species near the start (test and game)
+    std::string creatureApproach;          // --approach id: the test player walks towards the nearest such creature
     static LaunchOptions parse(int argc, char** argv);
 };
 
@@ -224,6 +230,14 @@ private:
 
     entt::registry registry_;
     entt::entity player_ = entt::null;
+
+    // --- Creatures (game/creatures, docs/CREATURES.md) ---
+    std::unique_ptr<creatures::CreatureSystem> creatures_;
+    bool creatureOverlay_ = true; // voxel splat placeholder until the renderer draws creature instances
+    void initCreatures();                                 // CreatureCommands.cpp
+    void registerCreatureCommands();                      // CreatureCommands.cpp
+    creatures::CreatureContext creatureContext(float dt, double time) const; // CreatureCommands.cpp
+    void drawCreatures(const dvec3& eye, const vec3& fwd); // CreatureOverlay.cpp
 
     // Editing
     float brushRadius_ = 4.0f; // voxels

@@ -1,0 +1,745 @@
+// Creature motion per locomotor (walker, hopper, climber, bird) and the voxel world queries they use.
+// Walkers and climbers on the ground use the shared physics (Locomotion + CharacterBody, game/Movement) while they
+// are inside the physics radius; everything else is kinematic: hops and flights are ballistic/arc segments,
+// climbing follows a vertical trunk axis, far creatures follow the generator surface.
+#include "CreatureSystem.hpp"
+
+#include "../Components.hpp"
+#include "core/Hash.hpp"
+#include "physics/Locomotion.hpp"
+#include "world/Materials.hpp"
+#include "world/World.hpp"
+#include "world/WorldGenerator.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace game::creatures {
+
+namespace {
+
+constexpr float PI = 3.14159265f;
+
+float wrapAngle(float a) {
+    while (a > PI) a -= 2 * PI;
+    while (a < -PI) a += 2 * PI;
+    return a;
+}
+float yawOf(dvec3 d) { return static_cast<float>(std::atan2(d.x, -d.z)); }
+dvec3 forwardOf(float yaw) { return {std::sin(yaw), 0.0, -std::cos(yaw)}; }
+float turnTowards(float yaw, float target, float maxStep) {
+    const float d = wrapAngle(target - yaw);
+    return wrapAngle(yaw + std::clamp(d, -maxStep, maxStep));
+}
+dvec3 flat(dvec3 v) { return {v.x, 0.0, v.z}; }
+double flatLen(dvec3 v) { return std::sqrt(v.x * v.x + v.z * v.z); }
+dvec3 rotateY(dvec3 v, double a) { return {v.x * std::cos(a) - v.z * std::sin(a), v.y, v.x * std::sin(a) + v.z * std::cos(a)}; }
+
+} // namespace
+
+// ---------------------------------------------------------------------------------------------------------------
+// World queries
+// ---------------------------------------------------------------------------------------------------------------
+
+bool CreatureSystem::loaded(const CreatureContext& ctx, dvec3 p) const {
+    bool l = false;
+    ctx.world->voxel(floorToVoxel(p), &l);
+    return l;
+}
+
+bool CreatureSystem::groundBelow(const CreatureContext& ctx, dvec3 p, double maxDown, double& groundY, bool* liquid,
+                                 bool stopAtLiquid) const {
+    const i64vec3 v = floorToVoxel(p);
+    const int n = static_cast<int>(maxDown) + 1;
+    for (int i = 0; i < n; ++i) {
+        bool l = false;
+        const MaterialId m = ctx.world->voxel(v - i64vec3(0, i, 0), &l);
+        if (!l) return false;
+        const bool isLiquid = ctx.materials->isLiquid(m);
+        if ((isLiquid && stopAtLiquid) || ctx.materials->isSolid(m)) {
+            groundY = static_cast<double>(v.y - i + 1);
+            if (liquid) *liquid = isLiquid;
+            return true;
+        }
+    }
+    return false;
+}
+
+double CreatureSystem::terrainHeight(const CreatureContext& ctx, dvec3 p) const {
+    double g;
+    if (loaded(ctx, p) && groundBelow(ctx, p, 60.0 / voxelSize_, g, nullptr, false)) return g;
+    return std::ceil(ctx.generator->surfaceAt(p.x, p.z).height);
+}
+
+bool CreatureSystem::findTree(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3& trunk) const {
+    if (!loaded(ctx, around)) return false;
+    Rng rng(seed ^ 0x7EE5);
+    const double toV = 1.0 / voxelSize_;
+    double best = 1e30;
+    bool found = false;
+    const double heights[] = {1.0, 2.2, 3.5};
+    for (int i = 0; i < 700; ++i) {
+        const double a = rng.uniform() * 2 * PI, r = std::sqrt(rng.uniform()) * radius;
+        const dvec3 q = around + dvec3(std::cos(a) * r, heights[i % 3] * toV, std::sin(a) * r);
+        bool l = false;
+        const MaterialId m = ctx.world->voxel(floorToVoxel(q), &l);
+        if (!l || m >= trunk_.size() || !trunk_[m]) continue;
+        if (r < best) {
+            best = r;
+            trunk = dvec3(std::floor(q.x) + 0.5, std::floor(q.y), std::floor(q.z) + 0.5);
+            found = true;
+        }
+    }
+    return found;
+}
+
+bool CreatureSystem::findPerch(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3 away, dvec3& perch) const {
+    Rng rng(seed ^ 0x9E7C);
+    const double toV = 1.0 / voxelSize_;
+    const dvec3 center = around + flat(away) * radius * 0.6;
+    const double base = terrainHeight(ctx, center + dvec3(0, 3.0 * toV, 0));
+    for (int i = 0; i < 40; ++i) {
+        const double a = rng.uniform() * 2 * PI, r = std::sqrt(rng.uniform()) * radius;
+        const dvec3 top = dvec3(center.x + std::cos(a) * r, base + rng.range(2.5f, 5.5f) * toV, center.z + std::sin(a) * r);
+        if (!loaded(ctx, top)) continue;
+        const i64vec3 v = floorToVoxel(top);
+        if (ctx.materials->isSolid(ctx.world->voxel(v))) continue; // start in the open
+        for (int k = 1; k < static_cast<int>(6.0 * toV); ++k) {
+            const i64vec3 q = v - i64vec3(0, k, 0);
+            const MaterialId m = ctx.world->voxel(q);
+            if (ctx.materials->isLiquid(m)) break;
+            if (!ctx.materials->isSolid(m)) continue;
+            if (m < foliage_.size() && (foliage_[m] || trunk_[m]) && static_cast<double>(q.y + 1) > base + 0.4 * toV) {
+                perch = dvec3(static_cast<double>(q.x) + 0.5, static_cast<double>(q.y + 1), static_cast<double>(q.z) + 0.5);
+                return true;
+            }
+            break;
+        }
+    }
+    return false;
+}
+
+bool CreatureSystem::findWater(const CreatureContext& ctx, dvec3 around, double radius, dvec3& water) const {
+    if (!loaded(ctx, around)) return false;
+    const double toV = 1.0 / voxelSize_;
+    for (double r = 0.0; r <= radius; r += 0.5 * toV)
+        for (int k = 0; k < (r == 0.0 ? 1 : 16); ++k) {
+            const double a = k * PI / 8;
+            const dvec3 q = around + dvec3(std::cos(a) * r, 2.0 * toV, std::sin(a) * r);
+            double g;
+            bool liquid = false;
+            if (groundBelow(ctx, q, 6.0 * toV, g, &liquid) && liquid) {
+                water = dvec3(q.x, g, q.z);
+                return true;
+            }
+        }
+    return false;
+}
+
+bool CreatureSystem::pathClear(const CreatureContext& ctx, dvec3 a, dvec3 b) const {
+    const dvec3 d = b - a;
+    const double len = glm::length(d);
+    if (len < 1.0) return true;
+    const auto hit = ctx.world->raycast(a, d / len, len);
+    return !hit || hit->distance > len - 1.5;
+}
+
+void CreatureSystem::beginSegment(Motion& m, dvec3 from, dvec3 to, float duration, float arcVoxels) {
+    m.moving = true;
+    m.from = from;
+    m.to = to;
+    m.t = 0;
+    m.duration = std::max(duration, 0.05f);
+    m.arc = arcVoxels;
+}
+
+namespace {
+// Advances a hop/flight segment; returns true when it ended this frame.
+bool stepSegment(Motion& m, Transform& tr, float dt) {
+    if (!m.moving) return false;
+    m.t += dt;
+    const float u = std::min(m.t / m.duration, 1.0f);
+    tr.position = glm::mix(m.from, m.to, static_cast<double>(u)) + dvec3(0, m.arc * 4.0f * u * (1.0f - u), 0);
+    if (u >= 1.0f) {
+        m.moving = false;
+        return true;
+    }
+    return false;
+}
+} // namespace
+
+// ---------------------------------------------------------------------------------------------------------------
+// Dispatch and shared parts
+// ---------------------------------------------------------------------------------------------------------------
+
+void CreatureSystem::act(entt::registry& reg, const CreatureContext& ctx, entt::entity e) {
+    const auto& c = reg.get<Creature>(e);
+    const SpeciesDef& sp = cfg_.species[c.species];
+    auto& b = reg.get<Brain>(e);
+    if (b.action < 0) return;
+    switch (sp.locomotor) {
+    case Locomotor::Walker: actWalker(reg, ctx, e); break;
+    case Locomotor::Hopper: actHopper(reg, ctx, e); break;
+    case Locomotor::Climber: actClimber(reg, ctx, e); break;
+    case Locomotor::Bird: actBird(reg, ctx, e); break;
+    }
+    // Repeated calls of the running action (song, croaks, scolding, scratching on bark).
+    const ActionDef& a = sp.actions[b.action];
+    if (a.interval.y > 0 && !a.sound.empty()) {
+        b.soundIn -= ctx.dt;
+        if (b.soundIn <= 0) {
+            const auto& m = reg.get<Motion>(e);
+            bool ok = !m.moving;
+            if (a.perch && sp.locomotor == Locomotor::Bird) ok = ok && m.mode == Motion::Mode::Perch;
+            if (a.type == ActionType::Climb) ok = m.mode == Motion::Mode::Climb;
+            if (m.mode == Motion::Mode::Hidden || m.mode == Motion::Mode::Air) ok = false;
+            if (ok) playSound(reg, e, a.sound);
+            Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 100)));
+            b.soundIn = ok ? rng.range(a.interval.x, a.interval.y) : 0.3f;
+        }
+    }
+}
+
+// Ground steering for walkers and climbers on the ground: wander/forage targets with pauses, flight from the
+// threat, following the group leader, obstacle probing (steps, jumps, cliffs, water, trunks and walls).
+// Returns the wish velocity (m/s, world space).
+namespace {
+struct GroundGoal {
+    bool has = false;
+    dvec3 goal{0};
+    float speed = 0;   // m/s
+    float arrive = 0.5f; // m
+    bool face = false;   // turn towards faceDir without moving
+    dvec3 faceDir{0};
+};
+} // namespace
+
+void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, entt::entity e) {
+    const auto& c = reg.get<Creature>(e);
+    const SpeciesDef& sp = cfg_.species[c.species];
+    auto& tr = reg.get<Transform>(e);
+    auto& m = reg.get<Motion>(e);
+    auto& b = reg.get<Brain>(e);
+    const auto& per = reg.get<Perception>(e);
+    auto& body = reg.get<CharacterBody>(e);
+    auto& loco = reg.get<Locomotion>(e);
+    const ActionDef& a = sp.actions[b.action];
+    const double toV = 1.0 / voxelSize_;
+    const float scale = c.young ? sp.youngScale : 1.0f;
+    const float dt = ctx.dt;
+    Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 1000.0)));
+
+    // Physics near the player with loaded chunks, kinematic on the generator surface further out.
+    const double distPlayer = flatLen(tr.position - ctx.player) * voxelSize_;
+    const bool phys = distPlayer < cfg_.population.physicsRadius && ctx.world->isLoadedAround(tr.position);
+    if (phys && !m.physics) {
+        double g;
+        if (groundBelow(ctx, tr.position + dvec3(0, 2.0 * toV, 0), 8.0 * toV, g, nullptr, false)) tr.position.y = g;
+        body.velocity = dvec3(0);
+    }
+    m.physics = phys;
+    m.mode = Motion::Mode::Ground;
+    loco.mode = phys ? Locomotion::Mode::Walk : Locomotion::Mode::Kinematic;
+
+    GroundGoal gg;
+    gg.arrive = std::max(0.4f, sp.colliderWidth * 1.5f * scale);
+    switch (a.type) {
+    case ActionType::Forage:
+    case ActionType::Wander: {
+        if (b.pauseIn > 0) {
+            b.pauseIn -= dt;
+            break;
+        }
+        if (!b.hasTarget) {
+            const double r = rng.range(0.35f, 1.0f) * a.radius * toV;
+            dvec3 dir = rotateY(dvec3(1, 0, 0), rng.uniform() * 2 * PI);
+            const dvec3 toHome = flat(c.home - tr.position);
+            if (flatLen(toHome) * voxelSize_ > sp.homeRadius * 0.7) dir = rotateY(glm::normalize(toHome), rng.range(-0.5f, 0.5f));
+            b.target = tr.position + dir * r;
+            b.hasTarget = true;
+        }
+        gg.has = true;
+        gg.goal = b.target;
+        gg.speed = sp.speed(a.gait) * (a.type == ActionType::Forage ? 0.6f : 1.0f);
+        break;
+    }
+    case ActionType::Flee: {
+        b.pauseIn -= dt;
+        if (!b.hasTarget || b.pauseIn <= 0) {
+            dvec3 away = flat(tr.position - per.threatPos);
+            if (flatLen(away) < 1e-3) away = forwardOf(tr.yaw);
+            away = rotateY(glm::normalize(away), rng.range(-0.45f, 0.45f));
+            b.target = tr.position + away * static_cast<double>(a.distance) * toV;
+            b.hasTarget = true;
+            b.pauseIn = 1.5f;
+        }
+        gg.has = true;
+        gg.goal = b.target;
+        gg.speed = sp.speed(a.gait);
+        break;
+    }
+    case ActionType::Follow: {
+        if (b.leader != entt::null && reg.valid(b.leader)) {
+            const auto& lt = reg.get<Transform>(b.leader);
+            const dvec3 behind = -forwardOf(lt.yaw) * (1.2 * toV * scale) + rotateY(dvec3(0.6 * toV, 0, 0), hashToFloat(c.seed) * 6.28);
+            gg.has = true;
+            gg.goal = lt.position + behind;
+            gg.speed = sp.speed(a.gait);
+            gg.arrive = 1.0f;
+        }
+        break;
+    }
+    case ActionType::Alert:
+        gg.face = true;
+        gg.faceDir = flat(per.threatPos - tr.position);
+        break;
+    default: break;
+    }
+
+    if (phys && body.inLiquid && gg.has) {
+        // Walked into water: back to the dry home first.
+        gg.goal = c.home;
+        b.target = c.home;
+    }
+    dvec3 wish(0);
+    float speed = 0;
+    if (gg.has) {
+        const dvec3 d = flat(gg.goal - tr.position);
+        const double dist = flatLen(d) * voxelSize_;
+        if (dist < gg.arrive) {
+            if (a.type == ActionType::Forage || a.type == ActionType::Wander) {
+                b.hasTarget = false;
+                b.pauseIn = a.type == ActionType::Forage ? rng.range(2.0f, 6.0f) : rng.range(0.5f, 2.5f);
+            }
+        } else {
+            const float want = yawOf(d);
+            speed = gg.speed;
+            tr.yaw = turnTowards(tr.yaw, want, sp.turnRate() * dt * (speed > 4.0f ? 0.7f : 1.0f));
+            speed *= std::clamp(std::cos(wrapAngle(want - tr.yaw)) * 1.2f, 0.12f, 1.0f);
+            if (phys) {
+                // Probe ahead: ground height, water, obstacles at chest height.
+                const dvec3 f = forwardOf(tr.yaw);
+                const dvec3 p = tr.position + f * (body.halfWidth + (0.35 + speed * 0.25) * toV * scale);
+                const double up = sp.jumpHeight * scale * toV + 1.0;
+                double g;
+                bool liquid = false;
+                const bool found = groundBelow(ctx, p + dvec3(0, up, 0), up + 3.0 * toV, g, &liquid);
+                const double rise = found ? g - tr.position.y : -1e9;
+                bool blocked = !found || liquid || rise > sp.jumpHeight * scale * toV;
+                if (!blocked) {
+                    const i64vec3 chest = floorToVoxel(p + dvec3(0, std::max(rise, 0.0) + body.height * 0.6, 0));
+                    blocked = ctx.materials->isSolid(ctx.world->voxel(chest));
+                }
+                if (blocked) {
+                    // Detour: turn the goal away from the obstacle (side alternates per creature).
+                    const double side = ((c.seed >> 3) & 1) ? 1.0 : -1.0;
+                    b.target = tr.position + rotateY(glm::normalize(d), side * rng.range(0.9f, 1.6f)) * std::max(dist, 4.0) * toV;
+                    b.hasTarget = true;
+                    speed *= 0.3f;
+                } else if (rise > body.stepHeight + 0.5 && body.onGround) {
+                    loco.jump = true;
+                }
+            }
+            wish = forwardOf(tr.yaw) * static_cast<double>(speed);
+        }
+    } else if (gg.face && flatLen(gg.faceDir) > 1e-3) {
+        tr.yaw = turnTowards(tr.yaw, yawOf(gg.faceDir), sp.turnRate() * 0.6f * dt);
+    }
+    // Stuck: wanted to move, hardly moved.
+    if (speed > 0.3f && m.speed < speed * 0.15f) b.stuckTime += dt;
+    else b.stuckTime = 0;
+    if (b.stuckTime > 1.5f) {
+        b.hasTarget = false;
+        b.stuckTime = 0;
+        tr.yaw = wrapAngle(tr.yaw + rng.range(1.5f, 3.0f));
+    }
+
+    if (phys) {
+        loco.wish = wish;
+    } else {
+        // Far away: move on the surface without collision, avoid water.
+        const dvec3 next = tr.position + wish * static_cast<double>(dt) * toV;
+        const auto cl = ctx.generator->climateAt(next.x, next.z);
+        if (cl.water > cl.height + 0.3 * toV) {
+            b.hasTarget = false;
+        } else {
+            tr.position = next;
+            tr.position.y = terrainHeight(ctx, tr.position + dvec3(0, 2.0 * toV, 0));
+        }
+        body.position = tr.position;
+        body.velocity = dvec3(0);
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Climber (squirrel): ground like a walker, trees as vertical trunks to climb.
+// ---------------------------------------------------------------------------------------------------------------
+
+void CreatureSystem::actClimber(entt::registry& reg, const CreatureContext& ctx, entt::entity e) {
+    const auto& c = reg.get<Creature>(e);
+    const SpeciesDef& sp = cfg_.species[c.species];
+    auto& tr = reg.get<Transform>(e);
+    auto& m = reg.get<Motion>(e);
+    auto& b = reg.get<Brain>(e);
+    auto& body = reg.get<CharacterBody>(e);
+    auto& loco = reg.get<Locomotion>(e);
+    auto& an = reg.get<CreatureAnim>(e).state;
+    const ActionDef& a = sp.actions[b.action];
+    const double toV = 1.0 / voxelSize_;
+    const float dt = ctx.dt;
+    Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 1000.0)));
+
+    const bool onTree = m.mode == Motion::Mode::Climb || m.mode == Motion::Mode::Perch;
+    const bool wantTree = a.type == ActionType::Climb || (a.tree && (a.type == ActionType::Flee || a.type == ActionType::Rest)) ||
+                          (a.tree && a.type == ActionType::Alert && onTree);
+
+    if (!onTree && !wantTree) {
+        actWalker(reg, ctx, e);
+        return;
+    }
+    if (!onTree) {
+        // Run to the tree, then start climbing.
+        if (!m.hasTree || flatLen(m.tree - tr.position) * voxelSize_ > 15.0) m.hasTree = findTree(ctx, tr.position, 12.0 * toV, rng.next(), m.tree);
+        if (!m.hasTree || !ctx.world->isLoadedAround(tr.position)) {
+            actWalker(reg, ctx, e); // no tree: flee/rest on the ground
+            return;
+        }
+        const dvec3 d = flat(m.tree - tr.position);
+        // At the trunk when bark is right in front (thick trunks stop the body before their center).
+        const dvec3 front = tr.position + forwardOf(yawOf(d)) * (body.halfWidth + 1.5) + dvec3(0, 2.5, 0);
+        const MaterialId fm = ctx.world->voxel(floorToVoxel(front));
+        const bool touching = fm < trunk_.size() && trunk_[fm];
+        if (flatLen(d) * voxelSize_ > 0.45 && !touching) {
+            loco.mode = Locomotion::Mode::Walk;
+            m.physics = true;
+            const float want = yawOf(d);
+            tr.yaw = turnTowards(tr.yaw, want, sp.turnRate() * dt);
+            const float speed = sp.speed(a.type == ActionType::Flee ? Gait::Run : Gait::Hop);
+            loco.wish = forwardOf(tr.yaw) * static_cast<double>(speed * std::clamp(std::cos(wrapAngle(want - tr.yaw)) * 1.2f, 0.2f, 1.0f));
+            return;
+        }
+        // At the trunk: find its axis, radius and height.
+        const i64vec3 t0 = floorToVoxel(dvec3(m.tree.x, tr.position.y + 0.6 * toV, m.tree.z));
+        dvec3 sum(0);
+        int n = 0;
+        const int R = static_cast<int>(0.8 * toV);
+        for (int dz = -R; dz <= R; ++dz)
+            for (int dx = -R; dx <= R; ++dx) {
+                const MaterialId mm = ctx.world->voxel(t0 + i64vec3(dx, 0, dz));
+                if (mm < trunk_.size() && trunk_[mm]) {
+                    sum += dvec3(t0.x + dx + 0.5, 0, t0.z + dz + 0.5);
+                    ++n;
+                }
+            }
+        if (n == 0) {
+            m.hasTree = false;
+            return;
+        }
+        m.trunk = sum / static_cast<double>(n);
+        m.trunk.y = std::sqrt(n / PI) + 0.4; // radius in voxels (+ fur)
+        double top = tr.position.y;
+        for (int k = 0; k < static_cast<int>(20.0 * toV); ++k) {
+            const MaterialId mm = ctx.world->voxel(floorToVoxel(dvec3(m.trunk.x, tr.position.y + k, m.trunk.z)));
+            if (mm < trunk_.size() && trunk_[mm]) top = tr.position.y + k;
+            else if (!(mm < foliage_.size() && foliage_[mm])) break;
+        }
+        m.climbTarget = top; // remember the top in climbTarget until the goal is chosen below
+        m.from = dvec3(tr.position.x, tr.position.y, tr.position.z); // ground point to come back to
+        m.mode = Motion::Mode::Climb;
+        m.physics = false;
+        loco.mode = Locomotion::Mode::Kinematic;
+        const double ground = tr.position.y;
+        const double maxUp = std::max(1.0 * toV, top - ground - 0.3 * toV);
+        double h;
+        if (a.type == ActionType::Flee) h = rng.range(3.0f, 6.0f) * toV;
+        else if (a.type == ActionType::Rest) h = maxUp;
+        else h = rng.range(1.2f, 7.0f) * toV;
+        m.to = dvec3(0, ground, top); // x unused, y = ground, z = top
+        m.climbTarget = ground + std::min(h, maxUp);
+        b.pauseIn = 0;
+    }
+
+    // On the trunk: climb towards the target height, cling there; come down when the action no longer wants the tree.
+    const double ground = m.to.y, top = m.to.z;
+    double target = m.climbTarget;
+    if (!wantTree) target = ground;
+    const double dy = target - tr.position.y;
+    const float climb = sp.speed(Gait::Climb) * (a.type == ActionType::Flee ? 1.7f : 1.0f);
+    loco.mode = Locomotion::Mode::Kinematic;
+    if (std::abs(dy) > 0.05 * toV) {
+        m.mode = Motion::Mode::Climb;
+        const double step = std::min(std::abs(dy), static_cast<double>(climb * dt) * toV);
+        tr.position.y += dy > 0 ? step : -step;
+        an.bodyPitch = dy > 0 ? PI * 0.5f : -PI * 0.5f; // head first up and down
+        // Spiral a little around the trunk.
+        const double ang = std::atan2(tr.position.z - m.trunk.z, tr.position.x - m.trunk.x) + dt * 0.6 * (((c.seed >> 5) & 1) ? 1 : -1);
+        tr.position.x = m.trunk.x + std::cos(ang) * m.trunk.y;
+        tr.position.z = m.trunk.z + std::sin(ang) * m.trunk.y;
+        tr.yaw = yawOf(dvec3(m.trunk.x, 0, m.trunk.z) - flat(tr.position));
+    } else if (!wantTree) {
+        // Back on the ground.
+        m.mode = Motion::Mode::Ground;
+        an.bodyPitch = 0;
+        tr.yaw = wrapAngle(tr.yaw + PI);
+        tr.position += forwardOf(tr.yaw) * (0.15 * toV);
+        body.velocity = dvec3(0);
+        return;
+    } else {
+        m.mode = Motion::Mode::Perch;
+        an.bodyPitch = (a.type == ActionType::Rest) ? 0.0f : PI * 0.5f;
+        if (a.type == ActionType::Climb) {
+            // Explore: after a pause pick another height (or go down a bit).
+            b.pauseIn -= dt;
+            if (b.pauseIn <= 0) {
+                b.pauseIn = rng.range(1.5f, 4.5f);
+                m.climbTarget = ground + rng.range(0.8f, 1.0f) * std::max(1.0 * toV, std::min(top - ground - 0.3 * toV, 8.0 * toV)) * rng.uniform();
+                m.climbTarget = std::max(m.climbTarget, ground + 0.6 * toV);
+            }
+        }
+    }
+    body.position = tr.position;
+    body.velocity = dvec3(0);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Hopper (frog): hops on the bank, swims at the surface, dives when scared.
+// ---------------------------------------------------------------------------------------------------------------
+
+void CreatureSystem::actHopper(entt::registry& reg, const CreatureContext& ctx, entt::entity e) {
+    const auto& c = reg.get<Creature>(e);
+    const SpeciesDef& sp = cfg_.species[c.species];
+    auto& tr = reg.get<Transform>(e);
+    auto& m = reg.get<Motion>(e);
+    auto& b = reg.get<Brain>(e);
+    const auto& per = reg.get<Perception>(e);
+    auto& an = reg.get<CreatureAnim>(e).state;
+    const ActionDef& a = sp.actions[b.action];
+    const double toV = 1.0 / voxelSize_;
+    const float dt = ctx.dt;
+    Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 1000.0)));
+    if (!loaded(ctx, tr.position)) return; // frozen outside the loaded world
+
+    if (m.moving) {
+        if (stepSegment(m, tr, dt)) {
+            // Landed: in water or on the ground?
+            double g;
+            bool liquid = false;
+            if (groundBelow(ctx, tr.position + dvec3(0, 0.5 * toV, 0), 2.0 * toV, g, &liquid) && liquid) {
+                if (m.mode != Motion::Mode::Water) playSound(reg, e, "splash");
+                m.mode = Motion::Mode::Water;
+                tr.position.y = g - 0.02 * toV;
+            } else {
+                m.mode = Motion::Mode::Ground;
+            }
+        }
+        an.bodyPitch = m.moving ? 0.3f * (1.0f - 2.0f * m.t / m.duration) : 0.0f;
+        return;
+    }
+
+    auto hopTo = [&](dvec3 dir, double lenM, float durScale) {
+        dvec3 to = tr.position + glm::normalize(flat(dir)) * lenM * toV;
+        double g;
+        bool liquid = false;
+        if (!groundBelow(ctx, to + dvec3(0, 0.6 * toV, 0), 2.0 * toV, g, &liquid)) return false;
+        if (g - tr.position.y > 0.45 * toV) return false; // too high
+        to.y = liquid ? g - 0.02 * toV : g;
+        tr.yaw = yawOf(dir);
+        beginSegment(m, tr.position, to, static_cast<float>(0.22 + 0.25 * lenM) * durScale, static_cast<float>((0.05 + 0.2 * lenM) * toV));
+        m.mode = Motion::Mode::Ground;
+        return true;
+    };
+
+    if (m.mode == Motion::Mode::Hidden) {
+        // Dived: stay under until the action changes, then resurface.
+        if (a.type != ActionType::Flee || b.actionTime > b.actionDuration) {
+            m.mode = Motion::Mode::Water;
+            tr.position.y += 0.15 * toV;
+        }
+        return;
+    }
+    if (m.mode == Motion::Mode::Water) {
+        // Floating with the head out; swim around, dive when scared, climb out to forage.
+        double g;
+        bool liquid = false;
+        if (groundBelow(ctx, tr.position + dvec3(0, 0.3 * toV, 0), 1.5 * toV, g, &liquid) && liquid) tr.position.y = g - 0.02 * toV;
+        dvec3 goal = tr.position;
+        float speed = 0;
+        if (a.type == ActionType::Flee) {
+            m.mode = Motion::Mode::Hidden;
+            tr.position.y -= 0.15 * toV;
+            return;
+        }
+        if (a.type == ActionType::Wander) {
+            if (!b.hasTarget) {
+                const dvec3 center = m.hasWater ? m.water : tr.position;
+                b.target = center + rotateY(dvec3(rng.range(0.3f, a.radius) * toV, 0, 0), rng.uniform() * 2 * PI);
+                b.hasTarget = true;
+            }
+            goal = b.target;
+            speed = sp.speed(Gait::Swim);
+        } else if (a.type == ActionType::Forage || a.type == ActionType::Idle) {
+            goal = c.home; // back to the bank
+            speed = sp.speed(Gait::Swim);
+        }
+        const dvec3 d = flat(goal - tr.position);
+        const double dist = flatLen(d) * voxelSize_;
+        if (speed > 0 && dist > 0.15) {
+            tr.yaw = turnTowards(tr.yaw, yawOf(d), sp.turnRate() * dt);
+            const dvec3 next = tr.position + forwardOf(tr.yaw) * static_cast<double>(speed * dt) * toV;
+            double g2;
+            bool liq2 = false;
+            if (groundBelow(ctx, next + dvec3(0, 0.3 * toV, 0), 1.5 * toV, g2, &liq2) && liq2) tr.position = dvec3(next.x, g2 - 0.02 * toV, next.z);
+            else if (a.type != ActionType::Wander) hopTo(d, std::min(dist + 0.1, 0.6), 1.0f); // reached the bank
+            else b.hasTarget = false;
+        } else if (a.type == ActionType::Wander) {
+            b.hasTarget = false;
+        }
+        return;
+    }
+
+    // On the ground.
+    m.hopIn -= dt;
+    switch (a.type) {
+    case ActionType::Flee: {
+        // Towards the water with long jumps, else away from the threat.
+        dvec3 dir = flat(tr.position - per.threatPos);
+        if (m.hasWater) dir = flat(m.water - tr.position);
+        if (flatLen(dir) < 1e-3) dir = forwardOf(tr.yaw);
+        if (m.hopIn <= 0) {
+            hopTo(rotateY(dir, rng.range(-0.3f, 0.3f)), rng.range(0.5f, 0.9f), 0.8f);
+            m.hopIn = rng.range(0.05f, 0.25f);
+        }
+        break;
+    }
+    case ActionType::Wander: {
+        // Swim: hop into the water first.
+        if (m.hasWater && m.hopIn <= 0) {
+            hopTo(flat(m.water - tr.position), std::min(0.6, flatLen(m.water - tr.position) * voxelSize_ + 0.2), 1.0f);
+            m.hopIn = rng.range(0.2f, 0.6f);
+        }
+        break;
+    }
+    case ActionType::Forage: {
+        // Short hops near home now and then.
+        if (m.hopIn <= 0) {
+            dvec3 dir = rotateY(dvec3(1, 0, 0), rng.uniform() * 2 * PI);
+            if (flatLen(c.home - tr.position) * voxelSize_ > a.radius) dir = flat(c.home - tr.position);
+            hopTo(dir, rng.range(0.12f, 0.3f), 1.0f);
+            m.hopIn = rng.range(1.5f, 5.0f);
+        }
+        break;
+    }
+    case ActionType::Alert: tr.yaw = turnTowards(tr.yaw, yawOf(flat(per.threatPos - tr.position)), 2.0f * dt); break;
+    default: break;
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Bird (robin): hops on the ground, flies between perches in bushes and trees.
+// ---------------------------------------------------------------------------------------------------------------
+
+void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, entt::entity e) {
+    const auto& c = reg.get<Creature>(e);
+    const SpeciesDef& sp = cfg_.species[c.species];
+    auto& tr = reg.get<Transform>(e);
+    auto& m = reg.get<Motion>(e);
+    auto& b = reg.get<Brain>(e);
+    const auto& per = reg.get<Perception>(e);
+    auto& an = reg.get<CreatureAnim>(e).state;
+    const ActionDef& a = sp.actions[b.action];
+    const double toV = 1.0 / voxelSize_;
+    const float dt = ctx.dt;
+    Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 1000.0)));
+    if (!loaded(ctx, tr.position)) return;
+
+    if (m.moving) {
+        const bool flying = m.mode == Motion::Mode::Air;
+        const dvec3 before = tr.position;
+        if (stepSegment(m, tr, dt)) {
+            if (flying) m.mode = m.landing; // on a perch or on the ground
+        } else if (flying) {
+            const dvec3 v = tr.position - before;
+            if (flatLen(v) > 1e-6) tr.yaw = yawOf(v);
+            an.bodyPitch = static_cast<float>(std::atan2(v.y, flatLen(v)));
+        }
+        return;
+    }
+
+    auto flyTo = [&](dvec3 to, Motion::Mode landing) {
+        const dvec3 from = tr.position + dvec3(0, 0.05 * toV, 0);
+        if (!pathClear(ctx, from + dvec3(0, 0.3 * toV, 0), to + dvec3(0, 0.3 * toV, 0))) return false;
+        const double dist = glm::length(to - from) * voxelSize_;
+        m.mode = Motion::Mode::Air;
+        m.landing = landing;
+        tr.yaw = yawOf(to - from);
+        beginSegment(m, tr.position, to, static_cast<float>(dist / sp.speed(Gait::Fly) + 0.25), static_cast<float>(std::max(0.3, dist * 0.18) * toV));
+        return true;
+    };
+    auto groundSpot = [&](dvec3 around, double radiusM, dvec3& spot) {
+        for (int i = 0; i < 12; ++i) {
+            const dvec3 q = around + rotateY(dvec3(rng.range(0.5f, static_cast<float>(radiusM)) * toV, 0, 0), rng.uniform() * 2 * PI);
+            double g;
+            bool liquid = false;
+            if (groundBelow(ctx, dvec3(q.x, around.y + 3.0 * toV, q.z), 8.0 * toV, g, &liquid) && !liquid) {
+                spot = dvec3(q.x, g, q.z);
+                return true;
+            }
+        }
+        return false;
+    };
+
+    const bool wantPerch = a.type == ActionType::Perch || a.type == ActionType::Rest || (a.type == ActionType::Call && a.perch);
+    switch (a.type) {
+    case ActionType::Flee: {
+        if (b.hasTarget) break; // already fled for this action
+        b.hasTarget = true;
+        const dvec3 away = flatLen(tr.position - per.threatPos) > 1e-3 ? glm::normalize(flat(tr.position - per.threatPos)) : forwardOf(tr.yaw);
+        dvec3 to;
+        if (findPerch(ctx, tr.position + away * static_cast<double>(a.distance) * 0.5 * toV, a.distance * 0.5 * toV, rng.next(), away, to) && flyTo(to, Motion::Mode::Perch)) break;
+        if (groundSpot(tr.position + away * static_cast<double>(a.distance) * toV, 3.0, to)) flyTo(to, Motion::Mode::Ground);
+        break;
+    }
+    case ActionType::Forage: {
+        if (m.mode != Motion::Mode::Ground) {
+            if (b.pauseIn > 0) {
+                b.pauseIn -= dt;
+                break;
+            }
+            dvec3 to;
+            const dvec3 center = flatLen(c.home - tr.position) * voxelSize_ > sp.homeRadius ? c.home : tr.position;
+            if (groundSpot(center, 4.0, to) && flyTo(to, Motion::Mode::Ground)) break;
+            b.pauseIn = 1.0f;
+            break;
+        }
+        // Hop about with pauses; the pose pecks while standing.
+        m.hopIn -= dt;
+        if (m.hopIn <= 0) {
+            int hops = rng.rangeInt(1, 4);
+            dvec3 dir = rotateY(dvec3(1, 0, 0), rng.uniform() * 2 * PI);
+            if (flatLen(c.home - tr.position) * voxelSize_ > a.radius * 2) dir = glm::normalize(flat(c.home - tr.position));
+            const dvec3 to0 = tr.position + dir * (rng.range(0.08f, 0.16f) * toV);
+            double g;
+            bool liquid = false;
+            if (groundBelow(ctx, to0 + dvec3(0, 0.3 * toV, 0), 1.0 * toV, g, &liquid) && !liquid && g - tr.position.y < 0.25 * toV) {
+                tr.yaw = yawOf(dir);
+                beginSegment(m, tr.position, dvec3(to0.x, g, to0.z), 0.13f, static_cast<float>(0.035 * toV));
+            }
+            m.hopIn = hops > 1 ? rng.range(0.08f, 0.25f) : rng.range(0.6f, 2.5f);
+        }
+        break;
+    }
+    case ActionType::Alert: tr.yaw = turnTowards(tr.yaw, yawOf(flat(per.threatPos - tr.position)), 4.0f * dt); break;
+    default: break;
+    }
+    if (wantPerch && m.mode != Motion::Mode::Perch) {
+        if (b.pauseIn > 0) {
+            b.pauseIn -= dt;
+            return;
+        }
+        dvec3 to;
+        if (findPerch(ctx, tr.position, 8.0 * toV, rng.next(), dvec3(0), to) && flyTo(to, Motion::Mode::Perch)) return;
+        b.pauseIn = 1.5f; // nothing found: try again later (sing or rest on the ground meanwhile)
+    }
+}
+
+} // namespace game::creatures

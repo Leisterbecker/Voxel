@@ -192,3 +192,18 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 9. - [ ] **Licht und Atmosphäre je Ort** (mit Wetter/Rendering): Bodennebel in Senken und Mooren, Lichtschächte in
       Buchenhallen, Glühwürmchen/Leuchtpilze in feuchten Wäldern bei Nacht, Tau am Morgen – Welt liefert die Orte
       (Feuchte, Senke, Mikrobiom) als Abfrage.
+
+### Tiere und NPCs (Sitzung creatures, siehe `docs/CREATURES.md`)
+- [x] Gemeinsame Bewegungsphysik für Spieler und Tiere (`Locomotion`, `updateMovement`, D-C1)
+- [x] Arten aus `assets/creatures.json`: Reh, Rotkehlchen, Teichfrosch, Eichhörnchen mit Varianten (D-C2)
+- [x] Utility-AI mit Bewertungskurven, Wahrnehmung mit Lärm/Licht/Deckung, Gruppenalarm (D-C3, D-C4)
+- [x] Fortbewegung: Läufer, Kletterer, Vogel, Hüpfer; Spawnen nach Biom, Bäumen und Teichen
+- [x] Werkzeuge: `--creature-catalog`, `--creature-test`, Konsole `creature …`, ImGui-Platzhalter
+- [ ] Rendering: dynamische Voxel-Instanzen im Raymarcher (Bereich Rendering), dann Platzhalter entfernen
+- [ ] Klänge der Tiere in `sounds.json` (Bereich Sound): Ereignisnamen in `docs/CREATURES.md`
+- [ ] Schritte der Tiere (`creature.deer.step`) aus der Gangart, wie bei `PlayerAudio`
+- [ ] Pfadfindung: Nav-Kacheln (0,5-m-Zellen, begehbare Höhen) + A* für feste Ziele (Tränke, Schlafplatz)
+- [ ] Mittlere Stufe (D10): Gruppen ohne Entitäten bis ~250 m, Wanderungen; ferne Populationen je Region
+- [ ] Weitere Arten: Eule (nachts, Ruf), Grillen-Chöre (warm, Wiese, nachts), Wildschwein, Fuchs, Fische, Insekten
+- [ ] Jahreszeiten (Winterfell, Brunft, Gesang im Frühjahr), Tiere untereinander (Räuber und Beute)
+- [ ] NPCs: Dorfbewohner mit Tagesablauf (Wege, Arbeit, Schlafen), Gespräche

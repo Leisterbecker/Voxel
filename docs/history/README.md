@@ -1,6 +1,6 @@
 # Verlauf der Sitzungen
 
-Ein Ordner pro Branch/Bereich (`main`, `merge`, `rendering`, `weather`, `worldgen`, `tools`, `sound`, `build`).
+Ein Ordner pro Branch/Bereich (`main`, `merge`, `rendering`, `weather`, `worldgen`, `tools`, `sound`, `build`, `creatures`).
 Darin liegen, wenn eine Sitzung durch eine frische ersetzt wird (`docs/COORDINATION.md`, Regel 9):
 
 - `handoff-<datum>.md` – Übergabe: Stand, offene Punkte, Fallstricke, nächste Schritte (von Hand geschrieben).

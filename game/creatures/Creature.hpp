@@ -1,0 +1,82 @@
+#pragma once
+// ECS components of creatures (EnTT, D7). Positions in level-0 voxels like Transform; physics through
+// CharacterBody + Locomotion where a creature walks on the ground inside the physics radius, otherwise the
+// creature systems move it kinematically (flight, hops, climbing, far away).
+#include "CreatureModels.hpp"
+
+#include <entt/entt.hpp>
+
+#include <array>
+
+namespace game::creatures {
+
+constexpr int MAX_ACTIONS = 12;
+
+struct Creature {
+    u16 species = 0;
+    u16 model = 0;      // index into the species' baked models
+    u8 sexIndex = 0;
+    bool young = false;
+    bool male = false;
+    u64 seed = 0;       // individual randomness
+    u64 group = 0;      // spawn group key (herd, family, pond colony)
+    dvec3 home{0};      // level-0 voxels
+};
+
+// Utility AI state.
+struct Brain {
+    int action = -1;                 // index into SpeciesDef::actions
+    float actionTime = 0, actionDuration = 0;
+    float thinkIn = 0;               // seconds to the next decision
+    std::array<float, MAX_ACTIONS> cooldown{}; // seconds; a finished action scores lower for a while
+    std::array<float, MAX_ACTIONS> score{};    // last scores (debug)
+    float soundIn = 0;               // seconds to the next repeated sound of the action
+    dvec3 target{0};
+    bool hasTarget = false;
+    float pauseIn = 0;               // forage/wander: standing between short walks
+    float stuckTime = 0;
+    entt::entity leader = entt::null; // follow target (fawn -> doe, herd member -> first of the group)
+};
+
+struct Needs {
+    float hunger = 0.3f, fatigue = 0.2f;
+};
+
+struct Perception {
+    float senseIn = 0;
+    float threat = 0, alarm = 0;  // 0..1
+    float threatDistance = 1e9f;  // m
+    dvec3 threatPos{0};
+    bool threatVisible = false;
+    float temperature = 0.5f, nearWater = 0.0f;
+    float random = 0.5f;
+};
+
+// Kinematic motion (everything that is not ground physics).
+struct Motion {
+    enum class Mode : u8 { Ground, Air, Climb, Perch, Water, Hidden };
+    Mode mode = Mode::Ground;
+    Mode landing = Mode::Ground; // mode after the current flight
+    bool physics = false;   // CharacterBody active (walkers/climbers on the ground near the player)
+    // Ballistic or flight segment from -> to (hop, jump, flight), parameter t in seconds.
+    bool moving = false;
+    dvec3 from{0}, to{0};
+    float t = 0, duration = 0, arc = 0; // arc: apex height in voxels
+    float hopIn = 0;                    // pause before the next hop
+    // Climbing: trunk axis (x, z) and the target height.
+    dvec3 trunk{0};
+    double climbTarget = 0;
+    bool hasTree = false;
+    dvec3 tree{0};          // a trunk voxel near the home (climbers, perch search)
+    dvec3 water{0};         // a water surface point near the home (frogs)
+    bool hasWater = false;
+    float speed = 0;        // m/s actually moved (animation)
+    dvec3 lastPos{0};
+};
+
+struct CreatureAnim {
+    AnimState state;
+    PoseKind last = PoseKind::Stand;
+};
+
+} // namespace game::creatures

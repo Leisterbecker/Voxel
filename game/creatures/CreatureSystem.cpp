@@ -1,0 +1,673 @@
+// Creature system: population, perception, utility AI, animation state, sounds (docs/CREATURES.md).
+// Motion per locomotor and the world queries live in CreatureMotion.cpp.
+#include "CreatureSystem.hpp"
+
+#include "../Components.hpp"
+#include "audio/SoundCauses.hpp"
+#include "core/Hash.hpp"
+#include "core/Log.hpp"
+#include "core/Profiler.hpp"
+#include "physics/Locomotion.hpp"
+#include "world/Materials.hpp"
+#include "world/World.hpp"
+#include "world/WorldGenerator.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <format>
+#include <stdexcept>
+
+namespace game::creatures {
+
+namespace {
+
+constexpr float PI = 3.14159265f;
+
+u64 cellKey(i64vec2 c, int layer) { return hashCombine(hash2(c.x, c.y, 0xC0FFEE), static_cast<u64>(layer)); }
+
+float wrapAngle(float a) {
+    while (a > PI) a -= 2 * PI;
+    while (a < -PI) a += 2 * PI;
+    return a;
+}
+
+// Species that need loaded voxels to be placed (trees, pond banks) are filled in layer 1, once the cell is near.
+int layerOf(const SpeciesDef& sp) { return (sp.needsTrees || sp.pond || sp.locomotor == Locomotor::Bird) ? 1 : 0; }
+
+} // namespace
+
+CreatureSystem::CreatureSystem(const nlohmann::json& config, const MaterialRegistry& materials, u64 worldSeed, float voxelSize)
+    : cfg_(CreatureConfig::fromJson(config)), seed_(worldSeed), voxelSize_(voxelSize) {
+    for (const SpeciesDef& sp : cfg_.species) {
+        if (sp.actions.size() > MAX_ACTIONS)
+            throw std::runtime_error(std::format("creatures.json: {} hat mehr als {} Aktionen", sp.id, MAX_ACTIONS));
+        models_.push_back(buildSpeciesModels(sp, worldSeed));
+        std::vector<std::vector<int>> buckets(sp.sexes.size() * 2);
+        for (size_t i = 0; i < models_.back().size(); ++i) {
+            const CreatureModel& m = models_.back()[i];
+            buckets[m.sexIndex * 2 + (m.young ? 1 : 0)].push_back(static_cast<int>(i));
+        }
+        modelBuckets_.push_back(std::move(buckets));
+        soundIds_.emplace_back();
+    }
+    trunk_.assign(materials.count(), false);
+    foliage_.assign(materials.count(), false);
+    for (size_t m = 0; m < materials.count(); ++m) {
+        const std::string& name = materials.get(static_cast<MaterialId>(m)).name;
+        for (const auto& p : cfg_.trunkPatterns)
+            if (matchPattern(p, name)) trunk_[m] = true;
+        for (const auto& p : cfg_.foliagePatterns)
+            if (matchPattern(p, name)) foliage_[m] = true;
+    }
+    size_t total = 0;
+    for (const auto& ms : models_) total += ms.size();
+    log::info("Kreaturen: {} Arten, {} Modellvarianten", cfg_.species.size(), total);
+}
+
+void CreatureSystem::setSoundLookup(std::function<audio::EventId(const std::string&)> find) {
+    findSound_ = std::move(find);
+    for (auto& m : soundIds_) m.clear();
+}
+
+void CreatureSystem::clear(entt::registry& reg) {
+    auto view = reg.view<Creature>();
+    reg.destroy(view.begin(), view.end());
+    cellRecords_.clear();
+    pendingCells_.clear();
+    lastCenter_ = i64vec2(INT64_MAX, INT64_MAX);
+    count_ = 0;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Update
+// ---------------------------------------------------------------------------------------------------------------
+
+void CreatureSystem::update(entt::registry& reg, const CreatureContext& ctx) {
+    VOX_PROFILE_SCOPE("Kreaturen");
+    if (!enabled) {
+        if (reg.view<Creature>().size() > 0) clear(reg);
+        return;
+    }
+    updatePopulation(reg, ctx);
+
+    // Group alarm from the previous decisions: herd members warn each other.
+    std::unordered_map<u64, float> groupAlarm, groupFlee;
+    for (auto [e, c, p, b] : reg.view<Creature, Perception, Brain>().each()) {
+        float& a = groupAlarm[c.group];
+        a = std::max(a, p.alarm);
+        if (b.action >= 0 && cfg_.species[c.species].actions[b.action].type == ActionType::Flee) groupFlee[c.group] = 1.0f;
+    }
+
+    std::vector<entt::entity> list;
+    for (auto e : reg.view<Creature>()) list.push_back(e);
+    count_ = list.size();
+    for (entt::entity e : list) {
+        auto& c = reg.get<Creature>(e);
+        const SpeciesDef& sp = cfg_.species[c.species];
+        auto& per = reg.get<Perception>(e);
+        auto& brain = reg.get<Brain>(e);
+        auto& needs = reg.get<Needs>(e);
+
+        per.senseIn -= ctx.dt;
+        if (per.senseIn <= 0) {
+            sense(reg, ctx, e);
+            per.senseIn += 1.0f / cfg_.population.senseHz;
+            // Contagion: alarm and flight spread through the group.
+            if (sp.groupAlarm > 0) {
+                const auto ga = groupAlarm.find(c.group);
+                if (ga != groupAlarm.end()) per.alarm = std::max(per.alarm, ga->second * sp.groupAlarm);
+                if (groupFlee.contains(c.group)) per.threat = std::max(per.threat, sp.groupAlarm);
+            }
+        }
+        // Needs over real time.
+        const ActionType at = brain.action >= 0 ? sp.actions[brain.action].type : ActionType::Idle;
+        const float minutes = ctx.dt / 60.0f;
+        needs.hunger = std::clamp(needs.hunger + minutes * sp.hungerPerMinute * (at == ActionType::Forage ? -4.0f : 1.0f), 0.0f, 1.0f);
+        needs.fatigue = std::clamp(needs.fatigue + minutes * sp.fatiguePerMinute * (at == ActionType::Rest ? -3.0f : (at == ActionType::Flee ? 4.0f : 1.0f)), 0.0f, 1.0f);
+
+        brain.thinkIn -= ctx.dt;
+        brain.actionTime += ctx.dt;
+        for (float& cd : brain.cooldown) cd = std::max(0.0f, cd - ctx.dt);
+        // Danger interrupts at once; otherwise decide at thinkHz.
+        const bool danger = per.threat > 0.5f && at != ActionType::Flee;
+        if (brain.thinkIn <= 0 || danger || brain.action < 0) {
+            think(reg, ctx, e);
+            brain.thinkIn = 1.0f / cfg_.population.thinkHz * (0.8f + 0.4f * hashToFloat(hashCombine(c.seed, static_cast<u64>(ctx.time * 10))));
+        }
+        act(reg, ctx, e);
+        animate(reg, ctx, e);
+        if (auto* em = reg.try_get<audio::SoundEmitter>(e)) {
+            const auto& tr = reg.get<Transform>(e);
+            em->position = tr.position + dvec3(0, model(c).eyeHeight / voxelSize_, 0);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Population
+// ---------------------------------------------------------------------------------------------------------------
+
+void CreatureSystem::updatePopulation(entt::registry& reg, const CreatureContext& ctx) {
+    const PopulationSettings& ps = cfg_.population;
+    const double toM = voxelSize_;
+    const dvec2 pm = dvec2(ctx.player.x, ctx.player.z) * toM;
+    const i64vec2 center(static_cast<i64>(std::floor(pm.x / ps.cellSize)), static_cast<i64>(std::floor(pm.y / ps.cellSize)));
+    auto cellCenter = [&](i64vec2 c) { return (dvec2(c) + 0.5) * static_cast<double>(ps.cellSize); };
+
+    // Despawn creatures beyond the despawn radius (their cell refills deterministically on return).
+    std::vector<entt::entity> far;
+    for (auto [e, cr, tr] : reg.view<Creature, Transform>().each()) {
+        const double d = glm::length(dvec2(tr.position.x, tr.position.z) * toM - pm);
+        if (d > ps.despawnRadius) far.push_back(e);
+    }
+    for (entt::entity e : far) reg.destroy(e);
+
+    // Cells to fill: rebuilt when the player enters a new cell (nearest first).
+    if (center != lastCenter_) {
+        lastCenter_ = center;
+        pendingCells_.clear();
+        const int r = static_cast<int>(std::ceil(ps.despawnRadius / ps.cellSize)) + 1;
+        for (int dz = -r; dz <= r; ++dz)
+            for (int dx = -r; dx <= r; ++dx) pendingCells_.push_back(center + i64vec2(dx, dz));
+        std::sort(pendingCells_.begin(), pendingCells_.end(), [&](i64vec2 a, i64vec2 b) {
+            return glm::length(cellCenter(a) - pm) > glm::length(cellCenter(b) - pm); // nearest at the back
+        });
+    }
+    // Cell records: key -> filled. Forget records of cells beyond the despawn radius.
+    std::erase_if(cellRecords_, [&](const auto& kv) { return glm::length(cellCenter(kv.second) - pm) > ps.despawnRadius; });
+
+    int budget = ps.spawnChecksPerFrame;
+    std::vector<i64vec2> keep;
+    while (!pendingCells_.empty() && budget > 0) {
+        const i64vec2 c = pendingCells_.back();
+        pendingCells_.pop_back();
+        const double d = glm::length(cellCenter(c) - pm);
+        bool waiting = false;
+        for (int layer = 0; layer < 2; ++layer) {
+            const u64 key = cellKey(c, layer);
+            if (cellRecords_.contains(key)) continue;
+            const double limit = layer == 0 ? ps.spawnRadius : ps.physicsRadius * 0.8;
+            if (d > limit) {
+                waiting |= d < ps.spawnRadius + ps.cellSize; // may come into range later
+                continue;
+            }
+            if (static_cast<int>(reg.view<Creature>().size()) >= ps.maxCreatures) {
+                waiting = true;
+                continue;
+            }
+            if (layer == 1 && !loaded(ctx, dvec3(cellCenter(c).x / toM, ctx.player.y, cellCenter(c).y / toM))) {
+                waiting = true;
+                continue;
+            }
+            cellRecords_[key] = c;
+            fillCell(reg, ctx, c, layer);
+            --budget;
+        }
+        if (waiting) keep.push_back(c);
+    }
+    // Cells not ready yet are retried after the others.
+    pendingCells_.insert(pendingCells_.begin(), keep.begin(), keep.end());
+    retryIn_ -= ctx.dt;
+    if (retryIn_ <= 0 && pendingCells_.empty()) {
+        lastCenter_ = i64vec2(INT64_MAX, INT64_MAX); // rescan now and then (loading, cap freed)
+        retryIn_ = 2.0f;
+    }
+}
+
+float CreatureSystem::suitability(const SpeciesDef& sp, const CreatureContext& ctx, dvec3 pos) const {
+    const auto cl = ctx.generator->climateAt(pos.x, pos.z);
+    const std::string& biome = ctx.generator->biomeName(cl.surfaceBiome);
+    float s = 0.0f;
+    if (const auto it = sp.biomes.find(biome); it != sp.biomes.end()) s = it->second;
+    if (sp.village > 0.0f && ctx.generator->surfaceAt(pos.x, pos.z).inVillage) s = std::max(s, sp.village);
+    return s;
+}
+
+void CreatureSystem::fillCell(entt::registry& reg, const CreatureContext& ctx, i64vec2 cell, int layer) {
+    const PopulationSettings& ps = cfg_.population;
+    const double toV = 1.0 / voxelSize_;
+    const double areaHa = ps.cellSize * ps.cellSize / 10000.0;
+    for (int si = 0; si < static_cast<int>(cfg_.species.size()); ++si) {
+        const SpeciesDef& sp = cfg_.species[si];
+        if (layerOf(sp) != layer) continue;
+        Rng rng(hashCombine(hash2(cell.x, cell.y, seed_ ^ 0x5EED), static_cast<u64>(si)));
+        auto randomPoint = [&] {
+            return dvec3((cell.x + rng.uniform()) * ps.cellSize * toV, 0, (cell.y + rng.uniform()) * ps.cellSize * toV);
+        };
+        auto spawnGroup = [&](dvec3 pos, int groupIndex) {
+            const u64 group = hashCombine(hash2(cell.x, cell.y, static_cast<u64>(si)), static_cast<u64>(groupIndex));
+            const int n = rng.rangeInt(sp.group.x, sp.group.y);
+            entt::entity mother = entt::null;
+            for (int i = 0; i < n; ++i) {
+                // Families: first an adult female, then young following her (if the species has them).
+                bool young = i > 0 && sp.youngShare > 0 && rng.chance(sp.youngShare * 1.6f);
+                int sex = 0;
+                if (i == 0 && sp.youngFollowsMother) {
+                    for (int k = 0; k < static_cast<int>(sp.sexes.size()); ++k)
+                        if (sp.sexes[k].id == "female") sex = k;
+                } else {
+                    float pick = rng.uniform(), acc = 0;
+                    for (int k = 0; k < static_cast<int>(sp.sexes.size()); ++k) {
+                        acc += sp.sexes[k].share;
+                        if (pick <= acc) {
+                            sex = k;
+                            break;
+                        }
+                    }
+                }
+                const double spread = (sp.locomotor == Locomotor::Hopper ? 1.5 : 4.0) * toV;
+                dvec3 p = pos + dvec3(rng.range(-1, 1) * spread * (i > 0), 0, rng.range(-1, 1) * spread * (i > 0));
+                const u64 seed = hashCombine(group, static_cast<u64>(i));
+                const entt::entity e = spawn(reg, ctx, si, p, seed, group, young, sex);
+                if (e == entt::null) continue;
+                if (i == 0) mother = e;
+                else if (young && sp.youngFollowsMother && mother != entt::null) reg.get<Brain>(e).leader = mother;
+                else if (mother != entt::null && sp.group.y > 1) reg.get<Brain>(e).leader = mother;
+            }
+        };
+        if (sp.pond) {
+            // Banks of ponds and lakes: dry ground within a few meters of standing water.
+            const int sites = rng.rangeInt(sp.spawnSites.x, sp.spawnSites.y);
+            int groups = 0;
+            for (int s = 0; s < sites * 3 && groups < sites; ++s) {
+                dvec3 p = randomPoint();
+                const auto cl = ctx.generator->climateAt(p.x, p.z);
+                if (cl.waterKind != 2 && cl.water <= cl.height) {
+                    // Not in a lake: is one close?
+                    bool near = false;
+                    for (int k = 0; k < 8 && !near; ++k) {
+                        const double a = k * PI / 4, r = sp.waterDistance * toV;
+                        const auto c2 = ctx.generator->climateAt(p.x + std::cos(a) * r, p.z + std::sin(a) * r);
+                        near = c2.waterKind == 2 && c2.water > c2.height + 0.5f;
+                    }
+                    if (!near) continue;
+                } else if (cl.waterKind != 2) {
+                    continue;
+                }
+                dvec3 water;
+                if (!findWater(ctx, p, sp.waterDistance * 2.0 * toV, water)) continue;
+                // Sit on the bank next to the water point (ground above the water level).
+                dvec3 bank = p;
+                bool ok = false;
+                for (int k = 0; k < 12 && !ok; ++k) {
+                    const double a = rng.uniform() * 2 * PI, r = rng.range(0.4f, 2.0f) * toV;
+                    const dvec3 q = water + dvec3(std::cos(a) * r, 0, std::sin(a) * r);
+                    double g;
+                    bool liquid = false;
+                    if (groundBelow(ctx, q + dvec3(0, 2.0 * toV, 0), 4.0 * toV, g, &liquid) && !liquid && g > water.y - 1 && g < water.y + 1.5 * toV) {
+                        bank = dvec3(q.x, g, q.z);
+                        ok = true;
+                    }
+                }
+                if (!ok) continue;
+                spawnGroup(bank, groups++);
+            }
+            continue;
+        }
+        const double perGroup = 0.5 * (sp.group.x + sp.group.y);
+        const double expected = sp.density * densityScale * areaHa / perGroup;
+        int groups = static_cast<int>(expected) + (rng.uniform() < expected - std::floor(expected) ? 1 : 0);
+        for (int g = 0; g < groups; ++g) {
+            dvec3 p = randomPoint();
+            if (rng.uniform() > suitability(sp, ctx, p)) continue;
+            const auto cl = ctx.generator->climateAt(p.x, p.z);
+            if (cl.water > cl.height + 0.2f / voxelSize_) continue; // under water
+            p.y = terrainHeight(ctx, dvec3(p.x, cl.height + 4.0 * toV, p.z));
+            if (sp.needsTrees) {
+                dvec3 trunk;
+                if (!findTree(ctx, p, 14.0 * toV, rng.next(), trunk)) continue;
+                if (sp.locomotor == Locomotor::Climber) p = dvec3(trunk.x, p.y, trunk.z) + dvec3(rng.range(-1.5f, 1.5f) * toV, 0, rng.range(-1.5f, 1.5f) * toV);
+                p.y = terrainHeight(ctx, p + dvec3(0, 2.0 * toV, 0));
+            }
+            spawnGroup(p, g);
+        }
+    }
+}
+
+entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& ctx, int si, dvec3 pos, u64 seed, u64 group, bool young,
+                                   int sexIndex) {
+    const SpeciesDef& sp = cfg_.species[si];
+    const auto& bucket = modelBuckets_[si][sexIndex * 2 + (young ? 1 : 0)];
+    const auto& fallback = modelBuckets_[si][sexIndex * 2];
+    const auto& use = bucket.empty() ? fallback : bucket;
+    if (use.empty()) return entt::null;
+    const double toV = 1.0 / voxelSize_;
+    // Settle on the ground (loaded voxels); creatures spawned far away use the generator height.
+    double g;
+    bool liquid = false;
+    if (loaded(ctx, pos) && groundBelow(ctx, pos + dvec3(0, 3.0 * toV, 0), 8.0 * toV, g, &liquid)) pos.y = g;
+
+    const entt::entity e = reg.create();
+    auto& tr = reg.emplace<Transform>(e);
+    tr.position = pos;
+    tr.yaw = hashToFloat(hashCombine(seed, 3)) * 2 * PI;
+    auto& c = reg.emplace<Creature>(e);
+    c.species = static_cast<u16>(si);
+    c.model = static_cast<u16>(use[hashCombine(seed, 7) % use.size()]);
+    c.sexIndex = static_cast<u8>(sexIndex);
+    c.male = sp.sexes[sexIndex].id == "male";
+    c.young = young && !bucket.empty();
+    c.seed = seed;
+    c.group = group;
+    c.home = pos;
+    auto& b = reg.emplace<Brain>(e);
+    b.thinkIn = hashToFloat(hashCombine(seed, 5)) * 0.5f;
+    auto& n = reg.emplace<Needs>(e);
+    n.hunger = hashToFloat(hashCombine(seed, 8));
+    n.fatigue = hashToFloat(hashCombine(seed, 9)) * 0.6f;
+    auto& per = reg.emplace<Perception>(e);
+    per.senseIn = hashToFloat(hashCombine(seed, 6)) / cfg_.population.senseHz;
+    auto& m = reg.emplace<Motion>(e);
+    m.lastPos = pos;
+    if (liquid) m.mode = Motion::Mode::Water;
+    if (sp.locomotor == Locomotor::Hopper) m.hasWater = findWater(ctx, pos, sp.waterDistance * 2.0 * toV, m.water);
+    if (sp.needsTrees || sp.locomotor == Locomotor::Climber) m.hasTree = findTree(ctx, pos, 14.0 * toV, seed, m.tree);
+    reg.emplace<CreatureAnim>(e);
+    reg.emplace<audio::SoundEmitter>(e).active = false;
+    if (sp.locomotor == Locomotor::Walker || sp.locomotor == Locomotor::Climber) {
+        auto& body = reg.emplace<CharacterBody>(e);
+        const float scale = young ? sp.youngScale : 1.0f;
+        body.halfWidth = sp.colliderWidth * scale * 0.5 * toV;
+        body.height = sp.colliderHeight * scale * toV;
+        body.stepHeight = std::max(1.0, std::floor(sp.stepHeight * toV));
+        body.position = pos;
+        auto& loco = reg.emplace<Locomotion>(e);
+        loco.mode = Locomotion::Mode::Kinematic;
+        loco.jumpHeight = sp.jumpHeight * scale;
+        loco.accelGround = 6.0f;
+    }
+    return e;
+}
+
+int CreatureSystem::spawnNear(entt::registry& reg, const CreatureContext& ctx, const std::string& id, int count, dvec3 pos) {
+    const int si = cfg_.find(id);
+    if (si < 0) throw std::runtime_error("Unbekannte Tierart: " + id);
+    const SpeciesDef& sp = cfg_.species[si];
+    const double toV = 1.0 / voxelSize_;
+    int placed = 0;
+    Rng rng(hashCombine(static_cast<u64>(ctx.time * 1000), static_cast<u64>(si)));
+    const u64 group = rng.next();
+    for (int i = 0; i < count * 4 && placed < count; ++i) {
+        const double a = rng.uniform() * 2 * PI, r = rng.range(3.0f, 10.0f) * toV;
+        dvec3 p = pos + dvec3(std::cos(a) * r, 0, std::sin(a) * r);
+        if (sp.pond) {
+            dvec3 w;
+            if (findWater(ctx, pos, 20.0 * toV, w)) p = w + dvec3(std::cos(a) * toV, 0, std::sin(a) * toV);
+        }
+        p.y = terrainHeight(ctx, p + dvec3(0, 4.0 * toV, 0));
+        const int sex = rng.rangeInt(0, static_cast<int>(sp.sexes.size()) - 1);
+        const bool young = sp.youngShare > 0 && rng.chance(sp.youngShare);
+        if (spawn(reg, ctx, si, p, rng.next(), group, young, sex) != entt::null) ++placed;
+    }
+    return placed;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Perception
+// ---------------------------------------------------------------------------------------------------------------
+
+void CreatureSystem::sense(entt::registry& reg, const CreatureContext& ctx, entt::entity e) {
+    const auto& c = reg.get<Creature>(e);
+    const SpeciesDef& sp = cfg_.species[c.species];
+    const auto& tr = reg.get<Transform>(e);
+    auto& per = reg.get<Perception>(e);
+    const auto& m = reg.get<Motion>(e);
+    const float senseDt = 1.0f / cfg_.population.senseHz;
+
+    // The player as a threat: distance scaled by how much noise and how visible (sneaking, light, cover).
+    const dvec3 d = (ctx.player - tr.position) * static_cast<double>(voxelSize_);
+    const float dist = static_cast<float>(glm::length(d));
+    const float speed = static_cast<float>(glm::length(dvec2(ctx.playerVelocity.x, ctx.playerVelocity.z))) * voxelSize_;
+    float noise = ctx.playerSneaking ? 0.45f : (speed < 0.3f ? 0.6f : (speed > 5.5f ? 1.35f : 1.0f));
+    noise *= std::sqrt(sp.hearing);
+    const float light = glm::mix(sp.nightVision, 1.0f, ctx.daylight);
+    float k = noise * (0.35f + 0.65f * light);
+    float threat = 0.0f;
+    per.threatVisible = false;
+    if (dist < sp.alertDistance * k * 1.2f) {
+        // Cover: a ray from the eyes to the player's head; hidden players are only heard.
+        const dvec3 eye = tr.position + dvec3(0, model(c).eyeHeight / voxelSize_, 0);
+        const dvec3 head = ctx.player + dvec3(0, 1.5 / voxelSize_, 0);
+        const dvec3 dir = head - eye;
+        const double len = glm::length(dir);
+        bool visible = true;
+        if (len > 1.0) {
+            const auto hit = ctx.world->raycast(eye, dir / len, len - 2.0);
+            visible = !hit.has_value();
+        }
+        per.threatVisible = visible;
+        if (!visible) k *= 0.55f;
+        const float alert = sp.alertDistance * k, flee = sp.fleeDistance * k;
+        threat = std::clamp((alert - dist) / std::max(alert - flee, 0.01f), 0.0f, 1.0f);
+    }
+    if (m.mode == Motion::Mode::Hidden) threat *= 0.3f; // dived frogs feel safe
+    per.threat = threat;
+    per.threatDistance = dist;
+    per.threatPos = ctx.player;
+    per.alarm = std::max(per.alarm * std::exp(-senseDt / 7.0f), threat);
+
+    const auto cl = ctx.generator->climateAt(tr.position.x, tr.position.z);
+    per.temperature = cl.temperature;
+    if (m.mode == Motion::Mode::Water || m.mode == Motion::Mode::Hidden) per.nearWater = 1.0f;
+    else if (m.hasWater)
+        per.nearWater = 1.0f - std::clamp(static_cast<float>(glm::length(m.water - tr.position) * voxelSize_) / sp.waterDistance, 0.0f, 1.0f);
+    else per.nearWater = 0.0f;
+    // Slowly varying personal mood (0..1).
+    const double ph = hashToFloat(c.seed) * 100.0;
+    per.random = 0.5f + 0.3f * static_cast<float>(std::sin(ctx.time * 0.05 + ph)) + 0.2f * static_cast<float>(std::sin(ctx.time * 0.13 + ph * 1.7));
+}
+
+float CreatureSystem::input(entt::registry& reg, const CreatureContext& ctx, entt::entity e, Input in) const {
+    const auto& c = reg.get<Creature>(e);
+    const auto& per = reg.get<Perception>(e);
+    const auto& n = reg.get<Needs>(e);
+    const auto& m = reg.get<Motion>(e);
+    switch (in) {
+    case Input::Threat: return per.threat;
+    case Input::Alarm: return per.alarm;
+    case Input::Hunger: return n.hunger;
+    case Input::Fatigue: return n.fatigue;
+    case Input::Daylight: return ctx.daylight;
+    case Input::Rain: return ctx.rain;
+    case Input::Temperature: return per.temperature;
+    case Input::InWater: return (m.mode == Motion::Mode::Water || m.mode == Motion::Mode::Hidden) ? 1.0f : 0.0f;
+    case Input::NearWater: return per.nearWater;
+    case Input::OnTree: return (m.mode == Motion::Mode::Climb || m.mode == Motion::Mode::Perch) ? 1.0f : 0.0f;
+    case Input::OnGround: return m.mode == Motion::Mode::Ground ? 1.0f : 0.0f;
+    case Input::GroupDistance: {
+        const auto& b = reg.get<Brain>(e);
+        if (b.leader == entt::null || !reg.valid(b.leader)) return 0.0f;
+        const double d = glm::length(reg.get<Transform>(b.leader).position - reg.get<Transform>(e).position) * voxelSize_;
+        const float follow = std::max(3.0f, cfg_.species[c.species].homeRadius * 0.25f);
+        return std::clamp(static_cast<float>(d) / follow, 0.0f, 1.0f);
+    }
+    case Input::Young: return c.young ? 1.0f : 0.0f;
+    case Input::Male: return c.male ? 1.0f : 0.0f;
+    case Input::Random: return per.random;
+    case Input::Hour: return ctx.hour;
+    default: return 0.0f;
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Decisions (utility AI)
+// ---------------------------------------------------------------------------------------------------------------
+
+void CreatureSystem::think(entt::registry& reg, const CreatureContext& ctx, entt::entity e) {
+    const auto& c = reg.get<Creature>(e);
+    const SpeciesDef& sp = cfg_.species[c.species];
+    auto& b = reg.get<Brain>(e);
+    const auto& m = reg.get<Motion>(e);
+    int best = -1;
+    float bestScore = 0.0f;
+    for (int i = 0; i < static_cast<int>(sp.actions.size()); ++i) {
+        const ActionDef& a = sp.actions[i];
+        // Applicability.
+        bool ok = true;
+        if (a.type == ActionType::Climb) ok = sp.locomotor == Locomotor::Climber && m.hasTree;
+        if (a.type == ActionType::Perch) ok = sp.locomotor == Locomotor::Bird;
+        if (a.type == ActionType::Follow) ok = b.leader != entt::null && reg.valid(b.leader) && b.leader != e;
+        if (a.water && sp.locomotor == Locomotor::Hopper && a.type != ActionType::Flee) ok = m.hasWater || m.mode == Motion::Mode::Water;
+        float s = ok ? a.weight : 0.0f;
+        for (const auto& [in, curve] : a.considerations) {
+            if (s <= 0.0f) break;
+            s *= curve(input(reg, ctx, e, in));
+        }
+        if (b.cooldown[i] > 0.0f && a.type != ActionType::Flee && a.type != ActionType::Alert) s *= 0.25f; // danger never cools down
+        if (i == b.action) s *= b.actionTime < b.actionDuration ? 1.3f : 0.5f; // commit, then let go
+        s *= 0.94f + 0.12f * hashToFloat(hashCombine(c.seed, static_cast<u64>(ctx.time * 3.0) * 31 + i));
+        b.score[i] = s;
+        if (s > bestScore) {
+            bestScore = s;
+            best = i;
+        }
+    }
+    if (best < 0) best = 0;
+    if (best != b.action) startAction(reg, ctx, e, best);
+    else if (b.actionTime >= b.actionDuration) {
+        // Same action again: new duration and target.
+        startAction(reg, ctx, e, best);
+    }
+}
+
+void CreatureSystem::startAction(entt::registry& reg, const CreatureContext& ctx, entt::entity e, int action) {
+    const auto& c = reg.get<Creature>(e);
+    const SpeciesDef& sp = cfg_.species[c.species];
+    auto& b = reg.get<Brain>(e);
+    if (b.action >= 0 && b.action != action) b.cooldown[b.action] = 6.0f;
+    const ActionDef& a = sp.actions[action];
+    const bool repeat = b.action == action;
+    b.action = action;
+    b.actionTime = 0;
+    Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 1000.0)));
+    b.actionDuration = rng.range(a.duration.x, a.duration.y);
+    if (!repeat || a.type == ActionType::Flee) b.hasTarget = false;
+    b.pauseIn = 0;
+    b.stuckTime = 0;
+    b.soundIn = a.interval.y > 0 ? rng.range(0.2f, 0.6f) * a.interval.x : 0.0f;
+    if (!a.sound.empty() && a.soundChance > 0 && !repeat && rng.chance(a.soundChance)) playSound(reg, e, a.sound);
+}
+
+void CreatureSystem::playSound(entt::registry& reg, entt::entity e, const std::string& key) {
+    const auto& c = reg.get<Creature>(e);
+    const SpeciesDef& sp = cfg_.species[c.species];
+    const auto it = sp.sounds.find(key);
+    if (it == sp.sounds.end()) return;
+    auto sc = std::find_if(soundCounts_.begin(), soundCounts_.end(), [&](const SoundCount& x) { return x.species == sp.id && x.sound == key; });
+    if (sc == soundCounts_.end()) sc = soundCounts_.insert(soundCounts_.end(), SoundCount{sp.id, key, 0});
+    ++sc->count;
+    if (!findSound_) return;
+    auto& ids = soundIds_[c.species];
+    auto idIt = ids.find(key);
+    if (idIt == ids.end()) idIt = ids.emplace(key, findSound_(it->second)).first;
+    if (idIt->second == audio::NO_EVENT) {
+        if (missingSounds_.insert(it->second).second)
+            log::info("Kreaturen: Klang '{}' fehlt in sounds.json (Bereich Sound) – {} bleibt stumm", it->second, sp.label);
+        return;
+    }
+    auto& em = reg.get<audio::SoundEmitter>(e);
+    em.event = idIt->second;
+    em.loop = false;
+    em.trigger = true;
+    em.pitch = c.young ? 1.15f : 1.0f;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Animation state
+// ---------------------------------------------------------------------------------------------------------------
+
+void CreatureSystem::animate(entt::registry& reg, const CreatureContext& ctx, entt::entity e) {
+    const auto& c = reg.get<Creature>(e);
+    const SpeciesDef& sp = cfg_.species[c.species];
+    const auto& tr = reg.get<Transform>(e);
+    auto& m = reg.get<Motion>(e);
+    const auto& b = reg.get<Brain>(e);
+    const auto& per = reg.get<Perception>(e);
+    auto& an = reg.get<CreatureAnim>(e).state;
+    const float dt = std::max(ctx.dt, 1e-4f);
+    const dvec3 delta = tr.position - m.lastPos;
+    m.lastPos = tr.position;
+    const float speed = static_cast<float>(glm::length(dvec2(delta.x, delta.z))) * voxelSize_ / dt;
+    m.speed = glm::mix(m.speed, speed, std::min(1.0f, dt * 8.0f));
+    const ActionType at = b.action >= 0 ? sp.actions[b.action].type : ActionType::Idle;
+
+    PoseKind pose = PoseKind::Stand;
+    switch (m.mode) {
+    case Motion::Mode::Air: pose = PoseKind::Fly; break;
+    case Motion::Mode::Climb: pose = sp.locomotor == Locomotor::Climber ? PoseKind::Climb : PoseKind::Stand; break;
+    case Motion::Mode::Water:
+    case Motion::Mode::Hidden: pose = (m.speed > 0.03f || m.mode == Motion::Mode::Hidden) ? PoseKind::Swim : (at == ActionType::Call ? PoseKind::Call : PoseKind::Stand); break;
+    default:
+        if (m.moving && sp.locomotor == Locomotor::Hopper) pose = PoseKind::Jump;
+        else if (m.moving && sp.locomotor == Locomotor::Bird) pose = PoseKind::Move;
+        else if (m.speed > 0.12f) pose = PoseKind::Move;
+        else if (at == ActionType::Forage) pose = PoseKind::Forage;
+        else if (at == ActionType::Alert || at == ActionType::Flee) pose = PoseKind::Alert;
+        else if (at == ActionType::Rest) pose = PoseKind::Rest;
+        else if (at == ActionType::Call) pose = PoseKind::Call;
+        break;
+    }
+    if (m.mode == Motion::Mode::Perch) {
+        pose = at == ActionType::Call ? PoseKind::Call : at == ActionType::Rest ? PoseKind::Rest : at == ActionType::Alert ? PoseKind::Alert : PoseKind::Stand;
+        if (sp.locomotor == Locomotor::Climber) pose = at == ActionType::Rest ? PoseKind::Rest : PoseKind::Alert;
+    }
+    if (pose != an.pose) {
+        an.pose = pose;
+        an.time = 0;
+        an.blend = 0;
+    }
+    an.time += dt;
+    an.blend = std::min(1.0f, an.blend + dt / 0.6f);
+    const float walk = sp.speed(Gait::Walk), run = sp.speed(Gait::Run);
+    an.gaitAmount = std::clamp((m.speed - walk) / std::max(run - walk, 0.1f), 0.0f, 1.0f);
+    an.speed = m.speed;
+    const float h = std::max(model(c).height, 0.02f);
+    if (pose == PoseKind::Fly) an.phase += dt * 2 * PI * 13.0f;
+    else if (pose == PoseKind::Swim) an.phase += dt * 2 * PI * 1.6f;
+    else if (pose == PoseKind::Climb) an.phase += dt * 2 * PI * 4.0f;
+    else an.phase += dt * 2 * PI * m.speed / (h * (1.3f + 2.0f * an.gaitAmount));
+    an.phase = std::fmod(an.phase, 2 * PI * 64);
+    // Look at the threat (head yaw in the creature's frame; positive turns left).
+    if (per.threat > 0.0f || per.alarm > 0.2f) {
+        const dvec3 d = per.threatPos - tr.position;
+        const float want = static_cast<float>(std::atan2(d.x, -d.z));
+        an.headYaw = glm::mix(an.headYaw, -wrapAngle(want - tr.yaw), std::min(1.0f, dt * 6.0f));
+    } else {
+        an.headYaw *= std::max(0.0f, 1.0f - dt * 2.0f);
+    }
+    if (pose != PoseKind::Climb && pose != PoseKind::Fly) an.bodyPitch *= std::max(0.0f, 1.0f - dt * 8.0f);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Debug and rendering interface
+// ---------------------------------------------------------------------------------------------------------------
+
+std::string CreatureSystem::describe(entt::registry& reg, entt::entity e) const {
+    const auto& c = reg.get<Creature>(e);
+    const SpeciesDef& sp = cfg_.species[c.species];
+    const auto& b = reg.get<Brain>(e);
+    const auto& per = reg.get<Perception>(e);
+    const auto& m = reg.get<Motion>(e);
+    const auto& n = reg.get<Needs>(e);
+    static const char* modes[] = {"Boden", "Luft", "Klettert", "sitzt", "Wasser", "abgetaucht"};
+    const std::string act = b.action >= 0 ? sp.actions[b.action].id : "-";
+    return std::format("{} ({}) {} [{}] Gefahr {:.2f} Alarm {:.2f} Hunger {:.2f} Muede {:.2f} {:.1f} m/s", sp.label, model(c).label, act,
+                       modes[static_cast<int>(m.mode)], per.threat, per.alarm, n.hunger, n.fatigue, m.speed);
+}
+
+void CreatureSystem::instances(entt::registry& reg, dvec3 camera, double maxDistance, std::vector<CreatureInstance>& out) const {
+    out.clear();
+    for (auto [e, c, tr, an] : reg.view<Creature, Transform, CreatureAnim>().each()) {
+        if (reg.get<Motion>(e).mode == Motion::Mode::Hidden) continue;
+        if (glm::length(tr.position - camera) * voxelSize_ > maxDistance) continue;
+        CreatureInstance inst;
+        inst.model = &model(c);
+        inst.position = tr.position;
+        inst.yaw = tr.yaw;
+        inst.modelVoxel = inst.model->voxel;
+        computePose(cfg_.species[c.species], *inst.model, an.state, inst.parts);
+        out.push_back(std::move(inst));
+    }
+}
+
+} // namespace game::creatures

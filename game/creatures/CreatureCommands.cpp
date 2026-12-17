@@ -1,0 +1,129 @@
+// Game side of the creatures: creation, per-frame context, console commands and variables.
+#include "../Game.hpp"
+
+#include "core/Log.hpp"
+#include "core/Paths.hpp"
+
+#include <algorithm>
+#include <format>
+#include <sstream>
+
+namespace game {
+
+void Game::initCreatures() {
+    try {
+        const auto j = nlohmann::json::parse(paths::readText(paths::asset("creatures.json")), nullptr, true, true);
+        creatures_ = std::make_unique<creatures::CreatureSystem>(j, *materials_, static_cast<u64>(generator_->seed()), voxelSize_);
+        if (audio_) creatures_->setSoundLookup([this](const std::string& n) { return audio_ ? audio_->bank().find(n) : audio::NO_EVENT; });
+    } catch (const std::exception& e) {
+        log::error("Kreaturen aus: {}", e.what());
+        creatures_.reset();
+    }
+}
+
+creatures::CreatureContext Game::creatureContext(float dt, double time) const {
+    creatures::CreatureContext c;
+    c.world = world_.get();
+    c.materials = materials_.get();
+    c.generator = generator_.get();
+    c.voxelSize = voxelSize_;
+    c.time = time;
+    c.dt = std::min(dt, 0.1f);
+    c.hour = hour_;
+    const auto& tr = registry_.get<Transform>(player_);
+    const auto& body = registry_.get<CharacterBody>(player_);
+    const auto& pc = registry_.get<PlayerControl>(player_);
+    const AtmosphereState& atm = weather_.state();
+    c.daylight = sky_.light(hour_, static_cast<float>(tr.position.y * voxelSize_), atm).day;
+    c.rain = std::clamp(atm.rain + atm.snow, 0.0f, 1.0f);
+    c.player = tr.position;
+    c.playerVelocity = body.velocity;
+    c.playerSneaking = pc.sneaking;
+    c.playerFlying = pc.flying;
+    c.playerEntity = player_;
+    return c;
+}
+
+void Game::registerCreatureCommands() {
+    Console& c = *console_;
+    using Args = Console::Args;
+    auto speciesIds = [this] {
+        std::vector<std::string> v;
+        if (creatures_)
+            for (const auto& s : creatures_->config().species) v.push_back(s.id);
+        return v;
+    };
+    c.addCommand(
+        "creature", "creature spawn <art> [anzahl] | creature clear | creature reload",
+        "Tiere setzen (5-10 m um den Spieler), alle entfernen oder creatures.json neu laden",
+        [this](const Args& a) {
+            if (a.size() >= 2 && a[1] == "reload") {
+                if (creatures_) creatures_->clear(registry_);
+                initCreatures();
+                return;
+            }
+            if (!creatures_) throw std::runtime_error("Kreaturen sind aus (Fehler beim Laden, siehe Log)");
+            if (a.size() >= 2 && a[1] == "clear") {
+                creatures_->clear(registry_);
+                return;
+            }
+            if (a.size() >= 3 && a[1] == "spawn") {
+                const int n = a.size() >= 4 ? std::clamp(std::stoi(a[3]), 1, 50) : 1;
+                const int placed = creatures_->spawnNear(registry_, creatureContext(0.0f, 0.0), a[2], n, registry_.get<Transform>(player_).position);
+                log::info("{} x {} gesetzt", placed, a[2]);
+                return;
+            }
+            throw std::runtime_error("creature spawn <art> [anzahl] | creature clear | creature reload");
+        },
+        [speciesIds] {
+            auto v = speciesIds();
+            v.insert(v.begin(), {"spawn", "clear", "reload"});
+            return v;
+        });
+    c.addCommand("creatures", "creatures [filter]", "Die naechsten Tiere mit Aktion, Gefahr und Beduerfnissen", [this](const Args& a) {
+        if (!creatures_) return;
+        const dvec3 p = registry_.get<Transform>(player_).position;
+        std::vector<std::pair<double, entt::entity>> list;
+        for (auto [e, cr, tr] : registry_.view<creatures::Creature, Transform>().each()) {
+            if (a.size() >= 2 && creatures_->species(cr.species).id.find(a[1]) == std::string::npos) continue;
+            list.emplace_back(glm::length(tr.position - p) * voxelSize_, e);
+        }
+        std::sort(list.begin(), list.end());
+        log::info("{} Tiere", list.size());
+        for (size_t i = 0; i < std::min<size_t>(list.size(), 20); ++i)
+            log::info("  {:5.1f} m  {}", list[i].first, creatures_->describe(registry_, list[i].second));
+    });
+    c.bindBool("creatures.overlay", "Platzhalter-Darstellung der Tiere (bis der Renderer sie zeichnet)", creatureOverlay_);
+    c.addVar(
+        "creatures.enabled", "Tiere an/aus (0/1)", [this] { return std::string(creatures_ && creatures_->enabled ? "1" : "0"); },
+        [this](const std::string& s) {
+            if (creatures_) creatures_->enabled = s == "1" || s == "true" || s == "on";
+            return creatures_ != nullptr;
+        });
+    c.addVar(
+        "creatures.labels", "Beschriftung mit Aktion und Zustand (0/1)", [this] { return std::string(creatures_ && creatures_->debug ? "1" : "0"); },
+        [this](const std::string& s) {
+            if (creatures_) creatures_->debug = s == "1" || s == "true" || s == "on";
+            return creatures_ != nullptr;
+        });
+    c.addVar(
+        "creatures.density", "Dichte-Faktor fuer neu besetzte Zellen (0 .. 10)",
+        [this] { return std::format("{:g}", creatures_ ? creatures_->densityScale : 0.0f); },
+        [this](const std::string& s) {
+            if (creatures_) creatures_->densityScale = std::clamp(std::stof(s), 0.0f, 10.0f);
+            return creatures_ != nullptr;
+        });
+    // Start options: --creatures roe_deer:3,robin
+    if (!options_.creatureSpawn.empty()) {
+        std::string cmd;
+        std::stringstream ss(options_.creatureSpawn);
+        for (std::string item; std::getline(ss, item, ',');) {
+            if (item.empty()) continue;
+            const auto colon = item.find(':');
+            cmd += std::format("creature spawn {} {}; ", item.substr(0, colon), colon == std::string::npos ? "1" : item.substr(colon + 1));
+        }
+        console_->execute("waitload; " + cmd);
+    }
+}
+
+} // namespace game

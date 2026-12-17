@@ -607,3 +607,40 @@ Parameter: `assets/atmosphere.json` → `wind`.
 Nächste Schritte (vereinbart, Status-Issue #1): Wetter baut eine Interaktionskarte (Spieler/NPCs drücken Pflanzen
 weg), Rendering biegt Pflanzen-Voxel (Raymarcher bzw. Vegetations-Instanzen) nach Wind + Interaktion.
 
+## D-C1 – Kreaturen: Hybrid-ECS, eine Bewegungsphysik für Spieler und Tiere
+Tiere sind EnTT-Entitäten (D7) mit eigenen Komponenten (`game/creatures/Creature.hpp`). Die Bewegungsphysik ist von
+der Spielersteuerung getrennt: `Locomotion` (Wunschgeschwindigkeit, Sprung, Modus Gehen/Fliegen/Noclip/Kinematisch,
+`engine/physics/Locomotion.*`) wird vom Spieler (`PlayerSystem::control`) oder vom Tierverhalten geschrieben;
+`updateMovement` (`game/Movement.*`) führt für alle Entitäten mit `Transform` + `CharacterBody` + `Locomotion` denselben
+Schritt aus (Schwerkraft, Schwimmen, Stufen, `CharacterController`). `PlayerSystem::update` bleibt als Kurzform
+(Steuerung + Schritt) für die Headless-Tests. Was die Physik schlecht kann (Flug, kleine Sprünge auf 10-cm-Stufen,
+Klettern am Stamm, ferne Tiere ohne geladene Chunks), bewegen die Kreatursysteme kinematisch (`Locomotion::Kinematic`).
+Nur der Nahbereich von D10 existiert (volle Entitäten); Zellen werden deterministisch aus (Seed, Zelle, Art) besetzt,
+damit Gruppen- und Populationsstufen später dieselben Tiere „nachziehen“ können.
+
+## D-C2 – Kreaturmodelle: gebackene Varianten aus Teilen, eigene Voxelgröße und Palette
+Analog zu D9 werden je Art beim Start Varianten gebacken (Geschlecht, Alter, Einzelmerkmale wie Größe, Statur,
+Fellfarbe, Geweihstufe, Flecken, Ohrpinsel, Schallblasen), deterministisch aus dem Welt-Seed (FNV-Hash der Art-ID,
+nicht `std::hash`, damit alle Compiler dieselben Tiere bauen). Ein Modell besteht aus starren Teilen (Rumpf, Kopf,
+Beine, Flügel, Schwanz …) mit Drehpunkt und Elternteil; Posen sind Funktionen des Animationszustands je Körperbau
+(`computePose`). Tiere sind viel kleiner als das 10-cm-Weltgitter (Frosch 7 cm), daher hat jede Art eine eigene
+Modell-Voxelgröße (Reh 2,5 cm, Eichhörnchen 8 mm, Rotkehlchen 6 mm, Frosch 5 mm) und eine eigene Farbpalette
+(Voxelwert = Palettenindex) statt Einträgen in `materials.json`. Dünne Teile werden mindestens einen Voxel dick
+gerastert. Schnittstelle zum Renderer: Teile + Matrix Teil → Tier je Frame (`CreatureSystem::instances`); bis der
+Raymarcher Instanzen kann, zeichnet ein ImGui-Platzhalter die Oberflächenvoxel. Formen in Metern im Code
+(`CreatureModels.cpp`), Farben und Größenbereiche in `creatures.json` → `appearance`.
+
+## D-C3 – Verhalten als datengetriebene Utility-AI
+Je Art eine Liste von Aktionen mit Typ, Gewicht, Dauer und Bewertungskurven (stückweise linear) über normierte
+Eingaben (Gefahr, Alarm, Bedürfnisse, Tageslicht, Regen, Temperatur, Wasser, Baum, Gruppe, Geschlecht, Laune,
+Uhrzeit) in `assets/creatures.json`. Punkte = Gewicht × Produkt der Kurven; die laufende Aktion wird bevorzugt,
+bis ihre Dauer abläuft, beendete Aktionen haben kurz eine Abklingzeit (Flucht und Sichern nie), Gefahr unterbricht
+sofort. Begründung: wenige Aktionstypen in C++ (je Fortbewegungsart umgesetzt), viele Arten, die sich nur in Zahlen
+und Kurven unterscheiden – live einstellbar über `creature reload`, ohne Rebuild. Zustandsautomaten stecken nur innerhalb
+einer Aktion (z. B. Kletterer: zum Stamm → hinauf → festhalten → hinab).
+
+## D-C4 – Wahrnehmung und Gefahr
+Gefahr = Abstand zum Spieler gegen Warn- und Fluchtdistanz der Art, skaliert mit Lärm (Gangart), Licht
+(`nightVision`) und Deckung (Sichtstrahl; verdeckt nur gehört). Alarm ist eine abklingende Erinnerung und steckt die
+Gruppe an; fliehende Tiere ziehen ihre Gruppe mit (`groupAlarm`). Wahrnehmung 5 Hz, Entscheidungen 3 Hz, beide je Tier
+zeitlich gestreut; Kosten mit ~40 Tieren im Wald ≈ 0,2 ms je Frame (Headless-Test).

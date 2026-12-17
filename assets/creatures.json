@@ -1,0 +1,200 @@
+{
+  "//": "Tiere und ihr Verhalten (docs/CREATURES.md). Laengen in Metern, Zeiten in Sekunden, Tempo in m/s, Dichte = Tiere je Hektar bei Eignung 1 (Spieldichte, hoeher als in der Natur).",
+
+  "population": {
+    "//": "Nahbereich (volle Entitaeten): Zellen im Spawn-Radius werden deterministisch aus (Seed, Zelle, Art) besetzt. Jenseits von physicsRadius bewegen sich Tiere ohne Kollision auf der Generatorhoehe.",
+    "cellSize": 24,
+    "spawnRadius": 70,
+    "despawnRadius": 95,
+    "physicsRadius": 42,
+    "maxCreatures": 80,
+    "spawnChecksPerFrame": 3,
+    "thinkHz": 3,
+    "senseHz": 5
+  },
+
+  "materials": {
+    "//": "Materialgruppen (Namensmuster, * = beliebig): Staemme zum Klettern, Laub als Sitz- und Schlafplatz.",
+    "trunk": ["*_bark", "*_bark_*"],
+    "foliage": ["*_leaves", "*_leaves_*", "*_needles", "*_needles_*"]
+  },
+
+  "inputs": {
+    "//": "Eingaben der Bewertungskurven, alle 0..1 ausser hour (0..24): threat (Naehe einer wahrgenommenen Gefahr), alarm (abklingende Erinnerung, steckt die Gruppe an), hunger, fatigue, daylight, rain, temperature, inWater, nearWater, onTree, onGround, groupDistance, young, male, random (langsam veraenderlich je Tier), hour."
+  },
+
+  "species": [
+    {
+      "id": "roe_deer", "label": "Reh",
+      "body": "deer", "locomotion": "walker",
+      "modelVoxel": 0.025,
+      "collider": { "width": 0.45, "height": 0.85, "stepHeight": 0.5, "jumpHeight": 1.3 },
+      "speeds": { "walk": 1.1, "trot": 3.0, "run": 10.5, "turn": 4.0 },
+      "habitat": { "biomes": { "forest": 1.0, "birch_forest": 1.0, "meadow": 0.9, "taiga": 0.5, "shore": 0.4, "wetland": 0.3 }, "edge": 1.5 },
+      "density": 1.2,
+      "group": [1, 3],
+      "homeRadius": 45,
+      "senses": { "alert": 48, "flee": 26, "hearing": 1.0, "nightVision": 0.6, "groupAlarm": 0.8 },
+      "needs": { "hungerPerMinute": 0.06, "fatiguePerMinute": 0.03 },
+      "sexes": [
+        { "id": "male", "label": "Bock", "share": 0.45 },
+        { "id": "female", "label": "Ricke", "share": 0.55 }
+      ],
+      "young": { "label": "Kitz", "share": 0.3, "scale": 0.58, "followsMother": true },
+      "variants": 10,
+      "appearance": {
+        "scale": [0.9, 1.1],
+        "length": 1.15, "shoulder": 0.72,
+        "coats": ["#9a4f27", "#8a4a2a", "#a65d31", "#7e5134", "#6f5847", "#857565"],
+        "belly": "#cdb79a", "rump": "#efe9dc", "muzzle": "#e8e0d2", "nose": "#1c1816", "eye": "#141110",
+        "hoof": "#2b2520", "inner_ear": "#5a3a2a",
+        "antler": "#b8a283", "antlerBase": "#6e5a44", "antlerTip": "#ece3cf",
+        "spots": "#f0e8d8",
+        "antlers": { "spike": 0.3, "fork": 0.3, "six": 0.4 }
+      },
+      "sounds": { "alarm": "creature.deer.bark", "step": "creature.deer.step" },
+      "actions": [
+        { "id": "graze", "type": "forage", "weight": 1.0, "duration": [6, 18], "gait": "walk", "radius": 4,
+          "considerations": [["hunger", [[0, 0.25], [1, 1]]], ["hour", [[0, 0.5], [5, 1], [9, 0.6], [12, 0.35], [17, 0.7], [20, 1], [23, 0.6], [24, 0.5]]]] },
+        { "id": "wander", "type": "wander", "weight": 0.5, "duration": [8, 20], "gait": "walk", "radius": 18,
+          "considerations": [["random", [[0, 0.4], [1, 1]]], ["fatigue", [[0, 1], [1, 0.2]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.6, "duration": [2, 6], "sound": "alarm", "soundChance": 0.35,
+          "considerations": [["alarm", [[0, 0], [0.15, 0.6], [0.5, 1], [1, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [4, 9], "gait": "run", "distance": 45, "sound": "alarm", "soundChance": 0.6,
+          "considerations": [["threat", [[0, 0], [0.55, 0.1], [0.75, 1], [1, 1]]]] },
+        { "id": "bed", "type": "rest", "weight": 0.9, "duration": [20, 60],
+          "considerations": [["fatigue", [[0, 0.1], [1, 1]]], ["hour", [[0, 0.6], [4, 0.3], [6, 0.2], [11, 0.9], [15, 0.9], [18, 0.2], [22, 0.4], [24, 0.6]]]] },
+        { "id": "follow", "type": "follow", "weight": 1.4, "duration": [3, 8], "gait": "trot",
+          "considerations": [["groupDistance", [[0, 0], [0.5, 0.2], [1, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "robin", "label": "Rotkehlchen",
+      "body": "bird", "locomotion": "bird",
+      "modelVoxel": 0.006,
+      "collider": { "width": 0.08, "height": 0.1 },
+      "speeds": { "walk": 0.5, "hop": 0.45, "fly": 6.5, "turn": 9.0 },
+      "habitat": { "biomes": { "forest": 1.0, "birch_forest": 1.0, "meadow": 0.35, "taiga": 0.5, "shore": 0.5, "wetland": 0.4 }, "village": 2.5, "needsTrees": true },
+      "density": 7.0,
+      "group": [1, 2],
+      "homeRadius": 20,
+      "senses": { "alert": 9, "flee": 4.5, "hearing": 0.8, "nightVision": 0.3, "groupAlarm": 0.3 },
+      "needs": { "hungerPerMinute": 0.25, "fatiguePerMinute": 0.04 },
+      "sexes": [
+        { "id": "male", "label": "Maennchen", "share": 0.5 },
+        { "id": "female", "label": "Weibchen", "share": 0.5 }
+      ],
+      "young": { "label": "Jungvogel", "share": 0.1, "scale": 0.95 },
+      "variants": 8,
+      "appearance": {
+        "scale": [0.93, 1.07],
+        "length": 0.14,
+        "back": ["#7a6a45", "#6f6242", "#806e4a", "#75673f"],
+        "breast": ["#d9631f", "#e06d26", "#cf5a1f", "#d86a2a"],
+        "breastFemale": ["#cc6a30", "#c8692e", "#d27236"],
+        "border": "#8f9aa4", "belly": "#efe9dd", "beak": "#2a2522", "eye": "#0e0c0b", "legs": "#8a6a55",
+        "juvenile": "#8a7048", "juvenileSpots": "#d6b678"
+      },
+      "sounds": { "song": "creature.robin.song", "alarm": "creature.robin.alarm", "flap": "creature.robin.flap" },
+      "actions": [
+        { "id": "forage", "type": "forage", "weight": 1.0, "duration": [5, 14], "gait": "hop", "radius": 3,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["daylight", [[0, 0], [0.15, 1]]]] },
+        { "id": "perch", "type": "perch", "weight": 0.6, "duration": [6, 16],
+          "considerations": [["random", [[0, 0.5], [1, 1]]], ["daylight", [[0, 0.1], [0.2, 1]]]] },
+        { "id": "sing", "type": "call", "weight": 1.3, "duration": [10, 30], "sound": "song", "interval": [3.5, 8], "perch": true,
+          "considerations": [["hour", [[0, 0], [4, 0], [4.8, 1], [7, 1], [10, 0.45], [14, 0.25], [17, 0.5], [19.5, 1], [21, 0.4], [22, 0], [24, 0]]],
+                             ["rain", [[0, 1], [0.3, 0.4], [0.7, 0.05]]], ["male", [[0, 0.45], [1, 1]]], ["hunger", [[0, 1], [0.8, 0.4], [1, 0.1]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.5, "duration": [2, 5], "sound": "alarm", "interval": [0.8, 1.6],
+          "considerations": [["alarm", [[0, 0], [0.2, 0.7], [0.6, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [3, 7], "gait": "fly", "distance": 14, "sound": "flap", "soundChance": 1.0,
+          "considerations": [["threat", [[0, 0], [0.6, 0.1], [0.8, 1]]]] },
+        { "id": "roost", "type": "rest", "weight": 1.0, "duration": [30, 120], "perch": true,
+          "considerations": [["daylight", [[0, 1], [0.08, 0.6], [0.2, 0]]], ["fatigue", [[0, 0.5], [1, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "pond_frog", "label": "Teichfrosch",
+      "body": "frog", "locomotion": "hopper",
+      "modelVoxel": 0.005,
+      "collider": { "width": 0.07, "height": 0.05, "jumpHeight": 0.35 },
+      "speeds": { "walk": 0.25, "hop": 1.2, "run": 2.4, "swim": 0.5, "turn": 5.0 },
+      "habitat": { "pond": true, "waterDistance": 4, "spawnSites": [0, 2] },
+      "density": 0,
+      "group": [1, 3],
+      "homeRadius": 8,
+      "senses": { "alert": 6, "flee": 3.2, "hearing": 0.7, "nightVision": 0.6, "groupAlarm": 0.6 },
+      "needs": { "hungerPerMinute": 0.08, "fatiguePerMinute": 0.02 },
+      "sexes": [
+        { "id": "male", "label": "Maennchen", "share": 0.55 },
+        { "id": "female", "label": "Weibchen", "share": 0.45 }
+      ],
+      "variants": 8,
+      "appearance": {
+        "scale": [0.85, 1.2],
+        "length": 0.1,
+        "skins": ["#6f9a3a", "#5d8a33", "#7fa84a", "#8a9a4a", "#7a7c45", "#5e7a3c"],
+        "stripe": "#c5d66a", "spots": "#2c3a1e", "belly": "#e3e0c2", "eye": "#c9a03a", "pupil": "#0d0c0a",
+        "vocalSac": "#efeee6"
+      },
+      "sounds": { "croak": "creature.frog.croak", "splash": "creature.frog.splash" },
+      "actions": [
+        { "id": "sit", "type": "idle", "weight": 0.7, "duration": [6, 20],
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "hunt", "type": "forage", "weight": 0.8, "duration": [6, 14], "gait": "hop", "radius": 1.5,
+          "considerations": [["hunger", [[0, 0.1], [1, 1]]], ["temperature", [[0, 0.1], [0.4, 1]]]] },
+        { "id": "croak", "type": "call", "weight": 1.2, "duration": [8, 25], "sound": "croak", "interval": [1.2, 4],
+          "considerations": [["male", [[0, 0.05], [1, 1]]], ["hour", [[0, 1], [3, 0.6], [6, 0.2], [11, 0.15], [16, 0.4], [19, 0.9], [21, 1], [24, 1]]],
+                             ["temperature", [[0, 0], [0.35, 0.2], [0.55, 1]]], ["nearWater", [[0, 0.2], [1, 1]]]] },
+        { "id": "swim", "type": "wander", "weight": 0.5, "duration": [5, 12], "gait": "swim", "radius": 3, "water": true,
+          "considerations": [["random", [[0, 0.2], [1, 1]]], ["temperature", [[0, 0.2], [0.5, 1]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.2, "duration": [1, 3],
+          "considerations": [["alarm", [[0, 0], [0.3, 0.6], [0.7, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [4, 10], "gait": "run", "distance": 5, "water": true, "sound": "splash", "soundChance": 1.0,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "red_squirrel", "label": "Eichhoernchen",
+      "body": "squirrel", "locomotion": "climber",
+      "modelVoxel": 0.008,
+      "collider": { "width": 0.12, "height": 0.14, "stepHeight": 0.2, "jumpHeight": 0.6 },
+      "speeds": { "walk": 0.9, "hop": 1.8, "run": 5.0, "climb": 1.6, "turn": 8.0 },
+      "habitat": { "biomes": { "forest": 1.0, "taiga": 1.0, "birch_forest": 0.8 }, "village": 0.4, "needsTrees": true },
+      "density": 4.0,
+      "group": [1, 1],
+      "homeRadius": 25,
+      "senses": { "alert": 16, "flee": 8, "hearing": 1.0, "nightVision": 0.2, "groupAlarm": 0.0 },
+      "needs": { "hungerPerMinute": 0.15, "fatiguePerMinute": 0.05 },
+      "sexes": [
+        { "id": "male", "label": "Maennchen", "share": 0.5 },
+        { "id": "female", "label": "Weibchen", "share": 0.5 }
+      ],
+      "variants": 10,
+      "appearance": {
+        "scale": [0.9, 1.1],
+        "length": 0.23, "tail": 0.19,
+        "furs": ["#b5531f", "#c0612a", "#a3481c", "#8a4a2c", "#5e3a2a", "#3a2a24", "#6a4a3a"],
+        "belly": "#efe6d6", "eye": "#0f0d0c", "nose": "#3a2a24", "claw": "#2a2220",
+        "tufts": [0.0, 1.0]
+      },
+      "sounds": { "scold": "creature.squirrel.scold", "scratch": "creature.squirrel.scratch" },
+      "actions": [
+        { "id": "forage", "type": "forage", "weight": 1.0, "duration": [6, 16], "gait": "hop", "radius": 6,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["hour", [[0, 0], [6, 0], [7, 1], [11, 0.7], [13, 0.3], [15, 0.8], [18, 0.9], [19.5, 0], [24, 0]]]] },
+        { "id": "explore", "type": "climb", "weight": 0.6, "duration": [8, 20], "sound": "scratch", "interval": [1.5, 4],
+          "considerations": [["daylight", [[0, 0], [0.2, 1]]], ["random", [[0, 0.3], [1, 1]]]] },
+        { "id": "run", "type": "wander", "weight": 0.5, "duration": [4, 10], "gait": "hop", "radius": 14,
+          "considerations": [["daylight", [[0, 0], [0.2, 1]]], ["random", [[0, 0.4], [1, 1]]]] },
+        { "id": "scold", "type": "alert", "weight": 1.6, "duration": [3, 8], "sound": "scold", "interval": [0.6, 1.4], "tree": true,
+          "considerations": [["alarm", [[0, 0], [0.2, 0.5], [0.5, 1]]], ["onTree", [[0, 0.3], [1, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [4, 10], "gait": "run", "distance": 15, "tree": true,
+          "considerations": [["threat", [[0, 0], [0.55, 0.1], [0.75, 1]]]] },
+        { "id": "drey", "type": "rest", "weight": 1.0, "duration": [30, 120], "tree": true,
+          "considerations": [["daylight", [[0, 1], [0.1, 0.5], [0.25, 0]]], ["fatigue", [[0, 0.4], [1, 1]]]] }
+      ]
+    }
+  ]
+}

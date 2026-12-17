@@ -1,0 +1,900 @@
+// Procedural creature models (D-C2). All shapes are written in meters for an adult of the species; the sculptor
+// scales them by the individual's size and rasterizes at the species' model voxel size. Each part is drawn
+// around its own pivot (joint), so the pose code can rotate it.
+#include "CreatureModels.hpp"
+
+#include "core/Hash.hpp"
+
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/quaternion.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+
+namespace game::creatures {
+
+using glm::mat3;
+using glm::quat;
+
+namespace {
+
+constexpr float PI = 3.14159265f;
+
+vec3 hexToLinear(const std::string& hex) {
+    if (hex.size() != 7 || hex[0] != '#') throw std::runtime_error("creatures.json: Farbe '" + hex + "' ist kein #rrggbb");
+    auto ch = [&](int i) {
+        const float c = static_cast<float>(std::stoi(hex.substr(1 + 2 * i, 2), nullptr, 16)) / 255.0f;
+        return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
+    };
+    return {ch(0), ch(1), ch(2)};
+}
+
+// Picks one color of a list (or the single string) and varies its brightness slightly.
+vec3 pickColor(const nlohmann::json& a, const char* key, Rng& rng, float jitter = 0.06f, const char* fallback = "#808080") {
+    vec3 c;
+    if (!a.contains(key)) c = hexToLinear(fallback);
+    else if (a.at(key).is_array()) {
+        const auto& arr = a.at(key);
+        c = hexToLinear(arr.at(rng.rangeInt(0, static_cast<int>(arr.size()) - 1)).get<std::string>());
+    } else c = hexToLinear(a.at(key).get<std::string>());
+    return c * (1.0f + rng.range(-jitter, jitter));
+}
+
+// Rasterizes primitives (meters, relative to the part pivot) into a ModelBuilder at the model voxel size.
+// `s` scales every coordinate (individual size).
+class Sculpt {
+public:
+    Sculpt(float voxel, float s, vec3 loM, vec3 hiM)
+        : s_(s), minR_(0.55f * voxel / s), b_(ivec3(glm::floor(loM * s * 10.0f)) - 1, ivec3(glm::ceil(hiM * s * 10.0f)) + 1, 0.1f / voxel) {}
+
+    // color(p) gets the point in unscaled meters (part space) and returns a palette index (0 = skip).
+    template <class C> void ellipsoid(vec3 c, vec3 r, C&& color, bool onlyAir = true, const mat3& rot = mat3(1.0f)) {
+        r = glm::max(r, vec3(minR_)); // thinner than a voxel would vanish
+        const float rmax = std::max({r.x, r.y, r.z});
+        const mat3 inv = glm::transpose(rot);
+        fill(c - vec3(rmax), c + vec3(rmax), [&](vec3 p) -> u16 {
+            const vec3 q = inv * (p - c) / r;
+            return glm::dot(q, q) <= 1.0f ? color(p) : u16(0);
+        }, onlyAir);
+    }
+    template <class C> void sphere(vec3 c, float r, C&& color, bool onlyAir = true) { ellipsoid(c, vec3(r), color, onlyAir); }
+    // Tapered capsule from a (radius ra) to b (radius rb).
+    template <class C> void capsule(vec3 a, vec3 b, float ra, float rb, C&& color, bool onlyAir = true) {
+        ra = std::max(ra, minR_);
+        rb = std::max(rb, minR_);
+        const float rm = std::max(ra, rb);
+        const vec3 ab = b - a;
+        const float len2 = std::max(glm::dot(ab, ab), 1e-12f);
+        fill(glm::min(a, b) - vec3(rm), glm::max(a, b) + vec3(rm), [&](vec3 p) -> u16 {
+            const float t = std::clamp(glm::dot(p - a, ab) / len2, 0.0f, 1.0f);
+            const float r = ra + (rb - ra) * t;
+            const vec3 d = p - (a + ab * t);
+            return glm::dot(d, d) <= r * r ? color(p) : u16(0);
+        }, onlyAir);
+    }
+    // Generic field over a box (unscaled meters).
+    template <class F> void fill(vec3 lo, vec3 hi, F&& f, bool onlyAir = true) {
+        b_.field(lo * s_ * 10.0f, hi * s_ * 10.0f, [&](vec3 design) -> MaterialId { return f(design * 0.1f / s_); }, onlyAir);
+    }
+    VoxelModel build() const { return b_.build(); }
+
+private:
+    float s_;
+    float minR_; // half a voxel (unscaled meters): thin legs and beaks stay at least one voxel thick
+    ModelBuilder b_;
+};
+
+auto solid(u16 c) {
+    return [c](vec3) { return c; };
+}
+
+mat3 rotX(float a) { return mat3(glm::rotate(mat4(1.0f), a, vec3(1, 0, 0))); }
+mat3 rotZ(float a) { return mat3(glm::rotate(mat4(1.0f), a, vec3(0, 0, 1))); }
+
+// Model under construction: palette + parts; offsets in meters until finish() converts to model voxels.
+struct Draft {
+    CreatureModel m;
+    std::vector<vec3> offsetM;
+    int add(const std::string& name, VoxelModel model, int parent, vec3 offsetMeters) {
+        m.parts.push_back({name, std::move(model), parent, vec3(0)});
+        offsetM.push_back(offsetMeters);
+        return static_cast<int>(m.parts.size()) - 1;
+    }
+};
+
+// ---------------------------------------------------------------------------------------------------------------
+// Roe deer (Capreolus capreolus): red-brown summer to grey-brown coat, white rump patch, black nose with white
+// chin, bucks with spike / fork / six-point antlers, fawns spotted with large ears and long legs.
+// ---------------------------------------------------------------------------------------------------------------
+void buildDeer(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, u64 seed) {
+    const auto& a = sp.appearance;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    float s = rng.range(scaleRange.x, scaleRange.y) * (young ? sp.youngScale : 1.0f) * (male ? 1.04f : 0.97f);
+    const float headK = young ? 1.18f : (male ? 1.0f : 0.95f); // fawns: big heads
+    const float legK = young ? 1.12f : 1.0f;                   // fawns: long legs
+    const float bulk = rng.range(0.93f, 1.08f) * (male ? 1.04f : 1.0f); // body width/depth
+
+    Palette& pal = d.m.palette;
+    const vec3 coatC = pickColor(a, "coats", rng);
+    const u16 coat = pal.add(coatC, 0.10f);
+    const u16 coatDark = pal.add(coatC * 0.72f, 0.10f);
+    const u16 coatLight = pal.add(glm::mix(coatC, vec3(0.55f, 0.45f, 0.35f), 0.35f), 0.10f);
+    const u16 legC = pal.add(glm::mix(coatC, vec3(0.18f, 0.15f, 0.13f), 0.25f), 0.08f);
+    const u16 belly = pal.add(pickColor(a, "belly", rng, 0.04f), 0.06f);
+    const u16 rump = pal.add(pickColor(a, "rump", rng, 0.03f), 0.04f);
+    const u16 muzzle = pal.add(pickColor(a, "muzzle", rng, 0.03f), 0.04f);
+    const u16 nose = pal.add(pickColor(a, "nose", rng, 0.05f), 0.05f);
+    const u16 eye = pal.add(pickColor(a, "eye", rng, 0.0f), 0.02f);
+    const u16 hoof = pal.add(pickColor(a, "hoof", rng, 0.05f), 0.05f);
+    const u16 innerEar = pal.add(pickColor(a, "inner_ear", rng, 0.05f), 0.06f);
+    const u16 spots = pal.add(pickColor(a, "spots", rng, 0.02f), 0.03f);
+    const u16 antler = pal.add(pickColor(a, "antler", rng, 0.08f), 0.10f);
+    const u16 antlerBase = pal.add(pickColor(a, "antlerBase", rng, 0.08f), 0.12f);
+    const u16 antlerTip = pal.add(pickColor(a, "antlerTip", rng, 0.03f), 0.05f);
+
+    const u64 fur = hashCombine(seed, 11);
+    auto furColor = [&](vec3 p, float topY, float bellyY) -> u16 {
+        const float n = valueNoise3(p * 38.0f, fur);
+        if (p.y < bellyY) return n > 0.35f ? coat : belly;
+        if (p.y > topY) return n > 0.2f ? coat : coatDark;
+        return n > 0.55f ? coatLight : coat;
+    };
+
+    // Body (root): pivot at the torso center.
+    const float bodyY = 0.58f * legK;
+    {
+        Sculpt b(sp.modelVoxel, s, vec3(-0.25f, -0.3f, -0.5f), vec3(0.25f, 0.3f, 0.5f));
+        const u64 spotSeed = hashCombine(seed, 23);
+        auto col = [&](vec3 p) -> u16 {
+            if (p.z > 0.28f && p.y < 0.13f && p.y > -0.12f && std::abs(p.x) < 0.11f) return rump; // "Spiegel"
+            if (young && p.y > 0.02f) {
+                // Rows of white spots along the back (fawn coat).
+                const float row = std::round((std::abs(p.x) - 0.04f) / 0.035f);
+                if (row >= 0 && row <= 2) {
+                    const float cz = std::round(p.z / 0.045f + row * 0.5f) - row * 0.5f;
+                    const vec2 c(0.04f + row * 0.035f, cz * 0.045f);
+                    const vec2 q(std::abs(p.x), p.z);
+                    if (glm::length(q - c) < 0.013f && hashToFloat(hash3(static_cast<i64>(row), static_cast<i64>(cz), 0, spotSeed)) > 0.25f)
+                        return spots;
+                }
+            }
+            return furColor(p, 0.15f, -0.1f);
+        };
+        b.ellipsoid(vec3(0, 0.0f, -0.17f), vec3(0.14f * bulk, 0.19f * bulk, 0.25f), col);  // chest
+        b.ellipsoid(vec3(0, 0.02f, 0.19f), vec3(0.135f * bulk, 0.18f * bulk, 0.23f), col); // hindquarters
+        b.ellipsoid(vec3(0, -0.06f, 0.0f), vec3(0.12f * bulk, 0.15f * bulk, 0.2f), col);   // belly
+        b.ellipsoid(vec3(0, 0.03f, 0.01f), vec3(0.13f * bulk, 0.16f * bulk, 0.3f), col);   // back line between the blobs
+        b.sphere(vec3(0, 0.1f, 0.41f), 0.03f, solid(rump));                                // tail nub
+        d.add("body", b.build(), -1, vec3(0, bodyY, 0));
+    }
+    // Neck and head: pivot at the neck base, so grazing bends the whole neck down.
+    {
+        Sculpt h(sp.modelVoxel, s, vec3(-0.2f, -0.15f, -0.5f), vec3(0.2f, 0.65f, 0.25f));
+        const float k = headK;
+        auto headCol = [&](vec3 p) -> u16 {
+            if (p.z < -0.285f * k) return nose;
+            if (p.z < -0.24f * k && p.y < 0.235f * k) return muzzle; // white chin and lips
+            return furColor(p, 0.33f * k, 0.12f);
+        };
+        h.capsule(vec3(0, -0.02f, 0.02f), vec3(0, 0.2f, -0.1f), 0.075f * bulk, 0.058f, [&](vec3 p) { return furColor(p, 0.4f, -1.0f); });
+        h.ellipsoid(vec3(0, 0.26f, -0.14f) * k, vec3(0.062f, 0.068f, 0.085f) * k, headCol);
+        h.capsule(vec3(0, 0.25f, -0.18f) * k, vec3(0, 0.215f, -0.3f) * k, 0.05f * k, 0.031f * k, headCol);
+        for (int side = -1; side <= 1; side += 2) {
+            const float x = static_cast<float>(side);
+            h.sphere(vec3(0.052f * x, 0.275f, -0.17f) * k, 0.015f * k, solid(eye), false);
+            // Ears: flattened ellipsoids, tilted outwards; the front face is dark.
+            const mat3 r = rotZ(-0.55f * x) * rotX(-0.15f);
+            const float earK = young ? 1.2f : 1.0f;
+            const vec3 ec = vec3(0.062f * x, 0.355f, -0.1f) * k;
+            h.ellipsoid(ec, vec3(0.03f, 0.075f, 0.014f) * k * earK,
+                        [&](vec3 p) { return (p.z < ec.z - 0.004f && std::abs(p.x - ec.x) < 0.016f * k && p.y > ec.y - 0.03f * k) ? innerEar : coat; },
+                        true, r);
+        }
+        if (male && !young) {
+            // Antlers: "spike" (yearling), "fork" (one front tine), "six" (front and back tine).
+            const auto& at = a.value("antlers", nlohmann::json::object());
+            float total = 0;
+            for (const auto& [_, v] : at.items()) total += v.get<float>();
+            float pick = rng.uniform() * std::max(total, 1e-6f);
+            std::string kind = "six";
+            for (const auto& [kk, v] : at.items()) {
+                pick -= v.get<float>();
+                if (pick <= 0) {
+                    kind = kk;
+                    break;
+                }
+            }
+            const float len = (kind == "spike" ? rng.range(0.11f, 0.17f) : rng.range(0.19f, 0.26f));
+            const float spread = rng.range(0.02f, 0.07f), lean = rng.range(0.0f, 0.05f);
+            for (int side = -1; side <= 1; side += 2) {
+                const float x = static_cast<float>(side);
+                const vec3 base = vec3(0.03f * x, 0.335f, -0.125f) * k;
+                const vec3 mid = base + vec3(spread * 0.5f * x, len * 0.55f, lean * 0.6f);
+                const vec3 tip = base + vec3(spread * x, len, lean - 0.015f);
+                auto beamCol = [&](vec3 p) -> u16 {
+                    const float t = (p.y - base.y) / len;
+                    return t > 0.85f ? antlerTip : (t < 0.35f ? antlerBase : antler);
+                };
+                h.capsule(base + vec3(0, -0.01f, 0), base + vec3(0, 0.012f, 0), 0.02f, 0.02f, solid(antlerBase), false); // rose
+                h.capsule(base, mid, 0.014f, 0.011f, beamCol, false);
+                h.capsule(mid, tip, 0.011f, 0.006f, beamCol, false);
+                if (kind != "spike") {
+                    const vec3 f0 = base + (mid - base) * (kind == "six" ? 0.85f : 1.0f);
+                    h.capsule(f0, f0 + vec3(0.005f * x, 0.05f, -0.06f), 0.009f, 0.005f, solid(antlerTip), false); // front tine
+                }
+                if (kind == "six") {
+                    const vec3 b0 = mid + (tip - mid) * 0.35f;
+                    h.capsule(b0, b0 + vec3(0.0f, 0.045f, 0.05f), 0.008f, 0.004f, solid(antlerTip), false); // back tine
+                }
+            }
+            d.m.label = std::string("Bock (") + (kind == "spike" ? "Spiesser" : kind == "fork" ? "Gabler" : "Sechser") + ")";
+        }
+        d.add("head", h.build(), 0, vec3(0, 0.1f, -0.33f) * s);
+    }
+    // Legs: front legs straight, hind legs with the hock bent backwards.
+    const float hipY = bodyY - 0.02f, shoulderY = bodyY - 0.06f;
+    const float lt = young ? 1.35f : 1.0f; // fawn legs: thicker relative to the voxel size, else they break up
+    for (int side = -1; side <= 1; side += 2) {
+        const float x = static_cast<float>(side);
+        {
+            const float L = shoulderY;
+            Sculpt l(sp.modelVoxel, s, vec3(-0.08f, -L - 0.02f, -0.1f), vec3(0.08f, 0.05f, 0.1f));
+            l.capsule(vec3(0, 0, 0), vec3(0, -L * 0.48f, 0.01f), 0.048f * lt, 0.026f * lt, [&](vec3 p) { return furColor(p, 1.0f, -1.0f); });
+            l.capsule(vec3(0, -L * 0.48f, 0.01f), vec3(0, -L * 0.9f, 0.0f), 0.024f * lt, 0.019f * lt, solid(legC));
+            l.capsule(vec3(0, -L * 0.9f, -0.005f), vec3(0, -L + 0.012f, -0.015f), 0.02f * lt, 0.021f * lt, solid(hoof));
+            d.add(side < 0 ? "leg_fl" : "leg_fr", l.build(), 0, vec3(0.072f * x * bulk, -0.06f, -0.22f) * s);
+        }
+        {
+            const float L = hipY;
+            Sculpt l(sp.modelVoxel, s, vec3(-0.1f, -L - 0.02f, -0.12f), vec3(0.1f, 0.08f, 0.15f));
+            l.ellipsoid(vec3(0, -0.07f, 0.0f), vec3(0.055f * bulk, 0.12f, 0.085f), [&](vec3 p) { return furColor(p, 1.0f, -1.0f); });
+            l.capsule(vec3(0, -0.1f, 0.02f), vec3(0, -L * 0.55f, 0.08f), 0.042f * lt, 0.024f * lt, [&](vec3 p) { return furColor(p, 1.0f, -1.0f); });
+            l.capsule(vec3(0, -L * 0.55f, 0.08f), vec3(0, -L * 0.92f, 0.045f), 0.023f * lt, 0.019f * lt, solid(legC));
+            l.capsule(vec3(0, -L * 0.92f, 0.04f), vec3(0, -L + 0.012f, 0.03f), 0.02f * lt, 0.021f * lt, solid(hoof));
+            d.add(side < 0 ? "leg_hl" : "leg_hr", l.build(), 0, vec3(0.068f * x * bulk, -0.02f, 0.24f) * s);
+        }
+    }
+    if (d.m.label.empty()) d.m.label = young ? sp.youngLabel : (male ? "Bock" : "Ricke");
+    d.offsetM[0] = vec3(0, bodyY * s, 0); // body pivot height scales with the individual
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// European robin (Erithacus rubecula): olive-brown upperparts, orange-red face and breast framed by blue-grey,
+// white belly. Sexes look alike (the female's breast is often a touch paler); juveniles are brown with buff spots.
+// ---------------------------------------------------------------------------------------------------------------
+void buildBird(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, u64 seed) {
+    const auto& a = sp.appearance;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * (young ? sp.youngScale : 1.0f);
+    const float plump = rng.range(0.94f, 1.08f);
+    Palette& pal = d.m.palette;
+    const vec3 backC = pickColor(a, "back", rng, 0.05f);
+    const u16 back = pal.add(backC, 0.08f);
+    const u16 backDark = pal.add(backC * 0.7f, 0.08f);
+    const u16 breast = pal.add(pickColor(a, (male || !a.contains("breastFemale")) ? "breast" : "breastFemale", rng, 0.05f), 0.06f);
+    const u16 border = pal.add(pickColor(a, "border", rng, 0.04f), 0.05f);
+    const u16 belly = pal.add(pickColor(a, "belly", rng, 0.03f), 0.04f);
+    const u16 beak = pal.add(pickColor(a, "beak", rng, 0.0f), 0.03f);
+    const u16 eye = pal.add(pickColor(a, "eye", rng, 0.0f), 0.02f);
+    const u16 legs = pal.add(pickColor(a, "legs", rng, 0.05f), 0.05f);
+    const u16 juv = pal.add(pickColor(a, "juvenile", rng, 0.05f), 0.08f);
+    const u16 juvSpot = pal.add(pickColor(a, "juvenileSpots", rng, 0.05f), 0.06f);
+    const u64 spotSeed = hashCombine(seed, 5);
+
+    auto plumage = [&](vec3 p, float frontness, float borderW) -> u16 {
+        // frontness > 0: the orange bib; a blue-grey band separates it from the brown upperparts.
+        if (young) return hashToFloat(hash3(static_cast<i64>(p.x * 220), static_cast<i64>(p.y * 220), static_cast<i64>(p.z * 220), spotSeed)) > 0.72f ? juvSpot : juv;
+        if (frontness > 0.0f) return breast;
+        if (frontness > -borderW && p.y > -0.01f) return border;
+        return p.y < -0.012f ? belly : back;
+    };
+
+    const float bodyY = 0.052f;
+    {
+        Sculpt b(sp.modelVoxel, s, vec3(-0.06f), vec3(0.06f));
+        const mat3 tilt = rotX(0.35f);
+        b.ellipsoid(vec3(0, 0, 0.004f), vec3(0.031f, 0.033f, 0.049f) * plump, [&](vec3 p) {
+            const float front = -p.z * 0.9f + p.y * 0.35f - 0.004f; // breast faces forward and down
+            if (p.y < -0.016f && p.z > -0.02f) return young ? juv : belly;
+            if (p.y > 0.018f || p.z > 0.012f) return young ? juv : back;
+            return plumage(p, front, 0.007f);
+        }, true, tilt);
+        d.add("body", b.build(), -1, vec3(0, bodyY * s, 0));
+    }
+    {
+        Sculpt h(sp.modelVoxel, s, vec3(-0.05f), vec3(0.05f));
+        h.sphere(vec3(0, 0.018f, -0.012f), 0.021f, [&](vec3 p) {
+            const float front = -(p.z + 0.012f) * 1.0f - (p.y - 0.02f) * 0.9f; // face: front and lower half
+            if (p.y > 0.03f) return young ? juv : back;
+            return plumage(p, front, 0.006f);
+        });
+        for (int side = -1; side <= 1; side += 2) h.sphere(vec3(0.0135f * side, 0.021f, -0.022f), 0.0045f, solid(eye), false);
+        h.capsule(vec3(0, 0.016f, -0.03f), vec3(0, 0.014f, -0.046f), 0.0045f, 0.0012f, solid(beak), false);
+        d.add("head", h.build(), 0, vec3(0, 0.028f, -0.03f) * s);
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        const float x = static_cast<float>(side);
+        // Spread wing along +-x; the pose folds it back along the body.
+        Sculpt w(sp.modelVoxel, s, vec3(-0.12f, -0.02f, -0.05f), vec3(0.12f, 0.02f, 0.06f));
+        w.ellipsoid(vec3(0.04f * x, 0, 0.01f), vec3(0.045f, 0.0055f, 0.026f), [&](vec3 p) -> u16 {
+            const float out = std::abs(p.x);
+            if (young) return juv;
+            return (out > 0.055f || p.z > 0.022f) ? backDark : back; // darker flight feathers
+        });
+        d.add(side < 0 ? "wing_l" : "wing_r", w.build(), 0, vec3(0.027f * x, 0.012f, -0.01f) * s);
+    }
+    {
+        Sculpt t(sp.modelVoxel, s, vec3(-0.03f, -0.02f, -0.01f), vec3(0.03f, 0.03f, 0.07f));
+        t.fill(vec3(-0.02f, -0.006f, 0.0f), vec3(0.02f, 0.012f, 0.06f), [&](vec3 p) -> u16 {
+            const float hw = 0.009f + p.z * 0.12f;
+            const float y = p.z * 0.06f;
+            return (std::abs(p.x) <= hw && std::abs(p.y - y) <= 0.0035f) ? (young ? juv : backDark) : u16(0);
+        });
+        d.add("tail", t.build(), 0, vec3(0, 0.004f, 0.045f) * s);
+    }
+    {
+        Sculpt l(sp.modelVoxel, s, vec3(-0.03f, -0.04f, -0.02f), vec3(0.03f, 0.01f, 0.02f));
+        for (int side = -1; side <= 1; side += 2) {
+            const float x = 0.008f * side;
+            l.capsule(vec3(x, 0, 0), vec3(x, -0.028f, 0.002f), 0.0028f, 0.0022f, solid(legs));
+            l.capsule(vec3(x, -0.03f, 0.004f), vec3(x, -0.031f, -0.012f), 0.0018f, 0.0015f, solid(legs)); // toes
+        }
+        d.add("legs", l.build(), 0, vec3(0, -0.022f, 0.004f) * s);
+    }
+    d.m.label = young ? sp.youngLabel : (male ? "Maennchen" : "Weibchen");
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Pond / edible frog (Pelophylax kl. esculentus): green to olive-brown back with dark spots and a light dorsal
+// stripe, golden eyes, white belly, banded hind legs; males have white vocal sacs at the mouth corners.
+// ---------------------------------------------------------------------------------------------------------------
+void buildFrog(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool /*young*/, u64 seed) {
+    const auto& a = sp.appearance;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * (male ? 0.92f : 1.05f);
+    Palette& pal = d.m.palette;
+    const vec3 skinC = pickColor(a, "skins", rng, 0.06f);
+    const u16 skin = pal.add(skinC, 0.08f);
+    const u16 skinSide = pal.add(glm::mix(skinC, vec3(0.45f, 0.42f, 0.25f), 0.3f), 0.08f);
+    const u16 stripe = pal.add(pickColor(a, "stripe", rng, 0.05f), 0.05f);
+    const u16 spot = pal.add(pickColor(a, "spots", rng, 0.05f), 0.06f);
+    const u16 belly = pal.add(pickColor(a, "belly", rng, 0.03f), 0.04f);
+    const u16 eyeC = pal.add(pickColor(a, "eye", rng, 0.05f), 0.05f);
+    const u16 pupil = pal.add(pickColor(a, "pupil", rng, 0.0f), 0.02f);
+    const u16 sac = pal.add(pickColor(a, "vocalSac", rng, 0.02f), 0.03f);
+    const bool hasStripe = rng.chance(0.75f);
+    const float spotDensity = rng.range(0.3f, 0.6f);
+    const u64 spotSeed = hashCombine(seed, 9);
+
+    auto skinCol = [&](vec3 p) -> u16 {
+        if (p.y < -0.006f) return belly;
+        if (hasStripe && std::abs(p.x) < 0.0028f && p.y > 0.004f) return stripe;
+        const float n = valueNoise3(p * 160.0f, spotSeed);
+        if (n > 1.0f - spotDensity && p.y > -0.002f) return spot;
+        return std::abs(p.x) > 0.022f ? skinSide : skin;
+    };
+    const float bodyY = 0.021f;
+    {
+        Sculpt b(sp.modelVoxel, s, vec3(-0.06f), vec3(0.06f));
+        b.ellipsoid(vec3(0, 0.002f, 0.008f), vec3(0.029f, 0.015f, 0.04f), skinCol, true, rotX(0.18f));
+        b.ellipsoid(vec3(0, 0.005f, -0.028f), vec3(0.027f, 0.012f, 0.022f), skinCol);
+        for (int side = -1; side <= 1; side += 2) {
+            const vec3 e(0.0135f * side, 0.0155f, -0.031f);
+            b.sphere(e, 0.0068f, solid(eyeC), false);
+            b.sphere(e + vec3(0.003f * side, 0.0015f, -0.003f), 0.0032f, solid(pupil), false);
+        }
+        d.add("body", b.build(), -1, vec3(0, bodyY * s, 0));
+    }
+    if (male) {
+        Sculpt v(sp.modelVoxel, s, vec3(-0.05f), vec3(0.05f));
+        for (int side = -1; side <= 1; side += 2) v.sphere(vec3(0.024f * side, 0.0f, -0.004f), 0.0085f, solid(sac));
+        d.add("sacs", v.build(), 0, vec3(0, -0.001f, -0.024f) * s);
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        const float x = static_cast<float>(side);
+        auto band = [&](vec3 p) -> u16 {
+            return std::sin(glm::length(p) * 520.0f) > 0.45f ? spot : skin; // banded legs
+        };
+        Sculpt l(sp.modelVoxel, s, vec3(-0.06f), vec3(0.06f));
+        // Folded Z: thigh forward, shin back, foot forward.
+        l.capsule(vec3(0), vec3(0.016f * x, -0.004f, -0.014f), 0.0085f, 0.006f, band);
+        l.capsule(vec3(0.016f * x, -0.004f, -0.014f), vec3(0.024f * x, -0.012f, 0.02f), 0.0058f, 0.004f, band);
+        l.capsule(vec3(0.024f * x, -0.016f, 0.02f), vec3(0.03f * x, -0.019f, -0.016f), 0.004f, 0.0028f, band);
+        l.fill(vec3(-0.06f), vec3(0.06f), [&](vec3 p) -> u16 { // webbed toes
+            const vec3 q = p - vec3(0.031f * x, -0.0195f, -0.02f);
+            return (std::abs(q.y) < 0.0015f && q.z > -0.008f && q.z < 0.002f && std::abs(q.x) < 0.006f - q.z * 0.2f) ? skinSide : u16(0);
+        });
+        d.add(side < 0 ? "leg_hl" : "leg_hr", l.build(), 0, vec3(0.021f * x, -0.005f, 0.03f) * s);
+        Sculpt f(sp.modelVoxel, s, vec3(-0.03f), vec3(0.03f));
+        f.capsule(vec3(0), vec3(0.006f * x, -0.017f, -0.006f), 0.0042f, 0.0032f, band);
+        f.capsule(vec3(0.006f * x, -0.018f, -0.006f), vec3(0.009f * x, -0.019f, -0.013f), 0.0025f, 0.002f, solid(skinSide));
+        d.add(side < 0 ? "leg_fl" : "leg_fr", f.build(), 0, vec3(0.017f * x, -0.004f, -0.02f) * s);
+    }
+    d.m.label = male ? "Maennchen" : "Weibchen";
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Red squirrel (Sciurus vulgaris): fox-red to dark brown or almost black fur, creamy white belly, large bushy tail,
+// ear tufts (long in winter, short or missing in summer).
+// ---------------------------------------------------------------------------------------------------------------
+void buildSquirrel(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, u64 seed) {
+    const auto& a = sp.appearance;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * (young ? sp.youngScale : 1.0f) * (male ? 1.02f : 0.98f);
+    Palette& pal = d.m.palette;
+    const vec3 furC = pickColor(a, "furs", rng, 0.06f);
+    const u16 fur = pal.add(furC, 0.10f);
+    const u16 furDark = pal.add(furC * 0.7f, 0.10f);
+    const u16 furTail = pal.add(furC * rng.range(0.8f, 1.05f), 0.16f);
+    const u16 belly = pal.add(pickColor(a, "belly", rng, 0.03f), 0.05f);
+    const u16 eye = pal.add(pickColor(a, "eye", rng, 0.0f), 0.02f);
+    const u16 nose = pal.add(pickColor(a, "nose", rng, 0.04f), 0.04f);
+    const u16 claw = pal.add(pickColor(a, "claw", rng, 0.03f), 0.04f);
+    const vec2 tuftRange = a.contains("tufts") ? vec2(a["tufts"][0].get<float>(), a["tufts"][1].get<float>()) : vec2(0.5f);
+    const float tuft = rng.range(tuftRange.x, tuftRange.y);
+    const u64 furSeed = hashCombine(seed, 31);
+    auto furCol = [&](vec3 p) -> u16 {
+        if (p.y < -0.02f) return belly;
+        return valueNoise3(p * 140.0f, furSeed) > 0.45f ? furDark : fur;
+    };
+    auto legCol = [&](vec3 p) -> u16 { return valueNoise3(p * 140.0f, furSeed) > 0.45f ? furDark : fur; };
+
+    const float bodyY = 0.072f;
+    {
+        Sculpt b(sp.modelVoxel, s, vec3(-0.08f, -0.08f, -0.12f), vec3(0.08f, 0.08f, 0.12f));
+        b.ellipsoid(vec3(0, 0, 0.005f), vec3(0.038f, 0.041f, 0.082f), [&](vec3 p) -> u16 {
+            if (p.z < -0.035f && p.y < 0.002f) return belly; // white chest
+            return furCol(p);
+        }, true, rotX(-0.12f));
+        d.add("body", b.build(), -1, vec3(0, bodyY * s, 0));
+    }
+    {
+        Sculpt h(sp.modelVoxel, s, vec3(-0.06f, -0.05f, -0.1f), vec3(0.06f, 0.1f, 0.05f));
+        auto headCol = [&](vec3 p) -> u16 {
+            if (p.y < -0.004f && p.z < -0.02f) return belly;
+            return furCol(p);
+        };
+        h.ellipsoid(vec3(0, 0.012f, -0.028f), vec3(0.029f, 0.029f, 0.034f), headCol);
+        h.capsule(vec3(0, 0.007f, -0.05f), vec3(0, 0.001f, -0.069f), 0.018f, 0.0095f, headCol);
+        h.sphere(vec3(0, 0.002f, -0.077f), 0.005f, solid(nose), false);
+        for (int side = -1; side <= 1; side += 2) {
+            const float x = static_cast<float>(side);
+            h.sphere(vec3(0.019f * x, 0.02f, -0.042f), 0.0065f, solid(eye), false);
+            h.ellipsoid(vec3(0.016f * x, 0.045f, -0.016f), vec3(0.008f, 0.017f, 0.0055f), solid(fur), true, rotZ(-0.25f * x));
+            if (tuft > 0.15f)
+                h.capsule(vec3(0.019f * x, 0.058f, -0.016f), vec3(0.022f * x, 0.058f + 0.026f * tuft, -0.014f), 0.004f, 0.0015f,
+                          solid(furDark));
+        }
+        d.add("head", h.build(), 0, vec3(0, 0.022f, -0.07f) * s);
+    }
+    {
+        // Bushy tail along an S-curve up behind the back; ragged edges from noise.
+        const vec3 pts[] = {{0, 0, 0}, {0, 0.02f, 0.055f}, {0, 0.075f, 0.1f}, {0, 0.145f, 0.085f}, {0, 0.19f, 0.035f}, {0, 0.195f, -0.01f}};
+        Sculpt t(sp.modelVoxel, s, vec3(-0.07f, -0.05f, -0.06f), vec3(0.07f, 0.26f, 0.17f));
+        const u64 hair = hashCombine(seed, 41);
+        for (int i = 0; i + 1 < 6; ++i) {
+            const float r0 = 0.011f + 0.024f * std::min(1.0f, i / 2.0f), r1 = 0.011f + 0.024f * std::min(1.0f, (i + 1) / 2.0f);
+            t.capsule(pts[i], pts[i + 1], r0, r1, [&](vec3 p) -> u16 {
+                const float n = valueNoise3(p * 220.0f, hair);
+                if (n > 0.55f) return u16(0); // ragged hair
+                return n > 0.1f ? furTail : furDark;
+            });
+        }
+        d.add("tail", t.build(), 0, vec3(0, 0.012f, 0.078f) * s);
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        const float x = static_cast<float>(side);
+        Sculpt f(sp.modelVoxel, s, vec3(-0.03f, -0.08f, -0.04f), vec3(0.03f, 0.02f, 0.03f));
+        f.capsule(vec3(0), vec3(0, -0.042f, -0.004f), 0.0085f, 0.0055f, legCol);
+        f.capsule(vec3(0, -0.044f, -0.004f), vec3(0, -0.046f, -0.013f), 0.0045f, 0.003f, solid(claw));
+        d.add(side < 0 ? "leg_fl" : "leg_fr", f.build(), 0, vec3(0.021f * x, -0.03f, -0.052f) * s);
+        Sculpt h(sp.modelVoxel, s, vec3(-0.04f, -0.08f, -0.05f), vec3(0.04f, 0.03f, 0.05f));
+        h.ellipsoid(vec3(0, -0.012f, 0.0f), vec3(0.019f, 0.028f, 0.03f), legCol);
+        h.capsule(vec3(0, -0.025f, 0.012f), vec3(0, -0.05f, 0.02f), 0.01f, 0.007f, legCol);
+        h.capsule(vec3(0, -0.056f, 0.025f), vec3(0, -0.057f, -0.02f), 0.0065f, 0.004f, legCol); // long hind foot
+        d.add(side < 0 ? "leg_hl" : "leg_hr", h.build(), 0, vec3(0.027f * x, -0.014f, 0.045f) * s);
+    }
+    d.m.label = young ? sp.youngLabel : (male ? "Maennchen" : "Weibchen");
+}
+
+void finish(Draft& d, const SpeciesDef& sp) {
+    CreatureModel& m = d.m;
+    m.voxel = sp.modelVoxel;
+    for (size_t i = 0; i < m.parts.size(); ++i) m.parts[i].offset = d.offsetM[i] / sp.modelVoxel;
+    // Parent offsets were given relative to the parent's pivot in meters; parts are already in pivot space.
+    std::vector<mat4> pose;
+    computePose(sp, m, AnimState{}, pose);
+    vec3 lo(1e9f), hi(-1e9f);
+    for (size_t i = 0; i < m.parts.size(); ++i) {
+        const VoxelModel& vm = m.parts[i].model;
+        if (vm.empty()) continue;
+        for (int c = 0; c < 8; ++c) {
+            const vec3 corner = vec3((c & 1) ? vm.size().x : 0, (c & 2) ? vm.size().y : 0, (c & 4) ? vm.size().z : 0) - vec3(vm.anchor());
+            const vec3 p = vec3(pose[i] * vec4(corner, 1.0f));
+            lo = glm::min(lo, p);
+            hi = glm::max(hi, p);
+        }
+    }
+    m.boundsMin = lo;
+    m.boundsMax = hi;
+    m.height = hi.y * m.voxel;
+    const int head = m.find("head");
+    m.eyeHeight = head >= 0 ? vec3(pose[head] * vec4(0, 0, 0, 1)).y * m.voxel + 0.03f : m.height * 0.8f;
+}
+
+} // namespace
+
+u16 Palette::add(vec3 linear, float var) {
+    if (colors.size() >= 0xFFFF) throw std::runtime_error("Creature palette full");
+    colors.push_back(glm::clamp(linear, vec3(0.0f), vec3(1.0f)));
+    variation.push_back(var);
+    return static_cast<u16>(colors.size() - 1);
+}
+
+int CreatureModel::find(const std::string& part) const {
+    for (size_t i = 0; i < parts.size(); ++i)
+        if (parts[i].name == part) return static_cast<int>(i);
+    return -1;
+}
+
+std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
+    std::vector<CreatureModel> out;
+    u64 idHash = 1469598103934665603ull; // FNV-1a: the same on every compiler (std::hash is not)
+    for (const char ch : sp.id) idHash = (idHash ^ static_cast<u8>(ch)) * 1099511628211ull;
+    const u64 base = hashCombine(seed, idHash);
+    auto make = [&](int sexIndex, bool young, int v) {
+        Draft d;
+        const u64 vs = hashCombine(hashCombine(base, static_cast<u64>(sexIndex * 2 + (young ? 1 : 0))), static_cast<u64>(v));
+        Rng rng(vs);
+        const bool male = sp.sexes[sexIndex].id == "male";
+        if (sp.body == "deer") buildDeer(d, sp, rng, male, young, vs);
+        else if (sp.body == "bird") buildBird(d, sp, rng, male, young, vs);
+        else if (sp.body == "frog") buildFrog(d, sp, rng, male, young, vs);
+        else if (sp.body == "squirrel") buildSquirrel(d, sp, rng, male, young, vs);
+        else throw std::runtime_error("creatures.json: unbekannter Koerperbau '" + sp.body + "' bei " + sp.id);
+        d.m.sexIndex = sexIndex;
+        d.m.young = young;
+        finish(d, sp);
+        out.push_back(std::move(d.m));
+    };
+    for (int sx = 0; sx < static_cast<int>(sp.sexes.size()); ++sx)
+        for (int v = 0; v < sp.variants; ++v) make(sx, false, v);
+    if (sp.youngShare > 0.0f) {
+        const int nYoung = std::max(2, sp.variants / 3);
+        for (int v = 0; v < nYoung; ++v) make(v % static_cast<int>(sp.sexes.size()), true, v);
+    }
+    return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Poses
+// ---------------------------------------------------------------------------------------------------------------
+namespace {
+
+struct PartPose {
+    quat r{1, 0, 0, 0};
+    vec3 t{0}; // meters, in the parent's space
+    vec3 scale{1};
+};
+
+quat rx(float a) { return glm::angleAxis(a, vec3(1, 0, 0)); }
+quat ry(float a) { return glm::angleAxis(a, vec3(0, 1, 0)); }
+quat rz(float a) { return glm::angleAxis(a, vec3(0, 0, 1)); }
+
+float wave(float phase, float offset) { return std::sin(phase + offset * 2.0f * PI); }
+
+void poseDeer(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
+    auto at = [&](const char* n) -> PartPose* {
+        const int i = m.find(n);
+        return i >= 0 ? &p[i] : nullptr;
+    };
+    PartPose *body = at("body"), *head = at("head"), *fl = at("leg_fl"), *fr = at("leg_fr"), *hl = at("leg_hl"), *hr = at("leg_hr");
+    const float ph = an.phase;
+    switch (an.pose) {
+    case PoseKind::Move: {
+        const float g = an.gaitAmount; // 0 walk .. 1 gallop
+        if (g < 0.6f) {
+            // Walk (4-beat) blending into trot (diagonal pairs).
+            const float amp = 0.32f + 0.25f * g;
+            const float k = std::min(g / 0.6f, 1.0f);
+            fl->r = rx(amp * wave(ph, 0.25f * (1 - k) + 0.0f * k));
+            fr->r = rx(amp * wave(ph, 0.75f * (1 - k) + 0.5f * k));
+            hl->r = rx(amp * wave(ph, 0.0f * (1 - k) + 0.5f * k));
+            hr->r = rx(amp * wave(ph, 0.5f * (1 - k) + 0.0f * k));
+            body->t.y = 0.008f * std::abs(std::sin(ph));
+            head->r = rx(-0.08f + 0.05f * std::sin(ph * 2.0f));
+        } else {
+            // Gallop / bounding flight: front legs together, then hind legs; body rocks.
+            const float amp = 0.85f;
+            fl->r = rx(amp * wave(ph, 0.0f));
+            fr->r = rx(amp * wave(ph, 0.08f));
+            hl->r = rx(amp * wave(ph, 0.5f));
+            hr->r = rx(amp * wave(ph, 0.58f));
+            body->r = rx(0.12f * std::sin(ph + 0.5f * PI));
+            body->t.y = 0.05f * std::max(0.0f, std::sin(ph + 0.3f * PI));
+            head->r = rx(0.1f + 0.08f * std::sin(ph));
+        }
+        break;
+    }
+    case PoseKind::Forage: {
+        // Grazing: neck down, small nibbling movements; one step now and then is done by the AI.
+        head->r = rx(-1.15f + 0.05f * std::sin(an.time * 7.0f)) * ry(0.15f * std::sin(an.time * 0.7f));
+        fl->r = rx(0.05f);
+        break;
+    }
+    case PoseKind::Alert: {
+        head->r = ry(std::clamp(an.headYaw, -1.2f, 1.2f)) * rx(0.18f);
+        // Stamping a front hoof.
+        const float stamp = std::fmod(an.time, 2.2f);
+        if (stamp < 0.35f) fl->r = rx(0.6f * std::sin(stamp / 0.35f * PI));
+        break;
+    }
+    case PoseKind::Rest: {
+        // Lying down: legs folded under the body.
+        const float k = an.blend;
+        body->t.y = -0.34f * k;
+        fl->r = rx(-1.45f * k);
+        fr->r = rx(-1.45f * k);
+        hl->r = rx(1.25f * k);
+        hr->r = rx(1.25f * k);
+        hl->t = vec3(0, 0.06f * k, 0);
+        hr->t = vec3(0, 0.06f * k, 0);
+        head->r = rx(0.05f) * ry(0.4f * std::sin(an.time * 0.13f));
+        break;
+    }
+    case PoseKind::Jump: {
+        fl->r = fr->r = rx(1.0f);
+        hl->r = hr->r = rx(-0.9f);
+        head->r = rx(0.2f);
+        break;
+    }
+    case PoseKind::Call: head->r = rx(0.35f); break;
+    default: head->r = rx(-0.05f) * ry(0.25f * std::sin(an.time * 0.4f)); break;
+    }
+}
+
+void poseBird(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
+    auto at = [&](const char* n) -> PartPose* {
+        const int i = m.find(n);
+        return i >= 0 ? &p[i] : nullptr;
+    };
+    PartPose *body = at("body"), *head = at("head"), *wl = at("wing_l"), *wr = at("wing_r"), *tail = at("tail"), *legs = at("legs");
+    // Folded wings lie along the body, slightly drooped.
+    const quat foldR = ry(-1.45f) * rz(-0.12f), foldL = ry(1.45f) * rz(0.12f);
+    wr->r = foldR;
+    wl->r = foldL;
+    tail->r = rx(0.15f);
+    switch (an.pose) {
+    case PoseKind::Fly: {
+        const float flap = 1.05f * std::sin(an.phase);
+        wr->r = rz(flap);
+        wl->r = rz(-flap);
+        legs->r = rx(-1.3f);
+        tail->r = rx(-0.05f);
+        body->r = rx(std::clamp(an.bodyPitch, -0.6f, 0.6f));
+        break;
+    }
+    case PoseKind::Forage: {
+        // Peck every ~1.2 s, look around in between.
+        const float c = std::fmod(an.time, 1.2f);
+        if (c < 0.25f) {
+            const float k = std::sin(c / 0.25f * PI);
+            head->r = rx(-1.0f * k);
+            body->r = rx(-0.35f * k);
+        } else head->r = ry(0.5f * std::sin(an.time * 2.1f));
+        break;
+    }
+    case PoseKind::Alert: {
+        // Robins bob and flick wings and tail when nervous.
+        const float c = std::fmod(an.time, 0.9f);
+        const float k = c < 0.2f ? std::sin(c / 0.2f * PI) : 0.0f;
+        tail->r = rx(0.15f + 0.7f * k);
+        body->r = rx(-0.15f * k);
+        body->t.y = -0.004f * k;
+        wr->r = foldR * rz(0.25f * k);
+        wl->r = foldL * rz(-0.25f * k);
+        head->r = ry(std::clamp(an.headYaw, -1.5f, 1.5f));
+        break;
+    }
+    case PoseKind::Call: {
+        // Singing: head raised, throat trembling.
+        head->r = rx(0.5f + 0.06f * std::sin(an.time * 70.0f)) * ry(0.3f * std::sin(an.time * 0.5f));
+        body->r = rx(0.18f);
+        break;
+    }
+    case PoseKind::Rest: {
+        // Asleep: fluffed up, head turned back into the feathers.
+        body->scale = vec3(1.1f);
+        head->r = ry(2.5f) * rx(-0.3f);
+        head->t = vec3(0, -0.006f, 0.008f);
+        legs->t.y = 0.01f;
+        break;
+    }
+    case PoseKind::Move: {
+        body->t.y = 0.0f;
+        head->r = rx(0.1f);
+        break;
+    }
+    default: head->r = ry(0.6f * std::sin(an.time * 0.9f)); break;
+    }
+}
+
+void poseFrog(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
+    auto at = [&](const char* n) -> PartPose* {
+        const int i = m.find(n);
+        return i >= 0 ? &p[i] : nullptr;
+    };
+    PartPose *body = at("body"), *sacs = at("sacs"), *hl = at("leg_hl"), *hr = at("leg_hr"), *fl = at("leg_fl"), *fr = at("leg_fr");
+    body->r = rx(0.12f); // sitting: front raised
+    if (sacs) sacs->scale = vec3(0.05f);
+    switch (an.pose) {
+    case PoseKind::Jump: {
+        // Airborne: hind legs stretched back, front legs forward.
+        body->r = rx(std::clamp(an.bodyPitch, -0.5f, 0.5f));
+        // Stretched: the folded leg turned down and back, lengthened along its axis.
+        hl->r = rx(-0.6f) * ry(0.25f);
+        hr->r = rx(-0.6f) * ry(-0.25f);
+        hl->scale = hr->scale = vec3(1.0f, 1.0f, 1.7f);
+        fl->r = fr->r = rx(0.9f);
+        break;
+    }
+    case PoseKind::Swim: {
+        body->r = rx(-0.05f);
+        const float kick = 0.5f + 0.5f * std::sin(an.phase);
+        hl->r = rx(-0.6f * kick) * ry(0.3f * kick);
+        hr->r = rx(-0.6f * kick) * ry(-0.3f * kick);
+        hl->scale = hr->scale = vec3(1.0f, 1.0f, 1.0f + 0.7f * kick);
+        fl->r = fr->r = rx(-0.6f);
+        break;
+    }
+    case PoseKind::Call: {
+        // Croaking: vocal sacs inflate in bursts, throat pumps.
+        const float c = std::fmod(an.time, 0.55f);
+        const float k = c < 0.4f ? std::sin(c / 0.4f * PI) : 0.0f;
+        if (sacs) sacs->scale = vec3(0.35f + 0.75f * k);
+        body->scale = vec3(1.0f + 0.04f * k);
+        break;
+    }
+    case PoseKind::Forage: {
+        // Lunging at an insect now and then.
+        const float c = std::fmod(an.time, 2.6f);
+        if (c < 0.18f) body->r = rx(0.12f - 0.4f * std::sin(c / 0.18f * PI));
+        break;
+    }
+    case PoseKind::Rest: body->t.y = -0.004f; break;
+    default: break;
+    }
+}
+
+void poseSquirrel(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
+    auto at = [&](const char* n) -> PartPose* {
+        const int i = m.find(n);
+        return i >= 0 ? &p[i] : nullptr;
+    };
+    PartPose *body = at("body"), *head = at("head"), *tail = at("tail"), *fl = at("leg_fl"), *fr = at("leg_fr"), *hl = at("leg_hl"),
+             *hr = at("leg_hr");
+    const float ph = an.phase;
+    auto sitUp = [&](float k) {
+        // Sitting upright on the haunches: body tilted up around the hips, front paws raised.
+        body->r = rx(0.95f * k);
+        body->t = vec3(0, 0.035f * k, 0.03f * k);
+        hl->r = hr->r = rx(-0.95f * k);
+        fl->r = fr->r = rx(0.4f * k);
+        head->r = rx(-0.55f * k);
+        tail->r = rx(-0.75f * k);
+    };
+    switch (an.pose) {
+    case PoseKind::Move:
+    case PoseKind::Climb: {
+        // Bounding gait: front pair, then hind pair; spine flexes; the tail streams out behind.
+        const float amp = 0.55f + 0.35f * an.gaitAmount;
+        fl->r = rx(amp * wave(ph, 0.0f));
+        fr->r = rx(amp * wave(ph, 0.06f));
+        hl->r = rx(amp * wave(ph, 0.5f));
+        hr->r = rx(amp * wave(ph, 0.56f));
+        body->r = rx(0.15f * std::sin(ph));
+        body->t.y = 0.012f * std::max(0.0f, std::sin(ph + 0.4f * PI));
+        tail->r = rx(-0.6f - 0.5f * an.gaitAmount + 0.15f * std::sin(ph));
+        if (an.pose == PoseKind::Climb) tail->r = rx(-1.3f + 0.1f * std::sin(ph));
+        break;
+    }
+    case PoseKind::Forage: {
+        // Sitting up and nibbling, dropping down to search now and then.
+        const float c = std::fmod(an.time, 5.0f);
+        sitUp(c < 3.6f ? 1.0f : 0.0f);
+        if (c < 3.6f) head->r = rx(-0.55f + 0.12f * std::sin(an.time * 11.0f));
+        else head->r = rx(-0.6f);
+        break;
+    }
+    case PoseKind::Alert:
+    case PoseKind::Call: {
+        sitUp(0.8f);
+        head->r = ry(std::clamp(an.headYaw, -1.2f, 1.2f)) * rx(-0.4f);
+        tail->r = rx(-0.6f + 0.45f * std::sin(an.time * 13.0f)); // flicking the tail
+        break;
+    }
+    case PoseKind::Rest: {
+        // Curled up with the tail over the back.
+        body->r = rx(-0.15f);
+        body->t.y = -0.02f;
+        head->r = rx(-0.7f) * ry(0.5f);
+        tail->r = rx(0.55f);
+        fl->r = fr->r = rx(-1.2f);
+        hl->r = hr->r = rx(1.1f);
+        break;
+    }
+    default: sitUp(0.35f); break;
+    }
+}
+
+} // namespace
+
+void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& an, std::vector<mat4>& out) {
+    std::vector<PartPose> p(m.parts.size());
+    if (sp.body == "deer") poseDeer(m, an, p);
+    else if (sp.body == "bird") poseBird(m, an, p);
+    else if (sp.body == "frog") poseFrog(m, an, p);
+    else if (sp.body == "squirrel") poseSquirrel(m, an, p);
+    out.resize(m.parts.size());
+    const float toVox = 1.0f / m.voxel;
+    for (size_t i = 0; i < m.parts.size(); ++i) {
+        const ModelPart& part = m.parts[i];
+        mat4 local = glm::translate(mat4(1.0f), part.offset + p[i].t * toVox) * glm::mat4_cast(p[i].r) *
+                     glm::scale(mat4(1.0f), p[i].scale);
+        if (part.parent < 0) {
+            // Root: whole-body pitch (climbing) around the pivot.
+            if (sp.body == "squirrel" || sp.body == "deer") local = local * glm::mat4_cast(rx(an.bodyPitch));
+            out[i] = local;
+        } else {
+            out[i] = out[part.parent] * local;
+        }
+    }
+}
+
+VoxelModel composePose(const CreatureModel& m, const std::vector<mat4>& parts) {
+    vec3 lo(1e9f), hi(-1e9f);
+    std::vector<mat4> inv(parts.size());
+    std::vector<bool> use(parts.size(), false);
+    for (size_t i = 0; i < parts.size(); ++i) {
+        const VoxelModel& vm = m.parts[i].model;
+        if (vm.empty() || std::abs(glm::determinant(parts[i])) < 1e-6f) continue;
+        use[i] = true;
+        inv[i] = glm::inverse(parts[i]);
+        for (int c = 0; c < 8; ++c) {
+            const vec3 corner = vec3((c & 1) ? vm.size().x : 0, (c & 2) ? vm.size().y : 0, (c & 4) ? vm.size().z : 0) - vec3(vm.anchor());
+            const vec3 q = vec3(parts[i] * vec4(corner, 1.0f));
+            lo = glm::min(lo, q);
+            hi = glm::max(hi, q);
+        }
+    }
+    if (lo.x > hi.x) return {};
+    const ivec3 o = ivec3(glm::floor(lo)) - 1;
+    const ivec3 size = ivec3(glm::ceil(hi)) + 1 - o;
+    std::vector<MaterialId> dense(static_cast<size_t>(size.x) * size.y * size.z, AIR);
+    for (size_t i = 0; i < parts.size(); ++i) {
+        if (!use[i]) continue;
+        const VoxelModel& vm = m.parts[i].model;
+        // Only the output voxels inside this part's transformed box.
+        vec3 plo(1e9f), phi(-1e9f);
+        for (int c = 0; c < 8; ++c) {
+            const vec3 corner = vec3((c & 1) ? vm.size().x : 0, (c & 2) ? vm.size().y : 0, (c & 4) ? vm.size().z : 0) - vec3(vm.anchor());
+            const vec3 q = vec3(parts[i] * vec4(corner, 1.0f));
+            plo = glm::min(plo, q);
+            phi = glm::max(phi, q);
+        }
+        const ivec3 a = glm::max(ivec3(glm::floor(plo)) - o, ivec3(0)), b = glm::min(ivec3(glm::ceil(phi)) - o, size - 1);
+        for (int z = a.z; z <= b.z; ++z)
+            for (int y = a.y; y <= b.y; ++y)
+                for (int x = a.x; x <= b.x; ++x) {
+                    const vec3 c = vec3(o + ivec3(x, y, z)) + 0.5f;
+                    const vec3 l = vec3(inv[i] * vec4(c, 1.0f)) + vec3(vm.anchor());
+                    const ivec3 v = ivec3(glm::floor(l));
+                    const MaterialId id = vm.get(v.x, v.y, v.z);
+                    if (id != AIR) dense[x + static_cast<size_t>(y) * size.x + static_cast<size_t>(z) * size.x * size.y] = id;
+                }
+    }
+    return VoxelModel(size, -o, dense);
+}
+
+} // namespace game::creatures
