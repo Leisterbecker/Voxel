@@ -1327,6 +1327,7 @@ WorldGenerator::ClimateInfo WorldGenerator::climateAt(double x, double z) const 
     info.water = std::max(seaLevel_, c.water);
     info.waterKind = c.water > seaLevel_ ? c.waterKind : 0;
     info.biome = selectBiome(info.height, info.temperature, info.humidity, raw.detail * 0.03f);
+    info.surfaceBiome = c.biome;
     return info;
 }
 
@@ -1335,7 +1336,7 @@ int WorldGenerator::undergroundBiomeAt(dvec3 p) const {
     const float depth = c.height - static_cast<float>(p.y);
     if (depth <= caveMinDepth_) return -1;
     const float ua = nUgA_.point3D(p.x, p.y, p.z), ub = nUgB_.point3D(p.x, p.y, p.z);
-    return undergroundBiome(ua, ub, depth * voxelSize_, c.biome);
+    return undergroundBiome(ua, ub, depth * voxelSize_, c.surfaceBiome); // same biome as chunk generation
 }
 
 std::vector<PointOfInterest> WorldGenerator::pointsOfInterest(dvec3 center, double radius) const {
