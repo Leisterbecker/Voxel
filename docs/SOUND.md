@@ -93,7 +93,8 @@ dichten Wald). Mix im Audio-Thread: ~0,3 ms je 1/60 s bei 8–10 Stimmen plus Ha
   bleiben still, denn Wellen brauchen Wind. Die Fließstärke ergibt sich aus der Lage im Flussbett und dem
   **Gefälle des Wasserspiegels** zwischen Nachbarzellen; steile Stufen (Kaskaden, > 0,15 m/m) zählen extra.
   Zellen werden in 9-m-Feldern gebündelt, die stärksten 6 werden Loop-Quellen auf der Wasseroberfläche: tief und
-  ruhig als Fluss (rauschen), flach oder steil als Bach (plätschern). Fehlt das Wasser-Voxel (abgegraben),
+  ruhig als Fluss (rauschen), flach oder steil als Bach (plätschern). Der Bach-Platzhalter ist bewusst rauschbasiert
+  (Gluckern über wandernde, breite Bandpässe); lange, aufwärts gleitende Blasentöne klangen wie Vogelzwitschern. Fehlt das Wasser-Voxel (abgegraben),
   verstummt die Quelle.
 * **Höhlentropfen** (`CaveDripSounds`): nur unter Tage (≥ 4 m unter der Oberfläche, kaum Himmel). Die Nässe kommt
   aus `seepage` des Untergrundbioms (`biomes.json`) × Feuchte der Oberfläche und sinkt bei Frost. Strahlen suchen
@@ -191,4 +192,12 @@ Hallanteil), Stimmen, Spitzen- und RMS-Pegel und den Zustand der Provider aus, a
 enthält jedes gestartete, virtuelle oder verworfene Geräusch mit Position relativ zum Hörer, Abstand, Pegel (dB)
 und Verdeckung (dB) sowie sekündlich den Akustikzustand. Höhlenorte liefert `--map map.bmp --find-caves`.
 
-Im Spiel zeigt das Debug-Fenster (F1) unter „Audio“ Lautstärken, Raumklasse, Stimmen und die Provider.
+Im Spiel zeigt das Debug-Fenster (F1) unter „Audio“ das Ausgabegerät (Backend und Name), einen Ausgangspegel,
+einen Knopf **Testton**, Lautstärken, Raumklasse, Stimmen und die Provider. Das Log nennt beim Start
+`Audio: device mode, <Hz>, <Stimmen>, <Backend>: <Gerät>` und `Sound bank: …`; schlägt etwas fehl, steht dort
+`Audio aus: <Grund>` bzw. `no output device available`.
+
+**Kein Ton – Checkliste:** (1) Log-Zeilen `Audio:`/`Sound bank:` vorhanden? (2) F1 → Audio: richtiges Gerät?
+(3) Testton drücken: Bewegt sich der Ausgangspegel? Pegel ja, aber nichts zu hören → Windows leitet auf ein anderes
+Gerät oder der App-Pegel im Lautstärkemixer ist stumm. Kein Pegel → Lautstärken in F1/`settings.json` → `audio`
+prüfen. `--audio-test … --audio-device` spielt den Headless-Test über das echte Gerät.

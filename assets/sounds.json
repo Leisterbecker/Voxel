@@ -69,6 +69,7 @@
     "lava": {"absorption": 0.1, "transmission": 80, "step": "step.stone", "land": "land.stone", "dig": "dig.stone", "place": "place.stone"}
   },
   "events": {
+    "ui.test": {"clips": "synth:test_tone", "bus": "ui", "gain": 0.5, "spatial": false, "reverb": 0.0, "priority": 10},
     "wind.bed": {"clips": "synth:wind_bed", "bus": "ambience", "gain": 0.5, "spatial": false, "reverb": 0.0, "priority": 5},
     "wind.strong": {"clips": "synth:wind_strong", "bus": "ambience", "gain": 0.45, "spatial": false, "reverb": 0.0, "priority": 5},
     "wind.grass": {"clips": "synth:wind_grass", "bus": "ambience", "gain": 0.35, "spatial": false, "reverb": 0.2, "priority": 4},

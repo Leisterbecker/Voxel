@@ -9,6 +9,7 @@
 #include "audio/AudioTypes.hpp"
 
 #include <memory>
+#include <string>
 
 namespace vox::audio {
 
@@ -45,6 +46,10 @@ public:
     bool offline() const;
     u32 sampleRate() const;
     int voiceCapacity() const;
+    // Diagnostics: backend and device ("WASAPI: Lautsprecher (Realtek)"), empty offline; output peak (linear,
+    // decays over ~0.5 s) measured on the audio thread after the final mix.
+    std::string deviceDescription() const;
+    float outputPeak() const;
     int busyVoices() const;
 
     // Starts clip `clip` of the bank. Returns 0 if no voice is free.

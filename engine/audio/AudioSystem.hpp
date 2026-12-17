@@ -83,6 +83,10 @@ public:
     AudioSettings& settings() { return s_; }
     void applyVolumes();
     bool active() const { return engine_.active(); }
+    // Diagnostics for the debug UI: output device ("WASAPI: …"), output peak (linear), a short test tone on the UI bus.
+    std::string deviceDescription() const { return engine_.deviceDescription(); }
+    float outputPeak() const { return engine_.outputPeak(); }
+    void playTestTone();
 
     struct Stats {
         int sources = 0, voices = 0, virtualSources = 0, voiceCapacity = 0;
