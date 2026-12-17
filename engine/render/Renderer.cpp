@@ -103,7 +103,7 @@ void Renderer::init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, cons
         f.atmosphere = vk.createBuffer(sizeof(AtmosphereUniforms), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true, "frame.atmosphere");
         f.lights = vk.createBuffer(sizeof(GpuLight) * MAX_LIGHTS, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.lights");
         f.instances = vk.createBuffer(sizeof(VoxelInstanceGpu) * MAX_INSTANCES +
-                                          sizeof(vec4) * 2 * (MAX_INSTANCES / INSTANCE_GROUP),
+                                          sizeof(vec4) * 2 * (MAX_INSTANCES / INSTANCE_GROUP) * 2,
                                       VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.instances");
         VkQueryPoolCreateInfo qci{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
         qci.queryType = VK_QUERY_TYPE_TIMESTAMP;
@@ -562,6 +562,11 @@ void Renderer::prepareInstances(FrameUniforms& u, Frame& f) {
         if (i % INSTANCE_GROUP == 0) groups[2 * gi] = vec4(lo, 0.0f), groups[2 * gi + 1] = vec4(hi, 0.0f);
         groups[2 * gi] = glm::min(groups[2 * gi], vec4(lo, 0.0f));
         groups[2 * gi + 1] = glm::max(groups[2 * gi + 1], vec4(hi, 0.0f));
+        // Super group: INSTANCE_GROUP groups.
+        const size_t si = 2 * (MAX_INSTANCES / INSTANCE_GROUP) + 2 * (gi / INSTANCE_GROUP);
+        if (i % (INSTANCE_GROUP * INSTANCE_GROUP) == 0) groups[si] = vec4(lo, 0.0f), groups[si + 1] = vec4(hi, 0.0f);
+        groups[si] = glm::min(groups[si], vec4(lo, 0.0f));
+        groups[si + 1] = glm::max(groups[si + 1], vec4(hi, 0.0f));
     }
     for (size_t i = 0; i < n; ++i) {
         const VoxelInstance& in = *order[i].second;

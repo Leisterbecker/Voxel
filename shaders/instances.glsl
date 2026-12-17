@@ -12,16 +12,18 @@ struct VoxelInstanceGpu {
     vec4 boxMin; // w: model id
     vec4 boxMax; // w: instance id
 };
-const int MAX_INSTANCE_MODELS = 256;
+const int MAX_INSTANCE_MODELS = 1024;
 layout(std430, set = 0, binding = 23) readonly buffer InstanceModels {
     uvec4 modelInfo[MAX_INSTANCE_MODELS]; // xyz: size, w: first word
     uint modelWords[];
 };
-const int MAX_INSTANCES = 256;
+const int MAX_INSTANCES = 1024;
 const int INSTANCE_GROUP = 8; // consecutive instances per group (spatially sorted on the CPU)
+const int MAX_INSTANCE_GROUPS = MAX_INSTANCES / INSTANCE_GROUP;
 layout(std430, set = 0, binding = 24) readonly buffer InstanceBuffer {
     VoxelInstanceGpu voxelInstances[MAX_INSTANCES];
-    vec4 instanceGroups[]; // 2 per group: bounds min, max of its instances
+    vec4 instanceGroups[]; // 2 per group: bounds min, max of its instances; from 2 * MAX_INSTANCE_GROUPS on the same
+                           // for super groups of INSTANCE_GROUP consecutive groups
 };
 
 struct InstanceHit {
@@ -61,7 +63,12 @@ InstanceHit traceInstances(vec3 ro, vec3 rd, float tMin, float tMax, bool anyHit
     best.t = tMax;
     int count = int(U.instances.x), groups = int(U.instances.y);
     vec3 invRd = 1.0 / rd;
-    for (int gi = 0; gi < groups; ++gi) {
+    for (int si = 0; si * INSTANCE_GROUP < groups; ++si) {
+     int sAxis;
+     int sb = 2 * (MAX_INSTANCE_GROUPS + si);
+     vec2 ts = instanceSlab(ro, invRd, instanceGroups[sb].xyz, instanceGroups[sb + 1].xyz, sAxis);
+     if (ts.y < max(ts.x, tMin) || ts.x > best.t) continue;
+     for (int gi = si * INSTANCE_GROUP; gi < min(si * INSTANCE_GROUP + INSTANCE_GROUP, groups); ++gi) {
       int gAxis;
       vec2 tg = instanceSlab(ro, invRd, instanceGroups[2 * gi].xyz, instanceGroups[2 * gi + 1].xyz, gAxis);
       if (tg.y < max(tg.x, tMin) || tg.x > best.t) continue;
@@ -113,6 +120,7 @@ InstanceHit traceInstances(vec3 ro, vec3 rd, float tMin, float tMax, bool anyHit
         }
         if (best.hit && anyHit) return best;
       }
+     }
     }
     return best;
 }

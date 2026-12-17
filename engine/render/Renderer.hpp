@@ -117,8 +117,8 @@ public:
 
     // Dynamic voxel instances (render/VoxelInstances.hpp, D-R3). Models stay registered for the Renderer's life;
     // registering after init re-uploads the model buffer at the next frame (waits for the GPU once).
-    static constexpr int MAX_INSTANCES = 256;
-    static constexpr int MAX_INSTANCE_MODELS = 256;
+    static constexpr int MAX_INSTANCES = 1024;      // must match shaders/instances.glsl
+    static constexpr int MAX_INSTANCE_MODELS = 1024; // must match shaders/instances.glsl
     static constexpr int MAX_MODEL_SIZE = 64; // voxels per axis
     u32 registerVoxelModel(const VoxelModel& model);
     // Instances drawn from the next frame on (kept until replaced). At most MAX_INSTANCES, nearest first.
