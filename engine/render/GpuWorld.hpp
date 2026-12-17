@@ -12,6 +12,9 @@
 //                   lavapipe 128 MB, many others 2-4 GB).
 //   material buffer: GpuMaterial per material id.
 //
+// Emissive voxels of the level-0 chunks are also collected as boxes (one per material and connected group of
+// bricks in a chunk); the Renderer samples the ones near the camera directly (next event estimation, D-R2).
+//
 // All writes go through a per-frame staging buffer and are recorded as copy regions
 // at the start of the frame, before the ray marching dispatch. Each grid upload carries the
 // box it describes; gridBox() reports the box whose grid is on the GPU after this frame's
@@ -21,6 +24,7 @@
 #include "world/World.hpp"
 
 #include <array>
+#include <memory>
 #include <vector>
 
 namespace vox {
@@ -62,6 +66,16 @@ public:
     int brickPoolCount() const { return static_cast<int>(brickPools_.size()); }
     u32 brickPoolShift() const { return brickPoolShift_; }
     const Buffer& materialBuffer() const { return materials_; }
+    const std::vector<GpuMaterial>& materialTable() const { return materialTable_; }
+
+    // Box of emissive voxels of one material in a level-0 chunk (absolute level-0 voxels, max exclusive). Only
+    // voxels of `material` inside the box emit; the box may also hold other voxels or air.
+    struct LightBox {
+        i64vec3 min, max;
+        MaterialId material;
+    };
+    // Lights of the level-0 grid that the GPU sees once this frame's staged copies ran.
+    const std::vector<LightBox>& lights() const { return *lights_; }
 
     struct Stats {
         u32 bricksUsed, bricksCapacity, recordsUsed, recordsCapacity;
@@ -83,6 +97,7 @@ private:
         int level = -1; // GRID only
         i64vec3 boxMin{0};
         i64 topChunkY = 0;
+        std::shared_ptr<const std::vector<LightBox>> lights; // GRID level 0 only
     };
     // Copies whose destinations do not overlap; groups are separated by barriers.
     struct CopyGroup {
@@ -105,6 +120,15 @@ private:
     std::vector<Op> pendingOps_;
     std::array<std::vector<CopyGroup>, FRAMES> staged_;
     std::array<GridBox, MAX_LEVELS> gridBoxes_{};
+    // Emissive boxes per chunk record (chunk-local voxels, max exclusive) and per material.
+    struct LocalLight {
+        std::array<u8, 3> min, max;
+        MaterialId material;
+    };
+    std::vector<std::vector<LocalLight>> recordLights_;
+    std::vector<u8> emissive_; // per material id: 1 if it glows
+    std::vector<GpuMaterial> materialTable_;
+    std::shared_ptr<const std::vector<LightBox>> lights_ = std::make_shared<std::vector<LightBox>>();
     bool outOfMemory_ = false;
     size_t uploadedLastFrame_ = 0;
 };
