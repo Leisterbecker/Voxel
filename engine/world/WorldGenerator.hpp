@@ -351,9 +351,9 @@ private:
     };
     // trailDist/oldPathDist: approximate distance (voxels) to the path's center line (|noise| / |gradient|).
     Ground groundAt(const SurfaceBiome& b, float trailDist, float oldPathDist, float mud, float mask, double x, double z,
-                    float slope, bool withGameTrails = true) const;
+                    float slope, bool withGameTrails = true, float coarseSlope = 0.0f) const;
     float isoDistance(const NoiseField& n, double x, double z) const;
-    bool onGroundFeature(double x, double z, int biome) const; // for placements
+    bool onGroundFeature(double x, double z, int biome, float coarseSlope = 0.0f) const; // for placements
 
     Raw sampleRaw(double x, double z) const;
     Composed compose(const Raw& r, double x, double z, bool applySettlements) const;
@@ -415,6 +415,10 @@ private:
     float waterReach_ = 40.0f; // m: moisture from nearby water fades over this distance
     float wNear_ = 0.35f, wFlow_ = 0.25f, wAspect_ = 0.12f, wHumid_ = 0.6f, moistureBase_ = 0.15f;
     vec2 rockSlope_{0.55f, 1.0f};
+    float ageScale_ = 260.0f; // voxels after load: size of forest stands of one age (D-G9)
+    // Sunken old paths on slopes (D-G9): depth (voxels), slope range, width factor of the cut.
+    float hollowWayDepth_ = 0.0f, hollowWayWidth_ = 1.7f;
+    vec2 hollowWaySlope_{0.08f, 0.3f};
     // Moss on the north side of trunks, rocks and walls (D-G6), worldgen.json "moss".
     std::vector<u8> mossable_;             // per material: 1 = moss may grow on it
     MaterialId mossOn_ = AIR;              // moss material

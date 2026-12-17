@@ -41,6 +41,13 @@ struct Structure {
         int maxLevel = 1;          // finest LOD levels only
     };
     std::vector<Companion> companions;
+    // Overgrowth (D-G9, JSON "cover"): ivy climbing the open side faces from the ground up, in vertical strands.
+    struct Cover {
+        MaterialId material = AIR, alt = AIR;
+        float amount = 0.0f; // 0..1 share of the faces near the ground
+        float height = 0.0f; // voxels above the anchor where it fades out
+        vec2 moisture{0.3f, 0.65f}; // site moisture range from none to the full amount (no ivy in dry badlands)
+    } cover;
 };
 
 class StructureLibrary {

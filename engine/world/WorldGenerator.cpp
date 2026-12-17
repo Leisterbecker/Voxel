@@ -147,6 +147,9 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         });
     if (wg.contains("ground")) {
         const auto& g = wg["ground"];
+        hollowWayDepth_ = g.value("hollowWayDepth", 0.0f) * toVox;
+        hollowWayWidth_ = g.value("hollowWayWidth", 1.7f);
+        hollowWaySlope_ = readRange(g, "hollowWaySlope", hollowWaySlope_);
         trailWidth_ = g.value("trailWidth", 0.5f) * toVox;
         oldPathWidth_ = g.value("oldPathWidth", 1.0f) * toVox;
         mudDepth_ = g.value("mudDepth", 0.25f) * toVox;
@@ -177,6 +180,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         wFlow_ = st.value("drainage", 0.25f);
         wAspect_ = st.value("aspect", 0.12f);
         rockSlope_ = readRange(st, "rockSlope", rockSlope_);
+        ageScale_ = st.value("ageScale", 260.0f);
     }
 
     water_ = mats_.id("water");
@@ -685,6 +689,8 @@ SiteInfo WorldGenerator::site(const Raw& r, const Composed& c, double x, double 
         s.sand = std::max(s.sand, terraceSand_ * (1.0f - smoothstep(0.05f, 0.15f, s.slope)));
     s.sand *= 1.0f - s.rock;
     s.peat = smoothstep(0.25f, 0.6f, c.wet);
+    // Stand age (D-G9): large patches of one age, stretched towards both ends (young growth / old growth).
+    s.age = std::clamp(0.5f + 0.75f * vnoise(x, z, ageScale_ / voxelSize_, 0xA6E), 0.0f, 1.0f);
     // Moisture: climate + water nearby (only if not far above it) + drainage + shade of north slopes - free-draining soil.
     const float nearWater = std::max(c.river, (1.0f - smoothstep(0.0f, waterReach_, s.waterDist)) *
                                                   (1.0f - smoothstep(0.5f, 5.0f, s.aboveWater)));
@@ -1017,7 +1023,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
                 };
                 const Ground g = groundAt(surface_[biomes[k]], iso(groundN[0]), iso(groundN[1]), groundN[2][k], groundN[3][k],
                                           static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step), col->slope[o],
-                                          gameTrailsHere);
+                                          gameTrailsHere, sites[o].slope);
                 flags |= g.flags;
                 extra |= g.extra;
                 col->height[o] = h - g.lower - g.puddle;
@@ -1149,7 +1155,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 } else if (wet) {
                     continue;
                 }
-                if (onGroundFeature(x, z, c.biome)) continue;
+                if (onGroundFeature(x, z, c.biome, glm::length(c.gradient))) continue;
                 bool blocked = false;
                 for (const CaveEntrance* e : col.entrances)
                     for (size_t ni = 0; ni < std::min<size_t>(2, e->nodes.size()) && !blocked; ++ni) {
@@ -1270,6 +1276,14 @@ void WorldGenerator::stamp(MaterialId* ws, int level, i64vec3 originL, const Pla
     const int y0 = static_cast<int>(std::max<i64>(relY0, 0)), y1 = static_cast<int>(std::min<i64>(relY1, CHUNK_SIZE - 1));
     const int z0 = static_cast<int>(std::max<i64>(relZ0, 0)), z1 = static_cast<int>(std::min<i64>(relZ1, CHUNK_SIZE - 1));
     if (x0 > x1 || y0 > y1 || z0 > z1) return;
+    // Ivy amount (D-G9) from the site moisture at the anchor: once per stamp, only for structures with a cover.
+    float coverAmount = 0.0f;
+    if (s.cover.material != AIR) {
+        const double ax = static_cast<double>(p.anchor.x), az = static_cast<double>(p.anchor.z);
+        const Raw raw = sampleRaw(ax, az);
+        const float moist = site(raw, compose(raw, ax, az, false), ax, az).moisture;
+        coverAmount = s.cover.amount * smoothstep(s.cover.moisture.x, s.cover.moisture.y, moist);
+    }
     for (int z = z0; z <= z1; ++z)
         for (int x = x0; x <= x1; ++x) {
             const ivec2 mxz = inverseRotateXZ(static_cast<int>(originL.x + x - anchorL.x),
@@ -1282,6 +1296,23 @@ void WorldGenerator::stamp(MaterialId* ws, int level, i64vec3 originL, const Pla
                 MaterialId& dst = ws[voxelIndex(x, y, z)];
                 if (!(s.replaceSolid || dst == AIR || mats_.isPlant(dst) || mats_.isLiquid(dst))) continue;
                 dst = mat;
+                // Ivy (D-G9): on side faces open in the model, strands from the ground up, thinning with height.
+                if (coverAmount > 0.0f) {
+                    const float above = static_cast<float>((my - a.y) * step);
+                    const float pr = coverAmount * (1.0f - smoothstep(s.cover.height * 0.35f, s.cover.height, above));
+                    if (pr > 0.0f && (m.get(mxz.x + 1, my, mxz.y) == AIR || m.get(mxz.x - 1, my, mxz.y) == AIR ||
+                                      m.get(mxz.x, my, mxz.y + 1) == AIR || m.get(mxz.x, my, mxz.y - 1) == AIR)) {
+                        const double wx = static_cast<double>((originL.x + x) * step), wz = static_cast<double>((originL.z + z) * step);
+                        const double wy = static_cast<double>((originL.y + y) * step);
+                        // Strands: noise stretched vertically (along the wall coordinate x + z, slowly along y).
+                        const float strand = vnoise(wx + wz, wy * 0.15, 0.35f / voxelSize_, 0x1F7 + static_cast<u64>(p.anchor.x));
+                        if (strand * 0.5f + 0.5f < pr) {
+                            dst = hashToFloat(hash3(static_cast<i64>(wx), static_cast<i64>(wy), static_cast<i64>(wz), 0x1F8)) < 0.3f
+                                      ? s.cover.alt : s.cover.material;
+                            continue;
+                        }
+                    }
+                }
                 // Moss (D-G6): on bark/stone whose north side (-z) is open in the model itself (so chunk borders and
                 // neighbouring structures don't matter), weaker on top faces, fading out with height on trunks.
                 if (p.moss == 0 || !mossable_[mat]) continue;
@@ -1694,7 +1725,8 @@ float WorldGenerator::isoDistance(const NoiseField& n, double x, double z) const
 }
 
 WorldGenerator::Ground WorldGenerator::groundAt(const SurfaceBiome& b, float trail, float oldPath, float mud, float mask,
-                                                double x, double z, float slope, bool withGameTrails) const {
+                                                double x, double z, float slope, bool withGameTrails,
+                                                float coarseSlope) const {
     Ground g;
     if (slope > 0.9f) return g;
     // Puddles (D-G4) collect in worn spots of flat paths: their water stands just below the surrounding path, so a
@@ -1742,6 +1774,14 @@ WorldGenerator::Ground WorldGenerator::groundAt(const SurfaceBiome& b, float tra
     }
     if (b.oldPaths > 0.0f && mask < 0.35f) {
         const float w = oldPathWidth_ * b.oldPaths;
+        // Sunken lane (D-G9): centuries of carts and rain cut old paths into slopes, with steep banks either side.
+        if (hollowWayDepth_ > 0.0f && coarseSlope > hollowWaySlope_.x) {
+            const float q = oldPath / (w * hollowWayWidth_);
+            if (q < 1.0f)
+                g.lower = std::max(g.lower, hollowWayDepth_ * smoothstep(hollowWaySlope_.x, hollowWaySlope_.y, coarseSlope) *
+                                                (1.0f - smoothstep(0.55f, 1.0f, q)) *
+                                                (0.7f + 0.3f * (vnoise(x, z, 20.0f / voxelSize_, 0x401E) * 0.5f + 0.5f)));
+        }
         if (oldPath < w) {
             // Cart track: two ruts with a grassy strip between them, worn shoulders outside.
             const float q = oldPath / w;
@@ -1780,12 +1820,13 @@ WorldGenerator::Ground WorldGenerator::groundAt(const SurfaceBiome& b, float tra
     return g;
 }
 
-bool WorldGenerator::onGroundFeature(double x, double z, int biome) const {
+bool WorldGenerator::onGroundFeature(double x, double z, int biome, float coarseSlope) const {
     const SurfaceBiome& b = surface_[biome];
     if (b.trails <= 0.0f && b.oldPaths <= 0.0f && b.mud <= 0.0f) return false;
     const Ground g = groundAt(b, isoDistance(nTrail_, x, z), isoDistance(nOldPath_, x, z), nMud_.point2D(x, z), nGroundMask_.point2D(x, z),
-                              x, z, 0.0f);
-    return (g.flags & (COL_TRAIL | COL_OLDPATH | COL_MUD)) != 0 || (g.extra & EXT_STRIP) != 0;
+                              x, z, 0.0f, true, coarseSlope);
+    return (g.flags & (COL_TRAIL | COL_OLDPATH | COL_MUD)) != 0 || (g.extra & EXT_STRIP) != 0 ||
+           g.lower > 0.3f / voxelSize_; // banks of a sunken lane
 }
 
 WorldGenerator::SurfaceInfo WorldGenerator::surfaceAt(double x, double z) const {

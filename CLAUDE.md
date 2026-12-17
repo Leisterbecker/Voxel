@@ -87,6 +87,8 @@ assets/          JSON-Daten (siehe README)
   Wildwechsel zum Wasser aus dem Abflussbaum (`hydrology.gameTrails`, `gameTrailsNear()` für Tierwege, D-G7).
   Kanten (D-G8): `edge` (Waldmantel/Saum, Biome mit `"canopy"`), `scree` (Geröll am Hangfuß), Schilfgürtel `reed_belt`;
   Regeln auch je Vegetationseintrag (`vegetation[].site`).
+  Alter (D-G9): Bestandsalter `age`, `fallen_giant` mit Wurzelteller und Jungwuchs, Efeu `"cover"`, Hohlwege
+  (`ground.hollowWay*`).
 
 ### GPU
 

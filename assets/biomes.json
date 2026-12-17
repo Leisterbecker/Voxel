@@ -140,6 +140,7 @@
       "flowers": { "density": 0.01, "materials": ["flower_blue", "flower_white"] },
       "ground": { "trails": 0.9, "oldPaths": 0.8, "mud": 0.06 },
       "vegetation": [
+        { "layer": "large", "structure": "fallen_giant", "density": 0.005 },
         { "layer": "small", "structure": "bush_large", "density": 0.3, "clearing": false, "site": { "edge": [0.35, 1], "outside": 0 } },
         { "layer": "small", "structure": "bush", "density": 0.25, "clearing": false, "site": { "edge": [0.3, 1], "outside": 0 } },
         { "layer": "large", "structure": "spruce_small", "density": 0.12, "clearing": false, "site": { "edge": [0.4, 1], "outside": 0 } },
@@ -190,6 +191,8 @@
       "flowers": { "density": 0.03, "materials": ["flower_white", "flower_yellow", "flower_purple"] },
       "ground": { "trails": 1.0, "oldPaths": 1.0, "mud": 0.04 },
       "vegetation": [
+        { "layer": "large", "structure": "fallen_giant", "density": 0.005 },
+        { "layer": "large", "structure": "oak_young", "density": 0.06 },
         { "layer": "small", "structure": "bush_large", "density": 0.3, "clearing": false, "site": { "edge": [0.35, 1], "outside": 0 } },
         { "layer": "small", "structure": "bush", "density": 0.25, "clearing": false, "site": { "edge": [0.3, 1], "outside": 0 } },
         { "layer": "large", "structure": "birch", "density": 0.12, "clearing": false, "site": { "edge": [0.4, 1], "outside": 0 } },
@@ -270,6 +273,9 @@
       "flowers": { "density": 0.008, "materials": ["flower_white", "flower_purple"] },
       "ground": { "trails": 1.0, "oldPaths": 1.0, "mud": 0.07 },
       "vegetation": [
+        { "layer": "large", "structure": "fallen_giant", "density": 0.008 },
+        { "layer": "large", "structure": "oak_young", "density": 0.14, "clump": 0.3 },
+        { "layer": "large", "structure": "beech_young", "density": 0.1, "clump": 0.3 },
         { "layer": "small", "structure": "bush_large", "density": 0.3, "clearing": false, "site": { "edge": [0.35, 1], "outside": 0 } },
         { "layer": "small", "structure": "bush", "density": 0.25, "clearing": false, "site": { "edge": [0.3, 1], "outside": 0 } },
         { "layer": "large", "structure": "spruce_small", "density": 0.12, "clearing": false, "site": { "edge": [0.4, 1], "outside": 0 } },

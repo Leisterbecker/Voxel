@@ -1,0 +1,13 @@
+{
+  "//": "Alter und Zerfall (D-G9): junger Bestand, Altbestand mit umgestuerzten Riesen, Efeu an der Ruine, Hohlweg.",
+  "size": [960, 540],
+  "defaults": { "hour": 10, "debugView": 0 },
+  "shots": [
+    { "name": "jung_auge", "pos": [272.0, 14.0, -976.0], "look": [0.0, -5.0] },
+    { "name": "jung_oben", "pos": [272.0, 36.0, -950.0], "look": [0.0, -25.0] },
+    { "name": "alt_auge", "pos": [592.0, 10.2, -1120.0], "look": [0.0, -5.0] },
+    { "name": "alt_oben", "pos": [592.0, 32.0, -1095.0], "look": [0.0, -25.0] },
+    { "name": "ruine_efeu", "pos": [258.0, 46.5, 478.0], "look": [180.0, -8.0] },
+    { "name": "hohlweg", "pos": [-256.0, 8.2, -367.0], "look": [175.0, -6.0] }
+  ]
+}

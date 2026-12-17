@@ -1078,8 +1078,11 @@ VoxelModel fallenLog(Ctx& c) {
     const MaterialId fungus = c.mat("fungus", "mushroom_cap_brown");
     const float L = c.lenRange("length", 25.0f, 55.0f);
     const float r = c.lenRange("radius", 2.5f, 4.5f);
-    const int ext = static_cast<int>(L * 0.5f + r) + 6;
-    ModelBuilder b({-ext, -4, -ext}, {ext + 1, static_cast<int>(r * 3) + 8, ext + 1}, c.scale);
+    const bool plate = rng.chance(c.num("rootPlate", 0.0f)); // uprooted tree: root plate standing up at one end (D-G9)
+    const float plateR = r * rng.range(2.3f, 2.9f);
+    const int ext = static_cast<int>(std::max(L * 0.5f + r, plateR + 4.0f)) + 6;
+    const int top = static_cast<int>(plate ? r * 0.8f + plateR * 1.1f : r * 3) + 8;
+    ModelBuilder b({-ext, -4, -ext}, {ext + 1, top, ext + 1}, c.scale);
     const vec3 a(-L * 0.5f, r * 0.8f, rng.range(-2, 2)), e(L * 0.5f, r * 0.75f + rng.range(-1, 1), rng.range(-2, 2));
     b.capsule(a, e, r, r * rng.range(0.75f, 0.95f), bark);
     // Cut faces: flatten the rounded capsule ends and show light wood.
@@ -1093,6 +1096,27 @@ VoxelModel fallenLog(Ctx& c) {
                 else if (x == static_cast<int>(a.x) || x == static_cast<int>(e.x)) b.set({x, y, z}, cut);
                 else if (b.get({x, y + 1, z}) == AIR && valueNoise3(vec3(x, y, z) * 0.2f, seed) > -0.1f) b.set({x, y, z}, moss);
             }
+    if (plate) {
+        // Disc of earth held by the roots, a little ragged, with root strands sticking out of its face.
+        const MaterialId soil = c.mat("soil", "dirt"), root = c.mat("root", "deadwood");
+        const vec3 pc(a.x - 2.0f, r * 0.8f + plateR * 0.25f, a.z);
+        const u64 ps = rng.next();
+        const int R = static_cast<int>(plateR) + 2;
+        for (int dz = -R; dz <= R; ++dz)
+            for (int dy = -R; dy <= R; ++dy) {
+                const float d = std::sqrt(static_cast<float>(dz * dz + dy * dy));
+                const float edge = plateR * (0.85f + 0.2f * valueNoise3(vec3(0.0f, dy * 0.25f, dz * 0.25f), ps));
+                if (d > edge || pc.y + dy < -2.0f) continue;
+                const int thick = d < edge * 0.6f ? 4 : 2;
+                for (int t = 0; t < thick; ++t)
+                    b.set(ivec3(static_cast<int>(pc.x) - t, static_cast<int>(pc.y) + dy, static_cast<int>(pc.z) + dz), soil);
+            }
+        for (int i = rng.rangeInt(7, 12); i > 0; --i) {
+            const float az = rng.range(0.0f, 2.0f * PI);
+            const vec3 dir(rng.range(-0.6f, -0.1f), std::sin(az), std::cos(az));
+            b.capsule(pc + vec3(-1.0f, 0, 0), pc + glm::normalize(dir) * plateR * rng.range(0.7f, 1.05f), r * 0.22f, 0.6f, root);
+        }
+    }
     for (int i = rng.rangeInt(1, 3); i > 0; --i) {
         const vec3 p = glm::mix(a, e, rng.range(0.2f, 0.8f)) + vec3(0, r * 0.6f, 0);
         b.capsule(p, p + dirFromAngles(rng.range(0, 2 * PI), rng.range(0.2f, 1.0f)) * rng.range(4.0f, 10.0f), 1.0f, 0.6f, bark);

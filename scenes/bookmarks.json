@@ -1,6 +1,8 @@
 {
   "//": "Bookmarks: name, pos (Fuesse, m), look (yaw, pitch in Grad), hour. Konsole: bm add/go/del",
   "bookmarks": [
+    {"name":"jungwald","pos":[272.0,14.0,-976.0],"look":[0.0,-5.0],"hour":10.0,"note":"Junger Laubwald (Bestandsalter niedrig, D-G9)"},
+    {"name":"hohlweg","pos":[-256.0,8.2,-367.0],"look":[175.0,-6.0],"hour":10.0,"note":"Alter Weg als Hohlweg am Hang (D-G9)"},
     {"name":"waldmantel","pos":[-78.0,4.9,-1324.0],"look":[90.0,-4.0],"hour":10.0,"note":"Wiese vor dem Birkenwald: Buschmantel am Waldrand (D-G8)"},
     {"name":"hangfuss","pos":[-1436.0,6.3,-1500.0],"look":[180.0,0.0],"hour":10.0,"note":"Geroell am Fuss eines steilen Hangs (D-G8)"},
     {"name":"wildwechsel","pos":[95.5,15.2,576.3],"look":[38.0,-12.0],"hour":10.0,"note":"Zwei Wildwechsel laufen zusammen bergab zum Wasser (D-G7)"},
