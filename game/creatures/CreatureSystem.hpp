@@ -10,10 +10,12 @@
 #include "Species.hpp"
 #include "audio/AudioTypes.hpp"
 #include "render/VoxelInstances.hpp"
+#include "ai/NavGrid.hpp"
 
 #include <entt/entt.hpp>
 
 #include <functional>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -91,6 +93,11 @@ public:
     void renderInstances(entt::registry& registry, dvec3 camera, double maxDistance, std::vector<VoxelInstance>& out);
     int registeredParts() const { return registeredParts_; }
 
+    // --- Navigation (D-C5) ---
+    vox::NavGrid* nav() { return nav_.get(); }
+    vox::NavAgent agentFor(int species, bool young) const;
+    int pathRequestsPerFrame = 3;
+
     // Sound events that were triggered (for logs/tests): species, event key, count.
     struct SoundCount {
         std::string species, sound;
@@ -131,6 +138,10 @@ private:
     bool pathClear(const CreatureContext& ctx, dvec3 a, dvec3 b) const;
     void beginSegment(Motion& m, dvec3 from, dvec3 to, float duration, float arcVoxels);
 
+    void ensureNav(const CreatureContext& ctx);
+    std::unique_ptr<vox::NavGrid> nav_;
+    const MaterialRegistry* navMaterials_ = nullptr;
+    int pathBudget_ = 0;
     int renderVariant(int species, int model); // registered (or registrable) variant to draw, -1 if none
     std::function<int(const VoxelModel&)> registerModel_;
     std::vector<std::vector<std::vector<MaterialId>>> paletteMaterials_; // species -> model -> palette index

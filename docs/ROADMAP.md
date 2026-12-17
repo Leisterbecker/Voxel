@@ -204,7 +204,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [ ] Mehr Platz für Instanzen (`MAX_INSTANCES` 256, `MAX_INSTANCE_MODELS` 256 reichen für ~35 Tiere bzw. ~35 Varianten)
 - [ ] Klänge der Tiere in `sounds.json` (Bereich Sound): Ereignisnamen in `docs/CREATURES.md`
 - [ ] Schritte der Tiere (`creature.deer.step`) aus der Gangart, wie bei `PlayerAudio`
-- [ ] Pfadfindung: Nav-Kacheln (0,5-m-Zellen, begehbare Höhen) + A* für feste Ziele (Tränke, Schlafplatz)
+- [x] Pfadfindung: Nav-Kacheln (0,5-m-Zellen, Bodenhöhe, freie Höhe, Wasser) + A* je Tier, Glättung (D-C5)
+- [ ] Pfadfindung: Kacheln im Job statt im Hauptthread (braucht threadsichere Chunk-Kopien), Kletterer/Hüpfer, feste
+      Ziele (Tränke, Schlafplatz), Fluchtziel unter mehreren Richtungen nach Erreichbarkeit wählen
 - [ ] Mittlere Stufe (D10): Gruppen ohne Entitäten bis ~250 m, Wanderungen; ferne Populationen je Region
 - [ ] Weitere Arten: Eule (nachts, Ruf), Grillen-Chöre (warm, Wiese, nachts), Wildschwein, Fuchs, Fische, Insekten
 - [ ] Jahreszeiten (Winterfell, Brunft, Gesang im Frühjahr), Tiere untereinander (Räuber und Beute)

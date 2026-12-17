@@ -35,6 +35,7 @@ engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + U
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
 engine/physics   CharacterController (AABB gegen Level-0-Voxel, Step-up), Locomotion (Bewegungsschritt für Spieler und Tiere)
+engine/ai        NavGrid (Nav-Kacheln aus Voxeln, A* je Tier, D-C5)
 engine/audio     miniaudio-Anbindung, SoundBank, Akustik (Voxelstrahlen), AudioSystem, Verursacher (docs/SOUND.md)
 game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten + System), PlayerAudio, MapTool (--map),
                  StreamTest, AudioTest,

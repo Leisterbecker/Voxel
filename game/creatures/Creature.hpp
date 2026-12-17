@@ -36,6 +36,12 @@ struct Brain {
     float pauseIn = 0;               // forage/wander: standing between short walks
     float stuckTime = 0;
     entt::entity leader = entt::null; // follow target (fawn -> doe, herd member -> first of the group)
+    // Path (NavGrid) towards the current ground goal.
+    std::vector<dvec3> path;
+    size_t pathIndex = 0;
+    dvec3 pathGoal{1e30};
+    float pathAge = 0;
+    bool pathPartial = false, pathFailed = false;
 };
 
 struct Needs {

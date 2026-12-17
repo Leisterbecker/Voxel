@@ -301,11 +301,43 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
         gg.goal = c.home;
         b.target = c.home;
     }
+    // Path planning (D-C5): far goals go through the nav grid; waypoints replace the goal for steering.
+    dvec3 steer = gg.goal;
+    b.pathAge += dt;
+    if (gg.has && phys) {
+        const double goalDist = flatLen(gg.goal - tr.position) * voxelSize_;
+        const bool goalMoved = flatLen(b.pathGoal - gg.goal) * voxelSize_ > 1.5;
+        const bool stale = b.pathAge > 6.0f;
+        if (goalDist > 2.5 && (goalMoved || stale || (b.path.empty() && !b.pathFailed && !b.pathPartial)) && pathBudget_ > 0) {
+            --pathBudget_;
+            const auto r = nav_->findPath(*ctx.world, tr.position, gg.goal, agentFor(c.species, c.young));
+            if (r.status != vox::NavGrid::Status::Pending) {
+                b.path = r.points;
+                b.pathIndex = 0;
+                b.pathGoal = gg.goal;
+                b.pathAge = 0;
+                b.pathFailed = r.status == vox::NavGrid::Status::Failed;
+                b.pathPartial = r.status == vox::NavGrid::Status::Partial;
+            }
+        }
+        while (b.pathIndex < b.path.size() && flatLen(b.path[b.pathIndex] - tr.position) * voxelSize_ < 0.6) ++b.pathIndex;
+        if (b.pathIndex < b.path.size()) steer = b.path[b.pathIndex];
+        else if (b.pathPartial && !b.path.empty() && (a.type == ActionType::Forage || a.type == ActionType::Wander)) {
+            // The goal was not reachable: the end of the partial path counts as arrived.
+            b.hasTarget = false;
+            b.path.clear();
+            b.pathPartial = false;
+            b.pauseIn = rng.range(0.5f, 2.0f);
+            gg.has = false;
+        }
+    } else if (!phys) {
+        b.path.clear();
+    }
     dvec3 wish(0);
     float speed = 0;
     if (gg.has) {
-        const dvec3 d = flat(gg.goal - tr.position);
-        const double dist = flatLen(d) * voxelSize_;
+        const dvec3 d = flat(steer - tr.position);
+        const double dist = flatLen(flat(gg.goal - tr.position)) * voxelSize_;
         if (dist < gg.arrive) {
             if (a.type == ActionType::Forage || a.type == ActionType::Wander) {
                 b.hasTarget = false;
@@ -333,8 +365,13 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
                 if (blocked) {
                     // Detour: turn the goal away from the obstacle (side alternates per creature).
                     const double side = ((c.seed >> 3) & 1) ? 1.0 : -1.0;
-                    b.target = tr.position + rotateY(glm::normalize(d), side * rng.range(0.9f, 1.6f)) * std::max(dist, 4.0) * toV;
-                    b.hasTarget = true;
+                    if (b.pathIndex < b.path.size()) {
+                        b.path.clear(); // the grid did not see this obstacle: plan again
+                        b.pathAge = 1e3f;
+                    } else {
+                        b.target = tr.position + rotateY(glm::normalize(d), side * rng.range(0.9f, 1.6f)) * std::max(dist, 4.0) * toV;
+                        b.hasTarget = true;
+                    }
                     speed *= 0.3f;
                 } else if (rise > body.stepHeight + 0.5 && body.onGround) {
                     loco.jump = true;

@@ -653,3 +653,18 @@ im Takt des sichtbaren Grases und läuft sie durch den Wald (jede Laubquelle fra
 Schneedecke (D-W5) gelten für Schritte nur, wo der Boden frei unter dem Himmel liegt: ein Strahl nach oben je Frame
 beim Gehen, dieselbe Regel wie die Niederschlagskarte des Bildes (Laub und Dächer schützen). Der Donner kommt aus der
 Richtung des Einschlags (D-W6) und wird vom Gelände dazwischen verdeckt.
+
+## D-C5 – Pfadfindung: Nav-Kacheln aus den Voxeln, A* je Tier
+Das 10-cm-Gitter ist für A* zu fein. `engine/ai/NavGrid` legt ein 2,5D-Gitter aus 0,5-m-Zellen in 16-m-Kacheln an,
+gebaut bei Bedarf aus den geladenen Ebene-0-Voxeln (nur Hauptthread, `World` ist dort nicht threadsicher; Budget 3 ms je
+Frame, eine Kachel ≈ 2 ms durch Lesen über den zuletzt benutzten Chunk statt `World::voxel` je Voxel). Je Zelle:
+Bodenhöhe unter der Mitte (erster fester Voxel von oben; Laub und Stämme – Materialgruppen `trunk`/`foliage` aus
+`creatures.json` – sind nie Boden, sondern Hindernis, damit Baumkronen keine Böden werden), freie Höhe darüber (Mitte und
+vier Seitenproben ab 0,3 m, so zählen Stämme und Mauern, Hänge nicht) und Wasser. Kacheln merken ihre Bezugshöhe
+(Anfrage > 6 m daneben baut neu) und verfallen nach 45 s (Bearbeitungen, Streaming).
+A* (8 Nachbarn, keine abgeschnittenen Ecken, Kosten = Weg + Steigung × `stepCost` + Wasserzuschlag) mit Grenzen je Tier
+(`NavAgent`: Höhe, Stufe/Sprung, Fallhöhe, Wasser meiden), Suchfenster höchstens 64 m um den Start, Knotenlimit 8000.
+Unerreichbare Ziele liefern den Weg zur nächstgelegenen erreichbaren Zelle („teilweise“). Danach Glättung durch
+Sichtlinien über das Gitter. Läufer planen ab 2,5 m Zielabstand, höchstens 3 Anfragen je Frame (sonst direkt steuern
+wie zuvor); neu geplant wird, wenn das Ziel um > 1,5 m wandert, nach 6 s oder wenn die Vorausprobe ein Hindernis findet,
+das das Gitter nicht kennt. Gemessen (Headless-Test, Wald am Teich, Spieler läuft auf Rehe zu): Suche ≈ 1,3 ms im Mittel.
