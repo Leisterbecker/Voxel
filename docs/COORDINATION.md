@@ -8,7 +8,8 @@ Commit ändern und erzeugt keine Merge-Konflikte.
 ## Regeln
 
 1. **Ein Branch pro Bereich** (`rendering`, `weather`, `worldgen`, `tools`, `sound`, …), langlebig, zweigt von
-   `main` ab. Gearbeitet wird nur dort. `main` ist geschützt: Änderungen kommen **nur über Pull Requests** hinein.
+   `main` ab. Gearbeitet wird nur dort. Änderungen kommen **nur über Pull Requests** nach `main` – **nie direkt
+   pushen**. Technisch ist `main` nicht gesperrt (privates Repo ohne GitHub Pro), die Regel gilt trotzdem ohne Ausnahme.
 2. **Klein und oft integrieren.** Ein PR = ein abgeschlossenes, getestetes Stück (nicht tagelang sammeln).
    Vorher `git fetch && git rebase origin/main`, bauen, testen, Doku nachziehen.
 3. **Pull Request statt Merge.** PR anlegen (REST, GraphQL ist gesperrt):
@@ -98,4 +99,5 @@ Neue Branches zweigen von `origin/main` ab.
 
 - 2026-12-16/17: Merge-Runde 1 (Rendering, Wetter, Tools, Sound; Welt war schon integriert), danach Umbenennung
   der Branches (`claude/*` → Bereichsnamen, Integration `claude/micro-voxel-engine` → `main`). Details: `git log`.
-- 2026-12-17: Umstellung auf Pull Requests, geschütztes `main`, Status-Issue #1, Merge-Koordinator.
+- 2026-12-17: Umstellung auf Pull Requests, Status-Issue #1, Merge-Koordinator. Repo privat; Branch-Schutz dafür nicht
+  verfügbar (GitHub Free), `main` nur per Absprache geschützt.

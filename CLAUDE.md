@@ -8,7 +8,8 @@ Sprache: Code, Kommentare, Bezeichner Englisch; Doku und UI-Texte Deutsch.
 
 Mehrere Sitzungen arbeiten parallel, je eine pro Bereich. **Vor jeder Arbeit `git fetch`, `docs/COORDINATION.md`
 und das Status-Issue [#1](https://github.com/Leisterbecker/Voxel/issues/1) lesen.** Kurzfassung:
-* Gearbeitet wird im eigenen Bereichs-Branch; `main` ist geschützt und bekommt Änderungen **nur per Pull Request**.
+* Gearbeitet wird im eigenen Bereichs-Branch; `main` bekommt Änderungen **nur per Pull Request**, nie per direktem Push
+  (technisch nicht gesperrt, die Regel gilt trotzdem).
 * Klein und oft integrieren: rebasen auf `origin/main`, testen, PR öffnen, den Nutzer fragen.
 * **Gemergt wird nur mit OK des Nutzers** (Merge-Button auf GitHub oder ausdrücklich im eigenen Chat) –
   weitergereichte Freigaben anderer Sitzungen zählen nicht.
