@@ -284,6 +284,23 @@ void Game::setMapOpen(bool open) {
     updateMouseCapture();
 }
 
+// Camera as the renderer sees it (eye and basis like buildUniforms), for the inspector's raycast and outlines.
+InspectorContext Game::inspectorContext() const {
+    const auto& tr = registry_.get<Transform>(player_);
+    const auto& body = registry_.get<CharacterBody>(player_);
+    InspectorContext c;
+    c.world = world_.get();
+    c.generator = generator_.get();
+    c.materials = materials_.get();
+    c.voxelSize = voxelSize_;
+    c.eye = players_->eyePosition(tr, body);
+    c.forward = players_->forward(tr);
+    c.right = glm::normalize(glm::cross(c.forward, vec3(0, 1, 0)));
+    c.up = glm::cross(c.right, c.forward);
+    c.fovDeg = fovDeg_;
+    return c;
+}
+
 void Game::setConsoleOpen(bool open) {
     console_->setOpen(open);
     updateMouseCapture();
@@ -601,7 +618,7 @@ void Game::drawUi(double fps, const dvec3& eye) {
     ImGui::TextUnformatted(window_->mouseCaptured()
                                ? "WASD laufen | Shift rennen | Leertaste springen | F / 2x Leertaste fliegen | N Noclip\n"
                                  "Fliegen: Leertaste hoch, C runter, Strg Turbo | Linksklick graben, Rechtsklick bauen\n"
-                                 "Mausrad Pinselgroesse | 1-9 Material | M Karte | ^ Konsole | F1 Debug | F2 Screenshot | F5 Profiler | Esc Maus freigeben"
+                                 "Mausrad Pinselgroesse | 1-9 Material | M Karte | ^ Konsole | F1 Debug | F2 Screenshot | F5 Profiler | F6 Inspektor | Esc Maus freigeben"
                                : "Klicke ins Fenster, um die Maus zu fangen.");
     ImGui::End();
     (void)eye;
@@ -721,6 +738,7 @@ int Game::run() {
             renderer_.requestScreenshot("screenshot_" + std::to_string(stamp) + ".bmp");
         }
         if (input.keyPressed(SDL_SCANCODE_F3)) debugView_ = (debugView_ + 1) % 8;
+        if (input.keyPressed(SDL_SCANCODE_F6)) inspector_.open = !inspector_.open;
         if (input.keyPressed(SDL_SCANCODE_F5)) {
             profiler_.open = !profiler_.open;
             if (profiler_.open) window_->setMouseCaptured(false); // the window needs the mouse
@@ -772,6 +790,7 @@ int Game::run() {
         updateFogBase(eye, dt);
         world_->update(eye);
         updateEditing(input, eye, fwd);
+        if (inspector_.open) inspector_.update(inspectorContext());
         if (audio_) {
             playerAudio_->update(tr, body, pc, *world_, time, dt);
             weatherEnvironment_.onLightning(sky_.lightning());
@@ -800,7 +819,10 @@ int Game::run() {
         ImGui::NewFrame();
         if (!automated || options_.screenshotUi || options_.showMap || scripted_) {
             drawUi(fps, eye);
-            if (!map_->fullscreen()) profiler_.draw(profilerContext());
+            if (!map_->fullscreen()) {
+                profiler_.draw(profilerContext());
+                inspector_.draw(inspectorContext());
+            }
             console_->draw(); // last: on top of all other windows
         }
         ImGui::Render();

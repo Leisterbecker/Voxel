@@ -26,6 +26,30 @@ World::~World() {
     while (inFlight_->load() > 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
 }
 
+World::ChunkDebug World::chunkDebug(int l, i64vec3 voxel) const {
+    ChunkDebug d;
+    if (l < 0 || l >= settings_.levels) return d;
+    const Level& level = levels_[l];
+    const i64 size = static_cast<i64>(CHUNK_SIZE) << l;
+    d.chunk = floorDiv(voxel, size);
+    const i64vec3 local = (voxel - d.chunk * size) / static_cast<i64>(1 << l); // voxel in this level's units
+    d.brick = ivec3(local / static_cast<i64>(BRICK_SIZE));
+    d.inBox = level.hasCommitted && inBox(d.chunk, level.committedMin);
+    if (d.inBox) d.slot = level.slots[slotIndex(d.chunk)];
+    if (auto it = level.chunks.find(d.chunk); it != level.chunks.end() && it->second.ready) {
+        const Entry& e = it->second;
+        d.loaded = true;
+        d.uniform = !e.chunk;
+        d.uniformMaterial = e.uniform;
+        if (e.chunk) {
+            d.denseBricks = e.chunk->denseBrickCount();
+            d.brickDense = e.chunk->isBrickDense(brickIndex(d.brick.x, d.brick.y, d.brick.z));
+        }
+    }
+    if (l == 0) d.modified = modified_.count(d.chunk) > 0;
+    return d;
+}
+
 World::MemoryStats World::memoryStats() const {
     MemoryStats m;
     double bytes = 0;

@@ -23,7 +23,10 @@
 - [x] Hot-Reload der JSON-Assets und `.vox`-Modelle (Dateiwächter), Laufzeit-Patches per `set <datei>.<pfad>`
 - [x] Konsole: Skripte mit Wartebefehlen (`wait`, `waitframes`, `waitload`), `--script`
 - [ ] Konsole: Laufzeit-Patches in die Asset-Dateien schreiben
-- [ ] Inspektor: Voxel unter dem Fadenkreuz, Chunk-/Brick-Grenzen, Strukturbrowser
+- [x] Inspektor (F6, `inspect`): Voxel unter dem Fadenkreuz mit Material, Biom/Klima/Wasser/Boden/Untergrund
+      (`WorldGenerator::probe`), Chunk/Brick und Zustand je LOD-Ebene; Umrisse von Voxel, Brick, Chunk im Bild
+- [ ] Inspektor: Zugehörigkeit zu Strukturen (Baum/Haus + Variante; braucht Generator-Abfrage), Strukturbrowser
+- [ ] Karte: Höhleneingänge (`pointsOfInterest` „cave“) als eigene Markierung
 - [x] Profiling: Frame-/CPU-/GPU-Zeiten als Graph (F5), Job-Queue je Kategorie, Generierungszeiten je LOD-Ebene,
       Speicher, Trace-Export (Perfetto), `profile`, Tracy optional (`VOX_TRACY`)
 - [x] Szenen (JSON) für Screenshot-Serien (`--scene`), Kamerapfade, Benchmarks mit JSON-Ergebnis

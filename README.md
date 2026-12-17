@@ -134,6 +134,7 @@ Linux: `cmake --preset ninja-release && cmake --build --preset ninja-release`, S
 | F2 | Screenshot |
 | F3 | Debug-Ansicht durchschalten |
 | F5 | Profiler |
+| F6 | Inspektor (Voxel unter dem Fadenkreuz) |
 | Esc | Maus freigeben (Klick ins Fenster fängt sie wieder) |
 
 Im Debug-Fenster: Tageszeit, Grafikoptionen, Wetter (Voreinstellungen, Regler für jeden Wert, Mondphase,
@@ -159,6 +160,7 @@ Der Tooltip zeigt Höhe, Biom, Klima, Chunk und am Schnitt Fels/Höhle samt Unte
 | `bm …`, `path …`, `cam`, `look` | Bookmarks, Kamerapfade, Kamera exakt setzen (siehe *Reproduzierbare Läufe*) |
 | `wait <s>`, `waitframes <n>`, `waitload`, `stop` | Skripte: warten bzw. Warteschlange leeren |
 | `stats` | Welt-, Job- und GPU-Speicherstatistik |
+| `inspect [x y z]` | Voxel unter dem Fadenkreuz bzw. an x y z (m, `~` relativ): Material, Biom, Klima, Wasser, Boden, Tiefe, Untergrundbiom, Chunk/Brick und Zustand je LOD-Ebene |
 | `profile [frames]`, `profile trace <s> [datei]` | Profil als Text; Trace aller Threads für ui.perfetto.dev |
 | `fly`, `noclip`, `map [ebene]`, `screenshot [datei] [ui]`, `exec <datei>`, `quit` | |
 
@@ -208,6 +210,15 @@ voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--weather name] [--volume
 * `--exec` führt Konsolenbefehle beim Start aus (mehrfach möglich), z. B.
   `--exec "set time.hour 19; tp Steinbrunn; set worldgen.terrain.hillAmplitude 20" --screenshot test.bmp`.
 * `--settings` legt eine JSON-Datei als Merge-Patch über `assets/settings.json`.
+
+## Inspektor
+
+**F6** zeigt für den Voxel unter dem Fadenkreuz (Reichweite einstellbar, Standard 150 m; „Festhalten“ behält das
+Ziel beim Weitergehen): Material, Biom (tatsächlich und nach Klima), Temperatur, Feuchte, Oberflächen- und
+Wasserhöhe mit Wasserart, Bodenmerkmal (Pfad, alter Weg, Schlamm, Dorf), Tiefe unter der Oberfläche mit
+Untergrundbiom und Höhleneingang (aus `WorldGenerator::probe`), Chunk-, Brick- und Voxelkoordinaten sowie je
+LOD-Ebene, ob der Chunk geladen, uniform, auf der GPU oder fehlend ist. Im Bild werden Voxel (weiß), Brick (gelb,
+0,8 m) und Chunk (blau, 3,2 m) umrandet, optional die Nachbar-Chunks. `inspect` schreibt dasselbe ins Log.
 
 ## Profiling
 

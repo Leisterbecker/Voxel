@@ -42,7 +42,7 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  Console (Befehle, cvars, Log-Ansicht), GameCommands (alle Befehle/Variablen),
                  GameAssets (Laden + Hot-Reload), AssetWatcher (Dateiänderungen in assets/),
                  GameTools + DevData (Bookmarks, Kamerapfade, Benchmarks, Szenen), CompareTool (--compare),
-                 ProfilerView (F5), InstanceDemo (Test-Tiere für D-R3)
+                 ProfilerView (F5), Inspector (F6, `inspect`), InstanceDemo (Test-Tiere für D-R3)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, raymarch, indirect, temporal, sun_shadow, volumetric,
                  exposure, composite, taa (.comp) + common.glsl, trace.glsl, atmosphere.glsl, weather.glsl,
@@ -182,6 +182,8 @@ Konsolenbefehle beim Start: `--exec "set time.hour 18; tp Steinbrunn; set worldg
 `*_vergleich.bmp` ansehen (mit lavapipe ca. 6 Minuten je Lauf; zwei Läufe ohne Änderung sind nahezu gleich, < 1 % Pixel Restrauschen der temporalen Beleuchtung). Neue interessante Orte als Bookmark in
 `scenes/bookmarks.json` aufnehmen (`bm add`), damit beide Seiten dieselben Stellen prüfen.
 Benchmarks unter lavapipe sind nur relativ zueinander aussagekräftig; echte Zahlen liefert die RTX des Nutzers.
+**Was liegt an einer Stelle?** `--exec "waitload; inspect; inspect x y z"` (Material, Biom, Wasser, Untergrundbiom,
+Chunk/Brick, Zustand je LOD-Ebene) statt aus Screenshots zu raten.
 **Performance untersuchen:** `--exec "waitload; profile 300"` (Text) oder `profile trace 4 t.json` und die
 Trace-JSON auswerten (Ereignisse `ph:X` je Thread). Unter lavapipe steckt die GPU-Arbeit in „Render: Submit +
 Present“ (CPU-Rasterizer), auf echter GPU in „Render: Warten auf GPU“. Neue teure Stellen mit

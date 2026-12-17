@@ -5,6 +5,7 @@
 #include "MapView.hpp"
 #include "Player.hpp"
 #include "WeatherEnvironment.hpp"
+#include "Inspector.hpp"
 #include "ProfilerView.hpp"
 #include "PlayerAudio.hpp"
 #include "audio/AudioSystem.hpp"
@@ -192,6 +193,8 @@ private:
     std::unique_ptr<MapView> map_;
     std::unique_ptr<Console> console_;
     ProfilerView profiler_;
+    Inspector inspector_;
+    InspectorContext inspectorContext() const;
     ProfilerContext profilerContext() const { return {jobs_.get(), world_.get(), &gpuWorld_, &renderer_}; }
     std::unique_ptr<AssetWatcher> watcher_;
     bool autoReload_ = true;
