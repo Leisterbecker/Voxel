@@ -85,6 +85,8 @@ assets/          JSON-Daten (siehe README)
   (`structures.json`/`biomes.json`). Kartenebenen `moisture|soil|aspect`, Testszene `scenes/site.json`.
   Moos an der Nordseite beim Stempeln (`worldgen.json` → `moss`), Begleiter (`"companions"`, Pilze am Totholz, D-G6).
   Wildwechsel zum Wasser aus dem Abflussbaum (`hydrology.gameTrails`, `gameTrailsNear()` für Tierwege, D-G7).
+  Kanten (D-G8): `edge` (Waldmantel/Saum, Biome mit `"canopy"`), `scree` (Geröll am Hangfuß), Schilfgürtel `reed_belt`;
+  Regeln auch je Vegetationseintrag (`vegetation[].site`).
 
 ### GPU
 

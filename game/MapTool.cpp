@@ -115,9 +115,9 @@ int writeWorldMap(const LaunchOptions& options) {
                   options.position->y, pr.surfaceBiome, pr.climateBiome, pr.temperature, pr.humidity, pr.waterKind, pr.waterY,
                   pr.ground, pr.depth, pr.undergroundBiome, pr.caveEntrance, pr.inVillage ? ", village" : "");
         log::info("Site: moisture {:.2f}, soil {} (sand {:.2f} rock {:.2f} peat {:.2f}), north {:+.2f}, slope {:.2f}, flow {:.2f}, "
-                  "water {:.0f} m away, {:.1f} m above",
+                  "water {:.0f} m away, {:.1f} m above, edge {:.2f}, scree {:.2f}",
                   pr.site.moisture, soilName(pr.site.soil), pr.site.sand, pr.site.rock, pr.site.peat, pr.site.north, pr.site.slope,
-                  pr.site.flow, std::min(pr.site.waterDist, 9999.0f), std::min(pr.site.aboveWater, 9999.0f));
+                  pr.site.flow, std::min(pr.site.waterDist, 9999.0f), std::min(pr.site.aboveWater, 9999.0f), pr.site.edge, pr.site.scree);
     }
     const dvec3 spawn = gen.findSpawn();
     mark(spawn.x * voxelSize, spawn.z * voxelSize, 2, 255, 0, 255);

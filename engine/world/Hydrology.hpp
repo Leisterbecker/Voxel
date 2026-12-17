@@ -52,6 +52,7 @@ public:
         float flow = 0.0f;         // 0..1 drainage (log catchment between a ridge and a stream): valley floors, hollows
         vec2 gradient{0.0f};       // coarse terrain gradient (rise per horizontal distance) over ~16 m: aspect, slope
         float waterDist = 1e9f;    // voxels to the nearest river/stream or lake cell (capped at waterCap, then 1e9)
+        float scree = 0.0f;        // 0..1 foot of a steep slope: flat ground just below a steep, higher neighbour (D-G8)
     };
     // h: base height (voxels) at (x, z) as produced by the noise terrain (same function as BaseFn).
     Sample sample(double x, double z, float h) const;
@@ -94,6 +95,7 @@ private:
         std::vector<u8> wet;      // 0..255 wetness of silted-up basins
         std::vector<u8> flow;     // 0..255 drainage index (D-G5)
         std::vector<i8> gradX, gradZ; // coarse gradient * 127 (clamped to +-1) (D-G5)
+        std::vector<u8> scree;        // 0..255 foot of a steep slope (D-G8)
         std::vector<u8> waterDist;    // distance (grid cells * 16) to the nearest river or lake cell, 255 = beyond cap
         std::vector<Segment> segs;
         std::vector<std::vector<int>> buckets; // spatial hash over the tile

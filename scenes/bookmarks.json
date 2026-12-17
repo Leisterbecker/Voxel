@@ -1,6 +1,8 @@
 {
   "//": "Bookmarks: name, pos (Fuesse, m), look (yaw, pitch in Grad), hour. Konsole: bm add/go/del",
   "bookmarks": [
+    {"name":"waldmantel","pos":[-78.0,4.9,-1324.0],"look":[90.0,-4.0],"hour":10.0,"note":"Wiese vor dem Birkenwald: Buschmantel am Waldrand (D-G8)"},
+    {"name":"hangfuss","pos":[-1436.0,6.3,-1500.0],"look":[180.0,0.0],"hour":10.0,"note":"Geroell am Fuss eines steilen Hangs (D-G8)"},
     {"name":"wildwechsel","pos":[95.5,15.2,576.3],"look":[38.0,-12.0],"hour":10.0,"note":"Zwei Wildwechsel laufen zusammen bergab zum Wasser (D-G7)"},
     {"name":"moosbuchen","pos":[-432.0,10.4,-1706.0],"look":[180.0,-6.0],"hour":10.0,"note":"Feuchter Wald, Blick auf Nordseiten: Moos am Stammfuss (D-G6)"},
     {"name":"erlenbach","pos":[228.0,1.0,1380.0],"look":[0.0,-6.0],"hour":10.0,"note":"Bach in der Taiga: Erlen, Farne, Moos (D-G5)"},

@@ -22,10 +22,14 @@ struct SiteInfo {
     float waterDist = 1e9f; // m to the nearest stream, river or lake (1e9 beyond ~100 m)
     float aboveWater = 1e9f; // m above the nearest water surface (river/lake/sea level)
     Soil soil = Soil::Loam;  // dominant soil
+    float scree = 0.0f;      // 0..1 foot of a steep slope (D-G8)
+    float edge = 0.0f;       // 0..1 closeness to a border between forest and open land (D-G8); only computed where a
+                             // rule asks for it (WorldGenerator::edgeAt), else 0
 };
 
 // Preference of a structure (or a ground patch) for a site: soft windows on site values. JSON:
-//   "site": { "moisture": [0.6, 1.0], "sand": [0.5, 1], "north": [-1, -0.2], "waterDist": [0, 25],
+//   "site": { "moisture": [0.6, 1.0], "sand": [0.5, 1], "north": [-1, -0.2], "waterDist": [0, 25], "scree": [0.4, 1],
+//             "edge": [0.3, 1],
 //             "inside": 2.0, "outside": 0.1 }
 // Each window is [lo, hi] or [lo, hi, soft] (soft edge width; default 0.12, waterDist 8 m). The density factor is
 // mix(outside, inside, w) with w the smallest window membership. Missing keys don't restrict.
@@ -33,6 +37,8 @@ struct SiteRule {
     bool active = false;
     vec3 moisture{-1, 2, 0.12f}, sand{-1, 2, 0.12f}, rock{-1, 2, 0.12f}, peat{-1, 2, 0.12f}, north{-2, 2, 0.12f};
     vec3 waterDist{-1, 1e12f, 8.0f};
+    vec3 scree{-1, 2, 0.12f}, edge{-1, 2, 0.12f};
+    bool usesEdge = false; // the edge value is costly: only computed for rules that have an "edge" window
     float inside = 1.0f, outside = 0.15f;
 
     void parse(const nlohmann::json& j); // the "site" object
