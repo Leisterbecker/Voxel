@@ -77,6 +77,7 @@ int runAudioTest(const LaunchOptions& options) {
     weather.snap(hour);
     const float fogBase = 0.0f; // sea level; the game uses the valley floor around the camera
     WeatherEnvironment weatherEnv(weather, hour, fogBase, voxelSize);
+    weatherEnv.setWindField(&sky.wind());
     audio.setEnvironmentProvider(&weatherEnv);
 
     PlayerSystem players(PlayerSettings::fromJson(settings.at("player")), voxelSize);

@@ -779,6 +779,13 @@ bool generate(const std::string& name, u32 sampleRate, std::vector<float>& out) 
     else if (name == "shore_surf") b = shore(rng, true);
     else if (name.starts_with("thunder_near")) b = thunder(rng, true);
     else if (name.starts_with("thunder_far")) b = thunder(rng, false);
+    else if (name.starts_with("wet_step")) { // foot on wet ground: a short splat and a little suction
+        b.assign(samplesFor(0.35f), 0.0f);
+        noiseBurst(b, rng, 0.0f, 0.002f, 0.025f, 0.8f, Biquad::bandpass(rng.range(1100.0f, 1800.0f), 0.9f));
+        noiseBurst(b, rng, 0.004f, 0.004f, 0.04f, 0.35f, Biquad::bandpass(rng.range(2800.0f, 4500.0f), 0.8f));
+        for (int k = 0; k < 3; ++k) tone(b, rng.range(0.01f, 0.08f), rng.range(700.0f, 1600.0f), rng.range(0.003f, 0.007f), 0.08f, 0.1f);
+        noiseBurst(b, rng, rng.range(0.09f, 0.14f), 0.005f, 0.02f, 0.2f, Biquad::bandpass(rng.range(500.0f, 900.0f), 3.0f));
+    }
     else if (name.starts_with("deer_bark")) b = deerBark(rng);
     else if (name.starts_with("hoof_step")) b = hoofStep(rng);
     else if (name.starts_with("robin_song")) b = robinSong(rng);

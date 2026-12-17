@@ -645,3 +645,11 @@ Gefahr = Abstand zum Spieler gegen Warn- und Fluchtdistanz der Art, skaliert mit
 (`nightVision`) und Deckung (Sichtstrahl; verdeckt nur gehört). Alarm ist eine abklingende Erinnerung und steckt die
 Gruppe an; fliehende Tiere ziehen ihre Gruppe mit (`groupAlarm`). Wahrnehmung 5 Hz, Entscheidungen 3 Hz, beide je Tier
 zeitlich gestreut; Kosten mit ~40 Tieren im Wald ≈ 0,2 ms je Frame (Headless-Test).
+
+## D-S6 – Ton folgt dem Windfeld, nassem Boden und dem Blitzort
+Statt eigener Böen nutzt der Ton das Windfeld der Wetter-Sitzung (D-W7): `game/WeatherEnvironment` meldet den Wind am
+abgefragten Ort (`localWind`), `CauseContext::environmentAt` erlaubt Abfragen an anderen Orten. So hört man eine Bö
+im Takt des sichtbaren Grases und läuft sie durch den Wald (jede Laubquelle fragt den Wind an ihrem Ort ab). Nässe und
+Schneedecke (D-W5) gelten für Schritte nur, wo der Boden frei unter dem Himmel liegt: ein Strahl nach oben je Frame
+beim Gehen, dieselbe Regel wie die Niederschlagskarte des Bildes (Laub und Dächer schützen). Der Donner kommt aus der
+Richtung des Einschlags (D-W6) und wird vom Gelände dazwischen verdeckt.

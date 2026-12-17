@@ -35,6 +35,9 @@ private:
     const char* gaitNames_[GAIT_COUNT] = {"Schleichen", "Gehen", "Rennen"};
     float rustleGain_ = 0.7f, landMin_ = 3.0f, landHeavy_ = 9.0f, swimPeriod_ = 0.9f, splashMin_ = 1.5f;
     audio::EventId jump_, landBody_, splash_, swim_;
+    audio::EventId wetStep_ = audio::NO_EVENT; // extra layer on wet ground
+    int snowCat_ = -1;                         // acoustic category used on snow cover
+    float snowMin_ = 0.35f, wetMin_ = 0.15f;
     int gait_ = WALK;
     std::string surface_;
 
