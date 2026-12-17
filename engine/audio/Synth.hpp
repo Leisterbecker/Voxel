@@ -19,6 +19,10 @@ struct ClipSpec {
 
 // Every placeholder clip the game uses.
 std::vector<ClipSpec> generateAll();
+// Clips generated at load time instead of stored as files (weather loops, thunder): sounds.json refers to them as
+// "synth:<name>". Generated directly at `sampleRate`. Returns false for unknown names. Thread-safe (clips can be
+// generated in parallel).
+bool generate(const std::string& name, u32 sampleRate, std::vector<float>& out);
 // Writes a mono 16-bit WAV.
 void writeWav(const std::filesystem::path& file, const std::vector<float>& samples, u32 sampleRate);
 // Generates all clips into `dir` (creates it). Returns the number of files.

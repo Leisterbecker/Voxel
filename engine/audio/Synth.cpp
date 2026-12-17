@@ -14,7 +14,8 @@ namespace vox::audio::synth {
 namespace {
 
 constexpr float PI = 3.14159265f;
-constexpr float SR = static_cast<float>(SAMPLE_RATE);
+// Sample rate of the clip being generated (WAV export: SAMPLE_RATE; runtime clips: the engine rate).
+thread_local float SR = static_cast<float>(SAMPLE_RATE);
 
 using Buffer = std::vector<float>;
 
@@ -369,9 +370,172 @@ Buffer riverLoop(Rng& rng) {
     });
 }
 
+
+// ---------------------------------------------------------------------------------------------------------------
+// Weather loops (generated at load time at the engine rate, see generate()).
+// ---------------------------------------------------------------------------------------------------------------
+
+// Smooth value noise in [-1, 1] over time (cells of `period` seconds), deterministic per seed.
+float valueNoise(float t, float period, u64 seed) {
+    const float x = t / period;
+    const i64 i = static_cast<i64>(std::floor(x));
+    const float f = x - static_cast<float>(i), u = f * f * (3 - 2 * f);
+    const float a = hashToFloat(hash2(i, 0, seed)) * 2 - 1, b = hashToFloat(hash2(i + 1, 0, seed)) * 2 - 1;
+    return a + (b - a) * u;
+}
+
+// Wind in the open: low broadband roar with slow swells (gusts are added at runtime).
+Buffer windBed(Rng& rng) {
+    return makeLoop(10.0f, 1.0f, [&](Buffer& b) {
+        Biquad lp = Biquad::lowpass(500.0f), lp2 = Biquad::lowpass(1800.0f), hp = Biquad::highpass(40.0f);
+        float brown = 0.0f;
+        for (size_t i = 0; i < b.size(); ++i) {
+            const float t = static_cast<float>(i) / SR, w = rng.uniform() * 2 - 1;
+            brown = brown * 0.997f + w * 0.03f;
+            const float swell = 0.75f + 0.25f * valueNoise(t, 1.7f, 11);
+            b[i] = hp(lp(w) * 0.6f + brown * 1.5f + lp2(w) * 0.08f * (0.5f + 0.5f * valueNoise(t, 0.6f, 12))) * swell;
+        }
+    });
+}
+
+// Strong wind: howling resonances sweeping with the gusts, whistling at edges.
+Buffer windStrong(Rng& rng) {
+    return makeLoop(10.0f, 1.0f, [&](Buffer& b) {
+        Biquad lp = Biquad::lowpass(900.0f);
+        for (size_t i = 0; i < b.size(); ++i) b[i] = lp(rng.uniform() * 2 - 1) * 0.5f;
+        // Two moving band-pass "howls": filter the noise again with slowly changing centers.
+        for (int k = 0; k < 2; ++k) {
+            const u64 seed = 21 + k;
+            const int block = samplesFor(0.01f);
+            Biquad bp;
+            for (size_t i = 0; i < b.size(); ++i) {
+                const float t = static_cast<float>(i) / SR;
+                if (i % static_cast<size_t>(block) == 0) {
+                    const float f = 450.0f + 350.0f * k + 250.0f * valueNoise(t, 2.3f + k, seed);
+                    const Biquad n = Biquad::bandpass(f, 9.0f);
+                    bp.b0 = n.b0, bp.b1 = n.b1, bp.b2 = n.b2, bp.a1 = n.a1, bp.a2 = n.a2;
+                }
+                b[i] += bp(rng.uniform() * 2 - 1) * 0.35f * (0.6f + 0.4f * valueNoise(t, 1.1f, seed + 7));
+            }
+        }
+    });
+}
+
+// Leaves in the wind: dense flutter of tiny rustles, swelling with gusts.
+Buffer windLeaves(Rng& rng, bool needles) {
+    return makeLoop(8.0f, 0.8f, [&](Buffer& b) {
+        Biquad hp = Biquad::highpass(needles ? 2500.0f : 1200.0f), lp = Biquad::lowpass(needles ? 9000.0f : 7000.0f);
+        for (size_t i = 0; i < b.size(); ++i) {
+            const float t = static_cast<float>(i) / SR;
+            const float env = 0.55f + 0.45f * valueNoise(t, needles ? 1.4f : 0.9f, needles ? 31 : 32);
+            b[i] = lp(hp(rng.uniform() * 2 - 1)) * env * (needles ? 0.5f : 0.35f);
+        }
+        if (!needles) {
+            const float dur = static_cast<float>(b.size()) / SR;
+            for (float t = 0.0f; t < dur;) {
+                t += -std::log(std::max(rng.uniform(), 1e-4f)) / 180.0f;
+                noiseBurst(b, rng, t, 0.001f, rng.range(0.003f, 0.012f), rng.range(0.1f, 0.4f) * (0.6f + 0.4f * valueNoise(t, 0.9f, 32)),
+                           Biquad::bandpass(rng.range(2000.0f, 6000.0f), 1.5f));
+            }
+        }
+    });
+}
+
+// Grass in the wind: soft swishing waves rolling over the meadow.
+Buffer windGrass(Rng& rng) {
+    return makeLoop(8.0f, 0.8f, [&](Buffer& b) {
+        Biquad bp = Biquad::bandpass(3000.0f, 0.5f);
+        for (size_t i = 0; i < b.size(); ++i) {
+            const float t = static_cast<float>(i) / SR;
+            const float wave = std::max(0.0f, valueNoise(t, 1.3f, 41)) * 0.8f + 0.2f;
+            b[i] = bp(rng.uniform() * 2 - 1) * wave * 0.5f;
+        }
+    });
+}
+
+// Rain hitting a surface: many drops (grains) of the surface's character over a soft hiss.
+Buffer rainOn(const std::string& kind, Rng& rng) {
+    return makeLoop(6.0f, 0.5f, [&](Buffer& b) {
+        Biquad hiss = kind == "distant" ? Biquad::lowpass(4000.0f) : Biquad::bandpass(5000.0f, 0.5f);
+        const float hissAmp = kind == "distant" ? 0.6f : 0.12f;
+        for (size_t i = 0; i < b.size(); ++i) b[i] = hiss(rng.uniform() * 2 - 1) * hissAmp;
+        if (kind == "distant") return;
+        const float dur = static_cast<float>(b.size()) / SR;
+        const float rate = kind == "wood" ? 160.0f : (kind == "water" ? 350.0f : 600.0f);
+        for (float t = 0.0f; t < dur;) {
+            t += -std::log(std::max(rng.uniform(), 1e-4f)) / rate;
+            const float a = rng.range(0.1f, 1.0f);
+            if (kind == "soft") {
+                noiseBurst(b, rng, t, 0.0005f, 0.004f, a * 0.5f, Biquad::bandpass(rng.range(800.0f, 2500.0f), 1.2f));
+            } else if (kind == "leaves") {
+                noiseBurst(b, rng, t, 0.0003f, 0.003f, a * 0.6f, Biquad::bandpass(rng.range(2500.0f, 7000.0f), 2.0f));
+                if (rng.chance(0.1f)) tone(b, t, rng.range(900.0f, 1600.0f), 0.01f, a * 0.15f); // leaf flick
+            } else if (kind == "hard") {
+                noiseBurst(b, rng, t, 0.0002f, 0.0015f, a * 0.7f, Biquad::bandpass(rng.range(3500.0f, 8000.0f), 1.5f));
+            } else if (kind == "wood") {
+                tone(b, t, rng.range(250.0f, 600.0f), rng.range(0.01f, 0.025f), a * 0.5f);
+                noiseBurst(b, rng, t, 0.0003f, 0.002f, a * 0.3f, Biquad::bandpass(2000.0f, 1.0f));
+            } else if (kind == "water") {
+                noiseBurst(b, rng, t, 0.0002f, 0.002f, a * 0.3f, Biquad::highpass(4000.0f));
+                if (rng.chance(0.3f)) bubble(b, t, rng.range(1500.0f, 4000.0f), rng.range(0.004f, 0.012f), a * 0.4f);
+            } else {
+                throw std::runtime_error("No rain synthesis for " + kind);
+            }
+        }
+    });
+}
+
+// Small waves lapping at a shore: irregular swells with gurgles; big surf: slow rolling waves with foam.
+Buffer shore(Rng& rng, bool surf) {
+    const float len = surf ? 14.0f : 8.0f;
+    return makeLoop(len, 1.0f, [&](Buffer& b) {
+        Biquad lp = Biquad::lowpass(surf ? 900.0f : 1500.0f), foam = Biquad::bandpass(3500.0f, 0.6f);
+        // Wave times: roughly periodic with jitter.
+        std::vector<float> waves;
+        const float dur = static_cast<float>(b.size()) / SR, period = surf ? 6.5f : 2.2f;
+        for (float t = rng.range(0.0f, period); t < dur; t += period * rng.range(0.7f, 1.3f)) waves.push_back(t);
+        for (size_t i = 0; i < b.size(); ++i) {
+            const float t = static_cast<float>(i) / SR;
+            float env = 0.12f;
+            for (float w : waves) {
+                const float d = t - w;
+                if (d > -1.0f && d < 4.0f)
+                    env += d < 0 ? (surf ? 0.4f : 0.2f) * (1 + d) : std::exp(-d / (surf ? 1.4f : 0.45f)) * (surf ? 1.0f : 0.6f);
+            }
+            const float w = rng.uniform() * 2 - 1;
+            b[i] = lp(w) * env * 0.5f + foam(w) * env * env * (surf ? 0.35f : 0.12f);
+        }
+        for (float w : waves)
+            for (int k = 0; k < (surf ? 30 : 10); ++k)
+                bubble(b, w + rng.range(0.0f, surf ? 2.5f : 0.8f), rng.range(300.0f, 1500.0f), rng.range(0.01f, 0.04f),
+                       rng.range(0.03f, 0.12f));
+    });
+}
+
+// Thunder: a sharp crack (near strikes only) and a long rumble whose high end is gone with distance.
+Buffer thunder(Rng& rng, bool near) {
+    Buffer b(samplesFor(near ? 7.0f : 9.0f), 0.0f);
+    Biquad lp = Biquad::lowpass(near ? 400.0f : 180.0f), lp2 = Biquad::lowpass(60.0f);
+    const float onset = near ? 0.0f : 0.8f;
+    for (size_t i = 0; i < b.size(); ++i) {
+        const float t = static_cast<float>(i) / SR;
+        const float rise = std::clamp((t - onset * 0.3f) / (near ? 0.05f : 1.2f), 0.0f, 1.0f);
+        const float env = rise * std::exp(-std::max(0.0f, t - onset) / (near ? 2.2f : 3.0f)) *
+                          (0.6f + 0.4f * std::abs(valueNoise(t, 0.35f, near ? 51 : 52)));
+        const float w = rng.uniform() * 2 - 1;
+        b[i] = (lp(w) + lp2(w) * 2.0f) * env;
+    }
+    if (near) {
+        noiseBurst(b, rng, 0.0f, 0.002f, 0.08f, 2.5f, Biquad::highpass(1500.0f));
+        noiseBurst(b, rng, 0.03f, 0.005f, 0.2f, 1.5f, Biquad::bandpass(800.0f, 0.5f));
+    }
+    return b;
+}
+
 } // namespace
 
 std::vector<ClipSpec> generateAll() {
+    SR = static_cast<float>(SAMPLE_RATE);
     std::vector<ClipSpec> clips;
     auto add = [&](const std::string& name, Buffer b, float peak) {
         trim(b);
@@ -457,6 +621,34 @@ void writeWav(const std::filesystem::path& file, const std::vector<float>& sampl
         pcm[i] = static_cast<i16>(std::lround(std::clamp(samples[i], -1.0f, 1.0f) * 32767.0f));
     std::fwrite(pcm.data(), 2, pcm.size(), f);
     std::fclose(f);
+}
+
+bool generate(const std::string& name, u32 sampleRate, std::vector<float>& out) {
+    const float savedRate = SR;
+    SR = static_cast<float>(sampleRate);
+    u64 h = 0x5EA7;
+    for (char c : name) h = hashCombine(h, static_cast<u64>(c));
+    Rng rng(h);
+    Buffer b;
+    if (name == "wind_bed") b = windBed(rng);
+    else if (name == "wind_strong") b = windStrong(rng);
+    else if (name == "wind_leaves") b = windLeaves(rng, false);
+    else if (name == "wind_needles") b = windLeaves(rng, true);
+    else if (name == "wind_grass") b = windGrass(rng);
+    else if (name.starts_with("rain_")) b = rainOn(name.substr(5), rng);
+    else if (name == "shore_lap") b = shore(rng, false);
+    else if (name == "shore_surf") b = shore(rng, true);
+    else if (name.starts_with("thunder_near")) b = thunder(rng, true);
+    else if (name.starts_with("thunder_far")) b = thunder(rng, false);
+    SR = savedRate;
+    if (b.empty()) return false;
+    if (name.starts_with("thunder")) {
+        trim(b);
+        fadeEdges(b, 0.001f, 0.3f);
+    }
+    normalize(b, 0.6f);
+    out = std::move(b);
+    return true;
 }
 
 int writeAll(const std::filesystem::path& dir) {

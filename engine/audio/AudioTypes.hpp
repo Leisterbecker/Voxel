@@ -29,6 +29,11 @@ struct EnvironmentState {
     float thunder = 0.0f;        // 0..1 storm activity
     float fog = 0.0f;            // 0..1, adds air absorption
     float temperature = 15.0f;   // °C, local (affects e.g. insects)
+    float wetness = 0.0f;        // 0..1 wet ground (not used yet: footsteps once wet surfaces are rendered)
+    float snowCover = 0.0f;      // 0..1 snow on the ground (not used yet, same reason)
+    // Lightning strikes so far (a counter: thunder follows each new strike) and the latest strike's place.
+    u32 lightningCount = 0;
+    float lightningDistance = 3000.0f; // meters from the listener
 };
 
 // Anything that knows the weather implements this; until then a neutral default is used.
