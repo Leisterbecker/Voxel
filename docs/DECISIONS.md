@@ -516,9 +516,9 @@ Tiere und Figuren bewegen sich frei und drehen sich beliebig; sie in die Chunk-D
 Chunks neu zu bauen und hochzuladen. Stattdessen zeichnet der Renderer kleine, beim Start gebackene Voxelmodelle als
 Instanzen über der Welt:
 * **Schnittstelle** (`engine/render/VoxelInstances.hpp`): `Renderer::registerVoxelModel(VoxelModel)` → Modell-ID
-  (bis 256 Modelle, je Achse ≤ 64 Voxel, Drehpunkt = `anchor()`), je Bild `setInstances({model, pos, rot, scale,
+  (bis 1024 Modelle, je Achse ≤ 64 Voxel, Drehpunkt = `anchor()`), je Bild `setInstances({model, pos, rot, scale,
   id})` oder ein `instanceProvider`. Jedes starre Teil (Rumpf, Kopf, Bein) ist ein eigenes Modell; die Hierarchie
-  rechnet der Aufrufer. `id` ist über Bilder stabil. Höchstens 256 Teile je Bild (die nächsten).
+  rechnet der Aufrufer. `id` ist über Bilder stabil. Höchstens 1024 Teile je Bild (die nächsten); Prüfung in drei Stufen (Übergruppen zu 64, Gruppen zu 8, Teile).
 * **GPU**: Modellpuffer (Binding 23: Kopfdaten + u16-Voxel, 2 je Wort), Instanzpuffer je Bild (Binding 24: affine
   Abbildungen Welt↔Modell relativ zum Render-Origin, Vorbild-Abbildung derselben `id`, Hüllquader). Die CPU sortiert
   die Instanzen räumlich (Morton-Code, 2-m-Zellen) und fasst je 8 zu einer Gruppe mit gemeinsamem Hüllquader zusammen;

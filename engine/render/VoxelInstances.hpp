@@ -32,7 +32,8 @@ struct VoxelInstanceGpu {
 };
 
 // Instances are written in spatial order; every INSTANCE_GROUP consecutive ones share a bounding box (2 vec4 after
-// the MAX_INSTANCES instance records), so rays skip most instances with one test per group.
+// the MAX_INSTANCES instance records), and every INSTANCE_GROUP consecutive groups a super group box (after the
+// MAX_INSTANCES / INSTANCE_GROUP group boxes): rays skip most instances with a few box tests.
 constexpr int INSTANCE_GROUP = 8; // must match shaders/instances.glsl
 
 struct VoxelModelInfoGpu {
