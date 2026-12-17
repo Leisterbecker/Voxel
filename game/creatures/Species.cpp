@@ -170,6 +170,14 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.youngFollowsMother = y.value("followsMother", false);
         }
         s.variants = std::max(1, js.value("variants", s.variants));
+        if (js.contains("steps")) {
+            const auto& st = js.at("steps");
+            s.stepsPerCycle = st.value("perCycle", 4);
+            s.stepGain = st.value("gain", s.stepGain);
+            s.stepPitch = st.value("pitch", s.stepPitch);
+            s.stepMinSpeed = st.value("minSpeed", s.stepMinSpeed);
+            s.stepRustle = st.value("rustle", s.stepRustle);
+        }
         s.appearance = js.value("appearance", nlohmann::json::object());
         if (js.contains("sounds"))
             for (const auto& [k, v] : js.at("sounds").items()) s.sounds[k] = v.get<std::string>();

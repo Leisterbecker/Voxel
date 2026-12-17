@@ -90,6 +90,9 @@ struct SpeciesDef {
     float youngShare = 0.0f, youngScale = 0.6f;
     bool youngFollowsMother = false;
     int variants = 6; // baked model variants per sex/age
+    // Footsteps (walkers): footfalls per gait cycle, loudness and pitch (young: higher, quieter), from which speed.
+    int stepsPerCycle = 0; // 0 = silent feet
+    float stepGain = 0.5f, stepPitch = 1.0f, stepMinSpeed = 0.25f, stepRustle = 0.6f;
     nlohmann::json appearance;
     std::unordered_map<std::string, std::string> sounds; // key -> sound event name
     std::vector<ActionDef> actions;

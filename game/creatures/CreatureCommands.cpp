@@ -15,6 +15,16 @@ void Game::initCreatures() {
         const auto j = nlohmann::json::parse(paths::readText(paths::asset("creatures.json")), nullptr, true, true);
         creatures_ = std::make_unique<creatures::CreatureSystem>(j, *materials_, static_cast<u64>(generator_->seed()), voxelSize_);
         if (audio_) creatures_->setSoundLookup([this](const std::string& n) { return audio_ ? audio_->bank().find(n) : audio::NO_EVENT; });
+        // Footsteps through the acoustic category of the ground, like the player's (PlayerAudio).
+        creatures_->footstep = [this](MaterialId ground, MaterialId plant, dvec3 pos, float gain, float pitch) {
+            if (!audio_) return;
+            const auto& g = audio_->bank().categoryOf(ground);
+            if (g.step != audio::NO_EVENT) audio_->playOneShot(g.step, pos, gain, pitch);
+            if (plant != AIR) {
+                const auto& p = audio_->bank().categoryOf(plant);
+                if (p.rustle != audio::NO_EVENT) audio_->playOneShot(p.rustle, pos + dvec3(0, 0.3 / voxelSize_, 0), gain * 0.6f, pitch);
+            }
+        };
         // Draw the creatures as voxel instances of the ray marcher (D-R3).
         creatures_->bindRenderer(*materials_, [this](const VoxelModel& m) {
             if (renderer_.voxelModelCount() >= Renderer::MAX_INSTANCE_MODELS) return -1;

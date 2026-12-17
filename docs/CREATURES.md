@@ -11,6 +11,8 @@ Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen:
 | Reh | Läufer (Physik) | Wald, Birkenwald, Wiese, Taiga | Bock (Spießer, Gabler, Sechser), Ricke, Kitz mit Flecken; Größe, Statur, Fellfarbe rot- bis graubraun | äsen, umherziehen, sichern (mit Hufstampfen), fliehen (Galopp), sich niederlegen, der Ricke folgen (Kitz) | `alarm` (Schrecken), `step` |
 | Rotkehlchen | Vogel (kinematisch) | Wald, Birkenwald, Dorfgärten, braucht Bäume | Männchen, Weibchen (Brust etwas blasser), Jungvogel (braun, gefleckt); Größe, Brust- und Rückenfarbe | am Boden hüpfen und picken, auf einen Ast fliegen, singen von der Warte (Morgen- und Abendgesang, bei Regen still), warnen (Schwanzzucken), wegfliegen, schlafen im Laub | `song`, `alarm`, `flap` |
 | Teichfrosch | Hüpfer (kinematisch) | Ufer von Teichen und Seen | Männchen (mit Schallblasen), Weibchen; Grün bis olivbraun, Rückenstreifen, Flecken, Größe | sitzen, Insekten schnappen, quaken (nachts und abends, warm), schwimmen, ins Wasser springen und abtauchen | `croak`, `splash` |
+| Wildschwein | Läufer (Physik) | Wald, Feuchtgebiet, Birkenwald, Taiga | Keiler (Hauer), Bache, gestreifte Frischlinge; Größe, Statur, Fell schwarzgrau bis braun | wühlen (grunzen), umherziehen, sichern, quiekend fliehen, tagsüber ruhen, Frischlinge folgen der Bache (Rotte) | `grunt`, `squeal` |
+| Rotfuchs | Läufer (Physik) | Wiese, Waldrand, Wald, Dorf | Rüde, Fähe, graubraune Welpen; Fell gelblich bis ziegelrot, weiße Brust und Schwanzspitze, schwarze „Strümpfe“ | jagen (Mäuse), umherstreifen, nachts bellen, sichern, fliehen, eingerollt ruhen, Welpen folgen | `bark`, `scream` |
 | Waldkauz | Vogel (kinematisch, Sitzplätze 4–9 m hoch) | Wald, Birkenwald, Taiga, braucht Bäume | Männchen, Weibchen, Ästling (flaumig); rotbraune und graue Farbform, Größe | tagsüber in der Krone ruhen, nachts rufen (Männchen „huu-hu-huhuhu“ `hoot`, Weibchen „kuwitt“ `kewick`), Ansitz, kurz auf den Boden stoßen (jagen), lautlos wegfliegen | `hoot`, `kewick` |
 | Feldgrille | Hüpfer (kinematisch), nur bis 22 m um den Spieler (`spawnRadius`) | Wiese, Ufer, Dorfgärten | Männchen, Weibchen (Legebohrer); Größe | Männchen zirpen abends und nachts bei Wärme, nicht bei Regen; bei Annäherung verstummen (Alarm), wegspringen | `chirp` |
 | Eichhörnchen | Kletterer (Physik + Stamm) | Wald, Taiga, Birkenwald, braucht Bäume | Männchen, Weibchen; Fell fuchsrot bis fast schwarz, Ohrpinsel von keinen bis lang, Größe | am Boden suchen und sitzend fressen, umherspringen, Stamm hinauf und hinab (kopfüber), schimpfen mit Schwanzzucken, in den Baum flüchten, im Kobel schlafen | `scold`, `scratch` |
@@ -83,8 +85,14 @@ Stamm, im Flug und abgetaucht still). Ereignisnamen stehen in `creatures.json` �
 `assets/sounds.json`, loggt das Spiel das einmal und das Tier bleibt stumm. Bisher genutzt:
 `creature.deer.bark`, `creature.deer.step`, `creature.robin.song`, `creature.robin.alarm`, `creature.robin.flap`,
 `creature.frog.croak`, `creature.frog.splash`, `creature.squirrel.scold`, `creature.squirrel.scratch`,
-`creature.owl.hoot`, `creature.owl.kewick`, `creature.cricket.chirp` (Grillen rufen alle 0,35–0,8 s je Männchen; der
+`creature.owl.hoot`, `creature.owl.kewick`, `creature.cricket.chirp`, `creature.boar.grunt`, `creature.boar.squeal`,
+`creature.fox.bark`, `creature.fox.scream` (Grillen rufen alle 0,35–0,8 s je Männchen; der
 Sound-Bereich kann daraus auch einen Chor-Loop machen).
+
+**Schritte** (D-C7): Läufer mit `steps` in `creatures.json` (Reh, Wildschwein, Fuchs, Eichhörnchen) lösen je
+Fußaufsatz im Gangzyklus (`perCycle`, Vierbeiner 4) den Schrittklang der Akustik-Kategorie des Bodens aus, wie beim
+Spieler (`PlayerAudio`), dazu das Rascheln von Pflanzen an den Beinen. Lautstärke steigt mit der Gangart
+(Galopp lauter), Jungtiere leiser und höher. `--creature-test` zählt sie als `<art>.step`.
 
 **Rendering** (D-C2, D-R3): Die Tiere sind Voxel-Instanzen des Raymarchers. Beim Laden der Assets fügt
 `CreatureSystem::addMaterials` jede Palettenfarbe aller gebackenen Modelle als Material hinzu (`vox_default` +

@@ -83,6 +83,7 @@ struct Motion {
 struct CreatureAnim {
     AnimState state;
     PoseKind last = PoseKind::Stand;
+    int footfall = 0; // last footfall index of the gait cycle (footsteps)
 };
 
 } // namespace game::creatures

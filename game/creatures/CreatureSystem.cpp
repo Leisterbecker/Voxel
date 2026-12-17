@@ -639,7 +639,30 @@ void CreatureSystem::animate(entt::registry& reg, const CreatureContext& ctx, en
     else if (pose == PoseKind::Swim) an.phase += dt * 2 * PI * 1.6f;
     else if (pose == PoseKind::Climb) an.phase += dt * 2 * PI * 4.0f;
     else an.phase += dt * 2 * PI * m.speed / (h * (1.3f + 2.0f * an.gaitAmount));
-    an.phase = std::fmod(an.phase, 2 * PI * 64);
+    // Footsteps: one per footfall of the gait cycle while walking on the ground.
+    if (sp.stepsPerCycle > 0 && pose == PoseKind::Move && m.mode == Motion::Mode::Ground && m.speed > sp.stepMinSpeed) {
+        const int fall = static_cast<int>(std::floor(an.phase / (2 * PI) * sp.stepsPerCycle));
+        auto& ca = reg.get<CreatureAnim>(e);
+        if (fall != ca.footfall) {
+            ca.footfall = fall;
+            const float gain = sp.stepGain * (c.young ? 0.5f : 1.0f) * (0.6f + 0.8f * an.gaitAmount);
+            const float pitch = sp.stepPitch * (c.young ? 1.25f : 1.0f) * (0.95f + 0.1f * hashToFloat(hashCombine(c.seed, static_cast<u64>(fall))));
+            MaterialId ground = AIR, plant = AIR;
+            if (ctx.world) {
+                ground = ctx.world->voxel(floorToVoxel(tr.position - dvec3(0, 0.5, 0)));
+                const MaterialId legs = ctx.world->voxel(floorToVoxel(tr.position + dvec3(0, 0.2 / voxelSize_, 0)));
+                if (ctx.materials && ctx.materials->isPlant(legs)) plant = legs;
+            }
+            auto sc = std::find_if(soundCounts_.begin(), soundCounts_.end(), [&](const SoundCount& x) { return x.species == sp.id && x.sound == "step"; });
+            if (sc == soundCounts_.end()) sc = soundCounts_.insert(soundCounts_.end(), SoundCount{sp.id, "step", 0});
+            ++sc->count;
+            if (footstep && ground != AIR) footstep(ground, plant != AIR && sp.stepRustle > 0 ? plant : AIR, tr.position, gain, pitch);
+        }
+    }
+    if (an.phase > 2 * PI * 64) {
+        an.phase -= 2 * PI * 64;
+        reg.get<CreatureAnim>(e).footfall = static_cast<int>(std::floor(an.phase / (2 * PI) * std::max(1, sp.stepsPerCycle)));
+    }
     // Look at the threat (head yaw in the creature's frame; positive turns left).
     if (per.threat > 0.0f || per.alarm > 0.2f) {
         const dvec3 d = per.threatPos - tr.position;
