@@ -766,6 +766,17 @@ int Game::run() {
         weather_.update(dt, hour_);
         // Lightning strikes around the player (D-W6), the bolt's foot on the valley floor.
         sky_.setObserver(registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_), fogBase_);
+        {
+            // Bodies on the ground push plants aside (D-W8): player and animals.
+            std::vector<PlantPusher> pushers;
+            const double vs = voxelSize_;
+            for (auto [entity, body] : registry_.view<CharacterBody>().each()) {
+                if (!body.onGround) continue;
+                pushers.push_back({body.position * vs, static_cast<float>(body.halfWidth * vs * 1.2),
+                                   vec2(static_cast<float>(body.velocity.x * vs), static_cast<float>(body.velocity.z * vs))});
+            }
+            sky_.setPushers(pushers);
+        }
         sky_.update(dt, weather_.state());
         if (const auto changed = watcher_->poll(); !changed.empty() && autoReload_) {
             std::string list;

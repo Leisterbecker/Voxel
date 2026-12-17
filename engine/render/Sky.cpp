@@ -61,6 +61,16 @@ void Sky::load(const nlohmann::json& j) {
     airglow_ = readVec3(j, "airglow", airglow_);
     poleElevation_ = glm::radians(j.value("starPoleElevationDeg", glm::degrees(poleElevation_)));
     if (j.contains("wind")) wind_.load(j.at("wind"));
+    if (j.contains("interaction")) {
+        const auto& i = j.at("interaction");
+        InteractionSettings& s = interaction_;
+        s.texel = std::max(i.value("texel", s.texel), 0.05f);
+        s.push = i.value("push", s.push);
+        s.lean = i.value("lean", s.lean);
+        s.recover = std::max(i.value("recover", s.recover), 0.05f);
+        s.flattenRate = i.value("flattenRate", s.flattenRate);
+        s.flattenRecover = std::max(i.value("flattenRecover", s.flattenRecover), 0.05f);
+    }
     if (j.contains("precipitation")) {
         const auto& p = j.at("precipitation");
         PrecipitationLook& q = precip_;
@@ -137,9 +147,25 @@ void Sky::forceStrike(float distance, float bearingDeg, bool hold) {
     forced_ = {true, hold, std::max(distance, 50.0f), bearingDeg};
 }
 
+void Sky::setPushers(const std::vector<PlantPusher>& pushers) {
+    pushers_ = pushers;
+    if (pushers_.size() > 16) {
+        auto dist = [&](const PlantPusher& p) { return glm::length(dvec2(p.position.x - observer_.x, p.position.z - observer_.z)); };
+        std::partial_sort(pushers_.begin(), pushers_.begin() + 16, pushers_.end(),
+                          [&](const PlantPusher& a, const PlantPusher& b) { return dist(a) < dist(b); });
+        pushers_.resize(16);
+    }
+}
+
 void Sky::update(float dt, const AtmosphereState& w) {
     const vec2 wind = windVector(w);
     wind_.update(dt, w);
+    // Interaction map window (256 texels) around the observer; the shader clears texels that enter it.
+    frameDt_ = std::clamp(dt, 0.0f, 0.25f);
+    interactionValid_ = interactionHasBase_; // the map holds data from the previous frame
+    interactionHasBase_ = true;
+    interactionPrevBase_ = interactionBase_;
+    interactionBase_ = ivec2(glm::floor(dvec2(observer_.x, observer_.z) / static_cast<double>(interaction_.texel))) - 128;
     // Clouds drift with the wind (stronger aloft); the fog noise drifts with the surface wind.
     cloudDrift_ += wind * 3.0f * dt;
     fogDrift_ += wind * dt;
@@ -274,6 +300,18 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.lightning = vec4(rel.x, rel.y, rel.z, flash_);
     a.windMean = wind_.uniformMean();
     a.windGusts = wind_.uniformGusts();
+
+    const InteractionSettings& is = interaction_;
+    a.interaction = vec4(vec2(interactionBase_), is.texel, frameDt_);
+    a.interactionPrev = vec4(vec2(interactionPrevBase_), static_cast<float>(pushers_.size()),
+                             interactionValid_ ? 1.0f : 0.0f);
+    a.interactionLook = vec4(is.push, is.lean, is.recover, is.flattenRecover);
+    a.interactionRate = vec4(is.flattenRate, 0.0f, 0.0f, 0.0f);
+    for (size_t i = 0; i < pushers_.size(); ++i) {
+        const PlantPusher& p = pushers_[i];
+        a.pushers[i] = vec4(static_cast<float>(p.position.x), 0.0f, static_cast<float>(p.position.z), p.radius);
+        a.pusherVel[i] = vec4(p.velocity, 0.0f, 0.0f);
+    }
     const float d = std::max(glm::length(rel), 100.0f);
     a.lightningShape = vec4(std::max(w.cloudBase, ground_ + 200.0f), ground_ - 30.0f,
                             static_cast<float>(strike_.seed % 1000u), std::min(1.2f * (800.0f / d) * (800.0f / d), 2.0f));

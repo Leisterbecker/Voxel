@@ -768,3 +768,19 @@ niedrige Pflanzen biegen sich direkt beim Raymarching, ohne Instanzierung.
 Grenzen: Schatten folgen den Halmen nicht; Halmspitzen, die in einen Brick ohne biegsame Pflanzen gebogen würden
 (Wiesenrand), werden abgeschnitten; Licht-History wird an wandernden Voxeln verworfen (leichtes Rauschen an
 Halmspitzen bei Böen). Sträucher, Laub und Wegdrücken (Interaktionskarte, Wetter) folgen mit Vegetations-Instanzen.
+
+## D-W8 – Interaktionskarte: Körper drücken Pflanzen weg
+Damit Gras und Sträucher beim Durchlaufen ausweichen, führt der Wetterbereich eine kleine Karte um die Kamera
+(`shaders/interaction.comp`, Binding 26, `rgba16f`, 256 × 256 Texel à 0,25 m = 64 m), in Weltkoordinaten verankert und
+toroidal adressiert wie die Niederschlagskarte. Ein Compute-Durchgang je Bild (Zeitslot „sky“) für alle Texel:
+neu ins Fenster gekommene werden gelöscht, alles federt zurück (`recover` 0,8 s, Niedertreten `flattenRecover` 5 s),
+dann ziehen bis zu 16 Körper die Texel in Reichweite (bis 1,6 × Radius) zu „nach außen gedrückt, in Laufrichtung
+geneigt“ (`push`, `lean`) und treten sie nieder (`flattenRate`, beim Durchgehen schneller).
+Inhalt: xy = seitliche Auslenkung der Spitze einer voll hohen Pflanze (m, x/z), z = niedergetreten 0..1.
+Lesen mit `interactionAt(worldM)` (`weather.glsl`, bilinear, außerhalb 0). Rendering addiert xy zur Windbiegung
+(D-R4) und legt Pflanzen nach z flach; die Biegung selbst ist Rendering-Sache.
+Körper: `Game` meldet je Bild alle `CharacterBody` am Boden (Spieler, Tiere) mit 1,2 × halber Breite als Radius
+(`Sky::setPushers`, die 16 nächsten); fliegende Körper drücken nichts. Parameter `assets/atmosphere.json` →
+`interaction`. Prüfen: Debug-Ansicht 8 (grün = weggedrückt, weiß = niedergetreten), `wind` nennt die Zahl der Körper.
+Unterschied zur Schneedecke: Niedertreten verändert keine Voxel; Spuren im Schnee wären ein eigener Schritt.
+

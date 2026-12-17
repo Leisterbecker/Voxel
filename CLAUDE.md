@@ -47,7 +47,7 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  Movement (Physik aller Körper),
                  creatures/ (Tiere: Arten, Modelle, Utility-AI, Fortbewegung, Katalog, Test; docs/CREATURES.md)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
-shaders/         sky_transmittance, sky_view, precip_map, raymarch, indirect, temporal, sun_shadow, volumetric,
+shaders/         sky_transmittance, sky_view, precip_map, interaction, raymarch, indirect, temporal, sun_shadow, volumetric,
                  exposure, composite, taa (.comp) + common.glsl, trace.glsl, atmosphere.glsl, weather.glsl,
                  instances.glsl
 assets/          JSON-Daten (siehe README)
@@ -141,6 +141,8 @@ assets/          JSON-Daten (siehe README)
   `shadeHit`, Donner mit Entfernung/Richtung über `WeatherEnvironment`. Test: `--exec "strike 800 0 hold"`.
 * Wind (D-W7): `WindField::at` (CPU, `engine/world/Wind.*`, über `Sky::wind()`) und `windAt` (weather.glsl) liefern
   dasselbe Windfeld mit ziehenden Böen; Debug-Ansicht 8, Befehl `wind [x z]`, Parameter `atmosphere.json` → `wind`.
+* Interaktion (D-W8): Körper am Boden (`CharacterBody`) drücken Pflanzen weg; Karte `interaction.comp` (Binding 26),
+  Leser `interactionAt(worldM)` → xy Auslenkung (m), z niedergetreten; in Debug-Ansicht 8 grün/weiß.
 
 ### ECS
 

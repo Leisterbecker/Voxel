@@ -9,6 +9,8 @@
 
 #include <nlohmann/json_fwd.hpp>
 
+#include <vector>
+
 namespace vox {
 
 // Must match `Atmosphere` in shaders/atmosphere.glsl (std140).
@@ -52,6 +54,30 @@ struct AtmosphereUniforms {
     // Wind field (D-W7, world/Wind.hpp, `windAt` in weather.glsl).
     vec4 windMean;        // xy: mean wind (m/s, x/z), z: gustiness 0..1, w: gust size (m)
     vec4 windGusts;       // xy: drift of the gust pattern (m), z: gust phase, w: veer (rad)
+    // Interaction map (D-W8, interaction.comp, `interactionAt` in weather.glsl): bodies pushing plants aside.
+    vec4 interaction;     // xy: world cell of the map's min corner, z: texel size (m), w: frame time (s)
+    vec4 interactionPrev; // xy: the same in the previous frame, z: pusher count, w: 1 = previous frame valid
+    vec4 interactionLook; // x: push (m), y: lean per m/s of motion (m·s), z: spring-back time (s), w: flatten recovery (s)
+    vec4 interactionRate; // x: flatten rate (1/s), yzw: unused
+    vec4 pushers[16];     // x, z: feet (world m), y: unused, w: radius (m)
+    vec4 pusherVel[16];   // xy: horizontal velocity (m/s, x/z), zw: unused
+};
+
+// A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
+struct PlantPusher {
+    dvec3 position{0.0}; // feet
+    float radius = 0.3f;
+    vec2 velocity{0.0f}; // m/s, x/z
+};
+
+// Look of the interaction map (assets/atmosphere.json "interaction").
+struct InteractionSettings {
+    float texel = 0.25f;          // m (256 x 256 texels around the camera)
+    float push = 0.3f;            // m, sideways push at the edge of a body
+    float lean = 0.06f;           // m per m/s, plants lean in the direction of motion
+    float recover = 0.8f;         // s, time constant of springing back
+    float flattenRate = 1.5f;     // 1/s while a body stands on the plants
+    float flattenRecover = 5.0f;  // s, trampled plants stand up again
 };
 
 // A lightning strike placed in the world (D-W6). The thunder (audio) and the bolt (shaders) use the same place.
@@ -109,6 +135,10 @@ public:
     float lightning() const { return flash_; }
     const LightningStrike& strike() const { return strike_; }
     const WindField& wind() const { return wind_; }
+    // Bodies on the ground near the observer this frame; the 16 nearest are kept.
+    void setPushers(const std::vector<PlantPusher>& pushers);
+    const InteractionSettings& interaction() const { return interaction_; }
+    size_t pusherCount() const { return pushers_.size(); }
     // A strike at `distance` m in compass direction `bearingDeg` (0 = north/-z, 90 = east/+x) from the observer.
     // `hold` keeps the bolt lit until the next strike (screenshots, tuning). Placed in the next update().
     void forceStrike(float distance, float bearingDeg, bool hold);
@@ -139,6 +169,12 @@ private:
 
     PrecipitationLook precip_;
     WindField wind_;
+    InteractionSettings interaction_;
+    std::vector<PlantPusher> pushers_;
+    ivec2 interactionBase_{0}, interactionPrevBase_{0};
+    bool interactionValid_ = false;   // the map holds data from the previous frame
+    bool interactionHasBase_ = false;
+    float frameDt_ = 0.0f;
     vec3 rainOffset_{0.0f}, snowOffset_{0.0f}; // particle field offsets (cells)
     vec3 rainVelocity_{0.0f, -7.5f, 0.0f};
 
