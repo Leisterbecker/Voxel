@@ -1,0 +1,465 @@
+// Atmosphere: physically based sky (Rayleigh, Mie, ozone; after Hillaire 2020), clouds, sun, moon and stars,
+// and the haze / ground fog of the current weather. All weather values come from the `Atmosphere` block
+// (render/Sky.hpp, filled from the AtmosphereState); nothing here is fixed per time of day.
+//
+// LUTs (recomputed every frame, they are tiny): transmittance to the top of the atmosphere (sky_transmittance.comp)
+// and the sky radiance around the camera (sky_view.comp). Lengths in meters, world altitude 0 = sea level.
+
+layout(std140, set = 0, binding = 15) uniform Atmosphere {
+    vec4 sunDir;          // xyz: towards the sun, w: sun disc angular radius (rad)
+    vec4 sunIlluminance;  // rgb: above the atmosphere, w: sky radiance scale
+    vec4 moonDir;         // xyz, w: illuminated fraction
+    vec4 moonIlluminance; // rgb: full moon, w: disc angular radius (rad)
+    vec4 rayleigh;        // rgb: scattering (1/m), w: scale height
+    vec4 mie;             // x: scattering, y: absorption, z: scale height, w: g
+    vec4 ozone;           // rgb: absorption, w: layer center altitude
+    vec4 planet;          // x: ground radius, y: top radius, z: camera altitude, w: ozone half width
+    vec4 haze;            // x: extinction at sea level (1/m), y: falloff (1/m), z: multiple scattering, w: phase g
+    vec4 hazeTint;        // rgb, w: distance up to which the sky is fogged (m)
+    vec4 fog;             // x: extinction (1/m), y: top altitude (m), z: falloff above (1/m), w: noise
+    vec4 fogTint;         // rgb, w: phase g
+    vec4 clouds;          // x: cover, y: density, z: base altitude (m), w: thickness (m)
+    vec4 cloudType;       // x: cumulus, y: stratus, z: cirrus, w: time (s)
+    vec4 wind;            // xy: cloud drift (m), z: speed (m/s), w: gustiness
+    vec4 weather;         // x: rain, y: snow, z: wetness, w: snow cover
+    vec4 storm;           // x: storm, y: lightning flash, z: star brightness, w: night factor
+    vec4 airglow;         // rgb: night sky radiance
+    vec4 starAxis;        // xyz: celestial pole, w: rotation (rad)
+    vec4 volume;          // x: steps (0 = off), y: range (m), z: unused, w: time (s)
+    vec4 fogBase;         // xy: fog noise drift (m), z: sun shadow map texel size (m)
+} A;
+
+layout(set = 0, binding = 16, rgba16f) uniform image2D transmittanceLut;
+layout(set = 0, binding = 17, rgba16f) uniform image2D skyViewLut;
+// Volumetric light at half resolution (volumetric.comp): rgb in-scattered light, a: transmittance (ping-pong).
+layout(set = 0, binding = 18, rgba16f) uniform image2D volumeLight[2];
+// Ray-traced shadow map of the main light for the volumetric samples (sun_shadow.comp): x: light-space depth of the
+// first occluder (-1e30 none, 1e30 fully shadowed), yz: world cell the texel holds (toroidal addressing).
+layout(set = 0, binding = 19, rgba32f) uniform image2D sunShadowMap;
+const ivec2 SUN_SHADOW_SIZE = ivec2(512, 512);
+
+const ivec2 TRANSMITTANCE_SIZE = ivec2(256, 64);
+const ivec2 SKY_VIEW_SIZE = ivec2(192, 108);
+const float PI = 3.14159265359;
+
+// ---------------------------------------------------------------------------------------
+// Geometry and media
+// ---------------------------------------------------------------------------------------
+
+float groundRadius() { return A.planet.x; }
+float topRadius() { return A.planet.y; }
+float cameraRadius() { return A.planet.x + A.planet.z; }
+
+bool rayHitsGround(float r, float mu) {
+    return mu < 0.0 && r * r * (mu * mu - 1.0) + groundRadius() * groundRadius() >= 0.0;
+}
+float distanceToTop(float r, float mu) {
+    return max(-r * mu + sqrt(max(r * r * (mu * mu - 1.0) + topRadius() * topRadius(), 0.0)), 0.0);
+}
+float distanceToGround(float r, float mu) {
+    return max(-r * mu - sqrt(max(r * r * (mu * mu - 1.0) + groundRadius() * groundRadius(), 0.0)), 0.0);
+}
+
+struct AirSample {
+    vec3 scatterR; // Rayleigh scattering
+    float scatterM; // Mie scattering
+    vec3 extinction;
+};
+AirSample airAt(float altitude) {
+    float h = max(altitude, 0.0);
+    float dR = exp(-h / A.rayleigh.w);
+    float dM = exp(-h / A.mie.z);
+    float dO = max(0.0, 1.0 - abs(h - A.ozone.w) / A.planet.w);
+    AirSample s;
+    s.scatterR = A.rayleigh.rgb * dR;
+    s.scatterM = A.mie.x * dM;
+    s.extinction = s.scatterR + (A.mie.x + A.mie.y) * dM + A.ozone.rgb * dO;
+    return s;
+}
+
+float phaseRayleigh(float c) { return 3.0 / (16.0 * PI) * (1.0 + c * c); }
+float phaseMie(float c, float g) { // Cornette-Shanks
+    float g2 = g * g;
+    return 3.0 / (8.0 * PI) * (1.0 - g2) * (1.0 + c * c) / ((2.0 + g2) * pow(max(1.0 + g2 - 2.0 * g * c, 1e-4), 1.5));
+}
+float phaseHG(float c, float g) {
+    float g2 = g * g;
+    return (1.0 - g2) / (4.0 * PI * pow(max(1.0 + g2 - 2.0 * g * c, 1e-4), 1.5));
+}
+
+void atmoBasis(vec3 n, out vec3 t, out vec3 b) {
+    t = normalize(abs(n.y) < 0.99 ? cross(n, vec3(0, 1, 0)) : cross(n, vec3(1, 0, 0)));
+    b = cross(n, t);
+}
+
+// ---------------------------------------------------------------------------------------
+// LUT parametrizations (Bruneton for the transmittance, Hillaire for the sky view)
+// ---------------------------------------------------------------------------------------
+
+vec2 transmittanceUv(float r, float mu) {
+    float H = sqrt(topRadius() * topRadius() - groundRadius() * groundRadius());
+    float rho = sqrt(max(r * r - groundRadius() * groundRadius(), 0.0));
+    float d = distanceToTop(r, mu);
+    float dMin = topRadius() - r, dMax = rho + H;
+    return vec2((d - dMin) / max(dMax - dMin, 1e-3), rho / H);
+}
+void transmittanceParams(vec2 uv, out float r, out float mu) {
+    float H = sqrt(topRadius() * topRadius() - groundRadius() * groundRadius());
+    float rho = H * uv.y;
+    r = sqrt(rho * rho + groundRadius() * groundRadius());
+    float dMin = topRadius() - r, dMax = rho + H;
+    float d = dMin + uv.x * (dMax - dMin);
+    mu = d <= 0.0 ? 1.0 : clamp((H * H - rho * rho - d * d) / (2.0 * r * d), -1.0, 1.0);
+}
+
+vec3 loadTransmittance(ivec2 p) { return imageLoad(transmittanceLut, clamp(p, ivec2(0), TRANSMITTANCE_SIZE - 1)).rgb; }
+// Transmittance from radius r along mu to the top of the atmosphere (0 when the ray hits the ground).
+vec3 transmittanceToTop(float r, float mu) {
+    if (rayHitsGround(r, mu)) return vec3(0.0);
+    vec2 p = transmittanceUv(r, mu) * vec2(TRANSMITTANCE_SIZE) - 0.5;
+    ivec2 i = ivec2(floor(p));
+    vec2 f = p - vec2(i);
+    return mix(mix(loadTransmittance(i), loadTransmittance(i + ivec2(1, 0)), f.x),
+               mix(loadTransmittance(i + ivec2(0, 1)), loadTransmittance(i + ivec2(1, 1)), f.x), f.y);
+}
+
+// Sky view LUT: x = azimuth relative to the sun (squared towards the sun side), y = zenith angle, compressed
+// towards the horizon (where the sky changes fastest).
+void skyViewParams(vec2 uv, float r, out float viewMu, out float lightViewCos) {
+    float vHorizon = sqrt(max(r * r - groundRadius() * groundRadius(), 0.0));
+    float beta = acos(clamp(vHorizon / r, -1.0, 1.0));
+    float zenithHorizon = PI - beta;
+    if (uv.y < 0.5) {
+        float c = 1.0 - 2.0 * uv.y;
+        c = 1.0 - c * c;
+        viewMu = cos(zenithHorizon * c);
+    } else {
+        float c = uv.y * 2.0 - 1.0;
+        viewMu = cos(zenithHorizon + beta * c * c);
+    }
+    float x = uv.x * uv.x;
+    lightViewCos = -(x * 2.0 - 1.0);
+}
+vec2 skyViewUv(float r, float viewMu, float lightViewCos) {
+    float vHorizon = sqrt(max(r * r - groundRadius() * groundRadius(), 0.0));
+    float beta = acos(clamp(vHorizon / r, -1.0, 1.0));
+    float zenithHorizon = PI - beta;
+    float angle = acos(clamp(viewMu, -1.0, 1.0));
+    vec2 uv;
+    if (angle <= zenithHorizon) {
+        float c = 1.0 - angle / zenithHorizon;
+        uv.y = (1.0 - sqrt(max(c, 0.0))) * 0.5;
+    } else {
+        float c = (angle - zenithHorizon) / max(beta, 1e-5);
+        uv.y = sqrt(clamp(c, 0.0, 1.0)) * 0.5 + 0.5;
+    }
+    uv.x = sqrt(clamp(-lightViewCos * 0.5 + 0.5, 0.0, 1.0));
+    return uv;
+}
+
+vec3 loadSkyView(ivec2 p) {
+    p.x = clamp(p.x, 0, SKY_VIEW_SIZE.x - 1);
+    p.y = clamp(p.y, 0, SKY_VIEW_SIZE.y - 1);
+    return imageLoad(skyViewLut, p).rgb;
+}
+// Sky radiance (atmosphere only, no sun disc, clouds or stars) towards `rd` seen from the camera.
+vec3 skyViewRadiance(vec3 rd) {
+    vec2 h = rd.xz, s = A.sunDir.xz;
+    float lh = length(h), ls = length(s);
+    float lightViewCos = (lh > 1e-4 && ls > 1e-4) ? dot(h, s) / (lh * ls) : 1.0;
+    vec2 p = skyViewUv(cameraRadius(), rd.y, lightViewCos) * vec2(SKY_VIEW_SIZE) - 0.5;
+    ivec2 i = ivec2(floor(p));
+    vec2 f = p - vec2(i);
+    return mix(mix(loadSkyView(i), loadSkyView(i + ivec2(1, 0)), f.x),
+               mix(loadSkyView(i + ivec2(0, 1)), loadSkyView(i + ivec2(1, 1)), f.x), f.y);
+}
+
+// ---------------------------------------------------------------------------------------
+// Clouds: one layer at A.clouds.z, cumulus / stratus blended by type, plus thin cirrus high above.
+// ---------------------------------------------------------------------------------------
+
+float fbm2(vec2 p, int octaves) {
+    float sum = 0.0, amp = 0.5, norm = 0.0;
+    for (int i = 0; i < octaves; ++i) {
+        sum += valueNoise2(p) * amp;
+        norm += amp;
+        p = p * 2.03 + vec2(17.3, -9.1);
+        amp *= 0.5;
+    }
+    return sum / norm;
+}
+
+// Cloud optical density 0..1 at a point of the cloud layer (world xz in meters).
+float cloudDensity(vec2 xz, int octaves) {
+    float cover = A.clouds.x;
+    if (cover <= 0.001) return 0.0;
+    vec2 p = xz + A.wind.xy;
+    float wCu = A.cloudType.x, wSt = A.cloudType.y;
+    float d = 0.0;
+    if (wCu > 0.001) {
+        // Puffy heaps: a broad shape modulated by finer billows (slowly evolving).
+        float n = fbm2(p / 2200.0 + vec2(A.cloudType.w * 0.0004, 0.0), octaves);
+        d += wCu * smoothstep(0.82 - cover * 0.62, 0.9 - cover * 0.5, n);
+    }
+    if (wSt > 0.001) {
+        // Flat sheets: low frequency, soft threshold, mostly closed at high cover.
+        float n = fbm2(p / vec2(9000.0, 5000.0), max(octaves - 2, 2));
+        d += wSt * smoothstep(0.9 - cover * 0.95, 1.2 - cover * 0.9, n);
+    }
+    return clamp(d / max(wCu + wSt, 1e-3), 0.0, 1.0) * A.clouds.y;
+}
+
+// Altitude of the cloud layer's mid plane (rendering and shadows).
+float cloudPlane() { return A.clouds.z + A.clouds.w * 0.3; }
+
+// Sun and moon light arriving at altitude `alt`, colored by the atmosphere (clouds stay lit red after the sun
+// has set for the viewer on the ground).
+vec3 sunAtAltitude(float alt) {
+    return A.sunIlluminance.rgb * transmittanceToTop(groundRadius() + max(alt, 1.0), A.sunDir.y);
+}
+vec3 moonAtAltitude(float alt) {
+    return A.moonIlluminance.rgb * A.moonDir.w * transmittanceToTop(groundRadius() + max(alt, 1.0), A.moonDir.y);
+}
+vec3 lightAtAltitude(float alt) { return sunAtAltitude(alt) + moonAtAltitude(alt); }
+
+// Diffuse light under / inside a cloud deck (overcast skies).
+vec3 cloudAmbient() {
+    float alt = cloudPlane();
+    vec3 zenith = skyViewRadiance(vec3(0.0, 1.0, 0.0));
+    vec3 lit = sunAtAltitude(alt) * max(A.sunDir.y + 0.05, 0.0) + moonAtAltitude(alt) * max(A.moonDir.y, 0.0);
+    // Diffuse transmission through the deck: thick, dense clouds (rain, storm) let little light through.
+    float deck = mix(1.0, 1.0 / (1.0 + A.clouds.y * A.clouds.w / 400.0), A.clouds.x);
+    return (lit * 0.35 + zenith * 0.5) * deck + A.airglow.rgb * 4.0;
+}
+
+// rgb radiance, a coverage of the cloud layer seen along `rd` from the camera.
+vec4 cloudLayer(vec3 rd, vec3 camWorld, int octaves) {
+    float cloudAlt = cloudPlane();
+    float h = cloudAlt - camWorld.y;
+    if (rd.y < 0.01 || h <= 0.0 || A.clouds.x <= 0.001) return vec4(0.0);
+    float t = h / rd.y;
+    vec2 xz = camWorld.xz + rd.xz * t;
+    float d = cloudDensity(xz, octaves);
+    float fade = exp(-t * 2.5e-5); // distant clouds fade into the sky
+    float alpha = clamp(d * 1.4, 0.0, 1.0) * fade;
+    if (alpha <= 0.001) return vec4(0.0);
+    vec3 sunAtCloud = sunAtAltitude(cloudAlt), moonAtCloud = moonAtAltitude(cloudAlt);
+    bool sunLit = luminance(sunAtCloud) >= luminance(moonAtCloud);
+    vec3 L = sunLit ? A.sunDir.xyz : A.moonDir.xyz;
+    // Self-shadowing: density a bit towards the light.
+    vec2 toLight = L.xz / max(L.y, 0.15) * A.clouds.w * 0.35;
+    float dl = cloudDensity(xz + toLight, max(octaves - 2, 2));
+    float thick = A.clouds.w / 300.0;
+    float lightT = exp(-(dl * 1.2 + d * 0.8) * thick);
+    float c = dot(rd, L);
+    vec3 lit = (sunLit ? sunAtCloud : moonAtCloud) * lightT * (0.3 + 0.8 * phaseHG(c, 0.6));
+    vec3 col = lit + cloudAmbient() * (1.0 - 0.45 * d);
+    col += vec3(0.85, 0.88, 1.0) * A.storm.y * 4.0 * d; // lightning inside the clouds
+    return vec4(col, alpha);
+}
+
+vec4 cirrusLayer(vec3 rd, vec3 camWorld) {
+    float w = A.cloudType.z;
+    if (w <= 0.001 || rd.y < 0.01) return vec4(0.0);
+    float alt = 8500.0;
+    float t = (alt - camWorld.y) / rd.y;
+    vec2 p = camWorld.xz + rd.xz * t + A.wind.xy * 1.5;
+    // Streaks along the wind.
+    vec2 dir = normalize(A.wind.xy + vec2(1e-3, 0.0));
+    vec2 q = vec2(dot(p, dir), dot(p, vec2(-dir.y, dir.x)));
+    float n = fbm2(q / vec2(7000.0, 2200.0), 4) * 0.7 + fbm2(p / 2500.0, 2) * 0.3;
+    float alpha = w * 0.3 * smoothstep(0.5, 0.8, n) * exp(-t * 2.0e-5);
+    if (alpha <= 0.001) return vec4(0.0);
+    vec3 col = lightAtAltitude(alt) * (0.2 + 0.5 * phaseHG(dot(rd, U.sunDir.xyz), 0.7)) + cloudAmbient() * 0.5;
+    return vec4(col, alpha);
+}
+
+// Transmittance of the main light through the cloud layer at a world point (moving cloud shadows).
+float cloudShadow(vec3 worldMeters) {
+    vec3 L = U.sunDir.xyz;
+    float cloudAlt = cloudPlane();
+    if (worldMeters.y >= cloudAlt || A.clouds.x <= 0.001) return 1.0;
+    vec2 xz = worldMeters.xz + L.xz / max(L.y, 0.08) * (cloudAlt - worldMeters.y);
+    float d = cloudDensity(xz, 3);
+    return exp(-d * A.clouds.w / 300.0);
+}
+
+// ---------------------------------------------------------------------------------------
+// Sun, moon, stars
+// ---------------------------------------------------------------------------------------
+
+vec3 rotateAxis(vec3 v, vec3 axis, float angle) {
+    float c = cos(angle), s = sin(angle);
+    return v * c + cross(axis, v) * s + axis * dot(axis, v) * (1.0 - c);
+}
+
+vec3 starField(vec3 rd) {
+    vec3 d = rotateAxis(rd, A.starAxis.xyz, A.starAxis.w);
+    const float N = 150.0;
+    ivec3 cell = ivec3(floor(d * N));
+    uint h = hash3i(cell + ivec3(4099));
+    if ((h & 0xFFu) > 14u) return vec3(0.0); // ~6 % of the cells hold a star
+    vec3 jitter = vec3(float((h >> 8) & 0xFFu), float((h >> 16) & 0xFFu), float(h >> 24)) / 255.0;
+    vec3 sd = normalize(vec3(cell) + 0.15 + 0.7 * jitter);
+    float c = dot(d, sd);
+    if (c < 0.99999) return vec3(0.0);
+    float ang2 = 2.0 * (1.0 - c); // squared angle
+    const float size = 0.0011;
+    float r = hashF(cell + ivec3(7, 1, 3));
+    float brightness = 0.08 + 3.0 * pow(r, 5.0);
+    float twinkle = 0.75 + 0.25 * sin(A.cloudType.w * (2.0 + r * 5.0) + r * 40.0);
+    vec3 tint = mix(vec3(1.0, 0.82, 0.65), vec3(0.75, 0.85, 1.0), hashF(cell + ivec3(3, 9, 2)));
+    return tint * brightness * twinkle * exp(-ang2 / (size * size));
+}
+
+// Moon disc with phase (lit from the sun direction) and a simple pattern of maria.
+vec3 moonDisc(vec3 rd) {
+    vec3 m = A.moonDir.xyz;
+    float rad = A.moonIlluminance.w;
+    float c = dot(rd, m);
+    if (c < cos(rad * 1.02)) return vec3(0.0);
+    vec3 t, b;
+    atmoBasis(m, t, b);
+    vec2 q = vec2(dot(rd, t), dot(rd, b)) / rad;
+    float q2 = dot(q, q);
+    float edge = 1.0 - smoothstep(0.92, 1.0, q2);
+    if (edge <= 0.0) return vec3(0.0);
+    vec3 n = q.x * t + q.y * b - sqrt(max(1.0 - q2, 0.0)) * m; // sphere normal facing the viewer
+    float lit = smoothstep(-0.05, 0.15, dot(n, A.sunDir.xyz));
+    float maria = 0.62 + 0.38 * smoothstep(0.35, 0.65, fbm2(q * 2.2 + 3.7, 3));
+    vec3 radiance = A.moonIlluminance.rgb * maria * (lit * 22.0 + 0.15); // + faint earthshine
+    return radiance * edge;
+}
+
+// ---------------------------------------------------------------------------------------
+// Sky radiance
+// ---------------------------------------------------------------------------------------
+
+vec3 cameraWorldMeters() { return (U.camPos.xyz + vec3(U.origin.xyz)) * U.camPos.w; }
+
+// Sky radiance. `sunDisk` = 0 leaves out the sun disc, moon and stars (indirect rays sample the sun separately)
+// and uses cheaper clouds.
+vec3 skyColor(vec3 rd, float sunDisk) {
+    vec3 col = skyViewRadiance(rd) + A.airglow.rgb;
+    vec3 camW = cameraWorldMeters();
+    float night = A.storm.w;
+    // Moonlit sky: a faint blue glow around and above the moon.
+    vec3 moonL = A.moonIlluminance.rgb * A.moonDir.w * max(A.moonDir.y + 0.1, 0.0);
+    col += moonL * (0.012 * vec3(0.5, 0.7, 1.0) + 0.06 * phaseHG(dot(rd, A.moonDir.xyz), 0.75));
+    if (sunDisk > 0.0) {
+        vec3 tv = transmittanceToTop(cameraRadius(), rd.y);
+        float sd = dot(rd, A.sunDir.xyz);
+        float rad = A.sunDir.w;
+        float disc = smoothstep(cos(rad), cos(rad * 0.8), sd);
+        col += A.sunIlluminance.rgb * tv * disc * 25.0;
+        if (night > 0.0) col += (starField(rd) * A.storm.z * night + moonDisc(rd)) * tv;
+        else col += moonDisc(rd) * tv;
+    }
+    vec4 ci = cirrusLayer(rd, camW);
+    col = mix(col, ci.rgb, ci.a);
+    vec4 cl = cloudLayer(rd, camW, sunDisk > 0.0 ? 5 : 3);
+    col = mix(col, cl.rgb, cl.a);
+    return col;
+}
+
+// Average sky radiance (ambient light of the air itself, water tint, fallback when indirect light is off).
+vec3 skyAmbient() {
+    vec3 s = A.sunDir.xyz;
+    vec2 sh = normalize(s.xz + vec2(1e-4, 0.0));
+    vec3 toward = normalize(vec3(sh.x, 0.15, sh.y)), away = normalize(vec3(-sh.x, 0.15, -sh.y));
+    vec3 clear = skyViewRadiance(vec3(0.0, 1.0, 0.0)) * 0.5 + (skyViewRadiance(toward) + skyViewRadiance(away)) * 0.25;
+    clear += A.airglow.rgb + A.moonIlluminance.rgb * A.moonDir.w * max(A.moonDir.y, 0.0) * 0.02;
+    float overcast = A.clouds.x * A.clouds.y;
+    return mix(clear, cloudAmbient(), overcast * overcast) + vec3(0.85, 0.88, 1.0) * A.storm.y * 0.6;
+}
+
+// ---------------------------------------------------------------------------------------
+// Sun shadow map (volumetric light)
+// ---------------------------------------------------------------------------------------
+
+// Axes of the plane perpendicular to the light (continuous in the light direction).
+void sunShadowBasis(vec3 L, out vec3 bu, out vec3 bv) {
+    bu = normalize(abs(L.y) < 0.999 ? cross(vec3(0.0, 1.0, 0.0), L) : vec3(1.0, 0.0, 0.0));
+    bv = cross(L, bu);
+}
+float sunShadowTexel(ivec2 cell, float s) {
+    vec4 t = imageLoad(sunShadowMap, (cell % SUN_SHADOW_SIZE + SUN_SHADOW_SIZE) % SUN_SHADOW_SIZE);
+    if (t.w < 0.5 || t.y != float(cell.x) || t.z != float(cell.y)) return 1.0; // not traced yet: assume lit
+    return s >= t.x - 0.15 ? 1.0 : 0.0;
+}
+// Visibility of the main light at a world point (meters), bilinearly filtered.
+float sunShadowMapVisibility(vec3 w) {
+    vec3 bu, bv;
+    sunShadowBasis(U.sunDir.xyz, bu, bv);
+    float texel = A.fogBase.z;
+    vec2 p = vec2(dot(w, bu), dot(w, bv)) / texel - 0.5;
+    ivec2 i = ivec2(floor(p));
+    vec2 f = p - vec2(i);
+    float s = dot(w, U.sunDir.xyz);
+    return mix(mix(sunShadowTexel(i, s), sunShadowTexel(i + ivec2(1, 0), s), f.x),
+               mix(sunShadowTexel(i + ivec2(0, 1), s), sunShadowTexel(i + ivec2(1, 1), s), f.x), f.y);
+}
+
+// ---------------------------------------------------------------------------------------
+// Haze and ground fog (the weather's participating media near the ground)
+// ---------------------------------------------------------------------------------------
+
+// Height profile min(1, exp(-k (y - top))) integrated along y = y0 + dy * t from t0 to t1 (meters).
+float profileG(float y, float top, float k) { return y <= top ? (y - top) - 1.0 / k : -exp(-k * (y - top)) / k; }
+float profileIntegral(float y0, float dy, float t0, float t1, float top, float k) {
+    k = max(k, 1e-5);
+    if (abs(dy) < 1e-4) return (t1 - t0) * min(1.0, exp(-k * (y0 - top)));
+    return (profileG(y0 + dy * t1, top, k) - profileG(y0 + dy * t0, top, k)) / dy;
+}
+
+float hazeAt(float y) { return A.haze.x * min(1.0, exp(-A.haze.y * y)); }
+// Ground fog with drifting patches (only the volumetric pass uses the noise; the analytic far part the mean).
+float fogAt(vec3 worldMeters) {
+    if (A.fog.x <= 0.0) return 0.0;
+    float profile = min(1.0, exp(-A.fog.z * (worldMeters.y - A.fog.y)));
+    if (profile < 1e-3) return 0.0;
+    vec3 p = worldMeters + vec3(A.fogBase.x, 0.0, A.fogBase.y);
+    float n = 0.65 * valueNoise3(p * 0.025) + 0.35 * valueNoise3(p * 0.09 + 31.0);
+    return A.fog.x * profile * max(1.0 + A.fog.w * 1.6 * n, 0.0);
+}
+
+// The air around the viewer is shaded too (forest, canyon, cave): scale the ambient in-scattering with the
+// measured scene brightness, otherwise eye adaptation turns the haze into a grey veil under a canopy.
+float ambientShade() { return clamp(E.averageLum / 0.22, 0.08, 1.0); }
+
+// In-scattered light sources of haze and fog for a view direction (without the medium density).
+void mediaSources(vec3 rd, float lightVisibility, out vec3 hazeSrc, out vec3 fogSrc) {
+    vec3 light = U.sunColor.rgb * U.sunDir.w * lightVisibility;
+    float c = dot(rd, U.sunDir.xyz);
+    vec3 amb = skyAmbient() * ambientShade();
+    hazeSrc = (light * phaseHG(c, A.haze.w) + amb) * A.hazeTint.rgb;
+    fogSrc = (light * phaseHG(c, A.fogTint.w) + amb) * A.fogTint.rgb;
+}
+
+// Radiance of a very long horizontal path through the air towards rd: the sky at the horizon (with its sun glow,
+// golden at sunset, blue opposite), grey under a cloud deck. Distant haze converges to it, so far terrain fades
+// into the sky in the right color.
+vec3 horizonRadiance(vec3 rd) {
+    vec3 clear = skyViewRadiance(normalize(vec3(rd.x, max(rd.y, 0.02), rd.z))) + A.airglow.rgb;
+    float overcast = A.clouds.x * A.clouds.y;
+    return mix(clear, cloudAmbient(), overcast * overcast) + vec3(0.85, 0.88, 1.0) * A.storm.y * 0.6;
+}
+
+// Analytic haze + fog between distances t0 and t1 (meters) along rd: color behind * transmittance + in-scatter.
+// Haze takes the horizon color of the sky; ground fog is lit by the sun (not shadowed here, except by clouds) and
+// the sky. volumetric.comp handles the shadowed part near the camera.
+vec3 applyAerial(vec3 col, vec3 rd, float t0, float t1) {
+    if (t1 <= t0) return col;
+    vec3 camW = cameraWorldMeters();
+    float tauH = A.haze.x * profileIntegral(camW.y, rd.y, t0, t1, 0.0, A.haze.y);
+    float tauF = A.fog.x * profileIntegral(camW.y, rd.y, t0, t1, A.fog.y, A.fog.z);
+    float tau = tauH + tauF;
+    if (tau <= 1e-6) return col;
+    vec3 hazeSrc = horizonRadiance(rd) * A.hazeTint.rgb, fogSrc = vec3(0.0);
+    if (tauF > 0.0) {
+        vec3 unused;
+        mediaSources(rd, cloudShadow(camW), unused, fogSrc);
+    }
+    float T = exp(-tau);
+    return col * T + (1.0 - T) * (hazeSrc * tauH + fogSrc * tauF) / tau;
+}

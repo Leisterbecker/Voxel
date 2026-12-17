@@ -55,7 +55,7 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
         if ((features & FEATURE_SKY_OCCLUSION) != 0u) {
             indirect = bounceRadiance(offsetPos, cosineDir(n, sample2(2u)), h.level);
         } else {
-            indirect = mix(vec3(0.32, 0.27, 0.2) * U.sunDir.w * 0.35, U.skyZenith.rgb, 0.5 + 0.5 * n.y);
+            indirect = mix(vec3(0.32, 0.27, 0.2) * U.sunDir.w * 0.35, skyAmbient(), 0.5 + 0.5 * n.y);
         }
         indirect *= U.sunColor.w * U.lighting.y * ao;
     }
@@ -123,7 +123,7 @@ void main() {
     gUseLodRegions = false;
     const vec4 noPos = vec4(0.0, 0.0, 0.0, -1.0);
     if (!h.hit || h.mat == 0u) {
-        writeOutputs(noPos, vec3(0.0), -1.0, skyColor(rd, 1.0), vec3(0.0));
+        writeOutputs(noPos, vec3(0.0), -2.0, skyColor(rd, 1.0), vec3(0.0)); // -2: sky (fogged in composite)
         return;
     }
     vec4 surf = vec4(ro + rd * h.t, surfaceCode(h.normal, h.level));
@@ -153,7 +153,7 @@ void main() {
         vec3 refl = skyColor(reflect(rd, n), 0.0);
         vec3 surfPos = surf.xyz;
         Hit bottom = traceRay(surfPos + rd * 0.01, rd, 0.0, 4000.0, h.level, MAT_LIQUID);
-        vec3 waterCol = materials[h.mat].color.rgb * (U.sunColor.rgb * U.sunDir.w * 0.25 + U.skyZenith.rgb * 0.4);
+        vec3 waterCol = materials[h.mat].color.rgb * (U.sunColor.rgb * U.sunDir.w * 0.25 + skyAmbient() * 0.4);
         vec3 albedo = vec3(0.0), light = vec3(0.0), direct;
         if (bottom.hit && bottom.mat != 0u) {
             Shade b = shadeHit(bottom, surfPos + rd * 0.01, rd, false); // the indirect pass sees only the water surface

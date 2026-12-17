@@ -1,0 +1,105 @@
+#pragma once
+// Weather state: the single source for everything in the air (haze, fog, clouds, wind, precipitation, ground
+// wetness and snow, storms). The renderer derives sky colors, sun and ambient light from it plus the time of day;
+// nothing about weather is hard-wired in the renderer.
+//
+// Every field is a float (or a color), so two states blend linearly: transitions between presets, the time-of-day
+// schedule and, later, the weather simulation (D10) all produce states by interpolation.
+#include "core/Types.hpp"
+
+#include <nlohmann/json_fwd.hpp>
+
+#include <string>
+#include <vector>
+
+namespace vox {
+
+struct AtmosphereState {
+    // Haze (aerosols): aerial perspective near the ground, also thickens the sky's Mie scattering.
+    float hazeDensity = 0.0006f; // extinction per meter at sea level
+    float hazeFalloff = 0.012f;  // 1/m: density decays with altitude
+    vec3 hazeTint{1.0f};
+    // Ground fog: constant up to `fogTop` above the valley floor around the camera, exponential decay above.
+    float fogDensity = 0.0f; // extinction per meter inside the fog
+    float fogTop = 15.0f;    // meters above the valley floor
+    float fogFalloff = 0.15f; // 1/m above the top
+    float fogNoise = 0.5f;   // patchiness 0..1
+    vec3 fogTint{1.0f};
+    // Clouds: one layer; the type weights blend puffy cumulus, flat stratus and thin, high cirrus.
+    float cloudCover = 0.35f;   // 0..1
+    float cloudDensity = 0.8f;  // opacity of covered areas 0..1
+    float cloudBase = 1400.0f;  // meters above sea level
+    float cloudThickness = 900.0f;
+    float cloudCumulus = 1.0f;
+    float cloudStratus = 0.0f;
+    float cloudCirrus = 0.3f;
+    // Wind: direction it blows towards (degrees, 0 = north (-z), 90 = east (+x)), speed in m/s, gustiness 0..1.
+    float windDir = 70.0f;
+    float windSpeed = 4.0f;
+    float windGust = 0.3f;
+    // Precipitation intensities 0..1 (separate so that rain can turn into snow smoothly).
+    float rain = 0.0f;
+    float snow = 0.0f;
+    // Ground: wetness and snow cover 0..1.
+    float wetness = 0.0f;
+    float snowCover = 0.0f;
+    // Thunderstorm: lightning frequency 0..1.
+    float storm = 0.0f;
+};
+
+AtmosphereState lerp(const AtmosphereState& a, const AtmosphereState& b, float t);
+// Overwrites the fields present in `j` (others keep their value); unknown keys throw with the key's name.
+void readAtmosphereState(const nlohmann::json& j, AtmosphereState& state);
+
+struct WeatherPreset {
+    std::string name;  // identifier used in JSON and on the command line
+    std::string label; // shown in the UI
+    AtmosphereState state;
+};
+
+// Chooses the current atmosphere state and blends smoothly towards it. Sources by priority: a manually edited
+// state (debug UI), a fixed preset (debug UI, --weather), the time-of-day schedule from assets/weather.json.
+// Later a weather simulation sets the target via setTarget().
+class WeatherController {
+public:
+    enum class Source { Schedule, Preset, Manual };
+
+    void load(const nlohmann::json& weatherJson);
+    // Advances the blend; `hour` drives the schedule.
+    void update(float dt, float hour);
+    // Jumps to the target without blending (screenshots, start-up).
+    void snap(float hour);
+
+    const AtmosphereState& state() const { return current_; }
+    const std::vector<WeatherPreset>& presets() const { return presets_; }
+    int presetIndex(const std::string& name) const; // throws with the name if unknown
+
+    Source source() const { return source_; }
+    void useSchedule() { source_ = Source::Schedule; }
+    void usePreset(int index);
+    int activePreset() const { return preset_; }
+    // Manual state, initialized from the current one when first requested; edits apply with blending.
+    AtmosphereState& manual();
+    void setTarget(const AtmosphereState& s); // external driver (weather simulation)
+    float transitionSeconds() const { return transitionSeconds_; }
+    // Schedule entry active at `hour` (for display).
+    std::string scheduleLabel(float hour) const;
+
+private:
+    AtmosphereState desired(float hour) const;
+
+    std::vector<WeatherPreset> presets_;
+    struct Key {
+        float hour;
+        int preset;
+    };
+    std::vector<Key> schedule_;
+    float transitionSeconds_ = 20.0f;
+    Source source_ = Source::Schedule;
+    int preset_ = 0;
+    AtmosphereState manual_;
+    AtmosphereState current_;
+    bool initialized_ = false;
+};
+
+} // namespace vox

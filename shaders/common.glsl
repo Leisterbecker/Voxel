@@ -11,10 +11,10 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     vec4 camForward; // w: tan(fovY/2)
     vec4 camRight;   // w: aspect
     vec4 camUp;      // w: time
-    vec4 sunDir;     // w: intensity
-    vec4 sunColor;   // w: ambient strength
-    vec4 skyZenith;  // w: fog density (1/m)
-    vec4 skyHorizon; // w: exposure
+    vec4 sunDir;     // xyz: main light (sun, or the moon at night), w: intensity
+    vec4 sunColor;   // rgb: main light color (after the atmosphere), w: ambient strength
+    vec4 skyZenith;  // unused (sky and fog come from the Atmosphere block, atmosphere.glsl)
+    vec4 skyHorizon; // rgb: unused, w: exposure
     ivec4 grid;      // xyz: chunks per level, w: levels
     ivec4 origin;    // xyz: render origin (level-0 voxels, low 32 bits), w: frame
     uvec4 flags;     // x: features, y: debug view, zw: size
@@ -230,46 +230,7 @@ float valueNoise2(vec2 p) {
 // Sky, fog, tone mapping
 // ---------------------------------------------------------------------------------------
 
-// Sky radiance. `sunDisk` = 0 leaves out the sun disc (indirect rays sample the sun separately).
-vec3 skyColor(vec3 rd, float sunDisk) {
-    vec3 sun = U.sunDir.xyz;
-    float y = rd.y;
-    vec3 col = mix(U.skyHorizon.rgb, U.skyZenith.rgb, pow(clamp(y, 0.0, 1.0), 0.45));
-    col = mix(col, U.skyHorizon.rgb * 0.6, clamp(-y * 3.0, 0.0, 1.0));
-    float sd = max(dot(rd, sun), 0.0);
-    col += U.sunColor.rgb * (pow(sd, 8.0) * 0.12 + pow(sd, 128.0) * 0.6);
-    col += U.sunColor.rgb * smoothstep(0.99955, 0.99975, sd) * 30.0 * U.sunDir.w * sunDisk;
-    // Simple cloud layer.
-    if (y > 0.01) {
-        vec2 uv = rd.xz / y * 0.6 + vec2(U.camUp.w * 0.004, 0.0);
-        float n = 0.0, amp = 0.55, freq = 1.0;
-        for (int i = 0; i < 4; ++i) { n += valueNoise2(uv * freq) * amp; freq *= 2.1; amp *= 0.5; }
-        float cover = smoothstep(0.48, 0.78, n) * smoothstep(0.01, 0.2, y);
-        vec3 cloud = mix(vec3(0.75, 0.78, 0.85), vec3(1.0), clamp(dot(sun, vec3(0, 1, 0)) * 0.5 + 0.5, 0.0, 1.0));
-        cloud *= U.sunColor.rgb * 0.35 * U.sunDir.w + U.skyZenith.rgb * 0.6;
-        col = mix(col, cloud, cover * 0.85);
-    }
-    return col;
-}
-
-// Aerial perspective: exponential height fog (dense in valleys, thin on peaks) integrated along the view ray,
-// tinted towards the sun color when looking into the sun. Density U.skyZenith.w is per meter at sea level.
-vec3 applyFog(vec3 col, vec3 rd, float distVoxels) {
-    const float falloff = 0.012; // 1/m: density halves about every 58 m of altitude
-    float meters = distVoxels * U.camPos.w;
-    float camHeight = (U.camPos.y + float(U.origin.y)) * U.camPos.w;
-    float density = U.skyZenith.w * exp(-falloff * max(camHeight, 0.0));
-    float k = falloff * rd.y * meters;
-    float heightTerm = abs(k) > 1e-3 ? (1.0 - exp(-k)) / k : 1.0 - 0.5 * k;
-    float f = 1.0 - exp(-density * meters * heightTerm);
-    vec3 fogCol = mix(U.skyHorizon.rgb, skyColor(normalize(vec3(rd.x, max(rd.y, 0.02), rd.z)), 0.0), 0.4);
-    float sunAmount = pow(max(dot(rd, U.sunDir.xyz), 0.0), 6.0);
-    fogCol = mix(fogCol, U.sunColor.rgb * U.sunDir.w * 0.45, sunAmount * 0.5);
-    // The air around the viewer is shaded too (forest, canyon, cave): scale the in-scattered light with the
-    // measured scene brightness, otherwise eye adaptation turns the haze into a grey veil under a canopy.
-    fogCol *= clamp(E.averageLum / 0.22, 0.08, 1.0);
-    return mix(col, fogCol, clamp(f, 0.0, 1.0));
-}
+#include "atmosphere.glsl"
 
 vec3 aces(vec3 x) {
     const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;

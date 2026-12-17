@@ -1,0 +1,28 @@
+#version 460
+// Transmittance LUT: transmittance from any altitude along any direction to the top of the atmosphere
+// (Bruneton parametrization, see atmosphere.glsl). Weather changes the Mie turbidity, so it is rebuilt every frame
+// (256 x 64 texels, negligible cost).
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+#include "common.glsl"
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(p, TRANSMITTANCE_SIZE))) return;
+    float r, mu;
+    transmittanceParams((vec2(p) + 0.5) / vec2(TRANSMITTANCE_SIZE), r, mu);
+    float d = distanceToTop(r, mu);
+    const int N = 40;
+    vec3 tau = vec3(0.0);
+    for (int i = 0; i < N; ++i) {
+        // Quadratic distribution: dense near the start, where the air is densest.
+        float a = float(i) / float(N), b = float(i + 1) / float(N);
+        float t = d * 0.25 * (a + b) * (a + b);
+        float dt = d * (b * b - a * a);
+        float ri = sqrt(r * r + t * t + 2.0 * r * mu * t);
+        tau += airAt(ri - groundRadius()).extinction * dt;
+    }
+    imageStore(transmittanceLut, p, vec4(exp(-tau), 1.0));
+}
