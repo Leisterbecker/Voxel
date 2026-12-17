@@ -23,7 +23,14 @@
     "binSize": 9,
     "minFlow": 0.08,
     "deepWater": 1.0,
-    "maxSources": 6
+    "maxSources": 6,
+    "//waves": "Waves at shores of still water: from waveMinWind m/s; surf (big waves) from surfFetch m of open water upwind and surfWind m/s.",
+    "lap": "water.lap",
+    "surf": "water.surf",
+    "waveMinWind": 1.5,
+    "surfFetch": 300,
+    "surfWind": 6,
+    "maxShoreSources": 4
   },
   "caves": {
     "//": "Drips from cave ceilings. Radii in m, period [fast,slow] s between drops of one spot, spotChance scales with wetness.",
@@ -38,6 +45,9 @@
     "maxPoints": 10,
     "raysPerUpdate": 2
   },
+  "wind": {"//": "Wind (weather): speeds in m/s, radii in m. Roar where the listener is exposed, howling from strongFrom, leaves/needles rustle at foliage voxels found by rays, grass by plant voxels below.", "bed": "wind.bed", "strong": "wind.strong", "leaves": "wind.leaves", "needles": "wind.needles", "grass": "wind.grass", "minSpeed": 1.0, "fullSpeed": 16, "strongFrom": 9, "foliageRadius": 25, "foliageSamples": 48, "altitudeBoost": 150, "raysPerUpdate": 4},
+  "rain": {"//": "Rain (weather): rays from dropHeight m above find where drops land within radius m; one loop per surface kind (acoustic category -> event, default for the rest).", "distant": "rain.distant", "default": "rain.soft", "surfaces": {"foliage": "rain.leaves", "leaves": "rain.leaves", "thatch": "rain.leaves", "water": "rain.water", "stone": "rain.hard", "metal": "rain.hard", "glass": "rain.hard", "ice": "rain.hard", "wood": "rain.wood"}, "radius": 18, "dropHeight": 40, "samples": 48, "raysPerUpdate": 4},
+  "thunder": {"//": "Thunder after each lightning strike, delayed by distance / 343 m/s; nearer than nearDistance m with a crack.", "near": "thunder.near", "far": "thunder.far", "nearDistance": 1500},
   "categories": {
     "air": {"absorption": 1.0, "transmission": 0},
     "grass": {"absorption": 0.55, "transmission": 50, "step": "step.grass", "land": "land.grass", "dig": "dig.soft", "place": "place.soft", "rustle": "rustle.grass"},
@@ -59,6 +69,21 @@
     "lava": {"absorption": 0.1, "transmission": 80, "step": "step.stone", "land": "land.stone", "dig": "dig.stone", "place": "place.stone"}
   },
   "events": {
+    "wind.bed": {"clips": "synth:wind_bed", "bus": "ambience", "gain": 0.5, "spatial": false, "reverb": 0.0, "priority": 5},
+    "wind.strong": {"clips": "synth:wind_strong", "bus": "ambience", "gain": 0.45, "spatial": false, "reverb": 0.0, "priority": 5},
+    "wind.grass": {"clips": "synth:wind_grass", "bus": "ambience", "gain": 0.35, "spatial": false, "reverb": 0.2, "priority": 4},
+    "wind.leaves": {"clips": "synth:wind_leaves", "bus": "ambience", "gain": 0.45, "minDistance": 4, "maxDistance": 45, "rolloff": 0.8, "reverb": 0.3, "priority": 4},
+    "wind.needles": {"clips": "synth:wind_needles", "bus": "ambience", "gain": 0.35, "minDistance": 4, "maxDistance": 40, "rolloff": 0.8, "reverb": 0.3, "priority": 4},
+    "rain.soft": {"clips": "synth:rain_soft", "bus": "ambience", "gain": 0.45, "minDistance": 6, "maxDistance": 40, "rolloff": 0.7, "reverb": 0.3, "priority": 4},
+    "rain.leaves": {"clips": "synth:rain_leaves", "bus": "ambience", "gain": 0.5, "minDistance": 6, "maxDistance": 40, "rolloff": 0.7, "reverb": 0.3, "priority": 4},
+    "rain.hard": {"clips": "synth:rain_hard", "bus": "ambience", "gain": 0.45, "minDistance": 5, "maxDistance": 40, "rolloff": 0.7, "reverb": 0.5, "priority": 4},
+    "rain.wood": {"clips": "synth:rain_wood", "bus": "ambience", "gain": 0.55, "minDistance": 5, "maxDistance": 40, "rolloff": 0.7, "reverb": 0.6, "priority": 4},
+    "rain.water": {"clips": "synth:rain_water", "bus": "ambience", "gain": 0.45, "minDistance": 6, "maxDistance": 45, "rolloff": 0.7, "reverb": 0.3, "priority": 4},
+    "rain.distant": {"clips": "synth:rain_distant", "bus": "ambience", "gain": 0.3, "spatial": false, "reverb": 0.0, "priority": 3},
+    "thunder.near": {"clips": ["synth:thunder_near_00", "synth:thunder_near_01"], "bus": "ambience", "gain": 0.9, "spatial": false, "reverb": 0.6, "priority": 9},
+    "thunder.far": {"clips": ["synth:thunder_far_00", "synth:thunder_far_01"], "bus": "ambience", "gain": 0.7, "spatial": false, "reverb": 0.4, "priority": 8},
+    "water.lap": {"clips": "synth:shore_lap", "bus": "ambience", "gain": 0.5, "minDistance": 3, "maxDistance": 35, "rolloff": 1.0, "reverb": 0.4, "priority": 4},
+    "water.surf": {"clips": "synth:shore_surf", "bus": "ambience", "gain": 0.8, "minDistance": 8, "maxDistance": 120, "rolloff": 0.6, "reverb": 0.3, "priority": 5},
     "step.grass": {"clips": "synth/step_grass_*.wav", "gain": 0.45, "gainJitter": 0.15, "pitch": [0.93, 1.07], "spatial": false, "reverb": 0.8, "priority": 6},
     "land.grass": {"clips": "synth/step_grass_*.wav", "gain": 0.63, "gainJitter": 0.1, "pitch": [0.8, 0.9], "spatial": false, "reverb": 0.9, "priority": 7},
     "step.dirt": {"clips": "synth/step_dirt_*.wav", "gain": 0.55, "gainJitter": 0.15, "pitch": [0.93, 1.07], "spatial": false, "reverb": 0.8, "priority": 6},

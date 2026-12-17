@@ -413,3 +413,12 @@ Gewitter = `storm`, Nebel = Lichtverlust über 100 m auf Hörerhöhe (Bodennebel
 Nebel ≈ 1). Der Wetterzustand hat noch keine Temperatur: neutraler Standard, bei Schnee unter 0 °C. Die Brücke liegt
 in `game/`, damit `engine/world` und `engine/audio` nichts voneinander wissen. Offen: Blitz-Ereignisse mit Ort
 (Donner mit Laufzeit), Temperatur/Luftfeuchte als Wetterfelder.
+
+## D-S5 – Wetterklänge aus dem Wetterzustand und der Voxelwelt
+Wind, Regen, Wellen und Donner hängen am Wetterzustand (D-W1, über `game/WeatherEnvironment`, D-W4; Blitze als Zähler aus `Sky::lightning()`) **und** an der Welt um den
+Hörer: Windrauschen nach Ausgesetztheit aus der Raumsonde, Laubrauschen an per Strahl gefundenen Blatt-Voxeln, Regen je
+getroffener Oberfläche (Strahlen von oberhalb des Geländes), Wellen nur an Ufern mit Anlauflänge gegen den Wind,
+Donner je Blitz um die Schalllaufzeit verzögert. Dächer, Höhlen und Wald wirken dadurch ohne Sonderfälle (Verdeckung,
+Raumsonde). Die Klänge sind lange, rauschartige Loops; als WAV wären es mehrere MB im Repo. Sie werden deshalb beim
+Laden prozedural in der Ausgaberate erzeugt (`synth:`-Clips, parallel, ~0,3 s) und bleiben über `sounds.json`
+durch Aufnahmen ersetzbar. Blitze haben noch keinen Ort; die Entfernung ist bis dahin ein Zufallswert.

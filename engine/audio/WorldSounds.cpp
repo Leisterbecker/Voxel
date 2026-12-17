@@ -28,6 +28,12 @@ WaterFlowSounds::WaterFlowSounds(const SoundBank& bank, const nlohmann::json& cf
     minFlow_ = cfg.value("minFlow", minFlow_);
     deepWater_ = cfg.value("deepWater", deepWater_);
     maxSources_ = cfg.value("maxSources", maxSources_);
+    lap_ = bank.id(cfg.value("lap", "water.lap"));
+    surf_ = bank.id(cfg.value("surf", "water.surf"));
+    waveMinWind_ = cfg.value("waveMinWind", waveMinWind_);
+    surfFetch_ = cfg.value("surfFetch", surfFetch_);
+    surfWind_ = cfg.value("surfWind", surfWind_);
+    maxShore_ = cfg.value("maxShoreSources", maxShore_);
 }
 
 WaterFlowSounds::~WaterFlowSounds() {
@@ -39,8 +45,11 @@ void WaterFlowSounds::update(const CauseContext& ctx, AudioSystem& audio) {
     if (!ctx.generator) return;
     if (pending_ && pending_->done.load(std::memory_order_acquire)) {
         apply(ctx, audio, *pending_);
+        shoreScan_ = pending_;
         pending_.reset();
+        nextShoreUpdate_ = 0.0;
     }
+    updateShore(ctx, audio);
     const double moved = glm::length(dvec2(ctx.listener.x - lastScanPos_.x, ctx.listener.z - lastScanPos_.z)) * ctx.voxelSize;
     if (pending_ || (moved < rescanDistance_ && ctx.time - lastScanTime_ < rescanSeconds_)) return;
     lastScanPos_ = ctx.listener;
@@ -58,13 +67,26 @@ void WaterFlowSounds::update(const CauseContext& ctx, AudioSystem& audio) {
         const double cx = std::floor(scan->center.x / cell) * cell, cz = std::floor(scan->center.z / cell) * cell;
         // Pass 1: water surface of river cells (lakes and the sea are still water: no flow sound without wind).
         std::vector<float> level(static_cast<size_t>(side) * side, -1e30f), depth(level.size(), 0.0f), river(level.size(), 0.0f);
+        std::vector<float> stillLevel(level.size(), 0.0f);
+        std::vector<u8> wet(level.size(), 0); // any water (river or still)
+        std::vector<u8> sea(level.size(), 0);
+        scan->still.assign(level.size(), 0);
+        scan->n = n;
+        scan->cell = cell;
+        const float seaLevel = gen->seaLevelVoxels();
         for (int j = -n; j <= n; ++j)
             for (int i = -n; i <= n; ++i) {
                 if (i * i + j * j > n * n) continue;
                 const WorldGenerator::ClimateInfo c = gen->climateAt(cx + i * cell, cz + j * cell);
                 const float d = (c.water - c.height) * vs;
-                if (c.waterKind != 1 || d < 0.05f) continue;
                 const size_t k = static_cast<size_t>(j + n) * side + (i + n);
+                if (d >= 0.05f) wet[k] = 1;
+                if (d >= 0.05f && c.waterKind != 1) { // lake, pond or sea: still water
+                    scan->still[k] = 1;
+                    stillLevel[k] = c.water;
+                    sea[k] = c.waterKind == 0 && c.water <= seaLevel + 0.01f ? 1 : 0;
+                }
+                if (c.waterKind != 1 || d < 0.05f) continue;
                 level[k] = c.water;
                 depth[k] = d;
                 river[k] = c.river;
@@ -86,6 +108,18 @@ void WaterFlowSounds::update(const CauseContext& ctx, AudioSystem& audio) {
                 const float flow = std::clamp(river[k], 0.0f, 1.0f) * (0.35f + 0.65f * turbulence);
                 scan->cells.push_back({static_cast<float>(cx + i * cell), static_cast<float>(cz + j * cell), flow, depth[k],
                                        level[k], slope});
+            }
+        // Pass 3: shore cells = still water next to dry land.
+        for (int j = -n + 1; j < n; ++j)
+            for (int i = -n + 1; i < n; ++i) {
+                const size_t k = static_cast<size_t>(j + n) * side + (i + n);
+                if (!scan->still[k] || i * i + j * j > (n - 1) * (n - 1)) continue;
+                const size_t nb[4] = {k + 1, k - 1, k + side, k - side};
+                bool dry = false;
+                for (size_t q : nb) dry |= !wet[q];
+                if (dry)
+                    scan->shore.push_back({static_cast<float>(cx + i * cell), static_cast<float>(cz + j * cell), stillLevel[k], i, j,
+                                           sea[k] != 0});
             }
         scan->done.store(true, std::memory_order_release);
     };
@@ -163,8 +197,86 @@ void WaterFlowSounds::apply(const CauseContext& ctx, AudioSystem& audio, const S
     }
 }
 
+// Waves: wind blowing over still water builds waves that break at the downwind shores. The longer the stretch of
+// open water upwind of a shore (fetch) and the stronger the wind, the bigger the waves.
+void WaterFlowSounds::updateShore(const CauseContext& ctx, AudioSystem& audio) {
+    const float vs = ctx.voxelSize, dt = ctx.dt;
+    if (ctx.time >= nextShoreUpdate_) {
+        nextShoreUpdate_ = ctx.time + 0.5;
+        for (auto& [k, e] : shoreEmitters_) e.target = 0.0f;
+        const float wind = ctx.environment ? ctx.environment->windSpeed : 0.0f;
+        if (shoreScan_ && wind >= waveMinWind_) {
+            const Scan& sc = *shoreScan_;
+            const int n = sc.n, side = 2 * n + 1;
+            const vec3 up = ctx.environment ? -ctx.environment->windDirection : vec3(0); // waves come from upwind
+            const float bin = binSize_ / vs;
+            struct Bin {
+                double x = 0, z = 0, w = 0;
+                float level = 0, energy = 0, fetch = 0;
+            };
+            std::unordered_map<u64, Bin> bins;
+            for (const ShoreCell& c : sc.shore) {
+                // March upwind across the water.
+                float fetch = 0.0f;
+                bool open = false;
+                for (int step = 1; step <= 2 * n; ++step) {
+                    const int i = c.i + static_cast<int>(std::lround(up.x * step)), j = c.j + static_cast<int>(std::lround(up.z * step));
+                    if (i < -n || i > n || j < -n || j > n || i * i + j * j > n * n) {
+                        open = true;
+                        break;
+                    }
+                    if (!sc.still[static_cast<size_t>(j + n) * side + (i + n)]) break;
+                    fetch = step * sc.cell * vs;
+                }
+                if (open) fetch = c.sea ? 2000.0f : std::max(fetch, radius_) * 2.0f; // the water goes on beyond the scan
+                if (fetch < sc.cell * vs * 1.5f) continue; // upwind shore: no waves arrive here
+                const float energy = std::pow(std::clamp((wind - waveMinWind_) / 12.0f, 0.0f, 1.0f), 0.7f) * std::clamp(std::sqrt(fetch / 200.0f), 0.15f, 1.0f);
+                const i64 bx = static_cast<i64>(std::floor(c.x / bin)), bz = static_cast<i64>(std::floor(c.z / bin));
+                Bin& b = bins[hash2(bx, bz, 0x5E0)];
+                b.x += c.x * energy;
+                b.z += c.z * energy;
+                b.w += energy;
+                b.energy += energy;
+                b.level = c.level;
+                b.fetch = std::max(b.fetch, fetch);
+            }
+            struct Cand {
+                u64 key;
+                dvec3 pos;
+                float gain, score;
+                bool surf;
+            };
+            std::vector<Cand> cands;
+            for (auto& [key, b] : bins) {
+                if (b.w <= 0.0) continue;
+                const dvec3 p(b.x / b.w, std::floor(b.level) + 0.2, b.z / b.w);
+                const float gain = std::clamp(b.energy / 3.0f, 0.05f, 1.0f);
+                const double dist = glm::length(p - ctx.listener) * vs;
+                const bool surf = b.fetch >= surfFetch_ && wind >= surfWind_;
+                cands.push_back({key ^ (surf ? 1ull : 0ull), p, gain, static_cast<float>(gain / (1.0 + dist * dist / 100.0)), surf});
+            }
+            std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.score > b.score; });
+            if (static_cast<int>(cands.size()) > maxShore_) cands.resize(maxShore_);
+            for (const Cand& c : cands) {
+                ShoreEmitter& e = shoreEmitters_[c.key];
+                e.loop.event = c.surf ? surf_ : lap_;
+                e.target = c.gain;
+                e.position = c.pos;
+            }
+        }
+    }
+    for (auto it = shoreEmitters_.begin(); it != shoreEmitters_.end();) {
+        it->second.loop.update(audio, it->second.target, it->second.position, dt, 1.5f);
+        if (it->second.target <= 0.0f && !it->second.loop.handle) it = shoreEmitters_.erase(it);
+        else ++it;
+    }
+}
+
 std::string WaterFlowSounds::status() const {
-    return std::format("{} Quellen, {} fliessende Zellen (max. Gefaelle {:.3f})", emitters_.size(), lastCells_, maxSlope_);
+    int waves = 0;
+    for (const auto& [k, e] : shoreEmitters_) waves += e.loop.handle ? 1 : 0;
+    return std::format("{} Quellen, {} fliessende Zellen (max. Gefaelle {:.3f}), Wellen {} Quellen an {} Uferzellen",
+                       emitters_.size(), lastCells_, maxSlope_, waves, shoreScan_ ? shoreScan_->shore.size() : 0);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -256,6 +368,7 @@ std::string CaveDripSounds::status() const {
 void addWorldSoundCauses(AudioSystem& audio) {
     audio.addProvider(std::make_unique<WaterFlowSounds>(audio.bank(), audio.bank().section("water")));
     audio.addProvider(std::make_unique<CaveDripSounds>(audio.bank(), audio.bank().section("caves")));
+    addWeatherSoundCauses(audio);
 }
 
 } // namespace vox::audio

@@ -762,6 +762,7 @@ int Game::run() {
         updateEditing(input, eye, fwd);
         if (audio_) {
             playerAudio_->update(tr, body, pc, *world_, time, dt);
+            weatherEnvironment_.onLightning(sky_.lightning());
             audio::AudioSystem::Frame af;
             af.world = world_.get();
             af.generator = generator_.get();

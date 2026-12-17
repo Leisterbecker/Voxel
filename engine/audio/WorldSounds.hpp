@@ -1,10 +1,12 @@
 #pragma once
 // Sound causes of the inanimate world that already exist in the simulation:
-//   * WaterFlowSounds: flowing water in rivers (hydrology: river water level and its slope, water voxels).
+//   * WaterFlowSounds: flowing water in rivers (hydrology: river water level and its slope, water voxels), and
+//                      waves at the shores of still water when there is wind (fetch over the water, wind speed).
 //   * CaveDripSounds:  water dripping from cave ceilings (ceiling above air, seepage of the underground biome,
 //                      surface humidity).
-// Still water (lakes, sea) stays silent: waves need wind, and there is no weather system yet (docs/SOUND.md).
+// Still water (lakes, sea) is silent without wind.
 #include "audio/SoundCauses.hpp"
+#include "audio/WeatherSounds.hpp"
 
 #include <atomic>
 #include <memory>
@@ -33,11 +35,27 @@ public:
     };
 
 private:
+    // Still water (lakes, ponds, the sea) touching dry land: where waves break when there is wind.
+    struct ShoreCell {
+        float x, z, level; // level-0 voxels
+        int i, j;          // grid cell
+        bool sea;          // open sea (large fetch beyond the scan)
+    };
     struct Scan {
         std::atomic<bool> done{false};
         std::vector<Cell> cells;
         dvec3 center{0};
+        std::vector<ShoreCell> shore;
+        std::vector<u8> still; // per grid cell: 1 = still water
+        int n = 0;
+        float cell = 1.0f;     // voxels
     };
+    struct ShoreEmitter {
+        SmoothLoop loop;
+        float target = 0.0f;
+        dvec3 position{0};
+    };
+    void updateShore(const CauseContext& ctx, AudioSystem& audio);
     struct Emitter {
         u32 handle = 0;
         bool seen = false;
@@ -53,6 +71,13 @@ private:
     double lastScanTime_ = -1e9;
     std::unordered_map<u64, Emitter> emitters_;
     int lastCells_ = 0;
+    // Waves
+    EventId lap_ = NO_EVENT, surf_ = NO_EVENT;
+    float waveMinWind_ = 1.5f, surfFetch_ = 300.0f, surfWind_ = 6.0f;
+    int maxShore_ = 4;
+    std::shared_ptr<Scan> shoreScan_; // latest scan (shore cells and still-water grid)
+    std::unordered_map<u64, ShoreEmitter> shoreEmitters_;
+    double nextShoreUpdate_ = 0.0;
     float maxSlope_ = 0.0f;
 };
 
@@ -85,7 +110,8 @@ private:
     std::string biomeName_;
 };
 
-// Registers every world sound cause that exists so far (configured from sounds.json "water" and "caves").
+// Registers every world sound cause that exists so far: water, cave drips and the weather (sounds.json sections
+// "water", "caves", "wind", "rain", "thunder").
 void addWorldSoundCauses(AudioSystem& audio);
 
 } // namespace vox::audio
