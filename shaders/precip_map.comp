@@ -1,0 +1,90 @@
+#version 460
+// Precipitation map (D-W5): for texels on a horizontal grid around the camera, seen from straight above, the
+// underside of the first solid occluder (roof, crown, overhang) and the top of plant cover above it (grass,
+// bushes). Surfaces below an underside stay dry and free of snow, rain particles there are hidden (weather.glsl).
+// The underside (not the top) keeps steps of a roof or a slope inside one texel from sheltering each other.
+//
+// Texels are anchored in world space (toroidal addressing, like the sun shadow map), a quarter of the rows is
+// refreshed per frame. Per texel: a ray through level 1 from the top of its content down to the top of level 0's
+// box (tall trees, cliffs), then through level 0 (and coarser levels below its box) down to the ground.
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+#include "common.glsl"
+#include "trace.glsl"
+
+// First occluder below `p` (relative level-0 units) along -y, stepping through level 1 above level 0's box and
+// level 0 (then coarser levels) below.
+Hit firstBelow(vec3 p, float topL0, int L1, uint skip) {
+    const vec3 down = vec3(0.0, -1.0, 0.0);
+    float coarse = p.y - topL0;
+    if (coarse > 0.0) {
+        Hit h = traceRay(p, down, 0.0, coarse, L1, skip);
+        if (h.hit) return h;
+    }
+    float start = min(p.y, topL0 - 0.5);
+    Hit h = traceRay(vec3(p.x, start, p.z), down, 0.0, 400.0 / U.camPos.w, 0, skip);
+    h.t += p.y - start;
+    return h;
+}
+
+bool solidForRain(uint m) { return m != 0u && (materialFlags(m) & MAT_PLANT) == 0u; }
+
+// Underside of the solid occluder whose top was hit (relative level-0 units): the first air below it. Probes at
+// growing depths (dense tree crowns are many meters thick), then bisects between the last solid and the first
+// air probe. Solid down to the deepest probe counts as ground (-1e30: nothing below it is sheltered).
+bool solidBelow(Hit h, int d) { return solidForRain(voxelAt(h.level, h.voxel - ivec3(0, d, 0))); }
+float undersideOf(Hit h) {
+    const int DEPTHS[14] = int[](1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128);
+    int lo = 0;
+    for (int k = 0; k < 14; ++k) {
+        int hi = DEPTHS[k];
+        if (!solidBelow(h, hi)) {
+            while (hi - lo > 1) {
+                int mid = (lo + hi) / 2;
+                if (solidBelow(h, mid)) lo = mid;
+                else hi = mid;
+            }
+            return float((h.voxel.y - hi + 1) * (1 << h.level));
+        }
+        lo = hi;
+    }
+    return -1e30;
+}
+
+void main() {
+    ivec2 id = ivec2(gl_GlobalInvocationID.xy);
+    int rowPhase = int(uint(U.origin.w) & 3u);
+    ivec2 local = ivec2(id.x, id.y * 4 + rowPhase);
+    if (any(greaterThanEqual(local, PRECIP_MAP_SIZE))) return;
+    if (A.precipMap.w < 0.5 || (U.flags.x & FEATURE_WEATHER) == 0u) return;
+
+    float texel = A.precipMap.x;
+    float vs = U.camPos.w;
+    vec3 camW = cameraWorldMeters();
+    ivec2 cell = precipMapCell(camW.xz) - PRECIP_MAP_SIZE / 2 + local;
+    vec2 xz = (vec2(cell) + 0.5) * texel / vs - vec2(U.origin.xz); // relative level-0 units
+
+    int L1 = min(1, U.grid.w - 1);
+    float s1 = float(1 << L1);
+    float boxTop1 = float((U.levels[L1].gridMinRel.y + U.grid.y) * 32) * s1;
+    float contentTop1 = float(U.levels[L1].slotOffset.w * 32) * s1;
+    float topL0 = float((U.levels[0].gridMinRel.y + U.grid.y) * 32);
+    vec3 p = vec3(xz.x, min(boxTop1, contentTop1) - 0.5, xz.y);
+
+    float toMeters = vs, originY = float(U.origin.y);
+    // Plant cover: top of the first plant voxel when a plant is the first thing below the sky.
+    float plantTop = -1e30, underside = -1e30;
+    Hit h = firstBelow(p, topL0, L1, 0u);
+    if (h.hit && h.mat != 0u && !solidForRain(h.mat)) {
+        plantTop = (p.y - h.t + originY) * toMeters;
+        h = firstBelow(p, topL0, L1, MAT_PLANT);
+    }
+    if (h.hit && h.mat != 0u) {
+        // Below a water surface nothing gets wet or snowy (the lake bottom seen through the water).
+        float u = (materialFlags(h.mat) & MAT_LIQUID) != 0u ? p.y - h.t : undersideOf(h);
+        if (u > -1e29) underside = (u + originY) * toMeters;
+    }
+    imageStore(precipMap, precipMapAddr(cell), vec4(plantTop, underside, precipCellCode(cell), 1.0));
+}

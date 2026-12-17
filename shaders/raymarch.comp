@@ -53,14 +53,21 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     o.deferred = deferIndirect && (features & FEATURE_SKY_OCCLUSION) != 0u;
     if (!o.deferred) {
         if ((features & FEATURE_SKY_OCCLUSION) != 0u) {
-            indirect = bounceRadiance(offsetPos, cosineDir(n, sample2(2u)), h.level);
+            indirect = bounceRadiance(offsetPos, n, cosineDir(n, sample2(2u)), h.level);
         } else {
             indirect = mix(vec3(0.32, 0.27, 0.2) * U.sunDir.w * 0.35, skyAmbient(), 0.5 + 0.5 * n.y);
         }
         indirect *= U.sunColor.w * U.lighting.y * ao;
     }
+    // Emissive voxels nearby (lamps, crystals, lava) are sampled directly (D-R2): in indirect.comp at half
+    // resolution together with the indirect ray, here only when this pixel has no deferred indirect light.
+    if (!o.deferred) indirect += emissiveLight(offsetPos, n, h.level) * (U.sunColor.w * U.lighting.y);
+    // Weather (weather.glsl): wet darkening, puddles and snow change the albedo before it multiplies the light;
+    // the reflection of wet surfaces is direct light.
+    SurfaceWeather sw = surfaceWeather(worldMeters, n, uint(mat.params.y), U.camPos.w * s);
+    o.albedo = weatherAlbedo(o.albedo, sw, uint(mat.params.y));
     o.light = sun + indirect;
-    o.direct = o.albedo * mat.params.x;
+    o.direct = o.albedo * mat.params.x + weatherReflection(sw, n, rd, shadow);
 
     o.lantern = 0.0;
     if ((features & FEATURE_LANTERN) != 0u) {

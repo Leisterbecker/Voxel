@@ -65,7 +65,7 @@ int runAudioTest(const LaunchOptions& options) {
     audio::OfflineOutput out{options.audioOut, options.audioLog};
     audio::AudioSettings as = audio::AudioSettings::fromJson(settings.value("audio", nlohmann::json::object()));
     as.enabled = true;
-    audio::AudioSystem audio(as, loadAsset("sounds.json"), materials, voxelSize, /*offline=*/true, out);
+    audio::AudioSystem audio(as, loadAsset("sounds.json"), materials, voxelSize, /*offline=*/!options.audioDevice, out);
     audio::addWorldSoundCauses(audio);
     // Weather as in the game: schedule or --weather preset; the sky's lightning for thunder.
     WeatherController weather;
@@ -168,7 +168,7 @@ int runAudioTest(const LaunchOptions& options) {
                       t, tr.position.x * voxelSize, tr.position.y * voxelSize, tr.position.z * voxelSize, playerAudio.gaitName(),
                       playerAudio.surfaceName(), body.onGround ? 1 : 0, body.inLiquid ? 1 : 0, a.label, a.enclosure, a.skyOpen,
                       a.meanDistance, a.reverbTime, a.reverbWet, s.voices, s.voiceCapacity, s.sources,
-                      20.0f * std::log10(std::max(s.peak, 1e-6f)), 20.0f * std::log10(std::max(s.rms, 1e-6f)), prov);
+                      20.0f * std::log10(std::max(options.audioDevice ? audio.outputPeak() : s.peak, 1e-6f)), 20.0f * std::log10(std::max(s.rms, 1e-6f)), prov);
         }
         // Real time, so world streaming keeps up as in the game.
         std::this_thread::sleep_until(start + std::chrono::duration_cast<clock::duration>(std::chrono::duration<double>(t + dt)));

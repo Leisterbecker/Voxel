@@ -77,5 +77,6 @@ void main() {
         }
     }
     imageStore(colorHistory[curBuf()], px, vec4(result, 1.0));
-    imageStore(outImage, px, vec4(result, 1.0));
+    // Rain and snow go on top, outside the history (weather.glsl).
+    imageStore(outImage, px, vec4(applyPrecipitation(result, px, size), 1.0));
 }

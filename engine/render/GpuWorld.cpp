@@ -47,6 +47,10 @@ void GpuWorld::init(VulkanContext& vk, const WorldSettings& settings, size_t bri
     freeBricks_.reserve(brickCapacity_);
     for (u32 i = brickCapacity_; i-- > 0;) freeBricks_.push_back(i);
     recordBricks_.assign(static_cast<size_t>(recordCapacity_) * BRICKS_PER_CHUNK, INVALID);
+    recordLights_.assign(recordCapacity_, {});
+    emissive_.resize(materials.size());
+    materialTable_ = materials;
+    for (size_t i = 0; i < materials.size(); ++i) emissive_[i] = materials[i].params.x > 0.0f ? 1 : 0;
 
     // Materials and an empty grid are uploaded once, synchronously.
     const size_t matBytes = materials.size() * sizeof(GpuMaterial);
@@ -75,6 +79,9 @@ void GpuWorld::updateMaterials(const std::vector<GpuMaterial>& materials) {
         vkCmdCopyBuffer(cmd, upload.buffer, materials_.buffer, 1, &c);
     });
     vk_->destroyBuffer(upload);
+    materialTable_ = materials;
+    // Light boxes of chunks already on the GPU keep the old emissive set until they are uploaded again.
+    for (size_t i = 0; i < materials.size(); ++i) emissive_[i] = materials[i].params.x > 0.0f ? 1 : 0;
 }
 
 void GpuWorld::shutdown() {
@@ -89,6 +96,8 @@ void GpuWorld::shutdown() {
     freeBricks_.clear();
     freeRecords_.clear();
     recordBricks_.clear();
+    recordLights_.clear();
+    lights_ = std::make_shared<std::vector<LightBox>>();
     pendingData_.clear();
     pendingOps_.clear();
     for (auto& groups : staged_) groups.clear();
@@ -120,6 +129,20 @@ u32 GpuWorld::uploadChunk(const Chunk& chunk) {
     const u32 record = freeRecords_.back();
     freeRecords_.pop_back();
     std::array<u32, BRICKS_PER_CHUNK> entries{};
+    std::vector<LocalLight>& lights = recordLights_[record];
+    lights.clear();
+    // Emissive voxels: one box per material and brick, merged below.
+    auto addLight = [&](MaterialId m, int b, const std::array<int, 3>& lo, const std::array<int, 3>& hi) {
+        const int base[3] = {(b % BRICKS_PER_AXIS) * BRICK_SIZE, (b / BRICKS_PER_AXIS % BRICKS_PER_AXIS) * BRICK_SIZE,
+                             (b / (BRICKS_PER_AXIS * BRICKS_PER_AXIS)) * BRICK_SIZE};
+        LocalLight l{};
+        for (int k = 0; k < 3; ++k) {
+            l.min[k] = static_cast<u8>(base[k] + lo[k]);
+            l.max[k] = static_cast<u8>(base[k] + hi[k]);
+        }
+        l.material = m;
+        lights.push_back(l);
+    };
     for (int b = 0; b < BRICKS_PER_CHUNK; ++b) {
         u32& slot = recordBricks_[static_cast<size_t>(record) * BRICKS_PER_CHUNK + b];
         if (const Brick* br = chunk.brick(b)) {
@@ -129,11 +152,44 @@ u32 GpuWorld::uploadChunk(const Chunk& chunk) {
             entries[b] = bi + 1;
             // Occupancy: bit (cx + 4 cy + 16 cz) is set if the 2^3 cell at (cx, cy, cz) holds a non-air voxel.
             u64 occupancy = 0;
+            MaterialId glowMat = AIR; // bounds of the first emissive material in the brick (others: rare, own pass)
+            std::array<int, 3> lo{BRICK_SIZE, BRICK_SIZE, BRICK_SIZE}, hi{0, 0, 0};
+            bool moreGlow = false;
             for (int z = 0; z < BRICK_SIZE; ++z)
                 for (int y = 0; y < BRICK_SIZE; ++y)
-                    for (int x = 0; x < BRICK_SIZE; ++x)
-                        if (br->v[inBrickIndex(x, y, z)] != AIR)
-                            occupancy |= u64(1) << ((x >> 1) + 4 * (y >> 1) + 16 * (z >> 1));
+                    for (int x = 0; x < BRICK_SIZE; ++x) {
+                        const MaterialId m = br->v[inBrickIndex(x, y, z)];
+                        if (m == AIR) continue;
+                        occupancy |= u64(1) << ((x >> 1) + 4 * (y >> 1) + 16 * (z >> 1));
+                        if (m >= emissive_.size() || !emissive_[m]) continue;
+                        if (glowMat == AIR) glowMat = m;
+                        if (m != glowMat) {
+                            moreGlow = true;
+                            continue;
+                        }
+                        lo = {std::min(lo[0], x), std::min(lo[1], y), std::min(lo[2], z)};
+                        hi = {std::max(hi[0], x + 1), std::max(hi[1], y + 1), std::max(hi[2], z + 1)};
+                    }
+            if (glowMat != AIR) addLight(glowMat, b, lo, hi);
+            if (moreGlow) {
+                // Further emissive materials in the same brick: one box each.
+                std::vector<MaterialId> done{glowMat};
+                for (int i = 0; i < BRICK_VOLUME; ++i) {
+                    const MaterialId m = br->v[i];
+                    if (m == AIR || m >= emissive_.size() || !emissive_[m] ||
+                        std::find(done.begin(), done.end(), m) != done.end())
+                        continue;
+                    done.push_back(m);
+                    std::array<int, 3> l2{BRICK_SIZE, BRICK_SIZE, BRICK_SIZE}, h2{0, 0, 0};
+                    for (int j = i; j < BRICK_VOLUME; ++j) {
+                        if (br->v[j] != m) continue;
+                        const int x = j % BRICK_SIZE, y = j / BRICK_SIZE % BRICK_SIZE, z = j / (BRICK_SIZE * BRICK_SIZE);
+                        l2 = {std::min(l2[0], x), std::min(l2[1], y), std::min(l2[2], z)};
+                        h2 = {std::max(h2[0], x + 1), std::max(h2[1], y + 1), std::max(h2[2], z + 1)};
+                    }
+                    addLight(m, b, l2, h2);
+                }
+            }
             const u32 occWords[2] = {static_cast<u32>(occupancy), static_cast<u32>(occupancy >> 32)};
             push(OCCUPANCY, static_cast<VkDeviceSize>(bi) * sizeof(occWords), occWords, sizeof(occWords));
             const u32 mask = (1u << brickPoolShift_) - 1u;
@@ -143,7 +199,28 @@ u32 GpuWorld::uploadChunk(const Chunk& chunk) {
             slot = INVALID;
             const MaterialId m = chunk.brickUniform(b);
             entries[b] = m == AIR ? 0u : (World::SLOT_UNIFORM | m);
+            if (m != AIR && m < emissive_.size() && emissive_[m]) addLight(m, b, {0, 0, 0}, {BRICK_SIZE, BRICK_SIZE, BRICK_SIZE});
         }
+    }
+    // Merge touching boxes of the same material (a lamp spanning several bricks becomes one light).
+    for (bool merged = true; merged;) {
+        merged = false;
+        for (size_t i = 0; i < lights.size() && !merged; ++i)
+            for (size_t j = i + 1; j < lights.size(); ++j) {
+                LocalLight& a = lights[i];
+                const LocalLight& c = lights[j];
+                if (a.material != c.material) continue;
+                bool touch = true;
+                for (int k = 0; k < 3; ++k) touch = touch && a.min[k] <= c.max[k] && c.min[k] <= a.max[k];
+                if (!touch) continue;
+                for (int k = 0; k < 3; ++k) {
+                    a.min[k] = std::min(a.min[k], c.min[k]);
+                    a.max[k] = std::max(a.max[k], c.max[k]);
+                }
+                lights.erase(lights.begin() + static_cast<std::ptrdiff_t>(j));
+                merged = true;
+                break;
+            }
     }
     push(RECORDS, static_cast<VkDeviceSize>(record) * sizeof(entries), entries.data(), sizeof(entries));
     return record;
@@ -155,6 +232,7 @@ void GpuWorld::freeChunk(u32 record) {
         if (slot != INVALID) freeBricks_.push_back(slot);
         slot = INVALID;
     }
+    recordLights_[record].clear();
     freeRecords_.push_back(record);
     outOfMemory_ = false;
 }
@@ -175,6 +253,31 @@ void GpuWorld::uploadGrid(int level, const std::vector<u32>& slots, i64vec3 boxM
     pendingOps_.back().level = level;
     pendingOps_.back().boxMin = boxMin;
     pendingOps_.back().topChunkY = boxMin.y + topRow + 1;
+    if (level == 0) {
+        // Emissive boxes of all level-0 chunks in the box (records and uniform emissive chunks).
+        auto list = std::make_shared<std::vector<LightBox>>();
+        const i64vec3 gs(g);
+        for (size_t i = 0; i < slots.size(); ++i) {
+            const u32 v = slots[i];
+            if (v == 0u || v == World::SLOT_MISSING) continue;
+            const bool uniform = (v & World::SLOT_UNIFORM) != 0u;
+            const MaterialId um = static_cast<MaterialId>(v & 0xFFFFu);
+            if (uniform && (um >= emissive_.size() || !emissive_[um])) continue;
+            if (!uniform && recordLights_[v - 1u].empty()) continue;
+            const i64vec3 s(static_cast<i64>(i % g.x), static_cast<i64>(i / g.x % g.y), static_cast<i64>(i / (g.x * g.y)));
+            const i64vec3 key = boxMin + i64vec3(floorMod(s.x - boxMin.x, gs.x), floorMod(s.y - boxMin.y, gs.y),
+                                                 floorMod(s.z - boxMin.z, gs.z));
+            const i64vec3 base = key * static_cast<i64>(CHUNK_SIZE);
+            if (uniform) {
+                list->push_back({base, base + i64vec3(CHUNK_SIZE), um});
+                continue;
+            }
+            for (const LocalLight& l : recordLights_[v - 1u])
+                list->push_back({base + i64vec3(l.min[0], l.min[1], l.min[2]), base + i64vec3(l.max[0], l.max[1], l.max[2]),
+                                 l.material});
+        }
+        pendingOps_.back().lights = std::move(list);
+    }
 }
 
 void GpuWorld::stageUploads(int frame) {
@@ -204,6 +307,7 @@ void GpuWorld::stageUploads(int frame) {
         groups.back().regions[op.target].push_back({used, op.dstOffset, op.size});
         used += op.size;
         if (op.target == GRID) gridBoxes_[op.level] = {op.boxMin, true, op.topChunkY};
+        if (op.lights) lights_ = op.lights;
     }
 
     uploadedLastFrame_ = used;

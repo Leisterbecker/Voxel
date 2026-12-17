@@ -44,8 +44,8 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  GameTools + DevData (Bookmarks, Kamerapfade, Benchmarks, Szenen), CompareTool (--compare),
                  ProfilerView (F5)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
-shaders/         sky_transmittance, sky_view, raymarch, indirect, temporal, sun_shadow, volumetric, exposure,
-                 composite, taa (.comp) + common.glsl, trace.glsl, atmosphere.glsl
+shaders/         sky_transmittance, sky_view, precip_map, raymarch, indirect, temporal, sun_shadow, volumetric,
+                 exposure, composite, taa (.comp) + common.glsl, trace.glsl, atmosphere.glsl, weather.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -70,6 +70,8 @@ assets/          JSON-Daten (siehe README)
 * **Wasser** (D27): `Hydrology` rechnet pro 2-km-Kachel Erosion, Abfluss, Seen und Flüsse auf einem 8-m-Raster;
   jede Spalte hat einen eigenen Wasserspiegel (`Column::water`). Sonderbiome `shore`/`wetland` kommen aus der Hydrologie.
   `--map … --pos x,0,z` loggt Boden- und Wasserhöhe an der Position.
+  Ufer sind wasserdicht (D-G3): Wasser nur in der Zone eines Gewässers und dort, wo der Boden unter dem Spiegel liegt;
+  außerhalb hebt ein Uferwall den Boden über den Spiegel. Kachelgrenzen werden in einem 64-m-Band überblendet.
 * **Gras**: Büschel auf 0,5-m-Raster aus einzelnen Halmen mit Lücken, `biomes.json` → `grass.density` (Anteil Zellen),
   `maxHeight` in Metern. Mehrere Zufallswerte aus einem Hash nur per `hashCombine(h, k)`, nie `h >> k` (D23).
 
@@ -94,8 +96,10 @@ assets/          JSON-Daten (siehe README)
   mit Lichtschächten in halber Auflösung, zeitlich gemittelt, D-W3) → `exposure`
   (Augenanpassung) → `composite` (Licht × Albedo + Direktanteil, kurzer Kantenfilter bei junger History,
   analytischer Dunst jenseits der Volumetrik-Reichweite + hochskaliertes volumetrisches Licht, ACES) → `taa` (Jitter, Reprojektion, Varianz-Clipping; blendet auch das LOD-Band). Licht pro Pixel und Frame: Sonnenstrahl mit Kegel-Jitter (weiche Schatten) + 1 indirekter
-  Strahl (Himmel oder 1 Abprall inkl. Emission) + Voxel-AO. Laterne, Emission, Himmel, Wasserspiegelung sind
-  Direktanteil (nicht akkumuliert).
+  Strahl (Himmel oder 1 Abprall inkl. Emission) + Voxel-AO + 1 Schattenstrahl zu einem leuchtenden Kasten (D-R2:
+  `GpuWorld` sammelt Kästen emissiver Ebene-0-Voxel, der Renderer lädt die 32 mit dem größten Beitrag nach Binding 22,
+  der Abprall zählt deren Emission nicht noch einmal; `renderer.lightSampling`, `stats` zeigt die Anzahl). Laterne,
+  Emission, Himmel, Wasserspiegelung sind Direktanteil (nicht akkumuliert).
 * Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Licht (akkumuliert, ohne
   Albedo), 6 AO, 7 Laterne.
 
@@ -112,6 +116,10 @@ assets/          JSON-Daten (siehe README)
 * `U.sunDir`/`U.sunColor` = Hauptlicht (Sonne, nachts der Mond), inklusive Transmission, ohne Wolken. Wolkenschatten
   multipliziert `sunShadow()` (trace.glsl) pro Punkt.
 * `gAlbedo.w`: Abstand in Ebene-0-Voxeln, −2 = Himmel (wird bis `A.hazeTint.w` Meter vernebelt), −1 = kein Nebel.
+* Niederschlag (D-W5, `shaders/weather.glsl`): Niederschlagskarte von oben (Binding 21, Unterseite des ersten festen
+  Hindernisses + Pflanzendecke) → nasse/verschneite Oberflächen in `shadeHit` und im Abprall, Regen-/Schneepartikel
+  am Ende von `taa.comp` (nicht in der History). Parameter `assets/atmosphere.json` → `precipitation`;
+  `--features-off weather` schaltet alles ab.
 
 ### ECS
 
@@ -153,7 +161,7 @@ Ohne GPU: `--stream-test 20 --pos x,0,z --move 4.3,0,0` geht in Echtzeit über d
 Umschaltungen, Lücken im Sichtbereich und GPU-Speicher (Budget nur verbucht).
 Screenshots warten auf die Lichtakkumulation (`renderer.screenshotAccumulateFrames`, für schnelle Tests klein setzen).
 Profiling: GPU-ms je Pass im F1-Fenster und in den Log-Zeilen von `--screenshot`/`--capture-every`;
-`--features-off shadows,ao,indirect,water,temporal,exposure,volumetric` schaltet Teile ab, um Kosten aufzuschlüsseln.
+`--features-off shadows,ao,indirect,water,temporal,exposure,volumetric,weather` schaltet Teile ab, um Kosten aufzuschlüsseln.
 Wetter und Tageszeit für Testbilder: `--weather clear|hazy|morningMist|fog|overcast|rain|storm|snow`, `--hour h`;
 volumetrisches Licht `--volumetric 0-3` (aus / 4 / 8 / 16 Proben).
 Mit `--validation` `renderer.stagingMB` klein setzen (z. B. 2): Die Validierung prüft Kopierregionen quadratisch

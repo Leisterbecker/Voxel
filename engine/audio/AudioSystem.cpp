@@ -101,6 +101,11 @@ AudioSystem::~AudioSystem() {
 
 void AudioSystem::applyVolumes() { engine_.setVolumes(s_.master, s_.bus); }
 
+void AudioSystem::playTestTone() {
+    const EventId e = bank_.find("ui.test");
+    if (e != NO_EVENT) playOneShot(e, frame_.listener, 1.0f, 1.0f, SELF);
+}
+
 void AudioSystem::addProvider(std::unique_ptr<SoundCauseProvider> p) { providers_.push_back(std::move(p)); }
 
 u32 AudioSystem::pickClip(EventId e) {

@@ -422,3 +422,91 @@ Donner je Blitz um die Schalllaufzeit verzögert. Dächer, Höhlen und Wald wirk
 Raumsonde). Die Klänge sind lange, rauschartige Loops; als WAV wären es mehrere MB im Repo. Sie werden deshalb beim
 Laden prozedural in der Ausgaberate erzeugt (`synth:`-Clips, parallel, ~0,3 s) und bleiben über `sounds.json`
 durch Aufnahmen ersetzbar. Blitze haben noch keinen Ort; die Entfernung ist bis dahin ein Zufallswert.
+
+## D-W5 – Niederschlag: Niederschlagskarte, Oberflächen im Raymarch, Partikel nach dem TAA
+Regen, Schnee, `wetness` und `snowCover` (D-W1) werden sichtbar, ohne Geometrie zu ändern:
+* **Niederschlagskarte** (`precip_map.comp`, Binding 21): 512 × 512 Texel à 0,3 m um die Kamera, in Weltkoordinaten
+  verankert und toroidal adressiert wie die Sonnen-Schattenkarte, ein Viertel der Zeilen pro Frame (Zeitslot „sky“).
+  Je Texel ein Strahl senkrecht nach unten (Ebene 1 bis zur Box von Ebene 0, dann Ebene 0). Gespeichert wird die
+  **Unterseite** des ersten festen Hindernisses (erste Luft darunter, Suche in wachsenden Schritten bis 128 Voxel und
+  Halbierung; dicker = Gelände) und die Oberkante von Pflanzenbewuchs (`plant`). Die Unterseite statt der Oberkante,
+  weil sonst Stufen eines Dachs oder Hangs im selben Texel einander überdachen. Pflanzen bis `plantTolerance` (1,4 m)
+  über einer Fläche gelten als Bodenbewuchs (Gras), höhere als Dach; Laub ist ein festes Material und überdacht.
+  Außerhalb der Karte und vor dem ersten Durchlauf gilt freier Himmel.
+* **Oberflächen** (`surfaceWeather`/`weatherAlbedo`/`weatherReflection` in `weather.glsl`, aufgerufen in `shadeHit`
+  und im indirekten Abprall): nasse Flächen dunkler, Pfützen auf ebenen Oberseiten (Rauschmaske, nur fester Boden),
+  Spiegelung des Himmels mit Fresnel nach Rauheit plus Glanzpunkt der Sonne als Direktanteil (nicht akkumuliert, wie
+  Wasser). Schnee ersetzt die Albedo auf Oberseiten, bei dünner Decke fleckig, und als schmale Kante oben an den
+  Seitenflächen eines verschneiten Voxels. Kein Wetter auf Wasser, Leuchtmaterial und Unterseiten.
+* **Partikel** (`applyPrecipitation`, am Ende von `taa.comp`, nicht in der History): Je Zelle eines Gitters, das sich
+  mit der Fallgeschwindigkeit bewegt, höchstens ein Tropfen bzw. eine Flocke; der Sichtstrahl läuft die Zellen per
+  3D-DDA bis zur Reichweite oder zur Szene ab (Abstand aus `gAlbedo.w`). Regen als Schlieren entlang der Geschwindigkeit
+  (Bewegungsunschärfe), Schnee als runde Flocken mit leichtem Taumeln. Unter Pixelgröße wird die Deckung nach
+  Fläche verringert statt zu flimmern. Partikel unter einer Unterseite der Karte entfallen (Dach, Krone, Höhle). Die
+  Verschiebung des Teilchenfelds integriert `Sky::update` auf der CPU (in Zellen, Periode 1024), damit Wind- und
+  Wetterwechsel das Feld nicht springen lassen. Nach dem TAA, weil die Reprojektion schnelle Teilchen verschmiert.
+* Parameter in `assets/atmosphere.json` → `precipitation`, Intensität aus `weather.json`. Abschaltbar mit
+  `--features-off weather` bzw. „Niederschlag“ im F1-Fenster (`FEATURE_WEATHER`). Neue Uniforms nur im
+  Atmosphären-Block (`AtmosphereUniforms`), `FrameUniforms` unverändert.
+Grenzen: Wände werden nur auf der Seite nass, vor der die Karte frei ist (keine Schlagregenrichtung); keine Regenringe
+auf Wasser, keine Spritzer; Schnee liegt sofort in voller Höhe der Decke (kein Aufbau über die Zeit).
+
+## D-G3 – Wasserdichte Ufer: Wasserzonen, Uferwall, Überblendung der Hydrologie-Kacheln
+Spieltest: Wasser endete an geraden, rechteckigen Kanten, das Ufer dahinter blieb trocken, und man sah unter die
+Wasserfläche. Ursache war jede Stelle, an der eine Spalte Wasser hat und die Nachbarspalte trocken ist und tiefer liegt
+als der Wasserspiegel (senkrechte Wasserwand). Messung mit Voxel-Nachbarn auf 4 × 4 km um den Ursprung: 1559 Stellen.
+1. **Seen** (häufigste Ursache): Seewasser gab es nur, wenn eine der vier Ecken der 8-m-Rasterzelle Seezelle war. Das feine
+   Gelände liegt aber auch daneben oft unter dem Seespiegel → Wasser endet an Zellkanten (treppig, rechteckig).
+2. **Flüsse**: Wasser nur bis `r + 0,35 · Uferbreite`; lag das Ufer dahinter unter dem Flussspiegel, entstand eine Wand.
+3. **Moorpfützen**: Spiegel 5 cm unter dem eigenen Boden; auf Hängen (das 8-m-Raster hält auch steiles Gelände für ein
+   verlandetes Becken) war die Fläche schräg und endete in Stufen.
+4. **Kachelgrenzen**: ohne Überblendung gerade Kanten (kleinster Anteil, ~1 %).
+
+Lösung (`Hydrology::sample`, `WorldGenerator::compose`):
+- Jede Wasserfläche hat eine **stetige Zone**: Seen über ein Abstandsfeld (Chamfer, in Zellen) zur nächsten Seezelle samt
+  deren Spiegel, bilinear interpoliert; Zonenrand `lakeReach` (16 m) mit Werterauschen ±6 m, damit kein gerader Damm
+  entsteht. Flüsse wie bisher über den Abstand zum Segment.
+- In der Zone ist eine Spalte Wasser, wo ihr Boden unter dem Spiegel liegt – das Ufer folgt dem feinen Gelände.
+- Außerhalb jeder Zone wird der Boden auf einen **Uferwall** angehoben, falls er darunter läge: Spiegel + `bankHeight`
+  am Zonenrand, Abfall `shoreSlope` (0,6) nach außen. Nasse Spalten werden nie angehoben. Damit liegt neben Wasser nie
+  trockener Boden unter dem Spiegel.
+- **Kachelgrenzen**: in einem Band von ±`seamBlend` (64 m) werden die angrenzenden Kacheln gewichtet gemischt (Erosion,
+  Nässe, Seeabstand und -spiegel); Flüsse beider Kacheln zählen, ein Fluss, den nur eine Kachel kennt, läuft in der
+  äußeren Bandhälfte schmal aus.
+- **Moorpfützen** nur, wo kein Nachbar im Abstand 1 m tiefer liegt als `bogPoolSlope` · 1 m, und nicht in Fluss- oder
+  Seezonen.
+
+Ergebnis (4 × 4 km bzw. 3 × 3 km): Wände zu trockenem Boden 1491 → 0 bzw. 978 → 0. Übrig sind nur Stufen zwischen zwei
+Wasserspiegeln in Flüssen (40 bzw. 42 Stellen, Kaskaden) – die gehören zu „echte Wasserfälle“ (Roadmap). Kartenaufbau
+gleich schnell (5,4 s für 5,2 km). Neue Parameter in `worldgen.json` → `hydrology`: `lakeReach`, `shoreSlope`,
+`seamBlend`, `bogPoolSlope`.
+
+## D-R2 – Leuchtende Voxel direkt abtasten (Next Event Estimation)
+Spieltest (RTX, nachts): Licht auf Hauswänden krisselig und in Bewegung. Ursache: Laternen (`lantern_glow`, ein
+0,5-m-Würfel) erhellten Wände nur über den zufälligen indirekten Strahl (D13, D-R1). Aus 3 m Abstand trifft ihn ein
+kosinusverteilter Strahl mit ~1 % Wahrscheinlichkeit; mit 32 Bildern Verlauf bleibt das Licht fleckig und wandert.
+Gemessen (8 Bilder, stehende Kamera, Standardwelt): zeitliche Standardabweichung an der Laternenwand 1,70 Grauwerte.
+Lösung:
+1. **Lichtliste**: `GpuWorld` sammelt beim Chunk-Upload je Brick einen Kasten je emissivem Material, fasst sich
+   berührende Kästen eines Materials im Chunk zusammen (eine Laterne über mehrere Bricks = ein Licht) und baut beim
+   Grid-Upload der Ebene 0 die Liste aller Kästen (auch uniforme leuchtende Chunks). Der Renderer lädt pro Bild die
+   32 mit dem größten Beitrag an der Kamera (Helligkeit × Fläche / Abstand²) in einen Puffer (Binding 22). Nach
+   Beitrag statt nach Abstand, weil unter Steinbrunn hunderte Amethyst-Kästen liegen (481 Kästen in Ebene 0: 439
+   Amethyst, 33 Leuchtpilze, 9 Laternen).
+2. **Abtastung im indirekten Pass** (halbe Auflösung, wie D-R1): je 2×2-Block ein Licht per gewichtetem Reservoir
+   (eine Schleife, eine Zufallszahl), ein Punkt auf einer zugewandten Kastenfläche, ein Schattenstrahl. Die Fläche
+   wirkt als Portal: gezählt wird die Emission des ersten Voxels dahinter, wenn es zum Kasten und seinem Material
+   gehört – Kästen mit Luft oder anderen Voxeln bleiben so unverzerrt. Der Temporal-Pass verteilt das Sample wie das
+   indirekte Licht auf gleiche Flächen der Nachbarblöcke.
+3. **Kein Doppelzählen**: Der indirekte Strahl vom selben Punkt lässt die Emission genau der Voxel weg, deren Licht
+   dort direkt abgetastet wird (gleiche Gewichtsfunktion). Lichter mit kleinem Beitrag (unter
+   `renderer.lightThreshold` × angepasster Szenenhelligkeit `E.averageLum`, z. B. Laternen am Tag in einigen Metern)
+   bleiben beim Abprall und kosten keinen Schattenstrahl; nachts und unter Tage werden fast alle abgetastet.
+Nur Ebene 0 (bis ~41 m mit Standardeinstellungen); gröbere Ebenen und der Abprallpunkt (zweiter Abprall) bekommen
+das Licht weiter nur über den indirekten Strahl.
+Ergebnis: Laternenwand 1,70 → 0,81 (Rest vor allem TAA-Kanten), Helligkeit gleich (40,2 / 40,7); beim Gehen ist die
+Wand glatt statt fleckig. Tagesszenen (`overview`) unverändert (Unterschiede nur in den Wolken). Kosten (lavapipe,
+abwechselnd gemessen, ungünstigster Ort direkt an der Laternenwand): indirekter Pass nachts +40–50 %, tags +18 %,
+gesamt ≈ +8 % bzw. +4 %; die Auswahl-Schleife selbst ist nicht messbar, es zählen die Schattenstrahlen.
+Umschaltbar: `renderer.lightSampling` (aus = bisheriger Pfad), `stats` nennt Kästen und abgetastete Lichter.
+Regressionsszene `scenes/night.json` (Bookmark `laterne`).
