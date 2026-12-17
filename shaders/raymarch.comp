@@ -68,7 +68,7 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     SurfaceWeather sw = surfaceWeather(worldMeters, n, uint(mat.params.y), U.camPos.w * s);
     o.albedo = weatherAlbedo(o.albedo, sw, uint(mat.params.y));
     o.light = sun + indirect;
-    o.direct = o.albedo * mat.params.x + weatherReflection(sw, n, rd, shadow);
+    o.direct = o.albedo * (mat.params.x + lightningLight(offsetPos, n, h.level)) + weatherReflection(sw, n, rd, shadow);
 
     o.lantern = 0.0;
     if ((features & FEATURE_LANTERN) != 0u) {

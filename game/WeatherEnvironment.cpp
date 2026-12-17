@@ -1,6 +1,5 @@
 #include "WeatherEnvironment.hpp"
 
-#include "core/Hash.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -32,18 +31,17 @@ vox::audio::EnvironmentState WeatherEnvironment::environmentAt(vox::dvec3 positi
     const float altitude = static_cast<float>(position.y) * voxelSize_;
     const vox::AtmosphereState& w = weather_.state();
     vox::audio::EnvironmentState e = environmentFromWeather(w, hour_, altitude, fogBase_ + w.fogTop);
-    e.lightningCount = lightningCount_;
-    e.lightningDistance = lightningDistance_;
-    return e;
-}
-
-void WeatherEnvironment::onLightning(float flash) {
-    if (flash > 0.8f && !flashHigh_) {
-        // The sky does not place its strikes yet: distance from a deterministic hash, 300 m .. 8 km, near ones rarer.
-        const float u = vox::hashToFloat(vox::splitmix64(++lightningCount_ * 0x9E37ull));
-        lightningDistance_ = 300.0f + 7700.0f * std::sqrt(u);
+    // The strike's place (D-W6): distance from this position (the channel's lower part), direction horizontal.
+    e.lightningCount = strike_.count;
+    if (strike_.count > 0) {
+        const vox::dvec3 listener = position * static_cast<double>(voxelSize_);
+        vox::dvec3 d = strike_.position - listener;
+        d.y = std::max(d.y + 300.0, 0.0); // the loudest part of the channel is above the foot
+        e.lightningDistance = static_cast<float>(glm::length(d));
+        const vox::vec2 h(static_cast<float>(d.x), static_cast<float>(d.z));
+        if (glm::length(h) > 1e-3f) e.lightningDirection = vox::vec3(h.x, 0.0f, h.y) / glm::length(h);
     }
-    flashHigh_ = flash > 0.5f;
+    return e;
 }
 
 } // namespace game

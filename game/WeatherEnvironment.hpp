@@ -2,6 +2,7 @@
 // Bridge from the weather (AtmosphereState, D-W1) to the audio system's EnvironmentProvider (docs/SOUND.md):
 // wind, gusts, precipitation, thunder and fog for wind noise, waves, rain sounds and air absorption.
 #include "audio/AudioTypes.hpp"
+#include "render/Sky.hpp"
 #include "world/Atmosphere.hpp"
 
 namespace game {
@@ -15,14 +16,12 @@ public:
     WeatherEnvironment(const vox::WeatherController& weather, const float& hour, const float& fogBase, const float& voxelSize)
         : weather_(weather), hour_(hour), fogBase_(fogBase), voxelSize_(voxelSize) {}
     vox::audio::EnvironmentState environmentAt(vox::dvec3 position, double time) const override;
-    // Once per frame with the sky's lightning brightness (render::Sky::lightning()): a rising edge is a new strike,
-    // counted for the thunder (EnvironmentState::lightningCount).
-    void onLightning(float flash);
+    // Once per frame with the sky's latest strike (render::Sky::strike(), D-W6): its count and place give the
+    // thunder (EnvironmentState::lightningCount, distance and direction from the listener).
+    void onLightning(const vox::LightningStrike& strike) { strike_ = strike; }
 
 private:
-    vox::u32 lightningCount_ = 0;
-    float lightningDistance_ = 3000.0f;
-    bool flashHigh_ = false;
+    vox::LightningStrike strike_;
     const vox::WeatherController& weather_;
     const float& hour_;
     const float& fogBase_;

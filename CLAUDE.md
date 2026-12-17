@@ -126,6 +126,8 @@ assets/          JSON-Daten (siehe README)
   Hindernisses + Pflanzendecke) → nasse/verschneite Oberflächen in `shadeHit` und im Abprall, Regen-/Schneepartikel
   am Ende von `taa.comp` (nicht in der History). Parameter `assets/atmosphere.json` → `precipitation`;
   `--features-off weather` schaltet alles ab.
+* Blitze (D-W6): `Sky` legt Einschläge um den Spieler (`Sky::strike()`), Kanal in `skyColor`, Blitzlicht in
+  `shadeHit`, Donner mit Entfernung/Richtung über `WeatherEnvironment`. Test: `--exec "strike 800 0 hold"`.
 
 ### ECS
 

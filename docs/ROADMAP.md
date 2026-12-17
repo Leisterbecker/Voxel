@@ -114,8 +114,10 @@
 - [ ] Inventar, Abbau mit Werkzeugen, Handwerk
 - [x] Wetter mit Auswirkungen: Regen-/Schneepartikel, nasse Oberflächen (Glanz, dunkler, Pfützen), Schneedecke auf
       Oberseiten mit Kanten, überdachte Stellen bleiben trocken (Niederschlagskarte, D-W5)
-- [ ] Blitze mit Ort und Lichtblitz in der Szene (Donner mit Laufzeit für den Ton); Regenringe auf Wasser und
-      Pfützen, Spritzer; Schnee, der sich langsam aufbaut bzw. taut (`snowCover` über die Zeit)
+- [x] Blitze mit Ort: Kanal mit Verzweigung am Himmel, Wolken leuchten über dem Einschlag, Blitzlicht mit Schatten in
+      der Szene, Donner mit echter Entfernung und Richtung (D-W6)
+- [ ] Regenringe auf Wasser und Pfützen, Spritzer; Schnee, der sich langsam aufbaut bzw. taut (`snowCover` über die
+      Zeit); Einschläge in hohe Punkte (Bäume, Türme)
 - [ ] Wettersystem: wandernde Fronten / Makrosimulation setzt `AtmosphereState` (statt Tagesablauf)
 - [x] Wetter für den Ton: `EnvironmentProvider` aus dem `AtmosphereState` (Wind, Böen, Niederschlag, Gewitter, Nebel; D-W4)
 - [ ] Wetter für den Ton: Blitz-Ereignisse mit Ort (Donner mit Laufzeit), Temperatur und Luftfeuchte im Wetterzustand

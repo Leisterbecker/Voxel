@@ -746,6 +746,8 @@ int Game::run() {
         if (const auto trace = prof::pollTraceFinished(); !trace.empty()) log::info("Trace fertig: {}", trace.string());
         if (timeRuns_) hour_ = std::fmod(hour_ + dt / 60.0f * timeSpeed_, 24.0f); // time.speed hours per minute
         weather_.update(dt, hour_);
+        // Lightning strikes around the player (D-W6), the bolt's foot on the valley floor.
+        sky_.setObserver(registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_), fogBase_);
         sky_.update(dt, weather_.state());
         if (const auto changed = watcher_->poll(); !changed.empty() && autoReload_) {
             std::string list;
@@ -793,7 +795,7 @@ int Game::run() {
         if (inspector_.open) inspector_.update(inspectorContext());
         if (audio_) {
             playerAudio_->update(tr, body, pc, *world_, time, dt);
-            weatherEnvironment_.onLightning(sky_.lightning());
+            weatherEnvironment_.onLightning(sky_.strike());
             audio::AudioSystem::Frame af;
             af.world = world_.get();
             af.generator = generator_.get();
