@@ -24,6 +24,7 @@ struct MaterialDef {
     float variation = 0.08f; // per-voxel brightness jitter
     float emissive = 0.0f;
     float tint = 0.1f;       // strength of low-frequency color patches
+    float sway = 0.0f;       // bends in the wind (plants; 0 = rigid, 1 = grass), D-R4
     u32 flags = MAT_SOLID;
     std::string acoustic; // sound category (sounds.json); empty = default for the material type
 };
@@ -31,7 +32,7 @@ struct MaterialDef {
 // Layout must match `Material` in shaders/common.glsl (std430).
 struct GpuMaterial {
     vec4 color;  // rgb, variation
-    vec4 params; // emissive, flags, tint, unused
+    vec4 params; // emissive, flags, tint, sway
 };
 
 class MaterialRegistry {

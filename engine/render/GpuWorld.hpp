@@ -33,7 +33,12 @@ class GpuWorld : public ChunkGpuSink {
 public:
     static constexpr int FRAMES = 2;
     static constexpr int MAX_BRICK_POOLS = 16; // must match shaders/common.glsl
-    static constexpr size_t GPU_BRICK_BYTES = sizeof(Brick); // 1 KiB, must match BRICK_WORDS in common.glsl
+    static constexpr size_t GPU_BRICK_BYTES = sizeof(Brick);
+    // Flag on dense brick entries in the record buffer: the brick holds plants that bend in the wind (D-R4).
+    static constexpr u32 BRICK_SWAY = 0x40000000u; // must match shaders/common.glsl
+    // In flagged bricks a voxel word is material (low 12 bits) | sway voxels below it (top 4 bits); bricks with larger
+    // material ids are not flagged.
+    static constexpr u32 SWAY_MATERIAL_MASK = 0xFFFu; // 1 KiB, must match BRICK_WORDS in common.glsl
 
     void init(VulkanContext& vk, const WorldSettings& settings, size_t brickBudgetMB, u32 recordCapacity,
               size_t stagingMB, const std::vector<GpuMaterial>& materials);
@@ -63,6 +68,8 @@ public:
     // Brick pool i (i < brickPoolCount(); the shader binds MAX_BRICK_POOLS, unused ones alias pool 0).
     const Buffer& brickPool(int i) const { return brickPools_[i]; }
     const Buffer& occupancyBuffer() const { return occupancy_; }
+    // Per brick: cells holding plant voxels that can bend (2+ swaying voxels below them); valid for BRICK_SWAY bricks.
+    const Buffer& swayOccupancyBuffer() const { return swayOccupancy_; }
     int brickPoolCount() const { return static_cast<int>(brickPools_.size()); }
     u32 brickPoolShift() const { return brickPoolShift_; }
     const Buffer& materialBuffer() const { return materials_; }
@@ -86,8 +93,8 @@ public:
     Stats stats() const;
 
 private:
-    // Upload targets: GRID, RECORDS, OCCUPANCY, then one per brick pool (BRICKS + pool index).
-    enum Target : int { GRID = 0, RECORDS = 1, OCCUPANCY = 2, BRICKS = 3 };
+    // Upload targets: GRID, RECORDS, OCCUPANCY, SWAY_OCCUPANCY, then one per brick pool (BRICKS + pool index).
+    enum Target : int { GRID = 0, RECORDS = 1, OCCUPANCY = 2, SWAY_OCCUPANCY = 3, BRICKS = 4 };
     static constexpr int TARGET_COUNT = BRICKS + MAX_BRICK_POOLS;
     struct Op {
         int target;
@@ -109,7 +116,7 @@ private:
     WorldSettings settings_;
     Buffer grid_, records_, materials_;
     std::vector<Buffer> brickPools_;
-    Buffer occupancy_;
+    Buffer occupancy_, swayOccupancy_;
     u32 brickPoolShift_ = 0;
     std::array<Buffer, FRAMES> staging_;
     size_t stagingSize_ = 0;
@@ -127,6 +134,7 @@ private:
     };
     std::vector<std::vector<LocalLight>> recordLights_;
     std::vector<u8> emissive_; // per material id: 1 if it glows
+    std::vector<u8> sway_;     // per material id: 1 if it bends in the wind
     std::vector<GpuMaterial> materialTable_;
     std::shared_ptr<const std::vector<LightBox>> lights_ = std::make_shared<std::vector<LightBox>>();
     bool outOfMemory_ = false;

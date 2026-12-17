@@ -34,7 +34,7 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     float s = float(1 << h.level);
     vec3 pos = ro + rd * h.t; // level-0 units, relative
     vec3 n = vec3(h.normal);
-    ivec3 absVoxel = h.voxel + U.origin.xyz / (1 << h.level);
+    ivec3 absVoxel = h.voxel - h.shift + U.origin.xyz / (1 << h.level); // bent plants keep their color (D-R4)
     vec3 worldMeters = (pos + vec3(U.origin.xyz)) * U.camPos.w;
     o.albedo = materialAlbedo(h.mat, absVoxel, worldMeters);
     Material mat = materials[h.mat];
@@ -166,8 +166,10 @@ void main() {
 
     uint skip = (features & FEATURE_WATER) != 0u ? 0u : MAT_LIQUID;
     gUseLodRegions = true;
+    gSway = U.sway.x > 0.0;
     Hit h = traceRay(ro, rd, 0.0, 1e7, 0, skip);
     gUseLodRegions = false;
+    gSway = false;
     const vec4 noPos = vec4(0.0, 0.0, 0.0, -1.0);
     if (U.instances.x > 0.5) {
         InstanceHit ih = traceInstances(ro, rd, 0.0, h.hit ? h.t : 1e7, false, -1);

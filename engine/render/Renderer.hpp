@@ -66,6 +66,9 @@ struct FrameUniforms {
     vec4 lights;         // emissive lights sampled directly (filled by the Renderer, D-R2): x: count, y: weight
                          // threshold relative to the adapted scene luminance (lower: indirect ray only), zw: unused
     vec4 instances;      // dynamic voxel instances (filled by the Renderer, D-R3): x: count, y: groups, zw: unused
+    vec4 sway;           // plants in the wind (filled by the Renderer, D-R4): x: strength (0 = off), y: range
+                         // (level-0 voxels), z: lean per m/s, w: flutter per m/s
+    vec4 swayTime;       // x: animation time of the plants (s)
 };
 
 // One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.
@@ -126,6 +129,11 @@ public:
     // Optional: called at the start of every frame with the frame time (s) to fill the instance list (demo/tests).
     std::function<void(double time, std::vector<VoxelInstance>& out)> instanceProvider;
     int instanceCount() const { return instanceCount_; }
+
+    // Plants bending in the wind (D-R4): strength (0 = off), range in meters, lean and flutter (bend per m/s of
+    // wind and m^2 of height above the plant's base, in meters).
+    float windSway = 1.0f, windSwayRange = 40.0f, windSwayLean = 0.05f, windSwayFlutter = 0.03f;
+    float windSwayTime = -1.0f; // >= 0: fixed animation time (scripts, recordings), else the frame time
     int voxelModelCount() const { return static_cast<int>(modelInfos_.size()); }
     ivec3 voxelModelSize(u32 model) const { return ivec3(modelInfos_.at(model).info); }
     // The world's GPU buffers were recreated (asset reload): rebind them. The GPU must be idle.
