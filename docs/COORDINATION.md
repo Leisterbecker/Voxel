@@ -106,14 +106,13 @@ diese Runde), danach Branches umbenennen und Sitzungen „Voxel: <branch>“ nen
 | 1 | Rendering `claude/dreamy-meitner-4mepd0` | **gemergt** (nach OK des Nutzers) |
 | 2 | Wetter `claude/weather-atmosphere` | **gemergt** (nach OK des Nutzers, `3181eb7`) |
 | 3 | Welt `claude/worldgen` | nichts zu mergen (alles bereits integriert bis `5b34f83`) |
-| 4 | Tools `claude/happy-franklin-w5xoia` | **bereit** (rebased auf `0e8c4ea`), OK des Nutzers liegt vor |
+| 4 | Tools `claude/happy-franklin-w5xoia` | **gemergt** (`15c0ff2`, nach OK des Nutzers) |
 | 5 | Sound `claude/sound` | bereit (2 Commits auf `66fb791`, `--audio-test`); berührt auch `WorldGenerator` (`climateAt`, `undergroundBiomeAt`) – Welt nutzt das für den Inspektor |
 
 ## Merge-Warteschlange (wartet auf OK des Nutzers)
 
 | Branch | Inhalt | Getestet | Gemeinsame Dateien | Status |
 |---|---|---|---|---|
-| `claude/happy-franklin-w5xoia` (Tools) | Ingame-Karte (M, Minimap, 6 Ebenen, Teleport) + `--map`-Ebenen; Konsole (`^`/F4) mit cvars, Laufzeit-Patches `set datei.pfad`, Hot-Reload; Bookmarks, Kamerapfade, Szenen (`--scene`), Benchmarks, `--compare`; Profiler (F5), Perfetto-Trace, Tracy optional. Entscheidungen D-T1…D-T5 | Linux Release + Tracy-Build; `--map-verify` 98,8 %; `scenes/overview.json` zweimal, Vergleich gleich (< 1 % Restrauschen); Konsole/Reload/Profile/Trace per `--exec`; **nicht auf Windows gebaut** | `game/Game.*`, `engine/render/Renderer.*` (8 GPU-Zeitstempel, Upload-Hook, UI-Screenshot), `GpuWorld.*` (`updateMaterials`, Upload-Zähler), `World.*` (Statistik, `waitIdle`, Edits übernehmen), `WorldGenerator.*`/`Noise.*` (Kartenabfragen), `assets/biomes.json` (`label`, `mapColor`), `CMakeLists.txt`/`cmake/Dependencies.cmake`/`CMakePresets.json` (Option `VOX_TRACY`), Doku | rebased auf `0e8c4ea` (nach Rendering- und Wetter-Merge), OK des Nutzers liegt vor |
 
 ### Bekannte Konflikte für die nächsten Merges
 - **Entscheidungsnummern:** `claude/happy-franklin-w5xoia` nutzt D12–D16 (Karte, Hot-Reload, Szenen,
@@ -128,6 +127,7 @@ diese Runde), danach Branches umbenennen und Sitzungen „Voxel: <branch>“ nen
 
 | Datum | Branch | Inhalt |
 |---|---|---|
+| 2026-12-17 | `claude/happy-franklin-w5xoia` → `15c0ff2` | Tools D-T1…D-T5: Ingame-Karte + `--map`-Ebenen, Konsole/cvars/Laufzeit-Patches/Hot-Reload, Bookmarks, Kamerapfade, Szenen, Benchmarks, `--compare`, Profiler (F5), Perfetto-Trace, Tracy optional |
 | 2026-12-17 | `claude/weather-atmosphere` | Atmosphäre & Wetter D-W1–D-W3: `AtmosphereState`/`weather.json`, physikalischer Himmel, volumetrisches Licht (Merge `3181eb7`) |
 | 2026-12-16 | `claude/dreamy-meitner-4mepd0` → `e94cf9a` | Rendering-Performance D-R1 (Traversierung, indirektes Licht halbe Auflösung, Belegungsmasken, Inhaltsobergrenze, Pool-Spezialisierung, GPU-ms je Pass) |
 | 2026-12-16 | `claude/micro-voxel-engine` | Weltgenerierung bis „Wetlands, shores, water plants“ (`5b34f83`) direkt im Integrationsbranch (vor Einführung dieser Regeln) |
