@@ -1,0 +1,85 @@
+{
+  "//": "Kanten und Uebergaenge (D-G8): Waldmantel und Saum zwischen Wiese und Birkenwald, Schilfguertel am See, Geroell am Hangfuss.",
+  "size": [
+    960,
+    540
+  ],
+  "defaults": {
+    "hour": 10,
+    "debugView": 0
+  },
+  "shots": [
+    {
+      "name": "waldrand_auge",
+      "pos": [
+        -78.0,
+        4.9,
+        -1324.0
+      ],
+      "look": [
+        90.0,
+        -4.0
+      ]
+    },
+    {
+      "name": "waldrand_oben",
+      "pos": [
+        -100.0,
+        28.0,
+        -1324.0
+      ],
+      "look": [
+        90.0,
+        -22.0
+      ]
+    },
+    {
+      "name": "schilf_auge",
+      "pos": [
+        -76.0,
+        4.3,
+        -1326.0
+      ],
+      "look": [
+        -90.0,
+        -8.0
+      ]
+    },
+    {
+      "name": "schilf_oben",
+      "pos": [
+        -68.0,
+        15.0,
+        -1326.0
+      ],
+      "look": [
+        -90.0,
+        -28.0
+      ]
+    },
+    {
+      "name": "geroell_auge",
+      "pos": [
+        -1436.0,
+        6.3,
+        -1500.0
+      ],
+      "look": [
+        180.0,
+        0.0
+      ]
+    },
+    {
+      "name": "geroell_oben",
+      "pos": [
+        -1436.0,
+        24.0,
+        -1530.0
+      ],
+      "look": [
+        180.0,
+        -22.0
+      ]
+    }
+  ]
+}

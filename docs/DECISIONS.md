@@ -784,3 +784,25 @@ Körper: `Game` meldet je Bild alle `CharacterBody` am Boden (Spieler, Tiere) mi
 `interaction`. Prüfen: Debug-Ansicht 8 (grün = weggedrückt, weiß = niedergetreten), `wind` nennt die Zahl der Körper.
 Unterschied zur Schneedecke: Niedertreten verändert keine Voxel; Spuren im Schnee wären ein eigener Schritt.
 
+## D-G8 – Kanten und Übergänge: Waldmantel, Schilfgürtel, Geröll am Hangfuß
+Roadmap „Welt mit Charakter“, Punkt 2. Biomgrenzen sollen eigene Zonen bilden statt harter Wechsel.
+- **Kantenstärke `edge`** (`SiteInfo::edge`, `WorldGenerator::edgeAt`): Biome tragen `"canopy": true` (Wald, Birkenwald,
+  Taiga). Für eine Stelle wird der Abstand im Klimaraum (Temperatur/Feuchte wie `selectBiome` sie sieht) zur nächsten
+  Klimabox eines Bioms der anderen Art bestimmt und über den örtlichen Gradienten der Klimarauschfelder (4 Punktabfragen) in
+  Meter umgerechnet; ein `selectBiome` am nächsten Punkt prüft, ob dort wirklich die andere Art gewinnt. Bis `edgeReach`
+  (18 m) fällt der Wert von 1 auf 0. Kein Abtasten von Nachbarspalten, daher billig; berechnet nur, wenn eine Regel ein
+  `edge`-Fenster hat. Höhengrenzen (Baumgrenze) zählen noch nicht.
+- **Regeln je Vegetationseintrag** (`biomes.json` → `vegetation[].site`, zusätzlich zur Regel der Struktur): so wachsen am
+  Waldrand Büsche, große Büsche und Jungbäume (Waldmantel, `clearing: false`), auf der Wiesenseite Büsche, einzelne Birken,
+  Fingerhut und Farn (Saum) – mit `"outside": 0` nur dort.
+- **Schilfgürtel**: neue Struktur `reed_belt` (Schilf im Stillwasser 0,05–0,9 m tief), dicht und in Gruppen in den
+  Klimabiomen; deren Spalten liegen im flachen Wasser (das Uferbiom beginnt erst 0,1 m unter dem Spiegel).
+- **Geröll am Hangfuß** (`SiteInfo::scree`, Hydrologie-Kachel): eine Zelle ist Hangfuß, wenn sie selbst flach ist und eine
+  höhere Nachbarzelle (bis 2 Zellen) steil. Dort Kies als `groundPatch` (`"site": {"scree": …}`), kleine Steine und Felsen.
+- **Würfelwurf nur über passende Einträge**: Bisher nahmen Wasserpflanzen (Seerosen, Laichkraut …) auch an Land am Wurf
+  teil und wurden danach verworfen – in Wald und Wiese gingen so ~12 % der Würfe der Bodenebene verloren, ein dichter
+  Schilfgürtel hätte 75 % gekostet. Jetzt zählen Wasserpflanzen nur bei passender Wassertiefe, Landpflanzen nur an Land.
+  Dadurch etwas mehr Kleinpflanzen an Land.
+- Neue Bodenflecken werden **hinten** an `groundPatches` angehängt: Das Rauschfeld eines Flecks hängt von seinem Index ab,
+  vorn eingefügte Einträge verschieben sonst alle vorhandenen Flecken.
+Kosten: Chunk-Generierung unverändert (Messstreuung). Testszene `scenes/edges.json`.

@@ -301,6 +301,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                 veg.clump = v.value("clump", layers_[li].clump);
                 veg.seed = hashCombine(static_cast<u64>(si) * 0x9E37 + static_cast<u64>(li), 0xC1u);
                 veg.clearing = v.value("clearing", true);
+                if (v.contains("site")) veg.site.parse(v["site"]);
                 s.vegetation.push_back(veg);
                 // A structure wider than the layer's search radius would be cut off at chunk borders.
                 double needed = structures_.get(si).radiusMeters * toVox + 2.0;
@@ -347,6 +348,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             s.terraceStrength = tr.value("terraceStrength", 0.0f);
         }
         s.special = b.value("special", std::string());
+        s.canopy = b.value("canopy", false);
         s.mapColor = b.contains("mapColor") ? hexToSrgb(b["mapColor"].get<std::string>())
                                             : linearToSrgb(mats_.get(s.surface).color);
         return s;
@@ -599,6 +601,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         c.wet = hs.wet;
         c.waterDist = hs.waterDist;
         c.gradient = hs.gradient;
+        c.scree = hs.scree;
         c.waterKind = water > -1e29f ? (hs.lake > 0.0f ? 2 : 1) : 0;
         c.biome = selectBiome(h, temp, humid, r.detail * 0.03f);
         auto allowed = [&](int special) {
@@ -664,6 +667,7 @@ SiteInfo WorldGenerator::site(const Raw& r, const Composed& c, double x, double 
     s.aboveWater = (c.rawHeight - waterTop) * voxelSize_;
     s.waterDist = c.waterDist < 1e8f ? c.waterDist * voxelSize_ : 1e9f;
     s.flow = c.flow;
+    s.scree = c.scree;
     s.slope = glm::length(c.gradient);
     // Aspect: a slope facing north rises towards the south (+z). Flat ground has no aspect.
     if (s.slope > 1e-4f) s.north = c.gradient.y / s.slope * smoothstep(0.06f, 0.3f, s.slope);
@@ -693,9 +697,38 @@ SiteInfo WorldGenerator::site(const Raw& r, const Composed& c, double x, double 
     return s;
 }
 
+// Forest edge (D-G8): distance to the nearest climate box of a biome of the other kind (canopy vs. open), in meters
+// via the local gradient of the climate noise, verified with selectBiome (another biome may take that spot first).
+float WorldGenerator::edgeAt(const Raw& r, int biome, double x, double z, float h) const {
+    const SurfaceBiome& self = surface_[rootBiome(biome)];
+    if (!self.special.empty()) return 0.0f;
+    const float jit = r.detail * 0.03f;
+    const float te = r.temp * 0.5f + 0.5f + jit, he = r.humid * 0.5f + 0.5f - jit; // as selectBiome sees them
+    const double d = 8.0 / voxelSize_;
+    const float t0 = r.temp * 0.5f, h0 = r.humid * 0.5f;
+    const vec2 gt((nTemp_.point2D(x + d, z) * 0.5f - t0) / static_cast<float>(d), (nTemp_.point2D(x, z + d) * 0.5f - t0) / static_cast<float>(d));
+    const vec2 gh((nHumid_.point2D(x + d, z) * 0.5f - h0) / static_cast<float>(d), (nHumid_.point2D(x, z + d) * 0.5f - h0) / static_cast<float>(d));
+    const float vt = std::max(glm::length(gt), 1e-7f), vh = std::max(glm::length(gh), 1e-7f); // per voxel
+    float best = 1e30f;
+    for (int o : biomeOrder_) {
+        const SurfaceBiome& ob = surface_[o];
+        if (ob.canopy == self.canopy || h < ob.elevation.x || h > ob.elevation.y) continue;
+        const float tt = std::clamp(te, ob.temperature.x + 0.002f, ob.temperature.y - 0.002f);
+        const float hh = std::clamp(he, ob.humidity.x + 0.002f, ob.humidity.y - 0.002f);
+        const float dm = std::sqrt(((tt - te) / vt) * ((tt - te) / vt) + ((hh - he) / vh) * ((hh - he) / vh)) * voxelSize_;
+        if (dm >= best || dm > edgeReach_) continue;
+        if (surface_[selectBiome(h, tt - jit, hh + jit, jit)].canopy == self.canopy) continue; // hidden by another biome
+        best = dm;
+    }
+    return best > edgeReach_ ? 0.0f : 1.0f - smoothstep(0.0f, edgeReach_, best);
+}
+
 SiteInfo WorldGenerator::siteAt(double x, double z) const {
     const Raw raw = sampleRaw(x, z);
-    return site(raw, compose(raw, x, z, false), x, z);
+    const Composed c = compose(raw, x, z, false);
+    SiteInfo si = site(raw, c, x, z);
+    si.edge = edgeAt(raw, c.biome, x, z, c.rawHeight);
+    return si;
 }
 
 int WorldGenerator::selectBiome(float heightVox, float temp, float humid, float jitter) const {
@@ -1080,15 +1113,21 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 // Site conditions (D-G5), computed once per candidate if any species here cares.
                 SiteInfo si;
                 bool haveSite = false;
-                auto siteFactor = [&](int structure) {
-                    const SiteRule& rule = structures_.get(structure).site;
+                bool haveEdge = false;
+                auto ruleFactor = [&](const SiteRule& rule) {
                     if (!rule.active) return 1.0f;
                     if (!haveSite) si = site(raw, c, x, z), haveSite = true;
+                    if (rule.usesEdge && !haveEdge) si.edge = edgeAt(raw, c.biome, x, z, c.rawHeight), haveEdge = true;
                     return rule.factor(si);
                 };
+                // Only entries that can grow here take part in the roll (D-G8): water plants at a matching depth, land
+                // plants on dry ground. Otherwise e.g. a dense reed belt would use up most rolls on land.
+                const float depthHere = (waterTop - c.rawHeight) * voxelSize_;
                 for (const auto& v : biome.vegetation) {
                     if (v.layer != static_cast<int>(li)) continue;
-                    acc += v.density * vegetationFactor(v, x, z) * siteFactor(v.structure) *
+                    const Structure& vs = structures_.get(v.structure);
+                    if (vs.inWater || vs.onWater ? (depthHere < vs.waterDepth.x || depthHere > vs.waterDepth.y) : wet) continue;
+                    acc += v.density * vegetationFactor(v, x, z) * ruleFactor(structures_.get(v.structure).site) * ruleFactor(v.site) *
                            (!v.clearing ? 1.0f : layer.role == 1 ? forest : (layer.role == 2 ? 1.0f + biome.clearingEdgeBoost * edge : 1.0f));
                     if (roll < acc) {
                         chosen = v.structure;

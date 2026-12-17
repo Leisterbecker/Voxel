@@ -67,12 +67,15 @@
     {
       "name": "mountains", "label": "Berge", "mapColor": "#807f73", "priority": 90, "elevation": [46, 92],
       "groundPatches": [ { "material": "gravel", "share": 0.08, "scale": 3.0, "grass": 0.2 },
-                         { "material": "moss", "share": 0.05, "scale": 2.0, "grass": 0.5 } ],
+                         { "material": "moss", "share": 0.05, "scale": 2.0, "grass": 0.5 }, { "material": "gravel", "share": 0.55, "scale": 2.0, "grass": 0.15, "site": { "scree": [0.3, 1] } } ],
       "surface": "mountain_grass", "subsurface": "gravel", "cliff": "stone", "underwater": "gravel",
       "strata": ["stone", "stone_dark", "stone_light", "stone"], "strataThickness": 2.0,
       "grass": { "density": 0.35, "maxHeight": 0.3, "materials": ["grass_blade_cold", "grass_blade"] },
       "flowers": { "density": 0.01, "materials": ["flower_blue", "flower_white"] },
       "vegetation": [
+        { "layer": "floor", "structure": "stones_small", "density": 0.2, "site": { "scree": [0.3, 1], "outside": 0 } },
+        { "layer": "small", "structure": "rock", "density": 0.06, "site": { "scree": [0.35, 1], "outside": 0 } },
+        { "layer": "small", "structure": "rock_bare", "density": 0.04, "site": { "scree": [0.45, 1], "outside": 0 } },
         { "layer": "small", "structure": "rock_bare", "density": 0.04 },
         { "layer": "small", "structure": "boulder_bare", "density": 0.02 },
         { "layer": "floor", "structure": "stones_small", "density": 0.03 },
@@ -109,7 +112,7 @@
       ]
     },
     {
-      "name": "taiga", "label": "Taiga", "mapColor": "#38614d", "priority": 40, "climate": { "temperature": [0.0, 0.38] },
+      "name": "taiga", "canopy": true, "label": "Taiga", "mapColor": "#38614d", "priority": 40, "climate": { "temperature": [0.0, 0.38] },
       "clearings": { "scale": 80, "share": 0.15, "edgeBoost": 1.5, "canopyGrass": 0.5 },
       "groundPatches": [
         { "material": "sand_forest", "share": 0.35, "scale": 2.5, "grass": 0.3, "site": { "sand": [0.5, 1] } },
@@ -117,7 +120,7 @@
         { "material": "moss", "share": 0.25, "scale": 3.0, "grass": 0.35, "site": { "moisture": [0.72, 1] } },
         { "material": "moss", "share": 0.18, "scale": 4.0, "grass": 0.3 },
         { "material": "leaf_litter_dark", "share": 0.06, "scale": 3.0, "grass": 0.2 }
-      ],
+, { "material": "gravel", "share": 0.55, "scale": 2.0, "grass": 0.15, "site": { "scree": [0.3, 1] } } ],
       "vegetationExtra": [ { "layer": "floor", "structure": "blueberry", "density": 0.04, "cluster": 10, "clump": 0.9 } ],
       "patches": [
         { "name": "mossy_boulders", "label": "Moosblöcke", "mapColor": "#4a6e4a", "scale": 60, "share": 0.07,
@@ -137,6 +140,13 @@
       "flowers": { "density": 0.01, "materials": ["flower_blue", "flower_white"] },
       "ground": { "trails": 0.9, "oldPaths": 0.8, "mud": 0.06 },
       "vegetation": [
+        { "layer": "small", "structure": "bush_large", "density": 0.3, "clearing": false, "site": { "edge": [0.35, 1], "outside": 0 } },
+        { "layer": "small", "structure": "bush", "density": 0.25, "clearing": false, "site": { "edge": [0.3, 1], "outside": 0 } },
+        { "layer": "large", "structure": "spruce_small", "density": 0.12, "clearing": false, "site": { "edge": [0.4, 1], "outside": 0 } },
+        { "layer": "floor", "structure": "reed_belt", "density": 0.75, "cluster": 8, "clump": 0.6 },
+        { "layer": "floor", "structure": "stones_small", "density": 0.2, "site": { "scree": [0.3, 1], "outside": 0 } },
+        { "layer": "small", "structure": "rock", "density": 0.06, "site": { "scree": [0.35, 1], "outside": 0 } },
+        { "layer": "small", "structure": "rock_bare", "density": 0.04, "site": { "scree": [0.45, 1], "outside": 0 } },
         { "layer": "large", "structure": "alder", "density": 0.12, "cluster": 25, "clump": 0.5 },
         { "layer": "floor", "structure": "lily_pads", "density": 0.04 },
         { "layer": "floor", "structure": "pondweed", "density": 0.05 },
@@ -163,11 +173,11 @@
       ]
     },
     {
-      "name": "birch_forest", "label": "Birkenwald", "mapColor": "#739e40", "priority": 35, "climate": { "temperature": [0.38, 0.6], "humidity": [0.5, 0.6] },
+      "name": "birch_forest", "canopy": true, "label": "Birkenwald", "mapColor": "#739e40", "priority": 35, "climate": { "temperature": [0.38, 0.6], "humidity": [0.5, 0.6] },
       "clearings": { "scale": 60, "share": 0.2, "edgeBoost": 1.5, "canopyGrass": 0.7 },
       "groundPatches": [ { "material": "sand_forest", "share": 0.35, "scale": 2.5, "grass": 0.35, "site": { "sand": [0.5, 1] } },
                          { "material": "moss", "share": 0.25, "scale": 3.0, "grass": 0.35, "site": { "north": [0.3, 1] } },
-                         { "material": "moss", "share": 0.05, "scale": 3.0, "grass": 0.4 } ],
+                         { "material": "moss", "share": 0.05, "scale": 3.0, "grass": 0.4 }, { "material": "gravel", "share": 0.55, "scale": 2.0, "grass": 0.15, "site": { "scree": [0.3, 1] } } ],
       "patches": [
         { "name": "blueberry_floor", "label": "Heidelbeerteppich", "mapColor": "#4f6a4a", "scale": 55, "share": 0.1,
           "grass": { "density": 0.2 },
@@ -180,6 +190,13 @@
       "flowers": { "density": 0.03, "materials": ["flower_white", "flower_yellow", "flower_purple"] },
       "ground": { "trails": 1.0, "oldPaths": 1.0, "mud": 0.04 },
       "vegetation": [
+        { "layer": "small", "structure": "bush_large", "density": 0.3, "clearing": false, "site": { "edge": [0.35, 1], "outside": 0 } },
+        { "layer": "small", "structure": "bush", "density": 0.25, "clearing": false, "site": { "edge": [0.3, 1], "outside": 0 } },
+        { "layer": "large", "structure": "birch", "density": 0.12, "clearing": false, "site": { "edge": [0.4, 1], "outside": 0 } },
+        { "layer": "floor", "structure": "reed_belt", "density": 0.75, "cluster": 8, "clump": 0.6 },
+        { "layer": "floor", "structure": "stones_small", "density": 0.2, "site": { "scree": [0.3, 1], "outside": 0 } },
+        { "layer": "small", "structure": "rock", "density": 0.06, "site": { "scree": [0.35, 1], "outside": 0 } },
+        { "layer": "small", "structure": "rock_bare", "density": 0.04, "site": { "scree": [0.45, 1], "outside": 0 } },
         { "layer": "large", "structure": "alder", "density": 0.1, "cluster": 25, "clump": 0.5 },
         { "layer": "large", "structure": "pine", "density": 0.04 },
         { "layer": "small", "structure": "heather", "density": 0.02, "clump": 0.6 },
@@ -205,7 +222,7 @@
       ]
     },
     {
-      "name": "forest", "label": "Wald", "mapColor": "#33732e", "priority": 30, "climate": { "humidity": [0.56, 1.0] },
+      "name": "forest", "canopy": true, "label": "Wald", "mapColor": "#33732e", "priority": 30, "climate": { "humidity": [0.56, 1.0] },
       "//variety": "D-G4: clearings with thick edges, thin grass under the canopy, leaf litter and moss; micro-biomes below.",
       "clearings": { "scale": 70, "share": 0.18, "edgeBoost": 2.0, "canopyGrass": 0.4 },
       "groundPatches": [
@@ -214,7 +231,7 @@
         { "material": "moss", "share": 0.25, "scale": 3.0, "grass": 0.35, "site": { "moisture": [0.72, 1] } },
         { "material": "leaf_litter", "share": 0.14, "scale": 5.0, "grass": 0.15 },
         { "material": "moss", "share": 0.07, "scale": 3.0, "grass": 0.3 }
-      ],
+, { "material": "gravel", "share": 0.55, "scale": 2.0, "grass": 0.15, "site": { "scree": [0.3, 1] } } ],
       "vegetationExtra": [ { "layer": "floor", "structure": "foxgloves", "density": 0.008, "cluster": 12, "clump": 0.95 } ],
       "patches": [
         { "name": "fern_hollow", "label": "Farnsenke", "mapColor": "#3f7a3a", "scale": 60, "share": 0.08,
@@ -253,6 +270,13 @@
       "flowers": { "density": 0.008, "materials": ["flower_white", "flower_purple"] },
       "ground": { "trails": 1.0, "oldPaths": 1.0, "mud": 0.07 },
       "vegetation": [
+        { "layer": "small", "structure": "bush_large", "density": 0.3, "clearing": false, "site": { "edge": [0.35, 1], "outside": 0 } },
+        { "layer": "small", "structure": "bush", "density": 0.25, "clearing": false, "site": { "edge": [0.3, 1], "outside": 0 } },
+        { "layer": "large", "structure": "spruce_small", "density": 0.12, "clearing": false, "site": { "edge": [0.4, 1], "outside": 0 } },
+        { "layer": "floor", "structure": "reed_belt", "density": 0.75, "cluster": 8, "clump": 0.6 },
+        { "layer": "floor", "structure": "stones_small", "density": 0.2, "site": { "scree": [0.3, 1], "outside": 0 } },
+        { "layer": "small", "structure": "rock", "density": 0.06, "site": { "scree": [0.35, 1], "outside": 0 } },
+        { "layer": "small", "structure": "rock_bare", "density": 0.04, "site": { "scree": [0.45, 1], "outside": 0 } },
         { "layer": "large", "structure": "alder", "density": 0.14, "cluster": 25, "clump": 0.5 },
         { "layer": "large", "structure": "pine", "density": 0.035 },
         { "layer": "small", "structure": "heather", "density": 0.02, "clump": 0.6 },
@@ -294,7 +318,7 @@
         { "material": "sand_forest", "share": 0.2, "scale": 2.0, "grass": 0.45, "site": { "sand": [0.55, 1] } },
         { "material": "dirt_loose", "share": 0.025, "scale": 2.0, "grass": 0.1 },
         { "material": "moss", "share": 0.04, "scale": 3.5, "grass": 0.45 }
-      ],
+, { "material": "gravel", "share": 0.55, "scale": 2.0, "grass": 0.15, "site": { "scree": [0.3, 1] } } ],
       "vegetationExtra": [
         { "layer": "large", "structure": "boulder", "density": 0.004, "cluster": 60, "clump": 0.97, "clearing": false },
         { "layer": "floor", "structure": "lupins", "density": 0.006, "cluster": 18, "clump": 0.95 }
@@ -325,6 +349,15 @@
       "flowers": { "density": 0.045, "materials": ["flower_red", "flower_yellow", "flower_white", "flower_blue", "flower_purple"] },
       "ground": { "trails": 0.8, "oldPaths": 1.2, "mud": 0.02 },
       "vegetation": [
+        { "layer": "small", "structure": "bush_large", "density": 0.14, "site": { "edge": [0.45, 1], "outside": 0 } },
+        { "layer": "small", "structure": "bush", "density": 0.14, "site": { "edge": [0.4, 1], "outside": 0 } },
+        { "layer": "large", "structure": "birch", "density": 0.03, "site": { "edge": [0.6, 1], "outside": 0 } },
+        { "layer": "floor", "structure": "foxgloves", "density": 0.05, "clump": 0.6, "site": { "edge": [0.3, 1], "outside": 0 } },
+        { "layer": "floor", "structure": "fern", "density": 0.04, "site": { "edge": [0.5, 1], "outside": 0 } },
+        { "layer": "floor", "structure": "reed_belt", "density": 0.75, "cluster": 8, "clump": 0.6 },
+        { "layer": "floor", "structure": "stones_small", "density": 0.2, "site": { "scree": [0.3, 1], "outside": 0 } },
+        { "layer": "small", "structure": "rock", "density": 0.06, "site": { "scree": [0.35, 1], "outside": 0 } },
+        { "layer": "small", "structure": "rock_bare", "density": 0.04, "site": { "scree": [0.45, 1], "outside": 0 } },
         { "layer": "large", "structure": "alder", "density": 0.05, "cluster": 20, "clump": 0.5 },
         { "layer": "floor", "structure": "lily_pads", "density": 0.04 },
         { "layer": "floor", "structure": "pondweed", "density": 0.05 },

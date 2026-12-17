@@ -44,6 +44,7 @@ struct SurfaceBiome {
     int grassMaxHeight = 4; // voxels
     // Ground features (D26): footpath and old-path networks (multipliers on the path width, 0 = none), mud share.
     float trails = 0.0f, oldPaths = 0.0f, mud = 0.0f;
+    bool canopy = false;     // forest-like (D-G8): borders to open biomes form forest edges
     float gameTrails = 0.0f; // width multiplier of animal trails to water (D-G7), default 1 where trails > 0
     MaterialId trailMat = AIR, oldPathMat = AIR, cobbleMat = AIR, mudMat = AIR, mudWetMat = AIR;
     float grassTallShare = 0.0f; // rough share of the area covered by tall-grass patches
@@ -61,6 +62,7 @@ struct SurfaceBiome {
         float clump = 0.0f;        // 0..1 strength of the grouping (mean density stays the same)
         u64 seed = 0;
         bool clearing = true; // thinned in clearings / thickened at their edges (layer role)
+        SiteRule site;        // biome-specific site preference of this entry (D-G8), on top of the structure's
     };
     std::vector<Vegetation> vegetation;
     // Landscape variety (D-G4). Clearings: forest gaps where large trees are missing, bushes and young trees thicken
@@ -267,7 +269,7 @@ private:
         float water = -1e30f; // river/lake surface (voxels) at this column, -inf if none (sea is separate)
         u8 waterKind = 0;     // 0 none/sea, 1 river, 2 lake/pond/bog pool
         // Hydrology context for site conditions (D-G5)
-        float flow = 0.0f, wet = 0.0f, waterDist = 1e9f; // waterDist in voxels
+        float flow = 0.0f, wet = 0.0f, waterDist = 1e9f, scree = 0.0f; // waterDist in voxels
         vec2 gradient{0.0f};
     };
     struct House {
@@ -359,6 +361,9 @@ private:
     float settle(float h, double x, double z, bool* onPath, bool* inVillage) const;
     int selectBiome(float heightVox, float temp, float humid, float jitter) const;
     SiteInfo site(const Raw& r, const Composed& c, double x, double z) const;
+    // Forest edge (D-G8): 0..1, 1 at the climate border between a canopy biome and an open one.
+    float edgeAt(const Raw& r, int biome, double x, double z, float heightVox) const;
+    float edgeReach_ = 18.0f; // m
     std::shared_ptr<const Column> column(int level, i64 cx, i64 cz) const;
     std::shared_ptr<Column> buildColumn(int level, i64 cx, i64 cz) const;
     void collectPlacements(Column& col, int level, i64 x0, i64 z0, i64 extent) const;

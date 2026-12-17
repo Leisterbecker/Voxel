@@ -180,7 +180,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       - [x] Standortfelder Feuchte/Boden/Exposition, Arten und Bodenflecken nach Standort, Erle (D-G5)
       - [x] Moos an der Nordseite von Stämmen und Felsen, Pilze am Totholz (D-G6)
       - [x] Wildwechsel und Trampelpfade zum Wasser entlang des Abflussbaums (D-G7)
-2. - [ ] **Kanten und Übergänge**: Biomgrenzen als eigene Zonen – Waldmantel (Büsche, Jungbäume), Schilfgürtel,
+2. - [x] **Kanten und Übergänge** (D-G8; Höhengrenzen/Baumgrenze noch offen): Biomgrenzen als eigene Zonen – Waldmantel (Büsche, Jungbäume), Schilfgürtel,
       Geröllfelder am Hangfuß – statt harter Wechsel.
 3. - [ ] **Alter und Zerfall**: Bäume in Altersstufen, umgestürzte Riesen mit Jungwuchs, Efeu an Ruinen, eingesunkene
       Wege, Spuren früherer Edits.

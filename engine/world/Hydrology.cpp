@@ -378,6 +378,29 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
                 t->gradX[i + j * n] = static_cast<i8>(std::lround(std::clamp(gx, -1.0f, 1.0f) * 127.0f));
                 t->gradZ[i + j * n] = static_cast<i8>(std::lround(std::clamp(gz, -1.0f, 1.0f) * 127.0f));
             }
+        // Scree (D-G8): rock falls off steep slopes and collects at their foot. A cell is scree ground if it is fairly
+        // flat itself and a higher neighbour within two cells is steep.
+        t->scree.assign(N, 0);
+        {
+            auto slopeAt = [&](int k) {
+                return std::sqrt(static_cast<float>(t->gradX[k]) * t->gradX[k] + static_cast<float>(t->gradZ[k]) * t->gradZ[k]) / 127.0f;
+            };
+            for (int j = 2; j < n - 2; ++j)
+                for (int i = 2; i < n - 2; ++i) {
+                    const int k = i + j * n;
+                    if (h[k] < sea_) continue;
+                    const float own = slopeAt(k);
+                    if (own > 0.5f) continue;
+                    float steep = 0.0f;
+                    for (int dj = -2; dj <= 2; ++dj)
+                        for (int di = -2; di <= 2; ++di) {
+                            const int q = k + di + dj * n;
+                            if (h[q] > h[k] + cellVox_ * 0.5f) steep = std::max(steep, slopeAt(q));
+                        }
+                    const float v = smooth01(0.7f, 1.0f, steep) * (1.0f - smooth01(0.25f, 0.5f, own));
+                    t->scree[k] = static_cast<u8>(v * 255.0f);
+                }
+        }
         // Chamfer distance to the nearest stream or lake cell.
         std::vector<float> d(N, waterCap_);
         for (size_t k = 0; k < N; ++k)
@@ -717,7 +740,7 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
 
     // Coarse fields: erosion delta, wetness, lake distance and surface (bilinear, blended across tiles).
     float delta = 0.0f, wet = 0.0f, lakeDist = 0.0f, levelSum = 0.0f, levelW = 0.0f;
-    float flow = 0.0f, waterDist = 0.0f;
+    float flow = 0.0f, waterDist = 0.0f, scree = 0.0f;
     vec2 grad(0.0f);
     for (int c = 0; c < count; ++c) {
         const Tile& t = *tiles[c];
@@ -736,6 +759,7 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
             wet += tw * bw[q] * t.wet[ks[q]] / 255.0f;
             lakeDist += tw * bw[q] * t.lakeDist[ks[q]];
             flow += tw * bw[q] * t.flow[ks[q]] / 255.0f;
+            scree += tw * bw[q] * t.scree[ks[q]] / 255.0f;
             grad += tw * bw[q] * vec2(t.gradX[ks[q]], t.gradZ[ks[q]]) / 127.0f;
             waterDist += tw * bw[q] * (t.waterDist[ks[q]] == 255 ? waterCap_ + 2.0f : t.waterDist[ks[q]] / 16.0f);
             if (t.lakeLevel[ks[q]] != NONE) lw += bw[q], ls += bw[q] * t.lakeLevel[ks[q]];
@@ -745,6 +769,7 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
     out.height = h + delta;
     out.wet = wet;
     out.flow = flow;
+    out.scree = scree;
     out.gradient = grad;
     out.waterDist = waterDist >= waterCap_ ? 1e9f : waterDist * cellVox_;
     Shore shore;

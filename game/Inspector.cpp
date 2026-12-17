@@ -116,6 +116,7 @@ std::vector<std::string> Inspector::describe(const InspectorContext& ctx, const 
                                        st.moisture, SOILS[static_cast<int>(st.soil) & 3], st.sand, st.rock, st.peat, st.north,
                                        st.slope, st.flow);
         if (st.waterDist < 1e8f) site += std::format(", Wasser {:.0f} m entfernt", st.waterDist);
+        if (st.edge > 0.01f || st.scree > 0.01f) site += std::format(", Waldrand {:.2f}, Hangfuss {:.2f}", st.edge, st.scree);
         out.push_back(site);
     }
     if (!p.ground.empty() || p.inVillage)
