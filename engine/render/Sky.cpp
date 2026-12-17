@@ -60,6 +60,40 @@ void Sky::load(const nlohmann::json& j) {
     starBrightness_ = j.value("starBrightness", starBrightness_);
     airglow_ = readVec3(j, "airglow", airglow_);
     poleElevation_ = glm::radians(j.value("starPoleElevationDeg", glm::degrees(poleElevation_)));
+    if (j.contains("precipitation")) {
+        const auto& p = j.at("precipitation");
+        PrecipitationLook& q = precip_;
+        if (p.contains("rain")) {
+            const auto& r = p.at("rain");
+            q.rainCell = readVec3(r, "cell", q.rainCell);
+            q.rainDensity = r.value("density", q.rainDensity);
+            q.rainSpeed = r.value("fallSpeed", q.rainSpeed);
+            q.rainWind = r.value("windFactor", q.rainWind);
+            q.rainLength = r.value("streakLength", q.rainLength);
+            q.rainRadius = r.value("dropRadius", q.rainRadius);
+            q.rainRange = r.value("range", q.rainRange);
+            q.rainOpacity = r.value("opacity", q.rainOpacity);
+        }
+        if (p.contains("snow")) {
+            const auto& s = p.at("snow");
+            q.snowCell = readVec3(s, "cell", q.snowCell);
+            q.snowDensity = s.value("density", q.snowDensity);
+            q.snowSpeed = s.value("fallSpeed", q.snowSpeed);
+            q.snowWind = s.value("windFactor", q.snowWind);
+            q.snowRadius = s.value("flakeRadius", q.snowRadius);
+            q.snowWobble = s.value("wobble", q.snowWobble);
+            q.snowRange = s.value("range", q.snowRange);
+        }
+        q.mapTexel = p.value("mapTexel", q.mapTexel);
+        q.solidTolerance = p.value("solidTolerance", q.solidTolerance);
+        q.plantTolerance = p.value("plantTolerance", q.plantTolerance);
+        q.wetDarkening = p.value("wetDarkening", q.wetDarkening);
+        q.puddles = p.value("puddles", q.puddles);
+        q.wetReflection = p.value("wetReflection", q.wetReflection);
+        q.puddleScale = p.value("puddleScale", q.puddleScale);
+        q.snowAlbedo = readVec3(p, "snowAlbedo", q.snowAlbedo);
+        q.snowPatchScale = p.value("snowPatchScale", q.snowPatchScale);
+    }
 }
 
 float Sky::turbidity(const AtmosphereState& w) const {
@@ -88,13 +122,22 @@ vec3 Sky::transmittance(float h, float mu, float turb) const {
 }
 
 void Sky::update(float dt, const AtmosphereState& w) {
-    // Clouds drift with the wind (stronger aloft); the fog noise drifts with the surface wind.
     const vec2 wind = windVector(w);
+    // Clouds drift with the wind (stronger aloft); the fog noise drifts with the surface wind.
     cloudDrift_ += wind * 3.0f * dt;
     fogDrift_ += wind * dt;
     // Keep the drift bounded (the shaders use it as noise offset; float precision).
     for (vec2* v : {&cloudDrift_, &fogDrift_})
         for (int i = 0; i < 2; ++i) (*v)[i] = std::fmod((*v)[i], 1.0e6f);
+
+    // Precipitation particles move with the fall velocity (rain drops take up part of the wind, snow all of it).
+    // Offsets in cells, wrapped to a multiple of the shader's hash period (PRECIP_PERIOD in weather.glsl).
+    rainVelocity_ = vec3(wind.x * precip_.rainWind, -precip_.rainSpeed, wind.y * precip_.rainWind);
+    const vec3 snowVelocity(wind.x * precip_.snowWind, -precip_.snowSpeed, wind.y * precip_.snowWind);
+    constexpr float PERIOD = 1024.0f;
+    rainOffset_ = glm::mod(rainOffset_ + rainVelocity_ * dt / precip_.rainCell, vec3(PERIOD));
+    // Snow flakes also drift slowly in gusts: the wobble is added per flake in the shader.
+    snowOffset_ = glm::mod(snowOffset_ + snowVelocity * dt / precip_.snowCell, vec3(PERIOD));
 
     // Lightning: random flashes, each a short double flicker.
     flash_ *= std::exp(-dt * 9.0f);
@@ -173,6 +216,20 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.volume = vec4(static_cast<float>(std::max(vol.steps, 0)), vol.range, 0.0f, std::fmod(time, 10000.0f));
     // The sun shadow map (512 texels) covers the volumetric range around the camera with some margin.
     a.fogBase = vec4(fogDrift_, vol.range * 2.2f / 512.0f, 0.0f);
+
+    const PrecipitationLook& p = precip_;
+    const float rain = std::clamp(w.rain, 0.0f, 1.0f), snow = std::clamp(w.snow, 0.0f, 1.0f);
+    // More intensity = more particles per cell (and slightly more opaque streaks in heavy rain).
+    a.rainCell = vec4(p.rainCell, p.rainDensity * std::sqrt(rain));
+    a.rainOffset = vec4(rainOffset_, p.rainRange);
+    a.rainShape = vec4(rainVelocity_, p.rainLength);
+    a.snowCell = vec4(p.snowCell, p.snowDensity * std::sqrt(snow));
+    a.snowOffset = vec4(snowOffset_, p.snowRange);
+    a.precipLook = vec4(p.snowRadius, p.snowWobble, p.rainRadius, p.rainOpacity * (0.6f + 0.4f * rain));
+    const bool mapNeeded = rain + snow + w.wetness + w.snowCover > 1e-3f;
+    a.precipMap = vec4(p.mapTexel, p.solidTolerance, p.plantTolerance, mapNeeded ? 1.0f : 0.0f);
+    a.surfaceWet = vec4(p.wetDarkening, p.puddles, p.wetReflection, p.puddleScale);
+    a.snowSurface = vec4(p.snowAlbedo, p.snowPatchScale);
     return a;
 }
 
