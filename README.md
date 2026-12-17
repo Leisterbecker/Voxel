@@ -32,7 +32,7 @@ Pfade mit Leerzeichen (z. B. unter „Eigene Dateien“) sind kein Problem, beim
 Beim ersten Mal:
 
 ```bash
-git clone -b claude/micro-voxel-engine https://github.com/Leisterbecker/Voxel.git
+git clone -b main https://github.com/Leisterbecker/Voxel.git
 ```
 
 Später im Projektordner:
