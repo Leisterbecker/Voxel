@@ -11,6 +11,8 @@ Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen:
 | Reh | Läufer (Physik) | Wald, Birkenwald, Wiese, Taiga | Bock (Spießer, Gabler, Sechser), Ricke, Kitz mit Flecken; Größe, Statur, Fellfarbe rot- bis graubraun | äsen, umherziehen, sichern (mit Hufstampfen), fliehen (Galopp), sich niederlegen, der Ricke folgen (Kitz) | `alarm` (Schrecken), `step` |
 | Rotkehlchen | Vogel (kinematisch) | Wald, Birkenwald, Dorfgärten, braucht Bäume | Männchen, Weibchen (Brust etwas blasser), Jungvogel (braun, gefleckt); Größe, Brust- und Rückenfarbe | am Boden hüpfen und picken, auf einen Ast fliegen, singen von der Warte (Morgen- und Abendgesang, bei Regen still), warnen (Schwanzzucken), wegfliegen, schlafen im Laub | `song`, `alarm`, `flap` |
 | Teichfrosch | Hüpfer (kinematisch) | Ufer von Teichen und Seen | Männchen (mit Schallblasen), Weibchen; Grün bis olivbraun, Rückenstreifen, Flecken, Größe | sitzen, Insekten schnappen, quaken (nachts und abends, warm), schwimmen, ins Wasser springen und abtauchen | `croak`, `splash` |
+| Waldkauz | Vogel (kinematisch, Sitzplätze 4–9 m hoch) | Wald, Birkenwald, Taiga, braucht Bäume | Männchen, Weibchen, Ästling (flaumig); rotbraune und graue Farbform, Größe | tagsüber in der Krone ruhen, nachts rufen (Männchen „huu-hu-huhuhu“ `hoot`, Weibchen „kuwitt“ `kewick`), Ansitz, kurz auf den Boden stoßen (jagen), lautlos wegfliegen | `hoot`, `kewick` |
+| Feldgrille | Hüpfer (kinematisch), nur bis 22 m um den Spieler (`spawnRadius`) | Wiese, Ufer, Dorfgärten | Männchen, Weibchen (Legebohrer); Größe | Männchen zirpen abends und nachts bei Wärme, nicht bei Regen; bei Annäherung verstummen (Alarm), wegspringen | `chirp` |
 | Eichhörnchen | Kletterer (Physik + Stamm) | Wald, Taiga, Birkenwald, braucht Bäume | Männchen, Weibchen; Fell fuchsrot bis fast schwarz, Ohrpinsel von keinen bis lang, Größe | am Boden suchen und sitzend fressen, umherspringen, Stamm hinauf und hinab (kopfüber), schimpfen mit Schwanzzucken, in den Baum flüchten, im Kobel schlafen | `scold`, `scratch` |
 
 Die Varianten werden beim Start gebacken (Seed der Welt): `--creature-catalog dir` schreibt alle Varianten je Art
@@ -61,6 +63,11 @@ Wegpunkte ersetzen das Ziel beim Steuern; die Vorausprobe bleibt als Sicherung. 
 hinter Felsen) enden am nächsten erreichbaren Punkt. Konsole: `nav <x> <z> [art]` (Pfad vom Spieler),
 `set creatures.labels 1` zeichnet die Pfade (blau vollständig, orange teilweise).
 
+**Kleine Tiere** (`spawnRadius` > 0, Feldgrille): eigene Spawn-Ebene, nur in Zellen bis zu diesem Abstand und
+verschwinden ab dem 1,4-Fachen wieder – so gibt es viele Grillen um den Spieler, aber keine hundert Entitäten.
+Vögel mit `perchHeight` [min, max] suchen ihre Sitzplätze in dieser Höhe über dem Boden (Waldkauz 4–9 m); Laub kurz
+vor dem Ziel blockiert den Anflug nicht. Findet ein Rufer keinen Sitzplatz, ruft er nach 8 s von dort, wo er ist.
+
 **Population** (Nahstufe von D10): Zellen 24 m. Ebene 0 (Läufer, Generatorhöhe genügt) bis `spawnRadius` 70 m,
 Ebene 1 (Arten, die Bäume oder Teiche in den Voxeln brauchen) bis 80 % des Physikradius und nur mit geladenen Chunks.
 Anzahl je Zelle = `density` (Tiere je ha bei Eignung 1, Spieldichte) × Fläche / mittlere Gruppengröße; Eignung aus
@@ -75,7 +82,9 @@ gleich wieder besetzt (gleiche Tiere, gleicher Heimatpunkt). Obergrenze `maxCrea
 Stamm, im Flug und abgetaucht still). Ereignisnamen stehen in `creatures.json` → `sounds`; fehlt ein Ereignis in
 `assets/sounds.json`, loggt das Spiel das einmal und das Tier bleibt stumm. Bisher genutzt:
 `creature.deer.bark`, `creature.deer.step`, `creature.robin.song`, `creature.robin.alarm`, `creature.robin.flap`,
-`creature.frog.croak`, `creature.frog.splash`, `creature.squirrel.scold`, `creature.squirrel.scratch`.
+`creature.frog.croak`, `creature.frog.splash`, `creature.squirrel.scold`, `creature.squirrel.scratch`,
+`creature.owl.hoot`, `creature.owl.kewick`, `creature.cricket.chirp` (Grillen rufen alle 0,35–0,8 s je Männchen; der
+Sound-Bereich kann daraus auch einen Chor-Loop machen).
 
 **Rendering** (D-C2, D-R3): Die Tiere sind Voxel-Instanzen des Raymarchers. Beim Laden der Assets fügt
 `CreatureSystem::addMaterials` jede Palettenfarbe aller gebackenen Modelle als Material hinzu (`vox_default` +

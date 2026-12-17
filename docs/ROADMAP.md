@@ -211,6 +211,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [ ] Pfadfindung: Kacheln im Job statt im Hauptthread (braucht threadsichere Chunk-Kopien), Kletterer/Hüpfer, feste
       Ziele (Tränke, Schlafplatz), Fluchtziel unter mehreren Richtungen nach Erreichbarkeit wählen
 - [ ] Mittlere Stufe (D10): Gruppen ohne Entitäten bis ~250 m, Wanderungen; ferne Populationen je Region
-- [ ] Weitere Arten: Eule (nachts, Ruf), Grillen-Chöre (warm, Wiese, nachts), Wildschwein, Fuchs, Fische, Insekten
+- [x] Waldkauz (nachts rufen, tagsüber in der Krone) und Feldgrille (zirpt abends/nachts bei Wärme, eigene Nahzone)
+- [ ] Weitere Arten: Wildschwein, Fuchs, Fische, weitere Insekten, Fledermäuse
 - [ ] Jahreszeiten (Winterfell, Brunft, Gesang im Frühjahr), Tiere untereinander (Räuber und Beute)
 - [ ] NPCs: Dorfbewohner mit Tagesablauf (Wege, Arbeit, Schlafen), Gespräche

@@ -32,7 +32,11 @@ float wrapAngle(float a) {
 }
 
 // Species that need loaded voxels to be placed (trees, pond banks) are filled in layer 1, once the cell is near.
-int layerOf(const SpeciesDef& sp) { return (sp.needsTrees || sp.pond || sp.locomotor == Locomotor::Bird) ? 1 : 0; }
+// Layer 2: small animals with their own (short) spawn radius (crickets).
+int layerOf(const SpeciesDef& sp) {
+    if (sp.spawnRadius > 0.0f) return 2;
+    return (sp.needsTrees || sp.pond || sp.locomotor == Locomotor::Bird) ? 1 : 0;
+}
 
 } // namespace
 
@@ -50,6 +54,7 @@ CreatureSystem::CreatureSystem(const nlohmann::json& config, const MaterialRegis
         modelBuckets_.push_back(std::move(buckets));
         soundIds_.emplace_back();
     }
+    for (const SpeciesDef& sp : cfg_.species) smallRadius_ = std::max(smallRadius_, sp.spawnRadius);
     trunk_.assign(materials.count(), false);
     foliage_.assign(materials.count(), false);
     for (size_t m = 0; m < materials.count(); ++m) {
@@ -161,7 +166,8 @@ void CreatureSystem::updatePopulation(entt::registry& reg, const CreatureContext
     std::vector<entt::entity> far;
     for (auto [e, cr, tr] : reg.view<Creature, Transform>().each()) {
         const double d = glm::length(dvec2(tr.position.x, tr.position.z) * toM - pm);
-        if (d > ps.despawnRadius) far.push_back(e);
+        const float small = cfg_.species[cr.species].spawnRadius;
+        if (d > ps.despawnRadius || (small > 0 && d > small * 1.4f + ps.cellSize)) far.push_back(e);
     }
     for (entt::entity e : far) reg.destroy(e);
 
@@ -177,7 +183,10 @@ void CreatureSystem::updatePopulation(entt::registry& reg, const CreatureContext
         });
     }
     // Cell records: key -> filled. Forget records of cells beyond the despawn radius.
-    std::erase_if(cellRecords_, [&](const auto& kv) { return glm::length(cellCenter(kv.second) - pm) > ps.despawnRadius; });
+    std::erase_if(cellRecords_, [&](const auto& kv) {
+        const double limit = kv.second.layer == 2 ? smallRadius_ * 1.4 + ps.cellSize : ps.despawnRadius;
+        return glm::length(cellCenter(kv.second.cell) - pm) > limit;
+    });
 
     int budget = ps.spawnChecksPerFrame;
     std::vector<i64vec2> keep;
@@ -186,10 +195,11 @@ void CreatureSystem::updatePopulation(entt::registry& reg, const CreatureContext
         pendingCells_.pop_back();
         const double d = glm::length(cellCenter(c) - pm);
         bool waiting = false;
-        for (int layer = 0; layer < 2; ++layer) {
+        for (int layer = 0; layer < 3; ++layer) {
             const u64 key = cellKey(c, layer);
             if (cellRecords_.contains(key)) continue;
-            const double limit = layer == 0 ? ps.spawnRadius : ps.physicsRadius * 0.8;
+            const double limit = layer == 0 ? ps.spawnRadius : (layer == 1 ? ps.physicsRadius * 0.8 : smallRadius_);
+            if (layer == 2 && smallRadius_ <= 0) continue;
             if (d > limit) {
                 waiting |= d < ps.spawnRadius + ps.cellSize; // may come into range later
                 continue;
@@ -198,11 +208,11 @@ void CreatureSystem::updatePopulation(entt::registry& reg, const CreatureContext
                 waiting = true;
                 continue;
             }
-            if (layer == 1 && !loaded(ctx, dvec3(cellCenter(c).x / toM, ctx.player.y, cellCenter(c).y / toM))) {
+            if (layer >= 1 && !loaded(ctx, dvec3(cellCenter(c).x / toM, ctx.player.y, cellCenter(c).y / toM))) {
                 waiting = true;
                 continue;
             }
-            cellRecords_[key] = c;
+            cellRecords_[key] = {c, layer};
             fillCell(reg, ctx, c, layer);
             --budget;
         }

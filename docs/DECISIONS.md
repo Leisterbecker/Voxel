@@ -710,3 +710,11 @@ Roadmap „Welt mit Charakter“, Punkt 1, zweiter Teil; baut auf den Standortfe
   Abstand + Radius des Begleiters angehoben. Chance × Standortfaktor des Begleiters (feucht → mehr Pilze), nur auf Ebene
   ≤ `maxLevel` (1), nicht im Wasser und nicht auf Wegen. Bisher: Pilze an liegenden Stämmen, Stümpfen und Baumleichen.
 Kosten: Chunk-Generierung unverändert (innerhalb der Messstreuung). Testszene `scenes/moss.json`.
+
+## D-C6 – Kleine Tiere in eigener Nahzone, Sitzplatzhöhe je Vogelart
+Grillen sind zu zahlreich für die normale Spawn-Ebene (70 m Radius). Arten mit `spawnRadius` (m) bilden eine eigene
+Ebene: Zellen werden nur bis zu diesem Abstand besetzt und ab dem 1,4-Fachen geräumt; so entsteht der Chor um den
+Spieler aus echten Verursachern (D-S2), ohne die Obergrenze zu sprengen. Grillen nutzen Körperbau und Posen der Frösche
+(Hüpfer), der Waldkauz die des Vogels mit eigener Gestalt (Gesichtsschleier, Farbformen) und angepassten Posen
+(Flügel am aufrechten Körper nach unten). `perchHeight` legt fest, in welcher Höhe ein Vogel Sitzplätze sucht.
+
