@@ -29,6 +29,7 @@ struct PlayerControl {
     bool noclip = false;
     double lastJumpPress = -1.0;
     bool sprinting = false;
+    bool sneaking = false; // crouch key on the ground (slow, quiet steps)
 };
 
 class PlayerSystem {

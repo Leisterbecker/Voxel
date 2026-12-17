@@ -1,5 +1,5 @@
 {
-  "//": "label/mapColor: name and color (sRGB hex) on maps; mapColor defaults to the surface (or cave floor) material color. Surface biomes are picked by priority (highest first): the first whose elevation (m) and climate (temperature/humidity, 0..1) ranges match wins. Underground biomes are picked per voxel from two 3D noise values (center = preferred noise coordinates), depth limits and an optional affinity to the surface biome above. grass: density = share of 0.5 m cells holding a tuft, maxHeight in m.",
+  "//": "label/mapColor: name and color (sRGB hex) on maps; mapColor defaults to the surface (or cave floor) material color. Surface biomes are picked by priority (highest first): the first whose elevation (m) and climate (temperature/humidity, 0..1) ranges match wins. Underground biomes are picked per voxel from two 3D noise values (center = preferred noise coordinates), depth limits and an optional affinity to the surface biome above. grass: density = share of 0.5 m cells holding a tuft, maxHeight in m. seepage (underground, 0..1): water seeping through the rock, makes ceilings drip.",
   "surface": [
     {
       "name": "wetland", "label": "Feuchtgebiet", "mapColor": "#6b6b38", "special": "wetland", "from": ["meadow", "forest", "birch_forest", "taiga"],
@@ -241,14 +241,14 @@
   ],
   "underground": [
     {
-      "name": "stone_caves", "label": "Steinhoehlen", "mapColor": "#8c8c8c", "center": [0.0, 0.0],
+      "name": "stone_caves", "label": "Steinhoehlen", "mapColor": "#8c8c8c", "center": [0.0, 0.0], "seepage": 0.35,
       "decorations": [
         { "type": "stalactite", "material": "stone_dark", "density": 0.004 },
         { "type": "stalagmite", "material": "stone", "density": 0.003 }
       ]
     },
     {
-      "name": "mossy_caves", "label": "Mooshoehlen", "mapColor": "#4f9a3a", "center": [0.35, 0.25], "maxDepth": 50, "floor": "moss",
+      "name": "mossy_caves", "label": "Mooshoehlen", "mapColor": "#4f9a3a", "center": [0.35, 0.25], "maxDepth": 50, "floor": "moss", "seepage": 0.7,
       "surfaceAffinity": { "forest": 0.35, "birch_forest": 0.3, "meadow": 0.15 },
       "decorations": [
         { "type": "vine", "material": "vine", "density": 0.04 },
@@ -256,12 +256,12 @@
       ]
     },
     {
-      "name": "crystal_caves", "label": "Kristallhoehlen", "mapColor": "#a070e0", "center": [-0.4, 0.3], "minDepth": 20, "caveBias": 0.06,
+      "name": "crystal_caves", "label": "Kristallhoehlen", "mapColor": "#a070e0", "center": [-0.4, 0.3], "minDepth": 20, "caveBias": 0.06, "seepage": 0.25,
       "wall": "amethyst_rock", "floor": "amethyst_rock", "ceiling": "amethyst_rock",
       "decorations": [ { "type": "crystal", "material": "amethyst_crystal", "density": 0.012 } ]
     },
     {
-      "name": "dripstone_caves", "label": "Tropfsteinhoehlen", "mapColor": "#c9a070", "center": [0.15, -0.4],
+      "name": "dripstone_caves", "label": "Tropfsteinhoehlen", "mapColor": "#c9a070", "center": [0.15, -0.4], "seepage": 0.95,
       "wall": "limestone", "floor": "limestone", "ceiling": "limestone",
       "surfaceAffinity": { "badlands": 0.5 },
       "decorations": [
@@ -270,13 +270,13 @@
       ]
     },
     {
-      "name": "frozen_caves", "label": "Eishoehlen", "mapColor": "#a8dcf2", "center": [0.45, -0.1], "maxDepth": 60,
+      "name": "frozen_caves", "label": "Eishoehlen", "mapColor": "#a8dcf2", "center": [0.45, -0.1], "maxDepth": 60, "seepage": 0.1,
       "wall": "ice", "floor": "snow", "ceiling": "ice",
       "surfaceAffinity": { "snow": 0.8, "taiga": 0.35 },
       "decorations": [ { "type": "stalactite", "material": "ice", "density": 0.02 } ]
     },
     {
-      "name": "magma_depths", "label": "Magmatiefen", "mapColor": "#c0402a", "center": [-0.3, -0.35], "minDepth": 70, "caveBias": 0.05,
+      "name": "magma_depths", "label": "Magmatiefen", "mapColor": "#c0402a", "center": [-0.3, -0.35], "minDepth": 70, "caveBias": 0.05, "seepage": 0.0,
       "wall": "basalt", "floor": "basalt", "ceiling": "basalt", "liquid": "lava", "liquidBelow": -95,
       "decorations": [ { "type": "stalagmite", "material": "basalt", "density": 0.01 } ]
     }
