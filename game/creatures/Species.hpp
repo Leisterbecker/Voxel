@@ -78,6 +78,8 @@ struct SpeciesDef {
     float density = 0.5f;     // groups' individuals per hectare (suitability 1)
     ivec2 group{1, 1};
     float homeRadius = 30.0f;
+    float spawnRadius = 0.0f;     // m; > 0: small animals live only this close to the player (own spawn layer)
+    vec2 perchHeight{2.5f, 5.5f}; // birds: search height for perches above the ground (m)
 
     // Senses
     float alertDistance = 30.0f, fleeDistance = 15.0f, hearing = 1.0f, nightVision = 0.5f, groupAlarm = 0.5f;

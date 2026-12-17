@@ -133,7 +133,8 @@ private:
                      bool stopAtLiquid = true) const;
     double terrainHeight(const CreatureContext& ctx, dvec3 p) const; // loaded voxels, else the generator surface
     bool findTree(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3& trunk) const;
-    bool findPerch(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3 away, dvec3& perch) const;
+    bool findPerch(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3 away, dvec3& perch,
+                   vec2 heights = vec2(2.5f, 5.5f)) const;
     bool findWater(const CreatureContext& ctx, dvec3 around, double radius, dvec3& water) const;
     bool pathClear(const CreatureContext& ctx, dvec3 a, dvec3 b) const;
     void beginSegment(Motion& m, dvec3 from, dvec3 to, float duration, float arcVoxels);
@@ -163,7 +164,12 @@ private:
 
     // Population bookkeeping: cells (and layer) filled around the player -> cell coords. Forgotten once the cell
     // is out of range, so it refills (deterministically) when the player returns.
-    std::unordered_map<u64, i64vec2> cellRecords_;
+    struct CellRecord {
+        i64vec2 cell;
+        int layer;
+    };
+    std::unordered_map<u64, CellRecord> cellRecords_;
+    float smallRadius_ = 0; // largest spawnRadius of the small-animal layer (2)
     std::vector<i64vec2> pendingCells_;
     i64vec2 lastCenter_{INT64_MAX, INT64_MAX};
     float retryIn_ = 0;
