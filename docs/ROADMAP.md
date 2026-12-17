@@ -14,6 +14,23 @@
 - [x] Welt bearbeiten (Kugel-Pinsel, Abbauen/Bauen)
 - [x] Weltkarte (`--map`), automatische Screenshots für Tests
 
+## Entwickler-Tools & Debugging
+
+- [x] Ingame-Karte: Minimap und Vollbildkarte (M) mit Spieler, Biomen, POIs, Zoom/Verschieben, Klick-Teleport
+- [x] Kartenebenen: Biome, Höhe, Temperatur, Feuchte, Untergrundbiome, Höhlen-Querschnitt (Tiefe oder absolute Höhe)
+- [x] `--map` mit denselben Ebenen, `--map-verify`; Screenshots mit UI (`--ui`, `--show-map`)
+- [x] Debug-Konsole (`tp`, `time`, `seed`, `give`, `set`/`get`/`cvars`, `--exec`) mit Tab-Ergänzung und Verlauf
+- [x] Hot-Reload der JSON-Assets und `.vox`-Modelle (Dateiwächter), Laufzeit-Patches per `set <datei>.<pfad>`
+- [x] Konsole: Skripte mit Wartebefehlen (`wait`, `waitframes`, `waitload`), `--script`
+- [ ] Konsole: Laufzeit-Patches in die Asset-Dateien schreiben
+- [ ] Inspektor: Voxel unter dem Fadenkreuz, Chunk-/Brick-Grenzen, Strukturbrowser
+- [x] Profiling: Frame-/CPU-/GPU-Zeiten als Graph (F5), Job-Queue je Kategorie, Generierungszeiten je LOD-Ebene,
+      Speicher, Trace-Export (Perfetto), `profile`, Tracy optional (`VOX_TRACY`)
+- [x] Szenen (JSON) für Screenshot-Serien (`--scene`), Kamerapfade, Benchmarks mit JSON-Ergebnis
+- [x] Vorher-Nachher-Vergleich von Bildern, Ordnern und Benchmarks (`--compare`)
+- [x] Bookmarks (`scenes/bookmarks.json`, Konsole `bm`, auf der Karte)
+- [ ] Debug-Einstellungen speichern (Fenster, Kartenebene, Minimap, Konsolenverlauf)
+
 ## Nächste Schritte (Vorschlag, Reihenfolge offen)
 
 ### Optik & Maßstab
@@ -100,6 +117,7 @@
 - [x] Brick-Belegungsbits: leere 2³-Zellen überspringen (D-R1)
 - [ ] Weitere Performance: Schattenstrahl am Abprallpunkt
       einsparen/cachen, Render-Skalierung mit TAA-Hochskalierung
-- [ ] Tracy-Profiler einbinden (CPU-Seite)
+- [x] Tracy-Profiler einbinden (optional, CPU-Seite), Profiler-Fenster F5 mit GPU-Zeiten pro Pass
+- [ ] Tracy-GPU-Zonen (TracyVkZone) für die Vulkan-Durchgänge
 - [ ] Chunk-Kompression im Speicher (Palette/RLE) für größere Sichtweite
 - [ ] Streaming-Priorität nach Blickrichtung

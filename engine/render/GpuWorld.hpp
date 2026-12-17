@@ -34,6 +34,8 @@ public:
     void init(VulkanContext& vk, const WorldSettings& settings, size_t brickBudgetMB, u32 recordCapacity,
               size_t stagingMB, const std::vector<GpuMaterial>& materials);
     void shutdown();
+    // Replaces the material table (same count). The GPU must be idle.
+    void updateMaterials(const std::vector<GpuMaterial>& materials);
 
     u32 uploadChunk(const Chunk& chunk) override;
     void freeChunk(u32 record) override;
@@ -64,6 +66,7 @@ public:
         u32 bricksUsed, bricksCapacity, recordsUsed, recordsCapacity;
         size_t pendingBytes;
         bool outOfMemory;
+        size_t uploadedLastFrame; // bytes copied in the last recorded frame
     };
     Stats stats() const;
 
@@ -101,6 +104,7 @@ private:
     std::array<std::vector<CopyGroup>, FRAMES> staged_;
     std::array<GridBox, MAX_LEVELS> gridBoxes_{};
     bool outOfMemory_ = false;
+    size_t uploadedLastFrame_ = 0;
 };
 
 } // namespace vox

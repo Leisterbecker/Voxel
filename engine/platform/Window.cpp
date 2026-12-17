@@ -34,6 +34,7 @@ bool Window::consumeResized() {
 
 bool Window::poll(Input& input, bool imguiWantsMouse, bool imguiWantsKeyboard) {
     input.pressed.fill(false);
+    input.rawPressed.fill(false);
     input.mouseDelta = vec2(0);
     input.wheel = 0;
     for (bool& b : input.mousePressed) b = false;
@@ -48,6 +49,7 @@ bool Window::poll(Input& input, bool imguiWantsMouse, bool imguiWantsKeyboard) {
         case SDL_EVENT_WINDOW_RESIZED: resized_ = true; break;
         case SDL_EVENT_WINDOW_FOCUS_LOST: setMouseCaptured(false); break;
         case SDL_EVENT_KEY_DOWN:
+            if (!e.key.repeat) input.rawPressed[e.key.scancode] = true;
             if (imguiWantsKeyboard && !captured_) break;
             if (!e.key.repeat) input.pressed[e.key.scancode] = true;
             input.down[e.key.scancode] = true;

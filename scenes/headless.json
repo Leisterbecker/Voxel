@@ -1,0 +1,5 @@
+{
+  "//": "Einstellungen fuer schnelle Tests ohne GPU (Mesa lavapipe): --settings scenes/headless.json. Kleineres Gitter (4 Ebenen) = schnelleres Laden; Budget mit Reserve, damit keine Chunks fehlen.",
+  "world": { "levels": 4, "grid": [12, 8, 12] },
+  "renderer": { "brickBudgetMB": 512, "vsync": false }
+}

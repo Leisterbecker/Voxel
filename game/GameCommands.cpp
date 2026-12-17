@@ -1,0 +1,332 @@
+// Console commands and variables of the game.
+#include "Game.hpp"
+
+#include "core/Log.hpp"
+#include "core/Profiler.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+
+namespace game {
+
+namespace {
+
+std::string lower(std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return s;
+}
+
+// Parses a coordinate in meters; "~" or "~5" is relative to `current`.
+double coord(const std::string& s, double current) {
+    if (!s.empty() && s[0] == '~') return current + (s.size() > 1 ? std::stod(s.substr(1)) : 0.0);
+    return std::stod(s);
+}
+
+} // namespace
+
+void Game::registerCommands() {
+    Console& c = *console_;
+    using Args = Console::Args;
+    // Components are looked up on use: EnTT may move them when other entities are added.
+    // --- Commands ---
+    c.addCommand(
+        "tp", "tp <x> <y> <z> | tp <x> <z> | tp <ort> | tp spawn",
+        "Teleport (Meter, ~ = relativ; ohne y auf die Oberflaeche; Ort = Dorf/POI-Name)",
+        [this](const Args& a) {
+            auto& tr = registry_.get<Transform>(player_);
+            const double vs = voxelSize_;
+            const dvec3 m = tr.position * vs;
+            if (a.size() == 4) {
+                teleport(dvec3(coord(a[1], m.x), coord(a[2], m.y), coord(a[3], m.z)) / vs, 0.0);
+            } else if (a.size() == 3) {
+                const dvec2 p(coord(a[1], m.x) / vs, coord(a[2], m.z) / vs);
+                const auto s = generator_->surfaceAt(p.x, p.y);
+                teleport(dvec3(p.x, std::max(s.height, generator_->seaLevelVoxels()), p.y));
+            } else if (a.size() == 2 && a[1] == "spawn") {
+                teleport(generator_->findSpawn(), 0.0);
+            } else if (a.size() == 2) {
+                const std::string q = lower(a[1]);
+                for (const auto& p : generator_->pointsOfInterest(tr.position, 20000.0 / vs))
+                    if (lower(p.name).find(q) != std::string::npos || lower(p.kind) == q) {
+                        // Next to the place, not inside its well or tower.
+                        const dvec2 xz(p.position.x, p.position.z + 6.0 / vs);
+                        const auto s = generator_->surfaceAt(xz.x, xz.y);
+                        teleport(dvec3(xz.x, std::max(s.height, generator_->seaLevelVoxels()), xz.y));
+                        log::info("Teleport zu {} ({})", p.name, p.kind);
+                        return;
+                    }
+                throw std::runtime_error("Kein Ort '" + a[1] + "' im Umkreis von 20 km");
+            } else {
+                throw std::runtime_error("tp <x> <y> <z> | tp <x> <z> | tp <ort> | tp spawn");
+            }
+        },
+        [this] {
+            std::vector<std::string> v{"spawn"};
+            for (const auto& p : pois_) v.push_back(p.name);
+            return v;
+        });
+    c.addCommand("pos", "pos", "Position, Blickrichtung, Biom und Startoptionen zum Wiederholen", [this](const Args&) {
+            auto& tr = registry_.get<Transform>(player_);
+        const double vs = voxelSize_;
+        const dvec3 m = tr.position * vs;
+        const auto s = generator_->surfaceAt(tr.position.x, tr.position.z);
+        const i64vec3 chunk = floorDiv(floorToVoxel(tr.position), static_cast<i64>(CHUNK_SIZE));
+        log::info("Position {:.1f} {:.1f} {:.1f} m, Blick {:.0f}/{:.0f} Grad, Biom {}, Chunk {} {} {}, Oberflaeche {:.1f} m", m.x,
+                  m.y, m.z, glm::degrees(tr.yaw), glm::degrees(tr.pitch), generator_->surfaceBiome(s.biome).label, chunk.x,
+                  chunk.y, chunk.z, s.height * vs);
+        log::info("Startoptionen: --pos {:.1f},{:.1f},{:.1f} --look {:.0f},{:.0f} --hour {:.1f}", m.x, m.y, m.z,
+                  glm::degrees(tr.yaw), glm::degrees(tr.pitch), hour_);
+    });
+    c.addCommand("pois", "pois [filter]", "Die 25 naechsten Orte im Umkreis von 3 km", [this](const Args& a) {
+        const auto& tr = registry_.get<Transform>(player_);
+        int shown = 0;
+        for (const auto& p : generator_->pointsOfInterest(tr.position, 3000.0 / voxelSize_)) {
+            if (a.size() > 1 && lower(p.name + " " + p.kind).find(lower(a[1])) == std::string::npos) continue;
+            const double d = glm::length(dvec2(p.position.x - tr.position.x, p.position.z - tr.position.z)) * voxelSize_;
+            if (d > 3000.0 || ++shown > 25) break;
+            log::info("{:24} {:14} {:6.0f} m   tp {:.0f} {:.0f} {:.0f}", p.name, p.kind, d, p.position.x * voxelSize_,
+                      p.position.y * voxelSize_ + 2, p.position.z * voxelSize_);
+        }
+    });
+    c.addCommand("time", "time [stunde]", "Uhrzeit anzeigen oder setzen (0-24)", [this](const Args& a) {
+        if (a.size() > 1) hour_ = std::fmod(std::fmod(std::stof(a[1]), 24.0f) + 24.0f, 24.0f);
+        log::info("Uhrzeit {:.2f} h{}", hour_, timeRuns_ ? " (laeuft)" : "");
+    });
+    c.addCommand("seed", "seed [zahl]", "Seed anzeigen oder setzen (baut die Welt neu)", [this](const Args& a) {
+        if (a.size() > 1) setAssetPatch("worldgen.seed", std::to_string(std::stoll(a[1])));
+        log::info("Seed {}", generator_->seed());
+    });
+    auto materialNames = [this] {
+        std::vector<std::string> v;
+        for (size_t i = 1; i < materials_->count(); ++i) v.push_back(materials_->get(static_cast<MaterialId>(i)).name);
+        return v;
+    };
+    c.addCommand(
+        "give", "give <material> [platz 1-9]", "Baumaterial auf einen Platz legen (Standard: aktueller Platz)",
+        [this](const Args& a) {
+            if (a.size() < 2) throw std::runtime_error("give <material> [platz]");
+            const MaterialId m = materials_->find(a[1]);
+            if (m == AIR) throw std::runtime_error("Unbekanntes Material " + a[1] + " (materials listet alle)");
+            const int slot = a.size() > 2 ? std::clamp(std::stoi(a[2]), 1, 9) - 1 : buildIndex_;
+            if (slot >= static_cast<int>(buildMaterials_.size())) buildMaterials_.resize(slot + 1, m);
+            buildMaterials_[slot] = m;
+            buildIndex_ = slot;
+            log::info("Platz {}: {}", slot + 1, a[1]);
+        },
+        materialNames);
+    c.addCommand("materials", "materials [filter]", "Materialien auflisten", [this](const Args& a) {
+        std::string line;
+        for (size_t i = 1; i < materials_->count(); ++i) {
+            const auto& m = materials_->get(static_cast<MaterialId>(i));
+            if (a.size() > 1 && m.name.find(a[1]) == std::string::npos) continue;
+            line += m.name + "  ";
+            if (line.size() > 100) {
+                log::info("{}", line);
+                line.clear();
+            }
+        }
+        if (!line.empty()) log::info("{}", line);
+    });
+    c.addCommand("reload", "reload", "Assets neu laden (nur Farben: ohne Neugenerierung, sonst Welt neu aufbauen)",
+                 [this](const Args&) { reloadAssets(false); });
+    c.addCommand("regen", "regen", "Welt neu generieren (Bearbeitungen bleiben)", [this](const Args&) { reloadAssets(true); });
+    c.addCommand("patches", "patches", "Aktive Laufzeit-Patches (set datei.pfad wert) als JSON", [this](const Args&) {
+        if (patches_.empty()) log::info("Keine Patches");
+        for (const auto& [key, value] : patches_) log::info("{} = {}", key, value.dump());
+    });
+    c.addCommand("unset", "unset <datei.pfad|all>", "Laufzeit-Patch entfernen und neu laden", [this](const Args& a) {
+        if (a.size() < 2) throw std::runtime_error("unset <datei.pfad|all>");
+        if (a[1] == "all") patches_.clear();
+        else {
+            const auto dot = a[1].find('.');
+            std::string key = a[1].substr(0, dot) + ":/" + (dot == std::string::npos ? "" : a[1].substr(dot + 1));
+            std::replace(key.begin() + static_cast<long>(key.find(':')), key.end(), '.', '/');
+            const auto n = patches_.size();
+            std::erase_if(patches_, [&](const auto& p) { return p.first == key; });
+            if (patches_.size() == n) throw std::runtime_error("Kein Patch " + a[1]);
+        }
+        reloadAssets(false);
+    });
+    c.addCommand("fly", "fly", "Fliegen an/aus", [this](const Args&) {
+        auto& pc = registry_.get<PlayerControl>(player_);
+        pc.flying = !pc.flying;
+        log::info("Fliegen {}", pc.flying ? "an" : "aus");
+    });
+    c.addCommand("noclip", "noclip", "Noclip an/aus", [this](const Args&) {
+        auto& pc = registry_.get<PlayerControl>(player_);
+        pc.noclip = !pc.noclip;
+        if (pc.noclip) pc.flying = true;
+        log::info("Noclip {}", pc.noclip ? "an" : "aus");
+    });
+    c.addCommand("screenshot", "screenshot [datei.bmp] [ui]", "Screenshot (mit 'ui' inklusive Oberflaeche)", [this](const Args& a) {
+        const auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
+        const std::string file = a.size() > 1 && a[1] != "ui" ? a[1] : "screenshot_" + std::to_string(stamp) + ".bmp";
+        const bool ui = std::find(a.begin() + 1, a.end(), "ui") != a.end();
+        std::error_code ec;
+        if (std::filesystem::path(file).has_parent_path())
+            std::filesystem::create_directories(std::filesystem::path(file).parent_path(), ec);
+        renderer_.requestScreenshot(file, ui);
+        console_->waitFor([this] { return !renderer_.screenshotPending(); }, "screenshot", 60.0);
+    });
+    c.addCommand(
+        "map", "map [ebene]", "Karte oeffnen/schliessen, optional mit Ebene",
+        [this](const Args& a) {
+            if (a.size() > 1) {
+                const auto layer = parseMapLayer(a[1]);
+                if (!layer) throw std::runtime_error("Unbekannte Ebene " + a[1]);
+                map_->params().layer = *layer;
+                setMapOpen(true);
+            } else {
+                setMapOpen(!map_->fullscreen());
+            }
+        },
+        [] {
+            std::vector<std::string> v;
+            for (int i = 0; i < static_cast<int>(MapLayer::Count); ++i) v.push_back(mapLayerId(static_cast<MapLayer>(i)));
+            return v;
+        });
+    c.addCommand("quit", "quit", "Spiel beenden", [this](const Args&) { quit_ = true; });
+    c.addCommand("stats", "stats", "Welt- und GPU-Statistik", [this](const Args&) {
+        const World::Stats st = world_->stats();
+        const auto gs = gpuWorld_.stats();
+        std::string per;
+        for (int l = 0; l < world_->settings().levels; ++l) per += std::to_string(st.chunks[l]) + " ";
+        log::info("Ebenen fertig {}/{} (auf Ziel {}), Jobs {}, Chunks je Ebene {}, GPU-Chunks {}, erzeugt {}", st.committedLevels,
+                  world_->settings().levels, st.syncedLevels, st.pendingJobs, per, st.gpuChunks, st.chunksGenerated);
+        log::info("Bricks {}/{} ({:.0f}%), Records {}/{}, Upload offen {:.1f} MB, ohne GPU-Speicher {}{}", gs.bricksUsed,
+                  gs.bricksCapacity, 100.0 * gs.bricksUsed / std::max(1u, gs.bricksCapacity), gs.recordsUsed,
+                  gs.recordsCapacity, gs.pendingBytes / 1048576.0, st.waitingForGpu, gs.outOfMemory ? ", GPU-SPEICHER VOLL" : "");
+        log::info("{:.0f} FPS, GPU {:.2f} ms, Aufloesung {}x{}, Bearbeitete Chunks {}", 1000.0 / std::max(1e-3, lastFrameMs_),
+                  renderer_.gpuFrameMs(), renderer_.renderExtent().width, renderer_.renderExtent().height, st.modifiedChunks);
+    });
+
+    // --- Variables ---
+    c.bindFloat("time.hour", "Uhrzeit", hour_, 0.0f, 24.0f);
+    c.bindBool("time.run", "Zeit laeuft", timeRuns_);
+    c.bindFloat("time.speed", "Spielstunden pro echte Minute", timeSpeed_, 0.0f, 600.0f);
+    c.bindFloat("renderer.fov", "Sichtfeld (Grad)", fovDeg_, 30.0f, 120.0f);
+    c.addVar(
+        "renderer.renderScale", "Render-Skalierung (0.25 .. 2)", [this] { return std::format("{:g}", renderer_.renderScale()); },
+        [this](const std::string& s) {
+            renderer_.setRenderScale(std::stof(s));
+            return true;
+        });
+    c.addVar(
+        "renderer.vsync", "VSync (0/1)", [this] { return std::string(renderer_.vsync() ? "1" : "0"); },
+        [this](const std::string& s) {
+            renderer_.setVsync(s == "1" || s == "true" || s == "on");
+            return true;
+        });
+    auto feature = [this, &c](const std::string& name, const std::string& help, u32 bit) {
+        c.addVar(
+            name, help + " (0/1)", [this, bit] { return std::string(features_ & bit ? "1" : "0"); },
+            [this, bit](const std::string& s) {
+                const bool on = s == "1" || s == "true" || s == "on";
+                features_ = on ? (features_ | bit) : (features_ & ~bit);
+                return true;
+            });
+    };
+    feature("render.shadows", "Sonnenschatten", FEATURE_SHADOWS);
+    feature("render.ao", "Umgebungsverdeckung", FEATURE_AO);
+    feature("render.skyOcclusion", "Himmelsverdeckung", FEATURE_SKY_OCCLUSION);
+    feature("render.water", "Wasser", FEATURE_WATER);
+    feature("render.lantern", "Laterne", FEATURE_LANTERN);
+    c.bindFloat("render.animTime", "Animationszeit von Himmel und Wolken in s (-1 = echte Zeit; Skripte: 0)", animTime_, -1.0f, 1e6f);
+    c.bindBool("render.lanternAuto", "Laterne automatisch (Nacht, Hoehlen)", lanternAuto_);
+    c.bindInt("debug.view", "Debug-Ansicht (0 normal, 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Himmel, 6 AO, 7 Laterne)",
+              debugView_, 0, 7);
+    c.bindBool("ui.show", "Oberflaeche (F1)", showUi_);
+    c.bindBool("ui.profiler", "Profiler-Fenster (F5)", profiler_.open);
+    c.addCommand(
+        "profile", "profile [frames] | trace <sekunden> [datei.json] | pause | resume",
+        "Profil der letzten Frames als Text; trace = Chrome/Perfetto-Trace aller Threads (wartet bis fertig)",
+        [this](const Args& a) {
+            const std::string sub = a.size() > 1 ? a[1] : "";
+            if (sub == "trace") {
+                const double seconds = a.size() > 2 ? std::stod(a[2]) : 5.0;
+                const auto stamp = std::chrono::system_clock::now().time_since_epoch().count() / 1000000;
+                const std::filesystem::path file = a.size() > 3 ? a[3] : "trace_" + std::to_string(stamp) + ".json";
+                if (!prof::startTrace(seconds, file)) throw std::runtime_error("Es laeuft schon ein Trace");
+                log::info("Trace {:.1f} s -> {}", seconds, file.string());
+                console_->waitFor([] { return !prof::tracing(); }, "profile trace", seconds + 60.0);
+            } else if (sub == "pause" || sub == "resume") {
+                prof::setPaused(sub == "pause");
+            } else {
+                ProfilerView::logSummary(profilerContext(), sub.empty() ? 120 : std::stoi(sub));
+            }
+        },
+        [] { return std::vector<std::string>{"trace", "pause", "resume"}; });
+    c.addVar(
+        "ui.console", "Konsole offen (0/1)", [this] { return std::string(console_->isOpen() ? "1" : "0"); },
+        [this](const std::string& s) {
+            setConsoleOpen(s == "1" || s == "true" || s == "on");
+            return true;
+        });
+    c.bindFloat("edit.brush", "Pinselradius (Voxel)", brushRadius_, 1.0f, 40.0f);
+    c.bindBool("assets.autoReload", "Geaenderte Dateien in assets/ automatisch neu laden", autoReload_);
+    c.addVar(
+        "player.flying", "Fliegen (0/1)", [this] { return std::string(registry_.get<PlayerControl>(player_).flying ? "1" : "0"); },
+        [this](const std::string& s) {
+            registry_.get<PlayerControl>(player_).flying = s == "1" || s == "true" || s == "on";
+            return true;
+        });
+    c.addVar(
+        "player.noclip", "Noclip (0/1)", [this] { return std::string(registry_.get<PlayerControl>(player_).noclip ? "1" : "0"); },
+        [this](const std::string& s) {
+            registry_.get<PlayerControl>(player_).noclip = s == "1" || s == "true" || s == "on";
+            return true;
+        });
+    struct PlayerVar {
+        const char* name;
+        float PlayerSettings::*field;
+        float max;
+        const char* help;
+    };
+    for (const PlayerVar& v : std::initializer_list<PlayerVar>{
+             {"walkSpeed", &PlayerSettings::walkSpeed, 50, "Gehen (m/s)"},
+             {"sprintSpeed", &PlayerSettings::sprintSpeed, 100, "Rennen (m/s)"},
+             {"crouchSpeed", &PlayerSettings::crouchSpeed, 50, "Schleichen (m/s)"},
+             {"flySpeed", &PlayerSettings::flySpeed, 500, "Fliegen (m/s)"},
+             {"flySprintSpeed", &PlayerSettings::flySprintSpeed, 1000, "Fliegen schnell (m/s)"},
+             {"flyTurboSpeed", &PlayerSettings::flyTurboSpeed, 5000, "Fliegen Turbo (m/s)"},
+             {"jumpHeight", &PlayerSettings::jumpHeight, 20, "Sprunghoehe (m)"},
+             {"gravity", &PlayerSettings::gravity, 200, "Schwerkraft (m/s2)"},
+             {"stepHeight", &PlayerSettings::stepHeight, 3, "Stufenhoehe (m)"},
+             {"mouseSensitivity", &PlayerSettings::mouseSensitivity, 0.05f, "Mausempfindlichkeit"},
+         }) {
+        c.addVar(
+            std::string("player.") + v.name, std::format("{} (0 .. {:g})", v.help, v.max),
+            [this, f = v.field] { return std::format("{:g}", players_->settings().*f); },
+            [this, f = v.field, max = v.max](const std::string& s) {
+                players_->settings().*f = std::clamp(std::stof(s), 0.0f, max);
+                players_->configureBody(registry_.get<CharacterBody>(player_));
+                return true;
+            });
+    }
+    c.addVar(
+        "map.layer", "Kartenebene (biomes, height, temperature, humidity, underground, caves)",
+        [this] { return std::string(mapLayerId(map_->params().layer)); },
+        [this](const std::string& s) {
+            const auto l = parseMapLayer(s);
+            if (l) map_->params().layer = *l;
+            return l.has_value();
+        });
+    c.bindFloat("map.depth", "Schnitttiefe unter der Oberflaeche (m)", map_->params().depth, 0.0f, 1000.0f);
+    c.bindFloat("map.y", "Schnitthoehe absolut (m)", map_->params().y, -5000.0f, 5000.0f);
+    c.bindBool("map.absolute", "Schnitt in absoluter Hoehe statt Tiefe", map_->params().absolute);
+    c.bindBool("map.contours", "Hoehenlinien", map_->params().contours);
+    c.addVar(
+        "map.open", "Vollbildkarte offen (0/1)", [this] { return std::string(map_->fullscreen() ? "1" : "0"); },
+        [this](const std::string& s) {
+            setMapOpen(s == "1" || s == "true" || s == "on");
+            return true;
+        });
+    c.addVar("world.seed", "Seed (aendern mit 'seed <zahl>')", [this] { return std::to_string(generator_->seed()); });
+    c.addVar("world.voxelSize", "Voxelgroesse in m ('set settings.voxelSize x' baut neu)",
+             [this] { return std::format("{:g}", voxelSize_); });
+
+    c.fallbackSet = [this](const std::string& name, const std::string& value) { return setAssetPatch(name, value); };
+}
+
+} // namespace game

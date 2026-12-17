@@ -2,6 +2,7 @@
 
 #include "core/Log.hpp"
 #include "core/Paths.hpp"
+#include "core/Profiler.hpp"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
@@ -14,6 +15,7 @@
 #include <cmath>
 #include <cstring>
 #include <format>
+#include <optional>
 
 namespace vox {
 
@@ -189,6 +191,8 @@ void Renderer::createSwapchain() {
     sci.imageExtent = swapExtent_;
     sci.imageArrayLayers = 1;
     sci.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    swapchainReadable_ = (caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0;
+    if (swapchainReadable_) sci.imageUsage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT; // UI screenshots
     sci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
     sci.preTransform = caps.currentTransform;
     sci.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
@@ -480,9 +484,12 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     }
 
     Frame& f = frames_[current_];
-    VK_CHECK(vkWaitForFences(vk_->device, 1, &f.fence, VK_TRUE, UINT64_MAX));
+    {
+        VOX_PROFILE_SCOPE("Render: Warten auf GPU");
+        VK_CHECK(vkWaitForFences(vk_->device, 1, &f.fence, VK_TRUE, UINT64_MAX));
+    }
 
-    // GPU timing of the previous use of this frame slot.
+    // GPU timing of the previous use of this frame slot: uploads, ray march, blit/copies, overlay.
     if (f.timestampsValid) {
         uint64_t ts[PASS_COUNT + 1];
         if (vkGetQueryPoolResults(vk_->device, f.timestamps, 0, PASS_COUNT + 1, sizeof(ts), ts, sizeof(uint64_t),
@@ -490,11 +497,22 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
             const auto ms = [&](int a, int b) { return static_cast<double>(ts[b] - ts[a]) * timestampPeriod_ * 1e-6; };
             gpuMs_ = gpuMs_ * 0.9 + 0.1 * ms(0, PASS_COUNT);
             for (int i = 0; i < PASS_COUNT; ++i) passMs_[i] = passMs_[i] * 0.9 + 0.1 * ms(i, i + 1);
+            gpuLastMs_ = ms(0, PASS_COUNT);
+            gpuPasses_.clear();
+            for (int i = 0; i < PASS_COUNT; ++i) gpuPasses_.emplace_back(PASS_LABELS[i], static_cast<float>(ms(i, i + 1)));
+            prof::gpuPasses(gpuPasses_); // profiler: raw times of this frame
         }
     }
-    if (screenshotCopied_ && screenshotFrame_ == current_) saveScreenshot();
+    if (screenshotCopied_ && screenshotFrame_ == current_) {
+        if (screenshotUi_) saveUiScreenshot();
+        else saveScreenshot();
+    }
 
     uint32_t imageIndex = 0;
+    static const int S_ACQUIRE = prof::registerScope("Render: Acquire");
+    static const int S_RECORD = prof::registerScope("Render: Aufzeichnen");
+    static const int S_SUBMIT = prof::registerScope("Render: Submit + Present");
+    std::optional<prof::Scope> phase(std::in_place, S_ACQUIRE);
     VkResult acquire = vkAcquireNextImageKHR(vk_->device, swapchain_, UINT64_MAX, f.imageAvailable, VK_NULL_HANDLE, &imageIndex);
     if (acquire == VK_ERROR_OUT_OF_DATE_KHR) {
         resizeRequested_ = true;
@@ -530,6 +548,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     prev_ = u;
     historyValid_ = true;
 
+    phase.emplace(S_RECORD);
     VkCommandBuffer cmd = f.cmd;
     VK_CHECK(vkResetCommandBuffer(cmd, 0));
     VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
@@ -538,6 +557,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     vkCmdResetQueryPool(cmd, f.timestamps, 0, PASS_COUNT + 1);
 
     world_->recordUploads(cmd, current_);
+    for (const auto& [id, hook] : uploadHooks_) hook(cmd, current_);
 
     // Ray march -> temporal accumulation -> composite. The first barrier also orders this frame's writes after
     // the previous frame's reads of the same images (they share one queue).
@@ -589,7 +609,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     vkCmdBlitImage(cmd, target_.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, swapImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                    1, &blit, VK_FILTER_LINEAR);
 
-    if (!screenshotPath_.empty() && !screenshotCopied_) {
+    if (!screenshotPath_.empty() && !screenshotCopied_ && !screenshotUi_) {
         const VkDeviceSize bytes = static_cast<VkDeviceSize>(target_.extent.width) * target_.extent.height * 8;
         if (screenshotBuffer_.size < bytes) {
             vk_->destroyBuffer(screenshotBuffer_);
@@ -620,11 +640,32 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     vkCmdBeginRendering(cmd, &ri);
     if (ImDrawData* dd = ImGui::GetDrawData()) ImGui_ImplVulkan_RenderDrawData(dd, cmd);
     vkCmdEndRendering(cmd);
-    imageBarrier(cmd, swapImage, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
-                 VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-                 VK_PIPELINE_STAGE_2_NONE, 0);
+    if (!screenshotPath_.empty() && !screenshotCopied_ && screenshotUi_) {
+        // Copy the final image (scene + overlay) for a UI screenshot.
+        const VkDeviceSize bytes = static_cast<VkDeviceSize>(swapExtent_.width) * swapExtent_.height * 4;
+        if (screenshotBuffer_.size < bytes) {
+            vk_->destroyBuffer(screenshotBuffer_);
+            screenshotBuffer_ = vk_->createBuffer(bytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT, true, "screenshot");
+        }
+        imageBarrier(cmd, swapImage, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                     VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+                     VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
+        VkBufferImageCopy region{};
+        region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        region.imageExtent = {swapExtent_.width, swapExtent_.height, 1};
+        vkCmdCopyImageToBuffer(cmd, swapImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, screenshotBuffer_.buffer, 1, &region);
+        imageBarrier(cmd, swapImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                     VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT, VK_PIPELINE_STAGE_2_NONE, 0);
+        screenshotCopied_ = true;
+        screenshotFrame_ = current_;
+    } else {
+        imageBarrier(cmd, swapImage, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                     VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+                     VK_PIPELINE_STAGE_2_NONE, 0);
+    }
     VK_CHECK(vkEndCommandBuffer(cmd));
 
+    phase.emplace(S_SUBMIT);
     VkSemaphoreSubmitInfo wait{VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO};
     wait.semaphore = f.imageAvailable;
     wait.stageMask = VK_PIPELINE_STAGE_2_BLIT_BIT | VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
@@ -693,6 +734,30 @@ void Renderer::saveScreenshot() {
     SDL_DestroySurface(surface);
     screenshotPath_.clear();
     screenshotCopied_ = false;
+    screenshotFrame_ = -1;
+}
+
+void Renderer::saveUiScreenshot() {
+    const u32 w = swapExtent_.width, h = swapExtent_.height;
+    vmaInvalidateAllocation(vk_->allocator, screenshotBuffer_.allocation, 0, VK_WHOLE_SIZE);
+    const u8* src = static_cast<const u8*>(screenshotBuffer_.mapped);
+    const bool bgra = swapFormat_ == VK_FORMAT_B8G8R8A8_SRGB || swapFormat_ == VK_FORMAT_B8G8R8A8_UNORM;
+    SDL_Surface* surface = SDL_CreateSurface(static_cast<int>(w), static_cast<int>(h), SDL_PIXELFORMAT_RGB24);
+    for (u32 y = 0; y < h; ++y) {
+        u8* row = static_cast<u8*>(surface->pixels) + y * surface->pitch;
+        for (u32 x = 0; x < w; ++x) {
+            const u8* p = src + (static_cast<size_t>(y) * w + x) * 4;
+            row[x * 3 + 0] = bgra ? p[2] : p[0];
+            row[x * 3 + 1] = p[1];
+            row[x * 3 + 2] = bgra ? p[0] : p[2];
+        }
+    }
+    if (!SDL_SaveBMP(surface, screenshotPath_.string().c_str())) log::error("Saving screenshot failed: {}", SDL_GetError());
+    else log::info("Screenshot saved (with UI): {}", screenshotPath_.string());
+    SDL_DestroySurface(surface);
+    screenshotPath_.clear();
+    screenshotCopied_ = false;
+    screenshotUi_ = false;
     screenshotFrame_ = -1;
 }
 

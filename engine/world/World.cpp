@@ -1,6 +1,7 @@
 #include "world/World.hpp"
 
 #include "core/Log.hpp"
+#include "core/Profiler.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -22,6 +23,31 @@ World::World(const WorldSettings& settings, const WorldGenerator& generator, con
 
 World::~World() {
     // Jobs reference the generator and this object: wait for them to drain.
+    while (inFlight_->load() > 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+}
+
+World::MemoryStats World::memoryStats() const {
+    MemoryStats m;
+    double bytes = 0;
+    for (int l = 0; l < settings_.levels; ++l)
+        for (const auto& [key, e] : levels_[l].chunks) {
+            m.entries[l]++;
+            bytes += sizeof(Entry) + sizeof(key) + 16; // map node estimate
+            if (!e.chunk) continue;
+            m.denseChunks[l]++;
+            const int bricks = e.chunk->denseBrickCount();
+            m.denseBricks[l] += bricks;
+            bytes += sizeof(Chunk) + static_cast<double>(bricks) * sizeof(Brick);
+        }
+    for (const auto& [key, c] : modified_) {
+        m.modifiedChunks++;
+        bytes += sizeof(Chunk) + static_cast<double>(c->denseBrickCount()) * sizeof(Brick); // may be shared with level 0
+    }
+    m.cpuMB = bytes / 1048576.0;
+    return m;
+}
+
+void World::waitIdle() const {
     while (inFlight_->load() > 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
 }
 
@@ -95,6 +121,7 @@ void World::releaseGpu(Entry& e) {
 }
 
 void World::update(dvec3 camera) {
+    VOX_PROFILE_SCOPE("Welt-Update");
     const i64vec3 camVoxel = floorToVoxel(camera);
     for (int l = 0; l < settings_.levels; ++l) {
         Level& level = levels_[l];
@@ -114,6 +141,7 @@ void World::update(dvec3 camera) {
         std::lock_guard lock(completedMutex_);
         done.swap(completed_);
     }
+    chunksGenerated_ += done.size();
     for (Completed& c : done) {
         Level& level = levels_[c.level];
         auto it = level.chunks.find(c.key);
@@ -177,14 +205,19 @@ void World::setTarget(int l, i64vec3 min, dvec3 camera) {
                 const float priority = static_cast<float>(dist / (1.0 + 0.6 * l));
                 auto inFlight = inFlight_;
                 (*inFlight)++;
-                jobs_.submit(priority, [this, l, key, inFlight] {
-                    WorldGenerator::Result r = generator_.generate(l, key);
-                    {
-                        std::lock_guard lock(completedMutex_);
-                        completed_.push_back({l, key, std::move(r)});
-                    }
-                    (*inFlight)--;
-                });
+                static constexpr const char* CATEGORY[MAX_LEVELS] = {"Chunk L0", "Chunk L1", "Chunk L2", "Chunk L3",
+                                                                     "Chunk L4", "Chunk L5", "Chunk L6", "Chunk L7"};
+                jobs_.submit(
+                    priority,
+                    [this, l, key, inFlight] {
+                        WorldGenerator::Result r = generator_.generate(l, key);
+                        {
+                            std::lock_guard lock(completedMutex_);
+                            completed_.push_back({l, key, std::move(r)});
+                        }
+                        (*inFlight)--;
+                    },
+                    CATEGORY[std::min(l, MAX_LEVELS - 1)]);
             }
 }
 
@@ -445,8 +478,10 @@ World::Stats World::stats() const {
         s.chunks[l] = levels_[l].chunks.size();
         s.committedLevels += levels_[l].hasCommitted;
         s.waitingForGpu += levels_[l].gpuRetry.size();
+        s.syncedLevels += levels_[l].hasCommitted && levels_[l].hasTarget && levels_[l].committedMin == levels_[l].targetMin;
     }
     s.gpuChunks = gpuChunks_;
+    s.chunksGenerated = chunksGenerated_;
     s.pendingJobs = jobs_.pending();
     s.modifiedChunks = modified_.size();
     return s;

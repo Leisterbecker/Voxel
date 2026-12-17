@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstring>
 #include <unordered_set>
+#include <stdexcept>
 
 namespace vox {
 
@@ -63,6 +64,18 @@ void GpuWorld::init(VulkanContext& vk, const WorldSettings& settings, size_t bri
               static_cast<size_t>(brickCapacity_) * GPU_BRICK_BYTES / 1048576, brickPools_.size(), recordCapacity_);
 }
 
+void GpuWorld::updateMaterials(const std::vector<GpuMaterial>& materials) {
+    const size_t bytes = materials.size() * sizeof(GpuMaterial);
+    if (bytes != materials_.size) throw std::runtime_error("updateMaterials: material count changed");
+    Buffer upload = vk_->createBuffer(bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true, "upload");
+    std::memcpy(upload.mapped, materials.data(), bytes);
+    vk_->immediateSubmit([&](VkCommandBuffer cmd) {
+        VkBufferCopy c{0, 0, bytes};
+        vkCmdCopyBuffer(cmd, upload.buffer, materials_.buffer, 1, &c);
+    });
+    vk_->destroyBuffer(upload);
+}
+
 void GpuWorld::shutdown() {
     if (!vk_) return;
     vk_->destroyBuffer(grid_);
@@ -71,6 +84,14 @@ void GpuWorld::shutdown() {
     brickPools_.clear();
     vk_->destroyBuffer(materials_);
     for (auto& s : staging_) vk_->destroyBuffer(s);
+    freeBricks_.clear();
+    freeRecords_.clear();
+    recordBricks_.clear();
+    pendingData_.clear();
+    pendingOps_.clear();
+    for (auto& groups : staged_) groups.clear();
+    gridBoxes_ = {};
+    outOfMemory_ = false;
 }
 
 void GpuWorld::push(int t, VkDeviceSize dstOffset, const void* data, size_t size) {
@@ -159,6 +180,7 @@ void GpuWorld::uploadGrid(int level, const std::vector<u32>& slots, i64vec3 boxM
 void GpuWorld::stageUploads(int frame) {
     std::vector<CopyGroup>& groups = staged_[frame];
     groups.clear();
+    uploadedLastFrame_ = 0;
     if (pendingOps_.empty()) return;
     Buffer& staging = staging_[frame];
     groups.emplace_back();
@@ -184,6 +206,7 @@ void GpuWorld::stageUploads(int frame) {
         if (op.target == GRID) gridBoxes_[op.level] = {op.boxMin, true, op.topChunkY};
     }
 
+    uploadedLastFrame_ = used;
     if (consumed == pendingOps_.size()) {
         pendingOps_.clear();
         pendingData_.clear();
@@ -234,7 +257,8 @@ void GpuWorld::recordUploads(VkCommandBuffer cmd, int frame) {
 
 GpuWorld::Stats GpuWorld::stats() const {
     return {brickCapacity_ - static_cast<u32>(freeBricks_.size()), brickCapacity_,
-            recordCapacity_ - static_cast<u32>(freeRecords_.size()), recordCapacity_, pendingData_.size(), outOfMemory_};
+            recordCapacity_ - static_cast<u32>(freeRecords_.size()), recordCapacity_, pendingData_.size(), outOfMemory_,
+            uploadedLastFrame_};
 }
 
 } // namespace vox

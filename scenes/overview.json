@@ -1,0 +1,20 @@
+{
+  "//": "Standard-Szene fuer Vorher-Nachher-Vergleiche. Ohne GPU: xvfb-run -a voxelgame --settings scenes/headless.json --scene scenes/overview.json --out vorher; danach --out nachher; dann voxelgame --compare vorher nachher. Felder je Aufnahme: name, bookmark oder pos/look, hour, debugView, fov, ui, commands; mit path/frames eine Bildserie entlang eines Pfads. Optional oben: settings (Merge-Patch auf settings.json), patches ({\"worldgen.caves.cheeseThreshold\": 0.45}), paths, timeout.",
+  "size": [960, 540],
+  "defaults": { "hour": 10, "debugView": 0 },
+  "shots": [
+    { "name": "dorf", "bookmark": "dorf" },
+    { "name": "turm", "bookmark": "turm" },
+    { "name": "ruinen", "bookmark": "ruinen" },
+    { "name": "luftbild", "bookmark": "luftbild" },
+    { "name": "luftbild_lod", "bookmark": "luftbild", "debugView": 2 },
+    { "name": "abend", "bookmark": "dorf", "hour": 19.5 },
+    { "name": "kristallhoehle", "bookmark": "kristallhoehle" },
+    { "name": "tropfsteinhoehle", "bookmark": "tropfsteinhoehle" },
+    { "name": "karte_hoehlen", "bookmark": "dorf", "ui": true,
+      "commands": ["set map.layer caves", "set map.depth 30", "set map.open 1"] }
+  ],
+  "benchmarks": [
+    { "name": "rundflug", "path": "rundflug", "seconds": 20 }
+  ]
+}
