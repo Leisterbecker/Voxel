@@ -76,6 +76,7 @@ struct LaunchOptions {
     std::filesystem::path synthSounds;   // write the procedural placeholder sounds into this folder and exit
     std::string gait = "walk";           // --audio-test: sneak | walk | run
     double jumpEvery = 0.0;              // --audio-test: jump every n seconds
+    bool audioDevice = false;            // --audio-test: play on the real output device instead of mixing offline
     static LaunchOptions parse(int argc, char** argv);
 };
 
@@ -145,7 +146,8 @@ private:
     float hour_ = 9.5f;
     bool timeRuns_ = false;
     bool showUi_ = true;
-    u32 features_ = FEATURE_SHADOWS | FEATURE_AO | FEATURE_SKY_OCCLUSION | FEATURE_WATER | FEATURE_TEMPORAL | FEATURE_AUTO_EXPOSURE;
+    u32 features_ = FEATURE_SHADOWS | FEATURE_AO | FEATURE_SKY_OCCLUSION | FEATURE_WATER | FEATURE_TEMPORAL | FEATURE_AUTO_EXPOSURE |
+                    FEATURE_WEATHER;
     float sunSoftnessDeg_ = 1.5f;   // angular radius used for soft sun shadows
     float indirectStrength_ = 1.6f; // scales the indirect (sky + bounce) light
     float historyFrames_ = 32.0f;   // max frames averaged by the temporal accumulation

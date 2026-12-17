@@ -44,8 +44,9 @@
 - [ ] Bloom, leichtes Nachschärfen nach TAA
 - [x] Abendlicht: goldene Färbung bei tiefer Sonne, Himmelsfarben aus Rayleigh/Mie-Streuung (D-W2)
 - [ ] Mehrfach-Abprall / Lichtdurchlässigkeit von Blättern (Waldboden ist noch sehr dunkel)
-- [ ] Licht von emissiven Voxeln (Fackeln, Kristalle, Lava) – grob schon über den Abprall (D13); für kleine
-      Quellen Light-Propagation oder Probe-Gitter
+- [x] Licht von emissiven Voxeln (Laternen, Kristalle, Lava): direkt abgetastet über eine Liste leuchtender Kästen,
+      ein Schattenstrahl je Pixel (D-R2); nur Ebene 0 (bis ~41 m), dahinter weiter über den Abprall
+- [ ] Leuchtende Voxel auch für gröbere Ebenen und den Abprallpunkt (zweiter Abprall) direkt abtasten
 - [ ] Wind in Gras/Blättern, animiertes Wasser, Wasserfälle
 - [x] Atmosphärische Streuung (Transmittance-/Sky-View-LUT), Wolkenschicht mit Typen und Schatten, Sterne/Mond (D-W2)
 - [x] `AtmosphereState` als einzige Quelle für Dunst, Nebel, Wolken, Wind, Niederschlag; Voreinstellungen und
@@ -76,7 +77,8 @@
 - [x] Wasser- und Uferpflanzen: Schilf, Rohrkolben, Seggen, Seerosen, Laichkraut, Seegras; Treibholz, Muscheln, tote
       Bäume im Moor (D27)
 - [ ] Echte Wasserfälle (Wasservorhang statt Stufen), Fließrichtung/Animation (Rendering), Gischt
-- [ ] Hydrologie-Kacheln: Übergänge an Kachelgrenzen überblenden; Laden der ersten Kacheln (16 × ~0,35 s) im Hintergrund
+- [x] Hydrologie-Kacheln: Übergänge an Kachelgrenzen überblenden; wasserdichte Ufer ohne Wasserwände (D-G3)
+- [ ] Hydrologie-Kacheln: Laden der ersten Kacheln (16 × ~0,35 s) im Hintergrund
 - [ ] Mehr Biome (Wüste, Vulkan, Pilzwald)
 - [ ] Größere Bauwerke (Burgen, Brücken), Innenräume, Dorfvarianten nach Biom
 - [ ] Erzadern, Untergrundseen, unterirdische Flüsse
@@ -102,8 +104,10 @@
 ### NPCs & Gameplay
 - [ ] Charaktermodelle (Voxel), Animation, Pfadfindung auf Voxeln
 - [ ] Inventar, Abbau mit Werkzeugen, Handwerk
-- [ ] Wetter mit Auswirkungen: Regen-/Schneepartikel, nasse Oberflächen (Glanz, dunkler), Schneedecke auf
-      Oberseiten, Blitze mit Lichtblitz in der Szene (Zustand dafür existiert, D-W1)
+- [x] Wetter mit Auswirkungen: Regen-/Schneepartikel, nasse Oberflächen (Glanz, dunkler, Pfützen), Schneedecke auf
+      Oberseiten mit Kanten, überdachte Stellen bleiben trocken (Niederschlagskarte, D-W5)
+- [ ] Blitze mit Ort und Lichtblitz in der Szene (Donner mit Laufzeit für den Ton); Regenringe auf Wasser und
+      Pfützen, Spritzer; Schnee, der sich langsam aufbaut bzw. taut (`snowCover` über die Zeit)
 - [ ] Wettersystem: wandernde Fronten / Makrosimulation setzt `AtmosphereState` (statt Tagesablauf)
 - [x] Wetter für den Ton: `EnvironmentProvider` aus dem `AtmosphereState` (Wind, Böen, Niederschlag, Gewitter, Nebel; D-W4)
 - [ ] Wetter für den Ton: Blitz-Ereignisse mit Ort (Donner mit Laufzeit), Temperatur und Luftfeuchte im Wetterzustand

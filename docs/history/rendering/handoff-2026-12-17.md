@@ -1,4 +1,4 @@
-# Übergabe Rendering (Stand 2026-12-17, `main` @ f04cc76)
+# Übergabe Rendering (Stand 2026-12-17, `main` @ f04cc76; Nachtrag D-R2 von der zweiten Sitzung)
 
 Geschrieben von der ersten Rendering-Sitzung („Voxel: rendering“, `session_013DcUwNygpxmHaugo6nqNCm`) vor dem Wechsel
 auf eine frische Sitzung. Branch: `rendering` (gleich `main`). Entscheidungen: D12–D21, D-R1.
@@ -9,7 +9,7 @@ auf eine frische Sitzung. Branch: `rendering` (gleich `main`). Entscheidungen: D
   `sky` (Wetter, D-W2) → `raymarch` (Primärstrahl, Sonnenschatten mit Kegel-Jitter, Voxel-AO, Wasser) →
   `indirect` (1 Strahl je 2×2-Block, Abprall mit Sonne + Emission) → `temporal` (indirekte Samples gleicher
   Fläche aus 3×3 Blöcken, Reprojektion, Mittelung nur des Lichts) → `volumetric` (Wetter, D-W3) → `exposure` →
-  `composite` → `taa`. Bindings 0–14 Rendering, 15–19 Wetter, 20 Brick-Belegung.
+  `composite` → `taa`. Bindings 0–14 Rendering, 15–19 Wetter, 20 Brick-Belegung, 21 Niederschlagskarte (Wetter), 22 Lichtliste (D-R2).
 * **Streaming**: Ebenen wechseln sofort in die neue Box, fehlende Chunks = `SLOT_MISSING` → gröbere Ebene (D15,
   D20). Auf der gröbsten Ebene zählt „fehlt“ für Schatten-/Lichtstrahlen als dunkler Verdecker (D19).
 * **LOD**: Wechsel an Ellipsoiden um die Kamera nur für Primärstrahlen, Band per Dithering + TAA (D17, D18).
@@ -44,8 +44,8 @@ auf eine frische Sitzung. Branch: `rendering` (gleich `main`). Entscheidungen: D
    (sinnvoll, weil Wetter `volumetric` ~15 % kostet).
 4. **Ferne Kronen**: Abdeckung statt Mehrheitsentscheid in den Mip-Stufen (Laub verschwindet sonst in der Ferne).
 5. **Vegetation instanzieren** (größeres Vorhaben mit Welt und Wetter): Speicher, Streaming, echter Wind.
-6. **Licht von emissiven Voxeln** (Laternenpfähle, Kristalle, Lava): bisher nur über den Abprall, rauscht bei
-   kleinen Quellen.
+6. ~~Licht von emissiven Voxeln~~: erledigt für Ebene 0 (D-R2, Lichtliste + Schattenstrahl im indirekten Pass).
+   Offen: gröbere Ebenen (Häuser > 41 m rauschen nachts weiter leicht), zweiter Abprall, Kosten auf echter GPU messen.
 7. **Waldboden zu dunkel** (seit dem Wetter-Licht noch dunkler): Lichtdurchlässigkeit von Blättern, Mehrfach-
    Abprall; mit der Wetter-Sitzung abstimmen (Belichtung/Atmosphäre liegt dort).
 8. Bloom, Nachschärfen nach TAA; Grasfarbe jenseits von Ebene 1.

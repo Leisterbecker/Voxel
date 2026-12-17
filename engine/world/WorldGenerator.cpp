@@ -160,6 +160,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         lakebedMat_ = mats_.id(hy.value("lakebedMaterial", std::string("dirt")));
         shoreHeight_ = hy.value("shoreHeight", 1.0f) * toVox;
         bogPoolDepth_ = hy.value("bogPoolDepth", 0.35f) * toVox;
+        bogPoolSlope_ = hy.value("bogPoolSlope", 0.1f);
     }
     stone_ = mats_.id("stone");
     lavaDefault_ = mats_.id("lava");
@@ -422,8 +423,19 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         };
         if (hs.wet > 0.45f && allowed(wetlandBiome_)) {
             c.biome = wetlandBiome_;
-            // Bog pools: small open water spots in the wettest parts.
-            if (hs.wet > 0.6f && r.detail < -0.3f && water < h) {
+            // Bog pools: small open water spots in the wettest parts. Their surface follows the ground, so only where
+            // no neighbour (1 m) lies lower (D-G3): on a slope or a hump the water would end in a step.
+            auto flat = [&] {
+                auto heightAt = [&](double px, double pz) {
+                    float m;
+                    return hydro_->sample(px, pz, baseHeight(sampleRaw(px, pz), m)).height;
+                };
+                const double d = 1.0 / voxelSize_;
+                const float lowest = h - static_cast<float>(d) * bogPoolSlope_;
+                return heightAt(x + d, z) > lowest && heightAt(x - d, z) > lowest && heightAt(x, z + d) > lowest &&
+                       heightAt(x, z - d) > lowest;
+            };
+            if (hs.wet > 0.6f && r.detail < -0.3f && water < -1e29f && hs.river <= 0.0f && flat()) {
                 water = h - 0.05f / voxelSize_;
                 h -= bogPoolDepth_ * std::min(1.0f, (-0.3f - r.detail) * 5.0f + 0.4f);
                 c.waterKind = 2;

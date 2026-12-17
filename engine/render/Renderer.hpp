@@ -58,6 +58,14 @@ struct FrameUniforms {
     vec4 taa;            // xy: sub-pixel jitter (filled by the Renderer), z: 1 = TAA on, w: weight of the new frame
     ivec4 misc;          // x: brick pool shift (filled by the Renderer)
     LevelUniform levels[MAX_LEVELS];
+    vec4 lights;         // emissive lights sampled directly (filled by the Renderer, D-R2): x: count, y: weight
+                         // threshold relative to the adapted scene luminance (lower: indirect ray only), zw: unused
+};
+
+// One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.
+struct GpuLight {
+    vec4 min; // xyz: box min relative to the render origin (level-0 voxels), w: material id
+    vec4 max; // xyz: box max (exclusive), w: luminance of the emission (selection weight)
 };
 
 enum RenderFeatures : u32 {
@@ -68,6 +76,7 @@ enum RenderFeatures : u32 {
     FEATURE_WATER = 1u << 4,
     FEATURE_TEMPORAL = 1u << 5,
     FEATURE_AUTO_EXPOSURE = 1u << 6,
+    FEATURE_WEATHER = 1u << 7, // wet / snowy surfaces, rain and snow particles (shaders/weather.glsl)
 };
 
 struct RenderSettings {
@@ -91,6 +100,14 @@ public:
     float renderScale() const { return settings_.renderScale; }
     void setVsync(bool vsync);
     bool vsync() const { return settings_.vsync; }
+    // Direct sampling of emissive voxels (lamps, crystals, lava) near the camera (D-R2). Off: their light only
+    // arrives through the indirect ray, as before (noisy for small sources).
+    static constexpr int MAX_LIGHTS = 32; // emissive boxes per frame (largest contribution at the camera)
+    bool lightSampling = true;
+    // A light whose selection weight at a point (about 7x its contribution) is below this times the adapted scene
+    // luminance is left to the indirect ray there (no shadow ray; lamps in daylight).
+    float lightThreshold = 0.1f;
+    int lightCount() const { return lightCount_; }
     // The world's GPU buffers were recreated (asset reload): rebind them. The GPU must be idle.
     void rebindWorld() { writeDescriptors(); }
     VkExtent2D renderExtent() const { return target_.extent; }
@@ -151,6 +168,7 @@ private:
         VkSemaphore imageAvailable = VK_NULL_HANDLE;
         Buffer uniforms;
         Buffer atmosphere;
+        Buffer lights; // MAX_LIGHTS GpuLight
         VkDescriptorSet set = VK_NULL_HANDLE;
         VkQueryPool timestamps = VK_NULL_HANDLE;
         bool timestampsValid = false;
@@ -180,6 +198,7 @@ private:
     std::array<Image, 2> volume_{};       // volumetric light, half resolution (ping-pong)
     Image transmittanceLut_, skyViewLut_; // atmosphere LUTs (fixed size)
     Image sunShadowMap_;                  // ray-traced shadow map for the volumetric light (persistent)
+    Image precipMap_;                     // occluders seen from above: dry / snow-free spots, sheltered rain (D-W5)
     AtmosphereUniforms atmosphere_{};
     bool historyValid_ = false;
     u32 historyIndex_ = 0;
@@ -206,6 +225,7 @@ private:
     VkPipeline skyViewPipeline_ = VK_NULL_HANDLE;
     VkPipeline volumetricPipeline_ = VK_NULL_HANDLE;
     VkPipeline sunShadowPipeline_ = VK_NULL_HANDLE;
+    VkPipeline precipMapPipeline_ = VK_NULL_HANDLE;
     Buffer exposureBuffer_; // persistent eye adaptation state (host visible for the debug UI)
 
     std::array<Frame, FRAMES> frames_;
@@ -216,6 +236,8 @@ private:
     double gpuLastMs_ = 0.0;
     std::vector<std::pair<const char*, float>> gpuPasses_;
     float timestampPeriod_ = 1.0f;
+    int lightCount_ = 0;
+    void selectLights(FrameUniforms& u, Frame& f);
 };
 
 } // namespace vox

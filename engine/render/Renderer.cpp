@@ -54,10 +54,11 @@ void computeBarrier(VkCommandBuffer cmd, VkPipelineStageFlags2 srcStage = VK_PIP
     vkCmdPipelineBarrier2(cmd, &dep);
 }
 
-constexpr uint32_t BINDING_COUNT = 21;
+constexpr uint32_t BINDING_COUNT = 23;
 constexpr VkExtent2D TRANSMITTANCE_LUT_SIZE{256, 64}; // must match atmosphere.glsl
 constexpr VkExtent2D SKY_VIEW_LUT_SIZE{192, 108};
 constexpr VkExtent2D SUN_SHADOW_SIZE{512, 512};
+constexpr VkExtent2D PRECIP_MAP_SIZE{512, 512}; // must match weather.glsl
 
 // Halton sequence value (base 2 or 3) for TAA jitter.
 float halton(u32 index, u32 base) {
@@ -99,6 +100,7 @@ void Renderer::init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, cons
         VK_CHECK(vkCreateSemaphore(vk.device, &sci, nullptr, &f.imageAvailable));
         f.uniforms = vk.createBuffer(sizeof(FrameUniforms), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true, "frame.uniforms");
         f.atmosphere = vk.createBuffer(sizeof(AtmosphereUniforms), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true, "frame.atmosphere");
+        f.lights = vk.createBuffer(sizeof(GpuLight) * MAX_LIGHTS, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.lights");
         VkQueryPoolCreateInfo qci{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
         qci.queryType = VK_QUERY_TYPE_TIMESTAMP;
         qci.queryCount = PASS_COUNT + 1;
@@ -126,13 +128,14 @@ void Renderer::shutdown() {
         vkDestroyQueryPool(vk_->device, f.timestamps, nullptr);
         vk_->destroyBuffer(f.uniforms);
         vk_->destroyBuffer(f.atmosphere);
+        vk_->destroyBuffer(f.lights);
         vkDestroySemaphore(vk_->device, f.imageAvailable, nullptr);
         vkDestroyFence(vk_->device, f.fence, nullptr);
         vkDestroyCommandPool(vk_->device, f.pool, nullptr);
     }
     for (VkPipeline p :
          {raymarchPipeline_, indirectPipeline_, temporalPipeline_, exposurePipeline_, compositePipeline_, taaPipeline_,
-          skyTransmittancePipeline_, skyViewPipeline_, volumetricPipeline_, sunShadowPipeline_})
+          skyTransmittancePipeline_, skyViewPipeline_, volumetricPipeline_, sunShadowPipeline_, precipMapPipeline_})
         vkDestroyPipeline(vk_->device, p, nullptr);
     vk_->destroyBuffer(exposureBuffer_);
     vkDestroyPipelineLayout(vk_->device, pipelineLayout_, nullptr);
@@ -142,6 +145,7 @@ void Renderer::shutdown() {
     vk_->destroyImage(transmittanceLut_);
     vk_->destroyImage(skyViewLut_);
     vk_->destroyImage(sunShadowMap_);
+    vk_->destroyImage(precipMap_);
     vk_->destroyBuffer(screenshotBuffer_);
     destroySwapchain();
     vk_ = nullptr;
@@ -265,19 +269,24 @@ void Renderer::createLuts() {
     skyViewLut_ = vk_->createImage2D(SKY_VIEW_LUT_SIZE, VK_FORMAT_R16G16B16A16_SFLOAT, VK_IMAGE_USAGE_STORAGE_BIT, "sky.view");
     sunShadowMap_ = vk_->createImage2D(SUN_SHADOW_SIZE, VK_FORMAT_R32G32B32A32_SFLOAT,
                                        VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, "sun.shadow");
+    precipMap_ = vk_->createImage2D(PRECIP_MAP_SIZE, VK_FORMAT_R32G32B32A32_SFLOAT,
+                                    VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, "precip.map");
     vk_->immediateSubmit([&](VkCommandBuffer cmd) {
         for (VkImage img : {transmittanceLut_.image, skyViewLut_.image})
             imageBarrier(cmd, img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_NONE, 0,
                          VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
-        // The shadow map is read before all its texels were traced: clear it to "not traced" (w = 0).
-        imageBarrier(cmd, sunShadowMap_.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_NONE,
-                     0, VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+        // The shadow and precipitation maps are read before all their texels were traced: clear them to
+        // "not traced" (w = 0).
         const VkClearColorValue zero{};
         const VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-        vkCmdClearColorImage(cmd, sunShadowMap_.image, VK_IMAGE_LAYOUT_GENERAL, &zero, 1, &range);
-        imageBarrier(cmd, sunShadowMap_.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_CLEAR_BIT,
-                     VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
-                     VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+        for (VkImage img : {sunShadowMap_.image, precipMap_.image}) {
+            imageBarrier(cmd, img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_NONE, 0,
+                         VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+            vkCmdClearColorImage(cmd, img, VK_IMAGE_LAYOUT_GENERAL, &zero, 1, &range);
+            imageBarrier(cmd, img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_CLEAR_BIT,
+                         VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+                         VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+        }
     });
 }
 
@@ -299,7 +308,7 @@ void Renderer::createPipelines() {
     // 11 exposure state, 12 color before TAA, 13 TAA history, 14 indirect light (half resolution),
     // 15 atmosphere uniforms, 16/17 transmittance / sky view LUT, 18 volumetric light (half resolution, ping-pong),
     // 19 sun shadow map.
-    // 20 brick occupancy.
+    // 20 brick occupancy, 21 precipitation map.
     VkDescriptorSetLayoutBinding bindings[BINDING_COUNT]{};
     bindings[0] = {0, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[1] = {1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
@@ -318,14 +327,16 @@ void Renderer::createPipelines() {
     bindings[18] = {18, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 2, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[19] = {19, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[20] = {20, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    bindings[21] = {21, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    bindings[22] = {22, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     VkDescriptorSetLayoutCreateInfo lci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     lci.bindingCount = BINDING_COUNT;
     lci.pBindings = bindings;
     VK_CHECK(vkCreateDescriptorSetLayout(vk_->device, &lci, nullptr, &setLayout_));
 
-    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 18 * FRAMES},
+    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 19 * FRAMES},
                                     {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 2 * FRAMES},
-                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (6 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
+                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (7 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
     VkDescriptorPoolCreateInfo dpci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     dpci.maxSets = FRAMES;
     dpci.poolSizeCount = 3;
@@ -372,6 +383,51 @@ void Renderer::createPipelines() {
     skyViewPipeline_ = create("sky_view.comp.spv");
     volumetricPipeline_ = create("volumetric.comp.spv");
     sunShadowPipeline_ = create("sun_shadow.comp.spv");
+    precipMapPipeline_ = create("precip_map.comp.spv");
+}
+
+// The emissive boxes of the level-0 grid on the GPU that contribute most at the camera (D-R2): brightness times
+// surface over squared distance. Indirect rays skip the emission of exactly these boxes (trace.glsl), so any
+// subset is consistent; caves full of small crystals below a village do not push its lamps out of the list.
+void Renderer::selectLights(FrameUniforms& u, Frame& f) {
+    lightCount_ = 0;
+    u.lights = vec4(0.0f);
+    const auto& all = world_->lights();
+    if (!lightSampling || all.empty()) return;
+    // Render-relative coordinates from the low 32 bits (the origin in the uniforms is truncated the same way).
+    auto rel = [&](const i64vec3& a) {
+        return vec3(static_cast<float>(static_cast<i32>(static_cast<u32>(a.x) - static_cast<u32>(u.origin.x))),
+                    static_cast<float>(static_cast<i32>(static_cast<u32>(a.y) - static_cast<u32>(u.origin.y))),
+                    static_cast<float>(static_cast<i32>(static_cast<u32>(a.z) - static_cast<u32>(u.origin.z))));
+    };
+    const vec3 cam = vec3(u.camPos);
+    const std::vector<GpuMaterial>& mats = world_->materialTable();
+    struct Candidate {
+        float score, lum;
+        vec3 lo, hi;
+        MaterialId material;
+    };
+    std::vector<Candidate> c;
+    c.reserve(all.size());
+    const float soft = 1.0f / (u.camPos.w * u.camPos.w); // 1 m^2 in level-0 voxels
+    for (const GpuWorld::LightBox& l : all) {
+        const vec3 lo = rel(l.min), hi = rel(l.max);
+        const vec3 d = glm::max(glm::max(lo - cam, cam - hi), vec3(0.0f));
+        const vec3 e = hi - lo;
+        const GpuMaterial& m = mats[std::min<size_t>(l.material, mats.size() - 1)];
+        const float lum = (0.2126f * m.color.r + 0.7152f * m.color.g + 0.0722f * m.color.b) * m.params.x;
+        const float area = e.x * e.y + e.y * e.z + e.x * e.z;
+        c.push_back({lum * area / (glm::dot(d, d) + soft), lum, lo, hi, l.material});
+    }
+    const size_t n = std::min<size_t>(c.size(), MAX_LIGHTS);
+    std::partial_sort(c.begin(), c.begin() + static_cast<std::ptrdiff_t>(n), c.end(),
+                      [](const Candidate& a, const Candidate& b) { return a.score > b.score; });
+    auto* out = static_cast<GpuLight*>(f.lights.mapped);
+    for (size_t i = 0; i < n; ++i)
+        out[lightCount_++] = {vec4(c[i].lo, static_cast<float>(c[i].material)), vec4(c[i].hi, c[i].lum)};
+    // Lights whose selection weight at a point stays below lightThreshold x the adapted scene luminance are left to the
+    // indirect ray there (trace.glsl, lightHandled).
+    u.lights = vec4(static_cast<float>(lightCount_), lightThreshold, 0.0f, 0.0f);
 }
 
 void Renderer::writeDescriptors() {
@@ -437,6 +493,11 @@ void Renderer::writeDescriptors() {
         VkDescriptorBufferInfo occupancy{world_->occupancyBuffer().buffer, 0, VK_WHOLE_SIZE};
         writes[20].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         writes[20].pBufferInfo = &occupancy;
+        const VkDescriptorImageInfo precip = info(precipMap_);
+        writes[21].pImageInfo = &precip;
+        VkDescriptorBufferInfo lightBuf{f.lights.buffer, 0, VK_WHOLE_SIZE};
+        writes[22].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        writes[22].pBufferInfo = &lightBuf;
         vkUpdateDescriptorSets(vk_->device, BINDING_COUNT, writes, 0, nullptr);
     }
 }
@@ -548,6 +609,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     }
     historyIndex_ ^= 1u;
     u.temporal = ivec4(originDelta, static_cast<int>(historyIndex_));
+    selectLights(u, f);
     std::memcpy(f.uniforms.mapped, &u, sizeof(u));
     std::memcpy(f.atmosphere.mapped, &atmosphere_, sizeof(atmosphere_));
     prev_ = u;
@@ -579,6 +641,9 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     for (int i = 0; i < PASS_COUNT; ++i) {
         if (i > 0) computeBarrier(cmd);
         if (passes[i] == skyViewPipeline_) {
+            // Refresh a quarter of the precipitation map (read by the ray march); same timing slot as the sky.
+            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, precipMapPipeline_);
+            vkCmdDispatch(cmd, (PRECIP_MAP_SIZE.width + 7) / 8, (PRECIP_MAP_SIZE.height / 4 + 7) / 8, 1);
             // The sky view LUT reads the transmittance LUT: two dispatches, one timing slot.
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, skyTransmittancePipeline_);
             vkCmdDispatch(cmd, (TRANSMITTANCE_LUT_SIZE.width + 7) / 8, (TRANSMITTANCE_LUT_SIZE.height + 7) / 8, 1);
