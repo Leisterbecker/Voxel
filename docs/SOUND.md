@@ -191,4 +191,12 @@ Hallanteil), Stimmen, Spitzen- und RMS-Pegel und den Zustand der Provider aus, a
 enthält jedes gestartete, virtuelle oder verworfene Geräusch mit Position relativ zum Hörer, Abstand, Pegel (dB)
 und Verdeckung (dB) sowie sekündlich den Akustikzustand. Höhlenorte liefert `--map map.bmp --find-caves`.
 
-Im Spiel zeigt das Debug-Fenster (F1) unter „Audio“ Lautstärken, Raumklasse, Stimmen und die Provider.
+Im Spiel zeigt das Debug-Fenster (F1) unter „Audio“ das Ausgabegerät (Backend und Name), einen Ausgangspegel,
+einen Knopf **Testton**, Lautstärken, Raumklasse, Stimmen und die Provider. Das Log nennt beim Start
+`Audio: device mode, <Hz>, <Stimmen>, <Backend>: <Gerät>` und `Sound bank: …`; schlägt etwas fehl, steht dort
+`Audio aus: <Grund>` bzw. `no output device available`.
+
+**Kein Ton – Checkliste:** (1) Log-Zeilen `Audio:`/`Sound bank:` vorhanden? (2) F1 → Audio: richtiges Gerät?
+(3) Testton drücken: Bewegt sich der Ausgangspegel? Pegel ja, aber nichts zu hören → Windows leitet auf ein anderes
+Gerät oder der App-Pegel im Lautstärkemixer ist stumm. Kein Pegel → Lautstärken in F1/`settings.json` → `audio`
+prüfen. `--audio-test … --audio-device` spielt den Headless-Test über das echte Gerät.

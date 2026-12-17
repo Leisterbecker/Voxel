@@ -640,6 +640,11 @@ bool generate(const std::string& name, u32 sampleRate, std::vector<float>& out) 
     else if (name == "shore_surf") b = shore(rng, true);
     else if (name.starts_with("thunder_near")) b = thunder(rng, true);
     else if (name.starts_with("thunder_far")) b = thunder(rng, false);
+    else if (name == "test_tone") { // two beeps for checking the output device
+        b.assign(samplesFor(0.7f), 0.0f);
+        tone(b, 0.0f, 660.0f, 0.08f, 1.0f);
+        tone(b, 0.3f, 880.0f, 0.08f, 1.0f);
+    }
     SR = savedRate;
     if (b.empty()) return false;
     if (name.starts_with("thunder")) {

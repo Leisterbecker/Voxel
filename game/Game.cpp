@@ -127,6 +127,7 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
         else if (a == "--synth-sounds") o.synthSounds = next();
         else if (a == "--gait") o.gait = next();
         else if (a == "--jump-every") o.jumpEvery = std::stod(next());
+        else if (a == "--audio-device") o.audioDevice = true;
         else if (a == "--help") {
             std::printf("voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--weather preset] [--volumetric 0-3]\n"
                         "          [--fly] [--size w,h]\n"
@@ -139,7 +140,7 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
                         "          [--map-layer biomes|height|temperature|humidity|underground|caves]\n"
                         "          [--map-depth m | --map-y m] [--exec \"befehl; befehl\"] [--script datei]\n"
                         "          [--scene szene.json [--out ordner]] [--bookmark name] [--compare a b [--out ordner]]\n"
-                        "          [--audio-test seconds [--gait sneak|walk|run] [--jump-every s]] [--audio-out mix.wav]\n"
+                        "          [--audio-test seconds [--gait sneak|walk|run] [--jump-every s] [--audio-device]] [--audio-out mix.wav]\n"
                         "          [--audio-log events.csv] [--synth-sounds dir]\n");
             std::exit(0);
         }
@@ -629,6 +630,12 @@ void Game::drawAudioUi() {
     for (int b = 0; b < audio::BUS_COUNT; ++b) changed |= ImGui::SliderFloat(busLabels[b], &as.bus[b], 0.0f, 1.0f, "%.2f");
     if (changed) audio_->applyVolumes();
     if (!audio_->active()) ImGui::TextColored(ImVec4(1, 0.6f, 0.3f, 1), "Kein Audiogeraet - Ton aus");
+    else ImGui::Text("Geraet: %s", audio_->deviceDescription().empty() ? "offline" : audio_->deviceDescription().c_str());
+    const float peakDb = 20.0f * std::log10(std::max(audio_->outputPeak(), 1e-5f));
+    ImGui::ProgressBar(std::clamp((peakDb + 60.0f) / 60.0f, 0.0f, 1.0f), ImVec2(160, 0), std::format("{:.0f} dB", peakDb).c_str());
+    ImGui::SameLine();
+    ImGui::TextUnformatted("Ausgangspegel");
+    if (ImGui::Button("Testton")) audio_->playTestTone();
     const auto& a = audio_->acousticState();
     ImGui::Text("Raum: %s  Einschluss %.2f  Himmel %.2f", a.label, a.enclosure, a.skyOpen);
     ImGui::Text("Abstand %.1f m  Absorption %.2f  Nachhall %.2f s  Hallanteil %.2f", a.meanDistance, a.absorption,
