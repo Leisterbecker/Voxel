@@ -144,6 +144,8 @@ assets/          JSON-Daten (siehe README)
   (render/Sky, `assets/atmosphere.json`): Sonnen-/Mondlicht = Beleuchtungsstärke × Transmission (CPU, gleiche
   Formel wie die LUT), Himmel aus Transmittance- und Sky-View-LUT (Hillaire 2020). Keine festen Himmels- oder
   Nebelfarben im Renderer; `Frame.skyZenith/skyHorizon.rgb` sind unbenutzt (Layout bleibt).
+* Sonnenbahn (D-W14): Sonne/Mond nach Breitengrad (`atmosphere.json` → `sunPath`), Jahresphase aus dem Kalender der
+  Wettersimulation und Uhrzeit (`Sky::sunDirection`); `weather` druckt Auf-/Untergang und Mittagshöhe.
 * `U.sunDir`/`U.sunColor` = Hauptlicht (Sonne, nachts der Mond), inklusive Transmission, ohne Wolken. Wolkenschatten
   multipliziert `sunShadow()` (trace.glsl) pro Punkt.
 * Volumetrische Wolken (D-W12, `shaders/clouds.comp`, Binding 27): Richtungskarte der oberen Halbkugel um die Kamera

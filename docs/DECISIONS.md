@@ -1053,3 +1053,16 @@ Bedeckungsunterschied; `weather` druckt das Profil; `front test <km>` legt eine 
 <km> stromauf (unabhängig von der Wetterquelle). Grenzen: Niederschlag selbst (Partikel, Nässe) ist lokal – entfernte
 Regenschleier unter der Front fehlen noch; ein Wetterlagen-Übergang ist transitionHours × speedKmh breit (Standard
 90 km, eher Warm- als Kaltfront).
+
+## D-W14 – Sonnenbahn nach Breitengrad und Jahreszeit
+Sonne und Mond laufen nicht mehr auf einer festen Bahn (Aufgang 6 Uhr, Untergang 18 Uhr), sondern nach der
+Himmelsmechanik: Deklination aus der Jahresphase (Achsneigung 23,44°, tiefste Sonne zur Wintermitte), Stundenwinkel aus
+der Uhrzeit, Breitengrad aus `atmosphere.json` → `sunPath` (Standard 50°; setzt auch die Höhe des Himmelspols für die
+Sterne). Mittags steht die Sonne im Süden (+z). Bei 50° ergibt das im Winter 8–16 Uhr Tag und 17° Mittagshöhe, im
+Sommer 4–20 Uhr und 63°. Der Mond hängt um seine Phase hinterher und steht auf der Ekliptik eine halbe Phase weiter:
+Vollmond im Winter hoch, im Sommer tief.
+Die Jahreszeit kommt aus dem Kalender der Wettersimulation (`WeatherSim::yearPhase`, 40 Tage je Jahr), auch wenn die
+Simulation das Wetter gerade nicht steuert; Sonne, Temperatur und Schnee passen so zusammen. Alles, was Tag und Nacht
+aus der Sonnenhöhe ableitet (Licht, Himmel, Sterne, Tiere über `SkyLight::day`), folgt von selbst. Feste Uhrzeiten
+bleiben: Tagesablauf in `weather.json`, Morgennebel der Simulation (4–10 Uhr). `sunPath.seasons false` = alte Bahn.
+Test: `weather` druckt Aufgang, Untergang und Mittagshöhe des Tages (`weather day <n>` wechselt den Tag).

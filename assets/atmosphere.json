@@ -27,6 +27,8 @@
   "starBrightness": 1.0,
   "airglow": [0.0016, 0.0022, 0.0045],
   "starPoleElevationDeg": 50,
+  "//sunPath": "Sonnenbahn (D-W14): Sonne und Mond nach Breitengrad, Jahreszeit (Kalender der Wettersimulation) und Uhrzeit; mittags steht die Sonne im Sueden. seasons false = alte feste Bahn (Aufgang 6 Uhr, Untergang 18 Uhr). latitude setzt auch die Hoehe des Himmelspols.",
+  "sunPath": { "seasons": true, "latitude": 50, "axialTilt": 23.44 },
   "//precipitation": "Niederschlag und Oberflaechen (D-W5, shaders/weather.glsl). Partikel: je Zelle hoechstens ein Tropfen/eine Flocke mit Wahrscheinlichkeit density (mal Wurzel der Intensitaet aus weather.json), Zellen in Metern; windFactor = Anteil der Windgeschwindigkeit, mit dem die Teilchen treiben. mapTexel: Rastergroesse der Niederschlagskarte (512 x 512 Texel um die Kamera). solidTolerance/plantTolerance: so weit (m) darf ein festes Hindernis bzw. eine Pflanze ueber einer Flaeche liegen, ohne sie zu ueberdachen (Gras bleibt Bodenbewuchs). wetDarkening: Abdunklung nasser Flaechen, puddles: Anteil Pfuetzen, wetReflection: Staerke der Spiegelung, Rauschskalen in 1/m.",
   "precipitation": {
     "rain": { "cell": [0.45, 1.4, 0.45], "density": 0.85, "fallSpeed": 7.5, "windFactor": 0.7, "streakLength": 0.3,

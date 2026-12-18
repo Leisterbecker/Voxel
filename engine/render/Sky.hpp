@@ -180,6 +180,12 @@ public:
     CloudVolumeSettings& cloudVolume() { return cloudVolume_; } // console tuning; call refreshClouds() after a change
 
     bool freezeDrift = false; // clouds and fog noise stay in place (fixed animation time: scripts, screenshots)
+    // Season for the sun path (D-W14): 0 = midwinter, 0.25 spring equinox, 0.5 midsummer (WeatherSim::yearPhase).
+    void setYearPhase(float phase) { yearPhase_ = phase; }
+    float yearPhase() const { return yearPhase_; }
+    // Sun and moon direction at `hour` (x east, y up, -z north).
+    vec3 sunDirection(float hour) const;
+    vec3 moonDirection(float hour) const;
     float moonPhase = 0.42f; // 0 new moon, 0.5 full moon (editable in the debug UI)
     float lightning() const { return flash_; }
     const LightningStrike& strike() const { return strike_; }
@@ -218,6 +224,10 @@ private:
     float starBrightness_ = 1.0f;
     vec3 airglow_{0.0016f, 0.0022f, 0.0045f};
     float poleElevation_ = 0.87f;
+    // Sun path (D-W14): latitude and axial tilt; the season comes from setYearPhase (0 = midwinter).
+    bool seasonalSun_ = true;
+    float latitude_ = 0.87f, axialTilt_ = 0.409f; // rad
+    float yearPhase_ = 0.25f;
 
     PrecipitationLook precip_;
     WindField wind_;

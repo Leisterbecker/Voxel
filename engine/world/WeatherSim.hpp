@@ -32,6 +32,7 @@ public:
     void setObserver(dvec2 xz) { observer_ = xz; }
     // Weather in the air (no ground state) at time t with the regime timeline shifted by `shiftHours`.
     AtmosphereState airAt(double t, double shiftHours) { return air(t, shiftHours); }
+    float yearPhase(double t) const; // 0 = midwinter, 0.5 midsummer (game time in hours)
     vec2 frontAxis() const;                    // unit vector (x, z) the fronts move along
     float frontSpeed() const { return frontSpeed_; } // m/s
     const AtmosphereState& state() const { return state_; }
@@ -65,7 +66,6 @@ private:
 
     const Segment& segmentAt(double t);
     float seasonWeight(const Regime& r, double t) const;
-    float yearPhase(double t) const; // 0 = midwinter
     // Weather at time t without the ground state (pure); regimes at t - shiftHours, day and season at t.
     AtmosphereState air(double t, double shiftHours);
     void stepGround(double t, double dtHours, float groundAltitude);
