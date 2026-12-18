@@ -1,0 +1,31 @@
+#version 460
+// Volumetric clouds (D-W12): carries last frame's cloud map into this frame's one. Every texel looks up where its
+// clouds were a frame ago - moved back by the drift and seen from last frame's camera - at the altitude where the
+// layer is usually seen (cloudPlane). Clouds at other depths move slightly wrong between refreshes.
+// Without this, texels refreshed at different times (clouds.comp renews a sixteenth per frame) show drifting clouds
+// at different places: a dot pattern along moving edges.
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+#include "common.glsl"
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(p, CLOUD_MAP_SIZE))) return;
+    vec3 off = A.cloudMotion.xyz;
+    vec4 c;
+    if (dot(off, off) < 1e-8) {
+        c = imageLoad(cloudMap[prevBuf()], p);
+    } else {
+        vec3 rd = cloudMapDir((vec2(p) + 0.5) / vec2(CLOUD_MAP_SIZE));
+        vec3 camW = cameraWorldMeters();
+        float R = groundRadius(), r = R + max(camW.y, 1.0);
+        // Depth of the visible cloud surface: from below mostly the lower part of the layer (cloudPlane).
+        vec2 hit = sphereHits(r, rd.y, R + cloudPlane());
+        float t = hit.y > 0.0 ? (hit.x > 0.0 ? hit.x : hit.y) : 1e4;
+        vec3 prevDir = normalize(rd * t + off);
+        c = cloudMapPrevCubic(cloudMapCoord(prevDir) * vec2(CLOUD_MAP_SIZE) - 0.5);
+    }
+    imageStore(cloudMap[curBuf()], p, c);
+}

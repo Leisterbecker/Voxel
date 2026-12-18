@@ -943,7 +943,12 @@ leere Strecken mit doppelten Schritten. Blitze leuchten beim Lesen der Karte (si
 Wolkenschatten am Boden nutzen dieselbe verbreiterte Bedeckung. Kosten: eigener Zeitschlitz „Wolken“.
 In Skripten/Screenshots stehen Wolken- und Nebeldrift still (wie `render.animTime 0`), sonst zeigen Texel
 unterschiedlichen Alters versetzte Wolken. Grenzen: über der Wolkenbasis gilt die flache Schicht (keine Wolken von
-oben); bei niedriger Bildrate zeigen ziehende Ränder ein leichtes Punktmuster (Karte wird nicht mit der Drift verschoben).
+oben). **Nachtrag**: Die Karte liegt doppelt vor (Ping-Pong, Binding 27 als Feld aus 2 Bildern); `clouds_advect.comp`
+trägt jedes Bild die ganze alte Karte in die neue und verschiebt sie dabei um Drift und Kamerabewegung
+(`Atmosphere.cloudMotion`, Tiefe auf Höhe `cloudPlane`, Catmull-Rom auf die 2×2-Nachbarn begrenzt, damit das
+wiederholte Umtasten nicht verwischt). Texel unterschiedlichen Alters zeigen ziehende Wolken so am selben Ort; vorher
+entstand bei niedriger Bildrate ein Punktmuster. Rest: Wolken weit über oder unter `cloudPlane` wandern zwischen zwei
+Auffrischungen leicht falsch (bei 60 Bildern/s weit unter einem Texel).
 `clouds.steps 0` bzw. `cloudVolume.steps 0` schaltet zurück auf die flache Schicht.
 Dazu: jedes Wetterfeld ist Konsolenvariable `weather.<feld>` (manuelles Wetter, sofort, ohne Überblendung).
 

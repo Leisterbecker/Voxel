@@ -22,6 +22,7 @@ void main() {
     float jitter = fract(hashF(ivec3(p, 7)) + float(uint(U.origin.w) >> 4u) * 0.6180340);
     vec4 c = marchClouds(rd, cameraWorldMeters(), jitter);
     float w = A.cloudMapParams.y;
-    if (w < 1.0) c = mix(imageLoad(cloudMap, p), c, w);
-    imageStore(cloudMap, p, c);
+    // The history is last frame's map, already moved with the drift (clouds_advect.comp).
+    if (w < 1.0) c = mix(imageLoad(cloudMap[curBuf()], p), c, w);
+    imageStore(cloudMap[curBuf()], p, c);
 }
