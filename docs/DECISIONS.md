@@ -1139,3 +1139,18 @@ Spiegel wird zwischen den Knoten linear überblendet). Wasserfälle entstehen je
   („Wasserfall“, `pois`, `tp wasserfall`). Jede Kachel meldet nur Kanten in ihrem Kern (keine Doppelten).
 Häufigkeit: ≈ 1 Fall je 1,3 km² (2–12 m); in Klammen stufen sich die Bäche ebenfalls. Kosten: Hydrologie-Kachel
 zusammen mit den Klammen ≈ +8 %, Chunk-Generierung unverändert. Testszene `scenes/waterfalls.json`.
+
+## D-R9 – Leuchtende Voxel auch am Abprallpunkt abtasten
+Bis D-R8 bekam der Punkt, den der indirekte Strahl trifft, nur Sonne und Eigenleuchten. Lampenlicht, das vom Boden
+oder einer Wand zurückgeworfen wird (Unterseite von Dachüberständen, Boden um die Laterne, Hauswand gegenüber),
+fehlte ganz – nachts war die Umgebung von Lampen zu dunkel und das Licht dort rein zufällig.
+* `bounceRadiance` ruft am Abprallpunkt `emissiveLight` auf (eigener Zufallsstrom, Salz 8/9 statt 4/5; abgetastet
+  werden wie am ersten Punkt nur Lichter über der Schwelle `lightHandled`). Der Abprallpunkt hat keinen weiteren
+  indirekten Strahl, dieses Licht kam also bisher gar nicht an – es wird nichts doppelt gezählt. Leuchtende
+  Abprallpunkte selbst tasten nicht ab. Einheiten wie am ersten Punkt (neben dem Sonnenterm).
+* Umschaltbar: `renderer.lightBounce` (`settings.json` → `renderer.lightBounce`), Uniform `U.lights.z`.
+Messung (lavapipe, `laterne` um 23 Uhr, 8 Bilder bei stehender Kamera): zeitliche Standardabweichung Haus mit Lampe
+0,98 → 0,74, Boden vor dem Haus 1,01 → 0,81, Wand 0,35 → 0,23; Helligkeit dort +3 bis +17 % (das fehlende
+zurückgeworfene Lampenlicht). Kosten nachts: indirekter Pass +17 bis +42 % (große Streuung), gesamt +3 bis +17 %; am
+Tag fallen die Lichter unter die Schwelle, nur die Auswahl-Schleife läuft.
+

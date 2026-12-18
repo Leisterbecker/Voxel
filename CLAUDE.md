@@ -120,7 +120,8 @@ assets/          JSON-Daten (siehe README)
   Strahl (Himmel oder 1 Abprall inkl. Emission) + Voxel-AO + 1 Schattenstrahl zu einem leuchtenden Kasten (D-R2:
   `GpuWorld` sammelt Kästen emissiver Voxel je Ebene (gröbere nur außerhalb der feineren Box, D-R8), der Renderer lädt
   die 32 mit dem größten Beitrag nach Binding 22,
-  der Abprall zählt deren Emission nicht noch einmal; `renderer.lightSampling`, `stats` zeigt die Anzahl). Laterne,
+  der Abprall zählt deren Emission nicht noch einmal, am Abprallpunkt werden sie ebenfalls abgetastet (D-R9,
+  `renderer.lightBounce`); `renderer.lightSampling`, `stats` zeigt die Anzahl). Laterne,
   Emission, Himmel, Wasserspiegelung sind Direktanteil (nicht akkumuliert).
 * Dynamische Voxel-Instanzen (D-R3, `render/VoxelInstances.hpp`, `shaders/instances.glsl`): Tiere/Figuren als
   kleine Modelle über der Welt, `Renderer::registerVoxelModel` + `setInstances` je Bild (Bindings 23/24), je Bild

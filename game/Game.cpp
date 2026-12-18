@@ -183,6 +183,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     accumulateFrames_ = rs.value("screenshotAccumulateFrames", accumulateFrames_);
     lodRegions_ = rs.value("lodRegions", lodRegions_);
     renderer_.lightSampling = rs.value("lightSampling", renderer_.lightSampling);
+    renderer_.lightBounce = rs.value("lightBounce", renderer_.lightBounce);
     renderer_.lightThreshold = rs.value("lightThreshold", renderer_.lightThreshold);
     if (const auto ws = rs.find("windSway"); ws != rs.end() && ws->is_object()) {
         renderer_.windSway = ws->value("strength", renderer_.windSway);

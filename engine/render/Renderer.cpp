@@ -467,7 +467,7 @@ void Renderer::selectLights(FrameUniforms& u, Frame& f) {
         out[lightCount_++] = {vec4(c[i].lo, static_cast<float>(c[i].material)), vec4(c[i].hi, c[i].lum)};
     // Lights whose selection weight at a point stays below lightThreshold x the adapted scene luminance are left to the
     // indirect ray there (trace.glsl, lightHandled).
-    u.lights = vec4(static_cast<float>(lightCount_), lightThreshold, 0.0f, 0.0f);
+    u.lights = vec4(static_cast<float>(lightCount_), lightThreshold, lightBounce ? 1.0f : 0.0f, 0.0f);
 }
 
 u32 Renderer::registerVoxelModel(const VoxelModel& model) {

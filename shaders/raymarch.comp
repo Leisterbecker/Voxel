@@ -80,7 +80,7 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     }
     // Emissive voxels nearby (lamps, crystals, lava) are sampled directly (D-R2): in indirect.comp at half
     // resolution together with the indirect ray, here only when this pixel has no deferred indirect light.
-    if (!o.deferred) indirect += emissiveLight(offsetPos, n, h.level) * (U.sunColor.w * U.lighting.y);
+    if (!o.deferred) indirect += emissiveLight(offsetPos, n, h.level, 4u) * (U.sunColor.w * U.lighting.y);
     // Weather (weather.glsl): wet darkening, puddles and snow change the albedo before it multiplies the light;
     // the reflection of wet surfaces is direct light.
     SurfaceWeather sw = surfaceWeather(worldMeters, n, uint(mat.params.y), U.camPos.w * s);

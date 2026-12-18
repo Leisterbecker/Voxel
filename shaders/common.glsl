@@ -33,7 +33,8 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     vec4 taa;            // xy: subpixel jitter of this frame (pixels), z: 1 = TAA on, w: weight of the new frame
     ivec4 misc;          // x: brick pool shift (bricks per pool = 1 << x)
     LevelUniform levels[8];
-    vec4 lights;         // x: emissive lights in the light buffer (trace.glsl, D-R2), y: weight threshold (x E.averageLum), zw: unused
+    vec4 lights;         // x: emissive lights in the light buffer (trace.glsl, D-R2), y: weight threshold (x E.averageLum),
+                         //    z: 1 = also sampled at the bounce point (D-R9), w: unused
     vec4 instances;      // x: dynamic voxel instances in the instance buffer (instances.glsl, D-R3), y: groups
     vec4 sway;           // plants in the wind (trace.glsl, D-R4): x: strength (0 = off), y: range (level-0 voxels),
                          //    z: lean, w: flutter (m of bend per m/s of wind and m^2 of height above the plant's base)
