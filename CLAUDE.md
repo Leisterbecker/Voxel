@@ -92,6 +92,7 @@ assets/          JSON-Daten (siehe README)
   Großformen (D-G10): Findlinge, Felsbögen, Felsnadeln/Hoodoos als POI-Felder (`pointsOfInterest` mit `structures`,
   `count`, `spread`, `footprint`), Testszene `scenes/landmarks.json`; `pois` listet sie. Tafelberge (D-G11, `Mesas.cpp`,
   `worldgen.json` → `mesas`) sind Grundgelände vor der Hydrologie; Biome sehen die Höhe ohne sie (`Composed::lift`).
+  Klammen (D-G12, `hydrology.gorges`): Bäche, die einen Rücken queren, bekommen Spalten mit senkrechten Wänden.
 
 ### GPU
 

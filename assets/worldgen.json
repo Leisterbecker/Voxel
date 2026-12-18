@@ -28,6 +28,10 @@
     "lakeDepth": 4.0, "lakeArea": 0.01, "pondDepth": 1.2, "pondChance": 0.25,
     "riverbedMaterial": "riverbed", "lakebedMaterial": "lakebed", "shoreHeight": 1.0, "bogPoolDepth": 0.35,
     "lakeReach": 16.0, "shoreSlope": 0.6, "seamBlend": 64.0, "bogPoolSlope": 0.1,
+    "gorges": {
+      "//": "Klammen (D-G12): where the terrain at `band` m on both sides of a river stands `depth` m above the water (none .. full), the valley is filled up to that rim and the channel gets walls `wall` m wide; rivers wider than maxWidth m never.",
+      "depth": [10.0, 20.0], "band": 40.0, "maxWidth": 10.0, "wall": 1.2
+    },
     "gameTrails": {
       "//": "Animal trails to water (D-G7): one start per `spacing` m cell with `chance`, following the drainage tree downhill to a stream/lake/sea for at most `maxLength` m and no steeper than `maxSlope` between 8-m cells; half `width` [single, merged] in m.",
       "spacing": 56.0, "chance": 0.45, "maxLength": 360.0, "maxSlope": 0.45, "width": [0.22, 0.45]
