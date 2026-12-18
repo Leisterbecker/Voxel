@@ -1015,3 +1015,22 @@ Grenzen: Schatten- und Abprallstrahlen sehen den Schnee nicht (Spurwände werfen
 nur über die Normale dunkler); Spuren so grob wie die Interaktionskarte (0,25 m) – schmale Rehspuren werden
 lückenhaft; Fernbereich ohne Relief (Kartenrand ~51 m bei 0,1-m-Voxeln).
 
+## D-G11 – Großformen II: Tafelberge als Teil des Grundgeländes
+Roadmap „Welt mit Charakter“, Punkt 4. Tafelberge (Plateau, Steilwand mit Simsen, Schutthalde) sind Orientierungspunkte
+über Kilometer. Sie sind **Gelände**, keine Struktur: `mesaHeight` (`engine/world/Mesas.cpp`) wirkt direkt nach
+`baseHeight` – im Hydrologie-Raster (BaseFn), in `terrainAt` und in `compose` –, also vor Relief, Erosion und Flüssen.
+Folgen: Flüsse fließen um den Berg, die Erosion kerbt seine Kanten, Bäche entspringen am Fuß, die Geröllregel (D-G8)
+findet den Hangfuß, Dörfer stehen nur auf dem Plateau (ihre Höhenprüfung schließt die Wand aus).
+- **Form**: eine Chance je Zelle (`mesas.cellSize`, 1,5 km). Mitte und Radius kommen nur aus dem Zellen-Hash, deshalb
+  verwirft eine Spalte ferne Zellen ohne Rauschabfrage; nur Zellen in Reichweite bauen (und cachen) die volle
+  Beschreibung (Grundhöhe und Klima an der Mitte). Umriss: Ellipse (Streckung bis `stretch`, Richtung zufällig) mit
+  Buchten und Spornen aus drei Rauschoktaven (`ragged`). Plateau fast flach (leichte Wölbung, sanftes Wellen), Kante bei
+  Grundhöhe der Mitte + `rise`. Steilwand: `cliffShare` des Anstiegs mit `cliffSlope`, in Simsen von `ledge` m
+  (wie die Terrassen der Badlands). Darunter eine konkave Schutthalde mit `apronSlope` bis ins Umland. Ergebnis =
+  max(Umland, Profil): höheres Gelände ragt durch.
+- **Klima**: Fenster für Temperatur/Feuchte an der Mitte, nicht im Gebirge (`maxMountain`), nicht am Meer (`minHeight`).
+- **Biome sehen die Höhe ohne Tafelberg** (`Composed::lift`): Sonst würde fast jedes Plateau zum grauen Gebirgsbiom.
+  So trägt es Wald, Wiese oder Badlands der Umgebung wie echte Tafelberge; die Wände zeigen Fels über die Hangregel
+  (`cliffSlope` der Biome). Gilt für `compose`, `surfaceAt`, `climateAt`, `sampleSurfaceGrid` und die Waldkanten (D-G8).
+- **Abfrage**: `mesasNear(box)` (Mitte, Plateauhöhe); `pointsOfInterest` meldet sie als `mesa` / „Tafelberg“ (`pois`,
+  `tp tafelberg`, Karte).
