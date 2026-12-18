@@ -164,6 +164,9 @@
     { "name": "granite", "color": "#878079", "variation": 0.16, "tint": 0.06, "acoustic": "stone" },
     { "name": "granite_dark", "color": "#625d58", "variation": 0.16, "tint": 0.06, "acoustic": "stone" },
     { "name": "lichen", "color": "#8f957a", "variation": 0.12, "tint": 0.1, "acoustic": "stone" },
-    { "name": "lichen_yellow", "color": "#b39a45", "variation": 0.14, "tint": 0.1, "acoustic": "stone" }
+    { "name": "lichen_yellow", "color": "#b39a45", "variation": 0.14, "tint": 0.1, "acoustic": "stone" },
+    { "name": "waterfall", "color": "#d3e5e8", "variation": 0.18, "tint": 0.12, "type": "plant", "acoustic": "water" },
+    { "name": "waterfall_dark", "color": "#86a9b2", "variation": 0.16, "tint": 0.1, "type": "plant", "acoustic": "water" },
+    { "name": "water_foam", "color": "#cfe3e6", "variation": 0.14, "tint": 0.1, "type": "plant", "acoustic": "water" }
   ]
 }

@@ -28,6 +28,11 @@
     "lakeDepth": 4.0, "lakeArea": 0.01, "pondDepth": 1.2, "pondChance": 0.25,
     "riverbedMaterial": "riverbed", "lakebedMaterial": "lakebed", "shoreHeight": 1.0, "bogPoolDepth": 0.35,
     "lakeReach": 16.0, "shoreSlope": 0.6, "seamBlend": 64.0, "bogPoolSlope": 0.1,
+    "waterfalls": {
+      "//": "Wasserfaelle (D-G13): runs of rapids (water slope >= slope) become steps of `height` m [min, max] with flat stretches between; below each fall a plunge pool (plungeDepth m deeper, plungeWiden times wider over plungeLength m) in rock walls. The curtain (`material`, `curtain` m thick, at least one voxel per LOD) hangs from the lip to the pool, foam (`foamMaterial`) covers the pool within `foam` m. Falls of at least poiDrop m are points of interest.",
+      "slope": 0.08, "height": [3.0, 12.0], "plungeDepth": 1.5, "plungeLength": 8.0, "plungeWiden": 0.6, "foam": 3.0,
+      "material": "waterfall", "streakMaterial": "waterfall_dark", "foamMaterial": "water_foam", "curtain": 0.6, "poiDrop": 6.0
+    },
     "gorges": {
       "//": "Klammen (D-G12): where the terrain at `band` m on both sides of a river stands `depth` m above the water (none .. full), the valley is filled up to that rim and the channel gets walls `wall` m wide; rivers wider than maxWidth m never.",
       "depth": [10.0, 20.0], "band": 40.0, "maxWidth": 10.0, "wall": 1.2

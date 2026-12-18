@@ -93,6 +93,8 @@ assets/          JSON-Daten (siehe README)
   `count`, `spread`, `footprint`), Testszene `scenes/landmarks.json`; `pois` listet sie. Tafelberge (D-G11, `Mesas.cpp`,
   `worldgen.json` → `mesas`) sind Grundgelände vor der Hydrologie; Biome sehen die Höhe ohne sie (`Composed::lift`).
   Klammen (D-G12, `hydrology.gorges`): Bäche, die einen Rücken queren, bekommen Spalten mit senkrechten Wänden.
+  Wasserfälle (D-G13, `hydrology.waterfalls`): Stromschnellen werden zu Fallstufen mit Tosbecken, Vorhang `waterfall`,
+  Schaum `water_foam`; `waterfallsNear()` für Rendering/Sound, Testszene `scenes/waterfalls.json`.
 
 ### GPU
 
