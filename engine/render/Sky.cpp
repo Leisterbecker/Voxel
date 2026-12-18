@@ -138,6 +138,12 @@ void Sky::load(const nlohmann::json& j) {
             q.rippleLife = std::max(r.value("life", q.rippleLife), 0.05f);
             q.rippleSlope = std::max(r.value("slope", q.rippleSlope), 0.0f);
         }
+        if (p.contains("shafts")) {
+            const auto& s = p.at("shafts");
+            q.shaftExtinction = std::max(s.value("extinction", q.shaftExtinction), 0.0f);
+            q.shaftStart = std::max(s.value("start", q.shaftStart), 0.0f);
+            q.shaftRange = std::max(s.value("range", q.shaftRange), 100.0f);
+        }
         if (p.contains("splash")) {
             const auto& s = p.at("splash");
             q.splashDuration = std::max(s.value("duration", q.splashDuration), 0.01f);
@@ -437,7 +443,7 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.cloudShape = vec4(cv.billowSize, cv.detailSize, cv.erosion, cv.lightLength);
     a.cloudMotion = vec4(cloudMotion_, 0.0f);
     // Fronts (D-W13). Without the simulation every sample is the local state.
-    float maxCover = 0.0f;
+    float maxCover = 0.0f, maxRain = 0.0f;
     FrontProfile::Sample localSample;
     localSample.cover = std::clamp(w.cloudCover, 0.0f, 1.0f);
     localSample.density = std::clamp(w.cloudDensity, 0.0f, 1.0f);
@@ -450,7 +456,9 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
         a.frontClouds[i] = vec4(s.cover, s.density, s.cumulus, s.stratus);
         a.frontMore[i] = vec4(s.cirrus, s.rain, 0.0f, 0.0f);
         maxCover = std::max(maxCover, s.cover * s.density);
+        maxRain = std::max(maxRain, s.rain);
     }
+    a.rainShafts = vec4(precip_.shaftExtinction, precip_.shaftStart, precip_.shaftRange, maxRain);
     a.frontAxis = vec4(front_.axis, front_.step, maxCover);
     a.frontOrigin = vec4(static_cast<float>(frontOrigin_.x), static_cast<float>(frontOrigin_.y), 0.0f, 0.0f);
 

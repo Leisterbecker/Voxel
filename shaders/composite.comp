@@ -71,6 +71,8 @@ void main() {
         float distM = albedo.w >= 0.0 ? albedo.w * U.camPos.w : A.hazeTint.w;
         bool volumetric = A.volume.x > 0.5;
         col = applyAerial(col, cameraRay(vec2(px), size), volumetric ? min(A.volume.y, distM) : 0.0, distM);
+        // Rain shafts under distant showers (D-W15, weather): the sky looks through them up to the cloud base.
+        col = applyRainShafts(col, cameraRay(vec2(px), size), albedo.w >= 0.0 ? distM : 1e9, px);
         if (volumetric) {
             vec4 v = upsampleVolume(px, size, albedo.w >= 0.0 ? distM : 1e9);
             col = col * v.a + v.rgb;
