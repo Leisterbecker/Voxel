@@ -9,6 +9,7 @@
 
 #include <nlohmann/json_fwd.hpp>
 
+#include <array>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -70,6 +71,18 @@ struct WeatherPreset {
     AtmosphereState state;
 };
 
+// Clouds along the axis the fronts travel on, around the observer (D-W13): the weather that is coming (upstream,
+// negative offsets) and the weather that has passed. Constant unless the weather simulation drives the state.
+struct FrontProfile {
+    static constexpr int SIZE = 64;
+    struct Sample {
+        float cover = 0.0f, density = 0.0f, cumulus = 1.0f, stratus = 0.0f, cirrus = 0.0f, rain = 0.0f;
+    };
+    vec2 axis{0.0f, -1.0f}; // unit (x, z): the direction the fronts move to
+    float step = 1000.0f;   // m between samples; sample i lies (i - (SIZE - 1) / 2) * step along the axis
+    std::array<Sample, SIZE> samples{};
+};
+
 // Chooses the current atmosphere state and blends smoothly towards it. Sources by priority: a manually edited
 // state (debug UI), a fixed preset (debug UI, --weather), the time-of-day schedule from assets/weather.json.
 // Later a weather simulation sets the target via setTarget().
@@ -87,6 +100,12 @@ public:
     WeatherSim* simulation() const { return sim_; }
     void useSimulation() { if (sim_) source_ = Source::Simulation; }
     void setGroundAltitude(float meters) { groundAltitude_ = meters; }
+    // Observer position (world xz, m): with the simulation, fronts reach it later the further downstream it is.
+    void setObserver(dvec2 xz);
+    // Clouds and rain along the front axis around the observer (D-W13).
+    FrontProfile frontProfile(float hour);
+    // Test (console `front test <km>`): an overcast rain front `km` upstream of the observer, sharp edge; 0 = off.
+    void setFrontTest(float km) { frontTestKm_ = km; }
     int day() const { return day_; }
     void setDay(int day) { day_ = day; }
     double gameTime(float hour) const { return day_ * 24.0 + hour; }
@@ -125,6 +144,8 @@ private:
     bool initialized_ = false;
     WeatherSim* sim_ = nullptr;
     float groundAltitude_ = 0.0f;
+    dvec2 observer_{0.0};
+    float frontTestKm_ = 0.0f;
     int day_ = 0;
     float lastHour_ = -1.0f;
 };

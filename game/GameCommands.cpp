@@ -137,6 +137,15 @@ void Game::registerCommands() {
                                "Feuchte {:.0f} %, Wind {:.1f} m/s, Wolken {:.2f}, Nebel {:.4f}",
                                w.rain, w.snow, w.wetness, w.snowCover, w.snowLine, w.humidity * 100.0f, w.windSpeed,
                                w.cloudCover, w.fogDensity);
+                     // Fronts (D-W13): what is coming from upstream (negative km) and what has passed.
+                     const FrontProfile fp = weather_.frontProfile(hour_);
+                     std::string line;
+                     for (int km : {-30, -20, -10, -5, 0, 5, 10, 20, 30}) {
+                         const int i = std::clamp(static_cast<int>(std::lround(km * 1000.0f / fp.step + (FrontProfile::SIZE - 1) * 0.5f)),
+                                                  0, FrontProfile::SIZE - 1);
+                         line += std::format(" {:+d} km: Wolken {:.2f} Regen {:.2f} |", km, fp.samples[i].cover, fp.samples[i].rain);
+                     }
+                     log::info("  Front (stromauf -, Zug nach ({:.2f}, {:.2f})):{}", fp.axis.x, fp.axis.y, line);
                  });
     // Weather fields as console variables: setting one switches to the manual weather (as the F1 sliders) and jumps
     // there without blending, so scripts and screenshots see it at once.
@@ -153,6 +162,12 @@ void Game::registerCommands() {
                 return true;
             });
     }
+    c.addCommand("front", "front test <km> | front off",
+                 "Fronten (D-W13): Testfront mit Regenwolken <km> stromauf (unabhaengig von der Wetterquelle) bzw. aus",
+                 [this](const Args& a) {
+                     if (a.size() > 2 && a[1] == "test") weather_.setFrontTest(std::stof(a[2]));
+                     else weather_.setFrontTest(0.0f);
+                 });
     c.addCommand("seed", "seed [zahl]", "Seed anzeigen oder setzen (baut die Welt neu)", [this](const Args& a) {
         if (a.size() > 1) setAssetPatch("worldgen.seed", std::to_string(std::stoll(a[1])));
         log::info("Seed {}", generator_->seed());

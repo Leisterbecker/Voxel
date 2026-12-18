@@ -1034,3 +1034,22 @@ findet den Hangfuß, Dörfer stehen nur auf dem Plateau (ihre Höhenprüfung sch
   (`cliffSlope` der Biome). Gilt für `compose`, `surfaceAt`, `climateAt`, `sampleSurfaceGrid` und die Waldkanten (D-G8).
 - **Abfrage**: `mesasNear(box)` (Mitte, Plateauhöhe); `pointsOfInterest` meldet sie als `mesa` / „Tafelberg“ (`pois`,
   `tp tafelberg`, Karte).
+
+## D-W13 – Fronten ziehen über die Karte
+Die Wettersimulation (D-W9) hat eine einzige Zeitachse der Wetterlagen. Damit Wetter einen Ort hat, wird diese Achse
+**verschoben**: An der Stelle x gilt die Wetterlage zur Zeit t − (x · u)/v (u Zugrichtung, v Zuggeschwindigkeit,
+`weather.json` → `simulation.fronts`). Eine Front erreicht Orte stromab also später, ganz ohne zusätzlichen Zustand –
+das Wetter bleibt eine reine Funktion von Ort und Zeit. Tages- und Jahresgang (Temperatur, Feuchte, Sonnenstand)
+bleiben ortsfest. Der Bodenzustand (Nässe, Schnee) wird am Spieler integriert, mit dessen Verschiebung.
+Damit man eine Front **kommen sieht**, berechnet `WeatherController::frontProfile` je Bild 64 Proben im Abstand 1 km
+entlang der Zugrichtung um den Spieler (Bedeckung, Dichte, Kumulus/Stratus, Zirren, Niederschlag): die Simulation an
+der jeweiligen Stelle, relativ zum Spieler (am Spieler gilt exakt der überblendete Zustand). `Sky` lädt das Profil in
+den Atmosphären-Block (`frontAxis`, `frontOrigin`, `frontClouds[64]`, `frontMore[64]`), und alle Wolkenleser
+(`cloudCoverage`, Volumenwolken, flache Schicht, Zirren, Wolkenschatten) nehmen Bedeckung, Dichte und Wolkentyp vom
+Ort statt aus dem globalen Zustand. Außerhalb der Simulation (Voreinstellung, Tagesablauf, Regler – also Skripte und
+Regressionsbilder) ist das Profil überall der lokale Zustand, nichts ändert sich.
+Prüfen: `--weather-test` nennt je Tag den ersten Niederschlag 30 km stromauf/hier/stromab und den größten
+Bedeckungsunterschied; `weather` druckt das Profil; `front test <km>` legt eine Regenfront mit scharfer Kante in
+<km> stromauf (unabhängig von der Wetterquelle). Grenzen: Niederschlag selbst (Partikel, Nässe) ist lokal – entfernte
+Regenschleier unter der Front fehlen noch; ein Wetterlagen-Übergang ist transitionHours × speedKmh breit (Standard
+90 km, eher Warm- als Kaltfront).

@@ -405,6 +405,23 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
                             static_cast<float>(cv.lightSteps));
     a.cloudShape = vec4(cv.billowSize, cv.detailSize, cv.erosion, cv.lightLength);
     a.cloudMotion = vec4(cloudMotion_, 0.0f);
+    // Fronts (D-W13). Without the simulation every sample is the local state.
+    float maxCover = 0.0f;
+    FrontProfile::Sample localSample;
+    localSample.cover = std::clamp(w.cloudCover, 0.0f, 1.0f);
+    localSample.density = std::clamp(w.cloudDensity, 0.0f, 1.0f);
+    localSample.cumulus = w.cloudCumulus;
+    localSample.stratus = w.cloudStratus;
+    localSample.cirrus = w.cloudCirrus;
+    localSample.rain = std::max(w.rain, w.snow);
+    for (int i = 0; i < FrontProfile::SIZE; ++i) {
+        const FrontProfile::Sample& s = frontSet_ ? front_.samples[i] : localSample;
+        a.frontClouds[i] = vec4(s.cover, s.density, s.cumulus, s.stratus);
+        a.frontMore[i] = vec4(s.cirrus, s.rain, 0.0f, 0.0f);
+        maxCover = std::max(maxCover, s.cover * s.density);
+    }
+    a.frontAxis = vec4(front_.axis, front_.step, maxCover);
+    a.frontOrigin = vec4(static_cast<float>(frontOrigin_.x), static_cast<float>(frontOrigin_.y), 0.0f, 0.0f);
 
     // Latest bolt, visible while it flashes. Illuminance at the camera falls off with the squared distance
     // (1.2 scene units at 800 m, about a third of the midday sun; at night it lights up the landscape).

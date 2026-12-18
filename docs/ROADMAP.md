@@ -129,7 +129,8 @@
 - [x] Schnee als Höhenfeld im Raymarcher (liest `snowDepthAt`): echte Rinnen, Beine stecken im Schnee, Schnee auf
       Dächern und Kronen (D-R6)
 - [ ] Einzelne Fußabdrücke aus dem Schrittzyklus (D-C7); feinere Spurkarte; Schatten des Schnees (Spurwände)
-- [ ] Wetter je Region (Fronten, die über die Karte ziehen; Klima je Biom/Höhe), Sonnenbahn nach Jahreszeit,
+- [x] Fronten, die über die Karte ziehen (D-W13): Wetterlagen verschoben nach Ort, Wolkenbank am Horizont
+- [ ] Regenschleier unter entfernten Fronten; Klima je Biom/Höhe; Sonnenbahn nach Jahreszeit;
       Makrosimulation (D10) setzt die Wetterlage
 - [x] Wetter für den Ton: `EnvironmentProvider` aus dem `AtmosphereState` (Wind, Böen, Niederschlag, Gewitter, Nebel; D-W4)
 - [ ] Wetter für den Ton: Blitz-Ereignisse mit Ort (Donner mit Laufzeit), Temperatur und Luftfeuchte im Wetterzustand
