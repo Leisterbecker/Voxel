@@ -69,6 +69,8 @@ struct FrameUniforms {
     vec4 sway;           // plants in the wind (filled by the Renderer, D-R4): x: strength (0 = off), y: range
                          // (level-0 voxels), z: lean per m/s, w: flutter per m/s
     vec4 swayTime;       // x: animation time of the plants (s)
+    vec4 snowRelief;     // snow as a height field (filled by the Renderer, D-R6): x: snow material, y: 1 = on,
+                         // z: fade-out width at the window border (level-0 columns), w: unused
 };
 
 // One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.
@@ -134,6 +136,9 @@ public:
     // wind and m^2 of height above the plant's base, in meters).
     float windSway = 1.0f, windSwayRange = 40.0f, windSwayLean = 0.05f, windSwayFlutter = 0.03f;
     float windSwayTime = -1.0f; // >= 0: fixed animation time (scripts, recordings), else the frame time
+    // Snow as a height field over the voxel tops (D-R6, shaders/snow.glsl): 0 = off (snow only shaded).
+    float snowRelief = 1.0f, snowReliefFade = 64.0f;
+    uint32_t snowMaterial = 0; // material id of "snow" (set by the game after loading the materials)
     int voxelModelCount() const { return static_cast<int>(modelInfos_.size()); }
     ivec3 voxelModelSize(u32 model) const { return ivec3(modelInfos_.at(model).info); }
     // The world's GPU buffers were recreated (asset reload): rebind them. The GPU must be idle.
@@ -230,6 +235,7 @@ private:
     Image precipMap_;                     // occluders seen from above: dry / snow-free spots, sheltered rain (D-W5)
     Image interactionMap_;                // plants pushed aside by bodies (D-W8, persistent)
     Image cloudMap_;                      // volumetric clouds per direction around the camera (D-W12, persistent)
+    Image snowGround_, snowSurface_, snowMax_; // snow height field (D-R6, shaders/snow.glsl)
     AtmosphereUniforms atmosphere_{};
     bool historyValid_ = false;
     u32 historyIndex_ = 0;
@@ -259,6 +265,7 @@ private:
     VkPipeline precipMapPipeline_ = VK_NULL_HANDLE;
     VkPipeline interactionPipeline_ = VK_NULL_HANDLE;
     VkPipeline cloudsPipeline_ = VK_NULL_HANDLE; // volumetric clouds (D-W12)
+    VkPipeline snowSurfacePipeline_ = VK_NULL_HANDLE, snowMaxPipeline_ = VK_NULL_HANDLE;
     Buffer exposureBuffer_; // persistent eye adaptation state (host visible for the debug UI)
 
     std::array<Frame, FRAMES> frames_;

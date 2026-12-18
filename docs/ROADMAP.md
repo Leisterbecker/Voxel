@@ -126,8 +126,9 @@
 - [x] Wettersimulation: Jahreszeiten, Wetterlagen nach Jahreszeit mit Frontübergängen, Temperatur/Feuchte,
       Regen oder Schnee nach Temperatur, Morgennebel, Nässe und Schneedecke über die Zeit, Schneegrenze (D-W9)
 - [x] Schneehöhe in m (wächst bei Dauerschnee, setzt sich, taut), Spuren mit Rand, Bremsen im tiefen Schnee (D-W10)
-- [ ] Schnee als Höhenfeld im Raymarcher (Rendering, liest `snowDepthAt`): echte Rinnen, Beine stecken im Schnee;
-      einzelne Fußabdrücke aus dem Schrittzyklus (D-C7)
+- [x] Schnee als Höhenfeld im Raymarcher (liest `snowDepthAt`): echte Rinnen, Beine stecken im Schnee, Schnee auf
+      Dächern und Kronen (D-R6)
+- [ ] Einzelne Fußabdrücke aus dem Schrittzyklus (D-C7); feinere Spurkarte; Schatten des Schnees (Spurwände)
 - [ ] Wetter je Region (Fronten, die über die Karte ziehen; Klima je Biom/Höhe), Sonnenbahn nach Jahreszeit,
       Makrosimulation (D10) setzt die Wetterlage
 - [x] Wetter für den Ton: `EnvironmentProvider` aus dem `AtmosphereState` (Wind, Böen, Niederschlag, Gewitter, Nebel; D-W4)

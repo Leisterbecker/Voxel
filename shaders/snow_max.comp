@@ -1,0 +1,25 @@
+#version 460
+// Coarse levels of the snow maxima (D-R6): highest snow top per 64^2 columns (from the 8^2 cells of
+// snow_surface.comp) and over the whole window (texel 128, 16).
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+
+#include "common.glsl"
+#include "snow.glsl"
+
+shared float topOf[256];
+
+void main() {
+    ivec2 c = ivec2(gl_GlobalInvocationID.xy);
+    float m = SNOW_NONE;
+    for (int y = 0; y < 8; ++y)
+        for (int x = 0; x < 8; ++x) m = max(m, imageLoad(snowMax, c * 8 + ivec2(x, y)).x);
+    imageStore(snowMax, ivec2(128 + c.x, c.y), vec4(m));
+    topOf[gl_LocalInvocationIndex] = m;
+    barrier();
+    if (gl_LocalInvocationIndex == 0u) {
+        for (int i = 1; i < 256; ++i) m = max(m, topOf[i]);
+        imageStore(snowMax, ivec2(128, 16), vec4(m));
+    }
+}

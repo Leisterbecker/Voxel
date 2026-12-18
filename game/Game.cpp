@@ -167,6 +167,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     voxelSize_ = assets.voxelSize;
     worldSettings_ = assets.world;
     materials_ = std::move(assets.materials);
+    renderer_.snowMaterial = materials_->find("snow"); // snow height field (D-R6)
     structures_ = std::move(assets.structures);
     generator_ = std::move(assets.generator);
     const nlohmann::json& settings = assetJson_.settings;
@@ -188,6 +189,10 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         renderer_.windSwayRange = ws->value("range", renderer_.windSwayRange);
         renderer_.windSwayLean = ws->value("lean", renderer_.windSwayLean);
         renderer_.windSwayFlutter = ws->value("flutter", renderer_.windSwayFlutter);
+    }
+    if (const auto sr = rs.find("snowRelief"); sr != rs.end() && sr->is_object()) {
+        renderer_.snowRelief = sr->value("strength", renderer_.snowRelief);
+        renderer_.snowReliefFade = sr->value("fade", renderer_.snowReliefFade);
     }
     taa_ = rs.value("taa", taa_);
     lodBand_ = rs.value("lodBand", lodBand_);

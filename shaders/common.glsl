@@ -38,6 +38,7 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     vec4 sway;           // plants in the wind (trace.glsl, D-R4): x: strength (0 = off), y: range (level-0 voxels),
                          //    z: lean, w: flutter (m of bend per m/s of wind and m^2 of height above the plant's base)
     vec4 swayTime;       // x: animation time of the plants (s)
+    vec4 snowRelief;     // snow height field (snow.glsl, D-R6): x: snow material, y: 1 = on, z: fade width (columns)
 } U;
 
 layout(std430, set = 0, binding = 2) readonly buffer GridBuffer { uint gridSlots[]; };

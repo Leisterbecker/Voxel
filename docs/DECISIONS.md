@@ -980,3 +980,33 @@ Orientierungspunkte, die man von Weitem sieht, als große gestempelte Strukturen
 Kosten: Backen beim Start 3,6 → 4,0 s (4 Kerne, 4 LOD-Ebenen; nacheinander wären es ≈ 6 s), Strukturspeicher
 166 → 215 MB (Bögen und Nadeln sind groß; je 2 bzw. 4 Varianten). Chunk-Generierung unverändert (Messstreuung), auch an Orten mit Landmarken. Testszene
 `scenes/landmarks.json`, Bookmarks `findlingsfeld`, `felsbogen`, `hoodoos`, `felsnadel`.
+
+## D-R6 – Schnee als Höhenfeld über den Voxel-Oberseiten
+Wunsch des Nutzers und der Wetter-Sitzung (D-W10): Spuren sollen echte Rinnen sein, Beine im Schnee stecken. Bisher
+färbte `weatherAlbedo` die Oberseiten nur weiß. Jetzt liegt der Schnee als eigene Geometrie über dem Boden, ohne die
+Voxeldaten zu ändern (der Schnee wächst, taut und wird jedes Bild von Körpern verformt):
+* **Säulen statt Voxel**: je Ebene-0-Spalte (0,1 m) eine Schneesäule vom Boden bis Boden + Schneehöhe, Oberseite
+  stufenlos. Seiten- und Oberflächen haben Achsennormalen, ein Treffer wird zu einem gewöhnlichen `Hit` (Ebene 0,
+  Material `snow`) – G-Buffer, indirekter Pass, Temporal-Pass und TAA brauchen nichts Neues.
+* **Boden** (Binding 28, 1024² Spalten um die Kamera, toroidal, bleibt erhalten): Oberseite des ersten festen
+  Nicht-Pflanzen-Voxels von oben (Dach, Krone, Fels, Boden); Gras und Laubstreu werden übersprungen (der Schnee
+  begräbt sie, Halmspitzen schauen heraus), Wasser trägt keinen Schnee. Neue Spalten in 4 Bildern, bekannte alle 64
+  Bilder neu (Edits, nachgeladene Chunks). Nur eine Schicht je Spalte: unter Kronen und Dächern bleibt der Schnee
+  schattiert wie bisher (dort fällt ohnehin wenig).
+* **Oberfläche** je Bild (`snow_surface.comp`, Binding 29): Boden + `A.snow.x` × `precipExposure` − Spur (bilinear
+  zwischen den 0,25-m-Texeln der Interaktionskarte, Rampen statt Blöcke) × `snowPattern` (fleckig bei dünner Decke),
+  am Kartenrand über `renderer.snowRelief.fade` Spalten ausgeblendet; dahinter bleibt der schattierte Schnee.
+* **Schnitt im Primärstrahl** (`snowTrace`, snow.glsl): Maxima je 8² und 64² Spalten und über die ganze Karte
+  (Binding 30, `snow_max.comp`); Strahlen über dem höchsten Schnee steigen sofort aus, sonst hierarchisch Zellen
+  überspringen, solange der Strahl über ihrem höchsten Schnee bleibt, und erst nach Verlassen der gröberen Zelle
+  wieder aufsteigen. Liegt der Schneetreffer vor dem Voxeltreffer, gewinnt er; Instanzen werden nur bis dorthin
+  gesucht (Beine verschwinden im Schnee). Schnee-Schattierung: Albedo `snowAlbedo`, eingedrückter Schnee bläulich
+  wie bisher (`snowTrackAt`).
+* **Kosten** nur bei Schnee (`A.snow.x` > 4 mm), sonst laufen die Pässe nicht. lavapipe, Dorf bei `snow` (0,25 m),
+  640×360, abwechselnd: Zeitslot „sky“ 16,8 → 35,6 ms (Oberflächenpass über 1 Mio. Spalten; Bodenstrahlen alle 16
+  statt 64 Bilder kosteten weitere 3 ms), Raymarch 86,7 → 96,6 ms, gesamt +15 %. Auf echter GPU noch zu messen.
+Umschaltbar: `renderer.snowRelief.strength` (0 = nur schattiert), Debug-Ansicht 8 zeigt Spuren blau, Ränder gelb.
+Grenzen: Schatten- und Abprallstrahlen sehen den Schnee nicht (Spurwände werfen keinen Schatten, ihre Seiten sind
+nur über die Normale dunkler); Spuren so grob wie die Interaktionskarte (0,25 m) – schmale Rehspuren werden
+lückenhaft; Fernbereich ohne Relief (Kartenrand ~51 m bei 0,1-m-Voxeln).
+

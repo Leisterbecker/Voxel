@@ -16,6 +16,21 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 #include "trace.glsl"
 #include "instances.glsl"
+#include "snow.glsl"
+
+// Snow surface hit as a voxel Hit for shading (level 0, axis normal, the snow material).
+Hit snowAsHit(SnowHit s, vec3 ro, vec3 rd) {
+    Hit h;
+    h.hit = true;
+    h.t = s.t;
+    h.level = 0;
+    h.normal = s.normal;
+    h.voxel = ivec3(floor(ro + rd * s.t - vec3(s.normal) * 0.01));
+    h.mat = uint(U.snowRelief.x);
+    h.steps = 0;
+    h.shift = ivec3(0);
+    return h;
+}
 
 // Shading of one surface hit, split for temporal accumulation:
 // color = albedo * light + direct, where `light` (sun + indirect) is noisy and gets averaged over frames.
@@ -66,6 +81,10 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     // Weather (weather.glsl): wet darkening, puddles and snow change the albedo before it multiplies the light;
     // the reflection of wet surfaces is direct light.
     SurfaceWeather sw = surfaceWeather(worldMeters, n, uint(mat.params.y), U.camPos.w * s);
+    if (h.mat == uint(U.snowRelief.x) && snowReliefOn()) {
+        // Snow height field (D-R6): the column is snow all over (sides too); pressed snow keeps its tint.
+        sw = SurfaceWeather(0.0, 1.0, 0.0, A.snow.x > 1e-3 ? clamp(snowTrackAt(worldMeters) / A.snow.x, -1.0, 1.0) : 0.0);
+    }
     o.albedo = weatherAlbedo(o.albedo, sw, uint(mat.params.y));
     o.light = sun + indirect;
     // Rain rings on puddles (D-W11) bend the mirrored direction.
@@ -173,6 +192,9 @@ void main() {
     Hit h = traceRay(ro, rd, 0.0, 1e7, 0, skip);
     gUseLodRegions = false;
     gSway = false;
+    // Snow lies over the voxel tops as a height field (D-R6): in front of the voxel hit it wins.
+    SnowHit snow = snowTrace(ro, rd, h.hit ? h.t : 1e7);
+    if (snow.hit) h = snowAsHit(snow, ro, rd);
     const vec4 noPos = vec4(0.0, 0.0, 0.0, -1.0);
     if (U.instances.x > 0.5) {
         InstanceHit ih = traceInstances(ro, rd, 0.0, h.hit ? h.t : 1e7, false, -1);
@@ -214,6 +236,11 @@ void main() {
         vec3 ia = interactionAt((ro + rd * h.t + vec3(U.origin.xyz)) * U.camPos.w);
         col = mix(col, vec3(0.1, 1.0, 0.2), clamp(length(ia.xy) / max(A.interactionLook.x, 1e-3), 0.0, 1.0));
         col = mix(col, vec3(1.0), ia.z * 0.8);
+        // Snow tracks (D-W10): blue = pressed down, yellow = raised rim.
+        if (A.snow.x > 1e-3) {
+            float tr = snowTrackAt((ro + rd * h.t + vec3(U.origin.xyz)) * U.camPos.w) / A.snow.x;
+            col = mix(col, tr > 0.0 ? vec3(0.1, 0.3, 1.0) : vec3(1.0, 0.9, 0.1), clamp(abs(tr) * 2.0, 0.0, 1.0));
+        }
         writeOutputs(noPos, vec3(0.0), -1.0, col * (0.6 + 0.4 * float(abs(h.normal.y))), vec3(0.0));
     } else if (debugView >= 4u && debugView <= 7u) {
         Shade sh = shadeHit(h, ro, rd, debugView == 5u);

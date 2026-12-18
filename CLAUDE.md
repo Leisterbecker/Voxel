@@ -47,9 +47,9 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  Movement (Physik aller Körper),
                  creatures/ (Tiere: Arten, Modelle, Utility-AI, Fortbewegung, Katalog, Test; docs/CREATURES.md)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
-shaders/         sky_transmittance, sky_view, precip_map, interaction, raymarch, indirect, temporal, sun_shadow, volumetric,
-                 exposure, composite, taa (.comp) + common.glsl, trace.glsl, atmosphere.glsl, weather.glsl,
-                 instances.glsl
+shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, raymarch, indirect,
+                 temporal, sun_shadow, volumetric, exposure, composite, taa (.comp) + common.glsl, trace.glsl,
+                 atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -124,6 +124,10 @@ assets/          JSON-Daten (siehe README)
   Voxel windabwärts verschoben (`swayVoxel` in trace.glsl, Windfeld D-W7); Bricks mit `BRICK_SWAY`-Bit tragen im
   Voxelwort die Höhe über dem Pflanzenfuß, Binding 25 die beweglichen Zellen; `settings.json` → `renderer.windSway`.
   Körper drücken Pflanzen weg und treten sie nieder (D-R5, Interaktionskarte D-W8 `interactionAt`).
+* Schnee als Höhenfeld (D-R6, `shaders/snow.glsl`): Säulen je Ebene-0-Spalte über dem ersten festen Nicht-Pflanzen-
+  Voxel, Höhe aus `snowDepthAt` (Spuren sind Rinnen); Bodenkarte, Oberfläche, Maxima in Bindings 28–30, nur bei
+  Schnee aktiv (`snow_surface.comp`, `snow_max.comp` im Slot „sky“), Schnitt im Primärstrahl vor dem Voxeltreffer;
+  `renderer.snowRelief.strength 0` schaltet ab.
 * Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Licht (akkumuliert, ohne
   Albedo), 6 AO, 7 Laterne, 8 Wind.
 

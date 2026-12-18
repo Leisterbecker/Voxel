@@ -320,6 +320,10 @@ void Game::registerCommands() {
     c.bindFloat("renderer.windSway.time", "Pflanzen im Wind: feste Animationszeit in s (-1 = Echtzeit; fuer Aufnahmen)",
                 renderer_.windSwayTime, -1.0f, 1e6f);
     c.bindFloat("renderer.windSway.flutter", "Pflanzen im Wind: Wogen je m/s", renderer_.windSwayFlutter, 0.0f, 1.0f);
+    c.bindFloat("renderer.snowRelief.strength", "Schnee als Hoehenfeld (1 = an, 0 = nur schattiert)", renderer_.snowRelief,
+                0.0f, 1.0f);
+    c.bindFloat("renderer.snowRelief.fade", "Schnee-Hoehenfeld: Ausblenden am Kartenrand (Voxelspalten)",
+                renderer_.snowReliefFade, 1.0f, 512.0f);
     c.bindFloat("renderer.lightThreshold",
                 "Schwelle fuer direkt abgetastete Lichter relativ zur Szenenhelligkeit (darunter nur ueber den Abprall)",
                 renderer_.lightThreshold, 0.0f, 10.0f);
