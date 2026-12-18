@@ -166,6 +166,7 @@ bool Game::reloadAssets(bool forceRebuild) {
             vkDeviceWaitIdle(vk_.device);
             *materials_ = std::move(*a.materials);
             gpuWorld_.updateMaterials(materials_->gpuData());
+            renderer_.snowMaterial = materials_->find("snow"); // snow height field (D-R6)
             if (audio_) audio_->bank().bindMaterials(*materials_); // acoustic categories may have changed
         }
         if (settingsChanged) applyLiveSettings(a.json.settings);
@@ -191,6 +192,7 @@ bool Game::reloadAssets(bool forceRebuild) {
     generator_ = std::move(a.generator);
     structures_ = std::move(a.structures);
     materials_ = std::move(a.materials);
+    renderer_.snowMaterial = materials_->find("snow"); // snow height field (D-R6)
 
     if (a.voxelSize != voxelSize_) {
         const double scale = static_cast<double>(voxelSize_) / a.voxelSize;

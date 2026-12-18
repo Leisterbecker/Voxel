@@ -1,0 +1,87 @@
+#version 460
+// Snow surface of this frame (D-R6). Per level-0 column of the snow window:
+// 1. Ground under the snow (persistent, toroidal): the top of the first solid non-plant surface seen from straight
+//    above (roof, crown, rock, ground). Plants (grass, litter) are skipped: snow covers them; water holds no snow.
+//    Columns new in the window are traced within 4 frames, all others every 64 frames (edits, chunks loaded since).
+// 2. Snow top: ground plus the weather's depth there (snowDepthAt: open sky, tracks, D-W10), patchy like the shaded
+//    cover while it is thin, faded out towards the window border (the far ground keeps the shaded snow).
+// One work group = one 8^2 cell of the maxima map, its highest top goes there.
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+#include "common.glsl"
+#include "trace.glsl"
+#include "snow.glsl"
+
+shared float topOf[64];
+
+// Top of the first solid non-plant voxel below the sky in a column (absolute level-0 units), SNOW_NONE for water or
+// nothing. From the top of level 1's content (tall trees, cliffs above level 0's box) straight down.
+float traceGround(ivec2 cell) {
+    vec2 xz = vec2(cell - U.origin.xz) + 0.5; // relative level-0 units
+    int L1 = min(1, U.grid.w - 1);
+    float s1 = float(1 << L1);
+    float boxTop1 = float((U.levels[L1].gridMinRel.y + U.grid.y) * 32) * s1;
+    float contentTop1 = float(U.levels[L1].slotOffset.w * 32) * s1;
+    float topL0 = float((U.levels[0].gridMinRel.y + U.grid.y) * 32);
+    float start = min(boxTop1, contentTop1) - 0.5;
+    const vec3 down = vec3(0.0, -1.0, 0.0);
+    Hit h;
+    h.hit = false;
+    if (start > topL0) h = traceRay(vec3(xz.x, start, xz.y), down, 0.0, start - topL0, L1, MAT_PLANT);
+    if (!h.hit) {
+        start = min(start, topL0 - 0.5);
+        h = traceRay(vec3(xz.x, start, xz.y), down, 0.0, 400.0 / U.camPos.w, 0, MAT_PLANT);
+    }
+    if (!h.hit || h.mat == 0u || (materialFlags(h.mat) & MAT_LIQUID) != 0u) return SNOW_NONE;
+    return start - h.t + float(U.origin.y);
+}
+
+// Snow track (m) at a world point, bilinear between the interaction texels: ramps instead of 0.25 m blocks.
+float snowTrackSmooth(vec2 xz) {
+    float k = A.interaction.z;
+    vec2 p = xz / k - 0.5;
+    vec2 f = fract(p);
+    vec2 c = (floor(p) + 0.5) * k;
+    float a = snowTrackAt(vec3(c.x, 0.0, c.y)), b = snowTrackAt(vec3(c.x + k, 0.0, c.y));
+    float e = snowTrackAt(vec3(c.x, 0.0, c.y + k)), g = snowTrackAt(vec3(c.x + k, 0.0, c.y + k));
+    return mix(mix(a, b, f.x), mix(e, g, f.x), f.y);
+}
+
+void main() {
+    ivec2 local = ivec2(gl_GlobalInvocationID.xy);
+    uint li = gl_LocalInvocationIndex;
+    ivec2 cell = snowWindowMin() + local;
+    ivec2 addr = snowGroundAddr(cell);
+    float code = snowCellCode(cell);
+    uint frame = uint(U.origin.w);
+    vec2 g = imageLoad(snowGround, addr).xy;
+    bool known = g.y == code;
+    if (known ? (uint(local.y) & 63u) == (frame & 63u) : (uint(local.y) & 3u) == (frame & 3u)) {
+        g = vec2(traceGround(cell), code);
+        imageStore(snowGround, addr, vec4(g, 0.0, 0.0));
+        known = true;
+    }
+
+    float vs = U.camPos.w;
+    float groundRel = SNOW_NONE, top = SNOW_NONE;
+    if (known && g.x > -1e29) {
+        groundRel = g.x - float(U.origin.y);
+        vec3 w = vec3((float(cell.x) + 0.5) * vs, g.x * vs, (float(cell.y) + 0.5) * vs); // world meters
+        float cover = max(A.weather.w, smoothstep(A.climate.x, A.climate.x + A.climate.y, w.y) * A.climate.z);
+        float depth = A.snow.x * precipExposure(w + vec3(0.0, 0.02, 0.0));
+        if (depth > 0.004) depth = max(depth - snowTrackSmooth(w.xz), 0.0) * snowPattern(w.xz, cover);
+        vec2 edge = min(vec2(local), vec2(SNOW_MAP_SIZE - 1 - local));
+        depth *= smoothstep(0.0, max(U.snowRelief.z, 1.0), min(edge.x, edge.y));
+        if (depth > 0.004) top = groundRel + depth / vs;
+    }
+    imageStore(snowSurface, local, vec4(groundRel, top, 0.0, 0.0));
+    topOf[li] = top;
+    barrier();
+    if (li == 0u) {
+        float m = SNOW_NONE;
+        for (int i = 0; i < 64; ++i) m = max(m, topOf[i]);
+        imageStore(snowMax, ivec2(gl_WorkGroupID.xy), vec4(m));
+    }
+}

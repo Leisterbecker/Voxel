@@ -55,12 +55,14 @@ void computeBarrier(VkCommandBuffer cmd, VkPipelineStageFlags2 srcStage = VK_PIP
     vkCmdPipelineBarrier2(cmd, &dep);
 }
 
-constexpr uint32_t BINDING_COUNT = 27;
+constexpr uint32_t BINDING_COUNT = 30;
 constexpr VkExtent2D TRANSMITTANCE_LUT_SIZE{256, 64}; // must match atmosphere.glsl
 constexpr VkExtent2D SKY_VIEW_LUT_SIZE{192, 108};
 constexpr VkExtent2D SUN_SHADOW_SIZE{512, 512};
 constexpr VkExtent2D PRECIP_MAP_SIZE{512, 512}; // must match weather.glsl
 constexpr VkExtent2D INTERACTION_SIZE{256, 256}; // must match weather.glsl (D-W8)
+constexpr VkExtent2D SNOW_MAP_SIZE{1024, 1024};  // must match snow.glsl (D-R6)
+constexpr VkExtent2D SNOW_MAX_SIZE{144, 128};    // 128^2 cells of 8^2 columns + 16^2 cells of 64^2 columns
 
 // Halton sequence value (base 2 or 3) for TAA jitter.
 float halton(u32 index, u32 base) {
@@ -143,7 +145,7 @@ void Renderer::shutdown() {
     for (VkPipeline p :
          {raymarchPipeline_, indirectPipeline_, temporalPipeline_, exposurePipeline_, compositePipeline_, taaPipeline_,
           skyTransmittancePipeline_, skyViewPipeline_, volumetricPipeline_, sunShadowPipeline_, precipMapPipeline_,
-          interactionPipeline_})
+          interactionPipeline_, snowSurfacePipeline_, snowMaxPipeline_})
         vkDestroyPipeline(vk_->device, p, nullptr);
     vk_->destroyBuffer(exposureBuffer_);
     vk_->destroyBuffer(modelBuffer_);
@@ -155,6 +157,9 @@ void Renderer::shutdown() {
     vk_->destroyImage(skyViewLut_);
     vk_->destroyImage(sunShadowMap_);
     vk_->destroyImage(precipMap_);
+    vk_->destroyImage(snowGround_);
+    vk_->destroyImage(snowSurface_);
+    vk_->destroyImage(snowMax_);
     vk_->destroyImage(interactionMap_);
     vk_->destroyBuffer(screenshotBuffer_);
     destroySwapchain();
@@ -283,15 +288,19 @@ void Renderer::createLuts() {
                                     VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, "precip.map");
     interactionMap_ = vk_->createImage2D(INTERACTION_SIZE, VK_FORMAT_R16G16B16A16_SFLOAT,
                                          VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, "interaction.map");
+    snowGround_ = vk_->createImage2D(SNOW_MAP_SIZE, VK_FORMAT_R32G32_SFLOAT,
+                                     VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, "snow.ground");
+    snowSurface_ = vk_->createImage2D(SNOW_MAP_SIZE, VK_FORMAT_R32G32_SFLOAT, VK_IMAGE_USAGE_STORAGE_BIT, "snow.surface");
+    snowMax_ = vk_->createImage2D(SNOW_MAX_SIZE, VK_FORMAT_R32_SFLOAT, VK_IMAGE_USAGE_STORAGE_BIT, "snow.max");
     vk_->immediateSubmit([&](VkCommandBuffer cmd) {
-        for (VkImage img : {transmittanceLut_.image, skyViewLut_.image})
+        for (VkImage img : {transmittanceLut_.image, skyViewLut_.image, snowSurface_.image, snowMax_.image})
             imageBarrier(cmd, img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_NONE, 0,
                          VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
         // The shadow and precipitation maps are read before all their texels were traced: clear them to
         // "not traced" (w = 0).
         const VkClearColorValue zero{};
         const VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-        for (VkImage img : {sunShadowMap_.image, precipMap_.image, interactionMap_.image}) {
+        for (VkImage img : {sunShadowMap_.image, precipMap_.image, interactionMap_.image, snowGround_.image}) {
             imageBarrier(cmd, img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_NONE, 0,
                          VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
             vkCmdClearColorImage(cmd, img, VK_IMAGE_LAYOUT_GENERAL, &zero, 1, &range);
@@ -345,12 +354,14 @@ void Renderer::createPipelines() {
     bindings[24] = {24, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[25] = {25, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[26] = {26, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // interaction (D-W8)
+    // 27-29 snow height field (D-R6): ground, surface, maxima.
+    for (uint32_t i = 27; i < 30; ++i) bindings[i] = {i, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     VkDescriptorSetLayoutCreateInfo lci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     lci.bindingCount = BINDING_COUNT;
     lci.pBindings = bindings;
     VK_CHECK(vkCreateDescriptorSetLayout(vk_->device, &lci, nullptr, &setLayout_));
 
-    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 20 * FRAMES},
+    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 24 * FRAMES},
                                     {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 2 * FRAMES},
                                     {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (10 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
     VkDescriptorPoolCreateInfo dpci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
@@ -401,6 +412,8 @@ void Renderer::createPipelines() {
     sunShadowPipeline_ = create("sun_shadow.comp.spv");
     precipMapPipeline_ = create("precip_map.comp.spv");
     interactionPipeline_ = create("interaction.comp.spv");
+    snowSurfacePipeline_ = create("snow_surface.comp.spv");
+    snowMaxPipeline_ = create("snow_max.comp.spv");
 }
 
 // The emissive boxes of the level-0 grid on the GPU that contribute most at the camera (D-R2): brightness times
@@ -664,6 +677,10 @@ void Renderer::writeDescriptors() {
         writes[25].pBufferInfo = &swayOcc;
         const VkDescriptorImageInfo interaction = info(interactionMap_);
         writes[26].pImageInfo = &interaction;
+        const VkDescriptorImageInfo snowGround = info(snowGround_), snowSurface = info(snowSurface_), snowMax = info(snowMax_);
+        writes[27].pImageInfo = &snowGround;
+        writes[28].pImageInfo = &snowSurface;
+        writes[29].pImageInfo = &snowMax;
         vkUpdateDescriptorSets(vk_->device, BINDING_COUNT, writes, 0, nullptr);
     }
 }
@@ -786,6 +803,10 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     prepareInstances(u, f);
     u.sway = vec4(std::max(windSway, 0.0f), windSwayRange / std::max(u.camPos.w, 1e-4f), windSwayLean, windSwayFlutter);
     u.swayTime = vec4(windSwayTime >= 0.0f ? windSwayTime : u.camUp.w, 0.0f, 0.0f, 0.0f);
+    // Snow height field (D-R6) only while there is snow to draw; the passes are skipped otherwise.
+    const bool snowActive = snowRelief > 0.0f && snowMaterial != 0 && atmosphere_.snow.x > 0.004f &&
+                            (static_cast<u32>(u.flags.x) & FEATURE_WEATHER) != 0;
+    u.snowRelief = vec4(static_cast<float>(snowMaterial), snowActive ? 1.0f : 0.0f, std::max(snowReliefFade, 1.0f), 0.0f);
     std::memcpy(f.uniforms.mapped, &u, sizeof(u));
     std::memcpy(f.atmosphere.mapped, &atmosphere_, sizeof(atmosphere_));
     prev_ = u;
@@ -826,7 +847,16 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
             // The sky view LUT reads the transmittance LUT: two dispatches, one timing slot.
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, skyTransmittancePipeline_);
             vkCmdDispatch(cmd, (TRANSMITTANCE_LUT_SIZE.width + 7) / 8, (TRANSMITTANCE_LUT_SIZE.height + 7) / 8, 1);
+            // Snow height field (D-R6): ground under the snow (new and due columns) and this frame's surface from
+            // the weather's depth and tracks (reads precipitation and interaction maps), then the coarse maxima.
             computeBarrier(cmd);
+            if (snowActive) {
+                vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, snowSurfacePipeline_);
+                vkCmdDispatch(cmd, SNOW_MAP_SIZE.width / 8, SNOW_MAP_SIZE.height / 8, 1);
+                computeBarrier(cmd);
+                vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, snowMaxPipeline_);
+                vkCmdDispatch(cmd, 1, 1, 1);
+            }
         } else if (passes[i] == volumetricPipeline_) {
             // Refresh a quarter of the sun shadow map (read by the volumetric samples); same timing slot.
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, sunShadowPipeline_);
