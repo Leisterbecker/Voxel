@@ -55,12 +55,13 @@ void computeBarrier(VkCommandBuffer cmd, VkPipelineStageFlags2 srcStage = VK_PIP
     vkCmdPipelineBarrier2(cmd, &dep);
 }
 
-constexpr uint32_t BINDING_COUNT = 27;
+constexpr uint32_t BINDING_COUNT = 28;
 constexpr VkExtent2D TRANSMITTANCE_LUT_SIZE{256, 64}; // must match atmosphere.glsl
 constexpr VkExtent2D SKY_VIEW_LUT_SIZE{192, 108};
 constexpr VkExtent2D SUN_SHADOW_SIZE{512, 512};
 constexpr VkExtent2D PRECIP_MAP_SIZE{512, 512}; // must match weather.glsl
 constexpr VkExtent2D INTERACTION_SIZE{256, 256}; // must match weather.glsl (D-W8)
+constexpr VkExtent2D CLOUD_MAP_SIZE{1536, 384};  // must match atmosphere.glsl (D-W12)
 
 // Halton sequence value (base 2 or 3) for TAA jitter.
 float halton(u32 index, u32 base) {
@@ -143,7 +144,7 @@ void Renderer::shutdown() {
     for (VkPipeline p :
          {raymarchPipeline_, indirectPipeline_, temporalPipeline_, exposurePipeline_, compositePipeline_, taaPipeline_,
           skyTransmittancePipeline_, skyViewPipeline_, volumetricPipeline_, sunShadowPipeline_, precipMapPipeline_,
-          interactionPipeline_})
+          interactionPipeline_, cloudsPipeline_})
         vkDestroyPipeline(vk_->device, p, nullptr);
     vk_->destroyBuffer(exposureBuffer_);
     vk_->destroyBuffer(modelBuffer_);
@@ -156,6 +157,7 @@ void Renderer::shutdown() {
     vk_->destroyImage(sunShadowMap_);
     vk_->destroyImage(precipMap_);
     vk_->destroyImage(interactionMap_);
+    vk_->destroyImage(cloudMap_);
     vk_->destroyBuffer(screenshotBuffer_);
     destroySwapchain();
     vk_ = nullptr;
@@ -283,6 +285,8 @@ void Renderer::createLuts() {
                                     VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, "precip.map");
     interactionMap_ = vk_->createImage2D(INTERACTION_SIZE, VK_FORMAT_R16G16B16A16_SFLOAT,
                                          VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, "interaction.map");
+    cloudMap_ = vk_->createImage2D(CLOUD_MAP_SIZE, VK_FORMAT_R16G16B16A16_SFLOAT,
+                                   VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, "cloud.map");
     vk_->immediateSubmit([&](VkCommandBuffer cmd) {
         for (VkImage img : {transmittanceLut_.image, skyViewLut_.image})
             imageBarrier(cmd, img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_NONE, 0,
@@ -291,7 +295,7 @@ void Renderer::createLuts() {
         // "not traced" (w = 0).
         const VkClearColorValue zero{};
         const VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-        for (VkImage img : {sunShadowMap_.image, precipMap_.image, interactionMap_.image}) {
+        for (VkImage img : {sunShadowMap_.image, precipMap_.image, interactionMap_.image, cloudMap_.image}) {
             imageBarrier(cmd, img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_NONE, 0,
                          VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
             vkCmdClearColorImage(cmd, img, VK_IMAGE_LAYOUT_GENERAL, &zero, 1, &range);
@@ -345,6 +349,7 @@ void Renderer::createPipelines() {
     bindings[24] = {24, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[25] = {25, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[26] = {26, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // interaction (D-W8)
+    bindings[27] = {27, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // clouds (D-W12)
     VkDescriptorSetLayoutCreateInfo lci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     lci.bindingCount = BINDING_COUNT;
     lci.pBindings = bindings;
@@ -401,6 +406,7 @@ void Renderer::createPipelines() {
     sunShadowPipeline_ = create("sun_shadow.comp.spv");
     precipMapPipeline_ = create("precip_map.comp.spv");
     interactionPipeline_ = create("interaction.comp.spv");
+    cloudsPipeline_ = create("clouds.comp.spv");
 }
 
 // The emissive boxes of the level-0 grid on the GPU that contribute most at the camera (D-R2): brightness times
@@ -664,6 +670,8 @@ void Renderer::writeDescriptors() {
         writes[25].pBufferInfo = &swayOcc;
         const VkDescriptorImageInfo interaction = info(interactionMap_);
         writes[26].pImageInfo = &interaction;
+        const VkDescriptorImageInfo clouds = info(cloudMap_);
+        writes[27].pImageInfo = &clouds;
         vkUpdateDescriptorSets(vk_->device, BINDING_COUNT, writes, 0, nullptr);
     }
 }
@@ -811,7 +819,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, f.timestamps, 0);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipelineLayout_, 0, 1, &f.set, 0, nullptr);
     // Passes, each followed by a timestamp (GPU time per pass in the debug UI and logs).
-    const VkPipeline passes[PASS_COUNT] = {skyViewPipeline_,   raymarchPipeline_, indirectPipeline_,  temporalPipeline_,
+    const VkPipeline passes[PASS_COUNT] = {skyViewPipeline_,   cloudsPipeline_,   raymarchPipeline_, indirectPipeline_,  temporalPipeline_,
                                            volumetricPipeline_, exposurePipeline_, compositePipeline_, taaPipeline_};
     const uint32_t hx = ((target_.extent.width + 1) / 2 + 7) / 8, hy = ((target_.extent.height + 1) / 2 + 7) / 8;
     for (int i = 0; i < PASS_COUNT; ++i) {
@@ -838,6 +846,8 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
         else if (passes[i] == indirectPipeline_ || passes[i] == volumetricPipeline_) vkCmdDispatch(cmd, hx, hy, 1);
         else if (passes[i] == skyViewPipeline_)
             vkCmdDispatch(cmd, (SKY_VIEW_LUT_SIZE.width + 7) / 8, (SKY_VIEW_LUT_SIZE.height + 7) / 8, 1);
+        else if (passes[i] == cloudsPipeline_) // a sixteenth of the cloud map: one texel of each 4 x 4 block (D-W12)
+            vkCmdDispatch(cmd, (CLOUD_MAP_SIZE.width / 4 + 7) / 8, (CLOUD_MAP_SIZE.height / 4 + 7) / 8, 1);
         else vkCmdDispatch(cmd, gx, gy, 1);
         vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, f.timestamps, static_cast<uint32_t>(i + 1));
     }
