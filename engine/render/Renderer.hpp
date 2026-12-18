@@ -166,10 +166,10 @@ public:
     bool screenshotPending() const { return !screenshotPath_.empty(); }
     double gpuFrameMs() const { return gpuMs_; }
     // Smoothed GPU time per pass (see PASS_NAMES).
-    static constexpr int PASS_COUNT = 8;
-    static constexpr const char* PASS_NAMES[PASS_COUNT] = {"sky",      "raymarch", "indirect",  "temporal",
+    static constexpr int PASS_COUNT = 9;
+    static constexpr const char* PASS_NAMES[PASS_COUNT] = {"sky",      "clouds",   "raymarch", "indirect",  "temporal",
                                                           "volumetric", "exposure", "composite", "taa"};
-    static constexpr const char* PASS_LABELS[PASS_COUNT] = {"Himmel",      "Raymarching", "Indirektes Licht",
+    static constexpr const char* PASS_LABELS[PASS_COUNT] = {"Himmel",      "Wolken",      "Raymarching", "Indirektes Licht",
                                                             "Licht (temporal)", "Volumetrik", "Belichtung",
                                                             "Composite",   "TAA"}; // profiler (German UI)
     double passMs(int pass) const { return passMs_[pass]; }
@@ -234,6 +234,7 @@ private:
     Image sunShadowMap_;                  // ray-traced shadow map for the volumetric light (persistent)
     Image precipMap_;                     // occluders seen from above: dry / snow-free spots, sheltered rain (D-W5)
     Image interactionMap_;                // plants pushed aside by bodies (D-W8, persistent)
+    Image cloudMap_;                      // volumetric clouds per direction around the camera (D-W12, persistent)
     Image snowGround_, snowSurface_, snowMax_; // snow height field (D-R6, shaders/snow.glsl)
     AtmosphereUniforms atmosphere_{};
     bool historyValid_ = false;
@@ -263,6 +264,7 @@ private:
     VkPipeline sunShadowPipeline_ = VK_NULL_HANDLE;
     VkPipeline precipMapPipeline_ = VK_NULL_HANDLE;
     VkPipeline interactionPipeline_ = VK_NULL_HANDLE;
+    VkPipeline cloudsPipeline_ = VK_NULL_HANDLE; // volumetric clouds (D-W12)
     VkPipeline snowSurfacePipeline_ = VK_NULL_HANDLE, snowMaxPipeline_ = VK_NULL_HANDLE;
     Buffer exposureBuffer_; // persistent eye adaptation state (host visible for the debug UI)
 

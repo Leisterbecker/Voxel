@@ -138,6 +138,21 @@ void Game::registerCommands() {
                                w.rain, w.snow, w.wetness, w.snowCover, w.snowLine, w.humidity * 100.0f, w.windSpeed,
                                w.cloudCover, w.fogDensity);
                  });
+    // Weather fields as console variables: setting one switches to the manual weather (as the F1 sliders) and jumps
+    // there without blending, so scripts and screenshots see it at once.
+    for (const std::string& name : atmosphereFieldNames()) {
+        c.addVar(
+            "weather." + name, "Wetterfeld " + name + " (setzen = manuelles Wetter, sofort)",
+            [this, name] {
+                AtmosphereState s = weather_.state();
+                return std::format("{:.4g}", *atmosphereField(s, name));
+            },
+            [this, name](const std::string& v) {
+                *atmosphereField(weather_.manual(), name) = std::stof(v);
+                weather_.snap(hour_);
+                return true;
+            });
+    }
     c.addCommand("seed", "seed [zahl]", "Seed anzeigen oder setzen (baut die Welt neu)", [this](const Args& a) {
         if (a.size() > 1) setAssetPatch("worldgen.seed", std::to_string(std::stoll(a[1])));
         log::info("Seed {}", generator_->seed());
@@ -312,6 +327,19 @@ void Game::registerCommands() {
     c.bindFloat("renderer.lightThreshold",
                 "Schwelle fuer direkt abgetastete Lichter relativ zur Szenenhelligkeit (darunter nur ueber den Abprall)",
                 renderer_.lightThreshold, 0.0f, 10.0f);
+    {
+        // Volumetric clouds (D-W12), as in atmosphere.json "cloudVolume".
+        CloudVolumeSettings& cv = sky_.cloudVolume();
+        auto refresh = [this] { sky_.refreshClouds(); };
+        c.bindInt("clouds.steps", "Wolken: Proben je Sichtstrahl (0 = flache Schicht)", cv.steps, 0, 256, refresh);
+        c.bindInt("clouds.lightSteps", "Wolken: Proben zur Sonne", cv.lightSteps, 1, 16, refresh);
+        c.bindFloat("clouds.blend", "Wolken: Gewicht einer neuen Probe", cv.blend, 0.02f, 1.0f);
+        c.bindFloat("clouds.extinction", "Wolken: Ausloeschung bei voller Dichte (1/m)", cv.extinction, 0.0f, 1.0f, refresh);
+        c.bindFloat("clouds.billowSize", "Wolken: Groesse der Ballen (m)", cv.billowSize, 10.0f, 10000.0f, refresh);
+        c.bindFloat("clouds.detailSize", "Wolken: Groesse der Ausfransung (m)", cv.detailSize, 5.0f, 5000.0f, refresh);
+        c.bindFloat("clouds.erosion", "Wolken: Erosion durch Rauschen", cv.erosion, 0.0f, 2.0f, refresh);
+        c.bindFloat("clouds.lightLength", "Wolken: Lichtweg als Anteil der Schichtdicke", cv.lightLength, 0.05f, 3.0f, refresh);
+    }
     c.bindFloat("render.animTime", "Animationszeit von Himmel und Wolken in s (-1 = echte Zeit; Skripte: 0)", animTime_, -1.0f, 1e6f);
     c.bindBool("render.lanternAuto", "Laterne automatisch (Nacht, Hoehlen)", lanternAuto_);
     c.bindInt("debug.view", "Debug-Ansicht (0 normal, 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Himmel, 6 AO, 7 Laterne, 8 Wind)",

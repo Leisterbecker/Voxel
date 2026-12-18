@@ -813,6 +813,7 @@ int Game::run() {
             }
             sky_.setPushers(pushers);
         }
+        sky_.freezeDrift = animTime_ >= 0.0f; // like the cloud animation: fixed in scripts (identical images)
         sky_.update(dt, weather_.state());
         if (const auto changed = watcher_->poll(); !changed.empty() && autoReload_) {
             std::string list;

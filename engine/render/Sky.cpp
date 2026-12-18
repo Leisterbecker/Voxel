@@ -77,6 +77,19 @@ void Sky::load(const nlohmann::json& j) {
         s.flattenRate = i.value("flattenRate", s.flattenRate);
         s.flattenRecover = std::max(i.value("flattenRecover", s.flattenRecover), 0.05f);
     }
+    if (j.contains("cloudVolume")) {
+        const auto& c = j.at("cloudVolume");
+        CloudVolumeSettings& v = cloudVolume_;
+        v.steps = std::clamp(c.value("steps", v.steps), 0, 256);
+        v.lightSteps = std::clamp(c.value("lightSteps", v.lightSteps), 1, 16);
+        v.blend = std::clamp(c.value("blend", v.blend), 0.02f, 1.0f);
+        v.extinction = std::max(c.value("extinction", v.extinction), 0.0f);
+        v.billowSize = std::max(c.value("billowSize", v.billowSize), 10.0f);
+        v.detailSize = std::max(c.value("detailSize", v.detailSize), 5.0f);
+        v.erosion = std::clamp(c.value("erosion", v.erosion), 0.0f, 2.0f);
+        v.lightLength = std::clamp(c.value("lightLength", v.lightLength), 0.05f, 3.0f);
+        refreshClouds();
+    }
     if (j.contains("precipitation")) {
         const auto& p = j.at("precipitation");
         PrecipitationLook& q = precip_;
@@ -234,6 +247,10 @@ void Sky::update(float dt, const AtmosphereState& w) {
     wind_.update(dt, w);
     // Interaction map window (256 texels) around the observer; the shader clears texels that enter it.
     frameDt_ = std::clamp(dt, 0.0f, 0.25f);
+    // Cloud map (D-W12): after a jump of the camera the old directions show the wrong clouds.
+    if (glm::length(observer_ - lastObserver_) > 300.0) refreshClouds();
+    else if (cloudRefresh_ > 0) --cloudRefresh_;
+    lastObserver_ = observer_;
     interactionValid_ = interactionHasBase_; // the map holds data from the previous frame
     interactionHasBase_ = true;
     interactionPrevBase_ = interactionBase_;
@@ -244,8 +261,10 @@ void Sky::update(float dt, const AtmosphereState& w) {
     lastSnowDepth_ = snowDepth_;
     updateSnowTracks();
     // Clouds drift with the wind (stronger aloft); the fog noise drifts with the surface wind.
-    cloudDrift_ += wind * 3.0f * dt;
-    fogDrift_ += wind * dt;
+    if (!freezeDrift) {
+        cloudDrift_ += wind * 3.0f * dt;
+        fogDrift_ += wind * dt;
+    }
     // Keep the drift bounded (the shaders use it as noise offset; float precision).
     for (vec2* v : {&cloudDrift_, &fogDrift_})
         for (int i = 0; i < 2; ++i) (*v)[i] = std::fmod((*v)[i], 1.0e6f);
@@ -374,6 +393,10 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.ripples = vec4(p.rippleCell, std::min(p.rippleSpeed, 0.9f * p.rippleCell / p.rippleLife), p.rippleLife,
                      p.rippleSlope);
     a.splash = vec4(p.splashDuration, p.splashRadius, p.splashOpacity, p.splashRange);
+    const CloudVolumeSettings& cv = cloudVolume_;
+    a.cloudMapParams = vec4(static_cast<float>(cv.steps), cloudRefresh_ > 0 ? 1.0f : cv.blend, cv.extinction,
+                            static_cast<float>(cv.lightSteps));
+    a.cloudShape = vec4(cv.billowSize, cv.detailSize, cv.erosion, cv.lightLength);
 
     // Latest bolt, visible while it flashes. Illuminance at the camera falls off with the squared distance
     // (1.2 scene units at 800 m, about a third of the midday sun; at night it lights up the landscape).

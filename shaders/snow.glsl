@@ -3,17 +3,17 @@
 // seen from the sky. Tracks are real grooves, bodies stand on the voxel ground and sink in.
 //
 // Maps (all SNOW_MAP_SIZE^2 texels = level-0 voxel columns around the camera):
-//   ground  (binding 27, toroidal, persistent): x top of the first solid non-plant surface from above (absolute
+//   ground  (binding 28, toroidal, persistent): x top of the first solid non-plant surface from above (absolute
 //           level-0 units), y validity code; a few rows refreshed per frame by snow_surface.comp;
-//   surface (binding 28, window-local, per frame): x ground, y snow top (relative level-0 units), snow_surface.comp;
-//   maxima  (binding 29, window-local, per frame): highest snow top per 8^2 texels (columns 0..127), per 64^2
+//   surface (binding 29, window-local, per frame): x ground, y snow top (relative level-0 units), snow_surface.comp;
+//   maxima  (binding 30, window-local, per frame): highest snow top per 8^2 texels (columns 0..127), per 64^2
 //           texels (columns 128..143, rows 0..15) and over the window (texel 128, 16), snow_max.comp.
 // The window is aligned to 8 texels and follows the camera; Uniform `snowRelief`: x snow material, y 1 = on,
 // z fade-out width at the window border (texels).
 
-layout(set = 0, binding = 27, rg32f) uniform image2D snowGround;
-layout(set = 0, binding = 28, rg32f) uniform image2D snowSurface;
-layout(set = 0, binding = 29, r32f) uniform image2D snowMax;
+layout(set = 0, binding = 28, rg32f) uniform image2D snowGround;
+layout(set = 0, binding = 29, rg32f) uniform image2D snowSurface;
+layout(set = 0, binding = 30, r32f) uniform image2D snowMax;
 const int SNOW_MAP_SIZE = 1024;           // must match Renderer.cpp
 const int SNOW_BLOCK = 8, SNOW_SUPER = 64; // texels per cell of the two maxima levels
 const float SNOW_NONE = -1e30;

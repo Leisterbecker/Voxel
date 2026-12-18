@@ -923,6 +923,30 @@ Ort aus G-Buffer-Position und Normale. Beides nur, wo Regen hinkommt (`precipExp
 Uniforms: `Atmosphere.ripples`, `Atmosphere.splash` (am Ende angehängt). In Skripten/Screenshots ist die Zeit fest
 (`render.animTime 0`), die Ringe stehen dann still.
 
+## D-W12 – Volumetrische Wolken in einer Richtungskarte um die Kamera
+Statt der flachen Wolkenschicht marschiert `clouds.comp` die Wolkenschicht (Kugelschalen Basis/Oberkante, also
+richtige Entfernung am Horizont) für jede Richtung der oberen Halbkugel in eine **Richtungskarte** (`cloudMap`,
+Binding 27, 1536 × 384 rgba16f: Licht vormultipliziert + Deckung; u = Azimut, v = √Höhe für mehr Texel am Horizont).
+Wolken sind Kilometer entfernt, eine Karte je Richtung gilt deshalb für das ganze Bild und für **alle** Strahlen, die
+den Himmel sehen (Primärstrahl, Wasser- und Pfützenspiegelung, indirekte Strahlen) – ein bildschirmbezogener Pass
+hätte Spiegelungen und Abprall nicht bedient. Je Bild wird 1/16 der Texel neu berechnet (je 4×4-Block einer, verstreute
+Reihenfolge), mit Zufallsversatz der Proben (Goldener-Schnitt-Folge je Texel) und Überblendung (`blend`); nach einem
+Sprung der Kamera (> 300 m) ersetzen 16 Bilder die Karte. Gelesen wird mit vier bilinearen Abgriffen (Zelt über zwei
+Texel), das verdeckt das Restrauschen.
+**Dichte**: die bisherige Bedeckungskarte (`cloudCoverage`, gleiche Wetterfelder) mit breiterem Kumulus-Rand, darüber
+ein Höhenprofil – Kumulus wachsen dort höher, wo die Bedeckung groß ist (flache Basis, gerundete Kuppeln), Stratus
+bilden eine Decke im unteren Teil, deren Dicke großflächig schwankt –, 3D-Rauschen (`billowSize`) frisst Ballen hinein,
+eine Detail-Oktave franst die Ränder aus; eine kurze Rampe gibt klare Kanten. **Licht**: wenige Proben zur Sonne (bzw.
+zum Mond), drei Mehrfachstreu-Oktaven mit abnehmender Auslöschung und breiterer Phase (Wrenninge/Hillaire), Himmel von
+oben, etwas Bodenlicht von unten; Entfernungsdunst wie zuvor. Schritte höchstens 90 m (streifende Strahlen nehmen mehr),
+leere Strecken mit doppelten Schritten. Blitze leuchten beim Lesen der Karte (sie ändern sich schneller als die Karte).
+Wolkenschatten am Boden nutzen dieselbe verbreiterte Bedeckung. Kosten: eigener Zeitschlitz „Wolken“.
+In Skripten/Screenshots stehen Wolken- und Nebeldrift still (wie `render.animTime 0`), sonst zeigen Texel
+unterschiedlichen Alters versetzte Wolken. Grenzen: über der Wolkenbasis gilt die flache Schicht (keine Wolken von
+oben); bei niedriger Bildrate zeigen ziehende Ränder ein leichtes Punktmuster (Karte wird nicht mit der Drift verschoben).
+`clouds.steps 0` bzw. `cloudVolume.steps 0` schaltet zurück auf die flache Schicht.
+Dazu: jedes Wetterfeld ist Konsolenvariable `weather.<feld>` (manuelles Wetter, sofort, ohne Überblendung).
+
 ## D-R6 – Schnee als Höhenfeld über den Voxel-Oberseiten
 Wunsch des Nutzers und der Wetter-Sitzung (D-W10): Spuren sollen echte Rinnen sein, Beine im Schnee stecken. Bisher
 färbte `weatherAlbedo` die Oberseiten nur weiß. Jetzt liegt der Schnee als eigene Geometrie über dem Boden, ohne die
@@ -930,16 +954,16 @@ Voxeldaten zu ändern (der Schnee wächst, taut und wird jedes Bild von Körpern
 * **Säulen statt Voxel**: je Ebene-0-Spalte (0,1 m) eine Schneesäule vom Boden bis Boden + Schneehöhe, Oberseite
   stufenlos. Seiten- und Oberflächen haben Achsennormalen, ein Treffer wird zu einem gewöhnlichen `Hit` (Ebene 0,
   Material `snow`) – G-Buffer, indirekter Pass, Temporal-Pass und TAA brauchen nichts Neues.
-* **Boden** (Binding 27, 1024² Spalten um die Kamera, toroidal, bleibt erhalten): Oberseite des ersten festen
+* **Boden** (Binding 28, 1024² Spalten um die Kamera, toroidal, bleibt erhalten): Oberseite des ersten festen
   Nicht-Pflanzen-Voxels von oben (Dach, Krone, Fels, Boden); Gras und Laubstreu werden übersprungen (der Schnee
   begräbt sie, Halmspitzen schauen heraus), Wasser trägt keinen Schnee. Neue Spalten in 4 Bildern, bekannte alle 64
   Bilder neu (Edits, nachgeladene Chunks). Nur eine Schicht je Spalte: unter Kronen und Dächern bleibt der Schnee
   schattiert wie bisher (dort fällt ohnehin wenig).
-* **Oberfläche** je Bild (`snow_surface.comp`, Binding 28): Boden + `A.snow.x` × `precipExposure` − Spur (bilinear
+* **Oberfläche** je Bild (`snow_surface.comp`, Binding 29): Boden + `A.snow.x` × `precipExposure` − Spur (bilinear
   zwischen den 0,25-m-Texeln der Interaktionskarte, Rampen statt Blöcke) × `snowPattern` (fleckig bei dünner Decke),
   am Kartenrand über `renderer.snowRelief.fade` Spalten ausgeblendet; dahinter bleibt der schattierte Schnee.
 * **Schnitt im Primärstrahl** (`snowTrace`, snow.glsl): Maxima je 8² und 64² Spalten und über die ganze Karte
-  (Binding 29, `snow_max.comp`); Strahlen über dem höchsten Schnee steigen sofort aus, sonst hierarchisch Zellen
+  (Binding 30, `snow_max.comp`); Strahlen über dem höchsten Schnee steigen sofort aus, sonst hierarchisch Zellen
   überspringen, solange der Strahl über ihrem höchsten Schnee bleibt, und erst nach Verlassen der gröberen Zelle
   wieder aufsteigen. Liegt der Schneetreffer vor dem Voxeltreffer, gewinnt er; Instanzen werden nur bis dorthin
   gesucht (Beine verschwinden im Schnee). Schnee-Schattierung: Albedo `snowAlbedo`, eingedrückter Schnee bläulich

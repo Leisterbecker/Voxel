@@ -1,0 +1,27 @@
+#version 460
+// Volumetric clouds (D-W12): refreshes a sixteenth of the cloud map (a direction map of the upper hemisphere around
+// the camera, atmosphere.glsl) per frame and blends the new samples with the old ones. Each texel marches the cloud
+// layer with jittered samples; the blend averages the jitter over frames.
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+#include "common.glsl"
+
+void main() {
+    // Texels of this frame: one of each 4 x 4 block, a different one every frame (scattered order, so neighbours are
+    // not refreshed in sweeps).
+    const int ORDER[16] = int[](0, 10, 5, 15, 2, 8, 7, 13, 1, 11, 4, 14, 3, 9, 6, 12);
+    int phase = ORDER[uint(U.origin.w) & 15u];
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy) * 4 + ivec2(phase & 3, phase >> 2);
+    if (any(greaterThanEqual(p, CLOUD_MAP_SIZE))) return;
+    vec2 uv = (vec2(p) + 0.5) / vec2(CLOUD_MAP_SIZE);
+    vec3 rd = cloudMapDir(uv);
+    // Per texel a random start, then the golden ratio sequence over its refreshes: evenly spread offsets, so the
+    // blend converges fast.
+    float jitter = fract(hashF(ivec3(p, 7)) + float(uint(U.origin.w) >> 4u) * 0.6180340);
+    vec4 c = marchClouds(rd, cameraWorldMeters(), jitter);
+    float w = A.cloudMapParams.y;
+    if (w < 1.0) c = mix(imageLoad(cloudMap, p), c, w);
+    imageStore(cloudMap, p, c);
+}
