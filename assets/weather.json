@@ -87,6 +87,8 @@
     "daysPerYear": 40,
     "startDay": 12,
     "transitionHours": 3,
+    "//fronts": "Fronten (D-W13): Die Wetterlagen ziehen mit der vorherrschenden Stroemung ueber die Karte. direction: Richtung, in die sie ziehen (wie windDir, 90 = nach Osten), speedKmh: Zuggeschwindigkeit. Stromab beginnt eine Wetterlage spaeter; Tages- und Jahresgang bleiben ortsfest. Ein Uebergang von transitionHours Stunden ist damit transitionHours x speedKmh km breit.",
+    "fronts": { "direction": 90, "speedKmh": 30 },
     "mistPreset": "morningMist",
     "climate": { "meanTemperature": 9, "seasonAmplitude": 10, "dailyAmplitude": 5, "lapseRate": 0.03 },
     "ground": { "wetRate": 2.0, "dryRate": 0.12, "snowRate": 0.3, "meltRate": 0.015, "snowLineWidth": 30, "memoryHours": 36,

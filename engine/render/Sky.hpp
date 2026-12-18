@@ -72,6 +72,11 @@ struct AtmosphereUniforms {
                           //        the layer thickness)
     vec4 cloudMotion;     // D-W12: xyz: offset of this frame's cloud points to where they were last frame, relative
                           //        to the cameras (m): cloud drift plus camera motion
+    // Fronts (D-W13): clouds along the axis the weather travels on, FrontProfile::SIZE samples around frontOrigin.
+    vec4 frontAxis;       // xy: unit axis (x, z), z: sample spacing (m), w: largest cover in the profile
+    vec4 frontOrigin;     // xy: world xz (m) of the profile's center
+    vec4 frontClouds[FrontProfile::SIZE]; // cover, density, cumulus weight, stratus weight
+    vec4 frontMore[FrontProfile::SIZE];   // x: cirrus, y: rain or snow 0..1
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -165,6 +170,13 @@ public:
 
     // Redraw the cloud map from scratch over the next frames (after a jump of the camera or the weather).
     void refreshClouds() { cloudRefresh_ = 16; }
+    // Clouds along the front axis around `origin` (world xz, m), from the weather controller (D-W13).
+    void setFrontProfile(const FrontProfile& p, dvec2 origin) {
+        front_ = p;
+        frontOrigin_ = origin;
+        frontSet_ = true;
+    }
+    const FrontProfile& frontProfile() const { return front_; }
     CloudVolumeSettings& cloudVolume() { return cloudVolume_; } // console tuning; call refreshClouds() after a change
 
     bool freezeDrift = false; // clouds and fog noise stay in place (fixed animation time: scripts, screenshots)
@@ -229,6 +241,9 @@ private:
                                 // teleports): every texel is refreshed once in 16 frames
     dvec3 lastObserver_{0.0};
     vec3 cloudMotion_{0.0f}; // see AtmosphereUniforms::cloudMotion
+    FrontProfile front_;
+    dvec2 frontOrigin_{0.0};
+    bool frontSet_ = false; // without a profile every sample is the weather state passed to uniforms()
     vec2 fogDrift_{0.0f};
     float flash_ = 0.0f, flashTimer_ = 0.0f;
     bool restrike_ = false; // the next flash is a return stroke of the same bolt

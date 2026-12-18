@@ -172,6 +172,61 @@ void WeatherController::update(float dt, float hour) {
     current_ = lerp(current_, desired(hour), k);
 }
 
+void WeatherController::setObserver(dvec2 xz) {
+    observer_ = xz;
+    if (sim_) sim_->setObserver(xz);
+}
+
+FrontProfile WeatherController::frontProfile(float hour) {
+    FrontProfile p;
+    auto fill = [](FrontProfile::Sample& s, const AtmosphereState& a) {
+        s.cover = std::clamp(a.cloudCover, 0.0f, 1.0f);
+        s.density = std::clamp(a.cloudDensity, 0.0f, 1.0f);
+        s.cumulus = std::max(a.cloudCumulus, 0.0f);
+        s.stratus = std::max(a.cloudStratus, 0.0f);
+        s.cirrus = std::max(a.cloudCirrus, 0.0f);
+        s.rain = std::clamp(std::max(a.rain, a.snow), 0.0f, 1.0f);
+    };
+    FrontProfile::Sample local;
+    fill(local, current_);
+    p.samples.fill(local);
+    if (frontTestKm_ > 0.0f) {
+        for (int i = 0; i < FrontProfile::SIZE; ++i) {
+            const float along = (i - (FrontProfile::SIZE - 1) * 0.5f) * p.step;
+            const float k = std::clamp((-along - frontTestKm_ * 1000.0f) / 3000.0f, 0.0f, 1.0f); // 3 km edge
+            FrontProfile::Sample& s = p.samples[i];
+            s.cover += (1.0f - s.cover) * k;
+            s.density += (0.95f - s.density) * k;
+            s.cumulus += (0.6f - s.cumulus) * k;
+            s.stratus += (1.0f - s.stratus) * k;
+            s.rain += (0.8f - s.rain) * k;
+        }
+        if (sim_) p.axis = sim_->frontAxis();
+        return p;
+    }
+    if (source_ != Source::Simulation || !sim_ || !sim_->loaded()) return p;
+    // The simulation's weather at each sample, relative to the observer's: the blended current state stays exact
+    // at the observer, the profile adds what differs up- and downstream.
+    p.axis = sim_->frontAxis();
+    const double t = gameTime(hour);
+    const double shift0 = sim_->frontShiftHours(observer_);
+    FrontProfile::Sample center;
+    fill(center, sim_->airAt(t, shift0));
+    for (int i = 0; i < FrontProfile::SIZE; ++i) {
+        const double along = (i - (FrontProfile::SIZE - 1) * 0.5) * p.step;
+        FrontProfile::Sample s;
+        fill(s, sim_->airAt(t, shift0 + along / (static_cast<double>(sim_->frontSpeed()) * 3600.0)));
+        FrontProfile::Sample& o = p.samples[i];
+        o.cover = std::clamp(local.cover + s.cover - center.cover, 0.0f, 1.0f);
+        o.density = std::clamp(local.density + s.density - center.density, 0.0f, 1.0f);
+        o.cumulus = std::max(local.cumulus + s.cumulus - center.cumulus, 0.0f);
+        o.stratus = std::max(local.stratus + s.stratus - center.stratus, 0.0f);
+        o.cirrus = std::max(local.cirrus + s.cirrus - center.cirrus, 0.0f);
+        o.rain = std::clamp(local.rain + s.rain - center.rain, 0.0f, 1.0f);
+    }
+    return p;
+}
+
 void WeatherController::snap(float hour) {
     lastHour_ = hour;
     if (sim_ && sim_->loaded()) sim_->advance(gameTime(hour), groundAltitude_);

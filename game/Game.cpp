@@ -799,7 +799,12 @@ int Game::run() {
         if (const auto trace = prof::pollTraceFinished(); !trace.empty()) log::info("Trace fertig: {}", trace.string());
         if (timeRuns_) hour_ = std::fmod(hour_ + dt / 60.0f * timeSpeed_, 24.0f); // time.speed hours per minute
         weather_.setGroundAltitude(fogBase_); // ground state of the simulation on the valley floor
-        weather_.update(dt, hour_);
+        {
+            const dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
+            weather_.setObserver(dvec2(p.x, p.z)); // fronts reach places downstream later (D-W13)
+            weather_.update(dt, hour_);
+            sky_.setFrontProfile(weather_.frontProfile(hour_), dvec2(p.x, p.z));
+        }
         // Lightning strikes around the player (D-W6), the bolt's foot on the valley floor.
         sky_.setObserver(registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_), fogBase_);
         {
