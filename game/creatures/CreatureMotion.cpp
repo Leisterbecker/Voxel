@@ -307,6 +307,36 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
     const bool wasWallowing = m.wallowing;
     m.wallowing = false;
     switch (a.type) {
+    case ActionType::Hunt: {
+        // D-C9: stalk the prey slowly, rush from `pounce`, catch within `catch`, then eat on the spot.
+        const DietDef& diet = sp.diet;
+        if (b.eatIn > 0) {
+            b.eatIn -= dt;
+            if (b.eatIn <= 0) b.actionTime = b.actionDuration; // done: decide anew
+            break;
+        }
+        const entt::entity prey = per.prey;
+        const bool lost = prey == entt::null || !reg.valid(prey) || reg.get<Creature>(prey).caught;
+        if (lost || (b.rushTime > 0 && b.rushTime > diet.rushTime)) {
+            // Lost sight of it, it escaped up a tree or into the water, or the rush failed: give up for a while.
+            b.huntPause = b.rushTime > 0 ? 25.0f : 8.0f;
+            b.rushTime = 0;
+            b.actionTime = b.actionDuration;
+            break;
+        }
+        const dvec3 pp = reg.get<Transform>(prey).position;
+        const double dist = flatLen(pp - tr.position) * voxelSize_;
+        if (dist < diet.catchDistance + sp.colliderWidth * 0.5 * scale && std::abs(pp.y - tr.position.y) * voxelSize_ < 0.8) {
+            catchPrey(reg, e, prey);
+            break;
+        }
+        if (b.rushTime > 0 || dist < diet.pounce) b.rushTime += dt;
+        gg.has = true;
+        gg.goal = pp;
+        gg.arrive = 0.05f;
+        gg.speed = b.rushTime > 0 ? sp.speed(Gait::Run) : sp.speed(Gait::Walk) * diet.stalk;
+        break;
+    }
     case ActionType::Wallow: {
         // To the wallow (D-C8), then lie down and roll in it; a spot per creature around the wet core.
         if (!m.hasMud) break;
@@ -780,6 +810,10 @@ void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, en
         const dvec3 before = tr.position;
         if (stepSegment(m, tr, dt)) {
             if (flying) m.mode = m.landing; // on a perch or on the ground
+            // Swoop (D-C9): talons at the landing point.
+            if (a.type == ActionType::Hunt && per.prey != entt::null && reg.valid(per.prey) && !reg.get<Creature>(per.prey).caught &&
+                glm::length(reg.get<Transform>(per.prey).position - tr.position) * voxelSize_ < sp.diet.catchDistance + 0.15)
+                catchPrey(reg, e, per.prey);
         } else if (flying) {
             const dvec3 v = tr.position - before;
             if (flatLen(v) > 1e-6) tr.yaw = yawOf(v);
@@ -852,6 +886,30 @@ void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, en
         break;
     }
     case ActionType::Alert: tr.yaw = turnTowards(tr.yaw, yawOf(flat(per.threatPos - tr.position)), 4.0f * dt); break;
+    case ActionType::Hunt: {
+        // D-C9: watch from the perch, swoop onto prey on the ground; eat there, then the next action flies up again.
+        if (b.eatIn > 0) {
+            b.eatIn -= dt;
+            if (b.eatIn <= 0) b.actionTime = b.actionDuration;
+            break;
+        }
+        const entt::entity prey = per.prey;
+        if (prey == entt::null || !reg.valid(prey) || reg.get<Creature>(prey).caught || b.rushTime > 0) {
+            b.huntPause = b.rushTime > 0 ? 20.0f : 6.0f; // the swoop missed (or the prey is gone)
+            b.rushTime = 0;
+            b.actionTime = b.actionDuration;
+            break;
+        }
+        if (b.pauseIn > 0) {
+            b.pauseIn -= dt;
+            tr.yaw = turnTowards(tr.yaw, yawOf(flat(reg.get<Transform>(prey).position - tr.position)), 3.0f * dt);
+            break;
+        }
+        // Aim where the prey is; a short wait on the perch first (head turned towards it).
+        if (flyTo(reg.get<Transform>(prey).position, Motion::Mode::Ground)) b.rushTime = 0.01f;
+        else b.pauseIn = 1.0f;
+        break;
+    }
     default: break;
     }
     if (wantPerch && m.mode != Motion::Mode::Perch) {

@@ -16,9 +16,10 @@ using namespace vox;
 
 // Inputs of the considerations (all 0..1 except Hour 0..24).
 // NearMud: 1 at the wallow .. 0 at mudDistance or without one; WallowNeed: grows with wallowPerMinute.
+// Prey: best noticed prey (preference x closeness, D-C9); Predator: threat coming from predators only.
 enum class Input : u8 {
     Threat, Alarm, Hunger, Fatigue, Daylight, Rain, Temperature, InWater, NearWater, OnTree, OnGround,
-    GroupDistance, Young, Male, Random, Hour, NearMud, WallowNeed, Count
+    GroupDistance, Young, Male, Random, Hour, NearMud, WallowNeed, Prey, Predator, Count
 };
 const char* inputName(Input i);
 
@@ -28,7 +29,7 @@ struct Curve {
     float operator()(float x) const;
 };
 
-enum class ActionType : u8 { Idle, Wander, Forage, Alert, Flee, Rest, Call, Follow, Climb, Perch, Wallow };
+enum class ActionType : u8 { Idle, Wander, Forage, Alert, Flee, Rest, Call, Follow, Climb, Perch, Wallow, Hunt };
 const char* actionTypeName(ActionType t);
 
 enum class Gait : u8 { Stand, Walk, Hop, Trot, Run, Fly, Swim, Climb };
@@ -56,6 +57,19 @@ enum class Locomotor : u8 { Walker, Hopper, Climber, Bird };
 struct SexDef {
     std::string id, label;
     float share = 0.5f;
+};
+
+// Predator-prey relation (D-C9): what a species hunts and how. Prey species learn their predators from this.
+struct DietDef {
+    std::vector<std::pair<int, float>> prey; // species index, preference 0..1
+    float huntRange = 25.0f;   // m: prey noticed up to this distance (scaled by light like the senses)
+    float pounce = 4.0f;       // m: stalking ends, the rush begins (walkers)
+    float catchDistance = 0.5f; // m
+    float stalk = 0.5f;        // stalking speed as a share of the walking speed
+    float rushTime = 4.0f;     // s: a rush that does not catch gives up
+    float eatSeconds = 20.0f;  // s: eating after a catch
+    float satiety = 0.7f;      // hunger removed by one catch
+    bool hunts() const { return !prey.empty(); }
 };
 
 struct SpeciesDef {
@@ -98,6 +112,8 @@ struct SpeciesDef {
     nlohmann::json appearance;
     std::unordered_map<std::string, std::string> sounds; // key -> sound event name
     std::vector<ActionDef> actions;
+    DietDef diet;
+    std::vector<int> predators; // species that hunt this one (derived from their diets)
 };
 
 struct PopulationSettings {

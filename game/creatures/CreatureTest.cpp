@@ -257,6 +257,7 @@ int runCreatureTest(const LaunchOptions& options) {
         log::info("  {}:{}", sp, line);
     }
     for (const auto& s : creatures.soundCounts()) log::info("  Klang {}.{}: {}x", s.species, s.sound, s.count);
+    for (const auto& cc : creatures.catchCounts()) log::info("  Fang: {} -> {} {}x", cc.hunter, cc.prey, cc.count);
     if (const auto ms = creatures.mudStats(); ms.searches > 0)
     {
         log::info("  Suhlen: {} Schlammsuchen ({:.1f} ms im Mittel), {} mit Suhle", ms.searches, ms.ms / ms.searches, ms.found);

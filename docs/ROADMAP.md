@@ -232,6 +232,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Wildschweine suhlen im Schlamm der Worldgen-Suhlen (D-C8)
 - [ ] Schlammiges Fell nach dem Suhlen (Variante mit dunkleren Beinen/Flanken oder Tönung je Instanz), Malbäume
 - [ ] Weitere Arten: Fische, weitere Insekten, Fledermäuse
-- [ ] Jahreszeiten (Winterfell, Brunft, Gesang im Frühjahr), Tiere untereinander (Räuber und Beute)
+- [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)
+- [ ] Mehr Jagd: Frösche schnappen Grillen (Hüpfer), Fuchs gräbt Mäuse (`mouse` als Sprung aus dem Stand), Reste/Federn
+  am Fangort, Warnrufe der Rotkehlchen beim Räuber, Eltern verteidigen Junge (Bache greift an)
+- [ ] Jahreszeiten (Winterfell, Brunft, Gesang im Frühjahr)
 - [ ] NPCs: Dorfbewohner mit Tagesablauf (Wege, Arbeit, Schlafen), Gespräche
 - [x] Interaktionskarte: Körper drücken Pflanzen weg und treten sie nieder, Zurückfedern (`interactionAt`, D-W8)
