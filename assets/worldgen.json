@@ -33,6 +33,11 @@
       "slope": 0.08, "height": [3.0, 12.0], "plungeDepth": 1.5, "plungeLength": 8.0, "plungeWiden": 0.6, "foam": 3.0,
       "material": "waterfall", "streakMaterial": "waterfall_dark", "foamMaterial": "water_foam", "curtain": 0.6, "poiDrop": 6.0
     },
+    "springs": {
+      "//": "Karstquellen (D-G14): a stream source at the foot of a slope (terrain at `probe` m around stands `rise` m higher in several directions) becomes with `chance` a round pot of `radius` m and `depth` m with a broken rock rim (`material`, `rim` m wide) and dark rock below the water (`bedMaterial`); the stream must run off for at least 8 cells (no lake right below). Pots of at least poiRadius m are points of interest.",
+      "chance": 0.6, "rise": 4.0, "probe": 24.0, "radius": [2.5, 6.5], "depth": [2.5, 6.0], "rim": 1.5,
+      "material": "limestone", "bedMaterial": "stone_dark", "poiRadius": 4.0
+    },
     "gorges": {
       "//": "Klammen (D-G12): where the terrain at `band` m on both sides of a river stands `depth` m above the water (none .. full), the valley is filled up to that rim and the channel gets walls `wall` m wide; rivers wider than maxWidth m never.",
       "depth": [10.0, 20.0], "band": 40.0, "maxWidth": 10.0, "wall": 1.2

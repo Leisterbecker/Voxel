@@ -172,6 +172,12 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         curtainThick_ = f.value("curtain", 0.6f) * toVox;
         fallPoiDrop_ = f.value("poiDrop", 6.0f) * toVox;
     }
+    if (wg.contains("hydrology") && wg["hydrology"].contains("springs")) {
+        const auto& sp = wg["hydrology"]["springs"];
+        springRimMat_ = mats_.id(sp.value("material", std::string("limestone")));
+        springBedMat_ = mats_.id(sp.value("bedMaterial", std::string("stone_dark")));
+        springPoiRadius_ = sp.value("poiRadius", 4.0f) * toVox;
+    }
     if (wg.contains("relief")) {
         const auto& rl = wg["relief"];
         reliefScale_ = rl.value("scale", 24.0f) * toVox;
@@ -634,6 +640,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         c.scree = hs.scree;
         c.waterKind = water > -1e29f ? (hs.lake > 0.0f ? 2 : 1) : 0;
         c.fallTop = hs.fallTop, c.fallDist = hs.fallDist, c.foam = hs.foam;
+        c.spring = hs.spring;
         c.lift = lift;
         c.biome = selectBiome(h - lift, temp, humid, r.detail * 0.03f);
         auto allowed = [&](int special) {
@@ -1073,6 +1080,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
     std::array<SiteInfo, N * N> sites;
     std::array<float, N * N> curtains;
     std::array<u8, N * N> foams;
+    std::array<u8, N * N> springs;
     const float curtainThick = std::max(curtainThick_, static_cast<float>(step));
     for (int j = 0; j < NP; ++j)
         for (int i = 0; i < NP; ++i) {
@@ -1090,6 +1098,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
                 sites[o] = site(r, c, static_cast<double>(bx + i * step), static_cast<double>(bz + j * step));
                 curtains[o] = c.fallDist < curtainThick ? c.fallTop : -1e30f;
                 foams[o] = static_cast<u8>(std::clamp(c.foam, 0.0f, 1.0f) * 255.0f);
+                springs[o] = static_cast<u8>(std::clamp(c.spring, 0.0f, 1.0f) * 255.0f);
             }
         }
 
@@ -1136,6 +1145,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             col->maxWater = std::max(col->maxWater, waters[k]);
             col->curtain[o] = curtains[o];
             col->foam[o] = foams[o];
+            col->spring[o] = springs[o];
             col->maxWater = std::max(col->maxWater, curtains[o]);
             if (h < waters[k] + 0.3f / voxelSize_ && (rivers[k] > 0.3f || waters[k] > seaLevel_)) flags |= COL_RIVERBED;
             if (!(flags & COL_RIVERBED) && h > waters[k] + 0.4f / voxelSize_ && rivers[k] < 0.2f) {
@@ -1579,7 +1589,11 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
             else if (flags & COL_TRAIL) surfaceMat = biome.trailMat;
             else if (const int gp = col->extra[ci] >> 4; gp > 0 && gp <= static_cast<int>(biome.groundPatches.size()))
                 surfaceMat = biome.groundPatches[gp - 1].material;
-            if (h < col->water[ci] + 0.3f / voxelSize_ || (flags & COL_RIVERBED)) {
+            if (col->spring[ci] > 90 && springRimMat_ != AIR &&
+                (h < col->water[ci] || vnoise(origin.x + x * step, origin.z + z * step, 1.2f / voxelSize_, 0x5B3) > -0.25f)) {
+                // Karst spring pot (D-G14): dark rock under the water (deep blue), a broken limestone rim around it.
+                surfaceMat = subMat = h < col->water[ci] - 0.3f / voxelSize_ ? springBedMat_ : springRimMat_;
+            } else if (h < col->water[ci] + 0.3f / voxelSize_ || (flags & COL_RIVERBED)) {
                 const u8 wk = col->waterKind[ci];
                 surfaceMat = subMat = wk == 1 ? riverbedMat_ : (wk == 2 ? lakebedMat_ : biome.underwater);
             }
@@ -2037,6 +2051,8 @@ std::vector<PointOfInterest> WorldGenerator::pointsOfInterest(dvec3 center, doub
                 out.push_back({d.kind, d.label, p.center});
             }
     }
+    for (const Spring& sp : springsNear(center, radius))
+        if (sp.radius >= springPoiRadius_) out.push_back({"spring", "Quelltopf", sp.center});
     for (const Waterfall& f : waterfallsNear(center, radius))
         if (f.drop >= fallPoiDrop_) out.push_back({"waterfall", "Wasserfall", f.lip});
     for (const dvec3& m : mesasNear(center.x - radius, center.z - radius, center.x + radius, center.z + radius))
@@ -2175,6 +2191,17 @@ std::vector<WorldGenerator::Waterfall> WorldGenerator::waterfallsNear(dvec3 cent
         if (glm::length(dvec2(f.lip.x - center.x, f.lip.y - center.z)) > radius) continue;
         out.push_back({dvec3(f.lip.x, f.top, f.lip.y), f.top - f.bottom, f.halfWidth * 2.0f, f.dir});
     }
+    return out;
+}
+
+std::vector<WorldGenerator::Spring> WorldGenerator::springsNear(dvec3 center, double radius) const {
+    std::vector<Spring> out;
+    if (!hydro_->enabled()) return out;
+    std::vector<Hydrology::Spring> springs;
+    hydro_->springsNear(center.x - radius, center.z - radius, center.x + radius, center.z + radius, springs);
+    for (const Hydrology::Spring& sp : springs)
+        if (glm::length(dvec2(sp.center.x - center.x, sp.center.y - center.z)) <= radius)
+            out.push_back({dvec3(sp.center.x, sp.level, sp.center.y), sp.radius, sp.depth});
     return out;
 }
 

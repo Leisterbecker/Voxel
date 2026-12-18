@@ -57,6 +57,7 @@ public:
         // fallDist = distance (voxels) downstream of the lip, so the caller can choose the curtain thickness per LOD.
         float fallTop = -1e30f, fallDist = 1e9f;
         float foam = 0.0f;         // 0..1 foam on the plunge pool
+        float spring = 0.0f;       // 0..1 inside a karst spring pool and its rock rim (D-G14)
     };
     // Waterfall (D-G13): a step in a river. Lip = centre of the edge the water falls over (voxels, x/z).
     struct Fall {
@@ -64,6 +65,13 @@ public:
         float top = 0, bottom = 0; // water level above and below (voxels)
         float halfWidth = 0;       // voxels
     };
+    // Karst spring (D-G14): a deep, round pool at the source of a stream at the foot of a slope.
+    struct Spring {
+        vec2 center{0.0f};
+        float level = 0, radius = 0, depth = 0; // voxels
+    };
+    // Springs whose centre lies in the box (voxels). Pure, deterministic; each spring reported once.
+    void springsNear(double x0, double z0, double x1, double z1, std::vector<Spring>& out) const;
     // Waterfalls whose lip lies in the box (voxels). Pure, deterministic; each fall reported once.
     void fallsNear(double x0, double z0, double x1, double z1, std::vector<Fall>& out) const;
     // h: base height (voxels) at (x, z) as produced by the noise terrain (same function as BaseFn).
@@ -119,6 +127,8 @@ private:
         std::vector<u8> waterDist;    // distance (grid cells * 16) to the nearest river or lake cell, 255 = beyond cap
         std::vector<Segment> segs;
         std::vector<Fall> falls; // lips in the tile core only (D-G13)
+        std::vector<Spring> springs;                 // all springs of the tile (D-G14)
+        std::vector<std::vector<int>> springBuckets; // same layout as `buckets`
         std::vector<std::vector<int>> buckets; // spatial hash over the tile
         // Game trails (D-G7): segments (a, b, half width) and their buckets (same layout as the river buckets).
         struct TrailSeg {
@@ -174,6 +184,10 @@ private:
     vec2 fallHeight_{0.0f};           // voxels: smallest and largest single drop
     float plungeDepth_ = 0.0f, plungeLength_ = 0.0f, plungeWiden_ = 0.5f; // voxels, voxels, factor
     float curtainFoam_ = 0.0f;        // voxels: radius of the foam on the pool, as multiple of the half width added
+    // Karst springs (D-G14): stream sources at the foot of a slope (terrain springRise_ higher at springProbe_ around).
+    bool springsOn_ = false;
+    float springChance_ = 0.0f, springRise_ = 0.0f, springProbe_ = 0.0f, springRim_ = 0.0f; // voxels except chance
+    vec2 springRadius_{0.0f}, springDepth_{0.0f};                                            // voxels
     // Game trails (D-G7)
     bool trailsOn_ = false;
     int trailSpacing_ = 8, trailMaxLen_ = 50; // cells
