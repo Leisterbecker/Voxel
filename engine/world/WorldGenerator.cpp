@@ -164,6 +164,14 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         stoneChance_ = g.value("stoneChance", 0.02f);
     }
     if (wg.contains("mesas")) loadMesas(wg["mesas"]);
+    if (wg.contains("hydrology") && wg["hydrology"].contains("waterfalls")) {
+        const auto& f = wg["hydrology"]["waterfalls"];
+        fallMat_ = mats_.id(f.value("material", std::string("waterfall")));
+        fallMat2_ = mats_.id(f.value("streakMaterial", std::string("waterfall_dark")));
+        foamMat_ = mats_.id(f.value("foamMaterial", std::string("water_foam")));
+        curtainThick_ = f.value("curtain", 0.6f) * toVox;
+        fallPoiDrop_ = f.value("poiDrop", 6.0f) * toVox;
+    }
     if (wg.contains("relief")) {
         const auto& rl = wg["relief"];
         reliefScale_ = rl.value("scale", 24.0f) * toVox;
@@ -625,6 +633,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         c.gradient = hs.gradient;
         c.scree = hs.scree;
         c.waterKind = water > -1e29f ? (hs.lake > 0.0f ? 2 : 1) : 0;
+        c.fallTop = hs.fallTop, c.fallDist = hs.fallDist, c.foam = hs.foam;
         c.lift = lift;
         c.biome = selectBiome(h - lift, temp, humid, r.detail * 0.03f);
         auto allowed = [&](int special) {
@@ -1062,6 +1071,9 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
     std::array<u8, NP * NP> waterKinds;
     std::array<float, NP * NP> strata;
     std::array<SiteInfo, N * N> sites;
+    std::array<float, N * N> curtains;
+    std::array<u8, N * N> foams;
+    const float curtainThick = std::max(curtainThick_, static_cast<float>(step));
     for (int j = 0; j < NP; ++j)
         for (int i = 0; i < NP; ++i) {
             const int k = i + j * NP;
@@ -1073,8 +1085,12 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             waters[k] = std::max(c.water, seaLevel_);
             waterKinds[k] = c.water > seaLevel_ ? c.waterKind : 0;
             strata[k] = c.strata;
-            if (i > 0 && j > 0 && i <= N && j <= N)
-                sites[(i - 1) + (j - 1) * N] = site(r, c, static_cast<double>(bx + i * step), static_cast<double>(bz + j * step));
+            if (i > 0 && j > 0 && i <= N && j <= N) {
+                const int o = (i - 1) + (j - 1) * N;
+                sites[o] = site(r, c, static_cast<double>(bx + i * step), static_cast<double>(bz + j * step));
+                curtains[o] = c.fallDist < curtainThick ? c.fallTop : -1e30f;
+                foams[o] = static_cast<u8>(std::clamp(c.foam, 0.0f, 1.0f) * 255.0f);
+            }
         }
 
     auto col = std::make_shared<Column>();
@@ -1118,6 +1134,9 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             col->water[o] = waters[k];
             col->waterKind[o] = waterKinds[k];
             col->maxWater = std::max(col->maxWater, waters[k]);
+            col->curtain[o] = curtains[o];
+            col->foam[o] = foams[o];
+            col->maxWater = std::max(col->maxWater, curtains[o]);
             if (h < waters[k] + 0.3f / voxelSize_ && (rivers[k] > 0.3f || waters[k] > seaLevel_)) flags |= COL_RIVERBED;
             if (!(flags & COL_RIVERBED) && h > waters[k] + 0.4f / voxelSize_ && rivers[k] < 0.2f) {
                 auto iso = [&](const std::array<float, NP * NP>& n) {
@@ -1571,6 +1590,16 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                 MaterialId m;
                 if (wy >= h) {
                     m = wy < col->water[ci] ? water_ : AIR;
+                    if (m == water_ && col->foam[ci] > 0 && wy + step >= col->water[ci] &&
+                        (hash3(origin.x + x * step, static_cast<i64>(wy), origin.z + z * step, 0xF0A3) & 255) < col->foam[ci])
+                        m = foamMat_; // foam on the plunge pool (D-G13)
+                    else if (m == AIR && wy < col->curtain[ci] && fallMat_ != AIR) {
+                        // Falling water below the lip, in vertical streaks (darker strands, slowly varying downward).
+                        const i64 gx = (origin.x + x * step) / std::max(step, 2), gz = (origin.z + z * step) / std::max(step, 2);
+                        const u64 hs = hash2(gx, gz, 0xFA11);
+                        const float streak = hashToFloat(hs) + 0.25f * std::sin(wy * voxelSize_ * 1.7f + hashToFloat(hashCombine(hs, 1)) * 6.28f);
+                        m = streak < 0.3f ? fallMat2_ : fallMat_;
+                    }
                 } else {
                     const float depth = h - wy;
                     if (depth <= std::max(static_cast<float>(step), 1.0f)) m = surfaceMat;
@@ -2008,6 +2037,8 @@ std::vector<PointOfInterest> WorldGenerator::pointsOfInterest(dvec3 center, doub
                 out.push_back({d.kind, d.label, p.center});
             }
     }
+    for (const Waterfall& f : waterfallsNear(center, radius))
+        if (f.drop >= fallPoiDrop_) out.push_back({"waterfall", "Wasserfall", f.lip});
     for (const dvec3& m : mesasNear(center.x - radius, center.z - radius, center.x + radius, center.z + radius))
         if (glm::length(dvec2(m.x - center.x, m.z - center.z)) <= radius) out.push_back({"mesa", "Tafelberg", m});
     std::sort(out.begin(), out.end(), [&](const auto& a, const auto& b) {
@@ -2133,6 +2164,18 @@ dvec3 WorldGenerator::findSpawn() const {
     }
     const SurfaceInfo s = surfaceAt(0, 0);
     return {0.0, std::max(s.height, s.water) + 2.0, 0.0};
+}
+
+std::vector<WorldGenerator::Waterfall> WorldGenerator::waterfallsNear(dvec3 center, double radius) const {
+    std::vector<Waterfall> out;
+    if (!hydro_->enabled()) return out;
+    std::vector<Hydrology::Fall> falls;
+    hydro_->fallsNear(center.x - radius, center.z - radius, center.x + radius, center.z + radius, falls);
+    for (const Hydrology::Fall& f : falls) {
+        if (glm::length(dvec2(f.lip.x - center.x, f.lip.y - center.z)) > radius) continue;
+        out.push_back({dvec3(f.lip.x, f.top, f.lip.y), f.top - f.bottom, f.halfWidth * 2.0f, f.dir});
+    }
+    return out;
 }
 
 } // namespace vox

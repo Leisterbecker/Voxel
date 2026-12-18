@@ -222,6 +222,14 @@ public:
     std::vector<std::vector<vec2>> gameTrailsNear(dvec3 center, double radiusVoxels) const;
     // Table mountains (D-G11) in the box (voxels): centre x/z and plateau height y. Pure, thread-safe.
     std::vector<dvec3> mesasNear(double x0, double z0, double x1, double z1) const;
+    // Waterfalls (D-G13) whose lip lies within `radiusVoxels` of `center`: for rendering (moving water, spray), sound
+    // (roar) and maps. Lip = top centre of the fall (voxels), drop and width in voxels, dir = flow direction (x/z).
+    struct Waterfall {
+        dvec3 lip{0.0};
+        float drop = 0, width = 0;
+        vec2 dir{0.0f};
+    };
+    std::vector<Waterfall> waterfallsNear(dvec3 center, double radiusVoxels) const;
     float voxelSize() const { return voxelSize_; }
     float seaLevelVoxels() const { return seaLevel_; }
     int seed() const { return seed_; }
@@ -270,6 +278,7 @@ private:
         float strata;
         float water = -1e30f; // river/lake surface (voxels) at this column, -inf if none (sea is separate)
         float lift = 0.0f;    // voxels a table mountain raises this column (D-G11): biomes see the height without it
+        float fallTop = -1e30f, fallDist = 1e9f, foam = 0.0f; // waterfall curtain and pool foam (D-G13)
         u8 waterKind = 0;     // 0 none/sea, 1 river, 2 lake/pond/bog pool
         // Hydrology context for site conditions (D-G5)
         float flow = 0.0f, wet = 0.0f, waterDist = 1e9f, scree = 0.0f; // waterDist in voxels
@@ -339,6 +348,8 @@ private:
         u8 grassFactor[CHUNK_SIZE * CHUNK_SIZE]; // grass density factor * 100 (patches, canopy, verges)
         u8 moisture[CHUNK_SIZE * CHUNK_SIZE];    // site moisture * 255 (D-G5)
         u8 soil[CHUNK_SIZE * CHUNK_SIZE];        // Soil (D-G5)
+        float curtain[CHUNK_SIZE * CHUNK_SIZE];  // waterfall curtain up to this height (voxels), -inf if none (D-G13)
+        u8 foam[CHUNK_SIZE * CHUNK_SIZE];        // foam on the plunge pool * 255 (D-G13)
         float minHeight, maxHeight, maxWater;
         std::vector<Placement> placements;
         std::vector<const CaveEntrance*> entrances;
@@ -504,6 +515,9 @@ private:
     MaterialId water_, stone_, lavaDefault_;
     std::unique_ptr<Hydrology> hydro_;
     MaterialId riverbedMat_ = AIR, lakebedMat_ = AIR;
+    MaterialId fallMat_ = AIR, fallMat2_ = AIR, foamMat_ = AIR; // waterfall curtain (+ streaks) and pool foam (D-G13)
+    float curtainThick_ = 0.0f;                // voxels at level 0; at least one voxel of the level
+    float fallPoiDrop_ = 1e9f;                 // voxels: falls at least this high are points of interest
     int wetlandBiome_ = -1, shoreBiome_ = -1;
     float shoreHeight_ = 0, bogPoolDepth_ = 0, bogPoolSlope_ = 0.1f;
     float oceanDepthScale_ = 1.0f;

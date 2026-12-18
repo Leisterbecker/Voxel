@@ -87,7 +87,7 @@
       eigenem Wasserspiegel, verlandete Senken als Moor/Sumpf, Uferbiom, tieferes Meer (D27)
 - [x] Wasser- und Uferpflanzen: Schilf, Rohrkolben, Seggen, Seerosen, Laichkraut, Seegras; Treibholz, Muscheln, tote
       Bäume im Moor (D27)
-- [ ] Echte Wasserfälle (Wasservorhang statt Stufen), Fließrichtung/Animation (Rendering), Gischt
+- [ ] Echte Wasserfälle: Vorhang, Tosbecken und Abfrage `waterfallsNear` liefert die Welt (D-G13); offen: Fließrichtung/Animation (Rendering), Gischt
 - [x] Hydrologie-Kacheln: Übergänge an Kachelgrenzen überblenden; wasserdichte Ufer ohne Wasserwände (D-G3)
 - [ ] Hydrologie-Kacheln: Laden der ersten Kacheln (16 × ~0,35 s) im Hintergrund
 - [x] Landschaftsvielfalt: Vegetation in Gruppen, Lichtungen, Bodenflecken, Karrenwege mit Pfützen, Kleinrelief, Mikrobiome (D-G4)
@@ -202,7 +202,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       - [x] Findlingsfelder, Riesenfindlinge, Felsbögen, Felsnadeln, Hoodoos als Felder von POIs (D-G10)
       - [x] Tafelberge als Geländeform vor der Hydrologie (D-G11)
       - [x] Klammen: schmale, tiefe Felsspalten, wo ein Bach einen Rücken quert (D-G12)
-      - [ ] Wasserfälle (Stufen in steilen Flussabschnitten; Bewegung/Gischt mit Rendering, Rauschen mit Sound)
+      - [x] Wasserfälle: Stufen in steilen Flussabschnitten, Tosbecken, Vorhang und Schaum, `waterfallsNear` (D-G13)
+      - [ ] Wasserfälle: Bewegung/Gischt (Rendering), Rauschen (Sound) über `waterfallsNear`
       - [ ] Karstquellen (Quelltöpfe am Hangfuß, Abfrage für Punkt 7)
 5. - [ ] **Handgemachte Bausteine**: kuratierte Vorlagen (`.vox` oder Generator-Szenen) – Einsiedlerhaus, verlassener
       Hof, Hochsitz, Köhlerplatz – passend platziert und ans Gelände angepasst.
