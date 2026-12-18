@@ -317,6 +317,17 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
         }
         const entt::entity prey = per.prey;
         const bool lost = prey == entt::null || !reg.valid(prey) || reg.get<Creature>(prey).caught;
+        if (lost && b.rushTime <= 0 && b.forced > 0) {
+            // Forced from the console without prey in sight: prowl about until perception finds some.
+            if (!b.hasTarget || flatLen(b.target - tr.position) * voxelSize_ < 1.0) {
+                b.target = c.home + rotateY(dvec3(rng.range(4.0f, sp.homeRadius * 0.4f) * toV, 0, 0), rng.uniform() * 2 * PI);
+                b.hasTarget = true;
+            }
+            gg.has = true;
+            gg.goal = b.target;
+            gg.speed = sp.speed(Gait::Walk) * diet.stalk;
+            break;
+        }
         if (lost || (b.rushTime > 0 && b.rushTime > diet.rushTime)) {
             // Lost sight of it, it escaped up a tree or into the water, or the rush failed: give up for a while.
             b.huntPause = b.rushTime > 0 ? 25.0f : 8.0f;

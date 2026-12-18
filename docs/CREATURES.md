@@ -72,14 +72,16 @@ Je Frame entsteht eine Momentaufnahme aller Tiere (Art, Ort, Modus, Tempo); dara
 * nehmen Beutetiere Räuber wie den Spieler wahr – Lärm aus dem Tempo (Anschleichen leise, Sprint laut, Eulen fliegen
   lautlos × 0,6), Deckung per Strahl, Licht; auf Baum oder Warte zählt ein Bodenjäger nur × 0,4. Die größte Gefahr
   bestimmt `threatPos` (Flucht, Sichern), `predator` ist der Anteil der Räuber (z. B. für Warnrufe);
-* wählt ein Jäger die beste Beute am Boden in Sichtweite (Vorliebe × Nähe, bisheriges Ziel × 1,5) → Eingabe `prey`.
+* wählt ein Jäger die beste Beute am Boden (Vorliebe × Nähe, bisheriges Ziel × 1,5) → Eingabe `prey`; gesehen per
+  Strahl oder bis 40 % der Reichweite gehört (kleine Beute verschwindet sonst unter den Grashalmen).
 Aktion `hunt`: Läufer (Fuchs) schleichen mit `stalk` × Gehtempo an, sprinten ab `pounce` m (Sprungpose kurz vor dem Ziel)
 und fangen unter `catch` m; ein Sprint länger als `rushTime` oder eine verlorene Beute (auf den Baum, ins Wasser,
 weggeflogen) beendet die Jagd mit Pause. Vögel (Waldkauz) warten kurz auf der Warte und stoßen im Flug auf die Beute
 herab. Nach dem Fang frisst der Jäger `eat` s (Fresspose), Hunger sinkt um `satiety`; die Beute verschwindet am
 Ende des Frames, ihre Gruppe bekommt vollen Alarm. `onCatch` meldet jeden Fang (Spiel: frei für Klang, Statistik,
 später Reste). Jungtiere jagen nicht und gelten nicht als Jäger. Fuchs: Eichhörnchen, Rotkehlchen, Frosch, Grille;
-Waldkauz nachts: Grille, Frosch. `--creature-test` meldet „Fang: Jäger -> Beute n×“.
+Waldkauz nachts: Grille, Frosch. `--creature-test` meldet „Fang: Jäger -> Beute n×“; `creature do stalk red_fox`
+lässt den Fuchs auch ohne Beute in Sicht pirschen, bis er welche findet.
 
 **Suhlen** (D-C8): Arten mit `habitat.mudDistance` (Wildschwein, 70 m) suchen beim ersten Wahrnehmen die nächste
 Suhle um den Heimatpunkt des Anführers – Ringe aus 2-m-Proben von `WorldGenerator::surfaceAt` (Bodenflags Schlamm

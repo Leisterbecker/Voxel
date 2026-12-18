@@ -596,7 +596,8 @@ void CreatureSystem::senseCreatures(entt::registry& reg, const CreatureContext& 
         if (dist > range) continue;
         float score = it->second * (1.0f - dist / range);
         if (n.e == previousPrey) score *= 1.5f; // keep the chosen prey
-        if (score > best && (m.mode == Motion::Mode::Air || visible(n.pos + dvec3(0, n.eyeHeight / voxelSize_, 0)))) {
+        // Seen, or heard rustling in the grass close by (small prey hides below the blades).
+        if (score > best && (m.mode == Motion::Mode::Air || dist < range * 0.4f || visible(n.pos + dvec3(0, n.eyeHeight / voxelSize_, 0)))) {
             best = score;
             per.prey = n.e;
             per.preyDistance = dist;
