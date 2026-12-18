@@ -54,6 +54,7 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 cloudMapParams;  // D-W12: x: view ray steps (0 = flat layer), y: weight of a new sample, z: extinction (1/m),
                           //        w: light ray steps
     vec4 cloudShape;      // x: billow size (m), y: detail size (m), z: erosion, w: light ray length (share of thickness)
+    vec4 cloudMotion;     // xyz: where this frame's cloud points were last frame, relative to them (m): drift + camera
 } A;
 
 layout(set = 0, binding = 16, rgba16f) uniform image2D transmittanceLut;
@@ -329,7 +330,9 @@ float cloudShadow(vec3 worldMeters) {
 // for the whole frame and every ray that looks at the sky: primary rays, reflections, indirect rays.
 
 // rgb: in-scattered light (premultiplied, faded with distance), a: coverage (1 - transmittance, faded).
-layout(set = 0, binding = 27, rgba16f) uniform image2D cloudMap;
+// Two maps (ping-pong with the frame's buffer index): clouds_advect.comp carries last frame's map into this
+// frame's one, moved with the drift and the camera, then clouds.comp marches a sixteenth of it anew.
+layout(set = 0, binding = 27, rgba16f) uniform image2D cloudMap[2];
 const ivec2 CLOUD_MAP_SIZE = ivec2(1536, 384);
 
 // Direction <-> map: u = azimuth, v = sqrt(height of the direction) (more texels near the horizon).
@@ -341,16 +344,37 @@ vec3 cloudMapDir(vec2 uv) {
     float a = (uv.x - 0.5) * 2.0 * PI;
     return vec3(cos(a) * h, y, sin(a) * h);
 }
-vec4 cloudMapTexel(ivec2 p) {
-    p.x = (p.x % CLOUD_MAP_SIZE.x + CLOUD_MAP_SIZE.x) % CLOUD_MAP_SIZE.x;
-    p.y = clamp(p.y, 0, CLOUD_MAP_SIZE.y - 1);
-    return imageLoad(cloudMap, p);
+ivec2 cloudMapWrap(ivec2 p) {
+    return ivec2((p.x % CLOUD_MAP_SIZE.x + CLOUD_MAP_SIZE.x) % CLOUD_MAP_SIZE.x, clamp(p.y, 0, CLOUD_MAP_SIZE.y - 1));
 }
+vec4 cloudMapTexel(ivec2 p) { return imageLoad(cloudMap[curBuf()], cloudMapWrap(p)); }
 vec4 cloudMapBilinear(vec2 p) {
     ivec2 i = ivec2(floor(p));
     vec2 f = p - vec2(i);
     return mix(mix(cloudMapTexel(i), cloudMapTexel(i + ivec2(1, 0)), f.x),
                mix(cloudMapTexel(i + ivec2(0, 1)), cloudMapTexel(i + ivec2(1, 1)), f.x), f.y);
+}
+// Last frame's map, Catmull-Rom (clouds_advect.comp): resampling every frame with bilinear weights would blur the
+// clouds more the further they drift; the cubic keeps them sharp, clamped to the 2 x 2 neighbours against ringing.
+vec4 cloudMapPrevTexel(ivec2 p) { return imageLoad(cloudMap[prevBuf()], cloudMapWrap(p)); }
+vec4 cloudMapPrevCubic(vec2 p) {
+    ivec2 i = ivec2(floor(p));
+    vec2 f = p - vec2(i);
+    vec2 f2 = f * f, f3 = f2 * f;
+    vec2 w0 = -0.5 * f3 + f2 - 0.5 * f, w1 = 1.5 * f3 - 2.5 * f2 + 1.0;
+    vec2 w2 = -1.5 * f3 + 2.0 * f2 + 0.5 * f, w3 = 0.5 * f3 - 0.5 * f2;
+    float wx[4] = float[](w0.x, w1.x, w2.x, w3.x), wy[4] = float[](w0.y, w1.y, w2.y, w3.y);
+    vec4 sum = vec4(0.0), lo = vec4(1e30), hi = vec4(-1e30);
+    for (int y = 0; y < 4; ++y)
+        for (int x = 0; x < 4; ++x) {
+            vec4 t = cloudMapPrevTexel(i + ivec2(x - 1, y - 1));
+            sum += t * (wx[x] * wy[y]);
+            if (x >= 1 && x <= 2 && y >= 1 && y <= 2) {
+                lo = min(lo, t);
+                hi = max(hi, t);
+            }
+        }
+    return clamp(sum, lo, hi);
 }
 // Four bilinear taps half a texel apart (a tent two texels wide): hides the remaining per-texel noise of the march.
 vec4 sampleCloudMap(vec3 rd) {

@@ -61,8 +61,8 @@
       Tagesablauf in `weather.json`, weiche Übergänge, F1-Regler (D-W1)
 - [x] Volumetrisches Licht: Lichtschächte in Dunst/Nebel, raygetracte Sonnen-Schattenkarte, halbe Auflösung (D-W3)
 - [x] Volumetrische Wolken (D-W12): Richtungskarte um die Kamera, Kumulus-Kuppeln und Stratus-Decken aus der Bedeckung
-- [ ] Wolkenschatten auch im indirekten Licht des Himmels; Wolken von oben/innen (Flug über die Wolkenbasis);
-      Wolkenkarte je Bild mit der Drift verschieben (bei niedriger Bildrate Punktmuster an ziehenden Rändern)
+- [x] Wolkenkarte je Bild mit der Drift verschieben (D-W12, `clouds_advect.comp`)
+- [ ] Wolkenschatten auch im indirekten Licht des Himmels; Wolken von oben/innen (Flug über die Wolkenbasis)
 - [ ] Farbtreues Tonemapping für helle, gesättigte Töne (Sonnennähe wird unter ACES weißlich)
 - [x] LOD-Wechsel an Ellipsoiden um die Kamera: Naht wandert stufenlos, keine Boxkanten-Wände (D17)
 - [x] LOD-Übergangsband überblenden (Dithering + Farb-TAA, D18)

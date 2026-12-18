@@ -234,7 +234,7 @@ private:
     Image sunShadowMap_;                  // ray-traced shadow map for the volumetric light (persistent)
     Image precipMap_;                     // occluders seen from above: dry / snow-free spots, sheltered rain (D-W5)
     Image interactionMap_;                // plants pushed aside by bodies (D-W8, persistent)
-    Image cloudMap_;                      // volumetric clouds per direction around the camera (D-W12, persistent)
+    Image cloudMap_[2];                   // volumetric clouds per direction around the camera (D-W12, ping-pong)
     Image snowGround_, snowSurface_, snowMax_; // snow height field (D-R6, shaders/snow.glsl)
     AtmosphereUniforms atmosphere_{};
     bool historyValid_ = false;
@@ -264,7 +264,8 @@ private:
     VkPipeline sunShadowPipeline_ = VK_NULL_HANDLE;
     VkPipeline precipMapPipeline_ = VK_NULL_HANDLE;
     VkPipeline interactionPipeline_ = VK_NULL_HANDLE;
-    VkPipeline cloudsPipeline_ = VK_NULL_HANDLE; // volumetric clouds (D-W12)
+    VkPipeline cloudsPipeline_ = VK_NULL_HANDLE;       // volumetric clouds (D-W12)
+    VkPipeline cloudsAdvectPipeline_ = VK_NULL_HANDLE; // moves last frame's cloud map with the drift (D-W12)
     VkPipeline snowSurfacePipeline_ = VK_NULL_HANDLE, snowMaxPipeline_ = VK_NULL_HANDLE;
     Buffer exposureBuffer_; // persistent eye adaptation state (host visible for the debug UI)
 

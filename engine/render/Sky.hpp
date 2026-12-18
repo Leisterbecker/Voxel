@@ -70,6 +70,8 @@ struct AtmosphereUniforms {
                           //        z: extinction at full density (1/m), w: light ray steps
     vec4 cloudShape;      // D-W12: x: billow size (m), y: detail size (m), z: erosion, w: light ray length (share of
                           //        the layer thickness)
+    vec4 cloudMotion;     // D-W12: xyz: offset of this frame's cloud points to where they were last frame, relative
+                          //        to the cameras (m): cloud drift plus camera motion
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -226,6 +228,7 @@ private:
     int cloudRefresh_ = 16;     // frames in which the cloud map replaces its texels instead of blending (first frames,
                                 // teleports): every texel is refreshed once in 16 frames
     dvec3 lastObserver_{0.0};
+    vec3 cloudMotion_{0.0f}; // see AtmosphereUniforms::cloudMotion
     vec2 fogDrift_{0.0f};
     float flash_ = 0.0f, flashTimer_ = 0.0f;
     bool restrike_ = false; // the next flash is a return stroke of the same bolt
