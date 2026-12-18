@@ -59,9 +59,12 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     // Sun with a jittered direction inside the sun's disc: averaged over frames this gives penumbrae.
     float ndl = max(dot(n, U.sunDir.xyz), 0.0);
     float shadow = ndl > 0.0 ? sunShadow(offsetPos, h.level, sample2(1u)) : 0.0;
+    // The snow relief shades too (D-R7): same jittered direction as the voxel shadow ray.
+    if (shadow > 0.0) shadow *= snowShadow(offsetPos, coneDir(U.sunDir.xyz, sample2(1u), U.lighting.x));
     vec3 sun = U.sunColor.rgb * U.sunDir.w * ndl * shadow;
 
     float ao = (features & FEATURE_AO) != 0u ? voxelAO(h.level, h.voxel, h.normal, pos / s) : 1.0;
+    if ((features & FEATURE_AO) != 0u && h.mat == uint(U.snowRelief.x)) ao *= snowAO(pos); // grooves in the snow (D-R7)
     // Indirect light: one cosine-weighted ray per pixel and frame. A miss returns the sky, a hit the sunlit or
     // glowing surface there. This replaces the old ambient term: caves stay dark unless something lights them,
     // and shaded areas pick up colored bounce light.
@@ -134,7 +137,7 @@ vec3 shadeInstance(InstanceHit ih, vec3 ro, vec3 rd, out vec3 albedo) {
     float ndl = max(dot(n, U.sunDir.xyz), 0.0);
     float sunVis = 0.0;
     if (ndl > 0.0) {
-        sunVis = sunShadow(off, 0, vec2(0.0));
+        sunVis = sunShadow(off, 0, vec2(0.0)) * snowShadow(off, U.sunDir.xyz);
         if (sunVis > 0.0 && (U.flags.x & FEATURE_SHADOWS) != 0u && instanceOccludes(off, U.sunDir.xyz, 1e6, -1)) sunVis = 0.0;
     }
     vec3 light = U.sunColor.rgb * U.sunDir.w * ndl * sunVis;
@@ -287,7 +290,7 @@ void main() {
             float ndl = max(dot(n, U.sunDir.xyz), 0.0);
             vec3 offsetPos = surf.xyz + n * (0.02 * float(1 << h.level));
             if (ndl > 0.0 && instanceOccludes(offsetPos, U.sunDir.xyz, 1e6, -1)) {
-                float vis = sunShadow(offsetPos, h.level, vec2(0.0));
+                float vis = sunShadow(offsetPos, h.level, vec2(0.0)) * snowShadow(offsetPos, U.sunDir.xyz);
                 sh.direct -= sh.albedo * U.sunColor.rgb * (U.sunDir.w * ndl * vis);
             }
         }

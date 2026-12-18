@@ -339,6 +339,8 @@ void Game::registerCommands() {
                 0.0f, 1.0f);
     c.bindFloat("renderer.snowRelief.fade", "Schnee-Hoehenfeld: Ausblenden am Kartenrand (Voxelspalten)",
                 renderer_.snowReliefFade, 1.0f, 512.0f);
+    c.bindFloat("renderer.snowRelief.shadowRange", "Schnee-Hoehenfeld: Reichweite seiner Schatten in m (0 = aus)",
+                renderer_.snowShadowRange, 0.0f, 50.0f);
     c.bindFloat("renderer.lightThreshold",
                 "Schwelle fuer direkt abgetastete Lichter relativ zur Szenenhelligkeit (darunter nur ueber den Abprall)",
                 renderer_.lightThreshold, 0.0f, 10.0f);

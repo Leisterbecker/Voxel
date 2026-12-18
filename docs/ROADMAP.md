@@ -128,7 +128,8 @@
 - [x] Schneehöhe in m (wächst bei Dauerschnee, setzt sich, taut), Spuren mit Rand, Bremsen im tiefen Schnee (D-W10)
 - [x] Schnee als Höhenfeld im Raymarcher (liest `snowDepthAt`): echte Rinnen, Beine stecken im Schnee, Schnee auf
       Dächern und Kronen (D-R6)
-- [ ] Einzelne Fußabdrücke aus dem Schrittzyklus (D-C7); feinere Spurkarte; Schatten des Schnees (Spurwände)
+- [x] Schatten und Verdeckung des Schnee-Höhenfelds (Spurwände, Kanten, D-R7)
+- [ ] Einzelne Fußabdrücke aus dem Schrittzyklus (D-C7); feinere Spurkarte
 - [x] Fronten, die über die Karte ziehen (D-W13): Wetterlagen verschoben nach Ort, Wolkenbank am Horizont
 - [ ] Regenschleier unter entfernten Fronten; Klima je Biom/Höhe; Sonnenbahn nach Jahreszeit;
       Makrosimulation (D10) setzt die Wetterlage
