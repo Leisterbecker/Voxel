@@ -907,3 +907,18 @@ kleinere Körper stärker), in der eigenen Spur geht es leichter.
 Grenzen: Spuren verschwinden, wenn sie das 64-m-Fenster verlassen; die Physik kennt keine Dächer (Schnee unter
 Dächern bremst, wird aber nicht gezeichnet); einzelne Fußabdrücke statt einer Rinne bräuchten den Schrittzyklus (D-C7).
 
+## D-W11 – Regenringe und Spritzer aus einem gemeinsamen Tropfenraster
+Tropfen treffen auf einem Weltraster (`precipitation.ripples.cell`, 0,3 m) auf, zwei unabhängige je Zelle; jeder
+wiederholt sich mit eigener Periode an einer neuen Stelle, stärkerer Regen verkürzt die Pause (`rainDrop` in
+`weather.glsl`). Daraus entstehen beide Effekte, ohne Zustand und ohne neues Binding:
+**Ringe**: Wellenpaket, das mit `speed` nach außen läuft und in `life` vergeht; der Pixel prüft die 3 × 3 Nachbarzellen
+(der Radius am Lebensende bleibt deshalb unter einer Zelle, `Sky` begrenzt `speed`). Ergebnis ist eine geneigte
+Normale (`rainRippleNormal`) für Spiegelung, Fresnel und Glanzpunkt von Wasserflächen (Wasserzweig in `raymarch.comp`)
+und Pfützen (`weatherReflection`, gewichtet mit dem Pfützenanteil). Ringe feiner als ein Pixel blenden aus statt zu
+flimmern. Unter gleichmäßig grauem Himmel sieht der gespiegelte Strahl überall dasselbe – die Ringflanken bekommen
+daher einen schwachen Glanz aus dem ganzen Himmel (`rainRippleSheen`). Alles Direktanteil (nicht akkumuliert).
+**Spritzer**: kleine Krone am Auftreffpunkt für `splash.duration` s, auf allen nach oben offenen Flächen bis
+`splash.range` m, gezeichnet nach dem TAA zusammen mit den Regenpartikeln (zu kurzlebig für den zeitlichen Filter);
+Ort aus G-Buffer-Position und Normale. Beides nur, wo Regen hinkommt (`precipExposure`), skaliert mit der Intensität.
+Uniforms: `Atmosphere.ripples`, `Atmosphere.splash` (am Ende angehängt). In Skripten/Screenshots ist die Zeit fest
+(`render.animTime 0`), die Ringe stehen dann still.
