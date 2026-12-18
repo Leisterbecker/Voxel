@@ -130,6 +130,13 @@ Hydrology::Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelV
     lakeMinDepth_ = cfg.value("lakeMinDepth", 0.3f) * toVox;
     bankSlope_ = cfg.value("bankSlope", 1.0f);
     bankMax_ = cfg.value("bankMax", 20.0f) * toVox;
+    if (cfg.contains("gorges") && cfg["gorges"].value("enabled", true)) {
+        const auto& g = cfg["gorges"];
+        gorgeDepth_ = vec2(g.at("depth")[0].get<float>(), g.at("depth")[1].get<float>()) * toVox;
+        gorgeBand_ = g.value("band", 20.0f) * toVox;
+        gorgeMaxHalfWidth_ = g.value("maxWidth", 10.0f) * 0.5f * toVox;
+        gorgeWall_ = g.value("wall", 1.0f) * toVox;
+    }
     lakeDepth_ = cfg.value("lakeDepth", 4.0f) * toVox;
     lakeArea_ = cfg.value("lakeArea", 0.01f) * 1e6f / ((cellVox_ * voxelSize) * (cellVox_ * voxelSize)); // km^2 -> cells
     pondDepth_ = cfg.value("pondDepth", 1.2f) * toVox;
@@ -306,6 +313,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
     accumulate();
 
     t->delta.resize(N);
+    if (gorgeBand_ > 0.0f) t->coarse = h;
     t->lake.assign(N, NONE);
     for (size_t k = 0; k < N; ++k) {
         t->delta[k] = h[k] - h0[k];
@@ -462,6 +470,45 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
         if (chain.size() < 2) continue;
         // Junction: the joined river is wider; keep the tributary's own width up to the junction.
         const auto smooth = chaikin(chaikin(chain));
+        // Gorges (D-G12): per node, the lower of the two terrain heights at gorgeBand_ across the river. A river that
+        // cuts through a ridge (both sides high) gets a narrow slot instead of a V-shaped valley. Smoothed along the
+        // river so gorges start and end gradually.
+        std::vector<float> gNode(smooth.size(), 0.0f), rimNode(smooth.size(), 0.0f);
+        if (gorgeBand_ > 0.0f) {
+            auto heightAt = [&](vec2 p) { // eroded terrain, bilinear
+                const float gx = std::clamp((p.x - static_cast<float>(t->x0)) / cellVox_, 0.0f, n - 1.001f);
+                const float gz = std::clamp((p.y - static_cast<float>(t->z0)) / cellVox_, 0.0f, n - 1.001f);
+                const int i0 = static_cast<int>(gx), j0 = static_cast<int>(gz);
+                const float fx = gx - i0, fz = gz - j0;
+                const int k0 = i0 + j0 * n;
+                return glm::mix(glm::mix(h[k0], h[k0 + 1], fx), glm::mix(h[k0 + n], h[k0 + n + 1], fx), fz);
+            };
+            for (size_t i = 0; i < smooth.size(); ++i) {
+                const vec2 d = smooth[std::min(i + 1, smooth.size() - 1)].p - smooth[i > 0 ? i - 1 : 0].p;
+                if (glm::dot(d, d) < 1e-6f || smooth[i].water <= sea_) continue;
+                const vec2 perp = glm::normalize(vec2(-d.y, d.x)) * gorgeBand_;
+                const float rim = std::min(heightAt(smooth[i].p + perp), heightAt(smooth[i].p - perp));
+                const float near = std::min(heightAt(smooth[i].p + perp * 0.5f), heightAt(smooth[i].p - perp * 0.5f));
+                const float w = smooth[i].water;
+                // Both sides high, and not just a hillside: half way out the ground is already well above the water.
+                float g = smooth01(gorgeDepth_.x, gorgeDepth_.y, rim - w) * smooth01(0.3f, 0.6f, (near - w) / std::max(rim - w, 1.0f));
+                g *= 1.0f - smooth01(gorgeMaxHalfWidth_ * 0.7f, gorgeMaxHalfWidth_, halfWidth(smooth[i].area));
+                gNode[i] = g * smooth01(2.0f, 8.0f, static_cast<float>(i)); // not at the source: starts below it
+                rimNode[i] = rim;
+            }
+            std::vector<float> gs = gNode; // along-river smoothing (+-2 nodes) of the strength
+            for (size_t i = 0; i < smooth.size(); ++i) {
+                float sum = 0.0f, wsum = 0.0f;
+                for (int o = -2; o <= 2; ++o) {
+                    const long q = static_cast<long>(i) + o;
+                    if (q < 0 || q >= static_cast<long>(smooth.size())) continue;
+                    const float wq = 3.0f - std::abs(static_cast<float>(o));
+                    sum += wq * gNode[static_cast<size_t>(q)], wsum += wq;
+                }
+                gs[i] = std::min(gNode[i] + 0.25f, sum / wsum); // no gorge grows into plain valleys
+            }
+            gNode = gs;
+        }
         for (size_t i = 0; i + 1 < smooth.size(); ++i) {
             const Node& a = smooth[i];
             const Node& b = smooth[i + 1];
@@ -479,10 +526,12 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             s.da = depthOf(a.area), s.db = depthOf(b.area);
             const float len = std::max(glm::length(b.p - a.p), 1.0f);
             s.fall = (s.wa - s.wb) / len > 0.35f;
+            s.ga = gNode[i], s.gb = gNode[i + 1];
+            s.rimA = rimNode[i], s.rimB = rimNode[i + 1];
             const int idx = static_cast<int>(t->segs.size());
             t->segs.push_back(s);
             // Insert into every bucket its influence box touches.
-            const float reach = std::max(s.ra, s.rb) * 2.5f + bankWidth_ + bankMax_ + cellVox_;
+            const float reach = std::max(std::max(s.ra, s.rb) * 2.5f + bankWidth_ + bankMax_, gorgeBand_) + cellVox_;
             const vec2 lo = glm::min(s.a, s.b) - reach, hi = glm::max(s.a, s.b) + reach;
             const float bv = static_cast<float>(bpc * cellVox_);
             const int bi0 = std::max(0, static_cast<int>(std::floor((lo.x - t->x0) / bv)));
@@ -669,7 +718,30 @@ void Hydrology::sampleRivers(const Tile& t, double x, double z, float weight, Sa
     const int bi = std::clamp(i / t.bucketCells, 0, t.bucketsPerSide - 1);
     const int bj = std::clamp(j / t.bucketCells, 0, t.bucketsPerSide - 1);
     const vec2 p(static_cast<float>(x), static_cast<float>(z));
-    for (int si : t.buckets[bi + bj * t.bucketsPerSide]) {
+    const auto& bucket = t.buckets[bi + bj * t.bucketsPerSide];
+    // Gorges (D-G12), first pass: fill the valley around the slot up to the rim, so the carving below leaves walls.
+    float raise = 0.0f;
+    if (gorgeBand_ > 0.0f && !t.coarse.empty())
+        for (int si : bucket) {
+            const Segment& s = t.segs[si];
+            if (s.ga <= 0.0f && s.gb <= 0.0f) continue;
+            const vec2 ab = s.b - s.a;
+            const float u = std::clamp(glm::dot(p - s.a, ab) / std::max(glm::dot(ab, ab), 1e-6f), 0.0f, 1.0f);
+            const float dist = glm::length(p - (s.a + ab * u));
+            if (dist >= gorgeBand_) continue;
+            const float f = glm::mix(s.ga, s.gb, u) * scale * (1.0f - smooth01(gorgeBand_ * 0.55f, gorgeBand_, dist));
+            // Raise the coarse ground to the rim, keep the fine relief on top of it.
+            const float rim = glm::mix(s.rimA, s.rimB, u);
+            const float gx = std::clamp((p.x - static_cast<float>(t.x0)) / cellVox_, 0.0f, n - 1.001f);
+            const float gz = std::clamp((p.y - static_cast<float>(t.z0)) / cellVox_, 0.0f, n - 1.001f);
+            const int i0 = static_cast<int>(gx), j0 = static_cast<int>(gz), k0 = i0 + j0 * n;
+            const float fx = gx - i0, fz = gz - j0;
+            const float coarse = glm::mix(glm::mix(t.coarse[k0], t.coarse[k0 + 1], fx),
+                                          glm::mix(t.coarse[k0 + n], t.coarse[k0 + n + 1], fx), fz);
+            if (rim > coarse) raise = std::max(raise, (rim - coarse) * f);
+        }
+    out.height += raise * weight; // blended tiles each add their share
+    for (int si : bucket) {
         const Segment& s = t.segs[si];
         const vec2 ab = s.b - s.a;
         const float u = std::clamp(glm::dot(p - s.a, ab) / std::max(glm::dot(ab, ab), 1e-6f), 0.0f, 1.0f);
@@ -678,7 +750,9 @@ void Hydrology::sampleRivers(const Tile& t, double x, double z, float weight, Sa
         const float w = glm::mix(s.wa, s.wb, u);
         // Bank width grows with the height of the terrain above the water: slopes of at most ~45 degrees instead of
         // gorges along every stream (steep walls remain where the valley is narrower than that, e.g. in mountains).
-        const float bank = (bankWidth_ + r * 1.5f + std::clamp((out.height - w) * bankSlope_, 0.0f, bankMax_)) * scale;
+        float bank = (bankWidth_ + r * 1.5f + std::clamp((out.height - w) * bankSlope_, 0.0f, bankMax_)) * scale;
+        const float gorge = glm::mix(s.ga, s.gb, u);
+        if (gorge > 0.0f) bank = glm::mix(bank, gorgeWall_ + r * 0.3f, gorge); // near-vertical walls
         const float zone = r + bank * 0.35f;
         if (dist >= zone) shore.rim = std::max(shore.rim, w + bankHeight_ - shoreSlope_ * (dist - zone));
         else shore.water = std::max(shore.water, w);

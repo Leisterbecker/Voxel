@@ -132,7 +132,8 @@
 - [x] Schatten und Verdeckung des Schnee-Höhenfelds (Spurwände, Kanten, D-R7)
 - [ ] Einzelne Fußabdrücke aus dem Schrittzyklus (D-C7); feinere Spurkarte
 - [x] Fronten, die über die Karte ziehen (D-W13): Wetterlagen verschoben nach Ort, Wolkenbank am Horizont
-- [ ] Regenschleier unter entfernten Fronten; Klima je Biom/Höhe; Sonnenbahn nach Jahreszeit;
+- [x] Sonnenbahn nach Breitengrad und Jahreszeit (D-W14)
+- [ ] Regenschleier unter entfernten Fronten; Klima je Biom/Höhe;
       Makrosimulation (D10) setzt die Wetterlage
 - [x] Wetter für den Ton: `EnvironmentProvider` aus dem `AtmosphereState` (Wind, Böen, Niederschlag, Gewitter, Nebel; D-W4)
 - [ ] Wetter für den Ton: Blitz-Ereignisse mit Ort (Donner mit Laufzeit), Temperatur und Luftfeuchte im Wetterzustand
@@ -200,7 +201,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       Orientierungspunkte, die man von Weitem sieht.
       - [x] Findlingsfelder, Riesenfindlinge, Felsbögen, Felsnadeln, Hoodoos als Felder von POIs (D-G10)
       - [x] Tafelberge als Geländeform vor der Hydrologie (D-G11)
-      - [ ] Klammen (schmale, tiefe Flussrinnen durch Rücken)
+      - [x] Klammen: schmale, tiefe Felsspalten, wo ein Bach einen Rücken quert (D-G12)
       - [ ] Wasserfälle (Stufen in steilen Flussabschnitten; Bewegung/Gischt mit Rendering, Rauschen mit Sound)
       - [ ] Karstquellen (Quelltöpfe am Hangfuß, Abfrage für Punkt 7)
 5. - [ ] **Handgemachte Bausteine**: kuratierte Vorlagen (`.vox` oder Generator-Szenen) – Einsiedlerhaus, verlassener

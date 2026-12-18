@@ -1054,6 +1054,19 @@ Bedeckungsunterschied; `weather` druckt das Profil; `front test <km>` legt eine 
 Regenschleier unter der Front fehlen noch; ein Wetterlagen-Übergang ist transitionHours × speedKmh breit (Standard
 90 km, eher Warm- als Kaltfront).
 
+## D-W14 – Sonnenbahn nach Breitengrad und Jahreszeit
+Sonne und Mond laufen nicht mehr auf einer festen Bahn (Aufgang 6 Uhr, Untergang 18 Uhr), sondern nach der
+Himmelsmechanik: Deklination aus der Jahresphase (Achsneigung 23,44°, tiefste Sonne zur Wintermitte), Stundenwinkel aus
+der Uhrzeit, Breitengrad aus `atmosphere.json` → `sunPath` (Standard 50°; setzt auch die Höhe des Himmelspols für die
+Sterne). Mittags steht die Sonne im Süden (+z). Bei 50° ergibt das im Winter 8–16 Uhr Tag und 17° Mittagshöhe, im
+Sommer 4–20 Uhr und 63°. Der Mond hängt um seine Phase hinterher und steht auf der Ekliptik eine halbe Phase weiter:
+Vollmond im Winter hoch, im Sommer tief.
+Die Jahreszeit kommt aus dem Kalender der Wettersimulation (`WeatherSim::yearPhase`, 40 Tage je Jahr), auch wenn die
+Simulation das Wetter gerade nicht steuert; Sonne, Temperatur und Schnee passen so zusammen. Alles, was Tag und Nacht
+aus der Sonnenhöhe ableitet (Licht, Himmel, Sterne, Tiere über `SkyLight::day`), folgt von selbst. Feste Uhrzeiten
+bleiben: Tagesablauf in `weather.json`, Morgennebel der Simulation (4–10 Uhr). `sunPath.seasons false` = alte Bahn.
+Test: `weather` druckt Aufgang, Untergang und Mittagshöhe des Tages (`weather day <n>` wechselt den Tag).
+
 ## D-R7 – Schatten und Verdeckung des Schnee-Höhenfelds
 D-R6 zeichnete den Schnee nur für Primärstrahlen; Spurwände und Schneekanten warfen keinen Schatten, Spuren wirkten
 bei Sonne flach. Jetzt:
@@ -1068,6 +1081,23 @@ bei Sonne flach. Jetzt:
 * Abprallstrahlen sehen den Schnee weiterhin nicht.
 Kosten (lavapipe, Dorf bei 25 cm Schnee, klar, 16 Uhr, abwechselnd): Raymarch 153 → 164 ms (+7 %, große Streuung),
 gesamt +3 %. Ohne Schnee unverändert (der Test steigt sofort aus). `shadowRange 0` schaltet die Schatten ab.
+
+## D-G12 – Großformen III: Klammen
+Roadmap „Welt mit Charakter“, Punkt 4. Eine Klamm ist eine schmale, tiefe Felsspalte, durch die ein Bach läuft. Die
+Erosion der Hydrologie (8-m-Raster, Stream Power) gräbt dagegen immer V-Täler, und die Uferböschung (`bankSlope`) legt
+jede Rinne flach. Klammen entstehen deshalb gezielt in der Hydrologie-Kachel (`hydrology.gorges`):
+- **Erkennung beim Kachelbau**, je Knoten eines Flusslaufs: das erodierte Grobgelände in `band` (40 m) quer zum Fluss
+  auf beiden Seiten. Der niedrigere Rand liegt `depth` (10–20 m) über dem Wasser, und auf halbem Weg ist das Gelände
+  schon deutlich höher (kein einseitiger Hang): Der Bach schneidet durch einen Rücken. Breite Flüsse (> `maxWidth`) nie;
+  an der Quelle nie (Anstieg über die ersten Knoten). Die Stärke wird entlang des Laufs geglättet und je Segment
+  gespeichert (`ga/gb`, Randhöhe `rimA/rimB`).
+- **Form beim Abtasten** (`sampleRivers`): erst wird im Band das grobe Gelände bis zur Randhöhe angehoben (das Feinrelief
+  bleibt obenauf, die Kachel speichert dafür das erodierte Grobgelände `coarse`), dann schneidet die normale Rinne mit
+  fast senkrechten Wänden (`wall`) statt einer breiten Böschung ein. Ergebnis: 3–6 m breite, 20–40 m tiefe Spalten; das
+  Wasser fällt darin in Stufen (Wasserfälle folgen).
+- Klammen sind selten: Die meisten Bäche fließen um die Gebirgsstöcke herum oder in breiten Tälern. Gefunden werden sie
+  über die Kartendifferenz (`--map-layer height` alt/neu) oder die Testszene `scenes/gorges.json`.
+Kosten: Hydrologie-Kachel ≈ +5 % (290 → 310 ms, Speicher +0,5 MB je Kachel), Chunk-Generierung unverändert.
 
 ## D-R8 – Leuchtende Voxel auch in gröberen Ebenen direkt abtasten
 D-R2 tastete Lampen nur für Treffer in Ebene 0 ab, und die Lichtliste enthielt nur Kästen aus Ebene-0-Chunks. Bei

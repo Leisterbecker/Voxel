@@ -61,6 +61,13 @@ void Sky::load(const nlohmann::json& j) {
     starBrightness_ = j.value("starBrightness", starBrightness_);
     airglow_ = readVec3(j, "airglow", airglow_);
     poleElevation_ = glm::radians(j.value("starPoleElevationDeg", glm::degrees(poleElevation_)));
+    if (j.contains("sunPath")) {
+        const auto& s = j.at("sunPath");
+        seasonalSun_ = s.value("seasons", seasonalSun_);
+        latitude_ = glm::radians(std::clamp(s.value("latitude", glm::degrees(latitude_)), -89.0f, 89.0f));
+        axialTilt_ = glm::radians(s.value("axialTilt", glm::degrees(axialTilt_)));
+        poleElevation_ = latitude_; // the celestial pole stands as high as the latitude
+    }
     if (j.contains("wind")) wind_.load(j.at("wind"));
     if (j.contains("snowTracks")) {
         const auto& t = j.at("snowTracks");
@@ -321,12 +328,36 @@ void Sky::update(float dt, const AtmosphereState& w) {
     }
 }
 
+namespace {
+// Direction of a body with declination `dec` at hour angle `ha` (0 = due south, rising in the east) seen from
+// latitude `lat`: x east, y up, -z north.
+vec3 celestialDir(float lat, float dec, float ha) {
+    const float east = -std::cos(dec) * std::sin(ha);
+    const float north = std::cos(lat) * std::sin(dec) - std::sin(lat) * std::cos(dec) * std::cos(ha);
+    const float up = std::sin(lat) * std::sin(dec) + std::cos(lat) * std::cos(dec) * std::cos(ha);
+    return glm::normalize(vec3(east, up, -north));
+}
+} // namespace
+
+vec3 Sky::sunDirection(float hour) const {
+    if (!seasonalSun_) return orbitDir((hour - 6.0f) / 12.0f * PI);
+    // Declination over the year: lowest at midwinter (phase 0), highest at midsummer.
+    const float dec = -axialTilt_ * std::cos(yearPhase_ * 2.0f * PI);
+    return celestialDir(latitude_, dec, (hour - 12.0f) / 12.0f * PI);
+}
+
+vec3 Sky::moonDirection(float hour) const {
+    // The moon lags the sun by its phase (full moon, 0.5, rises at sunset) and sits on the ecliptic half a phase
+    // further around the year: the full moon stands high in winter and low in summer.
+    if (!seasonalSun_) return orbitDir((hour - 6.0f) / 12.0f * PI - moonPhase * 2.0f * PI);
+    const float dec = -axialTilt_ * std::cos((yearPhase_ + moonPhase) * 2.0f * PI);
+    return celestialDir(latitude_, dec, (hour - 12.0f) / 12.0f * PI - moonPhase * 2.0f * PI);
+}
+
 SkyLight Sky::light(float hour, float cameraAltitude, const AtmosphereState& w) const {
     SkyLight l;
-    const float dayAngle = (hour - 6.0f) / 12.0f * PI;
-    l.sunDir = orbitDir(dayAngle);
-    // The moon lags the sun by its phase: full moon (0.5) rises at sunset.
-    l.moonDir = orbitDir(dayAngle - moonPhase * 2.0f * PI);
+    l.sunDir = sunDirection(hour);
+    l.moonDir = moonDirection(hour);
     const float turb = turbidity(w);
     const float h = std::max(cameraAltitude, 1.0f);
     const float r = groundRadius_ + h;

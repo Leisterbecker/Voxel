@@ -805,6 +805,9 @@ int Game::run() {
             weather_.setObserver(dvec2(p.x, p.z)); // fronts reach places downstream later (D-W13)
             weather_.update(dt, hour_);
             sky_.setFrontProfile(weather_.frontProfile(hour_), dvec2(p.x, p.z));
+            // Sun path by season (D-W14): the simulation's calendar, also when it does not drive the weather.
+            if (const WeatherSim* sim = weather_.simulation(); sim && sim->loaded())
+                sky_.setYearPhase(sim->yearPhase(weather_.gameTime(hour_)));
         }
         // Lightning strikes around the player (D-W6), the bolt's foot on the valley floor.
         sky_.setObserver(registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_), fogBase_);
