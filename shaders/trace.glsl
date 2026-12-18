@@ -567,11 +567,12 @@ bool emissionSampledDirectly(Hit g, vec3 x, vec3 n) {
 
 // Light from the listed emissive boxes arriving at the surface point x of `level` (offset along n), in the units of
 // bounceRadiance (cosine-weighted average radiance). One light and one shadow ray per call. Coarser levels (D-R8)
-// sample the boxes grown to their voxel grid and trace from their own level, like their indirect ray.
-vec3 emissiveLight(vec3 x, vec3 n, int level) {
+// sample the boxes grown to their voxel grid and trace from their own level, like their indirect ray. `salt`: first of
+// two random streams (the surface point uses 4/5, the bounce point 8/9).
+vec3 emissiveLight(vec3 x, vec3 n, int level, uint salt) {
     int count = int(U.lights.x);
     if (count == 0) return vec3(0.0);
-    vec2 u = sample2(4u), v = sample2(5u);
+    vec2 u = sample2(salt), v = sample2(salt + 1u);
     // Pick light i with probability w_i / wsum in one pass (weighted reservoir with a single uniform number that is
     // rescaled after each decision).
     float wsum = 0.0, wi = 0.0, r = u.x;
@@ -668,6 +669,10 @@ vec3 bounceRadiance(vec3 ro, vec3 n0, vec3 dir, int level) {
     if (ndl > 0.0) sun = U.sunColor.rgb * U.sunDir.w * ndl * sunShadow(p + n * (0.02 * s), g.level, sample2(3u));
     float emission = materials[g.mat].params.x;
     if (emission > 0.0 && emissionSampledDirectly(g, ro, n0)) emission = 0.0; // emissiveLight() covers it
-    return albedo * (sun + emission);
+    // Lamps lighting the bounce point (D-R9): sampled directly there as well, so lamp light reflected by the ground or a
+    // wall reaches the first point (before, the bounce point only saw the sun). Same units as the sun term here, like
+    // emissiveLight() next to the sun at the first point.
+    vec3 lamps = U.lights.z > 0.5 && materials[g.mat].params.x <= 0.0 ? emissiveLight(p + n * (0.02 * s), n, g.level, 8u) : vec3(0.0);
+    return albedo * (sun + lamps + emission);
 }
 

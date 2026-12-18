@@ -64,7 +64,8 @@ struct FrameUniforms {
     ivec4 misc;          // x: brick pool shift (filled by the Renderer)
     LevelUniform levels[MAX_LEVELS];
     vec4 lights;         // emissive lights sampled directly (filled by the Renderer, D-R2): x: count, y: weight
-                         // threshold relative to the adapted scene luminance (lower: indirect ray only), zw: unused
+                         // threshold relative to the adapted scene luminance (lower: indirect ray only), z: 1 = also at
+                         // the bounce point (D-R9), w: unused
     vec4 instances;      // dynamic voxel instances (filled by the Renderer, D-R3): x: count, y: groups, zw: unused
     vec4 sway;           // plants in the wind (filled by the Renderer, D-R4): x: strength (0 = off), y: range
                          // (level-0 voxels), z: lean per m/s, w: flutter per m/s
@@ -116,6 +117,7 @@ public:
     // arrives through the indirect ray, as before (noisy for small sources).
     static constexpr int MAX_LIGHTS = 32; // emissive boxes per frame (largest contribution at the camera)
     bool lightSampling = true;
+    bool lightBounce = true; // also sample the lights at the indirect ray's hit (second bounce, D-R9)
     // A light whose selection weight at a point (about 7x its contribution) is below this times the adapted scene
     // luminance is left to the indirect ray there (no shadow ray; lamps in daylight).
     float lightThreshold = 0.1f;

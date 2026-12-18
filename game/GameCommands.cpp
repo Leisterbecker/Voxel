@@ -348,6 +348,8 @@ void Game::registerCommands() {
     feature("render.lantern", "Laterne", FEATURE_LANTERN);
     c.bindBool("renderer.lightSampling", "Leuchtende Voxel direkt abtasten (Lampen, Kristalle, Lava; aus = nur ueber den Abprall)",
                renderer_.lightSampling);
+    c.bindBool("renderer.lightBounce", "Leuchtende Voxel auch am Abprallpunkt abtasten (Lampenlicht ueber Boden und Waende)",
+               renderer_.lightBounce);
     c.bindFloat("renderer.windSway.strength", "Pflanzen im Wind: Staerke (0 = aus)", renderer_.windSway, 0.0f, 5.0f);
     c.bindFloat("renderer.windSway.range", "Pflanzen im Wind: Reichweite (m)", renderer_.windSwayRange, 0.0f, 200.0f);
     c.bindFloat("renderer.windSway.lean", "Pflanzen im Wind: Neigung je m/s", renderer_.windSwayLean, 0.0f, 1.0f);
