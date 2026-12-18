@@ -137,6 +137,19 @@ void Game::registerCommands() {
                                "Feuchte {:.0f} %, Wind {:.1f} m/s, Wolken {:.2f}, Nebel {:.4f}",
                                w.rain, w.snow, w.wetness, w.snowCover, w.snowLine, w.humidity * 100.0f, w.windSpeed,
                                w.cloudCover, w.fogDensity);
+                     // Sun path (D-W14): sunrise, sunset and noon elevation of this day.
+                     float rise = -1.0f, set = -1.0f;
+                     for (float h = 0.0f; h < 24.0f; h += 1.0f / 60.0f) {
+                         const bool up = sky_.sunDirection(h).y > 0.0f, upNext = sky_.sunDirection(h + 1.0f / 60.0f).y > 0.0f;
+                         if (!up && upNext) rise = h;
+                         if (up && !upNext) set = h;
+                     }
+                     auto hm = [](float h) {
+                         return h < 0.0f ? std::string("--:--") : std::format("{:02}:{:02}", static_cast<int>(h), static_cast<int>(h * 60.0f) % 60);
+                     };
+                     log::info("  Sonne: Jahresphase {:.2f}, Aufgang {}, Untergang {}, mittags {:.0f} Grad hoch, jetzt {:.0f} Grad",
+                               sky_.yearPhase(), hm(rise), hm(set), glm::degrees(std::asin(sky_.sunDirection(12.0f).y)),
+                               glm::degrees(std::asin(sky_.sunDirection(hour_).y)));
                      // Fronts (D-W13): what is coming from upstream (negative km) and what has passed.
                      const FrontProfile fp = weather_.frontProfile(hour_);
                      std::string line;
