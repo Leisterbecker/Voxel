@@ -99,7 +99,22 @@
     { "structure": "stone_circle", "cellSize": 520, "chance": 0.45, "biomes": ["meadow", "birch_forest", "taiga"], "minHeight": 1.5, "maxHeight": 60, "reserve": 4 },
     { "structure": "ruins", "cellSize": 400, "chance": 0.5, "biomes": ["badlands", "meadow"], "minHeight": 1.0, "maxHeight": 80, "reserve": 6 },
     { "structure": "oak_ancient", "cellSize": 300, "chance": 0.35, "biomes": ["meadow", "wood_pasture"], "minHeight": 2.0, "maxHeight": 70, "reserve": 8 },
-    { "structure": "fairy_ring", "cellSize": 220, "chance": 0.3, "biomes": ["forest", "birch_forest", "beech_hall"], "minHeight": 1.5, "maxHeight": 70, "reserve": 3, "maxLevel": 2 }
+    { "structure": "fairy_ring", "cellSize": 220, "chance": 0.3, "biomes": ["forest", "birch_forest", "beech_hall"], "minHeight": 1.5, "maxHeight": 70, "reserve": 3, "maxLevel": 2 },
+    {"//": "Großformen (D-G10): Findlingsfelder, einzelne Riesenfindlinge, Felsbögen, Felsnadeln, Hoodoo-Gruppen",
+     "kind": "erratic_field", "label": "Findlingsfeld", "structures": ["erratic", "erratic", "erratic", "boulder"], "cellSize": 700, "chance": 0.5,
+     "count": [12, 24], "spread": 45, "groups": 0, "slope": [-1, 0.35],
+     "biomes": ["meadow", "forest", "birch_forest", "taiga", "wood_pasture"], "minHeight": 1.5, "maxHeight": 90, "reserve": 1},
+    {"kind": "erratic_giant", "label": "Riesenfindling", "structure": "erratic_giant", "cellSize": 900, "chance": 0.35, "slope": [-1, 0.3],
+     "biomes": ["meadow", "forest", "birch_forest", "taiga", "wood_pasture"], "minHeight": 1.5, "maxHeight": 90, "reserve": 2,
+     "footprint": true},
+    {"kind": "rock_arch", "label": "Felsbogen", "structure": "rock_arch", "cellSize": 900, "chance": 0.6, "biomes": ["badlands", "mesa_peaks"],
+     "minHeight": 2, "reserve": 4, "footprint": true},
+    {"kind": "rock_arch", "label": "Felsbogen", "structure": "rock_arch_stone", "cellSize": 1100, "chance": 0.5, "biomes": ["mountains"],
+     "slope": [0.15, 0.9], "minHeight": 20, "reserve": 4, "footprint": true},
+    {"kind": "rock_needle", "label": "Felsnadeln", "structures": ["rock_needle"], "cellSize": 600, "chance": 0.7, "count": [1, 4], "spread": 40,
+     "biomes": ["mountains", "taiga", "snow"], "slope": [0.1, 0.8], "minHeight": 15, "reserve": 3, "footprint": true},
+    {"kind": "hoodoos", "label": "Hoodoos", "structures": ["hoodoo"], "cellSize": 600, "chance": 0.6, "count": [4, 12], "spread": 60, "groups": 0,
+     "biomes": ["badlands", "mesa_peaks"], "minHeight": 2, "reserve": 1, "footprint": true}
   ],
   "villages": {
     "cellSize": 420,

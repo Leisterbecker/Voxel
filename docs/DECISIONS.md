@@ -946,3 +946,37 @@ unterschiedlichen Alters versetzte Wolken. Grenzen: über der Wolkenbasis gilt d
 oben); bei niedriger Bildrate zeigen ziehende Ränder ein leichtes Punktmuster (Karte wird nicht mit der Drift verschoben).
 `clouds.steps 0` bzw. `cloudVolume.steps 0` schaltet zurück auf die flache Schicht.
 Dazu: jedes Wetterfeld ist Konsolenvariable `weather.<feld>` (manuelles Wetter, sofort, ohne Überblendung).
+
+## D-G10 – Großformen I: Findlingsfelder, Felsbögen, Felsnadeln als Felder von Sehenswürdigkeiten
+Roadmap „Welt mit Charakter“, Punkt 4, erster Teil (Klammen, Tafelberge, Wasserfälle, Karstquellen folgen als Gelände).
+Orientierungspunkte, die man von Weitem sieht, als große gestempelte Strukturen; POIs stehen auf allen LOD-Ebenen.
+- **Neue Generatoren** (`Generators.cpp`, Abschnitt „landforms“): `erratic` (Findling: gerundeter Granitblock mit
+  wenigen Schliffflächen, manchmal durch Frost gespalten), `rock_arch` (Felsrippe aus Schichtgestein mit
+  ausgewittertem Fenster, Sohle als flache Mulde), `rock_needle` (schlanke, sich verjüngende Felsnadel mit Simsen an
+  harten Schichten, optional mit Deckstein = Hoodoo). Formen sind Felder (`ModelBuilder::field`) mit billigen
+  Ausschlussprüfungen vor dem Rauschen; Schichten über `Strata` (wellige Bänder), Krusten über `weatherSurface`
+  (Flechten an allen freien Flächen, Moos oben). Bögen und Nadeln reichen 6–10 m unter den Anker (Sockel) und stehen
+  deshalb auch an Hängen, ohne zu schweben.
+- **Strukturen** (`structures.json`): `erratic`, `erratic_giant`, `rock_arch` (Sandstein), `rock_arch_stone` (Gebirge),
+  `rock_needle` (18–34 m, über den Baumkronen), `hoodoo` (Sandstein mit Deckstein). Neue Materialien `granite`,
+  `granite_dark`, `lichen`, `lichen_yellow` (am Ende von `materials.json`, Akustik „stone“).
+- **POIs als Felder** (`worldgen.json` → `pointsOfInterest`): `structures` (Liste, je Mitglied gewürfelt; Wiederholung =
+  Gewicht), `count` (Mitglieder), `spread` (Radius, höchstens halbe Zellgröße), `groups` (lose Gruppen, 0 = count/6+1),
+  `slope` (Fenster für das grobe Gefälle), `site` (Standortregel D-G5 als Chancenfaktor), `footprint` (Anker = mittlerer
+  Boden unter dem Modell statt Mitte), `kind` (Art für Abfragen), `label` (Anzeigename auf der Karte und für `tp`,
+  bis Punkt 8 eigene Namen liefert). Jedes Mitglied reserviert nur seinen
+  eigenen Kreis (`reserved`), ein Findlingsfeld rodet also nicht den Wald, in dem es liegt. Mitglieder meiden Wasser,
+  Wege, Dörfer und einander. `pointsOfInterest` meldet ein Feld einmal (Mitte, `kind`). Neue POI-Arten werden **hinten**
+  angehängt (der Zufallssamen hängt am Index); Einzel-POIs ziehen ihre Zufallszahlen wie bisher, Türme, Steinkreise usw.
+  bleiben gleich. Sie tragen jetzt Moos an der Nordseite (D-G6) wie Vegetation.
+  Bisher: Findlingsfelder (12–24 Blöcke, Wiese/Wald/Taiga), einzelne Riesenfindlinge, Felsbögen (Badlands, Tafelspitzen,
+  Gebirge), Felsnadeln (1–4, Gebirge/Taiga/Schnee, mäßige Hänge), Hoodoo-Gruppen (Badlands).
+- **Backen parallel über alle Strukturen** (`StructureLibrary::load`): bisher nacheinander je Struktur (nur Varianten
+  parallel); jetzt verteilt ein kleiner Pool alle Varianten aller Strukturen auf die Kerne, Ergebnis in festen Plätzen
+  (unabhängig von der Reihenfolge). Log nennt die teuerste Struktur.
+- **Reservierungen je Spalte**: `reservedCircles` sammelt die Kreise der Dörfer und POI-Mitglieder einmal je
+  Spaltenblock; vorher fragte jeder Vegetationskandidat alle POI-Arten × 9 Zellen ab (je hinter dem Mutex) – mit den
+  neuen Arten kostete das ≈ +10–14 % Chunk-Generierung, jetzt nichts mehr.
+Kosten: Backen beim Start 3,6 → 4,0 s (4 Kerne, 4 LOD-Ebenen; nacheinander wären es ≈ 6 s), Strukturspeicher
+166 → 215 MB (Bögen und Nadeln sind groß; je 2 bzw. 4 Varianten). Chunk-Generierung unverändert (Messstreuung), auch an Orten mit Landmarken. Testszene
+`scenes/landmarks.json`, Bookmarks `findlingsfeld`, `felsbogen`, `hoodoos`, `felsnadel`.

@@ -5,7 +5,9 @@
 
 #include <chrono>
 #include <cmath>
+#include <atomic>
 #include <future>
+#include <thread>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 
@@ -75,6 +77,15 @@ void StructureLibrary::load(const nlohmann::json& j, MaterialRegistry& materials
         std::string id;
     };
     std::vector<PendingCompanion> pendingCompanions;
+    struct BakeJob {
+        size_t structure;
+        int variant;
+        std::string generator; // empty: `model` is loaded from a .vox file
+        nlohmann::json params;
+        u64 seed;
+        VoxelModel model;
+    };
+    std::vector<BakeJob> jobs;
     for (const auto& def : j.at("structures")) {
         Structure s;
         s.id = def.at("id").get<std::string>();
@@ -109,42 +120,67 @@ void StructureLibrary::load(const nlohmann::json& j, MaterialRegistry& materials
             s.waterBody = wb == "still" ? 1 : wb == "sea" ? 2 : wb == "river" ? 3 : 0;
         }
         const nlohmann::json params = def.value("params", nlohmann::json::object());
-
-        std::vector<VoxelModel> bases;
         if (def.contains("vox")) {
-            bases.push_back(loadVox(def["vox"].get<std::string>(), materials, def.value("material", "vox_default"),
-                                    def.value("paletteMaterials", nlohmann::json::object()),
-                                    def.value("voxelSize", 0.1f) / voxelSize));
+            VoxelModel m = loadVox(def["vox"].get<std::string>(), materials, def.value("material", "vox_default"),
+                                   def.value("paletteMaterials", nlohmann::json::object()),
+                                   def.value("voxelSize", 0.1f) / voxelSize);
+            jobs.push_back({structures_.size(), 0, {}, {}, 0, std::move(m)});
         } else {
             const std::string gen = def.at("generator").get<std::string>();
             const int variants = def.value("variants", 1);
             const u64 seed = def.value("seed", static_cast<u64>(std::hash<std::string>{}(s.id)));
-            // Variants are independent, bake them in parallel.
-            std::vector<std::future<VoxelModel>> futures;
-            for (int v = 0; v < variants; ++v)
-                futures.push_back(std::async(std::launch::async, [&, v] {
-                    Rng rng(hashCombine(seed, static_cast<u64>(v)));
-                    return generators::generate(gen, rng, materials, params, voxelSize);
-                }));
-            for (auto& f : futures) bases.push_back(f.get());
+            for (int v = 0; v < variants; ++v) jobs.push_back({structures_.size(), v, gen, params, seed, {}});
         }
-
-        for (VoxelModel& base : bases) {
-            if (base.empty()) continue;
-            StructureVariant var;
-            var.mips.push_back(std::move(base));
-            for (int l = 1; l < levels; ++l) var.mips.push_back(var.mips.back().downsample());
-            const ivec3 sz = var.mips[0].size();
-            const ivec3 an = var.mips[0].anchor();
-            const int r = std::max({an.x, sz.x - an.x, an.z, sz.z - an.z});
-            s.radiusMeters = std::max(s.radiusMeters, static_cast<float>(r) * voxelSize);
-            for (const auto& m : var.mips) totalBytes += m.memoryBytes();
-            s.variants.push_back(std::move(var));
-        }
-        if (s.variants.empty()) throw std::runtime_error("Structure produced no voxels: " + s.id);
         byId_[s.id] = static_cast<int>(structures_.size());
         structures_.push_back(std::move(s));
     }
+
+    // Bake all variants of all structures on a few worker threads (large landmarks take a while, D-G10): generator,
+    // then the mip chain. Results go to fixed slots, so the outcome does not depend on the order.
+    std::vector<StructureVariant> baked(jobs.size());
+    std::vector<double> jobMs(jobs.size(), 0.0);
+    std::atomic<size_t> next{0};
+    auto worker = [&] {
+        for (size_t i; (i = next.fetch_add(1)) < jobs.size();) {
+            const auto t0 = std::chrono::steady_clock::now();
+            BakeJob& job = jobs[i];
+            VoxelModel base;
+            if (!job.generator.empty()) {
+                Rng rng(hashCombine(job.seed, static_cast<u64>(job.variant)));
+                base = generators::generate(job.generator, rng, materials, job.params, voxelSize);
+            } else {
+                base = std::move(job.model);
+            }
+            if (!base.empty()) {
+                StructureVariant& var = baked[i];
+                var.mips.push_back(std::move(base));
+                for (int l = 1; l < levels; ++l) var.mips.push_back(var.mips.back().downsample());
+            }
+            jobMs[i] = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        }
+    };
+    {
+        const unsigned threads = std::max(1u, std::min<unsigned>(std::thread::hardware_concurrency(), 16u));
+        std::vector<std::future<void>> pool;
+        for (unsigned t = 1; t < threads; ++t) pool.push_back(std::async(std::launch::async, worker));
+        worker();
+        for (auto& f : pool) f.get();
+    }
+    std::vector<double> structMs(structures_.size(), 0.0);
+    for (size_t i = 0; i < jobs.size(); ++i) {
+        Structure& s = structures_[jobs[i].structure];
+        structMs[jobs[i].structure] += jobMs[i];
+        StructureVariant& var = baked[i];
+        if (var.mips.empty()) continue;
+        const ivec3 sz = var.mips[0].size();
+        const ivec3 an = var.mips[0].anchor();
+        const int r = std::max({an.x, sz.x - an.x, an.z, sz.z - an.z});
+        s.radiusMeters = std::max(s.radiusMeters, static_cast<float>(r) * voxelSize);
+        for (const auto& m : var.mips) totalBytes += m.memoryBytes();
+        s.variants.push_back(std::move(var));
+    }
+    for (const Structure& s : structures_)
+        if (s.variants.empty()) throw std::runtime_error("Structure produced no voxels: " + s.id);
     for (const auto& pc : pendingCompanions) {
         const int i = index(pc.id);
         if (i < 0) throw std::runtime_error("Unknown companion structure '" + pc.id + "' of " + structures_[pc.structure].id);
@@ -152,7 +188,11 @@ void StructureLibrary::load(const nlohmann::json& j, MaterialRegistry& materials
     }
     const double ms =
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-    log::info("Baked {} structures in {:.0f} ms ({:.1f} MB)", structures_.size(), ms, totalBytes / 1048576.0);
+    size_t slowest = 0;
+    for (size_t i = 1; i < structMs.size(); ++i)
+        if (structMs[i] > structMs[slowest]) slowest = i;
+    log::info("Baked {} structures in {:.0f} ms ({:.1f} MB; slowest {} {:.0f} ms of work)", structures_.size(), ms,
+              totalBytes / 1048576.0, structures_.empty() ? "-" : structures_[slowest].id, structMs.empty() ? 0.0 : structMs[slowest]);
 }
 
 int StructureLibrary::index(const std::string& id) const {
