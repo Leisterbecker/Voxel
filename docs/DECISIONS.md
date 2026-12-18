@@ -1118,3 +1118,24 @@ mittlere Helligkeit gleich (13,2/13,1, 26,7/26,8, 22,9/23,0). Kosten: indirekter
 große Streuung); tags fallen die meisten Lichter unter `renderer.lightThreshold` und kosten nichts. `stats` nennt die
 Kästen je Ebene.
 
+## D-G13 – Großformen IV: Wasserfälle
+Roadmap „Welt mit Charakter“, Punkt 4. Bisher fiel das Wasser in steilen Abschnitten als gleichmäßige Stromschnelle (der
+Spiegel wird zwischen den Knoten linear überblendet). Wasserfälle entstehen jetzt in der Hydrologie-Kachel
+(`hydrology.waterfalls`):
+- **Stufen statt Rampen**: Je Flusslauf werden Abschnitte mit Wassergefälle ≥ `slope` (8 %) zu einer Treppe aus Fällen
+  von `height` (3–12 m, gehasht) zusammengefasst: An der Stufe fällt der Spiegel senkrecht (Segment `step`, Wechsel in
+  der Segmentmitte = Abrisskante), dazwischen ist er flach; die Rinne schneidet dafür unterhalb tiefer ein. Zu kleine Reste
+  bleiben Stromschnelle. Unter jedem Fall ein Tosbecken (`plungeDepth` tiefer, `plungeWiden` breiter über
+  `plungeLength`) und Felswände (wie bei Klammen, D-G12) um Kante und Becken.
+- **Wasserdicht** (D-G3): Ufer nehmen je Spalte den höchsten Spiegel naher Abschnitte. Abschnitte kurz vor einer Kante
+  (`beforeFall`) zählen deshalb unterhalb der Kante weder für Wasser noch für Uferwall, sonst trügen sie das obere Wasser
+  über die Kante ins Becken.
+- **Sichtbar ohne Shader-Änderung**: Spalten bis `curtain` (0,6 m, mindestens ein Voxel der Ebene) unterhalb der Kante
+  bekommen vom Becken bis zur Kante einen Vorhang aus `waterfall` mit senkrechten Schlieren aus `waterfall_dark`;
+  das Becken trägt im Umkreis `foam` Schaum (`water_foam`). Alle drei sind Pflanzen-Materialien (sichtbar, ohne
+  Kollision, Akustik „water“). Bewegung und Gischt sind Sache des Renderings.
+- **Abfrage** `WorldGenerator::waterfallsNear(center, radius)` → Kante (x, Spiegel oben, z), Fallhöhe, Breite,
+  Fließrichtung; für Rendering (Bewegung, Gischt), Sound (Rauschen) und Karte. Fälle ab `poiDrop` (6 m) sind POIs
+  („Wasserfall“, `pois`, `tp wasserfall`). Jede Kachel meldet nur Kanten in ihrem Kern (keine Doppelten).
+Häufigkeit: ≈ 1 Fall je 1,3 km² (2–12 m); in Klammen stufen sich die Bäche ebenfalls. Kosten: Hydrologie-Kachel
+zusammen mit den Klammen ≈ +8 %, Chunk-Generierung unverändert. Testszene `scenes/waterfalls.json`.
