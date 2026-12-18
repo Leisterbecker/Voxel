@@ -1,0 +1,10 @@
+{
+  "//": "Wasserfaelle (D-G13): 10-m-Fall mit Tosbecken, Fallstufen eines Bachs aus der Luft, 8-m-Fall von unten.",
+  "size": [960, 540],
+  "defaults": { "hour": 11, "debugView": 0 },
+  "shots": [
+    { "name": "fall_becken", "pos": [1457.3, 7.5, -993.7], "look": [312.6, 24.0] },
+    { "name": "fall_stufen", "pos": [625.0, 50.0, 365.0], "look": [315.0, -22.0] },
+    { "name": "fall_unten", "pos": [604.7, 11.0, 342.2], "look": [353.0, 10.0] }
+  ]
+}
