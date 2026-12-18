@@ -1615,3 +1615,12 @@ Auswahl; Ufer/Moor dürfen auf ihnen entstehen):
   entstehen Dickichte, die Ebene `large` setzt höchstens einen Strauch je 7-m-Zelle.
 - Offen: Polarnacht-/Permafrostdetails,
   eigene Steppe/Wüste/Mittelmeer/Savanne/Tropen (nächste Blöcke).
+## D-T6 – Tracy-GPU-Zonen aus den vorhandenen Zeitstempeln
+Statt `TracyVkZone` um jeden Durchgang (eigener Query-Pool, Makros in der Befehlsaufzeichnung, Abhängigkeit des
+Renderers von Tracy-Headern) gibt der Profiler die Timestamp-Queries, die der Renderer ohnehin je Durchgang liest
+(D-T5), über Tracys manuelle GPU-API weiter (`prof::gpuTimeline`, C-API `___tracy_emit_gpu_*_serial`). Der Renderer
+braucht dafür nur zwei Zeilen: einen Kalibrier-Zeitstempel beim Start (`prof::gpuTimelineStart`, gleicht GPU- und
+CPU-Uhr ab, nur mit `VOX_TRACY`) und den Aufruf nach dem Auslesen. Der Kontext ist an den Render-Thread gebunden
+(Zonenenden der C-API tragen keine Thread-ID); im „on demand“-Modus wird ein Bild ganz oder gar nicht gesendet.
+Grenzen: nur die Durchgangsgrenzen, die der Renderer misst (feinere Zonen brauchen dort weitere Zeitstempel); keine
+Nachkalibrierung, über sehr lange Sitzungen können GPU- und CPU-Uhr leicht auseinanderlaufen.
