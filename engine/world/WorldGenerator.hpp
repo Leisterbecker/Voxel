@@ -230,6 +230,13 @@ public:
         vec2 dir{0.0f};
     };
     std::vector<Waterfall> waterfallsNear(dvec3 center, double radiusVoxels) const;
+    // Karst springs (D-G14) within `radiusVoxels`: centre (x, water level, z), pot radius and depth (voxels). For
+    // places with meaning (point 7), sounds and maps.
+    struct Spring {
+        dvec3 center{0.0};
+        float radius = 0, depth = 0;
+    };
+    std::vector<Spring> springsNear(dvec3 center, double radiusVoxels) const;
     float voxelSize() const { return voxelSize_; }
     float seaLevelVoxels() const { return seaLevel_; }
     int seed() const { return seed_; }
@@ -279,6 +286,7 @@ private:
         float water = -1e30f; // river/lake surface (voxels) at this column, -inf if none (sea is separate)
         float lift = 0.0f;    // voxels a table mountain raises this column (D-G11): biomes see the height without it
         float fallTop = -1e30f, fallDist = 1e9f, foam = 0.0f; // waterfall curtain and pool foam (D-G13)
+        float spring = 0.0f;                                  // karst spring pot and rim (D-G14)
         u8 waterKind = 0;     // 0 none/sea, 1 river, 2 lake/pond/bog pool
         // Hydrology context for site conditions (D-G5)
         float flow = 0.0f, wet = 0.0f, waterDist = 1e9f, scree = 0.0f; // waterDist in voxels
@@ -350,6 +358,7 @@ private:
         u8 soil[CHUNK_SIZE * CHUNK_SIZE];        // Soil (D-G5)
         float curtain[CHUNK_SIZE * CHUNK_SIZE];  // waterfall curtain up to this height (voxels), -inf if none (D-G13)
         u8 foam[CHUNK_SIZE * CHUNK_SIZE];        // foam on the plunge pool * 255 (D-G13)
+        u8 spring[CHUNK_SIZE * CHUNK_SIZE];      // karst spring pot and rim * 255 (D-G14)
         float minHeight, maxHeight, maxWater;
         std::vector<Placement> placements;
         std::vector<const CaveEntrance*> entrances;
@@ -518,6 +527,8 @@ private:
     MaterialId fallMat_ = AIR, fallMat2_ = AIR, foamMat_ = AIR; // waterfall curtain (+ streaks) and pool foam (D-G13)
     float curtainThick_ = 0.0f;                // voxels at level 0; at least one voxel of the level
     float fallPoiDrop_ = 1e9f;                 // voxels: falls at least this high are points of interest
+    MaterialId springRimMat_ = AIR, springBedMat_ = AIR; // rim and bed rock of a karst spring pot (D-G14)
+    float springPoiRadius_ = 1e9f;             // voxels: springs at least this wide are points of interest
     int wetlandBiome_ = -1, shoreBiome_ = -1;
     float shoreHeight_ = 0, bogPoolDepth_ = 0, bogPoolSlope_ = 0.1f;
     float oceanDepthScale_ = 1.0f;

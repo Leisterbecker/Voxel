@@ -198,14 +198,14 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       Geröllfelder am Hangfuß – statt harter Wechsel.
 3. - [x] **Alter und Zerfall** (D-G9; Spuren früherer Edits warten auf Persistenz): Bäume in Altersstufen, umgestürzte Riesen mit Jungwuchs, Efeu an Ruinen, eingesunkene
       Wege, Spuren früherer Edits.
-4. - [ ] **Großformen**: Klammen, Felsbögen, Tafelberge, Wasserfälle (mit Rendering), Karstquellen, Findlingsfelder –
+4. - [x] **Großformen** (D-G10–D-G14; Bewegung/Gischt/Klang der Wasserfälle bei Rendering/Sound): Klammen, Felsbögen, Tafelberge, Wasserfälle (mit Rendering), Karstquellen, Findlingsfelder –
       Orientierungspunkte, die man von Weitem sieht.
       - [x] Findlingsfelder, Riesenfindlinge, Felsbögen, Felsnadeln, Hoodoos als Felder von POIs (D-G10)
       - [x] Tafelberge als Geländeform vor der Hydrologie (D-G11)
       - [x] Klammen: schmale, tiefe Felsspalten, wo ein Bach einen Rücken quert (D-G12)
       - [x] Wasserfälle: Stufen in steilen Flussabschnitten, Tosbecken, Vorhang und Schaum, `waterfallsNear` (D-G13)
       - [ ] Wasserfälle: Bewegung/Gischt (Rendering), Rauschen (Sound) über `waterfallsNear`
-      - [ ] Karstquellen (Quelltöpfe am Hangfuß, Abfrage für Punkt 7)
+      - [x] Karstquellen: Quelltöpfe am Hangfuß, `springsNear` für Punkt 7 (D-G14)
 5. - [ ] **Handgemachte Bausteine**: kuratierte Vorlagen (`.vox` oder Generator-Szenen) – Einsiedlerhaus, verlassener
       Hof, Hochsitz, Köhlerplatz – passend platziert und ans Gelände angepasst.
 6. - [ ] **Einzigartigkeit über Seltenheit**: Seltenheitsskala; Riesenbaum, versteinerter Wald, Kristallgrotte an der

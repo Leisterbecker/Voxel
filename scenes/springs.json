@@ -1,0 +1,10 @@
+{
+  "//": "Karstquellen (D-G14): Quelltopf in der Taiga von oben, auf der Wiese auf Augenhoehe, im Birkenwald.",
+  "size": [960, 540],
+  "defaults": { "hour": 11, "debugView": 0 },
+  "shots": [
+    { "name": "quelltopf_taiga", "pos": [656.0, 22.0, 452.0], "look": [0.0, -45.0] },
+    { "name": "quelltopf_wiese", "pos": [-2512.0, 9.5, -388.0], "look": [0.0, -16.0] },
+    { "name": "quelltopf_birken", "pos": [-2096.0, 22.0, 596.0], "look": [0.0, -45.0] }
+  ]
+}
