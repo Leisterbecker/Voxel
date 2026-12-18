@@ -111,6 +111,20 @@ void Sky::load(const nlohmann::json& j) {
         q.snowAlbedo = readVec3(p, "snowAlbedo", q.snowAlbedo);
         q.snowPatchScale = p.value("snowPatchScale", q.snowPatchScale);
         q.snowLineWidth = std::max(p.value("snowLineWidth", q.snowLineWidth), 1.0f);
+        if (p.contains("ripples")) {
+            const auto& r = p.at("ripples");
+            q.rippleCell = std::max(r.value("cell", q.rippleCell), 0.05f);
+            q.rippleSpeed = std::max(r.value("speed", q.rippleSpeed), 0.01f);
+            q.rippleLife = std::max(r.value("life", q.rippleLife), 0.05f);
+            q.rippleSlope = std::max(r.value("slope", q.rippleSlope), 0.0f);
+        }
+        if (p.contains("splash")) {
+            const auto& s = p.at("splash");
+            q.splashDuration = std::max(s.value("duration", q.splashDuration), 0.01f);
+            q.splashRadius = std::max(s.value("radius", q.splashRadius), 0.001f);
+            q.splashOpacity = std::max(s.value("opacity", q.splashOpacity), 0.0f);
+            q.splashRange = std::max(s.value("range", q.splashRange), 0.1f);
+        }
     }
 }
 
@@ -356,6 +370,10 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.precipMap = vec4(p.mapTexel, p.solidTolerance, p.plantTolerance, mapNeeded ? 1.0f : 0.0f);
     a.surfaceWet = vec4(p.wetDarkening, p.puddles, p.wetReflection, p.puddleScale);
     a.snowSurface = vec4(p.snowAlbedo, p.snowPatchScale);
+    // Rings must fit into the 3 x 3 cells a pixel looks at: the radius at the end of the life stays below a cell.
+    a.ripples = vec4(p.rippleCell, std::min(p.rippleSpeed, 0.9f * p.rippleCell / p.rippleLife), p.rippleLife,
+                     p.rippleSlope);
+    a.splash = vec4(p.splashDuration, p.splashRadius, p.splashOpacity, p.splashRange);
 
     // Latest bolt, visible while it flashes. Illuminance at the camera falls off with the squared distance
     // (1.2 scene units at 800 m, about a third of the midday sun; at night it lights up the landscape).

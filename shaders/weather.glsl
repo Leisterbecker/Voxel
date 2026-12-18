@@ -169,6 +169,11 @@ vec3 weatherAlbedo(vec3 albedo, SurfaceWeather s, uint flags) {
     return mix(albedo, snowCol, s.snow);
 }
 
+// Ring flanks catch the light from the whole sky, not only along the mirrored ray: without this the rings vanish
+// under an even overcast sky, where the mirrored ray sees the same gray everywhere. `n`: a normal from
+// rainRippleNormal (upward faces only).
+float rainRippleSheen(vec3 n) { return n.y > 0.5 ? (1.0 - n.y) * 1.5 : 0.0; }
+
 // Specular reflection of wet surfaces and puddles (not accumulated, like the water surface): the sky in the
 // mirrored direction with Fresnel, plus the main light's glint where it is not shadowed (`lightVis`).
 vec3 weatherReflection(SurfaceWeather s, vec3 n, vec3 rd, float lightVis) {
@@ -179,12 +184,106 @@ vec3 weatherReflection(SurfaceWeather s, vec3 n, vec3 rd, float lightVis) {
     // Schlick with roughness: a wet rough surface never reaches mirror reflectance at grazing angles, a puddle does.
     float smoothness = mix(0.1, 1.0, s.puddle / gloss);
     float fresnel = 0.02 + (smoothness - 0.02) * pow(1.0 - cosTheta, 5.0);
-    vec3 col = skyColor(r, 0.0) * fresnel;
+    vec3 col = skyColor(r, 0.0) * (fresnel + rainRippleSheen(n) * s.puddle / gloss);
     // Rough wet surface: broad, weak highlight; puddle: sharp glint.
     float rough = pow(max(dot(r, U.sunDir.xyz), 0.0), 40.0) * 0.4;
     float sharp = pow(max(dot(r, U.sunDir.xyz), 0.0), 600.0) * 6.0;
     col += U.sunColor.rgb * U.sunDir.w * lightVis * fresnel * mix(rough, sharp, s.puddle / max(gloss, 1e-3));
     return col * mix(0.5, 1.0, s.puddle / gloss) * gloss * A.surfaceWet.z;
+}
+
+// ---------------------------------------------------------------------------------------
+// Rain rings and splashes (D-W11)
+// ---------------------------------------------------------------------------------------
+
+// Uniform 0..1 from a hash and a key.
+float hashUnit(uint h, uint k) { return float(hash32(h ^ (k * 0x9E3779B9u)) & 0xFFFFFFu) / 16777216.0; }
+
+// Drops hit the ground on a grid of cells (A.ripples.x m), two independent drops per cell. Each drop repeats with
+// its own period; heavier rain shortens the pause between drops. Every cycle puts the drop somewhere else.
+// Returns false while the drop is pausing; `pos` (world xz, m) and `age` (s) since impact otherwise.
+bool rainDrop(ivec2 cell, uint layer, out vec2 pos, out float age) {
+    float life = A.ripples.z;
+    uint h = hash3i(ivec3(cell, int(layer) * 7919 + 17));
+    float rain = clamp(A.weather.x, 0.0, 1.0);
+    float period = life * (0.85 + 0.3 * hashUnit(h, 1u)) * (1.0 + 5.0 * (1.0 - rain));
+    float cycleF = A.volume.w / period + hashUnit(h, 2u);
+    float cycle = floor(cycleF);
+    age = (cycleF - cycle) * period;
+    uint hc = hash32(h ^ uint(int(cycle)) * 0x85EBCA6Bu);
+    pos = (vec2(cell) + 0.1 + 0.8 * vec2(hashUnit(hc, 3u), hashUnit(hc, 4u))) * A.ripples.x;
+    return age < life && hashUnit(hc, 5u) < 0.35 + 0.65 * rain;
+}
+
+// How much rain falls onto a surface point (0..1): rain intensity times exposure to the sky.
+float rainOnSurface(vec3 worldM) {
+    if ((U.flags.x & FEATURE_WEATHER) == 0u || A.weather.x < 1e-3 || A.ripples.w <= 0.0) return 0.0;
+    return precipExposure(worldM + vec3(0.0, 0.02, 0.0));
+}
+
+// Slope (dh/dx, dh/dz) of a water surface disturbed by expanding rain rings. Each ring is a short wave packet that
+// travels outwards at A.ripples.y m/s and fades over its life. `footprint`: pixel size at the point (m) - rings
+// finer than a pixel fade out instead of flickering.
+vec2 rainRippleSlope(vec2 xz, float footprint) {
+    const float lambda = 0.05;  // wavelength of the ring (m)
+    float fade = 1.0 - smoothstep(0.4 * lambda, 1.2 * lambda, footprint);
+    if (fade <= 0.0) return vec2(0.0);
+    float life = A.ripples.z, speed = A.ripples.y;
+    ivec2 base = ivec2(floor(xz / A.ripples.x));
+    vec2 slope = vec2(0.0);
+    for (int dz = -1; dz <= 1; ++dz)
+        for (int dx = -1; dx <= 1; ++dx)
+            for (uint layer = 0u; layer < 2u; ++layer) {
+                vec2 p;
+                float age;
+                if (!rainDrop(base + ivec2(dx, dz), layer, p, age)) continue;
+                vec2 off = xz - p;
+                float dist = length(off);
+                float d = dist - speed * age; // distance behind (< 0) or ahead (> 0) of the wave front
+                float u = d / lambda;
+                if (abs(u) > 2.5 || dist < 1e-4) continue;
+                float env = exp(-u * u) * (1.0 - age / life) * (1.0 - age / life);
+                // Derivative of sin(2 pi u) exp(-u^2) along the radius, scaled so the steepest slope is 1.
+                float dh = (cos(6.2831853 * u) - u / 3.1415927 * sin(6.2831853 * u)) * env;
+                slope += off / dist * dh;
+            }
+    return slope * A.ripples.w * fade;
+}
+
+// Normal of an upward water or puddle surface with rain rings; other faces keep `n`. `amount`: 0..1 how much of
+// the surface is open water (1 for lakes, the puddle share for puddles).
+vec3 rainRippleNormal(vec3 worldM, vec3 n, float footprint, float amount) {
+    if (n.y < 0.5 || amount <= 1e-3) return n;
+    float r = rainOnSurface(worldM) * amount;
+    if (r <= 1e-3) return n;
+    vec2 s = rainRippleSlope(worldM.xz, footprint) * r;
+    return normalize(vec3(-s.x, 1.0, -s.y));
+}
+
+// Splashes (0..1 coverage) on an upward surface where drops just hit: a small crown that widens and vanishes within
+// A.splash.x seconds. Drawn after TAA like the rain particles (too short-lived for the temporal filter).
+float rainSplash(vec2 xz, float footprint) {
+    float dur = A.splash.x, radius = A.splash.y;
+    ivec2 base = ivec2(floor(xz / A.ripples.x));
+    float cov = 0.0;
+    for (int dz = -1; dz <= 1; ++dz)
+        for (int dx = -1; dx <= 1; ++dx)
+            for (uint layer = 0u; layer < 2u; ++layer) {
+                vec2 p;
+                float age;
+                if (!rainDrop(base + ivec2(dx, dz), layer, p, age) || age > dur) continue;
+                float k = age / dur;
+                float dist = length(xz - p);
+                // Crown: a ring of droplets around the impact, the size of at least a pixel so distant splashes
+                // flicker as dots instead of disappearing.
+                float ringR = radius * (0.3 + 0.7 * k);
+                float width = max(0.35 * radius, 0.7 * footprint);
+                float ring = 1.0 - smoothstep(0.5 * width, width, abs(dist - ringR));
+                float core = 1.0 - smoothstep(0.0, max(0.4 * radius, 0.7 * footprint), dist);
+                float c = max(ring, core * (1.0 - k)) * (1.0 - k * k);
+                cov = max(cov, c * min(1.0, radius / max(footprint, 1e-4)));
+            }
+    return cov;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -203,7 +302,6 @@ uint precipHash(ivec3 c, uint salt) {
     ivec3 w = ((c % PRECIP_PERIOD) + PRECIP_PERIOD) % PRECIP_PERIOD;
     return hash3i(w + ivec3(int(salt) * 1031, 0, 0));
 }
-float hashUnit(uint h, uint k) { return float(hash32(h ^ (k * 0x9E3779B9u)) & 0xFFFFFFu) / 16777216.0; }
 
 // One particle per occupied cell of a grid that moves with the fall velocity. The ray walks the cells front to
 // back (3D DDA) up to `range` or the scene, and composites the particles it passes close to (premultiplied).
@@ -304,6 +402,21 @@ vec3 applyPrecipitation(vec3 ldr, ivec2 px, ivec2 size) {
         vec4 r = particleField(rd, sceneT, pixelAngle, true, sky * 0.9 + sun * glint);
         acc.rgb = r.rgb + (1.0 - r.a) * acc.rgb;
         acc.a = r.a + (1.0 - r.a) * acc.a;
+    }
+    // Splashes where drops hit an upward surface in the open (D-W11), up to the rain particles' range.
+    if (rain && A.splash.z > 0.0 && fd >= 0.0 && sceneT < A.splash.w) {
+        vec4 pos = imageLoad(gPos[curBuf()], px);
+        if (pos.w >= 0.0 && normalIndexFromCode(pos.w) == 2) {
+            vec3 w = camW + rd * sceneT;
+            float r = rainOnSurface(w);
+            if (r > 1e-3) {
+                float c = rainSplash(w.xz, sceneT * pixelAngle) * r * A.splash.z;
+                c *= 1.0 - smoothstep(0.6 * A.splash.w, A.splash.w, sceneT);
+                vec3 col = sky * 0.9 + sun * 0.35;
+                acc.rgb += (1.0 - acc.a) * c * col;
+                acc.a += (1.0 - acc.a) * c;
+            }
+        }
     }
     if (acc.a <= 1e-4) return ldr;
     vec3 particle = aces(acc.rgb / acc.a * U.skyHorizon.w * E.exposure);

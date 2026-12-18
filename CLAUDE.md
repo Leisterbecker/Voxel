@@ -140,7 +140,8 @@ assets/          JSON-Daten (siehe README)
 * `gAlbedo.w`: Abstand in Ebene-0-Voxeln, −2 = Himmel (wird bis `A.hazeTint.w` Meter vernebelt), −1 = kein Nebel.
 * Niederschlag (D-W5, `shaders/weather.glsl`): Niederschlagskarte von oben (Binding 21, Unterseite des ersten festen
   Hindernisses + Pflanzendecke) → nasse/verschneite Oberflächen in `shadeHit` und im Abprall, Regen-/Schneepartikel
-  am Ende von `taa.comp` (nicht in der History). Parameter `assets/atmosphere.json` → `precipitation`;
+  am Ende von `taa.comp` (nicht in der History). Regenringe auf Wasser/Pfützen (Normale) und Spritzer (nach dem TAA)
+  aus einem gemeinsamen Tropfenraster, `precipitation.ripples`/`splash` (D-W11). Parameter `assets/atmosphere.json` → `precipitation`;
   `--features-off weather` schaltet alles ab.
 * Blitze (D-W6): `Sky` legt Einschläge um den Spieler (`Sky::strike()`), Kanal in `skyColor`, Blitzlicht in
   `shadeHit`, Donner mit Entfernung/Richtung über `WeatherEnvironment`. Test: `--exec "strike 800 0 hold"`.

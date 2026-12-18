@@ -68,7 +68,10 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     SurfaceWeather sw = surfaceWeather(worldMeters, n, uint(mat.params.y), U.camPos.w * s);
     o.albedo = weatherAlbedo(o.albedo, sw, uint(mat.params.y));
     o.light = sun + indirect;
-    o.direct = o.albedo * (mat.params.x + lightningLight(offsetPos, n, h.level)) + weatherReflection(sw, n, rd, shadow);
+    // Rain rings on puddles (D-W11) bend the mirrored direction.
+    float footprint = h.t * U.camPos.w * 2.0 * U.camForward.w / float(U.flags.w);
+    vec3 rn = rainRippleNormal(worldMeters, n, footprint, sw.puddle);
+    o.direct = o.albedo * (mat.params.x + lightningLight(offsetPos, n, h.level)) + weatherReflection(sw, rn, rd, shadow);
 
     o.lantern = 0.0;
     if ((features & FEATURE_LANTERN) != 0u) {
@@ -225,6 +228,9 @@ void main() {
         // Water: reflection of the sky plus the bottom seen through the surface, absorbed by depth.
         // The bottom's light is accumulated at the (stable) water surface position.
         vec3 n = vec3(h.normal);
+        // Rain rings (D-W11): only the reflection and the glint see the disturbed surface.
+        vec3 waterM = (surf.xyz + vec3(U.origin.xyz)) * U.camPos.w;
+        n = rainRippleNormal(waterM, n, h.t * U.camPos.w * 2.0 * U.camForward.w / float(size.y), 1.0);
         float cosTheta = clamp(dot(-rd, n), 0.0, 1.0);
         float fresnel = 0.02 + 0.98 * pow(1.0 - cosTheta, 5.0);
         vec3 refl = skyColor(reflect(rd, n), 0.0);
@@ -242,7 +248,7 @@ void main() {
             vec3 absorb = exp(-50.0 * vec3(0.55, 0.14, 0.09));
             direct = (vec3(0.02, 0.05, 0.06) * absorb + waterCol * (1.0 - absorb)) * (1.0 - fresnel);
         }
-        direct += refl * fresnel;
+        direct += refl * (fresnel + rainRippleSheen(n));
         direct += U.sunColor.rgb * pow(max(dot(reflect(rd, n), U.sunDir.xyz), 0.0), 400.0) * 4.0 * U.sunDir.w; // glint
         writeOutputs(surf, albedo, h.t, direct, light);
     } else {

@@ -64,6 +64,8 @@ struct AtmosphereUniforms {
     vec4 climate;         // x: snow line (m), y: its transition width (m), z: snow cover above it, w: humidity
     vec4 snow;            // D-W10: x: snow depth on open ground (m), y: fresh snow this frame (m), z: share of the depth
                           // left under a foot (compacted), w: rim raised beside tracks (share of the depth)
+    vec4 ripples;         // D-W11: x: drop cell (m), y: ring speed (m/s), z: ring life (s), w: ring slope (0 = off)
+    vec4 splash;          // D-W11: x: duration (s), y: crown radius (m), z: opacity (0 = off), w: range (m)
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -120,6 +122,9 @@ struct PrecipitationLook {
     vec3 snowAlbedo{0.86f, 0.89f, 0.93f};
     float snowPatchScale = 0.6f;
     float snowLineWidth = 30.0f; // m over which snow cover sets in above the snow line (D-W9)
+    // Rain rings on water and puddles, splashes on the ground (D-W11).
+    float rippleCell = 0.3f, rippleSpeed = 0.32f, rippleLife = 0.7f, rippleSlope = 0.6f;
+    float splashDuration = 0.09f, splashRadius = 0.035f, splashOpacity = 0.7f, splashRange = 12.0f;
 };
 
 struct VolumetricSettings {

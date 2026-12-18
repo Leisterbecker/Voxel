@@ -49,6 +49,8 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 pusherVel[16];   // xy: velocity (m/s, x/z)
     vec4 climate;         // x: snow line (m), y: transition width (m), z: snow cover above it, w: humidity
     vec4 snow;            // x: snow depth (m), y: fresh snow this frame (m), z: compacted share, w: rim share
+    vec4 ripples;         // D-W11: x: drop cell (m), y: ring speed (m/s), z: ring life (s), w: ring slope (0 = off)
+    vec4 splash;          // x: duration (s), y: crown radius (m), z: opacity, w: range (m)
 } A;
 
 layout(set = 0, binding = 16, rgba16f) uniform image2D transmittanceLut;
