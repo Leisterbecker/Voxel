@@ -104,3 +104,33 @@ SnowHit snowTrace(vec3 ro, vec3 rd, float tMax) {
     }
     return r;
 }
+
+// Sun shadow of the snow relief at p (relative level-0 units) towards the light: track walls, rims and snow edges
+// shade what lies behind them (D-R7). Short range (U.snowRelief.w, level-0 units); 1 = lit.
+float snowShadow(vec3 p, vec3 dir) {
+    if (!snowReliefOn() || U.snowRelief.w <= 0.0 || (U.flags.x & FEATURE_SHADOWS) == 0u) return 1.0;
+    return snowTrace(p, dir, U.snowRelief.w).hit ? 0.0 : 1.0;
+}
+
+// Sky occlusion of a point on the snow from the surrounding snow tops (D-R7): per direction the steepest rise to a
+// neighbor column within 4 columns, as the sine of the horizon angle, averaged over 8 directions. Track bottoms and
+// the foot of walls get darker; open snow stays at 1.
+float snowAO(vec3 p) {
+    if (!snowReliefOn()) return 1.0;
+    ivec2 c = ivec2(floor(p.xz)) + U.origin.xz - snowWindowMin();
+    if (any(lessThan(c, ivec2(4))) || any(greaterThanEqual(c, ivec2(SNOW_MAP_SIZE - 4)))) return 1.0;
+    const ivec2 DIRS[8] = ivec2[](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1), ivec2(1, 1), ivec2(-1, 1),
+                                  ivec2(1, -1), ivec2(-1, -1));
+    float occ = 0.0;
+    for (int i = 0; i < 8; ++i) {
+        float len = i < 4 ? 1.0 : 1.41421;
+        float slope = 0.0;
+        for (int r = 1; r <= 4; r *= 2) {
+            vec2 gt = imageLoad(snowSurface, c + DIRS[i] * r).xy;
+            float h = gt.y > gt.x ? gt.y : gt.x; // snow top, or bare ground
+            slope = max(slope, (h - p.y) / (float(r) * len));
+        }
+        occ += slope * inversesqrt(1.0 + slope * slope); // sine of the horizon angle
+    }
+    return 1.0 - occ / 8.0;
+}

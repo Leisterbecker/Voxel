@@ -193,6 +193,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     if (const auto sr = rs.find("snowRelief"); sr != rs.end() && sr->is_object()) {
         renderer_.snowRelief = sr->value("strength", renderer_.snowRelief);
         renderer_.snowReliefFade = sr->value("fade", renderer_.snowReliefFade);
+        renderer_.snowShadowRange = sr->value("shadowRange", renderer_.snowShadowRange);
     }
     taa_ = rs.value("taa", taa_);
     lodBand_ = rs.value("lodBand", lodBand_);
