@@ -537,25 +537,40 @@ float lightWeight(EmissiveLight L, vec3 x, vec3 n) {
 // at night and underground nearly every light is sampled.
 bool lightHandled(float w) { return w > 0.0 && w >= U.lights.y * max(E.averageLum, 0.0); }
 
+// A light's box on the voxel grid of `level` (level-0 units), grown outwards to whole voxels of that level (D-R8):
+// coarse voxels of a lamp (majority of 2^level fine voxels) lie inside it. Level 0: the box itself. The render origin
+// is aligned to the coarsest chunk, so relative multiples of 2^level are voxel borders of that level.
+void lightBoxAt(EmissiveLight L, int level, out vec3 bmin, out vec3 bmax) {
+    float s = float(1 << level);
+    bmin = floor(L.bmin.xyz / s) * s;
+    bmax = ceil(L.bmax.xyz / s) * s;
+}
+// Does voxel v of `level` belong to light L (its material, inside its box on that level's grid)?
+bool voxelOfLight(EmissiveLight L, uint mat, int level, ivec3 v) {
+    if (uint(L.bmin.w + 0.5) != mat) return false;
+    vec3 bmin, bmax;
+    lightBoxAt(L, level, bmin, bmax);
+    vec3 c = (vec3(v) + 0.5) * float(1 << level);
+    return all(greaterThan(c, bmin)) && all(lessThan(c, bmax));
+}
+
 // True if the emission at an indirect hit from x (normal n) is already sampled directly by emissiveLight(x, n): a
-// level-0 voxel inside a listed box of its material whose light is handled at x. Only called for emissive hits.
+// voxel (any level) of a listed box whose light is handled at x. Only called for emissive hits.
 bool emissionSampledDirectly(Hit g, vec3 x, vec3 n) {
-    if (g.level != 0) return false;
     int count = int(U.lights.x);
-    vec3 c = vec3(g.voxel) + 0.5;
     for (int i = 0; i < count; ++i) {
         EmissiveLight L = emissiveLights[i];
-        if (uint(L.bmin.w + 0.5) == g.mat && all(greaterThan(c, L.bmin.xyz)) && all(lessThan(c, L.bmax.xyz)))
-            return lightHandled(lightWeight(L, x, n));
+        if (voxelOfLight(L, g.mat, g.level, g.voxel)) return lightHandled(lightWeight(L, x, n));
     }
     return false;
 }
 
-// Light from the listed emissive boxes arriving at the level-0 surface point x (offset along n), in the units of
-// bounceRadiance (cosine-weighted average radiance). One light and one shadow ray per call.
+// Light from the listed emissive boxes arriving at the surface point x of `level` (offset along n), in the units of
+// bounceRadiance (cosine-weighted average radiance). One light and one shadow ray per call. Coarser levels (D-R8)
+// sample the boxes grown to their voxel grid and trace from their own level, like their indirect ray.
 vec3 emissiveLight(vec3 x, vec3 n, int level) {
     int count = int(U.lights.x);
-    if (count == 0 || level != 0) return vec3(0.0);
+    if (count == 0) return vec3(0.0);
     vec2 u = sample2(4u), v = sample2(5u);
     // Pick light i with probability w_i / wsum in one pass (weighted reservoir with a single uniform number that is
     // rescaled after each decision).
@@ -576,7 +591,8 @@ vec3 emissiveLight(vec3 x, vec3 n, int level) {
     }
     if (li < 0) return vec3(0.0);
     EmissiveLight L = emissiveLights[li];
-    vec3 bmin = L.bmin.xyz, bmax = L.bmax.xyz;
+    vec3 bmin, bmax;
+    lightBoxAt(L, level, bmin, bmax);
     vec3 ext = bmax - bmin;
     vec3 area = vec3(ext.y * ext.z, ext.x * ext.z, ext.x * ext.y);
     // Faces turned towards x (x outside the slab of that axis), chosen by projected area (u.y).
@@ -602,12 +618,10 @@ vec3 emissiveLight(vec3 x, vec3 n, int level) {
     float cosL = abs(dir[k]);
     if (cosX <= 0.0 || cosL <= 0.0) return vec3(0.0);
     uint mat = uint(L.bmin.w + 0.5);
-    Hit h = traceRay(x, dir, 0.0, d + ext.x + ext.y + ext.z + 2.0, 0, MAT_LIQUID);
-    if (!h.hit || h.mat != mat) return vec3(0.0);
-    vec3 vc = vec3(h.voxel) + 0.5;
-    if (h.level != 0 || any(lessThan(vc, bmin)) || any(greaterThan(vc, bmax))) return vec3(0.0); // another light's voxel
+    Hit h = traceRay(x, dir, 0.0, d + ext.x + ext.y + ext.z + 2.0, level, MAT_LIQUID);
+    if (!h.hit || !voxelOfLight(L, h.mat, h.level, h.voxel)) return vec3(0.0); // occluded, or another light's voxel
     vec3 p = x + dir * h.t;
-    ivec3 absVoxel = h.voxel + U.origin.xyz;
+    ivec3 absVoxel = h.voxel + U.origin.xyz / (1 << h.level);
     vec3 le = materialAlbedo(mat, absVoxel, (p + vec3(U.origin.xyz)) * U.camPos.w) * materials[mat].params.x;
     float pdfArea = (fw[k] / fs) / area[k];      // per unit area on the chosen face
     float pdfLight = wi / wsum;
