@@ -861,3 +861,12 @@ Vergleichsbilder stabil bleiben, außer `--weather sim`).
 Grenzen: Das Wetter ist überall gleich (keine Fronten, die über die Karte ziehen), die Sonnenbahn hängt nicht von der
 Jahreszeit ab, Biome haben kein eigenes Klima.
 
+## D-C8 – Suhlen: Schlamm aus den Bodenflags des Generators, Bedarf als eigenes Bedürfnis
+Wildschweine finden Suhlen über `WorldGenerator::surfaceAt().ground` (Schlamm 64, nasser Kern 128, D-G-Bodenflags)
+statt über Voxel: rein, threadsicher, ohne geladene Chunks und gleich für alle Rotten. Gesucht wird einmal je Rotte
+(Heimatpunkt des Anführers, Ergebnis je 16-m-Zelle im Speicher), damit Bache und Frischlinge dieselbe Suhle nutzen.
+Das Suhlen ist eine eigene Aktion `wallow` mit eigenem Bedürfnis `wallowNeed` (steigt langsam, fällt beim Liegen im
+Schlamm schnell) und der Eingabe `nearMud`; Temperatur und Regen gewichten über Kurven in `creatures.json`. Ohne
+erreichbare Suhle (Teilpfad endet weiter als 4 m entfernt) vergisst das Tier sie, statt am Hindernis zu hängen.
+Gruppenansteckung der Flucht nur noch von Tieren, die die Gefahr selbst wahrnehmen (`Perception::sensed`) – vorher
+hielt sich eine Rotte mit `groupAlarm` 0,9 gegenseitig dauerhaft auf der Flucht.

@@ -12,6 +12,7 @@
 #include "world/WorldGenerator.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 
 namespace game::creatures {
@@ -137,6 +138,62 @@ bool CreatureSystem::findWater(const CreatureContext& ctx, dvec3 around, double 
     return false;
 }
 
+bool CreatureSystem::findMud(const CreatureContext& ctx, dvec3 around, double radius, dvec3& mud) {
+    const double toV = 1.0 / voxelSize_;
+    const double cell = 16.0 * toV;
+    const u64 key = hashCombine(static_cast<u64>(static_cast<i64>(std::floor(around.x / cell))),
+                                static_cast<u64>(static_cast<i64>(std::floor(around.z / cell))));
+    if (const auto it = mudCache_.find(key); it != mudCache_.end()) {
+        mud = it->second.pos;
+        return it->second.found;
+    }
+    const auto t0 = std::chrono::steady_clock::now();
+    constexpr u8 MUD = 64, WET = 128; // SurfaceInfo::ground bits (WorldGenerator COL_MUD, COL_WET)
+    // Rings of 2-m samples from the cell center outwards; the first ring with wet mud (wallow core) wins,
+    // plain muddy ground only if no wallow is in range.
+    const dvec3 c((std::floor(around.x / cell) + 0.5) * cell, 0, (std::floor(around.z / cell) + 0.5) * cell);
+    MudSpot best;
+    double bestD = 1e30;
+    bool bestWet = false;
+    const double step = 2.0 * toV;
+    for (double r = 0; r <= radius && !bestWet; r += step) {
+        const int n = r == 0 ? 1 : std::max(6, static_cast<int>(2 * PI * r / step));
+        for (int k = 0; k < n; ++k) {
+            const double a = k * 2 * PI / n;
+            const double x = c.x + std::cos(a) * r, z = c.z + std::sin(a) * r;
+            const auto s = ctx.generator->surfaceAt(x, z);
+            if (!(s.ground & (MUD | WET)) || s.water > s.height) continue;
+            const bool wet = (s.ground & WET) != 0;
+            const double d = std::hypot(x - around.x, z - around.z);
+            if ((wet && !bestWet) || (wet == bestWet && d < bestD)) {
+                best = {true, dvec3(x, s.height, z)};
+                bestD = d;
+                bestWet = wet;
+            }
+        }
+    }
+    if (best.found && bestWet) {
+        // Center of the wet core: mean of the wet samples on a 0.5-m grid around the hit.
+        dvec3 sum(0);
+        int count = 0;
+        for (int i = -6; i <= 6; ++i)
+            for (int j = -6; j <= 6; ++j) {
+                const double x = best.pos.x + i * 0.5 * toV, z = best.pos.z + j * 0.5 * toV;
+                const auto s = ctx.generator->surfaceAt(x, z);
+                if (s.ground & WET) {
+                    sum += dvec3(x, s.height, z);
+                    ++count;
+                }
+            }
+        if (count > 0) best.pos = sum / static_cast<double>(count);
+    }
+    mudCache_[key] = best;
+    ++mudSearches_;
+    mudSearchMs_ += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    mud = best.pos;
+    return best.found;
+}
+
 bool CreatureSystem::pathClear(const CreatureContext& ctx, dvec3 a, dvec3 b) const {
     const dvec3 d = b - a;
     const double len = glm::length(d);
@@ -247,7 +304,25 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
 
     GroundGoal gg;
     gg.arrive = std::max(0.4f, sp.colliderWidth * 1.5f * scale);
+    const bool wasWallowing = m.wallowing;
+    m.wallowing = false;
     switch (a.type) {
+    case ActionType::Wallow: {
+        // To the wallow (D-C8), then lie down and roll in it; a spot per creature around the wet core.
+        if (!m.hasMud) break;
+        const double off = 0.6 * hashToFloat(hashCombine(c.seed, 11)) * toV;
+        const dvec3 spot = m.mud + rotateY(dvec3(off, 0, 0), hashToFloat(hashCombine(c.seed, 12)) * 2 * PI);
+        const double dist = flatLen(spot - tr.position) * voxelSize_;
+        if (dist < (wasWallowing ? 1.5 : 0.7)) {
+            m.wallowing = true;
+            break;
+        }
+        gg.has = true;
+        gg.goal = spot;
+        gg.speed = sp.speed(a.gait);
+        gg.arrive = 0.5f;
+        break;
+    }
     case ActionType::Forage:
     case ActionType::Wander: {
         if (b.pauseIn > 0) {
@@ -326,7 +401,14 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
         }
         while (b.pathIndex < b.path.size() && flatLen(b.path[b.pathIndex] - tr.position) * voxelSize_ < 0.6) ++b.pathIndex;
         if (b.pathIndex < b.path.size()) steer = b.path[b.pathIndex];
-        else if (b.pathPartial && !b.path.empty() && (a.type == ActionType::Forage || a.type == ActionType::Wander)) {
+        else if (b.pathPartial && !b.path.empty() && a.type == ActionType::Wallow) {
+            // The wallow is not reachable from here: close enough counts (edge of the mud), else forget it.
+            b.path.clear();
+            b.pathPartial = false;
+            if (flatLen(m.mud - tr.position) * voxelSize_ < 4.0) m.mud = tr.position;
+            else m.hasMud = false;
+            gg.has = false;
+        } else if (b.pathPartial && !b.path.empty() && (a.type == ActionType::Forage || a.type == ActionType::Wander)) {
             // The goal was not reachable: the end of the partial path counts as arrived.
             b.hasTarget = false;
             b.path.clear();

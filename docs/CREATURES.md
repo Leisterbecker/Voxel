@@ -11,7 +11,7 @@ Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen:
 | Reh | Läufer (Physik) | Wald, Birkenwald, Wiese, Taiga | Bock (Spießer, Gabler, Sechser), Ricke, Kitz mit Flecken; Größe, Statur, Fellfarbe rot- bis graubraun | äsen, umherziehen, sichern (mit Hufstampfen), fliehen (Galopp), sich niederlegen, der Ricke folgen (Kitz) | `alarm` (Schrecken), `step` |
 | Rotkehlchen | Vogel (kinematisch) | Wald, Birkenwald, Dorfgärten, braucht Bäume | Männchen, Weibchen (Brust etwas blasser), Jungvogel (braun, gefleckt); Größe, Brust- und Rückenfarbe | am Boden hüpfen und picken, auf einen Ast fliegen, singen von der Warte (Morgen- und Abendgesang, bei Regen still), warnen (Schwanzzucken), wegfliegen, schlafen im Laub | `song`, `alarm`, `flap` |
 | Teichfrosch | Hüpfer (kinematisch) | Ufer von Teichen und Seen | Männchen (mit Schallblasen), Weibchen; Grün bis olivbraun, Rückenstreifen, Flecken, Größe | sitzen, Insekten schnappen, quaken (nachts und abends, warm), schwimmen, ins Wasser springen und abtauchen | `croak`, `splash` |
-| Wildschwein | Läufer (Physik) | Wald, Feuchtgebiet, Birkenwald, Taiga | Keiler (Hauer), Bache, gestreifte Frischlinge; Größe, Statur, Fell schwarzgrau bis braun | wühlen (grunzen), umherziehen, sichern, quiekend fliehen, tagsüber ruhen, Frischlinge folgen der Bache (Rotte) | `grunt`, `squeal` |
+| Wildschwein | Läufer (Physik) | Wald, Feuchtgebiet, Birkenwald, Taiga | Keiler (Hauer), Bache, gestreifte Frischlinge; Größe, Statur, Fell schwarzgrau bis braun | wühlen (grunzen), umherziehen, sichern, quiekend fliehen, tagsüber ruhen, suhlen im Schlamm, Frischlinge folgen der Bache (Rotte) | `grunt`, `squeal` |
 | Rotfuchs | Läufer (Physik) | Wiese, Waldrand, Wald, Dorf | Rüde, Fähe, graubraune Welpen; Fell gelblich bis ziegelrot, weiße Brust und Schwanzspitze, schwarze „Strümpfe“ | jagen (Mäuse), umherstreifen, nachts bellen, sichern, fliehen, eingerollt ruhen, Welpen folgen | `bark`, `scream` |
 | Waldkauz | Vogel (kinematisch, Sitzplätze 4–9 m hoch) | Wald, Birkenwald, Taiga, braucht Bäume | Männchen, Weibchen, Ästling (flaumig); rotbraune und graue Farbform, Größe | tagsüber in der Krone ruhen, nachts rufen (Männchen „huu-hu-huhuhu“ `hoot`, Weibchen „kuwitt“ `kewick`), Ansitz, kurz auf den Boden stoßen (jagen), lautlos wegfliegen | `hoot`, `kewick` |
 | Feldgrille | Hüpfer (kinematisch), nur bis 22 m um den Spieler (`spawnRadius`) | Wiese, Ufer, Dorfgärten | Männchen, Weibchen (Legebohrer); Größe | Männchen zirpen abends und nachts bei Wärme, nicht bei Regen; bei Annäherung verstummen (Alarm), wegspringen | `chirp` |
@@ -31,22 +31,23 @@ updateMovement Physik für alle Entitäten mit Transform + CharacterBody + Locom
 ```
 
 **Komponenten** (`game/creatures/Creature.hpp`): `Creature` (Art, Modell, Geschlecht, Jungtier, Seed, Gruppe,
-Heimatpunkt), `Brain` (Aktion, Ziel, Abklingzeiten, Anführer), `Needs` (Hunger, Müdigkeit), `Perception`
-(Gefahr, Alarm, Temperatur, Wassernähe, Laune), `Motion` (Boden, Luft, Klettern, Sitzplatz, Wasser, abgetaucht;
+Heimatpunkt), `Brain` (Aktion, Ziel, Abklingzeiten, Anführer), `Needs` (Hunger, Müdigkeit, Suhlbedarf), `Perception`
+(Gefahr, Alarm, Temperatur, Wassernähe, Schlammnähe, Laune), `Motion` (Boden, Luft, Klettern, Sitzplatz, Wasser, abgetaucht;
 Sprung- und Flugsegmente), `CreatureAnim`, dazu `Transform`, `audio::SoundEmitter` und für Läufer und Kletterer
 `CharacterBody` + `Locomotion`.
 
 **Verhalten** = Utility-AI (D-C3). Jede Aktion in `creatures.json` hat einen Typ (`idle`, `wander`, `forage`,
-`alert`, `flee`, `rest`, `call`, `follow`, `climb`, `perch`), ein Gewicht und Bewertungskurven über Eingaben
+`alert`, `flee`, `rest`, `call`, `follow`, `climb`, `perch`, `wallow`), ein Gewicht und Bewertungskurven über Eingaben
 (`threat`, `alarm`, `hunger`, `fatigue`, `daylight`, `rain`, `temperature`, `inWater`, `nearWater`, `onTree`,
-`onGround`, `groupDistance`, `young`, `male`, `random`, `hour`). Punkte = Gewicht × Π Kurve(Eingabe). Die laufende
+`onGround`, `groupDistance`, `young`, `male`, `random`, `hour`, `nearMud`, `wallowNeed`). Punkte = Gewicht × Π Kurve(Eingabe). Die laufende
 Aktion bekommt ×1,3, bis ihre Dauer um ist; beendete Aktionen ×0,25 für 6 s (außer Flucht und Sichern). Was eine
 Aktion konkret tut, hängt von der Fortbewegungsart ab (`game/creatures/CreatureMotion.cpp`).
 
 **Gefahr**: derzeit nur der Spieler. Abstand gegen `senses.alert`/`flee`, skaliert mit Lärm (Schleichen 0,45,
 Stehen 0,6, Gehen 1, Rennen 1,35, × √`hearing`) und Licht (`nightVision` nachts). Ein Strahl von den Augen zum Kopf
 des Spielers prüft Deckung (verdeckt: nur gehört, × 0,55). Alarm klingt in ~7 s ab; die Gruppe steckt sich an
-(`groupAlarm`): Flieht ein Tier, steigt die Gefahr der anderen auf diesen Wert.
+(`groupAlarm`): Flieht ein Tier, das die Gefahr selbst wahrnimmt, steigt die Gefahr der anderen auf diesen Wert
+(nur Selbst-Wahrgenommenes steckt an, sonst hält sich eine Rotte gegenseitig auf der Flucht).
 
 **Fortbewegung**
 * Läufer (Reh): im Physikradius (42 m, geladene Chunks) über `Locomotion` mit Stufen und Sprüngen; Vorausprobe
@@ -64,6 +65,15 @@ Grenzen der Art (`agentFor`: Körperhöhe, Stufe bis Sprunghöhe, Fallhöhe, Was
 Wegpunkte ersetzen das Ziel beim Steuern; die Vorausprobe bleibt als Sicherung. Unerreichbare Ziele (im Teich,
 hinter Felsen) enden am nächsten erreichbaren Punkt. Konsole: `nav <x> <z> [art]` (Pfad vom Spieler),
 `set creatures.labels 1` zeichnet die Pfade (blau vollständig, orange teilweise).
+
+**Suhlen** (D-C8): Arten mit `habitat.mudDistance` (Wildschwein, 70 m) suchen beim ersten Wahrnehmen die nächste
+Suhle um den Heimatpunkt des Anführers – Ringe aus 2-m-Proben von `WorldGenerator::surfaceAt` (Bodenflags Schlamm
+64 / nasser Kern 128, nicht unter Wasser), nasser Kern bevorzugt, dessen Mitte aus einem 0,5-m-Raster gemittelt;
+Ergebnis je 16-m-Zelle zwischengespeichert (≈ 10 ms je Suche, einmal je Rotte). `needs.wallowPerMinute` lässt den
+Suhlbedarf steigen; die Aktion `wallow` läuft (mit Pfad) zu einem eigenen Platz am Kern, legt sich hin und wälzt sich
+von Flanke zu Flanke (Pose `Wallow`, grunzt), senkt dabei Suhlbedarf und Müdigkeit. Unerreichbare Suhle: am Ende
+eines Teilpfads unter 4 m gilt der Rand, sonst wird sie vergessen. `--creature-test` zeigt „Suhle … m (suhlt)“ und
+zählt die Sekunden „(im Schlamm)“.
 
 **Kleine Tiere** (`spawnRadius` > 0, Feldgrille): eigene Spawn-Ebene, nur in Zellen bis zu diesem Abstand und
 verschwinden ab dem 1,4-Fachen wieder – so gibt es viele Grillen um den Spieler, aber keine hundert Entitäten.
@@ -110,8 +120,11 @@ nächste Tiere zuerst. `CreatureSystem::instances` liefert dieselben Daten als M
 * `--creature-test sekunden [--pos x,y,z] [--hour h] [--weather w] [--creatures roe_deer:3,robin] [--approach roe_deer]
   [--gait sneak|walk|run] [--move vx,vy,vz]`: ohne GPU, Echtzeit. Ohne `--pos` sucht der Test Wald an einem Teich
   nahe dem Spawn. Loggt je Sekunde die nächsten drei Tiere jeder Art (Abstand, Höhe, Aktion, Modus, Gefahr,
-  Bedürfnisse, Tempo) und am Ende die Sekunden je Aktion sowie die ausgelösten Klänge.
-* Im Spiel: `creature spawn <art> [n]`, `creature clear`, `creature reload` (creatures.json neu), `creatures [filter]`
+  Bedürfnisse, Tempo) und am Ende die Sekunden je Aktion, die ausgelösten Klänge, Schlammsuchen samt gefundener
+  Suhlen und die Navigationsstatistik.
+* Im Spiel: `creature spawn <art> [n]`, `creature do <aktion> [art] [sekunden]` (Aktion erzwingen, Gefahr bricht ab;
+  `wallow` setzt den Suhlbedarf auf 1), `set creatures.ignorePlayer 1` (Tiere übersehen den Spieler – für Bilder aus
+  der Nähe), `creature clear`, `creature reload` (creatures.json neu), `creatures [filter]`
   (Liste mit Zustand), `set creatures.labels 1` (Beschriftung über den Tieren), `creatures.enabled`,
   `creatures.density`, `creatures.overlay`. Startoption `--creatures roe_deer:3,robin` setzt Tiere nach dem Laden.
 

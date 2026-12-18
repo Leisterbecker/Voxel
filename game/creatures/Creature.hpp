@@ -28,6 +28,7 @@ struct Brain {
     int action = -1;                 // index into SpeciesDef::actions
     float actionTime = 0, actionDuration = 0;
     float thinkIn = 0;               // seconds to the next decision
+    float forced = 0;                // seconds left of an action forced by the console (danger still interrupts)
     std::array<float, MAX_ACTIONS> cooldown{}; // seconds; a finished action scores lower for a while
     std::array<float, MAX_ACTIONS> score{};    // last scores (debug)
     float soundIn = 0;               // seconds to the next repeated sound of the action
@@ -45,16 +46,17 @@ struct Brain {
 };
 
 struct Needs {
-    float hunger = 0.3f, fatigue = 0.2f;
+    float hunger = 0.3f, fatigue = 0.2f, wallow = 0.0f;
 };
 
 struct Perception {
     float senseIn = 0;
     float threat = 0, alarm = 0;  // 0..1
+    float sensed = 0;             // own threat before group contagion (only this is passed on)
     float threatDistance = 1e9f;  // m
     dvec3 threatPos{0};
     bool threatVisible = false;
-    float temperature = 0.5f, nearWater = 0.0f;
+    float temperature = 0.5f, nearWater = 0.0f, nearMud = 0.0f;
     float random = 0.5f;
 };
 
@@ -76,6 +78,9 @@ struct Motion {
     dvec3 tree{0};          // a trunk voxel near the home (climbers, perch search)
     dvec3 water{0};         // a water surface point near the home (frogs)
     bool hasWater = false;
+    dvec3 mud{0};           // a mud wallow near the home (boars, D-C8)
+    bool hasMud = false, mudSearched = false;
+    bool wallowing = false; // lying in the mud right now
     float speed = 0;        // m/s actually moved (animation)
     dvec3 lastPos{0};
 };

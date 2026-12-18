@@ -9,10 +9,10 @@ namespace {
 
 constexpr std::array<const char*, static_cast<size_t>(Input::Count)> INPUT_NAMES = {
     "threat", "alarm", "hunger", "fatigue", "daylight", "rain", "temperature", "inWater", "nearWater", "onTree",
-    "onGround", "groupDistance", "young", "male", "random", "hour"};
+    "onGround", "groupDistance", "young", "male", "random", "hour", "nearMud", "wallowNeed"};
 
-constexpr std::array<const char*, 10> ACTION_NAMES = {"idle", "wander", "forage", "alert", "flee",
-                                                      "rest", "call",   "follow", "climb", "perch"};
+constexpr std::array<const char*, 11> ACTION_NAMES = {"idle", "wander", "forage", "alert", "flee",  "rest",
+                                                      "call", "follow", "climb", "perch", "wallow"};
 constexpr std::array<const char*, 8> GAIT_NAMES = {"stand", "walk", "hop", "trot", "run", "fly", "swim", "climb"};
 
 template <size_t N> int indexOf(const std::array<const char*, N>& names, const std::string& s, const char* what) {
@@ -140,6 +140,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.needsTrees = h.value("needsTrees", s.needsTrees);
             s.pond = h.value("pond", s.pond);
             s.waterDistance = h.value("waterDistance", s.waterDistance);
+            s.mudDistance = h.value("mudDistance", s.mudDistance);
             if (h.contains("spawnSites")) s.spawnSites = ivec2(h["spawnSites"][0].get<int>(), h["spawnSites"][1].get<int>());
         }
         s.density = js.value("density", s.density);
@@ -158,6 +159,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         if (js.contains("needs")) {
             s.hungerPerMinute = js["needs"].value("hungerPerMinute", s.hungerPerMinute);
             s.fatiguePerMinute = js["needs"].value("fatiguePerMinute", s.fatiguePerMinute);
+            s.wallowPerMinute = js["needs"].value("wallowPerMinute", s.wallowPerMinute);
         }
         if (js.contains("sexes"))
             for (const auto& x : js.at("sexes")) s.sexes.push_back({x.at("id"), x.value("label", x.at("id").get<std::string>()), x.value("share", 0.5f)});

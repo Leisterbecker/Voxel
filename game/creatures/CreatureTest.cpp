@@ -165,6 +165,20 @@ int runCreatureTest(const LaunchOptions& options) {
             log::info("Creature test: {} x {} gesetzt", placed, id);
         }
     }
+    // The creature console commands of --exec (no console here): "set creatures.ignorePlayer 1",
+    // "creature do <action> [species] [seconds]".
+    for (const std::string& script : options.exec) {
+        std::stringstream ss(script);
+        for (std::string cmd; std::getline(ss, cmd, ';');) {
+            std::stringstream ws(cmd);
+            std::vector<std::string> w;
+            for (std::string x; ws >> x;) w.push_back(x);
+            if (w.size() >= 3 && w[0] == "set" && w[1] == "creatures.ignorePlayer") creatures.ignorePlayer = w[2] == "1";
+            else if (w.size() >= 3 && w[0] == "creature" && w[1] == "do")
+                log::info("Creature test: {} Tiere {}", creatures.forceAction(registry, ctx, w[2], w.size() >= 4 ? w[3] : "", w.size() >= 5 ? std::stof(w[4]) : 60.0f), w[2]);
+            else if (!w.empty()) log::info("Creature test: --exec '{}' ignoriert", cmd);
+        }
+    }
 
     const double dt = 1.0 / 30.0;
     const dvec3 move = options.move ? *options.move : dvec3(0);
@@ -209,7 +223,10 @@ int runCreatureTest(const LaunchOptions& options) {
         ++frames;
 
         for (auto [e, c, b] : registry.view<Creature, Brain>().each())
-            if (b.action >= 0 && std::fmod(t, 1.0) < dt) ++actionSeconds[creatures.species(c.species).label][creatures.species(c.species).actions[b.action].id];
+            if (b.action >= 0 && std::fmod(t, 1.0) < dt) {
+                ++actionSeconds[creatures.species(c.species).label][creatures.species(c.species).actions[b.action].id];
+                if (registry.get<Motion>(e).wallowing) ++actionSeconds[creatures.species(c.species).label]["(im Schlamm)"];
+            }
 
         if (t >= nextReport) {
             nextReport += 1.0;
@@ -240,6 +257,11 @@ int runCreatureTest(const LaunchOptions& options) {
         log::info("  {}:{}", sp, line);
     }
     for (const auto& s : creatures.soundCounts()) log::info("  Klang {}.{}: {}x", s.species, s.sound, s.count);
+    if (const auto ms = creatures.mudStats(); ms.searches > 0)
+    {
+        log::info("  Suhlen: {} Schlammsuchen ({:.1f} ms im Mittel), {} mit Suhle", ms.searches, ms.ms / ms.searches, ms.found);
+        for (const dvec3& p : ms.spots) log::info("    Suhle bei ({:.1f}, {:.1f}, {:.1f})", p.x * voxelSize, p.y * voxelSize, p.z * voxelSize);
+    }
     if (auto* nav = creatures.nav()) {
         const auto& ns = nav->stats();
         log::info("  Navigation: {} Kacheln gebaut ({:.1f} ms je Kachel), {} Anfragen: {} gefunden, {} teilweise, {} wartend, {} "

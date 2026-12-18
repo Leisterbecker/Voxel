@@ -71,10 +71,13 @@ public:
     // Spawns `count` creatures of a species near `pos` (console, tests). Returns how many were placed.
     int spawnNear(entt::registry& registry, const CreatureContext& ctx, const std::string& species, int count, dvec3 pos);
     void clear(entt::registry& registry);
+    // Console/tests: every creature (of `species`, empty = all) that has the action `actionId` does it for `seconds`.
+    int forceAction(entt::registry& registry, const CreatureContext& ctx, const std::string& actionId, const std::string& species, float seconds);
 
     bool enabled = true;
     float densityScale = 1.0f; // console: creatures.density
     bool debug = false;        // labels in the overlay
+    bool ignorePlayer = false; // console: creatures.ignorePlayer (screenshots, watching behaviour up close)
 
     const CreatureConfig& config() const { return cfg_; }
     const SpeciesDef& species(int i) const { return cfg_.species[i]; }
@@ -98,6 +101,20 @@ public:
 
     // --- Navigation (D-C5) ---
     vox::NavGrid* nav() { return nav_.get(); }
+    struct MudStats {
+        int searches = 0, found = 0;
+        double ms = 0;
+        std::vector<dvec3> spots; // level-0 voxels
+    };
+    MudStats mudStats() const {
+        MudStats s{mudSearches_, 0, mudSearchMs_, {}};
+        for (const auto& [k, v] : mudCache_)
+            if (v.found) {
+                ++s.found;
+                s.spots.push_back(v.pos);
+            }
+        return s;
+    }
     vox::NavAgent agentFor(int species, bool young) const;
     int pathRequestsPerFrame = 3;
 
@@ -139,6 +156,8 @@ private:
     bool findPerch(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3 away, dvec3& perch,
                    vec2 heights = vec2(2.5f, 5.5f)) const;
     bool findWater(const CreatureContext& ctx, dvec3 around, double radius, dvec3& water) const;
+    // Nearest mud wallow (worldgen ground flags, D-C8) within radius; cached per 16-m home cell for the whole group.
+    bool findMud(const CreatureContext& ctx, dvec3 around, double radius, dvec3& mud);
     bool pathClear(const CreatureContext& ctx, dvec3 a, dvec3 b) const;
     void beginSegment(Motion& m, dvec3 from, dvec3 to, float duration, float arcVoxels);
 
@@ -172,6 +191,13 @@ private:
         int layer;
     };
     std::unordered_map<u64, CellRecord> cellRecords_;
+    struct MudSpot {
+        bool found = false;
+        dvec3 pos{0};
+    };
+    std::unordered_map<u64, MudSpot> mudCache_;
+    int mudSearches_ = 0;
+    double mudSearchMs_ = 0;
     float smallRadius_ = 0; // largest spawnRadius of the small-animal layer (2)
     std::vector<i64vec2> pendingCells_;
     i64vec2 lastCenter_{INT64_MAX, INT64_MAX};

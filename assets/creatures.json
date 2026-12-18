@@ -286,12 +286,12 @@
       "modelVoxel": 0.025,
       "collider": { "width": 0.5, "height": 0.8, "stepHeight": 0.4, "jumpHeight": 0.8 },
       "speeds": { "walk": 1.0, "trot": 2.8, "run": 8.5, "turn": 3.0 },
-      "habitat": { "biomes": { "forest": 1.0, "birch_forest": 0.8, "taiga": 0.5, "wetland": 0.9, "shore": 0.5, "meadow": 0.3 } },
+      "habitat": { "biomes": { "forest": 1.0, "birch_forest": 0.8, "taiga": 0.5, "wetland": 0.9, "shore": 0.5, "meadow": 0.3 }, "mudDistance": 70 },
       "density": 0.5,
       "group": [1, 6],
       "homeRadius": 50,
       "senses": { "alert": 35, "flee": 18, "hearing": 1.2, "nightVision": 0.9, "groupAlarm": 0.9 },
-      "needs": { "hungerPerMinute": 0.08, "fatiguePerMinute": 0.03 },
+      "needs": { "hungerPerMinute": 0.08, "fatiguePerMinute": 0.03, "wallowPerMinute": 0.06 },
       "sexes": [
         { "id": "male", "label": "Keiler", "share": 0.3 },
         { "id": "female", "label": "Bache", "share": 0.7 }
@@ -312,11 +312,14 @@
         { "id": "wander", "type": "wander", "weight": 0.5, "duration": [8, 20], "gait": "walk", "radius": 20,
           "considerations": [["random", [[0, 0.4], [1, 1]]], ["fatigue", [[0, 1], [1, 0.2]]]] },
         { "id": "alert", "type": "alert", "weight": 1.5, "duration": [2, 6], "sound": "grunt", "soundChance": 0.5,
-          "considerations": [["alarm", [[0, 0], [0.15, 0.6], [0.5, 1]]]] },
+          "considerations": [["alarm", [[0.08, 0], [0.2, 0.6], [0.5, 1]]]] },
         { "id": "flee", "type": "flee", "weight": 3.0, "duration": [5, 10], "gait": "run", "distance": 40, "sound": "squeal", "soundChance": 0.7,
           "considerations": [["threat", [[0, 0], [0.55, 0.1], [0.75, 1]]]] },
         { "id": "rest", "type": "rest", "weight": 1.0, "duration": [30, 90],
           "considerations": [["fatigue", [[0, 0.2], [1, 1]]], ["hour", [[0, 0.2], [6, 0.4], [9, 1], [16, 1], [19, 0.2], [24, 0.2]]]] },
+        { "id": "wallow", "type": "wallow", "weight": 1.4, "duration": [40, 120], "gait": "walk", "sound": "grunt", "interval": [4, 10],
+          "considerations": [["wallowNeed", [[0, 0], [0.35, 0.15], [0.8, 1]]], ["temperature", [[0.1, 0.4], [0.5, 0.8], [0.8, 1.2]]],
+                             ["nearMud", [[0, 0.5], [1, 1]]], ["rain", [[0, 1], [1, 0.7]]]] },
         { "id": "follow", "type": "follow", "weight": 1.5, "duration": [3, 8], "gait": "trot",
           "considerations": [["groupDistance", [[0, 0], [0.5, 0.25], [1, 1]]]] }
       ]

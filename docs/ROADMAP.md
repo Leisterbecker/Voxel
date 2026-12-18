@@ -218,7 +218,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [ ] Mittlere Stufe (D10): Gruppen ohne Entitäten bis ~250 m, Wanderungen; ferne Populationen je Region
 - [x] Waldkauz (nachts rufen, tagsüber in der Krone) und Feldgrille (zirpt abends/nachts bei Wärme, eigene Nahzone)
 - [x] Wildschwein (Rotte mit Frischlingen) und Rotfuchs (D-C7)
-- [ ] Weitere Arten: Fische, weitere Insekten, Fledermäuse; Suhlen der Wildschweine an Schlamm (`probe.ground`)
+- [x] Wildschweine suhlen im Schlamm der Worldgen-Suhlen (D-C8)
+- [ ] Schlammiges Fell nach dem Suhlen (Variante mit dunkleren Beinen/Flanken oder Tönung je Instanz), Malbäume
+- [ ] Weitere Arten: Fische, weitere Insekten, Fledermäuse
 - [ ] Jahreszeiten (Winterfell, Brunft, Gesang im Frühjahr), Tiere untereinander (Räuber und Beute)
 - [ ] NPCs: Dorfbewohner mit Tagesablauf (Wege, Arbeit, Schlafen), Gespräche
 - [x] Interaktionskarte: Körper drücken Pflanzen weg und treten sie nieder, Zurückfedern (`interactionAt`, D-W8)
