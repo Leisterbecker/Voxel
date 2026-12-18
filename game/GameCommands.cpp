@@ -288,10 +288,16 @@ void Game::registerCommands() {
         log::info("{:.0f} FPS, GPU {:.2f} ms, Aufloesung {}x{}, Bearbeitete Chunks {}", 1000.0 / std::max(1e-3, lastFrameMs_),
                   renderer_.gpuFrameMs(), renderer_.renderExtent().width, renderer_.renderExtent().height, st.modifiedChunks);
         std::map<std::string, int> perMat;
-        for (const auto& l : gpuWorld_.lights()) perMat[materials_->get(l.material).name]++;
-        std::string mats;
+        std::map<int, int> perLevel;
+        const auto lights = gpuWorld_.lights();
+        for (const auto& l : lights) {
+            perMat[materials_->get(l.material).name]++;
+            perLevel[l.level]++;
+        }
+        std::string mats, levels;
         for (const auto& [name, n] : perMat) mats += std::format(" {} {}", name, n);
-        log::info("Leuchtende Voxel: {} Kaesten in Ebene 0 ({} ), {} direkt abgetastet", gpuWorld_.lights().size(), mats,
+        for (const auto& [level, n] : perLevel) levels += std::format(" E{} {}", level, n);
+        log::info("Leuchtende Voxel: {} Kaesten ({} ;{} ), {} direkt abgetastet", lights.size(), mats, levels,
                   renderer_.lightCount());
     });
 

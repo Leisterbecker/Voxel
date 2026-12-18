@@ -425,13 +425,14 @@ void Renderer::createPipelines() {
     cloudsAdvectPipeline_ = create("clouds_advect.comp.spv");
 }
 
-// The emissive boxes of the level-0 grid on the GPU that contribute most at the camera (D-R2): brightness times
+// The emissive boxes on the GPU (level 0 and coarser levels outside the finer boxes, D-R8) that contribute most at the
+// camera (D-R2): brightness times
 // surface over squared distance. Indirect rays skip the emission of exactly these boxes (trace.glsl), so any
 // subset is consistent; caves full of small crystals below a village do not push its lamps out of the list.
 void Renderer::selectLights(FrameUniforms& u, Frame& f) {
     lightCount_ = 0;
     u.lights = vec4(0.0f);
-    const auto& all = world_->lights();
+    const std::vector<GpuWorld::LightBox> all = world_->lights();
     if (!lightSampling || all.empty()) return;
     // Render-relative coordinates from the low 32 bits (the origin in the uniforms is truncated the same way).
     auto rel = [&](const i64vec3& a) {

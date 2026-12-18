@@ -1098,3 +1098,23 @@ jede Rinne flach. Klammen entstehen deshalb gezielt in der Hydrologie-Kachel (`h
 - Klammen sind selten: Die meisten Bäche fließen um die Gebirgsstöcke herum oder in breiten Tälern. Gefunden werden sie
   über die Kartendifferenz (`--map-layer height` alt/neu) oder die Testszene `scenes/gorges.json`.
 Kosten: Hydrologie-Kachel ≈ +5 % (290 → 310 ms, Speicher +0,5 MB je Kachel), Chunk-Generierung unverändert.
+
+## D-R8 – Leuchtende Voxel auch in gröberen Ebenen direkt abtasten
+D-R2 tastete Lampen nur für Treffer in Ebene 0 ab, und die Lichtliste enthielt nur Kästen aus Ebene-0-Chunks. Bei
+kleinem Gitter (`headless.json`: Ebene 0 reicht ±19 m, das LOD-Ellipsoid noch weniger) liegen beleuchtete Wände schon
+in Ebene 1 oder 2 und bekamen Lampenlicht nur über den zufälligen indirekten Strahl.
+* **Liste aus allen Ebenen**: `GpuWorld` baut beim Grid-Upload jeder Ebene deren Kästen (die Records führen sie ohnehin
+  je Chunk), in Ebene-0-Voxeln. `lights()` liefert Ebene 0 und je gröbere Ebene die Kästen, die die Box der nächst-
+  feineren Ebene nicht berühren (dort zeigt die feinere Ebene dieselbe Lampe; teilweise überlappende Kästen am Rand
+  fallen weg und bleiben beim Abprall). Der Renderer wählt wie bisher die 32 mit dem größten Beitrag an der Kamera.
+* **Abtastung auf jeder Ebene**: Ein Treffer der Ebene L tastet die Kästen auf das Voxelraster von L vergrößert ab
+  (`lightBoxAt`; grobe Lampenvoxel entstehen per Mehrheit aus 2^L feinen und liegen darin) und schickt den
+  Schattenstrahl ab Ebene L, wie seinen indirekten Strahl. Ein Voxel der Ebene l gehört zu einem Licht, wenn Material
+  und Mittelpunkt im auf l vergrößerten Kasten passen (`voxelOfLight`) – dieselbe Regel nutzen Schattenstrahl und
+  Abprall-Ausschluss (`emissionSampledDirectly`), so wird nichts doppelt oder gar nicht gezählt. Ebene 0 unverändert.
+Messung (lavapipe, Nacht, 30 m vor der Laterne in Steinbrunn, Wand in Ebene 1/2, 8 Bilder bei stehender Kamera):
+zeitliche Standardabweichung Fassade mit Lampen 0,87 → 0,63, Boden an der Laterne 1,39 → 1,32, Wand daneben gleich;
+mittlere Helligkeit gleich (13,2/13,1, 26,7/26,8, 22,9/23,0). Kosten: indirekter Pass +18 %, gesamt ≈ +7 % (nachts,
+große Streuung); tags fallen die meisten Lichter unter `renderer.lightThreshold` und kosten nichts. `stats` nennt die
+Kästen je Ebene.
+
