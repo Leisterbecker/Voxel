@@ -194,6 +194,11 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       Wege, Spuren früherer Edits.
 4. - [ ] **Großformen**: Klammen, Felsbögen, Tafelberge, Wasserfälle (mit Rendering), Karstquellen, Findlingsfelder –
       Orientierungspunkte, die man von Weitem sieht.
+      - [x] Findlingsfelder, Riesenfindlinge, Felsbögen, Felsnadeln, Hoodoos als Felder von POIs (D-G10)
+      - [ ] Tafelberge (Geländeform vor der Hydrologie)
+      - [ ] Klammen (schmale, tiefe Flussrinnen durch Rücken)
+      - [ ] Wasserfälle (Stufen in steilen Flussabschnitten; Bewegung/Gischt mit Rendering, Rauschen mit Sound)
+      - [ ] Karstquellen (Quelltöpfe am Hangfuß, Abfrage für Punkt 7)
 5. - [ ] **Handgemachte Bausteine**: kuratierte Vorlagen (`.vox` oder Generator-Szenen) – Einsiedlerhaus, verlassener
       Hof, Hochsitz, Köhlerplatz – passend platziert und ans Gelände angepasst.
 6. - [ ] **Einzigartigkeit über Seltenheit**: Seltenheitsskala; Riesenbaum, versteinerter Wald, Kristallgrotte an der

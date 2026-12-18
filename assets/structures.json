@@ -113,6 +113,12 @@
     { "id": "well", "generator": "well", "variants": 1, "sink": 0, "replaceSolid": true },
     { "id": "lamp_post", "generator": "lamp_post", "variants": 1, "sink": 0 },
     { "id": "tower", "generator": "tower", "variants": 6, "sink": 0.2, "replaceSolid": true },
+    {"id": "erratic", "//": "Findling (D-G10): granite block left by the ice; fields of them as point of interest", "generator": "erratic", "variants": 8, "sink": 0.5, "params": {"size": [1.8, 3.0], "mossAmount": 0.25}},
+    {"id": "erratic_giant", "generator": "erratic", "variants": 4, "sink": 0.8, "params": {"size": [3.0, 4.2], "splitChance": 0.35, "splitGap": 0.35, "tall": [0.75, 1.0]}},
+    {"id": "rock_arch", "//": "Felsbogen (D-G10): sandstone fin with a weathered opening", "generator": "rock_arch", "variants": 2, "sink": 0.3, "params": {"span": [11, 20], "height": [9, 16], "thickness": [2.4, 4.0], "lichen": "lichen_yellow", "lichenAmount": 0.06}},
+    {"id": "rock_arch_stone", "generator": "rock_arch", "variants": 2, "sink": 0.3, "params": {"stone": "stone", "stoneAlt": "stone_dark", "stoneLight": "stone_light", "lichenAmount": 0.3, "mossAmount": 0.15, "span": [10, 16], "height": [8, 13]}},
+    {"id": "rock_needle", "//": "Felsnadel (D-G10): tall spire of layered rock, above the treetops", "generator": "rock_needle", "variants": 4, "sink": 0.3, "params": {"height": [18, 34], "radius": [2.4, 4.2]}},
+    {"id": "hoodoo", "generator": "rock_needle", "variants": 5, "sink": 0.3, "params": {"stone": "sandstone_orange", "stoneAlt": "sandstone_red", "stoneLight": "sandstone_light", "cap": "sandstone_red_dark", "capChance": 0.7, "height": [7, 15], "radius": [1.8, 3.0], "lichen": "lichen_yellow", "lichenAlt": "lichen_yellow", "lichenAmount": 0.05, "mossAmount": 0.0}},
     { "id": "stone_circle", "generator": "stone_circle", "variants": 3, "sink": 0.2 },
     { "id": "ruins", "cover": { "material": "ivy", "alt": "ivy_light", "amount": 0.55, "height": 3.5 }, "generator": "ruins", "variants": 5, "sink": 0.2, "replaceSolid": true }
   ]

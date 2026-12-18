@@ -1654,6 +1654,227 @@ VoxelModel snag(Ctx& c) {
     return b.build();
 }
 
+// ---------------------------------------------------------------------------- landforms (D-G10)
+// Landmarks seen from afar: glacial erratics, rock arches, rock needles. Large models: the shapes are signed-distance
+// style fields rasterized per real voxel (ModelBuilder::field), the surface treatment works on design cells.
+
+// Crust on exposed faces: lichen spots on all faces, moss on upward faces. Only cells with an air neighbour.
+struct Crust {
+    MaterialId lichen = AIR, lichen2 = AIR, moss = AIR;
+    float lichenAmount = 0.0f, mossAmount = 0.0f; // 0..1 share of the faces
+    float scale = 0.12f;                          // noise frequency (1 / design units)
+};
+void weatherSurface(ModelBuilder& b, ivec3 lo, ivec3 hi, const Crust& cr, u64 seed) {
+    if (cr.lichenAmount <= 0.0f && cr.mossAmount <= 0.0f) return;
+    auto solid = [&](ivec3 p) { return b.get(p) != AIR; };
+    std::vector<std::pair<ivec3, MaterialId>> out;
+    for (int z = lo.z; z < hi.z; ++z)
+        for (int y = lo.y; y < hi.y; ++y)
+            for (int x = lo.x; x < hi.x; ++x) {
+                const ivec3 p(x, y, z);
+                if (!solid(p)) continue;
+                const bool up = !solid(p + ivec3(0, 1, 0));
+                if (!up && solid(p + ivec3(1, 0, 0)) && solid(p - ivec3(1, 0, 0)) && solid(p + ivec3(0, 0, 1)) &&
+                    solid(p - ivec3(0, 0, 1)) && solid(p - ivec3(0, 1, 0)))
+                    continue;
+                const vec3 q = vec3(p) * cr.scale;
+                if (up && cr.mossAmount > 0.0f && valueNoise3(q, seed) > 0.55f - cr.mossAmount * 0.9f) {
+                    out.push_back({p, cr.moss});
+                    continue;
+                }
+                if (cr.lichenAmount > 0.0f) {
+                    const float n = valueNoise3(q * 2.2f, seed + 1);
+                    if (n > 0.6f - cr.lichenAmount * 0.6f)
+                        out.push_back({p, cr.lichen2 != AIR && valueNoise3(q * 4.0f, seed + 2) > 0.35f ? cr.lichen2 : cr.lichen});
+                }
+            }
+    for (const auto& [p, m] : out) b.set(p, m);
+}
+
+// Glacial erratic (Findling): a large, rounded block of foreign rock (granite) left by the ice, lying on meadow or
+// forest floor. Ground smooth with a few broad faces; sometimes split by frost into two halves.
+VoxelModel erratic(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId rock = c.mat("stone", "granite");
+    const MaterialId rockAlt = c.mat("stoneAlt", "granite_dark");
+    const float s = c.lenRange("size", 25, 45); // radius (design units)
+    const vec3 r(s * rng.range(0.95f, 1.3f), s * c.rangeParam("tall", 0.55f, 0.8f), s * rng.range(0.75f, 1.05f));
+    const int ext = static_cast<int>(std::max(r.x, r.z) * 1.25f) + 4;
+    const int top = static_cast<int>(r.y * 1.7f) + 4;
+    ModelBuilder b({-ext, -top / 2, -ext}, {ext, top, ext}, c.scale);
+    const u64 seed = rng.next();
+    const vec3 center(0, r.y * 0.55f, 0);
+    // Rounded block: ellipsoid with low-frequency bulges and a flattened base.
+    std::vector<std::pair<vec3, float>> faces; // ground faces: normal, distance
+    for (int i = rng.rangeInt(2, 4); i > 0; --i)
+        faces.push_back({glm::normalize(vec3(rng.range(-1, 1), rng.range(-0.1f, 0.9f), rng.range(-1, 1))),
+                         rng.range(0.78f, 0.95f)});
+    const bool split = rng.chance(c.num("splitChance", 0.2f));
+    const vec3 splitN = glm::normalize(vec3(rng.range(-1, 1), rng.range(-0.15f, 0.15f), rng.range(-1, 1)));
+    const float gap = c.lenNum("splitGap", 2.5f);
+    const float grain = 3.2f / s;
+    b.field(vec3(-ext, -top / 2, -ext), vec3(ext, top, ext), [&](vec3 p) -> MaterialId {
+        const vec3 d = (p - center) / r;
+        float dist = glm::length(d) - 0.12f * valueNoise3(p * (1.3f / s), seed);
+        if (dist > 1.0f) return AIR;
+        for (const auto& [n, k] : faces)
+            if (glm::dot(d, n) > k) return AIR;
+        if (split && std::abs(glm::dot(p - center, splitN)) < gap * (0.6f + 0.4f * (p.y - center.y) / r.y + 0.4f))
+            return AIR;
+        return valueNoise3(p * grain, seed + 3) > 0.3f ? rockAlt : rock;
+    });
+    Crust cr;
+    cr.lichen = c.mat("lichen", "lichen");
+    cr.lichen2 = c.mat("lichenAlt", "lichen_yellow");
+    cr.moss = c.mat("moss", "moss");
+    cr.lichenAmount = c.num("lichenAmount", 0.45f);
+    cr.mossAmount = c.num("mossAmount", 0.35f);
+    weatherSurface(b, ivec3(-ext, -top / 2, -ext), ivec3(ext, top, ext), cr, rng.next());
+    return b.build();
+}
+
+// Layered rock: material by height band (strata), bands wavy and of varying thickness.
+struct Strata {
+    std::vector<MaterialId> bands;
+    float thickness = 12.0f; // design units
+    MaterialId pick(vec3 p, u64 seed) const {
+        const float y = p.y + 4.0f * valueNoise3(p * 0.03f, seed) + 1.5f * valueNoise3(p * 0.15f, seed + 1);
+        const i64 k = static_cast<i64>(std::floor(y / thickness));
+        return bands[hash2(k, 0, seed) % bands.size()];
+    }
+};
+Strata strata(Ctx& c, const char* a, const char* b2, const char* b3) {
+    Strata st;
+    st.bands = {c.mat("stone", a), c.mat("stoneAlt", b2), c.mat("stoneLight", b3)};
+    st.bands.push_back(st.bands[0]); // main rock twice as common
+    st.thickness = c.lenRange("strata", 8, 16);
+    return st;
+}
+
+// Rock arch (Felsbogen): a fin of layered rock with an opening weathered through it. Fin along X; the anchor is the
+// ground in the middle of the opening. The fin reaches well below the anchor, so it stands on uneven ground.
+VoxelModel rockArch(Ctx& c) {
+    Rng& rng = c.rng;
+    const Strata st = strata(c, "sandstone_orange", "sandstone_red", "sandstone_light");
+    const float span = c.lenRange("span", 90, 170);      // width of the opening
+    const float height = c.lenRange("height", 70, 130);  // top of the opening above the anchor
+    const float bridge = c.lenRange("bridge", 18, 32);   // rock above the opening
+    const float thick = c.lenRange("thickness", 22, 40); // fin half thickness at the base
+    const float L = span * 0.5f + bridge * rng.range(1.0f, 2.2f) + thick * 0.5f;
+    const float H = height + bridge;
+    const float bottom = c.lenNum("footing", 60.0f);
+    const float holeBottom = height * rng.range(-0.05f, 0.2f);
+    const float holeX = span * rng.range(-0.08f, 0.08f);
+    const float lean = rng.range(-0.12f, 0.12f);
+    const u64 seed = rng.next();
+    const int ex = static_cast<int>(L * 1.15f) + 6, ez = static_cast<int>(thick * 1.5f) + 6;
+    ModelBuilder b({-ex, -static_cast<int>(bottom), -ez}, {ex, static_cast<int>(H * 1.12f) + 6, ez}, c.scale);
+    const float nf = 1.0f / std::max(thick, 10.0f);
+    b.field(vec3(-ex, -bottom, -ez), vec3(ex, H * 1.12f + 6, ez), [&](vec3 p) -> MaterialId {
+        const float y01 = std::clamp(p.y / H, 0.0f, 1.0f);
+        // Cheap rejects before any noise: outside the noisy outline and thickness bounds.
+        if (std::abs(p.z) > thick * 1.25f + 3.0f) return AIR;
+        const float ax = std::abs(p.x - lean * p.y) / L;
+        const float ty = std::max(p.y, 0.0f) / H;
+        const float outline = ax * ax * ax + ty * ty * std::sqrt(ty);
+        if (outline > 1.25f) return AIR;
+        const float hx0 = (p.x - holeX) / (span * 0.5f), hy0 = (p.y - holeBottom) / (p.y > holeBottom ? height - holeBottom : span * 0.22f);
+        if (hx0 * hx0 + hy0 * hy0 < 0.75f) return AIR; // well inside the opening
+        const float n = valueNoise3(p * nf, seed), n2 = valueNoise3(p * (nf * 3.0f), seed + 5);
+        // Outline in XY: superellipse above the ground, full width below.
+        if (outline > 1.0f + 0.18f * n + 0.06f * n2) return AIR;
+        // Thickness: tapers upwards, wavy along the fin.
+        const float half = thick * (1.0f - 0.45f * y01) * (1.0f + 0.25f * valueNoise3(vec3(p.x, p.y, 0) * nf * 0.7f, seed + 2)) + 3.0f * n2;
+        if (std::abs(p.z) > half) return AIR;
+        // Opening: ellipse through the fin, slightly wider in the middle of the fin (weathered).
+        // Below its widest point the opening closes in a shallow trough (worn sill), not a flat cut.
+        const float hx = (p.x - holeX) / (span * 0.5f);
+        const float hy = (p.y - holeBottom) / (p.y > holeBottom ? height - holeBottom : span * 0.22f);
+        const float widen = 1.0f + 0.12f * (1.0f - std::abs(p.z) / std::max(half, 1.0f));
+        if (hx * hx + hy * hy < widen * widen * (1.0f + 0.1f * n2)) return AIR;
+        return st.pick(p, seed + 9);
+    });
+    // Fallen blocks at the feet.
+    const MaterialId rubble = st.bands[0];
+    for (int i = rng.rangeInt(3, 7); i > 0; --i) {
+        const float side = rng.chance(0.5f) ? 1.0f : -1.0f;
+        const vec3 at(rng.range(-L * 0.8f, L * 0.8f), 0, side * thick * rng.range(1.0f, 1.4f));
+        const float rr = rng.range(4, 10);
+        b.blob(at, vec3(rr, rr * 0.7f, rr), rubble, 0.25f, 0.3f, rng.next(), true);
+    }
+    Crust cr;
+    cr.lichen = c.mat("lichen", "lichen");
+    cr.moss = c.mat("moss", "moss");
+    cr.lichenAmount = c.num("lichenAmount", 0.1f);
+    cr.mossAmount = c.num("mossAmount", 0.0f);
+    weatherSurface(b, ivec3(-ex, 0, -ez), ivec3(ex, static_cast<int>(H * 1.12f) + 6, ez), cr, rng.next());
+    return b.build();
+}
+
+// Rock needle (Felsnadel): a tall, tapering spire of layered rock with ledges, sometimes with a wider cap stone
+// (hoodoo). Reaches below the anchor for uneven ground.
+VoxelModel rockNeedle(Ctx& c) {
+    Rng& rng = c.rng;
+    const Strata st = strata(c, "stone", "stone_dark", "stone_light");
+    const float H = c.lenRange("height", 120, 240);
+    const float R0 = c.lenRange("radius", 22, 38);
+    const float bottom = c.lenNum("footing", 100.0f);
+    const float taper = rng.range(0.45f, 0.7f);
+    const vec2 lean(rng.range(-0.1f, 0.1f), rng.range(-0.1f, 0.1f));
+    const bool cap = rng.chance(c.num("capChance", 0.0f));
+    const MaterialId capMat = c.mat("cap", "stone_dark");
+    const float capR = R0 * rng.range(0.65f, 0.9f), capH = R0 * rng.range(0.35f, 0.55f);
+    const float neck = cap ? 0.75f : 1.0f;
+    const u64 seed = rng.next();
+    const float ledge = st.thickness * rng.range(1.2f, 2.0f);
+    const int ext = static_cast<int>(R0 * 1.5f + std::max(std::abs(lean.x), std::abs(lean.y)) * H) + 6;
+    const int topY = static_cast<int>(H + (cap ? capH * 2 : 0)) + 6;
+    ModelBuilder b({-ext, -static_cast<int>(bottom), -ext}, {ext, topY, ext}, c.scale);
+    const float nf = 1.0f / R0;
+    b.field(vec3(-ext, -bottom, -ext), vec3(ext, topY, ext), [&](vec3 p) -> MaterialId {
+        const float t = std::max(p.y, 0.0f) / H;
+        const vec2 axis = lean * (p.y * t);
+        const vec2 d = vec2(p.x, p.z) - axis;
+        const float rd = glm::length(d);
+        // Cheap reject before any noise: well outside the widest possible radius at this height.
+        const float rmaxHere = cap && p.y > H - capH ? capR * 1.3f + 4.0f
+                                                     : R0 * (1.0f - taper * t) * 1.3f + 4.0f + (p.y < 0.0f ? -p.y * 0.4f : 0.0f);
+        if (rd > rmaxHere) return AIR;
+        const float n = valueNoise3(p * nf, seed), n2 = valueNoise3(p * (nf * 3.5f), seed + 3);
+        if (cap && p.y > H - capH * 0.5f) {
+            // Cap stone: a squat, wider block on the slender neck.
+            const float cy = (p.y - H) / capH;
+            if (cy > 1.0f + 0.2f * n) return AIR;
+            if (rd < capR * (1.0f - 0.35f * cy * cy) + 3.0f * n2) return capMat;
+            return AIR;
+        }
+        if (p.y > H * (1.0f + 0.04f * n)) return AIR;
+        // Radius: tapers, with ledges at the strata (harder bands stand out) and a rounded tip.
+        const float band = std::sin(p.y / ledge * 2.0f * PI + 3.0f * n);
+        float rad = R0 * (1.0f - taper * t) * (cap ? glm::mix(1.0f, neck, glm::smoothstep(0.6f, 0.95f, t)) : 1.0f);
+        rad *= 1.0f + 0.05f * band * (0.6f + 0.6f * n2) + 0.18f * n;
+        if (!cap) rad *= std::sqrt(std::max(0.0f, 1.0f - std::pow(t, 6.0f)));
+        rad += 2.5f * n2 + (p.y < 0.0f ? -p.y * 0.4f : 0.0f);
+        if (rd > rad) return AIR;
+        return st.pick(p, seed + 9);
+    });
+    // Scree at the foot.
+    const MaterialId rubble = st.bands[0];
+    for (int i = rng.rangeInt(4, 9); i > 0; --i) {
+        const float a = rng.range(0, 2 * PI), dist = R0 * rng.range(1.0f, 1.5f);
+        const float rr = rng.range(3, 8);
+        b.blob(vec3(std::cos(a) * dist, 0, std::sin(a) * dist), vec3(rr, rr * 0.6f, rr), rubble, 0.3f, 0.35f, rng.next(), true);
+    }
+    Crust cr;
+    cr.lichen = c.mat("lichen", "lichen");
+    cr.lichen2 = c.mat("lichenAlt", "lichen_yellow");
+    cr.moss = c.mat("moss", "moss");
+    cr.lichenAmount = c.num("lichenAmount", 0.25f);
+    cr.mossAmount = c.num("mossAmount", 0.1f);
+    weatherSurface(b, ivec3(-ext, 0, -ext), ivec3(ext, topY, ext), cr, rng.next());
+    return b.build();
+}
+
 using GenFn = VoxelModel (*)(Ctx&);
 const std::unordered_map<std::string, GenFn>& registry() {
     static const std::unordered_map<std::string, GenFn> r = {
@@ -1668,6 +1889,7 @@ const std::unordered_map<std::string, GenFn>& registry() {
         {"wall_ruin", wallRuin},           {"ruin_small", ruinSmall},
         {"reeds", reeds},                  {"lily_pads", lilyPads},       {"waterweed", waterweed},
         {"shells", shells},                {"snag", snag},
+        {"erratic", erratic},              {"rock_arch", rockArch},       {"rock_needle", rockNeedle},
     };
     return r;
 }
