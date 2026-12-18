@@ -128,7 +128,8 @@ assets/          JSON-Daten (siehe README)
 * Schnee als Höhenfeld (D-R6, `shaders/snow.glsl`): Säulen je Ebene-0-Spalte über dem ersten festen Nicht-Pflanzen-
   Voxel, Höhe aus `snowDepthAt` (Spuren sind Rinnen); Bodenkarte, Oberfläche, Maxima in Bindings 28–30, nur bei
   Schnee aktiv (`snow_surface.comp`, `snow_max.comp` im Slot „sky“), Schnitt im Primärstrahl vor dem Voxeltreffer;
-  `renderer.snowRelief.strength 0` schaltet ab.
+  `renderer.snowRelief.strength 0` schaltet ab. Sonnenstrahlen prüfen den Schnee auf 4 m (`shadowRange`), Schneetreffer
+  bekommen Verdeckung aus den Nachbarspalten (`snowAO`, D-R7).
 * Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Licht (akkumuliert, ohne
   Albedo), 6 AO, 7 Laterne, 8 Wind.
 

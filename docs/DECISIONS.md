@@ -1066,3 +1066,19 @@ Simulation das Wetter gerade nicht steuert; Sonne, Temperatur und Schnee passen 
 aus der Sonnenhöhe ableitet (Licht, Himmel, Sterne, Tiere über `SkyLight::day`), folgt von selbst. Feste Uhrzeiten
 bleiben: Tagesablauf in `weather.json`, Morgennebel der Simulation (4–10 Uhr). `sunPath.seasons false` = alte Bahn.
 Test: `weather` druckt Aufgang, Untergang und Mittagshöhe des Tages (`weather day <n>` wechselt den Tag).
+
+## D-R7 – Schatten und Verdeckung des Schnee-Höhenfelds
+D-R6 zeichnete den Schnee nur für Primärstrahlen; Spurwände und Schneekanten warfen keinen Schatten, Spuren wirkten
+bei Sonne flach. Jetzt:
+* **Sonnenschatten**: Der Sonnenstrahl jedes Treffers (Welt und Instanzen, auch der Abzug der Instanzschatten) prüft
+  nach dem Voxelschatten zusätzlich `snowTrace` in derselben gejitterten Richtung, nur auf kurzer Strecke
+  (`renderer.snowRelief.shadowRange`, 4 m): Schneekanten, Spurwände und Ränder werfen weiche Schatten auf Schnee,
+  Halmspitzen, Steine und Tierbeine. Längere Schatten des Schnees gibt es nicht (der Schnee ist höchstens Kniehoch).
+* **Verdeckung** (`snowAO`, nur für Schneetreffer): je 8 Richtungen der steilste Anstieg zu den Nachbarspalten in 1, 2
+  und 4 Spalten Abstand als Sinus des Horizontwinkels, gemittelt; multipliziert die Voxel-AO (wirkt so auf das
+  indirekte Licht). Spursohlen und der Fuß von Kanten werden dunkler, offener Schnee bleibt 1. 24 Lesezugriffe auf die
+  Oberflächenkarte, keine Strahlen.
+* Abprallstrahlen sehen den Schnee weiterhin nicht.
+Kosten (lavapipe, Dorf bei 25 cm Schnee, klar, 16 Uhr, abwechselnd): Raymarch 153 → 164 ms (+7 %, große Streuung),
+gesamt +3 %. Ohne Schnee unverändert (der Test steigt sofort aus). `shadowRange 0` schaltet die Schatten ab.
+

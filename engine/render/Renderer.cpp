@@ -818,7 +818,8 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     // Snow height field (D-R6) only while there is snow to draw; the passes are skipped otherwise.
     const bool snowActive = snowRelief > 0.0f && snowMaterial != 0 && atmosphere_.snow.x > 0.004f &&
                             (static_cast<u32>(u.flags.x) & FEATURE_WEATHER) != 0;
-    u.snowRelief = vec4(static_cast<float>(snowMaterial), snowActive ? 1.0f : 0.0f, std::max(snowReliefFade, 1.0f), 0.0f);
+    u.snowRelief = vec4(static_cast<float>(snowMaterial), snowActive ? 1.0f : 0.0f, std::max(snowReliefFade, 1.0f),
+                        std::max(snowShadowRange, 0.0f) / std::max(u.camPos.w, 1e-4f));
     std::memcpy(f.uniforms.mapped, &u, sizeof(u));
     std::memcpy(f.atmosphere.mapped, &atmosphere_, sizeof(atmosphere_));
     prev_ = u;
