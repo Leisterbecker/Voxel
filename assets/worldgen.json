@@ -39,12 +39,14 @@
     "oldPathWidth": 1.0,
     "mudDepth": 0.3,
     "//2": "D-G4: worn trails and cart ruts (depth in m), puddles in flat worn spots, overgrown verges, loose stones.",
-    "trailDepth": 0.1, "rutDepth": 0.14, "puddleDepth": 0.08, "puddleShare": 0.14, "vergeWidth": 0.7, "stoneChance": 0.025
+    "trailDepth": 0.1, "rutDepth": 0.14, "puddleDepth": 0.08, "puddleShare": 0.14, "vergeWidth": 0.7, "stoneChance": 0.025,
+    "//3": "D-G9: old paths on slopes sink into hollow lanes: depth in m, width factor of the cut, coarse slope range from none to full depth.",
+    "hollowWayDepth": 1.3, "hollowWayWidth": 1.8, "hollowWaySlope": [0.07, 0.25]
   },
   "site": {
     "//": "Site conditions (D-G5): moisture = moistureBase + humidity*climate + nearWater*(water within waterReach m, low above it) + drainage*flow + aspect*northness - free-draining sand/rock. Sand plains: sandShare of the area, features of sandScale m; low river terraces get terraceSand. rockSlope: coarse gradient range (rise per m) from deep to shallow rocky soil.",
     "moistureBase": 0.15, "humidity": 0.6, "nearWater": 0.35, "waterReach": 40.0, "drainage": 0.25, "aspect": 0.12,
-    "sandScale": 350.0, "sandShare": 0.18, "terraceSand": 0.6, "rockSlope": [0.55, 1.0]
+    "sandScale": 350.0, "sandShare": 0.18, "terraceSand": 0.6, "rockSlope": [0.55, 1.0], "ageScale": 260.0
   },
   "moss": {
     "//": "Moss on the north side (-z) of bark and stone (D-G6): strength from the site moisture range, fades out above `height` m on trunks, `top` = weight of upward faces (logs, rocks), patches of `patchSize` m.",

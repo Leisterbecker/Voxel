@@ -185,7 +185,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       - [x] Wildwechsel und Trampelpfade zum Wasser entlang des Abflussbaums (D-G7)
 2. - [x] **Kanten und Übergänge** (D-G8; Höhengrenzen/Baumgrenze noch offen): Biomgrenzen als eigene Zonen – Waldmantel (Büsche, Jungbäume), Schilfgürtel,
       Geröllfelder am Hangfuß – statt harter Wechsel.
-3. - [ ] **Alter und Zerfall**: Bäume in Altersstufen, umgestürzte Riesen mit Jungwuchs, Efeu an Ruinen, eingesunkene
+3. - [x] **Alter und Zerfall** (D-G9; Spuren früherer Edits warten auf Persistenz): Bäume in Altersstufen, umgestürzte Riesen mit Jungwuchs, Efeu an Ruinen, eingesunkene
       Wege, Spuren früherer Edits.
 4. - [ ] **Großformen**: Klammen, Felsbögen, Tafelberge, Wasserfälle (mit Rendering), Karstquellen, Findlingsfelder –
       Orientierungspunkte, die man von Weitem sieht.

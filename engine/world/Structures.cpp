@@ -83,6 +83,14 @@ void StructureLibrary::load(const nlohmann::json& j, MaterialRegistry& materials
         s.maxSlope = def.value("maxSlope", s.maxSlope);
         s.nearWater = def.value("nearWater", false);
         if (def.contains("site")) s.site.parse(def["site"]);
+        if (def.contains("cover")) {
+            const auto& cv = def["cover"];
+            s.cover.material = materials.id(cv.value("material", std::string("ivy")));
+            s.cover.alt = materials.id(cv.value("alt", cv.value("material", std::string("ivy"))));
+            s.cover.amount = cv.value("amount", 0.5f);
+            s.cover.height = cv.value("height", 3.0f) / voxelSize;
+            if (cv.contains("moisture")) s.cover.moisture = vec2(cv["moisture"][0].get<float>(), cv["moisture"][1].get<float>());
+        }
         if (def.contains("companions"))
             for (const auto& c : def["companions"]) {
                 Structure::Companion comp;

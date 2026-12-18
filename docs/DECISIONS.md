@@ -870,3 +870,22 @@ Schlamm schnell) und der Eingabe `nearMud`; Temperatur und Regen gewichten über
 erreichbare Suhle (Teilpfad endet weiter als 4 m entfernt) vergisst das Tier sie, statt am Hindernis zu hängen.
 Gruppenansteckung der Flucht nur noch von Tieren, die die Gefahr selbst wahrnehmen (`Perception::sensed`) – vorher
 hielt sich eine Rotte mit `groupAlarm` 0,9 gegenseitig dauerhaft auf der Flucht.
+
+## D-G9 – Alter und Zerfall: Bestandsalter, umgestürzte Riesen, Efeu, Hohlwege
+Roadmap „Welt mit Charakter“, Punkt 3.
+- **Bestandsalter** `SiteInfo::age` (0 junger Aufwuchs … 1 Altbestand): großflächiges Wertrauschen (`site.ageScale`,
+  260 m), zu beiden Enden gestreckt. Regelfenster `age` in `"site"`. Junge Eichen/Buchen (`oak_young`, `beech_young`,
+  kleine Varianten von `tree_broadleaf`) und `spruce_small` wachsen in jungen Beständen, alte Eichen, Totholz und
+  Baumleichen in alten; normale Eichen werden im jungen Bestand seltener.
+- **Umgestürzte Riesen** (`fallen_giant`): liegender Großstamm (`fallen_log` mit `rootPlate`: aufgestellter Wurzelteller
+  aus Erde mit Wurzelsträngen am Stammfuß) in Altbeständen. Über Begleiter (D-G6) wachsen daneben Jungbäume (Birke,
+  junge Fichte; `maxLevel` 7, damit sie auch von weitem stehen), Büsche, Farne und Pilze.
+- **Efeu** (`"cover"` je Struktur): beim Stempeln wachsen auf im Modell freien Seitenflächen von unten nach oben
+  senkrechte Stränge (Rauschen entlang der Wand gestaucht in der Höhe), Anteil `amount`, Ausdünnen bis `height`.
+  Die Menge skaliert mit der Standortfeuchte am Anker (`moisture`-Bereich, einmal je Stempelaufruf) – keine Ranken in den
+  Badlands. Bisher an Mauerresten und Ruinen; neue Materialien `ivy`, `ivy_light`.
+- **Hohlwege**: alte Wege an Hängen (grobes Gefälle `hollowWaySlope`) schneiden sich bis `hollowWayDepth` (1,3 m) mit
+  steilen Böschungen ins Gelände (Breite `hollowWayWidth` × Wegbreite). Platzierungen meiden die Böschungen
+  (`onGroundFeature` prüft die Absenkung).
+- Offen: „Spuren früherer Edits“ brauchen gespeicherte Edits (Persistenz), daher noch nicht.
+Kosten: Chunk-Generierung +2–6 % (mehr Inhalt: Riesen mit Begleitern, Jungbäume). Testszene `scenes/age.json`.
