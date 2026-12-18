@@ -10,6 +10,7 @@
 #include <nlohmann/json_fwd.hpp>
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace vox {
@@ -59,6 +60,9 @@ struct AtmosphereState {
 AtmosphereState lerp(const AtmosphereState& a, const AtmosphereState& b, float t);
 // Overwrites the fields present in `j` (others keep their value); unknown keys throw with the key's name.
 void readAtmosphereState(const nlohmann::json& j, AtmosphereState& state);
+// Float fields of the state by their JSON name (console variables `weather.<name>`); nullptr if unknown.
+float* atmosphereField(AtmosphereState& state, std::string_view name);
+std::vector<std::string> atmosphereFieldNames();
 
 struct WeatherPreset {
     std::string name;  // identifier used in JSON and on the command line

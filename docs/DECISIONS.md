@@ -922,3 +922,27 @@ daher einen schwachen Glanz aus dem ganzen Himmel (`rainRippleSheen`). Alles Dir
 Ort aus G-Buffer-Position und Normale. Beides nur, wo Regen hinkommt (`precipExposure`), skaliert mit der Intensität.
 Uniforms: `Atmosphere.ripples`, `Atmosphere.splash` (am Ende angehängt). In Skripten/Screenshots ist die Zeit fest
 (`render.animTime 0`), die Ringe stehen dann still.
+
+## D-W12 – Volumetrische Wolken in einer Richtungskarte um die Kamera
+Statt der flachen Wolkenschicht marschiert `clouds.comp` die Wolkenschicht (Kugelschalen Basis/Oberkante, also
+richtige Entfernung am Horizont) für jede Richtung der oberen Halbkugel in eine **Richtungskarte** (`cloudMap`,
+Binding 27, 1536 × 384 rgba16f: Licht vormultipliziert + Deckung; u = Azimut, v = √Höhe für mehr Texel am Horizont).
+Wolken sind Kilometer entfernt, eine Karte je Richtung gilt deshalb für das ganze Bild und für **alle** Strahlen, die
+den Himmel sehen (Primärstrahl, Wasser- und Pfützenspiegelung, indirekte Strahlen) – ein bildschirmbezogener Pass
+hätte Spiegelungen und Abprall nicht bedient. Je Bild wird 1/16 der Texel neu berechnet (je 4×4-Block einer, verstreute
+Reihenfolge), mit Zufallsversatz der Proben (Goldener-Schnitt-Folge je Texel) und Überblendung (`blend`); nach einem
+Sprung der Kamera (> 300 m) ersetzen 16 Bilder die Karte. Gelesen wird mit vier bilinearen Abgriffen (Zelt über zwei
+Texel), das verdeckt das Restrauschen.
+**Dichte**: die bisherige Bedeckungskarte (`cloudCoverage`, gleiche Wetterfelder) mit breiterem Kumulus-Rand, darüber
+ein Höhenprofil – Kumulus wachsen dort höher, wo die Bedeckung groß ist (flache Basis, gerundete Kuppeln), Stratus
+bilden eine Decke im unteren Teil, deren Dicke großflächig schwankt –, 3D-Rauschen (`billowSize`) frisst Ballen hinein,
+eine Detail-Oktave franst die Ränder aus; eine kurze Rampe gibt klare Kanten. **Licht**: wenige Proben zur Sonne (bzw.
+zum Mond), drei Mehrfachstreu-Oktaven mit abnehmender Auslöschung und breiterer Phase (Wrenninge/Hillaire), Himmel von
+oben, etwas Bodenlicht von unten; Entfernungsdunst wie zuvor. Schritte höchstens 90 m (streifende Strahlen nehmen mehr),
+leere Strecken mit doppelten Schritten. Blitze leuchten beim Lesen der Karte (sie ändern sich schneller als die Karte).
+Wolkenschatten am Boden nutzen dieselbe verbreiterte Bedeckung. Kosten: eigener Zeitschlitz „Wolken“.
+In Skripten/Screenshots stehen Wolken- und Nebeldrift still (wie `render.animTime 0`), sonst zeigen Texel
+unterschiedlichen Alters versetzte Wolken. Grenzen: über der Wolkenbasis gilt die flache Schicht (keine Wolken von
+oben); bei niedriger Bildrate zeigen ziehende Ränder ein leichtes Punktmuster (Karte wird nicht mit der Drift verschoben).
+`clouds.steps 0` bzw. `cloudVolume.steps 0` schaltet zurück auf die flache Schicht.
+Dazu: jedes Wetterfeld ist Konsolenvariable `weather.<feld>` (manuelles Wetter, sofort, ohne Überblendung).

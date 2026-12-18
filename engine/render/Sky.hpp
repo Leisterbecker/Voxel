@@ -66,6 +66,10 @@ struct AtmosphereUniforms {
                           // left under a foot (compacted), w: rim raised beside tracks (share of the depth)
     vec4 ripples;         // D-W11: x: drop cell (m), y: ring speed (m/s), z: ring life (s), w: ring slope (0 = off)
     vec4 splash;          // D-W11: x: duration (s), y: crown radius (m), z: opacity (0 = off), w: range (m)
+    vec4 cloudMapParams;  // D-W12: x: view ray steps (0 = flat layer), y: weight of a new sample (1 = replace),
+                          //        z: extinction at full density (1/m), w: light ray steps
+    vec4 cloudShape;      // D-W12: x: billow size (m), y: detail size (m), z: erosion, w: light ray length (share of
+                          //        the layer thickness)
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -127,6 +131,16 @@ struct PrecipitationLook {
     float splashDuration = 0.09f, splashRadius = 0.035f, splashOpacity = 0.7f, splashRange = 12.0f;
 };
 
+// Volumetric clouds (assets/atmosphere.json, "cloudVolume", D-W12).
+struct CloudVolumeSettings {
+    int steps = 40;            // samples along a view ray (0 = flat cloud layer as before)
+    int lightSteps = 4;        // samples towards the sun
+    float blend = 0.25f;       // weight of a new sample in the map (averages the jitter over frames)
+    float extinction = 0.03f;  // 1/m at full density
+    float billowSize = 380.0f, detailSize = 90.0f, erosion = 0.6f;
+    float lightLength = 0.6f;  // light ray length as a share of the layer thickness
+};
+
 struct VolumetricSettings {
     int steps = 8;          // samples along the view ray (0 = off, analytic fog only)
     float range = 96.0f;    // meters of the view ray covered by the samples (shadowed); beyond analytic fog
@@ -147,6 +161,11 @@ public:
     AtmosphereUniforms uniforms(float hour, float cameraAltitude, float fogBaseAltitude, float time,
                                 const AtmosphereState& weather, const VolumetricSettings& volumetric) const;
 
+    // Redraw the cloud map from scratch over the next frames (after a jump of the camera or the weather).
+    void refreshClouds() { cloudRefresh_ = 16; }
+    CloudVolumeSettings& cloudVolume() { return cloudVolume_; } // console tuning; call refreshClouds() after a change
+
+    bool freezeDrift = false; // clouds and fog noise stay in place (fixed animation time: scripts, screenshots)
     float moonPhase = 0.42f; // 0 new moon, 0.5 full moon (editable in the debug UI)
     float lightning() const { return flash_; }
     const LightningStrike& strike() const { return strike_; }
@@ -203,6 +222,10 @@ private:
     vec3 rainVelocity_{0.0f, -7.5f, 0.0f};
 
     vec2 cloudDrift_{0.0f};
+    CloudVolumeSettings cloudVolume_;
+    int cloudRefresh_ = 16;     // frames in which the cloud map replaces its texels instead of blending (first frames,
+                                // teleports): every texel is refreshed once in 16 frames
+    dvec3 lastObserver_{0.0};
     vec2 fogDrift_{0.0f};
     float flash_ = 0.0f, flashTimer_ = 0.0f;
     bool restrike_ = false; // the next flash is a return stroke of the same bolt

@@ -104,8 +104,8 @@ assets/          JSON-Daten (siehe README)
   LOD-Ellipsoid um die Kamera (`U.lod`, `lodRegionExit`), das stets in der Box liegt – nur für Primärstrahlen
   (D17, D18).
 * Render-Origin ist auf die gröbste Chunkgröße ausgerichtet → alle Shaderwerte sind kamerarelative Floats.
-* Pässe pro Frame: `sky` (Transmittance- + Sky-View-LUT für Wetter und Sonnenstand, D-W2) →
-  `raymarch` (Primärstrahl + Sonnen-Lichtsample in einen G-Buffer) → `indirect` (1 indirekter
+* Pässe pro Frame: `sky` (Transmittance- + Sky-View-LUT für Wetter und Sonnenstand, D-W2) → `clouds`
+  (1/16 der Wolken-Richtungskarte neu marschieren, D-W12) → `raymarch` (Primärstrahl + Sonnen-Lichtsample in einen G-Buffer) → `indirect` (1 indirekter
   Strahl je 2×2-Block, D-R1) → `temporal` (indirekte Samples gleicher Fläche aus 3×3 Blöcken mitteln, Reprojektion,
   Mittelung nur des Lichts) → `volumetric` (¼ der raygetracten Sonnen-Schattenkarte auffrischen, dann Dunst/Nebel
   mit Lichtschächten in halber Auflösung, zeitlich gemittelt, D-W3) → `exposure`
@@ -131,12 +131,19 @@ assets/          JSON-Daten (siehe README)
   Niederschlag, Nässe, Schneedecke, Gewitter. Nur Floats/Farben → lineare Überblendung. Voreinstellungen und
   Tagesablauf in `assets/weather.json`; Quelle nach Vorrang: Regler (F1) → feste Voreinstellung (F1, `--weather`) →
   Tagesablauf; später setzt ein Wettersystem/die Makrosimulation `WeatherController::setTarget`.
+  Jedes Feld ist auch Konsolenvariable `weather.<feld>` (setzen = manuelles Wetter, ohne Überblendung), z. B.
+  `--exec "set weather.cloudCover 0.6"`.
 * Licht und Himmelsfarben werden **nicht** im Zustand gespeichert, sondern aus Tageszeit + Atmosphäre berechnet
   (render/Sky, `assets/atmosphere.json`): Sonnen-/Mondlicht = Beleuchtungsstärke × Transmission (CPU, gleiche
   Formel wie die LUT), Himmel aus Transmittance- und Sky-View-LUT (Hillaire 2020). Keine festen Himmels- oder
   Nebelfarben im Renderer; `Frame.skyZenith/skyHorizon.rgb` sind unbenutzt (Layout bleibt).
 * `U.sunDir`/`U.sunColor` = Hauptlicht (Sonne, nachts der Mond), inklusive Transmission, ohne Wolken. Wolkenschatten
   multipliziert `sunShadow()` (trace.glsl) pro Punkt.
+* Volumetrische Wolken (D-W12, `shaders/clouds.comp`, Binding 27): Richtungskarte der oberen Halbkugel um die Kamera
+  (1536 × 384), je Bild 1/16 der Texel neu marschiert und überblendet; `skyColor` liest sie für alle Himmelsstrahlen.
+  Dichte = Bedeckungskarte (`cloudCoverage`) × Höhenprofil (Kumulus/Stratus) − 3D-Rauschen; Licht mit Strahl zur
+  Sonne und Mehrfachstreu-Oktaven. Parameter `atmosphere.json` → `cloudVolume`, live `clouds.*`; `clouds.steps 0`
+  = alte flache Schicht. Über der Wolkenbasis gilt weiter die flache Schicht.
 * `gAlbedo.w`: Abstand in Ebene-0-Voxeln, −2 = Himmel (wird bis `A.hazeTint.w` Meter vernebelt), −1 = kein Nebel.
 * Niederschlag (D-W5, `shaders/weather.glsl`): Niederschlagskarte von oben (Binding 21, Unterseite des ersten festen
   Hindernisses + Pflanzendecke) → nasse/verschneite Oberflächen in `shadeHit` und im Abprall, Regen-/Schneepartikel

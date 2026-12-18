@@ -50,6 +50,17 @@ float lerpAngle(float a, float b, float t) {
 
 } // namespace
 
+float* atmosphereField(AtmosphereState& state, std::string_view name) {
+    for (const auto& f : FLOAT_FIELDS)
+        if (name == f.name) return &(state.*f.member);
+    return nullptr;
+}
+std::vector<std::string> atmosphereFieldNames() {
+    std::vector<std::string> names;
+    for (const auto& f : FLOAT_FIELDS) names.emplace_back(f.name);
+    return names;
+}
+
 AtmosphereState lerp(const AtmosphereState& a, const AtmosphereState& b, float t) {
     AtmosphereState r;
     for (const auto& f : FLOAT_FIELDS) r.*f.member = a.*f.member + (b.*f.member - a.*f.member) * t;
