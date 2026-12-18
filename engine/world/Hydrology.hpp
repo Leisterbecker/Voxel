@@ -84,11 +84,14 @@ private:
         float ra, rb;     // half width (voxels)
         float da, db;     // depth (voxels)
         bool fall;        // steep drop: cascade/waterfall
+        float ga = 0, gb = 0;     // gorge strength 0..1 (D-G12): the river cuts through a ridge
+        float rimA = 0, rimB = 0; // gorge rim height (voxels): terrain on both sides at gorgeBand_
     };
     struct Tile {
         i64 x0 = 0, z0 = 0; // voxel coords of grid sample (0,0)
         int n = 0;          // samples per side
         std::vector<float> delta; // erosion delta (voxels)
+        std::vector<float> coarse; // eroded coarse terrain (voxels), only with gorges (D-G12)
         std::vector<float> lake;  // lake surface (voxels) or -inf
         std::vector<float> lakeDist;  // distance (grid cells) to the nearest lake cell, capped at lakeCap_
         std::vector<float> lakeLevel; // surface of that lake (voxels), -inf beyond the cap
@@ -141,6 +144,12 @@ private:
     float shoreSlope_ = 0.6f;                 // rim fall-off outside a water zone (height per horizontal distance)
     float seamBlend_ = 0.0f;                  // half width (voxels) of the blend band at tile borders
     float waterCap_ = 12.0f;
+    // Gorges (D-G12): where the terrain on both sides of a narrow river (at gorgeBand_) stands gorgeDepth_ above the
+    // water, the valley is filled up to that rim and the channel cut in with near-vertical walls.
+    vec2 gorgeDepth_{1e9f, 2e9f};     // voxels: rim height above the water from none to full gorge
+    float gorgeBand_ = 0.0f;          // voxels: half width of the filled band
+    float gorgeMaxHalfWidth_ = 0.0f;  // voxels: wider rivers never form gorges
+    float gorgeWall_ = 0.0f;          // voxels: horizontal width of the walls
     // Game trails (D-G7)
     bool trailsOn_ = false;
     int trailSpacing_ = 8, trailMaxLen_ = 50; // cells

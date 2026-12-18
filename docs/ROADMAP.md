@@ -199,7 +199,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       Orientierungspunkte, die man von Weitem sieht.
       - [x] Findlingsfelder, Riesenfindlinge, Felsbögen, Felsnadeln, Hoodoos als Felder von POIs (D-G10)
       - [x] Tafelberge als Geländeform vor der Hydrologie (D-G11)
-      - [ ] Klammen (schmale, tiefe Flussrinnen durch Rücken)
+      - [x] Klammen: schmale, tiefe Felsspalten, wo ein Bach einen Rücken quert (D-G12)
       - [ ] Wasserfälle (Stufen in steilen Flussabschnitten; Bewegung/Gischt mit Rendering, Rauschen mit Sound)
       - [ ] Karstquellen (Quelltöpfe am Hangfuß, Abfrage für Punkt 7)
 5. - [ ] **Handgemachte Bausteine**: kuratierte Vorlagen (`.vox` oder Generator-Szenen) – Einsiedlerhaus, verlassener
