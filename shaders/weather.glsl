@@ -72,6 +72,20 @@ layout(set = 0, binding = 26, rgba16f) uniform image2D interactionMap;
 const ivec2 INTERACTION_SIZE = ivec2(256, 256);
 
 ivec2 interactionAddr(ivec2 cell) { return (cell % INTERACTION_SIZE + INTERACTION_SIZE) % INTERACTION_SIZE; }
+// Snow track at a world point (D-W10): pressed depth (m), negative on raised rims. Nearest texel (sharp edges).
+float snowTrackAt(vec3 worldM) {
+    ivec2 cell = ivec2(floor(worldM.xz / A.interaction.z));
+    ivec2 rel = cell - ivec2(A.interaction.xy);
+    if (any(lessThan(rel, ivec2(0))) || any(greaterThanEqual(rel, INTERACTION_SIZE))) return 0.0;
+    return imageLoad(interactionMap, interactionAddr(cell)).w;
+}
+// Snow depth (m) at a world point: the weather's depth where snow reaches the ground, minus tracks. For a snow
+// height field in the ray march (Rendering) and anything else that needs the surface.
+float snowDepthAt(vec3 worldM) {
+    float base = A.snow.x * precipExposure(worldM + vec3(0.0, 0.02, 0.0));
+    return max(base - snowTrackAt(worldM), 0.0);
+}
+
 vec3 interactionTexel(ivec2 cell) {
     ivec2 rel = cell - ivec2(A.interaction.xy);
     if (any(lessThan(rel, ivec2(0))) || any(greaterThanEqual(rel, INTERACTION_SIZE))) return vec3(0.0);
@@ -103,12 +117,13 @@ struct SurfaceWeather {
     float wet;    // 0..1
     float snow;   // 0..1
     float puddle; // 0..1 (upward faces of solid ground)
+    float track;  // snow track: share of the depth pressed down (> 0) or raised rim (< 0), D-W10
 };
 
 // Wetness, snow and puddles of a surface point. `worldM`: hit position (m), `n`: face normal, `voxelM`: voxel size
 // of the hit level (m). Snow lies on upward faces and as a thin rim on the side faces just below a snowy top.
 SurfaceWeather surfaceWeather(vec3 worldM, vec3 n, uint flags, float voxelM) {
-    SurfaceWeather s = SurfaceWeather(0.0, 0.0, 0.0);
+    SurfaceWeather s = SurfaceWeather(0.0, 0.0, 0.0, 0.0);
     float wetness = A.weather.z;
     // Snow cover: the weather's, and above the snow line of the last days the ground keeps snow (D-W9).
     float cover = max(A.weather.w, smoothstep(A.climate.x, A.climate.x + A.climate.y, worldM.y) * A.climate.z);
@@ -121,6 +136,12 @@ SurfaceWeather surfaceWeather(vec3 worldM, vec3 n, uint flags, float voxelM) {
     if (cover > 1e-3) {
         if (up) {
             s.snow = snowPattern(worldM.xz, cover) * e;
+            // Tracks (D-W10): shaded until the renderer draws the snow as a height field; thin snow shows the ground
+            // in a track.
+            if (A.snow.x > 1e-3 && s.snow > 0.0) {
+                s.track = clamp(snowTrackAt(worldM) / A.snow.x, -1.0, 1.0);
+                s.snow *= 1.0 - max(s.track, 0.0) * (1.0 - smoothstep(0.02, 0.1, A.snow.x));
+            }
         } else {
             // Rim: the top part of the voxel's side, if the voxel's own top carries snow.
             float rim = min(0.03, 0.3 * voxelM);
@@ -142,7 +163,10 @@ SurfaceWeather surfaceWeather(vec3 worldM, vec3 n, uint flags, float voxelM) {
 vec3 weatherAlbedo(vec3 albedo, SurfaceWeather s, uint flags) {
     float dark = A.surfaceWet.x * ((flags & MAT_PLANT) != 0u ? 0.5 : 1.0);
     albedo *= 1.0 - dark * s.wet - 0.25 * s.puddle;
-    return mix(albedo, A.snowSurface.rgb, s.snow);
+    // Pressed snow is denser and lies in the shadow of the track walls: darker and bluer; rims catch more light.
+    vec3 snowCol = A.snowSurface.rgb * mix(vec3(1.0), vec3(0.62, 0.68, 0.8), clamp(s.track, 0.0, 1.0)) *
+                   (1.0 + 0.08 * clamp(-s.track * 4.0, 0.0, 1.0));
+    return mix(albedo, snowCol, s.snow);
 }
 
 // Specular reflection of wet surfaces and puddles (not accumulated, like the water surface): the sky in the

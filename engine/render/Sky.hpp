@@ -62,6 +62,8 @@ struct AtmosphereUniforms {
     vec4 pushers[16];     // x, z: feet (world m), y: unused, w: radius (m)
     vec4 pusherVel[16];   // xy: horizontal velocity (m/s, x/z), zw: unused
     vec4 climate;         // x: snow line (m), y: its transition width (m), z: snow cover above it, w: humidity
+    vec4 snow;            // D-W10: x: snow depth on open ground (m), y: fresh snow this frame (m), z: share of the depth
+                          // left under a foot (compacted), w: rim raised beside tracks (share of the depth)
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -72,6 +74,13 @@ struct PlantPusher {
 };
 
 // Look of the interaction map (assets/atmosphere.json "interaction").
+// Snow tracks (D-W10): bodies press the snow down to a compacted rest and push up a rim beside the track; fresh
+// snow fills tracks again. Stored in the interaction map (w) on the GPU and mirrored on the CPU for physics.
+struct SnowTrackSettings {
+    float compaction = 0.25f; // share of the depth left under a foot
+    float rim = 0.12f;        // rim height beside a track (share of the depth)
+};
+
 struct InteractionSettings {
     float texel = 0.25f;          // m (256 x 256 texels around the camera)
     float push = 0.3f;            // m, sideways push at the edge of a body
@@ -141,6 +150,9 @@ public:
     void setPushers(const std::vector<PlantPusher>& pushers);
     const InteractionSettings& interaction() const { return interaction_; }
     size_t pusherCount() const { return pushers_.size(); }
+    // Snow depth (m) at a world point after tracks, for physics (D-W10; no roofs: the GPU also applies shelter).
+    float snowDepthAt(dvec3 worldMeters) const;
+    float snowTrackAt(dvec3 worldMeters) const; // pressed depth (m), negative on rims
     // A strike at `distance` m in compass direction `bearingDeg` (0 = north/-z, 90 = east/+x) from the observer.
     // `hold` keeps the bolt lit until the next strike (screenshots, tuning). Placed in the next update().
     void forceStrike(float distance, float bearingDeg, bool hold);
@@ -172,6 +184,11 @@ private:
     PrecipitationLook precip_;
     WindField wind_;
     InteractionSettings interaction_;
+    SnowTrackSettings snowTracks_;
+    std::vector<float> track_;        // CPU twin of the interaction map's w (256 x 256, toroidal)
+    std::vector<ivec2> trackCell_;    // world cell each texel holds
+    float snowDepth_ = 0.0f, lastSnowDepth_ = 0.0f, freshSnow_ = 0.0f;
+    void updateSnowTracks();
     std::vector<PlantPusher> pushers_;
     ivec2 interactionBase_{0}, interactionPrevBase_{0};
     bool interactionValid_ = false;   // the map holds data from the previous frame

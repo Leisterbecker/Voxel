@@ -837,6 +837,16 @@ int Game::run() {
         }
         players_->control(tr, pc, registry_.get<Locomotion>(player_), input, window_->mouseCaptured(), time);
         if (creatures_) creatures_->update(registry_, creatureContext(dt, time));
+        {
+            // Deep snow slows bodies down (D-W10): untrodden snow up to the knee halves the speed, in a track it is
+            // easier (the track is pressed down). Smaller bodies are slowed more.
+            const double vs = voxelSize_;
+            for (auto [entity, body, loco] : registry_.view<CharacterBody, Locomotion>().each()) {
+                const float depth = sky_.snowDepthAt(body.position * vs);
+                const float knee = static_cast<float>(body.height * vs) * 0.3f;
+                loco.groundSpeed = 1.0f - 0.55f * glm::smoothstep(0.0f, std::max(knee, 0.05f), depth);
+            }
+        }
         updateMovement(registry_, *world_, *materials_, voxelSize_, dt); // player and creatures
         if (automated && options_.move && !options_.walk && movedFrames >= 0) {
             // Fly-through streaming tests: fixed 1/30 s steps (deterministic) or the real frame time

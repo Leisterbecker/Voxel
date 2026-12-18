@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <numbers>
 
 namespace vox {
@@ -61,6 +62,11 @@ void Sky::load(const nlohmann::json& j) {
     airglow_ = readVec3(j, "airglow", airglow_);
     poleElevation_ = glm::radians(j.value("starPoleElevationDeg", glm::degrees(poleElevation_)));
     if (j.contains("wind")) wind_.load(j.at("wind"));
+    if (j.contains("snowTracks")) {
+        const auto& t = j.at("snowTracks");
+        snowTracks_.compaction = std::clamp(t.value("compaction", snowTracks_.compaction), 0.0f, 1.0f);
+        snowTracks_.rim = t.value("rim", snowTracks_.rim);
+    }
     if (j.contains("interaction")) {
         const auto& i = j.at("interaction");
         InteractionSettings& s = interaction_;
@@ -158,6 +164,57 @@ void Sky::setPushers(const std::vector<PlantPusher>& pushers) {
     }
 }
 
+// CPU twin of the snow part of interaction.comp (same rule, same texels).
+void Sky::updateSnowTracks() {
+    constexpr int N = 256;
+    if (track_.empty()) {
+        track_.assign(N * N, 0.0f);
+        trackCell_.assign(N * N, ivec2(INT32_MIN));
+    }
+    const float texel = interaction_.texel;
+    const float press = snowDepth_ * (1.0f - snowTracks_.compaction);
+    auto apply = [&](int idx, ivec2 cell) -> float& {
+        if (trackCell_[idx] != cell) {
+            trackCell_[idx] = cell;
+            track_[idx] = 0.0f;
+        }
+        return track_[idx];
+    };
+    auto settle = [&](float t) {
+        if (t > 0.0f) t = std::max(t - freshSnow_, 0.0f);
+        return std::clamp(t, -snowTracks_.rim * snowDepth_, press);
+    };
+    for (int i = 0; i < N * N; ++i) track_[i] = settle(track_[i]); // fill and follow melting (65k floats)
+    if (snowDepth_ <= 0.0f) return;
+    for (const PlantPusher& p : pushers_) {
+        const float r = p.radius;
+        const ivec2 lo = ivec2(glm::floor(dvec2(p.position.x - 1.6 * r, p.position.z - 1.6 * r) / static_cast<double>(texel)));
+        const ivec2 hi = ivec2(glm::floor(dvec2(p.position.x + 1.6 * r, p.position.z + 1.6 * r) / static_cast<double>(texel)));
+        for (int z = lo.y; z <= hi.y; ++z)
+            for (int x = lo.x; x <= hi.x; ++x) {
+                const ivec2 cell(x, z), rel = cell - interactionBase_;
+                if (rel.x < 0 || rel.y < 0 || rel.x >= N || rel.y >= N) continue;
+                const int idx = ((x % N + N) % N) + N * ((z % N + N) % N);
+                float& t = apply(idx, cell);
+                const float d = static_cast<float>(glm::length(dvec2((x + 0.5) * texel - p.position.x, (z + 0.5) * texel - p.position.z)));
+                const float core = 1.0f - glm::smoothstep(0.6f * r, 0.9f * r, d);
+                const float ring = glm::smoothstep(0.7f * r, 1.0f * r, d) * (1.0f - glm::smoothstep(1.0f * r, 1.5f * r, d));
+                t = std::max(t, press * core);
+                if (t <= 0.0f) t = std::min(t, -snowTracks_.rim * snowDepth_ * ring);
+            }
+    }
+}
+
+float Sky::snowTrackAt(dvec3 w) const {
+    if (track_.empty()) return 0.0f;
+    constexpr int N = 256;
+    const ivec2 cell(glm::floor(dvec2(w.x, w.z) / static_cast<double>(interaction_.texel)));
+    const int idx = ((cell.x % N + N) % N) + N * ((cell.y % N + N) % N);
+    return trackCell_[idx] == cell ? track_[idx] : 0.0f;
+}
+
+float Sky::snowDepthAt(dvec3 w) const { return std::max(snowDepth_ - snowTrackAt(w), 0.0f); }
+
 void Sky::update(float dt, const AtmosphereState& w) {
     const vec2 wind = windVector(w);
     wind_.update(dt, w);
@@ -167,6 +224,11 @@ void Sky::update(float dt, const AtmosphereState& w) {
     interactionHasBase_ = true;
     interactionPrevBase_ = interactionBase_;
     interactionBase_ = ivec2(glm::floor(dvec2(observer_.x, observer_.z) / static_cast<double>(interaction_.texel))) - 128;
+    // Snow tracks: fresh snow of this frame fills them (D-W10).
+    snowDepth_ = std::max(w.snowDepth, 0.0f);
+    freshSnow_ = std::max(snowDepth_ - lastSnowDepth_, 0.0f);
+    lastSnowDepth_ = snowDepth_;
+    updateSnowTracks();
     // Clouds drift with the wind (stronger aloft); the fog noise drifts with the surface wind.
     cloudDrift_ += wind * 3.0f * dt;
     fogDrift_ += wind * dt;
@@ -304,6 +366,7 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
 
     // Snow line (D-W9): above the freezing level of the last days the ground keeps snow.
     a.climate = vec4(w.snowLine, precip_.snowLineWidth, w.snowLineCover, w.humidity);
+    a.snow = vec4(snowDepth_, freshSnow_, snowTracks_.compaction, snowTracks_.rim);
 
     const InteractionSettings& is = interaction_;
     a.interaction = vec4(vec2(interactionBase_), is.texel, frameDt_);

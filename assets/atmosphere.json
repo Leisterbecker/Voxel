@@ -47,5 +47,7 @@
   "//wind": "Windfeld (D-W7, engine/world/Wind.hpp, windAt in shaders/weather.glsl): Mittelwind aus weather.json (windDir, windSpeed), Boeen aus windGust. gustScale: Groesse einer Boe in m; gustEvolve: wie schnell sich Boeen beim Ziehen veraendern (1/s); gustAdvect: Anteil der Windgeschwindigkeit, mit dem Boeen ziehen; veer: Drehung der Windrichtung in Boeen bei voller Boeigkeit (rad).",
   "wind": { "gustScale": 35, "gustEvolve": 0.12, "gustAdvect": 1.0, "veer": 0.35 },
   "//interaction": "Pflanzen weichen Koerpern aus (D-W8, shaders/interaction.comp): Karte mit 256 x 256 Texeln zu texel m um die Kamera. push: seitliche Auslenkung der Halmspitze am Koerperrand (m); lean: Neigung in Laufrichtung je m/s (m); recover: Zeitkonstante des Zurueckfederns (s); flattenRate: Niedertreten je s im Stehen bzw. Durchgehen; flattenRecover: Zeit, bis niedergetretene Pflanzen sich wieder aufrichten (s).",
-  "interaction": { "texel": 0.25, "push": 0.3, "lean": 0.06, "recover": 0.8, "flattenRate": 1.5, "flattenRecover": 5.0 }
+  "interaction": { "texel": 0.25, "push": 0.3, "lean": 0.06, "recover": 0.8, "flattenRate": 1.5, "flattenRecover": 5.0 },
+  "//snowTracks": "Spuren im Schnee (D-W10): Koerper druecken die Schneedecke bis auf den Anteil compaction zusammen (verdichtet) und werfen daneben einen Rand von rim x Schneehoehe auf; Neuschnee fuellt Spuren wieder.",
+  "snowTracks": { "compaction": 0.25, "rim": 0.12 }
 }

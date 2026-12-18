@@ -29,7 +29,7 @@ constexpr FloatField FLOAT_FIELDS[] = {
     {"storm", &AtmosphereState::storm},
     {"temperature", &AtmosphereState::temperature},   {"lapseRate", &AtmosphereState::lapseRate},
     {"humidity", &AtmosphereState::humidity},         {"snowLine", &AtmosphereState::snowLine},
-    {"snowLineCover", &AtmosphereState::snowLineCover},
+    {"snowLineCover", &AtmosphereState::snowLineCover}, {"snowDepth", &AtmosphereState::snowDepth},
 };
 struct ColorField {
     const char* name;
