@@ -54,6 +54,12 @@
     "on": ["oak_bark", "oak_bark_dark", "beech_bark", "maple_bark", "willow_bark", "willow_bark_dark", "alder_bark",
            "pine_bark", "deadwood", "stone", "stone_dark", "stone_light", "limestone", "stone_brick", "stone_brick_dark"]
   },
+  "mesas": {
+    "//": "Tafelberge (D-G11): one candidate per cellSize m cell; plateau radius and rise in m, cliffShare = part of the rise that is cliff (rest talus apron), slopes as rise per m, ledge = step height in the cliff band (m), ragged = outline irregularity, stretch = largest elongation. Climate window (0..1) and minimum height above sea at the centre, none in mountain ranges (maxMountain).",
+    "cellSize": 1500.0, "chance": 0.45, "radius": [110.0, 260.0], "rise": [35.0, 75.0], "cliffShare": [0.55, 0.75],
+    "cliffSlope": 2.5, "apronSlope": 0.5, "ledge": 4.0, "ragged": 0.35, "stretch": 1.6,
+    "temperature": [0.35, 1.0], "humidity": [0.0, 0.75], "minHeight": 3.0, "maxMountain": 0.15
+  },
   "relief": {
     "//": "Micro relief (D-G4): hollows and knolls below the hydrology grid. scale = feature size in m, share = area shaped.",
     "scale": 26.0, "hollowDepth": 0.7, "knollHeight": 0.55, "share": 0.4

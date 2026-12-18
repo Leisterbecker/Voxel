@@ -54,7 +54,14 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 cloudMapParams;  // D-W12: x: view ray steps (0 = flat layer), y: weight of a new sample, z: extinction (1/m),
                           //        w: light ray steps
     vec4 cloudShape;      // x: billow size (m), y: detail size (m), z: erosion, w: light ray length (share of thickness)
+    vec4 cloudMotion;     // xyz: where this frame's cloud points were last frame, relative to them (m): drift + camera
+    // Fronts (D-W13): clouds along the axis the weather travels on, FRONT_SIZE samples around frontOrigin.
+    vec4 frontAxis;       // xy: unit axis (x, z), z: sample spacing (m), w: largest cover x density in the profile
+    vec4 frontOrigin;     // xy: world xz (m) of the profile's center
+    vec4 frontClouds[64]; // cover, density, cumulus weight, stratus weight
+    vec4 frontMore[64];   // x: cirrus, y: rain or snow 0..1
 } A;
+const int FRONT_SIZE = 64; // FrontProfile::SIZE
 
 layout(set = 0, binding = 16, rgba16f) uniform image2D transmittanceLut;
 layout(set = 0, binding = 17, rgba16f) uniform image2D skyViewLut;
@@ -216,13 +223,31 @@ float fbm2(vec2 p, int octaves) {
     return sum / norm;
 }
 
+// Weather along the front axis at world xz (m, D-W13), interpolated between the profile's samples; beyond its ends
+// the last sample holds.
+float frontCoord(vec2 xz) {
+    float c = dot(xz - A.frontOrigin.xy, A.frontAxis.xy) / A.frontAxis.z + 0.5 * float(FRONT_SIZE - 1);
+    return clamp(c, 0.0, float(FRONT_SIZE - 1) - 1e-3);
+}
+vec4 frontCloudsAt(vec2 xz) {
+    float c = frontCoord(xz);
+    int i = int(c);
+    return mix(A.frontClouds[i], A.frontClouds[i + 1], c - float(i));
+}
+vec4 frontMoreAt(vec2 xz) {
+    float c = frontCoord(xz);
+    int i = int(c);
+    return mix(A.frontMore[i], A.frontMore[i + 1], c - float(i));
+}
+
 // Share of the sky covered by clouds 0..1 at world xz (meters): the weather map of the cloud layer.
 // `soft` widens the cumulus edge band (the volume grows domes from it: tall in the middle, low at the rim).
 float cloudCoverage(vec2 xz, int octaves, float soft) {
-    float cover = A.clouds.x;
+    vec4 fc = frontCloudsAt(xz); // cover, density, cumulus, stratus here (fronts, D-W13)
+    float cover = fc.x;
     if (cover <= 0.001) return 0.0;
     vec2 p = xz + A.wind.xy;
-    float wCu = A.cloudType.x, wSt = A.cloudType.y;
+    float wCu = fc.z, wSt = fc.w;
     float d = 0.0;
     if (wCu > 0.001) {
         // Puffy heaps: a broad shape modulated by finer billows (slowly evolving).
@@ -239,7 +264,7 @@ float cloudCoverage(vec2 xz, int octaves, float soft) {
 }
 // Cloud optical density 0..1 at a point of the cloud layer (world xz in meters).
 float cloudCoverage(vec2 xz, int octaves) { return cloudCoverage(xz, octaves, 0.0); }
-float cloudDensity(vec2 xz, int octaves) { return cloudCoverage(xz, octaves) * A.clouds.y; }
+float cloudDensity(vec2 xz, int octaves) { return cloudCoverage(xz, octaves) * frontCloudsAt(xz).y; }
 
 // Altitude of the cloud layer's mid plane (rendering and shadows).
 float cloudPlane() { return A.clouds.z + A.clouds.w * 0.3; }
@@ -270,7 +295,7 @@ const vec3 LIGHTNING_COLOR = vec3(0.85, 0.88, 1.0);
 vec4 cloudLayer(vec3 rd, vec3 camWorld, int octaves) {
     float cloudAlt = cloudPlane();
     float h = cloudAlt - camWorld.y;
-    if (rd.y < 0.01 || h <= 0.0 || A.clouds.x <= 0.001) return vec4(0.0);
+    if (rd.y < 0.01 || h <= 0.0 || A.frontAxis.w <= 0.001) return vec4(0.0);
     float t = h / rd.y;
     vec2 xz = camWorld.xz + rd.xz * t;
     float d = cloudDensity(xz, octaves);
@@ -295,10 +320,11 @@ vec4 cloudLayer(vec3 rd, vec3 camWorld, int octaves) {
 }
 
 vec4 cirrusLayer(vec3 rd, vec3 camWorld) {
-    float w = A.cloudType.z;
-    if (w <= 0.001 || rd.y < 0.01) return vec4(0.0);
+    if (rd.y < 0.01) return vec4(0.0);
     float alt = 8500.0;
     float t = (alt - camWorld.y) / rd.y;
+    float w = frontMoreAt(camWorld.xz + rd.xz * t).x; // cirrus run ahead of a warm front (D-W13)
+    if (w <= 0.001) return vec4(0.0);
     vec2 p = camWorld.xz + rd.xz * t + A.wind.xy * 1.5;
     // Streaks along the wind.
     vec2 dir = normalize(A.wind.xy + vec2(1e-3, 0.0));
@@ -314,10 +340,10 @@ vec4 cirrusLayer(vec3 rd, vec3 camWorld) {
 float cloudShadow(vec3 worldMeters) {
     vec3 L = U.sunDir.xyz;
     float cloudAlt = cloudPlane();
-    if (worldMeters.y >= cloudAlt || A.clouds.x <= 0.001) return 1.0;
+    if (worldMeters.y >= cloudAlt || A.frontAxis.w <= 0.001) return 1.0;
     vec2 xz = worldMeters.xz + L.xz / max(L.y, 0.08) * (cloudAlt - worldMeters.y);
     // Same coverage as the volumetric clouds (D-W12), so shadows match the clouds in the sky.
-    float d = (A.cloudMapParams.x > 0.5 ? cloudCoverage(xz, 3, 1.5) : cloudCoverage(xz, 3)) * A.clouds.y;
+    float d = (A.cloudMapParams.x > 0.5 ? cloudCoverage(xz, 3, 1.5) : cloudCoverage(xz, 3)) * frontCloudsAt(xz).y;
     return exp(-d * A.clouds.w / 300.0);
 }
 
@@ -329,7 +355,9 @@ float cloudShadow(vec3 worldMeters) {
 // for the whole frame and every ray that looks at the sky: primary rays, reflections, indirect rays.
 
 // rgb: in-scattered light (premultiplied, faded with distance), a: coverage (1 - transmittance, faded).
-layout(set = 0, binding = 27, rgba16f) uniform image2D cloudMap;
+// Two maps (ping-pong with the frame's buffer index): clouds_advect.comp carries last frame's map into this
+// frame's one, moved with the drift and the camera, then clouds.comp marches a sixteenth of it anew.
+layout(set = 0, binding = 27, rgba16f) uniform image2D cloudMap[2];
 const ivec2 CLOUD_MAP_SIZE = ivec2(1536, 384);
 
 // Direction <-> map: u = azimuth, v = sqrt(height of the direction) (more texels near the horizon).
@@ -341,16 +369,37 @@ vec3 cloudMapDir(vec2 uv) {
     float a = (uv.x - 0.5) * 2.0 * PI;
     return vec3(cos(a) * h, y, sin(a) * h);
 }
-vec4 cloudMapTexel(ivec2 p) {
-    p.x = (p.x % CLOUD_MAP_SIZE.x + CLOUD_MAP_SIZE.x) % CLOUD_MAP_SIZE.x;
-    p.y = clamp(p.y, 0, CLOUD_MAP_SIZE.y - 1);
-    return imageLoad(cloudMap, p);
+ivec2 cloudMapWrap(ivec2 p) {
+    return ivec2((p.x % CLOUD_MAP_SIZE.x + CLOUD_MAP_SIZE.x) % CLOUD_MAP_SIZE.x, clamp(p.y, 0, CLOUD_MAP_SIZE.y - 1));
 }
+vec4 cloudMapTexel(ivec2 p) { return imageLoad(cloudMap[curBuf()], cloudMapWrap(p)); }
 vec4 cloudMapBilinear(vec2 p) {
     ivec2 i = ivec2(floor(p));
     vec2 f = p - vec2(i);
     return mix(mix(cloudMapTexel(i), cloudMapTexel(i + ivec2(1, 0)), f.x),
                mix(cloudMapTexel(i + ivec2(0, 1)), cloudMapTexel(i + ivec2(1, 1)), f.x), f.y);
+}
+// Last frame's map, Catmull-Rom (clouds_advect.comp): resampling every frame with bilinear weights would blur the
+// clouds more the further they drift; the cubic keeps them sharp, clamped to the 2 x 2 neighbours against ringing.
+vec4 cloudMapPrevTexel(ivec2 p) { return imageLoad(cloudMap[prevBuf()], cloudMapWrap(p)); }
+vec4 cloudMapPrevCubic(vec2 p) {
+    ivec2 i = ivec2(floor(p));
+    vec2 f = p - vec2(i);
+    vec2 f2 = f * f, f3 = f2 * f;
+    vec2 w0 = -0.5 * f3 + f2 - 0.5 * f, w1 = 1.5 * f3 - 2.5 * f2 + 1.0;
+    vec2 w2 = -1.5 * f3 + 2.0 * f2 + 0.5 * f, w3 = 0.5 * f3 - 0.5 * f2;
+    float wx[4] = float[](w0.x, w1.x, w2.x, w3.x), wy[4] = float[](w0.y, w1.y, w2.y, w3.y);
+    vec4 sum = vec4(0.0), lo = vec4(1e30), hi = vec4(-1e30);
+    for (int y = 0; y < 4; ++y)
+        for (int x = 0; x < 4; ++x) {
+            vec4 t = cloudMapPrevTexel(i + ivec2(x - 1, y - 1));
+            sum += t * (wx[x] * wy[y]);
+            if (x >= 1 && x <= 2 && y >= 1 && y <= 2) {
+                lo = min(lo, t);
+                hi = max(hi, t);
+            }
+        }
+    return clamp(sum, lo, hi);
 }
 // Four bilinear taps half a texel apart (a tent two texels wide): hides the remaining per-texel noise of the march.
 vec4 sampleCloudMap(vec3 rd) {
@@ -376,7 +425,8 @@ float fbm3(vec3 p, int octaves) {
 float cloudVolumeDensity(vec3 p, float hf, bool detail) {
     float cov = cloudCoverage(p.xz, detail ? 5 : 3, 1.5);
     if (cov <= 0.0) return 0.0;
-    float wCu = A.cloudType.x, wSt = A.cloudType.y;
+    vec4 fc = frontCloudsAt(p.xz);
+    float wCu = fc.z, wSt = fc.w;
     float base = smoothstep(0.0, 0.07, hf);
     vec3 q = vec3(p.x + A.wind.x, p.y, p.z + A.wind.y);
     float erosion = A.cloudShape.z;
@@ -393,7 +443,7 @@ float cloudVolumeDensity(vec3 p, float hf, bool detail) {
         d -= 0.35 * erosion * (0.5 - 0.5 * nd) * (1.0 - d);
     }
     // Real clouds have a crisp edge: the density rises within a short distance of the boundary.
-    return smoothstep(0.0, 0.1, d);
+    return smoothstep(0.0, 0.1, d) * fc.y; // times the local cloud density (thin veils to dense storm clouds)
 }
 
 // Distances along `rd` from radius `r` (planet center) to the sphere of radius `R`: x near, y far (-1 none).
@@ -407,7 +457,7 @@ vec2 sphereHits(float r, float mu, float R) {
 // Marches the cloud layer along `rd` from the camera (world altitude `camY`). Spherical shells, so clouds near the
 // horizon sit at their real distance. `jitter` 0..1 offsets the samples (blended over frames).
 vec4 marchClouds(vec3 rd, vec3 camW, float jitter) {
-    if (A.clouds.x <= 0.001 || A.clouds.y <= 0.001) return vec4(0.0);
+    if (A.frontAxis.w <= 0.001) return vec4(0.0);
     float R = groundRadius(), r = R + max(camW.y, 1.0), mu = rd.y;
     float base = A.clouds.z, top = A.clouds.z + A.clouds.w;
     vec2 hb = sphereHits(r, mu, R + base), ht = sphereHits(r, mu, R + top);
@@ -430,7 +480,7 @@ vec4 marchClouds(vec3 rd, vec3 camW, float jitter) {
     int steps = int(A.cloudMapParams.x);
     float dt = clamp((t1 - t0) / float(steps), 15.0, 90.0);
     int maxSteps = steps * 4;
-    float sigmaMax = A.cloudMapParams.z * A.clouds.y;
+    float sigmaMax = A.cloudMapParams.z; // the density already carries the local cloud density
     vec3 sunAt = sunAtAltitude(base + 0.5 * A.clouds.w), moonAt = moonAtAltitude(base + 0.5 * A.clouds.w);
     bool sunLit = luminance(sunAt) >= luminance(moonAt);
     vec3 Ld = sunLit ? A.sunDir.xyz : A.moonDir.xyz;

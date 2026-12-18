@@ -61,8 +61,8 @@
       Tagesablauf in `weather.json`, weiche Übergänge, F1-Regler (D-W1)
 - [x] Volumetrisches Licht: Lichtschächte in Dunst/Nebel, raygetracte Sonnen-Schattenkarte, halbe Auflösung (D-W3)
 - [x] Volumetrische Wolken (D-W12): Richtungskarte um die Kamera, Kumulus-Kuppeln und Stratus-Decken aus der Bedeckung
-- [ ] Wolkenschatten auch im indirekten Licht des Himmels; Wolken von oben/innen (Flug über die Wolkenbasis);
-      Wolkenkarte je Bild mit der Drift verschieben (bei niedriger Bildrate Punktmuster an ziehenden Rändern)
+- [x] Wolkenkarte je Bild mit der Drift verschieben (D-W12, `clouds_advect.comp`)
+- [ ] Wolkenschatten auch im indirekten Licht des Himmels; Wolken von oben/innen (Flug über die Wolkenbasis)
 - [ ] Farbtreues Tonemapping für helle, gesättigte Töne (Sonnennähe wird unter ACES weißlich)
 - [x] LOD-Wechsel an Ellipsoiden um die Kamera: Naht wandert stufenlos, keine Boxkanten-Wände (D17)
 - [x] LOD-Übergangsband überblenden (Dithering + Farb-TAA, D18)
@@ -129,7 +129,8 @@
 - [x] Schnee als Höhenfeld im Raymarcher (liest `snowDepthAt`): echte Rinnen, Beine stecken im Schnee, Schnee auf
       Dächern und Kronen (D-R6)
 - [ ] Einzelne Fußabdrücke aus dem Schrittzyklus (D-C7); feinere Spurkarte; Schatten des Schnees (Spurwände)
-- [ ] Wetter je Region (Fronten, die über die Karte ziehen; Klima je Biom/Höhe), Sonnenbahn nach Jahreszeit,
+- [x] Fronten, die über die Karte ziehen (D-W13): Wetterlagen verschoben nach Ort, Wolkenbank am Horizont
+- [ ] Regenschleier unter entfernten Fronten; Klima je Biom/Höhe; Sonnenbahn nach Jahreszeit;
       Makrosimulation (D10) setzt die Wetterlage
 - [x] Wetter für den Ton: `EnvironmentProvider` aus dem `AtmosphereState` (Wind, Böen, Niederschlag, Gewitter, Nebel; D-W4)
 - [ ] Wetter für den Ton: Blitz-Ereignisse mit Ort (Donner mit Laufzeit), Temperatur und Luftfeuchte im Wetterzustand
@@ -196,7 +197,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 4. - [ ] **Großformen**: Klammen, Felsbögen, Tafelberge, Wasserfälle (mit Rendering), Karstquellen, Findlingsfelder –
       Orientierungspunkte, die man von Weitem sieht.
       - [x] Findlingsfelder, Riesenfindlinge, Felsbögen, Felsnadeln, Hoodoos als Felder von POIs (D-G10)
-      - [ ] Tafelberge (Geländeform vor der Hydrologie)
+      - [x] Tafelberge als Geländeform vor der Hydrologie (D-G11)
       - [ ] Klammen (schmale, tiefe Flussrinnen durch Rücken)
       - [ ] Wasserfälle (Stufen in steilen Flussabschnitten; Bewegung/Gischt mit Rendering, Rauschen mit Sound)
       - [ ] Karstquellen (Quelltöpfe am Hangfuß, Abfrage für Punkt 7)

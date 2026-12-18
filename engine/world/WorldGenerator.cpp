@@ -143,6 +143,9 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             for (size_t k = 0; k < N; ++k) {
                 float mm;
                 out[k] = baseHeight({f[0][k], f[1][k], f[2][k], f[3][k], 0.0f, f[4][k], f[5][k], 0.0f, 0.0f}, mm);
+                if (mesaParams_.enabled)
+                    out[k] = mesaHeight(static_cast<double>(x0 + static_cast<i64>(k % n) * step),
+                                        static_cast<double>(z0 + static_cast<i64>(k / n) * step), out[k]);
             }
         });
     if (wg.contains("ground")) {
@@ -160,6 +163,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         vergeWidth_ = g.value("vergeWidth", 0.7f) * toVox;
         stoneChance_ = g.value("stoneChance", 0.02f);
     }
+    if (wg.contains("mesas")) loadMesas(wg["mesas"]);
     if (wg.contains("relief")) {
         const auto& rl = wg["relief"];
         reliefScale_ = rl.value("scale", 24.0f) * toVox;
@@ -594,7 +598,7 @@ int WorldGenerator::patchBiome(int biome, double x, double z) const {
 
 float WorldGenerator::terrainAt(double x, double z) const {
     float m;
-    float h = baseHeight(sampleRaw(x, z), m);
+    float h = mesaHeight(x, z, baseHeight(sampleRaw(x, z), m));
     h += relief(x, z, h);
     return hydro_->enabled() ? hydro_->sample(x, z, h).height : h;
 }
@@ -604,6 +608,8 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
     const float humid = r.humid * 0.5f + 0.5f;
     float mm;
     float h = baseHeight(r, mm);
+    const float lift = mesaHeight(x, z, h) - h;
+    h += lift;
     h += relief(x, z, h);
     float river = 0.0f;
     float water = -1e30f;
@@ -619,7 +625,8 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         c.gradient = hs.gradient;
         c.scree = hs.scree;
         c.waterKind = water > -1e29f ? (hs.lake > 0.0f ? 2 : 1) : 0;
-        c.biome = selectBiome(h, temp, humid, r.detail * 0.03f);
+        c.lift = lift;
+        c.biome = selectBiome(h - lift, temp, humid, r.detail * 0.03f);
         auto allowed = [&](int special) {
             if (special < 0) return false;
             const auto& from = surface_[special].specialFrom;
@@ -668,7 +675,8 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
     Composed c;
     c.rawHeight = h;
     c.height = applySettlements ? settle(h, x, z, nullptr, nullptr) : h;
-    c.biome = selectBiome(c.height, temp, humid, r.detail * 0.03f);
+    c.lift = lift;
+    c.biome = selectBiome(c.height - lift, temp, humid, r.detail * 0.03f);
     c.river = river;
     c.strata = r.strata;
     return c;
@@ -745,7 +753,7 @@ SiteInfo WorldGenerator::siteAt(double x, double z) const {
     const Raw raw = sampleRaw(x, z);
     const Composed c = compose(raw, x, z, false);
     SiteInfo si = site(raw, c, x, z);
-    si.edge = edgeAt(raw, c.biome, x, z, c.rawHeight);
+    si.edge = edgeAt(raw, c.biome, x, z, c.rawHeight - c.lift);
     return si;
 }
 
@@ -1226,7 +1234,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 auto ruleFactor = [&](const SiteRule& rule) {
                     if (!rule.active) return 1.0f;
                     if (!haveSite) si = site(raw, c, x, z), haveSite = true;
-                    if (rule.usesEdge && !haveEdge) si.edge = edgeAt(raw, c.biome, x, z, c.rawHeight), haveEdge = true;
+                    if (rule.usesEdge && !haveEdge) si.edge = edgeAt(raw, c.biome, x, z, c.rawHeight - c.lift), haveEdge = true;
                     return rule.factor(si);
                 };
                 // Only entries that can grow here take part in the roll (D-G8): water plants at a matching depth, land
@@ -1948,7 +1956,7 @@ WorldGenerator::SurfaceInfo WorldGenerator::surfaceAt(double x, double z) const 
     info.height = settle(c.rawHeight, x, z, nullptr, &inVillage);
     info.biome = !surface_[c.biome].special.empty() && !inVillage
                      ? c.biome
-                     : selectBiome(info.height, raw.temp * 0.5f + 0.5f, raw.humid * 0.5f + 0.5f, raw.detail * 0.03f);
+                     : selectBiome(info.height - c.lift, raw.temp * 0.5f + 0.5f, raw.humid * 0.5f + 0.5f, raw.detail * 0.03f);
     info.inVillage = inVillage;
     info.water = std::max(seaLevel_, c.water);
     info.river = c.river;
@@ -1967,7 +1975,7 @@ WorldGenerator::ClimateInfo WorldGenerator::climateAt(double x, double z) const 
     info.height = settle(c.rawHeight, x, z, nullptr, nullptr);
     info.water = std::max(seaLevel_, c.water);
     info.waterKind = c.water > seaLevel_ ? c.waterKind : 0;
-    info.biome = selectBiome(info.height, info.temperature, info.humidity, raw.detail * 0.03f);
+    info.biome = selectBiome(info.height - c.lift, info.temperature, info.humidity, raw.detail * 0.03f);
     info.surfaceBiome = c.biome;
     return info;
 }
@@ -2000,6 +2008,8 @@ std::vector<PointOfInterest> WorldGenerator::pointsOfInterest(dvec3 center, doub
                 out.push_back({d.kind, d.label, p.center});
             }
     }
+    for (const dvec3& m : mesasNear(center.x - radius, center.z - radius, center.x + radius, center.z + radius))
+        if (glm::length(dvec2(m.x - center.x, m.z - center.z)) <= radius) out.push_back({"mesa", "Tafelberg", m});
     std::sort(out.begin(), out.end(), [&](const auto& a, const auto& b) {
         return glm::length(a.position - center) < glm::length(b.position - center);
     });
@@ -2054,7 +2064,7 @@ void WorldGenerator::sampleSurfaceGrid(i64 x0, i64 z0, int nx, int nz, int step,
             }
             const int biome = !surface_[c.biome].special.empty() && !inVillage
                                   ? c.biome
-                                  : (s.height == c.rawHeight ? c.biome : selectBiome(s.height, s.temperature, s.humidity, r.detail * 0.03f));
+                                  : (s.height == c.rawHeight ? c.biome : selectBiome(s.height - c.lift, s.temperature, s.humidity, r.detail * 0.03f));
             s.biome = static_cast<u8>(biome);
             {
                 const SiteInfo si = site(r, c, x, z);

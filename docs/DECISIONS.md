@@ -943,7 +943,12 @@ leere Strecken mit doppelten Schritten. Blitze leuchten beim Lesen der Karte (si
 Wolkenschatten am Boden nutzen dieselbe verbreiterte Bedeckung. Kosten: eigener Zeitschlitz „Wolken“.
 In Skripten/Screenshots stehen Wolken- und Nebeldrift still (wie `render.animTime 0`), sonst zeigen Texel
 unterschiedlichen Alters versetzte Wolken. Grenzen: über der Wolkenbasis gilt die flache Schicht (keine Wolken von
-oben); bei niedriger Bildrate zeigen ziehende Ränder ein leichtes Punktmuster (Karte wird nicht mit der Drift verschoben).
+oben). **Nachtrag**: Die Karte liegt doppelt vor (Ping-Pong, Binding 27 als Feld aus 2 Bildern); `clouds_advect.comp`
+trägt jedes Bild die ganze alte Karte in die neue und verschiebt sie dabei um Drift und Kamerabewegung
+(`Atmosphere.cloudMotion`, Tiefe auf Höhe `cloudPlane`, Catmull-Rom auf die 2×2-Nachbarn begrenzt, damit das
+wiederholte Umtasten nicht verwischt). Texel unterschiedlichen Alters zeigen ziehende Wolken so am selben Ort; vorher
+entstand bei niedriger Bildrate ein Punktmuster. Rest: Wolken weit über oder unter `cloudPlane` wandern zwischen zwei
+Auffrischungen leicht falsch (bei 60 Bildern/s weit unter einem Texel).
 `clouds.steps 0` bzw. `cloudVolume.steps 0` schaltet zurück auf die flache Schicht.
 Dazu: jedes Wetterfeld ist Konsolenvariable `weather.<feld>` (manuelles Wetter, sofort, ohne Überblendung).
 
@@ -1009,6 +1014,45 @@ Umschaltbar: `renderer.snowRelief.strength` (0 = nur schattiert), Debug-Ansicht 
 Grenzen: Schatten- und Abprallstrahlen sehen den Schnee nicht (Spurwände werfen keinen Schatten, ihre Seiten sind
 nur über die Normale dunkler); Spuren so grob wie die Interaktionskarte (0,25 m) – schmale Rehspuren werden
 lückenhaft; Fernbereich ohne Relief (Kartenrand ~51 m bei 0,1-m-Voxeln).
+
+## D-G11 – Großformen II: Tafelberge als Teil des Grundgeländes
+Roadmap „Welt mit Charakter“, Punkt 4. Tafelberge (Plateau, Steilwand mit Simsen, Schutthalde) sind Orientierungspunkte
+über Kilometer. Sie sind **Gelände**, keine Struktur: `mesaHeight` (`engine/world/Mesas.cpp`) wirkt direkt nach
+`baseHeight` – im Hydrologie-Raster (BaseFn), in `terrainAt` und in `compose` –, also vor Relief, Erosion und Flüssen.
+Folgen: Flüsse fließen um den Berg, die Erosion kerbt seine Kanten, Bäche entspringen am Fuß, die Geröllregel (D-G8)
+findet den Hangfuß, Dörfer stehen nur auf dem Plateau (ihre Höhenprüfung schließt die Wand aus).
+- **Form**: eine Chance je Zelle (`mesas.cellSize`, 1,5 km). Mitte und Radius kommen nur aus dem Zellen-Hash, deshalb
+  verwirft eine Spalte ferne Zellen ohne Rauschabfrage; nur Zellen in Reichweite bauen (und cachen) die volle
+  Beschreibung (Grundhöhe und Klima an der Mitte). Umriss: Ellipse (Streckung bis `stretch`, Richtung zufällig) mit
+  Buchten und Spornen aus drei Rauschoktaven (`ragged`). Plateau fast flach (leichte Wölbung, sanftes Wellen), Kante bei
+  Grundhöhe der Mitte + `rise`. Steilwand: `cliffShare` des Anstiegs mit `cliffSlope`, in Simsen von `ledge` m
+  (wie die Terrassen der Badlands). Darunter eine konkave Schutthalde mit `apronSlope` bis ins Umland. Ergebnis =
+  max(Umland, Profil): höheres Gelände ragt durch.
+- **Klima**: Fenster für Temperatur/Feuchte an der Mitte, nicht im Gebirge (`maxMountain`), nicht am Meer (`minHeight`).
+- **Biome sehen die Höhe ohne Tafelberg** (`Composed::lift`): Sonst würde fast jedes Plateau zum grauen Gebirgsbiom.
+  So trägt es Wald, Wiese oder Badlands der Umgebung wie echte Tafelberge; die Wände zeigen Fels über die Hangregel
+  (`cliffSlope` der Biome). Gilt für `compose`, `surfaceAt`, `climateAt`, `sampleSurfaceGrid` und die Waldkanten (D-G8).
+- **Abfrage**: `mesasNear(box)` (Mitte, Plateauhöhe); `pointsOfInterest` meldet sie als `mesa` / „Tafelberg“ (`pois`,
+  `tp tafelberg`, Karte).
+
+## D-W13 – Fronten ziehen über die Karte
+Die Wettersimulation (D-W9) hat eine einzige Zeitachse der Wetterlagen. Damit Wetter einen Ort hat, wird diese Achse
+**verschoben**: An der Stelle x gilt die Wetterlage zur Zeit t − (x · u)/v (u Zugrichtung, v Zuggeschwindigkeit,
+`weather.json` → `simulation.fronts`). Eine Front erreicht Orte stromab also später, ganz ohne zusätzlichen Zustand –
+das Wetter bleibt eine reine Funktion von Ort und Zeit. Tages- und Jahresgang (Temperatur, Feuchte, Sonnenstand)
+bleiben ortsfest. Der Bodenzustand (Nässe, Schnee) wird am Spieler integriert, mit dessen Verschiebung.
+Damit man eine Front **kommen sieht**, berechnet `WeatherController::frontProfile` je Bild 64 Proben im Abstand 1 km
+entlang der Zugrichtung um den Spieler (Bedeckung, Dichte, Kumulus/Stratus, Zirren, Niederschlag): die Simulation an
+der jeweiligen Stelle, relativ zum Spieler (am Spieler gilt exakt der überblendete Zustand). `Sky` lädt das Profil in
+den Atmosphären-Block (`frontAxis`, `frontOrigin`, `frontClouds[64]`, `frontMore[64]`), und alle Wolkenleser
+(`cloudCoverage`, Volumenwolken, flache Schicht, Zirren, Wolkenschatten) nehmen Bedeckung, Dichte und Wolkentyp vom
+Ort statt aus dem globalen Zustand. Außerhalb der Simulation (Voreinstellung, Tagesablauf, Regler – also Skripte und
+Regressionsbilder) ist das Profil überall der lokale Zustand, nichts ändert sich.
+Prüfen: `--weather-test` nennt je Tag den ersten Niederschlag 30 km stromauf/hier/stromab und den größten
+Bedeckungsunterschied; `weather` druckt das Profil; `front test <km>` legt eine Regenfront mit scharfer Kante in
+<km> stromauf (unabhängig von der Wetterquelle). Grenzen: Niederschlag selbst (Partikel, Nässe) ist lokal – entfernte
+Regenschleier unter der Front fehlen noch; ein Wetterlagen-Übergang ist transitionHours × speedKmh breit (Standard
+90 km, eher Warm- als Kaltfront).
 
 ## D-C9 – Räuber und Beute: Beziehungen aus `diet`, Momentaufnahme aller Tiere je Frame
 Arten stehen über `diet.prey` in Beziehung; die Räuber einer Art werden beim Laden abgeleitet, nicht doppelt gepflegt.

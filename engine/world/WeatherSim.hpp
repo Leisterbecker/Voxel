@@ -25,6 +25,15 @@ public:
 
     // Advances to `timeHours`; `groundAltitude` (m) is where the ground state is evaluated (valley floor).
     void advance(double timeHours, float groundAltitude);
+
+    // Fronts (D-W13): the weather regimes travel across the map with the prevailing flow, so a place downstream
+    // gets the same weather later. Shift (hours) of the regime timeline at world xz (m); day and season are local.
+    double frontShiftHours(dvec2 xz) const;
+    void setObserver(dvec2 xz) { observer_ = xz; }
+    // Weather in the air (no ground state) at time t with the regime timeline shifted by `shiftHours`.
+    AtmosphereState airAt(double t, double shiftHours) { return air(t, shiftHours); }
+    vec2 frontAxis() const;                    // unit vector (x, z) the fronts move along
+    float frontSpeed() const { return frontSpeed_; } // m/s
     const AtmosphereState& state() const { return state_; }
 
     // For display and tests.
@@ -57,8 +66,8 @@ private:
     const Segment& segmentAt(double t);
     float seasonWeight(const Regime& r, double t) const;
     float yearPhase(double t) const; // 0 = midwinter
-    // Weather at time t without the ground state (pure).
-    AtmosphereState air(double t);
+    // Weather at time t without the ground state (pure); regimes at t - shiftHours, day and season at t.
+    AtmosphereState air(double t, double shiftHours);
     void stepGround(double t, double dtHours, float groundAltitude);
 
     std::vector<WeatherPreset> presets_;
@@ -71,6 +80,8 @@ private:
     float transitionHours_ = 3.0f;
     float wetRate_ = 2.0f, dryRate_ = 0.12f, snowRate_ = 0.3f, meltRate_ = 0.04f, snowLineWidth_ = 30.0f;
     float memoryHours_ = 36.0f;
+    float frontDir_ = 90.0f, frontSpeed_ = 8.0f; // direction the fronts move to (as windDir), m/s
+    dvec2 observer_{0.0};
     float snowDepthRate_ = 0.03f, settleHours_ = 120.0f, meltDepthRate_ = 0.004f; // m/h, h, m/(°C h)
 
     double time_ = -1e9;

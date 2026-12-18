@@ -248,9 +248,11 @@ void Sky::update(float dt, const AtmosphereState& w) {
     // Interaction map window (256 texels) around the observer; the shader clears texels that enter it.
     frameDt_ = std::clamp(dt, 0.0f, 0.25f);
     // Cloud map (D-W12): after a jump of the camera the old directions show the wrong clouds.
-    if (glm::length(observer_ - lastObserver_) > 300.0) refreshClouds();
+    const dvec3 cameraMove = observer_ - lastObserver_;
+    if (glm::length(cameraMove) > 300.0) refreshClouds();
     else if (cloudRefresh_ > 0) --cloudRefresh_;
     lastObserver_ = observer_;
+    const vec2 driftBefore = cloudDrift_;
     interactionValid_ = interactionHasBase_; // the map holds data from the previous frame
     interactionHasBase_ = true;
     interactionPrevBase_ = interactionBase_;
@@ -268,6 +270,11 @@ void Sky::update(float dt, const AtmosphereState& w) {
     // Keep the drift bounded (the shaders use it as noise offset; float precision).
     for (vec2* v : {&cloudDrift_, &fogDrift_})
         for (int i = 0; i < 2; ++i) (*v)[i] = std::fmod((*v)[i], 1.0e6f);
+    // Where this frame's cloud points were last frame, relative to the cameras: density is sampled at p + drift.
+    const vec2 drift = cloudDrift_ - driftBefore;
+    cloudMotion_ = glm::length(drift) > 300.0f || glm::length(cameraMove) > 300.0
+                       ? vec3(0.0f) // wrapped drift or a jump: the map is refreshed anyway
+                       : vec3(drift.x, 0.0f, drift.y) + vec3(cameraMove);
 
     // Precipitation particles move with the fall velocity (rain drops take up part of the wind, snow all of it).
     // Offsets in cells, wrapped to a multiple of the shader's hash period (PRECIP_PERIOD in weather.glsl).
@@ -397,6 +404,24 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.cloudMapParams = vec4(static_cast<float>(cv.steps), cloudRefresh_ > 0 ? 1.0f : cv.blend, cv.extinction,
                             static_cast<float>(cv.lightSteps));
     a.cloudShape = vec4(cv.billowSize, cv.detailSize, cv.erosion, cv.lightLength);
+    a.cloudMotion = vec4(cloudMotion_, 0.0f);
+    // Fronts (D-W13). Without the simulation every sample is the local state.
+    float maxCover = 0.0f;
+    FrontProfile::Sample localSample;
+    localSample.cover = std::clamp(w.cloudCover, 0.0f, 1.0f);
+    localSample.density = std::clamp(w.cloudDensity, 0.0f, 1.0f);
+    localSample.cumulus = w.cloudCumulus;
+    localSample.stratus = w.cloudStratus;
+    localSample.cirrus = w.cloudCirrus;
+    localSample.rain = std::max(w.rain, w.snow);
+    for (int i = 0; i < FrontProfile::SIZE; ++i) {
+        const FrontProfile::Sample& s = frontSet_ ? front_.samples[i] : localSample;
+        a.frontClouds[i] = vec4(s.cover, s.density, s.cumulus, s.stratus);
+        a.frontMore[i] = vec4(s.cirrus, s.rain, 0.0f, 0.0f);
+        maxCover = std::max(maxCover, s.cover * s.density);
+    }
+    a.frontAxis = vec4(front_.axis, front_.step, maxCover);
+    a.frontOrigin = vec4(static_cast<float>(frontOrigin_.x), static_cast<float>(frontOrigin_.y), 0.0f, 0.0f);
 
     // Latest bolt, visible while it flashes. Illuminance at the camera falls off with the squared distance
     // (1.2 scene units at 800 m, about a third of the midday sun; at night it lights up the landscape).

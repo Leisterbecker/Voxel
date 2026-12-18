@@ -47,9 +47,9 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  Movement (Physik aller Körper),
                  creatures/ (Tiere: Arten, Modelle, Utility-AI, Fortbewegung, Katalog, Test; docs/CREATURES.md)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
-shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, raymarch, indirect,
-                 temporal, sun_shadow, volumetric, exposure, composite, taa (.comp) + common.glsl, trace.glsl,
-                 atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl
+shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
+                 raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa (.comp) + common.glsl,
+                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -90,7 +90,8 @@ assets/          JSON-Daten (siehe README)
   Alter (D-G9): Bestandsalter `age`, `fallen_giant` mit Wurzelteller und Jungwuchs, Efeu `"cover"`, Hohlwege
   (`ground.hollowWay*`).
   Großformen (D-G10): Findlinge, Felsbögen, Felsnadeln/Hoodoos als POI-Felder (`pointsOfInterest` mit `structures`,
-  `count`, `spread`, `footprint`), Testszene `scenes/landmarks.json`; `pois` listet sie.
+  `count`, `spread`, `footprint`), Testszene `scenes/landmarks.json`; `pois` listet sie. Tafelberge (D-G11, `Mesas.cpp`,
+  `worldgen.json` → `mesas`) sind Grundgelände vor der Hydrologie; Biome sehen die Höhe ohne sie (`Composed::lift`).
 
 ### GPU
 
@@ -107,7 +108,7 @@ assets/          JSON-Daten (siehe README)
   (D17, D18).
 * Render-Origin ist auf die gröbste Chunkgröße ausgerichtet → alle Shaderwerte sind kamerarelative Floats.
 * Pässe pro Frame: `sky` (Transmittance- + Sky-View-LUT für Wetter und Sonnenstand, D-W2) → `clouds`
-  (1/16 der Wolken-Richtungskarte neu marschieren, D-W12) → `raymarch` (Primärstrahl + Sonnen-Lichtsample in einen G-Buffer) → `indirect` (1 indirekter
+  (alte Wolken-Richtungskarte mit der Drift verschieben, dann 1/16 neu marschieren, D-W12) → `raymarch` (Primärstrahl + Sonnen-Lichtsample in einen G-Buffer) → `indirect` (1 indirekter
   Strahl je 2×2-Block, D-R1) → `temporal` (indirekte Samples gleicher Fläche aus 3×3 Blöcken mitteln, Reprojektion,
   Mittelung nur des Lichts) → `volumetric` (¼ der raygetracten Sonnen-Schattenkarte auffrischen, dann Dunst/Nebel
   mit Lichtschächten in halber Auflösung, zeitlich gemittelt, D-W3) → `exposure`
@@ -146,7 +147,8 @@ assets/          JSON-Daten (siehe README)
 * `U.sunDir`/`U.sunColor` = Hauptlicht (Sonne, nachts der Mond), inklusive Transmission, ohne Wolken. Wolkenschatten
   multipliziert `sunShadow()` (trace.glsl) pro Punkt.
 * Volumetrische Wolken (D-W12, `shaders/clouds.comp`, Binding 27): Richtungskarte der oberen Halbkugel um die Kamera
-  (1536 × 384), je Bild 1/16 der Texel neu marschiert und überblendet; `skyColor` liest sie für alle Himmelsstrahlen.
+  (1536 × 384, Ping-Pong), je Bild mit Drift und Kamera verschoben (`clouds_advect.comp`), 1/16 der Texel neu
+  marschiert und überblendet; `skyColor` liest sie für alle Himmelsstrahlen.
   Dichte = Bedeckungskarte (`cloudCoverage`) × Höhenprofil (Kumulus/Stratus) − 3D-Rauschen; Licht mit Strahl zur
   Sonne und Mehrfachstreu-Oktaven. Parameter `atmosphere.json` → `cloudVolume`, live `clouds.*`; `clouds.steps 0`
   = alte flache Schicht. Über der Wolkenbasis gilt weiter die flache Schicht.
@@ -165,6 +167,9 @@ assets/          JSON-Daten (siehe README)
 * Wettersimulation (D-W9, `engine/world/WeatherSim.*`, `weather.json` → `simulation`): Jahreszeiten, Wetterlagen,
   Temperatur/Feuchte, Nässe/Schnee über die Zeit, Schneegrenze. Im Spiel Standard, in Skripten/Screenshots der
   Tagesablauf (außer `--weather sim`). Test ohne GPU: `--weather-test 40 --weather-day 0`; Befehl `weather`.
+* Fronten (D-W13): Wetterlagen ziehen mit `simulation.fronts` über die Karte (Zeitachse je Ort verschoben);
+  `frontProfile` (64 × 1 km um den Spieler) → Atmosphären-Block → Wolken nehmen Bedeckung/Typ vom Ort
+  (`frontCloudsAt`). Test: `front test <km>`, `weather` druckt das Profil.
 * Schnee (D-W10): `snowDepth` (m) aus der Simulation, Spuren im Kanal w der Interaktionskarte (+ CPU-Zwilling
   `Sky::snowDepthAt` für die Physik), Leser `snowDepthAt(worldM)`; tiefer Schnee bremst (`Locomotion::groundSpeed`).
 
