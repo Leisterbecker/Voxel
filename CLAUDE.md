@@ -90,7 +90,8 @@ assets/          JSON-Daten (siehe README)
   Alter (D-G9): Bestandsalter `age`, `fallen_giant` mit Wurzelteller und Jungwuchs, Efeu `"cover"`, Hohlwege
   (`ground.hollowWay*`).
   Großformen (D-G10): Findlinge, Felsbögen, Felsnadeln/Hoodoos als POI-Felder (`pointsOfInterest` mit `structures`,
-  `count`, `spread`, `footprint`), Testszene `scenes/landmarks.json`; `pois` listet sie.
+  `count`, `spread`, `footprint`), Testszene `scenes/landmarks.json`; `pois` listet sie. Tafelberge (D-G11, `Mesas.cpp`,
+  `worldgen.json` → `mesas`) sind Grundgelände vor der Hydrologie; Biome sehen die Höhe ohne sie (`Composed::lift`).
 
 ### GPU
 

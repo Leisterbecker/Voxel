@@ -220,6 +220,8 @@ public:
     // Game trails (D-G7): polylines (level-0 voxel coords, x/z) of animal trails from the land down to water that touch
     // the square around `center`. For fauna paths (drinking places) and maps. Pure, thread-safe.
     std::vector<std::vector<vec2>> gameTrailsNear(dvec3 center, double radiusVoxels) const;
+    // Table mountains (D-G11) in the box (voxels): centre x/z and plateau height y. Pure, thread-safe.
+    std::vector<dvec3> mesasNear(double x0, double z0, double x1, double z1) const;
     float voxelSize() const { return voxelSize_; }
     float seaLevelVoxels() const { return seaLevel_; }
     int seed() const { return seed_; }
@@ -267,6 +269,7 @@ private:
         float river;     // 0..1 river influence
         float strata;
         float water = -1e30f; // river/lake surface (voxels) at this column, -inf if none (sea is separate)
+        float lift = 0.0f;    // voxels a table mountain raises this column (D-G11): biomes see the height without it
         u8 waterKind = 0;     // 0 none/sea, 1 river, 2 lake/pond/bog pool
         // Hydrology context for site conditions (D-G5)
         float flow = 0.0f, wet = 0.0f, waterDist = 1e9f, scree = 0.0f; // waterDist in voxels
@@ -441,6 +444,36 @@ private:
     u8 mossStrength(const SiteInfo& s) const;
     void addCompanions(Column& col, const Placement& host, int level, const SiteInfo& site) const;
     // Density factor of a vegetation entry at (x, z): groups and gaps (mean 1).
+    // Table mountains (D-G11, Mesas.cpp): part of the base terrain, see mesaHeight.
+    struct MesaParams {
+        bool enabled = false;
+        double cellSize = 0;               // voxels
+        float chance = 0;
+        vec2 radius{0}, rise{0};           // voxels
+        vec2 cliffShare{0.6f, 0.7f};       // share of the rise that is cliff (rest: talus apron)
+        float cliffSlope = 2.5f, apronSlope = 0.55f; // rise per horizontal distance
+        float ledge = 0;                   // voxels: height of the ledges in the cliff band (0 = smooth)
+        float ragged = 0.22f;              // outline irregularity (share of the radius)
+        float stretch = 1.6f;              // largest ratio of the long half axis to the radius
+        vec2 temperature{-1, 2}, humidity{-1, 2}; // climate window at the centre (0..1)
+        float minHeight = 0;               // voxels above sea level at the centre
+        float maxMountain = 0.15f;         // no mesas inside mountain ranges
+        float reach = 0;                   // voxels: largest distance from a centre that the mesa changes
+    };
+    struct Mesa {
+        bool valid = false;
+        dvec2 center{0.0};
+        float radius = 0, rise = 0, top = 0, cliffDrop = 0, cliffWidth = 0, apronWidth = 0; // voxels
+        vec2 axis{1, 0};  // direction of the long axis
+        float elong = 1;  // long half axis = radius * elong, short = radius / elong
+        u64 seed = 0;
+    };
+    MesaParams mesaParams_;
+    mutable std::unordered_map<u64, std::unique_ptr<Mesa>> mesas_; // guarded by settlementMutex_
+    void loadMesas(const nlohmann::json& m);
+    bool mesaCandidate(i64 cx, i64 cz, dvec2& center, float& radius) const;
+    const Mesa& mesa(i64 cx, i64 cz) const;
+    float mesaHeight(double x, double z, float h) const;
     float vegetationFactor(const SurfaceBiome::Vegetation& v, double x, double z) const;
     float shareThreshold(float share) const;
     // Value noise in [-1, 1] at horizontal position (voxels) with feature size `scale` (voxels).
