@@ -80,6 +80,18 @@ void gpuPasses(const std::vector<std::pair<const char*, float>>& passes); // fro
 int gpuPassCount();
 const char* gpuPassName(int i);
 
+// Tracy GPU zones from the renderer's timestamp queries (D-T6). Without VOX_TRACY both are no-ops and the
+// renderer skips the calibration. gpuTimelineStart: a timestamp the GPU wrote just now (aligns GPU and CPU clocks),
+// period in ns per tick. gpuTimeline: ticks[count + 1], pass i runs from ticks[i] to ticks[i + 1]; names must stay
+// valid (string literals); all passes are nested in one zone per frame.
+#ifdef VOX_TRACY
+inline constexpr bool TRACY_BUILT = true;
+#else
+inline constexpr bool TRACY_BUILT = false;
+#endif
+void gpuTimelineStart(int64_t gpuTicks, float periodNs);
+void gpuTimeline(const uint64_t* ticks, const char* const* names, int count);
+
 // History, oldest first (up to HISTORY frames). Paused history keeps its content.
 std::vector<FrameRecord> history(int maxFrames = HISTORY);
 void setPaused(bool paused);

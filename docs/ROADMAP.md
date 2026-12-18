@@ -153,7 +153,7 @@
 - [ ] Vegetation instanzieren (Modell einmal im Speicher, Chunks halten Verweise; Strahl springt ins Modell):
       weniger Speicher, schnelleres Streaming, Wind durch Biegen im Modellraum – gemeinsam mit Welt und Wetter
 - [x] Tracy-Profiler einbinden (optional, CPU-Seite), Profiler-Fenster F5 mit GPU-Zeiten pro Pass
-- [ ] Tracy-GPU-Zonen (TracyVkZone) für die Vulkan-Durchgänge
+- [x] Tracy-GPU-Zonen für die Vulkan-Durchgänge (aus den vorhandenen Timestamp-Queries, D-T6)
 - [ ] Chunk-Kompression im Speicher (Palette/RLE) für größere Sichtweite
 - [ ] Streaming-Priorität nach Blickrichtung
 

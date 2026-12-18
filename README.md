@@ -235,7 +235,10 @@ LOD-Ebene, ob der Chunk geladen, uniform, auf der GPU oder fehlend ist. Im Bild 
 * Eigene Messpunkte: `VOX_PROFILE_SCOPE("Name");` (`engine/core/Profiler.hpp`), Zähler mit `prof::registerCounter`.
 * **Tracy** (optional): Preset `windows-tracy` bzw. `-DVOX_TRACY=ON` baut den Tracy-Client ein (alle Bereiche, Jobs,
   Frames, Zähler). Dazu den Tracy-Profiler **v0.15.0** von https://github.com/wolfpld/tracy/releases starten und
-  verbinden; ohne verbundene GUI wird nichts aufgezeichnet.
+  verbinden; ohne verbundene GUI wird nichts aufgezeichnet. Die GPU-Durchgänge erscheinen als eigene Zeitleiste
+  „GPU (Renderer)“: je Bild eine Zone „GPU-Bild“ mit den Durchgängen (Himmel, Wolken, Raymarching …) darin, auf der
+  gemeinsamen Zeitachse mit den CPU-Bereichen. Sie stammen aus denselben Zeitstempeln wie das F5-Fenster und kommen
+  deshalb etwa zwei Bilder verspätet an.
 
 ## Reproduzierbare Läufe (Bookmarks, Kamerapfade, Szenen, Benchmarks)
 
