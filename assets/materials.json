@@ -160,6 +160,10 @@
     { "name": "alder_leaves_light", "color": "#4e7d36", "variation": 0.12, "tint": 0.18, "acoustic": "foliage" },
     { "name": "sand_forest", "color": "#a58f64", "variation": 0.1, "tint": 0.1, "acoustic": "sand" },
     { "name": "ivy", "color": "#2c5222", "variation": 0.14, "tint": 0.15, "acoustic": "foliage" },
-    { "name": "ivy_light", "color": "#3f6e2c", "variation": 0.14, "tint": 0.15, "acoustic": "foliage" }
+    { "name": "ivy_light", "color": "#3f6e2c", "variation": 0.14, "tint": 0.15, "acoustic": "foliage" },
+    { "name": "granite", "color": "#878079", "variation": 0.16, "tint": 0.06, "acoustic": "stone" },
+    { "name": "granite_dark", "color": "#625d58", "variation": 0.16, "tint": 0.06, "acoustic": "stone" },
+    { "name": "lichen", "color": "#8f957a", "variation": 0.12, "tint": 0.1, "acoustic": "stone" },
+    { "name": "lichen_yellow", "color": "#b39a45", "variation": 0.14, "tint": 0.1, "acoustic": "stone" }
   ]
 }

@@ -289,20 +289,32 @@ private:
         std::vector<std::pair<dvec2, int>> lamps; // position, rotation
         std::string name;
     };
+    // Point of interest: a single landmark (tower, rock arch) or a field of several members (erratics, rock needles,
+    // D-G10). Every member reserves its own circle, so a field does not clear the forest it lies in.
     struct Poi {
         bool valid = false;
         int type = 0; // index into poiDefs_
-        Placement placement;
-        float reserveRadius = 0; // voxels
+        dvec3 center{0.0};                  // voxels, ground at the center of the field
+        std::vector<Placement> members;
+        std::vector<float> reserveRadius;   // voxels, per member
+        float extent = 0;                   // voxels: max distance of a member's reserve circle from the center
     };
     struct PoiDef {
-        int structure;
+        std::string kind;               // name for queries (pointsOfInterest), defaults to the first structure id
+        std::string label;              // display name (map, tp), defaults to kind
+        std::vector<int> structures;    // chosen per member (repeat an id to weight it)
         double cellSize; // voxels
         float chance;
         std::vector<int> biomes;
         float minHeight, maxHeight; // voxels
         float reserve;              // voxels
         int maxLevel;
+        ivec2 count{1, 1};          // members of a field
+        float spread = 0;           // voxels: radius of a field
+        int groups = 1;             // clusters inside a field (0 = count / 6 + 1)
+        vec2 slope{-1.0f, 1e9f};    // allowed coarse slope (rise per distance) at the center
+        SiteRule site;              // chance factor from the site at the center (D-G5)
+        bool footprint = false;     // anchor at the lowest ground under the structure (large models on slopes)
     };
     struct VegLayer {
         std::string name;
@@ -373,6 +385,7 @@ private:
     const Poi& poi(int type, i64 cellX, i64 cellZ) const;
     Poi buildPoi(int type, i64 cellX, i64 cellZ) const;
     bool reserved(double x, double z) const;
+    void reservedCircles(double x0, double z0, double x1, double z1, std::vector<dvec3>& out) const;
     int undergroundBiome(float a, float b, float depthMeters, int surfaceBiome) const;
     // Shared by chunk generation and sampleCaves: is this point (depth below surface in voxels) cave space?
     bool caveCarved(float cheese, float tunnelA, float tunnelB, float depth, const UndergroundBiome& u) const;

@@ -17,6 +17,10 @@
     {"name":"kristallhoehle","pos":[620.7,-102.3,716.5],"look":[49.0,2.0],"hour":12.0,"note":"Amethyst-Hoehle (--find-caves)"},
     {"name":"tropfsteinhoehle","pos":[638.6,-6.3,676.6],"look":[-48.0,2.0],"hour":12.0,"note":"Kalkstein-Hoehle mit Tropfsteinen"},
     {"name":"mooshoehle","pos":[676.9,-15.9,735.0],"look":[-48.0,1.0],"hour":12.0,"note":"Moos-Hoehle nahe der Oberflaeche"},
+    {"name":"findlingsfeld","pos":[-173.0,30.0,-322.0],"look":[0.0,-40.0],"hour":10.0,"note":"Findlingsfeld in der Taiga, Luftbild (D-G10)"},
+    {"name":"felsbogen","pos":[2069.0,24.0,-213.0],"look":[0.0,-6.0],"hour":10.0,"note":"Felsbogen aus Sandstein in den Badlands (D-G10)"},
+    {"name":"hoodoos","pos":[377.0,20.0,-400.0],"look":[0.0,-6.0],"hour":10.0,"note":"Hoodoo-Gruppe mit Decksteinen (D-G10)"},
+    {"name":"felsnadel","pos":[450.0,75.0,260.0],"look":[315.0,-10.0],"hour":10.0,"note":"Felsnadel im Gebirge (D-G10)"},
     {"name":"laterne","pos":[622.0,16.0,694.0],"look":[0.0,-5.0],"hour":23.0,"note":"Steinbrunn nachts, Hauswand am Laternenpfahl (Licht leuchtender Voxel)"}
   ]
 }

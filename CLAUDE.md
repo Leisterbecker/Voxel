@@ -89,6 +89,8 @@ assets/          JSON-Daten (siehe README)
   Regeln auch je Vegetationseintrag (`vegetation[].site`).
   Alter (D-G9): Bestandsalter `age`, `fallen_giant` mit Wurzelteller und Jungwuchs, Efeu `"cover"`, Hohlwege
   (`ground.hollowWay*`).
+  Großformen (D-G10): Findlinge, Felsbögen, Felsnadeln/Hoodoos als POI-Felder (`pointsOfInterest` mit `structures`,
+  `count`, `spread`, `footprint`), Testszene `scenes/landmarks.json`; `pois` listet sie.
 
 ### GPU
 
