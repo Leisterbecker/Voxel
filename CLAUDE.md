@@ -151,6 +151,8 @@ assets/          JSON-Daten (siehe README)
 * Wettersimulation (D-W9, `engine/world/WeatherSim.*`, `weather.json` → `simulation`): Jahreszeiten, Wetterlagen,
   Temperatur/Feuchte, Nässe/Schnee über die Zeit, Schneegrenze. Im Spiel Standard, in Skripten/Screenshots der
   Tagesablauf (außer `--weather sim`). Test ohne GPU: `--weather-test 40 --weather-day 0`; Befehl `weather`.
+* Schnee (D-W10): `snowDepth` (m) aus der Simulation, Spuren im Kanal w der Interaktionskarte (+ CPU-Zwilling
+  `Sky::snowDepthAt` für die Physik), Leser `snowDepthAt(worldM)`; tiefer Schnee bremst (`Locomotion::groundSpeed`).
 
 ### ECS
 

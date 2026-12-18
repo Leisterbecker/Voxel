@@ -77,10 +77,10 @@
       "fogDensity": 0.004, "fogTop": 30, "fogNoise": 0.5, "fogTint": [0.96, 0.98, 1.0],
       "cloudCover": 1.0, "cloudDensity": 0.95, "cloudBase": 800,
       "windSpeed": 3, "windGust": 0.3,
-      "snow": 0.7, "snowCover": 1.0
+      "snow": 0.7, "snowCover": 1.0, "snowDepth": 0.25
     }
   },
-  "//simulation": "Wettersimulation (D-W9, engine/world/WeatherSim.*): Wetterlagen folgen aufeinander, gewichtet nach Jahreszeit (seasons = Winter, Fruehling, Sommer, Herbst), Dauer hours = [min, max] Spielstunden, Uebergang ueber transitionHours (Front). temperature/humidity der Lage verschieben Temperatur und Feuchte. Niederschlag faellt je nach Temperatur als Regen oder Schnee; showers = Schauer kommen und gehen; min/maxSeasonTemperature = Lage nur, wenn die Jahreszeit so warm ist (Mittel auf Meereshoehe). climate: Jahresmittel (Meereshoehe), Jahres- und Tagesgang, lapseRate = Abkuehlung je m (fuer die Huegel verstaerkt). ground: Naesse und Schneedecke werden ueber die Zeit aufgebaut (wetRate, snowRate je Stunde bei voller Staerke) und bauen sich ab (dryRate, meltRate je Grad und Stunde); memoryHours = Gedaechtnis der Frostgrenze, darueber bleibt Schnee liegen. Quelle 'simulation' ist im Spiel Standard; Skripte/Screenshots nutzen den Tagesablauf, ausser --weather sim.",
+  "//simulation": "Wettersimulation (D-W9, engine/world/WeatherSim.*): Wetterlagen folgen aufeinander, gewichtet nach Jahreszeit (seasons = Winter, Fruehling, Sommer, Herbst), Dauer hours = [min, max] Spielstunden, Uebergang ueber transitionHours (Front). temperature/humidity der Lage verschieben Temperatur und Feuchte. Niederschlag faellt je nach Temperatur als Regen oder Schnee; showers = Schauer kommen und gehen; min/maxSeasonTemperature = Lage nur, wenn die Jahreszeit so warm ist (Mittel auf Meereshoehe). climate: Jahresmittel (Meereshoehe), Jahres- und Tagesgang, lapseRate = Abkuehlung je m (fuer die Huegel verstaerkt). ground: Naesse und Schneedecke werden ueber die Zeit aufgebaut (wetRate, snowRate je Stunde bei voller Staerke) und bauen sich ab (dryRate, meltRate je Grad und Stunde); memoryHours = Gedaechtnis der Frostgrenze, darueber bleibt Schnee liegen; snowDepthRate = m Neuschnee je Stunde bei vollem Schneefall, settleHours = Setzen der Decke, meltDepthRate = m je Grad und Stunde (D-W10). Quelle 'simulation' ist im Spiel Standard; Skripte/Screenshots nutzen den Tagesablauf, ausser --weather sim.",
   "defaultSource": "simulation",
   "simulation": {
     "seed": 7,
@@ -89,7 +89,8 @@
     "transitionHours": 3,
     "mistPreset": "morningMist",
     "climate": { "meanTemperature": 9, "seasonAmplitude": 10, "dailyAmplitude": 5, "lapseRate": 0.03 },
-    "ground": { "wetRate": 2.0, "dryRate": 0.12, "snowRate": 0.3, "meltRate": 0.015, "snowLineWidth": 30, "memoryHours": 36 },
+    "ground": { "wetRate": 2.0, "dryRate": 0.12, "snowRate": 0.3, "meltRate": 0.015, "snowLineWidth": 30, "memoryHours": 36,
+                "snowDepthRate": 0.03, "settleHours": 120, "meltDepthRate": 0.004 },
     "regimes": {
       "highPressure": { "label": "Hochdruck", "preset": "clear", "seasons": [1.0, 1.0, 1.4, 0.9], "hours": [12, 40], "temperature": 2, "humidity": 0.5 },
       "summerHaze": { "label": "Sommerdunst", "minSeasonTemperature": 12, "preset": "hazy", "seasons": [0.0, 0.3, 1.0, 0.2], "hours": [8, 24], "temperature": 4, "humidity": 0.6 },

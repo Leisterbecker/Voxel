@@ -889,3 +889,21 @@ Roadmap „Welt mit Charakter“, Punkt 3.
   (`onGroundFeature` prüft die Absenkung).
 - Offen: „Spuren früherer Edits“ brauchen gespeicherte Edits (Persistenz), daher noch nicht.
 Kosten: Chunk-Generierung +2–6 % (mehr Inhalt: Riesen mit Begleitern, Jungbäume). Testszene `scenes/age.json`.
+
+## D-W10 – Schneehöhe und Spuren im Schnee
+Die Simulation (D-W9) führt eine **Schneehöhe in Metern** (`AtmosphereState::snowDepth`): Neuschnee mit
+`snowDepthRate` (3 cm/h bei vollem Schneefall), Setzen über `settleHours`, Tauen je Grad und Stunde; die
+Bedeckung `snowCover` folgt der Höhe (wenige Zentimeter schließen sie). Dauerschnee wird so dick.
+**Spuren**: Körper am Boden drücken den Schnee bis auf einen verdichteten Rest (`compaction` 25 %) zusammen und werfen
+daneben einen Rand auf (`rim`), Neuschnee füllt die Spuren wieder, Tauen senkt sie mit. Gespeichert im freien Kanal w
+der Interaktionskarte (D-W8, gleiche Texel, gleiches Fenster, kein neues Binding), dieselbe Regel läuft als
+CPU-Zwilling in `Sky` (`snowDepthAt`, `snowTrackAt`) für die Physik. Leser im Shader: `snowDepthAt(worldM)` (Höhe
+nach Spuren, mit Überdachung aus der Niederschlagskarte) und `snowTrackAt`.
+**Einsinken**: Der Schnee liegt *über* dem Voxelboden, Körper stehen auf dem Boden – sobald der Renderer den Schnee
+als Höhenfeld zeichnet (Rendering, nächster Schritt), stecken Beine so tief im Schnee, wie er hoch ist, und Spuren
+sind echte Rinnen. Bis dahin schattiert `weatherAlbedo` Spuren dunkler/bläulicher, Ränder heller; bei dünnem Schnee
+scheint der Boden durch. Tiefer, unberührter Schnee bremst (`Locomotion::groundSpeed`, bis 0,45 bei Kniehöhe,
+kleinere Körper stärker), in der eigenen Spur geht es leichter.
+Grenzen: Spuren verschwinden, wenn sie das 64-m-Fenster verlassen; die Physik kennt keine Dächer (Schnee unter
+Dächern bremst, wird aber nicht gezeichnet); einzelne Fußabdrücke statt einer Rinne bräuchten den Schrittzyklus (D-C7).
+

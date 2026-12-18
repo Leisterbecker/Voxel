@@ -52,7 +52,8 @@ struct AtmosphereState {
     float lapseRate = 0.03f;
     float humidity = 0.6f;
     float snowLine = 10000.0f;
-    float snowLineCover = 0.0f; // snow cover 0..1 above the snow line (precipitation fell as snow up there)
+    float snowLineCover = 0.0f;
+    float snowDepth = 0.0f; // m of snow on open ground (D-W10: tracks, sinking in) // snow cover 0..1 above the snow line (precipitation fell as snow up there)
 };
 
 AtmosphereState lerp(const AtmosphereState& a, const AtmosphereState& b, float t);

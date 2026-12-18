@@ -71,9 +71,11 @@ private:
     float transitionHours_ = 3.0f;
     float wetRate_ = 2.0f, dryRate_ = 0.12f, snowRate_ = 0.3f, meltRate_ = 0.04f, snowLineWidth_ = 30.0f;
     float memoryHours_ = 36.0f;
+    float snowDepthRate_ = 0.03f, settleHours_ = 120.0f, meltDepthRate_ = 0.004f; // m/h, h, m/(°C h)
 
     double time_ = -1e9;
     float groundAltitude_ = 0.0f;
+    float depth_ = 0.0f;    // snow depth on the valley floor (m)
     float highSnow_ = 0.0f; // snow above the freezing level: any precipitation there is snow
     float wet_ = 0.0f, snow_ = 0.0f, tAvg_ = 9.0f; // ground wetness, snow cover, multi-day mean temperature (sea level)
     AtmosphereState state_;

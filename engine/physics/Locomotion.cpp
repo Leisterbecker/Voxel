@@ -25,6 +25,7 @@ void stepLocomotion(CharacterBody& body, Locomotion& loco, const World& world, c
     } else {
         dvec3 target = dvec3(loco.wish.x, 0, loco.wish.z) * toVox;
         if (body.inLiquid) target *= loco.liquidSpeed;
+        else if (body.onGround) target *= loco.groundSpeed;
         const double accel = body.onGround ? loco.accelGround : (body.inLiquid ? loco.accelLiquid : loco.accelAir);
         const double k = 1.0 - std::exp(-dt * accel);
         body.velocity.x += (target.x - body.velocity.x) * k;

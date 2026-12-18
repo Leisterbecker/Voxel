@@ -66,6 +66,9 @@ void WeatherSim::load(const nlohmann::json& j, const std::vector<WeatherPreset>&
         meltRate_ = g.value("meltRate", meltRate_);
         snowLineWidth_ = g.value("snowLineWidth", snowLineWidth_);
         memoryHours_ = std::max(g.value("memoryHours", memoryHours_), 1.0f);
+        snowDepthRate_ = g.value("snowDepthRate", snowDepthRate_);
+        settleHours_ = std::max(g.value("settleHours", settleHours_), 1.0f);
+        meltDepthRate_ = g.value("meltDepthRate", meltDepthRate_);
     }
     mistPreset_ = j.contains("mistPreset") ? presetIndex(j.at("mistPreset").get<std::string>()) : -1;
     regimes_.clear();
@@ -191,9 +194,13 @@ void WeatherSim::stepGround(double t, double dtHours, float groundAltitude) {
     const float dt = static_cast<float>(dtHours);
     const float temp = a.temperature - lapse_ * groundAltitude;
     // Snow falls and stays below freezing, melts above it (faster in rain); melt water wets the ground.
-    const float fresh = a.snow * snowRate_ * dt * (temp < 1.5f ? 1.0f : 0.3f);
-    const float melt = temp > 0.0f ? std::min((meltRate_ * temp + 0.3f * a.rain) * dt, snow_ + fresh) : 0.0f;
-    snow_ = std::clamp(snow_ + fresh - melt, 0.0f, 1.0f);
+    // Snow depth (m, D-W10): falls with the snow intensity, settles slowly, melts above 0 °C (faster in rain).
+    // The cover (0..1, shading) follows the depth: a few centimeters close it.
+    const float fresh = a.snow * snowDepthRate_ * dt * (temp < 1.5f ? 1.0f : 0.3f);
+    const float meltDepth = temp > 0.0f ? std::min((meltDepthRate_ * temp + 0.01f * a.rain) * dt, depth_ + fresh) : 0.0f;
+    depth_ = std::max((depth_ + fresh - meltDepth) * std::exp(-dt / settleHours_), 0.0f);
+    const float melt = meltDepth * 25.0f; // melt water in "wetness" units (4 cm of snow soak the ground)
+    snow_ = smooth01(depth_ / 0.03f);
     const float drying = dryRate_ * dt * (1.0f + std::max(temp, 0.0f) / 10.0f + a.windSpeed / 8.0f) *
                          (1.2f - a.humidity) * (1.0f - 0.5f * a.cloudCover);
     wet_ = std::clamp(wet_ + a.rain * wetRate_ * dt + melt * 2.0f - drying * (1.0f - 0.8f * snow_),
@@ -210,6 +217,7 @@ void WeatherSim::advance(double t, float groundAltitude) {
         const double spin = 3.0 * memoryHours_;
         wet_ = 0.0f;
         snow_ = 0.0f;
+        depth_ = 0.0f;
         highSnow_ = 0.0f;
         tAvg_ = air(std::max(t - spin, 0.0)).temperature;
         for (double s = std::max(t - spin, 0.0); s < t; s += 0.25) stepGround(s, std::min(0.25, t - s), groundAltitude);
@@ -221,6 +229,7 @@ void WeatherSim::advance(double t, float groundAltitude) {
     state_ = air(t);
     state_.wetness = wet_;
     state_.snowCover = snow_;
+    state_.snowDepth = depth_;
     // Freezing level of the last days: above it the ground keeps snow (mountains white while the valley is green).
     state_.snowLine = tAvg_ > 0.0f ? tAvg_ / std::max(lapse_, 1e-4f) : -1000.0f;
     state_.snowLineCover = highSnow_;

@@ -27,6 +27,12 @@ void main() {
     s.xy *= exp(-dt / A.interactionLook.z);
     s.z *= exp(-dt / A.interactionLook.w);
 
+    // Snow tracks (D-W10, w): fresh snow fills pressed tracks, melting lowers them with the cover; same rule as the
+    // CPU twin in render/Sky.cpp (physics sinks in by it).
+    float depth = A.snow.x, press = depth * (1.0 - A.snow.z);
+    if (s.w > 0.0) s.w = max(s.w - A.snow.y, 0.0);
+    s.w = clamp(s.w, -A.snow.w * depth, press);
+
     vec2 p = (vec2(cell) + 0.5) * A.interaction.z;
     int count = int(A.interactionPrev.z);
     for (int i = 0; i < count; ++i) {
@@ -46,6 +52,13 @@ void main() {
         // Trampled where the body stands, faster while it moves through.
         float speed = clamp(length(v) / 2.0, 0.0, 1.0);
         s.z = min(1.0, s.z + k * k * A.interactionRate.x * dt * (0.3 + 0.7 * speed));
+        if (depth > 0.0) {
+            // Snow: pressed down to the compacted rest under the body, a raised rim beside it.
+            float core = 1.0 - smoothstep(0.6 * r, 0.9 * r, dist);
+            float ring = smoothstep(0.7 * r, 1.0 * r, dist) * (1.0 - smoothstep(1.0 * r, 1.5 * r, dist));
+            s.w = max(s.w, press * core);
+            if (s.w <= 0.0) s.w = min(s.w, -A.snow.w * depth * ring);
+        }
     }
     imageStore(interactionMap, addr, s);
 }
