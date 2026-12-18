@@ -77,6 +77,8 @@ struct AtmosphereUniforms {
     vec4 frontOrigin;     // xy: world xz (m) of the profile's center
     vec4 frontClouds[FrontProfile::SIZE]; // cover, density, cumulus weight, stratus weight
     vec4 frontMore[FrontProfile::SIZE];   // x: cirrus, y: rain or snow 0..1
+    vec4 rainShafts;      // D-W15: x: extinction at full rain (1/m), y: start distance (m), z: range (m), w: largest
+                          //        precipitation in the front profile
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -135,6 +137,7 @@ struct PrecipitationLook {
     float snowLineWidth = 30.0f; // m over which snow cover sets in above the snow line (D-W9)
     // Rain rings on water and puddles, splashes on the ground (D-W11).
     float rippleCell = 0.3f, rippleSpeed = 0.32f, rippleLife = 0.7f, rippleSlope = 0.6f;
+    float shaftExtinction = 1.2e-3f, shaftStart = 600.0f, shaftRange = 30000.0f; // rain shafts (D-W15)
     float splashDuration = 0.09f, splashRadius = 0.035f, splashOpacity = 0.7f, splashRange = 12.0f;
 };
 

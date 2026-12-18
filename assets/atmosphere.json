@@ -47,6 +47,8 @@
     "snowLineWidth": 30,
     "//ripples": "Regenringe auf Wasser und Pfuetzen (D-W11): Tropfen auf einem Raster von cell m, zwei je Zelle; Ringe laufen mit speed m/s nach aussen und vergehen in life s; slope = groesste Neigung der Wasseroberflaeche (0 = aus). Der Ringradius am Lebensende bleibt unter einer Zelle.",
     "ripples": { "cell": 0.3, "speed": 0.32, "life": 0.7, "slope": 0.6 },
+    "//shafts": "Regenschleier unter entfernten Schauern (D-W15): Ausloeschung bei vollem Regen (1/m), ab start m (davor zeigen die Tropfen den Regen) bis start + range m; Regen faellt dort, wo die Wolken darueber dicht sind.",
+    "shafts": { "extinction": 0.0012, "start": 600, "range": 30000 },
     "//splash": "Spritzer, wo Tropfen auf eine nach oben offene Flaeche treffen: Krone mit radius m, sichtbar fuer duration s, Deckkraft opacity (0 = aus), bis range m um die Kamera.",
     "splash": { "duration": 0.09, "radius": 0.035, "opacity": 0.7, "range": 12 }
   },

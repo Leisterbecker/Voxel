@@ -60,6 +60,8 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 frontOrigin;     // xy: world xz (m) of the profile's center
     vec4 frontClouds[64]; // cover, density, cumulus weight, stratus weight
     vec4 frontMore[64];   // x: cirrus, y: rain or snow 0..1
+    vec4 rainShafts;      // D-W15: x: extinction at full rain (1/m), y: start distance (m), z: range (m), w: largest
+                          //        precipitation in the front profile
 } A;
 const int FRONT_SIZE = 64; // FrontProfile::SIZE
 
@@ -773,6 +775,49 @@ vec3 horizonRadiance(vec3 rd) {
     vec3 clear = skyViewRadiance(normalize(vec3(rd.x, max(rd.y, 0.02), rd.z))) + A.airglow.rgb;
     float overcast = A.clouds.x * A.clouds.y;
     return mix(clear, cloudAmbient(), overcast * overcast) + LIGHTNING_COLOR * A.storm.y * 0.35;
+}
+
+// Rain shafts (D-W15): precipitation below the cloud base, seen from afar. Rain falls where the clouds above are
+// dense (single curtains under showers, an even veil under a closed deck), leans with the fall velocity and moves
+// with the clouds. Marched with a few samples from A.rainShafts.y (the particles cover the near field) to `t1`.
+vec3 applyRainShafts(vec3 col, vec3 rd, float t1, ivec2 px) {
+    if ((U.flags.x & FEATURE_WEATHER) == 0u || A.rainShafts.w < 0.02 || A.rainShafts.x <= 0.0) return col;
+    vec3 camW = cameraWorldMeters();
+    float base = A.clouds.z;
+    // Only below the cloud base: where the ray leaves that height.
+    float tTop = rd.y > 1e-4 ? (base - camW.y) / rd.y : 1e9;
+    float tEnd = min(min(t1, tTop), A.rainShafts.y + A.rainShafts.z);
+    float t0 = A.rainShafts.y;
+    if (tEnd <= t0 || camW.y >= base) return col;
+    vec2 slope = A.rainShape.xz / max(-A.rainShape.y, 0.5); // horizontal drift per meter of fall
+    const int N = 8;
+    float tau = 0.0;
+    vec3 L = vec3(0.0);
+    float T = 1.0;
+    vec3 src = cloudAmbient() * 0.3; // dark grey: the deck above shades the rain
+    float jitter = hashF(ivec3(px, int(uint(U.origin.w) & 63u))) - 0.5;
+    for (int i = 0; i < N; ++i) {
+        // Denser samples near the start: t grows quadratically.
+        float a = (float(i) + 0.5 + 0.8 * jitter) / float(N);
+        float t = t0 + (tEnd - t0) * a * a;
+        float dt = (tEnd - t0) * 2.0 * a / float(N);
+        vec3 p = camW + rd * t;
+        float rain = frontMoreAt(p.xz).y;
+        if (rain <= 0.01) continue;
+        // Where this rain left the cloud: back along the fall direction.
+        vec2 origin = p.xz - slope * (base - p.y);
+        // Curtains a kilometer or two wide under dense clouds, a few hundred meters of streaky texture inside.
+        vec2 q = origin + A.wind.xy;
+        float curtain = smoothstep(0.42, 0.68, valueNoise2(q / 1800.0) * 0.75 + valueNoise2(q / 600.0) * 0.25);
+        if (curtain <= 0.0) continue;
+        float cov = cloudCoverage(origin, 2, 1.5);
+        float streak = 0.55 + 0.45 * valueNoise2(vec2(dot(q, vec2(0.8, 0.6)) / 140.0, dot(q, vec2(-0.6, 0.8)) / 900.0));
+        float sigma = A.rainShafts.x * rain * curtain * smoothstep(0.35, 0.85, cov) * streak;
+        float stepT = exp(-sigma * dt);
+        L += T * src * (1.0 - stepT);
+        T *= stepT;
+    }
+    return col * T + L;
 }
 
 // Analytic haze + fog between distances t0 and t1 (meters) along rd: color behind * transmittance + in-scatter.

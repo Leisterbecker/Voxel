@@ -177,7 +177,8 @@ assets/          JSON-Daten (siehe README)
   Tagesablauf (außer `--weather sim`). Test ohne GPU: `--weather-test 40 --weather-day 0`; Befehl `weather`.
 * Fronten (D-W13): Wetterlagen ziehen mit `simulation.fronts` über die Karte (Zeitachse je Ort verschoben);
   `frontProfile` (64 × 1 km um den Spieler) → Atmosphären-Block → Wolken nehmen Bedeckung/Typ vom Ort
-  (`frontCloudsAt`). Test: `front test <km>`, `weather` druckt das Profil.
+  (`frontCloudsAt`). Test: `front test <km>`, `weather` druckt das Profil. Regenschleier unter Schauern
+  (`applyRainShafts` im Composite, `precipitation.shafts`, D-W15).
 * Schnee (D-W10): `snowDepth` (m) aus der Simulation, Spuren im Kanal w der Interaktionskarte (+ CPU-Zwilling
   `Sky::snowDepthAt` für die Physik), Leser `snowDepthAt(worldM)`; tiefer Schnee bremst (`Locomotion::groundSpeed`).
 

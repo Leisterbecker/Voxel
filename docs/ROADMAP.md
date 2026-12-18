@@ -133,7 +133,8 @@
 - [ ] Einzelne Fußabdrücke aus dem Schrittzyklus (D-C7); feinere Spurkarte
 - [x] Fronten, die über die Karte ziehen (D-W13): Wetterlagen verschoben nach Ort, Wolkenbank am Horizont
 - [x] Sonnenbahn nach Breitengrad und Jahreszeit (D-W14)
-- [ ] Regenschleier unter entfernten Fronten; Klima je Biom/Höhe;
+- [x] Regenschleier unter entfernten Schauern und Fronten (D-W15)
+- [ ] Klima je Biom/Höhe;
       Makrosimulation (D10) setzt die Wetterlage
 - [x] Wetter für den Ton: `EnvironmentProvider` aus dem `AtmosphereState` (Wind, Böen, Niederschlag, Gewitter, Nebel; D-W4)
 - [ ] Wetter für den Ton: Blitz-Ereignisse mit Ort (Donner mit Laufzeit), Temperatur und Luftfeuchte im Wetterzustand

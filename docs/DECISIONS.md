@@ -1118,6 +1118,17 @@ mittlere Helligkeit gleich (13,2/13,1, 26,7/26,8, 22,9/23,0). Kosten: indirekter
 große Streuung); tags fallen die meisten Lichter unter `renderer.lightThreshold` und kosten nichts. `stats` nennt die
 Kästen je Ebene.
 
+## D-W15 – Regenschleier unter entfernten Schauern
+Regen ist nicht mehr nur lokal (Partikel, Nässe): `applyRainShafts` (atmosphere.glsl, aufgerufen in `composite.comp`
+nach dem Dunst) legt zwischen Wolkenbasis und Boden ein Medium, wo das Frontprofil (D-W13) Niederschlag meldet. Regen
+fällt dort, wo die Wolken darüber dicht sind (Bedeckung am Punkt, an dem der Tropfen die Wolke verließ – entlang der
+Fallrichtung zurück, also mit dem Wind geneigt), in Vorhängen von 1–2 km (Rauschen, zieht mit der Wolkendrift) mit
+streifiger Feinstruktur. 8 Proben mit quadratischem Abstand von `precipitation.shafts.start` (600 m, davor zeigen die
+Partikel den Regen) bis 30 km bzw. bis zur Szene; Licht = dunkelgraues Deckenlicht (`cloudAmbient`). Ohne Regen im
+Profil kostet es nichts (`rainShafts.w`). Kosten unter lavapipe: Composite etwa +25 ms bei Regen im Bild (relativ).
+Grenzen: der Schleier liegt vor dem analytischen Dunst statt in ihm; bei Regen am Spieler wird die Ferne ab 600 m
+dunkel (starke Sichtminderung, eher Platzregen).
+
 ## D-G13 – Großformen IV: Wasserfälle
 Roadmap „Welt mit Charakter“, Punkt 4. Bisher fiel das Wasser in steilen Abschnitten als gleichmäßige Stromschnelle (der
 Spiegel wird zwischen den Knoten linear überblendet). Wasserfälle entstehen jetzt in der Hydrologie-Kachel
