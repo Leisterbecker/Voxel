@@ -458,6 +458,27 @@ vec3 materialAlbedo(uint m, ivec3 absVoxel, vec3 worldMeters) {
         c *= 1.0 + tint * n1;
         c = mix(c, c * vec3(1.15, 1.05, 0.7), clamp(n2 * tint * 2.0, 0.0, 1.0));
     }
+    uint flags = uint(mat.params.y);
+    if ((flags & (MAT_FALL | MAT_FOAM)) != 0u) {
+        // Water in motion (D-R10), in whole voxels: falling water carries bright and dark segments of a hashed
+        // length down each voxel column at the fall speed; foam flickers voxel by voxel.
+        float t = U.swayTime.x;
+        if ((flags & MAT_FALL) != 0u) {
+            uint colHash = hash32(uint(absVoxel.x) * 73856093u ^ uint(absVoxel.z) * 19349663u);
+            float speed = U.waterFx.x * (0.8 + 0.4 * float(colHash & 255u) / 255.0); // per column
+            float seg = 0.25 + 0.35 * float((colHash >> 8) & 255u) / 255.0;          // segment length (m)
+            float y = worldMeters.y + t * speed + float((colHash >> 16) & 1023u) * 0.01;
+            float k = floor(y / seg);
+            float h = float(hash32(colHash ^ uint(int(k)) * 2654435761u) & 1023u) / 1023.0;
+            c *= h < 0.35 ? 0.72 : (h > 0.85 ? 1.18 : 1.0);
+        } else {
+            uint vh = hash32(uint(absVoxel.x) * 73856093u ^ uint(absVoxel.y) * 19349663u ^ uint(absVoxel.z) * 83492791u);
+            float phase = float(vh & 1023u) / 1023.0;
+            float k = floor(t * U.waterFx.y + phase * 8.0);
+            float h = float(hash32(vh ^ uint(int(k)) * 2654435761u) & 1023u) / 1023.0;
+            c *= 0.78 + 0.34 * h;
+        }
+    }
     return max(c, vec3(0.0));
 }
 

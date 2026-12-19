@@ -360,6 +360,10 @@ void Game::registerCommands() {
                 0.0f, 1.0f);
     c.bindFloat("renderer.snowRelief.fade", "Schnee-Hoehenfeld: Ausblenden am Kartenrand (Voxelspalten)",
                 renderer_.snowReliefFade, 1.0f, 512.0f);
+    c.bindFloat("renderer.waterFx.fallSpeed", "Wasserfall: Fallgeschwindigkeit der Schlieren in m/s", renderer_.fallSpeed, 0.0f, 30.0f);
+    c.bindFloat("renderer.waterFx.foamRate", "Schaum: Flackern je Sekunde", renderer_.foamRate, 0.0f, 30.0f);
+    c.bindFloat("renderer.waterFx.mist", "Wasserfall: Dichte des Gischtnebels am Fuss je m (0 = aus)", renderer_.mistDensity,
+                0.0f, 5.0f);
     c.bindFloat("renderer.snowRelief.shadowRange", "Schnee-Hoehenfeld: Reichweite seiner Schatten in m (0 = aus)",
                 renderer_.snowShadowRange, 0.0f, 50.0f);
     c.bindFloat("renderer.lightThreshold",

@@ -1,5 +1,5 @@
 {
-  "//": "Materials. color: sRGB hex. variation: per-voxel brightness jitter. tint: strength of large color patches. type: solid | liquid | plant (visible, no collision). emissive: self-illumination. sway: bends in the wind (plants, 1 = grass, D-R4). acoustic: sound category from sounds.json (footsteps, absorption, transmission).",
+  "//": "Materials. color: sRGB hex. variation: per-voxel brightness jitter. tint: strength of large color patches. type: solid | liquid | plant (visible, no collision). emissive: self-illumination. sway: bends in the wind (plants, 1 = grass, D-R4). animate: fall (streaks run down) | foam (flickers), rendering D-R10. acoustic: sound category from sounds.json (footsteps, absorption, transmission).",
   "materials": [
     { "name": "grass", "color": "#548e36", "variation": 0.10, "tint": 0.25, "acoustic": "grass" },
     { "name": "grass_cold", "color": "#557f4b", "variation": 0.10, "tint": 0.20, "acoustic": "grass" },
@@ -165,8 +165,8 @@
     { "name": "granite_dark", "color": "#625d58", "variation": 0.16, "tint": 0.06, "acoustic": "stone" },
     { "name": "lichen", "color": "#8f957a", "variation": 0.12, "tint": 0.1, "acoustic": "stone" },
     { "name": "lichen_yellow", "color": "#b39a45", "variation": 0.14, "tint": 0.1, "acoustic": "stone" },
-    { "name": "waterfall", "color": "#d3e5e8", "variation": 0.18, "tint": 0.12, "type": "plant", "acoustic": "water" },
-    { "name": "waterfall_dark", "color": "#86a9b2", "variation": 0.16, "tint": 0.1, "type": "plant", "acoustic": "water" },
-    { "name": "water_foam", "color": "#cfe3e6", "variation": 0.14, "tint": 0.1, "type": "plant", "acoustic": "water" }
+    { "name": "waterfall", "color": "#d3e5e8", "variation": 0.18, "tint": 0.12, "type": "plant", "animate": "fall", "acoustic": "water" },
+    { "name": "waterfall_dark", "color": "#86a9b2", "variation": 0.16, "tint": 0.1, "type": "plant", "animate": "fall", "acoustic": "water" },
+    { "name": "water_foam", "color": "#cfe3e6", "variation": 0.14, "tint": 0.1, "type": "plant", "animate": "foam", "acoustic": "water" }
   ]
 }

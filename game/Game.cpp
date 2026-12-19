@@ -191,6 +191,11 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         renderer_.windSwayLean = ws->value("lean", renderer_.windSwayLean);
         renderer_.windSwayFlutter = ws->value("flutter", renderer_.windSwayFlutter);
     }
+    if (const auto wf = rs.find("waterFx"); wf != rs.end() && wf->is_object()) {
+        renderer_.fallSpeed = wf->value("fallSpeed", renderer_.fallSpeed);
+        renderer_.foamRate = wf->value("foamRate", renderer_.foamRate);
+        renderer_.mistDensity = wf->value("mist", renderer_.mistDensity);
+    }
     if (const auto sr = rs.find("snowRelief"); sr != rs.end() && sr->is_object()) {
         renderer_.snowRelief = sr->value("strength", renderer_.snowRelief);
         renderer_.snowReliefFade = sr->value("fade", renderer_.snowReliefFade);
@@ -822,6 +827,22 @@ int Game::run() {
                                    vec2(static_cast<float>(body.velocity.x * vs), static_cast<float>(body.velocity.z * vs))});
             }
             sky_.setPushers(pushers);
+        }
+        {
+            // Waterfalls near the camera for mist and churning water (D-R10); the list changes slowly.
+            if (--fallCountdown_ <= 0 && generator_) {
+                fallCountdown_ = 30;
+                const dvec3 cam = registry_.get<Transform>(player_).position;
+                const double radius = 150.0 / voxelSize_;
+                std::vector<Renderer::Waterfall> falls;
+                for (const auto& f : generator_->waterfallsNear(cam, radius))
+                    falls.push_back({f.lip, f.drop, f.width, f.dir});
+                std::sort(falls.begin(), falls.end(), [&](const auto& a, const auto& b) {
+                    return glm::length(a.lip - cam) < glm::length(b.lip - cam);
+                });
+                if (falls.size() > static_cast<size_t>(Renderer::MAX_FALLS)) falls.resize(Renderer::MAX_FALLS);
+                renderer_.setWaterfalls(std::move(falls));
+            }
         }
         sky_.freezeDrift = animTime_ >= 0.0f; // like the cloud animation: fixed in scripts (identical images)
         sky_.update(dt, weather_.state());

@@ -16,6 +16,8 @@ enum MaterialFlags : u32 {
     MAT_LIQUID = 1u << 1,  // rendered transparent with absorption, swimmable later
     MAT_PLANT = 1u << 2,   // visible but does not collide (grass blades, flowers)
     MAT_EMISSIVE = 1u << 3,
+    MAT_FALL = 1u << 4,  // falling water: streaks run downward (rendering, D-R10)
+    MAT_FOAM = 1u << 5,  // churning foam: flickers (rendering, D-R10)
 };
 
 struct MaterialDef {

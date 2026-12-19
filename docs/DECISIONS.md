@@ -1165,3 +1165,25 @@ Messung (lavapipe, `laterne` um 23 Uhr, 8 Bilder bei stehender Kamera): zeitlich
 zurückgeworfene Lampenlicht). Kosten nachts: indirekter Pass +17 bis +42 % (große Streuung), gesamt +3 bis +17 %; am
 Tag fallen die Lichter unter die Schwelle, nur die Auswahl-Schleife läuft.
 
+## D-R10 – Wasser in Bewegung: Wasserfälle, Schaum, Gischt
+Wunsch der Welt-Sitzung zu D-G13: Der Vorhang (`waterfall`/`waterfall_dark`) und der Schaum (`water_foam`) standen still,
+am Fuß fehlte die Gischt.
+* **Materialeigenschaft `animate`** (`materials.json`: `fall` | `foam`, Flags `MAT_FALL`/`MAT_FOAM`): `materialAlbedo`
+  (trace.glsl, für alle Strahlen) verschiebt bei `fall` helle und dunkle Abschnitte gehashter Länge (0,25–0,6 m) je
+  Voxelspalte mit der Fallgeschwindigkeit (`renderer.waterFx.fallSpeed`, 4 m/s, je Spalte ±20 %) nach unten, in ganzen
+  Voxeln; die dunklen Strähnen der Welt bleiben als ruhige Struktur. `foam` flackert Voxel für Voxel
+  (`foamRate`, 3/s). Zeit wie das Gras (`U.swayTime`, in Skripten fest).
+* **Nahe Wasserfälle**: `Game` fragt alle 30 Bilder `WorldGenerator::waterfallsNear` (150 m) ab, der Renderer gibt die 8
+  nächsten als Uniforms weiter (`falls`, `fallDirs`, Anzahl in `waterFx.w`; `shaders/waterfx.glsl`).
+* **Gischt am Fuß** (`applyFallMist`, nach dem TAA wie die Regenpartikel, ohne Schlieren beim Bewegen): je Fall ein
+  Nebelkörper (breit am Fuß, bei hohen Fällen den Vorhang hinauf) mit zwei steigenden Rauschoktaven, 8 Proben auf dem
+  Stück des Sichtstrahls im Körper bis zur Szene. **Farbe aus der Umgebung**: Mittel des Bildes vor dem TAA an fünf
+  Punkten um Fuß und Vorhang, etwas aufgehellt – so ist die Gischt in der Sonne hell und in einer schattigen Klamm
+  dunkel (die erste Fassung mit Sonne + Himmel leuchtete in der Klamm). Dichte `renderer.waterFx.mist` (0 = aus).
+* **Aufgewühltes Becken**: Wasseroberflächen bis 0,6 × Breite + 0,5 × Fallhöhe um den Fuß bekommen eine Normale aus zwei
+  nach außen treibenden Rauschoktaven (`fallChurnNormal`, raymarch.comp), stärker nah am Fall.
+Kosten (lavapipe, 640×360): ohne Wasserfall im Bild nichts; vom Tosbecken aus mit Nebel über dem halben Bild TAA-Pass
+5 → 19 ms (gesamt ≈ +5 %). Bewegung geprüft mit zwei Zeitpunkten (`render.animTime 0` / `0.3`), Testszene
+`scenes/waterfalls.json`. Grenzen: kein Tröpfchenflug als Partikel; Flüsse und Stromschnellen fließen noch nicht
+(dafür bräuchte die GPU die Fließrichtung je Spalte).
+

@@ -821,6 +821,17 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
                             (static_cast<u32>(u.flags.x) & FEATURE_WEATHER) != 0;
     u.snowRelief = vec4(static_cast<float>(snowMaterial), snowActive ? 1.0f : 0.0f, std::max(snowReliefFade, 1.0f),
                         std::max(snowShadowRange, 0.0f) / std::max(u.camPos.w, 1e-4f));
+    // Water in motion (D-R10): the nearest waterfalls relative to the render origin.
+    {
+        const int n = std::min<int>(static_cast<int>(waterfalls_.size()), MAX_FALLS);
+        for (int i = 0; i < n; ++i) {
+            const Waterfall& w = waterfalls_[i];
+            const vec3 rel = vec3(w.lip - dvec3(ivec3(u.origin)));
+            u.falls[i] = vec4(rel, w.drop);
+            u.fallDirs[i] = vec4(w.dir, w.width, 0.0f);
+        }
+        u.waterFx = vec4(fallSpeed, foamRate, mistDensity, static_cast<float>(n));
+    }
     std::memcpy(f.uniforms.mapped, &u, sizeof(u));
     std::memcpy(f.atmosphere.mapped, &atmosphere_, sizeof(atmosphere_));
     prev_ = u;

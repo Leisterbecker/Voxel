@@ -41,6 +41,10 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     vec4 swayTime;       // x: animation time of the plants (s)
     vec4 snowRelief;     // snow height field (snow.glsl, D-R6): x: snow material, y: 1 = on, z: fade width (columns),
                          //    w: shadow range of the relief (level-0 units, D-R7)
+    vec4 waterFx;        // water in motion (waterfx.glsl, D-R10): x: fall speed (m/s), y: foam rate (1/s), z: mist
+                         //    density (1/m), w: waterfalls listed
+    vec4 falls[8];       // xyz: lip (relative level-0 units), w: drop (level-0 units)
+    vec4 fallDirs[8];    // xy: flow direction, z: width (level-0 units)
 } U;
 
 layout(std430, set = 0, binding = 2) readonly buffer GridBuffer { uint gridSlots[]; };
@@ -97,6 +101,8 @@ const uint MAT_SOLID = 1u;
 const uint MAT_LIQUID = 2u;
 const uint MAT_PLANT = 4u;
 const uint MAT_EMISSIVE = 8u;
+const uint MAT_FALL = 16u; // falling water, streaks run down (D-R10)
+const uint MAT_FOAM = 32u; // churning foam, flickers (D-R10)
 
 const float GPOS_INSTANCE = -3.0;
 
