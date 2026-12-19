@@ -103,7 +103,8 @@ assets/          JSON-Daten (siehe README)
   der Startzelle (≈ 315 m, 49,8° N, −z = Norden), Biome sehen die Höhe über der Umgebung (`biomeLift`), Senken werden
   durchbrochen (`hydrology.breachDepth`); Wetter liest das Klima der Karte am Spieler (D-W19). `enabled: false` = alte Welt.
   Biome aus dem Klima der Karte (D-G20, `planet.biomes`): Achsen Temperatur/Feuchte = Klima relativ zur Startregion +
-  Rauschen, Baum-/Schneegrenze nach wärmstem Monat auf echter Höhe (`climateBiome`), Abfluss nach Niederschlag. `--planet-map p.bmp
+  Rauschen, Baum-/Schneegrenze nach wärmstem Monat auf echter Höhe (`climateBiome`), Abfluss nach Niederschlag. Klimastufen (D-G22,
+  Biome mit `"special": "climate"`): Krummholz (Latschen, Generator `krummholz`), Tundra, Firn. `--planet-map p.bmp
   [--planet-layer height|plates|crust|temperature|precipitation|climate]`; Klima je Zelle (D-G18, `climateAt`).
   Nahtloses Rauschen über `NoiseField::torus2D` (braucht `"base": "simplex"`).
 

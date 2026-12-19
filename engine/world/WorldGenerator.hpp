@@ -582,7 +582,9 @@ private:
     float climTempRef_ = 7.5f, climTempScale_ = 18.0f, climPrecipRef_ = 900.0f, climPrecipScale_ = 3.0f;
     float climNoise_ = 0.8f, climHumidNoise_ = 0.8f, lapseVox_ = 0.00065f; // lapse in deg C per voxel
     float treelineWarm_ = 10.0f, snowWarm_ = 1.0f, climBorder_ = 1.5f, snowPatchBand_ = 4.0f;
-    int alpineBiome_ = -1, nivalBiome_ = -1;
+    int alpineBiome_ = -1, nivalBiome_ = -1, subalpineBiome_ = -1;
+    float subalpineBand_ = 2.5f;   // deg C of the warmest month above the tree line: krummholz belt (D-G22)
+    std::vector<int> keepAlpine_;  // relative rock/snow biomes that stay above the tree line
     MaterialId riverbedMat_ = AIR, lakebedMat_ = AIR;
     MaterialId fallMat_ = AIR, fallMat2_ = AIR, foamMat_ = AIR; // waterfall curtain (+ streaks) and pool foam (D-G13)
     float curtainThick_ = 0.0f;                // voxels at level 0; at least one voxel of the level

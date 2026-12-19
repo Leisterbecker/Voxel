@@ -506,6 +506,9 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         climBorder_ = pb.value("border", climBorder_);
         if (pb.contains("alpine")) alpineBiome_ = biomeIndex(pb["alpine"].get<std::string>());
         if (pb.contains("nival")) nivalBiome_ = biomeIndex(pb["nival"].get<std::string>());
+        if (pb.contains("subalpine")) subalpineBiome_ = biomeIndex(pb["subalpine"].get<std::string>());
+        subalpineBand_ = pb.value("subalpineBand", subalpineBand_);
+        for (const auto& n : pb.value("keepAlpine", nlohmann::json::array())) keepAlpine_.push_back(biomeIndex(n.get<std::string>()));
         log::info("Climate at the start: {:.1f} C, +-{:.1f} C, {:.0f} mm/a; tree line {:.0f} m, snow line {:.0f} m", sc.tempMean,
                   sc.tempAmp, sc.precip, sc.elevation + (sc.tempMean + sc.tempAmp - treelineWarm_) / planet_->lapseRate(),
                   sc.elevation + (sc.tempMean + sc.tempAmp - snowWarm_) / planet_->lapseRate());
@@ -688,6 +691,8 @@ int WorldGenerator::climateBiome(int biome, const Raw& r, float hReal, float jit
     if (!planet_ || !surface_[biome].special.empty()) return biome;
     // Local annual mean at the real height; ragged borders from the same jitter as the elevation windows.
     const float t = r.tSea - lapseVox_ * std::max(hReal, 0.0f) + jitter / 0.03f * climBorder_;
+    // Rocky local peaks (relative windows "mountains"/"snow", D-G19) stay rock above the tree line.
+    const bool rocky = std::find(keepAlpine_.begin(), keepAlpine_.end(), biome) != keepAlpine_.end();
     if (nivalBiome_ >= 0 && t + r.tAmp < snowWarm_) return nivalBiome_;    // even summer below ~1 C: firn and ice
     // Transition: snow fields that survive the summer in patches (hollows, shade), rarer the warmer it gets.
     if (nivalBiome_ >= 0 && snowPatchBand_ > 0.0f) {
@@ -695,7 +700,9 @@ int WorldGenerator::climateBiome(int biome, const Raw& r, float hReal, float jit
         const float hollow = std::clamp(0.5f - 0.6f * r.hills + 0.15f * r.detail, 0.0f, 1.0f); // hollows keep snow longest
         if (f < 1.0f && hollow > 0.3f + 0.7f * f) return nivalBiome_;
     }
-    if (alpineBiome_ >= 0 && t + r.tAmp < treelineWarm_) return alpineBiome_; // warmest month below ~10 C: no trees
+    if (alpineBiome_ >= 0 && t + r.tAmp < treelineWarm_) return rocky ? biome : alpineBiome_; // warmest month < ~10 C
+    // Just below the tree line: krummholz belt (mountain pines, stunted spruces) instead of closed forest.
+    if (subalpineBiome_ >= 0 && !rocky && t + r.tAmp < treelineWarm_ + subalpineBand_) return subalpineBiome_;
     return biome;
 }
 
