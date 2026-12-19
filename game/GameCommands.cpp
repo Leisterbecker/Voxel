@@ -116,6 +116,32 @@ void Game::registerCommands() {
                                "Boeigkeit {:.2f}), {} Koerper druecken Pflanzen weg",
                                p.x, p.z, speed, dir, mean, speed / std::max(mean, 1e-3f), w.gustiness(), sky_.pusherCount());
                  });
+    c.addCommand("phenology", "phenology [hoehe_m]",
+                 "Jahreszeit der Vegetation (D-W17) am Spieler oder in einer Hoehe: Laub, Faerbung, Bluete, Gras, Laubstreu",
+                 [this](const Args& a) {
+                     const WeatherSim* sim = weather_.simulation();
+                     if (!sim || !sim->loaded()) {
+                         log::warn("phenology: keine Wettersimulation geladen");
+                         return;
+                     }
+                     const double t = weather_.gameTime(hour_);
+                     const float playerAlt = static_cast<float>(registry_.get<Transform>(player_).position.y * voxelSize_);
+                     const float alt = a.size() > 1 ? std::stof(a[1]) : playerAlt;
+                     const WeatherSim::Info in = sim->info();
+                     log::info("Vegetation: Tag {}/{} ({}), Jahresphase {:.2f}, Trockenheit {:.2f}", in.dayOfYear + 1,
+                               in.daysPerYear, in.season, sim->yearPhase(t), sim->drought());
+                     const PhenologyParams& pp = sim->phenologyParams();
+                     auto line = [&](float h) {
+                         const Phenology p = sim->phenology(t, h);
+                         log::info("  {:5.0f} m: Laub {:.2f} (Austrieb {:.2f}, Faerbung {:.2f}), Bluete {:.2f}, Gras braun {:.2f}, "
+                                   "Streu {:.1f} cm (Alter {:.2f} J) | GDD {:.0f} CDD {:.0f}",
+                                   h, p.leafCover, p.leafOut, p.autumn, p.bloom, p.grassDry, p.litterDepth(pp) * 100.0f,
+                                   p.litterAge, p.gdd, p.cdd);
+                     };
+                     line(alt);
+                     if (a.size() <= 1)
+                         for (int i = 0; i < PhenologyProfile::SIZE; ++i) line(pp.bandBase + pp.bandStep * static_cast<float>(i));
+                 });
     c.addCommand("weather", "weather [sim|schedule|<voreinstellung>|day <n>]",
                  "Wetterquelle waehlen oder Zustand der Simulation anzeigen (Tag, Jahreszeit, Lage, Temperatur, Boden)",
                  [this](const Args& a) {

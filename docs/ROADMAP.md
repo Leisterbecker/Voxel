@@ -159,6 +159,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
 - [x] Sonnenbahn nach Breitengrad und Jahreszeit (D-W14)
 - [x] Regenschleier unter entfernten Schauern und Fronten (D-W15)
 - [x] Regenschleier im Regen am Spieler neutral grau, Stärke nach Regenrate (D-W16)
+- [x] Phänologie je Höhe: Austrieb, Färbung, Laubfall, Blüte, braunes Gras, Laubstreu; Uniforms + Leser `phenologyAt`
+      (D-W17). Sichtbar wird es mit dem Rendering-Plan 1, 2, 4.
 - [ ] Klima je Biom/Höhe;
       Makrosimulation (D10) setzt die Wetterlage
 - [x] Wetter für den Ton: `EnvironmentProvider` aus dem `AtmosphereState` (Wind, Böen, Niederschlag, Gewitter, Nebel; D-W4)
@@ -232,8 +234,12 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       - [x] Wasserfälle: Bewegung/Gischt (Rendering, D-R10)
       - [ ] Wasserfälle: Rauschen (Sound) über `waterfallsNear`
       - [x] Karstquellen: Quelltöpfe am Hangfuß, `springsNear` für Punkt 7 (D-G14)
-5. - [ ] **Handgemachte Bausteine**: kuratierte Vorlagen (`.vox` oder Generator-Szenen) – Einsiedlerhaus, verlassener
+5. - [x] **Handgemachte Bausteine**: kuratierte Vorlagen (`.vox` oder Generator-Szenen) – Einsiedlerhaus, verlassener
       Hof, Hochsitz, Köhlerplatz – passend platziert und ans Gelände angepasst.
+      - [x] Eingeebnete Plätze und Ausrichtung für POIs, Hochsitz an der Waldkante, Köhlerplatz im Altbestand (D-G15)
+      - [x] Einsiedlerklause am Wasser mit Kräutergarten, Bienenkörben, Bildstock (D-G16)
+      - [x] Verlassener Hof mit Obstgarten, Trockenmauern, Vogelscheuche (D-G16)
+      - [ ] Trampelpfade zu den Orten; Klang (Bienen, Köhlerfeuer) und Rauch bei Sound/Rendering
 6. - [ ] **Einzigartigkeit über Seltenheit**: Seltenheitsskala; Riesenbaum, versteinerter Wald, Kristallgrotte an der
       Oberfläche, verwunschener See – nur einmal in vielen Kilometern.
 7. - [ ] **Orte mit Bedeutung**: wenige gestaltete Orte (Quelltopf unter uralter Linde, Felsnadel mit Adlerhorst, Moor

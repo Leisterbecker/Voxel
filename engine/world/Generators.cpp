@@ -1875,6 +1875,804 @@ VoxelModel rockNeedle(Ctx& c) {
     return b.build();
 }
 
+// ---------------------------------------------------------------------------- handmade places (D-G15)
+// Built places of people who live (or lived) in the woods: hunting stand, charcoal burners' site, hermitage, abandoned
+// farmstead. Each is one composed model with its near surroundings (soil, flowers, wood piles), front = -Z, anchor = the
+// levelled ground (the POI pad) at the centre. Ground paint lives at y = -1 (replaceSolid).
+
+// Horizontal round log along `dir` (unit X or Z) with cut ends showing light wood.
+void roundLog(ModelBuilder& b, vec3 a, vec3 e, float r, MaterialId bark, MaterialId cut) {
+    b.capsule(a, e, r, r, bark);
+    const vec3 d = glm::normalize(e - a);
+    for (const vec3 end : {a, e})
+        b.field(end - vec3(r + 1), end + vec3(r + 1), [&](vec3 q) -> MaterialId {
+            const vec3 o = q - end;
+            const float along = glm::dot(o, d);
+            return (std::abs(along) < 0.6f && glm::length(o - d * along) < r * 0.85f) ? cut : AIR;
+        });
+}
+
+// Stack of split logs (a cord of firewood) along X or Z: rows of half-round billets, bark outside, cut faces at the
+// ends; posts at both ends hold it.
+void woodStack(ModelBuilder& b, Rng& rng, vec3 o, bool alongX, float len, float height, MaterialId bark, MaterialId cut,
+               MaterialId post) {
+    const vec3 ax = alongX ? vec3(1, 0, 0) : vec3(0, 0, 1);
+    const vec3 side = alongX ? vec3(0, 0, 1) : vec3(1, 0, 0);
+    const float depth = 8.0f; // billets ~0.8 m long, laid across the stack
+    for (float y = 1.2f; y < height; y += 2.2f)
+        for (float s = 1.2f; s < len - 1.0f; s += 2.3f + rng.range(-0.2f, 0.3f)) {
+            const vec3 c = o + ax * s + vec3(0, y, 0);
+            const float r = rng.range(1.0f, 1.3f);
+            b.capsule(c - side * (depth * 0.5f), c + side * (depth * 0.5f) + side * rng.range(-0.6f, 0.6f), r, r, bark);
+            for (const float e : {-depth * 0.5f, depth * 0.5f}) // end grain
+                b.field(c + side * e - vec3(2), c + side * e + vec3(2), [&](vec3 q) -> MaterialId {
+                    const vec3 d = q - (c + side * e);
+                    return std::abs(glm::dot(d, side)) < 0.7f && glm::length(d - side * glm::dot(d, side)) < r * 0.8f ? cut : AIR;
+                });
+        }
+    for (const float s : {0.0f, len})
+        b.capsule(o + ax * s - vec3(0, 3, 0), o + ax * s + vec3(0, height + 1.5f, 0), 0.8f, 0.7f, post);
+}
+
+// Tall flower spikes (fireweed, foxglove, mullein): a stem with leaves, the upper part studded with blossoms.
+void flowerSpike(ModelBuilder& b, Rng& rng, ivec3 base, int h, MaterialId stem, MaterialId bloom, MaterialId bloomAlt) {
+    for (int y = 0; y < h; ++y) {
+        const ivec3 p = base + ivec3(0, y, 0);
+        if (y < h * 0.55f) {
+            b.setIfAir(p, stem);
+            if (y % 3 == 1 && y > 1) b.setIfAir(p + (rng.chance(0.5f) ? ivec3(1, 0, 0) : ivec3(0, 0, -1)), stem);
+        } else {
+            b.setIfAir(p, rng.chance(0.7f) ? bloom : bloomAlt);
+            if (y < h - 1 && rng.chance(0.55f))
+                b.setIfAir(p + ivec3(rng.rangeInt(-1, 1), 0, rng.rangeInt(-1, 1)), rng.chance(0.8f) ? bloom : bloomAlt);
+        }
+    }
+}
+
+// Moss/lichen spots on the upward faces of a roof or plank surface (only voxels of `on` with air above).
+void mossTops(ModelBuilder& b, ivec3 lo, ivec3 hi, MaterialId on, MaterialId moss, float amount, u64 seed) {
+    for (int z = lo.z; z <= hi.z; ++z)
+        for (int x = lo.x; x <= hi.x; ++x)
+            for (int y = hi.y; y >= lo.y; --y) {
+                const MaterialId m = b.get({x, y, z});
+                if (m == AIR) continue;
+                if (m == on && valueNoise3(vec3(x * 0.22f, y * 0.1f, z * 0.22f), seed) > 0.55f - amount) b.set({x, y, z}, moss);
+                break;
+            }
+}
+
+// Hunting stand (Hochsitz): four splayed round-timber legs, a small plank cabin with a lookout slot towards the front
+// (-Z, turned to open land by the POI), a moss-grown shingle lean-to roof, a ladder at the back, cross braces. Around
+// it: a salt lick on a stump in the meadow, a nesting box on a leg. Older stands lean a little and miss boards.
+VoxelModel huntingStand(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId pole = c.mat("pole", "pine_bark");
+    const MaterialId boards = c.mat("boards", "planks_old");
+    const MaterialId boardsDark = c.mat("boardsDark", "timber_dark");
+    const MaterialId roof = c.mat("roof", "shingles");
+    const MaterialId moss = c.mat("moss", "moss");
+    const MaterialId cut = c.mat("cut", "wood_cut");
+    const MaterialId salt = c.mat("salt", "stone_light");
+    const float age = rng.uniform(); // 0 new .. 1 old: missing boards, more moss, a lean
+    const int P = static_cast<int>(c.lenRange("platform", 32.0f, 42.0f));
+    const int W = 7; // cabin half width
+    ModelBuilder b({-16, -12, -80}, {17, P + 30, 32}, c.scale);
+    const float lean = age > 0.6f ? rng.range(-1.5f, 1.5f) : 0.0f; // top shifted along x (decimetres)
+    auto top = [&](float y) { return lean * y / (P + 20.0f); };
+    // Legs from below the ground (slopes) to the roof corners, splayed outwards at the bottom.
+    for (const int sx : {-1, 1})
+        for (const int sz : {-1, 1}) {
+            const vec3 base(sx * 11.0f, -10.0f, sz * 11.0f);
+            const vec3 t(sx * (W + 1.0f) + top(P + 19.0f), P + (sz < 0 ? 20.0f : 17.0f), sz * (W + 1.0f));
+            b.capsule(base, t, 1.4f, 1.0f, pole);
+        }
+    // Cross braces on the sides and the front, below the platform.
+    for (const int s : {-1, 1}) {
+        const float y0 = 3.0f, y1 = P - 3.0f;
+        b.capsule(vec3(s * 10.6f, y0, -10.6f), vec3(s * 8.6f + top(y1), y1, 8.6f), 0.7f, 0.7f, pole);
+        b.capsule(vec3(-10.6f, y0, s * 10.6f), vec3(8.6f + top(y1), y1, s * 8.6f), 0.7f, 0.7f, pole);
+    }
+    // Platform floor on two bearers.
+    const int lx = static_cast<int>(top(P));
+    for (const int sz : {-1, 1}) b.box({-10 + lx, P - 3, sz * 8 - 1}, {10 + lx, P - 2, sz * 8 + 1}, boardsDark);
+    b.box({-9 + lx, P - 1, -9}, {9 + lx, P, 9}, boards);
+    auto roofY = [&](int z) { return P + 20 - static_cast<int>(std::round((z + W + 3) * 3.0f / (2 * W + 7))); };
+    // Cabin walls: horizontal boards with narrow gaps; lookout slot on the front and half the sides, door at the back.
+    const u64 seed = rng.next();
+    for (int y = P + 1; y <= P + 17; ++y) {
+        const int ox = static_cast<int>(top(static_cast<float>(y)));
+        const bool slot = y >= P + 10 && y <= P + 15;
+        const bool gap = (y - P) % 4 == 0;
+        for (int z = -W; z <= W; ++z)
+            for (int x = -W; x <= W; ++x) {
+                const bool edgeX = x == -W || x == W, edgeZ = z == -W || z == W;
+                if (!edgeX && !edgeZ) continue;
+                const bool corner = edgeX && edgeZ;
+                if (y > roofY(z) - 2 && !corner) continue; // under the sloping roof
+                if (!corner) {
+                    if (slot && (z == -W || (edgeX && z < 2))) continue;           // lookout slot
+                    if (z == W && std::abs(x) <= 2 && y <= P + 15) continue;        // door
+                    if (gap && hashToFloat(hash3(x, y, z, seed)) < 0.6f) continue;  // gaps between boards
+                    if (age > 0.4f && valueNoise3(vec3(x * 0.4f, y * 0.25f, z * 0.4f), seed + 1) > 1.2f - age * 0.8f) continue; // lost boards
+                }
+                b.set({x + ox, y, z}, corner ? boardsDark : boards);
+            }
+    }
+    // Sill board under the lookout slot, a bench inside.
+    b.box({-W + lx, P + 9, -W - 1}, {W + lx, P + 9, -W + 1}, boardsDark);
+    b.box({-W + 1 + lx, P + 5, 2}, {W - 1 + lx, P + 5, 5}, boardsDark);
+    // Lean-to roof: shingles falling from the front (P+20) to the back (P+17), overhanging.
+    for (int z = -W - 3; z <= W + 4; ++z) {
+        const int yr = roofY(z);
+        for (int x = -W - 3; x <= W + 3; ++x) {
+            const int ox = static_cast<int>(top(static_cast<float>(yr)));
+            if (age > 0.7f && valueNoise3(vec3(x * 0.3f, 0, z * 0.3f), seed + 2) > 0.75f) continue; // a hole in the roof
+            b.set({x + ox, yr, z}, roof);
+            if ((x + z) % 5 != 0) b.set({x + ox, yr - 1, z}, roof);
+        }
+    }
+    mossTops(b, {-W - 4 + lx, P + 14, -W - 4}, {W + 4 + lx, P + 22, W + 5}, roof, moss, 0.25f + age * 0.35f, seed + 3);
+    // Ladder at the back, leaning against the platform.
+    const float lz0 = 24.0f, lz1 = 9.5f;
+    for (const int s : {-1, 1}) b.capsule(vec3(s * 4.0f, -2.0f, lz0), vec3(s * 4.0f + top(P), P + 4.0f, lz1), 0.8f, 0.8f, pole);
+    for (int k = 1; k * 3 < P; ++k) {
+        const float t = (k * 3.0f + 2.0f) / (P + 6.0f);
+        const vec3 p(top(P) * t, -2.0f + t * (P + 6.0f), lz0 + t * (lz1 - lz0));
+        if (age > 0.5f && rng.chance(0.12f)) continue; // a missing rung
+        b.box(ivec3(glm::floor(p + vec3(-3.5f, 0, 0))), ivec3(glm::floor(p + vec3(3.5f, 0, 0))), boardsDark);
+    }
+    // Nesting box on a front leg.
+    {
+        const vec3 nb(-10.0f, P * 0.55f, -12.0f);
+        b.box(ivec3(nb) + ivec3(-1, 0, -2), ivec3(nb) + ivec3(1, 3, 0), boards);
+        b.box(ivec3(nb) + ivec3(-2, 4, -3), ivec3(nb) + ivec3(2, 4, 1), roof);
+        b.box(ivec3(nb) + ivec3(0, 2, -2), ivec3(nb) + ivec3(0, 2, -2), AIR); // entrance hole
+    }
+    // Salt lick: a stump out in front with a pale lick stone on top.
+    {
+        const vec3 sp(rng.range(-8.0f, 8.0f), 0.0f, -rng.range(48.0f, 68.0f));
+        b.capsule(sp - vec3(0, 12, 0), sp + vec3(0, 7, 0), 2.6f, 2.3f, pole); // reaches into slopes
+        b.blob(sp + vec3(0, 7, 0), vec3(2.3f, 0.6f, 2.3f), cut, 0.0f, 0.0f, 0, false);
+        b.blob(sp + vec3(0.3f, 9.0f, 0), vec3(1.6f, 1.2f, 1.4f), salt, 0.15f, 0.8f, rng.next(), false);
+    }
+    return b.build();
+}
+
+// Charcoal burners' place (Köhlerplatz): a round clearing of black charcoal earth. In it the earth-covered kiln (Meiler)
+// with one flank opened to show charred billets and a ladder against it, the burner's conical hut of poles covered with
+// bark and sods (door to the front), a fire pit with a tripod and kettle, a log bench, cords of wood at the edge;
+// fireweed along the rim and a ring of fly agarics a little apart - as if someone had just left.
+VoxelModel charcoalSite(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId soil = c.mat("soil", "charcoal_soil");
+    const MaterialId coal = c.mat("charcoal", "charcoal");
+    const MaterialId earth = c.mat("earth", "dirt");
+    const MaterialId sod = c.mat("sod", "moss");
+    const MaterialId grass = c.mat("grass", "grass_blade_dark");
+    const MaterialId bark = c.mat("bark", "oak_bark_dark");
+    const MaterialId pole = c.mat("pole", "pine_bark");
+    const MaterialId cut = c.mat("cut", "wood_cut");
+    const MaterialId stone = c.mat("stone", "cobblestone");
+    const MaterialId iron = c.mat("iron", "iron_dark");
+    const MaterialId bloom = c.mat("bloom", "fireweed");
+    const MaterialId bloomAlt = c.mat("bloomAlt", "flower_pink");
+    const MaterialId stem = c.mat("stem", "grass_blade_dark");
+    const float R = c.lenRange("radius", 60.0f, 75.0f); // charcoal earth
+    const int ext = static_cast<int>(R) + 30;
+    ModelBuilder b({-ext, -4, -ext}, {ext + 1, 50, ext + 1}, c.scale);
+    const u64 seed = rng.next();
+    // Black earth with a frayed rim; a little ordinary earth mixed in.
+    b.field(vec3(-R - 12, -2, -R - 12), vec3(R + 12, -0.01f, R + 12), [&](vec3 q) -> MaterialId {
+        const float d = glm::length(vec2(q.x, q.z)) / R + 0.22f * valueNoise3(vec3(q.x, 0, q.z) * 0.06f, seed);
+        if (d > 1.0f) return AIR;
+        if (d > 0.82f && hashToFloat(hash3(static_cast<int>(q.x), 0, static_cast<int>(q.z), seed)) < (d - 0.82f) * 4.0f) return earth;
+        return valueNoise3(vec3(q.x, 0, q.z) * 0.15f, seed + 1) > 0.8f ? earth : soil;
+    });
+    // The kiln: a low dome of earth and sods, the near flank broken open to the stacked, charred billets.
+    const vec3 kc(rng.range(-6.0f, 10.0f), 0.0f, rng.range(12.0f, 20.0f));
+    const float kr = rng.range(26.0f, 33.0f), kh = rng.range(12.0f, 16.0f);
+    const float openAz = rng.range(-2.2f, -1.0f); // towards the front-ish
+    b.field(kc + vec3(-kr - 2, 0, -kr - 2), kc + vec3(kr + 2, kh + 2, kr + 2), [&](vec3 q) -> MaterialId {
+        const vec3 d = q - kc;
+        const float e = glm::length(vec3(d.x / kr, d.y / kh, d.z / kr)) + 0.05f * valueNoise3(q * 0.2f, seed + 2);
+        if (e > 1.0f) return AIR;
+        const float az = std::atan2(d.z, d.x);
+        const bool opened = std::abs(std::remainder(az - openAz, 6.2831853f)) < 0.55f && d.y < kh * 0.75f;
+        if (e > 0.86f) {
+            if (opened) return AIR;
+            // Sooty cover ("Lösche": earth and charcoal dust) with patches of old sods towards the foot.
+            const float n = valueNoise3(q * 0.25f, seed + 3);
+            if (n > 0.35f - 0.5f * (1.0f - d.y / kh)) return sod;
+            return n < -0.2f ? earth : soil;
+        }
+        // Inside: billets standing upright around the central shaft (vertical grain), charred black.
+        if (opened && e > 0.7f) return AIR;
+        const float ring = std::fmod(glm::length(vec2(d.x, d.z)), 3.0f);
+        return ring < 0.6f ? earth : coal;
+    });
+    // Grass tufts on the sods.
+    for (int i = 0; i < 70; ++i) {
+        const float a = rng.range(0.0f, 6.2832f), rr = kr * std::sqrt(rng.uniform()) * 0.9f;
+        if (std::abs(std::remainder(a - openAz, 6.2831853f)) < 0.7f) continue;
+        const float x = kc.x + std::cos(a) * rr, z = kc.z + std::sin(a) * rr;
+        const float y = kh * std::sqrt(std::max(0.0f, 1.0f - (rr / kr) * (rr / kr))) + 0.5f;
+        for (int k = 0; k < rng.rangeInt(1, 3); ++k) b.setIfAir(ivec3(glm::floor(vec3(x, y + k, z))), grass);
+    }
+    // Ladder leaning against the kiln, on the side away from the opening.
+    {
+        const vec2 dir(std::cos(openAz + 2.0f), std::sin(openAz + 2.0f));
+        const vec3 foot = kc + vec3(dir.x * (kr + 7.0f), 0.0f, dir.y * (kr + 7.0f));
+        const vec3 head = kc + vec3(dir.x * kr * 0.45f, kh * 0.95f, dir.y * kr * 0.45f);
+        const vec3 side(-dir.y * 3.0f, 0.0f, dir.x * 3.0f);
+        for (const float s : {-1.0f, 1.0f}) b.capsule(foot + side * s, head + side * s, 0.7f, 0.7f, pole);
+        for (int k = 1; k < 9; ++k) {
+            const vec3 p = glm::mix(foot, head, k / 9.0f);
+            b.capsule(p - side, p + side, 0.5f, 0.5f, cut);
+        }
+    }
+    // The burner's hut: poles leaned into a cone, covered with bark below the smoke hole and sods at the foot.
+    const vec3 hc(rng.range(-46.0f, -36.0f), 0.0f, rng.range(-18.0f, -6.0f));
+    const float hr = rng.range(17.0f, 20.0f), hh = rng.range(30.0f, 34.0f);
+    b.field(hc + vec3(-hr - 2, 0, -hr - 2), hc + vec3(hr + 2, hh, hr + 2), [&](vec3 q) -> MaterialId {
+        const vec3 d = q - hc;
+        const float shell = hr * (1.0f - d.y / hh);
+        const float rad = glm::length(vec2(d.x, d.z));
+        if (rad > shell || rad < shell - 1.8f) return AIR;
+        if (d.z < 0 && std::abs(d.x) < 4.0f + d.y * 0.05f && d.y < 15.0f) return AIR; // door to the front
+        if (d.y > hh - 6.0f) return AIR;                                               // smoke hole
+        if (d.y < 5.0f + 2.0f * valueNoise3(q * 0.3f, seed + 4)) return valueNoise3(q * 0.3f, seed + 5) > 0.0f ? sod : earth;
+        return valueNoise3(vec3(std::atan2(d.z, d.x) * 6.0f, d.y * 0.15f, 0), seed + 6) > -0.3f ? bark : pole;
+    });
+    for (int k = 0; k < 9; ++k) { // pole tips crossing above the smoke hole
+        const float a = k * 0.698f + rng.range(-0.1f, 0.1f);
+        const vec3 foot = hc + vec3(std::cos(a) * hr, 0.0f, std::sin(a) * hr);
+        const vec3 apex = hc + vec3(0, hh - 3.0f, 0);
+        b.capsule(foot, apex + (apex - foot) * rng.range(0.12f, 0.22f), 0.8f, 0.6f, pole);
+    }
+    // A bundle of straw as bedding inside, seen through the door.
+    b.blob(hc + vec3(4, 1, 6), vec3(6, 1.5f, 4), c.mat("straw", "thatch"), 0.2f, 0.5f, rng.next(), true);
+    // Fire pit in front of the hut: a ring of stones, charcoal and ash, a tripod with a kettle; a log bench beside it.
+    const vec3 fc = hc + vec3(rng.range(-3.0f, 6.0f), 0.0f, -hr - 16.0f);
+    for (int k = 0; k < 10; ++k) {
+        const float a = k * 0.628f;
+        b.blob(fc + vec3(std::cos(a) * 6.0f, 0.6f, std::sin(a) * 6.0f), vec3(1.8f, 1.3f, 1.6f), stone, 0.2f, 0.6f, rng.next(), false);
+    }
+    b.blob(fc + vec3(0, -0.3f, 0), vec3(4.5f, 0.9f, 4.5f), coal, 0.3f, 0.6f, rng.next(), false);
+    for (int k = 0; k < 3; ++k) {
+        const float a = k * 2.094f + 0.4f;
+        b.capsule(fc + vec3(std::cos(a) * 8.0f, -1.0f, std::sin(a) * 8.0f), fc + vec3(0, 14.0f, 0), 0.6f, 0.5f, pole);
+    }
+    b.capsule(fc + vec3(0, 13.5f, 0), fc + vec3(0, 9.0f, 0), 0.3f, 0.3f, iron);                   // chain
+    b.blob(fc + vec3(0, 6.5f, 0), vec3(2.6f, 2.2f, 2.6f), iron, 0.0f, 0.0f, 0, false, 0.0f, AIR, 0.0f, -0.9f); // kettle
+    b.box(ivec3(fc + vec3(-1, 8, -1)), ivec3(fc + vec3(1, 8, 1)), AIR);                           // open top
+    const vec3 bc = fc + vec3(12.0f, 0.0f, rng.range(-3.0f, 3.0f));
+    for (const float s : {-8.0f, 8.0f}) b.capsule(bc + vec3(0, -1, s), bc + vec3(0, 3, s), 1.8f, 1.8f, pole);
+    roundLog(b, bc + vec3(0, 5.0f, -11.0f), bc + vec3(0, 5.0f, 11.0f), 1.8f, bark, cut);
+    // Cords of wood at the edge, waiting for the next kiln.
+    for (int k = rng.rangeInt(2, 3); k > 0; --k) {
+        const float a = rng.range(-0.6f, 2.4f) + k * 1.9f;
+        const vec3 o(std::cos(a) * (R - 6.0f), 0.0f, std::sin(a) * (R - 6.0f));
+        if (glm::length(vec2(o.x - hc.x, o.z - hc.z)) < hr + 14.0f || glm::length(vec2(o.x - kc.x, o.z - kc.z)) < kr + 10.0f) continue;
+        const bool alongX = std::abs(std::sin(a)) > 0.7f;
+        woodStack(b, rng, o - (alongX ? vec3(14, 0, 0) : vec3(0, 0, 14)), alongX, rng.range(22.0f, 32.0f), rng.range(8.0f, 11.0f),
+                  bark, cut, pole);
+    }
+    // Fireweed thrives on burnt ground: tall pink spikes in drifts along the rim.
+    for (int g = 0; g < 7; ++g) {
+        const float a = rng.range(0.0f, 6.2832f);
+        const vec2 gc(std::cos(a) * (R + rng.range(-4.0f, 10.0f)), std::sin(a) * (R + rng.range(-4.0f, 10.0f)));
+        for (int k = rng.rangeInt(6, 16); k > 0; --k) {
+            const ivec3 p(static_cast<int>(gc.x + rng.range(-7.0f, 7.0f)), 0, static_cast<int>(gc.y + rng.range(-7.0f, 7.0f)));
+            if (glm::length(vec2(p.x - hc.x, p.z - hc.z)) < hr + 3) continue;
+            flowerSpike(b, rng, p, rng.rangeInt(7, 13), stem, bloom, bloomAlt);
+        }
+    }
+    // A ring of fly agarics just outside the clearing.
+    {
+        const float a = rng.range(0.0f, 6.2832f);
+        const vec3 rc(std::cos(a) * (R + 12.0f), 0.0f, std::sin(a) * (R + 12.0f));
+        const float rr = rng.range(8.0f, 12.0f);
+        const int n = rng.rangeInt(8, 12);
+        for (int k = 0; k < n; ++k) {
+            const float t = k * 6.2832f / n + rng.range(-0.15f, 0.15f);
+            mushroom(b, rng, c.mats, "fly_agaric", rc + vec3(std::cos(t) * rr, 0, std::sin(t) * rr), rng.range(0.2f, 1.0f));
+        }
+    }
+    return b.build();
+}
+
+// Woven hurdle fence (wattle) along a polyline of posts: posts every ~8 dm, rods woven in and out between them.
+void wattleFence(ModelBuilder& b, vec3 a, vec3 e, int h, MaterialId post, MaterialId wattle) {
+    const vec3 d = e - a;
+    const float len = glm::length(vec2(d.x, d.z));
+    const int n = std::max(1, static_cast<int>(len / 8.0f));
+    for (int i = 0; i <= n; ++i) {
+        const vec3 p = a + d * (static_cast<float>(i) / n);
+        b.capsule(p - vec3(0, 2, 0), p + vec3(0, h + 1.5f, 0), 0.6f, 0.5f, post);
+    }
+    const vec3 side = glm::normalize(vec3(-d.z, 0, d.x));
+    for (int s = 0; s <= static_cast<int>(len); ++s) {
+        const vec3 p = a + d * (s / len);
+        for (int y = 1; y < h; ++y) {
+            const float weave = ((s / 4 + y) % 2 == 0) ? 0.5f : -0.5f; // in and out between the posts
+            b.setIfAir(ivec3(glm::floor(p + side * weave + vec3(0, y, 0))), wattle);
+        }
+    }
+}
+
+// Straw bee skep: a ribbed dome of coiled straw with a dark entrance at the foot.
+void beeSkep(ModelBuilder& b, Rng& rng, vec3 p, MaterialId straw, MaterialId strawDark, vec3 front) {
+    const float r = rng.range(3.2f, 4.0f), h = rng.range(5.5f, 6.5f);
+    b.field(p + vec3(-r - 1, 0, -r - 1), p + vec3(r + 1, h + 1, r + 1), [&](vec3 q) -> MaterialId {
+        const vec3 d = q - p;
+        if (d.y < 0) return AIR;
+        const float e = glm::length(vec3(d.x / r, d.y / h, d.z / r));
+        if (e > 1.0f) return AIR;
+        return (static_cast<int>(std::floor(d.y)) % 2 == 0) ? straw : strawDark; // coils
+    });
+    b.box(ivec3(glm::floor(p + front * (r - 0.5f))), ivec3(glm::floor(p + front * (r - 0.5f) + vec3(0, 1, 0))), AIR);
+}
+
+// Hermitage (Klause): a small half-timbered hut with wattle-and-daub walls, a steep moss-grown thatch roof, a crooked
+// stone chimney and a round window glowing warm; a lantern by the half-open door, herb bundles drying under the eaves.
+// Around it a herb garden behind a woven fence, straw bee skeps on a bench, firewood, a rain barrel, stepping stones
+// down to a wayside shrine with a candle. The POI turns the front downhill, usually towards the water it lies by.
+VoxelModel hermitage(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId frame = c.mat("frame", "timber_dark");
+    const MaterialId daub = c.mat("daub", "daub");
+    const MaterialId wattle = c.mat("wattle", "wattle");
+    const MaterialId stone = c.mat("stone", "cobblestone");
+    const MaterialId stoneAlt = c.mat("stoneAlt", "stone_dark");
+    const MaterialId floorM = c.mat("floor", "planks");
+    const MaterialId thatch = c.mat("thatch", "thatch");
+    const MaterialId thatchDark = c.mat("thatchDark", "thatch_dark");
+    const MaterialId moss = c.mat("moss", "moss");
+    const MaterialId door = c.mat("door", "door_wood");
+    const MaterialId glow = c.mat("window", "window_warm");
+    const MaterialId lamp = c.mat("lantern", "lantern_glow");
+    const MaterialId iron = c.mat("iron", "iron_dark");
+    const MaterialId planks = c.mat("planks", "planks_old");
+    const MaterialId bark = c.mat("bark", "oak_bark_dark");
+    const MaterialId cut = c.mat("cut", "wood_cut");
+    const MaterialId water = c.mat("water", "water");
+    const MaterialId stem = c.mat("stem", "grass_blade_dark");
+    const MaterialId leaves = c.mat("leaves", "bush_leaves");
+    const MaterialId herbs[4] = {c.mats.id("flower_purple"), c.mats.id("flower_yellow"), c.mats.id("flower_white"),
+                                 c.mats.id("grass_seed")};
+    const int hw = rng.rangeInt(17, 21), hd = rng.rangeInt(21, 26), wallH = rng.rangeInt(20, 23);
+    const float slope = rng.range(1.0f, 1.2f);
+    const int over = 4, porch = 9;
+    const int ridge = wallH + static_cast<int>((hw + over) * slope);
+    ModelBuilder b({-75, -8, -90}, {70, ridge + 16, 60}, c.scale);
+    const u64 seed = rng.next();
+    // Plinth of field stones, plank floor.
+    b.field(vec3(-hw - 2, -7, -hd - 2), vec3(hw + 2, 0.99f, hd + 2), [&](vec3 q) -> MaterialId {
+        return hashToFloat(hash3(static_cast<int>(q.x) / 3, static_cast<int>(q.y) / 2, static_cast<int>(q.z) / 3, seed)) < 0.35f ? stoneAlt : stone;
+    });
+    b.box({-hw + 2, 1, -hd + 2}, {hw - 2, 1, hd - 2}, floorM);
+    // Walls: oak frame (sill, plate, posts, a mid rail, a few braces), daub panels; wattle shows where daub fell off.
+    for (int y = 2; y <= wallH; ++y)
+        for (int z = -hd; z <= hd; ++z)
+            for (int x = -hw; x <= hw; ++x) {
+                const bool wx = x <= -hw + 1 || x >= hw - 1, wz = z <= -hd + 1 || z >= hd - 1;
+                if (!wx && !wz) continue;
+                const int along = wz ? x + hw : z + hd;
+                const bool post = along % 12 < 2 || (wx && wz);
+                const bool rail = y <= 3 || y >= wallH - 1 || y == wallH / 2 + 2;
+                const bool brace = !post && !rail && y < wallH / 2 + 2 && std::abs((along % 12) - (y - 3)) < 1;
+                MaterialId m = daub;
+                if (post || rail || brace) m = frame;
+                else if (valueNoise3(vec3(x * 0.3f, y * 0.3f, z * 0.3f), seed + 1) > 0.62f) m = wattle;
+                b.set({x, y, z}, m);
+            }
+    // Door (front, ajar) with a frame; round window right of it and on both sides, glowing warm.
+    b.box({-4, 2, -hd - 1}, {4, 18, -hd + 2}, AIR);
+    b.box({-5, 19, -hd - 1}, {5, 20, -hd + 1}, frame);
+    b.box({-4, 2, -hd + 2}, {-3, 17, -hd + 8}, door);
+    auto roundWindow = [&](vec3 centre, vec3 normal) {
+        const vec3 u = glm::abs(normal.x) > 0.5f ? vec3(0, 0, 1) : vec3(1, 0, 0);
+        for (int i = -4; i <= 4; ++i)
+            for (int j = -4; j <= 4; ++j) {
+                const float r = std::sqrt(static_cast<float>(i * i + j * j));
+                if (r > 4.3f) continue;
+                for (int t = -1; t <= 1; ++t) {
+                    const ivec3 p = ivec3(glm::floor(centre + u * static_cast<float>(i) + vec3(0, j, 0) + normal * static_cast<float>(t)));
+                    if (r > 3.2f) b.set(p, frame);
+                    else if (t == 0) b.set(p, (i == 0 || j == 0) ? frame : glow); // leaded cross
+                    else b.set(p, AIR);
+                }
+            }
+    };
+    roundWindow(vec3(11, 12, -hd), vec3(0, 0, -1));
+    roundWindow(vec3(-hw, 12, 0), vec3(-1, 0, 0));
+    roundWindow(vec3(hw, 12, -hd / 3), vec3(1, 0, 0));
+    // Steep thatch roof, ridge along Z, a deep porch over the door on two posts.
+    for (int z = -hd - over - porch; z <= hd + over; ++z)
+        for (int x = -hw - over; x <= hw + over; ++x) {
+            const int yr = wallH + static_cast<int>((hw + over - std::abs(x)) * slope);
+            const MaterialId m = ((yr + (z / 5)) % 4 == 0) ? thatchDark : thatch;
+            const int thick = 4 + (hashToFloat(hash3(x, 0, z, seed)) < 0.3f ? 1 : 0);
+            for (int k = 0; k < thick; ++k) b.set({x, yr - k, z}, m);
+        }
+    for (int z = -hd - over - porch; z <= hd + over; ++z) // moss-grown ridge
+        for (int x = -2; x <= 2; ++x) b.set({x, ridge + 1 - std::abs(x) / 2, z}, moss);
+    mossTops(b, {-hw - over, wallH - 2, -hd - over - porch}, {hw + over, ridge + 2, hd + over}, thatch, moss, 0.45f, seed + 2);
+    mossTops(b, {-hw - over, wallH - 2, -hd - over - porch}, {hw + over, ridge + 2, hd + over}, thatchDark, moss, 0.45f, seed + 3);
+    for (int y = wallH; y < ridge; ++y) // gables: daub with a beam down the middle
+        for (int x = -hw; x <= hw; ++x) {
+            if (wallH + (hw + over - std::abs(x)) * slope - 4 < y) continue;
+            for (const int z : {-hd, -hd + 1, hd - 1, hd}) b.set({x, y, z}, std::abs(x) < 1 || y == wallH ? frame : daub);
+        }
+    for (const int s : {-1, 1}) b.capsule(vec3(s * (hw - 1.0f), 0, -hd - porch - 2.0f), vec3(s * (hw - 1.0f), wallH + 1.0f, -hd - porch - 2.0f), 1.1f, 1.0f, frame);
+    b.box({-hw - 1, wallH, -hd - porch - 3}, {hw + 1, wallH + 1, -hd - porch - 1}, frame); // eave beam
+    // Herb bundles hanging from the eave beam, heads down.
+    for (int x = -hw + 3; x <= hw - 3; x += rng.rangeInt(3, 5)) {
+        if (std::abs(x) < 6) continue;
+        const MaterialId h = herbs[rng.next() % 4];
+        b.set({x, wallH - 1, -hd - porch - 2}, stem);
+        for (int k = 2; k < rng.rangeInt(4, 6); ++k) b.set({x, wallH - k, -hd - porch - 2}, k == 2 ? stem : h);
+    }
+    // Lantern on a hook beside the door.
+    b.box({6, 19, -hd - 3}, {6, 19, -hd - 1}, iron);
+    b.box({5, 15, -hd - 4}, {7, 18, -hd - 2}, iron);
+    b.box({6, 16, -hd - 3}, {6, 17, -hd - 3}, lamp);
+    // A crooked chimney of field stones at the back.
+    {
+        const vec2 cp(hw * 0.45f, hd - 7.0f);
+        for (int y = 0; y < ridge + 7; ++y) {
+            const float lean = y > wallH ? (y - wallH) * 0.12f : 0.0f;
+            const ivec3 c0 = ivec3(glm::floor(vec3(cp.x + lean - 3, y, cp.y - 3)));
+            for (int z = 0; z < 6; ++z)
+                for (int x = 0; x < 6; ++x) {
+                    const bool flue = x > 1 && x < 4 && z > 1 && z < 4 && y > wallH;
+                    b.set(c0 + ivec3(x, 0, z), flue ? AIR : (hashToFloat(hash3(x, y / 2, z, seed + 4)) < 0.3f ? stoneAlt : stone));
+                }
+        }
+    }
+    // Bench by the door.
+    b.box({-hw + 2, 4, -hd - 5}, {-7, 4, -hd - 3}, planks);
+    for (const int x : {-hw + 3, -9}) b.box({x, 0, -hd - 5}, {x, 3, -hd - 3}, frame);
+    // Herb garden behind a woven fence, at the front left: rows of lavender, marigold, chamomile, cabbages; foxgloves
+    // and hollyhocks along the fence.
+    {
+        const int gx0 = -hw - 40, gx1 = -hw - 6, gz0 = -hd - 34, gz1 = -hd + 14;
+        wattleFence(b, vec3(gx0, 0, gz0), vec3(gx1, 0, gz0), 8, frame, wattle);
+        wattleFence(b, vec3(gx0, 0, gz0), vec3(gx0, 0, gz1), 8, frame, wattle);
+        wattleFence(b, vec3(gx0, 0, gz1), vec3(gx1, 0, gz1), 8, frame, wattle);
+        wattleFence(b, vec3(gx1, 0, gz1), vec3(gx1, 0, gz0 + 12), 8, frame, wattle); // gate gap at the front
+        int row = 0;
+        for (int z = gz0 + 4; z < gz1 - 3; z += 6, ++row) {
+            const int kind = (row + static_cast<int>(seed % 4)) % 4;
+            for (int x = gx0 + 4; x < gx1 - 3; x += kind == 3 ? 5 : 2) {
+                b.set({x, -1, z}, c.mats.id("dirt"));
+                if (kind == 3) { // cabbage
+                    b.blob(vec3(x, 1.2f, z), vec3(2.0f, 1.4f, 2.0f), leaves, 0.25f, 0.8f, rng.next(), true);
+                    continue;
+                }
+                const int h = kind == 0 ? rng.rangeInt(3, 5) : rng.rangeInt(2, 3);
+                for (int y = 0; y < h; ++y) b.setIfAir({x, y, z}, stem);
+                const MaterialId bloom = herbs[kind];
+                b.setIfAir({x, h, z}, bloom);
+                if (kind == 0) b.setIfAir({x, h + 1, z}, bloom), b.setIfAir({x, h - 1, z + (x % 2 ? 1 : -1)}, bloom);
+                if (kind == 2) b.setIfAir({x + 1, h - 1, z}, bloom);
+            }
+        }
+        for (int x = gx0 + 3; x < gx1 - 2; x += rng.rangeInt(3, 6))
+            flowerSpike(b, rng, {x, 0, gz1 - 2}, rng.rangeInt(10, 16), stem, rng.chance(0.5f) ? c.mats.id("flower_pink") : c.mats.id("flower_purple"),
+                        c.mats.id("flower_white"));
+    }
+    // Bee skeps on a little bench to the right, entrances to the sun side (front).
+    {
+        const int bx = hw + 14;
+        b.box({bx - 2, 5, -hd - 2}, {bx + 18, 5, -hd + 5}, planks);
+        for (const int x : {bx - 1, bx + 17}) b.box({x, -2, -hd - 1}, {x, 4, -hd + 4}, frame);
+        for (int k = 0; k < rng.rangeInt(2, 3); ++k)
+            beeSkep(b, rng, vec3(bx + 3 + k * 7, 6, -hd + 1.5f), thatch, thatchDark, vec3(0, 0, -1));
+    }
+    // Firewood along the right wall, a rain barrel at the back corner.
+    woodStack(b, rng, vec3(hw + 4, 0, -hd + 10), false, static_cast<float>(hd + 6), 12.0f, bark, cut, frame);
+    {
+        const vec3 rb(hw + 5.0f, 0.0f, hd + 5.0f);
+        b.field(rb - vec3(5, 0, 5), rb + vec3(5, 11, 5), [&](vec3 q) -> MaterialId {
+            const vec3 d = q - rb;
+            const float r = glm::length(vec2(d.x, d.z));
+            const float bulge = 3.6f + 0.5f * std::sin(d.y / 11.0f * 3.14159f);
+            if (r > bulge) return AIR;
+            if (d.y > 9.5f) return r < bulge - 1.0f ? water : planks;
+            if (r < bulge - 1.0f) return AIR;
+            return (static_cast<int>(d.y) == 2 || static_cast<int>(d.y) == 8) ? iron : planks;
+        });
+    }
+    // Stepping stones from the door down to a wayside shrine (Bildstock) with a candle and flowers at its foot.
+    for (float z = -hd - porch - 6.0f; z > -84.0f; z -= rng.range(4.5f, 6.0f)) {
+        const vec3 p(rng.range(-1.5f, 1.5f) + std::sin(z * 0.06f) * 4.0f, -0.4f, z);
+        b.blob(p, vec3(2.2f, 0.7f, 1.8f), stone, 0.2f, 0.6f, rng.next(), false);
+    }
+    {
+        const vec3 sp(rng.chance(0.5f) ? 12.0f : -12.0f, 0.0f, -78.0f);
+        b.capsule(sp - vec3(0, 6, 0), sp + vec3(0, 15, 0), 1.3f, 1.1f, frame);
+        b.box(ivec3(sp) + ivec3(-3, 15, -3), ivec3(sp) + ivec3(3, 22, 3), planks);
+        b.box(ivec3(sp) + ivec3(-2, 16, -3), ivec3(sp) + ivec3(2, 21, -1), AIR); // niche, open to the path
+        b.set(ivec3(sp) + ivec3(0, 16, -1), c.mats.id("plaster_white"));     // candle
+        b.set(ivec3(sp) + ivec3(0, 17, -1), lamp);                             // flame
+        for (int k = 0; k < 5; ++k) // little gable roof
+            b.box(ivec3(sp) + ivec3(-4 + k, 23 + k, -5), ivec3(sp) + ivec3(4 - k, 23 + k, 5), c.mats.id("shingles"));
+        for (int k = 0; k < 7; ++k)
+            b.setIfAir(ivec3(sp) + ivec3(rng.rangeInt(-4, 4), 0, rng.rangeInt(-4, 0)), herbs[rng.next() % 3]);
+    }
+    return b.build();
+}
+
+// Gnarled old apple tree: a short leaning trunk, a few crooked limbs with leaf lobes, red apples in the crown and
+// windfalls in the grass below.
+void appleTree(ModelBuilder& b, Rng& rng, vec3 base, const LeafTones& tones, MaterialId bark, MaterialId apple) {
+    const float h = rng.range(14.0f, 20.0f);
+    const vec3 top = base + vec3(rng.range(-3.0f, 3.0f), h, rng.range(-3.0f, 3.0f));
+    b.capsule(base - vec3(0, 2, 0), top, 2.0f, 1.4f, bark);
+    FoliageStyle st;
+    st.puffR = vec2(3.0f, 4.5f);
+    st.puffsPerLobe = 10;
+    std::vector<Puff> lobes;
+    const int limbs = rng.rangeInt(3, 5);
+    const float az0 = rng.range(0.0f, 6.2832f);
+    for (int i = 0; i < limbs; ++i) {
+        const float az = az0 + i * 6.2832f / limbs + rng.range(-0.4f, 0.4f);
+        const vec3 dir = glm::normalize(vec3(std::cos(az), rng.range(0.5f, 1.0f), std::sin(az)));
+        const vec3 mid = top + dir * rng.range(6.0f, 9.0f) + vec3(0, rng.range(-2.0f, 1.0f), 0);
+        const vec3 end = mid + glm::normalize(dir + vec3(0, 0.4f, 0)) * rng.range(5.0f, 8.0f);
+        b.capsule(top, mid, 1.1f, 0.8f, bark);
+        b.capsule(mid, end, 0.8f, 0.5f, bark);
+        lobes.push_back({end + vec3(0, 1.5f, 0), rng.range(7.0f, 9.5f)});
+    }
+    lobes.push_back({top + vec3(0, 6, 0), rng.range(7.0f, 9.0f)});
+    for (const Puff& l : lobes) drawLobe(b, rng, l, glm::normalize(l.center - top + vec3(0, 0.1f, 0)), 0.5f, tones, st);
+    // Apples on the outer leaves, windfalls on the ground.
+    const u64 seed = rng.next();
+    const ivec3 lo = ivec3(top) - ivec3(22, 4, 22), hi = ivec3(top) + ivec3(22, 20, 22);
+    for (int z = lo.z; z <= hi.z; ++z)
+        for (int y = lo.y; y <= hi.y; ++y)
+            for (int x = lo.x; x <= hi.x; ++x) {
+                const MaterialId m = b.get({x, y, z});
+                if ((m == tones.main || m == tones.light || m == tones.dark) && b.get({x, y - 1, z}) == AIR &&
+                    hashToFloat(hash3(x, y, z, seed)) < 0.07f)
+                    b.set({x, y, z}, apple);
+            }
+    for (int k = rng.rangeInt(5, 12); k > 0; --k) {
+        const float a = rng.range(0.0f, 6.2832f), r = rng.range(3.0f, 14.0f);
+        b.setIfAir(ivec3(glm::floor(top + vec3(std::cos(a) * r, 0, std::sin(a) * r))) * ivec3(1, 0, 1), apple);
+    }
+}
+
+// Wooden cart wheel: rim, hub and spokes in the plane spanned by u and v around `c`.
+void cartWheel(ModelBuilder& b, vec3 c, vec3 u, vec3 v, float r, MaterialId wood, MaterialId iron) {
+    const vec3 n = glm::normalize(glm::cross(u, v));
+    b.field(c - vec3(r + 2), c + vec3(r + 2), [&](vec3 q) -> MaterialId {
+        const vec3 d = q - c;
+        if (std::abs(glm::dot(d, n)) > 0.9f) return AIR;
+        const float x = glm::dot(d, u), y = glm::dot(d, v), rad = std::sqrt(x * x + y * y);
+        if (rad > r) return AIR;
+        if (rad > r - 0.9f) return iron;   // tyre
+        if (rad > r - 2.0f) return wood;   // felloes
+        if (rad < 1.4f) return wood;       // hub
+        const float ang = std::atan2(y, x) * 8.0f / 6.2832f;
+        return std::abs(ang - std::round(ang)) * rad < 0.45f ? wood : AIR; // 8 spokes
+    });
+}
+
+// Scarecrow in the old field: a post with a cross bar, a stuffed sack head under a wide straw hat, a faded coat with
+// straw sticking out of the sleeves.
+void scarecrow(ModelBuilder& b, Rng& rng, vec3 p, MaterialId pole, MaterialId straw, MaterialId strawDark, MaterialId sack,
+               MaterialId coat) {
+    b.capsule(p - vec3(0, 5, 0), p + vec3(0, 19, 0), 0.7f, 0.6f, pole);
+    b.capsule(p + vec3(-8, 14, 0), p + vec3(8, 14.5f, 0), 0.5f, 0.5f, pole);
+    b.box(ivec3(p) + ivec3(-3, 8, -1), ivec3(p) + ivec3(3, 15, 1), coat);   // body
+    b.box(ivec3(p) + ivec3(-7, 13, -1), ivec3(p) + ivec3(7, 15, 1), coat);  // sleeves
+    for (const int s : {-1, 1})
+        for (int k = 0; k < 3; ++k) b.set(ivec3(p) + ivec3(s * (8 + k % 2), 13 - k, k - 1), straw); // straw hands
+    b.blob(p + vec3(0, 18, 0), vec3(2.3f, 2.5f, 2.2f), sack, 0.1f, 0.5f, rng.next(), false);
+    b.field(p + vec3(-5, 19.5f, -5), p + vec3(5, 24, 5), [&](vec3 q) -> MaterialId { // hat: brim + crown
+        const vec3 d = q - (p + vec3(0, 20, 0));
+        const float r = glm::length(vec2(d.x, d.z));
+        if (d.y < 1.0f) return r < 4.6f ? (static_cast<int>(r) % 2 ? strawDark : straw) : AIR;
+        return r < 2.2f && d.y < 3.5f ? straw : AIR;
+    });
+    for (int k = 0; k < 4; ++k) b.set(ivec3(p) + ivec3(rng.rangeInt(-2, 2), 7, rng.rangeInt(-1, 1)), straw); // straw below the coat
+}
+
+// Abandoned farmstead (verlassener Hof, a deserted medieval homestead): the fieldstone ground floor of a longhouse with
+// collapsed walls, a bare rafter skeleton and one sagging end of the old thatch, a birch growing in the parlour; a barn
+// whose roof slid down to one side, hay rotting under it; a well with a broken windlass, overgrown dry-stone walls
+// around yard and fields, an orchard of gnarled apple trees with windfalls, a cart with a lost wheel, a scarecrow
+// still standing in the old field, poppies, cornflowers and chamomile everywhere. Ivy climbs the walls (cover).
+VoxelModel farmstead(Ctx& c) {
+    Rng& rng = c.rng;
+    WallStyle ws = wallStyle(c);
+    ws.vineChance = 0.35f;
+    const MaterialId frame = c.mat("frame", "timber_dark");
+    const MaterialId old = c.mat("oldWood", "planks_old");
+    const MaterialId thatch = c.mat("thatch", "thatch");
+    const MaterialId thatchDark = c.mat("thatchDark", "thatch_dark");
+    const MaterialId moss = c.mat("moss", "moss");
+    const MaterialId bark = c.mat("bark", "oak_bark_dark");
+    const MaterialId apple = c.mat("apple", "apple_red");
+    const MaterialId iron = c.mat("iron", "iron_dark");
+    const MaterialId water = c.mat("water", "water");
+    const MaterialId stem = c.mat("stem", "grass_blade_dark");
+    const MaterialId coat = c.mat("coat", "cloth_faded");
+    const MaterialId sack = c.mat("sack", "plaster_cream");
+    const MaterialId cobble = c.mat("cobble", "cobblestone");
+    const MaterialId flowers[3] = {c.mats.id("flower_poppy"), c.mats.id("flower_blue"), c.mats.id("flower_white")};
+    ModelBuilder b({-160, -8, -150}, {161, 80, 151}, c.scale);
+    const u64 seed = rng.next();
+
+    // --- Longhouse: stone ground floor (front -Z is the long side), door gaps, a collapsed corner.
+    const int hw = rng.rangeInt(48, 56), hd = rng.rangeInt(26, 30), H = rng.rangeInt(22, 28), t = 5;
+    const ivec3 o(-hw, 0, -hd - 20);
+    stoneWall(b, rng, o, true, 2 * hw, H, t, ws);                                   // front
+    stoneWall(b, rng, o + ivec3(0, 0, 2 * hd - t), true, 2 * hw, H, t, ws);         // back
+    stoneWall(b, rng, o, false, 2 * hd, H + 6, t, ws);                              // gable walls a bit higher
+    stoneWall(b, rng, o + ivec3(2 * hw - t, 0, 0), false, 2 * hd, H + 6, t, ws);
+    b.box(o + ivec3(hw / 2 - 5, 0, -1), o + ivec3(hw / 2 + 5, H + 8, t + 1), AIR); // house door
+    b.box(o + ivec3(hw + 14, 0, -1), o + ivec3(hw + 30, H + 8, t + 1), AIR);       // stable door, wide
+    const int corner = rng.chance(0.5f) ? 0 : 2 * hw - 24;                           // a collapsed corner
+    b.box(o + ivec3(corner, 4 + rng.rangeInt(0, 6), 2 * hd - t - 1), o + ivec3(corner + 24, H + 10, 2 * hd + 1), AIR);
+    for (int k = 0; k < 4; ++k) { // window gaps
+        const int x = 12 + k * (2 * hw - 24) / 3;
+        if (std::abs(x - hw / 2) < 9) continue;
+        b.box(o + ivec3(x - 3, H / 2, -1), o + ivec3(x + 3, H / 2 + 7, t + 1), AIR);
+    }
+    rubble(b, rng, vec3(o) + vec3(corner + 12, 0, 2 * hd + 4), 14.0f, rng.rangeInt(8, 14), ws);
+    // Rafters: A-frames along the house, some fallen; one end keeps its sagging thatch.
+    const int ridge = H + 6 + static_cast<int>(hd * 0.95f);
+    // Stone gables: one still stands to the ridge with a loft window and an owl hole, the other broke off.
+    const bool intactLeft = rng.chance(0.5f);
+    for (const int g : {0, 1}) {
+        const int gx = g == 0 ? o.x : o.x + 2 * hw - t;
+        const bool intact = (g == 0) == intactLeft;
+        for (int z = o.z; z < o.z + 2 * hd; ++z) {
+            const float across = 1.0f - std::abs(z - (o.z + hd) + 0.5f) / hd;
+            int top = H + 6 + static_cast<int>(across * (ridge - H - 6));
+            if (!intact) top = std::min(top, H + 6 + static_cast<int>((0.35f + 0.3f * valueNoise3(vec3(0, 0, z * 0.15f), seed + 7)) * (ridge - H - 6)));
+            for (int y = H + 6; y < top; ++y)
+                for (int x = gx; x < gx + t; ++x) {
+                    const int row = y / 3, blk = (z + (row % 2) * 3) / 5;
+                    b.set({x, y, z}, ws.stones[hash3(row, blk, x / 3, seed + 8) % 3]);
+                }
+            if (top > H + 6 && valueNoise3(vec3(gx * 0.2f, top * 0.2f, z * 0.2f), seed + 9) > 0.1f) b.set({gx + t / 2, top - 1, z}, moss);
+        }
+        if (intact) {
+            b.box({gx - 1, H + 12, o.z + hd - 3}, {gx + t, H + 19, o.z + hd + 3}, AIR);     // loft window
+            b.box({gx - 1, ridge - 9, o.z + hd - 1}, {gx + t, ridge - 7, o.z + hd + 1}, AIR); // owl hole
+        }
+    }
+    for (int x = o.x + 6; x < o.x + 2 * hw - 4; x += 10) {
+        if (rng.chance(0.3f)) continue;
+        const float sag = rng.range(0.0f, 4.0f);
+        const vec3 front(x, H + 4, o.z + 2), back(x, H + 4, o.z + 2 * hd - 2), apex(x, ridge - sag, o.z + hd);
+        b.capsule(front, apex, 1.0f, 0.9f, frame);
+        if (rng.chance(0.8f)) b.capsule(back, apex, 1.0f, 0.9f, frame);
+    }
+    b.capsule(vec3(o.x + 4, ridge - 2, o.z + hd), vec3(o.x + 2 * hw * rng.range(0.55f, 0.8f), ridge - 3, o.z + hd), 1.0f, 1.0f, frame);
+    const bool thatchLeft = rng.chance(0.5f);
+    const int tx0 = thatchLeft ? o.x - 3 : o.x + 2 * hw - 34, tx1 = thatchLeft ? o.x + 34 : o.x + 2 * hw + 3;
+    for (int x = tx0; x <= tx1; ++x)
+        for (int z = o.z - 4; z <= o.z + 2 * hd + 4; ++z) {
+            const float edge = thatchLeft ? (x - tx0) / 37.0f : (tx1 - x) / 37.0f; // 0 at the gable .. 1 at the torn end
+            if (edge > 0.75f && valueNoise3(vec3(x * 0.2f, 0, z * 0.2f), seed) > 1.6f - edge * 1.6f) continue; // ragged
+            const float across = std::abs(z - (o.z + hd)) / static_cast<float>(hd + 4);
+            const int y = ridge - static_cast<int>(across * (ridge - H - 2)) - static_cast<int>(edge * edge * 8.0f); // sags
+            const MaterialId m = (y + x / 4) % 4 == 0 ? thatchDark : thatch;
+            for (int k = 0; k < 3; ++k) b.set({x, y - k, z}, m);
+        }
+    mossTops(b, {tx0, H, o.z - 4}, {tx1, ridge + 2, o.z + 2 * hd + 4}, thatch, moss, 0.55f, seed + 1);
+    // A birch grows in the parlour, its crown above the walls.
+    {
+        const vec3 bp(o.x + hw * rng.range(0.4f, 0.8f), 0.0f, o.z + hd + rng.range(-6.0f, 6.0f));
+        const MaterialId bb = c.mats.id("birch_bark"), bd = c.mats.id("birch_bark_dark");
+        b.capsule(bp - vec3(0, 3, 0), bp + vec3(2, H + 22, 1), 1.6f, 0.8f, bb);
+        for (int y = 2; y < H + 18; y += rng.rangeInt(3, 6)) b.set(ivec3(bp) + ivec3(y > H ? 1 : 0, y, -2), bd);
+        const LeafTones bt{c.mats.id("birch_leaves_dark"), c.mats.id("birch_leaves"), c.mats.id("birch_leaves_light")};
+        FoliageStyle st;
+        st.puffR = vec2(2.5f, 4.0f);
+        for (int k = 0; k < 4; ++k)
+            drawLobe(b, rng, {bp + vec3(rng.range(-6.0f, 6.0f), H + 16 + k * 4, rng.range(-6.0f, 6.0f)), rng.range(5.0f, 7.0f)},
+                     vec3(0, 1, 0), 0.6f, bt, st);
+    }
+    // --- Barn at the side of the yard: timber frame, some boards, the roof slid down to one side.
+    const ivec3 bo(o.x + 2 * hw + rng.rangeInt(14, 22), 0, o.z + rng.rangeInt(-10, 4));
+    const int bw = rng.rangeInt(26, 32), bdp = rng.rangeInt(36, 44), bh = rng.rangeInt(26, 32);
+    for (int x = 0; x <= bw; x += bw / 2)
+        for (int z = 0; z <= bdp; z += bdp / 3) {
+            if (rng.chance(0.15f)) continue; // a post is gone
+            b.box(bo + ivec3(x - 1, -3, z - 1), bo + ivec3(x + 1, bh - static_cast<int>(rng.range(0.0f, 4.0f)), z + 1), frame);
+        }
+    for (int z = 0; z <= bdp; ++z)
+        for (int y = 2; y < bh - 2; ++y)
+            for (const int x : {0, bw}) {
+                if ((y / 3) % 2 && hashToFloat(hash3(x, y / 3, z / 2, seed + 2)) < 0.55f) continue;
+                if (valueNoise3(vec3(x * 0.3f, y * 0.12f, z * 0.12f), seed + 3) > 0.25f) continue; // lost boards
+                b.set(bo + ivec3(x, y, z), old);
+            }
+    const bool slideLeft = rng.chance(0.5f);
+    for (int z = -3; z <= bdp + 3; ++z)
+        for (int s = 0; s <= bw + 18; ++s) { // a single tilted roof plane from the top of one wall to the ground
+            const float t2 = s / static_cast<float>(bw + 18);
+            const int x = slideLeft ? bw + 2 - s : s - 2;
+            const int y = static_cast<int>(bh + 2 - t2 * (bh + 2)) + (z % 7 == 0 ? 1 : 0);
+            if (valueNoise3(vec3(x * 0.15f, 0, z * 0.15f), seed + 4) > 0.55f) continue; // holes
+            b.set(bo + ivec3(x, y, z), (x + z) % 5 == 0 ? thatchDark : thatch);
+            b.set(bo + ivec3(x, y - 1, z), thatchDark);
+        }
+    b.blob(vec3(bo) + vec3(bw * 0.5f, 2, bdp * 0.6f), vec3(10, 4, 12), thatchDark, 0.3f, 0.4f, rng.next(), true); // rotting hay
+    // --- Well in the yard: stone ring, dark water, posts with a broken windlass, a bucket on the rim.
+    const vec3 wc(o.x + hw + rng.range(-10.0f, 10.0f), 0.0f, o.z - rng.range(28.0f, 38.0f));
+    b.field(wc - vec3(8, 4, 8), wc + vec3(8, 8, 8), [&](vec3 q) -> MaterialId {
+        const vec3 d = q - wc;
+        const float r = glm::length(vec2(d.x, d.z));
+        if (r > 6.5f) return AIR;
+        if (r > 4.2f) return d.y < 7.0f - (d.x > 3 ? 2.0f : 0.0f) ? ws.stones[hash3(static_cast<int>(q.x) / 2, static_cast<int>(q.y) / 2, 0, seed) % 3] : AIR;
+        return d.y < -2.0f ? water : AIR;
+    });
+    b.box(ivec3(wc) + ivec3(0, -4, 0) - ivec3(4, 0, 4), ivec3(wc) + ivec3(4, -2, 4), AIR);
+    for (const int s : {-1, 1}) b.box(ivec3(wc) + ivec3(s * 6, 0, -1), ivec3(wc) + ivec3(s * 6 + s, 16, 0), frame);
+    b.capsule(wc + vec3(-6, 13, -0.5f), wc + vec3(2, 11, -0.5f), 0.9f, 0.9f, frame); // windlass, broken off
+    b.box(ivec3(wc) + ivec3(5, 7, 2), ivec3(wc) + ivec3(7, 9, 4), old);               // bucket
+    b.set(ivec3(wc) + ivec3(6, 10, 3), iron);
+    // Cobbled yard remnants in front of the house.
+    for (int z = o.z - 30; z < o.z - 2; ++z)
+        for (int x = o.x + 10; x < o.x + 2 * hw - 10; ++x)
+            if (valueNoise3(vec3(x * 0.12f, 0, z * 0.12f), seed + 5) > 0.35f) b.set({x, -1, z}, cobble);
+    // --- Cart by the barn with one wheel lost, the wheel lying in the grass.
+    {
+        const vec3 cp(bo.x + rng.range(-4.0f, 8.0f), 0.0f, bo.z - 16.0f);
+        b.box(ivec3(cp) + ivec3(-6, 4, -9), ivec3(cp) + ivec3(6, 5, 9), old);
+        for (const int s : {-1, 1}) b.box(ivec3(cp) + ivec3(s * 6, 5, -9), ivec3(cp) + ivec3(s * 6, 8, 9), old);
+        b.capsule(cp + vec3(0, 5, -9), cp + vec3(rng.range(-3.0f, 3.0f), 0.5f, -26.0f), 0.7f, 0.7f, frame); // shaft
+        cartWheel(b, cp + vec3(7.5f, 4.5f, 3.0f), vec3(0, 0, 1), vec3(0, 1, 0), 5.0f, old, iron);
+        b.box(ivec3(cp) + ivec3(-7, 0, 1), ivec3(cp) + ivec3(-6, 4, 5), old); // the cart rests on a block on this side
+        cartWheel(b, cp + vec3(-14.0f, 0.5f, 4.0f), vec3(1, 0, 0), vec3(0, 0, 1), 5.0f, old, iron);
+    }
+    // --- Dry-stone walls around the yard and the field behind, with gaps.
+    {
+        const int fx0 = -150, fx1 = 150, fz0 = o.z - 52, fz1 = 145;
+        auto wallRun = [&](ivec3 s, bool alongX, int len) {
+            for (int p = 0; p < len; p += 28) {
+                const int l = std::min(28, len - p);
+                if (rng.chance(0.25f)) continue; // a gap
+                stoneWall(b, rng, s + (alongX ? ivec3(p, 0, 0) : ivec3(0, 0, p)), alongX, l, rng.rangeInt(6, 11), 4, ws);
+            }
+        };
+        wallRun({fx0, 0, fz0}, true, fx1 - fx0);
+        wallRun({fx0, 0, fz0}, false, fz1 - fz0);
+        wallRun({fx1 - 4, 0, fz0}, false, fz1 - fz0);
+        wallRun({fx0, 0, fz1 - 4}, true, fx1 - fx0);
+    }
+    // --- Orchard on one side of the house, the old field with the scarecrow behind it.
+    {
+        const LeafTones tones{c.mats.id("oak_leaves_dark"), c.mats.id("oak_leaves"), c.mats.id("oak_leaves_light")};
+        const float side = bo.x > 0 ? -1.0f : 1.0f; // away from the barn
+        for (int i = 0; i < 2; ++i) // old orchard rows, some trees gone
+            for (int j = 0; j < 4; ++j) {
+                if (rng.chance(0.25f)) continue;
+                const vec3 p(side * (98.0f + i * 28.0f + rng.range(-3.0f, 3.0f)), 0.0f, o.z - 28.0f + j * 30.0f + rng.range(-4.0f, 4.0f));
+                appleTree(b, rng, p, tones, bark, apple);
+            }
+        scarecrow(b, rng, vec3(rng.range(-40.0f, 40.0f), 0.0f, rng.range(70.0f, 110.0f)), frame, thatch, thatchDark, sack, coat);
+    }
+    // Wildflowers all over: poppies, cornflowers, chamomile in loose drifts, tall stems along the walls.
+    for (int k = 0; k < 900; ++k) {
+        const ivec3 p(rng.rangeInt(-150, 150), 0, rng.rangeInt(o.z - 50, 145));
+        const float drift = valueNoise3(vec3(p.x * 0.03f, 0, p.z * 0.03f), seed + 6);
+        if (drift < 0.0f) continue;
+        if (b.get(p) != AIR || b.get(p + ivec3(0, -1, 0)) != AIR) continue; // not on walls, floors or cobbles
+        const int h = rng.rangeInt(2, 5);
+        for (int y = 0; y < h; ++y) b.set(p + ivec3(0, y, 0), stem);
+        b.set(p + ivec3(0, h, 0), flowers[static_cast<int>((drift * 7.0f + k % 2)) % 3]);
+    }
+    return b.build();
+}
+
 using GenFn = VoxelModel (*)(Ctx&);
 const std::unordered_map<std::string, GenFn>& registry() {
     static const std::unordered_map<std::string, GenFn> r = {
@@ -1890,6 +2688,8 @@ const std::unordered_map<std::string, GenFn>& registry() {
         {"reeds", reeds},                  {"lily_pads", lilyPads},       {"waterweed", waterweed},
         {"shells", shells},                {"snag", snag},
         {"erratic", erratic},              {"rock_arch", rockArch},       {"rock_needle", rockNeedle},
+        {"hunting_stand", huntingStand},   {"charcoal_site", charcoalSite},
+        {"hermitage", hermitage},          {"farmstead", farmstead},
     };
     return r;
 }

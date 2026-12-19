@@ -1234,6 +1234,91 @@ Rendering-Plan Punkt 1 (`docs/ideas/jahreszeiten-flora.md`): Vegetation färbt s
 * Später: Phase je Ort aus dem Phänologie-Zustand von weather (Karte statt einer Zahl); Laubfall (Punkt 2) blendet
   im Winter die Blätter aus – bis dahin stehen im Winter fahle Kronen. Kosten: ein Pufferzugriff je Albedo.
 
+## D-G15 – Handgemachte Bausteine I: Plätze, Hochsitz, Köhlerplatz
+Roadmap „Welt mit Charakter“, Punkt 5, erster Teil. Wunsch des Nutzers: Orte von Menschen im Wald, mittelalterlich,
+märchenhaft, detailreich und mit ihrer nahen Umgebung. Jeder Ort ist **ein** komponiertes Modell (Bauwerk + Boden +
+Kleinkram + Pflanzen), Vorderseite −Z, Anker = Mitte des Platzes; Bodenfarbe liegt im Modell bei y = −1
+(`replaceSolid`). So bleibt die Anordnung gestaltet statt zufällig gestreut, und alles kommt mit der Mip-Kette in die
+LOD-Ebenen.
+- **Plätze** (`pointsOfInterest` → `pad`, `padBlend`, `padGrass`): Das Gelände wird im Radius `pad` (m) auf die
+  mittlere Höhe unter dem Ort gezogen (Mittel aus Mitte + Ring bei 0,6 × `pad`) und über `padBlend` weich ausgeblendet;
+  auf dem Platz wächst Gras mit Faktor `padGrass`. `settle()` = Dörfer + Plätze; `buildPoi` benutzt
+  `settleVillages()` (sonst würde ein Platz beim Bau sich selbst abfragen). Spalten und Kartenkacheln sammeln die
+  Plätze einmal je Block (`padsNear`, wie die Dörfer); nur POI-Arten mit `pad` werden abgefragt (`padPoiTypes_`).
+  Ein Platz gehört zu einer Einzel-POI (`count` 1).
+- **Ausrichtung** (`face`): `downhill` dreht die Vorderseite hangabwärts (grobes Gefälle), `open` zum offenen Land
+  (acht Richtungen in 25 m: Kronendach-Biome, durch Lichtungen ausgedünnt, zählen als Wald). Die Zufallsdrehung wird
+  weiter gezogen, damit die Zufallsfolge der POI gleich bleibt. `site`-Regeln mit `edge` rechnen bei POIs jetzt die
+  Waldkante (`edgeAt`) wirklich aus.
+- **Hochsitz** (`hunting_stand`, „Hochsitz“): vier gespreizte Rundholzbeine bis 1 m unter den Anker (Hänge),
+  Kanzel aus verwitterten Brettern (`planks_old`) mit Fugen, Sehschlitz nach vorn, Tür und Leiter hinten, Streben,
+  Pultdach aus Schindeln (`shingles`) mit Moos, Nistkasten am Bein, Salzlecke auf einem Stumpf 5–7 m davor. Alte
+  Stände (Zufall je Variante) neigen sich, verlieren Bretter, Sprossen und Schindeln; Efeu (`cover`) an den Beinen.
+  Platz: Waldkante (`site.edge` ≥ 0,3) in Wiese/Wald/Taiga, flach (`slope` ≤ 0,2), Vorderseite `open`, `footprint`.
+- **Köhlerplatz** (`charcoal_site`, „Köhlerplatz“): runder Platz aus Kohleerde (`charcoal_soil`, ausgefranster Rand),
+  Meiler als Erdkuppel mit rußiger Decke und Sodenresten, eine Flanke aufgebrochen bis auf die verkohlten Scheite
+  (`charcoal`), Leiter am Meiler; Köhlerhütte als Stangenkegel mit Rinde und Soden, Rauchloch und Strohlager;
+  Feuerstelle mit Steinkranz, Dreibein und Kessel, Bank aus einem Stamm; Holzstöße (Meterholz) am Rand;
+  Weidenröschen (`fireweed`) wächst in Trupps am Brandrand, ein Hexenring aus Fliegenpilzen etwas abseits. Platz:
+  Altbestand (`site.age` ≥ 0,55) in Wald/Taiga/Buchenhalle, flach, `pad` 9 m, Hütte hangabwärts.
+- Neue Materialien am Ende von `materials.json`: `planks_old`, `shingles`, `charcoal_soil`, `charcoal`, `fireweed`.
+Häufigkeit (4 km um den Ursprung): Hochsitze ≈ 1 je 2,6 km² (nur an Waldkanten), Köhlerplätze ≈ 1 je 4,5 km². Kosten: Chunk-Generierung unverändert
+(3 × 3 Läufe abwechselnd: alt 671–805 ms, neu 682–857 ms, reine Streuung). Testszene
+`scenes/homesteads.json`. Offen: Pfade zu den Orten (folgt mit dem Einsiedler), Rauch über Meilern (Rendering).
+
+## D-G16 – Handgemachte Bausteine II: Einsiedlerklause und verlassener Hof
+Roadmap „Welt mit Charakter“, Punkt 5, zweiter Teil; Bauweise wie D-G15 (ein komponiertes Modell je Ort, Platz `pad`,
+Ausrichtung `face`).
+- **Einsiedlerklause** (`hermitage`, „Einsiedlerklause“): kleine Fachwerkhütte auf einem Feldsteinsockel, Gefache aus
+  Lehm (`daub`), wo er abgefallen ist, sieht man das Flechtwerk (`wattle`); steiles Reetdach mit Moos und bemoostem
+  First, schiefer Feldsteinkamin; drei runde Butzenfenster mit Bleikreuz, die warm leuchten (`window_warm`,
+  Eigenleuchten 1,4 – nachts ein Licht im Wald), Laterne neben der angelehnten Tür, Kräuterbündel unter dem Vordach,
+  Bank. Kräutergarten hinter einem geflochtenen Zaun (Lavendel, Ringelblumen, Kamille, Kohl in Reihen, Fingerhut und
+  Stockrosen am Zaun), Strohbienenkörbe auf einem Bänkchen, Holzstoß an der Wand, Regenfass mit Eisenreifen,
+  Trittsteine hinunter zu einem Bildstock mit Kerze. Efeu an Sockel und Wänden (`cover`). Platz: Wald, Wiese,
+  Waldweide in Wassernähe (`site.waterDist` 0–70 m, weich 25 m), flach, `pad` 8 m, Vorderseite hangabwärts (meist
+  zum Wasser).
+- **Verlassener Hof** (`farmstead`, „Verlassener Hof“, eine mittelalterliche Wüstung): Erdgeschoss eines Wohnstallhauses
+  aus Feldstein (Trockenmauer-Helfer `stoneWall`) mit Haus- und Stalltür, Fensterlücken und einer eingestürzten Ecke
+  samt Schutt; nacktes Sparrengerippe mit Firstbalken, an einem Giebel hängt noch das alte Reet durch; eine Birke
+  wächst in der Stube. Scheune als Ständerwerk mit lückenhaften Brettern, das Dach ist zu einer Seite abgerutscht, darunter
+  fault Heu. Brunnen mit zerbrochener Winde und Eimer, Reste von Hofpflaster, ein Karren auf einem Klotz mit dem
+  abgefallenen Rad im Gras. Trockenmauern mit Lücken um Hof und Acker, Obstgarten mit knorrigen Apfelbäumen in alten
+  Reihen (rote Äpfel `apple_red`, Fallobst), eine Vogelscheuche (`cloth_faded`, Strohhut) im alten Acker, Mohn,
+  Kornblumen und Kamille in Trupps. Viel Efeu (`cover`). Platz: Wiese und Waldweide, flach (`slope` ≤ 0,1), mäßig
+  feucht, `pad` 15 m mit 10 m Rand, Gras darauf etwas dichter (`padGrass` 1,2 – zugewachsen).
+- Neue Materialien am Ende: `daub`, `wattle`, `window_warm`, `apple_red`, `cloth_faded`.
+Häufigkeit (5 km um den Ursprung): Klausen ≈ 1 je 4 km², Höfe ≈ 1 je 15 km². Testszene `scenes/homesteads.json`
+(Klause bei Tag, am Abend und von oben, Hof von der Seite und von oben).
+Offen: Trampelpfad von der Klause zum Wasser (Wege sind bisher Rauschen bzw. Wildwechsel, D-G7), Klang (Bienen,
+Glocke am Bildstock) und Rauch aus dem Kamin bei Sound/Rendering.
+
+## D-W17 – Phänologie: Vegetation über das Jahr je Höhe
+Stufe 1 aus `docs/ideas/jahreszeiten-flora.md` (Wetter-Teil). `engine/world/Phenology.*` berechnet den Zustand der
+Vegetation als **reine Funktion** aus Klima, Jahresphase und Höhe:
+- **Klima** ist die Jahreskurve der Wettersimulation (`meanTemperature − seasonAmplitude · cos(2π·Phase)`, minus
+  `lapseRate · Höhe`). Gradtage werden in „Klimatagen“ gezählt (ein Spieljahr = `climateDays` = 365 echte Tage), damit
+  die Schwellen die üblichen der Phänologie sind. Beide Summen sind geschlossen integriert (keine Schleife über Tage):
+  Wärmesumme über 5 °C seit Mittwinter → Austrieb (150–400), Ergrünen des Grases, Blüte; Kältesumme unter 13 °C seit
+  Mittsommer → Herbstfärbung, Laubfall, Winterruhe des Grases.
+- **Wettergedächtnis** nur dort, wo es die Jahreszeit nicht hin- und herkippen kann: Trockenheit (trockener Boden an
+  warmen Tagen, `droughtHours` Gedächtnis, Regen setzt sie schneller zurück) bräunt grünes Gras. Ein warmer Frühling
+  verschiebt den Austrieb noch nicht (sonst würden Blätter bei einem Kälteeinbruch „zurückwachsen“); Frostschäden
+  kommen mit der Persistenz (D10).
+- **Laubstreu** ist ebenfalls rein: Jeder Herbst wirft die Blätter nach seiner Laubfallkurve ab, jede Lage baut sich
+  mit `litter.decayYears` ab; da sich das Klima jährlich wiederholt, summieren sich ältere Jahre als geometrische Reihe.
+  Ergebnis: Menge (1 = ein voller frischer Laubfall = `litter.depth` m unter Laubbäumen) und mittleres Alter (dunkelt nach).
+- **Ort = Höhe**, bis die Planetenkarte ein lokales Klima liefert (planet-klima.md C). An die GPU gehen 8 Höhenstufen
+  (`bands`: ab 0 m alle 40 m) im Atmosphären-Block (`phenoBands`, `phenoPlants[8]`, `phenoGround[8]`); Leser
+  `phenologyAt(höhe, streuung, out plants, out ground)` in atmosphere.glsl. `streuung` −1..1 (Hash je Baum) verschiebt
+  die Höhe um bis zu `bands.jitter` m, damit Nachbarn nicht am selben Tag umfärben. Eine spätere Karte je Zelle (Laub
+  verweht in Mulden, nur unter Kronen) kann hinter demselben Leser liegen.
+- Werte bei Standardklima (Talboden): Austrieb Tag 12–15, Blüte Tag 13–16, Färbung Tag 29–33, kahl ab Tag 35; 200 m
+  höher Austrieb Tag 17–20 und Laubfall schon Tag 28–30. Gras im Winter braun (`winterBrown`), im trockenen Sommer bis 0,4.
+- CPU-Zwilling für Ton und Physik: `WeatherSim::phenology(t, höhe)`. Prüfen ohne GPU: `--weather-test 40 --weather-day 0`
+  (Zeilen „Vegetation“), im Spiel `phenology [höhe]`, Zeitpunkt mit `weather day <n>`. Die Uniforms wurden mit einem
+  temporären Graustreifen im Composite gegen die CPU-Werte geprüft. Noch nichts im Bild: Färbung, Laubfall und Streu
+  baut Rendering (ROADMAP „Rendering-Plan“ 1, 2, 4) gegen diesen Leser.
 
 ## D-R12 – Laubfall
 Rendering-Plan Punkt 2 (`docs/ideas/jahreszeiten-flora.md`): Laubbäume und Sträucher verlieren im Herbst ihre Blätter
@@ -1261,5 +1346,7 @@ und treiben im Frühjahr neu aus; Nadelbäume bleiben grün.
 * Schalter `renderer.leafFall` (settings.json `renderer.leafFall`), Test mit `renderer.season 0.05` (Winter),
   `0.35` (Austrieb), `0.86` (Laubfall).
 * Grenzen: Die Physik (CPU) sieht die Blätter weiter als fest – in kahlen Kronen kann man nicht klettern, darunter
-  merkt man nichts. Laub am Boden (Punkt 4) und fallende Blätter (Punkt 5) folgen; später kommt der Belaubungsgrad je
-  Ort aus dem Phänologie-Zustand von weather statt aus einer Zahl.
+  merkt man nichts. Laub am Boden (Punkt 4) und fallende Blätter (Punkt 5) folgen.
+* Nächster Schritt: Farben (D-R11) und Belaubung gemeinsam auf die Phänologie je Höhe (D-W17, `phenologyAt`)
+  umstellen. Solange beide an der Jahresphase hängen, passen Färbung und Laubfall zueinander; einzeln umgestellt
+  würden in der Höhe grüne Blätter fallen.

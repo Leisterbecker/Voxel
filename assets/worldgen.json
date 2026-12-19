@@ -134,7 +134,21 @@
     {"kind": "rock_needle", "label": "Felsnadeln", "structures": ["rock_needle"], "cellSize": 600, "chance": 0.7, "count": [1, 4], "spread": 40,
      "biomes": ["mountains", "taiga", "snow"], "slope": [0.1, 0.8], "minHeight": 15, "reserve": 3, "footprint": true},
     {"kind": "hoodoos", "label": "Hoodoos", "structures": ["hoodoo"], "cellSize": 600, "chance": 0.6, "count": [4, 12], "spread": 60, "groups": 0,
-     "biomes": ["badlands", "mesa_peaks"], "minHeight": 2, "reserve": 1, "footprint": true}
+     "biomes": ["badlands", "mesa_peaks"], "minHeight": 2, "reserve": 1, "footprint": true},
+    {"//": "Handgemachte Bausteine (D-G15): Orte von Menschen im Wald; pad = eingeebneter Platz (m), face = Vorderseite",
+     "kind": "hunting_stand", "label": "Hochsitz", "structure": "hunting_stand", "cellSize": 200, "chance": 0.55,
+     "biomes": ["meadow", "forest", "birch_forest", "taiga", "wood_pasture"], "slope": [-1, 0.2], "site": {"edge": [0.3, 1], "inside": 1, "outside": 0.03},
+     "face": "open", "footprint": true, "minHeight": 1.5, "maxHeight": 80, "reserve": 2},
+    {"kind": "charcoal_site", "label": "Köhlerplatz", "structure": "charcoal_site", "cellSize": 520, "chance": 0.6,
+     "biomes": ["forest", "birch_forest", "taiga", "beech_hall"], "slope": [-1, 0.14], "site": {"age": [0.55, 1], "inside": 1, "outside": 0.1},
+     "pad": 9, "padBlend": 6, "padGrass": 0.15, "face": "downhill", "minHeight": 1.5, "maxHeight": 70, "reserve": 3},
+    {"kind": "hermitage", "label": "Einsiedlerklause", "structure": "hermitage", "cellSize": 650, "chance": 0.55,
+     "biomes": ["forest", "birch_forest", "taiga", "beech_hall", "wood_pasture", "meadow"], "slope": [-1, 0.16],
+     "site": {"waterDist": [0, 70, 25], "inside": 1, "outside": 0.15},
+     "pad": 8, "padBlend": 6, "padGrass": 0.7, "face": "downhill", "minHeight": 1.5, "maxHeight": 70, "reserve": 3},
+    {"kind": "farmstead", "label": "Verlassener Hof", "structure": "farmstead", "cellSize": 900, "chance": 0.6,
+     "biomes": ["meadow", "wood_pasture"], "slope": [-1, 0.1], "site": {"moisture": [0.25, 0.7], "inside": 1, "outside": 0.2},
+     "pad": 15, "padBlend": 10, "padGrass": 1.2, "face": "downhill", "minHeight": 2, "maxHeight": 60, "reserve": 4}
   ],
   "villages": {
     "cellSize": 420,

@@ -461,6 +461,14 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.rainShafts = vec4(precip_.shaftExtinction, precip_.shaftStart, precip_.shaftRange, maxRain);
     a.frontAxis = vec4(front_.axis, front_.step, maxCover);
     a.frontOrigin = vec4(static_cast<float>(frontOrigin_.x), static_cast<float>(frontOrigin_.y), 0.0f, 0.0f);
+    // Phenology (D-W17).
+    a.phenoBands = vec4(phenoParams_.bandBase, phenoParams_.bandStep, phenoParams_.jitterMeters,
+                        static_cast<float>(PhenologyProfile::SIZE));
+    for (int i = 0; i < PhenologyProfile::SIZE; ++i) {
+        const Phenology& b = pheno_.bands[i];
+        a.phenoPlants[i] = vec4(b.leafCover, b.autumn, b.bloom, b.grassDry);
+        a.phenoGround[i] = vec4(b.litterDepth(phenoParams_), b.litterAge, b.leafOut, drought_);
+    }
 
     // Latest bolt, visible while it flashes. Illuminance at the camera falls off with the squared distance
     // (1.2 scene units at 800 m, about a third of the midday sun; at night it lights up the landscape).
