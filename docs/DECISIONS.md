@@ -1461,3 +1461,31 @@ Ruhe abwägt; Fressen wird nur von Gefahr unterbrochen. Gefangene Beute wird mar
 Ende des Frames entfernt, damit kein anderes Tier in derselben Schleife eine gelöschte Entität liest. Ihre Zelle
 füllt sich erst nach Verlassen und Wiederkehr neu (die Population merkt sich keine Verluste – Teil der späteren
 Makrosimulation). Ereignis `onCatch` für Klang/Statistik/Reste.
+### D-G19 Welt auf der Planetenkarte I: Grundhöhe, Startregion, Senken (A3a)
+Spezifikation `docs/ideas/planet-klima.md` A3. `worldgen.json` → `planet.enabled` ist jetzt **true**: Die Welt steht
+auf der Planetenkarte (D-G17). `enabled: false` gibt die alte Welt bitgleich zurück (geprüft mit `--map`).
+- **Lage**: Welt (0, 0) liegt in der Mitte der Startzelle (Seed 1337: Zelle 756,772, 49,8° N, 315 m). Welt −z ist
+  Norden (`planetNorth_` dreht z je nach Viertel des Meridians). `WorldGenerator::planetPosition` rechnet Weltvoxel in
+  Planetenmeter um. Die Karte wird einmal je (Parameter, Seed) gebaut und geteilt (`sharedPlanet`), damit `set
+  worldgen.*` und Hot-Reload sie nicht neu rechnen (≈ 3–5 s beim ersten Start).
+- **Grundhöhe** = `elevationAt` (bikubisch, je Spalte auf einem 64-m-Gitter bilinear, `planetGrid`) statt
+  `baseHeight + Kontinentalrauschen`. Hügel-, Berg- und Detailrauschen bleiben obendrauf. Das Kontinentalrauschen
+  franst die Karte nur noch aus (`planet.continentalScale` 0,6); seine Mulden waren im alten Tiefland Meer und würden
+  im Hochland zu geschlossenen Becken – unter `continentalFloor` (−0,1) werden sie auf ein Viertel gestaucht
+  (breite, leicht gewellte Talböden; ganz flach gab es schnurgerade Abflussrinnen).
+- **Senken durchbrechen** (`hydrology.breachDepth` 15 m, `breachLength` 800 m, nur mit Planetenkarte): Ohne Meer in
+  der Nähe hielt fast jede Rauschmulde einen See (≈ 30 % Wasser). Jetzt schneidet von jedem Tiefpunkt (tiefste zuerst)
+  entlang des Abflusswegs eine Kerbe durch den Rand, bis das Gelände unter die leicht fallende Sohle sinkt oder der
+  Kachelrand erreicht ist; Nachbarn kommen halb mit herunter. Nur Becken, deren Kerbe tiefer oder länger wäre,
+  behalten Wasser (Bergseen, einzelne Seen) oder verlanden wie bisher. Ergebnis um den Start: Flussnetze, wenige Seen.
+- **Biome sehen die Höhe über der Umgebung**: Der regionale Anstieg `max(Karte − 7 m, 0)` zählt wie die
+  Tafelberg-Anhebung zu `Composed::lift` (`biomeLift`); die alten Höhenfenster (`mountains` 46–92 m, `snow` ab 92 m)
+  gelten damit über dem Talgrund wie bisher. Untergrenze: nie tiefer als die Höhe über dem Meer bis 7 m, sonst
+  läge in jeder Hügelmulde Strand. Auch der Regen der Hydrologie (`rainHeight`) zählt ab diesem Bezug.
+  Klimagerechte Biome (Schneegrenze, Baumgrenze nach Breite) folgen mit A3b aus `climateAt`.
+- **Höhenbezug für Wetter** (`climateDatum`, Seed 1337: 308 m): Wettersimulation, Schneegrenze, Phänologie-Bänder und
+  Wolkenbasis (D-W9, D-W17, D-W12) rechnen mit Meereshöhen des alten Tieflands. Bis Wetter das Klima der Karte liest
+  (Abschnitt C) bekommt die Simulation die Bodenhöhe minus Bezug, `Sky::setAltitudeDatum` legt den Bezug auf
+  Schneegrenze, Bänder und Wolkenbasis wieder drauf – am Start sieht das Wetter aus wie vorher.
+- Kartenebene `height` färbt jetzt Planetenhöhen (0–4000 m). Szenen und Bookmarks liegen noch auf alten Höhen
+  (PR c). Fernsicht auf hohe Gebirge braucht das Fernfeld (Rendering, B).
