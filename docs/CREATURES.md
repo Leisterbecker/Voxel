@@ -1,6 +1,6 @@
 # Tiere und NPCs (Bereich creatures)
 
-Stand: erste Arten im Nahbereich. Code in `game/creatures/`, Daten in `assets/creatures.json`, gemeinsame
+Stand: Phase 1 des Artenplans (Mäuse, Feldhase, Dachs, Eichelhäher, Buntspecht, Mäusebussard) im Nahbereich. Code in `game/creatures/`, Daten in `assets/creatures.json`, gemeinsame
 Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen: D-C1 bis D-C4 in
 `docs/DECISIONS.md`.
 
@@ -20,6 +20,8 @@ Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen:
 | Feldhase | Läufer (Physik), Galopp bis 15 m/s | Wiese, Ufer, Waldrand (`edge`) | Rammler, Häsin, Junghase; graubraun bis rostbraun meliert, schwarze Ohrspitzen und Blume | äsen (Dämmerung), umherhoppeln, in der Sasse liegen (Mulde im offenen Gelände, sichtbar), sich bei Gefahr drücken, spät im Zickzack flüchten (Haken) | – |
 | Dachs | Läufer (Physik), kurzbeinig | Wald, Birkenwald, Waldrand | Rüde, Fähe, Jungdachs; Kopfstreifen breit/schmal, Rücken silbergrau meliert | nachts graben (schnüffelt), umherziehen, Mäuse/Frösche erbeuten, tagsüber im Bau (Böschung, trocken, nicht Sand/Torf), bei Gefahr in den Bau | `snuffle` |
 | Eichelhäher | Vogel (kinematisch, Warten 3–8 m hoch) | Wald, Birkenwald, Taiga, braucht Bäume | rosabraun, blaue gebänderte Flügeldecken (breit/schmal), weißer Bürzel, schwarzer Schwanz, Bartstreif | am Boden suchen, auf Warten sitzen, bei Spieler oder Räuber von einer Warte aus warnen (Warnruf, den alle Arten hören), auffliegen, im Laub schlafen | `screech` |
+| Buntspecht | Vogel (kinematisch), klettert am Stamm | Wald, Birkenwald, Taiga, braucht Bäume | Männchen (roter Nackenfleck), Weibchen, Jungvogel (rote Kappe) | am Stamm ruckweise hinaufklettern und hacken, morgens trommeln (Revier), von der Warte warnen (`kick`, Warnruf 20 m), auffliegen, schlafen | `drum`, `kick` |
+| Mäusebussard | Vogel (kinematisch), segelt | Wiese, Waldrand, lichter Wald, braucht Bäume (Warten 4–12 m) | Terzel (kleiner), Weibchen, Jungvogel; Farbformen von dunkelbraun bis fast weiß, helles Brustband | mittags in der Thermik kreisen (ruft `mew`), Ansitz auf Bäumen, aus Kreis oder Ansitz auf Mäuse, Frösche, junge Hasen stoßen, nachts schlafen | `mew` |
 | Eichhörnchen | Kletterer (Physik + Stamm) | Wald, Taiga, Birkenwald, braucht Bäume | Männchen, Weibchen; Fell fuchsrot bis fast schwarz, Ohrpinsel von keinen bis lang, Größe | am Boden suchen und sitzend fressen, umherspringen, Stamm hinauf und hinab (kopfüber), schimpfen mit Schwanzzucken, in den Baum flüchten, im Kobel schlafen | `scold`, `scratch` |
 
 Die Varianten werden beim Start gebacken (Seed der Welt): `--creature-catalog dir` schreibt alle Varianten je Art
@@ -115,6 +117,15 @@ bei Sichern). `--creature-test` meldet „Warnrufe: n Frames mit Rufer, m× Alar
 still und kommt nicht näher, sinkt ihre Gefahr über diese Zeit auf 20 %; bewegt sie sich oder kommt sie näher, ist die
 Gefahr in einer halben Sekunde zurück. Ohne Eintrag (Frosch, Kauz, Grille, Mäuse, Dachs, Fuchs) wie bisher.
 
+**Klettern und Segeln bei Vögeln** (D-C13): Vogel-Aktionen mit `tree` (Specht: hacken, trommeln) werden am Stamm
+ausgeführt: Der Vogel fliegt einen Stamm im Umkreis von 18 m an (Oberfläche auf seiner Seite, 1–5 m hoch), sitzt aufrecht
+(Pose Klettern: Körper senkrecht, Schwanz als Stütze, Hackserien mit dem Kopf) und rückt in Sprüngen von 6–14 cm hinauf,
+bis der Stamm endet oder er 5–9 m erreicht; dann nimmt er den nächsten Stamm. Eine Aktion vom Typ `wander` mit Gangart
+`fly` ist Segeln (Bussard): steil durch das Kronendach hinauf in einen Kreis (14–28 m Radius, 22–38 m über dem Boden)
+um den Heimatpunkt, der langsam mit der Thermik wandert; die Flügel stehen still (`wingBeat` legt sonst den
+Flügelschlag fest). Aus dem Kreis heraus stößt er mit `hunt` auf Beute; Rufe der Segelaktion sind im Flug erlaubt.
+Flugwege werden für Jagd und Abflug 0,9 m über Start und Ziel geprüft (Gras blockiert sonst jeden Strahl).
+
 **Mäusesprung** (D-C10): `diet.leap` nennt Beute, die nicht gehetzt, sondern angesprungen wird (Fuchs: Mäuse, Grillen).
 Der Jäger schleicht bis `distance`, steht `listen` s still (lauscht, Kopf zur Beute), springt dann im hohen Bogen
 (`height`) auf die Stelle und fängt, was dort noch sitzt; sonst Pause. `describe` zeigt „lauscht“/„springt“,
@@ -150,7 +161,7 @@ Stamm, im Flug und abgetaucht still). Ereignisnamen stehen in `creatures.json` �
 `creature.deer.bark`, `creature.deer.step`, `creature.robin.song`, `creature.robin.alarm`, `creature.robin.flap`,
 `creature.frog.croak`, `creature.frog.splash`, `creature.squirrel.scold`, `creature.squirrel.scratch`,
 `creature.owl.hoot`, `creature.owl.kewick`, `creature.cricket.chirp`, `creature.boar.grunt`, `creature.boar.squeal`,
-`creature.fox.bark`, `creature.fox.scream`, `creature.mouse.squeak`, `creature.badger.snuffle`, `creature.jay.screech` (Grillen rufen alle 0,35–0,8 s je Männchen; der
+`creature.fox.bark`, `creature.fox.scream`, `creature.mouse.squeak`, `creature.badger.snuffle`, `creature.jay.screech`, `creature.woodpecker.drum`, `creature.woodpecker.kick`, `creature.buzzard.mew` (Grillen rufen alle 0,35–0,8 s je Männchen; der
 Sound-Bereich kann daraus auch einen Chor-Loop machen).
 
 **Schritte** (D-C7): Läufer mit `steps` in `creatures.json` (Reh, Wildschwein, Fuchs, Eichhörnchen) lösen je

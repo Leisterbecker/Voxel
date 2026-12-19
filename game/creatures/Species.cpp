@@ -149,6 +149,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         if (js.contains("group")) s.group = ivec2(js["group"][0].get<int>(), js["group"][1].get<int>());
         s.homeRadius = js.value("homeRadius", s.homeRadius);
         s.perchHeight = readVec2(js, "perchHeight", s.perchHeight);
+        s.wingBeat = js.value("wingBeat", s.wingBeat);
         s.spawnRadius = js.value("spawnRadius", s.spawnRadius);
         if (js.contains("senses")) {
             const auto& se = js.at("senses");

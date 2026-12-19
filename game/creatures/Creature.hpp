@@ -106,6 +106,10 @@ struct Motion {
     bool hasMud = false, mudSearched = false;
     bool wallowing = false; // lying in the mud right now
     bool inHome = false;    // hidden in its home (mode Hidden)
+    // Soaring (birds of prey): circling on a thermal around `circle` (level-0 voxels) at `circleAlt` m above ground.
+    bool soaring = false;
+    dvec3 circle{0};
+    float circleAngle = 0, circleRadius = 20, circleAlt = 30;
     float speed = 0;        // m/s actually moved (animation)
     dvec3 lastPos{0};
 };

@@ -132,6 +132,7 @@ struct SpeciesDef {
     float homeRadius = 30.0f;
     float spawnRadius = 0.0f;     // m; > 0: small animals live only this close to the player (own spawn layer)
     vec2 perchHeight{2.5f, 5.5f}; // birds: search height for perches above the ground (m)
+    float wingBeat = 0.0f;        // birds: wing beats per second in flapping flight (0 = 13, small songbirds)
 
     // Senses
     float alertDistance = 30.0f, fleeDistance = 15.0f, hearing = 1.0f, nightVision = 0.5f, groupAlarm = 0.5f;

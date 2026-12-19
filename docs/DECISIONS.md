@@ -1892,3 +1892,15 @@ oder Annäherung setzt das schnell zurück, ein Wechsel der Quelle (Spieler ↔ 
 ≈ 45 s, danach singen Rotkehlchen wieder und Rehe äsen. Die Warnaktion des Hähers hängt an `threat` (eigene Gefahr), nicht
 an `alarm`, sonst schreit er auf die Rufe anderer hin. Vögel, die keinen Fluchtweg finden, versuchen es nach 0,8 s neu
 (vorher blieben sie bis zum Ende der Aktion am Boden).
+
+## D-C13 – Vögel am Stamm und in der Thermik: Fortbewegung aus vorhandenen Feldern
+Specht und Bussard (Phase 1) brauchen keine neuen Aktionstypen: Das Feld `tree` (bisher Kletterer) bedeutet für Vögel
+„am Stamm“ – Stamm suchen wie das Eichhörnchen (`findTree`), an der Rindenoberfläche auf der eigenen Seite landen
+(Modus `Climb`), ruckweise hinauf, Pose Klettern mit aufgerichtetem Körper (Wurzeldrehung wie beim Eichhörnchen);
+`wander` mit Gangart `fly` bedeutet Segeln. Das Segeln ist keine Folge von Flugsegmenten, sondern eine Kreisbahn um einen
+Thermikpunkt, die je Bild fortgeschrieben wird (Höhe über der Generatoroberfläche, damit auch über ungeladenem Gelände),
+mit stehenden Flügeln (`wingBeat` je Art statt fester 13 Hz). Jagd und Ansitz starten aus dem Kreis wie von einer Warte;
+weil der Bussard aus der Luft sieht, gilt dort keine Sichtprüfung (wie schon beim Kauz im Flug). Flugwege für Jagd und
+Aufsteigen werden 0,9 m über Start und Ziel geprüft, sonst blockiert das Gras jeden Strahl und der Greif bleibt am
+Boden. Das Vogelmodell ist eine gemeinsame Funktion `buildBirdShape` (Rotkehlchen-Aufbau, Maßstab und Färbefunktionen
+je Art), damit alle Vogelposen ohne Anpassung passen.

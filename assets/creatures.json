@@ -353,7 +353,7 @@
         "cub": "#7a6658", "white": "#efe9de", "black": "#1e1916", "eye": "#b8862a"
       },
       "sounds": { "bark": "creature.fox.bark", "scream": "creature.fox.scream" },
-      "diet": { "prey": { "red_squirrel": 1.0, "robin": 0.6, "pond_frog": 0.7, "field_cricket": 0.15, "wood_mouse": 0.9, "bank_vole": 0.9, "brown_hare": 0.35, "jay": 0.2 },
+      "diet": { "prey": { "red_squirrel": 1.0, "robin": 0.6, "pond_frog": 0.7, "field_cricket": 0.15, "wood_mouse": 0.9, "bank_vole": 0.9, "brown_hare": 0.35, "jay": 0.2, "great_spotted_woodpecker": 0.1 },
                 "huntRange": 25, "pounce": 4, "catch": 0.4, "stalk": 0.45, "rushTime": 3.5, "eat": 25, "satiety": 0.7,
                 "leap": { "//": "Maeusesprung: anschleichen bis distance, still lauschen (listen s), dann im hohen Bogen (height m) auf die Beute",
                           "prey": ["wood_mouse", "bank_vole", "field_cricket"], "distance": [1.0, 2.4], "listen": [1.0, 2.5], "height": 0.75 } },
@@ -556,6 +556,7 @@
     {
       "id": "jay", "label": "Eichelhaeher",
       "body": "jay", "locomotion": "bird",
+      "wingBeat": 6,
       "modelVoxel": 0.01,
       "collider": { "width": 0.15, "height": 0.2 },
       "speeds": { "walk": 0.6, "hop": 0.7, "fly": 8.0, "turn": 7.0 },
@@ -591,6 +592,96 @@
           "considerations": [["threat", [[0, 0], [0.75, 0.1], [0.9, 1]]]] },
         { "id": "roost", "type": "rest", "weight": 1.0, "duration": [30, 120], "perch": true,
           "considerations": [["daylight", [[0, 1], [0.1, 0.6], [0.25, 0]]], ["fatigue", [[0, 0.5], [1, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "great_spotted_woodpecker", "label": "Buntspecht",
+      "body": "woodpecker", "locomotion": "bird",
+      "wingBeat": 9,
+      "modelVoxel": 0.008,
+      "collider": { "width": 0.1, "height": 0.15 },
+      "speeds": { "walk": 0.4, "hop": 0.5, "fly": 7.0, "turn": 8.0 },
+      "habitat": { "biomes": { "forest": 1.0, "birch_forest": 0.9, "taiga": 0.8 }, "village": 0.3, "needsTrees": true },
+      "density": 1.2,
+      "group": [1, 1],
+      "homeRadius": 35,
+      "perchHeight": [3.0, 9.0],
+      "senses": { "alert": 20, "flee": 7, "hearing": 1.2, "nightVision": 0.3, "groupAlarm": 0.3, "heardAlarm": 0.5, "habituate": 25 },
+      "needs": { "hungerPerMinute": 0.15, "fatiguePerMinute": 0.03 },
+      "sexes": [
+        { "id": "male", "label": "Maennchen", "share": 0.5 },
+        { "id": "female", "label": "Weibchen", "share": 0.5 }
+      ],
+      "young": { "label": "Jungvogel", "share": 0.15, "scale": 0.95 },
+      "variants": 6,
+      "appearance": {
+        "//": "Buntspecht: schwarz-weiss, weisse Schulterflecken, rote Unterschwanzdecken; Maennchen roter Nackenfleck, Jungvoegel rote Kappe",
+        "scale": [0.95, 1.05],
+        "black": "#141210", "white": "#f1eee8", "under": ["#e8e0d2", "#ddd4c4", "#ece6da"], "red": "#c4202a",
+        "beak": "#3a3634", "eye": "#3a1612", "legs": "#5a5552"
+      },
+      "sounds": { "drum": "creature.woodpecker.drum", "kick": "creature.woodpecker.kick" },
+      "actions": [
+        { "id": "hack", "type": "forage", "weight": 1.0, "duration": [12, 35], "tree": true,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 0], [0.2, 1]]]] },
+        { "id": "drum", "type": "call", "weight": 0.9, "duration": [10, 30], "tree": true, "sound": "drum", "interval": [4, 12],
+          "considerations": [["hour", [[0, 0], [5, 0], [6, 1], [10, 0.6], [13, 0.2], [17, 0.3], [20, 0], [24, 0]]], ["male", [[0, 0.5], [1, 1]]],
+                             ["rain", [[0, 1], [0.5, 0.2]]]] },
+        { "id": "perch", "type": "perch", "weight": 0.4, "duration": [6, 15],
+          "considerations": [["random", [[0, 0.4], [1, 1]]], ["daylight", [[0, 0], [0.2, 1]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.5, "duration": [2, 6], "sound": "kick", "interval": [0.8, 2.0], "perch": true, "warn": 20,
+          "considerations": [["threat", [[0.05, 0], [0.15, 0.8], [0.4, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [3, 7], "gait": "fly", "distance": 25, "sound": "kick", "soundChance": 0.7,
+          "considerations": [["threat", [[0, 0], [0.7, 0.1], [0.85, 1]]]] },
+        { "id": "roost", "type": "rest", "weight": 1.0, "duration": [30, 120], "perch": true,
+          "considerations": [["daylight", [[0, 1], [0.1, 0.6], [0.25, 0]]], ["fatigue", [[0, 0.5], [1, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "common_buzzard", "label": "Maeusebussard",
+      "body": "buzzard", "locomotion": "bird",
+      "wingBeat": 3,
+      "modelVoxel": 0.015,
+      "collider": { "width": 0.4, "height": 0.5 },
+      "speeds": { "walk": 0.4, "hop": 0.5, "fly": 11.0, "turn": 3.0 },
+      "habitat": { "biomes": { "meadow": 1.0, "birch_forest": 0.6, "forest": 0.4, "shore": 0.4, "taiga": 0.3 }, "needsTrees": true },
+      "density": 0.25,
+      "group": [1, 1],
+      "homeRadius": 80,
+      "perchHeight": [4.0, 12.0],
+      "senses": { "alert": 45, "flee": 15, "hearing": 1.0, "nightVision": 0.2, "groupAlarm": 0.2, "habituate": 40 },
+      "needs": { "hungerPerMinute": 0.08, "fatiguePerMinute": 0.02 },
+      "sexes": [
+        { "id": "male", "label": "Terzel", "share": 0.5 },
+        { "id": "female", "label": "Weibchen", "share": 0.5 }
+      ],
+      "young": { "label": "Jungvogel", "share": 0.15, "scale": 0.95 },
+      "variants": 8,
+      "appearance": {
+        "//": "Maeusebussard: sehr variabel von fast weiss bis dunkelbraun, helles Brustband, gebaenderter Schwanz, gelbe Wachshaut und Faenge",
+        "scale": [0.94, 1.06],
+        "brown": ["#4a3526", "#5a4030", "#3e2e22", "#654a36"], "pale": ["#e8dcc8", "#f0e6d6", "#dccbb0"],
+        "yellow": "#e0b83a", "beak": "#2a2624", "eye": "#5a3a1e"
+      },
+      "sounds": { "mew": "creature.buzzard.mew", "flap": "creature.robin.flap" },
+      "diet": { "prey": { "wood_mouse": 1.0, "bank_vole": 1.0, "pond_frog": 0.3, "brown_hare": 0.15, "jay": 0.05, "great_spotted_woodpecker": 0.05 },
+                "huntRange": 70, "catch": 0.6, "eat": 30, "satiety": 0.5 },
+      "actions": [
+        { "id": "soar", "type": "wander", "weight": 1.0, "duration": [40, 120], "gait": "fly", "sound": "mew", "interval": [8, 25],
+          "considerations": [["daylight", [[0, 0], [0.4, 0.3], [0.7, 1]]], ["hour", [[0, 0], [9, 0.3], [11, 1], [16, 1], [18, 0.3], [24, 0]]],
+                             ["rain", [[0, 1], [0.3, 0.2]]], ["fatigue", [[0, 1], [1, 0.3]]]] },
+        { "id": "watch", "type": "perch", "weight": 0.9, "duration": [30, 90],
+          "considerations": [["daylight", [[0, 0], [0.2, 1]]], ["random", [[0, 0.5], [1, 1]]]] },
+        { "id": "hunt", "type": "hunt", "weight": 1.8, "duration": [10, 30],
+          "considerations": [["prey", [[0, 0], [0.1, 0.6], [0.5, 1]]], ["hunger", [[0, 0.2], [0.5, 0.7], [1, 1]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.2, "duration": [2, 6],
+          "considerations": [["threat", [[0.1, 0], [0.3, 0.8], [0.6, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [4, 9], "gait": "fly", "distance": 35,
+          "considerations": [["threat", [[0, 0], [0.7, 0.1], [0.85, 1]]]] },
+        { "id": "roost", "type": "rest", "weight": 1.0, "duration": [60, 240], "perch": true,
+          "considerations": [["daylight", [[0, 1], [0.15, 0.5], [0.3, 0]]], ["fatigue", [[0, 0.5], [1, 1]]]] }
       ]
     }
   ]

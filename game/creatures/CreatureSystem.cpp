@@ -821,7 +821,7 @@ void CreatureSystem::animate(entt::registry& reg, const CreatureContext& ctx, en
     PoseKind pose = PoseKind::Stand;
     switch (m.mode) {
     case Motion::Mode::Air: pose = PoseKind::Fly; break;
-    case Motion::Mode::Climb: pose = sp.locomotor == Locomotor::Climber ? PoseKind::Climb : PoseKind::Stand; break;
+    case Motion::Mode::Climb: pose = (sp.locomotor == Locomotor::Climber || sp.locomotor == Locomotor::Bird) ? PoseKind::Climb : PoseKind::Stand; break;
     case Motion::Mode::Water:
     case Motion::Mode::Hidden: pose = (m.speed > 0.03f || m.mode == Motion::Mode::Hidden) ? PoseKind::Swim : (at == ActionType::Call ? PoseKind::Call : PoseKind::Stand); break;
     default:
@@ -853,7 +853,8 @@ void CreatureSystem::animate(entt::registry& reg, const CreatureContext& ctx, en
     an.gaitAmount = std::clamp((m.speed - walk) / std::max(run - walk, 0.1f), 0.0f, 1.0f);
     an.speed = m.speed;
     const float h = std::max(model(c).height, 0.02f);
-    if (pose == PoseKind::Fly) an.phase += dt * 2 * PI * 13.0f;
+    if (pose == PoseKind::Fly && m.soaring) an.phase = 0.0f; // gliding: wings spread and still
+    else if (pose == PoseKind::Fly) an.phase += dt * 2 * PI * (sp.wingBeat > 0 ? sp.wingBeat : 13.0f);
     else if (pose == PoseKind::Swim) an.phase += dt * 2 * PI * 1.6f;
     else if (pose == PoseKind::Climb) an.phase += dt * 2 * PI * 4.0f;
     else an.phase += dt * 2 * PI * m.speed / (h * (1.3f + 2.0f * an.gaitAmount));
