@@ -54,8 +54,27 @@ public:
     // Bicubic elevation at planet coordinates in meters (wraps). For the world generator (A3) and maps.
     float elevationAt(double xMeters, double zMeters) const;
 
+    // --- Climate (D-G18), per cell at the cell's elevation.
+    float temperature(int i, int j) const { return temp_[index(i, j)]; }   // annual mean, deg C
+    float seasonality(int i, int j) const { return tamp_[index(i, j)]; }   // half the annual range (warmest - mean), deg C
+    float precipitation(int i, int j) const { return precip_[index(i, j)]; } // mm per year
+    float continentality(int i, int j) const { return cont_[index(i, j)]; }  // 0 maritime .. 1 deep inland (downwind)
+    // Prevailing wind at a latitude: +1 from the west (westerlies), -1 from the east (trade winds, polar easterlies).
+    static int windFromWest(double latitude);
+    struct ClimateSample {
+        float tempMean = 10, tempAmp = 8, precip = 800, continentality = 0.5;
+        double latitude = 50;
+    };
+    // Bilinear climate at planet coordinates (meters); temperature at the cell elevation (A3 corrects to the local height).
+    ClimateSample climateAt(double xMeters, double zMeters) const;
+    // Coarse climate class for maps (Koeppen-like): index into climateClassNames/Colors.
+    static int climateClass(float tempMean, float tempAmp, float precip);
+    static const char* climateClassName(int c); // German label
+    static vec3 climateClassColor(int c);
+    static constexpr int CLIMATE_CLASSES = 10;
+
     // Map images: "height" (hypsometric tints + hillshade, latitude lines), "plates" (plates and their borders:
-    // red converging, blue diverging), "crust". RGBA8 rows of `size` x `size * height / width` pixels.
+    // red converging, blue diverging), "crust", "temperature" (annual mean), "precipitation", "climate" (classes). RGBA8 rows of `size` x `size * height / width` pixels.
     std::vector<u32> render(const std::string& layer, int size, int* outHeight) const;
 
     struct Stats {
@@ -87,6 +106,8 @@ private:
     std::vector<Plate> plates_;
     std::vector<u8> plate_;
     std::vector<float> elev_, crust_, conv_, bdist_;
+    std::vector<float> temp_, tamp_, precip_, cont_; // climate (D-G18)
+    void buildClimate(const nlohmann::json& def, int seed);
     Stats stats_;
 };
 

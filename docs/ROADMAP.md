@@ -215,7 +215,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
 
 ### Planet und Klima (Spezifikation `docs/ideas/planet-klima.md`, vom Nutzer vor Punkt 6–9 gezogen)
 - [x] A1 Planetenkarte: Torus, Plattentektonik, Kruste, Grundhöhe, Breite, Startregion, `--planet-map` (D-G17)
-- [ ] A2 Klima je Zelle: Temperatur, Niederschlag, Jahresgang, Windgürtel, Meeresnähe, Regenschatten
+- [x] A2 Klima je Zelle: Temperatur, Niederschlag, Jahresgang, Windgürtel, Kontinentalität, Regenschatten (D-G18;
+      Monsun/Meeresströmungen offen)
 - [ ] A3 Umstellung: Grundhöhe und Biomwahl aus der Karte, Höhenabkühlung, Startregion; Biome, Szenen, Bookmarks neu
 - [ ] B Flussnetz über den Planeten, Fernfeld (Rendering), Wolken in der Höhe (Wetter/Rendering)
 
