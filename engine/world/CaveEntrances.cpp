@@ -48,7 +48,7 @@ CaveEntrance WorldGenerator::buildEntrance(i64 cellX, i64 cellZ) const {
     if (reserved(x, z)) return e;
     {
         bool inVillage = false;
-        settle(c.rawHeight, x, z, nullptr, &inVillage);
+        settleVillages(c.rawHeight, x, z, nullptr, &inVillage);
         if (inVillage) return e;
     }
     // Local slope (m per m) and the uphill direction from four samples 4 m apart.
@@ -311,7 +311,7 @@ WorldGenerator::Probe WorldGenerator::probe(dvec3 pos) const {
     p.river = c.river;
     if (c.height < c.water) p.waterKind = c.waterKind == 1 ? "river" : (c.waterKind == 2 ? "lake" : "sea");
     bool inVillage = false;
-    settle(c.height, pos.x, pos.z, nullptr, &inVillage);
+    settleVillages(c.height, pos.x, pos.z, nullptr, &inVillage);
     p.inVillage = inVillage;
     const SurfaceInfo si = surfaceAt(pos.x, pos.z);
     if (si.ground & COL_WET) p.ground = "wallow";
