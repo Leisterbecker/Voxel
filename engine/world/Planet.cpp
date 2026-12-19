@@ -506,6 +506,7 @@ void PlanetMap::buildClimate(const nlohmann::json& planetDef, int seed) {
     const double km = cell_ / 1000.0;
     const size_t N = elev_.size();
     const float lapse = def.value("lapseRate", 6.5f) / 1000.0f;          // deg C per m
+    lapse_ = lapse;
     const float tEq = def.value("equatorTemp", 27.0f), tPole = def.value("poleTemp", -18.0f);
     const float ampSea = def.value("seasonalitySea", 4.0f), ampLand = def.value("seasonalityInland", 26.0f);
     const float inlandKm = def.value("inlandKm", 1500.0f);
@@ -588,6 +589,8 @@ PlanetMap::ClimateSample PlanetMap::climateAt(double xMeters, double zMeters) co
     ClimateSample c;
     c.tempMean = bl(temp_), c.tempAmp = bl(tamp_), c.precip = bl(precip_), c.continentality = bl(cont_);
     c.latitude = latitude(zMeters);
+    auto land = [&](int i, int j) { return std::max(0.0f, elev_[index(i, j)]); };
+    c.elevation = glm::mix(glm::mix(land(ix, iz), land(ix + 1, iz), tx), glm::mix(land(ix, iz + 1), land(ix + 1, iz + 1), tx), tz);
     return c;
 }
 

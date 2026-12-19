@@ -130,6 +130,7 @@ Hydrology::Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelV
     lakeMinDepth_ = cfg.value("lakeMinDepth", 0.3f) * toVox;
     breachDepth_ = cfg.value("breachDepth", 0.0f) * toVox;
     breachLength_ = cfg.value("breachLength", 400.0f) * toVox;
+    lakeMinRain_ = cfg.value("lakeMinRain", 0.0f);
     bankSlope_ = cfg.value("bankSlope", 1.0f);
     bankMax_ = cfg.value("bankMax", 20.0f) * toVox;
     if (cfg.contains("waterfalls") && cfg["waterfalls"].value("enabled", true)) {
@@ -248,15 +249,15 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
     t->z0 = tz * tileVox - static_cast<i64>(marginCells_) * cellVox_;
     const size_t N = static_cast<size_t>(n) * n;
 
-    std::vector<float> h0(N), datum(N, 0.0f);
-    base_(h0.data(), datum.data(), t->x0, t->z0, n, cellVox_);
+    std::vector<float> h0(N), datum(N, 0.0f), rainF(N, 1.0f);
+    base_(h0.data(), datum.data(), rainF.data(), t->x0, t->z0, n, cellVox_);
     std::vector<float> h = h0;
 
     std::vector<float> filled, area(N);
     std::vector<int> recv, order;
     auto rain = [&](float hh) { return 1.0f + rainMountain_ * std::clamp((hh - sea_) / rainHeight_, 0.0f, 1.0f); };
     auto accumulate = [&] {
-        for (size_t k = 0; k < N; ++k) area[k] = rain(h[k] - datum[k]);
+        for (size_t k = 0; k < N; ++k) area[k] = rain(h[k] - datum[k]) * rainF[k];
         for (auto it = order.rbegin(); it != order.rend(); ++it)
             if (recv[*it] >= 0) area[recv[*it]] += area[*it];
     };
@@ -339,7 +340,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             if (comp[s0] >= 0 || h[s0] < sea_ || filled[s0] - h[s0] <= lakeMinDepth_) continue;
             const int id = static_cast<int>(s0);
             std::vector<int> cells;
-            float maxDepth = 0.0f;
+            float maxDepth = 0.0f, rainSum = 0.0f;
             stack.push_back(id);
             comp[s0] = id;
             while (!stack.empty()) {
@@ -347,6 +348,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
                 stack.pop_back();
                 cells.push_back(k);
                 maxDepth = std::max(maxDepth, filled[k] - h[k]);
+                rainSum += rainF[k];
                 const int i = k % n, j = k / n;
                 for (int d = 0; d < 8; ++d) {
                     const int ni = i + DX[d], nj = j + DZ[d];
@@ -358,9 +360,11 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
                 }
             }
             const u64 hh = hash2(static_cast<i64>(id % n) + t->x0 / cellVox_, static_cast<i64>(id / n) + t->z0 / cellVox_, 0xB0D1);
-            const bool lake = maxDepth >= lakeDepth_ && cells.size() >= lakeArea_;
-            const bool pond = !lake && maxDepth >= pondDepth_ && hashToFloat(hh) < pondChance_;
-            const bool bog = cells.size() >= 10; // only larger basins become wetlands; small ones just silt up
+            // Dry climate (D-G20): basins dry out instead of holding lakes or bogs.
+            const bool moist = rainSum >= lakeMinRain_ * static_cast<float>(cells.size());
+            const bool lake = moist && maxDepth >= lakeDepth_ && cells.size() >= lakeArea_;
+            const bool pond = moist && !lake && maxDepth >= pondDepth_ && hashToFloat(hh) < pondChance_;
+            const bool bog = moist && cells.size() >= 10; // only larger basins become wetlands; small ones just silt up
             for (int k : cells) {
                 if (lake || pond) {
                     keepWater[k] = 1;

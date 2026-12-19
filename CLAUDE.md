@@ -101,7 +101,9 @@ assets/          JSON-Daten (siehe README)
 * **Planetenkarte** (D-G17, `engine/world/Planet.*`, `worldgen.json` → `planet`): Torus 5000 km, 2-km-Zellen, Plattentektonik
   → Grundhöhe, Breite, Startregion. Seit D-G19 steht die Welt darauf: Grundhöhe aus `elevationAt`, Welt (0, 0) = Mitte
   der Startzelle (≈ 315 m, 49,8° N, −z = Norden), Biome sehen die Höhe über der Umgebung (`biomeLift`), Senken werden
-  durchbrochen (`hydrology.breachDepth`); Wetter rechnet relativ zu `climateDatum()` (≈ 308 m). `enabled: false` = alte Welt. `--planet-map p.bmp
+  durchbrochen (`hydrology.breachDepth`); Wetter rechnet relativ zu `climateDatum()` (≈ 308 m). `enabled: false` = alte Welt.
+  Biome aus dem Klima der Karte (D-G20, `planet.biomes`): Achsen Temperatur/Feuchte = Klima relativ zur Startregion +
+  Rauschen, Baum-/Schneegrenze nach wärmstem Monat auf echter Höhe (`climateBiome`), Abfluss nach Niederschlag. `--planet-map p.bmp
   [--planet-layer height|plates|crust|temperature|precipitation|climate]`; Klima je Zelle (D-G18, `climateAt`).
   Nahtloses Rauschen über `NoiseField::torus2D` (braucht `"base": "simplex"`).
 

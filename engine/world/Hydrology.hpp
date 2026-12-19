@@ -35,8 +35,9 @@ class Hydrology {
 public:
     // Fills out[n*n] with base terrain heights (voxels) at (x0 + i*step, z0 + j*step).
     // out: base height (voxels); datum: regional ground the rain gradient is measured from (voxels, D-G19: the planet
-    // map's rise, 0 without it), so "mountain rain" means high above the surrounding land, not above the sea.
-    using BaseFn = std::function<void(float* out, float* datum, i64 x0, i64 z0, int n, int step)>;
+    // map's rise, 0 without it), so "mountain rain" means high above the surrounding land, not above the sea;
+    // rain: precipitation relative to the start region (D-G20, 1 without the planet map) - dry land has fewer streams.
+    using BaseFn = std::function<void(float* out, float* datum, float* rain, i64 x0, i64 z0, int n, int step)>;
 
     Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelVox, BaseFn base);
     ~Hydrology();
@@ -169,6 +170,7 @@ private:
     float bankWidth_ = 0, bankHeight_ = 0, bankSlope_ = 1.0f, bankMax_ = 0;
     float lakeMinDepth_ = 0;
     float breachDepth_ = 0, breachLength_ = 0; // depression breaching (D-G19), voxels; 0 = off
+    float lakeMinRain_ = 0;                    // basins with less rain (relative, D-G20) dry out
     float lakeDepth_ = 0, lakeArea_ = 0, pondDepth_ = 0, pondChance_ = 0; // which basins keep open water
     float meander_ = 0.3f;
     float lakeReach_ = 2.0f, lakeCap_ = 4.0f; // lake zone / distance cap (grid cells)
