@@ -2,7 +2,7 @@
   "//": "label/mapColor: name and color (sRGB hex) on maps; mapColor defaults to the surface (or cave floor) material color. Surface biomes are picked by priority (highest first): the first whose elevation (m) and climate (temperature/humidity, 0..1) ranges match wins. Underground biomes are picked per voxel from two 3D noise values (center = preferred noise coordinates), depth limits and an optional affinity to the surface biome above. grass: density = share of 0.5 m cells holding a tuft, maxHeight in m. seepage (underground, 0..1): water seeping through the rock, makes ceilings drip.",
   "surface": [
     {
-      "name": "wetland", "label": "Feuchtgebiet", "mapColor": "#6b6b38", "special": "wetland", "from": ["meadow", "forest", "birch_forest", "taiga"],
+      "name": "wetland", "label": "Feuchtgebiet", "mapColor": "#6b6b38", "special": "wetland", "from": ["meadow", "forest", "birch_forest", "taiga", "tundra", "krummholz"],
       "//": "Silted-up basins from the hydrology: moor and swamp with sedges, bog pools, birches and dead trees.",
       "surface": "bog_moss", "subsurface": "peat", "underwater": "peat", "path": "trail",
       "strata": ["stone", "stone_dark"], "strataThickness": 2.5,
@@ -27,7 +27,7 @@
       ]
     },
     {
-      "name": "shore", "label": "Ufer", "mapColor": "#8cbf73", "special": "shore", "from": ["meadow", "forest", "birch_forest", "taiga", "mountains"],
+      "name": "shore", "label": "Ufer", "mapColor": "#8cbf73", "special": "shore", "from": ["meadow", "forest", "birch_forest", "taiga", "mountains", "tundra", "krummholz"],
       "//": "Banks of rivers, lakes and ponds (up to shoreHeight above the water).",
       "surface": "grass", "subsurface": "dirt", "underwater": "lakebed", "cliff": "stone",
       "strata": ["stone", "stone_light"], "strataThickness": 2.5,
@@ -387,6 +387,52 @@
         { "layer": "small", "structure": "bush", "density": 0.03 },
         { "layer": "small", "structure": "rock", "density": 0.008 }
       ]
+    },
+    {
+      "name": "krummholz", "label": "Krummholz", "mapColor": "#4f6b3a", "special": "climate",
+      "//": "Guertel knapp unter der Baumgrenze (D-G22): Latschen in Gruppen, Kuemmerfichten, Bergwiese dazwischen",
+      "surface": "mountain_grass", "subsurface": "dirt", "cliff": "stone", "underwater": "gravel",
+      "strata": ["stone", "stone_dark", "stone_light"], "strataThickness": 2.0,
+      "grass": {"density": 0.45, "maxHeight": 0.3, "materials": ["grass_blade_cold", "grass_blade"]},
+      "flowers": {"density": 0.02, "materials": ["flower_blue", "flower_white", "flower_yellow"], "clump": 0.6},
+      "groundPatches": [{"material": "moss", "share": 0.12, "scale": 3.0, "grass": 0.4},
+                        {"material": "gravel", "share": 0.06, "scale": 2.5, "grass": 0.15},
+                        {"material": "gravel", "share": 0.55, "scale": 2.0, "grass": 0.15, "site": {"scree": [0.3, 1]}}],
+      "vegetation": [{"layer": "large", "structure": "mountain_pine", "density": 0.5, "cluster": 30, "clump": 0.9},
+                     {"layer": "small", "structure": "mountain_pine_low", "density": 0.35, "cluster": 25, "clump": 0.9},
+                     {"layer": "large", "structure": "spruce_stunted", "density": 0.03, "cluster": 40, "clump": 0.6},
+                     {"layer": "small", "structure": "juniper", "density": 0.03},
+                     {"layer": "floor", "structure": "blueberry", "density": 0.06, "cluster": 8, "clump": 0.8},
+                     {"layer": "small", "structure": "rock", "density": 0.03},
+                     {"layer": "small", "structure": "lichen_rock", "density": 0.02},
+                     {"layer": "floor", "structure": "stones_small", "density": 0.03}]
+    },
+    {
+      "name": "tundra", "label": "Tundra", "mapColor": "#8a8a5c", "special": "climate",
+      "//": "Ueber der Baumgrenze und im hohen Norden (D-G22): Zwergstraeucher, Flechten, Moos, Steine, keine Baeume",
+      "surface": "tundra_ground", "subsurface": "gravel", "cliff": "stone", "underwater": "gravel",
+      "strata": ["stone", "stone_dark", "stone_light"], "strataThickness": 2.0,
+      "grass": {"density": 0.35, "maxHeight": 0.15, "materials": ["grass_blade_cold", "grass_blade_dry"]},
+      "flowers": {"density": 0.012, "materials": ["flower_white", "flower_white", "flower_purple"], "clump": 0.7},
+      "groundPatches": [{"material": "lichen", "share": 0.16, "scale": 2.0, "grass": 0.1},
+                        {"material": "lichen_yellow", "share": 0.04, "scale": 1.5, "grass": 0.05},
+                        {"material": "moss", "share": 0.18, "scale": 3.0, "grass": 0.3},
+                        {"material": "gravel", "share": 0.1, "scale": 2.0, "grass": 0.1},
+                        {"material": "gravel", "share": 0.6, "scale": 2.0, "grass": 0.05, "site": {"scree": [0.3, 1]}}],
+      "vegetation": [{"layer": "small", "structure": "dwarf_birch", "density": 0.08, "cluster": 12, "clump": 0.8},
+                     {"layer": "floor", "structure": "dwarf_willow", "density": 0.07, "cluster": 6, "clump": 0.7},
+                     {"layer": "floor", "structure": "blueberry", "density": 0.05, "cluster": 8, "clump": 0.8},
+                     {"layer": "small", "structure": "heather", "density": 0.04, "cluster": 10, "clump": 0.8},
+                     {"layer": "small", "structure": "lichen_rock", "density": 0.05},
+                     {"layer": "floor", "structure": "stones_small", "density": 0.06},
+                     {"layer": "large", "structure": "boulder_bare", "density": 0.008, "clearing": false}]
+    },
+    {
+      "name": "glacier", "label": "Firn und Eis", "mapColor": "#e8f0f8", "special": "climate",
+      "//": "Wo selbst der waermste Monat unter ~1 C bleibt (D-G20/D-G22): Firn, keine Pflanzen",
+      "surface": "firn", "subsurface": "ice", "cliff": "stone", "underwater": "gravel",
+      "strata": ["stone", "stone_dark"], "strataThickness": 2.0,
+      "vegetation": [{"layer": "small", "structure": "rock_bare", "density": 0.006}]
     }
   ],
   "underground": [

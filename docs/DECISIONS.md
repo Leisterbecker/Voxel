@@ -1595,3 +1595,23 @@ Abschnitt C2 aus `docs/ideas/planet-klima.md`, Fortsetzung von D-W19.
   kahl ab Tag 33 – kurzer Sommer; Savanne am Äquator ganzjährig belaubt, Gras in der Trockenzeit braun (bis 0,8);
   50° S Austrieb und Laubfall um ein halbes Jahr versetzt.
 - Offen: Laubmenge je Zelle (verweht, nur unter Kronen) mit der Bodenschicht von Rendering.
+### D-G22 Klimabiome I: Krummholz, Tundra, Firn
+Erster Block „Klimabiome mit eigener Vegetation“ nach A3. Höhen- und Breitenstufen aus dem wärmsten Monat
+(`climateBiome`, `planet.biomes`), in Biomen mit `"special": "climate"` (nur vom Klima vergeben, nie von der normalen
+Auswahl; Ufer/Moor dürfen auf ihnen entstehen):
+- **Krummholz** (`subalpine`, wärmster Monat 10–12,5 °C, `subalpineBand`): Bergwiese mit Latschen in Dickichten,
+  einzelnen Kümmerfichten, Wacholder, Heidelbeere. Am Start ≈ 2560–2950 m, nach Norden ≈ 126–134 km (≈ 59–60° N).
+- **Tundra** (`alpine`, < 10 °C): Boden `tundra_ground`, kurzes Gras, Flechten (`lichen`, `lichen_yellow`), Moos,
+  Zwergbirke, Zwergweide, Heidelbeere, Heide, Flechtenfels, Steine; keine Bäume. Lokale Felsgipfel (`mountains`,
+  `snow` aus den relativen Fenstern, `keepAlpine`) bleiben Fels.
+- **Firn/Eis** (`nival`, < 0 °C wie Köppen EF, vorher 1 °C): Oberfläche `firn` über `ice`, keine Pflanzen; Übergang mit
+  Schneefeldern in Mulden (`snowPatches`). Das Biom `snow` behält seine Schneetannen für lokale Gipfel.
+- **Neue Arten** (`structures.json`): `mountain_pine` (Generator `krummholz`: 4–8 Stämme kriechen vom Fuß aus, biegen
+  an den Spitzen auf, flache Nadelpolster; 1–2,2 m hoch, 3–7 m breit), `spruce_stunted` (2,5–5,5 m), `dwarf_birch`,
+  `dwarf_willow`, `lichen_rock`. Neue Materialien `tundra_ground`, `firn` (am Ende von `materials.json`).
+- **Klima**: Jahresgang am Meer ±6 °C statt ±4 °C (`seasonalitySea`; Reykjavík ≈ ±6 °C) – vorher lagen schon bei 66° N
+  im Hügelland Firnfelder. Nord-Schnitt Seed 1337: Wald bis ≈ 58° N, Krummholz ≈ 59–60°, Tundra ≈ 60–69°, Firn ab ≈ 70°.
+- Latschen in zwei Größen: `mountain_pine` (Ebene `large`, 7-m-Zellen) und `mountain_pine_low` (Ebene `small`, gebündelt) – nur so
+  entstehen Dickichte, die Ebene `large` setzt höchstens einen Strauch je 7-m-Zelle.
+- Offen: Polarnacht-/Permafrostdetails,
+  eigene Steppe/Wüste/Mittelmeer/Savanne/Tropen (nächste Blöcke).
