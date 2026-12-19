@@ -64,7 +64,11 @@ public:
     struct ClimateSample {
         float tempMean = 10, tempAmp = 8, precip = 800, continentality = 0.5;
         double latitude = 50;
+        float elevation = 0; // land elevation (m, >= 0) the temperature refers to (bilinear like the climate)
     };
+    // Temperature decrease with height (deg C per m, worldgen.json planet.climate.lapseRate): A3 corrects the cell
+    // temperature to the local height, tempMean - lapseRate * (h - elevation).
+    float lapseRate() const { return lapse_; }
     // Bilinear climate at planet coordinates (meters); temperature at the cell elevation (A3 corrects to the local height).
     ClimateSample climateAt(double xMeters, double zMeters) const;
     // Coarse climate class for maps (Koeppen-like): index into climateClassNames/Colors.
@@ -102,6 +106,7 @@ private:
     int w_ = 0, h_ = 0;
     double cell_ = 2000.0; // meters
     float landLevel_ = 0.5f;
+    float lapse_ = 0.0065f;
     ivec2 start_{0};
     std::vector<Plate> plates_;
     std::vector<u8> plate_;

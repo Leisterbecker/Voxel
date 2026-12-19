@@ -224,6 +224,7 @@
         "pale": "#d9c7a6", "eye": "#120f0d", "beak": "#c9b48a", "feet": "#9a8c6c"
       },
       "sounds": { "hoot": "creature.owl.hoot", "kewick": "creature.owl.kewick" },
+      "diet": { "prey": { "field_cricket": 0.7, "pond_frog": 0.9 }, "huntRange": 16, "catch": 0.45, "eat": 15, "satiety": 0.5 },
       "actions": [
         { "id": "roost", "type": "rest", "weight": 1.2, "duration": [40, 120], "perch": true,
           "considerations": [["daylight", [[0, 0.05], [0.15, 0.6], [0.3, 1]]]] },
@@ -235,8 +236,10 @@
                              ["hour", [[0, 1], [4, 0.8], [5.5, 0.1], [17, 0], [19, 0.4], [21, 1], [24, 1]]], ["rain", [[0, 1], [0.5, 0.2]]]] },
         { "id": "watch", "type": "perch", "weight": 0.8, "duration": [15, 40],
           "considerations": [["daylight", [[0, 1], [0.2, 0]]], ["random", [[0, 0.4], [1, 1]]]] },
-        { "id": "hunt", "type": "forage", "weight": 0.9, "duration": [3, 8], "gait": "hop", "radius": 2,
+        { "id": "ground", "type": "forage", "weight": 0.9, "duration": [3, 8], "gait": "hop", "radius": 2,
           "considerations": [["daylight", [[0, 1], [0.15, 0]]], ["hunger", [[0, 0.1], [1, 1]]]] },
+        { "id": "hunt", "type": "hunt", "weight": 1.6, "duration": [10, 30],
+          "considerations": [["prey", [[0, 0], [0.1, 0.4], [0.6, 1]]], ["hunger", [[0, 0.2], [0.5, 0.7], [1, 1]]], ["daylight", [[0, 1], [0.2, 0.3], [0.4, 0]]]] },
         { "id": "alert", "type": "alert", "weight": 1.2, "duration": [2, 6],
           "considerations": [["alarm", [[0, 0], [0.3, 0.6], [0.7, 1]]]] },
         { "id": "flee", "type": "flee", "weight": 3.0, "duration": [4, 9], "gait": "fly", "distance": 25,
@@ -350,8 +353,12 @@
         "cub": "#7a6658", "white": "#efe9de", "black": "#1e1916", "eye": "#b8862a"
       },
       "sounds": { "bark": "creature.fox.bark", "scream": "creature.fox.scream" },
+      "diet": { "prey": { "red_squirrel": 1.0, "robin": 0.6, "pond_frog": 0.7, "field_cricket": 0.15 },
+                "huntRange": 25, "pounce": 4, "catch": 0.4, "stalk": 0.45, "rushTime": 3.5, "eat": 25, "satiety": 0.7 },
       "actions": [
-        { "id": "hunt", "type": "forage", "weight": 1.0, "duration": [8, 20], "gait": "walk", "radius": 8,
+        { "id": "stalk", "type": "hunt", "weight": 1.8, "duration": [20, 40],
+          "considerations": [["prey", [[0, 0], [0.1, 0.5], [0.6, 1]]], ["hunger", [[0, 0.15], [0.5, 0.7], [1, 1]]]] },
+        { "id": "mouse", "type": "forage", "weight": 1.0, "duration": [8, 20], "gait": "walk", "radius": 8,
           "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["hour", [[0, 1], [5, 1], [8, 0.4], [12, 0.2], [17, 0.6], [20, 1], [24, 1]]]] },
         { "id": "roam", "type": "wander", "weight": 0.7, "duration": [10, 25], "gait": "trot", "radius": 30,
           "considerations": [["random", [[0, 0.3], [1, 1]]], ["daylight", [[0, 1], [0.5, 0.5], [1, 0.3]]]] },

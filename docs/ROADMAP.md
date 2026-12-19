@@ -219,8 +219,31 @@ Weiter offen: Gras nach der Phänologie (`grassDry`), feinere Schneespuren (mit 
 - [x] A1 Planetenkarte: Torus, Plattentektonik, Kruste, Grundhöhe, Breite, Startregion, `--planet-map` (D-G17)
 - [x] A2 Klima je Zelle: Temperatur, Niederschlag, Jahresgang, Windgürtel, Kontinentalität, Regenschatten (D-G18;
       Monsun/Meeresströmungen offen)
-- [ ] A3 Umstellung: Grundhöhe und Biomwahl aus der Karte, Höhenabkühlung, Startregion; Biome, Szenen, Bookmarks neu
+- [x] A3 Umstellung: Grundhöhe und Biomwahl aus der Karte, Höhenabkühlung, Startregion; Biome, Szenen, Bookmarks neu
+  - [x] A3a Grundhöhe aus der Karte, Startregion, Senken durchbrechen, Höhenbezug für Wetter (D-G19)
+  - [x] A3b Biomwahl aus dem Klima (`climateAt`, Temperatur auf echte Höhe), Baum-/Schneegrenze (D-G20)
+  - [x] A3c Bookmarks, Szenen, `overview.json` neu, Höhenfenster der Orte (D-G21)
+- [ ] Landschaftscharakter (Spezifikation `docs/ideas/landschaftscharakter.md`, Vorrang): Landschaftsräume, Geologie,
+  Catena, Mikrobiome mit Seltenheit/Größe, Bestände, Gewässerstil, Naturmonumente und Ruinen, Meer und Küste
+  - [x] Landschaftsräume mit Charakter: Provinzen, Biomtausch, Artenmischung, Mikrobiome und Orte je Raum (D-G23)
+  - [x] Bergland: Mittel- und Hochgebirge mit langen Hängen statt Zackenfelder (D-G24)
+  - [ ] Geologie-Provinzen
+  - [ ] Catena
+  - [ ] Mikrobiome mit Seltenheit und Größe
+  - [ ] Bestände
+  - [ ] Gewässerstil je Raum
+  - [ ] Naturmonumente und Ruinen je Biom/Raum
+  - [ ] Meer und Küste
+- [ ] Klimabiome mit eigener Vegetation (Wunsch des Nutzers)
+  - [x] Krummholz, Tundra, Firn (D-G22)
+  - [ ] Steppe, Halbwüste, Wüste
+  - [ ] Mittelmeer-Hartlaub, Savanne, Tropenwald
 - [ ] B Flussnetz über den Planeten, Fernfeld (Rendering), Wolken in der Höhe (Wetter/Rendering)
+- [ ] C Jahreszeiten je Ort (Wetter)
+  - [x] C1 Wettersimulation nach dem Klima am Spieler: Temperatur, Jahresgang, Niederschlag, Breite für die Sonne,
+        Südhalbkugel, Tropen mit Regen-/Trockenzeit, Fronten nach Windgürtel, echter Temperaturgradient (D-W19)
+  - [x] C2 Phänologie und Laubfarben je Ort (`climateAt` statt globalem Klima, Südhalbkugel, immergrün ohne Winter) (D-W20)
+  - [ ] Monsun, Polarnacht-Feinheiten, Tagesgang nach Kontinentalität
 
 ### Welt mit Charakter (vom Nutzer gewünscht, 2026-12-17; Reihenfolge = Vorschlag)
 Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (Gruppen, Lichtungen, Mikrobiome).
@@ -279,6 +302,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Wildschweine suhlen im Schlamm der Worldgen-Suhlen (D-C8)
 - [ ] Schlammiges Fell nach dem Suhlen (Variante mit dunkleren Beinen/Flanken oder Tönung je Instanz), Malbäume
 - [ ] Weitere Arten: Fische, weitere Insekten, Fledermäuse
-- [ ] Jahreszeiten (Winterfell, Brunft, Gesang im Frühjahr), Tiere untereinander (Räuber und Beute)
+- [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)
+- [ ] Mehr Jagd: Frösche schnappen Grillen (Hüpfer), Fuchs gräbt Mäuse (`mouse` als Sprung aus dem Stand), Reste/Federn
+  am Fangort, Warnrufe der Rotkehlchen beim Räuber, Eltern verteidigen Junge (Bache greift an)
+- [ ] Jahreszeiten (Winterfell, Brunft, Gesang im Frühjahr)
 - [ ] NPCs: Dorfbewohner mit Tagesablauf (Wege, Arbeit, Schlafen), Gespräche
 - [x] Interaktionskarte: Körper drücken Pflanzen weg und treten sie nieder, Zurückfedern (`interactionAt`, D-W8)

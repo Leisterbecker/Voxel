@@ -110,11 +110,18 @@ Phenology phenologyAt(const PhenologyParams& p, float phase, float altitude, flo
     r.gdd = s.gdd;
     r.cdd = s.cdd;
     r.leafOut = smooth(p.leafStart, p.leafFull, s.gdd);
+    // What is still green at the end of the year carries over (D-W20): where it never gets cold enough for the leaves
+    // to fall or the grass to rest (tropics, mild coasts), the warmth sum starting again at midwinter must not strip them.
+    const Sums yearEnd = sumsAt(p, 0.9999f, altitude);
+    const float carryLeaf = smooth(p.leafStart, p.leafFull, yearEnd.gdd) * (1.0f - smooth(p.fallStart, p.fallFull, yearEnd.cdd));
+    const float carryGreen = 1.0f - smooth(p.dormantStart, p.dormantFull, yearEnd.cdd);
+    if (!secondHalf) r.leafOut = std::max(r.leafOut, carryLeaf);
     r.autumn = secondHalf ? smooth(p.colorStart, p.colorFull, s.cdd) : 0.0f;
     const float fall = secondHalf ? smooth(p.fallStart, p.fallFull, s.cdd) : 0.0f;
     r.leafCover = r.leafOut * (1.0f - fall);
     r.bloom = secondHalf ? 0.0f : smooth(p.bloomStart, p.bloomPeak, s.gdd) * (1.0f - smooth(p.bloomPeak, p.bloomEnd, s.gdd));
-    const float green = secondHalf ? 1.0f - smooth(p.dormantStart, p.dormantFull, s.cdd) : smooth(p.grassStart, p.grassFull, s.gdd);
+    const float green = secondHalf ? 1.0f - smooth(p.dormantStart, p.dormantFull, s.cdd)
+                                   : std::max(smooth(p.grassStart, p.grassFull, s.gdd), carryGreen);
     // Grass that never greens (high up) stays dormant; drought browns green grass in summer.
     r.grassDry = std::max(p.winterBrown * (1.0f - green), std::clamp(drought, 0.0f, 1.0f) * green);
 

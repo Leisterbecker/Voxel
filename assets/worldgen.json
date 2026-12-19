@@ -2,20 +2,29 @@
   "//": "World generation. Distances in meters, noise frequencies in 1/m. A noise entry may also use {\"encoded\": \"...\"} from the FastNoise2 NoiseTool.",
   "seed": 1337,
   "planet": {
-    "//": "Planetenkarte (D-G17, docs/ideas/planet-klima.md A): Torus sizeKm x sizeKm, Zellen cellKm; noch nicht an die Welt angeschlossen (enabled). --planet-map zeigt sie.",
-    "enabled": false,
+    "//": "Planetenkarte (D-G17, docs/ideas/planet-klima.md A): Torus sizeKm x sizeKm, Zellen cellKm; Grundhoehe der Welt seit A3 (D-G19), enabled false = altes Tiefland. --planet-map zeigt sie.",
+    "enabled": true, "continentalScale": 0.6, "continentalFloor": -0.1,
+    "localNoise": { "//": "Frequenzfaktor je Rauschfeld auf der Planetenkarte (D-G20): groessere Biome und Bergzuege", "temperature": 0.25, "humidity": 0.25, "mountainMask": 0.4 },
+    "biomes": { "//": "Klima -> Biome (D-G20): Temperatur/Niederschlag der Karte auf die Biomachsen (Mitte = Startregion, temperatureScale Grad bzw. precipScale-facher Niederschlag je Einheit), noise = Anteil des alten Rauschens; ueber der Baumgrenze (waermster Monat < treelineWarmest) alpine, waermster Monat < snowWarmest nival (Firn, Eis), bis snowPatches Grad waermer Schneefelder in Flecken.",
+      "temperatureScale": 18, "precipScale": 4, "noise": 0.6, "humidityNoise": 0.6,
+      "treelineWarmest": 10, "snowWarmest": 0, "snowPatches": 4, "border": 1.5, "alpine": "tundra", "nival": "glacier", "subalpine": "krummholz", "subalpineBand": 2.5, "keepAlpine": ["mountains", "snow"] },
     "sizeKm": 5000, "cellKm": 2,
     "plates": 16, "plateWarpKm": 260, "plateWarpFineKm": 80, "continentalShare": 0.42, "landShare": 0.32,
     "crustBlurKm": 300, "crustPlates": 0.55, "crustNoise": 1.0, "crustWarp": 1.3,
-    "oceanDepth": 4200, "shelfDepth": 120, "lowland": 220, "highland": 1300, "highlandFrom": 0.5, "tectonicBlurKm": 20,
-    "mountains": { "height": 6400, "ridgeKm": 55, "upliftKm": 300, "plateau": 0.4, "foothills": 0.14 },
+    "oceanDepth": 4200, "shelfDepth": 120, "lowland": 200, "highland": 1900, "highlandFrom": 0.6, "tectonicBlurKm": 20,
+    "relief": { "//": "Bergland auf der Planetenkarte (D-G24): Taeler und Ruecken 3-10 km auseinander (noise massif, massifRidge, upland). Rauheit aus Planetenhoehe (ruggedElevation, elevationWeight) und Hochlandzonen (upland, uplandRange); amplitude [m] bei Rauheit 0 und 1 (power); valleyFloor = flache Talboeden; ridgeShare = scharfe Grate oben; oldMountains = Faktor auf das alte lokale Gebirgsrauschen.",
+      "enabled": true, "amplitude": [25, 1800], "power": 1.7, "ruggedElevation": [150, 2600], "elevationWeight": 0.85,
+      "upland": 0.45, "uplandRange": [-0.1, 0.5], "valleyFloor": [0.04, 0.08], "ridgeShare": [0.0, 0.55], "noiseRange": 0.6,
+      "mean": 0.0, "coastFade": [20, 250], "oldMountains": 0.2 },
+    "mountains": { "height": 6400, "ridgeKm": 90, "upliftKm": 420, "plateau": 0.45, "foothills": 0.18 },
     "arcHeight": 3400, "arcKm": 30, "trenchDepth": 2600, "trenchKm": 55,
     "riftDepth": 700, "riftKm": 45, "oceanRidgeHeight": 2000, "oceanRidgeKm": 90,
+    "interiorRanges": { "//": "Alte Mittelgebirge im Inneren der Kontinente (D-G20): Anteil share der Landflaeche in Zonen von maskKm, Hoehe height", "height": 1800, "share": 0.3, "maskKm": 700 },
     "hotspots": 8, "hotspotHeight": 5200, "hotspotKm": 22,
     "startLatitude": 50, "startMinPrecip": 550,
     "climate": {
       "//": "Klima je Zelle (D-G18): Temperatur nach Breite und Höhe, Jahresgang nach Breite und Kontinentalität, Niederschlag aus Feuchtetransport entlang der Windgürtel",
-      "equatorTemp": 27, "poleTemp": -18, "lapseRate": 6.5, "seasonalitySea": 4, "seasonalityInland": 26, "inlandKm": 1500,
+      "equatorTemp": 27, "poleTemp": -18, "lapseRate": 6.5, "seasonalitySea": 6, "seasonalityInland": 26, "inlandKm": 1500,
       "precipMin": 60, "precipMoist": 2300, "precipOrographic": 9, "landDecayKm": 4500, "oceanRecoverKm": 500,
       "orographicM": 2600, "recycling": 0.45, "precipWobble": 0.9, "tempWobble": 3.0, "precipBlurKm": 24
     }
@@ -36,21 +45,22 @@
     "oceanDepthScale": 3.0
   },
   "hydrology": {
-    "//": "Regional erosion, lakes and rivers (D27). Sizes in m, catchments in km^2 (rain-weighted). Shores (D-G3): lakeReach = lake zone beyond the last lake cell, shoreSlope = rim fall-off, seamBlend = tile border blend half width, bogPoolSlope = max ground drop per m around a bog pool.",
+    "//": "Regional erosion, lakes and rivers (D27). Sizes in m, catchments in km^2 (rain-weighted). Shores (D-G3): lakeReach = lake zone beyond the last lake cell, shoreSlope = rim fall-off, seamBlend = tile border blend half width, bogPoolSlope = max ground drop per m around a bog pool. breachDepth/breachLength (D-G19): Senken bekommen eine Abflusskerbe bis zu dieser Tiefe/Laenge statt eines Sees (0 = aus). lakeMinRain (D-G20): Becken mit weniger Niederschlag (relativ zur Startregion) trocknen aus statt See/Moor.",
     "enabled": true,
     "cellSize": 8.0, "tileSize": 2048.0, "margin": 768.0,
     "erosionIterations": 8, "erosionK": 0.12, "erosionM": 0.5,
     "rainMountain": 2.0, "rainHeight": 80.0,
     "streamArea": 0.15, "riverArea": 6.0,
     "minWidth": 1.2, "maxWidth": 16.0, "minDepth": 0.3, "maxDepth": 2.5,
-    "bankWidth": 4.0, "bankHeight": 0.4, "lakeMinDepth": 0.3, "meander": 0.35,
+    "bankWidth": 4.0, "bankHeight": 0.4, "lakeMinDepth": 0.3, "breachDepth": 30.0, "breachLength": 1200.0, "lakeMinRain": 0.45, "meander": 0.35,
     "lakeDepth": 4.0, "lakeArea": 0.01, "pondDepth": 1.2, "pondChance": 0.25,
     "riverbedMaterial": "riverbed", "lakebedMaterial": "lakebed", "shoreHeight": 1.0, "bogPoolDepth": 0.35,
     "lakeReach": 16.0, "shoreSlope": 0.6, "seamBlend": 64.0, "bogPoolSlope": 0.1,
     "waterfalls": {
       "//": "Wasserfaelle (D-G13): runs of rapids (water slope >= slope) become steps of `height` m [min, max] with flat stretches between; below each fall a plunge pool (plungeDepth m deeper, plungeWiden times wider over plungeLength m) in rock walls. The curtain (`material`, `curtain` m thick, at least one voxel per LOD) hangs from the lip to the pool, foam (`foamMaterial`) covers the pool within `foam` m. Falls of at least poiDrop m are points of interest.",
       "slope": 0.08, "height": [3.0, 12.0], "plungeDepth": 1.5, "plungeLength": 8.0, "plungeWiden": 0.6, "foam": 3.0,
-      "material": "waterfall", "streakMaterial": "waterfall_dark", "foamMaterial": "water_foam", "curtain": 0.6, "poiDrop": 6.0
+      "material": "waterfall", "streakMaterial": "waterfall_dark", "foamMaterial": "water_foam", "curtain": 0.6, "poiDrop": 6.0,
+      "planet": { "//": "Auf der Planetenkarte (D-G24): nur steile Strecken, und nur ein Teil davon wird zu Faellen (chance), der Rest bleibt Kaskade", "slope": 0.2, "chance": 0.15 }
     },
     "springs": {
       "//": "Karstquellen (D-G14): a stream source at the foot of a slope (terrain at `probe` m around stands `rise` m higher in several directions) becomes with `chance` a round pot of `radius` m and `depth` m with a broken rock rim (`material`, `rim` m wide) and dark rock below the water (`bedMaterial`); the stream must run off for at least 8 cells (no lake right below). Pots of at least poiRadius m are points of interest.",
@@ -113,6 +123,9 @@
     "hills": { "type": "fbm", "frequency": 0.006, "octaves": 5, "seed": 2 },
     "mountainMask": { "type": "fbm", "frequency": 0.0011, "octaves": 2, "seed": 3 },
     "mountains": { "type": "ridged", "frequency": 0.0035, "octaves": 6, "seed": 4, "warp": { "amplitude": 60, "frequency": 0.004 } },
+    "massif": { "type": "fbm", "frequency": 0.0001, "octaves": 3, "seed": 41 },
+    "massifRidge": { "type": "fbm", "frequency": 0.00028, "octaves": 3, "seed": 42 },
+    "upland": { "type": "fbm", "frequency": 0.0000167, "octaves": 2, "seed": 43 },
     "river": { "type": "fbm", "frequency": 0.0012, "octaves": 3, "seed": 5, "warp": { "amplitude": 70, "frequency": 0.003 } },
     "temperature": { "type": "fbm", "frequency": 0.0008, "octaves": 3, "seed": 6 },
     "humidity": { "type": "fbm", "frequency": 0.001, "octaves": 3, "seed": 7 },
@@ -170,6 +183,7 @@
      "pad": 15, "padBlend": 10, "padGrass": 1.2, "face": "downhill", "minHeight": 2, "maxHeight": 60, "reserve": 4}
   ],
   "villages": {
+    "single": [215, -668],
     "cellSize": 420,
     "chance": 0.75,
     "radius": 42,

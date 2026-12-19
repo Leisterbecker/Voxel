@@ -44,7 +44,7 @@
     "puddleScale": 0.35,
     "snowAlbedo": [0.86, 0.89, 0.93],
     "snowPatchScale": 0.6,
-    "snowLineWidth": 30,
+    "snowLineWidth": 150,
     "//ripples": "Regenringe auf Wasser und Pfuetzen (D-W11): Tropfen auf einem Raster von cell m, zwei je Zelle; Ringe laufen mit speed m/s nach aussen und vergehen in life s; slope = groesste Neigung der Wasseroberflaeche (0 = aus). Der Ringradius am Lebensende bleibt unter einer Zelle.",
     "ripples": { "cell": 0.3, "speed": 0.32, "life": 0.7, "slope": 0.6 },
     "//shafts": "Regenschleier unter entfernten Schauern (D-W15): Ausloeschung bei vollem Regen (1/m), ab start m (davor zeigen die Tropfen den Regen) bis start + range m; Regen faellt dort, wo die Wolken darueber dicht sind.",

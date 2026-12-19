@@ -124,6 +124,14 @@ public:
         int count = 0;
     };
     const std::vector<SoundCount>& soundCounts() const { return soundCounts_; }
+    // Predator-prey (D-C9): called when a hunter catches its prey, before the prey disappears (game: sound,
+    // statistics; later carcasses, scaring others). Counted per pair for tests.
+    std::function<void(const SpeciesDef& hunter, const SpeciesDef& prey, dvec3 position)> onCatch;
+    struct CatchCount {
+        std::string hunter, prey;
+        int count = 0;
+    };
+    const std::vector<CatchCount>& catchCounts() const { return catchCounts_; }
 
 private:
     // --- Population (CreatureSystem.cpp) ---
@@ -183,6 +191,21 @@ private:
     u64 seed_;
     float voxelSize_;
     size_t count_ = 0;
+    // All creatures once per frame (D-C9): who is where, for predators, prey and later other relations.
+    struct Neighbor {
+        entt::entity e;
+        u16 species;
+        dvec3 pos;
+        Motion::Mode mode;
+        float speed;      // m/s
+        float eyeHeight;  // m
+        bool young;
+    };
+    std::vector<Neighbor> neighbors_;
+    std::vector<entt::entity> caught_;
+    std::vector<CatchCount> catchCounts_;
+    void senseCreatures(entt::registry& reg, const CreatureContext& ctx, entt::entity e, float light);
+    void catchPrey(entt::registry& reg, entt::entity hunter, entt::entity prey);
 
     // Population bookkeeping: cells (and layer) filled around the player -> cell coords. Forgotten once the cell
     // is out of range, so it refills (deterministically) when the player returns.

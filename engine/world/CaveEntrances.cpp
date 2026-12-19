@@ -9,6 +9,8 @@
 // meets the noise caves. Carving happens after terrain, grass and structures; the rim turns to rock.
 #include "world/WorldGenerator.hpp"
 
+#include <format>
+
 #include "world/VoxelModel.hpp"
 
 #include <algorithm>
@@ -321,6 +323,12 @@ WorldGenerator::Probe WorldGenerator::probe(dvec3 pos) const {
     else if (si.ground & COL_TRAIL) p.ground = "trail";
     p.depth = (c.height - pos.y) * voxelSize_;
     p.site = siteAt(pos.x, pos.z);
+    if (land_) { // landscape region (D-G23): "label (region 1234, 70 %), label2 30 %"
+        const LandMix m = landscapeAt(pos.x, pos.z);
+        for (int i = 0; i < m.n; ++i)
+            p.landscape += std::format("{}{} {:.0f} %", i ? ", " : "", land_->type(m.type[i]).label, m.w[i] * 100.0f);
+        p.landscape += std::format(" (Raum {})", m.region);
+    }
     if (const int ub = undergroundBiomeAt(pos); ub >= 0) p.undergroundBiome = underground_[ub].name;
     std::vector<const CaveEntrance*> es;
     entrancesNear(pos.x - 1, pos.z - 1, pos.x + 1, pos.z + 1, es);

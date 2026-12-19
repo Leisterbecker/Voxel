@@ -174,6 +174,12 @@ private:
     // Weather and sky (assets/weather.json, assets/atmosphere.json).
     WeatherController weather_;
     WeatherSim weatherSim_; // D-W9, drives weather_ when its source is the simulation
+    // Climate at the player (D-W19): sampled from the planet map, again after climateUpdateMeters of travel.
+    void updateLocalClimate();
+    bool climateSampled_ = false;
+    dvec2 climatePos_{0.0};
+    float climateDatum_ = 0.0f; // m: altitude the simulation's heights count from
+    float localSeasonPhase_ = 0.5f; // season at the player (south of the equator half a year after the calendar)
     Sky sky_;
     int volumetricQuality_ = 2;         // 0 off, 1-3: 4 / 8 / 16 samples per view ray
     float volumetricRange_ = 96.0f;     // meters covered by the volumetric samples

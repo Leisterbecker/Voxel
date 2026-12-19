@@ -30,7 +30,8 @@ engine/core      Typen (glm), Logging, Hashes/RNG, JobSystem (Prioritäts-Thread
 engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBuilder, Structures (+Generators),
                  Noise (FastNoise2-Wrapper), WorldGenerator, World (Clipmap-Streaming, Edits, Raycast),
                  Atmosphere (AtmosphereState = Wetter, WeatherController: Voreinstellungen, Tagesablauf, Überblendung),
-                 WorldMap (Kartenkacheln je Ebene, rein CPU, für Ingame-Karte und --map)
+                 WorldMap (Kartenkacheln je Ebene, rein CPU, für Ingame-Karte und --map),
+                 Landscape (Landschaftsräume mit Charakter, D-G23)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
@@ -99,9 +100,24 @@ assets/          JSON-Daten (siehe README)
   Handgemachte Orte (D-G15, D-G16): ein komponiertes Modell je Ort (Hochsitz, Köhlerplatz, Einsiedlerklause, verlassener Hof) als POI mit eingeebnetem Platz
   (`pad`, `padBlend`, `padGrass`) und Ausrichtung (`face`: `downhill`/`open`); Testszene `scenes/homesteads.json`.
 * **Planetenkarte** (D-G17, `engine/world/Planet.*`, `worldgen.json` → `planet`): Torus 5000 km, 2-km-Zellen, Plattentektonik
-  → Grundhöhe, Breite, Startregion; noch nicht an die Welt angeschlossen (`enabled`). `--planet-map p.bmp
+  → Grundhöhe, Breite, Startregion. Seit D-G19 steht die Welt darauf: Grundhöhe aus `elevationAt`, Welt (0, 0) = Mitte
+  der Startzelle (≈ 315 m, 49,8° N, −z = Norden), Biome sehen die Höhe über der Umgebung (`biomeLift`), Senken werden
+  durchbrochen (`hydrology.breachDepth`); Wetter liest das Klima der Karte am Spieler (D-W19). `enabled: false` = alte Welt.
+  Biome aus dem Klima der Karte (D-G20, `planet.biomes`): Achsen Temperatur/Feuchte = Klima relativ zur Startregion +
+  Rauschen, Baum-/Schneegrenze nach wärmstem Monat auf echter Höhe (`climateBiome`), Abfluss nach Niederschlag. Klimastufen (D-G22,
+  Biome mit `"special": "climate"`): Krummholz (Latschen, Generator `krummholz`), Tundra, Firn. `--planet-map p.bmp
   [--planet-layer height|plates|crust|temperature|precipitation|climate]`; Klima je Zelle (D-G18, `climateAt`).
   Nahtloses Rauschen über `NoiseField::torus2D` (braucht `"base": "simplex"`).
+* **Landschaftsräume** (D-G23, `engine/world/Landscape.*`, `biomes.json` → `landscapes`): Die Welt zerfällt in
+  unregelmäßige Räume (≈ 3–100 km, Provinzen gleichen Charakters), jeder mit einem Typ aus dem Klima (Buchen-Hügelland,
+  Feldflur, Heide, Kiefern-Sandplatte …). Der Typ tauscht Biome fleckweise (`biomes`), verschiebt die Artenmischung
+  (`vegetation`, `cover`, `add`), Mikrobiome (`patches`), Orte (`places`), Sand und Bestandsalter; Grenzen sind breite
+  Übergänge. Karte `--map-layer region`, `inspect` zeigt den Raum. Nur mit Planetenkarte.
+  Nur ein Dorf (Mühlbach, `villages.single`), sonst Zivilisation nur als Ruinen.
+* **Bergland** (D-G24, `massifHeight`, `planet.relief`): Täler/Rücken 3–10 km, 25 m (Ebene) bis 1800 m (Hochgebirge) nach
+  Planetenhöhe und Hochlandzonen; Talnetz auf der Nulllinie des Rauschens, Grate nur oben. Altes Gebirgsrauschen × 0,2;
+  Fels/Schnee aus Klima und Steilheit (`cliffSlope` je Biom). Testbilder hoher Berge mit Standardeinstellungen, nicht
+  `headless.json` (vertikal zu klein).
 
 ### GPU
 
@@ -191,7 +207,12 @@ assets/          JSON-Daten (siehe README)
   Leser `interactionAt(worldM)` → xy Auslenkung (m), z niedergetreten; in Debug-Ansicht 8 grün/weiß.
 * Wettersimulation (D-W9, `engine/world/WeatherSim.*`, `weather.json` → `simulation`): Jahreszeiten, Wetterlagen,
   Temperatur/Feuchte, Nässe/Schnee über die Zeit, Schneegrenze. Im Spiel Standard, in Skripten/Screenshots der
-  Tagesablauf (außer `--weather sim`). Test ohne GPU: `--weather-test 40 --weather-day 0`; Befehl `weather`.
+  Tagesablauf (außer `--weather sim`). Test ohne GPU: `--weather-test 40 --weather-day 0`; Befehl `weather`;
+  Regler „Jahrestag“ im F1-Fenster (Wetter, Sonne, Vegetation, Farben springen auf den Tag).
+  Klima am Ort (D-W19): Mittel, Jahresgang, Niederschlag und Breite aus `climateAt` der Planetenkarte am Spieler (neu
+  nach `climate.updateKm`), Höhen ab der Bezugshöhe der Klimazelle, 6,5 °C je km; Wetterlagen nach Niederschlag (`wet`),
+  Tropen mit Regen-/Trockenzeit, Südhalbkugel um ein halbes Jahr versetzt, Sonne nach Breite, Fronten nach Windgürtel.
+  `--weather-test … --pos x,y,z` testet einen Ort der Karte, `--weather-day n` setzt auch im Spiel den ersten Tag.
 * Fronten (D-W13): Wetterlagen ziehen mit `simulation.fronts` über die Karte (Zeitachse je Ort verschoben);
   `frontProfile` (64 × 1 km um den Spieler) → Atmosphären-Block → Wolken nehmen Bedeckung/Typ vom Ort
   (`frontCloudsAt`); Kaltfronten mit Wolkenwand, Warmfronten mit Zirren voraus (`"front"` je Wetterlage, D-W18).
@@ -200,6 +221,7 @@ assets/          JSON-Daten (siehe README)
 * Phänologie (D-W17, `engine/world/Phenology.*`, `weather.json` → `simulation.phenology`): Laub, Herbstfärbung, Blüte,
   braunes Gras, Laubstreu als reine Funktion aus Jahreskurve der Temperatur, Höhe und Trockenheit (Gradtage);
   8 Höhenstufen im Atmosphären-Block, Leser `phenologyAt(höhe, streuung, …)` (atmosphere.glsl), CPU `WeatherSim::phenology`.
+  Klima und Jahreszeit vom Ort (D-W20): Mittel/Jahresgang aus `setClimate`, Südhalbkugel versetzt, ohne Winter immergrün.
   Befehl `phenology [höhe]`, Zeitpunkt mit `weather day <n>`; `--weather-test` druckt die Werte.
 * Schnee (D-W10): `snowDepth` (m) aus der Simulation, Spuren im Kanal w der Interaktionskarte (+ CPU-Zwilling
   `Sky::snowDepthAt` für die Physik), Leser `snowDepthAt(worldM)`; tiefer Schnee bremst (`Locomotion::groundSpeed`).
@@ -256,7 +278,7 @@ und hängt sonst beim Laden minutenlang.
 Weitere Ebenen: `--map-layer height|temperature|humidity|underground|caves`, Schnitt mit `--map-depth m` oder
 `--map-y m`; `--map-verify` meldet, wie gut der Höhlen-Querschnitt der Karte mit echten Chunks übereinstimmt
 (Soll: > 95 % der Höhlenzellen; Rest = Deko und Rausch-Interpolation).
-Konsolenbefehle beim Start: `--exec "set time.hour 18; tp Steinbrunn; set worldgen.caves.cheeseThreshold 0.45"`
+Konsolenbefehle beim Start: `--exec "set time.hour 18; tp Mühlbach; set worldgen.caves.cheeseThreshold 0.45"`
 (Ausgabe landet im Log; `pos` druckt die Startoptionen zum Wiederholen, `ui.console 1` zeigt die Konsole im
 `--ui`-Screenshot). Generator-Parameter lassen sich so ohne Dateiänderung durchprobieren (`set <datei>.<pfad>`).
 **Vorher-Nachher bei Änderungen am Aussehen oder an der Generierung:** vor der Änderung

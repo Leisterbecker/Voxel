@@ -1449,3 +1449,238 @@ Anschluss von D-R11/D-R12 an die Phänologie der Wetter-Sitzung (D-W17, `phenolo
   Werte je Höhe mit `phenology` oder `--weather-test 40 --weather-day 0`.
 * Kosten: ein Rauschwert und eine Interpolation der Höhenstufen je Treffer auf Laub (Farbe und Laubtest); Laub ohne
   Treffer kostet nichts.
+
+## D-C9 – Räuber und Beute: Beziehungen aus `diet`, Momentaufnahme aller Tiere je Frame
+Arten stehen über `diet.prey` in Beziehung; die Räuber einer Art werden beim Laden abgeleitet, nicht doppelt gepflegt.
+Statt einer Raumstruktur genügt eine Momentaufnahme aller Tiere je Frame (≤ 80, Wahrnehmung mit 5 Hz → einige Tausend
+Abstandstests je Sekunde); sie ist die Grundlage für weitere Beziehungen (Revier, Paarung, Herden). Räuber werden
+wie der Spieler bewertet (Abstand gegen `alert`/`flee`, Lärm aus Tempo, Deckung, Licht); die stärkste Quelle wird zur
+Gefahr, `predator` hält den Räuberanteil getrennt. Die Jagd ist eine eigene Aktion `hunt` mit Phasen im Gehirn
+(`rushTime`, `eatIn`, `huntPause`) statt mehrerer Aktionen, damit die Utility-AI sie als Ganzes gegen Flucht und
+Ruhe abwägt; Fressen wird nur von Gefahr unterbrochen. Gefangene Beute wird markiert (`Creature::caught`) und erst am
+Ende des Frames entfernt, damit kein anderes Tier in derselben Schleife eine gelöschte Entität liest. Ihre Zelle
+füllt sich erst nach Verlassen und Wiederkehr neu (die Population merkt sich keine Verluste – Teil der späteren
+Makrosimulation). Ereignis `onCatch` für Klang/Statistik/Reste.
+### D-G19 Welt auf der Planetenkarte I: Grundhöhe, Startregion, Senken (A3a)
+Spezifikation `docs/ideas/planet-klima.md` A3. `worldgen.json` → `planet.enabled` ist jetzt **true**: Die Welt steht
+auf der Planetenkarte (D-G17). `enabled: false` gibt die alte Welt bitgleich zurück (geprüft mit `--map`).
+- **Lage**: Welt (0, 0) liegt in der Mitte der Startzelle (Seed 1337: Zelle 756,772, 49,8° N, 315 m). Welt −z ist
+  Norden (`planetNorth_` dreht z je nach Viertel des Meridians). `WorldGenerator::planetPosition` rechnet Weltvoxel in
+  Planetenmeter um. Die Karte wird einmal je (Parameter, Seed) gebaut und geteilt (`sharedPlanet`), damit `set
+  worldgen.*` und Hot-Reload sie nicht neu rechnen (≈ 3–5 s beim ersten Start).
+- **Grundhöhe** = `elevationAt` (bikubisch, je Spalte auf einem 64-m-Gitter bilinear, `planetGrid`) statt
+  `baseHeight + Kontinentalrauschen`. Hügel-, Berg- und Detailrauschen bleiben obendrauf. Das Kontinentalrauschen
+  franst die Karte nur noch aus (`planet.continentalScale` 0,6); seine Mulden waren im alten Tiefland Meer und würden
+  im Hochland zu geschlossenen Becken – unter `continentalFloor` (−0,1) werden sie auf ein Viertel gestaucht
+  (breite, leicht gewellte Talböden; ganz flach gab es schnurgerade Abflussrinnen).
+- **Senken durchbrechen** (`hydrology.breachDepth` 30 m, `breachLength` 1200 m, nur mit Planetenkarte): Ohne Meer in
+  der Nähe hielt fast jede Rauschmulde einen See (≈ 30 % Wasser). Jetzt schneidet von jedem Tiefpunkt (tiefste zuerst)
+  entlang des Abflusswegs eine Kerbe durch den Rand, bis das Gelände außerhalb jeder Senke unter die leicht fallende
+  Sohle sinkt oder der Kachelrand erreicht ist; Nachbarn kommen halb mit herunter. Drei Durchgänge mit neuer Flutung
+  (was ein Durchgang entwässert, ist im nächsten Ausgang). Endet eine Kerbe dagegen in einem tieferen Becken, das
+  Wasser behält, füllt dessen See die Kerbe → schnurgerade „Kanäle“ (erste Fassung, verworfen). Nur Becken, deren Kerbe tiefer oder länger wäre,
+  behalten Wasser (Bergseen, einzelne Seen) oder verlanden wie bisher. Ergebnis um den Start: Flussnetze, wenige Seen.
+- **Biome sehen die Höhe über der Umgebung**: Der regionale Anstieg `max(Karte − 7 m, 0)` zählt wie die
+  Tafelberg-Anhebung zu `Composed::lift` (`biomeLift`); die alten Höhenfenster (`mountains` 46–92 m, `snow` ab 92 m)
+  gelten damit über dem Talgrund wie bisher. Untergrenze: nie tiefer als die Höhe über dem Meer bis 7 m, sonst
+  läge in jeder Hügelmulde Strand. Auch der Regen der Hydrologie (`rainHeight`) zählt ab diesem Bezug.
+  Klimagerechte Biome (Schneegrenze, Baumgrenze nach Breite) folgen mit A3b aus `climateAt`.
+- **Höhenbezug für Wetter** (`climateDatum`, Seed 1337: 308 m): Wettersimulation, Schneegrenze, Phänologie-Bänder und
+  Wolkenbasis (D-W9, D-W17, D-W12) rechnen mit Meereshöhen des alten Tieflands. Bis Wetter das Klima der Karte liest
+  (Abschnitt C) bekommt die Simulation die Bodenhöhe minus Bezug, `Sky::setAltitudeDatum` legt den Bezug auf
+  Schneegrenze, Bänder und Wolkenbasis wieder drauf – am Start sieht das Wetter aus wie vorher.
+- Kartenebene `height` färbt jetzt Planetenhöhen (0–4000 m). Szenen und Bookmarks liegen noch auf alten Höhen
+  (PR c). Fernsicht auf hohe Gebirge braucht das Fernfeld (Rendering, B).
+
+### D-G20 Welt auf der Planetenkarte II: Biome aus dem Klima (A3b)
+Fortsetzung von D-G19, Spezifikation `docs/ideas/planet-klima.md` A7. Parameter `worldgen.json` → `planet.biomes`.
+- **Klima je Spalte**: `planetSample` liest `climateAt` (bilinear) und rechnet die Zelltemperatur auf Meereshöhe
+  (`tSea = tempMean + lapseRate × Zellhöhe`, 6,5 °C je km); `planetGrid` tastet Höhe und Klima auf dem 64-m-Gitter ab.
+- **Biomachsen**: `applyPlanet` ersetzt die Temperatur-/Feuchte-Achse (bisher reines Rauschen −1..1) durch das Klima
+  auf der regionalen Höhe: `(T − Tstart) / 18 °C` bzw. `log(P / Pstart) / log 4`, plus 0,8 × altes Rauschen als lokale
+  Abwandlung, begrenzt auf ±0,9 (Abstand zur Fenstergrenze wegen des Biomversatzes). Bezug ist die Startregion
+  (7,5 °C, 921 mm) → dort bleibt die abgestimmte Mischung; nach Norden Taiga, nach Süden Badlands/Tafelberge, in der
+  Wüste nur noch Badlands (eigene Wüsten-/Steppenbiome fehlen noch). Alle Nutzer der Achsen (Biomwahl, Tafelberge,
+  Badlands-Terrassen, Standort) sehen damit das Klima.
+- **Baum- und Schneegrenze aus der echten Temperatur** (`climateBiome`, auf der echten Höhe): wärmster Monat
+  (Mittel + Jahresgang) unter `treelineWarmest` 10 °C → `alpine` (`mountains`), unter `snowWarmest` 1 °C → `nival`
+  (`snow`); Ränder mit dem Biomversatz ausgefranst (`border`). Start: Baumgrenze ≈ 2670 m, Schneegrenze ≈ 4060 m
+  (stark kontinental, ±17,8 °C; nach der Reliefänderung 2930 / 4320 m). Die relativen Höhenfenster (D-G19) bleiben für die lokalen Rauschgipfel.
+  Jahresmittel als Schneekriterium verworfen: bei großem Jahresgang läge der Schnee unter der Baumgrenze.
+  Übergang (`snowPatches` 4 °C): bis 4 °C über der Schneegrenze halten Mulden (Hügelrauschen, ≈ 170 m) Schneefelder,
+  Kuppen apern aus – nach Norden aus Tundra-Fels über fleckige Schneefelder in geschlossenen Firn. Saisonaler Schnee
+  (Winterdecke je Region) ist Sache der Wettersimulation (Abschnitt C, liest dann `climateAt`).
+- **Hydrologie nach Niederschlag**: Der Regen der Abflussberechnung wird mit `P / Pstart` gewichtet (0,1–3) → in
+  trockenen Gegenden weniger Bäche; Becken mit weniger als `lakeMinRain` (0,45) des Start-Niederschlags trocknen aus
+  statt See oder Moor zu werden.
+- **Größere Biome und Bergzüge** (Rückmeldung des Nutzers: Flickenteppich): `planet.localNoise` verlängert auf der
+  Planetenkarte die Wellenlänge des Temperatur-/Feuchterauschens (× 4) und der Bergmaske (× 2,5), Rauschanteil 0,6 →
+  Wälder, Wiesenlandschaften und Bergstöcke über mehrere Kilometer; die Klimazonen kommen aus der Karte.
+- **Relief der Planetenkarte erdähnlicher** (Rückmeldung: viel Flachland, wenige hohe Berge): innere Mittelgebirge
+  (`planet.interiorRanges`: langwelliges Gratrauschen ≈ 350 km in Zonen von 700 km, bis 1800 m), seltenere, höhere
+  Hochländer (`highland` 1900, `highlandFrom` 0,6), breitere Gebirgsgürtel (`mountains.ridgeKm` 90, `upliftKm` 420,
+  `plateau` 0,45). Land (Seed 1337): Mittel 893 m, 30 % über 1000 m, 7,5 % über 2000 m (Erde ≈ 800 m, 28 %, 11 %); das
+  Log `Planet land` nennt die Werte. Hotspot-Ketten unregelmäßig: gebogene Spur, Abstände 35–120 km, ältere Vulkane
+  niedriger und breiter, ein bis drei Kegel je Insel, Schwelle dazwischen (vorher Perlenschnur gleicher Kegel).
+  Die Startzelle liegt dadurch woanders (Seed 1337: Zelle 802,771, 50,0° N, 319 m, 8 °C, 814 mm).
+- Offen: Tundra-, Steppen-, Wüsten- und Tropenbiome (heute fällt Tundra auf Fels, Wüste auf Badlands); im Hochgebirge
+  (3000 m) wird fast jeder Bach zur Kaskade (sehr viele Wasserfälle, langsame Karten) – Fallstufen nach Gefälle der
+  Umgebung staffeln. `Nearest range above 3000 m` im Log nennt das nächste Hochgebirge (Seed 1337: 790 km nördlich).
+
+## D-W19 – Wetter nach dem Klima am Ort
+Abschnitt C1 aus `docs/ideas/planet-klima.md`. Bisher rechnete die Wettersimulation mit einem festen Klima aus
+`weather.json` (9 °C ± 10 °C) und einem für die Hügel übertriebenen Temperaturgradienten (3 °C je 100 m); seit D-G19
+lagen ihre Höhen auf `climateDatum()`.
+- **Klima am Spieler**: `Game::updateLocalClimate` liest `PlanetMap::climateAt` am Spieler (Mittel, halber Jahresgang,
+  Niederschlag, Breite) und gibt es mit `WeatherSim::setClimate` weiter; neu gelesen erst nach `climate.updateKm`
+  (20 km) Weg, damit das Wetter beim Gehen nicht springt. Ohne Planetenkarte gelten `meanTemperature`,
+  `seasonAmplitude`, `precipitation`, `latitude` aus `weather.json`.
+- **Bezugshöhe** = Höhe der Klimazelle (`ClimateSample::elevation`), auf die sich die Temperatur der Karte bezieht.
+  Talboden, Schneegrenze, Phänologie-Bänder und Wolkenbasis zählen ab ihr (`Sky::setAltitudeDatum`, auch die
+  Temperatur für den Ton, `WeatherEnvironment::setAltitudeDatum` – vorher zog der Ton die volle Meereshöhe mit dem
+  übertriebenen Gradienten ab).
+- **Echter Temperaturgradient** 6,5 °C je km wie die Planetenkarte (Entscheidung des Nutzers): Mit echten Bergen bis
+  4000 m wäre der alte Wert 30 °C je 1000 m. Kleine Hügel werden im Winter nicht mehr eigens weiß, Höhenzüge schon.
+  Übergang der Schneegrenze 150 m statt 30 m, Phänologie-Bänder alle 150 m (Streuung 60 m).
+- **Wetterlagen nach Klima**: Die Temperaturfenster (`min/maxSeasonTemperature`) sehen die Jahreszeit am Ort. Neuer
+  Faktor je Lage `(Niederschlag / referencePrecipitation)^wet` (0,05–4): Regenfront 1,5, Schauer 1,2, Schneefall 0,8,
+  Gewitter 0,6, Wolkig/Nebel 0,3, Sommerdunst −0,5, Hochdruck −0,8. In den **Tropen** (`tropics` 30°→18°) zählt jede
+  Jahreszeit wie Sommer, und der Niederschlag schwankt um ± `tropicalRainSeason` (0,8) mit dem Sonnenstand → Regen-
+  und Trockenzeit. Der Ablauf der Wetterlagen hängt damit vom Klima ab: `setClimate` baut ihn neu (rein aus Seed,
+  Zeit und Klima) und lässt den Boden wie nach einem Zeitsprung neu einschwingen; der Wetterregler blendet über.
+- **Südhalbkugel**: `seasonPhase` = Kalender + ½ Jahr für Temperatur, Wetterlagen und Jahreszeitnamen; die Sonne
+  bleibt beim Kalender (`yearPhase`, Deklination global), die Breite kommt vom Ort (`Sky::setLatitude`).
+- **Fronten** ziehen nach dem Windgürtel (`PlanetMap::windFromWest`): in den Westwinden nach `fronts.direction`, im
+  Passat und in den polaren Ostwinden entgegengesetzt.
+- Ergebnisse (`--weather-test 40 --weather-day 0 --pos x,y,z`): Start (kontinental, 8 °C ± 19 °C, 814 mm) 16 Tage
+  Schneedecke bis 48 cm, Sommer bis 34 °C mit Gewittern; Wüste (25,7° N, 150 mm) 73 % Hochdruck; ozeanisch (50°,
+  9 °C ± 3 °C) kein Schnee, viel Nebel und Wolken; Savanne am Äquator (1641 mm) Regenfronten und Schauer in der
+  Regenzeit. Im Renderer: `--weather sim --weather-day 2` am Start → geschlossene Schneedecke, Sonne mittags 18° hoch.
+- Offen: Phänologie und Laubfarben je Ort und für die Südhalbkugel (C2, nutzen noch das Klima aus `weather.json` und den
+  Kalender); Monsun; Tagesgang nach Kontinentalität. Der Jahresgang der Startregion (± 19 °C, Sommer um 30 °C, Winter
+  um −12 °C) ist sehr kontinental – Sache der Planetenkarte (D-G18), falls der Start milder sein soll.
+### D-G21 Welt auf der Planetenkarte III: Orte, Bookmarks, Szenen (A3c)
+- **Fehler aus D-G19 behoben**: `pointsOfInterest` → `minHeight`/`maxHeight` (Turm, Steinkreis, Ruinen, alte Eiche,
+  Hexenring, Findlinge, Hochsitz, Köhlerplatz, Klause, Hof) waren absolute Höhen (bis 60–90 m) – auf 300 m wurde kein
+  einziger dieser Orte mehr gesetzt. Sie gelten jetzt über dem regionalen Anstieg (`Composed::regional`, ohne
+  Tafelberg-Anhebung, damit die alte Welt bitgleich bleibt). Um den Start (4 km) wieder 115 Hochsitze, 94 Hexenringe,
+  86 Türme, 58 Ruinen, 11 Riesenfindlinge, 10 Köhlerplätze, 9 Klausen, 3 Höfe …
+- **Bookmarks, Szenen, Kamerapfad umgezogen** (Startdorf jetzt **Mühlbach**, 215/327/−668): Aufnahmen gleicher Stelle
+  zu Orten gebündelt; Orte mit Ziel (Dorf, Turm, Ruine, Köhlerplatz, Hochsitz, Klause, Hof, Findlinge, Felsbogen,
+  Hoodoos, Felsnadel, Tafelberg, Quelltopf, Wasserfall) zum nächsten freien Ort gleicher Art um den Start verschoben,
+  Kamera mit demselben Versatz zum Ziel; Orte ohne Ziel (Jungwald, Waldmantel, Moos, Sandwald, Nordhang, Wildwechsel,
+  Hohlweg, Geröll) an die nächste Stelle gleichen Bioms, Höhe über Boden wie vorher; Höhlen neu mit `--find-caves`
+  (Amethyst, Kalkstein, Moos unter Mühlbach); `paths.json` → `rundflug` um den Dorfversatz verschoben. Kamera stets
+  ≥ 1,7 m über Boden/Wasser. `overview.json` ist damit die neue Regressionsreferenz (Vorher-Bilder vor A3 sind nicht
+  vergleichbar). Werkzeug: `docs/history/worldgen/tools/query.cpp` (Boden/Biom/POIs/Biomsuche im Stapel).
+- Themen-Szenen ohne eindeutiges Ziel (Kanten, Moos, Standorte, Alter, Wildwechsel, Klammen) zeigen jetzt eine
+  passende, aber nicht unbedingt die schönste Stelle – bei Arbeit am jeweiligen Thema nachjustieren.
+  Von Hand nachgestellt (lavapipe-Proben): Hof von Süden erhöht, `hof_nah` = derselbe Hof von Westen (die anderen
+  Höfe stehen im Wald), Felsbogen erhöht, `fall_becken` = Klamm-Wasserfall von unten, Tropfsteinhöhle mit Blick in den
+  Gang. Die Ruinen sind von außen kaum zu erkennen (`ruinen`, `ruine_efeu`) – offen.
+
+
+## D-W20 – Phänologie je Ort
+Abschnitt C2 aus `docs/ideas/planet-klima.md`, Fortsetzung von D-W19.
+- **Klima**: `WeatherSim::setClimate` setzt auch `PhenologyParams.meanTemp`/`seasonAmp`; Austrieb, Färbung, Laubfall,
+  Blüte, Gras und Streu folgen damit dem Klima am Spieler (Höhen ab der Bezugshöhe, 6,5 °C je km, Bänder alle 150 m).
+- **Jahreszeit**: Phänologie und Farben der Materialien (D-R11/D-R13, `renderer_.yearPhase`) nehmen die Jahreszeit
+  am Ort (`seasonPhase`), auf der Südhalbkugel also ein halbes Jahr nach dem Kalender. Die Sonne bleibt beim Kalender.
+- **Ohne Winter immergrün**: Die Wärmesumme beginnt zu Mittwinter bei null; in den Tropen standen die Bäume deshalb
+  einige Tage kahl. Was am Jahresende noch belaubt bzw. grün ist (keine ausreichende Kältesumme für Laubfall oder
+  Winterruhe), gilt in der ersten Jahreshälfte weiter (`carryLeaf`, `carryGreen` in `phenologyAt`, rein wie bisher).
+- **Befehl `phenology`** rechnet die Höhe des Spielers und die Bänder in Weltmetern (vorher wurde die volle Meereshöhe
+  als Höhe über dem Bezug gelesen); `--weather-test` druckt Talboden und 600 m darüber.
+- Ergebnisse (`--weather-test 40 --weather-day 0 --pos …`): Start (kontinental) Austrieb Tag 12–14, Färbung Tag 30,
+  kahl ab Tag 33 – kurzer Sommer; Savanne am Äquator ganzjährig belaubt, Gras in der Trockenzeit braun (bis 0,8);
+  50° S Austrieb und Laubfall um ein halbes Jahr versetzt.
+- Offen: Laubmenge je Zelle (verweht, nur unter Kronen) mit der Bodenschicht von Rendering.
+### D-G22 Klimabiome I: Krummholz, Tundra, Firn
+Erster Block „Klimabiome mit eigener Vegetation“ nach A3. Höhen- und Breitenstufen aus dem wärmsten Monat
+(`climateBiome`, `planet.biomes`), in Biomen mit `"special": "climate"` (nur vom Klima vergeben, nie von der normalen
+Auswahl; Ufer/Moor dürfen auf ihnen entstehen):
+- **Krummholz** (`subalpine`, wärmster Monat 10–12,5 °C, `subalpineBand`): Bergwiese mit Latschen in Dickichten,
+  einzelnen Kümmerfichten, Wacholder, Heidelbeere. Am Start ≈ 2560–2950 m, nach Norden ≈ 126–134 km (≈ 59–60° N).
+- **Tundra** (`alpine`, < 10 °C): Boden `tundra_ground`, kurzes Gras, Flechten (`lichen`, `lichen_yellow`), Moos,
+  Zwergbirke, Zwergweide, Heidelbeere, Heide, Flechtenfels, Steine; keine Bäume. Lokale Felsgipfel (`mountains`,
+  `snow` aus den relativen Fenstern, `keepAlpine`) bleiben Fels.
+- **Firn/Eis** (`nival`, < 0 °C wie Köppen EF, vorher 1 °C): Oberfläche `firn` über `ice`, keine Pflanzen; Übergang mit
+  Schneefeldern in Mulden (`snowPatches`). Das Biom `snow` behält seine Schneetannen für lokale Gipfel.
+- **Neue Arten** (`structures.json`): `mountain_pine` (Generator `krummholz`: 4–8 Stämme kriechen vom Fuß aus, biegen
+  an den Spitzen auf, flache Nadelpolster; 1–2,2 m hoch, 3–7 m breit), `spruce_stunted` (2,5–5,5 m), `dwarf_birch`,
+  `dwarf_willow`, `lichen_rock`. Neue Materialien `tundra_ground`, `firn` (am Ende von `materials.json`).
+- **Klima**: Jahresgang am Meer ±6 °C statt ±4 °C (`seasonalitySea`; Reykjavík ≈ ±6 °C) – vorher lagen schon bei 66° N
+  im Hügelland Firnfelder. Nord-Schnitt Seed 1337: Wald bis ≈ 58° N, Krummholz ≈ 59–60°, Tundra ≈ 60–69°, Firn ab ≈ 70°.
+- Latschen in zwei Größen: `mountain_pine` (Ebene `large`, 7-m-Zellen) und `mountain_pine_low` (Ebene `small`, gebündelt) – nur so
+  entstehen Dickichte, die Ebene `large` setzt höchstens einen Strauch je 7-m-Zelle.
+- Offen: Polarnacht-/Permafrostdetails,
+  eigene Steppe/Wüste/Mittelmeer/Savanne/Tropen (nächste Blöcke).
+### D-G23 Landschaftsräume mit Charakter (Landschaftscharakter 1)
+Erster Schritt aus `docs/ideas/landschaftscharakter.md`. Neues Modul `engine/world/Landscape.*`, Parameter und Typen in
+`biomes.json` → `landscapes`. Nur mit Planetenkarte; ohne sie bleibt `--map` bitgleich zu `main` (geprüft für `biomes`,
+`soil`, `moisture`).
+- **Räume**: multiplikativ gewichtete Voronoi-Zellen auf einem gejitterten 7-km-Gitter in Planetenmetern (wickelt mit
+  dem Torus), Grenzen per Rauschen verbogen (`warp`). Saatgewichte log-normal (`sizeSpread`, `sizeRange`) → große Räume
+  umschließen kleine Enklaven. Die Saattabelle (≈ 510 000 Saaten) wird einmal gebaut und geteilt (`sharedLandscapes`,
+  < 0,1 s); `LandscapeMap::at` liest 5 × 5 Saaten, nimmt die vier nächsten.
+- **Charakter**: Jede Saat würfelt einen Typ aus ihrem Klima (`temperature` Jahresmittel, `precipitation`, `elevation`
+  als weiche Fenster) mit Seltenheitsgewicht (`weight`). **Provinzen** (`provinceKm` 90, `provinceContrast` 3,5): jeder
+  Typ hat ein großräumiges Vorliebe-Feld, sonst wäre es ein gleichmäßiger Flickenteppich (erste Fassung, verworfen).
+  **Zusammenhalt** (`cohesion` 0,6): Eine Saat übernimmt mit dieser Wahrscheinlichkeit den Typ ihres stärksten
+  Nachbarn, wenn er zu ihrem Klima passt; Saaten gleichen Typs verschmelzen ohne Grenze. Ergebnis (Seed 1337, Land mit
+  Typfenstern): Räume p10 7 km, Median 7 km, p90 19 km, p99 56 km, einzelne Landschaften über 100 km; das Log
+  `Landscapes:` nennt Größen und Anteile, `Landscape at the start` den Raum am Start (Mühlbach: gemischtes Hügelland).
+- **Übergänge**: Jeder Raum blendet über seine eigene Breite (`border` 250–1500 m, einseitig) in die Nachbarn; bis zu
+  drei Typen mischen sich (`LandMix`, Gewichte). Alle Wirkungen werden mit den Gewichten überblendet.
+- **Wirkungen** (`types[].effects`):
+  - `biomes`: **Biomtausch** – in Flecken von `scale` m auf `share` der Fläche (mal Gewicht des Typs) wird ein
+    Klimabiom aus `from` zu `to` (Feldflur: Wald → Wiese 75 %, Buchen-Hügelland: Taiga/Wiese → Laubwald, Heide:
+    Taiga → Heide, Wiese → Magerrasen, Hutewald-Land: → Hutewiese). In `climateBiome` (`landSwap`), damit alle Nutzer
+    der Biomwahl ihn sehen. Tauschgrenzen zwischen Wald und Offenland bekommen einen Waldmantel (`edgeAt`).
+    Verworfen: Verschieben der Biomachsen (Feuchte/Temperatur) – wirkte kaum und machte trockene Räume zu Badlands.
+  - `vegetation`: Artenfaktoren bei gleicher Gesamtdeckung je Ebene (Dominanz: Buche × 5 im Buchen-Hügelland,
+    Kiefer × 8 auf der Sandplatte), `cover`: Deckung je Ebene, `add`: zusätzliche Arten je Biom (Heidekraut, Wacholder,
+    Kiefer auf der Wiese der Heide). Die Rollen der Vegetation werden dann in zwei Durchgängen gerechnet (nur dort).
+  - `patches`: Flächenfaktor der Mikrobiome (Buchenhallen × 3, Hutewiesen × 7), `places`: Wahrscheinlichkeit der Orte
+    (Steinkreise × 2,5 in der Heide, Höfe × 2 im Gäu; derselbe Würfelwurf wie vorher, nur der Vergleich hängt vom Ort ab).
+  - `sandShare`: Anteil der Sandflächen (Standort D-G5), `age`: Bestandsalter (D-G9, Urwaldrest + 0,35).
+- **Erste Typen** (gemäßigt bis boreal): Gemischtes Hügelland (neutral, Rückfall), Buchen-Hügelland,
+  Eichen-Hainbuchen-Gäu, Offene Feldflur, Kiefern-Sandplatte, Heide, Fichten-Bergland, Birkenland,
+  Kiefern-Flechtentaiga, selten Urwaldrest und Hutewald-Land. Heiße und trockene Klimate fallen noch auf das neutrale
+  Hügelland (eigene Typen mit den Klimabiomen, Schritt 9).
+- **Werkzeuge**: Kartenebene `--map-layer region` (Typfarben, in Übergängen gemischt, dunkle Linie an Grenzen zweier
+  Charaktere), `inspect` zeigt „Landschaft: Typ Anteil … (Raum n)“, `WorldGenerator::landscapeAt` für andere Systeme.
+- Kosten: eine Raumabfrage je Spalten-Stichprobe (nicht in der Hydrologie); Chunk-Benchmark im Rauschen (≈ +5 %).
+- **Nur ein Dorf** (Wunsch des Nutzers: das Dorf ist ein Platzhalter, Zivilisation sonst nur als verlassene Reste):
+  `worldgen.json` → `villages.single` = [215, −668] behält nur das gültige Dorf nächst dieser Stelle (Mühlbach), alle
+  anderen Zellen bleiben leer. Nur mit Planetenkarte (die alte Welt bleibt bitgleich). Spawn liegt damit in Mühlbach.
+- Regression `overview.json`: Dorf, Abend, Höhlen, LOD gleich; Mühlbach liegt jetzt im Buchen-Hügelland, Turm und Ruinen
+  stehen im Buchenwald. Bookmark `turm` näher an den Turm gerückt (vorher verdeckte das Laub ihn).
+- Offen: Gestein und Relief je Raum (Schritt 2, Geologie), Gewässerstil, eigene Typen für Steppe/Wüste/Mittelmeer/Tropen,
+  Raumnamen (z. B. „Mühlbacher Hügelland“) für Karte und UI.
+### D-G24 Bergland: Mittel- und Hochgebirge mit langen Hängen (Relief I)
+Rückmeldung des Nutzers: Gebirge waren fleckige Felder kurzer, steiler Zacken mit vielen engen Tälern, nicht
+monumental (Vorbilder: Schwarzwald, Wetterstein/Eibsee, Zillertal, Dolomiten, ArdaCraft). Ursache: Die Planetenkarte ist
+um den Start fast flach (Median 57 m Höhenunterschied je 10 km), die mittlere Größenordnung fehlte; die Zacken kamen vom
+alten lokalen Gebirgsrauschen (Grate ≈ 300 m auseinander, bis 165 m, 6 Oktaven, fleckige Maske).
+- **Bergland** (`massifHeight`, `worldgen.json` → `planet.relief`, Rauschfelder `massif` ≈ 10 km, `massifRidge`
+  ≈ 3,6 km, `upland` ≈ 60 km): Rauheit aus der Planetenhöhe (150 → 2600 m) und Hochlandzonen → Amplitude
+  25 m (Ebene) … ≈ 300 m (Mittelgebirge) … 1800 m (Hochgebirge, `amplitude`, `power`).
+  Täler liegen auf der Nulllinie des Massiv-Rauschens (zusammenhängendes Netz, entwässert), mit flachem Talboden
+  (`valleyFloor`); Kuppen im Mittelgebirge rund (S-Kurve), im Hochgebirge unten sanft, oben steil (`pow 1,35`), scharfe
+  Grate nur oben an den Flanken (gratiges Rauschen × Höhe am Hang, `ridgeShare`). Talböden liegen auf der Höhe der
+  Planetenkarte, die Berge wachsen darüber (`mean` 0). Verworfen: Mittelwert abziehen – Talböden in Hochlandzonen
+  100 m unter der Ebene → abflusslose Becken, eckige Riesenseen an den Hydrologie-Kacheln.
+- **Altes Gebirgsrauschen** auf der Planetenkarte × 0,2 (`oldMountains`). Das Bergland zählt für die Biomfenster
+  zur regionalen Höhe (`biomeLift`): Fels und Schnee kommen aus Baum-/Schneegrenze und Steilheit, nicht mehr aus
+  „60 m über der Umgebung“. `seenHeight`: auch nach Erosion nie unter die Tieflandgrenze (sonst Strand in Tälern auf 600 m).
+- **Fels an Steilhängen** über der Baumgrenze: Biome mit eigenem `cliffSlope` (Tundra 0,75, Firn 0,9, Krummholz 1,0).
+- **Wasserfälle** auf der Planetenkarte (`hydrology.waterfalls.planet`): Schwelle 20 % Gefälle, nur 15 % der steilen
+  Strecken werden Fälle (`chance`, sonst Kaskaden). Vorher wurde im neuen Bergland fast jeder Bach zur Treppe
+  (669 statt 35 Fälle auf 5 × 5 km), jetzt 121; am Start 21 (vorher 30).
+- Ohne Planetenkarte bitgleich (`--map` biomes/height). Bookmarks, Szenen und Rundflug behalten ihre Höhe über dem
+  Boden (79 Positionen verschoben, Höhlen-Bookmarks nicht – Höhlen liegen absolut); `turm` zeigt jetzt den Turm bei Mühlbach (der alte Platz liegt im Wasser). Themen-Szenen (Klause, Hof, Wasserfälle, Klammen) zeigen teils andere Stellen. Chunk-Benchmark ≈ +4 % (Massiv-Rauschen ohne Verzerrung, 3 Oktaven).
+- Grenzen: Die geladene Welt reicht ≈ 1,6 km weit und ±800 m hoch; ganze Bergketten am Horizont brauchen das Fernfeld
+  (Rendering, Roadmap B). `scenes/headless.json` (4 Ebenen) sieht Gelände > 100 m unter der Kamera nicht.
+- Offen: Reliefstil je Geologie-Provinz (Kalk-Zacken, Granit-Kuppen, Trogtäler mit Seen), große Seen und Sümpfe
+  (globale Hydrologie, Gewässerstil), Kare und Gletscher.

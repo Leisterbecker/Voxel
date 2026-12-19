@@ -125,6 +125,7 @@ void Game::registerCommands() {
                          return;
                      }
                      const double t = weather_.gameTime(hour_);
+                     // Heights in world meters; the simulation counts them from the climate datum (D-W19).
                      const float playerAlt = static_cast<float>(registry_.get<Transform>(player_).position.y * voxelSize_);
                      const float alt = a.size() > 1 ? std::stof(a[1]) : playerAlt;
                      const WeatherSim::Info in = sim->info();
@@ -132,7 +133,7 @@ void Game::registerCommands() {
                                in.daysPerYear, in.season, sim->yearPhase(t), sim->drought());
                      const PhenologyParams& pp = sim->phenologyParams();
                      auto line = [&](float h) {
-                         const Phenology p = sim->phenology(t, h);
+                         const Phenology p = sim->phenology(t, h - climateDatum_);
                          log::info("  {:5.0f} m: Laub {:.2f} (Austrieb {:.2f}, Faerbung {:.2f}), Bluete {:.2f}, Gras braun {:.2f}, "
                                    "Streu {:.1f} cm (Alter {:.2f} J) | GDD {:.0f} CDD {:.0f}",
                                    h, p.leafCover, p.leafOut, p.autumn, p.bloom, p.grassDry, p.litterDepth(pp) * 100.0f,
@@ -140,7 +141,8 @@ void Game::registerCommands() {
                      };
                      line(alt);
                      if (a.size() <= 1)
-                         for (int i = 0; i < PhenologyProfile::SIZE; ++i) line(pp.bandBase + pp.bandStep * static_cast<float>(i));
+                         for (int i = 0; i < PhenologyProfile::SIZE; ++i)
+                             line(climateDatum_ + pp.bandBase + pp.bandStep * static_cast<float>(i));
                  });
     c.addCommand("weather", "weather [sim|schedule|<voreinstellung>|day <n>]",
                  "Wetterquelle waehlen oder Zustand der Simulation anzeigen (Tag, Jahreszeit, Lage, Temperatur, Boden)",
@@ -158,6 +160,9 @@ void Game::registerCommands() {
                          log::info("  Simulation: Tag {}/{} ({}), Lage {} bis {:.1f} h, danach {}, {:.1f} C am Talboden",
                                    in.dayOfYear + 1, in.daysPerYear, in.season, in.regime, in.regimeEnds, in.nextRegime,
                                    in.temperature);
+                         const WeatherSim::LocalClimate& c = sim->climate();
+                         log::info("  Klima am Ort (D-W19): {:.1f} C +-{:.1f} C, {:.0f} mm, Breite {:.1f}, Jahreszeit-Phase {:.2f}",
+                                   c.meanTemp, c.seasonAmp, c.precipitation, c.latitude, sim->seasonPhase(weather_.gameTime(hour_)));
                      }
                      log::info("  Zustand: Regen {:.2f}, Schnee {:.2f}, Naesse {:.2f}, Schneedecke {:.2f}, Schneegrenze {:.0f} m, "
                                "Feuchte {:.0f} %, Wind {:.1f} m/s, Wolken {:.2f}, Nebel {:.4f}",

@@ -404,7 +404,7 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.hazeTint = vec4(w.hazeTint, 2000.0f);
     a.fog = vec4(w.fogDensity, fogBaseAltitude + w.fogTop, w.fogFalloff, w.fogNoise);
     a.fogTint = vec4(w.fogTint, 0.45f);
-    a.clouds = vec4(std::clamp(w.cloudCover, 0.0f, 1.0f), std::clamp(w.cloudDensity, 0.0f, 1.0f), w.cloudBase,
+    a.clouds = vec4(std::clamp(w.cloudCover, 0.0f, 1.0f), std::clamp(w.cloudDensity, 0.0f, 1.0f), w.cloudBase + datum_,
                     w.cloudThickness);
     a.cloudType = vec4(w.cloudCumulus, w.cloudStratus, w.cloudCirrus, std::fmod(time, 10000.0f));
     a.wind = vec4(cloudDrift_, w.windSpeed, w.windGust);
@@ -462,7 +462,7 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.frontAxis = vec4(front_.axis, front_.step, maxCover);
     a.frontOrigin = vec4(static_cast<float>(frontOrigin_.x), static_cast<float>(frontOrigin_.y), 0.0f, 0.0f);
     // Phenology (D-W17).
-    a.phenoBands = vec4(phenoParams_.bandBase, phenoParams_.bandStep, phenoParams_.jitterMeters,
+    a.phenoBands = vec4(phenoParams_.bandBase + datum_, phenoParams_.bandStep, phenoParams_.jitterMeters,
                         static_cast<float>(PhenologyProfile::SIZE));
     for (int i = 0; i < PhenologyProfile::SIZE; ++i) {
         const Phenology& b = pheno_.bands[i];
@@ -478,7 +478,7 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.windGusts = wind_.uniformGusts();
 
     // Snow line (D-W9): above the freezing level of the last days the ground keeps snow.
-    a.climate = vec4(w.snowLine, precip_.snowLineWidth, w.snowLineCover, w.humidity);
+    a.climate = vec4(w.snowLine + datum_, precip_.snowLineWidth, w.snowLineCover, w.humidity);
     a.snow = vec4(snowDepth_, freshSnow_, snowTracks_.compaction, snowTracks_.rim);
 
     const InteractionSettings& is = interaction_;
@@ -493,7 +493,7 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
         a.pusherVel[i] = vec4(p.velocity, 0.0f, 0.0f);
     }
     const float d = std::max(glm::length(rel), 100.0f);
-    a.lightningShape = vec4(std::max(w.cloudBase, ground_ + 200.0f), ground_ - 30.0f,
+    a.lightningShape = vec4(std::max(w.cloudBase + datum_, ground_ + 200.0f), ground_ - 30.0f,
                             static_cast<float>(strike_.seed % 1000u), std::min(1.2f * (800.0f / d) * (800.0f / d), 2.0f));
     return a;
 }

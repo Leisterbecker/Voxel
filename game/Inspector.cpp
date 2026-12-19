@@ -104,6 +104,7 @@ std::vector<std::string> Inspector::describe(const InspectorContext& ctx, const 
     if (p.climateBiome != p.surfaceBiome) biome += ", nach Klima: " + surfaceLabel(gen, p.climateBiome);
     biome += std::format("; Temperatur {:.2f}, Feuchte {:.2f}", p.temperature, p.humidity);
     out.push_back(biome);
+    if (!p.landscape.empty()) out.push_back("Landschaft: " + p.landscape); // D-G23
     std::string water = std::format("Oberflaeche {:.1f} m, Wasserspiegel {:.1f} m", p.surfaceY, p.waterY);
     if (!p.waterKind.empty()) water += " (" + waterLabel(p.waterKind) + ")";
     if (p.river > 0.01f) water += std::format(", Flusseinfluss {:.2f}", p.river);

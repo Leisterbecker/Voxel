@@ -3,19 +3,19 @@
   "size": [960, 540],
   "defaults": { "hour": 10, "debugView": 0 },
   "shots": [
-    { "name": "koehler_sued", "pos": [797.4, 15.8, 420.0], "look": [0.0, -8.0] },
-    { "name": "koehler_nord", "pos": [797.4, 15.8, 393.5], "look": [180.0, -8.0] },
-    { "name": "koehler_oben", "pos": [797.4, 26.0, 422.0], "look": [0.0, -38.0] },
-    { "name": "koehler_tanne", "pos": [213.9, 5.6, -1338.0], "look": [0.0, -8.0] },
-    { "name": "hochsitz_start", "pos": [-327.7, 12.0, -58.0], "look": [0.0, 0.0] },
-    { "name": "hochsitz_wiese", "pos": [543.9, 12.0, -912.0], "look": [0.0, 6.0] },
-    { "name": "klause_sued", "pos": [481.7, 9.0, -1036.0], "look": [0.0, -8.0] },
-    { "name": "klause_nord", "pos": [481.7, 9.0, -1068.0], "look": [180.0, -8.0] },
-    { "name": "klause_oben", "pos": [481.7, 22.0, -1034.0], "look": [0.0, -40.0] },
-    { "name": "klause_nacht", "pos": [481.7, 8.5, -1040.0], "look": [0.0, -6.0], "hour": 22.5 },
-    { "name": "klause_birken", "pos": [517.6, 6.5, 1778.0], "look": [0.0, -6.0] },
-    { "name": "hof_sued", "pos": [3281.1, 18.0, 1392.0], "look": [0.0, -10.0] },
-    { "name": "hof_oben", "pos": [3281.1, 45.0, 1395.0], "look": [0.0, -40.0] },
-    { "name": "hof_nah", "pos": [3958.9, 11.0, -1150.0], "look": [0.0, -5.0] }
+    { "name": "koehler_sued", "pos": [-1409.0,315.3,-382.0], "look": [0.0, -8.0] },
+    { "name": "koehler_nord", "pos": [-1409.0,316.3,-408.5], "look": [180.0, -8.0] },
+    { "name": "koehler_oben", "pos": [-1409.0,323.5,-380.0], "look": [0.0, -38.0] },
+    { "name": "koehler_tanne", "pos": [-1213.6,350.3,1317.5], "look": [0.0, -8.0] },
+    { "name": "hochsitz_start", "pos": [94.4,327.6,-138.5], "look": [0.0, 0.0] },
+    { "name": "hochsitz_wiese", "pos": [-327.7,324.1,-55.4], "look": [0.0, 6.0] },
+    { "name": "klause_sued", "pos": [2384.4,514.5,1093.9], "look": [0.0, -8.0] },
+    { "name": "klause_nord", "pos": [2384.4,508.3,1061.9], "look": [180.0, -8.0] },
+    { "name": "klause_oben", "pos": [2384.4,526.2,1095.9], "look": [0.0, -40.0] },
+    { "name": "klause_nacht", "pos": [2384.4,513.0,1089.9], "look": [0.0, -6.0], "hour": 22.5 },
+    { "name": "klause_birken", "pos": [2246.6,589.2,1592.4], "look": [0.0, -6.0] },
+    { "name": "hof_sued", "pos": [1190.3, 424.3, 1600.0], "look": [0.0, -30.0] },
+    { "name": "hof_oben", "pos": [1190.3,437.2,1604.3], "look": [0.0, -40.0] },
+    { "name": "hof_nah", "pos": [1168.0, 401.8, 1567.2], "look": [90.0, -5.0] }
   ]
 }

@@ -3,8 +3,8 @@
   "size": [960, 540],
   "defaults": { "hour": 11, "debugView": 0 },
   "shots": [
-    { "name": "fall_becken", "pos": [1457.3, 7.5, -993.7], "look": [312.6, 24.0] },
-    { "name": "fall_stufen", "pos": [625.0, 50.0, 365.0], "look": [315.0, -22.0] },
-    { "name": "fall_unten", "pos": [604.7, 11.0, 342.2], "look": [353.0, 10.0] }
+    { "name": "fall_becken", "pos": [320.1,337.9,-1350.5], "look": [330.0, 24.0] },
+    { "name": "fall_stufen", "pos": [340.4,351.0,-1327.7], "look": [315.0, -22.0] },
+    { "name": "fall_unten", "pos": [320.1,337.9,-1350.5], "look": [353.0, 10.0] }
   ]
 }

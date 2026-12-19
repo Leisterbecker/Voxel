@@ -7,8 +7,10 @@
 
 namespace game {
 
-// Pure mapping, `altitude` and `fogTop` in world meters (fog thins out above the ground fog layer).
-vox::audio::EnvironmentState environmentFromWeather(const vox::AtmosphereState& w, float hour, float altitude, float fogTop);
+// Pure mapping, `altitude` and `fogTop` in world meters (fog thins out above the ground fog layer); the temperature
+// refers to `datum` (m), the altitude the weather's climate holds at (D-W19).
+vox::audio::EnvironmentState environmentFromWeather(const vox::AtmosphereState& w, float hour, float altitude, float fogTop,
+                                                    float datum = 0.0f);
 
 class WeatherEnvironment final : public vox::audio::EnvironmentProvider {
 public:
@@ -21,9 +23,12 @@ public:
     void onLightning(const vox::LightningStrike& strike) { strike_ = strike; }
     // The wind field (D-W7, owned by Sky): environmentAt() then reports the local wind with its gusts.
     void setWindField(const vox::WindField* wind) { wind_ = wind; }
+    // Altitude (m) the weather's temperature refers to (D-W19, the simulation's climate datum).
+    void setAltitudeDatum(float meters) { datum_ = meters; }
 
 private:
     const vox::WindField* wind_ = nullptr;
+    float datum_ = 0.0f;
     vox::LightningStrike strike_;
     const vox::WeatherController& weather_;
     const float& hour_;

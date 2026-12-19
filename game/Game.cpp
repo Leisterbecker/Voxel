@@ -150,7 +150,7 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
                         "          [--creature-test seconds [--creatures roe_deer:3,robin] [--approach roe_deer] [--gait sneak|walk|run]]\n"
                         "          [--map file.bmp [--map-radius m] [--map-size px] [--find-caves] [--map-verify]]\n"
                         "          [--planet-map file.bmp [--planet-layer height|plates|crust|temperature|precipitation|climate] [--map-size px]]\n"
-                        "          [--map-layer biomes|height|temperature|humidity|underground|caves]\n"
+                        "          [--map-layer biomes|height|temperature|humidity|underground|caves|moisture|soil|aspect|region]\n"
                         "          [--map-depth m | --map-y m] [--exec \"befehl; befehl\"] [--script datei]\n"
                         "          [--scene szene.json [--out ordner]] [--bookmark name] [--compare a b [--out ordner]]\n"
                         "          [--audio-test seconds [--gait sneak|walk|run] [--jump-every s] [--audio-device]] [--audio-out mix.wav]\n"
@@ -228,7 +228,8 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         if (wj.contains("simulation")) {
             weatherSim_.load(wj.at("simulation"), weather_.presets());
             weather_.setSimulation(&weatherSim_);
-            weather_.setDay(wj.at("simulation").value("startDay", 0));
+            // --weather-day also sets the game's first day (screenshots start in that season without blending).
+            weather_.setDay(options.weatherTestDay >= 0 ? options.weatherTestDay : wj.at("simulation").value("startDay", 0));
         }
         const bool scripted = !options.screenshot.empty() || !options.exec.empty() ||
                               !options.script.empty() || !options.scene.empty();
@@ -544,6 +545,18 @@ void Game::drawWeatherUi() {
         if (changed) weather_.manual() = s;
         ImGui::TreePop();
     }
+    // Season (D-W9 calendar): jumps to a day of the current year. Weather, sun path, vegetation and colors follow;
+    // the simulation spins its ground state up for the new day and the weather blends over.
+    if (const WeatherSim* sim = weather_.simulation(); sim && sim->loaded()) {
+        const int daysPerYear = std::max(sim->daysPerYear(), 1);
+        const int year = weather_.day() / daysPerYear;
+        int dayOfYear = weather_.day() % daysPerYear + 1;
+        if (ImGui::SliderInt("Jahrestag", &dayOfYear, 1, daysPerYear, "Tag %d")) weather_.setDay(year * daysPerYear + dayOfYear - 1);
+        ImGui::SameLine();
+        static const char* names[4] = {"Winter", "Fruehling", "Sommer", "Herbst"}; // local season (south: shifted)
+        const float phase = sim->seasonPhase(weather_.gameTime(hour_));
+        ImGui::TextDisabled("(%s)", names[static_cast<int>(std::floor(phase * 4.0f + 0.5f)) % 4]);
+    }
     ImGui::SliderFloat("Mondphase", &sky_.moonPhase, 0.0f, 1.0f, "%.2f");
     const char* quality[] = {"Aus", "Niedrig (4)", "Mittel (8)", "Hoch (16)"};
     ImGui::Combo("Volumetrisches Licht", &volumetricQuality_, quality, 4);
@@ -810,7 +823,13 @@ int Game::run() {
         }
         if (const auto trace = prof::pollTraceFinished(); !trace.empty()) log::info("Trace fertig: {}", trace.string());
         if (timeRuns_) hour_ = std::fmod(hour_ + dt / 60.0f * timeSpeed_, 24.0f); // time.speed hours per minute
-        weather_.setGroundAltitude(fogBase_); // ground state of the simulation on the valley floor
+        // Climate at the player (D-W19, planet-klima.md C): the planet map's climate drives the simulation. Heights of
+        // the simulation (ground, snow line, phenology bands, cloud base) count from the datum, the elevation the
+        // map's temperature refers to there; sampled again after climateUpdateMeters of travel.
+        updateLocalClimate();
+        weather_.setGroundAltitude(fogBase_ - climateDatum_);
+        sky_.setAltitudeDatum(climateDatum_);
+        weatherEnvironment_.setAltitudeDatum(climateDatum_);
         {
             const dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
             weather_.setObserver(dvec2(p.x, p.z)); // fronts reach places downstream later (D-W13)
@@ -820,6 +839,7 @@ int Game::run() {
             if (const WeatherSim* sim = weather_.simulation(); sim && sim->loaded()) {
                 const double t = weather_.gameTime(hour_);
                 sky_.setYearPhase(sim->yearPhase(t));
+                localSeasonPhase_ = sim->seasonPhase(t); // colors and leaves: season of the place (D-W20)
                 sky_.setPhenology(sim->phenologyProfile(t), sim->phenologyParams(), sim->drought()); // D-W17
             }
         }
@@ -828,7 +848,7 @@ int Game::run() {
         // Deciduous trees follow the phenology of their altitude (D-R13) whenever the phase comes from the calendar;
         // renderer.phenology 2 forces the calendar also in scripts and screenshots (tests with `weather day <n>`).
         const bool calendar = seasonOverride_ < 0.0f && (animTime_ < 0.0f || phenologyMode_ >= 2.0f);
-        renderer_.yearPhase = seasonOverride_ >= 0.0f ? seasonOverride_ : (calendar ? sky_.yearPhase() : 0.5f);
+        renderer_.yearPhase = seasonOverride_ >= 0.0f ? seasonOverride_ : (calendar ? localSeasonPhase_ : 0.5f);
         renderer_.phenologyPhase = calendar && phenologyMode_ >= 1.0f;
         // Lightning strikes around the player (D-W6), the bolt's foot on the valley floor.
         sky_.setObserver(registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_), fogBase_);
@@ -1022,6 +1042,32 @@ int Game::run() {
         prof::endFrame();
     }
     return console_->timeouts() > 0 ? 1 : 0;
+}
+
+void Game::updateLocalClimate() {
+    WeatherSim* sim = weather_.simulation();
+    const PlanetMap* planet = generator_ ? generator_->planet() : nullptr;
+    if (!sim || !sim->loaded() || !planet || !planet->enabled()) {
+        climateDatum_ = generator_ ? generator_->climateDatum() : 0.0f;
+        return;
+    }
+    const dvec3 p = registry_.get<Transform>(player_).position;
+    const dvec2 xz = dvec2(p.x, p.z) * static_cast<double>(voxelSize_);
+    if (climateSampled_ && glm::length(xz - climatePos_) < sim->climateUpdateMeters()) return;
+    climateSampled_ = true;
+    climatePos_ = xz;
+    const dvec2 pp = generator_->planetPosition(p.x, p.z);
+    const PlanetMap::ClimateSample c = planet->climateAt(pp.x, pp.y);
+    climateDatum_ = c.elevation;
+    WeatherSim::LocalClimate lc;
+    lc.meanTemp = c.tempMean;
+    lc.seasonAmp = c.tempAmp;
+    lc.precipitation = c.precip;
+    lc.latitude = c.latitude;
+    sim->setClimate(lc);
+    sky_.setLatitude(static_cast<float>(c.latitude));
+    log::info("Klima am Ort: {:.1f} C (+-{:.1f} C), {:.0f} mm, {:.1f} Grad {}, Bezugshoehe {:.0f} m", c.tempMean, c.tempAmp,
+              c.precip, std::abs(c.latitude), c.latitude >= 0.0 ? "N" : "S", c.elevation);
 }
 
 } // namespace game

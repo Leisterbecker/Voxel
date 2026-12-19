@@ -140,7 +140,7 @@ struct PrecipitationLook {
     float wetDarkening = 0.45f, puddles = 0.7f, wetReflection = 1.0f, puddleScale = 0.35f;
     vec3 snowAlbedo{0.86f, 0.89f, 0.93f};
     float snowPatchScale = 0.6f;
-    float snowLineWidth = 30.0f; // m over which snow cover sets in above the snow line (D-W9)
+    float snowLineWidth = 150.0f; // m over which snow cover sets in above the snow line (D-W9)
     // Rain rings on water and puddles, splashes on the ground (D-W11).
     float rippleCell = 0.3f, rippleSpeed = 0.32f, rippleLife = 0.7f, rippleSlope = 0.6f;
     float shaftExtinction = 1.2e-3f, shaftStart = 600.0f, shaftRange = 30000.0f; // rain shafts (D-W15)
@@ -171,6 +171,10 @@ public:
         observer_ = worldMeters;
         ground_ = groundAltitude;
     }
+    // Altitude (m) the weather's climate refers to (D-G19, WorldGenerator::climateDatum): snow line, phenology bands and
+    // cloud base of the weather state are heights above it. 0 without the planet map.
+    void setAltitudeDatum(float meters) { datum_ = meters; }
+    float altitudeDatum() const { return datum_; }
     // Advances cloud drift and lightning.
     void update(float dt, const AtmosphereState& weather);
     SkyLight light(float hour, float cameraAltitude, const AtmosphereState& weather) const;
@@ -191,6 +195,12 @@ public:
     bool freezeDrift = false; // clouds and fog noise stay in place (fixed animation time: scripts, screenshots)
     // Season for the sun path (D-W14): 0 = midwinter, 0.25 spring equinox, 0.5 midsummer (WeatherSim::yearPhase).
     void setYearPhase(float phase) { yearPhase_ = phase; }
+    // Latitude of the sun path (D-W19: the player's place on the planet map; default atmosphere.json sunPath).
+    void setLatitude(float degrees) {
+        latitude_ = glm::radians(glm::clamp(degrees, -89.0f, 89.0f));
+        poleElevation_ = latitude_;
+    }
+    float latitudeDegrees() const { return glm::degrees(latitude_); }
     // Vegetation over the year (D-W17), from the weather simulation.
     void setPhenology(const PhenologyProfile& p, const PhenologyParams& params, float drought) {
         pheno_ = p;
@@ -283,6 +293,7 @@ private:
     LightningStrike strike_;
     dvec3 observer_{0.0};
     float ground_ = 0.0f;
+    float datum_ = 0.0f;
     u32 rng_ = 0x9E3779B9u;
 };
 
