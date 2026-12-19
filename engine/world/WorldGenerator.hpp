@@ -249,6 +249,8 @@ public:
         float radius = 0, depth = 0;
     };
     std::vector<Spring> springsNear(dvec3 center, double radiusVoxels) const;
+    // Large lakes of the regional water map (D-G25); null without it (no planet map or hydrology.regional disabled).
+    const RegionalWater* regionalWater() const { return hydro_ ? hydro_->regional() : nullptr; }
     float voxelSize() const { return voxelSize_; }
     float seaLevelVoxels() const { return seaLevel_; }
     // Planet map (A3, D-G19): null while worldgen.json planet.enabled is false. World (0, 0) lies in the middle of the
