@@ -1507,6 +1507,9 @@ Fortsetzung von D-G19, Spezifikation `docs/ideas/planet-klima.md` A7. Parameter 
   (`snow`); Ränder mit dem Biomversatz ausgefranst (`border`). Start: Baumgrenze ≈ 2670 m, Schneegrenze ≈ 4060 m
   (stark kontinental, ±17,8 °C; nach der Reliefänderung 2930 / 4320 m). Die relativen Höhenfenster (D-G19) bleiben für die lokalen Rauschgipfel.
   Jahresmittel als Schneekriterium verworfen: bei großem Jahresgang läge der Schnee unter der Baumgrenze.
+  Übergang (`snowPatches` 4 °C): bis 4 °C über der Schneegrenze halten Mulden (Hügelrauschen, ≈ 170 m) Schneefelder,
+  Kuppen apern aus – nach Norden aus Tundra-Fels über fleckige Schneefelder in geschlossenen Firn. Saisonaler Schnee
+  (Winterdecke je Region) ist Sache der Wettersimulation (Abschnitt C, liest dann `climateAt`).
 - **Hydrologie nach Niederschlag**: Der Regen der Abflussberechnung wird mit `P / Pstart` gewichtet (0,1–3) → in
   trockenen Gegenden weniger Bäche; Becken mit weniger als `lakeMinRain` (0,45) des Start-Niederschlags trocknen aus
   statt See oder Moor zu werden.

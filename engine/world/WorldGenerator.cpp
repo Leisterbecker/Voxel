@@ -502,6 +502,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         climHumidNoise_ = pb.value("humidityNoise", climHumidNoise_);
         treelineWarm_ = pb.value("treelineWarmest", treelineWarm_);
         snowWarm_ = pb.value("snowWarmest", snowWarm_);
+        snowPatchBand_ = pb.value("snowPatches", snowPatchBand_);
         climBorder_ = pb.value("border", climBorder_);
         if (pb.contains("alpine")) alpineBiome_ = biomeIndex(pb["alpine"].get<std::string>());
         if (pb.contains("nival")) nivalBiome_ = biomeIndex(pb["nival"].get<std::string>());
@@ -688,6 +689,12 @@ int WorldGenerator::climateBiome(int biome, const Raw& r, float hReal, float jit
     // Local annual mean at the real height; ragged borders from the same jitter as the elevation windows.
     const float t = r.tSea - lapseVox_ * std::max(hReal, 0.0f) + jitter / 0.03f * climBorder_;
     if (nivalBiome_ >= 0 && t + r.tAmp < snowWarm_) return nivalBiome_;    // even summer below ~1 C: firn and ice
+    // Transition: snow fields that survive the summer in patches (hollows, shade), rarer the warmer it gets.
+    if (nivalBiome_ >= 0 && snowPatchBand_ > 0.0f) {
+        const float f = (t + r.tAmp - snowWarm_) / snowPatchBand_;
+        const float hollow = std::clamp(0.5f - 0.6f * r.hills + 0.15f * r.detail, 0.0f, 1.0f); // hollows keep snow longest
+        if (f < 1.0f && hollow > 0.3f + 0.7f * f) return nivalBiome_;
+    }
     if (alpineBiome_ >= 0 && t + r.tAmp < treelineWarm_) return alpineBiome_; // warmest month below ~10 C: no trees
     return biome;
 }
