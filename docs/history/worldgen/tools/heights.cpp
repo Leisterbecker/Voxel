@@ -14,7 +14,7 @@ int main(int argc, char** argv) {
     const int level = getenv("LEVEL") ? atoi(getenv("LEVEL")) : 0;
     MaterialRegistry mats; mats.loadFromJson(loadAsset("materials.json"));
     StructureLibrary st; st.load(loadAsset("structures.json"), mats, levels, vs);
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), mats, st, vs, levels);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), mats, st, vs, levels);
     const double x = atof(argv[1]), z = atof(argv[2]), half = atof(argv[3]), step = atof(argv[4]);
     std::map<std::tuple<i64,i64,i64>, WorldGenerator::Result> cache;
     const i64 cs = 32LL << level;

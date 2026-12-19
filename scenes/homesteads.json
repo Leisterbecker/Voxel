@@ -3,9 +3,9 @@
   "size": [960, 540],
   "defaults": { "hour": 10, "debugView": 0 },
   "shots": [
-    { "name": "koehler_sued", "pos": [-1409.0,315.3,-382.0], "look": [0.0, -8.0] },
-    { "name": "koehler_nord", "pos": [-1409.0,316.3,-408.5], "look": [180.0, -8.0] },
-    { "name": "koehler_oben", "pos": [-1409.0,323.5,-380.0], "look": [0.0, -38.0] },
+    { "name": "koehler_sued", "pos": [-1409.0,312.7,-382.0], "look": [0.0, -8.0] },
+    { "name": "koehler_nord", "pos": [-1409.0,313.7,-408.5], "look": [180.0, -8.0] },
+    { "name": "koehler_oben", "pos": [-1409.0,320.9,-380.0], "look": [0.0, -38.0] },
     { "name": "koehler_tanne", "pos": [-1213.6,350.3,1317.5], "look": [0.0, -8.0] },
     { "name": "hochsitz_start", "pos": [94.4,327.6,-138.5], "look": [0.0, 0.0] },
     { "name": "hochsitz_wiese", "pos": [-327.7,324.1,-55.4], "look": [0.0, 6.0] },

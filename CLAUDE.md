@@ -44,6 +44,7 @@ engine/audio     miniaudio-Anbindung, SoundBank, Akustik (Voxelstrahlen), AudioS
 game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten + System), PlayerAudio, MapTool (--map),
                  StreamTest, AudioTest,
                  MapView (Minimap + Vollbildkarte: Kachelcache im GPU-Atlas, Jobs, Teleport),
+                 WorldSearch (nächstes Biom/Mikrobiom/Ort: Karte, `find`/`goto`, `--find`),
                  Console (Befehle, cvars, Log-Ansicht), GameCommands (alle Befehle/Variablen),
                  GameAssets (Laden + Hot-Reload), AssetWatcher (Dateiänderungen in assets/),
                  GameTools + DevData (Bookmarks, Kamerapfade, Benchmarks, Szenen), CompareTool (--compare),
@@ -78,6 +79,9 @@ assets/          JSON-Daten (siehe README)
 * **Wasser** (D27): `Hydrology` rechnet pro 2-km-Kachel Erosion, Abfluss, Seen und Flüsse auf einem 8-m-Raster;
   jede Spalte hat einen eigenen Wasserspiegel (`Column::water`). Sonderbiome `shore`/`wetland` kommen aus der Hydrologie.
   `--map … --pos x,0,z` loggt Boden- und Wasserhöhe an der Position.
+  Große Seen (D-G25, `RegionalWater`, `hydrology.regional`): grobe Karte (32-km-Kacheln, 128 m) flutet Becken, behält
+  einen Teil als See (ganz, ohne Kachelkanten), entwässert den Rest (Kerbe, Verlandung); für die feine Hydrologie sind
+  diese Seen Auslässe, der Abfluss wird eingespeist. Nur mit Planetenkarte.
   Ufer sind wasserdicht (D-G3): Wasser nur in der Zone eines Gewässers und dort, wo der Boden unter dem Spiegel liegt;
   außerhalb hebt ein Uferwall den Boden über den Spiegel. Kachelgrenzen werden in einem 64-m-Band überblendet.
 * **Gras**: Büschel auf 0,5-m-Raster aus einzelnen Halmen mit Lücken, `biomes.json` → `grass.density` (Anteil Zellen),
@@ -170,7 +174,8 @@ assets/          JSON-Daten (siehe README)
 * Laubfall (D-R12): Kurven mit `"foliage"`-Fenster machen ihre Materialien laubwerfend (`MAT_DECIDUOUS`); `leafBare`
   (common.glsl) lässt Blattvoxel über dem Belaubungsgrad in allen Strahlen als Luft gelten, grobe Ebenen behalten
   einen Zweigschleier; `renderer.leafFall`, Test mit `renderer.season 0.05`. Im Spiel folgen Laub und Laubfarben der
-  Phänologie je Höhe (D-R13, `seasonPhaseAt`); `renderer.phenology 2` erzwingt das in Skripten (`weather day <n>`).
+  Phänologie je Höhe (D-R13, `seasonPhaseAt`); `renderer.phenology 2` erzwingt das in Skripten (`weather day <n>`). Gras mischt nach dem braunen Gras der Phänologie (Winterruhe,
+  Dürre) zur Trockenfarbe der Kurve (`seasons.grass.dry`, D-R14).
 * Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Licht (akkumuliert, ohne
   Albedo), 6 AO, 7 Laterne, 8 Wind.
 

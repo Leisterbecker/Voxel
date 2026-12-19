@@ -1615,6 +1615,30 @@ Auswahl; Ufer/Moor dürfen auf ihnen entstehen):
   entstehen Dickichte, die Ebene `large` setzt höchstens einen Strauch je 7-m-Zelle.
 - Offen: Polarnacht-/Permafrostdetails,
   eigene Steppe/Wüste/Mittelmeer/Savanne/Tropen (nächste Blöcke).
+
+## D-T6 – Tracy-GPU-Zonen aus den vorhandenen Zeitstempeln
+Statt `TracyVkZone` um jeden Durchgang (eigener Query-Pool, Makros in der Befehlsaufzeichnung, Abhängigkeit des
+Renderers von Tracy-Headern) gibt der Profiler die Timestamp-Queries, die der Renderer ohnehin je Durchgang liest
+(D-T5), über Tracys manuelle GPU-API weiter (`prof::gpuTimeline`, C-API `___tracy_emit_gpu_*_serial`). Der Renderer
+braucht dafür nur zwei Zeilen: einen Kalibrier-Zeitstempel beim Start (`prof::gpuTimelineStart`, gleicht GPU- und
+CPU-Uhr ab, nur mit `VOX_TRACY`) und den Aufruf nach dem Auslesen. Der Kontext ist an den Render-Thread gebunden
+(Zonenenden der C-API tragen keine Thread-ID); im „on demand“-Modus wird ein Bild ganz oder gar nicht gesendet.
+Grenzen: nur die Durchgangsgrenzen, die der Renderer misst (feinere Zonen brauchen dort weitere Zeitstempel); keine
+Nachkalibrierung, über sehr lange Sitzungen können GPU- und CPU-Uhr leicht auseinanderlaufen.
+
+## D-T7 – Suche nach dem nächsten Biom, Mikrobiom oder Ort
+Kartenpanel, Konsole (`find`, `goto`, `map.find`) und `--find` (ohne GPU) nutzen dieselbe Suche (`game/WorldSearch`):
+quadratische Ringe aus 512-m-Kacheln um den Spieler, je Kachel ein Job. Biome tasten die Kachel auf einem 8-m-Raster mit
+`sampleSurfaceGrid` ab (Mikrobiom-Flecken sind 50–100 m groß), Orte fragen `pointsOfInterest` um die Kachel und behalten
+nur, was in ihr liegt. Nach jedem Ring endet die Suche, sobald der beste Fund näher liegt als alles Ungesuchte (Ring r+1
+ist mindestens r Kacheln entfernt). Ein Biom umfasst seine Mikrobiome; Funde an Land haben Vorrang vor solchen unter
+Wasser; Orte werden wie bei `tp <ort>` 6 m daneben angesteuert. Die Liste der Ortsarten liefert
+`WorldGenerator::pointOfInterestKinds()` (einzige Änderung am Generator, nur lesend).
+Kosten: In bekannten Gegenden antwortet die Suche in Millisekunden. Neue Gebiete kosten je 2-km-Hydrologie-Kachel etwa
+1,5 s auf einem Kern; die Jobs laufen parallel, die Karte zeigt den Fortschritt und kann abbrechen. Ohne GPU auf 4 Kernen
+dauert eine erfolglose Biomsuche über 3 km etwa 8 s. Standard-Umkreis deshalb 5 km (Regler bis 20 km). Einige Ortsarten
+haben in `worldgen.json` noch keine deutsche Bezeichnung (`tower`, `ruins` …) und erscheinen mit ihrer ID.
+
 ### D-G23 Landschaftsräume mit Charakter (Landschaftscharakter 1)
 Erster Schritt aus `docs/ideas/landschaftscharakter.md`. Neues Modul `engine/world/Landscape.*`, Parameter und Typen in
 `biomes.json` → `landscapes`. Nur mit Planetenkarte; ohne sie bleibt `--map` bitgleich zu `main` (geprüft für `biomes`,
@@ -1697,6 +1721,57 @@ bleiben gemeinsam mit dem Bereich Welt. Daten in `assets/caves.json`: Parameter 
 Konstruktor bekommt `caves.json` als dritten Parameter; Konsole `set caves.<pfad>`. Der Umbau ist bitgleich (Chunks auf
 Ebene 0–3 an 8 Orten bis 120 m Tiefe, Punktabfragen, `--find-caves`, Karten `underground`/`caves`; Prüfprogramm
 `docs/history/caves/tools/chunkhash.cpp`).
+
+## D-R14 – Gras nach der Phänologie
+Anschluss von D-R11 an das braune Gras der Phänologie (D-W17, `phenoPlants.w` = `grassDry`: Winterruhe und Trockenheit).
+* **Trockenfarbe statt Phase**: Die Grasfarbe ist ein Gemisch, kein Punkt auf der Jahreskurve – `grassDry` sagt, *wie
+  viel* braun ist (Winter 0,6 = `winterBrown`, Dürre bis 1). Deshalb bekommt die Kurve eine Farbe für trockenes,
+  ruhendes Gras (`seasons.grass.dry`, mit `ref` wie die Stützstellen skaliert), und der Shader mischt
+  `mix(Grün, dry, grassDry)`. Ein Abbilden auf die Phasenachse wie beim Laub (D-R13) hätte die Dürre im Sommer nicht
+  darstellen können.
+* **Grün aus der Kurve**: erste Jahreshälfte Phase 0,3 + 0,14 × Austrieb der Bäume (frisches Frühjahrsgrün, solange die
+  Bäume austreiben, danach die eigene Farbe), zweite Hälfte 0,66 (eigene Farbe). Das Ergrünen selbst kommt über das
+  Abnehmen von `grassDry`. Streuung: Rauschen über ≈ 6 m als Höhenversatz, Flecken werden an verschiedenen Tagen grün
+  oder braun.
+* Puffer Binding 31: 6 vec4 je Material (`SEASON_STRIDE`, `GpuSeason::dry`, w > 0 = Gras). `grass_cold` und
+  `mountain_grass` hängen jetzt ebenfalls an der Kurve „grass“ (Sommerfarbe unverändert).
+* Nur mit `renderer.phenology` (Spiel, oder 2 in Skripten); ohne Phänologie gilt die alte Kurve mit Winterstützstelle.
+  Skripte und Vergleichsbilder bleiben im Hochsommer unverändert.
+* Test: `--exec "set renderer.phenology 2; weather day 3"` (Winter), `day 12` (Ergrünen), `day 22` (Sommer, ggf. Dürre).
+* Kosten: eine Phänologie-Abfrage und eine zweite Kurvenauswertung je Treffer auf Gras, nur mit Phänologie.
+
+### D-G25 Regionale Wasserkarte: große Seen (Gewässer I)
+Wunsch des Nutzers: Seen in allen Größen bis zu Riesenseen. Die Hydrologie (D27) rechnet je 2-km-Kachel mit 0,8 km Rand;
+jedes Becken, das größer ist, läuft über den Kachelrand ab: Große Seen wurden an Kachelgrenzen eckig abgeschnitten oder
+mit geraden Kerben durchbrochen. Neues Modul `engine/world/RegionalWater.*`, Parameter `worldgen.json` →
+`hydrology.regional`. Nur mit Planetenkarte; ohne sie ist `--map` bitgleich zu `main` (geprüft für `biomes`, `height`).
+- **Grobe Karte**: Kacheln von 32 km mit 12 km Rand auf 128 m (`cellSize`, `tileSize`, `margin`), bei Bedarf gebaut und
+  zwischengespeichert (≈ 200 ms je Kachel). Gelände ohne Hügel, alte Bergkämme und Detail (`baseFn(coarse)`), die ein
+  128-m-Raster nur zu Rauschen verfälschen würde. Priority-Flood → Spiegel jedes geschlossenen Beckens, Abflussbaum,
+  Einzugsgebiete (nach Niederschlag gewichtet).
+- **Eindeutig**: Ein See gehört der Kachel, in deren Kern sein tiefster Punkt liegt; Becken, die den Rand ihres
+  Kachelrasters berühren, werden verworfen (ihr Spiegel wäre ein Randeffekt). Jede Kachel, die einen See sieht, sieht
+  also denselben ganzen See. Seen > ≈ 12 km über den Kern hinaus fehlen deshalb (selten).
+- **Welche Becken Wasser behalten** (ab `minArea` 0,5 km²; kleinere bleiben der feinen Hydrologie): Zufall mit
+  `keep` [0,15 flach, 0,35 tief ab `deepDepth` 25 m], nur ab `minDepth` 5 m, ausreichend Niederschlag (`minRain`) und
+  kompakt (`minCompact` 0,15: Fläche / Kreis um die fernste Zelle) – lange, dünne Becken sind geflutete Talböden, die ein
+  Fluss entwässert. Tiefe Becken stauen höchstens `maxDepth` 80 m (dann ohne Überlauf).
+  Verworfen: alle tiefen Becken behalten (16 % der Fläche Wasser), alle behalten (9 %, dazu Schlangenseen in Talböden).
+- **Nicht behaltene Becken** werden entwässert: Kerbe durch den Rand bis `carveMax` 20 m tief (fällt außerhalb mit
+  `carveSlope`), was tiefer liegt, verlandet (flacher Beckenboden knapp unter dem neuen Überlauf; die feine Hydrologie
+  macht daraus nasse Senken). Ergebnis Seed 1337, 100 × 100 km um den Start: 40 Seen, 3,1 % der Fläche, größter 205 km²
+  (29 × 23 km), dazu wie bisher die kleinen Seen, Weiher und Moore der feinen Hydrologie.
+- **Einbindung in die feine Hydrologie**: Sie holt je Kachel Seespiegel (`lakeGrid`, Seezellen + `reach` 96 m) und
+  Geländeänderung (`carveGrid`) der regionalen Karte. Seezellen unter dem Spiegel sind Auslässe wie das Meer
+  (`priorityFlood` mit Auslasshöhe je Zelle): Flüsse enden im See, keine Erosion oder Kerbe darin, das Ufer folgt dem
+  feinen Gelände mit den wasserdichten Zonen (D-G3), flache Ränder werden zu Inseln und Buchten. Der **Abfluss** wird
+  am Überlauf (zwei grobe Zellen unterhalb) mit dem ganzen Einzugsgebiet des Sees eingespeist und vom Ufer bis dorthin
+  als Flussstrecke gezeichnet (der See ist Auslass, kein feiner Fluss verlässt ihn).
+- Kosten: feine Hydrologie-Kachel ≈ +8 % (499 statt 461 ms), Spaltenabfrage unverändert.
+- Werkzeug `docs/history/worldgen/tools/lakes.cpp` (Seen, Kerben, Verlandung als Bild, Liste mit Größe, Tiefe,
+  Einzugsgebiet); `WorldGenerator::regionalWater()` für andere Systeme (`lakesNear`, `lakeLevel`).
+- Offen: Gewässerstil je Landschaftsraum (Seenplatte, Moor, Aue, Karst), Trogtalseen, große Ströme aus der regionalen
+  Abflusskarte (heute reicht ein Fluss nur so weit, wie die feine Kachel sein Einzugsgebiet sieht).
 
 ## D-W21 – Wolken von oben und von innen
 Bisher deckte die Wolkenkarte (D-W12) nur die obere Halbkugel; über der Wolkenbasis galt die alte flache Schicht,

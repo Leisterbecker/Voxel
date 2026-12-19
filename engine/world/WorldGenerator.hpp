@@ -228,6 +228,9 @@ public:
     Probe probe(dvec3 posVoxels) const;
     const std::string& biomeName(int index) const { return surface_[index].name; }
     std::vector<PointOfInterest> pointsOfInterest(dvec3 center, double radiusVoxels) const;
+    // Kinds pointsOfInterest() can return as (kind, label), for search lists (D-T7): the POI definitions of
+    // worldgen.json, then village, spring, waterfall, mesa and cave.
+    std::vector<std::pair<std::string, std::string>> pointOfInterestKinds() const;
     dvec3 findSpawn() const;
     // Game trails (D-G7): polylines (level-0 voxel coords, x/z) of animal trails from the land down to water that touch
     // the square around `center`. For fauna paths (drinking places) and maps. Pure, thread-safe.
@@ -249,6 +252,8 @@ public:
         float radius = 0, depth = 0;
     };
     std::vector<Spring> springsNear(dvec3 center, double radiusVoxels) const;
+    // Large lakes of the regional water map (D-G25); null without it (no planet map or hydrology.regional disabled).
+    const RegionalWater* regionalWater() const { return hydro_ ? hydro_->regional() : nullptr; }
     float voxelSize() const { return voxelSize_; }
     float seaLevelVoxels() const { return seaLevel_; }
     // Planet map (A3, D-G19): null while worldgen.json planet.enabled is false. World (0, 0) lies in the middle of the

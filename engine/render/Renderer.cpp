@@ -114,6 +114,18 @@ void Renderer::init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, cons
         qci.queryCount = PASS_COUNT + 1;
         VK_CHECK(vkCreateQueryPool(vk.device, &qci, nullptr, &f.timestamps));
     }
+    if constexpr (prof::TRACY_BUILT) {
+        // Tracy GPU zones (D-T6): a timestamp written right now aligns the GPU clock with the CPU clock.
+        const VkQueryPool pool = frames_[0].timestamps;
+        vk.immediateSubmit([&](VkCommandBuffer cmd) {
+            vkCmdResetQueryPool(cmd, pool, 0, 1);
+            vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, pool, 0);
+        });
+        uint64_t tick = 0;
+        if (vkGetQueryPoolResults(vk.device, pool, 0, 1, sizeof(tick), &tick, sizeof(tick),
+                                  VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT) == VK_SUCCESS)
+            prof::gpuTimelineStart(static_cast<int64_t>(tick), timestampPeriod_);
+    }
 
     exposureBuffer_ = vk.createBuffer(16, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "exposure");
     // Season keys per material (D-R11), host visible; filled by setMaterialSeasons.
@@ -773,6 +785,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
             gpuPasses_.clear();
             for (int i = 0; i < PASS_COUNT; ++i) gpuPasses_.emplace_back(PASS_LABELS[i], static_cast<float>(ms(i, i + 1)));
             prof::gpuPasses(gpuPasses_); // profiler: raw times of this frame
+            prof::gpuTimeline(ts, PASS_LABELS, PASS_COUNT); // Tracy GPU zones (no-op without VOX_TRACY)
         }
     }
     if (screenshotCopied_ && screenshotFrame_ == current_) {
