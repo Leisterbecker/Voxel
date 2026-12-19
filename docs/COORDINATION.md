@@ -56,15 +56,16 @@ Bereichscode. Der Nutzer kann ihn fragen: „Was ist offen, in welcher Reihenfol
 
 | Bereich | Sitzung (Titel / ID) | Branch | Eigene Pfade (Schwerpunkt) |
 |---|---|---|---|
-| Rendering | Voxel: rendering / `session_013DcUwMzCZmH9Xzs7UzRQ2h` | `rendering` | `shaders/`, `engine/render/` |
-| Wetter & Atmosphäre | Voxel: weather / `session_013DcUwLdXKdhFaRmNvMCMrG` | `weather` | Wetterzustand, Himmel, Wolken, Nebel (Shader-Teile in Absprache mit Rendering) |
-| Welt, Biome, Strukturen | Voxel: worldgen / `session_013DcUwJdTYeDgUqMvMeBKSG` | `worldgen` | `engine/world/` (außer `World.*`), `assets/biomes.json`, `assets/worldgen.json`, `assets/structures.json`, `assets/models/` |
+| Rendering | Voxel: rendering / `session_013DcUwKuaBwvHRzEXhYUHJH` | `rendering` | `shaders/`, `engine/render/` |
+| Wetter & Atmosphäre | Voxel: weather / `session_013DcUwLHGRZ5Xu7PJSRnUiW` | `weather` | Wetterzustand, Himmel, Wolken, Nebel (Shader-Teile in Absprache mit Rendering) |
+| Welt, Biome, Strukturen | Voxel: worldgen / `session_013DcUwMfB5AHoQWnsi3hmJb` | `worldgen` | `engine/world/` (außer `World.*`), `assets/biomes.json`, `assets/worldgen.json`, `assets/structures.json`, `assets/models/` |
 | Tools & Debugging | Voxel: tools / `session_013DcUwJhok4hemep85e54vY` | `tools` | `game/MapTool.*`, Konsole, Profiler, `scenes/`, Debug-UI |
-| Sound | Voxel: sound / `session_013DcUwKSNpsf2qnxJA1UxPx` | `sound` | `engine/audio/`, `assets/sounds/`, `assets/audio*.json`, `docs/SOUND.md` |
+| Sound | Voxel: sound / `session_013DcUwNvHBvBjBJ393a3reF` | `sound` | `engine/audio/`, `assets/sounds/`, `assets/audio*.json`, `docs/SOUND.md` |
 | Build | Build-Anleitung und Build-Hilfe (Windows) / `session_013DcUwKuC82Av1Kv1TkuqdZ` | `build` (bei Bedarf anlegen) | `CMakeLists.txt`, `CMakePresets.json`, `cmake/`, `.github/`, Start-Skripte |
 | Merge-Koordination | Voxel: merge / `session_013DcUwLJsQek753yX3Zqjqs` | – | Status-Issue, Reihenfolge der PRs; `docs/COORDINATION.md` per PR |
 | Architektur / Grundgerüst | Voxel: main / `session_013DcUwJQWvtdAHRV3zZ3aVX` | `architecture` (Doku-PRs) | ruht; Ansprechpartner für übergreifende Architekturfragen |
 | Kreaturen (NPCs, Tiere, Verhalten) | Voxel: creatures / `session_013DcUwNijv5bDPcHVkS6u6g` | `creatures` | `game/creatures/`, `engine/ai/`, `assets/creatures.json`, `docs/CREATURES.md` |
+| Ideen und Spezifikationen | Voxel: ideas / `session_013DcUwP3Zk4vfDU4V3KTDw9` | `ideas` | `docs/ideas/` – Brainstorming, nach Einigung mit dem Nutzer Spezifikationen für die Bereiche (per PR) |
 | Testberichte vom PC | voxel-engine tester (lokal) | `test-results/pc` | `test-results/` – wird nicht in `main` gemergt |
 
 Gesicherte Übergaben und Chatverläufe je Bereich: `docs/history/<bereich>/` (siehe Regel 9).
