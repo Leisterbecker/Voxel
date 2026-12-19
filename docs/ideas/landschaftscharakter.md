@@ -75,7 +75,7 @@ mit Seltenheitsstufen; Zivilisation nur als verlassene, zerfallene Überreste (k
 
 ## Umsetzung (Vorschlag, eigene PRs)
 
-1. Landschaftsräume + Charakter (Datenstruktur, Karte `--map-layer region`, Charakter im `inspect`).
+1. ~~Landschaftsräume + Charakter (Datenstruktur, Karte `--map-layer region`, Charakter im `inspect`).~~ Erledigt: D-G23.
 2. Geologie-Provinzen auf der Planetenkarte → Gestein/Boden/Strata je Raum, Karst- und Glazialmerkmale gesteuert.
 3. Catena aus der Hydrologie → Auswahl von Mikrobiomen/Arten (`site` um `position` erweitern).
 4. Mikrobiome neu: Seltenheitsstufen, Größenverteilung, Bedingungen (Raum, Catena, Klima) statt Rauschschwellen.

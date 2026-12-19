@@ -225,6 +225,14 @@ Weiter offen: Gras nach der Phänologie (`grassDry`), feinere Schneespuren (mit 
   - [x] A3c Bookmarks, Szenen, `overview.json` neu, Höhenfenster der Orte (D-G21)
 - [ ] Landschaftscharakter (Spezifikation `docs/ideas/landschaftscharakter.md`, Vorrang): Landschaftsräume, Geologie,
   Catena, Mikrobiome mit Seltenheit/Größe, Bestände, Gewässerstil, Naturmonumente und Ruinen, Meer und Küste
+  - [x] Landschaftsräume mit Charakter: Provinzen, Biomtausch, Artenmischung, Mikrobiome und Orte je Raum (D-G23)
+  - [ ] Geologie-Provinzen
+  - [ ] Catena
+  - [ ] Mikrobiome mit Seltenheit und Größe
+  - [ ] Bestände
+  - [ ] Gewässerstil je Raum
+  - [ ] Naturmonumente und Ruinen je Biom/Raum
+  - [ ] Meer und Küste
 - [ ] Klimabiome mit eigener Vegetation (Wunsch des Nutzers)
   - [x] Krummholz, Tundra, Firn (D-G22)
   - [ ] Steppe, Halbwüste, Wüste

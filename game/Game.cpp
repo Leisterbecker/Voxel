@@ -150,7 +150,7 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
                         "          [--creature-test seconds [--creatures roe_deer:3,robin] [--approach roe_deer] [--gait sneak|walk|run]]\n"
                         "          [--map file.bmp [--map-radius m] [--map-size px] [--find-caves] [--map-verify]]\n"
                         "          [--planet-map file.bmp [--planet-layer height|plates|crust|temperature|precipitation|climate] [--map-size px]]\n"
-                        "          [--map-layer biomes|height|temperature|humidity|underground|caves]\n"
+                        "          [--map-layer biomes|height|temperature|humidity|underground|caves|moisture|soil|aspect|region]\n"
                         "          [--map-depth m | --map-y m] [--exec \"befehl; befehl\"] [--script datei]\n"
                         "          [--scene szene.json [--out ordner]] [--bookmark name] [--compare a b [--out ordner]]\n"
                         "          [--audio-test seconds [--gait sneak|walk|run] [--jump-every s] [--audio-device]] [--audio-out mix.wav]\n"
