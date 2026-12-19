@@ -1679,7 +1679,7 @@ alten lokalen Gebirgsrauschen (Grate ≈ 300 m auseinander, bis 165 m, 6 Oktaven
   Strecken werden Fälle (`chance`, sonst Kaskaden). Vorher wurde im neuen Bergland fast jeder Bach zur Treppe
   (669 statt 35 Fälle auf 5 × 5 km), jetzt 121; am Start 21 (vorher 30).
 - Ohne Planetenkarte bitgleich (`--map` biomes/height). Bookmarks, Szenen und Rundflug behalten ihre Höhe über dem
-  Boden (77 Positionen verschoben); Themen-Szenen (Klause, Hof, Wasserfälle, Klammen) zeigen teils andere Stellen.
+  Boden (79 Positionen verschoben, Höhlen-Bookmarks nicht – Höhlen liegen absolut); `turm` zeigt jetzt den Turm bei Mühlbach (der alte Platz liegt im Wasser). Themen-Szenen (Klause, Hof, Wasserfälle, Klammen) zeigen teils andere Stellen. Chunk-Benchmark ≈ +4 % (Massiv-Rauschen ohne Verzerrung, 3 Oktaven).
 - Grenzen: Die geladene Welt reicht ≈ 1,6 km weit und ±800 m hoch; ganze Bergketten am Horizont brauchen das Fernfeld
   (Rendering, Roadmap B). `scenes/headless.json` (4 Ebenen) sieht Gelände > 100 m unter der Kamera nicht.
 - Offen: Reliefstil je Geologie-Provinz (Kalk-Zacken, Granit-Kuppen, Trogtäler mit Seen), große Seen und Sümpfe
