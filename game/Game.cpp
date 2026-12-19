@@ -80,12 +80,15 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
             if (!layer) throw std::runtime_error("Unknown map layer: " + id +
                                                  " (biomes, height, temperature, humidity, underground, caves)");
             o.mapParams.layer = *layer;
+            o.mapParamsSet = true;
         } else if (a == "--map-depth") {
             o.mapParams.depth = std::stof(next());
             o.mapParams.absolute = false;
+            o.mapParamsSet = true;
         } else if (a == "--map-y") {
             o.mapParams.y = std::stof(next());
             o.mapParams.absolute = true;
+            o.mapParamsSet = true;
         } else if (a == "--show-map") o.showMap = true;
         else if (a == "--ui") o.screenshotUi = true;
         else if (a == "--exec") o.exec.push_back(next());
@@ -266,7 +269,11 @@ Game::Game(const LaunchOptions& options) : options_(options) {
 
     world_ = std::make_unique<World>(worldSettings_, *generator_, *materials_, *jobs_, gpuWorld_);
     map_ = std::make_unique<MapView>(vk_, renderer_, *jobs_, *generator_);
-    map_->params() = options.mapParams;
+    // Personal settings only in interactive runs: scripts, scenes and screenshots stay reproducible (D-T8).
+    userSettings_ = std::make_unique<UserSettings>(options.screenshot.empty() && options.exec.empty() &&
+                                                   options.script.empty() && options.scene.empty());
+    if (const nlohmann::json* j = userSettings_->section("map")) map_->applySettings(*j);
+    if (!userSettings_->enabled() || options.mapParamsSet) map_->params() = options.mapParams;
     if (options.mapRadiusSet) map_->setViewRadius(options.mapRadius);
     players_ = std::make_unique<PlayerSystem>(PlayerSettings::fromJson(settings.at("player")), voxelSize_);
 
@@ -306,6 +313,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
 }
 
 Game::~Game() {
+    if (userSettings_ && map_) userSettings_->store("map", map_->settings());
     if (vk_.device) vkDeviceWaitIdle(vk_.device);
     playerAudio_.reset();
     audio_.reset();
@@ -959,6 +967,12 @@ int Game::run() {
         if (poiRefresh_ <= 0) {
             pois_ = generator_->pointsOfInterest(tr.position, 3000.0 / voxelSize_);
             poiRefresh_ = 2.0;
+        }
+        // Personal settings (D-T8): written when they changed, checked once a second.
+        userSettingsTimer_ -= dt;
+        if (userSettingsTimer_ <= 0) {
+            userSettings_->store("map", map_->settings());
+            userSettingsTimer_ = 1.0;
         }
         // The map's search (D-T7) also runs while no UI is drawn (scripts, screenshots).
         if (auto a = map_->updateSearch()) teleport(a->target, a->lift);

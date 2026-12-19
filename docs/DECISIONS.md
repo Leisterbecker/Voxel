@@ -1740,3 +1740,12 @@ Anschluss von D-R11 an das braune Gras der Phänologie (D-W17, `phenoPlants.w` =
 * Test: `--exec "set renderer.phenology 2; weather day 3"` (Winter), `day 12` (Ergrünen), `day 22` (Sommer, ggf. Dürre).
 * Kosten: eine Phänologie-Abfrage und eine zweite Kurvenauswertung je Treffer auf Gras, nur mit Phänologie.
 
+## D-T8 – Persönliche Einstellungen in `user/settings.json`, nur interaktiv
+Was der Entwickler im Spiel einstellt (zuerst die Karte: Ebene, Schnitt, Overlays, Minimap, Zoom, Suchziel), steht in
+`user/settings.json` neben `assets/` – nicht in `assets/` (gehört allen, der Dateiwächter würde neu laden) und nicht in
+Git (`.gitignore`). Ein JSON-Objekt je Bereich (`"map"`); jeder Bereich liefert und übernimmt seine Werte selbst
+(`MapView::settings`/`applySettings`), fehlende oder unbekannte Schlüssel behalten die Standardwerte. Geschrieben wird
+nur bei Änderung (Prüfung einmal je Sekunde und beim Beenden), über eine temporäre Datei mit Umbenennen.
+Automatisierte Läufe (`--screenshot`, `--exec`, `--script`, `--scene`) lesen und schreiben die Datei nie, damit Bilder
+und Benchmarks auf jedem Rechner gleich bleiben; ausdrückliche Startoptionen (`--map-layer` …) gehen vor. Weitere
+Bereiche (offene Fenster, Konsolenverlauf) kommen als eigene Abschnitte dazu.

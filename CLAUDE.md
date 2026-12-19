@@ -45,6 +45,7 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  StreamTest, AudioTest,
                  MapView (Minimap + Vollbildkarte: Kachelcache im GPU-Atlas, Jobs, Teleport),
                  WorldSearch (nächstes Biom/Mikrobiom/Ort: Karte, `find`/`goto`, `--find`),
+                 UserSettings (persönliche Einstellungen in `user/settings.json`, nur interaktiv, D-T8),
                  Console (Befehle, cvars, Log-Ansicht), GameCommands (alle Befehle/Variablen),
                  GameAssets (Laden + Hot-Reload), AssetWatcher (Dateiänderungen in assets/),
                  GameTools + DevData (Bookmarks, Kamerapfade, Benchmarks, Szenen), CompareTool (--compare),

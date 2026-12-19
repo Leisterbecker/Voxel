@@ -569,6 +569,46 @@ void MapView::drawSearch(const Frame& frame, std::optional<Action>& action) {
     if (!searchMsg_.empty()) ImGui::TextWrapped("%s", searchMsg_.c_str());
 }
 
+nlohmann::json MapView::settings() const {
+    const double vs = gen_->voxelSize();
+    nlohmann::json j = {
+        {"layer", mapLayerId(params_.layer)},
+        {"absolute", params_.absolute},
+        {"depth", params_.depth},
+        {"y", params_.y},
+        {"contours", params_.contours},
+        {"places", showPois_},
+        {"caves", showCaves_},
+        {"grid", showGrid_},
+        {"minimap", minimap_},
+        {"minimapScale", miniVpp_ * vs}, // m per pixel
+        {"minimapSize", miniSize_},
+        {"searchRadiusKm", searchRadiusKm_},
+    };
+    if (vpp_ > 0) j["scale"] = vpp_ * vs; // full-screen map, m per pixel
+    if (!targets_.empty()) j["searchTarget"] = targets_[std::clamp<size_t>(searchSel_, 0, targets_.size() - 1)].name;
+    return j;
+}
+
+void MapView::applySettings(const nlohmann::json& j) {
+    const double vs = gen_->voxelSize();
+    if (const auto layer = parseMapLayer(j.value("layer", std::string()))) params_.layer = *layer;
+    params_.absolute = j.value("absolute", params_.absolute);
+    params_.depth = j.value("depth", params_.depth);
+    params_.y = j.value("y", params_.y);
+    params_.contours = j.value("contours", params_.contours);
+    showPois_ = j.value("places", showPois_);
+    showCaves_ = j.value("caves", showCaves_);
+    showGrid_ = j.value("grid", showGrid_);
+    minimap_ = j.value("minimap", minimap_);
+    miniVpp_ = std::clamp(j.value("minimapScale", miniVpp_ * vs), 0.1, 50.0) / vs;
+    miniSize_ = std::clamp(j.value("minimapSize", miniSize_), 120.0f, 400.0f);
+    searchRadiusKm_ = std::clamp(j.value("searchRadiusKm", searchRadiusKm_), 1.0f, 20.0f);
+    if (j.contains("scale")) vpp_ = std::clamp(j.value("scale", 1.0) / vs, 0.25, std::ldexp(1.0, MAX_ZOOM) * 1.5);
+    for (size_t i = 0; i < targets_.size(); ++i)
+        if (targets_[i].name == j.value("searchTarget", std::string())) searchSel_ = static_cast<int>(i);
+}
+
 bool MapView::startSearch(const std::string& query, dvec3 from, float radiusKm, bool teleport) {
     const SearchTarget* t = findSearchTarget(targets_, query);
     if (!t) return false;

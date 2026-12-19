@@ -13,6 +13,7 @@
 #include "world/WorldMap.hpp"
 
 #include <imgui.h>
+#include <nlohmann/json.hpp>
 
 #include <array>
 #include <atomic>
@@ -62,7 +63,10 @@ public:
     MapLayerParams& params() { return params_; }
     // The world was regenerated: drop all tiles and use the new generator (waits for running jobs).
     void setGenerator(const WorldGenerator& gen);
-    void setViewRadius(double meters) { viewRadiusM_ = meters; }
+    void setViewRadius(double meters) { viewRadiusM_ = meters; vpp_ = 0; }
+    // Personal settings (D-T8): layer, overlays, minimap, zoom, search target. Unknown or missing keys keep defaults.
+    nlohmann::json settings() const;
+    void applySettings(const nlohmann::json& j);
 
 private:
     static constexpr int TILE = 128;
