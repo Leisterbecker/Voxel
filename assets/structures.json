@@ -122,6 +122,10 @@
     {"id": "hunting_stand", "//": "Hochsitz (D-G15): plank cabin on four splayed legs at the forest edge, salt lick in front", "generator": "hunting_stand", "variants": 6, "sink": 0, "replaceSolid": true,
      "cover": {"material": "ivy", "alt": "ivy_light", "amount": 0.3, "height": 2.4}},
     {"id": "charcoal_site", "//": "Köhlerplatz (D-G15): kiln, burner's hut, fire pit, cords of wood on black earth", "generator": "charcoal_site", "variants": 4, "sink": 0, "replaceSolid": true},
+    {"id": "hermitage", "//": "Einsiedlerklause (D-G16): half-timbered hut, herb garden, bee skeps, wayside shrine", "generator": "hermitage", "variants": 4, "sink": 0, "replaceSolid": true,
+     "cover": {"material": "ivy", "alt": "ivy_light", "amount": 0.35, "height": 2.2}},
+    {"id": "farmstead", "//": "Verlassener Hof (D-G16): ruined longhouse, barn, well, orchard, scarecrow, dry-stone walls", "generator": "farmstead", "variants": 3, "sink": 0, "replaceSolid": true,
+     "cover": {"material": "ivy", "alt": "ivy_light", "amount": 0.6, "height": 3.5}},
     { "id": "stone_circle", "generator": "stone_circle", "variants": 3, "sink": 0.2 },
     { "id": "ruins", "cover": { "material": "ivy", "alt": "ivy_light", "amount": 0.55, "height": 3.5 }, "generator": "ruins", "variants": 5, "sink": 0.2, "replaceSolid": true }
   ]
