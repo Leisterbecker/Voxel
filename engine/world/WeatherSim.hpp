@@ -64,6 +64,7 @@ private:
         float humidity = 0.6f;
         float showers = 0.0f;      // 0..1: precipitation comes and goes
         float minTemp = -1e9f, maxTemp = 1e9f; // allowed season mean temperature (°C, sea level)
+        int front = 0; // how this regime arrives (D-W18): 0 plain transition, 1 warm front, 2 cold front
     };
     struct Segment {
         double start, end;
@@ -88,6 +89,9 @@ private:
     float wetRate_ = 2.0f, dryRate_ = 0.12f, snowRate_ = 0.3f, meltRate_ = 0.04f, snowLineWidth_ = 30.0f;
     float memoryHours_ = 36.0f;
     float frontDir_ = 90.0f, frontSpeed_ = 8.0f; // direction the fronts move to (as windDir), m/s
+    // Front types (D-W18): a cold front passes in coldHours behind a wall of towering clouds (wallHours wide, with a
+    // squall line); a warm front announces itself leadHours ahead with cirrus, then a thickening sheet.
+    float coldHours_ = 0.8f, wallHours_ = 0.7f, warmLeadHours_ = 10.0f;
     dvec2 observer_{0.0};
     float snowDepthRate_ = 0.03f, settleHours_ = 120.0f, meltDepthRate_ = 0.004f; // m/h, h, m/(°C h)
     PhenologyParams pheno_;

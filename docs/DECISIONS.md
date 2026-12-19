@@ -1418,6 +1418,19 @@ Anteile auf Land (Seed 1337): Wüste 21 %, Savanne 20 %, Steppe 18 %, Tundra 8 %
 7 %, Regenwald 7 %, Eis 4 %, feuchte Subtropen 4 %, borealer Wald 2 %. Offen: Monsun und Meeresströmungen (feuchte
 Ostküsten, kühle Westküsten der Subtropen) – die Zonen sind noch recht gürtelförmig; Feinabstimmung mit A3.
 
+## D-W18 – Kalt- und Warmfronten
+Bisher zog jeder Wechsel der Wetterlage in `transitionHours` (3 h × 30 km/h = 90 km) durch und sah immer wie eine
+Warmfront aus. Wetterlagen tragen jetzt optional `"front": "cold" | "warm"` (`weather.json`):
+- **Kaltfront** (Schauerwetter, Gewitter): Übergang in `fronts.coldHours` (0,8 h ≈ 24 km). Vorne liegt eine Wolkenwand
+  (`wallHours`, 0,7 h ≈ 20 km): Bedeckung, Dichte und Kumulus gehen auf 1, die Wolken werden 1200 m höher, Wind und
+  Böen legen zu, eine Böenlinie bringt kräftigen Niederschlag (im Sommer mit Gewitter).
+- **Warmfront** (Regenfront, Schneefall): `warmLeadHours` (10 h ≈ 300 km) vorher ziehen Zirren auf, in der zweiten
+  Hälfte senkt und verdichtet sich eine Schichtwolke, dann folgt der gewohnte lange Übergang.
+Alles bleibt eine reine Funktion der Zeit (`air()` erzeugt die Folgelage vorab; Referenzen auf Segmente erst danach,
+da `segmentAt` den Vektor wachsen lässt). Über das Frontprofil (D-W13) erscheint die Wand als scharfe Wolkenbank mit
+Regenschleier (D-W15) am Horizont. Geprüft mit `--weather sim` an Tag 17 um 13:45 und 14:30 von 140 m Höhe nach
+Westen: vorher keine erkennbare Front, nachher eine dunkle Wand mit Schleier und hohen Quellwolken davor.
+
 ## D-R13 – Laub und Laubfarben nach der Phänologie je Höhe
 Anschluss von D-R11/D-R12 an die Phänologie der Wetter-Sitzung (D-W17, `phenologyAt` in atmosphere.glsl).
 * **Wirksame Phase je Ort**: Laubwerfende Materialien (`MAT_DECIDUOUS`) rechnen ihre Jahresphase aus dem Zustand der
