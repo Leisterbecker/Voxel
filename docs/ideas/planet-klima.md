@@ -54,6 +54,9 @@ es überall gleich, D-W9). Chunks bleiben kubisch, vertikal unbegrenzt.
 * **Fernfeld für Gebirge**: Die Clipmap reicht heute ≈ ±1,6 km und ist ≈ 1,6 km hoch – Gipfel 4 km über dem Tal
   wären unsichtbar. Ein Fernfeld hinter der Clipmap (z. B. Höhenfeld aus der Planetenkarte) ist Voraussetzung dafür,
   dass das hohe Relief wirkt (Sichtweite 30–80 km).
+  Einschätzung rendering (2026-12-19): Mehr Ebenen (6 → 12 für ≈ 80 km) wären einfach, kosten aber Generierung
+  grober Chunks und ≈ +30–50 % Primärstrahl am Horizont. Empfohlen: 2D-Höhenfeld (≈ 1024² Zellen à 50–100 m, aus dem
+  Generator, ringweise nachgeladen), das der Strahl nach der gröbsten Ebene schneidet – ≈ 2 PRs, kaum Laufzeitkosten.
 * **Wolken und Atmosphäre in der Höhe**: Wolken richten sich nach dem Gelände (Stau, Föhn), Gipfel ragen aus der
   Wolkendecke, Wolkenmeer von oben, dunklerer Himmel in dünner Luft (heute eine Wolkenbasis für alle).
   Gipfel können je nach Höhe und Wetter in Wolken stecken: Kappenwolken, Fahnenwolken auf der Leeseite,
@@ -81,7 +84,6 @@ Reihenfolge-Vorschlag: A (Karte + Grundhöhe + Klima) → C → Fernfeld → Flu
 
 ## Offene Fragen
 
-* Rückmeldung rendering zum Aufwand des Fernfelds steht aus.
 * Kartenauflösung (1 km?) und Rechenzeit beim Erstellen einer Welt; Zwischenspeichern auf Platte?
 * Wie viel der heutigen Abstimmung (Schneegrenze, Höhengrenzen der Biome, Tafelberge, Szenen) nach der Umstellung
   neu eingestellt werden muss; Regressionsszene `overview.json` neu festlegen.
