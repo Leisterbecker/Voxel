@@ -301,7 +301,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Wildschwein (Rotte mit Frischlingen) und Rotfuchs (D-C7)
 - [x] Wildschweine suhlen im Schlamm der Worldgen-Suhlen (D-C8)
 - [ ] Schlammiges Fell nach dem Suhlen (Variante mit dunkleren Beinen/Flanken oder Tönung je Instanz), Malbäume
-- [ ] Weitere Arten: Fische, weitere Insekten, Fledermäuse
+- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 1–5: Feldhase, Mäuse, Dachs, Eichelhäher, Specht, Bussard;
+  Wasser; Rothirsch, Krähe, Igel; Fledermäuse, Insekten; Wolf, Luchs)
 - [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)
 - [ ] Mehr Jagd: Frösche schnappen Grillen (Hüpfer), Fuchs gräbt Mäuse (`mouse` als Sprung aus dem Stand), Reste/Federn
   am Fangort, Warnrufe der Rotkehlchen beim Räuber, Eltern verteidigen Junge (Bache greift an)

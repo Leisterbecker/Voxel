@@ -147,4 +147,4 @@ nächste Tiere zuerst. `CreatureSystem::instances` liefert dieselben Daten als M
 
 ## Offen
 
-Siehe `docs/ROADMAP.md`, Abschnitt Tiere und NPCs.
+Siehe `docs/ROADMAP.md`, Abschnitt Tiere und NPCs. Geplante Arten und gemeinsame Fähigkeiten: `docs/CREATURES_PLAN.md`.
