@@ -1856,3 +1856,30 @@ Laubkronen, `ground.y` mittleres Alter).
 * Grenzen: kein Relief, keine Haufen; Kronen außerhalb der Karte (> 128 m) legen kein Laub; Laub fällt auch auf
   Felsen und Dächer unter Kronen (gewollt); Nadelbäume legen keine Streu.
 
+### D-G26 Gewässerstil je Landschaftsraum (Gewässer II)
+Wunsch des Nutzers: jede Landschaft mit eigener Individualität, Seenplatten, Moore als Landschaft, Seltenheit und
+Dichte wie in realer Geographie. Bis D-G25 galten überall dieselben Gewässerregeln.
+- **Gewässerstil** (`biomes.json` → `landscapes.types[].effects.water`, `WaterStyle` in `RegionalWater.hpp`): Faktoren
+  auf die Regeln beider Hydrologien, mit den Gewichten der Landschaftsräume überblendet (`WorldGenerator` gibt eine
+  reine Funktion `waterStyle(x, z)` an die Hydrologie): `lakes` (Anteil der regionalen Becken mit See, feine Becken
+  See statt Moor), `compact` (Mindest-Kompaktheit, klein = lange Rinnenseen), `breach` (Durchbruchtiefe der feinen
+  Senken), `ponds`, `streams` (nötiges Einzugsgebiet eines Bachs, groß = Trockentäler), `springs`, `wet` (Nässe
+  verlandeter Senken), `silt` (große Becken verlanden statt Kerbe), `fen` (flache Talniederungen mit viel Abfluss
+  werden Niedermoor: Nässe aus Neigung und Abflussindex), `kettles` (siehe unten). Regional am tiefsten Punkt des
+  Beckens, fein auf einem weltfesten Raster alle 8 Zellen (bilinear; gleiche Ecken ergeben exakt den Wert).
+- **Toteis-Relief** (`worldgen.json` → `kettles`, `WorldGenerator::kettles`): Mulden aus zwei Oktaven Wertrauschen
+  (1,4 km und 450 m, untere 8 % der Verteilung) senken das Grundgelände um bis zu `kettles` Meter. Ohne das hat eine
+  Seenplatte keine Becken zum Füllen (erster Versuch nur mit `lakes` × 6: kaum Unterschied). Teil der Grundhöhe vor
+  beiden Hydrologien; die Landschaft wird nur im Rauschtail gefragt (sonst ein Rauschwert je Spalte).
+  Die Landschaftstypen ändern damit zum ersten Mal die Höhe – nur dort, wo `kettles` gesetzt ist.
+- **Neue Typen**: Seenplatte (`lake_district`, gemäßigt, unter 500 m: Seen × 6, Rinnenseen, Durchbruch × 0,08,
+  Weiher × 3, Mulden 24 m, Kiefer/Buche/Erle), Moor- und Bruchland (`fen_land`, feucht: Seen × 0,35, große Becken
+  verlanden, Niedermoor in Talniederungen, Erle/Birke/Weide, Totholz), Karst-Hochfläche (`karst_plateau`, ab 380 m:
+  kaum Seen und Weiher, Bäche erst ab fünffachem Einzugsgebiet, Quelltöpfe × 4, Trockenrasen und Wacholder, Felsnadeln
+  und -bögen). Bestehende Typen: Kiefern-Flechtentaiga (Seen × 3, Rinnenseen, Mulden 10 m), Birkenland (Seen × 2),
+  Kiefern-Sandplatte (Seen × 1,6, Mulden 6 m), Heide (Heideweiher), Fichten-Bergland (Seen × 0,7), Feldflur (× 0,6).
+- Anteile auf 300 × 300 km um den Start: Seenplatte 3,4 %, Moorland 5,6 %, Karst 4,9 %. Im Kern des Moorraums
+  ≈ 10 % Feuchtgebiet (vorher 2 %).
+- Ohne Planetenkarte bitgleich (`--map` biomes/height). Bookmarks/Szenen: 21 Kamerahöhen nachgeführt, darunter
+  `felsbogen` (−15 m) und eine Moos-Szene (−24 m), die jetzt in Mulden der Seenplatte bei Mühlbach liegen.
+- Offen: Auen mit Altarmen, Verlandungszonen (Schilfgürtel als Band, weniger Inselchen an flachen Ufern), Trogtalseen.

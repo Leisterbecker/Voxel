@@ -608,6 +608,15 @@ private:
     static float vnoise(double x, double z, float scale, u64 seed);
     // Hollows and knolls (voxels) added to the terrain before the hydrology sees it.
     float relief(double x, double z, float h) const;
+    // Kettle relief (D-G26): glacial hollows and channels in landscapes with `water.kettles` (lake districts, taiga).
+    // Part of the base terrain, so both hydrologies see it; 0 without landscape regions (voxels, <= 0).
+    float kettles(double x, double z) const;
+    struct KettleParams {
+        float scale = 0.0f, fine = 0.0f; // voxels: large and small hollows
+        float threshold = 0.25f;         // noise tail that is lowered (share of the area)
+        float stretch = 1.0f;            // channels: the large octave is stretched along a direction per region
+    } kettle_;
+    float kettleMax_ = 0.0f; // deepest kettle of any landscape type (voxels); 0 = off
     // Terrain height (voxels) before special biomes: base terrain + relief + hydrology (erosion, rivers, shores).
     float terrainAt(double x, double z) const;
     // Micro-biome (patch variant) of `biome` at (x, z), or `biome` itself.
@@ -645,6 +654,8 @@ private:
         std::vector<Swap> swaps;
         float sandShare = -1.0f;                   // share of sand plains (< 0: worldgen.json site.sandShare)
         float age = 0.0f;                          // shift of the stand age (D-G9)
+        WaterStyle water;                          // water style (D-G26)
+        float kettles = 0.0f;                      // depth of glacial hollows (voxels, D-G26)
         std::vector<float> vegetation;             // density factor per structure
         std::vector<float> cover;                  // total density factor per vegetation layer
         std::vector<float> patch;                  // area factor per surface biome (micro-biome variants)
