@@ -1526,3 +1526,36 @@ Fortsetzung von D-G19, Spezifikation `docs/ideas/planet-klima.md` A7. Parameter 
 - Offen: Tundra-, Steppen-, Wüsten- und Tropenbiome (heute fällt Tundra auf Fels, Wüste auf Badlands); im Hochgebirge
   (3000 m) wird fast jeder Bach zur Kaskade (sehr viele Wasserfälle, langsame Karten) – Fallstufen nach Gefälle der
   Umgebung staffeln. `Nearest range above 3000 m` im Log nennt das nächste Hochgebirge (Seed 1337: 790 km nördlich).
+
+## D-W19 – Wetter nach dem Klima am Ort
+Abschnitt C1 aus `docs/ideas/planet-klima.md`. Bisher rechnete die Wettersimulation mit einem festen Klima aus
+`weather.json` (9 °C ± 10 °C) und einem für die Hügel übertriebenen Temperaturgradienten (3 °C je 100 m); seit D-G19
+lagen ihre Höhen auf `climateDatum()`.
+- **Klima am Spieler**: `Game::updateLocalClimate` liest `PlanetMap::climateAt` am Spieler (Mittel, halber Jahresgang,
+  Niederschlag, Breite) und gibt es mit `WeatherSim::setClimate` weiter; neu gelesen erst nach `climate.updateKm`
+  (20 km) Weg, damit das Wetter beim Gehen nicht springt. Ohne Planetenkarte gelten `meanTemperature`,
+  `seasonAmplitude`, `precipitation`, `latitude` aus `weather.json`.
+- **Bezugshöhe** = Höhe der Klimazelle (`ClimateSample::elevation`), auf die sich die Temperatur der Karte bezieht.
+  Talboden, Schneegrenze, Phänologie-Bänder und Wolkenbasis zählen ab ihr (`Sky::setAltitudeDatum`, auch die
+  Temperatur für den Ton, `WeatherEnvironment::setAltitudeDatum` – vorher zog der Ton die volle Meereshöhe mit dem
+  übertriebenen Gradienten ab).
+- **Echter Temperaturgradient** 6,5 °C je km wie die Planetenkarte (Entscheidung des Nutzers): Mit echten Bergen bis
+  4000 m wäre der alte Wert 30 °C je 1000 m. Kleine Hügel werden im Winter nicht mehr eigens weiß, Höhenzüge schon.
+  Übergang der Schneegrenze 150 m statt 30 m, Phänologie-Bänder alle 150 m (Streuung 60 m).
+- **Wetterlagen nach Klima**: Die Temperaturfenster (`min/maxSeasonTemperature`) sehen die Jahreszeit am Ort. Neuer
+  Faktor je Lage `(Niederschlag / referencePrecipitation)^wet` (0,05–4): Regenfront 1,5, Schauer 1,2, Schneefall 0,8,
+  Gewitter 0,6, Wolkig/Nebel 0,3, Sommerdunst −0,5, Hochdruck −0,8. In den **Tropen** (`tropics` 30°→18°) zählt jede
+  Jahreszeit wie Sommer, und der Niederschlag schwankt um ± `tropicalRainSeason` (0,8) mit dem Sonnenstand → Regen-
+  und Trockenzeit. Der Ablauf der Wetterlagen hängt damit vom Klima ab: `setClimate` baut ihn neu (rein aus Seed,
+  Zeit und Klima) und lässt den Boden wie nach einem Zeitsprung neu einschwingen; der Wetterregler blendet über.
+- **Südhalbkugel**: `seasonPhase` = Kalender + ½ Jahr für Temperatur, Wetterlagen und Jahreszeitnamen; die Sonne
+  bleibt beim Kalender (`yearPhase`, Deklination global), die Breite kommt vom Ort (`Sky::setLatitude`).
+- **Fronten** ziehen nach dem Windgürtel (`PlanetMap::windFromWest`): in den Westwinden nach `fronts.direction`, im
+  Passat und in den polaren Ostwinden entgegengesetzt.
+- Ergebnisse (`--weather-test 40 --weather-day 0 --pos x,y,z`): Start (kontinental, 8 °C ± 19 °C, 814 mm) 16 Tage
+  Schneedecke bis 48 cm, Sommer bis 34 °C mit Gewittern; Wüste (25,7° N, 150 mm) 73 % Hochdruck; ozeanisch (50°,
+  9 °C ± 3 °C) kein Schnee, viel Nebel und Wolken; Savanne am Äquator (1641 mm) Regenfronten und Schauer in der
+  Regenzeit. Im Renderer: `--weather sim --weather-day 2` am Start → geschlossene Schneedecke, Sonne mittags 18° hoch.
+- Offen: Phänologie und Laubfarben je Ort und für die Südhalbkugel (C2, nutzen noch das Klima aus `weather.json` und den
+  Kalender); Monsun; Tagesgang nach Kontinentalität. Der Jahresgang der Startregion (± 19 °C, Sommer um 30 °C, Winter
+  um −12 °C) ist sehr kontinental – Sache der Planetenkarte (D-G18), falls der Start milder sein soll.

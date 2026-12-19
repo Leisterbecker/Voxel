@@ -1,5 +1,7 @@
 #include "world/WeatherSim.hpp"
 
+#include "world/Planet.hpp"
+
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
@@ -53,8 +55,17 @@ void WeatherSim::load(const nlohmann::json& j, const std::vector<WeatherPreset>&
     transitionHours_ = std::max(j.value("transitionHours", transitionHours_), 0.1f);
     if (j.contains("climate")) {
         const auto& c = j.at("climate");
-        meanTemp_ = c.value("meanTemperature", meanTemp_);
-        seasonAmp_ = c.value("seasonAmplitude", seasonAmp_);
+        defaultClimate_.meanTemp = c.value("meanTemperature", defaultClimate_.meanTemp);
+        defaultClimate_.seasonAmp = c.value("seasonAmplitude", defaultClimate_.seasonAmp);
+        defaultClimate_.precipitation = c.value("precipitation", defaultClimate_.precipitation);
+        defaultClimate_.latitude = c.value("latitude", defaultClimate_.latitude);
+        referencePrecip_ = std::max(c.value("referencePrecipitation", referencePrecip_), 1.0f);
+        if (c.contains("tropics")) {
+            tropicsFrom_ = c.at("tropics").at(0).get<float>();
+            tropicsTo_ = c.at("tropics").at(1).get<float>();
+        }
+        tropicalRainSeason_ = std::clamp(c.value("tropicalRainSeason", tropicalRainSeason_), 0.0f, 1.0f);
+        climateUpdateMeters_ = std::max(c.value("updateKm", climateUpdateMeters_ / 1000.0), 0.1) * 1000.0;
         dailyAmp_ = c.value("dailyAmplitude", dailyAmp_);
         lapse_ = c.value("lapseRate", lapse_);
     }
@@ -83,8 +94,8 @@ void WeatherSim::load(const nlohmann::json& j, const std::vector<WeatherPreset>&
         pheno_.load(j.at("phenology"));
         droughtHours_ = std::max(j.at("phenology").value("droughtHours", droughtHours_), 1.0f);
     }
-    pheno_.meanTemp = meanTemp_;
-    pheno_.seasonAmp = seasonAmp_;
+    pheno_.meanTemp = defaultClimate_.meanTemp;
+    pheno_.seasonAmp = defaultClimate_.seasonAmp;
     pheno_.lapse = lapse_;
     mistPreset_ = j.contains("mistPreset") ? presetIndex(j.at("mistPreset").get<std::string>()) : -1;
     regimes_.clear();
@@ -108,15 +119,30 @@ void WeatherSim::load(const nlohmann::json& j, const std::vector<WeatherPreset>&
         const std::string front = r.value("front", std::string());
         g.front = front == "warm" ? 1 : front == "cold" ? 2 : 0;
         if (!front.empty() && g.front == 0) throw std::runtime_error("weather.json simulation: unknown front type " + front);
+        g.wet = r.value("wet", 0.0f);
         regimes_.push_back(g);
     }
     if (regimes_.empty()) throw std::runtime_error("weather.json simulation: no regimes");
+    climate_ = defaultClimate_;
+    setClimate(defaultClimate_);
     segments_.clear();
     time_ = -1e9;
 }
 
+void WeatherSim::setClimate(const LocalClimate& c) {
+    const bool changed = !(c == climate_);
+    climate_ = c;
+    if (changed) {
+        segments_.clear(); // the timeline depends on the climate: rebuild it lazily from day 0
+        time_ = -1e9;      // and spin the ground state up again
+    }
+}
+
 vec2 WeatherSim::frontAxis() const {
-    const float d = frontDir_ * static_cast<float>(TWO_PI) / 360.0f;
+    // Fronts move with the wind belt at the observer's latitude (D-W19): eastwards in the westerlies, westwards in
+    // the trade winds and polar easterlies. `fronts.direction` is the direction in the westerlies.
+    const float dir = frontDir_ + (PlanetMap::windFromWest(climate_.latitude) > 0 ? 0.0f : 180.0f);
+    const float d = dir * static_cast<float>(TWO_PI) / 360.0f;
     return vec2(std::sin(d), -std::cos(d)); // same convention as windDir
 }
 
@@ -131,12 +157,25 @@ float WeatherSim::yearPhase(double t) const {
     return static_cast<float>(y < 0.0 ? y + 1.0 : y);
 }
 
+float WeatherSim::seasonPhase(double t) const {
+    const float p = yearPhase(t) + (climate_.latitude < 0.0 ? 0.5f : 0.0f);
+    return p >= 1.0f ? p - 1.0f : p;
+}
+
 // Weight of a regime at time t: the four season weights interpolated around the year (season centers at 0, 1/4, ...).
+// Local climate (D-W19): in the tropics every season counts as summer; wet regimes are more frequent where it rains
+// more, fair weather where it is dry, and in the tropics the rain follows the sun (rainy and dry season).
 float WeatherSim::seasonWeight(const Regime& r, double t) const {
-    const float p = yearPhase(t) * 4.0f;
+    const float phase = seasonPhase(t);
+    const float p = phase * 4.0f;
     const int a = static_cast<int>(std::floor(p)) % 4;
     const float f = smooth01(p - std::floor(p));
-    return r.weights[a] * (1.0f - f) + r.weights[(a + 1) % 4] * f;
+    const float calendar = r.weights[a] * (1.0f - f) + r.weights[(a + 1) % 4] * f;
+    const float tropics = smoothstepf(tropicsFrom_, tropicsTo_, static_cast<float>(std::abs(climate_.latitude)));
+    const float w = calendar + (r.weights[2] - calendar) * tropics;
+    const float rainySeason = 1.0f - tropicalRainSeason_ * tropics * std::cos(static_cast<float>(TWO_PI) * phase);
+    const float ratio = std::max(climate_.precipitation * rainySeason, 1.0f) / referencePrecip_;
+    return w * std::clamp(std::pow(ratio, r.wet), 0.05f, 4.0f);
 }
 
 const WeatherSim::Segment& WeatherSim::segmentAt(double t) {
@@ -151,7 +190,7 @@ const WeatherSim::Segment& WeatherSim::segmentAt(double t) {
         for (size_t i = 0; i < regimes_.size(); ++i) {
             // Regimes need a fitting season temperature (no summer haze in winter, no snowfall in summer).
             const Regime& r = regimes_[i];
-            const float seasonTemp = meanTemp_ - seasonAmp_ * std::cos(static_cast<float>(TWO_PI) * yearPhase(start));
+            const float seasonTemp = climate_.meanTemp - climate_.seasonAmp * std::cos(static_cast<float>(TWO_PI) * seasonPhase(start));
             const bool fits = seasonTemp >= r.minTemp && seasonTemp <= r.maxTemp;
             w[i] = fits ? seasonWeight(r, start) * (static_cast<int>(i) == prev ? 0.15f : 1.0f) : 0.0f;
             total += w[i];
@@ -219,9 +258,9 @@ AtmosphereState WeatherSim::air(double t, double shiftHours) {
     const float tempOffset = q.tempOffset + (r.tempOffset - q.tempOffset) * b;
     const float humidityBase = q.humidity + (r.humidity - q.humidity) * b;
     // Temperature at sea level: season (coldest at midwinter), day (warmest at 15 h, damped under clouds), regime.
-    const float season = -std::cos(static_cast<float>(TWO_PI) * yearPhase(t));
+    const float season = -std::cos(static_cast<float>(TWO_PI) * seasonPhase(t));
     const float daily = std::cos(static_cast<float>(TWO_PI) * (hour - 15.0f) / 24.0f) * (1.0f - 0.6f * s.cloudCover);
-    s.temperature = meanTemp_ + seasonAmp_ * season + dailyAmp_ * daily + tempOffset;
+    s.temperature = climate_.meanTemp + climate_.seasonAmp * season + dailyAmp_ * daily + tempOffset;
     s.lapseRate = lapse_;
     // Humidity: highest before dawn.
     s.humidity = std::clamp(humidityBase + 0.15f * std::cos(static_cast<float>(TWO_PI) * (hour - 5.0f) / 24.0f), 0.15f, 1.0f);
@@ -231,7 +270,7 @@ AtmosphereState WeatherSim::air(double t, double shiftHours) {
     float precipitation = std::max(s.rain, s.snow) *
                           (1.0f - showers + showers * smoothstepf(0.35f, 0.75f, noise1(ts / 1.5, seg.seed)) * 1.3f);
     precipitation = std::max(precipitation, 0.95f * wall); // squall line of the cold front
-    if (wall > 0.0f) s.storm = std::max(s.storm, 0.6f * wall * smoothstepf(10.0f, 16.0f, meanTemp_ - seasonAmp_ * std::cos(static_cast<float>(TWO_PI) * yearPhase(t))));
+    if (wall > 0.0f) s.storm = std::max(s.storm, 0.6f * wall * smoothstepf(10.0f, 16.0f, climate_.meanTemp + climate_.seasonAmp * season));
     // Rain or snow by temperature at the valley floor (D-W9: game-scaled lapse rate).
     const float snowShare = smoothstepf(2.0f, -1.0f, s.temperature);
     s.rain = precipitation * (1.0f - snowShare);
@@ -313,7 +352,7 @@ WeatherSim::Info WeatherSim::info() const {
     i.regime = regimes_[it->regime].label;
     i.regimeEnds = it->end + shift;
     if (it + 1 != segments_.end()) i.nextRegime = regimes_[(it + 1)->regime].label;
-    const float p = yearPhase(time_);
+    const float p = seasonPhase(time_);
     i.season = SEASON_NAMES[static_cast<int>(std::floor(p * 4.0f + 0.5f)) % 4];
     i.daysPerYear = static_cast<int>(daysPerYear_);
     i.dayOfYear = static_cast<int>(p * daysPerYear_);

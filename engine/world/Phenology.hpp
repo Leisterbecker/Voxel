@@ -17,7 +17,7 @@ namespace vox {
 
 struct PhenologyParams {
     // Climate (copied from the weather simulation).
-    float meanTemp = 9.0f, seasonAmp = 10.0f, lapse = 0.03f;
+    float meanTemp = 9.0f, seasonAmp = 10.0f, lapse = 0.0065f;
     float climateDays = 365.0f; // real days one game year stands for (degree-day thresholds)
 
     float gddBase = 5.0f;                          // °C
@@ -33,7 +33,7 @@ struct PhenologyParams {
     float litterDepth = 0.05f;                     // m of litter one full fresh leaf fall leaves (under a canopy)
 
     // Altitude bands for the GPU (Atmosphere block) and the per-tree spread in altitude (m).
-    float bandBase = 0.0f, bandStep = 40.0f, jitterMeters = 25.0f;
+    float bandBase = 0.0f, bandStep = 150.0f, jitterMeters = 60.0f;
 
     void load(const nlohmann::json& j); // `phenology` section of weather.json (climate is set separately)
 };
