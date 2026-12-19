@@ -1234,3 +1234,32 @@ Rendering-Plan Punkt 1 (`docs/ideas/jahreszeiten-flora.md`): Vegetation färbt s
 * Später: Phase je Ort aus dem Phänologie-Zustand von weather (Karte statt einer Zahl); Laubfall (Punkt 2) blendet
   im Winter die Blätter aus – bis dahin stehen im Winter fahle Kronen. Kosten: ein Pufferzugriff je Albedo.
 
+
+## D-R12 – Laubfall
+Rendering-Plan Punkt 2 (`docs/ideas/jahreszeiten-flora.md`): Laubbäume und Sträucher verlieren im Herbst ihre Blätter
+und treiben im Frühjahr neu aus; Nadelbäume bleiben grün.
+* **Daten** (`materials.json`): Jahreskurven (D-R11) tragen optional `"foliage": [Austrieb Beginn, Austrieb Ende,
+  Laubfall Beginn, Laubfall Ende]` als Jahresphasen; Materialien mit so einer Kurve bekommen das Flag `MAT_DECIDUOUS`
+  (inline auch je Material neben eigenen Stützstellen). Werte: Birke/Weide 0,29–0,36 / 0,78–0,87, Buche 0,31–0,38 /
+  0,81–0,90, Ahorn 0,31–0,38 / 0,79–0,88, Eiche/Erle 0,33–0,40 / 0,82–0,93, Strauch 0,30–0,37 / 0,80–0,90. Die hellen
+  und dunklen Varianten von Weide und Erle hatten noch keine Kurve und haben jetzt die ihrer Art.
+* **Belaubungsgrad** 0…1 aus der Phase (linear zwischen den Stützstellen). Der Season-Puffer (Binding 31) hat je
+  Material jetzt 5 statt 4 vec4 (`SEASON_STRIDE`), der fünfte ist das Fenster (x < 0 = immergrün); der Puffer ist
+  von `trace.glsl` nach `common.glsl` gewandert. `U.season.z` = 1, solange irgendein Laub ausgedünnt ist (CPU prüft
+  die Fenster je Bild); sonst kostet der Laubfall nichts, im Hochsommer und in Skripten (Phase 0,5) ist alles wie vorher.
+* **Strahlschnitt**: Ein Blattvoxel gilt als Luft, wenn ein Hash über dem Belaubungsgrad liegt (`leafBare`, in
+  `marchLevel` und `voxelAt`, also für alle Strahlen und Ebenen: Primär-, Schatten-, AO-, Abprall-, Niederschlags-
+  und Schneestrahlen). Der Hash mischt 0,4-m-Blöcke (ganze Zweige werden gemeinsam kahl) mit Einzelvoxeln und rechnet
+  in Weltgröße, damit alle Ebenen gleich ausdünnen. Es wird nur entfernt, Belegungsmasken und uniforme Zellen bleiben
+  gültig; uniforme Laub-Chunks werden dann Voxel für Voxel durchlaufen.
+* **Grobe Ebenen**: Die Mip-Kette der Strukturen gibt Kronenvoxeln mit dünnen Ästen meist das Blattmaterial. Ganz kahl
+  zerfielen entfernte Bäume in schwebende Rindenklötze. Ab Ebene 2 bleibt deshalb ein Anteil der Kronenvoxel als
+  Zweigschleier stehen (`twigShare`: 5 % je Ebene ab Ebene 2, höchstens 15 %), gefärbt wie kahle Zweige. Dieselbe Farbe
+  nehmen die letzten Blätter an (unter 30 % Belaubung).
+* **Astskelette** (Rückfrage an worldgen nicht nötig): In Ebene 0 sind Stamm, Äste und die Zweige zu jedem Laubballen
+  vollständig (`drawLobes` zeichnet die Zweige zuerst, die Blätter füllen nur Luft).
+* Schalter `renderer.leafFall` (settings.json `renderer.leafFall`), Test mit `renderer.season 0.05` (Winter),
+  `0.35` (Austrieb), `0.86` (Laubfall).
+* Grenzen: Die Physik (CPU) sieht die Blätter weiter als fest – in kahlen Kronen kann man nicht klettern, darunter
+  merkt man nichts. Laub am Boden (Punkt 4) und fallende Blätter (Punkt 5) folgen; später kommt der Belaubungsgrad je
+  Ort aus dem Phänologie-Zustand von weather statt aus einer Zahl.

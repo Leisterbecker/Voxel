@@ -271,6 +271,13 @@ bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, 
             normal = ivec3(0); normal[axis] = -sgn[axis];
             continue;
         }
+        if ((sv & SLOT_UNIFORM) != 0u && leafBare(sv & 0xFFFFu, L, v)) {
+            // A uniform chunk of deciduous leaves thinned out (D-R12): step voxel by voxel.
+            float tExit = cellExit(ro, invDir, vec3(v), 1.0, axis);
+            normal = ivec3(0); normal[axis] = -sgn[axis];
+            if (tExit >= t) { t = tExit; next = v; next[axis] += sgn[axis]; haveNext = true; }
+            continue;
+        }
         if ((sv & SLOT_UNIFORM) != 0u) {
             h.hit = true; h.t = t; h.voxel = v; h.normal = normal; h.mat = sv & 0xFFFFu; h.level = L;
             if (normal == ivec3(0)) h.normal = startNormal(rd);
@@ -310,7 +317,7 @@ bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, 
         uint m = (be & SLOT_UNIFORM) != 0u ? (be & 0xFFFFu)
                  : (sway ? swayVoxel(v, shift)
                         : brickVoxel((be & BRICK_INDEX) - 1u, local & 7) & ((be & BRICK_SWAY) != 0u ? SWAY_MATERIAL : 0xFFFFu));
-        if (skipMaterial(m, skipMask)) {
+        if (skipMaterial(m, skipMask) || leafBare(m, L, v)) { // bare deciduous leaves count as air (D-R12)
             float tExit = cellExit(ro, invDir, vec3(v), 1.0, axis);
             normal = ivec3(0); normal[axis] = -sgn[axis];
             if (tExit >= t) {
@@ -449,10 +456,11 @@ float voxelAO(int L, ivec3 v, ivec3 n, vec3 hitPosL) {
 
 // Colors over the year (D-R11): up to 4 keys per material (rgb, phase; phase < 0 = unused), cyclic, smooth between
 // neighboring keys. Materials without keys keep their color.
-layout(std430, set = 0, binding = 31) readonly buffer SeasonBuffer { vec4 seasonKeys[]; };
+// The buffer (binding 31) is declared in common.glsl, together with the foliage window (D-R12).
 vec3 seasonColor(uint m, vec3 base) {
     if (float(m) >= U.season.y) return base;
-    vec4 k[4] = vec4[](seasonKeys[m * 4u], seasonKeys[m * 4u + 1u], seasonKeys[m * 4u + 2u], seasonKeys[m * 4u + 3u]);
+    uint o = m * SEASON_STRIDE;
+    vec4 k[4] = vec4[](seasonKeys[o], seasonKeys[o + 1u], seasonKeys[o + 2u], seasonKeys[o + 3u]);
     if (k[0].w < 0.0) return base;
     int n = 1;
     for (int i = 1; i < 4; ++i) if (k[i].w >= 0.0) n = i + 1;
@@ -471,6 +479,9 @@ vec3 seasonColor(uint m, vec3 base) {
 vec3 materialAlbedo(uint m, ivec3 absVoxel, vec3 worldMeters) {
     Material mat = materials[m];
     vec3 c = seasonColor(m, mat.color.rgb);
+    // Leaf fall (D-R12): the last leaves wither to the color of bare twigs, which coarse levels keep as a haze.
+    if (U.season.z > 0.0 && (uint(mat.params.y) & MAT_DECIDUOUS) != 0u)
+        c = mix(vec3(0.085, 0.07, 0.058), c, smoothstep(0.0, 0.3, foliageAmount(m)));
     c *= 1.0 + mat.color.w * (hashF(absVoxel) - 0.5) * 2.0;
     float tint = mat.params.z;
     if (tint > 0.0) {

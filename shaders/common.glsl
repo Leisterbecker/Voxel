@@ -45,7 +45,8 @@ layout(std140, set = 0, binding = 1) uniform Frame {
                          //    density (1/m), w: waterfalls listed
     vec4 falls[8];       // xyz: lip (relative level-0 units), w: drop (level-0 units)
     vec4 fallDirs[8];    // xy: flow direction, z: width (level-0 units)
-    vec4 season;         // x: year phase (0 = midwinter), y: materials in the season buffer (D-R11)
+    vec4 season;         // x: year phase (0 = midwinter), y: materials in the season buffer (D-R11),
+                         //    z: 1 = deciduous leaves are thinned out (D-R12)
 } U;
 
 layout(std430, set = 0, binding = 2) readonly buffer GridBuffer { uint gridSlots[]; };
@@ -104,6 +105,7 @@ const uint MAT_PLANT = 4u;
 const uint MAT_EMISSIVE = 8u;
 const uint MAT_FALL = 16u; // falling water, streaks run down (D-R10)
 const uint MAT_FOAM = 32u; // churning foam, flickers (D-R10)
+const uint MAT_DECIDUOUS = 64u; // leaves that drop in autumn (D-R12)
 
 const float GPOS_INSTANCE = -3.0;
 
@@ -207,8 +209,49 @@ uint brickVoxel(uint brick, ivec3 local) {
     return (word >> ((vi & 1u) * 16u)) & 0xFFFFu;
 }
 
-// Material at a level-relative voxel coordinate (0 if outside or empty).
+// Season data per material (D-R11, D-R12): 4 color keys (rgb, phase; phase < 0 = unused) and the foliage window
+// (leaf-out start/end, leaf fall start/end as year phases; x < 0 = keeps its leaves).
+const uint SEASON_STRIDE = 5u;
+layout(std430, set = 0, binding = 31) readonly buffer SeasonBuffer { vec4 seasonKeys[]; };
+
+uint hash3i(ivec3 p);
+uint voxelAtRaw(int level, ivec3 v);
+
+// Share of a deciduous material's leaves present at the current year phase (D-R12).
+float foliageAmount(uint m) {
+    if (float(m) >= U.season.y) return 1.0;
+    vec4 w = seasonKeys[m * SEASON_STRIDE + 4u];
+    if (w.x < 0.0) return 1.0;
+    float p = U.season.x;
+    float grow = w.y > w.x ? clamp((p - w.x) / (w.y - w.x), 0.0, 1.0) : step(w.x, p);
+    float fall = w.w > w.z ? clamp((p - w.z) / (w.w - w.z), 0.0, 1.0) : step(w.z, p);
+    return grow * (1.0 - fall);
+}
+
+// Leaf fall (D-R12): a deciduous leaf voxel counts as air when its hash lies above the foliage share. The hash mixes
+// 0.4-m blocks (twigs lose their leaves together) with single voxels and uses world-sized cells, so all levels thin
+// out alike. Only ever removes voxels: occupancy masks and uniform cells stay conservative.
+// Coarse levels keep a share of the crown as a twig haze: their mip voxels mostly took the leaves' material where thin
+// branches ran through the crown, so without it bare trees in the distance would fall apart into floating bark
+// cubes. The kept voxels turn twig-colored (materialAlbedo).
+float twigShare(int level) { return level < 2 ? 0.0 : min(0.05 * float(level - 1), 0.15); }
+bool leafBare(uint m, int level, ivec3 v) {
+    if (U.season.z <= 0.0 || m == 0u || (uint(materials[m].params.y) & MAT_DECIDUOUS) == 0u) return false;
+    ivec3 a = v + U.origin.xyz / (1 << level);  // absolute voxel of this level
+    ivec3 blk = (a << level) >> 2;              // its 0.4-m block (level-0 units)
+    float hb = float(hash3i(blk ^ ivec3(0x5bd1e995)) & 0xFFFFu) / 65536.0;
+    float hv = float(hash3i(a * 3 + level) & 0xFFFFu) / 65536.0;
+    return mix(hb, hv, 0.3) >= max(foliageAmount(m), twigShare(level));
+}
+
+// Material at a level-relative voxel coordinate (0 if outside or empty; bare deciduous leaves count as empty).
 uint voxelAt(int level, ivec3 v) {
+    uint m = voxelAtRaw(level, v);
+    return leafBare(m, level, v) ? 0u : m;
+}
+
+// Material at a level-relative voxel coordinate as stored (0 if outside or empty).
+uint voxelAtRaw(int level, ivec3 v) {
     ivec3 c = v >> 5;
     if (!chunkInLevel(level, c)) return 0u;
     uint sv = slotValue(level, c);

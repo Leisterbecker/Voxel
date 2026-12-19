@@ -142,6 +142,9 @@ assets/          JSON-Daten (siehe README)
 * Farben über das Jahr (D-R11): `materials.json` → `"seasons"` (Kurven, bis 4 Stützstellen, `ref` für Varianten) und
   `"season"` je Material; Puffer Binding 31, `seasonColor` in `materialAlbedo`; Phase aus dem Kalender, in Skripten
   0,5 (Hochsommer = eigene Farben), `renderer.season` setzt sie fest.
+* Laubfall (D-R12): Kurven mit `"foliage"`-Fenster machen ihre Materialien laubwerfend (`MAT_DECIDUOUS`); `leafBare`
+  (common.glsl) lässt Blattvoxel über dem Belaubungsgrad in allen Strahlen als Luft gelten, grobe Ebenen behalten
+  einen Zweigschleier; `renderer.leafFall`, Test mit `renderer.season 0.05`.
 * Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Licht (akkumuliert, ohne
   Albedo), 6 AO, 7 Laterne, 8 Wind.
 
