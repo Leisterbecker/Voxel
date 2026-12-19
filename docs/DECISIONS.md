@@ -1393,6 +1393,31 @@ unverändert (`planet.enabled` = false); die Karte ist nur über `--planet-map` 
 Stand mit Seed 1337: Land 34 %, 1,0 % über 2000 m, 0,3 % über 4000 m, −6,1 bis +5,5 km. Gebirge und Hochländer
 werden mit A3 an der Welt feinjustiert.
 
+## D-G18 – Planetenkarte II: Klima je Zelle (noch nicht angeschlossen)
+Spezifikation `docs/ideas/planet-klima.md` A6; zweiter Teil nach D-G17. Weiterhin nur über `--planet-map` sichtbar,
+die Welt ist unverändert. Parameter `worldgen.json` → `planet.climate`.
+- **Temperatur** (Jahresmittel, °C, auf Zellhöhe): Meeresniveau nach Breite (`equatorTemp` 27 → `poleTemp` −18,
+  cos(Breite)^1,1), Abkühlung **6,5 °C je km** (`lapseRate`; heute D-W9 3 °C je 100 m), tiefes Inland in hohen
+  Breiten etwas kälter. **Jahresgang** (halbe Spanne) = |sin Breite| × (4 °C am Meer … 26 °C tief im Inland).
+- **Windgürtel** (`windFromWest`): Passat (Ostwind) bis 30°, Westwinde 30–60°, polare Ostwinde darüber.
+- **Niederschlag**: je Breitenzeile zwei Runden entlang des Windes. Über dem Meer nimmt die Luft Feuchte bis zur
+  Sättigung auf (wärmer = mehr, `oceanRecoverKm`), über Land regnet sie langsam ab (`landDecayKm`) und an Anstiegen
+  stark (`orographicM`: 2600 m Anstieg regnen alles ab) → nasse Luvseiten, trockener Regenschatten. Rückverdunstung
+  über Land hält einen Grundbestand (`recycling`). Breitengang: feuchte Tropen (ITCZ), trockene Subtropen um 26°,
+  feuchte mittlere Breiten, trockene Polarluft. Großräumiges Rauschen (`precipWobble`, `tempWobble`) lässt die Zonen
+  ineinander ausfransen; Weichzeichnen über die Zeilen (`precipBlurKm`).
+- **Kontinentalität** = Landstrecke gegen den Wind seit dem letzten Meer (`inlandKm` 1500) → Jahresgang.
+- **Abfrage** `climateAt(x, z)` (bilinear: Mittel, Jahresgang, Niederschlag, Kontinentalität, Breite); A3 rechnet die
+  Temperatur auf die echte Geländehöhe um, WeatherSim (Abschnitt C, Wetter) kann sie lesen.
+- **Klimaklassen** (Köppen-ähnlich, nur Beschriftung/Karte, `climateClass`): Eis, Tundra, Borealer Wald, Kontinental,
+  Gemäßigt ozeanisch, Feuchte Subtropen, Steppe, Wüste, Savanne, Regenwald. Kartenebenen `temperature`,
+  `precipitation`, `climate`.
+- **Startregion** jetzt zusätzlich gemäßigt (Klasse kontinental oder ozeanisch) und feucht genug für Wald
+  (`startMinPrecip` 550 mm). Seed 1337: 7,5 °C, ±17,8 °C, 921 mm, kontinental, 315 m, 49,9°.
+Anteile auf Land (Seed 1337): Wüste 21 %, Savanne 20 %, Steppe 18 %, Tundra 8 %, gemäßigt ozeanisch 8 %, kontinental
+7 %, Regenwald 7 %, Eis 4 %, feuchte Subtropen 4 %, borealer Wald 2 %. Offen: Monsun und Meeresströmungen (feuchte
+Ostküsten, kühle Westküsten der Subtropen) – die Zonen sind noch recht gürtelförmig; Feinabstimmung mit A3.
+
 ## D-W18 – Kalt- und Warmfronten
 Bisher zog jeder Wechsel der Wetterlage in `transitionHours` (3 h × 30 km/h = 90 km) durch und sah immer wie eine
 Warmfront aus. Wetterlagen tragen jetzt optional `"front": "cold" | "warm"` (`weather.json`):

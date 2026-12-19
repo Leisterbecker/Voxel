@@ -12,7 +12,13 @@
     "arcHeight": 3400, "arcKm": 30, "trenchDepth": 2600, "trenchKm": 55,
     "riftDepth": 700, "riftKm": 45, "oceanRidgeHeight": 2000, "oceanRidgeKm": 90,
     "hotspots": 8, "hotspotHeight": 5200, "hotspotKm": 22,
-    "startLatitude": 50
+    "startLatitude": 50, "startMinPrecip": 550,
+    "climate": {
+      "//": "Klima je Zelle (D-G18): Temperatur nach Breite und Höhe, Jahresgang nach Breite und Kontinentalität, Niederschlag aus Feuchtetransport entlang der Windgürtel",
+      "equatorTemp": 27, "poleTemp": -18, "lapseRate": 6.5, "seasonalitySea": 4, "seasonalityInland": 26, "inlandKm": 1500,
+      "precipMin": 60, "precipMoist": 2300, "precipOrographic": 9, "landDecayKm": 4500, "oceanRecoverKm": 500,
+      "orographicM": 2600, "recycling": 0.45, "precipWobble": 0.9, "tempWobble": 3.0, "precipBlurKm": 24
+    }
   },
   "terrain": {
     "seaLevel": 0.0,

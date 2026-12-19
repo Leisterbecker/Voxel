@@ -100,7 +100,8 @@ assets/          JSON-Daten (siehe README)
   (`pad`, `padBlend`, `padGrass`) und Ausrichtung (`face`: `downhill`/`open`); Testszene `scenes/homesteads.json`.
 * **Planetenkarte** (D-G17, `engine/world/Planet.*`, `worldgen.json` → `planet`): Torus 5000 km, 2-km-Zellen, Plattentektonik
   → Grundhöhe, Breite, Startregion; noch nicht an die Welt angeschlossen (`enabled`). `--planet-map p.bmp
-  [--planet-layer height|plates|crust]`. Nahtloses Rauschen über `NoiseField::torus2D` (braucht `"base": "simplex"`).
+  [--planet-layer height|plates|crust|temperature|precipitation|climate]`; Klima je Zelle (D-G18, `climateAt`).
+  Nahtloses Rauschen über `NoiseField::torus2D` (braucht `"base": "simplex"`).
 
 ### GPU
 

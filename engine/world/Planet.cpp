@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <format>
 #include <future>
 #include <thread>
 
@@ -348,9 +349,12 @@ PlanetMap::PlanetMap(const nlohmann::json& def, int seed) {
         }
     }
 
+    buildClimate(def, seed);
+
     // --- Start region: temperate hill country near the start latitude.
     {
         const double lat0 = def.value("startLatitude", 50.0);
+        const float minRain = def.value("startMinPrecip", 550.0f);
         float best = -1e30f;
         for (int j = 0; j < h_; ++j) {
             const double lat = latitudeOfRow(j);
@@ -368,8 +372,12 @@ PlanetMap::PlanetMap(const nlohmann::json& def, int seed) {
                 }
                 if (coast || hi > 1400.0f) continue;
                 const float relief = hi - lo; // some hills, but no mountains
+                const size_t kc = index(i, j);
+                const int cls = climateClass(temp_[kc], tamp_[kc], precip_[kc]);
+                if ((cls != 3 && cls != 4) || precip_[kc] < minRain) continue; // temperate and moist enough for forest
                 const float score = -std::abs(static_cast<float>(lat - lat0)) * 40.0f - std::abs(e - 300.0f) * 0.2f -
-                                    std::abs(relief - 250.0f) * 0.3f + hashToFloat(hash2(i, j, 0x57A7)) * 20.0f;
+                                    std::abs(relief - 250.0f) * 0.3f - std::abs(precip_[kc] - 750.0f) * 0.05f +
+                                    hashToFloat(hash2(i, j, 0x57A7)) * 20.0f;
                 if (score > best) best = score, start_ = ivec2(i, j);
             }
         }
@@ -386,6 +394,18 @@ PlanetMap::PlanetMap(const nlohmann::json& def, int seed) {
     }
     stats_.landShare = static_cast<float>(landCells) / N;
     stats_.above2000 = static_cast<float>(a2) / N, stats_.above4000 = static_cast<float>(a4) / N;
+    {
+        std::vector<size_t> cls(CLIMATE_CLASSES, 0);
+        for (size_t k = 0; k < N; ++k)
+            if (elev_[k] > 0.0f) ++cls[climateClass(temp_[k], tamp_[k], precip_[k])];
+        std::string line;
+        for (int c = 0; c < CLIMATE_CLASSES; ++c)
+            line += std::format("{} {:.0f} %{}", climateClassName(c), 100.0 * cls[c] / std::max<size_t>(1, landCells), c + 1 < CLIMATE_CLASSES ? ", " : "");
+        const size_t ks = index(start_.x, start_.y);
+        log::info("Planet climate on land: {}", line);
+        log::info("Start region: {:.1f} C mean, +-{:.1f} C over the year, {:.0f} mm/a, continentality {:.2f} -> {}", temp_[ks], tamp_[ks],
+                  precip_[ks], cont_[ks], climateClassName(climateClass(temp_[ks], tamp_[ks], precip_[ks])));
+    }
     stats_.buildSeconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     log::info("Planet {}x{} km ({} m cells, {} plates): land {:.0f} %, >2000 m {:.1f} %, >4000 m {:.2f} %, {:.0f}..{:.0f} m, "
               "start cell {},{} at {:.1f} deg ({:.0f} m); built in {:.1f} s",
@@ -444,6 +464,18 @@ std::vector<u32> PlanetMap::render(const std::string& layer, int size, int* outH
                 } else if (layer == "crust") {
                     c = vec3(std::clamp(crust_[k] * 0.8f + 0.2f, 0.0f, 1.0f));
                     if (std::abs(crust_[k] - landLevel_) < 0.012f) c = vec3(0.9f, 0.2f, 0.1f);
+                } else if (layer == "temperature") {
+                    static const vec4 T[] = {{0.55f, 0.35f, 0.75f, -25}, {0.25f, 0.45f, 0.90f, -10}, {0.55f, 0.80f, 0.95f, 0},
+                                             {0.55f, 0.80f, 0.40f, 10},  {0.95f, 0.85f, 0.35f, 20},  {0.85f, 0.25f, 0.15f, 30}};
+                    c = ramp(T, 6, temp_[k]);
+                    if (elev_[k] <= 0.0f) c = glm::mix(c, vec3(0.1f, 0.15f, 0.3f), 0.55f);
+                } else if (layer == "precipitation") {
+                    static const vec4 P[] = {{0.80f, 0.65f, 0.40f, 0}, {0.90f, 0.85f, 0.55f, 300}, {0.55f, 0.78f, 0.40f, 800},
+                                             {0.20f, 0.60f, 0.35f, 1500}, {0.10f, 0.40f, 0.60f, 2500}, {0.15f, 0.15f, 0.55f, 4000}};
+                    c = ramp(P, 6, precip_[k]);
+                    if (elev_[k] <= 0.0f) c = glm::mix(c, vec3(0.1f, 0.15f, 0.3f), 0.6f);
+                } else if (layer == "climate") {
+                    c = elev_[k] <= 0.0f ? vec3(0.12f, 0.22f, 0.42f) : climateClassColor(climateClass(temp_[k], tamp_[k], precip_[k]));
                 } else { // height with hillshade from the north-west
                     const float e = elev_[k];
                     c = e < 0.0f ? ramp(SEA, 4, e) : ramp(LAND, 6, e);
@@ -460,6 +492,128 @@ std::vector<u32> PlanetMap::render(const std::string& layer, int size, int* outH
             }
     });
     return img;
+}
+
+// ------------------------------------------------------------------------------------------ climate (D-G18)
+
+int PlanetMap::windFromWest(double lat) {
+    const double a = std::abs(lat);
+    return (a >= 30.0 && a < 60.0) ? 1 : -1; // westerlies between 30 and 60 degrees, easterlies (trades, polar) elsewhere
+}
+
+void PlanetMap::buildClimate(const nlohmann::json& planetDef, int seed) {
+    const nlohmann::json def = planetDef.value("climate", nlohmann::json::object());
+    const double km = cell_ / 1000.0;
+    const size_t N = elev_.size();
+    const float lapse = def.value("lapseRate", 6.5f) / 1000.0f;          // deg C per m
+    const float tEq = def.value("equatorTemp", 27.0f), tPole = def.value("poleTemp", -18.0f);
+    const float ampSea = def.value("seasonalitySea", 4.0f), ampLand = def.value("seasonalityInland", 26.0f);
+    const float inlandKm = def.value("inlandKm", 1500.0f);
+    const float pMin = def.value("precipMin", 60.0f), pMoist = def.value("precipMoist", 2300.0f);
+    const float pOrog = def.value("precipOrographic", 9.0f);             // mm/a per (m rise per km) and unit moisture
+    const float landDecayKm = def.value("landDecayKm", 4500.0f), recoverKm = def.value("oceanRecoverKm", 500.0f);
+    const float orographicM = def.value("orographicM", 2600.0f);        // rise (m) that rains out all moisture
+    const float recycle = def.value("recycling", 0.45f);                  // moisture floor over land (share of saturation)
+    temp_.resize(N), tamp_.resize(N), precip_.resize(N), cont_.resize(N);
+    // Zonal pattern of rain: wet tropics (ITCZ), dry subtropics, wet mid-latitudes, dry polar air.
+    auto zonal = [&](double lat) {
+        const double a = std::abs(lat);
+        const double f = 0.45 + 1.05 * std::exp(-sq(static_cast<float>(lat / 9.0))) - 0.5 * std::exp(-sq(static_cast<float>((a - 26.0) / 7.0))) +
+                         0.4 * std::exp(-sq(static_cast<float>((a - 52.0) / 12.0))) - 0.3 * smooth(62.0f, 85.0f, static_cast<float>(a));
+        return std::clamp(static_cast<float>(f), 0.06f, 1.6f);
+    };
+    parallelRows(h_, [&](int j0, int j1) {
+        for (int j = j0; j < j1; ++j) {
+            const double lat = latitudeOfRow(j);
+            const float cl = static_cast<float>(std::cos(lat * PI / 180.0));
+            const float tSea = tPole + (tEq - tPole) * std::pow(cl, 1.1f);
+            const float sat = 0.2f + 0.8f * smooth(-12.0f, 28.0f, tSea); // warm air carries more water
+            const float zf = zonal(lat);
+            const int dir = windFromWest(lat);
+            // Two laps along the row in the wind direction: moisture picked up over the sea rains out over land, most on
+            // the windward side of mountains; the lee stays dry. Upwind land distance = continentality.
+            float m = sat * 0.6f, inland = 0.0f, ePrev = 0.0f;
+            for (int lap = 0; lap < 2; ++lap)
+                for (int s = 0; s < w_; ++s) {
+                    const int i = dir > 0 ? s : w_ - 1 - s;
+                    const size_t k = static_cast<size_t>(j) * w_ + i;
+                    const float e = elev_[k];
+                    float p = 0.0f;
+                    if (e <= 0.0f) {
+                        m += (sat - m) * std::min(1.0f, static_cast<float>(km) / recoverKm);
+                        inland = std::max(0.0f, inland - static_cast<float>(km) * 4.0f); // sea air: maritime again quickly
+                        p = zf * (pMin + pMoist * m * 0.8f);
+                        ePrev = 0.0f;
+                    } else {
+                        const float rise = std::max(0.0f, e - ePrev);
+                        const float before = m;
+                        const float loss = std::min(1.0f, static_cast<float>(km) / landDecayKm + rise / orographicM);
+                        m -= m * loss;
+                        m = std::max(m, recycle * sat * (1.0f - std::min(1.0f, rise / orographicM * 4.0f))); // evapotranspiration
+                        inland += static_cast<float>(km);
+                        p = zf * (pMin + pMoist * m) + pOrog * before * rise / static_cast<float>(km) * std::max(0.4f, zf);
+                        ePrev = e;
+                    }
+                    if (lap == 1) {
+                        precip_[k] = p;
+                        cont_[k] = smooth(0.0f, inlandKm, inland);
+                        const float alt = std::max(0.0f, e);
+                        temp_[k] = tSea - lapse * alt - 2.0f * cont_[k] * smooth(40.0f, 70.0f, static_cast<float>(std::abs(lat)));
+                        tamp_[k] = std::max(1.0f, static_cast<float>(std::abs(std::sin(lat * PI / 180.0))) *
+                                                      (ampSea + (ampLand - ampSea) * (e > 0.0f ? cont_[k] : 0.0f)));
+                    }
+                }
+        }
+    });
+    // Large-scale wobble: climate zones fray into each other instead of running as straight belts.
+    {
+        std::vector<float> np, nt;
+        torusField(NoiseField(noiseDef(def, "precipWobble", 1.0 / 9.0e5, 4), seed, 1.0f), w_, h_, cell_, np);
+        torusField(NoiseField(noiseDef(def, "tempWobble", 1.0 / 1.2e6, 3), seed, 1.0f), w_, h_, cell_, nt);
+        const float pw = def.value("precipWobble", 0.9f), tw = def.value("tempWobble", 3.0f);
+        for (size_t k = 0; k < N; ++k) precip_[k] *= std::max(0.2f, 1.0f + pw * np[k]), temp_[k] += tw * nt[k];
+    }
+    // Rows are independent above: blur across them so the rain pattern has no streaks.
+    blurTorus(precip_, w_, h_, std::max(1, static_cast<int>(def.value("precipBlurKm", 24.0) / km)), 2);
+    blurTorus(cont_, w_, h_, std::max(1, static_cast<int>(40.0 / km)), 1);
+}
+
+PlanetMap::ClimateSample PlanetMap::climateAt(double xMeters, double zMeters) const {
+    const double gx = xMeters / cell_ - 0.5, gz = zMeters / cell_ - 0.5;
+    const int ix = static_cast<int>(std::floor(gx)), iz = static_cast<int>(std::floor(gz));
+    const float tx = static_cast<float>(gx - ix), tz = static_cast<float>(gz - iz);
+    auto bl = [&](const std::vector<float>& f) {
+        return glm::mix(glm::mix(f[index(ix, iz)], f[index(ix + 1, iz)], tx), glm::mix(f[index(ix, iz + 1)], f[index(ix + 1, iz + 1)], tx), tz);
+    };
+    ClimateSample c;
+    c.tempMean = bl(temp_), c.tempAmp = bl(tamp_), c.precip = bl(precip_), c.continentality = bl(cont_);
+    c.latitude = latitude(zMeters);
+    return c;
+}
+
+int PlanetMap::climateClass(float t, float a, float p) {
+    const float warm = t + a, cold = t - a;
+    if (warm < 0.0f) return 0;                               // ice
+    if (warm < 10.0f) return 1;                              // tundra
+    const float dry = 20.0f * std::max(t, 0.0f) + 200.0f;  // Koeppen-like aridity limit (mm/a)
+    if (p < dry * 0.5f) return 7;                            // desert
+    if (p < dry) return 6;                                   // steppe
+    if (cold >= 18.0f) return p > 1700.0f ? 9 : 8;           // rain forest / savanna
+    if (cold < -3.0f) return warm < 16.0f ? 2 : 3;           // boreal / continental
+    return warm >= 22.0f ? 5 : 4;                            // humid subtropical / temperate oceanic
+}
+
+const char* PlanetMap::climateClassName(int c) {
+    static const char* names[CLIMATE_CLASSES] = {"Eis",          "Tundra",      "Borealer Wald", "Kontinental", "Gemäßigt ozeanisch",
+                                                 "Feuchte Subtropen", "Steppe", "Wüste",         "Savanne",     "Regenwald"};
+    return names[std::clamp(c, 0, CLIMATE_CLASSES - 1)];
+}
+
+vec3 PlanetMap::climateClassColor(int c) {
+    static const vec3 colors[CLIMATE_CLASSES] = {{0.95f, 0.97f, 1.0f}, {0.62f, 0.70f, 0.72f}, {0.18f, 0.40f, 0.38f}, {0.35f, 0.58f, 0.62f},
+                                                 {0.30f, 0.62f, 0.30f}, {0.55f, 0.75f, 0.25f}, {0.85f, 0.78f, 0.45f}, {0.95f, 0.85f, 0.55f},
+                                                 {0.85f, 0.60f, 0.25f}, {0.05f, 0.45f, 0.12f}};
+    return colors[std::clamp(c, 0, CLIMATE_CLASSES - 1)];
 }
 
 } // namespace vox
