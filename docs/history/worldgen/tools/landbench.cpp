@@ -11,7 +11,7 @@ int main() {
     const float vs = 0.1f; const int levels = 6;
     MaterialRegistry mats; mats.loadFromJson(loadAsset("materials.json"));
     StructureLibrary st; st.load(loadAsset("structures.json"), mats, levels, vs);
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), mats, st, vs, levels);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), mats, st, vs, levels);
     auto t0 = std::chrono::steady_clock::now();
     double acc = 0; u32 r = 0;
     for (int i = 0; i < 1000000; ++i) { LandMix m = gen.landscapeAt(i * 37.0, (i % 1000) * 53.0); acc += m.w[0]; r ^= m.region; }
