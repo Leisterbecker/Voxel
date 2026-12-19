@@ -127,6 +127,12 @@
     {"id": "farmstead", "//": "Verlassener Hof (D-G16): ruined longhouse, barn, well, orchard, scarecrow, dry-stone walls", "generator": "farmstead", "variants": 3, "sink": 0, "replaceSolid": true,
      "cover": {"material": "ivy", "alt": "ivy_light", "amount": 0.6, "height": 3.5}},
     { "id": "stone_circle", "generator": "stone_circle", "variants": 3, "sink": 0.2 },
-    { "id": "ruins", "cover": { "material": "ivy", "alt": "ivy_light", "amount": 0.55, "height": 3.5 }, "generator": "ruins", "variants": 5, "sink": 0.2, "replaceSolid": true }
+    { "id": "ruins", "cover": { "material": "ivy", "alt": "ivy_light", "amount": 0.55, "height": 3.5 }, "generator": "ruins", "variants": 5, "sink": 0.2, "replaceSolid": true },
+    { "id": "mountain_pine", "//": "Latsche/Krummholz an der Baumgrenze (D-G22)", "generator": "krummholz", "variants": 10, "sink": 0.1 },
+    { "id": "mountain_pine_low", "//": "kleine Latsche fuer dichte Bestaende (Ebene small)", "generator": "krummholz", "variants": 8, "sink": 0.1, "params": { "height": [0.7, 1.4], "spread": [1.1, 2.0], "stemsMin": 3, "stemsMax": 6 } },
+    { "id": "spruce_stunted", "//": "Kuemmerfichte im Kampfwald (D-G22)", "generator": "tree_conifer", "variants": 8, "params": { "height": [2.5, 5.5], "trunkRadius": [0.12, 0.2], "crownRadius": [0.7, 1.2], "crownBase": [0.02, 0.08] } },
+    { "id": "dwarf_birch", "//": "Zwergbirke (Tundra, D-G22)", "generator": "bush", "variants": 8, "sink": 0.05, "params": { "leaves": "birch_leaves_dark", "leavesAlt": "moss", "leavesLight": "birch_leaves", "radius": [0.3, 0.55], "berryChance": 0.0 } },
+    { "id": "dwarf_willow", "//": "Zwergweide, flach (Tundra, D-G22)", "generator": "bush", "variants": 6, "sink": 0.05, "params": { "leaves": "birch_leaves_dark", "leavesAlt": "moss", "leavesLight": "birch_leaves", "radius": [0.18, 0.3], "berryChance": 0.0 } },
+    { "id": "lichen_rock", "//": "Fels mit gelben Flechten (Tundra)", "generator": "rock", "variants": 8, "params": { "size": [0.3, 0.9], "moss": "lichen_yellow", "mossAmount": 0.22, "facets": 3 } }
   ]
 }

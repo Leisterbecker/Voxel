@@ -546,6 +546,55 @@ VoxelModel treePine(Ctx& c) {
     return b.build();
 }
 
+// Krummholz / mountain pine (Latsche, D-G22): several stems creep out low from the root, bend up at their tips
+// ("knees" under snow load) and carry dense needle cushions - a low, wide shrub at the tree line.
+VoxelModel krummholz(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId bark = c.mat("bark", "pine_bark");
+    const LeafTones tones = leafTones(c, "pine_needles_dark", "spruce_needles_dark", "pine_needles");
+    const float height = c.lenRange("height", 10, 22);
+    const float spread = c.lenRange("spread", 15, 32);
+    FoliageStyle def;
+    def.puffR = vec2(1.3f, 2.2f); // fine needle tufts, flat cushions
+    def.puffsPerLobe = 14;
+    def.squash = 0.42f;
+    def.flatBottom = -0.2f;
+    def.branchR = 0.7f;
+    const FoliageStyle st = foliageStyle(c, def);
+    const int ext = extentFor(spread * 1.2f);
+    ModelBuilder b({-ext, -6, -ext}, {ext, static_cast<int>(height) + 14, ext}, c.scale);
+    std::vector<std::vector<vec3>> skeleton;
+    std::vector<Puff> lobes;
+    const int stems = rng.rangeInt(static_cast<int>(c.num("stemsMin", 4)), static_cast<int>(c.num("stemsMax", 8)));
+    const float az0 = rng.range(0, 2 * PI);
+    for (int i = 0; i < stems; ++i) {
+        const float az = az0 + i * 2 * PI / stems + rng.range(-0.5f, 0.5f);
+        const vec3 dir(std::cos(az), 0.0f, std::sin(az));
+        const float len = spread * rng.range(0.55f, 1.0f);
+        // Creeping part close to the ground, then a knee that turns upwards.
+        const vec3 a(rng.range(-1.5f, 1.5f), 0.5f, rng.range(-1.5f, 1.5f));
+        const vec3 knee = a + dir * len * rng.range(0.55f, 0.75f) + vec3(0, rng.range(1.0f, 3.5f), 0);
+        const vec3 tip = knee + dir * len * rng.range(0.2f, 0.35f) + vec3(0, height * rng.range(0.55f, 1.0f), 0);
+        const std::vector<vec3> low = limb(rng, a, knee, 2.0f);
+        const std::vector<vec3> up = limb(rng, knee, tip, 2.5f);
+        drawLimb(b, low, 1.4f, 1.0f, bark);
+        drawLimb(b, up, 1.0f, 0.6f, bark);
+        skeleton.push_back(low);
+        skeleton.push_back(up);
+        // Needle cushions along the upper half of the stem and around its tip.
+        const int n = rng.rangeInt(3, 5);
+        for (int k = 0; k < n; ++k) {
+            const float t = rng.range(0.35f, 1.0f);
+            const vec3 at = t < 0.5f ? glm::mix(knee, tip, t) : glm::mix(knee, tip, t);
+            const float r = rng.range(c.lenNum("lobeMin", 3.5f), c.lenNum("lobeMax", 5.5f));
+            lobes.push_back({at + vec3(rng.range(-2, 2), rng.range(-0.5f, 1.5f), rng.range(-2, 2)), r});
+        }
+    }
+    const vec3 center(0.0f, height * 0.55f, 0.0f), radii(spread, height * 0.6f, spread);
+    drawLobes(b, rng, lobes, skeleton, center, radii, bark, tones, st);
+    return b.build();
+}
+
 VoxelModel treeAcacia(Ctx& c) {
     Rng& rng = c.rng;
     const MaterialId bark = c.mat("bark", "acacia_bark");
@@ -2690,6 +2739,7 @@ const std::unordered_map<std::string, GenFn>& registry() {
         {"erratic", erratic},              {"rock_arch", rockArch},       {"rock_needle", rockNeedle},
         {"hunting_stand", huntingStand},   {"charcoal_site", charcoalSite},
         {"hermitage", hermitage},          {"farmstead", farmstead},
+        {"krummholz", krummholz},
     };
     return r;
 }

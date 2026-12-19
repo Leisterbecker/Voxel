@@ -223,6 +223,10 @@ Weiter offen: Gras nach der Phänologie (`grassDry`), feinere Schneespuren (mit 
   - [x] A3a Grundhöhe aus der Karte, Startregion, Senken durchbrechen, Höhenbezug für Wetter (D-G19)
   - [x] A3b Biomwahl aus dem Klima (`climateAt`, Temperatur auf echte Höhe), Baum-/Schneegrenze (D-G20)
   - [x] A3c Bookmarks, Szenen, `overview.json` neu, Höhenfenster der Orte (D-G21)
+- [ ] Klimabiome mit eigener Vegetation (Wunsch des Nutzers)
+  - [x] Krummholz, Tundra, Firn (D-G22)
+  - [ ] Steppe, Halbwüste, Wüste
+  - [ ] Mittelmeer-Hartlaub, Savanne, Tropenwald
 - [ ] B Flussnetz über den Planeten, Fernfeld (Rendering), Wolken in der Höhe (Wetter/Rendering)
 - [ ] C Jahreszeiten je Ort (Wetter)
   - [x] C1 Wettersimulation nach dem Klima am Spieler: Temperatur, Jahresgang, Niederschlag, Breite für die Sonne,
