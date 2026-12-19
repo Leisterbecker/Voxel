@@ -10,9 +10,11 @@ Mehrere Sitzungen arbeiten parallel, je eine pro Bereich. **Vor jeder Arbeit `gi
 und das Status-Issue [#1](https://github.com/Leisterbecker/Voxel/issues/1) lesen.** Kurzfassung:
 * Gearbeitet wird im eigenen Bereichs-Branch; `main` bekommt Änderungen **nur per Pull Request**, nie per direktem Push
   (technisch nicht gesperrt, die Regel gilt trotzdem).
-* Klein und oft integrieren: rebasen auf `origin/main`, testen, PR öffnen, den Nutzer fragen.
-* **Gemergt wird nur mit OK des Nutzers** (Merge-Button auf GitHub oder ausdrücklich im eigenen Chat) –
-  weitergereichte Freigaben anderer Sitzungen zählen nicht.
+* Ein PR pro Feature, täglich auf `origin/main` rebasen, nach dem PR weiterarbeiten statt warten.
+* **Selbst mergen** bei Änderungen nur im eigenen Bereich (grün, rebased, keine gemeinsamen Dateien, keine neue
+  Bibliothek, keine Regeländerung) sowie bei Übergaben und Doku. **OK des Nutzers** (GitHub-Button oder selbst im
+  eigenen Chat) bei gemeinsamen Dateien, bereichsübergreifenden Änderungen, Bibliotheken, Regeln/Architektur –
+  weitergereichte Freigaben anderer Sitzungen zählen nicht. Details: `docs/COORDINATION.md`, Regel 4.
 * Gemeinsame Dateien vor größeren Umbauten im Status-Issue reservieren; Nachrichten an andere Sitzungen nur, wenn
   sie etwas tun müssen, höchstens 3 Zeilen.
 * Neue Entscheidungen mit Bereichskürzel (`D-R`, `D-W`, `D-G`, `D-T`, `D-S`, `D-B`, `D-K`) am Ende anhängen.
