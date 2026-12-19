@@ -49,7 +49,7 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa (.comp) + common.glsl,
-                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl
+                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -136,6 +136,9 @@ assets/          JSON-Daten (siehe README)
   Schnee aktiv (`snow_surface.comp`, `snow_max.comp` im Slot „sky“), Schnitt im Primärstrahl vor dem Voxeltreffer;
   `renderer.snowRelief.strength 0` schaltet ab. Sonnenstrahlen prüfen den Schnee auf 4 m (`shadowRange`), Schneetreffer
   bekommen Verdeckung aus den Nachbarspalten (`snowAO`, D-R7).
+* Wasser in Bewegung (D-R10, `shaders/waterfx.glsl`): Materialien mit `"animate": "fall"|"foam"` (Schlieren laufen nach
+  unten, Schaum flackert, in `materialAlbedo`); die 8 nächsten Wasserfälle (`waterfallsNear`) als Uniforms → Gischtnebel
+  am Fuß nach dem TAA (Farbe aus der Bildumgebung), aufgewühlte Normale im Becken; `settings.json` → `renderer.waterFx`.
 * Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Licht (akkumuliert, ohne
   Albedo), 6 AO, 7 Laterne, 8 Wind.
 

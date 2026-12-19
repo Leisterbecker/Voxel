@@ -209,6 +209,7 @@ private:
     std::unique_ptr<AssetWatcher> watcher_;
     bool autoReload_ = true;
     float timeSpeed_ = 1.0f; // in-game hours per real minute while time runs
+    int fallCountdown_ = 0;  // frames until the waterfalls near the camera are listed again (D-R10)
     float animTime_ = -1.0f; // shader animation time (clouds); < 0: real time. Fixed in automated runs
     bool quit_ = false;
 
