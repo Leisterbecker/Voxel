@@ -1054,6 +1054,402 @@ Bedeckungsunterschied; `weather` druckt das Profil; `front test <km>` legt eine 
 Regenschleier unter der Front fehlen noch; ein Wetterlagen-Übergang ist transitionHours × speedKmh breit (Standard
 90 km, eher Warm- als Kaltfront).
 
+## D-W14 – Sonnenbahn nach Breitengrad und Jahreszeit
+Sonne und Mond laufen nicht mehr auf einer festen Bahn (Aufgang 6 Uhr, Untergang 18 Uhr), sondern nach der
+Himmelsmechanik: Deklination aus der Jahresphase (Achsneigung 23,44°, tiefste Sonne zur Wintermitte), Stundenwinkel aus
+der Uhrzeit, Breitengrad aus `atmosphere.json` → `sunPath` (Standard 50°; setzt auch die Höhe des Himmelspols für die
+Sterne). Mittags steht die Sonne im Süden (+z). Bei 50° ergibt das im Winter 8–16 Uhr Tag und 17° Mittagshöhe, im
+Sommer 4–20 Uhr und 63°. Der Mond hängt um seine Phase hinterher und steht auf der Ekliptik eine halbe Phase weiter:
+Vollmond im Winter hoch, im Sommer tief.
+Die Jahreszeit kommt aus dem Kalender der Wettersimulation (`WeatherSim::yearPhase`, 40 Tage je Jahr), auch wenn die
+Simulation das Wetter gerade nicht steuert; Sonne, Temperatur und Schnee passen so zusammen. Alles, was Tag und Nacht
+aus der Sonnenhöhe ableitet (Licht, Himmel, Sterne, Tiere über `SkyLight::day`), folgt von selbst. Feste Uhrzeiten
+bleiben: Tagesablauf in `weather.json`, Morgennebel der Simulation (4–10 Uhr). `sunPath.seasons false` = alte Bahn.
+Test: `weather` druckt Aufgang, Untergang und Mittagshöhe des Tages (`weather day <n>` wechselt den Tag).
+
+## D-R7 – Schatten und Verdeckung des Schnee-Höhenfelds
+D-R6 zeichnete den Schnee nur für Primärstrahlen; Spurwände und Schneekanten warfen keinen Schatten, Spuren wirkten
+bei Sonne flach. Jetzt:
+* **Sonnenschatten**: Der Sonnenstrahl jedes Treffers (Welt und Instanzen, auch der Abzug der Instanzschatten) prüft
+  nach dem Voxelschatten zusätzlich `snowTrace` in derselben gejitterten Richtung, nur auf kurzer Strecke
+  (`renderer.snowRelief.shadowRange`, 4 m): Schneekanten, Spurwände und Ränder werfen weiche Schatten auf Schnee,
+  Halmspitzen, Steine und Tierbeine. Längere Schatten des Schnees gibt es nicht (der Schnee ist höchstens Kniehoch).
+* **Verdeckung** (`snowAO`, nur für Schneetreffer): je 8 Richtungen der steilste Anstieg zu den Nachbarspalten in 1, 2
+  und 4 Spalten Abstand als Sinus des Horizontwinkels, gemittelt; multipliziert die Voxel-AO (wirkt so auf das
+  indirekte Licht). Spursohlen und der Fuß von Kanten werden dunkler, offener Schnee bleibt 1. 24 Lesezugriffe auf die
+  Oberflächenkarte, keine Strahlen.
+* Abprallstrahlen sehen den Schnee weiterhin nicht.
+Kosten (lavapipe, Dorf bei 25 cm Schnee, klar, 16 Uhr, abwechselnd): Raymarch 153 → 164 ms (+7 %, große Streuung),
+gesamt +3 %. Ohne Schnee unverändert (der Test steigt sofort aus). `shadowRange 0` schaltet die Schatten ab.
+
+## D-G12 – Großformen III: Klammen
+Roadmap „Welt mit Charakter“, Punkt 4. Eine Klamm ist eine schmale, tiefe Felsspalte, durch die ein Bach läuft. Die
+Erosion der Hydrologie (8-m-Raster, Stream Power) gräbt dagegen immer V-Täler, und die Uferböschung (`bankSlope`) legt
+jede Rinne flach. Klammen entstehen deshalb gezielt in der Hydrologie-Kachel (`hydrology.gorges`):
+- **Erkennung beim Kachelbau**, je Knoten eines Flusslaufs: das erodierte Grobgelände in `band` (40 m) quer zum Fluss
+  auf beiden Seiten. Der niedrigere Rand liegt `depth` (10–20 m) über dem Wasser, und auf halbem Weg ist das Gelände
+  schon deutlich höher (kein einseitiger Hang): Der Bach schneidet durch einen Rücken. Breite Flüsse (> `maxWidth`) nie;
+  an der Quelle nie (Anstieg über die ersten Knoten). Die Stärke wird entlang des Laufs geglättet und je Segment
+  gespeichert (`ga/gb`, Randhöhe `rimA/rimB`).
+- **Form beim Abtasten** (`sampleRivers`): erst wird im Band das grobe Gelände bis zur Randhöhe angehoben (das Feinrelief
+  bleibt obenauf, die Kachel speichert dafür das erodierte Grobgelände `coarse`), dann schneidet die normale Rinne mit
+  fast senkrechten Wänden (`wall`) statt einer breiten Böschung ein. Ergebnis: 3–6 m breite, 20–40 m tiefe Spalten; das
+  Wasser fällt darin in Stufen (Wasserfälle folgen).
+- Klammen sind selten: Die meisten Bäche fließen um die Gebirgsstöcke herum oder in breiten Tälern. Gefunden werden sie
+  über die Kartendifferenz (`--map-layer height` alt/neu) oder die Testszene `scenes/gorges.json`.
+Kosten: Hydrologie-Kachel ≈ +5 % (290 → 310 ms, Speicher +0,5 MB je Kachel), Chunk-Generierung unverändert.
+
+## D-R8 – Leuchtende Voxel auch in gröberen Ebenen direkt abtasten
+D-R2 tastete Lampen nur für Treffer in Ebene 0 ab, und die Lichtliste enthielt nur Kästen aus Ebene-0-Chunks. Bei
+kleinem Gitter (`headless.json`: Ebene 0 reicht ±19 m, das LOD-Ellipsoid noch weniger) liegen beleuchtete Wände schon
+in Ebene 1 oder 2 und bekamen Lampenlicht nur über den zufälligen indirekten Strahl.
+* **Liste aus allen Ebenen**: `GpuWorld` baut beim Grid-Upload jeder Ebene deren Kästen (die Records führen sie ohnehin
+  je Chunk), in Ebene-0-Voxeln. `lights()` liefert Ebene 0 und je gröbere Ebene die Kästen, die die Box der nächst-
+  feineren Ebene nicht berühren (dort zeigt die feinere Ebene dieselbe Lampe; teilweise überlappende Kästen am Rand
+  fallen weg und bleiben beim Abprall). Der Renderer wählt wie bisher die 32 mit dem größten Beitrag an der Kamera.
+* **Abtastung auf jeder Ebene**: Ein Treffer der Ebene L tastet die Kästen auf das Voxelraster von L vergrößert ab
+  (`lightBoxAt`; grobe Lampenvoxel entstehen per Mehrheit aus 2^L feinen und liegen darin) und schickt den
+  Schattenstrahl ab Ebene L, wie seinen indirekten Strahl. Ein Voxel der Ebene l gehört zu einem Licht, wenn Material
+  und Mittelpunkt im auf l vergrößerten Kasten passen (`voxelOfLight`) – dieselbe Regel nutzen Schattenstrahl und
+  Abprall-Ausschluss (`emissionSampledDirectly`), so wird nichts doppelt oder gar nicht gezählt. Ebene 0 unverändert.
+Messung (lavapipe, Nacht, 30 m vor der Laterne in Steinbrunn, Wand in Ebene 1/2, 8 Bilder bei stehender Kamera):
+zeitliche Standardabweichung Fassade mit Lampen 0,87 → 0,63, Boden an der Laterne 1,39 → 1,32, Wand daneben gleich;
+mittlere Helligkeit gleich (13,2/13,1, 26,7/26,8, 22,9/23,0). Kosten: indirekter Pass +18 %, gesamt ≈ +7 % (nachts,
+große Streuung); tags fallen die meisten Lichter unter `renderer.lightThreshold` und kosten nichts. `stats` nennt die
+Kästen je Ebene.
+
+## D-W15 – Regenschleier unter entfernten Schauern
+Regen ist nicht mehr nur lokal (Partikel, Nässe): `applyRainShafts` (atmosphere.glsl, aufgerufen in `composite.comp`
+nach dem Dunst) legt zwischen Wolkenbasis und Boden ein Medium, wo das Frontprofil (D-W13) Niederschlag meldet. Regen
+fällt dort, wo die Wolken darüber dicht sind (Bedeckung am Punkt, an dem der Tropfen die Wolke verließ – entlang der
+Fallrichtung zurück, also mit dem Wind geneigt), in Vorhängen von 1–2 km (Rauschen, zieht mit der Wolkendrift) mit
+streifiger Feinstruktur. 8 Proben mit quadratischem Abstand von `precipitation.shafts.start` (600 m, davor zeigen die
+Partikel den Regen) bis 30 km bzw. bis zur Szene; Licht = dunkelgraues Deckenlicht (`cloudAmbient`). Ohne Regen im
+Profil kostet es nichts (`rainShafts.w`). Kosten unter lavapipe: Composite etwa +25 ms bei Regen im Bild (relativ).
+Grenzen: der Schleier liegt vor dem analytischen Dunst statt in ihm; bei Regen am Spieler wird die Ferne ab 600 m
+dunkel (starke Sichtminderung, eher Platzregen).
+
+## D-G13 – Großformen IV: Wasserfälle
+Roadmap „Welt mit Charakter“, Punkt 4. Bisher fiel das Wasser in steilen Abschnitten als gleichmäßige Stromschnelle (der
+Spiegel wird zwischen den Knoten linear überblendet). Wasserfälle entstehen jetzt in der Hydrologie-Kachel
+(`hydrology.waterfalls`):
+- **Stufen statt Rampen**: Je Flusslauf werden Abschnitte mit Wassergefälle ≥ `slope` (8 %) zu einer Treppe aus Fällen
+  von `height` (3–12 m, gehasht) zusammengefasst: An der Stufe fällt der Spiegel senkrecht (Segment `step`, Wechsel in
+  der Segmentmitte = Abrisskante), dazwischen ist er flach; die Rinne schneidet dafür unterhalb tiefer ein. Zu kleine Reste
+  bleiben Stromschnelle. Unter jedem Fall ein Tosbecken (`plungeDepth` tiefer, `plungeWiden` breiter über
+  `plungeLength`) und Felswände (wie bei Klammen, D-G12) um Kante und Becken.
+- **Wasserdicht** (D-G3): Ufer nehmen je Spalte den höchsten Spiegel naher Abschnitte. Abschnitte kurz vor einer Kante
+  (`beforeFall`) zählen deshalb unterhalb der Kante weder für Wasser noch für Uferwall, sonst trügen sie das obere Wasser
+  über die Kante ins Becken.
+- **Sichtbar ohne Shader-Änderung**: Spalten bis `curtain` (0,6 m, mindestens ein Voxel der Ebene) unterhalb der Kante
+  bekommen vom Becken bis zur Kante einen Vorhang aus `waterfall` mit senkrechten Schlieren aus `waterfall_dark`;
+  das Becken trägt im Umkreis `foam` Schaum (`water_foam`). Alle drei sind Pflanzen-Materialien (sichtbar, ohne
+  Kollision, Akustik „water“). Bewegung und Gischt sind Sache des Renderings.
+- **Abfrage** `WorldGenerator::waterfallsNear(center, radius)` → Kante (x, Spiegel oben, z), Fallhöhe, Breite,
+  Fließrichtung; für Rendering (Bewegung, Gischt), Sound (Rauschen) und Karte. Fälle ab `poiDrop` (6 m) sind POIs
+  („Wasserfall“, `pois`, `tp wasserfall`). Jede Kachel meldet nur Kanten in ihrem Kern (keine Doppelten).
+Häufigkeit: ≈ 1 Fall je 1,3 km² (2–12 m); in Klammen stufen sich die Bäche ebenfalls. Kosten: Hydrologie-Kachel
+zusammen mit den Klammen ≈ +8 %, Chunk-Generierung unverändert. Testszene `scenes/waterfalls.json`.
+
+## D-R9 – Leuchtende Voxel auch am Abprallpunkt abtasten
+Bis D-R8 bekam der Punkt, den der indirekte Strahl trifft, nur Sonne und Eigenleuchten. Lampenlicht, das vom Boden
+oder einer Wand zurückgeworfen wird (Unterseite von Dachüberständen, Boden um die Laterne, Hauswand gegenüber),
+fehlte ganz – nachts war die Umgebung von Lampen zu dunkel und das Licht dort rein zufällig.
+* `bounceRadiance` ruft am Abprallpunkt `emissiveLight` auf (eigener Zufallsstrom, Salz 8/9 statt 4/5; abgetastet
+  werden wie am ersten Punkt nur Lichter über der Schwelle `lightHandled`). Der Abprallpunkt hat keinen weiteren
+  indirekten Strahl, dieses Licht kam also bisher gar nicht an – es wird nichts doppelt gezählt. Leuchtende
+  Abprallpunkte selbst tasten nicht ab. Einheiten wie am ersten Punkt (neben dem Sonnenterm).
+* Umschaltbar: `renderer.lightBounce` (`settings.json` → `renderer.lightBounce`), Uniform `U.lights.z`.
+Messung (lavapipe, `laterne` um 23 Uhr, 8 Bilder bei stehender Kamera): zeitliche Standardabweichung Haus mit Lampe
+0,98 → 0,74, Boden vor dem Haus 1,01 → 0,81, Wand 0,35 → 0,23; Helligkeit dort +3 bis +17 % (das fehlende
+zurückgeworfene Lampenlicht). Kosten nachts: indirekter Pass +17 bis +42 % (große Streuung), gesamt +3 bis +17 %; am
+Tag fallen die Lichter unter die Schwelle, nur die Auswahl-Schleife läuft.
+
+## D-G14 – Großformen V: Karstquellen (Quelltöpfe)
+Roadmap „Welt mit Charakter“, Punkt 4, letzter Teil; Grundlage für Punkt 7 („Quelltopf unter uralter Linde“).
+Ein Quelltopf ist eine runde, tiefe Quelle, aus der ein Bach abfließt. Er entsteht in der Hydrologie-Kachel
+(`hydrology.springs`) an der Quelle eines Bachlaufs:
+- **Ort**: Quellzelle eines Laufs (Kopf ohne Zuflüsse), nicht in einem See, über dem Meer, und am Fuß eines Hangs:
+  In `probe` (24 m) Abstand liegt das Gelände rundum höchstens `rise` (4 m) höher, in mindestens drei von acht
+  Richtungen halb so hoch. Der Bach muss mindestens 8 Zellen (64 m) frei abfließen, sonst wäre es nur ein Zulauf zum
+  See. Dann mit `chance` (gehasht je Quelle) ein Topf.
+- **Form**: runder Topf mit `radius` (2,5–6,5 m, leicht ausgefranst) und `depth` (2,5–6 m), steile Wände
+  (Profil 1 − q⁴); Wasser auf dem Quellspiegel; außen der übliche Uferwall (D-G3). Die Kachel speichert die Töpfe in
+  einem eigenen Bucket-Raster.
+- **Material**: unter Wasser dunkler Fels (`bedMaterial`, das Wasser wirkt tiefer), am Rand aufgebrochener Kalk
+  (`material`, Rauschen über 1,2 m).
+- **Abfrage** `WorldGenerator::springsNear(center, radius)` → Mitte (x, Spiegel, z), Radius, Tiefe; Töpfe ab
+  `poiRadius` (4 m) sind POIs („Quelltopf“).
+Häufigkeit ≈ 1 je 2–3 km². Kosten: Hydrologie-Kachel und Chunk-Generierung unverändert (Messstreuung). Testszene
+`scenes/springs.json`.
+
+## D-R10 – Wasser in Bewegung: Wasserfälle, Schaum, Gischt
+Wunsch der Welt-Sitzung zu D-G13: Der Vorhang (`waterfall`/`waterfall_dark`) und der Schaum (`water_foam`) standen still,
+am Fuß fehlte die Gischt.
+* **Materialeigenschaft `animate`** (`materials.json`: `fall` | `foam`, Flags `MAT_FALL`/`MAT_FOAM`): `materialAlbedo`
+  (trace.glsl, für alle Strahlen) verschiebt bei `fall` helle und dunkle Abschnitte gehashter Länge (0,25–0,6 m) je
+  Voxelspalte mit der Fallgeschwindigkeit (`renderer.waterFx.fallSpeed`, 4 m/s, je Spalte ±20 %) nach unten, in ganzen
+  Voxeln; die dunklen Strähnen der Welt bleiben als ruhige Struktur. `foam` flackert Voxel für Voxel
+  (`foamRate`, 3/s). Zeit wie das Gras (`U.swayTime`, in Skripten fest).
+* **Nahe Wasserfälle**: `Game` fragt alle 30 Bilder `WorldGenerator::waterfallsNear` (150 m) ab, der Renderer gibt die 8
+  nächsten als Uniforms weiter (`falls`, `fallDirs`, Anzahl in `waterFx.w`; `shaders/waterfx.glsl`).
+* **Gischt am Fuß** (`applyFallMist`, nach dem TAA wie die Regenpartikel, ohne Schlieren beim Bewegen): je Fall ein
+  Nebelkörper (breit am Fuß, bei hohen Fällen den Vorhang hinauf) mit zwei steigenden Rauschoktaven, 8 Proben auf dem
+  Stück des Sichtstrahls im Körper bis zur Szene. **Farbe aus der Umgebung**: Mittel des Bildes vor dem TAA an fünf
+  Punkten um Fuß und Vorhang, etwas aufgehellt – so ist die Gischt in der Sonne hell und in einer schattigen Klamm
+  dunkel (die erste Fassung mit Sonne + Himmel leuchtete in der Klamm). Dichte `renderer.waterFx.mist` (0 = aus).
+* **Aufgewühltes Becken**: Wasseroberflächen bis 0,6 × Breite + 0,5 × Fallhöhe um den Fuß bekommen eine Normale aus zwei
+  nach außen treibenden Rauschoktaven (`fallChurnNormal`, raymarch.comp), stärker nah am Fall.
+Kosten (lavapipe, 640×360): ohne Wasserfall im Bild nichts; vom Tosbecken aus mit Nebel über dem halben Bild TAA-Pass
+5 → 19 ms (gesamt ≈ +5 %). Bewegung geprüft mit zwei Zeitpunkten (`render.animTime 0` / `0.3`), Testszene
+`scenes/waterfalls.json`. Grenzen: kein Tröpfchenflug als Partikel; Flüsse und Stromschnellen fließen noch nicht
+(dafür bräuchte die GPU die Fließrichtung je Spalte).
+
+
+## D-W16 – Regenschleier im Regen: neutral und nach Regenstärke
+Nachtrag zu D-W15. Regnete es am Spieler, wurde die Ferne ab 600 m dunkel und bräunlich: Das Streulicht des Schleiers
+war `cloudAmbient() × 0,3` (mit der Färbung der tiefen Sonne), und Strahlen ohne Treffer laufen 30 km durch den
+Schleier, die Ferne nahm also ganz diese Farbe an. Jetzt:
+- **Licht** ist neutrales Grau aus der Leuchtdichte von `cloudAmbient()`. Helligkeit zwischen 0,35 (Schauer von einem
+  sonnigen Ort aus: dunkle Säule unter einer dicken Zelle) und 0,9 (im Regen unter geschlossener Decke: der Schleier
+  geht in den gleich grauen Himmel über). Gewichtet wird mit Bedeckung × Regen am Ort der Kamera.
+- **Stärke** wächst mit `rain^1,6` (Sichtweite fällt mit der Regenrate steil: leichter Regen Kilometer, Platzregen
+  wenige hundert Meter) und blendet zwischen `shafts.start` und dem Doppelten ein statt hart bei 600 m zu beginnen.
+Geprüft mit Vorher/Nachher aus 60 m Höhe (Regen 14 Uhr, 18:20 Uhr, Gewitter) und `front test 3` von einem sonnigen
+Ort aus. Keine neuen Parameter oder Bindings; Kosten unverändert (eine Bedeckungsabfrage je Pixel mehr).
+
+## D-R11 – Farbkurven über das Jahr
+Rendering-Plan Punkt 1 (`docs/ideas/jahreszeiten-flora.md`): Vegetation färbt sich mit der Jahreszeit.
+* **Daten** (`materials.json`): benannte Kurven unter `"seasons"` mit bis zu 4 Stützstellen `[Phase, "#hex" | "base"]`
+  (Phase 0 = Mittwinter, 0,5 = Hochsommer, zyklisch, weich überblendet) und optionaler Bezugsfarbe `ref`: Stützfarben
+  werden dann mit der Helligkeit des Materials relativ zu `ref` skaliert, helle und dunkle Varianten einer Art bleiben
+  getrennt. Materialien verweisen mit `"season": "name"` oder tragen eigene Stützstellen. Erste Kurven: Gras, Eiche,
+  Buche, Birke, Ahorn, Strauch (Weide wie Birke, Erle wie Eiche); Nadeln und trockenes Gras ohne Kurve.
+* **GPU**: `GpuMaterial` ist voll, deshalb ein eigener Puffer (Binding 31, 4 × vec4 je Material, host-sichtbar, bis
+  16384 Materialien), `materialAlbedo` liest die Grundfarbe über `seasonColor` – gilt für alle Strahlen.
+  `FrameUniforms.season`: x Jahresphase, y Zahl der Materialien im Puffer.
+* **Phase**: aus dem Kalender der Wettersimulation (`Sky::yearPhase`, D-W14); in Skripten und Screenshots fest auf
+  0,5 (wie die Wolkenanimation). Im Hochsommer liegen alle Kurven zwischen zwei `base`-Stützstellen, die Vergleichs-
+  bilder bleiben also gleich. `renderer.season` setzt die Phase fest (−1 = Kalender).
+* Später: Phase je Ort aus dem Phänologie-Zustand von weather (Karte statt einer Zahl); Laubfall (Punkt 2) blendet
+  im Winter die Blätter aus – bis dahin stehen im Winter fahle Kronen. Kosten: ein Pufferzugriff je Albedo.
+
+## D-G15 – Handgemachte Bausteine I: Plätze, Hochsitz, Köhlerplatz
+Roadmap „Welt mit Charakter“, Punkt 5, erster Teil. Wunsch des Nutzers: Orte von Menschen im Wald, mittelalterlich,
+märchenhaft, detailreich und mit ihrer nahen Umgebung. Jeder Ort ist **ein** komponiertes Modell (Bauwerk + Boden +
+Kleinkram + Pflanzen), Vorderseite −Z, Anker = Mitte des Platzes; Bodenfarbe liegt im Modell bei y = −1
+(`replaceSolid`). So bleibt die Anordnung gestaltet statt zufällig gestreut, und alles kommt mit der Mip-Kette in die
+LOD-Ebenen.
+- **Plätze** (`pointsOfInterest` → `pad`, `padBlend`, `padGrass`): Das Gelände wird im Radius `pad` (m) auf die
+  mittlere Höhe unter dem Ort gezogen (Mittel aus Mitte + Ring bei 0,6 × `pad`) und über `padBlend` weich ausgeblendet;
+  auf dem Platz wächst Gras mit Faktor `padGrass`. `settle()` = Dörfer + Plätze; `buildPoi` benutzt
+  `settleVillages()` (sonst würde ein Platz beim Bau sich selbst abfragen). Spalten und Kartenkacheln sammeln die
+  Plätze einmal je Block (`padsNear`, wie die Dörfer); nur POI-Arten mit `pad` werden abgefragt (`padPoiTypes_`).
+  Ein Platz gehört zu einer Einzel-POI (`count` 1).
+- **Ausrichtung** (`face`): `downhill` dreht die Vorderseite hangabwärts (grobes Gefälle), `open` zum offenen Land
+  (acht Richtungen in 25 m: Kronendach-Biome, durch Lichtungen ausgedünnt, zählen als Wald). Die Zufallsdrehung wird
+  weiter gezogen, damit die Zufallsfolge der POI gleich bleibt. `site`-Regeln mit `edge` rechnen bei POIs jetzt die
+  Waldkante (`edgeAt`) wirklich aus.
+- **Hochsitz** (`hunting_stand`, „Hochsitz“): vier gespreizte Rundholzbeine bis 1 m unter den Anker (Hänge),
+  Kanzel aus verwitterten Brettern (`planks_old`) mit Fugen, Sehschlitz nach vorn, Tür und Leiter hinten, Streben,
+  Pultdach aus Schindeln (`shingles`) mit Moos, Nistkasten am Bein, Salzlecke auf einem Stumpf 5–7 m davor. Alte
+  Stände (Zufall je Variante) neigen sich, verlieren Bretter, Sprossen und Schindeln; Efeu (`cover`) an den Beinen.
+  Platz: Waldkante (`site.edge` ≥ 0,3) in Wiese/Wald/Taiga, flach (`slope` ≤ 0,2), Vorderseite `open`, `footprint`.
+- **Köhlerplatz** (`charcoal_site`, „Köhlerplatz“): runder Platz aus Kohleerde (`charcoal_soil`, ausgefranster Rand),
+  Meiler als Erdkuppel mit rußiger Decke und Sodenresten, eine Flanke aufgebrochen bis auf die verkohlten Scheite
+  (`charcoal`), Leiter am Meiler; Köhlerhütte als Stangenkegel mit Rinde und Soden, Rauchloch und Strohlager;
+  Feuerstelle mit Steinkranz, Dreibein und Kessel, Bank aus einem Stamm; Holzstöße (Meterholz) am Rand;
+  Weidenröschen (`fireweed`) wächst in Trupps am Brandrand, ein Hexenring aus Fliegenpilzen etwas abseits. Platz:
+  Altbestand (`site.age` ≥ 0,55) in Wald/Taiga/Buchenhalle, flach, `pad` 9 m, Hütte hangabwärts.
+- Neue Materialien am Ende von `materials.json`: `planks_old`, `shingles`, `charcoal_soil`, `charcoal`, `fireweed`.
+Häufigkeit (4 km um den Ursprung): Hochsitze ≈ 1 je 2,6 km² (nur an Waldkanten), Köhlerplätze ≈ 1 je 4,5 km². Kosten: Chunk-Generierung unverändert
+(3 × 3 Läufe abwechselnd: alt 671–805 ms, neu 682–857 ms, reine Streuung). Testszene
+`scenes/homesteads.json`. Offen: Pfade zu den Orten (folgt mit dem Einsiedler), Rauch über Meilern (Rendering).
+
+## D-G16 – Handgemachte Bausteine II: Einsiedlerklause und verlassener Hof
+Roadmap „Welt mit Charakter“, Punkt 5, zweiter Teil; Bauweise wie D-G15 (ein komponiertes Modell je Ort, Platz `pad`,
+Ausrichtung `face`).
+- **Einsiedlerklause** (`hermitage`, „Einsiedlerklause“): kleine Fachwerkhütte auf einem Feldsteinsockel, Gefache aus
+  Lehm (`daub`), wo er abgefallen ist, sieht man das Flechtwerk (`wattle`); steiles Reetdach mit Moos und bemoostem
+  First, schiefer Feldsteinkamin; drei runde Butzenfenster mit Bleikreuz, die warm leuchten (`window_warm`,
+  Eigenleuchten 1,4 – nachts ein Licht im Wald), Laterne neben der angelehnten Tür, Kräuterbündel unter dem Vordach,
+  Bank. Kräutergarten hinter einem geflochtenen Zaun (Lavendel, Ringelblumen, Kamille, Kohl in Reihen, Fingerhut und
+  Stockrosen am Zaun), Strohbienenkörbe auf einem Bänkchen, Holzstoß an der Wand, Regenfass mit Eisenreifen,
+  Trittsteine hinunter zu einem Bildstock mit Kerze. Efeu an Sockel und Wänden (`cover`). Platz: Wald, Wiese,
+  Waldweide in Wassernähe (`site.waterDist` 0–70 m, weich 25 m), flach, `pad` 8 m, Vorderseite hangabwärts (meist
+  zum Wasser).
+- **Verlassener Hof** (`farmstead`, „Verlassener Hof“, eine mittelalterliche Wüstung): Erdgeschoss eines Wohnstallhauses
+  aus Feldstein (Trockenmauer-Helfer `stoneWall`) mit Haus- und Stalltür, Fensterlücken und einer eingestürzten Ecke
+  samt Schutt; nacktes Sparrengerippe mit Firstbalken, an einem Giebel hängt noch das alte Reet durch; eine Birke
+  wächst in der Stube. Scheune als Ständerwerk mit lückenhaften Brettern, das Dach ist zu einer Seite abgerutscht, darunter
+  fault Heu. Brunnen mit zerbrochener Winde und Eimer, Reste von Hofpflaster, ein Karren auf einem Klotz mit dem
+  abgefallenen Rad im Gras. Trockenmauern mit Lücken um Hof und Acker, Obstgarten mit knorrigen Apfelbäumen in alten
+  Reihen (rote Äpfel `apple_red`, Fallobst), eine Vogelscheuche (`cloth_faded`, Strohhut) im alten Acker, Mohn,
+  Kornblumen und Kamille in Trupps. Viel Efeu (`cover`). Platz: Wiese und Waldweide, flach (`slope` ≤ 0,1), mäßig
+  feucht, `pad` 15 m mit 10 m Rand, Gras darauf etwas dichter (`padGrass` 1,2 – zugewachsen).
+- Neue Materialien am Ende: `daub`, `wattle`, `window_warm`, `apple_red`, `cloth_faded`.
+Häufigkeit (5 km um den Ursprung): Klausen ≈ 1 je 4 km², Höfe ≈ 1 je 15 km². Testszene `scenes/homesteads.json`
+(Klause bei Tag, am Abend und von oben, Hof von der Seite und von oben).
+Offen: Trampelpfad von der Klause zum Wasser (Wege sind bisher Rauschen bzw. Wildwechsel, D-G7), Klang (Bienen,
+Glocke am Bildstock) und Rauch aus dem Kamin bei Sound/Rendering.
+
+## D-W17 – Phänologie: Vegetation über das Jahr je Höhe
+Stufe 1 aus `docs/ideas/jahreszeiten-flora.md` (Wetter-Teil). `engine/world/Phenology.*` berechnet den Zustand der
+Vegetation als **reine Funktion** aus Klima, Jahresphase und Höhe:
+- **Klima** ist die Jahreskurve der Wettersimulation (`meanTemperature − seasonAmplitude · cos(2π·Phase)`, minus
+  `lapseRate · Höhe`). Gradtage werden in „Klimatagen“ gezählt (ein Spieljahr = `climateDays` = 365 echte Tage), damit
+  die Schwellen die üblichen der Phänologie sind. Beide Summen sind geschlossen integriert (keine Schleife über Tage):
+  Wärmesumme über 5 °C seit Mittwinter → Austrieb (150–400), Ergrünen des Grases, Blüte; Kältesumme unter 13 °C seit
+  Mittsommer → Herbstfärbung, Laubfall, Winterruhe des Grases.
+- **Wettergedächtnis** nur dort, wo es die Jahreszeit nicht hin- und herkippen kann: Trockenheit (trockener Boden an
+  warmen Tagen, `droughtHours` Gedächtnis, Regen setzt sie schneller zurück) bräunt grünes Gras. Ein warmer Frühling
+  verschiebt den Austrieb noch nicht (sonst würden Blätter bei einem Kälteeinbruch „zurückwachsen“); Frostschäden
+  kommen mit der Persistenz (D10).
+- **Laubstreu** ist ebenfalls rein: Jeder Herbst wirft die Blätter nach seiner Laubfallkurve ab, jede Lage baut sich
+  mit `litter.decayYears` ab; da sich das Klima jährlich wiederholt, summieren sich ältere Jahre als geometrische Reihe.
+  Ergebnis: Menge (1 = ein voller frischer Laubfall = `litter.depth` m unter Laubbäumen) und mittleres Alter (dunkelt nach).
+- **Ort = Höhe**, bis die Planetenkarte ein lokales Klima liefert (planet-klima.md C). An die GPU gehen 8 Höhenstufen
+  (`bands`: ab 0 m alle 40 m) im Atmosphären-Block (`phenoBands`, `phenoPlants[8]`, `phenoGround[8]`); Leser
+  `phenologyAt(höhe, streuung, out plants, out ground)` in atmosphere.glsl. `streuung` −1..1 (Hash je Baum) verschiebt
+  die Höhe um bis zu `bands.jitter` m, damit Nachbarn nicht am selben Tag umfärben. Eine spätere Karte je Zelle (Laub
+  verweht in Mulden, nur unter Kronen) kann hinter demselben Leser liegen.
+- Werte bei Standardklima (Talboden): Austrieb Tag 12–15, Blüte Tag 13–16, Färbung Tag 29–33, kahl ab Tag 35; 200 m
+  höher Austrieb Tag 17–20 und Laubfall schon Tag 28–30. Gras im Winter braun (`winterBrown`), im trockenen Sommer bis 0,4.
+- CPU-Zwilling für Ton und Physik: `WeatherSim::phenology(t, höhe)`. Prüfen ohne GPU: `--weather-test 40 --weather-day 0`
+  (Zeilen „Vegetation“), im Spiel `phenology [höhe]`, Zeitpunkt mit `weather day <n>`. Die Uniforms wurden mit einem
+  temporären Graustreifen im Composite gegen die CPU-Werte geprüft. Noch nichts im Bild: Färbung, Laubfall und Streu
+  baut Rendering (ROADMAP „Rendering-Plan“ 1, 2, 4) gegen diesen Leser.
+
+## D-R12 – Laubfall
+Rendering-Plan Punkt 2 (`docs/ideas/jahreszeiten-flora.md`): Laubbäume und Sträucher verlieren im Herbst ihre Blätter
+und treiben im Frühjahr neu aus; Nadelbäume bleiben grün.
+* **Daten** (`materials.json`): Jahreskurven (D-R11) tragen optional `"foliage": [Austrieb Beginn, Austrieb Ende,
+  Laubfall Beginn, Laubfall Ende]` als Jahresphasen; Materialien mit so einer Kurve bekommen das Flag `MAT_DECIDUOUS`
+  (inline auch je Material neben eigenen Stützstellen). Werte: Birke/Weide 0,29–0,36 / 0,78–0,87, Buche 0,31–0,38 /
+  0,81–0,90, Ahorn 0,31–0,38 / 0,79–0,88, Eiche/Erle 0,33–0,40 / 0,82–0,93, Strauch 0,30–0,37 / 0,80–0,90. Die hellen
+  und dunklen Varianten von Weide und Erle hatten noch keine Kurve und haben jetzt die ihrer Art.
+* **Belaubungsgrad** 0…1 aus der Phase (linear zwischen den Stützstellen). Der Season-Puffer (Binding 31) hat je
+  Material jetzt 5 statt 4 vec4 (`SEASON_STRIDE`), der fünfte ist das Fenster (x < 0 = immergrün); der Puffer ist
+  von `trace.glsl` nach `common.glsl` gewandert. `U.season.z` = 1, solange irgendein Laub ausgedünnt ist (CPU prüft
+  die Fenster je Bild); sonst kostet der Laubfall nichts, im Hochsommer und in Skripten (Phase 0,5) ist alles wie vorher.
+* **Strahlschnitt**: Ein Blattvoxel gilt als Luft, wenn ein Hash über dem Belaubungsgrad liegt (`leafBare`, in
+  `marchLevel` und `voxelAt`, also für alle Strahlen und Ebenen: Primär-, Schatten-, AO-, Abprall-, Niederschlags-
+  und Schneestrahlen). Der Hash mischt 0,4-m-Blöcke (ganze Zweige werden gemeinsam kahl) mit Einzelvoxeln und rechnet
+  in Weltgröße, damit alle Ebenen gleich ausdünnen. Es wird nur entfernt, Belegungsmasken und uniforme Zellen bleiben
+  gültig; uniforme Laub-Chunks werden dann Voxel für Voxel durchlaufen.
+* **Grobe Ebenen**: Die Mip-Kette der Strukturen gibt Kronenvoxeln mit dünnen Ästen meist das Blattmaterial. Ganz kahl
+  zerfielen entfernte Bäume in schwebende Rindenklötze. Ab Ebene 2 bleibt deshalb ein Anteil der Kronenvoxel als
+  Zweigschleier stehen (`twigShare`: 5 % je Ebene ab Ebene 2, höchstens 15 %), gefärbt wie kahle Zweige. Dieselbe Farbe
+  nehmen die letzten Blätter an (unter 30 % Belaubung).
+* **Astskelette** (Rückfrage an worldgen nicht nötig): In Ebene 0 sind Stamm, Äste und die Zweige zu jedem Laubballen
+  vollständig (`drawLobes` zeichnet die Zweige zuerst, die Blätter füllen nur Luft).
+* Schalter `renderer.leafFall` (settings.json `renderer.leafFall`), Test mit `renderer.season 0.05` (Winter),
+  `0.35` (Austrieb), `0.86` (Laubfall).
+* Grenzen: Die Physik (CPU) sieht die Blätter weiter als fest – in kahlen Kronen kann man nicht klettern, darunter
+  merkt man nichts. Laub am Boden (Punkt 4) und fallende Blätter (Punkt 5) folgen.
+* Nächster Schritt: Farben (D-R11) und Belaubung gemeinsam auf die Phänologie je Höhe (D-W17, `phenologyAt`)
+  umstellen. Solange beide an der Jahresphase hängen, passen Färbung und Laubfall zueinander; einzeln umgestellt
+  würden in der Höhe grüne Blätter fallen.
+
+## D-G17 – Planetenkarte I: Plattentektonik und Grundhöhe (noch nicht angeschlossen)
+Spezifikation `docs/ideas/planet-klima.md`, Abschnitt A; mit dem Nutzer vereinbarte Reihenfolge: A1 Karte (dieser
+Eintrag) → A2 Klima je Zelle → A3 Umstellung der Welt (Grundhöhe und Biomwahl aus der Karte). Bis A3 bleibt die Welt
+unverändert (`planet.enabled` = false); die Karte ist nur über `--planet-map` zu sehen.
+- **Modul** `engine/world/Planet.*` (`PlanetMap`): Gitter über den ganzen Planeten (`sizeKm` 5000, `cellKm` 2 → 2500²
+  Zellen, ≈ 1,7 s auf 4 Kernen; Höhe, Kruste, Grenzen ≈ 100 MB, beim Bau zusätzlich ≈ 200 MB Zwischenfelder). Rein aus dem
+  Seed; der Generator bekommt die Karte später wie die Strukturbibliothek als Eingabe.
+- **Torus**: x = Länge (umlaufend), z = ein voller Meridian (Äquator → Nordpol → Äquator → Südpol → Äquator).
+  sin(Breite) läuft als Dreieckswelle linear mit z (`latitudeOfRow`), damit die Fläche je Breitenband zur Kugel passt
+  (Polarkappen ≈ 8 %).
+- **Nahtloses Rauschen** `NoiseField::torus2D`: die Ebene wird auf zwei Kreise in 4D abgebildet. OpenSimplex2 ignoriert
+  in dieser FastNoise2-Version die vierte Achse (gemessen), daher Rauschen mit `"base": "simplex"` (neue Option in
+  `Noise.cpp`; Standard bleibt OpenSimplex2, bestehende Felder unverändert).
+- **Platten**: gewichtetes Voronoi (`plates` 16, wenige große, viele kleine) mit zweistufig verwirbelten Grenzen
+  (`plateWarpKm` 260 grob, `plateWarpFineKm` 80 fein: sonst sind Platten und Gebirgsgürtel Vielecke), zufällige
+  Bewegung; kontinental in zufälliger Reihenfolge bis `continentalShare` der Fläche.
+- **Kruste**: Kontinente sind nicht ganze Platten (erster Versuch: weichgezeichnete Platten – die Kontinente sahen wie
+  Voronoi-Zellen aus, Rückmeldung des Nutzers). Jetzt formt ein verwirbeltes Rauschen mit 7 Oktaven (`crustNoise`,
+  `crustWarp`) die Kontinente; die kontinentalen Platten geben nur eine stark weichgezeichnete Tendenz dazu
+  (`crustPlates` × Weichzeichner `crustBlurKm` 300). Land über dem Quantil für `landShare` (32 %) → verzweigte Küsten,
+  Schelfe (`shelfDepth`), Binnenmeere, Halbinseln, vorgelagerte Inseln; Küsten laufen quer über Plattengrenzen.
+- **Grenzen**: Abstand zur nächsten Plattengrenze per Chamfer-Transformation auf dem Torus, mit der Platte jenseits;
+  Konvergenz = Relativbewegung entlang der Verbindung der Plattenzentren. Alter je Plattenpaar (gehasht): alte
+  Gebirge sind niedriger und breiter.
+  - Zusammenstoß auf Kontinentkruste: Hauptkamm (`mountains.ridgeKm`) mit Grat-Rauschen, dahinter Hochebene
+    (`plateau`) und Vorland (`foothills`) über `upliftKm` (300 km) – der weite Anstieg der Spezifikation.
+  - Ozean unter Kontinent: Tiefseegraben; Ozean gegen Ozean: Inselbogen auf der überfahrenden Platte.
+  - Auseinander: Grabenbruch auf Land (`riftDepth`), mittelozeanischer Rücken im Meer.
+  - Die Stärke schwankt entlang der Grenze (Rauschen `segments`): Gürtel zerfallen in Abschnitte mit Sätteln statt
+    als gerade Wand der Grenze zu folgen. Der Tektonik-Anteil wird weichgezeichnet (`tectonicBlurKm` 20), sonst bleiben
+    Nähte, wo die nächste Grenze wechselt.
+- **Hochländer** (`highland` 1300 m ab `highlandFrom`): breite Hebungen und abgetragene Rücken im Inneren der
+  Kontinente, unabhängig von den Platten. **Hotspots**: Ketten von Vulkaninseln entlang der Plattenbewegung, flussab
+  niedriger. Detailrauschen wächst mit der Höhe.
+- **Startregion**: Zelle bei `startLatitude` ± 3° in Hügelland (80–700 m, in 40 km kein Gebirge über 1400 m und keine
+  Küste, etwas Relief); die Welt (0, 0) liegt in A3 dort.
+- **Abfrage** `elevationAt(x, z)` bikubisch (Catmull-Rom), damit das 2-km-Gitter keine Facetten zeigt.
+- **Werkzeug** `--planet-map file.bmp [--planet-layer height|plates|crust] [--map-size px]`: ganzer Planet,
+  Breitenlinien alle 30°, Startregion magenta, Statistik im Log.
+Stand mit Seed 1337: Land 34 %, 1,0 % über 2000 m, 0,3 % über 4000 m, −6,1 bis +5,5 km. Gebirge und Hochländer
+werden mit A3 an der Welt feinjustiert.
+
+## D-G18 – Planetenkarte II: Klima je Zelle (noch nicht angeschlossen)
+Spezifikation `docs/ideas/planet-klima.md` A6; zweiter Teil nach D-G17. Weiterhin nur über `--planet-map` sichtbar,
+die Welt ist unverändert. Parameter `worldgen.json` → `planet.climate`.
+- **Temperatur** (Jahresmittel, °C, auf Zellhöhe): Meeresniveau nach Breite (`equatorTemp` 27 → `poleTemp` −18,
+  cos(Breite)^1,1), Abkühlung **6,5 °C je km** (`lapseRate`; heute D-W9 3 °C je 100 m), tiefes Inland in hohen
+  Breiten etwas kälter. **Jahresgang** (halbe Spanne) = |sin Breite| × (4 °C am Meer … 26 °C tief im Inland).
+- **Windgürtel** (`windFromWest`): Passat (Ostwind) bis 30°, Westwinde 30–60°, polare Ostwinde darüber.
+- **Niederschlag**: je Breitenzeile zwei Runden entlang des Windes. Über dem Meer nimmt die Luft Feuchte bis zur
+  Sättigung auf (wärmer = mehr, `oceanRecoverKm`), über Land regnet sie langsam ab (`landDecayKm`) und an Anstiegen
+  stark (`orographicM`: 2600 m Anstieg regnen alles ab) → nasse Luvseiten, trockener Regenschatten. Rückverdunstung
+  über Land hält einen Grundbestand (`recycling`). Breitengang: feuchte Tropen (ITCZ), trockene Subtropen um 26°,
+  feuchte mittlere Breiten, trockene Polarluft. Großräumiges Rauschen (`precipWobble`, `tempWobble`) lässt die Zonen
+  ineinander ausfransen; Weichzeichnen über die Zeilen (`precipBlurKm`).
+- **Kontinentalität** = Landstrecke gegen den Wind seit dem letzten Meer (`inlandKm` 1500) → Jahresgang.
+- **Abfrage** `climateAt(x, z)` (bilinear: Mittel, Jahresgang, Niederschlag, Kontinentalität, Breite); A3 rechnet die
+  Temperatur auf die echte Geländehöhe um, WeatherSim (Abschnitt C, Wetter) kann sie lesen.
+- **Klimaklassen** (Köppen-ähnlich, nur Beschriftung/Karte, `climateClass`): Eis, Tundra, Borealer Wald, Kontinental,
+  Gemäßigt ozeanisch, Feuchte Subtropen, Steppe, Wüste, Savanne, Regenwald. Kartenebenen `temperature`,
+  `precipitation`, `climate`.
+- **Startregion** jetzt zusätzlich gemäßigt (Klasse kontinental oder ozeanisch) und feucht genug für Wald
+  (`startMinPrecip` 550 mm). Seed 1337: 7,5 °C, ±17,8 °C, 921 mm, kontinental, 315 m, 49,9°.
+Anteile auf Land (Seed 1337): Wüste 21 %, Savanne 20 %, Steppe 18 %, Tundra 8 %, gemäßigt ozeanisch 8 %, kontinental
+7 %, Regenwald 7 %, Eis 4 %, feuchte Subtropen 4 %, borealer Wald 2 %. Offen: Monsun und Meeresströmungen (feuchte
+Ostküsten, kühle Westküsten der Subtropen) – die Zonen sind noch recht gürtelförmig; Feinabstimmung mit A3.
+
+## D-W18 – Kalt- und Warmfronten
+Bisher zog jeder Wechsel der Wetterlage in `transitionHours` (3 h × 30 km/h = 90 km) durch und sah immer wie eine
+Warmfront aus. Wetterlagen tragen jetzt optional `"front": "cold" | "warm"` (`weather.json`):
+- **Kaltfront** (Schauerwetter, Gewitter): Übergang in `fronts.coldHours` (0,8 h ≈ 24 km). Vorne liegt eine Wolkenwand
+  (`wallHours`, 0,7 h ≈ 20 km): Bedeckung, Dichte und Kumulus gehen auf 1, die Wolken werden 1200 m höher, Wind und
+  Böen legen zu, eine Böenlinie bringt kräftigen Niederschlag (im Sommer mit Gewitter).
+- **Warmfront** (Regenfront, Schneefall): `warmLeadHours` (10 h ≈ 300 km) vorher ziehen Zirren auf, in der zweiten
+  Hälfte senkt und verdichtet sich eine Schichtwolke, dann folgt der gewohnte lange Übergang.
+Alles bleibt eine reine Funktion der Zeit (`air()` erzeugt die Folgelage vorab; Referenzen auf Segmente erst danach,
+da `segmentAt` den Vektor wachsen lässt). Über das Frontprofil (D-W13) erscheint die Wand als scharfe Wolkenbank mit
+Regenschleier (D-W15) am Horizont. Geprüft mit `--weather sim` an Tag 17 um 13:45 und 14:30 von 140 m Höhe nach
+Westen: vorher keine erkennbare Front, nachher eine dunkle Wand mit Schleier und hohen Quellwolken davor.
+
+## D-R13 – Laub und Laubfarben nach der Phänologie je Höhe
+Anschluss von D-R11/D-R12 an die Phänologie der Wetter-Sitzung (D-W17, `phenologyAt` in atmosphere.glsl).
+* **Wirksame Phase je Ort**: Laubwerfende Materialien (`MAT_DECIDUOUS`) rechnen ihre Jahresphase aus dem Zustand der
+  Vegetation an ihrer Höhe (`seasonPhaseAt` in common.glsl): erste Jahreshälfte Austrieb 0…1 → Phase 0,27…0,42, zweite
+  Hälfte Färbung 0…1 → 0,64…0,80 plus Laubfall 0…1 → +0,13 (höchstens 0,93). So behalten die Farbkurven (D-R11) und
+  die Belaubungsfenster je Art (D-R12) ihre Bedeutung – die Birke treibt vor der Eiche aus und wirft vor ihr ab –,
+  während Ort und Klima den Zeitpunkt setzen: in der Höhe später grün und früher kahl.
+* **Streuung je Baum**: glattes Rauschen über ≈ 9 m (`valueNoise2`) als `streuung`, damit eine Krone als Ganzes umfärbt
+  und Nachbarn an verschiedenen Tagen; die Höhe des Voxels selbst geht ein (Kronen 20 m hoch färben oben etwas früher).
+* Farben und Laubfall nutzen dieselbe Phase, Färbung und Laubfall passen also auch in der Höhe zusammen. Gras und
+  andere Materialien mit Kurve bleiben bei der Jahresphase (Gras nach `grassDry` wäre der nächste Schritt).
+* **Schalter** `renderer.phenology`: 0 = aus (Jahresphase), 1 = mit dem Kalender (Standard, im Spiel), 2 = auch in
+  Skripten und Screenshots; `renderer.season` (fest) geht vor. `U.season.w` = 1 schaltet den Shader um. In Skripten
+  bleibt standardmäßig der Hochsommer (Phase 0,5), die Vergleichsbilder ändern sich nicht.
+* Test: `--exec "set renderer.phenology 2; weather day 14"` (Austrieb im Tal), `day 31` (Färbung), `day 33` (Laubfall),
+  Werte je Höhe mit `phenology` oder `--weather-test 40 --weather-day 0`.
+* Kosten: ein Rauschwert und eine Interpolation der Höhenstufen je Treffer auf Laub (Farbe und Laubtest); Laub ohne
+  Treffer kostet nichts.
+
 ## D-C9 – Räuber und Beute: Beziehungen aus `diet`, Momentaufnahme aller Tiere je Frame
 Arten stehen über `diet.prey` in Beziehung; die Räuber einer Art werden beim Laden abgeleitet, nicht doppelt gepflegt.
 Statt einer Raumstruktur genügt eine Momentaufnahme aller Tiere je Frame (≤ 80, Wahrnehmung mit 5 Hz → einige Tausend

@@ -102,7 +102,7 @@ void GpuWorld::shutdown() {
     freeRecords_.clear();
     recordBricks_.clear();
     recordLights_.clear();
-    lights_ = std::make_shared<std::vector<LightBox>>();
+    levelLights_ = {};
     pendingData_.clear();
     pendingOps_.clear();
     for (auto& groups : staged_) groups.clear();
@@ -295,9 +295,10 @@ void GpuWorld::uploadGrid(int level, const std::vector<u32>& slots, i64vec3 boxM
     pendingOps_.back().level = level;
     pendingOps_.back().boxMin = boxMin;
     pendingOps_.back().topChunkY = boxMin.y + topRow + 1;
-    if (level == 0) {
-        // Emissive boxes of all level-0 chunks in the box (records and uniform emissive chunks).
+    {
+        // Emissive boxes of all chunks of this level in the box (records and uniform emissive chunks), in level-0 voxels.
         auto list = std::make_shared<std::vector<LightBox>>();
+        const i64 scale = i64(1) << level;
         const i64vec3 gs(g);
         for (size_t i = 0; i < slots.size(); ++i) {
             const u32 v = slots[i];
@@ -311,15 +312,36 @@ void GpuWorld::uploadGrid(int level, const std::vector<u32>& slots, i64vec3 boxM
                                                  floorMod(s.z - boxMin.z, gs.z));
             const i64vec3 base = key * static_cast<i64>(CHUNK_SIZE);
             if (uniform) {
-                list->push_back({base, base + i64vec3(CHUNK_SIZE), um});
+                list->push_back({base * scale, (base + i64vec3(CHUNK_SIZE)) * scale, um, level});
                 continue;
             }
             for (const LocalLight& l : recordLights_[v - 1u])
-                list->push_back({base + i64vec3(l.min[0], l.min[1], l.min[2]), base + i64vec3(l.max[0], l.max[1], l.max[2]),
-                                 l.material});
+                list->push_back({(base + i64vec3(l.min[0], l.min[1], l.min[2])) * scale,
+                                 (base + i64vec3(l.max[0], l.max[1], l.max[2])) * scale, l.material, level});
         }
         pendingOps_.back().lights = std::move(list);
     }
+}
+
+std::vector<GpuWorld::LightBox> GpuWorld::lights() const {
+    std::vector<LightBox> out;
+    const i64vec3 g(settings_.grid);
+    for (int level = 0; level < MAX_LEVELS; ++level) {
+        if (!levelLights_[level]) continue;
+        if (level == 0) {
+            out.insert(out.end(), levelLights_[0]->begin(), levelLights_[0]->end());
+            continue;
+        }
+        // The next finer level's box in level-0 voxels: lights touching it are shown (and listed) there.
+        const GridBox& fine = gridBoxes_[level - 1];
+        const i64 chunk0 = static_cast<i64>(CHUNK_SIZE) << (level - 1);
+        const i64vec3 fmin = fine.min * chunk0, fmax = (fine.min + g) * chunk0;
+        for (const LightBox& l : *levelLights_[level]) {
+            const bool overlaps = fine.valid && glm::all(glm::lessThan(l.min, fmax)) && glm::all(glm::greaterThan(l.max, fmin));
+            if (!overlaps) out.push_back(l);
+        }
+    }
+    return out;
 }
 
 void GpuWorld::stageUploads(int frame) {
@@ -349,7 +371,7 @@ void GpuWorld::stageUploads(int frame) {
         groups.back().regions[op.target].push_back({used, op.dstOffset, op.size});
         used += op.size;
         if (op.target == GRID) gridBoxes_[op.level] = {op.boxMin, true, op.topChunkY};
-        if (op.lights) lights_ = op.lights;
+        if (op.lights) levelLights_[op.level] = op.lights;
     }
 
     uploadedLastFrame_ = used;

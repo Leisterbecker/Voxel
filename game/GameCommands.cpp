@@ -116,6 +116,32 @@ void Game::registerCommands() {
                                "Boeigkeit {:.2f}), {} Koerper druecken Pflanzen weg",
                                p.x, p.z, speed, dir, mean, speed / std::max(mean, 1e-3f), w.gustiness(), sky_.pusherCount());
                  });
+    c.addCommand("phenology", "phenology [hoehe_m]",
+                 "Jahreszeit der Vegetation (D-W17) am Spieler oder in einer Hoehe: Laub, Faerbung, Bluete, Gras, Laubstreu",
+                 [this](const Args& a) {
+                     const WeatherSim* sim = weather_.simulation();
+                     if (!sim || !sim->loaded()) {
+                         log::warn("phenology: keine Wettersimulation geladen");
+                         return;
+                     }
+                     const double t = weather_.gameTime(hour_);
+                     const float playerAlt = static_cast<float>(registry_.get<Transform>(player_).position.y * voxelSize_);
+                     const float alt = a.size() > 1 ? std::stof(a[1]) : playerAlt;
+                     const WeatherSim::Info in = sim->info();
+                     log::info("Vegetation: Tag {}/{} ({}), Jahresphase {:.2f}, Trockenheit {:.2f}", in.dayOfYear + 1,
+                               in.daysPerYear, in.season, sim->yearPhase(t), sim->drought());
+                     const PhenologyParams& pp = sim->phenologyParams();
+                     auto line = [&](float h) {
+                         const Phenology p = sim->phenology(t, h);
+                         log::info("  {:5.0f} m: Laub {:.2f} (Austrieb {:.2f}, Faerbung {:.2f}), Bluete {:.2f}, Gras braun {:.2f}, "
+                                   "Streu {:.1f} cm (Alter {:.2f} J) | GDD {:.0f} CDD {:.0f}",
+                                   h, p.leafCover, p.leafOut, p.autumn, p.bloom, p.grassDry, p.litterDepth(pp) * 100.0f,
+                                   p.litterAge, p.gdd, p.cdd);
+                     };
+                     line(alt);
+                     if (a.size() <= 1)
+                         for (int i = 0; i < PhenologyProfile::SIZE; ++i) line(pp.bandBase + pp.bandStep * static_cast<float>(i));
+                 });
     c.addCommand("weather", "weather [sim|schedule|<voreinstellung>|day <n>]",
                  "Wetterquelle waehlen oder Zustand der Simulation anzeigen (Tag, Jahreszeit, Lage, Temperatur, Boden)",
                  [this](const Args& a) {
@@ -137,6 +163,19 @@ void Game::registerCommands() {
                                "Feuchte {:.0f} %, Wind {:.1f} m/s, Wolken {:.2f}, Nebel {:.4f}",
                                w.rain, w.snow, w.wetness, w.snowCover, w.snowLine, w.humidity * 100.0f, w.windSpeed,
                                w.cloudCover, w.fogDensity);
+                     // Sun path (D-W14): sunrise, sunset and noon elevation of this day.
+                     float rise = -1.0f, set = -1.0f;
+                     for (float h = 0.0f; h < 24.0f; h += 1.0f / 60.0f) {
+                         const bool up = sky_.sunDirection(h).y > 0.0f, upNext = sky_.sunDirection(h + 1.0f / 60.0f).y > 0.0f;
+                         if (!up && upNext) rise = h;
+                         if (up && !upNext) set = h;
+                     }
+                     auto hm = [](float h) {
+                         return h < 0.0f ? std::string("--:--") : std::format("{:02}:{:02}", static_cast<int>(h), static_cast<int>(h * 60.0f) % 60);
+                     };
+                     log::info("  Sonne: Jahresphase {:.2f}, Aufgang {}, Untergang {}, mittags {:.0f} Grad hoch, jetzt {:.0f} Grad",
+                               sky_.yearPhase(), hm(rise), hm(set), glm::degrees(std::asin(sky_.sunDirection(12.0f).y)),
+                               glm::degrees(std::asin(sky_.sunDirection(hour_).y)));
                      // Fronts (D-W13): what is coming from upstream (negative km) and what has passed.
                      const FrontProfile fp = weather_.frontProfile(hour_);
                      std::string line;
@@ -275,10 +314,16 @@ void Game::registerCommands() {
         log::info("{:.0f} FPS, GPU {:.2f} ms, Aufloesung {}x{}, Bearbeitete Chunks {}", 1000.0 / std::max(1e-3, lastFrameMs_),
                   renderer_.gpuFrameMs(), renderer_.renderExtent().width, renderer_.renderExtent().height, st.modifiedChunks);
         std::map<std::string, int> perMat;
-        for (const auto& l : gpuWorld_.lights()) perMat[materials_->get(l.material).name]++;
-        std::string mats;
+        std::map<int, int> perLevel;
+        const auto lights = gpuWorld_.lights();
+        for (const auto& l : lights) {
+            perMat[materials_->get(l.material).name]++;
+            perLevel[l.level]++;
+        }
+        std::string mats, levels;
         for (const auto& [name, n] : perMat) mats += std::format(" {} {}", name, n);
-        log::info("Leuchtende Voxel: {} Kaesten in Ebene 0 ({} ), {} direkt abgetastet", gpuWorld_.lights().size(), mats,
+        for (const auto& [level, n] : perLevel) levels += std::format(" E{} {}", level, n);
+        log::info("Leuchtende Voxel: {} Kaesten ({} ;{} ), {} direkt abgetastet", lights.size(), mats, levels,
                   renderer_.lightCount());
     });
 
@@ -329,6 +374,8 @@ void Game::registerCommands() {
     feature("render.lantern", "Laterne", FEATURE_LANTERN);
     c.bindBool("renderer.lightSampling", "Leuchtende Voxel direkt abtasten (Lampen, Kristalle, Lava; aus = nur ueber den Abprall)",
                renderer_.lightSampling);
+    c.bindBool("renderer.lightBounce", "Leuchtende Voxel auch am Abprallpunkt abtasten (Lampenlicht ueber Boden und Waende)",
+               renderer_.lightBounce);
     c.bindFloat("renderer.windSway.strength", "Pflanzen im Wind: Staerke (0 = aus)", renderer_.windSway, 0.0f, 5.0f);
     c.bindFloat("renderer.windSway.range", "Pflanzen im Wind: Reichweite (m)", renderer_.windSwayRange, 0.0f, 200.0f);
     c.bindFloat("renderer.windSway.lean", "Pflanzen im Wind: Neigung je m/s", renderer_.windSwayLean, 0.0f, 1.0f);
@@ -339,6 +386,18 @@ void Game::registerCommands() {
                 0.0f, 1.0f);
     c.bindFloat("renderer.snowRelief.fade", "Schnee-Hoehenfeld: Ausblenden am Kartenrand (Voxelspalten)",
                 renderer_.snowReliefFade, 1.0f, 512.0f);
+    c.bindFloat("renderer.season", "Jahreszeit der Farben (0 Mittwinter, 0.25 Fruehling, 0.5 Sommer, 0.75 Herbst; -1 = Kalender)",
+                seasonOverride_, -1.0f, 1.0f);
+    c.bindBool("renderer.leafFall", "Laubfall: Laubbaeume verlieren ausserhalb ihrer Belaubungszeit die Blaetter",
+               renderer_.leafFall);
+    c.bindFloat("renderer.phenology", "Laubbaeume folgen der Phaenologie ihrer Hoehe: 0 aus (Jahresphase), 1 mit Kalender, "
+                "2 auch in Skripten/Screenshots", phenologyMode_, 0.0f, 2.0f);
+    c.bindFloat("renderer.waterFx.fallSpeed", "Wasserfall: Fallgeschwindigkeit der Schlieren in m/s", renderer_.fallSpeed, 0.0f, 30.0f);
+    c.bindFloat("renderer.waterFx.foamRate", "Schaum: Flackern je Sekunde", renderer_.foamRate, 0.0f, 30.0f);
+    c.bindFloat("renderer.waterFx.mist", "Wasserfall: Dichte des Gischtnebels am Fuss je m (0 = aus)", renderer_.mistDensity,
+                0.0f, 5.0f);
+    c.bindFloat("renderer.snowRelief.shadowRange", "Schnee-Hoehenfeld: Reichweite seiner Schatten in m (0 = aus)",
+                renderer_.snowShadowRange, 0.0f, 50.0f);
     c.bindFloat("renderer.lightThreshold",
                 "Schwelle fuer direkt abgetastete Lichter relativ zur Szenenhelligkeit (darunter nur ueber den Abprall)",
                 renderer_.lightThreshold, 0.0f, 10.0f);

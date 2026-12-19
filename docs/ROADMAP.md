@@ -49,7 +49,8 @@
 - [ ] Mehrfach-Abprall / Lichtdurchlässigkeit von Blättern (Waldboden ist noch sehr dunkel)
 - [x] Licht von emissiven Voxeln (Laternen, Kristalle, Lava): direkt abgetastet über eine Liste leuchtender Kästen,
       ein Schattenstrahl je Pixel (D-R2); nur Ebene 0 (bis ~41 m), dahinter weiter über den Abprall
-- [ ] Leuchtende Voxel auch für gröbere Ebenen und den Abprallpunkt (zweiter Abprall) direkt abtasten
+- [x] Leuchtende Voxel auch für gröbere Ebenen direkt abtasten (D-R8)
+- [x] Leuchtende Voxel am Abprallpunkt (zweiter Abprall) direkt abtasten (D-R9)
 - [x] Dynamische Voxel-Instanzen für Tiere/NPCs (D-R3): Modelle + Instanzen je Bild, Licht ohne History, Schatten
 - [ ] Instanzen: LOD-Stufen der Modelle, im Abprall/Spiegelungen sichtbar, weiche Schatten
 - [x] Windfeld mit ziehenden Böen, gleich auf CPU und GPU (`WindField`, `windAt`, Debug-Ansicht 8, Befehl `wind`; D-W7)
@@ -67,6 +68,29 @@
 - [x] LOD-Wechsel an Ellipsoiden um die Kamera: Naht wandert stufenlos, keine Boxkanten-Wände (D17)
 - [x] LOD-Übergangsband überblenden (Dithering + Farb-TAA, D18)
 - [ ] Grasfarbe jenseits von Ebene 1 angleichen
+
+### Rendering-Plan (Sitzung rendering, 2026-12-19; Spezifikationen `docs/ideas/`)
+Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfolge = Vorschlag:
+1. - [x] **Farbkurven über das Jahr** (D-R11): `materials.json` → `"season": [[Phase, "#hex"], …]` (bis 4 Stützstellen), eigener
+      Puffer neben den Materialien (GpuMaterial ist voll); im Shader nach `Sky::yearPhase` umgefärbt, später nach dem
+      Phänologie-Zustand je Ort (Karte von weather). Kosten ≈ 0. Unabhängig, kann sofort starten.
+2. - [x] **Laubfall** (D-R12): `"foliage"`-Fenster an den Jahreskurven → `MAT_DECIDUOUS`; Blattvoxel gelten beim
+      Strahlschnitt als Luft, wenn ihr Hash über dem Belaubungsgrad liegt (alle Strahlen und Ebenen). Nadeln bleiben.
+      Astskelette sind vollständig; grobe Ebenen behalten einen Zweigschleier.
+3. - [ ] **Fernfeld für Gebirge**: Höhenfeld hinter der Clipmap (z. B. 1024² × 64 m ≈ 65 km, ringweise per Job aus
+      `sampleSurfaceGrid`/Planetenkarte), Max-Mips, Schnitt nach dem Verlassen der gröbsten Ebene, Farbe aus Biom/Fels/
+      Schnee, Schatten über den Horizont des Höhenfelds, Dunst aus der Atmosphäre. Ca. 2 PRs; sinnvoll ab Teil A der
+      Planetenkarte (heutiges Gelände reicht zum Testen).
+4. - [ ] **Bodenauflagen mit mehreren Schichten** (Laub zuerst): Schnee-Durchgang (D-R6) zu Schichten verallgemeinern,
+      Schnee liegt oben. Antworten auf die offenen Fragen der Spezifikation: (a) Kosten – Laub nur in einem kleineren
+      Fenster (≈ ±25 m, 512² Spalten) und nur unter Pflanzendecke, ein gemeinsamer Durchgang für alle Schichten;
+      (b) Auflösung – Höhe je 0,1-m-Spalte auf der GPU, Phänologie und Laubmenge grob (je 8-m-Zelle, Karte von weather);
+      (c) Kronenfarbe – die Niederschlagskarte (D-W5) schreibt beim Abwärtsstrahl das Material der ersten Pflanzendecke
+      mit. Braucht von weather: Laubmenge/-alter je Zelle.
+5. - [ ] **Fallende Blätter**: Partikel nach dem TAA wie Schneeflocken, Dichte aus Laubfallrate und Pflanzendecke, Farbe
+      aus dem Kronenmaterial, Drift mit dem Windfeld.
+- [x] Laub und Laubfarben nach der Phänologie je Höhe statt einer Jahresphase (D-R13, nach D-W17).
+Weiter offen: Gras nach der Phänologie (`grassDry`), feinere Schneespuren (mit weather), fließendes Wasser in Flüssen, Messung auf der RTX, Bloom.
 
 ### Welt & Inhalte
 - [x] Kronen nach Referenz: Laubballen aus kleinen Büscheln, drei Blatttöne, neue Arten Buche, Ahorn, alte Eiche (D23)
@@ -86,7 +110,9 @@
       eigenem Wasserspiegel, verlandete Senken als Moor/Sumpf, Uferbiom, tieferes Meer (D27)
 - [x] Wasser- und Uferpflanzen: Schilf, Rohrkolben, Seggen, Seerosen, Laichkraut, Seegras; Treibholz, Muscheln, tote
       Bäume im Moor (D27)
-- [ ] Echte Wasserfälle (Wasservorhang statt Stufen), Fließrichtung/Animation (Rendering), Gischt
+- [x] Echte Wasserfälle: Vorhang, Tosbecken und Abfrage `waterfallsNear` (D-G13); Schlieren laufen, Schaum flackert, Gischt am
+      Fuß, aufgewühltes Becken (D-R10)
+- [ ] Fließendes Wasser in Flüssen und Stromschnellen (Fließrichtung je Spalte auf der GPU)
 - [x] Hydrologie-Kacheln: Übergänge an Kachelgrenzen überblenden; wasserdichte Ufer ohne Wasserwände (D-G3)
 - [ ] Hydrologie-Kacheln: Laden der ersten Kacheln (16 × ~0,35 s) im Hintergrund
 - [x] Landschaftsvielfalt: Vegetation in Gruppen, Lichtungen, Bodenflecken, Karrenwege mit Pfützen, Kleinrelief, Mikrobiome (D-G4)
@@ -128,9 +154,16 @@
 - [x] Schneehöhe in m (wächst bei Dauerschnee, setzt sich, taut), Spuren mit Rand, Bremsen im tiefen Schnee (D-W10)
 - [x] Schnee als Höhenfeld im Raymarcher (liest `snowDepthAt`): echte Rinnen, Beine stecken im Schnee, Schnee auf
       Dächern und Kronen (D-R6)
-- [ ] Einzelne Fußabdrücke aus dem Schrittzyklus (D-C7); feinere Spurkarte; Schatten des Schnees (Spurwände)
+- [x] Schatten und Verdeckung des Schnee-Höhenfelds (Spurwände, Kanten, D-R7)
+- [ ] Einzelne Fußabdrücke aus dem Schrittzyklus (D-C7); feinere Spurkarte
 - [x] Fronten, die über die Karte ziehen (D-W13): Wetterlagen verschoben nach Ort, Wolkenbank am Horizont
-- [ ] Regenschleier unter entfernten Fronten; Klima je Biom/Höhe; Sonnenbahn nach Jahreszeit;
+- [x] Kaltfronten mit Wolkenwand und Böenlinie, Warmfronten mit aufziehenden Zirren (D-W18)
+- [x] Sonnenbahn nach Breitengrad und Jahreszeit (D-W14)
+- [x] Regenschleier unter entfernten Schauern und Fronten (D-W15)
+- [x] Regenschleier im Regen am Spieler neutral grau, Stärke nach Regenrate (D-W16)
+- [x] Phänologie je Höhe: Austrieb, Färbung, Laubfall, Blüte, braunes Gras, Laubstreu; Uniforms + Leser `phenologyAt`
+      (D-W17). Sichtbar wird es mit dem Rendering-Plan 1, 2, 4.
+- [ ] Klima je Biom/Höhe;
       Makrosimulation (D10) setzt die Wetterlage
 - [x] Wetter für den Ton: `EnvironmentProvider` aus dem `AtmosphereState` (Wind, Böen, Niederschlag, Gewitter, Nebel; D-W4)
 - [ ] Wetter für den Ton: Blitz-Ereignisse mit Ort (Donner mit Laufzeit), Temperatur und Luftfeuchte im Wetterzustand
@@ -182,6 +215,13 @@
 - [ ] Höhleneingänge: Bachschwinde (Bach verschwindet im Berg), Höhle hinter Wasserfall, Lichtschacht-Effekt
 - [x] Inspektor-Abfrage für Tools: `WorldGenerator::probe` (D-G2)
 
+### Planet und Klima (Spezifikation `docs/ideas/planet-klima.md`, vom Nutzer vor Punkt 6–9 gezogen)
+- [x] A1 Planetenkarte: Torus, Plattentektonik, Kruste, Grundhöhe, Breite, Startregion, `--planet-map` (D-G17)
+- [x] A2 Klima je Zelle: Temperatur, Niederschlag, Jahresgang, Windgürtel, Kontinentalität, Regenschatten (D-G18;
+      Monsun/Meeresströmungen offen)
+- [ ] A3 Umstellung: Grundhöhe und Biomwahl aus der Karte, Höhenabkühlung, Startregion; Biome, Szenen, Bookmarks neu
+- [ ] B Flussnetz über den Planeten, Fernfeld (Rendering), Wolken in der Höhe (Wetter/Rendering)
+
 ### Welt mit Charakter (vom Nutzer gewünscht, 2026-12-17; Reihenfolge = Vorschlag)
 Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (Gruppen, Lichtungen, Mikrobiome).
 1. - [x] **Natürliche Zusammenhänge**: Pflanzen folgen Ursachen – Erlen/Weiden an Bächen, Kiefern auf Sand, Moos auf
@@ -194,15 +234,21 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       Geröllfelder am Hangfuß – statt harter Wechsel.
 3. - [x] **Alter und Zerfall** (D-G9; Spuren früherer Edits warten auf Persistenz): Bäume in Altersstufen, umgestürzte Riesen mit Jungwuchs, Efeu an Ruinen, eingesunkene
       Wege, Spuren früherer Edits.
-4. - [ ] **Großformen**: Klammen, Felsbögen, Tafelberge, Wasserfälle (mit Rendering), Karstquellen, Findlingsfelder –
+4. - [x] **Großformen** (D-G10–D-G14; Bewegung/Gischt/Klang der Wasserfälle bei Rendering/Sound): Klammen, Felsbögen, Tafelberge, Wasserfälle (mit Rendering), Karstquellen, Findlingsfelder –
       Orientierungspunkte, die man von Weitem sieht.
       - [x] Findlingsfelder, Riesenfindlinge, Felsbögen, Felsnadeln, Hoodoos als Felder von POIs (D-G10)
       - [x] Tafelberge als Geländeform vor der Hydrologie (D-G11)
-      - [ ] Klammen (schmale, tiefe Flussrinnen durch Rücken)
-      - [ ] Wasserfälle (Stufen in steilen Flussabschnitten; Bewegung/Gischt mit Rendering, Rauschen mit Sound)
-      - [ ] Karstquellen (Quelltöpfe am Hangfuß, Abfrage für Punkt 7)
-5. - [ ] **Handgemachte Bausteine**: kuratierte Vorlagen (`.vox` oder Generator-Szenen) – Einsiedlerhaus, verlassener
+      - [x] Klammen: schmale, tiefe Felsspalten, wo ein Bach einen Rücken quert (D-G12)
+      - [x] Wasserfälle: Stufen in steilen Flussabschnitten, Tosbecken, Vorhang und Schaum, `waterfallsNear` (D-G13)
+      - [x] Wasserfälle: Bewegung/Gischt (Rendering, D-R10)
+      - [ ] Wasserfälle: Rauschen (Sound) über `waterfallsNear`
+      - [x] Karstquellen: Quelltöpfe am Hangfuß, `springsNear` für Punkt 7 (D-G14)
+5. - [x] **Handgemachte Bausteine**: kuratierte Vorlagen (`.vox` oder Generator-Szenen) – Einsiedlerhaus, verlassener
       Hof, Hochsitz, Köhlerplatz – passend platziert und ans Gelände angepasst.
+      - [x] Eingeebnete Plätze und Ausrichtung für POIs, Hochsitz an der Waldkante, Köhlerplatz im Altbestand (D-G15)
+      - [x] Einsiedlerklause am Wasser mit Kräutergarten, Bienenkörben, Bildstock (D-G16)
+      - [x] Verlassener Hof mit Obstgarten, Trockenmauern, Vogelscheuche (D-G16)
+      - [ ] Trampelpfade zu den Orten; Klang (Bienen, Köhlerfeuer) und Rauch bei Sound/Rendering
 6. - [ ] **Einzigartigkeit über Seltenheit**: Seltenheitsskala; Riesenbaum, versteinerter Wald, Kristallgrotte an der
       Oberfläche, verwunschener See – nur einmal in vielen Kilometern.
 7. - [ ] **Orte mit Bedeutung**: wenige gestaltete Orte (Quelltopf unter uralter Linde, Felsnadel mit Adlerhorst, Moor

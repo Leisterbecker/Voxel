@@ -57,6 +57,8 @@ struct LaunchOptions {
     bool findCaves = false;              // with --map: also list cave spots
     std::filesystem::path catalog;       // render every structure variant to <dir>/<id>.bmp and exit
     std::string catalogFilter;           // with --catalog: comma-separated structure ids (empty = all)
+    std::string planetMap;               // --planet-map file.bmp: whole planet map (D-G17)
+    std::string planetLayer = "height"; // --planet-layer height|plates|crust|temperature|precipitation|climate
     std::optional<dvec3> move;           // automated: after loading, fly with this velocity (m/s) ...
     int moveFrames = 90;                 // ... for this many frames of 1/30 s, then capture without waiting
     bool walk = false;                   // --move by holding W (Shift above 5 m/s) with real player physics
@@ -209,6 +211,9 @@ private:
     std::unique_ptr<AssetWatcher> watcher_;
     bool autoReload_ = true;
     float timeSpeed_ = 1.0f; // in-game hours per real minute while time runs
+    float seasonOverride_ = -1.0f; // renderer.season: fixed year phase for the colors (D-R11), < 0 = calendar
+    float phenologyMode_ = 1.0f; // renderer.phenology (D-R13): 0 off, 1 with the calendar, 2 also in scripts/screenshots
+    int fallCountdown_ = 0;  // frames until the waterfalls near the camera are listed again (D-R10)
     float animTime_ = -1.0f; // shader animation time (clouds); < 0: real time. Fixed in automated runs
     bool quit_ = false;
 

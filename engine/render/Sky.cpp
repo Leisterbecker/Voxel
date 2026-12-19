@@ -61,6 +61,13 @@ void Sky::load(const nlohmann::json& j) {
     starBrightness_ = j.value("starBrightness", starBrightness_);
     airglow_ = readVec3(j, "airglow", airglow_);
     poleElevation_ = glm::radians(j.value("starPoleElevationDeg", glm::degrees(poleElevation_)));
+    if (j.contains("sunPath")) {
+        const auto& s = j.at("sunPath");
+        seasonalSun_ = s.value("seasons", seasonalSun_);
+        latitude_ = glm::radians(std::clamp(s.value("latitude", glm::degrees(latitude_)), -89.0f, 89.0f));
+        axialTilt_ = glm::radians(s.value("axialTilt", glm::degrees(axialTilt_)));
+        poleElevation_ = latitude_; // the celestial pole stands as high as the latitude
+    }
     if (j.contains("wind")) wind_.load(j.at("wind"));
     if (j.contains("snowTracks")) {
         const auto& t = j.at("snowTracks");
@@ -130,6 +137,12 @@ void Sky::load(const nlohmann::json& j) {
             q.rippleSpeed = std::max(r.value("speed", q.rippleSpeed), 0.01f);
             q.rippleLife = std::max(r.value("life", q.rippleLife), 0.05f);
             q.rippleSlope = std::max(r.value("slope", q.rippleSlope), 0.0f);
+        }
+        if (p.contains("shafts")) {
+            const auto& s = p.at("shafts");
+            q.shaftExtinction = std::max(s.value("extinction", q.shaftExtinction), 0.0f);
+            q.shaftStart = std::max(s.value("start", q.shaftStart), 0.0f);
+            q.shaftRange = std::max(s.value("range", q.shaftRange), 100.0f);
         }
         if (p.contains("splash")) {
             const auto& s = p.at("splash");
@@ -321,12 +334,36 @@ void Sky::update(float dt, const AtmosphereState& w) {
     }
 }
 
+namespace {
+// Direction of a body with declination `dec` at hour angle `ha` (0 = due south, rising in the east) seen from
+// latitude `lat`: x east, y up, -z north.
+vec3 celestialDir(float lat, float dec, float ha) {
+    const float east = -std::cos(dec) * std::sin(ha);
+    const float north = std::cos(lat) * std::sin(dec) - std::sin(lat) * std::cos(dec) * std::cos(ha);
+    const float up = std::sin(lat) * std::sin(dec) + std::cos(lat) * std::cos(dec) * std::cos(ha);
+    return glm::normalize(vec3(east, up, -north));
+}
+} // namespace
+
+vec3 Sky::sunDirection(float hour) const {
+    if (!seasonalSun_) return orbitDir((hour - 6.0f) / 12.0f * PI);
+    // Declination over the year: lowest at midwinter (phase 0), highest at midsummer.
+    const float dec = -axialTilt_ * std::cos(yearPhase_ * 2.0f * PI);
+    return celestialDir(latitude_, dec, (hour - 12.0f) / 12.0f * PI);
+}
+
+vec3 Sky::moonDirection(float hour) const {
+    // The moon lags the sun by its phase (full moon, 0.5, rises at sunset) and sits on the ecliptic half a phase
+    // further around the year: the full moon stands high in winter and low in summer.
+    if (!seasonalSun_) return orbitDir((hour - 6.0f) / 12.0f * PI - moonPhase * 2.0f * PI);
+    const float dec = -axialTilt_ * std::cos((yearPhase_ + moonPhase) * 2.0f * PI);
+    return celestialDir(latitude_, dec, (hour - 12.0f) / 12.0f * PI - moonPhase * 2.0f * PI);
+}
+
 SkyLight Sky::light(float hour, float cameraAltitude, const AtmosphereState& w) const {
     SkyLight l;
-    const float dayAngle = (hour - 6.0f) / 12.0f * PI;
-    l.sunDir = orbitDir(dayAngle);
-    // The moon lags the sun by its phase: full moon (0.5) rises at sunset.
-    l.moonDir = orbitDir(dayAngle - moonPhase * 2.0f * PI);
+    l.sunDir = sunDirection(hour);
+    l.moonDir = moonDirection(hour);
     const float turb = turbidity(w);
     const float h = std::max(cameraAltitude, 1.0f);
     const float r = groundRadius_ + h;
@@ -406,7 +443,7 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.cloudShape = vec4(cv.billowSize, cv.detailSize, cv.erosion, cv.lightLength);
     a.cloudMotion = vec4(cloudMotion_, 0.0f);
     // Fronts (D-W13). Without the simulation every sample is the local state.
-    float maxCover = 0.0f;
+    float maxCover = 0.0f, maxRain = 0.0f;
     FrontProfile::Sample localSample;
     localSample.cover = std::clamp(w.cloudCover, 0.0f, 1.0f);
     localSample.density = std::clamp(w.cloudDensity, 0.0f, 1.0f);
@@ -419,9 +456,19 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
         a.frontClouds[i] = vec4(s.cover, s.density, s.cumulus, s.stratus);
         a.frontMore[i] = vec4(s.cirrus, s.rain, 0.0f, 0.0f);
         maxCover = std::max(maxCover, s.cover * s.density);
+        maxRain = std::max(maxRain, s.rain);
     }
+    a.rainShafts = vec4(precip_.shaftExtinction, precip_.shaftStart, precip_.shaftRange, maxRain);
     a.frontAxis = vec4(front_.axis, front_.step, maxCover);
     a.frontOrigin = vec4(static_cast<float>(frontOrigin_.x), static_cast<float>(frontOrigin_.y), 0.0f, 0.0f);
+    // Phenology (D-W17).
+    a.phenoBands = vec4(phenoParams_.bandBase, phenoParams_.bandStep, phenoParams_.jitterMeters,
+                        static_cast<float>(PhenologyProfile::SIZE));
+    for (int i = 0; i < PhenologyProfile::SIZE; ++i) {
+        const Phenology& b = pheno_.bands[i];
+        a.phenoPlants[i] = vec4(b.leafCover, b.autumn, b.bloom, b.grassDry);
+        a.phenoGround[i] = vec4(b.litterDepth(phenoParams_), b.litterAge, b.leafOut, drought_);
+    }
 
     // Latest bolt, visible while it flashes. Illuminance at the camera falls off with the squared distance
     // (1.2 scene units at 800 m, about a third of the midday sun; at night it lights up the landscape).

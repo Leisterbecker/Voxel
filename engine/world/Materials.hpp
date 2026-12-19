@@ -16,6 +16,9 @@ enum MaterialFlags : u32 {
     MAT_LIQUID = 1u << 1,  // rendered transparent with absorption, swimmable later
     MAT_PLANT = 1u << 2,   // visible but does not collide (grass blades, flowers)
     MAT_EMISSIVE = 1u << 3,
+    MAT_FALL = 1u << 4,  // falling water: streaks run downward (rendering, D-R10)
+    MAT_FOAM = 1u << 5,  // churning foam: flickers (rendering, D-R10)
+    MAT_DECIDUOUS = 1u << 6, // leaves that drop in autumn: a foliage window over the year (rendering, D-R12)
 };
 
 struct MaterialDef {
@@ -27,6 +30,21 @@ struct MaterialDef {
     float sway = 0.0f;       // bends in the wind (plants; 0 = rigid, 1 = grass), D-R4
     u32 flags = MAT_SOLID;
     std::string acoustic; // sound category (sounds.json); empty = default for the material type
+    // Color over the year (rendering, D-R11): up to 4 keys (year phase 0..1, 0 = midwinter; linear RGB), cyclic.
+    std::vector<std::pair<float, vec3>> season;
+    // Foliage over the year (rendering, D-R12): phases where leaf-out starts/ends and leaf fall starts/ends.
+    // Only for MAT_DECIDUOUS materials; the voxels thin out by a hash outside the full-foliage span.
+    vec4 foliage{-1.0f};
+};
+
+// Foliage share (0..1) of a foliage window at year phase p (0 = midwinter), see MaterialDef::foliage.
+float foliageAmount(vec4 window, float phase);
+
+// Season data of one material for the GPU: 4 color keys (linear RGB, phase; phase < 0 = unused key, D-R11) and the
+// foliage window (leaf-out start/end, leaf fall start/end; x < 0 = keeps its leaves, D-R12).
+struct GpuSeason {
+    vec4 key[4];
+    vec4 foliage;
 };
 
 // Layout must match `Material` in shaders/common.glsl (std430).
@@ -52,6 +70,7 @@ public:
     u32 flags(MaterialId m) const { return flags_[m]; }
 
     std::vector<GpuMaterial> gpuData() const;
+    std::vector<GpuSeason> seasonData() const;
 
 private:
     std::vector<MaterialDef> defs_;

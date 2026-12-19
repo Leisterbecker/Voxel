@@ -53,7 +53,27 @@ public:
         vec2 gradient{0.0f};       // coarse terrain gradient (rise per horizontal distance) over ~16 m: aspect, slope
         float waterDist = 1e9f;    // voxels to the nearest river/stream or lake cell (capped at waterCap, then 1e9)
         float scree = 0.0f;        // 0..1 foot of a steep slope: flat ground just below a steep, higher neighbour (D-G8)
+        // Waterfalls (D-G13): a column in the curtain just below a lip gets falling water up to fallTop (voxels);
+        // fallDist = distance (voxels) downstream of the lip, so the caller can choose the curtain thickness per LOD.
+        float fallTop = -1e30f, fallDist = 1e9f;
+        float foam = 0.0f;         // 0..1 foam on the plunge pool
+        float spring = 0.0f;       // 0..1 inside a karst spring pool and its rock rim (D-G14)
     };
+    // Waterfall (D-G13): a step in a river. Lip = centre of the edge the water falls over (voxels, x/z).
+    struct Fall {
+        vec2 lip{0.0f}, dir{0.0f}; // dir: horizontal flow direction (unit)
+        float top = 0, bottom = 0; // water level above and below (voxels)
+        float halfWidth = 0;       // voxels
+    };
+    // Karst spring (D-G14): a deep, round pool at the source of a stream at the foot of a slope.
+    struct Spring {
+        vec2 center{0.0f};
+        float level = 0, radius = 0, depth = 0; // voxels
+    };
+    // Springs whose centre lies in the box (voxels). Pure, deterministic; each spring reported once.
+    void springsNear(double x0, double z0, double x1, double z1, std::vector<Spring>& out) const;
+    // Waterfalls whose lip lies in the box (voxels). Pure, deterministic; each fall reported once.
+    void fallsNear(double x0, double z0, double x1, double z1, std::vector<Fall>& out) const;
     // h: base height (voxels) at (x, z) as produced by the noise terrain (same function as BaseFn).
     Sample sample(double x, double z, float h) const;
 
@@ -84,11 +104,19 @@ private:
         float ra, rb;     // half width (voxels)
         float da, db;     // depth (voxels)
         bool fall;        // steep drop: cascade/waterfall
+        float ga = 0, gb = 0;     // gorge strength 0..1 (D-G12): the river cuts through a ridge
+        float rimA = 0, rimB = 0; // gorge rim height (voxels): terrain on both sides at gorgeBand_
+        bool step = false;        // waterfall (D-G13): the water drops from wa to wb at the middle of the segment
+        float pa = 0, pb = 0;     // plunge pool strength 0..1 below a fall (deeper, wider)
+        float walla = 0, wallb = 0; // 0..1 vertical rock walls around falls and pools
+        bool beforeFall = false;  // a fall follows within a few segments: no water or rim beyond its lip
+        vec2 lipP{0.0f}, lipD{0.0f};
     };
     struct Tile {
         i64 x0 = 0, z0 = 0; // voxel coords of grid sample (0,0)
         int n = 0;          // samples per side
         std::vector<float> delta; // erosion delta (voxels)
+        std::vector<float> coarse; // eroded coarse terrain (voxels), only with gorges (D-G12)
         std::vector<float> lake;  // lake surface (voxels) or -inf
         std::vector<float> lakeDist;  // distance (grid cells) to the nearest lake cell, capped at lakeCap_
         std::vector<float> lakeLevel; // surface of that lake (voxels), -inf beyond the cap
@@ -98,6 +126,9 @@ private:
         std::vector<u8> scree;        // 0..255 foot of a steep slope (D-G8)
         std::vector<u8> waterDist;    // distance (grid cells * 16) to the nearest river or lake cell, 255 = beyond cap
         std::vector<Segment> segs;
+        std::vector<Fall> falls; // lips in the tile core only (D-G13)
+        std::vector<Spring> springs;                 // all springs of the tile (D-G14)
+        std::vector<std::vector<int>> springBuckets; // same layout as `buckets`
         std::vector<std::vector<int>> buckets; // spatial hash over the tile
         // Game trails (D-G7): segments (a, b, half width) and their buckets (same layout as the river buckets).
         struct TrailSeg {
@@ -141,6 +172,22 @@ private:
     float shoreSlope_ = 0.6f;                 // rim fall-off outside a water zone (height per horizontal distance)
     float seamBlend_ = 0.0f;                  // half width (voxels) of the blend band at tile borders
     float waterCap_ = 12.0f;
+    // Gorges (D-G12): where the terrain on both sides of a narrow river (at gorgeBand_) stands gorgeDepth_ above the
+    // water, the valley is filled up to that rim and the channel cut in with near-vertical walls.
+    vec2 gorgeDepth_{1e9f, 2e9f};     // voxels: rim height above the water from none to full gorge
+    float gorgeBand_ = 0.0f;          // voxels: half width of the filled band
+    float gorgeMaxHalfWidth_ = 0.0f;  // voxels: wider rivers never form gorges
+    float gorgeWall_ = 0.0f;          // voxels: horizontal width of the walls
+    // Waterfalls (D-G13): steep runs of a river become steps of fallHeight_, with plunge pools below.
+    bool fallsOn_ = false;
+    float fallSlope_ = 0.2f;          // water slope (rise per distance) where a run of rapids starts
+    vec2 fallHeight_{0.0f};           // voxels: smallest and largest single drop
+    float plungeDepth_ = 0.0f, plungeLength_ = 0.0f, plungeWiden_ = 0.5f; // voxels, voxels, factor
+    float curtainFoam_ = 0.0f;        // voxels: radius of the foam on the pool, as multiple of the half width added
+    // Karst springs (D-G14): stream sources at the foot of a slope (terrain springRise_ higher at springProbe_ around).
+    bool springsOn_ = false;
+    float springChance_ = 0.0f, springRise_ = 0.0f, springProbe_ = 0.0f, springRim_ = 0.0f; // voxels except chance
+    vec2 springRadius_{0.0f}, springDepth_{0.0f};                                            // voxels
     // Game trails (D-G7)
     bool trailsOn_ = false;
     int trailSpacing_ = 8, trailMaxLen_ = 50; // cells

@@ -75,14 +75,16 @@ public:
     const Buffer& materialBuffer() const { return materials_; }
     const std::vector<GpuMaterial>& materialTable() const { return materialTable_; }
 
-    // Box of emissive voxels of one material in a level-0 chunk (absolute level-0 voxels, max exclusive). Only
-    // voxels of `material` inside the box emit; the box may also hold other voxels or air.
+    // Box of emissive voxels of one material in a chunk of `level` (absolute level-0 voxels, max exclusive, aligned to
+    // that level's voxels). Only voxels of `material` inside the box emit; the box may also hold other voxels or air.
     struct LightBox {
         i64vec3 min, max;
         MaterialId material;
+        int level;
     };
-    // Lights of the level-0 grid that the GPU sees once this frame's staged copies ran.
-    const std::vector<LightBox>& lights() const { return *lights_; }
+    // Lights the GPU sees once this frame's staged copies ran: those of level 0 and, per coarser level, those lying
+    // completely outside the next finer level's box (inside it the finer level shows them, D-R8).
+    std::vector<LightBox> lights() const;
 
     struct Stats {
         u32 bricksUsed, bricksCapacity, recordsUsed, recordsCapacity;
@@ -104,7 +106,7 @@ private:
         int level = -1; // GRID only
         i64vec3 boxMin{0};
         i64 topChunkY = 0;
-        std::shared_ptr<const std::vector<LightBox>> lights; // GRID level 0 only
+        std::shared_ptr<const std::vector<LightBox>> lights; // GRID only: emissive boxes of that level
     };
     // Copies whose destinations do not overlap; groups are separated by barriers.
     struct CopyGroup {
@@ -136,7 +138,7 @@ private:
     std::vector<u8> emissive_; // per material id: 1 if it glows
     std::vector<u8> sway_;     // per material id: 1 if it bends in the wind
     std::vector<GpuMaterial> materialTable_;
-    std::shared_ptr<const std::vector<LightBox>> lights_ = std::make_shared<std::vector<LightBox>>();
+    std::array<std::shared_ptr<const std::vector<LightBox>>, MAX_LEVELS> levelLights_{}; // per level, as on the GPU
     bool outOfMemory_ = false;
     size_t uploadedLastFrame_ = 0;
 };

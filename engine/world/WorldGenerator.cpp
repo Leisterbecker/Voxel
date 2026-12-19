@@ -164,6 +164,20 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         stoneChance_ = g.value("stoneChance", 0.02f);
     }
     if (wg.contains("mesas")) loadMesas(wg["mesas"]);
+    if (wg.contains("hydrology") && wg["hydrology"].contains("waterfalls")) {
+        const auto& f = wg["hydrology"]["waterfalls"];
+        fallMat_ = mats_.id(f.value("material", std::string("waterfall")));
+        fallMat2_ = mats_.id(f.value("streakMaterial", std::string("waterfall_dark")));
+        foamMat_ = mats_.id(f.value("foamMaterial", std::string("water_foam")));
+        curtainThick_ = f.value("curtain", 0.6f) * toVox;
+        fallPoiDrop_ = f.value("poiDrop", 6.0f) * toVox;
+    }
+    if (wg.contains("hydrology") && wg["hydrology"].contains("springs")) {
+        const auto& sp = wg["hydrology"]["springs"];
+        springRimMat_ = mats_.id(sp.value("material", std::string("limestone")));
+        springBedMat_ = mats_.id(sp.value("bedMaterial", std::string("stone_dark")));
+        springPoiRadius_ = sp.value("poiRadius", 4.0f) * toVox;
+    }
     if (wg.contains("relief")) {
         const auto& rl = wg["relief"];
         reliefScale_ = rl.value("scale", 24.0f) * toVox;
@@ -472,6 +486,14 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             if (p.contains("slope")) d.slope = vec2(p["slope"][0].get<float>(), p["slope"][1].get<float>());
             if (p.contains("site")) d.site.parse(p["site"]);
             d.footprint = p.value("footprint", false);
+            d.pad = p.value("pad", 0.0f) * toVox;
+            d.padBlend = p.value("padBlend", 4.0f) * toVox;
+            d.padGrass = p.value("padGrass", 1.0f);
+            {
+                const std::string face = p.value("face", std::string("random"));
+                d.face = face == "downhill" ? 1 : (face == "open" ? 2 : 0);
+                if (face != "random" && d.face == 0) throw std::runtime_error("pointsOfInterest: unknown face '" + face + "'");
+            }
             d.cellSize = p.at("cellSize").get<double>() * toVox;
             d.chance = p.value("chance", 0.5f);
             for (const auto& b : p.at("biomes")) d.biomes.push_back(biomeIndex(b.get<std::string>()));
@@ -480,6 +502,8 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             d.reserve = p.value("reserve", 10.0f) * toVox;
             d.maxLevel = p.value("maxLevel", levels - 1);
             if (d.spread * 2.0 > d.cellSize) throw std::runtime_error("pointsOfInterest: spread must be at most half the cellSize");
+            if (d.pad > 0 && (d.count.x != 1 || d.count.y != 1)) throw std::runtime_error("pointsOfInterest: a pad needs a single member");
+            if (d.pad > 0) padPoiTypes_.push_back(static_cast<int>(poiDefs_.size()));
             poiDefs_.push_back(d);
         }
 
@@ -625,6 +649,8 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         c.gradient = hs.gradient;
         c.scree = hs.scree;
         c.waterKind = water > -1e29f ? (hs.lake > 0.0f ? 2 : 1) : 0;
+        c.fallTop = hs.fallTop, c.fallDist = hs.fallDist, c.foam = hs.foam;
+        c.spring = hs.spring;
         c.lift = lift;
         c.biome = selectBiome(h - lift, temp, humid, r.detail * 0.03f);
         auto allowed = [&](int special) {
@@ -769,8 +795,75 @@ int WorldGenerator::selectBiome(float heightVox, float temp, float humid, float 
     return biomeOrder_.back();
 }
 
-// Flatten terrain around villages and mark paths.
+// Flatten terrain around villages and built places (D-G15), mark paths.
 float WorldGenerator::settle(float h, double x, double z, bool* onPath, bool* inVillage) const {
+    h = settleVillages(h, x, z, onPath, inVillage);
+    if (padPoiTypes_.empty()) return h;
+    std::vector<Pad> pads;
+    padsNear(x, z, x, z, pads);
+    return applyPads(h, x, z, pads);
+}
+
+float WorldGenerator::applyPads(float h, double x, double z, const std::vector<Pad>& pads, float* grass) {
+    for (const Pad& p : pads) {
+        const float d = static_cast<float>(glm::length(dvec2(x, z) - p.center));
+        const float w = 1.0f - smoothstep(p.radius, p.radius + p.blend, d);
+        if (w <= 0.0f) continue;
+        h = glm::mix(h, p.height, w);
+        if (grass) *grass *= glm::mix(1.0f, p.grass, 1.0f - smoothstep(p.radius * 0.7f, p.radius, d));
+    }
+    return h;
+}
+
+void WorldGenerator::padsNear(double x0, double z0, double x1, double z1, std::vector<Pad>& out) const {
+    for (int t : padPoiTypes_) {
+        const PoiDef& d = poiDefs_[t];
+        const double m = d.pad + d.padBlend;
+        const i64 cx0 = static_cast<i64>(std::floor((x0 - m) / d.cellSize)), cx1 = static_cast<i64>(std::floor((x1 + m) / d.cellSize));
+        const i64 cz0 = static_cast<i64>(std::floor((z0 - m) / d.cellSize)), cz1 = static_cast<i64>(std::floor((z1 + m) / d.cellSize));
+        for (i64 cz = cz0; cz <= cz1; ++cz)
+            for (i64 cx = cx0; cx <= cx1; ++cx) {
+                const Poi& p = poi(t, cx, cz);
+                if (!p.valid) continue;
+                const dvec2 c(p.members[0].anchor.x, p.members[0].anchor.z);
+                if (c.x + m < x0 || c.x - m > x1 || c.y + m < z0 || c.y - m > z1) continue;
+                out.push_back({c, p.padHeight, d.pad, d.padBlend, d.padGrass});
+            }
+    }
+}
+
+// Rotation (0..3) that turns a model's front (-Z) towards open land or downhill (D-G15); -1 = keep the random one.
+int WorldGenerator::faceRotation(int face, double x, double z, vec2 gradient) const {
+    static const dvec2 fronts[4] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+    dvec2 want(0.0);
+    if (face == 1) {
+        if (glm::length(gradient) < 1e-4f) return -1;
+        want = -dvec2(gradient);
+    } else if (face == 2) {
+        // Forest cover in eight directions at ~25 m: canopy biome (thinned by clearings) counts as forest.
+        const double r = 25.0 / voxelSize_;
+        for (int k = 0; k < 8; ++k) {
+            const double a = k * 0.785398;
+            const dvec2 dir(std::cos(a), std::sin(a));
+            const double px = x + dir.x * r, pz = z + dir.y * r;
+            const Composed c = compose(sampleRaw(px, pz), px, pz, false);
+            const SurfaceBiome& b = surface_[c.biome];
+            float forest = b.canopy ? 1.0f : 0.0f;
+            if (forest > 0.0f && b.clearingScale > 0.0f)
+                forest = 1.0f - smoothstep(b.clearingThreshold - 0.15f, b.clearingThreshold, vnoise(px, pz, b.clearingScale, 0xC1EA));
+            want += dir * static_cast<double>(1.0f - forest);
+        }
+        if (glm::length(want) < 0.5) return -1;
+    } else {
+        return -1;
+    }
+    int best = 0;
+    for (int r = 1; r < 4; ++r)
+        if (glm::dot(fronts[r], want) > glm::dot(fronts[best], want)) best = r;
+    return best;
+}
+
+float WorldGenerator::settleVillages(float h, double x, double z, bool* onPath, bool* inVillage) const {
     if (villageCell_ <= 0) return h;
     std::vector<const Village*> near;
     villagesNear(x, z, x, z, near);
@@ -893,7 +986,7 @@ WorldGenerator::Poi WorldGenerator::buildPoi(int type, i64 cellX, i64 cellZ) con
     bool inVillage = false;
     const Raw raw = sampleRaw(x, z);
     Composed c = compose(raw, x, z, false);
-    c.height = settle(c.rawHeight, x, z, nullptr, &inVillage);
+    c.height = settleVillages(c.rawHeight, x, z, nullptr, &inVillage);
     if (inVillage || c.river > 0.01f) return p;
     if (c.height < d.minHeight || c.height > d.maxHeight) return p;
     if (c.rawHeight < std::max(seaLevel_, c.water) + 0.3f / voxelSize_) return p;
@@ -906,6 +999,7 @@ WorldGenerator::Poi WorldGenerator::buildPoi(int type, i64 cellX, i64 cellZ) con
     bool haveSite = false;
     if (d.site.active) {
         si = site(raw, c, x, z), haveSite = true;
+        if (d.site.usesEdge) si.edge = edgeAt(raw, c.biome, x, z, c.rawHeight - c.lift);
         if (!rng.chance(std::min(1.0f, d.site.factor(si)))) return p;
     }
     p.center = dvec3(x, c.height, z);
@@ -944,15 +1038,15 @@ WorldGenerator::Poi WorldGenerator::buildPoi(int type, i64 cellX, i64 cellZ) con
         if (count > 1) {
             mc = compose(sampleRaw(mx, mz), mx, mz, false);
             bool memberInVillage = false;
-            mc.height = settle(mc.rawHeight, mx, mz, nullptr, &memberInVillage);
+            mc.height = settleVillages(mc.rawHeight, mx, mz, nullptr, &memberInVillage);
             if (memberInVillage || mc.river > 0.01f || mc.rawHeight < std::max(seaLevel_, mc.water) + 0.3f / voxelSize_)
                 continue;
             if (onGroundFeature(mx, mz, mc.biome, glm::length(mc.gradient))) continue;
         }
         float ground = mc.height;
-        if (d.footprint) { // mean ground under the model; its footing reaches below the anchor and fills the low side
+        if (d.footprint || d.pad > 0) { // mean ground under the model; its footing reaches below the anchor and fills the low side
             for (int k = 0; k < 8; ++k) {
-                const double a = k * 0.785398, rr = rad * 0.5;
+                const double a = k * 0.785398, rr = d.pad > 0 ? d.pad * 0.6 : rad * 0.5;
                 const double px = mx + std::cos(a) * rr, pz = mz + std::sin(a) * rr;
                 ground += compose(sampleRaw(px, pz), px, pz, false).rawHeight;
             }
@@ -962,6 +1056,9 @@ WorldGenerator::Poi WorldGenerator::buildPoi(int type, i64 cellX, i64 cellZ) con
         pl.structure = structure;
         pl.variant = variant;
         pl.rotation = rotation;
+        if (d.face != 0)
+            if (const int r = faceRotation(d.face, mx, mz, mc.gradient); r >= 0) pl.rotation = r;
+        if (d.pad > 0) p.padHeight = ground;
         pl.anchor = i64vec3(static_cast<i64>(mx), static_cast<i64>(std::ceil(ground - 0.5f)) - s.sink, static_cast<i64>(mz));
         if (mossOn_ != AIR) {
             if (!haveSite) si = site(raw, c, x, z), haveSite = true;
@@ -1062,6 +1159,10 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
     std::array<u8, NP * NP> waterKinds;
     std::array<float, NP * NP> strata;
     std::array<SiteInfo, N * N> sites;
+    std::array<float, N * N> curtains;
+    std::array<u8, N * N> foams;
+    std::array<u8, N * N> springs;
+    const float curtainThick = std::max(curtainThick_, static_cast<float>(step));
     for (int j = 0; j < NP; ++j)
         for (int i = 0; i < NP; ++i) {
             const int k = i + j * NP;
@@ -1073,8 +1174,13 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             waters[k] = std::max(c.water, seaLevel_);
             waterKinds[k] = c.water > seaLevel_ ? c.waterKind : 0;
             strata[k] = c.strata;
-            if (i > 0 && j > 0 && i <= N && j <= N)
-                sites[(i - 1) + (j - 1) * N] = site(r, c, static_cast<double>(bx + i * step), static_cast<double>(bz + j * step));
+            if (i > 0 && j > 0 && i <= N && j <= N) {
+                const int o = (i - 1) + (j - 1) * N;
+                sites[o] = site(r, c, static_cast<double>(bx + i * step), static_cast<double>(bz + j * step));
+                curtains[o] = c.fallDist < curtainThick ? c.fallTop : -1e30f;
+                foams[o] = static_cast<u8>(std::clamp(c.foam, 0.0f, 1.0f) * 255.0f);
+                springs[o] = static_cast<u8>(std::clamp(c.spring, 0.0f, 1.0f) * 255.0f);
+            }
         }
 
     auto col = std::make_shared<Column>();
@@ -1085,12 +1191,16 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
     std::vector<const Village*> near;
     villagesNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + N * step),
                  static_cast<double>(z0 + N * step), near);
-    if (!near.empty())
+    // Built places (D-G15): levelled pads, gathered once per column like the villages.
+    std::vector<Pad> pads;
+    padsNear(static_cast<double>(bx), static_cast<double>(bz), static_cast<double>(bx + NP * step),
+             static_cast<double>(bz + NP * step), pads);
+    if (!near.empty() || !pads.empty())
         for (int j = 0; j < NP; ++j)
             for (int i = 0; i < NP; ++i) {
                 const int k = i + j * NP;
                 const double x = static_cast<double>(bx + i * step), z = static_cast<double>(bz + j * step);
-                const float h = settle(heights[k], x, z, nullptr, nullptr);
+                const float h = applyPads(near.empty() ? heights[k] : settleVillages(heights[k], x, z, nullptr, nullptr), x, z, pads);
                 if (h != heights[k]) {
                     heights[k] = h;
                     const float temp = raw[5][k] * 0.5f + 0.5f, humid = raw[6][k] * 0.5f + 0.5f;
@@ -1118,6 +1228,10 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             col->water[o] = waters[k];
             col->waterKind[o] = waterKinds[k];
             col->maxWater = std::max(col->maxWater, waters[k]);
+            col->curtain[o] = curtains[o];
+            col->foam[o] = foams[o];
+            col->spring[o] = springs[o];
+            col->maxWater = std::max(col->maxWater, curtains[o]);
             if (h < waters[k] + 0.3f / voxelSize_ && (rivers[k] > 0.3f || waters[k] > seaLevel_)) flags |= COL_RIVERBED;
             if (!(flags & COL_RIVERBED) && h > waters[k] + 0.4f / voxelSize_ && rivers[k] < 0.2f) {
                 auto iso = [&](const std::array<float, NP * NP>& n) {
@@ -1168,6 +1282,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
                         }
                     }
                 if (extra & EXT_VERGE) gf *= 1.6f;
+                if (!pads.empty()) applyPads(0.0f, wx, wz, pads, &gf);
                 col->grassFactor[o] = static_cast<u8>(std::clamp(gf * 100.0f, 0.0f, 255.0f));
                 extra = static_cast<u8>((extra & 0x0F) | (patch << 4));
             }
@@ -1560,7 +1675,11 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
             else if (flags & COL_TRAIL) surfaceMat = biome.trailMat;
             else if (const int gp = col->extra[ci] >> 4; gp > 0 && gp <= static_cast<int>(biome.groundPatches.size()))
                 surfaceMat = biome.groundPatches[gp - 1].material;
-            if (h < col->water[ci] + 0.3f / voxelSize_ || (flags & COL_RIVERBED)) {
+            if (col->spring[ci] > 90 && springRimMat_ != AIR &&
+                (h < col->water[ci] || vnoise(origin.x + x * step, origin.z + z * step, 1.2f / voxelSize_, 0x5B3) > -0.25f)) {
+                // Karst spring pot (D-G14): dark rock under the water (deep blue), a broken limestone rim around it.
+                surfaceMat = subMat = h < col->water[ci] - 0.3f / voxelSize_ ? springBedMat_ : springRimMat_;
+            } else if (h < col->water[ci] + 0.3f / voxelSize_ || (flags & COL_RIVERBED)) {
                 const u8 wk = col->waterKind[ci];
                 surfaceMat = subMat = wk == 1 ? riverbedMat_ : (wk == 2 ? lakebedMat_ : biome.underwater);
             }
@@ -1571,6 +1690,16 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                 MaterialId m;
                 if (wy >= h) {
                     m = wy < col->water[ci] ? water_ : AIR;
+                    if (m == water_ && col->foam[ci] > 0 && wy + step >= col->water[ci] &&
+                        (hash3(origin.x + x * step, static_cast<i64>(wy), origin.z + z * step, 0xF0A3) & 255) < col->foam[ci])
+                        m = foamMat_; // foam on the plunge pool (D-G13)
+                    else if (m == AIR && wy < col->curtain[ci] && fallMat_ != AIR) {
+                        // Falling water below the lip, in vertical streaks (darker strands, slowly varying downward).
+                        const i64 gx = (origin.x + x * step) / std::max(step, 2), gz = (origin.z + z * step) / std::max(step, 2);
+                        const u64 hs = hash2(gx, gz, 0xFA11);
+                        const float streak = hashToFloat(hs) + 0.25f * std::sin(wy * voxelSize_ * 1.7f + hashToFloat(hashCombine(hs, 1)) * 6.28f);
+                        m = streak < 0.3f ? fallMat2_ : fallMat_;
+                    }
                 } else {
                     const float depth = h - wy;
                     if (depth <= std::max(static_cast<float>(step), 1.0f)) m = surfaceMat;
@@ -2008,6 +2137,10 @@ std::vector<PointOfInterest> WorldGenerator::pointsOfInterest(dvec3 center, doub
                 out.push_back({d.kind, d.label, p.center});
             }
     }
+    for (const Spring& sp : springsNear(center, radius))
+        if (sp.radius >= springPoiRadius_) out.push_back({"spring", "Quelltopf", sp.center});
+    for (const Waterfall& f : waterfallsNear(center, radius))
+        if (f.drop >= fallPoiDrop_) out.push_back({"waterfall", "Wasserfall", f.lip});
     for (const dvec3& m : mesasNear(center.x - radius, center.z - radius, center.x + radius, center.z + radius))
         if (glm::length(dvec2(m.x - center.x, m.z - center.z)) <= radius) out.push_back({"mesa", "Tafelberg", m});
     std::sort(out.begin(), out.end(), [&](const auto& a, const auto& b) {
@@ -2043,6 +2176,9 @@ void WorldGenerator::sampleSurfaceGrid(i64 x0, i64 z0, int nx, int nz, int step,
     std::vector<const Village*> near;
     villagesNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + i64(nx) * step),
                  static_cast<double>(z0 + i64(nz) * step), near);
+    std::vector<Pad> pads; // built places (D-G15)
+    padsNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + i64(nx) * step),
+             static_cast<double>(z0 + i64(nz) * step), pads);
     for (int j = 0; j < nz; ++j)
         for (int i = 0; i < nx; ++i) {
             const size_t k = i + static_cast<size_t>(j) * nx;
@@ -2058,10 +2194,11 @@ void WorldGenerator::sampleSurfaceGrid(i64 x0, i64 z0, int nx, int nz, int step,
             s.ground = 0;
             bool inVillage = false, onPath = false;
             if (!near.empty()) {
-                s.height = settle(c.rawHeight, x, z, &onPath, &inVillage);
+                s.height = settleVillages(c.rawHeight, x, z, &onPath, &inVillage);
                 if (onPath) s.flags |= MapSample::PATH;
                 if (inVillage) s.flags |= MapSample::VILLAGE;
             }
+            if (!pads.empty()) s.height = applyPads(s.height, x, z, pads);
             const int biome = !surface_[c.biome].special.empty() && !inVillage
                                   ? c.biome
                                   : (s.height == c.rawHeight ? c.biome : selectBiome(s.height - c.lift, s.temperature, s.humidity, r.detail * 0.03f));
@@ -2133,6 +2270,29 @@ dvec3 WorldGenerator::findSpawn() const {
     }
     const SurfaceInfo s = surfaceAt(0, 0);
     return {0.0, std::max(s.height, s.water) + 2.0, 0.0};
+}
+
+std::vector<WorldGenerator::Waterfall> WorldGenerator::waterfallsNear(dvec3 center, double radius) const {
+    std::vector<Waterfall> out;
+    if (!hydro_->enabled()) return out;
+    std::vector<Hydrology::Fall> falls;
+    hydro_->fallsNear(center.x - radius, center.z - radius, center.x + radius, center.z + radius, falls);
+    for (const Hydrology::Fall& f : falls) {
+        if (glm::length(dvec2(f.lip.x - center.x, f.lip.y - center.z)) > radius) continue;
+        out.push_back({dvec3(f.lip.x, f.top, f.lip.y), f.top - f.bottom, f.halfWidth * 2.0f, f.dir});
+    }
+    return out;
+}
+
+std::vector<WorldGenerator::Spring> WorldGenerator::springsNear(dvec3 center, double radius) const {
+    std::vector<Spring> out;
+    if (!hydro_->enabled()) return out;
+    std::vector<Hydrology::Spring> springs;
+    hydro_->springsNear(center.x - radius, center.z - radius, center.x + radius, center.z + radius, springs);
+    for (const Hydrology::Spring& sp : springs)
+        if (glm::length(dvec2(sp.center.x - center.x, sp.center.y - center.z)) <= radius)
+            out.push_back({dvec3(sp.center.x, sp.level, sp.center.y), sp.radius, sp.depth});
+    return out;
 }
 
 } // namespace vox

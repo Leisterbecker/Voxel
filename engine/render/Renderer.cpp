@@ -55,7 +55,7 @@ void computeBarrier(VkCommandBuffer cmd, VkPipelineStageFlags2 srcStage = VK_PIP
     vkCmdPipelineBarrier2(cmd, &dep);
 }
 
-constexpr uint32_t BINDING_COUNT = 31;
+constexpr uint32_t BINDING_COUNT = 32;
 constexpr VkExtent2D TRANSMITTANCE_LUT_SIZE{256, 64}; // must match atmosphere.glsl
 constexpr VkExtent2D SKY_VIEW_LUT_SIZE{192, 108};
 constexpr VkExtent2D SUN_SHADOW_SIZE{512, 512};
@@ -116,6 +116,11 @@ void Renderer::init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, cons
     }
 
     exposureBuffer_ = vk.createBuffer(16, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "exposure");
+    // Season keys per material (D-R11), host visible; filled by setMaterialSeasons.
+    seasonBuffer_ = vk.createBuffer(MAX_SEASON_MATERIALS * sizeof(GpuSeason), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true,
+                                    "material.seasons");
+    std::memset(seasonBuffer_.mapped, 0, MAX_SEASON_MATERIALS * sizeof(GpuSeason));
+    seasonsDirty_ = true;
     std::memset(exposureBuffer_.mapped, 0, 16);
     static_cast<float*>(exposureBuffer_.mapped)[0] = 1.0f;
     vmaFlushAllocation(vk.allocator, exposureBuffer_.allocation, 0, VK_WHOLE_SIZE);
@@ -149,6 +154,7 @@ void Renderer::shutdown() {
           interactionPipeline_, cloudsPipeline_, cloudsAdvectPipeline_, snowSurfacePipeline_, snowMaxPipeline_})
         vkDestroyPipeline(vk_->device, p, nullptr);
     vk_->destroyBuffer(exposureBuffer_);
+    vk_->destroyBuffer(seasonBuffer_);
     vk_->destroyBuffer(modelBuffer_);
     vkDestroyPipelineLayout(vk_->device, pipelineLayout_, nullptr);
     vkDestroyDescriptorPool(vk_->device, descriptorPool_, nullptr);
@@ -363,6 +369,7 @@ void Renderer::createPipelines() {
     bindings[27] = {27, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 2, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // clouds (D-W12)
     // 28-30 snow height field (D-R6): ground, surface, maxima.
     for (uint32_t i = 28; i < 31; ++i) bindings[i] = {i, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    bindings[31] = {31, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // season colors (D-R11)
     VkDescriptorSetLayoutCreateInfo lci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     lci.bindingCount = BINDING_COUNT;
     lci.pBindings = bindings;
@@ -370,7 +377,7 @@ void Renderer::createPipelines() {
 
     VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 24 * FRAMES},
                                     {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 2 * FRAMES},
-                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (10 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
+                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (12 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
     VkDescriptorPoolCreateInfo dpci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     dpci.maxSets = FRAMES;
     dpci.poolSizeCount = 3;
@@ -425,13 +432,14 @@ void Renderer::createPipelines() {
     cloudsAdvectPipeline_ = create("clouds_advect.comp.spv");
 }
 
-// The emissive boxes of the level-0 grid on the GPU that contribute most at the camera (D-R2): brightness times
+// The emissive boxes on the GPU (level 0 and coarser levels outside the finer boxes, D-R8) that contribute most at the
+// camera (D-R2): brightness times
 // surface over squared distance. Indirect rays skip the emission of exactly these boxes (trace.glsl), so any
 // subset is consistent; caves full of small crystals below a village do not push its lamps out of the list.
 void Renderer::selectLights(FrameUniforms& u, Frame& f) {
     lightCount_ = 0;
     u.lights = vec4(0.0f);
-    const auto& all = world_->lights();
+    const std::vector<GpuWorld::LightBox> all = world_->lights();
     if (!lightSampling || all.empty()) return;
     // Render-relative coordinates from the low 32 bits (the origin in the uniforms is truncated the same way).
     auto rel = [&](const i64vec3& a) {
@@ -466,7 +474,7 @@ void Renderer::selectLights(FrameUniforms& u, Frame& f) {
         out[lightCount_++] = {vec4(c[i].lo, static_cast<float>(c[i].material)), vec4(c[i].hi, c[i].lum)};
     // Lights whose selection weight at a point stays below lightThreshold x the adapted scene luminance are left to the
     // indirect ray there (trace.glsl, lightHandled).
-    u.lights = vec4(static_cast<float>(lightCount_), lightThreshold, 0.0f, 0.0f);
+    u.lights = vec4(static_cast<float>(lightCount_), lightThreshold, lightBounce ? 1.0f : 0.0f, 0.0f);
 }
 
 u32 Renderer::registerVoxelModel(const VoxelModel& model) {
@@ -693,6 +701,9 @@ void Renderer::writeDescriptors() {
         writes[28].pImageInfo = &snowGround;
         writes[29].pImageInfo = &snowSurface;
         writes[30].pImageInfo = &snowMax;
+        VkDescriptorBufferInfo seasonBuf{seasonBuffer_.buffer, 0, VK_WHOLE_SIZE};
+        writes[31].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        writes[31].pBufferInfo = &seasonBuf;
         vkUpdateDescriptorSets(vk_->device, BINDING_COUNT, writes, 0, nullptr);
     }
 }
@@ -818,7 +829,38 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     // Snow height field (D-R6) only while there is snow to draw; the passes are skipped otherwise.
     const bool snowActive = snowRelief > 0.0f && snowMaterial != 0 && atmosphere_.snow.x > 0.004f &&
                             (static_cast<u32>(u.flags.x) & FEATURE_WEATHER) != 0;
-    u.snowRelief = vec4(static_cast<float>(snowMaterial), snowActive ? 1.0f : 0.0f, std::max(snowReliefFade, 1.0f), 0.0f);
+    u.snowRelief = vec4(static_cast<float>(snowMaterial), snowActive ? 1.0f : 0.0f, std::max(snowReliefFade, 1.0f),
+                        std::max(snowShadowRange, 0.0f) / std::max(u.camPos.w, 1e-4f));
+    // Colors over the year (D-R11): keys per material, phase from the calendar (or fixed).
+    if (seasonsDirty_ && seasonBuffer_.mapped) {
+        const size_t n = std::min<size_t>(seasons_.size(), MAX_SEASON_MATERIALS);
+        if (n > 0) std::memcpy(seasonBuffer_.mapped, seasons_.data(), n * sizeof(GpuSeason));
+        seasonCount_ = static_cast<u32>(n);
+        seasonsDirty_ = false;
+        foliageWindows_.clear();
+        for (size_t i = 0; i < n; ++i)
+            if (seasons_[i].foliage.x >= 0.0f &&
+                std::find(foliageWindows_.begin(), foliageWindows_.end(), seasons_[i].foliage) == foliageWindows_.end())
+                foliageWindows_.push_back(seasons_[i].foliage);
+    }
+    const float yearP = yearPhase - std::floor(yearPhase);
+    // Leaf fall (D-R12): the per-voxel test only runs while some deciduous leaves are thinned out.
+    // With the phenology per place (D-R13) the phase differs by altitude, so the test stays on.
+    bool thinned = leafFall && phenologyPhase && !foliageWindows_.empty();
+    if (leafFall)
+        for (const vec4& w : foliageWindows_) thinned = thinned || foliageAmount(w, yearP) < 1.0f;
+    u.season = vec4(yearP, static_cast<float>(seasonCount_), thinned ? 1.0f : 0.0f, phenologyPhase ? 1.0f : 0.0f);
+    // Water in motion (D-R10): the nearest waterfalls relative to the render origin.
+    {
+        const int n = std::min<int>(static_cast<int>(waterfalls_.size()), MAX_FALLS);
+        for (int i = 0; i < n; ++i) {
+            const Waterfall& w = waterfalls_[i];
+            const vec3 rel = vec3(w.lip - dvec3(ivec3(u.origin)));
+            u.falls[i] = vec4(rel, w.drop);
+            u.fallDirs[i] = vec4(w.dir, w.width, 0.0f);
+        }
+        u.waterFx = vec4(fallSpeed, foamRate, mistDensity, static_cast<float>(n));
+    }
     std::memcpy(f.uniforms.mapped, &u, sizeof(u));
     std::memcpy(f.atmosphere.mapped, &atmosphere_, sizeof(atmosphere_));
     prev_ = u;

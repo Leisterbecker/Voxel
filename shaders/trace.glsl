@@ -271,6 +271,13 @@ bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, 
             normal = ivec3(0); normal[axis] = -sgn[axis];
             continue;
         }
+        if ((sv & SLOT_UNIFORM) != 0u && leafBare(sv & 0xFFFFu, L, v)) {
+            // A uniform chunk of deciduous leaves thinned out (D-R12): step voxel by voxel.
+            float tExit = cellExit(ro, invDir, vec3(v), 1.0, axis);
+            normal = ivec3(0); normal[axis] = -sgn[axis];
+            if (tExit >= t) { t = tExit; next = v; next[axis] += sgn[axis]; haveNext = true; }
+            continue;
+        }
         if ((sv & SLOT_UNIFORM) != 0u) {
             h.hit = true; h.t = t; h.voxel = v; h.normal = normal; h.mat = sv & 0xFFFFu; h.level = L;
             if (normal == ivec3(0)) h.normal = startNormal(rd);
@@ -310,7 +317,7 @@ bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, 
         uint m = (be & SLOT_UNIFORM) != 0u ? (be & 0xFFFFu)
                  : (sway ? swayVoxel(v, shift)
                         : brickVoxel((be & BRICK_INDEX) - 1u, local & 7) & ((be & BRICK_SWAY) != 0u ? SWAY_MATERIAL : 0xFFFFu));
-        if (skipMaterial(m, skipMask)) {
+        if (skipMaterial(m, skipMask) || leafBare(m, L, v)) { // bare deciduous leaves count as air (D-R12)
             float tExit = cellExit(ro, invDir, vec3(v), 1.0, axis);
             normal = ivec3(0); normal[axis] = -sgn[axis];
             if (tExit >= t) {
@@ -447,9 +454,36 @@ float voxelAO(int L, ivec3 v, ivec3 n, vec3 hitPosL) {
     return 1.0 - occ * 0.2;
 }
 
+// Colors over the year (D-R11): up to 4 keys per material (rgb, phase; phase < 0 = unused), cyclic, smooth between
+// neighboring keys. Materials without keys keep their color.
+// The buffer (binding 31) is declared in common.glsl, together with the foliage window (D-R12).
+vec3 seasonColor(uint m, vec3 base, float p) {
+    if (float(m) >= U.season.y) return base;
+    uint o = m * SEASON_STRIDE;
+    vec4 k[4] = vec4[](seasonKeys[o], seasonKeys[o + 1u], seasonKeys[o + 2u], seasonKeys[o + 3u]);
+    if (k[0].w < 0.0) return base;
+    int n = 1;
+    for (int i = 1; i < 4; ++i) if (k[i].w >= 0.0) n = i + 1;
+    // The last key at or before p (cyclic) and the one after it.
+    int a = n - 1;
+    for (int i = 0; i < n; ++i) if (k[i].w <= p) a = i;
+    int b = (a + 1) % n;
+    float span = k[b].w - k[a].w;
+    if (span <= 0.0) span += 1.0;
+    float x = p - k[a].w;
+    if (x < 0.0) x += 1.0;
+    return mix(k[a].rgb, k[b].rgb, smoothstep(0.0, 1.0, clamp(x / max(span, 1e-4), 0.0, 1.0)));
+}
+
 vec3 materialAlbedo(uint m, ivec3 absVoxel, vec3 worldMeters) {
     Material mat = materials[m];
-    vec3 c = mat.color.rgb;
+    // Deciduous leaves follow the phenology of their place (D-R13), everything else the global phase.
+    bool deciduous = (uint(mat.params.y) & MAT_DECIDUOUS) != 0u;
+    float phase = deciduous ? seasonPhaseAt(worldMeters) : U.season.x;
+    vec3 c = seasonColor(m, mat.color.rgb, phase);
+    // Leaf fall (D-R12): the last leaves wither to the color of bare twigs, which coarse levels keep as a haze.
+    if (U.season.z > 0.0 && deciduous)
+        c = mix(vec3(0.085, 0.07, 0.058), c, smoothstep(0.0, 0.3, foliageAmount(m, phase)));
     c *= 1.0 + mat.color.w * (hashF(absVoxel) - 0.5) * 2.0;
     float tint = mat.params.z;
     if (tint > 0.0) {
@@ -457,6 +491,27 @@ vec3 materialAlbedo(uint m, ivec3 absVoxel, vec3 worldMeters) {
         float n2 = valueNoise3(worldMeters * 0.035 + 17.0);
         c *= 1.0 + tint * n1;
         c = mix(c, c * vec3(1.15, 1.05, 0.7), clamp(n2 * tint * 2.0, 0.0, 1.0));
+    }
+    uint flags = uint(mat.params.y);
+    if ((flags & (MAT_FALL | MAT_FOAM)) != 0u) {
+        // Water in motion (D-R10), in whole voxels: falling water carries bright and dark segments of a hashed
+        // length down each voxel column at the fall speed; foam flickers voxel by voxel.
+        float t = U.swayTime.x;
+        if ((flags & MAT_FALL) != 0u) {
+            uint colHash = hash32(uint(absVoxel.x) * 73856093u ^ uint(absVoxel.z) * 19349663u);
+            float speed = U.waterFx.x * (0.8 + 0.4 * float(colHash & 255u) / 255.0); // per column
+            float seg = 0.25 + 0.35 * float((colHash >> 8) & 255u) / 255.0;          // segment length (m)
+            float y = worldMeters.y + t * speed + float((colHash >> 16) & 1023u) * 0.01;
+            float k = floor(y / seg);
+            float h = float(hash32(colHash ^ uint(int(k)) * 2654435761u) & 1023u) / 1023.0;
+            c *= h < 0.35 ? 0.72 : (h > 0.85 ? 1.18 : 1.0);
+        } else {
+            uint vh = hash32(uint(absVoxel.x) * 73856093u ^ uint(absVoxel.y) * 19349663u ^ uint(absVoxel.z) * 83492791u);
+            float phase = float(vh & 1023u) / 1023.0;
+            float k = floor(t * U.waterFx.y + phase * 8.0);
+            float h = float(hash32(vh ^ uint(int(k)) * 2654435761u) & 1023u) / 1023.0;
+            c *= 0.78 + 0.34 * h;
+        }
     }
     return max(c, vec3(0.0));
 }
@@ -537,26 +592,42 @@ float lightWeight(EmissiveLight L, vec3 x, vec3 n) {
 // at night and underground nearly every light is sampled.
 bool lightHandled(float w) { return w > 0.0 && w >= U.lights.y * max(E.averageLum, 0.0); }
 
+// A light's box on the voxel grid of `level` (level-0 units), grown outwards to whole voxels of that level (D-R8):
+// coarse voxels of a lamp (majority of 2^level fine voxels) lie inside it. Level 0: the box itself. The render origin
+// is aligned to the coarsest chunk, so relative multiples of 2^level are voxel borders of that level.
+void lightBoxAt(EmissiveLight L, int level, out vec3 bmin, out vec3 bmax) {
+    float s = float(1 << level);
+    bmin = floor(L.bmin.xyz / s) * s;
+    bmax = ceil(L.bmax.xyz / s) * s;
+}
+// Does voxel v of `level` belong to light L (its material, inside its box on that level's grid)?
+bool voxelOfLight(EmissiveLight L, uint mat, int level, ivec3 v) {
+    if (uint(L.bmin.w + 0.5) != mat) return false;
+    vec3 bmin, bmax;
+    lightBoxAt(L, level, bmin, bmax);
+    vec3 c = (vec3(v) + 0.5) * float(1 << level);
+    return all(greaterThan(c, bmin)) && all(lessThan(c, bmax));
+}
+
 // True if the emission at an indirect hit from x (normal n) is already sampled directly by emissiveLight(x, n): a
-// level-0 voxel inside a listed box of its material whose light is handled at x. Only called for emissive hits.
+// voxel (any level) of a listed box whose light is handled at x. Only called for emissive hits.
 bool emissionSampledDirectly(Hit g, vec3 x, vec3 n) {
-    if (g.level != 0) return false;
     int count = int(U.lights.x);
-    vec3 c = vec3(g.voxel) + 0.5;
     for (int i = 0; i < count; ++i) {
         EmissiveLight L = emissiveLights[i];
-        if (uint(L.bmin.w + 0.5) == g.mat && all(greaterThan(c, L.bmin.xyz)) && all(lessThan(c, L.bmax.xyz)))
-            return lightHandled(lightWeight(L, x, n));
+        if (voxelOfLight(L, g.mat, g.level, g.voxel)) return lightHandled(lightWeight(L, x, n));
     }
     return false;
 }
 
-// Light from the listed emissive boxes arriving at the level-0 surface point x (offset along n), in the units of
-// bounceRadiance (cosine-weighted average radiance). One light and one shadow ray per call.
-vec3 emissiveLight(vec3 x, vec3 n, int level) {
+// Light from the listed emissive boxes arriving at the surface point x of `level` (offset along n), in the units of
+// bounceRadiance (cosine-weighted average radiance). One light and one shadow ray per call. Coarser levels (D-R8)
+// sample the boxes grown to their voxel grid and trace from their own level, like their indirect ray. `salt`: first of
+// two random streams (the surface point uses 4/5, the bounce point 8/9).
+vec3 emissiveLight(vec3 x, vec3 n, int level, uint salt) {
     int count = int(U.lights.x);
-    if (count == 0 || level != 0) return vec3(0.0);
-    vec2 u = sample2(4u), v = sample2(5u);
+    if (count == 0) return vec3(0.0);
+    vec2 u = sample2(salt), v = sample2(salt + 1u);
     // Pick light i with probability w_i / wsum in one pass (weighted reservoir with a single uniform number that is
     // rescaled after each decision).
     float wsum = 0.0, wi = 0.0, r = u.x;
@@ -576,7 +647,8 @@ vec3 emissiveLight(vec3 x, vec3 n, int level) {
     }
     if (li < 0) return vec3(0.0);
     EmissiveLight L = emissiveLights[li];
-    vec3 bmin = L.bmin.xyz, bmax = L.bmax.xyz;
+    vec3 bmin, bmax;
+    lightBoxAt(L, level, bmin, bmax);
     vec3 ext = bmax - bmin;
     vec3 area = vec3(ext.y * ext.z, ext.x * ext.z, ext.x * ext.y);
     // Faces turned towards x (x outside the slab of that axis), chosen by projected area (u.y).
@@ -602,12 +674,10 @@ vec3 emissiveLight(vec3 x, vec3 n, int level) {
     float cosL = abs(dir[k]);
     if (cosX <= 0.0 || cosL <= 0.0) return vec3(0.0);
     uint mat = uint(L.bmin.w + 0.5);
-    Hit h = traceRay(x, dir, 0.0, d + ext.x + ext.y + ext.z + 2.0, 0, MAT_LIQUID);
-    if (!h.hit || h.mat != mat) return vec3(0.0);
-    vec3 vc = vec3(h.voxel) + 0.5;
-    if (h.level != 0 || any(lessThan(vc, bmin)) || any(greaterThan(vc, bmax))) return vec3(0.0); // another light's voxel
+    Hit h = traceRay(x, dir, 0.0, d + ext.x + ext.y + ext.z + 2.0, level, MAT_LIQUID);
+    if (!h.hit || !voxelOfLight(L, h.mat, h.level, h.voxel)) return vec3(0.0); // occluded, or another light's voxel
     vec3 p = x + dir * h.t;
-    ivec3 absVoxel = h.voxel + U.origin.xyz;
+    ivec3 absVoxel = h.voxel + U.origin.xyz / (1 << h.level);
     vec3 le = materialAlbedo(mat, absVoxel, (p + vec3(U.origin.xyz)) * U.camPos.w) * materials[mat].params.x;
     float pdfArea = (fw[k] / fs) / area[k];      // per unit area on the chosen face
     float pdfLight = wi / wsum;
@@ -654,6 +724,10 @@ vec3 bounceRadiance(vec3 ro, vec3 n0, vec3 dir, int level) {
     if (ndl > 0.0) sun = U.sunColor.rgb * U.sunDir.w * ndl * sunShadow(p + n * (0.02 * s), g.level, sample2(3u));
     float emission = materials[g.mat].params.x;
     if (emission > 0.0 && emissionSampledDirectly(g, ro, n0)) emission = 0.0; // emissiveLight() covers it
-    return albedo * (sun + emission);
+    // Lamps lighting the bounce point (D-R9): sampled directly there as well, so lamp light reflected by the ground or a
+    // wall reaches the first point (before, the bounce point only saw the sun). Same units as the sun term here, like
+    // emissiveLight() next to the sun at the first point.
+    vec3 lamps = U.lights.z > 0.5 && materials[g.mat].params.x <= 0.0 ? emissiveLight(p + n * (0.02 * s), n, g.level, 8u) : vec3(0.0);
+    return albedo * (sun + lamps + emission);
 }
 

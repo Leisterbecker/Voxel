@@ -5,6 +5,7 @@
 // Physical constants come from assets/atmosphere.json.
 #include "core/Types.hpp"
 #include "world/Atmosphere.hpp"
+#include "world/Phenology.hpp"
 #include "world/Wind.hpp"
 
 #include <nlohmann/json_fwd.hpp>
@@ -77,6 +78,13 @@ struct AtmosphereUniforms {
     vec4 frontOrigin;     // xy: world xz (m) of the profile's center
     vec4 frontClouds[FrontProfile::SIZE]; // cover, density, cumulus weight, stratus weight
     vec4 frontMore[FrontProfile::SIZE];   // x: cirrus, y: rain or snow 0..1
+    vec4 rainShafts;      // D-W15: x: extinction at full rain (1/m), y: start distance (m), z: range (m), w: largest
+                          //        precipitation in the front profile
+    // Phenology (D-W17): vegetation over the year in altitude bands phenoBands.x + i * phenoBands.y (m).
+    vec4 phenoBands;      // x: base altitude (m), y: band step (m), z: per-tree spread in altitude (m), w: band count
+    vec4 phenoPlants[PhenologyProfile::SIZE]; // x: deciduous leaf cover, y: autumn color, z: blossom, w: brown grass
+    vec4 phenoGround[PhenologyProfile::SIZE]; // x: leaf litter depth (m) under deciduous canopy, y: litter age
+                                              //    (years), z: leaf-out, w: drought
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -135,6 +143,7 @@ struct PrecipitationLook {
     float snowLineWidth = 30.0f; // m over which snow cover sets in above the snow line (D-W9)
     // Rain rings on water and puddles, splashes on the ground (D-W11).
     float rippleCell = 0.3f, rippleSpeed = 0.32f, rippleLife = 0.7f, rippleSlope = 0.6f;
+    float shaftExtinction = 1.2e-3f, shaftStart = 600.0f, shaftRange = 30000.0f; // rain shafts (D-W15)
     float splashDuration = 0.09f, splashRadius = 0.035f, splashOpacity = 0.7f, splashRange = 12.0f;
 };
 
@@ -180,6 +189,18 @@ public:
     CloudVolumeSettings& cloudVolume() { return cloudVolume_; } // console tuning; call refreshClouds() after a change
 
     bool freezeDrift = false; // clouds and fog noise stay in place (fixed animation time: scripts, screenshots)
+    // Season for the sun path (D-W14): 0 = midwinter, 0.25 spring equinox, 0.5 midsummer (WeatherSim::yearPhase).
+    void setYearPhase(float phase) { yearPhase_ = phase; }
+    // Vegetation over the year (D-W17), from the weather simulation.
+    void setPhenology(const PhenologyProfile& p, const PhenologyParams& params, float drought) {
+        pheno_ = p;
+        phenoParams_ = params;
+        drought_ = drought;
+    }
+    float yearPhase() const { return yearPhase_; }
+    // Sun and moon direction at `hour` (x east, y up, -z north).
+    vec3 sunDirection(float hour) const;
+    vec3 moonDirection(float hour) const;
     float moonPhase = 0.42f; // 0 new moon, 0.5 full moon (editable in the debug UI)
     float lightning() const { return flash_; }
     const LightningStrike& strike() const { return strike_; }
@@ -218,6 +239,13 @@ private:
     float starBrightness_ = 1.0f;
     vec3 airglow_{0.0016f, 0.0022f, 0.0045f};
     float poleElevation_ = 0.87f;
+    // Sun path (D-W14): latitude and axial tilt; the season comes from setYearPhase (0 = midwinter).
+    bool seasonalSun_ = true;
+    float latitude_ = 0.87f, axialTilt_ = 0.409f; // rad
+    float yearPhase_ = 0.25f;
+    PhenologyProfile pheno_;
+    PhenologyParams phenoParams_;
+    float drought_ = 0.0f;
 
     PrecipitationLook precip_;
     WindField wind_;

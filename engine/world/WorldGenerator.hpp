@@ -222,6 +222,21 @@ public:
     std::vector<std::vector<vec2>> gameTrailsNear(dvec3 center, double radiusVoxels) const;
     // Table mountains (D-G11) in the box (voxels): centre x/z and plateau height y. Pure, thread-safe.
     std::vector<dvec3> mesasNear(double x0, double z0, double x1, double z1) const;
+    // Waterfalls (D-G13) whose lip lies within `radiusVoxels` of `center`: for rendering (moving water, spray), sound
+    // (roar) and maps. Lip = top centre of the fall (voxels), drop and width in voxels, dir = flow direction (x/z).
+    struct Waterfall {
+        dvec3 lip{0.0};
+        float drop = 0, width = 0;
+        vec2 dir{0.0f};
+    };
+    std::vector<Waterfall> waterfallsNear(dvec3 center, double radiusVoxels) const;
+    // Karst springs (D-G14) within `radiusVoxels`: centre (x, water level, z), pot radius and depth (voxels). For
+    // places with meaning (point 7), sounds and maps.
+    struct Spring {
+        dvec3 center{0.0};
+        float radius = 0, depth = 0;
+    };
+    std::vector<Spring> springsNear(dvec3 center, double radiusVoxels) const;
     float voxelSize() const { return voxelSize_; }
     float seaLevelVoxels() const { return seaLevel_; }
     int seed() const { return seed_; }
@@ -270,6 +285,8 @@ private:
         float strata;
         float water = -1e30f; // river/lake surface (voxels) at this column, -inf if none (sea is separate)
         float lift = 0.0f;    // voxels a table mountain raises this column (D-G11): biomes see the height without it
+        float fallTop = -1e30f, fallDist = 1e9f, foam = 0.0f; // waterfall curtain and pool foam (D-G13)
+        float spring = 0.0f;                                  // karst spring pot and rim (D-G14)
         u8 waterKind = 0;     // 0 none/sea, 1 river, 2 lake/pond/bog pool
         // Hydrology context for site conditions (D-G5)
         float flow = 0.0f, wet = 0.0f, waterDist = 1e9f, scree = 0.0f; // waterDist in voxels
@@ -301,6 +318,13 @@ private:
         std::vector<Placement> members;
         std::vector<float> reserveRadius;   // voxels, per member
         float extent = 0;                   // voxels: max distance of a member's reserve circle from the center
+        float padHeight = 0;                // voxels: levelled ground under a built place (D-G15), see PoiDef::pad
+    };
+    // Levelled ground under a built place (D-G15): terrain inside `radius` is pulled to `height`, blended out over
+    // `blend`; grass grows with factor `grass` on it.
+    struct Pad {
+        dvec2 center{0.0};
+        float height = 0, radius = 0, blend = 0, grass = 1.0f;
     };
     struct PoiDef {
         std::string kind;               // name for queries (pointsOfInterest), defaults to the first structure id
@@ -318,6 +342,9 @@ private:
         vec2 slope{-1.0f, 1e9f};    // allowed coarse slope (rise per distance) at the center
         SiteRule site;              // chance factor from the site at the center (D-G5)
         bool footprint = false;     // anchor at the lowest ground under the structure (large models on slopes)
+        // Built places (D-G15): levelled pad under the model (voxels; 0 = none), its soft rim and grass on it.
+        float pad = 0, padBlend = 0, padGrass = 1.0f;
+        int face = 0;               // model front (-Z) faces: 0 random, 1 downhill, 2 open land (away from forest)
     };
     struct VegLayer {
         std::string name;
@@ -339,6 +366,9 @@ private:
         u8 grassFactor[CHUNK_SIZE * CHUNK_SIZE]; // grass density factor * 100 (patches, canopy, verges)
         u8 moisture[CHUNK_SIZE * CHUNK_SIZE];    // site moisture * 255 (D-G5)
         u8 soil[CHUNK_SIZE * CHUNK_SIZE];        // Soil (D-G5)
+        float curtain[CHUNK_SIZE * CHUNK_SIZE];  // waterfall curtain up to this height (voxels), -inf if none (D-G13)
+        u8 foam[CHUNK_SIZE * CHUNK_SIZE];        // foam on the plunge pool * 255 (D-G13)
+        u8 spring[CHUNK_SIZE * CHUNK_SIZE];      // karst spring pot and rim * 255 (D-G14)
         float minHeight, maxHeight, maxWater;
         std::vector<Placement> placements;
         std::vector<const CaveEntrance*> entrances;
@@ -373,7 +403,12 @@ private:
     Raw sampleRaw(double x, double z) const;
     Composed compose(const Raw& r, double x, double z, bool applySettlements) const;
     float baseHeight(const Raw& r, float& mountainMask) const; // noise terrain without rivers (voxels)
+    // Village flattening and built-place pads (D-G15). settleVillages ignores pads (used while building POIs).
     float settle(float h, double x, double z, bool* onPath, bool* inVillage) const;
+    float settleVillages(float h, double x, double z, bool* onPath, bool* inVillage) const;
+    void padsNear(double x0, double z0, double x1, double z1, std::vector<Pad>& out) const;
+    static float applyPads(float h, double x, double z, const std::vector<Pad>& pads, float* grass = nullptr);
+    int faceRotation(int face, double x, double z, vec2 gradient) const;
     int selectBiome(float heightVox, float temp, float humid, float jitter) const;
     SiteInfo site(const Raw& r, const Composed& c, double x, double z) const;
     // Forest edge (D-G8): 0..1, 1 at the climate border between a canopy biome and an open one.
@@ -492,6 +527,7 @@ private:
     std::vector<UndergroundBiome> underground_;
     std::vector<VegLayer> layers_;
     std::vector<PoiDef> poiDefs_;
+    std::vector<int> padPoiTypes_; // POI types with a pad (D-G15)
 
     // Villages
     double villageCell_ = 0;
@@ -504,6 +540,11 @@ private:
     MaterialId water_, stone_, lavaDefault_;
     std::unique_ptr<Hydrology> hydro_;
     MaterialId riverbedMat_ = AIR, lakebedMat_ = AIR;
+    MaterialId fallMat_ = AIR, fallMat2_ = AIR, foamMat_ = AIR; // waterfall curtain (+ streaks) and pool foam (D-G13)
+    float curtainThick_ = 0.0f;                // voxels at level 0; at least one voxel of the level
+    float fallPoiDrop_ = 1e9f;                 // voxels: falls at least this high are points of interest
+    MaterialId springRimMat_ = AIR, springBedMat_ = AIR; // rim and bed rock of a karst spring pot (D-G14)
+    float springPoiRadius_ = 1e9f;             // voxels: springs at least this wide are points of interest
     int wetlandBiome_ = -1, shoreBiome_ = -1;
     float shoreHeight_ = 0, bogPoolDepth_ = 0, bogPoolSlope_ = 0.1f;
     float oceanDepthScale_ = 1.0f;

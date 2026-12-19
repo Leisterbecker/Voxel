@@ -100,6 +100,8 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
         else if (a == "--find-caves") o.findCaves = true;
         else if (a == "--catalog") o.catalog = next();
         else if (a == "--catalog-filter") o.catalogFilter = next();
+        else if (a == "--planet-map") o.planetMap = next();
+        else if (a == "--planet-layer") o.planetLayer = next();
         else if (a == "--move") {
             const auto v = parseNumbers(next());
             if (v.size() == 3) o.move = dvec3(v[0], v[1], v[2]);
@@ -147,6 +149,7 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
                         "          [--creature-catalog dir [--catalog-filter robin,roe_deer]]\n"
                         "          [--creature-test seconds [--creatures roe_deer:3,robin] [--approach roe_deer] [--gait sneak|walk|run]]\n"
                         "          [--map file.bmp [--map-radius m] [--map-size px] [--find-caves] [--map-verify]]\n"
+                        "          [--planet-map file.bmp [--planet-layer height|plates|crust|temperature|precipitation|climate] [--map-size px]]\n"
                         "          [--map-layer biomes|height|temperature|humidity|underground|caves]\n"
                         "          [--map-depth m | --map-y m] [--exec \"befehl; befehl\"] [--script datei]\n"
                         "          [--scene szene.json [--out ordner]] [--bookmark name] [--compare a b [--out ordner]]\n"
@@ -168,6 +171,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     worldSettings_ = assets.world;
     materials_ = std::move(assets.materials);
     renderer_.snowMaterial = materials_->find("snow"); // snow height field (D-R6)
+    renderer_.setMaterialSeasons(materials_->seasonData()); // colors over the year (D-R11)
     structures_ = std::move(assets.structures);
     generator_ = std::move(assets.generator);
     const nlohmann::json& settings = assetJson_.settings;
@@ -183,6 +187,8 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     accumulateFrames_ = rs.value("screenshotAccumulateFrames", accumulateFrames_);
     lodRegions_ = rs.value("lodRegions", lodRegions_);
     renderer_.lightSampling = rs.value("lightSampling", renderer_.lightSampling);
+    renderer_.lightBounce = rs.value("lightBounce", renderer_.lightBounce);
+    renderer_.leafFall = rs.value("leafFall", renderer_.leafFall);
     renderer_.lightThreshold = rs.value("lightThreshold", renderer_.lightThreshold);
     if (const auto ws = rs.find("windSway"); ws != rs.end() && ws->is_object()) {
         renderer_.windSway = ws->value("strength", renderer_.windSway);
@@ -190,9 +196,15 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         renderer_.windSwayLean = ws->value("lean", renderer_.windSwayLean);
         renderer_.windSwayFlutter = ws->value("flutter", renderer_.windSwayFlutter);
     }
+    if (const auto wf = rs.find("waterFx"); wf != rs.end() && wf->is_object()) {
+        renderer_.fallSpeed = wf->value("fallSpeed", renderer_.fallSpeed);
+        renderer_.foamRate = wf->value("foamRate", renderer_.foamRate);
+        renderer_.mistDensity = wf->value("mist", renderer_.mistDensity);
+    }
     if (const auto sr = rs.find("snowRelief"); sr != rs.end() && sr->is_object()) {
         renderer_.snowRelief = sr->value("strength", renderer_.snowRelief);
         renderer_.snowReliefFade = sr->value("fade", renderer_.snowReliefFade);
+        renderer_.snowShadowRange = sr->value("shadowRange", renderer_.snowShadowRange);
     }
     taa_ = rs.value("taa", taa_);
     lodBand_ = rs.value("lodBand", lodBand_);
@@ -804,7 +816,20 @@ int Game::run() {
             weather_.setObserver(dvec2(p.x, p.z)); // fronts reach places downstream later (D-W13)
             weather_.update(dt, hour_);
             sky_.setFrontProfile(weather_.frontProfile(hour_), dvec2(p.x, p.z));
+            // Sun path by season (D-W14): the simulation's calendar, also when it does not drive the weather.
+            if (const WeatherSim* sim = weather_.simulation(); sim && sim->loaded()) {
+                const double t = weather_.gameTime(hour_);
+                sky_.setYearPhase(sim->yearPhase(t));
+                sky_.setPhenology(sim->phenologyProfile(t), sim->phenologyParams(), sim->drought()); // D-W17
+            }
         }
+        // Colors over the year (D-R11): the calendar's season; fixed in scripts and screenshots (like the cloud
+        // animation) at midsummer, where the curves give the materials' own colors. renderer.season overrides.
+        // Deciduous trees follow the phenology of their altitude (D-R13) whenever the phase comes from the calendar;
+        // renderer.phenology 2 forces the calendar also in scripts and screenshots (tests with `weather day <n>`).
+        const bool calendar = seasonOverride_ < 0.0f && (animTime_ < 0.0f || phenologyMode_ >= 2.0f);
+        renderer_.yearPhase = seasonOverride_ >= 0.0f ? seasonOverride_ : (calendar ? sky_.yearPhase() : 0.5f);
+        renderer_.phenologyPhase = calendar && phenologyMode_ >= 1.0f;
         // Lightning strikes around the player (D-W6), the bolt's foot on the valley floor.
         sky_.setObserver(registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_), fogBase_);
         {
@@ -817,6 +842,22 @@ int Game::run() {
                                    vec2(static_cast<float>(body.velocity.x * vs), static_cast<float>(body.velocity.z * vs))});
             }
             sky_.setPushers(pushers);
+        }
+        {
+            // Waterfalls near the camera for mist and churning water (D-R10); the list changes slowly.
+            if (--fallCountdown_ <= 0 && generator_) {
+                fallCountdown_ = 30;
+                const dvec3 cam = registry_.get<Transform>(player_).position;
+                const double radius = 150.0 / voxelSize_;
+                std::vector<Renderer::Waterfall> falls;
+                for (const auto& f : generator_->waterfallsNear(cam, radius))
+                    falls.push_back({f.lip, f.drop, f.width, f.dir});
+                std::sort(falls.begin(), falls.end(), [&](const auto& a, const auto& b) {
+                    return glm::length(a.lip - cam) < glm::length(b.lip - cam);
+                });
+                if (falls.size() > static_cast<size_t>(Renderer::MAX_FALLS)) falls.resize(Renderer::MAX_FALLS);
+                renderer_.setWaterfalls(std::move(falls));
+            }
         }
         sky_.freezeDrift = animTime_ >= 0.0f; // like the cloud animation: fixed in scripts (identical images)
         sky_.update(dt, weather_.state());

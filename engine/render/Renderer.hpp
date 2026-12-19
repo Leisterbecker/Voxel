@@ -64,13 +64,23 @@ struct FrameUniforms {
     ivec4 misc;          // x: brick pool shift (filled by the Renderer)
     LevelUniform levels[MAX_LEVELS];
     vec4 lights;         // emissive lights sampled directly (filled by the Renderer, D-R2): x: count, y: weight
-                         // threshold relative to the adapted scene luminance (lower: indirect ray only), zw: unused
+                         // threshold relative to the adapted scene luminance (lower: indirect ray only), z: 1 = also at
+                         // the bounce point (D-R9), w: unused
     vec4 instances;      // dynamic voxel instances (filled by the Renderer, D-R3): x: count, y: groups, zw: unused
     vec4 sway;           // plants in the wind (filled by the Renderer, D-R4): x: strength (0 = off), y: range
                          // (level-0 voxels), z: lean per m/s, w: flutter per m/s
     vec4 swayTime;       // x: animation time of the plants (s)
     vec4 snowRelief;     // snow as a height field (filled by the Renderer, D-R6): x: snow material, y: 1 = on,
-                         // z: fade-out width at the window border (level-0 columns), w: unused
+                         // z: fade-out width at the window border (level-0 columns), w: shadow range
+                         // of the snow relief (level-0 units, 0 = off, D-R7)
+    vec4 waterFx;        // water in motion (filled by the Renderer, D-R10): x: fall speed of the curtain streaks (m/s),
+                         // y: foam flicker rate (1/s), z: mist density at a fall's foot (1/m), w: waterfalls listed
+    vec4 falls[8];       // nearest waterfalls: xyz lip (relative level-0 units, top of the falling water), w: drop
+    vec4 fallDirs[8];    // xy: flow direction, z: width (level-0 units), w: unused
+    vec4 season;         // colors over the year (filled by the Renderer, D-R11): x: year phase (0 = midwinter),
+                         // y: materials with keys in the season buffer (binding 31), z: 1 = some deciduous leaves are
+                         // thinned out at this phase (leaf fall, D-R12), w: 1 = deciduous materials take their phase
+                         // from the phenology per altitude in the atmosphere block (D-R13)
 };
 
 // One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.
@@ -115,6 +125,7 @@ public:
     // arrives through the indirect ray, as before (noisy for small sources).
     static constexpr int MAX_LIGHTS = 32; // emissive boxes per frame (largest contribution at the camera)
     bool lightSampling = true;
+    bool lightBounce = true; // also sample the lights at the indirect ray's hit (second bounce, D-R9)
     // A light whose selection weight at a point (about 7x its contribution) is below this times the adapted scene
     // luminance is left to the indirect ray there (no shadow ray; lamps in daylight).
     float lightThreshold = 0.1f;
@@ -138,6 +149,26 @@ public:
     float windSwayTime = -1.0f; // >= 0: fixed animation time (scripts, recordings), else the frame time
     // Snow as a height field over the voxel tops (D-R6, shaders/snow.glsl): 0 = off (snow only shaded).
     float snowRelief = 1.0f, snowReliefFade = 64.0f;
+    float snowShadowRange = 4.0f; // m the sun shadow rays test against the snow relief (D-R7), 0 = off
+    // Water in motion (D-R10, shaders/waterfx.glsl): curtain streaks, foam, mist at the foot of waterfalls.
+    float fallSpeed = 4.0f, foamRate = 3.0f, mistDensity = 0.35f;
+    struct Waterfall {
+        dvec3 lip;   // absolute level-0 voxels (top of the falling water)
+        float drop;  // level-0 voxels
+        float width; // level-0 voxels
+        vec2 dir;    // flow direction
+    };
+    static constexpr int MAX_FALLS = 8; // must match FrameUniforms.falls
+    void setWaterfalls(std::vector<Waterfall> falls) { waterfalls_ = std::move(falls); }
+    // Colors over the year (D-R11): year phase 0..1 (0 = midwinter), set by the game each frame.
+    float yearPhase = 0.5f;
+    bool leafFall = true; // deciduous leaves thin out outside their foliage window (D-R12)
+    bool phenologyPhase = false; // deciduous materials take their phase from the phenology per altitude (D-R13)
+    static constexpr size_t MAX_SEASON_MATERIALS = 16384;
+    void setMaterialSeasons(std::vector<GpuSeason> seasons) {
+        seasons_ = std::move(seasons);
+        seasonsDirty_ = true;
+    }
     uint32_t snowMaterial = 0; // material id of "snow" (set by the game after loading the materials)
     int voxelModelCount() const { return static_cast<int>(modelInfos_.size()); }
     ivec3 voxelModelSize(u32 model) const { return ivec3(modelInfos_.at(model).info); }
@@ -235,6 +266,12 @@ private:
     Image precipMap_;                     // occluders seen from above: dry / snow-free spots, sheltered rain (D-W5)
     Image interactionMap_;                // plants pushed aside by bodies (D-W8, persistent)
     Image cloudMap_[2];                   // volumetric clouds per direction around the camera (D-W12, ping-pong)
+    std::vector<Waterfall> waterfalls_; // nearest first (D-R10)
+    Buffer seasonBuffer_;               // GpuSeason per material (D-R11, binding 31)
+    std::vector<GpuSeason> seasons_;
+    bool seasonsDirty_ = false;
+    u32 seasonCount_ = 0;
+    std::vector<vec4> foliageWindows_; // distinct foliage windows of the deciduous materials (D-R12)
     Image snowGround_, snowSurface_, snowMax_; // snow height field (D-R6, shaders/snow.glsl)
     AtmosphereUniforms atmosphere_{};
     bool historyValid_ = false;

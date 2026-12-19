@@ -9,6 +9,7 @@
 // depend on how one got there either.
 #include "core/Types.hpp"
 #include "world/Atmosphere.hpp"
+#include "world/Phenology.hpp"
 
 #include <nlohmann/json_fwd.hpp>
 
@@ -32,9 +33,16 @@ public:
     void setObserver(dvec2 xz) { observer_ = xz; }
     // Weather in the air (no ground state) at time t with the regime timeline shifted by `shiftHours`.
     AtmosphereState airAt(double t, double shiftHours) { return air(t, shiftHours); }
+    float yearPhase(double t) const; // 0 = midwinter, 0.5 midsummer (game time in hours)
     vec2 frontAxis() const;                    // unit vector (x, z) the fronts move along
     float frontSpeed() const { return frontSpeed_; } // m/s
     const AtmosphereState& state() const { return state_; }
+
+    // Vegetation over the year (D-W17) at `altitude` (m): climate of the season plus the drought memory.
+    Phenology phenology(double t, float altitude) const { return phenologyAt(pheno_, yearPhase(t), altitude, drought_); }
+    PhenologyProfile phenologyProfile(double t) const { return vox::phenologyProfile(pheno_, yearPhase(t), drought_); }
+    const PhenologyParams& phenologyParams() const { return pheno_; }
+    float drought() const { return drought_; }
 
     // For display and tests.
     struct Info {
@@ -56,6 +64,7 @@ private:
         float humidity = 0.6f;
         float showers = 0.0f;      // 0..1: precipitation comes and goes
         float minTemp = -1e9f, maxTemp = 1e9f; // allowed season mean temperature (°C, sea level)
+        int front = 0; // how this regime arrives (D-W18): 0 plain transition, 1 warm front, 2 cold front
     };
     struct Segment {
         double start, end;
@@ -65,7 +74,6 @@ private:
 
     const Segment& segmentAt(double t);
     float seasonWeight(const Regime& r, double t) const;
-    float yearPhase(double t) const; // 0 = midwinter
     // Weather at time t without the ground state (pure); regimes at t - shiftHours, day and season at t.
     AtmosphereState air(double t, double shiftHours);
     void stepGround(double t, double dtHours, float groundAltitude);
@@ -81,13 +89,19 @@ private:
     float wetRate_ = 2.0f, dryRate_ = 0.12f, snowRate_ = 0.3f, meltRate_ = 0.04f, snowLineWidth_ = 30.0f;
     float memoryHours_ = 36.0f;
     float frontDir_ = 90.0f, frontSpeed_ = 8.0f; // direction the fronts move to (as windDir), m/s
+    // Front types (D-W18): a cold front passes in coldHours behind a wall of towering clouds (wallHours wide, with a
+    // squall line); a warm front announces itself leadHours ahead with cirrus, then a thickening sheet.
+    float coldHours_ = 0.8f, wallHours_ = 0.7f, warmLeadHours_ = 10.0f;
     dvec2 observer_{0.0};
     float snowDepthRate_ = 0.03f, settleHours_ = 120.0f, meltDepthRate_ = 0.004f; // m/h, h, m/(°C h)
+    PhenologyParams pheno_;
+    float droughtHours_ = 96.0f; // memory of dry, warm weather (browns the grass, D-W17)
 
     double time_ = -1e9;
     float groundAltitude_ = 0.0f;
     float depth_ = 0.0f;    // snow depth on the valley floor (m)
     float highSnow_ = 0.0f; // snow above the freezing level: any precipitation there is snow
+    float drought_ = 0.0f; // 0..1: dry, warm days lately
     float wet_ = 0.0f, snow_ = 0.0f, tAvg_ = 9.0f; // ground wetness, snow cover, multi-day mean temperature (sea level)
     AtmosphereState state_;
 };

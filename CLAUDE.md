@@ -49,7 +49,7 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa (.comp) + common.glsl,
-                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl
+                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -92,6 +92,16 @@ assets/          JSON-Daten (siehe README)
   Großformen (D-G10): Findlinge, Felsbögen, Felsnadeln/Hoodoos als POI-Felder (`pointsOfInterest` mit `structures`,
   `count`, `spread`, `footprint`), Testszene `scenes/landmarks.json`; `pois` listet sie. Tafelberge (D-G11, `Mesas.cpp`,
   `worldgen.json` → `mesas`) sind Grundgelände vor der Hydrologie; Biome sehen die Höhe ohne sie (`Composed::lift`).
+  Klammen (D-G12, `hydrology.gorges`): Bäche, die einen Rücken queren, bekommen Spalten mit senkrechten Wänden.
+  Wasserfälle (D-G13, `hydrology.waterfalls`): Stromschnellen werden zu Fallstufen mit Tosbecken, Vorhang `waterfall`,
+  Schaum `water_foam`; `waterfallsNear()` für Rendering/Sound, Testszene `scenes/waterfalls.json`.
+  Karstquellen (D-G14, `hydrology.springs`): Quelltöpfe an Bachquellen am Hangfuß, `springsNear()`, `scenes/springs.json`.
+  Handgemachte Orte (D-G15, D-G16): ein komponiertes Modell je Ort (Hochsitz, Köhlerplatz, Einsiedlerklause, verlassener Hof) als POI mit eingeebnetem Platz
+  (`pad`, `padBlend`, `padGrass`) und Ausrichtung (`face`: `downhill`/`open`); Testszene `scenes/homesteads.json`.
+* **Planetenkarte** (D-G17, `engine/world/Planet.*`, `worldgen.json` → `planet`): Torus 5000 km, 2-km-Zellen, Plattentektonik
+  → Grundhöhe, Breite, Startregion; noch nicht an die Welt angeschlossen (`enabled`). `--planet-map p.bmp
+  [--planet-layer height|plates|crust|temperature|precipitation|climate]`; Klima je Zelle (D-G18, `climateAt`).
+  Nahtloses Rauschen über `NoiseField::torus2D` (braucht `"base": "simplex"`).
 
 ### GPU
 
@@ -115,8 +125,10 @@ assets/          JSON-Daten (siehe README)
   (Augenanpassung) → `composite` (Licht × Albedo + Direktanteil, kurzer Kantenfilter bei junger History,
   analytischer Dunst jenseits der Volumetrik-Reichweite + hochskaliertes volumetrisches Licht, ACES) → `taa` (Jitter, Reprojektion, Varianz-Clipping; blendet auch das LOD-Band). Licht pro Pixel und Frame: Sonnenstrahl mit Kegel-Jitter (weiche Schatten) + 1 indirekter
   Strahl (Himmel oder 1 Abprall inkl. Emission) + Voxel-AO + 1 Schattenstrahl zu einem leuchtenden Kasten (D-R2:
-  `GpuWorld` sammelt Kästen emissiver Ebene-0-Voxel, der Renderer lädt die 32 mit dem größten Beitrag nach Binding 22,
-  der Abprall zählt deren Emission nicht noch einmal; `renderer.lightSampling`, `stats` zeigt die Anzahl). Laterne,
+  `GpuWorld` sammelt Kästen emissiver Voxel je Ebene (gröbere nur außerhalb der feineren Box, D-R8), der Renderer lädt
+  die 32 mit dem größten Beitrag nach Binding 22,
+  der Abprall zählt deren Emission nicht noch einmal, am Abprallpunkt werden sie ebenfalls abgetastet (D-R9,
+  `renderer.lightBounce`); `renderer.lightSampling`, `stats` zeigt die Anzahl). Laterne,
   Emission, Himmel, Wasserspiegelung sind Direktanteil (nicht akkumuliert).
 * Dynamische Voxel-Instanzen (D-R3, `render/VoxelInstances.hpp`, `shaders/instances.glsl`): Tiere/Figuren als
   kleine Modelle über der Welt, `Renderer::registerVoxelModel` + `setInstances` je Bild (Bindings 23/24), je Bild
@@ -128,7 +140,18 @@ assets/          JSON-Daten (siehe README)
 * Schnee als Höhenfeld (D-R6, `shaders/snow.glsl`): Säulen je Ebene-0-Spalte über dem ersten festen Nicht-Pflanzen-
   Voxel, Höhe aus `snowDepthAt` (Spuren sind Rinnen); Bodenkarte, Oberfläche, Maxima in Bindings 28–30, nur bei
   Schnee aktiv (`snow_surface.comp`, `snow_max.comp` im Slot „sky“), Schnitt im Primärstrahl vor dem Voxeltreffer;
-  `renderer.snowRelief.strength 0` schaltet ab.
+  `renderer.snowRelief.strength 0` schaltet ab. Sonnenstrahlen prüfen den Schnee auf 4 m (`shadowRange`), Schneetreffer
+  bekommen Verdeckung aus den Nachbarspalten (`snowAO`, D-R7).
+* Wasser in Bewegung (D-R10, `shaders/waterfx.glsl`): Materialien mit `"animate": "fall"|"foam"` (Schlieren laufen nach
+  unten, Schaum flackert, in `materialAlbedo`); die 8 nächsten Wasserfälle (`waterfallsNear`) als Uniforms → Gischtnebel
+  am Fuß nach dem TAA (Farbe aus der Bildumgebung), aufgewühlte Normale im Becken; `settings.json` → `renderer.waterFx`.
+* Farben über das Jahr (D-R11): `materials.json` → `"seasons"` (Kurven, bis 4 Stützstellen, `ref` für Varianten) und
+  `"season"` je Material; Puffer Binding 31, `seasonColor` in `materialAlbedo`; Phase aus dem Kalender, in Skripten
+  0,5 (Hochsommer = eigene Farben), `renderer.season` setzt sie fest.
+* Laubfall (D-R12): Kurven mit `"foliage"`-Fenster machen ihre Materialien laubwerfend (`MAT_DECIDUOUS`); `leafBare`
+  (common.glsl) lässt Blattvoxel über dem Belaubungsgrad in allen Strahlen als Luft gelten, grobe Ebenen behalten
+  einen Zweigschleier; `renderer.leafFall`, Test mit `renderer.season 0.05`. Im Spiel folgen Laub und Laubfarben der
+  Phänologie je Höhe (D-R13, `seasonPhaseAt`); `renderer.phenology 2` erzwingt das in Skripten (`weather day <n>`).
 * Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Licht (akkumuliert, ohne
   Albedo), 6 AO, 7 Laterne, 8 Wind.
 
@@ -144,6 +167,8 @@ assets/          JSON-Daten (siehe README)
   (render/Sky, `assets/atmosphere.json`): Sonnen-/Mondlicht = Beleuchtungsstärke × Transmission (CPU, gleiche
   Formel wie die LUT), Himmel aus Transmittance- und Sky-View-LUT (Hillaire 2020). Keine festen Himmels- oder
   Nebelfarben im Renderer; `Frame.skyZenith/skyHorizon.rgb` sind unbenutzt (Layout bleibt).
+* Sonnenbahn (D-W14): Sonne/Mond nach Breitengrad (`atmosphere.json` → `sunPath`), Jahresphase aus dem Kalender der
+  Wettersimulation und Uhrzeit (`Sky::sunDirection`); `weather` druckt Auf-/Untergang und Mittagshöhe.
 * `U.sunDir`/`U.sunColor` = Hauptlicht (Sonne, nachts der Mond), inklusive Transmission, ohne Wolken. Wolkenschatten
   multipliziert `sunShadow()` (trace.glsl) pro Punkt.
 * Volumetrische Wolken (D-W12, `shaders/clouds.comp`, Binding 27): Richtungskarte der oberen Halbkugel um die Kamera
@@ -169,7 +194,13 @@ assets/          JSON-Daten (siehe README)
   Tagesablauf (außer `--weather sim`). Test ohne GPU: `--weather-test 40 --weather-day 0`; Befehl `weather`.
 * Fronten (D-W13): Wetterlagen ziehen mit `simulation.fronts` über die Karte (Zeitachse je Ort verschoben);
   `frontProfile` (64 × 1 km um den Spieler) → Atmosphären-Block → Wolken nehmen Bedeckung/Typ vom Ort
-  (`frontCloudsAt`). Test: `front test <km>`, `weather` druckt das Profil.
+  (`frontCloudsAt`); Kaltfronten mit Wolkenwand, Warmfronten mit Zirren voraus (`"front"` je Wetterlage, D-W18).
+  Test: `front test <km>`, `weather` druckt das Profil. Regenschleier unter Schauern
+  (`applyRainShafts` im Composite, `precipitation.shafts`, D-W15; neutral und nach Regenstärke D-W16).
+* Phänologie (D-W17, `engine/world/Phenology.*`, `weather.json` → `simulation.phenology`): Laub, Herbstfärbung, Blüte,
+  braunes Gras, Laubstreu als reine Funktion aus Jahreskurve der Temperatur, Höhe und Trockenheit (Gradtage);
+  8 Höhenstufen im Atmosphären-Block, Leser `phenologyAt(höhe, streuung, …)` (atmosphere.glsl), CPU `WeatherSim::phenology`.
+  Befehl `phenology [höhe]`, Zeitpunkt mit `weather day <n>`; `--weather-test` druckt die Werte.
 * Schnee (D-W10): `snowDepth` (m) aus der Simulation, Spuren im Kanal w der Interaktionskarte (+ CPU-Zwilling
   `Sky::snowDepthAt` für die Physik), Leser `snowDepthAt(worldM)`; tiefer Schnee bremst (`Locomotion::groundSpeed`).
 
