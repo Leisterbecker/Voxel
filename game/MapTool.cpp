@@ -43,7 +43,7 @@ int writeWorldMap(const LaunchOptions& options) {
     materials.loadFromJson(loadAsset("materials.json"));
     StructureLibrary structures;
     structures.load(loadAsset("structures.json"), materials, levels, voxelSize);
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), materials, structures, voxelSize, levels);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), materials, structures, voxelSize, levels);
 
     // Pixel step in whole voxels (the tile renderer samples the noise on an integer grid).
     const int size = options.mapSize;

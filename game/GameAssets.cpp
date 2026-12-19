@@ -12,7 +12,7 @@ namespace game {
 
 namespace {
 
-const char* const ASSET_FILES[] = {"settings", "materials", "structures", "worldgen", "biomes"};
+const char* const ASSET_FILES[] = {"settings", "materials", "structures", "worldgen", "biomes", "caves"};
 
 nlohmann::json* assetByName(Game::AssetJson& a, const std::string& file);
 
@@ -56,6 +56,7 @@ Game::LoadedAssets Game::loadAssets() const {
     a.json.structures = read("structures.json");
     a.json.worldgen = read("worldgen.json");
     a.json.biomes = read("biomes.json");
+    a.json.caves = read("caves.json");
     for (const auto& [key, value] : patches_) {
         const auto colon = key.find(':');
         AssetJson& target = a.json;
@@ -66,6 +67,7 @@ Game::LoadedAssets Game::loadAssets() const {
         else if (file == "structures") j = &target.structures;
         else if (file == "worldgen") j = &target.worldgen;
         else if (file == "biomes") j = &target.biomes;
+        else if (file == "caves") j = &target.caves;
         if (j) (*j)[nlohmann::json::json_pointer(key.substr(colon + 1))] = value;
     }
 
@@ -93,10 +95,10 @@ Game::LoadedAssets Game::loadAssets() const {
         throw std::runtime_error(std::string("structures.json: ") + e.what());
     }
     try {
-        a.generator = std::make_unique<WorldGenerator>(a.json.worldgen, a.json.biomes, *a.materials, *a.structures,
+        a.generator = std::make_unique<WorldGenerator>(a.json.worldgen, a.json.biomes, a.json.caves, *a.materials, *a.structures,
                                                        a.voxelSize, a.world.levels);
     } catch (const std::exception& e) {
-        throw std::runtime_error(std::string("worldgen.json/biomes.json: ") + e.what());
+        throw std::runtime_error(std::string("worldgen.json/biomes.json/caves.json: ") + e.what());
     }
     try {
         // Creature colors as extra materials (D-C2/D-R3): before the table goes to the GPU, same order every load.
@@ -152,6 +154,7 @@ bool Game::reloadAssets(bool forceRebuild) {
     const bool materialsChanged = a.json.materials != assetJson_.materials;
     const bool rebuild = forceRebuild || !sameIds || a.json.structures != assetJson_.structures ||
                          a.json.worldgen != assetJson_.worldgen || a.json.biomes != assetJson_.biomes ||
+                         a.json.caves != assetJson_.caves ||
                          worldPart(a.json.settings) != worldPart(assetJson_.settings);
     if (!rebuild && !settingsChanged && !materialsChanged) {
         log::info("Assets unveraendert");
@@ -258,6 +261,7 @@ nlohmann::json* assetByName(Game::AssetJson& a, const std::string& file) {
     if (file == "materials") return &a.materials;
     if (file == "structures") return &a.structures;
     if (file == "worldgen") return &a.worldgen;
+    if (file == "caves") return &a.caves;
     return &a.biomes;
 }
 } // namespace

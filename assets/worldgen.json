@@ -107,17 +107,6 @@
     "//": "Micro relief (D-G4): hollows and knolls below the hydrology grid. scale = feature size in m, share = area shaped.",
     "scale": 26.0, "hollowDepth": 0.7, "knollHeight": 0.55, "share": 0.4
   },
-  "caves": {
-    "entrances": {
-      "//": "Cave entrances (D-G1): one candidate per cell (m); type by terrain; depth range (m) down to a chamber.",
-      "cellSize": 160.0, "chance": 0.45, "depth": [15.0, 35.0], "rootTree": "oak_ancient",
-      "weights": { "hillside": 1.0, "sinkhole": 0.8, "roots": 0.5, "mine": 0.5, "seaCave": 1.0 }
-    },
-    "minDepth": 3.0,
-    "maxLevel": 2,
-    "cheeseThreshold": 0.5,
-    "tunnelWidth": 0.085
-  },
   "noise": {
     "continental": { "type": "fbm", "frequency": 0.0007, "octaves": 4, "seed": 1 },
     "hills": { "type": "fbm", "frequency": 0.006, "octaves": 5, "seed": 2 },
@@ -131,11 +120,6 @@
     "humidity": { "type": "fbm", "frequency": 0.001, "octaves": 3, "seed": 7 },
     "detail": { "type": "fbm", "frequency": 0.09, "octaves": 3, "seed": 8 },
     "strata": { "type": "fbm", "frequency": 0.012, "octaves": 2, "seed": 9 },
-    "caveCheese": { "type": "fbm", "frequency": 0.022, "octaves": 3, "seed": 10 },
-    "caveTunnelA": { "type": "simplex", "frequency": 0.016, "seed": 11 },
-    "caveTunnelB": { "type": "simplex", "frequency": 0.016, "seed": 12 },
-    "undergroundA": { "type": "simplex", "frequency": 0.005, "seed": 13 },
-    "undergroundB": { "type": "simplex", "frequency": 0.005, "seed": 14 },
     "trails": { "type": "fbm", "frequency": 0.004, "octaves": 2, "seed": 20, "warp": { "amplitude": 25, "frequency": 0.012 } },
     "oldPaths": { "type": "fbm", "frequency": 0.0015, "octaves": 2, "seed": 21, "warp": { "amplitude": 40, "frequency": 0.005 } },
     "mud": { "type": "fbm", "frequency": 0.03, "octaves": 2, "seed": 22 },

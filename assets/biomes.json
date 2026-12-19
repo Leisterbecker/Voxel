@@ -435,48 +435,6 @@
       "vegetation": [{"layer": "small", "structure": "rock_bare", "density": 0.006}]
     }
   ],
-  "underground": [
-    {
-      "name": "stone_caves", "label": "Steinhoehlen", "mapColor": "#8c8c8c", "center": [0.0, 0.0], "seepage": 0.35,
-      "decorations": [
-        { "type": "stalactite", "material": "stone_dark", "density": 0.004 },
-        { "type": "stalagmite", "material": "stone", "density": 0.003 }
-      ]
-    },
-    {
-      "name": "mossy_caves", "label": "Mooshoehlen", "mapColor": "#4f9a3a", "center": [0.35, 0.25], "maxDepth": 50, "floor": "moss", "seepage": 0.7,
-      "surfaceAffinity": { "forest": 0.35, "birch_forest": 0.3, "meadow": 0.15 },
-      "decorations": [
-        { "type": "vine", "material": "vine", "density": 0.04 },
-        { "type": "mushroom", "material": "mushroom_stem", "material2": "glowshroom_cap", "density": 0.003 }
-      ]
-    },
-    {
-      "name": "crystal_caves", "label": "Kristallhoehlen", "mapColor": "#a070e0", "center": [-0.4, 0.3], "minDepth": 20, "caveBias": 0.06, "seepage": 0.25,
-      "wall": "amethyst_rock", "floor": "amethyst_rock", "ceiling": "amethyst_rock",
-      "decorations": [ { "type": "crystal", "material": "amethyst_crystal", "density": 0.012 } ]
-    },
-    {
-      "name": "dripstone_caves", "label": "Tropfsteinhoehlen", "mapColor": "#c9a070", "center": [0.15, -0.4], "seepage": 0.95,
-      "wall": "limestone", "floor": "limestone", "ceiling": "limestone",
-      "surfaceAffinity": { "badlands": 0.5 },
-      "decorations": [
-        { "type": "stalactite", "material": "limestone", "density": 0.025 },
-        { "type": "stalagmite", "material": "limestone", "density": 0.015 }
-      ]
-    },
-    {
-      "name": "frozen_caves", "label": "Eishoehlen", "mapColor": "#a8dcf2", "center": [0.45, -0.1], "maxDepth": 60, "seepage": 0.1,
-      "wall": "ice", "floor": "snow", "ceiling": "ice",
-      "surfaceAffinity": { "snow": 0.8, "taiga": 0.35 },
-      "decorations": [ { "type": "stalactite", "material": "ice", "density": 0.02 } ]
-    },
-    {
-      "name": "magma_depths", "label": "Magmatiefen", "mapColor": "#c0402a", "center": [-0.3, -0.35], "minDepth": 70, "caveBias": 0.05, "seepage": 0.0,
-      "wall": "basalt", "floor": "basalt", "ceiling": "basalt", "liquid": "lava", "liquidBelow": -95,
-      "decorations": [ { "type": "stalagmite", "material": "basalt", "density": 0.01 } ]
-    }
-  ],
   "landscapes": {
     "//": "Landscape regions with character (D-G23, docs/ideas/landschaftscharakter.md): the world (with the planet map) is split into irregular regions; each draws one type from the climate at its seed (temperature = annual mean deg C at the land height, precipitation mm/a, elevation m; [lo, hi, soft edge]). weight = rarity (1 common, ~0.35 occasional, ~0.1 rare, ~0.03 very rare), size = region size factor, cohesion = how often neighbours take over the type (big landscapes). provinceKm/provinceContrast: every type has a smooth preference field of that size, so types gather in provinces instead of an even patchwork. cellKm: mean seed spacing; sizeSpread/sizeRange: log-normal seed weights; border: width range of the transitions (m); warp: border meander (share of a cell at 1.5 and 0.3 cells). effects: biomes = biome swaps (patches of `scale` m covering `share` of the area where a climate biome in `from` becomes `to`), vegetation = species factors at the same total cover (dominance), cover = total density factor per layer, add = extra species per biome, patches = area factor of micro-biomes, places = chance factor of points of interest, sandShare = share of sand plains, age = stand age shift.",
     "enabled": true,

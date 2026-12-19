@@ -151,7 +151,7 @@ Der Tooltip zeigt Höhe, Biom, Klima, Chunk und am Schnitt Fels/Höhle samt Unte
 |---|---|
 | `help [befehl]`, `cvars [filter]` | Befehle bzw. Variablen mit Wert auflisten |
 | `set <var> <wert>`, `get`, `toggle` | Variable ändern, z. B. `set renderer.fov 90`, `set player.walkSpeed 8`, `set time.hour 18` |
-| `set <datei>.<pfad> <wert>` | Laufzeit-Patch einer Asset-Datei, z. B. `set worldgen.caves.cheeseThreshold 0.45` oder `set biomes.surface.0.mapColor "#ff0000"`; die Welt wird neu aufgebaut. `patches` zeigt, `unset` entfernt Patches (nicht gespeichert). |
+| `set <datei>.<pfad> <wert>` | Laufzeit-Patch einer Asset-Datei, z. B. `set caves.cheeseThreshold 0.45` oder `set biomes.surface.0.mapColor "#ff0000"`; die Welt wird neu aufgebaut. `patches` zeigt, `unset` entfernt Patches (nicht gespeichert). |
 | `tp x y z`, `tp x z`, `tp <ort>`, `tp spawn` | Teleport (Meter, `~` relativ) |
 | `pos`, `pois [filter]` | Position mit Startoptionen zum Wiederholen; Orte in der Nähe |
 | `time [h]`, `seed [zahl]` | Uhrzeit; Seed anzeigen bzw. setzen (neue Welt) |
@@ -273,7 +273,7 @@ Benchmarks werden mit Abweichung in Prozent ausgegeben. In Szenen ist die Wolken
 Lichtakkumulation ab; zwei Läufe mit gleichem Stand unterscheiden sich daher nur in < 1 % der Pixel (Restrauschen
 der temporalen Beleuchtung), was `--compare` nicht als Unterschied wertet (ohne GPU: `--settings scenes/headless.json`).
 Für Generator-Experimente reicht ein Lauf mit
-`--exec "set worldgen.caves.cheeseThreshold 0.45"` bzw. `patches` in der Szene.
+`--exec "set caves.cheeseThreshold 0.45"` bzw. `patches` in der Szene.
 
 ## Anpassen
 
@@ -281,8 +281,9 @@ Fast alles ist datengetrieben in `assets/`:
 
 * `settings.json` – Voxelgröße, LOD-Ebenen, Sichtweite, GPU-Budget, Spielerwerte
 * `materials.json` – Farben, Variation, Leuchtkraft, Typ (fest / flüssig / Pflanze)
-* `biomes.json` – Ober- und Untergrundbiome (inkl. Anzeigename `label` und Kartenfarbe `mapColor`)
-* `worldgen.json` – Gelände, Flüsse, Höhlen, Noise, Dörfer, POIs
+* `biomes.json` – Oberflächenbiome (inkl. Anzeigename `label` und Kartenfarbe `mapColor`), Landschaftsräume
+* `caves.json` – Höhlen: Parameter der Höhlenschicht, Eingänge, Höhlen-Rauschfelder, Untergrundbiome
+* `worldgen.json` – Gelände, Flüsse, Noise, Dörfer, POIs
 * `structures.json` – Bäume, Häuser, Türme … (prozedurale Generatoren oder MagicaVoxel `.vox`)
 * `weather.json` – Wetter-Voreinstellungen (Dunst, Nebel, Wolken, Wind, Niederschlag, Nässe, Schnee, Gewitter)
   und der Tagesablauf (z. B. Morgendunst)
