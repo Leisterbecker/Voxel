@@ -49,6 +49,7 @@ struct ActionDef {
     bool perch = false;       // birds: do it from a perch
     bool tree = false;        // climbers: do it in a tree
     bool water = false;       // hoppers: do it in / towards water
+    bool home = false;        // flee/rest: into the home (burrow, hole) and stay hidden there
     std::vector<std::pair<Input, Curve>> considerations;
 };
 
@@ -69,7 +70,34 @@ struct DietDef {
     float rushTime = 4.0f;     // s: a rush that does not catch gives up
     float eatSeconds = 20.0f;  // s: eating after a catch
     float satiety = 0.7f;      // hunger removed by one catch
+    // Mouse leap (fox): small prey is not rushed but stalked to `leapDistance`, listened for, then jumped onto.
+    std::vector<int> leapPrey; // species index
+    vec2 leapDistance{1.0f, 2.5f}; // m
+    vec2 leapListen{0.8f, 2.0f};   // s standing still before the leap
+    float leapHeight = 0.7f;       // m apex of the arc
     bool hunts() const { return !prey.empty(); }
+    bool leaps(int species) const;
+};
+
+// Home place (CREATURES_PLAN, Phase 1): where a creature hides and sleeps (hole, burrow ...). Searched in the
+// loaded voxels around the home point once per group; actions with `home` lead there, the creature disappears.
+struct HomeDef {
+    std::string type;               // "" = none; "hole" (mouse hole under roots, deadwood, stones)
+    std::string label;
+    float radius = 6.0f;            // m around the home point
+    std::vector<std::string> near;  // material patterns beside the entrance; empty = anywhere
+    bool open = true;               // nothing suitable: the entrance is in the open ground at the home point
+    float hideDistance = 0.3f;      // m: this close the creature slips in
+    bool has() const { return !type.empty(); }
+};
+
+// Hops of hoppers (length and pause per gait); without it the frog values apply.
+struct HopDef {
+    bool set = false;
+    vec2 length{0.12f, 0.3f}, pause{1.5f, 5.0f}; // forage
+    vec2 fleeLength{0.5f, 0.9f}, fleePause{0.05f, 0.25f};
+    float arc = 1.0f;     // apex scale (frog 1)
+    float maxRise = 0.45f; // m
 };
 
 struct SpeciesDef {
@@ -113,6 +141,8 @@ struct SpeciesDef {
     std::unordered_map<std::string, std::string> sounds; // key -> sound event name
     std::vector<ActionDef> actions;
     DietDef diet;
+    HomeDef home;
+    HopDef hop;
     std::vector<int> predators; // species that hunt this one (derived from their diets)
 };
 

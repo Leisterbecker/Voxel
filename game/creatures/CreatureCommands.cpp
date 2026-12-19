@@ -69,8 +69,8 @@ void Game::registerCreatureCommands() {
         return v;
     };
     c.addCommand(
-        "creature", "creature spawn <art> [anzahl] | creature do <aktion> [art] [sekunden] | creature clear | creature reload",
-        "Tiere setzen (5-10 m um den Spieler), eine Aktion erzwingen (z. B. wallow), alle entfernen oder creatures.json neu laden",
+        "creature", "creature spawn <art> [anzahl] [abstand] | creature do <aktion> [art] [sekunden] | creature clear | creature reload",
+        "Tiere setzen (3-10 m um den Spieler, mit Abstand in Metern davor im Blick), eine Aktion erzwingen (z. B. wallow), alle entfernen oder creatures.json neu laden",
         [this](const Args& a) {
             if (a.size() >= 2 && a[1] == "reload") {
                 if (creatures_) creatures_->clear(registry_);
@@ -84,7 +84,9 @@ void Game::registerCreatureCommands() {
             }
             if (a.size() >= 3 && a[1] == "spawn") {
                 const int n = a.size() >= 4 ? std::clamp(std::stoi(a[3]), 1, 50) : 1;
-                const int placed = creatures_->spawnNear(registry_, creatureContext(0.0f, 0.0), a[2], n, registry_.get<Transform>(player_).position);
+                const auto& ptr = registry_.get<Transform>(player_);
+                const double dist = a.size() >= 5 ? std::stod(a[4]) : 0.0;
+                const int placed = creatures_->spawnNear(registry_, creatureContext(0.0f, 0.0), a[2], n, ptr.position, dist, ptr.yaw);
                 log::info("{} x {} gesetzt", placed, a[2]);
                 return;
             }

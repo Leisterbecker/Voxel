@@ -64,6 +64,11 @@ CreatureSystem::CreatureSystem(const nlohmann::json& config, const MaterialRegis
         for (const auto& p : cfg_.foliagePatterns)
             if (matchPattern(p, name)) foliage_[m] = true;
     }
+    homeNear_.assign(cfg_.species.size(), std::vector<bool>(materials.count(), false));
+    for (size_t si = 0; si < cfg_.species.size(); ++si)
+        for (size_t m = 0; m < materials.count(); ++m)
+            for (const auto& p : cfg_.species[si].home.near)
+                if (matchPattern(p, materials.get(static_cast<MaterialId>(m)).name)) homeNear_[si][m] = true;
     size_t total = 0;
     for (const auto& ms : models_) total += ms.size();
     log::info("Kreaturen: {} Arten, {} Modellvarianten", cfg_.species.size(), total);
@@ -391,7 +396,8 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
     auto& m = reg.emplace<Motion>(e);
     m.lastPos = pos;
     if (liquid) m.mode = Motion::Mode::Water;
-    if (sp.locomotor == Locomotor::Hopper) m.hasWater = findWater(ctx, pos, sp.waterDistance * 2.0 * toV, m.water);
+    if (sp.locomotor == Locomotor::Hopper && !sp.home.has()) m.hasWater = findWater(ctx, pos, sp.waterDistance * 2.0 * toV, m.water);
+    if (sp.home.has()) reg.emplace<Home>(e);
     if (sp.needsTrees || sp.locomotor == Locomotor::Climber) m.hasTree = findTree(ctx, pos, 14.0 * toV, seed, m.tree);
     reg.emplace<CreatureAnim>(e);
     reg.emplace<audio::SoundEmitter>(e).active = false;
@@ -410,7 +416,8 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
     return e;
 }
 
-int CreatureSystem::spawnNear(entt::registry& reg, const CreatureContext& ctx, const std::string& id, int count, dvec3 pos) {
+int CreatureSystem::spawnNear(entt::registry& reg, const CreatureContext& ctx, const std::string& id, int count, dvec3 pos, double distance,
+                               float yaw) {
     const int si = cfg_.find(id);
     if (si < 0) throw std::runtime_error("Unbekannte Tierart: " + id);
     const SpeciesDef& sp = cfg_.species[si];
@@ -419,13 +426,25 @@ int CreatureSystem::spawnNear(entt::registry& reg, const CreatureContext& ctx, c
     Rng rng(hashCombine(static_cast<u64>(ctx.time * 1000), static_cast<u64>(si)));
     const u64 group = rng.next();
     for (int i = 0; i < count * 4 && placed < count; ++i) {
-        const double a = rng.uniform() * 2 * PI, r = rng.range(3.0f, 10.0f) * toV;
+        double a = rng.uniform() * 2 * PI, r = rng.range(3.0f, 10.0f) * toV;
+        if (distance > 0) {
+            // In front of the viewer: forward = (sin yaw, -cos yaw) in x/z, i.e. angle yaw - pi/2.
+            a = yaw - PI * 0.5 + rng.range(-0.45f, 0.45f);
+            r = rng.range(0.6f, 1.0f) * distance * toV;
+        }
         dvec3 p = pos + dvec3(std::cos(a) * r, 0, std::sin(a) * r);
         if (sp.pond) {
             dvec3 w;
             if (findWater(ctx, pos, 20.0 * toV, w)) p = w + dvec3(std::cos(a) * toV, 0, std::sin(a) * toV);
         }
-        p.y = terrainHeight(ctx, p + dvec3(0, 4.0 * toV, 0));
+        // In view: the ground from hip height (not onto a roof or a well in front of the viewer).
+        p.y = terrainHeight(ctx, p + dvec3(0, (distance > 0 ? 0.8 : 4.0) * toV, 0));
+        if (!sp.pond) {
+            // Land animals not into water (puddles, lakes).
+            double g;
+            bool liquid = false;
+            if (loaded(ctx, p) && groundBelow(ctx, p + dvec3(0, 3.0 * toV, 0), 8.0 * toV, g, &liquid) && liquid) continue;
+        }
         const int sex = rng.rangeInt(0, static_cast<int>(sp.sexes.size()) - 1);
         const bool young = sp.youngShare > 0 && rng.chance(sp.youngShare);
         if (spawn(reg, ctx, si, p, rng.next(), group, young, sex) != entt::null) ++placed;
@@ -500,6 +519,7 @@ void CreatureSystem::sense(entt::registry& reg, const CreatureContext& ctx, entt
         }
         per.nearMud = m.hasMud ? 1.0f - std::clamp(static_cast<float>(glm::length(dvec2(m.mud.x - tr.position.x, m.mud.z - tr.position.z)) * voxelSize_) / sp.mudDistance, 0.0f, 1.0f) : 0.0f;
     }
+    if (sp.home.has()) updateHome(reg, ctx, e);
     // Slowly varying personal mood (0..1).
     const double ph = hashToFloat(c.seed) * 100.0;
     per.random = 0.5f + 0.3f * static_cast<float>(std::sin(ctx.time * 0.05 + ph)) + 0.2f * static_cast<float>(std::sin(ctx.time * 0.13 + ph * 1.7));
@@ -761,7 +781,8 @@ void CreatureSystem::animate(entt::registry& reg, const CreatureContext& ctx, en
     case Motion::Mode::Water:
     case Motion::Mode::Hidden: pose = (m.speed > 0.03f || m.mode == Motion::Mode::Hidden) ? PoseKind::Swim : (at == ActionType::Call ? PoseKind::Call : PoseKind::Stand); break;
     default:
-        if (m.moving && sp.locomotor == Locomotor::Hopper) pose = PoseKind::Jump;
+        if (m.moving && (sp.locomotor == Locomotor::Hopper || sp.locomotor == Locomotor::Walker)) pose = PoseKind::Jump; // hops, mouse leap
+        else if (at == ActionType::Hunt && b.listenIn >= 0) pose = PoseKind::Alert; // listening for the mouse
         else if (m.moving && sp.locomotor == Locomotor::Bird) pose = PoseKind::Move;
         else if (at == ActionType::Hunt && b.rushTime > 0 && per.preyDistance < 1.6f && sp.locomotor == Locomotor::Walker) pose = PoseKind::Jump; // pounce
         else if (m.speed > 0.12f) pose = PoseKind::Move;
@@ -850,6 +871,13 @@ std::string CreatureSystem::describe(entt::registry& reg, entt::entity e) const 
         mud = m.hasMud ? std::format(" Suhle {:.0f} m{} Suhlbedarf {:.2f}", glm::length(dvec2(m.mud.x - reg.get<Transform>(e).position.x, m.mud.z - reg.get<Transform>(e).position.z)) * voxelSize_,
                                      m.wallowing ? " (suhlt)" : "", n.wallow)
                        : " keine Suhle";
+    if (const auto* h = reg.try_get<Home>(e); h && sp.home.has()) {
+        if (!h->found) mud += h->searched ? std::format(" kein {}", sp.home.label) : "";
+        else mud += std::format(" {} {:.1f} m{}{}", sp.home.label, glm::length(h->entrance - reg.get<Transform>(e).position) * voxelSize_,
+                                h->covered ? "" : " (offen)", m.inHome ? " (drin)" : "");
+    }
+    if (b.listenIn >= 0) hunt += " lauscht";
+    if (b.leaping) hunt += " springt";
     return std::format("{} ({}) {} [{}] Gefahr {:.2f} Alarm {:.2f} Hunger {:.2f} Muede {:.2f} {:.1f} m/s{}{}", sp.label, model(c).label, act,
                        modes[static_cast<int>(m.mode)], per.threat, per.alarm, n.hunger, n.fatigue, m.speed, path, mud + hunt);
 }

@@ -48,6 +48,15 @@ struct Brain {
     float rushTime = 0;              // s since the rush began (0: still stalking)
     float eatIn = 0;                 // s of eating left after a catch
     float huntPause = 0;             // s: after a failed hunt the hunter does not start the next at once
+    float listenIn = -1;             // mouse leap: s of listening left (-1: not listening)
+    bool leaping = false;            // mouse leap in the air
+};
+
+// Home place (hole, burrow ...): entrance found once per group in the loaded voxels (HomeDef).
+struct Home {
+    dvec3 entrance{0}; // level-0 voxels, on the ground
+    bool found = false, searched = false;
+    bool covered = false; // under roots/deadwood/stones (else in the open)
 };
 
 struct Needs {
@@ -91,6 +100,7 @@ struct Motion {
     dvec3 mud{0};           // a mud wallow near the home (boars, D-C8)
     bool hasMud = false, mudSearched = false;
     bool wallowing = false; // lying in the mud right now
+    bool inHome = false;    // hidden in its home (mode Hidden)
     float speed = 0;        // m/s actually moved (animation)
     dvec3 lastPos{0};
 };

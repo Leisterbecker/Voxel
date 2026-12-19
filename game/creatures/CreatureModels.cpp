@@ -774,6 +774,82 @@ void buildCricket(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool /*yo
     d.m.label = male ? "Maennchen" : "Weibchen";
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Mice and voles (wood mouse Apodemus sylvaticus, bank vole Myodes glareolus): one body plan, shape from the
+// appearance – wood mouse with big ears and eyes, pointed snout and a tail as long as the body; bank vole rounder,
+// blunt snout, small ears half hidden in the fur, short tail, red-brown back. Young are greyer and smaller.
+// ---------------------------------------------------------------------------------------------------------------
+void buildMouse(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, u64 seed) {
+    const auto& a = sp.appearance;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * (young ? sp.youngScale : 1.0f) * (male ? 1.03f : 0.97f);
+    const float ear = a.value("ear", 1.0f) * rng.range(0.9f, 1.1f) * (young ? 1.15f : 1.0f);
+    const float tailLen = a.value("tail", 1.0f) * rng.range(0.9f, 1.1f);
+    const float snout = a.value("snout", 1.0f);
+    const float round = a.value("round", 1.0f); // body plumpness (voles rounder)
+    Palette& pal = d.m.palette;
+    vec3 backC = pickColor(a, "backs", rng, 0.06f);
+    if (young) backC = glm::mix(backC, vec3(0.16f, 0.15f, 0.14f), 0.45f); // juveniles grey
+    const u16 back = pal.add(backC, 0.10f);
+    const u16 backDark = pal.add(backC * 0.72f, 0.10f);
+    const u16 flank = pal.add(glm::mix(backC, pickColor(a, "belly", rng, 0.03f), 0.35f), 0.08f);
+    const u16 belly = pal.add(pickColor(a, "belly", rng, 0.04f), 0.05f);
+    const u16 eye = pal.add(pickColor(a, "eye", rng, 0.0f), 0.02f);
+    const u16 pink = pal.add(pickColor(a, "skin", rng, 0.04f), 0.05f);
+    const u16 tailC = pal.add(glm::mix(backC, pickColor(a, "skin", rng, 0.03f), 0.45f), 0.06f);
+    const u64 fs = hashCombine(seed, 91);
+    auto coat = [&](vec3 p) -> u16 {
+        if (p.y < -0.006f) return belly;
+        if (p.y < 0.0f) return flank;
+        return valueNoise3(p * 420.0f, fs) > 0.5f ? backDark : back;
+    };
+    const float bodyY = 0.018f * round;
+    {
+        Sculpt b(sp.modelVoxel, s, vec3(-0.04f), vec3(0.04f));
+        b.ellipsoid(vec3(0, 0.002f, 0.004f), vec3(0.016f, 0.015f, 0.036f) * vec3(round, round, 1.0f), coat);
+        b.ellipsoid(vec3(0, 0.001f, 0.026f), vec3(0.015f, 0.014f, 0.02f) * vec3(round, round, 1.0f), coat); // haunches
+        d.add("body", b.build(), -1, vec3(0, bodyY * s, 0));
+    }
+    {
+        Sculpt h(sp.modelVoxel, s, vec3(-0.03f, -0.025f, -0.045f), vec3(0.03f, 0.035f, 0.02f));
+        auto headCol = [&](vec3 p) -> u16 { return p.y < -0.005f ? belly : coat(p); };
+        h.ellipsoid(vec3(0, 0.003f, -0.01f), vec3(0.012f, 0.011f, 0.015f) * vec3(round, 1.0f, 1.0f), headCol);
+        h.capsule(vec3(0, 0.001f, -0.018f), vec3(0, -0.002f, -0.018f - 0.012f * snout), 0.0085f, 0.004f, headCol);
+        h.sphere(vec3(0, -0.002f, -0.019f - 0.012f * snout), 0.0022f, solid(pink), false); // nose
+        for (int side = -1; side <= 1; side += 2) {
+            const float x = static_cast<float>(side);
+            h.sphere(vec3(0.0085f * x * round, 0.006f, -0.016f), 0.0032f * (snout > 0.9f ? 1.15f : 0.9f), solid(eye), false);
+            // Round ears: wood mouse big and pink-rimmed, vole small in the fur.
+            h.ellipsoid(vec3(0.008f * x, 0.013f + 0.004f * ear, -0.003f), vec3(0.006f, 0.0065f, 0.0018f) * ear,
+                        [&](vec3 p) { return std::abs(p.x) > 0.0095f * ear ? backDark : pink; }, true, rotZ(-0.35f * x));
+        }
+        d.add("head", h.build(), 0, vec3(0, 0.006f, -0.034f) * s);
+    }
+    {
+        // Thin tail in a low curve behind, one voxel thick at the tip.
+        const float L = 0.085f * tailLen;
+        Sculpt t(sp.modelVoxel, s, vec3(-0.05f, -0.03f, -0.01f), vec3(0.05f, 0.02f, 0.11f));
+        const vec3 pts[] = {{0, 0, 0}, {0, -0.01f, L * 0.35f}, {0.006f, -0.014f, L * 0.7f}, {0.014f, -0.012f, L}};
+        // At least 0.75 model voxels thick, else the thin tail breaks up into dashes at the voxel size.
+        const float rMin = 0.75f * sp.modelVoxel / s;
+        for (int i = 0; i + 1 < 4; ++i)
+            t.capsule(pts[i], pts[i + 1], std::max(0.0028f - 0.0005f * i, rMin), std::max(0.0023f - 0.0005f * i, rMin), solid(tailC));
+        d.add("tail", t.build(), 0, vec3(0, -0.002f, 0.042f) * s);
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        const float x = static_cast<float>(side);
+        Sculpt f(sp.modelVoxel, s, vec3(-0.015f), vec3(0.015f));
+        f.capsule(vec3(0), vec3(0, -0.011f, -0.002f), 0.0035f, 0.0025f, coat);
+        f.capsule(vec3(0, -0.012f, -0.002f), vec3(0, -0.0125f, -0.007f), 0.0022f, 0.0018f, solid(pink));
+        d.add(side < 0 ? "leg_fl" : "leg_fr", f.build(), 0, vec3(0.009f * x, -0.007f, -0.022f) * s);
+        Sculpt hl(sp.modelVoxel, s, vec3(-0.02f), vec3(0.02f));
+        hl.ellipsoid(vec3(0, -0.002f, 0), vec3(0.006f, 0.008f, 0.009f), coat);
+        hl.capsule(vec3(0, -0.012f, 0.003f), vec3(0, -0.0135f, -0.009f), 0.0024f, 0.0018f, solid(pink)); // long hind foot
+        d.add(side < 0 ? "leg_hl" : "leg_hr", hl.build(), 0, vec3(0.011f * x, -0.004f, 0.024f) * s);
+    }
+    d.m.label = young ? sp.youngLabel : (male ? "Maennchen" : "Weibchen");
+}
+
 void finish(Draft& d, const SpeciesDef& sp) {
     CreatureModel& m = d.m;
     m.voxel = sp.modelVoxel;
@@ -832,6 +908,7 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
         else if (sp.body == "boar") buildBoar(d, sp, rng, male, young, vs);
         else if (sp.body == "fox") buildFox(d, sp, rng, male, young, vs);
         else if (sp.body == "cricket") buildCricket(d, sp, rng, male, young, vs);
+        else if (sp.body == "mouse") buildMouse(d, sp, rng, male, young, vs);
         else throw std::runtime_error("creatures.json: unbekannter Koerperbau '" + sp.body + "' bei " + sp.id);
         d.m.sexIndex = sexIndex;
         d.m.young = young;
@@ -1130,6 +1207,70 @@ void poseSquirrel(const CreatureModel& m, const AnimState& an, std::vector<PartP
     }
 }
 
+void poseMouse(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
+    auto at = [&](const char* n) -> PartPose* {
+        const int i = m.find(n);
+        return i >= 0 ? &p[i] : nullptr;
+    };
+    PartPose *body = at("body"), *head = at("head"), *tail = at("tail"), *fl = at("leg_fl"), *fr = at("leg_fr"), *hl = at("leg_hl"),
+             *hr = at("leg_hr");
+    if (!body || !head || !tail || !fl || !fr || !hl || !hr) return;
+    const float h = m.parts[0].offset.y * m.voxel; // body height (m)
+    const float ph = an.phase;
+    auto sitUp = [&](float k) {
+        // On the haunches, front paws to the mouth.
+        body->r = rx(0.85f * k);
+        body->t = vec3(0, 0.5f * h * k, 0.4f * h * k);
+        hl->r = hr->r = rx(-0.85f * k);
+        fl->r = fr->r = rx(0.9f * k);
+        head->r = rx(-0.5f * k);
+        tail->r = rx(-0.6f * k);
+    };
+    switch (an.pose) {
+    case PoseKind::Move:
+    case PoseKind::Jump: {
+        // Scurrying: quick alternating legs, low body, tail stretched out.
+        const float amp = 0.7f;
+        fl->r = rx(amp * wave(ph, 0.0f));
+        hr->r = rx(amp * wave(ph, 0.1f));
+        fr->r = rx(amp * wave(ph, 0.5f));
+        hl->r = rx(amp * wave(ph, 0.6f));
+        body->t.y = -0.1f * h + 0.08f * h * std::abs(std::sin(ph));
+        head->r = rx(0.15f);
+        tail->r = rx(-0.15f + 0.08f * std::sin(ph * 0.5f));
+        break;
+    }
+    case PoseKind::Forage: {
+        // Sniffing along the ground, sitting up now and then to nibble.
+        const float c = std::fmod(an.time, 4.5f);
+        if (c > 3.0f) {
+            sitUp(1.0f);
+            head->r = rx(-0.5f + 0.15f * std::sin(an.time * 18.0f));
+        } else {
+            head->r = rx(0.35f + 0.12f * std::sin(an.time * 9.0f)) * ry(0.3f * std::sin(an.time * 1.7f));
+            body->t.y = -0.12f * h;
+        }
+        break;
+    }
+    case PoseKind::Alert:
+    case PoseKind::Call: {
+        sitUp(0.7f);
+        head->r = ry(std::clamp(an.headYaw, -1.0f, 1.0f)) * rx(-0.45f);
+        break;
+    }
+    case PoseKind::Rest: {
+        // Rolled into a ball, tail around the body.
+        body->t.y = -0.25f * h;
+        head->r = rx(0.8f);
+        tail->r = ry(1.5f) * rx(-0.2f); // curled along the side, flat on the ground
+        fl->r = fr->r = rx(-1.0f);
+        hl->r = hr->r = rx(0.9f);
+        break;
+    }
+    default: break;
+    }
+}
+
 } // namespace
 
 void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& an, std::vector<mat4>& out) {
@@ -1146,6 +1287,7 @@ void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& 
     }
     else if (sp.body == "frog" || sp.body == "cricket") poseFrog(m, an, p);
     else if (sp.body == "squirrel") poseSquirrel(m, an, p);
+    else if (sp.body == "mouse") poseMouse(m, an, p);
     out.resize(m.parts.size());
     const float toVox = 1.0f / m.voxel;
     for (size_t i = 0; i < m.parts.size(); ++i) {

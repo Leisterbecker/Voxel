@@ -226,6 +226,7 @@ int runCreatureTest(const LaunchOptions& options) {
             if (b.action >= 0 && std::fmod(t, 1.0) < dt) {
                 ++actionSeconds[creatures.species(c.species).label][creatures.species(c.species).actions[b.action].id];
                 if (registry.get<Motion>(e).wallowing) ++actionSeconds[creatures.species(c.species).label]["(im Schlamm)"];
+                if (registry.get<Motion>(e).inHome) ++actionSeconds[creatures.species(c.species).label]["(im Bau)"];
             }
 
         if (t >= nextReport) {
@@ -258,6 +259,10 @@ int runCreatureTest(const LaunchOptions& options) {
     }
     for (const auto& s : creatures.soundCounts()) log::info("  Klang {}.{}: {}x", s.species, s.sound, s.count);
     for (const auto& cc : creatures.catchCounts()) log::info("  Fang: {} -> {} {}x", cc.hunter, cc.prey, cc.count);
+    if (const auto& hs = creatures.homeStats(); hs.searches > 0)
+        log::info("  Heim-Orte: {} Suchen ({:.2f} ms im Mittel, max {:.2f}), {} gefunden ({} unter Wurzeln/Totholz/Steinen), {}x hineingeschlüpft",
+                  hs.searches, hs.ms / hs.searches, hs.maxMs, hs.found, hs.covered, hs.entered);
+    if (creatures.leaps() > 0) log::info("  Mäusesprünge: {}, davon {} Fänge", creatures.leaps(), creatures.leapCatches());
     if (const auto ms = creatures.mudStats(); ms.searches > 0)
     {
         log::info("  Suhlen: {} Schlammsuchen ({:.1f} ms im Mittel), {} mit Suhle", ms.searches, ms.ms / ms.searches, ms.found);

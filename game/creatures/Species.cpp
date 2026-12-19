@@ -86,6 +86,8 @@ bool matchPattern(const std::string& pattern, const std::string& name) {
     return p == pattern.size();
 }
 
+bool DietDef::leaps(int species) const { return std::find(leapPrey.begin(), leapPrey.end(), species) != leapPrey.end(); }
+
 int CreatureConfig::find(const std::string& id) const {
     for (size_t i = 0; i < species.size(); ++i)
         if (species[i].id == id) return static_cast<int>(i);
@@ -180,6 +182,25 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.stepMinSpeed = st.value("minSpeed", s.stepMinSpeed);
             s.stepRustle = st.value("rustle", s.stepRustle);
         }
+        if (js.contains("home")) {
+            const auto& h = js.at("home");
+            s.home.type = h.at("type").get<std::string>();
+            s.home.label = h.value("label", s.home.type);
+            s.home.radius = h.value("radius", s.home.radius);
+            s.home.near = h.value("near", std::vector<std::string>{});
+            s.home.open = h.value("open", s.home.open);
+            s.home.hideDistance = h.value("hideDistance", s.home.hideDistance);
+        }
+        if (js.contains("hop")) {
+            const auto& h = js.at("hop");
+            s.hop.set = true;
+            s.hop.length = readVec2(h, "length", s.hop.length);
+            s.hop.pause = readVec2(h, "pause", s.hop.pause);
+            s.hop.fleeLength = readVec2(h, "fleeLength", s.hop.fleeLength);
+            s.hop.fleePause = readVec2(h, "fleePause", s.hop.fleePause);
+            s.hop.arc = h.value("arc", s.hop.arc);
+            s.hop.maxRise = h.value("maxRise", s.hop.maxRise);
+        }
         s.appearance = js.value("appearance", nlohmann::json::object());
         if (js.contains("sounds"))
             for (const auto& [k, v] : js.at("sounds").items()) s.sounds[k] = v.get<std::string>();
@@ -203,6 +224,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             a.perch = ja.value("perch", false);
             a.tree = ja.value("tree", false);
             a.water = ja.value("water", false);
+            a.home = ja.value("home", false);
             for (const auto& jc : ja.value("considerations", nlohmann::json::array())) {
                 const Input in = static_cast<Input>(indexOf(INPUT_NAMES, jc.at(0).get<std::string>(), "Eingabe"));
                 Curve curve;
@@ -232,6 +254,17 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         d.rushTime = jd.value("rushTime", d.rushTime);
         d.eatSeconds = jd.value("eat", d.eatSeconds);
         d.satiety = jd.value("satiety", d.satiety);
+        if (jd.contains("leap")) {
+            const auto& jl = jd.at("leap");
+            for (const auto& name : jl.at("prey")) {
+                const int k = c.find(name.get<std::string>());
+                if (k < 0) throw std::runtime_error("creatures.json: " + c.species[i].id + ".diet.leap nennt unbekannte Beute '" + name.get<std::string>() + "'");
+                d.leapPrey.push_back(k);
+            }
+            d.leapDistance = readVec2(jl, "distance", d.leapDistance);
+            d.leapListen = readVec2(jl, "listen", d.leapListen);
+            d.leapHeight = jl.value("height", d.leapHeight);
+        }
     }
     return c;
 }

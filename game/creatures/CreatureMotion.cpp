@@ -194,6 +194,73 @@ bool CreatureSystem::findMud(const CreatureContext& ctx, dvec3 around, double ra
     return best.found;
 }
 
+bool CreatureSystem::findHome(const CreatureContext& ctx, int species, dvec3 around, u64 seed, Home& home) const {
+    const SpeciesDef& sp = cfg_.species[species];
+    if (!loaded(ctx, around)) return false;
+    const double toV = 1.0 / voxelSize_;
+    const auto& near = homeNear_[species];
+    Rng rng(seed ^ 0x40ED);
+    double best = 1e30;
+    bool covered = false, any = false;
+    dvec3 pick(0);
+    // Random ground spots around the home point; an entrance beside roots, deadwood or stones wins over the open.
+    for (int i = 0; i < 160; ++i) {
+        const double a = rng.uniform() * 2 * PI, r = std::sqrt(rng.uniform()) * sp.home.radius * toV;
+        const dvec3 q = around + dvec3(std::cos(a) * r, 0, std::sin(a) * r);
+        double g;
+        bool liquid = false;
+        if (!groundBelow(ctx, dvec3(q.x, around.y + 3.0 * toV, q.z), 8.0 * toV, g, &liquid) || liquid) continue;
+        const i64vec3 v = floorToVoxel(dvec3(q.x, g, q.z));
+        if (ctx.materials->isSolid(ctx.world->voxel(v))) continue; // not inside a trunk or a wall
+        bool beside = false;
+        for (int dy = -1; dy <= 2 && !beside; ++dy)
+            for (int k = 0; k < 4 && !beside; ++k) {
+                static const int DX[4] = {1, -1, 0, 0}, DZ[4] = {0, 0, 1, -1};
+                const MaterialId m = ctx.world->voxel(v + i64vec3(DX[k], dy, DZ[k]));
+                beside = m < near.size() && near[m];
+            }
+        if (!beside && (covered || !sp.home.open)) continue;
+        if (beside && !covered) best = 1e30; // the first covered spot beats every open one
+        if (r < best) {
+            best = r;
+            pick = dvec3(std::floor(q.x) + 0.5, g, std::floor(q.z) + 0.5);
+            covered = beside;
+            any = true;
+        }
+    }
+    home.found = any;
+    home.covered = covered;
+    if (any) home.entrance = pick;
+    return any;
+}
+
+void CreatureSystem::updateHome(entt::registry& reg, const CreatureContext& ctx, entt::entity e) {
+    auto& h = reg.get<Home>(e);
+    if (h.searched) return;
+    const auto& c = reg.get<Creature>(e);
+    // The group shares one home: the leader's, searched around the leader's home point with the group seed.
+    const entt::entity lead = reg.get<Brain>(e).leader;
+    const bool hasLead = lead != entt::null && reg.valid(lead) && lead != e && reg.all_of<Home>(lead);
+    if (hasLead && reg.get<Home>(lead).searched) {
+        h = reg.get<Home>(lead);
+        return;
+    }
+    const dvec3 from = hasLead ? reg.get<Creature>(lead).home : c.home;
+    if (!loaded(ctx, from)) return; // try again when the chunks are there
+    h.searched = true;
+    ++homeStats_.searches;
+    const auto t0 = std::chrono::steady_clock::now();
+    const bool ok = findHome(ctx, c.species, from, c.group, h);
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    homeStats_.ms += ms;
+    homeStats_.maxMs = std::max(homeStats_.maxMs, ms);
+    if (ok) {
+        ++homeStats_.found;
+        homeStats_.covered += h.covered ? 1 : 0;
+    }
+    if (hasLead) reg.get<Home>(lead) = h;
+}
+
 bool CreatureSystem::pathClear(const CreatureContext& ctx, dvec3 a, dvec3 b) const {
     const dvec3 d = b - a;
     const double len = glm::length(d);
@@ -302,6 +369,35 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
     m.mode = Motion::Mode::Ground;
     loco.mode = phys ? Locomotion::Mode::Walk : Locomotion::Mode::Kinematic;
 
+    // Mouse leap in the air (kinematic arc): land on the spot, catch what is still there.
+    if (m.moving) {
+        loco.mode = Locomotion::Mode::Kinematic;
+        loco.wish = dvec3(0);
+        body.velocity = dvec3(0);
+        const dvec3 before = tr.position;
+        if (stepSegment(m, tr, dt)) {
+            b.leaping = false;
+            double g;
+            if (groundBelow(ctx, tr.position + dvec3(0, 0.6 * toV, 0), 2.0 * toV, g, nullptr, false)) tr.position.y = g;
+            const entt::entity prey = per.prey;
+            const bool there = prey != entt::null && reg.valid(prey) && !reg.get<Creature>(prey).caught &&
+                               reg.get<Motion>(prey).mode == Motion::Mode::Ground &&
+                               flatLen(reg.get<Transform>(prey).position - tr.position) * voxelSize_ < sp.diet.catchDistance + 0.1;
+            if (there) {
+                ++leapCatches_;
+                catchPrey(reg, e, prey);
+            } else if (a.type == ActionType::Hunt) {
+                b.huntPause = 10.0f; // missed: the mouse is gone
+                b.actionTime = b.actionDuration;
+            }
+        } else if (flatLen(tr.position - before) > 1e-6) {
+            tr.yaw = yawOf(tr.position - before);
+        }
+        body.position = tr.position;
+        return;
+    }
+    if (a.type != ActionType::Hunt) b.listenIn = -1;
+
     GroundGoal gg;
     gg.arrive = std::max(0.4f, sp.colliderWidth * 1.5f * scale);
     const bool wasWallowing = m.wallowing;
@@ -339,6 +435,31 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
         const double dist = flatLen(pp - tr.position) * voxelSize_;
         if (dist < diet.catchDistance + sp.colliderWidth * 0.5 * scale && std::abs(pp.y - tr.position.y) * voxelSize_ < 0.8) {
             catchPrey(reg, e, prey);
+            break;
+        }
+        if (diet.leaps(reg.get<Creature>(prey).species) && b.rushTime <= 0) {
+            // Mouse leap: creep close, stand still and listen (head towards the rustling), then pounce high onto it.
+            if (b.listenIn < 0 && dist <= diet.leapDistance.y) b.listenIn = rng.range(diet.leapListen.x, diet.leapListen.y);
+            if (b.listenIn >= 0) {
+                b.listenIn -= dt;
+                gg.face = true;
+                gg.faceDir = flat(pp - tr.position);
+                if (dist > diet.leapDistance.y * 1.6) b.listenIn = -1; // it ran off: creep after it
+                else if (b.listenIn <= 0) {
+                    b.listenIn = -1;
+                    b.leaping = true;
+                    ++leaps_;
+                    tr.yaw = yawOf(pp - tr.position);
+                    const double len = flatLen(pp - tr.position) * voxelSize_;
+                    beginSegment(m, tr.position, dvec3(pp.x, std::max(pp.y, tr.position.y - 0.5 * toV), pp.z), static_cast<float>(0.35 + 0.14 * len),
+                                 static_cast<float>(diet.leapHeight * toV));
+                }
+                break;
+            }
+            gg.has = true;
+            gg.goal = pp;
+            gg.arrive = static_cast<float>(diet.leapDistance.x * 0.8);
+            gg.speed = sp.speed(Gait::Walk) * diet.stalk;
             break;
         }
         if (b.rushTime > 0 || dist < diet.pounce) b.rushTime += dt;
@@ -700,18 +821,56 @@ void CreatureSystem::actHopper(entt::registry& reg, const CreatureContext& ctx, 
         return;
     }
 
+    const HopDef& hop = sp.hop;
     auto hopTo = [&](dvec3 dir, double lenM, float durScale) {
         dvec3 to = tr.position + glm::normalize(flat(dir)) * lenM * toV;
         double g;
         bool liquid = false;
         if (!groundBelow(ctx, to + dvec3(0, 0.6 * toV, 0), 2.0 * toV, g, &liquid)) return false;
-        if (g - tr.position.y > 0.45 * toV) return false; // too high
+        if (g - tr.position.y > hop.maxRise * toV) return false; // too high
+        if (hop.set && liquid) return false;                     // scurrying animals stay out of the water
         to.y = liquid ? g - 0.02 * toV : g;
         tr.yaw = yawOf(dir);
-        beginSegment(m, tr.position, to, static_cast<float>(0.22 + 0.25 * lenM) * durScale, static_cast<float>((0.05 + 0.2 * lenM) * toV));
+        // Frogs: a fixed hop rhythm; others (mice) scurry at their hop speed with a flat arc.
+        const float dur = hop.set ? static_cast<float>(lenM) / std::max(sp.speed(durScale < 1.0f ? Gait::Run : Gait::Hop), 0.05f) + 0.04f
+                                  : static_cast<float>(0.22 + 0.25 * lenM) * durScale;
+        beginSegment(m, tr.position, to, dur, static_cast<float>((0.05 + 0.2 * lenM) * toV) * hop.arc);
         m.mode = Motion::Mode::Ground;
         return true;
     };
+
+    // Home (hole): slip in when a home action reaches the entrance, stay until the action changes, then come out.
+    Home* home = reg.try_get<Home>(e);
+    const bool toHome = a.home && home && home->found;
+    if (m.inHome) {
+        // Alarmed or resting it waits inside; only actions that need the outside (foraging ...) bring it out.
+        if (toHome || a.type == ActionType::Alert || a.type == ActionType::Flee || a.type == ActionType::Rest) return;
+        m.inHome = false;
+        m.mode = Motion::Mode::Ground;
+        tr.position = home ? home->entrance : tr.position;
+        m.hopIn = rng.range(0.3f, 1.0f); // look around first
+        return;
+    }
+    if (toHome && m.mode == Motion::Mode::Ground) {
+        const dvec3 d = flat(home->entrance - tr.position);
+        const double dist = flatLen(d) * voxelSize_;
+        if (dist < sp.home.hideDistance) {
+            m.mode = Motion::Mode::Hidden;
+            m.inHome = true;
+            tr.position = home->entrance;
+            ++homeStats_.entered;
+            return;
+        }
+        m.hopIn -= dt;
+        if (m.hopIn <= 0) {
+            const bool flee = a.type == ActionType::Flee;
+            const vec2 len = flee ? hop.fleeLength : hop.length;
+            const double l = std::min(dist + 0.02, static_cast<double>(rng.range(len.x, len.y)));
+            if (!hopTo(d, l, flee ? 0.8f : 1.0f)) hopTo(rotateY(d, rng.range(-1.2f, 1.2f)), l, 1.0f); // around the obstacle
+            m.hopIn = flee ? rng.range(hop.fleePause.x, hop.fleePause.y) * 0.5f : rng.range(0.05f, 0.4f);
+        }
+        return;
+    }
 
     if (m.mode == Motion::Mode::Hidden) {
         // Dived: stay under until the action changes, then resurface.
@@ -770,8 +929,8 @@ void CreatureSystem::actHopper(entt::registry& reg, const CreatureContext& ctx, 
         if (m.hasWater) dir = flat(m.water - tr.position);
         if (flatLen(dir) < 1e-3) dir = forwardOf(tr.yaw);
         if (m.hopIn <= 0) {
-            hopTo(rotateY(dir, rng.range(-0.3f, 0.3f)), rng.range(0.5f, 0.9f), 0.8f);
-            m.hopIn = rng.range(0.05f, 0.25f);
+            hopTo(rotateY(dir, rng.range(-0.3f, 0.3f)), rng.range(hop.fleeLength.x, hop.fleeLength.y), 0.8f);
+            m.hopIn = rng.range(hop.fleePause.x, hop.fleePause.y);
         }
         break;
     }
@@ -787,9 +946,10 @@ void CreatureSystem::actHopper(entt::registry& reg, const CreatureContext& ctx, 
         // Short hops near home now and then.
         if (m.hopIn <= 0) {
             dvec3 dir = rotateY(dvec3(1, 0, 0), rng.uniform() * 2 * PI);
-            if (flatLen(c.home - tr.position) * voxelSize_ > a.radius) dir = flat(c.home - tr.position);
-            hopTo(dir, rng.range(0.12f, 0.3f), 1.0f);
-            m.hopIn = rng.range(1.5f, 5.0f);
+            const dvec3 center = (home && home->found) ? home->entrance : c.home; // forage around the hole
+            if (flatLen(center - tr.position) * voxelSize_ > a.radius) dir = flat(center - tr.position);
+            if (!hopTo(dir, rng.range(hop.length.x, hop.length.y), 1.0f)) tr.yaw = wrapAngle(tr.yaw + rng.range(1.0f, 2.5f));
+            m.hopIn = rng.range(hop.pause.x, hop.pause.y);
         }
         break;
     }

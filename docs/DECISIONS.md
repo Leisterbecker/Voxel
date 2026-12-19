@@ -1856,3 +1856,16 @@ Laubkronen, `ground.y` mittleres Alter).
 * Grenzen: kein Relief, keine Haufen; Kronen außerhalb der Karte (> 128 m) legen kein Laub; Laub fällt auch auf
   Felsen und Dächer unter Kronen (gewollt); Nadelbäume legen keine Streu.
 
+## D-C10 – Heim-Orte aus den Voxeln, Mäusesprung als eigene Jagdart
+Erste gemeinsame Fähigkeit aus `docs/CREATURES_PLAN.md` (Phase 1). Ein Heim (Komponente `Home`, Definition `home` je Art)
+ist ein Eingang am Boden, den die Gruppe einmal sucht – in den geladenen Voxeln um den Heimatpunkt des Anführers, mit dem
+Gruppen-Seed, damit alle Mitglieder unabhängig voneinander dasselbe Ergebnis finden (≈ 0,5 ms je Suche). Bevorzugt wird ein
+Platz neben Materialien aus `near` (Mauseloch unter Wurzeln, Totholz, Steinen, Farn); ohne solchen Platz liegt der Eingang im
+offenen Boden. Kein eigener Worldgen-Inhalt nötig; Baue mit sichtbaren Erdhaufen (Dachs) können später als Struktur oder
+Bodenflag dazukommen und dieselbe Komponente füllen. Im Heim ist das Tier im Modus `Hidden` (wie der abgetauchte Frosch):
+nicht gezeichnet, keine Beute, Gefahr × 0,3. Welche Aktion ins Heim führt, steht in den Daten (`"home": true`); drinnen
+bleibt es bei Flucht, Sichern und Ruhe, sonst pendelt ein alarmiertes Tier zwischen Eingang und Gefahr (gemessen: 83 statt
+12 Einschlüpfe in 50 s). Der Mäusesprung (`diet.leap`) ist eine Phase der Aktion `hunt` (anschleichen → lauschen → hoher
+Bogen als kinematisches Segment, Fang nur, wenn die Beute bei der Landung noch dort ist) statt einer neuen Aktion, damit die
+Utility-AI die Jagd weiter als Ganzes abwägt. Mäuse (`body: mouse`, Hüpfer mit flachen, schnellen Sprüngen über `hop`) sind
+die Hauptbeute für Fuchs und Waldkauz; ihre Gruppenansteckung ist schwach (0,3), sonst halten sie sich gegenseitig im Erstarren.
