@@ -208,6 +208,7 @@ assets/          JSON-Daten (siehe README)
 * Phänologie (D-W17, `engine/world/Phenology.*`, `weather.json` → `simulation.phenology`): Laub, Herbstfärbung, Blüte,
   braunes Gras, Laubstreu als reine Funktion aus Jahreskurve der Temperatur, Höhe und Trockenheit (Gradtage);
   8 Höhenstufen im Atmosphären-Block, Leser `phenologyAt(höhe, streuung, …)` (atmosphere.glsl), CPU `WeatherSim::phenology`.
+  Klima und Jahreszeit vom Ort (D-W20): Mittel/Jahresgang aus `setClimate`, Südhalbkugel versetzt, ohne Winter immergrün.
   Befehl `phenology [höhe]`, Zeitpunkt mit `weather day <n>`; `--weather-test` druckt die Werte.
 * Schnee (D-W10): `snowDepth` (m) aus der Simulation, Spuren im Kanal w der Interaktionskarte (+ CPU-Zwilling
   `Sky::snowDepthAt` für die Physik), Leser `snowDepthAt(worldM)`; tiefer Schnee bremst (`Locomotion::groundSpeed`).

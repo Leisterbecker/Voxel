@@ -227,7 +227,7 @@ Weiter offen: Gras nach der Phänologie (`grassDry`), feinere Schneespuren (mit 
 - [ ] C Jahreszeiten je Ort (Wetter)
   - [x] C1 Wettersimulation nach dem Klima am Spieler: Temperatur, Jahresgang, Niederschlag, Breite für die Sonne,
         Südhalbkugel, Tropen mit Regen-/Trockenzeit, Fronten nach Windgürtel, echter Temperaturgradient (D-W19)
-  - [ ] C2 Phänologie und Laubfarben je Ort (`climateAt` statt globalem Klima, Südhalbkugel)
+  - [x] C2 Phänologie und Laubfarben je Ort (`climateAt` statt globalem Klima, Südhalbkugel, immergrün ohne Winter) (D-W20)
   - [ ] Monsun, Polarnacht-Feinheiten, Tagesgang nach Kontinentalität
 
 ### Welt mit Charakter (vom Nutzer gewünscht, 2026-12-17; Reihenfolge = Vorschlag)

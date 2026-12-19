@@ -56,8 +56,9 @@ public:
     const AtmosphereState& state() const { return state_; }
 
     // Vegetation over the year (D-W17) at `altitude` (m): climate of the season plus the drought memory.
-    Phenology phenology(double t, float altitude) const { return phenologyAt(pheno_, yearPhase(t), altitude, drought_); }
-    PhenologyProfile phenologyProfile(double t) const { return vox::phenologyProfile(pheno_, yearPhase(t), drought_); }
+    // Climate of the place (D-W20): mean and annual range from setClimate, season half a year later in the south.
+    Phenology phenology(double t, float altitude) const { return phenologyAt(pheno_, seasonPhase(t), altitude, drought_); }
+    PhenologyProfile phenologyProfile(double t) const { return vox::phenologyProfile(pheno_, seasonPhase(t), drought_); }
     const PhenologyParams& phenologyParams() const { return pheno_; }
     float drought() const { return drought_; }
 
