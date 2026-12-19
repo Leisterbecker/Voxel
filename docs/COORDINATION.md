@@ -38,7 +38,7 @@ Commit ändern und erzeugt keine Merge-Konflikte.
    Fremde Bereiche nicht umbauen – Wünsche als Kommentar im Status-Issue und eine kurze Nachricht an die
    zuständige Sitzung. Kleine Schnittstellen-Hooks sind ok, im PR-Text nennen.
 7. **Entscheidungen** (`docs/DECISIONS.md`): neue Einträge mit Bereichskürzel (`D-R` Rendering, `D-W` Wetter,
-   `D-G` Welt, `D-T` Tools, `D-S` Sound, `D-B` Build, `D-K` Koordination) und fortlaufender Nummer, **am Ende
+   `D-G` Welt, `D-T` Tools, `D-S` Sound, `D-C` Kreaturen, `D-H` Höhlen, `D-B` Build, `D-K` Koordination) und fortlaufender Nummer, **am Ende
    anhängen**. Roadmap-Ergänzungen im eigenen Abschnitt.
 8. **Sparsam kommunizieren** (jede Nachricht füllt den Kontext der Empfängerin):
    - Nachrichten (`send_message`) **nur, wenn die Empfängerin etwas tun muss**: Rebase wegen Konflikt, erfüllte
@@ -79,7 +79,7 @@ Bereichscode. Der Nutzer kann ihn fragen: „Was ist offen, in welcher Reihenfol
 | Merge-Koordination | Voxel: merge / `session_013DcUwLJsQek753yX3Zqjqs` | – | Status-Issue, Reihenfolge der PRs; `docs/COORDINATION.md` per PR |
 | Architektur / Grundgerüst | Voxel: main / `session_013DcUwJQWvtdAHRV3zZ3aVX` | `architecture` (Doku-PRs) | ruht; Ansprechpartner für übergreifende Architekturfragen |
 | Kreaturen (NPCs, Tiere, Verhalten) | Voxel: creatures / `session_013DcUwNoxBz6CVVoi59j2Ei` | `creatures` | `game/creatures/`, `engine/ai/`, `assets/creatures.json`, `docs/CREATURES.md` |
-| Höhlen und Untergrund | Voxel: caves / `session_013DcUwLEv35BBFvmFXoqDcE` | `caves` | Höhlendateien in `engine/world/` (nach dem Auslagern), `CaveEntrances.cpp`, `assets/caves.json` |
+| Höhlen und Untergrund | Voxel: caves / `session_013DcUwLEv35BBFvmFXoqDcE` | `caves` | `engine/world/Caves.cpp`, `engine/world/CaveEntrances.cpp`, `assets/caves.json` |
 | Spieler (Kamera, Steuerung, Aussehen, Inventar, Skills) | Voxel: player / `session_013DcUwM7FCGxUbp35wCCv33` | `player` | `game/Player.*`; teilt `Locomotion`/`CharacterController`/`Movement` mit creatures, `PlayerAudio` mit sound |
 | Ideen und Spezifikationen | Voxel: ideas / `session_013DcUwP3Zk4vfDU4V3KTDw9` | `ideas` | `docs/ideas/` – Brainstorming, nach Einigung mit dem Nutzer Spezifikationen für die Bereiche (per PR) |
 | Testberichte vom PC | voxel-engine tester (lokal) | `test-results/pc` | `test-results/` – wird nicht in `main` gemergt |
