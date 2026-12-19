@@ -1350,3 +1350,39 @@ und treiben im Frühjahr neu aus; Nadelbäume bleiben grün.
 * Nächster Schritt: Farben (D-R11) und Belaubung gemeinsam auf die Phänologie je Höhe (D-W17, `phenologyAt`)
   umstellen. Solange beide an der Jahresphase hängen, passen Färbung und Laubfall zueinander; einzeln umgestellt
   würden in der Höhe grüne Blätter fallen.
+
+## D-G17 – Planetenkarte I: Plattentektonik und Grundhöhe (noch nicht angeschlossen)
+Spezifikation `docs/ideas/planet-klima.md`, Abschnitt A; mit dem Nutzer vereinbarte Reihenfolge: A1 Karte (dieser
+Eintrag) → A2 Klima je Zelle → A3 Umstellung der Welt (Grundhöhe und Biomwahl aus der Karte). Bis A3 bleibt die Welt
+unverändert (`planet.enabled` = false); die Karte ist nur über `--planet-map` zu sehen.
+- **Modul** `engine/world/Planet.*` (`PlanetMap`): Gitter über den ganzen Planeten (`sizeKm` 5000, `cellKm` 2 → 2500²
+  Zellen, ≈ 1,2–1,4 s auf 4 Kernen; Höhe, Kruste, Grenzen ≈ 100 MB, beim Bau zusätzlich ≈ 200 MB Zwischenfelder). Rein aus dem
+  Seed; der Generator bekommt die Karte später wie die Strukturbibliothek als Eingabe.
+- **Torus**: x = Länge (umlaufend), z = ein voller Meridian (Äquator → Nordpol → Äquator → Südpol → Äquator).
+  sin(Breite) läuft als Dreieckswelle linear mit z (`latitudeOfRow`), damit die Fläche je Breitenband zur Kugel passt
+  (Polarkappen ≈ 8 %).
+- **Nahtloses Rauschen** `NoiseField::torus2D`: die Ebene wird auf zwei Kreise in 4D abgebildet. OpenSimplex2 ignoriert
+  in dieser FastNoise2-Version die vierte Achse (gemessen), daher Rauschen mit `"base": "simplex"` (neue Option in
+  `Noise.cpp`; Standard bleibt OpenSimplex2, bestehende Felder unverändert).
+- **Platten**: gewichtetes Voronoi (`plates` 16, wenige große, viele kleine) mit verwirbelten Grenzen (`plateWarpKm`),
+  zufällige Bewegung; kontinental in zufälliger Reihenfolge bis `continentalShare` der Fläche.
+- **Kruste**: kontinentale Platten weichgezeichnet (`crustBlurKm`) + Rauschen (`crustNoise`); Land über dem Quantil
+  für `landShare` (32 %) → ausgefranste Küsten, Schelfe (`shelfDepth`), Binnenmeere, Halbinseln.
+- **Grenzen**: Abstand zur nächsten Plattengrenze per Chamfer-Transformation auf dem Torus, mit der Platte jenseits;
+  Konvergenz = Relativbewegung entlang der Verbindung der Plattenzentren. Alter je Plattenpaar (gehasht): alte
+  Gebirge sind niedriger und breiter.
+  - Zusammenstoß auf Kontinentkruste: Hauptkamm (`mountains.ridgeKm`) mit Grat-Rauschen, dahinter Hochebene
+    (`plateau`) und Vorland (`foothills`) über `upliftKm` (300 km) – der weite Anstieg der Spezifikation.
+  - Ozean unter Kontinent: Tiefseegraben; Ozean gegen Ozean: Inselbogen auf der überfahrenden Platte.
+  - Auseinander: Grabenbruch auf Land (`riftDepth`), mittelozeanischer Rücken im Meer.
+  - Der Tektonik-Anteil wird weichgezeichnet (`tectonicBlurKm`), sonst bleiben Nähte, wo die nächste Grenze wechselt.
+- **Hochländer** (`highland` 1300 m ab `highlandFrom`): breite Hebungen und abgetragene Rücken im Inneren der
+  Kontinente, unabhängig von den Platten. **Hotspots**: Ketten von Vulkaninseln entlang der Plattenbewegung, flussab
+  niedriger. Detailrauschen wächst mit der Höhe.
+- **Startregion**: Zelle bei `startLatitude` ± 3° in Hügelland (80–700 m, in 40 km kein Gebirge über 1400 m und keine
+  Küste, etwas Relief); die Welt (0, 0) liegt in A3 dort.
+- **Abfrage** `elevationAt(x, z)` bikubisch (Catmull-Rom), damit das 2-km-Gitter keine Facetten zeigt.
+- **Werkzeug** `--planet-map file.bmp [--planet-layer height|plates|crust] [--map-size px]`: ganzer Planet,
+  Breitenlinien alle 30°, Startregion magenta, Statistik im Log.
+Stand mit Seed 1337: Land 35 %, 1,1 % über 2000 m, 0,2 % über 4000 m, −6,5 bis +7,2 km. Gebirge und Hochländer
+werden mit A3 an der Welt feinjustiert.

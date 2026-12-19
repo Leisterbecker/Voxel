@@ -57,6 +57,8 @@ struct LaunchOptions {
     bool findCaves = false;              // with --map: also list cave spots
     std::filesystem::path catalog;       // render every structure variant to <dir>/<id>.bmp and exit
     std::string catalogFilter;           // with --catalog: comma-separated structure ids (empty = all)
+    std::string planetMap;               // --planet-map file.bmp: whole planet map (D-G17)
+    std::string planetLayer = "height"; // --planet-layer height|plates|crust
     std::optional<dvec3> move;           // automated: after loading, fly with this velocity (m/s) ...
     int moveFrames = 90;                 // ... for this many frames of 1/30 s, then capture without waiting
     bool walk = false;                   // --move by holding W (Shift above 5 m/s) with real player physics

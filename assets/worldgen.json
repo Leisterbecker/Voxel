@@ -1,6 +1,18 @@
 {
   "//": "World generation. Distances in meters, noise frequencies in 1/m. A noise entry may also use {\"encoded\": \"...\"} from the FastNoise2 NoiseTool.",
   "seed": 1337,
+  "planet": {
+    "//": "Planetenkarte (D-G17, docs/ideas/planet-klima.md A): Torus sizeKm x sizeKm, Zellen cellKm; noch nicht an die Welt angeschlossen (enabled). --planet-map zeigt sie.",
+    "enabled": false,
+    "sizeKm": 5000, "cellKm": 2,
+    "plates": 16, "plateWarpKm": 260, "continentalShare": 0.42, "landShare": 0.32, "crustBlurKm": 110, "crustNoise": 0.45,
+    "oceanDepth": 4200, "shelfDepth": 120, "lowland": 220, "highland": 1300, "highlandFrom": 0.5, "tectonicBlurKm": 8,
+    "mountains": { "height": 5200, "ridgeKm": 55, "upliftKm": 300, "plateau": 0.4, "foothills": 0.14 },
+    "arcHeight": 3400, "arcKm": 30, "trenchDepth": 2600, "trenchKm": 55,
+    "riftDepth": 700, "riftKm": 45, "oceanRidgeHeight": 2000, "oceanRidgeKm": 90,
+    "hotspots": 8, "hotspotHeight": 5200, "hotspotKm": 22,
+    "startLatitude": 50
+  },
   "terrain": {
     "seaLevel": 0.0,
     "baseHeight": 7.0,
