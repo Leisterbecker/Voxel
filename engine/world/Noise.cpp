@@ -1,5 +1,6 @@
 #include "world/Noise.hpp"
 
+#include <cmath>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 #include <string>
@@ -16,7 +17,11 @@ FastNoise::SmartNode<> buildNode(const nlohmann::json& def) {
         return node;
     }
     const std::string type = def.value("type", "fbm");
-    FastNoise::SmartNode<> base = FastNoise::New<FastNoise::OpenSimplex2>();
+    // "base": "simplex" uses FastNoise's Simplex, which (unlike OpenSimplex2 in this version) supports 4D: needed for
+    // seamless torus noise (torus2D).
+    FastNoise::SmartNode<> base;
+    if (def.value("base", std::string("opensimplex2")) == "simplex") base = FastNoise::New<FastNoise::Simplex>();
+    else base = FastNoise::New<FastNoise::OpenSimplex2>();
     FastNoise::SmartNode<> node = base;
     if (type == "fbm" || type == "ridged") {
         FastNoise::SmartNode<FastNoise::Fractal<>> fractal;
@@ -47,6 +52,7 @@ FastNoise::SmartNode<> buildNode(const nlohmann::json& def) {
 NoiseField::NoiseField(const nlohmann::json& def, int seed, float voxelSize) {
     node_ = buildNode(def);
     scale_ = def.value("frequency", 0.01f) * voxelSize;
+    frequency_ = def.value("frequency", 0.01f);
     seed_ = seed + def.value("seed", 0);
 }
 
@@ -58,6 +64,19 @@ void NoiseField::grid2D(float* out, i64 x0, i64 z0, int nx, int nz, int step) co
 void NoiseField::grid3D(float* out, i64 x0, i64 y0, i64 z0, int n, int step) const {
     node_->GenUniformGrid3D(out, static_cast<int>(x0 / step), static_cast<int>(y0 / step), static_cast<int>(z0 / step),
                             n, n, n, scale_ * static_cast<float>(step), seed_);
+}
+
+void NoiseField::torus2D(float* out, int count, const double* x, const double* z, double periodX, double periodZ) const {
+    // scale_ converts voxels to noise units; here positions are meters, so undo the voxel size via frequency only.
+    thread_local std::vector<float> a, b, c, d;
+    a.resize(count), b.resize(count), c.resize(count), d.resize(count);
+    const double rx = periodX / (2.0 * 3.14159265358979) * frequency_, rz = periodZ / (2.0 * 3.14159265358979) * frequency_;
+    for (int i = 0; i < count; ++i) {
+        const double ax = x[i] / periodX * 2.0 * 3.14159265358979, az = z[i] / periodZ * 2.0 * 3.14159265358979;
+        a[i] = static_cast<float>(std::cos(ax) * rx), b[i] = static_cast<float>(std::sin(ax) * rx);
+        c[i] = static_cast<float>(std::cos(az) * rz), d[i] = static_cast<float>(std::sin(az) * rz);
+    }
+    node_->GenPositionArray4D(out, count, a.data(), b.data(), c.data(), d.data(), 0.0f, 0.0f, 0.0f, 0.0f, seed_);
 }
 
 void NoiseField::positions3D(float* out, int count, const double* x, const double* y, const double* z) const {

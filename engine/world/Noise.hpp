@@ -25,11 +25,16 @@ public:
     // `count` arbitrary points (voxel coords).
     void positions3D(float* out, int count, const double* x, const double* y, const double* z) const;
     float point2D(double x, double z) const;
+    // Seamless noise on a torus of `periodX` x `periodZ` meters (planet map, D-G17): the plane is wrapped into 4D
+    // (two circles), so the field repeats without a seam. `count` points at meters (x[i], z[i]). Needs a noise with
+    // "base": "simplex" (OpenSimplex2 ignores the fourth axis in this FastNoise2 version).
+    void torus2D(float* out, int count, const double* x, const double* z, double periodX, double periodZ) const;
     float point3D(double x, double y, double z) const;
 
 private:
     FastNoise::SmartNode<> node_;
     float scale_ = 1.0f; // frequency * voxelSize: noise units per voxel
+    double frequency_ = 0.01; // noise units per meter
     int seed_ = 0;
 };
 

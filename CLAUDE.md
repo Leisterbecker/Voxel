@@ -98,6 +98,9 @@ assets/          JSON-Daten (siehe README)
   Karstquellen (D-G14, `hydrology.springs`): Quelltöpfe an Bachquellen am Hangfuß, `springsNear()`, `scenes/springs.json`.
   Handgemachte Orte (D-G15, D-G16): ein komponiertes Modell je Ort (Hochsitz, Köhlerplatz, Einsiedlerklause, verlassener Hof) als POI mit eingeebnetem Platz
   (`pad`, `padBlend`, `padGrass`) und Ausrichtung (`face`: `downhill`/`open`); Testszene `scenes/homesteads.json`.
+* **Planetenkarte** (D-G17, `engine/world/Planet.*`, `worldgen.json` → `planet`): Torus 5000 km, 2-km-Zellen, Plattentektonik
+  → Grundhöhe, Breite, Startregion; noch nicht an die Welt angeschlossen (`enabled`). `--planet-map p.bmp
+  [--planet-layer height|plates|crust]`. Nahtloses Rauschen über `NoiseField::torus2D` (braucht `"base": "simplex"`).
 
 ### GPU
 
