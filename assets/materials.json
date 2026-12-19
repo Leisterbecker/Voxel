@@ -1,8 +1,8 @@
 {
   "//": "Materials. color: sRGB hex. variation: per-voxel brightness jitter. tint: strength of large color patches. type: solid | liquid | plant (visible, no collision). emissive: self-illumination. sway: bends in the wind (plants, 1 = grass, D-R4). animate: fall (streaks run down) | foam (flickers), rendering D-R10. acoustic: sound category from sounds.json (footsteps, absorption, transmission).",
-  "//seasons": "Farbkurven ueber das Jahr (D-R11): Phase 0 = Mittwinter, 0.25 Fruehlingsanfang, 0.5 Hochsommer, 0.75 Herbstanfang; bis 4 Stuetzstellen, zyklisch, weich ueberblendet. Farbe '#hex' oder 'base' (eigene Farbe). ref: Bezugsfarbe, die Stuetzfarben werden mit der Helligkeit des Materials relativ dazu skaliert (helle/dunkle Varianten). Materialien verweisen mit \"season\": \"name\" oder tragen eigene Stuetzstellen. Im Hochsommer gelten die eigenen Farben; in Skripten/Screenshots steht die Phase auf 0.5 (renderer.season). foliage (D-R12): [Austrieb Beginn, Austrieb Ende, Laubfall Beginn, Laubfall Ende] als Phasen; Materialien mit foliage werfen ihr Laub ab, ihre Blattvoxel duennen ausserhalb der vollen Belaubung aus (renderer.leafFall).",
+  "//seasons": "Farbkurven ueber das Jahr (D-R11): Phase 0 = Mittwinter, 0.25 Fruehlingsanfang, 0.5 Hochsommer, 0.75 Herbstanfang; bis 4 Stuetzstellen, zyklisch, weich ueberblendet. Farbe '#hex' oder 'base' (eigene Farbe). ref: Bezugsfarbe, die Stuetzfarben werden mit der Helligkeit des Materials relativ dazu skaliert (helle/dunkle Varianten). Materialien verweisen mit \"season\": \"name\" oder tragen eigene Stuetzstellen. Im Hochsommer gelten die eigenen Farben; in Skripten/Screenshots steht die Phase auf 0.5 (renderer.season). foliage (D-R12): [Austrieb Beginn, Austrieb Ende, Laubfall Beginn, Laubfall Ende] als Phasen; Materialien mit foliage werfen ihr Laub ab, ihre Blattvoxel duennen ausserhalb der vollen Belaubung aus (renderer.leafFall). dry (D-R14): Farbe von trockenem, ruhendem Gras; mit der Phaenologie mischt der Anteil braunes Gras am Ort (Winterruhe, Trockenheit) das Gruen der Kurve dorthin.",
   "seasons": {
-    "grass":  { "ref": "#56913a", "keys": [[0.06, "#7d7b4b"], [0.3, "#69a943"], [0.44, "base"], [0.66, "base"]] },
+    "grass":  { "ref": "#56913a", "keys": [[0.06, "#7d7b4b"], [0.3, "#69a943"], [0.44, "base"], [0.66, "base"]], "dry": "#8e7d55" },
     "oak":    { "ref": "#4f8a2e", "keys": [[0.27, "#93c255"], [0.42, "base"], [0.64, "base"], [0.8, "#9c6a28"]], "foliage": [0.33, 0.4, 0.82, 0.93] },
     "beech":  { "ref": "#5a9733", "keys": [[0.27, "#9fd05c"], [0.42, "base"], [0.64, "base"], [0.8, "#c06e26"]], "foliage": [0.31, 0.38, 0.81, 0.9] },
     "birch":  { "ref": "#7fae3f", "keys": [[0.26, "#a9d063"], [0.42, "base"], [0.64, "base"], [0.79, "#d4ae34"]], "foliage": [0.29, 0.36, 0.78, 0.87] },
@@ -11,9 +11,9 @@
   },
   "materials": [
     { "name": "grass", "color": "#548e36", "variation": 0.10, "tint": 0.25, "season": "grass", "acoustic": "grass" },
-    { "name": "grass_cold", "color": "#557f4b", "variation": 0.10, "tint": 0.20, "acoustic": "grass" },
+    { "name": "grass_cold", "color": "#557f4b", "variation": 0.10, "tint": 0.20, "season": "grass", "acoustic": "grass" },
     { "name": "grass_dry", "color": "#a39a55", "variation": 0.10, "tint": 0.20, "acoustic": "grass" },
-    { "name": "mountain_grass", "color": "#6b8a45", "variation": 0.12, "tint": 0.25, "acoustic": "grass" },
+    { "name": "mountain_grass", "color": "#6b8a45", "variation": 0.12, "tint": 0.25, "season": "grass", "acoustic": "grass" },
     { "name": "dirt", "color": "#6b4a2f", "variation": 0.12, "acoustic": "dirt" },
     { "name": "path", "color": "#8f7752", "variation": 0.14, "tint": 0.15, "acoustic": "dirt" },
     { "name": "trail", "color": "#77603f", "variation": 0.14, "tint": 0.15, "acoustic": "dirt" },

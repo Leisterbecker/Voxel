@@ -1697,3 +1697,22 @@ bleiben gemeinsam mit dem Bereich Welt. Daten in `assets/caves.json`: Parameter 
 Konstruktor bekommt `caves.json` als dritten Parameter; Konsole `set caves.<pfad>`. Der Umbau ist bitgleich (Chunks auf
 Ebene 0–3 an 8 Orten bis 120 m Tiefe, Punktabfragen, `--find-caves`, Karten `underground`/`caves`; Prüfprogramm
 `docs/history/caves/tools/chunkhash.cpp`).
+
+## D-R14 – Gras nach der Phänologie
+Anschluss von D-R11 an das braune Gras der Phänologie (D-W17, `phenoPlants.w` = `grassDry`: Winterruhe und Trockenheit).
+* **Trockenfarbe statt Phase**: Die Grasfarbe ist ein Gemisch, kein Punkt auf der Jahreskurve – `grassDry` sagt, *wie
+  viel* braun ist (Winter 0,6 = `winterBrown`, Dürre bis 1). Deshalb bekommt die Kurve eine Farbe für trockenes,
+  ruhendes Gras (`seasons.grass.dry`, mit `ref` wie die Stützstellen skaliert), und der Shader mischt
+  `mix(Grün, dry, grassDry)`. Ein Abbilden auf die Phasenachse wie beim Laub (D-R13) hätte die Dürre im Sommer nicht
+  darstellen können.
+* **Grün aus der Kurve**: erste Jahreshälfte Phase 0,3 + 0,14 × Austrieb der Bäume (frisches Frühjahrsgrün, solange die
+  Bäume austreiben, danach die eigene Farbe), zweite Hälfte 0,66 (eigene Farbe). Das Ergrünen selbst kommt über das
+  Abnehmen von `grassDry`. Streuung: Rauschen über ≈ 6 m als Höhenversatz, Flecken werden an verschiedenen Tagen grün
+  oder braun.
+* Puffer Binding 31: 6 vec4 je Material (`SEASON_STRIDE`, `GpuSeason::dry`, w > 0 = Gras). `grass_cold` und
+  `mountain_grass` hängen jetzt ebenfalls an der Kurve „grass“ (Sommerfarbe unverändert).
+* Nur mit `renderer.phenology` (Spiel, oder 2 in Skripten); ohne Phänologie gilt die alte Kurve mit Winterstützstelle.
+  Skripte und Vergleichsbilder bleiben im Hochsommer unverändert.
+* Test: `--exec "set renderer.phenology 2; weather day 3"` (Winter), `day 12` (Ergrünen), `day 22` (Sommer, ggf. Dürre).
+* Kosten: eine Phänologie-Abfrage und eine zweite Kurvenauswertung je Treffer auf Gras, nur mit Phänologie.
+

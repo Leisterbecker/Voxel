@@ -35,16 +35,21 @@ struct MaterialDef {
     // Foliage over the year (rendering, D-R12): phases where leaf-out starts/ends and leaf fall starts/ends.
     // Only for MAT_DECIDUOUS materials; the voxels thin out by a hash outside the full-foliage span.
     vec4 foliage{-1.0f};
+    // Dry color of grass (rendering, D-R14): linear RGB, w = 1 if set. With the phenology on, the brown-grass share
+    // of the place (winter rest, drought) mixes the curve's green toward it; w < 0 = not grass.
+    vec4 dry{-1.0f};
 };
 
 // Foliage share (0..1) of a foliage window at year phase p (0 = midwinter), see MaterialDef::foliage.
 float foliageAmount(vec4 window, float phase);
 
 // Season data of one material for the GPU: 4 color keys (linear RGB, phase; phase < 0 = unused key, D-R11) and the
-// foliage window (leaf-out start/end, leaf fall start/end; x < 0 = keeps its leaves, D-R12).
+// foliage window (leaf-out start/end, leaf fall start/end; x < 0 = keeps its leaves, D-R12) and the dry color of
+// grass (rgb, w > 0 = follows the brown grass of the phenology, D-R14). SEASON_STRIDE in shaders/common.glsl.
 struct GpuSeason {
     vec4 key[4];
     vec4 foliage;
+    vec4 dry;
 };
 
 // Layout must match `Material` in shaders/common.glsl (std430).

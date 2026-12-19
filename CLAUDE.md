@@ -170,7 +170,8 @@ assets/          JSON-Daten (siehe README)
 * Laubfall (D-R12): Kurven mit `"foliage"`-Fenster machen ihre Materialien laubwerfend (`MAT_DECIDUOUS`); `leafBare`
   (common.glsl) lässt Blattvoxel über dem Belaubungsgrad in allen Strahlen als Luft gelten, grobe Ebenen behalten
   einen Zweigschleier; `renderer.leafFall`, Test mit `renderer.season 0.05`. Im Spiel folgen Laub und Laubfarben der
-  Phänologie je Höhe (D-R13, `seasonPhaseAt`); `renderer.phenology 2` erzwingt das in Skripten (`weather day <n>`).
+  Phänologie je Höhe (D-R13, `seasonPhaseAt`); `renderer.phenology 2` erzwingt das in Skripten (`weather day <n>`). Gras mischt nach dem braunen Gras der Phänologie (Winterruhe,
+  Dürre) zur Trockenfarbe der Kurve (`seasons.grass.dry`, D-R14).
 * Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Licht (akkumuliert, ohne
   Albedo), 6 AO, 7 Laterne, 8 Wind.
 

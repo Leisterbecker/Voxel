@@ -481,6 +481,18 @@ vec3 materialAlbedo(uint m, ivec3 absVoxel, vec3 worldMeters) {
     bool deciduous = (uint(mat.params.y) & MAT_DECIDUOUS) != 0u;
     float phase = deciduous ? seasonPhaseAt(worldMeters) : U.season.x;
     vec3 c = seasonColor(m, mat.color.rgb, phase);
+    // Grass after the phenology of its place (D-R14): the green comes from the curve at the state of the year (spring
+    // flush 0.3 while the trees leaf out, then the summer color), the brown-grass share (winter rest, drought) mixes
+    // it toward the dry color. Patches of ~6 m turn a few days apart.
+    if (U.season.w > 0.0 && float(m) < U.season.y) {
+        vec4 dry = seasonKeys[m * SEASON_STRIDE + 5u];
+        if (dry.w > 0.0) {
+            vec4 plants, ground;
+            phenologyAt(worldMeters.y, valueNoise2(worldMeters.xz * (1.0 / 6.0) + 7.3) * 2.0 - 1.0, plants, ground);
+            float green = U.season.x < 0.5 ? 0.3 + 0.14 * ground.z : 0.66;
+            c = mix(seasonColor(m, mat.color.rgb, green), dry.rgb, clamp(plants.w, 0.0, 1.0));
+        }
+    }
     // Leaf fall (D-R12): the last leaves wither to the color of bare twigs, which coarse levels keep as a haze.
     if (U.season.z > 0.0 && deciduous)
         c = mix(vec3(0.085, 0.07, 0.058), c, smoothstep(0.0, 0.3, foliageAmount(m, phase)));
