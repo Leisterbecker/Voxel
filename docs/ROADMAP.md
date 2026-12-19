@@ -74,9 +74,9 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
 1. - [x] **Farbkurven über das Jahr** (D-R11): `materials.json` → `"season": [[Phase, "#hex"], …]` (bis 4 Stützstellen), eigener
       Puffer neben den Materialien (GpuMaterial ist voll); im Shader nach `Sky::yearPhase` umgefärbt, später nach dem
       Phänologie-Zustand je Ort (Karte von weather). Kosten ≈ 0. Unabhängig, kann sofort starten.
-2. - [ ] **Laubfall**: Material-Flag `deciduous`; Blattvoxel gelten beim Strahlschnitt als Luft, wenn ihr Hash über dem
-      Belaubungsgrad liegt (alle Strahlen und Ebenen, Belegungsmasken bleiben gültig, da nur entfernt wird). Nadeln
-      bleiben. Vorher mit worldgen prüfen, ob die Astskelette unter den Laubballen vollständig sind.
+2. - [x] **Laubfall** (D-R12): `"foliage"`-Fenster an den Jahreskurven → `MAT_DECIDUOUS`; Blattvoxel gelten beim
+      Strahlschnitt als Luft, wenn ihr Hash über dem Belaubungsgrad liegt (alle Strahlen und Ebenen). Nadeln bleiben.
+      Astskelette sind vollständig; grobe Ebenen behalten einen Zweigschleier.
 3. - [ ] **Fernfeld für Gebirge**: Höhenfeld hinter der Clipmap (z. B. 1024² × 64 m ≈ 65 km, ringweise per Job aus
       `sampleSurfaceGrid`/Planetenkarte), Max-Mips, Schnitt nach dem Verlassen der gröbsten Ebene, Farbe aus Biom/Fels/
       Schnee, Schatten über den Horizont des Höhenfelds, Dunst aus der Atmosphäre. Ca. 2 PRs; sinnvoll ab Teil A der

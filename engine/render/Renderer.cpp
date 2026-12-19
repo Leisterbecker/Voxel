@@ -837,8 +837,18 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
         if (n > 0) std::memcpy(seasonBuffer_.mapped, seasons_.data(), n * sizeof(GpuSeason));
         seasonCount_ = static_cast<u32>(n);
         seasonsDirty_ = false;
+        foliageWindows_.clear();
+        for (size_t i = 0; i < n; ++i)
+            if (seasons_[i].foliage.x >= 0.0f &&
+                std::find(foliageWindows_.begin(), foliageWindows_.end(), seasons_[i].foliage) == foliageWindows_.end())
+                foliageWindows_.push_back(seasons_[i].foliage);
     }
-    u.season = vec4(yearPhase - std::floor(yearPhase), static_cast<float>(seasonCount_), 0.0f, 0.0f);
+    const float yearP = yearPhase - std::floor(yearPhase);
+    // Leaf fall (D-R12): the per-voxel test only runs while some deciduous leaves are thinned out.
+    bool thinned = false;
+    if (leafFall)
+        for (const vec4& w : foliageWindows_) thinned = thinned || foliageAmount(w, yearP) < 1.0f;
+    u.season = vec4(yearP, static_cast<float>(seasonCount_), thinned ? 1.0f : 0.0f, 0.0f);
     // Water in motion (D-R10): the nearest waterfalls relative to the render origin.
     {
         const int n = std::min<int>(static_cast<int>(waterfalls_.size()), MAX_FALLS);
