@@ -2,6 +2,7 @@
 // Species definitions from assets/creatures.json: body plan, locomotion, habitat, senses, appearance and the
 // utility-AI actions with their considerations (docs/CREATURES.md).
 #include "core/Types.hpp"
+#include "world/Site.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -50,6 +51,8 @@ struct ActionDef {
     bool tree = false;        // climbers: do it in a tree
     bool water = false;       // hoppers: do it in / towards water
     bool home = false;        // flee/rest: into the home (burrow, hole) and stay hidden there
+    float zigzag = 0.0f;      // flee (walkers): hooks of this angle (rad), alternating sides (hare)
+    bool crouch = false;      // alert: press flat instead of standing up (hare in its form)
     std::vector<std::pair<Input, Curve>> considerations;
 };
 
@@ -88,6 +91,9 @@ struct HomeDef {
     std::vector<std::string> near;  // material patterns beside the entrance; empty = anywhere
     bool open = true;               // nothing suitable: the entrance is in the open ground at the home point
     float hideDistance = 0.3f;      // m: this close the creature slips in
+    bool hide = true;               // slips in and disappears (hole, sett); false: lies in it visibly (hare's form)
+    float bank = 0.0f;              // m: wanted rise of the ground within 1.5 m beside the entrance (setts in banks)
+    vox::SiteRule site;             // wanted site (worldgen site windows: moisture, sand, rock ...), soft
     bool has() const { return !type.empty(); }
 };
 

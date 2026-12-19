@@ -196,42 +196,54 @@ bool CreatureSystem::findMud(const CreatureContext& ctx, dvec3 around, double ra
 
 bool CreatureSystem::findHome(const CreatureContext& ctx, int species, dvec3 around, u64 seed, Home& home) const {
     const SpeciesDef& sp = cfg_.species[species];
+    const HomeDef& hd = sp.home;
     if (!loaded(ctx, around)) return false;
     const double toV = 1.0 / voxelSize_;
     const auto& near = homeNear_[species];
     Rng rng(seed ^ 0x40ED);
+    // Random ground spots around the home point, ranked: 2 = everything wanted (beside a `near` material, in a bank,
+    // on a fitting site), 1 = bank and site only, 0 = open ground (if allowed). Nearest of the best rank wins.
+    int bestRank = -1;
     double best = 1e30;
-    bool covered = false, any = false;
     dvec3 pick(0);
-    // Random ground spots around the home point; an entrance beside roots, deadwood or stones wins over the open.
+    static const int DX[4] = {1, -1, 0, 0}, DZ[4] = {0, 0, 1, -1};
     for (int i = 0; i < 160; ++i) {
-        const double a = rng.uniform() * 2 * PI, r = std::sqrt(rng.uniform()) * sp.home.radius * toV;
+        const double a = rng.uniform() * 2 * PI, r = std::sqrt(rng.uniform()) * hd.radius * toV;
         const dvec3 q = around + dvec3(std::cos(a) * r, 0, std::sin(a) * r);
         double g;
         bool liquid = false;
         if (!groundBelow(ctx, dvec3(q.x, around.y + 3.0 * toV, q.z), 8.0 * toV, g, &liquid) || liquid) continue;
         const i64vec3 v = floorToVoxel(dvec3(q.x, g, q.z));
         if (ctx.materials->isSolid(ctx.world->voxel(v))) continue; // not inside a trunk or a wall
-        bool beside = false;
+        bool beside = near.empty();
         for (int dy = -1; dy <= 2 && !beside; ++dy)
             for (int k = 0; k < 4 && !beside; ++k) {
-                static const int DX[4] = {1, -1, 0, 0}, DZ[4] = {0, 0, 1, -1};
                 const MaterialId m = ctx.world->voxel(v + i64vec3(DX[k], dy, DZ[k]));
                 beside = m < near.size() && near[m];
             }
-        if (!beside && (covered || !sp.home.open)) continue;
-        if (beside && !covered) best = 1e30; // the first covered spot beats every open one
+        bool bank = hd.bank <= 0.0f;
+        if (!bank) {
+            // A bank: the ground rises steeply on one side (the burrow goes in there).
+            for (int k = 0; k < 4 && !bank; ++k) {
+                double g2;
+                const dvec3 side = dvec3(q.x + DX[k] * 1.5 * toV, g + (hd.bank + 1.5) * toV, q.z + DZ[k] * 1.5 * toV);
+                if (groundBelow(ctx, side, (hd.bank + 3.0) * toV, g2, nullptr, false)) bank = (g2 - g) * voxelSize_ >= hd.bank;
+            }
+        }
+        const bool site = !hd.site.active || hd.site.membership(ctx.generator->siteAt(q.x, q.z)) > 0.5f;
+        const int rank = (bank && site) ? (beside ? 2 : 1) : (hd.open ? 0 : -1);
+        if (rank < 0 || rank < bestRank) continue;
+        if (rank > bestRank) best = 1e30;
         if (r < best) {
             best = r;
+            bestRank = rank;
             pick = dvec3(std::floor(q.x) + 0.5, g, std::floor(q.z) + 0.5);
-            covered = beside;
-            any = true;
         }
     }
-    home.found = any;
-    home.covered = covered;
-    if (any) home.entrance = pick;
-    return any;
+    home.found = bestRank >= 0;
+    home.covered = bestRank >= 1 && (!near.empty() ? bestRank == 2 : true);
+    if (home.found) home.entrance = pick;
+    return home.found;
 }
 
 void CreatureSystem::updateHome(entt::registry& reg, const CreatureContext& ctx, entt::entity e) {
@@ -402,7 +414,45 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
     gg.arrive = std::max(0.4f, sp.colliderWidth * 1.5f * scale);
     const bool wasWallowing = m.wallowing;
     m.wallowing = false;
-    switch (a.type) {
+
+    // Home (sett, form): flee and rest actions with `home` lead there; hiding homes swallow the creature until an
+    // action needs the outside again (alarmed or resting it stays in).
+    Home* home = reg.try_get<Home>(e);
+    const bool toHome = a.home && home && home->found;
+    if (m.inHome) {
+        loco.wish = dvec3(0);
+        if (toHome || a.type == ActionType::Alert || a.type == ActionType::Flee || a.type == ActionType::Rest) {
+            m.mode = Motion::Mode::Hidden;
+            tr.position = home->entrance;
+            body.position = tr.position;
+            body.velocity = dvec3(0);
+            loco.mode = Locomotion::Mode::Kinematic;
+            return;
+        }
+        m.inHome = false; // out again at the entrance
+        tr.position = home->entrance;
+        body.position = tr.position;
+    }
+    bool atHome = false;
+    if (toHome) {
+        const double dist = flatLen(home->entrance - tr.position) * voxelSize_;
+        if (dist < std::max(sp.home.hideDistance, 0.3f)) {
+            atHome = true;
+            if (sp.home.hide) {
+                m.inHome = true;
+                m.mode = Motion::Mode::Hidden;
+                loco.wish = dvec3(0);
+                ++homeStats_.entered;
+                return;
+            }
+        } else {
+            gg.has = true;
+            gg.goal = home->entrance;
+            gg.arrive = 0.2f;
+            gg.speed = sp.speed(a.type == ActionType::Flee ? a.gait : Gait::Walk);
+        }
+    }
+    switch (toHome ? ActionType::Idle : a.type) {
     case ActionType::Hunt: {
         // D-C9: stalk the prey slowly, rush from `pounce`, catch within `catch`, then eat on the spot.
         const DietDef& diet = sp.diet;
@@ -509,10 +559,17 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
         if (!b.hasTarget || b.pauseIn <= 0) {
             dvec3 away = flat(tr.position - per.threatPos);
             if (flatLen(away) < 1e-3) away = forwardOf(tr.yaw);
-            away = rotateY(glm::normalize(away), rng.range(-0.45f, 0.45f));
+            if (a.zigzag > 0) {
+                // Hooks: sharp turns to alternating sides, the pursuer overshoots.
+                b.zigSide = -b.zigSide;
+                away = rotateY(glm::normalize(away), b.zigSide * a.zigzag * rng.range(0.6f, 1.15f));
+                b.pauseIn = rng.range(0.6f, 1.3f);
+            } else {
+                away = rotateY(glm::normalize(away), rng.range(-0.45f, 0.45f));
+                b.pauseIn = 1.5f;
+            }
             b.target = tr.position + away * static_cast<double>(a.distance) * toV;
             b.hasTarget = true;
-            b.pauseIn = 1.5f;
         }
         gg.has = true;
         gg.goal = b.target;
@@ -570,6 +627,18 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
             if (flatLen(m.mud - tr.position) * voxelSize_ < 4.0) m.mud = tr.position;
             else m.hasMud = false;
             gg.has = false;
+        } else if (b.pathPartial && !b.path.empty() && a.type == ActionType::Flee && !toHome) {
+            // Cornered (water, rocks, thicket): the flight path ended here – break out sideways or back past the threat.
+            dvec3 away = flat(tr.position - per.threatPos);
+            if (flatLen(away) < 1e-3) away = forwardOf(tr.yaw);
+            b.zigSide = -b.zigSide;
+            b.target = tr.position + rotateY(glm::normalize(away), b.zigSide * rng.range(1.6f, 2.6f)) * static_cast<double>(a.distance) * toV;
+            b.hasTarget = true;
+            b.pauseIn = 1.5f;
+            b.path.clear();
+            b.pathPartial = false;
+            gg.goal = b.target;
+            steer = b.target;
         } else if (b.pathPartial && !b.path.empty() && (a.type == ActionType::Forage || a.type == ActionType::Wander)) {
             // The goal was not reachable: the end of the partial path counts as arrived.
             b.hasTarget = false;
@@ -855,6 +924,7 @@ void CreatureSystem::actHopper(entt::registry& reg, const CreatureContext& ctx, 
         const dvec3 d = flat(home->entrance - tr.position);
         const double dist = flatLen(d) * voxelSize_;
         if (dist < sp.home.hideDistance) {
+            if (!sp.home.hide) return; // lies in it, visible
             m.mode = Motion::Mode::Hidden;
             m.inHome = true;
             tr.position = home->entrance;

@@ -353,7 +353,7 @@
         "cub": "#7a6658", "white": "#efe9de", "black": "#1e1916", "eye": "#b8862a"
       },
       "sounds": { "bark": "creature.fox.bark", "scream": "creature.fox.scream" },
-      "diet": { "prey": { "red_squirrel": 1.0, "robin": 0.6, "pond_frog": 0.7, "field_cricket": 0.15, "wood_mouse": 0.9, "bank_vole": 0.9 },
+      "diet": { "prey": { "red_squirrel": 1.0, "robin": 0.6, "pond_frog": 0.7, "field_cricket": 0.15, "wood_mouse": 0.9, "bank_vole": 0.9, "brown_hare": 0.35 },
                 "huntRange": 25, "pounce": 4, "catch": 0.4, "stalk": 0.45, "rushTime": 3.5, "eat": 25, "satiety": 0.7,
                 "leap": { "//": "Maeusesprung: anschleichen bis distance, still lauschen (listen s), dann im hohen Bogen (height m) auf die Beute",
                           "prey": ["wood_mouse", "bank_vole", "field_cricket"], "distance": [1.0, 2.4], "listen": [1.0, 2.5], "height": 0.75 } },
@@ -460,6 +460,96 @@
           "considerations": [["threat", [[0, 0], [0.3, 0.1], [0.5, 1]]]] },
         { "id": "sleep", "type": "rest", "weight": 0.9, "duration": [40, 150], "home": true,
           "considerations": [["fatigue", [[0, 0.2], [1, 1]]], ["hour", [[0, 0.6], [3, 1], [6, 0.3], [12, 0.8], [15, 0.3], [24, 0.6]]]] }
+      ]
+    },
+
+    {
+      "id": "brown_hare", "label": "Feldhase",
+      "body": "hare", "locomotion": "walker",
+      "modelVoxel": 0.01,
+      "collider": { "width": 0.22, "height": 0.35, "stepHeight": 0.3, "jumpHeight": 0.8 },
+      "speeds": { "walk": 0.8, "trot": 4.0, "run": 15.0, "turn": 7.0 },
+      "habitat": { "biomes": { "meadow": 1.0, "shore": 0.4, "birch_forest": 0.25, "forest": 0.1 }, "edge": 1.5, "village": 0.2 },
+      "density": 0.6,
+      "group": [1, 1],
+      "homeRadius": 60,
+      "home": { "type": "form", "label": "Sasse", "radius": 25, "hide": false, "hideDistance": 0.4, "near": ["grass_blade*", "sedge*", "heather*"],
+                "site": { "moisture": [0.0, 0.6] } },
+      "senses": { "alert": 40, "flee": 7, "hearing": 1.6, "nightVision": 0.8, "groupAlarm": 0.3 },
+      "needs": { "hungerPerMinute": 0.08, "fatiguePerMinute": 0.04 },
+      "sexes": [
+        { "id": "male", "label": "Rammler", "share": 0.5 },
+        { "id": "female", "label": "Haesin", "share": 0.5 }
+      ],
+      "young": { "label": "Junghase", "share": 0.2, "scale": 0.6 },
+      "variants": 8,
+      "steps": { "perCycle": 2, "gain": 0.2, "pitch": 1.4, "minSpeed": 0.5 },
+      "appearance": {
+        "//": "Feldhase: graubraun bis rostbraun meliert, Bauch weiss, Ohrspitzen und Schwanzoberseite schwarz, Augen bernsteinfarben",
+        "scale": [0.92, 1.08],
+        "furs": ["#8a6a48", "#93704a", "#7e6448", "#9a6e44", "#86684e"],
+        "belly": "#ece6da", "black": "#16120f", "eye": "#c98a2a"
+      },
+      "actions": [
+        { "id": "graze", "type": "forage", "weight": 1.0, "duration": [10, 25], "gait": "walk", "radius": 6,
+          "considerations": [["hunger", [[0, 0.25], [1, 1]]], ["daylight", [[0, 1], [0.3, 0.9], [0.7, 0.3], [1, 0.25]]]] },
+        { "id": "hop", "type": "wander", "weight": 0.4, "duration": [6, 15], "gait": "trot", "radius": 25,
+          "considerations": [["random", [[0, 0.3], [1, 1]]]] },
+        { "id": "form", "type": "rest", "weight": 1.0, "duration": [40, 150], "home": true,
+          "considerations": [["daylight", [[0, 0.3], [0.4, 0.9], [1, 1]]], ["fatigue", [[0, 0.3], [1, 1]]]] },
+        { "id": "press", "type": "alert", "weight": 1.6, "duration": [3, 10], "crouch": true,
+          "considerations": [["alarm", [[0.05, 0], [0.15, 0.8], [0.4, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [5, 12], "gait": "run", "distance": 40, "zigzag": 1.1,
+          "considerations": [["threat", [[0, 0], [0.75, 0.05], [0.9, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "badger", "label": "Dachs",
+      "body": "badger", "locomotion": "walker",
+      "modelVoxel": 0.012,
+      "collider": { "width": 0.35, "height": 0.32, "stepHeight": 0.3, "jumpHeight": 0.5 },
+      "speeds": { "walk": 0.7, "trot": 1.8, "run": 5.5, "turn": 3.5 },
+      "habitat": { "biomes": { "forest": 1.0, "birch_forest": 0.9, "meadow": 0.4, "taiga": 0.4 }, "edge": 1.3 },
+      "density": 0.25,
+      "group": [1, 3],
+      "homeRadius": 80,
+      "home": { "type": "sett", "label": "Dachsbau", "radius": 40, "hideDistance": 0.4, "bank": 0.5,
+                "near": ["*_bark", "*_bark_*", "deadwood", "stone*", "granite*"],
+                "site": { "moisture": [0.0, 0.62], "sand": [0.0, 0.7], "peat": [0.0, 0.3] } },
+      "senses": { "alert": 25, "flee": 9, "hearing": 1.4, "nightVision": 1.0, "groupAlarm": 0.6 },
+      "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
+      "sexes": [
+        { "id": "male", "label": "Rüde", "share": 0.5 },
+        { "id": "female", "label": "Fähe", "share": 0.5 }
+      ],
+      "young": { "label": "Jungdachs", "share": 0.3, "scale": 0.65, "followsMother": true },
+      "variants": 6,
+      "steps": { "perCycle": 4, "gain": 0.35, "pitch": 0.9, "minSpeed": 0.3 },
+      "appearance": {
+        "//": "Dachs: Ruecken silbergrau meliert, Beine und Bauch schwarz, Kopf weiss mit zwei schwarzen Streifen",
+        "scale": [0.92, 1.08],
+        "greys": ["#8f8b84", "#9a958c", "#85817a", "#a09a8e"],
+        "black": "#141210", "white": "#ece9e2", "claw": "#c9c0ad"
+      },
+      "sounds": { "snuffle": "creature.badger.snuffle" },
+      "diet": { "prey": { "wood_mouse": 0.5, "bank_vole": 0.5, "pond_frog": 0.3 }, "huntRange": 8, "pounce": 2, "catch": 0.35, "stalk": 0.8,
+                "rushTime": 2.0, "eat": 12, "satiety": 0.3 },
+      "actions": [
+        { "id": "dig", "type": "forage", "weight": 1.0, "duration": [12, 30], "gait": "walk", "radius": 6, "sound": "snuffle", "interval": [2, 6],
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 1], [0.2, 0.3], [0.4, 0]]]] },
+        { "id": "roam", "type": "wander", "weight": 0.5, "duration": [10, 25], "gait": "walk", "radius": 30,
+          "considerations": [["random", [[0, 0.3], [1, 1]]], ["daylight", [[0, 1], [0.2, 0.2], [0.4, 0]]]] },
+        { "id": "hunt", "type": "hunt", "weight": 1.2, "duration": [8, 20],
+          "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0, 0.2], [1, 1]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.3, "duration": [2, 5],
+          "considerations": [["alarm", [[0.1, 0], [0.25, 0.7], [0.5, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [20, 60], "gait": "run", "distance": 25, "home": true,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.7, 1]]]] },
+        { "id": "sleep", "type": "rest", "weight": 1.2, "duration": [60, 240], "home": true,
+          "considerations": [["daylight", [[0, 0.05], [0.25, 0.7], [0.5, 1]]], ["fatigue", [[0, 0.5], [1, 1]]]] },
+        { "id": "follow", "type": "follow", "weight": 1.4, "duration": [3, 8], "gait": "walk",
+          "considerations": [["groupDistance", [[0, 0], [0.5, 0.2], [1, 1]]]] }
       ]
     }
   ]

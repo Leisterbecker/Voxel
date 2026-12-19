@@ -50,6 +50,7 @@ struct Brain {
     float huntPause = 0;             // s: after a failed hunt the hunter does not start the next at once
     float listenIn = -1;             // mouse leap: s of listening left (-1: not listening)
     bool leaping = false;            // mouse leap in the air
+    float zigSide = 1.0f;            // side of the next hook in a zigzag flight
 };
 
 // Home place (hole, burrow ...): entrance found once per group in the loaded voxels (HomeDef).

@@ -1869,3 +1869,13 @@ bleibt es bei Flucht, Sichern und Ruhe, sonst pendelt ein alarmiertes Tier zwisc
 Bogen als kinematisches Segment, Fang nur, wenn die Beute bei der Landung noch dort ist) statt einer neuen Aktion, damit die
 Utility-AI die Jagd weiter als Ganzes abwägt. Mäuse (`body: mouse`, Hüpfer mit flachen, schnellen Sprüngen über `hop`) sind
 die Hauptbeute für Fuchs und Waldkauz; ihre Gruppenansteckung ist schwach (0,3), sonst halten sie sich gegenseitig im Erstarren.
+
+## D-C11 – Bau am Hang, Sasse, Haken: Heim und Flucht aus Daten
+Fortsetzung von D-C10 für Läufer (Phase 1). Ein Heim kann zusätzlich eine Böschung (`bank`, aus den Voxeln: Anstieg
+innerhalb 1,5 m) und einen Standort verlangen; für den Standort wird die vorhandene `SiteRule` der Weltgenerierung
+benutzt (`siteAt`, dieselben Fenster wie in `structures.json`), damit Tiere und Pflanzen dieselben Ursachen sehen
+(trockener Lehm am Hang für den Dachsbau). Die Suche nimmt den besten erfüllten Rang, nicht ein festes Muss, damit jede
+Gruppe ein Heim hat (≈ 1–3 ms einmal je Gruppe). Ein Heim muss nicht verstecken (`hide: false`): Der Hase liegt in der
+Sasse sichtbar und drückt sich bei Gefahr (`crouch`), statt wegzulaufen; die Flucht kommt spät (steile Kurve über
+`threat`) und schlägt Haken (`zigzag`). Alles über Felder an Aktion bzw. Heim – kein neuer Aktionstyp. Eine Flucht,
+deren Pfad dicht vor dem Tier endet, wählt eine Ausweichrichtung, statt vor dem Hindernis zu verharren.

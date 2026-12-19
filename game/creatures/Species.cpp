@@ -190,6 +190,9 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.home.near = h.value("near", std::vector<std::string>{});
             s.home.open = h.value("open", s.home.open);
             s.home.hideDistance = h.value("hideDistance", s.home.hideDistance);
+            s.home.hide = h.value("hide", s.home.hide);
+            s.home.bank = h.value("bank", s.home.bank);
+            if (h.contains("site")) s.home.site.parse(h.at("site"));
         }
         if (js.contains("hop")) {
             const auto& h = js.at("hop");
@@ -225,6 +228,8 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             a.tree = ja.value("tree", false);
             a.water = ja.value("water", false);
             a.home = ja.value("home", false);
+            a.zigzag = ja.value("zigzag", 0.0f);
+            a.crouch = ja.value("crouch", false);
             for (const auto& jc : ja.value("considerations", nlohmann::json::array())) {
                 const Input in = static_cast<Input>(indexOf(INPUT_NAMES, jc.at(0).get<std::string>(), "Eingabe"));
                 Curve curve;

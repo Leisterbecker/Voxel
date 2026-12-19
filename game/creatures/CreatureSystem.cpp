@@ -787,6 +787,7 @@ void CreatureSystem::animate(entt::registry& reg, const CreatureContext& ctx, en
         else if (at == ActionType::Hunt && b.rushTime > 0 && per.preyDistance < 1.6f && sp.locomotor == Locomotor::Walker) pose = PoseKind::Jump; // pounce
         else if (m.speed > 0.12f) pose = PoseKind::Move;
         else if (at == ActionType::Forage || (at == ActionType::Hunt && b.eatIn > 0)) pose = PoseKind::Forage;
+        else if (at == ActionType::Alert && sp.actions[b.action].crouch) pose = PoseKind::Rest; // pressed flat (hare)
         else if (at == ActionType::Alert || at == ActionType::Flee) pose = PoseKind::Alert;
         else if (at == ActionType::Wallow && m.wallowing) pose = PoseKind::Wallow;
         else if (at == ActionType::Rest) pose = PoseKind::Rest;

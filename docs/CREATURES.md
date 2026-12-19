@@ -17,6 +17,8 @@ Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen:
 | Feldgrille | Hüpfer (kinematisch), nur bis 22 m um den Spieler (`spawnRadius`) | Wiese, Ufer, Dorfgärten | Männchen, Weibchen (Legebohrer); Größe | Männchen zirpen abends und nachts bei Wärme, nicht bei Regen; bei Annäherung verstummen (Alarm), wegspringen | `chirp` |
 | Waldmaus | Hüpfer (kinematisch, flaches Huschen), nur bis 28 m um den Spieler | Wald, Birkenwald, Taiga, Wiese, Dorfgärten | Männchen, Weibchen, graue Jungmaus; große Ohren und Augen, spitze Schnauze, Schwanz körperlang; Rücken gelblich- bis graubraun | nachts Futter suchen (huschen, schnüffeln, aufrecht knabbern), erstarren, ins Mauseloch flüchten (fiept), tagsüber im Loch schlafen | `squeak` |
 | Rötelmaus | wie Waldmaus | Wald, Taiga, Feuchtgebiet, Ufer | rundlich, stumpfe Schnauze, kleine Ohren, kurzer Schwanz; Rücken rotbraun | Tag und Nacht aktiv (Dämmerungsspitzen), sonst wie Waldmaus | `squeak` |
+| Feldhase | Läufer (Physik), Galopp bis 15 m/s | Wiese, Ufer, Waldrand (`edge`) | Rammler, Häsin, Junghase; graubraun bis rostbraun meliert, schwarze Ohrspitzen und Blume | äsen (Dämmerung), umherhoppeln, in der Sasse liegen (Mulde im offenen Gelände, sichtbar), sich bei Gefahr drücken, spät im Zickzack flüchten (Haken) | – |
+| Dachs | Läufer (Physik), kurzbeinig | Wald, Birkenwald, Waldrand | Rüde, Fähe, Jungdachs; Kopfstreifen breit/schmal, Rücken silbergrau meliert | nachts graben (schnüffelt), umherziehen, Mäuse/Frösche erbeuten, tagsüber im Bau (Böschung, trocken, nicht Sand/Torf), bei Gefahr in den Bau | `snuffle` |
 | Eichhörnchen | Kletterer (Physik + Stamm) | Wald, Taiga, Birkenwald, braucht Bäume | Männchen, Weibchen; Fell fuchsrot bis fast schwarz, Ohrpinsel von keinen bis lang, Größe | am Boden suchen und sitzend fressen, umherspringen, Stamm hinauf und hinab (kopfüber), schimpfen mit Schwanzzucken, in den Baum flüchten, im Kobel schlafen | `scold`, `scratch` |
 
 Die Varianten werden beim Start gebacken (Seed der Welt): `--creature-catalog dir` schreibt alle Varianten je Art
@@ -95,6 +97,12 @@ Ruhe; erst Futtersuche o. Ä. holt es heraus. Futtersuche kreist um das Loch. `-
 `hop` stellt die Sprünge von Hüpfern ein (Länge und Pause für Suche und Flucht, Bogenhöhe, Stufe) – Mäuse huschen
 flach, Frösche springen wie bisher.
 
+Läufer nutzen dasselbe Heim (D-C11): Der Dachsbau verlangt eine Böschung (`bank`: Anstieg ≥ 0,5 m innerhalb 1,5 m) und einen
+Standort (`site`: Fenster wie in `structures.json`, hier trocken, kein Sand, kein Torf), Rangfolge: alles erfüllt →
+Böschung + Standort → offen. Die Sasse des Hasen ist ein Heim mit `"hide": false`: Er liegt darin sichtbar.
+Flucht mit `zigzag` (rad) schlägt Haken zu wechselnden Seiten, `crouch` bei Sichern drückt das Tier flach (Pose Ruhe).
+Endet ein Fluchtpfad dicht vor dem Tier (Wasser, Felsen), bricht es seitlich oder zurück aus.
+
 **Mäusesprung** (D-C10): `diet.leap` nennt Beute, die nicht gehetzt, sondern angesprungen wird (Fuchs: Mäuse, Grillen).
 Der Jäger schleicht bis `distance`, steht `listen` s still (lauscht, Kopf zur Beute), springt dann im hohen Bogen
 (`height`) auf die Stelle und fängt, was dort noch sitzt; sonst Pause. `describe` zeigt „lauscht“/„springt“,
@@ -130,7 +138,7 @@ Stamm, im Flug und abgetaucht still). Ereignisnamen stehen in `creatures.json` �
 `creature.deer.bark`, `creature.deer.step`, `creature.robin.song`, `creature.robin.alarm`, `creature.robin.flap`,
 `creature.frog.croak`, `creature.frog.splash`, `creature.squirrel.scold`, `creature.squirrel.scratch`,
 `creature.owl.hoot`, `creature.owl.kewick`, `creature.cricket.chirp`, `creature.boar.grunt`, `creature.boar.squeal`,
-`creature.fox.bark`, `creature.fox.scream`, `creature.mouse.squeak` (Grillen rufen alle 0,35–0,8 s je Männchen; der
+`creature.fox.bark`, `creature.fox.scream`, `creature.mouse.squeak`, `creature.badger.snuffle` (Grillen rufen alle 0,35–0,8 s je Männchen; der
 Sound-Bereich kann daraus auch einen Chor-Loop machen).
 
 **Schritte** (D-C7): Läufer mit `steps` in `creatures.json` (Reh, Wildschwein, Fuchs, Eichhörnchen) lösen je
