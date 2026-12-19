@@ -171,6 +171,10 @@ public:
         observer_ = worldMeters;
         ground_ = groundAltitude;
     }
+    // Altitude (m) the weather's climate refers to (D-G19, WorldGenerator::climateDatum): snow line, phenology bands and
+    // cloud base of the weather state are heights above it. 0 without the planet map.
+    void setAltitudeDatum(float meters) { datum_ = meters; }
+    float altitudeDatum() const { return datum_; }
     // Advances cloud drift and lightning.
     void update(float dt, const AtmosphereState& weather);
     SkyLight light(float hour, float cameraAltitude, const AtmosphereState& weather) const;
@@ -283,6 +287,7 @@ private:
     LightningStrike strike_;
     dvec3 observer_{0.0};
     float ground_ = 0.0f;
+    float datum_ = 0.0f;
     u32 rng_ = 0x9E3779B9u;
 };
 

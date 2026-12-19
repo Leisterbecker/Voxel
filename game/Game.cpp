@@ -810,7 +810,11 @@ int Game::run() {
         }
         if (const auto trace = prof::pollTraceFinished(); !trace.empty()) log::info("Trace fertig: {}", trace.string());
         if (timeRuns_) hour_ = std::fmod(hour_ + dt / 60.0f * timeSpeed_, 24.0f); // time.speed hours per minute
-        weather_.setGroundAltitude(fogBase_); // ground state of the simulation on the valley floor
+        // Ground state of the simulation on the valley floor; heights relative to the climate datum of the planet map
+        // (D-G19) until the weather reads the local climate.
+        const float datum = generator_ ? generator_->climateDatum() : 0.0f;
+        weather_.setGroundAltitude(fogBase_ - datum);
+        sky_.setAltitudeDatum(datum);
         {
             const dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
             weather_.setObserver(dvec2(p.x, p.z)); // fronts reach places downstream later (D-W13)
