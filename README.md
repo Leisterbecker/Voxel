@@ -144,6 +144,9 @@ Qualität des volumetrischen Lichts), LOD-Statistik, nahe Orte mit Teleport.
 ein Klick teleportiert (auf der Höhlen-Ebene in die Höhle, sonst auf die Oberfläche). Ebenen (Tasten 1–6): Biome,
 Höhe, Temperatur, Feuchte, Untergrundbiome und Höhlen-Querschnitt in wählbarer Tiefe oder absoluter Höhe.
 Der Tooltip zeigt Höhe, Biom, Klima, Chunk und am Schnitt Fels/Höhle samt Untergrundbiom.
+Orte sind gelbe Rauten, Dörfer rote Quadrate, Höhleneingänge graue Scheiben mit dunklem Bogen (eigener Schalter
+„Hoehleneingaenge“; auf den Höhlen-Ebenen größer und ab 2 m/px beschriftet, sonst ab 1 m/px). Über einer Markierung
+nennt der Tooltip Name und Art, ein Klick bringt einen neben diesen Ort (wie `tp <ort>`).
 Oben im Kartenpanel sucht „Nächstes Vorkommen suchen“ das nächste Biom, Mikrobiom (z. B. Heide, Mohnfeld) oder den
 nächsten Ort einer Art (Dorf, Felsbogen, Höhleneingang …) im gewählten Umkreis: „Zeigen“ markiert den Fund auf der Karte
 und zentriert sie, „Hinbringen“ teleportiert danach direkt, „Teleport“ springt zum letzten Fund. Die Suche läuft im

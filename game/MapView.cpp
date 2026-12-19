@@ -354,14 +354,27 @@ void MapView::drawOverlays(ImDrawList* dl, ImVec2 p0, ImVec2 p1, dvec2 center, d
             dl->AddLine(toScreen(wx0, z), toScreen(wx1, z), col);
     }
 
-    if (showPois_) {
+    if (showPois_ || showCaves_) {
         const auto& pois = labels ? viewPois_ : *frame.pois;
+        const bool caveLayer = mapLayerUsesDepth(params_.layer);
         for (const auto& p : pois) {
+            const bool cave = p.kind == "cave";
+            if (!(cave ? showCaves_ : showPois_)) continue;
             const ImVec2 s = toScreen(p.position.x, p.position.z);
             if (s.x < p0.x - 50 || s.y < p0.y - 20 || s.x > p1.x + 50 || s.y > p1.y + 20) continue;
             const bool village = p.kind == "village";
-            const float r = village ? 5.0f : 3.5f;
-            if (village) {
+            const float r = village ? 5.0f : cave ? (caveLayer ? 6.5f : 5.5f) : 3.5f;
+            if (cave) {
+                // Grey rock disc with a dark arched mouth.
+                dl->AddCircleFilled(s, r, IM_COL32(165, 155, 140, 255));
+                dl->AddCircle(s, r, IM_COL32(0, 0, 0, 255), 0, 1.5f);
+                const ImVec2 c(s.x, s.y + r * 0.5f);
+                const float m = r * 0.6f;
+                dl->PathArcTo(c, m, glm::pi<float>(), 2.0f * glm::pi<float>());
+                dl->PathLineTo(ImVec2(c.x + m, c.y + r * 0.15f));
+                dl->PathLineTo(ImVec2(c.x - m, c.y + r * 0.15f));
+                dl->PathFillConvex(IM_COL32(25, 18, 12, 255));
+            } else if (village) {
                 dl->AddRectFilled(ImVec2(s.x - r, s.y - r), ImVec2(s.x + r, s.y + r), IM_COL32(230, 50, 40, 255));
                 dl->AddRect(ImVec2(s.x - r, s.y - r), ImVec2(s.x + r, s.y + r), IM_COL32(0, 0, 0, 255));
             } else {
@@ -370,10 +383,13 @@ void MapView::drawOverlays(ImDrawList* dl, ImVec2 p0, ImVec2 p1, dvec2 center, d
                 dl->AddQuad(ImVec2(s.x, s.y - r), ImVec2(s.x + r, s.y), ImVec2(s.x, s.y + r), ImVec2(s.x - r, s.y),
                             IM_COL32(0, 0, 0, 255));
             }
-            if (labels && (village || vpp < 40.0)) {
+            // Cave layers: only caves (named from 2 m/px) and villages; elsewhere caves from 1 m/px (they are many).
+            const double mpp = vpp * gen_->voxelSize();
+            const bool named = village || (cave ? mpp < (caveLayer ? 2.0 : 1.0) : vpp < 40.0 && !caveLayer);
+            if (labels && named) {
                 const ImVec2 tp(s.x + r + 3, s.y - 7);
                 dl->AddText(ImVec2(tp.x + 1, tp.y + 1), IM_COL32(0, 0, 0, 200), p.name.c_str());
-                dl->AddText(tp, IM_COL32(255, 255, 255, 230), p.name.c_str());
+                dl->AddText(tp, cave ? IM_COL32(225, 215, 200, 255) : IM_COL32(255, 255, 255, 230), p.name.c_str());
             }
         }
     }
@@ -468,9 +484,10 @@ std::optional<MapView::Action> MapView::drawPanel(const Frame& frame) {
     }
     ImGui::Checkbox("Hoehenlinien", &params_.contours);
     ImGui::SameLine();
+    ImGui::Checkbox("Gitter", &showGrid_);
     ImGui::Checkbox("Orte", &showPois_);
     ImGui::SameLine();
-    ImGui::Checkbox("Gitter", &showGrid_);
+    ImGui::Checkbox("Hoehleneingaenge", &showCaves_);
     ImGui::Checkbox("Spieler folgen", &follow_);
     ImGui::Checkbox("Minimap", &minimap_);
     float miniMpp = static_cast<float>(miniVpp_ * vs);
@@ -605,12 +622,32 @@ std::optional<MapView::Action> MapView::drawFullscreen(const Frame& frame) {
     const bool hovered = ImGui::IsItemHovered();
     auto toWorld = [&](ImVec2 s) { return center_ + dvec2(s.x - mid.x, s.y - mid.y) * vpp_; };
 
+    // Marker under the mouse (places and cave entrances drawn last frame).
+    const PointOfInterest* marker = nullptr;
+    if (hovered) {
+        float best = 10.0f * 10.0f;
+        for (const PointOfInterest& p : viewPois_) {
+            if (!(p.kind == "cave" ? showCaves_ : showPois_)) continue;
+            const float dx = static_cast<float>(mid.x + (p.position.x - center_.x) / vpp_) - io.MousePos.x;
+            const float dy = static_cast<float>(mid.y + (p.position.z - center_.y) / vpp_) - io.MousePos.y;
+            if (dx * dx + dy * dy < best) {
+                best = dx * dx + dy * dy;
+                marker = &p;
+            }
+        }
+    }
+
     std::optional<Action> action;
     if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 3.0f)) {
         center_ -= dvec2(io.MouseDelta.x, io.MouseDelta.y) * vpp_;
         follow_ = false;
     }
-    if (ImGui::IsItemDeactivated() && hovered && io.MouseDragMaxDistanceSqr[0] < 9.0f) {
+    if (ImGui::IsItemDeactivated() && hovered && io.MouseDragMaxDistanceSqr[0] < 9.0f && marker) {
+        // Next to the place on the ground, like `tp <ort>`.
+        const dvec2 xz(marker->position.x, marker->position.z + 6.0 / vs);
+        const auto s = gen_->surfaceAt(xz.x, xz.y);
+        action = Action{dvec3(xz.x, std::max<double>(s.height, gen_->seaLevelVoxels()), xz.y), 2.0};
+    } else if (ImGui::IsItemDeactivated() && hovered && io.MouseDragMaxDistanceSqr[0] < 9.0f) {
         const dvec2 w = toWorld(io.MousePos);
         const MapProbe probe = probeMap(*gen_, params_, w.x, w.y);
         if (mapLayerUsesDepth(params_.layer) && probe.cave.state == CaveSample::AIR)
@@ -658,7 +695,16 @@ std::optional<MapView::Action> MapView::drawFullscreen(const Frame& frame) {
             if (probe.cave.state != CaveSample::OPEN_AIR && probe.cave.state != CaveSample::OPEN_WATER)
                 ImGui::Text("Untergrund: %s", gen_->undergroundBiomeInfo(probe.cave.underground).label.c_str());
         }
-        ImGui::TextDisabled("Klick: hierher teleportieren");
+        if (marker) {
+            ImGui::Separator();
+            std::string kind = marker->kind;
+            for (const SearchTarget& t : targets_)
+                if (t.kind == SearchTarget::Kind::Poi && t.name == marker->kind) kind = t.label;
+            ImGui::Text("%s (%s)", marker->name.c_str(), kind.c_str());
+            ImGui::TextDisabled("Klick: zu diesem Ort teleportieren");
+        } else {
+            ImGui::TextDisabled("Klick: hierher teleportieren");
+        }
         ImGui::EndTooltip();
     }
 

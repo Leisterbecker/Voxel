@@ -145,6 +145,7 @@ private:
     bool minimap_ = true;
     bool follow_ = true;
     bool showPois_ = true;
+    bool showCaves_ = true; // cave entrances as their own markers (also with showPois_ off)
     bool showGrid_ = false;
     dvec2 center_{0};         // full-screen view center (level-0 voxels)
     double vpp_ = 0;          // full-screen voxels per screen pixel (0: from viewRadiusM_)
