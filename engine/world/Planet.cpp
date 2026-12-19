@@ -263,6 +263,17 @@ PlanetMap::PlanetMap(const nlohmann::json& def, int seed) {
     torusField(NoiseField(noiseDef(def, "segments", 1.0 / 5.0e5, 3), seed, 1.0f), w_, h_, cell_, nSeg);
     torusField(NoiseField(noiseDef(def, "highland", 1.0 / 1.1e6, 4), seed, 1.0f), w_, h_, cell_, nHigh);
     const float highland = def.value("highland", 1300.0f), highlandFrom = def.value("highlandFrom", 0.55f);
+    // Interior ranges (D-G20 feedback): old, worn-down mountain belts inside continents, away from plate borders
+    // (Appalachians, Urals, central European uplands) - without them the land was lowland plus a few border chains.
+    const auto& ir = def.contains("interiorRanges") ? def["interiorRanges"] : nlohmann::json::object();
+    const float irHeight = ir.value("height", 0.0f), irShare = ir.value("share", 0.35f);
+    std::vector<float> nIrMask, nIrRidge;
+    if (irHeight > 0.0f) {
+        torusField(NoiseField(noiseDef(ir, "mask", 1.0 / ir.value("maskKm", 700.0) / 1000.0, 3), seed + 41, 1.0f), w_, h_, cell_, nIrMask);
+        // Long ridged noise: its crests are connected lines -> elongated belts with side ridges, not blobs.
+        torusField(NoiseField(noiseDef(ir, "ridges", 1.0 / ir.value("ridgeKm", 350.0) / 1000.0, 4, "ridged"), seed + 43, 1.0f), w_, h_,
+                   cell_, nIrRidge);
+    }
     elev_.resize(N);
     parallelRows(h_, [&](int j0, int j1) {
         for (int j = j0; j < j1; ++j)
@@ -278,6 +289,11 @@ PlanetMap::PlanetMap(const nlohmann::json& def, int seed) {
                 // Highlands inside continents: broad uplifted blocks and worn-down old ranges (not tied to plates).
                 const float hl = smooth(highlandFrom, 1.0f, nHigh[k] * 0.5f + 0.5f);
                 e += cw * hl * highland * (0.75f + 0.5f * (nRidged[k] * 0.5f + 0.5f));
+                if (irHeight > 0.0f) {
+                    const float m = smooth(1.0f - 2.0f * irShare, 1.0f - irShare, nIrMask[k] * 0.5f + 0.5f);
+                    const float rg = nIrRidge[k] * 0.5f + 0.5f, fine = nRidged[k] * 0.5f + 0.5f;
+                    e += cw * m * irHeight * (0.08f + 0.92f * rg * rg * rg) * (0.7f + 0.3f * fine); // swell, belts, side ridges
+                }
                 base[k] = e;
                 e = 0.0f; // tectonic term, blurred below so nearest-border switches leave no seams
                 // Tectonics at the nearest plate border.
@@ -328,23 +344,48 @@ PlanetMap::PlanetMap(const nlohmann::json& def, int seed) {
     // Hotspots: chains of volcanic islands along the plate motion, older (lower) downstream.
     {
         const int nHot = def.value("hotspots", 8);
+        const std::vector<float> before = elev_;
         const float hotH = def.value("hotspotHeight", 5200.0f), hotKm = def.value("hotspotKm", 22.0f);
         for (int s = 0; s < nHot; ++s) {
             const dvec2 p0(rng.uniform() * w_, rng.uniform() * h_);
             const int pl = plate_[index(static_cast<int>(p0.x), static_cast<int>(p0.y))];
             const vec2 dir = -glm::normalize(plates_[pl].velocity + vec2(1e-4f));
-            const int count = rng.rangeInt(4, 9);
-            for (int q = 0; q < count; ++q) {
-                const dvec2 c = p0 + dvec2(dir) * (q * 70.0 / km) + dvec2(rng.range(-6.0f, 6.0f), rng.range(-6.0f, 6.0f)) / km;
-                const float hq = hotH * std::pow(0.8f, static_cast<float>(q)) * rng.range(0.7f, 1.1f);
-                const int r = static_cast<int>(hotKm * 3.0f / km) + 1;
+            const int count = rng.rangeInt(5, 12);
+            // Irregular like real chains (D-G20 feedback): the track bends slowly, spacing and size vary, older
+            // volcanoes sink and erode (some only seamounts), each island is one to three overlapping cones, and a
+            // broad swell along the track joins them under water.
+            auto cone = [&](dvec2 c, float height, float radiusKm) { // max over the ground before the hotspots
+                const int r = static_cast<int>(radiusKm * 3.0f / km) + 1;
                 for (int dj = -r; dj <= r; ++dj)
                     for (int di = -r; di <= r; ++di) {
                         const int ci = static_cast<int>(std::floor(c.x)) + di, cj = static_cast<int>(std::floor(c.y)) + dj;
                         const float dist = static_cast<float>(glm::length(dvec2(ci, cj) - c) * km);
-                        float& e = elev_[index(ci, cj)];
-                        e = std::max(e, e + hq * std::exp(-sq(dist / hotKm)));
+                        const size_t ki = index(ci, cj);
+                        elev_[ki] = std::max(elev_[ki], before[ki] + height * std::exp(-sq(dist / radiusKm)));
                     }
+            };
+            double angle = std::atan2(dir.y, dir.x), along = 0.0;
+            const double bend = rng.range(-0.25f, 0.25f); // radians per 100 km, slowly changing
+            dvec2 c = p0;
+            for (int q = 0; q < count; ++q) {
+                const double stepKm = rng.range(35.0f, 120.0f);
+                if (q > 0) {
+                    angle += bend * stepKm / 100.0 + rng.range(-0.12f, 0.12f);
+                    c += dvec2(std::cos(angle), std::sin(angle)) * (stepKm / km);
+                    along += stepKm;
+                    // swell between the volcanoes
+                    for (int k = 1; k <= 4; ++k)
+                        cone(c - dvec2(std::cos(angle), std::sin(angle)) * (stepKm / km * k / 5.0), hotH * 0.08f, hotKm * 2.2f);
+                }
+                const float age = static_cast<float>(along / 600.0);
+                const float hq = hotH * std::exp(-1.6f * age) * rng.range(0.45f, 1.15f);
+                const float rq = hotKm * rng.range(0.6f, 1.5f) * (1.0f + 0.6f * age); // old volcanoes are wider and flatter
+                const int cones = rng.rangeInt(1, 3);
+                for (int k = 0; k < cones; ++k) {
+                    const dvec2 off = dvec2(rng.range(-1.0f, 1.0f), rng.range(-1.0f, 1.0f)) * (rq * 0.8 / km);
+                    cone(c + (k ? off : dvec2(0.0)), hq * (k ? rng.range(0.35f, 0.7f) : 1.0f) / (1.0f + 0.6f * age),
+                         rq * (k ? rng.range(0.5f, 0.9f) : 1.0f));
+                }
             }
         }
     }
@@ -407,6 +448,14 @@ PlanetMap::PlanetMap(const nlohmann::json& def, int seed) {
                   precip_[ks], cont_[ks], climateClassName(climateClass(temp_[ks], tamp_[ks], precip_[ks])));
     }
     stats_.buildSeconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    {
+        size_t land = 0, l1 = 0, l2 = 0;
+        double sum = 0.0;
+        for (size_t k = 0; k < N; ++k)
+            if (elev_[k] > 0.0f) ++land, sum += elev_[k], l1 += elev_[k] > 1000.0f, l2 += elev_[k] > 2000.0f;
+        log::info("Planet land: mean {:.0f} m, >1000 m {:.0f} %, >2000 m {:.1f} % of land (Earth ~800 m, ~28 %, ~11 %)",
+                  sum / std::max<size_t>(land, 1), 100.0 * l1 / std::max<size_t>(land, 1), 100.0 * l2 / std::max<size_t>(land, 1));
+    }
     log::info("Planet {}x{} km ({} m cells, {} plates): land {:.0f} %, >2000 m {:.1f} %, >4000 m {:.2f} %, {:.0f}..{:.0f} m, "
               "start cell {},{} at {:.1f} deg ({:.0f} m); built in {:.1f} s",
               static_cast<int>(w_ * km), static_cast<int>(h_ * km), static_cast<int>(cell_), nPlates, stats_.landShare * 100.0f,

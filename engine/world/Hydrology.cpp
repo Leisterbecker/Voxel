@@ -266,7 +266,8 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
     // lakes. A stream cuts a notch through the rim instead: from each pit (lowest first) along the drainage path out
     // of the basin, the ground is lowered to a gently falling level until the path runs below it. Basins whose notch
     // would be deeper than breachDepth or longer than breachLength keep their water (lakes, ponds) or silt up.
-    if (breachDepth_ > 0.0f) {
+    // Several passes: what one pass drained is an outlet for the basins behind it in the next.
+    for (int pass = 0; pass < (breachDepth_ > 0.0f ? 3 : 0); ++pass) {
         priorityFlood(h, n, sea_, filled, recv, order);
         std::vector<int> pits;
         for (int j = 1; j < n - 1; ++j)
@@ -288,8 +289,10 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             bool ok = false;
             for (int k = recv[p], steps = 0; k >= 0 && steps < maxSteps; k = recv[k], ++steps) {
                 level -= fall;
-                if (h[k] < level) {
-                    ok = true; // runs downhill from here
+                // Runs downhill from here - but only outside every basin: a notch into a lower basin that keeps its
+                // water would just extend that lake along the notch, so it continues through it and over its rim.
+                if (h[k] < level && filled[k] - h[k] <= lakeMinDepth_) {
+                    ok = true;
                     break;
                 }
                 cut = std::max(cut, h[k] - level);
@@ -302,7 +305,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             }
             if (!ok) continue;
             for (const auto& [k, lv] : path) {
-                h[k] = lv;
+                h[k] = std::min(h[k], lv);
                 // A notch, not a slot: the four neighbours come down half way.
                 const int i = k % n, j = k / n;
                 for (int d = 0; d < 4; ++d) {

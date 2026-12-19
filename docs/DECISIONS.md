@@ -1473,10 +1473,12 @@ auf der Planetenkarte (D-G17). `enabled: false` gibt die alte Welt bitgleich zur
   franst die Karte nur noch aus (`planet.continentalScale` 0,6); seine Mulden waren im alten Tiefland Meer und würden
   im Hochland zu geschlossenen Becken – unter `continentalFloor` (−0,1) werden sie auf ein Viertel gestaucht
   (breite, leicht gewellte Talböden; ganz flach gab es schnurgerade Abflussrinnen).
-- **Senken durchbrechen** (`hydrology.breachDepth` 15 m, `breachLength` 800 m, nur mit Planetenkarte): Ohne Meer in
+- **Senken durchbrechen** (`hydrology.breachDepth` 30 m, `breachLength` 1200 m, nur mit Planetenkarte): Ohne Meer in
   der Nähe hielt fast jede Rauschmulde einen See (≈ 30 % Wasser). Jetzt schneidet von jedem Tiefpunkt (tiefste zuerst)
-  entlang des Abflusswegs eine Kerbe durch den Rand, bis das Gelände unter die leicht fallende Sohle sinkt oder der
-  Kachelrand erreicht ist; Nachbarn kommen halb mit herunter. Nur Becken, deren Kerbe tiefer oder länger wäre,
+  entlang des Abflusswegs eine Kerbe durch den Rand, bis das Gelände außerhalb jeder Senke unter die leicht fallende
+  Sohle sinkt oder der Kachelrand erreicht ist; Nachbarn kommen halb mit herunter. Drei Durchgänge mit neuer Flutung
+  (was ein Durchgang entwässert, ist im nächsten Ausgang). Endet eine Kerbe dagegen in einem tieferen Becken, das
+  Wasser behält, füllt dessen See die Kerbe → schnurgerade „Kanäle“ (erste Fassung, verworfen). Nur Becken, deren Kerbe tiefer oder länger wäre,
   behalten Wasser (Bergseen, einzelne Seen) oder verlanden wie bisher. Ergebnis um den Start: Flussnetze, wenige Seen.
 - **Biome sehen die Höhe über der Umgebung**: Der regionale Anstieg `max(Karte − 7 m, 0)` zählt wie die
   Tafelberg-Anhebung zu `Composed::lift` (`biomeLift`); die alten Höhenfenster (`mountains` 46–92 m, `snow` ab 92 m)
@@ -1503,11 +1505,21 @@ Fortsetzung von D-G19, Spezifikation `docs/ideas/planet-klima.md` A7. Parameter 
 - **Baum- und Schneegrenze aus der echten Temperatur** (`climateBiome`, auf der echten Höhe): wärmster Monat
   (Mittel + Jahresgang) unter `treelineWarmest` 10 °C → `alpine` (`mountains`), unter `snowWarmest` 1 °C → `nival`
   (`snow`); Ränder mit dem Biomversatz ausgefranst (`border`). Start: Baumgrenze ≈ 2670 m, Schneegrenze ≈ 4060 m
-  (stark kontinental, ±17,8 °C). Die relativen Höhenfenster (D-G19) bleiben für die lokalen Rauschgipfel.
+  (stark kontinental, ±17,8 °C; nach der Reliefänderung 2930 / 4320 m). Die relativen Höhenfenster (D-G19) bleiben für die lokalen Rauschgipfel.
   Jahresmittel als Schneekriterium verworfen: bei großem Jahresgang läge der Schnee unter der Baumgrenze.
 - **Hydrologie nach Niederschlag**: Der Regen der Abflussberechnung wird mit `P / Pstart` gewichtet (0,1–3) → in
   trockenen Gegenden weniger Bäche; Becken mit weniger als `lakeMinRain` (0,45) des Start-Niederschlags trocknen aus
   statt See oder Moor zu werden.
+- **Größere Biome und Bergzüge** (Rückmeldung des Nutzers: Flickenteppich): `planet.localNoise` verlängert auf der
+  Planetenkarte die Wellenlänge des Temperatur-/Feuchterauschens (× 4) und der Bergmaske (× 2,5), Rauschanteil 0,6 →
+  Wälder, Wiesenlandschaften und Bergstöcke über mehrere Kilometer; die Klimazonen kommen aus der Karte.
+- **Relief der Planetenkarte erdähnlicher** (Rückmeldung: viel Flachland, wenige hohe Berge): innere Mittelgebirge
+  (`planet.interiorRanges`: langwelliges Gratrauschen ≈ 350 km in Zonen von 700 km, bis 1800 m), seltenere, höhere
+  Hochländer (`highland` 1900, `highlandFrom` 0,6), breitere Gebirgsgürtel (`mountains.ridgeKm` 90, `upliftKm` 420,
+  `plateau` 0,45). Land (Seed 1337): Mittel 893 m, 30 % über 1000 m, 7,5 % über 2000 m (Erde ≈ 800 m, 28 %, 11 %); das
+  Log `Planet land` nennt die Werte. Hotspot-Ketten unregelmäßig: gebogene Spur, Abstände 35–120 km, ältere Vulkane
+  niedriger und breiter, ein bis drei Kegel je Insel, Schwelle dazwischen (vorher Perlenschnur gleicher Kegel).
+  Die Startzelle liegt dadurch woanders (Seed 1337: Zelle 802,771, 50,0° N, 319 m, 8 °C, 814 mm).
 - Offen: Tundra-, Steppen-, Wüsten- und Tropenbiome (heute fällt Tundra auf Fels, Wüste auf Badlands); im Hochgebirge
   (3000 m) wird fast jeder Bach zur Kaskade (sehr viele Wasserfälle, langsame Karten) – Fallstufen nach Gefälle der
   Umgebung staffeln. `Nearest range above 3000 m` im Log nennt das nächste Hochgebirge (Seed 1337: 790 km nördlich).

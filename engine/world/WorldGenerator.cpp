@@ -123,7 +123,14 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     cheeseThreshold_ = c.value("cheeseThreshold", 0.55f);
     tunnelWidth_ = c.value("tunnelWidth", 0.08f);
 
-    const auto& n = wg.at("noise");
+    // On the planet map the climate zones come from the map; the local noise fields that pick biomes and mountain
+    // groups get longer wavelengths (planet.localNoise: factor on the frequency), so biomes form landscapes of
+    // several kilometres instead of a patchwork (D-G20).
+    nlohmann::json n = wg.at("noise");
+    if (wg.contains("planet") && wg["planet"].value("enabled", false) && wg["planet"].contains("localNoise"))
+        for (const auto& [name, f] : wg["planet"]["localNoise"].items())
+            if (n.contains(name) && n[name].contains("frequency"))
+                n[name]["frequency"] = n[name]["frequency"].get<double>() * f.get<double>();
     auto noise = [&](const char* name) { return NoiseField(n.at(name), seed_, voxelSize); };
     nCont_ = noise("continental");
     nHills_ = noise("hills");
