@@ -1638,3 +1638,47 @@ Kosten: In bekannten Gegenden antwortet die Suche in Millisekunden. Neue Gebiete
 1,5 s auf einem Kern; die Jobs laufen parallel, die Karte zeigt den Fortschritt und kann abbrechen. Ohne GPU auf 4 Kernen
 dauert eine erfolglose Biomsuche über 3 km etwa 8 s. Standard-Umkreis deshalb 5 km (Regler bis 20 km). Einige Ortsarten
 haben in `worldgen.json` noch keine deutsche Bezeichnung (`tower`, `ruins` …) und erscheinen mit ihrer ID.
+
+### D-G23 Landschaftsräume mit Charakter (Landschaftscharakter 1)
+Erster Schritt aus `docs/ideas/landschaftscharakter.md`. Neues Modul `engine/world/Landscape.*`, Parameter und Typen in
+`biomes.json` → `landscapes`. Nur mit Planetenkarte; ohne sie bleibt `--map` bitgleich zu `main` (geprüft für `biomes`,
+`soil`, `moisture`).
+- **Räume**: multiplikativ gewichtete Voronoi-Zellen auf einem gejitterten 7-km-Gitter in Planetenmetern (wickelt mit
+  dem Torus), Grenzen per Rauschen verbogen (`warp`). Saatgewichte log-normal (`sizeSpread`, `sizeRange`) → große Räume
+  umschließen kleine Enklaven. Die Saattabelle (≈ 510 000 Saaten) wird einmal gebaut und geteilt (`sharedLandscapes`,
+  < 0,1 s); `LandscapeMap::at` liest 5 × 5 Saaten, nimmt die vier nächsten.
+- **Charakter**: Jede Saat würfelt einen Typ aus ihrem Klima (`temperature` Jahresmittel, `precipitation`, `elevation`
+  als weiche Fenster) mit Seltenheitsgewicht (`weight`). **Provinzen** (`provinceKm` 90, `provinceContrast` 3,5): jeder
+  Typ hat ein großräumiges Vorliebe-Feld, sonst wäre es ein gleichmäßiger Flickenteppich (erste Fassung, verworfen).
+  **Zusammenhalt** (`cohesion` 0,6): Eine Saat übernimmt mit dieser Wahrscheinlichkeit den Typ ihres stärksten
+  Nachbarn, wenn er zu ihrem Klima passt; Saaten gleichen Typs verschmelzen ohne Grenze. Ergebnis (Seed 1337, Land mit
+  Typfenstern): Räume p10 7 km, Median 7 km, p90 19 km, p99 56 km, einzelne Landschaften über 100 km; das Log
+  `Landscapes:` nennt Größen und Anteile, `Landscape at the start` den Raum am Start (Mühlbach: gemischtes Hügelland).
+- **Übergänge**: Jeder Raum blendet über seine eigene Breite (`border` 250–1500 m, einseitig) in die Nachbarn; bis zu
+  drei Typen mischen sich (`LandMix`, Gewichte). Alle Wirkungen werden mit den Gewichten überblendet.
+- **Wirkungen** (`types[].effects`):
+  - `biomes`: **Biomtausch** – in Flecken von `scale` m auf `share` der Fläche (mal Gewicht des Typs) wird ein
+    Klimabiom aus `from` zu `to` (Feldflur: Wald → Wiese 75 %, Buchen-Hügelland: Taiga/Wiese → Laubwald, Heide:
+    Taiga → Heide, Wiese → Magerrasen, Hutewald-Land: → Hutewiese). In `climateBiome` (`landSwap`), damit alle Nutzer
+    der Biomwahl ihn sehen. Tauschgrenzen zwischen Wald und Offenland bekommen einen Waldmantel (`edgeAt`).
+    Verworfen: Verschieben der Biomachsen (Feuchte/Temperatur) – wirkte kaum und machte trockene Räume zu Badlands.
+  - `vegetation`: Artenfaktoren bei gleicher Gesamtdeckung je Ebene (Dominanz: Buche × 5 im Buchen-Hügelland,
+    Kiefer × 8 auf der Sandplatte), `cover`: Deckung je Ebene, `add`: zusätzliche Arten je Biom (Heidekraut, Wacholder,
+    Kiefer auf der Wiese der Heide). Die Rollen der Vegetation werden dann in zwei Durchgängen gerechnet (nur dort).
+  - `patches`: Flächenfaktor der Mikrobiome (Buchenhallen × 3, Hutewiesen × 7), `places`: Wahrscheinlichkeit der Orte
+    (Steinkreise × 2,5 in der Heide, Höfe × 2 im Gäu; derselbe Würfelwurf wie vorher, nur der Vergleich hängt vom Ort ab).
+  - `sandShare`: Anteil der Sandflächen (Standort D-G5), `age`: Bestandsalter (D-G9, Urwaldrest + 0,35).
+- **Erste Typen** (gemäßigt bis boreal): Gemischtes Hügelland (neutral, Rückfall), Buchen-Hügelland,
+  Eichen-Hainbuchen-Gäu, Offene Feldflur, Kiefern-Sandplatte, Heide, Fichten-Bergland, Birkenland,
+  Kiefern-Flechtentaiga, selten Urwaldrest und Hutewald-Land. Heiße und trockene Klimate fallen noch auf das neutrale
+  Hügelland (eigene Typen mit den Klimabiomen, Schritt 9).
+- **Werkzeuge**: Kartenebene `--map-layer region` (Typfarben, in Übergängen gemischt, dunkle Linie an Grenzen zweier
+  Charaktere), `inspect` zeigt „Landschaft: Typ Anteil … (Raum n)“, `WorldGenerator::landscapeAt` für andere Systeme.
+- Kosten: eine Raumabfrage je Spalten-Stichprobe (nicht in der Hydrologie); Chunk-Benchmark im Rauschen (≈ +5 %).
+- **Nur ein Dorf** (Wunsch des Nutzers: das Dorf ist ein Platzhalter, Zivilisation sonst nur als verlassene Reste):
+  `worldgen.json` → `villages.single` = [215, −668] behält nur das gültige Dorf nächst dieser Stelle (Mühlbach), alle
+  anderen Zellen bleiben leer. Nur mit Planetenkarte (die alte Welt bleibt bitgleich). Spawn liegt damit in Mühlbach.
+- Regression `overview.json`: Dorf, Abend, Höhlen, LOD gleich; Mühlbach liegt jetzt im Buchen-Hügelland, Turm und Ruinen
+  stehen im Buchenwald. Bookmark `turm` näher an den Turm gerückt (vorher verdeckte das Laub ihn).
+- Offen: Gestein und Relief je Raum (Schritt 2, Geologie), Gewässerstil, eigene Typen für Steppe/Wüste/Mittelmeer/Tropen,
+  Raumnamen (z. B. „Mühlbacher Hügelland“) für Karte und UI.

@@ -18,6 +18,7 @@ constexpr LayerInfo LAYERS[] = {
     {"biomes", "Biome"},         {"height", "Hoehe"},         {"temperature", "Temperatur"},
     {"humidity", "Feuchte"},     {"underground", "Untergrundbiome"}, {"caves", "Hoehlen-Querschnitt"},
     {"moisture", "Bodenfeuchte"}, {"soil", "Boden"},           {"aspect", "Exposition"},
+    {"region", "Landschaftsraeume"},
 };
 
 struct Stop {
@@ -193,6 +194,17 @@ void renderMapTile(const WorldGenerator& gen, const MapLayerParams& params, i64 
                 if (contour) c *= 0.85f;
                 break;
             }
+            case MapLayer::Region: { // landscape regions (D-G23): type colors, blended in the transitions
+                const LandscapeMap* lm = gen.landscapes();
+                auto typeColor = [&](u8 t) { return lm && t != 255 ? lm->type(t).mapColor : vec3(0.6f); };
+                c = typeColor(s.land);
+                if (s.land2 != 255) c = glm::mix(typeColor(s.land2), c, s.landW);
+                c *= 0.6f + 0.5f * lambert;
+                if (water) c = glm::mix(c, waterColor, 0.6f);
+                // Border between two regions of different character.
+                if ((s.region != sx.region && s.land != sx.land) || (s.region != sz.region && s.land != sz.land)) c *= 0.45f;
+                break;
+            }
             case MapLayer::Underground:
             case MapLayer::Caves: {
                 const CaveSample& cs = caves[i + j * size];
@@ -263,6 +275,13 @@ std::vector<MapLegendEntry> mapLegend(const WorldGenerator& gen, const MapLayerP
         break;
     case MapLayer::Aspect:
         out = {{ASPECT_STOPS[0].c, "Suedhang"}, {ASPECT_STOPS[1].c, "eben / Ost-West"}, {ASPECT_STOPS[2].c, "Nordhang"}};
+        break;
+    case MapLayer::Region:
+        if (const LandscapeMap* lm = gen.landscapes())
+            for (int i = 0; i < lm->typeCount(); ++i) out.push_back({lm->type(i).mapColor, lm->type(i).label});
+        else
+            out.push_back({vec3(0.6f), "keine Landschaftsraeume (nur mit Planetenkarte)"});
+        out.push_back({vec3(0.25f), "Grenze zweier Raeume"});
         break;
     case MapLayer::Underground:
     case MapLayer::Caves:

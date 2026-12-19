@@ -73,9 +73,23 @@ mit Seltenheitsstufen; Zivilisation nur als verlassene, zerfallene Überreste (k
 - **Küste**: Strände mit Treibgut und Muscheln, Felsküsten, Watt, Schiffswracks (Strand und Meeresgrund).
 - Rendering/Wasser (Lichtabsorption in der Tiefe, Unterwassernebel) mit Rendering abstimmen.
 
+## Relief und Gebirge (Rückmeldung des Nutzers, 19.12.)
+
+Heute kommen die Gipfel um den Start aus dem alten lokalen Gebirgsrauschen (`noise.mountains`: Grate ≈ 300 m auseinander,
+bis 165 m hoch, 6 Oktaven, fleckige Maske von wenigen km) auf der glatten Planetenkarte (2-km-Raster) – viele kurze,
+steile Zacken mit engen Kerben, die mittlere Größenordnung fehlt. Gewünscht ist Monumentales mit langen Anstiegen,
+Vorbild reale Fotos (Schwarzwald, Wetterstein/Eibsee, Zillertal, Dolomiten) und ArdaCraft (Maßstab, nur als Beschreibung):
+- **Waldmeere** über viele Kilometer; Gebirge als geschlossene Kette am Horizont, Gipfelgruppen über 10–20 km.
+- **Mittelgebirge**: runde, bewaldete Kuppen und Rücken, 100–400 m Relief, Abstände 2–5 km, breite Wiesentäler.
+- **Hochgebirge**: Höhe/Ausdehnung aus der Planetenkarte; Hauptgrate 3–8 km auseinander, Flanken über km mit
+  Rinnen und Rippen, Trogtäler mit Seen, Kare, Wände; Bergwald an den Hängen, Schnee oben.
+- **Schroffe Zacken/Türme** (Dolomiten) nur als seltene Gesteinsprovinz (Kalk/Dolomit), Wände aus Säulen.
+- Vorland: weiche Hügel, Übergang zum Gebirge über lange Rampen statt plötzlicher Spitzen.
+Umsetzung mit Schritt 2 (Geologie): Reliefstil je Raum/Provinz statt globalem Gebirgsrauschen.
+
 ## Umsetzung (Vorschlag, eigene PRs)
 
-1. Landschaftsräume + Charakter (Datenstruktur, Karte `--map-layer region`, Charakter im `inspect`).
+1. ~~Landschaftsräume + Charakter (Datenstruktur, Karte `--map-layer region`, Charakter im `inspect`).~~ Erledigt: D-G23.
 2. Geologie-Provinzen auf der Planetenkarte → Gestein/Boden/Strata je Raum, Karst- und Glazialmerkmale gesteuert.
 3. Catena aus der Hydrologie → Auswahl von Mikrobiomen/Arten (`site` um `position` erweitern).
 4. Mikrobiome neu: Seltenheitsstufen, Größenverteilung, Bedingungen (Raum, Catena, Klima) statt Rauschschwellen.

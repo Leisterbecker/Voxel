@@ -175,6 +175,7 @@
      "pad": 15, "padBlend": 10, "padGrass": 1.2, "face": "downhill", "minHeight": 2, "maxHeight": 60, "reserve": 4}
   ],
   "villages": {
+    "single": [215, -668],
     "cellSize": 420,
     "chance": 0.75,
     "radius": 42,

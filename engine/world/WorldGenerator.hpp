@@ -14,6 +14,7 @@
 //   5. Structure stamping from the pre-baked StructureLibrary.
 #include "world/Chunk.hpp"
 #include "world/Hydrology.hpp"
+#include "world/Landscape.hpp"
 #include "world/Materials.hpp"
 #include "world/Noise.hpp"
 #include "world/Planet.hpp"
@@ -87,6 +88,7 @@ struct SurfaceBiome {
     struct Patch {
         int biome = -1;
         float scale = 0.0f, threshold = 1.0f;
+        float share = 0.0f; // of the area (landscape types scale it, D-G23)
         u64 seed = 0;
     };
     std::vector<Patch> patches;
@@ -135,6 +137,10 @@ struct MapSample {
     float moisture = 0;    // 0..1
     float north = 0;       // -1 south-facing .. 1 north-facing
     u8 soil = 0;           // Soil
+    // Landscape region (D-G23): strongest and second type (255 = none), weight of the strongest, region id.
+    u8 land = 255, land2 = 255;
+    float landW = 1.0f;
+    u32 region = 0;
 };
 
 // What a point below (or above) the surface is made of, without decorations and structures.
@@ -213,6 +219,7 @@ public:
         std::string undergroundBiome; // at the queried point if it is at least caves.minDepth below the surface
         std::string caveEntrance;     // name of a cave entrance whose volume contains the point, else ""
         SiteInfo site;                // site conditions of the column (D-G5)
+        std::string landscape;        // landscape region and its character mix (D-G23), "" without the planet map
     };
     Probe probe(dvec3 posVoxels) const;
     const std::string& biomeName(int index) const { return surface_[index].name; }
@@ -246,6 +253,9 @@ public:
     // Planet map (A3, D-G19): null while worldgen.json planet.enabled is false. World (0, 0) lies in the middle of the
     // start cell; world -z is north. planetPosition maps level-0 voxel coords to planet meters.
     const PlanetMap* planet() const { return planet_.get(); }
+    // Landscape regions (D-G23): null without the planet map or with biomes.json "landscapes" disabled.
+    const LandscapeMap* landscapes() const { return land_.get(); }
+    LandMix landscapeAt(double x, double z) const; // level-0 voxel coords; n = 0 without regions
     dvec2 planetPosition(double x, double z) const {
         return {planetOrigin_.x + x * voxelSize_, planetOrigin_.y + planetNorth_ * z * voxelSize_};
     }
@@ -294,10 +304,14 @@ private:
         // Climate of the planet map (A3b, D-G20): annual mean at sea level (deg C), half the annual range. temp/humid
         // above then hold the climate mapped onto the noise axes (applyClimate).
         float tSea = 0.0f, tAmp = 0.0f;
+        LandMix land;              // landscape types here (D-G23), n = 0 without regions
+        double x = 0.0, z = 0.0;   // position (level-0 voxels), for the landscape's biome swaps
     };
     struct PlanetSample {
         float elevation = 0.0f; // voxels
         float tSea = 0.0f, tAmp = 0.0f, precip = 0.0f;
+        LandMix land;           // exact per sample, not interpolated
+        double x = 0.0, z = 0.0; // position (level-0 voxels)
     };
     struct Composed {
         float height;    // voxels, final
@@ -424,15 +438,16 @@ private:
     float isoDistance(const NoiseField& n, double x, double z) const;
     bool onGroundFeature(double x, double z, int biome, float coarseSlope = 0.0f) const; // for placements
 
-    Raw sampleRaw(double x, double z) const;
+    Raw sampleRaw(double x, double z, bool withLand = true) const; // withLand false: terrain only (D-G23)
     float planetHeight(double x, double z) const; // planet map elevation (voxels), 0 without the map
-    PlanetSample planetSample(double x, double z) const;
-    void planetGrid(PlanetSample* out, i64 x0, i64 z0, int nx, int nz, int step) const; // like NoiseField::grid2D
+    PlanetSample planetSample(double x, double z, bool withLand = true) const;
+    void planetGrid(PlanetSample* out, i64 x0, i64 z0, int nx, int nz, int step, bool withLand = true) const; // like NoiseField::grid2D
     // Planet elevation and climate into a raw sample: temp/humid (noise, -1..1) become the local climate mapped onto
     // the same axes plus a share of the noise as local variation (D-G20).
     void applyPlanet(Raw& r, const PlanetSample& p) const;
     // Biome above the tree line or the snow line of the local climate (D-G20); hReal = real height (voxels).
     int climateBiome(int biome, const Raw& r, float hReal, float jitter) const;
+    int landSwap(int biome, const Raw& r) const; // biome swap of the landscape type (D-G23)
     // Height the biome windows see (D-G19): the regional rise of the planet map is taken off (so "mountains" means
     // high above the surrounding land, not high above the sea), but never below the height above sea level in the
     // lowland band (old base height, so no inland beaches in hollows).
@@ -554,7 +569,7 @@ private:
     // Terrain height (voxels) before special biomes: base terrain + relief + hydrology (erosion, rivers, shores).
     float terrainAt(double x, double z) const;
     // Micro-biome (patch variant) of `biome` at (x, z), or `biome` itself.
-    int patchBiome(int biome, double x, double z) const;
+    int patchBiome(int biome, double x, double z, const LandMix& land) const;
     // The biome a patch variant belongs to (itself for normal biomes).
     int rootBiome(int biome) const { return surface_[biome].parent >= 0 ? surface_[biome].parent : biome; }
 
@@ -567,11 +582,43 @@ private:
 
     // Villages
     double villageCell_ = 0;
+    bool singleVillage_ = false; // only the village in singleCell_ exists (villages.single)
+    i64vec2 singleCell_{0};
     float villageChance_ = 0, villageRadius_ = 0;
     int villageHousesMin_ = 3, villageHousesMax_ = 6;
     std::vector<int> villageBiomes_;
     int houseStructure_ = -1, wellStructure_ = -1, lampStructure_ = -1;
     float pathWidth_ = 0;
+
+    // Landscape regions (D-G23): effects of each type, resolved from biomes.json "landscapes" -> types[].effects.
+    struct LandFx {
+        // Biome swaps: in patches covering `share` of the area (times the type's weight at the position), a climate
+        // biome listed in `from` becomes `to` (forest -> meadow in open country, meadow -> forest in beech hills).
+        struct Swap {
+            std::vector<u8> from; // per surface biome
+            int to = 0;
+            float share = 0.0f, scale = 0.0f; // scale in voxels
+            u64 seed = 0;
+        };
+        std::vector<Swap> swaps;
+        float sandShare = -1.0f;                   // share of sand plains (< 0: worldgen.json site.sandShare)
+        float age = 0.0f;                          // shift of the stand age (D-G9)
+        std::vector<float> vegetation;             // density factor per structure
+        std::vector<float> cover;                  // total density factor per vegetation layer
+        std::vector<float> patch;                  // area factor per surface biome (micro-biome variants)
+        std::vector<float> poi;                    // chance factor per POI type
+        std::vector<std::vector<SurfaceBiome::Vegetation>> add; // extra vegetation per surface biome
+        bool changesVegetation = false;
+    };
+    std::shared_ptr<const LandscapeMap> land_;
+    std::vector<LandFx> landFx_;
+    std::vector<float> poiMaxFactor_; // largest chance factor of a POI type over all landscape types
+    float sandShareDefault_ = 0.18f;
+    template <class F> float landBlend(const LandMix& m, F&& f) const {
+        float v = 0.0f;
+        for (int i = 0; i < m.n; ++i) v += m.w[i] * f(landFx_[m.type[i]]);
+        return v;
+    }
 
     MaterialId water_, stone_, lavaDefault_;
     std::unique_ptr<Hydrology> hydro_;
