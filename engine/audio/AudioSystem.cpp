@@ -10,6 +10,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -52,6 +53,11 @@ AudioSettings AudioSettings::fromJson(const nlohmann::json& j) {
     s.voices = j.value("voices", s.voices);
     s.occlusionRaysPerUpdate = j.value("occlusionRaysPerUpdate", s.occlusionRaysPerUpdate);
     s.minAudibility = j.value("minAudibility", s.minAudibility);
+    if (j.contains("hrtf")) {
+        const auto& h = j["hrtf"];
+        s.hrtf = h.is_boolean() ? (h.get<bool>() ? "on" : "off") : h.get<std::string>();
+    }
+    s.hrtfFile = j.value("hrtfFile", s.hrtfFile);
     if (j.contains("acoustics")) {
         const auto& a = j["acoustics"];
         s.acoustics.probeRays = a.value("probeRays", s.acoustics.probeRays);
@@ -69,6 +75,7 @@ AudioSystem::AudioSystem(const AudioSettings& settings, const nlohmann::json& so
     EngineConfig ec;
     ec.offline = offline;
     ec.voices = s_.voices;
+    ec.hrtfFile = paths::asset(s_.hrtfFile);
     if (s_.enabled) engine_.init(ec);
     bank_.load(soundsJson, paths::asset("sounds"), engine_.active() ? engine_.sampleRate() : 48000);
     bank_.bindMaterials(materials);
@@ -76,6 +83,7 @@ AudioSystem::AudioSystem(const AudioSettings& settings, const nlohmann::json& so
     lastStart_.assign(bank_.eventCount(), -1e9);
     lastClip_.assign(bank_.eventCount(), 0xFFFFFFFFu);
     applyVolumes();
+    applyHrtf();
     if (offline && !out_.wav.empty() && engine_.active()) {
         wav_ = std::fopen(out_.wav.string().c_str(), "wb");
         if (!wav_) throw std::runtime_error("Cannot write " + out_.wav.string());
@@ -100,6 +108,22 @@ AudioSystem::~AudioSystem() {
 }
 
 void AudioSystem::applyVolumes() { engine_.setVolumes(s_.master, s_.bus); }
+
+bool AudioSystem::applyHrtf() {
+    bool on = s_.hrtf == "on";
+    if (s_.hrtf == "auto") {
+        // There is no portable way to ask whether headphones are plugged in; the device name usually says so.
+        std::string name = engine_.deviceDescription();
+        std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        for (const char* key : {"headphone", "kopfh", "headset", "earphone", "earbud", "airpods", "buds", "casque", "auricular"})
+            if (name.find(key) != std::string::npos) on = true;
+    } else if (s_.hrtf != "off") {
+        log::warn("Audio: audio.hrtf '{}' unbekannt (auto|on|off)", s_.hrtf);
+    }
+    if (on != engine_.hrtf()) log::info("Audio: HRTF {} ({})", on ? "an" : "aus", engine_.hrtfDescription());
+    engine_.setHrtf(on);
+    return on;
+}
 
 void AudioSystem::playTestTone() {
     const EventId e = bank_.find("ui.test");

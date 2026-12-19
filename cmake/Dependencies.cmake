@@ -103,3 +103,16 @@ target_compile_definitions(miniaudio PUBLIC MA_NO_ENCODING MA_NO_GENERATION MA_E
 if(UNIX AND NOT APPLE)
     target_link_libraries(miniaudio PUBLIC ${CMAKE_DL_LIBS} m pthread)
 endif()
+
+# --- pffft: small SIMD FFT for the HRTF convolution (D-S7; BSD-style FFTPACK licence) --------------------------
+# Download only; the float FFT is built here from its two C files.
+FetchContent_Declare(pffft
+    GIT_REPOSITORY https://github.com/marton78/pffft.git GIT_TAG v1.3.2 GIT_SHALLOW TRUE
+    SOURCE_SUBDIR do-not-add)
+FetchContent_MakeAvailable(pffft)
+add_library(pffft STATIC ${pffft_SOURCE_DIR}/src/pffft.c ${pffft_SOURCE_DIR}/src/pffft_common.c)
+target_include_directories(pffft SYSTEM PUBLIC ${pffft_SOURCE_DIR}/include ${pffft_SOURCE_DIR}/include/pffft
+    PRIVATE ${pffft_SOURCE_DIR}/src)
+if(UNIX)
+    target_link_libraries(pffft PUBLIC m)
+endif()

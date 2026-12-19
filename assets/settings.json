@@ -40,8 +40,10 @@
     "volumetric": { "quality": 2, "range": 96 }
   },
   "audio": {
-    "//": "Volumes 0..1 per bus. voices: mixed at once (more sources stay virtual). acoustics: room probe rays from the listener, maxOcclusionDb caps the loss through walls (sound bends around obstacles).",
+    "//": "Volumes 0..1 per bus. voices: mixed at once (more sources stay virtual). acoustics: room probe rays from the listener, maxOcclusionDb caps the loss through walls (sound bends around obstacles). hrtf: binaural rendering for headphones (auto = on when the device name says headphones, on, off; D-S7).",
     "enabled": true,
+    "hrtf": "auto",
+    "hrtfFile": "sounds/hrtf/sadie_ku100.hrtf",
     "master": 0.8,
     "volumes": { "sfx": 1.0, "ambience": 0.8, "music": 0.6, "ui": 0.8 },
     "voices": 48,
