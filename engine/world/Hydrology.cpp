@@ -140,6 +140,16 @@ Hydrology::Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelV
         plungeWiden_ = f.value("plungeWiden", 0.6f);
         curtainFoam_ = f.value("foam", 3.0f) * toVox;
     }
+    if (cfg.contains("springs") && cfg["springs"].value("enabled", true)) {
+        const auto& sp = cfg["springs"];
+        springsOn_ = true;
+        springChance_ = sp.value("chance", 0.3f);
+        springRise_ = sp.value("rise", 6.0f) * toVox;
+        springProbe_ = sp.value("probe", 24.0f) * toVox;
+        springRim_ = sp.value("rim", 1.5f) * toVox;
+        springRadius_ = vec2(sp.at("radius")[0].get<float>(), sp.at("radius")[1].get<float>()) * toVox;
+        springDepth_ = vec2(sp.at("depth")[0].get<float>(), sp.at("depth")[1].get<float>()) * toVox;
+    }
     if (cfg.contains("gorges") && cfg["gorges"].value("enabled", true)) {
         const auto& g = cfg["gorges"];
         gorgeDepth_ = vec2(g.at("depth")[0].get<float>(), g.at("depth")[1].get<float>()) * toVox;
@@ -478,6 +488,38 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             k = recv[k];
         }
         if (chain.size() < 2) continue;
+        // Karst spring (D-G14): a source at the foot of a slope (the ground rises steeply behind it in several
+        // directions) sometimes wells up in a deep, round pot instead of trickling out of the hillside.
+        // The stream must run off for a while (>= 8 cells, no lake or sea there), not drain straight into a lake.
+        auto lakeCell = [&](vec2 q) {
+            const int qi = std::clamp(static_cast<int>(std::lround((q.x - t->x0) / cellVox_)), 0, n - 1);
+            const int qj = std::clamp(static_cast<int>(std::lround((q.y - t->z0) / cellVox_)), 0, n - 1);
+            return t->lake[qi + qj * n] != NONE || h[qi + qj * n] < sea_;
+        };
+        bool runsOff = chain.size() >= 8;
+        for (size_t q = 0; q < std::min<size_t>(chain.size(), 8) && runsOff; ++q) runsOff = !lakeCell(chain[q].p);
+        if (springsOn_ && runsOff && filled[head] > sea_ + 1.0f / voxelSize_) {
+            const u64 hs = hash2(static_cast<i64>(head % n), static_cast<i64>(head / n), seed + 0x5B1);
+            if (hashToFloat(hs) < springChance_) {
+                const vec2 c = chain[0].p;
+                int higher = 0;
+                float top = -1e30f;
+                for (int d = 0; d < 8; ++d) {
+                    const float a = d * 0.785398f;
+                    const vec2 q = c + vec2(std::cos(a), std::sin(a)) * springProbe_;
+                    const int qi = std::clamp(static_cast<int>(std::lround((q.x - t->x0) / cellVox_)), 0, n - 1);
+                    const int qj = std::clamp(static_cast<int>(std::lround((q.y - t->z0) / cellVox_)), 0, n - 1);
+                    const float hq = h[qi + qj * n];
+                    top = std::max(top, hq);
+                    if (hq > filled[head] + springRise_ * 0.5f) ++higher;
+                }
+                if (top > filled[head] + springRise_ && higher >= 3) {
+                    const float u = hashToFloat(hashCombine(hs, 1)), v = hashToFloat(hashCombine(hs, 2));
+                    t->springs.push_back({c, filled[head], glm::mix(springRadius_.x, springRadius_.y, u),
+                                          glm::mix(springDepth_.x, springDepth_.y, v)});
+                }
+            }
+        }
         // Junction: the joined river is wider; keep the tributary's own width up to the junction.
         auto smooth = chaikin(chaikin(chain));
         const size_t S = smooth.size();
@@ -609,6 +651,19 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             for (int bj = bj0; bj <= bj1; ++bj)
                 for (int bi = bi0; bi <= bi1; ++bi) t->buckets[bi + bj * t->bucketsPerSide].push_back(idx);
         }
+    }
+    // Springs into the bucket grid (D-G14).
+    t->springBuckets.assign(t->buckets.size(), {});
+    for (size_t si = 0; si < t->springs.size(); ++si) {
+        const Spring& sp = t->springs[si];
+        const float reach = sp.radius + springRim_ + bankWidth_ + cellVox_;
+        const float bv = static_cast<float>(bpc * cellVox_);
+        const int bi0 = std::max(0, static_cast<int>(std::floor((sp.center.x - reach - t->x0) / bv)));
+        const int bj0 = std::max(0, static_cast<int>(std::floor((sp.center.y - reach - t->z0) / bv)));
+        const int bi1 = std::min(t->bucketsPerSide - 1, static_cast<int>(std::floor((sp.center.x + reach - t->x0) / bv)));
+        const int bj1 = std::min(t->bucketsPerSide - 1, static_cast<int>(std::floor((sp.center.y + reach - t->z0) / bv)));
+        for (int bj = bj0; bj <= bj1; ++bj)
+            for (int bi = bi0; bi <= bi1; ++bi) t->springBuckets[bi + bj * t->bucketsPerSide].push_back(static_cast<int>(si));
     }
     // Game trails (D-G7): from start points spread over the tile core, follow the drainage tree downhill to the first
     // stream, lake or sea cell. Paths that get there (not too steep, not too long) become trails; where several meet,
@@ -860,6 +915,22 @@ void Hydrology::sampleRivers(const Tile& t, double x, double z, float weight, Sa
             out.width = r * 2.0f;
         }
     }
+    // Karst springs (D-G14): a round pot with steep sides; the rim stands a little above the water.
+    if (!t.springBuckets.empty())
+        for (int si : t.springBuckets[bi + bj * t.bucketsPerSide]) {
+            const Spring& sp = t.springs[si];
+            const float d = glm::length(p - sp.center);
+            const float r = sp.radius * (1.0f + 0.12f * (valueNoise(x, z, 2.0 / voxelSize_, 0x5B2) - 0.5f));
+            if (d > r + springRim_ + bankWidth_) continue;
+            out.spring = std::max(out.spring, (1.0f - smooth01(r, r + springRim_, d)) * scale);
+            if (d < r) {
+                shore.water = std::max(shore.water, sp.level);
+                const float q = d / r;
+                out.height = std::min(out.height, sp.level - sp.depth * std::sqrt(std::max(0.0f, 1.0f - q * q * q * q)) * scale);
+            } else {
+                shore.rim = std::max(shore.rim, sp.level + bankHeight_ - shoreSlope_ * (d - r));
+            }
+        }
 }
 
 Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
@@ -951,6 +1022,20 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
     out.water = shore.water;
     if (!(shore.water > out.height)) out.height = std::max(out.height, shore.rim);
     return out;
+}
+
+void Hydrology::springsNear(double x0, double z0, double x1, double z1, std::vector<Spring>& out) const {
+    if (!enabled_ || !springsOn_) return;
+    const double tileVox = static_cast<double>(coreCells_) * cellVox_;
+    for (i64 tz = static_cast<i64>(std::floor(z0 / tileVox)); tz <= static_cast<i64>(std::floor(z1 / tileVox)); ++tz)
+        for (i64 tx = static_cast<i64>(std::floor(x0 / tileVox)); tx <= static_cast<i64>(std::floor(x1 / tileVox)); ++tx) {
+            const auto t = tile(tx, tz);
+            const double cx0 = static_cast<double>(tx) * tileVox, cz0 = static_cast<double>(tz) * tileVox;
+            for (const Spring& sp : t->springs)
+                if (sp.center.x >= cx0 && sp.center.x < cx0 + tileVox && sp.center.y >= cz0 && sp.center.y < cz0 + tileVox &&
+                    sp.center.x >= x0 && sp.center.x <= x1 && sp.center.y >= z0 && sp.center.y <= z1)
+                    out.push_back(sp);
+        }
 }
 
 void Hydrology::fallsNear(double x0, double z0, double x1, double z1, std::vector<Fall>& out) const {

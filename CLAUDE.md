@@ -95,6 +95,7 @@ assets/          JSON-Daten (siehe README)
   Klammen (D-G12, `hydrology.gorges`): Bäche, die einen Rücken queren, bekommen Spalten mit senkrechten Wänden.
   Wasserfälle (D-G13, `hydrology.waterfalls`): Stromschnellen werden zu Fallstufen mit Tosbecken, Vorhang `waterfall`,
   Schaum `water_foam`; `waterfallsNear()` für Rendering/Sound, Testszene `scenes/waterfalls.json`.
+  Karstquellen (D-G14, `hydrology.springs`): Quelltöpfe an Bachquellen am Hangfuß, `springsNear()`, `scenes/springs.json`.
 
 ### GPU
 

@@ -1165,6 +1165,24 @@ Messung (lavapipe, `laterne` um 23 Uhr, 8 Bilder bei stehender Kamera): zeitlich
 zurückgeworfene Lampenlicht). Kosten nachts: indirekter Pass +17 bis +42 % (große Streuung), gesamt +3 bis +17 %; am
 Tag fallen die Lichter unter die Schwelle, nur die Auswahl-Schleife läuft.
 
+## D-G14 – Großformen V: Karstquellen (Quelltöpfe)
+Roadmap „Welt mit Charakter“, Punkt 4, letzter Teil; Grundlage für Punkt 7 („Quelltopf unter uralter Linde“).
+Ein Quelltopf ist eine runde, tiefe Quelle, aus der ein Bach abfließt. Er entsteht in der Hydrologie-Kachel
+(`hydrology.springs`) an der Quelle eines Bachlaufs:
+- **Ort**: Quellzelle eines Laufs (Kopf ohne Zuflüsse), nicht in einem See, über dem Meer, und am Fuß eines Hangs:
+  In `probe` (24 m) Abstand liegt das Gelände rundum höchstens `rise` (4 m) höher, in mindestens drei von acht
+  Richtungen halb so hoch. Der Bach muss mindestens 8 Zellen (64 m) frei abfließen, sonst wäre es nur ein Zulauf zum
+  See. Dann mit `chance` (gehasht je Quelle) ein Topf.
+- **Form**: runder Topf mit `radius` (2,5–6,5 m, leicht ausgefranst) und `depth` (2,5–6 m), steile Wände
+  (Profil 1 − q⁴); Wasser auf dem Quellspiegel; außen der übliche Uferwall (D-G3). Die Kachel speichert die Töpfe in
+  einem eigenen Bucket-Raster.
+- **Material**: unter Wasser dunkler Fels (`bedMaterial`, das Wasser wirkt tiefer), am Rand aufgebrochener Kalk
+  (`material`, Rauschen über 1,2 m).
+- **Abfrage** `WorldGenerator::springsNear(center, radius)` → Mitte (x, Spiegel, z), Radius, Tiefe; Töpfe ab
+  `poiRadius` (4 m) sind POIs („Quelltopf“).
+Häufigkeit ≈ 1 je 2–3 km². Kosten: Hydrologie-Kachel und Chunk-Generierung unverändert (Messstreuung). Testszene
+`scenes/springs.json`.
+
 ## D-R10 – Wasser in Bewegung: Wasserfälle, Schaum, Gischt
 Wunsch der Welt-Sitzung zu D-G13: Der Vorhang (`waterfall`/`waterfall_dark`) und der Schaum (`water_foam`) standen still,
 am Fuß fehlte die Gischt.
