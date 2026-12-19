@@ -42,6 +42,10 @@ Commit ändern und erzeugt keine Merge-Konflikte.
    `python3 scripts/export_chat.py --area <bereich> --title "Voxel: <bereich>"`. Dann schlägt sie dem Nutzer eine
    frische Sitzung vor. Die neue liest zuerst `CLAUDE.md`, diese Datei, das Status-Issue und die neueste Übergabe;
    im Chatverlauf schlägt sie nur gezielt nach (`grep`).
+   **Nachfolge startet „Voxel: main“**, nicht die Sitzung selbst: Nach dem Übergabe-PR bittet sie
+   „Voxel: main“ (`session_013DcUwJQWvtdAHRV3zZ3aVX`) per Nachricht, die Nachfolgerin zu starten (Bereich, Branch,
+   Pfad der Übergabe). „Voxel: main“ startet sie, archiviert die alte Sitzung und meldet die neue ID im
+   Status-Issue. So hängen alle Bereichs-Sitzungen unter „Voxel: main“ und die IDs bleiben aktuell.
 10. **Kein Warten im Leerlauf.** Blockiert? An einem unabhängigen Teil oder gegen eine vereinbarte Schnittstelle
     (Stub) weiterarbeiten und den Wartepunkt im Status-Issue kommentieren.
 
