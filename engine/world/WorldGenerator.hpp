@@ -304,6 +304,8 @@ private:
         float strata;
         float water = -1e30f; // river/lake surface (voxels) at this column, -inf if none (sea is separate)
         float lift = 0.0f;    // voxels a table mountain raises this column (D-G11): biomes see the height without it
+        float regional = 0.0f; // part of lift from the planet map's regional rise (D-G19); height windows of places
+                               // (pointsOfInterest min/maxHeight) are measured above it
         float fallTop = -1e30f, fallDist = 1e9f, foam = 0.0f; // waterfall curtain and pool foam (D-G13)
         float spring = 0.0f;                                  // karst spring pot and rim (D-G14)
         u8 waterKind = 0;     // 0 none/sea, 1 river, 2 lake/pond/bog pool

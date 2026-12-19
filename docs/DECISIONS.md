@@ -1559,6 +1559,26 @@ lagen ihre Höhen auf `climateDatum()`.
 - Offen: Phänologie und Laubfarben je Ort und für die Südhalbkugel (C2, nutzen noch das Klima aus `weather.json` und den
   Kalender); Monsun; Tagesgang nach Kontinentalität. Der Jahresgang der Startregion (± 19 °C, Sommer um 30 °C, Winter
   um −12 °C) ist sehr kontinental – Sache der Planetenkarte (D-G18), falls der Start milder sein soll.
+### D-G21 Welt auf der Planetenkarte III: Orte, Bookmarks, Szenen (A3c)
+- **Fehler aus D-G19 behoben**: `pointsOfInterest` → `minHeight`/`maxHeight` (Turm, Steinkreis, Ruinen, alte Eiche,
+  Hexenring, Findlinge, Hochsitz, Köhlerplatz, Klause, Hof) waren absolute Höhen (bis 60–90 m) – auf 300 m wurde kein
+  einziger dieser Orte mehr gesetzt. Sie gelten jetzt über dem regionalen Anstieg (`Composed::regional`, ohne
+  Tafelberg-Anhebung, damit die alte Welt bitgleich bleibt). Um den Start (4 km) wieder 115 Hochsitze, 94 Hexenringe,
+  86 Türme, 58 Ruinen, 11 Riesenfindlinge, 10 Köhlerplätze, 9 Klausen, 3 Höfe …
+- **Bookmarks, Szenen, Kamerapfad umgezogen** (Startdorf jetzt **Mühlbach**, 215/327/−668): Aufnahmen gleicher Stelle
+  zu Orten gebündelt; Orte mit Ziel (Dorf, Turm, Ruine, Köhlerplatz, Hochsitz, Klause, Hof, Findlinge, Felsbogen,
+  Hoodoos, Felsnadel, Tafelberg, Quelltopf, Wasserfall) zum nächsten freien Ort gleicher Art um den Start verschoben,
+  Kamera mit demselben Versatz zum Ziel; Orte ohne Ziel (Jungwald, Waldmantel, Moos, Sandwald, Nordhang, Wildwechsel,
+  Hohlweg, Geröll) an die nächste Stelle gleichen Bioms, Höhe über Boden wie vorher; Höhlen neu mit `--find-caves`
+  (Amethyst, Kalkstein, Moos unter Mühlbach); `paths.json` → `rundflug` um den Dorfversatz verschoben. Kamera stets
+  ≥ 1,7 m über Boden/Wasser. `overview.json` ist damit die neue Regressionsreferenz (Vorher-Bilder vor A3 sind nicht
+  vergleichbar). Werkzeug: `docs/history/worldgen/tools/query.cpp` (Boden/Biom/POIs/Biomsuche im Stapel).
+- Themen-Szenen ohne eindeutiges Ziel (Kanten, Moos, Standorte, Alter, Wildwechsel, Klammen) zeigen jetzt eine
+  passende, aber nicht unbedingt die schönste Stelle – bei Arbeit am jeweiligen Thema nachjustieren.
+  Von Hand nachgestellt (lavapipe-Proben): Hof von Süden erhöht, `hof_nah` = derselbe Hof von Westen (die anderen
+  Höfe stehen im Wald), Felsbogen erhöht, `fall_becken` = Klamm-Wasserfall von unten, Tropfsteinhöhle mit Blick in den
+  Gang. Die Ruinen sind von außen kaum zu erkennen (`ruinen`, `ruine_efeu`) – offen.
+
 
 ## D-W20 – Phänologie je Ort
 Abschnitt C2 aus `docs/ideas/planet-klima.md`, Fortsetzung von D-W19.

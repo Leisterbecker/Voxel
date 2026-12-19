@@ -814,7 +814,8 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
     const float mesaLift = mesaHeight(x, z, h) - h;
     h += mesaLift;
     h += relief(x, z, h);
-    const float lift = mesaLift + biomeLift(r, h - mesaLift);
+    const float regional = biomeLift(r, h - mesaLift);
+    const float lift = mesaLift + regional;
     float river = 0.0f;
     float water = -1e30f;
     if (hydro_->enabled()) {
@@ -832,6 +833,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         c.fallTop = hs.fallTop, c.fallDist = hs.fallDist, c.foam = hs.foam;
         c.spring = hs.spring;
         c.lift = lift;
+        c.regional = regional;
         c.biome = climateBiome(selectBiome(h - lift, temp, humid, r.detail * 0.03f), r, h, r.detail * 0.03f);
         auto allowed = [&](int special) {
             if (special < 0) return false;
@@ -882,6 +884,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
     c.rawHeight = h;
     c.height = applySettlements ? settle(h, x, z, nullptr, nullptr) : h;
     c.lift = lift;
+    c.regional = regional;
     c.biome = climateBiome(selectBiome(c.height - lift, temp, humid, r.detail * 0.03f), r, c.height, r.detail * 0.03f);
     c.river = river;
     c.strata = r.strata;
@@ -1168,7 +1171,7 @@ WorldGenerator::Poi WorldGenerator::buildPoi(int type, i64 cellX, i64 cellZ) con
     Composed c = compose(raw, x, z, false);
     c.height = settleVillages(c.rawHeight, x, z, nullptr, &inVillage);
     if (inVillage || c.river > 0.01f) return p;
-    if (c.height < d.minHeight || c.height > d.maxHeight) return p;
+    if (c.height - c.regional < d.minHeight || c.height - c.regional > d.maxHeight) return p; // above the region (D-G19)
     if (c.rawHeight < std::max(seaLevel_, c.water) + 0.3f / voxelSize_) return p;
     if (std::find(d.biomes.begin(), d.biomes.end(), c.biome) == d.biomes.end() &&
         std::find(d.biomes.begin(), d.biomes.end(), rootBiome(c.biome)) == d.biomes.end())
