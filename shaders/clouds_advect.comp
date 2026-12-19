@@ -13,6 +13,11 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 void main() {
     ivec2 p = ivec2(gl_GlobalInvocationID.xy);
     if (any(greaterThanEqual(p, CLOUD_MAP_SIZE))) return;
+    // Below the layer the lower half (directions under the horizon) holds no clouds: cleared, not moved (D-W21).
+    if (p.y < CLOUD_MAP_SIZE.y / 2 && cameraWorldMeters().y < A.clouds.z) {
+        imageStore(cloudMap[curBuf()], p, vec4(0.0));
+        return;
+    }
     vec3 off = A.cloudMotion.xyz;
     vec4 c;
     if (dot(off, off) < 1e-8) {

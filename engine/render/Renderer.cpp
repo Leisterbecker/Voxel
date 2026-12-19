@@ -61,7 +61,7 @@ constexpr VkExtent2D SKY_VIEW_LUT_SIZE{192, 108};
 constexpr VkExtent2D SUN_SHADOW_SIZE{512, 512};
 constexpr VkExtent2D PRECIP_MAP_SIZE{512, 512}; // must match weather.glsl
 constexpr VkExtent2D INTERACTION_SIZE{256, 256}; // must match weather.glsl (D-W8)
-constexpr VkExtent2D CLOUD_MAP_SIZE{1536, 384};  // must match atmosphere.glsl (D-W12)
+constexpr VkExtent2D CLOUD_MAP_SIZE{1536, 768};  // must match atmosphere.glsl (D-W12; whole sphere D-W21)
 constexpr VkExtent2D SNOW_MAP_SIZE{1024, 1024};  // must match snow.glsl (D-R6)
 constexpr VkExtent2D SNOW_MAX_SIZE{144, 128};    // 128^2 cells of 8^2 columns + 16^2 cells of 64^2 columns
 

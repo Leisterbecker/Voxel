@@ -68,8 +68,10 @@ void main() {
     // Haze and fog: analytic beyond the volumetric range, volumetric light (shadowed, half resolution) in front.
     // albedo.w: distance in level-0 voxels, -2 = sky (fogged up to A.hazeTint.w meters), -1 = no fog (debug views).
     if (albedo.w >= 0.0 || albedo.w < -1.5) {
-        float distM = albedo.w >= 0.0 ? albedo.w * U.camPos.w : A.hazeTint.w;
+        float distM = albedo.w >= 0.0 ? albedo.w * U.camPos.w : skyHazeDistance(cameraRay(vec2(px), size));
         bool volumetric = A.volume.x > 0.5;
+        // Clouds in front of the surface (weather, D-W21): peaks in the clouds, a sea of clouds over the valleys.
+        if (albedo.w >= 0.0) col = applyCloudsToSurface(col, cameraRay(vec2(px), size), distM);
         col = applyAerial(col, cameraRay(vec2(px), size), volumetric ? min(A.volume.y, distM) : 0.0, distM);
         // Rain shafts under distant showers (D-W15, weather): the sky looks through them up to the cloud base.
         col = applyRainShafts(col, cameraRay(vec2(px), size), albedo.w >= 0.0 ? distM : 1e9, px);
