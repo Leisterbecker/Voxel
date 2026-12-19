@@ -35,13 +35,17 @@ template <class F> void parallelRows(int rows, F&& f) {
     for (auto& j : jobs) j.get();
 }
 
-// Fills `out` (w*h) with seamless torus noise; positions in meters.
-void torusField(const NoiseField& n, int w, int h, double cell, std::vector<float>& out) {
+// Fills `out` (w*h) with seamless torus noise; positions in meters, optionally displaced by warp fields (cells * scale).
+void torusField(const NoiseField& n, int w, int h, double cell, std::vector<float>& out, const std::vector<float>* wx = nullptr,
+                const std::vector<float>* wz = nullptr, double warpScale = 0.0) {
     out.resize(static_cast<size_t>(w) * h);
     parallelRows(h, [&](int j0, int j1) {
         std::vector<double> xs(w), zs(w);
         for (int j = j0; j < j1; ++j) {
-            for (int i = 0; i < w; ++i) xs[i] = i * cell, zs[i] = j * cell;
+            for (int i = 0; i < w; ++i) {
+                const size_t k = static_cast<size_t>(j) * w + i;
+                xs[i] = (i + (wx ? (*wx)[k] * warpScale : 0.0)) * cell, zs[i] = (j + (wz ? (*wz)[k] * warpScale : 0.0)) * cell;
+            }
             n.torus2D(out.data() + static_cast<size_t>(j) * w, w, xs.data(), zs.data(), w * cell, h * cell);
         }
     });
@@ -141,7 +145,15 @@ PlanetMap::PlanetMap(const nlohmann::json& def, int seed) {
         NoiseField nx(noiseDef(def, "plateWarpX", 1.0 / 1.3e6, 3), seed, 1.0f), nz(noiseDef(def, "plateWarpZ", 1.0 / 1.3e6, 3), seed + 17, 1.0f);
         torusField(nx, w_, h_, cell_, warpX);
         torusField(nz, w_, h_, cell_, warpZ);
-        for (size_t k = 0; k < N; ++k) warpX[k] *= static_cast<float>(warpKm / km), warpZ[k] *= static_cast<float>(warpKm / km);
+        // A second, finer warp bends the borders on a smaller scale, so plates (and mountain belts) are not polygons.
+        std::vector<float> fx, fz;
+        const double fineKm = def.value("plateWarpFineKm", 80.0);
+        torusField(NoiseField(noiseDef(def, "plateWarpFineX", 1.0 / 2.6e5, 3), seed, 1.0f), w_, h_, cell_, fx);
+        torusField(NoiseField(noiseDef(def, "plateWarpFineZ", 1.0 / 2.6e5, 3), seed + 29, 1.0f), w_, h_, cell_, fz);
+        for (size_t k = 0; k < N; ++k) {
+            warpX[k] = static_cast<float>((warpX[k] * warpKm + fx[k] * fineKm) / km);
+            warpZ[k] = static_cast<float>((warpZ[k] * warpKm + fz[k] * fineKm) / km);
+        }
     }
     plate_.resize(N);
     parallelRows(h_, [&](int j0, int j1) {
@@ -175,15 +187,17 @@ PlanetMap::PlanetMap(const nlohmann::json& def, int seed) {
         }
     }
 
-    // --- Crust: blurred continental plates plus noise; land where it exceeds the quantile for the land share.
+    // --- Crust: continents are not whole plates. A warped, many-octave noise shapes them; the continental plates only
+    // add a broad, strongly blurred tendency (so their polygons don't show). Land above the quantile for the land share.
     crust_.resize(N);
-    for (size_t k = 0; k < N; ++k) crust_[k] = plates_[plate_[k]].continental ? 1.0f : 0.0f;
-    blurTorus(crust_, w_, h_, std::max(1, static_cast<int>(def.value("crustBlurKm", 110.0) / km / 2.0)), 3);
+    for (size_t k = 0; k < N; ++k) crust_[k] = plates_[plate_[k]].continental ? 0.5f : -0.5f;
+    blurTorus(crust_, w_, h_, std::max(1, static_cast<int>(def.value("crustBlurKm", 300.0) / km / 2.0)), 3);
     {
         std::vector<float> n;
-        torusField(NoiseField(noiseDef(def, "crust", 1.0 / 7.0e5, 5), seed, 1.0f), w_, h_, cell_, n);
-        const float amp = def.value("crustNoise", 0.55f);
-        for (size_t k = 0; k < N; ++k) crust_[k] += amp * n[k];
+        torusField(NoiseField(noiseDef(def, "crust", 1.0 / 1.5e6, 7), seed, 1.0f), w_, h_, cell_, n, &warpX, &warpZ,
+                   def.value("crustWarp", 1.3));
+        const float amp = def.value("crustNoise", 1.0f), plateW = def.value("crustPlates", 0.55f);
+        for (size_t k = 0; k < N; ++k) crust_[k] = plateW * crust_[k] + amp * n[k];
     }
     landLevel_ = quantile(crust_, 1.0f - def.value("landShare", 0.32f));
 
@@ -244,7 +258,8 @@ PlanetMap::PlanetMap(const nlohmann::json& def, int seed) {
     torusField(NoiseField(noiseDef(def, "ridges", 1.0 / 9.0e4, 5, "ridged"), seed, 1.0f), w_, h_, cell_, nRidged);
     torusField(NoiseField(noiseDef(def, "detail", 1.0 / 6.0e4, 5), seed, 1.0f), w_, h_, cell_, nDetail);
     torusField(NoiseField(noiseDef(def, "arcs", 1.0 / 1.2e5, 3), seed, 1.0f), w_, h_, cell_, nArc);
-    std::vector<float> nHigh, base(N);
+    std::vector<float> nHigh, nSeg, base(N);
+    torusField(NoiseField(noiseDef(def, "segments", 1.0 / 5.0e5, 3), seed, 1.0f), w_, h_, cell_, nSeg);
     torusField(NoiseField(noiseDef(def, "highland", 1.0 / 1.1e6, 4), seed, 1.0f), w_, h_, cell_, nHigh);
     const float highland = def.value("highland", 1300.0f), highlandFrom = def.value("highlandFrom", 0.55f);
     elev_.resize(N);
@@ -271,8 +286,10 @@ PlanetMap::PlanetMap(const nlohmann::json& def, int seed) {
                     const u64 pair = hash2(std::min(a, b), std::max(a, b), static_cast<u64>(seed) ^ 0x0A6E);
                     const float age = hashToFloat(pair); // 0 young .. 1 old orogen
                     const bool otherCont = plates_[b].continental;
+                    // Belts vary along the border (segments, gaps, saddles) instead of following it as one straight wall.
+                    const float along = 0.25f + 0.75f * smooth(-0.6f, 0.6f, nSeg[k]);
                     if (cv > 0.08f) {
-                        const float kc = smooth(0.08f, 0.55f, cv);
+                        const float kc = smooth(0.08f, 0.55f, cv) * along;
                         if (cw > 0.05f) { // continental side: mountain belt with a wide rise behind it
                             const float youth = 1.0f - 0.7f * age, wsc = 1.0f + age;
                             const float ridge = std::exp(-sq((d - ridgeKm * 0.7f * wsc) / (ridgeKm * wsc)));
