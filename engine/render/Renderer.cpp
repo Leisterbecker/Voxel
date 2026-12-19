@@ -63,7 +63,7 @@ constexpr VkExtent2D PRECIP_MAP_SIZE{512, 512}; // must match weather.glsl
 constexpr VkExtent2D CANOPY_MAP_SIZE{512, 512}; // must match litter.glsl (D-R15)
 constexpr float CANOPY_TEXEL = 0.5f;             // m per canopy map texel (512 x 0.5 m = 256 m)
 constexpr VkExtent2D INTERACTION_SIZE{256, 256}; // must match weather.glsl (D-W8)
-constexpr VkExtent2D CLOUD_MAP_SIZE{1536, 384};  // must match atmosphere.glsl (D-W12)
+constexpr VkExtent2D CLOUD_MAP_SIZE{1536, 768};  // must match atmosphere.glsl (D-W12; whole sphere D-W21)
 constexpr VkExtent2D SNOW_MAP_SIZE{1024, 1024};  // must match snow.glsl (D-R6)
 constexpr VkExtent2D SNOW_MAX_SIZE{144, 128};    // 128^2 cells of 8^2 columns + 16^2 cells of 64^2 columns
 
