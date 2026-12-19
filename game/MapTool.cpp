@@ -45,7 +45,8 @@ int findPlace(const LaunchOptions& options) {
     materials.loadFromJson(loadAsset("materials.json"));
     StructureLibrary structures;
     structures.load(loadAsset("structures.json"), materials, levels, voxelSize);
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), materials, structures, voxelSize, levels);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), materials, structures,
+                       voxelSize, levels);
 
     const auto targets = searchTargets(gen);
     const SearchTarget* t = findSearchTarget(targets, options.find);
