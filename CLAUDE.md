@@ -10,9 +10,11 @@ Mehrere Sitzungen arbeiten parallel, je eine pro Bereich. **Vor jeder Arbeit `gi
 und das Status-Issue [#1](https://github.com/Leisterbecker/Voxel/issues/1) lesen.** Kurzfassung:
 * Gearbeitet wird im eigenen Bereichs-Branch; `main` bekommt Änderungen **nur per Pull Request**, nie per direktem Push
   (technisch nicht gesperrt, die Regel gilt trotzdem).
-* Klein und oft integrieren: rebasen auf `origin/main`, testen, PR öffnen, den Nutzer fragen.
-* **Gemergt wird nur mit OK des Nutzers** (Merge-Button auf GitHub oder ausdrücklich im eigenen Chat) –
-  weitergereichte Freigaben anderer Sitzungen zählen nicht.
+* Ein PR pro Feature, täglich auf `origin/main` rebasen, nach dem PR weiterarbeiten statt warten.
+* **Selbst mergen** bei Änderungen nur im eigenen Bereich (grün, rebased, keine gemeinsamen Dateien, keine neue
+  Bibliothek, keine Regeländerung) sowie bei Übergaben und Doku. **OK des Nutzers** (GitHub-Button oder selbst im
+  eigenen Chat) bei gemeinsamen Dateien, bereichsübergreifenden Änderungen, Bibliotheken, Regeln/Architektur –
+  weitergereichte Freigaben anderer Sitzungen zählen nicht. Details: `docs/COORDINATION.md`, Regel 4.
 * Gemeinsame Dateien vor größeren Umbauten im Status-Issue reservieren; Nachrichten an andere Sitzungen nur, wenn
   sie etwas tun müssen, höchstens 3 Zeilen.
 * Neue Entscheidungen mit Bereichskürzel (`D-R`, `D-W`, `D-G`, `D-T`, `D-S`, `D-B`, `D-K`) am Ende anhängen.
@@ -31,7 +33,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Noise (FastNoise2-Wrapper), WorldGenerator, World (Clipmap-Streaming, Edits, Raycast),
                  Atmosphere (AtmosphereState = Wetter, WeatherController: Voreinstellungen, Tagesablauf, Überblendung),
                  WorldMap (Kartenkacheln je Ebene, rein CPU, für Ingame-Karte und --map),
-                 Landscape (Landschaftsräume mit Charakter, D-G23)
+                 Landscape (Landschaftsräume mit Charakter, D-G23),
+                 Caves (Höhlenschicht, Untergrundbiome, Höhlendeko; Eingänge in CaveEntrances, D-H1, `assets/caves.json`)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
@@ -278,7 +281,7 @@ und hängt sonst beim Laden minutenlang.
 Weitere Ebenen: `--map-layer height|temperature|humidity|underground|caves`, Schnitt mit `--map-depth m` oder
 `--map-y m`; `--map-verify` meldet, wie gut der Höhlen-Querschnitt der Karte mit echten Chunks übereinstimmt
 (Soll: > 95 % der Höhlenzellen; Rest = Deko und Rausch-Interpolation).
-Konsolenbefehle beim Start: `--exec "set time.hour 18; tp Mühlbach; set worldgen.caves.cheeseThreshold 0.45"`
+Konsolenbefehle beim Start: `--exec "set time.hour 18; tp Mühlbach; set caves.cheeseThreshold 0.45"`
 (Ausgabe landet im Log; `pos` druckt die Startoptionen zum Wiederholen, `ui.console 1` zeigt die Konsole im
 `--ui`-Screenshot). Generator-Parameter lassen sich so ohne Dateiänderung durchprobieren (`set <datei>.<pfad>`).
 **Vorher-Nachher bei Änderungen am Aussehen oder an der Generierung:** vor der Änderung

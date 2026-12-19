@@ -57,7 +57,7 @@ int runAudioTest(const LaunchOptions& options) {
     materials.loadFromJson(loadAsset("materials.json"));
     StructureLibrary structures;
     structures.load(loadAsset("structures.json"), materials, worldSettings.levels, voxelSize);
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), materials, structures, voxelSize, worldSettings.levels);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), materials, structures, voxelSize, worldSettings.levels);
     JobSystem jobs(settings.value("workerThreads", 0));
     NullSink sink;
     World world(worldSettings, gen, materials, jobs, sink);

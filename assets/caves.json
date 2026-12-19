@@ -1,0 +1,61 @@
+{
+  "//": "Hoehlen und Untergrund (Bereich caves): Parameter der Hoehlenschicht, Eingaenge (D-G1), Hoehlen-Rauschfelder und Untergrundbiome. Code: engine/world/Caves.cpp, CaveEntrances.cpp. Konsole: set caves.<pfad> <wert>.",
+  "entrances": {
+    "//": "Cave entrances (D-G1): one candidate per cell (m); type by terrain; depth range (m) down to a chamber.",
+    "cellSize": 160.0, "chance": 0.45, "depth": [15.0, 35.0], "rootTree": "oak_ancient",
+    "weights": { "hillside": 1.0, "sinkhole": 0.8, "roots": 0.5, "mine": 0.5, "seaCave": 1.0 }
+  },
+  "minDepth": 3.0,
+  "maxLevel": 2,
+  "cheeseThreshold": 0.5,
+  "tunnelWidth": 0.085,
+  "noise": {
+    "caveCheese": { "type": "fbm", "frequency": 0.022, "octaves": 3, "seed": 10 },
+    "caveTunnelA": { "type": "simplex", "frequency": 0.016, "seed": 11 },
+    "caveTunnelB": { "type": "simplex", "frequency": 0.016, "seed": 12 },
+    "undergroundA": { "type": "simplex", "frequency": 0.005, "seed": 13 },
+    "undergroundB": { "type": "simplex", "frequency": 0.005, "seed": 14 }
+  },
+  "underground": [
+    {
+      "name": "stone_caves", "label": "Steinhoehlen", "mapColor": "#8c8c8c", "center": [0.0, 0.0], "seepage": 0.35,
+      "decorations": [
+        { "type": "stalactite", "material": "stone_dark", "density": 0.004 },
+        { "type": "stalagmite", "material": "stone", "density": 0.003 }
+      ]
+    },
+    {
+      "name": "mossy_caves", "label": "Mooshoehlen", "mapColor": "#4f9a3a", "center": [0.35, 0.25], "maxDepth": 50, "floor": "moss", "seepage": 0.7,
+      "surfaceAffinity": { "forest": 0.35, "birch_forest": 0.3, "meadow": 0.15 },
+      "decorations": [
+        { "type": "vine", "material": "vine", "density": 0.04 },
+        { "type": "mushroom", "material": "mushroom_stem", "material2": "glowshroom_cap", "density": 0.003 }
+      ]
+    },
+    {
+      "name": "crystal_caves", "label": "Kristallhoehlen", "mapColor": "#a070e0", "center": [-0.4, 0.3], "minDepth": 20, "caveBias": 0.06, "seepage": 0.25,
+      "wall": "amethyst_rock", "floor": "amethyst_rock", "ceiling": "amethyst_rock",
+      "decorations": [ { "type": "crystal", "material": "amethyst_crystal", "density": 0.012 } ]
+    },
+    {
+      "name": "dripstone_caves", "label": "Tropfsteinhoehlen", "mapColor": "#c9a070", "center": [0.15, -0.4], "seepage": 0.95,
+      "wall": "limestone", "floor": "limestone", "ceiling": "limestone",
+      "surfaceAffinity": { "badlands": 0.5 },
+      "decorations": [
+        { "type": "stalactite", "material": "limestone", "density": 0.025 },
+        { "type": "stalagmite", "material": "limestone", "density": 0.015 }
+      ]
+    },
+    {
+      "name": "frozen_caves", "label": "Eishoehlen", "mapColor": "#a8dcf2", "center": [0.45, -0.1], "maxDepth": 60, "seepage": 0.1,
+      "wall": "ice", "floor": "snow", "ceiling": "ice",
+      "surfaceAffinity": { "snow": 0.8, "taiga": 0.35 },
+      "decorations": [ { "type": "stalactite", "material": "ice", "density": 0.02 } ]
+    },
+    {
+      "name": "magma_depths", "label": "Magmatiefen", "mapColor": "#c0402a", "center": [-0.3, -0.35], "minDepth": 70, "caveBias": 0.05, "seepage": 0.0,
+      "wall": "basalt", "floor": "basalt", "ceiling": "basalt", "liquid": "lava", "liquidBelow": -95,
+      "decorations": [ { "type": "stalagmite", "material": "basalt", "density": 0.01 } ]
+    }
+  ]
+}

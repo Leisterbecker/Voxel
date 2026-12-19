@@ -1,0 +1,14 @@
+# Verlauf: caves
+
+Bereich Höhlen und Untergrund (Sitzung „Voxel: caves“, Branch `caves`): Höhlenformen und -systeme, Untergrundbiome,
+Höhleneingänge, Dekorationen, später Erzadern, Untergrundseen und unterirdische Flüsse. Code in
+`engine/world/Caves.cpp` und `engine/world/CaveEntrances.cpp`, Daten in `assets/caves.json` (D-H1).
+
+Übergaben (`handoff-<datum>.md`) und gesicherte Chatverläufe der Sitzungen dieses Bereichs, älteste zuerst.
+
+## Werkzeuge (`tools/`)
+Bauen wie die worldgen-Werkzeuge gegen `build/libengine.a`:
+`TOOLS=/tmp/tools docs/history/worldgen/tools/build.sh $PWD/docs/history/caves/tools/<quelle>.cpp /tmp/tools/<ziel>`.
+- `chunkhash.cpp`: Hash über Chunks (Ebene 0–3, Start + Höhleneingänge, Oberfläche bis 120 m Tiefe) und Punktabfragen
+  (`sampleCaves`, `undergroundBiomeAt`) – Nachweis für bitgleiche Umbauten. Für Stände vor D-H1 (ohne `caves.json`) mit
+  `-DOLD_CTOR` übersetzen. Vom Repo-Wurzelverzeichnis aus starten.

@@ -1,5 +1,5 @@
 {
-  "//": "Standard-Szene fuer Vorher-Nachher-Vergleiche. Ohne GPU: xvfb-run -a voxelgame --settings scenes/headless.json --scene scenes/overview.json --out vorher; danach --out nachher; dann voxelgame --compare vorher nachher. Felder je Aufnahme: name, bookmark oder pos/look, hour, debugView, fov, ui, commands; mit path/frames eine Bildserie entlang eines Pfads. Optional oben: settings (Merge-Patch auf settings.json), patches ({\"worldgen.caves.cheeseThreshold\": 0.45}), paths, timeout.",
+  "//": "Standard-Szene fuer Vorher-Nachher-Vergleiche. Ohne GPU: xvfb-run -a voxelgame --settings scenes/headless.json --scene scenes/overview.json --out vorher; danach --out nachher; dann voxelgame --compare vorher nachher. Felder je Aufnahme: name, bookmark oder pos/look, hour, debugView, fov, ui, commands; mit path/frames eine Bildserie entlang eines Pfads. Optional oben: settings (Merge-Patch auf settings.json), patches ({\"caves.cheeseThreshold\": 0.45}), paths, timeout.",
   "size": [960, 540],
   "defaults": { "hour": 10, "debugView": 0 },
   "shots": [
