@@ -33,7 +33,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Noise (FastNoise2-Wrapper), WorldGenerator, World (Clipmap-Streaming, Edits, Raycast),
                  Atmosphere (AtmosphereState = Wetter, WeatherController: Voreinstellungen, Tagesablauf, Überblendung),
                  WorldMap (Kartenkacheln je Ebene, rein CPU, für Ingame-Karte und --map),
-                 Landscape (Landschaftsräume mit Charakter, D-G23)
+                 Landscape (Landschaftsräume mit Charakter, D-G23),
+                 Caves (Höhlenschicht, Untergrundbiome, Höhlendeko; Eingänge in CaveEntrances, D-H1, `assets/caves.json`)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
@@ -280,7 +281,7 @@ und hängt sonst beim Laden minutenlang.
 Weitere Ebenen: `--map-layer height|temperature|humidity|underground|caves`, Schnitt mit `--map-depth m` oder
 `--map-y m`; `--map-verify` meldet, wie gut der Höhlen-Querschnitt der Karte mit echten Chunks übereinstimmt
 (Soll: > 95 % der Höhlenzellen; Rest = Deko und Rausch-Interpolation).
-Konsolenbefehle beim Start: `--exec "set time.hour 18; tp Mühlbach; set worldgen.caves.cheeseThreshold 0.45"`
+Konsolenbefehle beim Start: `--exec "set time.hour 18; tp Mühlbach; set caves.cheeseThreshold 0.45"`
 (Ausgabe landet im Log; `pos` druckt die Startoptionen zum Wiederholen, `ui.console 1` zeigt die Konsole im
 `--ui`-Screenshot). Generator-Parameter lassen sich so ohne Dateiänderung durchprobieren (`set <datei>.<pfad>`).
 **Vorher-Nachher bei Änderungen am Aussehen oder an der Generierung:** vor der Änderung

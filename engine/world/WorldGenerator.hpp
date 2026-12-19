@@ -21,6 +21,8 @@
 #include "world/Site.hpp"
 #include "world/Structures.hpp"
 
+#include <array>
+#include <functional>
 #include <list>
 #include <memory>
 #include <mutex>
@@ -184,8 +186,9 @@ struct PointOfInterest {
 
 class WorldGenerator {
 public:
-    WorldGenerator(const nlohmann::json& worldgen, const nlohmann::json& biomes, const MaterialRegistry& materials,
-                   const StructureLibrary& structures, float voxelSize, int levels);
+    // `caves` = assets/caves.json (cave parameters, entrances, cave noise, underground biomes).
+    WorldGenerator(const nlohmann::json& worldgen, const nlohmann::json& biomes, const nlohmann::json& caves,
+                   const MaterialRegistry& materials, const StructureLibrary& structures, float voxelSize, int levels);
     ~WorldGenerator();
 
     struct Result {
@@ -494,9 +497,23 @@ private:
     Poi buildPoi(int type, i64 cellX, i64 cellZ) const;
     bool reserved(double x, double z) const;
     void reservedCircles(double x0, double z0, double x1, double z1, std::vector<dvec3>& out) const;
+    // Caves and underground biomes (Caves.cpp).
+    void loadCaves(const nlohmann::json& caves, const std::function<int(const std::string&)>& biomeIndex);
     int undergroundBiome(float a, float b, float depthMeters, int surfaceBiome) const;
     // Shared by chunk generation and sampleCaves: is this point (depth below surface in voxels) cave space?
     bool caveCarved(float cheese, float tunnelA, float tunnelB, float depth, const UndergroundBiome& u) const;
+    // Cave noise of one chunk: half-resolution lattice for the cave shape, 1/8 for the underground biomes.
+    struct CaveNoise {
+        static constexpr int CN = CHUNK_SIZE / 2 + 1, UN = CHUNK_SIZE / 8 + 1;
+        std::array<float, CN * CN * CN> cheese, tunA, tunB;
+        std::array<float, UN * UN * UN> ugA, ugB;
+    };
+    void sampleCaveNoise(CaveNoise& c, i64vec3 origin, int step) const;
+    // Rock voxel `m` at chunk-local (x, y, z), `depth` voxels below the surface: cave air/liquid or `m`; records the
+    // underground biome in `ug`.
+    MaterialId carveCave(const CaveNoise& c, int x, int y, int z, float depth, float wy, int surfaceBiome, MaterialId m,
+                         u8* ug) const;
+    void decorateCaves(MaterialId* ws, const u8* ug, int level, i64vec3 origin) const;
     // Cave entrances (CaveEntrances.cpp).
     const CaveEntrance& entrance(i64 cellX, i64 cellZ) const;
     CaveEntrance buildEntrance(i64 cellX, i64 cellZ) const;

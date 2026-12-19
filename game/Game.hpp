@@ -116,7 +116,7 @@ public:
     // --- Assets and hot reload (GameAssets.cpp) ---
     // The JSON files after the --settings override and console patches.
     struct AssetJson {
-        nlohmann::json settings, materials, structures, worldgen, biomes;
+        nlohmann::json settings, materials, structures, worldgen, biomes, caves;
         bool operator==(const AssetJson&) const = default;
     };
     struct LoadedAssets {
