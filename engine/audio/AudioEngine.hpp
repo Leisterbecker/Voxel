@@ -2,12 +2,14 @@
 // Thin layer over miniaudio: device (or offline rendering), bus groups, a fixed pool of voices and the
 // environment reverb. Knows nothing about the world; AudioSystem decides what plays where.
 //
-// Signal flow per voice:  sound (decoded clip or stream, pitch, 3D panning + distance attenuation)
-//                           -> VoiceNode (occlusion gain + low-pass)  --out 0-->  bus group (sfx/ambience/...) -> master
+// Signal flow per voice:  sound (decoded clip or stream, pitch, 3D panning + distance attenuation; with HRTF only
+//                           the clip, distance and direction go to the VoiceNode)
+//                           -> VoiceNode (occlusion gain + low-pass [+ HRTF convolution, D-S7])  --out 0-->  bus group (sfx/ambience/...) -> master
 //                                                                     --out 1-->  ReverbNode (FDN, shared)       -> master
 // All calls happen on the main thread; miniaudio's node graph is safe against its audio thread.
 #include "audio/AudioTypes.hpp"
 
+#include <filesystem>
 #include <memory>
 #include <string>
 
@@ -19,7 +21,10 @@ struct EngineConfig {
     bool offline = false;   // no device: the mix is pulled with render() (tests, WAV output)
     u32 sampleRate = 48000; // offline only; with a device the device's native rate is used
     int voices = 48;
+    std::filesystem::path hrtfFile; // baked HRTF set (D-S7); missing -> spherical head model
 };
+
+constexpr float HRTF_MIN_DISTANCE = 0.25f; // m; closer sources (own body) are not HRTF-filtered
 
 using VoiceId = u32; // 0 = none
 
@@ -61,6 +66,10 @@ public:
     void collect();
 
     void setListener(vec3 forward, vec3 up);
+    // Binaural rendering for headphones (D-S7): applies to spatial voices from their next update().
+    void setHrtf(bool on);
+    bool hrtf() const;
+    std::string hrtfDescription() const;
     void setReverb(const AcousticState& s);
     void setVolumes(float master, const float* busVolumes);
     // Offline mode: mixes `frames` stereo frames (interleaved float) into `out`.
