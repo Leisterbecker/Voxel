@@ -389,7 +389,7 @@
       ]
     },
     {
-      "name": "krummholz", "label": "Krummholz", "mapColor": "#4f6b3a", "special": "climate",
+      "name": "krummholz", "cliffSlope": 1.0, "label": "Krummholz", "mapColor": "#4f6b3a", "special": "climate",
       "//": "Guertel knapp unter der Baumgrenze (D-G22): Latschen in Gruppen, Kuemmerfichten, Bergwiese dazwischen",
       "surface": "mountain_grass", "subsurface": "dirt", "cliff": "stone", "underwater": "gravel",
       "strata": ["stone", "stone_dark", "stone_light"], "strataThickness": 2.0,
@@ -408,7 +408,7 @@
                      {"layer": "floor", "structure": "stones_small", "density": 0.03}]
     },
     {
-      "name": "tundra", "label": "Tundra", "mapColor": "#8a8a5c", "special": "climate",
+      "name": "tundra", "cliffSlope": 0.75, "label": "Tundra", "mapColor": "#8a8a5c", "special": "climate",
       "//": "Ueber der Baumgrenze und im hohen Norden (D-G22): Zwergstraeucher, Flechten, Moos, Steine, keine Baeume",
       "surface": "tundra_ground", "subsurface": "gravel", "cliff": "stone", "underwater": "gravel",
       "strata": ["stone", "stone_dark", "stone_light"], "strataThickness": 2.0,
@@ -428,7 +428,7 @@
                      {"layer": "large", "structure": "boulder_bare", "density": 0.008, "clearing": false}]
     },
     {
-      "name": "glacier", "label": "Firn und Eis", "mapColor": "#e8f0f8", "special": "climate",
+      "name": "glacier", "cliffSlope": 0.9, "label": "Firn und Eis", "mapColor": "#e8f0f8", "special": "climate",
       "//": "Wo selbst der waermste Monat unter ~1 C bleibt (D-G20/D-G22): Firn, keine Pflanzen",
       "surface": "firn", "subsurface": "ice", "cliff": "stone", "underwater": "gravel",
       "strata": ["stone", "stone_dark"], "strataThickness": 2.0,

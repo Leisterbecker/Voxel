@@ -137,6 +137,7 @@ Hydrology::Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelV
         const auto& f = cfg["waterfalls"];
         fallsOn_ = true;
         fallSlope_ = f.value("slope", 0.2f);
+        fallChance_ = f.value("chance", 1.0f);
         fallHeight_ = vec2(f.at("height")[0].get<float>(), f.at("height")[1].get<float>()) * toVox;
         plungeDepth_ = f.value("plungeDepth", 1.5f) * toVox;
         plungeLength_ = f.value("plungeLength", 8.0f) * toVox;
@@ -602,6 +603,12 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
                 }
                 size_t j = i + 1;
                 while (j + 1 < S && open(j + 1) && slopeAt(j) >= fallSlope_ * 0.5f) ++j;
+                // Only some runs become falls (a resistant rock step); the others stay rapids and cascades.
+                if (fallChance_ < 1.0f &&
+                    hashToFloat(hash2(static_cast<i64>(smooth[i].p.x), static_cast<i64>(smooth[i].p.y), seed + 91)) >= fallChance_) {
+                    i = j;
+                    continue;
+                }
                 size_t b = i;
                 while (b < j) {
                     const float target = glm::mix(fallHeight_.x, fallHeight_.y,

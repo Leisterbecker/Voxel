@@ -226,6 +226,7 @@ Weiter offen: Gras nach der Phänologie (`grassDry`), feinere Schneespuren (mit 
 - [ ] Landschaftscharakter (Spezifikation `docs/ideas/landschaftscharakter.md`, Vorrang): Landschaftsräume, Geologie,
   Catena, Mikrobiome mit Seltenheit/Größe, Bestände, Gewässerstil, Naturmonumente und Ruinen, Meer und Küste
   - [x] Landschaftsräume mit Charakter: Provinzen, Biomtausch, Artenmischung, Mikrobiome und Orte je Raum (D-G23)
+  - [x] Bergland: Mittel- und Hochgebirge mit langen Hängen statt Zackenfelder (D-G24)
   - [ ] Geologie-Provinzen
   - [ ] Catena
   - [ ] Mikrobiome mit Seltenheit und Größe
