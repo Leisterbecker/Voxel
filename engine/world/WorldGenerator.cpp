@@ -2102,11 +2102,12 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
 
     // Cave noise at half resolution (17^3 lattice), trilinearly interpolated (Caves.cpp).
     CaveNoise caveNoise{};
-    if (caves) sampleCaveNoise(caveNoise, origin, step);
+    if (caves) sampleCaveNoise(caveNoise, origin, step, (col->maxHeight - yMin) * voxelSize_);
 
     for (int z = 0; z < N; ++z)
         for (int x = 0; x < N; ++x) {
             const int ci = x + z * N;
+            if (caves) prepareCaveColumn(caveNoise, x, z);
             const float h = col->height[ci];
             const SurfaceBiome& biome = surface_[col->biome[ci]];
             const u8 flags = col->flags[ci];

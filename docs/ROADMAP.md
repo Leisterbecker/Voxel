@@ -334,3 +334,12 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [ ] Inventar: Gegenstände (`assets/items.json`), Stapel, Schnellleiste; Abbauen gibt Material, Bauen verbraucht es;
       Werkzeuge bestimmen das Abbautempo
 - [ ] Fähigkeiten durch Tun (`assets/skills.json`): Bergbau, Holzfällen, Bauen, Schwimmen, Klettern, Laufen
+
+## Höhlen und Untergrund (Bereich caves, Zielbild `docs/ideas/hoehlen.md`)
+- [x] Höhlencode und Untergrunddaten in eigene Dateien (`Caves.cpp`, `assets/caves.json`, D-H1)
+- [x] Tiefenschichten (Wurzelzone bis Glutkern) und 3D-Großregionen, 10 Untergrundbiome, Leuchtmoos/-wurzeln (D-H2)
+- [ ] Formenbaukasten: Riesenkavernen (auch in groben LOD-Ebenen), Geflechte, Terrassen, Schluchten, Schächte, Geoden
+- [ ] Mikrobiome (Kammern mit eigener Geschichte), Deko über Chunkgrenzen (große Pilze, Kristalle, Säulen)
+- [ ] Wasser und Lava: Untergrundseen, Höhlenflüsse, Wasser- und Lavafälle, Basaltsäulen, Obsidian an Lavarändern
+- [ ] Eingänge über Wasser: Bachschwinden (Bach fließt in die Höhle), Seehöhlen (Wunsch des Nutzers)
+- [ ] Erzadern, Fundorte (Minen, Lager, Schatzräume, Katakomben), später Zwergenstädte

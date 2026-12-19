@@ -1883,3 +1883,32 @@ Dichte wie in realer Geographie. Bis D-G25 galten überall dieselben Gewässerre
 - Ohne Planetenkarte bitgleich (`--map` biomes/height). Bookmarks/Szenen: 21 Kamerahöhen nachgeführt, darunter
   `felsbogen` (−15 m) und eine Moos-Szene (−24 m), die jetzt in Mulden der Seenplatte bei Mühlbach liegen.
 - Offen: Auen mit Altarmen, Verlandungszonen (Schilfgürtel als Band, weniger Inselchen an flachen Ufern), Trogtalseen.
+
+## D-H2 – Tiefenschichten und Großregionen im Untergrund
+Der Untergrund ist nicht mehr ein Abbild der Oberfläche (zwei Rauschachsen plus Oberflächenbiom), sondern eine eigene
+Welt in zwei Ebenen (Zielbild `docs/ideas/hoehlen.md`):
+- **Tiefenschichten** (`caves.json → layers`): Wurzelzone (0 m), Obere Höhlen (15 m), Tiefe Hallen (60 m), Abgrund
+  (150 m), Glutkern (300 m, nach unten unbegrenzt). Maßgeblich ist die Tiefe unter der Oberfläche, die Grenzen sind
+  um ±12 m verwellt (Rauschen `undergroundC`). Jede Schicht verschiebt die Höhlenform (`threshold` auf
+  `cheeseThreshold`, `tunnel` auf `tunnelWidth`, `large` = Anteil eines großräumigen Kavernenrauschens
+  `caveCheeseLarge`, auf gleiche Streuung normiert), über 10 m weich überblendet. Ergebnis: tiefer = offener
+  (Luftanteil ≈ 2 % in 8 m, 6 % in 40 m, 11 % in 100 m, 14 % in 200 m).
+- **Großregionen** (`regions`): 3D-Zellen von 220 × 70 m mit je einem verschobenen Kernpunkt; der nächste Kern
+  (Position um ±30 m verbogen, `undergroundA/B/C`) besitzt den Voxel. Der Hash der Region wählt das Biom nach den
+  Gewichten der Schicht (`layers` je Biom); innerhalb einer Region wechselt das Biom also an Schichtgrenzen. Die
+  Oberfläche wirkt nur noch nahe oben (`surfaceAffinity` als Gewichtsfaktor, abnehmend bis `affinityDepth`).
+- Je Chunk werden die Regionen vorab bestimmt, die ihn besitzen können (zwei Zellringe, dann Abstandsschranke), je
+  Voxel bleiben wenige Abstandsrechnungen; Punktabfragen (`sampleCaves`, Karten, Inspektor, Sound) nutzen dieselbe
+  Regel und sehen dieselben Regionen. Das große Kavernenrauschen wird nur für Chunks berechnet, die tief genug reichen.
+- Flüssigkeit je Biom relativ zur Mittelhöhe der Region (`liquidLevel`) statt absolut: Lavaseen in jeder Tiefe des
+  Glutkerns.
+- Zehn Biome: Steinhöhlen, Wurzelreich, Mooshöhlen, Eishöhlen (fast nur unter Schnee/Firn/Tundra), Tropfsteinkarst,
+  Kristallgrotten, Pilzwald, Leuchtgrotten, Basalthallen, Magmatiefen; neue Materialien `root`, `glowroot`,
+  `mycelium`, `glowmoss`, `flowstone`, `obsidian`, `ember_crystal` (Leuchtwurzeln/-moos und Glutkristalle emissiv – in
+  Basalthallen und Magmatiefen die einzigen Lichtquellen neben der Lava).
+- `inspect` zeigt die Schicht (`Probe::caveLayer`, `WorldGenerator::caveLayerAt`). Testszene `scenes/caves.json`,
+  Bookmarks `kristallhoehle`, `tropfsteinhoehle`, `mooshoehle` neu gesetzt, neu `pilzwald`, `leuchtgrotte`,
+  `basalthalle`, `magmatiefe`. Werkzeuge `docs/history/caves/tools/cavestats.cpp` (Anteile je Tiefe) und `cavefind.cpp`
+  (Standplatz und offenste Blickrichtung je Schicht und Biom).
+- Offen: Höhlen entstehen nur bis Ebene 2 (`maxLevel`), Riesenkavernen aus der Ferne brauchen gröbere Ebenen
+  (Etappe 3, Formenbaukasten); Mikrobiome; Deko über Chunkgrenzen hinweg (große Pilze, Kristalle).
