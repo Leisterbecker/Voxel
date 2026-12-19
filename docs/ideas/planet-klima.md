@@ -56,6 +56,8 @@ es überall gleich, D-W9). Chunks bleiben kubisch, vertikal unbegrenzt.
   dass das hohe Relief wirkt (Sichtweite 30–80 km).
 * **Wolken und Atmosphäre in der Höhe**: Wolken richten sich nach dem Gelände (Stau, Föhn), Gipfel ragen aus der
   Wolkendecke, Wolkenmeer von oben, dunklerer Himmel in dünner Luft (heute eine Wolkenbasis für alle).
+  Gipfel können je nach Höhe und Wetter in Wolken stecken: Kappenwolken, Fahnenwolken auf der Leeseite,
+  Wolkenbänder an den Flanken, wenn die Feuchte passt (Höhe des Gipfels relativ zu Wolkenbasis und -obergrenze).
 
 ### C. Jahreszeiten je Ort
 
