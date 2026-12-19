@@ -1803,3 +1803,26 @@ Spiegelungen zu sehen und lässt sich aus der dritten Person zeigen.
   eingezogen. Prüfen: `--camera-log cam.csv` (eine Zeile je Bild) und `scripts/plot_camera.py cam.csv kurven.ppm`.
 * Offen: Werkzeug in der Hand, Haltung beim Klettern und Leitern, der Kopfschatten fehlt in der Ego-Sicht (der Kopf
   ist dort ganz ausgeblendet, eine Instanz „nur Schatten“ bräuchte Rendering), Anpassung des Aussehens.
+
+## D-W21 – Wolken von oben und von innen
+Bisher deckte die Wolkenkarte (D-W12) nur die obere Halbkugel; über der Wolkenbasis galt die alte flache Schicht,
+Wolken lagen nie vor Gelände.
+- **Karte über die ganze Kugel**: 1536 × 768 statt 1536 × 384, `v = 0,5 + 0,5 · sign(y) · √|y|` (die obere Hälfte so
+  fein wie bisher). `cloudSegment` liefert das Stück eines Strahls in der Schicht von unten, aus der Schicht heraus
+  (nach unten bis zur Basis) und von oben (in die Oberseite hinein); `marchClouds` marschiert es. Unter der Basis bleibt
+  die untere Hälfte leer: `clouds_advect.comp` löscht sie nur, `clouds.comp` überspringt sie (Kosten wie vorher, auf
+  lavapipe Wolken-Pass +9 % im Rauschen der Messung).
+- **Himmel**: `cloudsAlong` nimmt die Karte auch über der Basis (die flache Schicht nur noch mit `clouds.steps 0`); unter
+  dem Horizont erscheint so das Wolkenmeer. Himmelspixel unter dem Horizont werden nur bis zur Schicht vernebelt
+  (`skyHazeDistance`), sonst lagen die Wolken unter der Kamera im Dunst von 30 km.
+- **Wolken vor Gelände** (`applyCloudsToSurface` im Composite, vor dem Dunst): Ein Bodentreffer hinter dem Eintritt in
+  die Schicht bekommt den Anteil der Wolken des Strahls, der vor ihm liegt – als ob sie gleichmäßig über das
+  Schichtstück verteilt wären (Durchlass T^f, Streulicht anteilig). Gipfel verschwinden in Wolken, Täler unter einer
+  Decke, Gelände aus einer Wolke heraus ist vernebelt. Ohne zusätzliche Karte; bei einzelnen Haufenwolken weit hinter
+  dem Treffer ist die Gleichverteilung grob.
+- Geprüft: `overview.json` vorher/nachher ohne Bildunterschiede; über Haufenwolken (3200 m) erstmals Wolken unter der
+  Kamera; Schichtwolken (1700 m, Decke darunter) als geschlossenes Wolkenmeer; tief gelegte Decke (Basis 25 m über dem
+  Bezug) – ferne Hügel versinken in der Wolke, vorher klarer Himmel.
+- Offen: Kumulus von oben wirken flach und gleichmäßig hell (gleich hohe Oberseiten, Licht ohne Kuppenschattierung) –
+  eigenes Abstimmungsstück; Gelände jenseits der Clipmap fehlt aus großer Höhe (Fernfeld, Rendering); Wolkenschatten
+  im Himmelslicht.

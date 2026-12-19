@@ -196,12 +196,14 @@ assets/          JSON-Daten (siehe README)
   Wettersimulation und Uhrzeit (`Sky::sunDirection`); `weather` druckt Auf-/Untergang und Mittagshöhe.
 * `U.sunDir`/`U.sunColor` = Hauptlicht (Sonne, nachts der Mond), inklusive Transmission, ohne Wolken. Wolkenschatten
   multipliziert `sunShadow()` (trace.glsl) pro Punkt.
-* Volumetrische Wolken (D-W12, `shaders/clouds.comp`, Binding 27): Richtungskarte der oberen Halbkugel um die Kamera
-  (1536 × 384, Ping-Pong), je Bild mit Drift und Kamera verschoben (`clouds_advect.comp`), 1/16 der Texel neu
+* Volumetrische Wolken (D-W12, `shaders/clouds.comp`, Binding 27): Richtungskarte der ganzen Kugel um die Kamera
+  (1536 × 768, Ping-Pong; untere Hälfte unter der Basis leer, D-W21), je Bild mit Drift und Kamera verschoben (`clouds_advect.comp`), 1/16 der Texel neu
   marschiert und überblendet; `skyColor` liest sie für alle Himmelsstrahlen.
   Dichte = Bedeckungskarte (`cloudCoverage`) × Höhenprofil (Kumulus/Stratus) − 3D-Rauschen; Licht mit Strahl zur
   Sonne und Mehrfachstreu-Oktaven. Parameter `atmosphere.json` → `cloudVolume`, live `clouds.*`; `clouds.steps 0`
-  = alte flache Schicht. Über der Wolkenbasis gilt weiter die flache Schicht.
+  = alte flache Schicht. Von unten, aus der Schicht und von oben (Wolkenmeer, D-W21, `cloudSegment`); Wolken vor
+  Bodentreffern im Composite (`applyCloudsToSurface`: Gipfel in Wolken, Täler unter der Decke), Dunst der Himmelspixel
+  unter dem Horizont bis zur Schicht (`skyHazeDistance`).
 * `gAlbedo.w`: Abstand in Ebene-0-Voxeln, −2 = Himmel (wird bis `A.hazeTint.w` Meter vernebelt), −1 = kein Nebel.
 * Niederschlag (D-W5, `shaders/weather.glsl`): Niederschlagskarte von oben (Binding 21, Unterseite des ersten festen
   Hindernisses + Pflanzendecke) → nasse/verschneite Oberflächen in `shadeHit` und im Abprall, Regen-/Schneepartikel
