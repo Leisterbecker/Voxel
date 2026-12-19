@@ -1,0 +1,13 @@
+{
+  "//": "Handgemachte Bausteine (D-G15): Köhlerplätze im Altbestand (Augenhöhe von Süden und Norden, von oben), Hochsitze an der Waldkante.",
+  "size": [960, 540],
+  "defaults": { "hour": 10, "debugView": 0 },
+  "shots": [
+    { "name": "koehler_sued", "pos": [797.4, 15.8, 420.0], "look": [0.0, -8.0] },
+    { "name": "koehler_nord", "pos": [797.4, 15.8, 393.5], "look": [180.0, -8.0] },
+    { "name": "koehler_oben", "pos": [797.4, 26.0, 422.0], "look": [0.0, -38.0] },
+    { "name": "koehler_tanne", "pos": [213.9, 5.6, -1338.0], "look": [0.0, -8.0] },
+    { "name": "hochsitz_start", "pos": [-327.7, 12.0, -58.0], "look": [0.0, 0.0] },
+    { "name": "hochsitz_wiese", "pos": [543.9, 12.0, -912.0], "look": [0.0, 6.0] }
+  ]
+}
