@@ -224,6 +224,11 @@ Weiter offen: Gras nach der Phänologie (`grassDry`), feinere Schneespuren (mit 
   - [x] A3b Biomwahl aus dem Klima (`climateAt`, Temperatur auf echte Höhe), Baum-/Schneegrenze (D-G20)
   - [ ] A3c Bookmarks, Szenen, `overview.json` neu
 - [ ] B Flussnetz über den Planeten, Fernfeld (Rendering), Wolken in der Höhe (Wetter/Rendering)
+- [ ] C Jahreszeiten je Ort (Wetter)
+  - [x] C1 Wettersimulation nach dem Klima am Spieler: Temperatur, Jahresgang, Niederschlag, Breite für die Sonne,
+        Südhalbkugel, Tropen mit Regen-/Trockenzeit, Fronten nach Windgürtel, echter Temperaturgradient (D-W19)
+  - [ ] C2 Phänologie und Laubfarben je Ort (`climateAt` statt globalem Klima, Südhalbkugel)
+  - [ ] Monsun, Polarnacht-Feinheiten, Tagesgang nach Kontinentalität
 
 ### Welt mit Charakter (vom Nutzer gewünscht, 2026-12-17; Reihenfolge = Vorschlag)
 Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (Gruppen, Lichtungen, Mikrobiome).

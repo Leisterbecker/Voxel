@@ -228,7 +228,8 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         if (wj.contains("simulation")) {
             weatherSim_.load(wj.at("simulation"), weather_.presets());
             weather_.setSimulation(&weatherSim_);
-            weather_.setDay(wj.at("simulation").value("startDay", 0));
+            // --weather-day also sets the game's first day (screenshots start in that season without blending).
+            weather_.setDay(options.weatherTestDay >= 0 ? options.weatherTestDay : wj.at("simulation").value("startDay", 0));
         }
         const bool scripted = !options.screenshot.empty() || !options.exec.empty() ||
                               !options.script.empty() || !options.scene.empty();
@@ -810,11 +811,13 @@ int Game::run() {
         }
         if (const auto trace = prof::pollTraceFinished(); !trace.empty()) log::info("Trace fertig: {}", trace.string());
         if (timeRuns_) hour_ = std::fmod(hour_ + dt / 60.0f * timeSpeed_, 24.0f); // time.speed hours per minute
-        // Ground state of the simulation on the valley floor; heights relative to the climate datum of the planet map
-        // (D-G19) until the weather reads the local climate.
-        const float datum = generator_ ? generator_->climateDatum() : 0.0f;
-        weather_.setGroundAltitude(fogBase_ - datum);
-        sky_.setAltitudeDatum(datum);
+        // Climate at the player (D-W19, planet-klima.md C): the planet map's climate drives the simulation. Heights of
+        // the simulation (ground, snow line, phenology bands, cloud base) count from the datum, the elevation the
+        // map's temperature refers to there; sampled again after climateUpdateMeters of travel.
+        updateLocalClimate();
+        weather_.setGroundAltitude(fogBase_ - climateDatum_);
+        sky_.setAltitudeDatum(climateDatum_);
+        weatherEnvironment_.setAltitudeDatum(climateDatum_);
         {
             const dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
             weather_.setObserver(dvec2(p.x, p.z)); // fronts reach places downstream later (D-W13)
@@ -1026,6 +1029,32 @@ int Game::run() {
         prof::endFrame();
     }
     return console_->timeouts() > 0 ? 1 : 0;
+}
+
+void Game::updateLocalClimate() {
+    WeatherSim* sim = weather_.simulation();
+    const PlanetMap* planet = generator_ ? generator_->planet() : nullptr;
+    if (!sim || !sim->loaded() || !planet || !planet->enabled()) {
+        climateDatum_ = generator_ ? generator_->climateDatum() : 0.0f;
+        return;
+    }
+    const dvec3 p = registry_.get<Transform>(player_).position;
+    const dvec2 xz = dvec2(p.x, p.z) * static_cast<double>(voxelSize_);
+    if (climateSampled_ && glm::length(xz - climatePos_) < sim->climateUpdateMeters()) return;
+    climateSampled_ = true;
+    climatePos_ = xz;
+    const dvec2 pp = generator_->planetPosition(p.x, p.z);
+    const PlanetMap::ClimateSample c = planet->climateAt(pp.x, pp.y);
+    climateDatum_ = c.elevation;
+    WeatherSim::LocalClimate lc;
+    lc.meanTemp = c.tempMean;
+    lc.seasonAmp = c.tempAmp;
+    lc.precipitation = c.precip;
+    lc.latitude = c.latitude;
+    sim->setClimate(lc);
+    sky_.setLatitude(static_cast<float>(c.latitude));
+    log::info("Klima am Ort: {:.1f} C (+-{:.1f} C), {:.0f} mm, {:.1f} Grad {}, Bezugshoehe {:.0f} m", c.tempMean, c.tempAmp,
+              c.precip, std::abs(c.latitude), c.latitude >= 0.0 ? "N" : "S", c.elevation);
 }
 
 } // namespace game

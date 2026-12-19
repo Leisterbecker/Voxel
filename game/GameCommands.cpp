@@ -158,6 +158,9 @@ void Game::registerCommands() {
                          log::info("  Simulation: Tag {}/{} ({}), Lage {} bis {:.1f} h, danach {}, {:.1f} C am Talboden",
                                    in.dayOfYear + 1, in.daysPerYear, in.season, in.regime, in.regimeEnds, in.nextRegime,
                                    in.temperature);
+                         const WeatherSim::LocalClimate& c = sim->climate();
+                         log::info("  Klima am Ort (D-W19): {:.1f} C +-{:.1f} C, {:.0f} mm, Breite {:.1f}, Jahreszeit-Phase {:.2f}",
+                                   c.meanTemp, c.seasonAmp, c.precipitation, c.latitude, sim->seasonPhase(weather_.gameTime(hour_)));
                      }
                      log::info("  Zustand: Regen {:.2f}, Schnee {:.2f}, Naesse {:.2f}, Schneedecke {:.2f}, Schneegrenze {:.0f} m, "
                                "Feuchte {:.0f} %, Wind {:.1f} m/s, Wolken {:.2f}, Nebel {:.4f}",

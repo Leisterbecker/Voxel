@@ -24,6 +24,22 @@ public:
     void load(const nlohmann::json& simJson, const std::vector<WeatherPreset>& presets);
     bool loaded() const { return !regimes_.empty(); }
 
+    // Climate at the observer (D-W19, planet-klima.md C): mean and half annual range of the temperature (deg C) at the
+    // altitude the simulation's heights refer to (its datum), precipitation (mm per year) and latitude (degrees).
+    // Defaults come from weather.json (climate); the game sets the planet map's climate at the player.
+    struct LocalClimate {
+        float meanTemp = 9.0f, seasonAmp = 10.0f, precipitation = 800.0f;
+        double latitude = 50.0;
+        bool operator==(const LocalClimate&) const = default;
+    };
+    // A different climate rebuilds the regime timeline (weights by local temperature and precipitation) and spins
+    // the ground state up again at the next advance, as after a jump in time.
+    void setClimate(const LocalClimate& c);
+    const LocalClimate& climate() const { return climate_; }
+    const LocalClimate& defaultClimate() const { return defaultClimate_; }
+    // Distance (m) the observer may move before the game samples the climate again.
+    double climateUpdateMeters() const { return climateUpdateMeters_; }
+
     // Advances to `timeHours`; `groundAltitude` (m) is where the ground state is evaluated (valley floor).
     void advance(double timeHours, float groundAltitude);
 
@@ -33,7 +49,8 @@ public:
     void setObserver(dvec2 xz) { observer_ = xz; }
     // Weather in the air (no ground state) at time t with the regime timeline shifted by `shiftHours`.
     AtmosphereState airAt(double t, double shiftHours) { return air(t, shiftHours); }
-    float yearPhase(double t) const; // 0 = midwinter, 0.5 midsummer (game time in hours)
+    float yearPhase(double t) const; // calendar: 0 = northern midwinter, 0.5 northern midsummer (game time in hours)
+    float seasonPhase(double t) const; // local season: 0 = midwinter; half a year after the calendar south of the equator
     vec2 frontAxis() const;                    // unit vector (x, z) the fronts move along
     float frontSpeed() const { return frontSpeed_; } // m/s
     const AtmosphereState& state() const { return state_; }
@@ -65,6 +82,8 @@ private:
         float showers = 0.0f;      // 0..1: precipitation comes and goes
         float minTemp = -1e9f, maxTemp = 1e9f; // allowed season mean temperature (°C, sea level)
         int front = 0; // how this regime arrives (D-W18): 0 plain transition, 1 warm front, 2 cold front
+        // Weight factor (P / referencePrecipitation)^wet (D-W19): > 0 more frequent in wet climates, < 0 in dry ones.
+        float wet = 0.0f;
     };
     struct Segment {
         double start, end;
@@ -84,9 +103,15 @@ private:
     int mistPreset_ = -1;
     u32 seed_ = 1;
     float daysPerYear_ = 40.0f;
-    float meanTemp_ = 9.0f, seasonAmp_ = 10.0f, dailyAmp_ = 5.0f, lapse_ = 0.03f;
+    LocalClimate climate_, defaultClimate_;
+    float dailyAmp_ = 5.0f, lapse_ = 0.0065f;
+    float referencePrecip_ = 800.0f;           // mm per year: regimes keep their weights (D-W19)
+    // Tropics (D-W19): below tropicsTo_ degrees every season weighs like summer (blend from tropicsFrom_); the
+    // precipitation swings by +-tropicalRainSeason_ over the year (rainy season when the sun is high).
+    float tropicsFrom_ = 30.0f, tropicsTo_ = 18.0f, tropicalRainSeason_ = 0.8f;
+    double climateUpdateMeters_ = 20000.0;
     float transitionHours_ = 3.0f;
-    float wetRate_ = 2.0f, dryRate_ = 0.12f, snowRate_ = 0.3f, meltRate_ = 0.04f, snowLineWidth_ = 30.0f;
+    float wetRate_ = 2.0f, dryRate_ = 0.12f, snowRate_ = 0.3f, meltRate_ = 0.04f, snowLineWidth_ = 150.0f;
     float memoryHours_ = 36.0f;
     float frontDir_ = 90.0f, frontSpeed_ = 8.0f; // direction the fronts move to (as windDir), m/s
     // Front types (D-W18): a cold front passes in coldHours behind a wall of towering clouds (wallHours wide, with a

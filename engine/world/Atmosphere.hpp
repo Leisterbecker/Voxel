@@ -47,11 +47,11 @@ struct AtmosphereState {
     float snowCover = 0.0f;
     // Thunderstorm: lightning frequency 0..1.
     float storm = 0.0f;
-    // Climate (D-W9): air temperature at sea level (°C), its drop with altitude (°C per m; game-scaled so that the
-    // hills show it), relative humidity 0..1, and the altitude (m) above which the ground keeps snow (freezing level
+    // Climate (D-W9): air temperature at sea level (°C), its drop with altitude (°C per m; the planet map's 6.5 °C per km, D-W19), relative
+    // humidity 0..1, and the altitude (m) above which the ground keeps snow (freezing level
     // of the last days; very high = none).
     float temperature = 15.0f;
-    float lapseRate = 0.03f;
+    float lapseRate = 0.0065f;
     float humidity = 0.6f;
     float snowLine = 10000.0f;
     float snowLineCover = 0.0f;
