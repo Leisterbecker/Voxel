@@ -206,11 +206,12 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       - [x] Wasserfälle: Stufen in steilen Flussabschnitten, Tosbecken, Vorhang und Schaum, `waterfallsNear` (D-G13)
       - [ ] Wasserfälle: Bewegung/Gischt (Rendering), Rauschen (Sound) über `waterfallsNear`
       - [x] Karstquellen: Quelltöpfe am Hangfuß, `springsNear` für Punkt 7 (D-G14)
-5. - [ ] **Handgemachte Bausteine**: kuratierte Vorlagen (`.vox` oder Generator-Szenen) – Einsiedlerhaus, verlassener
+5. - [x] **Handgemachte Bausteine**: kuratierte Vorlagen (`.vox` oder Generator-Szenen) – Einsiedlerhaus, verlassener
       Hof, Hochsitz, Köhlerplatz – passend platziert und ans Gelände angepasst.
       - [x] Eingeebnete Plätze und Ausrichtung für POIs, Hochsitz an der Waldkante, Köhlerplatz im Altbestand (D-G15)
-      - [ ] Einsiedlerklause am Wasser mit Kräutergarten, Bienenkörben, Bildstock
-      - [ ] Verlassener Hof mit Obstgarten und Trockenmauern
+      - [x] Einsiedlerklause am Wasser mit Kräutergarten, Bienenkörben, Bildstock (D-G16)
+      - [x] Verlassener Hof mit Obstgarten, Trockenmauern, Vogelscheuche (D-G16)
+      - [ ] Trampelpfade zu den Orten; Klang (Bienen, Köhlerfeuer) und Rauch bei Sound/Rendering
 6. - [ ] **Einzigartigkeit über Seltenheit**: Seltenheitsskala; Riesenbaum, versteinerter Wald, Kristallgrotte an der
       Oberfläche, verwunschener See – nur einmal in vielen Kilometern.
 7. - [ ] **Orte mit Bedeutung**: wenige gestaltete Orte (Quelltopf unter uralter Linde, Felsnadel mit Adlerhorst, Moor

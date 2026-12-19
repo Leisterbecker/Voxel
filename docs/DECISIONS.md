@@ -1214,3 +1214,30 @@ LOD-Ebenen.
 Häufigkeit (4 km um den Ursprung): Hochsitze ≈ 1 je 2,6 km² (nur an Waldkanten), Köhlerplätze ≈ 1 je 4,5 km². Kosten: Chunk-Generierung unverändert
 (3 × 3 Läufe abwechselnd: alt 671–805 ms, neu 682–857 ms, reine Streuung). Testszene
 `scenes/homesteads.json`. Offen: Pfade zu den Orten (folgt mit dem Einsiedler), Rauch über Meilern (Rendering).
+
+## D-G16 – Handgemachte Bausteine II: Einsiedlerklause und verlassener Hof
+Roadmap „Welt mit Charakter“, Punkt 5, zweiter Teil; Bauweise wie D-G15 (ein komponiertes Modell je Ort, Platz `pad`,
+Ausrichtung `face`).
+- **Einsiedlerklause** (`hermitage`, „Einsiedlerklause“): kleine Fachwerkhütte auf einem Feldsteinsockel, Gefache aus
+  Lehm (`daub`), wo er abgefallen ist, sieht man das Flechtwerk (`wattle`); steiles Reetdach mit Moos und bemoostem
+  First, schiefer Feldsteinkamin; drei runde Butzenfenster mit Bleikreuz, die warm leuchten (`window_warm`,
+  Eigenleuchten 1,4 – nachts ein Licht im Wald), Laterne neben der angelehnten Tür, Kräuterbündel unter dem Vordach,
+  Bank. Kräutergarten hinter einem geflochtenen Zaun (Lavendel, Ringelblumen, Kamille, Kohl in Reihen, Fingerhut und
+  Stockrosen am Zaun), Strohbienenkörbe auf einem Bänkchen, Holzstoß an der Wand, Regenfass mit Eisenreifen,
+  Trittsteine hinunter zu einem Bildstock mit Kerze. Efeu an Sockel und Wänden (`cover`). Platz: Wald, Wiese,
+  Waldweide in Wassernähe (`site.waterDist` 0–70 m, weich 25 m), flach, `pad` 8 m, Vorderseite hangabwärts (meist
+  zum Wasser).
+- **Verlassener Hof** (`farmstead`, „Verlassener Hof“, eine mittelalterliche Wüstung): Erdgeschoss eines Wohnstallhauses
+  aus Feldstein (Trockenmauer-Helfer `stoneWall`) mit Haus- und Stalltür, Fensterlücken und einer eingestürzten Ecke
+  samt Schutt; nacktes Sparrengerippe mit Firstbalken, an einem Giebel hängt noch das alte Reet durch; eine Birke
+  wächst in der Stube. Scheune als Ständerwerk mit lückenhaften Brettern, das Dach ist zu einer Seite abgerutscht, darunter
+  fault Heu. Brunnen mit zerbrochener Winde und Eimer, Reste von Hofpflaster, ein Karren auf einem Klotz mit dem
+  abgefallenen Rad im Gras. Trockenmauern mit Lücken um Hof und Acker, Obstgarten mit knorrigen Apfelbäumen in alten
+  Reihen (rote Äpfel `apple_red`, Fallobst), eine Vogelscheuche (`cloth_faded`, Strohhut) im alten Acker, Mohn,
+  Kornblumen und Kamille in Trupps. Viel Efeu (`cover`). Platz: Wiese und Waldweide, flach (`slope` ≤ 0,1), mäßig
+  feucht, `pad` 15 m mit 10 m Rand, Gras darauf etwas dichter (`padGrass` 1,2 – zugewachsen).
+- Neue Materialien am Ende: `daub`, `wattle`, `window_warm`, `apple_red`, `cloth_faded`.
+Häufigkeit (5 km um den Ursprung): Klausen ≈ 1 je 4 km², Höfe ≈ 1 je 15 km². Testszene `scenes/homesteads.json`
+(Klause bei Tag, am Abend und von oben, Hof von der Seite und von oben).
+Offen: Trampelpfad von der Klause zum Wasser (Wege sind bisher Rauschen bzw. Wildwechsel, D-G7), Klang (Bienen,
+Glocke am Bildstock) und Rauch aus dem Kamin bei Sound/Rendering.

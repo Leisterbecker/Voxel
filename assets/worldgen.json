@@ -141,7 +141,14 @@
      "face": "open", "footprint": true, "minHeight": 1.5, "maxHeight": 80, "reserve": 2},
     {"kind": "charcoal_site", "label": "Köhlerplatz", "structure": "charcoal_site", "cellSize": 520, "chance": 0.6,
      "biomes": ["forest", "birch_forest", "taiga", "beech_hall"], "slope": [-1, 0.14], "site": {"age": [0.55, 1], "inside": 1, "outside": 0.1},
-     "pad": 9, "padBlend": 6, "padGrass": 0.15, "face": "downhill", "minHeight": 1.5, "maxHeight": 70, "reserve": 3}
+     "pad": 9, "padBlend": 6, "padGrass": 0.15, "face": "downhill", "minHeight": 1.5, "maxHeight": 70, "reserve": 3},
+    {"kind": "hermitage", "label": "Einsiedlerklause", "structure": "hermitage", "cellSize": 650, "chance": 0.55,
+     "biomes": ["forest", "birch_forest", "taiga", "beech_hall", "wood_pasture", "meadow"], "slope": [-1, 0.16],
+     "site": {"waterDist": [0, 70, 25], "inside": 1, "outside": 0.15},
+     "pad": 8, "padBlend": 6, "padGrass": 0.7, "face": "downhill", "minHeight": 1.5, "maxHeight": 70, "reserve": 3},
+    {"kind": "farmstead", "label": "Verlassener Hof", "structure": "farmstead", "cellSize": 900, "chance": 0.6,
+     "biomes": ["meadow", "wood_pasture"], "slope": [-1, 0.1], "site": {"moisture": [0.25, 0.7], "inside": 1, "outside": 0.2},
+     "pad": 15, "padBlend": 10, "padGrass": 1.2, "face": "downhill", "minHeight": 2, "maxHeight": 60, "reserve": 4}
   ],
   "villages": {
     "cellSize": 420,

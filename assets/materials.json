@@ -172,6 +172,11 @@
     { "name": "shingles", "color": "#5c4a3a", "variation": 0.16, "tint": 0.1, "acoustic": "wood" },
     { "name": "charcoal_soil", "color": "#2b2622", "variation": 0.18, "tint": 0.1, "acoustic": "dirt" },
     { "name": "charcoal", "color": "#1d1b1a", "variation": 0.2, "acoustic": "gravel" },
-    { "name": "fireweed", "color": "#c2589b", "variation": 0.12, "type": "plant", "sway": 0.8, "acoustic": "foliage" }
+    { "name": "fireweed", "color": "#c2589b", "variation": 0.12, "type": "plant", "sway": 0.8, "acoustic": "foliage" },
+    { "name": "daub", "color": "#b49c78", "variation": 0.1, "tint": 0.08, "acoustic": "dirt" },
+    { "name": "wattle", "color": "#7a5f40", "variation": 0.16, "tint": 0.1, "acoustic": "wood" },
+    { "name": "window_warm", "color": "#f2b25e", "variation": 0.06, "emissive": 1.4, "acoustic": "glass" },
+    { "name": "apple_red", "color": "#b8322a", "variation": 0.14, "tint": 0.1, "acoustic": "foliage" },
+    { "name": "cloth_faded", "color": "#6f5a6e", "variation": 0.14, "tint": 0.1, "acoustic": "foliage" }
   ]
 }
