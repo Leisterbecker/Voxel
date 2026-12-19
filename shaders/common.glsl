@@ -181,6 +181,13 @@ vec3 cameraRay(vec2 px, ivec2 size) {
 }
 
 uint materialFlags(uint m) { return uint(materials[m].params.y); }
+// Glowing liquids (lava) are opaque for rendering: rays stop at them like at a solid, and they shade and light like
+// one (emission, light sampling). Only clear liquids (water) are seen through, mirror the sky and are skipped by
+// shadow and bounce rays.
+uint opticalFlags(uint m) {
+    uint f = materialFlags(m);
+    return (f & MAT_EMISSIVE) != 0u ? f & ~MAT_LIQUID : f;
+}
 
 // ---------------------------------------------------------------------------------------
 // World lookup

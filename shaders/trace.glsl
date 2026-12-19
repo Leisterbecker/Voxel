@@ -36,7 +36,7 @@ ivec3 startNormal(vec3 rd) {
 }
 
 // Air is always skipped; the material table is only read when a skip mask is set.
-bool skipMaterial(uint m, uint skipMask) { return m == 0u || (skipMask != 0u && (materialFlags(m) & skipMask) != 0u); }
+bool skipMaterial(uint m, uint skipMask) { return m == 0u || (skipMask != 0u && (opticalFlags(m) & skipMask) != 0u); }
 
 // Distance along the ray to leave the axis-aligned cell [cellMin, cellMin + size).
 float cellExit(vec3 ro, vec3 invDir, vec3 cellMin, float size, out int axis) {
@@ -430,7 +430,7 @@ Hit traceRay(vec3 ro, vec3 rd, float tMin, float tMax, int startLevel, uint skip
 
 float solidForAO(int L, ivec3 v) {
     uint m = voxelAt(L, v);
-    return (m != 0u && (materialFlags(m) & MAT_LIQUID) == 0u) ? 1.0 : 0.0;
+    return (m != 0u && (opticalFlags(m) & MAT_LIQUID) == 0u) ? 1.0 : 0.0;
 }
 
 // Classic per-vertex voxel AO, bilinearly interpolated across the face.

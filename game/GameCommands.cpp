@@ -472,6 +472,20 @@ void Game::registerCommands() {
     c.bindBool("inspector.pin", "Inspektor: Ziel festhalten", inspector_.pinned);
     c.bindFloat("inspector.range", "Inspektor: Reichweite (m)", inspector_.maxDistance, 5.0f, 400.0f);
     c.bindBool("inspector.neighbors", "Inspektor: Nachbar-Chunks einblenden", inspector_.showNeighbors);
+    c.addCommand("fill", "fill <x> <y> <z> <radius m> <material|air>",
+                 "Kugel aus einem Material setzen (x y z in m, ~ = relativ zur Kamera), z. B. Lava fuer Lichttests",
+                 [this](const Args& a) {
+                     if (a.size() != 6) throw std::runtime_error("fill x y z radius material");
+                     const dvec3 m = dvec3(view_.eye) * static_cast<double>(voxelSize_);
+                     auto coord = [](const std::string& s, double cur) {
+                         return !s.empty() && s[0] == '~' ? cur + (s.size() > 1 ? std::stod(s.substr(1)) : 0.0) : std::stod(s);
+                     };
+                     const dvec3 p(coord(a[1], m.x), coord(a[2], m.y), coord(a[3], m.z));
+                     const MaterialId mat = a[5] == "air" ? AIR : materials_->find(a[5]);
+                     if (mat == AIR && a[5] != "air") throw std::runtime_error("Unbekanntes Material: " + a[5]);
+                     world_->editSphere(p / static_cast<double>(voxelSize_), std::stof(a[4]) / voxelSize_, mat);
+                     log::info("fill: {} r={} m bei ({:.1f}, {:.1f}, {:.1f})", a[5], a[4], p.x, p.y, p.z);
+                 });
     c.addCommand("inspect", "inspect [x y z]",
                  "Voxel unter dem Fadenkreuz (oder an x y z in m, ~ = relativ) beschreiben: Material, Biom, Wasser, Chunk, LOD",
                  [this](const Args& a) {
