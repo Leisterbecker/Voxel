@@ -88,10 +88,26 @@ void PlayerSystem::control(Transform& tr, PlayerControl& pc, Locomotion& loco, c
         loco.mode = Locomotion::Mode::Walk;
         float speed = s_.walkSpeed;
         if (pc.sprinting) speed = s_.sprintSpeed;
-        if (in.key(SDL_SCANCODE_LCTRL)) speed = s_.crouchSpeed;
+        if (in.key(SDL_SCANCODE_LCTRL) || pc.crouched) speed = s_.crouchSpeed;
         loco.wish = dvec3(wish) * static_cast<double>(speed);
         loco.jump = loco.swimUp = in.key(SDL_SCANCODE_SPACE);
     }
+}
+
+void PlayerSystem::updateStance(CharacterBody& body, PlayerControl& pc, const World& world, const MaterialRegistry& mats,
+                                float crouchHeight) const {
+    const double standing = s_.height / voxelSize_;
+    const double low = std::min(static_cast<double>(crouchHeight), static_cast<double>(s_.height)) / voxelSize_;
+    if (pc.sneaking && !pc.flying) {
+        pc.crouched = true;
+    } else if (pc.crouched) {
+        // Stand up only if the full-height box is free (otherwise stay crouched under the overhang).
+        const dvec3 lo = body.position - dvec3(body.halfWidth, 0.0, body.halfWidth);
+        const dvec3 hi = body.position + dvec3(body.halfWidth, standing, body.halfWidth);
+        if (pc.flying || pc.noclip || !CharacterController::overlaps(world, mats, lo + dvec3(0.0, 1e-3, 0.0), hi))
+            pc.crouched = false;
+    }
+    body.height = pc.crouched ? low : standing;
 }
 
 void PlayerSystem::update(Transform& tr, CharacterBody& body, PlayerControl& pc, const Input& in, bool mouseCaptured,

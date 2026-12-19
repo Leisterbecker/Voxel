@@ -4,6 +4,7 @@
 #include "DevData.hpp"
 #include "MapView.hpp"
 #include "Player.hpp"
+#include "player/PlayerCamera.hpp"
 #include "WeatherEnvironment.hpp"
 #include "Inspector.hpp"
 #include "creatures/CreatureSystem.hpp"
@@ -91,6 +92,10 @@ struct LaunchOptions {
     double creatureTest = 0.0;             // > 0: headless creature test for this many seconds (no GPU)
     std::string creatureSpawn;             // --creatures id[:n],...: spawn these species near the start (test and game)
     std::string creatureApproach;          // --approach id: the test player walks towards the nearest such creature
+    // Player (game/player)
+    std::filesystem::path playerCatalog;   // render the player's body in all poses into this folder and exit
+    std::filesystem::path cameraLog;       // CSV of the first-person camera per frame (bounce, roll, fov, landing)
+    bool thirdPerson = false;              // start in the third-person view
     static LaunchOptions parse(int argc, char** argv);
 };
 
@@ -210,6 +215,12 @@ private:
     Renderer renderer_;
     std::unique_ptr<World> world_;
     std::unique_ptr<PlayerSystem> players_;
+    // Player body and camera (D-P1, game/player)
+    std::unique_ptr<player::PlayerAvatar> avatar_;
+    std::unique_ptr<player::PlayerCamera> camera_;
+    player::CameraView view_; // camera of the current frame (uniforms, inspector)
+    void initPlayerBody(const nlohmann::json& settings);
+    bool forceCrouch_ = false; // player.crouch (scripts)
     std::unique_ptr<MapView> map_;
     std::unique_ptr<Console> console_;
     ProfilerView profiler_;

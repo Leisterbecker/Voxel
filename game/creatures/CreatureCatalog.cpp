@@ -70,13 +70,11 @@ float toSrgb(float c) {
     return c <= 0.0031308f ? c * 12.92f : 1.055f * std::pow(c, 1.0f / 2.4f) - 0.055f;
 }
 
-struct Tile {
-    VoxelModel model; // posed, palette indices
-    const Palette* palette = nullptr;
-};
+} // namespace
 
 // Renders the tiles side by side (wrapping into rows) and saves a BMP. All models share the voxel size.
-void renderSheet(const std::vector<Tile>& tiles, float voxel, const std::string& file, int perRow) {
+void renderSheet(const std::vector<CatalogTile>& tiles, float voxel, const std::string& file, int perRow) {
+    using Tile = CatalogTile;
     if (tiles.empty()) return;
     // View from the front right and slightly above (creatures face -z).
     const float yaw = glm::radians(-120.0f), pitch = glm::radians(-14.0f);
@@ -161,7 +159,6 @@ void renderSheet(const std::vector<Tile>& tiles, float voxel, const std::string&
     SDL_DestroySurface(out);
 }
 
-} // namespace
 
 int writeCreatureCatalog(const std::filesystem::path& dir, const std::string& filterList, u64 seed) {
     const CreatureConfig cfg = CreatureConfig::fromJson(
@@ -177,7 +174,7 @@ int writeCreatureCatalog(const std::filesystem::path& dir, const std::string& fi
         if (!filter.empty() && std::find(filter.begin(), filter.end(), sp.id) == filter.end()) continue;
         const auto models = buildSpeciesModels(sp, seed);
         // Sheet 1: all variants in the standing pose.
-        std::vector<Tile> tiles;
+        std::vector<CatalogTile> tiles;
         std::string labels;
         size_t voxels = 0;
         std::vector<mat4> pose;
@@ -192,7 +189,7 @@ int writeCreatureCatalog(const std::filesystem::path& dir, const std::string& fi
         log::info("Creature catalog: {} ({} Varianten, {:.0f} KB Modelle): {}", file, models.size(), voxels / 1024.0, labels);
 
         // Sheet 2: poses of the first variant of each sex (and the first young).
-        std::vector<Tile> poses;
+        std::vector<CatalogTile> poses;
         std::vector<PoseKind> kinds = {PoseKind::Stand, PoseKind::Move, PoseKind::Move, PoseKind::Forage, PoseKind::Alert, PoseKind::Rest,
                                        PoseKind::Call};
         if (sp.body == "bird" || sp.body == "owl") kinds.push_back(PoseKind::Fly);
