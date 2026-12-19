@@ -360,6 +360,8 @@ void Game::registerCommands() {
                 0.0f, 1.0f);
     c.bindFloat("renderer.snowRelief.fade", "Schnee-Hoehenfeld: Ausblenden am Kartenrand (Voxelspalten)",
                 renderer_.snowReliefFade, 1.0f, 512.0f);
+    c.bindFloat("renderer.season", "Jahreszeit der Farben (0 Mittwinter, 0.25 Fruehling, 0.5 Sommer, 0.75 Herbst; -1 = Kalender)",
+                seasonOverride_, -1.0f, 1.0f);
     c.bindFloat("renderer.waterFx.fallSpeed", "Wasserfall: Fallgeschwindigkeit der Schlieren in m/s", renderer_.fallSpeed, 0.0f, 30.0f);
     c.bindFloat("renderer.waterFx.foamRate", "Schaum: Flackern je Sekunde", renderer_.foamRate, 0.0f, 30.0f);
     c.bindFloat("renderer.waterFx.mist", "Wasserfall: Dichte des Gischtnebels am Fuss je m (0 = aus)", renderer_.mistDensity,

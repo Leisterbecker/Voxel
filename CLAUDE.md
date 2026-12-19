@@ -139,6 +139,9 @@ assets/          JSON-Daten (siehe README)
 * Wasser in Bewegung (D-R10, `shaders/waterfx.glsl`): Materialien mit `"animate": "fall"|"foam"` (Schlieren laufen nach
   unten, Schaum flackert, in `materialAlbedo`); die 8 nächsten Wasserfälle (`waterfallsNear`) als Uniforms → Gischtnebel
   am Fuß nach dem TAA (Farbe aus der Bildumgebung), aufgewühlte Normale im Becken; `settings.json` → `renderer.waterFx`.
+* Farben über das Jahr (D-R11): `materials.json` → `"seasons"` (Kurven, bis 4 Stützstellen, `ref` für Varianten) und
+  `"season"` je Material; Puffer Binding 31, `seasonColor` in `materialAlbedo`; Phase aus dem Kalender, in Skripten
+  0,5 (Hochsommer = eigene Farben), `renderer.season` setzt sie fest.
 * Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Licht (akkumuliert, ohne
   Albedo), 6 AO, 7 Laterne, 8 Wind.
 

@@ -45,6 +45,7 @@ layout(std140, set = 0, binding = 1) uniform Frame {
                          //    density (1/m), w: waterfalls listed
     vec4 falls[8];       // xyz: lip (relative level-0 units), w: drop (level-0 units)
     vec4 fallDirs[8];    // xy: flow direction, z: width (level-0 units)
+    vec4 season;         // x: year phase (0 = midwinter), y: materials in the season buffer (D-R11)
 } U;
 
 layout(std430, set = 0, binding = 2) readonly buffer GridBuffer { uint gridSlots[]; };

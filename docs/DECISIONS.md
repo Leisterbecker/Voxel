@@ -1217,3 +1217,20 @@ Schleier, die Ferne nahm also ganz diese Farbe an. Jetzt:
   wenige hundert Meter) und blendet zwischen `shafts.start` und dem Doppelten ein statt hart bei 600 m zu beginnen.
 Geprüft mit Vorher/Nachher aus 60 m Höhe (Regen 14 Uhr, 18:20 Uhr, Gewitter) und `front test 3` von einem sonnigen
 Ort aus. Keine neuen Parameter oder Bindings; Kosten unverändert (eine Bedeckungsabfrage je Pixel mehr).
+
+## D-R11 – Farbkurven über das Jahr
+Rendering-Plan Punkt 1 (`docs/ideas/jahreszeiten-flora.md`): Vegetation färbt sich mit der Jahreszeit.
+* **Daten** (`materials.json`): benannte Kurven unter `"seasons"` mit bis zu 4 Stützstellen `[Phase, "#hex" | "base"]`
+  (Phase 0 = Mittwinter, 0,5 = Hochsommer, zyklisch, weich überblendet) und optionaler Bezugsfarbe `ref`: Stützfarben
+  werden dann mit der Helligkeit des Materials relativ zu `ref` skaliert, helle und dunkle Varianten einer Art bleiben
+  getrennt. Materialien verweisen mit `"season": "name"` oder tragen eigene Stützstellen. Erste Kurven: Gras, Eiche,
+  Buche, Birke, Ahorn, Strauch (Weide wie Birke, Erle wie Eiche); Nadeln und trockenes Gras ohne Kurve.
+* **GPU**: `GpuMaterial` ist voll, deshalb ein eigener Puffer (Binding 31, 4 × vec4 je Material, host-sichtbar, bis
+  16384 Materialien), `materialAlbedo` liest die Grundfarbe über `seasonColor` – gilt für alle Strahlen.
+  `FrameUniforms.season`: x Jahresphase, y Zahl der Materialien im Puffer.
+* **Phase**: aus dem Kalender der Wettersimulation (`Sky::yearPhase`, D-W14); in Skripten und Screenshots fest auf
+  0,5 (wie die Wolkenanimation). Im Hochsommer liegen alle Kurven zwischen zwei `base`-Stützstellen, die Vergleichs-
+  bilder bleiben also gleich. `renderer.season` setzt die Phase fest (−1 = Kalender).
+* Später: Phase je Ort aus dem Phänologie-Zustand von weather (Karte statt einer Zahl); Laubfall (Punkt 2) blendet
+  im Winter die Blätter aus – bis dahin stehen im Winter fahle Kronen. Kosten: ein Pufferzugriff je Albedo.
+

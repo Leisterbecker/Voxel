@@ -29,6 +29,13 @@ struct MaterialDef {
     float sway = 0.0f;       // bends in the wind (plants; 0 = rigid, 1 = grass), D-R4
     u32 flags = MAT_SOLID;
     std::string acoustic; // sound category (sounds.json); empty = default for the material type
+    // Color over the year (rendering, D-R11): up to 4 keys (year phase 0..1, 0 = midwinter; linear RGB), cyclic.
+    std::vector<std::pair<float, vec3>> season;
+};
+
+// Season keys of one material for the GPU (D-R11): 4 x (linear RGB, phase), phase < 0 = unused key.
+struct GpuSeason {
+    vec4 key[4];
 };
 
 // Layout must match `Material` in shaders/common.glsl (std430).
@@ -54,6 +61,7 @@ public:
     u32 flags(MaterialId m) const { return flags_[m]; }
 
     std::vector<GpuMaterial> gpuData() const;
+    std::vector<GpuSeason> seasonData() const;
 
 private:
     std::vector<MaterialDef> defs_;
