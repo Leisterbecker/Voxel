@@ -158,6 +158,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
 - [x] Fronten, die über die Karte ziehen (D-W13): Wetterlagen verschoben nach Ort, Wolkenbank am Horizont
 - [x] Sonnenbahn nach Breitengrad und Jahreszeit (D-W14)
 - [x] Regenschleier unter entfernten Schauern und Fronten (D-W15)
+- [x] Regenschleier im Regen am Spieler neutral grau, Stärke nach Regenrate (D-W16)
 - [ ] Klima je Biom/Höhe;
       Makrosimulation (D10) setzt die Wetterlage
 - [x] Wetter für den Ton: `EnvironmentProvider` aus dem `AtmosphereState` (Wind, Böen, Niederschlag, Gewitter, Nebel; D-W4)

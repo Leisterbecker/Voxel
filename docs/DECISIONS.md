@@ -1205,6 +1205,19 @@ Kosten (lavapipe, 640×360): ohne Wasserfall im Bild nichts; vom Tosbecken aus m
 `scenes/waterfalls.json`. Grenzen: kein Tröpfchenflug als Partikel; Flüsse und Stromschnellen fließen noch nicht
 (dafür bräuchte die GPU die Fließrichtung je Spalte).
 
+
+## D-W16 – Regenschleier im Regen: neutral und nach Regenstärke
+Nachtrag zu D-W15. Regnete es am Spieler, wurde die Ferne ab 600 m dunkel und bräunlich: Das Streulicht des Schleiers
+war `cloudAmbient() × 0,3` (mit der Färbung der tiefen Sonne), und Strahlen ohne Treffer laufen 30 km durch den
+Schleier, die Ferne nahm also ganz diese Farbe an. Jetzt:
+- **Licht** ist neutrales Grau aus der Leuchtdichte von `cloudAmbient()`. Helligkeit zwischen 0,35 (Schauer von einem
+  sonnigen Ort aus: dunkle Säule unter einer dicken Zelle) und 0,9 (im Regen unter geschlossener Decke: der Schleier
+  geht in den gleich grauen Himmel über). Gewichtet wird mit Bedeckung × Regen am Ort der Kamera.
+- **Stärke** wächst mit `rain^1,6` (Sichtweite fällt mit der Regenrate steil: leichter Regen Kilometer, Platzregen
+  wenige hundert Meter) und blendet zwischen `shafts.start` und dem Doppelten ein statt hart bei 600 m zu beginnen.
+Geprüft mit Vorher/Nachher aus 60 m Höhe (Regen 14 Uhr, 18:20 Uhr, Gewitter) und `front test 3` von einem sonnigen
+Ort aus. Keine neuen Parameter oder Bindings; Kosten unverändert (eine Bedeckungsabfrage je Pixel mehr).
+
 ## D-R11 – Farbkurven über das Jahr
 Rendering-Plan Punkt 1 (`docs/ideas/jahreszeiten-flora.md`): Vegetation färbt sich mit der Jahreszeit.
 * **Daten** (`materials.json`): benannte Kurven unter `"seasons"` mit bis zu 4 Stützstellen `[Phase, "#hex" | "base"]`

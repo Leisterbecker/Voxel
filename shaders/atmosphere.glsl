@@ -791,10 +791,15 @@ vec3 applyRainShafts(vec3 col, vec3 rd, float t1, ivec2 px) {
     if (tEnd <= t0 || camW.y >= base) return col;
     vec2 slope = A.rainShape.xz / max(-A.rainShape.y, 0.5); // horizontal drift per meter of fall
     const int N = 8;
-    float tau = 0.0;
     vec3 L = vec3(0.0);
     float T = 1.0;
-    vec3 src = cloudAmbient() * 0.3; // dark grey: the deck above shades the rain
+    // Light of the rain: neutral grey from the diffuse light under the deck (no sunset tint, rain is lit from above).
+    // A shower seen from a sunny spot is a dark column under a thick cell; standing in the rain under a closed deck,
+    // the veil fades into the equally grey sky behind it, so it must not be darker than the deck itself.
+    vec3 amb = cloudAmbient();
+    float ambLum = dot(amb, vec3(0.2126, 0.7152, 0.0722));
+    float overcastHere = smoothstep(0.4, 0.9, cloudCoverage(camW.xz, 2, 1.5)) * frontMoreAt(camW.xz).y;
+    vec3 src = vec3(ambLum) * vec3(0.96, 0.98, 1.03) * mix(0.35, 0.9, clamp(overcastHere * 1.5, 0.0, 1.0));
     float jitter = hashF(ivec3(px, int(uint(U.origin.w) & 63u))) - 0.5;
     for (int i = 0; i < N; ++i) {
         // Denser samples near the start: t grows quadratically.
@@ -812,7 +817,10 @@ vec3 applyRainShafts(vec3 col, vec3 rd, float t1, ivec2 px) {
         if (curtain <= 0.0) continue;
         float cov = cloudCoverage(origin, 2, 1.5);
         float streak = 0.55 + 0.45 * valueNoise2(vec2(dot(q, vec2(0.8, 0.6)) / 140.0, dot(q, vec2(-0.6, 0.8)) / 900.0));
-        float sigma = A.rainShafts.x * rain * curtain * smoothstep(0.35, 0.85, cov) * streak;
+        // Visibility falls steeply with the rain rate (light rain: kilometers, downpour: a few hundred meters);
+        // the veil fades in behind the particles instead of starting at a hard distance.
+        float sigma = A.rainShafts.x * pow(rain, 1.6) * curtain * smoothstep(0.35, 0.85, cov) * streak
+                    * smoothstep(t0, 2.0 * t0, t);
         float stepT = exp(-sigma * dt);
         L += T * src * (1.0 - stepT);
         T *= stepT;
