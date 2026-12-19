@@ -119,6 +119,9 @@
     {"id": "rock_arch_stone", "generator": "rock_arch", "variants": 2, "sink": 0.3, "params": {"stone": "stone", "stoneAlt": "stone_dark", "stoneLight": "stone_light", "lichenAmount": 0.3, "mossAmount": 0.15, "span": [10, 16], "height": [8, 13]}},
     {"id": "rock_needle", "//": "Felsnadel (D-G10): tall spire of layered rock, above the treetops", "generator": "rock_needle", "variants": 4, "sink": 0.3, "params": {"height": [18, 34], "radius": [2.4, 4.2]}},
     {"id": "hoodoo", "generator": "rock_needle", "variants": 5, "sink": 0.3, "params": {"stone": "sandstone_orange", "stoneAlt": "sandstone_red", "stoneLight": "sandstone_light", "cap": "sandstone_red_dark", "capChance": 0.7, "height": [7, 15], "radius": [1.8, 3.0], "lichen": "lichen_yellow", "lichenAlt": "lichen_yellow", "lichenAmount": 0.05, "mossAmount": 0.0}},
+    {"id": "hunting_stand", "//": "Hochsitz (D-G15): plank cabin on four splayed legs at the forest edge, salt lick in front", "generator": "hunting_stand", "variants": 6, "sink": 0, "replaceSolid": true,
+     "cover": {"material": "ivy", "alt": "ivy_light", "amount": 0.3, "height": 2.4}},
+    {"id": "charcoal_site", "//": "Köhlerplatz (D-G15): kiln, burner's hut, fire pit, cords of wood on black earth", "generator": "charcoal_site", "variants": 4, "sink": 0, "replaceSolid": true},
     { "id": "stone_circle", "generator": "stone_circle", "variants": 3, "sink": 0.2 },
     { "id": "ruins", "cover": { "material": "ivy", "alt": "ivy_light", "amount": 0.55, "height": 3.5 }, "generator": "ruins", "variants": 5, "sink": 0.2, "replaceSolid": true }
   ]

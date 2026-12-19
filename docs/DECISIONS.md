@@ -1182,3 +1182,35 @@ Ein Quelltopf ist eine runde, tiefe Quelle, aus der ein Bach abfließt. Er entst
   `poiRadius` (4 m) sind POIs („Quelltopf“).
 Häufigkeit ≈ 1 je 2–3 km². Kosten: Hydrologie-Kachel und Chunk-Generierung unverändert (Messstreuung). Testszene
 `scenes/springs.json`.
+
+## D-G15 – Handgemachte Bausteine I: Plätze, Hochsitz, Köhlerplatz
+Roadmap „Welt mit Charakter“, Punkt 5, erster Teil. Wunsch des Nutzers: Orte von Menschen im Wald, mittelalterlich,
+märchenhaft, detailreich und mit ihrer nahen Umgebung. Jeder Ort ist **ein** komponiertes Modell (Bauwerk + Boden +
+Kleinkram + Pflanzen), Vorderseite −Z, Anker = Mitte des Platzes; Bodenfarbe liegt im Modell bei y = −1
+(`replaceSolid`). So bleibt die Anordnung gestaltet statt zufällig gestreut, und alles kommt mit der Mip-Kette in die
+LOD-Ebenen.
+- **Plätze** (`pointsOfInterest` → `pad`, `padBlend`, `padGrass`): Das Gelände wird im Radius `pad` (m) auf die
+  mittlere Höhe unter dem Ort gezogen (Mittel aus Mitte + Ring bei 0,6 × `pad`) und über `padBlend` weich ausgeblendet;
+  auf dem Platz wächst Gras mit Faktor `padGrass`. `settle()` = Dörfer + Plätze; `buildPoi` benutzt
+  `settleVillages()` (sonst würde ein Platz beim Bau sich selbst abfragen). Spalten und Kartenkacheln sammeln die
+  Plätze einmal je Block (`padsNear`, wie die Dörfer); nur POI-Arten mit `pad` werden abgefragt (`padPoiTypes_`).
+  Ein Platz gehört zu einer Einzel-POI (`count` 1).
+- **Ausrichtung** (`face`): `downhill` dreht die Vorderseite hangabwärts (grobes Gefälle), `open` zum offenen Land
+  (acht Richtungen in 25 m: Kronendach-Biome, durch Lichtungen ausgedünnt, zählen als Wald). Die Zufallsdrehung wird
+  weiter gezogen, damit die Zufallsfolge der POI gleich bleibt. `site`-Regeln mit `edge` rechnen bei POIs jetzt die
+  Waldkante (`edgeAt`) wirklich aus.
+- **Hochsitz** (`hunting_stand`, „Hochsitz“): vier gespreizte Rundholzbeine bis 1 m unter den Anker (Hänge),
+  Kanzel aus verwitterten Brettern (`planks_old`) mit Fugen, Sehschlitz nach vorn, Tür und Leiter hinten, Streben,
+  Pultdach aus Schindeln (`shingles`) mit Moos, Nistkasten am Bein, Salzlecke auf einem Stumpf 5–7 m davor. Alte
+  Stände (Zufall je Variante) neigen sich, verlieren Bretter, Sprossen und Schindeln; Efeu (`cover`) an den Beinen.
+  Platz: Waldkante (`site.edge` ≥ 0,3) in Wiese/Wald/Taiga, flach (`slope` ≤ 0,2), Vorderseite `open`, `footprint`.
+- **Köhlerplatz** (`charcoal_site`, „Köhlerplatz“): runder Platz aus Kohleerde (`charcoal_soil`, ausgefranster Rand),
+  Meiler als Erdkuppel mit rußiger Decke und Sodenresten, eine Flanke aufgebrochen bis auf die verkohlten Scheite
+  (`charcoal`), Leiter am Meiler; Köhlerhütte als Stangenkegel mit Rinde und Soden, Rauchloch und Strohlager;
+  Feuerstelle mit Steinkranz, Dreibein und Kessel, Bank aus einem Stamm; Holzstöße (Meterholz) am Rand;
+  Weidenröschen (`fireweed`) wächst in Trupps am Brandrand, ein Hexenring aus Fliegenpilzen etwas abseits. Platz:
+  Altbestand (`site.age` ≥ 0,55) in Wald/Taiga/Buchenhalle, flach, `pad` 9 m, Hütte hangabwärts.
+- Neue Materialien am Ende von `materials.json`: `planks_old`, `shingles`, `charcoal_soil`, `charcoal`, `fireweed`.
+Häufigkeit (4 km um den Ursprung): Hochsitze ≈ 1 je 2,6 km² (nur an Waldkanten), Köhlerplätze ≈ 1 je 4,5 km². Kosten: Chunk-Generierung unverändert
+(3 × 3 Läufe abwechselnd: alt 671–805 ms, neu 682–857 ms, reine Streuung). Testszene
+`scenes/homesteads.json`. Offen: Pfade zu den Orten (folgt mit dem Einsiedler), Rauch über Meilern (Rendering).

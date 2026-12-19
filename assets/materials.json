@@ -167,6 +167,11 @@
     { "name": "lichen_yellow", "color": "#b39a45", "variation": 0.14, "tint": 0.1, "acoustic": "stone" },
     { "name": "waterfall", "color": "#d3e5e8", "variation": 0.18, "tint": 0.12, "type": "plant", "acoustic": "water" },
     { "name": "waterfall_dark", "color": "#86a9b2", "variation": 0.16, "tint": 0.1, "type": "plant", "acoustic": "water" },
-    { "name": "water_foam", "color": "#cfe3e6", "variation": 0.14, "tint": 0.1, "type": "plant", "acoustic": "water" }
+    { "name": "water_foam", "color": "#cfe3e6", "variation": 0.14, "tint": 0.1, "type": "plant", "acoustic": "water" },
+    { "name": "planks_old", "color": "#86775f", "variation": 0.14, "tint": 0.12, "acoustic": "wood" },
+    { "name": "shingles", "color": "#5c4a3a", "variation": 0.16, "tint": 0.1, "acoustic": "wood" },
+    { "name": "charcoal_soil", "color": "#2b2622", "variation": 0.18, "tint": 0.1, "acoustic": "dirt" },
+    { "name": "charcoal", "color": "#1d1b1a", "variation": 0.2, "acoustic": "gravel" },
+    { "name": "fireweed", "color": "#c2589b", "variation": 0.12, "type": "plant", "sway": 0.8, "acoustic": "foliage" }
   ]
 }
