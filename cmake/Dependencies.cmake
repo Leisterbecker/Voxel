@@ -113,6 +113,8 @@ FetchContent_MakeAvailable(pffft)
 add_library(pffft STATIC ${pffft_SOURCE_DIR}/src/pffft.c ${pffft_SOURCE_DIR}/src/pffft_common.c)
 target_include_directories(pffft SYSTEM PUBLIC ${pffft_SOURCE_DIR}/include ${pffft_SOURCE_DIR}/include/pffft
     PRIVATE ${pffft_SOURCE_DIR}/src)
+# Static library: without this the header declares the functions __declspec(dllimport) under MSVC.
+target_compile_definitions(pffft PUBLIC PFFFT_STATIC_DEFINE)
 if(UNIX)
     target_link_libraries(pffft PUBLIC m)
 endif()
