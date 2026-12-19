@@ -196,7 +196,8 @@ assets/          JSON-Daten (siehe README)
   Leser `interactionAt(worldM)` → xy Auslenkung (m), z niedergetreten; in Debug-Ansicht 8 grün/weiß.
 * Wettersimulation (D-W9, `engine/world/WeatherSim.*`, `weather.json` → `simulation`): Jahreszeiten, Wetterlagen,
   Temperatur/Feuchte, Nässe/Schnee über die Zeit, Schneegrenze. Im Spiel Standard, in Skripten/Screenshots der
-  Tagesablauf (außer `--weather sim`). Test ohne GPU: `--weather-test 40 --weather-day 0`; Befehl `weather`.
+  Tagesablauf (außer `--weather sim`). Test ohne GPU: `--weather-test 40 --weather-day 0`; Befehl `weather`;
+  Regler „Jahrestag“ im F1-Fenster (Wetter, Sonne, Vegetation, Farben springen auf den Tag).
   Klima am Ort (D-W19): Mittel, Jahresgang, Niederschlag und Breite aus `climateAt` der Planetenkarte am Spieler (neu
   nach `climate.updateKm`), Höhen ab der Bezugshöhe der Klimazelle, 6,5 °C je km; Wetterlagen nach Niederschlag (`wet`),
   Tropen mit Regen-/Trockenzeit, Südhalbkugel um ein halbes Jahr versetzt, Sonne nach Breite, Fronten nach Windgürtel.

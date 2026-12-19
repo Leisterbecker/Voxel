@@ -545,6 +545,18 @@ void Game::drawWeatherUi() {
         if (changed) weather_.manual() = s;
         ImGui::TreePop();
     }
+    // Season (D-W9 calendar): jumps to a day of the current year. Weather, sun path, vegetation and colors follow;
+    // the simulation spins its ground state up for the new day and the weather blends over.
+    if (const WeatherSim* sim = weather_.simulation(); sim && sim->loaded()) {
+        const int daysPerYear = std::max(sim->daysPerYear(), 1);
+        const int year = weather_.day() / daysPerYear;
+        int dayOfYear = weather_.day() % daysPerYear + 1;
+        if (ImGui::SliderInt("Jahrestag", &dayOfYear, 1, daysPerYear, "Tag %d")) weather_.setDay(year * daysPerYear + dayOfYear - 1);
+        ImGui::SameLine();
+        static const char* names[4] = {"Winter", "Fruehling", "Sommer", "Herbst"}; // local season (south: shifted)
+        const float phase = sim->seasonPhase(weather_.gameTime(hour_));
+        ImGui::TextDisabled("(%s)", names[static_cast<int>(std::floor(phase * 4.0f + 0.5f)) % 4]);
+    }
     ImGui::SliderFloat("Mondphase", &sky_.moonPhase, 0.0f, 1.0f, "%.2f");
     const char* quality[] = {"Aus", "Niedrig (4)", "Mittel (8)", "Hoch (16)"};
     ImGui::Combo("Volumetrisches Licht", &volumetricQuality_, quality, 4);
