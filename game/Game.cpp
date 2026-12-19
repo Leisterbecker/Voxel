@@ -168,6 +168,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     worldSettings_ = assets.world;
     materials_ = std::move(assets.materials);
     renderer_.snowMaterial = materials_->find("snow"); // snow height field (D-R6)
+    renderer_.setMaterialSeasons(materials_->seasonData()); // colors over the year (D-R11)
     structures_ = std::move(assets.structures);
     generator_ = std::move(assets.generator);
     const nlohmann::json& settings = assetJson_.settings;
@@ -815,6 +816,9 @@ int Game::run() {
             if (const WeatherSim* sim = weather_.simulation(); sim && sim->loaded())
                 sky_.setYearPhase(sim->yearPhase(weather_.gameTime(hour_)));
         }
+        // Colors over the year (D-R11): the calendar's season; fixed in scripts and screenshots (like the cloud
+        // animation) at midsummer, where the curves give the materials' own colors. renderer.season overrides.
+        renderer_.yearPhase = seasonOverride_ >= 0.0f ? seasonOverride_ : (animTime_ >= 0.0f ? 0.5f : sky_.yearPhase());
         // Lightning strikes around the player (D-W6), the bolt's foot on the valley floor.
         sky_.setObserver(registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_), fogBase_);
         {

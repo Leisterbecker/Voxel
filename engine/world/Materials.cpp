@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "world/Materials.hpp"
 
 #include "core/Log.hpp"
@@ -52,6 +53,30 @@ void MaterialRegistry::loadFromJson(const nlohmann::json& j) {
         if (const std::string anim = m.value("animate", std::string()); anim == "fall") def.flags |= MAT_FALL;
         else if (anim == "foam") def.flags |= MAT_FOAM;
         else if (!anim.empty()) throw std::runtime_error("Unknown material animation: " + anim);
+        if (m.contains("season")) {
+            // A named curve from "seasons" or inline keys [[phase, "#hex" | "base"], ...] (D-R11).
+            // A named curve may give a reference color: its key colors are then scaled by the brightness of this
+            // material relative to the reference, so light and dark variants of a species stay apart.
+            const nlohmann::json* keys = &m["season"];
+            float scale = 1.0f;
+            if (keys->is_string()) {
+                const std::string curve = keys->get<std::string>();
+                if (!j.contains("seasons") || !j["seasons"].contains(curve))
+                    throw std::runtime_error("Unknown season curve: " + curve + " (material " + def.name + ")");
+                const auto& c = j["seasons"][curve];
+                keys = &c.at("keys");
+                if (c.contains("ref")) {
+                    auto lum = [](vec3 v) { return 0.2126f * v.r + 0.7152f * v.g + 0.0722f * v.b; };
+                    scale = lum(def.color) / std::max(lum(srgbHexToLinear(c["ref"].get<std::string>())), 1e-4f);
+                }
+            }
+            for (const auto& k : *keys) {
+                const std::string c = k.at(1).get<std::string>();
+                def.season.push_back({k.at(0).get<float>(), c == "base" ? def.color : srgbHexToLinear(c) * scale});
+            }
+            if (def.season.size() > 4) throw std::runtime_error("More than 4 season keys: " + def.name);
+            std::sort(def.season.begin(), def.season.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        }
         if (byName_.contains(def.name)) throw std::runtime_error("Duplicate material: " + def.name);
         if (defs_.size() >= 0xFFFF) throw std::runtime_error("Too many materials");
         byName_[def.name] = static_cast<MaterialId>(defs_.size());
@@ -86,6 +111,16 @@ MaterialId MaterialRegistry::addColorMaterial(const std::string& baseName, vec3 
     flags_.push_back(def.flags);
     defs_.push_back(std::move(def));
     return static_cast<MaterialId>(defs_.size() - 1);
+}
+
+std::vector<GpuSeason> MaterialRegistry::seasonData() const {
+    std::vector<GpuSeason> out(defs_.size());
+    for (size_t i = 0; i < defs_.size(); ++i)
+        for (int k = 0; k < 4; ++k) {
+            const auto& s = defs_[i].season;
+            out[i].key[k] = k < static_cast<int>(s.size()) ? vec4(s[k].second, s[k].first) : vec4(0.0f, 0.0f, 0.0f, -1.0f);
+        }
+    return out;
 }
 
 std::vector<GpuMaterial> MaterialRegistry::gpuData() const {

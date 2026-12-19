@@ -77,6 +77,8 @@ struct FrameUniforms {
                          // y: foam flicker rate (1/s), z: mist density at a fall's foot (1/m), w: waterfalls listed
     vec4 falls[8];       // nearest waterfalls: xyz lip (relative level-0 units, top of the falling water), w: drop
     vec4 fallDirs[8];    // xy: flow direction, z: width (level-0 units), w: unused
+    vec4 season;         // colors over the year (filled by the Renderer, D-R11): x: year phase (0 = midwinter),
+                         // y: materials with keys in the season buffer (binding 31)
 };
 
 // One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.
@@ -156,6 +158,13 @@ public:
     };
     static constexpr int MAX_FALLS = 8; // must match FrameUniforms.falls
     void setWaterfalls(std::vector<Waterfall> falls) { waterfalls_ = std::move(falls); }
+    // Colors over the year (D-R11): year phase 0..1 (0 = midwinter), set by the game each frame.
+    float yearPhase = 0.5f;
+    static constexpr size_t MAX_SEASON_MATERIALS = 16384;
+    void setMaterialSeasons(std::vector<GpuSeason> seasons) {
+        seasons_ = std::move(seasons);
+        seasonsDirty_ = true;
+    }
     uint32_t snowMaterial = 0; // material id of "snow" (set by the game after loading the materials)
     int voxelModelCount() const { return static_cast<int>(modelInfos_.size()); }
     ivec3 voxelModelSize(u32 model) const { return ivec3(modelInfos_.at(model).info); }
@@ -254,6 +263,10 @@ private:
     Image interactionMap_;                // plants pushed aside by bodies (D-W8, persistent)
     Image cloudMap_[2];                   // volumetric clouds per direction around the camera (D-W12, ping-pong)
     std::vector<Waterfall> waterfalls_; // nearest first (D-R10)
+    Buffer seasonBuffer_;               // GpuSeason per material (D-R11, binding 31)
+    std::vector<GpuSeason> seasons_;
+    bool seasonsDirty_ = false;
+    u32 seasonCount_ = 0;
     Image snowGround_, snowSurface_, snowMax_; // snow height field (D-R6, shaders/snow.glsl)
     AtmosphereUniforms atmosphere_{};
     bool historyValid_ = false;

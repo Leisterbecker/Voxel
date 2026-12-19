@@ -55,7 +55,7 @@ void computeBarrier(VkCommandBuffer cmd, VkPipelineStageFlags2 srcStage = VK_PIP
     vkCmdPipelineBarrier2(cmd, &dep);
 }
 
-constexpr uint32_t BINDING_COUNT = 31;
+constexpr uint32_t BINDING_COUNT = 32;
 constexpr VkExtent2D TRANSMITTANCE_LUT_SIZE{256, 64}; // must match atmosphere.glsl
 constexpr VkExtent2D SKY_VIEW_LUT_SIZE{192, 108};
 constexpr VkExtent2D SUN_SHADOW_SIZE{512, 512};
@@ -116,6 +116,11 @@ void Renderer::init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, cons
     }
 
     exposureBuffer_ = vk.createBuffer(16, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "exposure");
+    // Season keys per material (D-R11), host visible; filled by setMaterialSeasons.
+    seasonBuffer_ = vk.createBuffer(MAX_SEASON_MATERIALS * sizeof(GpuSeason), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true,
+                                    "material.seasons");
+    std::memset(seasonBuffer_.mapped, 0, MAX_SEASON_MATERIALS * sizeof(GpuSeason));
+    seasonsDirty_ = true;
     std::memset(exposureBuffer_.mapped, 0, 16);
     static_cast<float*>(exposureBuffer_.mapped)[0] = 1.0f;
     vmaFlushAllocation(vk.allocator, exposureBuffer_.allocation, 0, VK_WHOLE_SIZE);
@@ -149,6 +154,7 @@ void Renderer::shutdown() {
           interactionPipeline_, cloudsPipeline_, cloudsAdvectPipeline_, snowSurfacePipeline_, snowMaxPipeline_})
         vkDestroyPipeline(vk_->device, p, nullptr);
     vk_->destroyBuffer(exposureBuffer_);
+    vk_->destroyBuffer(seasonBuffer_);
     vk_->destroyBuffer(modelBuffer_);
     vkDestroyPipelineLayout(vk_->device, pipelineLayout_, nullptr);
     vkDestroyDescriptorPool(vk_->device, descriptorPool_, nullptr);
@@ -363,6 +369,7 @@ void Renderer::createPipelines() {
     bindings[27] = {27, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 2, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // clouds (D-W12)
     // 28-30 snow height field (D-R6): ground, surface, maxima.
     for (uint32_t i = 28; i < 31; ++i) bindings[i] = {i, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    bindings[31] = {31, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // season colors (D-R11)
     VkDescriptorSetLayoutCreateInfo lci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     lci.bindingCount = BINDING_COUNT;
     lci.pBindings = bindings;
@@ -370,7 +377,7 @@ void Renderer::createPipelines() {
 
     VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 24 * FRAMES},
                                     {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 2 * FRAMES},
-                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (10 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
+                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (12 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
     VkDescriptorPoolCreateInfo dpci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     dpci.maxSets = FRAMES;
     dpci.poolSizeCount = 3;
@@ -694,6 +701,9 @@ void Renderer::writeDescriptors() {
         writes[28].pImageInfo = &snowGround;
         writes[29].pImageInfo = &snowSurface;
         writes[30].pImageInfo = &snowMax;
+        VkDescriptorBufferInfo seasonBuf{seasonBuffer_.buffer, 0, VK_WHOLE_SIZE};
+        writes[31].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        writes[31].pBufferInfo = &seasonBuf;
         vkUpdateDescriptorSets(vk_->device, BINDING_COUNT, writes, 0, nullptr);
     }
 }
@@ -821,6 +831,14 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
                             (static_cast<u32>(u.flags.x) & FEATURE_WEATHER) != 0;
     u.snowRelief = vec4(static_cast<float>(snowMaterial), snowActive ? 1.0f : 0.0f, std::max(snowReliefFade, 1.0f),
                         std::max(snowShadowRange, 0.0f) / std::max(u.camPos.w, 1e-4f));
+    // Colors over the year (D-R11): keys per material, phase from the calendar (or fixed).
+    if (seasonsDirty_ && seasonBuffer_.mapped) {
+        const size_t n = std::min<size_t>(seasons_.size(), MAX_SEASON_MATERIALS);
+        if (n > 0) std::memcpy(seasonBuffer_.mapped, seasons_.data(), n * sizeof(GpuSeason));
+        seasonCount_ = static_cast<u32>(n);
+        seasonsDirty_ = false;
+    }
+    u.season = vec4(yearPhase - std::floor(yearPhase), static_cast<float>(seasonCount_), 0.0f, 0.0f);
     // Water in motion (D-R10): the nearest waterfalls relative to the render origin.
     {
         const int n = std::min<int>(static_cast<int>(waterfalls_.size()), MAX_FALLS);

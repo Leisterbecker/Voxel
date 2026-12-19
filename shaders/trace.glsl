@@ -447,9 +447,30 @@ float voxelAO(int L, ivec3 v, ivec3 n, vec3 hitPosL) {
     return 1.0 - occ * 0.2;
 }
 
+// Colors over the year (D-R11): up to 4 keys per material (rgb, phase; phase < 0 = unused), cyclic, smooth between
+// neighboring keys. Materials without keys keep their color.
+layout(std430, set = 0, binding = 31) readonly buffer SeasonBuffer { vec4 seasonKeys[]; };
+vec3 seasonColor(uint m, vec3 base) {
+    if (float(m) >= U.season.y) return base;
+    vec4 k[4] = vec4[](seasonKeys[m * 4u], seasonKeys[m * 4u + 1u], seasonKeys[m * 4u + 2u], seasonKeys[m * 4u + 3u]);
+    if (k[0].w < 0.0) return base;
+    int n = 1;
+    for (int i = 1; i < 4; ++i) if (k[i].w >= 0.0) n = i + 1;
+    float p = U.season.x;
+    // The last key at or before p (cyclic) and the one after it.
+    int a = n - 1;
+    for (int i = 0; i < n; ++i) if (k[i].w <= p) a = i;
+    int b = (a + 1) % n;
+    float span = k[b].w - k[a].w;
+    if (span <= 0.0) span += 1.0;
+    float x = p - k[a].w;
+    if (x < 0.0) x += 1.0;
+    return mix(k[a].rgb, k[b].rgb, smoothstep(0.0, 1.0, clamp(x / max(span, 1e-4), 0.0, 1.0)));
+}
+
 vec3 materialAlbedo(uint m, ivec3 absVoxel, vec3 worldMeters) {
     Material mat = materials[m];
-    vec3 c = mat.color.rgb;
+    vec3 c = seasonColor(m, mat.color.rgb);
     c *= 1.0 + mat.color.w * (hashF(absVoxel) - 0.5) * 2.0;
     float tint = mat.params.z;
     if (tint > 0.0) {

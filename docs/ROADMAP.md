@@ -71,7 +71,7 @@
 
 ### Rendering-Plan (Sitzung rendering, 2026-12-19; Spezifikationen `docs/ideas/`)
 Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfolge = Vorschlag:
-1. - [ ] **Farbkurven über das Jahr**: `materials.json` → `"season": [[Phase, "#hex"], …]` (bis 4 Stützstellen), eigener
+1. - [x] **Farbkurven über das Jahr** (D-R11): `materials.json` → `"season": [[Phase, "#hex"], …]` (bis 4 Stützstellen), eigener
       Puffer neben den Materialien (GpuMaterial ist voll); im Shader nach `Sky::yearPhase` umgefärbt, später nach dem
       Phänologie-Zustand je Ort (Karte von weather). Kosten ≈ 0. Unabhängig, kann sofort starten.
 2. - [ ] **Laubfall**: Material-Flag `deciduous`; Blattvoxel gelten beim Strahlschnitt als Luft, wenn ihr Hash über dem
