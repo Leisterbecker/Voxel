@@ -223,6 +223,8 @@ Weiter offen: Gras nach der Phänologie (`grassDry`), feinere Schneespuren (mit 
   - [x] A3a Grundhöhe aus der Karte, Startregion, Senken durchbrechen, Höhenbezug für Wetter (D-G19)
   - [x] A3b Biomwahl aus dem Klima (`climateAt`, Temperatur auf echte Höhe), Baum-/Schneegrenze (D-G20)
   - [x] A3c Bookmarks, Szenen, `overview.json` neu, Höhenfenster der Orte (D-G21)
+- [ ] Landschaftscharakter (Spezifikation `docs/ideas/landschaftscharakter.md`, Vorrang): Landschaftsräume, Geologie,
+  Catena, Mikrobiome mit Seltenheit/Größe, Bestände, Gewässerstil, Naturmonumente und Ruinen, Meer und Küste
 - [ ] Klimabiome mit eigener Vegetation (Wunsch des Nutzers)
   - [x] Krummholz, Tundra, Firn (D-G22)
   - [ ] Steppe, Halbwüste, Wüste
