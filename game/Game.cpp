@@ -825,7 +825,11 @@ int Game::run() {
         }
         // Colors over the year (D-R11): the calendar's season; fixed in scripts and screenshots (like the cloud
         // animation) at midsummer, where the curves give the materials' own colors. renderer.season overrides.
-        renderer_.yearPhase = seasonOverride_ >= 0.0f ? seasonOverride_ : (animTime_ >= 0.0f ? 0.5f : sky_.yearPhase());
+        // Deciduous trees follow the phenology of their altitude (D-R13) whenever the phase comes from the calendar;
+        // renderer.phenology 2 forces the calendar also in scripts and screenshots (tests with `weather day <n>`).
+        const bool calendar = seasonOverride_ < 0.0f && (animTime_ < 0.0f || phenologyMode_ >= 2.0f);
+        renderer_.yearPhase = seasonOverride_ >= 0.0f ? seasonOverride_ : (calendar ? sky_.yearPhase() : 0.5f);
+        renderer_.phenologyPhase = calendar && phenologyMode_ >= 1.0f;
         // Lightning strikes around the player (D-W6), the bolt's foot on the valley floor.
         sky_.setObserver(registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_), fogBase_);
         {

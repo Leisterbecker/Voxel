@@ -46,7 +46,8 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     vec4 falls[8];       // xyz: lip (relative level-0 units), w: drop (level-0 units)
     vec4 fallDirs[8];    // xy: flow direction, z: width (level-0 units)
     vec4 season;         // x: year phase (0 = midwinter), y: materials in the season buffer (D-R11),
-                         //    z: 1 = deciduous leaves are thinned out (D-R12)
+                         //    z: 1 = deciduous leaves are thinned out (D-R12), w: 1 = deciduous materials take their
+                         //    phase from the phenology per altitude (D-R13)
 } U;
 
 layout(std430, set = 0, binding = 2) readonly buffer GridBuffer { uint gridSlots[]; };
@@ -216,13 +217,30 @@ layout(std430, set = 0, binding = 31) readonly buffer SeasonBuffer { vec4 season
 
 uint hash3i(ivec3 p);
 uint voxelAtRaw(int level, ivec3 v);
+float valueNoise2(vec2 p);
+void phenologyAt(float altitudeM, float spread, out vec4 plants, out vec4 ground);
 
-// Share of a deciduous material's leaves present at the current year phase (D-R12).
-float foliageAmount(uint m) {
+// Year phase a deciduous material sees at a place (D-R13). With U.season.w the state of the vegetation comes from
+// the phenology per altitude (D-W17): leaf-out, autumn color and leaf fall are mapped onto the phase scale of the
+// curves (leaf-out 0.27..0.42, color 0.64..0.80, leaf fall 0.80..0.93), so the per-species curves and foliage
+// windows keep their meaning (birch leafs out before oak) while place and weather set the timing. The spread per tree
+// is smooth noise over ~9 m, so a crown turns as a whole and neighbors on different days. Without U.season.w (fixed
+// phase in scripts, renderer.season) the global phase U.season.x applies.
+float seasonPhaseAt(vec3 worldM) {
+    if (U.season.w <= 0.0) return U.season.x;
+    float spread = valueNoise2(worldM.xz * (1.0 / 9.0) + 31.7);
+    vec4 plants, ground;
+    phenologyAt(worldM.y, spread, plants, ground);
+    if (U.season.x < 0.5) return 0.27 + 0.15 * ground.z; // first half: leaf-out (before it: bare, curves' spring)
+    float fall = clamp(1.0 - plants.x / max(ground.z, 1e-3), 0.0, 1.0);
+    return min(0.64 + 0.16 * plants.y + 0.13 * fall, 0.93);
+}
+
+// Share of a deciduous material's leaves present at year phase p (D-R12).
+float foliageAmount(uint m, float p) {
     if (float(m) >= U.season.y) return 1.0;
     vec4 w = seasonKeys[m * SEASON_STRIDE + 4u];
     if (w.x < 0.0) return 1.0;
-    float p = U.season.x;
     float grow = w.y > w.x ? clamp((p - w.x) / (w.y - w.x), 0.0, 1.0) : step(w.x, p);
     float fall = w.w > w.z ? clamp((p - w.z) / (w.w - w.z), 0.0, 1.0) : step(w.z, p);
     return grow * (1.0 - fall);
@@ -241,7 +259,8 @@ bool leafBare(uint m, int level, ivec3 v) {
     ivec3 blk = (a << level) >> 2;              // its 0.4-m block (level-0 units)
     float hb = float(hash3i(blk ^ ivec3(0x5bd1e995)) & 0xFFFFu) / 65536.0;
     float hv = float(hash3i(a * 3 + level) & 0xFFFFu) / 65536.0;
-    return mix(hb, hv, 0.3) >= max(foliageAmount(m), twigShare(level));
+    vec3 worldM = (vec3(a << level) + 0.5 * float(1 << level)) * U.camPos.w;
+    return mix(hb, hv, 0.3) >= max(foliageAmount(m, seasonPhaseAt(worldM)), twigShare(level));
 }
 
 // Material at a level-relative voxel coordinate (0 if outside or empty; bare deciduous leaves count as empty).

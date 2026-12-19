@@ -1430,3 +1430,22 @@ Alles bleibt eine reine Funktion der Zeit (`air()` erzeugt die Folgelage vorab; 
 da `segmentAt` den Vektor wachsen lässt). Über das Frontprofil (D-W13) erscheint die Wand als scharfe Wolkenbank mit
 Regenschleier (D-W15) am Horizont. Geprüft mit `--weather sim` an Tag 17 um 13:45 und 14:30 von 140 m Höhe nach
 Westen: vorher keine erkennbare Front, nachher eine dunkle Wand mit Schleier und hohen Quellwolken davor.
+
+## D-R13 – Laub und Laubfarben nach der Phänologie je Höhe
+Anschluss von D-R11/D-R12 an die Phänologie der Wetter-Sitzung (D-W17, `phenologyAt` in atmosphere.glsl).
+* **Wirksame Phase je Ort**: Laubwerfende Materialien (`MAT_DECIDUOUS`) rechnen ihre Jahresphase aus dem Zustand der
+  Vegetation an ihrer Höhe (`seasonPhaseAt` in common.glsl): erste Jahreshälfte Austrieb 0…1 → Phase 0,27…0,42, zweite
+  Hälfte Färbung 0…1 → 0,64…0,80 plus Laubfall 0…1 → +0,13 (höchstens 0,93). So behalten die Farbkurven (D-R11) und
+  die Belaubungsfenster je Art (D-R12) ihre Bedeutung – die Birke treibt vor der Eiche aus und wirft vor ihr ab –,
+  während Ort und Klima den Zeitpunkt setzen: in der Höhe später grün und früher kahl.
+* **Streuung je Baum**: glattes Rauschen über ≈ 9 m (`valueNoise2`) als `streuung`, damit eine Krone als Ganzes umfärbt
+  und Nachbarn an verschiedenen Tagen; die Höhe des Voxels selbst geht ein (Kronen 20 m hoch färben oben etwas früher).
+* Farben und Laubfall nutzen dieselbe Phase, Färbung und Laubfall passen also auch in der Höhe zusammen. Gras und
+  andere Materialien mit Kurve bleiben bei der Jahresphase (Gras nach `grassDry` wäre der nächste Schritt).
+* **Schalter** `renderer.phenology`: 0 = aus (Jahresphase), 1 = mit dem Kalender (Standard, im Spiel), 2 = auch in
+  Skripten und Screenshots; `renderer.season` (fest) geht vor. `U.season.w` = 1 schaltet den Shader um. In Skripten
+  bleibt standardmäßig der Hochsommer (Phase 0,5), die Vergleichsbilder ändern sich nicht.
+* Test: `--exec "set renderer.phenology 2; weather day 14"` (Austrieb im Tal), `day 31` (Färbung), `day 33` (Laubfall),
+  Werte je Höhe mit `phenology` oder `--weather-test 40 --weather-day 0`.
+* Kosten: ein Rauschwert und eine Interpolation der Höhenstufen je Treffer auf Laub (Farbe und Laubtest); Laub ohne
+  Treffer kostet nichts.
