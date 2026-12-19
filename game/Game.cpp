@@ -813,8 +813,11 @@ int Game::run() {
             weather_.update(dt, hour_);
             sky_.setFrontProfile(weather_.frontProfile(hour_), dvec2(p.x, p.z));
             // Sun path by season (D-W14): the simulation's calendar, also when it does not drive the weather.
-            if (const WeatherSim* sim = weather_.simulation(); sim && sim->loaded())
-                sky_.setYearPhase(sim->yearPhase(weather_.gameTime(hour_)));
+            if (const WeatherSim* sim = weather_.simulation(); sim && sim->loaded()) {
+                const double t = weather_.gameTime(hour_);
+                sky_.setYearPhase(sim->yearPhase(t));
+                sky_.setPhenology(sim->phenologyProfile(t), sim->phenologyParams(), sim->drought()); // D-W17
+            }
         }
         // Colors over the year (D-R11): the calendar's season; fixed in scripts and screenshots (like the cloud
         // animation) at midsummer, where the curves give the materials' own colors. renderer.season overrides.
