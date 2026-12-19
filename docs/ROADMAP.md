@@ -214,6 +214,12 @@ Weiter offen: Gras nach der Phänologie (`grassDry`), feinere Schneespuren (mit 
 - [ ] Höhleneingänge: Bachschwinde (Bach verschwindet im Berg), Höhle hinter Wasserfall, Lichtschacht-Effekt
 - [x] Inspektor-Abfrage für Tools: `WorldGenerator::probe` (D-G2)
 
+### Planet und Klima (Spezifikation `docs/ideas/planet-klima.md`, vom Nutzer vor Punkt 6–9 gezogen)
+- [x] A1 Planetenkarte: Torus, Plattentektonik, Kruste, Grundhöhe, Breite, Startregion, `--planet-map` (D-G17)
+- [ ] A2 Klima je Zelle: Temperatur, Niederschlag, Jahresgang, Windgürtel, Meeresnähe, Regenschatten
+- [ ] A3 Umstellung: Grundhöhe und Biomwahl aus der Karte, Höhenabkühlung, Startregion; Biome, Szenen, Bookmarks neu
+- [ ] B Flussnetz über den Planeten, Fernfeld (Rendering), Wolken in der Höhe (Wetter/Rendering)
+
 ### Welt mit Charakter (vom Nutzer gewünscht, 2026-12-17; Reihenfolge = Vorschlag)
 Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (Gruppen, Lichtungen, Mikrobiome).
 1. - [x] **Natürliche Zusammenhänge**: Pflanzen folgen Ursachen – Erlen/Weiden an Bächen, Kiefern auf Sand, Moos auf
