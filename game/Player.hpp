@@ -28,6 +28,7 @@ struct PlayerControl {
     double lastJumpPress = -1.0;
     bool sprinting = false;
     bool sneaking = false; // crouch key on the ground (slow, quiet steps)
+    bool crouched = false; // stance: low collision box (stays crouched while there is no room to stand up)
 };
 
 class PlayerSystem {
@@ -39,6 +40,9 @@ public:
     void control(Transform& tr, PlayerControl& pc, Locomotion& loco, const Input& in, bool mouseCaptured, double time);
     // control + physics step for this one player (headless tests). worldReady: physics only runs once the chunks
     // around the player exist.
+    // Before the physics step: crouch / stand up (collision height; standing up needs room above the head).
+    void updateStance(CharacterBody& body, PlayerControl& pc, const World& world, const MaterialRegistry& mats,
+                      float crouchHeight) const;
     void update(Transform& tr, CharacterBody& body, PlayerControl& pc, const Input& in, bool mouseCaptured,
                 const World& world, const MaterialRegistry& mats, bool worldReady, double time, float dt);
     dvec3 eyePosition(const Transform& tr, const CharacterBody& body) const;

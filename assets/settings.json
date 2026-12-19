@@ -59,7 +59,18 @@
     "height": 1.8,
     "width": 0.6,
     "stepHeight": 0.55,
-    "mouseSensitivity": 0.0022
+    "mouseSensitivity": 0.0022,
+    "camera": {
+      "bob": 1.0,
+      "roll": 0.6,
+      "sprintFov": 7.0,
+      "landing": 1.0,
+      "crouchHeight": 1.25,
+      "swimBob": 0.025,
+      "flyBank": 1.0,
+      "thirdPersonDistance": 3.0,
+      "showBody": true
+    }
   },
   "buildMaterials": ["stone_brick", "planks", "cobblestone", "plaster_white", "timber_dark", "glass", "dirt", "sand", "lantern_glow"]
 }

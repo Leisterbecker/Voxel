@@ -108,6 +108,13 @@ Game::LoadedAssets Game::loadAssets() const {
     } catch (const std::exception& e) {
         log::error("creatures.json: {} (Tiere ohne Farben)", e.what());
     }
+    try {
+        // Colors of the player's body (D-P1), likewise before the upload.
+        player::PlayerAvatar::addMaterials(
+            *a.materials, nlohmann::json::parse(paths::readText(paths::asset("player.json")), nullptr, true, true));
+    } catch (const std::exception& e) {
+        log::error("player.json: {} (Spielerkoerper ohne Farben)", e.what());
+    }
     return a;
 }
 
@@ -136,6 +143,7 @@ void Game::applyLiveSettings(const nlohmann::json& settings) {
     renderer_.setVsync(rs.value("vsync", renderer_.vsync()));
     players_->settings() = PlayerSettings::fromJson(settings.at("player"));
     players_->configureBody(registry_.get<CharacterBody>(player_));
+    if (camera_) camera_->settings() = player::PlayerCamera::settingsFrom(settings.at("player"));
     resolveBuildMaterials(settings);
 }
 

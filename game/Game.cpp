@@ -137,6 +137,9 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
         else if (a == "--jump-every") o.jumpEvery = std::stod(next());
         else if (a == "--audio-device") o.audioDevice = true;
         else if (a == "--creature-catalog") o.creatureCatalog = next();
+        else if (a == "--player-catalog") o.playerCatalog = next();
+        else if (a == "--camera-log") o.cameraLog = next();
+        else if (a == "--third-person") o.thirdPerson = true;
         else if (a == "--creature-test") o.creatureTest = std::stod(next());
         else if (a == "--creatures") o.creatureSpawn = next();
         else if (a == "--approach") o.creatureApproach = next();
@@ -276,6 +279,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     auto& body = registry_.emplace<CharacterBody>(player_);
     auto& pc = registry_.emplace<PlayerControl>(player_);
     registry_.emplace<Locomotion>(player_);
+    registry_.emplace<player::CameraRig>(player_).thirdPerson = options.thirdPerson;
     players_->configureBody(body);
     if (options.position) tr.position = *options.position / static_cast<double>(voxelSize_);
     else tr.position = generator_->findSpawn();
@@ -302,6 +306,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     registerCommands();
     registerToolCommands();
     initCreatures();
+    initPlayerBody(settings);
     registerCreatureCommands();
 }
 
@@ -337,20 +342,18 @@ void Game::setMapOpen(bool open) {
     updateMouseCapture();
 }
 
-// Camera as the renderer sees it (eye and basis like buildUniforms), for the inspector's raycast and outlines.
+// Camera as the renderer sees it (the player camera of this frame, like buildUniforms), for the inspector's raycast and outlines.
 InspectorContext Game::inspectorContext() const {
-    const auto& tr = registry_.get<Transform>(player_);
-    const auto& body = registry_.get<CharacterBody>(player_);
     InspectorContext c;
     c.world = world_.get();
     c.generator = generator_.get();
     c.materials = materials_.get();
     c.voxelSize = voxelSize_;
-    c.eye = players_->eyePosition(tr, body);
-    c.forward = players_->forward(tr);
-    c.right = glm::normalize(glm::cross(c.forward, vec3(0, 1, 0)));
-    c.up = glm::cross(c.right, c.forward);
-    c.fovDeg = fovDeg_;
+    c.eye = view_.eye;
+    c.forward = view_.forward;
+    c.right = view_.right;
+    c.up = view_.up;
+    c.fovDeg = view_.fovDeg;
     return c;
 }
 
@@ -375,6 +378,7 @@ void Game::updateEditing(const Input& in, const dvec3& eye, const vec3& fwd) {
     const bool dig = in.mouseDown[0], build = in.mouseDown[1];
     if (!(dig || build) || (now < editCooldown_ && !(in.mousePressed[0] || in.mousePressed[1]))) return;
     editCooldown_ = now + 0.12;
+    if (avatar_) avatar_->anim().action = 1.0f; // arm swing (D-P1)
     const dvec3 center = dvec3(target_->voxel) + 0.5;
     if (dig) {
         if (playerAudio_) playerAudio_->onDig(target_->material, center);
@@ -393,11 +397,18 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
     const i64 align = static_cast<i64>(CHUNK_SIZE) << (ws.levels - 1);
     const i64vec3 origin = floorDiv(floorToVoxel(eye), align) * align;
     const dvec3 rel = eye - dvec3(origin);
-    const vec3 right = glm::normalize(glm::cross(fwd, vec3(0, 1, 0)));
-    const vec3 up = glm::cross(right, fwd);
+    // Basis from the player camera (roll, D-P1) when it belongs to this direction, else level.
+    vec3 right = glm::normalize(glm::cross(fwd, vec3(0, 1, 0)));
+    vec3 up = glm::cross(right, fwd);
+    float fov = fovDeg_;
+    if (glm::dot(view_.forward, fwd) > 0.9999f) {
+        right = view_.right;
+        up = view_.up;
+        fov = view_.fovDeg;
+    }
     const VkExtent2D ext = renderer_.swapchainExtent();
     u.camPos = vec4(vec3(rel), voxelSize_);
-    u.camForward = vec4(fwd, std::tan(glm::radians(fovDeg_) * 0.5f));
+    u.camForward = vec4(fwd, std::tan(glm::radians(fov) * 0.5f));
     u.camRight = vec4(right, static_cast<float>(ext.width) / static_cast<float>(std::max(1u, ext.height)));
     u.camUp = vec4(up, time);
 
@@ -911,6 +922,11 @@ int Game::run() {
             pc.flying = false;
         }
         players_->control(tr, pc, registry_.get<Locomotion>(player_), input, window_->mouseCaptured(), time);
+        auto& rig = registry_.get<player::CameraRig>(player_);
+        if (input.keyPressed(SDL_SCANCODE_V)) rig.thirdPerson = !rig.thirdPerson;
+        if (forceCrouch_) pc.sneaking = true;
+        players_->updateStance(body, pc, *world_, *materials_, camera_->settings().crouchHeight);
+        camera_->beforeStep(rig, body);
         if (creatures_) creatures_->update(registry_, creatureContext(dt, time));
         {
             // Deep snow slows bodies down (D-W10): untrodden snow up to the knee halves the speed, in a track it is
@@ -933,8 +949,17 @@ int Game::run() {
             pc.flying = true;
         }
         updatePlayback(dt);
-        const dvec3 eye = players_->eyePosition(tr, body);
-        const vec3 fwd = players_->forward(tr);
+        {
+            player::PlayerCamera::Frame cf;
+            cf.walkSpeed = players_->settings().walkSpeed;
+            cf.eyeHeight = players_->settings().eyeHeight;
+            cf.baseFovDeg = fovDeg_;
+            cf.interactive = !automated && !scripted_;
+            cf.dt = dt;
+            view_ = camera_->update(rig, *avatar_, tr, body, pc, *world_, cf);
+        }
+        const dvec3 eye = view_.eye;
+        const vec3 fwd = view_.forward;
         updateFogBase(eye, dt);
         world_->update(eye);
         updateEditing(input, eye, fwd);
@@ -977,10 +1002,15 @@ int Game::run() {
             console_->draw(); // last: on top of all other windows
         }
         ImGui::Render();
-        if (creatures_ && creatures_->rendererBound()) {
-            creatures_->renderInstances(registry_, eye, 60.0, creatureInstances_);
-            renderer_.setInstances(creatureInstances_);
+        creatureInstances_.clear();
+        if (creatures_ && creatures_->rendererBound()) creatures_->renderInstances(registry_, eye, 60.0, creatureInstances_);
+        {
+            const auto& rig = registry_.get<player::CameraRig>(player_);
+            if (avatar_->bound() && camera_->bodyVisible(rig, registry_.get<PlayerControl>(player_)))
+                avatar_->appendInstances(camera_->bodyFeet(registry_.get<Transform>(player_), registry_.get<CharacterBody>(player_)),
+                                         voxelSize_, rig.thirdPerson, creatureInstances_);
         }
+        renderer_.setInstances(creatureInstances_); // creatures + player body (an instance provider, e.g. the demo, wins)
         phase.emplace(PH_RENDER);
         renderer_.render([&] {
             return buildUniforms(eye, fwd, static_cast<float>(time), animTime_ >= 0.0f ? animTime_ : static_cast<float>(time));
