@@ -2,8 +2,10 @@
 // renders a top-down overview of the generated world (same tile renderer as the in-game map) without
 // starting the renderer. Used to inspect and tune world generation quickly.
 #include "MapTool.hpp"
+#include "WorldSearch.hpp"
 
 #include "core/Hash.hpp"
+#include "core/JobSystem.hpp"
 #include "core/Log.hpp"
 #include "core/Paths.hpp"
 #include "world/Materials.hpp"
@@ -15,6 +17,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <future>
 #include <mutex>
@@ -31,6 +34,43 @@ nlohmann::json loadAsset(const std::string& name) {
 }
 
 } // namespace
+
+int findPlace(const LaunchOptions& options) {
+    nlohmann::json settings = loadAsset("settings.json");
+    if (!options.settingsOverride.empty())
+        settings.merge_patch(nlohmann::json::parse(paths::readText(options.settingsOverride), nullptr, true, true));
+    const float voxelSize = settings.value("voxelSize", 0.1f);
+    const int levels = settings.at("world").value("levels", 6);
+    MaterialRegistry materials;
+    materials.loadFromJson(loadAsset("materials.json"));
+    StructureLibrary structures;
+    structures.load(loadAsset("structures.json"), materials, levels, voxelSize);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), materials, structures, voxelSize, levels);
+
+    const auto targets = searchTargets(gen);
+    const SearchTarget* t = findSearchTarget(targets, options.find);
+    if (!t) {
+        log::error("--find: unbekanntes Ziel '{}'. Ziele:", options.find);
+        for (const SearchTarget& s : targets)
+            log::info("  {:22} {}{}", s.name, s.label, s.parent.empty() ? "" : " (in " + s.parent + ")");
+        return 1;
+    }
+    const dvec3 fromM = options.position.value_or(dvec3(0.0));
+    JobSystem jobs;
+    WorldSearch search(jobs);
+    const auto t0 = std::chrono::steady_clock::now();
+    const WorldSearch::Result r = search.run(gen, *t, fromM / static_cast<double>(voxelSize), options.findRadius);
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    if (!r.found) {
+        log::info("--find {}: kein Vorkommen im Umkreis von {:.1f} km ({:.0f} ms)", t->label, options.findRadius / 1000.0, ms);
+        return 2;
+    }
+    const dvec3 m = r.position * static_cast<double>(voxelSize);
+    const auto probe = gen.probe(r.position);
+    log::info("--find {}: {} in {:.0f} m, --pos {:.1f},{:.1f},{:.1f} (Biom dort: {}, {:.0f} ms, durchsucht {:.1f} km)",
+              t->label, r.name, r.distanceM, m.x, m.y, m.z, probe.surfaceBiome, ms, search.searchedRadiusM() / 1000.0);
+    return 0;
+}
 
 int writeWorldMap(const LaunchOptions& options) {
     nlohmann::json settings = loadAsset("settings.json");

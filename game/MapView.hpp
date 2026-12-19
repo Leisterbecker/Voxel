@@ -5,6 +5,7 @@
 // that ImGui draws from. Tiles are addressed by (layer params, zoom, tile x, tile z); zoom z means 2^z
 // level-0 voxels per tile pixel. Missing tiles are drawn from a cached coarser tile until they arrive.
 #include "DevData.hpp"
+#include "WorldSearch.hpp"
 #include "core/JobSystem.hpp"
 #include "render/Renderer.hpp"
 #include "render/VulkanContext.hpp"
@@ -51,8 +52,13 @@ public:
     bool fullscreen() const { return fullscreen_; }
     void setFullscreen(bool open, const dvec3& player);
     bool minimapVisible() const { return minimap_; }
-    // Visible tiles that are not ready yet (automated screenshots wait for 0).
-    int missingTiles() const { return missingVisible_; }
+    // Visible tiles that are not ready yet, plus a running search (automated screenshots wait for 0).
+    int missingTiles() const { return missingVisible_ + (search_.running() ? 1 : 0); }
+    // Advances the search panel's search (D-T7); call once per frame, also without UI. Returns the teleport of
+    // "Hinbringen" once the search found its target.
+    std::optional<Action> updateSearch();
+    // Starts the search panel's search (D-T7) for a target name or label; false if unknown.
+    bool startSearch(const std::string& query, dvec3 from, float radiusKm, bool teleport);
     MapLayerParams& params() { return params_; }
     // The world was regenerated: drop all tiles and use the new generator (waits for running jobs).
     void setGenerator(const WorldGenerator& gen);
@@ -112,6 +118,7 @@ private:
     void drawMinimap(const Frame& frame);
     void refreshPois(dvec2 center, double radiusVox);
     void stopJobs();
+    void drawSearch(const Frame& frame, std::optional<Action>& action);
 
     VulkanContext& vk_;
     const WorldGenerator* gen_;
@@ -138,6 +145,7 @@ private:
     bool minimap_ = true;
     bool follow_ = true;
     bool showPois_ = true;
+    bool showCaves_ = true; // cave entrances as their own markers (also with showPois_ off)
     bool showGrid_ = false;
     dvec2 center_{0};         // full-screen view center (level-0 voxels)
     double vpp_ = 0;          // full-screen voxels per screen pixel (0: from viewRadiusM_)
@@ -146,6 +154,15 @@ private:
     float miniSize_ = 220;
     bool dragging_ = false;
     ImVec2 dragStart_{};
+
+    // Search for the nearest biome, micro-biome or place (D-T7).
+    WorldSearch search_;
+    std::vector<SearchTarget> targets_;
+    int searchSel_ = 0;
+    float searchRadiusKm_ = 5.0f;
+    bool searchTeleport_ = false; // teleport as soon as the running search finds something
+    std::optional<WorldSearch::Result> found_;
+    std::string searchMsg_;
 
     std::vector<PointOfInterest> viewPois_;
     dvec2 poiCenter_{1e30};

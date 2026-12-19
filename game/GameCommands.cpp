@@ -1,6 +1,7 @@
 // Console commands and variables of the game.
 #include "Game.hpp"
 #include "InstanceDemo.hpp"
+#include "WorldSearch.hpp"
 
 #include "core/Log.hpp"
 #include "core/Profiler.hpp"
@@ -90,6 +91,43 @@ void Game::registerCommands() {
                       p.position.y * voxelSize_ + 2, p.position.z * voxelSize_);
         }
     });
+    // Nearest biome, micro-biome or place (D-T7); blocking, the map's search panel runs the same search in the background.
+    const auto searchQuery = [this](const Args& a, const char* usage) {
+        const auto targets = searchTargets(*generator_);
+        if (a.size() < 2) {
+            log::info("{}", usage);
+            for (const SearchTarget& t : targets)
+                log::info("  {:22} {}{}", t.name, t.label, t.parent.empty() ? "" : " (in " + t.parent + ")");
+            return std::optional<WorldSearch::Result>();
+        }
+        const SearchTarget* t = findSearchTarget(targets, a[1]);
+        if (!t) throw std::runtime_error("Unbekanntes Ziel '" + a[1] + "' (ohne Argument: Liste)");
+        const double radiusM = a.size() > 2 ? std::stod(a[2]) * 1000.0 : 5000.0;
+        WorldSearch search(*jobs_);
+        const WorldSearch::Result r = search.run(*generator_, *t, registry_.get<Transform>(player_).position, radiusM);
+        if (!r.found) {
+            log::info("{}: kein Vorkommen im Umkreis von {:.1f} km", t->label, radiusM / 1000.0);
+            return std::optional<WorldSearch::Result>();
+        }
+        const dvec3 m = r.position * static_cast<double>(voxelSize_);
+        log::info("{}: {} in {:.0f} m bei {:.1f} {:.1f} {:.1f}", t->label, r.name, r.distanceM, m.x, m.y, m.z);
+        return std::optional<WorldSearch::Result>(r);
+    };
+    const auto searchCompletion = [this] {
+        std::vector<std::string> v;
+        for (const SearchTarget& t : searchTargets(*generator_)) v.push_back(t.name);
+        return v;
+    };
+    c.addCommand(
+        "find", "find [ziel] [km]",
+        "Naechstes Vorkommen eines Bioms, Mikrobioms oder Orts (Name oder Bezeichnung; ohne Ziel: Liste; Umkreis 5 km)",
+        [searchQuery](const Args& a) { searchQuery(a, "find <ziel> [km], Ziele:"); }, searchCompletion);
+    c.addCommand(
+        "goto", "goto <ziel> [km]", "Zum naechsten Vorkommen eines Bioms, Mikrobioms oder Orts teleportieren (wie find)",
+        [this, searchQuery](const Args& a) {
+            if (const auto r = searchQuery(a, "goto <ziel> [km], Ziele:")) teleport(r->position);
+        },
+        searchCompletion);
     c.addCommand("time", "time [stunde]", "Uhrzeit anzeigen oder setzen (0-24)", [this](const Args& a) {
         if (a.size() > 1) hour_ = std::fmod(std::fmod(std::stof(a[1]), 24.0f) + 24.0f, 24.0f);
         log::info("Uhrzeit {:.2f} h{}", hour_, timeRuns_ ? " (laeuft)" : "");
@@ -531,6 +569,16 @@ void Game::registerCommands() {
         [this](const std::string& s) {
             setMapOpen(s == "1" || s == "true" || s == "on");
             return true;
+        });
+    c.addCommand(
+        "map.find", "map.find <ziel> [km] [go]",
+        "Suche der Karte starten (Hintergrund, markiert den Fund und zentriert die Karte; go = danach teleportieren)",
+        [this](const Args& a) {
+            if (a.size() < 2) throw std::runtime_error("map.find <ziel> [km] [go]");
+            const float km = a.size() > 2 && a[2] != "go" ? std::stof(a[2]) : 5.0f;
+            const bool go = a.back() == "go" && a.size() > 2;
+            if (!map_->startSearch(a[1], registry_.get<Transform>(player_).position, km, go))
+                throw std::runtime_error("Unbekanntes Ziel '" + a[1] + "' (Liste: find)");
         });
     c.addVar("world.seed", "Seed (aendern mit 'seed <zahl>')", [this] { return std::to_string(generator_->seed()); });
     c.addVar("world.voxelSize", "Voxelgroesse in m ('set settings.voxelSize x' baut neu)",

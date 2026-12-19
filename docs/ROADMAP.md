@@ -17,6 +17,7 @@
 ## Entwickler-Tools & Debugging
 
 - [x] Ingame-Karte: Minimap und Vollbildkarte (M) mit Spieler, Biomen, POIs, Zoom/Verschieben, Klick-Teleport
+- [x] Suche nach dem nächsten Biom, Mikrobiom oder Ort (Kartenpanel, `find`/`goto`, `--find`) mit Teleport (D-T7)
 - [x] Kartenebenen: Biome, Höhe, Temperatur, Feuchte, Untergrundbiome, Höhlen-Querschnitt (Tiefe oder absolute Höhe)
 - [x] `--map` mit denselben Ebenen, `--map-verify`; Screenshots mit UI (`--ui`, `--show-map`)
 - [x] Debug-Konsole (`tp`, `time`, `seed`, `give`, `set`/`get`/`cvars`, `--exec`) mit Tab-Ergänzung und Verlauf
@@ -26,7 +27,7 @@
 - [x] Inspektor (F6, `inspect`): Voxel unter dem Fadenkreuz mit Material, Biom/Klima/Wasser/Boden/Untergrund
       (`WorldGenerator::probe`), Chunk/Brick und Zustand je LOD-Ebene; Umrisse von Voxel, Brick, Chunk im Bild
 - [ ] Inspektor: Zugehörigkeit zu Strukturen (Baum/Haus + Variante; braucht Generator-Abfrage), Strukturbrowser
-- [ ] Karte: Höhleneingänge (`pointsOfInterest` „cave“) als eigene Markierung
+- [x] Karte: Höhleneingänge (`pointsOfInterest` „cave“) als eigene Markierung, Tooltip und Klick-Teleport für Orte
 - [x] Profiling: Frame-/CPU-/GPU-Zeiten als Graph (F5), Job-Queue je Kategorie, Generierungszeiten je LOD-Ebene,
       Speicher, Trace-Export (Perfetto), `profile`, Tracy optional (`VOX_TRACY`)
 - [x] Szenen (JSON) für Screenshot-Serien (`--scene`), Kamerapfade, Benchmarks mit JSON-Ergebnis
@@ -187,7 +188,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
 - [ ] Vegetation instanzieren (Modell einmal im Speicher, Chunks halten Verweise; Strahl springt ins Modell):
       weniger Speicher, schnelleres Streaming, Wind durch Biegen im Modellraum – gemeinsam mit Welt und Wetter
 - [x] Tracy-Profiler einbinden (optional, CPU-Seite), Profiler-Fenster F5 mit GPU-Zeiten pro Pass
-- [ ] Tracy-GPU-Zonen (TracyVkZone) für die Vulkan-Durchgänge
+- [x] Tracy-GPU-Zonen für die Vulkan-Durchgänge (aus den vorhandenen Timestamp-Queries, D-T6)
 - [ ] Chunk-Kompression im Speicher (Palette/RLE) für größere Sichtweite
 - [ ] Streaming-Priorität nach Blickrichtung
 

@@ -6,10 +6,15 @@
 #include <atomic>
 #include <cmath>
 #include <cstring>
+#include <deque>
 #include <fstream>
 #include <memory>
 #include <mutex>
 #include <thread>
+
+#ifdef VOX_TRACY
+#include <tracy/TracyC.h>
+#endif
 
 namespace vox::prof {
 
@@ -243,6 +248,73 @@ void gpuPasses(const std::vector<std::pair<const char*, float>>& passes) {
 }
 int gpuPassCount() { return registry().gpuPassCount; }
 const char* gpuPassName(int i) { return registry().gpuPasses[i]; }
+
+#ifdef VOX_TRACY
+namespace {
+// One GPU context for the renderer's queue, fed from timestamps that were already read back (no Tracy queries
+// in the command buffers). Only used by the render thread; the context is bound to it.
+struct GpuTimeline {
+    bool ready = false;
+    uint8_t context = 0;
+    uint16_t nextQuery = 0;
+    std::deque<___tracy_source_location_data> locations; // stable addresses for Tracy
+    std::vector<std::pair<const char*, const ___tracy_source_location_data*>> byName;
+
+    const ___tracy_source_location_data* location(const char* name) {
+        for (const auto& [n, loc] : byName)
+            if (n == name) return loc;
+        locations.push_back({name, name, "GPU", 0, 0});
+        byName.emplace_back(name, &locations.back());
+        return &locations.back();
+    }
+};
+GpuTimeline& gpuTimelineState() {
+    static GpuTimeline t;
+    return t;
+}
+} // namespace
+
+void gpuTimelineStart(int64_t gpuTicks, float periodNs) {
+    GpuTimeline& t = gpuTimelineState();
+    if (t.ready) return;
+    t.context = static_cast<uint8_t>(tracy::GetGpuCtxCounter().fetch_add(1, std::memory_order_relaxed));
+    // Bound to this thread (like OpenGL): zone ends carry no thread id in the C API.
+    ___tracy_emit_gpu_new_context_serial({gpuTicks, periodNs, t.context, 0, uint8_t(tracy::GpuContextType::Vulkan)});
+    static constexpr char NAME[] = "GPU (Renderer)";
+    ___tracy_emit_gpu_context_name_serial({t.context, NAME, uint16_t(sizeof(NAME) - 1)});
+    t.ready = true;
+}
+
+void gpuTimeline(const uint64_t* ticks, const char* const* names, int count) {
+    GpuTimeline& t = gpuTimelineState();
+    if (!t.ready || count <= 0) return;
+#ifdef TRACY_ON_DEMAND
+    if (!___tracy_connected()) return; // a frame is sent completely or not at all
+#endif
+    static constexpr const char* FRAME = "GPU-Bild";
+    // Each query id belongs to one zone edge; times are sent in chronological order (Tracy detects wrap-arounds
+    // by jumps backwards).
+    const auto begin = [&](const char* name, uint64_t tick) {
+        const uint16_t q = t.nextQuery++;
+        ___tracy_emit_gpu_zone_begin_serial({reinterpret_cast<uint64_t>(t.location(name)), q, t.context});
+        ___tracy_emit_gpu_time_serial({static_cast<int64_t>(tick), q, t.context});
+    };
+    const auto end = [&](uint64_t tick) {
+        const uint16_t q = t.nextQuery++;
+        ___tracy_emit_gpu_zone_end_serial({q, t.context});
+        ___tracy_emit_gpu_time_serial({static_cast<int64_t>(tick), q, t.context});
+    };
+    begin(FRAME, ticks[0]);
+    for (int i = 0; i < count; ++i) {
+        begin(names[i], ticks[i]);
+        end(ticks[i + 1]);
+    }
+    end(ticks[count]);
+}
+#else
+void gpuTimelineStart(int64_t, float) {}
+void gpuTimeline(const uint64_t*, const char* const*, int) {}
+#endif
 
 std::vector<FrameRecord> history(int maxFrames) {
     FrameState& f = frames();

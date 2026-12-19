@@ -1615,6 +1615,30 @@ Auswahl; Ufer/Moor dürfen auf ihnen entstehen):
   entstehen Dickichte, die Ebene `large` setzt höchstens einen Strauch je 7-m-Zelle.
 - Offen: Polarnacht-/Permafrostdetails,
   eigene Steppe/Wüste/Mittelmeer/Savanne/Tropen (nächste Blöcke).
+
+## D-T6 – Tracy-GPU-Zonen aus den vorhandenen Zeitstempeln
+Statt `TracyVkZone` um jeden Durchgang (eigener Query-Pool, Makros in der Befehlsaufzeichnung, Abhängigkeit des
+Renderers von Tracy-Headern) gibt der Profiler die Timestamp-Queries, die der Renderer ohnehin je Durchgang liest
+(D-T5), über Tracys manuelle GPU-API weiter (`prof::gpuTimeline`, C-API `___tracy_emit_gpu_*_serial`). Der Renderer
+braucht dafür nur zwei Zeilen: einen Kalibrier-Zeitstempel beim Start (`prof::gpuTimelineStart`, gleicht GPU- und
+CPU-Uhr ab, nur mit `VOX_TRACY`) und den Aufruf nach dem Auslesen. Der Kontext ist an den Render-Thread gebunden
+(Zonenenden der C-API tragen keine Thread-ID); im „on demand“-Modus wird ein Bild ganz oder gar nicht gesendet.
+Grenzen: nur die Durchgangsgrenzen, die der Renderer misst (feinere Zonen brauchen dort weitere Zeitstempel); keine
+Nachkalibrierung, über sehr lange Sitzungen können GPU- und CPU-Uhr leicht auseinanderlaufen.
+
+## D-T7 – Suche nach dem nächsten Biom, Mikrobiom oder Ort
+Kartenpanel, Konsole (`find`, `goto`, `map.find`) und `--find` (ohne GPU) nutzen dieselbe Suche (`game/WorldSearch`):
+quadratische Ringe aus 512-m-Kacheln um den Spieler, je Kachel ein Job. Biome tasten die Kachel auf einem 8-m-Raster mit
+`sampleSurfaceGrid` ab (Mikrobiom-Flecken sind 50–100 m groß), Orte fragen `pointsOfInterest` um die Kachel und behalten
+nur, was in ihr liegt. Nach jedem Ring endet die Suche, sobald der beste Fund näher liegt als alles Ungesuchte (Ring r+1
+ist mindestens r Kacheln entfernt). Ein Biom umfasst seine Mikrobiome; Funde an Land haben Vorrang vor solchen unter
+Wasser; Orte werden wie bei `tp <ort>` 6 m daneben angesteuert. Die Liste der Ortsarten liefert
+`WorldGenerator::pointOfInterestKinds()` (einzige Änderung am Generator, nur lesend).
+Kosten: In bekannten Gegenden antwortet die Suche in Millisekunden. Neue Gebiete kosten je 2-km-Hydrologie-Kachel etwa
+1,5 s auf einem Kern; die Jobs laufen parallel, die Karte zeigt den Fortschritt und kann abbrechen. Ohne GPU auf 4 Kernen
+dauert eine erfolglose Biomsuche über 3 km etwa 8 s. Standard-Umkreis deshalb 5 km (Regler bis 20 km). Einige Ortsarten
+haben in `worldgen.json` noch keine deutsche Bezeichnung (`tower`, `ruins` …) und erscheinen mit ihrer ID.
+
 ### D-G23 Landschaftsräume mit Charakter (Landschaftscharakter 1)
 Erster Schritt aus `docs/ideas/landschaftscharakter.md`. Neues Modul `engine/world/Landscape.*`, Parameter und Typen in
 `biomes.json` → `landscapes`. Nur mit Planetenkarte; ohne sie bleibt `--map` bitgleich zu `main` (geprüft für `biomes`,
