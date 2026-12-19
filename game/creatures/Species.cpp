@@ -9,10 +9,10 @@ namespace {
 
 constexpr std::array<const char*, static_cast<size_t>(Input::Count)> INPUT_NAMES = {
     "threat", "alarm", "hunger", "fatigue", "daylight", "rain", "temperature", "inWater", "nearWater", "onTree",
-    "onGround", "groupDistance", "young", "male", "random", "hour", "nearMud", "wallowNeed"};
+    "onGround", "groupDistance", "young", "male", "random", "hour", "nearMud", "wallowNeed", "prey", "predator"};
 
-constexpr std::array<const char*, 11> ACTION_NAMES = {"idle", "wander", "forage", "alert", "flee",  "rest",
-                                                      "call", "follow", "climb", "perch", "wallow"};
+constexpr std::array<const char*, 12> ACTION_NAMES = {"idle", "wander", "forage", "alert", "flee",  "rest",
+                                                      "call", "follow", "climb", "perch", "wallow", "hunt"};
 constexpr std::array<const char*, 8> GAIT_NAMES = {"stand", "walk", "hop", "trot", "run", "fly", "swim", "climb"};
 
 template <size_t N> int indexOf(const std::array<const char*, N>& names, const std::string& s, const char* what) {
@@ -212,6 +212,26 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.actions.push_back(std::move(a));
         }
         c.species.push_back(std::move(s));
+    }
+    // Diets need all species: prey names -> indices, predators derived per prey species (D-C9).
+    for (size_t i = 0; i < c.species.size(); ++i) {
+        const auto& js = j.at("species").at(i);
+        if (!js.contains("diet")) continue;
+        const auto& jd = js.at("diet");
+        DietDef& d = c.species[i].diet;
+        for (const auto& [name, pref] : jd.at("prey").items()) {
+            const int k = c.find(name);
+            if (k < 0) throw std::runtime_error("creatures.json: " + c.species[i].id + ".diet nennt unbekannte Beute '" + name + "'");
+            d.prey.emplace_back(k, pref.get<float>());
+            c.species[k].predators.push_back(static_cast<int>(i));
+        }
+        d.huntRange = jd.value("huntRange", d.huntRange);
+        d.pounce = jd.value("pounce", d.pounce);
+        d.catchDistance = jd.value("catch", d.catchDistance);
+        d.stalk = jd.value("stalk", d.stalk);
+        d.rushTime = jd.value("rushTime", d.rushTime);
+        d.eatSeconds = jd.value("eat", d.eatSeconds);
+        d.satiety = jd.value("satiety", d.satiety);
     }
     return c;
 }

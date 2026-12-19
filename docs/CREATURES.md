@@ -37,13 +37,13 @@ Sprung- und Flugsegmente), `CreatureAnim`, dazu `Transform`, `audio::SoundEmitte
 `CharacterBody` + `Locomotion`.
 
 **Verhalten** = Utility-AI (D-C3). Jede Aktion in `creatures.json` hat einen Typ (`idle`, `wander`, `forage`,
-`alert`, `flee`, `rest`, `call`, `follow`, `climb`, `perch`, `wallow`), ein Gewicht und Bewertungskurven über Eingaben
+`alert`, `flee`, `rest`, `call`, `follow`, `climb`, `perch`, `wallow`, `hunt`), ein Gewicht und Bewertungskurven über Eingaben
 (`threat`, `alarm`, `hunger`, `fatigue`, `daylight`, `rain`, `temperature`, `inWater`, `nearWater`, `onTree`,
-`onGround`, `groupDistance`, `young`, `male`, `random`, `hour`, `nearMud`, `wallowNeed`). Punkte = Gewicht × Π Kurve(Eingabe). Die laufende
+`onGround`, `groupDistance`, `young`, `male`, `random`, `hour`, `nearMud`, `wallowNeed`, `prey`, `predator`). Punkte = Gewicht × Π Kurve(Eingabe). Die laufende
 Aktion bekommt ×1,3, bis ihre Dauer um ist; beendete Aktionen ×0,25 für 6 s (außer Flucht und Sichern). Was eine
 Aktion konkret tut, hängt von der Fortbewegungsart ab (`game/creatures/CreatureMotion.cpp`).
 
-**Gefahr**: derzeit nur der Spieler. Abstand gegen `senses.alert`/`flee`, skaliert mit Lärm (Schleichen 0,45,
+**Gefahr**: der Spieler und Räuber (D-C9, siehe unten). Abstand gegen `senses.alert`/`flee`, skaliert mit Lärm (Schleichen 0,45,
 Stehen 0,6, Gehen 1, Rennen 1,35, × √`hearing`) und Licht (`nightVision` nachts). Ein Strahl von den Augen zum Kopf
 des Spielers prüft Deckung (verdeckt: nur gehört, × 0,55). Alarm klingt in ~7 s ab; die Gruppe steckt sich an
 (`groupAlarm`): Flieht ein Tier, das die Gefahr selbst wahrnimmt, steigt die Gefahr der anderen auf diesen Wert
@@ -65,6 +65,23 @@ Grenzen der Art (`agentFor`: Körperhöhe, Stufe bis Sprunghöhe, Fallhöhe, Was
 Wegpunkte ersetzen das Ziel beim Steuern; die Vorausprobe bleibt als Sicherung. Unerreichbare Ziele (im Teich,
 hinter Felsen) enden am nächsten erreichbaren Punkt. Konsole: `nav <x> <z> [art]` (Pfad vom Spieler),
 `set creatures.labels 1` zeichnet die Pfade (blau vollständig, orange teilweise).
+
+**Räuber und Beute** (D-C9): `diet` einer Art nennt ihre Beute mit Vorliebe (`prey`: Art → 0..1) und die Jagdwerte
+(`huntRange`, `pounce`, `catch`, `stalk`, `rushTime`, `eat`, `satiety`); die Räuber jeder Beuteart ergeben sich daraus.
+Je Frame entsteht eine Momentaufnahme aller Tiere (Art, Ort, Modus, Tempo); daraus
+* nehmen Beutetiere Räuber wie den Spieler wahr – Lärm aus dem Tempo (Anschleichen leise, Sprint laut, Eulen fliegen
+  lautlos × 0,6), Deckung per Strahl, Licht; auf Baum oder Warte zählt ein Bodenjäger nur × 0,4. Die größte Gefahr
+  bestimmt `threatPos` (Flucht, Sichern), `predator` ist der Anteil der Räuber (z. B. für Warnrufe);
+* wählt ein Jäger die beste Beute am Boden (Vorliebe × Nähe, bisheriges Ziel × 1,5) → Eingabe `prey`; gesehen per
+  Strahl oder bis 40 % der Reichweite gehört (kleine Beute verschwindet sonst unter den Grashalmen).
+Aktion `hunt`: Läufer (Fuchs) schleichen mit `stalk` × Gehtempo an, sprinten ab `pounce` m (Sprungpose kurz vor dem Ziel)
+und fangen unter `catch` m; ein Sprint länger als `rushTime` oder eine verlorene Beute (auf den Baum, ins Wasser,
+weggeflogen) beendet die Jagd mit Pause. Vögel (Waldkauz) warten kurz auf der Warte und stoßen im Flug auf die Beute
+herab. Nach dem Fang frisst der Jäger `eat` s (Fresspose), Hunger sinkt um `satiety`; die Beute verschwindet am
+Ende des Frames, ihre Gruppe bekommt vollen Alarm. `onCatch` meldet jeden Fang (Spiel: frei für Klang, Statistik,
+später Reste). Jungtiere jagen nicht und gelten nicht als Jäger. Fuchs: Eichhörnchen, Rotkehlchen, Frosch, Grille;
+Waldkauz nachts: Grille, Frosch. `--creature-test` meldet „Fang: Jäger -> Beute n×“; `creature do stalk red_fox`
+lässt den Fuchs auch ohne Beute in Sicht pirschen, bis er welche findet.
 
 **Suhlen** (D-C8): Arten mit `habitat.mudDistance` (Wildschwein, 70 m) suchen beim ersten Wahrnehmen die nächste
 Suhle um den Heimatpunkt des Anführers – Ringe aus 2-m-Proben von `WorldGenerator::surfaceAt` (Bodenflags Schlamm

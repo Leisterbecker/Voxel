@@ -1449,3 +1449,15 @@ Anschluss von D-R11/D-R12 an die Phänologie der Wetter-Sitzung (D-W17, `phenolo
   Werte je Höhe mit `phenology` oder `--weather-test 40 --weather-day 0`.
 * Kosten: ein Rauschwert und eine Interpolation der Höhenstufen je Treffer auf Laub (Farbe und Laubtest); Laub ohne
   Treffer kostet nichts.
+
+## D-C9 – Räuber und Beute: Beziehungen aus `diet`, Momentaufnahme aller Tiere je Frame
+Arten stehen über `diet.prey` in Beziehung; die Räuber einer Art werden beim Laden abgeleitet, nicht doppelt gepflegt.
+Statt einer Raumstruktur genügt eine Momentaufnahme aller Tiere je Frame (≤ 80, Wahrnehmung mit 5 Hz → einige Tausend
+Abstandstests je Sekunde); sie ist die Grundlage für weitere Beziehungen (Revier, Paarung, Herden). Räuber werden
+wie der Spieler bewertet (Abstand gegen `alert`/`flee`, Lärm aus Tempo, Deckung, Licht); die stärkste Quelle wird zur
+Gefahr, `predator` hält den Räuberanteil getrennt. Die Jagd ist eine eigene Aktion `hunt` mit Phasen im Gehirn
+(`rushTime`, `eatIn`, `huntPause`) statt mehrerer Aktionen, damit die Utility-AI sie als Ganzes gegen Flucht und
+Ruhe abwägt; Fressen wird nur von Gefahr unterbrochen. Gefangene Beute wird markiert (`Creature::caught`) und erst am
+Ende des Frames entfernt, damit kein anderes Tier in derselben Schleife eine gelöschte Entität liest. Ihre Zelle
+füllt sich erst nach Verlassen und Wiederkehr neu (die Population merkt sich keine Verluste – Teil der späteren
+Makrosimulation). Ereignis `onCatch` für Klang/Statistik/Reste.

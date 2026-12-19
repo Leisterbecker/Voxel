@@ -21,6 +21,7 @@ struct Creature {
     u64 seed = 0;       // individual randomness
     u64 group = 0;      // spawn group key (herd, family, pond colony)
     dvec3 home{0};      // level-0 voxels
+    bool caught = false; // taken by a predator this frame: skipped, destroyed at the end of the update
 };
 
 // Utility AI state.
@@ -43,6 +44,10 @@ struct Brain {
     dvec3 pathGoal{1e30};
     float pathAge = 0;
     bool pathPartial = false, pathFailed = false;
+    // Hunting (D-C9): the prey chosen by perception, rush and eating timers.
+    float rushTime = 0;              // s since the rush began (0: still stalking)
+    float eatIn = 0;                 // s of eating left after a catch
+    float huntPause = 0;             // s: after a failed hunt the hunter does not start the next at once
 };
 
 struct Needs {
@@ -56,6 +61,11 @@ struct Perception {
     float threatDistance = 1e9f;  // m
     dvec3 threatPos{0};
     bool threatVisible = false;
+    int threatSpecies = -1;       // -1: the player, else the predator's species
+    float predator = 0;           // threat from predators only (input `predator`)
+    entt::entity prey = entt::null; // best noticed prey (hunters)
+    float preyScore = 0;          // input `prey`
+    float preyDistance = 1e9f;    // m
     float temperature = 0.5f, nearWater = 0.0f, nearMud = 0.0f;
     float random = 0.5f;
 };
