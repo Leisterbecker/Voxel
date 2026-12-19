@@ -207,7 +207,9 @@ Weiter offen: Gras nach der Phänologie (`grassDry`), feinere Schneespuren (mit 
 - [x] Waldkauz und Feldgrille (PR #25)
 - [ ] Echte Aufnahmen für die Tierklänge
 - [ ] Beugung über Wegsuche (Portale/Öffnungen) statt fester Obergrenze der Verdeckung
-- [ ] HRTF (Kopfhörer), Doppler für schnelle Quellen
+- [x] HRTF für Kopfhörer: SADIE II KU100, FFT-Faltung je Stimme, `audio.hrtf` auto/on/off, `--hrtf-test` (D-S7)
+- [ ] Doppler für schnelle Quellen
+- [ ] HRTF: Nahfeld (< 1 m stärkere Pegeldifferenz), Raumreflexionen aus der Richtung der Wände statt Stereo-Hall
 
 ### Welt (Sitzung Weltgenerierung, ab D-G1)
 - [x] Höhleneingänge: Höhlenmund am Hang, Doline, Wurzelhöhle unter uralter Eiche, alter Stollen mit Holzrahmen,

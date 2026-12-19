@@ -248,6 +248,8 @@ Streaming-Test: `--fly --move 0,0,40 --move-frames 60` fliegt nach dem Laden und
 Audio ohne Gerät: `--audio-test 10 --pos x,y,z --move 1,0,0 [--gait run] --audio-out mix.wav --audio-log events.csv`
 (echte Physik, Offline-Mix, Pegel und Akustik je Sekunde, `--weather` wie im Spiel; siehe `docs/SOUND.md`). Platzhalter-Klänge neu erzeugen:
 `--synth-sounds assets/sounds/synth`. Neue Materialien bekommen in `materials.json` ein `"acoustic"`.
+Kopfhörer-Raumklang (HRTF, D-S7): `--hrtf-test [--audio-out orbit.wav]` misst Ohrdifferenzen und Klangfarbe je Richtung
+(< 2 s, Exit-Code), `--hrtf on|off|auto` bzw. `audio.hrtf` schaltet um.
 Ohne GPU: `--stream-test 20 --pos x,0,z --move 4.3,0,0` geht in Echtzeit über den Boden und misst je Ebene
 Umschaltungen, Lücken im Sichtbereich und GPU-Speicher (Budget nur verbucht).
 Screenshots warten auf die Lichtakkumulation (`renderer.screenshotAccumulateFrames`, für schnelle Tests klein setzen).

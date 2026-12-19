@@ -22,7 +22,8 @@ EnvironmentProvider (Wetter, noch neutral)      ───► │  Akustik-Sonde 
 
 | Datei | Aufgabe |
 |---|---|
-| `engine/audio/AudioEngine.*` | miniaudio: Gerät oder Offline-Mix, Busse, Stimmenpool, `VoiceNode` (Verdeckung: Pegel + Tiefpass, Hall-Send), `ReverbNode` (8-Linien-FDN) |
+| `engine/audio/AudioEngine.*` | miniaudio: Gerät oder Offline-Mix, Busse, Stimmenpool, `VoiceNode` (Verdeckung: Pegel + Tiefpass, Hall-Send, HRTF), `ReverbNode` (8-Linien-FDN) |
+| `engine/audio/Hrtf.*` | Kopfhörer-Raumklang (D-S7): HRTF-Satz (SADIE II KU100 oder Kugelkopf-Modell), Faltung je Stimme |
 | `engine/audio/SoundBank.*` | `assets/sounds.json`: Ereignisse mit Varianten, Akustik-Kategorien, Zuordnung Material → Kategorie |
 | `engine/audio/Acoustics.*` | Voxel-Strahlen (überspringen leere Chunks und Bricks), Raumsonde, Verdeckung, Unterwasser |
 | `engine/audio/AudioSystem.*` | Quellen (One-Shots, Loops), Hörbarkeit, Stimmenvergabe, ECS-Emitter, Provider, Log/WAV |
@@ -182,6 +183,24 @@ allen Quellen. Wann und wie oft ein Tier ruft, entscheidet allein sein Verhalten
 | Fallender Sand/Kies, Einsturz | Physik (Roadmap) | Rieseln/Poltern aus den bewegten Voxeln | Ereignis aus der Physik |
 | Musik | Spielzustand | über Bus `music` gestreamt | Ereignis mit `"stream": true` |
 
+### Kopfhörer-Raumklang (HRTF, D-S7)
+
+Mit Kopfhörern reicht Stereo-Panning nicht, um vorne/hinten und oben/unten zu unterscheiden. Ist HRTF an, filtert jede
+räumliche Stimme ihr Signal mit den gemessenen Ohr-Antworten eines Kunstkopfs (SADIE II, Neumann KU100) für die
+Richtung relativ zum Kopf. Das bedeutet Laufzeit- und Pegelunterschied zwischen den Ohren plus die Klangfärbung durch
+Ohrmuschel und Kopf. Hall, Regen, Wind und andere nicht-räumliche Klänge bleiben Stereo. Klänge näher als 0,25 m (der
+eigene Körper) bleiben mittig; Schritte an den Füßen kommen damit von unten.
+
+* Einstellung `settings.json` → `audio.hrtf`: `auto` (an, wenn der Gerätename nach Kopfhörer klingt: „Headphones“,
+  „Kopfhörer“, „Headset“, „AirPods“ …), `on`, `off`. Lautsprecher: `off` (sonst klingt es dumpf und seitlich verfärbt).
+  Live: F1 → Audio → „Kopfhoerer-Raumklang (HRTF)“ oder Konsole `set audio.hrtf on`; Start: `--hrtf on|off|auto`.
+* Daten: `assets/sounds/hrtf/sadie_ku100.hrtf` (≈ 0,9 MB), erzeugt mit `scripts/bake_hrtf.py` aus der SOFA-Datei
+  (`D1_48K_24bit_256tap_FIR_SOFA.sofa`, Zenodo-Eintrag 10886409). Raster 5° × 24 gemessene Höhenringe, Ohr-Antworten
+  minimalphasig auf 128 Taps, Laufzeitdifferenz getrennt, Diffusfeld-entzerrt, links/rechts symmetrisiert. Fehlt die
+  Datei, rechnet ein Kugelkopf-Modell (nur links/rechts).
+* Kosten: 128-Sample-Blöcke, FFT-Faltung (pffft), 2,7 ms Latenz; im Container ≈ 0,7 ms je Stimme und Sekunde Audio
+  (48 Stimmen ≈ 3,4 % eines Kerns), unabhängig davon, ob sich der Hörer dreht.
+
 ## Testen ohne Audiogerät
 
 ```bash
@@ -197,6 +216,9 @@ allen Quellen. Wann und wie oft ein Tier ruft, entscheidet allein sein Verhalten
 # Wetter: --weather clear|rain|storm|snow|… wie im Spiel
 ./build/voxelgame --settings small.json --audio-test 25 --pos 842,80,335 --weather storm --audio-out storm.wav
 ./build/voxelgame --settings small.json --audio-test 6 --pos 283,80,-316 --weather storm   # Seeufer: Brandung
+# HRTF: feste Richtungen mit/ohne HRTF messen und prüfen (Exit-Code), Kreisfahrten als WAV zum Anhören
+./build/voxelgame --hrtf-test --audio-out orbit.wav --audio-log hrtf.csv
+./build/voxelgame --settings small.json --audio-test 10 --pos 842,80,335 --hrtf on --audio-out river_hrtf.wav
 # Im Spiel offline mitschneiden (z. B. mit --screenshot unter Xvfb)
 ./build/voxelgame --audio-out game.wav --audio-log game.csv ...
 ```
@@ -205,6 +227,14 @@ allen Quellen. Wann und wie oft ein Tier ruft, entscheidet allein sein Verhalten
 Hallanteil), Stimmen, Spitzen- und RMS-Pegel und den Zustand der Provider aus, am Ende die Kosten je Phase. Das CSV
 enthält jedes gestartete, virtuelle oder verworfene Geräusch mit Position relativ zum Hörer, Abstand, Pegel (dB)
 und Verdeckung (dB) sowie sekündlich den Akustikzustand. Höhlenorte liefert `--map map.bmp --find-caves`.
+
+`--hrtf-test` (ohne Welt, < 2 s) spielt weißes Rauschen aus acht Richtungen (vorne, links, hinten, rechts, vorne-links,
+oben, unten, Zenit), mit und ohne HRTF. Es misst die Pegeldifferenz (ILD) und die Laufzeitdifferenz (ITD,
+Kreuzkorrelation) zwischen den Ohren und die Oktavbänder. Geprüft wird: vorne mittig; links/rechts ILD > 6 dB und
+ITD 0,4–1 ms mit dem richtigen Ohr zuerst; vorne/hinten und oben/unten unterscheiden sich in der Klangfarbe um mehr
+als 3 dB (ohne HRTF < 0,5 dB); die Lautheit liegt nahe am Panning; Panning funktioniert weiter; das Kugelkopf-Modell
+trennt links/rechts. Am Ende stehen die Kosten für 48 Stimmen (ruhend und mit drehendem Hörer). `--audio-out`
+schreibt 16 s Kreisfahrten (waagerecht vorne → links → hinten → rechts, dann senkrecht vorne → oben → hinten → unten).
 
 Im Spiel zeigt das Debug-Fenster (F1) unter „Audio“ das Ausgabegerät (Backend und Name), einen Ausgangspegel,
 einen Knopf **Testton**, Lautstärken, Raumklasse, Stimmen und die Provider. Das Log nennt beim Start
