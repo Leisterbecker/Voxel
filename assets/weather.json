@@ -93,6 +93,16 @@
     "climate": { "meanTemperature": 9, "seasonAmplitude": 10, "dailyAmplitude": 5, "lapseRate": 0.03 },
     "ground": { "wetRate": 2.0, "dryRate": 0.12, "snowRate": 0.3, "meltRate": 0.015, "snowLineWidth": 30, "memoryHours": 36,
                 "snowDepthRate": 0.03, "settleHours": 120, "meltDepthRate": 0.004 },
+    "//phenology": "Jahreszeiten der Vegetation (D-W17, engine/world/Phenology.hpp): aus der Jahreskurve der Temperatur je Hoehe. Gradtage in climateDays echten Tagen je Spieljahr; Waermesumme ueber gddBase seit Mittwinter (leaf: Austrieb start..full, grass: Ergruenen, bloom: Bluete start..peak..end), Kaeltesumme unter cddBase seit Mittsommer (autumn: Faerbung colorStart..colorFull, Laubfall fallStart..fallFull; grass.dormantStart..dormantFull: Gras ruht, winterBrown: wie braun). droughtHours: Gedaechtnis fuer trockene, warme Tage (braunes Gras). litter: Laubstreu, Abbau mit decayYears, depth m je voller Laubfall. bands: Hoehenstufen fuer die GPU ab base m alle step m (8 Stufen), jitter m Streuung je Baum.",
+    "phenology": {
+      "climateDays": 365, "gddBase": 5, "cddBase": 13, "droughtHours": 96,
+      "leaf": { "start": 150, "full": 400 },
+      "grass": { "start": 40, "full": 200, "dormantStart": 120, "dormantFull": 400, "winterBrown": 0.6 },
+      "bloom": { "start": 200, "peak": 320, "end": 600 },
+      "autumn": { "colorStart": 20, "colorFull": 230, "fallStart": 170, "fallFull": 420 },
+      "litter": { "decayYears": 0.45, "depth": 0.05 },
+      "bands": { "base": 0, "step": 40, "jitter": 25 }
+    },
     "regimes": {
       "highPressure": { "label": "Hochdruck", "preset": "clear", "seasons": [1.0, 1.0, 1.4, 0.9], "hours": [12, 40], "temperature": 2, "humidity": 0.5 },
       "summerHaze": { "label": "Sommerdunst", "minSeasonTemperature": 12, "preset": "hazy", "seasons": [0.0, 0.3, 1.0, 0.2], "hours": [8, 24], "temperature": 4, "humidity": 0.6 },
