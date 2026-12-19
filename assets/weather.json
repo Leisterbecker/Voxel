@@ -87,8 +87,8 @@
     "daysPerYear": 40,
     "startDay": 12,
     "transitionHours": 3,
-    "//fronts": "Fronten (D-W13): Die Wetterlagen ziehen mit der vorherrschenden Stroemung ueber die Karte. direction: Richtung, in die sie ziehen (wie windDir, 90 = nach Osten), speedKmh: Zuggeschwindigkeit. Stromab beginnt eine Wetterlage spaeter; Tages- und Jahresgang bleiben ortsfest. Ein Uebergang von transitionHours Stunden ist damit transitionHours x speedKmh km breit.",
-    "fronts": { "direction": 90, "speedKmh": 30 },
+    "//fronts": "Fronten (D-W13): Die Wetterlagen ziehen mit der vorherrschenden Stroemung ueber die Karte. direction: Richtung, in die sie ziehen (wie windDir, 90 = nach Osten), speedKmh: Zuggeschwindigkeit. Stromab beginnt eine Wetterlage spaeter; Tages- und Jahresgang bleiben ortsfest. Ein Uebergang von transitionHours Stunden ist damit transitionHours x speedKmh km breit. Frontarten (D-W18, Wetterlage mit \"front\": \"cold\"|\"warm\"): Kaltfront zieht in coldHours durch, vorne eine Wolkenwand mit Boeenlinie (wallHours breit); Warmfront kuendigt sich warmLeadHours vorher mit Zirren an, dann verdichtet sich eine Schichtwolke.",
+    "fronts": { "direction": 90, "speedKmh": 30, "coldHours": 0.8, "wallHours": 0.7, "warmLeadHours": 10 },
     "mistPreset": "morningMist",
     "climate": { "meanTemperature": 9, "seasonAmplitude": 10, "dailyAmplitude": 5, "lapseRate": 0.03 },
     "ground": { "wetRate": 2.0, "dryRate": 0.12, "snowRate": 0.3, "meltRate": 0.015, "snowLineWidth": 30, "memoryHours": 36,
@@ -107,11 +107,11 @@
       "highPressure": { "label": "Hochdruck", "preset": "clear", "seasons": [1.0, 1.0, 1.4, 0.9], "hours": [12, 40], "temperature": 2, "humidity": 0.5 },
       "summerHaze": { "label": "Sommerdunst", "minSeasonTemperature": 12, "preset": "hazy", "seasons": [0.0, 0.3, 1.0, 0.2], "hours": [8, 24], "temperature": 4, "humidity": 0.6 },
       "cloudy": { "label": "Wolkig", "preset": "overcast", "seasons": [1.0, 1.0, 0.6, 1.0], "hours": [6, 18], "temperature": -1, "humidity": 0.75 },
-      "rainFront": { "label": "Regenfront", "preset": "rain", "seasons": [0.6, 1.0, 0.6, 1.2], "hours": [4, 12], "temperature": -2, "humidity": 0.95, "showers": 0.3 },
-      "showers": { "label": "Schauerwetter", "preset": "rain", "seasons": [0.3, 1.0, 0.7, 0.7], "hours": [6, 16], "temperature": -1, "humidity": 0.85, "showers": 0.9 },
-      "thunderstorm": { "label": "Gewitter", "minSeasonTemperature": 13, "preset": "storm", "seasons": [0.0, 0.3, 0.9, 0.2], "hours": [2, 5], "temperature": 1, "humidity": 0.9, "showers": 0.4 },
+      "rainFront": { "label": "Regenfront", "preset": "rain", "seasons": [0.6, 1.0, 0.6, 1.2], "hours": [4, 12], "temperature": -2, "humidity": 0.95, "showers": 0.3, "front": "warm" },
+      "showers": { "label": "Schauerwetter", "preset": "rain", "seasons": [0.3, 1.0, 0.7, 0.7], "hours": [6, 16], "temperature": -1, "humidity": 0.85, "showers": 0.9, "front": "cold" },
+      "thunderstorm": { "label": "Gewitter", "minSeasonTemperature": 13, "preset": "storm", "seasons": [0.0, 0.3, 0.9, 0.2], "hours": [2, 5], "temperature": 1, "humidity": 0.9, "showers": 0.4, "front": "cold" },
       "fogSpell": { "label": "Nebellage", "maxSeasonTemperature": 14, "preset": "fog", "seasons": [1.0, 0.3, 0.1, 1.2], "hours": [8, 30], "temperature": -2, "humidity": 1.0 },
-      "snowfall": { "label": "Schneefall", "maxSeasonTemperature": 4, "preset": "snow", "seasons": [1.4, 0.3, 0.0, 0.3], "hours": [6, 20], "temperature": -4, "humidity": 0.9, "showers": 0.2 }
+      "snowfall": { "label": "Schneefall", "maxSeasonTemperature": 4, "preset": "snow", "seasons": [1.4, 0.3, 0.0, 0.3], "hours": [6, 20], "temperature": -4, "humidity": 0.9, "showers": 0.2, "front": "warm" }
     }
   }
 }

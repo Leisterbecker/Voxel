@@ -156,6 +156,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
 - [x] Schatten und Verdeckung des Schnee-Höhenfelds (Spurwände, Kanten, D-R7)
 - [ ] Einzelne Fußabdrücke aus dem Schrittzyklus (D-C7); feinere Spurkarte
 - [x] Fronten, die über die Karte ziehen (D-W13): Wetterlagen verschoben nach Ort, Wolkenbank am Horizont
+- [x] Kaltfronten mit Wolkenwand und Böenlinie, Warmfronten mit aufziehenden Zirren (D-W18)
 - [x] Sonnenbahn nach Breitengrad und Jahreszeit (D-W14)
 - [x] Regenschleier unter entfernten Schauern und Fronten (D-W15)
 - [x] Regenschleier im Regen am Spieler neutral grau, Stärke nach Regenrate (D-W16)
