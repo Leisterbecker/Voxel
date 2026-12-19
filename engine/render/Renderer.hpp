@@ -81,6 +81,8 @@ struct FrameUniforms {
                          // y: materials with keys in the season buffer (binding 31), z: 1 = some deciduous leaves are
                          // thinned out at this phase (leaf fall, D-R12), w: 1 = deciduous materials take their phase
                          // from the phenology per altitude in the atmosphere block (D-R13)
+    vec4 litter;         // leaf litter (filled by the Renderer, D-R15): x: strength (0 = off), y: canopy map texel (m),
+                         // z: leaf size (m), w: litter depth (m) for full cover
 };
 
 // One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.
@@ -164,6 +166,9 @@ public:
     float yearPhase = 0.5f;
     bool leafFall = true; // deciduous leaves thin out outside their foliage window (D-R12)
     bool phenologyPhase = false; // deciduous materials take their phase from the phenology per altitude (D-R13)
+    // Leaf litter under deciduous crowns (D-R15, shaders/litter.glsl): strength (0 = off), size of a leaf (m), depth
+    // (m) of a full cover. Only with the phenology per place (phenologyPhase), which says how much lies.
+    float leafLitter = 1.0f, leafLitterSize = 0.05f, leafLitterDepth = 0.015f;
     static constexpr size_t MAX_SEASON_MATERIALS = 16384;
     void setMaterialSeasons(std::vector<GpuSeason> seasons) {
         seasons_ = std::move(seasons);
@@ -273,6 +278,7 @@ private:
     u32 seasonCount_ = 0;
     std::vector<vec4> foliageWindows_; // distinct foliage windows of the deciduous materials (D-R12)
     Image snowGround_, snowSurface_, snowMax_; // snow height field (D-R6, shaders/snow.glsl)
+    Image canopyMap_;                          // deciduous crowns seen from above, for the leaf litter (D-R15)
     AtmosphereUniforms atmosphere_{};
     bool historyValid_ = false;
     u32 historyIndex_ = 0;
@@ -304,6 +310,7 @@ private:
     VkPipeline cloudsPipeline_ = VK_NULL_HANDLE;       // volumetric clouds (D-W12)
     VkPipeline cloudsAdvectPipeline_ = VK_NULL_HANDLE; // moves last frame's cloud map with the drift (D-W12)
     VkPipeline snowSurfacePipeline_ = VK_NULL_HANDLE, snowMaxPipeline_ = VK_NULL_HANDLE;
+    VkPipeline canopyMapPipeline_ = VK_NULL_HANDLE;
     Buffer exposureBuffer_; // persistent eye adaptation state (host visible for the debug UI)
 
     std::array<Frame, FRAMES> frames_;

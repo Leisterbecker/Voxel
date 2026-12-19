@@ -716,6 +716,8 @@ vec3 lightningLight(vec3 pos, vec3 n, int level) {
     return LIGHTNING_COLOR * A.lightningShape.w * flash * ndl;
 }
 
+#include "litter.glsl"
+
 // Radiance arriving along an indirect ray from ro (surface normal n): sky, or the sunlit / emissive surface it hits
 // (one bounce).
 vec3 bounceRadiance(vec3 ro, vec3 n0, vec3 dir, int level) {
@@ -729,6 +731,7 @@ vec3 bounceRadiance(vec3 ro, vec3 n0, vec3 dir, int level) {
     ivec3 absVoxel = g.voxel + U.origin.xyz / (1 << g.level);
     vec3 worldM = (p + vec3(U.origin.xyz)) * U.camPos.w;
     vec3 albedo = materialAlbedo(g.mat, absVoxel, worldM);
+    albedo = litterAlbedo(albedo, g.mat, worldM, n, 1e3); // leaf litter (D-R15), mean color only
     uint flags = materialFlags(g.mat);
     albedo = weatherAlbedo(albedo, surfaceWeather(worldM, n, flags, U.camPos.w * s), flags);
     float ndl = max(dot(n, U.sunDir.xyz), 0.0);

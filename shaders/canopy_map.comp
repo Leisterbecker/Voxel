@@ -1,0 +1,45 @@
+#version 460
+// Canopy map for the leaf litter (D-R15): for texels on a horizontal grid around the camera, seen from straight
+// above, the material of the first solid occluder if it is a deciduous crown (leaves or bush leaves), else 0.
+// The crowns are read as stored (LEAVES_ALWAYS): bare in winter they still mark where their leaves lie.
+// Texels are anchored in world space (toroidal addressing, like the precipitation map), a sixteenth of the rows is
+// refreshed per frame; the trees do not move, the map only follows the camera and edits.
+#extension GL_GOOGLE_include_directive : require
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+#define LEAVES_ALWAYS
+#include "common.glsl"
+#include "trace.glsl"
+
+// First solid voxel (plants skipped) below `p` (relative level-0 units) along -y: level 1 above level 0's box, then
+// level 0 (and coarser levels below its box).
+Hit firstSolidBelow(vec3 p, float topL0, int L1) {
+    const vec3 down = vec3(0.0, -1.0, 0.0);
+    float coarse = p.y - topL0;
+    if (coarse > 0.0) {
+        Hit h = traceRay(p, down, 0.0, coarse, L1, MAT_PLANT);
+        if (h.hit) return h;
+    }
+    float start = min(p.y, topL0 - 0.5);
+    return traceRay(vec3(p.x, start, p.z), down, 0.0, 400.0 / U.camPos.w, 0, MAT_PLANT);
+}
+
+void main() {
+    ivec2 id = ivec2(gl_GlobalInvocationID.xy);
+    int rowPhase = int(uint(U.origin.w) & 15u);
+    ivec2 local = ivec2(id.x, id.y * 16 + rowPhase);
+    if (any(greaterThanEqual(local, CANOPY_MAP_SIZE)) || !litterOn()) return;
+    float texel = U.litter.y;
+    float vs = U.camPos.w;
+    vec3 camW = cameraWorldMeters();
+    ivec2 cell = ivec2(floor(camW.xz / texel)) - CANOPY_MAP_SIZE / 2 + local;
+    vec2 xz = (vec2(cell) + 0.5) * texel / vs - vec2(U.origin.xz); // relative level-0 units
+    int L1 = min(1, U.grid.w - 1);
+    float s1 = float(1 << L1);
+    float boxTop1 = float((U.levels[L1].gridMinRel.y + U.grid.y) * 32) * s1;
+    float contentTop1 = float(U.levels[L1].slotOffset.w * 32) * s1;
+    float topL0 = float((U.levels[0].gridMinRel.y + U.grid.y) * 32);
+    Hit h = firstSolidBelow(vec3(xz.x, min(boxTop1, contentTop1) - 0.5, xz.y), topL0, L1);
+    uint crown = 0u;
+    if (h.hit && h.mat != 0u && (materialFlags(h.mat) & MAT_DECIDUOUS) != 0u) crown = h.mat;
+    imageStore(canopyMap, canopyAddr(cell), uvec4(0x80000000u | crown, canopyCellCode(cell), 0u, 0u));
+}
