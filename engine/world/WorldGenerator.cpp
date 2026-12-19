@@ -150,6 +150,29 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     nOldPath_ = noise("oldPaths");
     nMud_ = noise("mud");
     nGroundMask_ = noise("groundMask");
+    // Upland relief (D-G24), only with the planet map.
+    if (wg.contains("planet") && wg["planet"].value("enabled", false) && wg["planet"].contains("relief")) {
+        const auto& rl = wg["planet"]["relief"];
+        relief_.enabled = rl.value("enabled", true);
+        auto v2 = [&](const char* k, vec2 d) { return rl.contains(k) ? vec2(rl[k][0].get<float>(), rl[k][1].get<float>()) : d; };
+        relief_.amplitude = v2("amplitude", relief_.amplitude);
+        relief_.power = rl.value("power", relief_.power);
+        relief_.ruggedElevation = v2("ruggedElevation", relief_.ruggedElevation);
+        relief_.elevationWeight = rl.value("elevationWeight", relief_.elevationWeight);
+        relief_.upland = rl.value("upland", relief_.upland);
+        relief_.uplandRange = v2("uplandRange", relief_.uplandRange);
+        relief_.valleyFloor = v2("valleyFloor", relief_.valleyFloor);
+        relief_.ridgeShare = v2("ridgeShare", relief_.ridgeShare);
+        relief_.noiseRange = rl.value("noiseRange", relief_.noiseRange);
+        relief_.mean = rl.value("mean", relief_.mean);
+        relief_.coastFade = v2("coastFade", relief_.coastFade);
+        relief_.oldMountains = rl.value("oldMountains", relief_.oldMountains);
+        if (relief_.enabled) {
+            nMassif_ = noise("massif");
+            nRidge_ = noise("massifRidge");
+            nUpland_ = noise("upland");
+        }
+    }
     // Planet map (A3, D-G19): base elevation of the whole planet; world (0, 0) in the middle of the start cell.
     if (wg.contains("planet") && wg["planet"].value("enabled", false)) {
         planet_ = sharedPlanet(wg["planet"], seed_);
@@ -182,6 +205,10 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     // Regional hydrology (D27): sampled on a coarse grid of the base terrain (no detail, no rivers).
     nlohmann::json hydroDef = wg.value("hydrology", nlohmann::json::object());
     if (!planet_) hydroDef["breachDepth"] = 0.0f; // the old lowland drains to the sea; keep it as it was
+    // Waterfalls on the planet map (D-G24): the upland relief makes most brooks steep, so falls get their own,
+    // stricter settings there (hydrology.waterfalls.planet overrides the keys it names).
+    if (planet_ && hydroDef.contains("waterfalls") && hydroDef["waterfalls"].contains("planet"))
+        hydroDef["waterfalls"].merge_patch(hydroDef["waterfalls"]["planet"]);
     hydro_ = std::make_unique<Hydrology>(
         hydroDef, voxelSize, seaLevel_,
         [this](float* out, float* datum, float* rain, i64 x0, i64 z0, int n, int step) {
@@ -341,6 +368,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         s.subsurface = mats_.id(b.value("subsurface", "dirt"));
         s.underwater = mats_.id(b.value("underwater", "sand"));
         s.cliff = mats_.id(b.value("cliff", "stone"));
+        s.cliffSlope = b.value("cliffSlope", cliffSlope_);
         s.path = mats_.id(b.value("path", "path"));
         s.subsurfaceDepth = b.value("subsurfaceDepth", 0.8f) * toVox;
         if (b.contains("ground")) {
@@ -740,6 +768,7 @@ WorldGenerator::PlanetSample WorldGenerator::planetSample(double x, double z, bo
     out.precip = c.precip;
     if (land_ && withLand) out.land = land_->at(p.x, p.y);
     out.x = x, out.z = z;
+    if (relief_.enabled) out.massif = nMassif_.point2D(x, z), out.ridge = nRidge_.point2D(x, z), out.upland = nUpland_.point2D(x, z);
     return out;
 }
 
@@ -777,7 +806,7 @@ void WorldGenerator::planetGrid(PlanetSample* out, i64 x0, i64 z0, int nx, int n
     std::vector<PlanetSample> g(static_cast<size_t>(mx) * mz);
     for (int j = 0; j < mz; ++j)
         for (int i = 0; i < mx; ++i)
-            g[i + static_cast<size_t>(j) * mx] = planetSample(static_cast<double>(x0 + i * lat), static_cast<double>(z0 + j * lat));
+            g[i + static_cast<size_t>(j) * mx] = planetSample(static_cast<double>(x0 + i * lat), static_cast<double>(z0 + j * lat), false);
     for (int j = 0; j < nz; ++j) {
         const i64 oz = static_cast<i64>(j) * step;
         const int jz = static_cast<int>(oz / lat);
@@ -800,6 +829,15 @@ void WorldGenerator::planetGrid(PlanetSample* out, i64 x0, i64 z0, int nx, int n
             if (land_ && withLand) o.land = coreOnly ? core : landscapeAt(o.x, o.z);
         }
     }
+    if (relief_.enabled) { // relief noise (D-G24) exactly on the output grid
+        thread_local std::vector<float> nm, nr, nu;
+        const size_t n = static_cast<size_t>(nx) * nz;
+        nm.resize(n), nr.resize(n), nu.resize(n);
+        nMassif_.grid2D(nm.data(), x0, z0, nx, nz, step);
+        nRidge_.grid2D(nr.data(), x0, z0, nx, nz, step);
+        nUpland_.grid2D(nu.data(), x0, z0, nx, nz, step);
+        for (size_t k = 0; k < n; ++k) out[k].massif = nm[k], out[k].ridge = nr[k], out[k].upland = nu[k];
+    }
 }
 
 void WorldGenerator::applyPlanet(Raw& r, const PlanetSample& p) const {
@@ -815,6 +853,7 @@ void WorldGenerator::applyPlanet(Raw& r, const PlanetSample& p) const {
     r.humid = std::clamp(wet + climHumidNoise_ * r.humid, -0.9f, 0.9f);
     r.land = p.land; // landscape types (D-G23)
     r.x = p.x, r.z = p.z;
+    r.massif = p.massif, r.ridge = p.ridge, r.upland = p.upland; // relief (D-G24)
 }
 
 int WorldGenerator::climateBiome(int biome, const Raw& r, float hReal, float jitter) const {
@@ -850,9 +889,42 @@ int WorldGenerator::landSwap(int biome, const Raw& r) const {
     return biome;
 }
 
+float WorldGenerator::massifHeight(const Raw& r) const {
+    if (!relief_.enabled) return 0.0f;
+    const ReliefParams& p = relief_;
+    const float e = r.planet * voxelSize_; // planet elevation, m
+    // Ruggedness: high ground is rugged, and upland zones (~60 km) raise hill countries out of the plains.
+    const float rug = std::clamp(p.elevationWeight * smoothstep(p.ruggedElevation.x, p.ruggedElevation.y, e) +
+                                     p.upland * smoothstep(p.uplandRange.x, p.uplandRange.y, r.upland), 0.0f, 1.0f);
+    const float amp = (p.amplitude.x + (p.amplitude.y - p.amplitude.x) * std::pow(rug, p.power)) *
+                      smoothstep(p.coastFade.x, p.coastFade.y, e);
+    if (amp <= 0.0f) return 0.0f;
+    // Valley network along the zero line of the massif noise (connected, so it drains), flat floors, rounded tops.
+    const float u = std::min(std::abs(r.massif) / p.noiseRange, 1.0f);
+    const float w = glm::mix(p.valleyFloor.x, p.valleyFloor.y, rug);
+    const float s1 = std::clamp((u - w) / (1.0f - w), 0.0f, 1.0f);
+    const float rounded = s1 * s1 * (3.0f - 2.0f * s1);
+    const float concave = std::pow(s1, 1.35f); // high ranges: gentle lower slopes, steep upper slopes
+    float shape = glm::mix(rounded, concave, rug);
+    // Sharp crests only up high: ridged noise scaled by the height on the flank, so valleys stay smooth.
+    const float rho = glm::mix(p.ridgeShare.x, p.ridgeShare.y, rug);
+    const float crest = (1.0f - std::abs(r.ridge)) * (1.0f - std::abs(r.ridge));
+    shape *= 1.0f - rho + rho * 1.6f * crest;
+    return (shape - p.mean) * amp / voxelSize_;
+}
+
+float WorldGenerator::seenHeight(float h, float lift) const {
+    // Rivers and erosion can cut below the regional ground the lift was measured from; never below the height above
+    // sea level in the lowland band (no beaches in carved valleys, D-G24).
+    if (!planet_) return h - lift;
+    return std::max(h - lift, std::min(h - seaLevel_, baseHeight_) + seaLevel_);
+}
+
 float WorldGenerator::biomeLift(const Raw& r, float h) const {
     if (!planet_) return 0.0f;
-    const float regional = std::max(r.planet - baseHeight_, 0.0f);
+    // The upland relief (D-G24) counts as regional ground too: rock and snow come from the climate (tree and snow line)
+    // and from steepness, not from being some tens of meters above the surroundings.
+    const float regional = std::max(r.planet + massifHeight(r) - baseHeight_, 0.0f);
     if (regional <= 0.0f) return 0.0f;
     const float seen = std::max(h - regional, std::min(h - seaLevel_, baseHeight_) + seaLevel_);
     return h - seen;
@@ -877,8 +949,9 @@ float WorldGenerator::baseHeight(const Raw& r, float& mm) const {
     h += r.hills * hillAmp_ * (0.35f + 0.65f * landness);
     mm = smoothstep(mountainStart_, mountainEnd_, r.mmask);
     const float ridge = std::clamp(r.mount * 0.5f + 0.5f, 0.0f, 1.0f);
-    h += mm * std::pow(ridge, 1.6f) * mountainAmp_ * landness;
+    h += mm * std::pow(ridge, 1.6f) * mountainAmp_ * landness * (relief_.enabled ? relief_.oldMountains : 1.0f);
     h += r.detail * detailAmp_;
+    if (relief_.enabled) h += massifHeight(r);
 
     // Biome-specific terrain shaping (badland mesas etc.), blended by climate membership.
     for (const SurfaceBiome& b : surface_) {
@@ -991,7 +1064,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         c.spring = hs.spring;
         c.lift = lift;
         c.regional = regional;
-        c.biome = climateBiome(selectBiome(h - lift, temp, humid, r.detail * 0.03f), r, h, r.detail * 0.03f);
+        c.biome = climateBiome(selectBiome(seenHeight(h, lift), temp, humid, r.detail * 0.03f), r, h, r.detail * 0.03f);
         auto allowed = [&](int special) {
             if (special < 0) return false;
             const auto& from = surface_[special].specialFrom;
@@ -1044,7 +1117,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
     c.height = applySettlements ? settle(h, x, z, nullptr, nullptr) : h;
     c.lift = lift;
     c.regional = regional;
-    c.biome = climateBiome(selectBiome(c.height - lift, temp, humid, r.detail * 0.03f), r, c.height, r.detail * 0.03f);
+    c.biome = climateBiome(selectBiome(seenHeight(c.height, lift), temp, humid, r.detail * 0.03f), r, c.height, r.detail * 0.03f);
     c.river = river;
     c.strata = r.strata;
     return c;
@@ -1579,7 +1652,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
                 if (h != heights[k]) {
                     heights[k] = h;
                     const float temp = raw[5][k] * 0.5f + 0.5f, humid = raw[6][k] * 0.5f + 0.5f;
-                    biomes[k] = climateBiome(selectBiome(h - lifts[k], temp, humid, raw[7][k] * 0.03f), raws[k], h, raw[7][k] * 0.03f);
+                    biomes[k] = climateBiome(selectBiome(seenHeight(h, lifts[k]), temp, humid, raw[7][k] * 0.03f), raws[k], h, raw[7][k] * 0.03f);
                 }
             }
 
@@ -2100,7 +2173,7 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                 const u8 wk = col->waterKind[ci];
                 surfaceMat = subMat = wk == 1 ? riverbedMat_ : (wk == 2 ? lakebedMat_ : biome.underwater);
             }
-            else if (col->slope[ci] > cliffSlope_) surfaceMat = subMat = biome.cliff;
+            else if (col->slope[ci] > biome.cliffSlope) surfaceMat = subMat = biome.cliff;
             const float strataWarp = col->strata[ci] * biome.strataThickness * 1.5f;
             for (int y = 0; y < N; ++y) {
                 const float wy = yMin + (static_cast<float>(y) + 0.5f) * step;
@@ -2251,7 +2324,7 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                 if ((gf & COL_TRAIL) && hashToFloat(hash2(origin.x + x * step, origin.z + z * step, 0x7121)) < 0.8f) continue;
                 if ((gf & COL_OLDPATH) && hashToFloat(hash2(origin.x + x * step, origin.z + z * step, 0x7122)) < 0.45f) continue;
                 const float h = col->height[ci];
-                if (h < col->water[ci] + 0.3f / voxelSize_ || col->slope[ci] > cliffSlope_) continue;
+                if (h < col->water[ci] + 0.3f / voxelSize_ || col->slope[ci] > surface_[col->biome[ci]].cliffSlope) continue;
                 // First air voxel above the surface, in this chunk's local coordinates.
                 const int firstAir = static_cast<int>(std::ceil((h - yMin) / step - 0.5f));
                 if (firstAir < 0 || firstAir >= N + 6) continue;
@@ -2502,7 +2575,7 @@ WorldGenerator::SurfaceInfo WorldGenerator::surfaceAt(double x, double z) const 
     info.height = settle(c.rawHeight, x, z, nullptr, &inVillage);
     info.biome = !surface_[c.biome].special.empty() && !inVillage
                      ? c.biome
-                     : climateBiome(selectBiome(info.height - c.lift, raw.temp * 0.5f + 0.5f, raw.humid * 0.5f + 0.5f, raw.detail * 0.03f),
+                     : climateBiome(selectBiome(seenHeight(info.height, c.lift), raw.temp * 0.5f + 0.5f, raw.humid * 0.5f + 0.5f, raw.detail * 0.03f),
                                     raw, info.height, raw.detail * 0.03f);
     info.inVillage = inVillage;
     info.water = std::max(seaLevel_, c.water);
@@ -2522,7 +2595,7 @@ WorldGenerator::ClimateInfo WorldGenerator::climateAt(double x, double z) const 
     info.height = settle(c.rawHeight, x, z, nullptr, nullptr);
     info.water = std::max(seaLevel_, c.water);
     info.waterKind = c.water > seaLevel_ ? c.waterKind : 0;
-    info.biome = climateBiome(selectBiome(info.height - c.lift, info.temperature, info.humidity, raw.detail * 0.03f), raw,
+    info.biome = climateBiome(selectBiome(seenHeight(info.height, c.lift), info.temperature, info.humidity, raw.detail * 0.03f), raw,
                               info.height, raw.detail * 0.03f);
     info.surfaceBiome = c.biome;
     return info;
@@ -2641,7 +2714,7 @@ void WorldGenerator::sampleSurfaceGrid(i64 x0, i64 z0, int nx, int nz, int step,
             const int biome = !surface_[c.biome].special.empty() && !inVillage
                                   ? c.biome
                                   : (s.height == c.rawHeight ? c.biome
-                                                             : climateBiome(selectBiome(s.height - c.lift, s.temperature, s.humidity, r.detail * 0.03f),
+                                                             : climateBiome(selectBiome(seenHeight(s.height, c.lift), s.temperature, s.humidity, r.detail * 0.03f),
                                                                             r, s.height, r.detail * 0.03f));
             s.biome = static_cast<u8>(biome);
             {

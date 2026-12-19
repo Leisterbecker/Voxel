@@ -87,6 +87,17 @@ Vorbild reale Fotos (Schwarzwald, Wetterstein/Eibsee, Zillertal, Dolomiten) und 
 - Vorland: weiche Hügel, Übergang zum Gebirge über lange Rampen statt plötzlicher Spitzen.
 Umsetzung mit Schritt 2 (Geologie): Reliefstil je Raum/Provinz statt globalem Gebirgsrauschen.
 
+## Gewässer und Wälder (Rückmeldung des Nutzers, 19.12.)
+
+- **Seen in allen Größen**: kleine Weiher bis Riesenseen, Seenplatten. Heute begrenzt die 2-km-Kachel der Hydrologie
+  Seen auf ≈ 1–2 km (größere werden an der Kachelgrenze abgeschnitten), Senken werden meist durchbrochen. Lösung:
+  großräumige Hydrologie auf grobem Raster (Ströme, große Seen in Becken, Gräben, Vorlandseen) + Gewässerstil je Raum
+  (Seenplatte mit Toteis- und Rinnenseen, Trogtalseen im Hochgebirge).
+- **Sümpfe und Moore** als Landschaft (Moor-/Bruchland, Auen mit Altarmen, Überschwemmungswiesen), nicht nur
+  einzelne verlandete Senken.
+- **Wälder**: große, dichte Wälder, manche urwaldig mit hohem, geschlossenem Kronendach – Baumriesen (30–45 m),
+  mehrstufige Bestände (Kronendach, Unterwuchs, Totholz), Waldprovinzen über viele Kilometer (Schritt 5, Bestände).
+
 ## Umsetzung (Vorschlag, eigene PRs)
 
 1. ~~Landschaftsräume + Charakter (Datenstruktur, Karte `--map-layer region`, Charakter im `inspect`).~~ Erledigt: D-G23.

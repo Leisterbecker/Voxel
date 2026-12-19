@@ -12,6 +12,10 @@
     "plates": 16, "plateWarpKm": 260, "plateWarpFineKm": 80, "continentalShare": 0.42, "landShare": 0.32,
     "crustBlurKm": 300, "crustPlates": 0.55, "crustNoise": 1.0, "crustWarp": 1.3,
     "oceanDepth": 4200, "shelfDepth": 120, "lowland": 200, "highland": 1900, "highlandFrom": 0.6, "tectonicBlurKm": 20,
+    "relief": { "//": "Bergland auf der Planetenkarte (D-G24): Taeler und Ruecken 3-10 km auseinander (noise massif, massifRidge, upland). Rauheit aus Planetenhoehe (ruggedElevation, elevationWeight) und Hochlandzonen (upland, uplandRange); amplitude [m] bei Rauheit 0 und 1 (power); valleyFloor = flache Talboeden; ridgeShare = scharfe Grate oben; oldMountains = Faktor auf das alte lokale Gebirgsrauschen.",
+      "enabled": true, "amplitude": [25, 1800], "power": 1.7, "ruggedElevation": [150, 2600], "elevationWeight": 0.85,
+      "upland": 0.45, "uplandRange": [-0.1, 0.5], "valleyFloor": [0.04, 0.08], "ridgeShare": [0.0, 0.55], "noiseRange": 0.6,
+      "mean": 0.0, "coastFade": [20, 250], "oldMountains": 0.2 },
     "mountains": { "height": 6400, "ridgeKm": 90, "upliftKm": 420, "plateau": 0.45, "foothills": 0.18 },
     "arcHeight": 3400, "arcKm": 30, "trenchDepth": 2600, "trenchKm": 55,
     "riftDepth": 700, "riftKm": 45, "oceanRidgeHeight": 2000, "oceanRidgeKm": 90,
@@ -55,7 +59,8 @@
     "waterfalls": {
       "//": "Wasserfaelle (D-G13): runs of rapids (water slope >= slope) become steps of `height` m [min, max] with flat stretches between; below each fall a plunge pool (plungeDepth m deeper, plungeWiden times wider over plungeLength m) in rock walls. The curtain (`material`, `curtain` m thick, at least one voxel per LOD) hangs from the lip to the pool, foam (`foamMaterial`) covers the pool within `foam` m. Falls of at least poiDrop m are points of interest.",
       "slope": 0.08, "height": [3.0, 12.0], "plungeDepth": 1.5, "plungeLength": 8.0, "plungeWiden": 0.6, "foam": 3.0,
-      "material": "waterfall", "streakMaterial": "waterfall_dark", "foamMaterial": "water_foam", "curtain": 0.6, "poiDrop": 6.0
+      "material": "waterfall", "streakMaterial": "waterfall_dark", "foamMaterial": "water_foam", "curtain": 0.6, "poiDrop": 6.0,
+      "planet": { "//": "Auf der Planetenkarte (D-G24): nur steile Strecken, und nur ein Teil davon wird zu Faellen (chance), der Rest bleibt Kaskade", "slope": 0.2, "chance": 0.15 }
     },
     "springs": {
       "//": "Karstquellen (D-G14): a stream source at the foot of a slope (terrain at `probe` m around stands `rise` m higher in several directions) becomes with `chance` a round pot of `radius` m and `depth` m with a broken rock rim (`material`, `rim` m wide) and dark rock below the water (`bedMaterial`); the stream must run off for at least 8 cells (no lake right below). Pots of at least poiRadius m are points of interest.",
@@ -118,6 +123,9 @@
     "hills": { "type": "fbm", "frequency": 0.006, "octaves": 5, "seed": 2 },
     "mountainMask": { "type": "fbm", "frequency": 0.0011, "octaves": 2, "seed": 3 },
     "mountains": { "type": "ridged", "frequency": 0.0035, "octaves": 6, "seed": 4, "warp": { "amplitude": 60, "frequency": 0.004 } },
+    "massif": { "type": "fbm", "frequency": 0.0001, "octaves": 3, "seed": 41 },
+    "massifRidge": { "type": "fbm", "frequency": 0.00028, "octaves": 3, "seed": 42 },
+    "upland": { "type": "fbm", "frequency": 0.0000167, "octaves": 2, "seed": 43 },
     "river": { "type": "fbm", "frequency": 0.0012, "octaves": 3, "seed": 5, "warp": { "amplitude": 70, "frequency": 0.003 } },
     "temperature": { "type": "fbm", "frequency": 0.0008, "octaves": 3, "seed": 6 },
     "humidity": { "type": "fbm", "frequency": 0.001, "octaves": 3, "seed": 7 },
