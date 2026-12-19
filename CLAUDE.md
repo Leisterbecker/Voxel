@@ -80,6 +80,9 @@ assets/          JSON-Daten (siehe README)
 * **Wasser** (D27): `Hydrology` rechnet pro 2-km-Kachel Erosion, Abfluss, Seen und Flüsse auf einem 8-m-Raster;
   jede Spalte hat einen eigenen Wasserspiegel (`Column::water`). Sonderbiome `shore`/`wetland` kommen aus der Hydrologie.
   `--map … --pos x,0,z` loggt Boden- und Wasserhöhe an der Position.
+  Große Seen (D-G25, `RegionalWater`, `hydrology.regional`): grobe Karte (32-km-Kacheln, 128 m) flutet Becken, behält
+  einen Teil als See (ganz, ohne Kachelkanten), entwässert den Rest (Kerbe, Verlandung); für die feine Hydrologie sind
+  diese Seen Auslässe, der Abfluss wird eingespeist. Nur mit Planetenkarte.
   Ufer sind wasserdicht (D-G3): Wasser nur in der Zone eines Gewässers und dort, wo der Boden unter dem Spiegel liegt;
   außerhalb hebt ein Uferwall den Boden über den Spiegel. Kachelgrenzen werden in einem 64-m-Band überblendet.
 * **Gras**: Büschel auf 0,5-m-Raster aus einzelnen Halmen mit Lücken, `biomes.json` → `grass.density` (Anteil Zellen),

@@ -71,6 +71,12 @@
       "//": "Klammen (D-G12): where the terrain at `band` m on both sides of a river stands `depth` m above the water (none .. full), the valley is filled up to that rim and the channel gets walls `wall` m wide; rivers wider than maxWidth m never.",
       "depth": [10.0, 20.0], "band": 40.0, "maxWidth": 10.0, "wall": 1.2
     },
+    "regional": {
+      "//": "Regionale Wasserkarte (D-G25): grosse Seen auf einem groben Raster (cellSize m) in Kacheln von tileSize m mit margin m Rand, aus dem glatten Gelaende (Planetenkarte, Kontinentalrauschen, Bergland). Becken ab minArea km2 und minDepth m Tiefe behalten mit Anteil keep ihr Wasser bis zum Ueberlauf (hoechstens maxDepth m ueber dem tiefsten Punkt), wenn der Niederschlag (relativ) mindestens minRain ist; reach m um die Seezellen folgt das Ufer dem feinen Gelaende. Nur mit Planetenkarte.",
+      "enabled": true, "cellSize": 128.0, "tileSize": 32768.0, "margin": 12288.0,
+      "minArea": 0.5, "minDepth": 5.0, "deepDepth": 25.0, "maxDepth": 80.0, "minRain": 0.45, "keep": [0.15, 0.35],
+      "minCompact": 0.15, "carveMax": 20.0, "carveSlope": 0.002, "reach": 96.0
+    },
     "gameTrails": {
       "//": "Animal trails to water (D-G7): one start per `spacing` m cell with `chance`, following the drainage tree downhill to a stream/lake/sea for at most `maxLength` m and no steeper than `maxSlope` between 8-m cells; half `width` [single, merged] in m.",
       "spacing": 56.0, "chance": 0.45, "maxLength": 360.0, "maxSlope": 0.45, "width": [0.22, 0.45]
