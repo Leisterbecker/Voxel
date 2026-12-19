@@ -144,6 +144,11 @@ Qualität des volumetrischen Lichts), LOD-Statistik, nahe Orte mit Teleport.
 ein Klick teleportiert (auf der Höhlen-Ebene in die Höhle, sonst auf die Oberfläche). Ebenen (Tasten 1–6): Biome,
 Höhe, Temperatur, Feuchte, Untergrundbiome und Höhlen-Querschnitt in wählbarer Tiefe oder absoluter Höhe.
 Der Tooltip zeigt Höhe, Biom, Klima, Chunk und am Schnitt Fels/Höhle samt Untergrundbiom.
+Oben im Kartenpanel sucht „Nächstes Vorkommen suchen“ das nächste Biom, Mikrobiom (z. B. Heide, Mohnfeld) oder den
+nächsten Ort einer Art (Dorf, Felsbogen, Höhleneingang …) im gewählten Umkreis: „Zeigen“ markiert den Fund auf der Karte
+und zentriert sie, „Hinbringen“ teleportiert danach direkt, „Teleport“ springt zum letzten Fund. Die Suche läuft im
+Hintergrund (Fortschritt, „Abbrechen“); in noch nie besuchten Gegenden dauert sie länger, weil der Generator dort erst
+die Hydrologie rechnet.
 
 **Konsole** (`^` oder F4): Befehle mit Tab-Ergänzung und Verlauf (Pfeiltasten), mehrere Befehle mit `;` trennen.
 
@@ -153,6 +158,8 @@ Der Tooltip zeigt Höhe, Biom, Klima, Chunk und am Schnitt Fels/Höhle samt Unte
 | `set <var> <wert>`, `get`, `toggle` | Variable ändern, z. B. `set renderer.fov 90`, `set player.walkSpeed 8`, `set time.hour 18` |
 | `set <datei>.<pfad> <wert>` | Laufzeit-Patch einer Asset-Datei, z. B. `set worldgen.caves.cheeseThreshold 0.45` oder `set biomes.surface.0.mapColor "#ff0000"`; die Welt wird neu aufgebaut. `patches` zeigt, `unset` entfernt Patches (nicht gespeichert). |
 | `tp x y z`, `tp x z`, `tp <ort>`, `tp spawn` | Teleport (Meter, `~` relativ) |
+| `find [ziel] [km]`, `goto <ziel> [km]` | Nächstes Vorkommen eines Bioms, Mikrobioms oder einer Ortsart (Name oder Bezeichnung, z. B. `heath`, `Mohnfeld`, `village`) suchen bzw. hinteleportieren; ohne Ziel die Liste; Umkreis 5 km |
+| `map.find <ziel> [km] [go]` | Dieselbe Suche im Kartenpanel starten (Markierung, `go` teleportiert danach) |
 | `pos`, `pois [filter]` | Position mit Startoptionen zum Wiederholen; Orte in der Nähe |
 | `time [h]`, `seed [zahl]` | Uhrzeit; Seed anzeigen bzw. setzen (neue Welt) |
 | `give <material> [platz]`, `materials` | Baumaterial auf Platz 1–9 legen; Materialien auflisten |
@@ -189,6 +196,8 @@ voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--weather name] [--volume
   (Meter unter der Oberfläche) bzw. `--map-y` (absolute Höhe) den Schnitt der Untergrund-Ebenen. Mit `--find-caves`
   werden zusätzlich Höhlen mit Startpositionen aufgelistet, `--map-verify` vergleicht die Karte mit echt
   generierten Chunks.
+* `--find <ziel> [--pos x,y,z] [--find-radius m]` sucht ohne GPU das nächste Vorkommen eines Bioms, Mikrobioms oder
+  einer Ortsart und loggt Entfernung, `--pos` zum Hinspringen und das Biom dort (unbekanntes Ziel: Liste aller Ziele).
 * `--screenshot` wartet, bis die Welt vollständig geladen ist, lässt die Lichtakkumulation einschwingen
   (`renderer.screenshotAccumulateFrames`, Standard 48), speichert ein Bild und beendet sich. Das Log nennt
   danach den GPU-Speicherbedarf je LOD-Ebene. Mit `--ui` enthält das Bild die Oberfläche (Debug-Fenster, Minimap);

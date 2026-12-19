@@ -17,6 +17,7 @@
 ## Entwickler-Tools & Debugging
 
 - [x] Ingame-Karte: Minimap und Vollbildkarte (M) mit Spieler, Biomen, POIs, Zoom/Verschieben, Klick-Teleport
+- [x] Suche nach dem nächsten Biom, Mikrobiom oder Ort (Kartenpanel, `find`/`goto`, `--find`) mit Teleport (D-T7)
 - [x] Kartenebenen: Biome, Höhe, Temperatur, Feuchte, Untergrundbiome, Höhlen-Querschnitt (Tiefe oder absolute Höhe)
 - [x] `--map` mit denselben Ebenen, `--map-verify`; Screenshots mit UI (`--ui`, `--show-map`)
 - [x] Debug-Konsole (`tp`, `time`, `seed`, `give`, `set`/`get`/`cvars`, `--exec`) mit Tab-Ergänzung und Verlauf

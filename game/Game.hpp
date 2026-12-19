@@ -55,6 +55,8 @@ struct LaunchOptions {
     MapLayerParams mapParams;            // --map-layer, --map-depth, --map-y (also the in-game map's start layer)
     bool showMap = false;                // open the in-game map at start
     bool findCaves = false;              // with --map: also list cave spots
+    std::string find;                    // --find <biome|patch|poi>: nearest place from --pos, then exit (D-T7)
+    double findRadius = 5000.0;          // --find-radius m
     std::filesystem::path catalog;       // render every structure variant to <dir>/<id>.bmp and exit
     std::string catalogFilter;           // with --catalog: comma-separated structure ids (empty = all)
     std::string planetMap;               // --planet-map file.bmp: whole planet map (D-G17)

@@ -2354,6 +2354,22 @@ std::vector<PointOfInterest> WorldGenerator::pointsOfInterest(dvec3 center, doub
     return out;
 }
 
+std::vector<std::pair<std::string, std::string>> WorldGenerator::pointOfInterestKinds() const {
+    std::vector<std::pair<std::string, std::string>> out;
+    const auto add = [&](const std::string& kind, const std::string& label) {
+        for (const auto& [k, l] : out)
+            if (k == kind) return;
+        out.emplace_back(kind, label);
+    };
+    for (const PoiDef& d : poiDefs_) add(d.kind, d.label);
+    add("village", "Dorf");
+    if (springPoiRadius_ < 1e8f) add("spring", "Quelltopf");
+    if (fallPoiDrop_ < 1e8f) add("waterfall", "Wasserfall");
+    add("mesa", "Tafelberg");
+    add("cave", "Höhleneingang");
+    return out;
+}
+
 void WorldGenerator::sampleSurfaceGrid(i64 x0, i64 z0, int nx, int nz, int step, MapSample* out) const {
     // Same rules as surfaceAt() (biome incl. special biomes, water level) and buildColumn() (ground features from
     // gridded noise), evaluated on a raster so whole map tiles are cheap.

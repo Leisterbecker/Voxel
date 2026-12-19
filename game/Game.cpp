@@ -98,6 +98,8 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
             o.compare.push_back(next());
         }
         else if (a == "--find-caves") o.findCaves = true;
+        else if (a == "--find") o.find = next();
+        else if (a == "--find-radius") o.findRadius = std::stod(next());
         else if (a == "--catalog") o.catalog = next();
         else if (a == "--catalog-filter") o.catalogFilter = next();
         else if (a == "--planet-map") o.planetMap = next();
@@ -149,6 +151,7 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
                         "          [--creature-catalog dir [--catalog-filter robin,roe_deer]]\n"
                         "          [--creature-test seconds [--creatures roe_deer:3,robin] [--approach roe_deer] [--gait sneak|walk|run]]\n"
                         "          [--map file.bmp [--map-radius m] [--map-size px] [--find-caves] [--map-verify]]\n"
+                        "          [--find biome|patch|poi [--pos x,y,z] [--find-radius m]]\n"
                         "          [--planet-map file.bmp [--planet-layer height|plates|crust|temperature|precipitation|climate] [--map-size px]]\n"
                         "          [--map-layer biomes|height|temperature|humidity|underground|caves]\n"
                         "          [--map-depth m | --map-y m] [--exec \"befehl; befehl\"] [--script datei]\n"
@@ -957,6 +960,8 @@ int Game::run() {
             pois_ = generator_->pointsOfInterest(tr.position, 3000.0 / voxelSize_);
             poiRefresh_ = 2.0;
         }
+        // The map's search (D-T7) also runs while no UI is drawn (scripts, screenshots).
+        if (auto a = map_->updateSearch()) teleport(a->target, a->lift);
 
         phase.emplace(PH_UI);
         ImGui_ImplVulkan_NewFrame();

@@ -72,7 +72,8 @@ size_t MapView::KeyHash::operator()(const Key& k) const {
 }
 
 MapView::MapView(VulkanContext& vk, Renderer& renderer, JobSystem& jobs, const WorldGenerator& gen)
-    : vk_(vk), gen_(&gen), jobs_(jobs), shared_(std::make_shared<Shared>()), renderer_(renderer) {
+    : vk_(vk), gen_(&gen), jobs_(jobs), shared_(std::make_shared<Shared>()), renderer_(renderer), search_(jobs),
+      targets_(searchTargets(gen)) {
     shared_->gen = &gen;
     // The overlay renders into an sRGB swapchain: use an sRGB texture so colors are not encoded twice.
     const VkFormat swap = renderer.swapchainFormat();
@@ -112,6 +113,11 @@ void MapView::stopJobs() {
 
 void MapView::setGenerator(const WorldGenerator& gen) {
     stopJobs();
+    search_.cancel();
+    targets_ = searchTargets(gen);
+    searchSel_ = std::min(searchSel_, std::max(0, static_cast<int>(targets_.size()) - 1));
+    found_.reset();
+    searchMsg_.clear();
     gen_ = &gen;
     shared_ = std::make_shared<Shared>();
     shared_->gen = &gen;
@@ -388,6 +394,23 @@ void MapView::drawOverlays(ImDrawList* dl, ImVec2 p0, ImVec2 p1, dvec2 center, d
         }
     }
 
+    // Search result: magenta ring with cross.
+    if (found_) {
+        const ImVec2 s = toScreen(found_->position.x, found_->position.z);
+        const ImU32 col = IM_COL32(255, 60, 220, 255);
+        dl->AddCircle(s, 9.0f, IM_COL32(0, 0, 0, 255), 0, 4.0f);
+        dl->AddCircle(s, 9.0f, col, 0, 2.0f);
+        dl->AddLine(ImVec2(s.x - 13, s.y), ImVec2(s.x - 5, s.y), col, 2.0f);
+        dl->AddLine(ImVec2(s.x + 5, s.y), ImVec2(s.x + 13, s.y), col, 2.0f);
+        dl->AddLine(ImVec2(s.x, s.y - 13), ImVec2(s.x, s.y - 5), col, 2.0f);
+        dl->AddLine(ImVec2(s.x, s.y + 5), ImVec2(s.x, s.y + 13), col, 2.0f);
+        if (labels) {
+            const ImVec2 tp(s.x + 14, s.y - 7);
+            dl->AddText(ImVec2(tp.x + 1, tp.y + 1), IM_COL32(0, 0, 0, 200), found_->name.c_str());
+            dl->AddText(tp, IM_COL32(255, 170, 240, 255), found_->name.c_str());
+        }
+    }
+
     // Player arrow (screen down = +z).
     const ImVec2 s = toScreen(frame.player.x, frame.player.z);
     vec2 dir(frame.forward.x, frame.forward.z);
@@ -425,6 +448,8 @@ std::optional<MapView::Action> MapView::drawPanel(const Frame& frame) {
     std::optional<Action> action;
     const float vs = gen_->voxelSize();
     ImGui::TextUnformatted("Karte  (M / Esc schliesst)");
+    ImGui::Separator();
+    drawSearch(frame, action);
     ImGui::Separator();
     int layer = static_cast<int>(params_.layer);
     for (int i = 0; i < static_cast<int>(MapLayer::Count); ++i) {
@@ -482,6 +507,80 @@ std::optional<MapView::Action> MapView::drawPanel(const Frame& frame) {
     ImGui::TextWrapped("Ziehen: verschieben | Mausrad: zoomen | Klick: teleportieren "
                        "(Hoehlen-Ebene: in die Hoehle, sonst auf die Oberflaeche) | 1-6: Ebene");
     return action;
+}
+
+void MapView::drawSearch(const Frame& frame, std::optional<Action>& action) {
+    ImGui::TextUnformatted("Naechstes Vorkommen suchen");
+    if (targets_.empty()) return;
+    searchSel_ = std::clamp(searchSel_, 0, static_cast<int>(targets_.size()) - 1);
+    const auto display = [](const SearchTarget& t) { return t.parent.empty() ? t.label : t.label + " (" + t.parent + ")"; };
+    ImGui::SetNextItemWidth(-1);
+    if (ImGui::BeginCombo("##searchtarget", display(targets_[searchSel_]).c_str(), ImGuiComboFlags_HeightLarge)) {
+        static constexpr const char* GROUPS[] = {"Biome", "Mikrobiome", "Orte"};
+        int group = -1;
+        for (int i = 0; i < static_cast<int>(targets_.size()); ++i) {
+            const int g = static_cast<int>(targets_[i].kind);
+            if (g != group) ImGui::SeparatorText(GROUPS[group = g]);
+            ImGui::PushID(i);
+            if (ImGui::Selectable(display(targets_[i]).c_str(), i == searchSel_)) searchSel_ = i;
+            if (i == searchSel_) ImGui::SetItemDefaultFocus();
+            ImGui::PopID();
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::SliderFloat("Umkreis", &searchRadiusKm_, 1.0f, 20.0f, "%.0f km");
+    if (search_.running()) {
+        const float f = static_cast<float>(search_.searchedRadiusM() / std::max(1.0, search_.maxRadiusM()));
+        ImGui::ProgressBar(f, ImVec2(-1, 0), std::format("{:.1f} / {:.0f} km", search_.searchedRadiusM() / 1000.0,
+                                                         search_.maxRadiusM() / 1000.0).c_str());
+        if (ImGui::Button("Abbrechen")) {
+            search_.cancel();
+            searchMsg_ = "Abgebrochen";
+        }
+        return;
+    }
+    const auto start = [&](bool teleport) { startSearch(targets_[searchSel_].name, frame.player, searchRadiusKm_, teleport); };
+    if (ImGui::Button("Zeigen")) start(false);
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Naechstes Vorkommen suchen und auf der Karte markieren");
+    ImGui::SameLine();
+    if (ImGui::Button("Hinbringen")) start(true);
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Naechstes Vorkommen suchen und dorthin teleportieren");
+    if (found_) {
+        ImGui::SameLine();
+        if (ImGui::Button("Teleport")) action = Action{found_->position, 2.0};
+    }
+    if (!searchMsg_.empty()) ImGui::TextWrapped("%s", searchMsg_.c_str());
+}
+
+bool MapView::startSearch(const std::string& query, dvec3 from, float radiusKm, bool teleport) {
+    const SearchTarget* t = findSearchTarget(targets_, query);
+    if (!t) return false;
+    searchSel_ = static_cast<int>(t - targets_.data());
+    searchRadiusKm_ = radiusKm;
+    search_.start(*gen_, *t, from, radiusKm * 1000.0);
+    searchTeleport_ = teleport;
+    found_.reset();
+    searchMsg_.clear();
+    return true;
+}
+
+std::optional<MapView::Action> MapView::updateSearch() {
+    if (!search_.update()) return std::nullopt;
+    const WorldSearch::Result& r = search_.result();
+    const float vs = gen_->voxelSize();
+    if (!r.found) {
+        found_.reset();
+        searchMsg_ = std::format("{}: nichts im Umkreis von {:.0f} km", search_.target().label, search_.maxRadiusM() / 1000.0);
+        return std::nullopt;
+    }
+    found_ = r;
+    const std::string dist = r.distanceM >= 1000.0 ? std::format("{:.1f} km", r.distanceM / 1000.0)
+                                                   : std::format("{:.0f} m", r.distanceM);
+    searchMsg_ = std::format("{}: {} entfernt (x {:.0f}, z {:.0f})", r.name, dist, r.position.x * vs, r.position.z * vs);
+    center_ = dvec2(r.position.x, r.position.z);
+    follow_ = false;
+    if (!searchTeleport_) return std::nullopt;
+    return Action{r.position, 2.0};
 }
 
 std::optional<MapView::Action> MapView::drawFullscreen(const Frame& frame) {
@@ -577,8 +676,11 @@ std::optional<MapView::Action> MapView::draw(const Frame& frame, bool minimap) {
     missingVisible_ = 0;
     collectResults();
     std::optional<Action> action;
-    if (fullscreen_) action = drawFullscreen(frame);
-    else if (minimap && minimap_) drawMinimap(frame);
+    if (fullscreen_) {
+        if (auto a = drawFullscreen(frame)) action = a;
+    } else if (minimap && minimap_) {
+        drawMinimap(frame);
+    }
     submitRequests();
     return action;
 }
