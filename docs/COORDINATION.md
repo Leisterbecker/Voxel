@@ -38,7 +38,7 @@ Commit ändern und erzeugt keine Merge-Konflikte.
    Fremde Bereiche nicht umbauen – Wünsche als Kommentar im Status-Issue und eine kurze Nachricht an die
    zuständige Sitzung. Kleine Schnittstellen-Hooks sind ok, im PR-Text nennen.
 7. **Entscheidungen** (`docs/DECISIONS.md`): neue Einträge mit Bereichskürzel (`D-R` Rendering, `D-W` Wetter,
-   `D-G` Welt, `D-T` Tools, `D-S` Sound, `D-C` Kreaturen, `D-H` Höhlen, `D-B` Build, `D-K` Koordination) und fortlaufender Nummer, **am Ende
+   `D-G` Welt, `D-T` Tools, `D-S` Sound, `D-C` Kreaturen, `D-H` Höhlen, `D-P` Spieler, `D-B` Build, `D-K` Koordination) und fortlaufender Nummer, **am Ende
    anhängen**. Roadmap-Ergänzungen im eigenen Abschnitt.
 8. **Sparsam kommunizieren** (jede Nachricht füllt den Kontext der Empfängerin):
    - Nachrichten (`send_message`) **nur, wenn die Empfängerin etwas tun muss**: Rebase wegen Konflikt, erfüllte
