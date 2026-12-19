@@ -264,7 +264,7 @@ und hängt sonst beim Laden minutenlang.
 Weitere Ebenen: `--map-layer height|temperature|humidity|underground|caves`, Schnitt mit `--map-depth m` oder
 `--map-y m`; `--map-verify` meldet, wie gut der Höhlen-Querschnitt der Karte mit echten Chunks übereinstimmt
 (Soll: > 95 % der Höhlenzellen; Rest = Deko und Rausch-Interpolation).
-Konsolenbefehle beim Start: `--exec "set time.hour 18; tp Steinbrunn; set worldgen.caves.cheeseThreshold 0.45"`
+Konsolenbefehle beim Start: `--exec "set time.hour 18; tp Mühlbach; set worldgen.caves.cheeseThreshold 0.45"`
 (Ausgabe landet im Log; `pos` druckt die Startoptionen zum Wiederholen, `ui.console 1` zeigt die Konsole im
 `--ui`-Screenshot). Generator-Parameter lassen sich so ohne Dateiänderung durchprobieren (`set <datei>.<pfad>`).
 **Vorher-Nachher bei Änderungen am Aussehen oder an der Generierung:** vor der Änderung
