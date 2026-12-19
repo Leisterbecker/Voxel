@@ -5,6 +5,7 @@
 // Physical constants come from assets/atmosphere.json.
 #include "core/Types.hpp"
 #include "world/Atmosphere.hpp"
+#include "world/Phenology.hpp"
 #include "world/Wind.hpp"
 
 #include <nlohmann/json_fwd.hpp>
@@ -79,6 +80,11 @@ struct AtmosphereUniforms {
     vec4 frontMore[FrontProfile::SIZE];   // x: cirrus, y: rain or snow 0..1
     vec4 rainShafts;      // D-W15: x: extinction at full rain (1/m), y: start distance (m), z: range (m), w: largest
                           //        precipitation in the front profile
+    // Phenology (D-W17): vegetation over the year in altitude bands phenoBands.x + i * phenoBands.y (m).
+    vec4 phenoBands;      // x: base altitude (m), y: band step (m), z: per-tree spread in altitude (m), w: band count
+    vec4 phenoPlants[PhenologyProfile::SIZE]; // x: deciduous leaf cover, y: autumn color, z: blossom, w: brown grass
+    vec4 phenoGround[PhenologyProfile::SIZE]; // x: leaf litter depth (m) under deciduous canopy, y: litter age
+                                              //    (years), z: leaf-out, w: drought
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -185,6 +191,12 @@ public:
     bool freezeDrift = false; // clouds and fog noise stay in place (fixed animation time: scripts, screenshots)
     // Season for the sun path (D-W14): 0 = midwinter, 0.25 spring equinox, 0.5 midsummer (WeatherSim::yearPhase).
     void setYearPhase(float phase) { yearPhase_ = phase; }
+    // Vegetation over the year (D-W17), from the weather simulation.
+    void setPhenology(const PhenologyProfile& p, const PhenologyParams& params, float drought) {
+        pheno_ = p;
+        phenoParams_ = params;
+        drought_ = drought;
+    }
     float yearPhase() const { return yearPhase_; }
     // Sun and moon direction at `hour` (x east, y up, -z north).
     vec3 sunDirection(float hour) const;
@@ -231,6 +243,9 @@ private:
     bool seasonalSun_ = true;
     float latitude_ = 0.87f, axialTilt_ = 0.409f; // rad
     float yearPhase_ = 0.25f;
+    PhenologyProfile pheno_;
+    PhenologyParams phenoParams_;
+    float drought_ = 0.0f;
 
     PrecipitationLook precip_;
     WindField wind_;

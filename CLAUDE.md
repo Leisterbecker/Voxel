@@ -183,6 +183,10 @@ assets/          JSON-Daten (siehe README)
   `frontProfile` (64 × 1 km um den Spieler) → Atmosphären-Block → Wolken nehmen Bedeckung/Typ vom Ort
   (`frontCloudsAt`). Test: `front test <km>`, `weather` druckt das Profil. Regenschleier unter Schauern
   (`applyRainShafts` im Composite, `precipitation.shafts`, D-W15; neutral und nach Regenstärke D-W16).
+* Phänologie (D-W17, `engine/world/Phenology.*`, `weather.json` → `simulation.phenology`): Laub, Herbstfärbung, Blüte,
+  braunes Gras, Laubstreu als reine Funktion aus Jahreskurve der Temperatur, Höhe und Trockenheit (Gradtage);
+  8 Höhenstufen im Atmosphären-Block, Leser `phenologyAt(höhe, streuung, …)` (atmosphere.glsl), CPU `WeatherSim::phenology`.
+  Befehl `phenology [höhe]`, Zeitpunkt mit `weather day <n>`; `--weather-test` druckt die Werte.
 * Schnee (D-W10): `snowDepth` (m) aus der Simulation, Spuren im Kanal w der Interaktionskarte (+ CPU-Zwilling
   `Sky::snowDepthAt` für die Physik), Leser `snowDepthAt(worldM)`; tiefer Schnee bremst (`Locomotion::groundSpeed`).
 

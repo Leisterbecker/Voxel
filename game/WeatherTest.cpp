@@ -68,6 +68,14 @@ int runWeatherTest(const LaunchOptions& options) {
         log::info("Tag {:3} {:9} {:5.1f}..{:5.1f} C  Regen {:4.1f} h  Schnee {:4.1f} h  Nebel {:4.1f} h  Gewitter {:3.1f} h | "
                   "Naesse {:.2f} Schneedecke {:.2f} Schneegrenze {:6.0f} m ({:.2f}) | {}",
                   d, in.season, tMin, tMax, rainH, snowH, fogH, stormH, s.wetness, s.snowCover, s.snowLine, s.snowLineCover, regimes);
+        // Vegetation (D-W17) at noon on the valley floor and 200 m higher.
+        for (float alt : {ground, ground + 200.0f}) {
+            const Phenology ph = sim.phenology(d * 24.0 + 12.0, alt);
+            log::info("        Vegetation {:4.0f} m: Laub {:.2f} (Austrieb {:.2f}, Faerbung {:.2f}) Bluete {:.2f} Gras braun {:.2f} "
+                      "Streu {:.2f} ({:.0f} cm, Alter {:.2f} J) | GDD {:4.0f} CDD {:4.0f} Trockenheit {:.2f}",
+                      alt, ph.leafCover, ph.leafOut, ph.autumn, ph.bloom, ph.grassDry, ph.litter,
+                      ph.litterDepth(sim.phenologyParams()) * 100.0f, ph.litterAge, ph.gdd, ph.cdd, sim.drought());
+        }
         auto hm = [](float h) { return h < 0.0f ? std::string("  -  ") : std::format("{:02}:{:02}", static_cast<int>(h), static_cast<int>(h * 60.0f) % 60); };
         if (frontGap > 0.2f)
             log::info("        Front sichtbar: {} Wolken hier {:.2f}, 30 km stromauf {:.2f}", hm(frontHour), coverHere, coverUp);

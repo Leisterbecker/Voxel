@@ -75,6 +75,14 @@ void WeatherSim::load(const nlohmann::json& j, const std::vector<WeatherPreset>&
         frontDir_ = f.value("direction", frontDir_);
         frontSpeed_ = std::max(f.value("speedKmh", frontSpeed_ * 3.6f) / 3.6f, 0.5f);
     }
+    pheno_ = PhenologyParams{};
+    if (j.contains("phenology")) {
+        pheno_.load(j.at("phenology"));
+        droughtHours_ = std::max(j.at("phenology").value("droughtHours", droughtHours_), 1.0f);
+    }
+    pheno_.meanTemp = meanTemp_;
+    pheno_.seasonAmp = seasonAmp_;
+    pheno_.lapse = lapse_;
     mistPreset_ = j.contains("mistPreset") ? presetIndex(j.at("mistPreset").get<std::string>()) : -1;
     regimes_.clear();
     for (const auto& [name, r] : j.at("regimes").items()) {
@@ -223,6 +231,9 @@ void WeatherSim::stepGround(double t, double dtHours, float groundAltitude) {
     wet_ = std::clamp(wet_ + a.rain * wetRate_ * dt + melt * 2.0f - drying * (1.0f - 0.8f * snow_),
                       0.0f, 1.0f);
     tAvg_ += (a.temperature - tAvg_) * (1.0f - std::exp(-dt / memoryHours_));
+    // Drought (D-W17): dry ground on warm days, remembered for days (rain resets it quickly through the wetness).
+    const float dryness = (1.0f - smoothstepf(0.05f, 0.4f, wet_)) * smoothstepf(12.0f, 24.0f, temp) * (1.0f - snow_);
+    drought_ += (dryness - drought_) * (1.0f - std::exp(-dt / (dryness > drought_ ? droughtHours_ : 0.25f * droughtHours_)));
     // Above the freezing level every precipitation is snow; it fades slowly (thaw from below, wind, sun).
     highSnow_ = std::clamp(highSnow_ * std::exp(-dt / (4.0f * memoryHours_)) + (a.rain + a.snow) * snowRate_ * dt, 0.0f, 1.0f);
 }
@@ -231,11 +242,12 @@ void WeatherSim::advance(double t, float groundAltitude) {
     if (!loaded()) return;
     // A jump (start, time command, large step): spin the ground state up over the preceding days.
     if (std::abs(t - time_) > 1.0) {
-        const double spin = 3.0 * memoryHours_;
+        const double spin = 3.0 * std::max(memoryHours_, droughtHours_);
         wet_ = 0.0f;
         snow_ = 0.0f;
         depth_ = 0.0f;
         highSnow_ = 0.0f;
+        drought_ = 0.0f;
         tAvg_ = air(std::max(t - spin, 0.0), frontShiftHours(observer_)).temperature;
         for (double s = std::max(t - spin, 0.0); s < t; s += 0.25) stepGround(s, std::min(0.25, t - s), groundAltitude);
     } else if (t > time_) {

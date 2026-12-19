@@ -62,8 +62,26 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 frontMore[64];   // x: cirrus, y: rain or snow 0..1
     vec4 rainShafts;      // D-W15: x: extinction at full rain (1/m), y: start distance (m), z: range (m), w: largest
                           //        precipitation in the front profile
+    // Phenology (D-W17): vegetation over the year in altitude bands phenoBands.x + i * phenoBands.y (m).
+    vec4 phenoBands;      // x: base altitude (m), y: band step (m), z: per-tree spread in altitude (m), w: band count
+    vec4 phenoPlants[8];  // x: deciduous leaf cover, y: autumn color, z: blossom, w: brown grass
+    vec4 phenoGround[8];  // x: leaf litter depth (m) under deciduous canopy, y: litter age (years), z: leaf-out,
+                          // w: drought
 } A;
 const int FRONT_SIZE = 64; // FrontProfile::SIZE
+const int PHENO_BANDS = 8; // PhenologyProfile::SIZE
+
+// Phenology at an altitude (m), interpolated between the bands (D-W17). `spread` in -1..1 (e.g. a hash per tree)
+// shifts the altitude by up to phenoBands.z meters, so neighbors do not turn on the same day.
+// plants: x leaf cover of deciduous trees, y autumn color, z blossom, w brown grass;
+// ground: x leaf litter depth (m) under deciduous canopy, y litter age (years), z leaf-out, w drought.
+void phenologyAt(float altitudeM, float spread, out vec4 plants, out vec4 ground) {
+    float c = clamp((altitudeM + spread * A.phenoBands.z - A.phenoBands.x) / A.phenoBands.y, 0.0, float(PHENO_BANDS - 1));
+    int i = min(int(c), PHENO_BANDS - 2);
+    float f = c - float(i);
+    plants = mix(A.phenoPlants[i], A.phenoPlants[i + 1], f);
+    ground = mix(A.phenoGround[i], A.phenoGround[i + 1], f);
+}
 
 layout(set = 0, binding = 16, rgba16f) uniform image2D transmittanceLut;
 layout(set = 0, binding = 17, rgba16f) uniform image2D skyViewLut;

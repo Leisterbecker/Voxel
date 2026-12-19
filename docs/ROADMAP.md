@@ -159,6 +159,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
 - [x] Sonnenbahn nach Breitengrad und Jahreszeit (D-W14)
 - [x] Regenschleier unter entfernten Schauern und Fronten (D-W15)
 - [x] Regenschleier im Regen am Spieler neutral grau, Stärke nach Regenrate (D-W16)
+- [x] Phänologie je Höhe: Austrieb, Färbung, Laubfall, Blüte, braunes Gras, Laubstreu; Uniforms + Leser `phenologyAt`
+      (D-W17). Sichtbar wird es mit dem Rendering-Plan 1, 2, 4.
 - [ ] Klima je Biom/Höhe;
       Makrosimulation (D10) setzt die Wetterlage
 - [x] Wetter für den Ton: `EnvironmentProvider` aus dem `AtmosphereState` (Wind, Böen, Niederschlag, Gewitter, Nebel; D-W4)

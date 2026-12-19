@@ -9,6 +9,7 @@
 // depend on how one got there either.
 #include "core/Types.hpp"
 #include "world/Atmosphere.hpp"
+#include "world/Phenology.hpp"
 
 #include <nlohmann/json_fwd.hpp>
 
@@ -36,6 +37,12 @@ public:
     vec2 frontAxis() const;                    // unit vector (x, z) the fronts move along
     float frontSpeed() const { return frontSpeed_; } // m/s
     const AtmosphereState& state() const { return state_; }
+
+    // Vegetation over the year (D-W17) at `altitude` (m): climate of the season plus the drought memory.
+    Phenology phenology(double t, float altitude) const { return phenologyAt(pheno_, yearPhase(t), altitude, drought_); }
+    PhenologyProfile phenologyProfile(double t) const { return vox::phenologyProfile(pheno_, yearPhase(t), drought_); }
+    const PhenologyParams& phenologyParams() const { return pheno_; }
+    float drought() const { return drought_; }
 
     // For display and tests.
     struct Info {
@@ -83,11 +90,14 @@ private:
     float frontDir_ = 90.0f, frontSpeed_ = 8.0f; // direction the fronts move to (as windDir), m/s
     dvec2 observer_{0.0};
     float snowDepthRate_ = 0.03f, settleHours_ = 120.0f, meltDepthRate_ = 0.004f; // m/h, h, m/(°C h)
+    PhenologyParams pheno_;
+    float droughtHours_ = 96.0f; // memory of dry, warm weather (browns the grass, D-W17)
 
     double time_ = -1e9;
     float groundAltitude_ = 0.0f;
     float depth_ = 0.0f;    // snow depth on the valley floor (m)
     float highSnow_ = 0.0f; // snow above the freezing level: any precipitation there is snow
+    float drought_ = 0.0f; // 0..1: dry, warm days lately
     float wet_ = 0.0f, snow_ = 0.0f, tAvg_ = 9.0f; // ground wetness, snow cover, multi-day mean temperature (sea level)
     AtmosphereState state_;
 };

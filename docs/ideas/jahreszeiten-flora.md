@@ -4,6 +4,9 @@ Stand: 2026-12-18, mit dem Nutzer in der Sitzung „Voxel: ideas“ abgestimmt. 
 Teil 1 (Planet und Klima): `planet-klima.md`. Dieser Teil hängt **nicht** davon ab: Er funktioniert mit dem heutigen
 globalen Jahreskalender (`WeatherSim::yearPhase`) und liest später das lokale Klima.
 
+Umsetzung: Phänologie-Zustand und Laubstreu (Wetter-Teil) sind D-W17 (`engine/world/Phenology.*`, Leser
+`phenologyAt` in `shaders/atmosphere.glsl`); vorerst je Höhe statt je Ort.
+
 ## Ziel
 
 Die Jahreszeiten sollen an der Vegetation und am Boden sichtbar und spürbar werden: Austrieb, Herbstfärbung,
