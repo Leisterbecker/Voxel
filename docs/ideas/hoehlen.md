@@ -68,6 +68,9 @@ Kanten = Gänge/Schächte), damit Verbindungen sinnvoll sind und große Räume g
 
 - Unterirdische **Flüsse, Bäche, Teiche, Seen**, Sinterbecken, **Wasserfälle**. Anbindung an die Hydrologie der
   Oberfläche (worldgen): Versickerung oben speist Flüsse unten, Ponore und Quellen verbinden beides.
+- **Eingänge über Wasser** (Wunsch des Nutzers, 2026-12-19): Bäche und Flüsse, die in eine Höhle hineinfließen
+  (Bachschwinde/Ponor, der Bach läuft unten als Höhlenfluss weiter), und Eingänge an oder unter Seen (Seehöhle,
+  überfluteter Gang vom Seeufer, Abfluss eines Sees in den Untergrund).
 - **Lavaseen, Lavafälle, Lavaröhren**; **Basaltsäulen** (sechseckig) in erstarrten Lavaseen; **Obsidian** dort, wo
   Wasser auf Lava trifft; Dampf.
 
