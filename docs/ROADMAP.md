@@ -69,6 +69,28 @@
 - [x] LOD-Übergangsband überblenden (Dithering + Farb-TAA, D18)
 - [ ] Grasfarbe jenseits von Ebene 1 angleichen
 
+### Rendering-Plan (Sitzung rendering, 2026-12-19; Spezifikationen `docs/ideas/`)
+Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfolge = Vorschlag:
+1. - [ ] **Farbkurven über das Jahr**: `materials.json` → `"season": [[Phase, "#hex"], …]` (bis 4 Stützstellen), eigener
+      Puffer neben den Materialien (GpuMaterial ist voll); im Shader nach `Sky::yearPhase` umgefärbt, später nach dem
+      Phänologie-Zustand je Ort (Karte von weather). Kosten ≈ 0. Unabhängig, kann sofort starten.
+2. - [ ] **Laubfall**: Material-Flag `deciduous`; Blattvoxel gelten beim Strahlschnitt als Luft, wenn ihr Hash über dem
+      Belaubungsgrad liegt (alle Strahlen und Ebenen, Belegungsmasken bleiben gültig, da nur entfernt wird). Nadeln
+      bleiben. Vorher mit worldgen prüfen, ob die Astskelette unter den Laubballen vollständig sind.
+3. - [ ] **Fernfeld für Gebirge**: Höhenfeld hinter der Clipmap (z. B. 1024² × 64 m ≈ 65 km, ringweise per Job aus
+      `sampleSurfaceGrid`/Planetenkarte), Max-Mips, Schnitt nach dem Verlassen der gröbsten Ebene, Farbe aus Biom/Fels/
+      Schnee, Schatten über den Horizont des Höhenfelds, Dunst aus der Atmosphäre. Ca. 2 PRs; sinnvoll ab Teil A der
+      Planetenkarte (heutiges Gelände reicht zum Testen).
+4. - [ ] **Bodenauflagen mit mehreren Schichten** (Laub zuerst): Schnee-Durchgang (D-R6) zu Schichten verallgemeinern,
+      Schnee liegt oben. Antworten auf die offenen Fragen der Spezifikation: (a) Kosten – Laub nur in einem kleineren
+      Fenster (≈ ±25 m, 512² Spalten) und nur unter Pflanzendecke, ein gemeinsamer Durchgang für alle Schichten;
+      (b) Auflösung – Höhe je 0,1-m-Spalte auf der GPU, Phänologie und Laubmenge grob (je 8-m-Zelle, Karte von weather);
+      (c) Kronenfarbe – die Niederschlagskarte (D-W5) schreibt beim Abwärtsstrahl das Material der ersten Pflanzendecke
+      mit. Braucht von weather: Laubmenge/-alter je Zelle.
+5. - [ ] **Fallende Blätter**: Partikel nach dem TAA wie Schneeflocken, Dichte aus Laubfallrate und Pflanzendecke, Farbe
+      aus dem Kronenmaterial, Drift mit dem Windfeld.
+Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen, Messung auf der RTX, Bloom.
+
 ### Welt & Inhalte
 - [x] Kronen nach Referenz: Laubballen aus kleinen Büscheln, drei Blatttöne, neue Arten Buche, Ahorn, alte Eiche (D23)
 - [x] Gras aus einzelnen Halmen mit Lücken, unterschiedlich lang, geneigt (D23)
