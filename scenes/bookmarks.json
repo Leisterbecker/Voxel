@@ -11,7 +11,7 @@
     {"name":"sandwald","pos": [-572.0,319.5,-1472.3],"look":[0.0,-8.0],"hour":10.0,"note":"Wald auf Sandboden: Kiefern, Heide, Waldsand (D-G5)"},
     {"name":"nordhang","pos": [443.6,372.7,-1381.1],"look":[180.0,-18.0],"hour":10.0,"note":"Nordhang in der Taiga von oben: Fichten (D-G5)"},
     {"name":"dorf","pos": [215.1,328.8,-632.7],"look":[0.0,0.0],"hour":9.5,"note":"Muehlbach vom Suedrand, Startdorf"},
-    {"name":"turm","pos": [-361.0,331.3,-229.5],"look":[-6.0,-18.0],"hour":10.5,"note":"Turm westlich von Muehlbach"},
+    {"name":"turm","pos": [-363.0,340.0,-245.0],"look":[-6.0,-26.0],"hour":10.5,"note":"Turm westlich von Muehlbach"},
     {"name":"ruinen","pos": [303.0,373.4,-989.1],"look":[-37.0,-10.0],"hour":16.0,"note":"Ruinen in den Bergen, Blick von oben"},
     {"name":"luftbild","pos": [215.1,372.0,-570.7],"look":[0.0,-25.0],"hour":8.5,"note":"Dorf und Umgebung aus der Luft"},
     {"name":"kristallhoehle","pos": [287.8,179.3,-621.8],"look":[49.0,2.0],"hour":12.0,"note":"Amethyst-Hoehle (--find-caves)"},

@@ -30,7 +30,8 @@ engine/core      Typen (glm), Logging, Hashes/RNG, JobSystem (Prioritäts-Thread
 engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBuilder, Structures (+Generators),
                  Noise (FastNoise2-Wrapper), WorldGenerator, World (Clipmap-Streaming, Edits, Raycast),
                  Atmosphere (AtmosphereState = Wetter, WeatherController: Voreinstellungen, Tagesablauf, Überblendung),
-                 WorldMap (Kartenkacheln je Ebene, rein CPU, für Ingame-Karte und --map)
+                 WorldMap (Kartenkacheln je Ebene, rein CPU, für Ingame-Karte und --map),
+                 Landscape (Landschaftsräume mit Charakter, D-G23)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
@@ -107,6 +108,12 @@ assets/          JSON-Daten (siehe README)
   Biome mit `"special": "climate"`): Krummholz (Latschen, Generator `krummholz`), Tundra, Firn. `--planet-map p.bmp
   [--planet-layer height|plates|crust|temperature|precipitation|climate]`; Klima je Zelle (D-G18, `climateAt`).
   Nahtloses Rauschen über `NoiseField::torus2D` (braucht `"base": "simplex"`).
+* **Landschaftsräume** (D-G23, `engine/world/Landscape.*`, `biomes.json` → `landscapes`): Die Welt zerfällt in
+  unregelmäßige Räume (≈ 3–100 km, Provinzen gleichen Charakters), jeder mit einem Typ aus dem Klima (Buchen-Hügelland,
+  Feldflur, Heide, Kiefern-Sandplatte …). Der Typ tauscht Biome fleckweise (`biomes`), verschiebt die Artenmischung
+  (`vegetation`, `cover`, `add`), Mikrobiome (`patches`), Orte (`places`), Sand und Bestandsalter; Grenzen sind breite
+  Übergänge. Karte `--map-layer region`, `inspect` zeigt den Raum. Nur mit Planetenkarte.
+  Nur ein Dorf (Mühlbach, `villages.single`), sonst Zivilisation nur als Ruinen.
 
 ### GPU
 

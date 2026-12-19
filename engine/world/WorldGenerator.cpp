@@ -193,7 +193,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                 f[i].resize(N);
                 src[i]->grid2D(f[i].data(), x0, z0, n, n, step);
             }
-            planetGrid(ps.data(), x0, z0, n, n, step);
+            planetGrid(ps.data(), x0, z0, n, n, step, false); // terrain only, no landscape types
             for (size_t k = 0; k < N; ++k) {
                 float mm;
                 Raw r{f[0][k], f[1][k], f[2][k], f[3][k], 0.0f, f[4][k], f[5][k], 0.0f, 0.0f};
@@ -304,6 +304,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     clusterNorm_ = std::max(clusterNorm_ / static_cast<float>(noiseQuantiles_.size()), 0.05f);
     reliefThreshold_ = 0.7f * shareThreshold(reliefShare_ * 0.5f);
     sandThreshold_ = shareThreshold(sandShareConfig);
+    sandShareDefault_ = sandShareConfig;
     auto layerIndex = [&](const std::string& name) {
         for (size_t i = 0; i < layers_.size(); ++i)
             if (layers_[i].name == name) return static_cast<int>(i);
@@ -456,7 +457,8 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             SurfaceBiome::Patch sp;
             sp.biome = static_cast<int>(surface_.size());
             sp.scale = p.value("scale", 80.0f) * toVox;
-            sp.threshold = shareThreshold(p.value("share", 0.1f));
+            sp.share = p.value("share", 0.1f);
+            sp.threshold = shareThreshold(sp.share);
             sp.seed = std::hash<std::string>{}(v.name) ^ 0x9A7C;
             surface_[bi].patches.push_back(sp);
             surface_.push_back(std::move(v));
@@ -607,6 +609,108 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     }
     if (wg.at("caves").contains("entrances"))
         oldTreeStructure_ = structures_.index(wg["caves"]["entrances"].value("rootTree", std::string("oak_ancient")));
+    // Landscape regions with character (D-G23).
+    if (planet_ && biomes.contains("landscapes")) land_ = sharedLandscapes(biomes["landscapes"], wg["planet"], planet_, seed_);
+    if (land_) {
+        auto biomeIdx = [&](const std::string& n) {
+            for (size_t i = 0; i < surface_.size(); ++i)
+                if (surface_[i].name == n) return static_cast<int>(i);
+            throw std::runtime_error("landscapes: unknown biome " + n);
+        };
+        poiMaxFactor_.assign(poiDefs_.size(), 1.0f);
+        for (int t = 0; t < land_->typeCount(); ++t) {
+            const nlohmann::json e = land_->type(t).effects.value("effects", nlohmann::json::object());
+            LandFx fx;
+            if (e.contains("biomes"))
+                for (const auto& b : e["biomes"]) {
+                    LandFx::Swap sw;
+                    sw.from.assign(surface_.size(), 0);
+                    for (const auto& f : b.at("from")) {
+                        const int fi = biomeIdx(f.get<std::string>());
+                        if (!surface_[fi].special.empty() || surface_[fi].parent >= 0)
+                            throw std::runtime_error("landscapes: biome swap from " + surface_[fi].name + " (only climate biomes)");
+                        sw.from[fi] = 1;
+                    }
+                    sw.to = biomeIdx(b.at("to").get<std::string>());
+                    sw.share = b.value("share", 0.5f);
+                    sw.scale = b.value("scale", 500.0f) * toVox;
+                    sw.seed = hashCombine(std::hash<std::string>{}(land_->type(t).name), 0x5A0 + fx.swaps.size());
+                    fx.swaps.push_back(std::move(sw));
+                }
+            fx.sandShare = e.value("sandShare", sandShareDefault_);
+            fx.age = e.value("age", 0.0f);
+            fx.vegetation.assign(structures_.count(), 1.0f);
+            fx.cover.assign(layers_.size(), 1.0f);
+            fx.patch.assign(surface_.size(), 1.0f);
+            fx.poi.assign(poiDefs_.size(), 1.0f);
+            fx.add.resize(surface_.size());
+            if (e.contains("vegetation"))
+                for (const auto& [k, v] : e["vegetation"].items()) fx.vegetation[structureIndex(k)] = v.get<float>();
+            if (e.contains("cover"))
+                for (const auto& [k, v] : e["cover"].items()) fx.cover[layerIndex(k)] = v.get<float>();
+            if (e.contains("patches"))
+                for (const auto& [k, v] : e["patches"].items()) {
+                    const int bi = biomeIdx(k);
+                    if (surface_[bi].parent < 0) throw std::runtime_error("landscapes: " + k + " is not a micro-biome (patch)");
+                    fx.patch[bi] = v.get<float>();
+                }
+            if (e.contains("places"))
+                for (const auto& [k, v] : e["places"].items()) {
+                    bool found = false;
+                    for (size_t pi = 0; pi < poiDefs_.size(); ++pi)
+                        if (poiDefs_[pi].kind == k) {
+                            fx.poi[pi] = v.get<float>(), found = true;
+                            poiMaxFactor_[pi] = std::max(poiMaxFactor_[pi], fx.poi[pi]);
+                        }
+                    if (!found) throw std::runtime_error("landscapes: unknown place " + k);
+                }
+            if (e.contains("add"))
+                for (const auto& a : e["add"]) {
+                    const int li = layerIndex(a.at("layer").get<std::string>());
+                    const int si = structureIndex(a.at("structure").get<std::string>());
+                    SurfaceBiome::Vegetation veg{li, si, a.at("density").get<float>()};
+                    veg.clusterScale = a.value("cluster", layers_[li].clusterScale * voxelSize) * toVox;
+                    veg.clump = a.value("clump", layers_[li].clump);
+                    veg.seed = hashCombine(static_cast<u64>(si) * 0x9E37 + static_cast<u64>(li), 0xC2u + t);
+                    veg.clearing = a.value("clearing", true);
+                    if (a.contains("site")) veg.site.parse(a["site"]);
+                    const double needed = structures_.get(si).radiusMeters * toVox + 2.0;
+                    layers_[li].maxRadius = std::max(layers_[li].maxRadius, needed);
+                    for (const auto& b : a.at("biomes")) {
+                        const int bi = biomeIdx(b.get<std::string>());
+                        fx.add[bi].push_back(veg);
+                        // Micro-biome variants of the biome get it too.
+                        for (const auto& pt : surface_[bi].patches) fx.add[pt.biome].push_back(veg);
+                    }
+                }
+            fx.changesVegetation = e.contains("vegetation") || e.contains("cover") || e.contains("add");
+            landFx_.push_back(std::move(fx));
+        }
+        if (planet_) {
+            const LandMix m = landscapeAt(0.0, 0.0);
+            std::string mix;
+            for (int i = 0; i < m.n; ++i) mix += std::format("{}{} {:.0f} %", i ? ", " : "", land_->type(m.type[i]).name, m.w[i] * 100.0f);
+            log::info("Landscape at the start: region {} ({})", m.region, mix);
+        }
+    }
+    // A single village (worldgen.json villages.single = [x, z] in m, only with the planet map; the village is a
+    // placeholder, elsewhere civilisation only shows as ruins): the valid village nearest to that point, found before
+    // the cache is used (after the landscapes: they change the biomes).
+    if (planet_ && villageCell_ > 0 && wg.contains("villages") && wg["villages"].contains("single")) {
+        const auto& sp = wg["villages"]["single"];
+        const dvec2 at(sp.at(0).get<double>() * toVox, sp.at(1).get<double>() * toVox);
+        const i64 ax = static_cast<i64>(std::floor(at.x / villageCell_)), az = static_cast<i64>(std::floor(at.y / villageCell_));
+        double best = 1e300;
+        for (i64 cz = az - 3; cz <= az + 3; ++cz)
+            for (i64 cx = ax - 3; cx <= ax + 3; ++cx) {
+                const Village v = buildVillage(cx, cz);
+                if (!v.valid) continue;
+                const double d = glm::length(v.center - at);
+                if (d < best) best = d, singleCell_ = i64vec2(cx, cz);
+            }
+        singleVillage_ = true;
+        log::info("Single village at cell {},{} ({:.0f} m from the requested place)", singleCell_.x, singleCell_.y, best * voxelSize_);
+    }
     log::info("World generator ready: {} surface biomes, {} underground biomes, {} POI types", surface_.size(),
               underground_.size(), poiDefs_.size());
 }
@@ -617,15 +721,15 @@ WorldGenerator::~WorldGenerator() = default;
 // Terrain shape
 // ------------------------------------------------------------------------------------------
 
-WorldGenerator::Raw WorldGenerator::sampleRaw(double x, double z) const {
+WorldGenerator::Raw WorldGenerator::sampleRaw(double x, double z, bool withLand) const {
     Raw r{nCont_.point2D(x, z),  nHills_.point2D(x, z), nMountMask_.point2D(x, z),
           nMount_.point2D(x, z), nRiver_.point2D(x, z), nTemp_.point2D(x, z),
           nHumid_.point2D(x, z), nDetail_.point2D(x, z), nStrata_.point2D(x, z)};
-    applyPlanet(r, planetSample(x, z));
+    applyPlanet(r, planetSample(x, z, withLand));
     return r;
 }
 
-WorldGenerator::PlanetSample WorldGenerator::planetSample(double x, double z) const {
+WorldGenerator::PlanetSample WorldGenerator::planetSample(double x, double z, bool withLand) const {
     PlanetSample out;
     if (!planet_) return out;
     const dvec2 p = planetPosition(x, z);
@@ -634,18 +738,40 @@ WorldGenerator::PlanetSample WorldGenerator::planetSample(double x, double z) co
     out.tSea = c.tempMean + planet_->lapseRate() * c.elevation;
     out.tAmp = c.tempAmp;
     out.precip = c.precip;
+    if (land_ && withLand) out.land = land_->at(p.x, p.y);
+    out.x = x, out.z = z;
     return out;
 }
 
-float WorldGenerator::planetHeight(double x, double z) const { return planetSample(x, z).elevation; }
+LandMix WorldGenerator::landscapeAt(double x, double z) const {
+    if (!land_) return {};
+    const dvec2 p = planetPosition(x, z);
+    return land_->at(p.x, p.y);
+}
 
-void WorldGenerator::planetGrid(PlanetSample* out, i64 x0, i64 z0, int nx, int nz, int step) const {
+float WorldGenerator::planetHeight(double x, double z) const { return planetSample(x, z, false).elevation; }
+
+void WorldGenerator::planetGrid(PlanetSample* out, i64 x0, i64 z0, int nx, int nz, int step, bool withLand) const {
     // The map is smooth at kilometre scale: exact samples on a coarse lattice (<= 64 m), bilinear in between.
     if (!planet_) {
         std::fill(out, out + static_cast<size_t>(nx) * nz, PlanetSample{});
         return;
     }
     const i64 lat = std::max<i64>(step, static_cast<i64>(64.0 / voxelSize_));
+    // Landscape types (D-G23): a small grid whose four corners lie in the core of one region (no other type blending in)
+    // takes the corner's mix for every sample; transitions are hundreds of meters wide, so nothing can hide in between.
+    LandMix core;
+    bool coreOnly = false;
+    if (land_ && withLand && static_cast<double>(nx - 1) * step * voxelSize_ <= 100.0 &&
+        static_cast<double>(nz - 1) * step * voxelSize_ <= 100.0) {
+        const i64 x1 = x0 + static_cast<i64>(nx - 1) * step, z1 = z0 + static_cast<i64>(nz - 1) * step;
+        core = landscapeAt(static_cast<double>(x0), static_cast<double>(z0));
+        coreOnly = core.n == 1;
+        for (const LandMix& m : {landscapeAt(static_cast<double>(x1), static_cast<double>(z0)),
+                                 landscapeAt(static_cast<double>(x0), static_cast<double>(z1)),
+                                 landscapeAt(static_cast<double>(x1), static_cast<double>(z1))})
+            coreOnly = coreOnly && m.n == 1 && m.type[0] == core.type[0];
+    }
     const int mx = static_cast<int>((static_cast<i64>(nx - 1) * step + lat - 1) / lat) + 2;
     const int mz = static_cast<int>((static_cast<i64>(nz - 1) * step + lat - 1) / lat) + 2;
     std::vector<PlanetSample> g(static_cast<size_t>(mx) * mz);
@@ -670,6 +796,8 @@ void WorldGenerator::planetGrid(PlanetSample* out, i64 x0, i64 z0, int nx, int n
             o.tSea = bl(&PlanetSample::tSea);
             o.tAmp = bl(&PlanetSample::tAmp);
             o.precip = bl(&PlanetSample::precip);
+            o.x = static_cast<double>(x0 + ox), o.z = static_cast<double>(z0 + oz);
+            if (land_ && withLand) o.land = coreOnly ? core : landscapeAt(o.x, o.z);
         }
     }
 }
@@ -685,6 +813,8 @@ void WorldGenerator::applyPlanet(Raw& r, const PlanetSample& p) const {
     r.temp = std::clamp((t - climTempRef_) / climTempScale_ + climNoise_ * r.temp, -0.9f, 0.9f); // inside the old noise range (biome jitter)
     const float wet = std::log(std::max(p.precip, 20.0f) / climPrecipRef_) / std::log(climPrecipScale_);
     r.humid = std::clamp(wet + climHumidNoise_ * r.humid, -0.9f, 0.9f);
+    r.land = p.land; // landscape types (D-G23)
+    r.x = p.x, r.z = p.z;
 }
 
 int WorldGenerator::climateBiome(int biome, const Raw& r, float hReal, float jitter) const {
@@ -703,6 +833,20 @@ int WorldGenerator::climateBiome(int biome, const Raw& r, float hReal, float jit
     if (alpineBiome_ >= 0 && t + r.tAmp < treelineWarm_) return rocky ? biome : alpineBiome_; // warmest month < ~10 C
     // Just below the tree line: krummholz belt (mountain pines, stunted spruces) instead of closed forest.
     if (subalpineBiome_ >= 0 && !rocky && t + r.tAmp < treelineWarm_ + subalpineBand_) return subalpineBiome_;
+    return landSwap(biome, r);
+}
+
+int WorldGenerator::landSwap(int biome, const Raw& r) const {
+    for (int i = 0; i < r.land.n; ++i)
+        for (const LandFx::Swap& sw : landFx_[r.land.type[i]].swaps) {
+            if (!sw.from[biome]) continue;
+            // Patches of the new biome, fewer towards the region border (weight); a finer octave frays the outline.
+            const float thr = shareThreshold(sw.share * r.land.w[i]);
+            float n = vnoise(r.x, r.z, sw.scale, sw.seed);
+            if (n < thr - 0.25f) continue;
+            n += 0.25f * vnoise(r.x, r.z, sw.scale * 0.25f, sw.seed + 1);
+            if (n > thr) return sw.to;
+        }
     return biome;
 }
 
@@ -795,20 +939,26 @@ float WorldGenerator::vegetationFactor(const SurfaceBiome::Vegetation& v, double
     return (1.0f - v.clump) + v.clump * smoothstep(0.35f, 0.75f, u) / clusterNorm_;
 }
 
-int WorldGenerator::patchBiome(int biome, double x, double z) const {
+int WorldGenerator::patchBiome(int biome, double x, double z, const LandMix& land) const {
     for (const auto& p : surface_[biome].patches) {
+        // Landscape type (D-G23): some regions have a micro-biome often, others hardly at all.
+        float threshold = p.threshold;
+        if (land.n) {
+            const float f = landBlend(land, [&](const LandFx& fx) { return fx.patch[p.biome]; });
+            if (f != 1.0f) threshold = shareThreshold(p.share * f);
+        }
         // Irregular outline: a smaller octave frays the edge of the patch.
         float n = vnoise(x, z, p.scale, p.seed);
-        if (n < p.threshold - 0.2f) continue;
+        if (n < threshold - 0.2f) continue;
         n += 0.2f * vnoise(x, z, p.scale * 0.2f, p.seed + 1);
-        if (n > p.threshold) return p.biome;
+        if (n > threshold) return p.biome;
     }
     return biome;
 }
 
 float WorldGenerator::terrainAt(double x, double z) const {
     float m;
-    float h = mesaHeight(x, z, baseHeight(sampleRaw(x, z), m));
+    float h = mesaHeight(x, z, baseHeight(sampleRaw(x, z, false), m));
     h += relief(x, z, h);
     return hydro_->enabled() ? hydro_->sample(x, z, h).height : h;
 }
@@ -845,7 +995,9 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         auto allowed = [&](int special) {
             if (special < 0) return false;
             const auto& from = surface_[special].specialFrom;
-            return std::find(from.begin(), from.end(), c.biome) != from.end();
+            // A landscape swap may have put a micro-biome variant here (D-G23): its biome counts.
+            return std::find(from.begin(), from.end(), c.biome) != from.end() ||
+                   std::find(from.begin(), from.end(), rootBiome(c.biome)) != from.end();
         };
         if (hs.wet > 0.45f && allowed(wetlandBiome_)) {
             c.biome = wetlandBiome_;
@@ -866,7 +1018,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         } else if (water > -1e29f && h >= water - 0.1f / voxelSize_ && h < water + shoreHeight_ && allowed(shoreBiome_)) {
             c.biome = shoreBiome_;
         } else {
-            c.biome = patchBiome(c.biome, x, z);
+            c.biome = patchBiome(c.biome, x, z, r.land);
         }
         c.rawHeight = h;
         c.height = applySettlements ? settle(h, x, z, nullptr, nullptr) : h;
@@ -915,10 +1067,12 @@ SiteInfo WorldGenerator::site(const Raw& r, const Composed& c, double x, double 
     s.rock = smoothstep(rockSlope_.x, rockSlope_.y, s.slope) * (1.0f - 0.6f * s.flow);
     // Sand: large sand plains (outwash), plus low, flat river terraces.
     if (sandScale_ > 0.0f) {
+        // Landscape type (D-G23): sand plains cover a different share of the area.
+        const float thr = r.land.n ? shareThreshold(landBlend(r.land, [](const LandFx& f) { return f.sandShare; })) : sandThreshold_;
         float n = vnoise(x, z, sandScale_, 0x5A4D);
-        if (n > sandThreshold_ - 0.6f) { // ragged border: finer octaves only near the threshold
+        if (n > thr - 0.6f) { // ragged border: finer octaves only near the threshold
             n += 0.35f * vnoise(x, z, sandScale_ * 0.3f, 0x5A4E) + 0.15f * vnoise(x, z, sandScale_ * 0.09f, 0x5A4F);
-            s.sand = smoothstep(sandThreshold_ - 0.1f, sandThreshold_ + 0.05f, n);
+            s.sand = smoothstep(thr - 0.1f, thr + 0.05f, n);
         }
     }
     if (s.waterDist < 30.0f && s.aboveWater > 0.3f && s.aboveWater < 2.0f && c.river > 0.0f)
@@ -926,7 +1080,8 @@ SiteInfo WorldGenerator::site(const Raw& r, const Composed& c, double x, double 
     s.sand *= 1.0f - s.rock;
     s.peat = smoothstep(0.25f, 0.6f, c.wet);
     // Stand age (D-G9): large patches of one age, stretched towards both ends (young growth / old growth).
-    s.age = std::clamp(0.5f + 0.75f * vnoise(x, z, ageScale_ / voxelSize_, 0xA6E), 0.0f, 1.0f);
+    s.age = std::clamp(0.5f + 0.75f * vnoise(x, z, ageScale_ / voxelSize_, 0xA6E) +
+                           (r.land.n ? landBlend(r.land, [](const LandFx& f) { return f.age; }) : 0.0f), 0.0f, 1.0f);
     // Moisture: climate + water nearby (only if not far above it) + drainage + shade of north slopes - free-draining soil.
     const float nearWater = std::max(c.river, (1.0f - smoothstep(0.0f, waterReach_, s.waterDist)) *
                                                   (1.0f - smoothstep(0.5f, 5.0f, s.aboveWater)));
@@ -962,6 +1117,24 @@ float WorldGenerator::edgeAt(const Raw& r, int biome, double x, double z, float 
         if (surface_[selectBiome(h, tt - jit, hh + jit, jit)].canopy == self.canopy) continue; // hidden by another biome
         best = dm;
     }
+    // Borders of landscape biome swaps (D-G23) between forest and open land: distance from the swap noise.
+    for (int i = 0; i < r.land.n; ++i)
+        for (const LandFx::Swap& sw : landFx_[r.land.type[i]].swaps) {
+            // Only a swap between forest and open land makes an edge, and only where this column lies on one side of it:
+            // inside the patch (the new biome) or outside in a biome it would replace.
+            const int root = rootBiome(biome);
+            bool differs = false;
+            for (size_t b = 0; b < sw.from.size(); ++b) differs |= sw.from[b] && surface_[b].canopy != surface_[sw.to].canopy;
+            if (!differs || (root != sw.to && biome != sw.to && !(sw.from[root] && surface_[root].canopy != surface_[sw.to].canopy)))
+                continue;
+            const float thr = shareThreshold(sw.share * r.land.w[i]);
+            float n = vnoise(x, z, sw.scale, sw.seed);
+            if (n < thr - 0.6f) continue;
+            n += 0.25f * vnoise(x, z, sw.scale * 0.25f, sw.seed + 1);
+            if ((biome == sw.to || root == sw.to) != (n > thr)) continue; // the biome here does not come from this swap
+            const float dm = std::abs(n - thr) * sw.scale * 0.8f * voxelSize_;
+            if (dm < best) best = dm;
+        }
     return best > edgeReach_ ? 0.0f : 1.0f - smoothstep(0.0f, edgeReach_, best);
 }
 
@@ -1080,7 +1253,8 @@ const WorldGenerator::Village& WorldGenerator::village(i64 cellX, i64 cellZ) con
         std::lock_guard lock(settlementMutex_);
         if (auto it = villages_.find(key); it != villages_.end()) return *it->second;
     }
-    auto v = std::make_unique<Village>(buildVillage(cellX, cellZ));
+    // Only one village, at the start (D-G23, the village is a placeholder): every other cell stays empty.
+    auto v = std::make_unique<Village>(singleVillage_ && i64vec2(cellX, cellZ) != singleCell_ ? Village{} : buildVillage(cellX, cellZ));
     std::lock_guard lock(settlementMutex_);
     auto [it, inserted] = villages_.emplace(key, std::move(v));
     return *it->second;
@@ -1170,9 +1344,12 @@ WorldGenerator::Poi WorldGenerator::buildPoi(int type, i64 cellX, i64 cellZ) con
     Poi p;
     const PoiDef& d = poiDefs_[type];
     Rng rng(hash2(cellX, cellZ, static_cast<u64>(seed_) ^ (0x9017ull + type * 7919ull)));
-    if (!rng.chance(d.chance)) return p;
+    // Landscape type (D-G23): the chance differs per region; the same roll is compared after the position is known.
+    const float roll = rng.uniform();
+    if (roll >= d.chance * (land_ ? poiMaxFactor_[type] : 1.0f)) return p;
     const double x = (cellX + rng.range(0.2f, 0.8f)) * d.cellSize;
     const double z = (cellZ + rng.range(0.2f, 0.8f)) * d.cellSize;
+    if (land_ && roll >= d.chance * landBlend(landscapeAt(x, z), [&](const LandFx& f) { return f.poi[type]; })) return p;
     bool inVillage = false;
     const Raw raw = sampleRaw(x, z);
     Composed c = compose(raw, x, z, false);
@@ -1553,15 +1730,57 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 // Only entries that can grow here take part in the roll (D-G8): water plants at a matching depth, land
                 // plants on dry ground. Otherwise e.g. a dense reed belt would use up most rolls on land.
                 const float depthHere = (waterTop - c.rawHeight) * voxelSize_;
-                for (const auto& v : biome.vegetation) {
-                    if (v.layer != static_cast<int>(li)) continue;
+                // Weight of an entry here, < 0 if it cannot grow here at all.
+                auto entryWeight = [&](const SurfaceBiome::Vegetation& v) {
+                    if (v.layer != static_cast<int>(li)) return -1.0f;
                     const Structure& vs = structures_.get(v.structure);
-                    if (vs.inWater || vs.onWater ? (depthHere < vs.waterDepth.x || depthHere > vs.waterDepth.y) : wet) continue;
-                    acc += v.density * vegetationFactor(v, x, z) * ruleFactor(structures_.get(v.structure).site) * ruleFactor(v.site) *
+                    if (vs.inWater || vs.onWater ? (depthHere < vs.waterDepth.x || depthHere > vs.waterDepth.y) : wet) return -1.0f;
+                    return v.density * vegetationFactor(v, x, z) * ruleFactor(structures_.get(v.structure).site) * ruleFactor(v.site) *
                            (!v.clearing ? 1.0f : layer.role == 1 ? forest : (layer.role == 2 ? 1.0f + biome.clearingEdgeBoost * edge : 1.0f));
-                    if (roll < acc) {
-                        chosen = v.structure;
-                        break;
+                };
+                bool landVeg = false; // landscape type (D-G23) changes the species mix here
+                for (int t = 0; t < raw.land.n; ++t) landVeg |= landFx_[raw.land.type[t]].changesVegetation;
+                if (!landVeg) {
+                    for (const auto& v : biome.vegetation) {
+                        const float w = entryWeight(v);
+                        if (w < 0.0f) continue;
+                        acc += w;
+                        if (roll < acc) {
+                            chosen = v.structure;
+                            break;
+                        }
+                    }
+                } else {
+                    // The type shifts the mix of the biome's species at the same total cover (times its "cover"), and
+                    // adds its own species on top.
+                    thread_local std::vector<std::pair<float, int>> cand;
+                    cand.clear();
+                    float ownOrig = 0.0f, ownNew = 0.0f;
+                    for (const auto& v : biome.vegetation) {
+                        const float w = entryWeight(v);
+                        if (w < 0.0f) continue;
+                        const float m = landBlend(raw.land, [&](const LandFx& f) { return f.vegetation[v.structure]; });
+                        ownOrig += w, ownNew += w * m;
+                        cand.emplace_back(w * m, v.structure);
+                    }
+                    float total = ownOrig * landBlend(raw.land, [&](const LandFx& f) { return f.cover[li]; });
+                    const float k = ownNew > 0.0f ? total / ownNew : 0.0f;
+                    for (auto& e : cand) e.first *= k;
+                    for (int t = 0; t < raw.land.n; ++t)
+                        for (const auto& v : landFx_[raw.land.type[t]].add[c.biome]) {
+                            const float w = entryWeight(v) * raw.land.w[t];
+                            if (w <= 0.0f) continue;
+                            cand.emplace_back(w, v.structure);
+                            total += w;
+                        }
+                    const float limit = std::max(1.0f, ownOrig);
+                    const float scale = total > limit ? limit / total : 1.0f;
+                    for (const auto& [w, st] : cand) {
+                        acc += w * scale;
+                        if (roll < acc) {
+                            chosen = st;
+                            break;
+                        }
                     }
                 }
                 if (chosen < 0) continue;
@@ -1593,8 +1812,8 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                     !(c.waterDist * voxelSize_ < 14.0f && glm::length(c.gradient) < 0.6f))
                     continue;
                 const double probe = 1.2 / voxelSize_;
-                const float hx = compose(sampleRaw(x + probe, z), x + probe, z, false).rawHeight;
-                const float hz = compose(sampleRaw(x, z + probe), x, z + probe, false).rawHeight;
+                const float hx = compose(sampleRaw(x + probe, z, false), x + probe, z, false).rawHeight; // height only
+                const float hz = compose(sampleRaw(x, z + probe, false), x, z + probe, false).rawHeight;
                 if (std::max(std::abs(hx - c.rawHeight), std::abs(hz - c.rawHeight)) > s.maxSlope * 1.2f / voxelSize_) continue;
                 if (insideCircles(reservedHere, x, z)) continue;
                 Placement p;
@@ -2414,6 +2633,12 @@ void WorldGenerator::sampleSurfaceGrid(i64 x0, i64 z0, int nx, int nz, int step,
                 s.moisture = si.moisture;
                 s.north = si.north;
                 s.soil = static_cast<u8>(si.soil);
+            }
+            if (r.land.n) {
+                s.land = r.land.type[0];
+                s.land2 = r.land.n > 1 ? r.land.type[1] : 255;
+                s.landW = r.land.w[0];
+                s.region = r.land.region;
             }
             if (s.height > s.water + 0.4f / voxelSize_ && c.river < 0.2f) {
                 const size_t g = (i + 1) + static_cast<size_t>(j + 1) * gx;
