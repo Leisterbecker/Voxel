@@ -1559,3 +1559,19 @@ lagen ihre Höhen auf `climateDatum()`.
 - Offen: Phänologie und Laubfarben je Ort und für die Südhalbkugel (C2, nutzen noch das Klima aus `weather.json` und den
   Kalender); Monsun; Tagesgang nach Kontinentalität. Der Jahresgang der Startregion (± 19 °C, Sommer um 30 °C, Winter
   um −12 °C) ist sehr kontinental – Sache der Planetenkarte (D-G18), falls der Start milder sein soll.
+
+## D-W20 – Phänologie je Ort
+Abschnitt C2 aus `docs/ideas/planet-klima.md`, Fortsetzung von D-W19.
+- **Klima**: `WeatherSim::setClimate` setzt auch `PhenologyParams.meanTemp`/`seasonAmp`; Austrieb, Färbung, Laubfall,
+  Blüte, Gras und Streu folgen damit dem Klima am Spieler (Höhen ab der Bezugshöhe, 6,5 °C je km, Bänder alle 150 m).
+- **Jahreszeit**: Phänologie und Farben der Materialien (D-R11/D-R13, `renderer_.yearPhase`) nehmen die Jahreszeit
+  am Ort (`seasonPhase`), auf der Südhalbkugel also ein halbes Jahr nach dem Kalender. Die Sonne bleibt beim Kalender.
+- **Ohne Winter immergrün**: Die Wärmesumme beginnt zu Mittwinter bei null; in den Tropen standen die Bäume deshalb
+  einige Tage kahl. Was am Jahresende noch belaubt bzw. grün ist (keine ausreichende Kältesumme für Laubfall oder
+  Winterruhe), gilt in der ersten Jahreshälfte weiter (`carryLeaf`, `carryGreen` in `phenologyAt`, rein wie bisher).
+- **Befehl `phenology`** rechnet die Höhe des Spielers und die Bänder in Weltmetern (vorher wurde die volle Meereshöhe
+  als Höhe über dem Bezug gelesen); `--weather-test` druckt Talboden und 600 m darüber.
+- Ergebnisse (`--weather-test 40 --weather-day 0 --pos …`): Start (kontinental) Austrieb Tag 12–14, Färbung Tag 30,
+  kahl ab Tag 33 – kurzer Sommer; Savanne am Äquator ganzjährig belaubt, Gras in der Trockenzeit braun (bis 0,8);
+  50° S Austrieb und Laubfall um ein halbes Jahr versetzt.
+- Offen: Laubmenge je Zelle (verweht, nur unter Kronen) mit der Bodenschicht von Rendering.

@@ -132,6 +132,8 @@ void WeatherSim::load(const nlohmann::json& j, const std::vector<WeatherPreset>&
 void WeatherSim::setClimate(const LocalClimate& c) {
     const bool changed = !(c == climate_);
     climate_ = c;
+    pheno_.meanTemp = c.meanTemp; // vegetation follows the local climate too (D-W20)
+    pheno_.seasonAmp = c.seasonAmp;
     if (changed) {
         segments_.clear(); // the timeline depends on the climate: rebuild it lazily from day 0
         time_ = -1e9;      // and spin the ground state up again

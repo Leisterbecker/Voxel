@@ -827,6 +827,7 @@ int Game::run() {
             if (const WeatherSim* sim = weather_.simulation(); sim && sim->loaded()) {
                 const double t = weather_.gameTime(hour_);
                 sky_.setYearPhase(sim->yearPhase(t));
+                localSeasonPhase_ = sim->seasonPhase(t); // colors and leaves: season of the place (D-W20)
                 sky_.setPhenology(sim->phenologyProfile(t), sim->phenologyParams(), sim->drought()); // D-W17
             }
         }
@@ -835,7 +836,7 @@ int Game::run() {
         // Deciduous trees follow the phenology of their altitude (D-R13) whenever the phase comes from the calendar;
         // renderer.phenology 2 forces the calendar also in scripts and screenshots (tests with `weather day <n>`).
         const bool calendar = seasonOverride_ < 0.0f && (animTime_ < 0.0f || phenologyMode_ >= 2.0f);
-        renderer_.yearPhase = seasonOverride_ >= 0.0f ? seasonOverride_ : (calendar ? sky_.yearPhase() : 0.5f);
+        renderer_.yearPhase = seasonOverride_ >= 0.0f ? seasonOverride_ : (calendar ? localSeasonPhase_ : 0.5f);
         renderer_.phenologyPhase = calendar && phenologyMode_ >= 1.0f;
         // Lightning strikes around the player (D-W6), the bolt's foot on the valley floor.
         sky_.setObserver(registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_), fogBase_);
