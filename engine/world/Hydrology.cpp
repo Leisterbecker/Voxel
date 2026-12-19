@@ -128,6 +128,9 @@ Hydrology::Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelV
     bankWidth_ = cfg.value("bankWidth", 4.0f) * toVox;
     bankHeight_ = cfg.value("bankHeight", 0.4f) * toVox;
     lakeMinDepth_ = cfg.value("lakeMinDepth", 0.3f) * toVox;
+    breachDepth_ = cfg.value("breachDepth", 0.0f) * toVox;
+    breachLength_ = cfg.value("breachLength", 400.0f) * toVox;
+    lakeMinRain_ = cfg.value("lakeMinRain", 0.0f);
     bankSlope_ = cfg.value("bankSlope", 1.0f);
     bankMax_ = cfg.value("bankMax", 20.0f) * toVox;
     if (cfg.contains("waterfalls") && cfg["waterfalls"].value("enabled", true)) {
@@ -246,18 +249,74 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
     t->z0 = tz * tileVox - static_cast<i64>(marginCells_) * cellVox_;
     const size_t N = static_cast<size_t>(n) * n;
 
-    std::vector<float> h0(N);
-    base_(h0.data(), t->x0, t->z0, n, cellVox_);
+    std::vector<float> h0(N), datum(N, 0.0f), rainF(N, 1.0f);
+    base_(h0.data(), datum.data(), rainF.data(), t->x0, t->z0, n, cellVox_);
     std::vector<float> h = h0;
 
     std::vector<float> filled, area(N);
     std::vector<int> recv, order;
     auto rain = [&](float hh) { return 1.0f + rainMountain_ * std::clamp((hh - sea_) / rainHeight_, 0.0f, 1.0f); };
     auto accumulate = [&] {
-        for (size_t k = 0; k < N; ++k) area[k] = rain(h[k]);
+        for (size_t k = 0; k < N; ++k) area[k] = rain(h[k] - datum[k]) * rainF[k];
         for (auto it = order.rbegin(); it != order.rend(); ++it)
             if (recv[*it] >= 0) area[recv[*it]] += area[*it];
     };
+
+    // Depression breaching (D-G19): on high ground no sea drains the noise terrain, so most closed basins would hold
+    // lakes. A stream cuts a notch through the rim instead: from each pit (lowest first) along the drainage path out
+    // of the basin, the ground is lowered to a gently falling level until the path runs below it. Basins whose notch
+    // would be deeper than breachDepth or longer than breachLength keep their water (lakes, ponds) or silt up.
+    // Several passes: what one pass drained is an outlet for the basins behind it in the next.
+    for (int pass = 0; pass < (breachDepth_ > 0.0f ? 3 : 0); ++pass) {
+        priorityFlood(h, n, sea_, filled, recv, order);
+        std::vector<int> pits;
+        for (int j = 1; j < n - 1; ++j)
+            for (int i = 1; i < n - 1; ++i) {
+                const int k = i + j * n;
+                if (filled[k] - h[k] <= lakeMinDepth_ || h[k] < sea_) continue;
+                bool pit = true;
+                for (int d = 0; d < 8 && pit; ++d) pit = h[(i + DX[d]) + (j + DZ[d]) * n] >= h[k];
+                if (pit) pits.push_back(k);
+            }
+        std::sort(pits.begin(), pits.end(), [&](int a, int b) { return h[a] < h[b]; });
+        const float fall = 0.02f / voxelSize_; // per cell along the notch
+        const int maxSteps = static_cast<int>(breachLength_ / cellVox_) + 1;
+        std::vector<std::pair<int, float>> path;
+        for (int p : pits) {
+            if (filled[p] - h[p] <= lakeMinDepth_) continue; // drained by an earlier notch? (filled is stale; check path)
+            path.clear();
+            float level = h[p], cut = 0.0f;
+            bool ok = false;
+            for (int k = recv[p], steps = 0; k >= 0 && steps < maxSteps; k = recv[k], ++steps) {
+                level -= fall;
+                // Runs downhill from here - but only outside every basin: a notch into a lower basin that keeps its
+                // water would just extend that lake along the notch, so it continues through it and over its rim.
+                if (h[k] < level && filled[k] - h[k] <= lakeMinDepth_) {
+                    ok = true;
+                    break;
+                }
+                cut = std::max(cut, h[k] - level);
+                if (cut > breachDepth_) break;
+                path.emplace_back(k, level);
+                if (recv[k] < 0) {
+                    ok = true; // reached an outlet (tile border)
+                    break;
+                }
+            }
+            if (!ok) continue;
+            for (const auto& [k, lv] : path) {
+                h[k] = std::min(h[k], lv);
+                // A notch, not a slot: the four neighbours come down half way.
+                const int i = k % n, j = k / n;
+                for (int d = 0; d < 4; ++d) {
+                    const int ni = i + DX[d], nj = j + DZ[d];
+                    if (ni < 0 || nj < 0 || ni >= n || nj >= n) continue;
+                    float& hn = h[ni + nj * n];
+                    if (hn > lv) hn = lv + 0.5f * (hn - lv);
+                }
+            }
+        }
+    }
 
     // Stream-power erosion: h_i <- (h_i + F h_r) / (1 + F), F = K A^m / dist, processed from the outlets upwards.
     for (int it = 0; it < erosionIters_; ++it) {
@@ -284,7 +343,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             if (comp[s0] >= 0 || h[s0] < sea_ || filled[s0] - h[s0] <= lakeMinDepth_) continue;
             const int id = static_cast<int>(s0);
             std::vector<int> cells;
-            float maxDepth = 0.0f;
+            float maxDepth = 0.0f, rainSum = 0.0f;
             stack.push_back(id);
             comp[s0] = id;
             while (!stack.empty()) {
@@ -292,6 +351,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
                 stack.pop_back();
                 cells.push_back(k);
                 maxDepth = std::max(maxDepth, filled[k] - h[k]);
+                rainSum += rainF[k];
                 const int i = k % n, j = k / n;
                 for (int d = 0; d < 8; ++d) {
                     const int ni = i + DX[d], nj = j + DZ[d];
@@ -303,9 +363,11 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
                 }
             }
             const u64 hh = hash2(static_cast<i64>(id % n) + t->x0 / cellVox_, static_cast<i64>(id / n) + t->z0 / cellVox_, 0xB0D1);
-            const bool lake = maxDepth >= lakeDepth_ && cells.size() >= lakeArea_;
-            const bool pond = !lake && maxDepth >= pondDepth_ && hashToFloat(hh) < pondChance_;
-            const bool bog = cells.size() >= 10; // only larger basins become wetlands; small ones just silt up
+            // Dry climate (D-G20): basins dry out instead of holding lakes or bogs.
+            const bool moist = rainSum >= lakeMinRain_ * static_cast<float>(cells.size());
+            const bool lake = moist && maxDepth >= lakeDepth_ && cells.size() >= lakeArea_;
+            const bool pond = moist && !lake && maxDepth >= pondDepth_ && hashToFloat(hh) < pondChance_;
+            const bool bog = moist && cells.size() >= 10; // only larger basins become wetlands; small ones just silt up
             for (int k : cells) {
                 if (lake || pond) {
                     keepWater[k] = 1;

@@ -16,6 +16,7 @@
 #include "world/Hydrology.hpp"
 #include "world/Materials.hpp"
 #include "world/Noise.hpp"
+#include "world/Planet.hpp"
 #include "world/Site.hpp"
 #include "world/Structures.hpp"
 
@@ -239,6 +240,16 @@ public:
     std::vector<Spring> springsNear(dvec3 center, double radiusVoxels) const;
     float voxelSize() const { return voxelSize_; }
     float seaLevelVoxels() const { return seaLevel_; }
+    // Planet map (A3, D-G19): null while worldgen.json planet.enabled is false. World (0, 0) lies in the middle of the
+    // start cell; world -z is north. planetPosition maps level-0 voxel coords to planet meters.
+    const PlanetMap* planet() const { return planet_.get(); }
+    dvec2 planetPosition(double x, double z) const {
+        return {planetOrigin_.x + x * voxelSize_, planetOrigin_.y + planetNorth_ * z * voxelSize_};
+    }
+    // Altitude (m) the climate of the weather simulation refers to (its "sea level" climate holds there): the regional
+    // ground of the start area minus the old lowland base, 0 without the planet map. Until weather reads the local
+    // climate (planet-klima.md C), snow line, phenology bands and cloud base are shifted by this datum.
+    float climateDatum() const { return climateDatum_; }
     int seed() const { return seed_; }
 
     // --- Map and debug queries (pure, thread-safe) ---
@@ -276,6 +287,14 @@ public:
 private:
     struct Raw {
         float cont, hills, mmask, mount, river, temp, humid, detail, strata;
+        float planet = 0.0f; // planet map elevation (voxels, A3), 0 without the map
+        // Climate of the planet map (A3b, D-G20): annual mean at sea level (deg C), half the annual range. temp/humid
+        // above then hold the climate mapped onto the noise axes (applyClimate).
+        float tSea = 0.0f, tAmp = 0.0f;
+    };
+    struct PlanetSample {
+        float elevation = 0.0f; // voxels
+        float tSea = 0.0f, tAmp = 0.0f, precip = 0.0f;
     };
     struct Composed {
         float height;    // voxels, final
@@ -401,6 +420,18 @@ private:
     bool onGroundFeature(double x, double z, int biome, float coarseSlope = 0.0f) const; // for placements
 
     Raw sampleRaw(double x, double z) const;
+    float planetHeight(double x, double z) const; // planet map elevation (voxels), 0 without the map
+    PlanetSample planetSample(double x, double z) const;
+    void planetGrid(PlanetSample* out, i64 x0, i64 z0, int nx, int nz, int step) const; // like NoiseField::grid2D
+    // Planet elevation and climate into a raw sample: temp/humid (noise, -1..1) become the local climate mapped onto
+    // the same axes plus a share of the noise as local variation (D-G20).
+    void applyPlanet(Raw& r, const PlanetSample& p) const;
+    // Biome above the tree line or the snow line of the local climate (D-G20); hReal = real height (voxels).
+    int climateBiome(int biome, const Raw& r, float hReal, float jitter) const;
+    // Height the biome windows see (D-G19): the regional rise of the planet map is taken off (so "mountains" means
+    // high above the surrounding land, not high above the sea), but never below the height above sea level in the
+    // lowland band (old base height, so no inland beaches in hollows).
+    float biomeLift(const Raw& r, float h) const;
     Composed compose(const Raw& r, double x, double z, bool applySettlements) const;
     float baseHeight(const Raw& r, float& mountainMask) const; // noise terrain without rivers (voxels)
     // Village flattening and built-place pads (D-G15). settleVillages ignores pads (used while building POIs).
@@ -539,6 +570,17 @@ private:
 
     MaterialId water_, stone_, lavaDefault_;
     std::unique_ptr<Hydrology> hydro_;
+    std::shared_ptr<const PlanetMap> planet_;
+    dvec2 planetOrigin_{0.0}; // planet meters of world (0, 0)
+    double planetNorth_ = -1.0; // planet z per world z (world -z is north)
+    float climateDatum_ = 0.0f;  // meters
+    float contScale_ = 1.0f;     // continental noise amplitude on the planet map
+    float contFloor_ = -0.1f;    // lowest continental noise value on the planet map (no closed basins)
+    // Climate -> biome axes (D-G20, worldgen.json planet.biomes)
+    float climTempRef_ = 7.5f, climTempScale_ = 18.0f, climPrecipRef_ = 900.0f, climPrecipScale_ = 3.0f;
+    float climNoise_ = 0.8f, climHumidNoise_ = 0.8f, lapseVox_ = 0.00065f; // lapse in deg C per voxel
+    float treelineWarm_ = 10.0f, snowWarm_ = 1.0f, climBorder_ = 1.5f, snowPatchBand_ = 4.0f;
+    int alpineBiome_ = -1, nivalBiome_ = -1;
     MaterialId riverbedMat_ = AIR, lakebedMat_ = AIR;
     MaterialId fallMat_ = AIR, fallMat2_ = AIR, foamMat_ = AIR; // waterfall curtain (+ streaks) and pool foam (D-G13)
     float curtainThick_ = 0.0f;                // voxels at level 0; at least one voxel of the level

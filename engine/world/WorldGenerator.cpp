@@ -67,6 +67,20 @@ const char* const VILLAGE_NAMES[] = {"Eichenhain", "Mühlbach",  "Rotfurt",    "
                                      "Wolfsried",  "Birkenhof", "Steinbrunn", "Falkenweil", "Moosgrund",
                                      "Erlengrund", "Kalterbach", "Sonnfeld",   "Weidenrode", "Ahornbühl"};
 
+// Planet maps take ~2 s to build: keep one per (parameters, seed) while any generator uses it, so that reloading
+// worldgen.json for other settings (console "set worldgen.*", hot reload) does not rebuild it.
+std::shared_ptr<const PlanetMap> sharedPlanet(const nlohmann::json& def, int seed) {
+    static std::mutex mutex;
+    static std::unordered_map<std::string, std::weak_ptr<const PlanetMap>> cache;
+    const std::string key = def.dump() + "#" + std::to_string(seed);
+    std::lock_guard lock(mutex);
+    if (auto it = cache.find(key); it != cache.end())
+        if (auto p = it->second.lock()) return p;
+    auto p = std::make_shared<const PlanetMap>(def, seed);
+    cache[key] = p;
+    return p;
+}
+
 } // namespace
 
 WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& biomes, const MaterialRegistry& materials,
@@ -109,7 +123,14 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     cheeseThreshold_ = c.value("cheeseThreshold", 0.55f);
     tunnelWidth_ = c.value("tunnelWidth", 0.08f);
 
-    const auto& n = wg.at("noise");
+    // On the planet map the climate zones come from the map; the local noise fields that pick biomes and mountain
+    // groups get longer wavelengths (planet.localNoise: factor on the frequency), so biomes form landscapes of
+    // several kilometres instead of a patchwork (D-G20).
+    nlohmann::json n = wg.at("noise");
+    if (wg.contains("planet") && wg["planet"].value("enabled", false) && wg["planet"].contains("localNoise"))
+        for (const auto& [name, f] : wg["planet"]["localNoise"].items())
+            if (n.contains(name) && n[name].contains("frequency"))
+                n[name]["frequency"] = n[name]["frequency"].get<double>() * f.get<double>();
     auto noise = [&](const char* name) { return NoiseField(n.at(name), seed_, voxelSize); };
     nCont_ = noise("continental");
     nHills_ = noise("hills");
@@ -129,20 +150,57 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     nOldPath_ = noise("oldPaths");
     nMud_ = noise("mud");
     nGroundMask_ = noise("groundMask");
+    // Planet map (A3, D-G19): base elevation of the whole planet; world (0, 0) in the middle of the start cell.
+    if (wg.contains("planet") && wg["planet"].value("enabled", false)) {
+        planet_ = sharedPlanet(wg["planet"], seed_);
+        contFloor_ = wg["planet"].value("continentalFloor", -0.1f);
+        contScale_ = wg["planet"].value("continentalScale", 1.0f);
+        const ivec2 sc = planet_->startCell();
+        const double cm = planet_->cellMeters();
+        planetOrigin_ = dvec2((sc.x + 0.5) * cm, (sc.y + 0.5) * cm);
+        // World -z is north: planet z grows towards the north pole in the first quarter of the meridian.
+        planetNorth_ = planet_->latitudeOfRow(sc.y + 1.0) > planet_->latitudeOfRow(sc.y) ? -1.0 : 1.0;
+        climateDatum_ = std::max(planet_->elevationAt(planetOrigin_.x, planetOrigin_.y) - t.value("baseHeight", 7.0f), 0.0f);
+        log::info("World on the planet map: start cell {},{} at {:.1f} deg, ground {:.0f} m, climate datum {:.0f} m", sc.x, sc.y,
+                  planet_->latitude(planetOrigin_.y), planet_->elevationAt(planetOrigin_.x, planetOrigin_.y), climateDatum_);
+        // Nearest high range (for tests and bookmarks): first cell above 3000 m by distance from the start.
+        {
+            const int R = static_cast<int>(1500000.0 / cm);
+            double bestD = 1e30;
+            ivec2 best{0};
+            for (int dj = -R; dj <= R; ++dj)
+                for (int di = -R; di <= R; ++di) {
+                    const double d = static_cast<double>(di) * di + static_cast<double>(dj) * dj;
+                    if (d < bestD && planet_->elevation(sc.x + di, sc.y + dj) > 3000.0f) bestD = d, best = ivec2(di, dj);
+                }
+            if (bestD < 1e29)
+                log::info("Nearest range above 3000 m: world x={:.0f} z={:.0f} ({:.0f} km, {:.0f} m)", best.x * cm,
+                          planetNorth_ * best.y * cm, std::sqrt(bestD) * cm / 1000.0, planet_->elevation(sc.x + best.x, sc.y + best.y));
+        }
+    }
+
     // Regional hydrology (D27): sampled on a coarse grid of the base terrain (no detail, no rivers).
+    nlohmann::json hydroDef = wg.value("hydrology", nlohmann::json::object());
+    if (!planet_) hydroDef["breachDepth"] = 0.0f; // the old lowland drains to the sea; keep it as it was
     hydro_ = std::make_unique<Hydrology>(
-        wg.value("hydrology", nlohmann::json::object()), voxelSize, seaLevel_,
-        [this](float* out, i64 x0, i64 z0, int n, int step) {
+        hydroDef, voxelSize, seaLevel_,
+        [this](float* out, float* datum, float* rain, i64 x0, i64 z0, int n, int step) {
             const size_t N = static_cast<size_t>(n) * n;
             std::vector<float> f[6];
+            std::vector<PlanetSample> ps(N);
             const NoiseField* src[6] = {&nCont_, &nHills_, &nMountMask_, &nMount_, &nTemp_, &nHumid_};
             for (int i = 0; i < 6; ++i) {
                 f[i].resize(N);
                 src[i]->grid2D(f[i].data(), x0, z0, n, n, step);
             }
+            planetGrid(ps.data(), x0, z0, n, n, step);
             for (size_t k = 0; k < N; ++k) {
                 float mm;
-                out[k] = baseHeight({f[0][k], f[1][k], f[2][k], f[3][k], 0.0f, f[4][k], f[5][k], 0.0f, 0.0f}, mm);
+                Raw r{f[0][k], f[1][k], f[2][k], f[3][k], 0.0f, f[4][k], f[5][k], 0.0f, 0.0f};
+                applyPlanet(r, ps[k]);
+                out[k] = baseHeight(r, mm);
+                datum[k] = std::max(r.planet - baseHeight_, 0.0f);
+                if (planet_) rain[k] = std::clamp(ps[k].precip / climPrecipRef_, 0.1f, 3.0f);
                 if (mesaParams_.enabled)
                     out[k] = mesaHeight(static_cast<double>(x0 + static_cast<i64>(k % n) * step),
                                         static_cast<double>(z0 + static_cast<i64>(k / n) * step), out[k]);
@@ -430,6 +488,29 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         throw std::runtime_error("Unknown biome: " + name);
     };
 
+    // Climate -> biomes on the planet map (D-G20). References default to the start region, so the biome mix there
+    // stays close to the old tuning.
+    if (planet_) {
+        const nlohmann::json pb = wg["planet"].value("biomes", nlohmann::json::object());
+        const PlanetMap::ClimateSample sc = planet_->climateAt(planetOrigin_.x, planetOrigin_.y);
+        lapseVox_ = planet_->lapseRate() * voxelSize_;
+        climTempRef_ = pb.value("temperatureRef", sc.tempMean);
+        climTempScale_ = pb.value("temperatureScale", climTempScale_);
+        climPrecipRef_ = pb.value("precipRef", sc.precip);
+        climPrecipScale_ = pb.value("precipScale", climPrecipScale_);
+        climNoise_ = pb.value("noise", climNoise_);
+        climHumidNoise_ = pb.value("humidityNoise", climHumidNoise_);
+        treelineWarm_ = pb.value("treelineWarmest", treelineWarm_);
+        snowWarm_ = pb.value("snowWarmest", snowWarm_);
+        snowPatchBand_ = pb.value("snowPatches", snowPatchBand_);
+        climBorder_ = pb.value("border", climBorder_);
+        if (pb.contains("alpine")) alpineBiome_ = biomeIndex(pb["alpine"].get<std::string>());
+        if (pb.contains("nival")) nivalBiome_ = biomeIndex(pb["nival"].get<std::string>());
+        log::info("Climate at the start: {:.1f} C, +-{:.1f} C, {:.0f} mm/a; tree line {:.0f} m, snow line {:.0f} m", sc.tempMean,
+                  sc.tempAmp, sc.precip, sc.elevation + (sc.tempMean + sc.tempAmp - treelineWarm_) / planet_->lapseRate(),
+                  sc.elevation + (sc.tempMean + sc.tempAmp - snowWarm_) / planet_->lapseRate());
+    }
+
     // Underground biomes.
     for (const auto& b : biomes.at("underground")) {
         UndergroundBiome u;
@@ -534,16 +615,114 @@ WorldGenerator::~WorldGenerator() = default;
 // ------------------------------------------------------------------------------------------
 
 WorldGenerator::Raw WorldGenerator::sampleRaw(double x, double z) const {
-    return {nCont_.point2D(x, z),  nHills_.point2D(x, z), nMountMask_.point2D(x, z),
-            nMount_.point2D(x, z), nRiver_.point2D(x, z), nTemp_.point2D(x, z),
-            nHumid_.point2D(x, z), nDetail_.point2D(x, z), nStrata_.point2D(x, z)};
+    Raw r{nCont_.point2D(x, z),  nHills_.point2D(x, z), nMountMask_.point2D(x, z),
+          nMount_.point2D(x, z), nRiver_.point2D(x, z), nTemp_.point2D(x, z),
+          nHumid_.point2D(x, z), nDetail_.point2D(x, z), nStrata_.point2D(x, z)};
+    applyPlanet(r, planetSample(x, z));
+    return r;
+}
+
+WorldGenerator::PlanetSample WorldGenerator::planetSample(double x, double z) const {
+    PlanetSample out;
+    if (!planet_) return out;
+    const dvec2 p = planetPosition(x, z);
+    out.elevation = planet_->elevationAt(p.x, p.y) / voxelSize_;
+    const PlanetMap::ClimateSample c = planet_->climateAt(p.x, p.y);
+    out.tSea = c.tempMean + planet_->lapseRate() * c.elevation;
+    out.tAmp = c.tempAmp;
+    out.precip = c.precip;
+    return out;
+}
+
+float WorldGenerator::planetHeight(double x, double z) const { return planetSample(x, z).elevation; }
+
+void WorldGenerator::planetGrid(PlanetSample* out, i64 x0, i64 z0, int nx, int nz, int step) const {
+    // The map is smooth at kilometre scale: exact samples on a coarse lattice (<= 64 m), bilinear in between.
+    if (!planet_) {
+        std::fill(out, out + static_cast<size_t>(nx) * nz, PlanetSample{});
+        return;
+    }
+    const i64 lat = std::max<i64>(step, static_cast<i64>(64.0 / voxelSize_));
+    const int mx = static_cast<int>((static_cast<i64>(nx - 1) * step + lat - 1) / lat) + 2;
+    const int mz = static_cast<int>((static_cast<i64>(nz - 1) * step + lat - 1) / lat) + 2;
+    std::vector<PlanetSample> g(static_cast<size_t>(mx) * mz);
+    for (int j = 0; j < mz; ++j)
+        for (int i = 0; i < mx; ++i)
+            g[i + static_cast<size_t>(j) * mx] = planetSample(static_cast<double>(x0 + i * lat), static_cast<double>(z0 + j * lat));
+    for (int j = 0; j < nz; ++j) {
+        const i64 oz = static_cast<i64>(j) * step;
+        const int jz = static_cast<int>(oz / lat);
+        const float tz = static_cast<float>(oz - jz * lat) / static_cast<float>(lat);
+        for (int i = 0; i < nx; ++i) {
+            const i64 ox = static_cast<i64>(i) * step;
+            const int ix = static_cast<int>(ox / lat);
+            const float tx = static_cast<float>(ox - ix * lat) / static_cast<float>(lat);
+            const PlanetSample* r0 = &g[ix + static_cast<size_t>(jz) * mx];
+            const PlanetSample* r1 = r0 + mx;
+            auto bl = [&](float PlanetSample::*f) {
+                return glm::mix(glm::mix(r0[0].*f, r0[1].*f, tx), glm::mix(r1[0].*f, r1[1].*f, tx), tz);
+            };
+            PlanetSample& o = out[i + static_cast<size_t>(j) * nx];
+            o.elevation = bl(&PlanetSample::elevation);
+            o.tSea = bl(&PlanetSample::tSea);
+            o.tAmp = bl(&PlanetSample::tAmp);
+            o.precip = bl(&PlanetSample::precip);
+        }
+    }
+}
+
+void WorldGenerator::applyPlanet(Raw& r, const PlanetSample& p) const {
+    if (!planet_) return;
+    r.planet = p.elevation;
+    r.tSea = p.tSea;
+    r.tAmp = p.tAmp;
+    // Regional climate at the regional ground, mapped so that the start region sits where the noise had its mean;
+    // a share of the old noise stays as local variation (cold hollows, dry slopes).
+    const float t = p.tSea - lapseVox_ * std::max(p.elevation, 0.0f);
+    r.temp = std::clamp((t - climTempRef_) / climTempScale_ + climNoise_ * r.temp, -0.9f, 0.9f); // inside the old noise range (biome jitter)
+    const float wet = std::log(std::max(p.precip, 20.0f) / climPrecipRef_) / std::log(climPrecipScale_);
+    r.humid = std::clamp(wet + climHumidNoise_ * r.humid, -0.9f, 0.9f);
+}
+
+int WorldGenerator::climateBiome(int biome, const Raw& r, float hReal, float jitter) const {
+    if (!planet_ || !surface_[biome].special.empty()) return biome;
+    // Local annual mean at the real height; ragged borders from the same jitter as the elevation windows.
+    const float t = r.tSea - lapseVox_ * std::max(hReal, 0.0f) + jitter / 0.03f * climBorder_;
+    if (nivalBiome_ >= 0 && t + r.tAmp < snowWarm_) return nivalBiome_;    // even summer below ~1 C: firn and ice
+    // Transition: snow fields that survive the summer in patches (hollows, shade), rarer the warmer it gets.
+    if (nivalBiome_ >= 0 && snowPatchBand_ > 0.0f) {
+        const float f = (t + r.tAmp - snowWarm_) / snowPatchBand_;
+        const float hollow = std::clamp(0.5f - 0.6f * r.hills + 0.15f * r.detail, 0.0f, 1.0f); // hollows keep snow longest
+        if (f < 1.0f && hollow > 0.3f + 0.7f * f) return nivalBiome_;
+    }
+    if (alpineBiome_ >= 0 && t + r.tAmp < treelineWarm_) return alpineBiome_; // warmest month below ~10 C: no trees
+    return biome;
+}
+
+float WorldGenerator::biomeLift(const Raw& r, float h) const {
+    if (!planet_) return 0.0f;
+    const float regional = std::max(r.planet - baseHeight_, 0.0f);
+    if (regional <= 0.0f) return 0.0f;
+    const float seen = std::max(h - regional, std::min(h - seaLevel_, baseHeight_) + seaLevel_);
+    return h - seen;
 }
 
 float WorldGenerator::baseHeight(const Raw& r, float& mm) const {
     const float temp = r.temp * 0.5f + 0.5f;
     const float humid = r.humid * 0.5f + 0.5f;
-    const float landness = smoothstep(-0.6f, 0.3f, r.cont);
-    float h = baseHeight_ + r.cont * continentalAmp_;
+    float landness, h;
+    if (planet_) {
+        // A3 (D-G19): the planet map gives the regional ground; the continental noise only frays it locally.
+        landness = smoothstep(-30.0f / voxelSize_, 20.0f / voxelSize_, r.planet);
+        // Its troughs were sea in the old lowland; on high ground they would become closed basins and fill with lakes,
+        // so they are flattened below continentalFloor: broad valley floors that drain along the regional slope.
+        // Below the floor the troughs are compressed (gentle swells keep the drainage from running in straight lines).
+        const float c = r.cont > contFloor_ ? r.cont : contFloor_ + (r.cont - contFloor_) * 0.25f;
+        h = r.planet + c * continentalAmp_ * contScale_;
+    } else {
+        landness = smoothstep(-0.6f, 0.3f, r.cont);
+        h = baseHeight_ + r.cont * continentalAmp_;
+    }
     h += r.hills * hillAmp_ * (0.35f + 0.65f * landness);
     mm = smoothstep(mountainStart_, mountainEnd_, r.mmask);
     const float ridge = std::clamp(r.mount * 0.5f + 0.5f, 0.0f, 1.0f);
@@ -632,9 +811,10 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
     const float humid = r.humid * 0.5f + 0.5f;
     float mm;
     float h = baseHeight(r, mm);
-    const float lift = mesaHeight(x, z, h) - h;
-    h += lift;
+    const float mesaLift = mesaHeight(x, z, h) - h;
+    h += mesaLift;
     h += relief(x, z, h);
+    const float lift = mesaLift + biomeLift(r, h - mesaLift);
     float river = 0.0f;
     float water = -1e30f;
     if (hydro_->enabled()) {
@@ -652,7 +832,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         c.fallTop = hs.fallTop, c.fallDist = hs.fallDist, c.foam = hs.foam;
         c.spring = hs.spring;
         c.lift = lift;
-        c.biome = selectBiome(h - lift, temp, humid, r.detail * 0.03f);
+        c.biome = climateBiome(selectBiome(h - lift, temp, humid, r.detail * 0.03f), r, h, r.detail * 0.03f);
         auto allowed = [&](int special) {
             if (special < 0) return false;
             const auto& from = surface_[special].specialFrom;
@@ -702,7 +882,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
     c.rawHeight = h;
     c.height = applySettlements ? settle(h, x, z, nullptr, nullptr) : h;
     c.lift = lift;
-    c.biome = selectBiome(c.height - lift, temp, humid, r.detail * 0.03f);
+    c.biome = climateBiome(selectBiome(c.height - lift, temp, humid, r.detail * 0.03f), r, c.height, r.detail * 0.03f);
     c.river = river;
     c.strata = r.strata;
     return c;
@@ -1147,6 +1327,8 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
     const NoiseField* fields[9] = {&nCont_, &nHills_, &nMountMask_, &nMount_, &nRiver_,
                                    &nTemp_, &nHumid_, &nDetail_, &nStrata_};
     for (int i = 0; i < 9; ++i) fields[i]->grid2D(raw[i].data(), bx, bz, NP, NP, step);
+    std::array<PlanetSample, NP * NP> planetH;
+    planetGrid(planetH.data(), bx, bz, NP, NP, step);
 
     std::array<std::array<float, NP * NP>, 4> groundN;
     const NoiseField* gfields[4] = {&nTrail_, &nOldPath_, &nMud_, &nGroundMask_};
@@ -1154,6 +1336,8 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
 
     std::array<float, NP * NP> heights;
     std::array<int, NP * NP> biomes;
+    std::array<float, NP * NP> lifts;
+    std::array<Raw, NP * NP> raws;
     std::array<float, NP * NP> rivers;
     std::array<float, NP * NP> waters;
     std::array<u8, NP * NP> waterKinds;
@@ -1166,10 +1350,14 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
     for (int j = 0; j < NP; ++j)
         for (int i = 0; i < NP; ++i) {
             const int k = i + j * NP;
-            const Raw r{raw[0][k], raw[1][k], raw[2][k], raw[3][k], raw[4][k], raw[5][k], raw[6][k], raw[7][k], raw[8][k]};
+            Raw r{raw[0][k], raw[1][k], raw[2][k], raw[3][k], raw[4][k], raw[5][k], raw[6][k], raw[7][k], raw[8][k]};
+            applyPlanet(r, planetH[k]);
+            raw[5][k] = r.temp, raw[6][k] = r.humid; // later passes read the climate from here
+            raws[k] = r;
             const Composed c = compose(r, static_cast<double>(bx + i * step), static_cast<double>(bz + j * step), false);
             heights[k] = c.rawHeight;
             biomes[k] = c.biome;
+            lifts[k] = c.lift;
             rivers[k] = c.river;
             waters[k] = std::max(c.water, seaLevel_);
             waterKinds[k] = c.water > seaLevel_ ? c.waterKind : 0;
@@ -1204,7 +1392,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
                 if (h != heights[k]) {
                     heights[k] = h;
                     const float temp = raw[5][k] * 0.5f + 0.5f, humid = raw[6][k] * 0.5f + 0.5f;
-                    biomes[k] = selectBiome(h, temp, humid, raw[7][k] * 0.03f);
+                    biomes[k] = climateBiome(selectBiome(h - lifts[k], temp, humid, raw[7][k] * 0.03f), raws[k], h, raw[7][k] * 0.03f);
                 }
             }
 
@@ -2085,7 +2273,8 @@ WorldGenerator::SurfaceInfo WorldGenerator::surfaceAt(double x, double z) const 
     info.height = settle(c.rawHeight, x, z, nullptr, &inVillage);
     info.biome = !surface_[c.biome].special.empty() && !inVillage
                      ? c.biome
-                     : selectBiome(info.height - c.lift, raw.temp * 0.5f + 0.5f, raw.humid * 0.5f + 0.5f, raw.detail * 0.03f);
+                     : climateBiome(selectBiome(info.height - c.lift, raw.temp * 0.5f + 0.5f, raw.humid * 0.5f + 0.5f, raw.detail * 0.03f),
+                                    raw, info.height, raw.detail * 0.03f);
     info.inVillage = inVillage;
     info.water = std::max(seaLevel_, c.water);
     info.river = c.river;
@@ -2104,7 +2293,8 @@ WorldGenerator::ClimateInfo WorldGenerator::climateAt(double x, double z) const 
     info.height = settle(c.rawHeight, x, z, nullptr, nullptr);
     info.water = std::max(seaLevel_, c.water);
     info.waterKind = c.water > seaLevel_ ? c.waterKind : 0;
-    info.biome = selectBiome(info.height - c.lift, info.temperature, info.humidity, raw.detail * 0.03f);
+    info.biome = climateBiome(selectBiome(info.height - c.lift, info.temperature, info.humidity, raw.detail * 0.03f), raw,
+                              info.height, raw.detail * 0.03f);
     info.surfaceBiome = c.biome;
     return info;
 }
@@ -2165,6 +2355,9 @@ void WorldGenerator::sampleSurfaceGrid(i64 x0, i64 z0, int nx, int nz, int step,
         raw[i].resize(n);
         fields[i]->grid2D(raw[i].data(), x0, z0, nx, nz, step);
     }
+    thread_local std::vector<PlanetSample> planetH;
+    planetH.resize(n);
+    planetGrid(planetH.data(), x0, z0, nx, nz, step);
     // Ground noise with a one-sample border for the iso-line distance (gradient).
     const int gx = nx + 2, gz = nz + 2;
     thread_local std::array<std::vector<float>, 4> groundN;
@@ -2182,7 +2375,8 @@ void WorldGenerator::sampleSurfaceGrid(i64 x0, i64 z0, int nx, int nz, int step,
     for (int j = 0; j < nz; ++j)
         for (int i = 0; i < nx; ++i) {
             const size_t k = i + static_cast<size_t>(j) * nx;
-            const Raw r{raw[0][k], raw[1][k], raw[2][k], raw[3][k], raw[4][k], raw[5][k], raw[6][k], raw[7][k], raw[8][k]};
+            Raw r{raw[0][k], raw[1][k], raw[2][k], raw[3][k], raw[4][k], raw[5][k], raw[6][k], raw[7][k], raw[8][k]};
+            applyPlanet(r, planetH[k]);
             const double x = static_cast<double>(x0 + i64(i) * step), z = static_cast<double>(z0 + i64(j) * step);
             const Composed c = compose(r, x, z, false);
             MapSample& s = out[k];
@@ -2201,7 +2395,9 @@ void WorldGenerator::sampleSurfaceGrid(i64 x0, i64 z0, int nx, int nz, int step,
             if (!pads.empty()) s.height = applyPads(s.height, x, z, pads);
             const int biome = !surface_[c.biome].special.empty() && !inVillage
                                   ? c.biome
-                                  : (s.height == c.rawHeight ? c.biome : selectBiome(s.height - c.lift, s.temperature, s.humidity, r.detail * 0.03f));
+                                  : (s.height == c.rawHeight ? c.biome
+                                                             : climateBiome(selectBiome(s.height - c.lift, s.temperature, s.humidity, r.detail * 0.03f),
+                                                                            r, s.height, r.detail * 0.03f));
             s.biome = static_cast<u8>(biome);
             {
                 const SiteInfo si = site(r, c, x, z);

@@ -33,9 +33,12 @@ vec3 ramp(const Stop* stops, int n, float t) {
 }
 
 // Height above sea level in meters.
-constexpr Stop HEIGHT_STOPS[] = {{0.0f, {0.32f, 0.55f, 0.25f}},  {20.0f, {0.55f, 0.68f, 0.33f}},
-                                 {50.0f, {0.80f, 0.75f, 0.45f}}, {90.0f, {0.62f, 0.48f, 0.35f}},
-                                 {130.0f, {0.82f, 0.82f, 0.82f}}, {180.0f, {1.0f, 1.0f, 1.0f}}};
+// Planet heights (A3): lowland to the highest ranges; the hillshade and contour lines carry the local relief.
+constexpr Stop HEIGHT_STOPS[] = {{0.0f, {0.24f, 0.46f, 0.22f}},    {200.0f, {0.36f, 0.58f, 0.28f}},
+                                 {300.0f, {0.55f, 0.70f, 0.34f}},  {380.0f, {0.78f, 0.78f, 0.44f}},
+                                 {480.0f, {0.84f, 0.68f, 0.40f}},  {700.0f, {0.70f, 0.50f, 0.32f}},
+                                 {1500.0f, {0.55f, 0.40f, 0.32f}}, {2500.0f, {0.74f, 0.74f, 0.74f}},
+                                 {4000.0f, {1.0f, 1.0f, 1.0f}}};
 constexpr Stop TEMP_STOPS[] = {{0.0f, {0.20f, 0.32f, 0.90f}}, {0.5f, {0.95f, 0.93f, 0.70f}}, {1.0f, {0.88f, 0.20f, 0.10f}}};
 constexpr Stop HUMID_STOPS[] = {{0.0f, {0.78f, 0.56f, 0.30f}}, {0.5f, {0.55f, 0.80f, 0.45f}}, {1.0f, {0.15f, 0.40f, 0.85f}}};
 
@@ -166,7 +169,7 @@ void renderMapTile(const WorldGenerator& gen, const MapLayerParams& params, i64 
                 break;
             }
             case MapLayer::Height: {
-                c = water ? waterColor : ramp(HEIGHT_STOPS, 6, hm);
+                c = water ? waterColor : ramp(HEIGHT_STOPS, 9, hm);
                 c *= 0.6f + 0.5f * lambert;
                 if (contour) c *= 0.7f;
                 break;
