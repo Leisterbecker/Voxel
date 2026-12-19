@@ -89,7 +89,8 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       mit. Braucht von weather: Laubmenge/-alter je Zelle.
 5. - [ ] **Fallende Blätter**: Partikel nach dem TAA wie Schneeflocken, Dichte aus Laubfallrate und Pflanzendecke, Farbe
       aus dem Kronenmaterial, Drift mit dem Windfeld.
-Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen, Messung auf der RTX, Bloom.
+- [x] Laub und Laubfarben nach der Phänologie je Höhe statt einer Jahresphase (D-R13, nach D-W17).
+Weiter offen: Gras nach der Phänologie (`grassDry`), feinere Schneespuren (mit weather), fließendes Wasser in Flüssen, Messung auf der RTX, Bloom.
 
 ### Welt & Inhalte
 - [x] Kronen nach Referenz: Laubballen aus kleinen Büscheln, drei Blatttöne, neue Arten Buche, Ahorn, alte Eiche (D23)

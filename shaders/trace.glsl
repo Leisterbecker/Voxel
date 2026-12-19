@@ -457,14 +457,13 @@ float voxelAO(int L, ivec3 v, ivec3 n, vec3 hitPosL) {
 // Colors over the year (D-R11): up to 4 keys per material (rgb, phase; phase < 0 = unused), cyclic, smooth between
 // neighboring keys. Materials without keys keep their color.
 // The buffer (binding 31) is declared in common.glsl, together with the foliage window (D-R12).
-vec3 seasonColor(uint m, vec3 base) {
+vec3 seasonColor(uint m, vec3 base, float p) {
     if (float(m) >= U.season.y) return base;
     uint o = m * SEASON_STRIDE;
     vec4 k[4] = vec4[](seasonKeys[o], seasonKeys[o + 1u], seasonKeys[o + 2u], seasonKeys[o + 3u]);
     if (k[0].w < 0.0) return base;
     int n = 1;
     for (int i = 1; i < 4; ++i) if (k[i].w >= 0.0) n = i + 1;
-    float p = U.season.x;
     // The last key at or before p (cyclic) and the one after it.
     int a = n - 1;
     for (int i = 0; i < n; ++i) if (k[i].w <= p) a = i;
@@ -478,10 +477,13 @@ vec3 seasonColor(uint m, vec3 base) {
 
 vec3 materialAlbedo(uint m, ivec3 absVoxel, vec3 worldMeters) {
     Material mat = materials[m];
-    vec3 c = seasonColor(m, mat.color.rgb);
+    // Deciduous leaves follow the phenology of their place (D-R13), everything else the global phase.
+    bool deciduous = (uint(mat.params.y) & MAT_DECIDUOUS) != 0u;
+    float phase = deciduous ? seasonPhaseAt(worldMeters) : U.season.x;
+    vec3 c = seasonColor(m, mat.color.rgb, phase);
     // Leaf fall (D-R12): the last leaves wither to the color of bare twigs, which coarse levels keep as a haze.
-    if (U.season.z > 0.0 && (uint(mat.params.y) & MAT_DECIDUOUS) != 0u)
-        c = mix(vec3(0.085, 0.07, 0.058), c, smoothstep(0.0, 0.3, foliageAmount(m)));
+    if (U.season.z > 0.0 && deciduous)
+        c = mix(vec3(0.085, 0.07, 0.058), c, smoothstep(0.0, 0.3, foliageAmount(m, phase)));
     c *= 1.0 + mat.color.w * (hashF(absVoxel) - 0.5) * 2.0;
     float tint = mat.params.z;
     if (tint > 0.0) {

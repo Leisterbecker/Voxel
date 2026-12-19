@@ -79,7 +79,8 @@ struct FrameUniforms {
     vec4 fallDirs[8];    // xy: flow direction, z: width (level-0 units), w: unused
     vec4 season;         // colors over the year (filled by the Renderer, D-R11): x: year phase (0 = midwinter),
                          // y: materials with keys in the season buffer (binding 31), z: 1 = some deciduous leaves are
-                         // thinned out at this phase (leaf fall, D-R12)
+                         // thinned out at this phase (leaf fall, D-R12), w: 1 = deciduous materials take their phase
+                         // from the phenology per altitude in the atmosphere block (D-R13)
 };
 
 // One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.
@@ -162,6 +163,7 @@ public:
     // Colors over the year (D-R11): year phase 0..1 (0 = midwinter), set by the game each frame.
     float yearPhase = 0.5f;
     bool leafFall = true; // deciduous leaves thin out outside their foliage window (D-R12)
+    bool phenologyPhase = false; // deciduous materials take their phase from the phenology per altitude (D-R13)
     static constexpr size_t MAX_SEASON_MATERIALS = 16384;
     void setMaterialSeasons(std::vector<GpuSeason> seasons) {
         seasons_ = std::move(seasons);

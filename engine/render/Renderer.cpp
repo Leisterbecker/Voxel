@@ -845,10 +845,11 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     }
     const float yearP = yearPhase - std::floor(yearPhase);
     // Leaf fall (D-R12): the per-voxel test only runs while some deciduous leaves are thinned out.
-    bool thinned = false;
+    // With the phenology per place (D-R13) the phase differs by altitude, so the test stays on.
+    bool thinned = leafFall && phenologyPhase && !foliageWindows_.empty();
     if (leafFall)
         for (const vec4& w : foliageWindows_) thinned = thinned || foliageAmount(w, yearP) < 1.0f;
-    u.season = vec4(yearP, static_cast<float>(seasonCount_), thinned ? 1.0f : 0.0f, 0.0f);
+    u.season = vec4(yearP, static_cast<float>(seasonCount_), thinned ? 1.0f : 0.0f, phenologyPhase ? 1.0f : 0.0f);
     // Water in motion (D-R10): the nearest waterfalls relative to the render origin.
     {
         const int n = std::min<int>(static_cast<int>(waterfalls_.size()), MAX_FALLS);
