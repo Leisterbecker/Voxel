@@ -1,5 +1,5 @@
 {
-  "//": "Handgemachte Bausteine (D-G15): Köhlerplätze im Altbestand (Augenhöhe von Süden und Norden, von oben), Hochsitze an der Waldkante.",
+  "//": "Handgemachte Bausteine (D-G15, D-G16): Köhlerplätze im Altbestand, Hochsitze an der Waldkante, Einsiedlerklause am Bach (Tag, Nacht, oben), verlassene Höfe.",
   "size": [960, 540],
   "defaults": { "hour": 10, "debugView": 0 },
   "shots": [
@@ -8,6 +8,14 @@
     { "name": "koehler_oben", "pos": [797.4, 26.0, 422.0], "look": [0.0, -38.0] },
     { "name": "koehler_tanne", "pos": [213.9, 5.6, -1338.0], "look": [0.0, -8.0] },
     { "name": "hochsitz_start", "pos": [-327.7, 12.0, -58.0], "look": [0.0, 0.0] },
-    { "name": "hochsitz_wiese", "pos": [543.9, 12.0, -912.0], "look": [0.0, 6.0] }
+    { "name": "hochsitz_wiese", "pos": [543.9, 12.0, -912.0], "look": [0.0, 6.0] },
+    { "name": "klause_sued", "pos": [481.7, 9.0, -1036.0], "look": [0.0, -8.0] },
+    { "name": "klause_nord", "pos": [481.7, 9.0, -1068.0], "look": [180.0, -8.0] },
+    { "name": "klause_oben", "pos": [481.7, 22.0, -1034.0], "look": [0.0, -40.0] },
+    { "name": "klause_nacht", "pos": [481.7, 8.5, -1040.0], "look": [0.0, -6.0], "hour": 22.5 },
+    { "name": "klause_birken", "pos": [517.6, 6.5, 1778.0], "look": [0.0, -6.0] },
+    { "name": "hof_sued", "pos": [3281.1, 18.0, 1392.0], "look": [0.0, -10.0] },
+    { "name": "hof_oben", "pos": [3281.1, 45.0, 1395.0], "look": [0.0, -40.0] },
+    { "name": "hof_nah", "pos": [3958.9, 11.0, -1150.0], "look": [0.0, -5.0] }
   ]
 }

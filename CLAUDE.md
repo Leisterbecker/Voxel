@@ -96,7 +96,7 @@ assets/          JSON-Daten (siehe README)
   Wasserfälle (D-G13, `hydrology.waterfalls`): Stromschnellen werden zu Fallstufen mit Tosbecken, Vorhang `waterfall`,
   Schaum `water_foam`; `waterfallsNear()` für Rendering/Sound, Testszene `scenes/waterfalls.json`.
   Karstquellen (D-G14, `hydrology.springs`): Quelltöpfe an Bachquellen am Hangfuß, `springsNear()`, `scenes/springs.json`.
-  Handgemachte Orte (D-G15): ein komponiertes Modell je Ort (Hochsitz, Köhlerplatz) als POI mit eingeebnetem Platz
+  Handgemachte Orte (D-G15, D-G16): ein komponiertes Modell je Ort (Hochsitz, Köhlerplatz, Einsiedlerklause, verlassener Hof) als POI mit eingeebnetem Platz
   (`pad`, `padBlend`, `padGrass`) und Ausrichtung (`face`: `downhill`/`open`); Testszene `scenes/homesteads.json`.
 
 ### GPU
