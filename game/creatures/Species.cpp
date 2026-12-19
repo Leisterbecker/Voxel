@@ -9,7 +9,7 @@ namespace {
 
 constexpr std::array<const char*, static_cast<size_t>(Input::Count)> INPUT_NAMES = {
     "threat", "alarm", "hunger", "fatigue", "daylight", "rain", "temperature", "inWater", "nearWater", "onTree",
-    "onGround", "groupDistance", "young", "male", "random", "hour", "nearMud", "wallowNeed", "prey", "predator"};
+    "onGround", "groupDistance", "young", "male", "random", "hour", "nearMud", "wallowNeed", "prey", "predator", "heardAlarm"};
 
 constexpr std::array<const char*, 12> ACTION_NAMES = {"idle", "wander", "forage", "alert", "flee",  "rest",
                                                       "call", "follow", "climb", "perch", "wallow", "hunt"};
@@ -157,6 +157,8 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.hearing = se.value("hearing", s.hearing);
             s.nightVision = se.value("nightVision", s.nightVision);
             s.groupAlarm = se.value("groupAlarm", s.groupAlarm);
+            s.heardAlarm = se.value("heardAlarm", s.heardAlarm);
+            s.habituate = se.value("habituate", s.habituate);
         }
         if (js.contains("needs")) {
             s.hungerPerMinute = js["needs"].value("hungerPerMinute", s.hungerPerMinute);
@@ -229,6 +231,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             a.water = ja.value("water", false);
             a.home = ja.value("home", false);
             a.zigzag = ja.value("zigzag", 0.0f);
+            a.warn = ja.value("warn", 0.0f);
             a.crouch = ja.value("crouch", false);
             for (const auto& jc : ja.value("considerations", nlohmann::json::array())) {
                 const Input in = static_cast<Input>(indexOf(INPUT_NAMES, jc.at(0).get<std::string>(), "Eingabe"));

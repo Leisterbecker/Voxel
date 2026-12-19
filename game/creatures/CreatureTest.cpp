@@ -262,6 +262,8 @@ int runCreatureTest(const LaunchOptions& options) {
     if (const auto& hs = creatures.homeStats(); hs.searches > 0)
         log::info("  Heim-Orte: {} Suchen ({:.2f} ms im Mittel, max {:.2f}), {} gefunden ({} unter Wurzeln/Totholz/Steinen), {}x hineingeschlüpft",
                   hs.searches, hs.ms / hs.searches, hs.maxMs, hs.found, hs.covered, hs.entered);
+    if (creatures.warnCalls() > 0)
+        log::info("  Warnrufe: {} Frames mit Rufer, {}x Alarm bei Zuhörern ausgelöst", creatures.warnCalls(), creatures.warnHeard());
     if (creatures.leaps() > 0) log::info("  Mäusesprünge: {}, davon {} Fänge", creatures.leaps(), creatures.leapCatches());
     if (const auto ms = creatures.mudStats(); ms.searches > 0)
     {

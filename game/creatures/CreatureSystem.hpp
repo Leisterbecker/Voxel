@@ -142,6 +142,9 @@ public:
     const HomeStats& homeStats() const { return homeStats_; }
     // Mouse leaps (D-C9 extended): started, caught.
     int leaps() const { return leaps_; }
+    // Warning calls (D-C12): frames with a caller, alarms raised in listeners by a call.
+    int warnCalls() const { return warnCalls_; }
+    int warnHeard() const { return warnHeard_; }
     int leapCatches() const { return leapCatches_; }
 
 private:
@@ -217,6 +220,15 @@ private:
         bool young;
     };
     std::vector<Neighbor> neighbors_;
+    // Warning calls (D-C12): animals in a `warn` action with alarm, collected once per frame.
+    struct AlarmCall {
+        entt::entity e;
+        u16 species;
+        dvec3 pos, danger; // level-0 voxels
+        float range;       // m
+    };
+    std::vector<AlarmCall> calls_;
+    int warnCalls_ = 0, warnHeard_ = 0;
     std::vector<entt::entity> caught_;
     std::vector<CatchCount> catchCounts_;
     HomeStats homeStats_;

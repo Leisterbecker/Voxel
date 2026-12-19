@@ -73,6 +73,10 @@ struct Perception {
     bool threatVisible = false;
     int threatSpecies = -1;       // -1: the player, else the predator's species
     float predator = 0;           // threat from predators only (input `predator`)
+    float heard = 0;              // loudest warning call in range (input `heardAlarm`, D-C12)
+    float habit = 0;              // 0..1 getting used to a player who stands still (senses.habituate)
+    float lastPlayerDistance = 1e9f; // m, distance of the main danger at the last sensing (habituation)
+    int lastThreatSpecies = -1;
     entt::entity prey = entt::null; // best noticed prey (hunters)
     float preyScore = 0;          // input `prey`
     float preyDistance = 1e9f;    // m

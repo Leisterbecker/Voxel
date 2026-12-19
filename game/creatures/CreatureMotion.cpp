@@ -1086,15 +1086,23 @@ void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, en
         return false;
     };
 
-    const bool wantPerch = a.type == ActionType::Perch || a.type == ActionType::Rest || (a.type == ActionType::Call && a.perch);
+    const bool wantPerch = a.type == ActionType::Perch || a.type == ActionType::Rest ||
+                           ((a.type == ActionType::Call || a.type == ActionType::Alert) && a.perch); // warning from a lookout
     switch (a.type) {
     case ActionType::Flee: {
         if (b.hasTarget) break; // already fled for this action
+        if (b.pauseIn > 0) {
+            b.pauseIn -= dt;
+            break;
+        }
         b.hasTarget = true;
         const dvec3 away = flatLen(tr.position - per.threatPos) > 1e-3 ? glm::normalize(flat(tr.position - per.threatPos)) : forwardOf(tr.yaw);
         dvec3 to;
         if (findPerch(ctx, tr.position + away * static_cast<double>(a.distance) * 0.5 * toV, a.distance * 0.5 * toV, rng.next(), away, to, sp.perchHeight) && flyTo(to, Motion::Mode::Perch)) break;
-        if (groundSpot(tr.position + away * static_cast<double>(a.distance) * toV, 3.0, to)) flyTo(to, Motion::Mode::Ground);
+        if (groundSpot(tr.position + away * static_cast<double>(a.distance) * toV, 3.0, to) && flyTo(to, Motion::Mode::Ground)) break;
+        // Nowhere to go (blocked by crowns or rocks): try again in a moment, with another random direction.
+        b.hasTarget = false;
+        b.pauseIn = 0.8f;
         break;
     }
     case ActionType::Forage: {

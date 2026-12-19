@@ -995,6 +995,95 @@ void buildBadger(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young
     d.m.label = young ? sp.youngLabel : (male ? "Rüde" : "Fähe");
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Eurasian jay (Garrulus glandarius): pinkish-brown body, white rump and black tail, black-and-white wings with the
+// blue, black-barred patch on the wing coverts, streaked crown (raised crest when alarmed – head part), black moustache,
+// pale eye. Parts like the robin (bird poses), about 2.3 times as large.
+// ---------------------------------------------------------------------------------------------------------------
+void buildJay(Draft& d, const SpeciesDef& sp, Rng& rng, bool /*male*/, bool young, u64 seed) {
+    const auto& a = sp.appearance;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * (young ? sp.youngScale : 1.0f);
+    const float k = 2.3f; // robin -> jay
+    const float blueW = rng.range(0.75f, 1.25f); // width of the blue wing patch
+    Palette& pal = d.m.palette;
+    const vec3 bodyC = pickColor(a, "body", rng, 0.05f);
+    const u16 body = pal.add(bodyC, 0.07f);
+    const u16 bodyDark = pal.add(bodyC * 0.8f, 0.07f);
+    const u16 white = pal.add(pickColor(a, "white", rng, 0.02f), 0.03f);
+    const u16 black = pal.add(pickColor(a, "black", rng, 0.03f), 0.04f);
+    const u16 blue = pal.add(pickColor(a, "blue", rng, 0.05f), 0.06f);
+    const u16 blueDark = pal.add(pickColor(a, "blue", rng, 0.05f) * 0.35f, 0.05f);
+    const u16 crown = pal.add(pickColor(a, "crown", rng, 0.04f), 0.06f);
+    const u16 beak = pal.add(pickColor(a, "beak", rng, 0.0f), 0.03f);
+    const u16 eye = pal.add(pickColor(a, "eye", rng, 0.03f), 0.02f);
+    const u16 legs = pal.add(pickColor(a, "legs", rng, 0.05f), 0.05f);
+    const u64 cs = hashCombine(seed, 121);
+    const float bodyY = 0.052f * k;
+    {
+        Sculpt b(sp.modelVoxel, s, vec3(-0.06f * k), vec3(0.06f * k));
+        b.ellipsoid(vec3(0, 0, 0.004f * k), vec3(0.031f, 0.033f, 0.049f) * k, [&](vec3 p) -> u16 {
+            if (p.z > 0.03f * k && p.y < 0.01f * k) return white; // rump
+            return p.y < -0.015f * k ? bodyDark : body;
+        }, true, rotX(0.35f));
+        d.add("body", b.build(), -1, vec3(0, bodyY * s, 0));
+    }
+    {
+        Sculpt h(sp.modelVoxel, s, vec3(-0.05f * k), vec3(0.05f * k));
+        h.sphere(vec3(0, 0.018f, -0.012f) * k, 0.021f * k, [&](vec3 p) -> u16 {
+            const vec3 q = p / k;
+            if (q.y > 0.028f) return hashToFloat(hash3(static_cast<i64>(p.x * 300), static_cast<i64>(p.z * 300), 0, cs)) > 0.6f ? black : crown;
+            if (q.y < 0.012f && q.z < -0.018f && std::abs(q.x) > 0.006f && std::abs(q.x) < 0.017f) return black; // moustache
+            if (q.y < 0.008f && q.z < -0.01f) return white;                                                 // throat
+            return body;
+        });
+        // Crest feathers on the back of the crown.
+        h.ellipsoid(vec3(0, 0.038f, -0.004f) * k, vec3(0.009f, 0.006f, 0.014f) * k, solid(crown), true, rotX(-0.5f));
+        for (int side = -1; side <= 1; side += 2) {
+            h.sphere(vec3(0.0135f * side, 0.021f, -0.022f) * k, 0.0045f * k, solid(eye), false);
+            h.sphere(vec3(0.0165f * side, 0.021f, -0.023f) * k, 0.002f * k, solid(black), false);
+        }
+        h.capsule(vec3(0, 0.016f, -0.03f) * k, vec3(0, 0.013f, -0.044f) * k, 0.0055f * k, 0.002f * k, solid(beak), false);
+        d.add("head", h.build(), 0, vec3(0, 0.028f, -0.03f) * k * s);
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        const float x = static_cast<float>(side);
+        Sculpt w(sp.modelVoxel, s, vec3(-0.12f * k, -0.02f * k, -0.05f * k), vec3(0.12f * k, 0.02f * k, 0.06f * k));
+        w.ellipsoid(vec3(0.04f * x, 0, 0.01f) * k, vec3(0.045f, 0.0055f, 0.026f) * k, [&](vec3 p) -> u16 {
+            const vec3 q = p / k;
+            const float out = std::abs(q.x);
+            if (out < 0.035f * blueW && q.z < 0.0f) {
+                // Blue coverts with fine black bars.
+                return std::fmod(std::abs(q.x) * 900.0f, 3.0f) < 0.8f ? blueDark : blue;
+            }
+            if (out > 0.05f && q.z < 0.02f && out < 0.065f) return white; // white wing patch
+            if (out > 0.04f || q.z > 0.018f) return black;                  // flight feathers
+            return body;
+        });
+        d.add(side < 0 ? "wing_l" : "wing_r", w.build(), 0, vec3(0.027f * x, 0.012f, -0.01f) * k * s);
+    }
+    {
+        Sculpt t(sp.modelVoxel, s, vec3(-0.03f, -0.02f, -0.01f) * k, vec3(0.03f, 0.03f, 0.075f) * k);
+        t.fill(vec3(-0.02f, -0.006f, 0.0f) * k, vec3(0.02f, 0.012f, 0.065f) * k, [&](vec3 p) -> u16 {
+            const vec3 q = p / k;
+            const float hw = 0.009f + q.z * 0.08f;
+            const float y = q.z * 0.06f;
+            return (std::abs(q.x) <= hw && std::abs(q.y - y) <= 0.0035f) ? black : u16(0);
+        });
+        d.add("tail", t.build(), 0, vec3(0, 0.004f, 0.045f) * k * s);
+    }
+    {
+        Sculpt l(sp.modelVoxel, s, vec3(-0.03f, -0.04f, -0.02f) * k, vec3(0.03f, 0.01f, 0.02f) * k);
+        for (int side = -1; side <= 1; side += 2) {
+            const float x = 0.008f * side * k;
+            l.capsule(vec3(x, 0, 0), vec3(x, -0.028f * k, 0.002f * k), 0.0028f * k, 0.0022f * k, solid(legs));
+            l.capsule(vec3(x, -0.03f * k, 0.004f * k), vec3(x, -0.031f * k, -0.012f * k), 0.0018f * k, 0.0015f * k, solid(legs));
+        }
+        d.add("legs", l.build(), 0, vec3(0, -0.022f, 0.004f) * k * s);
+    }
+    d.m.label = young ? sp.youngLabel : "Altvogel";
+}
+
 void finish(Draft& d, const SpeciesDef& sp) {
     CreatureModel& m = d.m;
     m.voxel = sp.modelVoxel;
@@ -1055,6 +1144,7 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
         else if (sp.body == "cricket") buildCricket(d, sp, rng, male, young, vs);
         else if (sp.body == "mouse") buildMouse(d, sp, rng, male, young, vs);
         else if (sp.body == "hare") buildHare(d, sp, rng, male, young, vs);
+        else if (sp.body == "jay") buildJay(d, sp, rng, male, young, vs);
         else if (sp.body == "badger") buildBadger(d, sp, rng, male, young, vs);
         else throw std::runtime_error("creatures.json: unbekannter Koerperbau '" + sp.body + "' bei " + sp.id);
         d.m.sexIndex = sexIndex;
@@ -1489,7 +1579,7 @@ void poseHare(const CreatureModel& m, const AnimState& an, std::vector<PartPose>
 void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& an, std::vector<mat4>& out) {
     std::vector<PartPose> p(m.parts.size());
     if (sp.body == "deer" || sp.body == "boar" || sp.body == "fox" || sp.body == "badger") poseDeer(m, an, p);
-    else if (sp.body == "bird" || sp.body == "owl") {
+    else if (sp.body == "bird" || sp.body == "owl" || sp.body == "jay") {
         poseBird(m, an, p);
         if (sp.body == "owl" && an.pose != PoseKind::Fly) {
             // Upright owls: folded wings and tail point down along the back.

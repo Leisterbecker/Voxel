@@ -121,6 +121,18 @@ void CreatureSystem::update(entt::registry& reg, const CreatureContext& ctx) {
         const auto& m = reg.get<Motion>(e);
         neighbors_.push_back({e, c.species, reg.get<Transform>(e).position, m.mode, m.speed, model(c).eyeHeight, c.young});
     }
+    calls_.clear();
+    for (entt::entity e : list) {
+        const auto& b = reg.get<Brain>(e);
+        const auto& c = reg.get<Creature>(e);
+        if (b.action < 0) continue;
+        const ActionDef& a = cfg_.species[c.species].actions[b.action];
+        const auto& per = reg.get<Perception>(e);
+        // Only who senses the danger itself calls (else callers would keep each other calling).
+        if (a.warn > 0 && per.sensed > 0.15f && reg.get<Motion>(e).mode != Motion::Mode::Hidden)
+            calls_.push_back({e, c.species, reg.get<Transform>(e).position, per.threatPos, a.warn});
+    }
+    if (!calls_.empty()) ++warnCalls_;
     caught_.clear();
     for (entt::entity e : list) {
         auto& c = reg.get<Creature>(e);
@@ -495,6 +507,22 @@ void CreatureSystem::sense(entt::registry& reg, const CreatureContext& ctx, entt
     per.threatPos = ctx.player;
     per.threatSpecies = -1;
     senseCreatures(reg, ctx, e, light); // predators may replace the player as the main threat; hunters pick prey
+    if (sp.habituate > 0) {
+        // Habituation: a danger that keeps still and comes no closer (a standing player, a resting fox) is feared less
+        // and less; as soon as it moves or approaches, the fear is back within half a second.
+        float srcSpeed = speed;
+        if (per.threatSpecies >= 0)
+            for (const Neighbor& n : neighbors_)
+                if (n.pos == per.threatPos) srcSpeed = n.speed;
+        // A switch between sources (player, fox) is not an approach.
+        const bool same = per.threatSpecies == per.lastThreatSpecies;
+        const bool calm = srcSpeed < 0.3f && (!same || per.threatDistance >= per.lastPlayerDistance - 0.05f);
+        per.lastThreatSpecies = per.threatSpecies;
+        per.habit = calm ? std::min(1.0f, per.habit + senseDt / sp.habituate) : std::max(0.0f, per.habit - senseDt * 2.0f);
+        per.threat *= 1.0f - 0.8f * per.habit;
+        per.predator *= 1.0f - 0.8f * per.habit;
+        per.lastPlayerDistance = per.threatDistance;
+    }
     if (m.mode == Motion::Mode::Hidden) {
         per.threat *= 0.3f; // dived frogs feel safe
         per.predator *= 0.3f;
@@ -502,6 +530,21 @@ void CreatureSystem::sense(entt::registry& reg, const CreatureContext& ctx, entt
     threat = per.threat;
     per.sensed = threat;
     per.alarm = std::max(per.alarm * std::exp(-senseDt / 7.0f), threat);
+    // Warning calls of other animals (D-C12): raise the alarm, look where the caller looks (no flight by themselves).
+    per.heard = 0.0f;
+    for (const AlarmCall& call : calls_) {
+        if (call.e == e) continue;
+        const float d = static_cast<float>(glm::length(call.pos - tr.position) * voxelSize_);
+        const float h = 1.0f - d / call.range;
+        if (h <= per.heard) continue;
+        per.heard = h;
+        if (per.threat < 0.05f) per.threatPos = call.danger;
+    }
+    if (sp.heardAlarm > 0 && per.heard > 0 && m.mode != Motion::Mode::Hidden) {
+        const float raised = per.heard * sp.heardAlarm;
+        if (raised > per.alarm + 0.05f) ++warnHeard_;
+        per.alarm = std::max(per.alarm, raised);
+    }
 
     const auto cl = ctx.generator->climateAt(tr.position.x, tr.position.z);
     per.temperature = cl.temperature;
@@ -557,6 +600,7 @@ float CreatureSystem::input(entt::registry& reg, const CreatureContext& ctx, ent
     case Input::WallowNeed: return n.wallow;
     case Input::Prey: return per.preyScore;
     case Input::Predator: return per.predator;
+    case Input::HeardAlarm: return per.heard;
     default: return 0.0f;
     }
 }

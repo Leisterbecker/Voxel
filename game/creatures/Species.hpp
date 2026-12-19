@@ -18,9 +18,10 @@ using namespace vox;
 // Inputs of the considerations (all 0..1 except Hour 0..24).
 // NearMud: 1 at the wallow .. 0 at mudDistance or without one; WallowNeed: grows with wallowPerMinute.
 // Prey: best noticed prey (preference x closeness, D-C9); Predator: threat coming from predators only.
+// HeardAlarm: loudest warning call of another animal in range (1 at the caller .. 0 at its range, D-C12).
 enum class Input : u8 {
     Threat, Alarm, Hunger, Fatigue, Daylight, Rain, Temperature, InWater, NearWater, OnTree, OnGround,
-    GroupDistance, Young, Male, Random, Hour, NearMud, WallowNeed, Prey, Predator, Count
+    GroupDistance, Young, Male, Random, Hour, NearMud, WallowNeed, Prey, Predator, HeardAlarm, Count
 };
 const char* inputName(Input i);
 
@@ -51,6 +52,7 @@ struct ActionDef {
     bool tree = false;        // climbers: do it in a tree
     bool water = false;       // hoppers: do it in / towards water
     bool home = false;        // flee/rest: into the home (burrow, hole) and stay hidden there
+    float warn = 0.0f;        // m: while it runs with alarm, a warning call heard this far by every listening species
     float zigzag = 0.0f;      // flee (walkers): hooks of this angle (rad), alternating sides (hare)
     bool crouch = false;      // alert: press flat instead of standing up (hare in its form)
     std::vector<std::pair<Input, Curve>> considerations;
@@ -133,6 +135,8 @@ struct SpeciesDef {
 
     // Senses
     float alertDistance = 30.0f, fleeDistance = 15.0f, hearing = 1.0f, nightVision = 0.5f, groupAlarm = 0.5f;
+    float heardAlarm = 0.0f; // how much warning calls of other animals alarm this species (0 = ignores them)
+    float habituate = 0.0f;  // s: a player standing still (not coming closer) is feared less and less over this time (0 = never)
     float hungerPerMinute = 0.1f, fatiguePerMinute = 0.05f, wallowPerMinute = 0.0f;
 
     std::vector<SexDef> sexes;

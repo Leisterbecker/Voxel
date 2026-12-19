@@ -1879,3 +1879,16 @@ Gruppe ein Heim hat (≈ 1–3 ms einmal je Gruppe). Ein Heim muss nicht verstec
 Sasse sichtbar und drückt sich bei Gefahr (`crouch`), statt wegzulaufen; die Flucht kommt spät (steile Kurve über
 `threat`) und schlägt Haken (`zigzag`). Alles über Felder an Aktion bzw. Heim – kein neuer Aktionstyp. Eine Flucht,
 deren Pfad dicht vor dem Tier endet, wählt eine Ausweichrichtung, statt vor dem Hindernis zu verharren.
+
+## D-C12 – Artübergreifende Warnrufe und Gewöhnung
+Warnrufe (Phase 1, Eichelhäher) bauen auf der Momentaufnahme aller Tiere (D-C9) auf: Je Frame sammelt das System die Tiere
+in einer Aktion mit `warn` (Reichweite), die die Gefahr selbst wahrnehmen (`Perception::sensed`); wer nur über einen Ruf
+alarmiert ist, ruft nicht weiter – dieselbe Regel wie bei der Gruppenansteckung (D-C8), sonst hält sich ein Wald voller
+Rufer dauerhaft im Alarm. Hören heißt Alarm, nicht Flucht: `senses.heardAlarm` hebt den Alarm (Sichern, Drücken, Warnen),
+die Flucht bleibt an der eigenen Wahrnehmung. Damit der Wald sich wieder beruhigt, gibt es Gewöhnung je Art
+(`senses.habituate`): Eine Gefahrenquelle, die still bleibt und nicht näher kommt, verliert bis 80 % ihrer Wirkung; Bewegung
+oder Annäherung setzt das schnell zurück, ein Wechsel der Quelle (Spieler ↔ Fuchs) zählt nicht als Annäherung. Gemessen
+(Spieler steht, Häher, Rehe, Fuchs 3–10 m entfernt): ohne Gewöhnung rufen die Häher die ganzen 60 s, mit Gewöhnung
+≈ 45 s, danach singen Rotkehlchen wieder und Rehe äsen. Die Warnaktion des Hähers hängt an `threat` (eigene Gefahr), nicht
+an `alarm`, sonst schreit er auf die Rufe anderer hin. Vögel, die keinen Fluchtweg finden, versuchen es nach 0,8 s neu
+(vorher blieben sie bis zum Ende der Aktion am Boden).
