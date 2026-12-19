@@ -1611,5 +1611,7 @@ Auswahl; Ufer/Moor dürfen auf ihnen entstehen):
   `dwarf_willow`, `lichen_rock`. Neue Materialien `tundra_ground`, `firn` (am Ende von `materials.json`).
 - **Klima**: Jahresgang am Meer ±6 °C statt ±4 °C (`seasonalitySea`; Reykjavík ≈ ±6 °C) – vorher lagen schon bei 66° N
   im Hügelland Firnfelder. Nord-Schnitt Seed 1337: Wald bis ≈ 58° N, Krummholz ≈ 59–60°, Tundra ≈ 60–69°, Firn ab ≈ 70°.
-- Offen: Latschendichte wirkt im Spiel noch locker (Zellraster der Lage `large`), Polarnacht-/Permafrostdetails,
+- Latschen in zwei Größen: `mountain_pine` (Ebene `large`, 7-m-Zellen) und `mountain_pine_low` (Ebene `small`, gebündelt) – nur so
+  entstehen Dickichte, die Ebene `large` setzt höchstens einen Strauch je 7-m-Zelle.
+- Offen: Polarnacht-/Permafrostdetails,
   eigene Steppe/Wüste/Mittelmeer/Savanne/Tropen (nächste Blöcke).
