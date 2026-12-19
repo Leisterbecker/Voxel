@@ -74,6 +74,9 @@ void WeatherSim::load(const nlohmann::json& j, const std::vector<WeatherPreset>&
         const auto& f = j.at("fronts");
         frontDir_ = f.value("direction", frontDir_);
         frontSpeed_ = std::max(f.value("speedKmh", frontSpeed_ * 3.6f) / 3.6f, 0.5f);
+        coldHours_ = std::max(f.value("coldHours", coldHours_), 0.1f);
+        wallHours_ = std::max(f.value("wallHours", wallHours_), 0.0f);
+        warmLeadHours_ = std::max(f.value("warmLeadHours", warmLeadHours_), 0.0f);
     }
     pheno_ = PhenologyParams{};
     if (j.contains("phenology")) {
@@ -102,6 +105,9 @@ void WeatherSim::load(const nlohmann::json& j, const std::vector<WeatherPreset>&
         g.showers = r.value("showers", 0.0f);
         g.minTemp = r.value("minSeasonTemperature", -1e9f);
         g.maxTemp = r.value("maxSeasonTemperature", 1e9f);
+        const std::string front = r.value("front", std::string());
+        g.front = front == "warm" ? 1 : front == "cold" ? 2 : 0;
+        if (!front.empty() && g.front == 0) throw std::runtime_error("weather.json simulation: unknown front type " + front);
         regimes_.push_back(g);
     }
     if (regimes_.empty()) throw std::runtime_error("weather.json simulation: no regimes");
@@ -171,13 +177,43 @@ const WeatherSim::Segment& WeatherSim::segmentAt(double t) {
 AtmosphereState WeatherSim::air(double t, double shiftHours) {
     // Regime timeline at the shifted time (fronts arrive later downstream); hour of day and season stay local.
     const double ts = std::max(t - shiftHours, 0.0);
+    segmentAt(ts + warmLeadHours_); // generate ahead first: segmentAt may grow the vector (references below)
     const Segment& seg = segmentAt(ts);
     const Segment* prevSeg = &seg == &segments_.front() ? &seg : &seg - 1;
+    const Segment* nextSeg = &seg + 1 < segments_.data() + segments_.size() ? &seg + 1 : nullptr;
     const Regime& r = regimes_[seg.regime];
     const Regime& q = regimes_[prevSeg->regime];
-    // The new regime moves in over a few hours (front passage).
-    const float b = smoothstepf(0.0f, transitionHours_, static_cast<float>(ts - seg.start));
+    // The new regime moves in over a few hours (front passage); a cold front sweeps through quickly (D-W18).
+    const bool coldFront = r.front == 2 && &seg != prevSeg;
+    const float since = static_cast<float>(ts - seg.start);
+    const float b = smoothstepf(0.0f, coldFront ? coldHours_ : transitionHours_, since);
     AtmosphereState s = lerp(presets_[q.preset].state, presets_[r.preset].state, b);
+    // Warm front ahead: cirrus first, then the sheet lowers and thickens towards the front (D-W18).
+    float lead = 0.0f;
+    if (nextSeg && regimes_[nextSeg->regime].front == 1 && warmLeadHours_ > 0.0f)
+        lead = smoothstepf(static_cast<float>(nextSeg->start) - warmLeadHours_, static_cast<float>(nextSeg->start),
+                           static_cast<float>(ts));
+    if (lead > 0.0f) {
+        s.cloudCirrus = std::max(s.cloudCirrus, 0.9f * smoothstepf(0.0f, 0.4f, lead));
+        const float sheet = smoothstepf(0.4f, 1.0f, lead);
+        s.cloudCover = std::max(s.cloudCover, 0.85f * sheet);
+        s.cloudStratus = s.cloudStratus + (1.0f - s.cloudStratus) * sheet;
+        s.cloudCumulus *= 1.0f - 0.7f * sheet;
+        s.cloudDensity = std::max(s.cloudDensity, 0.6f * sheet);
+    }
+    // Cold front: a wall of towering clouds with a squall line at the leading edge.
+    const float wall = coldFront && wallHours_ > 0.0f
+                           ? smoothstepf(0.0f, 0.25f * wallHours_, since) * (1.0f - smoothstepf(0.4f * wallHours_, wallHours_, since))
+                           : 0.0f;
+    if (wall > 0.0f) {
+        s.cloudCover = s.cloudCover + (1.0f - s.cloudCover) * wall;
+        s.cloudDensity = s.cloudDensity + (1.0f - s.cloudDensity) * wall;
+        s.cloudCumulus = s.cloudCumulus + (1.0f - s.cloudCumulus) * wall;
+        s.cloudStratus *= 1.0f - 0.6f * wall;
+        s.cloudThickness += 1200.0f * wall; // towers (at the observer; the profile carries cover and type)
+        s.windSpeed *= 1.0f + 0.8f * wall;
+        s.windGust = std::max(s.windGust, 0.9f * wall);
+    }
 
     const float hour = static_cast<float>(std::fmod(t, 24.0));
     const float tempOffset = q.tempOffset + (r.tempOffset - q.tempOffset) * b;
@@ -192,8 +228,10 @@ AtmosphereState WeatherSim::air(double t, double shiftHours) {
 
     // Showers: precipitation comes and goes within a regime.
     const float showers = q.showers + (r.showers - q.showers) * b;
-    const float precipitation = std::max(s.rain, s.snow) *
-                                (1.0f - showers + showers * smoothstepf(0.35f, 0.75f, noise1(ts / 1.5, seg.seed)) * 1.3f);
+    float precipitation = std::max(s.rain, s.snow) *
+                          (1.0f - showers + showers * smoothstepf(0.35f, 0.75f, noise1(ts / 1.5, seg.seed)) * 1.3f);
+    precipitation = std::max(precipitation, 0.95f * wall); // squall line of the cold front
+    if (wall > 0.0f) s.storm = std::max(s.storm, 0.6f * wall * smoothstepf(10.0f, 16.0f, meanTemp_ - seasonAmp_ * std::cos(static_cast<float>(TWO_PI) * yearPhase(t))));
     // Rain or snow by temperature at the valley floor (D-W9: game-scaled lapse rate).
     const float snowShare = smoothstepf(2.0f, -1.0f, s.temperature);
     s.rain = precipitation * (1.0f - snowShare);
