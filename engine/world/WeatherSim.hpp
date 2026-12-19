@@ -50,7 +50,8 @@ public:
     // Weather in the air (no ground state) at time t with the regime timeline shifted by `shiftHours`.
     AtmosphereState airAt(double t, double shiftHours) { return air(t, shiftHours); }
     float yearPhase(double t) const; // calendar: 0 = northern midwinter, 0.5 northern midsummer (game time in hours)
-    float seasonPhase(double t) const; // local season: 0 = midwinter; half a year after the calendar south of the equator
+    float seasonPhase(double t) const;
+    int daysPerYear() const { return static_cast<int>(daysPerYear_); } // local season: 0 = midwinter; half a year after the calendar south of the equator
     vec2 frontAxis() const;                    // unit vector (x, z) the fronts move along
     float frontSpeed() const { return frontSpeed_; } // m/s
     const AtmosphereState& state() const { return state_; }
