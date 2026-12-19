@@ -3,10 +3,10 @@
   "size": [960, 540],
   "defaults": { "hour": 10, "debugView": 0 },
   "shots": [
-    { "name": "findlingsfeld", "pos": [-173.0,343.4,-322.0], "look": [0.0, -40.0] },
+    { "name": "findlingsfeld", "pos": [-173.0,342.6,-322.0], "look": [0.0, -40.0] },
     { "name": "riesenfindling", "pos": [-601.0,336.0,582.3], "look": [0.0, -4.0] },
     { "name": "felsbogen", "pos": [1129.9,315.6,-2859.0], "look": [0.0,-12.0] },
     { "name": "hoodoos", "pos": [1513.4,337.9,-702.5], "look": [0.0, -6.0] },
-    { "name": "felsnadel", "pos": [180.7,357.1,-905.8], "look": [315.0, -10.0] }
+    { "name": "felsnadel", "pos": [180.7,357.4,-905.8], "look": [315.0, -10.0] }
   ]
 }

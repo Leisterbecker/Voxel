@@ -233,7 +233,12 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [ ] Catena
   - [ ] Mikrobiome mit Seltenheit und Größe
   - [ ] Bestände
-  - [ ] Gewässerstil je Raum
+  - [ ] Gewässer: Seen aller Größen, Moore/Auen, Gewässerstil je Raum
+    - [x] Regionale Wasserkarte: große Seen ohne Kachelkanten, Durchbruch/Verlandung großer Becken, Seeabfluss (D-G25)
+    - [ ] Gewässerstil je Landschaftsraum (Seenplatte, Moor-/Bruchland, Aue, Karst)
+    - [ ] Trogtalseen im Hochgebirge
+    - [ ] Verlandungszonen, Moore und Bruchwald als Landschaft
+    - [ ] Große Ströme aus der regionalen Abflusskarte
   - [ ] Naturmonumente und Ruinen je Biom/Raum
   - [ ] Meer und Küste
 - [ ] Klimabiome mit eigener Vegetation (Wunsch des Nutzers)
