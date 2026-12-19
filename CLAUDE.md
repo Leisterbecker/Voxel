@@ -114,6 +114,10 @@ assets/          JSON-Daten (siehe README)
   (`vegetation`, `cover`, `add`), Mikrobiome (`patches`), Orte (`places`), Sand und Bestandsalter; Grenzen sind breite
   Übergänge. Karte `--map-layer region`, `inspect` zeigt den Raum. Nur mit Planetenkarte.
   Nur ein Dorf (Mühlbach, `villages.single`), sonst Zivilisation nur als Ruinen.
+* **Bergland** (D-G24, `massifHeight`, `planet.relief`): Täler/Rücken 3–10 km, 25 m (Ebene) bis 1800 m (Hochgebirge) nach
+  Planetenhöhe und Hochlandzonen; Talnetz auf der Nulllinie des Rauschens, Grate nur oben. Altes Gebirgsrauschen × 0,2;
+  Fels/Schnee aus Klima und Steilheit (`cliffSlope` je Biom). Testbilder hoher Berge mit Standardeinstellungen, nicht
+  `headless.json` (vertikal zu klein).
 
 ### GPU
 

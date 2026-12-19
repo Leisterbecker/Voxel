@@ -1658,3 +1658,29 @@ Erster Schritt aus `docs/ideas/landschaftscharakter.md`. Neues Modul `engine/wor
   stehen im Buchenwald. Bookmark `turm` näher an den Turm gerückt (vorher verdeckte das Laub ihn).
 - Offen: Gestein und Relief je Raum (Schritt 2, Geologie), Gewässerstil, eigene Typen für Steppe/Wüste/Mittelmeer/Tropen,
   Raumnamen (z. B. „Mühlbacher Hügelland“) für Karte und UI.
+### D-G24 Bergland: Mittel- und Hochgebirge mit langen Hängen (Relief I)
+Rückmeldung des Nutzers: Gebirge waren fleckige Felder kurzer, steiler Zacken mit vielen engen Tälern, nicht
+monumental (Vorbilder: Schwarzwald, Wetterstein/Eibsee, Zillertal, Dolomiten, ArdaCraft). Ursache: Die Planetenkarte ist
+um den Start fast flach (Median 57 m Höhenunterschied je 10 km), die mittlere Größenordnung fehlte; die Zacken kamen vom
+alten lokalen Gebirgsrauschen (Grate ≈ 300 m auseinander, bis 165 m, 6 Oktaven, fleckige Maske).
+- **Bergland** (`massifHeight`, `worldgen.json` → `planet.relief`, Rauschfelder `massif` ≈ 10 km, `massifRidge`
+  ≈ 3,6 km, `upland` ≈ 60 km): Rauheit aus der Planetenhöhe (150 → 2600 m) und Hochlandzonen → Amplitude
+  25 m (Ebene) … ≈ 300 m (Mittelgebirge) … 1800 m (Hochgebirge, `amplitude`, `power`).
+  Täler liegen auf der Nulllinie des Massiv-Rauschens (zusammenhängendes Netz, entwässert), mit flachem Talboden
+  (`valleyFloor`); Kuppen im Mittelgebirge rund (S-Kurve), im Hochgebirge unten sanft, oben steil (`pow 1,35`), scharfe
+  Grate nur oben an den Flanken (gratiges Rauschen × Höhe am Hang, `ridgeShare`). Talböden liegen auf der Höhe der
+  Planetenkarte, die Berge wachsen darüber (`mean` 0). Verworfen: Mittelwert abziehen – Talböden in Hochlandzonen
+  100 m unter der Ebene → abflusslose Becken, eckige Riesenseen an den Hydrologie-Kacheln.
+- **Altes Gebirgsrauschen** auf der Planetenkarte × 0,2 (`oldMountains`). Das Bergland zählt für die Biomfenster
+  zur regionalen Höhe (`biomeLift`): Fels und Schnee kommen aus Baum-/Schneegrenze und Steilheit, nicht mehr aus
+  „60 m über der Umgebung“. `seenHeight`: auch nach Erosion nie unter die Tieflandgrenze (sonst Strand in Tälern auf 600 m).
+- **Fels an Steilhängen** über der Baumgrenze: Biome mit eigenem `cliffSlope` (Tundra 0,75, Firn 0,9, Krummholz 1,0).
+- **Wasserfälle** auf der Planetenkarte (`hydrology.waterfalls.planet`): Schwelle 20 % Gefälle, nur 15 % der steilen
+  Strecken werden Fälle (`chance`, sonst Kaskaden). Vorher wurde im neuen Bergland fast jeder Bach zur Treppe
+  (669 statt 35 Fälle auf 5 × 5 km), jetzt 121; am Start 21 (vorher 30).
+- Ohne Planetenkarte bitgleich (`--map` biomes/height). Bookmarks, Szenen und Rundflug behalten ihre Höhe über dem
+  Boden (77 Positionen verschoben); Themen-Szenen (Klause, Hof, Wasserfälle, Klammen) zeigen teils andere Stellen.
+- Grenzen: Die geladene Welt reicht ≈ 1,6 km weit und ±800 m hoch; ganze Bergketten am Horizont brauchen das Fernfeld
+  (Rendering, Roadmap B). `scenes/headless.json` (4 Ebenen) sieht Gelände > 100 m unter der Kamera nicht.
+- Offen: Reliefstil je Geologie-Provinz (Kalk-Zacken, Granit-Kuppen, Trogtäler mit Seen), große Seen und Sümpfe
+  (globale Hydrologie, Gewässerstil), Kare und Gletscher.

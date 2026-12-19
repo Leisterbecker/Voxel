@@ -39,6 +39,7 @@ struct SurfaceBiome {
     vec2 temperature{-10, 10}, humidity{-10, 10}, elevation{-1e9f, 1e9f};
     bool climateRestricted = false;
     MaterialId surface = AIR, subsurface = AIR, underwater = AIR, cliff = AIR, path = AIR;
+    float cliffSlope = 1.5f; // slope (rise per voxel) above which the cliff material shows ("cliffSlope", D-G24)
     float subsurfaceDepth = 0.6f; // meters
     std::vector<MaterialId> strata;
     float strataThickness = 2.0f; // meters
@@ -303,12 +304,14 @@ private:
         float tSea = 0.0f, tAmp = 0.0f;
         LandMix land;              // landscape types here (D-G23), n = 0 without regions
         double x = 0.0, z = 0.0;   // position (level-0 voxels), for the landscape's biome swaps
+        float massif = 0.0f, ridge = 0.0f, upland = 0.0f; // relief noise (D-G24), 0 without the planet map
     };
     struct PlanetSample {
         float elevation = 0.0f; // voxels
         float tSea = 0.0f, tAmp = 0.0f, precip = 0.0f;
         LandMix land;           // exact per sample, not interpolated
         double x = 0.0, z = 0.0; // position (level-0 voxels)
+        float massif = 0.0f, ridge = 0.0f, upland = 0.0f; // relief noise (D-G24), exact per sample
     };
     struct Composed {
         float height;    // voxels, final
@@ -449,8 +452,27 @@ private:
     // high above the surrounding land, not high above the sea), but never below the height above sea level in the
     // lowland band (old base height, so no inland beaches in hollows).
     float biomeLift(const Raw& r, float h) const;
+    float seenHeight(float h, float lift) const; // height the biome windows see at final height h
     Composed compose(const Raw& r, double x, double z, bool applySettlements) const;
     float baseHeight(const Raw& r, float& mountainMask) const; // noise terrain without rivers (voxels)
+    // Upland relief on the planet map (D-G24): valleys and ridges 3-10 km apart, from gentle swells in the plains to
+    // 1800 m in high ranges (voxels, mean about 0). 0 without the planet map.
+    float massifHeight(const Raw& r) const;
+    struct ReliefParams {
+        bool enabled = false;
+        vec2 amplitude{25.0f, 1800.0f}; // m at ruggedness 0 and 1
+        float power = 1.7f;              // amplitude = lo + (hi - lo) * ruggedness^power
+        vec2 ruggedElevation{150.0f, 2600.0f}; // m of planet elevation from flat to fully rugged
+        float elevationWeight = 0.85f, upland = 0.45f; // ruggedness from elevation and from upland zones
+        vec2 uplandRange{-0.1f, 0.5f};   // upland noise range from none to full
+        vec2 valleyFloor{0.04f, 0.08f};  // flat valley floor (share of the noise range) at ruggedness 0 and 1
+        vec2 ridgeShare{0.0f, 0.55f};    // sharp crests on the upper slopes
+        float noiseRange = 0.6f;         // |massif noise| at which the crest is reached
+        float mean = 0.4f;               // subtracted shape mean (the planet elevation stays the average height)
+        vec2 coastFade{20.0f, 250.0f};   // m: no relief at the coast, full from here
+        float oldMountains = 0.2f;       // factor on the old local mountain noise on the planet map
+    };
+    ReliefParams relief_;
     // Village flattening and built-place pads (D-G15). settleVillages ignores pads (used while building POIs).
     float settle(float h, double x, double z, bool* onPath, bool* inVillage) const;
     float settleVillages(float h, double x, double z, bool* onPath, bool* inVillage) const;
@@ -500,6 +522,7 @@ private:
     NoiseField nCont_, nHills_, nMountMask_, nMount_, nRiver_, nTemp_, nHumid_, nDetail_, nStrata_;
     NoiseField nCheese_, nTunnelA_, nTunnelB_, nUgA_, nUgB_;
     NoiseField nTrail_, nOldPath_, nMud_, nGroundMask_;
+    NoiseField nMassif_, nRidge_, nUpland_; // relief on the planet map (D-G24)
     float trailWidth_ = 0, oldPathWidth_ = 0, mudDepth_ = 0; // voxels
     // Paths (D-G4): worn trails, cart ruts with puddles, loose stones, overgrown verges (voxels unless noted).
     float trailDepth_ = 0, rutDepth_ = 0, puddleDepth_ = 0, vergeWidth_ = 0, puddleShare_ = 0, stoneChance_ = 0;

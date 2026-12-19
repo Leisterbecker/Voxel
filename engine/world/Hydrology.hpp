@@ -186,6 +186,7 @@ private:
     // Waterfalls (D-G13): steep runs of a river become steps of fallHeight_, with plunge pools below.
     bool fallsOn_ = false;
     float fallSlope_ = 0.2f;          // water slope (rise per distance) where a run of rapids starts
+    float fallChance_ = 1.0f;         // share of such runs that become falls (the rest stay rapids, D-G24)
     vec2 fallHeight_{0.0f};           // voxels: smallest and largest single drop
     float plungeDepth_ = 0.0f, plungeLength_ = 0.0f, plungeWiden_ = 0.5f; // voxels, voxels, factor
     float curtainFoam_ = 0.0f;        // voxels: radius of the foam on the pool, as multiple of the half width added
