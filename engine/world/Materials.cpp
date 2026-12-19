@@ -59,6 +59,7 @@ void MaterialRegistry::loadFromJson(const nlohmann::json& j) {
             // material relative to the reference, so light and dark variants of a species stay apart.
             const nlohmann::json* keys = &m["season"];
             const nlohmann::json* foliage = m.contains("foliage") ? &m["foliage"] : nullptr;
+            const nlohmann::json* dry = m.contains("dry") ? &m["dry"] : nullptr;
             float scale = 1.0f;
             if (keys->is_string()) {
                 const std::string curve = keys->get<std::string>();
@@ -67,6 +68,7 @@ void MaterialRegistry::loadFromJson(const nlohmann::json& j) {
                 const auto& c = j["seasons"][curve];
                 keys = &c.at("keys");
                 if (!foliage && c.contains("foliage")) foliage = &c["foliage"];
+                if (!dry && c.contains("dry")) dry = &c["dry"];
                 if (c.contains("ref")) {
                     auto lum = [](vec3 v) { return 0.2126f * v.r + 0.7152f * v.g + 0.0722f * v.b; };
                     scale = lum(def.color) / std::max(lum(srgbHexToLinear(c["ref"].get<std::string>())), 1e-4f);
@@ -87,6 +89,8 @@ void MaterialRegistry::loadFromJson(const nlohmann::json& j) {
                     throw std::runtime_error("foliage phases must ascend: " + def.name);
                 def.flags |= MAT_DECIDUOUS;
             }
+            // Grass (D-R14): the color of dry, resting grass, scaled like the keys.
+            if (dry) def.dry = vec4(srgbHexToLinear(dry->get<std::string>()) * scale, 1.0f);
         }
         if (byName_.contains(def.name)) throw std::runtime_error("Duplicate material: " + def.name);
         if (defs_.size() >= 0xFFFF) throw std::runtime_error("Too many materials");
@@ -132,6 +136,7 @@ std::vector<GpuSeason> MaterialRegistry::seasonData() const {
             out[i].key[k] = k < static_cast<int>(s.size()) ? vec4(s[k].second, s[k].first) : vec4(0.0f, 0.0f, 0.0f, -1.0f);
         }
         out[i].foliage = (defs_[i].flags & MAT_DECIDUOUS) != 0 ? defs_[i].foliage : vec4(-1.0f);
+        out[i].dry = defs_[i].dry;
     }
     return out;
 }
