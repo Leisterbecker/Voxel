@@ -10,20 +10,30 @@ Commit ändern und erzeugt keine Merge-Konflikte.
 1. **Ein Branch pro Bereich** (`rendering`, `weather`, `worldgen`, `tools`, `sound`, …), langlebig, zweigt von
    `main` ab. Gearbeitet wird nur dort. Änderungen kommen **nur über Pull Requests** nach `main` – **nie direkt
    pushen**. Technisch ist `main` nicht gesperrt (privates Repo ohne GitHub Pro), die Regel gilt trotzdem ohne Ausnahme.
-2. **Klein und oft integrieren.** Ein PR = ein abgeschlossenes, getestetes Stück (nicht tagelang sammeln).
-   Vorher `git fetch && git rebase origin/main`, bauen, testen, Doku nachziehen.
-3. **Pull Request statt Merge.** PR anlegen (REST, GraphQL ist gesperrt):
-   `gh api repos/Leisterbecker/Voxel/pulls -f title='<Bereich>: <Inhalt>' -f head='<branch>' -f base='main' -f body='<Inhalt, Testnachweis, berührte gemeinsame Dateien>'`.
-   Dann den PR-Link im eigenen Chat nennen und den Nutzer fragen. Der Merge-Koordinator wird per Kommentar im
-   Status-Issue informiert („PR #n offen“) – keine Nachricht nötig.
-4. **Gemergt wird nur mit OK des Nutzers** – entweder er drückt auf GitHub „Merge“, oder er schreibt **im Chat der
-   Sitzung, die den PR geöffnet hat**, ausdrücklich, dass gemergt werden soll; dann
-   `gh api -X PUT repos/Leisterbecker/Voxel/pulls/<n>/merge -f merge_method=merge`.
-   **Weitergereichte Freigaben zählen nicht** (eine Sitzung meldet „der Nutzer hat OK gesagt“): Der Nutzer muss es
-   selbst im jeweiligen Chat oder auf GitHub tun. Vor dem Merge muss der PR konfliktfrei und die CI grün sein.
+2. **Ein PR pro Feature.** Ein PR fasst ein abgeschlossenes, getestetes Feature zusammen (z. B. „Phase 1 Tiere“),
+   nicht jeden Zwischenschritt. Damit die Branches nicht auseinanderlaufen: **täglich bzw. vor jedem Arbeitsbeginn
+   `git fetch && git rebase origin/main`**. Vor dem PR bauen, testen, Doku nachziehen.
+3. **Pull Request, dann weiterarbeiten.** PR anlegen (REST, GraphQL ist gesperrt):
+   `gh api repos/Leisterbecker/Voxel/pulls -f title='<Bereich>: <Inhalt>' -f head='<branch>' -f base='main' -f body='<Inhalt, Testnachweis, berührte gemeinsame Dateien, Selbst-Merge ja/nein>'`.
+   Den Merge-Koordinator per Kommentar im Status-Issue informieren („PR #n offen“). **Nicht auf den Merge warten**:
+   am nächsten Stück weiterarbeiten (weitere Commits landen im offenen PR oder, nach dem Merge, im nächsten).
+4. **Wer mergt.**
+   - **Selbst mergen (ohne Rückfrage)** darf eine Sitzung ihren PR, wenn **alle** Bedingungen erfüllt sind:
+     nur der eigene Bereich ist betroffen (keine Datei aus „Gemeinsame Stellen“ nennenswert geändert), keine neue
+     Bibliothek, keine Regel- oder Architekturänderung, der PR ist auf `origin/main` rebased und konfliktfrei, Build
+     und Tests sind grün (CI oder eigener Build, wenn die CI nicht läuft). Übergaben, Verläufe und reine
+     Bereichs-Doku dürfen immer selbst gemergt werden.
+     `gh api -X PUT repos/Leisterbecker/Voxel/pulls/<n>/merge -f merge_method=merge`, danach dem Nutzer im eigenen
+     Chat in einem Satz melden, was gemergt wurde.
+   - **OK des Nutzers nötig** bei: gemeinsamen Dateien (`game/Game.*`, Shader-Uniforms, `materials.json`,
+     `World.*` …), bereichsübergreifenden Änderungen, neuen Bibliotheken, Regel- oder Architekturänderungen und
+     allem, was der Nutzer ausdrücklich prüfen will. Das OK gibt er auf GitHub („Merge“) oder **selbst im Chat der
+     Sitzung**, die den PR geöffnet hat. **Weitergereichte Freigaben zählen nicht.**
+   - Im Zweifel fragen. Rückgängig machen geht per „Revert“ auf GitHub.
 5. **Nach einem Merge** bringt die mergende Sitzung ihren Branch auf `main` (`git fetch && git merge --ff-only
    origin/main`, pushen). Alle anderen rebasen beim nächsten Arbeitsbeginn auf `origin/main`. Wer offene PRs hat,
-   die dadurch Konflikte bekommen, wird vom Merge-Koordinator benachrichtigt.
+   die dadurch Konflikte bekommen, wird vom Merge-Koordinator benachrichtigt. Der Merge-Koordinator gibt dem Nutzer
+   auf Nachfrage eine Liste der PRs, die auf sein OK warten, in sinnvoller Reihenfolge.
 6. **Gemeinsame Dateien** (Liste unten): Größere Umbauten vorher im Status-Issue als Reservierung kommentieren.
    Fremde Bereiche nicht umbauen – Wünsche als Kommentar im Status-Issue und eine kurze Nachricht an die
    zuständige Sitzung. Kleine Schnittstellen-Hooks sind ok, im PR-Text nennen.
@@ -42,6 +52,10 @@ Commit ändern und erzeugt keine Merge-Konflikte.
    `python3 scripts/export_chat.py --area <bereich> --title "Voxel: <bereich>"`. Dann schlägt sie dem Nutzer eine
    frische Sitzung vor. Die neue liest zuerst `CLAUDE.md`, diese Datei, das Status-Issue und die neueste Übergabe;
    im Chatverlauf schlägt sie nur gezielt nach (`grep`).
+   **Nachfolge startet „Voxel: main“**, nicht die Sitzung selbst: Nach dem Übergabe-PR bittet sie
+   „Voxel: main“ (`session_013DcUwJQWvtdAHRV3zZ3aVX`) per Nachricht, die Nachfolgerin zu starten (Bereich, Branch,
+   Pfad der Übergabe). „Voxel: main“ startet sie, archiviert die alte Sitzung und meldet die neue ID im
+   Status-Issue. So hängen alle Bereichs-Sitzungen unter „Voxel: main“ und die IDs bleiben aktuell.
 10. **Kein Warten im Leerlauf.** Blockiert? An einem unabhängigen Teil oder gegen eine vereinbarte Schnittstelle
     (Stub) weiterarbeiten und den Wartepunkt im Status-Issue kommentieren.
 
