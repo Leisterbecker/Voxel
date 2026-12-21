@@ -346,7 +346,10 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Höhlencode und Untergrunddaten in eigene Dateien (`Caves.cpp`, `assets/caves.json`, D-H1)
 - [x] Tiefenschichten (Wurzelzone bis Glutkern) und 3D-Großregionen, 10 Untergrundbiome, Leuchtmoos/-wurzeln (D-H2)
 - [ ] Formenbaukasten: Riesenkavernen (auch in groben LOD-Ebenen), Geflechte, Terrassen, Schluchten, Schächte, Geoden
-- [ ] Mikrobiome (Kammern mit eigener Geschichte), Deko über Chunkgrenzen (große Pilze, Kristalle, Säulen)
+- [x] Ausgestaltung: 13 Formen über Chunkgrenzen (Tropfsteine, Säulen, Vorhänge, Kristalle, Basaltsäulen, Riesenpilze,
+      Wurzeln, Farne), Gesteinsbänder, Adern und Flecken je Biom (D-H4)
+- [ ] Formen an Wänden (Konsolenpilze, Sinterfahnen), Bewuchs in Wasserhöhlen, Mikrobiome (Kammern mit eigener Geschichte)
 - [ ] Wasser und Lava: Untergrundseen, Höhlenflüsse, Wasser- und Lavafälle, Basaltsäulen, Obsidian an Lavarändern
-- [ ] Eingänge über Wasser: Bachschwinden (Bach fließt in die Höhle), Seehöhlen (Wunsch des Nutzers)
+- [x] Eingänge über Wasser: Bachschwinden und Schlucklöcher mit Höhlenbach, Wasserfällen und Höhlensee, Seegrotten,
+      Unterwasserhöhlen mit Luftkammer (D-H3, Wunsch des Nutzers)
 - [ ] Erzadern, Fundorte (Minen, Lager, Schatzräume, Katakomben), später Zwergenstädte

@@ -12,3 +12,9 @@ Bauen wie die worldgen-Werkzeuge gegen `build/libengine.a`:
 - `chunkhash.cpp`: Hash über Chunks (Ebene 0–3, Start + Höhleneingänge, Oberfläche bis 120 m Tiefe) und Punktabfragen
   (`sampleCaves`, `undergroundBiomeAt`) – Nachweis für bitgleiche Umbauten. Für Stände vor D-H1 (ohne `caves.json`) mit
   `-DOLD_CTOR` übersetzen. Vom Repo-Wurzelverzeichnis aus starten.
+- `cavebench.cpp`: Rechenzeit für Höhlen-Chunks. `cavestats.cpp`: Luft- und Biomanteile je Tiefe.
+- `cavefind.cpp`: je Schicht und Biom ein Standplatz mit offener Blickrichtung (`--pos … --look …`).
+- `spotcheck.cpp scenes/caves.json`: sind die Kameraplätze einer Szene noch begehbar?
+- `cavepreview.cpp szene.json ordner`: helle CPU-Vorschau (ohne GPU, ≈ 3 s je Bild) für Formen und Materialien.
+- `watercaves.cpp x z radius [n] [Art]`: Wassereingänge auflisten und auf Lecks prüfen; mit Art (z. B. `Bachschwinde`)
+  Kameraplätze ausgeben.
