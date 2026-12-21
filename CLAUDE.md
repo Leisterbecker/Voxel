@@ -83,6 +83,9 @@ assets/          JSON-Daten (siehe README)
   Große Seen (D-G25, `RegionalWater`, `hydrology.regional`): grobe Karte (32-km-Kacheln, 128 m) flutet Becken, behält
   einen Teil als See (ganz, ohne Kachelkanten), entwässert den Rest (Kerbe, Verlandung); für die feine Hydrologie sind
   diese Seen Auslässe, der Abfluss wird eingespeist. Nur mit Planetenkarte.
+  Gewässerstil je Landschaftsraum (D-G26, `landscapes.types[].effects.water`): Faktoren auf Seen, Durchbruch, Weiher,
+  Bäche, Quellen, Nässe, Verlandung, Niedermoor; Toteis-Mulden (`kettles`, `worldgen.json` → `kettles`) senken das
+  Grundgelände. Typen Seenplatte, Moor- und Bruchland, Karst-Hochfläche.
   Ufer sind wasserdicht (D-G3): Wasser nur in der Zone eines Gewässers und dort, wo der Boden unter dem Spiegel liegt;
   außerhalb hebt ein Uferwall den Boden über den Spiegel. Kachelgrenzen werden in einem 64-m-Band überblendet.
 * **Gras**: Büschel auf 0,5-m-Raster aus einzelnen Halmen mit Lücken, `biomes.json` → `grass.density` (Anteil Zellen),

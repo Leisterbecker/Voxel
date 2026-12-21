@@ -33,12 +33,27 @@ void priorityFlood(const std::vector<float>& h, int n, float sea, std::vector<fl
                    std::vector<int>& order, const float* outlet = nullptr);
 } // namespace hydro
 
+// Water style of a landscape (D-G26): factors on the hydrology's rules at a position, blended across region borders.
+// All 1 (silt 0) = the rules as they are.
+struct WaterStyle {
+    float lakes = 1.0f;   // share of basins that keep their water (regional keep chance, fine lakes vs bogs)
+    float compact = 1.0f; // factor on the regional minimum compactness (low: long, thin lakes like glacial channels)
+    float breach = 1.0f;  // factor on the fine breach depth (low: more closed basins with ponds and bogs)
+    float ponds = 1.0f;   // factor on the chance that a small basin holds a pond
+    float streams = 1.0f; // factor on the catchment a stream needs (high: dry valleys, karst)
+    float springs = 1.0f; // factor on the chance of karst springs
+    float wet = 1.0f;     // factor on the wetness of silted basins (moor, fen)
+    float silt = 0.0f;    // 0..1: drained regional basins silt up instead of getting a notch (wide fens)
+    float fen = 0.0f;     // 0..1: wetness of flat valley floors with much drainage (fen, carr woodland)
+};
+using WaterStyleFn = std::function<WaterStyle(double x, double z)>;
+
 class RegionalWater {
 public:
     // Same contract as Hydrology::BaseFn: base terrain (voxels), regional datum, relative rain on an n*n grid.
     using BaseFn = std::function<void(float* out, float* datum, float* rain, i64 x0, i64 z0, int n, int step)>;
 
-    RegionalWater(const nlohmann::json& cfg, float voxelSize, float seaLevelVox, BaseFn base);
+    RegionalWater(const nlohmann::json& cfg, float voxelSize, float seaLevelVox, BaseFn base, WaterStyleFn style = {});
     ~RegionalWater();
 
     bool enabled() const { return enabled_; }
@@ -91,6 +106,7 @@ private:
     bool enabled_ = false;
     float voxelSize_, sea_;
     BaseFn base_;
+    WaterStyleFn style_;
     int cellVox_ = 1280, coreCells_ = 256, marginCells_ = 96;
     float minArea_ = 0;      // km^2: smaller basins are left to the fine hydrology
     float minDepth_ = 0;     // voxels: shallower basins are drained
