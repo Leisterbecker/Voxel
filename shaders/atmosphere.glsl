@@ -307,8 +307,8 @@ vec4 frontMoreAt(vec2 xz) {
 
 // Share of the sky covered by clouds 0..1 at world xz (meters): the weather map of the cloud layer.
 // `soft` widens the cumulus edge band (the volume grows domes from it: tall in the middle, low at the rim).
-float cloudCoverage(vec2 xz, int octaves, float soft) {
-    vec4 fc = frontCloudsAt(xz); // cover, density, cumulus, stratus here (fronts, D-W13)
+// `fc` = frontCloudsAt(xz): cover, density, cumulus, stratus here (fronts D-W13, terrain D-W23).
+float cloudCoverage(vec2 xz, vec4 fc, int octaves, float soft) {
     float cover = fc.x;
     if (cover <= 0.001) return 0.0;
     vec2 p = xz + A.wind.xy;
@@ -328,8 +328,12 @@ float cloudCoverage(vec2 xz, int octaves, float soft) {
     return clamp(d / max(wCu + wSt, 1e-3), 0.0, 1.0);
 }
 // Cloud optical density 0..1 at a point of the cloud layer (world xz in meters).
-float cloudCoverage(vec2 xz, int octaves) { return cloudCoverage(xz, octaves, 0.0); }
-float cloudDensity(vec2 xz, int octaves) { return cloudCoverage(xz, octaves) * frontCloudsAt(xz).y; }
+float cloudCoverage(vec2 xz, int octaves, float soft) { return cloudCoverage(xz, frontCloudsAt(xz), octaves, soft); }
+float cloudDensity(vec2 xz, int octaves, float soft) {
+    vec4 fc = frontCloudsAt(xz);
+    return cloudCoverage(xz, fc, octaves, soft) * fc.y;
+}
+float cloudDensity(vec2 xz, int octaves) { return cloudDensity(xz, octaves, 0.0); }
 
 // Altitude of the cloud layer's mid plane (rendering and shadows).
 float cloudPlane() { return A.clouds.z + A.clouds.w * 0.3; }
@@ -408,7 +412,7 @@ float cloudShadow(vec3 worldMeters) {
     if (worldMeters.y >= cloudAlt || A.frontAxis.w <= 0.001) return 1.0;
     vec2 xz = worldMeters.xz + L.xz / max(L.y, 0.08) * (cloudAlt - worldMeters.y);
     // Same coverage as the volumetric clouds (D-W12), so shadows match the clouds in the sky.
-    float d = (A.cloudMapParams.x > 0.5 ? cloudCoverage(xz, 3, 1.5) : cloudCoverage(xz, 3)) * frontCloudsAt(xz).y;
+    float d = cloudDensity(xz, 3, A.cloudMapParams.x > 0.5 ? 1.5 : 0.0);
     return exp(-d * A.clouds.w / 300.0);
 }
 
@@ -492,9 +496,9 @@ float fbm3(vec3 p, int octaves) {
 // cumulus grow taller where the coverage is high (flat base, rounded tops), stratus form a deck in the lower part;
 // 3D noise erodes billows into the shape, the detail octave frays the edges.
 float cloudVolumeDensity(vec3 p, float hf, bool detail) {
-    float cov = cloudCoverage(p.xz, detail ? 5 : 3, 1.5);
-    if (cov <= 0.0) return 0.0;
     vec4 fc = frontCloudsAt(p.xz);
+    float cov = cloudCoverage(p.xz, fc, detail ? 5 : 3, 1.5);
+    if (cov <= 0.0) return 0.0;
     float wCu = fc.z, wSt = fc.w;
     float base = smoothstep(0.0, 0.07, hf);
     vec3 q = vec3(p.x + A.wind.x, p.y, p.z + A.wind.y);
