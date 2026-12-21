@@ -111,16 +111,25 @@ struct CaveDecoration {
     float density = 0.0f;
 };
 
+// Depth layer of the underground (D-H2, caves.json "layers"): from `top` m below the surface down to the next layer.
+struct CaveLayer {
+    std::string name, label;
+    float top = 0.0f;       // m below the surface (boundaries are warped)
+    float threshold = 0.0f; // added to caves.cheeseThreshold (< 0: more cave space)
+    float tunnel = 1.0f;    // factor on caves.tunnelWidth
+    float large = 0.0f;     // 0..1 share of the large-scale cavern noise (halls)
+    float largeNorm = 1.0f; // 1 / sqrt((1 - large)^2 + large^2), keeps the spread of the mixed noise
+};
+
 struct UndergroundBiome {
     std::string name;
     std::string label; // display name (UI), defaults to name
-    vec2 center{0, 0};
-    float minDepth = 0.0f, maxDepth = 1e9f; // meters below surface
-    float caveBias = 0.0f;                  // > 0: larger caverns
+    std::vector<float> layerWeight; // per CaveLayer: chance of this biome in a region (0 = not in that layer)
+    float caveBias = 0.0f;          // > 0: larger caverns
     MaterialId wall = AIR, floor = AIR, ceiling = AIR, liquid = AIR;
-    float liquidBelow = -1e9f; // absolute height (m) below which cave air is filled with `liquid`
+    float liquidLevel = -1e9f; // m relative to the region's center height; cave air below it is filled with `liquid`
     std::vector<CaveDecoration> decorations;
-    std::unordered_map<int, float> surfaceAffinity; // surface biome index -> score bonus
+    std::unordered_map<int, float> surfaceAffinity; // surface biome index -> weight factor 1 + value (shallow only)
     float affinityDepth = 40.0f;                    // affinity fades out over this depth (m)
     vec3 mapColor{0.5f};                            // sRGB 0..1 ("mapColor", else the floor/wall material color)
     float seepage = 0.3f; // 0..1, water seeping through the rock (drips from cave ceilings)
@@ -222,6 +231,7 @@ public:
         double depth = 0;             // m below the surface at the queried height (negative above it)
         std::string undergroundBiome; // at the queried point if it is at least caves.minDepth below the surface
         std::string caveEntrance;     // name of a cave entrance whose volume contains the point, else ""
+        std::string caveLayer;        // depth layer label (D-H2) below caves.minDepth
         SiteInfo site;                // site conditions of the column (D-G5)
         std::string landscape;        // landscape region and its character mix (D-G23), "" without the planet map
     };
@@ -301,6 +311,9 @@ public:
     SiteInfo siteAt(double x, double z) const;
     // Underground biome at a level-0 voxel position, -1 above the cave zone (less than caveMinDepth below the surface).
     int undergroundBiomeAt(dvec3 p) const;
+    // Depth layer (index into caveLayers()) at a level-0 voxel position, -1 above the cave zone (D-H2).
+    int caveLayerAt(dvec3 p) const;
+    const std::vector<CaveLayer>& caveLayers() const { return caveLayers_; }
     const UndergroundBiome& undergroundBiomeDef(int index) const { return underground_[index]; }
 
 private:
@@ -504,16 +517,61 @@ private:
     void reservedCircles(double x0, double z0, double x1, double z1, std::vector<dvec3>& out) const;
     // Caves and underground biomes (Caves.cpp).
     void loadCaves(const nlohmann::json& caves, const std::function<int(const std::string&)>& biomeIndex);
-    int undergroundBiome(float a, float b, float depthMeters, int surfaceBiome) const;
-    // Shared by chunk generation and sampleCaves: is this point (depth below surface in voxels) cave space?
-    bool caveCarved(float cheese, float tunnelA, float tunnelB, float depth, const UndergroundBiome& u) const;
-    // Cave noise of one chunk: half-resolution lattice for the cave shape, 1/8 for the underground biomes.
+    // Underground region (D-H2): one jittered feature point per 3D cell; the nearest (after warping) owns a voxel.
+    struct CaveRegion {
+        dvec3 q;      // feature point in cell units
+        u64 hash = 0; // picks the biome
+    };
+    static constexpr int MAX_REGION_CANDIDATES = 48;
+    struct CaveShape {
+        int layer = 0;
+        float threshold = 0.0f, tunnel = 1.0f, large = 0.0f;
+        float largeNorm = 1.0f; // keeps the spread of the mixed noise: 1 / sqrt((1 - large)^2 + large^2)
+    };
+    // Cave noise of one chunk: half-resolution lattice for the cave shape, 1/8 for the region warp; plus the regions
+    // that can own a voxel of this chunk.
     struct CaveNoise {
         static constexpr int CN = CHUNK_SIZE / 2 + 1, UN = CHUNK_SIZE / 8 + 1;
-        std::array<float, CN * CN * CN> cheese, tunA, tunB;
-        std::array<float, UN * UN * UN> ugA, ugB;
+        std::array<float, CN * CN * CN> cheese, tunA, tunB, cheeseLarge;
+        std::array<float, UN * UN * UN> ugA, ugB, ugC;
+        bool large = false; // cheeseLarge sampled
+        i64vec3 origin{0};
+        int step = 1;
+        int regionCount = 0;
+        std::array<CaveRegion, MAX_REGION_CANDIDATES> regions;
+        std::array<u8, UN * UN * UN> regionAt; // nearest candidate at each lattice point (exact warp there)
+        std::array<u8, (UN - 1) * (UN - 1) * (UN - 1)> cellOwner; // owner if all 8 corners agree, else 0xFF
+        // Current column (prepareCaveColumn): the lattices interpolated in x and z, so voxels only interpolate in y.
+        mutable std::array<float, CN> colCheese, colTunA, colTunB, colLarge;
+        mutable std::array<float, UN> colUgA, colUgB, colUgC;
+        mutable int colX = 0, colZ = 0;
+        // Last biome pick (neighbouring voxels of a column mostly share region, layer and depth step).
+        mutable u64 memoKey = ~0ull;
+        mutable int memoBiome = 0;
     };
-    void sampleCaveNoise(CaveNoise& c, i64vec3 origin, int step) const;
+    void sampleCaveNoise(CaveNoise& c, i64vec3 origin, int step, float maxDepthM) const;
+    void prepareCaveColumn(const CaveNoise& c, int x, int z) const; // before carveCave on column (x, z)
+    CaveShape caveShape(float depthM) const; // depthM: warped depth below the surface
+    // Region of a warped level-0 position: nearest feature point among `n` candidates.
+    const CaveRegion& nearestRegion(const CaveRegion* cand, int n, dvec3 p, vec3 warp) const;
+    int regionCandidates(dvec3 lo, dvec3 hi, CaveRegion* out, int maxOut) const; // all regions that can own [lo, hi]
+    // Weighted pick by the region's hash. Surface affinity uses whole metres (depthStep = floor(depth m), -1 below
+    // every affinityDepth), so the pick only changes at metre steps and can be memoised per chunk.
+    int regionBiome(u64 hash, int layer, int surfaceBiome, int depthStep) const;
+    int affinityDepthStep(float depthM) const { return depthM < maxAffinityDepth_ ? static_cast<int>(depthM) : -1; }
+    dvec3 regionCenter(const CaveRegion& r) const { return r.q * regionSize_; } // level-0 voxels
+    // Shared by chunk generation and sampleCaves: is this point (depth below surface in voxels) cave space?
+    bool caveCarved(float cheese, float cheeseLarge, float tunnelA, float tunnelB, float depth, const CaveShape& shape,
+                    const UndergroundBiome& u) const;
+    // Underground biome and liquid of a point: ua/ub/uc = region warp noise, depth in voxels.
+    struct CavePick {
+        int biome = 0;
+        CaveShape shape;
+        float liquidY = -1e30f; // level-0 voxels
+    };
+    CavePick cavePick(const CaveRegion* cand, int n, dvec3 p, float ua, float ub, float uc, float depth,
+                      int surfaceBiome, const CaveNoise* memo = nullptr) const;
+    CavePick pickIn(CavePick k, const CaveRegion& r, float depthM, int surfaceBiome, const CaveNoise* memo) const;
     // Rock voxel `m` at chunk-local (x, y, z), `depth` voxels below the surface: cave air/liquid or `m`; records the
     // underground biome in `ug`.
     MaterialId carveCave(const CaveNoise& c, int x, int y, int z, float depth, float wy, int surfaceBiome, MaterialId m,
@@ -539,10 +597,17 @@ private:
     float riverWidth_, riverValley_, riverDepth_;
     float cliffSlope_;
     float caveMinDepth_, caveFade_, cheeseThreshold_, tunnelWidth_;
+    // Depth layers and regions (D-H2, Caves.cpp).
+    std::vector<CaveLayer> caveLayers_;
+    float layerWarp_ = 12.0f, layerBlend_ = 10.0f; // m
+    float largeFromM_ = 1e9f;                       // shallowest depth (m) where the large cavern noise can matter
+    float maxAffinityDepth_ = 0.0f;                 // deepest affinityDepth of any underground biome (m)
+    dvec3 regionSize_{2200, 700, 2200};             // level-0 voxels
+    float regionJitter_ = 0.85f, regionWarp_ = 300.0f; // warp in level-0 voxels
     int caveMaxLevel_;
 
     NoiseField nCont_, nHills_, nMountMask_, nMount_, nRiver_, nTemp_, nHumid_, nDetail_, nStrata_;
-    NoiseField nCheese_, nTunnelA_, nTunnelB_, nUgA_, nUgB_;
+    NoiseField nCheese_, nTunnelA_, nTunnelB_, nUgA_, nUgB_, nUgC_, nCheeseLarge_;
     NoiseField nTrail_, nOldPath_, nMud_, nGroundMask_;
     NoiseField nMassif_, nRidge_, nUpland_; // relief on the planet map (D-G24)
     float trailWidth_ = 0, oldPathWidth_ = 0, mudDepth_ = 0; // voxels
@@ -608,6 +673,15 @@ private:
     static float vnoise(double x, double z, float scale, u64 seed);
     // Hollows and knolls (voxels) added to the terrain before the hydrology sees it.
     float relief(double x, double z, float h) const;
+    // Kettle relief (D-G26): glacial hollows and channels in landscapes with `water.kettles` (lake districts, taiga).
+    // Part of the base terrain, so both hydrologies see it; 0 without landscape regions (voxels, <= 0).
+    float kettles(double x, double z) const;
+    struct KettleParams {
+        float scale = 0.0f, fine = 0.0f; // voxels: large and small hollows
+        float threshold = 0.25f;         // noise tail that is lowered (share of the area)
+        float stretch = 1.0f;            // channels: the large octave is stretched along a direction per region
+    } kettle_;
+    float kettleMax_ = 0.0f; // deepest kettle of any landscape type (voxels); 0 = off
     // Terrain height (voxels) before special biomes: base terrain + relief + hydrology (erosion, rivers, shores).
     float terrainAt(double x, double z) const;
     // Micro-biome (patch variant) of `biome` at (x, z), or `biome` itself.
@@ -645,6 +719,8 @@ private:
         std::vector<Swap> swaps;
         float sandShare = -1.0f;                   // share of sand plains (< 0: worldgen.json site.sandShare)
         float age = 0.0f;                          // shift of the stand age (D-G9)
+        WaterStyle water;                          // water style (D-G26)
+        float kettles = 0.0f;                      // depth of glacial hollows (voxels, D-G26)
         std::vector<float> vegetation;             // density factor per structure
         std::vector<float> cover;                  // total density factor per vegetation layer
         std::vector<float> patch;                  // area factor per surface biome (micro-biome variants)

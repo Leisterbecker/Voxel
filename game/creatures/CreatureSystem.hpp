@@ -69,7 +69,9 @@ public:
     std::function<void(MaterialId ground, MaterialId plant, dvec3 position, float gain, float pitch)> footstep;
     void update(entt::registry& registry, const CreatureContext& ctx);
     // Spawns `count` creatures of a species near `pos` (console, tests). Returns how many were placed.
-    int spawnNear(entt::registry& registry, const CreatureContext& ctx, const std::string& species, int count, dvec3 pos);
+    // `distance` > 0: within that many meters in front of `yaw` (close-ups of small animals), else 3-10 m around.
+    int spawnNear(entt::registry& registry, const CreatureContext& ctx, const std::string& species, int count, dvec3 pos,
+                  double distance = 0.0, float yaw = 0.0f);
     void clear(entt::registry& registry);
     // Console/tests: every creature (of `species`, empty = all) that has the action `actionId` does it for `seconds`.
     int forceAction(entt::registry& registry, const CreatureContext& ctx, const std::string& actionId, const std::string& species, float seconds);
@@ -132,6 +134,18 @@ public:
         int count = 0;
     };
     const std::vector<CatchCount>& catchCounts() const { return catchCounts_; }
+    // Homes (holes, burrows): searches, found (covered / open), times creatures slipped in.
+    struct HomeStats {
+        int searches = 0, found = 0, covered = 0, entered = 0;
+        double ms = 0, maxMs = 0;
+    };
+    const HomeStats& homeStats() const { return homeStats_; }
+    // Mouse leaps (D-C9 extended): started, caught.
+    int leaps() const { return leaps_; }
+    // Warning calls (D-C12): frames with a caller, alarms raised in listeners by a call.
+    int warnCalls() const { return warnCalls_; }
+    int warnHeard() const { return warnHeard_; }
+    int leapCatches() const { return leapCatches_; }
 
 private:
     // --- Population (CreatureSystem.cpp) ---
@@ -166,6 +180,9 @@ private:
     bool findWater(const CreatureContext& ctx, dvec3 around, double radius, dvec3& water) const;
     // Nearest mud wallow (worldgen ground flags, D-C8) within radius; cached per 16-m home cell for the whole group.
     bool findMud(const CreatureContext& ctx, dvec3 around, double radius, dvec3& mud);
+    // Home entrance (HomeDef) around a point: nearest ground spot beside a `near` material, else in the open.
+    bool findHome(const CreatureContext& ctx, int species, dvec3 around, u64 seed, Home& home) const;
+    void updateHome(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
     bool pathClear(const CreatureContext& ctx, dvec3 a, dvec3 b) const;
     void beginSegment(Motion& m, dvec3 from, dvec3 to, float duration, float arcVoxels);
 
@@ -184,6 +201,7 @@ private:
     std::vector<std::vector<CreatureModel>> models_;
     std::vector<std::vector<std::vector<int>>> modelBuckets_; // species -> (sex*2 + young) -> model indices
     std::vector<bool> trunk_, foliage_;                      // by material id
+    std::vector<std::vector<bool>> homeNear_;                // species -> material id -> beside a home entrance
     std::vector<std::unordered_map<std::string, audio::EventId>> soundIds_;
     std::function<audio::EventId(const std::string&)> findSound_;
     std::unordered_set<std::string> missingSounds_;
@@ -202,8 +220,19 @@ private:
         bool young;
     };
     std::vector<Neighbor> neighbors_;
+    // Warning calls (D-C12): animals in a `warn` action with alarm, collected once per frame.
+    struct AlarmCall {
+        entt::entity e;
+        u16 species;
+        dvec3 pos, danger; // level-0 voxels
+        float range;       // m
+    };
+    std::vector<AlarmCall> calls_;
+    int warnCalls_ = 0, warnHeard_ = 0;
     std::vector<entt::entity> caught_;
     std::vector<CatchCount> catchCounts_;
+    HomeStats homeStats_;
+    int leaps_ = 0, leapCatches_ = 0;
     void senseCreatures(entt::registry& reg, const CreatureContext& ctx, entt::entity e, float light);
     void catchPrey(entt::registry& reg, entt::entity hunter, entt::entity prey);
 

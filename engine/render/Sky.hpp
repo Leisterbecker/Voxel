@@ -85,6 +85,7 @@ struct AtmosphereUniforms {
     vec4 phenoPlants[PhenologyProfile::SIZE]; // x: deciduous leaf cover, y: autumn color, z: blossom, w: brown grass
     vec4 phenoGround[PhenologyProfile::SIZE]; // x: leaf litter depth (m) under deciduous canopy, y: litter age
                                               //    (years), z: leaf-out, w: drought
+    vec4 cloudLight; // D-W22: x: diffuse multiple scattering in clouds, y: its fade with the depth towards the light
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -155,6 +156,8 @@ struct CloudVolumeSettings {
     float extinction = 0.03f;  // 1/m at full density
     float billowSize = 380.0f, detailSize = 90.0f, erosion = 0.6f;
     float lightLength = 0.6f;  // light ray length as a share of the layer thickness
+    float diffuse = 1.5f;      // light of the many further scatterings (isotropic, D-W22; 0 = off)
+    float diffuseFade = 0.25f; // how fast it fades with the optical depth towards the light
 };
 
 struct VolumetricSettings {
@@ -182,7 +185,7 @@ public:
                                 const AtmosphereState& weather, const VolumetricSettings& volumetric) const;
 
     // Redraw the cloud map from scratch over the next frames (after a jump of the camera or the weather).
-    void refreshClouds() { cloudRefresh_ = 16; }
+    void refreshClouds() { cloudRefresh_ = 17; }
     // Clouds along the front axis around `origin` (world xz, m), from the weather controller (D-W13).
     void setFrontProfile(const FrontProfile& p, dvec2 origin) {
         front_ = p;
@@ -275,8 +278,9 @@ private:
 
     vec2 cloudDrift_{0.0f};
     CloudVolumeSettings cloudVolume_;
-    int cloudRefresh_ = 16;     // frames in which the cloud map replaces its texels instead of blending (first frames,
-                                // teleports): every texel is refreshed once in 16 frames
+    int cloudRefresh_ = 17;     // frames in which the cloud map replaces its texels instead of blending (first frames,
+                                // teleports): every texel once in 16 frames, one more because a camera
+                                // jump in the second frame moves old texels over those of the first (D-W22)
     dvec3 lastObserver_{0.0};
     vec3 cloudMotion_{0.0f}; // see AtmosphereUniforms::cloudMotion
     FrontProfile front_;

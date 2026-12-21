@@ -66,7 +66,7 @@
 - [x] Volumetrische Wolken (D-W12): Richtungskarte um die Kamera, Kumulus-Kuppeln und Stratus-Decken aus der Bedeckung
 - [x] Wolkenkarte je Bild mit der Drift verschieben (D-W12, `clouds_advect.comp`)
 - [x] Wolken von oben/innen (D-W21): Karte über die ganze Kugel, Wolkenmeer, Gipfel in Wolken, Gelände in der Wolke
-- [ ] Wolken von oben schöner: Kumulus-Oberseiten (flach, gleichmäßig hell), Licht auf den Kuppen
+- [x] Wolken heller und plastischer: diffuses Mehrfachstreulicht, helle Kuppen von oben, sonnige Ränder von unten (D-W22)
 - [ ] Wolkenschatten auch im indirekten Licht des Himmels
 - [ ] Farbtreues Tonemapping für helle, gesättigte Töne (Sonnennähe wird unter ACES weißlich)
 - [x] LOD-Wechsel an Ellipsoiden um die Kamera: Naht wandert stufenlos, keine Boxkanten-Wände (D17)
@@ -241,7 +241,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [ ] Bestände
   - [ ] Gewässer: Seen aller Größen, Moore/Auen, Gewässerstil je Raum
     - [x] Regionale Wasserkarte: große Seen ohne Kachelkanten, Durchbruch/Verlandung großer Becken, Seeabfluss (D-G25)
-    - [ ] Gewässerstil je Landschaftsraum (Seenplatte, Moor-/Bruchland, Aue, Karst)
+    - [x] Gewässerstil je Landschaftsraum: Seenplatte, Moor- und Bruchland, Karst-Hochfläche (D-G26)
+    - [ ] Auen mit Altarmen und Überschwemmungswiesen
     - [ ] Trogtalseen im Hochgebirge
     - [ ] Verlandungszonen, Moore und Bruchwald als Landschaft
     - [ ] Große Ströme aus der regionalen Abflusskarte
@@ -314,11 +315,15 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Wildschwein (Rotte mit Frischlingen) und Rotfuchs (D-C7)
 - [x] Wildschweine suhlen im Schlamm der Worldgen-Suhlen (D-C8)
 - [ ] Schlammiges Fell nach dem Suhlen (Variante mit dunkleren Beinen/Flanken oder Tönung je Instanz), Malbäume
-- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 1–5: Feldhase, Mäuse, Dachs, Eichelhäher, Specht, Bussard;
-  Wasser; Rothirsch, Krähe, Igel; Fledermäuse, Insekten; Wolf, Luchs)
+- [x] Phase 1 aus `docs/CREATURES_PLAN.md`: Wald- und Rötelmaus, Feldhase, Dachs, Eichelhäher, Buntspecht, Mäusebussard;
+  Heim-Orte (Mauseloch, Dachsbau, Sasse), Mäusesprung, artübergreifende Warnrufe, Gewöhnung, Klettern/Segeln (D-C10 … D-C13)
+- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 2–5: Wasser; Rothirsch, Krähe, Igel; Fledermäuse, Insekten;
+  Wolf, Luchs)
+- [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
 - [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)
-- [ ] Mehr Jagd: Frösche schnappen Grillen (Hüpfer), Fuchs gräbt Mäuse (`mouse` als Sprung aus dem Stand), Reste/Federn
-  am Fangort, Warnrufe der Rotkehlchen beim Räuber, Eltern verteidigen Junge (Bache greift an)
+- [x] Mäusesprung des Fuchses, Warnrufe (Häher, Rotkehlchen, Eichhörnchen, Specht) beim Räuber (D-C10, D-C12)
+- [ ] Mehr Jagd: Frösche schnappen Grillen (Hüpfer), Reste/Federn am Fangort, Eltern verteidigen Junge (Bache greift an),
+  Hassen (Häher/Krähen bedrängen ruhende Greife)
 - [ ] Jahreszeiten (Winterfell, Brunft, Gesang im Frühjahr)
 - [ ] NPCs: Dorfbewohner mit Tagesablauf (Wege, Arbeit, Schlafen), Gespräche
 - [x] Interaktionskarte: Körper drücken Pflanzen weg und treten sie nieder, Zurückfedern (`interactionAt`, D-W8)
@@ -334,3 +339,12 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [ ] Inventar: Gegenstände (`assets/items.json`), Stapel, Schnellleiste; Abbauen gibt Material, Bauen verbraucht es;
       Werkzeuge bestimmen das Abbautempo
 - [ ] Fähigkeiten durch Tun (`assets/skills.json`): Bergbau, Holzfällen, Bauen, Schwimmen, Klettern, Laufen
+
+## Höhlen und Untergrund (Bereich caves, Zielbild `docs/ideas/hoehlen.md`)
+- [x] Höhlencode und Untergrunddaten in eigene Dateien (`Caves.cpp`, `assets/caves.json`, D-H1)
+- [x] Tiefenschichten (Wurzelzone bis Glutkern) und 3D-Großregionen, 10 Untergrundbiome, Leuchtmoos/-wurzeln (D-H2)
+- [ ] Formenbaukasten: Riesenkavernen (auch in groben LOD-Ebenen), Geflechte, Terrassen, Schluchten, Schächte, Geoden
+- [ ] Mikrobiome (Kammern mit eigener Geschichte), Deko über Chunkgrenzen (große Pilze, Kristalle, Säulen)
+- [ ] Wasser und Lava: Untergrundseen, Höhlenflüsse, Wasser- und Lavafälle, Basaltsäulen, Obsidian an Lavarändern
+- [ ] Eingänge über Wasser: Bachschwinden (Bach fließt in die Höhle), Seehöhlen (Wunsch des Nutzers)
+- [ ] Erzadern, Fundorte (Minen, Lager, Schatzräume, Katakomben), später Zwergenstädte

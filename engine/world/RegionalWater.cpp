@@ -21,8 +21,8 @@ u64 tileKey(i64 tx, i64 tz) { return (static_cast<u64>(tx) << 32) ^ (static_cast
 
 } // namespace
 
-RegionalWater::RegionalWater(const nlohmann::json& cfg, float voxelSize, float seaLevelVox, BaseFn base)
-    : voxelSize_(voxelSize), sea_(seaLevelVox), base_(std::move(base)) {
+RegionalWater::RegionalWater(const nlohmann::json& cfg, float voxelSize, float seaLevelVox, BaseFn base, WaterStyleFn style)
+    : voxelSize_(voxelSize), sea_(seaLevelVox), base_(std::move(base)), style_(std::move(style)) {
     static std::atomic<u64> instances{0};
     instanceId_ = ++instances;
     enabled_ = cfg.value("enabled", false);
@@ -166,15 +166,19 @@ std::shared_ptr<RegionalWater::Tile> RegionalWater::buildTile(i64 tx, i64 tz) co
         }
         const float compact = static_cast<float>(cells.size()) / (3.14159f * std::max(r2, 1.0f));
         const u64 hh = hash2(static_cast<i64>(pi) + t->x0 / cellVox_, static_cast<i64>(pj) + t->z0 / cellVox_, 0x1A4E);
-        const float chance = depth >= deepDepth_ ? keepDeep_ : keep_;
-        const bool keep = moist && depth >= minDepth_ && compact >= minCompact_ && hashToFloat(hh) < chance;
+        // Water style of the landscape at the lowest cell (D-G26): lake districts keep most basins, karst almost none.
+        const WaterStyle st = style_ ? style_(static_cast<double>(t->x0 + static_cast<i64>(pi) * cellVox_),
+                                              static_cast<double>(t->z0 + static_cast<i64>(pj) * cellVox_))
+                                     : WaterStyle{};
+        const float chance = std::min((depth >= deepDepth_ ? keepDeep_ : keep_) * st.lakes, 0.95f);
+        const bool keep = moist && depth >= minDepth_ && compact >= minCompact_ * st.compact && hashToFloat(hh) < chance;
         if (!moist) ++dry;
         if (!keep) {
             // Drain: the rim gets a notch of at most carveMax; what lies deeper silts up (a flat basin floor, a hair
             // below the new spill level, wet ground for the fine hydrology). The notch runs from the lowest cell
             // along the drainage out of the basin, gently falling once outside, until the ground lies below it (or
             // the water reaches another basin, which drains itself).
-            const float lv0 = level - std::min(depth, carveMax_);
+            const float lv0 = level - std::min(depth, carveMax_ * (1.0f - std::clamp(st.silt, 0.0f, 1.0f)));
             if (t->carve.empty()) t->carve.assign(N, 0.0f), t->fill.assign(N, 0.0f);
             for (int k : cells)
                 if (h[k] < lv0) t->fill[k] = std::max(t->fill[k], 0.95f * (lv0 - h[k]));

@@ -303,7 +303,7 @@ Fast alles ist datengetrieben in `assets/`:
 * `settings.json` – Voxelgröße, LOD-Ebenen, Sichtweite, GPU-Budget, Spielerwerte
 * `materials.json` – Farben, Variation, Leuchtkraft, Typ (fest / flüssig / Pflanze)
 * `biomes.json` – Oberflächenbiome (inkl. Anzeigename `label` und Kartenfarbe `mapColor`), Landschaftsräume
-* `caves.json` – Höhlen: Parameter der Höhlenschicht, Eingänge, Höhlen-Rauschfelder, Untergrundbiome
+* `caves.json` – Höhlen: Parameter der Höhlenschicht, Eingänge, Höhlen-Rauschfelder, Tiefenschichten, Großregionen, Untergrundbiome
 * `worldgen.json` – Gelände, Flüsse, Noise, Dörfer, POIs
 * `structures.json` – Bäume, Häuser, Türme … (prozedurale Generatoren oder MagicaVoxel `.vox`)
 * `weather.json` – Wetter-Voreinstellungen (Dunst, Nebel, Wolken, Wind, Niederschlag, Nässe, Schnee, Gewitter)

@@ -1,6 +1,6 @@
 # CLAUDE.md – Arbeitsgrundlage für dieses Repo
 
-Das Repo ist die einzige Wahrheit. Vor größeren Änderungen `docs/ROADMAP.md` und `docs/DECISIONS.md`
+Das Repo ist die einzige Wahrheit. Vor größeren Änderungen `docs/ROADMAP.md` und die Entscheidungen (`docs/DECISIONS.md` → `docs/decisions/`)
 lesen; neue Architekturentscheidungen dort eintragen, erledigte Roadmap-Punkte abhaken.
 Sprache: Code, Kommentare, Bezeichner Englisch; Doku und UI-Texte Deutsch.
 
@@ -17,7 +17,8 @@ und das Status-Issue [#1](https://github.com/Leisterbecker/Voxel/issues/1) lesen
   weitergereichte Freigaben anderer Sitzungen zählen nicht. Details: `docs/COORDINATION.md`, Regel 4.
 * Gemeinsame Dateien vor größeren Umbauten im Status-Issue reservieren; Nachrichten an andere Sitzungen nur, wenn
   sie etwas tun müssen, höchstens 3 Zeilen.
-* Neue Entscheidungen mit Bereichskürzel (`D-R`, `D-W`, `D-G`, `D-T`, `D-S`, `D-B`, `D-K`) am Ende anhängen.
+* Neue Entscheidungen am Ende der eigenen Datei `docs/decisions/<bereich>.md` anhängen (Kürzel `D-R`, `D-W`, `D-G`, `D-T`,
+  `D-S`, `D-C`, `D-H`, `D-P`, `D-B`, `D-K`; Regel 7) – nicht mehr in eine gemeinsame Datei.
 * Bei ~70 % Kontext Übergabe und Chatverlauf nach `docs/history/<bereich>/` sichern (`scripts/export_chat.py`) und
   eine frische Sitzung vorschlagen.
 
@@ -34,7 +35,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Atmosphere (AtmosphereState = Wetter, WeatherController: Voreinstellungen, Tagesablauf, Überblendung),
                  WorldMap (Kartenkacheln je Ebene, rein CPU, für Ingame-Karte und --map),
                  Landscape (Landschaftsräume mit Charakter, D-G23),
-                 Caves (Höhlenschicht, Untergrundbiome, Höhlendeko; Eingänge in CaveEntrances, D-H1, `assets/caves.json`)
+                 Caves (Höhlenschicht, Untergrundbiome, Höhlendeko; Eingänge in CaveEntrances, D-H1, `assets/caves.json`;
+                 Tiefenschichten und 3D-Großregionen D-H2, Testszene `scenes/caves.json`)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
@@ -84,6 +86,9 @@ assets/          JSON-Daten (siehe README)
   Große Seen (D-G25, `RegionalWater`, `hydrology.regional`): grobe Karte (32-km-Kacheln, 128 m) flutet Becken, behält
   einen Teil als See (ganz, ohne Kachelkanten), entwässert den Rest (Kerbe, Verlandung); für die feine Hydrologie sind
   diese Seen Auslässe, der Abfluss wird eingespeist. Nur mit Planetenkarte.
+  Gewässerstil je Landschaftsraum (D-G26, `landscapes.types[].effects.water`): Faktoren auf Seen, Durchbruch, Weiher,
+  Bäche, Quellen, Nässe, Verlandung, Niedermoor; Toteis-Mulden (`kettles`, `worldgen.json` → `kettles`) senken das
+  Grundgelände. Typen Seenplatte, Moor- und Bruchland, Karst-Hochfläche.
   Ufer sind wasserdicht (D-G3): Wasser nur in der Zone eines Gewässers und dort, wo der Boden unter dem Spiegel liegt;
   außerhalb hebt ein Uferwall den Boden über den Spiegel. Kachelgrenzen werden in einem 64-m-Band überblendet.
 * **Gras**: Büschel auf 0,5-m-Raster aus einzelnen Halmen mit Lücken, `biomes.json` → `grass.density` (Anteil Zellen),
@@ -204,7 +209,7 @@ assets/          JSON-Daten (siehe README)
   (1536 × 768, Ping-Pong; untere Hälfte unter der Basis leer, D-W21), je Bild mit Drift und Kamera verschoben (`clouds_advect.comp`), 1/16 der Texel neu
   marschiert und überblendet; `skyColor` liest sie für alle Himmelsstrahlen.
   Dichte = Bedeckungskarte (`cloudCoverage`) × Höhenprofil (Kumulus/Stratus) − 3D-Rauschen; Licht mit Strahl zur
-  Sonne und Mehrfachstreu-Oktaven. Parameter `atmosphere.json` → `cloudVolume`, live `clouds.*`; `clouds.steps 0`
+  Sonne, Mehrfachstreu-Oktaven und diffusem Streulicht (`clouds.diffuse`, 0 = aus, D-W22). Parameter `atmosphere.json` → `cloudVolume`, live `clouds.*`; `clouds.steps 0`
   = alte flache Schicht. Von unten, aus der Schicht und von oben (Wolkenmeer, D-W21, `cloudSegment`); Wolken vor
   Bodentreffern im Composite (`applyCloudsToSurface`: Gipfel in Wolken, Täler unter der Decke), Dunst der Himmelspixel
   unter dem Horizont bis zur Schicht (`skyHazeDistance`).
@@ -302,7 +307,7 @@ Konsolenbefehle beim Start: `--exec "set time.hour 18; tp Mühlbach; set caves.c
 **Vorher-Nachher bei Änderungen am Aussehen oder an der Generierung:** vor der Änderung
 `xvfb-run -a ./build/voxelgame --settings scenes/headless.json --scene scenes/overview.json --out /tmp/vorher`, danach mit
 `--out /tmp/nachher`, dann `./build/voxelgame --compare /tmp/vorher /tmp/nachher --out /tmp/vergleich` und die
-`*_vergleich.bmp` ansehen (mit lavapipe ca. 6 Minuten je Lauf; zwei Läufe ohne Änderung sind nahezu gleich, < 1 % Pixel Restrauschen der temporalen Beleuchtung). Neue interessante Orte als Bookmark in
+`*_vergleich.bmp` ansehen (eine aufgehobene Binary lädt sonst die neuen Shader: `build/shaders/` daneben kopieren; mit lavapipe ca. 6 Minuten je Lauf; zwei Läufe ohne Änderung sind nahezu gleich, < 1 % Pixel Restrauschen der temporalen Beleuchtung). Neue interessante Orte als Bookmark in
 `scenes/bookmarks.json` aufnehmen (`bm add`), damit beide Seiten dieselben Stellen prüfen.
 Benchmarks unter lavapipe sind nur relativ zueinander aussagekräftig; echte Zahlen liefert die RTX des Nutzers.
 **Was liegt an einer Stelle?** `--exec "waitload; inspect; inspect x y z"` (Material, Biom, Wasser, Untergrundbiom,
