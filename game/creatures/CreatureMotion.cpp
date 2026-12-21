@@ -1066,10 +1066,11 @@ void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, en
         return;
     }
 
-    // `clearance`: height (m) above start and goal for the free-path test (grass hides small prey and blocks low rays).
-    auto flyTo = [&](dvec3 to, Motion::Mode landing, double clearance = 0.3) {
+    // The free-path test starts and ends 0.9 m above ground spots: grass there would block every lower ray.
+    auto flyTo = [&](dvec3 to, Motion::Mode landing) {
         const dvec3 from = tr.position + dvec3(0, 0.05 * toV, 0);
-        if (!pathClear(ctx, from + dvec3(0, clearance * toV, 0), to + dvec3(0, clearance * toV, 0))) return false;
+        const double startUp = m.mode == Motion::Mode::Ground ? 0.9 : 0.3, endUp = landing == Motion::Mode::Ground ? 0.9 : 0.3;
+        if (!pathClear(ctx, from + dvec3(0, startUp * toV, 0), to + dvec3(0, endUp * toV, 0))) return false;
         const double dist = glm::length(to - from) * voxelSize_;
         m.mode = Motion::Mode::Air;
         m.landing = landing;
@@ -1116,22 +1117,36 @@ void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, en
         m.circleRadius = hr.range(14.0f, 28.0f);
         m.circleAlt = hr.range(22.0f, 38.0f);
         m.circle = c.home + rotateY(dvec3(hr.range(0.0f, sp.homeRadius * 0.4f) * toV, 0, 0), hr.uniform() * 2 * PI);
-        m.circleAngle = static_cast<float>(std::atan2(tr.position.z - m.circle.z, tr.position.x - m.circle.x));
-        const double ground = ctx.generator->surfaceAt(m.circle.x, m.circle.z).height;
-        const dvec3 entry(m.circle.x + std::cos(m.circleAngle) * m.circleRadius * toV, ground + m.circleAlt * toV,
-                          m.circle.z + std::sin(m.circleAngle) * m.circleRadius * toV);
-        // Up through the canopy: first straight up, then out.
-        const dvec3 up = tr.position + dvec3(0, 5.0 * toV, 0);
-        if (pathClear(ctx, tr.position + dvec3(0, 0.9 * toV, 0), up) || m.mode == Motion::Mode::Air) {
+        const float nearest = static_cast<float>(std::atan2(tr.position.z - m.circle.z, tr.position.x - m.circle.x));
+        const double height = ctx.generator->surfaceAt(m.circle.x, m.circle.z).height + m.circleAlt * toV;
+        auto entryAt = [&](float angle) {
+            return dvec3(m.circle.x + std::cos(angle) * m.circleRadius * toV, height, m.circle.z + std::sin(angle) * m.circleRadius * toV);
+        };
+        auto climbTo = [&](dvec3 to) {
             m.mode = Motion::Mode::Air;
             m.landing = Motion::Mode::Air;
+            const double dist = glm::length(to - tr.position) * voxelSize_;
+            beginSegment(m, tr.position, to, static_cast<float>(dist / (sp.speed(Gait::Fly) * 0.6f) + 0.5), 0.0f);
+        };
+        // A free line to the circle (nearest point first, then around it); from the ground start above the grass.
+        const dvec3 start = tr.position + dvec3(0, (m.mode == Motion::Mode::Air ? 0.0 : 0.9) * toV, 0);
+        for (int k = 0; k < 8; ++k) {
+            const float angle = nearest + (k % 2 ? 1.0f : -1.0f) * static_cast<float>((k + 1) / 2) * PI / 4;
+            if (!pathClear(ctx, start, entryAt(angle))) continue;
+            m.circleAngle = angle;
             m.soaring = true;
-            const double dist = glm::length(entry - tr.position) * voxelSize_;
-            beginSegment(m, tr.position, entry, static_cast<float>(dist / (sp.speed(Gait::Fly) * 0.6f) + 1.0), static_cast<float>(4.0 * toV));
+            climbTo(entryAt(angle));
             playSound(reg, e, "flap");
-        } else {
-            b.pauseIn = 2.0f;
+            return;
         }
+        // Under the canopy: straight up above the treetops first, the circle follows from there.
+        const dvec3 above(tr.position.x, std::max(height, tr.position.y + 1.0 * toV), tr.position.z);
+        if (m.mode != Motion::Mode::Air && pathClear(ctx, start, above)) climbTo(above);
+        else if (m.mode == Motion::Mode::Air) {
+            m.circleAngle = nearest; // already up there: no way around is free, take the direct one
+            m.soaring = true;
+            climbTo(entryAt(nearest));
+        } else b.pauseIn = 2.0f; // crowns above: wait (or another action takes it to a perch)
         return;
     }
 
@@ -1254,7 +1269,7 @@ void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, en
             break;
         }
         // Aim where the prey is; a short wait on the perch first (head turned towards it).
-        if (flyTo(reg.get<Transform>(prey).position, Motion::Mode::Ground, 0.9)) b.rushTime = 0.01f;
+        if (flyTo(reg.get<Transform>(prey).position, Motion::Mode::Ground)) b.rushTime = 0.01f;
         else b.pauseIn = 1.0f;
         break;
     }

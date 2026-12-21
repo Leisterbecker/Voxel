@@ -1928,7 +1928,7 @@ Specht und Bussard (Phase 1) brauchen keine neuen Aktionstypen: Das Feld `tree` 
 `wander` mit Gangart `fly` bedeutet Segeln. Das Segeln ist keine Folge von Flugsegmenten, sondern eine Kreisbahn um einen
 Thermikpunkt, die je Bild fortgeschrieben wird (Höhe über der Generatoroberfläche, damit auch über ungeladenem Gelände),
 mit stehenden Flügeln (`wingBeat` je Art statt fester 13 Hz). Jagd und Ansitz starten aus dem Kreis wie von einer Warte;
-weil der Bussard aus der Luft sieht, gilt dort keine Sichtprüfung (wie schon beim Kauz im Flug). Flugwege für Jagd und
-Aufsteigen werden 0,9 m über Start und Ziel geprüft, sonst blockiert das Gras jeden Strahl und der Greif bleibt am
+weil der Bussard aus der Luft sieht, gilt dort keine Sichtprüfung (wie schon beim Kauz im Flug). Flugwege
+aller Vögel werden an Bodenpunkten 0,9 m über Start und Ziel geprüft, sonst blockiert das Gras jeden Strahl und der Greif bleibt am
 Boden. Das Vogelmodell ist eine gemeinsame Funktion `buildBirdShape` (Rotkehlchen-Aufbau, Maßstab und Färbefunktionen
 je Art), damit alle Vogelposen ohne Anpassung passen.

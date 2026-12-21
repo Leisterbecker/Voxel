@@ -121,10 +121,10 @@ Gefahr in einer halben Sekunde zurück. Ohne Eintrag (Frosch, Kauz, Grille, Mäu
 ausgeführt: Der Vogel fliegt einen Stamm im Umkreis von 18 m an (Oberfläche auf seiner Seite, 1–5 m hoch), sitzt aufrecht
 (Pose Klettern: Körper senkrecht, Schwanz als Stütze, Hackserien mit dem Kopf) und rückt in Sprüngen von 6–14 cm hinauf,
 bis der Stamm endet oder er 5–9 m erreicht; dann nimmt er den nächsten Stamm. Eine Aktion vom Typ `wander` mit Gangart
-`fly` ist Segeln (Bussard): steil durch das Kronendach hinauf in einen Kreis (14–28 m Radius, 22–38 m über dem Boden)
+`fly` ist Segeln (Bussard): auf freiem Weg (sonst erst senkrecht über die Wipfel) hinauf in einen Kreis (14–28 m Radius, 22–38 m über dem Boden)
 um den Heimatpunkt, der langsam mit der Thermik wandert; die Flügel stehen still (`wingBeat` legt sonst den
 Flügelschlag fest). Aus dem Kreis heraus stößt er mit `hunt` auf Beute; Rufe der Segelaktion sind im Flug erlaubt.
-Flugwege werden für Jagd und Abflug 0,9 m über Start und Ziel geprüft (Gras blockiert sonst jeden Strahl).
+Flugwege aller Vögel werden an Bodenpunkten 0,9 m über Start und Ziel geprüft (Gras blockiert sonst jeden Strahl).
 
 **Mäusesprung** (D-C10): `diet.leap` nennt Beute, die nicht gehetzt, sondern angesprungen wird (Fuchs: Mäuse, Grillen).
 Der Jäger schleicht bis `distance`, steht `listen` s still (lauscht, Kopf zur Beute), springt dann im hohen Bogen
@@ -187,7 +187,8 @@ nächste Tiere zuerst. `CreatureSystem::instances` liefert dieselben Daten als M
   nahe dem Spawn. Loggt je Sekunde die nächsten drei Tiere jeder Art (Abstand, Höhe, Aktion, Modus, Gefahr,
   Bedürfnisse, Tempo) und am Ende die Sekunden je Aktion, die ausgelösten Klänge, Schlammsuchen samt gefundener
   Suhlen und die Navigationsstatistik.
-* Im Spiel: `creature spawn <art> [n] [abstand]` (mit Abstand: so viele Meter vor der Kamera, für Nahaufnahmen), `creature do <aktion> [art] [sekunden]` (Aktion erzwingen, Gefahr bricht ab;
+* Im Spiel: `creature spawn <art> [n] [abstand]` (mit Abstand: so viele Meter vor der Kamera, für Nahaufnahmen), `creature look [art] [abstand]` (Kamera auf
+  das nächste Tier; mit Abstand schwebt sie daneben, z. B. für Bilder kreisender Bussarde), `creature do <aktion> [art] [sekunden]` (Aktion erzwingen, Gefahr bricht ab;
   `wallow` setzt den Suhlbedarf auf 1), `set creatures.ignorePlayer 1` (Tiere übersehen den Spieler – für Bilder aus
   der Nähe), `creature clear`, `creature reload` (creatures.json neu), `creatures [filter]`
   (Liste mit Zustand), `set creatures.labels 1` (Beschriftung über den Tieren), `creatures.enabled`,

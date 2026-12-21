@@ -69,8 +69,8 @@ void Game::registerCreatureCommands() {
         return v;
     };
     c.addCommand(
-        "creature", "creature spawn <art> [anzahl] [abstand] | creature do <aktion> [art] [sekunden] | creature clear | creature reload",
-        "Tiere setzen (3-10 m um den Spieler, mit Abstand in Metern davor im Blick), eine Aktion erzwingen (z. B. wallow), alle entfernen oder creatures.json neu laden",
+        "creature", "creature spawn <art> [anzahl] [abstand] | creature do <aktion> [art] [sekunden] | creature look [art] [abstand] | creature clear | creature reload",
+        "Tiere setzen (3-10 m um den Spieler, mit Abstand in Metern davor im Blick), eine Aktion erzwingen (z. B. wallow), Kamera auf das naechste Tier richten (mit Abstand: daneben schweben), alle entfernen oder creatures.json neu laden",
         [this](const Args& a) {
             if (a.size() >= 2 && a[1] == "reload") {
                 if (creatures_) creatures_->clear(registry_);
@@ -96,11 +96,51 @@ void Game::registerCreatureCommands() {
                 log::info("{} Tiere: {} fuer {:.0f} s", n, a[2], seconds);
                 return;
             }
-            throw std::runtime_error("creature spawn <art> [anzahl] | creature do <aktion> [art] [sekunden] | creature clear | creature reload");
+            if (a.size() >= 2 && a[1] == "look") {
+                // Aim the camera at the nearest visible animal; with a distance, move the camera (flying) next to it.
+                const Transform ptr = registry_.get<Transform>(player_);
+                const dvec3 eyeOffset = players_->eyePosition(ptr, registry_.get<CharacterBody>(player_)) - ptr.position;
+                entt::entity best = entt::null;
+                double bestD = 1e30;
+                for (auto [e, cr, tr, m] : registry_.view<creatures::Creature, Transform, creatures::Motion>().each()) {
+                    if (a.size() >= 3 && creatures_->species(cr.species).id != a[2]) continue;
+                    if (m.mode == creatures::Motion::Mode::Hidden) continue;
+                    const double d = glm::length(tr.position - ptr.position);
+                    if (d < bestD) {
+                        bestD = d;
+                        best = e;
+                    }
+                }
+                if (best == entt::null) throw std::runtime_error("Kein sichtbares Tier dieser Art in der Naehe");
+                const auto& tr = registry_.get<Transform>(best);
+                const dvec3 target = tr.position + dvec3(0, creatures_->model(registry_.get<creatures::Creature>(best)).height * 0.5 / voxelSize_, 0);
+                dvec3 eye = ptr.position + eyeOffset;
+                if (a.size() >= 4) {
+                    // From the front side; clinging birds face the trunk, so from behind them.
+                    const bool clings = registry_.get<creatures::Motion>(best).mode == creatures::Motion::Mode::Climb;
+                    const double dist = std::stod(a[3]) / voxelSize_;
+                    for (int i = 0; i < 8; ++i) { // the first direction without leaves or grass in between
+                        const double angle = tr.yaw + (clings ? 2.3 : 1.0) + i * 0.785;
+                        const dvec3 dir = glm::normalize(dvec3(std::sin(angle), 0.25, -std::cos(angle)));
+                        if (i == 0 || !world_->raycast(target, dir, dist + 2.0)) eye = target + dir * dist;
+                        if (!world_->raycast(target, dir, dist + 2.0)) break;
+                    }
+                }
+                const dvec3 d = target - eye;
+                CameraKey k = camera();
+                k.pos = (eye - eyeOffset) * static_cast<double>(voxelSize_);
+                k.yaw = static_cast<float>(glm::degrees(std::atan2(d.x, -d.z)));
+                k.pitch = static_cast<float>(glm::degrees(std::atan2(d.y, std::hypot(d.x, d.z))));
+                setCamera(k);
+                log::info("Blick auf {}", creatures_->describe(registry_, best));
+                return;
+            }
+            throw std::runtime_error("creature spawn <art> [anzahl] [abstand] | creature do <aktion> [art] [sekunden] | creature look [art] [abstand] | "
+                                     "creature clear | creature reload");
         },
         [speciesIds] {
             auto v = speciesIds();
-            v.insert(v.begin(), {"spawn", "do", "clear", "reload"});
+            v.insert(v.begin(), {"spawn", "do", "look", "clear", "reload"});
             return v;
         });
     c.addCommand("nav", "nav <x> <z> [art]", "Pfad vom Spieler zu x z (Meter) fuer eine Tierart (Standard: Reh); Laenge, Punkte, Zeit",
