@@ -1,15 +1,21 @@
 {
-  "//": "Hoehlen-Testszene (Bereich caves, D-H2): je eine Aufnahme pro Tiefenschicht und typischem Untergrundbiom. Ohne GPU: xvfb-run -a voxelgame --settings scenes/headless.json --scene scenes/caves.json --out dir. Stellen aus docs/history/caves/tools/cavefind.cpp; nach Aenderungen an der Hoehlengenerierung neu suchen.",
+  "//": "Hoehlen-Testszene (Bereich caves, D-H2): je eine Aufnahme pro Tiefenschicht und typischem Untergrundbiom (Formen D-H4), dazu die Eingaenge ueber Wasser (w*, D-H3). Ohne GPU: xvfb-run -a voxelgame --settings scenes/headless.json --scene scenes/caves.json --out dir. Stellen aus docs/history/caves/tools/cavefind.cpp und watercaves.cpp, Pruefung mit spotcheck.cpp, helle Vorschau mit cavepreview.cpp; nach Aenderungen an der Hoehlengenerierung neu suchen.",
   "size": [960, 540],
   "defaults": { "hour": 12, "debugView": 0 },
   "shots": [
-    { "name": "1_wurzelreich_8m", "pos": [-24.05, 304.10, 78.45], "look": [165, -6] },
+    { "name": "1_wurzelreich_8m", "pos": [-24.05, 304.10, 78.45], "look": [0, -6] },
     { "name": "2_mooshoehle_35m", "pos": [-48.15, 288.10, -22.55], "look": [345, -6] },
-    { "name": "2_tropfstein_54m", "pos": [27.25, 259.30, 27.05], "look": [60, -6] },
-    { "name": "3_pilzwald_84m", "pos": [53.95, 227.30, 25.75], "look": [210, -6] },
-    { "name": "3_kristall_123m", "pos": [2.95, 195.30, -51.05], "look": [270, -6] },
-    { "name": "4_leuchtgrotte_258m", "pos": [-23.45, 54.50, 54.25], "look": [15, -6] },
-    { "name": "5_basalthalle_348m", "pos": [-73.75, -22.30, -74.05], "look": [300, -6] },
-    { "name": "5_magma_448m", "pos": [-76.25, -127.90, 53.05], "look": [90, -6] }
+    { "name": "2_tropfstein_53m", "pos": [623.85, 288.10, 623.85], "look": [315, -6] },
+    { "name": "3_sinterterrassen_130m", "pos": [-75.85, 188.90, 1.65], "look": [90, -6] },
+    { "name": "3_pilzwald_84m", "pos": [52.85, 227.30, 2.95], "look": [330, -6] },
+    { "name": "4_kristall_175m", "pos": [748.95, 172.90, 774.95], "look": [90, -6] },
+    { "name": "4_leuchtgrotte_161m", "pos": [620.95, 179.90, 621.35], "look": [45, -6] },
+    { "name": "5_basalthalle_430m", "pos": [596.45, -73.40, 647.45], "look": [30, -6] },
+    { "name": "5_magma_322m", "pos": [777.45, 16.10, 697.75], "look": [165, -6] },
+    { "name": "w1_bachschwinde", "pos": [-123.70, 343.82, 980.52], "look": [-113, -12] },
+    { "name": "w2_hoehlenbach", "pos": [-856.62, 313.44, 390.14], "look": [-98, 8] },
+    { "name": "w3_hoehlensee", "pos": [-825.14, 288.05, 389.77], "look": [-107, 8] },
+    { "name": "w4_seegrotte", "pos": [-761.25, 300.06, -5077.91], "look": [-55, -12] },
+    { "name": "w5_unterwasserhoehle", "pos": [-1458.52, 300.06, -4762.46], "look": [-30, -22] }
   ]
 }

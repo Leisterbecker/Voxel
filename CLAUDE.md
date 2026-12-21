@@ -35,7 +35,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  WorldMap (Kartenkacheln je Ebene, rein CPU, für Ingame-Karte und --map),
                  Landscape (Landschaftsräume mit Charakter, D-G23),
                  Caves (Höhlenschicht, Untergrundbiome, Höhlendeko; Eingänge in CaveEntrances, D-H1, `assets/caves.json`;
-                 Tiefenschichten und 3D-Großregionen D-H2, Testszene `scenes/caves.json`)
+                 Tiefenschichten und 3D-Großregionen D-H2, Testszene `scenes/caves.json`), CaveFeatures (Tropfsteine, Kristalle,
+                 Pilze … an weltweiten Ankern, D-H4), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe

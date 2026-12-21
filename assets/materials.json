@@ -195,6 +195,18 @@
     { "name": "glowmoss", "color": "#5ccf8c", "variation": 0.14, "emissive": 0.35, "acoustic": "grass" },
     { "name": "flowstone", "color": "#dcc9a2", "variation": 0.07, "tint": 0.1, "acoustic": "stone" },
     { "name": "obsidian", "color": "#1d1626", "variation": 0.06, "acoustic": "glass" },
-    { "name": "ember_crystal", "color": "#ff8a3c", "variation": 0.12, "emissive": 1.6, "acoustic": "glass" }
+    { "name": "ember_crystal", "color": "#ff8a3c", "variation": 0.12, "emissive": 1.6, "acoustic": "glass" },
+    { "name": "flowstone_dark", "color": "#a57c49", "variation": 0.09, "tint": 0.1, "acoustic": "stone" },
+    { "name": "flowstone_white", "color": "#ece5d6", "variation": 0.05, "acoustic": "stone" },
+    { "name": "ochre_rock", "color": "#96582f", "variation": 0.12, "tint": 0.15, "acoustic": "stone" },
+    { "name": "shale", "color": "#4b4e57", "variation": 0.09, "tint": 0.1, "acoustic": "stone" },
+    { "name": "quartz", "color": "#dcd8e4", "variation": 0.08, "emissive": 0.05, "acoustic": "glass" },
+    { "name": "crystal_blue", "color": "#6fbdf2", "variation": 0.14, "emissive": 0.6, "acoustic": "glass" },
+    { "name": "crystal_rose", "color": "#f08fb6", "variation": 0.14, "emissive": 0.5, "acoustic": "glass" },
+    { "name": "mushroom_cap_violet", "color": "#7a4ca6", "variation": 0.10, "tint": 0.1, "acoustic": "fungus" },
+    { "name": "mushroom_cap_pale", "color": "#d6c896", "variation": 0.08, "tint": 0.1, "acoustic": "fungus" },
+    { "name": "glow_gills", "color": "#86f0cc", "variation": 0.10, "emissive": 1.1, "acoustic": "fungus" },
+    { "name": "cave_moss", "color": "#46683a", "variation": 0.14, "tint": 0.2, "acoustic": "grass" },
+    { "name": "hoarfrost", "color": "#eaf4fb", "variation": 0.05, "emissive": 0.03, "acoustic": "snow" }
   ]
 }

@@ -2159,8 +2159,8 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
             }
         }
 
-    // Cave surfaces and decorations (near levels only, Caves.cpp).
-    if (caves && level <= 1) decorateCaves(ws, ug, level, origin);
+    // Cave surfaces and decorations (near levels only, Caves.cpp, CaveFeatures.cpp).
+    if (caves && level <= 2 && paintCaves(ws, ug, level, origin, caveNoise, *col)) placeCaveFeatures(ws, level, origin);
 
     // Grass blades and flowers on top of the surface (levels 0 and 1).
     if (level <= 1) {
@@ -2482,7 +2482,7 @@ std::vector<PointOfInterest> WorldGenerator::pointsOfInterest(dvec3 center, doub
     for (const Spring& sp : springsNear(center, radius))
         if (sp.radius >= springPoiRadius_) out.push_back({"spring", "Quelltopf", sp.center});
     for (const Waterfall& f : waterfallsNear(center, radius))
-        if (f.drop >= fallPoiDrop_) out.push_back({"waterfall", "Wasserfall", f.lip});
+        if (f.drop >= fallPoiDrop_ && !f.underground) out.push_back({"waterfall", "Wasserfall", f.lip});
     for (const dvec3& m : mesasNear(center.x - radius, center.z - radius, center.x + radius, center.z + radius))
         if (glm::length(dvec2(m.x - center.x, m.z - center.z)) <= radius) out.push_back({"mesa", "Tafelberg", m});
     std::sort(out.begin(), out.end(), [&](const auto& a, const auto& b) {
@@ -2624,6 +2624,17 @@ std::vector<WorldGenerator::Waterfall> WorldGenerator::waterfallsNear(dvec3 cent
         if (glm::length(dvec2(f.lip.x - center.x, f.lip.y - center.z)) > radius) continue;
         out.push_back({dvec3(f.lip.x, f.top, f.lip.y), f.top - f.bottom, f.halfWidth * 2.0f, f.dir});
     }
+    // Falls of sinking streams inside their caves (D-H3).
+    std::vector<const CaveEntrance*> es;
+    waterEntrancesNear(center.x - radius, center.z - radius, center.x + radius, center.z + radius, es);
+    for (const CaveEntrance* e : es)
+        for (size_t i = 0; i + 1 < e->basins.size(); ++i) {
+            const CaveEntrance::Basin& b = e->basins[i];
+            if (!b.lip) continue;
+            const dvec3 lip = e->origin + dvec3(b.lipPos.x, b.level, b.lipPos.y);
+            if (glm::length(lip - center) > radius) continue;
+            out.push_back({lip, b.level - e->basins[i + 1].level, b.lipHalf * 2.0f, b.lipDir, true});
+        }
     return out;
 }
 
