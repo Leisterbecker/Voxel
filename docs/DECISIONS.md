@@ -1822,7 +1822,8 @@ Wolken lagen nie vor Gelände.
   dem Treffer ist die Gleichverteilung grob.
 - Geprüft: `overview.json` vorher/nachher ohne Bildunterschiede; über Haufenwolken (3200 m) erstmals Wolken unter der
   Kamera; Schichtwolken (1700 m, Decke darunter) als geschlossenes Wolkenmeer; tief gelegte Decke (Basis 25 m über dem
-  Bezug) – ferne Hügel versinken in der Wolke, vorher klarer Himmel.
+  Bezug) – ferne Hügel versinken in der Wolke. (Das „Vorher“-Bild dazu war ungültig: alte Binary mit neuen Shadern;
+  für Vergleiche Binary **und** `shaders/` zusammen kopieren, D-W22.)
 - Offen: Kumulus von oben wirken flach und gleichmäßig hell (gleich hohe Oberseiten, Licht ohne Kuppenschattierung) –
   eigenes Abstimmungsstück; Gelände jenseits der Clipmap fehlt aus großer Höhe (Fernfeld, Rendering); Wolkenschatten
   im Himmelslicht.
@@ -1912,3 +1913,23 @@ Welt in zwei Ebenen (Zielbild `docs/ideas/hoehlen.md`):
   (Standplatz und offenste Blickrichtung je Schicht und Biom).
 - Offen: Höhlen entstehen nur bis Ebene 2 (`maxLevel`), Riesenkavernen aus der Ferne brauchen gröbere Ebenen
   (Etappe 3, Formenbaukasten); Mikrobiome; Deko über Chunkgrenzen hinweg (große Pilze, Kristalle).
+
+
+## D-W22 – Diffuses Mehrfachstreulicht in den Wolken
+Von oben wirkten Haufenwolken aus jeder Richtung gleich grau. Die drei Streuoktaven (D-W12) geben an einer dichten
+Oberseite überschlagen nur ≈ 0,075 der Sonnenstrahlung als Leuchtdichte zurück; eine Wolke mit Albedo 0,8 läge bei
+≈ 0,16. Das Licht der vielen weiteren Streuungen fehlte.
+- **Zusätzlicher Anteil** in `marchClouds`: isotrop, `diffuse / 4π · exp(−diffuseFade · τ)` mit der optischen Tiefe τ
+  zur Sonne, die ohnehin berechnet wird (je Probe eine Exponentialfunktion mehr). Oberseiten und sonnige Ränder werden
+  hell, abgewandte Flanken und Mulden bleiben dunkler (Plastik), dicke Unterseiten liegen zu tief und ändern sich kaum.
+- **Parameter** `atmosphere.json` → `cloudVolume.diffuse` (1,5) und `diffuseFade` (0,25), live `clouds.diffuse`,
+  `clouds.diffuseFade`; `clouds.diffuse 0` ist das alte Bild. Uniform `cloudLight` am Ende des Atmosphären-Blocks.
+- Geprüft mit `clouds.diffuse` 0 und 1,5 im selben Lauf: Haufenwolken von oben, aus der Nähe und von unten, Abend,
+  geschlossene Decke von oben und unten, Gewitter, `overview.json`. Mittags heller und plastischer, Decke und Gewitter
+  leicht heller, Abendstimmung bleibt, Höhlen unverändert.
+- **Punktraster behoben** (Fehler seit D-W12): Sprang die Kamera (< 300 m) zusammen mit Uhrzeit oder Wolkenparametern,
+  behielt ein Sechzehntel der Texel das alte Licht. Das Auffrischen beginnt ein Bild vor der Kamerabewegung; im zweiten
+  Bild schob `clouds_advect` alte Texel über die eben erneuerten. `refreshClouds` läuft jetzt 17 statt 16 Bilder.
+- Offen: Die Oberseiten sind weiter eher eben; die Kosten auf der RTX sind nicht gemessen (eine Exponentialfunktion je
+  Probe).
+- Verworfen: wechselnde Kuppenhöhe über 2D-Rauschen (kein sichtbarer Unterschied – es fehlte Licht, nicht Form).
