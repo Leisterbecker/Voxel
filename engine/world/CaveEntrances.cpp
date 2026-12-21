@@ -330,6 +330,7 @@ WorldGenerator::Probe WorldGenerator::probe(dvec3 pos) const {
         p.landscape += std::format(" (Raum {})", m.region);
     }
     if (const int ub = undergroundBiomeAt(pos); ub >= 0) p.undergroundBiome = underground_[ub].name;
+    if (const int l = caveLayerAt(pos); l >= 0) p.caveLayer = caveLayers_[l].label;
     std::vector<const CaveEntrance*> es;
     entrancesNear(pos.x - 1, pos.z - 1, pos.x + 1, pos.z + 1, es);
     for (const CaveEntrance* e : es) {
