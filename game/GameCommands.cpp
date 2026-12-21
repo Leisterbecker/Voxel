@@ -604,6 +604,18 @@ void Game::registerCommands() {
             if (!map_->startSearch(a[1], registry_.get<Transform>(player_).position, km, go))
                 throw std::runtime_error("Unbekanntes Ziel '" + a[1] + "' (Liste: find)");
         });
+    c.addVar(
+        "audio.hrtf", "Kopfhoerer-Raumklang (HRTF): auto | on | off (auto = an, wenn das Geraet nach Kopfhoerer heisst)",
+        [this] { return audio_ ? std::format("{} ({})", audio_->settings().hrtf, audio_->hrtfOn() ? "an" : "aus") : std::string("-"); },
+        [this](const std::string& v) {
+            if (v != "auto" && v != "on" && v != "off") return false;
+            options_.hrtf = v; // survives a rebuild of the audio system (asset reload)
+            if (audio_) {
+                audio_->settings().hrtf = v;
+                audio_->applyHrtf();
+            }
+            return true;
+        });
     c.addVar("world.seed", "Seed (aendern mit 'seed <zahl>')", [this] { return std::to_string(generator_->seed()); });
     c.addVar("world.voxelSize", "Voxelgroesse in m ('set settings.voxelSize x' baut neu)",
              [this] { return std::format("{:g}", voxelSize_); });

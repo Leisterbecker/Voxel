@@ -9,7 +9,7 @@ mehr alle an dieselbe Datei an (früher die häufigste Konfliktquelle). Nummern 
 - [Wetter & Atmosphäre (D-W)](decisions/wetter.md) – 22 Einträge
 - [Welt, Biome, Strukturen (D-G)](decisions/welt.md) – 26 Einträge
 - [Tools & Debugging (D-T)](decisions/tools.md) – 7 Einträge
-- [Sound (D-S)](decisions/sound.md) – 6 Einträge
+- [Sound (D-S)](decisions/sound.md) – 7 Einträge
 - [Kreaturen (D-C)](decisions/kreaturen.md) – 13 Einträge
 - [Höhlen & Untergrund (D-H)](decisions/hoehlen.md) – 2 Einträge
 - [Spieler (D-P)](decisions/spieler.md) – 1 Einträge

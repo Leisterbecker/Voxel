@@ -896,6 +896,10 @@ bool generate(const std::string& name, u32 sampleRate, std::vector<float>& out) 
     else if (name.starts_with("owl_kewick")) b = owlKewick(rng);
     else if (name.starts_with("cricket_chirp")) b = cricketChirp(rng);
     else if (name.starts_with("bark_scratch")) b = barkScratch(rng);
+    else if (name == "test_noise_loop") { // white noise, 2 s, for the HRTF test (--hrtf-test)
+        b.assign(samplesFor(2.0f), 0.0f);
+        for (float& x : b) x = rng.range(-0.5f, 0.5f);
+    }
     else if (name == "test_tone") { // two beeps for checking the output device
         b.assign(samplesFor(0.7f), 0.0f);
         tone(b, 0.0f, 660.0f, 0.08f, 1.0f);

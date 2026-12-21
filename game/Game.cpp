@@ -139,6 +139,8 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
         else if (a == "--gait") o.gait = next();
         else if (a == "--jump-every") o.jumpEvery = std::stod(next());
         else if (a == "--audio-device") o.audioDevice = true;
+        else if (a == "--hrtf") o.hrtf = next();
+        else if (a == "--hrtf-test") o.hrtfTest = true;
         else if (a == "--creature-catalog") o.creatureCatalog = next();
         else if (a == "--player-catalog") o.playerCatalog = next();
         else if (a == "--camera-log") o.cameraLog = next();
@@ -163,6 +165,7 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
                         "          [--map-depth m | --map-y m] [--exec \"befehl; befehl\"] [--script datei]\n"
                         "          [--scene szene.json [--out ordner]] [--bookmark name] [--compare a b [--out ordner]]\n"
                         "          [--audio-test seconds [--gait sneak|walk|run] [--jump-every s] [--audio-device]] [--audio-out mix.wav]\n"
+                        "          [--hrtf auto|on|off] [--hrtf-test]\n"
                         "          [--audio-log events.csv] [--synth-sounds dir]\n");
             std::exit(0);
         }
@@ -756,6 +759,7 @@ void Game::initAudio() {
     audio_.reset();
     try {
         audio::AudioSettings as = audio::AudioSettings::fromJson(assetJson_.settings.value("audio", nlohmann::json::object()));
+        if (!options_.hrtf.empty()) as.hrtf = options_.hrtf;
         const audio::OfflineOutput out{options_.audioOut, options_.audioLog};
         audio_ = std::make_unique<audio::AudioSystem>(as, loadJson("sounds.json"), *materials_, voxelSize_,
                                                       !options_.audioOut.empty(), out);
@@ -785,6 +789,22 @@ void Game::drawAudioUi() {
     ImGui::SameLine();
     ImGui::TextUnformatted("Ausgangspegel");
     if (ImGui::Button("Testton")) audio_->playTestTone();
+    // Binaural rendering for headphones (D-S7): auto / on / off.
+    {
+        audio::AudioSettings& s = audio_->settings();
+        int mode = s.hrtf == "on" ? 1 : s.hrtf == "off" ? 2 : 0;
+        const char* modes[] = {"automatisch", "an", "aus"};
+        ImGui::SetNextItemWidth(120);
+        if (ImGui::Combo("Kopfhoerer-Raumklang (HRTF)", &mode, modes, 3)) {
+            s.hrtf = mode == 1 ? "on" : mode == 2 ? "off" : "auto";
+            options_.hrtf = s.hrtf;
+            audio_->applyHrtf();
+        }
+        ImGui::Text("HRTF %s: %s", audio_->hrtfOn() ? "an" : "aus", audio_->hrtfDescription().c_str());
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Mit Kopfhoerern: Richtung auch vorne/hinten und oben/unten hoerbar.\n"
+                              "Mit Lautsprechern ausschalten (normales Stereo-Panning).");
+    }
     const auto& a = audio_->acousticState();
     ImGui::Text("Raum: %s  Einschluss %.2f  Himmel %.2f", a.label, a.enclosure, a.skyOpen);
     ImGui::Text("Abstand %.1f m  Absorption %.2f  Nachhall %.2f s  Hallanteil %.2f", a.meanDistance, a.absorption,

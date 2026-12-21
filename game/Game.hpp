@@ -89,6 +89,8 @@ struct LaunchOptions {
     std::string gait = "walk";           // --audio-test: sneak | walk | run
     double jumpEvery = 0.0;              // --audio-test: jump every n seconds
     bool audioDevice = false;            // --audio-test: play on the real output device instead of mixing offline
+    std::string hrtf;                    // --hrtf auto|on|off: overrides settings.json audio.hrtf (D-S7)
+    bool hrtfTest = false;               // --hrtf-test: binaural check (static directions + orbits), exit code = result
     // Creatures (docs/CREATURES.md)
     std::filesystem::path creatureCatalog; // render all creature variants and poses into this folder and exit
     double creatureTest = 0.0;             // > 0: headless creature test for this many seconds (no GPU)

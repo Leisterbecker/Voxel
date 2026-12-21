@@ -53,3 +53,29 @@ im Takt des sichtbaren Grases und läuft sie durch den Wald (jede Laubquelle fra
 Schneedecke (D-W5) gelten für Schritte nur, wo der Boden frei unter dem Himmel liegt: ein Strahl nach oben je Frame
 beim Gehen, dieselbe Regel wie die Niederschlagskarte des Bildes (Laub und Dächer schützen). Der Donner kommt aus der
 Richtung des Einschlags (D-W6) und wird vom Gelände dazwischen verdeckt.
+
+## D-S7 – Kopfhörer-Raumklang: eigener HRTF-Knoten mit SADIE II statt Steam Audio
+Ohne HRTF sind mit Kopfhörern nur links/rechts zu unterscheiden. Steam Audio (Apache 2.0) hätte HRTF fertig mitgebracht,
+kommt aber als vorgebaute Binärbibliothek je Plattform und bringt eine zweite Akustik-Pipeline neben unserer
+Voxel-Akustik mit; Verdeckung und Hall bräuchten wir trotzdem selbst. Stattdessen sitzt die HRTF im bestehenden
+`VoiceNode` jeder Stimme (`engine/audio/Hrtf.*`): Bei HRTF schaltet die Stimme miniaudios Panning ab
+(Abstandsdämpfung gleiche Formel, selbst gerechnet). Das Signal wird mono gefiltert (Verdeckung) und mit den Ohr-Antworten
+für die Richtung im Kopfsystem gefaltet; der Hall-Send bleibt ungefiltert.
+
+* **Datensatz** SADIE II, KU100 (Apache 2.0, Zenodo), weil frei lizenziert, dicht gemessen (8802 Richtungen, auch steil
+  oben/unten) und ein neutraler Kunstkopf. MIT KEMAR ist älter und hat eine unklarere Lizenz. Aufbereitung offline
+  (`scripts/bake_hrtf.py`): 5°-Azimutraster auf den 24 gemessenen Höhenringen, Laufzeitdifferenz je Ohr getrennt (Einsatz der
+  tiefpassgefilterten Antwort), links/rechts symmetrisiert (die Messung weicht vorne ≈ 1 dB ab), Diffusfeld-Entzerrung
+  (Klangfarbe bleibt, nur die Richtung färbt), minimalphasig auf 128 Taps (Rest < −35 dB). Minimalphasige Antworten
+  lassen sich zwischen Richtungen linear mischen, ohne Kammfilter. Normiert auf die Lautheit von miniaudios Panning.
+* **Laufzeit**: bilineare Mischung der vier Nachbarrichtungen, gleichmäßig zerlegte FFT-Faltung (Block 128, FFT 256,
+  pffft), bei Richtungswechsel laufen alter und neuer Filter einen Block parallel und werden überblendet; die
+  Laufzeitdifferenz ist eine Bruchteil-Verzögerung je Ohr, je Sample gerampt. Zuerst ausprobiert: eigene Radix-2-FFT
+  (≈ 20 % eines Kerns für 48 Stimmen) und direkter 128-Tap-FIR (≈ 60 %, ohne AVX); mit pffft ≈ 3,4 %. Kosten:
+  2,7 ms Latenz für räumliche Stimmen.
+* **Einstellung** `audio.hrtf` = `auto` (an bei Gerätenamen wie Kopfhörer/Headphones/Headset; es gibt keine portable
+  Abfrage, ob Kopfhörer stecken), `on`, `off`; Konsole, F1, `--hrtf`. Ohne Datei: Kugelkopf-Modell (Brown & Duda).
+* **Grenzen**: keine individuelle HRTF, kein Nahfeld, der Hall kommt nicht aus der Richtung der Wände; Klänge am
+  eigenen Kopf (< 0,25 m) bleiben mittig.
+* **Test** `--hrtf-test` misst ILD, ITD und Klangfarbe aus festen Richtungen mit/ohne HRTF und prüft Grenzwerte; Kreisfahrten
+  als WAV mit `--audio-out`.
