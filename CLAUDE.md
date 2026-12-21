@@ -88,6 +88,8 @@ assets/          JSON-Daten (siehe README)
   Gewässerstil je Landschaftsraum (D-G26, `landscapes.types[].effects.water`): Faktoren auf Seen, Durchbruch, Weiher,
   Bäche, Quellen, Nässe, Verlandung, Niedermoor; Toteis-Mulden (`kettles`, `worldgen.json` → `kettles`) senken das
   Grundgelände. Typen Seenplatte, Moor- und Bruchland, Karst-Hochfläche.
+  Hochgebirge (D-G27): Trogseen in übertieften Talböden (`planet.relief.troughs`), Gewässerstil nach Rauheit
+  (`hydrology.alpine`, Schmelzwasser). Von der Hydrologie aufgefüllter Boden zählt für die Biomwahl nicht als Berg.
   Ufer sind wasserdicht (D-G3): Wasser nur in der Zone eines Gewässers und dort, wo der Boden unter dem Spiegel liegt;
   außerhalb hebt ein Uferwall den Boden über den Spiegel. Kachelgrenzen werden in einem 64-m-Band überblendet.
 * **Gras**: Büschel auf 0,5-m-Raster aus einzelnen Halmen mit Lücken, `biomes.json` → `grass.density` (Anteil Zellen),

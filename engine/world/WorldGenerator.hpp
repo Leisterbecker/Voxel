@@ -479,6 +479,12 @@ private:
     // Upland relief on the planet map (D-G24): valleys and ridges 3-10 km apart, from gentle swells in the plains to
     // 1800 m in high ranges (voxels, mean about 0). 0 without the planet map.
     float massifHeight(const Raw& r) const;
+    // Ruggedness 0..1 of the upland relief from planet elevation (m) and upland noise.
+    float ruggedness(float elevation, float upland) const;
+    // Water style of rugged country (D-G27, hydrology.alpine): factors on top of the landscape's style.
+    WaterStyle alpineWater_;
+    vec2 alpineRugged_{0.35f, 0.65f};
+    bool alpineOn_ = false;
     struct ReliefParams {
         bool enabled = false;
         vec2 amplitude{25.0f, 1800.0f}; // m at ruggedness 0 and 1
@@ -492,6 +498,12 @@ private:
         float mean = 0.4f;               // subtracted shape mean (the planet elevation stays the average height)
         vec2 coastFade{20.0f, 250.0f};   // m: no relief at the coast, full from here
         float oldMountains = 0.2f;       // factor on the old local mountain noise on the planet map
+        // Glacial troughs (D-G27): stretches of the valley floors in rugged country are overdeepened into lake basins.
+        float troughDepth = 0.0f;          // m
+        float troughScale = 3500.0f;       // m, length of the basins and of the sills between them
+        float troughShare = 0.0f;          // noise threshold (higher = fewer basins)
+        float troughWidth = 1.6f;          // half width of the basin as multiple of the valley floor
+        vec2 troughRugged{0.35f, 0.65f};   // ruggedness from none to full depth
     };
     ReliefParams relief_;
     // Village flattening and built-place pads (D-G15). settleVillages ignores pads (used while building POIs).

@@ -320,6 +320,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
         s.lakes = bl(&WaterStyle::lakes), s.compact = bl(&WaterStyle::compact), s.breach = bl(&WaterStyle::breach);
         s.ponds = bl(&WaterStyle::ponds), s.streams = bl(&WaterStyle::streams), s.springs = bl(&WaterStyle::springs);
         s.wet = bl(&WaterStyle::wet), s.silt = bl(&WaterStyle::silt), s.fen = bl(&WaterStyle::fen);
+        s.minRain = bl(&WaterStyle::minRain);
         return s;
     };
 
@@ -439,9 +440,9 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             }
             const u64 hh = hash2(static_cast<i64>(id % n) + t->x0 / cellVox_, static_cast<i64>(id / n) + t->z0 / cellVox_, 0xB0D1);
             // Dry climate (D-G20): basins dry out instead of holding lakes or bogs.
-            const bool moist = rainSum >= lakeMinRain_ * static_cast<float>(cells.size());
             // Water style (D-G26): fens keep fewer open lakes (bog instead), lake districts more ponds.
             const WaterStyle st = styleAt(id);
+            const bool moist = rainSum >= lakeMinRain_ * st.minRain * static_cast<float>(cells.size());
             const bool lake = moist && maxDepth >= lakeDepth_ && cells.size() >= lakeArea_ && hashToFloat(hashCombine(hh, 7)) < st.lakes;
             const bool pond = moist && !lake && maxDepth >= pondDepth_ && hashToFloat(hh) < pondChance_ * st.ponds;
             const bool bog = moist && cells.size() >= 10; // only larger basins become wetlands; small ones just silt up
