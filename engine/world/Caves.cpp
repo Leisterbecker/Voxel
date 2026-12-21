@@ -8,6 +8,7 @@
 #include "world/CavesInline.hpp"
 
 #include "core/Hash.hpp"
+#include "world/VoxelModel.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -51,6 +52,15 @@ void WorldGenerator::loadCaves(const nlohmann::json& caves, const std::function<
         const char* names[5] = {"hillside", "sinkhole", "roots", "mine", "seaCave"};
         if (en.contains("weights"))
             for (int i = 0; i < 5; ++i) entranceWeights_[i] = en["weights"].value(names[i], 1.0f);
+        if (en.contains("water")) { // D-H3
+            const auto& w = en["water"];
+            waterEntranceCell_ = w.value("cellSize", 320.0) * toVox;
+            waterEntranceChance_ = w.value("chance", 0.7f);
+            waterEntranceDepth_ = readRange(w, "depth", {18.0f, 45.0f}) * toVox;
+            const char* kinds[4] = {"ponor", "swallet", "lakeGrotto", "siphon"};
+            if (w.contains("weights"))
+                for (int i = 0; i < 4; ++i) waterEntranceWeights_[i] = w["weights"].value(kinds[i], 1.0f);
+        }
     }
     caveMinDepth_ = caves.value("minDepth", 3.0f) * toVox;
     caveFade_ = 8.0f * toVox;
@@ -125,21 +135,26 @@ void WorldGenerator::loadCaves(const nlohmann::json& caves, const std::function<
         if (b.contains("surfaceAffinity"))
             for (const auto& [name, val] : b["surfaceAffinity"].items())
                 u.surfaceAffinity[biomeIndex(name)] = val.get<float>();
-        if (b.contains("decorations"))
-            for (const auto& d : b["decorations"]) {
-                CaveDecoration deco;
-                const std::string type = d.at("type").get<std::string>();
-                if (type == "crystal") deco.type = CaveDecoration::Type::Crystal;
-                else if (type == "stalactite") deco.type = CaveDecoration::Type::Stalactite;
-                else if (type == "stalagmite") deco.type = CaveDecoration::Type::Stalagmite;
-                else if (type == "mushroom") deco.type = CaveDecoration::Type::Mushroom;
-                else if (type == "vine") deco.type = CaveDecoration::Type::Vine;
-                else throw std::runtime_error("Unknown cave decoration: " + type);
-                deco.material = mats_.id(d.at("material").get<std::string>());
-                deco.material2 = matOrAir(d, "material2");
-                deco.density = d.at("density").get<float>();
-                u.decorations.push_back(deco);
+        if (b.contains("rock")) {
+            const auto& r = b["rock"];
+            for (const auto& l : r.value("layers", nlohmann::json::array())) u.rock.layers.push_back(mats_.id(l.get<std::string>()));
+            u.rock.thickness = r.value("thickness", 1.0f) * toVox;
+            for (const auto& e : r.value("patches", nlohmann::json::array())) {
+                CaveRock::Patch q;
+                q.material = mats_.id(e.at("material").get<std::string>());
+                q.vein = e.value("vein", false);
+                const float share = e.at("share").get<float>();
+                q.threshold = q.vein ? share : 1.0f - 1.7f * share; // value noise rarely reaches +-1
+                q.scale = 1.0f / (e.value("scale", 3.0f) * toVox);
+                q.faces = 0;
+                const std::string on = e.value("on", std::string("floor wall ceiling"));
+                if (on.find("floor") != std::string::npos) q.faces |= 1;
+                if (on.find("wall") != std::string::npos) q.faces |= 2;
+                if (on.find("ceiling") != std::string::npos) q.faces |= 4;
+                u.rock.patches.push_back(q);
             }
+        }
+        if (b.contains("features")) loadCaveFeatures(b["features"], u);
         if (!u.surfaceAffinity.empty()) maxAffinityDepth_ = std::max(maxAffinityDepth_, u.affinityDepth);
         underground_.push_back(std::move(u));
     }
@@ -283,91 +298,113 @@ void WorldGenerator::sampleCaveNoise(CaveNoise& c, i64vec3 origin, int step, flo
             }
 }
 
-// Cave walls, floors and ceilings in the underground biome's materials; decorations on level 0.
-void WorldGenerator::decorateCaves(MaterialId* ws, const u8* ug, int level, i64vec3 origin) const {
+// Material of a visible rock voxel: the layer it lies in, then patches and veins of the biome.
+MaterialId WorldGenerator::rockFace(const UndergroundBiome& u, MaterialId base, int face, i64vec3 p) const {
+    const vec3 q(dvec3(p.x & 0xFFFFF, p.y & 0xFFFFF, p.z & 0xFFFFF)); // noise needs small coordinates
+    if (!u.rock.layers.empty() && face != 1) {
+        const float warp = 14.0f * valueNoise3(q * 0.012f, 0x7A11);
+        const i64 band = static_cast<i64>(std::floor((static_cast<float>(p.y) + warp) / u.rock.thickness));
+        base = u.rock.layers[hash2(band, 0, 0x57A7B) % u.rock.layers.size()];
+    }
+    for (size_t i = 0; i < u.rock.patches.size(); ++i) {
+        const CaveRock::Patch& e = u.rock.patches[i];
+        if (!(e.faces & face)) continue;
+        const float v = 0.7f * valueNoise3(q * e.scale, 0x9A7C + i) + 0.3f * valueNoise3(q * (e.scale * 4.3f), 0x9A8C + i);
+        if (!e.vein) {
+            if (v > e.threshold) base = e.material;
+        } else if (std::abs(v) < 2.0f * e.threshold) { // veins swell, thin out and break off
+            const float width = 2.2f * valueNoise3(q * (e.scale * 1.3f), 0x9A9C + i) - 0.35f;
+            if (std::abs(v) < e.threshold * std::min(width, 2.0f)) base = e.material;
+        }
+    }
+    return base;
+}
+
+void WorldGenerator::openChunkFaces(const u8* ug, i64vec3 origin, const CaveNoise& c, const Column& col, std::vector<std::pair<int, u8>>& out) const {
+    constexpr int N = CHUNK_SIZE, CN = CaveNoise::CN, UN = CaveNoise::UN;
+    out.clear();
+    // Loosest threshold and widest tunnel of any layer and biome, to rule out most of the faces by their lattice.
+    float loose = 1e9f, wide = 0.0f, bias = 0.0f;
+    for (const CaveLayer& l : caveLayers_) loose = std::min(loose, l.threshold), wide = std::max(wide, l.tunnel);
+    for (const UndergroundBiome& u : underground_) bias = std::max(bias, u.caveBias);
+    loose += cheeseThreshold_ - bias - 0.12f;
+    wide = wide * tunnelWidth_ + 0.03f;
+    const int stride[3] = {1, CN, CN * CN};
+    for (int axis = 0; axis < 3; ++axis)
+        for (int side = 0; side < 2; ++side) {
+            const int a = (axis + 1) % 3, b = (axis + 2) % 3;
+            const int plane = side ? (CN - 1) * stride[axis] : 0;
+            for (int j = 0; j < CN - 1; ++j)
+                for (int i = 0; i < CN - 1; ++i) {
+                    float cheese = -1e9f, aLo = 1e9f, aHi = -1e9f, bLo = 1e9f, bHi = -1e9f;
+                    for (int k = 0; k < 4; ++k) {
+                        const int n = plane + (i + (k & 1)) * stride[a] + (j + (k >> 1)) * stride[b];
+                        cheese = std::max(cheese, c.large ? std::max(c.cheese[n], c.cheeseLarge[n]) * 1.42f : c.cheese[n]);
+                        aLo = std::min(aLo, c.tunA[n]), aHi = std::max(aHi, c.tunA[n]);
+                        bLo = std::min(bLo, c.tunB[n]), bHi = std::max(bHi, c.tunB[n]);
+                    }
+                    if (cheese < loose && (aLo > wide || aHi < -wide || bLo > wide || bHi < -wide)) continue;
+                    for (int k = 0; k < 4; ++k) {
+                        ivec3 v;
+                        v[axis] = side ? N - 1 : 0, v[a] = 2 * i + (k & 1), v[b] = 2 * j + (k >> 1);
+                        const int vi = voxelIndex(v.x, v.y, v.z);
+                        if (ug[vi] == 0xFF) continue;
+                        ivec3 o = v; // the neighbour, half a lattice cell outside: extrapolated
+                        o[axis] += side ? 1 : -1;
+                        const vec3 f = (vec3(o) + 0.5f) / 2.0f, g = (vec3(o) + 0.5f) / 8.0f;
+                        auto noise = [&](const std::array<float, CN * CN * CN>& n) { return caves_detail::lerp3(n.data(), CN, f.x, f.y, f.z); };
+                        const float depth = col.height[v.x + v.z * N] - (static_cast<float>(origin.y) + (static_cast<float>(o.y) + 0.5f) * c.step);
+                        const CaveShape s = caveShape(depth * voxelSize_ + caves_detail::lerp3(c.ugC.data(), UN, g.x, g.y, g.z) * layerWarp_);
+                        if (caveCarved(noise(c.cheese), c.large ? noise(c.cheeseLarge) : 0.0f, noise(c.tunA), noise(c.tunB), depth, s, underground_[ug[vi]]))
+                            out.push_back({vi, static_cast<u8>(1 << (axis * 2 + side))});
+                    }
+                }
+        }
+}
+
+bool WorldGenerator::paintCaves(MaterialId* ws, u8* ug, int level, i64vec3 origin, const CaveNoise& c, const Column& col) const {
     constexpr int N = CHUNK_SIZE;
+    const int step = 1 << level;
+    bool air = false;
     auto isAir = [&](int x, int y, int z) { return ws[voxelIndex(x, y, z)] == AIR; };
+    auto paint = [&](int x, int y, int z, bool above, bool below) {
+        MaterialId& m = ws[voxelIndex(x, y, z)];
+        const UndergroundBiome& u = underground_[ug[voxelIndex(x, y, z)]];
+        const MaterialId own = above ? u.floor : below ? u.ceiling : u.wall;
+        m = rockFace(u, own != AIR ? own : m, above ? 1 : below ? 4 : 2, origin + i64vec3(x, y, z) * static_cast<i64>(step));
+    };
+    // Faces towards the next chunk: only what no air inside this chunk paints below.
+    thread_local std::vector<std::pair<int, u8>> open;
+    openChunkFaces(ug, origin, c, col, open);
+    std::sort(open.begin(), open.end());
+    for (size_t i = 0; i < open.size();) {
+        const int vi = open[i].first;
+        u8 dirs = 0;
+        for (; i < open.size() && open[i].first == vi; ++i) dirs |= open[i].second;
+        const int x = vi % N, y = vi / N % N, z = vi / (N * N);
+        if (ws[vi] == AIR || mats_.isLiquid(ws[vi])) continue;
+        const bool above = (dirs & 8) || (y + 1 < N && isAir(x, y + 1, z)), below = (dirs & 4) || (y > 0 && isAir(x, y - 1, z));
+        paint(x, y, z, above, below);
+        ug[vi] = 0xFF; // done
+    }
     for (int z = 0; z < N; ++z)
         for (int y = 0; y < N; ++y)
             for (int x = 0; x < N; ++x) {
                 const int vi = voxelIndex(x, y, z);
-                if (ws[vi] == AIR || ug[vi] == 0xFF || mats_.isLiquid(ws[vi])) continue;
-                const UndergroundBiome& u = underground_[ug[vi]];
+                if (ws[vi] == AIR) {
+                    air = air || ug[vi] != 0xFF;
+                    continue;
+                }
+                if (ug[vi] == 0xFF) continue;
+                if (mats_.isLiquid(ws[vi])) continue;
                 const bool airAbove = y + 1 < N && isAir(x, y + 1, z);
                 const bool airBelow = y > 0 && isAir(x, y - 1, z);
                 const bool airSide = (x > 0 && isAir(x - 1, y, z)) || (x + 1 < N && isAir(x + 1, y, z)) ||
                                      (z > 0 && isAir(x, y, z - 1)) || (z + 1 < N && isAir(x, y, z + 1));
-                if (airAbove && u.floor != AIR) ws[vi] = u.floor;
-                else if (airBelow && u.ceiling != AIR) ws[vi] = u.ceiling;
-                else if ((airAbove || airBelow || airSide) && u.wall != AIR) ws[vi] = u.wall;
-                if (level != 0 || u.decorations.empty() || !(airAbove || airBelow)) continue;
-                const i64vec3 w = origin + i64vec3(x, y, z);
-                const u64 hsh = hash3(w.x, w.y, w.z, static_cast<u64>(seed_) ^ 0xDEC0);
-                const float roll = hashToFloat(hsh);
-                float acc = 0.0f;
-                for (const CaveDecoration& d : u.decorations) {
-                    acc += d.density;
-                    if (roll >= acc) continue;
-                    Rng rng(hsh);
-                    const int dir = airAbove ? 1 : -1;
-                    auto put = [&](int px, int py, int pz, MaterialId m) {
-                        if (px < 0 || py < 0 || pz < 0 || px >= N || py >= N || pz >= N) return;
-                        MaterialId& dst = ws[voxelIndex(px, py, pz)];
-                        if (dst == AIR) dst = m;
-                    };
-                    switch (d.type) {
-                    case CaveDecoration::Type::Crystal: {
-                        const int spikes = rng.rangeInt(2, 5);
-                        for (int s = 0; s < spikes; ++s) {
-                            const vec3 v = glm::normalize(vec3(rng.range(-0.6f, 0.6f), dir, rng.range(-0.6f, 0.6f)));
-                            const int len = rng.rangeInt(4, 13);
-                            for (int k = 0; k < len; ++k) {
-                                const ivec3 p = ivec3(x, y, z) + ivec3(glm::round(v * static_cast<float>(k + 1)));
-                                put(p.x, p.y, p.z, d.material);
-                                if (k < len / 3) put(p.x + 1, p.y, p.z, d.material);
-                            }
-                        }
-                        break;
-                    }
-                    case CaveDecoration::Type::Stalactite:
-                    case CaveDecoration::Type::Stalagmite: {
-                        const bool down = d.type == CaveDecoration::Type::Stalactite;
-                        if (down != (dir < 0)) break;
-                        const int len = rng.rangeInt(5, 16);
-                        const float r0 = rng.range(1.0f, 2.6f);
-                        for (int k = 0; k < len; ++k) {
-                            const float r = r0 * (1.0f - static_cast<float>(k) / len);
-                            const int ri = static_cast<int>(std::ceil(r));
-                            for (int dz = -ri; dz <= ri; ++dz)
-                                for (int dx = -ri; dx <= ri; ++dx)
-                                    if (dx * dx + dz * dz <= r * r + 0.3f) put(x + dx, y + dir * (k + 1), z + dz, d.material);
-                        }
-                        break;
-                    }
-                    case CaveDecoration::Type::Mushroom: {
-                        if (dir < 0) break;
-                        const int hgt = rng.rangeInt(4, 10);
-                        for (int k = 1; k <= hgt; ++k) put(x, y + k, z, d.material);
-                        const int cr = rng.rangeInt(2, 4);
-                        for (int dz = -cr; dz <= cr; ++dz)
-                            for (int dx = -cr; dx <= cr; ++dx)
-                                if (dx * dx + dz * dz <= cr * cr) {
-                                    put(x + dx, y + hgt + 1, z + dz, d.material2 != AIR ? d.material2 : d.material);
-                                    if (dx * dx + dz * dz <= (cr - 1) * (cr - 1))
-                                        put(x + dx, y + hgt + 2, z + dz, d.material2 != AIR ? d.material2 : d.material);
-                                }
-                        break;
-                    }
-                    case CaveDecoration::Type::Vine: {
-                        if (dir > 0) break;
-                        const int len = rng.rangeInt(4, 18);
-                        for (int k = 1; k <= len; ++k) put(x, y - k, z, d.material);
-                        break;
-                    }
-                    }
-                    break;
-                }
+                if (!airAbove && !airBelow && !airSide) continue;
+                paint(x, y, z, airAbove, airBelow);
             }
+    return air;
 }
 
 } // namespace vox

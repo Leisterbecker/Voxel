@@ -178,6 +178,7 @@ CaveEntrance WorldGenerator::buildEntrance(i64 cellX, i64 cellZ) const {
         e.name = "Meereshöhle";
         break;
     }
+    default: break; // water entrances: WaterCaves.cpp
     }
     vec3 lo(1e30f), hi(-1e30f);
     for (const vec4& n : e.nodes) {
@@ -196,7 +197,7 @@ CaveEntrance WorldGenerator::buildEntrance(i64 cellX, i64 cellZ) const {
 }
 
 void WorldGenerator::entrancesNear(double x0, double z0, double x1, double z1, std::vector<const CaveEntrance*>& out) const {
-    if (entranceCell_ <= 0) return;
+    if (entranceCell_ <= 0) return waterEntrancesNear(x0, z0, x1, z1, out);
     const double margin = 60.0 / voxelSize_; // longest tunnel reach
     const i64 cx0 = static_cast<i64>(std::floor((x0 - margin) / entranceCell_));
     const i64 cx1 = static_cast<i64>(std::floor((x1 + margin) / entranceCell_));
@@ -208,6 +209,7 @@ void WorldGenerator::entrancesNear(double x0, double z0, double x1, double z1, s
             if (!e.valid || e.hi.x < x0 || e.lo.x > x1 || e.hi.z < z0 || e.lo.z > z1) continue;
             out.push_back(&e);
         }
+    waterEntrancesNear(x0, z0, x1, z1, out); // last: their beds seal whatever the dry ones opened
 }
 
 bool WorldGenerator::nearEntrance(double x, double z, double margin) const {
@@ -235,6 +237,10 @@ void WorldGenerator::carveEntrances(MaterialId* ws, const Column& col, int level
         if (e->hi.y < origin.y || e->lo.y > origin.y + s || e->hi.x < origin.x || e->lo.x > origin.x + s ||
             e->hi.z < origin.z || e->lo.z > origin.z + s)
             continue;
+        if (!e->basins.empty()) {
+            carveWaterEntrance(ws, col, level, origin, *e);
+            continue;
+        }
         const float shell = 1.2f / voxelSize_;
         auto inChunk = [&](double v, i64 o) { return std::clamp(static_cast<int>(std::floor((v - o) / step)), 0, N - 1); };
         const int x0 = inChunk(e->lo.x, origin.x), x1 = inChunk(e->hi.x, origin.x);

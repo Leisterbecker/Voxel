@@ -105,10 +105,26 @@ struct SurfaceBiome {
     vec3 mapColor{0.5f}; // sRGB 0..1, for maps ("mapColor" in biomes.json, else the surface material color)
 };
 
-struct CaveDecoration {
-    enum class Type { Crystal, Stalactite, Stalagmite, Mushroom, Vine } type;
-    MaterialId material = AIR, material2 = AIR;
-    float density = 0.0f;
+// Shape that grows on cave floors or ceilings (D-H4, CaveFeatures.cpp), caves.json "features".
+struct CaveFeature {
+    enum class Type { Stalactite, Stalagmite, Column, Curtain, Straws, Terrace, Rubble, Crystals, CrystalsCeiling, Basalt, Mushrooms, Roots, Fern } type;
+    std::array<MaterialId, 3> materials{AIR, AIR, AIR}; // main, second colour, detail (depends on the type)
+    vec2 size{10.0f};    // voxels: smallest and largest (length, height or radius)
+    float chance = 0.0f; // per anchor of its grid
+};
+
+// Look of the bare rock in an underground biome (D-H4): layers, veins and patches on the visible faces.
+struct CaveRock {
+    std::vector<MaterialId> layers; // walls and ceilings in warped bands; empty = `wall`/`ceiling`
+    float thickness = 10.0f;        // voxels per band
+    struct Patch {
+        MaterialId material;
+        float threshold; // on noise -1..1
+        float scale;     // 1 / voxels
+        u8 faces;        // 1 floor, 2 wall, 4 ceiling
+        bool vein;       // thin lines (|noise| < threshold) instead of spots
+    };
+    std::vector<Patch> patches;
 };
 
 // Depth layer of the underground (D-H2, caves.json "layers"): from `top` m below the surface down to the next layer.
@@ -128,7 +144,8 @@ struct UndergroundBiome {
     float caveBias = 0.0f;          // > 0: larger caverns
     MaterialId wall = AIR, floor = AIR, ceiling = AIR, liquid = AIR;
     float liquidLevel = -1e9f; // m relative to the region's center height; cave air below it is filled with `liquid`
-    std::vector<CaveDecoration> decorations;
+    CaveRock rock;
+    std::vector<CaveFeature> features[2][2]; // [small, large grid][floor, ceiling]
     std::unordered_map<int, float> surfaceAffinity; // surface biome index -> weight factor 1 + value (shallow only)
     float affinityDepth = 40.0f;                    // affinity fades out over this depth (m)
     vec3 mapColor{0.5f};                            // sRGB 0..1 ("mapColor", else the floor/wall material color)
@@ -173,7 +190,7 @@ struct Placement {
 // Cave entrance (D-G1): a tunnel/shaft from the surface down into the cave layer, carved after everything else.
 // Nodes are relative to `origin` (level-0 voxels): xyz + radius (w).
 struct CaveEntrance {
-    enum class Type { Hillside, Sinkhole, Roots, Mine, SeaCave };
+    enum class Type { Hillside, Sinkhole, Roots, Mine, SeaCave, Ponor, Swallet, LakeGrotto, Siphon };
     bool valid = false;
     Type type = Type::Hillside;
     dvec3 origin{0.0};
@@ -185,6 +202,21 @@ struct CaveEntrance {
     std::string name;
     bool hasTree = false;
     Placement tree;          // root cave: the old tree growing over the opening
+    // Water entrances (D-H3, WaterCaves.cpp): basins in flow order, each a set of capsules with one water level. A
+    // basin ends at its lip; the water drops from there into the next one. Coordinates relative to `origin`, whose
+    // y is the surface of the stream or lake outside. Empty for dry entrances (carved from `nodes`).
+    struct Basin {
+        struct Capsule {
+            vec3 a, b;
+            float ra, rb;
+        };
+        std::vector<Capsule> parts;
+        float level = -1e30f; // water surface, -inf = dry passage
+        bool lip = false;     // ends at the vertical plane through lipPos, facing lipDir
+        vec2 lipPos{0.0f}, lipDir{0.0f};
+        float lipHalf = 0.0f; // half width of the falling water
+    };
+    std::vector<Basin> basins;
 };
 
 struct PointOfInterest {
@@ -253,8 +285,14 @@ public:
         dvec3 lip{0.0};
         float drop = 0, width = 0;
         vec2 dir{0.0f};
+        bool underground = false; // in the cave of a sinking stream (D-H3)
     };
     std::vector<Waterfall> waterfallsNear(dvec3 center, double radiusVoxels) const;
+    // Cave entrances (D-G1, D-H3) whose extent touches the square around `center`; pointers stay valid as long as the
+    // generator. Pure, thread-safe.
+    void caveEntrancesNear(dvec3 c, double r, std::vector<const CaveEntrance*>& out) const {
+        entrancesNear(c.x - r, c.z - r, c.x + r, c.z + r, out);
+    }
     // Karst springs (D-G14) within `radiusVoxels`: centre (x, water level, z), pot radius and depth (voxels). For
     // places with meaning (point 7), sounds and maps.
     struct Spring {
@@ -592,13 +630,26 @@ private:
     // underground biome in `ug`.
     MaterialId carveCave(const CaveNoise& c, int x, int y, int z, float depth, float wy, int surfaceBiome, MaterialId m,
                          u8* ug) const;
-    void decorateCaves(MaterialId* ws, const u8* ug, int level, i64vec3 origin) const;
+    // Paints the visible rock; returns true if the chunk has cave air (then placeCaveFeatures has something to fill).
+    bool paintCaves(MaterialId* ws, u8* ug, int level, i64vec3 origin, const CaveNoise& c, const Column& col) const;
+    // Marks voxels on the faces of a chunk whose neighbour in the next chunk is cave air (bit per direction, 32^3).
+    void openChunkFaces(const u8* ug, i64vec3 origin, const CaveNoise& c, const Column& col, std::vector<std::pair<int, u8>>& out) const;
+    MaterialId rockFace(const UndergroundBiome& u, MaterialId base, int face, i64vec3 p) const; // face: 1 floor, 2 wall, 4 ceiling
+    // Dripstone, crystals, mushrooms, ... on a world-wide anchor grid (CaveFeatures.cpp, D-H4).
+    void loadCaveFeatures(const nlohmann::json& list, UndergroundBiome& u) const;
+    void placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin) const;
+    void drawCaveFeature(MaterialId* ws, vec3 lo, int step, const CaveFeature& f, float size, float room, bool closed, u64 seed) const;
     // Cave entrances (CaveEntrances.cpp).
     const CaveEntrance& entrance(i64 cellX, i64 cellZ) const;
     CaveEntrance buildEntrance(i64 cellX, i64 cellZ) const;
     void entrancesNear(double x0, double z0, double x1, double z1, std::vector<const CaveEntrance*>& out) const;
     bool nearEntrance(double x, double z, double margin) const;
     void carveEntrances(MaterialId* ws, const Column& col, int level, i64vec3 origin) const;
+    // Water entrances (WaterCaves.cpp, D-H3): streams and lakes that run into the underground.
+    const CaveEntrance& waterEntrance(i64 cellX, i64 cellZ) const;
+    CaveEntrance buildWaterEntrance(i64 cellX, i64 cellZ) const;
+    void waterEntrancesNear(double x0, double z0, double x1, double z1, std::vector<const CaveEntrance*>& out) const;
+    void carveWaterEntrance(MaterialId* ws, const Column& col, int level, i64vec3 origin, const CaveEntrance& e) const;
     void stamp(MaterialId* ws, int level, i64vec3 originL, const Placement& p) const;
 
     const MaterialRegistry& mats_;
@@ -788,6 +839,10 @@ private:
     mutable std::unordered_map<u64, std::unique_ptr<Poi>> pois_;
     mutable std::unordered_map<u64, std::unique_ptr<CaveEntrance>> entrances_;
     // Cave entrance parameters (voxels unless noted).
+    double waterEntranceCell_ = 0; // cell of the water entrances (D-H3), 0 = none
+    float waterEntranceChance_ = 0;
+    float waterEntranceWeights_[4] = {1, 1, 1, 1}; // ponor, swallet, lakeGrotto, siphon
+    vec2 waterEntranceDepth_{0.0f};                // fall of the cave stream from the surface to its lake
     double entranceCell_ = 0;
     float entranceChance_ = 0;
     float entranceDepthMin_ = 0, entranceDepthMax_ = 0;
