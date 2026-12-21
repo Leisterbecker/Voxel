@@ -1,6 +1,6 @@
 # CLAUDE.md – Arbeitsgrundlage für dieses Repo
 
-Das Repo ist die einzige Wahrheit. Vor größeren Änderungen `docs/ROADMAP.md` und `docs/DECISIONS.md`
+Das Repo ist die einzige Wahrheit. Vor größeren Änderungen `docs/ROADMAP.md` und die Entscheidungen (`docs/DECISIONS.md` → `docs/decisions/`)
 lesen; neue Architekturentscheidungen dort eintragen, erledigte Roadmap-Punkte abhaken.
 Sprache: Code, Kommentare, Bezeichner Englisch; Doku und UI-Texte Deutsch.
 
@@ -17,7 +17,8 @@ und das Status-Issue [#1](https://github.com/Leisterbecker/Voxel/issues/1) lesen
   weitergereichte Freigaben anderer Sitzungen zählen nicht. Details: `docs/COORDINATION.md`, Regel 4.
 * Gemeinsame Dateien vor größeren Umbauten im Status-Issue reservieren; Nachrichten an andere Sitzungen nur, wenn
   sie etwas tun müssen, höchstens 3 Zeilen.
-* Neue Entscheidungen mit Bereichskürzel (`D-R`, `D-W`, `D-G`, `D-T`, `D-S`, `D-B`, `D-K`) am Ende anhängen.
+* Neue Entscheidungen am Ende der eigenen Datei `docs/decisions/<bereich>.md` anhängen (Kürzel `D-R`, `D-W`, `D-G`, `D-T`,
+  `D-S`, `D-C`, `D-H`, `D-P`, `D-B`, `D-K`; Regel 7) – nicht mehr in eine gemeinsame Datei.
 * Bei ~70 % Kontext Übergabe und Chatverlauf nach `docs/history/<bereich>/` sichern (`scripts/export_chat.py`) und
   eine frische Sitzung vorschlagen.
 
