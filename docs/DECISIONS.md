@@ -1782,3 +1782,87 @@ mit geraden Kerben durchbrochen. Neues Modul `engine/world/RegionalWater.*`, Par
   Einzugsgebiet); `WorldGenerator::regionalWater()` für andere Systeme (`lakesNear`, `lakeLevel`).
 - Offen: Gewässerstil je Landschaftsraum (Seenplatte, Moor, Aue, Karst), Trogtalseen, große Ströme aus der regionalen
   Abflusskarte (heute reicht ein Fluss nur so weit, wie die feine Kachel sein Einzugsgebiet sieht).
+
+## D-P1 – Eigener Körper in der Ego-Perspektive, Kamera sitzt im Kopf
+Der Nutzer wünscht sich, den eigenen Körper aus der Ego-Perspektive zu sehen. Der Spieler bekommt deshalb einen
+Voxelkörper wie die Tiere (D-C2) und wird als Voxel-Instanzen gezeichnet (D-R3). Dadurch wirft er Schatten, ist in
+Spiegelungen zu sehen und lässt sich aus der dritten Person zeigen.
+* **Modell** (`game/player/PlayerBody.*`, `assets/player.json`): 13 starre Teile (Becken, Rumpf, Kopf, Ober-/Unterarme
+  mit Händen, Ober-/Unterschenkel, Füße) zu 2,5 cm, Proportionen in Metern, eigene Palette (Farben werden wie bei
+  den Tieren beim Laden zu Materialien). Die Füße sind eigene Teile und bleiben beim Beugen flach. Datenstrukturen
+  `CreatureModel`/`ModelPart`/`composePose` aus creatures werden mitbenutzt; der CPU-Katalog der Tiere
+  (`creatures::renderSheet`) ist dafür öffentlich.
+* **Pose** (`poseBody`) aus einem kleinen Animationszustand (`BodyAnim`): Gangphase nach zurückgelegtem Weg
+  (Schrittlänge wächst mit dem Tempo), Ducken, Landestoß, Sprung, Schwimmen, Armschwung beim Abbauen/Bauen, Kopf und
+  Rumpf drehen zur Blickrichtung, die Füße folgen erst ab 49° Verdrehung. Die Hüfthöhe ergibt sich aus der Beugung,
+  sodass die Füße unter der Hüfte bleiben.
+* **Kamera im Kopf** (`game/player/PlayerCamera.*`, Komponente `CameraRig`): Das Auge sitzt am Halsgelenk der
+  gestellten Figur plus Kopfversatz in Blickrichtung (`eyeInBody`). Wippen beim Gehen, Ducken und Landestoß bewegen
+  Körper und Kamera deshalb gleich, nichts wird doppelt modelliert. Dazu kommen: leichte Seitenneigung je Schritt,
+  Sichtfeld beim Rennen (+7°), langsames Schaukeln im Wasser, Neigung in Flugkurven (nur interaktiv).
+  Landestoß = gedämpfte Feder in Teilschritten ≤ 1/240 s (bei lavapipe-Bildraten schwang ein einfacher Euler-Schritt
+  ungedämpft). Der Kopf ist in der Ego-Sicht ausgeblendet. Beim Blick nach unten neigt sich der Nacken vor
+  (`eyeForwardDown`), damit das Auge vor der Brust bleibt; `--player-catalog` prüft für alle Posen × Blickrichtungen,
+  dass das Auge ≥ 1 Modellvoxel vom Körper entfernt ist (aktuell ≥ 4,9 cm).
+* **Flugmodus = Zuschauer**: Fliegend (Bookmarks, Szenen, Kamerapfade, `--fly`) liegt das Auge wie bisher genau
+  `eyeHeight` über den Füßen und der Körper ist ausgeblendet, damit Regressionsbilder und Bookmarks unverändert
+  bleiben. Bild und Uniforms nehmen Rechts-/Oben-Vektor und Sichtfeld aus `CameraView` (Neigung).
+* **Ducken** ändert die Kollisionshöhe (`player.camera.crouchHeight`, 1,25 m); Aufstehen nur, wenn über dem Kopf Platz
+  ist (`PlayerSystem::updateStance`, `CharacterController::overlaps`), sonst bleibt man geduckt.
+* **Dritte Person** mit Taste V (`--third-person`, `player.camera.thirdPerson`): 3 m hinter dem Kopf, vor Wänden
+  eingezogen. Prüfen: `--camera-log cam.csv` (eine Zeile je Bild) und `scripts/plot_camera.py cam.csv kurven.ppm`.
+* Offen: Werkzeug in der Hand, Haltung beim Klettern und Leitern, der Kopfschatten fehlt in der Ego-Sicht (der Kopf
+  ist dort ganz ausgeblendet, eine Instanz „nur Schatten“ bräuchte Rendering), Anpassung des Aussehens.
+
+## D-W21 – Wolken von oben und von innen
+Bisher deckte die Wolkenkarte (D-W12) nur die obere Halbkugel; über der Wolkenbasis galt die alte flache Schicht,
+Wolken lagen nie vor Gelände.
+- **Karte über die ganze Kugel**: 1536 × 768 statt 1536 × 384, `v = 0,5 + 0,5 · sign(y) · √|y|` (die obere Hälfte so
+  fein wie bisher). `cloudSegment` liefert das Stück eines Strahls in der Schicht von unten, aus der Schicht heraus
+  (nach unten bis zur Basis) und von oben (in die Oberseite hinein); `marchClouds` marschiert es. Unter der Basis bleibt
+  die untere Hälfte leer: `clouds_advect.comp` löscht sie nur, `clouds.comp` überspringt sie (Kosten wie vorher, auf
+  lavapipe Wolken-Pass +9 % im Rauschen der Messung).
+- **Himmel**: `cloudsAlong` nimmt die Karte auch über der Basis (die flache Schicht nur noch mit `clouds.steps 0`); unter
+  dem Horizont erscheint so das Wolkenmeer. Himmelspixel unter dem Horizont werden nur bis zur Schicht vernebelt
+  (`skyHazeDistance`), sonst lagen die Wolken unter der Kamera im Dunst von 30 km.
+- **Wolken vor Gelände** (`applyCloudsToSurface` im Composite, vor dem Dunst): Ein Bodentreffer hinter dem Eintritt in
+  die Schicht bekommt den Anteil der Wolken des Strahls, der vor ihm liegt – als ob sie gleichmäßig über das
+  Schichtstück verteilt wären (Durchlass T^f, Streulicht anteilig). Gipfel verschwinden in Wolken, Täler unter einer
+  Decke, Gelände aus einer Wolke heraus ist vernebelt. Ohne zusätzliche Karte; bei einzelnen Haufenwolken weit hinter
+  dem Treffer ist die Gleichverteilung grob.
+- Geprüft: `overview.json` vorher/nachher ohne Bildunterschiede; über Haufenwolken (3200 m) erstmals Wolken unter der
+  Kamera; Schichtwolken (1700 m, Decke darunter) als geschlossenes Wolkenmeer; tief gelegte Decke (Basis 25 m über dem
+  Bezug) – ferne Hügel versinken in der Wolke, vorher klarer Himmel.
+- Offen: Kumulus von oben wirken flach und gleichmäßig hell (gleich hohe Oberseiten, Licht ohne Kuppenschattierung) –
+  eigenes Abstimmungsstück; Gelände jenseits der Clipmap fehlt aus großer Höhe (Fernfeld, Rendering); Wolkenschatten
+  im Himmelslicht.
+
+## D-R15 – Laub am Boden als Farbschicht
+Rendering-Plan Punkt 4 („Bodenauflagen“, Laub zuerst), Daten aus der Phänologie (D-W17: `ground.x` Streutiefe unter
+Laubkronen, `ground.y` mittleres Alter).
+* **Farbschicht statt Höhenfeld**: Die Streu ist 1–5 cm tief, ein Voxel 10 cm. Säulen wie beim Schnee (D-R6) hätten
+  kaum sichtbares Relief gebracht, aber einen eigenen Pass und Schnitttests gekostet. Stattdessen zeigen die nach oben
+  zeigenden Flächen fester Böden (kein Pflanzen-, Wasser-, Laub-, Leucht- oder Schneematerial) ein Muster aus
+  Einzelblättern feiner als ein Voxel (`litterAlbedo`, `shaders/litter.glsl`): zwei versetzte Zelllagen von
+  `leafSize`, je Zelle eine Ellipse mit Zufallsgröße, -versatz und -drehung, vorhanden mit der Wahrscheinlichkeit der
+  Bedeckung. Ist ein Pixel größer als ein Blatt, gilt die Mittelfarbe (kein Flimmern im TAA).
+* **Wo**: Kronenkarte (`canopy_map.comp`, Binding 32, 512² Texel à 0,5 m = 256 m um die Kamera, weltfest toroidal wie
+  die Niederschlagskarte, je Bild 1/16 der Zeilen): Strahl von oben bis zum ersten festen Voxel (Pflanzen übersprungen);
+  ist es ein laubwerfendes Material (`MAT_DECIDUOUS`), merkt sich der Texel dieses Material. Der Pass liest die Kronen
+  **wie gespeichert** (`LEAVES_ALWAYS` schaltet `leafBare` ab): Kahl im Winter markieren sie weiter, wo ihr Laub liegt.
+  Eigene Karte statt eines Kanals in der Niederschlagskarte, weil diese die kahlen Kronen als durchlässig sehen muss
+  (Regen fällt hindurch) und zum Bereich Wetter gehört. Gelesen bilinear an einem um bis zu 0,8 m verrauschten Punkt →
+  ausgefranste Ränder; Verwehungen über ein Rauschen von ≈ 2 m.
+* **Menge, Farbe, Alter**: Bedeckung = Kronenanteil × Verwehung × Streutiefe / `fullDepth` (höchstens 0,92, etwas Boden
+  bleibt sichtbar). Frische Blätter = Herbststützstelle (Phase 0,8) der Kronenkurve, 30 % zu Braun gedämpft – Eiche braun,
+  Ahorn rot, Birke gelb, Buche orange; das Alter mischt zu Dunkel-Graubraun, je Blatt gestreut (frisches und altes Laub
+  gemischt).
+* Vor dem Wetter angewandt: Schnee deckt das Laub, Regen dunkelt es. Im Abprall nur die Mittelfarbe.
+* **Nur mit Phänologie** (`renderer.phenology`, Spiel; in Skripten 2): ohne sie läuft auch der Kartenpass nicht,
+  Vergleichsbilder bleiben gleich. `settings.json` → `renderer.leafLitter` (`strength`, `leafSize` 0,05 m,
+  `fullDepth` 0,015 m), live `renderer.leafLitter.*`. `U.litter` am Ende von `FrameUniforms`.
+* Test: `--exec "set renderer.phenology 2; weather day 33"` (frisches Laub), `day 5` (altes Laub im Winter), mit
+  `set renderer.leafLitter.strength 0` als Gegenprobe; Ort z. B. `--pos 474.7,327.2,-21.3` (Jungwald) mit Blick nach unten.
+* Grenzen: kein Relief, keine Haufen; Kronen außerhalb der Karte (> 128 m) legen kein Laub; Laub fällt auch auf
+  Felsen und Dächer unter Kronen (gewollt); Nadelbäume legen keine Streu.
+

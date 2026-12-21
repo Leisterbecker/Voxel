@@ -433,6 +433,11 @@ void Game::registerCommands() {
                 seasonOverride_, -1.0f, 1.0f);
     c.bindBool("renderer.leafFall", "Laubfall: Laubbaeume verlieren ausserhalb ihrer Belaubungszeit die Blaetter",
                renderer_.leafFall);
+    c.bindFloat("renderer.leafLitter.strength", "Laub am Boden unter Laubbaeumen (0 = aus; nur mit renderer.phenology)",
+                renderer_.leafLitter, 0.0f, 1.0f);
+    c.bindFloat("renderer.leafLitter.leafSize", "Laub am Boden: Groesse eines Blatts in m", renderer_.leafLitterSize, 0.005f, 0.3f);
+    c.bindFloat("renderer.leafLitter.fullDepth", "Laub am Boden: Streutiefe in m fuer volle Bedeckung",
+                renderer_.leafLitterDepth, 0.001f, 0.2f);
     c.bindFloat("renderer.phenology", "Laubbaeume folgen der Phaenologie ihrer Hoehe: 0 aus (Jahresphase), 1 mit Kalender, "
                 "2 auch in Skripten/Screenshots", phenologyMode_, 0.0f, 2.0f);
     c.bindFloat("renderer.waterFx.fallSpeed", "Wasserfall: Fallgeschwindigkeit der Schlieren in m/s", renderer_.fallSpeed, 0.0f, 30.0f);

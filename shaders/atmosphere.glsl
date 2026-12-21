@@ -370,22 +370,26 @@ float cloudShadow(vec3 worldMeters) {
 // ---------------------------------------------------------------------------------------
 // Volumetric clouds (D-W12)
 // ---------------------------------------------------------------------------------------
-// clouds.comp marches the cloud layer for every direction of the upper hemisphere into a map around the camera
-// (a sixteenth of the texels per frame, blended over frames). Clouds are kilometers away, so a direction map is valid
-// for the whole frame and every ray that looks at the sky: primary rays, reflections, indirect rays.
+// clouds.comp marches the cloud layer for every direction around the camera into a map (a sixteenth of the texels per
+// frame, blended over frames). Clouds are kilometers away, so a direction map is valid for the whole frame and every
+// ray that looks at the sky: primary rays, reflections, indirect rays. The map covers the whole sphere (D-W21): from
+// inside or above the layer the clouds lie below the horizon too; below the layer that half stays empty (and cheap).
 
 // rgb: in-scattered light (premultiplied, faded with distance), a: coverage (1 - transmittance, faded).
 // Two maps (ping-pong with the frame's buffer index): clouds_advect.comp carries last frame's map into this
 // frame's one, moved with the drift and the camera, then clouds.comp marches a sixteenth of it anew.
 layout(set = 0, binding = 27, rgba16f) uniform image2D cloudMap[2];
-const ivec2 CLOUD_MAP_SIZE = ivec2(1536, 384);
+const ivec2 CLOUD_MAP_SIZE = ivec2(1536, 768);
 
-// Direction <-> map: u = azimuth, v = sqrt(height of the direction) (more texels near the horizon).
+// Direction <-> map: u = azimuth, v = 0.5 + 0.5 * sign(y) * sqrt(|y|) (more texels near the horizon; the upper half
+// has the resolution of the former upper-hemisphere map).
 vec2 cloudMapCoord(vec3 rd) {
-    return vec2(atan(rd.z, rd.x) * (0.5 / PI) + 0.5, sqrt(clamp(rd.y, 0.0, 1.0)));
+    float y = clamp(rd.y, -1.0, 1.0);
+    return vec2(atan(rd.z, rd.x) * (0.5 / PI) + 0.5, 0.5 + 0.5 * sign(y) * sqrt(abs(y)));
 }
 vec3 cloudMapDir(vec2 uv) {
-    float y = uv.y * uv.y, h = sqrt(max(1.0 - y * y, 0.0));
+    float s = uv.y * 2.0 - 1.0;
+    float y = s * abs(s), h = sqrt(max(1.0 - y * y, 0.0));
     float a = (uv.x - 0.5) * 2.0 * PI;
     return vec3(cos(a) * h, y, sin(a) * h);
 }
@@ -474,24 +478,41 @@ vec2 sphereHits(float r, float mu, float R) {
     return vec2(-r * mu - s, -r * mu + s);
 }
 
-// Marches the cloud layer along `rd` from the camera (world altitude `camY`). Spherical shells, so clouds near the
-// horizon sit at their real distance. `jitter` 0..1 offsets the samples (blended over frames).
-vec4 marchClouds(vec3 rd, vec3 camW, float jitter) {
-    if (A.frontAxis.w <= 0.001) return vec4(0.0);
+// The part [x, y] of the ray from the camera along `rd` that runs through the cloud layer (spherical shells, so clouds
+// near the horizon sit at their real distance), from below, inside or above the layer (D-W21). False if none.
+bool cloudSegment(vec3 rd, vec3 camW, out float t0, out float t1) {
     float R = groundRadius(), r = R + max(camW.y, 1.0), mu = rd.y;
     float base = A.clouds.z, top = A.clouds.z + A.clouds.w;
     vec2 hb = sphereHits(r, mu, R + base), ht = sphereHits(r, mu, R + top);
-    float t0, t1;
+    t0 = -1.0;
+    t1 = -1.0;
     if (camW.y < base) {
-        if (hb.y < 0.0) return vec4(0.0);
+        // Below: rays that rise into the base (looking down, the ground comes first).
+        if (mu < 0.0 || hb.y < 0.0) return false;
         t0 = hb.y;
         t1 = ht.y;
-    } else {
+    } else if (camW.y < top) {
+        // Inside: up to where the ray leaves through the top, or through the base when it looks down.
         t0 = 0.0;
-        t1 = camW.y < top ? ht.y : -1.0; // above the layer: not covered by the map (upper hemisphere only)
-        if (t1 <= 0.0) return vec4(0.0);
+        t1 = hb.x > 0.0 ? hb.x : ht.y;
+    } else {
+        // Above: rays that sink into the top (a sea of clouds below), out through the base or back through the top.
+        if (ht.x <= 0.0) return false;
+        t0 = ht.x;
+        t1 = hb.x > 0.0 ? hb.x : ht.y;
     }
     t1 = min(t1, t0 + 20000.0); // grazing rays: the far part is lost in the haze anyway
+    return t1 > t0;
+}
+
+// Marches the cloud layer along `rd` from the camera (world altitude `camY`). `jitter` 0..1 offsets the samples
+// (blended over frames).
+vec4 marchClouds(vec3 rd, vec3 camW, float jitter) {
+    if (A.frontAxis.w <= 0.001) return vec4(0.0);
+    float R = groundRadius(), r = R + max(camW.y, 1.0);
+    float base = A.clouds.z;
+    float t0, t1;
+    if (!cloudSegment(rd, camW, t0, t1)) return vec4(0.0);
     // Distant clouds fade into the sky like the flat layer did.
     if (exp(-t0 * 2.5e-5) < 0.02) return vec4(0.0);
 
@@ -568,12 +589,13 @@ vec4 marchClouds(vec3 rd, vec3 camW, float jitter) {
 }
 
 // Clouds seen along `rd` (rgb premultiplied, a coverage): the volumetric map where it applies, else the flat layer.
+// Below the layer the map's lower half is empty: fade at the horizon instead of blending with it.
 vec4 cloudsAlong(vec3 rd, vec3 camWorld, int octaves) {
-    if (A.cloudMapParams.x < 0.5 || camWorld.y >= A.clouds.z) {
+    if (A.cloudMapParams.x < 0.5) {
         vec4 cl = cloudLayer(rd, camWorld, octaves);
         return vec4(cl.rgb * cl.a, cl.a);
     }
-    vec4 cl = sampleCloudMap(rd) * smoothstep(-0.03, 0.0, rd.y);
+    vec4 cl = sampleCloudMap(rd) * (camWorld.y < A.clouds.z ? smoothstep(-0.03, 0.0, rd.y) : 1.0);
     if (cl.a > 0.0) {
         // Lightning lights the clouds from inside (per frame, the map is refreshed only every few frames).
         float t = (A.clouds.z + 0.3 * A.clouds.w - camWorld.y) / max(rd.y, 0.02);
@@ -683,6 +705,32 @@ vec3 lightningBolt(vec3 rd, vec3 camW) {
     // Glow of the air around the channel: a narrow halo and a faint wide one.
     float glow = exp(-dist / 10.0) * 3.0 + exp(-dist / 120.0) * 0.2;
     return LIGHTNING_COLOR * flash * along * (k * 40000.0 + glow);
+}
+
+// Clouds between the camera and a surface `dist` meters along `rd` (D-W21): peaks reaching into the layer vanish in it,
+// valleys below a sea of clouds lie under it, terrain seen from inside a cloud is fogged. The map holds the clouds of
+// the whole ray; the part in front of the surface counts as if they were spread evenly over the ray's path through
+// the layer (transmittance T^f, in-scattering in proportion).
+vec3 applyCloudsToSurface(vec3 col, vec3 rd, float dist) {
+    if (A.cloudMapParams.x < 0.5 || A.frontAxis.w <= 0.001) return col;
+    float t0, t1;
+    if (!cloudSegment(rd, cameraWorldMeters(), t0, t1) || dist <= t0) return col;
+    vec4 cl = sampleCloudMap(rd);
+    if (cl.a <= 0.002) return col;
+    float f = clamp((dist - t0) / max(t1 - t0, 1.0), 0.0, 1.0);
+    float T = max(1.0 - cl.a, 1e-4);
+    float Tp = pow(T, f);
+    return col * Tp + cl.rgb * ((1.0 - Tp) / max(1.0 - T, 1e-4));
+}
+
+// Haze distance of a sky pixel (m): the end of the haze range, but clouds below the horizon (seen from inside or above
+// the layer, D-W21) are only as far away as the layer.
+float skyHazeDistance(vec3 rd) {
+    float d = A.hazeTint.w;
+    if (A.cloudMapParams.x < 0.5 || rd.y >= 0.0) return d;
+    float t0, t1;
+    if (!cloudSegment(rd, cameraWorldMeters(), t0, t1)) return d;
+    return mix(d, min(d, t0 + 0.25 * (t1 - t0)), sampleCloudMap(rd).a);
 }
 
 // Sky radiance. `sunDisk` = 0 leaves out the sun disc, moon and stars (indirect rays sample the sun separately)

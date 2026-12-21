@@ -84,6 +84,9 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     if (!o.deferred) indirect += emissiveLight(offsetPos, n, h.level, 4u) * (U.sunColor.w * U.lighting.y);
     // Weather (weather.glsl): wet darkening, puddles and snow change the albedo before it multiplies the light;
     // the reflection of wet surfaces is direct light.
+    // Leaf litter under deciduous crowns (D-R15), before the weather: snow covers it, rain darkens it.
+    float footprint = h.t * U.camPos.w * 2.0 * U.camForward.w / float(U.flags.w);
+    o.albedo = litterAlbedo(o.albedo, h.mat, worldMeters, n, footprint);
     SurfaceWeather sw = surfaceWeather(worldMeters, n, uint(mat.params.y), U.camPos.w * s);
     if (h.mat == uint(U.snowRelief.x) && snowReliefOn()) {
         // Snow height field (D-R6): the column is snow all over (sides too); pressed snow keeps its tint.
@@ -92,7 +95,6 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     o.albedo = weatherAlbedo(o.albedo, sw, uint(mat.params.y));
     o.light = sun + indirect;
     // Rain rings on puddles (D-W11) bend the mirrored direction.
-    float footprint = h.t * U.camPos.w * 2.0 * U.camForward.w / float(U.flags.w);
     vec3 rn = rainRippleNormal(worldMeters, n, footprint, sw.puddle);
     o.direct = o.albedo * (mat.params.x + lightningLight(offsetPos, n, h.level)) + weatherReflection(sw, rn, rd, shadow);
 

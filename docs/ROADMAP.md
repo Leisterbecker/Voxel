@@ -65,7 +65,9 @@
 - [x] Volumetrisches Licht: Lichtschächte in Dunst/Nebel, raygetracte Sonnen-Schattenkarte, halbe Auflösung (D-W3)
 - [x] Volumetrische Wolken (D-W12): Richtungskarte um die Kamera, Kumulus-Kuppeln und Stratus-Decken aus der Bedeckung
 - [x] Wolkenkarte je Bild mit der Drift verschieben (D-W12, `clouds_advect.comp`)
-- [ ] Wolkenschatten auch im indirekten Licht des Himmels; Wolken von oben/innen (Flug über die Wolkenbasis)
+- [x] Wolken von oben/innen (D-W21): Karte über die ganze Kugel, Wolkenmeer, Gipfel in Wolken, Gelände in der Wolke
+- [ ] Wolken von oben schöner: Kumulus-Oberseiten (flach, gleichmäßig hell), Licht auf den Kuppen
+- [ ] Wolkenschatten auch im indirekten Licht des Himmels
 - [ ] Farbtreues Tonemapping für helle, gesättigte Töne (Sonnennähe wird unter ACES weißlich)
 - [x] LOD-Wechsel an Ellipsoiden um die Kamera: Naht wandert stufenlos, keine Boxkanten-Wände (D17)
 - [x] LOD-Übergangsband überblenden (Dithering + Farb-TAA, D18)
@@ -83,7 +85,10 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       `sampleSurfaceGrid`/Planetenkarte), Max-Mips, Schnitt nach dem Verlassen der gröbsten Ebene, Farbe aus Biom/Fels/
       Schnee, Schatten über den Horizont des Höhenfelds, Dunst aus der Atmosphäre. Ca. 2 PRs; sinnvoll ab Teil A der
       Planetenkarte (heutiges Gelände reicht zum Testen).
-4. - [ ] **Bodenauflagen mit mehreren Schichten** (Laub zuerst): Schnee-Durchgang (D-R6) zu Schichten verallgemeinern,
+4. - [x] **Laub am Boden** (D-R15): Farbschicht aus Einzelblättern auf den Oberseiten unter Laubkronen (Kronenkarte),
+      Menge/Alter aus der Phänologie, Farbe aus der Herbstfarbe der Krone. Statt Höhenfeld, weil die Streu (1–5 cm)
+      dünner als ein Voxel ist. Offen: Laub als Relief bei feineren Voxeln, vom Wind verwehte Haufen.
+   - [ ] **Bodenauflagen mit mehreren Schichten** (ursprünglicher Plan, nur noch für dicke Auflagen nötig): Schnee-Durchgang (D-R6) zu Schichten verallgemeinern,
       Schnee liegt oben. Antworten auf die offenen Fragen der Spezifikation: (a) Kosten – Laub nur in einem kleineren
       Fenster (≈ ±25 m, 512² Spalten) und nur unter Pflanzendecke, ein gemeinsamer Durchgang für alle Schichten;
       (b) Auflösung – Höhe je 0,1-m-Spalte auf der GPU, Phänologie und Laubmenge grob (je 8-m-Zelle, Karte von weather);
@@ -317,3 +322,15 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [ ] Jahreszeiten (Winterfell, Brunft, Gesang im Frühjahr)
 - [ ] NPCs: Dorfbewohner mit Tagesablauf (Wege, Arbeit, Schlafen), Gespräche
 - [x] Interaktionskarte: Körper drücken Pflanzen weg und treten sie nieder, Zurückfedern (`interactionAt`, D-W8)
+
+### Spielfigur (Sitzung player)
+- [x] Eigener Körper als Voxelfigur, sichtbar in der Ego-Sicht, mit Schatten; dritte Person (V) (D-P1)
+- [x] Kamera im Kopf: Wippen nach Gangphase, Seitenneigung, Landestoß, Ducken mit niedriger Kollision, Sprint-Sichtfeld,
+      Schaukeln im Wasser, Flugneigung (D-P1)
+- [ ] Werkzeug bzw. Gegenstand in der Hand (Instanz an der rechten Hand), Schwung beim Abbauen
+- [ ] Steuerung frei belegbar (`assets/input.json`), Gamepad (SDL3), Interaktionstaste
+- [ ] Klettern und Leitern
+- [ ] Aussehen anpassen (Farben, Haare, Kleidung), Varianten für NPCs
+- [ ] Inventar: Gegenstände (`assets/items.json`), Stapel, Schnellleiste; Abbauen gibt Material, Bauen verbraucht es;
+      Werkzeuge bestimmen das Abbautempo
+- [ ] Fähigkeiten durch Tun (`assets/skills.json`): Bergbau, Holzfällen, Bauen, Schwimmen, Klettern, Laufen
