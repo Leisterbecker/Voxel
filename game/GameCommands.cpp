@@ -140,6 +140,20 @@ void Game::registerCommands() {
                      sky_.forceStrike(dist, bearing, a.size() > 3 && a[3] == "hold");
                      log::info("Blitz in {:.0f} m, Richtung {:.0f} Grad (im naechsten Bild)", dist, bearing);
                  });
+    c.addCommand("lift", "lift [x z]", "Auftrieb der Luft ueber dem Gelaende (D-W23): > 0 Stau, < 0 Foehn, und seine Wirkung am Ort",
+                 [this](const Args& a) {
+                     dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
+                     if (a.size() > 2) p.x = std::stod(a[1]), p.z = std::stod(a[2]);
+                     const float l = orography_.liftAt(dvec2(p.x, p.z));
+                     const AtmosphereState& r = weather_.base();
+                     AtmosphereState s = r;
+                     if (weather_.orography()) Orography::apply(s, l, orography_.params);
+                     log::info("Auftrieb bei {:.0f} {:.0f}: {:.0f} m (Karte bis {:.0f} m{}) | Bedeckung {:.2f} -> {:.2f}, Regen {:.2f} -> "
+                               "{:.2f}, Temperatur {:+.1f} C, Feuchte {:.0f} -> {:.0f} %",
+                               p.x, p.z, l, orography_.strongest(), weather_.orography() ? "" : ", aus: manuelles Wetter",
+                               r.cloudCover, s.cloudCover, std::max(r.rain, r.snow), std::max(s.rain, s.snow),
+                               s.temperature - r.temperature, r.humidity * 100.0f, s.humidity * 100.0f);
+                 });
     c.addCommand("wind", "wind [x z]", "Wind (Mittel und Boeen) an der Position des Spielers oder bei x z (m)",
                  [this](const Args& a) {
                      const Transform& tr = registry_.get<Transform>(player_);
@@ -463,6 +477,13 @@ void Game::registerCommands() {
         c.bindFloat("clouds.lightLength", "Wolken: Lichtweg als Anteil der Schichtdicke", cv.lightLength, 0.05f, 3.0f, refresh);
         c.bindFloat("clouds.diffuse", "Wolken: diffuses Mehrfachstreulicht (0 = aus)", cv.diffuse, 0.0f, 5.0f, refresh);
         c.bindFloat("clouds.diffuseFade", "Wolken: Abklingen des Streulichts mit der Tiefe", cv.diffuseFade, 0.0f, 2.0f, refresh);
+        OrographyParams& op = orography_.params;
+        c.bindBool("orography.enabled", "Gelaende wirkt auf Wolken und Regen (Stau, Foehn, D-W23)", op.enabled, refresh);
+        c.bindFloat("orography.threshold", "Auftrieb ohne Wirkung (m)", op.threshold, 0.0f, 2000.0f, refresh);
+        c.bindFloat("orography.cloudUp", "Auftrieb, der die Wolkendecke schliesst (m)", op.cloudUp, 1.0f, 5000.0f, refresh);
+        c.bindFloat("orography.cloudDown", "Absinken, das die Wolken aufloest (m)", op.cloudDown, 1.0f, 5000.0f, refresh);
+        c.bindFloat("orography.rainUp", "Auftrieb, der den Regen verdoppelt (m)", op.rainUp, 1.0f, 5000.0f, refresh);
+        c.bindFloat("orography.rainDown", "Absinken, das den Regen austrocknet (m)", op.rainDown, 1.0f, 5000.0f, refresh);
     }
     c.bindFloat("render.animTime", "Animationszeit von Himmel und Wolken in s (-1 = echte Zeit; Skripte: 0)", animTime_, -1.0f, 1e6f);
     c.bindBool("render.lanternAuto", "Laterne automatisch (Nacht, Hoehlen)", lanternAuto_);

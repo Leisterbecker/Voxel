@@ -264,6 +264,9 @@ public:
     std::vector<Spring> springsNear(dvec3 center, double radiusVoxels) const;
     // Large lakes of the regional water map (D-G25); null without it (no planet map or hydrology.regional disabled).
     const RegionalWater* regionalWater() const { return hydro_ ? hydro_->regional() : nullptr; }
+    // Broad ground heights (m) for the weather (D-W23): n x n samples from the world corner (m) with `spacing` (m).
+    // The coarse base terrain of the regional water map: no hills, rivers or detail; pure, thread-safe.
+    void broadHeights(float* out, dvec2 corner, int n, float spacing) const;
     float voxelSize() const { return voxelSize_; }
     float seaLevelVoxels() const { return seaLevel_; }
     // Planet map (A3, D-G19): null while worldgen.json planet.enabled is false. World (0, 0) lies in the middle of the
@@ -479,6 +482,7 @@ private:
     // Upland relief on the planet map (D-G24): valleys and ridges 3-10 km apart, from gentle swells in the plains to
     // 1800 m in high ranges (voxels, mean about 0). 0 without the planet map.
     float massifHeight(const Raw& r) const;
+    std::function<void(float* out, float* datum, float* rain, i64 x0, i64 z0, int n, int step)> coarseBase_;
     struct ReliefParams {
         bool enabled = false;
         vec2 amplitude{25.0f, 1800.0f}; // m at ruggedness 0 and 1

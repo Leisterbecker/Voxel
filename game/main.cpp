@@ -22,6 +22,7 @@ int main(int argc, char** argv) {
         const game::LaunchOptions options = game::LaunchOptions::parse(argc, argv);
         if (!options.map.empty()) return game::writeWorldMap(options);
         if (!options.find.empty()) return game::findPlace(options);
+        if (!options.orographyMap.empty()) return game::runOrographyMap(options);
         if (!options.planetMap.empty()) return game::writePlanetMap(options);
         if (!options.catalog.empty()) return game::writeStructureCatalog(options);
         if (!options.creatureCatalog.empty())
