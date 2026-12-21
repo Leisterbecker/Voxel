@@ -208,7 +208,7 @@ assets/          JSON-Daten (siehe README)
   (1536 × 768, Ping-Pong; untere Hälfte unter der Basis leer, D-W21), je Bild mit Drift und Kamera verschoben (`clouds_advect.comp`), 1/16 der Texel neu
   marschiert und überblendet; `skyColor` liest sie für alle Himmelsstrahlen.
   Dichte = Bedeckungskarte (`cloudCoverage`) × Höhenprofil (Kumulus/Stratus) − 3D-Rauschen; Licht mit Strahl zur
-  Sonne und Mehrfachstreu-Oktaven. Parameter `atmosphere.json` → `cloudVolume`, live `clouds.*`; `clouds.steps 0`
+  Sonne, Mehrfachstreu-Oktaven und diffusem Streulicht (`clouds.diffuse`, 0 = aus, D-W22). Parameter `atmosphere.json` → `cloudVolume`, live `clouds.*`; `clouds.steps 0`
   = alte flache Schicht. Von unten, aus der Schicht und von oben (Wolkenmeer, D-W21, `cloudSegment`); Wolken vor
   Bodentreffern im Composite (`applyCloudsToSurface`: Gipfel in Wolken, Täler unter der Decke), Dunst der Himmelspixel
   unter dem Horizont bis zur Schicht (`skyHazeDistance`).
@@ -306,7 +306,7 @@ Konsolenbefehle beim Start: `--exec "set time.hour 18; tp Mühlbach; set caves.c
 **Vorher-Nachher bei Änderungen am Aussehen oder an der Generierung:** vor der Änderung
 `xvfb-run -a ./build/voxelgame --settings scenes/headless.json --scene scenes/overview.json --out /tmp/vorher`, danach mit
 `--out /tmp/nachher`, dann `./build/voxelgame --compare /tmp/vorher /tmp/nachher --out /tmp/vergleich` und die
-`*_vergleich.bmp` ansehen (mit lavapipe ca. 6 Minuten je Lauf; zwei Läufe ohne Änderung sind nahezu gleich, < 1 % Pixel Restrauschen der temporalen Beleuchtung). Neue interessante Orte als Bookmark in
+`*_vergleich.bmp` ansehen (eine aufgehobene Binary lädt sonst die neuen Shader: `build/shaders/` daneben kopieren; mit lavapipe ca. 6 Minuten je Lauf; zwei Läufe ohne Änderung sind nahezu gleich, < 1 % Pixel Restrauschen der temporalen Beleuchtung). Neue interessante Orte als Bookmark in
 `scenes/bookmarks.json` aufnehmen (`bm add`), damit beide Seiten dieselben Stellen prüfen.
 Benchmarks unter lavapipe sind nur relativ zueinander aussagekräftig; echte Zahlen liefert die RTX des Nutzers.
 **Was liegt an einer Stelle?** `--exec "waitload; inspect; inspect x y z"` (Material, Biom, Wasser, Untergrundbiom,
