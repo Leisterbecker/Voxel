@@ -1,0 +1,351 @@
+# Entscheidungen – Rendering (D-R)
+
+Kurz begründet, damit spätere Änderungen bewusst passieren. Neue Einträge **unten anhängen**, fortlaufend nummeriert.
+
+## D-R1 – Performance: schnellere Traversierung, indirektes Licht in halber Auflösung
+Messung (GTX 1660, 1600×900): 17–29 fps, GPU-gebunden. Aufschlüsselung des Raymarch-Passes (`--features-off`):
+Primärstrahl ~36 %, indirekter Strahl samt Schatten am Abprallpunkt ~60 %, AO ~1 %; Nachpässe ~5 %.
+1. **Traversierung** (bitgleiches Bild): Slot ohne Integer-Modulo (CPU liefert den Slot der Box-Ecke, Shader
+   subtrahiert und klappt einmal um), Chunk-Slot und Brick-Eintrag werden nur beim Wechsel neu geladen, die
+   Materialtabelle nur bei gesetzter Skip-Maske. Primärstrahl −27 %.
+2. **Indirektes Licht in halber Auflösung** (`indirect.comp`): ein Strahl je 2×2-Block, der Startpixel rotiert pro
+   Frame. Der Temporal-Pass mittelt für jeden Pixel die Samples der 3×3 Nachbarblöcke, die von derselben Fläche
+   stammen (Gauß, σ = 2 px) – bis zu 9 unabhängige Strahlen pro Pixel und Frame, ruhiger als vorher ein Strahl in
+   voller Auflösung, kein Licht über Kanten. Ohne passendes Sample behält der Pixel in diesem Frame seine History.
+   Sonnenschatten und AO bleiben in voller Auflösung, Wassergrund rechnet weiter vollständig im Raymarch-Pass.
+3. **Belegungsmaske je Brick** (bitgleiche Geometrie): 2 Wörter in einem eigenen Puffer (Binding 20), ein Bit je
+   2³-Zelle – so bleibt ein Brick genau 1 KiB und die Pools füllen das Puffer-Limit (zuerst lagen die Wörter vor den
+   Voxeln: 1032 B je Brick, auf lavapipe nur noch 64-MB-Pools, 1 GB statt 2 GB, ~4800 fehlende Chunks); der Strahl
+   überspringt leere Zellen in dichten Bricks in einem Schritt (Blattbüschel, Gras). Primärstrahl nochmals −20 %,
+   Speicher +0,8 %.
+4. **Inhaltsobergrenze je Ebene** (bitgleich): Beim Grid-Upload wird die höchste Chunk-Reihe mit Inhalt bestimmt
+   (fehlende Chunks zählen als Inhalt); Strahlen nach oben verlassen die Ebene dort statt erst an der Box-Oberkante.
+   Offenes Gelände −8 %, Wald kaum messbar (eine Bergspitze hebt die Grenze für die ganze Ebene).
+5. **Direkter Folgeschritt** (bildgleich bis auf Rundung an 1 Pixel, gleiche Schrittzahl): Nach einem Luftvoxel
+   in einem dichten Brick ist das nächste Voxel durch die Austrittsachse bekannt; Position, `floor` und
+   Achsenkorrektur entfallen. **Brick-Pools als Spezialisierungskonstante**: Der Treiber faltet die Poolauswahl auf
+   die tatsächliche Zahl (GTX 1660: 2 statt 16 Zweige). Abwechselnd gemessen: Raymarch −8,5 %, gesamt −6,5 %.
+Messhinweis: lavapipe-Zeiten schwanken mit der Container-Last um ±10 %; Vergleiche nur abwechselnd mit zwei
+Programmkopien (alt/neu) messen, nie gegen ältere Läufe.
+Ergebnis auf lavapipe (Wald, 640×360): 400 → ~165 ms gesamt, mittlere Bildhelligkeit gleich. Verworfen: Nebelfarbe
+ohne Wolken (kein messbarer Gewinn, minimal anderes Bild).
+GPU-Zeit je Pass steht im F1-Fenster und im Log (`passTimings`).
+
+## D-R2 – Leuchtende Voxel direkt abtasten (Next Event Estimation)
+Spieltest (RTX, nachts): Licht auf Hauswänden krisselig und in Bewegung. Ursache: Laternen (`lantern_glow`, ein
+0,5-m-Würfel) erhellten Wände nur über den zufälligen indirekten Strahl (D13, D-R1). Aus 3 m Abstand trifft ihn ein
+kosinusverteilter Strahl mit ~1 % Wahrscheinlichkeit; mit 32 Bildern Verlauf bleibt das Licht fleckig und wandert.
+Gemessen (8 Bilder, stehende Kamera, Standardwelt): zeitliche Standardabweichung an der Laternenwand 1,70 Grauwerte.
+Lösung:
+1. **Lichtliste**: `GpuWorld` sammelt beim Chunk-Upload je Brick einen Kasten je emissivem Material, fasst sich
+   berührende Kästen eines Materials im Chunk zusammen (eine Laterne über mehrere Bricks = ein Licht) und baut beim
+   Grid-Upload der Ebene 0 die Liste aller Kästen (auch uniforme leuchtende Chunks). Der Renderer lädt pro Bild die
+   32 mit dem größten Beitrag an der Kamera (Helligkeit × Fläche / Abstand²) in einen Puffer (Binding 22). Nach
+   Beitrag statt nach Abstand, weil unter Steinbrunn hunderte Amethyst-Kästen liegen (481 Kästen in Ebene 0: 439
+   Amethyst, 33 Leuchtpilze, 9 Laternen).
+2. **Abtastung im indirekten Pass** (halbe Auflösung, wie D-R1): je 2×2-Block ein Licht per gewichtetem Reservoir
+   (eine Schleife, eine Zufallszahl), ein Punkt auf einer zugewandten Kastenfläche, ein Schattenstrahl. Die Fläche
+   wirkt als Portal: gezählt wird die Emission des ersten Voxels dahinter, wenn es zum Kasten und seinem Material
+   gehört – Kästen mit Luft oder anderen Voxeln bleiben so unverzerrt. Der Temporal-Pass verteilt das Sample wie das
+   indirekte Licht auf gleiche Flächen der Nachbarblöcke.
+3. **Kein Doppelzählen**: Der indirekte Strahl vom selben Punkt lässt die Emission genau der Voxel weg, deren Licht
+   dort direkt abgetastet wird (gleiche Gewichtsfunktion). Lichter mit kleinem Beitrag (unter
+   `renderer.lightThreshold` × angepasster Szenenhelligkeit `E.averageLum`, z. B. Laternen am Tag in einigen Metern)
+   bleiben beim Abprall und kosten keinen Schattenstrahl; nachts und unter Tage werden fast alle abgetastet.
+Nur Ebene 0 (bis ~41 m mit Standardeinstellungen); gröbere Ebenen und der Abprallpunkt (zweiter Abprall) bekommen
+das Licht weiter nur über den indirekten Strahl.
+Ergebnis: Laternenwand 1,70 → 0,81 (Rest vor allem TAA-Kanten), Helligkeit gleich (40,2 / 40,7); beim Gehen ist die
+Wand glatt statt fleckig. Tagesszenen (`overview`) unverändert (Unterschiede nur in den Wolken). Kosten (lavapipe,
+abwechselnd gemessen, ungünstigster Ort direkt an der Laternenwand): indirekter Pass nachts +40–50 %, tags +18 %,
+gesamt ≈ +8 % bzw. +4 %; die Auswahl-Schleife selbst ist nicht messbar, es zählen die Schattenstrahlen.
+Umschaltbar: `renderer.lightSampling` (aus = bisheriger Pfad), `stats` nennt Kästen und abgetastete Lichter.
+Regressionsszene `scenes/night.json` (Bookmark `laterne`).
+
+## D-R3 – Dynamische Voxel-Instanzen (Tiere, NPCs)
+Tiere und Figuren bewegen sich frei und drehen sich beliebig; sie in die Chunk-Daten zu stempeln hieße, jedes Bild
+Chunks neu zu bauen und hochzuladen. Stattdessen zeichnet der Renderer kleine, beim Start gebackene Voxelmodelle als
+Instanzen über der Welt:
+* **Schnittstelle** (`engine/render/VoxelInstances.hpp`): `Renderer::registerVoxelModel(VoxelModel)` → Modell-ID
+  (bis 1024 Modelle, je Achse ≤ 64 Voxel, Drehpunkt = `anchor()`), je Bild `setInstances({model, pos, rot, scale,
+  id})` oder ein `instanceProvider`. Jedes starre Teil (Rumpf, Kopf, Bein) ist ein eigenes Modell; die Hierarchie
+  rechnet der Aufrufer. `id` ist über Bilder stabil. Höchstens 1024 Teile je Bild (die nächsten); Prüfung in drei Stufen (Übergruppen zu 64, Gruppen zu 8, Teile).
+* **GPU**: Modellpuffer (Binding 23: Kopfdaten + u16-Voxel, 2 je Wort), Instanzpuffer je Bild (Binding 24: affine
+  Abbildungen Welt↔Modell relativ zum Render-Origin, Vorbild-Abbildung derselben `id`, Hüllquader). Die CPU sortiert
+  die Instanzen räumlich (Morton-Code, 2-m-Zellen) und fasst je 8 zu einer Gruppe mit gemeinsamem Hüllquader zusammen;
+  Strahlen prüfen erst die Gruppen, dann die Quader, dann eine DDA im Modellraster (Parameter t ist in beiden Räumen
+  gleich, Treffer vergleichen sich direkt mit der Welt). Ohne Gruppen kostete die Schleife +45 % Raymarching
+  (36 Teile, lavapipe), mit Gruppen ≈ +7 % (gesamt ≈ +4 %).
+* **Licht ohne History**: Instanzen werden je Bild deterministisch beleuchtet – Sonne/Mond mit hartem Schatten (Welt
+  und Instanzen), Himmel und Bodenabstrahlung mit zwei kurzen Verdeckungsstrahlen (6 m), Lampen aus der Lichtliste
+  (D-R2, ohne Schatten), Handlaterne, Emission. Kein Rauschen, keine Schlieren bei Bewegung. `gPos.w = GPOS_INSTANCE`
+  (−3): keine Lichtakkumulation, aber `gPos.xyz` = Lage des Punkts im Vorbild, damit TAA bewegte Teile richtig
+  reprojiziert.
+* **Schatten auf die Welt je Bild**: Würde der Instanzschatten in die akkumulierte Sonne eingehen, zöge ein laufendes
+  Tier ~0,5 s Schatten hinter sich her. Stattdessen prüft der Raymarch-Pass für Weltpixel mit Sonnenseite einen
+  Strahl zur Sonnenmitte gegen die Instanzen und zieht bei Treffer das Sonnenlicht dieses Bildes vom Direktanteil ab
+  (`composite` begrenzt auf ≥ 0). Indirektes Licht und Volumetrik sehen die Instanzen nicht.
+* Test: Konsole `instances demo [n]` (n laufende Test-Tiere aus 6 Teilen vor der Kamera), `instances off`,
+  `instances` (Anzahl). Echte Tiere liefert der Bereich creatures.
+Grenzen: keine Instanzen in Spiegelungen/Abprall, keine LOD-Stufen der Modelle (über ~40 m besser nicht zeichnen),
+Schatten der Instanzen hart.
+
+## D-R4 – Gras im Wind: Biegung im Raymarcher
+Wind kommt aus dem gemeinsamen Windfeld (D-W7, `windAt`). Erster Schritt der vereinbarten Aufteilung (Status-Issue #1):
+niedrige Pflanzen biegen sich direkt beim Raymarching, ohne Instanzierung.
+* **Modell**: Pflanzenvoxel (Materialien mit `sway` > 0 in `materials.json`; Gras, Blumen, Farn, Schilf, Seggen)
+  werden waagerecht um ganze Voxel verschoben. Die Biegung wächst mit dem Quadrat der Höhe über dem Pflanzenfuß
+  (Zahl der biegsamen Voxel darunter) und der örtlichen Windgeschwindigkeit, dazu ein Wogen je 0,4-m-Spalte:
+  `bend = sway · Stärke · h² · |Wind| · (lean + flutter · sin(…))`, auf höchstens `SWAY_MAX_SHIFT` = 2 Voxel gerundet.
+  Ganze Voxel halten den Voxel-Stil (die Halme scheren stufig). Unterste zwei Voxel bleiben fest.
+* **Nur Primärstrahlen in Ebene 0, bis `renderer.windSway.range` (40 m)**: Ein angezeigtes Voxel v zeigt sich selbst,
+  wenn es nicht wandert, sonst das Pflanzenvoxel q = v − s aus Gegenwindrichtung, dessen eigene Verschiebung s auf v
+  führt. Starre Voxel wandern nie und verdecken hineingebogene. Farbe/Muster bleiben am Ursprungsvoxel (`Hit.shift`).
+  Schatten-, AO- und Abprallstrahlen sehen das ungebogene Feld; sie ignorieren das Pflanzenvoxel, in dem sie starten
+  (sonst stecken Strahlen gebogener Halme in ungebogenen und werden schwarz).
+* **Daten (GpuWorld)**: Bricks mit biegsamen Pflanzen tragen `BRICK_SWAY` (Bit 30 des Brick-Eintrags); in ihnen
+  enthält jedes Voxelwort Material (12 Bit) | Zahl der biegsamen Voxel darunter (4 Bit), beim Hochladen aus der
+  Chunk-Spalte gezählt – der Shader braucht dafür keine Suche. Bricks mit Material-IDs ≥ 4096 werden nicht markiert
+  (biegen sich dann nicht). Eine zweite Belegungsmaske je Brick (Binding 25) enthält die Zellen mit Voxeln, die sich
+  bewegen können (≥ 2 biegsame Voxel darunter).
+* **Kosten**: Beim Betreten eines Gras-Bricks wird die Belegung einmal pro Brick erweitert – eigene Belegung plus die
+  beweglichen Zellen des Bricks und seiner Gegenwind-Nachbarn, um 0–1 Zellen windabwärts verschoben (Bitschiebungen) –,
+  so bleiben leere Zellen übersprungen. Messung (lavapipe, Dorf bei Sturm, Gras füllt das halbe Bild, abwechselnd):
+  erste Fassung ohne Überspringen +65–75 % Raymarching; Zerlegung zeigte, dass fast alles aus den nicht mehr
+  übersprungenen Zellen kam, nicht aus der Voxellogik oder der Windabfrage. Mit Höhe im Voxelwort, beweglichen Zellen
+  und 2 statt 3 Voxeln Höchstausschlag ≈ +7–10 % Raymarching. Geometrie mit erweiterter Maske = ohne Überspringen
+  (Normalenansicht, abgesehen von Wolkenpixeln).
+* Einstellungen `settings.json` → `renderer.windSway` (`strength` 0 = aus, `range`, `lean`, `flutter`), Konsole
+  `renderer.windSway.*`; `renderer.windSway.time` setzt eine feste Animationszeit für Aufnahmen.
+Grenzen: Schatten folgen den Halmen nicht; Halmspitzen, die in einen Brick ohne biegsame Pflanzen gebogen würden
+(Wiesenrand), werden abgeschnitten; Licht-History wird an wandernden Voxeln verworfen (leichtes Rauschen an
+Halmspitzen bei Böen). Sträucher, Laub und Wegdrücken (Interaktionskarte, Wetter) folgen mit Vegetations-Instanzen.
+
+## D-R5 – Pflanzen weichen Körpern aus (Interaktionskarte in der Grasbiegung)
+Die Interaktionskarte der Wetter-Sitzung (D-W8, `interactionAt`: xy Auslenkung, z niedergetreten) geht in die
+Biegung aus D-R4 ein:
+* **Wegdrücken**: Verschiebung = Wind (∝ h²) + Karte × min((h / 0,3 m)², 1) – kurzes Gras weicht so weit wie hohes
+  (zuerst ∝ (h / 0,6 m)²: Gras von 0,2–0,4 m bewegte sich wegen der Rundung auf ganze Voxel gar nicht). Die Richtung
+  ist je angezeigtem Voxel die der Summe aus Wind und Karte; Kandidaten und eigene Verschiebung werden auf diese
+  Richtung projiziert, damit Suche und Verschiebung zusammenpassen. Höchstens 2 Voxel wie beim Wind.
+* **Niedertreten**: Von einer niedergetretenen Pflanze bleiben nur die untersten `mix(16, 2, z)` Voxel sichtbar
+  (Voxel liegen nicht um, der Halm wirkt platt).
+* **Kosten**: Die Karte wird nur gelesen, wo beim Betreten eines Gras-Bricks einer der höchstens 16 drückenden
+  Körper ≤ 10 m entfernt ist und 9 Stichproben um den Brick einen Ausschlag zeigen; dort wird die Belegung in alle
+  Richtungen erweitert (Wegdrücken geht in jede Richtung). Messung Dorf bei Sturm (Spieler als Körper): kein
+  messbarer Unterschied zu ohne Wegdrücken.
+Prüfen: Debug-Ansicht 8 zeigt die Karte; in der Ich-Perspektive liegt der eigene Druckbereich (≈ 0,6 m um die Füße)
+fast ganz unter dem Bildrand – sichtbar wird es vor allem bei Tieren (`creature spawn roe_deer 6`). Mechanik mit
+erzwungener Karte (0,3 m bzw. voll niedergetreten) im Bild geprüft.
+
+## D-R6 – Schnee als Höhenfeld über den Voxel-Oberseiten
+Wunsch des Nutzers und der Wetter-Sitzung (D-W10): Spuren sollen echte Rinnen sein, Beine im Schnee stecken. Bisher
+färbte `weatherAlbedo` die Oberseiten nur weiß. Jetzt liegt der Schnee als eigene Geometrie über dem Boden, ohne die
+Voxeldaten zu ändern (der Schnee wächst, taut und wird jedes Bild von Körpern verformt):
+* **Säulen statt Voxel**: je Ebene-0-Spalte (0,1 m) eine Schneesäule vom Boden bis Boden + Schneehöhe, Oberseite
+  stufenlos. Seiten- und Oberflächen haben Achsennormalen, ein Treffer wird zu einem gewöhnlichen `Hit` (Ebene 0,
+  Material `snow`) – G-Buffer, indirekter Pass, Temporal-Pass und TAA brauchen nichts Neues.
+* **Boden** (Binding 28, 1024² Spalten um die Kamera, toroidal, bleibt erhalten): Oberseite des ersten festen
+  Nicht-Pflanzen-Voxels von oben (Dach, Krone, Fels, Boden); Gras und Laubstreu werden übersprungen (der Schnee
+  begräbt sie, Halmspitzen schauen heraus), Wasser trägt keinen Schnee. Neue Spalten in 4 Bildern, bekannte alle 64
+  Bilder neu (Edits, nachgeladene Chunks). Nur eine Schicht je Spalte: unter Kronen und Dächern bleibt der Schnee
+  schattiert wie bisher (dort fällt ohnehin wenig).
+* **Oberfläche** je Bild (`snow_surface.comp`, Binding 29): Boden + `A.snow.x` × `precipExposure` − Spur (bilinear
+  zwischen den 0,25-m-Texeln der Interaktionskarte, Rampen statt Blöcke) × `snowPattern` (fleckig bei dünner Decke),
+  am Kartenrand über `renderer.snowRelief.fade` Spalten ausgeblendet; dahinter bleibt der schattierte Schnee.
+* **Schnitt im Primärstrahl** (`snowTrace`, snow.glsl): Maxima je 8² und 64² Spalten und über die ganze Karte
+  (Binding 30, `snow_max.comp`); Strahlen über dem höchsten Schnee steigen sofort aus, sonst hierarchisch Zellen
+  überspringen, solange der Strahl über ihrem höchsten Schnee bleibt, und erst nach Verlassen der gröberen Zelle
+  wieder aufsteigen. Liegt der Schneetreffer vor dem Voxeltreffer, gewinnt er; Instanzen werden nur bis dorthin
+  gesucht (Beine verschwinden im Schnee). Schnee-Schattierung: Albedo `snowAlbedo`, eingedrückter Schnee bläulich
+  wie bisher (`snowTrackAt`).
+* **Kosten** nur bei Schnee (`A.snow.x` > 4 mm), sonst laufen die Pässe nicht. lavapipe, Dorf bei `snow` (0,25 m),
+  640×360, abwechselnd: Zeitslot „sky“ 16,8 → 35,6 ms (Oberflächenpass über 1 Mio. Spalten; Bodenstrahlen alle 16
+  statt 64 Bilder kosteten weitere 3 ms), Raymarch 86,7 → 96,6 ms, gesamt +15 %. Auf echter GPU noch zu messen.
+Umschaltbar: `renderer.snowRelief.strength` (0 = nur schattiert), Debug-Ansicht 8 zeigt Spuren blau, Ränder gelb.
+Grenzen: Schatten- und Abprallstrahlen sehen den Schnee nicht (Spurwände werfen keinen Schatten, ihre Seiten sind
+nur über die Normale dunkler); Spuren so grob wie die Interaktionskarte (0,25 m) – schmale Rehspuren werden
+lückenhaft; Fernbereich ohne Relief (Kartenrand ~51 m bei 0,1-m-Voxeln).
+
+## D-R7 – Schatten und Verdeckung des Schnee-Höhenfelds
+D-R6 zeichnete den Schnee nur für Primärstrahlen; Spurwände und Schneekanten warfen keinen Schatten, Spuren wirkten
+bei Sonne flach. Jetzt:
+* **Sonnenschatten**: Der Sonnenstrahl jedes Treffers (Welt und Instanzen, auch der Abzug der Instanzschatten) prüft
+  nach dem Voxelschatten zusätzlich `snowTrace` in derselben gejitterten Richtung, nur auf kurzer Strecke
+  (`renderer.snowRelief.shadowRange`, 4 m): Schneekanten, Spurwände und Ränder werfen weiche Schatten auf Schnee,
+  Halmspitzen, Steine und Tierbeine. Längere Schatten des Schnees gibt es nicht (der Schnee ist höchstens Kniehoch).
+* **Verdeckung** (`snowAO`, nur für Schneetreffer): je 8 Richtungen der steilste Anstieg zu den Nachbarspalten in 1, 2
+  und 4 Spalten Abstand als Sinus des Horizontwinkels, gemittelt; multipliziert die Voxel-AO (wirkt so auf das
+  indirekte Licht). Spursohlen und der Fuß von Kanten werden dunkler, offener Schnee bleibt 1. 24 Lesezugriffe auf die
+  Oberflächenkarte, keine Strahlen.
+* Abprallstrahlen sehen den Schnee weiterhin nicht.
+Kosten (lavapipe, Dorf bei 25 cm Schnee, klar, 16 Uhr, abwechselnd): Raymarch 153 → 164 ms (+7 %, große Streuung),
+gesamt +3 %. Ohne Schnee unverändert (der Test steigt sofort aus). `shadowRange 0` schaltet die Schatten ab.
+
+## D-R8 – Leuchtende Voxel auch in gröberen Ebenen direkt abtasten
+D-R2 tastete Lampen nur für Treffer in Ebene 0 ab, und die Lichtliste enthielt nur Kästen aus Ebene-0-Chunks. Bei
+kleinem Gitter (`headless.json`: Ebene 0 reicht ±19 m, das LOD-Ellipsoid noch weniger) liegen beleuchtete Wände schon
+in Ebene 1 oder 2 und bekamen Lampenlicht nur über den zufälligen indirekten Strahl.
+* **Liste aus allen Ebenen**: `GpuWorld` baut beim Grid-Upload jeder Ebene deren Kästen (die Records führen sie ohnehin
+  je Chunk), in Ebene-0-Voxeln. `lights()` liefert Ebene 0 und je gröbere Ebene die Kästen, die die Box der nächst-
+  feineren Ebene nicht berühren (dort zeigt die feinere Ebene dieselbe Lampe; teilweise überlappende Kästen am Rand
+  fallen weg und bleiben beim Abprall). Der Renderer wählt wie bisher die 32 mit dem größten Beitrag an der Kamera.
+* **Abtastung auf jeder Ebene**: Ein Treffer der Ebene L tastet die Kästen auf das Voxelraster von L vergrößert ab
+  (`lightBoxAt`; grobe Lampenvoxel entstehen per Mehrheit aus 2^L feinen und liegen darin) und schickt den
+  Schattenstrahl ab Ebene L, wie seinen indirekten Strahl. Ein Voxel der Ebene l gehört zu einem Licht, wenn Material
+  und Mittelpunkt im auf l vergrößerten Kasten passen (`voxelOfLight`) – dieselbe Regel nutzen Schattenstrahl und
+  Abprall-Ausschluss (`emissionSampledDirectly`), so wird nichts doppelt oder gar nicht gezählt. Ebene 0 unverändert.
+Messung (lavapipe, Nacht, 30 m vor der Laterne in Steinbrunn, Wand in Ebene 1/2, 8 Bilder bei stehender Kamera):
+zeitliche Standardabweichung Fassade mit Lampen 0,87 → 0,63, Boden an der Laterne 1,39 → 1,32, Wand daneben gleich;
+mittlere Helligkeit gleich (13,2/13,1, 26,7/26,8, 22,9/23,0). Kosten: indirekter Pass +18 %, gesamt ≈ +7 % (nachts,
+große Streuung); tags fallen die meisten Lichter unter `renderer.lightThreshold` und kosten nichts. `stats` nennt die
+Kästen je Ebene.
+
+## D-R9 – Leuchtende Voxel auch am Abprallpunkt abtasten
+Bis D-R8 bekam der Punkt, den der indirekte Strahl trifft, nur Sonne und Eigenleuchten. Lampenlicht, das vom Boden
+oder einer Wand zurückgeworfen wird (Unterseite von Dachüberständen, Boden um die Laterne, Hauswand gegenüber),
+fehlte ganz – nachts war die Umgebung von Lampen zu dunkel und das Licht dort rein zufällig.
+* `bounceRadiance` ruft am Abprallpunkt `emissiveLight` auf (eigener Zufallsstrom, Salz 8/9 statt 4/5; abgetastet
+  werden wie am ersten Punkt nur Lichter über der Schwelle `lightHandled`). Der Abprallpunkt hat keinen weiteren
+  indirekten Strahl, dieses Licht kam also bisher gar nicht an – es wird nichts doppelt gezählt. Leuchtende
+  Abprallpunkte selbst tasten nicht ab. Einheiten wie am ersten Punkt (neben dem Sonnenterm).
+* Umschaltbar: `renderer.lightBounce` (`settings.json` → `renderer.lightBounce`), Uniform `U.lights.z`.
+Messung (lavapipe, `laterne` um 23 Uhr, 8 Bilder bei stehender Kamera): zeitliche Standardabweichung Haus mit Lampe
+0,98 → 0,74, Boden vor dem Haus 1,01 → 0,81, Wand 0,35 → 0,23; Helligkeit dort +3 bis +17 % (das fehlende
+zurückgeworfene Lampenlicht). Kosten nachts: indirekter Pass +17 bis +42 % (große Streuung), gesamt +3 bis +17 %; am
+Tag fallen die Lichter unter die Schwelle, nur die Auswahl-Schleife läuft.
+
+## D-R10 – Wasser in Bewegung: Wasserfälle, Schaum, Gischt
+Wunsch der Welt-Sitzung zu D-G13: Der Vorhang (`waterfall`/`waterfall_dark`) und der Schaum (`water_foam`) standen still,
+am Fuß fehlte die Gischt.
+* **Materialeigenschaft `animate`** (`materials.json`: `fall` | `foam`, Flags `MAT_FALL`/`MAT_FOAM`): `materialAlbedo`
+  (trace.glsl, für alle Strahlen) verschiebt bei `fall` helle und dunkle Abschnitte gehashter Länge (0,25–0,6 m) je
+  Voxelspalte mit der Fallgeschwindigkeit (`renderer.waterFx.fallSpeed`, 4 m/s, je Spalte ±20 %) nach unten, in ganzen
+  Voxeln; die dunklen Strähnen der Welt bleiben als ruhige Struktur. `foam` flackert Voxel für Voxel
+  (`foamRate`, 3/s). Zeit wie das Gras (`U.swayTime`, in Skripten fest).
+* **Nahe Wasserfälle**: `Game` fragt alle 30 Bilder `WorldGenerator::waterfallsNear` (150 m) ab, der Renderer gibt die 8
+  nächsten als Uniforms weiter (`falls`, `fallDirs`, Anzahl in `waterFx.w`; `shaders/waterfx.glsl`).
+* **Gischt am Fuß** (`applyFallMist`, nach dem TAA wie die Regenpartikel, ohne Schlieren beim Bewegen): je Fall ein
+  Nebelkörper (breit am Fuß, bei hohen Fällen den Vorhang hinauf) mit zwei steigenden Rauschoktaven, 8 Proben auf dem
+  Stück des Sichtstrahls im Körper bis zur Szene. **Farbe aus der Umgebung**: Mittel des Bildes vor dem TAA an fünf
+  Punkten um Fuß und Vorhang, etwas aufgehellt – so ist die Gischt in der Sonne hell und in einer schattigen Klamm
+  dunkel (die erste Fassung mit Sonne + Himmel leuchtete in der Klamm). Dichte `renderer.waterFx.mist` (0 = aus).
+* **Aufgewühltes Becken**: Wasseroberflächen bis 0,6 × Breite + 0,5 × Fallhöhe um den Fuß bekommen eine Normale aus zwei
+  nach außen treibenden Rauschoktaven (`fallChurnNormal`, raymarch.comp), stärker nah am Fall.
+Kosten (lavapipe, 640×360): ohne Wasserfall im Bild nichts; vom Tosbecken aus mit Nebel über dem halben Bild TAA-Pass
+5 → 19 ms (gesamt ≈ +5 %). Bewegung geprüft mit zwei Zeitpunkten (`render.animTime 0` / `0.3`), Testszene
+`scenes/waterfalls.json`. Grenzen: kein Tröpfchenflug als Partikel; Flüsse und Stromschnellen fließen noch nicht
+(dafür bräuchte die GPU die Fließrichtung je Spalte).
+
+
+## D-R11 – Farbkurven über das Jahr
+Rendering-Plan Punkt 1 (`docs/ideas/jahreszeiten-flora.md`): Vegetation färbt sich mit der Jahreszeit.
+* **Daten** (`materials.json`): benannte Kurven unter `"seasons"` mit bis zu 4 Stützstellen `[Phase, "#hex" | "base"]`
+  (Phase 0 = Mittwinter, 0,5 = Hochsommer, zyklisch, weich überblendet) und optionaler Bezugsfarbe `ref`: Stützfarben
+  werden dann mit der Helligkeit des Materials relativ zu `ref` skaliert, helle und dunkle Varianten einer Art bleiben
+  getrennt. Materialien verweisen mit `"season": "name"` oder tragen eigene Stützstellen. Erste Kurven: Gras, Eiche,
+  Buche, Birke, Ahorn, Strauch (Weide wie Birke, Erle wie Eiche); Nadeln und trockenes Gras ohne Kurve.
+* **GPU**: `GpuMaterial` ist voll, deshalb ein eigener Puffer (Binding 31, 4 × vec4 je Material, host-sichtbar, bis
+  16384 Materialien), `materialAlbedo` liest die Grundfarbe über `seasonColor` – gilt für alle Strahlen.
+  `FrameUniforms.season`: x Jahresphase, y Zahl der Materialien im Puffer.
+* **Phase**: aus dem Kalender der Wettersimulation (`Sky::yearPhase`, D-W14); in Skripten und Screenshots fest auf
+  0,5 (wie die Wolkenanimation). Im Hochsommer liegen alle Kurven zwischen zwei `base`-Stützstellen, die Vergleichs-
+  bilder bleiben also gleich. `renderer.season` setzt die Phase fest (−1 = Kalender).
+* Später: Phase je Ort aus dem Phänologie-Zustand von weather (Karte statt einer Zahl); Laubfall (Punkt 2) blendet
+  im Winter die Blätter aus – bis dahin stehen im Winter fahle Kronen. Kosten: ein Pufferzugriff je Albedo.
+
+## D-R12 – Laubfall
+Rendering-Plan Punkt 2 (`docs/ideas/jahreszeiten-flora.md`): Laubbäume und Sträucher verlieren im Herbst ihre Blätter
+und treiben im Frühjahr neu aus; Nadelbäume bleiben grün.
+* **Daten** (`materials.json`): Jahreskurven (D-R11) tragen optional `"foliage": [Austrieb Beginn, Austrieb Ende,
+  Laubfall Beginn, Laubfall Ende]` als Jahresphasen; Materialien mit so einer Kurve bekommen das Flag `MAT_DECIDUOUS`
+  (inline auch je Material neben eigenen Stützstellen). Werte: Birke/Weide 0,29–0,36 / 0,78–0,87, Buche 0,31–0,38 /
+  0,81–0,90, Ahorn 0,31–0,38 / 0,79–0,88, Eiche/Erle 0,33–0,40 / 0,82–0,93, Strauch 0,30–0,37 / 0,80–0,90. Die hellen
+  und dunklen Varianten von Weide und Erle hatten noch keine Kurve und haben jetzt die ihrer Art.
+* **Belaubungsgrad** 0…1 aus der Phase (linear zwischen den Stützstellen). Der Season-Puffer (Binding 31) hat je
+  Material jetzt 5 statt 4 vec4 (`SEASON_STRIDE`), der fünfte ist das Fenster (x < 0 = immergrün); der Puffer ist
+  von `trace.glsl` nach `common.glsl` gewandert. `U.season.z` = 1, solange irgendein Laub ausgedünnt ist (CPU prüft
+  die Fenster je Bild); sonst kostet der Laubfall nichts, im Hochsommer und in Skripten (Phase 0,5) ist alles wie vorher.
+* **Strahlschnitt**: Ein Blattvoxel gilt als Luft, wenn ein Hash über dem Belaubungsgrad liegt (`leafBare`, in
+  `marchLevel` und `voxelAt`, also für alle Strahlen und Ebenen: Primär-, Schatten-, AO-, Abprall-, Niederschlags-
+  und Schneestrahlen). Der Hash mischt 0,4-m-Blöcke (ganze Zweige werden gemeinsam kahl) mit Einzelvoxeln und rechnet
+  in Weltgröße, damit alle Ebenen gleich ausdünnen. Es wird nur entfernt, Belegungsmasken und uniforme Zellen bleiben
+  gültig; uniforme Laub-Chunks werden dann Voxel für Voxel durchlaufen.
+* **Grobe Ebenen**: Die Mip-Kette der Strukturen gibt Kronenvoxeln mit dünnen Ästen meist das Blattmaterial. Ganz kahl
+  zerfielen entfernte Bäume in schwebende Rindenklötze. Ab Ebene 2 bleibt deshalb ein Anteil der Kronenvoxel als
+  Zweigschleier stehen (`twigShare`: 5 % je Ebene ab Ebene 2, höchstens 15 %), gefärbt wie kahle Zweige. Dieselbe Farbe
+  nehmen die letzten Blätter an (unter 30 % Belaubung).
+* **Astskelette** (Rückfrage an worldgen nicht nötig): In Ebene 0 sind Stamm, Äste und die Zweige zu jedem Laubballen
+  vollständig (`drawLobes` zeichnet die Zweige zuerst, die Blätter füllen nur Luft).
+* Schalter `renderer.leafFall` (settings.json `renderer.leafFall`), Test mit `renderer.season 0.05` (Winter),
+  `0.35` (Austrieb), `0.86` (Laubfall).
+* Grenzen: Die Physik (CPU) sieht die Blätter weiter als fest – in kahlen Kronen kann man nicht klettern, darunter
+  merkt man nichts. Laub am Boden (Punkt 4) und fallende Blätter (Punkt 5) folgen.
+* Nächster Schritt: Farben (D-R11) und Belaubung gemeinsam auf die Phänologie je Höhe (D-W17, `phenologyAt`)
+  umstellen. Solange beide an der Jahresphase hängen, passen Färbung und Laubfall zueinander; einzeln umgestellt
+  würden in der Höhe grüne Blätter fallen.
+
+## D-R13 – Laub und Laubfarben nach der Phänologie je Höhe
+Anschluss von D-R11/D-R12 an die Phänologie der Wetter-Sitzung (D-W17, `phenologyAt` in atmosphere.glsl).
+* **Wirksame Phase je Ort**: Laubwerfende Materialien (`MAT_DECIDUOUS`) rechnen ihre Jahresphase aus dem Zustand der
+  Vegetation an ihrer Höhe (`seasonPhaseAt` in common.glsl): erste Jahreshälfte Austrieb 0…1 → Phase 0,27…0,42, zweite
+  Hälfte Färbung 0…1 → 0,64…0,80 plus Laubfall 0…1 → +0,13 (höchstens 0,93). So behalten die Farbkurven (D-R11) und
+  die Belaubungsfenster je Art (D-R12) ihre Bedeutung – die Birke treibt vor der Eiche aus und wirft vor ihr ab –,
+  während Ort und Klima den Zeitpunkt setzen: in der Höhe später grün und früher kahl.
+* **Streuung je Baum**: glattes Rauschen über ≈ 9 m (`valueNoise2`) als `streuung`, damit eine Krone als Ganzes umfärbt
+  und Nachbarn an verschiedenen Tagen; die Höhe des Voxels selbst geht ein (Kronen 20 m hoch färben oben etwas früher).
+* Farben und Laubfall nutzen dieselbe Phase, Färbung und Laubfall passen also auch in der Höhe zusammen. Gras und
+  andere Materialien mit Kurve bleiben bei der Jahresphase (Gras nach `grassDry` wäre der nächste Schritt).
+* **Schalter** `renderer.phenology`: 0 = aus (Jahresphase), 1 = mit dem Kalender (Standard, im Spiel), 2 = auch in
+  Skripten und Screenshots; `renderer.season` (fest) geht vor. `U.season.w` = 1 schaltet den Shader um. In Skripten
+  bleibt standardmäßig der Hochsommer (Phase 0,5), die Vergleichsbilder ändern sich nicht.
+* Test: `--exec "set renderer.phenology 2; weather day 14"` (Austrieb im Tal), `day 31` (Färbung), `day 33` (Laubfall),
+  Werte je Höhe mit `phenology` oder `--weather-test 40 --weather-day 0`.
+* Kosten: ein Rauschwert und eine Interpolation der Höhenstufen je Treffer auf Laub (Farbe und Laubtest); Laub ohne
+  Treffer kostet nichts.
+
+## D-R14 – Gras nach der Phänologie
+Anschluss von D-R11 an das braune Gras der Phänologie (D-W17, `phenoPlants.w` = `grassDry`: Winterruhe und Trockenheit).
+* **Trockenfarbe statt Phase**: Die Grasfarbe ist ein Gemisch, kein Punkt auf der Jahreskurve – `grassDry` sagt, *wie
+  viel* braun ist (Winter 0,6 = `winterBrown`, Dürre bis 1). Deshalb bekommt die Kurve eine Farbe für trockenes,
+  ruhendes Gras (`seasons.grass.dry`, mit `ref` wie die Stützstellen skaliert), und der Shader mischt
+  `mix(Grün, dry, grassDry)`. Ein Abbilden auf die Phasenachse wie beim Laub (D-R13) hätte die Dürre im Sommer nicht
+  darstellen können.
+* **Grün aus der Kurve**: erste Jahreshälfte Phase 0,3 + 0,14 × Austrieb der Bäume (frisches Frühjahrsgrün, solange die
+  Bäume austreiben, danach die eigene Farbe), zweite Hälfte 0,66 (eigene Farbe). Das Ergrünen selbst kommt über das
+  Abnehmen von `grassDry`. Streuung: Rauschen über ≈ 6 m als Höhenversatz, Flecken werden an verschiedenen Tagen grün
+  oder braun.
+* Puffer Binding 31: 6 vec4 je Material (`SEASON_STRIDE`, `GpuSeason::dry`, w > 0 = Gras). `grass_cold` und
+  `mountain_grass` hängen jetzt ebenfalls an der Kurve „grass“ (Sommerfarbe unverändert).
+* Nur mit `renderer.phenology` (Spiel, oder 2 in Skripten); ohne Phänologie gilt die alte Kurve mit Winterstützstelle.
+  Skripte und Vergleichsbilder bleiben im Hochsommer unverändert.
+* Test: `--exec "set renderer.phenology 2; weather day 3"` (Winter), `day 12` (Ergrünen), `day 22` (Sommer, ggf. Dürre).
+* Kosten: eine Phänologie-Abfrage und eine zweite Kurvenauswertung je Treffer auf Gras, nur mit Phänologie.
+
+## D-R15 – Laub am Boden als Farbschicht
+Rendering-Plan Punkt 4 („Bodenauflagen“, Laub zuerst), Daten aus der Phänologie (D-W17: `ground.x` Streutiefe unter
+Laubkronen, `ground.y` mittleres Alter).
+* **Farbschicht statt Höhenfeld**: Die Streu ist 1–5 cm tief, ein Voxel 10 cm. Säulen wie beim Schnee (D-R6) hätten
+  kaum sichtbares Relief gebracht, aber einen eigenen Pass und Schnitttests gekostet. Stattdessen zeigen die nach oben
+  zeigenden Flächen fester Böden (kein Pflanzen-, Wasser-, Laub-, Leucht- oder Schneematerial) ein Muster aus
+  Einzelblättern feiner als ein Voxel (`litterAlbedo`, `shaders/litter.glsl`): zwei versetzte Zelllagen von
+  `leafSize`, je Zelle eine Ellipse mit Zufallsgröße, -versatz und -drehung, vorhanden mit der Wahrscheinlichkeit der
+  Bedeckung. Ist ein Pixel größer als ein Blatt, gilt die Mittelfarbe (kein Flimmern im TAA).
+* **Wo**: Kronenkarte (`canopy_map.comp`, Binding 32, 512² Texel à 0,5 m = 256 m um die Kamera, weltfest toroidal wie
+  die Niederschlagskarte, je Bild 1/16 der Zeilen): Strahl von oben bis zum ersten festen Voxel (Pflanzen übersprungen);
+  ist es ein laubwerfendes Material (`MAT_DECIDUOUS`), merkt sich der Texel dieses Material. Der Pass liest die Kronen
+  **wie gespeichert** (`LEAVES_ALWAYS` schaltet `leafBare` ab): Kahl im Winter markieren sie weiter, wo ihr Laub liegt.
+  Eigene Karte statt eines Kanals in der Niederschlagskarte, weil diese die kahlen Kronen als durchlässig sehen muss
+  (Regen fällt hindurch) und zum Bereich Wetter gehört. Gelesen bilinear an einem um bis zu 0,8 m verrauschten Punkt →
+  ausgefranste Ränder; Verwehungen über ein Rauschen von ≈ 2 m.
+* **Menge, Farbe, Alter**: Bedeckung = Kronenanteil × Verwehung × Streutiefe / `fullDepth` (höchstens 0,92, etwas Boden
+  bleibt sichtbar). Frische Blätter = Herbststützstelle (Phase 0,8) der Kronenkurve, 30 % zu Braun gedämpft – Eiche braun,
+  Ahorn rot, Birke gelb, Buche orange; das Alter mischt zu Dunkel-Graubraun, je Blatt gestreut (frisches und altes Laub
+  gemischt).
+* Vor dem Wetter angewandt: Schnee deckt das Laub, Regen dunkelt es. Im Abprall nur die Mittelfarbe.
+* **Nur mit Phänologie** (`renderer.phenology`, Spiel; in Skripten 2): ohne sie läuft auch der Kartenpass nicht,
+  Vergleichsbilder bleiben gleich. `settings.json` → `renderer.leafLitter` (`strength`, `leafSize` 0,05 m,
+  `fullDepth` 0,015 m), live `renderer.leafLitter.*`. `U.litter` am Ende von `FrameUniforms`.
+* Test: `--exec "set renderer.phenology 2; weather day 33"` (frisches Laub), `day 5` (altes Laub im Winter), mit
+  `set renderer.leafLitter.strength 0` als Gegenprobe; Ort z. B. `--pos 474.7,327.2,-21.3` (Jungwald) mit Blick nach unten.
+* Grenzen: kein Relief, keine Haufen; Kronen außerhalb der Karte (> 128 m) legen kein Laub; Laub fällt auch auf
+  Felsen und Dächer unter Kronen (gewollt); Nadelbäume legen keine Streu.

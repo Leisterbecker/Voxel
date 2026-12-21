@@ -1,0 +1,661 @@
+# Entscheidungen – Welt, Biome, Strukturen (D-G)
+
+Kurz begründet, damit spätere Änderungen bewusst passieren. Neue Einträge **unten anhängen**, fortlaufend nummeriert.
+
+## D-G1 – Höhleneingänge als explizite Gänge
+Das Höhlenrauschen bleibt nahe der Oberfläche geschlossen (Überblendung, D17-Lichtproblem). Eingänge werden deshalb
+gezielt gegraben: ein Kandidat je 160-m-Zelle (`caves.entrances` in `worldgen.json`), Typ nach Gelände – steiler Hang
+am Meer → Meereshöhle (Gang auf Meereshöhe, teils geflutet), steiler Hang → Höhlenmund oder alter Stollen
+(Rechteckprofil, Holzrahmen alle 3 m), flach → Doline (Trichter + Schacht) oder Wurzelhöhle (schräges Loch, darüber
+eine uralte Eiche). Jeder Eingang ist eine Knotenkette (Position + Radius) bis 15–35 m Tiefe mit Kammer am Ende, so
+trifft er meist das Höhlensystem. Gegraben wird nach Gelände, Gras und Strukturen; eine 1,2-m-Schale um die Öffnung
+wird Fels (nahe der Oberfläche teils Moos), Pflanzen darin verschwinden; unter dem Wasserspiegel wird Wasser gesetzt.
+Keine Vegetation auf der Öffnung, nicht in Dörfern. Eingänge erscheinen als POI `cave` in `--map`.
+Code: `engine/world/CaveEntrances.cpp` (Teil von `WorldGenerator`), Liste je Spalte (`Column::entrances`).
+
+## D-G2 – Inspektor-Abfrage `WorldGenerator::probe`
+Für Debug-Werkzeuge (Inspektor unter dem Fadenkreuz) liefert `probe(dvec3 posVoxels)` alles, was der Generator über
+eine Stelle weiß, ohne Chunks zu erzeugen: Oberflächenbiom (inkl. `shore`/`wetland`) und reines Klimabiom,
+Temperatur/Feuchte, Wasserspiegel und -art (Meer/Fluss/See), Bodenmerkmal (Pfad, alter Weg, Pflaster, Schlamm, Suhle),
+Dorf, Tiefe unter der Oberfläche, Untergrundbiom (ab `caves.minDepth`) und einen Höhleneingang, falls der Punkt in
+dessen Volumen liegt. Rein und threadsicher; `--map … --pos x,y,z` gibt die Abfrage zum Testen aus.
+
+## D-G3 – Wasserdichte Ufer: Wasserzonen, Uferwall, Überblendung der Hydrologie-Kacheln
+Spieltest: Wasser endete an geraden, rechteckigen Kanten, das Ufer dahinter blieb trocken, und man sah unter die
+Wasserfläche. Ursache war jede Stelle, an der eine Spalte Wasser hat und die Nachbarspalte trocken ist und tiefer liegt
+als der Wasserspiegel (senkrechte Wasserwand). Messung mit Voxel-Nachbarn auf 4 × 4 km um den Ursprung: 1559 Stellen.
+1. **Seen** (häufigste Ursache): Seewasser gab es nur, wenn eine der vier Ecken der 8-m-Rasterzelle Seezelle war. Das feine
+   Gelände liegt aber auch daneben oft unter dem Seespiegel → Wasser endet an Zellkanten (treppig, rechteckig).
+2. **Flüsse**: Wasser nur bis `r + 0,35 · Uferbreite`; lag das Ufer dahinter unter dem Flussspiegel, entstand eine Wand.
+3. **Moorpfützen**: Spiegel 5 cm unter dem eigenen Boden; auf Hängen (das 8-m-Raster hält auch steiles Gelände für ein
+   verlandetes Becken) war die Fläche schräg und endete in Stufen.
+4. **Kachelgrenzen**: ohne Überblendung gerade Kanten (kleinster Anteil, ~1 %).
+
+Lösung (`Hydrology::sample`, `WorldGenerator::compose`):
+- Jede Wasserfläche hat eine **stetige Zone**: Seen über ein Abstandsfeld (Chamfer, in Zellen) zur nächsten Seezelle samt
+  deren Spiegel, bilinear interpoliert; Zonenrand `lakeReach` (16 m) mit Werterauschen ±6 m, damit kein gerader Damm
+  entsteht. Flüsse wie bisher über den Abstand zum Segment.
+- In der Zone ist eine Spalte Wasser, wo ihr Boden unter dem Spiegel liegt – das Ufer folgt dem feinen Gelände.
+- Außerhalb jeder Zone wird der Boden auf einen **Uferwall** angehoben, falls er darunter läge: Spiegel + `bankHeight`
+  am Zonenrand, Abfall `shoreSlope` (0,6) nach außen. Nasse Spalten werden nie angehoben. Damit liegt neben Wasser nie
+  trockener Boden unter dem Spiegel.
+- **Kachelgrenzen**: in einem Band von ±`seamBlend` (64 m) werden die angrenzenden Kacheln gewichtet gemischt (Erosion,
+  Nässe, Seeabstand und -spiegel); Flüsse beider Kacheln zählen, ein Fluss, den nur eine Kachel kennt, läuft in der
+  äußeren Bandhälfte schmal aus.
+- **Moorpfützen** nur, wo kein Nachbar im Abstand 1 m tiefer liegt als `bogPoolSlope` · 1 m, und nicht in Fluss- oder
+  Seezonen.
+
+Ergebnis (4 × 4 km bzw. 3 × 3 km): Wände zu trockenem Boden 1491 → 0 bzw. 978 → 0. Übrig sind nur Stufen zwischen zwei
+Wasserspiegeln in Flüssen (40 bzw. 42 Stellen, Kaskaden) – die gehören zu „echte Wasserfälle“ (Roadmap). Kartenaufbau
+gleich schnell (5,4 s für 5,2 km). Neue Parameter in `worldgen.json` → `hydrology`: `lakeReach`, `shoreSlope`,
+`seamBlend`, `bogPoolSlope`.
+
+## D-G4 – Landschaftsvielfalt: Gruppen, Lichtungen, Bodenflecken, Wege, Kleinrelief, Mikrobiome
+Spieltest: Die Landschaft wirkte gleichförmig – jede Art war je Biom mit fester Dichte gleichmäßig gestreut, Gras überall
+gleich dicht, Gelände unterhalb der Hügel nur mit ±0,45 m Rauschen. Alles bleibt eine reine Funktion der Position
+(kein Zustand, parallel erzeugbar); Parameter in `worldgen.json` und `biomes.json`.
+- **Gruppen statt Streuung**: Jeder Vegetationseintrag hat ein eigenes Rauschfeld (`cluster` in m, `clump` 0..1,
+  Standard je Ebene in `vegetationLayers`). Die Dichte wird mit einem kontrastreichen, auf Mittelwert 1 normierten
+  Faktor multipliziert → Baumgruppen, Lücken, Pilz- und Blumennester bei gleicher mittlerer Dichte.
+- **Lichtungen** (`clearings` je Biom): Ebenen mit `role: canopy` dünnen in Lichtungen aus, `role: understory` wird an
+  ihrem Rand dichter (`edgeBoost`), unter geschlossenem Dach wächst weniger Gras (`canopyGrass`). Ruinen und Felsen in
+  der Baumebene tragen `"clearing": false`.
+- **Bodenbewuchs**: Grasdichte schwankt (`grass.variation`, Standard 0,4), `groundPatches` legen Moos, lose Erde, Laub
+  oder Kies in Flecken mit weniger Gras; Blumen wachsen in Gruppen (`flowers.clump`, Standard 0,7) mit einer
+  vorherrschenden Farbe je 2,5-m-Zelle.
+- **Wege**: Trampelpfade sind eingetreten (`trailDepth`, ungleichmäßig), alte Wege sind Karrenwege mit zwei Spuren
+  (`rutDepth`), Grasstreifen in der Mitte, Kopfsteinresten nur außerhalb des Streifens; lose Steine (`stoneChance`),
+  hohes Gras und mehr Blumen am Rand (`vergeWidth`). Pfützen (`puddleShare`, `puddleDepth`) nur auf flachen Wegstellen;
+  ihr Spiegel liegt knapp unter dem umgebenden Weg, damit sie dicht sind (D-G3).
+- **Kleinrelief** (`relief`): Mulden und Kuppen (~26 m, bis 0,7 m tief / 0,55 m hoch) aus zwei Oktaven, nur in den
+  Ausläufern der Verteilung (`share`), vor der Hydrologie addiert – Ufer bleiben dadurch wasserdicht; zum Meer hin aus.
+- **Mikrobiome** (`patches` je Biom): Varianten des Bioms (dessen JSON mit den Schlüsseln des Patches überschrieben,
+  `vegetationExtra` ergänzt), gewählt über ein eigenes Rauschfeld mit ausgefranstem Rand; `share` wird über gemessene
+  Quantile des Rauschens in eine Schwelle umgerechnet. Sie sind normale Biome (Index in `Column::biome`, Karte, Inspektor),
+  `rootBiome()` führt sie für Dörfer, POIs und Untergrund-Affinität auf ihr Biom zurück. Bisher: Mohnfeld, Magerrasen,
+  Hutewiese (Wiese); Farnsenke, Buchenhalle, Windwurf (Wald); Heidelbeerteppich (Birkenwald); Moosblöcke, Heide (Taiga).
+- **Würze**: seltene Einzelstücke über `pointsOfInterest` (Solitäreiche auf Wiesen, Hexenringe im Wald); neue
+  Pflanzen Heidekraut, Heidelbeere, Fingerhut, Lupinen (Materialien am Ende von `materials.json`).
+Kosten: Rauschen als schlankes 2D-Wertrauschen (4 Hashes), zweite Oktaven nur nahe der Schwelle; Chunk-Generierung
++13–24 % gegenüber vor D-G3, überwiegend durch mehr Inhalt (Pflanzen, Strukturen).
+
+## D-G5 – Standortfelder: Feuchte, Boden, Exposition je Spalte
+Grundlage für „Natürliche Zusammenhänge“ (Roadmap „Welt mit Charakter“, Punkt 1): Pflanzen sollen Ursachen folgen statt
+fester Dichten je Biom. `WorldGenerator::siteAt(x, z)` liefert als reine Funktion ein `SiteInfo` (`engine/world/Site.hpp`):
+- **Grobes Gelände aus der Hydrologie-Kachel** (8-m-Raster, beim Kachelbau mitgerechnet, +7 % Bauzeit): Abflussindex
+  `flow` (Logarithmus der Einzugsfläche zwischen Grat und Bachschwelle), Gefälle über ±1 Zelle (Exposition und Hangneigung
+  ohne Rauschen des Feinreliefs) und Chamfer-Abstand zum nächsten Bach-/Fluss- oder Seefeld (bis ~100 m). `Hydrology::sample`
+  liefert sie mit, `compose` reicht sie durch – keine zusätzlichen Rauschabfragen.
+- **Exposition** `north` (−1 Süd … +1 Nord, Norden = −z wie Himmel und Wind), erst ab merklichem Gefälle.
+- **Boden**: Sandebenen (großes Wertrauschen, Flächenanteil `sandShare`, ausgefranster Rand) und niedrige Flussterrassen →
+  Sand; steile Hänge → flachgründig/Fels (`rockSlope`); verlandete Senken (Hydrologie `wet`) → Torf; sonst Lehm.
+- **Feuchte** = Grundwert + Klimafeuchte + Wassernähe (nur, wenn nicht weit darüber) + Abfluss + Nordlage − Sand/Fels;
+  Torf zieht gegen 1. Gewichte in `worldgen.json` → `site`.
+
+Verwendung:
+- `structures.json` → `"site"` je Art: weiche Fenster auf `moisture`, `sand`, `rock`, `peat`, `north`, `waterDist`
+  (`[lo, hi(, Randbreite)]`), Dichtefaktor `mix(outside, inside, Zugehörigkeit)`. Weil die Arten einer Zelle per Würfelwurf
+  nacheinander gewählt werden, verschiebt das die Mischung ohne neue Platzierungslogik: Erle (neu, `tree_broadleaf` mit
+  eigener Rinde/Laub) nur bei Feuchte ≥ 0,7 (Bäche, Ufer, Bruchwald), Kiefer ×3 auf Sand, Eiche/Buche/Ahorn meiden Sand,
+  Fichte bevorzugt Nordhänge, Farne/Pilze feuchte Stellen, Heide/Heidelbeere Sand, Blumen/Wacholder trockene Südlagen,
+  Felsen flachgründige Hänge. `nearWater` zählt jetzt auch den Abstand zu Bächen und Seen (< 14 m, nicht steil).
+- `groundPatches` → `"site"`: Fleck nur auf passendem Standort (Waldsand `sand_forest` auf Sand, Moos an Nordhängen und
+  auf nassem Boden).
+- Spalten speichern `moisture`/`soil` (für Moos an Stämmen, Nebel in Senken, Tiere); Inspektor und `--map … --pos` zeigen
+  die Werte, Kartenebenen `moisture`, `soil`, `aspect` (`--map-layer`, Ingame-Karte).
+
+Kosten: Chunk-Generierung +5–10 % (mehr Inhalt, Standort nur je Kandidat mit Regel und je Spalte), Hydrologie-Kachel +7 %.
+Testszene `scenes/site.json` (Bach in der Taiga, Sandwald, Nordhang).
+
+## D-G6 – Moos an der Nordseite, Begleiter (Pilze am Totholz)
+Roadmap „Welt mit Charakter“, Punkt 1, zweiter Teil; baut auf den Standortfeldern (D-G5) auf.
+- **Moos beim Stempeln**: Jede Vegetationsplatzierung trägt eine Moosstärke (`Placement::moss`, aus der Standortfeuchte
+  im Bereich `moss.moisture`, an Nordhängen etwas mehr). Beim Stempeln wird ein Voxel aus einem der Materialien in
+  `worldgen.json` → `moss.on` (Rinden, Totholz, Steine, Mauersteine) zu Moos, wenn seine Nordseite (−z) **im Modell selbst**
+  frei ist – so hängt das Ergebnis nicht von Chunkgrenzen oder Nachbarstrukturen ab und ist auf allen LOD-Ebenen gleich.
+  Oberseiten (liegende Stämme, Felsen) mit Gewicht `top`; an Stämmen nimmt es bis `height` (1,8 m) ab; Flecken über ein
+  Wertrauschen (`patchSize`) plus etwas Körnung. Kein Umbau der Modelle, keine Varianten je Himmelsrichtung nötig.
+- **Begleiter** (`structures.json` → `"companions"`): kleine Strukturen um eine platzierte Struktur, deterministisch aus deren
+  Anker. Jede Spalte, die den Wirt sammelt, sammelt dieselben Begleiter; der Suchradius der Ebene wird dafür um
+  Abstand + Radius des Begleiters angehoben. Chance × Standortfaktor des Begleiters (feucht → mehr Pilze), nur auf Ebene
+  ≤ `maxLevel` (1), nicht im Wasser und nicht auf Wegen. Bisher: Pilze an liegenden Stämmen, Stümpfen und Baumleichen.
+Kosten: Chunk-Generierung unverändert (innerhalb der Messstreuung). Testszene `scenes/moss.json`.
+
+## D-G7 – Wildwechsel zum Wasser entlang des Abflussbaums
+Roadmap „Welt mit Charakter“, Punkt 1, dritter Teil. Tiere laufen zum Wasser bergab und nehmen dabei den bequemsten Weg,
+den auch das Wasser nimmt; Pfade verschiedener Herkunft laufen zur Tränke zusammen. Genau das liefert der Abflussbaum der
+Hydrologie-Kachel (D27), deshalb entstehen die Wildwechsel beim Kachelbau:
+- Ein Startpunkt je `spacing` (56 m) mit `chance` im Kachelkern; von dort den Empfängern (8-m-Raster) folgen, bis die
+  nächste Zelle Bach, Fluss, See oder Meer ist (höchstens `maxLength`, nie steiler als `maxSlope` zwischen zwei Zellen –
+  sonst kein Pfad). Wie bei Flüssen endet jeder Pfad an der ersten schon gezeichneten Zelle (Einmündung); die Breite
+  wächst mit der Zahl der Pfade, die eine Zelle nutzen. Seitlicher Versatz je Zelle (gehasht, für zusammenlaufende Pfade
+  gleich) und Chaikin-Glättung gegen das D8-Zickzack.
+- Der Generator fragt je Spalte `Hydrology::gameTrail` (Abstand zur Mittellinie, Halbbreite) und behandelt das Ergebnis wie
+  einen Trampelpfad (`COL_TRAIL`, Mitte kahl, eingetreten, Pfützen) – nur auf Ebene ≤ 2 und nur, wenn ein Pfad den
+  Spaltenblock überhaupt berührt (`gameTrailsInBox`). Je Biom `ground.gameTrails` (Breitenfaktor, Standard 1, wo es
+  Trampelpfade gibt); am Strand, im Moor usw. keine.
+- Eigenes 16-m-Bucket-Raster für die vielen kurzen Segmente und ein kleiner Kachel-Cache je Thread: mit 64-m-Buckets kostete
+  die Abfrage +6–9 % Chunk-Generierung, jetzt ≈ 1 % (Messstreuung). Ein Pfad reicht höchstens `trailReach` über seinen
+  Kachelkern hinaus, deshalb fragt eine Stelle nahe einer Kachelgrenze auch die Nachbarkachel ab.
+- `WorldGenerator::gameTrailsNear(center, radius)` liefert die Pfade als Polylinien – für Tierwege zur Tränke (creatures)
+  und spätere Kartenanzeige.
+Testszene `scenes/trails.json`.
+
+## D-G8 – Kanten und Übergänge: Waldmantel, Schilfgürtel, Geröll am Hangfuß
+Roadmap „Welt mit Charakter“, Punkt 2. Biomgrenzen sollen eigene Zonen bilden statt harter Wechsel.
+- **Kantenstärke `edge`** (`SiteInfo::edge`, `WorldGenerator::edgeAt`): Biome tragen `"canopy": true` (Wald, Birkenwald,
+  Taiga). Für eine Stelle wird der Abstand im Klimaraum (Temperatur/Feuchte wie `selectBiome` sie sieht) zur nächsten
+  Klimabox eines Bioms der anderen Art bestimmt und über den örtlichen Gradienten der Klimarauschfelder (4 Punktabfragen) in
+  Meter umgerechnet; ein `selectBiome` am nächsten Punkt prüft, ob dort wirklich die andere Art gewinnt. Bis `edgeReach`
+  (18 m) fällt der Wert von 1 auf 0. Kein Abtasten von Nachbarspalten, daher billig; berechnet nur, wenn eine Regel ein
+  `edge`-Fenster hat. Höhengrenzen (Baumgrenze) zählen noch nicht.
+- **Regeln je Vegetationseintrag** (`biomes.json` → `vegetation[].site`, zusätzlich zur Regel der Struktur): so wachsen am
+  Waldrand Büsche, große Büsche und Jungbäume (Waldmantel, `clearing: false`), auf der Wiesenseite Büsche, einzelne Birken,
+  Fingerhut und Farn (Saum) – mit `"outside": 0` nur dort.
+- **Schilfgürtel**: neue Struktur `reed_belt` (Schilf im Stillwasser 0,05–0,9 m tief), dicht und in Gruppen in den
+  Klimabiomen; deren Spalten liegen im flachen Wasser (das Uferbiom beginnt erst 0,1 m unter dem Spiegel).
+- **Geröll am Hangfuß** (`SiteInfo::scree`, Hydrologie-Kachel): eine Zelle ist Hangfuß, wenn sie selbst flach ist und eine
+  höhere Nachbarzelle (bis 2 Zellen) steil. Dort Kies als `groundPatch` (`"site": {"scree": …}`), kleine Steine und Felsen.
+- **Würfelwurf nur über passende Einträge**: Bisher nahmen Wasserpflanzen (Seerosen, Laichkraut …) auch an Land am Wurf
+  teil und wurden danach verworfen – in Wald und Wiese gingen so ~12 % der Würfe der Bodenebene verloren, ein dichter
+  Schilfgürtel hätte 75 % gekostet. Jetzt zählen Wasserpflanzen nur bei passender Wassertiefe, Landpflanzen nur an Land.
+  Dadurch etwas mehr Kleinpflanzen an Land.
+- Neue Bodenflecken werden **hinten** an `groundPatches` angehängt: Das Rauschfeld eines Flecks hängt von seinem Index ab,
+  vorn eingefügte Einträge verschieben sonst alle vorhandenen Flecken.
+Kosten: Chunk-Generierung unverändert (Messstreuung). Testszene `scenes/edges.json`.
+
+
+## D-G9 – Alter und Zerfall: Bestandsalter, umgestürzte Riesen, Efeu, Hohlwege
+Roadmap „Welt mit Charakter“, Punkt 3.
+- **Bestandsalter** `SiteInfo::age` (0 junger Aufwuchs … 1 Altbestand): großflächiges Wertrauschen (`site.ageScale`,
+  260 m), zu beiden Enden gestreckt. Regelfenster `age` in `"site"`. Junge Eichen/Buchen (`oak_young`, `beech_young`,
+  kleine Varianten von `tree_broadleaf`) und `spruce_small` wachsen in jungen Beständen, alte Eichen, Totholz und
+  Baumleichen in alten; normale Eichen werden im jungen Bestand seltener.
+- **Umgestürzte Riesen** (`fallen_giant`): liegender Großstamm (`fallen_log` mit `rootPlate`: aufgestellter Wurzelteller
+  aus Erde mit Wurzelsträngen am Stammfuß) in Altbeständen. Über Begleiter (D-G6) wachsen daneben Jungbäume (Birke,
+  junge Fichte; `maxLevel` 7, damit sie auch von weitem stehen), Büsche, Farne und Pilze.
+- **Efeu** (`"cover"` je Struktur): beim Stempeln wachsen auf im Modell freien Seitenflächen von unten nach oben
+  senkrechte Stränge (Rauschen entlang der Wand gestaucht in der Höhe), Anteil `amount`, Ausdünnen bis `height`.
+  Die Menge skaliert mit der Standortfeuchte am Anker (`moisture`-Bereich, einmal je Stempelaufruf) – keine Ranken in den
+  Badlands. Bisher an Mauerresten und Ruinen; neue Materialien `ivy`, `ivy_light`.
+- **Hohlwege**: alte Wege an Hängen (grobes Gefälle `hollowWaySlope`) schneiden sich bis `hollowWayDepth` (1,3 m) mit
+  steilen Böschungen ins Gelände (Breite `hollowWayWidth` × Wegbreite). Platzierungen meiden die Böschungen
+  (`onGroundFeature` prüft die Absenkung).
+- Offen: „Spuren früherer Edits“ brauchen gespeicherte Edits (Persistenz), daher noch nicht.
+Kosten: Chunk-Generierung +2–6 % (mehr Inhalt: Riesen mit Begleitern, Jungbäume). Testszene `scenes/age.json`.
+
+## D-G10 – Großformen I: Findlingsfelder, Felsbögen, Felsnadeln als Felder von Sehenswürdigkeiten
+Roadmap „Welt mit Charakter“, Punkt 4, erster Teil (Klammen, Tafelberge, Wasserfälle, Karstquellen folgen als Gelände).
+Orientierungspunkte, die man von Weitem sieht, als große gestempelte Strukturen; POIs stehen auf allen LOD-Ebenen.
+- **Neue Generatoren** (`Generators.cpp`, Abschnitt „landforms“): `erratic` (Findling: gerundeter Granitblock mit
+  wenigen Schliffflächen, manchmal durch Frost gespalten), `rock_arch` (Felsrippe aus Schichtgestein mit
+  ausgewittertem Fenster, Sohle als flache Mulde), `rock_needle` (schlanke, sich verjüngende Felsnadel mit Simsen an
+  harten Schichten, optional mit Deckstein = Hoodoo). Formen sind Felder (`ModelBuilder::field`) mit billigen
+  Ausschlussprüfungen vor dem Rauschen; Schichten über `Strata` (wellige Bänder), Krusten über `weatherSurface`
+  (Flechten an allen freien Flächen, Moos oben). Bögen und Nadeln reichen 6–10 m unter den Anker (Sockel) und stehen
+  deshalb auch an Hängen, ohne zu schweben.
+- **Strukturen** (`structures.json`): `erratic`, `erratic_giant`, `rock_arch` (Sandstein), `rock_arch_stone` (Gebirge),
+  `rock_needle` (18–34 m, über den Baumkronen), `hoodoo` (Sandstein mit Deckstein). Neue Materialien `granite`,
+  `granite_dark`, `lichen`, `lichen_yellow` (am Ende von `materials.json`, Akustik „stone“).
+- **POIs als Felder** (`worldgen.json` → `pointsOfInterest`): `structures` (Liste, je Mitglied gewürfelt; Wiederholung =
+  Gewicht), `count` (Mitglieder), `spread` (Radius, höchstens halbe Zellgröße), `groups` (lose Gruppen, 0 = count/6+1),
+  `slope` (Fenster für das grobe Gefälle), `site` (Standortregel D-G5 als Chancenfaktor), `footprint` (Anker = mittlerer
+  Boden unter dem Modell statt Mitte), `kind` (Art für Abfragen), `label` (Anzeigename auf der Karte und für `tp`,
+  bis Punkt 8 eigene Namen liefert). Jedes Mitglied reserviert nur seinen
+  eigenen Kreis (`reserved`), ein Findlingsfeld rodet also nicht den Wald, in dem es liegt. Mitglieder meiden Wasser,
+  Wege, Dörfer und einander. `pointsOfInterest` meldet ein Feld einmal (Mitte, `kind`). Neue POI-Arten werden **hinten**
+  angehängt (der Zufallssamen hängt am Index); Einzel-POIs ziehen ihre Zufallszahlen wie bisher, Türme, Steinkreise usw.
+  bleiben gleich. Sie tragen jetzt Moos an der Nordseite (D-G6) wie Vegetation.
+  Bisher: Findlingsfelder (12–24 Blöcke, Wiese/Wald/Taiga), einzelne Riesenfindlinge, Felsbögen (Badlands, Tafelspitzen,
+  Gebirge), Felsnadeln (1–4, Gebirge/Taiga/Schnee, mäßige Hänge), Hoodoo-Gruppen (Badlands).
+- **Backen parallel über alle Strukturen** (`StructureLibrary::load`): bisher nacheinander je Struktur (nur Varianten
+  parallel); jetzt verteilt ein kleiner Pool alle Varianten aller Strukturen auf die Kerne, Ergebnis in festen Plätzen
+  (unabhängig von der Reihenfolge). Log nennt die teuerste Struktur.
+- **Reservierungen je Spalte**: `reservedCircles` sammelt die Kreise der Dörfer und POI-Mitglieder einmal je
+  Spaltenblock; vorher fragte jeder Vegetationskandidat alle POI-Arten × 9 Zellen ab (je hinter dem Mutex) – mit den
+  neuen Arten kostete das ≈ +10–14 % Chunk-Generierung, jetzt nichts mehr.
+Kosten: Backen beim Start 3,6 → 4,0 s (4 Kerne, 4 LOD-Ebenen; nacheinander wären es ≈ 6 s), Strukturspeicher
+166 → 215 MB (Bögen und Nadeln sind groß; je 2 bzw. 4 Varianten). Chunk-Generierung unverändert (Messstreuung), auch an Orten mit Landmarken. Testszene
+`scenes/landmarks.json`, Bookmarks `findlingsfeld`, `felsbogen`, `hoodoos`, `felsnadel`.
+
+## D-G11 – Großformen II: Tafelberge als Teil des Grundgeländes
+Roadmap „Welt mit Charakter“, Punkt 4. Tafelberge (Plateau, Steilwand mit Simsen, Schutthalde) sind Orientierungspunkte
+über Kilometer. Sie sind **Gelände**, keine Struktur: `mesaHeight` (`engine/world/Mesas.cpp`) wirkt direkt nach
+`baseHeight` – im Hydrologie-Raster (BaseFn), in `terrainAt` und in `compose` –, also vor Relief, Erosion und Flüssen.
+Folgen: Flüsse fließen um den Berg, die Erosion kerbt seine Kanten, Bäche entspringen am Fuß, die Geröllregel (D-G8)
+findet den Hangfuß, Dörfer stehen nur auf dem Plateau (ihre Höhenprüfung schließt die Wand aus).
+- **Form**: eine Chance je Zelle (`mesas.cellSize`, 1,5 km). Mitte und Radius kommen nur aus dem Zellen-Hash, deshalb
+  verwirft eine Spalte ferne Zellen ohne Rauschabfrage; nur Zellen in Reichweite bauen (und cachen) die volle
+  Beschreibung (Grundhöhe und Klima an der Mitte). Umriss: Ellipse (Streckung bis `stretch`, Richtung zufällig) mit
+  Buchten und Spornen aus drei Rauschoktaven (`ragged`). Plateau fast flach (leichte Wölbung, sanftes Wellen), Kante bei
+  Grundhöhe der Mitte + `rise`. Steilwand: `cliffShare` des Anstiegs mit `cliffSlope`, in Simsen von `ledge` m
+  (wie die Terrassen der Badlands). Darunter eine konkave Schutthalde mit `apronSlope` bis ins Umland. Ergebnis =
+  max(Umland, Profil): höheres Gelände ragt durch.
+- **Klima**: Fenster für Temperatur/Feuchte an der Mitte, nicht im Gebirge (`maxMountain`), nicht am Meer (`minHeight`).
+- **Biome sehen die Höhe ohne Tafelberg** (`Composed::lift`): Sonst würde fast jedes Plateau zum grauen Gebirgsbiom.
+  So trägt es Wald, Wiese oder Badlands der Umgebung wie echte Tafelberge; die Wände zeigen Fels über die Hangregel
+  (`cliffSlope` der Biome). Gilt für `compose`, `surfaceAt`, `climateAt`, `sampleSurfaceGrid` und die Waldkanten (D-G8).
+- **Abfrage**: `mesasNear(box)` (Mitte, Plateauhöhe); `pointsOfInterest` meldet sie als `mesa` / „Tafelberg“ (`pois`,
+  `tp tafelberg`, Karte).
+
+## D-G12 – Großformen III: Klammen
+Roadmap „Welt mit Charakter“, Punkt 4. Eine Klamm ist eine schmale, tiefe Felsspalte, durch die ein Bach läuft. Die
+Erosion der Hydrologie (8-m-Raster, Stream Power) gräbt dagegen immer V-Täler, und die Uferböschung (`bankSlope`) legt
+jede Rinne flach. Klammen entstehen deshalb gezielt in der Hydrologie-Kachel (`hydrology.gorges`):
+- **Erkennung beim Kachelbau**, je Knoten eines Flusslaufs: das erodierte Grobgelände in `band` (40 m) quer zum Fluss
+  auf beiden Seiten. Der niedrigere Rand liegt `depth` (10–20 m) über dem Wasser, und auf halbem Weg ist das Gelände
+  schon deutlich höher (kein einseitiger Hang): Der Bach schneidet durch einen Rücken. Breite Flüsse (> `maxWidth`) nie;
+  an der Quelle nie (Anstieg über die ersten Knoten). Die Stärke wird entlang des Laufs geglättet und je Segment
+  gespeichert (`ga/gb`, Randhöhe `rimA/rimB`).
+- **Form beim Abtasten** (`sampleRivers`): erst wird im Band das grobe Gelände bis zur Randhöhe angehoben (das Feinrelief
+  bleibt obenauf, die Kachel speichert dafür das erodierte Grobgelände `coarse`), dann schneidet die normale Rinne mit
+  fast senkrechten Wänden (`wall`) statt einer breiten Böschung ein. Ergebnis: 3–6 m breite, 20–40 m tiefe Spalten; das
+  Wasser fällt darin in Stufen (Wasserfälle folgen).
+- Klammen sind selten: Die meisten Bäche fließen um die Gebirgsstöcke herum oder in breiten Tälern. Gefunden werden sie
+  über die Kartendifferenz (`--map-layer height` alt/neu) oder die Testszene `scenes/gorges.json`.
+Kosten: Hydrologie-Kachel ≈ +5 % (290 → 310 ms, Speicher +0,5 MB je Kachel), Chunk-Generierung unverändert.
+
+## D-G13 – Großformen IV: Wasserfälle
+Roadmap „Welt mit Charakter“, Punkt 4. Bisher fiel das Wasser in steilen Abschnitten als gleichmäßige Stromschnelle (der
+Spiegel wird zwischen den Knoten linear überblendet). Wasserfälle entstehen jetzt in der Hydrologie-Kachel
+(`hydrology.waterfalls`):
+- **Stufen statt Rampen**: Je Flusslauf werden Abschnitte mit Wassergefälle ≥ `slope` (8 %) zu einer Treppe aus Fällen
+  von `height` (3–12 m, gehasht) zusammengefasst: An der Stufe fällt der Spiegel senkrecht (Segment `step`, Wechsel in
+  der Segmentmitte = Abrisskante), dazwischen ist er flach; die Rinne schneidet dafür unterhalb tiefer ein. Zu kleine Reste
+  bleiben Stromschnelle. Unter jedem Fall ein Tosbecken (`plungeDepth` tiefer, `plungeWiden` breiter über
+  `plungeLength`) und Felswände (wie bei Klammen, D-G12) um Kante und Becken.
+- **Wasserdicht** (D-G3): Ufer nehmen je Spalte den höchsten Spiegel naher Abschnitte. Abschnitte kurz vor einer Kante
+  (`beforeFall`) zählen deshalb unterhalb der Kante weder für Wasser noch für Uferwall, sonst trügen sie das obere Wasser
+  über die Kante ins Becken.
+- **Sichtbar ohne Shader-Änderung**: Spalten bis `curtain` (0,6 m, mindestens ein Voxel der Ebene) unterhalb der Kante
+  bekommen vom Becken bis zur Kante einen Vorhang aus `waterfall` mit senkrechten Schlieren aus `waterfall_dark`;
+  das Becken trägt im Umkreis `foam` Schaum (`water_foam`). Alle drei sind Pflanzen-Materialien (sichtbar, ohne
+  Kollision, Akustik „water“). Bewegung und Gischt sind Sache des Renderings.
+- **Abfrage** `WorldGenerator::waterfallsNear(center, radius)` → Kante (x, Spiegel oben, z), Fallhöhe, Breite,
+  Fließrichtung; für Rendering (Bewegung, Gischt), Sound (Rauschen) und Karte. Fälle ab `poiDrop` (6 m) sind POIs
+  („Wasserfall“, `pois`, `tp wasserfall`). Jede Kachel meldet nur Kanten in ihrem Kern (keine Doppelten).
+Häufigkeit: ≈ 1 Fall je 1,3 km² (2–12 m); in Klammen stufen sich die Bäche ebenfalls. Kosten: Hydrologie-Kachel
+zusammen mit den Klammen ≈ +8 %, Chunk-Generierung unverändert. Testszene `scenes/waterfalls.json`.
+
+## D-G14 – Großformen V: Karstquellen (Quelltöpfe)
+Roadmap „Welt mit Charakter“, Punkt 4, letzter Teil; Grundlage für Punkt 7 („Quelltopf unter uralter Linde“).
+Ein Quelltopf ist eine runde, tiefe Quelle, aus der ein Bach abfließt. Er entsteht in der Hydrologie-Kachel
+(`hydrology.springs`) an der Quelle eines Bachlaufs:
+- **Ort**: Quellzelle eines Laufs (Kopf ohne Zuflüsse), nicht in einem See, über dem Meer, und am Fuß eines Hangs:
+  In `probe` (24 m) Abstand liegt das Gelände rundum höchstens `rise` (4 m) höher, in mindestens drei von acht
+  Richtungen halb so hoch. Der Bach muss mindestens 8 Zellen (64 m) frei abfließen, sonst wäre es nur ein Zulauf zum
+  See. Dann mit `chance` (gehasht je Quelle) ein Topf.
+- **Form**: runder Topf mit `radius` (2,5–6,5 m, leicht ausgefranst) und `depth` (2,5–6 m), steile Wände
+  (Profil 1 − q⁴); Wasser auf dem Quellspiegel; außen der übliche Uferwall (D-G3). Die Kachel speichert die Töpfe in
+  einem eigenen Bucket-Raster.
+- **Material**: unter Wasser dunkler Fels (`bedMaterial`, das Wasser wirkt tiefer), am Rand aufgebrochener Kalk
+  (`material`, Rauschen über 1,2 m).
+- **Abfrage** `WorldGenerator::springsNear(center, radius)` → Mitte (x, Spiegel, z), Radius, Tiefe; Töpfe ab
+  `poiRadius` (4 m) sind POIs („Quelltopf“).
+Häufigkeit ≈ 1 je 2–3 km². Kosten: Hydrologie-Kachel und Chunk-Generierung unverändert (Messstreuung). Testszene
+`scenes/springs.json`.
+
+## D-G15 – Handgemachte Bausteine I: Plätze, Hochsitz, Köhlerplatz
+Roadmap „Welt mit Charakter“, Punkt 5, erster Teil. Wunsch des Nutzers: Orte von Menschen im Wald, mittelalterlich,
+märchenhaft, detailreich und mit ihrer nahen Umgebung. Jeder Ort ist **ein** komponiertes Modell (Bauwerk + Boden +
+Kleinkram + Pflanzen), Vorderseite −Z, Anker = Mitte des Platzes; Bodenfarbe liegt im Modell bei y = −1
+(`replaceSolid`). So bleibt die Anordnung gestaltet statt zufällig gestreut, und alles kommt mit der Mip-Kette in die
+LOD-Ebenen.
+- **Plätze** (`pointsOfInterest` → `pad`, `padBlend`, `padGrass`): Das Gelände wird im Radius `pad` (m) auf die
+  mittlere Höhe unter dem Ort gezogen (Mittel aus Mitte + Ring bei 0,6 × `pad`) und über `padBlend` weich ausgeblendet;
+  auf dem Platz wächst Gras mit Faktor `padGrass`. `settle()` = Dörfer + Plätze; `buildPoi` benutzt
+  `settleVillages()` (sonst würde ein Platz beim Bau sich selbst abfragen). Spalten und Kartenkacheln sammeln die
+  Plätze einmal je Block (`padsNear`, wie die Dörfer); nur POI-Arten mit `pad` werden abgefragt (`padPoiTypes_`).
+  Ein Platz gehört zu einer Einzel-POI (`count` 1).
+- **Ausrichtung** (`face`): `downhill` dreht die Vorderseite hangabwärts (grobes Gefälle), `open` zum offenen Land
+  (acht Richtungen in 25 m: Kronendach-Biome, durch Lichtungen ausgedünnt, zählen als Wald). Die Zufallsdrehung wird
+  weiter gezogen, damit die Zufallsfolge der POI gleich bleibt. `site`-Regeln mit `edge` rechnen bei POIs jetzt die
+  Waldkante (`edgeAt`) wirklich aus.
+- **Hochsitz** (`hunting_stand`, „Hochsitz“): vier gespreizte Rundholzbeine bis 1 m unter den Anker (Hänge),
+  Kanzel aus verwitterten Brettern (`planks_old`) mit Fugen, Sehschlitz nach vorn, Tür und Leiter hinten, Streben,
+  Pultdach aus Schindeln (`shingles`) mit Moos, Nistkasten am Bein, Salzlecke auf einem Stumpf 5–7 m davor. Alte
+  Stände (Zufall je Variante) neigen sich, verlieren Bretter, Sprossen und Schindeln; Efeu (`cover`) an den Beinen.
+  Platz: Waldkante (`site.edge` ≥ 0,3) in Wiese/Wald/Taiga, flach (`slope` ≤ 0,2), Vorderseite `open`, `footprint`.
+- **Köhlerplatz** (`charcoal_site`, „Köhlerplatz“): runder Platz aus Kohleerde (`charcoal_soil`, ausgefranster Rand),
+  Meiler als Erdkuppel mit rußiger Decke und Sodenresten, eine Flanke aufgebrochen bis auf die verkohlten Scheite
+  (`charcoal`), Leiter am Meiler; Köhlerhütte als Stangenkegel mit Rinde und Soden, Rauchloch und Strohlager;
+  Feuerstelle mit Steinkranz, Dreibein und Kessel, Bank aus einem Stamm; Holzstöße (Meterholz) am Rand;
+  Weidenröschen (`fireweed`) wächst in Trupps am Brandrand, ein Hexenring aus Fliegenpilzen etwas abseits. Platz:
+  Altbestand (`site.age` ≥ 0,55) in Wald/Taiga/Buchenhalle, flach, `pad` 9 m, Hütte hangabwärts.
+- Neue Materialien am Ende von `materials.json`: `planks_old`, `shingles`, `charcoal_soil`, `charcoal`, `fireweed`.
+Häufigkeit (4 km um den Ursprung): Hochsitze ≈ 1 je 2,6 km² (nur an Waldkanten), Köhlerplätze ≈ 1 je 4,5 km². Kosten: Chunk-Generierung unverändert
+(3 × 3 Läufe abwechselnd: alt 671–805 ms, neu 682–857 ms, reine Streuung). Testszene
+`scenes/homesteads.json`. Offen: Pfade zu den Orten (folgt mit dem Einsiedler), Rauch über Meilern (Rendering).
+
+## D-G16 – Handgemachte Bausteine II: Einsiedlerklause und verlassener Hof
+Roadmap „Welt mit Charakter“, Punkt 5, zweiter Teil; Bauweise wie D-G15 (ein komponiertes Modell je Ort, Platz `pad`,
+Ausrichtung `face`).
+- **Einsiedlerklause** (`hermitage`, „Einsiedlerklause“): kleine Fachwerkhütte auf einem Feldsteinsockel, Gefache aus
+  Lehm (`daub`), wo er abgefallen ist, sieht man das Flechtwerk (`wattle`); steiles Reetdach mit Moos und bemoostem
+  First, schiefer Feldsteinkamin; drei runde Butzenfenster mit Bleikreuz, die warm leuchten (`window_warm`,
+  Eigenleuchten 1,4 – nachts ein Licht im Wald), Laterne neben der angelehnten Tür, Kräuterbündel unter dem Vordach,
+  Bank. Kräutergarten hinter einem geflochtenen Zaun (Lavendel, Ringelblumen, Kamille, Kohl in Reihen, Fingerhut und
+  Stockrosen am Zaun), Strohbienenkörbe auf einem Bänkchen, Holzstoß an der Wand, Regenfass mit Eisenreifen,
+  Trittsteine hinunter zu einem Bildstock mit Kerze. Efeu an Sockel und Wänden (`cover`). Platz: Wald, Wiese,
+  Waldweide in Wassernähe (`site.waterDist` 0–70 m, weich 25 m), flach, `pad` 8 m, Vorderseite hangabwärts (meist
+  zum Wasser).
+- **Verlassener Hof** (`farmstead`, „Verlassener Hof“, eine mittelalterliche Wüstung): Erdgeschoss eines Wohnstallhauses
+  aus Feldstein (Trockenmauer-Helfer `stoneWall`) mit Haus- und Stalltür, Fensterlücken und einer eingestürzten Ecke
+  samt Schutt; nacktes Sparrengerippe mit Firstbalken, an einem Giebel hängt noch das alte Reet durch; eine Birke
+  wächst in der Stube. Scheune als Ständerwerk mit lückenhaften Brettern, das Dach ist zu einer Seite abgerutscht, darunter
+  fault Heu. Brunnen mit zerbrochener Winde und Eimer, Reste von Hofpflaster, ein Karren auf einem Klotz mit dem
+  abgefallenen Rad im Gras. Trockenmauern mit Lücken um Hof und Acker, Obstgarten mit knorrigen Apfelbäumen in alten
+  Reihen (rote Äpfel `apple_red`, Fallobst), eine Vogelscheuche (`cloth_faded`, Strohhut) im alten Acker, Mohn,
+  Kornblumen und Kamille in Trupps. Viel Efeu (`cover`). Platz: Wiese und Waldweide, flach (`slope` ≤ 0,1), mäßig
+  feucht, `pad` 15 m mit 10 m Rand, Gras darauf etwas dichter (`padGrass` 1,2 – zugewachsen).
+- Neue Materialien am Ende: `daub`, `wattle`, `window_warm`, `apple_red`, `cloth_faded`.
+Häufigkeit (5 km um den Ursprung): Klausen ≈ 1 je 4 km², Höfe ≈ 1 je 15 km². Testszene `scenes/homesteads.json`
+(Klause bei Tag, am Abend und von oben, Hof von der Seite und von oben).
+Offen: Trampelpfad von der Klause zum Wasser (Wege sind bisher Rauschen bzw. Wildwechsel, D-G7), Klang (Bienen,
+Glocke am Bildstock) und Rauch aus dem Kamin bei Sound/Rendering.
+
+## D-G17 – Planetenkarte I: Plattentektonik und Grundhöhe (noch nicht angeschlossen)
+Spezifikation `docs/ideas/planet-klima.md`, Abschnitt A; mit dem Nutzer vereinbarte Reihenfolge: A1 Karte (dieser
+Eintrag) → A2 Klima je Zelle → A3 Umstellung der Welt (Grundhöhe und Biomwahl aus der Karte). Bis A3 bleibt die Welt
+unverändert (`planet.enabled` = false); die Karte ist nur über `--planet-map` zu sehen.
+- **Modul** `engine/world/Planet.*` (`PlanetMap`): Gitter über den ganzen Planeten (`sizeKm` 5000, `cellKm` 2 → 2500²
+  Zellen, ≈ 1,7 s auf 4 Kernen; Höhe, Kruste, Grenzen ≈ 100 MB, beim Bau zusätzlich ≈ 200 MB Zwischenfelder). Rein aus dem
+  Seed; der Generator bekommt die Karte später wie die Strukturbibliothek als Eingabe.
+- **Torus**: x = Länge (umlaufend), z = ein voller Meridian (Äquator → Nordpol → Äquator → Südpol → Äquator).
+  sin(Breite) läuft als Dreieckswelle linear mit z (`latitudeOfRow`), damit die Fläche je Breitenband zur Kugel passt
+  (Polarkappen ≈ 8 %).
+- **Nahtloses Rauschen** `NoiseField::torus2D`: die Ebene wird auf zwei Kreise in 4D abgebildet. OpenSimplex2 ignoriert
+  in dieser FastNoise2-Version die vierte Achse (gemessen), daher Rauschen mit `"base": "simplex"` (neue Option in
+  `Noise.cpp`; Standard bleibt OpenSimplex2, bestehende Felder unverändert).
+- **Platten**: gewichtetes Voronoi (`plates` 16, wenige große, viele kleine) mit zweistufig verwirbelten Grenzen
+  (`plateWarpKm` 260 grob, `plateWarpFineKm` 80 fein: sonst sind Platten und Gebirgsgürtel Vielecke), zufällige
+  Bewegung; kontinental in zufälliger Reihenfolge bis `continentalShare` der Fläche.
+- **Kruste**: Kontinente sind nicht ganze Platten (erster Versuch: weichgezeichnete Platten – die Kontinente sahen wie
+  Voronoi-Zellen aus, Rückmeldung des Nutzers). Jetzt formt ein verwirbeltes Rauschen mit 7 Oktaven (`crustNoise`,
+  `crustWarp`) die Kontinente; die kontinentalen Platten geben nur eine stark weichgezeichnete Tendenz dazu
+  (`crustPlates` × Weichzeichner `crustBlurKm` 300). Land über dem Quantil für `landShare` (32 %) → verzweigte Küsten,
+  Schelfe (`shelfDepth`), Binnenmeere, Halbinseln, vorgelagerte Inseln; Küsten laufen quer über Plattengrenzen.
+- **Grenzen**: Abstand zur nächsten Plattengrenze per Chamfer-Transformation auf dem Torus, mit der Platte jenseits;
+  Konvergenz = Relativbewegung entlang der Verbindung der Plattenzentren. Alter je Plattenpaar (gehasht): alte
+  Gebirge sind niedriger und breiter.
+  - Zusammenstoß auf Kontinentkruste: Hauptkamm (`mountains.ridgeKm`) mit Grat-Rauschen, dahinter Hochebene
+    (`plateau`) und Vorland (`foothills`) über `upliftKm` (300 km) – der weite Anstieg der Spezifikation.
+  - Ozean unter Kontinent: Tiefseegraben; Ozean gegen Ozean: Inselbogen auf der überfahrenden Platte.
+  - Auseinander: Grabenbruch auf Land (`riftDepth`), mittelozeanischer Rücken im Meer.
+  - Die Stärke schwankt entlang der Grenze (Rauschen `segments`): Gürtel zerfallen in Abschnitte mit Sätteln statt
+    als gerade Wand der Grenze zu folgen. Der Tektonik-Anteil wird weichgezeichnet (`tectonicBlurKm` 20), sonst bleiben
+    Nähte, wo die nächste Grenze wechselt.
+- **Hochländer** (`highland` 1300 m ab `highlandFrom`): breite Hebungen und abgetragene Rücken im Inneren der
+  Kontinente, unabhängig von den Platten. **Hotspots**: Ketten von Vulkaninseln entlang der Plattenbewegung, flussab
+  niedriger. Detailrauschen wächst mit der Höhe.
+- **Startregion**: Zelle bei `startLatitude` ± 3° in Hügelland (80–700 m, in 40 km kein Gebirge über 1400 m und keine
+  Küste, etwas Relief); die Welt (0, 0) liegt in A3 dort.
+- **Abfrage** `elevationAt(x, z)` bikubisch (Catmull-Rom), damit das 2-km-Gitter keine Facetten zeigt.
+- **Werkzeug** `--planet-map file.bmp [--planet-layer height|plates|crust] [--map-size px]`: ganzer Planet,
+  Breitenlinien alle 30°, Startregion magenta, Statistik im Log.
+Stand mit Seed 1337: Land 34 %, 1,0 % über 2000 m, 0,3 % über 4000 m, −6,1 bis +5,5 km. Gebirge und Hochländer
+werden mit A3 an der Welt feinjustiert.
+
+## D-G18 – Planetenkarte II: Klima je Zelle (noch nicht angeschlossen)
+Spezifikation `docs/ideas/planet-klima.md` A6; zweiter Teil nach D-G17. Weiterhin nur über `--planet-map` sichtbar,
+die Welt ist unverändert. Parameter `worldgen.json` → `planet.climate`.
+- **Temperatur** (Jahresmittel, °C, auf Zellhöhe): Meeresniveau nach Breite (`equatorTemp` 27 → `poleTemp` −18,
+  cos(Breite)^1,1), Abkühlung **6,5 °C je km** (`lapseRate`; heute D-W9 3 °C je 100 m), tiefes Inland in hohen
+  Breiten etwas kälter. **Jahresgang** (halbe Spanne) = |sin Breite| × (4 °C am Meer … 26 °C tief im Inland).
+- **Windgürtel** (`windFromWest`): Passat (Ostwind) bis 30°, Westwinde 30–60°, polare Ostwinde darüber.
+- **Niederschlag**: je Breitenzeile zwei Runden entlang des Windes. Über dem Meer nimmt die Luft Feuchte bis zur
+  Sättigung auf (wärmer = mehr, `oceanRecoverKm`), über Land regnet sie langsam ab (`landDecayKm`) und an Anstiegen
+  stark (`orographicM`: 2600 m Anstieg regnen alles ab) → nasse Luvseiten, trockener Regenschatten. Rückverdunstung
+  über Land hält einen Grundbestand (`recycling`). Breitengang: feuchte Tropen (ITCZ), trockene Subtropen um 26°,
+  feuchte mittlere Breiten, trockene Polarluft. Großräumiges Rauschen (`precipWobble`, `tempWobble`) lässt die Zonen
+  ineinander ausfransen; Weichzeichnen über die Zeilen (`precipBlurKm`).
+- **Kontinentalität** = Landstrecke gegen den Wind seit dem letzten Meer (`inlandKm` 1500) → Jahresgang.
+- **Abfrage** `climateAt(x, z)` (bilinear: Mittel, Jahresgang, Niederschlag, Kontinentalität, Breite); A3 rechnet die
+  Temperatur auf die echte Geländehöhe um, WeatherSim (Abschnitt C, Wetter) kann sie lesen.
+- **Klimaklassen** (Köppen-ähnlich, nur Beschriftung/Karte, `climateClass`): Eis, Tundra, Borealer Wald, Kontinental,
+  Gemäßigt ozeanisch, Feuchte Subtropen, Steppe, Wüste, Savanne, Regenwald. Kartenebenen `temperature`,
+  `precipitation`, `climate`.
+- **Startregion** jetzt zusätzlich gemäßigt (Klasse kontinental oder ozeanisch) und feucht genug für Wald
+  (`startMinPrecip` 550 mm). Seed 1337: 7,5 °C, ±17,8 °C, 921 mm, kontinental, 315 m, 49,9°.
+Anteile auf Land (Seed 1337): Wüste 21 %, Savanne 20 %, Steppe 18 %, Tundra 8 %, gemäßigt ozeanisch 8 %, kontinental
+7 %, Regenwald 7 %, Eis 4 %, feuchte Subtropen 4 %, borealer Wald 2 %. Offen: Monsun und Meeresströmungen (feuchte
+Ostküsten, kühle Westküsten der Subtropen) – die Zonen sind noch recht gürtelförmig; Feinabstimmung mit A3.
+
+## D-G19 Welt auf der Planetenkarte I: Grundhöhe, Startregion, Senken (A3a)
+Spezifikation `docs/ideas/planet-klima.md` A3. `worldgen.json` → `planet.enabled` ist jetzt **true**: Die Welt steht
+auf der Planetenkarte (D-G17). `enabled: false` gibt die alte Welt bitgleich zurück (geprüft mit `--map`).
+- **Lage**: Welt (0, 0) liegt in der Mitte der Startzelle (Seed 1337: Zelle 756,772, 49,8° N, 315 m). Welt −z ist
+  Norden (`planetNorth_` dreht z je nach Viertel des Meridians). `WorldGenerator::planetPosition` rechnet Weltvoxel in
+  Planetenmeter um. Die Karte wird einmal je (Parameter, Seed) gebaut und geteilt (`sharedPlanet`), damit `set
+  worldgen.*` und Hot-Reload sie nicht neu rechnen (≈ 3–5 s beim ersten Start).
+- **Grundhöhe** = `elevationAt` (bikubisch, je Spalte auf einem 64-m-Gitter bilinear, `planetGrid`) statt
+  `baseHeight + Kontinentalrauschen`. Hügel-, Berg- und Detailrauschen bleiben obendrauf. Das Kontinentalrauschen
+  franst die Karte nur noch aus (`planet.continentalScale` 0,6); seine Mulden waren im alten Tiefland Meer und würden
+  im Hochland zu geschlossenen Becken – unter `continentalFloor` (−0,1) werden sie auf ein Viertel gestaucht
+  (breite, leicht gewellte Talböden; ganz flach gab es schnurgerade Abflussrinnen).
+- **Senken durchbrechen** (`hydrology.breachDepth` 30 m, `breachLength` 1200 m, nur mit Planetenkarte): Ohne Meer in
+  der Nähe hielt fast jede Rauschmulde einen See (≈ 30 % Wasser). Jetzt schneidet von jedem Tiefpunkt (tiefste zuerst)
+  entlang des Abflusswegs eine Kerbe durch den Rand, bis das Gelände außerhalb jeder Senke unter die leicht fallende
+  Sohle sinkt oder der Kachelrand erreicht ist; Nachbarn kommen halb mit herunter. Drei Durchgänge mit neuer Flutung
+  (was ein Durchgang entwässert, ist im nächsten Ausgang). Endet eine Kerbe dagegen in einem tieferen Becken, das
+  Wasser behält, füllt dessen See die Kerbe → schnurgerade „Kanäle“ (erste Fassung, verworfen). Nur Becken, deren Kerbe tiefer oder länger wäre,
+  behalten Wasser (Bergseen, einzelne Seen) oder verlanden wie bisher. Ergebnis um den Start: Flussnetze, wenige Seen.
+- **Biome sehen die Höhe über der Umgebung**: Der regionale Anstieg `max(Karte − 7 m, 0)` zählt wie die
+  Tafelberg-Anhebung zu `Composed::lift` (`biomeLift`); die alten Höhenfenster (`mountains` 46–92 m, `snow` ab 92 m)
+  gelten damit über dem Talgrund wie bisher. Untergrenze: nie tiefer als die Höhe über dem Meer bis 7 m, sonst
+  läge in jeder Hügelmulde Strand. Auch der Regen der Hydrologie (`rainHeight`) zählt ab diesem Bezug.
+  Klimagerechte Biome (Schneegrenze, Baumgrenze nach Breite) folgen mit A3b aus `climateAt`.
+- **Höhenbezug für Wetter** (`climateDatum`, Seed 1337: 308 m): Wettersimulation, Schneegrenze, Phänologie-Bänder und
+  Wolkenbasis (D-W9, D-W17, D-W12) rechnen mit Meereshöhen des alten Tieflands. Bis Wetter das Klima der Karte liest
+  (Abschnitt C) bekommt die Simulation die Bodenhöhe minus Bezug, `Sky::setAltitudeDatum` legt den Bezug auf
+  Schneegrenze, Bänder und Wolkenbasis wieder drauf – am Start sieht das Wetter aus wie vorher.
+- Kartenebene `height` färbt jetzt Planetenhöhen (0–4000 m). Szenen und Bookmarks liegen noch auf alten Höhen
+  (PR c). Fernsicht auf hohe Gebirge braucht das Fernfeld (Rendering, B).
+
+## D-G20 Welt auf der Planetenkarte II: Biome aus dem Klima (A3b)
+Fortsetzung von D-G19, Spezifikation `docs/ideas/planet-klima.md` A7. Parameter `worldgen.json` → `planet.biomes`.
+- **Klima je Spalte**: `planetSample` liest `climateAt` (bilinear) und rechnet die Zelltemperatur auf Meereshöhe
+  (`tSea = tempMean + lapseRate × Zellhöhe`, 6,5 °C je km); `planetGrid` tastet Höhe und Klima auf dem 64-m-Gitter ab.
+- **Biomachsen**: `applyPlanet` ersetzt die Temperatur-/Feuchte-Achse (bisher reines Rauschen −1..1) durch das Klima
+  auf der regionalen Höhe: `(T − Tstart) / 18 °C` bzw. `log(P / Pstart) / log 4`, plus 0,8 × altes Rauschen als lokale
+  Abwandlung, begrenzt auf ±0,9 (Abstand zur Fenstergrenze wegen des Biomversatzes). Bezug ist die Startregion
+  (7,5 °C, 921 mm) → dort bleibt die abgestimmte Mischung; nach Norden Taiga, nach Süden Badlands/Tafelberge, in der
+  Wüste nur noch Badlands (eigene Wüsten-/Steppenbiome fehlen noch). Alle Nutzer der Achsen (Biomwahl, Tafelberge,
+  Badlands-Terrassen, Standort) sehen damit das Klima.
+- **Baum- und Schneegrenze aus der echten Temperatur** (`climateBiome`, auf der echten Höhe): wärmster Monat
+  (Mittel + Jahresgang) unter `treelineWarmest` 10 °C → `alpine` (`mountains`), unter `snowWarmest` 1 °C → `nival`
+  (`snow`); Ränder mit dem Biomversatz ausgefranst (`border`). Start: Baumgrenze ≈ 2670 m, Schneegrenze ≈ 4060 m
+  (stark kontinental, ±17,8 °C; nach der Reliefänderung 2930 / 4320 m). Die relativen Höhenfenster (D-G19) bleiben für die lokalen Rauschgipfel.
+  Jahresmittel als Schneekriterium verworfen: bei großem Jahresgang läge der Schnee unter der Baumgrenze.
+  Übergang (`snowPatches` 4 °C): bis 4 °C über der Schneegrenze halten Mulden (Hügelrauschen, ≈ 170 m) Schneefelder,
+  Kuppen apern aus – nach Norden aus Tundra-Fels über fleckige Schneefelder in geschlossenen Firn. Saisonaler Schnee
+  (Winterdecke je Region) ist Sache der Wettersimulation (Abschnitt C, liest dann `climateAt`).
+- **Hydrologie nach Niederschlag**: Der Regen der Abflussberechnung wird mit `P / Pstart` gewichtet (0,1–3) → in
+  trockenen Gegenden weniger Bäche; Becken mit weniger als `lakeMinRain` (0,45) des Start-Niederschlags trocknen aus
+  statt See oder Moor zu werden.
+- **Größere Biome und Bergzüge** (Rückmeldung des Nutzers: Flickenteppich): `planet.localNoise` verlängert auf der
+  Planetenkarte die Wellenlänge des Temperatur-/Feuchterauschens (× 4) und der Bergmaske (× 2,5), Rauschanteil 0,6 →
+  Wälder, Wiesenlandschaften und Bergstöcke über mehrere Kilometer; die Klimazonen kommen aus der Karte.
+- **Relief der Planetenkarte erdähnlicher** (Rückmeldung: viel Flachland, wenige hohe Berge): innere Mittelgebirge
+  (`planet.interiorRanges`: langwelliges Gratrauschen ≈ 350 km in Zonen von 700 km, bis 1800 m), seltenere, höhere
+  Hochländer (`highland` 1900, `highlandFrom` 0,6), breitere Gebirgsgürtel (`mountains.ridgeKm` 90, `upliftKm` 420,
+  `plateau` 0,45). Land (Seed 1337): Mittel 893 m, 30 % über 1000 m, 7,5 % über 2000 m (Erde ≈ 800 m, 28 %, 11 %); das
+  Log `Planet land` nennt die Werte. Hotspot-Ketten unregelmäßig: gebogene Spur, Abstände 35–120 km, ältere Vulkane
+  niedriger und breiter, ein bis drei Kegel je Insel, Schwelle dazwischen (vorher Perlenschnur gleicher Kegel).
+  Die Startzelle liegt dadurch woanders (Seed 1337: Zelle 802,771, 50,0° N, 319 m, 8 °C, 814 mm).
+- Offen: Tundra-, Steppen-, Wüsten- und Tropenbiome (heute fällt Tundra auf Fels, Wüste auf Badlands); im Hochgebirge
+  (3000 m) wird fast jeder Bach zur Kaskade (sehr viele Wasserfälle, langsame Karten) – Fallstufen nach Gefälle der
+  Umgebung staffeln. `Nearest range above 3000 m` im Log nennt das nächste Hochgebirge (Seed 1337: 790 km nördlich).
+
+## D-G21 Welt auf der Planetenkarte III: Orte, Bookmarks, Szenen (A3c)
+- **Fehler aus D-G19 behoben**: `pointsOfInterest` → `minHeight`/`maxHeight` (Turm, Steinkreis, Ruinen, alte Eiche,
+  Hexenring, Findlinge, Hochsitz, Köhlerplatz, Klause, Hof) waren absolute Höhen (bis 60–90 m) – auf 300 m wurde kein
+  einziger dieser Orte mehr gesetzt. Sie gelten jetzt über dem regionalen Anstieg (`Composed::regional`, ohne
+  Tafelberg-Anhebung, damit die alte Welt bitgleich bleibt). Um den Start (4 km) wieder 115 Hochsitze, 94 Hexenringe,
+  86 Türme, 58 Ruinen, 11 Riesenfindlinge, 10 Köhlerplätze, 9 Klausen, 3 Höfe …
+- **Bookmarks, Szenen, Kamerapfad umgezogen** (Startdorf jetzt **Mühlbach**, 215/327/−668): Aufnahmen gleicher Stelle
+  zu Orten gebündelt; Orte mit Ziel (Dorf, Turm, Ruine, Köhlerplatz, Hochsitz, Klause, Hof, Findlinge, Felsbogen,
+  Hoodoos, Felsnadel, Tafelberg, Quelltopf, Wasserfall) zum nächsten freien Ort gleicher Art um den Start verschoben,
+  Kamera mit demselben Versatz zum Ziel; Orte ohne Ziel (Jungwald, Waldmantel, Moos, Sandwald, Nordhang, Wildwechsel,
+  Hohlweg, Geröll) an die nächste Stelle gleichen Bioms, Höhe über Boden wie vorher; Höhlen neu mit `--find-caves`
+  (Amethyst, Kalkstein, Moos unter Mühlbach); `paths.json` → `rundflug` um den Dorfversatz verschoben. Kamera stets
+  ≥ 1,7 m über Boden/Wasser. `overview.json` ist damit die neue Regressionsreferenz (Vorher-Bilder vor A3 sind nicht
+  vergleichbar). Werkzeug: `docs/history/worldgen/tools/query.cpp` (Boden/Biom/POIs/Biomsuche im Stapel).
+- Themen-Szenen ohne eindeutiges Ziel (Kanten, Moos, Standorte, Alter, Wildwechsel, Klammen) zeigen jetzt eine
+  passende, aber nicht unbedingt die schönste Stelle – bei Arbeit am jeweiligen Thema nachjustieren.
+  Von Hand nachgestellt (lavapipe-Proben): Hof von Süden erhöht, `hof_nah` = derselbe Hof von Westen (die anderen
+  Höfe stehen im Wald), Felsbogen erhöht, `fall_becken` = Klamm-Wasserfall von unten, Tropfsteinhöhle mit Blick in den
+  Gang. Die Ruinen sind von außen kaum zu erkennen (`ruinen`, `ruine_efeu`) – offen.
+
+
+## D-G22 Klimabiome I: Krummholz, Tundra, Firn
+Erster Block „Klimabiome mit eigener Vegetation“ nach A3. Höhen- und Breitenstufen aus dem wärmsten Monat
+(`climateBiome`, `planet.biomes`), in Biomen mit `"special": "climate"` (nur vom Klima vergeben, nie von der normalen
+Auswahl; Ufer/Moor dürfen auf ihnen entstehen):
+- **Krummholz** (`subalpine`, wärmster Monat 10–12,5 °C, `subalpineBand`): Bergwiese mit Latschen in Dickichten,
+  einzelnen Kümmerfichten, Wacholder, Heidelbeere. Am Start ≈ 2560–2950 m, nach Norden ≈ 126–134 km (≈ 59–60° N).
+- **Tundra** (`alpine`, < 10 °C): Boden `tundra_ground`, kurzes Gras, Flechten (`lichen`, `lichen_yellow`), Moos,
+  Zwergbirke, Zwergweide, Heidelbeere, Heide, Flechtenfels, Steine; keine Bäume. Lokale Felsgipfel (`mountains`,
+  `snow` aus den relativen Fenstern, `keepAlpine`) bleiben Fels.
+- **Firn/Eis** (`nival`, < 0 °C wie Köppen EF, vorher 1 °C): Oberfläche `firn` über `ice`, keine Pflanzen; Übergang mit
+  Schneefeldern in Mulden (`snowPatches`). Das Biom `snow` behält seine Schneetannen für lokale Gipfel.
+- **Neue Arten** (`structures.json`): `mountain_pine` (Generator `krummholz`: 4–8 Stämme kriechen vom Fuß aus, biegen
+  an den Spitzen auf, flache Nadelpolster; 1–2,2 m hoch, 3–7 m breit), `spruce_stunted` (2,5–5,5 m), `dwarf_birch`,
+  `dwarf_willow`, `lichen_rock`. Neue Materialien `tundra_ground`, `firn` (am Ende von `materials.json`).
+- **Klima**: Jahresgang am Meer ±6 °C statt ±4 °C (`seasonalitySea`; Reykjavík ≈ ±6 °C) – vorher lagen schon bei 66° N
+  im Hügelland Firnfelder. Nord-Schnitt Seed 1337: Wald bis ≈ 58° N, Krummholz ≈ 59–60°, Tundra ≈ 60–69°, Firn ab ≈ 70°.
+- Latschen in zwei Größen: `mountain_pine` (Ebene `large`, 7-m-Zellen) und `mountain_pine_low` (Ebene `small`, gebündelt) – nur so
+  entstehen Dickichte, die Ebene `large` setzt höchstens einen Strauch je 7-m-Zelle.
+- Offen: Polarnacht-/Permafrostdetails,
+  eigene Steppe/Wüste/Mittelmeer/Savanne/Tropen (nächste Blöcke).
+
+## D-G23 Landschaftsräume mit Charakter (Landschaftscharakter 1)
+Erster Schritt aus `docs/ideas/landschaftscharakter.md`. Neues Modul `engine/world/Landscape.*`, Parameter und Typen in
+`biomes.json` → `landscapes`. Nur mit Planetenkarte; ohne sie bleibt `--map` bitgleich zu `main` (geprüft für `biomes`,
+`soil`, `moisture`).
+- **Räume**: multiplikativ gewichtete Voronoi-Zellen auf einem gejitterten 7-km-Gitter in Planetenmetern (wickelt mit
+  dem Torus), Grenzen per Rauschen verbogen (`warp`). Saatgewichte log-normal (`sizeSpread`, `sizeRange`) → große Räume
+  umschließen kleine Enklaven. Die Saattabelle (≈ 510 000 Saaten) wird einmal gebaut und geteilt (`sharedLandscapes`,
+  < 0,1 s); `LandscapeMap::at` liest 5 × 5 Saaten, nimmt die vier nächsten.
+- **Charakter**: Jede Saat würfelt einen Typ aus ihrem Klima (`temperature` Jahresmittel, `precipitation`, `elevation`
+  als weiche Fenster) mit Seltenheitsgewicht (`weight`). **Provinzen** (`provinceKm` 90, `provinceContrast` 3,5): jeder
+  Typ hat ein großräumiges Vorliebe-Feld, sonst wäre es ein gleichmäßiger Flickenteppich (erste Fassung, verworfen).
+  **Zusammenhalt** (`cohesion` 0,6): Eine Saat übernimmt mit dieser Wahrscheinlichkeit den Typ ihres stärksten
+  Nachbarn, wenn er zu ihrem Klima passt; Saaten gleichen Typs verschmelzen ohne Grenze. Ergebnis (Seed 1337, Land mit
+  Typfenstern): Räume p10 7 km, Median 7 km, p90 19 km, p99 56 km, einzelne Landschaften über 100 km; das Log
+  `Landscapes:` nennt Größen und Anteile, `Landscape at the start` den Raum am Start (Mühlbach: gemischtes Hügelland).
+- **Übergänge**: Jeder Raum blendet über seine eigene Breite (`border` 250–1500 m, einseitig) in die Nachbarn; bis zu
+  drei Typen mischen sich (`LandMix`, Gewichte). Alle Wirkungen werden mit den Gewichten überblendet.
+- **Wirkungen** (`types[].effects`):
+  - `biomes`: **Biomtausch** – in Flecken von `scale` m auf `share` der Fläche (mal Gewicht des Typs) wird ein
+    Klimabiom aus `from` zu `to` (Feldflur: Wald → Wiese 75 %, Buchen-Hügelland: Taiga/Wiese → Laubwald, Heide:
+    Taiga → Heide, Wiese → Magerrasen, Hutewald-Land: → Hutewiese). In `climateBiome` (`landSwap`), damit alle Nutzer
+    der Biomwahl ihn sehen. Tauschgrenzen zwischen Wald und Offenland bekommen einen Waldmantel (`edgeAt`).
+    Verworfen: Verschieben der Biomachsen (Feuchte/Temperatur) – wirkte kaum und machte trockene Räume zu Badlands.
+  - `vegetation`: Artenfaktoren bei gleicher Gesamtdeckung je Ebene (Dominanz: Buche × 5 im Buchen-Hügelland,
+    Kiefer × 8 auf der Sandplatte), `cover`: Deckung je Ebene, `add`: zusätzliche Arten je Biom (Heidekraut, Wacholder,
+    Kiefer auf der Wiese der Heide). Die Rollen der Vegetation werden dann in zwei Durchgängen gerechnet (nur dort).
+  - `patches`: Flächenfaktor der Mikrobiome (Buchenhallen × 3, Hutewiesen × 7), `places`: Wahrscheinlichkeit der Orte
+    (Steinkreise × 2,5 in der Heide, Höfe × 2 im Gäu; derselbe Würfelwurf wie vorher, nur der Vergleich hängt vom Ort ab).
+  - `sandShare`: Anteil der Sandflächen (Standort D-G5), `age`: Bestandsalter (D-G9, Urwaldrest + 0,35).
+- **Erste Typen** (gemäßigt bis boreal): Gemischtes Hügelland (neutral, Rückfall), Buchen-Hügelland,
+  Eichen-Hainbuchen-Gäu, Offene Feldflur, Kiefern-Sandplatte, Heide, Fichten-Bergland, Birkenland,
+  Kiefern-Flechtentaiga, selten Urwaldrest und Hutewald-Land. Heiße und trockene Klimate fallen noch auf das neutrale
+  Hügelland (eigene Typen mit den Klimabiomen, Schritt 9).
+- **Werkzeuge**: Kartenebene `--map-layer region` (Typfarben, in Übergängen gemischt, dunkle Linie an Grenzen zweier
+  Charaktere), `inspect` zeigt „Landschaft: Typ Anteil … (Raum n)“, `WorldGenerator::landscapeAt` für andere Systeme.
+- Kosten: eine Raumabfrage je Spalten-Stichprobe (nicht in der Hydrologie); Chunk-Benchmark im Rauschen (≈ +5 %).
+- **Nur ein Dorf** (Wunsch des Nutzers: das Dorf ist ein Platzhalter, Zivilisation sonst nur als verlassene Reste):
+  `worldgen.json` → `villages.single` = [215, −668] behält nur das gültige Dorf nächst dieser Stelle (Mühlbach), alle
+  anderen Zellen bleiben leer. Nur mit Planetenkarte (die alte Welt bleibt bitgleich). Spawn liegt damit in Mühlbach.
+- Regression `overview.json`: Dorf, Abend, Höhlen, LOD gleich; Mühlbach liegt jetzt im Buchen-Hügelland, Turm und Ruinen
+  stehen im Buchenwald. Bookmark `turm` näher an den Turm gerückt (vorher verdeckte das Laub ihn).
+- Offen: Gestein und Relief je Raum (Schritt 2, Geologie), Gewässerstil, eigene Typen für Steppe/Wüste/Mittelmeer/Tropen,
+  Raumnamen (z. B. „Mühlbacher Hügelland“) für Karte und UI.
+## D-G24 Bergland: Mittel- und Hochgebirge mit langen Hängen (Relief I)
+Rückmeldung des Nutzers: Gebirge waren fleckige Felder kurzer, steiler Zacken mit vielen engen Tälern, nicht
+monumental (Vorbilder: Schwarzwald, Wetterstein/Eibsee, Zillertal, Dolomiten, ArdaCraft). Ursache: Die Planetenkarte ist
+um den Start fast flach (Median 57 m Höhenunterschied je 10 km), die mittlere Größenordnung fehlte; die Zacken kamen vom
+alten lokalen Gebirgsrauschen (Grate ≈ 300 m auseinander, bis 165 m, 6 Oktaven, fleckige Maske).
+- **Bergland** (`massifHeight`, `worldgen.json` → `planet.relief`, Rauschfelder `massif` ≈ 10 km, `massifRidge`
+  ≈ 3,6 km, `upland` ≈ 60 km): Rauheit aus der Planetenhöhe (150 → 2600 m) und Hochlandzonen → Amplitude
+  25 m (Ebene) … ≈ 300 m (Mittelgebirge) … 1800 m (Hochgebirge, `amplitude`, `power`).
+  Täler liegen auf der Nulllinie des Massiv-Rauschens (zusammenhängendes Netz, entwässert), mit flachem Talboden
+  (`valleyFloor`); Kuppen im Mittelgebirge rund (S-Kurve), im Hochgebirge unten sanft, oben steil (`pow 1,35`), scharfe
+  Grate nur oben an den Flanken (gratiges Rauschen × Höhe am Hang, `ridgeShare`). Talböden liegen auf der Höhe der
+  Planetenkarte, die Berge wachsen darüber (`mean` 0). Verworfen: Mittelwert abziehen – Talböden in Hochlandzonen
+  100 m unter der Ebene → abflusslose Becken, eckige Riesenseen an den Hydrologie-Kacheln.
+- **Altes Gebirgsrauschen** auf der Planetenkarte × 0,2 (`oldMountains`). Das Bergland zählt für die Biomfenster
+  zur regionalen Höhe (`biomeLift`): Fels und Schnee kommen aus Baum-/Schneegrenze und Steilheit, nicht mehr aus
+  „60 m über der Umgebung“. `seenHeight`: auch nach Erosion nie unter die Tieflandgrenze (sonst Strand in Tälern auf 600 m).
+- **Fels an Steilhängen** über der Baumgrenze: Biome mit eigenem `cliffSlope` (Tundra 0,75, Firn 0,9, Krummholz 1,0).
+- **Wasserfälle** auf der Planetenkarte (`hydrology.waterfalls.planet`): Schwelle 20 % Gefälle, nur 15 % der steilen
+  Strecken werden Fälle (`chance`, sonst Kaskaden). Vorher wurde im neuen Bergland fast jeder Bach zur Treppe
+  (669 statt 35 Fälle auf 5 × 5 km), jetzt 121; am Start 21 (vorher 30).
+- Ohne Planetenkarte bitgleich (`--map` biomes/height). Bookmarks, Szenen und Rundflug behalten ihre Höhe über dem
+  Boden (79 Positionen verschoben, Höhlen-Bookmarks nicht – Höhlen liegen absolut); `turm` zeigt jetzt den Turm bei Mühlbach (der alte Platz liegt im Wasser). Themen-Szenen (Klause, Hof, Wasserfälle, Klammen) zeigen teils andere Stellen. Chunk-Benchmark ≈ +4 % (Massiv-Rauschen ohne Verzerrung, 3 Oktaven).
+- Grenzen: Die geladene Welt reicht ≈ 1,6 km weit und ±800 m hoch; ganze Bergketten am Horizont brauchen das Fernfeld
+  (Rendering, Roadmap B). `scenes/headless.json` (4 Ebenen) sieht Gelände > 100 m unter der Kamera nicht.
+- Offen: Reliefstil je Geologie-Provinz (Kalk-Zacken, Granit-Kuppen, Trogtäler mit Seen), große Seen und Sümpfe
+  (globale Hydrologie, Gewässerstil), Kare und Gletscher.
+
+## D-G25 Regionale Wasserkarte: große Seen (Gewässer I)
+Wunsch des Nutzers: Seen in allen Größen bis zu Riesenseen. Die Hydrologie (D27) rechnet je 2-km-Kachel mit 0,8 km Rand;
+jedes Becken, das größer ist, läuft über den Kachelrand ab: Große Seen wurden an Kachelgrenzen eckig abgeschnitten oder
+mit geraden Kerben durchbrochen. Neues Modul `engine/world/RegionalWater.*`, Parameter `worldgen.json` →
+`hydrology.regional`. Nur mit Planetenkarte; ohne sie ist `--map` bitgleich zu `main` (geprüft für `biomes`, `height`).
+- **Grobe Karte**: Kacheln von 32 km mit 12 km Rand auf 128 m (`cellSize`, `tileSize`, `margin`), bei Bedarf gebaut und
+  zwischengespeichert (≈ 200 ms je Kachel). Gelände ohne Hügel, alte Bergkämme und Detail (`baseFn(coarse)`), die ein
+  128-m-Raster nur zu Rauschen verfälschen würde. Priority-Flood → Spiegel jedes geschlossenen Beckens, Abflussbaum,
+  Einzugsgebiete (nach Niederschlag gewichtet).
+- **Eindeutig**: Ein See gehört der Kachel, in deren Kern sein tiefster Punkt liegt; Becken, die den Rand ihres
+  Kachelrasters berühren, werden verworfen (ihr Spiegel wäre ein Randeffekt). Jede Kachel, die einen See sieht, sieht
+  also denselben ganzen See. Seen > ≈ 12 km über den Kern hinaus fehlen deshalb (selten).
+- **Welche Becken Wasser behalten** (ab `minArea` 0,5 km²; kleinere bleiben der feinen Hydrologie): Zufall mit
+  `keep` [0,15 flach, 0,35 tief ab `deepDepth` 25 m], nur ab `minDepth` 5 m, ausreichend Niederschlag (`minRain`) und
+  kompakt (`minCompact` 0,15: Fläche / Kreis um die fernste Zelle) – lange, dünne Becken sind geflutete Talböden, die ein
+  Fluss entwässert. Tiefe Becken stauen höchstens `maxDepth` 80 m (dann ohne Überlauf).
+  Verworfen: alle tiefen Becken behalten (16 % der Fläche Wasser), alle behalten (9 %, dazu Schlangenseen in Talböden).
+- **Nicht behaltene Becken** werden entwässert: Kerbe durch den Rand bis `carveMax` 20 m tief (fällt außerhalb mit
+  `carveSlope`), was tiefer liegt, verlandet (flacher Beckenboden knapp unter dem neuen Überlauf; die feine Hydrologie
+  macht daraus nasse Senken). Ergebnis Seed 1337, 100 × 100 km um den Start: 40 Seen, 3,1 % der Fläche, größter 205 km²
+  (29 × 23 km), dazu wie bisher die kleinen Seen, Weiher und Moore der feinen Hydrologie.
+- **Einbindung in die feine Hydrologie**: Sie holt je Kachel Seespiegel (`lakeGrid`, Seezellen + `reach` 96 m) und
+  Geländeänderung (`carveGrid`) der regionalen Karte. Seezellen unter dem Spiegel sind Auslässe wie das Meer
+  (`priorityFlood` mit Auslasshöhe je Zelle): Flüsse enden im See, keine Erosion oder Kerbe darin, das Ufer folgt dem
+  feinen Gelände mit den wasserdichten Zonen (D-G3), flache Ränder werden zu Inseln und Buchten. Der **Abfluss** wird
+  am Überlauf (zwei grobe Zellen unterhalb) mit dem ganzen Einzugsgebiet des Sees eingespeist und vom Ufer bis dorthin
+  als Flussstrecke gezeichnet (der See ist Auslass, kein feiner Fluss verlässt ihn).
+- Kosten: feine Hydrologie-Kachel ≈ +8 % (499 statt 461 ms), Spaltenabfrage unverändert.
+- Werkzeug `docs/history/worldgen/tools/lakes.cpp` (Seen, Kerben, Verlandung als Bild, Liste mit Größe, Tiefe,
+  Einzugsgebiet); `WorldGenerator::regionalWater()` für andere Systeme (`lakesNear`, `lakeLevel`).
+- Offen: Gewässerstil je Landschaftsraum (Seenplatte, Moor, Aue, Karst), Trogtalseen, große Ströme aus der regionalen
+  Abflusskarte (heute reicht ein Fluss nur so weit, wie die feine Kachel sein Einzugsgebiet sieht).
+
+## D-G26 Gewässerstil je Landschaftsraum (Gewässer II)
+Wunsch des Nutzers: jede Landschaft mit eigener Individualität, Seenplatten, Moore als Landschaft, Seltenheit und
+Dichte wie in realer Geographie. Bis D-G25 galten überall dieselben Gewässerregeln.
+- **Gewässerstil** (`biomes.json` → `landscapes.types[].effects.water`, `WaterStyle` in `RegionalWater.hpp`): Faktoren
+  auf die Regeln beider Hydrologien, mit den Gewichten der Landschaftsräume überblendet (`WorldGenerator` gibt eine
+  reine Funktion `waterStyle(x, z)` an die Hydrologie): `lakes` (Anteil der regionalen Becken mit See, feine Becken
+  See statt Moor), `compact` (Mindest-Kompaktheit, klein = lange Rinnenseen), `breach` (Durchbruchtiefe der feinen
+  Senken), `ponds`, `streams` (nötiges Einzugsgebiet eines Bachs, groß = Trockentäler), `springs`, `wet` (Nässe
+  verlandeter Senken), `silt` (große Becken verlanden statt Kerbe), `fen` (flache Talniederungen mit viel Abfluss
+  werden Niedermoor: Nässe aus Neigung und Abflussindex), `kettles` (siehe unten). Regional am tiefsten Punkt des
+  Beckens, fein auf einem weltfesten Raster alle 8 Zellen (bilinear; gleiche Ecken ergeben exakt den Wert).
+- **Toteis-Relief** (`worldgen.json` → `kettles`, `WorldGenerator::kettles`): Mulden aus zwei Oktaven Wertrauschen
+  (1,4 km und 450 m, untere 8 % der Verteilung) senken das Grundgelände um bis zu `kettles` Meter. Ohne das hat eine
+  Seenplatte keine Becken zum Füllen (erster Versuch nur mit `lakes` × 6: kaum Unterschied). Teil der Grundhöhe vor
+  beiden Hydrologien; die Landschaft wird nur im Rauschtail gefragt (sonst ein Rauschwert je Spalte).
+  Die Landschaftstypen ändern damit zum ersten Mal die Höhe – nur dort, wo `kettles` gesetzt ist.
+- **Neue Typen**: Seenplatte (`lake_district`, gemäßigt, unter 500 m: Seen × 6, Rinnenseen, Durchbruch × 0,08,
+  Weiher × 3, Mulden 24 m, Kiefer/Buche/Erle), Moor- und Bruchland (`fen_land`, feucht: Seen × 0,35, große Becken
+  verlanden, Niedermoor in Talniederungen, Erle/Birke/Weide, Totholz), Karst-Hochfläche (`karst_plateau`, ab 380 m:
+  kaum Seen und Weiher, Bäche erst ab fünffachem Einzugsgebiet, Quelltöpfe × 4, Trockenrasen und Wacholder, Felsnadeln
+  und -bögen). Bestehende Typen: Kiefern-Flechtentaiga (Seen × 3, Rinnenseen, Mulden 10 m), Birkenland (Seen × 2),
+  Kiefern-Sandplatte (Seen × 1,6, Mulden 6 m), Heide (Heideweiher), Fichten-Bergland (Seen × 0,7), Feldflur (× 0,6).
+- Anteile auf 300 × 300 km um den Start: Seenplatte 3,4 %, Moorland 5,6 %, Karst 4,9 %. Im Kern des Moorraums
+  ≈ 10 % Feuchtgebiet (vorher 2 %).
+- Ohne Planetenkarte bitgleich (`--map` biomes/height). Bookmarks/Szenen: 21 Kamerahöhen nachgeführt, darunter
+  `felsbogen` (−15 m) und eine Moos-Szene (−24 m), die jetzt in Mulden der Seenplatte bei Mühlbach liegen.
+- Offen: Auen mit Altarmen, Verlandungszonen (Schilfgürtel als Band, weniger Inselchen an flachen Ufern), Trogtalseen.
