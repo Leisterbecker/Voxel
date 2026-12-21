@@ -85,6 +85,7 @@ struct AtmosphereUniforms {
     vec4 phenoPlants[PhenologyProfile::SIZE]; // x: deciduous leaf cover, y: autumn color, z: blossom, w: brown grass
     vec4 phenoGround[PhenologyProfile::SIZE]; // x: leaf litter depth (m) under deciduous canopy, y: litter age
                                               //    (years), z: leaf-out, w: drought
+    vec4 cloudLight; // D-W22: x: diffuse multiple scattering in clouds, y: its fade with the depth towards the light
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -155,6 +156,8 @@ struct CloudVolumeSettings {
     float extinction = 0.03f;  // 1/m at full density
     float billowSize = 380.0f, detailSize = 90.0f, erosion = 0.6f;
     float lightLength = 0.6f;  // light ray length as a share of the layer thickness
+    float diffuse = 1.5f;      // light of the many further scatterings (isotropic, D-W22; 0 = off)
+    float diffuseFade = 0.25f; // how fast it fades with the optical depth towards the light
 };
 
 struct VolumetricSettings {

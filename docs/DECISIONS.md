@@ -1822,7 +1822,8 @@ Wolken lagen nie vor Gelände.
   dem Treffer ist die Gleichverteilung grob.
 - Geprüft: `overview.json` vorher/nachher ohne Bildunterschiede; über Haufenwolken (3200 m) erstmals Wolken unter der
   Kamera; Schichtwolken (1700 m, Decke darunter) als geschlossenes Wolkenmeer; tief gelegte Decke (Basis 25 m über dem
-  Bezug) – ferne Hügel versinken in der Wolke, vorher klarer Himmel.
+  Bezug) – ferne Hügel versinken in der Wolke. (Das „Vorher“-Bild dazu war ungültig: alte Binary mit neuen Shadern;
+  für Vergleiche Binary **und** `shaders/` zusammen kopieren, D-W22.)
 - Offen: Kumulus von oben wirken flach und gleichmäßig hell (gleich hohe Oberseiten, Licht ohne Kuppenschattierung) –
   eigenes Abstimmungsstück; Gelände jenseits der Clipmap fehlt aus großer Höhe (Fernfeld, Rendering); Wolkenschatten
   im Himmelslicht.
@@ -1856,3 +1857,14 @@ Laubkronen, `ground.y` mittleres Alter).
 * Grenzen: kein Relief, keine Haufen; Kronen außerhalb der Karte (> 128 m) legen kein Laub; Laub fällt auch auf
   Felsen und Dächer unter Kronen (gewollt); Nadelbäume legen keine Streu.
 
+
+## D-W22 – Diffuses Mehrfachstreulicht in den Wolken
+Von oben wirkten Haufenwolken aus jeder Richtung gleich grau. Die drei Streuoktaven (D-W12) geben an einer dichten
+Oberseite überschlagen nur ≈ 0,075 der Sonnenstrahlung als Leuchtdichte zurück; eine Wolke mit Albedo 0,8 läge bei
+≈ 0,16. Das Licht der vielen weiteren Streuungen fehlte.
+- **Zusätzlicher Anteil** in `marchClouds`: isotrop, `diffuse / 4π · exp(−diffuseFade · τ)` mit der optischen Tiefe τ
+  zur Sonne, die ohnehin berechnet wird (je Probe eine Exponentialfunktion mehr). Oberseiten und sonnige Ränder werden
+  hell, abgewandte Flanken und Mulden bleiben dunkler (Plastik), dicke Unterseiten liegen zu tief und ändern sich kaum.
+- **Parameter** `atmosphere.json` → `cloudVolume.diffuse` (1,5) und `diffuseFade` (0,25), live `clouds.diffuse`,
+  `clouds.diffuseFade`; `clouds.diffuse 0` ist das alte Bild. Uniform `cloudLight` am Ende des Atmosphären-Blocks.
+- Verworfen: wechselnde Kuppenhöhe über 2D-Rauschen (kein sichtbarer Unterschied – es fehlte Licht, nicht Form).

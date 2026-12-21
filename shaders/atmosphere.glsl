@@ -67,6 +67,7 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 phenoPlants[8];  // x: deciduous leaf cover, y: autumn color, z: blossom, w: brown grass
     vec4 phenoGround[8];  // x: leaf litter depth (m) under deciduous canopy, y: litter age (years), z: leaf-out,
                           // w: drought
+    vec4 cloudLight;      // D-W22: x: diffuse multiple scattering in clouds, y: its fade with the depth towards the light
 } A;
 const int FRONT_SIZE = 64; // FrontProfile::SIZE
 const int PHENO_BANDS = 8; // PhenologyProfile::SIZE
@@ -568,6 +569,8 @@ vec4 marchClouds(vec3 rd, vec3 camW, float jitter) {
             aK *= 0.55;
             bK *= 0.3;
         }
+        // Diffuse light of the many further scatterings: isotropic, fades with the depth towards the light (D-W22).
+        sun += lightCol * (A.cloudLight.x / (4.0 * PI)) * exp(-A.cloudLight.y * tau);
         // Sky light: from above near the top, darker towards the base; a little ground bounce from below.
         float h01 = clamp(hf, 0.0, 1.0);
         vec3 amb = mix(horizonSky * 0.6, zenith * 1.1, h01) * mix(0.4, 1.0, h01) +
