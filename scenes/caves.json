@@ -3,13 +3,13 @@
   "size": [960, 540],
   "defaults": { "hour": 12, "debugView": 0 },
   "shots": [
-    { "name": "1_wurzelreich_8m", "pos": [-24.1, 304.1, 78.5], "look": [165, -6] },
-    { "name": "2_mooshoehle_35m", "pos": [-48.2, 288.1, -22.6], "look": [345, -6] },
-    { "name": "2_tropfstein_46m", "pos": [78.1, 268.9, -24.1], "look": [195, -6] },
-    { "name": "3_pilzwald_84m", "pos": [54.0, 227.3, 25.8], "look": [210, -6] },
-    { "name": "3_kristall_123m", "pos": [3.0, 195.3, -51.1], "look": [270, -6] },
-    { "name": "4_leuchtgrotte_259m", "pos": [-23.5, 54.5, 54.3], "look": [15, -6] },
-    { "name": "5_basalthalle_348m", "pos": [-73.8, -22.3, -74.1], "look": [300, -6] },
-    { "name": "5_magma_448m", "pos": [-76.3, -127.9, 53.1], "look": [90, -6] }
+    { "name": "1_wurzelreich_8m", "pos": [-24.05, 304.10, 78.45], "look": [165, -6] },
+    { "name": "2_mooshoehle_35m", "pos": [-48.15, 288.10, -22.55], "look": [345, -6] },
+    { "name": "2_tropfstein_54m", "pos": [27.25, 259.30, 27.05], "look": [60, -6] },
+    { "name": "3_pilzwald_84m", "pos": [53.95, 227.30, 25.75], "look": [210, -6] },
+    { "name": "3_kristall_123m", "pos": [2.95, 195.30, -51.05], "look": [270, -6] },
+    { "name": "4_leuchtgrotte_258m", "pos": [-23.45, 54.50, 54.25], "look": [15, -6] },
+    { "name": "5_basalthalle_348m", "pos": [-73.75, -22.30, -74.05], "look": [300, -6] },
+    { "name": "5_magma_448m", "pos": [-76.25, -127.90, 53.05], "look": [90, -6] }
   ]
 }

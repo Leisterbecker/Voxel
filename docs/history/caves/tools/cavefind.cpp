@@ -85,7 +85,7 @@ int main(int argc, char** argv) {
             for (; len < 400; len += 2) if (solid(e.pos + dvec3(0, 16, 0) + d * len)) break;
             if (len > bestLen) { bestLen = len; bestYaw = yaw; }
         }
-        printf("%-14s %-16s air=%5d depth=%5.0f m  view=%3.0f m  --pos %.1f,%.1f,%.1f --look %d,-6\n", gen.caveLayers()[k.first].name.c_str(),
+        printf("%-14s %-16s air=%5d depth=%5.0f m  view=%3.0f m  --pos %.2f,%.2f,%.2f --look %d,-6\n", gen.caveLayers()[k.first].name.c_str(),
                gen.undergroundBiomeInfo(k.second).name.c_str(), e.air, e.depth, bestLen * vs, e.pos.x * vs, e.pos.y * vs, e.pos.z * vs, bestYaw);
     }
 }
