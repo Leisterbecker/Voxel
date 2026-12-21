@@ -95,6 +95,8 @@ void Sky::load(const nlohmann::json& j) {
         v.detailSize = std::max(c.value("detailSize", v.detailSize), 5.0f);
         v.erosion = std::clamp(c.value("erosion", v.erosion), 0.0f, 2.0f);
         v.lightLength = std::clamp(c.value("lightLength", v.lightLength), 0.05f, 3.0f);
+        v.diffuse = std::max(c.value("diffuse", v.diffuse), 0.0f);
+        v.diffuseFade = std::max(c.value("diffuseFade", v.diffuseFade), 0.0f);
         refreshClouds();
     }
     if (j.contains("precipitation")) {
@@ -441,6 +443,7 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.cloudMapParams = vec4(static_cast<float>(cv.steps), cloudRefresh_ > 0 ? 1.0f : cv.blend, cv.extinction,
                             static_cast<float>(cv.lightSteps));
     a.cloudShape = vec4(cv.billowSize, cv.detailSize, cv.erosion, cv.lightLength);
+    a.cloudLight = vec4(cv.diffuse, cv.diffuseFade, 0.0f, 0.0f);
     a.cloudMotion = vec4(cloudMotion_, 0.0f);
     // Fronts (D-W13). Without the simulation every sample is the local state.
     float maxCover = 0.0f, maxRain = 0.0f;

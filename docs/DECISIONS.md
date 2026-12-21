@@ -1822,7 +1822,8 @@ Wolken lagen nie vor Gelände.
   dem Treffer ist die Gleichverteilung grob.
 - Geprüft: `overview.json` vorher/nachher ohne Bildunterschiede; über Haufenwolken (3200 m) erstmals Wolken unter der
   Kamera; Schichtwolken (1700 m, Decke darunter) als geschlossenes Wolkenmeer; tief gelegte Decke (Basis 25 m über dem
-  Bezug) – ferne Hügel versinken in der Wolke, vorher klarer Himmel.
+  Bezug) – ferne Hügel versinken in der Wolke. (Das „Vorher“-Bild dazu war ungültig: alte Binary mit neuen Shadern;
+  für Vergleiche Binary **und** `shaders/` zusammen kopieren, D-W22.)
 - Offen: Kumulus von oben wirken flach und gleichmäßig hell (gleich hohe Oberseiten, Licht ohne Kuppenschattierung) –
   eigenes Abstimmungsstück; Gelände jenseits der Clipmap fehlt aus großer Höhe (Fernfeld, Rendering); Wolkenschatten
   im Himmelslicht.
@@ -1913,51 +1914,22 @@ Welt in zwei Ebenen (Zielbild `docs/ideas/hoehlen.md`):
 - Offen: Höhlen entstehen nur bis Ebene 2 (`maxLevel`), Riesenkavernen aus der Ferne brauchen gröbere Ebenen
   (Etappe 3, Formenbaukasten); Mikrobiome; Deko über Chunkgrenzen hinweg (große Pilze, Kristalle).
 
-## D-C10 – Heim-Orte aus den Voxeln, Mäusesprung als eigene Jagdart
-Erste gemeinsame Fähigkeit aus `docs/CREATURES_PLAN.md` (Phase 1). Ein Heim (Komponente `Home`, Definition `home` je Art)
-ist ein Eingang am Boden, den die Gruppe einmal sucht – in den geladenen Voxeln um den Heimatpunkt des Anführers, mit dem
-Gruppen-Seed, damit alle Mitglieder unabhängig voneinander dasselbe Ergebnis finden (≈ 0,5 ms je Suche). Bevorzugt wird ein
-Platz neben Materialien aus `near` (Mauseloch unter Wurzeln, Totholz, Steinen, Farn); ohne solchen Platz liegt der Eingang im
-offenen Boden. Kein eigener Worldgen-Inhalt nötig; Baue mit sichtbaren Erdhaufen (Dachs) können später als Struktur oder
-Bodenflag dazukommen und dieselbe Komponente füllen. Im Heim ist das Tier im Modus `Hidden` (wie der abgetauchte Frosch):
-nicht gezeichnet, keine Beute, Gefahr × 0,3. Welche Aktion ins Heim führt, steht in den Daten (`"home": true`); drinnen
-bleibt es bei Flucht, Sichern und Ruhe, sonst pendelt ein alarmiertes Tier zwischen Eingang und Gefahr (gemessen: 83 statt
-12 Einschlüpfe in 50 s). Der Mäusesprung (`diet.leap`) ist eine Phase der Aktion `hunt` (anschleichen → lauschen → hoher
-Bogen als kinematisches Segment, Fang nur, wenn die Beute bei der Landung noch dort ist) statt einer neuen Aktion, damit die
-Utility-AI die Jagd weiter als Ganzes abwägt. Mäuse (`body: mouse`, Hüpfer mit flachen, schnellen Sprüngen über `hop`) sind
-die Hauptbeute für Fuchs und Waldkauz; ihre Gruppenansteckung ist schwach (0,3), sonst halten sie sich gegenseitig im Erstarren.
 
-## D-C11 – Bau am Hang, Sasse, Haken: Heim und Flucht aus Daten
-Fortsetzung von D-C10 für Läufer (Phase 1). Ein Heim kann zusätzlich eine Böschung (`bank`, aus den Voxeln: Anstieg
-innerhalb 1,5 m) und einen Standort verlangen; für den Standort wird die vorhandene `SiteRule` der Weltgenerierung
-benutzt (`siteAt`, dieselben Fenster wie in `structures.json`), damit Tiere und Pflanzen dieselben Ursachen sehen
-(trockener Lehm am Hang für den Dachsbau). Die Suche nimmt den besten erfüllten Rang, nicht ein festes Muss, damit jede
-Gruppe ein Heim hat (≈ 1–3 ms einmal je Gruppe). Ein Heim muss nicht verstecken (`hide: false`): Der Hase liegt in der
-Sasse sichtbar und drückt sich bei Gefahr (`crouch`), statt wegzulaufen; die Flucht kommt spät (steile Kurve über
-`threat`) und schlägt Haken (`zigzag`). Alles über Felder an Aktion bzw. Heim – kein neuer Aktionstyp. Eine Flucht,
-deren Pfad dicht vor dem Tier endet, wählt eine Ausweichrichtung, statt vor dem Hindernis zu verharren.
-
-## D-C12 – Artübergreifende Warnrufe und Gewöhnung
-Warnrufe (Phase 1, Eichelhäher) bauen auf der Momentaufnahme aller Tiere (D-C9) auf: Je Frame sammelt das System die Tiere
-in einer Aktion mit `warn` (Reichweite), die die Gefahr selbst wahrnehmen (`Perception::sensed`); wer nur über einen Ruf
-alarmiert ist, ruft nicht weiter – dieselbe Regel wie bei der Gruppenansteckung (D-C8), sonst hält sich ein Wald voller
-Rufer dauerhaft im Alarm. Hören heißt Alarm, nicht Flucht: `senses.heardAlarm` hebt den Alarm (Sichern, Drücken, Warnen),
-die Flucht bleibt an der eigenen Wahrnehmung. Damit der Wald sich wieder beruhigt, gibt es Gewöhnung je Art
-(`senses.habituate`): Eine Gefahrenquelle, die still bleibt und nicht näher kommt, verliert bis 80 % ihrer Wirkung; Bewegung
-oder Annäherung setzt das schnell zurück, ein Wechsel der Quelle (Spieler ↔ Fuchs) zählt nicht als Annäherung. Gemessen
-(Spieler steht, Häher, Rehe, Fuchs 3–10 m entfernt): ohne Gewöhnung rufen die Häher die ganzen 60 s, mit Gewöhnung
-≈ 45 s, danach singen Rotkehlchen wieder und Rehe äsen. Die Warnaktion des Hähers hängt an `threat` (eigene Gefahr), nicht
-an `alarm`, sonst schreit er auf die Rufe anderer hin. Vögel, die keinen Fluchtweg finden, versuchen es nach 0,8 s neu
-(vorher blieben sie bis zum Ende der Aktion am Boden).
-
-## D-C13 – Vögel am Stamm und in der Thermik: Fortbewegung aus vorhandenen Feldern
-Specht und Bussard (Phase 1) brauchen keine neuen Aktionstypen: Das Feld `tree` (bisher Kletterer) bedeutet für Vögel
-„am Stamm“ – Stamm suchen wie das Eichhörnchen (`findTree`), an der Rindenoberfläche auf der eigenen Seite landen
-(Modus `Climb`), ruckweise hinauf, Pose Klettern mit aufgerichtetem Körper (Wurzeldrehung wie beim Eichhörnchen);
-`wander` mit Gangart `fly` bedeutet Segeln. Das Segeln ist keine Folge von Flugsegmenten, sondern eine Kreisbahn um einen
-Thermikpunkt, die je Bild fortgeschrieben wird (Höhe über der Generatoroberfläche, damit auch über ungeladenem Gelände),
-mit stehenden Flügeln (`wingBeat` je Art statt fester 13 Hz). Jagd und Ansitz starten aus dem Kreis wie von einer Warte;
-weil der Bussard aus der Luft sieht, gilt dort keine Sichtprüfung (wie schon beim Kauz im Flug). Flugwege
-aller Vögel werden an Bodenpunkten 0,9 m über Start und Ziel geprüft, sonst blockiert das Gras jeden Strahl und der Greif bleibt am
-Boden. Das Vogelmodell ist eine gemeinsame Funktion `buildBirdShape` (Rotkehlchen-Aufbau, Maßstab und Färbefunktionen
-je Art), damit alle Vogelposen ohne Anpassung passen.
+## D-W22 – Diffuses Mehrfachstreulicht in den Wolken
+Von oben wirkten Haufenwolken aus jeder Richtung gleich grau. Die drei Streuoktaven (D-W12) geben an einer dichten
+Oberseite überschlagen nur ≈ 0,075 der Sonnenstrahlung als Leuchtdichte zurück; eine Wolke mit Albedo 0,8 läge bei
+≈ 0,16. Das Licht der vielen weiteren Streuungen fehlte.
+- **Zusätzlicher Anteil** in `marchClouds`: isotrop, `diffuse / 4π · exp(−diffuseFade · τ)` mit der optischen Tiefe τ
+  zur Sonne, die ohnehin berechnet wird (je Probe eine Exponentialfunktion mehr). Oberseiten und sonnige Ränder werden
+  hell, abgewandte Flanken und Mulden bleiben dunkler (Plastik), dicke Unterseiten liegen zu tief und ändern sich kaum.
+- **Parameter** `atmosphere.json` → `cloudVolume.diffuse` (1,5) und `diffuseFade` (0,25), live `clouds.diffuse`,
+  `clouds.diffuseFade`; `clouds.diffuse 0` ist das alte Bild. Uniform `cloudLight` am Ende des Atmosphären-Blocks.
+- Geprüft mit `clouds.diffuse` 0 und 1,5 im selben Lauf: Haufenwolken von oben, aus der Nähe und von unten, Abend,
+  geschlossene Decke von oben und unten, Gewitter, `overview.json`. Mittags heller und plastischer, Decke und Gewitter
+  leicht heller, Abendstimmung bleibt, Höhlen unverändert.
+- **Punktraster behoben** (Fehler seit D-W12): Sprang die Kamera (< 300 m) zusammen mit Uhrzeit oder Wolkenparametern,
+  behielt ein Sechzehntel der Texel das alte Licht. Das Auffrischen beginnt ein Bild vor der Kamerabewegung; im zweiten
+  Bild schob `clouds_advect` alte Texel über die eben erneuerten. `refreshClouds` läuft jetzt 17 statt 16 Bilder.
+- Offen: Die Oberseiten sind weiter eher eben; die Kosten auf der RTX sind nicht gemessen (eine Exponentialfunktion je
+  Probe).
+- Verworfen: wechselnde Kuppenhöhe über 2D-Rauschen (kein sichtbarer Unterschied – es fehlte Licht, nicht Form).

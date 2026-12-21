@@ -65,7 +65,7 @@
 - [x] Volumetrische Wolken (D-W12): Richtungskarte um die Kamera, Kumulus-Kuppeln und Stratus-Decken aus der Bedeckung
 - [x] Wolkenkarte je Bild mit der Drift verschieben (D-W12, `clouds_advect.comp`)
 - [x] Wolken von oben/innen (D-W21): Karte über die ganze Kugel, Wolkenmeer, Gipfel in Wolken, Gelände in der Wolke
-- [ ] Wolken von oben schöner: Kumulus-Oberseiten (flach, gleichmäßig hell), Licht auf den Kuppen
+- [x] Wolken heller und plastischer: diffuses Mehrfachstreulicht, helle Kuppen von oben, sonnige Ränder von unten (D-W22)
 - [ ] Wolkenschatten auch im indirekten Licht des Himmels
 - [ ] Farbtreues Tonemapping für helle, gesättigte Töne (Sonnennähe wird unter ACES weißlich)
 - [x] LOD-Wechsel an Ellipsoiden um die Kamera: Naht wandert stufenlos, keine Boxkanten-Wände (D17)
