@@ -443,3 +443,11 @@ und es regnete überall gleich.
   doppelt. Manuelles Wetter bleibt unverändert.
 - **Windgürtel**: Der Wind der Voreinstellungen (nach Ostnordost) dreht im Passat und in den polaren Ostwinden um, wie
   die Fronten (D-W19) und der Regenschatten der Planetenkarte.
+- **Kosten**: Wolken-Pass auf lavapipe ≈ +8 % mit Gelände (114 → 123 ms). `frontCloudsAt` wird dafür je Probe nur noch
+  einmal gefragt (vorher zweimal), netto bleiben ≈ +4 %. RTX nicht gemessen.
+- **Geprüft** mit und ohne (`orography.enabled`) im selben Lauf, Hochgebirge bei x = 259 km, z = 276 km: Wolken steigen
+  am Luvhang auf, Gipfel ragen heraus, die Decke schwappt über den Grat und reißt im Lee auf (Bedeckung 0,95 → 0,57,
+  Regen 0,80 → 0,36, +1,2 °C bei 430 m Absinken; im Luv Regen 0,80 → 1,00). Übersichtsszene am Start ohne sichtbaren
+  Unterschied, `--weather-test` 40 Tage gleich.
+- Offen: Fahnenwolken, Wolkenbänder an Flanken; Wolkenbasis bleibt für alle gleich; der Wind selbst folgt dem Gelände
+  noch nicht (Düsen in Tälern, Bergwind).
