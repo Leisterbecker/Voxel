@@ -81,3 +81,14 @@ Kosten: In bekannten Gegenden antwortet die Suche in Millisekunden. Neue Gebiete
 1,5 s auf einem Kern; die Jobs laufen parallel, die Karte zeigt den Fortschritt und kann abbrechen. Ohne GPU auf 4 Kernen
 dauert eine erfolglose Biomsuche über 3 km etwa 8 s. Standard-Umkreis deshalb 5 km (Regler bis 20 km). Einige Ortsarten
 haben in `worldgen.json` noch keine deutsche Bezeichnung (`tower`, `ruins` …) und erscheinen mit ihrer ID.
+
+## D-T8 – Persönliche Einstellungen in `user/settings.json`, nur interaktiv
+Was der Entwickler im Spiel einstellt (zuerst die Karte: Ebene, Schnitt, Overlays, Minimap, Zoom, Suchziel), steht in
+`user/settings.json` neben `assets/` – nicht in `assets/` (gehört allen, der Dateiwächter würde neu laden) und nicht in
+Git (`.gitignore`). Ein JSON-Objekt je Bereich (`"map"`); jeder Bereich liefert und übernimmt seine Werte selbst
+(`MapView::settings`/`applySettings`), fehlende oder unbekannte Schlüssel behalten die Standardwerte. Geschrieben wird
+nur bei Änderung (Prüfung einmal je Sekunde und beim Beenden), über eine temporäre Datei mit Umbenennen.
+Automatisierte Läufe (`--screenshot`, `--exec`, `--script`, `--scene`) lesen und schreiben die Datei nie, damit Bilder
+und Benchmarks auf jedem Rechner gleich bleiben; ausdrückliche Startoptionen (`--map-layer` …) gehen vor. Weitere
+Abschnitte: `"ui"` (Debug-Oberfläche, Profiler, Inspektor – nicht die Konsole selbst, sie finge sonst beim Start die
+Eingabe ab) und `"console"` (die letzten 100 eingetippten Befehle; `--exec` und Skripte zählen nicht dazu).

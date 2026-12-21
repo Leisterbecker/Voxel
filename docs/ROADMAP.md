@@ -33,7 +33,8 @@
 - [x] Szenen (JSON) für Screenshot-Serien (`--scene`), Kamerapfade, Benchmarks mit JSON-Ergebnis
 - [x] Vorher-Nachher-Vergleich von Bildern, Ordnern und Benchmarks (`--compare`)
 - [x] Bookmarks (`scenes/bookmarks.json`, Konsole `bm`, auf der Karte)
-- [ ] Debug-Einstellungen speichern (Fenster, Kartenebene, Minimap, Konsolenverlauf)
+- [x] Karteneinstellungen speichern (Ebene, Schnitt, Overlays, Minimap, Zoom, Suchziel) in `user/settings.json` (D-T8)
+- [x] Offene Fenster (F1, F5, F6) und Konsolenverlauf (100 Befehle) speichern (D-T8)
 
 ## Nächste Schritte (Vorschlag, Reihenfolge offen)
 

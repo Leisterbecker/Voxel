@@ -3,6 +3,7 @@
 #include "Console.hpp"
 #include "DevData.hpp"
 #include "MapView.hpp"
+#include "UserSettings.hpp"
 #include "Player.hpp"
 #include "player/PlayerCamera.hpp"
 #include "WeatherEnvironment.hpp"
@@ -54,6 +55,7 @@ struct LaunchOptions {
     bool mapRadiusSet = false;
     int mapSize = 768;                   // pixels (--map)
     MapLayerParams mapParams;            // --map-layer, --map-depth, --map-y (also the in-game map's start layer)
+    bool mapParamsSet = false;           // one of them was given: it wins over the saved map settings (D-T8)
     bool showMap = false;                // open the in-game map at start
     bool findCaves = false;              // with --map: also list cave spots
     std::string find;                    // --find <biome|patch|poi>: nearest place from --pos, then exit (D-T7)
@@ -222,6 +224,9 @@ private:
     void initPlayerBody(const nlohmann::json& settings);
     bool forceCrouch_ = false; // player.crouch (scripts)
     std::unique_ptr<MapView> map_;
+    std::unique_ptr<UserSettings> userSettings_; // personal settings, interactive runs only (D-T8)
+    double userSettingsTimer_ = 0.0;
+    void storeUserSettings();
     std::unique_ptr<Console> console_;
     ProfilerView profiler_;
     Inspector inspector_;

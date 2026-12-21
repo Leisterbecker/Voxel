@@ -62,6 +62,10 @@ public:
     int timeouts() const { return timeouts_; } // waits that hit their time limit
     const Var* findVar(const std::string& name) const;
 
+    // Typed commands, oldest first (arrow keys); kept between runs as a personal setting (D-T8).
+    const std::vector<std::string>& history() const { return history_; }
+    void setHistory(std::vector<std::string> history) { history_ = std::move(history); historyPos_ = -1; }
+
     bool isOpen() const { return open_; }
     void setOpen(bool open);
     void draw();
