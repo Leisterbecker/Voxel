@@ -1,6 +1,6 @@
 # Tiere und NPCs (Bereich creatures)
 
-Stand: erste Arten im Nahbereich. Code in `game/creatures/`, Daten in `assets/creatures.json`, gemeinsame
+Stand: Phase 1 des Artenplans (Mäuse, Feldhase, Dachs, Eichelhäher, Buntspecht, Mäusebussard) im Nahbereich. Code in `game/creatures/`, Daten in `assets/creatures.json`, gemeinsame
 Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen: D-C1 bis D-C4 in
 `docs/DECISIONS.md`.
 
@@ -15,6 +15,13 @@ Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen:
 | Rotfuchs | Läufer (Physik) | Wiese, Waldrand, Wald, Dorf | Rüde, Fähe, graubraune Welpen; Fell gelblich bis ziegelrot, weiße Brust und Schwanzspitze, schwarze „Strümpfe“ | jagen (Mäuse), umherstreifen, nachts bellen, sichern, fliehen, eingerollt ruhen, Welpen folgen | `bark`, `scream` |
 | Waldkauz | Vogel (kinematisch, Sitzplätze 4–9 m hoch) | Wald, Birkenwald, Taiga, braucht Bäume | Männchen, Weibchen, Ästling (flaumig); rotbraune und graue Farbform, Größe | tagsüber in der Krone ruhen, nachts rufen (Männchen „huu-hu-huhuhu“ `hoot`, Weibchen „kuwitt“ `kewick`), Ansitz, kurz auf den Boden stoßen (jagen), lautlos wegfliegen | `hoot`, `kewick` |
 | Feldgrille | Hüpfer (kinematisch), nur bis 22 m um den Spieler (`spawnRadius`) | Wiese, Ufer, Dorfgärten | Männchen, Weibchen (Legebohrer); Größe | Männchen zirpen abends und nachts bei Wärme, nicht bei Regen; bei Annäherung verstummen (Alarm), wegspringen | `chirp` |
+| Waldmaus | Hüpfer (kinematisch, flaches Huschen), nur bis 28 m um den Spieler | Wald, Birkenwald, Taiga, Wiese, Dorfgärten | Männchen, Weibchen, graue Jungmaus; große Ohren und Augen, spitze Schnauze, Schwanz körperlang; Rücken gelblich- bis graubraun | nachts Futter suchen (huschen, schnüffeln, aufrecht knabbern), erstarren, ins Mauseloch flüchten (fiept), tagsüber im Loch schlafen | `squeak` |
+| Rötelmaus | wie Waldmaus | Wald, Taiga, Feuchtgebiet, Ufer | rundlich, stumpfe Schnauze, kleine Ohren, kurzer Schwanz; Rücken rotbraun | Tag und Nacht aktiv (Dämmerungsspitzen), sonst wie Waldmaus | `squeak` |
+| Feldhase | Läufer (Physik), Galopp bis 15 m/s | Wiese, Ufer, Waldrand (`edge`) | Rammler, Häsin, Junghase; graubraun bis rostbraun meliert, schwarze Ohrspitzen und Blume | äsen (Dämmerung), umherhoppeln, in der Sasse liegen (Mulde im offenen Gelände, sichtbar), sich bei Gefahr drücken, spät im Zickzack flüchten (Haken) | – |
+| Dachs | Läufer (Physik), kurzbeinig | Wald, Birkenwald, Waldrand | Rüde, Fähe, Jungdachs; Kopfstreifen breit/schmal, Rücken silbergrau meliert | nachts graben (schnüffelt), umherziehen, Mäuse/Frösche erbeuten, tagsüber im Bau (Böschung, trocken, nicht Sand/Torf), bei Gefahr in den Bau | `snuffle` |
+| Eichelhäher | Vogel (kinematisch, Warten 3–8 m hoch) | Wald, Birkenwald, Taiga, braucht Bäume | rosabraun, blaue gebänderte Flügeldecken (breit/schmal), weißer Bürzel, schwarzer Schwanz, Bartstreif | am Boden suchen, auf Warten sitzen, bei Spieler oder Räuber von einer Warte aus warnen (Warnruf, den alle Arten hören), auffliegen, im Laub schlafen | `screech` |
+| Buntspecht | Vogel (kinematisch), klettert am Stamm | Wald, Birkenwald, Taiga, braucht Bäume | Männchen (roter Nackenfleck), Weibchen, Jungvogel (rote Kappe) | am Stamm ruckweise hinaufklettern und hacken, morgens trommeln (Revier), von der Warte warnen (`kick`, Warnruf 20 m), auffliegen, schlafen | `drum`, `kick` |
+| Mäusebussard | Vogel (kinematisch), segelt | Wiese, Waldrand, lichter Wald, braucht Bäume (Warten 4–12 m) | Terzel (kleiner), Weibchen, Jungvogel; Farbformen von dunkelbraun bis fast weiß, helles Brustband | mittags in der Thermik kreisen (ruft `mew`), Ansitz auf Bäumen, aus Kreis oder Ansitz auf Mäuse, Frösche, junge Hasen stoßen, nachts schlafen | `mew` |
 | Eichhörnchen | Kletterer (Physik + Stamm) | Wald, Taiga, Birkenwald, braucht Bäume | Männchen, Weibchen; Fell fuchsrot bis fast schwarz, Ohrpinsel von keinen bis lang, Größe | am Boden suchen und sitzend fressen, umherspringen, Stamm hinauf und hinab (kopfüber), schimpfen mit Schwanzzucken, in den Baum flüchten, im Kobel schlafen | `scold`, `scratch` |
 
 Die Varianten werden beim Start gebacken (Seed der Welt): `--creature-catalog dir` schreibt alle Varianten je Art
@@ -39,7 +46,7 @@ Sprung- und Flugsegmente), `CreatureAnim`, dazu `Transform`, `audio::SoundEmitte
 **Verhalten** = Utility-AI (D-C3). Jede Aktion in `creatures.json` hat einen Typ (`idle`, `wander`, `forage`,
 `alert`, `flee`, `rest`, `call`, `follow`, `climb`, `perch`, `wallow`, `hunt`), ein Gewicht und Bewertungskurven über Eingaben
 (`threat`, `alarm`, `hunger`, `fatigue`, `daylight`, `rain`, `temperature`, `inWater`, `nearWater`, `onTree`,
-`onGround`, `groupDistance`, `young`, `male`, `random`, `hour`, `nearMud`, `wallowNeed`, `prey`, `predator`). Punkte = Gewicht × Π Kurve(Eingabe). Die laufende
+`onGround`, `groupDistance`, `young`, `male`, `random`, `hour`, `nearMud`, `wallowNeed`, `prey`, `predator`, `heardAlarm`). Punkte = Gewicht × Π Kurve(Eingabe). Die laufende
 Aktion bekommt ×1,3, bis ihre Dauer um ist; beendete Aktionen ×0,25 für 6 s (außer Flucht und Sichern). Was eine
 Aktion konkret tut, hängt von der Fortbewegungsart ab (`game/creatures/CreatureMotion.cpp`).
 
@@ -83,6 +90,47 @@ später Reste). Jungtiere jagen nicht und gelten nicht als Jäger. Fuchs: Eichh�
 Waldkauz nachts: Grille, Frosch. `--creature-test` meldet „Fang: Jäger -> Beute n×“; `creature do stalk red_fox`
 lässt den Fuchs auch ohne Beute in Sicht pirschen, bis er welche findet.
 
+**Heim-Orte** (D-C10): Arten mit `home` (bisher `hole`: Mauseloch) suchen beim ersten Wahrnehmen einen Eingang in den
+geladenen Voxeln um den Heimatpunkt des Gruppenanführers (Gruppen-Seed → alle Mitglieder dasselbe Loch): 160
+Bodenproben im `radius`, bevorzugt neben einem Material aus `near` (Stämme, Totholz, Steine, Farne …), sonst im
+offenen Boden (`open`). Aktionen mit `"home": true` (Flucht, Schlaf) führen dorthin; unter `hideDistance` schlüpft das
+Tier hinein (Modus „abgetaucht“, unsichtbar, nicht jagbar, Gefahr × 0,3). Drinnen bleibt es bei Flucht, Sichern und
+Ruhe; erst Futtersuche o. Ä. holt es heraus. Futtersuche kreist um das Loch. `--creature-test` meldet
+„Heim-Orte: … Suchen, … gefunden (… unter Wurzeln/Totholz/Steinen), …x hineingeschlüpft“ und zählt „(im Bau)“.
+`hop` stellt die Sprünge von Hüpfern ein (Länge und Pause für Suche und Flucht, Bogenhöhe, Stufe) – Mäuse huschen
+flach, Frösche springen wie bisher.
+
+Läufer nutzen dasselbe Heim (D-C11): Der Dachsbau verlangt eine Böschung (`bank`: Anstieg ≥ 0,5 m innerhalb 1,5 m) und einen
+Standort (`site`: Fenster wie in `structures.json`, hier trocken, kein Sand, kein Torf), Rangfolge: alles erfüllt →
+Böschung + Standort → offen. Die Sasse des Hasen ist ein Heim mit `"hide": false`: Er liegt darin sichtbar.
+Flucht mit `zigzag` (rad) schlägt Haken zu wechselnden Seiten, `crouch` bei Sichern drückt das Tier flach (Pose Ruhe).
+Endet ein Fluchtpfad dicht vor dem Tier (Wasser, Felsen), bricht es seitlich oder zurück aus.
+
+**Warnrufe** (D-C12): Eine Aktion mit `warn` (Reichweite in m) ist ein Warnruf, solange ihr Tier die Gefahr **selbst**
+wahrnimmt (sonst hielten sich Rufer gegenseitig am Rufen): Eichelhäher (45 m), Rotkehlchen (15 m), Eichhörnchen (20 m).
+Jedes Tier hört den lautesten Ruf in Reichweite (Eingabe `heardAlarm`, 1 am Rufer … 0 am Rand); Arten mit
+`senses.heardAlarm` heben damit ihren Alarm (Reh sichert, Hase drückt sich, Rotkehlchen warnt) und schauen dorthin, wohin
+der Rufer schaut – fliehen aber nur vor dem, was sie selbst wahrnehmen. Der Häher ruft von einer Warte aus (`perch` auch
+bei Sichern). `--creature-test` meldet „Warnrufe: n Frames mit Rufer, m× Alarm bei Zuhörern ausgelöst“.
+
+**Gewöhnung** (D-C12, `senses.habituate` in s): Bleibt die größte Gefahrenquelle (stehender Spieler, ruhender Fuchs)
+still und kommt nicht näher, sinkt ihre Gefahr über diese Zeit auf 20 %; bewegt sie sich oder kommt sie näher, ist die
+Gefahr in einer halben Sekunde zurück. Ohne Eintrag (Frosch, Kauz, Grille, Mäuse, Dachs, Fuchs) wie bisher.
+
+**Klettern und Segeln bei Vögeln** (D-C13): Vogel-Aktionen mit `tree` (Specht: hacken, trommeln) werden am Stamm
+ausgeführt: Der Vogel fliegt einen Stamm im Umkreis von 18 m an (Oberfläche auf seiner Seite, 1–5 m hoch), sitzt aufrecht
+(Pose Klettern: Körper senkrecht, Schwanz als Stütze, Hackserien mit dem Kopf) und rückt in Sprüngen von 6–14 cm hinauf,
+bis der Stamm endet oder er 5–9 m erreicht; dann nimmt er den nächsten Stamm. Eine Aktion vom Typ `wander` mit Gangart
+`fly` ist Segeln (Bussard): auf freiem Weg (sonst erst senkrecht über die Wipfel) hinauf in einen Kreis (14–28 m Radius, 22–38 m über dem Boden)
+um den Heimatpunkt, der langsam mit der Thermik wandert; die Flügel stehen still (`wingBeat` legt sonst den
+Flügelschlag fest). Aus dem Kreis heraus stößt er mit `hunt` auf Beute; Rufe der Segelaktion sind im Flug erlaubt.
+Flugwege aller Vögel werden an Bodenpunkten 0,9 m über Start und Ziel geprüft (Gras blockiert sonst jeden Strahl).
+
+**Mäusesprung** (D-C10): `diet.leap` nennt Beute, die nicht gehetzt, sondern angesprungen wird (Fuchs: Mäuse, Grillen).
+Der Jäger schleicht bis `distance`, steht `listen` s still (lauscht, Kopf zur Beute), springt dann im hohen Bogen
+(`height`) auf die Stelle und fängt, was dort noch sitzt; sonst Pause. `describe` zeigt „lauscht“/„springt“,
+`--creature-test` „Mäusesprünge: n, davon m Fänge“. Mäuse sind auch Beute des Waldkauzes.
+
 **Suhlen** (D-C8): Arten mit `habitat.mudDistance` (Wildschwein, 70 m) suchen beim ersten Wahrnehmen die nächste
 Suhle um den Heimatpunkt des Anführers – Ringe aus 2-m-Proben von `WorldGenerator::surfaceAt` (Bodenflags Schlamm
 64 / nasser Kern 128, nicht unter Wasser), nasser Kern bevorzugt, dessen Mitte aus einem 0,5-m-Raster gemittelt;
@@ -113,7 +161,7 @@ Stamm, im Flug und abgetaucht still). Ereignisnamen stehen in `creatures.json` �
 `creature.deer.bark`, `creature.deer.step`, `creature.robin.song`, `creature.robin.alarm`, `creature.robin.flap`,
 `creature.frog.croak`, `creature.frog.splash`, `creature.squirrel.scold`, `creature.squirrel.scratch`,
 `creature.owl.hoot`, `creature.owl.kewick`, `creature.cricket.chirp`, `creature.boar.grunt`, `creature.boar.squeal`,
-`creature.fox.bark`, `creature.fox.scream` (Grillen rufen alle 0,35–0,8 s je Männchen; der
+`creature.fox.bark`, `creature.fox.scream`, `creature.mouse.squeak`, `creature.badger.snuffle`, `creature.jay.screech`, `creature.woodpecker.drum`, `creature.woodpecker.kick`, `creature.buzzard.mew` (Grillen rufen alle 0,35–0,8 s je Männchen; der
 Sound-Bereich kann daraus auch einen Chor-Loop machen).
 
 **Schritte** (D-C7): Läufer mit `steps` in `creatures.json` (Reh, Wildschwein, Fuchs, Eichhörnchen) lösen je
@@ -139,7 +187,8 @@ nächste Tiere zuerst. `CreatureSystem::instances` liefert dieselben Daten als M
   nahe dem Spawn. Loggt je Sekunde die nächsten drei Tiere jeder Art (Abstand, Höhe, Aktion, Modus, Gefahr,
   Bedürfnisse, Tempo) und am Ende die Sekunden je Aktion, die ausgelösten Klänge, Schlammsuchen samt gefundener
   Suhlen und die Navigationsstatistik.
-* Im Spiel: `creature spawn <art> [n]`, `creature do <aktion> [art] [sekunden]` (Aktion erzwingen, Gefahr bricht ab;
+* Im Spiel: `creature spawn <art> [n] [abstand]` (mit Abstand: so viele Meter vor der Kamera, für Nahaufnahmen), `creature look [art] [abstand]` (Kamera auf
+  das nächste Tier; mit Abstand schwebt sie daneben, z. B. für Bilder kreisender Bussarde), `creature do <aktion> [art] [sekunden]` (Aktion erzwingen, Gefahr bricht ab;
   `wallow` setzt den Suhlbedarf auf 1), `set creatures.ignorePlayer 1` (Tiere übersehen den Spieler – für Bilder aus
   der Nähe), `creature clear`, `creature reload` (creatures.json neu), `creatures [filter]`
   (Liste mit Zustand), `set creatures.labels 1` (Beschriftung über den Tieren), `creatures.enabled`,

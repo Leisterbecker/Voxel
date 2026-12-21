@@ -64,6 +64,11 @@ CreatureSystem::CreatureSystem(const nlohmann::json& config, const MaterialRegis
         for (const auto& p : cfg_.foliagePatterns)
             if (matchPattern(p, name)) foliage_[m] = true;
     }
+    homeNear_.assign(cfg_.species.size(), std::vector<bool>(materials.count(), false));
+    for (size_t si = 0; si < cfg_.species.size(); ++si)
+        for (size_t m = 0; m < materials.count(); ++m)
+            for (const auto& p : cfg_.species[si].home.near)
+                if (matchPattern(p, materials.get(static_cast<MaterialId>(m)).name)) homeNear_[si][m] = true;
     size_t total = 0;
     for (const auto& ms : models_) total += ms.size();
     log::info("Kreaturen: {} Arten, {} Modellvarianten", cfg_.species.size(), total);
@@ -116,6 +121,18 @@ void CreatureSystem::update(entt::registry& reg, const CreatureContext& ctx) {
         const auto& m = reg.get<Motion>(e);
         neighbors_.push_back({e, c.species, reg.get<Transform>(e).position, m.mode, m.speed, model(c).eyeHeight, c.young});
     }
+    calls_.clear();
+    for (entt::entity e : list) {
+        const auto& b = reg.get<Brain>(e);
+        const auto& c = reg.get<Creature>(e);
+        if (b.action < 0) continue;
+        const ActionDef& a = cfg_.species[c.species].actions[b.action];
+        const auto& per = reg.get<Perception>(e);
+        // Only who senses the danger itself calls (else callers would keep each other calling).
+        if (a.warn > 0 && per.sensed > 0.15f && reg.get<Motion>(e).mode != Motion::Mode::Hidden)
+            calls_.push_back({e, c.species, reg.get<Transform>(e).position, per.threatPos, a.warn});
+    }
+    if (!calls_.empty()) ++warnCalls_;
     caught_.clear();
     for (entt::entity e : list) {
         auto& c = reg.get<Creature>(e);
@@ -391,7 +408,8 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
     auto& m = reg.emplace<Motion>(e);
     m.lastPos = pos;
     if (liquid) m.mode = Motion::Mode::Water;
-    if (sp.locomotor == Locomotor::Hopper) m.hasWater = findWater(ctx, pos, sp.waterDistance * 2.0 * toV, m.water);
+    if (sp.locomotor == Locomotor::Hopper && !sp.home.has()) m.hasWater = findWater(ctx, pos, sp.waterDistance * 2.0 * toV, m.water);
+    if (sp.home.has()) reg.emplace<Home>(e);
     if (sp.needsTrees || sp.locomotor == Locomotor::Climber) m.hasTree = findTree(ctx, pos, 14.0 * toV, seed, m.tree);
     reg.emplace<CreatureAnim>(e);
     reg.emplace<audio::SoundEmitter>(e).active = false;
@@ -410,7 +428,8 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
     return e;
 }
 
-int CreatureSystem::spawnNear(entt::registry& reg, const CreatureContext& ctx, const std::string& id, int count, dvec3 pos) {
+int CreatureSystem::spawnNear(entt::registry& reg, const CreatureContext& ctx, const std::string& id, int count, dvec3 pos, double distance,
+                               float yaw) {
     const int si = cfg_.find(id);
     if (si < 0) throw std::runtime_error("Unbekannte Tierart: " + id);
     const SpeciesDef& sp = cfg_.species[si];
@@ -419,13 +438,25 @@ int CreatureSystem::spawnNear(entt::registry& reg, const CreatureContext& ctx, c
     Rng rng(hashCombine(static_cast<u64>(ctx.time * 1000), static_cast<u64>(si)));
     const u64 group = rng.next();
     for (int i = 0; i < count * 4 && placed < count; ++i) {
-        const double a = rng.uniform() * 2 * PI, r = rng.range(3.0f, 10.0f) * toV;
+        double a = rng.uniform() * 2 * PI, r = rng.range(3.0f, 10.0f) * toV;
+        if (distance > 0) {
+            // In front of the viewer: forward = (sin yaw, -cos yaw) in x/z, i.e. angle yaw - pi/2.
+            a = yaw - PI * 0.5 + rng.range(-0.45f, 0.45f);
+            r = rng.range(0.6f, 1.0f) * distance * toV;
+        }
         dvec3 p = pos + dvec3(std::cos(a) * r, 0, std::sin(a) * r);
         if (sp.pond) {
             dvec3 w;
             if (findWater(ctx, pos, 20.0 * toV, w)) p = w + dvec3(std::cos(a) * toV, 0, std::sin(a) * toV);
         }
-        p.y = terrainHeight(ctx, p + dvec3(0, 4.0 * toV, 0));
+        // In view: the ground from hip height (not onto a roof or a well in front of the viewer).
+        p.y = terrainHeight(ctx, p + dvec3(0, (distance > 0 ? 0.8 : 4.0) * toV, 0));
+        if (!sp.pond) {
+            // Land animals not into water (puddles, lakes).
+            double g;
+            bool liquid = false;
+            if (loaded(ctx, p) && groundBelow(ctx, p + dvec3(0, 3.0 * toV, 0), 8.0 * toV, g, &liquid) && liquid) continue;
+        }
         const int sex = rng.rangeInt(0, static_cast<int>(sp.sexes.size()) - 1);
         const bool young = sp.youngShare > 0 && rng.chance(sp.youngShare);
         if (spawn(reg, ctx, si, p, rng.next(), group, young, sex) != entt::null) ++placed;
@@ -476,6 +507,22 @@ void CreatureSystem::sense(entt::registry& reg, const CreatureContext& ctx, entt
     per.threatPos = ctx.player;
     per.threatSpecies = -1;
     senseCreatures(reg, ctx, e, light); // predators may replace the player as the main threat; hunters pick prey
+    if (sp.habituate > 0) {
+        // Habituation: a danger that keeps still and comes no closer (a standing player, a resting fox) is feared less
+        // and less; as soon as it moves or approaches, the fear is back within half a second.
+        float srcSpeed = speed;
+        if (per.threatSpecies >= 0)
+            for (const Neighbor& n : neighbors_)
+                if (n.pos == per.threatPos) srcSpeed = n.speed;
+        // A switch between sources (player, fox) is not an approach.
+        const bool same = per.threatSpecies == per.lastThreatSpecies;
+        const bool calm = srcSpeed < 0.3f && (!same || per.threatDistance >= per.lastPlayerDistance - 0.05f);
+        per.lastThreatSpecies = per.threatSpecies;
+        per.habit = calm ? std::min(1.0f, per.habit + senseDt / sp.habituate) : std::max(0.0f, per.habit - senseDt * 2.0f);
+        per.threat *= 1.0f - 0.8f * per.habit;
+        per.predator *= 1.0f - 0.8f * per.habit;
+        per.lastPlayerDistance = per.threatDistance;
+    }
     if (m.mode == Motion::Mode::Hidden) {
         per.threat *= 0.3f; // dived frogs feel safe
         per.predator *= 0.3f;
@@ -483,6 +530,21 @@ void CreatureSystem::sense(entt::registry& reg, const CreatureContext& ctx, entt
     threat = per.threat;
     per.sensed = threat;
     per.alarm = std::max(per.alarm * std::exp(-senseDt / 7.0f), threat);
+    // Warning calls of other animals (D-C12): raise the alarm, look where the caller looks (no flight by themselves).
+    per.heard = 0.0f;
+    for (const AlarmCall& call : calls_) {
+        if (call.e == e) continue;
+        const float d = static_cast<float>(glm::length(call.pos - tr.position) * voxelSize_);
+        const float h = 1.0f - d / call.range;
+        if (h <= per.heard) continue;
+        per.heard = h;
+        if (per.threat < 0.05f) per.threatPos = call.danger;
+    }
+    if (sp.heardAlarm > 0 && per.heard > 0 && m.mode != Motion::Mode::Hidden) {
+        const float raised = per.heard * sp.heardAlarm;
+        if (raised > per.alarm + 0.05f) ++warnHeard_;
+        per.alarm = std::max(per.alarm, raised);
+    }
 
     const auto cl = ctx.generator->climateAt(tr.position.x, tr.position.z);
     per.temperature = cl.temperature;
@@ -500,6 +562,7 @@ void CreatureSystem::sense(entt::registry& reg, const CreatureContext& ctx, entt
         }
         per.nearMud = m.hasMud ? 1.0f - std::clamp(static_cast<float>(glm::length(dvec2(m.mud.x - tr.position.x, m.mud.z - tr.position.z)) * voxelSize_) / sp.mudDistance, 0.0f, 1.0f) : 0.0f;
     }
+    if (sp.home.has()) updateHome(reg, ctx, e);
     // Slowly varying personal mood (0..1).
     const double ph = hashToFloat(c.seed) * 100.0;
     per.random = 0.5f + 0.3f * static_cast<float>(std::sin(ctx.time * 0.05 + ph)) + 0.2f * static_cast<float>(std::sin(ctx.time * 0.13 + ph * 1.7));
@@ -537,6 +600,7 @@ float CreatureSystem::input(entt::registry& reg, const CreatureContext& ctx, ent
     case Input::WallowNeed: return n.wallow;
     case Input::Prey: return per.preyScore;
     case Input::Predator: return per.predator;
+    case Input::HeardAlarm: return per.heard;
     default: return 0.0f;
     }
 }
@@ -757,15 +821,17 @@ void CreatureSystem::animate(entt::registry& reg, const CreatureContext& ctx, en
     PoseKind pose = PoseKind::Stand;
     switch (m.mode) {
     case Motion::Mode::Air: pose = PoseKind::Fly; break;
-    case Motion::Mode::Climb: pose = sp.locomotor == Locomotor::Climber ? PoseKind::Climb : PoseKind::Stand; break;
+    case Motion::Mode::Climb: pose = (sp.locomotor == Locomotor::Climber || sp.locomotor == Locomotor::Bird) ? PoseKind::Climb : PoseKind::Stand; break;
     case Motion::Mode::Water:
     case Motion::Mode::Hidden: pose = (m.speed > 0.03f || m.mode == Motion::Mode::Hidden) ? PoseKind::Swim : (at == ActionType::Call ? PoseKind::Call : PoseKind::Stand); break;
     default:
-        if (m.moving && sp.locomotor == Locomotor::Hopper) pose = PoseKind::Jump;
+        if (m.moving && (sp.locomotor == Locomotor::Hopper || sp.locomotor == Locomotor::Walker)) pose = PoseKind::Jump; // hops, mouse leap
+        else if (at == ActionType::Hunt && b.listenIn >= 0) pose = PoseKind::Alert; // listening for the mouse
         else if (m.moving && sp.locomotor == Locomotor::Bird) pose = PoseKind::Move;
         else if (at == ActionType::Hunt && b.rushTime > 0 && per.preyDistance < 1.6f && sp.locomotor == Locomotor::Walker) pose = PoseKind::Jump; // pounce
         else if (m.speed > 0.12f) pose = PoseKind::Move;
         else if (at == ActionType::Forage || (at == ActionType::Hunt && b.eatIn > 0)) pose = PoseKind::Forage;
+        else if (at == ActionType::Alert && sp.actions[b.action].crouch) pose = PoseKind::Rest; // pressed flat (hare)
         else if (at == ActionType::Alert || at == ActionType::Flee) pose = PoseKind::Alert;
         else if (at == ActionType::Wallow && m.wallowing) pose = PoseKind::Wallow;
         else if (at == ActionType::Rest) pose = PoseKind::Rest;
@@ -787,7 +853,8 @@ void CreatureSystem::animate(entt::registry& reg, const CreatureContext& ctx, en
     an.gaitAmount = std::clamp((m.speed - walk) / std::max(run - walk, 0.1f), 0.0f, 1.0f);
     an.speed = m.speed;
     const float h = std::max(model(c).height, 0.02f);
-    if (pose == PoseKind::Fly) an.phase += dt * 2 * PI * 13.0f;
+    if (pose == PoseKind::Fly && m.soaring && !m.moving) an.phase = 0.0f; // gliding: wings spread and still
+    else if (pose == PoseKind::Fly) an.phase += dt * 2 * PI * (sp.wingBeat > 0 ? sp.wingBeat : 13.0f);
     else if (pose == PoseKind::Swim) an.phase += dt * 2 * PI * 1.6f;
     else if (pose == PoseKind::Climb) an.phase += dt * 2 * PI * 4.0f;
     else an.phase += dt * 2 * PI * m.speed / (h * (1.3f + 2.0f * an.gaitAmount));
@@ -850,6 +917,13 @@ std::string CreatureSystem::describe(entt::registry& reg, entt::entity e) const 
         mud = m.hasMud ? std::format(" Suhle {:.0f} m{} Suhlbedarf {:.2f}", glm::length(dvec2(m.mud.x - reg.get<Transform>(e).position.x, m.mud.z - reg.get<Transform>(e).position.z)) * voxelSize_,
                                      m.wallowing ? " (suhlt)" : "", n.wallow)
                        : " keine Suhle";
+    if (const auto* h = reg.try_get<Home>(e); h && sp.home.has()) {
+        if (!h->found) mud += h->searched ? std::format(" kein {}", sp.home.label) : "";
+        else mud += std::format(" {} {:.1f} m{}{}", sp.home.label, glm::length(h->entrance - reg.get<Transform>(e).position) * voxelSize_,
+                                h->covered ? "" : " (offen)", m.inHome ? " (drin)" : "");
+    }
+    if (b.listenIn >= 0) hunt += " lauscht";
+    if (b.leaping) hunt += " springt";
     return std::format("{} ({}) {} [{}] Gefahr {:.2f} Alarm {:.2f} Hunger {:.2f} Muede {:.2f} {:.1f} m/s{}{}", sp.label, model(c).label, act,
                        modes[static_cast<int>(m.mode)], per.threat, per.alarm, n.hunger, n.fatigue, m.speed, path, mud + hunt);
 }
