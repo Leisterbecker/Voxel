@@ -144,7 +144,9 @@ layout(set = 0, binding = 14, rgba16f) uniform image2D gIndirect;
 layout(std430, set = 0, binding = 11) buffer ExposureBuffer {
     float exposure;   // multiplier applied before tone mapping
     float averageLum; // geometric mean scene luminance (before exposure)
-    float pad0, pad1;
+    float litShare;   // share of the view lit by light other than the lantern (sun, sky, glowing voxels), smoothed;
+                      // read back by the game to let the eye adapt further in lit caves (D-R16)
+    float pad1;
 } E;
 
 float luminance(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -181,6 +183,13 @@ vec3 cameraRay(vec2 px, ivec2 size) {
 }
 
 uint materialFlags(uint m) { return uint(materials[m].params.y); }
+// Glowing liquids (lava) are opaque for rendering: rays stop at them like at a solid, and they shade and light like
+// one (emission, light sampling). Only clear liquids (water) are seen through, mirror the sky and are skipped by
+// shadow and bounce rays.
+uint opticalFlags(uint m) {
+    uint f = materialFlags(m);
+    return (f & MAT_EMISSIVE) != 0u ? f & ~MAT_LIQUID : f;
+}
 
 // ---------------------------------------------------------------------------------------
 // World lookup

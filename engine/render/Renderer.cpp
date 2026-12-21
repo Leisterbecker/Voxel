@@ -1084,6 +1084,11 @@ float Renderer::averageLuminance() const {
     return static_cast<const volatile float*>(exposureBuffer_.mapped)[1];
 }
 
+float Renderer::litShare() const {
+    vmaInvalidateAllocation(vk_->allocator, exposureBuffer_.allocation, 0, VK_WHOLE_SIZE);
+    return static_cast<const volatile float*>(exposureBuffer_.mapped)[2];
+}
+
 void Renderer::saveScreenshot() {
     const u32 w = target_.extent.width, h = target_.extent.height;
     const u16* src = static_cast<const u16*>(screenshotBuffer_.mapped);

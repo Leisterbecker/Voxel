@@ -257,7 +257,7 @@ void main() {
             float v = debugView == 4u ? sh.sunTerm : (debugView == 6u ? sh.ao : sh.lantern);
             writeOutputs(noPos, vec3(0.0), -1.0, vec3(v), vec3(0.0));
         }
-    } else if ((materialFlags(h.mat) & MAT_LIQUID) != 0u) {
+    } else if ((opticalFlags(h.mat) & MAT_LIQUID) != 0u) { // clear liquids; lava shades like a solid
         // Water: reflection of the sky plus the bottom seen through the surface, absorbed by depth.
         // The bottom's light is accumulated at the (stable) water surface position.
         vec3 n = vec3(h.normal);

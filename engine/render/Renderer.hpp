@@ -213,6 +213,7 @@ public:
     // Eye adaptation state from the GPU (one frame or so behind).
     float exposure() const;
     float averageLuminance() const;
+    float litShare() const; // share of the view lit by more than the lantern (D-R16), smoothed
     double gpuLastFrameMs() const { return gpuLastMs_; } // all passes of the last measured frame (benchmarks)
     const std::vector<std::pair<const char*, float>>& gpuPasses() const { return gpuPasses_; } // last frame, raw
     const char* deviceName() const { return vk_->properties.deviceName; }
