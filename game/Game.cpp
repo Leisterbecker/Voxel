@@ -281,6 +281,13 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     userSettings_ = std::make_unique<UserSettings>(options.screenshot.empty() && options.exec.empty() &&
                                                    options.script.empty() && options.scene.empty());
     if (const nlohmann::json* j = userSettings_->section("map")) map_->applySettings(*j);
+    if (const nlohmann::json* j = userSettings_->section("ui")) {
+        showUi_ = j->value("debugWindow", showUi_);
+        profiler_.open = j->value("profiler", profiler_.open);
+        inspector_.open = j->value("inspector", inspector_.open);
+    }
+    if (const nlohmann::json* j = userSettings_->section("console"); j && j->contains("history") && (*j)["history"].is_array())
+        console_->setHistory((*j)["history"].get<std::vector<std::string>>());
     if (!userSettings_->enabled() || options.mapParamsSet) map_->params() = options.mapParams;
     if (options.mapRadiusSet) map_->setViewRadius(options.mapRadius);
     players_ = std::make_unique<PlayerSystem>(PlayerSettings::fromJson(settings.at("player")), voxelSize_);
@@ -322,8 +329,16 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     registerCreatureCommands();
 }
 
+void Game::storeUserSettings() {
+    userSettings_->store("map", map_->settings());
+    userSettings_->store("ui", {{"debugWindow", showUi_}, {"profiler", profiler_.open}, {"inspector", inspector_.open}});
+    const auto& h = console_->history();
+    const size_t keep = std::min<size_t>(h.size(), 100);
+    userSettings_->store("console", {{"history", std::vector<std::string>(h.end() - static_cast<std::ptrdiff_t>(keep), h.end())}});
+}
+
 Game::~Game() {
-    if (userSettings_ && map_) userSettings_->store("map", map_->settings());
+    if (userSettings_ && map_) storeUserSettings();
     if (vk_.device) vkDeviceWaitIdle(vk_.device);
     playerAudio_.reset();
     audio_.reset();
@@ -1001,7 +1016,7 @@ int Game::run() {
         // Personal settings (D-T8): written when they changed, checked once a second.
         userSettingsTimer_ -= dt;
         if (userSettingsTimer_ <= 0) {
-            userSettings_->store("map", map_->settings());
+            storeUserSettings();
             userSettingsTimer_ = 1.0;
         }
         // The map's search (D-T7) also runs while no UI is drawn (scripts, screenshots).

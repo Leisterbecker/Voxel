@@ -226,6 +226,7 @@ private:
     std::unique_ptr<MapView> map_;
     std::unique_ptr<UserSettings> userSettings_; // personal settings, interactive runs only (D-T8)
     double userSettingsTimer_ = 0.0;
+    void storeUserSettings();
     std::unique_ptr<Console> console_;
     ProfilerView profiler_;
     Inspector inspector_;

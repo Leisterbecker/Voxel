@@ -148,7 +148,8 @@ Orte sind gelbe Rauten, Dörfer rote Quadrate, Höhleneingänge graue Scheiben m
 „Hoehleneingaenge“; auf den Höhlen-Ebenen größer und ab 2 m/px beschriftet, sonst ab 1 m/px). Über einer Markierung
 nennt der Tooltip Name und Art, ein Klick bringt einen neben diesen Ort (wie `tp <ort>`).
 Die Karteneinstellungen (Ebene, Tiefe/Höhe, Höhenlinien, Orte, Höhleneingänge, Gitter, Minimap mit Maßstab und Größe,
-Zoom der Vollbildkarte, Suchziel und Umkreis) bleiben über einen Neustart erhalten: Sie stehen in `user/settings.json`
+Zoom der Vollbildkarte, Suchziel und Umkreis) bleiben über einen Neustart erhalten, ebenso welche Fenster offen sind
+(Debug-Oberfläche F1, Profiler F5, Inspektor F6) und die letzten 100 Konsolenbefehle: Alles steht in `user/settings.json`
 neben `assets/` (nicht im Git; löschen = Standardwerte). Nur normale Spielstarts lesen und schreiben die Datei;
 `--screenshot`, `--exec`, `--script` und `--scene` arbeiten immer mit den Standardwerten, `--map-layer`/`--map-depth`/
 `--map-y` gehen dem Gespeicherten vor.

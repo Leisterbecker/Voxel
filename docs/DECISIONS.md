@@ -1748,7 +1748,8 @@ Git (`.gitignore`). Ein JSON-Objekt je Bereich (`"map"`); jeder Bereich liefert 
 nur bei Änderung (Prüfung einmal je Sekunde und beim Beenden), über eine temporäre Datei mit Umbenennen.
 Automatisierte Läufe (`--screenshot`, `--exec`, `--script`, `--scene`) lesen und schreiben die Datei nie, damit Bilder
 und Benchmarks auf jedem Rechner gleich bleiben; ausdrückliche Startoptionen (`--map-layer` …) gehen vor. Weitere
-Bereiche (offene Fenster, Konsolenverlauf) kommen als eigene Abschnitte dazu.
+Abschnitte: `"ui"` (Debug-Oberfläche, Profiler, Inspektor – nicht die Konsole selbst, sie finge sonst beim Start die
+Eingabe ab) und `"console"` (die letzten 100 eingetippten Befehle; `--exec` und Skripte zählen nicht dazu).
 
 ### D-G25 Regionale Wasserkarte: große Seen (Gewässer I)
 Wunsch des Nutzers: Seen in allen Größen bis zu Riesenseen. Die Hydrologie (D27) rechnet je 2-km-Kachel mit 0,8 km Rand;
