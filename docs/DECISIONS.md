@@ -11,7 +11,7 @@ mehr alle an dieselbe Datei an (früher die häufigste Konfliktquelle). Nummern 
 - [Tools & Debugging (D-T)](decisions/tools.md) – 7 Einträge
 - [Sound (D-S)](decisions/sound.md) – 6 Einträge
 - [Kreaturen (D-C)](decisions/kreaturen.md) – 9 Einträge
-- [Höhlen & Untergrund (D-H)](decisions/hoehlen.md) – 1 Einträge
+- [Höhlen & Untergrund (D-H)](decisions/hoehlen.md) – 2 Einträge
 - [Spieler (D-P)](decisions/spieler.md) – 1 Einträge
 - [Build (D-B)](decisions/build.md) – 0 Einträge
 - [Koordination (D-K)](decisions/koordination.md) – 0 Einträge

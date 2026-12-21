@@ -1,10 +1,14 @@
 // Hot cave functions of WorldGenerator (Caves.cpp), inline so chunk generation (WorldGenerator.cpp) and point
-// queries (Caves.cpp) compile them into their loops (a call per voxel costs ~20 % on cave chunks).
+// queries (Caves.cpp) compile them into their loops (a call per voxel costs ~20 % on cave chunks). Regions and depth
+// layers: D-H2.
 #pragma once
 
 #include "world/WorldGenerator.hpp"
 
+#include "core/Hash.hpp"
+
 #include <algorithm>
+#include <cmath>
 
 namespace vox {
 
@@ -26,46 +30,176 @@ inline float lerp3(const float* g, int n, float fx, float fy, float fz) {
 }
 } // namespace caves_detail
 
-inline int WorldGenerator::undergroundBiome(float a, float b, float depth, int surfaceBiome) const {
-    int best = 0;
-    float bestScore = -1e30f;
-    for (size_t i = 0; i < underground_.size(); ++i) {
-        const UndergroundBiome& u = underground_[i];
-        if (depth < u.minDepth || depth > u.maxDepth) continue;
-        float score = -((a - u.center.x) * (a - u.center.x) + (b - u.center.y) * (b - u.center.y));
-        if (auto it = u.surfaceAffinity.find(rootBiome(surfaceBiome)); it != u.surfaceAffinity.end())
-            score += it->second * std::max(0.0f, 1.0f - depth / u.affinityDepth);
-        if (score > bestScore) {
-            bestScore = score;
-            best = static_cast<int>(i);
-        }
+// Cave shape at a (warped) depth below the surface: the layer's values, blended over `layerBlend_` at boundaries.
+inline WorldGenerator::CaveShape WorldGenerator::caveShape(float d) const {
+    const int n = static_cast<int>(caveLayers_.size());
+    int l = 0;
+    while (l + 1 < n && d >= caveLayers_[l + 1].top) ++l;
+    auto of = [&](int i) {
+        const CaveLayer& c = caveLayers_[i];
+        return CaveShape{l, c.threshold, c.tunnel, c.large};
+    };
+    CaveShape s = of(l);
+    const float h = layerBlend_ * 0.5f;
+    if ((l == 0 || d >= caveLayers_[l].top + h) && (l + 1 >= n || d <= caveLayers_[l + 1].top - h)) {
+        if (s.large > 0.0f) s.largeNorm = caveLayers_[l].largeNorm;
+        return s;
     }
-    return best;
+    int other = -1;
+    float t = 0.0f;
+    if (l > 0 && d < caveLayers_[l].top + h) {
+        other = l - 1;
+        t = 1.0f - caves_detail::smoothstep(caveLayers_[l].top - h, caveLayers_[l].top + h, d);
+    } else if (l + 1 < n && d > caveLayers_[l + 1].top - h) {
+        other = l + 1;
+        t = caves_detail::smoothstep(caveLayers_[l + 1].top - h, caveLayers_[l + 1].top + h, d);
+    }
+    if (other >= 0) {
+        const CaveShape o = of(other);
+        s.threshold = glm::mix(s.threshold, o.threshold, t);
+        s.tunnel = glm::mix(s.tunnel, o.tunnel, t);
+        s.large = glm::mix(s.large, o.large, t);
+    }
+    if (s.large > 0.0f) s.largeNorm = 1.0f / std::sqrt((1.0f - s.large) * (1.0f - s.large) + s.large * s.large);
+    return s;
 }
 
-inline bool WorldGenerator::caveCarved(float cheese, float tunnelA, float tunnelB, float depth, const UndergroundBiome& u) const {
+inline const WorldGenerator::CaveRegion& WorldGenerator::nearestRegion(const CaveRegion* cand, int n, dvec3 p, vec3 warp) const {
+    const dvec3 q = (p + dvec3(warp) * static_cast<double>(regionWarp_)) / regionSize_;
+    int best = 0;
+    double bestD = 1e300;
+    for (int i = 0; i < n; ++i) {
+        const dvec3 d = cand[i].q - q;
+        const double d2 = glm::dot(d, d);
+        if (d2 < bestD || (d2 == bestD && cand[i].hash < cand[best].hash)) {
+            bestD = d2;
+            best = i;
+        }
+    }
+    return cand[best];
+}
+
+// Biome of a region in a layer: weighted pick by the region's hash; near the surface the surface biome shifts weights.
+inline int WorldGenerator::regionBiome(u64 hash, int layer, int surfaceBiome, int depthStep) const {
+    const int root = rootBiome(surfaceBiome);
+    const float depthM = static_cast<float>(depthStep);
+    auto weight = [&](const UndergroundBiome& u) {
+        float w = u.layerWeight[layer];
+        if (w > 0.0f && depthStep >= 0 && depthM < u.affinityDepth && !u.surfaceAffinity.empty())
+            if (auto it = u.surfaceAffinity.find(root); it != u.surfaceAffinity.end())
+                w *= 1.0f + it->second * (1.0f - depthM / u.affinityDepth);
+        return w;
+    };
+    float total = 0.0f;
+    for (const UndergroundBiome& u : underground_) total += weight(u);
+    float r = hashToFloat(hash) * total;
+    int last = 0;
+    for (size_t i = 0; i < underground_.size(); ++i) {
+        const float w = weight(underground_[i]);
+        if (w <= 0.0f) continue;
+        last = static_cast<int>(i);
+        if (r < w) return last;
+        r -= w;
+    }
+    return last;
+}
+
+inline WorldGenerator::CavePick WorldGenerator::cavePick(const CaveRegion* cand, int n, dvec3 p, float ua, float ub, float uc,
+                                                         float depth, int surfaceBiome, const CaveNoise* memo) const {
+    const float depthM = depth * voxelSize_;
+    CavePick k;
+    k.shape = caveShape(depthM + uc * layerWarp_);
+    return pickIn(k, nearestRegion(cand, n, p, vec3(ua, 0.5f * uc, ub)), depthM, surfaceBiome, memo);
+}
+
+inline WorldGenerator::CavePick WorldGenerator::pickIn(CavePick k, const CaveRegion& r, float depthM, int surfaceBiome,
+                                                       const CaveNoise* memo) const {
+    const int step = affinityDepthStep(depthM);
+    if (memo) {
+        const u64 key = static_cast<u64>(&r - memo->regions.data()) | static_cast<u64>(k.shape.layer) << 8 |
+                        static_cast<u64>(surfaceBiome) << 16 | static_cast<u64>(static_cast<u32>(step)) << 32;
+        if (key != memo->memoKey) {
+            memo->memoKey = key;
+            memo->memoBiome = regionBiome(r.hash, k.shape.layer, surfaceBiome, step);
+        }
+        k.biome = memo->memoBiome;
+    } else {
+        k.biome = regionBiome(r.hash, k.shape.layer, surfaceBiome, step);
+    }
+    const UndergroundBiome& u = underground_[k.biome];
+    if (u.liquid != AIR) k.liquidY = static_cast<float>(regionCenter(r).y) + u.liquidLevel / voxelSize_;
+    return k;
+}
+
+inline bool WorldGenerator::caveCarved(float cheese, float cheeseLarge, float tunnelA, float tunnelB, float depth,
+                                       const CaveShape& shape, const UndergroundBiome& u) const {
     if (depth <= caveMinDepth_) return false;
     const float fade = caves_detail::smoothstep(caveMinDepth_, caveMinDepth_ + caveFade_, depth);
-    const bool cheeseCave = cheese > cheeseThreshold_ - u.caveBias + (1.0f - fade) * 0.4f;
-    const bool tunnel = tunnelA * tunnelA + tunnelB * tunnelB < tunnelWidth_ * tunnelWidth_ * fade;
+    const float c = shape.large > 0.0f ? glm::mix(cheese, cheeseLarge, shape.large) * shape.largeNorm : cheese;
+    const bool cheeseCave = c > cheeseThreshold_ + shape.threshold - u.caveBias + (1.0f - fade) * 0.4f;
+    const float tw = tunnelWidth_ * shape.tunnel;
+    const bool tunnel = tunnelA * tunnelA + tunnelB * tunnelB < tw * tw * fade;
     return cheeseCave || tunnel;
+}
+
+inline void WorldGenerator::prepareCaveColumn(const CaveNoise& c, int x, int z) const {
+    constexpr int CN = CaveNoise::CN, UN = CaveNoise::UN;
+    c.colX = x;
+    c.colZ = z;
+    auto column = [](const float* g, int n, float fx, float fz, float* out) {
+        const int ix = std::min(static_cast<int>(fx), n - 2), iz = std::min(static_cast<int>(fz), n - 2);
+        const float tx = fx - ix, tz = fz - iz;
+        for (int y = 0; y < n; ++y) {
+            const float* r = g + ix + y * n + iz * n * n;
+            out[y] = glm::mix(glm::mix(r[0], r[1], tx), glm::mix(r[n * n], r[n * n + 1], tx), tz);
+        }
+    };
+    const float fx = (x + 0.5f) / 2.0f, fz = (z + 0.5f) / 2.0f, gx = (x + 0.5f) / 8.0f, gz = (z + 0.5f) / 8.0f;
+    column(c.cheese.data(), CN, fx, fz, c.colCheese.data());
+    column(c.tunA.data(), CN, fx, fz, c.colTunA.data());
+    column(c.tunB.data(), CN, fx, fz, c.colTunB.data());
+    if (c.large) column(c.cheeseLarge.data(), CN, fx, fz, c.colLarge.data());
+    column(c.ugA.data(), UN, gx, gz, c.colUgA.data());
+    column(c.ugB.data(), UN, gx, gz, c.colUgB.data());
+    column(c.ugC.data(), UN, gx, gz, c.colUgC.data());
 }
 
 inline MaterialId WorldGenerator::carveCave(const CaveNoise& c, int x, int y, int z, float depth, float wy, int surfaceBiome,
                                             MaterialId m, u8* ug) const {
     constexpr int CN = CaveNoise::CN, UN = CaveNoise::UN;
-    const float fx = (x + 0.5f) / 2.0f, fy = (y + 0.5f) / 2.0f, fz = (z + 0.5f) / 2.0f;
-    const float ua = caves_detail::lerp3(c.ugA.data(), UN, (x + 0.5f) / 8.0f, (y + 0.5f) / 8.0f, (z + 0.5f) / 8.0f);
-    const float ub = caves_detail::lerp3(c.ugB.data(), UN, (x + 0.5f) / 8.0f, (y + 0.5f) / 8.0f, (z + 0.5f) / 8.0f);
-    const int ubi = undergroundBiome(ua, ub, depth * voxelSize_, surfaceBiome);
-    ug[voxelIndex(x, y, z)] = static_cast<u8>(ubi);
-    const UndergroundBiome& ubiome = underground_[ubi];
-    const float ch = caves_detail::lerp3(c.cheese.data(), CN, fx, fy, fz);
-    const float ta = caves_detail::lerp3(c.tunA.data(), CN, fx, fy, fz);
-    const float tb = caves_detail::lerp3(c.tunB.data(), CN, fx, fy, fz);
-    if (caveCarved(ch, ta, tb, depth, ubiome)) {
+    // Lattices interpolated in x/z by prepareCaveColumn; here only in y.
+    const float fy = (y + 0.5f) / 2.0f, gx = (x + 0.5f) / 8.0f, gy = (y + 0.5f) / 8.0f, gz = (z + 0.5f) / 8.0f;
+    const int jy = std::min(static_cast<int>(fy), CN - 2), ky = std::min(static_cast<int>(gy), UN - 2);
+    const float ty = fy - jy, sy = gy - ky;
+    auto lerpY = [](const float* col, int i, float t) { return glm::mix(col[i], col[i + 1], t); };
+    const float ua = lerpY(c.colUgA.data(), ky, sy), ub = lerpY(c.colUgB.data(), ky, sy), uc = lerpY(c.colUgC.data(), ky, sy);
+    // Region: the lattice corners' owner if all eight agree (almost everywhere), else the nearest of their owners
+    // (slivers of a third region between the corners are ignored, like other sub-lattice detail).
+    const int ix = std::min(static_cast<int>(gx), UN - 2), iy = std::min(static_cast<int>(gy), UN - 2),
+              iz = std::min(static_cast<int>(gz), UN - 2);
+    const int i0 = ix + iy * UN + iz * UN * UN;
+    auto corner = [&](int k) { return c.regionAt[i0 + (k & 1) + ((k >> 1) & 1) * UN + (k >> 2) * UN * UN]; };
+    const u8 owner = c.cellOwner[ix + iy * (UN - 1) + iz * (UN - 1) * (UN - 1)];
+    const CaveRegion* region = &c.regions[owner != 0xFF ? owner : corner(0)];
+    if (owner == 0xFF) {
+        CaveRegion local[8];
+        for (int k = 0; k < 8; ++k) local[k] = c.regions[corner(k)];
+        const dvec3 p = dvec3(c.origin) + (dvec3(x, y, z) + 0.5) * static_cast<double>(c.step);
+        const int best = static_cast<int>(&nearestRegion(local, 8, p, vec3(ua, 0.5f * uc, ub)) - local);
+        region = &c.regions[corner(best)];
+    }
+    const float depthM = depth * voxelSize_;
+    CavePick k;
+    k.shape = caveShape(depthM + uc * layerWarp_);
+    k = pickIn(k, *region, depthM, surfaceBiome, &c);
+    ug[voxelIndex(x, y, z)] = static_cast<u8>(k.biome);
+    const UndergroundBiome& ubiome = underground_[k.biome];
+    const float ch = lerpY(c.colCheese.data(), jy, ty);
+    const float cl = c.large ? lerpY(c.colLarge.data(), jy, ty) : 0.0f;
+    const float ta = lerpY(c.colTunA.data(), jy, ty), tb = lerpY(c.colTunB.data(), jy, ty);
+    if (caveCarved(ch, cl, ta, tb, depth, k.shape, ubiome)) {
         m = AIR;
-        if (ubiome.liquid != AIR && wy * voxelSize_ < ubiome.liquidBelow) m = ubiome.liquid;
+        if (ubiome.liquid != AIR && wy < k.liquidY) m = ubiome.liquid;
     }
     return m;
 }
