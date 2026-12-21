@@ -659,3 +659,22 @@ Dichte wie in realer Geographie. Bis D-G25 galten überall dieselben Gewässerre
 - Ohne Planetenkarte bitgleich (`--map` biomes/height). Bookmarks/Szenen: 21 Kamerahöhen nachgeführt, darunter
   `felsbogen` (−15 m) und eine Moos-Szene (−24 m), die jetzt in Mulden der Seenplatte bei Mühlbach liegen.
 - Offen: Auen mit Altarmen, Verlandungszonen (Schilfgürtel als Band, weniger Inselchen an flachen Ufern), Trogtalseen.
+
+## D-G27 Trogtalseen und Karseen im Hochgebirge (Gewässer III)
+Wunsch des Nutzers: lange, schmale Bergseen in Gebirgstälern (Vorbilder Eibsee, Königssee). Befund: Im Hochgebirge gab es
+genug lange Becken in den Tälern, aber keines hielt Wasser – das nächste Gebirge (258, 258) km ist trocken, alle großen
+Becken fielen unter `minRain`, dazu schloss `minCompact` lange Seen aus.
+- **Alpiner Gewässerstil** (`worldgen.json` → `hydrology.alpine`): Faktoren auf den Stil des Landschaftsraums (D-G26)
+  nach der Rauheit des Berglands (`ruggedness` 0,5–0,8, also nur echtes Hochgebirge): Seen × 2,5, Kompaktheit × 0,3 (Trogseen),
+  Durchbruch × 0,5 und Weiher × 2 (Karseen), nötiger Niederschlag × 0,15 (Schmelzwasser; neues Feld `minRain`).
+  Verworfen: Rauheit ab 0,35 – traf auch die Hochlandzonen um Mühlbach.
+- **Übertiefte Talböden** (`planet.relief.troughs`, in `massifHeight`): Gletscher haben Abschnitte (≈ 3,5 km) des
+  Talbodens bis 45 m ausgeschürft, dazwischen bleiben Riegel. Eine Rauschabfrage nur auf Talböden im Hochgebirge.
+- `hydrology.regional.maxDepth` 80 → 160 m: tiefe Seen laufen häufiger über und bekommen einen Abfluss.
+- **Fehler aus D-G25 behoben**: Tief verlandete Becken (Auffüllung über 100 m) zählten für die Biomwahl als Berg und wurden
+  zu Schnee- und Felsflächen zwischen grünen Hängen. Von der Hydrologie gehobener Boden geht jetzt in `Composed::lift` ein.
+- Ergebnis Seed 1337, 50 × 50 km um (258, 258) km: 43 Seen auf 2,5 % der Fläche statt einem, bis 6 km lang und 160 m tief.
+- Start: keine Kamerahöhe ändert sich. Dort stehen 6,6 % der Fläche (100 × 100 km) unter großen Seen, davon ein See mit
+  289 km²: schon seit D-G26, weil die Toteis-Mulden den tiefsten Punkt dieses Beckens und damit seinen Würfelwurf verschoben.
+- Ohne Planetenkarte bitgleich (`--map` biomes/height).
+- Offen: Kare als eigene Geländeform, Gletscherzungen, Seen mit `maxDepth` ohne Abfluss.

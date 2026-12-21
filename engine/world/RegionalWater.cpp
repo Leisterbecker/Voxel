@@ -155,7 +155,6 @@ std::shared_ptr<RegionalWater::Tile> RegionalWater::buildTile(i64 tx, i64 tz) co
         }
         // Which basins hold water: by chance (deep basins more often), if compact - long, thin basins are flooded
         // valley floors, which a river drains - and moist enough.
-        const bool moist = rainSum >= minRain_ * static_cast<float>(cells.size());
         vec2 c(0.0f);
         for (int k : cells) c += vec2(static_cast<float>(k % n), static_cast<float>(k / n));
         c /= static_cast<float>(cells.size());
@@ -170,6 +169,7 @@ std::shared_ptr<RegionalWater::Tile> RegionalWater::buildTile(i64 tx, i64 tz) co
         const WaterStyle st = style_ ? style_(static_cast<double>(t->x0 + static_cast<i64>(pi) * cellVox_),
                                               static_cast<double>(t->z0 + static_cast<i64>(pj) * cellVox_))
                                      : WaterStyle{};
+        const bool moist = rainSum >= minRain_ * st.minRain * static_cast<float>(cells.size());
         const float chance = std::min((depth >= deepDepth_ ? keepDeep_ : keep_) * st.lakes, 0.95f);
         const bool keep = moist && depth >= minDepth_ && compact >= minCompact_ * st.compact && hashToFloat(hh) < chance;
         if (!moist) ++dry;
