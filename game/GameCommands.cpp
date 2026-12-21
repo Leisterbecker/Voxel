@@ -463,6 +463,8 @@ void Game::registerCommands() {
         c.bindFloat("clouds.detailSize", "Wolken: Groesse der Ausfransung (m)", cv.detailSize, 5.0f, 5000.0f, refresh);
         c.bindFloat("clouds.erosion", "Wolken: Erosion durch Rauschen", cv.erosion, 0.0f, 2.0f, refresh);
         c.bindFloat("clouds.lightLength", "Wolken: Lichtweg als Anteil der Schichtdicke", cv.lightLength, 0.05f, 3.0f, refresh);
+        c.bindFloat("clouds.diffuse", "Wolken: diffuses Mehrfachstreulicht (0 = aus)", cv.diffuse, 0.0f, 5.0f, refresh);
+        c.bindFloat("clouds.diffuseFade", "Wolken: Abklingen des Streulichts mit der Tiefe", cv.diffuseFade, 0.0f, 2.0f, refresh);
     }
     c.bindFloat("render.animTime", "Animationszeit von Himmel und Wolken in s (-1 = echte Zeit; Skripte: 0)", animTime_, -1.0f, 1e6f);
     c.bindBool("render.lanternAuto", "Laterne automatisch (Nacht, Hoehlen)", lanternAuto_);
