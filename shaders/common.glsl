@@ -48,6 +48,8 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     vec4 season;         // x: year phase (0 = midwinter), y: materials in the season buffer (D-R11),
                          //    z: 1 = deciduous leaves are thinned out (D-R12), w: 1 = deciduous materials take their
                          //    phase from the phenology per altitude (D-R13)
+    vec4 litter;         // leaf litter (D-R15): x: strength (0 = off), y: canopy map texel (m), z: leaf size (m),
+                         //    w: litter depth (m) for full cover
 } U;
 
 layout(std430, set = 0, binding = 2) readonly buffer GridBuffer { uint gridSlots[]; };
@@ -211,8 +213,9 @@ uint brickVoxel(uint brick, ivec3 local) {
 }
 
 // Season data per material (D-R11, D-R12): 4 color keys (rgb, phase; phase < 0 = unused) and the foliage window
-// (leaf-out start/end, leaf fall start/end as year phases; x < 0 = keeps its leaves).
-const uint SEASON_STRIDE = 5u;
+// (leaf-out start/end, leaf fall start/end as year phases; x < 0 = keeps its leaves), then the dry color of grass
+// (rgb, w > 0 = follows the brown grass of the phenology, D-R14). Layout: GpuSeason in engine/world/Materials.hpp.
+const uint SEASON_STRIDE = 6u;
 layout(std430, set = 0, binding = 31) readonly buffer SeasonBuffer { vec4 seasonKeys[]; };
 
 uint hash3i(ivec3 p);
@@ -254,6 +257,9 @@ float foliageAmount(uint m, float p) {
 // cubes. The kept voxels turn twig-colored (materialAlbedo).
 float twigShare(int level) { return level < 2 ? 0.0 : min(0.05 * float(level - 1), 0.15); }
 bool leafBare(uint m, int level, ivec3 v) {
+#ifdef LEAVES_ALWAYS
+    return false; // canopy map (D-R15): the crowns as stored, also while bare
+#endif
     if (U.season.z <= 0.0 || m == 0u || (uint(materials[m].params.y) & MAT_DECIDUOUS) == 0u) return false;
     ivec3 a = v + U.origin.xyz / (1 << level);  // absolute voxel of this level
     ivec3 blk = (a << level) >> 2;              // its 0.4-m block (level-0 units)

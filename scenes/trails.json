@@ -4,7 +4,7 @@
   "defaults": { "hour": 10, "debugView": 0 },
   "shots": [
     { "name": "wechsel_wald", "pos": [113.6,327.1,212.7], "look": [-25.0, -12.0] },
-    { "name": "wechsel_taiga", "pos": [-308.9,322.8,-38.7], "look": [38.0, -12.0] },
+    { "name": "wechsel_taiga", "pos": [-308.9,320.1,-38.7], "look": [38.0, -12.0] },
     { "name": "wechsel_oben", "pos": [117.4,339.5,221.1], "look": [-25.0, -42.0] }
   ]
 }

@@ -2,13 +2,13 @@
   "//": "Bookmarks: name, pos (Fuesse, m), look (yaw, pitch in Grad), hour. Konsole: bm add/go/del",
   "bookmarks": [
     {"name":"jungwald","pos": [474.7,327.2,-21.3],"look":[0.0,-5.0],"hour":10.0,"note":"Junger Laubwald (Bestandsalter niedrig, D-G9)"},
-    {"name":"hohlweg","pos": [-143.8,317.3,-305.3],"look":[175.0,-6.0],"hour":10.0,"note":"Alter Weg als Hohlweg am Hang (D-G9)"},
-    {"name":"waldmantel","pos": [-105.7,319.8,-1308.0],"look":[90.0,-4.0],"hour":10.0,"note":"Wiese vor dem Birkenwald: Buschmantel am Waldrand (D-G8)"},
+    {"name":"hohlweg","pos": [-143.8,316.0,-305.3],"look":[175.0,-6.0],"hour":10.0,"note":"Alter Weg als Hohlweg am Hang (D-G9)"},
+    {"name":"waldmantel","pos": [-105.7,317.4,-1308.0],"look":[90.0,-4.0],"hour":10.0,"note":"Wiese vor dem Birkenwald: Buschmantel am Waldrand (D-G8)"},
     {"name":"hangfuss","pos": [-1436.0,330.8,-1500.0],"look":[180.0,0.0],"hour":10.0,"note":"Geroell am Fuss eines steilen Hangs (D-G8)"},
-    {"name":"wildwechsel","pos": [-308.9,322.8,-38.7],"look":[38.0,-12.0],"hour":10.0,"note":"Zwei Wildwechsel laufen zusammen bergab zum Wasser (D-G7)"},
-    {"name":"moosbuchen","pos": [-1343.9,324.3,-1689.9],"look":[180.0,-6.0],"hour":10.0,"note":"Feuchter Wald, Blick auf Nordseiten: Moos am Stammfuss (D-G6)"},
+    {"name":"wildwechsel","pos": [-308.9,320.1,-38.7],"look":[38.0,-12.0],"hour":10.0,"note":"Zwei Wildwechsel laufen zusammen bergab zum Wasser (D-G7)"},
+    {"name":"moosbuchen","pos": [-1343.9,320.9,-1689.9],"look":[180.0,-6.0],"hour":10.0,"note":"Feuchter Wald, Blick auf Nordseiten: Moos am Stammfuss (D-G6)"},
     {"name":"erlenbach","pos": [292.0,377.9,1380.0],"look":[0.0,-6.0],"hour":10.0,"note":"Bach in der Taiga: Erlen, Farne, Moos (D-G5)"},
-    {"name":"sandwald","pos": [-572.0,327.8,-1472.3],"look":[0.0,-8.0],"hour":10.0,"note":"Wald auf Sandboden: Kiefern, Heide, Waldsand (D-G5)"},
+    {"name":"sandwald","pos": [-572.0,327.1,-1472.3],"look":[0.0,-8.0],"hour":10.0,"note":"Wald auf Sandboden: Kiefern, Heide, Waldsand (D-G5)"},
     {"name":"nordhang","pos": [443.6,369.9,-1381.1],"look":[180.0,-18.0],"hour":10.0,"note":"Nordhang in der Taiga von oben: Fichten (D-G5)"},
     {"name":"dorf","pos": [215.1,331.9,-632.7],"look":[0.0,0.0],"hour":9.5,"note":"Muehlbach vom Suedrand, Startdorf"},
     {"name":"turm","pos": [328.2,353.2,-587.9],"look":[-6.0,-26.0],"hour":10.5,"note":"Turm bei Muehlbach"},
@@ -17,10 +17,10 @@
     {"name":"kristallhoehle","pos": [287.8,179.3,-621.8],"look":[49.0,2.0],"hour":12.0,"note":"Amethyst-Hoehle (--find-caves)"},
     {"name":"tropfsteinhoehle","pos": [171.8,227.3,-621.1],"look":[220.0,8.0],"hour":12.0,"note":"Kalkstein-Hoehle mit Tropfsteinen"},
     {"name":"mooshoehle","pos": [208.2,294.5,-699.6],"look":[-48.0,1.0],"hour":12.0,"note":"Moos-Hoehle nahe der Oberflaeche"},
-    {"name":"findlingsfeld","pos": [-173.0,343.4,-322.0],"look":[0.0,-40.0],"hour":10.0,"note":"Findlingsfeld in der Taiga, Luftbild (D-G10)"},
-    {"name":"felsbogen","pos": [1129.9,315.6,-2859.0],"look":[0.0,-12.0],"hour":10.0,"note":"Felsbogen aus Sandstein in den Badlands (D-G10)"},
+    {"name":"findlingsfeld","pos": [-173.0,342.5,-322.0],"look":[0.0,-40.0],"hour":10.0,"note":"Findlingsfeld in der Taiga, Luftbild (D-G10)"},
+    {"name":"felsbogen","pos": [1129.9,300.6,-2859.0],"look":[0.0,-12.0],"hour":10.0,"note":"Felsbogen aus Sandstein in den Badlands (D-G10)"},
     {"name":"hoodoos","pos": [1513.4,337.9,-702.5],"look":[0.0,-6.0],"hour":10.0,"note":"Hoodoo-Gruppe mit Decksteinen (D-G10)"},
-    {"name":"felsnadel","pos": [180.7,357.1,-905.8],"look":[315.0,-10.0],"hour":10.0,"note":"Felsnadel im Gebirge (D-G10)"},
+    {"name":"felsnadel","pos": [180.7,357.4,-905.8],"look":[315.0,-10.0],"hour":10.0,"note":"Felsnadel im Gebirge (D-G10)"},
     {"name":"laterne","pos": [228.1,331.9,-666.7],"look":[0.0,-5.0],"hour":23.0,"note":"Muehlbach nachts, Hauswand am Laternenpfahl (Licht leuchtender Voxel)"}
   ]
 }

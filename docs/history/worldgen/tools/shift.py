@@ -23,5 +23,5 @@ for f in files:
         print(f'{f}: {x},{z} ground {old[(x,z)]:.1f} -> {new[(x,z)]:.1f}')
         return m.group(1) + m.group(2) + m.group(3) + f'{y + d:.1f}' + m.group(5) + m.group(6) + m.group(7)
     s2 = pat.sub(rep, s)
-    if s2 != s: open(f, 'w').write(s2)
+    if s2 != s and not os.environ.get('DRY'): open(f, 'w').write(s2)
 print('shifted', n)

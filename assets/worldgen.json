@@ -71,6 +71,12 @@
       "//": "Klammen (D-G12): where the terrain at `band` m on both sides of a river stands `depth` m above the water (none .. full), the valley is filled up to that rim and the channel gets walls `wall` m wide; rivers wider than maxWidth m never.",
       "depth": [10.0, 20.0], "band": 40.0, "maxWidth": 10.0, "wall": 1.2
     },
+    "regional": {
+      "//": "Regionale Wasserkarte (D-G25): grosse Seen auf einem groben Raster (cellSize m) in Kacheln von tileSize m mit margin m Rand, aus dem glatten Gelaende (Planetenkarte, Kontinentalrauschen, Bergland). Becken ab minArea km2 und minDepth m Tiefe behalten mit Anteil keep ihr Wasser bis zum Ueberlauf (hoechstens maxDepth m ueber dem tiefsten Punkt), wenn der Niederschlag (relativ) mindestens minRain ist; reach m um die Seezellen folgt das Ufer dem feinen Gelaende. Nur mit Planetenkarte.",
+      "enabled": true, "cellSize": 128.0, "tileSize": 32768.0, "margin": 12288.0,
+      "minArea": 0.5, "minDepth": 5.0, "deepDepth": 25.0, "maxDepth": 80.0, "minRain": 0.45, "keep": [0.15, 0.35],
+      "minCompact": 0.15, "carveMax": 20.0, "carveSlope": 0.002, "reach": 96.0
+    },
     "gameTrails": {
       "//": "Animal trails to water (D-G7): one start per `spacing` m cell with `chance`, following the drainage tree downhill to a stream/lake/sea for at most `maxLength` m and no steeper than `maxSlope` between 8-m cells; half `width` [single, merged] in m.",
       "spacing": 56.0, "chance": 0.45, "maxLength": 360.0, "maxSlope": 0.45, "width": [0.22, 0.45]
@@ -102,6 +108,10 @@
     "cellSize": 1500.0, "chance": 0.45, "radius": [110.0, 260.0], "rise": [35.0, 75.0], "cliffShare": [0.55, 0.75],
     "cliffSlope": 2.5, "apronSlope": 0.5, "ledge": 4.0, "ragged": 0.35, "stretch": 1.6,
     "temperature": [0.35, 1.0], "humidity": [0.0, 0.75], "minHeight": 3.0, "maxMountain": 0.15
+  },
+  "kettles": {
+    "//": "Toteis-Relief (D-G26): Mulden und Rinnen in Landschaften mit water.kettles (Tiefe in m, biomes.json): zwei Oktaven Wertrauschen, scale/fine = Groesse der grossen und kleinen Mulden in m, threshold = Rauschschwelle (groesser = weniger Flaeche). Nur mit Landschaftsraeumen.",
+    "scale": 1400.0, "fine": 450.0, "threshold": 0.08
   },
   "relief": {
     "//": "Micro relief (D-G4): hollows and knolls below the hydrology grid. scale = feature size in m, share = area shaped.",

@@ -17,6 +17,7 @@
 ## Entwickler-Tools & Debugging
 
 - [x] Ingame-Karte: Minimap und Vollbildkarte (M) mit Spieler, Biomen, POIs, Zoom/Verschieben, Klick-Teleport
+- [x] Suche nach dem nächsten Biom, Mikrobiom oder Ort (Kartenpanel, `find`/`goto`, `--find`) mit Teleport (D-T7)
 - [x] Kartenebenen: Biome, Höhe, Temperatur, Feuchte, Untergrundbiome, Höhlen-Querschnitt (Tiefe oder absolute Höhe)
 - [x] `--map` mit denselben Ebenen, `--map-verify`; Screenshots mit UI (`--ui`, `--show-map`)
 - [x] Debug-Konsole (`tp`, `time`, `seed`, `give`, `set`/`get`/`cvars`, `--exec`) mit Tab-Ergänzung und Verlauf
@@ -26,7 +27,7 @@
 - [x] Inspektor (F6, `inspect`): Voxel unter dem Fadenkreuz mit Material, Biom/Klima/Wasser/Boden/Untergrund
       (`WorldGenerator::probe`), Chunk/Brick und Zustand je LOD-Ebene; Umrisse von Voxel, Brick, Chunk im Bild
 - [ ] Inspektor: Zugehörigkeit zu Strukturen (Baum/Haus + Variante; braucht Generator-Abfrage), Strukturbrowser
-- [ ] Karte: Höhleneingänge (`pointsOfInterest` „cave“) als eigene Markierung
+- [x] Karte: Höhleneingänge (`pointsOfInterest` „cave“) als eigene Markierung, Tooltip und Klick-Teleport für Orte
 - [x] Profiling: Frame-/CPU-/GPU-Zeiten als Graph (F5), Job-Queue je Kategorie, Generierungszeiten je LOD-Ebene,
       Speicher, Trace-Export (Perfetto), `profile`, Tracy optional (`VOX_TRACY`)
 - [x] Szenen (JSON) für Screenshot-Serien (`--scene`), Kamerapfade, Benchmarks mit JSON-Ergebnis
@@ -63,7 +64,9 @@
 - [x] Volumetrisches Licht: Lichtschächte in Dunst/Nebel, raygetracte Sonnen-Schattenkarte, halbe Auflösung (D-W3)
 - [x] Volumetrische Wolken (D-W12): Richtungskarte um die Kamera, Kumulus-Kuppeln und Stratus-Decken aus der Bedeckung
 - [x] Wolkenkarte je Bild mit der Drift verschieben (D-W12, `clouds_advect.comp`)
-- [ ] Wolkenschatten auch im indirekten Licht des Himmels; Wolken von oben/innen (Flug über die Wolkenbasis)
+- [x] Wolken von oben/innen (D-W21): Karte über die ganze Kugel, Wolkenmeer, Gipfel in Wolken, Gelände in der Wolke
+- [ ] Wolken von oben schöner: Kumulus-Oberseiten (flach, gleichmäßig hell), Licht auf den Kuppen
+- [ ] Wolkenschatten auch im indirekten Licht des Himmels
 - [ ] Farbtreues Tonemapping für helle, gesättigte Töne (Sonnennähe wird unter ACES weißlich)
 - [x] LOD-Wechsel an Ellipsoiden um die Kamera: Naht wandert stufenlos, keine Boxkanten-Wände (D17)
 - [x] LOD-Übergangsband überblenden (Dithering + Farb-TAA, D18)
@@ -81,7 +84,10 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       `sampleSurfaceGrid`/Planetenkarte), Max-Mips, Schnitt nach dem Verlassen der gröbsten Ebene, Farbe aus Biom/Fels/
       Schnee, Schatten über den Horizont des Höhenfelds, Dunst aus der Atmosphäre. Ca. 2 PRs; sinnvoll ab Teil A der
       Planetenkarte (heutiges Gelände reicht zum Testen).
-4. - [ ] **Bodenauflagen mit mehreren Schichten** (Laub zuerst): Schnee-Durchgang (D-R6) zu Schichten verallgemeinern,
+4. - [x] **Laub am Boden** (D-R15): Farbschicht aus Einzelblättern auf den Oberseiten unter Laubkronen (Kronenkarte),
+      Menge/Alter aus der Phänologie, Farbe aus der Herbstfarbe der Krone. Statt Höhenfeld, weil die Streu (1–5 cm)
+      dünner als ein Voxel ist. Offen: Laub als Relief bei feineren Voxeln, vom Wind verwehte Haufen.
+   - [ ] **Bodenauflagen mit mehreren Schichten** (ursprünglicher Plan, nur noch für dicke Auflagen nötig): Schnee-Durchgang (D-R6) zu Schichten verallgemeinern,
       Schnee liegt oben. Antworten auf die offenen Fragen der Spezifikation: (a) Kosten – Laub nur in einem kleineren
       Fenster (≈ ±25 m, 512² Spalten) und nur unter Pflanzendecke, ein gemeinsamer Durchgang für alle Schichten;
       (b) Auflösung – Höhe je 0,1-m-Spalte auf der GPU, Phänologie und Laubmenge grob (je 8-m-Zelle, Karte von weather);
@@ -90,7 +96,8 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
 5. - [ ] **Fallende Blätter**: Partikel nach dem TAA wie Schneeflocken, Dichte aus Laubfallrate und Pflanzendecke, Farbe
       aus dem Kronenmaterial, Drift mit dem Windfeld.
 - [x] Laub und Laubfarben nach der Phänologie je Höhe statt einer Jahresphase (D-R13, nach D-W17).
-Weiter offen: Gras nach der Phänologie (`grassDry`), feinere Schneespuren (mit weather), fließendes Wasser in Flüssen, Messung auf der RTX, Bloom.
+- [x] Gras nach der Phänologie: Frühjahrsgrün mit dem Austrieb, braun in Winterruhe und Trockenheit (D-R14).
+Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen, Messung auf der RTX, Bloom.
 
 ### Welt & Inhalte
 - [x] Kronen nach Referenz: Laubballen aus kleinen Büscheln, drei Blatttöne, neue Arten Buche, Ahorn, alte Eiche (D23)
@@ -186,7 +193,7 @@ Weiter offen: Gras nach der Phänologie (`grassDry`), feinere Schneespuren (mit 
 - [ ] Vegetation instanzieren (Modell einmal im Speicher, Chunks halten Verweise; Strahl springt ins Modell):
       weniger Speicher, schnelleres Streaming, Wind durch Biegen im Modellraum – gemeinsam mit Welt und Wetter
 - [x] Tracy-Profiler einbinden (optional, CPU-Seite), Profiler-Fenster F5 mit GPU-Zeiten pro Pass
-- [ ] Tracy-GPU-Zonen (TracyVkZone) für die Vulkan-Durchgänge
+- [x] Tracy-GPU-Zonen für die Vulkan-Durchgänge (aus den vorhandenen Timestamp-Queries, D-T6)
 - [ ] Chunk-Kompression im Speicher (Palette/RLE) für größere Sichtweite
 - [ ] Streaming-Priorität nach Blickrichtung
 
@@ -231,7 +238,13 @@ Weiter offen: Gras nach der Phänologie (`grassDry`), feinere Schneespuren (mit 
   - [ ] Catena
   - [ ] Mikrobiome mit Seltenheit und Größe
   - [ ] Bestände
-  - [ ] Gewässerstil je Raum
+  - [ ] Gewässer: Seen aller Größen, Moore/Auen, Gewässerstil je Raum
+    - [x] Regionale Wasserkarte: große Seen ohne Kachelkanten, Durchbruch/Verlandung großer Becken, Seeabfluss (D-G25)
+    - [x] Gewässerstil je Landschaftsraum: Seenplatte, Moor- und Bruchland, Karst-Hochfläche (D-G26)
+    - [ ] Auen mit Altarmen und Überschwemmungswiesen
+    - [ ] Trogtalseen im Hochgebirge
+    - [ ] Verlandungszonen, Moore und Bruchwald als Landschaft
+    - [ ] Große Ströme aus der regionalen Abflusskarte
   - [ ] Naturmonumente und Ruinen je Biom/Raum
   - [ ] Meer und Küste
 - [ ] Klimabiome mit eigener Vegetation (Wunsch des Nutzers)
@@ -309,3 +322,15 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [ ] Jahreszeiten (Winterfell, Brunft, Gesang im Frühjahr)
 - [ ] NPCs: Dorfbewohner mit Tagesablauf (Wege, Arbeit, Schlafen), Gespräche
 - [x] Interaktionskarte: Körper drücken Pflanzen weg und treten sie nieder, Zurückfedern (`interactionAt`, D-W8)
+
+### Spielfigur (Sitzung player)
+- [x] Eigener Körper als Voxelfigur, sichtbar in der Ego-Sicht, mit Schatten; dritte Person (V) (D-P1)
+- [x] Kamera im Kopf: Wippen nach Gangphase, Seitenneigung, Landestoß, Ducken mit niedriger Kollision, Sprint-Sichtfeld,
+      Schaukeln im Wasser, Flugneigung (D-P1)
+- [ ] Werkzeug bzw. Gegenstand in der Hand (Instanz an der rechten Hand), Schwung beim Abbauen
+- [ ] Steuerung frei belegbar (`assets/input.json`), Gamepad (SDL3), Interaktionstaste
+- [ ] Klettern und Leitern
+- [ ] Aussehen anpassen (Farben, Haare, Kleidung), Varianten für NPCs
+- [ ] Inventar: Gegenstände (`assets/items.json`), Stapel, Schnellleiste; Abbauen gibt Material, Bauen verbraucht es;
+      Werkzeuge bestimmen das Abbautempo
+- [ ] Fähigkeiten durch Tun (`assets/skills.json`): Bergbau, Holzfällen, Bauen, Schwimmen, Klettern, Laufen

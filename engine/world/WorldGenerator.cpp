@@ -190,17 +190,20 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     // stricter settings there (hydrology.waterfalls.planet overrides the keys it names).
     if (planet_ && hydroDef.contains("waterfalls") && hydroDef["waterfalls"].contains("planet"))
         hydroDef["waterfalls"].merge_patch(hydroDef["waterfalls"]["planet"]);
-    hydro_ = std::make_unique<Hydrology>(
-        hydroDef, voxelSize, seaLevel_,
-        [this](float* out, float* datum, float* rain, i64 x0, i64 z0, int n, int step) {
+    // coarse (D-G25): smooth terrain for the regional water map - no hills, old mountain ridges or detail, which a
+    // 128-m grid would only alias into noise.
+    auto baseFn = [this](bool coarse) {
+        return [this, coarse](float* out, float* datum, float* rain, i64 x0, i64 z0, int n, int step) {
             const size_t N = static_cast<size_t>(n) * n;
             std::vector<float> f[6];
             std::vector<PlanetSample> ps(N);
             const NoiseField* src[6] = {&nCont_, &nHills_, &nMountMask_, &nMount_, &nTemp_, &nHumid_};
             for (int i = 0; i < 6; ++i) {
                 f[i].resize(N);
+                if (coarse && (i == 1 || i == 3)) continue;
                 src[i]->grid2D(f[i].data(), x0, z0, n, n, step);
             }
+            if (coarse) std::fill(f[1].begin(), f[1].end(), 0.0f), std::fill(f[3].begin(), f[3].end(), -1.0f);
             planetGrid(ps.data(), x0, z0, n, n, step, false); // terrain only, no landscape types
             for (size_t k = 0; k < N; ++k) {
                 float mm;
@@ -212,8 +215,33 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                 if (mesaParams_.enabled)
                     out[k] = mesaHeight(static_cast<double>(x0 + static_cast<i64>(k % n) * step),
                                         static_cast<double>(z0 + static_cast<i64>(k / n) * step), out[k]);
+                if (kettleMax_ > 0.0f)
+                    out[k] += kettles(static_cast<double>(x0 + static_cast<i64>(k % n) * step),
+                                      static_cast<double>(z0 + static_cast<i64>(k / n) * step));
             }
-        });
+        };
+    };
+    // Regional water map (D-G25) only on the planet map: the old world stays as it was.
+    // Water style of the landscape regions (D-G26): read when hydrology tiles are built (land_ is set further below).
+    WaterStyleFn waterStyle;
+    if (planet_)
+        waterStyle = [this](double x, double z) {
+            WaterStyle st;
+            if (!land_) return st;
+            const LandMix m = landscapeAt(x, z);
+            if (!m.n) return st;
+            st = WaterStyle{0, 0, 0, 0, 0, 0, 0, 0, 0};
+            for (int i = 0; i < m.n; ++i) {
+                const WaterStyle& w = landFx_[m.type[i]].water;
+                const float k = m.w[i];
+                st.lakes += k * w.lakes, st.compact += k * w.compact, st.breach += k * w.breach, st.ponds += k * w.ponds;
+                st.streams += k * w.streams, st.springs += k * w.springs, st.wet += k * w.wet, st.silt += k * w.silt;
+                st.fen += k * w.fen;
+            }
+            return st;
+        };
+    hydro_ = std::make_unique<Hydrology>(hydroDef, voxelSize, seaLevel_, baseFn(false),
+                                         planet_ ? Hydrology::BaseFn(baseFn(true)) : Hydrology::BaseFn(), waterStyle);
     if (wg.contains("ground")) {
         const auto& g = wg["ground"];
         hollowWayDepth_ = g.value("hollowWayDepth", 0.0f) * toVox;
@@ -243,6 +271,12 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         springRimMat_ = mats_.id(sp.value("material", std::string("limestone")));
         springBedMat_ = mats_.id(sp.value("bedMaterial", std::string("stone_dark")));
         springPoiRadius_ = sp.value("poiRadius", 4.0f) * toVox;
+    }
+    if (wg.contains("kettles")) {
+        const auto& k = wg["kettles"];
+        kettle_.scale = k.value("scale", 1400.0f) * toVox;
+        kettle_.fine = k.value("fine", 450.0f) * toVox;
+        kettle_.threshold = k.value("threshold", 0.25f);
     }
     if (wg.contains("relief")) {
         const auto& rl = wg["relief"];
@@ -606,6 +640,15 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                 }
             fx.sandShare = e.value("sandShare", sandShareDefault_);
             fx.age = e.value("age", 0.0f);
+            if (e.contains("water")) {
+                const auto& w = e["water"];
+                fx.water.lakes = w.value("lakes", 1.0f), fx.water.compact = w.value("compact", 1.0f);
+                fx.water.breach = w.value("breach", 1.0f), fx.water.ponds = w.value("ponds", 1.0f);
+                fx.water.streams = w.value("streams", 1.0f), fx.water.springs = w.value("springs", 1.0f);
+                fx.water.wet = w.value("wet", 1.0f), fx.water.silt = w.value("silt", 0.0f), fx.water.fen = w.value("fen", 0.0f);
+                fx.kettles = w.value("kettles", 0.0f) * toVox;
+                kettleMax_ = std::max(kettleMax_, fx.kettles);
+            }
             fx.vegetation.assign(structures_.count(), 1.0f);
             fx.cover.assign(layers_.size(), 1.0f);
             fx.patch.assign(surface_.size(), 1.0f);
@@ -944,6 +987,23 @@ float WorldGenerator::relief(double x, double z, float h) const {
     return d * smoothstep(seaLevel_ + 0.5f / voxelSize_, seaLevel_ + 3.0f / voxelSize_, h);
 }
 
+float WorldGenerator::kettles(double x, double z) const {
+    if (kettleMax_ <= 0.0f || kettle_.scale <= 0.0f || !land_) return 0.0f;
+    // Hollows in the low tail of two octaves of value noise: large basins (~scale) and small kettle holes inside and
+    // between them. The landscape is asked only in the tail (most columns return after one noise lookup).
+    const float t = kettle_.threshold;
+    float n = 0.7f * vnoise(x, z, kettle_.scale, 0x6E77);
+    if (n > -t + 0.3f) return 0.0f;
+    n += 0.3f * vnoise(x, z, kettle_.fine, 0x6E78);
+    if (n >= -t) return 0.0f;
+    const LandMix m = landscapeAt(x, z);
+    if (!m.n) return 0.0f;
+    const float depth = landBlend(m, [](const LandFx& f) { return f.kettles; });
+    if (depth <= 0.0f) return 0.0f;
+    const float u = std::min((-t - n) / 0.25f, 1.0f);
+    return -depth * u * u * (3.0f - 2.0f * u);
+}
+
 float WorldGenerator::vegetationFactor(const SurfaceBiome::Vegetation& v, double x, double z) const {
     if (v.clump <= 0.0f || v.clusterScale <= 0.0f) return 1.0f;
     // Groups and gaps: high contrast of a noise field, normalized so that the mean density is unchanged.
@@ -970,7 +1030,7 @@ int WorldGenerator::patchBiome(int biome, double x, double z, const LandMix& lan
 
 float WorldGenerator::terrainAt(double x, double z) const {
     float m;
-    float h = mesaHeight(x, z, baseHeight(sampleRaw(x, z, false), m));
+    float h = mesaHeight(x, z, baseHeight(sampleRaw(x, z, false), m)) + kettles(x, z);
     h += relief(x, z, h);
     return hydro_->enabled() ? hydro_->sample(x, z, h).height : h;
 }
@@ -981,7 +1041,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
     float mm;
     float h = baseHeight(r, mm);
     const float mesaLift = mesaHeight(x, z, h) - h;
-    h += mesaLift;
+    h += mesaLift + kettles(x, z);
     h += relief(x, z, h);
     const float regional = biomeLift(r, h - mesaLift);
     const float lift = mesaLift + regional;
@@ -2432,6 +2492,22 @@ std::vector<PointOfInterest> WorldGenerator::pointsOfInterest(dvec3 center, doub
         entrancesNear(center.x - radius, center.z - radius, center.x + radius, center.z + radius, es);
         for (const CaveEntrance* e : es) out.push_back({"cave", e->name, e->origin});
     }
+    return out;
+}
+
+std::vector<std::pair<std::string, std::string>> WorldGenerator::pointOfInterestKinds() const {
+    std::vector<std::pair<std::string, std::string>> out;
+    const auto add = [&](const std::string& kind, const std::string& label) {
+        for (const auto& [k, l] : out)
+            if (k == kind) return;
+        out.emplace_back(kind, label);
+    };
+    for (const PoiDef& d : poiDefs_) add(d.kind, d.label);
+    add("village", "Dorf");
+    if (springPoiRadius_ < 1e8f) add("spring", "Quelltopf");
+    if (fallPoiDrop_ < 1e8f) add("waterfall", "Wasserfall");
+    add("mesa", "Tafelberg");
+    add("cave", "Höhleneingang");
     return out;
 }
 

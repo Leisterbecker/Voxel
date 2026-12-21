@@ -55,13 +55,15 @@ void computeBarrier(VkCommandBuffer cmd, VkPipelineStageFlags2 srcStage = VK_PIP
     vkCmdPipelineBarrier2(cmd, &dep);
 }
 
-constexpr uint32_t BINDING_COUNT = 32;
+constexpr uint32_t BINDING_COUNT = 33;
 constexpr VkExtent2D TRANSMITTANCE_LUT_SIZE{256, 64}; // must match atmosphere.glsl
 constexpr VkExtent2D SKY_VIEW_LUT_SIZE{192, 108};
 constexpr VkExtent2D SUN_SHADOW_SIZE{512, 512};
 constexpr VkExtent2D PRECIP_MAP_SIZE{512, 512}; // must match weather.glsl
+constexpr VkExtent2D CANOPY_MAP_SIZE{512, 512}; // must match litter.glsl (D-R15)
+constexpr float CANOPY_TEXEL = 0.5f;             // m per canopy map texel (512 x 0.5 m = 256 m)
 constexpr VkExtent2D INTERACTION_SIZE{256, 256}; // must match weather.glsl (D-W8)
-constexpr VkExtent2D CLOUD_MAP_SIZE{1536, 384};  // must match atmosphere.glsl (D-W12)
+constexpr VkExtent2D CLOUD_MAP_SIZE{1536, 768};  // must match atmosphere.glsl (D-W12; whole sphere D-W21)
 constexpr VkExtent2D SNOW_MAP_SIZE{1024, 1024};  // must match snow.glsl (D-R6)
 constexpr VkExtent2D SNOW_MAX_SIZE{144, 128};    // 128^2 cells of 8^2 columns + 16^2 cells of 64^2 columns
 
@@ -114,6 +116,18 @@ void Renderer::init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, cons
         qci.queryCount = PASS_COUNT + 1;
         VK_CHECK(vkCreateQueryPool(vk.device, &qci, nullptr, &f.timestamps));
     }
+    if constexpr (prof::TRACY_BUILT) {
+        // Tracy GPU zones (D-T6): a timestamp written right now aligns the GPU clock with the CPU clock.
+        const VkQueryPool pool = frames_[0].timestamps;
+        vk.immediateSubmit([&](VkCommandBuffer cmd) {
+            vkCmdResetQueryPool(cmd, pool, 0, 1);
+            vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, pool, 0);
+        });
+        uint64_t tick = 0;
+        if (vkGetQueryPoolResults(vk.device, pool, 0, 1, sizeof(tick), &tick, sizeof(tick),
+                                  VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT) == VK_SUCCESS)
+            prof::gpuTimelineStart(static_cast<int64_t>(tick), timestampPeriod_);
+    }
 
     exposureBuffer_ = vk.createBuffer(16, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "exposure");
     // Season keys per material (D-R11), host visible; filled by setMaterialSeasons.
@@ -151,7 +165,7 @@ void Renderer::shutdown() {
     for (VkPipeline p :
          {raymarchPipeline_, indirectPipeline_, temporalPipeline_, exposurePipeline_, compositePipeline_, taaPipeline_,
           skyTransmittancePipeline_, skyViewPipeline_, volumetricPipeline_, sunShadowPipeline_, precipMapPipeline_,
-          interactionPipeline_, cloudsPipeline_, cloudsAdvectPipeline_, snowSurfacePipeline_, snowMaxPipeline_})
+          interactionPipeline_, cloudsPipeline_, cloudsAdvectPipeline_, snowSurfacePipeline_, snowMaxPipeline_, canopyMapPipeline_})
         vkDestroyPipeline(vk_->device, p, nullptr);
     vk_->destroyBuffer(exposureBuffer_);
     vk_->destroyBuffer(seasonBuffer_);
@@ -165,6 +179,7 @@ void Renderer::shutdown() {
     vk_->destroyImage(sunShadowMap_);
     vk_->destroyImage(precipMap_);
     vk_->destroyImage(snowGround_);
+    vk_->destroyImage(canopyMap_);
     vk_->destroyImage(snowSurface_);
     vk_->destroyImage(snowMax_);
     vk_->destroyImage(interactionMap_);
@@ -301,6 +316,8 @@ void Renderer::createLuts() {
                                  VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, "cloud.map");
     snowGround_ = vk_->createImage2D(SNOW_MAP_SIZE, VK_FORMAT_R32G32_SFLOAT,
                                      VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, "snow.ground");
+    canopyMap_ = vk_->createImage2D(CANOPY_MAP_SIZE, VK_FORMAT_R32G32_UINT,
+                                    VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, "canopy.map");
     snowSurface_ = vk_->createImage2D(SNOW_MAP_SIZE, VK_FORMAT_R32G32_SFLOAT, VK_IMAGE_USAGE_STORAGE_BIT, "snow.surface");
     snowMax_ = vk_->createImage2D(SNOW_MAX_SIZE, VK_FORMAT_R32_SFLOAT, VK_IMAGE_USAGE_STORAGE_BIT, "snow.max");
     vk_->immediateSubmit([&](VkCommandBuffer cmd) {
@@ -312,7 +329,7 @@ void Renderer::createLuts() {
         const VkClearColorValue zero{};
         const VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
         for (VkImage img : {sunShadowMap_.image, precipMap_.image, interactionMap_.image, cloudMap_[0].image,
-                            cloudMap_[1].image, snowGround_.image}) {
+                            cloudMap_[1].image, snowGround_.image, canopyMap_.image}) {
             imageBarrier(cmd, img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_NONE, 0,
                          VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
             vkCmdClearColorImage(cmd, img, VK_IMAGE_LAYOUT_GENERAL, &zero, 1, &range);
@@ -370,12 +387,13 @@ void Renderer::createPipelines() {
     // 28-30 snow height field (D-R6): ground, surface, maxima.
     for (uint32_t i = 28; i < 31; ++i) bindings[i] = {i, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[31] = {31, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // season colors (D-R11)
+    bindings[32] = {32, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // canopy map (D-R15)
     VkDescriptorSetLayoutCreateInfo lci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     lci.bindingCount = BINDING_COUNT;
     lci.pBindings = bindings;
     VK_CHECK(vkCreateDescriptorSetLayout(vk_->device, &lci, nullptr, &setLayout_));
 
-    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 24 * FRAMES},
+    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 26 * FRAMES},
                                     {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 2 * FRAMES},
                                     {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (12 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
     VkDescriptorPoolCreateInfo dpci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
@@ -429,6 +447,7 @@ void Renderer::createPipelines() {
     cloudsPipeline_ = create("clouds.comp.spv");
     snowSurfacePipeline_ = create("snow_surface.comp.spv");
     snowMaxPipeline_ = create("snow_max.comp.spv");
+    canopyMapPipeline_ = create("canopy_map.comp.spv");
     cloudsAdvectPipeline_ = create("clouds_advect.comp.spv");
 }
 
@@ -704,6 +723,8 @@ void Renderer::writeDescriptors() {
         VkDescriptorBufferInfo seasonBuf{seasonBuffer_.buffer, 0, VK_WHOLE_SIZE};
         writes[31].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         writes[31].pBufferInfo = &seasonBuf;
+        const VkDescriptorImageInfo canopy = info(canopyMap_);
+        writes[32].pImageInfo = &canopy;
         vkUpdateDescriptorSets(vk_->device, BINDING_COUNT, writes, 0, nullptr);
     }
 }
@@ -773,6 +794,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
             gpuPasses_.clear();
             for (int i = 0; i < PASS_COUNT; ++i) gpuPasses_.emplace_back(PASS_LABELS[i], static_cast<float>(ms(i, i + 1)));
             prof::gpuPasses(gpuPasses_); // profiler: raw times of this frame
+            prof::gpuTimeline(ts, PASS_LABELS, PASS_COUNT); // Tracy GPU zones (no-op without VOX_TRACY)
         }
     }
     if (screenshotCopied_ && screenshotFrame_ == current_) {
@@ -850,6 +872,10 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     if (leafFall)
         for (const vec4& w : foliageWindows_) thinned = thinned || foliageAmount(w, yearP) < 1.0f;
     u.season = vec4(yearP, static_cast<float>(seasonCount_), thinned ? 1.0f : 0.0f, phenologyPhase ? 1.0f : 0.0f);
+    // Leaf litter (D-R15): only with the phenology per place, which knows how much lies.
+    const bool litterActive = leafLitter > 0.0f && phenologyPhase && !foliageWindows_.empty();
+    u.litter = vec4(litterActive ? leafLitter : 0.0f, CANOPY_TEXEL, std::max(leafLitterSize, 0.005f),
+                    std::max(leafLitterDepth, 1e-3f));
     // Water in motion (D-R10): the nearest waterfalls relative to the render origin.
     {
         const int n = std::min<int>(static_cast<int>(waterfalls_.size()), MAX_FALLS);
@@ -895,6 +921,11 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
             // Refresh a quarter of the precipitation map (read by the ray march); same timing slot as the sky.
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, precipMapPipeline_);
             vkCmdDispatch(cmd, (PRECIP_MAP_SIZE.width + 7) / 8, (PRECIP_MAP_SIZE.height / 4 + 7) / 8, 1);
+            // A sixteenth of the canopy map for the leaf litter (D-R15), read by the ray march.
+            if (litterActive) {
+                vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, canopyMapPipeline_);
+                vkCmdDispatch(cmd, (CANOPY_MAP_SIZE.width + 7) / 8, (CANOPY_MAP_SIZE.height / 16 + 7) / 8, 1);
+            }
             // Plants pushed aside by bodies (D-W8), read by the ray march.
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, interactionPipeline_);
             vkCmdDispatch(cmd, (INTERACTION_SIZE.width + 7) / 8, (INTERACTION_SIZE.height + 7) / 8, 1);

@@ -15,6 +15,7 @@ void main() {
     int phase = ORDER[uint(U.origin.w) & 15u];
     ivec2 p = ivec2(gl_GlobalInvocationID.xy) * 4 + ivec2(phase & 3, phase >> 2);
     if (any(greaterThanEqual(p, CLOUD_MAP_SIZE))) return;
+    if (p.y < CLOUD_MAP_SIZE.y / 2 && cameraWorldMeters().y < A.clouds.z) return; // cleared by clouds_advect.comp
     vec2 uv = (vec2(p) + 0.5) / vec2(CLOUD_MAP_SIZE);
     vec3 rd = cloudMapDir(uv);
     // Per texel a random start, then the golden ratio sequence over its refreshes: evenly spread offsets, so the

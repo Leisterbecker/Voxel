@@ -8,6 +8,7 @@
 #include "WeatherTest.hpp"
 #include "creatures/CreatureCatalog.hpp"
 #include "creatures/CreatureTest.hpp"
+#include "player/PlayerCatalog.hpp"
 
 #include "audio/Synth.hpp"
 #include "core/Log.hpp"
@@ -20,10 +21,12 @@ int main(int argc, char** argv) {
     try {
         const game::LaunchOptions options = game::LaunchOptions::parse(argc, argv);
         if (!options.map.empty()) return game::writeWorldMap(options);
+        if (!options.find.empty()) return game::findPlace(options);
         if (!options.planetMap.empty()) return game::writePlanetMap(options);
         if (!options.catalog.empty()) return game::writeStructureCatalog(options);
         if (!options.creatureCatalog.empty())
             return game::creatures::writeCreatureCatalog(options.creatureCatalog, options.catalogFilter, 1);
+        if (!options.playerCatalog.empty()) return game::player::writePlayerCatalog(options.playerCatalog);
         if (options.creatureTest > 0.0) return game::creatures::runCreatureTest(options);
         if (options.streamTest > 0.0) return game::runStreamTest(options);
         if (!options.compare.empty()) return game::compareRuns(options);

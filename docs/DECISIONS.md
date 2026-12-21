@@ -1615,6 +1615,30 @@ Auswahl; Ufer/Moor dürfen auf ihnen entstehen):
   entstehen Dickichte, die Ebene `large` setzt höchstens einen Strauch je 7-m-Zelle.
 - Offen: Polarnacht-/Permafrostdetails,
   eigene Steppe/Wüste/Mittelmeer/Savanne/Tropen (nächste Blöcke).
+
+## D-T6 – Tracy-GPU-Zonen aus den vorhandenen Zeitstempeln
+Statt `TracyVkZone` um jeden Durchgang (eigener Query-Pool, Makros in der Befehlsaufzeichnung, Abhängigkeit des
+Renderers von Tracy-Headern) gibt der Profiler die Timestamp-Queries, die der Renderer ohnehin je Durchgang liest
+(D-T5), über Tracys manuelle GPU-API weiter (`prof::gpuTimeline`, C-API `___tracy_emit_gpu_*_serial`). Der Renderer
+braucht dafür nur zwei Zeilen: einen Kalibrier-Zeitstempel beim Start (`prof::gpuTimelineStart`, gleicht GPU- und
+CPU-Uhr ab, nur mit `VOX_TRACY`) und den Aufruf nach dem Auslesen. Der Kontext ist an den Render-Thread gebunden
+(Zonenenden der C-API tragen keine Thread-ID); im „on demand“-Modus wird ein Bild ganz oder gar nicht gesendet.
+Grenzen: nur die Durchgangsgrenzen, die der Renderer misst (feinere Zonen brauchen dort weitere Zeitstempel); keine
+Nachkalibrierung, über sehr lange Sitzungen können GPU- und CPU-Uhr leicht auseinanderlaufen.
+
+## D-T7 – Suche nach dem nächsten Biom, Mikrobiom oder Ort
+Kartenpanel, Konsole (`find`, `goto`, `map.find`) und `--find` (ohne GPU) nutzen dieselbe Suche (`game/WorldSearch`):
+quadratische Ringe aus 512-m-Kacheln um den Spieler, je Kachel ein Job. Biome tasten die Kachel auf einem 8-m-Raster mit
+`sampleSurfaceGrid` ab (Mikrobiom-Flecken sind 50–100 m groß), Orte fragen `pointsOfInterest` um die Kachel und behalten
+nur, was in ihr liegt. Nach jedem Ring endet die Suche, sobald der beste Fund näher liegt als alles Ungesuchte (Ring r+1
+ist mindestens r Kacheln entfernt). Ein Biom umfasst seine Mikrobiome; Funde an Land haben Vorrang vor solchen unter
+Wasser; Orte werden wie bei `tp <ort>` 6 m daneben angesteuert. Die Liste der Ortsarten liefert
+`WorldGenerator::pointOfInterestKinds()` (einzige Änderung am Generator, nur lesend).
+Kosten: In bekannten Gegenden antwortet die Suche in Millisekunden. Neue Gebiete kosten je 2-km-Hydrologie-Kachel etwa
+1,5 s auf einem Kern; die Jobs laufen parallel, die Karte zeigt den Fortschritt und kann abbrechen. Ohne GPU auf 4 Kernen
+dauert eine erfolglose Biomsuche über 3 km etwa 8 s. Standard-Umkreis deshalb 5 km (Regler bis 20 km). Einige Ortsarten
+haben in `worldgen.json` noch keine deutsche Bezeichnung (`tower`, `ruins` …) und erscheinen mit ihrer ID.
+
 ### D-G23 Landschaftsräume mit Charakter (Landschaftscharakter 1)
 Erster Schritt aus `docs/ideas/landschaftscharakter.md`. Neues Modul `engine/world/Landscape.*`, Parameter und Typen in
 `biomes.json` → `landscapes`. Nur mit Planetenkarte; ohne sie bleibt `--map` bitgleich zu `main` (geprüft für `biomes`,
@@ -1697,3 +1721,165 @@ bleiben gemeinsam mit dem Bereich Welt. Daten in `assets/caves.json`: Parameter 
 Konstruktor bekommt `caves.json` als dritten Parameter; Konsole `set caves.<pfad>`. Der Umbau ist bitgleich (Chunks auf
 Ebene 0–3 an 8 Orten bis 120 m Tiefe, Punktabfragen, `--find-caves`, Karten `underground`/`caves`; Prüfprogramm
 `docs/history/caves/tools/chunkhash.cpp`).
+
+## D-R14 – Gras nach der Phänologie
+Anschluss von D-R11 an das braune Gras der Phänologie (D-W17, `phenoPlants.w` = `grassDry`: Winterruhe und Trockenheit).
+* **Trockenfarbe statt Phase**: Die Grasfarbe ist ein Gemisch, kein Punkt auf der Jahreskurve – `grassDry` sagt, *wie
+  viel* braun ist (Winter 0,6 = `winterBrown`, Dürre bis 1). Deshalb bekommt die Kurve eine Farbe für trockenes,
+  ruhendes Gras (`seasons.grass.dry`, mit `ref` wie die Stützstellen skaliert), und der Shader mischt
+  `mix(Grün, dry, grassDry)`. Ein Abbilden auf die Phasenachse wie beim Laub (D-R13) hätte die Dürre im Sommer nicht
+  darstellen können.
+* **Grün aus der Kurve**: erste Jahreshälfte Phase 0,3 + 0,14 × Austrieb der Bäume (frisches Frühjahrsgrün, solange die
+  Bäume austreiben, danach die eigene Farbe), zweite Hälfte 0,66 (eigene Farbe). Das Ergrünen selbst kommt über das
+  Abnehmen von `grassDry`. Streuung: Rauschen über ≈ 6 m als Höhenversatz, Flecken werden an verschiedenen Tagen grün
+  oder braun.
+* Puffer Binding 31: 6 vec4 je Material (`SEASON_STRIDE`, `GpuSeason::dry`, w > 0 = Gras). `grass_cold` und
+  `mountain_grass` hängen jetzt ebenfalls an der Kurve „grass“ (Sommerfarbe unverändert).
+* Nur mit `renderer.phenology` (Spiel, oder 2 in Skripten); ohne Phänologie gilt die alte Kurve mit Winterstützstelle.
+  Skripte und Vergleichsbilder bleiben im Hochsommer unverändert.
+* Test: `--exec "set renderer.phenology 2; weather day 3"` (Winter), `day 12` (Ergrünen), `day 22` (Sommer, ggf. Dürre).
+* Kosten: eine Phänologie-Abfrage und eine zweite Kurvenauswertung je Treffer auf Gras, nur mit Phänologie.
+
+### D-G25 Regionale Wasserkarte: große Seen (Gewässer I)
+Wunsch des Nutzers: Seen in allen Größen bis zu Riesenseen. Die Hydrologie (D27) rechnet je 2-km-Kachel mit 0,8 km Rand;
+jedes Becken, das größer ist, läuft über den Kachelrand ab: Große Seen wurden an Kachelgrenzen eckig abgeschnitten oder
+mit geraden Kerben durchbrochen. Neues Modul `engine/world/RegionalWater.*`, Parameter `worldgen.json` →
+`hydrology.regional`. Nur mit Planetenkarte; ohne sie ist `--map` bitgleich zu `main` (geprüft für `biomes`, `height`).
+- **Grobe Karte**: Kacheln von 32 km mit 12 km Rand auf 128 m (`cellSize`, `tileSize`, `margin`), bei Bedarf gebaut und
+  zwischengespeichert (≈ 200 ms je Kachel). Gelände ohne Hügel, alte Bergkämme und Detail (`baseFn(coarse)`), die ein
+  128-m-Raster nur zu Rauschen verfälschen würde. Priority-Flood → Spiegel jedes geschlossenen Beckens, Abflussbaum,
+  Einzugsgebiete (nach Niederschlag gewichtet).
+- **Eindeutig**: Ein See gehört der Kachel, in deren Kern sein tiefster Punkt liegt; Becken, die den Rand ihres
+  Kachelrasters berühren, werden verworfen (ihr Spiegel wäre ein Randeffekt). Jede Kachel, die einen See sieht, sieht
+  also denselben ganzen See. Seen > ≈ 12 km über den Kern hinaus fehlen deshalb (selten).
+- **Welche Becken Wasser behalten** (ab `minArea` 0,5 km²; kleinere bleiben der feinen Hydrologie): Zufall mit
+  `keep` [0,15 flach, 0,35 tief ab `deepDepth` 25 m], nur ab `minDepth` 5 m, ausreichend Niederschlag (`minRain`) und
+  kompakt (`minCompact` 0,15: Fläche / Kreis um die fernste Zelle) – lange, dünne Becken sind geflutete Talböden, die ein
+  Fluss entwässert. Tiefe Becken stauen höchstens `maxDepth` 80 m (dann ohne Überlauf).
+  Verworfen: alle tiefen Becken behalten (16 % der Fläche Wasser), alle behalten (9 %, dazu Schlangenseen in Talböden).
+- **Nicht behaltene Becken** werden entwässert: Kerbe durch den Rand bis `carveMax` 20 m tief (fällt außerhalb mit
+  `carveSlope`), was tiefer liegt, verlandet (flacher Beckenboden knapp unter dem neuen Überlauf; die feine Hydrologie
+  macht daraus nasse Senken). Ergebnis Seed 1337, 100 × 100 km um den Start: 40 Seen, 3,1 % der Fläche, größter 205 km²
+  (29 × 23 km), dazu wie bisher die kleinen Seen, Weiher und Moore der feinen Hydrologie.
+- **Einbindung in die feine Hydrologie**: Sie holt je Kachel Seespiegel (`lakeGrid`, Seezellen + `reach` 96 m) und
+  Geländeänderung (`carveGrid`) der regionalen Karte. Seezellen unter dem Spiegel sind Auslässe wie das Meer
+  (`priorityFlood` mit Auslasshöhe je Zelle): Flüsse enden im See, keine Erosion oder Kerbe darin, das Ufer folgt dem
+  feinen Gelände mit den wasserdichten Zonen (D-G3), flache Ränder werden zu Inseln und Buchten. Der **Abfluss** wird
+  am Überlauf (zwei grobe Zellen unterhalb) mit dem ganzen Einzugsgebiet des Sees eingespeist und vom Ufer bis dorthin
+  als Flussstrecke gezeichnet (der See ist Auslass, kein feiner Fluss verlässt ihn).
+- Kosten: feine Hydrologie-Kachel ≈ +8 % (499 statt 461 ms), Spaltenabfrage unverändert.
+- Werkzeug `docs/history/worldgen/tools/lakes.cpp` (Seen, Kerben, Verlandung als Bild, Liste mit Größe, Tiefe,
+  Einzugsgebiet); `WorldGenerator::regionalWater()` für andere Systeme (`lakesNear`, `lakeLevel`).
+- Offen: Gewässerstil je Landschaftsraum (Seenplatte, Moor, Aue, Karst), Trogtalseen, große Ströme aus der regionalen
+  Abflusskarte (heute reicht ein Fluss nur so weit, wie die feine Kachel sein Einzugsgebiet sieht).
+
+## D-P1 – Eigener Körper in der Ego-Perspektive, Kamera sitzt im Kopf
+Der Nutzer wünscht sich, den eigenen Körper aus der Ego-Perspektive zu sehen. Der Spieler bekommt deshalb einen
+Voxelkörper wie die Tiere (D-C2) und wird als Voxel-Instanzen gezeichnet (D-R3). Dadurch wirft er Schatten, ist in
+Spiegelungen zu sehen und lässt sich aus der dritten Person zeigen.
+* **Modell** (`game/player/PlayerBody.*`, `assets/player.json`): 13 starre Teile (Becken, Rumpf, Kopf, Ober-/Unterarme
+  mit Händen, Ober-/Unterschenkel, Füße) zu 2,5 cm, Proportionen in Metern, eigene Palette (Farben werden wie bei
+  den Tieren beim Laden zu Materialien). Die Füße sind eigene Teile und bleiben beim Beugen flach. Datenstrukturen
+  `CreatureModel`/`ModelPart`/`composePose` aus creatures werden mitbenutzt; der CPU-Katalog der Tiere
+  (`creatures::renderSheet`) ist dafür öffentlich.
+* **Pose** (`poseBody`) aus einem kleinen Animationszustand (`BodyAnim`): Gangphase nach zurückgelegtem Weg
+  (Schrittlänge wächst mit dem Tempo), Ducken, Landestoß, Sprung, Schwimmen, Armschwung beim Abbauen/Bauen, Kopf und
+  Rumpf drehen zur Blickrichtung, die Füße folgen erst ab 49° Verdrehung. Die Hüfthöhe ergibt sich aus der Beugung,
+  sodass die Füße unter der Hüfte bleiben.
+* **Kamera im Kopf** (`game/player/PlayerCamera.*`, Komponente `CameraRig`): Das Auge sitzt am Halsgelenk der
+  gestellten Figur plus Kopfversatz in Blickrichtung (`eyeInBody`). Wippen beim Gehen, Ducken und Landestoß bewegen
+  Körper und Kamera deshalb gleich, nichts wird doppelt modelliert. Dazu kommen: leichte Seitenneigung je Schritt,
+  Sichtfeld beim Rennen (+7°), langsames Schaukeln im Wasser, Neigung in Flugkurven (nur interaktiv).
+  Landestoß = gedämpfte Feder in Teilschritten ≤ 1/240 s (bei lavapipe-Bildraten schwang ein einfacher Euler-Schritt
+  ungedämpft). Der Kopf ist in der Ego-Sicht ausgeblendet. Beim Blick nach unten neigt sich der Nacken vor
+  (`eyeForwardDown`), damit das Auge vor der Brust bleibt; `--player-catalog` prüft für alle Posen × Blickrichtungen,
+  dass das Auge ≥ 1 Modellvoxel vom Körper entfernt ist (aktuell ≥ 4,9 cm).
+* **Flugmodus = Zuschauer**: Fliegend (Bookmarks, Szenen, Kamerapfade, `--fly`) liegt das Auge wie bisher genau
+  `eyeHeight` über den Füßen und der Körper ist ausgeblendet, damit Regressionsbilder und Bookmarks unverändert
+  bleiben. Bild und Uniforms nehmen Rechts-/Oben-Vektor und Sichtfeld aus `CameraView` (Neigung).
+* **Ducken** ändert die Kollisionshöhe (`player.camera.crouchHeight`, 1,25 m); Aufstehen nur, wenn über dem Kopf Platz
+  ist (`PlayerSystem::updateStance`, `CharacterController::overlaps`), sonst bleibt man geduckt.
+* **Dritte Person** mit Taste V (`--third-person`, `player.camera.thirdPerson`): 3 m hinter dem Kopf, vor Wänden
+  eingezogen. Prüfen: `--camera-log cam.csv` (eine Zeile je Bild) und `scripts/plot_camera.py cam.csv kurven.ppm`.
+* Offen: Werkzeug in der Hand, Haltung beim Klettern und Leitern, der Kopfschatten fehlt in der Ego-Sicht (der Kopf
+  ist dort ganz ausgeblendet, eine Instanz „nur Schatten“ bräuchte Rendering), Anpassung des Aussehens.
+
+## D-W21 – Wolken von oben und von innen
+Bisher deckte die Wolkenkarte (D-W12) nur die obere Halbkugel; über der Wolkenbasis galt die alte flache Schicht,
+Wolken lagen nie vor Gelände.
+- **Karte über die ganze Kugel**: 1536 × 768 statt 1536 × 384, `v = 0,5 + 0,5 · sign(y) · √|y|` (die obere Hälfte so
+  fein wie bisher). `cloudSegment` liefert das Stück eines Strahls in der Schicht von unten, aus der Schicht heraus
+  (nach unten bis zur Basis) und von oben (in die Oberseite hinein); `marchClouds` marschiert es. Unter der Basis bleibt
+  die untere Hälfte leer: `clouds_advect.comp` löscht sie nur, `clouds.comp` überspringt sie (Kosten wie vorher, auf
+  lavapipe Wolken-Pass +9 % im Rauschen der Messung).
+- **Himmel**: `cloudsAlong` nimmt die Karte auch über der Basis (die flache Schicht nur noch mit `clouds.steps 0`); unter
+  dem Horizont erscheint so das Wolkenmeer. Himmelspixel unter dem Horizont werden nur bis zur Schicht vernebelt
+  (`skyHazeDistance`), sonst lagen die Wolken unter der Kamera im Dunst von 30 km.
+- **Wolken vor Gelände** (`applyCloudsToSurface` im Composite, vor dem Dunst): Ein Bodentreffer hinter dem Eintritt in
+  die Schicht bekommt den Anteil der Wolken des Strahls, der vor ihm liegt – als ob sie gleichmäßig über das
+  Schichtstück verteilt wären (Durchlass T^f, Streulicht anteilig). Gipfel verschwinden in Wolken, Täler unter einer
+  Decke, Gelände aus einer Wolke heraus ist vernebelt. Ohne zusätzliche Karte; bei einzelnen Haufenwolken weit hinter
+  dem Treffer ist die Gleichverteilung grob.
+- Geprüft: `overview.json` vorher/nachher ohne Bildunterschiede; über Haufenwolken (3200 m) erstmals Wolken unter der
+  Kamera; Schichtwolken (1700 m, Decke darunter) als geschlossenes Wolkenmeer; tief gelegte Decke (Basis 25 m über dem
+  Bezug) – ferne Hügel versinken in der Wolke, vorher klarer Himmel.
+- Offen: Kumulus von oben wirken flach und gleichmäßig hell (gleich hohe Oberseiten, Licht ohne Kuppenschattierung) –
+  eigenes Abstimmungsstück; Gelände jenseits der Clipmap fehlt aus großer Höhe (Fernfeld, Rendering); Wolkenschatten
+  im Himmelslicht.
+
+## D-R15 – Laub am Boden als Farbschicht
+Rendering-Plan Punkt 4 („Bodenauflagen“, Laub zuerst), Daten aus der Phänologie (D-W17: `ground.x` Streutiefe unter
+Laubkronen, `ground.y` mittleres Alter).
+* **Farbschicht statt Höhenfeld**: Die Streu ist 1–5 cm tief, ein Voxel 10 cm. Säulen wie beim Schnee (D-R6) hätten
+  kaum sichtbares Relief gebracht, aber einen eigenen Pass und Schnitttests gekostet. Stattdessen zeigen die nach oben
+  zeigenden Flächen fester Böden (kein Pflanzen-, Wasser-, Laub-, Leucht- oder Schneematerial) ein Muster aus
+  Einzelblättern feiner als ein Voxel (`litterAlbedo`, `shaders/litter.glsl`): zwei versetzte Zelllagen von
+  `leafSize`, je Zelle eine Ellipse mit Zufallsgröße, -versatz und -drehung, vorhanden mit der Wahrscheinlichkeit der
+  Bedeckung. Ist ein Pixel größer als ein Blatt, gilt die Mittelfarbe (kein Flimmern im TAA).
+* **Wo**: Kronenkarte (`canopy_map.comp`, Binding 32, 512² Texel à 0,5 m = 256 m um die Kamera, weltfest toroidal wie
+  die Niederschlagskarte, je Bild 1/16 der Zeilen): Strahl von oben bis zum ersten festen Voxel (Pflanzen übersprungen);
+  ist es ein laubwerfendes Material (`MAT_DECIDUOUS`), merkt sich der Texel dieses Material. Der Pass liest die Kronen
+  **wie gespeichert** (`LEAVES_ALWAYS` schaltet `leafBare` ab): Kahl im Winter markieren sie weiter, wo ihr Laub liegt.
+  Eigene Karte statt eines Kanals in der Niederschlagskarte, weil diese die kahlen Kronen als durchlässig sehen muss
+  (Regen fällt hindurch) und zum Bereich Wetter gehört. Gelesen bilinear an einem um bis zu 0,8 m verrauschten Punkt →
+  ausgefranste Ränder; Verwehungen über ein Rauschen von ≈ 2 m.
+* **Menge, Farbe, Alter**: Bedeckung = Kronenanteil × Verwehung × Streutiefe / `fullDepth` (höchstens 0,92, etwas Boden
+  bleibt sichtbar). Frische Blätter = Herbststützstelle (Phase 0,8) der Kronenkurve, 30 % zu Braun gedämpft – Eiche braun,
+  Ahorn rot, Birke gelb, Buche orange; das Alter mischt zu Dunkel-Graubraun, je Blatt gestreut (frisches und altes Laub
+  gemischt).
+* Vor dem Wetter angewandt: Schnee deckt das Laub, Regen dunkelt es. Im Abprall nur die Mittelfarbe.
+* **Nur mit Phänologie** (`renderer.phenology`, Spiel; in Skripten 2): ohne sie läuft auch der Kartenpass nicht,
+  Vergleichsbilder bleiben gleich. `settings.json` → `renderer.leafLitter` (`strength`, `leafSize` 0,05 m,
+  `fullDepth` 0,015 m), live `renderer.leafLitter.*`. `U.litter` am Ende von `FrameUniforms`.
+* Test: `--exec "set renderer.phenology 2; weather day 33"` (frisches Laub), `day 5` (altes Laub im Winter), mit
+  `set renderer.leafLitter.strength 0` als Gegenprobe; Ort z. B. `--pos 474.7,327.2,-21.3` (Jungwald) mit Blick nach unten.
+* Grenzen: kein Relief, keine Haufen; Kronen außerhalb der Karte (> 128 m) legen kein Laub; Laub fällt auch auf
+  Felsen und Dächer unter Kronen (gewollt); Nadelbäume legen keine Streu.
+
+### D-G26 Gewässerstil je Landschaftsraum (Gewässer II)
+Wunsch des Nutzers: jede Landschaft mit eigener Individualität, Seenplatten, Moore als Landschaft, Seltenheit und
+Dichte wie in realer Geographie. Bis D-G25 galten überall dieselben Gewässerregeln.
+- **Gewässerstil** (`biomes.json` → `landscapes.types[].effects.water`, `WaterStyle` in `RegionalWater.hpp`): Faktoren
+  auf die Regeln beider Hydrologien, mit den Gewichten der Landschaftsräume überblendet (`WorldGenerator` gibt eine
+  reine Funktion `waterStyle(x, z)` an die Hydrologie): `lakes` (Anteil der regionalen Becken mit See, feine Becken
+  See statt Moor), `compact` (Mindest-Kompaktheit, klein = lange Rinnenseen), `breach` (Durchbruchtiefe der feinen
+  Senken), `ponds`, `streams` (nötiges Einzugsgebiet eines Bachs, groß = Trockentäler), `springs`, `wet` (Nässe
+  verlandeter Senken), `silt` (große Becken verlanden statt Kerbe), `fen` (flache Talniederungen mit viel Abfluss
+  werden Niedermoor: Nässe aus Neigung und Abflussindex), `kettles` (siehe unten). Regional am tiefsten Punkt des
+  Beckens, fein auf einem weltfesten Raster alle 8 Zellen (bilinear; gleiche Ecken ergeben exakt den Wert).
+- **Toteis-Relief** (`worldgen.json` → `kettles`, `WorldGenerator::kettles`): Mulden aus zwei Oktaven Wertrauschen
+  (1,4 km und 450 m, untere 8 % der Verteilung) senken das Grundgelände um bis zu `kettles` Meter. Ohne das hat eine
+  Seenplatte keine Becken zum Füllen (erster Versuch nur mit `lakes` × 6: kaum Unterschied). Teil der Grundhöhe vor
+  beiden Hydrologien; die Landschaft wird nur im Rauschtail gefragt (sonst ein Rauschwert je Spalte).
+  Die Landschaftstypen ändern damit zum ersten Mal die Höhe – nur dort, wo `kettles` gesetzt ist.
+- **Neue Typen**: Seenplatte (`lake_district`, gemäßigt, unter 500 m: Seen × 6, Rinnenseen, Durchbruch × 0,08,
+  Weiher × 3, Mulden 24 m, Kiefer/Buche/Erle), Moor- und Bruchland (`fen_land`, feucht: Seen × 0,35, große Becken
+  verlanden, Niedermoor in Talniederungen, Erle/Birke/Weide, Totholz), Karst-Hochfläche (`karst_plateau`, ab 380 m:
+  kaum Seen und Weiher, Bäche erst ab fünffachem Einzugsgebiet, Quelltöpfe × 4, Trockenrasen und Wacholder, Felsnadeln
+  und -bögen). Bestehende Typen: Kiefern-Flechtentaiga (Seen × 3, Rinnenseen, Mulden 10 m), Birkenland (Seen × 2),
+  Kiefern-Sandplatte (Seen × 1,6, Mulden 6 m), Heide (Heideweiher), Fichten-Bergland (Seen × 0,7), Feldflur (× 0,6).
+- Anteile auf 300 × 300 km um den Start: Seenplatte 3,4 %, Moorland 5,6 %, Karst 4,9 %. Im Kern des Moorraums
+  ≈ 10 % Feuchtgebiet (vorher 2 %).
+- Ohne Planetenkarte bitgleich (`--map` biomes/height). Bookmarks/Szenen: 21 Kamerahöhen nachgeführt, darunter
+  `felsbogen` (−15 m) und eine Moos-Szene (−24 m), die jetzt in Mulden der Seenplatte bei Mühlbach liegen.
+- Offen: Auen mit Altarmen, Verlandungszonen (Schilfgürtel als Band, weniger Inselchen an flachen Ufern), Trogtalseen.

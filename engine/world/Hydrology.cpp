@@ -25,46 +25,6 @@ float smooth01(float e0, float e1, float x) {
     return t * t * (3.0f - 2.0f * t);
 }
 
-// Priority-flood: fills depressions, returns receivers (drainage tree), pop order (outlets first) and filled heights.
-// Outlets are the grid border and every cell below sea level.
-void priorityFlood(const std::vector<float>& h, int n, float sea, std::vector<float>& filled, std::vector<int>& recv,
-                   std::vector<int>& order) {
-    const size_t N = static_cast<size_t>(n) * n;
-    filled.assign(N, 0.0f);
-    recv.assign(N, -1);
-    order.clear();
-    order.reserve(N);
-    std::vector<u8> done(N, 0);
-    using Item = std::pair<float, int>;
-    std::priority_queue<Item, std::vector<Item>, std::greater<Item>> pq;
-    for (int j = 0; j < n; ++j)
-        for (int i = 0; i < n; ++i) {
-            const int k = i + j * n;
-            if (i == 0 || j == 0 || i == n - 1 || j == n - 1 || h[k] < sea) {
-                filled[k] = h[k];
-                done[k] = 1;
-                pq.push({h[k], k});
-            }
-        }
-    constexpr float EPS = 1e-3f;
-    while (!pq.empty()) {
-        const auto [hc, k] = pq.top();
-        pq.pop();
-        order.push_back(k);
-        const int i = k % n, j = k / n;
-        for (int d = 0; d < 8; ++d) {
-            const int ni = i + DX[d], nj = j + DZ[d];
-            if (ni < 0 || nj < 0 || ni >= n || nj >= n) continue;
-            const int nk = ni + nj * n;
-            if (done[nk]) continue;
-            done[nk] = 1;
-            filled[nk] = std::max(h[nk], hc + EPS);
-            recv[nk] = k;
-            pq.push({filled[nk], nk});
-        }
-    }
-}
-
 struct Node {
     vec2 p;
     float water, area;
@@ -103,8 +63,49 @@ float valueNoise(double x, double z, double spacing, u64 seed) {
 
 } // namespace
 
-Hydrology::Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelVox, BaseFn base)
-    : voxelSize_(voxelSize), sea_(seaLevelVox), base_(std::move(base)) {
+void hydro::priorityFlood(const std::vector<float>& h, int n, float sea, std::vector<float>& filled, std::vector<int>& recv,
+                          std::vector<int>& order, const float* outlet) {
+    const size_t N = static_cast<size_t>(n) * n;
+    filled.assign(N, 0.0f);
+    recv.assign(N, -1);
+    order.clear();
+    order.reserve(N);
+    std::vector<u8> done(N, 0);
+    using Item = std::pair<float, int>;
+    std::priority_queue<Item, std::vector<Item>, std::greater<Item>> pq;
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i) {
+            const int k = i + j * n;
+            if (i == 0 || j == 0 || i == n - 1 || j == n - 1 || h[k] < (outlet ? outlet[k] : sea)) {
+                filled[k] = h[k];
+                done[k] = 1;
+                pq.push({h[k], k});
+            }
+        }
+    constexpr float EPS = 1e-3f;
+    while (!pq.empty()) {
+        const auto [hc, k] = pq.top();
+        pq.pop();
+        order.push_back(k);
+        const int i = k % n, j = k / n;
+        for (int d = 0; d < 8; ++d) {
+            const int ni = i + DX[d], nj = j + DZ[d];
+            if (ni < 0 || nj < 0 || ni >= n || nj >= n) continue;
+            const int nk = ni + nj * n;
+            if (done[nk]) continue;
+            done[nk] = 1;
+            filled[nk] = std::max(h[nk], hc + EPS);
+            recv[nk] = k;
+            pq.push({filled[nk], nk});
+        }
+    }
+}
+
+Hydrology::Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelVox, BaseFn base, BaseFn regionalBase,
+                     WaterStyleFn style)
+    : voxelSize_(voxelSize), sea_(seaLevelVox), base_(std::move(base)), style_(std::move(style)) {
+    if (regionalBase && cfg.contains("regional") && cfg["regional"].value("enabled", false) && cfg.value("enabled", false))
+        regional_ = std::make_unique<RegionalWater>(cfg["regional"], voxelSize, seaLevelVox, std::move(regionalBase), style_);
     static std::atomic<u64> instances{0};
     instanceId_ = ++instances;
     enabled_ = cfg.value("enabled", false);
@@ -254,11 +255,83 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
     base_(h0.data(), datum.data(), rainF.data(), t->x0, t->z0, n, cellVox_);
     std::vector<float> h = h0;
 
+    // Regional lakes (D-G25): cells below the level of a large lake are outlets like the sea; rivers end in them.
+    // `outlet` is the level below which a cell is open water that drains the land (sea level elsewhere).
+    std::vector<float> outlet(N, sea_), regional, inflow;
+    struct Outflow {
+        std::vector<vec2> path; // lake shore .. inflow cell (voxels)
+        float level, area;      // lake level (voxels), catchment (cells)
+        int cell;               // inflow cell
+    };
+    std::vector<Outflow> outflows;
+    const float* outletPtr = nullptr;
+    if (regional_ && regional_->enabled()) {
+        regional.resize(N);
+        regional_->lakeGrid(regional.data(), t->x0, t->z0, n, cellVox_);
+        // Notches of large basins the regional map drained (lowered terrain, part of this tile's delta).
+        std::vector<float> carve(N);
+        regional_->carveGrid(carve.data(), t->x0, t->z0, n, cellVox_);
+        for (size_t k = 0; k < N; ++k) h[k] += carve[k];
+        for (size_t k = 0; k < N; ++k) outlet[k] = std::max(sea_, regional[k]);
+        outletPtr = outlet.data();
+        // The outflowing river carries the water of the lake's whole catchment, most of it from beyond this tile.
+        std::vector<RegionalWater::Lake> lakes;
+        const double x1 = static_cast<double>(t->x0 + static_cast<i64>(n - 1) * cellVox_);
+        const double z1 = static_cast<double>(t->z0 + static_cast<i64>(n - 1) * cellVox_);
+        regional_->lakesNear(static_cast<double>(t->x0), static_cast<double>(t->z0), x1, z1, lakes);
+        const float cellKm2 = (cellVox_ * voxelSize_) * (cellVox_ * voxelSize_) / 1e6f;
+        for (const RegionalWater::Lake& l : lakes) {
+            if (l.catchment <= 0.0f) continue;
+            const int i = static_cast<int>(std::lround((l.outlet.x - static_cast<float>(t->x0)) / cellVox_));
+            const int j = static_cast<int>(std::lround((l.outlet.y - static_cast<float>(t->z0)) / cellVox_));
+            if (i < 1 || j < 1 || i >= n - 1 || j >= n - 1) continue;
+            const int k = i + j * n;
+            if (h[k] < outlet[k]) continue;
+            if (inflow.empty()) inflow.assign(N, 0.0f);
+            inflow[k] += l.catchment / cellKm2;
+            outflows.push_back({l.outflow, l.level, l.catchment / cellKm2, k});
+        }
+    }
+
+    // Water style of the landscape (D-G26) on a grid every 8 cells (world-aligned, so neighbouring tiles agree),
+    // bilinear in between. Without a style function every factor is exactly 1.
+    constexpr int SS = 8;
+    const int sm = (n - 1) / SS + 2;
+    std::vector<WaterStyle> sgrid;
+    if (style_) {
+        sgrid.resize(static_cast<size_t>(sm) * sm);
+        for (int j = 0; j < sm; ++j)
+            for (int i = 0; i < sm; ++i)
+                sgrid[i + static_cast<size_t>(j) * sm] =
+                    style_(static_cast<double>(t->x0 + static_cast<i64>(i) * SS * cellVox_), static_cast<double>(t->z0 + static_cast<i64>(j) * SS * cellVox_));
+    }
+    auto styleAt = [&](int k) -> WaterStyle {
+        if (sgrid.empty()) return WaterStyle{};
+        const int ci = k % n, cj = k / n;
+        const int i = ci / SS, j = cj / SS;
+        const float fx = static_cast<float>(ci - i * SS) / SS, fz = static_cast<float>(cj - j * SS) / SS;
+        const WaterStyle &a = sgrid[i + static_cast<size_t>(j) * sm], &b = sgrid[i + 1 + static_cast<size_t>(j) * sm];
+        const WaterStyle &c = sgrid[i + static_cast<size_t>(j + 1) * sm], &d = sgrid[i + 1 + static_cast<size_t>(j + 1) * sm];
+        auto bl = [&](float WaterStyle::*f) {
+            const float u = a.*f + (b.*f - a.*f) * fx, v = c.*f + (d.*f - c.*f) * fx; // exact where the corners agree
+            return u + (v - u) * fz;
+        };
+        WaterStyle s;
+        s.lakes = bl(&WaterStyle::lakes), s.compact = bl(&WaterStyle::compact), s.breach = bl(&WaterStyle::breach);
+        s.ponds = bl(&WaterStyle::ponds), s.streams = bl(&WaterStyle::streams), s.springs = bl(&WaterStyle::springs);
+        s.wet = bl(&WaterStyle::wet), s.silt = bl(&WaterStyle::silt), s.fen = bl(&WaterStyle::fen);
+        return s;
+    };
+
     std::vector<float> filled, area(N);
     std::vector<int> recv, order;
     auto rain = [&](float hh) { return 1.0f + rainMountain_ * std::clamp((hh - sea_) / rainHeight_, 0.0f, 1.0f); };
+    auto priorityFlood = [&](const std::vector<float>& hh, int nn, float sea, std::vector<float>& f, std::vector<int>& r,
+                             std::vector<int>& o) { hydro::priorityFlood(hh, nn, sea, f, r, o, outletPtr); };
     auto accumulate = [&] {
         for (size_t k = 0; k < N; ++k) area[k] = rain(h[k] - datum[k]) * rainF[k];
+        if (!inflow.empty())
+            for (size_t k = 0; k < N; ++k) area[k] += inflow[k];
         for (auto it = order.rbegin(); it != order.rend(); ++it)
             if (recv[*it] >= 0) area[recv[*it]] += area[*it];
     };
@@ -274,7 +347,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
         for (int j = 1; j < n - 1; ++j)
             for (int i = 1; i < n - 1; ++i) {
                 const int k = i + j * n;
-                if (filled[k] - h[k] <= lakeMinDepth_ || h[k] < sea_) continue;
+                if (filled[k] - h[k] <= lakeMinDepth_ || h[k] < outlet[k]) continue;
                 bool pit = true;
                 for (int d = 0; d < 8 && pit; ++d) pit = h[(i + DX[d]) + (j + DZ[d]) * n] >= h[k];
                 if (pit) pits.push_back(k);
@@ -287,6 +360,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             if (filled[p] - h[p] <= lakeMinDepth_) continue; // drained by an earlier notch? (filled is stale; check path)
             path.clear();
             float level = h[p], cut = 0.0f;
+            const float breachDepth = breachDepth_ * styleAt(p).breach;
             bool ok = false;
             for (int k = recv[p], steps = 0; k >= 0 && steps < maxSteps; k = recv[k], ++steps) {
                 level -= fall;
@@ -297,7 +371,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
                     break;
                 }
                 cut = std::max(cut, h[k] - level);
-                if (cut > breachDepth_) break;
+                if (cut > breachDepth) break;
                 path.emplace_back(k, level);
                 if (recv[k] < 0) {
                     ok = true; // reached an outlet (tile border)
@@ -325,12 +399,12 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
         accumulate();
         for (int k : order) {
             const int r = recv[k];
-            if (r < 0 || h[k] < sea_ || filled[k] > h[k] + lakeMinDepth_) continue;
+            if (r < 0 || h[k] < outlet[k] || filled[k] > h[k] + lakeMinDepth_) continue;
             const int di = std::abs(k % n - r % n) + std::abs(k / n - r / n);
             const float dist = cellVox_ * (di == 2 ? 1.4142f : 1.0f);
             const float F = erosionK_ * std::pow(area[k], erosionM_) * cellVox_ / dist / 8.0f;
             const float hn = (h[k] + F * h[r]) / (1.0f + F);
-            h[k] = std::max(hn, std::max(h[r], sea_ - 1.0f)); // never cut below the receiver (no new pits)
+            h[k] = std::max(hn, std::max(h[r], std::max(outlet[k], outlet[r]) - 1.0f)); // never cut below the receiver (no new pits)
         }
     }
     // Basins: connected regions where the flood fill stands above the terrain. Large deep ones stay lakes, some
@@ -341,7 +415,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
     {
         std::vector<int> comp(N, -1), stack;
         for (size_t s0 = 0; s0 < N; ++s0) {
-            if (comp[s0] >= 0 || h[s0] < sea_ || filled[s0] - h[s0] <= lakeMinDepth_) continue;
+            if (comp[s0] >= 0 || h[s0] < outlet[s0] || filled[s0] - h[s0] <= lakeMinDepth_) continue;
             const int id = static_cast<int>(s0);
             std::vector<int> cells;
             float maxDepth = 0.0f, rainSum = 0.0f;
@@ -358,7 +432,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
                     const int ni = i + DX[d], nj = j + DZ[d];
                     if (ni < 0 || nj < 0 || ni >= n || nj >= n) continue;
                     const int nk = ni + nj * n;
-                    if (comp[nk] >= 0 || h[nk] < sea_ || filled[nk] - h[nk] <= lakeMinDepth_) continue;
+                    if (comp[nk] >= 0 || h[nk] < outlet[nk] || filled[nk] - h[nk] <= lakeMinDepth_) continue;
                     comp[nk] = id;
                     stack.push_back(nk);
                 }
@@ -366,15 +440,17 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             const u64 hh = hash2(static_cast<i64>(id % n) + t->x0 / cellVox_, static_cast<i64>(id / n) + t->z0 / cellVox_, 0xB0D1);
             // Dry climate (D-G20): basins dry out instead of holding lakes or bogs.
             const bool moist = rainSum >= lakeMinRain_ * static_cast<float>(cells.size());
-            const bool lake = moist && maxDepth >= lakeDepth_ && cells.size() >= lakeArea_;
-            const bool pond = moist && !lake && maxDepth >= pondDepth_ && hashToFloat(hh) < pondChance_;
+            // Water style (D-G26): fens keep fewer open lakes (bog instead), lake districts more ponds.
+            const WaterStyle st = styleAt(id);
+            const bool lake = moist && maxDepth >= lakeDepth_ && cells.size() >= lakeArea_ && hashToFloat(hashCombine(hh, 7)) < st.lakes;
+            const bool pond = moist && !lake && maxDepth >= pondDepth_ && hashToFloat(hh) < pondChance_ * st.ponds;
             const bool bog = moist && cells.size() >= 10; // only larger basins become wetlands; small ones just silt up
             for (int k : cells) {
                 if (lake || pond) {
                     keepWater[k] = 1;
                 } else {
                     const float depth = filled[k] - h[k];
-                    if (bog) t->wet[k] = static_cast<u8>(std::clamp(depth / (pondDepth_ * 2.0f), 0.3f, 1.0f) * 255.0f);
+                    if (bog) t->wet[k] = static_cast<u8>(std::min(std::clamp(depth / (pondDepth_ * 2.0f), 0.3f, 1.0f) * st.wet, 1.0f) * 255.0f);
                     h[k] = filled[k] - 0.05f * depth; // silted up, a hair below the spill level
                 }
             }
@@ -401,6 +477,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
     for (size_t k = 0; k < N; ++k) {
         t->delta[k] = h[k] - h0[k];
         if (keepWater[k] && h[k] >= sea_ && filled[k] - h[k] > lakeMinDepth_) t->lake[k] = filled[k];
+        if (!regional.empty() && h[k] < regional[k] && regional[k] > sea_) t->lake[k] = regional[k];
     }
     // Lakes need some area: drop single-cell puddles (their noise detail would make them look random).
     for (size_t k = 0; k < N; ++k) {
@@ -447,7 +524,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
     std::vector<u8> isRiver(N, 0), visited(N, 0);
     std::vector<int> donors(N, 0);
     for (size_t k = 0; k < N; ++k)
-        if (area[k] >= streamArea_ && h[k] >= sea_) isRiver[k] = 1;
+        if (area[k] >= (sgrid.empty() ? streamArea_ : streamArea_ * styleAt(static_cast<int>(k)).streams) && h[k] >= outlet[k]) isRiver[k] = 1;
     for (size_t k = 0; k < N; ++k)
         if (isRiver[k] && recv[k] >= 0) donors[recv[k]]++;
 
@@ -479,7 +556,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             for (int j = 2; j < n - 2; ++j)
                 for (int i = 2; i < n - 2; ++i) {
                     const int k = i + j * n;
-                    if (h[k] < sea_) continue;
+                    if (h[k] < outlet[k]) continue;
                     const float own = slopeAt(k);
                     if (own > 0.5f) continue;
                     float steep = 0.0f;
@@ -492,6 +569,19 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
                     t->scree[k] = static_cast<u8>(v * 255.0f);
                 }
         }
+        // Fens (D-G26): in landscapes with a fen style, flat valley floors with much drainage are wet ground
+        // (Niedermoor, Erlenbruch) - not only silted basins.
+        if (!sgrid.empty())
+            for (int j = 1; j < n - 1; ++j)
+                for (int i = 1; i < n - 1; ++i) {
+                    const int k = i + j * n;
+                    if (h[k] < outlet[k] || isRiver[k] || t->lake[k] != NONE) continue;
+                    const float fen = styleAt(k).fen;
+                    if (fen <= 0.0f) continue;
+                    const float slope = std::sqrt(static_cast<float>(t->gradX[k]) * t->gradX[k] + static_cast<float>(t->gradZ[k]) * t->gradZ[k]) / 127.0f;
+                    const float v = fen * (1.0f - smooth01(0.08f, 0.22f, slope)) * smooth01(0.1f, 0.45f, t->flow[k] / 255.0f);
+                    t->wet[k] = std::max(t->wet[k], static_cast<u8>(std::min(v, 1.0f) * 255.0f));
+                }
         // Chamfer distance to the nearest stream or lake cell.
         std::vector<float> d(N, waterCap_);
         for (size_t k = 0; k < N; ++k)
@@ -532,20 +622,36 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
     t->bucketsPerSide = (n + bpc - 1) / bpc;
     t->buckets.assign(static_cast<size_t>(t->bucketsPerSide) * t->bucketsPerSide, {});
     const u64 seed = hashCombine(static_cast<u64>(tx) * 31 + static_cast<u64>(tz), 0x41D0);
-    for (size_t head = 0; head < N; ++head) {
-        if (!isRiver[head] || donors[head] != 0) continue;
+    for (size_t it = 0; it < N + outflows.size(); ++it) {
+        const size_t head = std::min(it, N - 1);
         std::vector<Node> chain;
-        int k = static_cast<int>(head);
+        if (it >= N) {
+            // Outflow of a regional lake (D-G25): from the shore over the spill down to the cell where the lake's
+            // water joins the fine drainage (the lake is an outlet here, so no fine river leaves it).
+            const Outflow& o = outflows[it - N];
+            const float end = filled[o.cell];
+            if (o.path.size() < 2 || end > o.level) continue;
+            float len = 0.0f;
+            for (size_t q = 1; q < o.path.size(); ++q) len += glm::length(o.path[q] - o.path[q - 1]);
+            float run = 0.0f;
+            for (size_t q = 0; q < o.path.size(); ++q) {
+                if (q) run += glm::length(o.path[q] - o.path[q - 1]);
+                chain.push_back({o.path[q], glm::mix(o.level, end, run / std::max(len, 1.0f)), o.area});
+            }
+            chain.back().p = cellPos(o.cell);
+        }
+        if (it < N && (!isRiver[head] || donors[head] != 0)) continue;
+        int k = it < N ? static_cast<int>(head) : -1;
         while (k >= 0) {
             const bool join = visited[k];
-            const bool sea = h[k] < sea_;
+            const bool sea = h[k] < outlet[k];
             // Meander: offset interior nodes sideways by hashed amounts (cells), breaks the D8 zig-zag.
             vec2 p = cellPos(k);
             if (!join && !sea && !chain.empty()) {
                 const u64 hh = hash2(k % n, k / n, seed);
                 p += (vec2(hashToFloat(hh), hashToFloat(hashCombine(hh, 1))) - 0.5f) * (2.0f * meander_ * cellVox_);
             }
-            chain.push_back({p, sea ? sea_ : filled[k], area[k]});
+            chain.push_back({p, sea ? outlet[k] : filled[k], area[k]});
             if (join || sea) break;
             visited[k] = 1;
             k = recv[k];
@@ -557,13 +663,13 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
         auto lakeCell = [&](vec2 q) {
             const int qi = std::clamp(static_cast<int>(std::lround((q.x - t->x0) / cellVox_)), 0, n - 1);
             const int qj = std::clamp(static_cast<int>(std::lround((q.y - t->z0) / cellVox_)), 0, n - 1);
-            return t->lake[qi + qj * n] != NONE || h[qi + qj * n] < sea_;
+            return t->lake[qi + qj * n] != NONE || h[qi + qj * n] < outlet[qi + qj * n];
         };
         bool runsOff = chain.size() >= 8;
         for (size_t q = 0; q < std::min<size_t>(chain.size(), 8) && runsOff; ++q) runsOff = !lakeCell(chain[q].p);
-        if (springsOn_ && runsOff && filled[head] > sea_ + 1.0f / voxelSize_) {
+        if (springsOn_ && it < N && runsOff && filled[head] > sea_ + 1.0f / voxelSize_) {
             const u64 hs = hash2(static_cast<i64>(head % n), static_cast<i64>(head / n), seed + 0x5B1);
-            if (hashToFloat(hs) < springChance_) {
+            if (hashToFloat(hs) < springChance_ * styleAt(static_cast<int>(head)).springs) {
                 const vec2 c = chain[0].p;
                 int higher = 0;
                 float top = -1e30f;
@@ -741,7 +847,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
         std::vector<std::vector<int>> paths;
         std::vector<u16> use(N, 0);
         const int c0 = marginCells_, c1 = marginCells_ + coreCells_;
-        auto water = [&](int k) { return isRiver[k] || t->lake[k] != NONE || h[k] < sea_; };
+        auto water = [&](int k) { return isRiver[k] || t->lake[k] != NONE || h[k] < outlet[k]; };
         for (int bj = c0; bj < c1; bj += trailSpacing_)
             for (int bi = c0; bi < c1; bi += trailSpacing_) {
                 const u64 hh = hash2(bi + t->x0 / cellVox_, bj + t->z0 / cellVox_, 0x7A11);

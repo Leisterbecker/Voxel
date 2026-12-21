@@ -44,16 +44,18 @@ engine/audio     miniaudio-Anbindung, SoundBank, Akustik (Voxelstrahlen), AudioS
 game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten + System), PlayerAudio, MapTool (--map),
                  StreamTest, AudioTest,
                  MapView (Minimap + Vollbildkarte: Kachelcache im GPU-Atlas, Jobs, Teleport),
+                 WorldSearch (nächstes Biom/Mikrobiom/Ort: Karte, `find`/`goto`, `--find`),
                  Console (Befehle, cvars, Log-Ansicht), GameCommands (alle Befehle/Variablen),
                  GameAssets (Laden + Hot-Reload), AssetWatcher (Dateiänderungen in assets/),
                  GameTools + DevData (Bookmarks, Kamerapfade, Benchmarks, Szenen), CompareTool (--compare),
                  ProfilerView (F5), Inspector (F6, `inspect`), InstanceDemo (Test-Tiere für D-R3),
                  Movement (Physik aller Körper),
                  creatures/ (Tiere: Arten, Modelle, Utility-AI, Fortbewegung, Katalog, Test; docs/CREATURES.md)
+                 player/ (Spielerkörper als Voxelfigur, Ego-Kamera im Kopf, dritte Person mit V, D-P1)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
-                 raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa (.comp) + common.glsl,
-                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl
+                 raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
+                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, litter.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -78,6 +80,12 @@ assets/          JSON-Daten (siehe README)
 * **Wasser** (D27): `Hydrology` rechnet pro 2-km-Kachel Erosion, Abfluss, Seen und Flüsse auf einem 8-m-Raster;
   jede Spalte hat einen eigenen Wasserspiegel (`Column::water`). Sonderbiome `shore`/`wetland` kommen aus der Hydrologie.
   `--map … --pos x,0,z` loggt Boden- und Wasserhöhe an der Position.
+  Große Seen (D-G25, `RegionalWater`, `hydrology.regional`): grobe Karte (32-km-Kacheln, 128 m) flutet Becken, behält
+  einen Teil als See (ganz, ohne Kachelkanten), entwässert den Rest (Kerbe, Verlandung); für die feine Hydrologie sind
+  diese Seen Auslässe, der Abfluss wird eingespeist. Nur mit Planetenkarte.
+  Gewässerstil je Landschaftsraum (D-G26, `landscapes.types[].effects.water`): Faktoren auf Seen, Durchbruch, Weiher,
+  Bäche, Quellen, Nässe, Verlandung, Niedermoor; Toteis-Mulden (`kettles`, `worldgen.json` → `kettles`) senken das
+  Grundgelände. Typen Seenplatte, Moor- und Bruchland, Karst-Hochfläche.
   Ufer sind wasserdicht (D-G3): Wasser nur in der Zone eines Gewässers und dort, wo der Boden unter dem Spiegel liegt;
   außerhalb hebt ein Uferwall den Boden über den Spiegel. Kachelgrenzen werden in einem 64-m-Band überblendet.
 * **Gras**: Büschel auf 0,5-m-Raster aus einzelnen Halmen mit Lücken, `biomes.json` → `grass.density` (Anteil Zellen),
@@ -170,7 +178,11 @@ assets/          JSON-Daten (siehe README)
 * Laubfall (D-R12): Kurven mit `"foliage"`-Fenster machen ihre Materialien laubwerfend (`MAT_DECIDUOUS`); `leafBare`
   (common.glsl) lässt Blattvoxel über dem Belaubungsgrad in allen Strahlen als Luft gelten, grobe Ebenen behalten
   einen Zweigschleier; `renderer.leafFall`, Test mit `renderer.season 0.05`. Im Spiel folgen Laub und Laubfarben der
-  Phänologie je Höhe (D-R13, `seasonPhaseAt`); `renderer.phenology 2` erzwingt das in Skripten (`weather day <n>`).
+  Phänologie je Höhe (D-R13, `seasonPhaseAt`); `renderer.phenology 2` erzwingt das in Skripten (`weather day <n>`). Gras mischt nach dem braunen Gras der Phänologie (Winterruhe,
+  Dürre) zur Trockenfarbe der Kurve (`seasons.grass.dry`, D-R14).
+* Laub am Boden (D-R15, `shaders/litter.glsl`): Kronenkarte (`canopy_map.comp`, Binding 32, 512² × 0,5 m, liest Kronen
+  auch kahl) → Oberseiten unter Laubkronen zeigen Einzelblätter (Farbschicht, kein Höhenfeld), Menge und Alter aus der
+  Phänologie, Farbe aus der Herbstfarbe der Krone; nur mit Phänologie, `renderer.leafLitter.*`.
 * Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Licht (akkumuliert, ohne
   Albedo), 6 AO, 7 Laterne, 8 Wind.
 
@@ -190,12 +202,14 @@ assets/          JSON-Daten (siehe README)
   Wettersimulation und Uhrzeit (`Sky::sunDirection`); `weather` druckt Auf-/Untergang und Mittagshöhe.
 * `U.sunDir`/`U.sunColor` = Hauptlicht (Sonne, nachts der Mond), inklusive Transmission, ohne Wolken. Wolkenschatten
   multipliziert `sunShadow()` (trace.glsl) pro Punkt.
-* Volumetrische Wolken (D-W12, `shaders/clouds.comp`, Binding 27): Richtungskarte der oberen Halbkugel um die Kamera
-  (1536 × 384, Ping-Pong), je Bild mit Drift und Kamera verschoben (`clouds_advect.comp`), 1/16 der Texel neu
+* Volumetrische Wolken (D-W12, `shaders/clouds.comp`, Binding 27): Richtungskarte der ganzen Kugel um die Kamera
+  (1536 × 768, Ping-Pong; untere Hälfte unter der Basis leer, D-W21), je Bild mit Drift und Kamera verschoben (`clouds_advect.comp`), 1/16 der Texel neu
   marschiert und überblendet; `skyColor` liest sie für alle Himmelsstrahlen.
   Dichte = Bedeckungskarte (`cloudCoverage`) × Höhenprofil (Kumulus/Stratus) − 3D-Rauschen; Licht mit Strahl zur
   Sonne und Mehrfachstreu-Oktaven. Parameter `atmosphere.json` → `cloudVolume`, live `clouds.*`; `clouds.steps 0`
-  = alte flache Schicht. Über der Wolkenbasis gilt weiter die flache Schicht.
+  = alte flache Schicht. Von unten, aus der Schicht und von oben (Wolkenmeer, D-W21, `cloudSegment`); Wolken vor
+  Bodentreffern im Composite (`applyCloudsToSurface`: Gipfel in Wolken, Täler unter der Decke), Dunst der Himmelspixel
+  unter dem Horizont bis zur Schicht (`skyHazeDistance`).
 * `gAlbedo.w`: Abstand in Ebene-0-Voxeln, −2 = Himmel (wird bis `A.hazeTint.w` Meter vernebelt), −1 = kein Nebel.
 * Niederschlag (D-W5, `shaders/weather.glsl`): Niederschlagskarte von oben (Binding 21, Unterseite des ersten festen
   Hindernisses + Pflanzendecke) → nasse/verschneite Oberflächen in `shadeHit` und im Abprall, Regen-/Schneepartikel
@@ -263,6 +277,9 @@ Lichtakkumulation. `stats` zeigt Welt- und GPU-Speicher.
 `./build/voxelgame --map map.bmp --find-caves` prüft die Weltgenerierung in < 2 s ohne GPU.
 `./build/voxelgame --creature-catalog dir` rendert alle Tiervarianten und Posen (CPU, ≈ 2 s);
 `--creature-test 30 [--approach roe_deer --gait sneak]` prüft das Verhalten ohne GPU (sucht Wald am Teich, loggt je Sekunde).
+`./build/voxelgame --player-catalog dir` rendert den Spielerkörper in allen Posen (CPU) und prüft, dass das Ego-Auge
+nicht im Körper steckt; `--camera-log cam.csv` schreibt die Kamera je Bild (Wippen, Neigung, Sichtfeld, Landestoß),
+`python3 scripts/plot_camera.py cam.csv kurven.ppm` zeichnet die Kurven; `--third-person` zeigt die Figur.
 `./build/voxelgame --catalog dir [--catalog-filter oak,fern]` rendert alle Strukturvarianten (CPU, < 5 s) nach
 `dir/<id>.bmp`, mit 1,8-m-Figur als Maßstab – für Modellarbeit statt Screenshots im Spiel.
 Streaming-Test: `--fly --move 0,0,40 --move-frames 60` fliegt nach dem Laden und nimmt sofort auf.

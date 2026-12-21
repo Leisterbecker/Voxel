@@ -1,0 +1,33 @@
+// Spielfigur (D-P1): Proportionen in Metern und Farben (#rrggbb, sRGB) des eigenen Körpers.
+// Der Körper wird beim Start aus Teilen gebacken (Becken, Rumpf, Kopf, Arme, Beine) und je Bild aus der Bewegung
+// gestellt; die Kamera sitzt im Kopf. Prüfen ohne GPU: voxelgame --player-catalog <ordner>.
+{
+  "proportions": {
+    "voxel": 0.025,
+    "thigh": 0.45,
+    "shin": 0.40,
+    "foot": 0.08,
+    "torso": 0.42,
+    "shoulderWidth": 0.44,
+    "waist": 0.34,
+    "depth": 0.22,
+    "upperArm": 0.30,
+    "forearm": 0.27,
+    "hand": 0.09,
+    "head": 0.24,
+    "neck": 0.06,
+    "eyeAboveNeck": 0.15,
+    "eyeForward": 0.10,
+    "eyeForwardDown": 0.07
+  },
+  "colors": {
+    "skin": "#d6a07c",
+    "hair": "#4a2f1b",
+    "tunic": "#5b6e3a",
+    "tunicTrim": "#3b4726",
+    "trousers": "#5f4e3c",
+    "belt": "#3a2716",
+    "boots": "#2e2118",
+    "eyes": "#2a2420"
+  }
+}

@@ -19,6 +19,7 @@
 // the zone the ground is raised to a rim (water level + bankHeight, falling off with `shoreSlope`) wherever it would
 // otherwise lie below it. Near tile borders the neighbouring tiles are blended (`seamBlend`).
 #include "core/Types.hpp"
+#include "world/RegionalWater.hpp"
 
 #include <functional>
 #include <future>
@@ -39,10 +40,15 @@ public:
     // rain: precipitation relative to the start region (D-G20, 1 without the planet map) - dry land has fewer streams.
     using BaseFn = std::function<void(float* out, float* datum, float* rain, i64 x0, i64 z0, int n, int step)>;
 
-    Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelVox, BaseFn base);
+    // regionalBase: smooth terrain for the regional water map (D-G25, `regional` in cfg); empty = no regional lakes.
+    // style: water style of the landscape at a position (D-G26), empty = rules as configured.
+    Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelVox, BaseFn base, BaseFn regionalBase = {},
+              WaterStyleFn style = {});
     ~Hydrology();
 
     bool enabled() const { return enabled_; }
+    // Large lakes (D-G25); null without the regional map.
+    const RegionalWater* regional() const { return regional_ && regional_->enabled() ? regional_.get() : nullptr; }
 
     struct Sample {
         float height;         // voxels, after erosion and channel carving
@@ -160,6 +166,8 @@ private:
     bool enabled_ = false;
     float voxelSize_, sea_;
     BaseFn base_;
+    std::unique_ptr<RegionalWater> regional_;
+    WaterStyleFn style_;
     // Parameters (voxels unless noted).
     int cellVox_ = 80, coreCells_ = 256, marginCells_ = 96;
     int erosionIters_ = 8;

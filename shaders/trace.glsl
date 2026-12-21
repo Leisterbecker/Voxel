@@ -481,6 +481,18 @@ vec3 materialAlbedo(uint m, ivec3 absVoxel, vec3 worldMeters) {
     bool deciduous = (uint(mat.params.y) & MAT_DECIDUOUS) != 0u;
     float phase = deciduous ? seasonPhaseAt(worldMeters) : U.season.x;
     vec3 c = seasonColor(m, mat.color.rgb, phase);
+    // Grass after the phenology of its place (D-R14): the green comes from the curve at the state of the year (spring
+    // flush 0.3 while the trees leaf out, then the summer color), the brown-grass share (winter rest, drought) mixes
+    // it toward the dry color. Patches of ~6 m turn a few days apart.
+    if (U.season.w > 0.0 && float(m) < U.season.y) {
+        vec4 dry = seasonKeys[m * SEASON_STRIDE + 5u];
+        if (dry.w > 0.0) {
+            vec4 plants, ground;
+            phenologyAt(worldMeters.y, valueNoise2(worldMeters.xz * (1.0 / 6.0) + 7.3) * 2.0 - 1.0, plants, ground);
+            float green = U.season.x < 0.5 ? 0.3 + 0.14 * ground.z : 0.66;
+            c = mix(seasonColor(m, mat.color.rgb, green), dry.rgb, clamp(plants.w, 0.0, 1.0));
+        }
+    }
     // Leaf fall (D-R12): the last leaves wither to the color of bare twigs, which coarse levels keep as a haze.
     if (U.season.z > 0.0 && deciduous)
         c = mix(vec3(0.085, 0.07, 0.058), c, smoothstep(0.0, 0.3, foliageAmount(m, phase)));
@@ -704,6 +716,8 @@ vec3 lightningLight(vec3 pos, vec3 n, int level) {
     return LIGHTNING_COLOR * A.lightningShape.w * flash * ndl;
 }
 
+#include "litter.glsl"
+
 // Radiance arriving along an indirect ray from ro (surface normal n): sky, or the sunlit / emissive surface it hits
 // (one bounce).
 vec3 bounceRadiance(vec3 ro, vec3 n0, vec3 dir, int level) {
@@ -717,6 +731,7 @@ vec3 bounceRadiance(vec3 ro, vec3 n0, vec3 dir, int level) {
     ivec3 absVoxel = g.voxel + U.origin.xyz / (1 << g.level);
     vec3 worldM = (p + vec3(U.origin.xyz)) * U.camPos.w;
     vec3 albedo = materialAlbedo(g.mat, absVoxel, worldM);
+    albedo = litterAlbedo(albedo, g.mat, worldM, n, 1e3); // leaf litter (D-R15), mean color only
     uint flags = materialFlags(g.mat);
     albedo = weatherAlbedo(albedo, surfaceWeather(worldM, n, flags, U.camPos.w * s), flags);
     float ndl = max(dot(n, U.sunDir.xyz), 0.0);
