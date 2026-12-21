@@ -15,7 +15,9 @@
     "relief": { "//": "Bergland auf der Planetenkarte (D-G24): Taeler und Ruecken 3-10 km auseinander (noise massif, massifRidge, upland). Rauheit aus Planetenhoehe (ruggedElevation, elevationWeight) und Hochlandzonen (upland, uplandRange); amplitude [m] bei Rauheit 0 und 1 (power); valleyFloor = flache Talboeden; ridgeShare = scharfe Grate oben; oldMountains = Faktor auf das alte lokale Gebirgsrauschen.",
       "enabled": true, "amplitude": [25, 1800], "power": 1.7, "ruggedElevation": [150, 2600], "elevationWeight": 0.85,
       "upland": 0.45, "uplandRange": [-0.1, 0.5], "valleyFloor": [0.04, 0.08], "ridgeShare": [0.0, 0.55], "noiseRange": 0.6,
-      "mean": 0.0, "coastFade": [20, 250], "oldMountains": 0.2 },
+      "mean": 0.0, "coastFade": [20, 250], "oldMountains": 0.2,
+      "troughs": { "//": "Trogtaeler (D-G27): Gletscher haben Abschnitte der Talboeden bis depth m uebertieft, dazwischen Riegel; scale = Laenge der Becken in m, threshold = Rauschschwelle (groesser = seltener), width = halbe Breite als Vielfaches des Talbodens, ruggedness = Rauheit ohne/mit voller Tiefe.",
+        "depth": 45, "scale": 3500, "threshold": 0.0, "width": 1.6, "ruggedness": [0.5, 0.8] } },
     "mountains": { "height": 6400, "ridgeKm": 90, "upliftKm": 420, "plateau": 0.45, "foothills": 0.18 },
     "arcHeight": 3400, "arcKm": 30, "trenchDepth": 2600, "trenchKm": 55,
     "riftDepth": 700, "riftKm": 45, "oceanRidgeHeight": 2000, "oceanRidgeKm": 90,
@@ -74,8 +76,12 @@
     "regional": {
       "//": "Regionale Wasserkarte (D-G25): grosse Seen auf einem groben Raster (cellSize m) in Kacheln von tileSize m mit margin m Rand, aus dem glatten Gelaende (Planetenkarte, Kontinentalrauschen, Bergland). Becken ab minArea km2 und minDepth m Tiefe behalten mit Anteil keep ihr Wasser bis zum Ueberlauf (hoechstens maxDepth m ueber dem tiefsten Punkt), wenn der Niederschlag (relativ) mindestens minRain ist; reach m um die Seezellen folgt das Ufer dem feinen Gelaende. Nur mit Planetenkarte.",
       "enabled": true, "cellSize": 128.0, "tileSize": 32768.0, "margin": 12288.0,
-      "minArea": 0.5, "minDepth": 5.0, "deepDepth": 25.0, "maxDepth": 80.0, "minRain": 0.45, "keep": [0.15, 0.35],
+      "minArea": 0.5, "minDepth": 5.0, "deepDepth": 25.0, "maxDepth": 160.0, "minRain": 0.45, "keep": [0.15, 0.35],
       "minCompact": 0.15, "carveMax": 20.0, "carveSlope": 0.002, "reach": 96.0
+    },
+    "alpine": {
+      "//": "Hochgebirge (D-G27): Faktoren auf den Gewaesserstil (wie biomes.json water) nach der Rauheit des Berglands: Schmelzwasser haelt Seen auch bei wenig Niederschlag (minRain), lange schmale Trogseen (compact), Karseen (ponds, breach).",
+      "ruggedness": [0.5, 0.8], "lakes": 2.5, "compact": 0.3, "breach": 0.5, "ponds": 2.0, "minRain": 0.15
     },
     "gameTrails": {
       "//": "Animal trails to water (D-G7): one start per `spacing` m cell with `chance`, following the drainage tree downhill to a stream/lake/sea for at most `maxLength` m and no steeper than `maxSlope` between 8-m cells; half `width` [single, merged] in m.",

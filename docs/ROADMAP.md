@@ -33,7 +33,8 @@
 - [x] Szenen (JSON) für Screenshot-Serien (`--scene`), Kamerapfade, Benchmarks mit JSON-Ergebnis
 - [x] Vorher-Nachher-Vergleich von Bildern, Ordnern und Benchmarks (`--compare`)
 - [x] Bookmarks (`scenes/bookmarks.json`, Konsole `bm`, auf der Karte)
-- [ ] Debug-Einstellungen speichern (Fenster, Kartenebene, Minimap, Konsolenverlauf)
+- [x] Karteneinstellungen speichern (Ebene, Schnitt, Overlays, Minimap, Zoom, Suchziel) in `user/settings.json` (D-T8)
+- [x] Offene Fenster (F1, F5, F6) und Konsolenverlauf (100 Befehle) speichern (D-T8)
 
 ## Nächste Schritte (Vorschlag, Reihenfolge offen)
 
@@ -242,7 +243,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Regionale Wasserkarte: große Seen ohne Kachelkanten, Durchbruch/Verlandung großer Becken, Seeabfluss (D-G25)
     - [x] Gewässerstil je Landschaftsraum: Seenplatte, Moor- und Bruchland, Karst-Hochfläche (D-G26)
     - [ ] Auen mit Altarmen und Überschwemmungswiesen
-    - [ ] Trogtalseen im Hochgebirge
+    - [x] Trogtalseen und Karseen im Hochgebirge (D-G27)
     - [ ] Verlandungszonen, Moore und Bruchwald als Landschaft
     - [ ] Große Ströme aus der regionalen Abflusskarte
   - [ ] Naturmonumente und Ruinen je Biom/Raum
@@ -316,11 +317,15 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Wildschwein (Rotte mit Frischlingen) und Rotfuchs (D-C7)
 - [x] Wildschweine suhlen im Schlamm der Worldgen-Suhlen (D-C8)
 - [ ] Schlammiges Fell nach dem Suhlen (Variante mit dunkleren Beinen/Flanken oder Tönung je Instanz), Malbäume
-- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 1–5: Feldhase, Mäuse, Dachs, Eichelhäher, Specht, Bussard;
-  Wasser; Rothirsch, Krähe, Igel; Fledermäuse, Insekten; Wolf, Luchs)
+- [x] Phase 1 aus `docs/CREATURES_PLAN.md`: Wald- und Rötelmaus, Feldhase, Dachs, Eichelhäher, Buntspecht, Mäusebussard;
+  Heim-Orte (Mauseloch, Dachsbau, Sasse), Mäusesprung, artübergreifende Warnrufe, Gewöhnung, Klettern/Segeln (D-C10 … D-C13)
+- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 2–5: Wasser; Rothirsch, Krähe, Igel; Fledermäuse, Insekten;
+  Wolf, Luchs)
+- [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
 - [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)
-- [ ] Mehr Jagd: Frösche schnappen Grillen (Hüpfer), Fuchs gräbt Mäuse (`mouse` als Sprung aus dem Stand), Reste/Federn
-  am Fangort, Warnrufe der Rotkehlchen beim Räuber, Eltern verteidigen Junge (Bache greift an)
+- [x] Mäusesprung des Fuchses, Warnrufe (Häher, Rotkehlchen, Eichhörnchen, Specht) beim Räuber (D-C10, D-C12)
+- [ ] Mehr Jagd: Frösche schnappen Grillen (Hüpfer), Reste/Federn am Fangort, Eltern verteidigen Junge (Bache greift an),
+  Hassen (Häher/Krähen bedrängen ruhende Greife)
 - [ ] Jahreszeiten (Winterfell, Brunft, Gesang im Frühjahr)
 - [ ] NPCs: Dorfbewohner mit Tagesablauf (Wege, Arbeit, Schlafen), Gespräche
 - [x] Interaktionskarte: Körper drücken Pflanzen weg und treten sie nieder, Zurückfedern (`interactionAt`, D-W8)

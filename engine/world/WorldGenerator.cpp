@@ -148,6 +148,14 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         relief_.mean = rl.value("mean", relief_.mean);
         relief_.coastFade = v2("coastFade", relief_.coastFade);
         relief_.oldMountains = rl.value("oldMountains", relief_.oldMountains);
+        if (rl.contains("troughs")) {
+            const auto& tr = rl["troughs"];
+            relief_.troughDepth = tr.value("depth", 0.0f);
+            relief_.troughScale = tr.value("scale", relief_.troughScale);
+            relief_.troughShare = tr.value("threshold", relief_.troughShare);
+            relief_.troughWidth = tr.value("width", relief_.troughWidth);
+            relief_.troughRugged = readRange(tr, "ruggedness", relief_.troughRugged);
+        }
         if (relief_.enabled) {
             nMassif_ = noise("massif");
             nRidge_ = noise("massifRidge");
@@ -223,21 +231,38 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     };
     coarseBase_ = baseFn(true);
     // Regional water map (D-G25) only on the planet map: the old world stays as it was.
+    if (hydroDef.contains("alpine")) {
+        const auto& a = hydroDef["alpine"];
+        alpineOn_ = a.value("enabled", true);
+        alpineRugged_ = readRange(a, "ruggedness", alpineRugged_);
+        alpineWater_.lakes = a.value("lakes", 1.0f), alpineWater_.compact = a.value("compact", 1.0f);
+        alpineWater_.breach = a.value("breach", 1.0f), alpineWater_.ponds = a.value("ponds", 1.0f);
+        alpineWater_.minRain = a.value("minRain", 1.0f);
+    }
     // Water style of the landscape regions (D-G26): read when hydrology tiles are built (land_ is set further below).
     WaterStyleFn waterStyle;
     if (planet_)
         waterStyle = [this](double x, double z) {
             WaterStyle st;
-            if (!land_) return st;
-            const LandMix m = landscapeAt(x, z);
-            if (!m.n) return st;
-            st = WaterStyle{0, 0, 0, 0, 0, 0, 0, 0, 0};
+            const LandMix m = land_ ? landscapeAt(x, z) : LandMix{};
+            if (m.n) st = WaterStyle{0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
             for (int i = 0; i < m.n; ++i) {
                 const WaterStyle& w = landFx_[m.type[i]].water;
                 const float k = m.w[i];
                 st.lakes += k * w.lakes, st.compact += k * w.compact, st.breach += k * w.breach, st.ponds += k * w.ponds;
                 st.streams += k * w.streams, st.springs += k * w.springs, st.wet += k * w.wet, st.silt += k * w.silt;
                 st.fen += k * w.fen;
+            }
+            // High mountains (D-G27): lakes fed by snow melt, long and narrow in the troughs, tarns in the cirques.
+            if (alpineOn_ && relief_.enabled) {
+                const dvec2 p = planetPosition(x, z);
+                const float a = smoothstep(alpineRugged_.x, alpineRugged_.y, ruggedness(planet_->elevationAt(p.x, p.y), nUpland_.point2D(x, z)));
+                if (a > 0.0f) {
+                    const WaterStyle& w = alpineWater_;
+                    st.lakes *= glm::mix(1.0f, w.lakes, a), st.compact *= glm::mix(1.0f, w.compact, a);
+                    st.breach *= glm::mix(1.0f, w.breach, a), st.ponds *= glm::mix(1.0f, w.ponds, a);
+                    st.minRain *= glm::mix(1.0f, w.minRain, a);
+                }
             }
             return st;
         };
@@ -879,13 +904,18 @@ void WorldGenerator::broadHeights(float* out, dvec2 corner, int n, float spacing
     for (int i = 0; i < n * n; ++i) out[i] = std::max(out[i] - seaLevel_, 0.0f) * voxelSize_; // air flows over the sea
 }
 
+float WorldGenerator::ruggedness(float elevation, float upland) const {
+    const ReliefParams& p = relief_;
+    return std::clamp(p.elevationWeight * smoothstep(p.ruggedElevation.x, p.ruggedElevation.y, elevation) +
+                          p.upland * smoothstep(p.uplandRange.x, p.uplandRange.y, upland), 0.0f, 1.0f);
+}
+
 float WorldGenerator::massifHeight(const Raw& r) const {
     if (!relief_.enabled) return 0.0f;
     const ReliefParams& p = relief_;
     const float e = r.planet * voxelSize_; // planet elevation, m
     // Ruggedness: high ground is rugged, and upland zones (~60 km) raise hill countries out of the plains.
-    const float rug = std::clamp(p.elevationWeight * smoothstep(p.ruggedElevation.x, p.ruggedElevation.y, e) +
-                                     p.upland * smoothstep(p.uplandRange.x, p.uplandRange.y, r.upland), 0.0f, 1.0f);
+    const float rug = ruggedness(e, r.upland);
     const float amp = (p.amplitude.x + (p.amplitude.y - p.amplitude.x) * std::pow(rug, p.power)) *
                       smoothstep(p.coastFade.x, p.coastFade.y, e);
     if (amp <= 0.0f) return 0.0f;
@@ -900,7 +930,15 @@ float WorldGenerator::massifHeight(const Raw& r) const {
     const float rho = glm::mix(p.ridgeShare.x, p.ridgeShare.y, rug);
     const float crest = (1.0f - std::abs(r.ridge)) * (1.0f - std::abs(r.ridge));
     shape *= 1.0f - rho + rho * 1.6f * crest;
-    return (shape - p.mean) * amp / voxelSize_;
+    float out = (shape - p.mean) * amp / voxelSize_;
+    // Glacial troughs (D-G27): the valley floor is scoured out between sills that stay at its old level.
+    if (p.troughDepth > 0.0f && rug > p.troughRugged.x && u < w * p.troughWidth) {
+        const float n = vnoise(r.x, r.z, p.troughScale / voxelSize_, 0x7209);
+        const float along = smoothstep(p.troughShare, p.troughShare + 0.3f, n);
+        const float across = 1.0f - smoothstep(w * 0.4f, w * p.troughWidth, u); // U-shaped cross section
+        out -= p.troughDepth / voxelSize_ * smoothstep(p.troughRugged.x, p.troughRugged.y, rug) * along * across;
+    }
+    return out;
 }
 
 float WorldGenerator::seenHeight(float h, float lift) const {
@@ -1052,11 +1090,14 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
     h += mesaLift + kettles(x, z);
     h += relief(x, z, h);
     const float regional = biomeLift(r, h - mesaLift);
-    const float lift = mesaLift + regional;
+    float lift = mesaLift + regional;
     float river = 0.0f;
     float water = -1e30f;
     if (hydro_->enabled()) {
         const Hydrology::Sample hs = hydro_->sample(x, z, h);
+        // Ground raised by the hydrology (silted-up basins, D-G25) is regional ground, not a mountain: without this a
+        // deeply filled basin would count as a high plateau and turn into rock and snow (D-G27).
+        if (planet_) lift += std::max(hs.height - h, 0.0f);
         h = hs.height;
         river = hs.river;
         water = hs.water;

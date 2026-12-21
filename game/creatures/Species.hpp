@@ -2,6 +2,7 @@
 // Species definitions from assets/creatures.json: body plan, locomotion, habitat, senses, appearance and the
 // utility-AI actions with their considerations (docs/CREATURES.md).
 #include "core/Types.hpp"
+#include "world/Site.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -17,9 +18,10 @@ using namespace vox;
 // Inputs of the considerations (all 0..1 except Hour 0..24).
 // NearMud: 1 at the wallow .. 0 at mudDistance or without one; WallowNeed: grows with wallowPerMinute.
 // Prey: best noticed prey (preference x closeness, D-C9); Predator: threat coming from predators only.
+// HeardAlarm: loudest warning call of another animal in range (1 at the caller .. 0 at its range, D-C12).
 enum class Input : u8 {
     Threat, Alarm, Hunger, Fatigue, Daylight, Rain, Temperature, InWater, NearWater, OnTree, OnGround,
-    GroupDistance, Young, Male, Random, Hour, NearMud, WallowNeed, Prey, Predator, Count
+    GroupDistance, Young, Male, Random, Hour, NearMud, WallowNeed, Prey, Predator, HeardAlarm, Count
 };
 const char* inputName(Input i);
 
@@ -49,6 +51,10 @@ struct ActionDef {
     bool perch = false;       // birds: do it from a perch
     bool tree = false;        // climbers: do it in a tree
     bool water = false;       // hoppers: do it in / towards water
+    bool home = false;        // flee/rest: into the home (burrow, hole) and stay hidden there
+    float warn = 0.0f;        // m: while it runs with alarm, a warning call heard this far by every listening species
+    float zigzag = 0.0f;      // flee (walkers): hooks of this angle (rad), alternating sides (hare)
+    bool crouch = false;      // alert: press flat instead of standing up (hare in its form)
     std::vector<std::pair<Input, Curve>> considerations;
 };
 
@@ -69,7 +75,37 @@ struct DietDef {
     float rushTime = 4.0f;     // s: a rush that does not catch gives up
     float eatSeconds = 20.0f;  // s: eating after a catch
     float satiety = 0.7f;      // hunger removed by one catch
+    // Mouse leap (fox): small prey is not rushed but stalked to `leapDistance`, listened for, then jumped onto.
+    std::vector<int> leapPrey; // species index
+    vec2 leapDistance{1.0f, 2.5f}; // m
+    vec2 leapListen{0.8f, 2.0f};   // s standing still before the leap
+    float leapHeight = 0.7f;       // m apex of the arc
     bool hunts() const { return !prey.empty(); }
+    bool leaps(int species) const;
+};
+
+// Home place (CREATURES_PLAN, Phase 1): where a creature hides and sleeps (hole, burrow ...). Searched in the
+// loaded voxels around the home point once per group; actions with `home` lead there, the creature disappears.
+struct HomeDef {
+    std::string type;               // "" = none; "hole" (mouse hole under roots, deadwood, stones)
+    std::string label;
+    float radius = 6.0f;            // m around the home point
+    std::vector<std::string> near;  // material patterns beside the entrance; empty = anywhere
+    bool open = true;               // nothing suitable: the entrance is in the open ground at the home point
+    float hideDistance = 0.3f;      // m: this close the creature slips in
+    bool hide = true;               // slips in and disappears (hole, sett); false: lies in it visibly (hare's form)
+    float bank = 0.0f;              // m: wanted rise of the ground within 1.5 m beside the entrance (setts in banks)
+    vox::SiteRule site;             // wanted site (worldgen site windows: moisture, sand, rock ...), soft
+    bool has() const { return !type.empty(); }
+};
+
+// Hops of hoppers (length and pause per gait); without it the frog values apply.
+struct HopDef {
+    bool set = false;
+    vec2 length{0.12f, 0.3f}, pause{1.5f, 5.0f}; // forage
+    vec2 fleeLength{0.5f, 0.9f}, fleePause{0.05f, 0.25f};
+    float arc = 1.0f;     // apex scale (frog 1)
+    float maxRise = 0.45f; // m
 };
 
 struct SpeciesDef {
@@ -96,9 +132,12 @@ struct SpeciesDef {
     float homeRadius = 30.0f;
     float spawnRadius = 0.0f;     // m; > 0: small animals live only this close to the player (own spawn layer)
     vec2 perchHeight{2.5f, 5.5f}; // birds: search height for perches above the ground (m)
+    float wingBeat = 0.0f;        // birds: wing beats per second in flapping flight (0 = 13, small songbirds)
 
     // Senses
     float alertDistance = 30.0f, fleeDistance = 15.0f, hearing = 1.0f, nightVision = 0.5f, groupAlarm = 0.5f;
+    float heardAlarm = 0.0f; // how much warning calls of other animals alarm this species (0 = ignores them)
+    float habituate = 0.0f;  // s: a player standing still (not coming closer) is feared less and less over this time (0 = never)
     float hungerPerMinute = 0.1f, fatiguePerMinute = 0.05f, wallowPerMinute = 0.0f;
 
     std::vector<SexDef> sexes;
@@ -113,6 +152,8 @@ struct SpeciesDef {
     std::unordered_map<std::string, std::string> sounds; // key -> sound event name
     std::vector<ActionDef> actions;
     DietDef diet;
+    HomeDef home;
+    HopDef hop;
     std::vector<int> predators; // species that hunt this one (derived from their diets)
 };
 

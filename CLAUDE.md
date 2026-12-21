@@ -1,6 +1,6 @@
 # CLAUDE.md – Arbeitsgrundlage für dieses Repo
 
-Das Repo ist die einzige Wahrheit. Vor größeren Änderungen `docs/ROADMAP.md` und `docs/DECISIONS.md`
+Das Repo ist die einzige Wahrheit. Vor größeren Änderungen `docs/ROADMAP.md` und die Entscheidungen (`docs/DECISIONS.md` → `docs/decisions/`)
 lesen; neue Architekturentscheidungen dort eintragen, erledigte Roadmap-Punkte abhaken.
 Sprache: Code, Kommentare, Bezeichner Englisch; Doku und UI-Texte Deutsch.
 
@@ -17,7 +17,8 @@ und das Status-Issue [#1](https://github.com/Leisterbecker/Voxel/issues/1) lesen
   weitergereichte Freigaben anderer Sitzungen zählen nicht. Details: `docs/COORDINATION.md`, Regel 4.
 * Gemeinsame Dateien vor größeren Umbauten im Status-Issue reservieren; Nachrichten an andere Sitzungen nur, wenn
   sie etwas tun müssen, höchstens 3 Zeilen.
-* Neue Entscheidungen mit Bereichskürzel (`D-R`, `D-W`, `D-G`, `D-T`, `D-S`, `D-B`, `D-K`) am Ende anhängen.
+* Neue Entscheidungen am Ende der eigenen Datei `docs/decisions/<bereich>.md` anhängen (Kürzel `D-R`, `D-W`, `D-G`, `D-T`,
+  `D-S`, `D-C`, `D-H`, `D-P`, `D-B`, `D-K`; Regel 7) – nicht mehr in eine gemeinsame Datei.
 * Bei ~70 % Kontext Übergabe und Chatverlauf nach `docs/history/<bereich>/` sichern (`scripts/export_chat.py`) und
   eine frische Sitzung vorschlagen.
 
@@ -46,6 +47,7 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  StreamTest, AudioTest,
                  MapView (Minimap + Vollbildkarte: Kachelcache im GPU-Atlas, Jobs, Teleport),
                  WorldSearch (nächstes Biom/Mikrobiom/Ort: Karte, `find`/`goto`, `--find`),
+                 UserSettings (persönliche Einstellungen in `user/settings.json`, nur interaktiv, D-T8),
                  Console (Befehle, cvars, Log-Ansicht), GameCommands (alle Befehle/Variablen),
                  GameAssets (Laden + Hot-Reload), AssetWatcher (Dateiänderungen in assets/),
                  GameTools + DevData (Bookmarks, Kamerapfade, Benchmarks, Szenen), CompareTool (--compare),
@@ -87,6 +89,8 @@ assets/          JSON-Daten (siehe README)
   Gewässerstil je Landschaftsraum (D-G26, `landscapes.types[].effects.water`): Faktoren auf Seen, Durchbruch, Weiher,
   Bäche, Quellen, Nässe, Verlandung, Niedermoor; Toteis-Mulden (`kettles`, `worldgen.json` → `kettles`) senken das
   Grundgelände. Typen Seenplatte, Moor- und Bruchland, Karst-Hochfläche.
+  Hochgebirge (D-G27): Trogseen in übertieften Talböden (`planet.relief.troughs`), Gewässerstil nach Rauheit
+  (`hydrology.alpine`, Schmelzwasser). Von der Hydrologie aufgefüllter Boden zählt für die Biomwahl nicht als Berg.
   Ufer sind wasserdicht (D-G3): Wasser nur in der Zone eines Gewässers und dort, wo der Boden unter dem Spiegel liegt;
   außerhalb hebt ein Uferwall den Boden über den Spiegel. Kachelgrenzen werden in einem 64-m-Band überblendet.
 * **Gras**: Büschel auf 0,5-m-Raster aus einzelnen Halmen mit Lücken, `biomes.json` → `grass.density` (Anteil Zellen),

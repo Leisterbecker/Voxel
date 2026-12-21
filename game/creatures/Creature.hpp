@@ -48,6 +48,16 @@ struct Brain {
     float rushTime = 0;              // s since the rush began (0: still stalking)
     float eatIn = 0;                 // s of eating left after a catch
     float huntPause = 0;             // s: after a failed hunt the hunter does not start the next at once
+    float listenIn = -1;             // mouse leap: s of listening left (-1: not listening)
+    bool leaping = false;            // mouse leap in the air
+    float zigSide = 1.0f;            // side of the next hook in a zigzag flight
+};
+
+// Home place (hole, burrow ...): entrance found once per group in the loaded voxels (HomeDef).
+struct Home {
+    dvec3 entrance{0}; // level-0 voxels, on the ground
+    bool found = false, searched = false;
+    bool covered = false; // under roots/deadwood/stones (else in the open)
 };
 
 struct Needs {
@@ -63,6 +73,10 @@ struct Perception {
     bool threatVisible = false;
     int threatSpecies = -1;       // -1: the player, else the predator's species
     float predator = 0;           // threat from predators only (input `predator`)
+    float heard = 0;              // loudest warning call in range (input `heardAlarm`, D-C12)
+    float habit = 0;              // 0..1 getting used to a player who stands still (senses.habituate)
+    float lastPlayerDistance = 1e9f; // m, distance of the main danger at the last sensing (habituation)
+    int lastThreatSpecies = -1;
     entt::entity prey = entt::null; // best noticed prey (hunters)
     float preyScore = 0;          // input `prey`
     float preyDistance = 1e9f;    // m
@@ -91,6 +105,11 @@ struct Motion {
     dvec3 mud{0};           // a mud wallow near the home (boars, D-C8)
     bool hasMud = false, mudSearched = false;
     bool wallowing = false; // lying in the mud right now
+    bool inHome = false;    // hidden in its home (mode Hidden)
+    // Soaring (birds of prey): circling on a thermal around `circle` (level-0 voxels) at `circleAlt` m above ground.
+    bool soaring = false;
+    dvec3 circle{0};
+    float circleAngle = 0, circleRadius = 20, circleAlt = 30;
     float speed = 0;        // m/s actually moved (animation)
     dvec3 lastPos{0};
 };

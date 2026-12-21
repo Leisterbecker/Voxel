@@ -45,6 +45,7 @@ struct WaterStyle {
     float wet = 1.0f;     // factor on the wetness of silted basins (moor, fen)
     float silt = 0.0f;    // 0..1: drained regional basins silt up instead of getting a notch (wide fens)
     float fen = 0.0f;     // 0..1: wetness of flat valley floors with much drainage (fen, carr woodland)
+    float minRain = 1.0f; // factor on the rain a basin needs to hold water (low: fed by snow melt, D-G27)
 };
 using WaterStyleFn = std::function<WaterStyle(double x, double z)>;
 

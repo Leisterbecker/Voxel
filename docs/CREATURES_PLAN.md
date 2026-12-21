@@ -144,7 +144,8 @@ Struktur, Straßen. *Technik:* Schwarm/kleine Ebene, Blüten als Nahrungsorte, A
 
 ## Reihenfolge (Vorschlag)
 
-1. **Phase 1 – mit vorhandener Technik, plus Heim-Orte und Warnrufe:** Feldhase, Waldmaus/Rötelmaus (+ Mäusesprung des
+1. ✅ **Phase 1 – mit vorhandener Technik, plus Heim-Orte und Warnrufe** (erledigt 2026-12-19, D-C10 … D-C13; Biber-, Fuchs-
+   und Dachsbaue als sichtbare Worldgen-Strukturen und Spechthöhlen stehen noch aus): Feldhase, Waldmaus/Rötelmaus (+ Mäusesprung des
    Fuchses), Dachs mit Bau, Eichelhäher (Warnrufe für alle), Buntspecht, Mäusebussard (Ansitz + Sturzflug).
    Liefert: Heim-Orte, artübergreifende Warnrufe, mehr Beute für D-C9.
 2. **Phase 2 – Wasser:** Schwimmer-Fortbewegung, Stockente, Graureiher, Fische als Schwarm, Biber (zuerst Burg und

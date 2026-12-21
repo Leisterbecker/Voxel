@@ -1,0 +1,445 @@
+# Entscheidungen – Wetter & Atmosphäre (D-W)
+
+Kurz begründet, damit spätere Änderungen bewusst passieren. Neue Einträge **unten anhängen**, fortlaufend nummeriert.
+
+## D-W1 – Wetter als einzige Quelle der Atmosphäre (`AtmosphereState`)
+Nebeldichte, Himmels- und Sonnenfarben waren fest in `Game::buildUniforms` und `skyColor`/`applyFog` verdrahtet.
+Jetzt beschreibt `AtmosphereState` (engine/world/Atmosphere.hpp) alles, was in der Luft ist: Dunst (Dichte,
+Höhenabfall, Farbe), Bodennebel (Dichte, Höhe über dem Talboden, Abfall, Flecken, Farbe), Wolken (Bedeckung,
+Dichte, Höhe, Dicke, Gewichte für Haufen-, Schicht- und Federwolken), Wind (Richtung, Stärke, Böen), Regen und
+Schneefall getrennt (Regen → Schnee blendet weich), Nässe, Schneedecke, Gewitter. Alle Felder sind Floats/Farben,
+Zustände werden linear überblendet (Windrichtung über den kürzeren Bogen). Voreinstellungen mit Vererbung (`base`)
+und ein Tagesablauf (z. B. Morgendunst 6:30, Dunst am Abend) stehen in `assets/weather.json`; der
+`WeatherController` nähert den aktuellen Zustand exponentiell dem Ziel (≈ 95 % nach `transitionSeconds`), egal ob
+das Ziel aus dem Tagesablauf, einer festen Voreinstellung (F1, `--weather`) oder den Reglern kommt. Später setzt
+ein Wettersystem bzw. die Makrosimulation (D10) das Ziel per `setTarget`.
+Nicht im Zustand: Licht- und Himmelsfarben. Sie folgen aus Tageszeit + Zustand + physikalischen Konstanten
+(`assets/atmosphere.json`, D-W2). Bodennebel liegt auf dem „Talboden“ um die Kamera (Mischung aus tiefster und
+mittlerer Geländehöhe im Umkreis von 150 m, zeitlich geglättet), sammelt sich also in Senken.
+Regen-/Schneepartikel, nasse und verschneite Oberflächen und Wind in Gras/Blättern sind als Zustand vorhanden,
+aber noch nicht dargestellt; Regen und Schnee wirken bisher über Wolken, Dunst und Licht.
+
+## D-W2 – Physikalischer Himmel mit LUTs, Sonne/Mond aus der Atmosphäre
+Himmel nach Hillaire (2020): Transmittance-LUT (256×64, Bruneton-Parametrisierung) und Sky-View-LUT (192×108,
+Einfachstreuung Rayleigh + Mie + Ozonabsorption plus isotroper Mehrfachstreu-Näherung), beide jedes Frame neu
+(Pass `sky`, < 2 % der Framezeit), weil der Dunst die Mie-Trübung ändert (`hazeDensity / hazeReference`).
+Sonnen- und Mondlicht am Boden = Beleuchtungsstärke × Transmission zur Kamerahöhe (CPU, gleiche Integration),
+deshalb wird tiefe Sonne von selbst golden und rot, ohne Farbtabellen. Der Spiel-Himmel ist heller als reine
+Einfachstreuung (`skyScale` 3), damit Schatten wie bisher aufgehellt bleiben. Nachts wird der Mond zum Hauptlicht
+(Phase als beleuchteter Anteil, bläulich), sobald er heller als die Sonne ist. Sterne (Hash-Zellen, drehen um den
+Himmelspol), Mondscheibe mit Phase und Halo, Nachthimmel-Leuchten (`airglow`).
+Wolken: eine Schicht (Höhe und Dicke aus dem Zustand) mit Haufen-/Schichtwolken als Mischung zweier fbm-Formen,
+Selbstverschattung durch eine zweite Probe zur Sonne, Licht in Wolkenhöhe aus der Transmittance-LUT (Wolken
+glühen nach Sonnenuntergang noch rot), Federwolken als dünne Streifen entlang des Windes. Wolken ziehen mit dem
+Wind; ihr Schatten am Boden wird in `sunShadow()` pro Punkt ausgewertet (wandernde Wolkenschatten, Bedeckung
+dunkelt das direkte Licht ab). Unter einer Wolkendecke wird das Umgebungslicht nach Dichte × Dicke gedämpft.
+Ferner Dunst nimmt die Horizontfarbe der Sky-View-LUT an (ein langer Weg durch Luft konvergiert gegen sie): ferne
+Berge verschwimmen farbrichtig mit dem Himmel, golden zur Sonne hin, blau gegenüber. Erster Versuch mit
+„Sonnenlicht × Phase + Himmelsmittel“ als Dunstfarbe ergab einen weißlichen Schleier über dem Abendhimmel.
+
+## D-W3 – Volumetrisches Licht: raygetracte Sonnen-Schattenkarte + halbe Auflösung
+Lichtschächte durch Baumkronen und im Nebel: Der Pass `volumetric` tastet je 2×2-Block den Sichtstrahl bis zur
+Oberfläche (höchstens `range`, Standard 96 m) mit 4/8/16 Proben ab (quadratische Abstände, Jitter je Pixel und
+Frame über die Goldener-Schnitt-Folge), summiert Dunst- und Nebel-Einstreuung (Henyey-Greenstein, Sonne/Mond
+verschattet + Himmelslicht) und mittelt das Ergebnis (Einstreuung, Transmission) über ~10 Frames. Reprojektion über
+den Endpunkt des Strahlabschnitts, History nur bei gleicher Abschnittslänge (keine Schlieren an Tiefenkanten).
+`composite` skaliert tiefenbewusst hoch (4 Nachbarn, Gewicht nach Tiefenähnlichkeit) und legt den analytischen
+Dunst/Nebel (Höhenprofil geschlossen integriert) für den Rest bis zur Oberfläche dahinter. Der Höhennebel ist damit
+Teil dieses Modells; ohne Volumetrik (Qualität 0) gilt die analytische Lösung über die ganze Strecke.
+Verschattung der Proben: Ein Schattenstrahl je Probe kostete auf lavapipe am Abend mehr als der ganze
+Raymarch-Pass (284 vs. 237 ms). Stattdessen eine **raygetracte Schattenkarte** (512² Texel in der Ebene senkrecht
+zum Licht, Texel `2,2 · range / 512` ≈ 0,4 m, in Weltkoordinaten verankert und toroidal adressiert, jedes Frame
+ein Viertel der Zeilen neu). Je Texel ein Strahl ab der sonnenseitigen Kante der Ebene-1-Box (20-cm-Daten) durch
+die Kamera-Ebene hindurch; der erste Treffer ergibt die Lichttiefe. Ein zusätzlicher grober Strahl von dort zur
+Sonne (ab Ebene 2) erfasst ferne Verdecker (Berge bei Sonnenuntergang) und verschattet die ganze Spalte. Die
+Proben vergleichen nur noch Tiefen (bilinear über 4 Texel). Ergebnis Abend: 284 → 43 ms, Lichtschächte gleich.
+(`traceRay` wechselt Ebenen nur von fein nach grob, deshalb starten die Strahlen innerhalb der Ebene-1-Box.)
+Kosten (lavapipe, Standardwelt, 960×540, Qualität 2 = 8 Proben): `sky` 4–7 ms, `volumetric` 29–49 ms
+(12–20 % des Raymarch-Passes); Frame gesamt gegenüber vorher etwa +10 %. Auf der GTX 1660 noch nicht gemessen –
+F1 und die Log-Zeilen zeigen beide Pässe; Qualität 1 (4 Proben) oder 0 (aus) über F1 / `--volumetric`.
+
+## D-W4 – Wetter für den Ton über den vorhandenen `EnvironmentProvider`
+Die Sound-Seite hatte die Schnittstelle schon festgelegt (`audio::EnvironmentProvider::environmentAt`,
+`EnvironmentState`, docs/SOUND.md). Statt einer zweiten Wetter-API übersetzt `game/WeatherEnvironment` den
+`AtmosphereState` dorthin; `Game` meldet ihn in `initAudio` an, `--audio-test` mit `--weather`. Abbildung:
+Wind (Richtung als Vektor, 0° = Norden/−z), Böen, Niederschlag = max(Regen, Schnee), `snow` wenn Schnee überwiegt,
+Gewitter = `storm`, Nebel = Lichtverlust über 100 m auf Hörerhöhe (Bodennebel über dem Talboden + Dunst; klar ≈ 0,1,
+Nebel ≈ 1). Der Wetterzustand hat noch keine Temperatur: neutraler Standard, bei Schnee unter 0 °C. Die Brücke liegt
+in `game/`, damit `engine/world` und `engine/audio` nichts voneinander wissen. Offen: Blitz-Ereignisse mit Ort
+(Donner mit Laufzeit), Temperatur/Luftfeuchte als Wetterfelder.
+
+## D-W5 – Niederschlag: Niederschlagskarte, Oberflächen im Raymarch, Partikel nach dem TAA
+Regen, Schnee, `wetness` und `snowCover` (D-W1) werden sichtbar, ohne Geometrie zu ändern:
+* **Niederschlagskarte** (`precip_map.comp`, Binding 21): 512 × 512 Texel à 0,3 m um die Kamera, in Weltkoordinaten
+  verankert und toroidal adressiert wie die Sonnen-Schattenkarte, ein Viertel der Zeilen pro Frame (Zeitslot „sky“).
+  Je Texel ein Strahl senkrecht nach unten (Ebene 1 bis zur Box von Ebene 0, dann Ebene 0). Gespeichert wird die
+  **Unterseite** des ersten festen Hindernisses (erste Luft darunter, Suche in wachsenden Schritten bis 128 Voxel und
+  Halbierung; dicker = Gelände) und die Oberkante von Pflanzenbewuchs (`plant`). Die Unterseite statt der Oberkante,
+  weil sonst Stufen eines Dachs oder Hangs im selben Texel einander überdachen. Pflanzen bis `plantTolerance` (1,4 m)
+  über einer Fläche gelten als Bodenbewuchs (Gras), höhere als Dach; Laub ist ein festes Material und überdacht.
+  Außerhalb der Karte und vor dem ersten Durchlauf gilt freier Himmel.
+* **Oberflächen** (`surfaceWeather`/`weatherAlbedo`/`weatherReflection` in `weather.glsl`, aufgerufen in `shadeHit`
+  und im indirekten Abprall): nasse Flächen dunkler, Pfützen auf ebenen Oberseiten (Rauschmaske, nur fester Boden),
+  Spiegelung des Himmels mit Fresnel nach Rauheit plus Glanzpunkt der Sonne als Direktanteil (nicht akkumuliert, wie
+  Wasser). Schnee ersetzt die Albedo auf Oberseiten, bei dünner Decke fleckig, und als schmale Kante oben an den
+  Seitenflächen eines verschneiten Voxels. Kein Wetter auf Wasser, Leuchtmaterial und Unterseiten.
+* **Partikel** (`applyPrecipitation`, am Ende von `taa.comp`, nicht in der History): Je Zelle eines Gitters, das sich
+  mit der Fallgeschwindigkeit bewegt, höchstens ein Tropfen bzw. eine Flocke; der Sichtstrahl läuft die Zellen per
+  3D-DDA bis zur Reichweite oder zur Szene ab (Abstand aus `gAlbedo.w`). Regen als Schlieren entlang der Geschwindigkeit
+  (Bewegungsunschärfe), Schnee als runde Flocken mit leichtem Taumeln. Unter Pixelgröße wird die Deckung nach
+  Fläche verringert statt zu flimmern. Partikel unter einer Unterseite der Karte entfallen (Dach, Krone, Höhle). Die
+  Verschiebung des Teilchenfelds integriert `Sky::update` auf der CPU (in Zellen, Periode 1024), damit Wind- und
+  Wetterwechsel das Feld nicht springen lassen. Nach dem TAA, weil die Reprojektion schnelle Teilchen verschmiert.
+* Parameter in `assets/atmosphere.json` → `precipitation`, Intensität aus `weather.json`. Abschaltbar mit
+  `--features-off weather` bzw. „Niederschlag“ im F1-Fenster (`FEATURE_WEATHER`). Neue Uniforms nur im
+  Atmosphären-Block (`AtmosphereUniforms`), `FrameUniforms` unverändert.
+Grenzen: Wände werden nur auf der Seite nass, vor der die Karte frei ist (keine Schlagregenrichtung); keine Regenringe
+auf Wasser, keine Spritzer; Schnee liegt sofort in voller Höhe der Decke (kein Aufbau über die Zeit).
+
+## D-W6 – Blitze mit Ort
+`Sky` legt jeden Einschlag an einen Weltort um den Beobachter (`setObserver`, je Bild die Spielerposition und der
+Talboden): 300 m bis 8 km, nahe seltener (Verteilung wie vorher beim Ton), Richtung gleichverteilt. Ein Drittel
+der Blitze schlägt kurz danach noch einmal durch denselben Kanal (Folgeentladung, gleicher Ort, kein neuer Donner).
+`Sky::strike()` liefert Zähler, Ort, Entfernung, Helligkeitsfaktor und Form-Seed; Bild und Ton nutzen denselben Ort.
+* **Himmel** (`lightningBolt` in `atmosphere.glsl`, nur Primärstrahlen in den Himmel): senkrechter Kanal von der
+  Wolkenbasis bis unter den Talboden, horizontal versetzt durch drei Rauschoktaven (Knicke bis ±130 m, feine Zacken),
+  eine Verzweigung, die in der Luft endet. Gemessen wird der seitliche Abstand des Kanals zur Sichtlinie. Unter
+  Pixelbreite wird der Kanal pixelbreit und entsprechend dunkler (kein Flimmern). Sehr hohe Leuchtdichte, damit er
+  auch durch Regendunst sichtbar bleibt; Gelände davor verdeckt ihn.
+* **Wolken** leuchten über dem Einschlag stärker auf (Abfall über ~1,8 km), der globale Anteil (Himmel, Umgebung)
+  sinkt mit der Entfernung (`strength`).
+* **Szene**: Blitzlicht als Direktanteil in `shadeHit` (`lightningLight` in `trace.glsl`) aus einem Punkt auf
+  halber Kanalhöhe mit Schattenstrahl, Beleuchtungsstärke 1,2 × (800 m / d)²; nur während des Blitzes, nicht
+  akkumuliert. Abschaltbar mit dem Wetter (`FEATURE_WEATHER`).
+* **Ton**: `WeatherEnvironment` übergibt Zähler, Entfernung (vom Hörer zum unteren Kanal, 300 m über dem Fuß) und die
+  neue horizontale Richtung `EnvironmentState::lightningDirection`; die Laufzeit ergibt sich wie bisher aus der
+  Entfernung.
+* Testbefehl `strike [entfernung] [richtung_grad] [hold]` (Konsole, `--exec`); `hold` hält den Blitz für Bilder an.
+Grenzen: Der Fuß liegt auf dem Talboden um den Spieler, nicht auf dem echten Gelände am Einschlagsort (die
+Höhe dort kann Hydrologie-Kacheln kosten); keine bevorzugten Einschläge in hohe Punkte; Blitzlicht nicht in
+Wasserspiegelungen.
+
+## D-W7 – Windfeld als gemeinsame Funktion auf CPU und GPU
+Damit Gras, Laub, Partikel und Ton derselben Bö folgen, gibt es eine Windfunktion statt eines einzelnen Wertes:
+`WindField::at(Weltposition)` (`engine/world/Wind.*`, ohne Abhängigkeit vom Renderer) und `windAt` in
+`shaders/weather.glsl` rechnen dasselbe: Mittelwind aus dem `AtmosphereState` (`windDir`, `windSpeed`) mal Böenfaktor
+aus zwei Oktaven Wertrauschen (gleicher Hash wie `valueNoise3` in `common.glsl`, auf der CPU bitgleich nachgebaut),
+schief verteilt (kurze starke Böen, längere Flauten), dazu eine Drehung der Richtung in Böen. Das Böenmuster zieht mit
+dem Wind (`gustAdvect`) und verändert sich langsam (`gustEvolve`). Drift und Phase werden auf der CPU integriert und
+als Uniforms übergeben (`A.windMean`, `A.windGusts`), damit Wetterwechsel das Muster nicht springen lassen.
+Der Wert gilt für freie Luft in ~10 m Höhe; Nutzer skalieren nach Höhe und Schutz (Gras am Boden weniger, Waldboden
+fast nichts – dafür bietet sich die Niederschlagskarte an, D-W5). `Sky` besitzt das Feld (`Sky::wind()`).
+Erste Nutzer: Regenschlieren kippen mit der örtlichen Bö, Flocken werden von ihr seitlich versetzt.
+Prüfen: Debug-Ansicht 8 (Farbton = Drehung gegen den Mittelwind, Helligkeit = Stärke), Befehl `wind [x z]`.
+Parameter: `assets/atmosphere.json` → `wind`.
+Nächste Schritte (vereinbart, Status-Issue #1): Wetter baut eine Interaktionskarte (Spieler/NPCs drücken Pflanzen
+weg), Rendering biegt Pflanzen-Voxel (Raymarcher bzw. Vegetations-Instanzen) nach Wind + Interaktion.
+
+## D-W8 – Interaktionskarte: Körper drücken Pflanzen weg
+Damit Gras und Sträucher beim Durchlaufen ausweichen, führt der Wetterbereich eine kleine Karte um die Kamera
+(`shaders/interaction.comp`, Binding 26, `rgba16f`, 256 × 256 Texel à 0,25 m = 64 m), in Weltkoordinaten verankert und
+toroidal adressiert wie die Niederschlagskarte. Ein Compute-Durchgang je Bild (Zeitslot „sky“) für alle Texel:
+neu ins Fenster gekommene werden gelöscht, alles federt zurück (`recover` 0,8 s, Niedertreten `flattenRecover` 5 s),
+dann ziehen bis zu 16 Körper die Texel in Reichweite (bis 1,6 × Radius) zu „nach außen gedrückt, in Laufrichtung
+geneigt“ (`push`, `lean`) und treten sie nieder (`flattenRate`, beim Durchgehen schneller).
+Inhalt: xy = seitliche Auslenkung der Spitze einer voll hohen Pflanze (m, x/z), z = niedergetreten 0..1.
+Lesen mit `interactionAt(worldM)` (`weather.glsl`, bilinear, außerhalb 0). Rendering addiert xy zur Windbiegung
+(D-R4) und legt Pflanzen nach z flach; die Biegung selbst ist Rendering-Sache.
+Körper: `Game` meldet je Bild alle `CharacterBody` am Boden (Spieler, Tiere) mit 1,2 × halber Breite als Radius
+(`Sky::setPushers`, die 16 nächsten); fliegende Körper drücken nichts. Parameter `assets/atmosphere.json` →
+`interaction`. Prüfen: Debug-Ansicht 8 (grün = weggedrückt, weiß = niedergetreten), `wind` nennt die Zahl der Körper.
+Unterschied zur Schneedecke: Niedertreten verändert keine Voxel; Spuren im Schnee wären ein eigener Schritt.
+
+## D-W9 – Wettersimulation: Jahreszeiten, Wetterlagen, Boden mit Gedächtnis
+`WeatherSim` (`engine/world/WeatherSim.*`) erzeugt den `AtmosphereState`, dem `WeatherController` folgt, wenn seine
+Quelle `Simulation` ist (im Spiel Standard; Skripte, Szenen und Screenshots nutzen weiter den Tagesablauf, damit
+Vergleichsbilder stabil bleiben, außer `--weather sim`).
+* **Zeit** = Spielzeit in Stunden (`Tag × 24 + Stunde`); der Controller zählt die Tage (Stundenumbruch).
+  Das Jahr hat `daysPerYear` Tage (40), Phase 0 = Mittwinter.
+* **Wetterlagen** (`weather.json` → `simulation.regimes`): je Lage eine Voreinstellung, Gewichte je Jahreszeit,
+  Dauer, Temperatur- und Feuchteverschiebung, Schauerneigung, erlaubte Jahreszeit-Temperatur. Die Folge ist eine reine
+  Funktion von Seed und Zeit (ab Tag 0 erzeugt), dieselbe Stunde hat also immer dasselbe Wetter. Übergang über
+  `transitionHours` (Frontdurchgang).
+* **Klima**: Temperatur = Jahresmittel + Jahresgang + Tagesgang (unter Wolken gedämpft) + Lage; Abkühlung mit der
+  Höhe spielerisch verstärkt (0,03 °C/m statt 0,0065), damit die Hügel sie zeigen. Feuchte = Lage + Tagesgang.
+  Niederschlag fällt unter ~0,5 °C als Schnee, darüber als Regen (Gewitter nur bei Regen). Morgennebel bei hoher
+  Feuchte und Windstille.
+* **Boden mit Gedächtnis** (integriert): Nässe steigt mit Regen und Schmelzwasser, trocknet nach Temperatur, Wind,
+  Feuchte und Bewölkung; Schneedecke wächst mit Schneefall und taut über 0 °C (schneller im Regen). Die Frostgrenze
+  der letzten Tage (`memoryHours`) ist die **Schneegrenze**; darüber fällt jeder Niederschlag als Schnee
+  (`snowLineCover`, schwindet langsam). Der Shader deckt Oberflächen über der Schneegrenze entsprechend ein
+  (`A.climate`). Nach Zeitsprüngen wird der Boden über die vorangehenden Tage neu eingeschwungen.
+* Neue Felder im `AtmosphereState`: `temperature` (Meereshöhe), `lapseRate`, `humidity`, `snowLine`,
+  `snowLineCover`; Voreinstellungen haben passende Temperaturen. Der Ton bekommt die Temperatur am Hörer.
+* Werkzeuge: `--weather-test <tage> [--weather-day n] [--pos x,alt,z]` (ohne GPU, eine Zeile je Tag), Befehl
+  `weather [sim|schedule|<voreinstellung>|day n]`, F1 „Simulation“ mit Tag, Jahreszeit, Lage, Temperatur, Boden.
+Grenzen: Das Wetter ist überall gleich (keine Fronten, die über die Karte ziehen), die Sonnenbahn hängt nicht von der
+Jahreszeit ab, Biome haben kein eigenes Klima.
+
+## D-W10 – Schneehöhe und Spuren im Schnee
+Die Simulation (D-W9) führt eine **Schneehöhe in Metern** (`AtmosphereState::snowDepth`): Neuschnee mit
+`snowDepthRate` (3 cm/h bei vollem Schneefall), Setzen über `settleHours`, Tauen je Grad und Stunde; die
+Bedeckung `snowCover` folgt der Höhe (wenige Zentimeter schließen sie). Dauerschnee wird so dick.
+**Spuren**: Körper am Boden drücken den Schnee bis auf einen verdichteten Rest (`compaction` 25 %) zusammen und werfen
+daneben einen Rand auf (`rim`), Neuschnee füllt die Spuren wieder, Tauen senkt sie mit. Gespeichert im freien Kanal w
+der Interaktionskarte (D-W8, gleiche Texel, gleiches Fenster, kein neues Binding), dieselbe Regel läuft als
+CPU-Zwilling in `Sky` (`snowDepthAt`, `snowTrackAt`) für die Physik. Leser im Shader: `snowDepthAt(worldM)` (Höhe
+nach Spuren, mit Überdachung aus der Niederschlagskarte) und `snowTrackAt`.
+**Einsinken**: Der Schnee liegt *über* dem Voxelboden, Körper stehen auf dem Boden – sobald der Renderer den Schnee
+als Höhenfeld zeichnet (Rendering, nächster Schritt), stecken Beine so tief im Schnee, wie er hoch ist, und Spuren
+sind echte Rinnen. Bis dahin schattiert `weatherAlbedo` Spuren dunkler/bläulicher, Ränder heller; bei dünnem Schnee
+scheint der Boden durch. Tiefer, unberührter Schnee bremst (`Locomotion::groundSpeed`, bis 0,45 bei Kniehöhe,
+kleinere Körper stärker), in der eigenen Spur geht es leichter.
+Grenzen: Spuren verschwinden, wenn sie das 64-m-Fenster verlassen; die Physik kennt keine Dächer (Schnee unter
+Dächern bremst, wird aber nicht gezeichnet); einzelne Fußabdrücke statt einer Rinne bräuchten den Schrittzyklus (D-C7).
+
+## D-W11 – Regenringe und Spritzer aus einem gemeinsamen Tropfenraster
+Tropfen treffen auf einem Weltraster (`precipitation.ripples.cell`, 0,3 m) auf, zwei unabhängige je Zelle; jeder
+wiederholt sich mit eigener Periode an einer neuen Stelle, stärkerer Regen verkürzt die Pause (`rainDrop` in
+`weather.glsl`). Daraus entstehen beide Effekte, ohne Zustand und ohne neues Binding:
+**Ringe**: Wellenpaket, das mit `speed` nach außen läuft und in `life` vergeht; der Pixel prüft die 3 × 3 Nachbarzellen
+(der Radius am Lebensende bleibt deshalb unter einer Zelle, `Sky` begrenzt `speed`). Ergebnis ist eine geneigte
+Normale (`rainRippleNormal`) für Spiegelung, Fresnel und Glanzpunkt von Wasserflächen (Wasserzweig in `raymarch.comp`)
+und Pfützen (`weatherReflection`, gewichtet mit dem Pfützenanteil). Ringe feiner als ein Pixel blenden aus statt zu
+flimmern. Unter gleichmäßig grauem Himmel sieht der gespiegelte Strahl überall dasselbe – die Ringflanken bekommen
+daher einen schwachen Glanz aus dem ganzen Himmel (`rainRippleSheen`). Alles Direktanteil (nicht akkumuliert).
+**Spritzer**: kleine Krone am Auftreffpunkt für `splash.duration` s, auf allen nach oben offenen Flächen bis
+`splash.range` m, gezeichnet nach dem TAA zusammen mit den Regenpartikeln (zu kurzlebig für den zeitlichen Filter);
+Ort aus G-Buffer-Position und Normale. Beides nur, wo Regen hinkommt (`precipExposure`), skaliert mit der Intensität.
+Uniforms: `Atmosphere.ripples`, `Atmosphere.splash` (am Ende angehängt). In Skripten/Screenshots ist die Zeit fest
+(`render.animTime 0`), die Ringe stehen dann still.
+
+## D-W12 – Volumetrische Wolken in einer Richtungskarte um die Kamera
+Statt der flachen Wolkenschicht marschiert `clouds.comp` die Wolkenschicht (Kugelschalen Basis/Oberkante, also
+richtige Entfernung am Horizont) für jede Richtung der oberen Halbkugel in eine **Richtungskarte** (`cloudMap`,
+Binding 27, 1536 × 384 rgba16f: Licht vormultipliziert + Deckung; u = Azimut, v = √Höhe für mehr Texel am Horizont).
+Wolken sind Kilometer entfernt, eine Karte je Richtung gilt deshalb für das ganze Bild und für **alle** Strahlen, die
+den Himmel sehen (Primärstrahl, Wasser- und Pfützenspiegelung, indirekte Strahlen) – ein bildschirmbezogener Pass
+hätte Spiegelungen und Abprall nicht bedient. Je Bild wird 1/16 der Texel neu berechnet (je 4×4-Block einer, verstreute
+Reihenfolge), mit Zufallsversatz der Proben (Goldener-Schnitt-Folge je Texel) und Überblendung (`blend`); nach einem
+Sprung der Kamera (> 300 m) ersetzen 16 Bilder die Karte. Gelesen wird mit vier bilinearen Abgriffen (Zelt über zwei
+Texel), das verdeckt das Restrauschen.
+**Dichte**: die bisherige Bedeckungskarte (`cloudCoverage`, gleiche Wetterfelder) mit breiterem Kumulus-Rand, darüber
+ein Höhenprofil – Kumulus wachsen dort höher, wo die Bedeckung groß ist (flache Basis, gerundete Kuppeln), Stratus
+bilden eine Decke im unteren Teil, deren Dicke großflächig schwankt –, 3D-Rauschen (`billowSize`) frisst Ballen hinein,
+eine Detail-Oktave franst die Ränder aus; eine kurze Rampe gibt klare Kanten. **Licht**: wenige Proben zur Sonne (bzw.
+zum Mond), drei Mehrfachstreu-Oktaven mit abnehmender Auslöschung und breiterer Phase (Wrenninge/Hillaire), Himmel von
+oben, etwas Bodenlicht von unten; Entfernungsdunst wie zuvor. Schritte höchstens 90 m (streifende Strahlen nehmen mehr),
+leere Strecken mit doppelten Schritten. Blitze leuchten beim Lesen der Karte (sie ändern sich schneller als die Karte).
+Wolkenschatten am Boden nutzen dieselbe verbreiterte Bedeckung. Kosten: eigener Zeitschlitz „Wolken“.
+In Skripten/Screenshots stehen Wolken- und Nebeldrift still (wie `render.animTime 0`), sonst zeigen Texel
+unterschiedlichen Alters versetzte Wolken. Grenzen: über der Wolkenbasis gilt die flache Schicht (keine Wolken von
+oben). **Nachtrag**: Die Karte liegt doppelt vor (Ping-Pong, Binding 27 als Feld aus 2 Bildern); `clouds_advect.comp`
+trägt jedes Bild die ganze alte Karte in die neue und verschiebt sie dabei um Drift und Kamerabewegung
+(`Atmosphere.cloudMotion`, Tiefe auf Höhe `cloudPlane`, Catmull-Rom auf die 2×2-Nachbarn begrenzt, damit das
+wiederholte Umtasten nicht verwischt). Texel unterschiedlichen Alters zeigen ziehende Wolken so am selben Ort; vorher
+entstand bei niedriger Bildrate ein Punktmuster. Rest: Wolken weit über oder unter `cloudPlane` wandern zwischen zwei
+Auffrischungen leicht falsch (bei 60 Bildern/s weit unter einem Texel).
+`clouds.steps 0` bzw. `cloudVolume.steps 0` schaltet zurück auf die flache Schicht.
+Dazu: jedes Wetterfeld ist Konsolenvariable `weather.<feld>` (manuelles Wetter, sofort, ohne Überblendung).
+
+## D-W13 – Fronten ziehen über die Karte
+Die Wettersimulation (D-W9) hat eine einzige Zeitachse der Wetterlagen. Damit Wetter einen Ort hat, wird diese Achse
+**verschoben**: An der Stelle x gilt die Wetterlage zur Zeit t − (x · u)/v (u Zugrichtung, v Zuggeschwindigkeit,
+`weather.json` → `simulation.fronts`). Eine Front erreicht Orte stromab also später, ganz ohne zusätzlichen Zustand –
+das Wetter bleibt eine reine Funktion von Ort und Zeit. Tages- und Jahresgang (Temperatur, Feuchte, Sonnenstand)
+bleiben ortsfest. Der Bodenzustand (Nässe, Schnee) wird am Spieler integriert, mit dessen Verschiebung.
+Damit man eine Front **kommen sieht**, berechnet `WeatherController::frontProfile` je Bild 64 Proben im Abstand 1 km
+entlang der Zugrichtung um den Spieler (Bedeckung, Dichte, Kumulus/Stratus, Zirren, Niederschlag): die Simulation an
+der jeweiligen Stelle, relativ zum Spieler (am Spieler gilt exakt der überblendete Zustand). `Sky` lädt das Profil in
+den Atmosphären-Block (`frontAxis`, `frontOrigin`, `frontClouds[64]`, `frontMore[64]`), und alle Wolkenleser
+(`cloudCoverage`, Volumenwolken, flache Schicht, Zirren, Wolkenschatten) nehmen Bedeckung, Dichte und Wolkentyp vom
+Ort statt aus dem globalen Zustand. Außerhalb der Simulation (Voreinstellung, Tagesablauf, Regler – also Skripte und
+Regressionsbilder) ist das Profil überall der lokale Zustand, nichts ändert sich.
+Prüfen: `--weather-test` nennt je Tag den ersten Niederschlag 30 km stromauf/hier/stromab und den größten
+Bedeckungsunterschied; `weather` druckt das Profil; `front test <km>` legt eine Regenfront mit scharfer Kante in
+<km> stromauf (unabhängig von der Wetterquelle). Grenzen: Niederschlag selbst (Partikel, Nässe) ist lokal – entfernte
+Regenschleier unter der Front fehlen noch; ein Wetterlagen-Übergang ist transitionHours × speedKmh breit (Standard
+90 km, eher Warm- als Kaltfront).
+
+## D-W14 – Sonnenbahn nach Breitengrad und Jahreszeit
+Sonne und Mond laufen nicht mehr auf einer festen Bahn (Aufgang 6 Uhr, Untergang 18 Uhr), sondern nach der
+Himmelsmechanik: Deklination aus der Jahresphase (Achsneigung 23,44°, tiefste Sonne zur Wintermitte), Stundenwinkel aus
+der Uhrzeit, Breitengrad aus `atmosphere.json` → `sunPath` (Standard 50°; setzt auch die Höhe des Himmelspols für die
+Sterne). Mittags steht die Sonne im Süden (+z). Bei 50° ergibt das im Winter 8–16 Uhr Tag und 17° Mittagshöhe, im
+Sommer 4–20 Uhr und 63°. Der Mond hängt um seine Phase hinterher und steht auf der Ekliptik eine halbe Phase weiter:
+Vollmond im Winter hoch, im Sommer tief.
+Die Jahreszeit kommt aus dem Kalender der Wettersimulation (`WeatherSim::yearPhase`, 40 Tage je Jahr), auch wenn die
+Simulation das Wetter gerade nicht steuert; Sonne, Temperatur und Schnee passen so zusammen. Alles, was Tag und Nacht
+aus der Sonnenhöhe ableitet (Licht, Himmel, Sterne, Tiere über `SkyLight::day`), folgt von selbst. Feste Uhrzeiten
+bleiben: Tagesablauf in `weather.json`, Morgennebel der Simulation (4–10 Uhr). `sunPath.seasons false` = alte Bahn.
+Test: `weather` druckt Aufgang, Untergang und Mittagshöhe des Tages (`weather day <n>` wechselt den Tag).
+
+## D-W15 – Regenschleier unter entfernten Schauern
+Regen ist nicht mehr nur lokal (Partikel, Nässe): `applyRainShafts` (atmosphere.glsl, aufgerufen in `composite.comp`
+nach dem Dunst) legt zwischen Wolkenbasis und Boden ein Medium, wo das Frontprofil (D-W13) Niederschlag meldet. Regen
+fällt dort, wo die Wolken darüber dicht sind (Bedeckung am Punkt, an dem der Tropfen die Wolke verließ – entlang der
+Fallrichtung zurück, also mit dem Wind geneigt), in Vorhängen von 1–2 km (Rauschen, zieht mit der Wolkendrift) mit
+streifiger Feinstruktur. 8 Proben mit quadratischem Abstand von `precipitation.shafts.start` (600 m, davor zeigen die
+Partikel den Regen) bis 30 km bzw. bis zur Szene; Licht = dunkelgraues Deckenlicht (`cloudAmbient`). Ohne Regen im
+Profil kostet es nichts (`rainShafts.w`). Kosten unter lavapipe: Composite etwa +25 ms bei Regen im Bild (relativ).
+Grenzen: der Schleier liegt vor dem analytischen Dunst statt in ihm; bei Regen am Spieler wird die Ferne ab 600 m
+dunkel (starke Sichtminderung, eher Platzregen).
+
+## D-W16 – Regenschleier im Regen: neutral und nach Regenstärke
+Nachtrag zu D-W15. Regnete es am Spieler, wurde die Ferne ab 600 m dunkel und bräunlich: Das Streulicht des Schleiers
+war `cloudAmbient() × 0,3` (mit der Färbung der tiefen Sonne), und Strahlen ohne Treffer laufen 30 km durch den
+Schleier, die Ferne nahm also ganz diese Farbe an. Jetzt:
+- **Licht** ist neutrales Grau aus der Leuchtdichte von `cloudAmbient()`. Helligkeit zwischen 0,35 (Schauer von einem
+  sonnigen Ort aus: dunkle Säule unter einer dicken Zelle) und 0,9 (im Regen unter geschlossener Decke: der Schleier
+  geht in den gleich grauen Himmel über). Gewichtet wird mit Bedeckung × Regen am Ort der Kamera.
+- **Stärke** wächst mit `rain^1,6` (Sichtweite fällt mit der Regenrate steil: leichter Regen Kilometer, Platzregen
+  wenige hundert Meter) und blendet zwischen `shafts.start` und dem Doppelten ein statt hart bei 600 m zu beginnen.
+Geprüft mit Vorher/Nachher aus 60 m Höhe (Regen 14 Uhr, 18:20 Uhr, Gewitter) und `front test 3` von einem sonnigen
+Ort aus. Keine neuen Parameter oder Bindings; Kosten unverändert (eine Bedeckungsabfrage je Pixel mehr).
+
+## D-W17 – Phänologie: Vegetation über das Jahr je Höhe
+Stufe 1 aus `docs/ideas/jahreszeiten-flora.md` (Wetter-Teil). `engine/world/Phenology.*` berechnet den Zustand der
+Vegetation als **reine Funktion** aus Klima, Jahresphase und Höhe:
+- **Klima** ist die Jahreskurve der Wettersimulation (`meanTemperature − seasonAmplitude · cos(2π·Phase)`, minus
+  `lapseRate · Höhe`). Gradtage werden in „Klimatagen“ gezählt (ein Spieljahr = `climateDays` = 365 echte Tage), damit
+  die Schwellen die üblichen der Phänologie sind. Beide Summen sind geschlossen integriert (keine Schleife über Tage):
+  Wärmesumme über 5 °C seit Mittwinter → Austrieb (150–400), Ergrünen des Grases, Blüte; Kältesumme unter 13 °C seit
+  Mittsommer → Herbstfärbung, Laubfall, Winterruhe des Grases.
+- **Wettergedächtnis** nur dort, wo es die Jahreszeit nicht hin- und herkippen kann: Trockenheit (trockener Boden an
+  warmen Tagen, `droughtHours` Gedächtnis, Regen setzt sie schneller zurück) bräunt grünes Gras. Ein warmer Frühling
+  verschiebt den Austrieb noch nicht (sonst würden Blätter bei einem Kälteeinbruch „zurückwachsen“); Frostschäden
+  kommen mit der Persistenz (D10).
+- **Laubstreu** ist ebenfalls rein: Jeder Herbst wirft die Blätter nach seiner Laubfallkurve ab, jede Lage baut sich
+  mit `litter.decayYears` ab; da sich das Klima jährlich wiederholt, summieren sich ältere Jahre als geometrische Reihe.
+  Ergebnis: Menge (1 = ein voller frischer Laubfall = `litter.depth` m unter Laubbäumen) und mittleres Alter (dunkelt nach).
+- **Ort = Höhe**, bis die Planetenkarte ein lokales Klima liefert (planet-klima.md C). An die GPU gehen 8 Höhenstufen
+  (`bands`: ab 0 m alle 40 m) im Atmosphären-Block (`phenoBands`, `phenoPlants[8]`, `phenoGround[8]`); Leser
+  `phenologyAt(höhe, streuung, out plants, out ground)` in atmosphere.glsl. `streuung` −1..1 (Hash je Baum) verschiebt
+  die Höhe um bis zu `bands.jitter` m, damit Nachbarn nicht am selben Tag umfärben. Eine spätere Karte je Zelle (Laub
+  verweht in Mulden, nur unter Kronen) kann hinter demselben Leser liegen.
+- Werte bei Standardklima (Talboden): Austrieb Tag 12–15, Blüte Tag 13–16, Färbung Tag 29–33, kahl ab Tag 35; 200 m
+  höher Austrieb Tag 17–20 und Laubfall schon Tag 28–30. Gras im Winter braun (`winterBrown`), im trockenen Sommer bis 0,4.
+- CPU-Zwilling für Ton und Physik: `WeatherSim::phenology(t, höhe)`. Prüfen ohne GPU: `--weather-test 40 --weather-day 0`
+  (Zeilen „Vegetation“), im Spiel `phenology [höhe]`, Zeitpunkt mit `weather day <n>`. Die Uniforms wurden mit einem
+  temporären Graustreifen im Composite gegen die CPU-Werte geprüft. Noch nichts im Bild: Färbung, Laubfall und Streu
+  baut Rendering (ROADMAP „Rendering-Plan“ 1, 2, 4) gegen diesen Leser.
+
+## D-W18 – Kalt- und Warmfronten
+Bisher zog jeder Wechsel der Wetterlage in `transitionHours` (3 h × 30 km/h = 90 km) durch und sah immer wie eine
+Warmfront aus. Wetterlagen tragen jetzt optional `"front": "cold" | "warm"` (`weather.json`):
+- **Kaltfront** (Schauerwetter, Gewitter): Übergang in `fronts.coldHours` (0,8 h ≈ 24 km). Vorne liegt eine Wolkenwand
+  (`wallHours`, 0,7 h ≈ 20 km): Bedeckung, Dichte und Kumulus gehen auf 1, die Wolken werden 1200 m höher, Wind und
+  Böen legen zu, eine Böenlinie bringt kräftigen Niederschlag (im Sommer mit Gewitter).
+- **Warmfront** (Regenfront, Schneefall): `warmLeadHours` (10 h ≈ 300 km) vorher ziehen Zirren auf, in der zweiten
+  Hälfte senkt und verdichtet sich eine Schichtwolke, dann folgt der gewohnte lange Übergang.
+Alles bleibt eine reine Funktion der Zeit (`air()` erzeugt die Folgelage vorab; Referenzen auf Segmente erst danach,
+da `segmentAt` den Vektor wachsen lässt). Über das Frontprofil (D-W13) erscheint die Wand als scharfe Wolkenbank mit
+Regenschleier (D-W15) am Horizont. Geprüft mit `--weather sim` an Tag 17 um 13:45 und 14:30 von 140 m Höhe nach
+Westen: vorher keine erkennbare Front, nachher eine dunkle Wand mit Schleier und hohen Quellwolken davor.
+
+## D-W19 – Wetter nach dem Klima am Ort
+Abschnitt C1 aus `docs/ideas/planet-klima.md`. Bisher rechnete die Wettersimulation mit einem festen Klima aus
+`weather.json` (9 °C ± 10 °C) und einem für die Hügel übertriebenen Temperaturgradienten (3 °C je 100 m); seit D-G19
+lagen ihre Höhen auf `climateDatum()`.
+- **Klima am Spieler**: `Game::updateLocalClimate` liest `PlanetMap::climateAt` am Spieler (Mittel, halber Jahresgang,
+  Niederschlag, Breite) und gibt es mit `WeatherSim::setClimate` weiter; neu gelesen erst nach `climate.updateKm`
+  (20 km) Weg, damit das Wetter beim Gehen nicht springt. Ohne Planetenkarte gelten `meanTemperature`,
+  `seasonAmplitude`, `precipitation`, `latitude` aus `weather.json`.
+- **Bezugshöhe** = Höhe der Klimazelle (`ClimateSample::elevation`), auf die sich die Temperatur der Karte bezieht.
+  Talboden, Schneegrenze, Phänologie-Bänder und Wolkenbasis zählen ab ihr (`Sky::setAltitudeDatum`, auch die
+  Temperatur für den Ton, `WeatherEnvironment::setAltitudeDatum` – vorher zog der Ton die volle Meereshöhe mit dem
+  übertriebenen Gradienten ab).
+- **Echter Temperaturgradient** 6,5 °C je km wie die Planetenkarte (Entscheidung des Nutzers): Mit echten Bergen bis
+  4000 m wäre der alte Wert 30 °C je 1000 m. Kleine Hügel werden im Winter nicht mehr eigens weiß, Höhenzüge schon.
+  Übergang der Schneegrenze 150 m statt 30 m, Phänologie-Bänder alle 150 m (Streuung 60 m).
+- **Wetterlagen nach Klima**: Die Temperaturfenster (`min/maxSeasonTemperature`) sehen die Jahreszeit am Ort. Neuer
+  Faktor je Lage `(Niederschlag / referencePrecipitation)^wet` (0,05–4): Regenfront 1,5, Schauer 1,2, Schneefall 0,8,
+  Gewitter 0,6, Wolkig/Nebel 0,3, Sommerdunst −0,5, Hochdruck −0,8. In den **Tropen** (`tropics` 30°→18°) zählt jede
+  Jahreszeit wie Sommer, und der Niederschlag schwankt um ± `tropicalRainSeason` (0,8) mit dem Sonnenstand → Regen-
+  und Trockenzeit. Der Ablauf der Wetterlagen hängt damit vom Klima ab: `setClimate` baut ihn neu (rein aus Seed,
+  Zeit und Klima) und lässt den Boden wie nach einem Zeitsprung neu einschwingen; der Wetterregler blendet über.
+- **Südhalbkugel**: `seasonPhase` = Kalender + ½ Jahr für Temperatur, Wetterlagen und Jahreszeitnamen; die Sonne
+  bleibt beim Kalender (`yearPhase`, Deklination global), die Breite kommt vom Ort (`Sky::setLatitude`).
+- **Fronten** ziehen nach dem Windgürtel (`PlanetMap::windFromWest`): in den Westwinden nach `fronts.direction`, im
+  Passat und in den polaren Ostwinden entgegengesetzt.
+- Ergebnisse (`--weather-test 40 --weather-day 0 --pos x,y,z`): Start (kontinental, 8 °C ± 19 °C, 814 mm) 16 Tage
+  Schneedecke bis 48 cm, Sommer bis 34 °C mit Gewittern; Wüste (25,7° N, 150 mm) 73 % Hochdruck; ozeanisch (50°,
+  9 °C ± 3 °C) kein Schnee, viel Nebel und Wolken; Savanne am Äquator (1641 mm) Regenfronten und Schauer in der
+  Regenzeit. Im Renderer: `--weather sim --weather-day 2` am Start → geschlossene Schneedecke, Sonne mittags 18° hoch.
+- Offen: Phänologie und Laubfarben je Ort und für die Südhalbkugel (C2, nutzen noch das Klima aus `weather.json` und den
+  Kalender); Monsun; Tagesgang nach Kontinentalität. Der Jahresgang der Startregion (± 19 °C, Sommer um 30 °C, Winter
+  um −12 °C) ist sehr kontinental – Sache der Planetenkarte (D-G18), falls der Start milder sein soll.
+## D-W20 – Phänologie je Ort
+Abschnitt C2 aus `docs/ideas/planet-klima.md`, Fortsetzung von D-W19.
+- **Klima**: `WeatherSim::setClimate` setzt auch `PhenologyParams.meanTemp`/`seasonAmp`; Austrieb, Färbung, Laubfall,
+  Blüte, Gras und Streu folgen damit dem Klima am Spieler (Höhen ab der Bezugshöhe, 6,5 °C je km, Bänder alle 150 m).
+- **Jahreszeit**: Phänologie und Farben der Materialien (D-R11/D-R13, `renderer_.yearPhase`) nehmen die Jahreszeit
+  am Ort (`seasonPhase`), auf der Südhalbkugel also ein halbes Jahr nach dem Kalender. Die Sonne bleibt beim Kalender.
+- **Ohne Winter immergrün**: Die Wärmesumme beginnt zu Mittwinter bei null; in den Tropen standen die Bäume deshalb
+  einige Tage kahl. Was am Jahresende noch belaubt bzw. grün ist (keine ausreichende Kältesumme für Laubfall oder
+  Winterruhe), gilt in der ersten Jahreshälfte weiter (`carryLeaf`, `carryGreen` in `phenologyAt`, rein wie bisher).
+- **Befehl `phenology`** rechnet die Höhe des Spielers und die Bänder in Weltmetern (vorher wurde die volle Meereshöhe
+  als Höhe über dem Bezug gelesen); `--weather-test` druckt Talboden und 600 m darüber.
+- Ergebnisse (`--weather-test 40 --weather-day 0 --pos …`): Start (kontinental) Austrieb Tag 12–14, Färbung Tag 30,
+  kahl ab Tag 33 – kurzer Sommer; Savanne am Äquator ganzjährig belaubt, Gras in der Trockenzeit braun (bis 0,8);
+  50° S Austrieb und Laubfall um ein halbes Jahr versetzt.
+- Offen: Laubmenge je Zelle (verweht, nur unter Kronen) mit der Bodenschicht von Rendering.
+## D-W21 – Wolken von oben und von innen
+Bisher deckte die Wolkenkarte (D-W12) nur die obere Halbkugel; über der Wolkenbasis galt die alte flache Schicht,
+Wolken lagen nie vor Gelände.
+- **Karte über die ganze Kugel**: 1536 × 768 statt 1536 × 384, `v = 0,5 + 0,5 · sign(y) · √|y|` (die obere Hälfte so
+  fein wie bisher). `cloudSegment` liefert das Stück eines Strahls in der Schicht von unten, aus der Schicht heraus
+  (nach unten bis zur Basis) und von oben (in die Oberseite hinein); `marchClouds` marschiert es. Unter der Basis bleibt
+  die untere Hälfte leer: `clouds_advect.comp` löscht sie nur, `clouds.comp` überspringt sie (Kosten wie vorher, auf
+  lavapipe Wolken-Pass +9 % im Rauschen der Messung).
+- **Himmel**: `cloudsAlong` nimmt die Karte auch über der Basis (die flache Schicht nur noch mit `clouds.steps 0`); unter
+  dem Horizont erscheint so das Wolkenmeer. Himmelspixel unter dem Horizont werden nur bis zur Schicht vernebelt
+  (`skyHazeDistance`), sonst lagen die Wolken unter der Kamera im Dunst von 30 km.
+- **Wolken vor Gelände** (`applyCloudsToSurface` im Composite, vor dem Dunst): Ein Bodentreffer hinter dem Eintritt in
+  die Schicht bekommt den Anteil der Wolken des Strahls, der vor ihm liegt – als ob sie gleichmäßig über das
+  Schichtstück verteilt wären (Durchlass T^f, Streulicht anteilig). Gipfel verschwinden in Wolken, Täler unter einer
+  Decke, Gelände aus einer Wolke heraus ist vernebelt. Ohne zusätzliche Karte; bei einzelnen Haufenwolken weit hinter
+  dem Treffer ist die Gleichverteilung grob.
+- Geprüft: `overview.json` vorher/nachher ohne Bildunterschiede; über Haufenwolken (3200 m) erstmals Wolken unter der
+  Kamera; Schichtwolken (1700 m, Decke darunter) als geschlossenes Wolkenmeer; tief gelegte Decke (Basis 25 m über dem
+  Bezug) – ferne Hügel versinken in der Wolke. (Das „Vorher“-Bild dazu war ungültig: alte Binary mit neuen Shadern;
+  für Vergleiche Binary **und** `shaders/` zusammen kopieren, D-W22.)
+- Offen: Kumulus von oben wirken flach und gleichmäßig hell (gleich hohe Oberseiten, Licht ohne Kuppenschattierung) –
+  eigenes Abstimmungsstück; Gelände jenseits der Clipmap fehlt aus großer Höhe (Fernfeld, Rendering); Wolkenschatten
+  im Himmelslicht.
+
+## D-W22 – Diffuses Mehrfachstreulicht in den Wolken
+Von oben wirkten Haufenwolken aus jeder Richtung gleich grau. Die drei Streuoktaven (D-W12) geben an einer dichten
+Oberseite überschlagen nur ≈ 0,075 der Sonnenstrahlung als Leuchtdichte zurück; eine Wolke mit Albedo 0,8 läge bei
+≈ 0,16. Das Licht der vielen weiteren Streuungen fehlte.
+- **Zusätzlicher Anteil** in `marchClouds`: isotrop, `diffuse / 4π · exp(−diffuseFade · τ)` mit der optischen Tiefe τ
+  zur Sonne, die ohnehin berechnet wird (je Probe eine Exponentialfunktion mehr). Oberseiten und sonnige Ränder werden
+  hell, abgewandte Flanken und Mulden bleiben dunkler (Plastik), dicke Unterseiten liegen zu tief und ändern sich kaum.
+- **Parameter** `atmosphere.json` → `cloudVolume.diffuse` (1,5) und `diffuseFade` (0,25), live `clouds.diffuse`,
+  `clouds.diffuseFade`; `clouds.diffuse 0` ist das alte Bild. Uniform `cloudLight` am Ende des Atmosphären-Blocks.
+- Geprüft mit `clouds.diffuse` 0 und 1,5 im selben Lauf: Haufenwolken von oben, aus der Nähe und von unten, Abend,
+  geschlossene Decke von oben und unten, Gewitter, `overview.json`. Mittags heller und plastischer, Decke und Gewitter
+  leicht heller, Abendstimmung bleibt, Höhlen unverändert.
+- **Punktraster behoben** (Fehler seit D-W12): Sprang die Kamera (< 300 m) zusammen mit Uhrzeit oder Wolkenparametern,
+  behielt ein Sechzehntel der Texel das alte Licht. Das Auffrischen beginnt ein Bild vor der Kamerabewegung; im zweiten
+  Bild schob `clouds_advect` alte Texel über die eben erneuerten. `refreshClouds` läuft jetzt 17 statt 16 Bilder.
+- Offen: Die Oberseiten sind weiter eher eben; die Kosten auf der RTX sind nicht gemessen (eine Exponentialfunktion je
+  Probe).
+- Verworfen: wechselnde Kuppenhöhe über 2D-Rauschen (kein sichtbarer Unterschied – es fehlte Licht, nicht Form).
+
+## D-W23 – Gelände und Wetter: Stau, Gipfelwolken, Föhn
+Aus `docs/ideas/planet-klima.md` B („Wolken richten sich nach dem Gelände“). Bisher lag eine Wolkenschicht über allem,
+und es regnete überall gleich.
+- **Auftrieb** (`engine/world/Orography.*`): Geländehöhe minus mittlere Höhe des Geländes, über das die Luft gekommen
+  ist (windaufwärts, exponentiell gewichtet, `upwindKm` 8). Geschlossene Formel: positiv an Luvhängen und auf Gipfeln,
+  negativ im Lee; unabhängig vom Kartenrand und vom Standort. 64 × 64 Zellen zu 1 km um den Spieler, Zellen auf ganzen
+  Kilometern, neu nach 6 km Weg (Hintergrundjob, ≈ 30 ms) oder bei 3° Winddrehung (< 1 ms).
+- **Gelände** aus `WorldGenerator::broadHeights` – das Grobgelände der regionalen Wasserkarte (D-G25), ohne Hügel und
+  Hydrologie, über ≈ 2 km geglättet.
+- **Wirkung** (`weather.json` → `orography`), erst ab `threshold` 100 m: Aufsteigen schließt in feuchter Luft die Decke
+  (`cloudUp`), macht sie schichtiger und bis doppelt so nass (`rainUp`); Absinken löst Wolken auf (`cloudDown`),
+  trocknet den Regen aus (`rainDown`) und erwärmt um 3,5 °C je km (`foehnWarming`, trocken- minus feuchtadiabatisch).
+- **Eine Stelle im Shader**: `orographicLift` in `frontCloudsAt`/`frontMoreAt`; Wolken, Schatten, Regenschleier und
+  Himmel passen damit zusammen. Die Karte liegt gepackt (8 Bit je Zelle, 4 KB) am Ende des Atmosphären-Blocks – keine
+  neue Textur, kein neues Binding. Ist die ganze Umgebung unter der Schwelle, ist der Zweig aus.
+- **Am Ort**: `WeatherController::state()` ist das Wetter am Spieler (Regen, Bedeckung, Temperatur; auch für Ton und
+  Boden in der Simulation), `base()` das der Region; das Frontprofil rechnet mit `base()`, sonst zählte das Gelände
+  doppelt. Manuelles Wetter bleibt unverändert.
+- **Windgürtel**: Der Wind der Voreinstellungen (nach Ostnordost) dreht im Passat und in den polaren Ostwinden um, wie
+  die Fronten (D-W19) und der Regenschatten der Planetenkarte.

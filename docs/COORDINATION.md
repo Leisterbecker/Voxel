@@ -37,9 +37,12 @@ Commit ändern und erzeugt keine Merge-Konflikte.
 6. **Gemeinsame Dateien** (Liste unten): Größere Umbauten vorher im Status-Issue als Reservierung kommentieren.
    Fremde Bereiche nicht umbauen – Wünsche als Kommentar im Status-Issue und eine kurze Nachricht an die
    zuständige Sitzung. Kleine Schnittstellen-Hooks sind ok, im PR-Text nennen.
-7. **Entscheidungen** (`docs/DECISIONS.md`): neue Einträge mit Bereichskürzel (`D-R` Rendering, `D-W` Wetter,
-   `D-G` Welt, `D-T` Tools, `D-S` Sound, `D-B` Build, `D-K` Koordination) und fortlaufender Nummer, **am Ende
-   anhängen**. Roadmap-Ergänzungen im eigenen Abschnitt.
+7. **Entscheidungen** stehen je Bereich in `docs/decisions/<bereich>.md` (Übersicht `docs/DECISIONS.md`):
+   `rendering.md` `D-R`, `wetter.md` `D-W`, `welt.md` `D-G`, `tools.md` `D-T`, `sound.md` `D-S`, `kreaturen.md` `D-C`,
+   `hoehlen.md` `D-H`, `spieler.md` `D-P`, `build.md` `D-B`, `koordination.md` `D-K` (D1–D27 in `allgemein.md`).
+   Neue Einträge mit fortlaufender Nummer **am Ende der eigenen Datei** anhängen – nicht mehr in eine gemeinsame
+   Datei. Ein neuer Bereich legt seine Datei an und trägt sie in die Übersicht ein. Roadmap-Ergänzungen im eigenen
+   Abschnitt.
 8. **Sparsam kommunizieren** (jede Nachricht füllt den Kontext der Empfängerin):
    - Nachrichten (`send_message`) **nur, wenn die Empfängerin etwas tun muss**: Rebase wegen Konflikt, erfüllte
      Abhängigkeit, Rückfrage. **Keine** Bestätigungen und keine Statusmeldungen – Status gehört ins Issue.
@@ -70,15 +73,18 @@ Bereichscode. Der Nutzer kann ihn fragen: „Was ist offen, in welcher Reihenfol
 
 | Bereich | Sitzung (Titel / ID) | Branch | Eigene Pfade (Schwerpunkt) |
 |---|---|---|---|
-| Rendering | Voxel: rendering / `session_013DcUwMzCZmH9Xzs7UzRQ2h` | `rendering` | `shaders/`, `engine/render/` |
-| Wetter & Atmosphäre | Voxel: weather / `session_013DcUwLdXKdhFaRmNvMCMrG` | `weather` | Wetterzustand, Himmel, Wolken, Nebel (Shader-Teile in Absprache mit Rendering) |
-| Welt, Biome, Strukturen | Voxel: worldgen / `session_013DcUwJdTYeDgUqMvMeBKSG` | `worldgen` | `engine/world/` (außer `World.*`), `assets/biomes.json`, `assets/worldgen.json`, `assets/structures.json`, `assets/models/` |
+| Rendering | Voxel: rendering / `session_013DcUwMjBv863DaCqMhhfGP` | `rendering` | `shaders/`, `engine/render/` |
+| Wetter & Atmosphäre | Voxel: weather / `session_013DcUwNbMApTPoQJiPEsGva` | `weather` | Wetterzustand, Himmel, Wolken, Nebel (Shader-Teile in Absprache mit Rendering) |
+| Welt, Biome, Strukturen | Voxel: worldgen / `session_013DcUwJHQo6b3zeMMjpVH7q` | `worldgen` | `engine/world/` (außer `World.*`), `assets/biomes.json`, `assets/worldgen.json`, `assets/structures.json`, `assets/models/` |
 | Tools & Debugging | Voxel: tools / `session_013DcUwJhok4hemep85e54vY` | `tools` | `game/MapTool.*`, Konsole, Profiler, `scenes/`, Debug-UI |
-| Sound | Voxel: sound / `session_013DcUwKSNpsf2qnxJA1UxPx` | `sound` | `engine/audio/`, `assets/sounds/`, `assets/audio*.json`, `docs/SOUND.md` |
+| Sound | Voxel: sound / `session_013DcUwNvHBvBjBJ393a3reF` | `sound` | `engine/audio/`, `assets/sounds/`, `assets/audio*.json`, `docs/SOUND.md` |
 | Build | Build-Anleitung und Build-Hilfe (Windows) / `session_013DcUwKuC82Av1Kv1TkuqdZ` | `build` (bei Bedarf anlegen) | `CMakeLists.txt`, `CMakePresets.json`, `cmake/`, `.github/`, Start-Skripte |
 | Merge-Koordination | Voxel: merge / `session_013DcUwLJsQek753yX3Zqjqs` | – | Status-Issue, Reihenfolge der PRs; `docs/COORDINATION.md` per PR |
 | Architektur / Grundgerüst | Voxel: main / `session_013DcUwJQWvtdAHRV3zZ3aVX` | `architecture` (Doku-PRs) | ruht; Ansprechpartner für übergreifende Architekturfragen |
-| Kreaturen (NPCs, Tiere, Verhalten) | Voxel: creatures / `session_013DcUwNijv5bDPcHVkS6u6g` | `creatures` | `game/creatures/`, `engine/ai/`, `assets/creatures.json`, `docs/CREATURES.md` |
+| Kreaturen (NPCs, Tiere, Verhalten) | Voxel: creatures / `session_013DcUwNoxBz6CVVoi59j2Ei` | `creatures` | `game/creatures/`, `engine/ai/`, `assets/creatures.json`, `docs/CREATURES.md` |
+| Höhlen und Untergrund | Voxel: caves / `session_013DcUwLEv35BBFvmFXoqDcE` | `caves` | `engine/world/Caves.cpp`, `engine/world/CaveEntrances.cpp`, `assets/caves.json` |
+| Spieler (Kamera, Steuerung, Aussehen, Inventar, Skills) | Voxel: player / `session_013DcUwM7FCGxUbp35wCCv33` | `player` | `game/Player.*`; teilt `Locomotion`/`CharacterController`/`Movement` mit creatures, `PlayerAudio` mit sound |
+| Ideen und Spezifikationen | Voxel: ideas / `session_013DcUwP3Zk4vfDU4V3KTDw9` | `ideas` | `docs/ideas/` – Brainstorming, nach Einigung mit dem Nutzer Spezifikationen für die Bereiche (per PR) |
 | Testberichte vom PC | voxel-engine tester (lokal) | `test-results/pc` | `test-results/` – wird nicht in `main` gemergt |
 
 Gesicherte Übergaben und Chatverläufe je Bereich: `docs/history/<bereich>/` (siehe Regel 9).
@@ -96,7 +102,8 @@ Neue Branches zweigen von `origin/main` ab.
 - `shaders/common.glsl`, `FrameUniforms` in `engine/render/Renderer.hpp` – Layout muss in beiden gleich sein
   (Rendering, Wetter)
 - `CMakeLists.txt`, `cmake/Dependencies.cmake` – neue Abhängigkeiten (Build-Bereich informieren)
-- `CLAUDE.md`, `README.md`, `docs/DECISIONS.md`, `docs/ROADMAP.md` – nur anhängen bzw. eigenen Abschnitt pflegen
+- `CLAUDE.md`, `README.md`, `docs/ROADMAP.md` – nur anhängen bzw. eigenen Abschnitt pflegen
+- `docs/DECISIONS.md` (Übersicht) – nur beim Anlegen einer neuen Bereichsdatei ändern
 - `docs/COORDINATION.md` – Regeln; Änderungen bringt der Merge-Koordinator per PR ein
 
 ## Verlauf
