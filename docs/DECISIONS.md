@@ -1857,6 +1857,63 @@ Laubkronen, `ground.y` mittleres Alter).
 * Grenzen: kein Relief, keine Haufen; Kronen außerhalb der Karte (> 128 m) legen kein Laub; Laub fällt auch auf
   Felsen und Dächer unter Kronen (gewollt); Nadelbäume legen keine Streu.
 
+### D-G26 Gewässerstil je Landschaftsraum (Gewässer II)
+Wunsch des Nutzers: jede Landschaft mit eigener Individualität, Seenplatten, Moore als Landschaft, Seltenheit und
+Dichte wie in realer Geographie. Bis D-G25 galten überall dieselben Gewässerregeln.
+- **Gewässerstil** (`biomes.json` → `landscapes.types[].effects.water`, `WaterStyle` in `RegionalWater.hpp`): Faktoren
+  auf die Regeln beider Hydrologien, mit den Gewichten der Landschaftsräume überblendet (`WorldGenerator` gibt eine
+  reine Funktion `waterStyle(x, z)` an die Hydrologie): `lakes` (Anteil der regionalen Becken mit See, feine Becken
+  See statt Moor), `compact` (Mindest-Kompaktheit, klein = lange Rinnenseen), `breach` (Durchbruchtiefe der feinen
+  Senken), `ponds`, `streams` (nötiges Einzugsgebiet eines Bachs, groß = Trockentäler), `springs`, `wet` (Nässe
+  verlandeter Senken), `silt` (große Becken verlanden statt Kerbe), `fen` (flache Talniederungen mit viel Abfluss
+  werden Niedermoor: Nässe aus Neigung und Abflussindex), `kettles` (siehe unten). Regional am tiefsten Punkt des
+  Beckens, fein auf einem weltfesten Raster alle 8 Zellen (bilinear; gleiche Ecken ergeben exakt den Wert).
+- **Toteis-Relief** (`worldgen.json` → `kettles`, `WorldGenerator::kettles`): Mulden aus zwei Oktaven Wertrauschen
+  (1,4 km und 450 m, untere 8 % der Verteilung) senken das Grundgelände um bis zu `kettles` Meter. Ohne das hat eine
+  Seenplatte keine Becken zum Füllen (erster Versuch nur mit `lakes` × 6: kaum Unterschied). Teil der Grundhöhe vor
+  beiden Hydrologien; die Landschaft wird nur im Rauschtail gefragt (sonst ein Rauschwert je Spalte).
+  Die Landschaftstypen ändern damit zum ersten Mal die Höhe – nur dort, wo `kettles` gesetzt ist.
+- **Neue Typen**: Seenplatte (`lake_district`, gemäßigt, unter 500 m: Seen × 6, Rinnenseen, Durchbruch × 0,08,
+  Weiher × 3, Mulden 24 m, Kiefer/Buche/Erle), Moor- und Bruchland (`fen_land`, feucht: Seen × 0,35, große Becken
+  verlanden, Niedermoor in Talniederungen, Erle/Birke/Weide, Totholz), Karst-Hochfläche (`karst_plateau`, ab 380 m:
+  kaum Seen und Weiher, Bäche erst ab fünffachem Einzugsgebiet, Quelltöpfe × 4, Trockenrasen und Wacholder, Felsnadeln
+  und -bögen). Bestehende Typen: Kiefern-Flechtentaiga (Seen × 3, Rinnenseen, Mulden 10 m), Birkenland (Seen × 2),
+  Kiefern-Sandplatte (Seen × 1,6, Mulden 6 m), Heide (Heideweiher), Fichten-Bergland (Seen × 0,7), Feldflur (× 0,6).
+- Anteile auf 300 × 300 km um den Start: Seenplatte 3,4 %, Moorland 5,6 %, Karst 4,9 %. Im Kern des Moorraums
+  ≈ 10 % Feuchtgebiet (vorher 2 %).
+- Ohne Planetenkarte bitgleich (`--map` biomes/height). Bookmarks/Szenen: 21 Kamerahöhen nachgeführt, darunter
+  `felsbogen` (−15 m) und eine Moos-Szene (−24 m), die jetzt in Mulden der Seenplatte bei Mühlbach liegen.
+- Offen: Auen mit Altarmen, Verlandungszonen (Schilfgürtel als Band, weniger Inselchen an flachen Ufern), Trogtalseen.
+
+## D-H2 – Tiefenschichten und Großregionen im Untergrund
+Der Untergrund ist nicht mehr ein Abbild der Oberfläche (zwei Rauschachsen plus Oberflächenbiom), sondern eine eigene
+Welt in zwei Ebenen (Zielbild `docs/ideas/hoehlen.md`):
+- **Tiefenschichten** (`caves.json → layers`): Wurzelzone (0 m), Obere Höhlen (15 m), Tiefe Hallen (60 m), Abgrund
+  (150 m), Glutkern (300 m, nach unten unbegrenzt). Maßgeblich ist die Tiefe unter der Oberfläche, die Grenzen sind
+  um ±12 m verwellt (Rauschen `undergroundC`). Jede Schicht verschiebt die Höhlenform (`threshold` auf
+  `cheeseThreshold`, `tunnel` auf `tunnelWidth`, `large` = Anteil eines großräumigen Kavernenrauschens
+  `caveCheeseLarge`, auf gleiche Streuung normiert), über 10 m weich überblendet. Ergebnis: tiefer = offener
+  (Luftanteil ≈ 2 % in 8 m, 6 % in 40 m, 11 % in 100 m, 14 % in 200 m).
+- **Großregionen** (`regions`): 3D-Zellen von 220 × 70 m mit je einem verschobenen Kernpunkt; der nächste Kern
+  (Position um ±30 m verbogen, `undergroundA/B/C`) besitzt den Voxel. Der Hash der Region wählt das Biom nach den
+  Gewichten der Schicht (`layers` je Biom); innerhalb einer Region wechselt das Biom also an Schichtgrenzen. Die
+  Oberfläche wirkt nur noch nahe oben (`surfaceAffinity` als Gewichtsfaktor, abnehmend bis `affinityDepth`).
+- Je Chunk werden die Regionen vorab bestimmt, die ihn besitzen können (zwei Zellringe, dann Abstandsschranke), je
+  Voxel bleiben wenige Abstandsrechnungen; Punktabfragen (`sampleCaves`, Karten, Inspektor, Sound) nutzen dieselbe
+  Regel und sehen dieselben Regionen. Das große Kavernenrauschen wird nur für Chunks berechnet, die tief genug reichen.
+- Flüssigkeit je Biom relativ zur Mittelhöhe der Region (`liquidLevel`) statt absolut: Lavaseen in jeder Tiefe des
+  Glutkerns.
+- Zehn Biome: Steinhöhlen, Wurzelreich, Mooshöhlen, Eishöhlen (fast nur unter Schnee/Firn/Tundra), Tropfsteinkarst,
+  Kristallgrotten, Pilzwald, Leuchtgrotten, Basalthallen, Magmatiefen; neue Materialien `root`, `glowroot`,
+  `mycelium`, `glowmoss`, `flowstone`, `obsidian`, `ember_crystal` (Leuchtwurzeln/-moos und Glutkristalle emissiv – in
+  Basalthallen und Magmatiefen die einzigen Lichtquellen neben der Lava).
+- `inspect` zeigt die Schicht (`Probe::caveLayer`, `WorldGenerator::caveLayerAt`). Testszene `scenes/caves.json`,
+  Bookmarks `kristallhoehle`, `tropfsteinhoehle`, `mooshoehle` neu gesetzt, neu `pilzwald`, `leuchtgrotte`,
+  `basalthalle`, `magmatiefe`. Werkzeuge `docs/history/caves/tools/cavestats.cpp` (Anteile je Tiefe) und `cavefind.cpp`
+  (Standplatz und offenste Blickrichtung je Schicht und Biom).
+- Offen: Höhlen entstehen nur bis Ebene 2 (`maxLevel`), Riesenkavernen aus der Ferne brauchen gröbere Ebenen
+  (Etappe 3, Formenbaukasten); Mikrobiome; Deko über Chunkgrenzen hinweg (große Pilze, Kristalle).
+
 
 ## D-W22 – Diffuses Mehrfachstreulicht in den Wolken
 Von oben wirkten Haufenwolken aus jeder Richtung gleich grau. Die drei Streuoktaven (D-W12) geben an einer dichten

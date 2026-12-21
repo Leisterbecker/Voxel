@@ -41,7 +41,9 @@ public:
     using BaseFn = std::function<void(float* out, float* datum, float* rain, i64 x0, i64 z0, int n, int step)>;
 
     // regionalBase: smooth terrain for the regional water map (D-G25, `regional` in cfg); empty = no regional lakes.
-    Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelVox, BaseFn base, BaseFn regionalBase = {});
+    // style: water style of the landscape at a position (D-G26), empty = rules as configured.
+    Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelVox, BaseFn base, BaseFn regionalBase = {},
+              WaterStyleFn style = {});
     ~Hydrology();
 
     bool enabled() const { return enabled_; }
@@ -165,6 +167,7 @@ private:
     float voxelSize_, sea_;
     BaseFn base_;
     std::unique_ptr<RegionalWater> regional_;
+    WaterStyleFn style_;
     // Parameters (voxels unless noted).
     int cellVox_ = 80, coreCells_ = 256, marginCells_ = 96;
     int erosionIters_ = 8;

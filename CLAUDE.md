@@ -34,7 +34,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Atmosphere (AtmosphereState = Wetter, WeatherController: Voreinstellungen, Tagesablauf, Überblendung),
                  WorldMap (Kartenkacheln je Ebene, rein CPU, für Ingame-Karte und --map),
                  Landscape (Landschaftsräume mit Charakter, D-G23),
-                 Caves (Höhlenschicht, Untergrundbiome, Höhlendeko; Eingänge in CaveEntrances, D-H1, `assets/caves.json`)
+                 Caves (Höhlenschicht, Untergrundbiome, Höhlendeko; Eingänge in CaveEntrances, D-H1, `assets/caves.json`;
+                 Tiefenschichten und 3D-Großregionen D-H2, Testszene `scenes/caves.json`)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
@@ -83,6 +84,9 @@ assets/          JSON-Daten (siehe README)
   Große Seen (D-G25, `RegionalWater`, `hydrology.regional`): grobe Karte (32-km-Kacheln, 128 m) flutet Becken, behält
   einen Teil als See (ganz, ohne Kachelkanten), entwässert den Rest (Kerbe, Verlandung); für die feine Hydrologie sind
   diese Seen Auslässe, der Abfluss wird eingespeist. Nur mit Planetenkarte.
+  Gewässerstil je Landschaftsraum (D-G26, `landscapes.types[].effects.water`): Faktoren auf Seen, Durchbruch, Weiher,
+  Bäche, Quellen, Nässe, Verlandung, Niedermoor; Toteis-Mulden (`kettles`, `worldgen.json` → `kettles`) senken das
+  Grundgelände. Typen Seenplatte, Moor- und Bruchland, Karst-Hochfläche.
   Ufer sind wasserdicht (D-G3): Wasser nur in der Zone eines Gewässers und dort, wo der Boden unter dem Spiegel liegt;
   außerhalb hebt ein Uferwall den Boden über den Spiegel. Kachelgrenzen werden in einem 64-m-Band überblendet.
 * **Gras**: Büschel auf 0,5-m-Raster aus einzelnen Halmen mit Lücken, `biomes.json` → `grass.density` (Anteil Zellen),
