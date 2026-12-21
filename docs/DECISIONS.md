@@ -1924,5 +1924,10 @@ Wunsch der Höhlen-Sitzung (große Höhlen wirken schwarz), Entscheidung des Nut
   `litShare` von..bis). Der Wert kommt ein Bild später zurück. Nachts über Tage gilt weiter nur `darkMax`.
 * **Lava**: leuchtende Flüssigkeiten gelten optisch als fest (`opticalFlags`): Primär-, Schatten- und Abprallstrahlen
   enden dort, sie leuchten statt den Himmel zu spiegeln. Physik und Akustik bleiben bei `materialFlags`.
-* Grenze: Angehoben wird das ganze Bild, auch laternenbeleuchtetes Gestein im Vordergrund.
+  Vorsorge: In `materials.json` ist Lava bisher `solid` und leuchtete schon; der Weg gilt, sobald sie `liquid` wird.
+* Messung (`scenes/caves.json` aus dem Branch `caves`): Tropfstein ohne Lichtquelle 1,40 (unverändert), Kristall 1,53,
+  Magmatiefe 2,20, Leuchtgrotte 3,50, Basalthalle 1,40.
+* Grenzen: Angehoben wird das ganze Bild, auch laternenbeleuchtetes Gestein im Vordergrund. **Basalthalle und Magmatiefe
+  bleiben fast schwarz**: Basalt wirft nur 2,5 % des Lichts zurück (Stein 20 %), Lava hat Leuchtdichte 0,95 (Laterne 2,7).
+  Das ist eine Frage von Materialfarben und Leuchtstärken, nicht der Belichtung.
 * Test: `stats` nennt Belichtung und Lichtanteil, `fill <x y z> <r> <material>` setzt eine Materialkugel (z. B. Lava).
