@@ -188,6 +188,13 @@
     { "name": "apple_red", "color": "#b8322a", "variation": 0.14, "tint": 0.1, "acoustic": "foliage" },
     { "name": "cloth_faded", "color": "#6f5a6e", "variation": 0.14, "tint": 0.1, "acoustic": "foliage" },
     { "name": "tundra_ground", "color": "#6e6a45", "variation": 0.14, "tint": 0.2, "acoustic": "grass" },
-    { "name": "firn", "color": "#e3ecf5", "variation": 0.04, "acoustic": "snow" }
+    { "name": "firn", "color": "#e3ecf5", "variation": 0.04, "acoustic": "snow" },
+    { "name": "root", "color": "#6a4a2e", "variation": 0.12, "type": "plant", "acoustic": "wood" },
+    { "name": "glowroot", "color": "#e2b862", "variation": 0.10, "type": "plant", "emissive": 0.9, "acoustic": "wood" },
+    { "name": "mycelium", "color": "#bdb1c8", "variation": 0.10, "tint": 0.15, "acoustic": "fungus" },
+    { "name": "glowmoss", "color": "#5ccf8c", "variation": 0.14, "emissive": 0.35, "acoustic": "grass" },
+    { "name": "flowstone", "color": "#dcc9a2", "variation": 0.07, "tint": 0.1, "acoustic": "stone" },
+    { "name": "obsidian", "color": "#1d1626", "variation": 0.06, "acoustic": "glass" },
+    { "name": "ember_crystal", "color": "#ff8a3c", "variation": 0.12, "emissive": 1.6, "acoustic": "glass" }
   ]
 }

@@ -14,48 +14,116 @@
     "caveTunnelA": { "type": "simplex", "frequency": 0.016, "seed": 11 },
     "caveTunnelB": { "type": "simplex", "frequency": 0.016, "seed": 12 },
     "undergroundA": { "type": "simplex", "frequency": 0.005, "seed": 13 },
-    "undergroundB": { "type": "simplex", "frequency": 0.005, "seed": 14 }
+    "undergroundB": { "type": "simplex", "frequency": 0.005, "seed": 14 },
+    "undergroundC": { "type": "simplex", "frequency": 0.005, "seed": 16 },
+    "caveCheeseLarge": { "type": "fbm", "frequency": 0.0075, "octaves": 3, "seed": 15 }
+  },
+  "layers": {
+    "//": "Tiefenschichten (D-H2): top = Meter unter der Oberflaeche; Grenzen um +-warp m verwellt (undergroundC), Form ueber blend m ueberblendet. threshold: Zuschlag auf cheeseThreshold (< 0 = mehr Hohlraum), tunnel: Faktor auf tunnelWidth, large: Anteil des grossraeumigen Kavernenrauschens (caveCheeseLarge).",
+    "warp": 12.0, "blend": 10.0,
+    "list": [
+      { "name": "roots", "label": "Wurzelzone", "top": 0, "threshold": 0.06, "tunnel": 0.8 },
+      { "name": "upper", "label": "Obere Hoehlen", "top": 15 },
+      { "name": "halls", "label": "Tiefe Hallen", "top": 60, "threshold": -0.07, "tunnel": 1.15, "large": 0.45 },
+      { "name": "abyss", "label": "Abgrund", "top": 150, "threshold": -0.11, "tunnel": 1.3, "large": 0.7 },
+      { "name": "core", "label": "Glutkern", "top": 300, "threshold": -0.09, "tunnel": 1.2, "large": 0.6 }
+    ]
+  },
+  "regions": {
+    "//": "Grossregionen (D-H2): Zellen von cellSize [waagrecht, senkrecht] m mit je einem verschobenen Kernpunkt (jitter); der naechste Kern (Position um warp m verbogen, undergroundA/B/C) bestimmt die Region, ihr Hash waehlt das Biom nach den Gewichten der Schicht.",
+    "cellSize": [220, 70], "jitter": 0.85, "warp": 30
   },
   "underground": [
     {
-      "name": "stone_caves", "label": "Steinhoehlen", "mapColor": "#8c8c8c", "center": [0.0, 0.0], "seepage": 0.35,
+      "//": "layers: Gewicht je Tiefenschicht (D-H2). surfaceAffinity: Gewichtsfaktor 1 + Wert unter dem Oberflaechenbiom, nimmt bis affinityDepth m ab. liquid/liquidLevel: Fluessigkeit unter der Mittelhoehe der Region + liquidLevel m.",
+      "name": "stone_caves", "label": "Steinhoehlen", "mapColor": "#8c8c8c", "seepage": 0.35,
+      "layers": { "roots": 1.0, "upper": 1.0, "halls": 0.8, "abyss": 0.5, "core": 0.3 },
       "decorations": [
         { "type": "stalactite", "material": "stone_dark", "density": 0.004 },
         { "type": "stalagmite", "material": "stone", "density": 0.003 }
       ]
     },
     {
-      "name": "mossy_caves", "label": "Mooshoehlen", "mapColor": "#4f9a3a", "center": [0.35, 0.25], "maxDepth": 50, "floor": "moss", "seepage": 0.7,
-      "surfaceAffinity": { "forest": 0.35, "birch_forest": 0.3, "meadow": 0.15 },
+      "name": "root_caves", "label": "Wurzelreich", "mapColor": "#7a5634", "seepage": 0.6,
+      "layers": { "roots": 1.3, "upper": 0.15 },
+      "wall": "dirt", "floor": "dirt_loose", "ceiling": "dirt",
+      "surfaceAffinity": { "forest": 3.0, "birch_forest": 2.0, "taiga": 2.0, "meadow": 0.5 }, "affinityDepth": 30,
+      "decorations": [
+        { "type": "vine", "material": "root", "density": 0.06 },
+        { "type": "vine", "material": "glowroot", "density": 0.006 },
+        { "type": "mushroom", "material": "mushroom_stem", "material2": "mushroom_cap_brown", "density": 0.002 }
+      ]
+    },
+    {
+      "name": "mossy_caves", "label": "Mooshoehlen", "mapColor": "#4f9a3a", "floor": "moss", "seepage": 0.7,
+      "layers": { "roots": 0.8, "upper": 0.7 },
+      "surfaceAffinity": { "forest": 1.5, "birch_forest": 1.5, "meadow": 0.8 }, "affinityDepth": 50,
       "decorations": [
         { "type": "vine", "material": "vine", "density": 0.04 },
         { "type": "mushroom", "material": "mushroom_stem", "material2": "glowshroom_cap", "density": 0.003 }
       ]
     },
     {
-      "name": "crystal_caves", "label": "Kristallhoehlen", "mapColor": "#a070e0", "center": [-0.4, 0.3], "minDepth": 20, "caveBias": 0.06, "seepage": 0.25,
+      "name": "frozen_caves", "label": "Eishoehlen", "mapColor": "#a8dcf2", "seepage": 0.1,
+      "layers": { "roots": 0.04, "upper": 0.06 },
+      "wall": "ice", "floor": "snow", "ceiling": "ice",
+      "surfaceAffinity": { "snow": 25.0, "glacier": 40.0, "tundra": 8.0, "taiga": 3.0 }, "affinityDepth": 70,
+      "decorations": [ { "type": "stalactite", "material": "ice", "density": 0.02 } ]
+    },
+    {
+      "name": "dripstone_caves", "label": "Tropfsteinkarst", "mapColor": "#c9a070", "seepage": 0.95,
+      "layers": { "roots": 0.15, "upper": 1.5, "halls": 1.0, "abyss": 0.2 },
+      "wall": "limestone", "floor": "flowstone", "ceiling": "limestone",
+      "surfaceAffinity": { "badlands": 3.0 }, "affinityDepth": 60,
+      "decorations": [
+        { "type": "stalactite", "material": "limestone", "density": 0.025 },
+        { "type": "stalagmite", "material": "flowstone", "density": 0.015 }
+      ]
+    },
+    {
+      "name": "crystal_caves", "label": "Kristallgrotten", "mapColor": "#a070e0", "caveBias": 0.04, "seepage": 0.25,
+      "layers": { "upper": 0.08, "halls": 0.6, "abyss": 0.7 },
       "wall": "amethyst_rock", "floor": "amethyst_rock", "ceiling": "amethyst_rock",
       "decorations": [ { "type": "crystal", "material": "amethyst_crystal", "density": 0.012 } ]
     },
     {
-      "name": "dripstone_caves", "label": "Tropfsteinhoehlen", "mapColor": "#c9a070", "center": [0.15, -0.4], "seepage": 0.95,
-      "wall": "limestone", "floor": "limestone", "ceiling": "limestone",
-      "surfaceAffinity": { "badlands": 0.5 },
+      "name": "mushroom_forest", "label": "Pilzwald", "mapColor": "#b98fc4", "caveBias": 0.03, "seepage": 0.5,
+      "layers": { "halls": 0.7, "abyss": 0.4 },
+      "wall": "stone_dark", "floor": "mycelium",
       "decorations": [
-        { "type": "stalactite", "material": "limestone", "density": 0.025 },
-        { "type": "stalagmite", "material": "limestone", "density": 0.015 }
+        { "type": "mushroom", "material": "mushroom_stem", "material2": "glowshroom_cap", "density": 0.02 },
+        { "type": "mushroom", "material": "mushroom_stem", "material2": "mushroom_cap_red", "density": 0.008 },
+        { "type": "vine", "material": "glowroot", "density": 0.004 }
       ]
     },
     {
-      "name": "frozen_caves", "label": "Eishoehlen", "mapColor": "#a8dcf2", "center": [0.45, -0.1], "maxDepth": 60, "seepage": 0.1,
-      "wall": "ice", "floor": "snow", "ceiling": "ice",
-      "surfaceAffinity": { "snow": 0.8, "taiga": 0.35 },
-      "decorations": [ { "type": "stalactite", "material": "ice", "density": 0.02 } ]
+      "name": "glow_grotto", "label": "Leuchtgrotten", "mapColor": "#4fc08a", "caveBias": 0.03, "seepage": 0.8,
+      "layers": { "halls": 0.35, "abyss": 0.6 },
+      "floor": "glowmoss", "ceiling": "stone_dark",
+      "decorations": [
+        { "type": "vine", "material": "glowroot", "density": 0.03 },
+        { "type": "stalactite", "material": "stone_dark", "density": 0.006 }
+      ]
     },
     {
-      "name": "magma_depths", "label": "Magmatiefen", "mapColor": "#c0402a", "center": [-0.3, -0.35], "minDepth": 70, "caveBias": 0.05, "seepage": 0.0,
-      "wall": "basalt", "floor": "basalt", "ceiling": "basalt", "liquid": "lava", "liquidBelow": -95,
-      "decorations": [ { "type": "stalagmite", "material": "basalt", "density": 0.01 } ]
+      "name": "basalt_halls", "label": "Basalthallen", "mapColor": "#3c3540", "caveBias": 0.02, "seepage": 0.05,
+      "layers": { "abyss": 1.2, "core": 0.8 },
+      "wall": "basalt", "floor": "basalt", "ceiling": "basalt",
+      "decorations": [
+        { "type": "stalagmite", "material": "basalt", "density": 0.012 },
+        { "type": "stalagmite", "material": "obsidian", "density": 0.004 },
+        { "type": "crystal", "material": "obsidian", "density": 0.003 },
+        { "type": "crystal", "material": "ember_crystal", "density": 0.008 }
+      ]
+    },
+    {
+      "name": "magma_depths", "label": "Magmatiefen", "mapColor": "#c0402a", "caveBias": 0.04, "seepage": 0.0,
+      "layers": { "abyss": 0.15, "core": 1.6 },
+      "wall": "basalt", "floor": "basalt", "ceiling": "basalt", "liquid": "lava", "liquidLevel": -2,
+      "decorations": [
+        { "type": "stalagmite", "material": "basalt", "density": 0.01 },
+        { "type": "crystal", "material": "ember_crystal", "density": 0.002 }
+      ]
     }
   ]
 }

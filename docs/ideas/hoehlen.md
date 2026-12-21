@@ -101,8 +101,8 @@ Kanten = Gänge/Schächte), damit Verbindungen sinnvoll sind und große Räume g
 
 ## 10. Mögliche Etappen
 
-1. Höhlencode auslagern (läuft).
-2. Tiefenschichten und unabhängige Makrobiome (3D-Regionen), neue Materialien.
+1. Höhlencode auslagern (erledigt, D-H1).
+2. Tiefenschichten und unabhängige Makrobiome (3D-Regionen), neue Materialien (erledigt, D-H2: 5 Schichten, 10 Biome).
 3. Formenbaukasten: Hallen, Geflechte, Terrassen, Schluchten, Schächte, Geoden, versteckte Kammern.
 4. Wasser und Lava: Seen, Flüsse, Fälle, Basaltsäulen, Obsidian.
 5. Vegetation und Biolumineszenz, Pilzwälder.
