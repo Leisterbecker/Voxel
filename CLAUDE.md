@@ -188,6 +188,9 @@ assets/          JSON-Daten (siehe README)
 * Laub am Boden (D-R15, `shaders/litter.glsl`): Kronenkarte (`canopy_map.comp`, Binding 32, 512² × 0,5 m, liest Kronen
   auch kahl) → Oberseiten unter Laubkronen zeigen Einzelblätter (Farbschicht, kein Höhenfeld), Menge und Alter aus der
   Phänologie, Farbe aus der Herbstfarbe der Krone; nur mit Phänologie, `renderer.leafLitter.*`.
+* Höhlenlicht (D-R16): Unter Tage steigt die Grenze der Augenanpassung mit dem Bildanteil, den mehr als die Laterne
+  beleuchtet (`E.litShare` aus `exposure.comp`, `renderer.autoExposure.litShare`/`darkMax`); leuchtende Flüssigkeiten (Lava) sind
+  optisch fest (`opticalFlags`). `stats` zeigt die Werte, `fill x y z r material` setzt Testlicht.
 * Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Licht (akkumuliert, ohne
   Albedo), 6 AO, 7 Laterne, 8 Wind.
 
@@ -297,6 +300,8 @@ Streaming-Test: `--fly --move 0,0,40 --move-frames 60` fliegt nach dem Laden und
 Audio ohne Gerät: `--audio-test 10 --pos x,y,z --move 1,0,0 [--gait run] --audio-out mix.wav --audio-log events.csv`
 (echte Physik, Offline-Mix, Pegel und Akustik je Sekunde, `--weather` wie im Spiel; siehe `docs/SOUND.md`). Platzhalter-Klänge neu erzeugen:
 `--synth-sounds assets/sounds/synth`. Neue Materialien bekommen in `materials.json` ein `"acoustic"`.
+Kopfhörer-Raumklang (HRTF, D-S7): `--hrtf-test [--audio-out orbit.wav]` misst Ohrdifferenzen und Klangfarbe je Richtung
+(< 2 s, Exit-Code), `--hrtf on|off|auto` bzw. `audio.hrtf` schaltet um.
 Ohne GPU: `--stream-test 20 --pos x,0,z --move 4.3,0,0` geht in Echtzeit über den Boden und misst je Ebene
 Umschaltungen, Lücken im Sichtbereich und GPU-Speicher (Budget nur verbucht).
 Screenshots warten auf die Lichtakkumulation (`renderer.screenshotAccumulateFrames`, für schnelle Tests klein setzen).

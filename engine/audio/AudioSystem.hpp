@@ -35,6 +35,9 @@ struct AudioSettings {
     int voices = 48;
     int occlusionRaysPerUpdate = 6;
     float minAudibility = 0.0015f; // below this a source stays virtual (≈ -56 dB)
+    // Binaural rendering for headphones (D-S7): "auto" (on when the output device looks like headphones), "on", "off".
+    std::string hrtf = "auto";
+    std::string hrtfFile = "sounds/hrtf/sadie_ku100.hrtf"; // relative to assets/
     AcousticsSettings acoustics;
     static AudioSettings fromJson(const nlohmann::json& j);
 };
@@ -82,6 +85,10 @@ public:
     const AcousticState& acousticState() const { return acoustics_->state(); }
     AudioSettings& settings() { return s_; }
     void applyVolumes();
+    // Applies s_.hrtf ("auto" decides by the device name). Returns whether HRTF is now on.
+    bool applyHrtf();
+    bool hrtfOn() const { return engine_.hrtf(); }
+    std::string hrtfDescription() const { return engine_.hrtfDescription(); }
     bool active() const { return engine_.active(); }
     // Diagnostics for the debug UI: output device ("WASAPI: …"), output peak (linear), a short test tone on the UI bus.
     std::string deviceDescription() const { return engine_.deviceDescription(); }

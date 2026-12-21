@@ -1,5 +1,6 @@
 #include "audio/AudioEngine.hpp"
 
+#include "audio/Hrtf.hpp"
 #include "audio/SoundBank.hpp"
 #include "core/Log.hpp"
 
@@ -19,13 +20,19 @@ constexpr float PI = 3.14159265f;
 // ---------------------------------------------------------------------------------------------------------------
 // VoiceNode: per-voice occlusion gain and one-pole low-pass, with a dry output (bus) and a wet output (reverb).
 // Parameters are atomics written by the main thread and ramped per block on the audio thread (no zipper noise).
+// With HRTF (D-S7) the voice is filtered as mono and the dry output comes from the HRTF convolver (the sound's own
+// panning is off then); the reverb send stays unfiltered.
 // ---------------------------------------------------------------------------------------------------------------
 struct VoiceNode {
     ma_node_base base; // must be first
     std::atomic<float> gain{1.0f}, send{0.0f}, coef{1.0f};
+    std::atomic<bool> hrtf{false};
     float curGain = 1.0f, curSend = 0.0f, curCoef = 1.0f;
     float z[2] = {0, 0};
     bool reset = true;
+    bool curHrtf = false;
+    const HrtfSet* set = nullptr;
+    HrtfConvolver conv;
 };
 
 void voiceProcess(ma_node* node, const float** in, ma_uint32*, float** out, ma_uint32* frameCountOut) {
@@ -33,11 +40,14 @@ void voiceProcess(ma_node* node, const float** in, ma_uint32*, float** out, ma_u
     const ma_uint32 n = *frameCountOut;
     const float tg = v->gain.load(std::memory_order_relaxed), ts = v->send.load(std::memory_order_relaxed),
                 tc = v->coef.load(std::memory_order_relaxed);
-    if (v->reset) {
+    const bool hrtf = v->set && v->hrtf.load(std::memory_order_relaxed);
+    if (v->reset || hrtf != v->curHrtf) {
         v->curGain = tg;
         v->curSend = ts;
         v->curCoef = tc;
         v->z[0] = v->z[1] = 0.0f;
+        v->conv.reset();
+        v->curHrtf = hrtf;
         v->reset = false;
     }
     const float inv = n > 0 ? 1.0f / static_cast<float>(n) : 0.0f;
@@ -46,6 +56,21 @@ void voiceProcess(ma_node* node, const float** in, ma_uint32*, float** out, ma_u
     float* dry = out[0];
     float* wet = out[1];
     float g = v->curGain, s = v->curSend, c = v->curCoef;
+    if (hrtf) {
+        for (ma_uint32 i = 0; i < n; ++i) {
+            g += dg;
+            s += ds;
+            c += dc;
+            v->z[0] += c * ((x[i * 2] + x[i * 2 + 1]) * 0.5f - v->z[0]);
+            const float y = v->z[0] * g;
+            v->conv.process(*v->set, y, dry[i * 2], dry[i * 2 + 1]);
+            wet[i * 2] = wet[i * 2 + 1] = y * s;
+        }
+        v->curGain = tg;
+        v->curSend = ts;
+        v->curCoef = tc;
+        return;
+    }
     for (ma_uint32 i = 0; i < n; ++i) {
         g += dg;
         s += ds;
@@ -192,6 +217,9 @@ struct AudioEngine::Impl {
     u32 rate = 48000;
     std::atomic<float> peak{0.0f};
     std::string device;
+    HrtfSet hrtf;
+    bool hrtfOn = false;
+    vec3 forward{0, 0, -1}, up{0, 1, 0};
 
     Voice* get(VoiceId id) {
         if (id == 0) return nullptr;
@@ -278,6 +306,8 @@ bool AudioEngine::init(const EngineConfig& config) {
         ma_device_get_name(dev, ma_device_type_playback, name, sizeof(name), nullptr);
         m.device = std::string(ma_get_backend_name(dev->pContext->backend)) + ": " + name;
     }
+    if (config.hrtfFile.empty() || !m.hrtf.load(config.hrtfFile, m.rate)) m.hrtf.makeSpherical(m.rate);
+    for (auto& v : m.voices) v->node.set = &m.hrtf;
     log::info("Audio: {} mode, {} Hz, {} voices{}{}", config.offline ? "offline" : "device", m.rate, m.voices.size(),
               m.device.empty() ? "" : ", ", m.device);
     return true;
@@ -373,14 +403,31 @@ VoiceId AudioEngine::start(const SoundBank& bank, u32 clipIndex, Bus bus, const 
 void AudioEngine::update(VoiceId id, const VoiceParams& p) {
     Impl::Voice* v = impl_->get(id);
     if (!v) return;
+    Impl& m = *impl_;
     ma_sound_set_volume(&v->sound, p.volume);
+    float gain = 1.0f;
+    // HRTF needs a direction; sounds at the listener's own position (own body) stay centred.
+    const float dist = glm::length(p.position);
+    const bool hrtf = p.spatial && m.hrtfOn && m.hrtf.valid() && dist >= HRTF_MIN_DISTANCE;
     if (p.spatial) {
         ma_sound_set_position(&v->sound, p.position.x, p.position.y, p.position.z);
         ma_sound_set_min_distance(&v->sound, p.minDistance);
         ma_sound_set_max_distance(&v->sound, p.maxDistance);
         ma_sound_set_rolloff(&v->sound, p.rolloff);
+        ma_sound_set_spatialization_enabled(&v->sound, hrtf ? MA_FALSE : MA_TRUE);
     }
-    v->node.gain.store(1.0f, std::memory_order_relaxed);
+    if (hrtf) {
+        // Same inverse distance model as miniaudio's spatializer, which is bypassed for this voice.
+        const float c = std::clamp(dist, p.minDistance, std::max(p.maxDistance, p.minDistance));
+        gain = p.minDistance / (p.minDistance + p.rolloff * (c - p.minDistance));
+        const vec3 f = glm::normalize(m.forward);
+        vec3 r = glm::cross(f, m.up);
+        r = glm::length(r) > 1e-4f ? glm::normalize(r) : vec3(1, 0, 0);
+        const vec3 u = glm::cross(r, f);
+        v->node.conv.setDirection(vec3(glm::dot(p.position, r), glm::dot(p.position, u), glm::dot(p.position, f)));
+    }
+    v->node.hrtf.store(hrtf, std::memory_order_relaxed);
+    v->node.gain.store(gain, std::memory_order_relaxed);
     v->node.send.store(p.send, std::memory_order_relaxed);
     v->node.coef.store(lowpassCoef(p.lowpassHz, static_cast<float>(impl_->rate)), std::memory_order_relaxed);
 }
@@ -404,9 +451,15 @@ void AudioEngine::collect() {
 
 void AudioEngine::setListener(vec3 forward, vec3 up) {
     if (!impl_->engineInit) return;
+    if (glm::length(forward) > 1e-6f) impl_->forward = forward;
+    impl_->up = up;
     ma_engine_listener_set_direction(&impl_->engine, 0, forward.x, forward.y, forward.z);
     ma_engine_listener_set_world_up(&impl_->engine, 0, up.x, up.y, up.z);
 }
+
+void AudioEngine::setHrtf(bool on) { impl_->hrtfOn = on; }
+bool AudioEngine::hrtf() const { return impl_->hrtfOn; }
+std::string AudioEngine::hrtfDescription() const { return impl_->hrtf.description(); }
 
 void AudioEngine::setReverb(const AcousticState& s) {
     ReverbNode& r = impl_->reverb;

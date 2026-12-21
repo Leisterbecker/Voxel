@@ -35,13 +35,16 @@
     "//waterFx": "Wasser in Bewegung (D-R10): fallSpeed = Schlieren im Wasserfallvorhang (m/s), foamRate = Flackern des Schaums je s, mist = Dichte des Gischtnebels am Fuss (je m, 0 = aus). Welche Materialien: materials.json -> animate.",
     "waterFx": { "fallSpeed": 4.0, "foamRate": 3.0, "mist": 0.35 },
     "snowRelief": { "strength": 1, "fade": 64, "shadowRange": 4 },
-    "autoExposure": { "referenceLuminance": 0.3, "strength": 0.65, "min": 0.5, "max": 3.5 },
+    "//autoExposure": "Augenanpassung: referenceLuminance Zielhelligkeit, strength 0..1 (Teilanpassung), min/max Grenzen. darkMax: Grenze nachts und in unbeleuchteten Hoehlen (D19). litShare: unter Tage steigt die Grenze bis max, wenn dieser Anteil des Bildes von mehr als der Laterne beleuchtet ist (Lava, Leuchtpilze, Kristalle; von..bis, D-R16).",
+    "autoExposure": { "referenceLuminance": 0.3, "strength": 0.65, "min": 0.5, "max": 3.5, "darkMax": 1.4, "litShare": [0.02, 0.2] },
     "//volumetric": "Lichtschaechte in Dunst/Nebel (halbe Aufloesung). quality: 0 aus, 1-3 = 4/8/16 Proben je Sichtstrahl; range: abgedeckte Meter vor der Kamera (dahinter analytischer Dunst).",
     "volumetric": { "quality": 2, "range": 96 }
   },
   "audio": {
-    "//": "Volumes 0..1 per bus. voices: mixed at once (more sources stay virtual). acoustics: room probe rays from the listener, maxOcclusionDb caps the loss through walls (sound bends around obstacles).",
+    "//": "Volumes 0..1 per bus. voices: mixed at once (more sources stay virtual). acoustics: room probe rays from the listener, maxOcclusionDb caps the loss through walls (sound bends around obstacles). hrtf: binaural rendering for headphones (auto = on when the device name says headphones, on, off; D-S7).",
     "enabled": true,
+    "hrtf": "auto",
+    "hrtfFile": "sounds/hrtf/sadie_ku100.hrtf",
     "master": 0.8,
     "volumes": { "sfx": 1.0, "ambience": 0.8, "music": 0.6, "ui": 0.8 },
     "voices": 48,

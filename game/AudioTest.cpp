@@ -65,6 +65,7 @@ int runAudioTest(const LaunchOptions& options) {
     audio::OfflineOutput out{options.audioOut, options.audioLog};
     audio::AudioSettings as = audio::AudioSettings::fromJson(settings.value("audio", nlohmann::json::object()));
     as.enabled = true;
+    if (!options.hrtf.empty()) as.hrtf = options.hrtf;
     audio::AudioSystem audio(as, loadAsset("sounds.json"), materials, voxelSize, /*offline=*/!options.audioDevice, out);
     audio::addWorldSoundCauses(audio);
     // Weather as in the game: schedule or --weather preset; the sky's lightning for thunder.

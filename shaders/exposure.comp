@@ -9,23 +9,38 @@ layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
 #include "common.glsl"
 
 shared float sLog[256];
+shared float sLit[256];
+
+// A sample counts as lit when its accumulated light (sun, sky, bounce, glowing voxels; the lantern is direct light and
+// not part of it) reaches a dim but visible level (D-R16).
+const float LIT_LO = 0.0003, LIT_HI = 0.003;
 
 void main() {
     ivec2 size = ivec2(U.flags.zw);
     uint t = gl_LocalInvocationIndex;
     ivec2 cell = ivec2(gl_LocalInvocationID.xy);
-    float sum = 0.0;
+    float sum = 0.0, lit = 0.0;
     for (int k = 0; k < 16; ++k) {
         ivec2 g = cell * 4 + ivec2(k & 3, k >> 2);
         ivec2 px = ivec2((vec2(g) + 0.5) / 64.0 * vec2(size));
         vec3 c = imageLoad(gDirect, px).rgb;
-        if (imageLoad(gPos[curBuf()], px).w >= 0.0) c += imageLoad(gAlbedo, px).rgb * imageLoad(history[curBuf()], px).rgb;
+        if (imageLoad(gPos[curBuf()], px).w >= 0.0) {
+            vec3 l = imageLoad(gAlbedo, px).rgb * imageLoad(history[curBuf()], px).rgb;
+            c += l;
+            lit += smoothstep(LIT_LO, LIT_HI, luminance(l));
+        } else {
+            lit += 1.0; // sky
+        }
         sum += log(max(luminance(c), 1e-4));
     }
     sLog[t] = sum / 16.0;
+    sLit[t] = lit / 16.0;
     barrier();
     for (uint s = 128u; s > 0u; s >>= 1) {
-        if (t < s) sLog[t] += sLog[t + s];
+        if (t < s) {
+            sLog[t] += sLog[t + s];
+            sLit[t] += sLit[t + s];
+        }
         barrier();
     }
     if (t == 0u) {
@@ -36,5 +51,6 @@ void main() {
         float k = E.averageLum <= 0.0 ? 1.0 : 1.0 - exp(-U.lighting.w * 1.5);
         E.exposure = mix(E.exposure, target, k);
         E.averageLum = avg;
+        E.litShare = mix(E.litShare, sLit[0] / 256.0, k);
     }
 }

@@ -380,6 +380,8 @@ void Game::registerCommands() {
         std::string mats, levels;
         for (const auto& [name, n] : perMat) mats += std::format(" {} {}", name, n);
         for (const auto& [level, n] : perLevel) levels += std::format(" E{} {}", level, n);
+        log::info("Belichtung {:.3f}, Szenenhelligkeit {:.4f}, beleuchteter Bildanteil {:.3f}", renderer_.exposure(),
+                  renderer_.averageLuminance(), renderer_.litShare());
         log::info("Leuchtende Voxel: {} Kaesten ({} ;{} ), {} direkt abgetastet", lights.size(), mats, levels,
                   renderer_.lightCount());
     });
@@ -495,6 +497,21 @@ void Game::registerCommands() {
     c.bindBool("inspector.pin", "Inspektor: Ziel festhalten", inspector_.pinned);
     c.bindFloat("inspector.range", "Inspektor: Reichweite (m)", inspector_.maxDistance, 5.0f, 400.0f);
     c.bindBool("inspector.neighbors", "Inspektor: Nachbar-Chunks einblenden", inspector_.showNeighbors);
+    c.addCommand("fill", "fill <x> <y> <z> <radius m> <material|air>",
+                 "Kugel aus einem Material setzen (x y z in m, ~ = relativ zum Spieler), z. B. Lava fuer Lichttests",
+                 [this](const Args& a) {
+                     if (a.size() != 6) throw std::runtime_error("fill x y z radius material");
+                     // The player, not view_.eye: in scripts the view still belongs to the last frame.
+                     const dvec3 m = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
+                     auto coord = [](const std::string& s, double cur) {
+                         return !s.empty() && s[0] == '~' ? cur + (s.size() > 1 ? std::stod(s.substr(1)) : 0.0) : std::stod(s);
+                     };
+                     const dvec3 p(coord(a[1], m.x), coord(a[2], m.y), coord(a[3], m.z));
+                     const MaterialId mat = a[5] == "air" ? AIR : materials_->find(a[5]);
+                     if (mat == AIR && a[5] != "air") throw std::runtime_error("Unbekanntes Material: " + a[5]);
+                     world_->editSphere(p / static_cast<double>(voxelSize_), std::stof(a[4]) / voxelSize_, mat);
+                     log::info("fill: {} r={} m bei ({:.1f}, {:.1f}, {:.1f})", a[5], a[4], p.x, p.y, p.z);
+                 });
     c.addCommand("inspect", "inspect [x y z]",
                  "Voxel unter dem Fadenkreuz (oder an x y z in m, ~ = relativ) beschreiben: Material, Biom, Wasser, Chunk, LOD",
                  [this](const Args& a) {
@@ -607,6 +624,18 @@ void Game::registerCommands() {
             const bool go = a.back() == "go" && a.size() > 2;
             if (!map_->startSearch(a[1], registry_.get<Transform>(player_).position, km, go))
                 throw std::runtime_error("Unbekanntes Ziel '" + a[1] + "' (Liste: find)");
+        });
+    c.addVar(
+        "audio.hrtf", "Kopfhoerer-Raumklang (HRTF): auto | on | off (auto = an, wenn das Geraet nach Kopfhoerer heisst)",
+        [this] { return audio_ ? std::format("{} ({})", audio_->settings().hrtf, audio_->hrtfOn() ? "an" : "aus") : std::string("-"); },
+        [this](const std::string& v) {
+            if (v != "auto" && v != "on" && v != "off") return false;
+            options_.hrtf = v; // survives a rebuild of the audio system (asset reload)
+            if (audio_) {
+                audio_->settings().hrtf = v;
+                audio_->applyHrtf();
+            }
+            return true;
         });
     c.addVar("world.seed", "Seed (aendern mit 'seed <zahl>')", [this] { return std::to_string(generator_->seed()); });
     c.addVar("world.voxelSize", "Voxelgroesse in m ('set settings.voxelSize x' baut neu)",

@@ -349,3 +349,22 @@ Laubkronen, `ground.y` mittleres Alter).
   `set renderer.leafLitter.strength 0` als Gegenprobe; Ort z. B. `--pos 474.7,327.2,-21.3` (Jungwald) mit Blick nach unten.
 * Grenzen: kein Relief, keine Haufen; Kronen außerhalb der Karte (> 128 m) legen kein Laub; Laub fällt auch auf
   Felsen und Dächer unter Kronen (gewollt); Nadelbäume legen keine Streu.
+
+## D-R16 – Höhlenlicht: Augenanpassung nach Lichtquellen, Lava undurchsichtig
+Wunsch der Höhlen-Sitzung (große Höhlen wirken schwarz), Entscheidung des Nutzers: unbeleuchtete Höhlen bleiben dunkel
+(D19), beleuchtete dürfen heller werden.
+* **Lichtanteil**: `exposure.comp` misst neben der mittleren Helligkeit, welcher Anteil des Bildes von mehr als der
+  Laterne beleuchtet ist (`E.litShare`). Grundlage ist das akkumulierte Licht (Sonne, Himmel, Abprall, leuchtende Voxel);
+  die Laterne ist Direktanteil und zählt nicht. So ist die Messung verdeckungsrichtig: Lava hinter einer Wand hellt
+  nichts auf. Sie hängt nicht von der Belichtung ab, es gibt also keine Rückkopplung.
+* **Grenze unter Tage**: `darkMax` (1,4) steigt mit dem Lichtanteil bis `max` (`settings.json` → `renderer.autoExposure`,
+  `litShare` von..bis). Der Wert kommt ein Bild später zurück. Nachts über Tage gilt weiter nur `darkMax`.
+* **Lava**: leuchtende Flüssigkeiten gelten optisch als fest (`opticalFlags`): Primär-, Schatten- und Abprallstrahlen
+  enden dort, sie leuchten statt den Himmel zu spiegeln. Physik und Akustik bleiben bei `materialFlags`.
+  Vorsorge: In `materials.json` ist Lava bisher `solid` und leuchtete schon; der Weg gilt, sobald sie `liquid` wird.
+* Messung (`scenes/caves.json` aus dem Branch `caves`): Tropfstein ohne Lichtquelle 1,40 (unverändert), Kristall 1,53,
+  Magmatiefe 2,20, Leuchtgrotte 3,50, Basalthalle 1,40.
+* Grenzen: Angehoben wird das ganze Bild, auch laternenbeleuchtetes Gestein im Vordergrund. **Basalthalle und Magmatiefe
+  bleiben fast schwarz**: Basalt wirft nur 2,5 % des Lichts zurück (Stein 20 %), Lava hat Leuchtdichte 0,95 (Laterne 2,7).
+  Das ist eine Frage von Materialfarben und Leuchtstärken, nicht der Belichtung.
+* Test: `stats` nennt Belichtung und Lichtanteil, `fill <x y z> <r> <material>` setzt eine Materialkugel (z. B. Lava).

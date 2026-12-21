@@ -91,6 +91,8 @@ struct LaunchOptions {
     std::string gait = "walk";           // --audio-test: sneak | walk | run
     double jumpEvery = 0.0;              // --audio-test: jump every n seconds
     bool audioDevice = false;            // --audio-test: play on the real output device instead of mixing offline
+    std::string hrtf;                    // --hrtf auto|on|off: overrides settings.json audio.hrtf (D-S7)
+    bool hrtfTest = false;               // --hrtf-test: binaural check (static directions + orbits), exit code = result
     // Creatures (docs/CREATURES.md)
     std::filesystem::path creatureCatalog; // render all creature variants and poses into this folder and exit
     double creatureTest = 0.0;             // > 0: headless creature test for this many seconds (no GPU)
@@ -175,7 +177,11 @@ private:
     float indirectStrength_ = 1.6f; // scales the indirect (sky + bounce) light
     float historyFrames_ = 32.0f;   // max frames averaged by the temporal accumulation
     int accumulateFrames_ = 48;
-    vec4 exposureParams_{0.3f, 0.65f, 0.5f, 3.5f}; // reference luminance, adaptation strength, min, max     // automated screenshots: frames to accumulate before capture
+    vec4 exposureParams_{0.3f, 0.65f, 0.5f, 3.5f}; // reference luminance, adaptation strength, min, max
+    // Darkness (D19, D-R16): max eye adaptation at night and in unlit caves; underground the limit rises to `max` with
+    // the share of the view lit by more than the lantern (litShare from..to).
+    float darkExposureMax_ = 1.4f;
+    vec2 litShareRange_{0.02f, 0.2f};     // automated screenshots: frames to accumulate before capture
     int debugView_ = 0;
     bool lanternAuto_ = true;
     bool taa_ = true;        // temporal anti-aliasing (also cross-fades the LOD band)
