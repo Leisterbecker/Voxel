@@ -185,7 +185,7 @@ public:
                                 const AtmosphereState& weather, const VolumetricSettings& volumetric) const;
 
     // Redraw the cloud map from scratch over the next frames (after a jump of the camera or the weather).
-    void refreshClouds() { cloudRefresh_ = 16; }
+    void refreshClouds() { cloudRefresh_ = 17; }
     // Clouds along the front axis around `origin` (world xz, m), from the weather controller (D-W13).
     void setFrontProfile(const FrontProfile& p, dvec2 origin) {
         front_ = p;
@@ -278,8 +278,9 @@ private:
 
     vec2 cloudDrift_{0.0f};
     CloudVolumeSettings cloudVolume_;
-    int cloudRefresh_ = 16;     // frames in which the cloud map replaces its texels instead of blending (first frames,
-                                // teleports): every texel is refreshed once in 16 frames
+    int cloudRefresh_ = 17;     // frames in which the cloud map replaces its texels instead of blending (first frames,
+                                // teleports): every texel once in 16 frames, one more because a camera
+                                // jump in the second frame moves old texels over those of the first (D-W22)
     dvec3 lastObserver_{0.0};
     vec3 cloudMotion_{0.0f}; // see AtmosphereUniforms::cloudMotion
     FrontProfile front_;
