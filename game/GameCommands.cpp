@@ -366,6 +366,8 @@ void Game::registerCommands() {
         std::string mats, levels;
         for (const auto& [name, n] : perMat) mats += std::format(" {} {}", name, n);
         for (const auto& [level, n] : perLevel) levels += std::format(" E{} {}", level, n);
+        log::info("Belichtung {:.3f}, Szenenhelligkeit {:.4f}, beleuchteter Bildanteil {:.3f}", renderer_.exposure(),
+                  renderer_.averageLuminance(), renderer_.litShare());
         log::info("Leuchtende Voxel: {} Kaesten ({} ;{} ), {} direkt abgetastet", lights.size(), mats, levels,
                   renderer_.lightCount());
     });
@@ -473,10 +475,11 @@ void Game::registerCommands() {
     c.bindFloat("inspector.range", "Inspektor: Reichweite (m)", inspector_.maxDistance, 5.0f, 400.0f);
     c.bindBool("inspector.neighbors", "Inspektor: Nachbar-Chunks einblenden", inspector_.showNeighbors);
     c.addCommand("fill", "fill <x> <y> <z> <radius m> <material|air>",
-                 "Kugel aus einem Material setzen (x y z in m, ~ = relativ zur Kamera), z. B. Lava fuer Lichttests",
+                 "Kugel aus einem Material setzen (x y z in m, ~ = relativ zum Spieler), z. B. Lava fuer Lichttests",
                  [this](const Args& a) {
                      if (a.size() != 6) throw std::runtime_error("fill x y z radius material");
-                     const dvec3 m = dvec3(view_.eye) * static_cast<double>(voxelSize_);
+                     // The player, not view_.eye: in scripts the view still belongs to the last frame.
+                     const dvec3 m = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
                      auto coord = [](const std::string& s, double cur) {
                          return !s.empty() && s[0] == '~' ? cur + (s.size() > 1 ? std::stod(s.substr(1)) : 0.0) : std::stod(s);
                      };

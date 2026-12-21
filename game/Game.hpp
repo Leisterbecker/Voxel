@@ -171,7 +171,11 @@ private:
     float indirectStrength_ = 1.6f; // scales the indirect (sky + bounce) light
     float historyFrames_ = 32.0f;   // max frames averaged by the temporal accumulation
     int accumulateFrames_ = 48;
-    vec4 exposureParams_{0.3f, 0.65f, 0.5f, 3.5f}; // reference luminance, adaptation strength, min, max     // automated screenshots: frames to accumulate before capture
+    vec4 exposureParams_{0.3f, 0.65f, 0.5f, 3.5f}; // reference luminance, adaptation strength, min, max
+    // Darkness (D19, D-R16): max eye adaptation at night and in unlit caves; underground the limit rises to `max` with
+    // the share of the view lit by more than the lantern (litShare from..to).
+    float darkExposureMax_ = 1.4f;
+    vec2 litShareRange_{0.02f, 0.2f};     // automated screenshots: frames to accumulate before capture
     int debugView_ = 0;
     bool lanternAuto_ = true;
     bool taa_ = true;        // temporal anti-aliasing (also cross-fades the LOD band)

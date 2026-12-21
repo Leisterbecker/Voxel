@@ -223,6 +223,9 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         const auto& ae = rs["autoExposure"];
         exposureParams_ = vec4(ae.value("referenceLuminance", exposureParams_.x), ae.value("strength", exposureParams_.y),
                                ae.value("min", exposureParams_.z), ae.value("max", exposureParams_.w));
+        darkExposureMax_ = ae.value("darkMax", darkExposureMax_);
+        if (const auto ls = ae.find("litShare"); ls != ae.end() && ls->is_array() && ls->size() == 2)
+            litShareRange_ = vec2(ls->at(0).get<float>(), ls->at(1).get<float>());
     }
     hour_ = options.hour.value_or(settings.value("startHour", 9.5f));
     if (rs.contains("volumetric")) {
@@ -448,7 +451,11 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
     // Eye adaptation may lift dark scenes only partly at night and underground: night should read as night and
     // caves as dark places lit by the lantern, not as a grey day.
     u.exposureParams = exposureParams_;
-    u.exposureParams.w = glm::mix(std::min(1.4f, exposureParams_.w), exposureParams_.w, underground ? 0.0f : day);
+    // Underground the limit follows the light in view (D-R16): caves lit by lava, glowing fungi or crystals let the
+    // eye adapt like by day, unlit ones stay dark apart from the lantern (D19). Measured by the exposure pass, one
+    // frame late.
+    const float lit = underground ? glm::smoothstep(litShareRange_.x, litShareRange_.y, renderer_.litShare()) : day;
+    u.exposureParams.w = glm::mix(std::min(darkExposureMax_, exposureParams_.w), exposureParams_.w, lit);
     {
         // LOD regions: the largest ellipsoid around the camera that stays inside every level's box, given that a
         // box re-centers only after the camera drifted `hysteresis` chunks (plus one chunk for the camera's

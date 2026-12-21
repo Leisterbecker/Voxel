@@ -1912,3 +1912,17 @@ Welt in zwei Ebenen (Zielbild `docs/ideas/hoehlen.md`):
   (Standplatz und offenste Blickrichtung je Schicht und Biom).
 - Offen: Höhlen entstehen nur bis Ebene 2 (`maxLevel`), Riesenkavernen aus der Ferne brauchen gröbere Ebenen
   (Etappe 3, Formenbaukasten); Mikrobiome; Deko über Chunkgrenzen hinweg (große Pilze, Kristalle).
+
+## D-R16 – Höhlenlicht: Augenanpassung nach Lichtquellen, Lava undurchsichtig
+Wunsch der Höhlen-Sitzung (große Höhlen wirken schwarz), Entscheidung des Nutzers: unbeleuchtete Höhlen bleiben dunkel
+(D19), beleuchtete dürfen heller werden.
+* **Lichtanteil**: `exposure.comp` misst neben der mittleren Helligkeit, welcher Anteil des Bildes von mehr als der
+  Laterne beleuchtet ist (`E.litShare`). Grundlage ist das akkumulierte Licht (Sonne, Himmel, Abprall, leuchtende Voxel);
+  die Laterne ist Direktanteil und zählt nicht. So ist die Messung verdeckungsrichtig: Lava hinter einer Wand hellt
+  nichts auf. Sie hängt nicht von der Belichtung ab, es gibt also keine Rückkopplung.
+* **Grenze unter Tage**: `darkMax` (1,4) steigt mit dem Lichtanteil bis `max` (`settings.json` → `renderer.autoExposure`,
+  `litShare` von..bis). Der Wert kommt ein Bild später zurück. Nachts über Tage gilt weiter nur `darkMax`.
+* **Lava**: leuchtende Flüssigkeiten gelten optisch als fest (`opticalFlags`): Primär-, Schatten- und Abprallstrahlen
+  enden dort, sie leuchten statt den Himmel zu spiegeln. Physik und Akustik bleiben bei `materialFlags`.
+* Grenze: Angehoben wird das ganze Bild, auch laternenbeleuchtetes Gestein im Vordergrund.
+* Test: `stats` nennt Belichtung und Lichtanteil, `fill <x y z> <r> <material>` setzt eine Materialkugel (z. B. Lava).
