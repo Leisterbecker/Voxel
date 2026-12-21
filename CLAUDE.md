@@ -54,8 +54,8 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  player/ (Spielerkörper als Voxelfigur, Ego-Kamera im Kopf, dritte Person mit V, D-P1)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
-                 raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa (.comp) + common.glsl,
-                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl
+                 raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
+                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, litter.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -177,6 +177,9 @@ assets/          JSON-Daten (siehe README)
   einen Zweigschleier; `renderer.leafFall`, Test mit `renderer.season 0.05`. Im Spiel folgen Laub und Laubfarben der
   Phänologie je Höhe (D-R13, `seasonPhaseAt`); `renderer.phenology 2` erzwingt das in Skripten (`weather day <n>`). Gras mischt nach dem braunen Gras der Phänologie (Winterruhe,
   Dürre) zur Trockenfarbe der Kurve (`seasons.grass.dry`, D-R14).
+* Laub am Boden (D-R15, `shaders/litter.glsl`): Kronenkarte (`canopy_map.comp`, Binding 32, 512² × 0,5 m, liest Kronen
+  auch kahl) → Oberseiten unter Laubkronen zeigen Einzelblätter (Farbschicht, kein Höhenfeld), Menge und Alter aus der
+  Phänologie, Farbe aus der Herbstfarbe der Krone; nur mit Phänologie, `renderer.leafLitter.*`.
 * Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Licht (akkumuliert, ohne
   Albedo), 6 AO, 7 Laterne, 8 Wind.
 

@@ -195,6 +195,11 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     renderer_.lightSampling = rs.value("lightSampling", renderer_.lightSampling);
     renderer_.lightBounce = rs.value("lightBounce", renderer_.lightBounce);
     renderer_.leafFall = rs.value("leafFall", renderer_.leafFall);
+    if (const auto ll = rs.find("leafLitter"); ll != rs.end() && ll->is_object()) {
+        renderer_.leafLitter = ll->value("strength", renderer_.leafLitter);
+        renderer_.leafLitterSize = ll->value("leafSize", renderer_.leafLitterSize);
+        renderer_.leafLitterDepth = ll->value("fullDepth", renderer_.leafLitterDepth);
+    }
     renderer_.lightThreshold = rs.value("lightThreshold", renderer_.lightThreshold);
     if (const auto ws = rs.find("windSway"); ws != rs.end() && ws->is_object()) {
         renderer_.windSway = ws->value("strength", renderer_.windSway);
