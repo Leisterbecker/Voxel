@@ -4,7 +4,7 @@
     {
       "name": "wetland", "label": "Feuchtgebiet", "mapColor": "#6b6b38", "special": "wetland", "from": ["meadow", "forest", "birch_forest", "taiga", "tundra", "krummholz"],
       "//": "Silted-up basins from the hydrology: moor and swamp with sedges, bog pools, birches and dead trees.",
-      "surface": "bog_moss", "subsurface": "peat", "underwater": "peat", "path": "trail",
+      "surface": "bog_moss", "subsurface": "peat", "path": "trail",
       "strata": ["stone", "stone_dark"], "strataThickness": 2.5,
       "ground": { "trails": 0.0, "oldPaths": 0.0, "mud": 0.12, "mudMaterial": "peat", "mudWetMaterial": "mud_wet" },
       "grass": { "density": 0.6, "maxHeight": 0.6, "tallShare": 0.3, "tallHeight": 1.0, "seed": "reed_dry",
@@ -29,7 +29,7 @@
     {
       "name": "floodplain", "label": "Flussaue", "mapColor": "#2fb39a", "special": "floodplain", "from": ["meadow", "forest", "birch_forest", "taiga"],
       "//": "Flat ground along larger rivers (D-G28): groves of willow, alder and maple, tall wet meadows between them.",
-      "surface": "grass", "subsurface": "dirt", "underwater": "lakebed", "path": "trail",
+      "surface": "grass", "subsurface": "dirt", "path": "trail",
       "strata": ["stone", "stone_light"], "strataThickness": 2.5,
       "ground": { "trails": 0.5, "oldPaths": 0.3, "mud": 0.06 },
       "grass": { "density": 0.85, "maxHeight": 0.9, "tallShare": 0.5, "tallHeight": 1.4, "seed": "reed_dry", "materials": ["grass_blade", "grass_blade_dark", "sedge", "sedge_dark"] },
@@ -55,7 +55,7 @@
     {
       "name": "shore", "label": "Ufer", "mapColor": "#8cbf73", "special": "shore", "from": ["meadow", "forest", "birch_forest", "taiga", "mountains", "tundra", "krummholz"],
       "//": "Banks of rivers, lakes and ponds (up to shoreHeight above the water).",
-      "surface": "grass", "subsurface": "dirt", "underwater": "lakebed", "cliff": "stone",
+      "surface": "grass", "subsurface": "dirt", "cliff": "stone",
       "strata": ["stone", "stone_light"], "strataThickness": 2.5,
       "grass": { "density": 0.55, "maxHeight": 0.7, "tallShare": 0.3, "tallHeight": 1.1, "materials": ["grass_blade", "grass_blade_dark", "sedge"] },
       "flowers": { "density": 0.02, "materials": ["flower_yellow", "flower_purple", "flower_blue"] },
@@ -77,7 +77,7 @@
     },
     {
       "name": "snow", "label": "Schnee", "mapColor": "#f0f2f7", "priority": 100, "elevation": [92, 100000],
-      "surface": "snow", "subsurface": "snow", "cliff": "stone", "underwater": "gravel",
+      "surface": "snow", "subsurface": "snow", "cliff": "stone",
       "strata": ["stone", "stone_dark", "stone_light"], "strataThickness": 2.5,
       "vegetation": [
         { "layer": "large", "structure": "fir_snowy", "density": 0.04 },
@@ -86,7 +86,7 @@
     },
     {
       "name": "mesa_peaks", "label": "Mesa-Gipfel", "mapColor": "#b5532e", "priority": 95, "elevation": [46, 110], "climate": { "temperature": [0.6, 1.0], "humidity": [0.0, 0.44] },
-      "surface": "red_sand", "subsurface": "sandstone_orange", "cliff": "sandstone_red", "underwater": "red_sand", "path": "red_sand",
+      "surface": "red_sand", "subsurface": "sandstone_orange", "cliff": "sandstone_red", "path": "red_sand",
       "strata": ["sandstone_red", "sandstone_orange", "sandstone_light", "sandstone_red_dark", "sandstone_orange", "sandstone_light"], "strataThickness": 1.6,
       "grass": { "density": 0.08, "maxHeight": 0.25, "materials": ["grass_blade_dry"] },
       "vegetation": [ { "layer": "small", "structure": "rock_sandstone", "density": 0.03 } ]
@@ -95,7 +95,7 @@
       "name": "mountains", "label": "Berge", "mapColor": "#807f73", "priority": 90, "elevation": [46, 92],
       "groundPatches": [ { "material": "gravel", "share": 0.08, "scale": 3.0, "grass": 0.2 },
                          { "material": "moss", "share": 0.05, "scale": 2.0, "grass": 0.5 }, { "material": "gravel", "share": 0.55, "scale": 2.0, "grass": 0.15, "site": { "scree": [0.3, 1] } } ],
-      "surface": "mountain_grass", "subsurface": "gravel", "cliff": "stone", "underwater": "gravel",
+      "surface": "mountain_grass", "subsurface": "gravel", "cliff": "stone",
       "strata": ["stone", "stone_dark", "stone_light", "stone"], "strataThickness": 2.0,
       "grass": { "density": 0.35, "maxHeight": 0.3, "materials": ["grass_blade_cold", "grass_blade"] },
       "flowers": { "density": 0.01, "materials": ["flower_blue", "flower_white"] },
@@ -117,7 +117,7 @@
     },
     {
       "name": "beach", "label": "Strand", "mapColor": "#dbcc94", "priority": 80, "elevation": [-3, 0.9],
-      "surface": "sand", "subsurface": "sand", "underwater": "sand", "cliff": "stone",
+      "surface": "sand", "subsurface": "sand", "cliff": "stone",
       "strata": ["sandstone_light", "stone"], "strataThickness": 1.5,
       "vegetation": [
         { "layer": "floor", "structure": "shells", "density": 0.06 },
@@ -128,7 +128,7 @@
     },
     {
       "name": "badlands", "label": "Badlands", "mapColor": "#c77340", "priority": 50, "climate": { "temperature": [0.6, 1.0], "humidity": [0.0, 0.44] },
-      "surface": "red_sand", "subsurface": "sandstone_orange", "cliff": "sandstone_red", "underwater": "red_sand", "path": "red_sand",
+      "surface": "red_sand", "subsurface": "sandstone_orange", "cliff": "sandstone_red", "path": "red_sand",
       "strata": ["sandstone_red", "sandstone_orange", "sandstone_light", "sandstone_red_dark", "sandstone_orange"], "strataThickness": 1.2,
       "terrain": { "heightOffset": 6, "terraceStep": 3.5, "terraceStrength": 0.85 },
       "grass": { "density": 0.15, "maxHeight": 0.35, "tallShare": 0.2, "tallHeight": 0.7, "seed": "grass_seed", "materials": ["grass_blade_dry"] },
@@ -418,7 +418,7 @@
     {
       "name": "krummholz", "cliffSlope": 1.0, "label": "Krummholz", "mapColor": "#4f6b3a", "special": "climate",
       "//": "Guertel knapp unter der Baumgrenze (D-G22): Latschen in Gruppen, Kuemmerfichten, Bergwiese dazwischen",
-      "surface": "mountain_grass", "subsurface": "dirt", "cliff": "stone", "underwater": "gravel",
+      "surface": "mountain_grass", "subsurface": "dirt", "cliff": "stone",
       "strata": ["stone", "stone_dark", "stone_light"], "strataThickness": 2.0,
       "grass": {"density": 0.45, "maxHeight": 0.3, "materials": ["grass_blade_cold", "grass_blade"]},
       "flowers": {"density": 0.02, "materials": ["flower_blue", "flower_white", "flower_yellow"], "clump": 0.6},
@@ -437,7 +437,7 @@
     {
       "name": "tundra", "cliffSlope": 0.75, "label": "Tundra", "mapColor": "#8a8a5c", "special": "climate",
       "//": "Ueber der Baumgrenze und im hohen Norden (D-G22): Zwergstraeucher, Flechten, Moos, Steine, keine Baeume",
-      "surface": "tundra_ground", "subsurface": "gravel", "cliff": "stone", "underwater": "gravel",
+      "surface": "tundra_ground", "subsurface": "gravel", "cliff": "stone",
       "strata": ["stone", "stone_dark", "stone_light"], "strataThickness": 2.0,
       "grass": {"density": 0.35, "maxHeight": 0.15, "materials": ["grass_blade_cold", "grass_blade_dry"]},
       "flowers": {"density": 0.012, "materials": ["flower_white", "flower_white", "flower_purple"], "clump": 0.7},
@@ -457,7 +457,7 @@
     {
       "name": "glacier", "cliffSlope": 0.9, "label": "Firn und Eis", "mapColor": "#e8f0f8", "special": "climate",
       "//": "Wo selbst der waermste Monat unter ~1 C bleibt (D-G20/D-G22): Firn, keine Pflanzen",
-      "surface": "firn", "subsurface": "ice", "cliff": "stone", "underwater": "gravel",
+      "surface": "firn", "subsurface": "ice", "cliff": "stone",
       "strata": ["stone", "stone_dark"], "strataThickness": 2.0,
       "vegetation": [{"layer": "small", "structure": "rock_bare", "density": 0.006}]
     }

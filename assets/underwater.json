@@ -1,0 +1,22 @@
+{
+  "//": "Unterwasser (D-U1, docs/UNDERWATER.md): alles unter dem Wasserspiegel von Meer, Seen und Flüssen. Gelesen von engine/world/Underwater.cpp.",
+  "bed": {
+    "//": "Bodenmaterial unter Wasser: Fluss, See (inkl. Altarme), sonst (Meer, Bach am Meer) je Oberflächenbiom; Mikrobiome erben vom Biom.",
+    "river": "riverbed",
+    "lake": "lakebed",
+    "default": "sand",
+    "biomes": {
+      "wetland": "peat",
+      "floodplain": "lakebed",
+      "shore": "lakebed",
+      "snow": "gravel",
+      "mesa_peaks": "red_sand",
+      "mountains": "gravel",
+      "beach": "sand",
+      "badlands": "red_sand",
+      "krummholz": "gravel",
+      "tundra": "gravel",
+      "glacier": "gravel"
+    }
+  }
+}

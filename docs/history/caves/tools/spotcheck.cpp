@@ -17,7 +17,7 @@ int main(int argc, char** argv) {
     const nlohmann::json file = nlohmann::json::parse(f, nullptr, true, true);
     MaterialRegistry mats; mats.loadFromJson(loadAsset("materials.json"));
     StructureLibrary st; st.load(loadAsset("structures.json"), mats, 6, 0.1f);
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), mats, st, 0.1f, 6);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), mats, st, 0.1f, 6);
     auto at = [&](dvec3 p) {
         const i64vec3 v(i64(std::floor(p.x)), i64(std::floor(p.y)), i64(std::floor(p.z)));
         const auto r = gen.generate(0, i64vec3(v.x >> 5, v.y >> 5, v.z >> 5));
