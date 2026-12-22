@@ -155,6 +155,19 @@
     { "id": "uw_moss_boulder", "//": "Bachstein mit Quellmoos", "generator": "uw_moss_boulder", "variants": 10, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 400.0], "maxSlope": 3.0 },
     { "id": "uw_boulder", "//": "Findling im See", "generator": "uw_moss_boulder", "variants": 8, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 400.0], "maxSlope": 3.0, "params": { "radius": [0.5, 1.2], "moss": "algae_coat" } },
     { "id": "uw_nixhair", "//": "Nixenhaar (Fantasie, leuchtet schwach)", "generator": "uw_nixhair", "variants": 8, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 400.0], "maxSlope": 3.0 },
-    { "id": "uw_relic", "//": "Fund im Schlamm: Schwert, Helm, Krug", "generator": "uw_relic", "variants": 12, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 400.0], "maxSlope": 3.0 }
+    { "id": "uw_relic", "//": "Fund im Schlamm: Schwert, Helm, Krug", "generator": "uw_relic", "variants": 12, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 400.0], "maxSlope": 3.0 },
+    { "id": "uw_seagrass", "//": "Seegraswiese (D-U5)", "generator": "uw_seagrass", "variants": 10, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 3.0 },
+    { "id": "uw_kelp", "//": "Fingertang, Zuckertang (D-U5)", "generator": "uw_kelp", "variants": 12, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 3.0 },
+    { "id": "uw_kelp_giant", "//": "Riesentang (Tangwald) (D-U5)", "generator": "uw_kelp", "variants": 10, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 3.0, "params": { "giant": 1 } },
+    { "id": "uw_wrack", "//": "Blasentang (D-U5)", "generator": "uw_wrack", "variants": 10, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 3.0 },
+    { "id": "uw_red_algae", "//": "Rotalgen (D-U5)", "generator": "uw_red_algae", "variants": 10, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 3.0 },
+    { "id": "uw_anemones", "//": "Seenelken (D-U5)", "generator": "uw_anemones", "variants": 10, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 3.0 },
+    { "id": "uw_sponges", "//": "Schwämme (D-U5)", "generator": "uw_sponges", "variants": 8, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 3.0 },
+    { "id": "uw_urchins_stars", "//": "Seeigel und Seesterne (D-U5)", "generator": "uw_urchins_stars", "variants": 10, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 3.0 },
+    { "id": "uw_mussel_bed", "//": "Miesmuschelbank (D-U5)", "generator": "uw_mussel_bed", "variants": 10, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 3.0 },
+    { "id": "uw_scallops", "//": "Kamm- und Herzmuscheln (D-U5)", "generator": "uw_scallops", "variants": 8, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 3.0 },
+    { "id": "uw_seapens", "//": "Seefedern (D-U5)", "generator": "uw_seapens", "variants": 8, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 3.0 },
+    { "id": "uw_pearl_oyster", "//": "Riesenauster mit Perle (Fantasie, selten) (D-U5)", "generator": "uw_pearl_oyster", "variants": 4, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 3.0 },
+    { "id": "uw_sea_boulder", "//": "Fels mit Kalkrotalgen und Tang (D-U5)", "generator": "uw_moss_boulder", "variants": 10, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 3.0, "params": { "radius": [0.4, 1.4], "material": "sea_rock", "moss": "wrack" } }
   ]
 }

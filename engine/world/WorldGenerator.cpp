@@ -1127,6 +1127,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         c.waterKind = water > -1e29f ? (hs.lake > 0.0f ? 2 : 1) : 0;
         // Bed below the untouched top of the water (underwater area, D-U2); not in spring pots and plunge pools.
         if (c.waterKind && hs.spring <= 0.0f && hs.foam <= 0.0f) h = shapeBed(h, water, c.waterKind, x, z);
+        else if (!c.waterKind && h < seaLevel_) h = shapeSea(h, x, z); // sea floor relief (D-U5)
         c.fallTop = hs.fallTop, c.fallDist = hs.fallDist, c.foam = hs.foam;
         c.spring = hs.spring;
         c.lift = lift;

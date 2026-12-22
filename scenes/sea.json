@@ -1,0 +1,109 @@
+{
+  "//": "Küstenmeer E2 (D-U5): Felsgrund, Sandgrund, Mischgrund vor dem Start, von oben und unter Wasser.",
+  "size": [
+    960,
+    540
+  ],
+  "defaults": {
+    "hour": 12,
+    "debugView": 0
+  },
+  "shots": [
+    {
+      "name": "meer_riff",
+      "pos": [
+        11944.0,
+        1.8,
+        -2880.0
+      ],
+      "look": [
+        90,
+        -40
+      ]
+    },
+    {
+      "name": "meer_riff_unter",
+      "pos": [
+        11945.0,
+        -3.2,
+        -2880.0
+      ],
+      "look": [
+        90,
+        -15
+      ]
+    },
+    {
+      "name": "meer_riff2",
+      "pos": [
+        11964.0,
+        1.8,
+        -3000.0
+      ],
+      "look": [
+        90,
+        -40
+      ]
+    },
+    {
+      "name": "meer_riff2_unter",
+      "pos": [
+        11965.0,
+        -3.2,
+        -3000.0
+      ],
+      "look": [
+        90,
+        -15
+      ]
+    },
+    {
+      "name": "meer_sand",
+      "pos": [
+        11232.0,
+        1.8,
+        -2320.0
+      ],
+      "look": [
+        90,
+        -40
+      ]
+    },
+    {
+      "name": "meer_sand_unter",
+      "pos": [
+        11233.0,
+        -3.2,
+        -2320.0
+      ],
+      "look": [
+        90,
+        -15
+      ]
+    },
+    {
+      "name": "meer_misch",
+      "pos": [
+        8104.0,
+        1.8,
+        2120.0
+      ],
+      "look": [
+        90,
+        -40
+      ]
+    },
+    {
+      "name": "meer_misch_unter",
+      "pos": [
+        8105.0,
+        -3.2,
+        2120.0
+      ],
+      "look": [
+        90,
+        -15
+      ]
+    }
+  ]
+}
