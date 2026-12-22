@@ -4,6 +4,7 @@
 #include "physics/Locomotion.hpp"
 #include "Components.hpp"
 #include "platform/Window.hpp"
+#include "player/Actions.hpp"
 
 #include <nlohmann/json_fwd.hpp>
 
@@ -35,14 +36,15 @@ class PlayerSystem {
 public:
     PlayerSystem(const PlayerSettings& s, float voxelSize) : s_(s), voxelSize_(voxelSize) {}
     void configureBody(CharacterBody& body) const;
-    // Input -> Locomotion (look, toggles, wish velocity). The physics step is stepLocomotion (Game runs it for every
-    // entity with Transform + CharacterBody + Locomotion, see game/creatures/Movement).
-    void control(Transform& tr, PlayerControl& pc, Locomotion& loco, const Input& in, bool mouseCaptured, double time);
+    // Actions of this player -> Locomotion (look, toggles, wish velocity; D-P7, D28). The physics step is
+    // stepLocomotion (Game runs it for every entity with Transform + CharacterBody + Locomotion, see game/Movement).
+    void control(Transform& tr, PlayerControl& pc, Locomotion& loco, const player::PlayerActions& act, double time);
     // control + physics step for this one player (headless tests). worldReady: physics only runs once the chunks
     // around the player exist.
     // Before the physics step: crouch / stand up (collision height; standing up needs room above the head).
     void updateStance(CharacterBody& body, PlayerControl& pc, const World& world, const MaterialRegistry& mats,
                       float crouchHeight) const;
+    // Headless tests: keys of `in` through the default bindings (assets/input.json is not read).
     void update(Transform& tr, CharacterBody& body, PlayerControl& pc, const Input& in, bool mouseCaptured,
                 const World& world, const MaterialRegistry& mats, bool worldReady, double time, float dt);
     dvec3 eyePosition(const Transform& tr, const CharacterBody& body) const;

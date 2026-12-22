@@ -200,12 +200,12 @@ void Game::registerCommands() {
                      if (a.size() > 2) p = dvec3(std::stod(a[1]), p.y, std::stod(a[2]));
                      const WindField& w = sky_.wind();
                      const vec3 v = w.at(p);
-                     const float speed = glm::length(v), mean = glm::length(w.mean());
+                     const float speed = glm::length(v), mean = glm::length(w.localMean(p)), region = glm::length(w.mean());
                      // Compass direction the wind blows to (0 = north/-z, 90 = east/+x), as in weather.json.
                      const float dir = std::fmod(glm::degrees(std::atan2(v.x, -v.z)) + 360.0f, 360.0f);
-                     log::info("Wind bei {:.0f} {:.0f}: {:.1f} m/s nach {:.0f} Grad (Mittel {:.1f} m/s, Boe x{:.2f}, "
+                     log::info("Wind bei {:.0f} {:.0f}: {:.1f} m/s nach {:.0f} Grad (Mittel {:.1f} m/s, Gelaende x{:.2f}, Boe x{:.2f}, "
                                "Boeigkeit {:.2f}), {} Koerper druecken Pflanzen weg",
-                               p.x, p.z, speed, dir, mean, speed / std::max(mean, 1e-3f), w.gustiness(), sky_.pusherCount());
+                               p.x, p.z, speed, dir, mean, mean / std::max(region, 1e-3f), speed / std::max(mean, 1e-3f), w.gustiness(), sky_.pusherCount());
                  });
     c.addCommand("phenology", "phenology [hoehe_m]",
                  "Jahreszeit der Vegetation (D-W17) am Spieler oder in einer Hoehe: Laub, Faerbung, Bluete, Gras, Laubstreu",
@@ -543,6 +543,8 @@ void Game::registerCommands() {
         c.bindFloat("mood.dew", "Morgentau auf Gras und Laub: Staerke (0 = aus, D-W32)", placeMood_.params.dew, 0.0f, 5.0f);
         c.bindFloat("mood.fireflies", "Gluehwuermchen: Staerke (0 = aus, D-W32)", placeMood_.params.fireflies, 0.0f, 5.0f);
         c.bindFloat("mood.mushrooms", "Leuchtpilze bei Nacht: Staerke (0 = aus, D-W33)", placeMood_.params.mushrooms, 0.0f, 20.0f);
+        c.bindFloat("wind.terrain", "Wind im Gelaende: Grate, Windschatten, Taeler (0 = ueberall gleich, D-W34)", sky_.wind().terrain.params.strength, 0.0f, 1.0f);
+        c.bindFloat("wind.snowDrift", "Schneetreiben am Boden bei starkem Wind (0 = aus, D-W34)", sky_.snowDriftStrength, 0.0f, 5.0f);
         c.bindFloat("clouds.banners", "Fahnenwolken hinter steilen Gipfeln: Staerke (0 = aus, D-W31)", mountainClouds_.params.banners, 0.0f, 5.0f);
         c.bindFloat("clouds.bands", "Wolkenbaender an Berghaengen: Staerke (0 = aus, D-W31)", mountainClouds_.params.bands, 0.0f, 5.0f);
         OrographyParams& op = orography_.params;

@@ -215,6 +215,7 @@ bool Game::reloadAssets(bool forceRebuild) {
     if (portalView_.pending.valid()) portalView_.pending.wait(); // reads the old generator
     portalView_.pending = {}, portalView_.land = nullptr;
     placeMood_.reset();
+    sky_.wind().terrain.reset();
     orography_.reset();               // waits for its job that reads the old generator
     treeWind_.reset(); // like the orography: waits for its job
     generator_ = std::move(a.generator);

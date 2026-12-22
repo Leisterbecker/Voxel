@@ -147,3 +147,23 @@ Mit dem Nutzer abgestimmt (2026-12-22): zwei Modi, Materialgruppen, Tempo nach W
 * **Testen**: `set player.mode survival`, `look 0 -70`, `mine <sekunden>` (hält die Abbautaste), `place [n]`,
   `hotbar [n]`, `inventory`.
 * Offen: Speichern; Härte je einzelnem Material statt je Gruppe, falls nötig; Fähigkeiten (Tempo durch Übung).
+
+## D-P7 – Alle Spielertasten als Aktionen, Gamepad (D28 Punkt 2)
+* **Aktionen je Spieler** (`game/player/Actions.hpp`): `PlayerActions` ist eine ECS-Komponente an der Spielerentität mit
+  Bewegung (analog, |move| ≤ 1), Blick (Radiant je Bild), Mausrad und je Aktion gehalten/gedrückt (`moveForward` …
+  `hotbar9`, 27 Aktionen). Spielerlogik (`PlayerSystem::control`, Interaktion, Inventar, Karte, Schnellleiste, Abbauen und
+  Bauen in beiden Modi, Ansicht V) liest nur noch Aktionen, keine SDL-Tasten. Ein zweiter Spieler bekommt später seine
+  eigene Komponente aus seinem eigenen Gerät (D28).
+* **Belegung** (`assets/input.json`, `InputMap`): alle Aktionen mit Standardtasten im Code (fehlende Einträge behalten
+  sie), Maustasten als `"Mouse Left"`/`"Mouse Right"`/`"Mouse Middle"` (wirken nur bei gefangener Maus), Abschnitt
+  `gamepad` mit SDL-Knopfnamen, Triggern als Knöpfe, `lookSpeed`, `deadzone`, `invertY`. `bind` listet alle Aktionen.
+  Fest bleiben die Entwicklertasten (F1–F6, Konsole, Esc).
+* **Gamepad** (`game/player/Gamepad.*`): erstes angeschlossenes Gerät über SDL3 (Abfrage je Bild, An- und Abstecken
+  im Sekundentakt), linker Stick bewegt (stufenlos: halber Ausschlag = halbes Tempo), rechter Stick schaut (quadratische
+  Kennlinie), Standard: A springen, B ducken/im Flug sinken, X benutzen, Y Inventar, RT abbauen, LT bauen, LB/RB
+  Schnellleiste, linker Stick drücken rennen, rechter Stick drücken Ansicht, Back Karte, Steuerkreuz hoch Fliegen.
+  Menüs und Inventar per ImGui-Gamepad-Navigation. Hinweise („[X] Truhe öffnen“) zeigen den Knopf des zuletzt
+  benutzten Geräts.
+* Bei offenem Menü, Inventar, Karte oder Konsole bleiben nur die Aktionen, die sie schließen (Inventar, Karte).
+* Kopflose Tests (`--audio-test`, `--creature-test`) gehen über `PlayerSystem::update(Input)` mit der Standardbelegung.
+* Offen: im Container ohne Gerät nicht getestet (nur gebaut); Rumpeln, Zielhilfe; Belegung im Spiel ändern.
