@@ -203,6 +203,8 @@ assets/          JSON-Daten (siehe README)
 * Wasser als Medium (D-R19, `shaders/water.glsl`, `underwater.json` → `media`): Absorption/Streuung je Gewässer, ein Medium
   je Bild (`Game::updateWaterView`, `WorldGenerator::waterAt`, `U.water*`); Kamera im Wasser: `U.water.y`, Brechung und
   Totalreflexion am Spiegel, Wassernebel im Composite. `shadeHit` in `raymarch.comp` nur einmal aufrufen (Shadergröße).
+  Lichtnetze und Schwebeteilchen (D-R20, `waterCaustics`, `waterSpecks`): Netz verpackt in `gDirect.a`, im Composite auf den
+  Sonnenanteil des gemittelten Lichts; `renderer.waterFx.caustics`/`specks`.
 * Farben über das Jahr (D-R11): `materials.json` → `"seasons"` (Kurven, bis 4 Stützstellen, `ref` für Varianten) und
   `"season"` je Material; Puffer Binding 31, `seasonColor` in `materialAlbedo`; Phase aus dem Kalender, in Skripten
   0,5 (Hochsommer = eigene Farben), `renderer.season` setzt sie fest.

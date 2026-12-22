@@ -147,7 +147,7 @@ vec3 waterSpecks(vec3 ldr, ivec2 px, ivec2 size) {
                     vec3 light = (sun + sky) * U.water.z * waterSkyLight(dSurface);
                     if ((U.flags.x & FEATURE_LANTERN) != 0u) {
                         float r2 = U.lantern.w * U.lantern.w, atten = r2 / (r2 + s * s);
-                        light += U.lantern.rgb * atten * atten * 0.3;
+                        light += U.lantern.rgb * atten * atten * 0.06; // faint: a cloud of dust, not stars
                     }
                     a *= 0.85 * (1.0 - cover);
                     sum += a * light * vec3(0.75, 0.72, 0.62) * exp(-k * s);

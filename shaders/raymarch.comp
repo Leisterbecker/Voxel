@@ -133,8 +133,10 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     o.albedo = weatherAlbedo(o.albedo, sw, flags);
     o.light = sun + indirect;
     if (under > 0.0 && ndl > 0.0) { // sunlight focused by the waves (D-R20), applied in composite.comp
-        vec3 full = U.sunColor.rgb * waterSunLight(under) * (U.sunDir.w * ndl * cloudShadow(worldMeters));
-        gCaustics = packCaustics(waterCaustics(pos, under, footprint), dot(full, vec3(0.2126, 0.7152, 0.0722)), gLodJitter);
+        float clouds = cloudShadow(worldMeters);
+        vec3 full = U.sunColor.rgb * waterSunLight(under) * (U.sunDir.w * ndl * clouds);
+        // Light that comes diffusely through thick clouds is not focused.
+        gCaustics = packCaustics(mix(1.0, waterCaustics(pos, under, footprint), smoothstep(0.35, 0.85, clouds)), dot(full, vec3(0.2126, 0.7152, 0.0722)), gLodJitter);
     }
     // Rain rings on puddles (D-W11) bend the mirrored direction.
     vec3 rn = rainRippleNormal(worldMeters, n, footprint, sw.puddle);
