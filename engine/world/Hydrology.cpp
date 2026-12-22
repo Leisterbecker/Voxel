@@ -244,12 +244,16 @@ std::shared_ptr<const Hydrology::Tile> Hydrology::tile(i64 tx, i64 tz) const {
         auto it = tiles_.find(key);
         if (it != tiles_.end()) {
             fut = it->second;
+            lru_.erase(std::find(lru_.begin(), lru_.end(), key)); // most recently used at the back
+            lru_.push_back(key);
         } else {
             fut = promise.get_future().share();
             tiles_.emplace(key, fut);
             lru_.push_back(key);
             build = true;
-            while (lru_.size() > 24) { // keep memory bounded (~4 MB per tile)
+            // Keep memory bounded (~4 MB per tile). The coarsest level alone can touch 5 x 5 tiles plus their
+            // neighbours for trails; fewer than that and every pass over the world builds them again.
+            while (lru_.size() > 48) {
                 tiles_.erase(lru_.front());
                 lru_.pop_front();
             }

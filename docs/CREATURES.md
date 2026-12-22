@@ -1,6 +1,6 @@
 # Tiere und NPCs (Bereich creatures)
 
-Stand: Phase 1 des Artenplans (Mäuse, Feldhase, Dachs, Eichelhäher, Buntspecht, Mäusebussard) sowie Stockente, Graureiher und Biber aus Phase 2
+Stand: Phase 1 des Artenplans (Mäuse, Feldhase, Dachs, Eichelhäher, Buntspecht, Mäusebussard) sowie Stockente, Graureiher, Biber und Fischotter aus Phase 2
 im Nahbereich, jede Art mit Baby und Jungtier. Code in `game/creatures/`, Daten in `assets/creatures.json`, gemeinsame
 Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen: D-C1 ff. in
 `docs/decisions/kreaturen.md`.
@@ -26,6 +26,7 @@ Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen:
 | Stockente | Vogel (kinematisch), schwimmt (`swim`) | Teiche, Seen, Flüsse und ihr Ufer | Erpel im Prachtkleid (grüner Kopf, weißer Halsring), Weibchen braun gestrichelt, Jungente ohne Prachtkleid, gelb-braune Küken; Größe | schwimmen, gründeln (Kopf unter Wasser, Schwanz hoch), am Ufer watscheln und ruhen, bei Gefahr laut auffliegen und auf dem Wasser landen; Küken schwimmen der Ente nach und paddeln davon | `quack`, `flap`, `splash` |
 | Graureiher | Vogel (kinematisch), watet (`wade`) | flache Ufer von Teichen, Seen, Flüssen; Schlafplatz und Horst in Bäumen (6–15 m) | Männchen, Weibchen (kleiner), Jungreiher (grau, ohne Schopf), Nestling (graue Dunen, im Reisighorst); Größe, Grauton | im Flachwasser schreiten und regungslos lauern, auf Frösche und Mäuse zuschleichen und zustoßen, Uferstelle wechseln, auf einem Bein dösen, nachts im Baum schlafen, früh und mit Krächzen auffliegen; Nestlinge betteln | `croak`, `flap`, `splash`, `beg` |
 | Biber | Schwimmer (kinematisch) | bewaldete Ufer von Teichen, Seen, Flüssen; Burg am Wasser | Männchen, Weibchen, Jungbiber, Biberkind (rund, großer Kopf, kurze Kelle); Fell dunkel- bis rotbraun, Größe | abends und nachts schwimmen, an Land watscheln und aufrecht an Stämmen nagen, sich putzen, tagsüber in der Burg schlafen; bei Gefahr mit der Kelle aufs Wasser schlagen (Warnruf 35 m) und abtauchen, Junge folgen | `gnaw`, `slap`, `splash`, `whine` |
+| Fischotter | Schwimmer (kinematisch) | Ufer von Teichen, Seen, Flüssen; Bau in der Böschung | Rüde (größer), Fähe, Jungotter, graubrauner Welpe; Fell und Kehle hell bis dunkel, Größe | nach Fischen tauchen und sie aufrecht im Wasser oder am Ufer fressen, Frösche, Küken und Mäuse jagen, Uferböschungen auf dem Bauch hinunterrutschen, pfeifen, tagsüber oft im Bau; flieht tauchend, Junge folgen der Mutter | `whistle`, `splash`, `slide` |
 | Eichhörnchen | Kletterer (Physik + Stamm) | Wald, Taiga, Birkenwald, braucht Bäume | Männchen, Weibchen; Fell fuchsrot bis fast schwarz, Ohrpinsel von keinen bis lang, Größe | am Boden suchen und sitzend fressen, umherspringen, Stamm hinauf und hinab (kopfüber), schimpfen mit Schwanzzucken, in den Baum flüchten, im Kobel schlafen | `scold`, `scratch` |
 
 ### Altersstufen (D-C15)
@@ -96,6 +97,9 @@ des Spielers prüft Deckung (verdeckt: nur gehört, × 0,55). Alarm klingt in ~7
 * Schwimmer (Biber, D-C17; `"locomotion": "swimmer"` mit `swim`): schwimmt an der Oberfläche, watschelt an Land, taucht ab. Unter Wasser
   (unsichtbar, 2,4-faches Tempo) geht es zur Burg, wenn sie näher als 25 m und erreichbar ist, sonst von der Gefahr weg; nach
   spätestens 14 s taucht er auf. `tree` bei `forage`: an einen Stamm in der Nähe gehen und nagen.
+  Fischotter (D-C18): `dive` bei `forage` = 4–9 s tauchen, zu 45 % mit einem Fisch auftauchen (`Motion::chew`, Modellteil „fish“; noch
+  ohne echte Fische), `slide` bei `wander` = Böschung ohne Stufe suchen, hinaufgehen, auf dem Bauch ins Wasser rutschen. `hunt` geht
+  im Wasser wie an Land. Sein Bau (`holt`) liegt in der Böschung und wird vom Ufer aus betreten.
 * Hüpfer (Frosch): Sprünge, landet im Wasser oder am Ufer, schwimmt an der Oberfläche, taucht bei Gefahr ab.
 
 **Pfadfindung** (D-C5, `engine/ai/NavGrid.*`): Läufer (Reh, Eichhörnchen am Boden) planen Ziele ab 2,5 m über ein
@@ -199,7 +203,7 @@ Stamm, im Flug und abgetaucht still). Ereignisnamen stehen in `creatures.json` �
 `creature.deer.bark`, `creature.deer.step`, `creature.robin.song`, `creature.robin.alarm`, `creature.robin.flap`,
 `creature.frog.croak`, `creature.frog.splash`, `creature.squirrel.scold`, `creature.squirrel.scratch`,
 `creature.owl.hoot`, `creature.owl.kewick`, `creature.cricket.chirp`, `creature.boar.grunt`, `creature.boar.squeal`,
-`creature.fox.bark`, `creature.fox.scream`, `creature.mouse.squeak`, `creature.badger.snuffle`, `creature.jay.screech`, `creature.woodpecker.drum`, `creature.woodpecker.kick`, `creature.buzzard.mew`, `creature.duck.quack`, `creature.duck.flap`, `creature.duck.splash`, `creature.heron.croak`, `creature.heron.flap`, `creature.heron.splash`, `creature.heron.beg`, `creature.beaver.gnaw`, `creature.beaver.slap`, `creature.beaver.splash`, `creature.beaver.whine` (Grillen rufen alle 0,35–0,8 s je Männchen; der
+`creature.fox.bark`, `creature.fox.scream`, `creature.mouse.squeak`, `creature.badger.snuffle`, `creature.jay.screech`, `creature.woodpecker.drum`, `creature.woodpecker.kick`, `creature.buzzard.mew`, `creature.duck.quack`, `creature.duck.flap`, `creature.duck.splash`, `creature.heron.croak`, `creature.heron.flap`, `creature.heron.splash`, `creature.heron.beg`, `creature.beaver.gnaw`, `creature.beaver.slap`, `creature.beaver.splash`, `creature.beaver.whine`, `creature.otter.whistle`, `creature.otter.splash`, `creature.otter.slide` (Grillen rufen alle 0,35–0,8 s je Männchen; der
 Sound-Bereich kann daraus auch einen Chor-Loop machen).
 
 **Schritte** (D-C7): Läufer mit `steps` in `creatures.json` (Reh, Wildschwein, Fuchs, Eichhörnchen) lösen je

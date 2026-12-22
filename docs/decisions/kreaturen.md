@@ -185,3 +185,13 @@ Damm ist sie auf der Roadmap. Anders als der Horst hängt sie nicht am Modell ei
 darin schlafen. Eine Burg zählt nur bei gleichem Wasserspiegel wie das Wohngewässer, sonst wäre sie vom Wasser aus nicht erreichbar.
 Flüchtende Biber hingen anfangs unter Wasser fest: Ein Schilfhalm ersetzt die Wasservoxel seiner Säule, die Bodensuche (`groundBelow`) sah
 dort trockenen Seegrund oder einen zu tiefen Spiegel. Pflanzenvoxel mit Wasser daneben zählen jetzt als Wasser, für alle Tiere.
+
+## D-C18 – Fischotter: Fischfang ohne Fische, Rutschen als eigenes Verhalten
+Der Otter (Phase 2) nutzt den Schwimmer des Bibers (D-C17). Neu sind drei Dinge: Fischen, Rutschen, Jagd im Wasser. Fische gibt es noch
+nicht, weil Instanzen unter der Wasseroberfläche unsichtbar sind; der Otter taucht deshalb auf Zeit ab und kommt mit fester Chance
+mit einem Fisch hoch, der ein Teil seines eigenen Modells ist (sonst auf Größe 0). Sobald es Fische gibt, ersetzt die echte Jagd den Zufall.
+Rutschen ist reines Spiel ohne Nutzen für die Bedürfnisse, macht Ufer aber lebendig und zeigt Familien beisammen; geeignete
+Böschungen (kein Gegenanstieg, keine Klippe) werden aus den Voxeln gesucht, gibt es keine, endet die Aktion. Tauchende Tiere wählen auf der
+Flucht jetzt ein freies Ziel im Wasser: Vorher hoben sich Abdrehen am Ufer und Zurückdrehen zum Ziel auf, und sie standen
+unter Wasser still. Weil Schilf seit D-C17 als Wasser zählt, suchen alle Schwimmer (auch die
+Ente) ihre Ziele zuerst in schilffreiem Wasser; hindurch schwimmen dürfen sie.

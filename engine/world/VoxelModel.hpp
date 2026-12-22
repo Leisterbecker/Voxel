@@ -29,6 +29,10 @@ public:
         return brickIdx_[bx + by * bdims_.x + bz * bdims_.x * bdims_.y] < 0;
     }
 
+    // Adds places for icicles (D-W26): columns of `icicle` hanging from the undersides of eaves and overhangs that are
+    // open to the sky on one side, up to `length` voxels down, in a `share` of the columns.
+    VoxelModel withIcicles(MaterialId icicle, int length, float share, u64 seed) const;
+
     // Half resolution copy (used for coarser levels of detail).
     VoxelModel downsample() const;
     size_t memoryBytes() const { return bricks_.size() * sizeof(Brick) + brickIdx_.size() * 4; }

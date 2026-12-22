@@ -264,6 +264,7 @@
     { "name": "iron_rust", "color": "#7a4026", "variation": 0.12, "acoustic": "metal" },
     { "name": "iron_rust_dark", "color": "#4b2b1b", "variation": 0.1, "acoustic": "metal" },
     { "name": "pondweed_bronze", "color": "#7b6232", "variation": 0.12, "type": "plant", "acoustic": "foliage" },
-    { "name": "pottery", "color": "#8c5b3b", "variation": 0.08, "acoustic": "stone" }
+    { "name": "pottery", "color": "#8c5b3b", "variation": 0.08, "acoustic": "stone" },
+    { "name": "icicle", "color": "#bfdbe8", "variation": 0.04, "tint": 0.0, "type": "plant", "freeze": "icicle", "acoustic": "ice" }
   ]
 }

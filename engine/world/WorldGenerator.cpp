@@ -752,6 +752,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                 if (d < best) best = d, singleCell_ = i64vec2(cx, cz);
             }
         singleVillage_ = true;
+        singleName_ = wg["villages"].value("singleName", std::string{});
         log::info("Single village at cell {},{} ({:.0f} m from the requested place)", singleCell_.x, singleCell_.y, best * voxelSize_);
     }
     log::info("World generator ready: {} surface biomes, {} underground biomes, {} POI types", surface_.size(),
@@ -1423,7 +1424,7 @@ WorldGenerator::Village WorldGenerator::buildVillage(i64 cellX, i64 cellZ) const
     if (hi - lo > 9.0f / voxelSize_) return v;
     v.baseHeight = std::round(c.rawHeight);
     v.seed = rng.next();
-    v.name = VILLAGE_NAMES[v.seed % std::size(VILLAGE_NAMES)];
+    v.name = singleName_.empty() ? VILLAGE_NAMES[v.seed % std::size(VILLAGE_NAMES)] : singleName_;
 
     const Structure& house = structures_.get(houseStructure_);
     const int count = rng.rangeInt(villageHousesMin_, villageHousesMax_);

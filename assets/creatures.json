@@ -854,6 +854,61 @@
         { "id": "follow", "type": "follow", "weight": 1.5, "duration": [3, 8], "gait": "swim",
           "considerations": [["groupDistance", [[0.1, 0], [0.35, 0.5], [0.8, 1]]], ["young", [[0, 0.3], [1, 1.2]]]] }
       ]
+    },
+
+    {
+      "id": "otter", "label": "Fischotter",
+      "body": "otter", "locomotion": "swimmer",
+      "modelVoxel": 0.012,
+      "collider": { "width": 0.22, "height": 0.28 },
+      "speeds": { "walk": 0.7, "run": 2.6, "swim": 1.0, "turn": 5.0 },
+      "swim": { "//": "draft: Fuesse bis Wasserlinie (m), depth: noetige Wassertiefe (m)", "draft": 0.15, "depth": 0.3 },
+      "habitat": { "pond": true, "river": true, "waterDistance": 6, "spawnSites": [1, 1], "siteChance": 0.08 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 32,
+      "home": { "type": "holt", "label": "Otterbau", "radius": 14, "hideDistance": 0.5, "bank": 0.4,
+                "near": ["*_bark", "*_bark_*", "deadwood", "stone*", "granite*"] },
+      "senses": { "alert": 24, "flee": 9, "hearing": 1.3, "nightVision": 0.9, "groupAlarm": 0.7, "heardAlarm": 0.4, "habituate": 40 },
+      "needs": { "hungerPerMinute": 0.15, "fatiguePerMinute": 0.04 },
+      "sexes": [
+        { "id": "male", "label": "Ruede", "share": 0.5 },
+        { "id": "female", "label": "Faehe", "share": 0.5 }
+      ],
+      "ages": { "baby": { "label": "Otterwelpe", "scale": 0.42, "chance": 0.35, "count": [2, 3], "follows": true },
+                "juvenile": { "label": "Jungotter", "scale": 0.75, "chance": 0.3, "count": [1, 3], "follows": true } },
+      "variants": 6,
+      "appearance": {
+        "//": "Fischotter: dunkelbraun, Kehle hell bis dunkel, flacher Kopf, dicker Schwanz; Welpen graubraun; Beutefisch Rotauge",
+        "scale": [0.95, 1.08],
+        "fur": ["#4e3626", "#5a3f2c", "#443022", "#614632"], "cub": "#75695c", "throat": ["#cbb99c", "#b9a688", "#a08a6c"],
+        "skin": "#3a2c26", "whisker": "#e6e0d2", "fish": ["#b9c0c2", "#aeb6b4"], "fin": "#b8482e"
+      },
+      "sounds": { "whistle": "creature.otter.whistle", "splash": "creature.otter.splash", "slide": "creature.otter.slide" },
+      "diet": { "prey": { "pond_frog": 0.9, "mallard": 0.12, "bank_vole": 0.3, "wood_mouse": 0.2 },
+                "huntRange": 14, "pounce": 5, "catch": 0.45, "rushTime": 5, "eat": 14, "satiety": 0.4, "stealth": 0.7 },
+      "actions": [
+        { "id": "fish", "type": "forage", "from": "juvenile", "weight": 1.1, "duration": [40, 100], "gait": "swim", "radius": 6, "water": true, "dive": true,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 1], [0.3, 0.9], [0.7, 0.35]]]] },
+        { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.5, "duration": [10, 25],
+          "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0, 0.1], [0.5, 0.8], [1, 1]]]] },
+        { "id": "slide", "type": "wander", "weight": 0.8, "duration": [25, 60], "gait": "walk", "radius": 10, "slide": true,
+          "considerations": [["random", [[0, 0.1], [0.5, 0.5], [1, 1.2]]], ["young", [[0, 0.6], [1, 1.2]]], ["fatigue", [[0, 1], [0.8, 0.2]]], ["alarm", [[0, 1], [0.2, 0]]]] },
+        { "id": "cruise", "type": "wander", "weight": 0.6, "duration": [15, 40], "gait": "swim", "radius": 16, "water": true,
+          "considerations": [["random", [[0, 0.4], [1, 1]]], ["daylight", [[0, 1], [0.7, 0.4]]]] },
+        { "id": "groom", "type": "idle", "weight": 0.5, "duration": [10, 30],
+          "considerations": [["random", [[0, 1], [0.6, 0.3], [1, 0.1]]], ["alarm", [[0, 1], [0.1, 0]]]] },
+        { "id": "whistle", "type": "call", "weight": 0.35, "duration": [3, 7], "sound": "whistle", "interval": [1.0, 2.5], "water": true,
+          "considerations": [["young", [[0, 0.4], [1, 1]]], ["groupDistance", [[0, 0.1], [0.5, 1]]]] },
+        { "id": "sleep", "type": "rest", "weight": 0.9, "duration": [60, 240], "home": true,
+          "considerations": [["daylight", [[0, 0.1], [0.3, 0.2], [0.7, 0.9]]], ["fatigue", [[0, 0.2], [1, 1]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.3, "duration": [2, 5],
+          "considerations": [["alarm", [[0.1, 0], [0.3, 0.7], [0.6, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [8, 20], "gait": "swim", "distance": 25,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.7, 1]]]] },
+        { "id": "follow", "type": "follow", "weight": 1.5, "duration": [3, 8], "gait": "swim",
+          "considerations": [["groupDistance", [[0.1, 0], [0.35, 0.5], [0.8, 1]]], ["young", [[0, 0.3], [1, 1.2]]]] }
+      ]
     }
   ]
 }
