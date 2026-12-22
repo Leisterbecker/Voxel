@@ -9,7 +9,8 @@
 // far the ray moves across the ground within one step, thinner sheets are widened to it.
 float auroraCurtain(vec2 p, float blur) {
     float t = A.aurora.w, act = A.auroraAxis.z;
-    float band = exp(-p.y * p.y / (A.aurora.z * A.aurora.z));
+    float q = p.y / A.aurora.z;
+    float band = exp(-1.2 * q * q * q * q);
     if (band < 0.01) return 0.0;
     // Large folds wander slowly, small ones run along the sheet.
     float fold = (valueNoise2(vec2(p.x / 260.0 + t * 0.0025, p.y / 500.0)) - 0.5) * 170.0;

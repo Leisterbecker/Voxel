@@ -1,6 +1,6 @@
 #pragma once
 // Northern and southern lights (D-W27): how active the aurora is and where its oval lies. The oval is a ring around the
-// pole; a strong solar storm pushes it towards the equator, so it stands overhead in the far north on most nights and
+// pole; a strong solar storm widens it towards the equator, so it stands overhead in the far north on most nights and
 // shows low above the northern horizon of temperate latitudes only in storms. Drawn in shaders/aurora.glsl.
 #include "core/Types.hpp"
 
@@ -9,10 +9,11 @@
 namespace vox {
 
 struct AuroraSettings {
-    float quietLatitude = 71.0f, stormLatitude = 55.0f; // degrees of the oval's middle: no activity .. strongest storm
-    float halfWidthKm = 190.0f;                         // of the oval (quiet); storms widen it
+    // Edges of the oval (degrees). A storm widens it towards the equator, its polar edge hardly moves.
+    float quietLatitude = 69.0f, stormLatitude = 54.0f; // edge towards the equator: no activity .. strongest storm
+    float polarLatitude = 74.0f;
     float stormDays = 9.0f;                             // mean days between strong storms
-    float brightness = 0.05f;                           // radiance scale (scene units; moonlit clouds ~0.01)
+    float brightness = 0.15f;                           // radiance scale (scene units; moonlit clouds ~0.01)
 
     void load(const nlohmann::json& j);
 };

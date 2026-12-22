@@ -28,7 +28,7 @@ float noise(double t, u32 seed) { // 0..1
 void AuroraSettings::load(const nlohmann::json& j) {
     quietLatitude = j.value("quietLatitude", quietLatitude);
     stormLatitude = j.value("stormLatitude", stormLatitude);
-    halfWidthKm = std::max(j.value("halfWidthKm", halfWidthKm), 10.0f);
+    polarLatitude = std::max(j.value("polarLatitude", polarLatitude), quietLatitude + 1.0f);
     stormDays = std::max(j.value("stormDays", stormDays), 1.0f);
     brightness = std::max(j.value("brightness", brightness), 0.0f);
 }
@@ -54,9 +54,10 @@ float auroraActivity(const AuroraSettings& s, double hours) {
 AuroraState auroraAt(const AuroraSettings& s, float activity, float latitude) {
     AuroraState r;
     r.activity = std::clamp(activity, 0.0f, 1.0f);
-    r.latitude = s.quietLatitude + (s.stormLatitude - s.quietLatitude) * r.activity;
+    const float inner = s.quietLatitude + (s.stormLatitude - s.quietLatitude) * r.activity;
+    r.latitude = 0.5f * (inner + s.polarLatitude);
     r.offsetKm = (r.latitude - std::abs(latitude)) * 111.2f;
-    r.halfWidthKm = s.halfWidthKm * (0.7f + 0.8f * r.activity);
+    r.halfWidthKm = 0.5f * (s.polarLatitude - inner) * 111.2f;
     // Far away only the faint red top stands above the horizon (100 km high air sets at 1130 km).
     const float edge = std::max(std::abs(r.offsetKm) - r.halfWidthKm, 0.0f);
     r.intensity = smooth(0.02f, 0.2f, r.activity) * (0.25f + 0.75f * r.activity) * (1.0f - smooth(600.0f, 1200.0f, edge));
