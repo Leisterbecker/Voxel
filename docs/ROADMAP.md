@@ -384,7 +384,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Kammern mit eigenem Charakter (74 in 10 Biomen), Herzstücke, Bewuchs an Wänden, neue Gesteinsmuster, mehr
       Leuchtendes (D-H5, Wunsch des Nutzers)
 - [ ] Bewuchs in Wasserhöhlen; Namen besonderer Kammern auf der Karte
-- [ ] Wasser und Lava: Untergrundseen, Höhlenflüsse, Wasser- und Lavafälle, Basaltsäulen, Obsidian an Lavarändern
+- [x] Echte Lava: Flüssigkeit mit bewegter Kruste, Seen mit Ufern, Ströme, Fälle, Obsidianränder (D-H10, Wunsch des Nutzers)
+- [ ] Untergrundseen und Höhlenflüsse mit Wasser; Lava trifft Wasser; Hitze und Schaden (braucht Lebenspunkte)
 - [x] Eingänge über Wasser: Bachschwinden und Schlucklöcher mit Höhlenbach, Wasserfällen und Höhlensee, Seegrotten,
       Unterwasserhöhlen mit Luftkammer (D-H3, Wunsch des Nutzers)
 - [ ] Erzadern, Fundorte (Minen, Lager, Schatzräume, Katakomben), später Zwergenstädte

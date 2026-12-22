@@ -193,6 +193,7 @@ struct CaveForm {
     std::array<float, 4> k{};     // random numbers 0..1, their use depends on the type
     u64 seed = 0;
     bool links = false;           // links may lead to it
+    bool stream = false;          // lava tube with a stream of lava along its floor (D-H10)
     const CaveSky* sky = nullptr; // D-H7
 };
 
@@ -216,7 +217,6 @@ struct UndergroundBiome {
     bool windowOnly = false;        // occurs nowhere else
     float caveBias = 0.0f;          // > 0: larger caverns
     MaterialId liquid = AIR;
-    float liquidLevel = -1e9f; // m relative to the region's center height; cave air below it is filled with `liquid`
     std::vector<CaveRoom> rooms;    // characters of its chambers (D-H5), at least one
     int roomGrid = 0;               // 0 = small rooms (narrow caves near the surface), 1 = large ones (deep halls)
     std::unordered_map<int, float> surfaceAffinity; // surface biome index -> weight factor 1 + value (shallow only)
@@ -468,6 +468,13 @@ public:
     // Lava belt (D-H9): depth of its top below the surface and its thickness (m) in a column; its cold windows in a box.
     vec2 beltAt(double x, double z) const;
     void windowsNear(dvec3 lo, dvec3 hi, std::vector<const CaveForm*>& out) const;
+    // Lava falling from a cave ceiling into a lake (D-H10), for sound and rendering.
+    struct LavaFall {
+        dvec3 foot{0.0};             // on the lake
+        float height = 0.0f, width = 0.0f, turn = 0.0f; // voxels, direction of its width; height 0 = none
+        u64 seed = 0;
+    };
+    std::vector<LavaFall> lavaFallsNear(dvec3 center, double radiusVoxels) const;
     // PlanetMap::climateClass of the surface at a position (D-H8), -1 at sea or without the planet map.
     int climateClassAt(double x, double z) const;
     // Centrepieces of the cave rooms around a position (giant column, skeleton, geode, basin ...).
@@ -738,12 +745,16 @@ private:
         u64 hash = 0; // picks the biome
         u8 climate = 4;      // PlanetMap::climateClass of the surface above (D-H8), set by regionCandidates
         bool window = false; // in or beside a cold window through the lava belt (D-H9)
+        // Lava lakes (D-H10): one level (level-0 voxels) for a block of regions; whether this region may and does hold lava.
+        bool lavaOk = false;
+        float lavaFactor = 1.0f, lavaY = -1e30f; // lavaY: only if it does
     };
     static constexpr int MAX_REGION_CANDIDATES = 48;
     struct CaveShape {
         int layer = 0;
         float threshold = 0.0f, tunnel = 1.0f, large = 0.0f;
         float largeNorm = 1.0f; // keeps the spread of the mixed noise: 1 / sqrt((1 - large)^2 + large^2)
+        bool closed = false;    // rock whatever the noise says: bank of a lava lake (D-H10)
     };
     // Cave noise of one chunk: half-resolution lattice for the cave shape, 1/8 for the region warp; plus the regions
     // that can own a voxel of this chunk.
@@ -755,6 +766,8 @@ private:
         bool forms = false;
         bool deep = false;          // reaches below the layers whose depth is fixed: needs beltAt
         mutable vec2 belt{0.0f};    // beltAt of the current column
+        std::array<const CaveForm*, 4> streams{}; // lava tubes with a stream (D-H10)
+        int streamCount = 0;
         bool large = false; // cheeseLarge sampled
         i64vec3 origin{0};
         int step = 1;
@@ -807,8 +820,19 @@ private:
     float layerDepth(float depthM, vec2 belt) const;
     int beltSide(dvec3 p) const; // -1 above the crust under the belt, 0 in it, 1 below
     void loadBelt(const nlohmann::json& belt, const std::function<int(const std::string&)>& layerIndex);
-    // Climate class of the surface above a column of region cells, bit 7 = in or beside a cold window; cached.
-    u8 regionClimate(i64 cx, i64 cz) const;
+    // Of a column of region cells, cached: climate class of the surface above, bit 7 = in or beside a cold window.
+    struct RegionColumn {
+        u8 climate = 4;
+        float ground = 0.0f, beltTop = 0.0f; // surface height, height of the belt's top (level-0 voxels)
+    };
+    RegionColumn regionColumn(i64 cx, i64 cz) const;
+    // Lava as a liquid (D-H10): banks where lakes of different level or dry regions meet, streams in lava tubes, falls.
+    bool lavaBank(const CaveRegion* cand, int n, const CaveRegion& own, dvec3 q, dvec3 p) const;
+    static float lavaStream(const CaveForm& c, dvec3 p); // > 0: distance into the stream (voxels), <= 0 outside
+    bool inLavaStream(const std::vector<const CaveForm*>& forms, dvec3 p) const;
+    LavaFall buildLavaFall(i64vec3 cell) const;
+    const LavaFall& lavaFallOf(i64vec3 cell) const; // cached
+    void drawLavaFalls(MaterialId* ws, int level, i64vec3 origin) const;
     bool windowCell(i64 cx, i64 cz) const;
     const CaveForm* windowShaft(i64 sx, i64 sz) const; // shaft of a cell of the window grid, null = none
     int affinityDepthStep(float depthM) const { return depthM < maxAffinityDepth_ ? static_cast<int>(depthM) : -1; }
@@ -900,6 +924,12 @@ private:
         int windowCells = 10; // region cells per cell of the window grid
         float windowChance = 0.8f;
         vec2 windowRadius{9.0f, 14.0f};
+        int lakeBlock = 4;        // regions that share a lava level
+        float lakeShare = 0.55f, lakeRich = 3.0f, lakePoor = 0.35f; // share of blocks rich in lava, factors on its weight
+        float bank = 16.0f;       // voxels
+        float streamChance = 0.65f;
+        double fallCell = 340.0;  // voxels
+        float fallChance = 0.6f;
     } belt_;
     u64 instance_ = nextInstance(); // for thread-local memos
     static u64 nextInstance();
@@ -1143,7 +1173,9 @@ private:
     mutable std::unordered_map<u64, dvec3> netNodes_;
     mutable std::unordered_map<u64, std::unique_ptr<CaveForm>> windows_; // shafts of the window grid (D-H9)
     mutable std::shared_mutex regionMutex_;
-    mutable std::unordered_map<u64, u8> regionClimates_; // D-H8
+    mutable std::unordered_map<u64, RegionColumn> regionColumns_; // D-H8
+    mutable std::unordered_map<u64, LavaFall> lavaFalls_;         // D-H10, by cell
+    MaterialId lavaFallMat_ = AIR, magmaRock_ = AIR, obsidian_ = AIR;
     mutable std::unordered_map<u64, std::unique_ptr<std::vector<CaveForm>>> net_;
     mutable std::unordered_map<u64, CaveForm> formBases_;                       // by cell
     mutable std::unordered_map<u64, std::unique_ptr<std::vector<CaveForm>>> forms_; // with links, by cell

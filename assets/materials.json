@@ -38,7 +38,7 @@
     { "name": "amethyst_rock", "color": "#4b3d5c", "variation": 0.12, "acoustic": "stone" },
     { "name": "amethyst_crystal", "color": "#b77fe8", "variation": 0.15, "emissive": 0.7, "acoustic": "glass" },
     { "name": "moss", "color": "#4f7a2e", "variation": 0.14, "tint": 0.20, "acoustic": "grass" },
-    { "name": "lava", "color": "#ff6a1a", "variation": 0.20, "emissive": 3.0, "acoustic": "lava" },
+    { "name": "lava", "color": "#ff6a1a", "variation": 0.20, "type": "liquid", "animate": "lava", "emissive": 3.0, "acoustic": "lava" },
     { "name": "water", "color": "#2f6f8f", "variation": 0.0, "type": "liquid", "freeze": "still", "acoustic": "water" },
 
     { "name": "grass_blade", "blades": true, "color": "#56913a", "variation": 0.10, "tint": 0.30, "type": "plant", "sway": 1, "season": "grass", "acoustic": "grass" },
@@ -330,6 +330,8 @@
     { "name": "chitin", "color": "#3a2a20", "variation": 0.16, "acoustic": "wood" },
     { "name": "chitin_green", "color": "#2f5a44", "variation": 0.16, "acoustic": "wood" },
     { "name": "guano", "color": "#6a6048", "variation": 0.12, "acoustic": "dirt" },
-    { "name": "ash", "color": "#8d8782", "variation": 0.08, "acoustic": "sand" }
+    { "name": "ash", "color": "#8d8782", "variation": 0.08, "acoustic": "sand" },
+    { "name": "lava_fall", "color": "#ff6a1a", "variation": 0.1, "type": "liquid", "animate": "lavafall", "emissive": 3.2, "acoustic": "lava" },
+    { "name": "magma_rock", "color": "#e0501a", "variation": 0.3, "emissive": 1.1, "acoustic": "stone" }
   ]
 }

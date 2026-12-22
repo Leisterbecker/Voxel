@@ -472,7 +472,7 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
     const bool cave = eye.y < static_cast<double>(w.column.height) - 2.0 / voxelSize_;
     w.light = cave ? 0.0f : 1.0f;
     const bool open = !cave && eye.y < static_cast<double>(w.column.water);
-    w.under = open ? wet(v) : materials_->isLiquid(world_->voxel(v));
+    w.under = open ? wet(v) : materials_->isWater(world_->voxel(v)); // in lava one sees nothing but lava (D-H10)
     if (!w.under) return;
     if (open) {
         // Topmost voxel of the water in this column (the level is a fraction of a voxel).

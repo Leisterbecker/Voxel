@@ -73,7 +73,7 @@ int PlayerAudio::surfaceCategory(const Transform& tr, const CharacterBody& body,
         // Plants and water around the lower legs (0..0.6 m).
         for (i64 dy = 0; dy < static_cast<i64>(0.6f / voxelSize_); ++dy) {
             const MaterialId m = world.voxel({x, y0 + dy, z});
-            if (materials_.isLiquid(m)) wading = true;
+            if (materials_.isWater(m)) wading = true;
             if (!materials_.isPlant(m)) continue;
             const AcousticCategory& pc = bank.categoryOf(m);
             if (dy <= 1 && pc.name == "leaves") leaves = bank.categoryIndexOf(m);
