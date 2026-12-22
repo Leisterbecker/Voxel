@@ -534,3 +534,18 @@ Der Winter kannte nur Schnee; Seen und Bäche blieben bei −14 °C offen.
   `overview.json` und eine Nacht ohne Polarlicht gegen `main`: 0 Bilder mit Unterschieden. Kosten bei vollem Himmel
   640 × 360: Raymarching 32 → 109 ms, indirektes Licht 3 → 23 ms (CPU-Rasterizer, leere Welt; eine normale Szene
   braucht dort ≈ 250 ms). Auf echter GPU offen.
+
+## D-W28 – Regenbogen, Lichtringe, Nebensonnen
+- **Regenbogen** (`shaders/optics.glsl`, `applyRainbow` im Composite nach den Regenschleiern): Haupt- (42°) und Nebenbogen
+  (51°) als Funktion des Winkels zum Gegenpunkt der Sonne. Die Stärke ist das Licht, das besonnter Regen auf dem
+  Sichtstrahl zurückwirft (7 Proben bis 9 km: Regen der Fronten, Vorhänge, Wolkenschatten). Er steht deshalb vor
+  Bäumen und Bergen, wo dahinter Regen fällt, fehlt unter geschlossener Decke und bei hoher Sonne, wird bei
+  Sonnenuntergang rot und nachts zum schwachen Mondbogen.
+- **Lichtringe**: 22°-Ring mit rotem Innenrand, heller am Scheitel, Nebensonnen auf Sonnenhöhe. In gleichmäßigen
+  Schleierwolken (`cloudCirrus` > 0,35), die Warmfronten vorausziehen (D-W18): Der Ring kündigt also Regen an. Gilt auch
+  für den Mond. Bei hartem Frost (< −8 °C, feucht, windstill) dasselbe durch schwebende Eiskristalle in klarer Luft, dazu
+  eine Lichtsäule über tiefer Sonne.
+- **Schauerwetter reißt auf**: Die Wetterlage hatte die Voreinstellung „Regen“ mit geschlossener Decke, Sonne und Regen
+  gab es nie zugleich. Neue Voreinstellung „Schauer“ (Quellwolken); in der Simulation türmen sich die Wolken im Schauer
+  und brechen dahinter auf. Regen- und Schneestunden im Jahr bleiben gleich (94 statt 96 h, 78 h).
+- Parameter `atmosphere.json` → `optics`, live `sky.rainbow`, `sky.halo`.

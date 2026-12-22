@@ -274,6 +274,8 @@ assets/          JSON-Daten (siehe README)
   (Material `icicle`, sonst Luft); sichtbar nur in Ebene 0, Länge `weather.icicles`.
 * Polarlicht (D-W27, `engine/world/Aurora.*`, `shaders/aurora.glsl`, `atmosphere.json` → `aurora`): Ring um den Pol, Stärke
   aus der Spielzeit. Test: `set sky.latitude 68`, `set sky.aurora 0.6`, nachts nach Norden (−z) sehen.
+* Regenbogen und Lichtringe (D-W28, `shaders/optics.glsl`, `atmosphere.json` → `optics`): `applyRainbow` im Composite (besonnter
+  Regen gegenüber der Sonne, `--weather showers`, nachmittags nach Osten), Halo in `cirrusLayer` (`weather.cloudCirrus 1`).
 * Phänologie (D-W17, `engine/world/Phenology.*`, `weather.json` → `simulation.phenology`): Laub, Herbstfärbung, Blüte,
   braunes Gras, Laubstreu als reine Funktion aus Jahreskurve der Temperatur, Höhe und Trockenheit (Gradtage);
   8 Höhenstufen im Atmosphären-Block, Leser `phenologyAt(höhe, streuung, …)` (atmosphere.glsl), CPU `WeatherSim::phenology`.
@@ -332,7 +334,7 @@ Umschaltungen, Lücken im Sichtbereich und GPU-Speicher (Budget nur verbucht).
 Screenshots warten auf die Lichtakkumulation (`renderer.screenshotAccumulateFrames`, für schnelle Tests klein setzen).
 Profiling: GPU-ms je Pass im F1-Fenster und in den Log-Zeilen von `--screenshot`/`--capture-every`;
 `--features-off shadows,ao,indirect,water,temporal,exposure,volumetric,weather` schaltet Teile ab, um Kosten aufzuschlüsseln.
-Wetter und Tageszeit für Testbilder: `--weather clear|hazy|morningMist|fog|overcast|rain|storm|snow`, `--hour h`;
+Wetter und Tageszeit für Testbilder: `--weather clear|hazy|morningMist|fog|overcast|rain|showers|storm|snow|frost`, `--hour h`;
 volumetrisches Licht `--volumetric 0-3` (aus / 4 / 8 / 16 Proben).
 Mit `--validation` `renderer.stagingMB` klein setzen (z. B. 2): Die Validierung prüft Kopierregionen quadratisch
 und hängt sonst beim Laden minutenlang.
