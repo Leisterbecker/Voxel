@@ -649,12 +649,20 @@ int CreatureSystem::spawnNear(entt::registry& reg, const CreatureContext& ctx, c
             r = rng.range(0.6f, 1.0f) * distance * toV;
         }
         dvec3 p = pos + dvec3(std::cos(a) * r, 0, std::sin(a) * r);
+        double seaSurface = 0;
+        bool seaWater = false;
         if (sp.pond || sp.sea) {
             dvec3 w;
-            if (findWater(ctx, pos, 20.0 * toV, w)) p = w + dvec3(std::cos(a) * toV, 0, std::sin(a) * toV);
+            if (findWater(ctx, pos, 20.0 * toV, w)) {
+                p = w + dvec3(std::cos(a) * toV, 0, std::sin(a) * toV);
+                seaWater = sp.sea && sp.locomotor == Locomotor::Fish;
+                seaSurface = w.y;
+            }
         }
         // In view: the ground from hip height (not onto a roof or a well in front of the viewer).
         p.y = terrainHeight(ctx, p + dvec3(0, (distance > 0 ? 0.8 : 4.0) * toV, 0));
+        if (seaWater) // the sea: where asked, just below the surface (the floor may lie outside the loaded box)
+            p = dvec3(pos.x + std::cos(a) * r, seaSurface - 1.5 * toV, pos.z + std::sin(a) * r);
         if (!sp.pond && !sp.sea) {
             // Land animals not into water (puddles, lakes).
             double g;
