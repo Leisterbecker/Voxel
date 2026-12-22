@@ -4,6 +4,7 @@
 // underwater.json by place). Daylight fades with depth, sight fades with distance, red goes first.
 
 const float WATER_IOR = 1.33;
+float gWaterDay = -1.0;  // daylight on the water being looked through, < 0: as at the camera (U.water.z)
 float gWaterTop = -1e30; // height (relative level-0 units) of the water surface above the points being shaded
 
 // Attenuation of daylight per meter of depth: light scattered forward still arrives.
@@ -32,7 +33,7 @@ vec3 waterFog(vec3 col, float depth0, vec3 rd, float dist) {
                    (0.8 + 1.2 * pow(max(dot(rd, U.sunDir.xyz), 0.0), 6.0)) + skyAmbient() * U.sunColor.w * U.lighting.y;
     vec3 q = c - k * rd.y; // looking up, the water ahead is brighter
     q = mix(q, vec3(1e-3), lessThan(abs(q), vec3(1e-3)));
-    vec3 inScatter = U.waterScatter.rgb * 0.1 * day * U.water.z * exp(-k * max(depth0, 0.0)) * (1.0 - exp(-q * dist)) / q;
+    vec3 inScatter = U.waterScatter.rgb * 0.1 * day * (gWaterDay < 0.0 ? U.water.z : gWaterDay) * exp(-k * max(depth0, 0.0)) * (1.0 - exp(-q * dist)) / q;
     return col * exp(-c * dist) + inScatter;
 }
 

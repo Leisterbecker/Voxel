@@ -348,6 +348,8 @@ void main() {
             n = rainRippleNormal(waterM, n, h.t * U.camPos.w * 2.0 * U.camForward.w / float(size.y), 1.0);
             n = fallChurnNormal(surf.xyz, n); // stirred up below waterfalls (D-R10)
             from = surf.xyz + rd * 0.01;
+            // Seen out of a cave: a pool in it lies in the dark, the lake in front of its mouth does not.
+            if (U.water.z < 0.5) gWaterDay = traceRay(surf.xyz + vec3(0.0, 0.01, 0.0), normalize(vec3(0.05, 1.0, 0.03)), 0.0, 3000.0, h.level, MAT_LIQUID).hit ? 0.0 : 1.0;
         }
         target = traceRay(from, dir, 0.0, maxT, h.level, MAT_LIQUID);
         bool solid = target.hit && target.mat != 0u;
@@ -384,7 +386,7 @@ void main() {
                 from = ro;
             } else {
                 through *= 1.0 - fresnel;
-                over = over * (1.0 - fresnel) + skyColor(reflect(rd, n), 0.0) * (fresnel + rainRippleSheen(n));
+                over = over * (1.0 - fresnel) + skyColor(reflect(rd, n), 0.0) * (fresnel + rainRippleSheen(n)) * (gWaterDay < 0.0 ? 1.0 : gWaterDay);
                 over += U.sunColor.rgb * pow(max(dot(reflect(rd, n), U.sunDir.xyz), 0.0), 400.0) * 4.0 * U.sunDir.w; // glint
             }
         }
