@@ -291,6 +291,8 @@ assets/          JSON-Daten (siehe README)
   aus der Spielzeit. Test: `set sky.latitude 68`, `set sky.aurora 0.6`, nachts nach Norden (−z) sehen.
 * Regenbogen und Lichtringe (D-W28, `shaders/optics.glsl`, `atmosphere.json` → `optics`): `applyRainbow` im Composite (besonnter
   Regen gegenüber der Sonne, `--weather showers`, nachmittags nach Osten), Halo in `cirrusLayer` (`weather.cloudCirrus 1`).
+* Geräusche und Eis (D-W29): `World::iceThickness(material, y)` dämpft Wellen und Fließgeräusche; `ice.crack`/`ice.break` am
+  Spieler (`PlayerAudio::iceStep`), `ice.boom` vom See (`WaterFlowSounds::updateIce`). Test: `--audio-test … --weather frost`.
 * Phänologie (D-W17, `engine/world/Phenology.*`, `weather.json` → `simulation.phenology`): Laub, Herbstfärbung, Blüte,
   braunes Gras, Laubstreu als reine Funktion aus Jahreskurve der Temperatur, Höhe und Trockenheit (Gradtage);
   8 Höhenstufen im Atmosphären-Block, Leser `phenologyAt(höhe, streuung, …)` (atmosphere.glsl), CPU `WeatherSim::phenology`.

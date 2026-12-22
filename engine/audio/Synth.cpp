@@ -880,6 +880,46 @@ bool generate(const std::string& name, u32 sampleRate, std::vector<float>& out) 
         for (int k = 0; k < 3; ++k) tone(b, rng.range(0.01f, 0.08f), rng.range(700.0f, 1600.0f), rng.range(0.003f, 0.007f), 0.08f, 0.1f);
         noiseBurst(b, rng, rng.range(0.09f, 0.14f), 0.005f, 0.02f, 0.2f, Biquad::bandpass(rng.range(500.0f, 900.0f), 3.0f));
     }
+    else if (name.starts_with("ice_crack")) { // thin ice giving way under a step: a sharp snap and a ringing twang
+        b.assign(samplesFor(0.9f), 0.0f);
+        noiseBurst(b, rng, 0.0f, 0.0002f, 0.004f, 1.0f, Biquad::bandpass(rng.range(2600.0f, 4200.0f), 0.9f));
+        const float f = rng.range(340.0f, 620.0f);
+        tone(b, 0.0f, f, 0.09f, 0.35f, rng.range(1.2f, 2.4f)); // the sheet carries high tones first: a falling glide
+        tone(b, 0.004f, f * 1.62f, 0.05f, 0.2f, 1.5f);
+        const int splits = 2 + static_cast<int>(rng.uniform() * 4.0f);
+        for (int k = 0; k < splits; ++k)
+            noiseBurst(b, rng, rng.range(0.02f, 0.4f), 0.0002f, rng.range(0.002f, 0.006f), rng.range(0.15f, 0.5f),
+                       Biquad::bandpass(rng.range(2000.0f, 5500.0f), 1.5f));
+    }
+    else if (name.starts_with("ice_break")) { // foot through thin ice: splintering plates and water
+        b.assign(samplesFor(0.7f), 0.0f);
+        noiseBurst(b, rng, 0.0f, 0.0004f, 0.012f, 0.9f, Biquad::bandpass(rng.range(1500.0f, 2400.0f), 0.7f));
+        for (int k = 0; k < 26; ++k) {
+            const float u = rng.uniform();
+            const float t = 0.3f * u * u, f = rng.range(1800.0f, 7000.0f);
+            noiseBurst(b, rng, t, 0.0002f, 0.0025f, rng.range(0.1f, 0.5f) * (1.0f - u), Biquad::bandpass(f, 4.0f));
+            if (k % 3 == 0) tone(b, t, f * 0.6f, 0.012f, 0.08f * (1.0f - u));
+        }
+        noiseBurst(b, rng, 0.03f, 0.02f, 0.07f, 0.3f, Biquad::bandpass(rng.range(500.0f, 900.0f), 0.8f)); // water below
+    }
+    else if (name.starts_with("ice_boom")) { // a lake sheet contracting in the cold: a far, falling "pew" and a rumble
+        b.assign(samplesFor(2.6f), 0.0f);
+        // Bending waves are dispersive: high tones travel faster than low ones, so a crack far away arrives as a glide.
+        const float dist = rng.range(0.5f, 1.4f), f1 = rng.range(1500.0f, 2600.0f), f0 = rng.range(90.0f, 150.0f);
+        for (int hit = 0; hit < (rng.chance(0.5f) ? 2 : 1); ++hit) {
+            const int start = samplesFor(hit * rng.range(0.25f, 0.6f));
+            float ph = 0.0f;
+            const float amp = hit == 0 ? 0.7f : 0.35f;
+            for (int i = start; i < static_cast<int>(b.size()); ++i) {
+                const float t = static_cast<float>(i - start) / SR;
+                const float x = 1.0f + t / (0.045f * dist);
+                const float f = f0 + (f1 - f0) / (x * x);
+                ph += 2 * PI * f / SR;
+                b[i] += std::sin(ph) * std::min(t / 0.004f, 1.0f) * std::exp(-t / (0.35f * dist)) * amp;
+            }
+        }
+        noiseBurst(b, rng, 0.02f, 0.05f, 0.35f, 0.35f, Biquad::lowpass(140.0f, 0.7f));
+    }
     else if (name.starts_with("deer_bark")) b = deerBark(rng);
     else if (name.starts_with("hoof_step")) b = hoofStep(rng);
     else if (name.starts_with("robin_song")) b = robinSong(rng);

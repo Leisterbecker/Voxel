@@ -36,6 +36,11 @@ private:
     float rustleGain_ = 0.7f, landMin_ = 3.0f, landHeavy_ = 9.0f, swimPeriod_ = 0.9f, splashMin_ = 1.5f;
     audio::EventId jump_, landBody_, splash_, swim_;
     audio::EventId wetStep_ = audio::NO_EVENT; // extra layer on wet ground
+    // Ice (D-W29)
+    float iceBelow(const World& world, dvec3 p) const;
+    void iceStep(const World& world, const CharacterBody& body, bool wading, float gain);
+    audio::EventId iceCrack_ = audio::NO_EVENT, iceBreak_ = audio::NO_EVENT;
+    u64 iceSteps_ = 0;
     int snowCat_ = -1;                         // acoustic category used on snow cover
     float snowMin_ = 0.35f, wetMin_ = 0.15f;
     int gait_ = WALK;

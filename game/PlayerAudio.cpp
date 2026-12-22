@@ -1,5 +1,6 @@
 #include "PlayerAudio.hpp"
 
+#include "core/Hash.hpp"
 #include "world/Materials.hpp"
 #include "world/World.hpp"
 
@@ -36,6 +37,8 @@ PlayerAudio::PlayerAudio(AudioSystem& audio, const MaterialRegistry& materials, 
     splash_ = bank.id(p.value("splash", "water.splash"));
     swim_ = bank.id(p.value("swim", "water.swim"));
     wetStep_ = bank.find(p.value("wetStep", "step.wet"));
+    iceCrack_ = bank.find(p.value("iceCrack", "ice.crack"));
+    iceBreak_ = bank.find(p.value("iceBreak", "ice.break"));
     snowCat_ = bank.categoryIndex(p.value("snowCategory", "snow"));
     snowMin_ = p.value("snowCoverMin", snowMin_);
     wetMin_ = p.value("wetnessMin", wetMin_);
@@ -145,6 +148,7 @@ void PlayerAudio::update(const Transform& tr, const CharacterBody& body, const P
             if (stride_ >= g.stride) {
                 stride_ -= g.stride;
                 stepSound(g.gain * speedGain, g.pitch);
+                iceStep(world, body, wading, g.gain * speedGain);
             }
         } else if (body.onGround) {
             stride_ = 0.0f;
@@ -171,6 +175,8 @@ void PlayerAudio::update(const Transform& tr, const CharacterBody& body, const P
         const float v = static_cast<float>(glm::length(body.velocity)) * voxelSize_;
         const float pv = static_cast<float>(std::abs(prevVelY_)) * voxelSize_;
         const float s = std::max(v, pv);
+        if (iceBelow(world, body.position + dvec3(0, body.height * 0.5, 0)) > 0.01f && iceBreak_ != NO_EVENT)
+            audio_.playOneShot(iceBreak_, feet, 1.0f, 0.9f, AudioSystem::SELF); // broke in
         if (s > splashMin_) audio_.playOneShot(splash_, feet, std::clamp(s / 8.0f, 0.3f, 1.0f), 1.0f, AudioSystem::SELF);
     }
     if (body.inLiquid && !pc.flying) {
@@ -186,6 +192,32 @@ void PlayerAudio::update(const Transform& tr, const CharacterBody& body, const P
     prevInLiquid_ = body.inLiquid;
     prevVelY_ = body.velocity.y;
     prevFlying_ = pc.flying;
+}
+
+// Ice (m) on the water surface at or just above a point; 0 without water.
+float PlayerAudio::iceBelow(const World& world, dvec3 p) const {
+    i64vec3 v = floorToVoxel(p);
+    for (int k = 0; k < static_cast<int>(2.0f / voxelSize_); ++k, ++v.y) {
+        const MaterialId m = world.voxel(v);
+        if (!materials_.isLiquid(m)) return 0.0f;
+        if (!materials_.isLiquid(world.voxel(v + i64vec3(0, 1, 0)))) return world.iceThickness(m, static_cast<double>(v.y));
+    }
+    return 0.0f;
+}
+
+// Steps on ice that barely carries make it crack, wading breaks a sheet that is too thin to stand on (D-W29).
+void PlayerAudio::iceStep(const World& world, const CharacterBody& body, bool wading, float gain) {
+    const dvec3 feet = body.position;
+    if (body.onIce) {
+        const float ice = iceBelow(world, feet - dvec3(0, 0.5, 0)), carry = world.frost().carry;
+        // From the first carrying centimeters (every other step) to twice that (silent).
+        const float weak = std::clamp((2.2f * carry - ice) / (1.2f * carry), 0.0f, 1.0f);
+        const float roll = hashToFloat(hashCombine(0x1CE57E9, ++iceSteps_));
+        if (iceCrack_ != NO_EVENT && roll < 0.55f * weak)
+            audio_.playOneShot(iceCrack_, feet, (0.4f + 0.6f * weak) * (0.6f + 0.6f * gain), 1.15f - 0.25f * weak, AudioSystem::SELF);
+    } else if (wading && iceBreak_ != NO_EVENT && iceBelow(world, feet + dvec3(0, 0.5, 0)) > 0.008f) {
+        audio_.playOneShot(iceBreak_, feet, 0.5f + 0.6f * gain, 1.0f, AudioSystem::SELF);
+    }
 }
 
 void PlayerAudio::onDig(MaterialId material, dvec3 position) {

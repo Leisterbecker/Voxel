@@ -136,6 +136,9 @@ Schneedecke. Jeder neue Blitz des Himmels (`Sky::lightning()`, steigende Flanke)
   Wellen kommen nur an Ufern an, über die der Wind vorher über offenes Wasser streicht. Energie aus
   (Wind − 1,5 m/s) und √Anlauflänge. Kleine Seen plätschern, bei großer Anlauflänge und ≥ 6 m/s gibt es Brandung.
   Ohne Wind bleibt stehendes Wasser still.
+* **Eis** (D-W29): Unter einer Eisdecke verstummen Wellen, Fließgeräusche werden zu gedämpftem Gluckern. Bei Frost
+  unter −4 °C laufen Risse durch die Decke (`ice.boom`, fallende Töne von der Eisfläche). Unter den Füßen knackt dünnes
+  Eis (`ice.crack`); trägt es nicht, splittert es beim Einbrechen und Waten (`ice.break`).
 * **Wetterdämpfung**: Nebel und Niederschlag verstärken die Luftdämpfung (Tiefpass über die Entfernung).
 
 Die Wetterklänge (Wind, Regen je Oberfläche, Wellen, Donner) sind **prozedurale Platzhalter**, die beim Laden in
