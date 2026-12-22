@@ -65,8 +65,8 @@ vec2 WorldGenerator::beltAt(double x, double z) const {
     const float scale = b.scale / voxelSize_;
     const u64 seed = static_cast<u64>(seed_) ^ 0xBE17ull;
     const float wave = 0.7f * vnoise(x, z, scale, seed) + 0.3f * vnoise(x, z, scale * 0.27f, seed + 1);
-    float top = glm::mix(b.top.x, b.top.y, smooth01(0.5f + 0.95f * wave));
-    const float thick = glm::mix(b.thickness.x, b.thickness.y, smooth01(0.5f + 0.9f * vnoise(x, z, scale * 0.6f, seed + 2)));
+    float top = glm::mix(b.top.x, b.top.y, smooth01(0.5f + 0.75f * wave));
+    const float thick = glm::mix(b.thickness.x, b.thickness.y, smooth01(0.5f + 0.6f * vnoise(x, z, scale * 0.6f, seed + 2)));
     if (planet_ && b.plateKm > 0.0f) { // magma rises along plate borders
         const dvec2 g = planetPosition(x, z) / planet_->cellMeters() - 0.5;
         const dvec2 c = glm::floor(g);

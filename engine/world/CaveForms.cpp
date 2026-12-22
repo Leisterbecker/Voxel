@@ -127,7 +127,8 @@ static Field formAt(const CaveForm& c, dvec3 p) {
         f.open(std::min({wall - d, q.y - floor, h - q.y}));
         slab(f, q.y, floor, r - d);
         const float pitch = 58.0f + 40.0f * k[1], turnAt = q.y / pitch - ang / (2.0f * PI) + k[2], below = (1.0f - fract(turnAt)) * pitch; // depth below the ledge's top
-        const float wide = 16.0f + 7.0f * k[3] + 4.0f * valueNoise3(q * 0.06f, s + 5);
+        const bool window = c.to.y != 0.0; // through the lava belt (D-H9): a broad ledge one can rely on
+        const float wide = (window ? 28.0f : 16.0f) + 7.0f * k[3] + 4.0f * valueNoise3(q * 0.06f, s + 5);
         if (t < 0.9f) f.rock(std::min({d - (wall - wide), below, 12.0f + 0.4f * (d - (wall - wide)) - below}));
         break;
     }
@@ -352,7 +353,7 @@ static Field formAt(const CaveForm& c, dvec3 p) {
 }
 
 vec2 WorldGenerator::formField(const CaveForm* const* forms, size_t n, dvec3 p) const {
-    float air = NONE, solid = NONE, link = NONE;
+    float air = NONE, solid = NONE, link = NONE, window = NONE;
     for (size_t i = 0; i < n; ++i) {
         const CaveForm& c = *forms[i];
         if (p.x < c.lo.x || p.y < c.lo.y || p.z < c.lo.z || p.x > c.hi.x || p.y > c.hi.y || p.z > c.hi.z) continue;
@@ -360,7 +361,10 @@ vec2 WorldGenerator::formField(const CaveForm* const* forms, size_t n, dvec3 p) 
         const float near = std::max(1.0f - std::abs(air - f.air) / 16.0f, 0.0f); // neighbours melt into each other
         air = std::max(air, f.air) + 4.0f * near * near, solid = std::max(solid, f.solid);
         if (c.type == T::Gallery || c.type == T::Spiral) link = std::max(link, f.air);
+        if (c.type == T::Shaft && c.to.y != 0.0 && f.air > 0.0f) window = f.solid;
     }
+    // In a cold window (D-H9) nothing cuts or blocks the ledge.
+    if (window > NONE) return {std::clamp(air, -24.0f, 24.0f), std::clamp(window, -24.0f, 24.0f)};
     // Links stay open through pillars, walls and floors of what they join.
     return {std::clamp(air, -24.0f, 24.0f), std::clamp(std::min(solid, -link), -24.0f, 24.0f)};
 }
@@ -482,7 +486,10 @@ CaveForm WorldGenerator::buildForm(i64vec3 cell) const {
     c.lo = c.origin - dvec3(reach, low, reach);
     c.hi = c.origin + dvec3(reach, high, reach);
     c.links = kind.links;
-    if (beltSide(c.lo) * beltSide(dvec3(c.origin.x, c.hi.y, c.origin.z)) != 1) return CaveForm{}; // the crust stays closed
+    for (int i = 0, side = beltSide(c.origin); i < 10; ++i) { // the crust under the lava belt stays closed (D-H9)
+        const dvec2 q = dvec2(c.origin.x, c.origin.z) + (i < 2 ? dvec2(0.0) : dvec2(i & 2 ? reach : -reach, i & 4 ? reach : -reach));
+        if (side == 0 || beltSide(dvec3(q.x, i & 1 ? c.hi.y : c.lo.y, q.y)) != side) return CaveForm{};
+    }
     // Glowing sky (D-H7), with random numbers of its own: the shape does not depend on it.
     Rng skyRng(hashCombine(h, 0x5C1E));
     if (skyRng.chance(pick->sky)) {

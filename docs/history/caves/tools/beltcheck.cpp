@@ -38,7 +38,7 @@ int main(int argc, char** argv) {
         for (int i = 0; i < 60000; ++i) {
             const dvec2 p(U(rng), U(rng));
             const int c = gen.climateClassAt(p.x, p.y);
-            if (c >= 0 && places[c].size() < 3) places[c].push_back(p);
+            if (c >= 0 && places[c].size() < 2) places[c].push_back(p);
         }
         std::vector<std::pair<int, dvec2>> jobs;
         for (auto& [c, l] : places) for (auto& p : l) jobs.push_back({c, p});
@@ -49,7 +49,7 @@ int main(int argc, char** argv) {
             const auto [c, p] = jobs[k];
             std::array<std::vector<int>, 2> h; for (auto& v : h) v.assign(ug.size(), 0);
             std::mt19937 r(k); std::uniform_real_distribution<double> V(-6000, 6000);
-            for (int i = 0; i < 300; ++i) {
+            for (int i = 0; i < 150; ++i) {
                 const double x = p.x + V(r), z = p.y + V(r); const float top = gen.surfaceAt(x, z).height;
                 for (int d : {80, 200, 400, 700, 1000}) { const int b = gen.undergroundBiomeAt(dvec3(x, top - d, z)); if (b >= 0) ++h[d > 600][b]; }
             }
