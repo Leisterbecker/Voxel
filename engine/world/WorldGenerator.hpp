@@ -740,6 +740,8 @@ private:
     float shapeBed(float h, float water, u8 waterKind, double x, double z) const;
     // Sea floor relief below the untouched top (D-U5): reefs, ripples, dunes.
     float shapeSea(float h, double x, double z) const;
+    // Patch reef mask (D-U7): 0..1, 1 on a knoll's flat top.
+    float patchReef(const UnderwaterDef::Character& c, double x, double z) const;
 public:
     // Lake character at a position (D-U3): index into underwater.json lake.characters, its German label.
     int lakeCharacter(double x, double z, float water, int biome) const;
@@ -748,6 +750,8 @@ public:
     // `inside` (optional) is 0 at the border to another character, 1 well inside.
     int seaCharacter(double x, double z, float slope, float* inside = nullptr) const;
     const std::string& seaCharacterLabel(int c) const { return uw_.sea[c].label; }
+    // Sea water temperature (D-U7): annual mean at sea level from the planet map (deg C), the default without it.
+    float seaTemperature(double x, double z) const;
     // Finds under water (D-U6): wrecks, ruins, treasure – placements whose flora entry has a "find" label, anchored
     // within `radius` (voxels) of `center` (x, z voxels). Builds the columns of level 3 it needs (call from a job or a
     // tool); thread-safe.
@@ -1216,6 +1220,7 @@ private:
     std::vector<int> keepAlpine_;  // relative rock/snow biomes that stay above the tree line
     WaterMedium mediumByKind_[3];           // sea, river, lake
     std::vector<std::optional<WaterMedium>> mediumByCharacter_; // of the lake characters, first choice
+    std::vector<std::optional<WaterMedium>> mediumBySea_;       // of the sea characters (D-U7)
     std::vector<std::optional<WaterMedium>> mediumByBiome_; // of the surface biomes, overrides the kind (not at sea)
     MaterialId riverbedMat_ = AIR, lakebedMat_ = AIR;
     UnderwaterDef uw_; // underwater.json (D-U1)
