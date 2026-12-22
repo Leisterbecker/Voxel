@@ -67,7 +67,8 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  creatures/ (Tiere: Arten, Modelle, Utility-AI, Fortbewegung, Katalog, Test; docs/CREATURES.md)
                  player/ (Spielerkörper als Voxelfigur, Ego-Kamera im Kopf, dritte Person mit V, D-P1; Gegenstände in der
                  Hand aus `assets/items.json`, D-P2; benutzbare Objekte mit Taste E, `Usable`/Anbieter, Tasten in
-                 `assets/input.json`, D-P3; Inventar (Tab) und Auswahlmenü, D-P4)
+                 `assets/input.json`, D-P3; Inventar (Tab) und Auswahlmenü, D-P4; Portalschreine: Netz, Menü, Reise,
+                 Quellen `ShrineSource` für worldgen/caves, Platzhalter `shrine test`, D-P5)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
