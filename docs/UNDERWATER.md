@@ -33,3 +33,36 @@ falls vorhanden), Fließrichtung/Stärke der Flüsse (für Kolke und Kiesbänke)
 Luftkammer (D-H3) und deren Dekoration. underwater formt nur den offenen Grund. Gemeinsam abzustimmen: Öffnungen im
 Meeresgrund (Blaue Löcher, Höhlen in Unterwasserklippen) – caves liefert den Hohlraum, underwater die Lage/Einbettung
 in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund reichen darf (`minDepth`).
+
+## Etappen (vom Nutzer gewählt, 22.12.)
+
+E0 Auslagerung (bitgleich) + Testwerkzeuge → E1 Seen und Flüsse unter Wasser → E2 kühles Küstenmeer (Seegras, Tang,
+Felsriff, Muschelbank, Rippel) → E3 Wracks und versunkene Ruinen. Danach warmes Meer, Tiefe, Eismeer.
+
+## Unterwassersicht (Ideen für rendering, noch nicht abgestimmt)
+
+Heute (Stand `main`, `raymarch.comp`): Von oben sieht man durch die Oberfläche den Grund, gedämpft mit festen
+Koeffizienten (0,55/0,14/0,09 je m) entlang des Sichtstrahls. Es fehlt: Licht, das den Grund erreicht, wird nicht nach
+Wassertiefe gedämpft (Sonnenstrahl überspringt Flüssigkeiten); eine Kamera *im* Wasser hat keine eigene Behandlung
+(kein Wassernebel, Himmel statt Wasseroberfläche von unten).
+
+Vorschlag in Stufen, jeweils mit Werten je Gewässer (Farbe/Trübung aus `underwater.json`, nach Biom und Ort):
+1. **Wasser als Medium** – Kamera unter dem Spiegel: Absorption und Streuung (Wassernebel) statt Luftdunst, Farbe und
+   Sichtweite je Gewässer (klarer Bergsee 20–30 m, Moorsee 1–2 m braun, Nordsee 5–10 m grün, Riff 30–40 m blau).
+   Licht am Grund und an Schwebeteilchen nach Tiefe gedämpft (rot verschwindet zuerst), Tiefe = Spiegel − Punkt.
+2. **Oberfläche von unten** – Snelliusfenster (Himmel nur in einem Kegel von ≈ 97°, außerhalb Totalreflexion des
+   Grundes), bewegte Wellennormalen, Sonnenscheibe verzerrt.
+3. **Kaustiken** – Lichtnetz auf Grund und Körpern im Flachen, aus der Wellennormale projiziert, nimmt mit der Tiefe ab.
+4. **Lichtstrahlen (God Rays)** – volumetrisches Sonnenlicht im Wasser, wie D-W3 aber mit Wasser-Phasenfunktion,
+   Schatten von Tang/Wracks.
+5. **Schwebeteilchen** – Plankton, Meeresschnee in der Tiefe, aufgewirbelter Sand; als Bildschirmpartikel wie Regen
+   (nach dem TAA), Dichte je Biom.
+6. **Blasen** – Atemblasen des Spielers, aufsteigende Ketten aus Schloten/Faulschlamm/Quelltöpfen, Wirbel unter
+   Wasserfällen, Blasen beim Eintauchen. Erst als Partikel nach dem TAA, später ggf. als kleine Instanzen.
+7. **Übergang** – Wasserlinie quer durchs Bild beim Auftauchen, Tropfen/Verzerrung kurz nach dem Auftauchen.
+8. **Tiefe und Biolumineszenz** (E5) – ab ≈ 200 m Dunkelheit, leuchtende Materialien (`emissive`) tragen das Bild; die
+   Augenanpassung (D-R16) muss dafür unter Wasser ebenso nach Lichtquellen gehen.
+
+Dazu Sound (gedämpfter Mix, Blasen, Brandung von unten; `Acoustics` kennt „Unterwasser“ schon), player (Tauchen, Luft,
+Auftrieb, Schwimmen) und creatures (Fische, Schwärme). Reihenfolge mit rendering absprechen, sobald E1 sichtbare Seen
+liefert; 1 und 5/6 sind für E1/E2 am wichtigsten.
