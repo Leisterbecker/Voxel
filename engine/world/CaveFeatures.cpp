@@ -547,7 +547,7 @@ void dune(const Canvas& c, float size, float height, const Mats& m, u64 seed) {
         if (d > 1.0f) return AIR;
         const float side = 1.0f - v * v, crest = 0.25f;
         const float top = height * side * (bend < crest ? caves_detail::smoothstep(-1.0f, crest, bend) : std::max(1.0f - (bend - crest) / 0.45f, 0.0f));
-        if (p.y > top || p.y < -EMBED * side) return AIR;
+        if (p.y > top || top < 0.7f || p.y < -3.0f - 5.0f * top / height) return AIR; // shallow at the rim: no cliff on a slope
         const float ripple = std::sin(bend * size * 0.9f + 1.5f * valueNoise3(vec3(p.x, 0.0f, p.z) * 0.12f, seed + 2));
         if (m[2] != AIR && std::abs(bend - crest) < 1.5f * s / size) return m[2];
         return m[1] != AIR && p.y > top - 1.6f * s && ripple > 0.45f ? m[1] : m[0];
@@ -776,7 +776,7 @@ float WorldGenerator::supportedSize(const CaveFeature& f, float size, dvec3 at, 
                                     const std::vector<const CaveForm*>& forms) const {
     using T = CaveFeature::Type;
     if (f.surface != CaveFeature::FLOOR) return size;
-    const float wide = f.type == T::Basalt || f.type == T::Terrace || f.type == T::Pool ? 0.85f : f.type == T::Vent || f.type == T::Cushion || f.type == T::Dune ? 0.5f : f.type == T::Skeleton ? 0.3f : 0.0f;
+    const float wide = f.type == T::Basalt || f.type == T::Terrace || f.type == T::Pool ? 0.85f : f.type == T::Dune ? 0.75f : f.type == T::Vent || f.type == T::Cushion ? 0.5f : f.type == T::Skeleton ? 0.3f : 0.0f;
     if (wide == 0.0f) return size;
     if (f.type == T::Pool) { // entrances are carved afterwards and could cut a rim open (D-H3)
         std::vector<const CaveEntrance*> es;
@@ -790,7 +790,7 @@ float WorldGenerator::supportedSize(const CaveFeature& f, float size, dvec3 at, 
     for (float part : {1.0f, 0.6f, 0.36f}) {
         const float r = size * part;
         if (r < 4.0f) break;
-        const float deep = f.type == T::Vent || f.type == T::Skeleton || f.type == T::Dune ? EMBED : f.type == T::Cushion ? 5.0f : foot(r);
+        const float deep = f.type == T::Vent || f.type == T::Skeleton ? EMBED : f.type == T::Cushion || f.type == T::Dune ? 5.0f : foot(r);
         for (int q = 0; q < 8; ++q) {
             const float a = static_cast<float>(q) * 0.25f * PI;
             px[q] = at.x + std::cos(a) * r * wide, py[q] = at.y - static_cast<double>(deep) + 1.0, pz[q] = at.z + std::sin(a) * r * wide;

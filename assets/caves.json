@@ -1321,7 +1321,7 @@
       "rock": { "layers": ["ash_rock", "basalt", "ash_rock", "shale"], "thickness": 1.4,
         "patches": [{ "material": "ash", "share": 0.4, "scale": 2.0 },
                     { "material": "charcoal", "pattern": "speckle", "share": 0.12, "scale": 1.2, "on": "floor" },
-                    { "material": "ember_crystal", "pattern": "cracks", "share": 0.025, "scale": 2.0, "on": "wall floor" }] },
+                    { "material": "ember_crystal", "pattern": "vein", "share": 0.012, "scale": 3.0, "on": "wall floor" }] },
       "features": [
         { "type": "dune", "materials": ["ash", "charcoal_soil"], "size": [2.0, 5.0], "chance": 0.5, "large": true },
         { "type": "rubble", "materials": ["ash_rock", "basalt"], "size": [0.1, 0.5], "chance": 0.12 },

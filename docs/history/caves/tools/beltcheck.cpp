@@ -86,18 +86,22 @@ int main(int argc, char** argv) {
             const CaveForm& f = *fs[k];
             printf("window %.0f %.0f %.0f  height %.0f m radius %.1f m  top node %.1f %.1f %.1f\n", f.origin.x * .1, f.origin.y * .1, f.origin.z * .1, f.h * .1, f.w * .1, f.to.x * .1, f.to.y * .1, f.to.z * .1);
         }
+        // Thickness of the closed rock in every column (1 m steps from 14 m above to 44 m below the crust's top).
         for (int pass = 0; pass < 2; ++pass) {
             const dvec3 c = pass ? dvec3(X * 10 + 3000, 0, Z * 10) : fs.empty() ? dvec3(X * 10, 0, Z * 10) : fs[0]->origin;
-            long o = 0, r = 0, liquid = 0, air = 0; const int R = pass ? 1500 : 600;
-            for (int z = -R; z <= R; z += 25) {
-                std::vector<double> x, y, zz; std::vector<float> h; std::vector<u8> b;
-                for (int i = -R; i <= R; i += 25) { const double px = c.x + i, pz = c.z + z; const auto cl = gen.climateAt(px, pz); const vec2 t = gen.beltAt(px, pz);
-                    for (int s = 0; s < 14; ++s) { const double d = s < 4 ? t.x + t.y + 13 + s : t.x + t.y * (s - 4) / 10.0; x.push_back(px), y.push_back(cl.height - d * 10), zz.push_back(pz), h.push_back(cl.height), b.push_back(u8(cl.surfaceBiome)); } }
-                std::vector<CaveSample> out(x.size()); gen.sampleCaves(int(x.size()), x.data(), y.data(), zz.data(), h.data(), b.data(), out.data());
-                for (size_t i = 0; i < out.size(); ++i) { const bool a = out[i].state != CaveSample::ROCK;
-                    if (i % 14 < 4) (a ? o : r)++; else if (out[i].state == CaveSample::LIQUID) ++liquid; else if (a) ++air; }
-            }
-            printf("%s: crust open at %ld of %ld points; belt air %ld, lava %ld\n", pass ? "beside" : "window", o, o + r, air, liquid);
+            const int R = pass ? 1600 : 600, S = 58, n = 2 * R / 40 + 1;
+            std::vector<int> run(size_t(n) * n); std::atomic<int> next{0}; std::vector<std::thread> pool;
+            for (int t = 0; t < 4; ++t) pool.emplace_back([&] { for (int j; (j = next++) < n;) for (int i = 0; i < n; ++i) {
+                const double px = c.x - R + 40 * i, pz = c.z - R + 40 * j; const auto cl = gen.climateAt(px, pz); const vec2 b = gen.beltAt(px, pz);
+                std::vector<double> x(S, px), y(S), z(S, pz); std::vector<float> h(S, cl.height); std::vector<u8> u(S, u8(cl.surfaceBiome)); std::vector<CaveSample> o(S);
+                for (int k = 0; k < S; ++k) y[k] = cl.height - (b.x + b.y - 14 + k) * 10;
+                gen.sampleCaves(S, x.data(), y.data(), z.data(), h.data(), u.data(), o.data());
+                int best = 0, now = 0; for (auto& q : o) now = q.state == CaveSample::ROCK ? now + 1 : 0, best = std::max(best, now);
+                run[size_t(j) * n + i] = best;
+            } });
+            for (auto& t : pool) t.join();
+            std::vector<int> v = run; std::sort(v.begin(), v.end()); long thin = 0; for (int q : v) thin += q < 10;
+            printf("%s: closed rock at least %d m, 1 %% below %d m, median %d m; %ld of %zu columns under 10 m\n", pass ? "beside" : "window", v[0], v[v.size() / 100], v[v.size() / 2], thin, v.size());
         }
     }
 }

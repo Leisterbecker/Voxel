@@ -101,17 +101,21 @@ int WorldGenerator::beltSide(dvec3 p) const {
 }
 
 u8 WorldGenerator::regionClimate(i64 cx, i64 cz) const {
-    if (!planet_) return 4; // temperate
     const u64 key = hash3(cx, 0x11, cz, 0xC11A);
     {
         std::shared_lock lock(regionMutex_);
         if (auto it = regionClimates_.find(key); it != regionClimates_.end()) return it->second;
     }
-    const double x = (static_cast<double>(cx) + 0.5) * regionSize_.x, z = (static_cast<double>(cz) + 0.5) * regionSize_.z;
-    const Raw raw = sampleRaw(x, z);
-    const float height = std::max(compose(raw, x, z, false).rawHeight, 0.0f);
-    const dvec2 p = planetPosition(x, z);
-    const u8 c = static_cast<u8>(PlanetMap::climateClass(raw.tSea - lapseVox_ * height, raw.tAmp, planet_->climateAt(p.x, p.y).precip));
+    u8 c = 4; // temperate without the planet map
+    if (planet_) {
+        const double x = (static_cast<double>(cx) + 0.5) * regionSize_.x, z = (static_cast<double>(cz) + 0.5) * regionSize_.z;
+        const Raw raw = sampleRaw(x, z);
+        const float height = std::max(compose(raw, x, z, false).rawHeight, 0.0f);
+        const dvec2 p = planetPosition(x, z);
+        c = static_cast<u8>(PlanetMap::climateClass(raw.tSea - lapseVox_ * height, raw.tAmp, planet_->climateAt(p.x, p.y).precip));
+    }
+    for (i64 k = 0; k < 9; ++k)
+        if (windowCell(cx + k % 3 - 1, cz + k / 3 - 1)) c |= 0x80;
     std::unique_lock lock(regionMutex_);
     regionClimates_.emplace(key, c);
     return c;

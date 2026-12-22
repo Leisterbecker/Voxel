@@ -757,7 +757,7 @@ private:
     float layerDepth(float depthM, vec2 belt) const;
     int beltSide(dvec3 p) const; // -1 above the crust under the belt, 0 in it, 1 below
     void loadBelt(const nlohmann::json& belt, const std::function<int(const std::string&)>& layerIndex);
-    // Climate class of the surface above a column of region cells (cached), and whether a cold window is in reach.
+    // Climate class of the surface above a column of region cells, bit 7 = in or beside a cold window; cached.
     u8 regionClimate(i64 cx, i64 cz) const;
     bool windowCell(i64 cx, i64 cz) const;
     const CaveForm* windowShaft(i64 sx, i64 sz) const; // shaft of a cell of the window grid, null = none

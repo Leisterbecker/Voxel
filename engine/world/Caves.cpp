@@ -279,8 +279,8 @@ int WorldGenerator::regionCandidates(dvec3 lo, dvec3 hi, CaveRegion* out, int ma
                                  static_cast<u64>(seed_) ^ 0xCA7E5E610ull, out, maxOut);
     for (int i = 0; i < n; ++i) {
         const i64 cx = static_cast<i64>(std::floor(out[i].q.x)), cz = static_cast<i64>(std::floor(out[i].q.z));
-        out[i].climate = regionClimate(cx, cz);
-        for (i64 k = 0; k < 9 && !out[i].window; ++k) out[i].window = windowCell(cx + k % 3 - 1, cz + k / 3 - 1);
+        const u8 c = regionClimate(cx, cz);
+        out[i].climate = c & 0x7F, out[i].window = c >> 7;
     }
     return n;
 }
