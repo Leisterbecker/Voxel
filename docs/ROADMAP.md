@@ -58,7 +58,8 @@
 - [x] Windfeld mit ziehenden Böen, gleich auf CPU und GPU (`WindField`, `windAt`, Debug-Ansicht 8, Befehl `wind`; D-W7)
 - [x] Gras im Wind: Biegung im Raymarcher, Ebene 0, bis 40 m (D-R4)
 - [x] Feine Voxelhalme: Gras, Schilf, Seggen bis 18 m als dünne, stufenlos wehende Halme (D-R17)
-- [ ] Bäume im Wind: erst flirrendes Laub an Kronenrändern und Büschen, dann wiegende Äste und Kronen
+- [x] Bäume und Büsche im Wind: wiegende Stämme, Äste und Kronen, flirrendes Laub (D-R18); offen: Schatten am Boden
+      schwingen mit
 - [ ] Wind in Sträuchern/Laub (Vegetations-Instanzen, Rendering + Welt) und Wegdrücken beim Durchlaufen
       (Interaktionskarte, Wetter), animiertes Wasser, Wasserfälle
 - [x] Atmosphärische Streuung (Transmittance-/Sky-View-LUT), Wolkenschicht mit Typen und Schatten, Sterne/Mond (D-W2)
