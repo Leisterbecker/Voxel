@@ -93,7 +93,7 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     uint flags = uint(mat.params.y);
     o.solid = 1.0;
     if ((flags & MAT_LIQUID) != 0u && (flags & MAT_EMISSIVE) == 0u) { // only frozen water is shaded here (D-W25)
-        vec4 ice = iceLook(worldMeters.xz, waterIce(worldMeters.y, flags), footprint);
+        vec4 ice = iceLook(h.normal.y != 0 ? worldMeters.xz : vec2(worldMeters.x + worldMeters.z, worldMeters.y), waterIce(worldMeters.y, flags), footprint);
         o.albedo = ice.rgb;
         o.solid = ice.a;
         flags &= ~MAT_LIQUID; // it gets wet and carries snow like the ground
@@ -284,7 +284,7 @@ void main() {
         vec3 surfPos = surf.xyz;
         Hit bottom = traceRay(surfPos + rd * 0.01, rd, 0.0, 4000.0, h.level, MAT_LIQUID);
         // Ice (D-W25): the sheet is lit like the ground; what lies below shows through by its color only.
-        float ice = h.normal.y == 1 ? waterIce(waterM.y, opticalFlags(h.mat)) : 0.0;
+        float ice = h.normal.y >= 0 ? waterIce(waterM.y, opticalFlags(h.mat)) : 0.0; // sides: steps of a cascade
         if (ice > 0.0 && iceClosed(waterM, ice, bottom.hit ? -bottom.t * rd.y * U.camPos.w : 50.0)) {
             Shade sh = shadeHit(h, ro, rd, true);
             vec3 below = vec3(0.03, 0.08, 0.1);
@@ -296,7 +296,7 @@ void main() {
             }
             vec3 albedo = mix(below * vec3(0.7, 0.85, 0.9), sh.albedo, sh.solid);
             vec3 r = reflect(rd, vec3(h.normal));
-            float fr = (0.02 + 0.6 * pow(1.0 - clamp(-rd.y, 0.0, 1.0), 5.0)) * sh.bare;
+            float fr = (0.02 + 0.6 * pow(1.0 - cosTheta, 5.0)) * sh.bare;
             vec3 direct = sh.direct + skyColor(r, 0.0) * fr;
             direct += U.sunColor.rgb * U.sunDir.w * (pow(max(dot(r, U.sunDir.xyz), 0.0), 90.0) * 0.5 * sh.bare * step(1e-4, sh.sunTerm));
             writeOutputs(surf, albedo, h.t, direct, sh.light, lightW(sh));
