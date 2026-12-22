@@ -34,11 +34,47 @@ WaterFlowSounds::WaterFlowSounds(const SoundBank& bank, const nlohmann::json& cf
     surfFetch_ = cfg.value("surfFetch", surfFetch_);
     surfWind_ = cfg.value("surfWind", surfWind_);
     maxShore_ = cfg.value("maxShoreSources", maxShore_);
+    underIce_ = cfg.value("underIce", underIce_);
+    boom_ = bank.find(cfg.value("boom", "ice.boom"));
+    boomTemperature_ = cfg.value("boomTemperature", boomTemperature_);
+    boomIce_ = cfg.value("boomIce", boomIce_);
+    if (cfg.contains("boomPeriod")) boomPeriod_ = vec2(cfg["boomPeriod"][0].get<float>(), cfg["boomPeriod"][1].get<float>());
 }
 
 WaterFlowSounds::~WaterFlowSounds() {
     // A running scan job keeps its own reference to the shared state.
     pending_.reset();
+}
+
+float WaterFlowSounds::openWater(const CauseContext& ctx, MaterialId water, double level) const {
+    const float carry = std::max(ctx.world->frost().carry, 0.01f);
+    const float t = std::clamp(ctx.world->iceThickness(water, level) / carry, 0.0f, 1.0f);
+    return 1.0f - t * t * (3.0f - 2.0f * t);
+}
+
+// A frozen lake sings: its sheet contracts in the cold and cracks run through it, heard as falling tones from
+// somewhere out on the ice (D-W29).
+void WaterFlowSounds::updateIce(const CauseContext& ctx, AudioSystem& audio) {
+    if (boom_ == NO_EVENT || !shoreScan_ || !ctx.environment || ctx.environment->temperature > boomTemperature_) {
+        nextBoom_ = -1.0;
+        return;
+    }
+    if (nextBoom_ < 0.0) nextBoom_ = ctx.time + iceRng_.range(0.3f, 1.0f) * boomPeriod_.x;
+    if (ctx.time < nextBoom_) return;
+    nextBoom_ = ctx.time + iceRng_.range(boomPeriod_.x, boomPeriod_.y);
+    const Scan& sc = *shoreScan_;
+    const int side = 2 * sc.n + 1;
+    for (int tries = 0; tries < 24; ++tries) {
+        const int i = static_cast<int>(iceRng_.uniform() * side), j = static_cast<int>(iceRng_.uniform() * side);
+        const size_t k = static_cast<size_t>(std::min(j, side - 1)) * side + std::min(i, side - 1);
+        if (k >= sc.still.size() || !sc.still[k]) continue;
+        const double level = sc.level[k];
+        const dvec3 p(sc.center.x + (i - sc.n) * sc.cell, level, sc.center.z + (j - sc.n) * sc.cell);
+        if (ctx.world->iceThickness(ctx.materials->find("water"), level) < boomIce_) return;
+        audio.playOneShot(boom_, p, iceRng_.range(0.5f, 1.0f));
+        ++booms_;
+        return;
+    }
 }
 
 void WaterFlowSounds::update(const CauseContext& ctx, AudioSystem& audio) {
@@ -50,6 +86,7 @@ void WaterFlowSounds::update(const CauseContext& ctx, AudioSystem& audio) {
         nextShoreUpdate_ = 0.0;
     }
     updateShore(ctx, audio);
+    updateIce(ctx, audio);
     const double moved = glm::length(dvec2(ctx.listener.x - lastScanPos_.x, ctx.listener.z - lastScanPos_.z)) * ctx.voxelSize;
     if (pending_ || (moved < rescanDistance_ && ctx.time - lastScanTime_ < rescanSeconds_)) return;
     lastScanPos_ = ctx.listener;
@@ -67,7 +104,7 @@ void WaterFlowSounds::update(const CauseContext& ctx, AudioSystem& audio) {
         const double cx = std::floor(scan->center.x / cell) * cell, cz = std::floor(scan->center.z / cell) * cell;
         // Pass 1: water surface of river cells (lakes and the sea are still water: no flow sound without wind).
         std::vector<float> level(static_cast<size_t>(side) * side, -1e30f), depth(level.size(), 0.0f), river(level.size(), 0.0f);
-        std::vector<float> stillLevel(level.size(), 0.0f);
+        std::vector<float> stillLevel(level.size(), 0.0f); // moved to scan->level
         std::vector<u8> wet(level.size(), 0); // any water (river or still)
         std::vector<u8> sea(level.size(), 0);
         scan->still.assign(level.size(), 0);
@@ -121,6 +158,7 @@ void WaterFlowSounds::update(const CauseContext& ctx, AudioSystem& audio) {
                     scan->shore.push_back({static_cast<float>(cx + i * cell), static_cast<float>(cz + j * cell), stillLevel[k], i, j,
                                            sea[k] != 0});
             }
+        scan->level = std::move(stillLevel);
         scan->done.store(true, std::memory_order_release);
     };
     if (ctx.jobs) ctx.jobs->submit(5.0f, job);
@@ -166,7 +204,9 @@ void WaterFlowSounds::apply(const CauseContext& ctx, AudioSystem& audio, const S
         const MaterialId m = ctx.world->voxel(floorToVoxel(p), &loaded);
         if (loaded && !ctx.materials->isLiquid(m)) continue;
         p.y += 0.6; // sound sits on the surface
-        const float gain = std::clamp(b.flow / (cellsPerBin * 0.6f), 0.15f, 1.0f);
+        // Under a closed sheet only a muffled gurgle is left (D-W29).
+        const float open = openWater(ctx, loaded ? m : ctx.materials->find("water_flow"), b.level);
+        const float gain = std::clamp(b.flow / (cellsPerBin * 0.6f), 0.15f, 1.0f) * (underIce_ + (1.0f - underIce_) * open);
         const double dist = glm::length(p - ctx.listener) * vs;
         // Deep, calm water rushes; shallow or steep water (rapids, cascades) babbles and splashes.
         const bool deep = b.depth / b.n > deepWater_ && b.slope < 0.05f;
@@ -250,7 +290,9 @@ void WaterFlowSounds::updateShore(const CauseContext& ctx, AudioSystem& audio) {
             for (auto& [key, b] : bins) {
                 if (b.w <= 0.0) continue;
                 const dvec3 p(b.x / b.w, std::floor(b.level) + 0.2, b.z / b.w);
-                const float gain = std::clamp(b.energy / 3.0f, 0.05f, 1.0f);
+                const float open = openWater(ctx, ctx.materials->find("water"), b.level); // no waves under ice (D-W29)
+                if (open < 0.05f) continue;
+                const float gain = std::clamp(b.energy / 3.0f, 0.05f, 1.0f) * open;
                 const double dist = glm::length(p - ctx.listener) * vs;
                 const bool surf = b.fetch >= surfFetch_ && wind >= surfWind_;
                 cands.push_back({key ^ (surf ? 1ull : 0ull), p, gain, static_cast<float>(gain / (1.0 + dist * dist / 100.0)), surf});
@@ -275,8 +317,8 @@ void WaterFlowSounds::updateShore(const CauseContext& ctx, AudioSystem& audio) {
 std::string WaterFlowSounds::status() const {
     int waves = 0;
     for (const auto& [k, e] : shoreEmitters_) waves += e.loop.handle ? 1 : 0;
-    return std::format("{} Quellen, {} fliessende Zellen (max. Gefaelle {:.3f}), Wellen {} Quellen an {} Uferzellen",
-                       emitters_.size(), lastCells_, maxSlope_, waves, shoreScan_ ? shoreScan_->shore.size() : 0);
+    return std::format("{} Quellen, {} fliessende Zellen (max. Gefaelle {:.3f}), Wellen {} Quellen an {} Uferzellen, Eisrufe {}",
+                       emitters_.size(), lastCells_, maxSlope_, waves, shoreScan_ ? shoreScan_->shore.size() : 0, booms_);
 }
 
 // ---------------------------------------------------------------------------------------------------------------

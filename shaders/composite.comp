@@ -39,7 +39,8 @@ void main() {
     if (px.x >= size.x || px.y >= size.y) return;
 
     vec4 albedo = imageLoad(gAlbedo, px);
-    vec3 col = imageLoad(gDirect, px).rgb;
+    vec4 direct = imageLoad(gDirect, px);
+    vec3 col = direct.rgb;
     vec4 pos = imageLoad(gPos[curBuf()], px);
     if (pos.w >= 0.0) {
         vec4 h = imageLoad(history[curBuf()], px);
@@ -64,7 +65,7 @@ void main() {
                 }
             light = sum / wsum;
         }
-        col += albedo.rgb * light;
+        col += albedo.rgb * light * causticsFactor(direct.a, light);
     }
     // Haze and fog: analytic beyond the volumetric range, volumetric light (shadowed, half resolution) in front.
     // albedo.w: distance in level-0 voxels, -2 = sky (fogged up to A.hazeTint.w meters), -1 = no fog (debug views).

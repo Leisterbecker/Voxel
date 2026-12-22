@@ -227,6 +227,8 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         renderer_.fallSpeed = wf->value("fallSpeed", renderer_.fallSpeed);
         renderer_.foamRate = wf->value("foamRate", renderer_.foamRate);
         renderer_.mistDensity = wf->value("mist", renderer_.mistDensity);
+        renderer_.caustics = wf->value("caustics", renderer_.caustics);
+        waterSpecks_ = wf->value("specks", waterSpecks_);
     }
     if (const auto sr = rs.find("snowRelief"); sr != rs.end() && sr->is_object()) {
         renderer_.snowRelief = sr->value("strength", renderer_.snowRelief);
@@ -554,8 +556,8 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
     updateWaterView(eye, ImGui::GetIO().DeltaTime);
     u.water = vec4(static_cast<float>(waterView_.top - static_cast<double>(origin.y)),
                    waterView_.under && (features & FEATURE_WATER) ? 1.0f : 0.0f, waterView_.light, 0.0f);
-    u.waterAbsorb = vec4(waterView_.medium.absorb, 0.0f);
-    u.waterScatter = vec4(waterView_.medium.scatter, 0.0f);
+    u.waterAbsorb = vec4(waterView_.medium.absorb, renderer_.caustics);
+    u.waterScatter = vec4(waterView_.medium.scatter, waterSpecks_ * std::clamp(waterView_.medium.scatter.g / 0.18f, 0.5f, 1.6f));
     u.taa = vec4(0.0f, 0.0f, taa_ ? 1.0f : 0.0f, 0.1f);
     for (int l = 0; l < ws.levels; ++l) {
         // Box of the grid the GPU actually holds this frame (World's committed box can be ahead of it).

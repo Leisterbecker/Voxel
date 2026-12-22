@@ -451,3 +451,25 @@ gleich hell in jeder Tiefe, und eine Kamera im Wasser sah den Himmel statt der O
 * Grenzen: ein Medium je Bild (Moorloch neben klarem See hat dessen Farbe), Spiegel als Ebene in Kamerahöhe (Stufen von
   Kaskaden ungenau), kein Übergang quer durchs Bild beim Auftauchen, zugefrorene Flächen von unten wie offene. Offen
   aus `docs/UNDERWATER.md`: Kaustiken, Lichtstrahlen, Schwebeteilchen, Blasen, Auftauchen, Tiefsee.
+
+## D-R20 – Lichtnetze und Schwebeteilchen unter Wasser
+Nächste Stufe der Unterwassersicht (`docs/UNDERWATER.md`, Punkte 3 und 5), vom Nutzer als Vorschau abgenommen.
+* **Lichtnetze** (`waterCaustics` in `shaders/water.glsl`): Sieben Wellen lenken das Sonnenlicht ab; an einem Punkt landet das
+  Licht der Stelle s, und seine Dichte ist 1 / |det(1 + f · Hesse-Matrix(s))|. Ein Schritt zurück von Punkt zu s reicht für
+  dünne, geschlossene Linien; ohne ihn entstehen Kleckse. f wächst mit der Tiefe und sättigt bei etwa 2 m. Der Mittelwert
+  bleibt etwa 1, das Wasser wird im Ganzen weder heller noch dunkler.
+* **Schwächer** mit Tiefe und Trübung, bei tiefer Sonne, unter dichten Wolken und wo die Linien feiner als ein Pixel wären; keine unter Eis.
+* **Nicht in den Lichtverlauf**: Das Netz bewegt sich, das Licht wird über viele Bilder gemittelt. Das Netz liegt deshalb
+  verpackt in `gDirect.a` (`packCaustics`: Netz und volles Sonnenlicht des Punkts), und `composite.comp` wendet es auf das
+  gemittelte Licht an (`causticsFactor`), nur auf dessen Sonnenanteil. Ein erster Versuch mit dem Schattenstrahl des
+  Bildes rauschte in Halbschatten und zog dunkle Ränder um Blöcke.
+* **Schwebeteilchen** (`waterSpecks`, in `taa.comp` an der Stelle des Regens): je 0,5-m-Zelle höchstens eines, bis 7 m,
+  2,5–8,5 mm groß, langsam treibend; beleuchtet von Tageslicht nach Tiefe und Laterne. In trübem Wasser mehr.
+* **Wellen exakt überall**: Alle Wellen im Wasser wiederholen sich nach 64 m (`waterPlane`, wie D-R17), auch die der
+  Oberfläche von unten; vorher wären sie weit vom Ursprung ungenau geworden.
+* **Kosten** (lavapipe, 640×360, abwechselnd je 4 Läufe): Lichtnetze innerhalb der Messschwankung, Teilchen rund 10 ms im
+  TAA-Pass bei 400–550 ms Raymarching. **Auf echter GPU noch nicht gemessen.**
+* Schalter: `renderer.waterFx.caustics` (0–1), `renderer.waterFx.specks` (Anteil der Zellen); 0 = aus.
+* Grenzen: Die Netze hängen nicht vom Wind ab und passen nicht genau zu den Wellen der Oberfläche; der Anteil des Himmels am
+  Licht ist fest mit 0,3 angenommen; keine Netze auf Wänden und Ästen über dem Wasser. Offen: Lichtstrahlen, Blasen,
+  Wasserlinie beim Auftauchen.

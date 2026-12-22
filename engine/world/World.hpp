@@ -86,6 +86,11 @@ public:
         frost_ = f;
         hasIce_ = std::any_of(std::begin(f.ice), std::end(f.ice), [&](float v) { return v >= f.carry; });
     }
+    // Ice (m) on water of a material at a height (level-0 voxels), also where it does not carry yet.
+    float iceThickness(MaterialId m, double y) const {
+        return frost_.iceOn(materials_.flags(m), static_cast<float>(y * generator_.voxelSize()));
+    }
+    const FrostProfile& frost() const { return frost_; }
     bool hasIce() const { return hasIce_; } // any altitude with ice that carries
     bool isIce(i64vec3 p, MaterialId m) const;
     bool blocks(i64vec3 p, bool ice = true) const;

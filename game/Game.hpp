@@ -233,6 +233,7 @@ private:
         double top = 0; // surface above the camera (voxels)
         float light = 1.0f;
     } waterView_;
+    float waterSpecks_ = 0.35f; // drifting specks under water (D-R20): share of 0.5 m cells, in clear lakes less
     TreeWind treeWind_; // after generator_: its job reads it (D-R18)
     std::unique_ptr<JobSystem> jobs_;
     std::unique_ptr<Window> window_;
