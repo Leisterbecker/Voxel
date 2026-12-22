@@ -548,4 +548,10 @@ Der Winter kannte nur Schnee; Seen und Bäche blieben bei −14 °C offen.
 - **Schauerwetter reißt auf**: Die Wetterlage hatte die Voreinstellung „Regen“ mit geschlossener Decke, Sonne und Regen
   gab es nie zugleich. Neue Voreinstellung „Schauer“ (Quellwolken); in der Simulation türmen sich die Wolken im Schauer
   und brechen dahinter auf. Regen- und Schneestunden im Jahr bleiben gleich (94 statt 96 h, 78 h).
+- **Schleierwolken**: Viel Zirrus (> 0,35) schließt sich zu einer gleichmäßigen Schicht; vorher blieben auch bei
+  `cloudCirrus 1` nur Streifen. Das ändert den Himmel bei „Dunst“ leicht.
 - Parameter `atmosphere.json` → `optics`, live `sky.rainbow`, `sky.halo`.
+- **Geprüft** (lavapipe): Bögen am Nachmittag und bei Sonnenuntergang, Ringe um Sonne und Mond, Frostluft über Mühlbach.
+  `overview.json` und eine Nacht gegen `main`: 9 von 10 Bildern gleich, die Kristallhöhle rauscht an Kanten leuchtender
+  Kristalle auch ohne Änderung (die alte Fassung weicht dort zu 1,9 % von sich selbst ab, die neue zu 1,3 %). Kosten auf
+  echter GPU offen.
