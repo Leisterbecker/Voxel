@@ -31,8 +31,18 @@
       { "name": "upper", "label": "Obere Hoehlen", "top": 15 },
       { "name": "halls", "label": "Tiefe Hallen", "top": 60, "threshold": -0.07, "tunnel": 1.15, "large": 0.45 },
       { "name": "abyss", "label": "Abgrund", "top": 150, "threshold": -0.11, "tunnel": 1.3, "large": 0.7 },
-      { "name": "core", "label": "Glutkern", "top": 300, "threshold": -0.09, "tunnel": 1.2, "large": 0.6 }
+      { "name": "core", "label": "Glutkern", "top": 300, "threshold": -0.09, "tunnel": 1.2, "large": 0.6 },
+      { "name": "crust", "label": "Glutkruste", "top": 430, "threshold": 3.0, "tunnel": 0.0 },
+      { "name": "under", "label": "Unterreich", "top": 460, "threshold": -0.12, "tunnel": 1.3, "large": 0.75 }
     ]
+  },
+  "belt": {
+    "//": "Lavaguertel (D-H9): Die Schicht layer liegt je Ort verschieden tief: top = Tiefe ihrer Oberkante [geringste, groesste] m, thickness m, scale = Wellenlaenge m; Schichten ueber fixedAbove bleiben, was dazwischen und darunter liegt, wird gestreckt (die Tiefen in layers gelten dort nur im Verhaeltnis). plates: naeher als km an Plattengrenzen um den Anteil lift hoeher; hotSpots: Aufstiege bis top m, einer je Zelle cellKm mit chance. crust = Schicht ohne Hoehlen darunter. windows: kalte Fenster, je Zelle aus cells x cells Regionen hoechstens eines (chance): Schacht mit Wendelsims (radius m) durch Guertel und Kruste, ringsum Regionen ohne Lava (window je Untergrundbiom).",
+    "layer": "core", "crust": "crust", "fixedAbove": "halls",
+    "top": [200, 600], "thickness": [90, 220], "scale": 3200,
+    "plates": { "km": 45, "lift": 0.4 },
+    "hotSpots": { "cellKm": 14, "radiusKm": 1.2, "top": 75, "chance": 0.5 },
+    "windows": { "cells": 10, "chance": 0.8, "radius": [9, 14] }
   },
   "regions": {
     "//": "Grossregionen (D-H2): Zellen von cellSize [waagrecht, senkrecht] m mit je einem verschobenen Kernpunkt (jitter); der naechste Kern (Position um warp m verbogen, undergroundA/B/C) bestimmt die Region, ihr Hash waehlt das Biom nach den Gewichten der Schicht.",
@@ -85,28 +95,28 @@
         ] }
     ],
     "list": [
-      { "type": "canyon", "label": "Schlucht mit Felsbruecken", "sky": 0.15, "size": [30, 72], "width": [2.5, 6], "height": [18, 62], "layers": { "upper": 0.5, "halls": 1.0, "abyss": 1.3, "core": 0.9 } },
-      { "type": "lavaTube", "label": "Lavaroehre", "size": [40, 74], "width": [2.4, 5.5], "layers": { "halls": 0.1, "abyss": 1.0, "core": 1.4 }, "biomes": { "basalt_halls": 2.5, "magma_depths": 2.0, "dripstone_caves": 0.1, "mushroom_forest": 0.3 } },
-      { "type": "shaft", "label": "Schacht mit Wendelsims", "width": [3.5, 8], "height": [24, 75], "layers": { "upper": 0.8, "halls": 1.0, "abyss": 0.8, "core": 0.4 } },
-      { "type": "cavern", "label": "Riesenkaverne", "sky": 0.50, "size": [38, 78], "height": [24, 56], "layers": { "halls": 0.5, "abyss": 1.0, "core": 0.9 }, "biomes": { "mushroom_forest": 1.8, "glow_grotto": 1.6, "crystal_caves": 1.3 } },
+      { "type": "canyon", "label": "Schlucht mit Felsbruecken", "sky": 0.15, "size": [30, 72], "width": [2.5, 6], "height": [18, 62], "layers": { "upper": 0.5, "halls": 1.0, "abyss": 1.3, "core": 0.9, "under": 1.3 } },
+      { "type": "lavaTube", "label": "Lavaroehre", "size": [40, 74], "width": [2.4, 5.5], "layers": { "halls": 0.1, "abyss": 1.0, "core": 1.4, "under": 1.0 }, "biomes": { "basalt_halls": 2.5, "magma_depths": 2.0, "dripstone_caves": 0.1, "mushroom_forest": 0.3 } },
+      { "type": "shaft", "label": "Schacht mit Wendelsims", "width": [3.5, 8], "height": [24, 75], "layers": { "upper": 0.8, "halls": 1.0, "abyss": 0.8, "core": 0.4, "under": 0.8 } },
+      { "type": "cavern", "label": "Riesenkaverne", "sky": 0.50, "size": [38, 78], "height": [24, 56], "layers": { "halls": 0.5, "abyss": 1.0, "core": 0.9, "under": 1.0 }, "biomes": { "mushroom_forest": 1.8, "glow_grotto": 1.6, "crystal_caves": 1.3 } },
       { "type": "maze", "label": "Labyrinth", "size": [24, 48], "width": [0.7, 1.2], "height": [2.4, 3.4], "layers": { "roots": 0.5, "upper": 1.3, "halls": 0.8 }, "biomes": { "dripstone_caves": 2.0, "root_caves": 1.5 } },
-      { "type": "bedding", "label": "Schichtfugenhalle", "size": [28, 65], "height": [2.4, 5.5], "layers": { "upper": 1.0, "halls": 0.7, "abyss": 0.3 }, "biomes": { "dripstone_caves": 1.6, "frozen_caves": 1.5 } },
-      { "type": "terraces", "label": "Stufenhalle", "sky": 0.25, "size": [22, 46], "height": [16, 38], "layers": { "upper": 0.4, "halls": 0.9, "abyss": 0.7, "core": 0.4 }, "biomes": { "dripstone_caves": 1.6 } },
-      { "type": "helix", "label": "Wendelgang", "size": [7.5, 13], "width": [1.7, 2.8], "height": [22, 62], "layers": { "upper": 0.5, "halls": 0.6, "abyss": 0.6, "core": 0.4 } },
-      { "type": "keyhole", "label": "Schluessellochgang", "size": [35, 75], "width": [2.0, 3.6], "height": [5, 13], "layers": { "upper": 1.2, "halls": 0.8, "abyss": 0.3 }, "biomes": { "dripstone_caves": 1.5, "frozen_caves": 1.5 } },
-      { "type": "cathedral", "label": "Kathedrale", "sky": 0.35, "size": [26, 58], "width": [8, 14], "height": [20, 40], "layers": { "halls": 0.7, "abyss": 0.8, "core": 0.3 }, "biomes": { "crystal_caves": 1.6, "dripstone_caves": 1.4 } },
-      { "type": "bubbles", "label": "Blasenhoehle", "size": [14, 26], "width": [4, 10], "height": [16, 42], "layers": { "upper": 0.3, "halls": 0.6, "abyss": 0.9, "core": 1.1 }, "biomes": { "basalt_halls": 1.6, "magma_depths": 1.6, "crystal_caves": 1.6 } },
-      { "type": "needles", "label": "Felsnadelwald", "sky": 0.30, "size": [24, 56], "height": [16, 40], "layers": { "upper": 0.3, "halls": 0.8, "abyss": 0.9, "core": 0.7 } },
-      { "type": "collapse", "label": "Einsturzkessel", "size": [10, 25], "height": [24, 66], "layers": { "upper": 0.7, "halls": 0.8, "abyss": 0.7, "core": 0.4 } },
-      { "type": "fissures", "label": "Kluftnetz", "size": [28, 62], "width": [0.9, 2.2], "height": [14, 42], "layers": { "roots": 0.3, "upper": 0.9, "halls": 0.7, "abyss": 0.7, "core": 0.7 } },
-      { "type": "hidden", "label": "Verborgene Kammer", "size": [3, 8], "height": [3, 8], "layers": { "upper": 0.35, "halls": 0.35, "abyss": 0.35, "core": 0.3 } }
+      { "type": "bedding", "label": "Schichtfugenhalle", "size": [28, 65], "height": [2.4, 5.5], "layers": { "upper": 1.0, "halls": 0.7, "abyss": 0.3, "under": 0.3 }, "biomes": { "dripstone_caves": 1.6, "frozen_caves": 1.5 } },
+      { "type": "terraces", "label": "Stufenhalle", "sky": 0.25, "size": [22, 46], "height": [16, 38], "layers": { "upper": 0.4, "halls": 0.9, "abyss": 0.7, "core": 0.4, "under": 0.7 }, "biomes": { "dripstone_caves": 1.6 } },
+      { "type": "helix", "label": "Wendelgang", "size": [7.5, 13], "width": [1.7, 2.8], "height": [22, 62], "layers": { "upper": 0.5, "halls": 0.6, "abyss": 0.6, "core": 0.4, "under": 0.6 } },
+      { "type": "keyhole", "label": "Schluessellochgang", "size": [35, 75], "width": [2.0, 3.6], "height": [5, 13], "layers": { "upper": 1.2, "halls": 0.8, "abyss": 0.3, "under": 0.3 }, "biomes": { "dripstone_caves": 1.5, "frozen_caves": 1.5 } },
+      { "type": "cathedral", "label": "Kathedrale", "sky": 0.35, "size": [26, 58], "width": [8, 14], "height": [20, 40], "layers": { "halls": 0.7, "abyss": 0.8, "core": 0.3, "under": 0.8 }, "biomes": { "crystal_caves": 1.6, "dripstone_caves": 1.4 } },
+      { "type": "bubbles", "label": "Blasenhoehle", "size": [14, 26], "width": [4, 10], "height": [16, 42], "layers": { "upper": 0.3, "halls": 0.6, "abyss": 0.9, "core": 1.1, "under": 0.9 }, "biomes": { "basalt_halls": 1.6, "magma_depths": 1.6, "crystal_caves": 1.6 } },
+      { "type": "needles", "label": "Felsnadelwald", "sky": 0.30, "size": [24, 56], "height": [16, 40], "layers": { "upper": 0.3, "halls": 0.8, "abyss": 0.9, "core": 0.7, "under": 0.9 } },
+      { "type": "collapse", "label": "Einsturzkessel", "size": [10, 25], "height": [24, 66], "layers": { "upper": 0.7, "halls": 0.8, "abyss": 0.7, "core": 0.4, "under": 0.7 } },
+      { "type": "fissures", "label": "Kluftnetz", "size": [28, 62], "width": [0.9, 2.2], "height": [14, 42], "layers": { "roots": 0.3, "upper": 0.9, "halls": 0.7, "abyss": 0.7, "core": 0.7, "under": 0.7 } },
+      { "type": "hidden", "label": "Verborgene Kammer", "size": [3, 8], "height": [3, 8], "layers": { "upper": 0.35, "halls": 0.35, "abyss": 0.35, "core": 0.3, "under": 0.35 } }
     ]
   },
   "underground": [
     {
-      "//": "layers: Gewicht je Tiefenschicht (D-H2). surfaceAffinity: Gewichtsfaktor 1 + Wert unter dem Oberflaechenbiom, nimmt bis affinityDepth m ab. rock (D-H4): layers = Gesteinsbaender an Wand und Decke (thickness m), patches = Muster der Groesse scale m, pattern: spots (Flecken, share = Anteil), streak (Schlieren die Wand hinab), vein (Adern, share = Breite), speckle (Punkte), cracks (Risse, share = Breite), pebbles (eingebackene Steine), band (alte Wasserlinie, level = von/bis m zur Raummitte). features (D-H4): Formen auf Boden/Decke; materials = [Haupt, Zweitfarbe, Detail], size = [kleinste, groesste] m (kleine haeufig), chance je Ankerpunkt des kleinen (1,3 m) oder grossen Rasters (large, 3,6 m). on = floor/ceiling/wall, wo eine Form mehrere Flaechen kann. rooms (D-H5): Charaktere der Kammern; Materialien und rock ersetzen die des Bioms (rock.add ergaenzt Muster), features kommen zuerst, die des Biomes bleiben mit Faktor keep (everywhere = immer voll), density = Spanne der Haeufigkeit, centre = hoechstens ein Herzstueck in der Raummitte. liquid/liquidLevel: Fluessigkeit unter der Mittelhoehe der Region + liquidLevel m.",
+      "//": "layers: Gewicht je Tiefenschicht (D-H2). climates (D-H8): Faktor je Klima darueber (ice, tundra, boreal, continental, oceanic, subtropics, steppe, desert, savanna, rainforest; nicht genannte = other, sonst 0; ohne climates ueberall 1), gilt bis zum Lavaguertel. window (D-H9): Faktor in und um kalte Fenster. surfaceAffinity: Gewichtsfaktor 1 + Wert unter dem Oberflaechenbiom, nimmt bis affinityDepth m ab. rock (D-H4): layers = Gesteinsbaender an Wand und Decke (thickness m), patches = Muster der Groesse scale m, pattern: spots (Flecken, share = Anteil), streak (Schlieren die Wand hinab), vein (Adern, share = Breite), speckle (Punkte), cracks (Risse, share = Breite), pebbles (eingebackene Steine), band (alte Wasserlinie, level = von/bis m zur Raummitte). features (D-H4): Formen auf Boden/Decke; materials = [Haupt, Zweitfarbe, Detail], size = [kleinste, groesste] m (kleine haeufig), chance je Ankerpunkt des kleinen (1,3 m) oder grossen Rasters (large, 3,6 m). on = floor/ceiling/wall, wo eine Form mehrere Flaechen kann. rooms (D-H5): Charaktere der Kammern; Materialien und rock ersetzen die des Bioms (rock.add ergaenzt Muster), features kommen zuerst, die des Biomes bleiben mit Faktor keep (everywhere = immer voll), density = Spanne der Haeufigkeit, centre = hoechstens ein Herzstueck in der Raummitte. liquid/liquidLevel: Fluessigkeit unter der Mittelhoehe der Region + liquidLevel m.",
       "name": "stone_caves", "largeRooms": true, "label": "Steinhoehlen", "mapColor": "#8c8c8c", "seepage": 0.35,
-      "layers": { "roots": 1.0, "upper": 1.0, "halls": 0.8, "abyss": 0.5, "core": 0.3 },
+      "layers": { "roots": 1.0, "upper": 1.0, "halls": 0.8, "abyss": 0.5, "core": 0.25, "crust": 1.0, "under": 0.2 },
       "rock": {
         "layers": ["stone", "stone_dark", "stone_light", "shale"], "thickness": 1.4,
         "patches": [{ "material": "gravel", "share": 0.25, "scale": 2.5, "on": "floor" },
@@ -209,7 +219,7 @@
     },
     {
       "name": "root_caves", "label": "Wurzelreich", "mapColor": "#7a5634", "seepage": 0.6,
-      "layers": { "roots": 1.3, "upper": 0.15 },
+      "layers": { "roots": 1.3, "upper": 0.15 }, "climates": { "boreal": 0.8, "continental": 1.0, "oceanic": 1.0, "subtropics": 1.0, "rainforest": 1.0, "savanna": 0.2 },
       "wall": "dirt", "floor": "dirt_loose", "ceiling": "dirt",
       "surfaceAffinity": { "forest": 3.0, "birch_forest": 2.0, "taiga": 2.0, "meadow": 0.5 }, "affinityDepth": 30,
       "rock": {
@@ -300,7 +310,7 @@
     },
     {
       "name": "mossy_caves", "label": "Mooshoehlen", "mapColor": "#4f9a3a", "floor": "moss", "seepage": 0.7,
-      "layers": { "roots": 0.8, "upper": 0.7 },
+      "layers": { "roots": 0.8, "upper": 0.7 }, "climates": { "boreal": 1.0, "continental": 1.0, "oceanic": 1.3, "subtropics": 1.0, "rainforest": 1.0 },
       "surfaceAffinity": { "forest": 1.5, "birch_forest": 1.5, "meadow": 0.8 }, "affinityDepth": 50,
       "rock": {
         "layers": ["stone", "stone_light", "stone_dark"], "thickness": 1.6,
@@ -395,9 +405,8 @@
     },
     {
       "name": "frozen_caves", "label": "Eishoehlen", "mapColor": "#a8dcf2", "seepage": 0.1,
-      "layers": { "roots": 0.04, "upper": 0.06 },
+      "layers": { "roots": 1.5, "upper": 1.8, "halls": 1.2, "abyss": 0.2 }, "climates": { "ice": 5.0, "tundra": 2.5 },
       "wall": "ice", "floor": "snow", "ceiling": "ice",
-      "surfaceAffinity": { "snow": 25.0, "glacier": 40.0, "tundra": 8.0, "taiga": 3.0 }, "affinityDepth": 70,
       "rock": {
         "layers": ["ice", "hoarfrost"], "thickness": 0.8,
         "patches": [{ "material": "hoarfrost", "share": 0.3, "scale": 2 },
@@ -476,7 +485,7 @@
     },
     {
       "name": "dripstone_caves", "largeRooms": true, "label": "Tropfsteinkarst", "mapColor": "#c9a070", "seepage": 0.95,
-      "layers": { "roots": 0.15, "upper": 1.5, "halls": 1.0, "abyss": 0.2 },
+      "layers": { "roots": 0.15, "upper": 1.5, "halls": 1.0, "abyss": 0.2 }, "climates": { "ice": 0.1, "tundra": 0.3, "desert": 0.4, "other": 1.0 },
       "wall": "limestone", "floor": "flowstone", "ceiling": "limestone",
       "surfaceAffinity": { "badlands": 3.0 }, "affinityDepth": 60,
       "rock": {
@@ -579,7 +588,7 @@
     },
     {
       "name": "crystal_caves", "largeRooms": true, "label": "Kristallgrotten", "mapColor": "#a070e0", "caveBias": 0.04, "seepage": 0.25,
-      "layers": { "upper": 0.08, "halls": 0.6, "abyss": 0.7 },
+      "layers": { "upper": 0.08, "halls": 0.6, "abyss": 0.7, "under": 1.0 },
       "wall": "amethyst_rock", "floor": "amethyst_rock", "ceiling": "amethyst_rock",
       "rock": {
         "layers": ["amethyst_rock", "shale", "amethyst_rock"], "thickness": 1.3,
@@ -664,7 +673,7 @@
     },
     {
       "name": "mushroom_forest", "largeRooms": true, "label": "Pilzwald", "mapColor": "#b98fc4", "caveBias": 0.03, "seepage": 0.5,
-      "layers": { "halls": 0.7, "abyss": 0.4 },
+      "layers": { "halls": 0.7, "abyss": 0.4, "under": 1.0 }, "climates": { "ice": 0.0, "tundra": 0.3, "desert": 0.2, "savanna": 0.6, "other": 1.0 },
       "wall": "stone_dark", "floor": "mycelium",
       "rock": {
         "layers": ["stone_dark", "shale", "stone"], "thickness": 1.5,
@@ -758,7 +767,7 @@
     },
     {
       "name": "glow_grotto", "largeRooms": true, "label": "Leuchtgrotten", "mapColor": "#4fc08a", "caveBias": 0.03, "seepage": 0.8,
-      "layers": { "halls": 0.35, "abyss": 0.6 },
+      "layers": { "halls": 0.35, "abyss": 0.6, "under": 1.0 },
       "floor": "glowmoss", "ceiling": "stone_dark",
       "rock": {
         "layers": ["stone_dark", "shale"], "thickness": 1.7,
@@ -844,7 +853,7 @@
     },
     {
       "name": "basalt_halls", "largeRooms": true, "label": "Basalthallen", "mapColor": "#3c3540", "caveBias": 0.02, "seepage": 0.05,
-      "layers": { "abyss": 1.2, "core": 0.8 },
+      "layers": { "abyss": 0.8, "core": 0.8, "under": 0.2 }, "window": 4.0,
       "wall": "basalt", "floor": "basalt", "ceiling": "basalt",
       "rock": {
         "layers": ["basalt", "basalt", "shale"], "thickness": 2.2,
@@ -928,7 +937,7 @@
     },
     {
       "name": "magma_depths", "largeRooms": true, "label": "Magmatiefen", "mapColor": "#c0402a", "caveBias": 0.04, "seepage": 0.0,
-      "layers": { "abyss": 0.15, "core": 1.6 },
+      "layers": { "abyss": 0.1, "core": 1.9 }, "window": 0.0,
       "wall": "basalt", "floor": "basalt", "ceiling": "basalt", "liquid": "lava", "liquidLevel": -2,
       "rock": {
         "layers": ["basalt", "obsidian", "basalt", "ochre_rock"], "thickness": 1.8,
@@ -994,6 +1003,401 @@
             { "type": "stalactite", "materials": ["rust_rock", "ochre_rock"], "size": [0.4, 1.8], "chance": 0.45 },
             { "type": "stalagmite", "materials": ["rust_rock", "ochre_rock"], "size": [0.4, 1.8], "chance": 0.35 },
             { "type": "cushion", "materials": ["sulfur", "rust_rock"], "size": [0.3, 1.0], "on": "wall", "chance": 0.25 }
+          ] }
+      ]
+    },
+    {
+      "name": "sand_caves", "label": "Sandhöhlen", "mapColor": "#d9b45e", "seepage": 0.0,
+      "layers": { "roots": 1.0, "upper": 1.4, "halls": 0.8 }, "climates": { "desert": 2.5, "savanna": 0.6, "steppe": 0.5 },
+      "wall": "sandstone_light", "floor": "sand", "ceiling": "sandstone_light",
+      "rock": { "layers": ["sandstone_light", "sandstone_orange", "sandstone_light", "sandstone_red"], "thickness": 0.55,
+        "patches": [{ "material": "sand_dark", "share": 0.3, "scale": 2.2, "on": "floor" },
+                    { "material": "sandstone_red_dark", "pattern": "cracks", "share": 0.05, "scale": 1.5, "on": "wall ceiling" },
+                    { "material": "gravel", "share": 0.1, "scale": 2.0, "on": "floor" }] },
+      "features": [
+        { "type": "dune", "materials": ["sand", "sand_dark"], "size": [2.0, 5.0], "chance": 0.55, "large": true },
+        { "type": "rubble", "materials": ["sandstone_light", "sandstone_orange"], "size": [0.1, 0.5], "chance": 0.14 },
+        { "type": "rubble", "materials": ["sandstone_orange", "sandstone_red"], "size": [0.5, 1.5], "chance": 0.15, "large": true },
+        { "type": "stalactite", "materials": ["sandstone_light", "sandstone_orange"], "size": [0.3, 1.0], "chance": 0.1 },
+        { "type": "column", "materials": ["sandstone_orange", "sandstone_light"], "size": [0.8, 2.2], "chance": 0.15, "large": true },
+        { "type": "bones", "materials": ["bone", "bone_dark"], "size": [0.4, 1.0], "chance": 0.02 },
+        { "type": "lantern", "materials": ["glow_amber", "deadwood"], "size": [0.3, 0.9], "chance": 0.02, "everywhere": true },
+        { "type": "eggs", "materials": ["larva_glow", "resin"], "size": [0.3, 0.8], "on": "wall", "chance": 0.05, "large": true, "everywhere": true }
+      ],
+      "rooms": [
+        { "name": "dune_hall", "label": "Dünenhalle", "weight": 1.2, "keep": 0.4,
+          "features": [
+            { "type": "dune", "materials": ["sand", "sand_dark"], "size": [2.5, 5.0], "chance": 0.85, "large": true },
+            { "type": "tuft", "materials": ["deadwood", "grass_dry"], "size": [0.2, 0.5], "chance": 0.05 }
+          ] },
+        { "name": "trickle", "label": "Rieselkammer", "weight": 0.9, "keep": 0.2,
+          "rock": { "add": [{ "material": "sand", "pattern": "streak", "share": 0.4, "scale": 0.9, "on": "wall" }] },
+          "features": [
+            { "type": "flow", "materials": ["sand", "sand_dark"], "size": [1.4, 4.4], "chance": 0.95, "large": true },
+            { "type": "stalagmite", "materials": ["sand", "sand_dark"], "size": [0.6, 1.8], "chance": 0.3 },
+            { "type": "dune", "materials": ["sand", "sand_dark"], "size": [2.0, 4.4], "chance": 0.6, "large": true },
+            { "type": "straws", "materials": ["sand"], "size": [0.6, 1.8], "chance": 0.2 }
+          ] },
+        { "name": "painted_rock", "label": "Bunter Sandstein", "weight": 0.9, "keep": 0.5,
+          "rock": { "layers": ["sandstone_red", "sandstone_light", "sandstone_orange", "sandstone_red_dark", "sandstone_light"], "thickness": 0.28, "patches": [{ "material": "verdigris", "pattern": "streak", "share": 0.12, "scale": 1.0, "on": "wall" },
+                    { "material": "sand_dark", "share": 0.3, "scale": 2, "on": "floor" }] },
+          "features": [
+            { "type": "column", "materials": ["sandstone_red", "sandstone_light"], "size": [1.0, 2.8], "chance": 0.35, "large": true },
+            { "type": "terrace", "materials": ["sandstone_orange", "sandstone_light"], "size": [1.4, 4.0], "chance": 0.3, "large": true }
+          ] },
+        { "name": "desert_roses", "label": "Sandrosen", "weight": 0.7, "keep": 0.3,
+          "centre": [
+            { "type": "crystals", "materials": ["salt_rose", "sandstone_orange"], "size": [4.0, 7.0], "chance": 0.7 }
+          ],
+          "features": [
+            { "type": "crystals", "materials": ["salt_rose", "sandstone_light"], "size": [0.2, 0.9], "chance": 0.45 },
+            { "type": "crystals", "materials": ["salt_rose", "sandstone_orange"], "size": [0.8, 2.6], "chance": 0.4, "large": true },
+            { "type": "crystals", "materials": ["salt_rose", "sandstone_light"], "size": [0.2, 0.7], "on": "wall", "chance": 0.25 }
+          ] },
+        { "name": "hidden_oasis", "label": "Verborgene Oase", "weight": 0.45, "floor": "moss", "keep": 0.25,
+          "rock": { "add": [{ "material": "sand", "share": 0.35, "scale": 1.8, "on": "floor" },
+                    { "material": "moss", "share": 0.35, "scale": 1.2, "on": "wall" }] },
+          "centre": [
+            { "type": "pool", "materials": ["sandstone_light", "water_warm", "riverbed"], "size": [3.0, 5.2], "chance": 0.95 }
+          ],
+          "features": [
+            { "type": "fern", "materials": ["fern", "fern_dark"], "size": [0.5, 1.6], "chance": 0.35 },
+            { "type": "tuft", "materials": ["grass_dry", "fern"], "size": [0.2, 0.8], "chance": 0.3 },
+            { "type": "vines", "materials": ["vine", "ivy_light", "flower_pink"], "size": [0.5, 1.0], "chance": 0.35 },
+            { "type": "vines", "materials": ["vine", "ivy_light", "cave_blossom"], "size": [1.0, 2.8], "chance": 0.4, "large": true },
+            { "type": "lantern", "materials": ["glow_gills", "fern", "fern_dark"], "size": [0.5, 1.4], "chance": 0.1 },
+            { "type": "lantern", "materials": ["glow_gills", "fern", "fern_dark"], "size": [1.4, 3.0], "chance": 0.15, "large": true }
+          ] },
+        { "name": "lost_caravan", "label": "Verlorene Karawane", "weight": 0.35, "keep": 0.5,
+          "centre": [
+            { "type": "skeleton", "materials": ["bone", "bone_dark"], "size": [7.0, 13.0], "chance": 0.9 }
+          ],
+          "features": [
+            { "type": "bones", "materials": ["bone", "bone_dark"], "size": [0.5, 1.2], "chance": 0.12 },
+            { "type": "dune", "materials": ["sand", "sand_dark"], "size": [2.0, 4.5], "chance": 0.6, "large": true }
+          ] }
+      ]
+    },
+    {
+      "name": "gypsum_caves", "largeRooms": true, "label": "Gipshöhlen", "mapColor": "#efe9dc", "seepage": 0.02,
+      "layers": { "upper": 0.6, "halls": 1.2, "abyss": 0.35 }, "climates": { "desert": 2.0, "steppe": 1.0, "savanna": 0.5 },
+      "wall": "gypsum", "floor": "gypsum", "ceiling": "gypsum",
+      "rock": { "layers": ["gypsum", "limestone", "gypsum", "flowstone_white"], "thickness": 1.0,
+        "patches": [{ "material": "selenite", "pattern": "vein", "share": 0.04, "scale": 3.0, "on": "wall ceiling" },
+                    { "material": "ochre_rock", "share": 0.12, "scale": 2.5 },
+                    { "material": "sand", "share": 0.2, "scale": 2.4, "on": "floor" }] },
+      "features": [
+        { "type": "crystals", "materials": ["selenite", "gypsum"], "size": [0.2, 1.0], "chance": 0.18 },
+        { "type": "stalactite", "materials": ["gypsum", "flowstone_white"], "size": [0.3, 1.2], "chance": 0.12 },
+        { "type": "crystals", "materials": ["selenite", "gypsum"], "size": [1.2, 4.8], "chance": 0.3, "large": true },
+        { "type": "stalactite", "materials": ["gypsum", "selenite"], "size": [1.2, 4.0], "chance": 0.2, "large": true },
+        { "type": "rubble", "materials": ["gypsum", "limestone"], "size": [0.4, 1.4], "chance": 0.15, "large": true },
+        { "type": "crystals", "materials": ["selenite", "sky_crystal_white"], "size": [0.3, 1.2], "on": "wall", "chance": 0.05, "large": true, "everywhere": true }
+      ],
+      "rooms": [
+        { "name": "selenite_giants", "label": "Riesenkristalle", "weight": 0.8, "keep": 0.3,
+          "centre": [
+            { "type": "crystals", "materials": ["selenite", "sky_crystal_white"], "size": [7.0, 9.8], "chance": 0.95 }
+          ],
+          "features": [
+            { "type": "crystals", "materials": ["selenite", "gypsum"], "size": [2.4, 5.0], "chance": 0.85, "large": true },
+            { "type": "crystals", "materials": ["selenite", "gypsum"], "size": [2.0, 5.0], "on": "ceiling", "chance": 0.5, "large": true },
+            { "type": "crystals", "materials": ["selenite", "gypsum"], "size": [1.2, 2.6], "on": "wall", "chance": 0.4, "large": true }
+          ] },
+        { "name": "chandeliers", "label": "Kronleuchtersaal", "weight": 0.8, "keep": 0.4,
+          "centre": [
+            { "type": "crystals", "materials": ["selenite", "sky_crystal_white"], "size": [5.0, 8.5], "on": "ceiling", "chance": 0.8 }
+          ],
+          "features": [
+            { "type": "crystals", "materials": ["selenite", "gypsum"], "size": [1.4, 4.6], "on": "ceiling", "chance": 0.7, "large": true },
+            { "type": "crystals", "materials": ["selenite", "flowstone_white"], "size": [0.3, 1.2], "on": "ceiling", "chance": 0.35 },
+            { "type": "lantern", "materials": ["sky_crystal_white", "selenite"], "size": [0.5, 1.5], "on": "ceiling", "chance": 0.03 }
+          ] },
+        { "name": "gypsum_flowers", "label": "Gipsblumen", "weight": 0.9, "keep": 0.4,
+          "features": [
+            { "type": "tuft", "materials": ["selenite", "gypsum"], "size": [0.15, 0.5], "chance": 0.3 },
+            { "type": "eggs", "materials": ["gypsum", "selenite"], "size": [0.2, 0.7], "on": "wall", "chance": 0.15 },
+            { "type": "fern", "materials": ["selenite", "gypsum"], "size": [0.3, 1.0], "chance": 0.25 }
+          ] },
+        { "name": "snow_white", "label": "Weiße Kammer", "weight": 0.8, "keep": 0.5,
+          "features": [
+            { "type": "cushion", "materials": ["selenite", "gypsum"], "size": [0.5, 1.7], "chance": 0.3 },
+            { "type": "curtain", "materials": ["gypsum", "selenite"], "size": [1.4, 4.4], "chance": 0.4, "large": true },
+            { "type": "flow", "materials": ["gypsum", "flowstone_white"], "size": [1.4, 4.0], "chance": 0.6, "large": true }
+          ] },
+        { "name": "brine_lake", "label": "Solebecken", "weight": 0.5, "keep": 0.3,
+          "centre": [
+            { "type": "pool", "materials": ["salt_rose", "water_warm", "gypsum"], "size": [3.0, 5.2], "chance": 0.95 }
+          ],
+          "features": [
+            { "type": "pool", "materials": ["salt_rose", "water_warm", "gypsum"], "size": [2.0, 4.6], "chance": 0.5, "large": true },
+            { "type": "crystals", "materials": ["salt_rose", "selenite"], "size": [0.2, 0.8], "chance": 0.35 }
+          ] }
+      ]
+    },
+    {
+      "name": "insect_hive", "largeRooms": true, "label": "Insektenbau", "mapColor": "#a9803f", "seepage": 0.0,
+      "layers": { "roots": 0.15, "upper": 0.9, "halls": 1.0 }, "climates": { "desert": 1.6, "savanna": 2.2, "steppe": 0.6, "rainforest": 0.6 },
+      "wall": "hive_wall", "floor": "hive_wall", "ceiling": "hive_wall",
+      "rock": { "layers": ["hive_wall", "hive_dark", "hive_wall"], "thickness": 1.2,
+        "patches": [{ "material": "hive_dark", "pattern": "cracks", "share": 0.16, "scale": 0.55, "on": "wall ceiling" },
+                    { "material": "resin", "pattern": "streak", "share": 0.12, "scale": 1.4, "on": "wall ceiling" },
+                    { "material": "hive_dark", "share": 0.25, "scale": 1.2, "on": "floor" }] },
+      "features": [
+        { "type": "comb", "materials": ["hive_wall", "resin", "larva_glow"], "size": [0.5, 0.9], "chance": 0.12 },
+        { "type": "eggs", "materials": ["egg_shell", "hive_dark", "larva_glow"], "size": [0.4, 1.2], "chance": 0.05 },
+        { "type": "stalactite", "materials": ["resin", "hive_dark"], "size": [0.3, 1.2], "chance": 0.15 },
+        { "type": "bones", "materials": ["chitin", "chitin_green"], "size": [0.4, 1.1], "chance": 0.05 },
+        { "type": "comb", "materials": ["hive_wall", "resin", "larva_glow"], "size": [1.2, 2.6], "chance": 0.4, "large": true, "everywhere": true },
+        { "type": "stalagmite", "materials": ["hive_wall", "hive_dark"], "size": [1.4, 4.4], "chance": 0.25, "large": true },
+        { "type": "column", "materials": ["hive_wall", "hive_dark"], "size": [0.8, 2.4], "chance": 0.3, "large": true },
+        { "type": "stalactite", "materials": ["resin", "hive_wall"], "size": [1.2, 3.6], "chance": 0.2, "large": true }
+      ],
+      "rooms": [
+        { "name": "comb_hall", "label": "Wabenhalle", "weight": 1.1, "keep": 0.5,
+          "features": [
+            { "type": "comb", "materials": ["hive_wall", "resin", "larva_glow"], "size": [1.4, 2.6], "chance": 0.95, "large": true },
+            { "type": "comb", "materials": ["hive_wall", "resin", "larva_glow"], "size": [2.0, 4.6], "on": "ceiling", "chance": 0.7, "large": true }
+          ] },
+        { "name": "brood", "label": "Brutkammer", "weight": 1.0, "keep": 0.35,
+          "centre": [
+            { "type": "eggs", "materials": ["egg_shell", "hive_dark", "larva_glow"], "size": [4.0, 6.5], "chance": 0.8 }
+          ],
+          "features": [
+            { "type": "eggs", "materials": ["egg_shell", "hive_dark", "larva_glow"], "size": [0.5, 1.3], "chance": 0.4 },
+            { "type": "eggs", "materials": ["egg_shell", "hive_dark", "larva_glow"], "size": [1.4, 3.4], "chance": 0.5, "large": true },
+            { "type": "eggs", "materials": ["egg_shell", "resin", "larva_glow"], "size": [0.4, 0.7], "on": "wall", "chance": 0.3 }
+          ] },
+        { "name": "resin_hall", "label": "Harzdom", "weight": 0.8, "keep": 0.3,
+          "rock": { "add": [{ "material": "resin", "share": 0.3, "scale": 1.8, "on": "wall floor" }] },
+          "features": [
+            { "type": "stalactite", "materials": ["resin", "resin"], "size": [0.6, 1.8], "chance": 0.4 },
+            { "type": "stalactite", "materials": ["resin", "hive_dark"], "size": [1.6, 5.0], "chance": 0.6, "large": true },
+            { "type": "flow", "materials": ["resin", "hive_dark"], "size": [1.4, 4.4], "chance": 0.8, "large": true },
+            { "type": "stalagmite", "materials": ["resin", "hive_dark"], "size": [0.8, 2.8], "chance": 0.35, "large": true }
+          ] },
+        { "name": "nursery", "label": "Larvenkammer", "weight": 0.7, "keep": 0.3,
+          "features": [
+            { "type": "lantern", "materials": ["larva_glow", "resin"], "size": [0.4, 1.5], "on": "ceiling", "chance": 0.2 },
+            { "type": "glowworms", "materials": ["cobweb", "larva_glow"], "size": [1.4, 4.6], "chance": 0.7, "large": true },
+            { "type": "cushion", "materials": ["cobweb", "egg_shell", "larva_glow"], "size": [0.4, 1.5], "chance": 0.35 }
+          ] },
+        { "name": "midden", "label": "Chitinhalde", "weight": 0.7, "keep": 0.4,
+          "centre": [
+            { "type": "skeleton", "materials": ["chitin", "chitin_green"], "size": [9.0, 14.0], "chance": 0.8 }
+          ],
+          "features": [
+            { "type": "bones", "materials": ["chitin", "chitin_green"], "size": [0.6, 1.2], "chance": 0.5 },
+            { "type": "shelf", "materials": ["chitin", "chitin_green", "chitin"], "size": [0.4, 0.7], "chance": 0.15 },
+            { "type": "skeleton", "materials": ["chitin", "chitin_green"], "size": [3.0, 6.5], "chance": 0.4, "large": true }
+          ] },
+        { "name": "fungus_garden", "label": "Pilzgarten der Termiten", "weight": 0.7, "floor": "mycelium", "keep": 0.35,
+          "features": [
+            { "type": "mushrooms", "materials": ["mushroom_cap_pale", "mushroom_stem"], "size": [0.2, 1.0], "chance": 0.6 },
+            { "type": "mushrooms", "materials": ["mushroom_cap_pale", "mushroom_stem", "glow_amber"], "size": [1.0, 3.0], "chance": 0.45, "large": true },
+            { "type": "cushion", "materials": ["mycelium", "mushroom_cap_pale"], "size": [0.4, 1.4], "chance": 0.3 }
+          ] },
+        { "name": "queen", "label": "Kammer der Königin", "weight": 0.22, "wall": "resin", "ceiling": "resin", "keep": 0.2,
+          "centre": [
+            { "type": "eggs", "materials": ["larva_glow", "resin", "egg_shell"], "size": [6.0, 7.2], "chance": 1.0 }
+          ],
+          "features": [
+            { "type": "eggs", "materials": ["egg_shell", "resin", "larva_glow"], "size": [1.0, 3.4], "chance": 0.8, "large": true },
+            { "type": "comb", "materials": ["resin", "hive_wall", "larva_glow"], "size": [1.4, 2.6], "chance": 0.9, "large": true }
+          ] }
+      ]
+    },
+    {
+      "name": "jungle_caves", "label": "Dschungelkarst", "mapColor": "#3f8a3a", "seepage": 0.8,
+      "layers": { "roots": 1.6, "upper": 1.6, "halls": 0.6 }, "climates": { "rainforest": 3.0, "subtropics": 0.6, "savanna": 0.2 },
+      "wall": "limestone", "floor": "moss", "ceiling": "limestone",
+      "rock": { "layers": ["limestone", "stone", "limestone", "flowstone_dark"], "thickness": 1.3,
+        "patches": [{ "material": "moss", "share": 0.4, "scale": 1.6, "on": "wall floor" },
+                    { "material": "cave_moss", "pattern": "streak", "share": 0.3, "scale": 0.8, "on": "wall" },
+                    { "material": "dirt", "share": 0.25, "scale": 2.0, "on": "floor" }] },
+      "features": [
+        { "type": "fern", "materials": ["fern", "fern_dark"], "size": [0.4, 1.8], "chance": 0.35 },
+        { "type": "vines", "materials": ["vine", "ivy", "cave_blossom"], "size": [0.5, 1.0], "chance": 0.35 },
+        { "type": "stalactite", "materials": ["flowstone_dark", "moss"], "size": [0.3, 1.2], "chance": 0.12 },
+        { "type": "tuft", "materials": ["fern", "moss"], "size": [0.2, 0.6], "chance": 0.1 },
+        { "type": "roots", "materials": ["root", "oak_bark"], "size": [1.6, 5.0], "chance": 0.5, "large": true },
+        { "type": "vines", "materials": ["vine", "ivy_light", "flower_purple"], "size": [1.2, 2.8], "chance": 0.5, "large": true },
+        { "type": "fern", "materials": ["fern_dark", "fern"], "size": [1.4, 3.2], "chance": 0.25, "large": true },
+        { "type": "stalagmite", "materials": ["limestone", "moss"], "size": [1.0, 3.4], "chance": 0.15, "large": true },
+        { "type": "lantern", "materials": ["glow_gills", "fern", "fern_dark"], "size": [0.4, 1.2], "chance": 0.03, "everywhere": true },
+        { "type": "cushion", "materials": ["glow_lichen", "glowmoss"], "size": [0.6, 2.0], "on": "wall", "chance": 0.08, "large": true, "everywhere": true }
+      ],
+      "rooms": [
+        { "name": "root_curtain", "label": "Wurzelvorhang", "weight": 1.0, "keep": 0.6,
+          "features": [
+            { "type": "roots", "materials": ["root", "oak_bark"], "size": [0.6, 1.8], "chance": 0.45 },
+            { "type": "roots", "materials": ["root", "glowroot"], "size": [2.4, 5.0], "chance": 0.9, "large": true }
+          ] },
+        { "name": "fern_gully", "label": "Farnschlucht", "weight": 1.0, "keep": 0.5,
+          "features": [
+            { "type": "fern", "materials": ["fern", "fern_dark"], "size": [0.8, 1.8], "chance": 0.7 },
+            { "type": "fern", "materials": ["fern", "fern_dark"], "size": [1.8, 5.0], "chance": 0.7, "large": true }
+          ] },
+        { "name": "orchids", "label": "Orchideenwand", "weight": 0.7, "keep": 0.5,
+          "features": [
+            { "type": "vines", "materials": ["vine", "ivy_light", "flower_pink"], "size": [0.6, 1.0], "chance": 0.5 },
+            { "type": "vines", "materials": ["vine", "ivy_light", "flower_purple"], "size": [1.4, 2.8], "chance": 0.8, "large": true },
+            { "type": "tuft", "materials": ["fern_dark", "flower_pink"], "size": [0.2, 0.6], "chance": 0.3 }
+          ] },
+        { "name": "cenote", "label": "Dschungelbecken", "weight": 0.7, "keep": 0.5,
+          "centre": [
+            { "type": "pool", "materials": ["limestone", "water_warm", "riverbed"], "size": [3.2, 5.2], "chance": 0.95 }
+          ],
+          "features": [
+            { "type": "pool", "materials": ["limestone", "water_warm", "riverbed"], "size": [2.0, 4.6], "chance": 0.45, "large": true },
+            { "type": "fern", "materials": ["fern", "fern_dark"], "size": [0.5, 1.6], "chance": 0.4 }
+          ] },
+        { "name": "bat_dome", "label": "Fledermausdom", "weight": 0.7, "floor": "guano", "keep": 0.3,
+          "centre": [
+            { "type": "stalagmite", "materials": ["guano", "dirt"], "size": [3.0, 5.5], "chance": 0.8 }
+          ],
+          "features": [
+            { "type": "cushion", "materials": ["guano", "dirt"], "size": [0.5, 1.7], "chance": 0.5 },
+            { "type": "mushrooms", "materials": ["mushroom_cap_brown", "mushroom_stem"], "size": [0.2, 0.8], "chance": 0.3 },
+            { "type": "stalagmite", "materials": ["guano", "dirt"], "size": [0.8, 3.0], "chance": 0.3, "large": true }
+          ] },
+        { "name": "night_garden", "label": "Nachtgarten", "weight": 0.45, "keep": 0.5,
+          "features": [
+            { "type": "lantern", "materials": ["glow_violet", "fern", "fern_dark"], "size": [0.5, 1.6], "chance": 0.3 },
+            { "type": "lantern", "materials": ["glow_gills", "fern", "fern_dark"], "size": [1.4, 3.4], "chance": 0.4, "large": true },
+            { "type": "mushrooms", "materials": ["glowshroom_cap", "mushroom_stem", "glow_gills"], "size": [0.3, 1.2], "chance": 0.25 }
+          ] }
+      ]
+    },
+    {
+      "name": "sulfur_caves", "largeRooms": true, "label": "Schwefelhöhlen", "mapColor": "#cdbb3a", "seepage": 0.05,
+      "layers": { "abyss": 0.1, "core": 0.9 },
+      "wall": "ash_rock", "floor": "ash_rock", "ceiling": "ash_rock",
+      "rock": { "layers": ["ash_rock", "ochre_rock", "sulfur", "ash_rock"], "thickness": 0.8,
+        "patches": [{ "material": "sulfur", "share": 0.35, "scale": 1.6 },
+                    { "material": "sulfur", "pattern": "streak", "share": 0.3, "scale": 0.8, "on": "wall" },
+                    { "material": "rust_rock", "share": 0.15, "scale": 1.8, "on": "floor" }] },
+      "features": [
+        { "type": "crystals", "materials": ["sulfur", "glow_amber"], "size": [0.2, 0.9], "chance": 0.18 },
+        { "type": "vent", "materials": ["ash_rock", "sulfur", "glow_amber"], "size": [0.4, 1.5], "chance": 0.12 },
+        { "type": "stalactite", "materials": ["sulfur", "ochre_rock"], "size": [0.3, 1.4], "chance": 0.2 },
+        { "type": "vent", "materials": ["ash_rock", "sulfur", "lava"], "size": [1.4, 4.4], "chance": 0.3, "large": true },
+        { "type": "terrace", "materials": ["sulfur", "ochre_rock"], "size": [1.4, 4.2], "chance": 0.25, "large": true },
+        { "type": "stalactite", "materials": ["sulfur", "ochre_rock"], "size": [1.4, 4.2], "chance": 0.25, "large": true },
+        { "type": "crystals", "materials": ["sulfur", "glow_amber"], "size": [0.6, 2.4], "on": "wall", "chance": 0.15, "large": true, "everywhere": true }
+      ],
+      "rooms": [
+        { "name": "fumaroles", "label": "Fumarolenfeld", "weight": 1.0, "keep": 0.5,
+          "centre": [
+            { "type": "vent", "materials": ["ochre_rock", "sulfur", "lava"], "size": [6.0, 9.0], "chance": 0.9 }
+          ],
+          "features": [
+            { "type": "vent", "materials": ["ash_rock", "sulfur", "glow_amber"], "size": [0.6, 1.7], "chance": 0.35 },
+            { "type": "vent", "materials": ["ash_rock", "sulfur", "lava"], "size": [2.0, 4.6], "chance": 0.7, "large": true }
+          ] },
+        { "name": "sulfur_terraces", "label": "Schwefelterrassen", "weight": 0.9, "keep": 0.5,
+          "features": [
+            { "type": "terrace", "materials": ["sulfur", "sulfur"], "size": [1.8, 4.3], "chance": 0.8, "large": true },
+            { "type": "pool", "materials": ["sulfur", "water_warm", "ochre_rock"], "size": [1.6, 3.6], "chance": 0.15, "large": true }
+          ] },
+        { "name": "sulfur_crystals", "label": "Schwefelkristalle", "weight": 0.8, "keep": 0.3,
+          "features": [
+            { "type": "crystals", "materials": ["sulfur", "glow_amber"], "size": [0.3, 1.6], "chance": 0.45 },
+            { "type": "crystals", "materials": ["sulfur", "ochre_rock"], "size": [1.6, 4.8], "chance": 0.5, "large": true },
+            { "type": "crystals", "materials": ["sulfur", "glow_amber"], "size": [1.0, 4.0], "on": "ceiling", "chance": 0.3, "large": true }
+          ] },
+        { "name": "poison_moor", "label": "Giftkessel", "weight": 0.6, "keep": 0.4,
+          "rock": { "add": [{ "material": "verdigris", "share": 0.25, "scale": 1.4, "on": "floor wall" }] },
+          "features": [
+            { "type": "cushion", "materials": ["sulfur", "verdigris", "glow_gills"], "size": [0.4, 1.5], "chance": 0.4 },
+            { "type": "pool", "materials": ["ochre_rock", "glow_gills", "verdigris"], "size": [1.4, 3.0], "chance": 0.3, "large": true }
+          ] }
+      ]
+    },
+    {
+      "name": "ash_caves", "largeRooms": true, "label": "Aschehöhlen", "mapColor": "#7d7873", "seepage": 0.0,
+      "layers": { "abyss": 0.1, "core": 0.8 },
+      "wall": "ash_rock", "floor": "ash", "ceiling": "ash_rock",
+      "rock": { "layers": ["ash_rock", "basalt", "ash_rock", "shale"], "thickness": 1.4,
+        "patches": [{ "material": "ash", "share": 0.4, "scale": 2.0 },
+                    { "material": "charcoal", "pattern": "speckle", "share": 0.12, "scale": 1.2, "on": "floor" },
+                    { "material": "ember_crystal", "pattern": "cracks", "share": 0.025, "scale": 2.0, "on": "wall floor" }] },
+      "features": [
+        { "type": "dune", "materials": ["ash", "charcoal_soil"], "size": [2.0, 5.0], "chance": 0.5, "large": true },
+        { "type": "rubble", "materials": ["ash_rock", "basalt"], "size": [0.1, 0.5], "chance": 0.12 },
+        { "type": "stalactite", "materials": ["ash_rock", "ash"], "size": [0.4, 1.5], "chance": 0.15 },
+        { "type": "column", "materials": ["ash_rock", "ash"], "size": [0.8, 2.2], "chance": 0.2, "large": true },
+        { "type": "lantern", "materials": ["ember_crystal", "charcoal"], "size": [0.3, 1.0], "chance": 0.03, "everywhere": true },
+        { "type": "crystals", "materials": ["ember_crystal", "obsidian"], "size": [0.5, 2.0], "on": "wall", "chance": 0.1, "large": true, "everywhere": true }
+      ],
+      "rooms": [
+        { "name": "ash_dunes", "label": "Aschedünen", "weight": 1.1, "keep": 0.4,
+          "features": [
+            { "type": "dune", "materials": ["ash", "charcoal_soil"], "size": [2.5, 5.0], "chance": 0.9, "large": true }
+          ] },
+        { "name": "burnt_forest", "label": "Verkohlter Wald", "weight": 0.8, "keep": 0.4,
+          "features": [
+            { "type": "column", "materials": ["charcoal", "ember_crystal"], "size": [0.4, 1.0], "chance": 0.5, "large": true },
+            { "type": "stalagmite", "materials": ["charcoal", "ember_crystal"], "size": [1.6, 5.0], "chance": 0.5, "large": true },
+            { "type": "tuft", "materials": ["charcoal", "ash"], "size": [0.3, 0.9], "chance": 0.25 },
+            { "type": "rubble", "materials": ["charcoal", "ember_crystal"], "size": [0.2, 0.7], "chance": 0.2 }
+          ] },
+        { "name": "glowing_ash", "label": "Glimmende Asche", "weight": 0.7, "keep": 0.5,
+          "rock": { "add": [{ "material": "ember_crystal", "pattern": "cracks", "share": 0.06, "scale": 1.3, "on": "floor" },
+                    { "material": "ember_crystal", "pattern": "speckle", "share": 0.03, "scale": 0.15, "on": "floor" }] },
+          "features": [
+            { "type": "cushion", "materials": ["ash", "ember_crystal", "glow_amber"], "size": [0.4, 1.7], "chance": 0.35 }
+          ] },
+        { "name": "buried_bones", "label": "Verschüttete", "weight": 0.4, "keep": 0.6,
+          "centre": [
+            { "type": "skeleton", "materials": ["bone_dark", "charcoal"], "size": [8.0, 14.0], "chance": 0.9 }
+          ],
+          "features": [
+            { "type": "bones", "materials": ["bone", "charcoal"], "size": [0.4, 1.2], "chance": 0.3 }
+          ] }
+      ]
+    },
+    {
+      "name": "obsidian_fields", "largeRooms": true, "label": "Obsidianfelder", "mapColor": "#2a2036", "seepage": 0.0,
+      "layers": { "abyss": 0.15, "core": 0.8 },
+      "wall": "obsidian", "floor": "obsidian", "ceiling": "obsidian",
+      "rock": { "layers": ["obsidian", "basalt", "obsidian", "obsidian"], "thickness": 1.6,
+        "patches": [{ "material": "ember_crystal", "pattern": "vein", "share": 0.02, "scale": 3.0, "on": "wall floor" },
+                    { "material": "shale", "pattern": "cracks", "share": 0.05, "scale": 1.0 },
+                    { "material": "basalt", "share": 0.3, "scale": 2.5, "on": "floor" }] },
+      "features": [
+        { "type": "crystals", "materials": ["obsidian", "shale"], "size": [0.3, 1.4], "chance": 0.35 },
+        { "type": "crystals", "materials": ["obsidian", "ember_crystal"], "size": [1.6, 5.0], "chance": 0.5, "large": true },
+        { "type": "stalactite", "materials": ["obsidian", "shale"], "size": [0.5, 1.7], "chance": 0.15 },
+        { "type": "rubble", "materials": ["obsidian", "basalt"], "size": [0.5, 1.5], "chance": 0.2, "large": true },
+        { "type": "crystals", "materials": ["ember_crystal", "obsidian"], "size": [0.5, 2.2], "on": "wall", "chance": 0.12, "large": true, "everywhere": true }
+      ],
+      "rooms": [
+        { "name": "glass_spikes", "label": "Glasspieße", "weight": 1.0, "keep": 0.3,
+          "centre": [
+            { "type": "crystals", "materials": ["obsidian", "ember_crystal"], "size": [6.0, 9.8], "chance": 0.9 }
+          ],
+          "features": [
+            { "type": "crystals", "materials": ["obsidian", "shale"], "size": [2.4, 5.0], "chance": 0.9, "large": true },
+            { "type": "crystals", "materials": ["obsidian", "ember_crystal"], "size": [0.4, 1.7], "chance": 0.5 }
+          ] },
+        { "name": "black_mirror", "label": "Schwarzer Spiegel", "weight": 0.7, "keep": 0.25,
+          "features": [
+            { "type": "column", "materials": ["obsidian", "obsidian"], "size": [1.0, 3.0], "chance": 0.4, "large": true },
+            { "type": "curtain", "materials": ["obsidian", "shale"], "size": [1.6, 5.0], "chance": 0.5, "large": true }
+          ] },
+        { "name": "shard_sky", "label": "Scherbendecke", "weight": 0.8, "keep": 0.3,
+          "features": [
+            { "type": "crystals", "materials": ["obsidian", "shale"], "size": [1.6, 5.0], "on": "ceiling", "chance": 0.85, "large": true },
+            { "type": "crystals", "materials": ["obsidian", "glow_violet"], "size": [0.3, 1.5], "on": "ceiling", "chance": 0.3 }
+          ] },
+        { "name": "ember_heart", "label": "Glutherz", "weight": 0.5, "keep": 0.4,
+          "centre": [
+            { "type": "geode", "materials": ["obsidian", "basalt", "ember_crystal"], "size": [3.0, 5.6], "chance": 0.95 }
+          ],
+          "features": [
+            { "type": "crystals", "materials": ["ember_crystal", "obsidian"], "size": [0.6, 1.6], "chance": 0.3 },
+            { "type": "geode", "materials": ["obsidian", "basalt", "ember_crystal"], "size": [1.2, 3.0], "chance": 0.4, "large": true }
           ] }
       ]
     }

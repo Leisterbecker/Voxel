@@ -448,6 +448,11 @@ public:
     // Placed cave form (D-H6) whose air contains the position, null if none; all forms touching a box.
     const CaveForm* caveFormAt(dvec3 p) const;
     void formsNear(dvec3 lo, dvec3 hi, std::vector<const CaveForm*>& out) const;
+    // Lava belt (D-H9): depth of its top below the surface and its thickness (m) in a column; its cold windows in a box.
+    vec2 beltAt(double x, double z) const;
+    void windowsNear(dvec3 lo, dvec3 hi, std::vector<const CaveForm*>& out) const;
+    // PlanetMap::climateClass of the surface at a position (D-H8), -1 at sea or without the planet map.
+    int climateClassAt(double x, double z) const;
     // Centrepieces of the cave rooms around a position (giant column, skeleton, geode, basin ...).
     struct CaveSight {
         dvec3 pos;            // level-0 voxels: foot (or the point it hangs from)
@@ -458,6 +463,7 @@ public:
     };
     void caveSightsNear(dvec3 center, double r, std::vector<CaveSight>& out) const;
     const std::vector<CaveLayer>& caveLayers() const { return caveLayers_; }
+    const std::vector<UndergroundBiome>& undergroundBiomes() const { return underground_; }
     const UndergroundBiome& undergroundBiomeDef(int index) const { return underground_[index]; }
 
 private:
@@ -747,9 +753,7 @@ private:
     // Weighted pick by the region's hash. Surface affinity uses whole metres (depthStep = floor(depth m), -1 below
     // every affinityDepth), so the pick only changes at metre steps and can be memoised per chunk.
     int regionBiome(const CaveRegion& region, int layer, int surfaceBiome, int depthStep) const;
-    // Lava belt (D-H9): depth of its top below the surface and its thickness (m) in a column. layerDepth maps a depth (m)
-    // there to the scale of caves.json "layers", where the belt is always as deep as its layer says.
-    vec2 beltAt(double x, double z) const;
+    // Lava belt (D-H9): layerDepth maps a depth (m) in a column with beltAt = belt to the scale of caves.json "layers", where the belt is always as deep as its layer says.
     float layerDepth(float depthM, vec2 belt) const;
     int beltSide(dvec3 p) const; // -1 above the crust under the belt, 0 in it, 1 below
     void loadBelt(const nlohmann::json& belt, const std::function<int(const std::string&)>& layerIndex);
@@ -757,7 +761,6 @@ private:
     u8 regionClimate(i64 cx, i64 cz) const;
     bool windowCell(i64 cx, i64 cz) const;
     const CaveForm* windowShaft(i64 sx, i64 sz) const; // shaft of a cell of the window grid, null = none
-    void windowsNear(dvec3 lo, dvec3 hi, std::vector<const CaveForm*>& out) const;
     int affinityDepthStep(float depthM) const { return depthM < maxAffinityDepth_ ? static_cast<int>(depthM) : -1; }
     dvec3 regionCenter(const CaveRegion& r) const { return r.q * regionSize_; } // level-0 voxels
     // Shared by chunk generation and sampleCaves: is this point (depth below surface in voxels) cave space?

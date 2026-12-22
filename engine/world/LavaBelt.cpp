@@ -117,6 +117,12 @@ u8 WorldGenerator::regionClimate(i64 cx, i64 cz) const {
     return c;
 }
 
+int WorldGenerator::climateClassAt(double x, double z) const {
+    if (!planet_) return -1;
+    const PlanetSample s = planetSample(x, z, false);
+    return s.elevation <= 0.0f ? -1 : PlanetMap::climateClass(s.tSea - lapseVox_ * s.elevation, s.tAmp, s.precip);
+}
+
 bool WorldGenerator::windowCell(i64 cx, i64 cz) const {
     if (!belt_.enabled) return false;
     const i64 n = belt_.windowCells, sx = floorDiv(cx, n), sz = floorDiv(cz, n);
