@@ -113,6 +113,15 @@ void ItemLibrary::load(const nlohmann::json& j) {
     for (const auto& e : j.at("items")) items_.push_back(parseItem(e));
 }
 
+void ItemLibrary::add(ItemDef item) {
+    for (ItemDef& it : items_)
+        if (it.id == item.id) {
+            it = std::move(item);
+            return;
+        }
+    items_.push_back(std::move(item));
+}
+
 const ItemDef* ItemLibrary::find(const std::string& id) const {
     for (const ItemDef& it : items_)
         if (it.id == id) return &it;
