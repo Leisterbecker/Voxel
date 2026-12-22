@@ -329,6 +329,12 @@ WorldGenerator::Probe WorldGenerator::probe(dvec3 pos) const {
     else if (si.ground & COL_TRAIL) p.ground = "trail";
     p.depth = (c.height - pos.y) * voxelSize_;
     p.site = siteAt(pos.x, pos.z);
+    if (rockMap_) { // rock (D-G32): what crops out here, then the mix
+        const LandMix m = rockMix(pos.x, pos.z);
+        p.rock = rockMap_->type(rockPick(m, pos.x, pos.z)).label + ":";
+        for (int i = 0; i < m.n; ++i)
+            p.rock += std::format("{}{} {:.0f} %", i ? ", " : " ", rockMap_->type(m.type[i]).name, m.w[i] * 100.0f);
+    }
     if (land_) { // landscape region (D-G23): "label (region 1234, 70 %), label2 30 %"
         const LandMix m = landscapeAt(pos.x, pos.z);
         for (int i = 0; i < m.n; ++i)

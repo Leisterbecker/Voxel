@@ -47,6 +47,7 @@ struct SurfaceBiome {
     float cliffSlope = 1.5f; // slope (rise per voxel) above which the cliff material shows ("cliffSlope", D-G24)
     float subsurfaceDepth = 0.6f; // meters
     std::vector<MaterialId> strata;
+    bool ownRock = false; // keeps its strata on every rock (D-G32), e.g. badlands
     float strataThickness = 2.0f; // meters
     float grassDensity = 0.0f;
     int grassMaxHeight = 4; // voxels
@@ -116,7 +117,7 @@ struct CaveFeature {
     enum class Type {
         Stalactite, Stalagmite, Column, Curtain, Straws, Terrace, Rubble, Crystals, Basalt, Mushrooms, Roots, Fern,
         Shelf, Flow, Vines, Cushion, Web, Glowworms, Bones, Skeleton, Tuft, Lantern, Vent, Geode, Pool,
-        Dune, Eggs, Comb
+        Dune, Eggs, Comb, Beard, Lianas
     } type;
     enum Surface : u8 { FLOOR = 0, CEILING = 1, WALL = 2 } surface = FLOOR;
     std::array<MaterialId, 3> materials{AIR, AIR, AIR}; // main, second colour, detail (depends on the type)
@@ -244,6 +245,7 @@ struct MapSample {
     u8 land = 255, land2 = 255;
     float landW = 1.0f;
     u32 region = 0;
+    u8 rock = 255;         // rock province (D-G32), 255 = none
     u8 stand = 255;        // forest stand type (D-G31), 255 = none
 };
 
@@ -260,6 +262,7 @@ struct Placement {
     int rotation = 0;   // 90° steps around Y
     i64vec3 anchor{0};  // level-0 voxel coords
     u8 moss = 0;        // 0..255 moss strength on bark/stone facing north (D-G6), from the site moisture
+    std::array<u8, 3> hang{}; // 0..255 share of each kind of hanging growth (D-H12, worldgen.json "hanging")
 };
 
 // Cave entrance (D-G1): a tunnel/shaft from the surface down into the cave layer, carved after everything else.
@@ -354,6 +357,7 @@ public:
         std::string chasm;            // zone of the chasm (D-H11), else ""
         std::string caveRoom;         // character of the cave room (D-H5) below caves.minDepth
         SiteInfo site;                // site conditions of the column (D-G5)
+        std::string rock;             // rock provinces here (D-G32), "" without the planet map
         std::string landscape;        // landscape region and its character mix (D-G23), "" without the planet map
         std::string stand;            // forest stand (D-G31), "" outside forests
     };
@@ -419,6 +423,10 @@ public:
     const PlanetMap* planet() const { return planet_.get(); }
     // Landscape regions (D-G23): null without the planet map or with biomes.json "landscapes" disabled.
     const LandscapeMap* landscapes() const { return land_.get(); }
+    // Rock provinces (D-G32): the map (null without planet map) and the rock at a position (-1 = none).
+    const LandscapeMap* rocks() const { return rockMap_.get(); }
+    int rockTypeAt(double x, double z) const;
+    LandMix rockMix(double x, double z) const; // provinces blended over their wide borders
     LandMix landscapeAt(double x, double z) const; // level-0 voxel coords; n = 0 without regions
     dvec2 planetPosition(double x, double z) const {
         return {planetOrigin_.x + x * voxelSize_, planetOrigin_.y + planetNorth_ * z * voxelSize_};
@@ -495,6 +503,27 @@ public:
     const UndergroundBiome& undergroundBiomeDef(int index) const { return underground_[index]; }
 
 private:
+    // Relief style of the rock (D-G32, Geology.cpp), blended over the province borders. Neutral = the plain relief.
+    struct RockRelief {
+        float rugged = 0.0f; // added ruggedness: hard rock stands out as a low mountain range where soft land lies flat
+        float height = 1.0f; // factor on the upland relief
+        float hills = 1.0f;  // factor on the local hills
+        float crest = 1.0f;  // factor on the share of sharp crests
+        float valley = 1.0f; // factor on the width of the valley floors
+        float dome = 0.0f;   // 0..1 convex slopes: rounded domes, valleys cut in between
+        float wall = 0.0f;   // share of the relief that rises in one wall (plateau scarps, rock faces)
+        float bench = 0.0f;  // 0..1 stepped slopes along hard layers
+        float towers = 0.0f; // m, jagged towers on top of the walls
+        float soilRock = 0.0f, soilSand = 0.0f, moisture = 0.0f; // shifts of the site conditions (D-G5)
+        float volcanoes = 0.0f, drumlins = 0.0f, sinkholes = 0.0f, city = 0.0f;  // amount of single landforms (D-G33)
+        static RockRelief zero() { return {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}; }
+        void add(const RockRelief& o, float w) {
+            rugged += w * o.rugged, height += w * o.height, hills += w * o.hills, crest += w * o.crest, valley += w * o.valley;
+            dome += w * o.dome, wall += w * o.wall, bench += w * o.bench, towers += w * o.towers;
+            soilRock += w * o.soilRock, soilSand += w * o.soilSand, moisture += w * o.moisture;
+            volcanoes += w * o.volcanoes, drumlins += w * o.drumlins, sinkholes += w * o.sinkholes, city += w * o.city;
+        }
+    };
     struct Raw {
         float cont, hills, mmask, mount, river, temp, humid, detail, strata;
         float planet = 0.0f; // planet map elevation (voxels, A3), 0 without the map
@@ -504,6 +533,7 @@ private:
         LandMix land;              // landscape types here (D-G23), n = 0 without regions
         double x = 0.0, z = 0.0;   // position (level-0 voxels), for the landscape's biome swaps
         float massif = 0.0f, ridge = 0.0f, upland = 0.0f; // relief noise (D-G24), 0 without the planet map
+        RockRelief rock;                                  // relief style of the rock (D-G32)
     };
     struct PlanetSample {
         float elevation = 0.0f; // voxels
@@ -511,6 +541,7 @@ private:
         LandMix land;           // exact per sample, not interpolated
         double x = 0.0, z = 0.0; // position (level-0 voxels)
         float massif = 0.0f, ridge = 0.0f, upland = 0.0f; // relief noise (D-G24), exact per sample
+        RockRelief rock;
     };
     struct Composed {
         float height;    // voxels, final
@@ -524,6 +555,7 @@ private:
                                // (pointsOfInterest min/maxHeight) are measured above it
         float fallTop = -1e30f, fallDist = 1e9f, foam = 0.0f; // waterfall curtain and pool foam (D-G13)
         float spring = 0.0f;                                  // karst spring pot and rim (D-G14)
+        float crag = 0.0f;    // voxels: height of a rock tower, < 0 depth of a sinkhole (D-G33)
         u8 waterKind = 0;     // 0 none/sea, 1 river, 2 lake/pond/bog pool
         // Hydrology context for site conditions (D-G5)
         float flow = 0.0f, wet = 0.0f, waterDist = 1e9f, scree = 0.0f; // waterDist in voxels
@@ -570,6 +602,8 @@ private:
         double cellSize; // voxels
         float chance;
         std::vector<int> biomes;
+        std::vector<int> rocks;     // only on these rocks (D-G33), empty = everywhere
+        bool needsRock = false;
         float minHeight, maxHeight; // voxels
         float reserve;              // voxels
         int maxLevel;
@@ -597,7 +631,8 @@ private:
     struct Column {
         float height[CHUNK_SIZE * CHUNK_SIZE];
         float slope[CHUNK_SIZE * CHUNK_SIZE];
-        float strata[CHUNK_SIZE * CHUNK_SIZE];
+        float strata[CHUNK_SIZE * CHUNK_SIZE]; // noise; with rock provinces the vertical offset of the layers (voxels)
+        u8 rock[CHUNK_SIZE * CHUNK_SIZE];      // rock type (D-G32), 255 = the biome's own strata
         u8 biome[CHUNK_SIZE * CHUNK_SIZE];
         u8 flags[CHUNK_SIZE * CHUNK_SIZE];
         float water[CHUNK_SIZE * CHUNK_SIZE]; // water surface (voxels), at least sea level
@@ -660,6 +695,7 @@ private:
     // Upland relief on the planet map (D-G24): valleys and ridges 3-10 km apart, from gentle swells in the plains to
     // 1800 m in high ranges (voxels, mean about 0). 0 without the planet map.
     float massifHeight(const Raw& r) const;
+    float benches(const Raw& r, float h) const; // stepped slopes along hard layers (D-G32)
     std::function<void(float* out, float* datum, float* rain, i64 x0, i64 z0, int n, int step)> coarseBase_;
     // Ruggedness 0..1 of the upland relief from planet elevation (m) and upland noise.
     float ruggedness(float elevation, float upland) const;
@@ -716,6 +752,8 @@ private:
     float shapeBed(float h, float water, u8 waterKind, double x, double z) const;
     // Sea floor relief below the untouched top (D-U5): reefs, ripples, dunes.
     float shapeSea(float h, double x, double z) const;
+    // Patch reef mask (D-U7): 0..1, 1 on a knoll's flat top.
+    float patchReef(const UnderwaterDef::Character& c, double x, double z) const;
 public:
     // Lake character at a position (D-U3): index into underwater.json lake.characters, its German label.
     int lakeCharacter(double x, double z, float water, int biome) const;
@@ -724,6 +762,8 @@ public:
     // `inside` (optional) is 0 at the border to another character, 1 well inside.
     int seaCharacter(double x, double z, float slope, float* inside = nullptr) const;
     const std::string& seaCharacterLabel(int c) const { return uw_.sea[c].label; }
+    // Sea water temperature (D-U7): annual mean at sea level from the planet map (deg C), the default without it.
+    float seaTemperature(double x, double z) const;
     // Finds under water (D-U6): wrecks, ruins, treasure – placements whose flora entry has a "find" label, anchored
     // within `radius` (voxels) of `center` (x, z voxels). Builds the columns of level 3 it needs (call from a job or a
     // tool); thread-safe.
@@ -959,6 +999,7 @@ private:
     NoiseField nCheese_, nTunnelA_, nTunnelB_, nUgA_, nUgB_, nUgC_, nCheeseLarge_;
     NoiseField nTrail_, nOldPath_, nMud_, nGroundMask_;
     NoiseField nMassif_, nRidge_, nUpland_; // relief on the planet map (D-G24)
+    NoiseField nTower_;                     // rock towers (D-G32)
     float trailWidth_ = 0, oldPathWidth_ = 0, mudDepth_ = 0; // voxels
     // Paths (D-G4): worn trails, cart ruts with puddles, loose stones, overgrown verges (voxels unless noted).
     float trailDepth_ = 0, rutDepth_ = 0, puddleDepth_ = 0, vergeWidth_ = 0, puddleShare_ = 0, stoneChance_ = 0;
@@ -981,6 +1022,18 @@ private:
     // Moss on the north side of trunks, rocks and walls (D-G6), worldgen.json "moss".
     std::vector<u8> mossable_;             // per material: 1 = moss may grow on it
     MaterialId mossOn_ = AIR;              // moss material
+    // Growth hanging from trees (D-H12): lichen beards, moss, lianas; amount from the site's moisture and mean temperature.
+    struct Hanging {
+        std::array<MaterialId, 3> m{AIR, AIR, AIR}; // strand, second tone (lianas: leaf), third tone (lianas: second leaf)
+        vec2 length{2.0f, 10.0f};                   // voxels
+        vec4 moisture{0.5f, 0.8f, 2.0f, 3.0f}, temperature{-50.0f, -40.0f, 60.0f, 70.0f}; // none, full, full, none (C)
+        float share = 0.3f;                         // of the holds under the crown
+        float count = 0.0f;                         // > 0: instead about this many on a middling tree
+        bool leafy = false;
+    };
+    std::vector<Hanging> hanging_;
+    std::array<u8, 3> hangStrength(const SiteInfo& s, double x, double z, float height, const Structure& host) const;
+    void stampHanging(MaterialId* ws, int level, i64vec3 originL, const Placement& p) const;
     vec2 mossMoisture_{0.35f, 0.85f};      // moisture range from no moss to full strength
     float mossHeight_ = 18.0f;             // voxels above the anchor where moss fades out on trunks
     float mossTop_ = 0.5f, mossScale_ = 5.0f; // weight of upward faces; patch size (voxels)
@@ -1017,6 +1070,36 @@ private:
     bool mesaCandidate(i64 cx, i64 cz, dvec2& center, float& radius) const;
     const Mesa& mesa(i64 cx, i64 cz) const;
     float mesaHeight(double x, double z, float h) const;
+    // Single landforms of the rock provinces (D-G33, Landforms.cpp).
+    struct LandformParams { // lengths in voxels
+        double volcanoCell = 0, drumlinCell = 0, holeCell = 0; // 0 = off
+        float volcanoScale = 1, volcanoShare = 0;
+        float maarShare = 0.4f, craterShare = 0.35f;
+        vec2 coneRadius{0}, coneSlope{0}, maarRadius{0}, maarDepth{0}, maarRim{0};
+        vec2 drumlinHeight{0}, drumlinLength{0}, drumlinWidth{0}; // width as share of the length
+        float swarmScale = 1, swarmShare = 0;
+        vec2 holeRadius{0}, holeDepth{0}; // depth as share of the radius
+        float shaftShare = 0, holeScale = 1, holeShare = 0;
+        float cityScale = 0, cityShare = 0;
+        vec2 cityHeight{0}, cityBlock{0}, cityAlley{0};
+    };
+    struct Volcano {
+        bool valid = false, maar = false;
+        dvec2 center{0.0};
+        float base = 0, radius = 0, height = 0, depth = 0, crater = 0, reach = 0;
+        u64 seed = 0;
+    };
+    LandformParams landforms_;
+    mutable std::unordered_map<u64, std::unique_ptr<Volcano>> volcanoes_; // guarded by settlementMutex_
+    void loadLandforms(const nlohmann::json& def);
+    bool volcanoCandidate(i64 cx, i64 cz, dvec2& center) const;
+    const Volcano& volcano(i64 cx, i64 cz) const;
+    bool inMaar(double x, double z) const;
+    std::vector<std::pair<dvec3, bool>> volcanoesNear(double x0, double z0, double x1, double z1) const; // summit or crater, maar?
+    float landforms(double x, double z, float h, const Raw& r) const; // base terrain: volcanoes, drumlins
+    float crags(double x, double z, float h, const RockRelief& rock, float waterDist) const; // added on dry ground
+    float sinkholes(double x, double z, float amount) const;
+    float rockCity(double x, double z, float amount) const;
     float vegetationFactor(const SurfaceBiome::Vegetation& v, double x, double z) const;
     float shareThreshold(float share) const;
     // Value noise in [-1, 1] at horizontal position (voxels) with feature size `scale` (voxels).
@@ -1082,6 +1165,36 @@ private:
     };
     std::shared_ptr<const LandscapeMap> land_;
 
+    // Rock provinces (D-G32, Geology.cpp, worldgen.json "geology").
+    struct RockType {
+        std::vector<MaterialId> strata;
+        float thickness = 25.0f, wave = 0.0f, fold = 0.0f, foldScale = 1.0f; // voxels
+        float cliffSlope = 1.0f;      // factor on the biome's cliffSlope: brittle rock shows on gentler slopes
+        MaterialId stones[3] = {0, 0, 0}; // loose stones and boulders: replaces stone, stone_dark, stone_light
+        RockRelief relief;
+        bool badlands = false;            // biomes with their own rock (badlands) may stand here
+        float volcanoes = 0.0f;           // share of the volcano candidates on this rock (D-G33)
+        float mesas = 0.0f;               // share of the table mountain candidates that stand on this rock (D-G11)
+        float lakes = 1, ponds = 1, streams = 1, springs = 1, wet = 1, bog = 1, erosion = 1, talus = 1; // factors on the water style
+    };
+    struct RockForm {
+        float wallAt = 0.42f, wallSlope = 2.2f, wallFray = 0.1f; // height on the slope, steepness and raggedness of the walls
+        float benchStep = 240.0f, benchRiser = 0.3f, benchShare = 0.5f; // voxels; steep part of a step; share of hard layers
+    };
+    std::shared_ptr<const LandscapeMap> rockMap_;
+    std::vector<RockType> rocks_;
+    std::vector<int> landRock_; // per landscape type: rock it stands on, -1 = the province's
+    RockForm rockForm_;
+    std::string badlandsAsName_;
+    int badlandsAs_ = -1; // biome that replaces badlands on other rocks
+    float contactScale_ = 600.0f, contactFray_ = 0.35f;
+    void loadGeology(const nlohmann::json& def, const nlohmann::json& planetDef);
+    void linkGeology();
+    RockRelief rockRelief(const LandMix& m) const;
+    int rockPick(const LandMix& m, double x, double z) const;
+    float rockShift(const RockType& r, float strataNoise, double x, double z) const;
+    void rockColumns(Column& col, i64 x0, i64 z0, int step) const;
+
     // Forest stands (D-G31, Stands.cpp, biomes.json "stands"): mosaic of stands with a dominant species.
 public:
     struct StandType {
@@ -1136,6 +1249,7 @@ private:
     }
 
     MaterialId water_, stone_, lavaDefault_;
+    MaterialId stoneDark_ = 0, stoneLight_ = 0; // replaced by the local rock in loose stones (D-G32)
     // Same look, different ice (D-W25): rivers and the sea freeze late, springs and caves never.
     MaterialId waterFlow_, waterWarm_;
     MaterialId waterOf(const Column& c, int ci) const {
@@ -1157,6 +1271,7 @@ private:
     std::vector<int> keepAlpine_;  // relative rock/snow biomes that stay above the tree line
     WaterMedium mediumByKind_[3];           // sea, river, lake
     std::vector<std::optional<WaterMedium>> mediumByCharacter_; // of the lake characters, first choice
+    std::vector<std::optional<WaterMedium>> mediumBySea_;       // of the sea characters (D-U7)
     std::vector<std::optional<WaterMedium>> mediumByBiome_; // of the surface biomes, overrides the kind (not at sea)
     MaterialId riverbedMat_ = AIR, lakebedMat_ = AIR;
     UnderwaterDef uw_; // underwater.json (D-U1)

@@ -6,6 +6,11 @@
 #include "UserSettings.hpp"
 #include "Player.hpp"
 #include "player/PlayerCamera.hpp"
+#include "player/Items.hpp"
+#include "player/Interaction.hpp"
+#include "player/InputMap.hpp"
+#include "player/Inventory.hpp"
+#include "player/ChoiceMenu.hpp"
 #include "WeatherEnvironment.hpp"
 #include "Inspector.hpp"
 #include "creatures/CreatureSystem.hpp"
@@ -19,6 +24,7 @@
 #include "render/Renderer.hpp"
 #include "render/VulkanContext.hpp"
 #include "world/Atmosphere.hpp"
+#include "world/MountainClouds.hpp"
 #include "world/Orography.hpp"
 #include "world/ValleyFog.hpp"
 #include "world/WeatherSim.hpp"
@@ -32,6 +38,7 @@
 #include <nlohmann/json.hpp>
 
 #include <filesystem>
+#include <unordered_map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -195,6 +202,7 @@ private:
     ValleyFog valleyFog_; // surface of the fog in the valleys around the player (D-W24)
     bool fogValleys_ = true;
     float fogTopHere_ = 0.0f; // m: altitude of the fog's surface at the player
+    MountainClouds mountainClouds_; // banner clouds and bands on the slopes (D-W31)
     Orography orography_; // terrain effects on the weather around the player (D-W23)
     // Climate at the player (D-W19): sampled from the planet map, again after climateUpdateMeters of travel.
     void updateLocalClimate();
@@ -229,10 +237,12 @@ private:
         WorldGenerator::WaterMedium medium, target;
         dvec3 at{1e18};
         WorldGenerator::WaterColumn column; // at the camera
-        bool known = false, under = false;
+        bool known = false;
+        float mode = 0.0f; // 0 = in the air, 1 = under water, 0.5 = close to the surface (U.water.y)
         double top = 0; // surface above the camera (voxels)
         float light = 1.0f;
     } waterView_;
+    float waterShafts_ = 1.0f; // shafts of light under water (D-R21), 0 = off
     float waterSpecks_ = 0.35f; // drifting specks under water (D-R20): share of 0.5 m cells, in clear lakes less
     TreeWind treeWind_; // after generator_: its job reads it (D-R18)
     std::unique_ptr<JobSystem> jobs_;
@@ -248,6 +258,25 @@ private:
     player::CameraView view_; // camera of the current frame (uniforms, inspector)
     void initPlayerBody(const nlohmann::json& settings);
     bool forceCrouch_ = false; // player.crouch (scripts)
+    // Held items (D-P2, game/player/PlayerGame.cpp)
+    player::ItemLibrary items_;
+    std::unordered_map<std::string, int> itemModels_;      // item id -> renderer model
+    std::unordered_map<MaterialId, int> blockModels_;      // build material -> small block model for the left hand
+    std::string rightHandItem_ = "pickaxe";                // player.rightHand ("" = empty)
+    bool leftHandBlock_ = true;                            // player.leftHandBlock: the build material in the left hand
+    void updateHeldItems();
+    // Usable objects and key bindings (D-P3, game/player/PlayerGame.cpp)
+    player::InteractionSystem interaction_;
+    player::InputMap inputMap_;
+    void updateInteraction(const Input& in);
+    void drawInteractionUi(float dt);
+    void appendPlayerInstances(std::vector<VoxelInstance>& out); // body, held items, test props
+    // Inventory and choice menu (D-P4)
+    player::ChoiceMenu menu_;
+    bool inventoryOpen_ = false;
+    bool playerUiOpen() const { return menu_.isOpen() || inventoryOpen_; }
+    void closePlayerUi();
+    void drawInventory();
     std::unique_ptr<MapView> map_;
     std::unique_ptr<UserSettings> userSettings_; // personal settings, interactive runs only (D-T8)
     double userSettingsTimer_ = 0.0;

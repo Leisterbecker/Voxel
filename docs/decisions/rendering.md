@@ -473,3 +473,38 @@ Nächste Stufe der Unterwassersicht (`docs/UNDERWATER.md`, Punkte 3 und 5), vom 
 * Grenzen: Die Netze hängen nicht vom Wind ab und passen nicht genau zu den Wellen der Oberfläche; der Anteil des Himmels am
   Licht ist fest mit 0,3 angenommen; keine Netze auf Wänden und Ästen über dem Wasser. Offen: Lichtstrahlen, Blasen,
   Wasserlinie beim Auftauchen.
+
+## D-R21 – Wasserlinie beim Ein- und Auftauchen, Lichtstrahlen im Wasser
+Bisher sprang das Bild beim Durchqueren der Oberfläche um, und das Wasser streute das Sonnenlicht überall gleich.
+* **Wasserlinie** (`waterLine`, `divingAt` in `shaders/water.glsl`): Ist das Auge näher als 25 cm an der Oberfläche
+  (`U.water.y` = 0,5, `Game::updateWaterView`), entscheidet jeder Pixel selbst, ob er durch Wasser sieht. Maßgeblich ist ein
+  gedachter Punkt auf der „Linse“ 13 cm vor dem Auge gegen die Oberfläche mit ihren Wellen und kleinen Kräuseln. Der
+  Strahl beginnt dort, auf seiner Seite der Oberfläche. Alle Pässe fragen `divingAt` statt `U.water.y` direkt. Der dunkle
+  Rand mit hellem Saum kommt nach dem TAA und verdeckt die Pixeltreppe.
+* **Lichtstrahlen** (`sunInWater` in `volumetric.comp`): Unter Wasser ersetzt der Sonnenanteil des Wassers den Luftdunst: mindestens
+  12 Proben bis 24 m, mit den Schatten der Sonnen-Schattenkarte (D-W3) und wandernden Bahnen entlang des gebrochenen
+  Lichts (`waterBeams`, Mittelwert 1). Himmelsanteil und alles jenseits von 24 m bleiben analytisch im Composite.
+* **Spiegelung**: Außerhalb des Himmelsfensters läuft der Strahl nach der Oberfläche gespiegelt weiter, sonst brächen die
+  Bahnen dort ab. Er braucht keinen Treffertest: Unter dem Grund liegt alles im Schatten. `raymarch.comp` lässt den
+  Sonnenanteil dort weg (`gSunInVolume`).
+* **Rauschen**: Gemittelt wird wie beim Dunst über etwa 8 Bilder; wo noch nichts zu mitteln ist (Bildrand bei Bewegung),
+  werden dreimal so viele Proben genommen.
+* **Kosten** (lavapipe, 640×360, abwechselnd je 4 Läufe): Volumetrik-Pass 15 → 22 ms, übrige Pässe innerhalb der
+  Messschwankung. **Auf echter GPU noch nicht gemessen.**
+* Schalter: `renderer.waterFx.shafts` (0 = aus, dann alles analytisch); auch aus bei `--volumetric 0`.
+* Grenzen: Die Bahnen passen nicht genau zu den Lichtnetzen am Grund (beide aus eigenen Wellen); Schatten im Wasser fallen in
+  gerader Sonnenrichtung wie am Grund, die Bahnen gebrochen; keine Tropfen auf der Linse nach dem Auftauchen. Offen: Blasen,
+  Eis von unten.
+
+## D-R22 – Gemitteltes Licht verfällt, wenn die Sonne springt
+Nach einem Uhrzeitsprung (`time`, Regler, Szenen) blieb das alte Licht noch viele Bilder im Bild: mit einer Kante, wo der vorige
+Bildausschnitt endete, und mit nachtgrauen Wolken am Mittagshimmel. Die Mittelung prüfte nur, ob es dieselbe Fläche ist.
+* **Licht**: `U.prevCamPos.w` ist nicht mehr nur 0/1, sondern die Höchstzahl gemittelter Bilder: 3° geteilt durch die Bewegung der
+  Sonne in diesem Bild. Ein Sprung ergibt 1 (nur neues Licht), Ziehen am Regler wenige Bilder, der normale Tageslauf mehrere
+  hundert, also keine Änderung. Gelesen in `temporal.comp` und `volumetric.comp`; das TAA bleibt, es begrenzt die alte Farbe selbst.
+* **Wolken**: `Sky::update` bekommt die Uhrzeit; weicht die Sonne um mehr als etwa 9° von der ab, mit der die Wolkenkarte gemalt ist,
+  wird diese wie nach einem Kamerasprung in 17 Bildern neu gezeichnet.
+* **Skripte** (Bilder nach Teleport oder Sprung entstehen dadurch 17 Bilder später, mit anderem Restrauschen): `waitload`, `--screenshot` und Szenen warten ab dem Ende dieser Neuzeichnung. Vorher zählten sie die Bilder ab dem
+  Laden der Welt und nahmen nach einem Uhrzeitsprung zu früh auf.
+* Verworfen: die Lichtstärke vergleichen – der Wechsel von Sonne zu Mond hätte in jeder Dämmerung sichtbar umgeschaltet.
+* Grenze: Wettersprünge (`weather …` ohne Überblendung) mitteln weiter wie bisher.

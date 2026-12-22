@@ -194,6 +194,8 @@ Mittelhöhe jeder Region, Seen endeten an Biomgrenzen als senkrechte Wand.
 - **Oberfläche** (`shaders/lava.glsl`, aufgerufen in `materialAlbedo`): treibende Krustenplatten mit glühenden Fugen, offene Schmelze,
   Blasen, die anschwellen und platzen; Fälle mit zähen Strähnen. Die Farbe steuert die Emission, deshalb leuchtet auch im Licht der Höhle nur,
   was offen glüht. In Skripten steht die Zeit still.
+- **Aussehen und Licht getrennt** (`LAVA_SEEN`): Im Bild erscheint nur ein gutes Drittel der Emission, sonst wird die Lava durch die
+  Augenanpassung in Höhlen gelblich weiß. Ihr Licht auf die Höhle bleibt voll. Testszene `scenes/lava.json`, Bookmarks `lavafall`, `lavastrom`.
 - **Körper**: In Lava kommt man nur mit einem Fünftel der Geschwindigkeit voran, sinkt langsam bis zur Hüfte ein und wird dann getragen
   (`Locomotion::lavaSpeed`). Schaden gibt es erst mit Lebenspunkten.
 - **Seen**: Alle lavahaltigen Regionen eines Blocks (4 × 4 Regionen, 880 m) und einer Höhenlage teilen einen Spiegel. Etwas mehr als die Hälfte
@@ -204,3 +206,16 @@ Mittelhöhe jeder Region, Seen endeten an Biomgrenzen als senkrechte Wand.
 - **Fälle** (`lavaFallsNear`): höchstens einer je 34-m-Zelle über einem See, aus einem Loch in der Decke, 5 bis 42 m hoch.
 - Werkzeug `lavacheck.cpp`: Lavaanteil im Gürtel, Dichtigkeit, Kameraplätze.
 - Offen: echtes Fließen (Simulation), Schaden und Hitze, Hitzeflimmern, Klang (Blubbern, Fälle), Lava trifft Wasser.
+
+## D-H12 – Hängender Bewuchs: Moos, Bartflechten und Lianen in Höhlen und an Bäumen
+Wunsch des Nutzers (2026-12-22): hängendes Moos, Lianen und hängende Vegetation, wo es Sinn ergibt. (D-H11 ist der Schlund.)
+- **Höhlen**: zwei neue Deko-Arten für die Decke in `caves.json`: `beard` (ausgefranster Vorhang aus einzelnen Strähnen) und `lianas`
+  (lange beblätterte Stränge, manche von Halt zu Halt gespannt). Jedes belebte Untergrundbiom hat eigene Farben und Mengen: Mooshöhlen
+  und Regenwaldhöhlen viel, Wurzelhöhlen Haarwurzeln, Leuchtgrotte mit leuchtenden Spitzen, Insektenbau Seide. Eis, Lava und Kristall bleiben kahl.
+- **Bäume** (`worldgen.json` → `hanging`): Beim Backen merkt sich jede Baumvariante Haltepunkte unter Ästen und Laub. Beim Stempeln
+  entscheidet der Standort, was daran hängt: Bartflechten im Kühlen und Feuchten, Moosbehang in feuchten milden Lagen, Lianen im Warmen.
+  Maßstab sind Bodenfeuchte, Jahresniederschlag und Jahresmittel. Im Regenwald reicht die nasse Luft. `structures.json` → `"hanging"` ist die Menge je Baumart
+  (uralte Bäume mehr, junge weniger).
+- Büschelweise statt gleichmäßig: Manche Äste hängen voll, andere bleiben frei.
+- Alle neuen Materialien sind Pflanzen, man läuft hindurch. Gezeichnet in den Ebenen 0 und 1, weiter weg wären die Strähnen zu dick.
+- Offen: Schwingen im Wind; `sway` rechnet mit der Höhe über dem Pflanzenfuß und passt nicht für Hängendes.

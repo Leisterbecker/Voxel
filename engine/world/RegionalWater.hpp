@@ -28,9 +28,10 @@ namespace vox {
 namespace hydro {
 // Priority-flood (Barnes 2014): fills depressions, returns receivers (drainage tree), pop order (outlets first) and
 // filled heights. Outlets are the grid border and every cell below its outlet level (`outlet` per cell, or `sea`
-// everywhere if null): the sea, and lakes of the regional water map (D-G25).
+// everywhere if null): the sea, and lakes of the regional water map (D-G25). With `cellHash` water crosses flats and filled
+// basins along random winding ways (first-passage percolation) instead of straight lines (D-G32).
 void priorityFlood(const std::vector<float>& h, int n, float sea, std::vector<float>& filled, std::vector<int>& recv,
-                   std::vector<int>& order, const float* outlet = nullptr);
+                   std::vector<int>& order, const float* outlet = nullptr, const u64* cellHash = nullptr);
 } // namespace hydro
 
 // Water style of a landscape (D-G26): factors on the hydrology's rules at a position, blended across region borders.
@@ -47,6 +48,8 @@ struct WaterStyle {
     float fen = 0.0f;     // 0..1: wetness of flat valley floors with much drainage (fen, carr woodland)
     float minRain = 1.0f; // factor on the rain a basin needs to hold water (low: fed by snow melt, D-G27)
     float bog = 0.0f;     // 0..1: share and strength of wide, levelled moors on gentle ground (D-G28)
+    float erosion = 1.0f; // factor on the stream erosion (hard rock below 1, D-G32)
+    float talus = 1.0f;   // factor on the steepest valley side erosion leaves (hard rock above 1, D-G32)
     float flood = 1.0f;   // factor on the width of floodplains along rivers (0 = none, D-G28)
 };
 using WaterStyleFn = std::function<WaterStyle(double x, double z)>;

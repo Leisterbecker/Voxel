@@ -55,14 +55,22 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
 - **E3** (D-U6): Wracks (Kogge, Langschiff, Kahn), Ruinen (Turm, Säulenhalle, Kirchturm), Treibgut, Schatztruhe;
   `underwaterFindsNear`. Testszene `scenes/wrecks.json`.
 
+- **E4** (D-U7): warmes Meer nach Wassertemperatur der Planetenkarte: Saumriff (Riffdach, Riffwand, Sandrinnen), Lagune
+  (Korallensand, Seegras, Korallenköpfe), Korallengarten (Fleckenriffe); Geweih-, Tisch-, Hirn-, Poren-, Fächer- und
+  Weichkorallen, Elchgeweih-, Säulen-, Salat- und Peitschenkorallen, Anemonen, Schwämme, Riesenmuscheln (selten mit
+  Perle), Seegurken; Korallenstöcke und -köpfe, Riffbögen, Überhänge, Riffgrotten; türkises Wasser `tropical`. Testszene
+  `scenes/reef.json` (≈ 730 km SO vom Start). Atolle und Barriereriffe später mit E5.
+- D-U8: Farbinseln in den Nordseeriffen (Juwelenanemonen, Tote Mannshand, bunte Schwämme), sonst gedämpft.
+
 ## Etappen (vom Nutzer gewählt, 22.12.)
 
 E0 Auslagerung (bitgleich) + Testwerkzeuge → E1 Seen und Flüsse unter Wasser → E2 kühles Küstenmeer (Seegras, Tang,
-Felsriff, Muschelbank, Rippel) → E3 Wracks und versunkene Ruinen. Danach warmes Meer, Tiefe, Eismeer.
+Felsriff, Muschelbank, Rippel) → E3 Wracks und versunkene Ruinen → E4 warmes Meer (Korallenriffe). Danach Tiefe, Eismeer.
 
 ## Unterwassersicht (rendering)
 
-**Stand: Stufe 1, das Fenster aus Stufe 2 (D-R19), Kaustiken und Schwebeteilchen (Stufen 3 und 5, D-R20) sind umgesetzt.** Farbe und Trübung je Gewässer stehen in
+**Stand: Stufe 1, das Fenster aus Stufe 2 (D-R19), Kaustiken und Schwebeteilchen (Stufen 3 und 5, D-R20),
+Lichtstrahlen und Wasserlinie (Stufen 4 und 7, D-R21) sind umgesetzt.** Farbe und Trübung je Gewässer stehen in
 `assets/underwater.json` → `media` (Wahl nach Biom, sonst Gewässerart) und dürfen von underwater geändert und ergänzt werden.
 
 Ausgangslage vor D-R19 (`raymarch.comp`): Von oben sieht man durch die Oberfläche den Grund, gedämpft mit festen

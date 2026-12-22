@@ -18,7 +18,7 @@ constexpr LayerInfo LAYERS[] = {
     {"biomes", "Biome"},         {"height", "Hoehe"},         {"temperature", "Temperatur"},
     {"humidity", "Feuchte"},     {"underground", "Untergrundbiome"}, {"caves", "Hoehlen-Querschnitt"},
     {"moisture", "Bodenfeuchte"}, {"soil", "Boden"},           {"aspect", "Exposition"},
-    {"region", "Landschaftsraeume"}, {"stands", "Waldbestaende"},
+    {"region", "Landschaftsraeume"}, {"stands", "Waldbestaende"},     {"rock", "Gestein"},
 };
 
 struct Stop {
@@ -212,6 +212,13 @@ void renderMapTile(const WorldGenerator& gen, const MapLayerParams& params, i64 
                 if (water) c = waterColor;
                 break;
             }
+            case MapLayer::Rock: { // rock provinces (D-G32), strong hillshade: the relief style belongs to the rock
+                const LandscapeMap* lm = gen.rocks();
+                c = lm && s.rock != 255 ? lm->type(s.rock).mapColor : vec3(0.6f);
+                c *= 0.35f + 0.85f * lambert;
+                if (water) c = waterColor;
+                break;
+            }
             case MapLayer::Underground:
             case MapLayer::Caves: {
                 const CaveSample& cs = caves[i + j * size];
@@ -293,6 +300,12 @@ std::vector<MapLegendEntry> mapLegend(const WorldGenerator& gen, const MapLayerP
     case MapLayer::Stands:
         for (const auto& st : gen.standTypes()) out.push_back({st.mapColor, st.label});
         out.push_back({vec3(0.72f, 0.72f, 0.6f), "kein Wald"});
+        break;
+    case MapLayer::Rock:
+        if (const LandscapeMap* lm = gen.rocks())
+            for (int i = 0; i < lm->typeCount(); ++i) out.push_back({lm->type(i).mapColor, lm->type(i).label});
+        else
+            out.push_back({vec3(0.6f), "keine Gesteinskarte (nur mit Planetenkarte)"});
         break;
     case MapLayer::Underground:
     case MapLayer::Caves:

@@ -164,7 +164,7 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
                         "          [--find biome|patch|poi [--pos x,y,z] [--find-radius m]]\n"
                         "          [--orography file.bmp [--pos x,y,z] [--weather name]]\n"
                         "          [--planet-map file.bmp [--planet-layer height|plates|crust|temperature|precipitation|climate] [--map-size px]]\n"
-                        "          [--map-layer biomes|height|temperature|humidity|underground|caves|moisture|soil|aspect|region]\n"
+                        "          [--map-layer biomes|height|temperature|humidity|underground|caves|moisture|soil|aspect|region|stands|rock]\n"
                         "          [--map-depth m | --map-y m] [--exec \"befehl; befehl\"] [--script datei]\n"
                         "          [--scene szene.json [--out ordner]] [--bookmark name] [--compare a b [--out ordner]]\n"
                         "          [--audio-test seconds [--gait sneak|walk|run] [--jump-every s] [--audio-device]] [--audio-out mix.wav]\n"
@@ -230,6 +230,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         renderer_.mistDensity = wf->value("mist", renderer_.mistDensity);
         renderer_.caustics = wf->value("caustics", renderer_.caustics);
         waterSpecks_ = wf->value("specks", waterSpecks_);
+        waterShafts_ = wf->value("shafts", waterShafts_);
     }
     if (const auto sr = rs.find("snowRelief"); sr != rs.end() && sr->is_object()) {
         renderer_.snowRelief = sr->value("strength", renderer_.snowRelief);
@@ -257,6 +258,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         const nlohmann::json wj = loadJson("weather.json");
         weather_.load(wj);
         if (wj.contains("orography")) orography_.params.load(wj.at("orography"));
+        if (wj.contains("mountainClouds")) mountainClouds_.params.load(wj.at("mountainClouds"));
         // Weather simulation (D-W9): the game's default source; scripts and screenshots keep the day schedule
         // (stable regression images) unless --weather sim asks for it.
         if (wj.contains("simulation")) {
@@ -413,7 +415,7 @@ void Game::setConsoleOpen(bool open) {
 // Overlays that need the mouse (map, console) release it; closing the last one captures it again.
 void Game::updateMouseCapture() {
     if (!options_.screenshot.empty() || options_.hidden || scripted_) return;
-    window_->setMouseCaptured(!map_->fullscreen() && !console_->isOpen());
+    window_->setMouseCaptured(!map_->fullscreen() && !console_->isOpen() && !playerUiOpen());
 }
 
 void Game::updateEditing(const Input& in, const dvec3& eye, const vec3& fwd) {
@@ -426,7 +428,10 @@ void Game::updateEditing(const Input& in, const dvec3& eye, const vec3& fwd) {
     const bool dig = in.mouseDown[0], build = in.mouseDown[1];
     if (!(dig || build) || (now < editCooldown_ && !(in.mousePressed[0] || in.mousePressed[1]))) return;
     editCooldown_ = now + 0.12;
-    if (avatar_) avatar_->anim().action = 1.0f; // arm swing (D-P1)
+    if (avatar_) { // arm swing (D-P1): the right hand digs, the left hand places (D-P2)
+        avatar_->anim().action = 1.0f;
+        avatar_->anim().actionArm = dig ? 1 : 0;
+    }
     const dvec3 center = dvec3(target_->voxel) + 0.5;
     if (dig) {
         if (playerAudio_) playerAudio_->onDig(target_->material, center);
@@ -437,6 +442,9 @@ void Game::updateEditing(const Input& in, const dvec3& eye, const vec3& fwd) {
         world_->editSphere(at, brushRadius_, buildMaterials_[buildIndex_]);
     }
 }
+
+// Within this distance (m) of the surface the picture may show both sides of it: lens (WATER_LENS in water.glsl) + waves.
+static constexpr float WATERLINE_REACH = 0.25f;
 
 void Game::updateWaterView(const dvec3& eye, float dt) {
     WaterView& w = waterView_;
@@ -472,19 +480,32 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
     const bool cave = eye.y < static_cast<double>(w.column.height) - 2.0 / voxelSize_;
     w.light = cave ? 0.0f : 1.0f;
     const bool open = !cave && eye.y < static_cast<double>(w.column.water);
-    w.under = open ? wet(v) : materials_->isWater(world_->voxel(v)); // in lava one sees nothing but lava (D-H10)
-    if (!w.under) return;
-    if (open) {
-        // Topmost voxel of the water in this column (the level is a fraction of a voxel).
-        i64vec3 p(v.x, static_cast<i64>(std::floor(w.column.water)) + 2, v.z);
-        while (p.y > v.y && !materials_->isLiquid(world_->voxel(p))) --p.y;
-        w.top = static_cast<double>(p.y + 1);
-        if (p.y == v.y) w.top = std::max(w.top, static_cast<double>(w.column.water)); // not loaded or plants up to the top
+    w.mode = 0.0f;
+    if (open ? wet(v) : materials_->isWater(world_->voxel(v))) { // in lava one sees nothing but lava (D-H10)
+        if (open) {
+            // Topmost voxel of the water in this column (the level is a fraction of a voxel).
+            i64vec3 p(v.x, static_cast<i64>(std::floor(w.column.water)) + 2, v.z);
+            while (p.y > v.y && !materials_->isLiquid(world_->voxel(p))) --p.y;
+            w.top = static_cast<double>(p.y + 1);
+            if (p.y == v.y) w.top = std::max(w.top, static_cast<double>(w.column.water)); // not loaded or plants up to the top
+        } else {
+            i64vec3 p = v;
+            while (p.y < v.y + 512 && wet(p)) ++p.y;
+            w.top = static_cast<double>(p.y);
+        }
+        w.mode = 1.0f;
     } else {
-        i64vec3 p = v;
-        while (p.y < v.y + 512 && wet(p)) ++p.y;
-        w.top = static_cast<double>(p.y);
+        // Just above the surface? Then the waterline may cross the picture (D-R21).
+        const i64 reach = static_cast<i64>(std::ceil(WATERLINE_REACH / voxelSize_));
+        for (i64 d = 1; d <= reach && w.mode == 0.0f; ++d)
+            if (materials_->isWater(world_->voxel(v - i64vec3(0, d, 0)))) {
+                w.top = static_cast<double>(v.y - d + 1);
+                w.mode = 0.5f;
+            }
     }
+    const double above = (eye.y - w.top) * voxelSize_;
+    if (w.mode > 0.0f && std::abs(above) < WATERLINE_REACH) w.mode = 0.5f;
+    else if (above > 0.0) w.mode = 0.0f;
 }
 
 FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time, float skyTime) {
@@ -563,7 +584,7 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
     }
     updateWaterView(eye, ImGui::GetIO().DeltaTime);
     u.water = vec4(static_cast<float>(waterView_.top - static_cast<double>(origin.y)),
-                   waterView_.under && (features & FEATURE_WATER) ? 1.0f : 0.0f, waterView_.light, 0.0f);
+                   (features & FEATURE_WATER) ? waterView_.mode : 0.0f, waterView_.light, waterShafts_);
     u.waterAbsorb = vec4(waterView_.medium.absorb, renderer_.caustics);
     u.waterScatter = vec4(waterView_.medium.scatter, waterSpecks_ * std::clamp(waterView_.medium.scatter.g / 0.18f, 0.5f, 1.6f));
     u.taa = vec4(0.0f, 0.0f, taa_ ? 1.0f : 0.0f, 0.1f);
@@ -953,11 +974,13 @@ int Game::run() {
         if (input.keyPressedRaw(SDL_SCANCODE_GRAVE) || input.keyPressedRaw(SDL_SCANCODE_F4)) setConsoleOpen(!console_->isOpen());
         if (input.keyPressedRaw(SDL_SCANCODE_ESCAPE)) {
             if (console_->isOpen()) setConsoleOpen(false);
+            else if (playerUiOpen()) closePlayerUi(); // menu / inventory (D-P4)
             else if (map_->fullscreen()) setMapOpen(false);
             else window_->setMouseCaptured(false);
         }
         if (input.keyPressed(SDL_SCANCODE_M) && !io.WantTextInput) setMapOpen(!map_->fullscreen());
         if (!window_->mouseCaptured() && input.mousePressed[0] && !io.WantCaptureMouse && !automated && !map_->fullscreen() &&
+            !playerUiOpen() &&
             !console_->isOpen()) {
             window_->setMouseCaptured(true);
             input.mousePressed[0] = false;
@@ -1009,6 +1032,19 @@ int Game::run() {
             const bool pools = w.fogDensity > 0.0f && fogValleys_ && valleyFog_.surface(fogTopHere_, w.fogTop, w.fogValley);
             sky_.setValleyFog(pools ? &valleyFog_ : nullptr);
             if (pools) fogTopHere_ = valleyFog_.topAt(dvec2(p.x, p.z), fogTopHere_);
+            // Banner clouds on summits, bands along the slopes (D-W31).
+            mountainClouds_.update(dvec2(p.x, p.z), dt,
+                                   [gen = generator_.get()](float* out, dvec2 c, int n, float spacing) {
+                                       VOX_PROFILE_SCOPE("Bergwolken");
+                                       gen->broadHeights(out, c, n, spacing);
+                                   },
+                                   [gen = generator_.get(), vs = static_cast<double>(voxelSize_)](double x, double z) {
+                                       return static_cast<float>(gen->climateAt(x / vs, z / vs).height * vs);
+                                   },
+                                   [this](std::function<void()> job) { jobs_->submit(1000.0f, std::move(job), "Bergwolken"); });
+            const WorldSettings& ws = world_->settings();
+            sky_.setMountainClouds(&mountainClouds_, dvec2(p.x, p.z),
+                                   0.5f * voxelSize_ * static_cast<float>(ws.grid.x * CHUNK_SIZE) * static_cast<float>(1 << (ws.levels - 1)));
             // Sun path by season (D-W14): the simulation's calendar, also when it does not drive the weather.
             if (const WeatherSim* sim = weather_.simulation(); sim && sim->loaded()) {
                 const double t = weather_.gameTime(hour_);
@@ -1064,7 +1100,7 @@ int Game::run() {
             }
         }
         sky_.freezeDrift = animTime_ >= 0.0f; // like the cloud animation: fixed in scripts (identical images)
-        sky_.update(dt, weather_.state());
+        sky_.update(dt, hour_, weather_.state());
         {
             VOX_PROFILE_SCOPE("Baumschwingung");
             // Trees in the wind (D-R18): collected around the camera in a job, each an oscillator driven by the gusts.
@@ -1126,7 +1162,7 @@ int Game::run() {
         }
         players_->control(tr, pc, registry_.get<Locomotion>(player_), input, window_->mouseCaptured(), time);
         auto& rig = registry_.get<player::CameraRig>(player_);
-        if (input.keyPressed(SDL_SCANCODE_V)) rig.thirdPerson = !rig.thirdPerson;
+        if (inputMap_.pressed(input, "toggleView")) rig.thirdPerson = !rig.thirdPerson;
         if (forceCrouch_) pc.sneaking = true;
         players_->updateStance(body, pc, *world_, *materials_, camera_->settings().crouchHeight);
         camera_->beforeStep(rig, body);
@@ -1162,6 +1198,7 @@ int Game::run() {
             cf.dt = dt;
             view_ = camera_->update(rig, *avatar_, tr, body, pc, *world_, cf);
         }
+        updateInteraction(input); // usable objects (D-P3)
         const dvec3 eye = view_.eye;
         const vec3 fwd = view_.forward;
         updateFogBase(eye, dt);
@@ -1209,17 +1246,13 @@ int Game::run() {
                 profiler_.draw(profilerContext());
                 inspector_.draw(inspectorContext());
             }
+            if (!map_->fullscreen()) drawInteractionUi(dt);
             console_->draw(); // last: on top of all other windows
         }
         ImGui::Render();
         creatureInstances_.clear();
         if (creatures_ && creatures_->rendererBound()) creatures_->renderInstances(registry_, eye, 60.0, creatureInstances_);
-        {
-            const auto& rig = registry_.get<player::CameraRig>(player_);
-            if (avatar_->bound() && camera_->bodyVisible(rig, registry_.get<PlayerControl>(player_)))
-                avatar_->appendInstances(camera_->bodyFeet(registry_.get<Transform>(player_), registry_.get<CharacterBody>(player_)),
-                                         voxelSize_, rig.thirdPerson, creatureInstances_);
-        }
+        appendPlayerInstances(creatureInstances_); // body, held items, props (D-P1–D-P3)
         renderer_.setInstances(creatureInstances_); // creatures + player body (an instance provider, e.g. the demo, wins)
         phase.emplace(PH_RENDER);
         renderer_.render([&] {

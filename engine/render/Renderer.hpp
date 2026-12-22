@@ -50,7 +50,8 @@ struct FrameUniforms {
     vec4 cursor;     // xyz: brush center (relative, level-0 voxels), w: brush radius (0 = off)
     vec4 lantern;    // rgb: color * intensity, w: range (voxels)
     // Filled by the Renderer: previous frame's camera for reprojection.
-    vec4 prevCamPos;  // xyz: relative to the current render origin, w: history valid (0/1)
+    vec4 prevCamPos;  // xyz: relative to the current render origin, w: 0 = no history, else how many frames of
+                      // light may be averaged at most (1 = the old light is worthless, D-R22)
     vec4 prevForward; // w: tan(fovY / 2)
     vec4 prevRight;   // w: aspect ratio
     vec4 prevUp;
@@ -90,8 +91,9 @@ struct FrameUniforms {
     vec4 trees;          // swaying trees (filled by the Renderer, D-R18): xy: corner of the tree map (level-0 units, x/z),
                          // z: its texel (level-0 units, 0 = off), w: highest tree top (relative)
     vec4 treeFlutter;    // xy: render origin mod 64 m (m), z: flutter of the foliage (level-0 units)
-    vec4 water;          // water as a medium (D-R19): x: surface above the camera (relative), y: 1 = camera under water,
-                         // z: daylight reaching the water here (0 in caves)
+    vec4 water;          // water as a medium (D-R19): x: surface above the camera (relative), y: 1 = camera under water, 0.5 = close to
+                         // the surface: per pixel (divingAt),
+                         // z: daylight reaching the water here (0 in caves), w: shafts of light (0 = off)
     vec4 waterAbsorb;    // light absorbed per meter; w: strength of the caustics (D-R20)
     vec4 waterScatter;   // light scattered per meter; w: share of cells with a drifting speck (D-R20)
     vec4 chasm;          // chasm near the camera (chasm.glsl, D-H11): xyz: centre of its rim relative to the camera (m),
@@ -308,6 +310,7 @@ private:
     bool historyValid_ = false;
     u32 historyIndex_ = 0;
     FrameUniforms prev_{};
+    vec3 prevSunDir_{0.0f};
     Buffer screenshotBuffer_;
     std::filesystem::path screenshotPath_;
     bool screenshotCopied_ = false;

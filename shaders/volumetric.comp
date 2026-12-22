@@ -12,6 +12,42 @@
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 #include "common.glsl"
+#include "water.glsl"
+
+// Under water (D-R21): only the sun light scattered by the water, with its shadows and shafts; the rest is analytic
+// (composite.comp).
+vec3 sunInWater(vec3 rd, float dist, float jitter) {
+    vec3 day = waterDaySun(rd) * U.water.z;
+    if (dot(day, vec3(1.0)) < 1e-6) return vec3(0.0);
+    vec3 c = U.waterAbsorb.rgb + U.waterScatter.rgb, k = waterDownK();
+    vec3 camW = cameraWorldMeters();
+    float depth = max((U.water.x - U.camPos.y) * U.camPos.w, 0.0);
+    float still = smoothstep(0.05, 0.3, U.sunDir.y) * smoothstep(0.35, 0.85, cloudShadow(camW)); // as for the caustics
+    int steps = max(2 * int(A.volume.x), 12);
+    // Outside of Snell's window the surface mirrors the water: the ray goes on downwards. Its end needs no test, below the
+    // ground everything lies in shadow.
+    float tMirror = 1e9, mirror = 1.0;
+    vec3 down = rd;
+    if (rd.y > 1e-4 && dist > 0.95 * depth / rd.y - 0.3) {
+        tMirror = depth / rd.y;
+        mirror = 1.0 - smoothstep(0.6, 0.67, rd.y);
+        dist = mirror > 0.0 ? WATER_SHAFT_RANGE : min(dist, tMirror);
+        down = reflect(rd, waterWaveNormal(waterPlane((U.camPos.xyz + rd * (tMirror / U.camPos.w)).xz)));
+        down.y = min(down.y, -1e-3);
+    }
+    vec3 sum = vec3(0.0);
+    for (int i = 0; i < steps; ++i) {
+        float a = float(i) / float(steps), b = float(i + 1) / float(steps);
+        float u = a + (b - a) * jitter, t = dist * u * u;
+        vec3 way = t > tMirror ? rd * tMirror + down * (t - tMirror) : rd * t;
+        float d = max(depth - way.y, 0.0);
+        vec3 p = U.camPos.xyz + way / U.camPos.w;
+        float beam = mix(1.0, waterBeams(waterPlane(p.xz), d), 0.8 * still * smoothstep(0.0, 0.6, d) * exp(-0.06 * d));
+        if ((U.flags.x & FEATURE_SHADOWS) != 0u) beam *= sunShadowMapVisibility(camW + way);
+        sum += exp(-c * t - k * d) * (dist * (b * b - a * a) * mix(1.0, beam, U.water.w) * (t > tMirror ? mirror : 1.0));
+    }
+    return U.waterScatter.rgb * 0.1 * day * sum;
+}
 
 void main() {
     ivec2 blk = ivec2(gl_GlobalInvocationID.xy);
@@ -27,7 +63,8 @@ void main() {
         imageStore(volumeLight[curBuf()], blk, vec4(0.0, 0.0, 0.0, 1.0));
         return;
     }
-    float range = A.volume.y;
+    bool water = fogDist >= 0.0 && U.water.w > 0.0 && divingAt(px, size);
+    float range = water ? WATER_SHAFT_RANGE : A.volume.y;
     float distM = fogDist >= 0.0 ? fogDist * vs : 1e9; // sky: up to the range
     float tEnd = min(distM, range);
     vec3 rd = cameraRay(vec2(px), size);
@@ -45,7 +82,7 @@ void main() {
     uint hp = hash32(uint(blk.x) * 1973u ^ hash32(uint(blk.y) * 9277u ^ 11u * 26699u));
     float jitter = fract(float(hp & 0xFFFFu) / 65536.0 + float(uint(U.origin.w) % 1024u) * 0.6180339887);
     float inv = 1.0 / float(steps);
-    for (int i = 0; i < steps; ++i) {
+    for (int i = 0; i < steps && !water; ++i) {
         // Quadratic spacing (denser near the camera), one jittered sample per segment.
         float a = float(i) * inv, b = float(i + 1) * inv;
         float u = a + (b - a) * jitter;
@@ -66,9 +103,11 @@ void main() {
         T *= stepT;
     }
     vec4 result = vec4(S, T);
+    if (water) result = vec4(sunInWater(rd, tEnd, jitter), 1.0);
 
     // Temporal accumulation: reproject the end point of the integrated segment. History is used if the previous
     // frame's segment at that pixel ended at about the same distance (no smearing across depth edges).
+    bool averaged = false;
     if (U.prevCamPos.w > 0.5) {
         vec3 pEnd = U.camPos.xyz + rd * (tEnd / vs);
         vec3 d = pEnd - U.prevCamPos.xyz;
@@ -82,12 +121,17 @@ void main() {
                 vec4 prevPos = imageLoad(gPos[prevBuf()], min(q * 2, size - 1));
                 float prevDist = prevPos.w >= 0.0 ? length(prevPos.xyz + vec3(U.temporal.xyz) - U.prevCamPos.xyz) * vs : 1e9;
                 float expect = length(d) * vs;
-                if (abs(min(prevDist, range) - expect) < 0.08 * expect + 0.5) {
+                // Rays that leave through the water surface have no position; next to each other they go the same way.
+                bool mirrored = water && prevPos.w < 0.0 && imageLoad(gPos[curBuf()], px).w < 0.0;
+                if (mirrored || abs(min(prevDist, range) - expect) < 0.08 * expect + 0.5) {
                     vec4 hist = imageLoad(volumeLight[prevBuf()], q);
-                    result = mix(hist, result, 0.12);
+                    result = mix(hist, result, max(0.12, 1.0 / U.prevCamPos.w)); // the sun jumped: only the new light
+                    averaged = U.prevCamPos.w > 2.0;
                 }
             }
         }
     }
+    // Nothing to average yet (edge of a moving picture): more samples in the water, whose shafts would be grainy.
+    if (water && !averaged) result.rgb = (result.rgb + sunInWater(rd, tEnd, fract(jitter + 0.333)) + sunInWater(rd, tEnd, fract(jitter + 0.667))) / 3.0;
     imageStore(volumeLight[curBuf()], blk, result);
 }

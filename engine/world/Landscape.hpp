@@ -31,6 +31,10 @@ struct LandscapeType {
     // Soft climate windows at the seed (lo, hi, soft edge): annual mean (deg C at the land height), precipitation
     // (mm/a), planet elevation (m).
     vec3 temperature{-100, 100, 1.5f}, precipitation{0, 1e6f, 100}, elevation{-1e5f, 1e5f, 100};
+    // Rock provinces (D-G32) ask the tectonics too: annual mean at sea level (deg C) and distance to a plate boundary
+    // (km); `boost` multiplies the weight within `boostKm` of a boundary (volcanoes). Open windows change nothing.
+    vec3 seaTemperature{-100, 100, 1.5f}, boundaryKm{0, 1e6f, 50};
+    float boost = 1.0f, boostKm = 150.0f;
     float size = 1.0f;     // seed weight factor (larger or smaller regions)
     float cohesion = 1.0f; // factor on the chance that a neighbouring seed takes over this character
     nlohmann::json effects; // the type's JSON; the world generator reads the effects it knows
@@ -44,9 +48,10 @@ struct LandMix {
     u32 region = 0; // index of the nearest seed (identifies the region, for maps and the inspector)
 };
 
+// The same partition serves two maps: landscape types (biomes.json "landscapes") and rock provinces (worldgen.json
+// "geology", D-G32, Geology.cpp), each with its own seed ("salt").
 class LandscapeMap {
 public:
-    // `def` = biomes.json "landscapes".
     LandscapeMap(const nlohmann::json& def, const PlanetMap& planet, int seed);
 
     // Types at planet coordinates (meters). Pure, thread-safe.

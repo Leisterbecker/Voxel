@@ -117,6 +117,13 @@ Game::LoadedAssets Game::loadAssets() const {
     } catch (const std::exception& e) {
         log::error("player.json: {} (Spielerkoerper ohne Farben)", e.what());
     }
+    try {
+        // Colors of the items the player can hold (D-P2).
+        player::ItemLibrary::addMaterials(
+            *a.materials, nlohmann::json::parse(paths::readText(paths::asset("items.json")), nullptr, true, true));
+    } catch (const std::exception& e) {
+        log::error("items.json: {} (Gegenstaende ohne Farben)", e.what());
+    }
     return a;
 }
 
@@ -204,6 +211,7 @@ bool Game::reloadAssets(bool forceRebuild) {
     map_->setGenerator(*a.generator); // stops jobs that use the old generator
     world_.reset();                   // waits for its generation jobs
     valleyFog_.reset();
+    mountainClouds_.reset();
     orography_.reset();               // waits for its job that reads the old generator
     treeWind_.reset(); // like the orography: waits for its job
     generator_ = std::move(a.generator);

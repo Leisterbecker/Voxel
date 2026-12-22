@@ -768,3 +768,56 @@ nach Regeln, kein Sonderplatz am Dorf.
 - Nur mit Planetenkarte (`planetOnly`), sonst sind die erzeugten Chunks bitgleich.
 - **Verworfen**: Urwald als große Gebiete (1,5 km) und schlanke, nur hohe Riesen (Wunsch des Nutzers).
 - Offen: Unter dichtem Kronendach ist es im Renderer zu dunkel, weil Blätter kein Licht durchlassen (Wunsch an Rendering).
+
+## D-G32 Gesteinsprovinzen: Fels, Schichten und Reliefstil
+Ziel: Landschaften unterscheiden sich vom Untergrund her, wie in der Natur: Kalk mit Felsstufen, runde Granitdome, enge Kerbtäler
+im Schiefer. Vorher bestand die Welt fast überall aus denselben zwei Grautönen, und alle Berge hatten dieselbe Form.
+- **Gesteinskarte** (`Geology.cpp`, `worldgen.json` → `geology`): zweite Regionenkarte mit eigenem Startwert (`LandscapeMap` wie D-G23,
+  Zellen 15 km, 15–70 km große Provinzen). 13 Gesteine nach Planetenhöhe, Klima auf Meereshöhe und Nähe zu Plattengrenzen:
+  Mergel, Moräne, Sander, Löss, Buntsandstein, Quadersandstein, Kalk, Kreide, Granit, Gneis, Schiefer, Basalt, Dolomit.
+  Die Landschaftsräume bleiben, wo sie sind; einige verlangen ein Gestein (`effects.rock`: Karst-Hochfläche → Kalk, Seenplatte und
+  Moorland → Moräne, Heide und Kiefern-Sandplatte → Sander).
+- **Schichten**: eigene Gesteinsfarben, Schichtdicke, Wellen und Falten je Gestein. Steile Wände zeigen die Schichten statt eines
+  einzigen Felsmaterials. Lose Steine, Blöcke und Felsnadeln bestehen aus dem Gestein der Umgebung (`structures.json` → `localRock`).
+  Badlands behalten ihre eigenen Schichten (`ownRock`) und stehen nur auf weichem Schichtgestein (`badlands`), sonst wächst dort Wiese. An der Grenze zweier Gesteine verzahnen sich die Farben.
+- **Reliefstil** (`relief`, über die breiten Grenzen weich überblendet): `rugged` (hartes Gestein bildet Mittelgebirge, weiches bleibt
+  flach), `dome` (runde Kuppen, Kerbtäler), `wall` (ein Teil der Höhe wird in einer Wand gewonnen: Schichtstufe, Felswand), `bench` (harte
+  Schichten als Stufen, seitlich auslaufend), `towers` (Dolomittürme über den Wänden), Breite der Talböden, Schärfe der Grate.
+- **Wasser und Boden**: Kalk hat wenige Bäche und viele Karstquellen, Moräne viele Seen und Weiher. Hartes Gestein bremst die
+  Erosion und hält steilere Talflanken (`erosion`, `talus`), die Flanken bekommen Rippen und Rinnen. Bodenart und Feuchte
+  verschieben sich leicht (`soil`), Pflanzen folgen über die Standortregeln (D-G5).
+- **Tafelberge** (D-G11) stehen nur noch auf Sandstein, Basalt, selten Kalk und in Badlands, vorher auf jedem Untergrund.
+- **Gerade Gräben behoben**: In aufgefüllten Becken liefen Bäche schnurgerade und parallel, weil die Flutung ebene Flächen in
+  Ringen abarbeitet. Wasser quert Ebenes jetzt auf zufällig gewundenen Wegen, die sich vereinigen.
+- **Krater und Nähte behoben**: Seeabflüsse schnitten steile Hänge bis 150 m tief ein; kannte die Nachbarkachel den See nicht, passten
+  die Höhen an der Kachelgrenze nicht zusammen. Bäche schneiden jetzt höchstens 45 m tief (`hydrology.valleys.maxCut`, mal `erosion`), hohe
+  Seitentäler enden als Hängetäler mit Sturzbächen. Der Uferwall fällt mit dem Abstand steiler ab und häuft keinen Schutt
+  mehr am Fuß von Felswänden auf. Messung: `docs/history/worldgen/tools/seam.cpp`.
+- **Startregion**: Der Startwert `salt` ist so gewählt, dass am Start das neutrale Mergelland liegt (Suche: `rocksalt.cpp` bei den
+  Werkzeugen). Kalk liegt 7 km, Quadersandstein 10 km, Löss 15 km, Gneis 16 km, Buntsandstein 18 km und Granit 23 km entfernt.
+  Mühlbach steht 370 m weiter nördlich, weil durch den alten Platz jetzt ein Bach fließt. Bookmarks und Szenen sind nachgezogen.
+- Karte `--map-layer rock`, `inspect` nennt das Gestein, Szene `scenes/geology.json`.
+- **Speicher**: Schichten und Falten nur so tief, wie man sie an Wänden sehen kann (ab 4 m), darunter liegen sie flach und dick.
+  Bricks beim Erstladen am Start 700 statt 1262 MB, im Hochgebirge 695 statt 1511 MB. Ohne diese Grenze füllten Falten das Budget.
+- Kosten: Chunks gleich schnell (Messrauschen ±8 %), Hydrologie-Kacheln rund 13 % langsamer. Ohne Planetenkarte sind die
+  erzeugten Chunks bitgleich.
+- **Verworfen**: Türme aus Gitterrauschen (sichtbares Raster, abflusslose Löcher), Stufen in jeder Schicht (sah nach Höhenlinien aus).
+- Offen, nächster Schritt: Einzelformen je Gestein (Dolinen, Wollsäcke und Blockmeere, Basaltsäulen, Kegel und Maare, Felsenstädte,
+  Drumlins).
+
+## D-G33 Einzelformen je Gestein
+Die Gesteinsprovinzen (D-G32) geben Farbe und Bergform vor, D-G33 setzt die Formen hinein, an denen man ein Gestein erkennt.
+- **Im Grundgelände** (`Landforms.cpp`, `worldgen.json` → `landforms`), die Hydrologie sieht sie: **Vulkankegel** mit oder ohne Krater und
+  **Maare** mit rundem See auf Basalt, gehäuft in Vulkanfeldern; **Drumlins** in der Moräne, Schwärme gestreckter Hügel, alle in
+  Richtung des alten Eisflusses, der sich über einige 10 km langsam dreht.
+- **Nach der Hydrologie, nur auf trockenem Boden**: **Dolinen** in Feldern auf Kalk und Kreide, meist flache Schüsseln, einzelne
+  Einsturzschächte; **Felsenstädte** auf Quadersandstein: ein von Klüften zerschnittenes Plateau mit 14–38 m hohen Blöcken und engen
+  Gassen, am Rand in einzelne Türme aufgelöst. Beide halten Abstand zu Gewässern, damit nichts staut oder ausläuft.
+- **Strukturen** (`pointsOfInterest` mit `rocks`): **Felsburgen** aus Wollsackblöcken auf Granit, **Blockmeere** auf Granit, Gneis und Basalt,
+  **Basaltsäulen** aus sechsseitigen Säulen (Generatoren `tor`, `basalt_columns`).
+- Menge je Gestein: `geology.types[].forms`. Einzelformen zählen nicht als Berg (`Composed::lift`), auf ihnen wächst, was ringsum wächst.
+  Auf den Blöcken der Felsenstadt liegt nackter Fels, nur ein Viertel der Bäume hält sich dort.
+- `pois`, `find` und die Karte kennen Vulkankegel, Maar, Felsburg, Blockmeer und Basaltsäulen. Szene `scenes/landforms.json`,
+  Werkzeug `docs/history/worldgen/tools/landforms.cpp` (listet Vulkane, Felsenstädte und Drumlinschwärme ohne Hydrologie).
+- Kosten: Chunks rund 5 % langsamer, Speicher gleich. Ohne Planetenkarte sind die erzeugten Chunks bitgleich.
+- Offen: Kegelkarst der Tropen (mit den Klimabiomen), Schluchten und Gänge als Höhle unter der Felsenstadt.

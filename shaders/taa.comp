@@ -81,7 +81,12 @@ void main() {
     imageStore(colorHistory[curBuf()], px, vec4(result, 1.0));
     // Rain and snow go on top, outside the history (weather.glsl).
     // Mist at the foot of waterfalls (waterfx.glsl, D-R10) behind the rain and snow.
-    if (U.water.y < 0.5) result = applyPrecipitation(applyFallMist(result, px, size), px, size);
+    if (!divingAt(px, size)) result = applyPrecipitation(applyFallMist(result, px, size), px, size);
     else result = waterSpecks(result, px, size); // under water (D-R20)
+    if (U.water.y > 0.25 && U.water.y < 0.75 && U.flags.y == 0u) { // the rim of water on the lens (D-R21)
+        float d = waterLine(px, size);
+        result = mix(result, result * vec3(0.30, 0.40, 0.45), 1.0 - smoothstep(0.0015, 0.0045, abs(d)));
+        result += 0.18 * (1.0 - result) * (1.0 - smoothstep(0.0, 0.0016, abs(d - 0.0045)));
+    }
     imageStore(outImage, px, vec4(result, 1.0));
 }

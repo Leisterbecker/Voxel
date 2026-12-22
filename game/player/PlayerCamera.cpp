@@ -111,6 +111,7 @@ const CameraView& PlayerCamera::update(CameraRig& rig, PlayerAvatar& avatar, con
     an.swimPhase += dt * (1.6f + 0.6f * speed);
     an.land = rig.landDip;
     an.action = std::max(0.0f, an.action - dt / 0.35f);
+    for (int h = 0; h < 2; ++h) an.hold[h] = approach(an.hold[h], avatar.holding(h) ? 1.0f : 0.0f, 8.0f, dt);
     an.lookYaw = tr.yaw;
     an.lookPitch = tr.pitch;
     // Body heading: follows the look when moving; standing, the feet only turn when the head turns too far.
@@ -163,6 +164,7 @@ const CameraView& PlayerCamera::update(CameraRig& rig, PlayerAvatar& avatar, con
     CameraView& v = rig.view;
     const dvec3 feet = bodyFeet(tr, body);
     v.eye = feet + dvec3(eyeM) / static_cast<double>(voxelSize_);
+    v.head = v.eye;
     v.forward = fwd;
     vec3 right = glm::normalize(glm::cross(fwd, vec3(0, 1, 0)));
     vec3 up = glm::cross(right, fwd);

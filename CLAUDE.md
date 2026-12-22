@@ -35,6 +35,7 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Atmosphere (AtmosphereState = Wetter, WeatherController: Voreinstellungen, Tagesablauf, Überblendung),
                  WorldMap (Kartenkacheln je Ebene, rein CPU, für Ingame-Karte und --map),
                  Landscape (Landschaftsräume mit Charakter, D-G23), Stands (Waldbestände, Urwald, D-G31),
+                 Geology (Gesteinsprovinzen, D-G32), Landforms (Einzelformen, D-G33),
                  Caves (Höhlenschicht, Untergrundbiome, Höhlendeko; Eingänge in CaveEntrances, D-H1, `assets/caves.json`;
                  Tiefenschichten und 3D-Großregionen D-H2, Testszene `scenes/caves.json`), CaveFeatures (Tropfsteine, Kristalle,
                  Pilze … an weltweiten Ankern, D-H4; Kammern mit eigenem Charakter und Herzstück, Wandbewuchs, `rooms`, D-H5,
@@ -45,7 +46,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`; Schaar/Halde D-U2, Seecharaktere D-U3,
                  Unterwasserflora `UnderwaterFlora.cpp` D-U4, Testszene `scenes/underwater.json`; Küstenmeer mit
                  Fels-, Sand- und Mischgrund D-U5, Testszene `scenes/sea.json`; Wracks und Ruinen `UnderwaterWrecks.cpp`,
-                 Fundorte `underwaterFindsNear` D-U6, Testszene `scenes/wrecks.json`)
+                 Fundorte `underwaterFindsNear` D-U6, Testszene `scenes/wrecks.json`; warmes Meer nach Wassertemperatur:
+                 Saumriff, Lagune, Korallengarten, Korallen `UnderwaterReef.cpp` D-U7, Testszene `scenes/reef.json`)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
@@ -63,7 +65,9 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  ProfilerView (F5), Inspector (F6, `inspect`), InstanceDemo (Test-Tiere für D-R3),
                  Movement (Physik aller Körper),
                  creatures/ (Tiere: Arten, Modelle, Utility-AI, Fortbewegung, Katalog, Test; docs/CREATURES.md)
-                 player/ (Spielerkörper als Voxelfigur, Ego-Kamera im Kopf, dritte Person mit V, D-P1)
+                 player/ (Spielerkörper als Voxelfigur, Ego-Kamera im Kopf, dritte Person mit V, D-P1; Gegenstände in der
+                 Hand aus `assets/items.json`, D-P2; benutzbare Objekte mit Taste E, `Usable`/Anbieter, Tasten in
+                 `assets/input.json`, D-P3; Inventar (Tab) und Auswahlmenü, D-P4)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
@@ -116,6 +120,8 @@ assets/          JSON-Daten (siehe README)
   (`structures.json`/`biomes.json`). Kartenebenen `moisture|soil|aspect`, Testszene `scenes/site.json`.
   Moos an der Nordseite beim Stempeln (`worldgen.json` → `moss`), Begleiter (`"companions"`, Pilze am Totholz, D-G6).
   Wildwechsel zum Wasser aus dem Abflussbaum (`hydrology.gameTrails`, `gameTrailsNear()` für Tierwege, D-G7).
+  Hängender Bewuchs an Bäumen (D-H12, `worldgen.json` → `hanging`, Menge je Art `structures.json` → `"hanging"`): Bartflechten, Moos, Lianen nach Feuchte
+  und Jahresmittel; in Höhlen die Deko-Arten `beard` und `lianas` (`caves.json`).
   Kanten (D-G8): `edge` (Waldmantel/Saum, Biome mit `"canopy"`), `scree` (Geröll am Hangfuß), Schilfgürtel `reed_belt`;
   Regeln auch je Vegetationseintrag (`vegetation[].site`).
   Alter (D-G9): Bestandsalter `age`, `fallen_giant` mit Wurzelteller und Jungwuchs, Efeu `"cover"`, Hohlwege
@@ -149,6 +155,15 @@ assets/          JSON-Daten (siehe README)
   Urwald (`primeval_forest`, `primeval_taiga`) als Mikrobiom, häufiger an Steilhängen; uralte Bäume (`*_veteran`, Generatoren
   `tree_veteran`, `tree_conifer_veteran`) auch einzeln in Wäldern und Wiesen. Karte `--map-layer stands`, `inspect`, Szene
   `scenes/stands.json`. Nur mit Planetenkarte.
+* **Gesteinsprovinzen** (D-G32, `engine/world/Geology.cpp`, `worldgen.json` → `geology`): zweite Regionenkarte (`LandscapeMap` mit `salt`) mit 13
+  Gesteinen nach Tektonik, Höhe, Klima. Je Gestein Schichten (`strata`, `fold`; Steilwände zeigen sie), Reliefstil (`relief`: `rugged`,
+  `dome`, `wall`, `bench`, `towers` …), Gewässer-/Erosionsfaktoren, Boden, Tafelberge (`mesas`), lose Steine (`localRock`). Landschaften
+  verlangen ein Gestein mit `effects.rock`, Biome mit `ownRock` behalten ihres. Karte `--map-layer rock`, Szene `scenes/geology.json`; Formen
+  prüft man im Schummerbild: `docs/history/worldgen/tools/hillshade.cpp`. Schichten liegen ab 4 m unter jeder sichtbaren Wand flach und
+  dick (Speicher). Nur mit Planetenkarte.
+* **Einzelformen** (D-G33, `engine/world/Landforms.cpp`, `worldgen.json` → `landforms`, Menge je Gestein `geology.types[].forms`): Vulkankegel, Maare,
+  Drumlins im Grundgelände; Dolinen und Felsenstädte nach der Hydrologie auf trockenem Boden (`Composed::crag`); Felsburgen,
+  Blockmeere, Basaltsäulen als POI mit `rocks`. Szene `scenes/landforms.json`.
 * **Bergland** (D-G24, `massifHeight`, `planet.relief`): Täler/Rücken 3–10 km, 25 m (Ebene) bis 1800 m (Hochgebirge) nach
   Planetenhöhe und Hochlandzonen; Talnetz auf der Nulllinie des Rauschens, Grate nur oben. Altes Gebirgsrauschen × 0,2;
   Fels/Schnee aus Klima und Steilheit (`cliffSlope` je Biom). Testbilder hoher Berge mit Standardeinstellungen, nicht
@@ -208,6 +223,10 @@ assets/          JSON-Daten (siehe README)
   Totalreflexion am Spiegel, Wassernebel im Composite. `shadeHit` in `raymarch.comp` nur einmal aufrufen (Shadergröße).
   Lichtnetze und Schwebeteilchen (D-R20, `waterCaustics`, `waterSpecks`): Netz verpackt in `gDirect.a`, im Composite auf den
   Sonnenanteil des gemittelten Lichts; `renderer.waterFx.caustics`/`specks`.
+  Wasserlinie und Lichtstrahlen (D-R21): Ob ein Pixel durch Wasser sieht, sagt `divingAt(px, size)`, nicht `U.water.y`;
+  Sonnenlicht im Wasser mit Schatten in `volumetric.comp` (`sunInWater`), `renderer.waterFx.shafts`.
+* Uhrzeitsprung (D-R22): `U.prevCamPos.w` = Höchstzahl gemittelter Lichtbilder (0 = keine History), sinkt mit der Bewegung der
+  Sonne je Bild; bei großem Sprung zeichnet `Sky::update` die Wolkenkarte neu, `waitload` wartet darauf.
 * Farben über das Jahr (D-R11): `materials.json` → `"seasons"` (Kurven, bis 4 Stützstellen, `ref` für Varianten) und
   `"season"` je Material; Puffer Binding 31, `seasonColor` in `materialAlbedo`; Phase aus dem Kalender, in Skripten
   0,5 (Hochsommer = eigene Farben), `renderer.season` setzt sie fest.
@@ -282,6 +301,9 @@ assets/          JSON-Daten (siehe README)
   `frontCloudsAt`/`frontMoreAt` (aus, wenn die Umgebung flach ist); CPU: `WeatherController::state()` gilt am Ort,
   `base()` für die Region. Bei manuellem Wetter aus. Test ohne GPU: `--orography karte.bmp --pos x,0,z [--weather name]`;
   Befehl `lift [x z]`, Variablen `orography.*`.
+* Bergwolken (D-W31, `engine/world/MountainClouds.*`, `shaders/mountainclouds.glsl`, `weather.json` → `mountainClouds`): Fahnenwolken
+  im Lee steiler Gipfel (Wind, feuchte Luft), Wolkenbänder an Hängen (nass, ruhig), im Composite bis zur Oberfläche marschiert.
+  Test: `--pos -5950,1060,16480 --look -20,9 --fly`, `lift` listet Gipfel, `clouds.banners`/`clouds.bands` (0 = aus).
 * Talnebel (D-W24, `engine/world/ValleyFog.*`): Höhe der Nebeloberfläche je Tal (64 × 64 × 64 m um den Spieler, Talboden +
   Tiefe nach Relief und `fogValley`), Leser `fogTopAt(xz)` (atmosphere.glsl); entsteht in klaren, ruhigen Nächten und
   löst sich nach Sonnenaufgang auf. `fog.valleys 0` = alte waagerechte Schicht. Dunst zählt ab `hazeBase()` (Region).
@@ -339,9 +361,11 @@ Lichtakkumulation. `stats` zeigt Welt- und GPU-Speicher.
 `./build/voxelgame --map map.bmp --find-caves` prüft die Weltgenerierung in < 2 s ohne GPU.
 `./build/voxelgame --creature-catalog dir` rendert alle Tiervarianten und Posen (CPU, ≈ 2 s);
 `--creature-test 30 [--approach roe_deer --gait sneak]` prüft das Verhalten ohne GPU (sucht Wald am Teich, loggt je Sekunde).
-`./build/voxelgame --player-catalog dir` rendert den Spielerkörper in allen Posen (CPU) und prüft, dass das Ego-Auge
-nicht im Körper steckt; `--camera-log cam.csv` schreibt die Kamera je Bild (Wippen, Neigung, Sichtfeld, Landestoß),
+`./build/voxelgame --player-catalog dir` rendert den Spielerkörper in allen Posen, die Gegenstände und Ego-Ansichten
+(CPU) und prüft, dass das Ego-Auge nicht in Körper oder Werkzeug steckt; `--camera-log cam.csv` schreibt die Kamera je Bild (Wippen, Neigung, Sichtfeld, Landestoß),
 `python3 scripts/plot_camera.py cam.csv kurven.ppm` zeichnet die Kurven; `--third-person` zeigt die Figur.
+Benutzbare Objekte: `usable test` stellt eine Testtruhe hin, `interact [list]` benutzt bzw. listet (mit `--ui` im Bild);
+`menu [n]` wählt im offenen Menü, `give`/`inventory` für das Inventar. Bilder nach Aktionen per `--script` mit `screenshot … ui`.
 `./build/voxelgame --catalog dir [--catalog-filter oak,fern]` rendert alle Strukturvarianten (CPU, < 5 s) nach
 `dir/<id>.bmp`, mit 1,8-m-Figur als Maßstab – für Modellarbeit statt Screenshots im Spiel.
 Streaming-Test: `--fly --move 0,0,40 --move-frames 60` fliegt nach dem Laden und nimmt sofort auf.

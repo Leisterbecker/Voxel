@@ -26,6 +26,21 @@ struct Creature {
     bool caught = false; // taken by a predator this frame: skipped, destroyed at the end of the update
 };
 
+// A school of fish (D-C25): the creature is the school, its Transform the center; the fish are light members that keep
+// a slot in the school's shape, are drawn as instances and can be caught one by one.
+struct SchoolFish {
+    dvec3 pos{0};      // level-0 voxels
+    vec3 vel{0};       // m/s
+    vec3 slot{0};      // place in the school (m, school space: x right, y up, z back)
+    float yaw = 0, pitch = 0, phase = 0, size = 1;
+};
+struct School {
+    std::vector<SchoolFish> fish;
+    float spread = 1.0f;          // current spacing factor (fleeing: wider)
+    double surface = 0, bottom = 0; // water column at the center (level-0 voxels)
+    float depth = 0;              // m below the surface
+};
+
 // Utility AI state.
 struct Brain {
     int action = -1;                 // index into SpeciesDef::actions
