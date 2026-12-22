@@ -504,12 +504,14 @@ private:
         float towers = 0.0f; // m, jagged towers on top of the walls
         float soilRock = 0.0f, soilSand = 0.0f, moisture = 0.0f; // shifts of the site conditions (D-G5)
         float volcanoes = 0.0f, drumlins = 0.0f, sinkholes = 0.0f, city = 0.0f;  // amount of single landforms (D-G33)
-        static RockRelief zero() { return {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}; }
+        float seaCliff = 0.0f, dunes = 0.0f, flats = 0.0f, skerries = 0.0f;     // coast (D-G34): m, 0..1, 0..1, 0..1
+        static RockRelief zero() { return {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}; }
         void add(const RockRelief& o, float w) {
             rugged += w * o.rugged, height += w * o.height, hills += w * o.hills, crest += w * o.crest, valley += w * o.valley;
             dome += w * o.dome, wall += w * o.wall, bench += w * o.bench, towers += w * o.towers;
             soilRock += w * o.soilRock, soilSand += w * o.soilSand, moisture += w * o.moisture;
             volcanoes += w * o.volcanoes, drumlins += w * o.drumlins, sinkholes += w * o.sinkholes, city += w * o.city;
+            seaCliff += w * o.seaCliff, dunes += w * o.dunes, flats += w * o.flats, skerries += w * o.skerries;
         }
     };
     struct Raw {
@@ -521,6 +523,7 @@ private:
         LandMix land;              // landscape types here (D-G23), n = 0 without regions
         double x = 0.0, z = 0.0;   // position (level-0 voxels), for the landscape's biome swaps
         float massif = 0.0f, ridge = 0.0f, upland = 0.0f; // relief noise (D-G24), 0 without the planet map
+        float coast = -1e6f;                              // km to the coast, > 0 at sea (D-G34)
         RockRelief rock;                                  // relief style of the rock (D-G32)
     };
     struct PlanetSample {
@@ -529,6 +532,7 @@ private:
         LandMix land;           // exact per sample, not interpolated
         double x = 0.0, z = 0.0; // position (level-0 voxels)
         float massif = 0.0f, ridge = 0.0f, upland = 0.0f; // relief noise (D-G24), exact per sample
+        float coast = -1e6f;
         RockRelief rock;
     };
     struct Composed {
@@ -1039,6 +1043,22 @@ private:
         u64 seed = 0;
     };
     LandformParams landforms_;
+    // Coasts (D-G34, Coast.cpp). Depths in m, distances in km, sizes in m.
+    struct CoastParams {
+        bool enabled = false;
+        float nearDepth = 26.0f, nearKm = 3.5f, edgeDepth = 150.0f, edgeKm = 32.0f, slopePerKm = 70.0f;
+        vec2 width{0.5f, 1.7f};   // shelf width factor along the coasts
+        float headlandScale = 2400.0f, stackCell = 85.0f, stackChance = 0.3f;
+        vec2 duneHeight{3.0f, 11.0f};
+    };
+    struct CoastForm {
+        float cliff = 0.0f, dunes = 0.0f; // m; 0..1
+    };
+    CoastParams coast_;
+    int dunesBiome_ = -1, beachBiome_ = -1;
+    void loadCoast(const nlohmann::json& def);
+    CoastForm coastForm(double x, double z, const RockRelief& rock) const;
+    float coastHeight(double x, double z, float h, const Raw& r) const;
     mutable std::unordered_map<u64, std::unique_ptr<Volcano>> volcanoes_; // guarded by settlementMutex_
     void loadLandforms(const nlohmann::json& def);
     bool volcanoCandidate(i64 cx, i64 cz, dvec2& center) const;
@@ -1118,7 +1138,9 @@ private:
     struct RockType {
         std::vector<MaterialId> strata;
         float thickness = 25.0f, wave = 0.0f, fold = 0.0f, foldScale = 1.0f; // voxels
+        float fault = 0.0f, faultScale = 1.0f; // voxels: throw of the faults and distance between them
         float cliffSlope = 1.0f;      // factor on the biome's cliffSlope: brittle rock shows on gentler slopes
+        std::vector<MaterialId> beach;    // sand or shingle on its beaches (D-G34), empty = the biome's
         MaterialId stones[3] = {0, 0, 0}; // loose stones and boulders: replaces stone, stone_dark, stone_light
         RockRelief relief;
         bool badlands = false;            // biomes with their own rock (badlands) may stand here
@@ -1142,6 +1164,18 @@ private:
     RockRelief rockRelief(const LandMix& m) const;
     int rockPick(const LandMix& m, double x, double z) const;
     float rockShift(const RockType& r, float strataNoise, double x, double z) const;
+    // Beds of the local rock along one column, called with rising heights (D-G32): formations of uneven thickness, each
+    // massive or divided into few or many beds of its main rock and a companion.
+    struct Bedding {
+        const RockType* rock = nullptr;
+        double x = 0, z = 0;
+        int step = 1;
+        float lo = 1.0f, hi = 0.0f; // current formation
+        i64 id = 0;
+        int beds = 1;
+        MaterialId main = 0, other = 0;
+    };
+    MaterialId bedAt(Bedding& b, float y) const;
     void rockColumns(Column& col, i64 x0, i64 z0, int step) const;
 
     // Forest stands (D-G31, Stands.cpp, biomes.json "stands"): mosaic of stands with a dominant species.

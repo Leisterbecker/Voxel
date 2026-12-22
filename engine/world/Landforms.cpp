@@ -111,6 +111,7 @@ const WorldGenerator::Volcano& WorldGenerator::volcano(i64 cx, i64 cz) const {
 float WorldGenerator::landforms(double x, double z, float h, const Raw& r) const {
     if (!rockMap_) return h;
     const RockRelief& rock = r.rock;
+    if (coast_.enabled) h = coastHeight(x, z, h, r); // shelf, cliffs, beaches (D-G34)
     const LandformParams& p = landforms_;
     if (rock.volcanoes > 0.0f && p.volcanoCell > 0.0) {
         const float ground = h;

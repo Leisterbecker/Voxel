@@ -821,3 +821,25 @@ Die Gesteinsprovinzen (D-G32) geben Farbe und Bergform vor, D-G33 setzt die Form
   Werkzeug `docs/history/worldgen/tools/landforms.cpp` (listet Vulkane, Felsenstädte und Drumlinschwärme ohne Hydrologie).
 - Kosten: Chunks rund 5 % langsamer, Speicher gleich. Ohne Planetenkarte sind die erzeugten Chunks bitgleich.
 - Offen: Kegelkarst der Tropen (mit den Klimabiomen), Schluchten und Gänge als Höhle unter der Felsenstadt.
+
+## D-G34 Meer und Küste: Schelf, Steilküsten, Dünen, Watt, Schären
+Vorher fiel der Meeresgrund ohne Schelf ab (−100 m nach 1 km), Flachwasser gab es nur in einem schmalen Streifen, und alle Küsten
+sahen gleich aus. `Coast.cpp`, Zahlen in `worldgen.json` → `coast`, Küstenform je Gestein unter `geology.types[].coast`.
+- **Schelf**: Die Planetenkarte kennt jetzt den Abstand zur Küste (`PlanetMap::coastDistanceKm`, Meer positiv). Daraus folgt die Tiefe:
+  26 m nach 3,5 km, 150 m an der Kante nach 32 km (Breite je Küste × 0,5–1,7), dann Kontinentalhang bis zur tektonischen Tiefe.
+  Vor dem Start: 13 m bei 1 km, 21 m bei 4 km, 30 m bei 8 km, rund 105 m bei 30 km.
+- **Ruhigere Küstenlinie**: Die lokalen Hügel zerfransten flache Küsten in Tausende Flecken; nahe am Meer sind sie jetzt gedämpft.
+- **Steilküsten** nach Gestein (Kreide 85 m, Dolomit 90 m, Kalk 60 m, Basalt 45 m … Mergel 9 m), Landspitzen wechseln mit Buchten
+  (`headlandScale`), davor freistehende Felstürme.
+- **Flachküsten** (Sander, Moräne, Löss): breiter Strand, dahinter Dünen als eigenes Biom `dunes` mit Strandhafer, Heide, Kriechweiden und
+  Wacholder. **Watt** mit Sandbänken und Prielen vor Sander und Moräne. **Schären** vor Granit und Gneis.
+- **Strandmaterial je Gestein** (`beach`): Sand, Kies, schwarzer Sand vor Basalt.
+- Die Klippenhöhe zählt nicht als Berg, ein abgeflachter Strand bleibt Strand (`Composed::lift`). `shapeSea` (D-U5) läuft danach auf
+  der neuen Tiefe; Bewuchs, Riffe und Wracks verteilen sich dadurch über mehrere Kilometer.
+- Werkzeug `docs/history/worldgen/tools/coasts.cpp` (nächste Küste je Gestein, Tiefenprofile), Szene `scenes/coast.json`.
+- **Klippen und Höhlen**: Die Wandbemalung der Höhlen färbte auch die Außenseite hoher Klippen bunt; offene Außenwände bleiben jetzt Fels.
+- **Schichten unregelmäßiger** (Wunsch des Nutzers: „etwas zu gleichmäßig“; `bedAt` in `Geology.cpp`): Schichten liegen in Formationen von
+  rund sechs Schichtdicken, jede fünfte massig, die meisten mit wenigen Bänken, manche fein gebankt. Dicken sind ungleich,
+  Formationen schwellen seitlich an und keilen aus, Verwerfungen (`fault`) versetzen sie um einige Meter.
+- Kosten: Chunks rund 5 % langsamer, Speicher gleich. Ohne Planetenkarte sind die erzeugten Chunks bitgleich.
+- Offen: Fjorde (das Bergland läuft zur Küste hin aus), Flussdeltas und Trichtermündungen, Gezeiten.
