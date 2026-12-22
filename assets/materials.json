@@ -351,6 +351,9 @@
     { "name": "tuff", "color": "#8d7f68", "variation": 0.12, "tint": 0.08, "acoustic": "stone" },
     { "name": "marl", "color": "#8a8573", "variation": 0.08, "tint": 0.1, "acoustic": "stone" },
     { "name": "till", "color": "#7d6e58", "variation": 0.14, "tint": 0.08, "acoustic": "dirt" },
-    { "name": "loess", "color": "#a5834f", "variation": 0.07, "tint": 0.06, "acoustic": "dirt" }
+    { "name": "loess", "color": "#a5834f", "variation": 0.07, "tint": 0.06, "acoustic": "dirt" },
+    { "name": "sand_black", "color": "#3d3936", "variation": 0.12, "tint": 0.06, "acoustic": "sand" },
+    { "name": "shingle", "color": "#a09a8c", "variation": 0.22, "acoustic": "gravel" },
+    { "name": "shingle_dark", "color": "#5d6064", "variation": 0.2, "acoustic": "gravel" }
   ]
 }

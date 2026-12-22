@@ -54,6 +54,9 @@ public:
     // Bicubic elevation at planet coordinates in meters (wraps). For the world generator (A3) and maps.
     float elevationAt(double xMeters, double zMeters) const;
 
+    // Distance to the coastline in km, bilinear: > 0 at sea, < 0 on land (D-G34).
+    float coastDistanceKm(double xMeters, double zMeters) const;
+
     // --- Climate (D-G18), per cell at the cell's elevation.
     float temperature(int i, int j) const { return temp_[index(i, j)]; }   // annual mean, deg C
     float seasonality(int i, int j) const { return tamp_[index(i, j)]; }   // half the annual range (warmest - mean), deg C
@@ -111,6 +114,8 @@ private:
     std::vector<Plate> plates_;
     std::vector<u8> plate_;
     std::vector<float> elev_, crust_, conv_, bdist_;
+    std::vector<float> coast_; // km to the coast, > 0 at sea (D-G34)
+    void buildCoast();
     std::vector<float> temp_, tamp_, precip_, cont_; // climate (D-G18)
     void buildClimate(const nlohmann::json& def, int seed);
     Stats stats_;
