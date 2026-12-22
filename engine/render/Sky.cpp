@@ -498,6 +498,22 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
         static_assert(sizeof(a.fogPoolTop) == sizeof(valleyFog_->packed()));
         std::memcpy(a.fogPoolTop, valleyFog_->packed().data(), sizeof(a.fogPoolTop));
     }
+    // Clouds of single mountains (D-W31).
+    const float banners = mountains_ ? mountains_->bannerStrength(w) : 0.0f, bands = mountains_ ? mountains_->bandStrength(w) : 0.0f;
+    if (banners > 0.01f || bands > 0.01f) {
+        const MountainClouds& m = *mountains_;
+        a.mountainGrid = vec4(vec2(m.corner()), 1.0f / MountainClouds::CELL, bands);
+        a.mountainRange = vec4(m.base(), m.unit(), m.valley(), m.relief());
+        a.mountainWind = vec4(m.params.bannerLength, banners, mountainRange_, 0.0f);
+        std::vector<MountainClouds::Peak> peaks = m.peaks();
+        std::sort(peaks.begin(), peaks.end(), [&](const auto& p, const auto& q) {
+            return glm::length(p.xz - mountainObserver_) > glm::length(q.xz - mountainObserver_);
+        });
+        for (size_t i = 0; i < peaks.size() && i < MountainClouds::PEAKS; ++i)
+            a.mountainPeaks[i] = vec4(static_cast<float>(peaks[i].xz.x), peaks[i].y, static_cast<float>(peaks[i].xz.y), peaks[i].strength);
+        static_assert(sizeof(a.mountainHeight) == sizeof(m.packed()));
+        std::memcpy(a.mountainHeight, m.packed().data(), sizeof(a.mountainHeight));
+    }
     static_assert(sizeof(AtmosphereUniforms) <= 16384); // the size every Vulkan device supports for uniform buffers
     if (const AuroraState au = aurora(); au.intensity > 0.0f && night > 0.0f) {
         a.aurora = vec4(au.offsetKm, au.intensity, au.halfWidthKm, std::fmod(time, 10000.0f));

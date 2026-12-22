@@ -5,6 +5,7 @@
 // Physical constants come from assets/atmosphere.json.
 #include "core/Types.hpp"
 #include "world/Atmosphere.hpp"
+#include "world/MountainClouds.hpp"
 #include "world/Orography.hpp"
 #include "world/ValleyFog.hpp"
 #include "world/Phenology.hpp"
@@ -109,6 +110,12 @@ struct AtmosphereUniforms {
     vec4 auroraAxis;
     // Rainbows and halos (D-W28, shaders/optics.glsl): x: rainbow, y: halo strength, z: diamond dust 0..1.
     vec4 optics;
+    // Clouds of single mountains (D-W31, shaders/mountainclouds.glsl).
+    vec4 mountainGrid;  // xy: world xz (m) of cell (0, 0), z: cells per m, w: strength of the bands
+    vec4 mountainRange; // x: altitude (m) of value 0, y: m per step, z: altitude of the valleys, w: relief (m)
+    vec4 mountainWind;  // x: banner length (m), y: strength of the banners, z: visible terrain (m)
+    vec4 mountainPeaks[MountainClouds::PEAKS]; // xyz: summit (world m), w: strength; farthest first
+    uvec4 mountainHeight[MountainClouds::SIZE * MountainClouds::SIZE / 16];
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -212,6 +219,13 @@ public:
     // Clouds along the front axis around `origin` (world xz, m), from the weather controller (D-W13).
     // Surface of the fog in valleys (D-W24, after ValleyFog::surface), null = the flat layer.
     void setValleyFog(const ValleyFog* f) { valleyFog_ = f; }
+    // Banner clouds and bands on the slopes around `observer` (world xz, m; D-W31), null = none; `range`: distance (m) up
+    // to which there is terrain.
+    void setMountainClouds(const MountainClouds* m, dvec2 observer, float range) {
+        mountains_ = m;
+        mountainRange_ = range;
+        mountainObserver_ = observer;
+    }
     // Terrain effects on clouds and rain (D-W23), null = none; `humidity` of the region's air (0..1).
     void setOrography(const Orography* o, float humidity) {
         oro_ = o;
@@ -329,6 +343,9 @@ private:
     dvec3 lastObserver_{0.0};
     const Orography* oro_ = nullptr;
     const ValleyFog* valleyFog_ = nullptr;
+    const MountainClouds* mountains_ = nullptr;
+    dvec2 mountainObserver_{0.0};
+    float mountainRange_ = 1500.0f;
     float oroHumidity_ = 0.6f;
     vec3 cloudMotion_{0.0f}; // see AtmosphereUniforms::cloudMotion
     FrontProfile front_;

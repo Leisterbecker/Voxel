@@ -20,6 +20,7 @@
 #include "render/Renderer.hpp"
 #include "render/VulkanContext.hpp"
 #include "world/Atmosphere.hpp"
+#include "world/MountainClouds.hpp"
 #include "world/Orography.hpp"
 #include "world/ValleyFog.hpp"
 #include "world/WeatherSim.hpp"
@@ -197,6 +198,7 @@ private:
     ValleyFog valleyFog_; // surface of the fog in the valleys around the player (D-W24)
     bool fogValleys_ = true;
     float fogTopHere_ = 0.0f; // m: altitude of the fog's surface at the player
+    MountainClouds mountainClouds_; // banner clouds and bands on the slopes (D-W31)
     Orography orography_; // terrain effects on the weather around the player (D-W23)
     // Climate at the player (D-W19): sampled from the planet map, again after climateUpdateMeters of travel.
     void updateLocalClimate();
