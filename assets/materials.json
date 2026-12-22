@@ -353,6 +353,15 @@
     { "name": "till", "color": "#7d6e58", "variation": 0.14, "tint": 0.08, "acoustic": "dirt" },
     { "name": "loess", "color": "#a5834f", "variation": 0.07, "tint": 0.06, "acoustic": "dirt" },
     { "name": "lava_fall", "color": "#ff2a06", "variation": 0.1, "type": "liquid", "animate": "lavafall", "emissive": 3.0, "acoustic": "lava" },
-    { "name": "magma_rock", "color": "#d8300c", "variation": 0.3, "emissive": 0.8, "acoustic": "stone" }
+    { "name": "magma_rock", "color": "#d8300c", "variation": 0.3, "emissive": 0.8, "acoustic": "stone" },
+    { "name": "hanging_moss", "color": "#5f7a35", "variation": 0.16, "tint": 0.12, "type": "plant", "acoustic": "foliage" },
+    { "name": "hanging_moss_dark", "color": "#435a2a", "variation": 0.14, "tint": 0.12, "type": "plant", "acoustic": "foliage" },
+    { "name": "hanging_moss_light", "color": "#8b9a55", "variation": 0.14, "tint": 0.12, "type": "plant", "acoustic": "foliage" },
+    { "name": "beard_lichen", "color": "#a3b088", "variation": 0.12, "tint": 0.12, "type": "plant", "acoustic": "foliage" },
+    { "name": "beard_lichen_light", "color": "#c2caab", "variation": 0.1, "tint": 0.12, "type": "plant", "acoustic": "foliage" },
+    { "name": "liana", "color": "#5b4b2e", "variation": 0.14, "tint": 0.12, "type": "plant", "acoustic": "foliage" },
+    { "name": "liana_leaf", "color": "#3a7429", "variation": 0.18, "tint": 0.12, "type": "plant", "acoustic": "foliage" },
+    { "name": "liana_leaf_light", "color": "#62a03b", "variation": 0.16, "tint": 0.12, "type": "plant", "acoustic": "foliage" },
+    { "name": "root_hair", "color": "#6b5239", "variation": 0.14, "tint": 0.12, "type": "plant", "acoustic": "foliage" }
   ]
 }

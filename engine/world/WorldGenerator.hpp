@@ -116,7 +116,7 @@ struct CaveFeature {
     enum class Type {
         Stalactite, Stalagmite, Column, Curtain, Straws, Terrace, Rubble, Crystals, Basalt, Mushrooms, Roots, Fern,
         Shelf, Flow, Vines, Cushion, Web, Glowworms, Bones, Skeleton, Tuft, Lantern, Vent, Geode, Pool,
-        Dune, Eggs, Comb
+        Dune, Eggs, Comb, Beard, Lianas
     } type;
     enum Surface : u8 { FLOOR = 0, CEILING = 1, WALL = 2 } surface = FLOOR;
     std::array<MaterialId, 3> materials{AIR, AIR, AIR}; // main, second colour, detail (depends on the type)
@@ -261,6 +261,7 @@ struct Placement {
     int rotation = 0;   // 90° steps around Y
     i64vec3 anchor{0};  // level-0 voxel coords
     u8 moss = 0;        // 0..255 moss strength on bark/stone facing north (D-G6), from the site moisture
+    std::array<u8, 3> hang{}; // 0..255 share of each kind of hanging growth (D-H12, worldgen.json "hanging")
 };
 
 // Cave entrance (D-G1): a tunnel/shaft from the surface down into the cave layer, carved after everything else.
@@ -1004,6 +1005,18 @@ private:
     // Moss on the north side of trunks, rocks and walls (D-G6), worldgen.json "moss".
     std::vector<u8> mossable_;             // per material: 1 = moss may grow on it
     MaterialId mossOn_ = AIR;              // moss material
+    // Growth hanging from trees (D-H12): lichen beards, moss, lianas; amount from the site's moisture and mean temperature.
+    struct Hanging {
+        std::array<MaterialId, 3> m{AIR, AIR, AIR}; // strand, second tone (lianas: leaf), third tone (lianas: second leaf)
+        vec2 length{2.0f, 10.0f};                   // voxels
+        vec4 moisture{0.5f, 0.8f, 2.0f, 3.0f}, temperature{-50.0f, -40.0f, 60.0f, 70.0f}; // none, full, full, none (C)
+        float share = 0.3f;                         // of the holds under the crown
+        float count = 0.0f;                         // > 0: instead about this many on a middling tree
+        bool leafy = false;
+    };
+    std::vector<Hanging> hanging_;
+    std::array<u8, 3> hangStrength(const SiteInfo& s, double x, double z, float height, const Structure& host) const;
+    void stampHanging(MaterialId* ws, int level, i64vec3 originL, const Placement& p) const;
     vec2 mossMoisture_{0.35f, 0.85f};      // moisture range from no moss to full strength
     float mossHeight_ = 18.0f;             // voxels above the anchor where moss fades out on trunks
     float mossTop_ = 0.5f, mossScale_ = 5.0f; // weight of upward faces; patch size (voxels)

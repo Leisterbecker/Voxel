@@ -118,6 +118,8 @@ assets/          JSON-Daten (siehe README)
   (`structures.json`/`biomes.json`). Kartenebenen `moisture|soil|aspect`, Testszene `scenes/site.json`.
   Moos an der Nordseite beim Stempeln (`worldgen.json` → `moss`), Begleiter (`"companions"`, Pilze am Totholz, D-G6).
   Wildwechsel zum Wasser aus dem Abflussbaum (`hydrology.gameTrails`, `gameTrailsNear()` für Tierwege, D-G7).
+  Hängender Bewuchs an Bäumen (D-H12, `worldgen.json` → `hanging`, Menge je Art `structures.json` → `"hanging"`): Bartflechten, Moos, Lianen nach Feuchte
+  und Jahresmittel; in Höhlen die Deko-Arten `beard` und `lianas` (`caves.json`).
   Kanten (D-G8): `edge` (Waldmantel/Saum, Biome mit `"canopy"`), `scree` (Geröll am Hangfuß), Schilfgürtel `reed_belt`;
   Regeln auch je Vegetationseintrag (`vegetation[].site`).
   Alter (D-G9): Bestandsalter `age`, `fallen_giant` mit Wurzelteller und Jungwuchs, Efeu `"cover"`, Hohlwege
