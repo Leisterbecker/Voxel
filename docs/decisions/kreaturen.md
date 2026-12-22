@@ -312,3 +312,11 @@ Schwanz und Blas, dazu Farben als Funktion der Lage am Körper. Der Rumpf ist ei
 der Modellvoxelgröße der Art verlangt (der 27-m-Blauwal hat drei, bei 20 cm Voxeln); dieselbe Kette gibt die Schwimmwelle, bei Walen auf und ab,
 bei Haien seitlich. Das hält Größen echt, ohne Renderer-Grenzen anzuheben. Haie bewegen sich wie Fische, nur größer; Jagd auf Robben und
 Gefahr für den Spieler kommen erst mit Robben und Tauchen.
+
+## D-C32 – Grundbewohner, Kopffüßer und Fabelwesen im selben Schwarmrahmen
+Krake, Riesenkalmar, Urhai und Seeschlange brauchen keine neue Fortbewegung: Alle sind Schwärme der Größe eins (D-C25). Für den Kraken
+genügt ein Bezug der Tiefe auf den Meeresgrund statt auf den Spiegel (`school.bottom`) und eine Ruhe, die ihn in einer Spalte verschwinden
+lässt. Weichtiere bekommen eigene Modelle, weil ihre Gestalt nicht in den Bauplan von Walen und Haien (D-C31) passt; die acht Arme des
+Kraken sind vier Teile zu je zwei, damit die Teilzahl je Mitglied unter acht bleibt. Die Seeschlange ist eine Kette aus acht Gliedern, die
+größte Länge, die die Teilgrenze bei 0,1-m-Voxeln erlaubt (36 m); ihre Buckel entstehen nur aus der Pose (vertikale Welle während des
+Auftauchens), die Bahn bleibt die eines Atembogens (D-C30). Urhai und Seeschlange sind bewusst Fabelwesen und äußerst selten.
