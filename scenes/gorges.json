@@ -3,7 +3,7 @@
   "size": [960, 540],
   "defaults": { "hour": 12, "debugView": 0 },
   "shots": [
-    {"name": "klamm_oben", "pos": [353.7,358.0,240.2], "look": [285.0, -42.0]},
-    {"name": "klamm_eingang", "pos": [311.7,321.8,207.2], "look": [150.0, 18.0]}
+    {"name": "klamm_oben", "pos": [-1945, 564.7, 4320], "look": [-45.0, -50.0]},
+    {"name": "klamm_eingang", "pos": [-1960, 500.8, 4300], "look": [-45.0, 8.0]}
   ]
 }

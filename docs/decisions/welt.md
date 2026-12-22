@@ -700,3 +700,27 @@ entfernt der `WorldGenerator` die drei Blöcke; `--map` biomes/height bitgleich)
 - Vier Kamerahöhen nachgeführt (höchstens 0,8 m); Bookmarks `altarm`, `moor`, `schilfufer`.
 - Offen: große Ströme aus der regionalen Abflusskarte, Auwald als eigener Bestand (Schritt „Bestände“), Kreaturen und Klang
   für das neue Biom.
+
+## D-G29 Der Start zieht ans Meer
+Wunsch des Nutzers: Beginn in gemäßigtem, kontinentalem Klima, das Meer ≈ 10 km entfernt (bisher tief im Binnenland).
+- **Regel** (`worldgen.json` → `planet`): Mit `startCoastKm` [6, 14] sucht die Startregion alle Zellen der gemäßigten
+  Klassen ab `startMinPrecip`, mit Jahresgang ab `startMinSeasons` (12 °C, sonst wäre jede Küste ozeanisch mild) und Meer in
+  diesem Abstand. Unter ihnen gewinnt die Nähe zu `startLatitude`, dann rund 250 m Höhe, tiefes Meer und rund 800 mm Regen; kein Gebirge
+  über 1400 m im Umkreis von 15 km. Findet ein Seed keinen solchen Ort oder fehlt der Schlüssel, gilt die alte Regel (die
+  alte Startwelt bleibt also herstellbar).
+- **Ergebnis Seed 1337**: Zelle 1186,771, 768 km östlich der alten; 50,0° N, 244 m, 7,2 °C, ±19,9 °C, 685 mm, kontinental.
+  Küste mit Schären ≈ 9 km östlich, Bergland bis über 850 m 6–7 km südwestlich, See mit Tafelberg am Ufer 11 km
+  westlich, sieben Landschaftstypen im Umkreis von 30 km.
+- **Alles örtliche Gelände ist neu**: Das feine Rauschen hängt an den Weltkoordinaten, nicht an der Planetenkarte. Die alte
+  Umgebung (Seen, Hügel, Orte) liegt deshalb nicht 768 km weiter westlich, es gibt sie nicht mehr; nur die Großform
+  der Karte (Kontinente, Gebirge, Klima) bleibt.
+- **Verworfen**: Ursprung lassen und nur Dorf und Spawn um 768 km verschieben. Dort rechnen die Shader mit Weltmetern in
+  einfacher Genauigkeit (Schritte von 6 cm): Schnee wird streifig, Laub am Boden gemustert. Das gilt für jeden so fernen Ort
+  und ist Sache von Rendering, bevor weite Reisen dazugehören.
+- **Mühlbach** heißt jetzt fest so (`villages.singleName`), Namen kamen bisher aus dem Seed.
+- **Bookmarks, Szenen, Rundflug** neu gesucht mit `docs/history/worldgen/tools/scout.cpp` (Orte je Thema um einen Punkt),
+  Höhlenkammern mit `roomfind.cpp`; neue Bookmarks `kueste` und `tafelbergsee`. `caves.json` und die fünf Bookmarks der
+  Wasserhöhlen setzt der Bereich Höhlen neu.
+- **Kachelspeicher der Hydrologie**: Er verdrängte nach Alter statt nach Nutzung und war mit 24 Kacheln kleiner als eine
+  Weltansicht; Kacheln wurden beim Laden bis zu dreimal gerechnet. Jetzt 48 Kacheln (≈ 200 MB), zuletzt genutzte bleiben.
+- Ohne Planetenkarte bitgleich (`--map` biomes/height).
