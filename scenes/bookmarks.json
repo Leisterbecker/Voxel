@@ -27,6 +27,8 @@
     {"name":"spinnennest","pos": [230.05,11.00,95.05],"look":[120,0],"hour":12.0,"note":"Spinnennest (D-H5)"},
     {"name":"lavakruste","pos": [-24.95,-168.20,130.05],"look":[-103,0],"hour":12.0,"note":"Rissige Kruste (D-H5)"},
     {"name":"magmatiefe","pos": [-150.45, -101.1, 247.55],"look":[-90.0, -7.0],"hour":12.0,"note":"Magmatiefe, Glutgarten (D-H5)"},
+    {"name":"kristallhimmel","pos": [225.35,114.0,126.75],"look":[67,30],"hour":12.0,"note":"Riesenkaverne mit Amethysthimmel (D-H7)"},
+    {"name":"leuchtschleier","pos": [197.05,-32.9,393.55],"look":[135,30],"hour":12.0,"note":"Riesenkaverne mit Schleierhimmel (D-H7)"},
     {"name":"kathedrale","pos": [-366.35,106.90,385.75],"look":[67,4],"hour":12.0,"note":"Kathedrale mit Rippengewoelbe (D-H6)"},
     {"name":"riesenkaverne","pos": [-393.65,16.80,-37.55],"look":[-23,4],"hour":12.0,"note":"Riesenkaverne mit Pfeilern (D-H6)"},
     {"name":"stufenhalle","pos": [-386.15,131.50,42.35],"look":[135,4],"hour":12.0,"note":"Stufenhalle (D-H6)"},
