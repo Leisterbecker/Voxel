@@ -1,0 +1,14 @@
+{
+  "//": "Portalblick (D-R24): Platzhalter-Schrein im Dorf mit verschiedenen Zielen, Warp, Blick zurueck aus dem Norden.",
+  "size": [960, 540],
+  "shots": [
+    {"name": "schnee", "pos": [-208.7, 259.6, -1805.4], "look": [0, 6], "hour": 10, "commands": ["weather clear", "cam -208.7 261.5 -1803.8 0 0", "waitload", "shrine test", "waitframes 5", "cam -208.7 259.6 -1805.4 0 6", "waitload"]},
+    {"name": "nacht", "pos": [-208.7, 259.6, -1805.4], "look": [0, 6], "hour": 22, "commands": ["waitload"]},
+    {"name": "wald", "pos": [-208.7, 259.6, -1805.4], "look": [0, 8], "hour": 10, "commands": ["portal 8640.1 6.5 894.5 110", "waitframes 4", "waitload"]},
+    {"name": "berge", "pos": [-208.7, 259.6, -1805.4], "look": [0, 14], "hour": 10, "commands": ["portal -5950 919.8 16480 -20", "waitframes 4", "waitload"]},
+    {"name": "hoehle", "pos": [-208.7, 259.6, -1805.4], "look": [0, 6], "hour": 10, "commands": ["portal 115 -14 -57 0", "waitframes 4", "waitload"]},
+    {"name": "warp", "pos": [-208.7, 259.6, -1805.4], "look": [0, 6], "hour": 10, "commands": ["portal off", "set renderer.portalWarp 0.6"]},
+    {"name": "norden", "pos": [-370209, 1403.2, -151805.4], "look": [0, 4], "hour": 10, "commands": ["set renderer.portalWarp -1", "waitload"]},
+    {"name": "tangfurt", "pos": [395731.0, -11.0, -40770.0], "look": [90, 6], "hour": 12, "commands": ["portal -208.7 258.9 -1808 180", "waitframes 4", "waitload"]}
+  ]
+}

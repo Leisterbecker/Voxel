@@ -620,6 +620,14 @@ private:
         std::vector<std::pair<dvec2, int>> lamps; // position, rotation
         std::string name;
     };
+    // Levelled ground under a built place (D-G15): terrain inside `radius` is pulled to `height`, blended out over
+    // `blend`; grass grows with factor `grass` on it.
+    struct Pad {
+        dvec2 center{0.0};
+        float height = 0, radius = 0, blend = 0, grass = 1.0f;
+        float relief = 0;     // voxels: small mounds on it
+        bool natural = false; // uneven outline, slopes instead of a step (D-G36)
+    };
     // Point of interest: a single landmark (tower, rock arch) or a field of several members (erratics, rock needles,
     // D-G10). Every member reserves its own circle, so a field does not clear the forest it lies in.
     struct Poi {
@@ -629,13 +637,10 @@ private:
         std::vector<Placement> members;
         std::vector<float> reserveRadius;   // voxels, per member
         float extent = 0;                   // voxels: max distance of a member's reserve circle from the center
-        float padHeight = 0;                // voxels: levelled ground under a built place (D-G15), see PoiDef::pad
-    };
-    // Levelled ground under a built place (D-G15): terrain inside `radius` is pulled to `height`, blended out over
-    // `blend`; grass grows with factor `grass` on it.
-    struct Pad {
-        dvec2 center{0.0};
-        float height = 0, radius = 0, blend = 0, grass = 1.0f;
+        std::vector<Pad> pads;              // levelled ground under built places (D-G15), see PoiDef::pad
+        // Embedding into the surroundings (D-G36): stones and rubble around the place, the track that leads there.
+        std::vector<Placement> apron;
+        std::vector<std::pair<dvec2, dvec2>> paths;
     };
     struct PoiDef {
         std::string kind;               // name for queries (pointsOfInterest), defaults to the first structure id
@@ -659,14 +664,28 @@ private:
         float pad = 0, padBlend = 0, padGrass = 1.0f;
         int face = 0;               // model front (-Z) faces: 0 random, 1 downhill, 2 open land, 3 what `seek` found
         // Places that look for their spot (D-G35): from the random point in the cell to the highest ground, to the bank
-        // of a stream or to the edge of a track within `seekRadius`; no such spot = no place.
-        enum class Seek { None, Summit, Stream, Track } seek = Seek::None;
+        // of a stream, to the edge of a track or to the gentlest dry ground (`seekGap` = its radius) within `seekRadius`; no such spot = no place.
+        enum class Seek { None, Summit, Stream, Track, Flat } seek = Seek::None;
         double seekRadius = 0;      // voxels
         float seekGap = 0;          // voxels between the anchor and the bank / track
         float prominence = 0;       // summit: voxels above the mean ground at `seekRadius`
         vec2 elevation{-1e9f, 1e9f}; // voxels above the sea at the anchor (high pastures)
         bool planetOnly = false;    // only in the planet world (the old world keeps its places)
         double apart = 0;           // voxels between this place and the outer edge of places of the types before it
+        // Embedding (D-G36), planet world only. Vegetation keeps `clear` voxels (canopy, understory, floor) from the solid
+        // parts of the model instead of from its bounding circle; `apron` pieces lie around it.
+        vec3 clear{0.0f};
+        float relief = 0;           // voxels: small mounds on the pad
+        double path = 0;            // voxels: a track leads from the front to the next track within this distance
+        struct Apron {
+            int structure = -1;
+            ivec2 count{0, 0};
+            vec2 distance{0.0f};    // voxels from the solid parts of the model
+        };
+        std::vector<Apron> apron;
+        bool lane = false;          // members stand on both sides of a lane (deserted village)
+        double laneSpacing = 0, laneSetback = 0; // voxels
+        int centerpiece = -1;       // structure in the middle of the lane
         double reach = 0;           // voxels: farthest effect from the random point in the cell
     };
     struct VegLayer {
@@ -780,7 +799,20 @@ private:
     float settle(float h, double x, double z, bool* onPath, bool* inVillage) const;
     float settleVillages(float h, double x, double z, bool* onPath, bool* inVillage) const;
     void padsNear(double x0, double z0, double x1, double z1, std::vector<Pad>& out) const;
-    static float applyPads(float h, double x, double z, const std::vector<Pad>& pads, float* grass = nullptr);
+    float applyPads(float h, double x, double z, const std::vector<Pad>& pads, float* grass = nullptr) const;
+    // Tracks to the places (D-G36): segments near a box, distance (voxels) to the nearest one.
+    using Segments = std::vector<std::pair<dvec2, dvec2>>;
+    void poiPathsNear(double x0, double z0, double x1, double z1, Segments& out) const;
+    float poiPathDistance(const Segments& paths, double x, double z) const;
+    // Ground plan of a model (D-G36): distance to the nearest solid column (cells of FOOT_CELL m, up to 255).
+    struct Footprint {
+        ivec2 size{0}, anchor{0}; // cells
+        std::vector<u8> dist;
+    };
+    void buildFootprints();
+    float footprintDistance(const Placement& p, double x, double z) const; // voxels
+    void surroundPoi(Poi& p, const PoiDef& d, i64 cellX, i64 cellZ, Rng& rng) const;
+    void layLane(Poi& p, const PoiDef& d, const Composed& c, Rng& rng) const;
     // Random point of a cell and its roll, without looking at the terrain (D-G35): lets callers skip far cells cheaply.
     dvec2 poiStart(int type, i64 cellX, i64 cellZ, Rng& rng, float& roll) const;
     bool poiReaches(int type, i64 cellX, i64 cellZ, double x0, double z0, double x1, double z1) const;
@@ -801,6 +833,13 @@ private:
     Poi buildPoi(int type, i64 cellX, i64 cellZ) const;
     bool reserved(double x, double z) const;
     void reservedCircles(double x0, double z0, double x1, double z1, std::vector<dvec3>& out) const;
+    struct Reserve {
+        dvec3 circle{0.0}; // x, z, radius
+        const Placement* model = nullptr; // set: keep `clear` from its ground plan, not from the whole circle
+        vec3 clear{0.0f};
+    };
+    void reservesNear(double x0, double z0, double x1, double z1, std::vector<Reserve>& out) const;
+    bool blockedByPlace(const std::vector<Reserve>& reserves, int role, double x, double z) const;
     // Below the water surface (Underwater.cpp, D-U1..D-U4): bed shape and materials, lake characters, aquatic flora.
     void loadWaterMedia(const nlohmann::json& uw);
     void loadUnderwater(const nlohmann::json& underwater);
@@ -1255,6 +1294,8 @@ private:
     std::vector<UndergroundBiome> underground_;
     std::vector<VegLayer> layers_;
     std::vector<PoiDef> poiDefs_;
+    std::unordered_map<int, std::vector<Footprint>> footprints_; // per structure used by a place, per variant
+    std::vector<int> pathPoiTypes_;
     std::vector<int> padPoiTypes_; // POI types with a pad (D-G15)
 
     // Villages
