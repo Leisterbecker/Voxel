@@ -72,6 +72,7 @@ int main(int argc, char** argv) {
             if (best < 22) continue;
             double fy = p->position.y + 16;
             for (int k = 0; k < 40 && !solid({eye.x, fy, eye.z}); ++k) fy -= 1;
+            if (!solid({eye.x, fy, eye.z})) continue; // over a drop
             eye.y = fy + 1;
             const dvec3 w = p->position - eye;
             const double yaw = std::atan2(w.x, -w.z) * 57.29578, pitch = std::atan2(p->position.y + (glm::length(p->normal) > 0.1f && !p->mark ? 9 : 3) - eye.y - 16.5, std::hypot(w.x, w.z)) * 57.29578;

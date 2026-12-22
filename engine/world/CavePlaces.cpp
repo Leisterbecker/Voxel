@@ -224,10 +224,12 @@ WorldGenerator::CavePlace WorldGenerator::buildCavePlace(int grid, i64vec3 cell)
                     if (!even) continue;
                 }
             }
+            bool whole = true; // parts that always belong to it must find a place
             for (const CavePlaceKind::Part& part : k.parts) {
                 if (rng.uniform() > part.chance) continue;
+                const size_t before = p.items.size();
                 for (int c = rng.rangeInt(part.count.x, part.count.y); c > 0; --c) {
-                    for (int t = 0; t < 5; ++t) {
+                    for (int t = 0; t < 8; ++t) {
                         const Structure& s = structures_.get(part.structures[static_cast<size_t>(rng.rangeInt(0, static_cast<int>(part.structures.size()) - 1))]);
                         const float a = rng.range(0.0f, 6.2831853f), d = rng.range(part.distance.x, part.distance.y);
                         dvec3 at = p.pos + dvec3(std::cos(a) * d, 0.0, std::sin(a) * d);
@@ -235,7 +237,7 @@ WorldGenerator::CavePlace WorldGenerator::buildCavePlace(int grid, i64vec3 cell)
                         if (part.wall) {
                             const vec3 side(-p.normal.z, 0.0f, p.normal.x);
                             const float back = 0.35f * s.radiusMeters / voxelSize_ + 1.0f;
-                            at = p.wall + dvec3(side * (rng.chance(0.5f) ? d : -d)) + dvec3(p.normal * back);
+                            at = p.wall + dvec3(side * ((rng.chance(0.5f) ? d : -d) + 1.5f * static_cast<float>(t) * rng.range(-1.0f, 1.0f))) + dvec3(p.normal * back);
                             dir = vec2(p.normal.x, p.normal.z);
                         } else if (d < 1.0f)
                             dir = vec2(std::cos(a), std::sin(a));
@@ -260,8 +262,9 @@ WorldGenerator::CavePlace WorldGenerator::buildCavePlace(int grid, i64vec3 cell)
                         break;
                     }
                 }
+                whole = whole && (part.chance < 1.0f || p.items.size() > before);
             }
-            if (!k.parts.empty() && p.items.empty()) continue;
+            if (!whole) continue;
             p.picture = picture, p.kind = &k, p.valid = true;
             out = std::move(p);
         }
