@@ -288,6 +288,13 @@ public:
         bool underground = false; // in the cave of a sinking stream (D-H3)
     };
     std::vector<Waterfall> waterfallsNear(dvec3 center, double radiusVoxels) const;
+    // Trees and bushes that move in the wind (Structure::sway > 0) within `radiusVoxels` of `center` (horizontally):
+    // for the renderer (D-R18). Lengths in voxels. Builds missing columns, so call it from a job. Thread-safe.
+    struct SwayingPlant {
+        i64vec3 base{0};
+        float height = 0, radius = 0, flex = 1;
+    };
+    std::vector<SwayingPlant> swayingPlantsNear(dvec3 center, double radiusVoxels) const;
     // Cave entrances (D-G1, D-H3) whose extent touches the square around `center`; pointers stay valid as long as the
     // generator. Pure, thread-safe.
     void caveEntrancesNear(dvec3 c, double r, std::vector<const CaveEntrance*>& out) const {

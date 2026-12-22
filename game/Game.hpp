@@ -219,6 +219,7 @@ private:
     void initAudio();
 
     std::unique_ptr<WorldGenerator> generator_;
+    TreeWind treeWind_; // after generator_: its job reads it (D-R18)
     std::unique_ptr<JobSystem> jobs_;
     std::unique_ptr<Window> window_;
     VulkanContext vk_;

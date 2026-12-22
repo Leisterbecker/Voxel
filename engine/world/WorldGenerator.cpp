@@ -2671,6 +2671,28 @@ dvec3 WorldGenerator::findSpawn() const {
     return {0.0, std::max(s.height, s.water) + 2.0, 0.0};
 }
 
+std::vector<WorldGenerator::SwayingPlant> WorldGenerator::swayingPlantsNear(dvec3 center, double radius) const {
+    constexpr int LEVEL = 1; // columns the streaming has cached around the camera
+    const double size = CHUNK_SIZE << LEVEL;
+    const auto cell = [&](double v) { return static_cast<i64>(std::floor(v / size)); };
+    std::vector<SwayingPlant> out;
+    for (i64 cz = cell(center.z - radius); cz <= cell(center.z + radius); ++cz)
+        for (i64 cx = cell(center.x - radius); cx <= cell(center.x + radius); ++cx) {
+            const auto col = column(LEVEL, cx, cz);
+            for (const Placement& p : col->placements) {
+                // Placements reach over several columns: the one that holds the anchor reports them.
+                if (cell(static_cast<double>(p.anchor.x)) != cx || cell(static_cast<double>(p.anchor.z)) != cz) continue;
+                const Structure& s = structures_.get(p.structure);
+                if (s.sway <= 0.0f || glm::length(dvec2(p.anchor.x - center.x, p.anchor.z - center.z)) > radius) continue;
+                const VoxelModel& m = s.variants[p.variant].mips[0];
+                const ivec3 sz = m.size(), an = m.anchor();
+                const int r = std::max({an.x, sz.x - an.x, an.z, sz.z - an.z});
+                out.push_back({p.anchor + i64vec3(0, s.sink, 0), static_cast<float>(sz.y - an.y - s.sink), static_cast<float>(r), s.sway});
+            }
+        }
+    return out;
+}
+
 std::vector<WorldGenerator::Waterfall> WorldGenerator::waterfallsNear(dvec3 center, double radius) const {
     std::vector<Waterfall> out;
     if (!hydro_->enabled()) return out;

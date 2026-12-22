@@ -26,6 +26,7 @@ struct Structure {
     int sink = 0;              // voxels the model is lowered into the ground (JSON: meters)
     bool replaceSolid = false; // buildings overwrite terrain, plants only fill air
     float radiusMeters = 0.0f; // horizontal extent from the anchor (for placement queries)
+    float sway = 0.0f;         // flexibility in the wind (D-R18): 0 = rigid, 1 = broadleaf tree (JSON "sway", default by generator)
     bool nearWater = false;
     bool inWater = false, onWater = false; // water plants: grow from the bed / float on the surface
     vec2 waterDepth{0.0f, 1e9f};           // allowed water depth (m) for in/onWater

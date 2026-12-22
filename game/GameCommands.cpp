@@ -442,6 +442,8 @@ void Game::registerCommands() {
     c.bindFloat("renderer.grassBlades.range", "Gras als feine Halme bis zu dieser Entfernung in m (0 = ganze Voxel)",
                 renderer_.grassBlades, 0.0f, 60.0f);
     c.bindFloat("renderer.grassBlades.light", "Feine Halme: Anteil des Lichts, den ein Grasvoxel durchlaesst", renderer_.grassLight, 0.0f, 1.0f);
+    c.bindFloat("renderer.treeSway.strength", "Baeume im Wind: Staerke (0 = aus)", treeWind_.strength, 0.0f, 5.0f);
+    c.bindFloat("renderer.treeSway.flutter", "Baeume im Wind: Flirren des Laubs", treeWind_.flutter, 0.0f, 5.0f);
     c.bindFloat("renderer.windSway.range", "Pflanzen im Wind: Reichweite (m)", renderer_.windSwayRange, 0.0f, 200.0f);
     c.bindFloat("renderer.windSway.lean", "Pflanzen im Wind: Neigung je m/s", renderer_.windSwayLean, 0.0f, 1.0f);
     c.bindFloat("renderer.windSway.time", "Pflanzen im Wind: feste Animationszeit in s (-1 = Echtzeit; fuer Aufnahmen)",

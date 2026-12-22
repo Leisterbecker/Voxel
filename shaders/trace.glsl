@@ -384,6 +384,62 @@ bool grassLetsThrough(uint m, ivec3 v) {
     return float(r & 255u) < 255.0 * U.grass.y;
 }
 
+// ---------------------------------------------------------------------------------------
+// Trees in the wind (D-R18)
+// ---------------------------------------------------------------------------------------
+// The voxels of a tree stay where they are; instead the ray is bent back by the sway of the tree at the point it has
+// reached, so trunk, branches and crown move together without steps. TreeWind.cpp fills the map each frame: xy sway of
+// the tree top, z ground at the tree (relative, level-0 units), w height in 1/8 units plus the share of flutter (0..1).
+layout(std430, set = 0, binding = 33) readonly buffer TreeMap { vec4 treeMap[]; };
+const int TREE_MAP_SIZE = 256;
+const float TREE_WARP_STEP = 4.0; // level-0 units between two looks at the map along a ray
+bool gTreeWarp = false;           // set around the primary ray
+
+// Sideways offset (level-0 units, x/z) of whatever is seen at p (relative level-0 units).
+vec2 treeBend(vec3 p) {
+    if (U.trees.z <= 0.0 || p.y > U.trees.w + 8.0) return vec2(0.0);
+    vec2 g = (p.xz - U.trees.xy) / U.trees.z - 0.5;
+    ivec2 i = ivec2(floor(g));
+    if (any(lessThan(i, ivec2(0))) || any(greaterThanEqual(i, ivec2(TREE_MAP_SIZE - 1)))) return vec2(0.0);
+    vec2 f = g - vec2(i);
+    vec2 sway = vec2(0.0);
+    float base = 0.0, height = 0.0, crown = 0.0, known = 0.0;
+    for (int k = 0; k < 4; ++k) {
+        ivec2 o = ivec2(k & 1, k >> 1);
+        vec4 t = treeMap[(i.y + o.y) * TREE_MAP_SIZE + i.x + o.x];
+        if (t.w <= 0.0) continue;
+        float w = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
+        sway += t.xy * w;
+        base += t.z * w;
+        height += floor(t.w) * 0.125 * w;
+        crown += fract(t.w) * w;
+        known += w;
+    }
+    if (known <= 1e-4) return vec2(0.0);
+    float h = clamp((p.y - base / known) / (height / known), 0.0, 1.1);
+    if (h <= 0.0) return vec2(0.0);
+    vec2 bend = sway * h * sqrt(h);
+    // Foliage flutters a little on its own: waves of 1-2 m running through the crown.
+    float a = U.treeFlutter.z * crown * smoothstep(0.2, 0.55, h);
+    if (a > 0.0) {
+        vec3 q = vec3(p.x * U.camPos.w + U.treeFlutter.x, (p.y + float(U.origin.y)) * U.camPos.w, p.z * U.camPos.w + U.treeFlutter.y);
+        vec2 e = q.xz * 0.0981747704;
+        float t = U.treeFlutter.w;
+        bend += a * vec2(sin(dot(e, vec2(37.0, 19.0)) + 3.1 * q.y + 7.3 * t) + 0.6 * sin(dot(e, vec2(-23.0, 53.0)) - 4.3 * q.y + 11.9 * t),
+                         sin(dot(e, vec2(-41.0, 29.0)) + 2.7 * q.y + 6.1 * t + 1.3) + 0.6 * sin(dot(e, vec2(47.0, 31.0)) + 4.9 * q.y + 10.3 * t));
+    }
+    return bend;
+}
+
+// Where a point seen at p on a swaying tree (offset `bend`) sits without the wind: exactly on its voxel face again, as
+// light rays starting a little inside the voxel would see nothing but its own dark interior. s: voxel size of the level.
+vec3 treeRestPos(vec3 p, vec2 bend, vec3 n, float s) {
+    p -= vec3(bend.x, 0.0, bend.y);
+    vec3 k = abs(n);
+    if (bend != vec2(0.0) && max(k.x, max(k.y, k.z)) > 0.99) p = mix(p, round(p / s) * s, step(0.5, k));
+    return p;
+}
+
 bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, int crossAxis, uint skipMask,
                 inout Hit h, out float tMissing, out int missingAxis) {
     tMissing = -1.0;
@@ -405,17 +461,49 @@ bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, 
     ivec3 next = ivec3(0);
     bool haveNext = false;
     ivec3 startVoxel = ivec3(floor(ro + rd * tStart));
+    // Trees in the wind: from step to step the ray is moved back by the sway there (`straight`: the ray as seen).
+    vec3 straight = ro;
+    vec2 bend = vec2(0.0);
+    float unit = 1.0 / float(1 << L);
+    float nextWarp = gTreeWarp && U.trees.z > 0.0 ? tStart : 1e30;
     for (int i = 0; i < MAX_STEPS; ++i) {
         if (t >= tEnd) return false;
         h.steps++;
         ivec3 v;
+        bool moved = false;
+        if (t >= nextWarp) {
+            vec3 seen = straight + rd * t;
+            float above = seen.y - (U.trees.w + 8.0) * unit;
+            if (above > 0.0) {
+                bend = vec2(0.0);
+                nextWarp = rd.y < 0.0 ? t + max(above / -rd.y, 0.5) : 1e30;
+            } else {
+                bend = treeBend(seen / unit);
+                nextWarp = t + max(max(TREE_WARP_STEP * unit, 1.0), 0.02 * t); // coarser where a voxel covers less than a pixel
+            }
+            vec3 to = straight - vec3(bend.x, 0.0, bend.y) * unit;
+            moved = to != ro;
+            if (moved && i > 0) {
+                // The sideways step may enter a voxel: it shows the face through which the step came in last.
+                vec3 a = ro + rd * t, d = to - ro;
+                float last = -1.0;
+                for (int k = 0; k < 3; k += 2) {
+                    float from = floor(a[k]), into = floor(a[k] + d[k]);
+                    if (from == into) continue;
+                    float at = ((d[k] > 0.0 ? into : into + 1.0) - a[k]) / d[k];
+                    if (at > last) { last = at; normal = ivec3(0); normal[k] = d[k] > 0.0 ? -1 : 1; }
+                }
+            }
+            ro = to;
+            if (moved) haveNext = false;
+        }
         if (haveNext) {
             v = next;
             haveNext = false;
         } else {
             vec3 p = ro + rd * t;
             v = ivec3(floor(p));
-            if (axis >= 0) {
+            if (axis >= 0 && !moved) {
                 int bnd = int(round(p[axis]));
                 v[axis] = sgn[axis] > 0 ? bnd : bnd - 1;
             }
@@ -514,7 +602,7 @@ bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, 
             if (tExit >= t) { t = tExit; next = v; next[axis] += sgn[axis]; haveNext = true; }
             continue;
         }
-        h.hit = true; h.t = t; h.voxel = v; h.normal = normal; h.mat = m; h.level = L; h.shift = shift; h.blade = -1.0; h.bend = vec2(0.0); h.motion = vec2(0.0);
+        h.hit = true; h.t = t; h.voxel = v; h.normal = normal; h.mat = m; h.level = L; h.shift = shift; h.blade = -1.0; h.bend = bend; h.motion = vec2(0.0);
         if (normal == ivec3(0)) h.normal = startNormal(rd); // ray started inside solid (level switch)
         return true;
     }
