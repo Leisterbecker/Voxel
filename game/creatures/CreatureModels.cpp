@@ -2024,6 +2024,85 @@ void buildCuckoo(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u
     d.m.label = male ? "Maennchen" : hepatic ? "Weibchen (rotbraun)" : "Weibchen";
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Fish (D-C25), origin at the middle of the body, head to -z. `appearance.form`: "deep" (roach: high back, silver
+// flanks, red eye and red lower fins, forked tail) or "slender" (brown trout: olive-brown back, golden flanks with black
+// and red spots, adipose fin, square tail). Parts: body, tail (pivot at the root of the tail, beats around y).
+// Fry are small and pale, juveniles less colorful (trout parr with dark marks on the flanks).
+// ---------------------------------------------------------------------------------------------------------------
+void buildFish(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    const auto& a = sp.appearance;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 0.97f : 1.03f);
+    const bool deep = a.value("form", std::string("deep")) == "deep";
+    const float L = a.value("length", 0.22f); // m, grown
+    const float deepK = deep ? rng.range(0.95f, 1.08f) : 1.0f;
+    Palette& pal = d.m.palette;
+    const float pale = young ? 0.6f : juv ? 0.25f : 0.0f;
+    auto col = [&](const char* key, float jit) { return glm::mix(pickColor(a, key, rng, jit), pickColor(a, "fry", rng, 0.03f), pale); };
+    const u16 back = pal.add(col("back", 0.05f), 0.08f);
+    const u16 flank = pal.add(col("flank", 0.04f), 0.07f);
+    const u16 belly = pal.add(col("belly", 0.03f), 0.04f);
+    const u16 fin = pal.add(col("fins", 0.05f), 0.06f);
+    const u16 iris = pal.add(pickColor(a, "eye", rng, 0.04f), 0.03f);
+    const u16 pupil = pal.add(vec3(0.01f), 0.0f);
+    const u16 spot = pal.add(pickColor(a, "spots", rng, 0.05f, "#1a1612"), 0.05f);
+    const u16 red = pal.add(pickColor(a, "redSpots", rng, 0.05f, "#b03020"), 0.05f);
+    const u16 halo = pal.add(pickColor(a, "halo", rng, 0.03f, "#e8dcc0"), 0.03f);
+    const u64 fs = hashCombine(seed, 251);
+    const vec3 R = deep ? vec3(0.1f, 0.21f, 0.4f) * L * vec3(1, deepK, 1) : vec3(0.085f, 0.15f, 0.4f) * L; // half widths
+    auto bodyCol = [&](vec3 p) -> u16 {
+        const float y = p.y / R.y;
+        if (!deep && !young) {
+            // Trout: black spots on the upper flanks, red ones with pale rims along the lateral line; parr marks on juveniles.
+            const vec3 q = p / L * 60.0f;
+            const float n = valueNoise3(q, fs), n2 = valueNoise3(q * 0.8f + vec3(7.1f), fs ^ 0x51);
+            if (juv && y > -0.4f && std::fmod(p.z / L * 9.0f + 20.0f, 1.0f) < 0.22f && y < 0.4f) return spot; // parr marks
+            if (!juv && y > -0.15f && y < 0.25f && n2 > 0.72f) return n2 > 0.8f ? red : halo;
+            if (!juv && y > 0.05f && n > 0.68f) return spot;
+        }
+        if (y > 0.45f) return back;
+        if (y < -0.45f) return belly;
+        return flank;
+    };
+    {
+        Sculpt b(sp.modelVoxel, s, vec3(-R.x - 0.02f, -R.y * 1.6f, -R.z * 1.2f), vec3(R.x + 0.02f, R.y * 1.8f, R.z * 1.1f));
+        b.ellipsoid(vec3(0), R, bodyCol);
+        // Head and snout.
+        const vec3 hc(0, deep ? -0.02f * L : 0.0f, -R.z * 0.72f);
+        b.ellipsoid(hc, vec3(R.x * 0.85f, R.y * 0.72f, R.z * 0.38f), bodyCol);
+        for (int side = -1; side <= 1; side += 2) {
+            const vec3 ec = hc + vec3(R.x * 0.72f * side, R.y * 0.12f, -R.z * 0.12f);
+            b.sphere(ec, 0.045f * L, solid(iris), false);
+            b.sphere(ec + vec3(0.012f * L * side, 0, -0.008f * L), 0.024f * L, solid(pupil), false);
+            // Pectoral and pelvic fins, angled back.
+            b.ellipsoid(vec3(R.x * 0.8f * side, -R.y * 0.45f, -R.z * 0.4f), vec3(0.01f * L, 0.02f * L, 0.07f * L), solid(fin), true, rotZ(0.6f * side));
+            b.ellipsoid(vec3(R.x * 0.35f * side, -R.y * 0.85f, R.z * 0.08f), vec3(0.008f * L, 0.03f * L, 0.06f * L), solid(fin), true, rotZ(0.4f * side));
+        }
+        // Dorsal and anal fins; trout with a small adipose fin.
+        b.ellipsoid(vec3(0, R.y * 1.05f, -R.z * 0.05f), vec3(0.008f * L, R.y * (deep ? 0.5f : 0.42f), 0.11f * L), solid(deep ? fin : back), true, rotX(-0.35f));
+        b.ellipsoid(vec3(0, -R.y * 0.82f, R.z * 0.5f), vec3(0.008f * L, R.y * 0.32f, 0.07f * L), solid(fin), true, rotX(0.35f));
+        if (!deep) b.ellipsoid(vec3(0, R.y * 0.72f, R.z * 0.7f), vec3(0.007f * L, 0.022f * L, 0.03f * L), solid(back));
+        d.add("body", b.build(), -1, vec3(0));
+    }
+    {
+        // Tail: narrowing stalk, then the fin (forked or square).
+        const float TL = (deep ? 0.32f : 0.3f) * L;
+        Sculpt t(sp.modelVoxel, s, vec3(-0.03f * L, -0.22f * L, -0.02f * L), vec3(0.03f * L, 0.22f * L, TL + 0.01f));
+        t.capsule(vec3(0), vec3(0, 0, TL * 0.5f), R.y * 0.42f, R.y * 0.22f, [&](vec3 p) { return p.y > R.y * 0.12f ? back : flank; });
+        t.fill(vec3(-0.012f * L, -0.22f * L, TL * 0.35f), vec3(0.012f * L, 0.22f * L, TL), [&](vec3 p) -> u16 {
+            const float u = (p.z - TL * 0.35f) / (TL * 0.65f), ay = std::abs(p.y) / L;
+            const float halfH = 0.03f + u * (deep ? 0.12f : 0.1f);
+            if (std::abs(p.x) > 0.006f * L + 0.4f * sp.modelVoxel || ay > halfH) return 0;
+            if (deep && u > 0.45f && ay < (u - 0.45f) * 0.2f) return 0; // forked: a V cut into the rear edge
+            return u < 0.2f ? (p.y > 0.0f ? back : flank) : fin;
+        });
+        d.add("tail", t.build(), 0, vec3(0, 0, R.z * 0.92f) * s);
+    }
+    d.m.label = male ? "Milchner" : "Rogner";
+}
+
 void buildRemains(Draft& d, const SpeciesDef& sp, Rng& rng) {
     constexpr float VOXEL = 0.018f;
     Palette& pal = d.m.palette;
@@ -2183,6 +2262,7 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
         else if (sp.body == "beaver") buildBeaver(d, sp, rng, male, age, vs);
         else if (sp.body == "crow") buildCrow(d, sp, rng, male, age, vs);
         else if (sp.body == "cuckoo") buildCuckoo(d, sp, rng, male, age, vs);
+        else if (sp.body == "fish") buildFish(d, sp, rng, male, age, vs);
         else if (sp.body == "hedgehog") buildHedgehog(d, sp, rng, male, age, vs);
         else if (sp.body == "badger") buildBadger(d, sp, rng, male, age, vs);
         else throw std::runtime_error("creatures.json: unbekannter Koerperbau '" + sp.body + "' bei " + sp.id);
@@ -2830,6 +2910,14 @@ void poseBeaver(const CreatureModel& m, const AnimState& an, std::vector<PartPos
     }
 }
 
+void poseFish(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
+    // Tail beats around y, faster and wider when swimming fast; the body swings a little against it.
+    const int tail = m.find("tail"), body = m.find("body");
+    const float amp = 0.25f + 0.35f * std::clamp(an.speed / 0.6f, 0.0f, 1.0f);
+    if (tail >= 0) p[static_cast<size_t>(tail)].r = ry(amp * std::sin(an.phase));
+    if (body >= 0) p[static_cast<size_t>(body)].r = ry(-0.12f * amp * std::sin(an.phase)) * rx(an.bodyPitch);
+}
+
 void poseHedgehog(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
     auto at = [&](const char* n) -> PartPose& { return p[static_cast<size_t>(m.find(n))]; };
     PartPose &body = at("body"), &head = at("head"), &ball = at("ball");
@@ -3016,6 +3104,7 @@ void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& 
     else if (sp.body == "hedgehog") poseHedgehog(m, an, p);
     else if (sp.body == "mouse") poseMouse(m, an, p);
     else if (sp.body == "hare") poseHare(m, an, p);
+    else if (sp.body == "fish") poseFish(m, an, p);
     out.resize(m.parts.size());
     const float toVox = 1.0f / m.voxel;
     for (size_t i = 0; i < m.parts.size(); ++i) {

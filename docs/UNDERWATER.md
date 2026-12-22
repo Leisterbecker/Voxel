@@ -62,7 +62,8 @@ Felsriff, Muschelbank, Rippel) → E3 Wracks und versunkene Ruinen. Danach warme
 
 ## Unterwassersicht (rendering)
 
-**Stand: Stufe 1, das Fenster aus Stufe 2 (D-R19), Kaustiken und Schwebeteilchen (Stufen 3 und 5, D-R20) sind umgesetzt.** Farbe und Trübung je Gewässer stehen in
+**Stand: Stufe 1, das Fenster aus Stufe 2 (D-R19), Kaustiken und Schwebeteilchen (Stufen 3 und 5, D-R20),
+Lichtstrahlen und Wasserlinie (Stufen 4 und 7, D-R21) sind umgesetzt.** Farbe und Trübung je Gewässer stehen in
 `assets/underwater.json` → `media` (Wahl nach Biom, sonst Gewässerart) und dürfen von underwater geändert und ergänzt werden.
 
 Ausgangslage vor D-R19 (`raymarch.comp`): Von oben sieht man durch die Oberfläche den Grund, gedämpft mit festen

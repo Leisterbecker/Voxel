@@ -272,10 +272,40 @@ void poseBody(const creatures::CreatureModel& model, const Appearance& a, const 
         armOut[l] = glm::mix(armOut[l], 0.35f + 0.45f * cp, an.swim);
         elbow[l] = glm::mix(elbow[l], 0.6f - 0.4f * sp, an.swim);
     }
-    // Digging / building: the right arm swings forward and down.
-    const float act = an.action > 0.0f ? std::sin(PI * (1.0f - an.action)) : 0.0f;
-    armPitch[1] += 1.5f * act;
-    elbow[1] += 0.4f * act;
+    // Holding something (D-P2): the arm comes up in front of the body and follows the look, so the item stays in view.
+    // Pitches are relative to the torso; `- lean` keeps the arm's direction when the torso leans forward.
+    const float aim = an.lookPitch > 0.0f ? std::min(an.lookPitch, 1.0f) : std::max(an.lookPitch, -1.2f) * 0.55f;
+    for (int l = 0; l < 2; ++l) {
+        const float h = an.hold[l] * (1.0f - an.swim);
+        if (h <= 0.0f) continue;
+        const float side = l == 0 ? 1.0f : -1.0f;
+        const float carryPitch = (l == 1 ? 1.0f : 0.95f) + aim - lean + 0.05f * s * side * (walk + run);
+        const float carryElbow = (l == 1 ? 1.25f : 1.35f) + 0.15f * run;
+        armPitch[l] = glm::mix(armPitch[l], carryPitch, h);
+        armOut[l] = glm::mix(armOut[l], l == 1 ? -0.12f : -0.2f, h);
+        elbow[l] = glm::mix(elbow[l], carryElbow, h);
+    }
+    // Digging / building. Empty hand: the right arm swings forward and down. With a tool: wind up, then strike;
+    // the left hand pushes the block forward when building.
+    if (an.action > 0.0f) {
+        const float t = 1.0f - an.action; // 0 .. 1
+        const int arm = std::clamp(an.actionArm, 0, 1);
+        const float h = an.hold[arm] * (1.0f - an.swim);
+        const float plain = std::sin(PI * t);
+        if (arm == 1) {
+            const float swing = std::sin(2.0f * PI * t) * (1.0f - t); // up first, then down past the rest pose
+            // Wind up out to the side (the arm must not cross the face), strike down past the rest pose.
+            // With a tool the wind-up pulls the arm back and out (the head goes up behind the shoulder), the strike swings the
+            // whole arm down.
+            const float up = std::max(swing, 0.0f), down = std::min(swing, 0.0f);
+            armPitch[1] += glm::mix(1.5f * plain, -0.3f * up + 0.8f * down, h);
+            armOut[1] += h * 0.35f * up;
+            elbow[1] += glm::mix(0.4f * plain, 0.7f * up + 0.35f * down, h);
+        } else {
+            armPitch[0] += glm::mix(1.2f * plain, 0.45f * plain, h);
+            elbow[0] -= glm::mix(0.0f, 0.65f * plain, h);
+        }
+    }
 
     // Head: the rest of the look direction after the torso twist; pitch from the look.
     const float headYaw = std::clamp(lookDelta - twist, -1.2f, 1.2f);
@@ -301,6 +331,11 @@ void poseBody(const creatures::CreatureModel& model, const Appearance& a, const 
     M[FOOT_R] = M[SHIN_R] * move(offset(FOOT_R)) * rotX(footAngle[1]);
 
     out.neck = vec3(M[TORSO] * vec4(offset(HEAD), 1.0f));
+    // Grip: in the middle of the hand, slightly in front of the palm; the item's handle (+y) points along the
+    // forearm's -z (up when the forearm is level), its working end (-z) along the forearm.
+    const vec3 grip(0.0f, -(p.forearm + p.hand * 0.5f) + 0.01f, -0.01f);
+    out.hand[0] = M[FOREARM_L] * move(grip) * rotX(-PI * 0.5f);
+    out.hand[1] = M[FOREARM_R] * move(grip) * rotX(-PI * 0.5f);
     out.parts.resize(PART_COUNT);
     for (int i = 0; i < PART_COUNT; ++i) {
         mat4 r = M[i];
@@ -340,6 +375,13 @@ void PlayerAvatar::bindRenderer(MaterialRegistry& materials, const std::function
     }
 }
 
+void PlayerAvatar::setHeld(int hand, int model, float voxel, vec3 holdDeg) {
+    Held& h = held_[std::clamp(hand, 0, 1)];
+    h.model = model;
+    h.voxel = voxel;
+    h.rot = glm::quat(glm::radians(holdDeg)); // pitch (x), yaw (y), roll (z)
+}
+
 void PlayerAvatar::appendInstances(dvec3 feet, float voxelSize, bool showHead, std::vector<VoxelInstance>& out) const {
     if (partIds_.empty()) return;
     const glm::quat yawQ = glm::angleAxis(-anim_.bodyYaw, vec3(0, 1, 0));
@@ -354,6 +396,18 @@ void PlayerAvatar::appendInstances(dvec3 feet, float voxelSize, bool showHead, s
         vi.rot = yawQ * r;
         vi.scale = toWorld;
         vi.id = 0xFFFF0000u + static_cast<u32>(i); // stable, away from the creature ids
+        out.push_back(vi);
+    }
+    for (int h = 0; h < 2; ++h) {
+        if (held_[h].model < 0) continue;
+        const mat4& m = pose_.hand[h];
+        const glm::quat r = glm::quat_cast(glm::mat3(m));
+        VoxelInstance vi;
+        vi.model = static_cast<u32>(held_[h].model);
+        vi.pos = feet + dvec3(yawQ * (vec3(m[3]) / voxelSize));
+        vi.rot = yawQ * r * held_[h].rot;
+        vi.scale = held_[h].voxel / voxelSize;
+        vi.id = 0xFFFF0100u + static_cast<u32>(h);
         out.push_back(vi);
     }
 }

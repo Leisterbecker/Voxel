@@ -35,6 +35,7 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Atmosphere (AtmosphereState = Wetter, WeatherController: Voreinstellungen, Tagesablauf, Überblendung),
                  WorldMap (Kartenkacheln je Ebene, rein CPU, für Ingame-Karte und --map),
                  Landscape (Landschaftsräume mit Charakter, D-G23), Stands (Waldbestände, Urwald, D-G31),
+                 Geology (Gesteinsprovinzen, D-G32),
                  Caves (Höhlenschicht, Untergrundbiome, Höhlendeko; Eingänge in CaveEntrances, D-H1, `assets/caves.json`;
                  Tiefenschichten und 3D-Großregionen D-H2, Testszene `scenes/caves.json`), CaveFeatures (Tropfsteine, Kristalle,
                  Pilze … an weltweiten Ankern, D-H4; Kammern mit eigenem Charakter und Herzstück, Wandbewuchs, `rooms`, D-H5,
@@ -63,7 +64,8 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  ProfilerView (F5), Inspector (F6, `inspect`), InstanceDemo (Test-Tiere für D-R3),
                  Movement (Physik aller Körper),
                  creatures/ (Tiere: Arten, Modelle, Utility-AI, Fortbewegung, Katalog, Test; docs/CREATURES.md)
-                 player/ (Spielerkörper als Voxelfigur, Ego-Kamera im Kopf, dritte Person mit V, D-P1)
+                 player/ (Spielerkörper als Voxelfigur, Ego-Kamera im Kopf, dritte Person mit V, D-P1; Gegenstände in der
+                 Hand aus `assets/items.json`, D-P2)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
@@ -149,6 +151,12 @@ assets/          JSON-Daten (siehe README)
   Urwald (`primeval_forest`, `primeval_taiga`) als Mikrobiom, häufiger an Steilhängen; uralte Bäume (`*_veteran`, Generatoren
   `tree_veteran`, `tree_conifer_veteran`) auch einzeln in Wäldern und Wiesen. Karte `--map-layer stands`, `inspect`, Szene
   `scenes/stands.json`. Nur mit Planetenkarte.
+* **Gesteinsprovinzen** (D-G32, `engine/world/Geology.cpp`, `worldgen.json` → `geology`): zweite Regionenkarte (`LandscapeMap` mit `salt`) mit 13
+  Gesteinen nach Tektonik, Höhe, Klima. Je Gestein Schichten (`strata`, `fold`; Steilwände zeigen sie), Reliefstil (`relief`: `rugged`,
+  `dome`, `wall`, `bench`, `towers` …), Gewässer-/Erosionsfaktoren, Boden, Tafelberge (`mesas`), lose Steine (`localRock`). Landschaften
+  verlangen ein Gestein mit `effects.rock`, Biome mit `ownRock` behalten ihres. Karte `--map-layer rock`, Szene `scenes/geology.json`; Formen
+  prüft man im Schummerbild: `docs/history/worldgen/tools/hillshade.cpp`. Schichten liegen ab 4 m unter jeder sichtbaren Wand flach und
+  dick (Speicher). Nur mit Planetenkarte.
 * **Bergland** (D-G24, `massifHeight`, `planet.relief`): Täler/Rücken 3–10 km, 25 m (Ebene) bis 1800 m (Hochgebirge) nach
   Planetenhöhe und Hochlandzonen; Talnetz auf der Nulllinie des Rauschens, Grate nur oben. Altes Gebirgsrauschen × 0,2;
   Fels/Schnee aus Klima und Steilheit (`cliffSlope` je Biom). Testbilder hoher Berge mit Standardeinstellungen, nicht
@@ -208,6 +216,8 @@ assets/          JSON-Daten (siehe README)
   Totalreflexion am Spiegel, Wassernebel im Composite. `shadeHit` in `raymarch.comp` nur einmal aufrufen (Shadergröße).
   Lichtnetze und Schwebeteilchen (D-R20, `waterCaustics`, `waterSpecks`): Netz verpackt in `gDirect.a`, im Composite auf den
   Sonnenanteil des gemittelten Lichts; `renderer.waterFx.caustics`/`specks`.
+  Wasserlinie und Lichtstrahlen (D-R21): Ob ein Pixel durch Wasser sieht, sagt `divingAt(px, size)`, nicht `U.water.y`;
+  Sonnenlicht im Wasser mit Schatten in `volumetric.comp` (`sunInWater`), `renderer.waterFx.shafts`.
 * Farben über das Jahr (D-R11): `materials.json` → `"seasons"` (Kurven, bis 4 Stützstellen, `ref` für Varianten) und
   `"season"` je Material; Puffer Binding 31, `seasonColor` in `materialAlbedo`; Phase aus dem Kalender, in Skripten
   0,5 (Hochsommer = eigene Farben), `renderer.season` setzt sie fest.
@@ -339,8 +349,8 @@ Lichtakkumulation. `stats` zeigt Welt- und GPU-Speicher.
 `./build/voxelgame --map map.bmp --find-caves` prüft die Weltgenerierung in < 2 s ohne GPU.
 `./build/voxelgame --creature-catalog dir` rendert alle Tiervarianten und Posen (CPU, ≈ 2 s);
 `--creature-test 30 [--approach roe_deer --gait sneak]` prüft das Verhalten ohne GPU (sucht Wald am Teich, loggt je Sekunde).
-`./build/voxelgame --player-catalog dir` rendert den Spielerkörper in allen Posen (CPU) und prüft, dass das Ego-Auge
-nicht im Körper steckt; `--camera-log cam.csv` schreibt die Kamera je Bild (Wippen, Neigung, Sichtfeld, Landestoß),
+`./build/voxelgame --player-catalog dir` rendert den Spielerkörper in allen Posen, die Gegenstände und Ego-Ansichten
+(CPU) und prüft, dass das Ego-Auge nicht in Körper oder Werkzeug steckt; `--camera-log cam.csv` schreibt die Kamera je Bild (Wippen, Neigung, Sichtfeld, Landestoß),
 `python3 scripts/plot_camera.py cam.csv kurven.ppm` zeichnet die Kurven; `--third-person` zeigt die Figur.
 `./build/voxelgame --catalog dir [--catalog-filter oak,fern]` rendert alle Strukturvarianten (CPU, < 5 s) nach
 `dir/<id>.bmp`, mit 1,8-m-Figur als Maßstab – für Modellarbeit statt Screenshots im Spiel.

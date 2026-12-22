@@ -164,7 +164,7 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
                         "          [--find biome|patch|poi [--pos x,y,z] [--find-radius m]]\n"
                         "          [--orography file.bmp [--pos x,y,z] [--weather name]]\n"
                         "          [--planet-map file.bmp [--planet-layer height|plates|crust|temperature|precipitation|climate] [--map-size px]]\n"
-                        "          [--map-layer biomes|height|temperature|humidity|underground|caves|moisture|soil|aspect|region]\n"
+                        "          [--map-layer biomes|height|temperature|humidity|underground|caves|moisture|soil|aspect|region|stands|rock]\n"
                         "          [--map-depth m | --map-y m] [--exec \"befehl; befehl\"] [--script datei]\n"
                         "          [--scene szene.json [--out ordner]] [--bookmark name] [--compare a b [--out ordner]]\n"
                         "          [--audio-test seconds [--gait sneak|walk|run] [--jump-every s] [--audio-device]] [--audio-out mix.wav]\n"
@@ -230,6 +230,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         renderer_.mistDensity = wf->value("mist", renderer_.mistDensity);
         renderer_.caustics = wf->value("caustics", renderer_.caustics);
         waterSpecks_ = wf->value("specks", waterSpecks_);
+        waterShafts_ = wf->value("shafts", waterShafts_);
     }
     if (const auto sr = rs.find("snowRelief"); sr != rs.end() && sr->is_object()) {
         renderer_.snowRelief = sr->value("strength", renderer_.snowRelief);
@@ -426,7 +427,10 @@ void Game::updateEditing(const Input& in, const dvec3& eye, const vec3& fwd) {
     const bool dig = in.mouseDown[0], build = in.mouseDown[1];
     if (!(dig || build) || (now < editCooldown_ && !(in.mousePressed[0] || in.mousePressed[1]))) return;
     editCooldown_ = now + 0.12;
-    if (avatar_) avatar_->anim().action = 1.0f; // arm swing (D-P1)
+    if (avatar_) { // arm swing (D-P1): the right hand digs, the left hand places (D-P2)
+        avatar_->anim().action = 1.0f;
+        avatar_->anim().actionArm = dig ? 1 : 0;
+    }
     const dvec3 center = dvec3(target_->voxel) + 0.5;
     if (dig) {
         if (playerAudio_) playerAudio_->onDig(target_->material, center);
@@ -437,6 +441,9 @@ void Game::updateEditing(const Input& in, const dvec3& eye, const vec3& fwd) {
         world_->editSphere(at, brushRadius_, buildMaterials_[buildIndex_]);
     }
 }
+
+// Within this distance (m) of the surface the picture may show both sides of it: lens (WATER_LENS in water.glsl) + waves.
+static constexpr float WATERLINE_REACH = 0.25f;
 
 void Game::updateWaterView(const dvec3& eye, float dt) {
     WaterView& w = waterView_;
@@ -472,19 +479,32 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
     const bool cave = eye.y < static_cast<double>(w.column.height) - 2.0 / voxelSize_;
     w.light = cave ? 0.0f : 1.0f;
     const bool open = !cave && eye.y < static_cast<double>(w.column.water);
-    w.under = open ? wet(v) : materials_->isWater(world_->voxel(v)); // in lava one sees nothing but lava (D-H10)
-    if (!w.under) return;
-    if (open) {
-        // Topmost voxel of the water in this column (the level is a fraction of a voxel).
-        i64vec3 p(v.x, static_cast<i64>(std::floor(w.column.water)) + 2, v.z);
-        while (p.y > v.y && !materials_->isLiquid(world_->voxel(p))) --p.y;
-        w.top = static_cast<double>(p.y + 1);
-        if (p.y == v.y) w.top = std::max(w.top, static_cast<double>(w.column.water)); // not loaded or plants up to the top
+    w.mode = 0.0f;
+    if (open ? wet(v) : materials_->isWater(world_->voxel(v))) { // in lava one sees nothing but lava (D-H10)
+        if (open) {
+            // Topmost voxel of the water in this column (the level is a fraction of a voxel).
+            i64vec3 p(v.x, static_cast<i64>(std::floor(w.column.water)) + 2, v.z);
+            while (p.y > v.y && !materials_->isLiquid(world_->voxel(p))) --p.y;
+            w.top = static_cast<double>(p.y + 1);
+            if (p.y == v.y) w.top = std::max(w.top, static_cast<double>(w.column.water)); // not loaded or plants up to the top
+        } else {
+            i64vec3 p = v;
+            while (p.y < v.y + 512 && wet(p)) ++p.y;
+            w.top = static_cast<double>(p.y);
+        }
+        w.mode = 1.0f;
     } else {
-        i64vec3 p = v;
-        while (p.y < v.y + 512 && wet(p)) ++p.y;
-        w.top = static_cast<double>(p.y);
+        // Just above the surface? Then the waterline may cross the picture (D-R21).
+        const i64 reach = static_cast<i64>(std::ceil(WATERLINE_REACH / voxelSize_));
+        for (i64 d = 1; d <= reach && w.mode == 0.0f; ++d)
+            if (materials_->isWater(world_->voxel(v - i64vec3(0, d, 0)))) {
+                w.top = static_cast<double>(v.y - d + 1);
+                w.mode = 0.5f;
+            }
     }
+    const double above = (eye.y - w.top) * voxelSize_;
+    if (w.mode > 0.0f && std::abs(above) < WATERLINE_REACH) w.mode = 0.5f;
+    else if (above > 0.0) w.mode = 0.0f;
 }
 
 FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time, float skyTime) {
@@ -556,7 +576,7 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
     }
     updateWaterView(eye, ImGui::GetIO().DeltaTime);
     u.water = vec4(static_cast<float>(waterView_.top - static_cast<double>(origin.y)),
-                   waterView_.under && (features & FEATURE_WATER) ? 1.0f : 0.0f, waterView_.light, 0.0f);
+                   (features & FEATURE_WATER) ? waterView_.mode : 0.0f, waterView_.light, waterShafts_);
     u.waterAbsorb = vec4(waterView_.medium.absorb, renderer_.caustics);
     u.waterScatter = vec4(waterView_.medium.scatter, waterSpecks_ * std::clamp(waterView_.medium.scatter.g / 0.18f, 0.5f, 1.6f));
     u.taa = vec4(0.0f, 0.0f, taa_ ? 1.0f : 0.0f, 0.1f);
@@ -1209,6 +1229,7 @@ int Game::run() {
         if (creatures_ && creatures_->rendererBound()) creatures_->renderInstances(registry_, eye, 60.0, creatureInstances_);
         {
             const auto& rig = registry_.get<player::CameraRig>(player_);
+            updateHeldItems();
             if (avatar_->bound() && camera_->bodyVisible(rig, registry_.get<PlayerControl>(player_)))
                 avatar_->appendInstances(camera_->bodyFeet(registry_.get<Transform>(player_), registry_.get<CharacterBody>(player_)),
                                          voxelSize_, rig.thirdPerson, creatureInstances_);

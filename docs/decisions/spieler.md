@@ -32,3 +32,26 @@ Spiegelungen zu sehen und lässt sich aus der dritten Person zeigen.
   eingezogen. Prüfen: `--camera-log cam.csv` (eine Zeile je Bild) und `scripts/plot_camera.py cam.csv kurven.ppm`.
 * Offen: Werkzeug in der Hand, Haltung beim Klettern und Leitern, der Kopfschatten fehlt in der Ego-Sicht (der Kopf
   ist dort ganz ausgeblendet, eine Instanz „nur Schatten“ bräuchte Rendering), Anpassung des Aussehens.
+
+## D-P2 – Gegenstände in der Hand: Werkzeug rechts, Baumaterial links
+Der Spieler hält rechts ein Werkzeug (Spitzhacke) und links einen kleinen Block des gewählten Baumaterials (Tasten 1–9),
+beide als Voxel-Instanzen an den Händen der Figur (D-P1, D-R3). So sieht man in der Ego-Sicht, womit man abbaut und was
+man baut, und die Figur trägt in der dritten Person dasselbe.
+* **Gegenstände als Daten** (`assets/items.json`, `game/player/Items.*`): je Gegenstand Formen in Metern relativ zum
+  Griffpunkt (`box` oder `rod` mit Radius bzw. Verjüngung), benannte Farben, eigene Voxelgröße (Spitzhacke und Axt
+  12,5 mm, Schaufel 15 mm; je Achse ≤ 64 Voxel), Haltung in der Hand (`hold`), `digSpeed` für später. Stiel entlang +y,
+  Arbeitsende nach −z. Die Farben werden wie beim Körper vor dem Upload zu Materialien. Das ist die Grundlage für das
+  Inventar (Gegenstand = Eintrag in `items.json`).
+* **Block links**: 7³ Voxel zu 12,5 mm aus dem echten Weltmaterial (keine Palette), je Material beim ersten Gebrauch als
+  Modell angemeldet.
+* **Haltepose**: Mit etwas in der Hand kommt der Arm vor den Körper (`BodyAnim::hold`, weich überblendet) und folgt dem
+  Blick (nach oben voll, nach unten zu 55 %), damit Werkzeug und Block in der Ego-Sicht unten rechts/links bleiben.
+  Abbauen: Ausholen nach hinten-außen (der Arm darf nicht vors Gesicht), dann Schlag nach unten; Bauen: die linke Hand
+  stößt den Block vor. Ohne Werkzeug bleibt der alte Armschwung.
+* **Prüfen ohne GPU**: `--player-catalog` schreibt `item_<id>.bmp`, `player_tools.bmp` (Posen mit Werkzeug) und
+  `player_ego.bmp` (CPU-Strahlen aus dem Auge, 75° Sichtfeld wie im Spiel); der Augenabstand wird jetzt auch gegen die
+  Gegenstände geprüft. Die Ego-Bilder haben die Haltung festgelegt: zuerst saßen die Hände unter dem Bildrand, die
+  Hacke zeigte mit der Kante zum Auge und beim Ausholen kreuzte der Arm das Gesicht.
+* Einstellungen: `settings.json` → `player.rightHand` (id, leer = nichts), `player.leftHandBlock`; live als cvars.
+* Offen: Werkzeug wählen bzw. wechseln über das Inventar, Abbautempo nach Werkzeug und Material, Klänge je Werkzeug
+  (Sound), Gegenstände ablegen.
