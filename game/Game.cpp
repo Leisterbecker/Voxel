@@ -1188,7 +1188,7 @@ int Game::run() {
             cf.dt = dt;
             view_ = camera_->update(rig, *avatar_, tr, body, pc, *world_, cf);
         }
-        updateInteraction(input); // usable objects (D-P3)
+        updateInteraction(input, dt); // usable objects (D-P3), portal shrines (D-P5)
         const dvec3 eye = view_.eye;
         const vec3 fwd = view_.forward;
         updateFogBase(eye, dt);

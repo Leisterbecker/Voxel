@@ -238,6 +238,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     coarseBase_ = baseFn(true);
     if (planet_ && wg.contains("geology")) loadGeology(wg["geology"], wg["planet"]);
     if (rockMap_ && wg.contains("landforms")) loadLandforms(wg["landforms"]);
+    if (rockMap_ && wg.contains("coast")) loadCoast(wg["coast"]);
     // Regional water map (D-G25) only on the planet map: the old world stays as it was.
     if (hydroDef.contains("alpine")) {
         const auto& a = hydroDef["alpine"];
@@ -574,11 +575,14 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                         if (surface_[k].name == n.get<std::string>()) sb.specialFrom.push_back(static_cast<int>(k));
                 if (sb.special == "wetland") wetlandBiome_ = static_cast<int>(bi);
                 if (sb.special == "shore") shoreBiome_ = static_cast<int>(bi);
+                if (sb.special == "dunes") dunesBiome_ = static_cast<int>(bi);
                 if (sb.special == "floodplain") floodplainBiome_ = static_cast<int>(bi);
             }
             ++bi;
         }
     }
+    for (size_t i = 0; i < surface_.size(); ++i)
+        if (surface_[i].name == "beach") beachBiome_ = static_cast<int>(i);
     auto biomeIndex = [&](const std::string& name) {
         for (size_t i = 0; i < surface_.size(); ++i)
             if (surface_[i].name == name) return static_cast<int>(i);
@@ -825,6 +829,7 @@ WorldGenerator::PlanetSample WorldGenerator::planetSample(double x, double z, bo
     if (land_ && withLand) out.land = land_->at(p.x, p.y);
     out.x = x, out.z = z;
     if (rockMap_) out.rock = rockRelief(rockMix(x, z));
+    out.coast = planet_->coastDistanceKm(p.x, p.y);
     if (relief_.enabled) out.massif = nMassif_.point2D(x, z), out.ridge = nRidge_.point2D(x, z), out.upland = nUpland_.point2D(x, z);
     return out;
 }
@@ -882,6 +887,7 @@ void WorldGenerator::planetGrid(PlanetSample* out, i64 x0, i64 z0, int nx, int n
             o.tSea = bl(&PlanetSample::tSea);
             o.tAmp = bl(&PlanetSample::tAmp);
             o.precip = bl(&PlanetSample::precip);
+            o.coast = bl(&PlanetSample::coast);
             if (rockMap_) {
                 o.rock = RockRelief::zero();
                 o.rock.add(r0[0].rock, (1 - tx) * (1 - tz)), o.rock.add(r0[1].rock, tx * (1 - tz));
@@ -917,6 +923,7 @@ void WorldGenerator::applyPlanet(Raw& r, const PlanetSample& p) const {
     r.x = p.x, r.z = p.z;
     r.massif = p.massif, r.ridge = p.ridge, r.upland = p.upland; // relief (D-G24)
     r.rock = p.rock; // relief style of the rock (D-G32)
+    r.coast = p.coast;
 }
 
 int WorldGenerator::climateBiome(int biome, const Raw& r, float hReal, float jitter) const {
@@ -1100,7 +1107,7 @@ float WorldGenerator::baseHeight(const Raw& r, float& mm) const {
         }
     }
     // Deeper sea: the coast stays where it is, depth below sea level is scaled.
-    if (h < seaLevel_) h = seaLevel_ - (seaLevel_ - h) * oceanDepthScale_;
+    if (h < seaLevel_ && !coast_.enabled) h = seaLevel_ - (seaLevel_ - h) * oceanDepthScale_; // else coastHeight
     return h;
 }
 
@@ -1195,10 +1202,12 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
     const float humid = r.humid * 0.5f + 0.5f;
     float mm;
     float h = baseHeight(r, mm);
-    const float mesaLift = landforms(x, z, mesaHeight(x, z, h), r) - h; // single landforms are no mountains (D-G33)
+    float mesaLift = landforms(x, z, mesaHeight(x, z, h), r) - h; // single landforms are no mountains (D-G33)
     h += mesaLift + kettles(x, z);
     h += relief(x, z, h);
     const float regional = biomeLift(r, h - mesaLift);
+    // A lowered shore stays the shore it was (wide beaches), the sea floor has no lift (D-G34).
+    if (coast_.enabled) mesaLift = h > seaLevel_ ? std::max(mesaLift, 0.0f) : 0.0f;
     float lift = mesaLift + regional;
     float river = 0.0f;
     float water = -1e30f;
@@ -1258,6 +1267,13 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
             c.biome = floodplainBiome_; // riparian woods and wet meadows (D-G28)
         } else {
             c.biome = patchBiome(c.biome, x, z, r.land, glm::length(hs.gradient));
+        }
+        // Dunes behind the beach (D-G34).
+        if (dunesBiome_ >= 0 && coast_.enabled && water <= -1e29f && r.rock.dunes > 0.0f && r.coast > -3.0f && h > seaLevel_ + 0.6f / voxelSize_ &&
+            h < seaLevel_ + 19.0f / voxelSize_) {
+            const float up = (h - seaLevel_) * voxelSize_, sand = coastForm(x, z, r.rock).dunes * smoothstep(-3.0f, -1.6f, r.coast);
+            if (sand > 0.35f && up > 0.9f + 0.4f * vnoise(x, z, 25.0f / voxelSize_, 0xC0B2) && up < sand * (12.0f + 5.0f * vnoise(x, z, 90.0f / voxelSize_, 0xC0B3)))
+                c.biome = dunesBiome_;
         }
         c.rawHeight = h;
         c.height = applySettlements ? settle(h, x, z, nullptr, nullptr) : h;
@@ -2369,9 +2385,21 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                              static_cast<double>(origin.z + z * step), col->biome[ci], biome.underwater, surfaceMat, subMat);
             }
             else if (col->slope[ci] > biome.cliffSlope * (rock ? rock->cliffSlope : 1.0f)) surfaceMat = subMat = biome.cliff, cliff = true;
-            const float strataWarp = rock ? col->strata[ci] : col->strata[ci] * biome.strataThickness * 1.5f;
+            else if (rock && !rock->beach.empty() && col->biome[ci] == beachBiome_) // sand or shingle of the local rock (D-G34)
+                surfaceMat = subMat = rock->beach[hash2(static_cast<i64>(std::floor((vnoise(origin.x + x * step, origin.z + z * step, 9.0f / voxelSize_, 0xC0B4) + 1.0f) * 2.5f)), 0, 0xC0B5) % rock->beach.size()];
+            Bedding bedding{rock, static_cast<double>(origin.x + x * step), static_cast<double>(origin.z + z * step), step};
+            const float strataWarp = rock ? col->strata[ci] + 1.4f * (hashToFloat(hash2(origin.x + x * step, origin.z + z * step, 0xBED7)) - 0.5f) : col->strata[ci] * biome.strataThickness * 1.5f;
             const float strataThickness = rock ? rock->thickness : biome.strataThickness;
             const std::vector<MaterialId>& strata = rock ? rock->strata : biome.strata;
+            // Lowest ground beside this column: above it the rock faces the open air on the side (D-G34).
+            float openFace = 1e30f;
+            if (caves && rockMap_ && col->slope[ci] > 1.0f) {
+                openFace = h - 2.0f * col->slope[ci] * static_cast<float>(step);
+                for (const ivec2 d : {ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1)}) {
+                    const int nx = x + d.x, nz = z + d.y;
+                    if (nx >= 0 && nz >= 0 && nx < N && nz < N) openFace = std::min(openFace, col->height[nx + nz * N]);
+                }
+            }
             // Folds cost memory (every brick they cross is dense). Out of sight, deeper than any face of this column can
             // show, the layers lie flat and thick, thicker still on the coarse levels.
             const float foldDepth = rock ? std::max(4.0f / voxelSize_, (2.0f + 2.0f * col->slope[ci]) * static_cast<float>(step)) : 1e30f;
@@ -2395,6 +2423,7 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                 } else {
                     const float depth = h - wy;
                     auto layer = [&] {
+                        if (rock && depth <= foldDepth) return bedAt(bedding, wy + strataWarp);
                         const float k = depth > foldDepth ? wy / deepThickness : (wy + strataWarp) / strataThickness;
                         return strata[hash2(static_cast<i64>(std::floor(k)), 0, 0x57A7A) % strata.size()];
                     };
@@ -2403,6 +2432,7 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                     else if (depth < biome.subsurfaceDepth + step) m = subMat;
                     else m = layer();
                     if (caves && depth > caveMinDepth_) m = carveCave(caveNoise, x, y, z, depth, wy, col->biome[ci], m, ug);
+                    if (wy > openFace && m != AIR) ug[voxelIndex(x, y, z)] = 0xFF; // outside face of a cliff, no cave wall
                 }
                 ws[voxelIndex(x, y, z)] = m;
             }

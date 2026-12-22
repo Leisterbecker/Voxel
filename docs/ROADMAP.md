@@ -260,6 +260,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [ ] Große Ströme aus der regionalen Abflusskarte
   - [ ] Naturmonumente und Ruinen je Biom/Raum
   - [ ] Meer und Küste
+    - [x] Schelf, Steilküsten, Dünen, Watt, Schären, Strand je Gestein (D-G34)
+    - [ ] Fjorde, Flussdeltas und Trichtermündungen
     - [x] Start an der Küste: 9 km bis zum Meer, Mittelgebirge und Seen in der Nähe (D-G29)
 - [ ] Klimabiome mit eigener Vegetation (Wunsch des Nutzers)
   - [x] Krummholz, Tundra, Firn (D-G22)
@@ -369,7 +371,10 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Interaktionstaste E und Schnittstelle für benutzbare Objekte (ECS `Usable` + Anbieter), Hervorhebung und Hinweis;
       Tastenbelegung nach Aktionen in `assets/input.json` (D-P3)
 - [ ] Restliche Tasten nach `input.json`, Gamepad (SDL3)
-- [ ] Portalschreine (`docs/ideas/portalschreine.md`): Schrein als Anbieter, Auswahlmenü, Steine im Inventar, Teleport
+- [x] Portalschreine, Teil player (D-P5): Netz (Erwecken zu Fuß, Urpaar, Sockel, beidseitige Verbindungen), Menü mit
+      Zielen und Steinen, lose Steine aufheben, Kompass im Inventar, Reise mit Blende und Nachladen; Platzhalter `shrine test`
+- [ ] Portalschreine: echte Schreine und Steinfundorte von worldgen/caves/underwater über `ShrineSource`; Warp und
+      Portalblick (rendering), Klang (sound), Mitreisende (creatures), Karte (tools); Speichern
 - [ ] Klettern und Leitern
 - [ ] Aussehen anpassen (Farben, Haare, Kleidung), Varianten für NPCs
 - [x] Inventar (Stapel mit Zusatz, 24 Plätze, Fenster mit Tab, Werkzeug in die Hand) und Auswahlmenü (D-P4)
@@ -400,6 +405,6 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)
 - [x] E0: Unterwassercode und -daten in eigene Dateien (`Underwater.cpp`, `assets/underwater.json`, D-U1), bitgleich
 - [x] E1: Seen und Flüsse unter Wasser: Schaar/Halde, Kolke, vier Seecharaktere, 20 Pflanzen und Funde (D-U2–D-U4)
-- [x] E2: kühles Küstenmeer: Fels-, Sand-, Mischgrund mit Tang, Seegras, Muschelbänken, Riffen, Rippeln (D-U5); Schelf bei worldgen offen
+- [x] E2: kühles Küstenmeer: Fels-, Sand-, Mischgrund mit Tang, Seegras, Muschelbänken, Riffen, Rippeln (D-U5); Schelf: D-G34
 - [x] E3: Wracks und versunkene Ruinen: Kogge, Langschiff, Kahn, Turm, Säulenhalle, Kirchturm, Treibgut, Schatztruhe; `underwaterFindsNear` (D-U6)
 - [ ] Später: warmes Meer, Tiefe (Seeberge, Gräben, Schlote, Biolumineszenz), Eismeer; Unterwassersicht mit rendering

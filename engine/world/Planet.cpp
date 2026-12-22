@@ -391,6 +391,7 @@ PlanetMap::PlanetMap(const nlohmann::json& def, int seed) {
     }
 
     buildClimate(def, seed);
+    buildCoast();
 
     // --- Start region: temperate hill country near the start latitude.
     {
@@ -492,6 +493,39 @@ PlanetMap::PlanetMap(const nlohmann::json& def, int seed) {
               static_cast<int>(w_ * km), static_cast<int>(h_ * km), static_cast<int>(cell_), nPlates, stats_.landShare * 100.0f,
               stats_.above2000 * 100.0f, stats_.above4000 * 100.0f, stats_.minElevation, stats_.maxElevation, start_.x, start_.y,
               latitudeOfRow(start_.y), elev_[index(start_.x, start_.y)], stats_.buildSeconds);
+}
+
+void PlanetMap::buildCoast() {
+    // Two-pass chamfer distance on the torus (two rounds, so it carries over the wrapped borders), once from the land
+    // and once from the sea. Distances count from the middle between a land and a sea cell.
+    const int W = w_, H = h_;
+    const float km = static_cast<float>(cell_ / 1000.0), diag = km * 1.41421356f;
+    auto distances = [&](bool toLand) {
+        std::vector<float> d(elev_.size());
+        for (size_t k = 0; k < d.size(); ++k) d[k] = (elev_[k] >= 0.0f) == toLand ? 0.0f : 1e9f;
+        for (int round = 0; round < 2; ++round)
+            for (const int dir : {1, -1})
+                for (int jj = 0; jj < H; ++jj)
+                    for (int ii = 0; ii < W; ++ii) {
+                        const int i = dir > 0 ? ii : W - 1 - ii, j = dir > 0 ? jj : H - 1 - jj;
+                        const int l = (i - dir + W) % W, r = (i + dir + W) % W, u = (j - dir + H) % H;
+                        const size_t row = static_cast<size_t>(j) * W, up = static_cast<size_t>(u) * W;
+                        float& v = d[row + i];
+                        v = std::min({v, d[row + l] + km, d[up + i] + km, d[up + l] + diag, d[up + r] + diag});
+                    }
+        return d;
+    };
+    const std::vector<float> land = distances(true), sea = distances(false);
+    coast_.resize(elev_.size());
+    for (size_t k = 0; k < coast_.size(); ++k) coast_[k] = land[k] > 0.0f ? land[k] - 0.5f * km : -(sea[k] - 0.5f * km);
+}
+
+float PlanetMap::coastDistanceKm(double x, double z) const {
+    const double gx = x / cell_ - 0.5, gz = z / cell_ - 0.5;
+    const double fx = std::floor(gx), fz = std::floor(gz);
+    const int i = static_cast<int>(fx), j = static_cast<int>(fz);
+    const float tx = static_cast<float>(gx - fx), tz = static_cast<float>(gz - fz);
+    return glm::mix(glm::mix(coast_[index(i, j)], coast_[index(i + 1, j)], tx), glm::mix(coast_[index(i, j + 1)], coast_[index(i + 1, j + 1)], tx), tz);
 }
 
 float PlanetMap::elevationAt(double xMeters, double zMeters) const {

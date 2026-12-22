@@ -218,6 +218,7 @@ void Game::initPlayerBody(const nlohmann::json& settings) {
                      if (!inputMap_.rebind(a[1], a[2])) log::error("Unbekannte Taste '{}'", a[2]);
                      else log::info("{} = {}", a[1], inputMap_.keyName(a[1]));
                  });
+    initShrines(); // portal shrines (D-P5, ShrineGame.cpp)
     auto& cs = camera_->settings();
     c.bindFloat("player.camera.bob", "Kopfbewegung beim Gehen (0 = ruhig, 1 = normal)", cs.bob, 0.0f, 3.0f);
     c.bindFloat("player.camera.roll", "Seitenneigung je Schritt (Grad)", cs.roll, 0.0f, 5.0f);
@@ -259,13 +260,14 @@ void Game::closePlayerUi() {
     updateMouseCapture();
 }
 
-void Game::updateInteraction(const Input& in) {
+void Game::updateInteraction(const Input& in, float dt) {
     if (inputMap_.pressed(in, "inventory") && !console_->isOpen()) {
         inventoryOpen_ = !inventoryOpen_;
         updateMouseCapture();
     }
+    updateShrines(dt); // awakening, journeys (D-P5)
     interaction_.update(registry_, *world_, view_.head, view_.forward, voxelSize_);
-    if (window_->mouseCaptured() && !console_->isOpen() && inputMap_.pressed(in, "interact")) {
+    if (window_->mouseCaptured() && !console_->isOpen() && transit_.phase == 0 && inputMap_.pressed(in, "interact")) {
         player::UseContext ctx{registry_, player_, view_.head, voxelSize_, {}};
         if (interaction_.use(ctx) && avatar_) { // a short reach with the free hand
             avatar_->anim().action = 1.0f;
@@ -281,6 +283,7 @@ void Game::drawInteractionUi(float dt) {
     menu_.draw();
     if (menuWasOpen && !menu_.isOpen()) updateMouseCapture();
     if (inventoryOpen_) drawInventory();
+    drawShrineUi();
 }
 
 void Game::drawInventory() {
@@ -304,9 +307,16 @@ void Game::drawInventory() {
             if (ImGui::Button(text.c_str(), ImVec2(92, 60)) && d && d->kind == "tool")
                 rightHandItem_ = held ? "" : st.id; // click a tool: take it into the right hand (again: put it away)
             if (held) ImGui::PopStyleColor();
-            if (d && ImGui::IsItemHovered())
-                ImGui::SetTooltip("%s", d->kind == "tool" ? (held ? "In der Hand – Klick legt es weg" : "Klick nimmt es in die Hand")
-                                                         : d->name.c_str());
+            if (d && ImGui::IsItemHovered()) {
+                std::string tip = d->kind == "tool" ? (held ? "In der Hand – Klick legt es weg" : "Klick nimmt es in die Hand") : d->name;
+                // Portal stones point to their shrine (D-P5): direction and distance as a compass.
+                if (st.id == player::ShrineNetwork::STONE_ITEM && !st.tag.empty()) {
+                    const auto b = shrines_.bearing(st.tag, registry_.get<Transform>(player_).position, voxelSize_);
+                    tip += b ? std::format("\nEr zieht nach {} ({:.1f} km).", b->compass, b->meters / 1000.0)
+                             : std::string("\nEr summt kaum – sein Schrein ist weit fort.");
+                }
+                ImGui::SetTooltip("%s", tip.c_str());
+            }
             ImGui::PopID();
         }
         ImGui::TextDisabled("Tab oder Esc schliesst");
@@ -321,6 +331,7 @@ void Game::appendPlayerInstances(std::vector<VoxelInstance>& out) {
     if (avatar_->bound() && camera_->bodyVisible(rig, registry_.get<PlayerControl>(player_)))
         avatar_->appendInstances(camera_->bodyFeet(registry_.get<Transform>(player_), registry_.get<CharacterBody>(player_)),
                                  voxelSize_, rig.thirdPerson, out);
+    appendShrineInstances(out); // placeholder shrines and loose portal stones (D-P5)
     // Test props (usable test): the item model of their state.
     for (auto [e, tr, prop] : registry_.view<Transform, TestProp>().each()) {
         const player::ItemDef* it = items_.find(prop.isOpen ? prop.open : prop.closed);
