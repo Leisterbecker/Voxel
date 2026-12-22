@@ -317,7 +317,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Fortbewegung: Läufer, Kletterer, Vogel, Hüpfer; Spawnen nach Biom, Bäumen und Teichen
 - [x] Werkzeuge: `--creature-catalog`, `--creature-test`, Konsole `creature …`, ImGui-Platzhalter
 - [x] Rendering: Tiere als Voxel-Instanzen des Raymarchers (D-R3), Palettenfarben als Materialien
-- [ ] Mehr Platz für Instanzen (`MAX_INSTANCES` 256, `MAX_INSTANCE_MODELS` 256 reichen für ~35 Tiere bzw. ~35 Varianten)
+- [x] Mehr Platz für Instanzen (`MAX_INSTANCES` und `MAX_INSTANCE_MODELS` je 1024 statt 256)
 - [ ] Klänge der Tiere in `sounds.json` (Bereich Sound): Ereignisnamen in `docs/CREATURES.md`
 - [x] Schritte der Tiere aus dem Gangzyklus und dem Boden, wie bei `PlayerAudio` (D-C7)
 - [x] Pfadfindung: Nav-Kacheln (0,5-m-Zellen, Bodenhöhe, freie Höhe, Wasser) + A* je Tier, Glättung (D-C5)
@@ -339,13 +339,12 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Rabenkrähe (Hassen, Reste von Fängen, Schlafbaum) und Igel (Einrollen, Winterschlaf) (Phase 3, D-C21)
 - [x] Tiere in allen Biomen: verwandte Biome, Waldrand (D-C20)
 - [x] Baby und Jungtier für alle Arten, Pflicht auch für künftige (D-C15)
-- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 2–5: Fische; Rothirsch, Krähe, Igel; Fledermäuse, Insekten;
-  Wolf, Luchs)
+- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 2–5: Fische; Zugvögel; Fledermäuse, Insekten; Wolf, Luchs)
+- [ ] Tiere auf Eis: Enten, Biber, Otter und Ufertiere bei zugefrorenem Wasser (`World::isIce`, D-W25)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
 - [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)
 - [x] Mäusesprung des Fuchses, Warnrufe (Häher, Rotkehlchen, Eichhörnchen, Specht) beim Räuber (D-C10, D-C12)
-- [ ] Mehr Jagd: Frösche schnappen Grillen (Hüpfer), Reste/Federn am Fangort, Eltern verteidigen Junge (Bache greift an),
-  Hassen (Häher/Krähen bedrängen ruhende Greife)
+- [ ] Mehr Jagd: Frösche schnappen Grillen (Hüpfer), Eltern verteidigen Junge (Bache greift an)
 - [ ] Weitere Jahreszeiten: Geweihabwurf und Bast, Rehbrunft, Gesang im Frühjahr, Jungtiere nur im Frühling und Sommer
 - [ ] NPCs: Dorfbewohner mit Tagesablauf (Wege, Arbeit, Schlafen), Gespräche
 - [x] Interaktionskarte: Körper drücken Pflanzen weg und treten sie nieder, Zurückfedern (`interactionAt`, D-W8)
