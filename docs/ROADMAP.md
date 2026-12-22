@@ -274,7 +274,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [x] Regenbogen, Lichtringe und Nebensonnen (D-W28)
   - [x] Geräusche auf und unter Eis: Knacken, Einbrechen, singende Seen (D-W29)
   - [x] Fahnenwolken im Lee, Wolkenbänder an Flanken, dunklerer Himmel in dünner Luft (D-W31)
-- [ ] C Jahreszeiten je Ort (Wetter)
+- [x] C Jahreszeiten je Ort (Wetter)
   - [x] C1 Wettersimulation nach dem Klima am Spieler: Temperatur, Jahresgang, Niederschlag, Breite für die Sonne,
         Südhalbkugel, Tropen mit Regen-/Trockenzeit, Fronten nach Windgürtel, echter Temperaturgradient (D-W19)
   - [x] C2 Phänologie und Laubfarben je Ort (`climateAt` statt globalem Klima, Südhalbkugel, immergrün ohne Winter) (D-W20)
@@ -314,9 +314,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 8. - [ ] **Namen und Karte**: Flur- und Ortsnamen aus Geländemerkmalen („Rabenmoor“, „Am Hohlen Stein“), auf der
       Ingame-Karte und beim Betreten als Einblendung auf dem Bildschirm (Welt liefert Namen + Gebiet per Abfrage,
       Anzeige mit Tools/UI).
-9. - [ ] **Licht und Atmosphäre je Ort** (mit Wetter/Rendering): Bodennebel in Senken und Mooren, Lichtschächte in
+9. - [x] **Licht und Atmosphäre je Ort** (mit Wetter/Rendering): Bodennebel in Senken und Mooren, Lichtschächte in
       Buchenhallen, Glühwürmchen/Leuchtpilze in feuchten Wäldern bei Nacht, Tau am Morgen – Welt liefert die Orte
-      (Feuchte, Senke, Mikrobiom) als Abfrage.
+      (Feuchte, Senke, Mikrobiom) als Abfrage. (D-W32; Leuchtpilze offen)
 
 ### Tiere und NPCs (Sitzung creatures, siehe `docs/CREATURES.md`)
 - [x] Gemeinsame Bewegungsphysik für Spieler und Tiere (`Locomotion`, `updateMovement`, D-C1)
