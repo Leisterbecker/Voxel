@@ -92,6 +92,7 @@
     {"name":"lagune","pos": [336890.0, -1.9, 629700.0],"look":[90, -15],"hour":12.0,"note":"Lagune mit Korallensand und Seegras (D-U7)"},
     {"name":"korallengarten","pos": [338750.0, -10.0, 630712.0],"look":[90, -12],"hour":12.0,"note":"Korallengarten mit Fleckenriffen (D-U7)"},
     {"name":"riffgrotte","pos": [338274.4, -8.1, 630980.3],"look":[90, -6],"hour":12.0,"note":"In einer Riffgrotte, Blick durch die Öffnung (D-U7)"},
+    {"name":"tangfurt","pos": [395731.0,-11.0,-40770.0],"look":[90.0,6.0],"hour":12.0,"note":"Versunkener Portalschrein der Tangfurt, 396 km O (D-U9)"},
     {"name": "duenen", "pos": [8522, 6.1, 1600], "look": [35, -6], "hour": 11.0, "note": "Duenen am Strand, 9 km suedoestlich vom Start (D-G34)"},
     {"name": "kreidekueste", "pos": [-100690, 24.0, -64440], "look": [80, 4], "hour": 11.0, "note": "Kreidefelsen mit freistehenden Tuermen, 120 km westlich (D-G34)"},
     {"name": "schaeren", "pos": [-98750, 114.3, -52000], "look": [-55, -12], "hour": 11.0, "note": "Schaeren vor einer Granitkueste, 112 km westlich (D-G34)"},

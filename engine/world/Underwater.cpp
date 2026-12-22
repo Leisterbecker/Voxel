@@ -228,6 +228,7 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         d.flora.push_back(fl);
     }
     loadWaterMedia(uw);
+    loadUnderwaterShrines(uw);
 }
 
 // --- Shape (D-U2) ------------------------------------------------------------------------------------------------------

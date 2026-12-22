@@ -394,6 +394,8 @@
     { "name": "anemone_purple", "color": "#b45cff", "variation": 0.12, "type": "plant", "acoustic": "foliage" },
     { "name": "sea_whip_yellow", "color": "#ffd23a", "variation": 0.1, "type": "plant", "acoustic": "foliage" },
     { "name": "sea_whip_red", "color": "#ff5a3a", "variation": 0.1, "type": "plant", "acoustic": "foliage" },
+    { "name": "portal_rune", "color": "#7fd4ff", "variation": 0.06, "emissive": 0.7, "acoustic": "stone" },
+    { "name": "portal_glow", "color": "#a8ecff", "variation": 0.04, "emissive": 1.2, "acoustic": "glass" },
     { "name": "sand_black", "color": "#3d3936", "variation": 0.12, "tint": 0.06, "acoustic": "sand" },
     { "name": "shingle", "color": "#a09a8c", "variation": 0.22, "acoustic": "gravel" },
     { "name": "shingle_dark", "color": "#5d6064", "variation": 0.2, "acoustic": "gravel" },
