@@ -16,6 +16,7 @@ layout(set = 0, binding = 0, rgba16f) uniform writeonly image2D outImage;
 #include "water.glsl"
 #include "bubbles.glsl"
 #include "placemood.glsl"
+#include "portalwarp.glsl"
 
 vec3 toYCoCg(vec3 c) {
     return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25)));
@@ -90,5 +91,6 @@ void main() {
         result = mix(result, result * vec3(0.30, 0.40, 0.45), 1.0 - smoothstep(0.0015, 0.0045, abs(d)));
         result += 0.18 * (1.0 - result) * (1.0 - smoothstep(0.0, 0.0016, abs(d - 0.0045)));
     }
+    result = portalWarp(result, px, size); // travelling (D-R24)
     imageStore(outImage, px, vec4(result, 1.0));
 }

@@ -55,7 +55,7 @@ void computeBarrier(VkCommandBuffer cmd, VkPipelineStageFlags2 srcStage = VK_PIP
     vkCmdPipelineBarrier2(cmd, &dep);
 }
 
-constexpr uint32_t BINDING_COUNT = 34;
+constexpr uint32_t BINDING_COUNT = 35;
 constexpr VkExtent2D TRANSMITTANCE_LUT_SIZE{256, 64}; // must match atmosphere.glsl
 constexpr VkExtent2D SKY_VIEW_LUT_SIZE{192, 108};
 constexpr VkExtent2D SUN_SHADOW_SIZE{512, 512};
@@ -110,6 +110,8 @@ void Renderer::init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, cons
         f.uniforms = vk.createBuffer(sizeof(FrameUniforms), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true, "frame.uniforms");
         f.atmosphere = vk.createBuffer(sizeof(AtmosphereUniforms), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true, "frame.atmosphere");
         f.trees = vk.createBuffer(sizeof(vec4) * TreeWind::MAP_VALUES, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.trees");
+        f.portal = vk.createBuffer(sizeof(u32) * 2 * (FarView::NEAR * FarView::NEAR + FarView::FAR * FarView::FAR),
+                                   VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.portal");
         f.lights = vk.createBuffer(sizeof(GpuLight) * MAX_LIGHTS, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.lights");
         f.instances = vk.createBuffer(sizeof(VoxelInstanceGpu) * MAX_INSTANCES +
                                           sizeof(vec4) * 2 * (MAX_INSTANCES / INSTANCE_GROUP) * 2,
@@ -160,6 +162,7 @@ void Renderer::shutdown() {
         vk_->destroyBuffer(f.uniforms);
         vk_->destroyBuffer(f.atmosphere);
         vk_->destroyBuffer(f.trees);
+        vk_->destroyBuffer(f.portal);
         vk_->destroyBuffer(f.lights);
         vk_->destroyBuffer(f.instances);
         vkDestroySemaphore(vk_->device, f.imageAvailable, nullptr);
@@ -393,6 +396,7 @@ void Renderer::createPipelines() {
     bindings[31] = {31, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // season colors (D-R11)
     bindings[32] = {32, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // canopy map (D-R15)
     bindings[33] = {33, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // tree map (D-R18)
+    bindings[34] = {34, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // portal view (D-R24)
     VkDescriptorSetLayoutCreateInfo lci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     lci.bindingCount = BINDING_COUNT;
     lci.pBindings = bindings;
@@ -400,7 +404,7 @@ void Renderer::createPipelines() {
 
     VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 26 * FRAMES},
                                     {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 2 * FRAMES},
-                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (13 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
+                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (14 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
     VkDescriptorPoolCreateInfo dpci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     dpci.maxSets = FRAMES;
     dpci.poolSizeCount = 3;
@@ -733,6 +737,9 @@ void Renderer::writeDescriptors() {
         VkDescriptorBufferInfo treeBuf{f.trees.buffer, 0, VK_WHOLE_SIZE};
         writes[33].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         writes[33].pBufferInfo = &treeBuf;
+        VkDescriptorBufferInfo portalBuf{f.portal.buffer, 0, VK_WHOLE_SIZE};
+        writes[34].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        writes[34].pBufferInfo = &portalBuf;
         vkUpdateDescriptorSets(vk_->device, BINDING_COUNT, writes, 0, nullptr);
     }
 }
@@ -754,6 +761,12 @@ void Renderer::initImGui() {
     info.PipelineRenderingCreateInfo.pColorAttachmentFormats = &swapFormat_;
     info.CheckVkResultFn = checkImGuiVk;
     ImGui_ImplVulkan_Init(&info);
+}
+
+void Renderer::setPortalView(std::shared_ptr<const FarView> view) {
+    if (view == portalView_) return;
+    portalView_ = std::move(view);
+    ++portalVersion_;
 }
 
 void Renderer::setRenderScale(float scale) {
@@ -932,6 +945,11 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
             u.fallDirs[i] = vec4(w.dir, w.width, 0.0f);
         }
         u.waterFx = vec4(fallSpeed, foamRate, mistDensity, static_cast<float>(n));
+    }
+    // Land behind the active portal (D-R24): copied once per frame slot when it changes.
+    if (portalView_ && f.portalVersion != portalVersion_) {
+        std::memcpy(f.portal.mapped, portalView_->cells.data(), portalView_->cells.size() * sizeof(u32));
+        f.portalVersion = portalVersion_;
     }
     std::memcpy(f.uniforms.mapped, &u, sizeof(u));
     std::memcpy(f.atmosphere.mapped, &atmosphere_, sizeof(atmosphere_));

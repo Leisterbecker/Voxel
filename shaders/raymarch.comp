@@ -20,6 +20,7 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 #include "water.glsl"
 #include "waterfx.glsl"
 #include "ice.glsl"
+#include "portal.glsl"
 
 // Snow surface hit as a voxel Hit for shading (level 0, axis normal, the snow material).
 Hit snowAsHit(SnowHit s, vec3 ro, vec3 rd) {
@@ -289,6 +290,16 @@ void main() {
         if (snow.hit) h = snowAsHit(snow, ro, rd);
     }
     const vec4 noPos = vec4(0.0, 0.0, 0.0, -1.0);
+    PortalHit gate = portalHit(ro, rd);
+    if (gate.hit && gate.t > (h.hit ? h.t : tSurface)) gate.hit = false;
+    if (gate.hit && U.instances.x > 0.5) {
+        InstanceHit ih = traceInstances(ro, rd, 0.0, gate.t, true, -1);
+        if (ih.hit) gate.hit = false;
+    }
+    if (gate.hit && debugView == 0u) { // the opening of a portal (D-R24): lit by itself, no history of light
+        writeOutputs(vec4(ro + rd * gate.t, GPOS_INSTANCE), vec3(0.0), gate.t, portalShade(gate, rd), vec3(0.0));
+        return;
+    }
     if (U.instances.x > 0.5) {
         InstanceHit ih = traceInstances(ro, rd, 0.0, h.hit ? h.t : tSurface, false, -1);
         if (ih.hit) {

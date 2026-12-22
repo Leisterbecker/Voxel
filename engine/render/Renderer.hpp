@@ -14,10 +14,12 @@
 #include "render/Sky.hpp"
 #include "render/VoxelInstances.hpp"
 #include "render/VulkanContext.hpp"
+#include "world/FarView.hpp"
 
 #include <array>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <span>
 #include <string>
 #include <unordered_map>
@@ -102,6 +104,13 @@ struct FrameUniforms {
                          // camera, z: share of the daylight that comes through its ice and snow (1 = open water)
     vec4 bubbles[3 * MAX_BUBBLE_COLUMNS]; // per column: xyz foot (relative), w height to the surface (m) | first and last
                          // emission (s), bubbles per second and lane, spread (m) | radius (m), rise (m/s), seed, kind (0 steady, 1 chains, 2 white water)
+    vec4 portalInfo;     // active portal (D-R24): x: 0 = none, 1 = only a veil of light, 2 = view of its target, y: how far it is
+                         // open 0..1, z: unused, w: strength of the warp while travelling 0..1
+    vec4 portalPos;      // xyz: middle of the opening (relative)
+    vec4 portalAxis;     // xy: horizontal direction (x/z) its front faces, zw: half width and height (level-0 units)
+    vec4 portalMap;      // xy: cos, sin of the turn into the target's directions, z: middle of the opening above the ground
+                         // there (m), w: snow line above that ground (m)
+    vec4 portalGrid;     // corners of the fine (xy) and coarse (zw) height field relative to the target (m)
 };
 
 // One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.
@@ -187,6 +196,8 @@ public:
     // Animation time of plants and water the next frame uses (fixed in scripts and recordings), given the frame time.
     float swayClock(float time) const { return windSwayTime >= 0.0f ? windSwayTime + windSwayStep : time; }
     std::span<const Waterfall> waterfalls() const { return waterfalls_; }
+    // The land seen through the active portal (D-R24); null = none. The uniforms U.portal* come with the frame.
+    void setPortalView(std::shared_ptr<const FarView> view);
     static constexpr int MAX_FALLS = 8; // must match FrameUniforms.falls
     void setWaterfalls(std::vector<Waterfall> falls) { waterfalls_ = std::move(falls); }
     // Colors over the year (D-R11): year phase 0..1 (0 = midwinter), set by the game each frame.
@@ -268,6 +279,8 @@ private:
         Buffer uniforms;
         Buffer atmosphere;
         Buffer trees;  // TreeWind map (D-R18, binding 33)
+        Buffer portal; // FarView cells (D-R24, binding 34)
+        u32 portalVersion = 0;
         Buffer lights; // MAX_LIGHTS GpuLight
         Buffer instances; // MAX_INSTANCES VoxelInstanceGpu
         VkDescriptorSet set = VK_NULL_HANDLE;
@@ -316,6 +329,8 @@ private:
     bool historyValid_ = false;
     u32 historyIndex_ = 0;
     FrameUniforms prev_{};
+    std::shared_ptr<const FarView> portalView_;
+    u32 portalVersion_ = 0;
     vec3 prevSunDir_{0.0f};
     Buffer screenshotBuffer_;
     std::filesystem::path screenshotPath_;

@@ -301,6 +301,8 @@ bool Game::travelTo(const std::string& from, const std::string& to) {
     transit_.phase = 1;
     transit_.from = from;
     transit_.to = to;
+    portalView_.choice[from] = to; // the portal shows this target from now on (D-R24)
+    portalView_.choice[to] = from;
     log::info("Portal: {} -> {}", from, to);
     return true;
 }
@@ -352,13 +354,10 @@ float Game::transitVeil() const {
 }
 
 void Game::drawShrineUi() {
-    // Placeholder for the warp (rendering): a pale blue veil over the picture while travelling.
+    // The picture itself warps into a tunnel of light (portalwarp.glsl, D-R24); here only the caption.
     const float a = transitVeil();
     if (a <= 0.0f) return;
     const ImGuiIO& io = ImGui::GetIO();
-    const float s = a * a * (3.0f - 2.0f * a);
-    ImGui::GetForegroundDrawList()->AddRectFilled(ImVec2(0, 0), io.DisplaySize,
-                                                  ImGui::GetColorU32(ImVec4(0.78f, 0.88f, 1.0f, s)));
     if (transit_.phase == 2) {
         const std::string text = "Reise nach " + inQuotes(transit_.to) + " ...";
         const ImVec2 ts = ImGui::CalcTextSize(text.c_str());
