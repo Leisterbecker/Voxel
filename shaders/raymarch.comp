@@ -17,6 +17,7 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 #include "trace.glsl"
 #include "instances.glsl"
 #include "snow.glsl"
+#include "water.glsl"
 #include "waterfx.glsl"
 #include "ice.glsl"
 
@@ -79,7 +80,8 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     float shadow = ndl > 0.0 ? sunShadow(offsetPos, h.level, sample2(1u)) : 0.0;
     // The snow relief shades too (D-R7): same jittered direction as the voxel shadow ray.
     if (shadow > 0.0) shadow *= snowShadow(offsetPos, coneDir(U.sunDir.xyz, sample2(1u), U.lighting.x));
-    vec3 sun = U.sunColor.rgb * U.sunDir.w * ndl * shadow;
+    float under = waterDepth(pos); // m below the water surface (D-R19)
+    vec3 sun = U.sunColor.rgb * U.sunDir.w * ndl * shadow * waterSunLight(under);
 
     float ao = (features & FEATURE_AO) != 0u && !blade ? voxelAO(h.level, h.bend != vec2(0.0) ? h.voxel - h.shift : h.voxel, h.normal, restPos / s) : 1.0;
     if (blade) ao = mix(0.45, 1.0, smoothstep(0.0, 0.3, h.blade));
@@ -95,7 +97,7 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
         } else {
             indirect = mix(vec3(0.32, 0.27, 0.2) * U.sunDir.w * 0.35, skyAmbient(), 0.5 + 0.5 * n.y);
         }
-        indirect *= U.sunColor.w * U.lighting.y * ao;
+        indirect *= U.sunColor.w * U.lighting.y * ao * waterSkyLight(under);
     }
     // Emissive voxels nearby (lamps, crystals, lava) are sampled directly (D-R2): in indirect.comp at half
     // resolution together with the indirect ray, here only when this pixel has no deferred indirect light.
@@ -114,6 +116,7 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
         flags &= ~MAT_LIQUID; // it gets wet and carries snow like the ground
     }
     SurfaceWeather sw = surfaceWeather(worldMeters, n, flags, U.camPos.w * s);
+    if (under > 0.0) sw = SurfaceWeather(0.0, 0.0, 0.0, 0.0, 0.0); // neither rain nor snow at the bottom
     if (blade) sw.snow *= mix(0.1, 0.5, smoothstep(0.1, 0.5, h.blade)); // a light dusting, more towards the tips
     if (h.mat == uint(U.snowRelief.x) && snowReliefOn()) {
         // Snow height field (D-R6): the column is snow all over (sides too); pressed snow keeps its tint.
@@ -172,7 +175,8 @@ vec3 shadeInstance(InstanceHit ih, vec3 ro, vec3 rd, out vec3 albedo) {
         sunVis = sunShadow(off, 0, vec2(0.0)) * snowShadow(off, U.sunDir.xyz);
         if (sunVis > 0.0 && (U.flags.x & FEATURE_SHADOWS) != 0u && instanceOccludes(off, U.sunDir.xyz, 1e6, -1)) sunVis = 0.0;
     }
-    vec3 light = U.sunColor.rgb * U.sunDir.w * ndl * sunVis;
+    float under = waterDepth(p);
+    vec3 light = U.sunColor.rgb * U.sunDir.w * ndl * sunVis * waterSunLight(under);
     // Sky and ground bounce like the fallback ambient, scaled by how open the surroundings are (up to 6 m).
     vec3 ambient = mix(vec3(0.32, 0.27, 0.2) * U.sunDir.w * 0.35, skyAmbient(), 0.5 + 0.5 * n.y);
     float open = 0.0;
@@ -181,7 +185,7 @@ vec3 shadeInstance(InstanceHit ih, vec3 ro, vec3 rd, out vec3 albedo) {
         Hit o = traceRay(off, dirs[k], 0.0, 6.0 / U.camPos.w, 0, MAT_LIQUID);
         open += o.hit ? 0.25 : 0.5;
     }
-    light += ambient * open * (U.sunColor.w * U.lighting.y);
+    light += ambient * open * (U.sunColor.w * U.lighting.y) * waterSkyLight(under);
     light += instanceLampLight(off, n) * (U.sunColor.w * U.lighting.y);
     vec3 direct = albedo * light + albedo * materials[ih.mat].params.x;
     if ((U.flags.x & FEATURE_LANTERN) != 0u) {
@@ -209,6 +213,40 @@ void writeOutputs(vec4 pos, vec3 albedo, float fogDist, vec3 direct, vec3 light)
 }
 float lightW(Shade sh) { return sh.deferred ? sh.ao : -1.0; }
 
+// The water surface seen from below at p (D-R19): inside a cone of 97 degrees the world above, bent (Snell's window);
+// outside of it the surface mirrors the water and its bottom. `t`: distance through the water (fogged in composite).
+void surfaceFromBelow(vec3 p, vec3 rd, float t) {
+    vec4 surf = vec4(p, surfaceCode(ivec3(0, -1, 0), 0));
+    vec3 n = waterWaveNormal((p.xz + vec2(U.origin.xz)) * U.camPos.w);
+    vec3 up = refract(rd, n, WATER_IOR);
+    if (up.y > 1e-3) {
+        float fresnel = 0.02 + 0.98 * pow(1.0 - clamp(up.y, 0.0, 1.0), 5.0);
+        vec3 direct = waterFog(vec3(0.0), 0.0, reflect(rd, n), 200.0) * fresnel;
+        gWaterTop = -1e30;
+        vec3 from = p + vec3(0.0, 0.01, 0.0);
+        Hit o = traceRay(from, up, 0.0, 1e7, 0, MAT_LIQUID);
+        if (o.hit && o.mat != 0u) {
+            Shade sh = shadeHit(o, from, up, false);
+            writeOutputs(surf, sh.albedo * (1.0 - fresnel), t, direct + sh.direct * (1.0 - fresnel), sh.light);
+        } else {
+            writeOutputs(vec4(0.0, 0.0, 0.0, -1.0), vec3(0.0), t, direct + skyColor(up, 1.0) * (1.0 - fresnel), vec3(0.0));
+        }
+        return;
+    }
+    vec3 down = reflect(rd, n);
+    down.y = min(down.y, -1e-3);
+    vec3 from = p - vec3(0.0, 0.01, 0.0);
+    Hit o = traceRay(from, down, 0.0, 60.0 / U.camPos.w, 0, MAT_LIQUID);
+    if (o.hit && o.mat != 0u) {
+        Shade sh = shadeHit(o, from, down, false);
+        float dist = o.t * U.camPos.w;
+        writeOutputs(surf, sh.albedo * exp(-dist * (U.waterAbsorb.rgb + U.waterScatter.rgb)), t,
+                     waterFog(sh.direct, 0.0, down, dist), sh.light);
+    } else {
+        writeOutputs(vec4(0.0, 0.0, 0.0, -1.0), vec3(0.0), t, waterFog(vec3(0.0), 0.0, down, 200.0), vec3(0.0));
+    }
+}
+
 void main() {
     ivec2 px = ivec2(gl_GlobalInvocationID.xy);
     ivec2 size = ivec2(U.flags.zw);
@@ -222,20 +260,30 @@ void main() {
     uint debugView = U.flags.y;
 
     uint skip = (features & FEATURE_WATER) != 0u ? 0u : MAT_LIQUID;
+    // Camera under water (D-R19): the ray sees through the water up to its surface; there it goes on by itself.
+    bool diving = U.water.y > 0.5;
+    float tSurface = 1e7;
+    if (diving) {
+        skip = MAT_LIQUID;
+        gWaterTop = U.water.x;
+        if (rd.y > 1e-5) tSurface = max(U.water.x - ro.y, 0.0) / rd.y;
+    }
     gUseLodRegions = true;
     gSway = U.sway.x > 0.0;
     gTreeWarp = true;
-    Hit h = traceRay(ro, rd, 0.0, 1e7, 0, skip);
+    Hit h = traceRay(ro, rd, 0.0, tSurface, 0, skip);
     gUseLodRegions = false;
     gSway = false;
     gTreeWarp = false;
     gThinGrass = true;
     // Snow lies over the voxel tops as a height field (D-R6): in front of the voxel hit it wins.
-    SnowHit snow = snowTrace(ro, rd, h.hit ? h.t : 1e7);
-    if (snow.hit) h = snowAsHit(snow, ro, rd);
+    if (!diving) {
+        SnowHit snow = snowTrace(ro, rd, h.hit ? h.t : 1e7);
+        if (snow.hit) h = snowAsHit(snow, ro, rd);
+    }
     const vec4 noPos = vec4(0.0, 0.0, 0.0, -1.0);
     if (U.instances.x > 0.5) {
-        InstanceHit ih = traceInstances(ro, rd, 0.0, h.hit ? h.t : 1e7, false, -1);
+        InstanceHit ih = traceInstances(ro, rd, 0.0, h.hit ? h.t : tSurface, false, -1);
         if (ih.hit) {
             vec3 albedo;
             vec3 col;
@@ -248,6 +296,11 @@ void main() {
             writeOutputs(vec4(prevPos, GPOS_INSTANCE), albedo, debugView != 0u ? -1.0 : ih.t, col, vec3(0.0));
             return;
         }
+    }
+    if (diving && !h.hit && debugView == 0u) {
+        if (tSurface < 1e7) surfaceFromBelow(ro + rd * tSurface, rd, tSurface);
+        else writeOutputs(noPos, vec3(0.0), 200.0 / U.camPos.w, vec3(0.0), vec3(0.0));
+        return;
     }
     if (!h.hit || h.mat == 0u) {
         writeOutputs(noPos, vec3(0.0), -2.0, skyColor(rd, 1.0), vec3(0.0)); // -2: sky (fogged in composite)
@@ -321,17 +374,18 @@ void main() {
             writeOutputs(surf, albedo, h.t, direct, sh.light, lightW(sh));
             return;
         }
-        vec3 waterCol = materials[h.mat].color.rgb * (U.sunColor.rgb * U.sunDir.w * 0.25 + skyAmbient() * 0.4);
+        // The water as a medium (D-R19): daylight fades on its way down, the view on its way back.
         vec3 albedo = vec3(0.0), light = vec3(0.0), direct;
         if (bottom.hit && bottom.mat != 0u) {
+            gWaterTop = surfPos.y;
             Shade b = shadeHit(bottom, surfPos + rd * 0.01, rd, false); // the indirect pass sees only the water surface
-            vec3 absorb = exp(-bottom.t * U.camPos.w * vec3(0.55, 0.14, 0.09));
-            albedo = b.albedo * absorb * (1.0 - fresnel);
+            gWaterTop = -1e30;
+            float dist = bottom.t * U.camPos.w;
+            albedo = b.albedo * exp(-dist * (U.waterAbsorb.rgb + U.waterScatter.rgb)) * (1.0 - fresnel);
             light = b.light;
-            direct = (b.direct * absorb + waterCol * (1.0 - absorb)) * (1.0 - fresnel);
+            direct = waterFog(b.direct, 0.0, rd, dist) * (1.0 - fresnel);
         } else {
-            vec3 absorb = exp(-50.0 * vec3(0.55, 0.14, 0.09));
-            direct = (vec3(0.02, 0.05, 0.06) * absorb + waterCol * (1.0 - absorb)) * (1.0 - fresnel);
+            direct = waterFog(vec3(0.0), 0.0, rd, 200.0) * (1.0 - fresnel);
         }
         direct += refl * (fresnel + rainRippleSheen(n));
         direct += U.sunColor.rgb * pow(max(dot(reflect(rd, n), U.sunDir.xyz), 0.0), 400.0) * 4.0 * U.sunDir.w; // glint

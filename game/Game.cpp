@@ -435,6 +435,55 @@ void Game::updateEditing(const Input& in, const dvec3& eye, const vec3& fwd) {
     }
 }
 
+void Game::updateWaterView(const dvec3& eye, float dt) {
+    WaterView& w = waterView_;
+    if (!generator_ || !world_) return;
+    const double moved = glm::length(dvec2(eye.x - w.at.x, eye.z - w.at.z)) * voxelSize_;
+    if (moved > 0.5) {
+        const bool jump = moved > 100.0;
+        w.at = eye;
+        w.column = generator_->waterAt(eye.x, eye.z);
+        // Color of the water in sight: here, else the nearest one on growing rings.
+        bool found = w.column.water > w.column.height;
+        if (found) w.target = w.column.medium;
+        for (double r = 6.0; r < 130.0 && !found; r *= 1.7)
+            for (int i = 0; i < 8 && !found; ++i) {
+                const double a = i * 0.785398;
+                const auto c = generator_->waterAt(eye.x + std::cos(a) * r / voxelSize_, eye.z + std::sin(a) * r / voxelSize_);
+                if (c.water <= c.height) continue;
+                w.target = c.medium;
+                found = true;
+            }
+        if (jump || !w.known) w.medium = w.target;
+        w.known = true;
+    }
+    const float k = 1.0f - std::exp(-dt / 1.5f);
+    w.medium.absorb = glm::mix(w.medium.absorb, w.target.absorb, k);
+    w.medium.scatter = glm::mix(w.medium.scatter, w.target.scatter, k);
+
+    const auto wet = [&](i64vec3 p) { // water or a plant standing in it
+        const MaterialId m = world_->voxel(p);
+        return m != AIR && (materials_->isLiquid(m) || materials_->isPlant(m));
+    };
+    const i64vec3 v = floorToVoxel(eye);
+    const bool cave = eye.y < static_cast<double>(w.column.height) - 2.0 / voxelSize_;
+    w.light = cave ? 0.0f : 1.0f;
+    const bool open = !cave && eye.y < static_cast<double>(w.column.water);
+    w.under = open ? wet(v) : materials_->isLiquid(world_->voxel(v));
+    if (!w.under) return;
+    if (open) {
+        // Topmost voxel of the water in this column (the level is a fraction of a voxel).
+        i64vec3 p(v.x, static_cast<i64>(std::floor(w.column.water)) + 2, v.z);
+        while (p.y > v.y && !materials_->isLiquid(world_->voxel(p))) --p.y;
+        w.top = static_cast<double>(p.y + 1);
+        if (p.y == v.y) w.top = std::max(w.top, static_cast<double>(w.column.water)); // not loaded or plants up to the top
+    } else {
+        i64vec3 p = v;
+        while (p.y < v.y + 512 && wet(p)) ++p.y;
+        w.top = static_cast<double>(p.y);
+    }
+}
+
 FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time, float skyTime) {
     const WorldSettings& ws = world_->settings();
     FrameUniforms u{};
@@ -502,6 +551,11 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
         const float ry = std::max(static_cast<float>(ws.grid.y) * 0.5f - marginChunks, 1.0f) * CHUNK_SIZE;
         u.lod = vec4(rxz, rxz / ry, lodRegions_ ? 1.0f : 0.0f, taa_ ? lodBand_ : 0.0f);
     }
+    updateWaterView(eye, ImGui::GetIO().DeltaTime);
+    u.water = vec4(static_cast<float>(waterView_.top - static_cast<double>(origin.y)),
+                   waterView_.under && (features & FEATURE_WATER) ? 1.0f : 0.0f, waterView_.light, 0.0f);
+    u.waterAbsorb = vec4(waterView_.medium.absorb, 0.0f);
+    u.waterScatter = vec4(waterView_.medium.scatter, 0.0f);
     u.taa = vec4(0.0f, 0.0f, taa_ ? 1.0f : 0.0f, 0.1f);
     for (int l = 0; l < ws.levels; ++l) {
         // Box of the grid the GPU actually holds this frame (World's committed box can be ahead of it).

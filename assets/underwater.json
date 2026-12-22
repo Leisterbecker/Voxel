@@ -1,5 +1,26 @@
 {
   "//": "Unterwasser (D-U1, docs/UNDERWATER.md): alles unter dem Wasserspiegel von Meer, Seen und Flüssen. Gelesen von engine/world/Underwater.cpp.",
+  "media": {
+    "//": "Wasser als Medium (D-R19): absorb = verschluckter, scatter = gestreuter Anteil je m (rot, grün, blau). Sichtweite ≈ 4 / (absorb + scatter) der klarsten Farbe. Auswahl: Biom der Wasserspalte, sonst Gewässerart.",
+    "types": {
+      "alpine": { "absorb": [0.30, 0.045, 0.030], "scatter": [0.05, 0.10, 0.12] },
+      "lake": { "absorb": [0.35, 0.090, 0.120], "scatter": [0.12, 0.16, 0.12] },
+      "river": { "absorb": [0.38, 0.120, 0.160], "scatter": [0.22, 0.26, 0.20] },
+      "bog": { "absorb": [0.80, 1.500, 3.200], "scatter": [0.50, 0.30, 0.10] },
+      "sea": { "absorb": [0.35, 0.080, 0.100], "scatter": [0.20, 0.35, 0.30] }
+    },
+    "river": "river",
+    "lake": "lake",
+    "sea": "sea",
+    "biomes": {
+      "wetland": "bog",
+      "snow": "alpine",
+      "mountains": "alpine",
+      "krummholz": "alpine",
+      "tundra": "alpine",
+      "glacier": "alpine"
+    }
+  },
   "bed": {
     "//": "Bodenmaterial unter Wasser: Fluss, See (inkl. Altarme), sonst (Meer, Bach am Meer) je Oberflächenbiom; Mikrobiome erben vom Biom.",
     "river": "riverbed",

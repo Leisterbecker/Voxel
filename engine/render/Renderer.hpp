@@ -90,6 +90,10 @@ struct FrameUniforms {
     vec4 trees;          // swaying trees (filled by the Renderer, D-R18): xy: corner of the tree map (level-0 units, x/z),
                          // z: its texel (level-0 units, 0 = off), w: highest tree top (relative)
     vec4 treeFlutter;    // xy: render origin mod 64 m (m), z: flutter of the foliage (level-0 units)
+    vec4 water;          // water as a medium (D-R19): x: surface above the camera (relative), y: 1 = camera under water,
+                         // z: daylight reaching the water here (0 in caves)
+    vec4 waterAbsorb;    // light absorbed per meter
+    vec4 waterScatter;   // light scattered per meter
 };
 
 // One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.
