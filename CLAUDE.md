@@ -72,7 +72,7 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
-                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, lava.glsl, litter.glsl
+                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, lava.glsl, litter.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -231,6 +231,9 @@ assets/          JSON-Daten (siehe README)
   Sonnenlicht im Wasser mit Schatten in `volumetric.comp` (`sunInWater`), `renderer.waterFx.shafts`.
   Blasen und Eis von unten (D-R23, `game/Bubbles.*`, `shaders/bubbles.glsl`, `iceFromBelow`): Säulen als Uniforms, jede Blase eine
   Funktion der Zeit; `U.bubbleInfo.z` = Tageslicht durch das Eis über der Kamera; Befehl `bubbles`, `renderer.waterFx.bubbles`, Szene `scenes/diving.json`.
+* Portalblick (D-R24, `engine/world/FarView.*`, `shaders/portal.glsl`, `game/PortalView.cpp`): Gelände am Ziel des nächsten Schreins als
+  Höhenfeld (Binding 34), Fenster im Primärstrahl, Warp der Reise in `taa.comp` (`portalwarp.glsl`); Befehl `portal x y z [richtung]`,
+  `renderer.portalView`/`portalWarp`, Szene `scenes/portal.json`.
 * Uhrzeitsprung (D-R22): `U.prevCamPos.w` = Höchstzahl gemittelter Lichtbilder (0 = keine History), sinkt mit der Bewegung der
   Sonne je Bild; bei großem Sprung zeichnet `Sky::update` die Wolkenkarte neu, `waitload` wartet darauf.
 * Farben über das Jahr (D-R11): `materials.json` → `"seasons"` (Kurven, bis 4 Stützstellen, `ref` für Varianten) und

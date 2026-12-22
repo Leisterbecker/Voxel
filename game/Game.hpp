@@ -308,6 +308,8 @@ private:
     // View through the nearest open portal and the warp of the journey (D-R24, game/PortalView.cpp)
     struct PortalView {
         std::string from, to;                  // shrine whose opening shows its target
+        player::ShrineSite target;             // of `to`
+        std::optional<player::ShrineSite> test; // any place instead (console: portal x y z)
         std::shared_ptr<const FarView> land;   // of `to`
         std::future<std::shared_ptr<const FarView>> pending;
         std::string pendingFor;

@@ -280,7 +280,9 @@ void main() {
     gSway = U.sway.x > 0.0;
     gTreeWarp = true;
     gIcicles = A.frostRange.w > 0.0;
-    Hit h = traceRay(ro, rd, 0.0, tSurface, 0, skip);
+    PortalHit gate = portalHit(ro, rd); // the opening of a portal (D-R24): nothing behind it matters
+    if (debugView != 0u) gate.hit = false;
+    Hit h = traceRay(ro, rd, 0.0, gate.hit ? min(tSurface, gate.t) : tSurface, 0, skip);
     gUseLodRegions = false;
     gSway = false;
     gTreeWarp = false;
@@ -292,13 +294,12 @@ void main() {
         if (snow.hit) h = snowAsHit(snow, ro, rd);
     }
     const vec4 noPos = vec4(0.0, 0.0, 0.0, -1.0);
-    PortalHit gate = portalHit(ro, rd);
     if (gate.hit && gate.t > (h.hit ? h.t : tSurface)) gate.hit = false;
     if (gate.hit && U.instances.x > 0.5) {
         InstanceHit ih = traceInstances(ro, rd, 0.0, gate.t, true, -1);
         if (ih.hit) gate.hit = false;
     }
-    if (gate.hit && debugView == 0u) { // the opening of a portal (D-R24): lit by itself, no history of light
+    if (gate.hit) { // lit by itself, no history of light
         writeOutputs(vec4(ro + rd * gate.t, GPOS_INSTANCE), vec3(0.0), gate.t, portalShade(gate, rd), vec3(0.0));
         return;
     }

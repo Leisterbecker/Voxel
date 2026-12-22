@@ -45,6 +45,7 @@ void Game::updatePortalView(const dvec3& eye, float dt) {
                 if (d.state != player::LinkState::Open) continue;
                 if (to.empty() || (last != v.choice.end() && last->second == d.name)) to = d.name;
             }
+            if (v.test) to = v.test->name;
         }
     const bool change = from != v.from || to != v.to;
     const bool show = !change && !to.empty() && v.land && dist < OPEN_RANGE;
@@ -56,9 +57,10 @@ void Game::updatePortalView(const dvec3& eye, float dt) {
         v.open = 0.0f;
     }
     if (!v.to.empty() && !v.land && !v.pending.valid())
-        if (const auto* target = shrines_.find(v.to)) {
+        if (const auto* s = v.test ? nullptr : shrines_.find(v.to); s || v.test) {
+            v.target = v.test ? *v.test : s->site;
             auto task = std::make_shared<std::packaged_task<std::shared_ptr<const FarView>()>>(
-                [gen = generator_.get(), place = target->site.pos, phase = renderer_.yearPhase] {
+                [gen = generator_.get(), place = v.target.pos, phase = renderer_.yearPhase] {
                     VOX_PROFILE_SCOPE("Portalblick");
                     return std::make_shared<const FarView>(FarView::build(*gen, place, phase));
                 });
@@ -74,10 +76,9 @@ void Game::writePortal(FrameUniforms& u, i64vec3 origin) const {
     const float s = v.warpTest >= 0.0f ? v.warpTest : transitVeil();
     u.portalInfo = vec4(0.0f, 0.0f, 0.0f, s * s * (3.0f - 2.0f * s));
     const auto* from = v.to.empty() ? nullptr : shrines_.known(v.from);
-    const auto* to = v.to.empty() ? nullptr : shrines_.known(v.to);
-    if (!from || !to) return;
+    if (!from) return;
     const float vs = voxelSize_;
-    const vec2 a = facing(from->site.yaw), b = facing(to->site.yaw);
+    const vec2 a = facing(from->site.yaw), b = facing(v.target.yaw);
     u.portalInfo.x = v.land && v.land->kind == FarView::Kind::Land ? 2.0f : 1.0f;
     u.portalInfo.y = v.open;
     u.portalPos = vec4(vec3(from->site.pos + dvec3(0.0, OPENING_MIDDLE / vs, 0.0) - dvec3(origin)), 0.0f);

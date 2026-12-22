@@ -132,14 +132,21 @@ vec3 portalView(vec3 p, vec3 rd) {
         float in01 = dot(fract(g) - 0.5, vec2(axis)) + 0.5;
         bool riser = floor(above / s) > floor(here / s) && in01 < clamp(0.25 + 0.6 * steep, 0.0, 0.85);
         float snow = smoothstep(-60.0, 120.0, h - U.portalMap.w) * smoothstep(0.45, 0.75, n.y);
-        n = riser ? vec3(float(axis.x), 0.0, float(axis.y)) : vec3(0.0, 1.0, 0.0);
-        vec3 albedo = c.rgb * (0.82 + 0.36 * hashF(cell)) * (0.8 + 0.4 * valueNoise2(q.xz * 0.21));
+        vec3 albedo = c.rgb * (0.8 + 0.4 * valueNoise2(q.xz * 0.21));
+        if (c.a > 1.0 && steep > 0.7) { // crowns: clusters of leaves, each turned its own way
+            ivec3 leaf = ivec3(floor(vec3(q.x, h, q.z) / (1.5 * s)));
+            n = normalize(n + 1.1 * (vec3(hashF(leaf), hashF(leaf + ivec3(71, 0, 0)), hashF(leaf + ivec3(0, 0, 71))) - vec3(0.5, 0.35, 0.5)));
+            albedo *= 0.9 + 0.8 * hashF(leaf + ivec3(0, 71, 0));
+        } else {
+            n = riser ? vec3(float(axis.x), 0.0, float(axis.y)) : vec3(0.0, 1.0, 0.0);
+            albedo *= 0.82 + 0.36 * hashF(cell);
+        }
         albedo = mix(albedo, vec3(0.75, 0.79, 0.85), snow);
         vec3 sun = U.sunColor.rgb * U.sunDir.w * max(dot(n, U.sunDir.xyz), 0.0) * (1.0 - 0.7 * A.clouds.x * A.clouds.y);
         col = albedo * (sun + skyAmbient() * (0.6 + 0.4 * n.y) * U.sunColor.w * U.lighting.y);
     }
     col = mix(haze, col, exp(-t * vec3(1.6e-4, 2.0e-4, 2.8e-4)));
-    return col / (1.0 + 0.9 * max(max(col.r, col.g), col.b)); // the eye is adapted to this side: no glaring snow fields
+    return col / (1.0 + 0.6 * max(E.exposure * U.skyHorizon.w, 1.0) * max(max(col.r, col.g), col.b)); // the eye is adapted to this side: no glaring snow fields
 }
 
 // The glow of a portal's seam at `p` (m in the opening).

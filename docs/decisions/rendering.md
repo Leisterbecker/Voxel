@@ -531,3 +531,25 @@ Unter Wasser fehlte Bewegung am Ort des Tauchers, und unter einer Eisdecke sah m
   Ketten, 0 = keine Blasen); Eis mit `--weather frost`, `set weather.ice 0.2`.
 * Grenzen: Der Lichtanteil gilt für das Eis über der Kamera, nicht je Punkt. Blasen sind von oben nicht zu sehen, zeichnen keine Ringe an der
   Oberfläche und sammeln sich nicht unter dem Eis (die Lufttaschen dort sind fest). Tiere atmen keine Blasen aus.
+
+## D-R24 – Blick durch die Portalschreine (Fernfeld-Vorstufe) und Warp der Reise
+Entscheidung des Nutzers (`docs/ideas/portalschreine.md`): zuerst nur das Gelände des Ziels, die Live-Ansicht aus groben Ebenen später.
+* **Gelände am Ziel** (`engine/world/FarView.*`): reine CPU-Funktion des Generators im Hintergrundjob. Feines Gitter 160² × 4 m aus dem fertigen
+  Gelände (Höhe, Wasser, Bodenfarbe, Wald), dahinter 128² × 96 m aus dem Grobgelände (`broadHeights`), am Rand über etwa 100 m
+  überblendet. Zwei Wörter je Zelle, 336 KB, Binding 34. Schneegrenze aus Klima und Jahreszeit des Ziels.
+* **Fenster** (`shaders/portal.glsl`, in `raymarch.comp`): Trifft ein Primärstrahl die Öffnung, läuft er am Ziel weiter, gedreht wie die beiden
+  Schreine zueinander stehen (hinein gegen die eine Front, hinaus entlang der anderen). Gelände als Stufen aus Voxeln gezeichnet,
+  nach Entfernung gröber. Das Bild leuchtet selbst (keine Licht-History, `GPOS_INSTANCE`), gedämpft, damit Schneefelder nicht blenden.
+  Wellen und ein leuchtender Saum verdecken die grobe Darstellung.
+* **Welches Ziel** (`game/PortalView.cpp`): der nächste Schrein (80 m), Ziel der letzten Reise, sonst die erste offene Verbindung. Ab 30 m klärt sich das
+  Bild von der Mitte her. Ohne offene Verbindung bleibt das Modell, wie es ist. Nur ein Portal ist aktiv.
+* **Höhlen und Unterwasser**: nur wirbelndes Licht (`FarView::Kind::Veiled`: Ort mehr als 4 m unter dem Gelände oder unter Wasser).
+* **Warp der Reise** (`shaders/portalwarp.glsl`, am Ende von `taa.comp`): ersetzt die Blende aus D-P5, gleiche Zeiten (`transitVeil()`); die UI
+  schreibt nur noch das Ziel.
+* Test: Szene `scenes/portal.json`; `shrine test`, `portal x y z [richtung]` zeigt einen beliebigen Ort, `renderer.portalView`,
+  `renderer.portalWarp 0..1` hält den Warp fest.
+* **Kosten** (lavapipe, 640×360, Schrein aus 2 m, abwechselnd je 4 × 5 Bilder): Raymarching 302 ms mit geschlossenem, 250 ms mit offenem Portal
+  (die Welt hinter der Öffnung wird nicht durchsucht); Warp im TAA-Pass 7 → 12 ms. **Auf echter GPU noch nicht gemessen.**
+* Verworfen: Bild des Ziels als Momentaufnahme (falsche Tageszeit, veraltet); eigenes kleines Bild in ¼ Auflösung (unnötig, siehe Kosten).
+* Grenzen: Sonne, Himmel und Wetter sind die des Betrachters. Keine Häuser und einzelnen Bäume, Wald nur als Kronenhügel. Das Portal beleuchtet
+  seine Umgebung nicht und spiegelt sich nicht im Wasser. Öffnung (1,4 × 2,3 m) fest im Code, bis worldgen echte Schreine setzt.

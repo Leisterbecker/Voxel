@@ -140,6 +140,21 @@ void Game::registerCommands() {
                      sky_.forceStrike(dist, bearing, a.size() > 3 && a[3] == "hold");
                      log::info("Blitz in {:.0f} m, Richtung {:.0f} Grad (im naechsten Bild)", dist, bearing);
                  });
+    c.addCommand("portal", "portal [x y z [richtung] | off]", "Portalblick: Zustand; mit Ort (m) zeigt der naechste Schrein diesen statt seines Ziels (Tests)",
+                 [this](const Args& a) {
+                     PortalView& v = portalView_;
+                     if (a.size() > 3) {
+                         player::ShrineSite s;
+                         s.name = std::format("Test {} {} {} {}", a[1], a[2], a[3], a.size() > 4 ? a[4] : "0");
+                         s.pos = dvec3(std::stod(a[1]), std::stod(a[2]), std::stod(a[3])) / static_cast<double>(voxelSize_);
+                         s.yaw = a.size() > 4 ? glm::radians(std::stof(a[4])) : 0.0f;
+                         v.test = s;
+                     } else if (a.size() > 1) {
+                         v.test.reset();
+                     }
+                     log::info("Portal: {} -> {}, offen {:.0f} %{}", v.from.empty() ? "-" : v.from, v.to.empty() ? "-" : v.to, 100.0f * v.open,
+                               v.pending.valid() ? ", Gelaende wird gelesen" : "");
+                 });
     c.addCommand("bubbles", "bubbles [breath|plunge] [alter_s]", "Blasenquellen auflisten; breath/plunge: Atemzug oder Eintauchen vor der Kamera, so alt wie angegeben",
                  [this](const Args& a) {
                      if (a.size() < 2) return log::info("{}", bubbles_.describe());

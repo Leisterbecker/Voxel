@@ -361,8 +361,10 @@ void Game::drawShrineUi() {
     if (transit_.phase == 2) {
         const std::string text = "Reise nach " + inQuotes(transit_.to) + " ...";
         const ImVec2 ts = ImGui::CalcTextSize(text.c_str());
-        ImGui::GetForegroundDrawList()->AddText(ImVec2((io.DisplaySize.x - ts.x) * 0.5f, io.DisplaySize.y * 0.5f),
-                                                ImGui::GetColorU32(ImVec4(0.15f, 0.22f, 0.35f, 1.0f)), text.c_str());
+        const ImVec2 at((io.DisplaySize.x - ts.x) * 0.5f, io.DisplaySize.y * 0.72f); // below the bright middle of the tunnel
+        ImDrawList* dl = ImGui::GetForegroundDrawList();
+        dl->AddText(ImVec2(at.x + 1.5f, at.y + 1.5f), ImGui::GetColorU32(ImVec4(0.04f, 0.10f, 0.20f, 0.85f)), text.c_str());
+        dl->AddText(at, ImGui::GetColorU32(ImVec4(1.0f, 1.0f, 1.0f, 1.0f)), text.c_str());
     }
 }
 
