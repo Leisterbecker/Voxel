@@ -1,5 +1,6 @@
 #include "world/WeatherSim.hpp"
 
+#include "world/Orography.hpp"
 #include "world/Planet.hpp"
 
 #include <nlohmann/json.hpp>
@@ -229,6 +230,8 @@ AtmosphereState WeatherSim::air(double t, double shiftHours) {
     const float since = static_cast<float>(ts - seg.start);
     const float b = smoothstepf(0.0f, coldFront ? coldHours_ : transitionHours_, since);
     AtmosphereState s = lerp(presets_[q.preset].state, presets_[r.preset].state, b);
+    // The presets' wind belongs to the westerlies; trade winds and polar easterlies blow the other way (D-W23).
+    if (PlanetMap::windFromWest(climate_.latitude) < 0) s.windDir = std::fmod(s.windDir + 180.0f, 360.0f);
     // Warm front ahead: cirrus first, then the sheet lowers and thickens towards the front (D-W18).
     float lead = 0.0f;
     if (nextSeg && regimes_[nextSeg->regime].front == 1 && warmLeadHours_ > 0.0f)
@@ -293,8 +296,13 @@ AtmosphereState WeatherSim::air(double t, double shiftHours) {
     return s;
 }
 
+AtmosphereState WeatherSim::atObserver(AtmosphereState s) const {
+    if (oro_ && oro_->active()) Orography::apply(s, oro_->liftAt(observer_), oro_->params);
+    return s;
+}
+
 void WeatherSim::stepGround(double t, double dtHours, float groundAltitude) {
-    const AtmosphereState a = air(t, frontShiftHours(observer_));
+    const AtmosphereState a = atObserver(air(t, frontShiftHours(observer_)));
     const float dt = static_cast<float>(dtHours);
     const float temp = a.temperature - lapse_ * groundAltitude;
     // Snow falls and stays below freezing, melts above it (faster in rain); melt water wets the ground.
@@ -358,7 +366,7 @@ WeatherSim::Info WeatherSim::info() const {
     i.season = SEASON_NAMES[static_cast<int>(std::floor(p * 4.0f + 0.5f)) % 4];
     i.daysPerYear = static_cast<int>(daysPerYear_);
     i.dayOfYear = static_cast<int>(p * daysPerYear_);
-    i.temperature = state_.temperature - lapse_ * groundAltitude_;
+    i.temperature = atObserver(state_).temperature - lapse_ * groundAltitude_;
     return i;
 }
 

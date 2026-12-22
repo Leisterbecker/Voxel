@@ -87,6 +87,7 @@ struct FrontProfile {
 // state (debug UI), a fixed preset (debug UI, --weather), the time-of-day schedule from assets/weather.json.
 // Later a weather simulation sets the target via setTarget().
 class WeatherSim;
+class Orography;
 
 class WeatherController {
 public:
@@ -98,6 +99,11 @@ public:
     // Weather simulation (D-W9), owned by the caller; Source::Simulation uses it.
     void setSimulation(WeatherSim* sim) { sim_ = sim; }
     WeatherSim* simulation() const { return sim_; }
+    // Terrain effects on the weather (D-W23): state() then holds at the observer (windward, lee); base() is the
+    // weather of the region without them. Off while the weather is edited by hand.
+    void setOrography(const Orography* o);
+    const Orography* orography() const { return source_ == Source::Manual ? nullptr : oro_; }
+    const AtmosphereState& base() const { return current_; }
     void useSimulation() { if (sim_) source_ = Source::Simulation; }
     void setGroundAltitude(float meters) { groundAltitude_ = meters; }
     // Observer position (world xz, m): with the simulation, fronts reach it later the further downstream it is.
@@ -112,7 +118,7 @@ public:
     // Jumps to the target without blending (screenshots, start-up).
     void snap(float hour);
 
-    const AtmosphereState& state() const { return current_; }
+    const AtmosphereState& state() const { return local_; }
     const std::vector<WeatherPreset>& presets() const { return presets_; }
     int presetIndex(const std::string& name) const; // throws with the name if unknown
 
@@ -140,7 +146,9 @@ private:
     Source source_ = Source::Schedule;
     int preset_ = 0;
     AtmosphereState manual_;
-    AtmosphereState current_;
+    AtmosphereState current_, local_; // the region's weather, at the observer with the terrain's effects
+    const Orography* oro_ = nullptr;
+    void updateLocal();
     bool initialized_ = false;
     WeatherSim* sim_ = nullptr;
     float groundAltitude_ = 0.0f;

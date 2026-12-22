@@ -114,5 +114,7 @@
       "fogSpell": { "label": "Nebellage", "wet": 0.3, "maxSeasonTemperature": 14, "preset": "fog", "seasons": [1.0, 0.3, 0.1, 1.2], "hours": [8, 30], "temperature": -2, "humidity": 1.0 },
       "snowfall": { "label": "Schneefall", "wet": 0.8, "maxSeasonTemperature": 4, "preset": "snow", "seasons": [1.4, 0.3, 0.0, 0.3], "hours": [6, 20], "temperature": -4, "humidity": 0.9, "showers": 0.2, "front": "warm" }
     }
-  }
+  },
+  "//orography": "Gelaende und Wetter (D-W23, engine/world/Orography.*): Auftrieb = Gelaendehoehe minus mittlere Hoehe windaufwaerts (upwindKm Gedaechtnis), in m. Unter threshold keine Wirkung (Huegel). cloudUp: Auftrieb, der die Wolkendecke in feuchter Luft schliesst (Stau, Gipfelwolken); cloudDown: Absinken, das sie aufloest (Foehn); rainUp: verdoppelt Regen und Schnee; rainDown: trocknet ihn aus; foehnWarming: Erwaermung im Lee, Grad je m Absinken. Bei manuellem Wetter (Regler) aus.",
+  "orography": { "enabled": true, "upwindKm": 8, "threshold": 100, "cloudUp": 900, "cloudDown": 700, "rainUp": 700, "rainDown": 600, "foehnWarming": 0.0035 }
 }

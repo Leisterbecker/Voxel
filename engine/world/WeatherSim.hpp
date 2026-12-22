@@ -18,6 +18,8 @@
 
 namespace vox {
 
+class Orography;
+
 class WeatherSim {
 public:
     // `simulation` section of assets/weather.json; presets come from the controller (by name).
@@ -47,6 +49,8 @@ public:
     // gets the same weather later. Shift (hours) of the regime timeline at world xz (m); day and season are local.
     double frontShiftHours(dvec2 xz) const;
     void setObserver(dvec2 xz) { observer_ = xz; }
+    // Terrain effects (D-W23) on what reaches the ground at the observer: rain, snow, warmth; state() stays without.
+    void setOrography(const Orography* o) { oro_ = o; }
     // Weather in the air (no ground state) at time t with the regime timeline shifted by `shiftHours`.
     AtmosphereState airAt(double t, double shiftHours) { return air(t, shiftHours); }
     float yearPhase(double t) const; // calendar: 0 = northern midwinter, 0.5 northern midsummer (game time in hours)
@@ -120,6 +124,8 @@ private:
     // squall line); a warm front announces itself leadHours ahead with cirrus, then a thickening sheet.
     float coldHours_ = 0.8f, wallHours_ = 0.7f, warmLeadHours_ = 10.0f;
     dvec2 observer_{0.0};
+    const Orography* oro_ = nullptr;
+    AtmosphereState atObserver(AtmosphereState s) const; // with the terrain's effects
     float snowDepthRate_ = 0.03f, settleHours_ = 120.0f, meltDepthRate_ = 0.004f; // m/h, h, m/(°C h)
     PhenologyParams pheno_;
     float droughtHours_ = 96.0f; // memory of dry, warm weather (browns the grass, D-W17)
