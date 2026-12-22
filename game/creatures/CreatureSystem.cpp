@@ -50,6 +50,7 @@ CreatureSystem::CreatureSystem(const nlohmann::json& config, const MaterialRegis
         std::vector<std::vector<int>> buckets(sp.sexes.size() * 3);
         for (size_t i = 0; i < models_.back().size(); ++i) {
             const CreatureModel& m = models_.back()[i];
+            if (!m.prop.empty()) continue; // lodge, stump: placed with the home
             buckets[m.sexIndex * 3 + static_cast<int>(m.age)].push_back(static_cast<int>(i));
         }
         modelBuckets_.push_back(std::move(buckets));
@@ -326,6 +327,10 @@ void CreatureSystem::fillCell(entt::registry& reg, const CreatureContext& ctx, i
                 const auto cl = ctx.generator->climateAt(p.x, p.z);
                 p.y = std::max(cl.height, cl.water) + 1.0; // the voxel searches below start at the ground there
                 auto fits = [&](u8 kind) { return kind == 2 || (sp.river && kind == 1); };
+                if (sp.needsTrees) {
+                    dvec3 trunk;
+                    if (!findTree(ctx, p, 14.0 * toV, rng.next(), trunk)) continue;
+                }
                 if (!fits(cl.waterKind) && cl.water <= cl.height) {
                     // Not in a lake: is one close?
                     bool near = false;
@@ -872,14 +877,17 @@ void CreatureSystem::animate(entt::registry& reg, const CreatureContext& ctx, en
     case Motion::Mode::Water:
     case Motion::Mode::Hidden: pose = (m.speed > 0.03f || m.mode == Motion::Mode::Hidden) ? PoseKind::Swim : (at == ActionType::Call ? PoseKind::Call : PoseKind::Stand);
         if (sp.swims && pose != PoseKind::Swim) {
-            if (at == ActionType::Rest) pose = PoseKind::Rest;
+            if (sp.locomotor == Locomotor::Swimmer) pose = PoseKind::Swim;
+            else if (at == ActionType::Rest) pose = PoseKind::Rest;
             else if (at == ActionType::Forage) pose = PoseKind::Dabble;
             else if (at == ActionType::Alert) pose = PoseKind::Alert;
             else if (at != ActionType::Call) pose = PoseKind::Swim; // drifting, feet paddling slowly
         }
+        if (m.strike > 0) pose = PoseKind::Jump; // tail slap (beaver)
         break;
     default:
         if (m.strike > 0) pose = PoseKind::Jump; // stab with the beak (heron)
+        else if (sp.locomotor == Locomotor::Swimmer && m.moving) pose = PoseKind::Move;
         else if (m.moving && (sp.locomotor == Locomotor::Hopper || sp.locomotor == Locomotor::Walker)) pose = PoseKind::Jump; // hops, mouse leap
         else if (at == ActionType::Hunt && b.listenIn >= 0) pose = PoseKind::Alert; // listening for the mouse
         else if (m.moving && sp.locomotor == Locomotor::Bird) pose = PoseKind::Move;
@@ -1118,6 +1126,24 @@ void CreatureSystem::renderInstances(entt::registry& reg, dvec3 camera, double m
             vi.rot = yawQ * r;
             vi.scale = s * toWorld;
             vi.id = static_cast<u32>(entt::to_integral(e)) * 16u + static_cast<u32>(p) + 1u;
+            out.push_back(vi);
+        }
+    }
+    // Lodges and gnawed stumps: once per home, whoever of the family is around (or inside).
+    std::vector<dvec3> drawn;
+    for (auto [e, c, h] : reg.view<Creature, Home>().each()) {
+        if (!h.found || h.propCount == 0 || std::find(drawn.begin(), drawn.end(), h.entrance) != drawn.end()) continue;
+        drawn.push_back(h.entrance);
+        for (int i = 0; i < h.propCount; ++i) {
+            const Home::Prop& pr = h.props[i];
+            if (glm::length(pr.pos - camera) * voxelSize_ > maxDistance + 20.0) continue; // big: visible a bit further
+            if (renderVariant(c.species, pr.model) != pr.model) continue;
+            VoxelInstance vi;
+            vi.model = static_cast<u32>(partIds_[c.species][pr.model][0]);
+            vi.pos = pr.pos;
+            vi.rot = glm::angleAxis(-pr.yaw, vec3(0, 1, 0));
+            vi.scale = models_[c.species][pr.model].voxel / voxelSize_;
+            vi.id = 0x80000000u | static_cast<u32>(hashCombine(static_cast<u64>(static_cast<i64>(pr.pos.x)) * 73856093ull, static_cast<u64>(static_cast<i64>(pr.pos.z))) & 0x7FFFFFFFu);
             out.push_back(vi);
         }
     }
