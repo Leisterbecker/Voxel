@@ -52,12 +52,14 @@ void Game::initPlayerBody(const nlohmann::json& settings) {
     } catch (const std::exception& e) {
         log::error("items.json: {} (keine Gegenstaende in der Hand)", e.what());
     }
+    initMining(); // material groups and their items (D-P6), after the item models
     // Inventory (D-P4): the tools of the start kit.
     {
         auto& inv = registry_.emplace_or_replace<player::Inventory>(player_);
         for (const char* id : {"pickaxe", "axe", "shovel"})
             if (items_.find(id)) inv.add(items_, id, 1);
     }
+    selectHotbar(0);
     const auto& ps = settings.at("player");
     rightHandItem_ = ps.value("rightHand", rightHandItem_);
     leftHandBlock_ = ps.value("leftHandBlock", leftHandBlock_);
@@ -283,6 +285,7 @@ void Game::drawInteractionUi(float dt) {
     menu_.draw();
     if (menuWasOpen && !menu_.isOpen()) updateMouseCapture();
     if (inventoryOpen_) drawInventory();
+    drawHotbar(); // survival (D-P6)
     drawShrineUi();
 }
 
@@ -304,8 +307,10 @@ void Game::drawInventory() {
             if (st.count > 1) text += std::format("\nx{}", st.count);
             const bool held = d && d->kind == "tool" && st.id == rightHandItem_;
             if (held) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.45f, 0.38f, 0.18f, 1.0f));
-            if (ImGui::Button(text.c_str(), ImVec2(92, 60)) && d && d->kind == "tool")
-                rightHandItem_ = held ? "" : st.id; // click a tool: take it into the right hand (again: put it away)
+            if (ImGui::Button(text.c_str(), ImVec2(92, 60)) && d) {
+                if (d->kind == "tool") rightHandItem_ = held ? "" : st.id; // click a tool: into the right hand (again: away)
+                else if (d->kind == "block") survivalBlock_ = st.id;       // material: into the left hand (D-P6)
+            }
             if (held) ImGui::PopStyleColor();
             if (d && ImGui::IsItemHovered()) {
                 std::string tip = d->kind == "tool" ? (held ? "In der Hand – Klick legt es weg" : "Klick nimmt es in die Hand") : d->name;
@@ -356,8 +361,7 @@ void Game::updateHeldItems() {
     else avatar_->setHeld(1, -1, 0.0125f, vec3(0.0f));
     // Left hand: a small block of the selected build material (real world material, 9 cm).
     int block = -1;
-    if (leftHandBlock_ && !buildMaterials_.empty()) {
-        const MaterialId m = buildMaterials_[std::clamp(buildIndex_, 0, static_cast<int>(buildMaterials_.size()) - 1)];
+    if (const MaterialId m = heldBuildMaterial(); leftHandBlock_ && m != AIR) { // survival: the material of the hotbar (D-P6)
         auto b = blockModels_.find(m);
         if (b == blockModels_.end()) {
             int id = -1;
