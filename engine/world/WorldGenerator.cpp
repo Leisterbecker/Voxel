@@ -909,6 +909,15 @@ void WorldGenerator::broadHeights(float* out, dvec2 corner, int n, float spacing
     for (int i = 0; i < n * n; ++i) out[i] = std::max(out[i] - seaLevel_, 0.0f) * voxelSize_; // air flows over the sea
 }
 
+void WorldGenerator::surfaceHeights(float* out, dvec2 corner, int n, float spacing) const {
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i) {
+            const ClimateInfo c = climateAt((corner.x + i * static_cast<double>(spacing)) / voxelSize_,
+                                            (corner.y + j * static_cast<double>(spacing)) / voxelSize_);
+            out[i + j * n] = std::max(c.height, c.water) * voxelSize_;
+        }
+}
+
 float WorldGenerator::ruggedness(float elevation, float upland) const {
     const ReliefParams& p = relief_;
     return std::clamp(p.elevationWeight * smoothstep(p.ruggedElevation.x, p.ruggedElevation.y, elevation) +

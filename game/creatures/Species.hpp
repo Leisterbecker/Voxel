@@ -37,6 +37,17 @@ const char* actionTypeName(ActionType t);
 enum class Gait : u8 { Stand, Walk, Hop, Trot, Run, Fly, Swim, Climb };
 const char* gaitName(Gait g);
 
+// Life stages: every species has all three (creatures.json -> "ages" is mandatory), each with its own look.
+enum class Age : u8 { Baby, Juvenile, Adult };
+const char* ageName(Age a); // "baby", "juvenile", "adult"
+struct AgeDef {
+    std::string label;      // "Kitz", "Jaehrling" ...
+    float scale = 1.0f;     // body size relative to adults
+    float chance = 0.0f;    // a group has a brood of this stage with this probability
+    ivec2 count{1, 1};      // animals per brood
+    bool follows = false;   // stays with the mother (action `follow`)
+};
+
 struct ActionDef {
     std::string id;
     ActionType type = ActionType::Idle;
@@ -52,6 +63,7 @@ struct ActionDef {
     bool tree = false;        // climbers: do it in a tree
     bool water = false;       // hoppers: do it in / towards water
     bool home = false;        // flee/rest: into the home (burrow, hole) and stay hidden there
+    Age minAge = Age::Baby;   // youngest stage that does this (singing, soaring: adults)
     float warn = 0.0f;        // m: while it runs with alarm, a warning call heard this far by every listening species
     float zigzag = 0.0f;      // flee (walkers): hooks of this angle (rad), alternating sides (hare)
     bool crouch = false;      // alert: press flat instead of standing up (hare in its form)
@@ -75,6 +87,7 @@ struct DietDef {
     float rushTime = 4.0f;     // s: a rush that does not catch gives up
     float eatSeconds = 20.0f;  // s: eating after a catch
     float satiety = 0.7f;      // hunger removed by one catch
+    float stealth = 1.0f;      // how easily prey notices this hunter (heron: stands still like a reed)
     // Mouse leap (fox): small prey is not rushed but stalked to `leapDistance`, listened for, then jumped onto.
     std::vector<int> leapPrey; // species index
     vec2 leapDistance{1.0f, 2.5f}; // m
@@ -124,14 +137,23 @@ struct SpeciesDef {
     float edge = 1.0f;        // forest-edge preference (walkers)
     bool needsTrees = false;
     bool pond = false;        // spawns at the banks of ponds/lakes
+    bool river = false;       // pond species: rivers and streams count too
     float waterDistance = 4.0f;
     float mudDistance = 0.0f; // m; > 0: looks for a mud wallow (worldgen ground flags) within this distance of home
+    float siteChance = 1.0f;  // pond species: share of the shore cells that are settled at all
     ivec2 spawnSites{2, 4};   // pond species: banks per cell checked
     float density = 0.5f;     // groups' individuals per hectare (suitability 1)
-    ivec2 group{1, 1};
+    ivec2 group{1, 1};        // adults per group (broods come on top, `ages`)
     float homeRadius = 30.0f;
     float spawnRadius = 0.0f;     // m; > 0: small animals live only this close to the player (own spawn layer)
     vec2 perchHeight{2.5f, 5.5f}; // birds: search height for perches above the ground (m)
+    // Swimming birds (ducks): live on open water, actions with `water` are done afloat.
+    bool swims = false;
+    float draft = 0.0f;           // m from the feet up to the waterline
+    float swimDepth = 0.2f;       // m of water needed to swim
+    // Wading birds (herons): stalk and lurk on foot in shallow water, roost and nest in trees.
+    bool wades = false;
+    vec2 wadeDepth{0.04f, 0.22f};  // m of water sought for fishing; deeper water is not entered
     float wingBeat = 0.0f;        // birds: wing beats per second in flapping flight (0 = 13, small songbirds)
 
     // Senses
@@ -141,10 +163,10 @@ struct SpeciesDef {
     float hungerPerMinute = 0.1f, fatiguePerMinute = 0.05f, wallowPerMinute = 0.0f;
 
     std::vector<SexDef> sexes;
-    std::string youngLabel;
-    float youngShare = 0.0f, youngScale = 0.6f;
-    bool youngFollowsMother = false;
-    int variants = 6; // baked model variants per sex/age
+    std::array<AgeDef, 3> ages; // by Age; Adult: scale 1
+    const AgeDef& ageDef(Age a) const { return ages[static_cast<size_t>(a)]; }
+    float ageScale(Age a) const { return ages[static_cast<size_t>(a)].scale; }
+    int variants = 6; // baked model variants per sex (a third of it per young stage)
     // Footsteps (walkers): footfalls per gait cycle, loudness and pitch (young: higher, quieter), from which speed.
     int stepsPerCycle = 0; // 0 = silent feet
     float stepGain = 0.5f, stepPitch = 1.0f, stepMinSpeed = 0.25f, stepRustle = 0.6f;

@@ -5,6 +5,9 @@
 // Cave space = cheese caverns (fbm above a threshold) or tunnels (two simplex fields both near zero), closed within
 // `minDepth` of the surface and faded in over 8 m below it. Chunks sample the noise on a half-resolution lattice and
 // interpolate; point queries (sampleCaves, maps) sample it exactly.
+//
+// Three nested scales give a place its look: region (biome, D-H2), room (one of the biome's characters, D-H5) and the
+// noise of the rock patterns. Shapes on floors, ceilings and walls: CaveFeatures.cpp.
 #include "world/CavesInline.hpp"
 
 #include "core/Hash.hpp"
@@ -113,6 +116,14 @@ void WorldGenerator::loadCaves(const nlohmann::json& caves, const std::function<
     regionJitter_ = rg.value("jitter", regionJitter_);
     regionWarp_ = rg.value("warp", 30.0f) * toVox;
 
+    if (caves.contains("rooms")) { // D-H5
+        const auto& rm = caves["rooms"];
+        const vec2 rc[2] = {readRange(rm, "small", {24.0f, 13.0f}), readRange(rm, "large", {46.0f, 24.0f})};
+        for (int g = 0; g < 2; ++g) roomSize_[g] = dvec3(rc[g].x, rc[g].y, rc[g].x) * static_cast<double>(toVox);
+        roomJitter_ = rm.value("jitter", roomJitter_);
+        roomWarp_ = rm.value("warp", roomWarp_);
+    }
+
     auto matOrAir = [&](const nlohmann::json& j, const char* key) {
         return j.contains(key) && !j[key].is_null() ? mats_.id(j[key].get<std::string>()) : AIR;
     };
@@ -124,37 +135,19 @@ void WorldGenerator::loadCaves(const nlohmann::json& caves, const std::function<
         for (const auto& [name, w] : b.at("layers").items()) u.layerWeight[layerIndex(name)] = w.get<float>();
         u.caveBias = b.value("caveBias", 0.0f);
         u.seepage = b.value("seepage", u.seepage);
-        u.wall = matOrAir(b, "wall");
-        u.floor = matOrAir(b, "floor");
-        u.ceiling = matOrAir(b, "ceiling");
         u.liquid = matOrAir(b, "liquid");
         u.liquidLevel = b.value("liquidLevel", -1e9f);
         u.affinityDepth = b.value("affinityDepth", 40.0f);
         u.mapColor = b.contains("mapColor") ? hexToSrgb(b["mapColor"].get<std::string>())
-                                            : linearToSrgb(mats_.get(u.floor != AIR ? u.floor : u.wall != AIR ? u.wall : stone_).color);
+                                            : linearToSrgb(mats_.get(b.contains("floor") ? matOrAir(b, "floor") : b.contains("wall") ? matOrAir(b, "wall") : stone_).color);
         if (b.contains("surfaceAffinity"))
             for (const auto& [name, val] : b["surfaceAffinity"].items())
                 u.surfaceAffinity[biomeIndex(name)] = val.get<float>();
-        if (b.contains("rock")) {
-            const auto& r = b["rock"];
-            for (const auto& l : r.value("layers", nlohmann::json::array())) u.rock.layers.push_back(mats_.id(l.get<std::string>()));
-            u.rock.thickness = r.value("thickness", 1.0f) * toVox;
-            for (const auto& e : r.value("patches", nlohmann::json::array())) {
-                CaveRock::Patch q;
-                q.material = mats_.id(e.at("material").get<std::string>());
-                q.vein = e.value("vein", false);
-                const float share = e.at("share").get<float>();
-                q.threshold = q.vein ? share : 1.0f - 1.7f * share; // value noise rarely reaches +-1
-                q.scale = 1.0f / (e.value("scale", 3.0f) * toVox);
-                q.faces = 0;
-                const std::string on = e.value("on", std::string("floor wall ceiling"));
-                if (on.find("floor") != std::string::npos) q.faces |= 1;
-                if (on.find("wall") != std::string::npos) q.faces |= 2;
-                if (on.find("ceiling") != std::string::npos) q.faces |= 4;
-                u.rock.patches.push_back(q);
-            }
-        }
-        if (b.contains("features")) loadCaveFeatures(b["features"], u);
+        u.roomGrid = b.value("largeRooms", false) ? 1 : 0;
+        // Rooms (D-H5); a biome without any is one room everywhere.
+        if (b.contains("rooms"))
+            for (const auto& r : b["rooms"]) loadCaveRoom(b, &r, u.rooms.emplace_back());
+        if (u.rooms.empty()) loadCaveRoom(b, nullptr, u.rooms.emplace_back());
         if (!u.surfaceAffinity.empty()) maxAffinityDepth_ = std::max(maxAffinityDepth_, u.affinityDepth);
         underground_.push_back(std::move(u));
     }
@@ -167,17 +160,79 @@ void WorldGenerator::loadCaves(const nlohmann::json& caves, const std::function<
     }
 }
 
+// A room = what the biome sets, changed by the room's own fields: materials replace, rock.layers and rock.patches
+// replace (rock.add adds patches on top), features come first and those of the biome follow with chance * keep.
+void WorldGenerator::loadCaveRoom(const nlohmann::json& biome, const nlohmann::json* room, CaveRoom& r) const {
+    using nlohmann::json;
+    const float toVox = 1.0f / voxelSize_;
+    const json none = json::object();
+    const json& own = room ? *room : none;
+    r.name = own.value("name", biome.at("name").get<std::string>());
+    r.label = own.value("label", biome.value("label", r.name));
+    r.weight = own.value("weight", 1.0f);
+    r.density = readRange(own, "density", r.density);
+    auto material = [&](const char* key) {
+        const json& j = own.contains(key) ? own : biome;
+        return j.contains(key) && !j[key].is_null() ? mats_.id(j[key].get<std::string>()) : AIR;
+    };
+    r.wall = material("wall");
+    r.floor = material("floor");
+    r.ceiling = material("ceiling");
+    const json base = biome.value("rock", none), rock = own.value("rock", none);
+    const json& bands = rock.contains("layers") ? rock : base;
+    for (const auto& l : bands.value("layers", json::array())) r.rock.layers.push_back(mats_.id(l.get<std::string>()));
+    r.rock.thickness = bands.value("thickness", 1.0f) * toVox;
+    json patches = (rock.contains("patches") ? rock : base).value("patches", json::array());
+    for (const auto& e : rock.value("add", json::array())) patches.push_back(e);
+    using P = CaveRock::Patch::Pattern;
+    static const std::pair<const char*, P> patterns[] = {{"spots", P::Spots},     {"vein", P::Vein},       {"speckle", P::Speckle}, {"streak", P::Streak},
+                                                         {"cracks", P::Cracks}, {"pebbles", P::Pebbles}, {"band", P::Band}};
+    for (const auto& e : patches) {
+        CaveRock::Patch q{};
+        const std::string pattern = e.value("pattern", std::string("spots"));
+        const auto* k = std::find_if(std::begin(patterns), std::end(patterns), [&](const auto& x) { return pattern == x.first; });
+        if (k == std::end(patterns)) throw std::runtime_error("Unknown cave rock pattern: " + pattern);
+        q.pattern = k->second;
+        q.material = mats_.id(e.at("material").get<std::string>());
+        const float share = e.value("share", 1.0f);
+        q.threshold = q.pattern == P::Spots || q.pattern == P::Streak ? 1.0f - 1.7f * share : share; // value noise rarely reaches +-1
+        q.scale = 1.0f / (e.value("scale", 3.0f) * toVox);
+        q.level = readRange(e, "level", {-1.0f, 1.0f}) * toVox;
+        const std::string on = e.value("on", std::string("floor wall ceiling"));
+        if (on.find("floor") != std::string::npos) q.faces |= 1;
+        if (on.find("wall") != std::string::npos) q.faces |= 2;
+        if (on.find("ceiling") != std::string::npos) q.faces |= 4;
+        r.rock.patches.push_back(q);
+    }
+    auto addFeatures = [&](const json& list, float factor) {
+        for (const auto& f : list) {
+            const bool large = f.value("large", false);
+            CaveFeature c = loadCaveFeature(f, large ? 56.0f : 20.0f);
+            if (!f.value("everywhere", false)) c.chance *= factor; // a little light in every room
+            if (c.chance > 0.0f) r.features[large ? 1 : 0][c.surface].push_back(c);
+        }
+    };
+    addFeatures(own.value("features", json::array()), 1.0f);
+    addFeatures(biome.value("features", json::array()), own.value("keep", 1.0f));
+    for (const auto& f : own.value("centre", json::array())) r.centre.push_back(loadCaveFeature(f, 110.0f));
+}
+
 // ------------------------------------------------------------------------------------------
 // Cave space and underground biomes
 // ------------------------------------------------------------------------------------------
+
+WorldGenerator::CaveRegion WorldGenerator::cellPoint(i64vec3 c, float jitter, u64 seed) {
+    const u64 h = hash3(c.x, c.y, c.z, seed);
+    auto jit = [&](u64 k) { return 0.5 + jitter * (hashToFloat(hashCombine(h, k)) - 0.5); };
+    return {dvec3(c) + dvec3(jit(1), jit(2), jit(3)), hashCombine(h, 4)};
+}
 
 // All regions whose feature point can be the nearest one for some position in [lo, hi] (level-0 voxels, before the
 // warp). Feature points lie within their cell's jitter box, so two rings of cells around the warped box suffice; the
 // rest is pruned by distance (a point farther from the box than the best point's farthest corner never wins).
 // Chunks and point queries use the same rule, so both see the same region.
-int WorldGenerator::regionCandidates(dvec3 lo, dvec3 hi, CaveRegion* out, int maxOut) const {
-    const dvec3 w = dvec3(1.0, 0.5, 1.0) * (static_cast<double>(regionWarp_) * 1.1);
-    const dvec3 a = (lo - w) / regionSize_, b = (hi + w) / regionSize_;
+int WorldGenerator::cellCandidates(dvec3 lo, dvec3 hi, dvec3 size, float jitter, dvec3 w, u64 seed, CaveRegion* out, int maxOut) {
+    const dvec3 a = (lo - w) / size, b = (hi + w) / size;
     const i64vec3 c0 = i64vec3(glm::floor(a)) - i64vec3(2), c1 = i64vec3(glm::floor(b)) + i64vec3(2);
     struct Cand {
         CaveRegion r;
@@ -186,18 +241,16 @@ int WorldGenerator::regionCandidates(dvec3 lo, dvec3 hi, CaveRegion* out, int ma
     thread_local std::vector<Cand> all;
     all.clear();
     double bound = 1e300;
-    const u64 seed = static_cast<u64>(seed_) ^ 0xCA7E5E610ull;
     for (i64 cz = c0.z; cz <= c1.z; ++cz)
         for (i64 cy = c0.y; cy <= c1.y; ++cy)
             for (i64 cx = c0.x; cx <= c1.x; ++cx) {
-                const u64 h = hash3(cx, cy, cz, seed);
-                auto jit = [&](u64 k) { return 0.5 + regionJitter_ * (hashToFloat(hashCombine(h, k)) - 0.5); };
-                const dvec3 q = dvec3(cx, cy, cz) + dvec3(jit(1), jit(2), jit(3));
+                const CaveRegion r = cellPoint({cx, cy, cz}, jitter, seed);
+                const dvec3 q = r.q;
                 const dvec3 dn = glm::max(glm::max(a - q, q - b), dvec3(0.0));
                 const dvec3 df = glm::max(glm::abs(q - a), glm::abs(q - b));
                 const double dmax = glm::dot(df, df);
                 bound = std::min(bound, dmax);
-                all.push_back({{q, hashCombine(h, 4)}, glm::dot(dn, dn), dmax});
+                all.push_back({r, glm::dot(dn, dn), dmax});
             }
     int n = 0;
     std::sort(all.begin(), all.end(), [](const Cand& x, const Cand& y) { return x.dmin < y.dmin; });
@@ -206,6 +259,55 @@ int WorldGenerator::regionCandidates(dvec3 lo, dvec3 hi, CaveRegion* out, int ma
         out[n++] = c.r;
     }
     return n;
+}
+
+int WorldGenerator::regionCandidates(dvec3 lo, dvec3 hi, CaveRegion* out, int maxOut) const {
+    return cellCandidates(lo, hi, regionSize_, regionJitter_, dvec3(1.0, 0.5, 1.0) * (static_cast<double>(regionWarp_) * 1.1),
+                          static_cast<u64>(seed_) ^ 0xCA7E5E610ull, out, maxOut);
+}
+
+int WorldGenerator::roomCandidates(int grid, dvec3 lo, dvec3 hi, CaveRegion* out, int maxOut) const {
+    return cellCandidates(lo, hi, roomSize_[grid], roomJitter_, dvec3(roomSize_[grid].x * roomWarp_ * 1.45 + 5.0), roomSeed(grid), out, maxOut);
+}
+
+// Room that owns a position: borders wander, form tongues and fray over a few voxels, so rock and growth interlock.
+const WorldGenerator::CaveRegion& WorldGenerator::nearestRoom(int grid, const CaveRegion* cand, int n, dvec3 p) const {
+    if (n <= 1) return cand[0];
+    const i64vec3 v(glm::floor(p));
+    const vec3 q(dvec3(v.x & 0xFFFFF, v.y & 0xFFFFF, v.z & 0xFFFFF));
+    const float amp = static_cast<float>(roomSize_[grid].x) * roomWarp_, f = 5.0f / static_cast<float>(roomSize_[grid].x);
+    const float tongue = 0.45f * amp * valueNoise3(q * vec3(0.06f, 0.03f, 0.06f), 0x4004) + 9.0f * (hashToFloat(hash3(v.x, v.y, v.z, 0x4005)) - 0.5f);
+    const vec3 warp = vec3(valueNoise3(q * f, 0x4001), 0.7f * valueNoise3(q * f, 0x4002), valueNoise3(q * f, 0x4003)) * amp + vec3(tongue);
+    const dvec3 w = (p + dvec3(warp)) / roomSize_[grid];
+    int best = 0;
+    double bestD = 1e300;
+    for (int i = 0; i < n; ++i) {
+        const dvec3 d = cand[i].q - w;
+        const double d2 = glm::dot(d, d);
+        if (d2 < bestD || (d2 == bestD && cand[i].hash < cand[best].hash)) bestD = d2, best = i;
+    }
+    return cand[best];
+}
+
+const CaveRoom& WorldGenerator::roomOf(const UndergroundBiome& u, u64 hash) const {
+    float total = 0.0f;
+    for (const CaveRoom& r : u.rooms) total += r.weight;
+    float v = hashToFloat(hashCombine(hash, 0x4007)) * total;
+    for (const CaveRoom& r : u.rooms) {
+        if (v < r.weight) return r;
+        v -= r.weight;
+    }
+    return u.rooms.back();
+}
+
+const CaveRoom* WorldGenerator::caveRoomAt(dvec3 p, dvec3* center) const {
+    const int b = undergroundBiomeAt(p);
+    if (b < 0) return nullptr;
+    CaveRegion cand[MAX_REGION_CANDIDATES];
+    const int grid = underground_[b].roomGrid;
+    const CaveRegion& r = nearestRoom(grid, cand, roomCandidates(grid, p, p, cand, MAX_REGION_CANDIDATES), p);
+    if (center) *center = r.q * roomSize_[grid];
+    return &roomOf(underground_[b], r.hash);
 }
 
 int WorldGenerator::undergroundBiomeAt(dvec3 p) const {
@@ -298,23 +400,64 @@ void WorldGenerator::sampleCaveNoise(CaveNoise& c, i64vec3 origin, int step, flo
             }
 }
 
-// Material of a visible rock voxel: the layer it lies in, then patches and veins of the biome.
-MaterialId WorldGenerator::rockFace(const UndergroundBiome& u, MaterialId base, int face, i64vec3 p) const {
+// Material of a visible rock voxel: the layer it lies in, then the patterns of the room on top of each other.
+MaterialId WorldGenerator::rockFace(const CaveRoom& r, MaterialId base, int face, i64vec3 p, double roomY) const {
     const vec3 q(dvec3(p.x & 0xFFFFF, p.y & 0xFFFFF, p.z & 0xFFFFF)); // noise needs small coordinates
-    if (!u.rock.layers.empty() && face != 1) {
+    if (!r.rock.layers.empty() && face != 1) {
         const float warp = 14.0f * valueNoise3(q * 0.012f, 0x7A11);
-        const i64 band = static_cast<i64>(std::floor((static_cast<float>(p.y) + warp) / u.rock.thickness));
-        base = u.rock.layers[hash2(band, 0, 0x57A7B) % u.rock.layers.size()];
+        const i64 band = static_cast<i64>(std::floor((static_cast<float>(p.y) + warp) / r.rock.thickness));
+        base = r.rock.layers[hash2(band, 0, 0x57A7B) % r.rock.layers.size()];
     }
-    for (size_t i = 0; i < u.rock.patches.size(); ++i) {
-        const CaveRock::Patch& e = u.rock.patches[i];
+    for (size_t i = 0; i < r.rock.patches.size(); ++i) {
+        const CaveRock::Patch& e = r.rock.patches[i];
         if (!(e.faces & face)) continue;
-        const float v = 0.7f * valueNoise3(q * e.scale, 0x9A7C + i) + 0.3f * valueNoise3(q * (e.scale * 4.3f), 0x9A8C + i);
-        if (!e.vein) {
-            if (v > e.threshold) base = e.material;
-        } else if (std::abs(v) < 2.0f * e.threshold) { // veins swell, thin out and break off
+        using P = CaveRock::Patch::Pattern;
+        auto noise = [&](vec3 at) { return 0.7f * valueNoise3(at * e.scale, 0x9A7C + i) + 0.3f * valueNoise3(at * (e.scale * 4.3f), 0x9A8C + i); };
+        switch (e.pattern) {
+        case P::Spots:
+            if (noise(q) > e.threshold) base = e.material;
+            break;
+        case P::Streak: // stretched along the fall line, frayed at the edges
+            if (noise(vec3(q.x, q.y * 0.1f, q.z)) + 0.12f * valueNoise3(q * 0.6f, 0x9AAC + i) > e.threshold) base = e.material;
+            break;
+        case P::Vein: {
+            const float v = noise(q);
+            if (std::abs(v) >= 2.0f * e.threshold) break; // veins swell, thin out and break off
             const float width = 2.2f * valueNoise3(q * (e.scale * 1.3f), 0x9A9C + i) - 0.35f;
             if (std::abs(v) < e.threshold * std::min(width, 2.0f)) base = e.material;
+            break;
+        }
+        case P::Speckle: { // dots of `scale` size, in loose swarms
+            const i64vec3 c(glm::floor(q * std::min(e.scale, 1.0f)));
+            const float swarm = 1.0f + valueNoise3(q * 0.05f, 0x9ABC + i);
+            if (hashToFloat(hash3(c.x, c.y, c.z, 0x9ACC + i)) < e.threshold * swarm) base = e.material;
+            break;
+        }
+        case P::Cracks:
+        case P::Pebbles: {
+            const vec3 g = q * e.scale;
+            const i64vec3 c(glm::floor(g));
+            float d1 = 1e9f, d2 = 1e9f;
+            u64 owner = 0;
+            for (i64 dz = -1; dz <= 1; ++dz)
+                for (i64 dy = -1; dy <= 1; ++dy)
+                    for (i64 dx = -1; dx <= 1; ++dx) {
+                        const u64 h = hash3(c.x + dx, c.y + dy, c.z + dz, 0x9ADC + i);
+                        const vec3 f = vec3(dvec3(c)) + vec3(dx, dy, dz) + vec3(h & 1023, h >> 10 & 1023, h >> 20 & 1023) / 1023.0f - g;
+                        const float d = glm::dot(f, f);
+                        if (d < d1) d2 = d1, d1 = d, owner = h;
+                        else if (d < d2) d2 = d;
+                    }
+            const float border = std::sqrt(d2) - std::sqrt(d1);
+            if (e.pattern == P::Cracks ? border < e.threshold : border > 0.16f && hashToFloat(hashCombine(owner, 9)) < e.threshold) base = e.material;
+            break;
+        }
+        case P::Band: {
+            const float y = static_cast<float>(static_cast<double>(p.y) - roomY) + 2.5f * valueNoise3(q * 0.09f, 0x9AEC + i);
+            if (y > e.level.x && y < e.level.y && (e.threshold >= 1.0f || valueNoise3(q * vec3(0.05f, 0.5f, 0.05f), 0x9AFC + i) < 2.0f * e.threshold - 1.0f))
+                base = e.material;
+            break;
+        }
         }
     }
     return base;
@@ -367,11 +510,37 @@ bool WorldGenerator::paintCaves(MaterialId* ws, u8* ug, int level, i64vec3 origi
     const int step = 1 << level;
     bool air = false;
     auto isAir = [&](int x, int y, int z) { return ws[voxelIndex(x, y, z)] == AIR; };
+    CaveRegion rooms[2][MAX_REGION_CANDIDATES];
+    int roomCount[2] = {0, 0};
+    const CaveRoom* last = nullptr; // neighbouring voxels mostly share room and biome
+    u64 lastRoom = 0;
+    int lastBiome = -1;
+    thread_local std::array<u8, N * N * N> biomes; // `ug` as it was carved
+    std::copy(ug, ug + N * N * N, biomes.begin());
+    int mixed = -1; // several biomes in this chunk?
     auto paint = [&](int x, int y, int z, bool above, bool below) {
         MaterialId& m = ws[voxelIndex(x, y, z)];
-        const UndergroundBiome& u = underground_[ug[voxelIndex(x, y, z)]];
-        const MaterialId own = above ? u.floor : below ? u.ceiling : u.wall;
-        m = rockFace(u, own != AIR ? own : m, above ? 1 : below ? 4 : 2, origin + i64vec3(x, y, z) * static_cast<i64>(step));
+        const i64vec3 p = origin + i64vec3(x, y, z) * static_cast<i64>(step);
+        int biome = biomes[voxelIndex(x, y, z)];
+        if (mixed < 0) {
+            mixed = 0;
+            for (const u8 b : biomes)
+                if (b != 0xFF && b != biome) mixed = 1;
+        }
+        if (mixed) { // regions meet in tongues and grains, not along a knife cut
+            const vec3 q(dvec3(p.x & 0xFFFFF, p.y & 0xFFFFF, p.z & 0xFFFFF));
+            const float o = (13.0f * valueNoise3(q * vec3(0.08f, 0.04f, 0.08f), 0x4014) + 5.0f * (hashToFloat(hash3(p.x, p.y, p.z, 0x4015)) - 0.5f)) / static_cast<float>(step);
+            const int i = static_cast<int>(std::floor(o + 0.5f));
+            const u8 b = biomes[voxelIndex(std::clamp(x + i, 0, N - 1), std::clamp(y + i / 2, 0, N - 1), std::clamp(z - i, 0, N - 1))];
+            if (b != 0xFF) biome = b;
+        }
+        const int grid = underground_[biome].roomGrid;
+        if (roomCount[grid] == 0)
+            roomCount[grid] = roomCandidates(grid, dvec3(origin), dvec3(origin + static_cast<i64>(N * step)), rooms[grid], MAX_REGION_CANDIDATES);
+        const CaveRegion& cell = nearestRoom(grid, rooms[grid], roomCount[grid], dvec3(p));
+        if (!last || cell.hash != lastRoom || biome != lastBiome) last = &roomOf(underground_[biome], cell.hash), lastRoom = cell.hash, lastBiome = biome;
+        const MaterialId own = above ? last->floor : below ? last->ceiling : last->wall;
+        m = rockFace(*last, own != AIR ? own : m, above ? 1 : below ? 4 : 2, p, cell.q.y * roomSize_[grid].y);
     };
     // Faces towards the next chunk: only what no air inside this chunk paints below.
     thread_local std::vector<std::pair<int, u8>> open;

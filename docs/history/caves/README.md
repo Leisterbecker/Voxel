@@ -18,3 +18,6 @@ Bauen wie die worldgen-Werkzeuge gegen `build/libengine.a`:
 - `cavepreview.cpp szene.json ordner`: helle CPU-Vorschau (ohne GPU, ≈ 3 s je Bild) für Formen und Materialien.
 - `watercaves.cpp x z radius [n] [Art]`: Wassereingänge auflisten und auf Lecks prüfen; mit Art (z. B. `Bachschwinde`)
   Kameraplätze ausgeben.
+- `roomfind.cpp ziel.json [x z] [halbe Seite m] [Tiefe m] [Biom]`: Kameraplatz je Kammer-Charakter (D-H5) als Szene, mit
+  Blick auf das Herzstück (≈ 80 s für 700 × 700 m).
+- `seamcheck.cpp [x z]`: sind Formen an Chunkgrenzen abgeschnitten, entsteht jeder Chunk zweimal gleich? (≈ 15 s)
