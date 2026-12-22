@@ -133,3 +133,12 @@ türkis), gewählt in `waterAt` nach dem Meeres-Charakter.
 Testszene `scenes/reef.json`, Bookmarks `saumriff`, `lagune`, `korallengarten`, `riffgrotte`; Werkzeuge `warmfind.cpp`, `seanear.cpp`,
 `sealine.cpp` (Tiefenprofil mit Charakter), `reefcount.cpp` (Riffmaterialien um einen Punkt).
 Später: Atolle und Barriereriffe mit echter Lagune dahinter brauchen Seeberge bzw. Inseln aus der Planetenkarte (E5).
+
+## D-U8 – Farbinseln in den Nordseeriffen
+Wunsch des Nutzers (22.12.): Die kühlen Felsriffe (D-U5) bleiben meist gedämpft – Tang, Rotalgen, graue Felsen –, aber
+nicht überall. Stellenweise stehen Farbinseln: **Juwelenanemonen** (Pink, Grün, Violett, Orange), **Tote Mannshand**
+(Weichkoralle, Orange und Weiß) und **bunte Schwämme** (Orange, Gelb, Rot). Es sind die Generatoren des warmen Meeres
+(D-U7) mit eigenen Paletten und kleineren Maßen (`uw_jewel_anemones`, `uw_dead_mans_fingers`, `uw_cold_sponges`).
+Sehr starkes Gruppieren (`clump` 0,95–0,97, Gruppen 16–22 m) lässt sie fast nur in Flecken wachsen; dort stehen sie
+in der Liste vor dem Tang und verdrängen ihn, außerhalb bleibt ihr Gewicht bei ≈ 3–5 %. Die Platzierung der übrigen
+Riff-Flora verschiebt sich dadurch leicht (gewollt); Grundform und Material sind unverändert.

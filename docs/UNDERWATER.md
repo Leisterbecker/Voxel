@@ -60,6 +60,7 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
   Weichkorallen, Elchgeweih-, Säulen-, Salat- und Peitschenkorallen, Anemonen, Schwämme, Riesenmuscheln (selten mit
   Perle), Seegurken; Korallenstöcke und -köpfe, Riffbögen, Überhänge, Riffgrotten; türkises Wasser `tropical`. Testszene
   `scenes/reef.json` (≈ 730 km SO vom Start). Atolle und Barriereriffe später mit E5.
+- D-U8: Farbinseln in den Nordseeriffen (Juwelenanemonen, Tote Mannshand, bunte Schwämme), sonst gedämpft.
 
 ## Etappen (vom Nutzer gewählt, 22.12.)
 
