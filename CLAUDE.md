@@ -65,7 +65,8 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  Movement (Physik aller Körper),
                  creatures/ (Tiere: Arten, Modelle, Utility-AI, Fortbewegung, Katalog, Test; docs/CREATURES.md)
                  player/ (Spielerkörper als Voxelfigur, Ego-Kamera im Kopf, dritte Person mit V, D-P1; Gegenstände in der
-                 Hand aus `assets/items.json`, D-P2)
+                 Hand aus `assets/items.json`, D-P2; benutzbare Objekte mit Taste E, `Usable`/Anbieter, Tasten in
+                 `assets/input.json`, D-P3)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
@@ -294,6 +295,9 @@ assets/          JSON-Daten (siehe README)
   `frontCloudsAt`/`frontMoreAt` (aus, wenn die Umgebung flach ist); CPU: `WeatherController::state()` gilt am Ort,
   `base()` für die Region. Bei manuellem Wetter aus. Test ohne GPU: `--orography karte.bmp --pos x,0,z [--weather name]`;
   Befehl `lift [x z]`, Variablen `orography.*`.
+* Bergwolken (D-W31, `engine/world/MountainClouds.*`, `shaders/mountainclouds.glsl`, `weather.json` → `mountainClouds`): Fahnenwolken
+  im Lee steiler Gipfel (Wind, feuchte Luft), Wolkenbänder an Hängen (nass, ruhig), im Composite bis zur Oberfläche marschiert.
+  Test: `--pos -5950,1060,16480 --look -20,9 --fly`, `lift` listet Gipfel, `clouds.banners`/`clouds.bands` (0 = aus).
 * Talnebel (D-W24, `engine/world/ValleyFog.*`): Höhe der Nebeloberfläche je Tal (64 × 64 × 64 m um den Spieler, Talboden +
   Tiefe nach Relief und `fogValley`), Leser `fogTopAt(xz)` (atmosphere.glsl); entsteht in klaren, ruhigen Nächten und
   löst sich nach Sonnenaufgang auf. `fog.valleys 0` = alte waagerechte Schicht. Dunst zählt ab `hazeBase()` (Region).
@@ -354,6 +358,7 @@ Lichtakkumulation. `stats` zeigt Welt- und GPU-Speicher.
 `./build/voxelgame --player-catalog dir` rendert den Spielerkörper in allen Posen, die Gegenstände und Ego-Ansichten
 (CPU) und prüft, dass das Ego-Auge nicht in Körper oder Werkzeug steckt; `--camera-log cam.csv` schreibt die Kamera je Bild (Wippen, Neigung, Sichtfeld, Landestoß),
 `python3 scripts/plot_camera.py cam.csv kurven.ppm` zeichnet die Kurven; `--third-person` zeigt die Figur.
+Benutzbare Objekte: `usable test` stellt eine Testtruhe hin, `interact [list]` benutzt bzw. listet (mit `--ui` im Bild).
 `./build/voxelgame --catalog dir [--catalog-filter oak,fern]` rendert alle Strukturvarianten (CPU, < 5 s) nach
 `dir/<id>.bmp`, mit 1,8-m-Figur als Maßstab – für Modellarbeit statt Screenshots im Spiel.
 Streaming-Test: `--fly --move 0,0,40 --move-frames 60` fliegt nach dem Laden und nimmt sofort auf.

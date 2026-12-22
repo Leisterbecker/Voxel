@@ -258,6 +258,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         const nlohmann::json wj = loadJson("weather.json");
         weather_.load(wj);
         if (wj.contains("orography")) orography_.params.load(wj.at("orography"));
+        if (wj.contains("mountainClouds")) mountainClouds_.params.load(wj.at("mountainClouds"));
         // Weather simulation (D-W9): the game's default source; scripts and screenshots keep the day schedule
         // (stable regression images) unless --weather sim asks for it.
         if (wj.contains("simulation")) {
@@ -1022,6 +1023,19 @@ int Game::run() {
             const bool pools = w.fogDensity > 0.0f && fogValleys_ && valleyFog_.surface(fogTopHere_, w.fogTop, w.fogValley);
             sky_.setValleyFog(pools ? &valleyFog_ : nullptr);
             if (pools) fogTopHere_ = valleyFog_.topAt(dvec2(p.x, p.z), fogTopHere_);
+            // Banner clouds on summits, bands along the slopes (D-W31).
+            mountainClouds_.update(dvec2(p.x, p.z), dt,
+                                   [gen = generator_.get()](float* out, dvec2 c, int n, float spacing) {
+                                       VOX_PROFILE_SCOPE("Bergwolken");
+                                       gen->broadHeights(out, c, n, spacing);
+                                   },
+                                   [gen = generator_.get(), vs = static_cast<double>(voxelSize_)](double x, double z) {
+                                       return static_cast<float>(gen->climateAt(x / vs, z / vs).height * vs);
+                                   },
+                                   [this](std::function<void()> job) { jobs_->submit(1000.0f, std::move(job), "Bergwolken"); });
+            const WorldSettings& ws = world_->settings();
+            sky_.setMountainClouds(&mountainClouds_, dvec2(p.x, p.z),
+                                   0.5f * voxelSize_ * static_cast<float>(ws.grid.x * CHUNK_SIZE) * static_cast<float>(1 << (ws.levels - 1)));
             // Sun path by season (D-W14): the simulation's calendar, also when it does not drive the weather.
             if (const WeatherSim* sim = weather_.simulation(); sim && sim->loaded()) {
                 const double t = weather_.gameTime(hour_);
@@ -1139,7 +1153,7 @@ int Game::run() {
         }
         players_->control(tr, pc, registry_.get<Locomotion>(player_), input, window_->mouseCaptured(), time);
         auto& rig = registry_.get<player::CameraRig>(player_);
-        if (input.keyPressed(SDL_SCANCODE_V)) rig.thirdPerson = !rig.thirdPerson;
+        if (inputMap_.pressed(input, "toggleView")) rig.thirdPerson = !rig.thirdPerson;
         if (forceCrouch_) pc.sneaking = true;
         players_->updateStance(body, pc, *world_, *materials_, camera_->settings().crouchHeight);
         camera_->beforeStep(rig, body);
@@ -1175,6 +1189,7 @@ int Game::run() {
             cf.dt = dt;
             view_ = camera_->update(rig, *avatar_, tr, body, pc, *world_, cf);
         }
+        updateInteraction(input); // usable objects (D-P3)
         const dvec3 eye = view_.eye;
         const vec3 fwd = view_.forward;
         updateFogBase(eye, dt);
@@ -1222,18 +1237,13 @@ int Game::run() {
                 profiler_.draw(profilerContext());
                 inspector_.draw(inspectorContext());
             }
+            if (!map_->fullscreen()) drawInteractionUi(dt);
             console_->draw(); // last: on top of all other windows
         }
         ImGui::Render();
         creatureInstances_.clear();
         if (creatures_ && creatures_->rendererBound()) creatures_->renderInstances(registry_, eye, 60.0, creatureInstances_);
-        {
-            const auto& rig = registry_.get<player::CameraRig>(player_);
-            updateHeldItems();
-            if (avatar_->bound() && camera_->bodyVisible(rig, registry_.get<PlayerControl>(player_)))
-                avatar_->appendInstances(camera_->bodyFeet(registry_.get<Transform>(player_), registry_.get<CharacterBody>(player_)),
-                                         voxelSize_, rig.thirdPerson, creatureInstances_);
-        }
+        appendPlayerInstances(creatureInstances_); // body, held items, props (D-P1–D-P3)
         renderer_.setInstances(creatureInstances_); // creatures + player body (an instance provider, e.g. the demo, wins)
         phase.emplace(PH_RENDER);
         renderer_.render([&] {

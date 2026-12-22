@@ -164,6 +164,7 @@ const CameraView& PlayerCamera::update(CameraRig& rig, PlayerAvatar& avatar, con
     CameraView& v = rig.view;
     const dvec3 feet = bodyFeet(tr, body);
     v.eye = feet + dvec3(eyeM) / static_cast<double>(voxelSize_);
+    v.head = v.eye;
     v.forward = fwd;
     vec3 right = glm::normalize(glm::cross(fwd, vec3(0, 1, 0)));
     vec3 up = glm::cross(right, fwd);

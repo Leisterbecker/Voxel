@@ -1,4 +1,5 @@
-// Game side of the player's body and camera (D-P1): creation, renderer binding, console variables.
+// Game side of the player's body and camera (D-P1), held items (D-P2), usable objects and key bindings (D-P3):
+// creation, renderer binding, console commands and variables.
 #include "../Game.hpp"
 
 #include "core/Log.hpp"
@@ -8,6 +9,15 @@
 #include <format>
 
 namespace game {
+
+namespace {
+// Test prop for the usable-object interface (`usable test`): a chest from items.json that opens and closes.
+struct TestProp {
+    std::string closed, open; // item ids of the two models
+    bool isOpen = false;
+    float yaw = 0.0f;
+};
+} // namespace
 
 void Game::initPlayerBody(const nlohmann::json& settings) {
     player::Appearance look;
@@ -43,7 +53,78 @@ void Game::initPlayerBody(const nlohmann::json& settings) {
     rightHandItem_ = ps.value("rightHand", rightHandItem_);
     leftHandBlock_ = ps.value("leftHandBlock", leftHandBlock_);
 
+    // Key bindings (D-P3): defaults, then assets/input.json.
+    inputMap_.bindDefault("interact", SDL_SCANCODE_E);
+    inputMap_.bindDefault("toggleView", SDL_SCANCODE_V);
+    try {
+        inputMap_.load(nlohmann::json::parse(paths::readText(paths::asset("input.json")), nullptr, true, true));
+    } catch (const std::exception& e) {
+        log::error("input.json: {} (Standardtasten)", e.what());
+    }
+
     Console& c = *console_;
+    using Args = Console::Args;
+    c.addCommand("interact", "interact [list]",
+                 "Benutzt das angeschaute Objekt wie die Interaktionstaste; list zeigt alle benutzbaren Objekte in Reichweite",
+                 [this](const Args& a) {
+                     if (a.size() >= 2 && a[1] == "list") {
+                         const auto& cs = interaction_.candidates();
+                         log::info("{} benutzbare Objekte in Reichweite", cs.size());
+                         for (const auto& t : cs) {
+                             const dvec3 m = (t.boxMin + t.boxMax) * 0.5 * static_cast<double>(voxelSize_);
+                             log::info("  {} {} bei ({:.1f}, {:.1f}, {:.1f}) m{}", t.label, t.verb, m.x, m.y, m.z,
+                                       interaction_.target() == &t ? "  <- Ziel" : "");
+                         }
+                         return;
+                     }
+                     player::UseContext ctx{registry_, player_, view_.head, voxelSize_, {}};
+                     if (!interaction_.use(ctx)) log::info("Nichts zum Benutzen im Blick");
+                 });
+    c.addCommand("usable", "usable test [abstand] | usable clear",
+                 "Stellt eine Testtruhe (benutzbares Objekt) im Blick vor den Spieler (Standard 2 m) bzw. entfernt alle",
+                 [this](const Args& a) {
+                     if (a.size() >= 2 && a[1] == "clear") {
+                         const auto v = registry_.view<TestProp>();
+                         registry_.destroy(v.begin(), v.end());
+                         return;
+                     }
+                     const double dist = (a.size() >= 3 ? std::stod(a[2]) : 2.0) / voxelSize_;
+                     const auto& tr = registry_.get<Transform>(player_);
+                     const dvec3 flat = glm::normalize(dvec3(std::sin(tr.yaw), 0.0, -std::cos(tr.yaw)));
+                     dvec3 p = tr.position + flat * dist;
+                     // Onto the ground below (or above) that point.
+                     if (const auto hit = world_->raycast(p + dvec3(0, 20.0, 0), dvec3(0, -1, 0), 60.0))
+                         p.y = static_cast<double>(hit->voxel.y + 1);
+                     const entt::entity e = registry_.create();
+                     registry_.emplace<Transform>(e).position = p;
+                     registry_.emplace<TestProp>(e, TestProp{"chest", "chest_open", false, tr.yaw + 3.14159265f} /* front towards the player */);
+                     player::Usable u;
+                     u.label = "Truhe";
+                     u.verb = "öffnen";
+                     u.center = vec3(0.0f, 0.25f, 0.0f);
+                     u.halfExtent = vec3(0.38f, 0.27f, 0.38f);
+                     u.onUse = [this](entt::entity self, player::UseContext& ctx) {
+                         auto& prop = ctx.registry.get<TestProp>(self);
+                         prop.isOpen = !prop.isOpen;
+                         ctx.registry.get<player::Usable>(self).verb = prop.isOpen ? "schließen" : "öffnen";
+                         ctx.notify(prop.isOpen ? "Die Truhe ist leer." : "Truhe geschlossen");
+                     };
+                     registry_.emplace<player::Usable>(e, std::move(u));
+                     log::info("Testtruhe bei ({:.1f}, {:.1f}, {:.1f}) m", p.x * voxelSize_, p.y * voxelSize_, p.z * voxelSize_);
+                 });
+    c.addCommand("bind", "bind [aktion] [taste]", "Taste einer Aktion zeigen oder setzen (Namen wie in assets/input.json)",
+                 [this](const Args& a) {
+                     if (a.size() < 2) {
+                         for (const char* act : {"interact", "toggleView"}) log::info("  {} = {}", act, inputMap_.keyName(act));
+                         return;
+                     }
+                     if (a.size() < 3) {
+                         log::info("{} = {}", a[1], inputMap_.keyName(a[1]));
+                         return;
+                     }
+                     if (!inputMap_.rebind(a[1], a[2])) log::error("Unbekannte Taste '{}'", a[2]);
+                     else log::info("{} = {}", a[1], inputMap_.keyName(a[1]));
+                 });
     auto& cs = camera_->settings();
     c.bindFloat("player.camera.bob", "Kopfbewegung beim Gehen (0 = ruhig, 1 = normal)", cs.bob, 0.0f, 3.0f);
     c.bindFloat("player.camera.roll", "Seitenneigung je Schritt (Grad)", cs.roll, 0.0f, 5.0f);
@@ -77,6 +158,43 @@ void Game::initPlayerBody(const nlohmann::json& settings) {
             forceCrouch_ = s == "1" || s == "true" || s == "on";
             return true;
         });
+}
+
+void Game::updateInteraction(const Input& in) {
+    interaction_.update(registry_, *world_, view_.head, view_.forward, voxelSize_);
+    if (window_->mouseCaptured() && !console_->isOpen() && inputMap_.pressed(in, "interact")) {
+        player::UseContext ctx{registry_, player_, view_.head, voxelSize_, {}};
+        if (interaction_.use(ctx) && avatar_) { // a short reach with the free hand
+            avatar_->anim().action = 1.0f;
+            avatar_->anim().actionArm = 0;
+        }
+    }
+}
+
+void Game::drawInteractionUi(float dt) {
+    player::InteractionSystem::View v{view_.eye, view_.forward, view_.right, view_.up, view_.fovDeg};
+    interaction_.draw(v, inputMap_.keyName("interact"), dt);
+}
+
+void Game::appendPlayerInstances(std::vector<VoxelInstance>& out) {
+    const auto& rig = registry_.get<player::CameraRig>(player_);
+    updateHeldItems();
+    if (avatar_->bound() && camera_->bodyVisible(rig, registry_.get<PlayerControl>(player_)))
+        avatar_->appendInstances(camera_->bodyFeet(registry_.get<Transform>(player_), registry_.get<CharacterBody>(player_)),
+                                 voxelSize_, rig.thirdPerson, out);
+    // Test props (usable test): the item model of their state.
+    for (auto [e, tr, prop] : registry_.view<Transform, TestProp>().each()) {
+        const player::ItemDef* it = items_.find(prop.isOpen ? prop.open : prop.closed);
+        const auto m = it ? itemModels_.find(it->id) : itemModels_.end();
+        if (!it || m == itemModels_.end()) continue;
+        VoxelInstance vi;
+        vi.model = static_cast<u32>(m->second);
+        vi.pos = tr.position;
+        vi.rot = glm::angleAxis(-prop.yaw, vec3(0, 1, 0));
+        vi.scale = it->voxel / voxelSize_;
+        vi.id = 0xFFFE0000u + static_cast<u32>(entt::to_entity(e));
+        out.push_back(vi);
+    }
 }
 
 void Game::updateHeldItems() {

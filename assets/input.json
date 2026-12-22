@@ -1,0 +1,9 @@
+// Tastenbelegung nach Aktion (D-P3). Tastennamen wie in SDL (z. B. "E", "V", "Left Shift", "Space", "F");
+// mehrere Tasten als Liste, z. B. "interact": ["E", "F"]. Live ändern: `bind <aktion> <taste>` in der Konsole.
+// Weitere Aktionen (Bewegen, Springen, Fliegen …) ziehen nach und nach hierher um.
+{
+  "actions": {
+    "interact": "E",
+    "toggleView": "V"
+  }
+}
