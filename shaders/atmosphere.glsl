@@ -850,7 +850,7 @@ vec3 skyColor(vec3 rd, float sunDisk) {
     vec4 cl = cloudsAlong(rd, camW, sunDisk > 0.0 ? 5 : 3);
     col = col * (1.0 - cl.a) + cl.rgb;
     // Diamond dust (D-W28): ice crystals floating in the clear air of a hard frost, below the clouds.
-    if (A.optics.z > 0.0 && rd.y > -0.02) col += U.sunColor.rgb * haloPhase(rd, U.sunDir.xyz, 1.0) * (A.optics.z * 0.12 * cloudShadow(camW));
+    if (A.optics.z > 0.0 && rd.y > -0.02) col += U.sunColor.rgb * haloPhase(rd, U.sunDir.xyz, 1.0) * (A.optics.z * 0.2 * cloudShadow(camW));
     // The bolt is below the cloud base: in front of the clouds.
     if (sunDisk > 0.0) col += lightningBolt(rd, camW);
     return col;
