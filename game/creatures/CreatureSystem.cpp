@@ -671,6 +671,7 @@ void CreatureSystem::sense(entt::registry& reg, const CreatureContext& ctx, entt
 
     const auto cl = ctx.generator->climateAt(tr.position.x, tr.position.z);
     per.temperature = cl.temperature;
+    if (sp.swims || sp.locomotor == Locomotor::Hopper) checkIce(ctx, sp, tr.position, m, senseDt);
     if (m.mode == Motion::Mode::Water || m.mode == Motion::Mode::Hidden) per.nearWater = 1.0f;
     else if (m.hasWater)
         per.nearWater = 1.0f - std::clamp(static_cast<float>(glm::length(m.water - tr.position) * voxelSize_) / sp.waterDistance, 0.0f, 1.0f);
@@ -879,7 +880,7 @@ void CreatureSystem::think(entt::registry& reg, const CreatureContext& ctx, entt
         if (a.type == ActionType::Spar) ok = b.sparPause <= 0 && per.rival != entt::null && reg.valid(per.rival) && sp.locomotor == Locomotor::Walker;
         if (a.type == ActionType::Wallow) ok = m.hasMud && sp.locomotor == Locomotor::Walker;
         if (a.type == ActionType::Follow) ok = b.leader != entt::null && reg.valid(b.leader) && b.leader != e;
-        if (a.water && sp.locomotor == Locomotor::Hopper && a.type != ActionType::Flee) ok = m.hasWater || m.mode == Motion::Mode::Water;
+        if (a.water && (sp.locomotor == Locomotor::Hopper || sp.swims) && a.type != ActionType::Flee) ok = m.hasWater || m.mode == Motion::Mode::Water;
         if (c.age < a.minAge) ok = false;
         float s = ok ? a.weight : 0.0f;
         for (const auto& [in, curve] : a.considerations) {

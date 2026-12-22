@@ -54,3 +54,18 @@ das Wiegen nach dem Wind statt nach der Strömung sind Sache von rendering (Wuns
 Höhleneingänge (D-H3, D-G1) machen Pflanzen im Rand zwischen Grund und Spiegel zu Wasser statt zu Luft (Vorschlag von
 caves) – sonst entstünden Luftlöcher in Seegrotten, sobald dort Unterwasserflora wächst (je eine Zeile in
 `WaterCaves.cpp`, `CaveEntrances.cpp`; Prüfung mit `docs/history/caves/tools/watercaves.cpp`).
+
+## D-U5 – Kühles Küstenmeer: Felsgrund, Sandgrund, Mischgrund
+Der Meeresgrund bekommt wie die Seen Charaktere (`underwater.json → sea`), gewählt von einem Rauschfeld
+(`characterScale` 1200 m); steile Hänge sind immer Felsgrund (`sea.steep`). **Felsgrund mit Tang**: Riffrücken aus
+gratigem Rauschen (`reef` 3,5 m, `reefScale` 35 m), Fels mit rosa Kalkrotalgen-Kruste, Schill; Flora Fingertang,
+Riesentang als Tangwald (bis 14 m, Ebene `small`), Blasentang im Flachen, Rotalgen, Seenelken, Schwämme, Seeigel und
+Seesterne, Felsblöcke. **Sandgrund**: Wellenrippel (`ripple` 0,15 m, 1,1 m Wellenlänge, bis 25 m Tiefe, Richtung dreht
+langsam) und flache Dünen; Seegraswiesen (dünne Halme, D-R17), Kamm- und Herzmuscheln, in der Tiefe Seefedern im Schlick.
+**Mischgrund mit Muschelbänken**: Schill und Sand, flache Buckel; Miesmuschelbänke, etwas Seegras und Tang. Selten eine
+Riesenauster mit leuchtender Perle (Fantasie). Riffe, Rippel und Dünen werden an der Grenze zu anderen Charakteren
+ausgeblendet (`seaCharacter(..., inside)`), die obersten `keepTop` bleiben unverformt, Strand und der flachste halbe Meter
+behalten das Bodenmaterial des Bioms. `seaCharacter()` ist öffentlich. Testszene `scenes/sea.json`, Bookmarks `felsriff`,
+`seegraswiese`, `muschelbank`.
+Offen bei worldgen: Vor dem Start fehlt ein Schelf (der Grund fällt nach ≈ 1 km unter 100 m, `oceanDepthScale` wirkt auch
+auf den Schelf der Planetenkarte); die Zonen dieses Eintrags liegen deshalb vorerst in einem schmalen Streifen.

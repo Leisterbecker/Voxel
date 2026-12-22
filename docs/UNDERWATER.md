@@ -49,6 +49,9 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
   Bodenbändern; Unterwasserflora (Armleuchteralgen, Tausendblatt, Wasserpest, Hornkraut, Laichkräuter, Brachsenkraut,
   Hahnenfuß, Krebsschere, Teichrose, Muscheln, Stämme, Steine, Nixenhaar, Funde). Testszene `scenes/underwater.json`.
 
+- **E2** (D-U5): Küstenmeer mit Fels-, Sand- und Mischgrund, Tang und Riesentang, Seegras, Muschelbänken, Riffen und
+  Rippeln. Testszene `scenes/sea.json`. Offen: Schelf vor dem Start (worldgen).
+
 ## Etappen (vom Nutzer gewählt, 22.12.)
 
 E0 Auslagerung (bitgleich) + Testwerkzeuge → E1 Seen und Flüsse unter Wasser → E2 kühles Küstenmeer (Seegras, Tang,
