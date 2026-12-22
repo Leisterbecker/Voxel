@@ -8,7 +8,9 @@ pts = sorted(set(pts))
 inp = ''.join(f's {x} {z}\n' for x, z in pts)
 def ground(tool, cwd):
     out = subprocess.run([tool], input=inp, capture_output=True, text=True, cwd=cwd).stdout
-    return {(float(l.split()[1]), float(l.split()[2])): max(float(l.split()[3]), float(l.split()[4])) for l in out.splitlines() if l.startswith('s ')}
+    rows = [l.split() for l in out.splitlines() if l.startswith('s ')]
+    assert len(rows) == len(pts)
+    return {p: max(float(r[3]), float(r[4])) for p, r in zip(pts, rows)}  # by order: query prints rounded positions
 T = os.environ.get('TOOLS', '/tmp/tools') + '/'
 old = ground(T + 'query_old', '/home/user/voxel-main'); new = ground(T + 'query', '/home/user/Voxel')
 n = 0
