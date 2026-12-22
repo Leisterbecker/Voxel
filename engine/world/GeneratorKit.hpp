@@ -1,0 +1,93 @@
+#pragma once
+// Shared drawing helpers of the structure generators (Generators.cpp, RuinModels.cpp). Code draws in design units of
+// 0.1 m; see ModelBuilder. Defined in Generators.cpp.
+#include "core/Hash.hpp"
+#include "world/Materials.hpp"
+#include "world/VoxelModel.hpp"
+
+#include <nlohmann/json.hpp>
+#include <numbers>
+#include <string>
+#include <vector>
+
+namespace vox::generators::kit {
+
+constexpr float PI = std::numbers::pi_v<float>;
+
+struct Ctx {
+    Rng& rng;
+    const MaterialRegistry& mats;
+    const nlohmann::json& params;
+
+    MaterialId mat(const char* key, const char* fallback) const {
+        return mats.id(params.value(key, std::string(fallback)));
+    }
+    float scale; // actual voxels per design unit (0.1 m / voxelSize)
+
+    float num(const char* key, float fallback) const { return params.value(key, fallback); }
+    // Length parameters: JSON in meters, fallback and result in design units (0.1 m).
+    float lenNum(const char* key, float fallback) const {
+        return params.contains(key) ? params[key].get<float>() * 10.0f : fallback;
+    }
+    float lenRange(const char* key, float lo, float hi) const {
+        if (params.contains(key)) return rng.range(params[key][0].get<float>(), params[key][1].get<float>()) * 10.0f;
+        return rng.range(lo, hi);
+    }
+    float rangeParam(const char* key, float lo, float hi) const {
+        if (params.contains(key)) return rng.range(params[key][0].get<float>(), params[key][1].get<float>());
+        return rng.range(lo, hi);
+    }
+};
+
+using GenFn = VoxelModel (*)(Ctx&);
+
+// ---- plants
+struct Puff {
+    vec3 center;
+    float radius;
+};
+
+// Three leaf tones; lobes high in the crown lean to the light tone, low ones to the dark tone.
+struct LeafTones {
+    MaterialId dark, main, light;
+    MaterialId pick(Rng& rng, float height01) const {
+        const float r = rng.range(0.0f, 1.0f) + (height01 - 0.5f) * 0.6f;
+        return r < 0.28f ? dark : (r < 0.78f ? main : light);
+    }
+    MaterialId darker(MaterialId m) const { return m == light ? main : dark; }
+};
+
+struct FoliageStyle {
+    vec2 puffR{4.0f, 6.5f}; // puff radius range (design units)
+    int puffsPerLobe = 14;
+    float squash = 0.8f;    // vertical / horizontal puff radius
+    float flatBottom = -0.45f; // underside cut (normalized puff y)
+    float hole = 0.35f;     // ragged edge: chance of dropping surface voxels
+    float branchR = 1.4f;   // twig radius towards each lobe
+};
+
+vec3 randomInBall(Rng& rng);
+void drawLobe(ModelBuilder& b, Rng& rng, const Puff& lobe, vec3 outward, float up01, const LeafTones& tones,
+              const FoliageStyle& st);
+void flowerSpike(ModelBuilder& b, Rng& rng, ivec3 base, int h, MaterialId stem, MaterialId bloom, MaterialId bloomAlt);
+void mossTops(ModelBuilder& b, ivec3 lo, ivec3 hi, MaterialId on, MaterialId moss, float amount, u64 seed);
+
+// ---- masonry and wood
+struct WallStyle {
+    MaterialId stones[3];
+    MaterialId moss, vine;
+    float mossAmount = 0.6f, vineChance = 0.15f;
+};
+
+WallStyle wallStyle(Ctx& c);
+void stoneWall(ModelBuilder& b, Rng& rng, ivec3 start, bool alongX, int len, int maxH, int thick, const WallStyle& ws);
+void rubble(ModelBuilder& b, Rng& rng, vec3 center, float spread, int count, const WallStyle& ws);
+void roundLog(ModelBuilder& b, vec3 a, vec3 e, float r, MaterialId bark, MaterialId cut);
+void woodStack(ModelBuilder& b, Rng& rng, vec3 o, bool alongX, float len, float height, MaterialId bark, MaterialId cut,
+               MaterialId post);
+void cartWheel(ModelBuilder& b, vec3 c, vec3 u, vec3 v, float r, MaterialId wood, MaterialId iron);
+
+// Ruins and traces of the past (RuinModels.cpp, D-G35): nullptr if the name is not one of them.
+GenFn ruinGenerator(const std::string& name);
+
+} // namespace vox::generators::kit

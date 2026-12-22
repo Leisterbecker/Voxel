@@ -373,6 +373,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     }
     stone_ = mats_.id("stone");
     stoneDark_ = mats_.id("stone_dark"), stoneLight_ = mats_.id("stone_light");
+    turfOf_ = mats_.id("grass");
     pebbleMat_ = mats_.id("gravel");
     lavaDefault_ = mats_.id("lava");
 
@@ -642,7 +643,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             d.padGrass = p.value("padGrass", 1.0f);
             {
                 const std::string face = p.value("face", std::string("random"));
-                d.face = face == "downhill" ? 1 : (face == "open" ? 2 : 0);
+                d.face = face == "downhill" ? 1 : face == "open" ? 2 : face == "sought" ? 3 : 0;
                 if (face != "random" && d.face == 0) throw std::runtime_error("pointsOfInterest: unknown face '" + face + "'");
             }
             d.cellSize = p.at("cellSize").get<double>() * toVox;
@@ -664,6 +665,21 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             d.maxHeight = p.value("maxHeight", 1e6f) * toVox;
             d.reserve = p.value("reserve", 10.0f) * toVox;
             d.maxLevel = p.value("maxLevel", levels - 1);
+            d.planetOnly = p.value("planetOnly", false);
+            if (p.contains("elevation")) d.elevation = vec2(p["elevation"][0].get<float>(), p["elevation"][1].get<float>()) * toVox;
+            d.apart = p.value("apart", 0.0) * toVox;
+            if (p.contains("seek")) {
+                const auto& sk = p["seek"];
+                const std::string what = sk.at("what").get<std::string>();
+                d.seek = what == "summit" ? PoiDef::Seek::Summit : what == "stream" ? PoiDef::Seek::Stream
+                       : what == "track" ? PoiDef::Seek::Track : PoiDef::Seek::None;
+                if (d.seek == PoiDef::Seek::None) throw std::runtime_error("pointsOfInterest: unknown seek '" + what + "'");
+                d.seekRadius = sk.at("radius").get<double>() * toVox;
+                d.seekGap = sk.value("gap", 0.0f) * toVox;
+                d.prominence = sk.value("prominence", 0.0f) * toVox;
+            }
+            for (int si : d.structures) d.reach = std::max(d.reach, static_cast<double>(structures.get(si).radiusMeters) * toVox);
+            d.reach += d.spread + d.seekRadius + d.seekGap + d.reserve + d.pad + d.padBlend + 16.0;
             if (d.spread * 2.0 > d.cellSize) throw std::runtime_error("pointsOfInterest: spread must be at most half the cellSize");
             if (d.pad > 0 && (d.count.x != 1 || d.count.y != 1)) throw std::runtime_error("pointsOfInterest: a pad needs a single member");
             if (d.pad > 0) padPoiTypes_.push_back(static_cast<int>(poiDefs_.size()));
@@ -1446,6 +1462,7 @@ void WorldGenerator::padsNear(double x0, double z0, double x1, double z1, std::v
         const i64 cz0 = static_cast<i64>(std::floor((z0 - m) / d.cellSize)), cz1 = static_cast<i64>(std::floor((z1 + m) / d.cellSize));
         for (i64 cz = cz0; cz <= cz1; ++cz)
             for (i64 cx = cx0; cx <= cx1; ++cx) {
+                if (!poiReaches(t, cx, cz, x0, z0, x1, z1)) continue;
                 const Poi& p = poi(t, cx, cz);
                 if (!p.valid) continue;
                 const dvec2 c(p.members[0].anchor.x, p.members[0].anchor.z);
@@ -1600,16 +1617,106 @@ const WorldGenerator::Poi& WorldGenerator::poi(int type, i64 cellX, i64 cellZ) c
     return *it->second;
 }
 
+dvec2 WorldGenerator::poiStart(int type, i64 cellX, i64 cellZ, Rng& rng, float& roll) const {
+    rng = Rng(hash2(cellX, cellZ, static_cast<u64>(seed_) ^ (0x9017ull + type * 7919ull)));
+    roll = rng.uniform();
+    const double x = (cellX + rng.range(0.2f, 0.8f)) * poiDefs_[type].cellSize;
+    const double z = (cellZ + rng.range(0.2f, 0.8f)) * poiDefs_[type].cellSize;
+    return {x, z};
+}
+
+// Whether the place of this cell can touch the box at all. Places with cells of several kilometres would otherwise
+// make every column near the cell build the hydrology tile around a point far away (D-G35).
+bool WorldGenerator::poiReaches(int type, i64 cellX, i64 cellZ, double x0, double z0, double x1, double z1) const {
+    const PoiDef& d = poiDefs_[type];
+    if ((d.needsRock && !rockMap_) || (d.planetOnly && !land_)) return false;
+    Rng rng(0);
+    float roll = 0.0f;
+    const dvec2 p = poiStart(type, cellX, cellZ, rng, roll);
+    if (roll >= d.chance * (land_ ? poiMaxFactor_[type] : 1.0f)) return false;
+    return p.x + d.reach >= x0 && p.x - d.reach <= x1 && p.y + d.reach >= z0 && p.y - d.reach <= z1;
+}
+
+// Moves a place to the spot it looks for (D-G35), staying inside its cell. `towards` points at what was found (water,
+// track) or is zero.
+bool WorldGenerator::seekPoi(const PoiDef& d, i64 cellX, i64 cellZ, double& x, double& z, dvec2& towards) const {
+    const auto at = [&](dvec2 p) { return compose(sampleRaw(p.x, p.y), p.x, p.y, false); };
+    const dvec2 lo = dvec2(cellX + 0.02, cellZ + 0.02) * d.cellSize, hi = dvec2(cellX + 0.98, cellZ + 0.98) * d.cellSize;
+    const dvec2 start(x, z);
+    const auto allowed = [&](dvec2 p) {
+        return p.x > lo.x && p.y > lo.y && p.x < hi.x && p.y < hi.y && glm::length(p - start) <= d.seekRadius;
+    };
+    const double m = 1.0 / voxelSize_;
+    if (d.seek == PoiDef::Seek::Summit) {
+        // Pattern search uphill: big steps first, so small bumps on the way do not hold it.
+        dvec2 p = start;
+        float best = at(p).rawHeight;
+        for (double step = d.seekRadius * 0.4; step > 6.0 * m;) {
+            dvec2 next = p;
+            for (int k = 0; k < 8; ++k) {
+                const dvec2 q = p + dvec2(std::cos(k * 0.785398), std::sin(k * 0.785398)) * step;
+                if (!allowed(q)) continue;
+                if (const float h = at(q).rawHeight; h > best) best = h, next = q;
+            }
+            if (next == p) step *= 0.5;
+            p = next;
+        }
+        float around = 0.0f;
+        for (int k = 0; k < 12; ++k) {
+            const dvec2 q = p + dvec2(std::cos(k * 0.523599), std::sin(k * 0.523599)) * d.seekRadius;
+            around += at(q).rawHeight / 12.0f;
+        }
+        x = p.x, z = p.y;
+        return best - around >= d.prominence;
+    }
+    // Stream or track: rings outwards, then the edge between the last dry point and the hit by bisection.
+    const bool stream = d.seek == PoiDef::Seek::Stream;
+    const auto hit = [&](dvec2 p) {
+        const Composed c = at(p);
+        if (stream) return c.waterKind == 1 && c.rawHeight < c.water;
+        return c.river < 0.01f && onGroundFeature(p.x, p.y, c.biome, glm::length(c.gradient));
+    };
+    if (hit(start)) return false; // rare; the place needs a dry side to stand on
+    const double ring = (stream ? 9.0 : 5.0) * m;
+    for (double r = ring; r <= d.seekRadius; r += ring) {
+        const int n = std::max(8, static_cast<int>(6.2832 * r / (ring * 2.0)));
+        for (int k = 0; k < n; ++k) {
+            const double a = k * 6.283185307 / n;
+            const dvec2 dir(std::cos(a), std::sin(a));
+            if (!allowed(start + dir * r) || !hit(start + dir * r)) continue;
+            double dry = r - ring, wet = r;
+            for (int i = 0; i < 6; ++i) (hit(start + dir * (dry + wet) * 0.5) ? wet : dry) = (dry + wet) * 0.5;
+            // Across the bank, not along the line of sight: away from the wet side of a small circle around the edge.
+            const dvec2 edge = start + dir * dry;
+            dvec2 away(0.0);
+            for (int j = 0; j < 12; ++j) {
+                const dvec2 o(std::cos(j * 0.523599), std::sin(j * 0.523599));
+                if (hit(edge + o * (2.5 * m))) away -= o;
+            }
+            away = glm::length(away) > 0.1 ? glm::normalize(away) : -dir;
+            const dvec2 p = edge + away * static_cast<double>(d.seekGap);
+            if (!(p.x > lo.x && p.y > lo.y && p.x < hi.x && p.y < hi.y) || hit(p)) return false;
+            x = p.x, z = p.y;
+            towards = -away;
+            return true;
+        }
+    }
+    return false;
+}
+
 WorldGenerator::Poi WorldGenerator::buildPoi(int type, i64 cellX, i64 cellZ) const {
     Poi p;
     const PoiDef& d = poiDefs_[type];
     if (d.needsRock && !rockMap_) return p; // rock forms belong to the rock map (D-G33)
-    Rng rng(hash2(cellX, cellZ, static_cast<u64>(seed_) ^ (0x9017ull + type * 7919ull)));
+    if (d.planetOnly && !land_) return p;
+    Rng rng(0);
     // Landscape type (D-G23): the chance differs per region; the same roll is compared after the position is known.
-    const float roll = rng.uniform();
+    float roll = 0.0f;
+    const dvec2 start = poiStart(type, cellX, cellZ, rng, roll);
     if (roll >= d.chance * (land_ ? poiMaxFactor_[type] : 1.0f)) return p;
-    const double x = (cellX + rng.range(0.2f, 0.8f)) * d.cellSize;
-    const double z = (cellZ + rng.range(0.2f, 0.8f)) * d.cellSize;
+    double x = start.x, z = start.y;
+    dvec2 towards(0.0);
+    if (d.seek != PoiDef::Seek::None && !seekPoi(d, cellX, cellZ, x, z, towards)) return p;
     if (d.needsRock && std::find(d.rocks.begin(), d.rocks.end(), rockTypeAt(x, z)) == d.rocks.end()) return p;
     if (land_ && roll >= d.chance * landBlend(landscapeAt(x, z), [&](const LandFx& f) { return f.poi[type]; })) return p;
     bool inVillage = false;
@@ -1618,6 +1725,7 @@ WorldGenerator::Poi WorldGenerator::buildPoi(int type, i64 cellX, i64 cellZ) con
     c.height = settleVillages(c.rawHeight, x, z, nullptr, &inVillage);
     if (inVillage || c.river > 0.01f) return p;
     if (c.height - c.regional < d.minHeight || c.height - c.regional > d.maxHeight) return p; // above the region (D-G19)
+    if (c.rawHeight < d.elevation.x || c.rawHeight > d.elevation.y) return p;
     if (c.rawHeight < std::max(seaLevel_, c.water) + 0.3f / voxelSize_) return p;
     if (std::find(d.biomes.begin(), d.biomes.end(), c.biome) == d.biomes.end() &&
         std::find(d.biomes.begin(), d.biomes.end(), rootBiome(c.biome)) == d.biomes.end())
@@ -1631,6 +1739,17 @@ WorldGenerator::Poi WorldGenerator::buildPoi(int type, i64 cellX, i64 cellZ) con
         if (d.site.usesEdge) si.edge = edgeAt(raw, c.biome, x, z, c.rawHeight - c.lift);
         if (!rng.chance(std::min(1.0f, d.site.factor(si)))) return p;
     }
+    // Keep away from the places of the types before this one (they never look at later ones, so this terminates).
+    if (d.apart > 0.0)
+        for (int t = 0; t < type; ++t) {
+            const double cs = poiDefs_[t].cellSize, r = d.apart, m = r + poiDefs_[t].reach;
+            for (i64 cz = static_cast<i64>(std::floor((z - m) / cs)); cz <= static_cast<i64>(std::floor((z + m) / cs)); ++cz)
+                for (i64 cx = static_cast<i64>(std::floor((x - m) / cs)); cx <= static_cast<i64>(std::floor((x + m) / cs)); ++cx) {
+                    if (!poiReaches(t, cx, cz, x - r, z - r, x + r, z + r)) continue;
+                    const Poi& o = poi(t, cx, cz);
+                    if (o.valid && glm::length(dvec2(o.center.x - x, o.center.z - z)) < r + o.extent) return p;
+                }
+        }
     p.center = dvec3(x, c.height, z);
     p.type = type;
 
@@ -1685,7 +1804,8 @@ WorldGenerator::Poi WorldGenerator::buildPoi(int type, i64 cellX, i64 cellZ) con
         pl.structure = structure;
         pl.variant = variant;
         pl.rotation = rotation;
-        if (d.face != 0)
+        if (d.face == 3 && glm::length(towards) > 0.0) pl.rotation = faceRotation(1, mx, mz, vec2(-towards));
+        else if (d.face != 0)
             if (const int r = faceRotation(d.face, mx, mz, mc.gradient); r >= 0) pl.rotation = r;
         if (d.pad > 0) p.padHeight = ground;
         pl.anchor = i64vec3(static_cast<i64>(mx), static_cast<i64>(std::ceil(ground - 0.5f)) - s.sink, static_cast<i64>(mz));
@@ -1714,6 +1834,7 @@ void WorldGenerator::reservedCircles(double x0, double z0, double x1, double z1,
         const i64 cz0 = static_cast<i64>(std::floor(z0 / d.cellSize)) - 1, cz1 = static_cast<i64>(std::floor(z1 / d.cellSize)) + 1;
         for (i64 cz = cz0; cz <= cz1; ++cz)
             for (i64 cx = cx0; cx <= cx1; ++cx) {
+                if (!poiReaches(static_cast<int>(t), cx, cz, x0, z0, x1, z1)) continue;
                 const Poi& p = poi(static_cast<int>(t), cx, cz);
                 if (!p.valid || p.center.x + p.extent < x0 || p.center.x - p.extent > x1 || p.center.z + p.extent < z0 ||
                     p.center.z - p.extent > z1)
@@ -2167,6 +2288,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
         const i64 cz1 = static_cast<i64>(std::floor((z0 + extent + r) / d.cellSize));
         for (i64 cz = cz0; cz <= cz1; ++cz)
             for (i64 cx = cx0; cx <= cx1; ++cx) {
+                if (!poiReaches(static_cast<int>(t), cx, cz, static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + extent), static_cast<double>(z0 + extent))) continue;
                 const Poi& p = poi(static_cast<int>(t), cx, cz);
                 if (!p.valid) continue;
                 for (const Placement& m : p.members) {
@@ -2225,6 +2347,11 @@ void WorldGenerator::stamp(MaterialId* ws, int level, i64vec3 originL, const Pla
     const RockType* rock = nullptr;
     if (s.localRock && rockMap_)
         rock = &rocks_[rockTypeAt(static_cast<double>(p.anchor.x), static_cast<double>(p.anchor.z))];
+    MaterialId turf = AIR; // what `turfOf_` (grass) becomes
+    if (s.localGround) {
+        const double ax = static_cast<double>(p.anchor.x), az = static_cast<double>(p.anchor.z);
+        turf = surface_[compose(sampleRaw(ax, az), ax, az, false).biome].surface;
+    }
     float coverAmount = 0.0f;
     if (s.cover.material != AIR) {
         const double ax = static_cast<double>(p.anchor.x), az = static_cast<double>(p.anchor.z);
@@ -2242,6 +2369,7 @@ void WorldGenerator::stamp(MaterialId* ws, int level, i64vec3 originL, const Pla
                 MaterialId mat = m.get(mxz.x, my, mxz.y);
                 if (mat == AIR) continue;
                 if (rock) mat = mat == stone_ ? rock->stones[0] : mat == stoneDark_ ? rock->stones[1] : mat == stoneLight_ ? rock->stones[2] : mat;
+                if (turf != AIR && mat == turfOf_) mat = turf;
                 MaterialId& dst = ws[voxelIndex(x, y, z)];
                 if (!(s.replaceSolid || dst == AIR || mats_.isPlant(dst) || mats_.isLiquid(dst))) continue;
                 if (submerged && dst == AIR) continue;

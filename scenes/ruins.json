@@ -1,0 +1,20 @@
+{
+  "//": "Ruinen und Spuren vergangener Zeiten (D-G35), alle nach Regeln verteilt: Burgen, Kapelle, Muehle, Wuestung, Graeber, Menhire, Stollen, Hirtenhuette, Lager, Bildstock. Mit Standardeinstellungen ansehen.",
+  "size": [960, 540],
+  "defaults": { "hour": 10, "debugView": 0 },
+  "shots": [
+    { "name": "burg", "pos": [2925.8, 234.4, -2620.2], "look": [-150.5, -4.3] },
+    { "name": "burghof", "pos": [2901.0, 222.4, -2585.5], "look": [165, 12] },
+    { "name": "gipfelburg", "pos": [23522.7, 1498.4, -27848.4], "look": [-63.4, -11.8] },
+    { "name": "kalkburg", "pos": [11957.9, 3083.0, 262943.4], "look": [154.2, 0.0] },
+    { "name": "kapelle", "pos": [1514.1, 223.9, -1291.8], "look": [15.9, 7.0] },
+    { "name": "muehle", "pos": [2320.3, 250.9, 664.8], "look": [129.8, 1.8] },
+    { "name": "wuestung", "pos": [4858.7, 90.9, 2569.7], "look": [100.5, -14.3] },
+    { "name": "huegelgraeber", "pos": [2338.8, 214.1, -2135.5], "look": [111.0, -8.2] },
+    { "name": "menhire", "pos": [1959.6, 208.6, -461.2], "look": [119.1, -2.8] },
+    { "name": "stollen", "pos": [23179.3, 1036.7, -26694.5], "look": [28.3, -5.8] },
+    { "name": "hirtenhuette", "pos": [10991.8, 3345.2, 266667.0], "look": [-31.0, -16.0] },
+    { "name": "holzfaellerlager", "pos": [-538.9, 257.2, -1026.2], "look": [20.0, -16.6] },
+    { "name": "bildstock", "pos": [1753.4, 209.6, -1045.6], "look": [149.0, -5.9] }
+  ]
+}

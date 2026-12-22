@@ -607,7 +607,17 @@ private:
         bool footprint = false;     // anchor at the lowest ground under the structure (large models on slopes)
         // Built places (D-G15): levelled pad under the model (voxels; 0 = none), its soft rim and grass on it.
         float pad = 0, padBlend = 0, padGrass = 1.0f;
-        int face = 0;               // model front (-Z) faces: 0 random, 1 downhill, 2 open land (away from forest)
+        int face = 0;               // model front (-Z) faces: 0 random, 1 downhill, 2 open land, 3 what `seek` found
+        // Places that look for their spot (D-G35): from the random point in the cell to the highest ground, to the bank
+        // of a stream or to the edge of a track within `seekRadius`; no such spot = no place.
+        enum class Seek { None, Summit, Stream, Track } seek = Seek::None;
+        double seekRadius = 0;      // voxels
+        float seekGap = 0;          // voxels between the anchor and the bank / track
+        float prominence = 0;       // summit: voxels above the mean ground at `seekRadius`
+        vec2 elevation{-1e9f, 1e9f}; // voxels above the sea at the anchor (high pastures)
+        bool planetOnly = false;    // only in the planet world (the old world keeps its places)
+        double apart = 0;           // voxels between this place and the outer edge of places of the types before it
+        double reach = 0;           // voxels: farthest effect from the random point in the cell
     };
     struct VegLayer {
         std::string name;
@@ -721,6 +731,10 @@ private:
     float settleVillages(float h, double x, double z, bool* onPath, bool* inVillage) const;
     void padsNear(double x0, double z0, double x1, double z1, std::vector<Pad>& out) const;
     static float applyPads(float h, double x, double z, const std::vector<Pad>& pads, float* grass = nullptr);
+    // Random point of a cell and its roll, without looking at the terrain (D-G35): lets callers skip far cells cheaply.
+    dvec2 poiStart(int type, i64 cellX, i64 cellZ, Rng& rng, float& roll) const;
+    bool poiReaches(int type, i64 cellX, i64 cellZ, double x0, double z0, double x1, double z1) const;
+    bool seekPoi(const PoiDef& d, i64 cellX, i64 cellZ, double& x, double& z, dvec2& towards) const;
     int faceRotation(int face, double x, double z, vec2 gradient) const;
     int selectBiome(float heightVox, float temp, float humid, float jitter) const;
     SiteInfo site(const Raw& r, const Composed& c, double x, double z) const;
@@ -1233,6 +1247,7 @@ private:
 
     MaterialId water_, stone_, lavaDefault_;
     MaterialId stoneDark_ = 0, stoneLight_ = 0; // replaced by the local rock in loose stones (D-G32)
+    MaterialId turfOf_ = 0; // replaced by the surface of the biome in "localGround" structures (D-G35)
     // Same look, different ice (D-W25): rivers and the sea freeze late, springs and caves never.
     MaterialId waterFlow_, waterWarm_;
     MaterialId waterOf(const Column& c, int ci) const {
