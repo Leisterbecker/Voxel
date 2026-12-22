@@ -714,7 +714,13 @@ private:
     vec2 formField(const CaveForm* const* forms, size_t n, dvec3 p) const;
     void placedForms(dvec3 lo, dvec3 hi, std::vector<const CaveForm*>& out) const; // without the net
     // Passages (D-H6): between forms, and as a finer net between all caves, entrances and forms.
-    bool carvedAt(dvec3 p, const Composed& col, const std::vector<const CaveForm*>& forms) const;
+    struct CaveProbe { // what carvedAt needs to know about its surroundings
+        float ground = 0.0f; // height of the surface above
+        int biome = 0;       // surface biome
+        int count = 0;       // regions that can own a point asked for
+        std::array<CaveRegion, MAX_REGION_CANDIDATES> regions{};
+    };
+    bool carvedAt(dvec3 p, const CaveProbe& probe, const std::vector<const CaveForm*>& forms) const;
     dvec3 walkToWall(dvec3 from, dvec3 to, const std::vector<const CaveForm*>& forms) const;
     bool buildLink(dvec3 a, dvec3 b, bool up, vec2 width, vec2 radius, const std::vector<const CaveForm*>& forms, u64 seed, CaveForm& out) const;
     dvec3 netNode(i64vec3 cell) const;

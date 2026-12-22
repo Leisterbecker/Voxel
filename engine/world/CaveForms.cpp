@@ -465,13 +465,12 @@ CaveForm WorldGenerator::buildForm(i64vec3 cell) const {
 static u64 cellKey(i64vec3 c) { return hash3(c.x, c.y, c.z, 0xCE11); }
 static u64 netKey(i64vec3 c) { return hash3(c.x, c.y, c.z, 0x4E72); }
 
-// Is this point in a cave (noise and the given forms)? Depth and surface biome are those of the column `at` belongs to.
-bool WorldGenerator::carvedAt(dvec3 p, const Composed& col, const std::vector<const CaveForm*>& forms) const {
-    const float depth = col.rawHeight - static_cast<float>(p.y);
+// Is this point in a cave (noise and the given forms)?
+bool WorldGenerator::carvedAt(dvec3 p, const CaveProbe& probe, const std::vector<const CaveForm*>& forms) const {
+    const float depth = probe.ground - static_cast<float>(p.y);
     if (depth <= caveMinDepth_) return false;
-    CaveRegion cand[MAX_REGION_CANDIDATES];
-    const CavePick k = cavePick(cand, regionCandidates(p, p, cand, MAX_REGION_CANDIDATES), p, nUgA_.point3D(p.x, p.y, p.z),
-                                nUgB_.point3D(p.x, p.y, p.z), nUgC_.point3D(p.x, p.y, p.z), depth, col.biome);
+    const CavePick k = cavePick(probe.regions.data(), probe.count, p, nUgA_.point3D(p.x, p.y, p.z),
+                                nUgB_.point3D(p.x, p.y, p.z), nUgC_.point3D(p.x, p.y, p.z), depth, probe.biome);
     if (p.y < k.liquidY) return false; // no way through lava
     return caveCarved(nCheese_.point3D(p.x, p.y, p.z), k.shape.large > 0.0f ? nCheeseLarge_.point3D(p.x, p.y, p.z) : 0.0f, nTunnelA_.point3D(p.x, p.y, p.z),
                       nTunnelB_.point3D(p.x, p.y, p.z), depth, k.shape, underground_[k.biome], formField(forms.data(), forms.size(), p));
@@ -483,7 +482,9 @@ dvec3 WorldGenerator::walkToWall(dvec3 from, dvec3 to, const std::vector<const C
     const dvec2 way(to.x - from.x, to.z - from.z);
     const double l = glm::length(way);
     if (l < 40.0) return from;
-    const Composed col = compose(sampleRaw(from.x, from.z), from.x, from.z, false);
+    const Composed c = compose(sampleRaw(from.x, from.z), from.x, from.z, false);
+    CaveProbe col{c.rawHeight, c.biome};
+    col.count = regionCandidates(glm::min(from, dvec3(to.x, from.y, to.z)) - dvec3(0, 250, 0), glm::max(from, dvec3(to.x, from.y, to.z)) + dvec3(0, 250, 0), col.regions.data(), MAX_REGION_CANDIDATES);
     dvec3 at = from;
     for (double d = 8.0; d < 0.7 * l; d += 8.0) {
         dvec3 p(from.x + way.x / l * d, at.y, from.z + way.y / l * d);
@@ -556,10 +557,14 @@ dvec3 WorldGenerator::netNode(i64vec3 cell) const {
     if (std::isnan(node.y) && lo.y < ground - formRoof_) {
         std::vector<const CaveForm*> forms;
         placedForms(lo, hi, forms);
+        // Well below the surface the ground above the middle of the cell will do for all of it.
+        const bool shallow = hi.y > ground - 500.0f;
+        CaveProbe col{ground, compose(sampleRaw(mid.x, mid.z), mid.x, mid.z, false).biome};
+        col.count = regionCandidates(lo - dvec3(0, 250, 0), hi, col.regions.data(), MAX_REGION_CANDIDATES);
         for (int i = 0; i < 26 && std::isnan(node.y); ++i) {
             dvec3 p = at();
-            const Composed col = compose(sampleRaw(p.x, p.z), p.x, p.z, false);
-            if (p.y > col.rawHeight - formRoof_ || !carvedAt(p, col, forms) || !carvedAt(p + dvec3(0, 6, 0), col, forms)) continue;
+            if (shallow) col.ground = compose(sampleRaw(p.x, p.z), p.x, p.z, false).rawHeight;
+            if (p.y > col.ground - formRoof_ || !carvedAt(p, col, forms) || !carvedAt(p + dvec3(0, 6, 0), col, forms)) continue;
             int down = 0;
             while (down < 60 && carvedAt(p - dvec3(0, 4, 0), col, forms)) p.y -= 4.0, ++down;
             if (down < 60 && p.y > lo.y - 40.0) node = glm::floor(p);
