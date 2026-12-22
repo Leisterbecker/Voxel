@@ -33,6 +33,7 @@ struct CameraSettings {
 
 struct CameraView {
     dvec3 eye{0};       // level-0 voxels
+    dvec3 head{0};      // the first-person eye also in third person (reach of interactions)
     vec3 forward{0, 0, -1}, right{1, 0, 0}, up{0, 1, 0};
     float fovDeg = 75.0f;
 };

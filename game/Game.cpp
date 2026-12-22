@@ -1153,7 +1153,7 @@ int Game::run() {
         }
         players_->control(tr, pc, registry_.get<Locomotion>(player_), input, window_->mouseCaptured(), time);
         auto& rig = registry_.get<player::CameraRig>(player_);
-        if (input.keyPressed(SDL_SCANCODE_V)) rig.thirdPerson = !rig.thirdPerson;
+        if (inputMap_.pressed(input, "toggleView")) rig.thirdPerson = !rig.thirdPerson;
         if (forceCrouch_) pc.sneaking = true;
         players_->updateStance(body, pc, *world_, *materials_, camera_->settings().crouchHeight);
         camera_->beforeStep(rig, body);
@@ -1189,6 +1189,7 @@ int Game::run() {
             cf.dt = dt;
             view_ = camera_->update(rig, *avatar_, tr, body, pc, *world_, cf);
         }
+        updateInteraction(input); // usable objects (D-P3)
         const dvec3 eye = view_.eye;
         const vec3 fwd = view_.forward;
         updateFogBase(eye, dt);
@@ -1236,18 +1237,13 @@ int Game::run() {
                 profiler_.draw(profilerContext());
                 inspector_.draw(inspectorContext());
             }
+            if (!map_->fullscreen()) drawInteractionUi(dt);
             console_->draw(); // last: on top of all other windows
         }
         ImGui::Render();
         creatureInstances_.clear();
         if (creatures_ && creatures_->rendererBound()) creatures_->renderInstances(registry_, eye, 60.0, creatureInstances_);
-        {
-            const auto& rig = registry_.get<player::CameraRig>(player_);
-            updateHeldItems();
-            if (avatar_->bound() && camera_->bodyVisible(rig, registry_.get<PlayerControl>(player_)))
-                avatar_->appendInstances(camera_->bodyFeet(registry_.get<Transform>(player_), registry_.get<CharacterBody>(player_)),
-                                         voxelSize_, rig.thirdPerson, creatureInstances_);
-        }
+        appendPlayerInstances(creatureInstances_); // body, held items, props (D-P1–D-P3)
         renderer_.setInstances(creatureInstances_); // creatures + player body (an instance provider, e.g. the demo, wins)
         phase.emplace(PH_RENDER);
         renderer_.render([&] {
