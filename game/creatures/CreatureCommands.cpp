@@ -69,7 +69,7 @@ void Game::registerCreatureCommands() {
         return v;
     };
     c.addCommand(
-        "creature", "creature spawn <art> [anzahl] [abstand] | creature do <aktion> [art] [sekunden] | creature look [art] [abstand] | creature clear | creature reload",
+        "creature", "creature spawn <art> [anzahl] [abstand] [baby|juvenile|adult] | creature do <aktion> [art] [sekunden] | creature look [art] [abstand] | creature clear | creature reload",
         "Tiere setzen (3-10 m um den Spieler, mit Abstand in Metern davor im Blick), eine Aktion erzwingen (z. B. wallow), Kamera auf das naechste Tier richten (mit Abstand: daneben schweben), alle entfernen oder creatures.json neu laden",
         [this](const Args& a) {
             if (a.size() >= 2 && a[1] == "reload") {
@@ -86,7 +86,11 @@ void Game::registerCreatureCommands() {
                 const int n = a.size() >= 4 ? std::clamp(std::stoi(a[3]), 1, 50) : 1;
                 const auto& ptr = registry_.get<Transform>(player_);
                 const double dist = a.size() >= 5 ? std::stod(a[4]) : 0.0;
-                const int placed = creatures_->spawnNear(registry_, creatureContext(0.0f, 0.0), a[2], n, ptr.position, dist, ptr.yaw);
+                int age = -1;
+                for (int k = 0; k < 3; ++k)
+                    if (a.size() >= 6 && a[5] == creatures::ageName(static_cast<creatures::Age>(k))) age = k;
+                if (a.size() >= 6 && age < 0) throw std::runtime_error("Alter: baby, juvenile oder adult");
+                const int placed = creatures_->spawnNear(registry_, creatureContext(0.0f, 0.0), a[2], n, ptr.position, dist, ptr.yaw, age);
                 log::info("{} x {} gesetzt", placed, a[2]);
                 return;
             }
@@ -135,7 +139,7 @@ void Game::registerCreatureCommands() {
                 log::info("Blick auf {}", creatures_->describe(registry_, best));
                 return;
             }
-            throw std::runtime_error("creature spawn <art> [anzahl] [abstand] | creature do <aktion> [art] [sekunden] | creature look [art] [abstand] | "
+            throw std::runtime_error("creature spawn <art> [anzahl] [abstand] [baby|juvenile|adult] | creature do <aktion> [art] [sekunden] | creature look [art] [abstand] | "
                                      "creature clear | creature reload");
         },
         [speciesIds] {
@@ -155,7 +159,7 @@ void Game::registerCreatureCommands() {
                      vox::NavGrid::Path p;
                      for (int i = 0; i < 200; ++i) { // build the needed tiles now (console: no frame budget)
                          nav->beginFrame(*world_, 0.0, 1e9);
-                         p = nav->findPath(*world_, from, to, creatures_->agentFor(si, false));
+                         p = nav->findPath(*world_, from, to, creatures_->agentFor(si, creatures::Age::Adult));
                          if (p.status != vox::NavGrid::Status::Pending) break;
                      }
                      static const char* names[] = {"gefunden", "teilweise", "wartend", "gescheitert"};

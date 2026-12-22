@@ -31,6 +31,10 @@ vec2 readVec2(const nlohmann::json& j, const char* key, vec2 def) {
 
 const char* inputName(Input i) { return INPUT_NAMES[static_cast<size_t>(i)]; }
 const char* actionTypeName(ActionType t) { return ACTION_NAMES[static_cast<size_t>(t)]; }
+const char* ageName(Age a) {
+    static const char* names[] = {"baby", "juvenile", "adult"};
+    return names[static_cast<size_t>(a)];
+}
 const char* gaitName(Gait g) { return GAIT_NAMES[static_cast<size_t>(g)]; }
 
 float Curve::operator()(float x) const {
@@ -141,6 +145,8 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.edge = h.value("edge", s.edge);
             s.needsTrees = h.value("needsTrees", s.needsTrees);
             s.pond = h.value("pond", s.pond);
+            s.river = h.value("river", s.river);
+            s.siteChance = h.value("siteChance", s.siteChance);
             s.waterDistance = h.value("waterDistance", s.waterDistance);
             s.mudDistance = h.value("mudDistance", s.mudDistance);
             if (h.contains("spawnSites")) s.spawnSites = ivec2(h["spawnSites"][0].get<int>(), h["spawnSites"][1].get<int>());
@@ -150,6 +156,16 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         s.homeRadius = js.value("homeRadius", s.homeRadius);
         s.perchHeight = readVec2(js, "perchHeight", s.perchHeight);
         s.wingBeat = js.value("wingBeat", s.wingBeat);
+        if (js.contains("swim")) {
+            const auto& w = js.at("swim");
+            s.swims = true;
+            s.draft = w.value("draft", s.draft);
+            s.swimDepth = w.value("depth", s.swimDepth);
+        }
+        if (js.contains("wade")) {
+            s.wades = true;
+            s.wadeDepth = readVec2(js.at("wade"), "depth", s.wadeDepth);
+        }
         s.spawnRadius = js.value("spawnRadius", s.spawnRadius);
         if (js.contains("senses")) {
             const auto& se = js.at("senses");
@@ -169,12 +185,17 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         if (js.contains("sexes"))
             for (const auto& x : js.at("sexes")) s.sexes.push_back({x.at("id"), x.value("label", x.at("id").get<std::string>()), x.value("share", 0.5f)});
         if (s.sexes.empty()) s.sexes.push_back({"female", "Weibchen", 1.0f});
-        if (js.contains("young")) {
-            const auto& y = js.at("young");
-            s.youngLabel = y.value("label", "Jungtier");
-            s.youngShare = y.value("share", 0.0f);
-            s.youngScale = y.value("scale", s.youngScale);
-            s.youngFollowsMother = y.value("followsMother", false);
+        if (!js.contains("ages")) throw std::runtime_error("creatures.json: " + s.id + " hat keine Altersstufen (\"ages\" mit baby und juvenile)");
+        for (const Age age : {Age::Baby, Age::Juvenile}) {
+            if (!js.at("ages").contains(ageName(age)))
+                throw std::runtime_error("creatures.json: " + s.id + ".ages fehlt \"" + ageName(age) + "\"");
+            const auto& y = js.at("ages").at(ageName(age));
+            AgeDef& d = s.ages[static_cast<size_t>(age)];
+            d.label = y.at("label").get<std::string>();
+            d.scale = y.at("scale").get<float>();
+            d.chance = y.value("chance", d.chance);
+            if (y.contains("count")) d.count = ivec2(y["count"][0].get<int>(), y["count"][1].get<int>());
+            d.follows = y.value("follows", d.follows);
         }
         s.variants = std::max(1, js.value("variants", s.variants));
         if (js.contains("steps")) {
@@ -233,6 +254,9 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             a.home = ja.value("home", false);
             a.zigzag = ja.value("zigzag", 0.0f);
             a.warn = ja.value("warn", 0.0f);
+            if (const std::string from = ja.value("from", "baby"); from == "juvenile") a.minAge = Age::Juvenile;
+            else if (from == "adult") a.minAge = Age::Adult;
+            else if (from != "baby") throw std::runtime_error("creatures.json: " + s.id + "." + a.id + ": unbekanntes Alter '" + from + "'");
             a.crouch = ja.value("crouch", false);
             for (const auto& jc : ja.value("considerations", nlohmann::json::array())) {
                 const Input in = static_cast<Input>(indexOf(INPUT_NAMES, jc.at(0).get<std::string>(), "Eingabe"));
@@ -263,6 +287,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         d.rushTime = jd.value("rushTime", d.rushTime);
         d.eatSeconds = jd.value("eat", d.eatSeconds);
         d.satiety = jd.value("satiety", d.satiety);
+        d.stealth = jd.value("stealth", d.stealth);
         if (jd.contains("leap")) {
             const auto& jl = jd.at("leap");
             for (const auto& name : jl.at("prey")) {

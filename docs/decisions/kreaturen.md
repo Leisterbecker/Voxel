@@ -142,3 +142,35 @@ weil der Bussard aus der Luft sieht, gilt dort keine Sichtprüfung (wie schon be
 aller Vögel werden an Bodenpunkten 0,9 m über Start und Ziel geprüft, sonst blockiert das Gras jeden Strahl und der Greif bleibt am
 Boden. Das Vogelmodell ist eine gemeinsame Funktion `buildBirdShape` (Rotkehlchen-Aufbau, Maßstab und Färbefunktionen
 je Art), damit alle Vogelposen ohne Anpassung passen.
+
+## D-C14 – Schwimmvögel: Vogel mit Wasserverhalten statt eigener Fortbewegungsart
+Die Stockente (Phase 2) bleibt ein Vogel (kinematisch); der Block `swim` schaltet das Wasserverhalten dazu
+(`actWaterBird`): Futtersuche und Umherziehen finden auf dem Wasser statt, Ruhe auch am Ufer, Flucht ist Auffliegen mit
+Landung auf dem Wasser, flugunfähige Küken paddeln weg. Schwimmziele werden auf den freien Wasserweg gekürzt
+(Voxelsäulen mit Mindesttiefe), sonst schwimmen Enten in die Böschung; liegt das Wasser mehr als 3 m entfernt,
+fliegen sie hin statt über Steilufer zu watscheln. Eine Familie teilt sich die Wassersuche ihrer Gruppe. Schwimmvögel haben eine
+eigene Besiedlungsebene bis `spawnRadius`, weil man sie über offenes Wasser weit sieht; `siteChance` hält sie selten
+(ohne sie 25 Enten in einer Bucht, mit 0,2 eine Familie). Dabei fiel ein alter Fehler auf: Die Ufersuche begann auf Höhe 0
+und fand seit der Planetenkarte (Gelände um 315 m) nichts mehr, es gab keine Frösche; sie beginnt jetzt am Wasserspiegel.
+
+## D-C15 – Drei Altersstufen für jede Art
+Vorgabe des Nutzers: alle Tiere, auch künftige, haben eine Baby- und eine Jungversion. Statt des bisherigen Schalters
+„Jungtier ja/nein“ mit artspezifischen Feldern gibt es `Age { Baby, Juvenile, Adult }` und einen Pflichtblock `ages` je Art –
+das Laden scheitert ohne ihn, damit keine Art unvollständig dazukommt. Eine Gruppe hat höchstens einen Wurf: Babys und
+Jungtiere stammen aus verschiedenen Jahren, gemischt sähe es nach Zufall aus. `group` zählt nur Erwachsene; die Dichte
+rechnet den erwarteten Wurf mit, sonst gäbe es mehr Tiere als vorher. Die Modelle bekommen die Stufe als Parameter und
+ändern Proportionen und Kleid, nicht nur den Maßstab. Bei kleinen Tieren hält eine Mindestdicke der Teile (0,85 Voxel) dünne
+Beine zusammen. Je Stufe und Geschlecht mindestens zwei Varianten; die Zahl der gebackenen Modelle steigt damit, passt aber in
+`MAX_INSTANCE_MODELS` (1024), weil nur gezeichnete Varianten registriert werden. Verhalten nach Alter läuft über `from` je Aktion und die
+Eingabe `young`. Das Alter ist fest; Wachsen über das Jahr kommt mit dem Kalender (Phase 3).
+
+## D-C16 – Watvögel: Lauern statt Hetzen, Horst als Teil des Nestlings
+Der Graureiher (Phase 2) ist wie die Ente ein Vogel mit Zusatzblock (`wade` → `actWader`), weil Fliegen, Warten und Schlafplatz
+schon da sind und nur das Gehen am Gewässergrund neu ist. Er geht in langen Einzelschritten (Segmente wie beim Hüpfen) und
+prüft je Schritt Tiefe, Stufe und Körperhöhe. Als Ansitzjäger hetzt er nicht: Annäherung mit Pausen, dann ein Stoß mit
+Trefferchance; `diet.stealth` senkt, wie stark ihn Beute wahrnimmt, sonst tauchen Frösche ab, bevor er in Reichweite ist. Fischplätze werden
+nach Tiefe und Schilffreiheit bewertet: Im ersten Versuch stand er unsichtbar mitten in den Rohrkolben und so tief,
+dass die Beine fehlten (Instanzen enden im Bild an der Wasseroberfläche), daher höchstens 0,22 m. Flugwege prüft er 2,2 m über dem Boden,
+sonst kommt er nicht aus dem Schilf. Das Modell hat Hals, Beine und Flügel in je zwei Teilen (S-Kurve, Knie, gefaltete Hand).
+Der Horst ist ein Modellteil des Nestlings statt Weltgeometrie: Er braucht weder Worldgen noch Edits, steht immer dort, wo Junge
+sind, und überlappende Horste von Geschwistern wirken wie ein großer. Leere Horste gibt es dadurch nicht.
