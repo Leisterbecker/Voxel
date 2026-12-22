@@ -430,6 +430,261 @@ VoxelModel waterLily(Ctx& c) {
     return b.build();
 }
 
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Sea (D-U5): cool coastal sea – seagrass, kelp, wrack, red algae, anemones, sponges, urchins and starfish, mussel beds,
+// scallops, sea pens, and a rare giant oyster with a pearl.
+
+// Seagrass meadow (Seegras): dense ribbons of single leaves, gently bent, in patches.
+VoxelModel seagrass(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId m = c.mat("material", "seagrass_blade"), mAlt = c.mat("materialAlt", "seagrass_blade_dark");
+    const float spread = c.lenRange("radius", 6.0f, 11.0f);
+    const vec2 hr(c.lenRange("heightMin", 3.0f, 4.0f), c.lenRange("heightMax", 6.0f, 10.0f));
+    const int ext = static_cast<int>(spread) + 3;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, static_cast<int>(hr.y) + 2, ext + 1}, c.scale);
+    for (int i = static_cast<int>(spread * spread * 0.8f); i > 0; --i) {
+        const vec2 q(rng.range(-spread, spread), rng.range(-spread, spread));
+        if (glm::length(q) > spread * rng.range(0.8f, 1.1f)) continue;
+        const int h = static_cast<int>(rng.range(hr.x, hr.y));
+        const vec2 bend(rng.range(-0.18f, 0.18f), rng.range(-0.18f, 0.18f));
+        const MaterialId mm = rng.chance(0.35f) ? mAlt : m;
+        for (int y = 0; y < h; ++y) {
+            const float t = static_cast<float>(y) / h;
+            b.setIfAir(ivec3(static_cast<int>(std::floor(q.x + bend.x * y * t)), y, static_cast<int>(std::floor(q.y + bend.y * y * t))), mm);
+        }
+    }
+    return b.build();
+}
+
+// Kelp (Fingertang/Zuckertang, with "giant" a fantasy kelp forest): holdfast on the rock, a stipe, long blades that
+// stream to one side; giant kelp has tall stipes with leaves and gas bladders all the way up.
+VoxelModel kelp(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId stipe = c.mat("stipe", "kelp_stipe"), blade = c.mat("material", "kelp"), bladeDark = c.mat("materialAlt", "kelp_dark");
+    const MaterialId bladder = c.mat("bladder", "kelp_bladder"), hold = c.mat("holdfast", "kelp_stipe");
+    const bool giant = c.num("giant", 0.0f) > 0.5f;
+    const float spread = c.lenRange("radius", 2.0f, 5.0f);
+    const vec2 hr(c.lenRange("heightMin", giant ? 50.0f : 6.0f, giant ? 60.0f : 8.0f), c.lenRange("heightMax", giant ? 90.0f : 12.0f, giant ? 140.0f : 25.0f));
+    const int ext = static_cast<int>(spread) + (giant ? 10 : 14);
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, static_cast<int>(hr.y) + 6, ext + 1}, c.scale);
+    const vec2 drift = glm::normalize(vec2(rng.range(-1.0f, 1.0f), rng.range(-1.0f, 1.0f)) + vec2(0.01f));
+    for (int i = rng.rangeInt(giant ? 2 : 3, giant ? 5 : 8); i > 0; --i) {
+        vec3 p(rng.range(-spread, spread), 0.0f, rng.range(-spread, spread));
+        b.blob(p + vec3(0, 0.3f, 0), vec3(1.0f, 0.6f, 1.0f), hold, 0.3f, 0.8f, rng.next(), true);
+        const int h = static_cast<int>(rng.range(hr.x, hr.y));
+        const int stipeLen = giant ? h : static_cast<int>(h * rng.range(0.3f, 0.5f));
+        vec2 lean = drift * rng.range(0.05f, 0.15f);
+        for (int y = 0; y < stipeLen; ++y) {
+            p += vec3(lean.x, 1.0f, lean.y);
+            lean += vec2(rng.range(-0.02f, 0.02f), rng.range(-0.02f, 0.02f));
+            b.setIfAir(fl(p), stipe);
+            if (giant && y > 3 && y % 3 == 0) { // a leaf with its bladder every few decimeters
+                const vec2 side = (y / 3) % 2 ? vec2(-drift.y, drift.x) : vec2(drift.y, -drift.x);
+                b.setIfAir(fl(p + vec3(side.x, 0, side.y)), bladder);
+                for (int k = 2; k <= 5; ++k) b.setIfAir(fl(p + vec3(side.x * 1.3f + drift.x * k, -0.3f * k, side.y * 1.3f + drift.y * k)), rng.chance(0.4f) ? bladeDark : blade);
+            }
+        }
+        if (!giant) { // the blade: a ribbon two voxels wide streaming down-current from the top of the stipe
+            const int len = h - stipeLen;
+            const vec2 across(-drift.y, drift.x);
+            const MaterialId mm = rng.chance(0.4f) ? bladeDark : blade;
+            for (int k = 0; k < len; ++k) {
+                const float t = static_cast<float>(k) / len;
+                const vec3 q = p + vec3(drift.x * k * 0.45f, k * (0.85f - 0.35f * t), drift.y * k * 0.45f) + vec3(across.x, 0, across.y) * std::sin(k * 0.5f) * 0.6f;
+                b.setIfAir(fl(q), mm);
+                if (k < len - 2) b.setIfAir(fl(q + vec3(across.x, 0, across.y)), mm);
+            }
+        }
+    }
+    return b.build();
+}
+
+// Bladderwrack (Blasentang): olive-brown bushy fronds on the rock near the surface, dotted with gas bladders.
+VoxelModel wrack(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId m = c.mat("material", "wrack"), bl = c.mat("bladder", "wrack_bladder");
+    const float spread = c.lenRange("radius", 3.0f, 7.0f);
+    const int ext = static_cast<int>(spread) + 8;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 12, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(4, 10); i > 0; --i) {
+        vec3 p(rng.range(-spread, spread), 0.0f, rng.range(-spread, spread));
+        vec3 dir = glm::normalize(vec3(rng.range(-0.7f, 0.7f), 1.0f, rng.range(-0.7f, 0.7f)));
+        const int len = rng.rangeInt(4, 9);
+        for (int k = 0; k < len; ++k) {
+            p += dir;
+            b.setIfAir(fl(p), rng.chance(0.15f) ? bl : m);
+            if (k % 3 == 2) { // dichotomous fork: the frond splits and bends outwards
+                const vec3 o = glm::normalize(vec3(dir.z, 0.4f, -dir.x));
+                b.setIfAir(fl(p + o), m), b.setIfAir(fl(p + o * 2.0f), rng.chance(0.3f) ? bl : m);
+                dir = glm::normalize(dir + vec3(rng.range(-0.3f, 0.3f), 0.0f, rng.range(-0.3f, 0.3f)));
+            }
+        }
+    }
+    return b.build();
+}
+
+// Red algae (Rotalgen): small fan-shaped and bushy tufts, crimson to purple.
+VoxelModel redAlgae(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId m = c.mat("material", "red_algae"), mAlt = c.mat("materialAlt", "red_algae_dark");
+    const float spread = c.lenRange("radius", 3.0f, 7.0f);
+    const int ext = static_cast<int>(spread) + 4;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 7, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(4, 12); i > 0; --i) {
+        const ivec3 p(static_cast<int>(std::floor(rng.range(-spread, spread))), 0, static_cast<int>(std::floor(rng.range(-spread, spread))));
+        const MaterialId mm = rng.chance(0.4f) ? mAlt : m;
+        const int h = rng.rangeInt(1, 4);
+        const ivec3 fan = rng.chance(0.5f) ? ivec3(1, 0, 0) : ivec3(0, 0, 1);
+        for (int y = 0; y < h; ++y) {
+            b.setIfAir(p + ivec3(0, y, 0), mm);
+            if (y > 0) for (int s = -y; s <= y; s += 2) if (rng.chance(0.7f)) b.setIfAir(p + ivec3(0, y, 0) + fan * s, mm);
+        }
+    }
+    return b.build();
+}
+
+// Plumose anemones (Seenelken): a smooth column with a crown of fine white or orange tentacles; several together.
+VoxelModel anemones(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId col = c.mat("column", "anemone_column");
+    const MaterialId crowns[3] = {c.mat("a", "anemone_white"), c.mat("b", "anemone_orange"), c.mat("c", "anemone_white")};
+    const float spread = c.lenRange("radius", 2.0f, 6.0f);
+    const int ext = static_cast<int>(spread) + 3;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 9, ext + 1}, c.scale);
+    const MaterialId crown = crowns[rng.next() % 3];
+    for (int i = rng.rangeInt(2, 7); i > 0; --i) {
+        const ivec3 p(static_cast<int>(std::floor(rng.range(-spread, spread))), 0, static_cast<int>(std::floor(rng.range(-spread, spread))));
+        const int h = rng.rangeInt(1, 4);
+        for (int y = 0; y < h; ++y) b.setIfAir(p + ivec3(0, y, 0), col);
+        const ivec3 t = p + ivec3(0, h, 0);
+        b.setIfAir(t, crown), b.setIfAir(t + ivec3(0, 1, 0), crown);
+        for (const ivec3 o : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 0, 1), ivec3(0, 0, -1)}) b.setIfAir(t + o, crown);
+    }
+    return b.build();
+}
+
+// Sponges (Schwämme): lumpy yellow and orange cushions and short chimneys.
+VoxelModel sponges(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId a = c.mat("a", "sponge_yellow"), bmat = c.mat("b", "sponge_orange");
+    const float spread = c.lenRange("radius", 2.0f, 6.0f);
+    const int ext = static_cast<int>(spread) + 4;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 8, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(1, 4); i > 0; --i) {
+        const vec3 p(rng.range(-spread, spread), 0.6f, rng.range(-spread, spread));
+        const MaterialId m = rng.chance(0.5f) ? a : bmat;
+        if (rng.chance(0.6f)) b.blob(p, vec3(rng.range(1.2f, 2.6f), rng.range(0.8f, 1.6f), rng.range(1.2f, 2.6f)), m, 0.35f, 0.9f, rng.next(), true);
+        else { // chimney with an opening on top
+            const int h = rng.rangeInt(2, 5);
+            const ivec3 q = fl(p);
+            for (int y = 0; y < h; ++y)
+                for (const ivec3 o : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 0, 1), ivec3(0, 0, -1)}) b.setIfAir(q + ivec3(0, y, 0) + o, m);
+        }
+    }
+    return b.build();
+}
+
+// Sea urchins and starfish (Seeigel, Seesterne): dark spiny balls and five-armed stars, orange or purple.
+VoxelModel urchinsStars(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId urchin = c.mat("urchin", "urchin"), spine = c.mat("spine", "urchin_spine");
+    const MaterialId stars[2] = {c.mat("starA", "starfish_orange"), c.mat("starB", "starfish_purple")};
+    const float spread = c.lenRange("radius", 3.0f, 9.0f);
+    const int ext = static_cast<int>(spread) + 4;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 4, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(2, 8); i > 0; --i) {
+        const ivec3 p(static_cast<int>(std::floor(rng.range(-spread, spread))), 0, static_cast<int>(std::floor(rng.range(-spread, spread))));
+        if (rng.chance(0.55f)) {
+            b.setIfAir(p, urchin);
+            for (const ivec3 o : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 0, 1), ivec3(0, 0, -1), ivec3(0, 1, 0)}) b.setIfAir(p + o, spine);
+        } else {
+            const MaterialId s = stars[rng.next() % 2];
+            b.setIfAir(p, s);
+            const float a0 = rng.range(0.0f, 2.0f * PI);
+            for (int k = 0; k < 5; ++k) {
+                const float a = a0 + k * 2.0f * PI / 5.0f;
+                b.setIfAir(p + ivec3(static_cast<int>(std::lround(std::cos(a) * 1.4f)), 0, static_cast<int>(std::lround(std::sin(a) * 1.4f))), s);
+            }
+        }
+    }
+    return b.build();
+}
+
+// Blue mussel bed (Miesmuschelbank): a dense, bumpy carpet of blue-black shells with a few pale empty ones.
+VoxelModel musselBed(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId m = c.mat("material", "mussel_blue"), alt = c.mat("materialAlt", "mussel"), pale = c.mat("pale", "mussel_light");
+    const float spread = c.lenRange("radius", 6.0f, 12.0f);
+    const int ext = static_cast<int>(spread) + 2;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 4, ext + 1}, c.scale);
+    const u64 seed = rng.next();
+    b.field(vec3(-spread, 0, -spread), vec3(spread, 3, spread), [&](vec3 q) -> MaterialId {
+        const float r = glm::length(vec2(q.x, q.z)) / spread;
+        const float n = valueNoise3(q * 0.45f, seed);
+        const float top = 1.0f + 1.6f * (1.0f - r) + 1.2f * n;
+        if (r > 1.0f || q.y > top) return AIR;
+        const float h = hashToFloat(hash3(static_cast<i64>(std::floor(q.x)), static_cast<i64>(std::floor(q.y)), static_cast<i64>(std::floor(q.z)), seed));
+        return h < 0.06f ? pale : h < 0.4f ? alt : m;
+    }, true);
+    return b.build();
+}
+
+// Scallops and cockles (Kammmuscheln, Herzmuscheln) on sand, some open.
+VoxelModel scallops(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId kinds[3] = {c.mat("a", "scallop"), c.mat("b", "shell_white"), c.mat("c", "shell_pink")};
+    const float spread = c.lenRange("radius", 4.0f, 10.0f);
+    const int ext = static_cast<int>(spread) + 3;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 3, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(3, 10); i > 0; --i) {
+        const ivec3 p(static_cast<int>(std::floor(rng.range(-spread, spread))), 0, static_cast<int>(std::floor(rng.range(-spread, spread))));
+        const MaterialId m = kinds[rng.next() % 3];
+        b.set(p, m), b.set(p + ivec3(1, 0, 0), m);
+        if (rng.chance(0.4f)) b.set(p + ivec3(0, 1, 0), m); // open, the upper valve standing up
+    }
+    return b.build();
+}
+
+// Sea pens (Seefedern): pale feathery stalks standing in the mud of deeper water.
+VoxelModel seapens(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId m = c.mat("material", "seapen"), tip = c.mat("tip", "seapen_tip");
+    const float spread = c.lenRange("radius", 4.0f, 10.0f);
+    const int ext = static_cast<int>(spread) + 3;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 8, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(3, 9); i > 0; --i) {
+        const ivec3 p(static_cast<int>(std::floor(rng.range(-spread, spread))), 0, static_cast<int>(std::floor(rng.range(-spread, spread))));
+        const int h = rng.rangeInt(3, 6);
+        for (int y = 0; y < h; ++y) {
+            b.setIfAir(p + ivec3(0, y, 0), y >= h - 1 ? tip : m);
+            if (y > 0 && y < h - 1) b.setIfAir(p + ivec3(0, y, 0) + (y % 2 ? ivec3(1, 0, 0) : ivec3(-1, 0, 0)), m);
+        }
+    }
+    return b.build();
+}
+
+// Giant oyster with a pearl (fantasy): a ribbed shell, half open, a softly glowing pearl inside.
+VoxelModel pearlOyster(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId shell = c.mat("material", "oyster_shell"), inner = c.mat("inner", "oyster_nacre"), pearl = c.mat("pearl", "pearl_glow");
+    ModelBuilder b({-8, -1, -8}, {9, 7, 9}, c.scale);
+    const float r = rng.range(4.0f, 6.0f);
+    b.field(vec3(-r, 0, -r), vec3(r, 2.0f, r), [&](vec3 q) -> MaterialId { // lower valve, a shallow bowl
+        const float d = glm::length(vec2(q.x, q.z));
+        if (d > r || q.y > 0.6f + 1.2f * d / r) return AIR;
+        return d > r - 1.2f || q.y < 0.8f ? shell : inner;
+    });
+    b.field(vec3(-r, 2.0f, -r), vec3(r, 6.0f, 0.5f), [&](vec3 q) -> MaterialId { // upper valve, propped open towards -z
+        const float d = glm::length(vec2(q.x, q.z));
+        const float lid = 2.2f + (-q.z) * 0.6f;
+        if (d > r || q.z > 0.5f || std::abs(q.y - lid) > 0.6f) return AIR;
+        return shell;
+    });
+    b.set({0, 1, 0}, pearl);
+    return b.build();
+}
+
 using GenFn = VoxelModel (*)(Ctx&);
 const std::unordered_map<std::string, GenFn>& registry() {
     static const std::unordered_map<std::string, GenFn> r = {
@@ -438,6 +693,10 @@ const std::unordered_map<std::string, GenFn>& registry() {
         {"uw_streamer", streamer},     {"uw_water_soldier", waterSoldier}, {"uw_mussels", mussels},
         {"uw_sunken_log", sunkenLog},  {"uw_branches", branches},   {"uw_moss_boulder", mossBoulder},
         {"uw_nixhair", nixhair},       {"uw_relic", relic},         {"uw_water_lily", waterLily},
+        {"uw_seagrass", seagrass},     {"uw_kelp", kelp},           {"uw_wrack", wrack},
+        {"uw_red_algae", redAlgae},    {"uw_anemones", anemones},   {"uw_sponges", sponges},
+        {"uw_urchins_stars", urchinsStars}, {"uw_mussel_bed", musselBed}, {"uw_scallops", scallops},
+        {"uw_seapens", seapens},       {"uw_pearl_oyster", pearlOyster},
     };
     return r;
 }

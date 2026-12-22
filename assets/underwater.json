@@ -689,17 +689,6 @@
    "cluster": 10
   },
   {
-   "structure": "seagrass",
-   "in": [
-    "sea"
-   ],
-   "depth": [
-    1.5,
-    12
-   ],
-   "density": 0.06
-  },
-  {
    "structure": "uw_sunken_log",
    "in": [
     "wald"
@@ -789,7 +778,356 @@
    "density": 0.015,
    "layer": "small",
    "emerge": true
+  },
+  {
+   "structure": "uw_kelp",
+   "in": [
+    "riff"
+   ],
+   "depth": [
+    2,
+    18
+   ],
+   "density": 0.3,
+   "cluster": 10
+  },
+  {
+   "structure": "uw_wrack",
+   "in": [
+    "riff"
+   ],
+   "depth": [
+    1,
+    5
+   ],
+   "density": 0.3,
+   "cluster": 6
+  },
+  {
+   "structure": "uw_red_algae",
+   "in": [
+    "riff"
+   ],
+   "depth": [
+    4,
+    45
+   ],
+   "density": 0.25,
+   "cluster": 8
+  },
+  {
+   "structure": "uw_anemones",
+   "in": [
+    "riff"
+   ],
+   "depth": [
+    6,
+    50
+   ],
+   "density": 0.12,
+   "cluster": 10
+  },
+  {
+   "structure": "uw_sponges",
+   "in": [
+    "riff"
+   ],
+   "depth": [
+    10,
+    70
+   ],
+   "density": 0.08,
+   "cluster": 12
+  },
+  {
+   "structure": "uw_urchins_stars",
+   "in": [
+    "riff"
+   ],
+   "depth": [
+    2,
+    35
+   ],
+   "density": 0.08
+  },
+  {
+   "structure": "uw_kelp_giant",
+   "in": [
+    "riff"
+   ],
+   "depth": [
+    6,
+    30
+   ],
+   "density": 0.1,
+   "cluster": 30,
+   "layer": "small"
+  },
+  {
+   "structure": "uw_sea_boulder",
+   "in": [
+    "riff"
+   ],
+   "depth": [
+    1.5,
+    30
+   ],
+   "density": 0.06,
+   "layer": "small",
+   "emerge": true
+  },
+  {
+   "structure": "uw_seagrass",
+   "in": [
+    "sand"
+   ],
+   "depth": [
+    1.2,
+    9
+   ],
+   "density": 0.55,
+   "cluster": 14
+  },
+  {
+   "structure": "uw_scallops",
+   "in": [
+    "sand"
+   ],
+   "depth": [
+    6,
+    60
+   ],
+   "density": 0.05
+  },
+  {
+   "structure": "uw_urchins_stars",
+   "in": [
+    "sand"
+   ],
+   "depth": [
+    3,
+    30
+   ],
+   "density": 0.03
+  },
+  {
+   "structure": "uw_seapens",
+   "in": [
+    "sand",
+    "misch"
+   ],
+   "depth": [
+    25,
+    200
+   ],
+   "density": 0.06,
+   "cluster": 10
+  },
+  {
+   "structure": "uw_mussel_bed",
+   "in": [
+    "misch"
+   ],
+   "depth": [
+    1,
+    15
+   ],
+   "density": 0.3,
+   "cluster": 10
+  },
+  {
+   "structure": "uw_seagrass",
+   "in": [
+    "misch"
+   ],
+   "depth": [
+    1.5,
+    8
+   ],
+   "density": 0.15,
+   "cluster": 14
+  },
+  {
+   "structure": "uw_kelp",
+   "in": [
+    "misch"
+   ],
+   "depth": [
+    3,
+    15
+   ],
+   "density": 0.08,
+   "cluster": 10
+  },
+  {
+   "structure": "uw_red_algae",
+   "in": [
+    "misch"
+   ],
+   "depth": [
+    5,
+    40
+   ],
+   "density": 0.1,
+   "cluster": 8
+  },
+  {
+   "structure": "uw_scallops",
+   "in": [
+    "misch"
+   ],
+   "depth": [
+    5,
+    50
+   ],
+   "density": 0.06
+  },
+  {
+   "structure": "uw_urchins_stars",
+   "in": [
+    "misch"
+   ],
+   "depth": [
+    2,
+    30
+   ],
+   "density": 0.06
+  },
+  {
+   "structure": "uw_pearl_oyster",
+   "in": [
+    "misch",
+    "sand"
+   ],
+   "depth": [
+    6,
+    40
+   ],
+   "density": 0.001
   }
  ],
- "//flora": "Unterwasserflora (D-U4): Kandidaten der Vegetationsebenen im Wasser, die das Schilf der Biome frei lässt; in: Seecharaktere, river, sea, lake; depth in m; density je Zelle; cluster m; alongFlow = Modell-+x flussabwärts. Untergetauchte Flora wird am Spiegel abgeschnitten; emerge = darf herausragen (Steine, Stämme)."
+ "//flora": "Unterwasserflora (D-U4): Kandidaten der Vegetationsebenen im Wasser, die das Schilf der Biome frei lässt; in: Seecharaktere, river, sea, lake; depth in m; density je Zelle; cluster m; alongFlow = Modell-+x flussabwärts. Untergetauchte Flora wird am Spiegel abgeschnitten; emerge = darf herausragen (Steine, Stämme).",
+ "sea": {
+  "//": "Meeresgrund (D-U5): ein Rauschfeld (characterScale m) wählt Felsgrund, Sandgrund oder Mischgrund; steile Hänge sind immer Fels. reef/ripple/dune in m formen den Grund unterhalb von shape.keepTop.",
+  "characterScale": 1200,
+  "steep": 1.0,
+  "characters": [
+   {
+    "name": "riff",
+    "label": "Felsgrund mit Tang",
+    "weight": 1.0,
+    "reef": 3.5,
+    "reefScale": 35,
+    "bands": [
+     {
+      "depth": 25,
+      "top": "sea_rock",
+      "alt": "crust_pink",
+      "mix": 0.25,
+      "sub": "stone"
+     },
+     {
+      "depth": 80,
+      "top": "sea_rock_dark",
+      "alt": "shell_gravel",
+      "mix": 0.3,
+      "sub": "stone"
+     },
+     {
+      "depth": 9999,
+      "top": "sea_mud",
+      "alt": "sea_rock_dark",
+      "mix": 0.1
+     }
+    ],
+    "patches": [
+     {
+      "material": "shell_gravel",
+      "depth": [
+       4,
+       60
+      ],
+      "share": 0.15,
+      "scale": 6
+     }
+    ],
+    "steep": 1.4,
+    "steepMaterial": "sea_rock_dark"
+   },
+   {
+    "name": "sand",
+    "label": "Sandgrund",
+    "weight": 1.2,
+    "ripple": 0.15,
+    "rippleLength": 1.1,
+    "rippleDepth": 25,
+    "dune": 0.5,
+    "duneLength": 30,
+    "bands": [
+     {
+      "depth": 12,
+      "top": "sea_sand",
+      "alt": "sea_sand_dark",
+      "mix": 0.15
+     },
+     {
+      "depth": 60,
+      "top": "sea_sand_dark",
+      "alt": "shell_gravel",
+      "mix": 0.2
+     },
+     {
+      "depth": 9999,
+      "top": "sea_mud",
+      "alt": "sea_mud_dark",
+      "mix": 0.2
+     }
+    ],
+    "patches": [
+     {
+      "material": "shell_gravel",
+      "depth": [
+       8,
+       40
+      ],
+      "share": 0.1,
+      "scale": 5
+     }
+    ],
+    "steep": 1.2,
+    "steepMaterial": "sea_rock"
+   },
+   {
+    "name": "misch",
+    "label": "Mischgrund mit Muschelbänken",
+    "weight": 0.8,
+    "reef": 1.0,
+    "reefScale": 15,
+    "bands": [
+     {
+      "depth": 20,
+      "top": "shell_gravel",
+      "alt": "sea_sand",
+      "mix": 0.4,
+      "sub": "gravel"
+     },
+     {
+      "depth": 70,
+      "top": "shell_gravel",
+      "alt": "sea_mud",
+      "mix": 0.3,
+      "sub": "gravel"
+     },
+     {
+      "depth": 9999,
+      "top": "sea_mud",
+      "alt": "sea_mud_dark",
+      "mix": 0.2
+     }
+    ],
+    "steep": 1.2,
+    "steepMaterial": "sea_rock"
+   }
+  ]
+ }
 }
