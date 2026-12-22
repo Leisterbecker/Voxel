@@ -73,7 +73,7 @@ struct ActionDef {
     std::vector<std::pair<Input, Curve>> considerations;
 };
 
-enum class Locomotor : u8 { Walker, Hopper, Climber, Bird, Swimmer }; // Swimmer: otter, beaver (surface, dive, waddle)
+enum class Locomotor : u8 { Walker, Hopper, Climber, Bird, Swimmer, Fish }; // Swimmer: otter, beaver (surface, dive, waddle); Fish: a school (D-C25)
 
 struct SexDef {
     std::string id, label;
@@ -195,6 +195,14 @@ struct SpeciesDef {
     } antlers;
     // Migrants (D-C24): share of the groups present over the year phase; empty = always all.
     Curve presence;
+    // Fish (D-C25): one creature is a school of `size` fish (babies: `fry` times as many) within `radius` m, swimming
+    // `depth` m below the surface; `lake`/`river` (habitat) say in which waters.
+    struct SchoolDef {
+        ivec2 size{1, 1};
+        float fry = 2.0f, radius = 1.0f;
+        vec2 depth{0.3f, 2.0f};
+    } school;
+    bool lake = true;
     bool migrates() const { return !presence.points.empty(); }
     std::unordered_map<std::string, std::string> sounds; // key -> sound event name
     std::vector<ActionDef> actions;

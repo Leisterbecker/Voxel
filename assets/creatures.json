@@ -846,7 +846,7 @@
         "down": ["#a9a7a2", "#9c9a98"], "stick": ["#6e5a44", "#7a664c"]
       },
       "sounds": { "croak": "creature.heron.croak", "flap": "creature.heron.flap", "splash": "creature.heron.splash", "beg": "creature.heron.beg" },
-      "diet": { "prey": { "pond_frog": 1.0, "wood_mouse": 0.4, "bank_vole": 0.5 },
+      "diet": { "prey": { "pond_frog": 1.0, "wood_mouse": 0.4, "bank_vole": 0.5, "roach": 0.9, "brown_trout": 0.7 },
                 "huntRange": 12, "catch": 0.8, "stalk": 0.5, "eat": 12, "satiety": 0.5, "stealth": 0.4 },
       "actions": [
         { "id": "fish", "type": "forage", "from": "juvenile", "weight": 1.0, "duration": [40, 120], "gait": "walk", "radius": 9,
@@ -947,7 +947,7 @@
         "skin": "#3a2c26", "whisker": "#e6e0d2", "fish": ["#b9c0c2", "#aeb6b4"], "fin": "#b8482e"
       },
       "sounds": { "whistle": "creature.otter.whistle", "splash": "creature.otter.splash", "slide": "creature.otter.slide" },
-      "diet": { "prey": { "pond_frog": 0.9, "mallard": 0.12, "bank_vole": 0.3, "wood_mouse": 0.2 },
+      "diet": { "prey": { "roach": 1.0, "brown_trout": 0.9, "pond_frog": 0.9, "mallard": 0.12, "bank_vole": 0.3, "wood_mouse": 0.2 },
                 "huntRange": 14, "pounce": 5, "catch": 0.45, "rushTime": 5, "eat": 14, "satiety": 0.4, "stealth": 0.7 },
       "actions": [
         { "id": "fish", "type": "forage", "from": "juvenile", "weight": 1.1, "duration": [40, 100], "gait": "swim", "radius": 6, "water": true, "dive": true,
@@ -970,6 +970,86 @@
           "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.7, 1]]]] },
         { "id": "follow", "type": "follow", "weight": 1.5, "duration": [3, 8], "gait": "swim",
           "considerations": [["groupDistance", [[0.1, 0], [0.35, 0.5], [0.8, 1]]], ["young", [[0, 0.3], [1, 1.2]]]] }
+      ]
+    },
+
+    {
+      "id": "roach", "label": "Rotauge",
+      "//": "Schwarmfisch (D-C25): ein Tier = ein Schwarm. Seen, Weiher, Altarme und langsame Fluesse; Beute von Otter und Reiher.",
+      "body": "fish", "locomotion": "fish",
+      "modelVoxel": 0.005,
+      "collider": { "width": 0.06, "height": 0.06 },
+      "speeds": { "swim": 0.35, "turn": 6.0 },
+      "school": { "size": [8, 18], "fry": 2.5, "radius": 1.0, "depth": [0.3, 2.0] },
+      "habitat": { "pond": true, "river": true, "lake": true, "waterDistance": 3, "spawnSites": [1, 2], "siteChance": 0.35 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 25,
+      "senses": { "alert": 7, "flee": 3.5, "hearing": 1.0, "nightVision": 0.5, "groupAlarm": 0.8, "heardAlarm": 0.0, "habituate": 30 },
+      "needs": { "hungerPerMinute": 0.2, "fatiguePerMinute": 0.03 },
+      "sexes": [
+        { "id": "male", "label": "Milchner", "share": 0.5 },
+        { "id": "female", "label": "Rogner", "share": 0.5 }
+      ],
+      "ages": { "baby": { "label": "Brut", "scale": 0.14, "chance": 0.3, "count": [1, 1] },
+                "juvenile": { "label": "Jungfisch", "scale": 0.45, "chance": 0.3, "count": [1, 1] } },
+      "variants": 4,
+      "appearance": {
+        "//": "Rotauge: hochrueckig, Ruecken blaugruen bis oliv, Flanken silbern, Bauch weiss, rote Iris, Bauch- und Afterflossen rot",
+        "form": "deep", "length": 0.22, "scale": [0.85, 1.15],
+        "back": ["#3d5248", "#40504a", "#4a5642"], "flank": ["#b8bec0", "#c2c6c4", "#aeb5b6"], "belly": "#e6e6e0",
+        "fins": ["#b4462a", "#c0502e", "#a84a30"], "eye": "#b52a1c", "fry": "#9aa29a"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "cruise", "type": "wander", "weight": 1.0, "duration": [10, 30], "gait": "swim", "radius": 10,
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "feed", "type": "forage", "weight": 1.0, "duration": [10, 30], "gait": "swim", "radius": 5,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["daylight", [[0, 0.3], [0.2, 1]]]] },
+        { "id": "rest", "type": "rest", "weight": 0.8, "duration": [30, 90],
+          "considerations": [["daylight", [[0, 1], [0.1, 0.6], [0.25, 0.1]]], ["fatigue", [[0, 0.5], [1, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [3, 7], "gait": "swim", "distance": 6,
+          "considerations": [["threat", [[0, 0], [0.6, 0.1], [0.85, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "brown_trout", "label": "Bachforelle",
+      "//": "Standfisch (D-C25): einzeln oder zu zweit in Baechen und Fluessen, haelt sich am Grund, nicht in Seen.",
+      "body": "fish", "locomotion": "fish",
+      "modelVoxel": 0.005,
+      "collider": { "width": 0.07, "height": 0.07 },
+      "speeds": { "swim": 0.3, "turn": 6.0 },
+      "school": { "size": [1, 2], "fry": 6.0, "radius": 0.6, "depth": [0.2, 0.9] },
+      "habitat": { "pond": true, "river": true, "lake": false, "waterDistance": 3, "spawnSites": [1, 1], "siteChance": 0.3 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 8,
+      "senses": { "alert": 9, "flee": 4.5, "hearing": 1.2, "nightVision": 0.6, "groupAlarm": 0.5, "heardAlarm": 0.0, "habituate": 40 },
+      "needs": { "hungerPerMinute": 0.2, "fatiguePerMinute": 0.03 },
+      "sexes": [
+        { "id": "male", "label": "Milchner", "share": 0.5 },
+        { "id": "female", "label": "Rogner", "share": 0.5 }
+      ],
+      "ages": { "baby": { "label": "Bruetling", "scale": 0.12, "chance": 0.25, "count": [1, 1] },
+                "juvenile": { "label": "Jungforelle", "scale": 0.4, "chance": 0.3, "count": [1, 1] } },
+      "variants": 4,
+      "appearance": {
+        "//": "Bachforelle: schlank, Ruecken olivbraun, Flanken goldgelb mit schwarzen und hell umrandeten roten Punkten, Fettflosse; Jungfische mit dunklen Querflecken",
+        "form": "slender", "length": 0.3, "scale": [0.85, 1.2],
+        "back": ["#4a4a2c", "#52502e", "#463f28"], "flank": ["#b0954e", "#a88d48", "#bba05a"], "belly": "#e8dfc0",
+        "fins": ["#8a7448", "#7e6a42"], "eye": "#c9a640", "spots": "#1c1712", "redSpots": "#b2321e", "halo": "#e8dcc0", "fry": "#a09a80"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "hold", "type": "rest", "weight": 1.0, "duration": [20, 60],
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "feed", "type": "forage", "weight": 0.9, "duration": [8, 20], "gait": "swim", "radius": 3,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["hour", [[0, 0.3], [5, 1], [9, 0.5], [17, 0.5], [20, 1], [23, 0.3]]]] },
+        { "id": "cruise", "type": "wander", "weight": 0.4, "duration": [8, 20], "gait": "swim", "radius": 5,
+          "considerations": [["random", [[0, 0.3], [1, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [4, 10], "gait": "swim", "distance": 5,
+          "considerations": [["threat", [[0, 0], [0.6, 0.1], [0.85, 1]]]] }
       ]
     },
 
