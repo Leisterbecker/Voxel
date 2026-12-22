@@ -212,3 +212,12 @@ kannte, und die Umgebung war leer. Statt jede neue Landschaft in jede Art einzut
 Biom ein anderes gleicht; ohne Eintrag zählt das Elternbiom. So kann die Weltgenerierung Biome ergänzen, ohne dass Tiere
 verschwinden. Dafür ist das Elternbiom über `WorldGenerator::parentBiome` lesbar. `habitat.edge` stand seit dem Reh in den Daten, war aber nie
 ausgewertet; jetzt hebt es die Eignung, wo Wald binnen 14 m an offenes Land grenzt.
+
+## D-C21 – Hassen, Reste und Einrollen: Beziehungen über den Räuber hinaus
+Mit Krähe und Igel (Phase 3) bekommt die Räuber-Beute-Beziehung (D-C9) Gegenspieler. Hassen dreht sie um: Das bedrängte Tier
+bekommt keine neue Verhaltensregel, sondern einen Wert (`harass`), der bei jedem Anflug steigt und als Gefahr gilt; flüchten kann
+es schon. Er wird erst nach der Gewöhnung (D-C12) eingerechnet, sonst gewöhnte sich ein ruhender Kauz an die Krähen. Ohne Pause danach
+verbrachten die Krähen fast ihre ganze Zeit damit, darum haben sie nach jedem Mal eine Weile genug.
+Reste sind bloße Orte mit Restzeit, keine Entitäten: Nur Aasfresser fragen danach, und gezeichnet werden sie als kleines Modell der Krähe,
+bewusst nur Federn und Knochen. Einrollen ist ein Schalter am Sichern; Jäger übersehen eingerollte Tiere, damit
+Fuchs und Dachs ohne eigene Regel aufgeben. Winterschlaf ist eine gewöhnliche Ruheaktion mit Jahreskurve im Nest.

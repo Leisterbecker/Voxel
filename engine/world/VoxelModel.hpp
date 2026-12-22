@@ -86,6 +86,17 @@ public:
                 }
     }
 
+    // Per-voxel edit over the design-space box [lo, hi]: f(designPos, material) returns the new material (AIR carves).
+    template <class F> void edit(vec3 lo, vec3 hi, F&& f) {
+        const ivec3 vlo = glm::max(toVoxLo(lo), vmin_), vhi = glm::min(toVoxLo(hi), vmax_ - 1);
+        for (int z = vlo.z; z <= vhi.z; ++z)
+            for (int y = vlo.y; y <= vhi.y; ++y)
+                for (int x = vlo.x; x <= vhi.x; ++x) {
+                    MaterialId& d = data_[index({x, y, z})];
+                    d = f((vec3(x, y, z) + 0.5f) / scale_, d);
+                }
+    }
+
     // Removes every voxel on the positive side of the plane dot(p, n) > d (design units).
     void cutPlane(vec3 n, float d) {
         for (int z = vmin_.z; z < vmax_.z; ++z)

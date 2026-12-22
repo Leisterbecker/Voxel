@@ -35,7 +35,7 @@ float wrapAngle(float a) {
 // Layer 2: small animals with their own (short) spawn radius (crickets).
 int layerOf(const SpeciesDef& sp) {
     if (sp.spawnRadius > 0.0f) return 2;
-    if (sp.swims || sp.wades) return 3; // seen from afar across open water: as far as the voxels are loaded
+    if (sp.swims || sp.wades || sp.farSeen) return 3; // seen from afar across open water: as far as the voxels are loaded
     return (sp.needsTrees || sp.pond || sp.locomotor == Locomotor::Bird) ? 1 : 0;
 }
 
@@ -120,11 +120,14 @@ void CreatureSystem::update(entt::registry& reg, const CreatureContext& frame) {
     for (auto e : reg.view<Creature>()) list.push_back(e);
     count_ = list.size();
     mudSlices_ = 0;
+    for (Remains& r : remains_) (r.wait > 0 ? r.wait : r.left) -= ctx.dt;
+    std::erase_if(remains_, [](const Remains& r) { return r.left <= 0; });
+    if (!remains_.empty()) remainsSeen_ = std::max(remainsSeen_, static_cast<int>(remains_.size()));
     neighbors_.clear();
     for (entt::entity e : list) {
         const auto& c = reg.get<Creature>(e);
         const auto& m = reg.get<Motion>(e);
-        neighbors_.push_back({e, c.species, reg.get<Transform>(e).position, m.mode, m.speed, model(c).eyeHeight, c.age, c.male});
+        neighbors_.push_back({e, c.species, reg.get<Transform>(e).position, m.mode, m.speed, model(c).eyeHeight, c.age, c.male, m.curled});
     }
     calls_.clear();
     for (entt::entity e : list) {
@@ -637,6 +640,12 @@ void CreatureSystem::sense(entt::registry& reg, const CreatureContext& ctx, entt
         per.predator *= 1.0f - 0.8f * per.habit;
         per.lastPlayerDistance = per.threatDistance;
     }
+    // Mobbed by crows or jays: every pass adds up until it has enough and leaves.
+    per.harass = std::max(0.0f, per.harass - 0.05f * senseDt);
+    if (per.harass > per.threat) {
+        per.threat = per.harass;
+        per.threatPos = per.harassPos;
+    }
     if (m.mode == Motion::Mode::Hidden) {
         per.threat *= 0.3f; // dived frogs feel safe
         per.predator *= 0.3f;
@@ -715,6 +724,8 @@ float CreatureSystem::input(entt::registry& reg, const CreatureContext& ctx, ent
     case Input::Predator: return per.predator;
     case Input::HeardAlarm: return per.heard;
     case Input::Season: return ctx.season;
+    case Input::Raptor: return per.mobScore;
+    case Input::Carrion: return per.carrion;
     case Input::Rival: return reg.get<Brain>(e).sparPause > 0 ? 0.0f : per.rivalScore;
     default: return 0.0f;
     }
@@ -745,6 +756,27 @@ void CreatureSystem::senseCreatures(entt::registry& reg, const CreatureContext& 
             if (score > per.rivalScore) {
                 per.rivalScore = score;
                 per.rival = n.e;
+            }
+        }
+    // Mobbing: owls and birds of prey in view of the flock.
+    per.mob = entt::null;
+    per.mobScore = 0.0f;
+    if (!sp.mobs.empty() && c.age != Age::Baby)
+        for (const Neighbor& n : neighbors_) {
+            if (n.mode == Motion::Mode::Hidden || n.age == Age::Baby || std::find(sp.mobs.begin(), sp.mobs.end(), n.species) == sp.mobs.end()) continue;
+            const float score = (1.0f - static_cast<float>(glm::length(n.pos - tr.position)) * voxelSize_ / 45.0f) * (n.mode == Motion::Mode::Air ? 0.6f : 1.0f);
+            if (score > per.mobScore) {
+                per.mobScore = score;
+                per.mob = n.e;
+            }
+        }
+    per.carrion = 0.0f;
+    if (sp.scavenges)
+        for (const Remains& r : remains_) {
+            const float score = r.wait > 0 ? 0.0f : 1.0f - static_cast<float>(glm::length(r.pos - tr.position)) * voxelSize_ / 80.0f;
+            if (score > per.carrion) {
+                per.carrion = score;
+                per.carrionPos = r.pos;
             }
         }
     if (sp.predators.empty() && !sp.diet.hunts()) return;
@@ -784,6 +816,7 @@ void CreatureSystem::senseCreatures(entt::registry& reg, const CreatureContext& 
     for (const Neighbor& n : neighbors_) {
         if (n.e == e) continue;
         const auto it = std::find_if(sp.diet.prey.begin(), sp.diet.prey.end(), [&](const auto& p) { return p.first == n.species; });
+        if (n.curled) continue; // a ball of spines
         if (it == sp.diet.prey.end() || (n.mode != Motion::Mode::Ground && !((sp.wades || sp.locomotor == Locomotor::Swimmer) && n.mode == Motion::Mode::Water))) continue;
         const float dist = static_cast<float>(glm::length(n.pos - tr.position) * voxelSize_);
         if (dist > range) continue;
@@ -815,6 +848,7 @@ void CreatureSystem::catchPrey(entt::registry& reg, entt::entity hunter, entt::e
     if (cc == catchCounts_.end()) cc = catchCounts_.insert(catchCounts_.end(), CatchCount{hs.id, ps.id, 0});
     ++cc->count;
     if (hs.sounds.contains("catch")) playSound(reg, hunter, "catch");
+    if (ps.body != "cricket") remains_.push_back({reg.get<Transform>(prey).position, hs.diet.eatSeconds + 3.0f, 240.0f});
     if (onCatch) onCatch(hs, ps, reg.get<Transform>(prey).position);
     // The prey's group saw it: everyone nearby panics.
     for (auto [o, oc, op] : reg.view<Creature, Perception>().each())
@@ -841,6 +875,7 @@ void CreatureSystem::think(entt::registry& reg, const CreatureContext& ctx, entt
         if (a.type == ActionType::Hunt)
             ok = sp.diet.hunts() && c.age != Age::Baby && (b.eatIn > 0 || b.huntPause <= 0) && (b.eatIn > 0 || (per.prey != entt::null && reg.valid(per.prey))) &&
                  (sp.locomotor == Locomotor::Walker || sp.locomotor == Locomotor::Bird || sp.locomotor == Locomotor::Swimmer);
+        if (a.type == ActionType::Mob) ok = b.huntPause <= 0 && per.mob != entt::null && reg.valid(per.mob);
         if (a.type == ActionType::Spar) ok = b.sparPause <= 0 && per.rival != entt::null && reg.valid(per.rival) && sp.locomotor == Locomotor::Walker;
         if (a.type == ActionType::Wallow) ok = m.hasMud && sp.locomotor == Locomotor::Walker;
         if (a.type == ActionType::Follow) ok = b.leader != entt::null && reg.valid(b.leader) && b.leader != e;
@@ -967,7 +1002,8 @@ void CreatureSystem::animate(entt::registry& reg, const CreatureContext& ctx, en
         if (m.mode == Motion::Mode::Water && (m.chew > 0 || (at == ActionType::Hunt && b.eatIn > 0))) pose = PoseKind::Forage; // otter with a catch
         break;
     default:
-        if (m.sparring) pose = PoseKind::Spar;
+        if (m.curled) pose = PoseKind::Curl;
+        else if (m.sparring) pose = PoseKind::Spar;
         else if (m.strike > 0) pose = PoseKind::Jump; // stab with the beak (heron)
         else if (m.sliding) pose = PoseKind::Wallow;
         else if (m.chew > 0) pose = PoseKind::Forage;
@@ -1215,6 +1251,24 @@ void CreatureSystem::renderInstances(entt::registry& reg, dvec3 camera, double m
             out.push_back(vi);
         }
     }
+    // Remains of kills: feathers and bones (props of the crow).
+    if (const int crow = cfg_.find("carrion_crow"); crow >= 0)
+        for (const Remains& r : remains_) {
+            if (r.wait > 0 || glm::length(r.pos - camera) * voxelSize_ > maxDistance) continue;
+            const u64 h = hashCombine(static_cast<u64>(static_cast<i64>(r.pos.x)), static_cast<u64>(static_cast<i64>(r.pos.z)));
+            int pick = static_cast<int>(h % 2);
+            for (int mi = 0; mi < static_cast<int>(models_[crow].size()); ++mi) {
+                if (models_[crow][mi].prop != "remains" || pick-- > 0 || renderVariant(crow, mi) != mi) continue;
+                VoxelInstance vi;
+                vi.model = static_cast<u32>(partIds_[crow][mi][0]);
+                vi.pos = r.pos;
+                vi.rot = glm::angleAxis(static_cast<float>(h % 628) * 0.01f, vec3(0, 1, 0));
+                vi.scale = models_[crow][mi].voxel / voxelSize_;
+                vi.id = 0x40000000u | static_cast<u32>(h & 0x3FFFFFFFu);
+                out.push_back(vi);
+                break;
+            }
+        }
     // Lodges and gnawed stumps: once per home, whoever of the family is around (or inside).
     std::vector<dvec3> drawn;
     for (auto [e, c, h] : reg.view<Creature, Home>().each()) {

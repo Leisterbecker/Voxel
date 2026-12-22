@@ -724,3 +724,47 @@ Wunsch des Nutzers: Beginn in gemäßigtem, kontinentalem Klima, das Meer ≈ 10
 - **Kachelspeicher der Hydrologie**: Er verdrängte nach Alter statt nach Nutzung und war mit 24 Kacheln kleiner als eine
   Weltansicht; Kacheln wurden beim Laden bis zu dreimal gerechnet. Jetzt 48 Kacheln (≈ 200 MB), zuletzt genutzte bleiben.
 - Ohne Planetenkarte bitgleich (`--map` biomes/height).
+
+## D-G30 Verzweigte Täler statt Diagonalrinnen
+Befund des Nutzers auf einer Reliefkarte: schnurgerade, parallele Diagonalen an Berghängen. Es waren echte Rinnen, eine
+Zelle breit und bis 12 m tief. Ursache: Die Flutung gibt jede Zelle an ihren tiefsten Nachbarn ab, an einem gleichmäßigen
+Hang ist das immer der diagonale; die Erosion schnitt diese Linien ein. Flach fiel es kaum auf, im Bergland (D-G24) sehr.
+- **Abfluss** (`hydrology.valleys.jitter`): Wo Wasser frei läuft, folgt es dem steilsten Weg (Gefälle je Strecke) mit einer
+  festen zufälligen Vorliebe je Zelle und Richtung. Rinnen laufen zusammen und bilden verzweigte Täler. Die Vorliebe hängt an
+  der Weltposition, Kachelnachbarn rechnen gleich.
+- **Einschnitt erst ab 1 ha** Einzugsgebiet (`rillArea`), **Talflanken** höchstens 0,8 Höhe je Strecke (`talus`), sofern der Hang
+  vorher nicht steiler war. Dadurch gibt es im Bergland weniger tiefe Klammen (tiefste bei Mühlbach 37 statt 48 m).
+- **Glatte Platten an steilen Bächen behoben**: Der Uferwall (D-G3) fiel flacher ab als der Hang, hing deshalb über ihm und brach an
+  der Grenze des 64-m-Rasters der Flusssegmente ab. Er fällt jetzt mit der Hangneigung steiler ab. Ufer bleiben dicht
+  (Stichprobe von 5700 und 7200 Wasserspalten alt/neu: 11 und 6 Stellen über 0,15 m, vermutlich an Wasserfällen).
+- Nur mit Planetenkarte, sonst bitgleich. Boden am Start 0,3–0,5 m höher (feine Rinnen fehlen); Klamm, Wasserfall und
+  zwei Quelltöpfe der Testszenen neu gesucht.
+
+## D-G31 Waldbestände, Urwald und uralte Bäume
+Wünsche des Nutzers: große, dichte Wälder, stellenweise urwaldig mit hohem Kronendach; uralte Bäume vor allem mit Volumen –
+dicker und knorriger, stärker verästelt, mit Wurzeln, Bewuchs, Baumhöhlen und breiten Kronen, dazu hoch; einzeln auch in
+normalen Wäldern und im Offenland; Urwald eher als Mikrobiom in vorhandenen Wäldern oder an besonderen Orten; alles
+nach Regeln, kein Sonderplatz am Dorf.
+- **Bestandsmosaik** (`Stands.cpp`, `biomes.json` → `stands`): Wald, Birkenwald und Taiga zerfallen in Bestände von rund 60–400 m
+  (gewichtete Zellen mit welligen Grenzen). Jeder hat eine vorherrschende Baumart, Begleiter, ein Alter, eigene Dichte, Unterwuchs
+  und Bodenstreu: Buchenwald, Eichenwald, Ahorn-Schluchtwald, Fichtenforst, Kiefernwald auf Sand, Birken-Vorwald, Jungwuchs,
+  Stangenholz … Welcher Bestand wo steht, folgt aus dem Standort an seiner Mitte (Boden, Feuchte, Lage, Alter) und aus den
+  Artenfaktoren des Landschaftsraums. Ufer- und Randbäume bleiben. Karte `--map-layer stands`, `inspect` nennt den Bestand.
+- **Zwei neue Vegetationsebenen**: `pole` (4 m) für Stangenholz und Unterstand, `giant` (16 m) für uralte Bäume, die 5 m um den
+  Stamm frei halten. Kandidaten werden vor der Geländerechnung verworfen, wenn ihr Wurf dort nie reicht.
+- **Uralte Bäume** (Generatoren `tree_veteran`, `tree_conifer_veteran`): Eiche, Buche, Linde 26–40 m hoch mit 2,4–4,6 m Stamm-
+  durchmesser und 20–29 m Kronenbreite; gefurchter Stamm, Brettwurzeln, dreifach verzweigte Äste, Baumhöhlen (die größte zwischen den
+  Wurzeln), Maserknollen, tote Äste, Moos, Efeu, Baumpilze, Farne in den Gabeln, Bartflechten. Fichte und Tanne als Kandelaber
+  mit mehreren Wipfeln, 34–44 m. Sie setzen sich am Hang auf den tiefsten Boden um den Stamm (`settle`).
+- **Urwald** als Mikrobiome `primeval_forest` und `primeval_taiga`: Flecken von einigen 100 m auf rund 5 % der Waldfläche, häufiger an
+  steilen Hängen und Schluchten (`steep`, dort wurde nie Holz geschlagen), in der Landschaft „Urwaldrest“ fast überall. Mit
+  Totholz, Baumleichen, Moos, Farn und Lichtungen, wo Bäume fielen; keine Wege.
+- **Einzelne Uralte** mit kleiner Chance in gewöhnlichen Beständen, auf Wiesen, in Auen und öfter im Hutewald.
+- **Wind**: Uralte Bäume schwingen nur ein Drittel so stark wie junge (`sway` 0,35, D-R18).
+- **Mikrobiome für Tiere und Klang**: `climateAt().surfaceBiome` nennt jetzt das Hauptbiom. Vorher kannten Kreaturen und Klang weder
+  Buchenhalle noch Heide oder Mohnfeld, dort lebte nichts.
+- Kosten im Urwald bei Standardeinstellungen: Erstladen 53 statt 44 s (4 Kerne), Bricks höchstens 1398 statt 1350 MB, keine Lücken beim
+  Gehen; Chunks entstehen 5–25 % langsamer. Die gebackenen Modelle brauchen rund 150 MB mehr Arbeitsspeicher.
+- Nur mit Planetenkarte (`planetOnly`), sonst sind die erzeugten Chunks bitgleich.
+- **Verworfen**: Urwald als große Gebiete (1,5 km) und schlanke, nur hohe Riesen (Wunsch des Nutzers).
+- Offen: Unter dichtem Kronendach ist es im Renderer zu dunkel, weil Blätter kein Licht durchlassen (Wunsch an Rendering).

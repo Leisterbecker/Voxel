@@ -1,0 +1,121 @@
+{
+  "//": "Unterwasser E1 (D-U2..D-U4): Seen je Charakter und ein Fluss schräg von oben durch das Wasser, drei Blicke unter Wasser.",
+  "size": [
+    960,
+    540
+  ],
+  "defaults": {
+    "hour": 12,
+    "debugView": 0
+  },
+  "shots": [
+    {
+      "name": "fluss",
+      "pos": [
+        -116.4,
+        238.8,
+        -504.7
+      ],
+      "look": [
+        112,
+        -42
+      ]
+    },
+    {
+      "name": "klar",
+      "pos": [
+        3451.6,
+        174.1,
+        -141.4
+      ],
+      "look": [
+        23,
+        -42
+      ]
+    },
+    {
+      "name": "klar2",
+      "pos": [
+        3462.0,
+        174.1,
+        -159.2
+      ],
+      "look": [
+        135,
+        -42
+      ]
+    },
+    {
+      "name": "waldsee",
+      "pos": [
+        -1535.3,
+        268.0,
+        1455.1
+      ],
+      "look": [
+        67,
+        -42
+      ]
+    },
+    {
+      "name": "sandsee",
+      "pos": [
+        -906.2,
+        268.9,
+        3182.1
+      ],
+      "look": [
+        180,
+        -42
+      ]
+    },
+    {
+      "name": "moorsee",
+      "pos": [
+        5403.7,
+        159.8,
+        -2200.2
+      ],
+      "look": [
+        292,
+        -42
+      ]
+    },
+    {
+      "name": "sandsee_unter",
+      "pos": [
+        -906.2,
+        264.9,
+        3185.6
+      ],
+      "look": [
+        180,
+        -12
+      ]
+    },
+    {
+      "name": "waldsee_unter",
+      "pos": [
+        -1532.1,
+        264.0,
+        1453.7
+      ],
+      "look": [
+        67,
+        -12
+      ]
+    },
+    {
+      "name": "klar_unter",
+      "pos": [
+        3453.0,
+        170.1,
+        -144.6
+      ],
+      "look": [
+        23,
+        -12
+      ]
+    }
+  ]
+}

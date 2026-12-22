@@ -153,4 +153,4 @@ Leuchtkristalle an der Decke, „aber nicht überall“. `caves.json → forms.s
   Schnitte an Chunkgrenzen. Zufallszahlen des Himmels sind eigene: Lage und Form der Hallen bleiben unverändert.
 - Fünf Leuchtmaterialien `sky_crystal_*`. `inspect` nennt den Himmel. Werkzeug `skymap.cpp` (Decke von unten, Leuchtanteil je Ebene).
 - **Falle beim Testen**: Höhlen gibt es nur bis Ebene 2. Mit `scenes/headless.json` endet Ebene 2 schon nach ≈ 40 m, dahinter steht
-  massiver, schwarzer Fels. Große Hallen mit 16 Chunks Höhe prüfen (`levels 3, grid [26, 16, 26]`).
+  massiver, schwarzer Fels. Große Hallen mit `scenes/headless_caves.json` prüfen; Testszene `scenes/cave_skies.json`.

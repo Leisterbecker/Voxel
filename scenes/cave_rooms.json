@@ -8,7 +8,7 @@
     { "name": "mossy_caves__dripping_wall", "pos": [-322.46, 224.5, 105.96], "look": [45, 4] },
     { "name": "mossy_caves__bracket_wall", "pos": [-129.95, 198.6, 20.05], "look": [55, 0] },
     { "name": "mossy_caves__red_moss", "pos": [-224.95, 211.2, 160.05], "look": [-31, 0] },
-    { "name": "frozen_caves__blue_ice", "pos": [-297.05, 224.8, 161.45], "look": [-45, -12] },
+    { "name": "frozen_caves__blue_ice", "pos": [382674.14, 6015.9, 362060.16], "look": [-135, 3] },
     { "name": "dripstone_caves__rimstone", "pos": [-64.37, 140.7, -259.37], "look": [-45, -13] },
     { "name": "dripstone_caves__red_karst", "pos": [215.05, 208.5, 20.05], "look": [74, 0] },
     { "name": "dripstone_caves__glowworms", "pos": [65.4, 219.1, 261.9], "look": [-135, -4] },
