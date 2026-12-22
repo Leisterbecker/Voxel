@@ -142,6 +142,13 @@ zählen sie als Lichtquelle?), Schwarm, Jahreszeit.
 zurück. **Zitronenfalter / Tagpfauenauge** – taumelnder Flug, sonnen sich. **Rote Waldameise** – Ameisenhaufen als
 Struktur, Straßen. *Technik:* Schwarm/kleine Ebene, Blüten als Nahrungsorte, Ameisenhaufen als Worldgen-Struktur.
 
+### Meer (Wunsch des Nutzers, 22.12.)
+
+Große Tiere des Meeres in realistischen Größen: ✅ Schweinswal (1,6 m), Großer Tümmler (2,8 m), Buckelwal (13,5 m), D-C30. Als Nächstes große
+Wale (Blauwal bis 30 m, Finnwal, Pottwal, Orca; brauchen mehr Körperteile wegen der 64-Voxel-Grenze), Haie und Rochen (Riesenhai, Weißer Hai,
+Mantarochen), Quallen (treibende Schwärme), Tintenfische, Kraken am Grund, Riesenkalmar in der Tiefe, dazu Urhaie (Megalodon) und eine riesige
+Seeschlange als seltene Fabelwesen der Tiefsee. Seehund und Kegelrobbe an der Küste.
+
 ## Leitlinie: jede Art mit Baby und Jungtier
 
 Vorgabe des Nutzers (22.12.): Zu **jedem** Tier gehören eine Baby- und eine Jungversion, mit eigenem Aussehen und passendem

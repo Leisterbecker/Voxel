@@ -716,13 +716,14 @@ void CreatureSystem::actFish(entt::registry& reg, const CreatureContext& ctx, en
     const double toV = 1.0 / voxelSize_;
     const float dt = ctx.dt;
     Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 1000.0)));
+    const bool fleeing = sp.actions[reg.get<Brain>(e).action].type == ActionType::Flee;
     m.mode = Motion::Mode::Water;
 
     double surf = school->surface, bottom = school->bottom;
     const bool inWater = fishColumn(ctx, tr.position, surf, bottom);
     school->surface = surf;
     school->bottom = bottom;
-    const vec2 depthRange = c.age == Age::Baby ? vec2(0.1f, 0.35f) : sp.school.depth;
+    const vec2 depthRange = c.age == Age::Baby && !sp.sea ? vec2(0.1f, 0.35f) : sp.school.depth;
     const float swim = sp.speed(Gait::Swim);
     float speed = swim, spread = 1.0f;
     if (a.type == ActionType::Flee) {
@@ -746,13 +747,20 @@ void CreatureSystem::actFish(entt::registry& reg, const CreatureContext& ctx, en
         const bool feeding = a.type == ActionType::Forage;
         speed = swim * (feeding ? 0.5f : 1.0f);
         spread = feeding ? 1.3f : 1.0f;
-        if (b.pauseIn > 0) {
+        const bool follows = b.leader != entt::null && reg.valid(b.leader) && reg.all_of<School>(b.leader);
+        if (follows) {
+            // A calf beside its mother (D-C30): a little to her side, as fast as needed.
+            const dvec3 side = rotateY(dvec3(std::max(1.0f, sp.school.radius) * toV, 0, 0), hashToFloat(c.seed) * 6.28);
+            b.target = reg.get<Transform>(b.leader).position + side;
+            b.hasTarget = glm::length(b.target - tr.position) * voxelSize_ > 0.6;
+            speed = swim * 1.4f;
+        } else if (b.pauseIn > 0) {
             b.pauseIn -= dt;
             speed *= 0.15f;
         } else if (!b.hasTarget) {
             const dvec3 center = glm::length(flat(c.home - tr.position)) * voxelSize_ > sp.homeRadius ? c.home : tr.position;
             // Feeding in the shallows along the bank (weeds, insects), cruising anywhere.
-            b.hasTarget = (feeding && pickFishTarget(ctx, sp, tr.position, center, std::max(a.radius, 2.0f) * 1.5f, vec2(0.12f, 0.4f), rng.next(), b.target, 0.9f)) ||
+            b.hasTarget = (feeding && !sp.sea && pickFishTarget(ctx, sp, tr.position, center, std::max(a.radius, 2.0f) * 1.5f, vec2(0.12f, 0.4f), rng.next(), b.target, 0.9f)) ||
                           pickFishTarget(ctx, sp, tr.position, center, std::max(a.radius, 2.0f), depthRange, rng.next(), b.target);
             if (!b.hasTarget) b.pauseIn = 1.0f;
         }
@@ -795,12 +803,39 @@ void CreatureSystem::actFish(entt::registry& reg, const CreatureContext& ctx, en
         f.vel += (desired - f.vel) * std::min(1.0f, dt * 3.0f);
         dvec3 np = f.pos + dvec3(f.vel) * static_cast<double>(dt) * toV;
         np.y = std::clamp(np.y, floorY, std::max(top, floorY));
-        if (fishWater(ctx, floorToVoxel(np))) f.pos = np;
+        // Air-breathers (D-C30): now and then up to the surface in an arc (the back and fin break the water), sometimes
+        // clean out of it; the arc returns to the depth it started from.
+        bool arcing = false;
+        if (sp.school.breathe.y > 0) {
+            if (f.arc < 0) {
+                f.breathIn -= dt;
+                if (f.breathIn <= 0 && inWater && fleeing == false) {
+                    f.arc = 0;
+                    f.leap = rng.chance(sp.school.leap);
+                    f.arcFrom = f.pos.y;
+                    ++breaths_;
+                    if (f.leap) ++seaLeaps_;
+                }
+            }
+            if (f.arc >= 0) {
+                arcing = true;
+                f.arc += dt / (sp.school.arcTime * (f.leap ? 1.3f : 1.0f));
+                const float u = std::min(f.arc, 1.0f), sn = std::sin(static_cast<float>(PI) * u);
+                const double peak = surf + static_cast<double>(f.leap ? sp.school.leapHeight : sp.school.crest) * toV;
+                np.y = glm::mix(f.arcFrom, std::max(peak, f.arcFrom), static_cast<double>(sn));
+                f.pitch = std::cos(static_cast<float>(PI) * u) * (f.leap ? 0.9f : 0.45f);
+                if (f.arc >= 1.0f) {
+                    f.arc = -1;
+                    f.breathIn = rng.range(sp.school.breathe.x, sp.school.breathe.y);
+                }
+            }
+        }
+        if (fishWater(ctx, floorToVoxel(dvec3(np.x, std::min(np.y, top), np.z)))) f.pos = np;
         else f.vel *= -0.3f; // the bank: turn back
         const float sp2 = glm::length(vec2(f.vel.x, f.vel.z));
         if (sp2 > 0.03f) f.yaw = turnTowards(f.yaw, yawOf(dvec3(f.vel)), 6.0f * dt);
-        f.pitch = std::clamp(std::atan2(f.vel.y, std::max(sp2, 0.05f)), -0.6f, 0.6f);
-        f.phase += dt * (5.0f + glm::length(f.vel) * 25.0f);
+        if (!arcing) f.pitch = std::clamp(std::atan2(f.vel.y, std::max(sp2, 0.05f)), -0.6f, 0.6f);
+        f.phase += dt * (5.0f + glm::length(f.vel) * 25.0f) * (sp.school.beat / 4.0f); // whales beat slowly
     }
 }
 

@@ -163,6 +163,8 @@ public:
     int nestReturns() const { return nestReturns_; }   // members back in their nest
     int packKills() const { return packKills_; }       // kills by packs (D-C29)
     int brokeFree() const { return brokeFree_; }       // grown big prey that broke free
+    int breaths() const { return breaths_; }           // surfacings of air-breathing swimmers (D-C30)
+    int seaLeaps() const { return seaLeaps_; }
     int warnHeard() const { return warnHeard_; }
     int leapCatches() const { return leapCatches_; }
 
@@ -295,6 +297,7 @@ private:
     int fishTaken_ = 0;  // fish caught out of schools (D-C25)
     int flowerVisits_ = 0, nestReturns_ = 0; // flower visitors (D-C27)
     int packKills_ = 0, brokeFree_ = 0;       // pack kills, big prey that broke free (D-C29)
+    int breaths_ = 0, seaLeaps_ = 0;          // surfacings and leaps of whales and dolphins (D-C30)
     // Open water (ducks) or nest (herons) of the group spawned last: families share it instead of searching once per chick.
     u64 waterGroup_ = 0;
     dvec3 groupWater_{0};

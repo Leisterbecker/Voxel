@@ -148,6 +148,7 @@ struct SpeciesDef {
     float edge = 1.0f;        // forest-edge preference (walkers)
     bool needsTrees = false;
     bool pond = false;        // spawns at the banks of ponds/lakes
+    bool sea = false;         // spawns in or at the sea (D-C30): schools in open water of `school.minDepth`, swimmers on the coast
     bool river = false;       // pond species: rivers and streams count too
     float waterDistance = 4.0f;
     float mudDistance = 0.0f; // m; > 0: looks for a mud wallow (worldgen ground flags) within this distance of home
@@ -220,6 +221,11 @@ struct SpeciesDef {
         ivec2 trips{0, 0};       // flowers before going back to the nest (0 = never)
         vec2 inNest{3.0f, 10.0f}; // s in the nest between trips
         bool babyCrawls = false; // babies are caterpillars: each sits on a plant top and feeds (butterflies, D-C28)
+        // Air-breathing swimmers (porpoises, dolphins, whales, D-C30): every member rises to the surface in an arc every
+        // `breathe` seconds (arcTime s, centre `crest` m above the surface at the top), sometimes leaping out
+        // (`leap` chance, `leapHeight` m). Spawns only where the sea is `minDepth` m deep.
+        vec2 breathe{0.0f, 0.0f};
+        float arcTime = 1.5f, crest = -0.1f, leap = 0.0f, leapHeight = 1.0f, minDepth = 0.0f;
     } school;
     bool lake = true;
     bool migrates() const { return !presence.points.empty(); }
