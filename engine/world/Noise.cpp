@@ -8,6 +8,10 @@
 
 namespace vox {
 
+// FastNoise2 loads whole SIMD vectors, also for the rest at the end of a position array: up to 15 floats too many
+// (AVX-512). Without this room behind the last position it reads foreign memory and rarely crashes.
+static constexpr int SIMD_PAD = 16;
+
 namespace {
 
 FastNoise::SmartNode<> buildNode(const nlohmann::json& def) {
@@ -69,7 +73,7 @@ void NoiseField::grid3D(float* out, i64 x0, i64 y0, i64 z0, int n, int step) con
 void NoiseField::torus2D(float* out, int count, const double* x, const double* z, double periodX, double periodZ) const {
     // scale_ converts voxels to noise units; here positions are meters, so undo the voxel size via frequency only.
     thread_local std::vector<float> a, b, c, d;
-    a.resize(count), b.resize(count), c.resize(count), d.resize(count);
+    for (auto* v : {&a, &b, &c, &d}) v->resize(count + SIMD_PAD);
     const double rx = periodX / (2.0 * 3.14159265358979) * frequency_, rz = periodZ / (2.0 * 3.14159265358979) * frequency_;
     for (int i = 0; i < count; ++i) {
         const double ax = x[i] / periodX * 2.0 * 3.14159265358979, az = z[i] / periodZ * 2.0 * 3.14159265358979;
@@ -81,9 +85,7 @@ void NoiseField::torus2D(float* out, int count, const double* x, const double* z
 
 void NoiseField::positions3D(float* out, int count, const double* x, const double* y, const double* z) const {
     thread_local std::vector<float> xs, ys, zs;
-    xs.resize(count);
-    ys.resize(count);
-    zs.resize(count);
+    for (auto* v : {&xs, &ys, &zs}) v->resize(count + SIMD_PAD);
     for (int i = 0; i < count; ++i) {
         xs[i] = static_cast<float>(x[i] * scale_);
         ys[i] = static_cast<float>(y[i] * scale_);

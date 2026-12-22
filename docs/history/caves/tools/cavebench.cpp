@@ -11,7 +11,7 @@
 #include <vector>
 using namespace vox;
 static nlohmann::json loadAsset(const std::string& n) { return nlohmann::json::parse(paths::readText(paths::asset(n)), nullptr, true, true); }
-int main() {
+int main(int argc, char** argv) {
     nlohmann::json settings = loadAsset("settings.json");
     const float vs = settings.value("voxelSize", 0.1f);
     const int levels = settings["world"].value("levels", 6);
@@ -20,7 +20,12 @@ int main() {
 #ifdef OLD_CTOR
     WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), mats, st, vs, levels);
 #else
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), mats, st, vs, levels);
+    nlohmann::json caves = loadAsset("caves.json");
+    const std::string without = argc > 1 ? argv[1] : ""; // "forms", "growth" or both: what they cost
+    if (without.find("forms") != std::string::npos) caves.erase("forms");
+    if (without.find("growth") != std::string::npos)
+        for (auto& u : caves["underground"]) u["features"] = nlohmann::json::array(), u.erase("rooms");
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), caves, loadAsset("underwater.json"), mats, st, vs, levels);
 #endif
     std::vector<dvec2> places = {{0, 0}, {-667.2, -1485.9}, {215.3, -1383.2}};
     for (auto p : places) gen.surfaceAt(p.x / vs, p.y / vs);

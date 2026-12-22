@@ -155,6 +155,32 @@ struct CaveLayer {
     float largeNorm = 1.0f; // 1 / sqrt((1 - large)^2 + large^2), keeps the spread of the mixed noise
 };
 
+// Placed cave with a shape of its own (D-H6, CaveForms.cpp). Lengths in level-0 voxels.
+struct CaveForm {
+    enum class Type : u8 {
+        None, Canyon, LavaTube, Shaft, Cavern, Maze, Bedding, Terraces, Helix, Keyhole, Cathedral, Bubbles, Needles,
+        Collapse, Fissures, Hidden, Gallery, Spiral // the last two link other forms
+    } type = Type::None;
+    const std::string* label = nullptr;
+    dvec3 origin{0.0};            // middle of the floor (links: one end)
+    dvec3 to{0.0}, port{0.0};     // links: the other end; forms: where links arrive
+    dvec3 lo{0.0}, hi{0.0};       // bounding box
+    float a = 0, w = 0, h = 0;    // half length or radius, half width, height
+    vec2 dir{1.0f, 0.0f};         // direction of its long axis
+    std::array<float, 4> k{};     // random numbers 0..1, their use depends on the type
+    u64 seed = 0;
+    bool links = false;           // links may lead to it
+};
+
+// Kind of placed cave, caves.json "forms".
+struct CaveFormType {
+    CaveForm::Type type = CaveForm::Type::None;
+    std::string label;
+    vec2 size{0.0f}, width{0.0f}, height{0.0f}; // smallest and largest (voxels)
+    std::vector<float> layerWeight;             // per CaveLayer
+    std::unordered_map<int, float> biomes;      // underground biome -> factor on the weight
+};
+
 struct UndergroundBiome {
     std::string name;
     std::string label; // display name (UI), defaults to name
@@ -293,6 +319,7 @@ public:
         std::string undergroundBiome; // at the queried point if it is at least caves.minDepth below the surface
         std::string caveEntrance;     // name of a cave entrance whose volume contains the point, else ""
         std::string caveLayer;        // depth layer label (D-H2) below caves.minDepth
+        std::string caveForm;         // placed cave form (D-H6) that contains the point, else ""
         std::string caveRoom;         // character of the cave room (D-H5) below caves.minDepth
         SiteInfo site;                // site conditions of the column (D-G5)
         std::string landscape;        // landscape region and its character mix (D-G23), "" without the planet map
@@ -404,6 +431,9 @@ public:
     // Character of the cave room (D-H5) that owns a level-0 voxel position; `center` = the room's middle. Null above
     // the cave zone.
     const CaveRoom* caveRoomAt(dvec3 p, dvec3* center = nullptr) const;
+    // Placed cave form (D-H6) whose air contains the position, null if none; all forms touching a box.
+    const CaveForm* caveFormAt(dvec3 p) const;
+    void formsNear(dvec3 lo, dvec3 hi, std::vector<const CaveForm*>& out) const;
     // Centrepieces of the cave rooms around a position (giant column, skeleton, geode, basin ...).
     struct CaveSight {
         dvec3 pos;            // level-0 voxels: foot (or the point it hangs from)
@@ -649,6 +679,8 @@ private:
         static constexpr int CN = CHUNK_SIZE / 2 + 1, UN = CHUNK_SIZE / 8 + 1;
         std::array<float, CN * CN * CN> cheese, tunA, tunB, cheeseLarge;
         std::array<float, UN * UN * UN> ugA, ugB, ugC;
+        std::array<float, CN * CN * CN> formAir, formSolid; // placed forms (D-H6), only if `forms`
+        bool forms = false;
         bool large = false; // cheeseLarge sampled
         i64vec3 origin{0};
         int step = 1;
@@ -657,7 +689,7 @@ private:
         std::array<u8, UN * UN * UN> regionAt; // nearest candidate at each lattice point (exact warp there)
         std::array<u8, (UN - 1) * (UN - 1) * (UN - 1)> cellOwner; // owner if all 8 corners agree, else 0xFF
         // Current column (prepareCaveColumn): the lattices interpolated in x and z, so voxels only interpolate in y.
-        mutable std::array<float, CN> colCheese, colTunA, colTunB, colLarge;
+        mutable std::array<float, CN> colCheese, colTunA, colTunB, colLarge, colAir, colSolid;
         mutable std::array<float, UN> colUgA, colUgB, colUgC;
         mutable int colX = 0, colZ = 0;
         // Last biome pick (neighbouring voxels of a column mostly share region, layer and depth step).
@@ -690,7 +722,8 @@ private:
         u64 seed = 0;
     };
     // Largest size (0 = none) of a wide floor shape that rests on rock all around; `at` = anchor, k and depth its pick.
-    float supportedSize(const CaveFeature& f, float size, dvec3 at, const CavePick& k, float depth) const;
+    float supportedSize(const CaveFeature& f, float size, dvec3 at, const CavePick& k, float depth,
+                        const std::vector<const CaveForm*>& forms) const;
     RoomPiece buildRoomPiece(int grid, const CaveRegion& room) const;
     void roomPiecesNear(i64vec3 origin, int extent, std::vector<RoomPiece>& out) const;
     // Weighted pick by the region's hash. Surface affinity uses whole metres (depthStep = floor(depth m), -1 below
@@ -699,8 +732,27 @@ private:
     int affinityDepthStep(float depthM) const { return depthM < maxAffinityDepth_ ? static_cast<int>(depthM) : -1; }
     dvec3 regionCenter(const CaveRegion& r) const { return r.q * regionSize_; } // level-0 voxels
     // Shared by chunk generation and sampleCaves: is this point (depth below surface in voxels) cave space?
+    // `form` = formField at the point: placed forms open or close what the noise says.
     bool caveCarved(float cheese, float cheeseLarge, float tunnelA, float tunnelB, float depth, const CaveShape& shape,
-                    const UndergroundBiome& u) const;
+                    const UndergroundBiome& u, vec2 form = vec2(-24.0f)) const;
+    // Cave forms (CaveForms.cpp, D-H6): signed distances (voxels, +-24) to the air (x) and the solid parts (y).
+    void loadCaveForms(const nlohmann::json& forms, const std::function<int(const std::string&)>& layerIndex);
+    CaveForm buildForm(i64vec3 cell) const;
+    const std::vector<CaveForm>& cellForms(i64vec3 cell) const;
+    vec2 formField(const CaveForm* const* forms, size_t n, dvec3 p) const;
+    void placedForms(dvec3 lo, dvec3 hi, std::vector<const CaveForm*>& out) const; // without the net
+    // Passages (D-H6): between forms, and as a finer net between all caves, entrances and forms.
+    struct CaveProbe { // what carvedAt needs to know about its surroundings
+        float ground = 0.0f; // height of the surface above
+        int biome = 0;       // surface biome
+        int count = 0;       // regions that can own a point asked for
+        std::array<CaveRegion, MAX_REGION_CANDIDATES> regions{};
+    };
+    bool carvedAt(dvec3 p, const CaveProbe& probe, const std::vector<const CaveForm*>& forms) const;
+    dvec3 walkToWall(dvec3 from, dvec3 to, const std::vector<const CaveForm*>& forms) const;
+    bool buildLink(dvec3 a, dvec3 b, bool up, vec2 width, vec2 radius, const std::vector<const CaveForm*>& forms, u64 seed, CaveForm& out) const;
+    dvec3 netNode(i64vec3 cell) const;
+    const std::vector<CaveForm>& netLinks(i64vec3 cell) const;
     // Underground biome and liquid of a point: ua/ub/uc = region warp noise, depth in voxels.
     struct CavePick {
         int biome = 0;
@@ -759,6 +811,11 @@ private:
     float regionJitter_ = 0.85f, regionWarp_ = 300.0f; // warp in level-0 voxels
     dvec3 roomSize_[2] = {{240, 130, 240}, {460, 240, 460}}; // cells of the rooms (D-H5) per grid, level-0 voxels
     float roomJitter_ = 0.8f, roomWarp_ = 0.14f;             // warp relative to the cell
+    std::vector<CaveFormType> formTypes_;              // D-H6
+    dvec3 formSize_{1500, 800, 1500};                  // cells of the forms (level-0 voxels)
+    dvec3 netSize_{0.0};                               // cells of the passage net, 0 = none
+    vec2 netChance_{0.8f, 0.6f}, netWidth_{8.0f, 20.0f}; // chance [sideways, up], half width (voxels)
+    float formChance_ = 0.8f, formLink_ = 0.6f, formRoof_ = 80.0f;
     int caveMaxLevel_;
 
     NoiseField nCont_, nHills_, nMountMask_, nMount_, nRiver_, nTemp_, nHumid_, nDetail_, nStrata_;
@@ -935,6 +992,11 @@ private:
     mutable std::unordered_map<u64, std::unique_ptr<Village>> villages_;
     mutable std::unordered_map<u64, std::unique_ptr<Poi>> pois_;
     mutable std::unordered_map<u64, std::unique_ptr<CaveEntrance>> entrances_;
+    mutable std::mutex formMutex_;
+    mutable std::unordered_map<u64, dvec3> netNodes_;
+    mutable std::unordered_map<u64, std::unique_ptr<std::vector<CaveForm>>> net_;
+    mutable std::unordered_map<u64, CaveForm> formBases_;                       // by cell
+    mutable std::unordered_map<u64, std::unique_ptr<std::vector<CaveForm>>> forms_; // with links, by cell
     mutable std::mutex roomMutex_;
     mutable std::unordered_map<u64, RoomPiece> roomPieces_; // by room hash
     // Cave entrance parameters (voxels unless noted).
