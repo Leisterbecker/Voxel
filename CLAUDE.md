@@ -281,6 +281,9 @@ assets/          JSON-Daten (siehe README)
   `frontCloudsAt`/`frontMoreAt` (aus, wenn die Umgebung flach ist); CPU: `WeatherController::state()` gilt am Ort,
   `base()` für die Region. Bei manuellem Wetter aus. Test ohne GPU: `--orography karte.bmp --pos x,0,z [--weather name]`;
   Befehl `lift [x z]`, Variablen `orography.*`.
+* Bergwolken (D-W31, `engine/world/MountainClouds.*`, `shaders/mountainclouds.glsl`, `weather.json` → `mountainClouds`): Fahnenwolken
+  im Lee steiler Gipfel (Wind, feuchte Luft), Wolkenbänder an Hängen (nass, ruhig), im Composite bis zur Oberfläche marschiert.
+  Test: `--pos -5950,1060,16480 --look -20,9 --fly`, `lift` listet Gipfel, `clouds.banners`/`clouds.bands` (0 = aus).
 * Talnebel (D-W24, `engine/world/ValleyFog.*`): Höhe der Nebeloberfläche je Tal (64 × 64 × 64 m um den Spieler, Talboden +
   Tiefe nach Relief und `fogValley`), Leser `fogTopAt(xz)` (atmosphere.glsl); entsteht in klaren, ruhigen Nächten und
   löst sich nach Sonnenaufgang auf. `fog.valleys 0` = alte waagerechte Schicht. Dunst zählt ab `hazeBase()` (Region).

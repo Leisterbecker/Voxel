@@ -75,7 +75,7 @@ float mountainSun(vec3 p, vec3 L) {
 
 // One stretch of the ray through a band (k = 0, 1) or a banner (peak k - 2) in front of what `acc` holds so far.
 void marchMountainCloud(inout vec3 col, vec3 rd, vec3 camW, float t0, float t1, int k, float jitter, vec3 amb) {
-    const int N = 14;
+    int N = k < 2 ? 18 : 22; // banners are fine streaks
     vec2 dir = normalize(A.windMean.xy + vec2(1e-4, 0.0));
     vec3 Ld = U.sunDir.xyz;
     float T = 1.0, sigmaMax = A.cloudMapParams.z, tauL = 0.0, wSum = 0.0, tMean = 0.0;
@@ -113,7 +113,9 @@ void marchMountainCloud(inout vec3 col, vec3 rd, vec3 camW, float t0, float t1, 
 vec3 applyMountainClouds(vec3 col, vec3 rd, float dist, ivec2 px) {
     if ((U.flags.x & FEATURE_WEATHER) == 0u || max(A.mountainGrid.w, A.mountainWind.y) <= 0.01) return col;
     vec3 camW = cameraWorldMeters();
-    float jitter = hashF(ivec3(px, int(uint(U.origin.w) & 63u) + 177));
+    // Interleaved gradient noise, shifted by the golden ratio every frame: neighbours and frames sample evenly spread
+    // offsets, so the temporal anti-aliasing averages the steps away.
+    float jitter = fract(52.9829189 * fract(dot(vec2(px), vec2(0.06711056, 0.00583715))) + float(uint(U.origin.w) & 63u) * 0.6180340);
     vec3 amb = mix(skyViewRadiance(vec3(0.0, 1.0, 0.0)), skyViewRadiance(normalize(vec3(rd.x, 0.05, rd.z) + vec3(1e-4, 0.0, 0.0))), 0.4);
     amb = mix(amb * 0.95, cloudAmbient(), A.clouds.x * A.clouds.y);
     float reach = min(dist, A.mountainWind.z); // no clouds beyond the visible terrain
