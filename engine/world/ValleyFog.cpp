@@ -34,6 +34,15 @@ void blur(std::vector<float>& v, int n, int r) {
 
 } // namespace
 
+void FogSurface::pack(const std::array<float, SIZE * SIZE>& top) {
+    const auto [lo, hi] = std::minmax_element(top.begin(), top.end());
+    base = *lo;
+    unit = std::max((*hi - *lo) / 255.0f, 1e-3f);
+    packed.fill(0);
+    for (int c = 0; c < SIZE * SIZE; ++c)
+        packed[c / 4] |= static_cast<u32>(std::lround((top[c] - base) / unit)) << (8 * (c % 4));
+}
+
 ValleyFog::Map ValleyFog::read(dvec2 observer, const HeightFn& heights) {
     Map m;
     const double snap = 8.0 * CELL;
@@ -79,26 +88,21 @@ void ValleyFog::update(dvec2 observer, const HeightFn& heights, const SubmitFn& 
 bool ValleyFog::surface(float flatTop, float depth, float strength) {
     active_ = valid_ && map_.maxRelief > MIN_RELIEF;
     if (!active_) return false;
-    corner_ = map_.corner;
-    float lo = 1e9f, hi = -1e9f;
+    surface_.corner = map_.corner;
+    surface_.cell = CELL;
     for (int c = 0; c < SIZE * SIZE; ++c) {
         const float r = map_.relief[c];
         const float t = std::clamp((r - MIN_RELIEF) / (FULL_RELIEF - MIN_RELIEF), 0.0f, 1.0f);
         const float pool = map_.floor[c] + depth + strength * std::min(FILL * r, MAX_DEPTH);
         top_[c] = flatTop + (pool - flatTop) * t * t * (3.0f - 2.0f * t);
-        lo = std::min(lo, top_[c]), hi = std::max(hi, top_[c]);
     }
-    base_ = lo;
-    unit_ = std::max((hi - lo) / 255.0f, 1e-3f);
-    packed_.fill(0);
-    for (int c = 0; c < SIZE * SIZE; ++c)
-        packed_[c / 4] |= static_cast<u32>(std::lround((top_[c] - base_) / unit_)) << (8 * (c % 4));
+    surface_.pack(top_);
     return true;
 }
 
 float ValleyFog::topAt(dvec2 xz, float flatTop) const {
     if (!active_) return flatTop;
-    const dvec2 p = glm::clamp((xz - corner_) / static_cast<double>(CELL), dvec2(0.0), dvec2(SIZE - 1.001));
+    const dvec2 p = glm::clamp((xz - surface_.corner) / static_cast<double>(CELL), dvec2(0.0), dvec2(SIZE - 1.001));
     const int i = static_cast<int>(p.x), j = static_cast<int>(p.y);
     const float fx = static_cast<float>(p.x - i), fy = static_cast<float>(p.y - j);
     const float* r = &top_[i + j * SIZE];

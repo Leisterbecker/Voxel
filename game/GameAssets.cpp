@@ -212,6 +212,7 @@ bool Game::reloadAssets(bool forceRebuild) {
     world_.reset();                   // waits for its generation jobs
     valleyFog_.reset();
     mountainClouds_.reset();
+    placeMood_.reset();
     orography_.reset();               // waits for its job that reads the old generator
     treeWind_.reset(); // like the orography: waits for its job
     generator_ = std::move(a.generator);

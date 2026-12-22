@@ -11,6 +11,7 @@
 #include "player/InputMap.hpp"
 #include "player/Inventory.hpp"
 #include "player/ChoiceMenu.hpp"
+#include "player/Shrines.hpp"
 #include "WeatherEnvironment.hpp"
 #include "Inspector.hpp"
 #include "creatures/CreatureSystem.hpp"
@@ -26,6 +27,7 @@
 #include "world/Atmosphere.hpp"
 #include "world/MountainClouds.hpp"
 #include "world/Orography.hpp"
+#include "world/PlaceMood.hpp"
 #include "world/ValleyFog.hpp"
 #include "world/WeatherSim.hpp"
 #include "world/Materials.hpp"
@@ -202,6 +204,10 @@ private:
     ValleyFog valleyFog_; // surface of the fog in the valleys around the player (D-W24)
     bool fogValleys_ = true;
     float fogTopHere_ = 0.0f; // m: altitude of the fog's surface at the player
+    PlaceMood placeMood_; // mist, haze, dew and fireflies by the place (D-W32)
+    PlaceMood::Air placeAir_;
+    std::vector<PlaceMood::Fly> flies_;
+    void updatePlaceMood(dvec2 position, float dt); // position: world xz (m)
     MountainClouds mountainClouds_; // banner clouds and bands on the slopes (D-W31)
     Orography orography_; // terrain effects on the weather around the player (D-W23)
     // Climate at the player (D-W19): sampled from the planet map, again after climateUpdateMeters of travel.
@@ -268,7 +274,7 @@ private:
     // Usable objects and key bindings (D-P3, game/player/PlayerGame.cpp)
     player::InteractionSystem interaction_;
     player::InputMap inputMap_;
-    void updateInteraction(const Input& in);
+    void updateInteraction(const Input& in, float dt);
     void drawInteractionUi(float dt);
     void appendPlayerInstances(std::vector<VoxelInstance>& out); // body, held items, test props
     // Inventory and choice menu (D-P4)
@@ -277,6 +283,22 @@ private:
     bool playerUiOpen() const { return menu_.isOpen() || inventoryOpen_; }
     void closePlayerUi();
     void drawInventory();
+    // Portal shrines (D-P5, game/player/ShrineGame.cpp)
+    player::ShrineNetwork shrines_;
+    struct PortalTransit {
+        int phase = 0; // 0 none, 1 fade out, 2 moved: wait for the target, 3 fade in
+        float t = 0.0f;
+        std::string from, to;
+    } transit_;
+    void initShrines();
+    void placeTestShrines();
+    void updateShrines(float dt);
+    void openShrineMenu(const std::string& name);
+    bool travelTo(const std::string& from, const std::string& to);
+    float transitVeil() const; // 0..1, covers the picture while travelling
+    void drawShrineUi();
+    void appendShrineInstances(std::vector<VoxelInstance>& out);
+    const player::ShrineNetwork::Shrine* nearestShrine(dvec3 p, double radius) const;
     std::unique_ptr<MapView> map_;
     std::unique_ptr<UserSettings> userSettings_; // personal settings, interactive runs only (D-T8)
     double userSettingsTimer_ = 0.0;
