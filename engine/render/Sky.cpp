@@ -70,6 +70,7 @@ void Sky::load(const nlohmann::json& j) {
         poleElevation_ = latitude_; // the celestial pole stands as high as the latitude
     }
     if (j.contains("wind")) wind_.load(j.at("wind"));
+    if (j.contains("aurora")) auroraSettings.load(j.at("aurora"));
     if (j.contains("snowTracks")) {
         const auto& t = j.at("snowTracks");
         snowTracks_.compaction = std::clamp(t.value("compaction", snowTracks_.compaction), 0.0f, 1.0f);
@@ -259,6 +260,8 @@ float Sky::snowTrackAt(dvec3 w) const {
 float Sky::snowDepthAt(dvec3 w) const { return std::max(snowDepth_ - snowTrackAt(w), 0.0f); }
 
 void Sky::update(float dt, const AtmosphereState& w) {
+    const float lat = latitudeDegrees();
+    auroraLatitude_ = std::abs(auroraLatitude_ - lat) > 4.0f ? lat : auroraLatitude_ + (lat - auroraLatitude_) * std::min(dt * 0.1f, 1.0f);
     const vec2 wind = windVector(w);
     wind_.update(freezeDrift ? 0.0f : dt, w); // gusts stand still in scripts (identical images), like the clouds
     // Interaction map window (256 texels) around the observer; the shader clears texels that enter it.
@@ -347,6 +350,11 @@ vec3 celestialDir(float lat, float dec, float ha) {
     return glm::normalize(vec3(east, up, -north));
 }
 } // namespace
+
+AuroraState Sky::aurora() const {
+    const float activity = auroraOverride >= 0.0f ? auroraOverride : auroraActivity(auroraSettings, auroraHours_);
+    return auroraAt(auroraSettings, activity, auroraLatitude_ > 1e8f ? latitudeDegrees() : auroraLatitude_);
+}
 
 vec3 Sky::sunDirection(float hour) const {
     if (!seasonalSun_) return orbitDir((hour - 6.0f) / 12.0f * PI);
@@ -485,6 +493,10 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
         std::memcpy(a.fogPoolTop, valleyFog_->packed().data(), sizeof(a.fogPoolTop));
     }
     static_assert(sizeof(AtmosphereUniforms) <= 16384); // the size every Vulkan device supports for uniform buffers
+    if (const AuroraState au = aurora(); au.intensity > 0.0f && night > 0.0f) {
+        a.aurora = vec4(au.offsetKm, au.intensity, au.halfWidthKm, std::fmod(time, 10000.0f));
+        a.auroraAxis = vec4(0.0f, latitude_ >= 0.0f ? -1.0f : 1.0f, au.activity, auroraSettings.brightness);
+    }
     // Ice and hoarfrost (D-W25).
     float any = 0.0f;
     for (int i = 0; i < FrostProfile::SIZE; ++i) {

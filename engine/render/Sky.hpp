@@ -9,6 +9,7 @@
 #include "world/ValleyFog.hpp"
 #include "world/Phenology.hpp"
 #include "world/Wind.hpp"
+#include "world/Aurora.hpp"
 #include "world/Frost.hpp"
 
 #include <nlohmann/json_fwd.hpp>
@@ -102,6 +103,10 @@ struct AtmosphereUniforms {
     // Ice and hoarfrost (D-W25) in altitude bands: x: ice on still water (m), y: on flowing water (m), z: frost 0..1, w: icicles 0..1.
     vec4 frostRange; // x: altitude (m) of band 0, y: band step (m), z: ice that carries (m), w: 1 = any ice or frost
     vec4 frostBands[FrostProfile::SIZE];
+    // Northern lights (D-W27, shaders/aurora.glsl): x: middle of the oval towards the pole (km), y: intensity, z: half
+    // width (km), w: time (s); axis: xy direction to the pole (world xz), z: activity, w: radiance scale.
+    vec4 aurora;
+    vec4 auroraAxis;
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -223,6 +228,7 @@ public:
     void setYearPhase(float phase) { yearPhase_ = phase; }
     // Latitude of the sun path (D-W19: the player's place on the planet map; default atmosphere.json sunPath).
     void setLatitude(float degrees) {
+        if (latitudeOverride >= -90.0f) degrees = latitudeOverride;
         latitude_ = glm::radians(glm::clamp(degrees, -89.0f, 89.0f));
         poleElevation_ = latitude_;
     }
@@ -236,6 +242,12 @@ public:
     // Ice on open water and hoarfrost per altitude band (D-W25), altitudes above sea level.
     void setFrost(const FrostProfile& f) { frost_ = f; }
     const FrostProfile& frost() const { return frost_; }
+    // Northern lights (D-W27): activity from the game time, or fixed by hand (>= 0).
+    void setAuroraTime(double hours) { auroraHours_ = hours; }
+    AuroraState aurora() const;
+    AuroraSettings auroraSettings;
+    float auroraOverride = -1.0f;
+    float latitudeOverride = -100.0f; // degrees, for tests (< -90 = from the place)
     float yearPhase() const { return yearPhase_; }
     // Sun and moon direction at `hour` (x east, y up, -z north).
     vec3 sunDirection(float hour) const;
@@ -284,6 +296,8 @@ private:
     float yearPhase_ = 0.25f;
     PhenologyProfile pheno_;
     FrostProfile frost_;
+    double auroraHours_ = 0.0;
+    float auroraLatitude_ = 1e9f; // degrees; follows the place smoothly (the climate is sampled every 20 km)
     PhenologyParams phenoParams_;
     float drought_ = 0.0f;
 

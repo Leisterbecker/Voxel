@@ -38,7 +38,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Caves (Höhlenschicht, Untergrundbiome, Höhlendeko; Eingänge in CaveEntrances, D-H1, `assets/caves.json`;
                  Tiefenschichten und 3D-Großregionen D-H2, Testszene `scenes/caves.json`), CaveFeatures (Tropfsteine, Kristalle,
                  Pilze … an weltweiten Ankern, D-H4; Kammern mit eigenem Charakter und Herzstück, Wandbewuchs, `rooms`, D-H5,
-                 Testszene `scenes/cave_rooms.json`), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
+                 Testszene `scenes/cave_rooms.json`), CaveForms (15 platzierte Raumformen und Verbindungsgänge, `forms`, D-H6,
+                 Testszene `scenes/cave_forms.json`), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
                  Underwater (alles unter dem Wasserspiegel: Grund, Unterwasserbiome, Flora, Fundorte; D-U1,
                  `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`; Schaar/Halde D-U2, Seecharaktere D-U3,
                  Unterwasserflora `UnderwaterFlora.cpp` D-U4, Testszene `scenes/underwater.json`)
@@ -273,6 +274,8 @@ assets/          JSON-Daten (siehe README)
   Test: `--weather frost`, `set weather.ice 0.2`, `set weather.frost 1`; `--weather-test` druckt Eis und Reif je Tag.
   Eiszapfen (D-W26, `shaders/icicles.glsl`): `structures.json` → `"icicles"` legt Plätze unter Traufen und Überhänge
   (Material `icicle`, sonst Luft); sichtbar nur in Ebene 0, Länge `weather.icicles`.
+* Polarlicht (D-W27, `engine/world/Aurora.*`, `shaders/aurora.glsl`, `atmosphere.json` → `aurora`): Ring um den Pol, Stärke
+  aus der Spielzeit. Test: `set sky.latitude 68`, `set sky.aurora 0.6`, nachts nach Norden (−z) sehen.
 * Phänologie (D-W17, `engine/world/Phenology.*`, `weather.json` → `simulation.phenology`): Laub, Herbstfärbung, Blüte,
   braunes Gras, Laubstreu als reine Funktion aus Jahreskurve der Temperatur, Höhe und Trockenheit (Gradtage);
   8 Höhenstufen im Atmosphären-Block, Leser `phenologyAt(höhe, streuung, …)` (atmosphere.glsl), CPU `WeatherSim::phenology`.

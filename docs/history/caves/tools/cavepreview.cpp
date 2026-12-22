@@ -1,5 +1,6 @@
 // Bright CPU preview of caves for shape and material work: evenly lit from the camera, no GPU, about a second per view.
-// Usage: cavepreview scene.json outdir [name filter]   (shots with "pos" m and "look" yaw,pitch) -> outdir/<name>.ppm
+// Usage: cavepreview scene.json outdir [name filter, "" = all] [far = 1: sees ~3x as far, for placed forms (D-H6)] [bare = 1: no growth]
+//          (shots with "pos" m and "look" yaw,pitch) -> outdir/<name>.ppm
 #include "core/Paths.hpp"
 #include "world/Chunk.hpp"
 #include "world/Materials.hpp"
@@ -9,6 +10,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <memory>
 #include <mutex>
@@ -23,8 +25,13 @@ int main(int argc, char** argv) {
     const nlohmann::json scene = nlohmann::json::parse(f, nullptr, true, true);
     MaterialRegistry mats; mats.loadFromJson(loadAsset("materials.json"));
     StructureLibrary st; st.load(loadAsset("structures.json"), mats, 6, 0.1f);
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), mats, st, 0.1f, 6);
+    nlohmann::json caves = loadAsset("caves.json");
+    if (argc > 5 && atoi(argv[5]) != 0) // bare: the shape of the space without rooms and growth
+        for (auto& u : caves["underground"]) u["features"] = nlohmann::json::array(), u.erase("rooms"), u["rock"].erase("patches");
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), caves, loadAsset("underwater.json"), mats, st, 0.1f, 6);
     const int W = 720, H = 405;
+    const bool far = argc > 4 && atoi(argv[4]) != 0;
+    const float fall = far ? 500000.0f : 40000.0f;
     for (const auto& shot : scene["shots"]) {
         const std::string name = shot["name"];
         if (argc > 3 && name.find(argv[3]) == std::string::npos) continue;
@@ -33,7 +40,7 @@ int main(int argc, char** argv) {
         const vec3 fw(std::sin(yaw) * std::cos(pitch), std::sin(pitch), -std::cos(yaw) * std::cos(pitch));
         const vec3 rt = glm::normalize(glm::cross(fw, vec3(0, 1, 0))), up = glm::cross(rt, fw);
         // Chunks in a dense window around the eye, generated on demand.
-        constexpr int R = 14, D = 2 * R + 1;
+        const int R = far ? 27 : 14, D = 2 * R + 1;
         struct Slot { std::once_flag once; WorldGenerator::Result r; };
         std::unique_ptr<Slot[]> slots(new Slot[D * D * D]);
         const i64vec3 c0(i64(std::floor(eye.x / 32)) - R, i64(std::floor(eye.y / 32)) - R, i64(std::floor(eye.z / 32)) - R);
@@ -57,7 +64,7 @@ int main(int argc, char** argv) {
                 vec3 tm;
                 for (int k = 0; k < 3; ++k) { const double fr = eye[k] - std::floor(eye[k]); tm[k] = float(s[k] > 0 ? 1 - fr : fr) * inv[k]; }
                 int axis = 1; float dist = 0; vec3 col(0.02f, 0.02f, 0.03f), glow(0.0f);
-                for (int i = 0; i < 1200; ++i) {
+                for (int i = 0; i < (far ? 2400 : 1200); ++i) {
                     bool in; const MaterialId m = at(v, in);
                     if (!in) break;
                     if (m != AIR) {
@@ -66,7 +73,7 @@ int main(int argc, char** argv) {
                         // Corner darkening from the neighbours in front of the face.
                         int occ = 0; const i64vec3 fv = v + i64vec3(n);
                         for (int a = -1; a <= 1; ++a) for (int b = -1; b <= 1; ++b) { i64vec3 q = fv; q[(axis + 1) % 3] += a; q[(axis + 2) % 3] += b; bool ii; occ += at(q, ii) != AIR; }
-                        const float light = (0.3f + 0.5f * std::abs(glm::dot(n, d)) + 0.2f * (0.5f + 0.5f * n.y)) * (1.0f - 0.07f * occ) * (0.25f + 1.0f / (1.0f + dist * dist / 40000.0f));
+                        const float light = (0.3f + 0.5f * std::abs(glm::dot(n, d)) + 0.2f * (0.5f + 0.5f * n.y)) * (1.0f - 0.07f * occ) * (0.25f + 1.0f / (1.0f + dist * dist / fall));
                         const u64 h = hash3(v.x, v.y, v.z, 5);
                         col = def.color * light * (1.0f + def.variation * (hashToFloat(h) - 0.5f) * 2.0f) + def.color * std::min(def.emissive, 1.5f);
                         break;
