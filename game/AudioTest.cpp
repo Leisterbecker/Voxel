@@ -136,6 +136,9 @@ int runAudioTest(const LaunchOptions& options) {
         world.update(eye);
 
         weather.update(static_cast<float>(dt), hour);
+        FrostProfile frost; // frozen water carries (D-W25)
+        frost.fill(weather.state().ice, weather.state().frost);
+        world.setFrost(frost);
         sky.setObserver(eye * static_cast<double>(voxelSize), fogBase);
         sky.update(static_cast<float>(dt), weather.state());
         weatherEnv.onLightning(sky.strike());

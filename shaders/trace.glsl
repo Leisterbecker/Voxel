@@ -691,6 +691,10 @@ vec3 materialAlbedo(uint m, ivec3 absVoxel, vec3 worldMeters) {
         // Water in motion (D-R10), in whole voxels: falling water carries bright and dark segments of a hashed
         // length down each voxel column at the fall speed; foam flickers voxel by voxel.
         float t = U.swayTime.x;
+        if (waterIce(worldMeters.y, flags) >= A.frostRange.z) { // frozen waterfall (D-W25): still, pale blue ice
+            t = 0.0;
+            c = mix(c, vec3(0.62, 0.76, 0.86), 0.65);
+        }
         if ((flags & MAT_FALL) != 0u) {
             uint colHash = hash32(uint(absVoxel.x) * 73856093u ^ uint(absVoxel.z) * 19349663u);
             float speed = U.waterFx.x * (0.8 + 0.4 * float(colHash & 255u) / 255.0); // per column

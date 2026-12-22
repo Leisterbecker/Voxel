@@ -280,11 +280,11 @@ void WorldGenerator::carveEntrances(MaterialId* ws, const Column& col, int level
                     MaterialId& dst = ws[voxelIndex(x, y, z)];
                     const float wy = static_cast<float>(origin.y) + (y + 0.5f) * step;
                     if (q < 1.0f) {
-                        dst = wy < col.water[ci] ? water_ : AIR;
+                        dst = wy < col.water[ci] ? waterOf(col, ci) : AIR;
                         continue;
                     }
                     const float rMax = std::max(e->nodes.front().w, 1.0f);
-                    if (q < 1.0f + shell / rMax && dst != AIR && dst != water_) {
+                    if (q < 1.0f + shell / rMax && dst != AIR && !mats_.isLiquid(dst)) {
                         if (e->square) {
                             // Timber frames every 3 m along the adit: posts and a cap beam around the opening.
                             const float spacing = 3.0f / voxelSize_;

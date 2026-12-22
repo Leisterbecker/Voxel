@@ -867,6 +867,11 @@ private:
     }
 
     MaterialId water_, stone_, lavaDefault_;
+    // Same look, different ice (D-W25): rivers and the sea freeze late, springs and caves never.
+    MaterialId waterFlow_, waterWarm_;
+    MaterialId waterOf(const Column& c, int ci) const {
+        return c.spring[ci] > 90 ? waterWarm_ : c.waterKind[ci] == 2 ? water_ : waterFlow_;
+    }
     std::unique_ptr<Hydrology> hydro_;
     std::shared_ptr<const PlanetMap> planet_;
     dvec2 planetOrigin_{0.0}; // planet meters of world (0, 0)

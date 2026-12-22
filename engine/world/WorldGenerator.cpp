@@ -331,6 +331,8 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     }
 
     water_ = mats_.id("water");
+    waterFlow_ = mats_.id("water_flow");
+    waterWarm_ = mats_.id("water_warm");
     timberMat_ = mats_.id("timber_dark");
     rimMat_ = mats_.id("stone");
     mossMat_ = mats_.id("moss");
@@ -2195,12 +2197,13 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
             }
             else if (col->slope[ci] > biome.cliffSlope) surfaceMat = subMat = biome.cliff;
             const float strataWarp = col->strata[ci] * biome.strataThickness * 1.5f;
+            const MaterialId water = waterOf(*col, ci);
             for (int y = 0; y < N; ++y) {
                 const float wy = yMin + (static_cast<float>(y) + 0.5f) * step;
                 MaterialId m;
                 if (wy >= h) {
-                    m = wy < col->water[ci] ? water_ : AIR;
-                    if (m == water_ && col->foam[ci] > 0 && wy + step >= col->water[ci] &&
+                    m = wy < col->water[ci] ? water : AIR;
+                    if (m == water && col->foam[ci] > 0 && wy + step >= col->water[ci] &&
                         (hash3(origin.x + x * step, static_cast<i64>(wy), origin.z + z * step, 0xF0A3) & 255) < col->foam[ci])
                         m = foamMat_; // foam on the plunge pool (D-G13)
                     else if (m == AIR && wy < col->curtain[ci] && fallMat_ != AIR) {

@@ -78,6 +78,9 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 fogPool;         // xy: world xz (m) of cell (0, 0), z: cells per m, w: 1 = map on
     vec4 fogPoolRange;    // x: altitude (m) of value 0, y: m per step, z: altitude (m) the haze thins out above
     uvec4 fogPoolTop[256];
+    // Ice and hoarfrost (D-W25) in altitude bands: x: ice on still water (m), y: on flowing water (m), z: frost 0..1.
+    vec4 frostRange; // x: altitude (m) of band 0, y: band step (m), z: ice that carries (m), w: 1 = any ice or frost
+    vec4 frostBands[8];
 } A;
 const int FRONT_SIZE = 64; // FrontProfile::SIZE
 const int PHENO_BANDS = 8; // PhenologyProfile::SIZE
@@ -92,6 +95,20 @@ void phenologyAt(float altitudeM, float spread, out vec4 plants, out vec4 ground
     float f = c - float(i);
     plants = mix(A.phenoPlants[i], A.phenoPlants[i + 1], f);
     ground = mix(A.phenoGround[i], A.phenoGround[i + 1], f);
+}
+
+// Ice and hoarfrost at an altitude (m), see A.frostBands (D-W25).
+vec3 frostAt(float altitudeM) {
+    if (A.frostRange.w == 0.0) return vec3(0.0);
+    float c = clamp((altitudeM - A.frostRange.x) / A.frostRange.y, 0.0, float(PHENO_BANDS - 1));
+    int i = min(int(c), PHENO_BANDS - 2);
+    return mix(A.frostBands[i], A.frostBands[i + 1], c - float(i)).xyz;
+}
+// Ice (m) on water with the given material flags.
+float waterIce(float altitudeM, uint flags) {
+    if ((flags & (MAT_FREEZES | MAT_FLOWS)) == 0u) return 0.0;
+    vec3 f = frostAt(altitudeM);
+    return (flags & MAT_FLOWS) != 0u ? f.y : f.x;
 }
 
 layout(set = 0, binding = 16, rgba16f) uniform image2D transmittanceLut;

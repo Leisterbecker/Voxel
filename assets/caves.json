@@ -106,11 +106,11 @@
                         { "material": "ochre_rock", "pattern": "band", "share": 0.6, "level": [-1.2, -0.7], "on": "wall" },
                         { "material": "stone_light", "pattern": "pebbles", "share": 0.35, "scale": 0.5, "on": "wall" }] },
           "centre": [
-            { "type": "pool", "materials": ["stone", "water", "gravel"], "size": [2.0, 4.5], "chance": 0.7 }
+            { "type": "pool", "materials": ["stone", "water_warm", "gravel"], "size": [2.0, 4.5], "chance": 0.7 }
           ],
           "features": [
             { "type": "rubble", "materials": ["stone_light", "stone_dark"], "size": [0.08, 0.3], "chance": 0.5 },
-            { "type": "pool", "materials": ["stone", "water", "gravel"], "size": [0.5, 1.0], "chance": 0.06 }
+            { "type": "pool", "materials": ["stone", "water_warm", "gravel"], "size": [0.5, 1.0], "chance": 0.06 }
           ] },
         { "name": "spider_nest", "label": "Spinnennest", "weight": 0.35, "keep": 0.3,
           "rock": { "add": [{ "material": "cobweb", "share": 0.16, "scale": 1.2, "on": "ceiling wall" },
@@ -210,10 +210,10 @@
                         { "material": "stone_light", "pattern": "pebbles", "share": 0.16, "scale": 0.35, "on": "wall" },
                         { "material": "dirt_loose", "pattern": "band", "level": [-3, -1.4], "on": "wall" }] },
           "centre": [
-            { "type": "pool", "materials": ["clay", "water", "dirt"], "size": [1.6, 3.6], "chance": 0.6 }
+            { "type": "pool", "materials": ["clay", "water_warm", "dirt"], "size": [1.6, 3.6], "chance": 0.6 }
           ],
           "features": [
-            { "type": "pool", "materials": ["clay", "water", "dirt"], "size": [0.5, 1.0], "chance": 0.1 },
+            { "type": "pool", "materials": ["clay", "water_warm", "dirt"], "size": [0.5, 1.0], "chance": 0.1 },
             { "type": "flow", "materials": ["clay", "dirt"], "size": [1.0, 3.6], "chance": 0.4, "large": true }
           ] },
         { "name": "burrow", "label": "Alter Bau", "weight": 0.5, "keep": 0.3,
@@ -308,11 +308,11 @@
           "rock": { "add": [{ "material": "cave_moss", "pattern": "streak", "share": 0.3, "scale": 1.1, "on": "wall" },
                         { "material": "lichen", "pattern": "streak", "share": 0.15, "scale": 0.6, "on": "wall" }] },
           "centre": [
-            { "type": "pool", "materials": ["stone", "water", "cave_moss"], "size": [2.2, 5.0], "chance": 0.8 }
+            { "type": "pool", "materials": ["stone", "water_warm", "cave_moss"], "size": [2.2, 5.0], "chance": 0.8 }
           ],
           "features": [
             { "type": "flow", "materials": ["stone_light", "moss"], "size": [1.2, 4.2], "chance": 0.75, "large": true },
-            { "type": "pool", "materials": ["stone", "water", "moss"], "size": [0.5, 1.0], "chance": 0.14 },
+            { "type": "pool", "materials": ["stone", "water_warm", "moss"], "size": [0.5, 1.0], "chance": 0.14 },
             { "type": "cushion", "materials": ["moss", "cave_moss"], "size": [0.3, 1.0], "on": "wall", "chance": 0.3 }
           ] },
         { "name": "bracket_wall", "label": "Konsolenpilzwand", "weight": 0.6, "keep": 0.5,
@@ -469,11 +469,11 @@
         { "name": "rimstone", "label": "Sinterbecken", "weight": 0.8, "floor": "flowstone_white", "keep": 0.4,
           "rock": { "add": [{ "material": "flowstone", "pattern": "cracks", "share": 0.1, "scale": 0.7, "on": "floor" }] },
           "centre": [
-            { "type": "pool", "materials": ["flowstone_white", "water", "flowstone_white"], "size": [3.0, 5.4], "chance": 1.0 }
+            { "type": "pool", "materials": ["flowstone_white", "water_warm", "flowstone_white"], "size": [3.0, 5.4], "chance": 1.0 }
           ],
           "features": [
-            { "type": "pool", "materials": ["flowstone_white", "water", "flowstone"], "size": [0.5, 1.0], "chance": 0.3 },
-            { "type": "pool", "materials": ["flowstone_white", "water", "flowstone"], "size": [1.2, 2.8], "chance": 0.7, "large": true },
+            { "type": "pool", "materials": ["flowstone_white", "water_warm", "flowstone"], "size": [0.5, 1.0], "chance": 0.3 },
+            { "type": "pool", "materials": ["flowstone_white", "water_warm", "flowstone"], "size": [1.2, 2.8], "chance": 0.7, "large": true },
             { "type": "terrace", "materials": ["flowstone", "flowstone_white"], "size": [1.2, 4.0], "chance": 0.3, "large": true }
           ] },
         { "name": "red_karst", "label": "Rostkarst", "weight": 0.6, "floor": "limestone_rose", "keep": 0.25,
@@ -499,12 +499,12 @@
         { "name": "glowworms", "label": "Glühwürmchendecke", "weight": 0.35, "keep": 0.2,
           "rock": { "add": [{ "material": "flowstone_dark", "share": 0.5, "scale": 3 }] },
           "centre": [
-            { "type": "pool", "materials": ["flowstone", "water", "clay"], "size": [3.0, 5.4], "chance": 0.9 }
+            { "type": "pool", "materials": ["flowstone", "water_warm", "clay"], "size": [3.0, 5.4], "chance": 0.9 }
           ],
           "features": [
             { "type": "glowworms", "materials": [null, "glow_thread"], "size": [0.6, 1.7], "chance": 0.75 },
             { "type": "glowworms", "materials": [null, "glow_thread"], "size": [2.0, 4.5], "chance": 0.35, "large": true },
-            { "type": "pool", "materials": ["flowstone", "water", "clay"], "size": [0.5, 1.0], "chance": 0.1 }
+            { "type": "pool", "materials": ["flowstone", "water_warm", "clay"], "size": [0.5, 1.0], "chance": 0.1 }
           ] },
         { "name": "bat_roost", "label": "Fledermausquartier", "weight": 0.5, "keep": 0.6,
           "rock": { "add": [{ "material": "clay", "share": 0.45, "scale": 1.4, "on": "floor" },
@@ -686,11 +686,11 @@
           "rock": { "add": [{ "material": "clay", "share": 0.3, "scale": 1.8, "on": "floor" },
                         { "material": "cave_moss", "share": 0.3, "scale": 1.5, "on": "wall" }] },
           "centre": [
-            { "type": "pool", "materials": ["cave_moss", "water", "clay"], "size": [3.0, 5.4], "chance": 0.9 }
+            { "type": "pool", "materials": ["cave_moss", "water_warm", "clay"], "size": [3.0, 5.4], "chance": 0.9 }
           ],
           "features": [
-            { "type": "pool", "materials": ["mycelium", "water", "cave_moss"], "size": [0.5, 1.0], "chance": 0.2 },
-            { "type": "pool", "materials": ["mycelium", "water", "cave_moss"], "size": [1.2, 2.8], "chance": 0.5, "large": true },
+            { "type": "pool", "materials": ["mycelium", "water_warm", "cave_moss"], "size": [0.5, 1.0], "chance": 0.2 },
+            { "type": "pool", "materials": ["mycelium", "water_warm", "cave_moss"], "size": [1.2, 2.8], "chance": 0.5, "large": true },
             { "type": "tuft", "materials": ["cave_moss", "mushroom_cap_pale"], "size": [0.3, 1.0], "chance": 0.35 },
             { "type": "mushrooms", "materials": ["mushroom_cap_pale", "mushroom_stem", "glow_gills"], "size": [0.2, 1.0], "chance": 0.2 }
           ] }
@@ -727,7 +727,7 @@
           "rock": { "patches": [{ "material": "glow_thread", "pattern": "speckle", "share": 0.01, "scale": 0.12, "on": "ceiling" },
                         { "material": "shale", "share": 0.4, "scale": 2 }] },
           "centre": [
-            { "type": "pool", "materials": ["stone_dark", "water", "stone_dark"], "size": [3.0, 5.4], "chance": 0.9 }
+            { "type": "pool", "materials": ["stone_dark", "water_warm", "stone_dark"], "size": [3.0, 5.4], "chance": 0.9 }
           ],
           "features": [
             { "type": "glowworms", "materials": [null, "glow_thread"], "size": [0.6, 1.8], "chance": 0.85 },
@@ -766,11 +766,11 @@
         { "name": "glow_falls", "label": "Leuchtende Sinterfahnen", "weight": 0.5, "keep": 0.35,
           "rock": { "add": [{ "material": "glow_lichen", "pattern": "streak", "share": 0.2, "scale": 0.9, "on": "wall" }] },
           "centre": [
-            { "type": "pool", "materials": ["shale", "water", "glowmoss"], "size": [3.0, 5.4], "chance": 0.9 }
+            { "type": "pool", "materials": ["shale", "water_warm", "glowmoss"], "size": [3.0, 5.4], "chance": 0.9 }
           ],
           "features": [
             { "type": "flow", "materials": ["stone_dark", "glow_lichen", "glowmoss"], "size": [1.4, 4.2], "chance": 0.95, "large": true },
-            { "type": "pool", "materials": ["shale", "water", "glowmoss"], "size": [0.5, 1.0], "chance": 0.2 },
+            { "type": "pool", "materials": ["shale", "water_warm", "glowmoss"], "size": [0.5, 1.0], "chance": 0.2 },
             { "type": "terrace", "materials": ["stone_dark", "glow_lichen"], "size": [1.2, 4.0], "chance": 0.3, "large": true }
           ] },
         { "name": "dusk", "label": "Dämmerkammer", "weight": 0.6, "floor": "cave_moss", "keep": 0.25,
