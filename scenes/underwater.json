@@ -1,5 +1,5 @@
 {
-  "//": "Unterwasser E1 (D-U2..D-U4): Seen je Charakter und ein Fluss, schräg von oben durch das Wasser; ein Bild unter Wasser.",
+  "//": "Unterwasser E1 (D-U2..D-U4): Seen je Charakter und ein Fluss schräg von oben durch das Wasser, drei Blicke unter Wasser.",
   "size": [
     960,
     540
@@ -12,97 +12,97 @@
     {
       "name": "fluss",
       "pos": [
-        38.5,
-        313.2,
-        -2.5
+        -116.4,
+        238.8,
+        -504.7
       ],
       "look": [
-        225,
-        -42
-      ]
-    },
-    {
-      "name": "sandsee",
-      "pos": [
-        -173.8,
-        314.9,
-        -152.3
-      ],
-      "look": [
-        158,
+        112,
         -42
       ]
     },
     {
       "name": "klar",
       "pos": [
-        -197.7,
-        313.0,
-        -437.2
+        690.4,
+        236.5,
+        -763.5
       ],
       "look": [
-        247,
+        0,
         -42
       ]
     },
     {
       "name": "klar2",
       "pos": [
-        -23.6,
-        313.7,
-        -479.2
+        1644.0,
+        203.7,
+        349.3
       ],
       "look": [
-        270,
+        0,
         -42
       ]
     },
     {
       "name": "waldsee",
       "pos": [
-        -608.7,
-        316.5,
-        -10.7
+        -1535.3,
+        268.0,
+        1455.1
       ],
       "look": [
-        292,
+        67,
         -42
       ]
     },
     {
-      "name": "moorsee",
+      "name": "sandsee",
       "pos": [
-        -1548.2,
-        311.4,
-        -81.4
+        -906.2,
+        268.9,
+        3182.1
       ],
       "look": [
-        45,
+        180,
         -42
       ]
     },
     {
       "name": "sandsee_unter",
       "pos": [
-        -172.5,
-        310.7,
-        -149.1
+        -906.2,
+        264.9,
+        3185.6
       ],
       "look": [
-        158,
-        -10
+        180,
+        -12
+      ]
+    },
+    {
+      "name": "waldsee_unter",
+      "pos": [
+        -1532.1,
+        264.0,
+        1453.7
+      ],
+      "look": [
+        67,
+        -12
       ]
     },
     {
       "name": "klar_unter",
       "pos": [
-        -200.9,
-        309.0,
-        -435.9
+        690.4,
+        232.5,
+        -767.0
       ],
       "look": [
-        100,
-        -15
+        0,
+        -12
       ]
     }
   ]
