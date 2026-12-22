@@ -432,11 +432,12 @@ vec4 cirrusLayer(vec3 rd, vec3 camWorld) {
     vec2 dir = normalize(A.wind.xy + vec2(1e-3, 0.0));
     vec2 q = vec2(dot(p, dir), dot(p, vec2(-dir.y, dir.x)));
     float n = fbm2(q / vec2(7000.0, 2200.0), 4) * 0.7 + fbm2(p / 2500.0, 2) * 0.3;
-    float alpha = w * 0.3 * smoothstep(0.5, 0.8, n) * exp(-t * 2.0e-5);
+    // Much cirrus closes to an even veil (cirrostratus ahead of a warm front, D-W28).
+    float veil = smoothstep(0.35, 0.85, w);
+    float alpha = w * 0.3 * smoothstep(mix(0.5, 0.05, veil), 0.8, n) * exp(-t * 2.0e-5);
     if (alpha <= 0.001) return vec4(0.0);
     vec3 col = lightAtAltitude(alt) * (0.2 + 0.5 * phaseHG(dot(rd, U.sunDir.xyz), 0.7)) + cloudAmbient() * 0.5;
     // Halo (D-W28): in an even veil of ice crystals, as it runs ahead of a warm front; heaped clouds hide the light.
-    float veil = smoothstep(0.35, 0.75, w);
     if (veil > 0.0) col += lightAtAltitude(alt) * haloPhase(rd, U.sunDir.xyz, 0.0) * (veil * A.optics.y);
     return vec4(col, alpha);
 }

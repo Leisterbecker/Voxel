@@ -250,7 +250,7 @@ public:
     AuroraSettings auroraSettings;
     float auroraOverride = -1.0f;
     // Rainbows and halos (D-W28): strengths, 0 = off; diamond dust appears by itself in hard, humid, calm frost.
-    float rainbowStrength = 0.35f, haloStrength = 1.0f, diamondDust = 1.0f;
+    float rainbowStrength = 0.3f, haloStrength = 1.0f, diamondDust = 1.0f;
     float latitudeOverride = -100.0f; // degrees, for tests (< -90 = from the place)
     float yearPhase() const { return yearPhase_; }
     // Sun and moon direction at `hour` (x east, y up, -z north).
