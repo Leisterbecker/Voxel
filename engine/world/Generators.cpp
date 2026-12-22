@@ -1,6 +1,7 @@
 // Procedural structure generators. Code draws in design units of 0.1 m (decimeters); ModelBuilder rasterizes at
 // the world's real voxel size. Lengths in structures.json params are meters (converted by Ctx::len*).
 // Each generator gets its own deterministic Rng, so every variant is reproducible.
+#include "world/GeneratorKit.hpp"
 #include "world/Structures.hpp"
 #include "world/UnderwaterFlora.hpp"
 
@@ -12,34 +13,8 @@
 
 namespace vox::generators {
 
-namespace {
+namespace kit {
 
-constexpr float PI = std::numbers::pi_v<float>;
-
-struct Ctx {
-    Rng& rng;
-    const MaterialRegistry& mats;
-    const nlohmann::json& params;
-
-    MaterialId mat(const char* key, const char* fallback) const {
-        return mats.id(params.value(key, std::string(fallback)));
-    }
-    float scale; // actual voxels per design unit (0.1 m / voxelSize)
-
-    float num(const char* key, float fallback) const { return params.value(key, fallback); }
-    // Length parameters: JSON in meters, fallback and result in design units (0.1 m).
-    float lenNum(const char* key, float fallback) const {
-        return params.contains(key) ? params[key].get<float>() * 10.0f : fallback;
-    }
-    float lenRange(const char* key, float lo, float hi) const {
-        if (params.contains(key)) return rng.range(params[key][0].get<float>(), params[key][1].get<float>()) * 10.0f;
-        return rng.range(lo, hi);
-    }
-    float rangeParam(const char* key, float lo, float hi) const {
-        if (params.contains(key)) return rng.range(params[key][0].get<float>(), params[key][1].get<float>());
-        return rng.range(lo, hi);
-    }
-};
 
 vec3 dirFromAngles(float azimuth, float elevation) {
     return {std::cos(azimuth) * std::cos(elevation), std::sin(elevation), std::sin(azimuth) * std::cos(elevation)};
@@ -179,10 +154,6 @@ void surfaceRoots(ModelBuilder& b, Rng& rng, float r0, MaterialId bark, int coun
 // skeleton. Lit from above, every puff gets its own light top and shaded underside, which reads as foliage
 // instead of one solid blob (reference look: Lay of the Land).
 
-struct Puff {
-    vec3 center;
-    float radius;
-};
 
 vec3 randomInBall(Rng& rng) {
     for (;;) {
@@ -239,27 +210,11 @@ vec3 nearestOnSkeleton(const std::vector<std::vector<vec3>>& skeleton, vec3 p) {
 // above, each puff gets a bright top and a dark bottom, which reads as foliage at 10 cm voxels.
 
 // Three leaf tones; lobes high in the crown lean to the light tone, low ones to the dark tone.
-struct LeafTones {
-    MaterialId dark, main, light;
-    MaterialId pick(Rng& rng, float height01) const {
-        const float r = rng.range(0.0f, 1.0f) + (height01 - 0.5f) * 0.6f;
-        return r < 0.28f ? dark : (r < 0.78f ? main : light);
-    }
-    MaterialId darker(MaterialId m) const { return m == light ? main : dark; }
-};
 
 LeafTones leafTones(Ctx& c, const char* main, const char* dark, const char* light) {
     return {c.mat("leavesAlt", dark), c.mat("leaves", main), c.mat("leavesLight", light)};
 }
 
-struct FoliageStyle {
-    vec2 puffR{4.0f, 6.5f}; // puff radius range (design units)
-    int puffsPerLobe = 14;
-    float squash = 0.8f;    // vertical / horizontal puff radius
-    float flatBottom = -0.45f; // underside cut (normalized puff y)
-    float hole = 0.35f;     // ragged edge: chance of dropping surface voxels
-    float branchR = 1.4f;   // twig radius towards each lobe
-};
 
 // Puffs of one lobe: biased to the upper/outer half so the lobe has a rounded top and a shaded, open underside.
 // `up01` = height of the lobe within the crown (0 bottom, 1 top) for tone selection.
@@ -1803,11 +1758,6 @@ VoxelModel treeWillow(Ctx& c) {
 
 // ---------------------------------------------------------------------------- traces of the past
 // Dry-stone wall segment along +X from `start`: rows of irregular stones, broken top, gaps, moss on top, vines.
-struct WallStyle {
-    MaterialId stones[3];
-    MaterialId moss, vine;
-    float mossAmount = 0.6f, vineChance = 0.15f;
-};
 
 void stoneWall(ModelBuilder& b, Rng& rng, ivec3 start, bool alongX, int len, int maxH, int thick, const WallStyle& ws) {
     const u64 seed = rng.next();
@@ -3210,7 +3160,6 @@ VoxelModel farmstead(Ctx& c) {
     return b.build();
 }
 
-using GenFn = VoxelModel (*)(Ctx&);
 const std::unordered_map<std::string, GenFn>& registry() {
     static const std::unordered_map<std::string, GenFn> r = {
         {"tree_broadleaf", treeBroadleaf}, {"tree_veteran", treeVeteran}, {"tree_conifer_veteran", treeConiferVeteran}, {"tree_conifer", treeConifer}, {"tree_birch", treeBirch},
@@ -3233,17 +3182,21 @@ const std::unordered_map<std::string, GenFn>& registry() {
     return r;
 }
 
-} // namespace
+} // namespace kit
 
 VoxelModel generate(const std::string& name, Rng& rng, const MaterialRegistry& mats, const nlohmann::json& params,
                     float voxelSize) {
-    auto it = registry().find(name);
-    if (it == registry().end()) {
+    auto it = kit::registry().find(name);
+    if (it == kit::registry().end()) {
+        if (const kit::GenFn fn = kit::ruinGenerator(name)) { // ruins and traces of the past (RuinModels.cpp, D-G35)
+            kit::Ctx ctx{rng, mats, params, 0.1f / voxelSize};
+            return fn(ctx);
+        }
         VoxelModel uw; // aquatic flora and finds (UnderwaterFlora.cpp, D-U4)
         if (generateUnderwater(name, rng, mats, params, voxelSize, uw)) return uw;
         throw std::runtime_error("Unknown structure generator: " + name);
     }
-    Ctx ctx{rng, mats, params, 0.1f / voxelSize};
+    kit::Ctx ctx{rng, mats, params, 0.1f / voxelSize};
     return it->second(ctx);
 }
 

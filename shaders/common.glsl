@@ -67,12 +67,15 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     vec4 bubbles[48];    // 3 per column (bubbles.glsl): xyz foot (relative), w height to the surface (m) | first and last
                          //    emission (s), bubbles per second and lane, spread (m) | radius (m), rise (m/s), seed, kind (0 steady, 1 chains, 2 white water)
     vec4 portalInfo;     // active portal (D-R24): x: 0 = none, 1 = only a veil of light, 2 = view of its target, y: how far it is
-                         //    open 0..1, z: unused, w: strength of the warp while travelling 0..1
+                         //    open 0..1, z: 1 = round arch on top, w: strength of the warp while travelling 0..1
     vec4 portalPos;      // xyz: middle of the opening (relative)
     vec4 portalAxis;     // xy: horizontal direction (x/z) its front faces, zw: half width and height (level-0 units)
     vec4 portalMap;      // xy: cos, sin of the turn into the target's directions, z: middle of the opening above the ground
                          //    there (m), w: snow line above that ground (m)
     vec4 portalGrid;     // corners of the fine (xy) and coarse (zw) height field relative to the target (m)
+    vec4 chasm;          // chasm near the camera (chasm.glsl, D-H11): xyz: centre of its rim relative to the camera (m),
+                         // w: radius (m, 0 = none)
+    vec4 chasmAir;       // x: density of the wisps in it (1/m), y: its depth (m)
 } U;
 
 layout(std430, set = 0, binding = 2) readonly buffer GridBuffer { uint gridSlots[]; };

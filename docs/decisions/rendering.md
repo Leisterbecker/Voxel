@@ -552,4 +552,5 @@ Entscheidung des Nutzers (`docs/ideas/portalschreine.md`): zuerst nur das Gelän
   (die Welt hinter der Öffnung wird nicht durchsucht); Warp im TAA-Pass 7 → 12 ms. **Auf echter GPU noch nicht gemessen.**
 * Verworfen: Bild des Ziels als Momentaufnahme (falsche Tageszeit, veraltet); eigenes kleines Bild in ¼ Auflösung (unnötig, siehe Kosten).
 * Grenzen: Sonne, Himmel und Wetter sind die des Betrachters. Keine Häuser und einzelnen Bäume, Wald nur als Kronenhügel. Das Portal beleuchtet
-  seine Umgebung nicht und spiegelt sich nicht im Wasser. Öffnung (1,4 × 2,3 m) fest im Code, bis worldgen echte Schreine setzt.
+  seine Umgebung nicht und spiegelt sich nicht im Wasser. Die Maße der Öffnungen stehen im Code
+  (`openingOf`: Platzhalter eckig, versunkene Schreine D-U9 mit Rundbogen); ein neues Schreinmodell braucht dort eine Zeile.

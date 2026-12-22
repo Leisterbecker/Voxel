@@ -8,6 +8,7 @@
     {"name": "berge", "pos": [-208.7, 259.6, -1805.4], "look": [0, 14], "hour": 10, "commands": ["portal -5950 919.8 16480 -20", "waitframes 4", "waitload"]},
     {"name": "hoehle", "pos": [-208.7, 259.6, -1805.4], "look": [0, 6], "hour": 10, "commands": ["portal 115 -14 -57 0", "waitframes 4", "waitload"]},
     {"name": "warp", "pos": [-208.7, 259.6, -1805.4], "look": [0, 6], "hour": 10, "commands": ["portal off", "set renderer.portalWarp 0.6"]},
-    {"name": "norden", "pos": [-370209, 1403.2, -151805.4], "look": [0, 4], "hour": 10, "commands": ["set renderer.portalWarp -1", "waitload"]}
+    {"name": "norden", "pos": [-370209, 1403.2, -151805.4], "look": [0, 4], "hour": 10, "commands": ["set renderer.portalWarp -1", "waitload"]},
+    {"name": "tangfurt", "pos": [395731.0, -11.0, -40770.0], "look": [90, 6], "hour": 12, "commands": ["portal -208.7 258.9 -1808 180", "waitframes 4", "waitload"]}
   ]
 }

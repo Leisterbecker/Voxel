@@ -1,0 +1,37 @@
+{
+  "//": "Versunkene Portalschreine (D-U9): Schrein der Tangfurt, 396 km O, 41 km N vom Start, 12 m tief.",
+  "size": [
+    960,
+    540
+  ],
+  "defaults": {
+    "hour": 12,
+    "debugView": 0
+  },
+  "shots": [
+    {
+      "name": "tangfurt",
+      "pos": [
+        395731.0,
+        -11.0,
+        -40770.0
+      ],
+      "look": [
+        90,
+        6
+      ]
+    },
+    {
+      "name": "tangfurt_oben",
+      "pos": [
+        395725.0,
+        -4.0,
+        -40778.0
+      ],
+      "look": [
+        60,
+        -25
+      ]
+    }
+  ]
+}

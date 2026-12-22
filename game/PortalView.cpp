@@ -13,9 +13,16 @@
 namespace game {
 
 namespace {
-// Opening of the shrine: middle above its base, half width and height (m). The same for every shrine so far.
-constexpr float OPENING_MIDDLE = 1.45f;
-constexpr vec2 OPENING_HALF{0.7f, 1.15f};
+// Opening of a shrine: middle above its base, half width and height (m), round arch on top or square.
+struct Opening {
+    float middle;
+    vec2 half;
+    bool arch;
+};
+Opening openingOf(const player::ShrineSite& s) {
+    if (s.model.empty()) return {2.85f, {1.42f, 2.56f}, true}; // shrines of the world: uw_portal_shrine (D-U9)
+    return {1.45f, {0.7f, 1.15f}, false};                      // items.json "shrine", the placeholder
+}
 constexpr double LOAD_RANGE = 80.0, OPEN_RANGE = 30.0; // m
 vec2 facing(float yaw) { return {std::sin(yaw), -std::cos(yaw)}; }
 } // namespace
@@ -80,12 +87,14 @@ void Game::writePortal(FrameUniforms& u, i64vec3 origin) const {
     const float vs = voxelSize_;
     const vec2 a = facing(from->site.yaw), b = facing(v.target.yaw);
     u.portalInfo.x = v.land && v.land->kind == FarView::Kind::Land ? 2.0f : 1.0f;
+    const Opening o = openingOf(from->site);
     u.portalInfo.y = v.open;
-    u.portalPos = vec4(vec3(from->site.pos + dvec3(0.0, OPENING_MIDDLE / vs, 0.0) - dvec3(origin)), 0.0f);
-    u.portalAxis = vec4(a, OPENING_HALF / vs);
+    u.portalInfo.z = o.arch ? 1.0f : 0.0f;
+    u.portalPos = vec4(vec3(from->site.pos + dvec3(0.0, o.middle / vs, 0.0) - dvec3(origin)), 0.0f);
+    u.portalAxis = vec4(a, o.half / vs);
     if (!v.land) return;
     // Walking in against the front of one shrine means stepping out along the front of the other.
-    u.portalMap = vec4(-glm::dot(a, b), a.y * b.x - a.x * b.y, OPENING_MIDDLE, v.land->snowLine);
+    u.portalMap = vec4(-glm::dot(a, b), a.y * b.x - a.x * b.y, o.middle, v.land->snowLine);
     u.portalGrid = vec4(v.land->nearCorner, v.land->farCorner);
 }
 

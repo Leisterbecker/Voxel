@@ -13,6 +13,7 @@
 #include "player/Inventory.hpp"
 #include "player/ChoiceMenu.hpp"
 #include "player/Shrines.hpp"
+#include "player/Mining.hpp"
 #include "WeatherEnvironment.hpp"
 #include "Inspector.hpp"
 #include "creatures/CreatureSystem.hpp"
@@ -320,6 +321,23 @@ private:
     } portalView_;
     void updatePortalView(const dvec3& eye, float dt);
     void writePortal(FrameUniforms& u, i64vec3 origin) const;
+    // Mining and building in survival mode, hotbar (D-P6, game/player/MiningGame.cpp)
+    player::MiningRules mining_;
+    std::string playerMode_ = "auto"; // player.mode: auto | survival | creative
+    int hotbar_ = 0;                  // selected hotbar slot (inventory slots 0–8)
+    std::string survivalBlock_;       // item id of the material in the left hand ("block_<group>")
+    float digProgress_ = 0.0f;        // 0..1 of the current bite
+    i64vec3 digVoxel_{0};
+    double lastMineTime_ = 0.0;
+    float simDig_ = 0.0f;             // scripts: seconds the dig button stays held (mine)
+    int simPlace_ = 0;                // scripts: pending builds (place)
+    void initMining();
+    bool survivalMode() const;
+    void selectHotbar(int index);
+    MaterialId heldBuildMaterial() const; // AIR = nothing in the left hand
+    float editCursorRadius() const;       // voxels
+    void updateSurvivalEditing(const Input& in);
+    void drawHotbar();
     std::unique_ptr<MapView> map_;
     std::unique_ptr<UserSettings> userSettings_; // personal settings, interactive runs only (D-T8)
     double userSettingsTimer_ = 0.0;

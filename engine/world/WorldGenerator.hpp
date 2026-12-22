@@ -12,6 +12,7 @@
 //   3. Caves (3D noise: large caverns + tunnels), painted by underground biome.
 //   4. Small details: grass blades, flowers, crystals, stalactites, mushrooms, vines.
 //   5. Structure stamping from the pre-baked StructureLibrary.
+#include "world/Chasm.hpp"
 #include "world/Chunk.hpp"
 #include "world/Hydrology.hpp"
 #include "world/Landscape.hpp"
@@ -228,7 +229,7 @@ struct UndergroundBiome {
 
 // Surface data of one map sample (see WorldGenerator::sampleSurfaceGrid).
 struct MapSample {
-    enum Flags : u8 { VILLAGE = 1, PATH = 2, RIVER = 4 };
+    enum Flags : u8 { VILLAGE = 1, PATH = 2, RIVER = 4, CHASM = 8 };
     float height = 0;      // level-0 voxels
     float water = 0;       // water surface (voxels): sea level or a river/lake above it
     float temperature = 0; // 0..1
@@ -353,6 +354,7 @@ public:
         std::string caveEntrance;     // name of a cave entrance whose volume contains the point, else ""
         std::string caveLayer;        // depth layer label (D-H2) below caves.minDepth
         std::string caveForm;         // placed cave form (D-H6) that contains the point, else ""
+        std::string chasm;            // zone of the chasm (D-H11), else ""
         std::string caveRoom;         // character of the cave room (D-H5) below caves.minDepth
         SiteInfo site;                // site conditions of the column (D-G5)
         std::string rock;             // rock provinces here (D-G32), "" without the planet map
@@ -472,6 +474,8 @@ public:
     const CaveRoom* caveRoomAt(dvec3 p, dvec3* center = nullptr) const;
     // Placed cave form (D-H6) whose air contains the position, null if none; all forms touching a box.
     const CaveForm* caveFormAt(dvec3 p) const;
+    // The gigantic holes in the surface (D-H11).
+    const Chasms& chasms() const { return chasms_; }
     void formsNear(dvec3 lo, dvec3 hi, std::vector<const CaveForm*>& out) const;
     // Lava belt (D-H9): depth of its top below the surface and its thickness (m) in a column; its cold windows in a box.
     vec2 beltAt(double x, double z) const;
@@ -615,7 +619,17 @@ private:
         bool footprint = false;     // anchor at the lowest ground under the structure (large models on slopes)
         // Built places (D-G15): levelled pad under the model (voxels; 0 = none), its soft rim and grass on it.
         float pad = 0, padBlend = 0, padGrass = 1.0f;
-        int face = 0;               // model front (-Z) faces: 0 random, 1 downhill, 2 open land (away from forest)
+        int face = 0;               // model front (-Z) faces: 0 random, 1 downhill, 2 open land, 3 what `seek` found
+        // Places that look for their spot (D-G35): from the random point in the cell to the highest ground, to the bank
+        // of a stream or to the edge of a track within `seekRadius`; no such spot = no place.
+        enum class Seek { None, Summit, Stream, Track } seek = Seek::None;
+        double seekRadius = 0;      // voxels
+        float seekGap = 0;          // voxels between the anchor and the bank / track
+        float prominence = 0;       // summit: voxels above the mean ground at `seekRadius`
+        vec2 elevation{-1e9f, 1e9f}; // voxels above the sea at the anchor (high pastures)
+        bool planetOnly = false;    // only in the planet world (the old world keeps its places)
+        double apart = 0;           // voxels between this place and the outer edge of places of the types before it
+        double reach = 0;           // voxels: farthest effect from the random point in the cell
     };
     struct VegLayer {
         std::string name;
@@ -729,6 +743,10 @@ private:
     float settleVillages(float h, double x, double z, bool* onPath, bool* inVillage) const;
     void padsNear(double x0, double z0, double x1, double z1, std::vector<Pad>& out) const;
     static float applyPads(float h, double x, double z, const std::vector<Pad>& pads, float* grass = nullptr);
+    // Random point of a cell and its roll, without looking at the terrain (D-G35): lets callers skip far cells cheaply.
+    dvec2 poiStart(int type, i64 cellX, i64 cellZ, Rng& rng, float& roll) const;
+    bool poiReaches(int type, i64 cellX, i64 cellZ, double x0, double z0, double x1, double z1) const;
+    bool seekPoi(const PoiDef& d, i64 cellX, i64 cellZ, double& x, double& z, dvec2& towards) const;
     int faceRotation(int face, double x, double z, vec2 gradient) const;
     int selectBiome(float heightVox, float temp, float humid, float jitter) const;
     SiteInfo site(const Raw& r, const Composed& c, double x, double z) const;
@@ -752,6 +770,37 @@ private:
     float shapeBed(float h, float water, u8 waterKind, double x, double z) const;
     // Sea floor relief below the untouched top (D-U5): reefs, ripples, dunes.
     float shapeSea(float h, double x, double z) const;
+public:
+    // Sunken portal shrines (D-U9): see underwaterShrinesNear.
+    struct UnderwaterShrine {
+        u64 id = 0;
+        std::string name;    // unique, German
+        dvec3 pos{0};        // center of the platform, on its top
+        float yaw = 0.0f;    // front side (radians, 0 = -z)
+        dvec3 exit{0};       // feet position in front of the gate
+        int sockets = 2;
+        bool warm = false;
+    };
+    struct UnderwaterStone {
+        u64 id = 0;
+        dvec3 pos{0};        // in front of the chest on the bed
+        std::string target;  // shrine name
+    };
+private:
+    // Sunken portal shrines (UnderwaterShrines.cpp, D-U9): per planet cell, cached.
+    struct ShrineCell {
+        bool valid = false;
+        UnderwaterShrine shrine;
+        Placement placement;
+        bool hasChest = false;   // chest in this cell for the shrine of cell `chestFor`
+    };
+    void loadUnderwaterShrines(const nlohmann::json& uw);
+    const ShrineCell& shrineCell(i64 ci, i64 cj) const;
+    bool shrineCandidate(i64 ci, i64 cj, u64 salt, dvec2& out) const; // first shelf candidate of a cell (planet map only)
+    bool shrineCandidateSearch(i64 ci, i64 cj, u64 salt, dvec2& out) const;
+    bool shrineChestHost(i64 ci, i64 cj, i64& hi, i64& hj) const;    // neighbour cell holding the stone of (ci, cj)
+    const std::optional<std::pair<Placement, UnderwaterStone>>& shrineChest(i64 ci, i64 cj) const; // chest for (ci, cj)'s shrine
+    void addUnderwaterShrines(std::vector<Placement>& out, int level, i64 x0, i64 z0, i64 extent) const;
     // Patch reef mask (D-U7): 0..1, 1 on a knoll's flat top.
     float patchReef(const UnderwaterDef::Character& c, double x, double z) const;
 public:
@@ -773,6 +822,11 @@ public:
         i64vec3 anchor;      // level-0 voxels
     };
     std::vector<UnderwaterFind> underwaterFindsNear(dvec2 center, double radius) const;
+    // Sunken portal shrines (D-U9, for the portal shrines of D-P5): shrines and the stones that lead to them, in level-0
+    // voxels. Pure functions of the seed (cached per planet cell); call from the game thread or a job.
+    void underwaterShrinesNear(dvec3 center, double radius, std::vector<UnderwaterShrine>& out) const;
+    std::optional<UnderwaterShrine> underwaterShrineByName(const std::string& name) const;
+    void underwaterStonesNear(dvec3 center, double radius, std::vector<UnderwaterStone>& out) const;
 private:
     // Bed materials under water: top layer and the layer below, `fallback` = the biome's bed (sea).
     void bedMaterials(u8 waterKind, float depth, float slope, float water, double x, double z, int biome, MaterialId fallback,
@@ -868,6 +922,7 @@ private:
     struct RegionColumn {
         u8 climate = 4;
         float ground = 0.0f, beltTop = 0.0f; // surface height, height of the belt's top (level-0 voxels)
+        bool dry = false;                    // beside the chasm: lava lakes would lie open (D-H11)
     };
     RegionColumn regionColumn(i64 cx, i64 cz) const;
     // Lava as a liquid (D-H10): banks where lakes of different level or dry regions meet, streams in lava tubes, falls.
@@ -976,6 +1031,9 @@ private:
         float fallChance = 0.6f;
     } belt_;
     u64 instance_ = nextInstance(); // for thread-local memos
+    Chasms chasms_;                 // D-H11
+    vec2 chasmBelt_{0.0f};          // depth and thickness of the lava belt around a chasm (m), so its zones fit
+    void placeChasms();
     static u64 nextInstance();
     float largeFromM_ = 1e9f;                       // shallowest depth (m) where the large cavern noise can matter
     float maxAffinityDepth_ = 0.0f;                 // deepest affinityDepth of any underground biome (m)
@@ -1276,6 +1334,7 @@ private:
 
     MaterialId water_, stone_, lavaDefault_;
     MaterialId stoneDark_ = 0, stoneLight_ = 0; // replaced by the local rock in loose stones (D-G32)
+    MaterialId turfOf_ = 0; // replaced by the surface of the biome in "localGround" structures (D-G35)
     // Same look, different ice (D-W25): rivers and the sea freeze late, springs and caves never.
     MaterialId waterFlow_, waterWarm_;
     MaterialId waterOf(const Column& c, int ci) const {
@@ -1330,6 +1389,10 @@ private:
     mutable std::unordered_map<u64, std::unique_ptr<std::vector<CaveForm>>> forms_; // with links, by cell
     mutable std::mutex roomMutex_;
     mutable std::unordered_map<u64, RoomPiece> roomPieces_; // by room hash
+    mutable std::mutex shrineMutex_;
+    mutable std::unordered_map<u64, std::unique_ptr<ShrineCell>> shrineCells_;                     // D-U9
+    mutable std::unordered_map<u64, std::pair<bool, dvec2>> shrineCandidates_;
+    mutable std::unordered_map<u64, std::unique_ptr<std::optional<std::pair<Placement, UnderwaterStone>>>> shrineChests_;
     // Cave entrance parameters (voxels unless noted).
     double waterEntranceCell_ = 0; // cell of the water entrances (D-H3), 0 = none
     float waterEntranceChance_ = 0;

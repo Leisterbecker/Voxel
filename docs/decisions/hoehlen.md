@@ -207,6 +207,26 @@ Mittelhöhe jeder Region, Seen endeten an Biomgrenzen als senkrechte Wand.
 - Werkzeug `lavacheck.cpp`: Lavaanteil im Gürtel, Dichtigkeit, Kameraplätze.
 - Offen: echtes Fließen (Simulation), Schaden und Hitze, Hitzeflimmern, Klang (Blubbern, Fälle), Lava trifft Wasser.
 
+## D-H11 – Der Schlund: zwei gigantische Löcher auf dem Planeten
+Wunsch des Nutzers (2026-12-22): ein sehr seltenes Oberflächenbiom, ein gewaltiges Loch bis unter die Lava, mit sichtbaren Eingängen in Höhlen,
+Nebelschwaden, Wurzeln und Riesenpilzen, in der Größenordnung und Vielfalt von „Made in Abyss“ (eigene Gestaltung, nichts übernommen).
+„Es gibt nur 2“, zufällig verteilt.
+- **Ort** (`Chasms::place`, `placeChasms`): `count` Stellen aus dem Seed, nur nach der Planetenkarte (180–900 m hoch, ruhiges Umland, Klima mit
+  Pflanzenwuchs, mindestens 300 km vom Start, weit auseinander). Arbeit am Gelände verschiebt sie nicht. Ein sanfter Wall lenkt Flüsse um das Loch herum.
+- **Form** (`engine/world/Chasm.*`): rund 1 km breit, 4 km tief. Die Wand ist ein Abstandsfeld mit Ausbuchtungen, Pfeilern und Simsen; anders als
+  Höhlen gibt es das Loch in **allen** Ebenen, man sieht es also von weitem. Chunks nur aus Luft kosten nichts.
+- **Zonen** (`caves.json` → `chasm.zones`): Rand mit Wasserfällen, Hängewald auf Terrassen, Glutring (Lavagürtel im Anschnitt), Pilzterrassen,
+  Kahle Wand, Kristalldornen, Lichtloses Meer mit Titanengerippen. Jede hat Gestein, Simse, Bewuchs, Hängendes und eigene Inhalte (`pieces`).
+- **Öffnungen** (`mouth`): rund 150 große Seitenöffnungen mit Halle und Leuchtendem darin, von der anderen Seite aus sichtbar. Echte Höhlen
+  schneidet die Wand an, wo sie liegen. In der Nähe hat der Lavagürtel eine feste Tiefe und keine Lavaseen, damit nichts offen ausläuft.
+- **Wendelpfad**: ein Pfad vom Rand bis zum Meer, 35 km lang. Er folgt der geglätteten Wand, Höhlen und Bewuchs lassen ihn frei.
+  `chasmpath.cpp` geht ihn Meter für Meter ab.
+- **Luft** (`shaders/chasm.glsl`): Das Tageslicht nimmt mit dem sichtbaren Himmelsausschnitt ab, die Sonne fällt nur durch die Öffnung ein, Nebelbänke
+  ziehen hindurch (`mist`). Strahlen, die das Ende der Voxel erreichen, sehen den Himmel nur durch die Öffnung. Ganz unten schimmert das Meer schwach.
+- Testszene `scenes/chasm.json` mit `scenes/headless_chasm.json`, Bookmarks `schlund`, `ohnegrund`, `haengewald`, `glutring`, `pilzterrassen`,
+  `kristalldornen`, `lichtloses_meer`. Werkzeug `chasmview.cpp` (CPU-Ansicht in Sekunden).
+- Offen: Tiere und Klänge je Zone, größere Gefahr mit der Tiefe, die Unterreiche daneben, fallendes Wasser als Gischt.
+
 ## D-H12 – Hängender Bewuchs: Moos, Bartflechten und Lianen in Höhlen und an Bäumen
 Wunsch des Nutzers (2026-12-22): hängendes Moos, Lianen und hängende Vegetation, wo es Sinn ergibt. (D-H11 ist der Schlund.)
 - **Höhlen**: zwei neue Deko-Arten für die Decke in `caves.json`: `beard` (ausgefranster Vorhang aus einzelnen Strähnen) und `lianas`

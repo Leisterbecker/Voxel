@@ -262,6 +262,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Verzweigte Täler statt gerader Diagonalrinnen an Hängen (D-G30)
     - [ ] Große Ströme aus der regionalen Abflusskarte
   - [ ] Naturmonumente und Ruinen je Biom/Raum
+    - [x] Ruinen: Burgen, Kapellen, Mühlen, Wüstungen, Gräber, Menhire, Stollen, Hirtenhütten, Lager, Wegzeichen (D-G35)
+    - [ ] Naturmonumente: Geysire und Sinterterrassen, Inselberge, versteinerte Bäume
   - [ ] Meer und Küste
     - [x] Schelf, Steilküsten, Dünen, Watt, Schären, Strand je Gestein (D-G34)
     - [ ] Fjorde, Flussdeltas und Trichtermündungen
@@ -356,7 +358,10 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Nachtschwärmer: Zwergfledermaus und Glühwürmchen als Luftschwärme (D-C26)
 - [x] Blütenbesucher: Honigbiene und Erdhummel fliegen Blüten an und kehren ins Nest zurück (D-C27)
 - [x] Falter: Zitronenfalter und Tagpfauenauge, Raupen auf Pflanzen (D-C28)
-- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 4–5: Ameisen; Wolf, Luchs; weitere Zugvögel)
+- [x] Große Räuber: Wolf mit Rudeljagd (Treiber, Flankierer, Riss), Luchs mit Ansitz (D-C29)
+- [x] Meeressäuger: Schweinswal, Großer Tümmler, Buckelwal mit Atembögen, Sprüngen und Blas (D-C30)
+- [ ] Große Meerestiere: große Wale, Haie, Rochen, Quallen, Kraken, Riesenkalmar, Urhai, Seeschlange (`docs/CREATURES_PLAN.md`, Meer)
+- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Ameisen, weitere Zugvögel; Wanderungen der Wölfe über D10)
 - [x] Tiere auf Eis: Enten, Biber, Otter und Ufertiere bei zugefrorenem Wasser (`World::isIce`, D-W25, D-C22)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
 - [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)
@@ -384,7 +389,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [ ] Klettern und Leitern
 - [ ] Aussehen anpassen (Farben, Haare, Kleidung), Varianten für NPCs
 - [x] Inventar (Stapel mit Zusatz, 24 Plätze, Fenster mit Tab, Werkzeug in die Hand) und Auswahlmenü (D-P4)
-- [ ] Schnellleiste; Abbauen gibt Material, Bauen verbraucht es; Werkzeuge bestimmen das Abbautempo; Speichern
+- [x] Schnellleiste; Abbauen gibt Material (Gruppen, `assets/mining.json`), Bauen verbraucht es; Werkzeug und Härte
+      bestimmen das Abbautempo; Modi Überleben/Kreativ (D-P6)
+- [ ] Speichern (Inventar, Schreine) – wartet auf die Persistenz
 - [ ] Fähigkeiten durch Tun (`assets/skills.json`): Bergbau, Holzfällen, Bauen, Schwimmen, Klettern, Laufen
 
 ## Höhlen und Untergrund (Bereich caves, Zielbild `docs/ideas/hoehlen.md`)
@@ -404,6 +411,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       Leuchtendes (D-H5, Wunsch des Nutzers)
 - [ ] Bewuchs in Wasserhöhlen; Namen besonderer Kammern auf der Karte
 - [x] Echte Lava: Flüssigkeit mit bewegter Kruste, Seen mit Ufern, Ströme, Fälle, Obsidianränder (D-H10, Wunsch des Nutzers)
+- [x] Der Schlund: zwei gigantische Löcher mit sieben Zonen, Wendelpfad und eigener Luft (D-H11, Wunsch des Nutzers)
+- [x] Hängender Bewuchs in Höhlen und an Bäumen (D-H12, Wunsch des Nutzers)
+- [ ] Schlund: Tiere und Klänge je Zone, Gefahren nach Tiefe
 - [ ] Untergrundseen und Höhlenflüsse mit Wasser; Lava trifft Wasser; Hitze und Schaden (braucht Lebenspunkte)
 - [x] Eingänge über Wasser: Bachschwinden und Schlucklöcher mit Höhlenbach, Wasserfällen und Höhlensee, Seegrotten,
       Unterwasserhöhlen mit Luftkammer (D-H3, Wunsch des Nutzers)

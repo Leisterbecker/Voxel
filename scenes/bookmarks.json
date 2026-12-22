@@ -26,6 +26,13 @@
     {"name":"laternengarten","pos": [-254.95,133.70,-74.95],"look":[158,0],"hour":12.0,"note":"Laternengarten (D-H5)"},
     {"name":"spinnennest","pos": [230.05,11.00,95.05],"look":[120,0],"hour":12.0,"note":"Spinnennest (D-H5)"},
     {"name":"lavakruste","pos": [295.05, -214.1, 65.05],"look":[-4, 0],"hour":12.0,"note":"Rissige Kruste (D-H5)"},
+    {"name":"schlund","pos": [315900.9, 900.5, -2439649.1],"look":[-73, -22],"hour":13.0,"note":"Der Schlund: Rand, hier beginnt der Wendelpfad (D-H11)"},
+    {"name":"ohnegrund","pos": [-2323493.0, 616.1, 988172.8],"look":[-74, -22],"hour":13.0,"note":"Der Ohnegrund: der zweite Schlund (D-H11)"},
+    {"name":"haengewald","pos": [315841.9, 594.5, -2439787.1],"look":[-89, -12],"hour":13.0,"note":"Schlund, Haengewald, 320 m tief"},
+    {"name":"glutring","pos": [315590.7, 214.5, -2439354.9],"look":[-21, -8],"hour":13.0,"note":"Schlund, Glutring mit Lavafaellen, 700 m tief"},
+    {"name":"pilzterrassen","pos": [315834.0, -385.5, -2439613.5],"look":[-66, -5],"hour":13.0,"note":"Schlund, Pilzterrassen, 1300 m tief"},
+    {"name":"kristalldornen","pos": [315424.5, -1885.5, -2440185.3],"look":[-179, -5],"hour":13.0,"note":"Schlund, Kristalldornen, 2800 m tief"},
+    {"name":"lichtloses_meer","pos": [315674.5, -2985.5, -2439142.2],"look":[-21, -6],"hour":13.0,"note":"Schlund, Lichtloses Meer mit Titanengerippen, 3900 m tief"},
     {"name":"lavafall","pos": [-53.15, -170.5, 79.65],"look":[136, 1],"hour":12.0,"note":"Lavafall aus der Decke in einen Lavasee (D-H10)"},
     {"name":"lavastrom","pos": [-85.95, -230.1, -212.15],"look":[-12, -12],"hour":12.0,"note":"Lavastrom in einer Lavaroehre (D-H10)"},
     {"name":"magmatiefe","pos": [126.75, -243.1, 111.55],"look":[177, 2],"hour":12.0,"note":"Magmatiefe mit Lavasee und Lavafall (D-H10)"},
@@ -94,10 +101,18 @@
     {"name":"lagune","pos": [336890.0, -1.9, 629700.0],"look":[90, -15],"hour":12.0,"note":"Lagune mit Korallensand und Seegras (D-U7)"},
     {"name":"korallengarten","pos": [338750.0, -10.0, 630712.0],"look":[90, -12],"hour":12.0,"note":"Korallengarten mit Fleckenriffen (D-U7)"},
     {"name":"riffgrotte","pos": [338274.4, -8.1, 630980.3],"look":[90, -6],"hour":12.0,"note":"In einer Riffgrotte, Blick durch die Öffnung (D-U7)"},
+    {"name":"tangfurt","pos": [395731.0,-11.0,-40770.0],"look":[90.0,6.0],"hour":12.0,"note":"Versunkener Portalschrein der Tangfurt, 396 km O (D-U9)"},
     {"name": "duenen", "pos": [8522, 6.1, 1600], "look": [35, -6], "hour": 11.0, "note": "Duenen am Strand, 9 km suedoestlich vom Start (D-G34)"},
     {"name": "kreidekueste", "pos": [-100690, 24.0, -64440], "look": [80, 4], "hour": 11.0, "note": "Kreidefelsen mit freistehenden Tuermen, 120 km westlich (D-G34)"},
     {"name": "schaeren", "pos": [-98750, 114.3, -52000], "look": [-55, -12], "hour": 11.0, "note": "Schaeren vor einer Granitkueste, 112 km westlich (D-G34)"},
     {"name": "watt", "pos": [12600, 55.3, 22750], "look": [50, -12], "hour": 11.0, "note": "Watt und Sandbaenke, 26 km suedoestlich (D-G34)"},
-    {"name": "basaltkueste", "pos": [304740, 14.0, 6860], "look": [150, 0], "hour": 11.0, "note": "Basaltklippen am Meer, 305 km oestlich (D-G34)"}
+    {"name": "basaltkueste", "pos": [304740, 14.0, 6860], "look": [150, 0], "hour": 11.0, "note": "Basaltklippen am Meer, 305 km oestlich (D-G34)"},
+    {"name": "burgruine", "pos": [2925.8, 234.4, -2620.2], "look": [-150.5, -4.3], "hour": 10.0, "note": "Burgruine auf der Kuppe, 3,9 km nordoestlich (D-G35)"},
+    {"name": "gipfelburg", "pos": [23522.7, 1498.4, -27848.4], "look": [-63.4, -11.8], "hour": 10.0, "note": "Burgruine auf dem Schiefergrat (D-G35)"},
+    {"name": "kapelle", "pos": [1514.1, 223.9, -1291.8], "look": [15.9, 7.0], "hour": 10.0, "note": "Kapellenruine mit Friedhof (D-G35)"},
+    {"name": "wassermuehle", "pos": [2320.3, 250.9, 664.8], "look": [129.8, 1.8], "hour": 10.0, "note": "Verfallene Muehle am Bach (D-G35)"},
+    {"name": "wuestung", "pos": [4858.7, 90.9, 2569.7], "look": [100.5, -14.3], "hour": 10.0, "note": "Verlassenes Dorf, 5,5 km suedoestlich (D-G35)"},
+    {"name": "stollen", "pos": [23179.3, 1036.7, -26694.5], "look": [28.3, -5.8], "hour": 10.0, "note": "Alter Stollen im Schieferland (D-G35)"},
+    {"name": "hirtenhuette", "pos": [10991.8, 3345.2, 266667.0], "look": [-31.0, -16.0], "hour": 10.0, "note": "Hirtenhuette mit Pferch im Hochgebirge (D-G35)"}
   ]
 }

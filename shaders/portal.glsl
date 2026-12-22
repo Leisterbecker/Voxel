@@ -24,17 +24,23 @@ PortalHit portalHit(vec3 ro, vec3 rd) {
     vec3 n = vec3(U.portalAxis.x, 0.0, U.portalAxis.y), c = U.portalPos.xyz;
     float side = dot(ro - c, n) < 0.0 ? -1.0 : 1.0, dn = dot(rd, n);
     if (dn * side >= -1e-5) return h;
-    c += n * (side * 0.06 / U.camPos.w);
+    c += n * (side * 0.12 / U.camPos.w);
     float t = dot(c - ro, n) / dn;
     if (t <= 0.0) return h;
     h.right = vec3(-n.z, 0.0, n.x); // of someone who steps out of the portal: left of the one who looks in
     vec3 p = ro + rd * t - c;
     vec2 q = vec2(dot(p, h.right), p.y), hs = U.portalAxis.zw;
     if (any(greaterThan(abs(q), hs))) return h;
+    float rim = min(hs.x - abs(q.x), hs.y - abs(q.y));
+    if (U.portalInfo.z > 0.5) { // round arch on top
+        float spring = hs.y - hs.x;
+        rim = q.y > spring ? hs.x - length(vec2(q.x, q.y - spring)) : min(hs.x - abs(q.x), q.y + hs.y);
+        if (rim < 0.0) return h;
+    }
     h.hit = true;
     h.t = t;
     h.at = q * U.camPos.w;
-    h.rim = min(hs.x - abs(q.x), hs.y - abs(q.y)) * U.camPos.w;
+    h.rim = rim * U.camPos.w;
     return h;
 }
 
@@ -172,7 +178,7 @@ vec3 portalShade(PortalHit h, vec3 rd) {
     float light = 0.35 + 0.65 * clamp(dot(skyAmbient(), vec3(0.4)), 0.0, 1.0); // visible by day, no glare at night
     vec3 col = veil * light;
     // It clears from the middle.
-    float clear = U.portalInfo.x > 1.5 ? smoothstep(0.0, 0.35, open * 1.7 - 0.55 * r - 0.12 * swirl) : 0.0;
+    float clear = U.portalInfo.x > 1.5 ? smoothstep(0.0, 0.35, open * 1.7 - 0.74 * r / (U.portalAxis.w * U.camPos.w) * 0.85 - 0.12 * swirl) : 0.0;
     if (clear > 0.0) {
         vec3 dir = normalize(rd + (h.right * bend.x + vec3(0.0, bend.y, 0.0)) * amount);
         vec2 cs = U.portalMap.xy;

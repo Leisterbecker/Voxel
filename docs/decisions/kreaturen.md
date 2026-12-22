@@ -283,3 +283,24 @@ langsamer Flügelschlag, lange Sitzzeiten und eine Pose, in der die Flügel beim
 fliegt nicht; statt einer neuen Fortbewegung sitzt jedes Mitglied fest auf dem obersten Pflanzenvoxel in seiner Nähe (`babyCrawls`). Das ist
 genug, weil Raupen sich im Spielmaßstab kaum sichtbar bewegen; Futterpflanzen (Brennnessel, Faulbaum) gibt es noch nicht, deshalb taugt jede
 Pflanze. Das Flügelmuster ist eine Funktion je Art (`appearance.pattern`), nicht ein Bild, damit es bei jeder Modellvoxelgröße gleich bleibt.
+
+## D-C29 – Rudeljagd als geteilte Beute mit zwei Rollen, Ansitz als Ruheort
+Eine Gruppenjagd mit Koordinator, Plan und Positionen je Tier wäre viel Code für wenige, seltene Tiere. Stattdessen teilt das Rudel nur
+eine Sache, die Beute (eine kleine Tabelle je Gruppe), und jedes Tier entscheidet weiter selbst: Die Hälfte flankiert auf die abgewandte
+Seite, die andere wartet am Rand der Sprintweite, und sobald irgendwer angreift oder die Beute flieht, greifen alle an. Das ergibt Treiben
+und Umstellen, ohne dass ein Wolf den anderen steuert, und die Utility-AI wägt die Jagd weiter gegen Flucht und Ruhe ab. Der Riss ist
+ebenfalls ein Gruppenwert, so frisst das Rudel gemeinsam, und die Reste ziehen wie bisher Krähen an. Große Beute bekommt eine Chance, sich
+loszureißen (`overpower`), damit Wölfe nicht jeden Hirsch reißen. Der Luchs braucht keine neue Aktion: Seine Lauer ist eine Ruhe mit
+`lookout`, die die höchste Stelle der Umgebung sucht; von dort sieht er weit, und Tarnung (`stealth`) und Sprint tun den Rest. Die weiten
+Wanderungen der Wölfe gehören zur mittleren Simulationsstufe (D10) und bleiben offen; bis dahin sind Wölfe selten und besiedeln wie alle
+Tiere ihre Zellen in Spielernähe.
+
+## D-C30 – Meeressäuger als Schwärme mit Atembögen, große Körper aus Teilen
+Wale und Delfine bewegen sich wie Fischschwärme (D-C25), nur im Meer statt in Teichen, deshalb keine neue Fortbewegung: Das Meer ist
+ein Lebensraum (`sea`) mit Mindesttiefe, und ein Mitglied unterscheidet sich vom Fisch nur dadurch, dass es atmen muss. Das Auftauchen ist
+ein Bogen je Mitglied mit eigener Uhr, zurück in die Ausgangstiefe; so tauchen Gruppen nacheinander auf, und der Spieler sieht Rücken,
+Finnen, Sprünge und den Blas, ohne dass jemand die Oberfläche planen muss. Der Blas ist kein Partikeleffekt, sondern ein Körperteil aus
+weißen Voxeln, das beim Auftauchen wächst; das braucht nichts vom Renderer. Große Körper bestehen aus mehreren Teilen, weil ein
+Instanzmodell höchstens 64 Voxel je Achse hat; die Teile geben zugleich die Biegung beim Schwimmen. Die Instanz-Ids der Mitglieder haben
+deshalb Platz für acht Teile, und das Laden prüft die Teilgröße, statt einen zu großen Teil stillschweigend nicht zu zeichnen. Größen
+sind echt (Schweinswal 1,6 m, Tümmler 2,8 m, Buckelwal 13,5 m).

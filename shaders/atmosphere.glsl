@@ -832,9 +832,24 @@ float skyHazeDistance(vec3 rd) {
 
 float skyJitter = 0.5; // per pixel and frame, set by raymarch.comp (dithers the steps of the northern lights)
 
+// Down in the chasm (D-H11) the voxels end long before its rim: rays that miss the opening far above see no sky.
+// Rays start near the camera compared to the depth; higher up the wall itself hides the sky from secondary rays.
+// At the bottom the sea itself gleams a little, the only light besides what grows there.
+vec3 chasmGlow() { return U.chasmAir.z < 0.5 ? vec3(0.0) : vec3(0.006, 0.026, 0.030) * smoothstep(0.6, 0.95, U.chasm.y / max(U.chasmAir.y, 1.0)); }
+// Horizontal reach of the hole and the halls beside it (radii): deep down it is far wider than at the rim.
+float chasmReach() { return mix(1.3, 2.4, smoothstep(150.0, 400.0, U.chasm.y)); }
+bool chasmSeesSky(vec3 rd, bool secondary) {
+    if (U.chasmAir.z < 0.5) return true;
+    if (secondary && rd.y < 0.0) return false; // no light from below, in or beside it
+    if (U.chasm.y < (secondary ? 500.0 : 20.0) || length(U.chasm.xz) > U.chasm.w * max(chasmReach(), 1.5)) return true;
+    if (rd.y <= 0.0) return false;
+    return length(rd.xz * (U.chasm.y / rd.y) - U.chasm.xz) < U.chasm.w * mix(1.35, 1.0, clamp(U.chasm.y / 1200.0, 0.0, 1.0));
+}
+
 // Sky radiance. `sunDisk` = 0 leaves out the sun disc, moon and stars (indirect rays sample the sun separately)
 // and uses cheaper clouds.
 vec3 skyColor(vec3 rd, float sunDisk) {
+    if (!chasmSeesSky(rd, sunDisk == 0.0)) return chasmGlow() * (sunDisk == 0.0 ? 1.0 : 0.25);
     vec3 col = skyViewRadiance(rd) + A.airglow.rgb;
     vec3 camW = cameraWorldMeters();
     float night = A.storm.w;
@@ -1062,10 +1077,12 @@ vec3 applyRainbow(vec3 col, vec3 rd, float t1, ivec2 px) {
     return col + U.sunColor.rgb * bow * (lit * A.optics.x);
 }
 
+#include "chasm.glsl"
+
 // Analytic haze + fog between distances t0 and t1 (meters) along rd: color behind * transmittance + in-scatter.
 // Haze takes the horizon color of the sky; ground fog is lit by the sun (not shadowed here, except by clouds) and
 // the sky. volumetric.comp handles the shadowed part near the camera.
-vec3 applyAerial(vec3 col, vec3 rd, float t0, float t1) {
+vec3 openAerial(vec3 col, vec3 rd, float t0, float t1) {
     if (t1 <= t0) return col;
     vec3 camW = cameraWorldMeters();
     float tauH = A.haze.x * profileIntegral(camW.y, rd.y, t0, t1, hazeBase(), A.haze.y);
@@ -1079,4 +1096,12 @@ vec3 applyAerial(vec3 col, vec3 rd, float t0, float t1) {
     }
     float T = exp(-tau);
     return col * T + (1.0 - T) * (hazeSrc * tauH + fogSrc * tauF) / tau;
+}
+vec3 applyAerial(vec3 col, vec3 rd, float t0, float t1, float jitter) {
+    float a, b;
+    if (!chasmSegment(rd, t1, a, b) || b <= t0) return openAerial(col, rd, t0, t1);
+    a = max(a, t0);
+    col = openAerial(col, rd, b, t1);
+    col = chasmAerial(col, rd, a, b, jitter);
+    return openAerial(col, rd, t0, a);
 }
