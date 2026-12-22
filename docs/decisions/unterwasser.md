@@ -90,3 +90,55 @@ Chunkgrenzen abgeschnitten.
 Das Meer war mit dem Medium aus D-R19 (`media.types.sea`, Streuung 0,14/0,25/0,36 je m) in 15–20 m Tiefe auf ≈ 10 m
 Sicht so trüb, dass Wracks nicht zu sehen waren; jetzt Streuung 0,05/0,08/0,11 und etwas weniger Absorption
 (≈ 25 m Sicht im Blau), der blaue Ton bleibt. Testszene `scenes/wrecks.json`, Bookmarks `kogge`, `turm_im_meer`.
+
+## D-U7 – Warmes Meer: Saumriff, Lagune, Korallengarten
+Die Meeres-Charaktere bekommen ein **Fenster der Wassertemperatur** (`sea.characters[].temperature`, weicher Rand
+`temperatureFade` 1,5 °C). Die Temperatur ist das Jahresmittel der Planetenkarte, zurückgerechnet auf Meereshöhe
+(`seaTemperature`, ohne Planetenkarte `temperatureWithoutPlanet` = 10 °C). Außerhalb seines Fensters hat ein Charakter
+das Gewicht 0 und keinen Anteil am Rauschfeld. Die kühlen Charaktere aus D-U5 reichen bis 20 °C, die warmen beginnen
+dort; zwischen ≈ 18,5 und 21,5 °C mischen sich beide. Steile Hänge nehmen den Charakter mit `onSteep` und dem größten
+Gewicht (kühl: Felsgrund, warm: Saumriff). Vor dem Start (≈ 7 °C) ändert sich nichts: Chunk-Hash (`uwhash`) und ein Hash
+über Höhe, Charakter und `inside` des E2-Streifens (`docs/history/underwater/tools/seahash.cpp`) sind bitgleich.
+Warme Küsten mit Schelf liegen ≈ 600–850 km südöstlich des Starts (`warmfind.cpp`), Testorte an der Monsunküste
+(≈ 337 km O, 630 km S, 26 °C).
+**Saumriff** (`fringe`): Wo der Grund flacher als die Riffkante `edge` (7 m ± 2,5 m Rauschen) war, wird er zu einem
+Riffdach in `crest` (1,4 m, nie über `keepTop`) aufgebaut, mit einer flachen Rinne dahinter (`moat`) und rauer
+Oberfläche; seewärts fällt die Riffwand `wall`-mal so steil wie der Hang zurück auf den alten Grund. Gratiges Rauschen
+schneidet Sandrinnen in die Kante (`groove*`, Sporn-und-Rinne). Die Entfernung zur Küste kommt aus der Tiefe – keine
+Schnittstelle zu worldgen nötig. Riffkalk, Korallenbruch, Flecken in Korallenfarben (aus der Ferne, wenn die Modelle
+der Bodenebene schon fehlen). **Lagune**: heller Korallensand mit Rippeln und Dünen, Seegraswiesen, wenige Fleckenriffe,
+große Korallenköpfe (Bommies, Ebene `large`), Seegurken, Riesenmuscheln. **Korallengarten**: dichte Fleckenriffe
+(`patchReefs`: Hügel mit flachem Dach, Anteil `share`, Höhe `height`, Dachmaterial `top`/`alt`) im Sand.
+Flora-Einträge können mit `"reef": "on"|"off"` auf die Fleckenriffe oder den Sand daneben beschränkt werden.
+Modelle in `engine/world/UnderwaterReef.cpp`, aufgebaut aus Zeichenfunktionen je Wuchsform: Geweihkorallen (Äste mit
+Spitzen in Kontrastfarbe), Elchgeweihkoralle (breite, flache Schaufeln, im Flachen), Tischkoralle (Stiel, schüsselförmige
+Platte mit hellem Rand, manchmal zwei Etagen), Salatkoralle (gewellte Blattwirbel), Hirnkoralle (Kuppel mit Rinnen-
+Labyrinth), Säulenkoralle, Porenkoralle, Fächerkoralle (Spitzennetz in einer Ebene), Peitschenkorallen, Weichkorallen,
+bunte Anemonen, Röhren- und Fassschwämme, Riesenmuschel (gewellte Lippe, farbiger Mantel; selten mit leuchtender Perle,
+Fundort „Riesenmuschel mit Perle“), Seegurken, abgestorbene Korallen. **Korallenstock** (`uw_coral_mound`, 1–2 m) und
+**Korallenkopf** (`uw_bommie` = derselbe Generator mit `bommie`, 4–10 m): ein Felskern mit farbiger Kruste, besetzt mit
+10–45 Kolonien verschiedener Wuchsformen – so entsteht die Dichte und Vielfalt eines echten Riffs. Farben aus Paletten
+je Wuchsform (`colors`, `tips`, `rims` … in `params` überschreibbar), damit eine Art in mehreren Farbformen vorkommt;
+kräftige, gesättigte Töne, weil das Wasser Rot schluckt. Rückmeldung des Nutzers (22.12.): erste Fassung zu farblos,
+zu klein, zu gleichförmig → Paletten, größere Modelle, Stöcke und Köpfe, neue Wuchsformen.
+**Riffbogen, Überhang, Riffgrotte** (Wunsch des Nutzers): `uw_reef_arch` (zwei Pfeiler aus Riffkalk mit Bogen, 2,5–5 m
+Spannweite, ein Durchgang), `uw_reef_overhang` (Hügel mit vorspringendem Sims über einer Nische), `uw_reef_grotto`
+(großer Korallenkopf mit gebogener Durchschwimmhöhle, Kammer in der Mitte, manchmal ein Lichtloch). Oben besiedelt wie
+die Köpfe, an Decken und Wänden hängen Schwämme, Weichkorallen, Anemonen und Peitschen (`underside`). Das sind Modelle
+auf dem Grund, gewachsen aus Riffkalk und Korallen – Hohlräume im anstehenden Gestein bleiben bei caves (D-U1).
+Ebene `large`, selten (≈ 0,002–0,006 je 7-m-Zelle); Bögen und Grotten sind Fundorte („Riffbogen“, „Riffgrotte“).
+≈ 40 neue Materialien am Ende von `materials.json` (harte Korallen `stone`, Weichkorallen, Fächer, Anemonen und
+Peitschen `plant`/`foliage`). Wasser über den warmen Charakteren: Medium `tropical` (`media.seaCharacters`, sehr klar,
+türkis), gewählt in `waterAt` nach dem Meeres-Charakter.
+Testszene `scenes/reef.json`, Bookmarks `saumriff`, `lagune`, `korallengarten`, `riffgrotte`; Werkzeuge `warmfind.cpp`, `seanear.cpp`,
+`sealine.cpp` (Tiefenprofil mit Charakter), `reefcount.cpp` (Riffmaterialien um einen Punkt).
+Später: Atolle und Barriereriffe mit echter Lagune dahinter brauchen Seeberge bzw. Inseln aus der Planetenkarte (E5).
+
+## D-U8 – Farbinseln in den Nordseeriffen
+Wunsch des Nutzers (22.12.): Die kühlen Felsriffe (D-U5) bleiben meist gedämpft – Tang, Rotalgen, graue Felsen –, aber
+nicht überall. Stellenweise stehen Farbinseln: **Juwelenanemonen** (Pink, Grün, Violett, Orange), **Tote Mannshand**
+(Weichkoralle, Orange und Weiß) und **bunte Schwämme** (Orange, Gelb, Rot). Es sind die Generatoren des warmen Meeres
+(D-U7) mit eigenen Paletten und kleineren Maßen (`uw_jewel_anemones`, `uw_dead_mans_fingers`, `uw_cold_sponges`).
+Sehr starkes Gruppieren (`clump` 0,95–0,97, Gruppen 16–22 m) lässt sie fast nur in Flecken wachsen; dort stehen sie
+in der Liste vor dem Tang und verdrängen ihn, außerhalb bleibt ihr Gewicht bei ≈ 3–5 %. Die Platzierung der übrigen
+Riff-Flora verschiebt sich dadurch leicht (gewollt); Grundform und Material sind unverändert.

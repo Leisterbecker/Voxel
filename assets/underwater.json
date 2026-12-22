@@ -62,6 +62,18 @@
      0.08,
      0.11
     ]
+   },
+   "tropical": {
+    "absorb": [
+     0.2,
+     0.035,
+     0.025
+    ],
+    "scatter": [
+     0.012,
+     0.022,
+     0.03
+    ]
    }
   },
   "river": "river",
@@ -78,7 +90,13 @@
    "krummholz": "alpine",
    "tundra": "alpine",
    "glacier": "alpine"
-  }
+  },
+  "seaCharacters": {
+   "saumriff": "tropical",
+   "lagune": "tropical",
+   "korallengarten": "tropical"
+  },
+  "//seaCharacters": "Meer-Charaktere mit eigenem Wasser (D-U7), sonst \"sea\"."
  },
  "bed": {
   "//": "Bodenmaterial unter Wasser: Fluss, See (inkl. Altarme), sonst (Meer, Bach am Meer) je Oberflächenbiom; Mikrobiome erben vom Biom.",
@@ -838,6 +856,46 @@
    "emerge": true
   },
   {
+   "structure": "uw_jewel_anemones",
+   "in": [
+    "riff"
+   ],
+   "depth": [
+    3,
+    35
+   ],
+   "density": 0.35,
+   "cluster": 22,
+   "clump": 0.97
+  },
+  {
+   "structure": "uw_dead_mans_fingers",
+   "in": [
+    "riff"
+   ],
+   "depth": [
+    5,
+    40
+   ],
+   "density": 0.25,
+   "cluster": 18,
+   "clump": 0.95
+  },
+  {
+   "structure": "uw_cold_sponges",
+   "in": [
+    "riff",
+    "misch"
+   ],
+   "depth": [
+    6,
+    50
+   ],
+   "density": 0.15,
+   "cluster": 16,
+   "clump": 0.95
+  },
+  {
    "structure": "uw_kelp",
    "in": [
     "riff"
@@ -1218,11 +1276,588 @@
    "density": 4e-05,
    "layer": "small",
    "find": "Schatztruhe"
+  },
+  {
+   "structure": "uw_coral_elkhorn",
+   "in": [
+    "saumriff"
+   ],
+   "depth": [
+    1.2,
+    6
+   ],
+   "density": 0.06,
+   "cluster": 10
+  },
+  {
+   "structure": "uw_coral_branching",
+   "in": [
+    "saumriff"
+   ],
+   "depth": [
+    1.2,
+    16
+   ],
+   "density": 0.18,
+   "cluster": 8
+  },
+  {
+   "structure": "uw_coral_brain",
+   "in": [
+    "saumriff"
+   ],
+   "depth": [
+    1.2,
+    22
+   ],
+   "density": 0.06
+  },
+  {
+   "structure": "uw_soft_coral",
+   "in": [
+    "saumriff"
+   ],
+   "depth": [
+    2,
+    30
+   ],
+   "density": 0.08,
+   "cluster": 6
+  },
+  {
+   "structure": "uw_reef_anemones",
+   "in": [
+    "saumriff"
+   ],
+   "depth": [
+    1.2,
+    20
+   ],
+   "density": 0.05
+  },
+  {
+   "structure": "uw_coral_lettuce",
+   "in": [
+    "saumriff"
+   ],
+   "depth": [
+    3,
+    20
+   ],
+   "density": 0.04
+  },
+  {
+   "structure": "uw_coral_pillar",
+   "in": [
+    "saumriff"
+   ],
+   "depth": [
+    2,
+    15
+   ],
+   "density": 0.03
+  },
+  {
+   "structure": "uw_sea_whips",
+   "in": [
+    "saumriff"
+   ],
+   "depth": [
+    6,
+    40
+   ],
+   "density": 0.04
+  },
+  {
+   "structure": "uw_tube_sponges",
+   "in": [
+    "saumriff"
+   ],
+   "depth": [
+    6,
+    45
+   ],
+   "density": 0.05
+  },
+  {
+   "structure": "uw_dead_coral",
+   "in": [
+    "saumriff"
+   ],
+   "depth": [
+    1.2,
+    6
+   ],
+   "density": 0.02
+  },
+  {
+   "structure": "uw_giant_clam",
+   "in": [
+    "saumriff"
+   ],
+   "depth": [
+    1.5,
+    15
+   ],
+   "density": 0.012
+  },
+  {
+   "structure": "uw_giant_clam_pearl",
+   "in": [
+    "saumriff",
+    "lagune"
+   ],
+   "depth": [
+    2,
+    15
+   ],
+   "density": 0.0006,
+   "find": "Riesenmuschel mit Perle"
+  },
+  {
+   "structure": "uw_coral_branching",
+   "in": [
+    "korallengarten",
+    "lagune"
+   ],
+   "depth": [
+    1.2,
+    25
+   ],
+   "density": 0.22,
+   "reef": "on",
+   "cluster": 6
+  },
+  {
+   "structure": "uw_coral_brain",
+   "in": [
+    "korallengarten",
+    "lagune"
+   ],
+   "depth": [
+    1.2,
+    25
+   ],
+   "density": 0.08,
+   "reef": "on"
+  },
+  {
+   "structure": "uw_soft_coral",
+   "in": [
+    "korallengarten",
+    "lagune"
+   ],
+   "depth": [
+    1.5,
+    30
+   ],
+   "density": 0.1,
+   "reef": "on"
+  },
+  {
+   "structure": "uw_reef_anemones",
+   "in": [
+    "korallengarten",
+    "lagune"
+   ],
+   "depth": [
+    1.2,
+    25
+   ],
+   "density": 0.06,
+   "reef": "on"
+  },
+  {
+   "structure": "uw_coral_lettuce",
+   "in": [
+    "korallengarten",
+    "lagune"
+   ],
+   "depth": [
+    2,
+    25
+   ],
+   "density": 0.05,
+   "reef": "on"
+  },
+  {
+   "structure": "uw_coral_pillar",
+   "in": [
+    "korallengarten"
+   ],
+   "depth": [
+    2,
+    20
+   ],
+   "density": 0.04,
+   "reef": "on"
+  },
+  {
+   "structure": "uw_tube_sponges",
+   "in": [
+    "korallengarten"
+   ],
+   "depth": [
+    5,
+    40
+   ],
+   "density": 0.05,
+   "reef": "on"
+  },
+  {
+   "structure": "uw_sea_whips",
+   "in": [
+    "korallengarten"
+   ],
+   "depth": [
+    5,
+    40
+   ],
+   "density": 0.03,
+   "reef": "on"
+  },
+  {
+   "structure": "uw_seagrass",
+   "in": [
+    "lagune"
+   ],
+   "depth": [
+    1.2,
+    8
+   ],
+   "density": 0.45,
+   "reef": "off",
+   "cluster": 14
+  },
+  {
+   "structure": "uw_seagrass",
+   "in": [
+    "korallengarten"
+   ],
+   "depth": [
+    1.2,
+    8
+   ],
+   "density": 0.1,
+   "reef": "off",
+   "cluster": 14
+  },
+  {
+   "structure": "uw_sea_cucumbers",
+   "in": [
+    "lagune",
+    "korallengarten"
+   ],
+   "depth": [
+    1.5,
+    30
+   ],
+   "density": 0.025,
+   "reef": "off"
+  },
+  {
+   "structure": "uw_giant_clam",
+   "in": [
+    "lagune",
+    "korallengarten"
+   ],
+   "depth": [
+    1.5,
+    15
+   ],
+   "density": 0.008,
+   "reef": "off"
+  },
+  {
+   "structure": "uw_reef_anemones",
+   "in": [
+    "lagune"
+   ],
+   "depth": [
+    1.2,
+    15
+   ],
+   "density": 0.02,
+   "reef": "off"
+  },
+  {
+   "structure": "uw_coral_branching",
+   "in": [
+    "lagune"
+   ],
+   "depth": [
+    1.5,
+    12
+   ],
+   "density": 0.03,
+   "reef": "off",
+   "cluster": 10
+  },
+  {
+   "structure": "uw_coral_mound",
+   "in": [
+    "saumriff"
+   ],
+   "depth": [
+    1.5,
+    25
+   ],
+   "density": 0.12,
+   "layer": "small"
+  },
+  {
+   "structure": "uw_coral_table",
+   "in": [
+    "saumriff"
+   ],
+   "depth": [
+    2,
+    18
+   ],
+   "density": 0.12,
+   "layer": "small"
+  },
+  {
+   "structure": "uw_coral_massive",
+   "in": [
+    "saumriff"
+   ],
+   "depth": [
+    1.2,
+    30
+   ],
+   "density": 0.06,
+   "layer": "small"
+  },
+  {
+   "structure": "uw_sea_fan",
+   "in": [
+    "saumriff"
+   ],
+   "depth": [
+    5,
+    45
+   ],
+   "density": 0.14,
+   "layer": "small"
+  },
+  {
+   "structure": "uw_barrel_sponge",
+   "in": [
+    "saumriff"
+   ],
+   "depth": [
+    10,
+    50
+   ],
+   "density": 0.06,
+   "layer": "small"
+  },
+  {
+   "structure": "uw_coral_mound",
+   "in": [
+    "korallengarten",
+    "lagune"
+   ],
+   "depth": [
+    1.5,
+    30
+   ],
+   "density": 0.25,
+   "layer": "small",
+   "reef": "on"
+  },
+  {
+   "structure": "uw_coral_table",
+   "in": [
+    "korallengarten",
+    "lagune"
+   ],
+   "depth": [
+    2,
+    20
+   ],
+   "density": 0.1,
+   "layer": "small",
+   "reef": "on"
+  },
+  {
+   "structure": "uw_coral_massive",
+   "in": [
+    "korallengarten",
+    "lagune"
+   ],
+   "depth": [
+    1.2,
+    30
+   ],
+   "density": 0.08,
+   "layer": "small",
+   "reef": "on"
+  },
+  {
+   "structure": "uw_sea_fan",
+   "in": [
+    "korallengarten"
+   ],
+   "depth": [
+    5,
+    40
+   ],
+   "density": 0.08,
+   "layer": "small",
+   "reef": "on"
+  },
+  {
+   "structure": "uw_coral_mound",
+   "in": [
+    "korallengarten",
+    "lagune"
+   ],
+   "depth": [
+    2,
+    25
+   ],
+   "density": 0.025,
+   "layer": "small",
+   "reef": "off"
+  },
+  {
+   "structure": "uw_barrel_sponge",
+   "in": [
+    "korallengarten"
+   ],
+   "depth": [
+    8,
+    45
+   ],
+   "density": 0.012,
+   "layer": "small",
+   "reef": "off"
+  },
+  {
+   "structure": "uw_bommie",
+   "in": [
+    "saumriff"
+   ],
+   "depth": [
+    6,
+    30
+   ],
+   "density": 0.02,
+   "layer": "large"
+  },
+  {
+   "structure": "uw_bommie",
+   "in": [
+    "lagune"
+   ],
+   "depth": [
+    3,
+    15
+   ],
+   "density": 0.05,
+   "layer": "large",
+   "reef": "off"
+  },
+  {
+   "structure": "uw_bommie",
+   "in": [
+    "korallengarten"
+   ],
+   "depth": [
+    4,
+    25
+   ],
+   "density": 0.03,
+   "layer": "large",
+   "reef": "off"
+  },
+  {
+   "structure": "uw_reef_overhang",
+   "in": [
+    "saumriff"
+   ],
+   "depth": [
+    4,
+    25
+   ],
+   "density": 0.006,
+   "layer": "large"
+  },
+  {
+   "structure": "uw_reef_arch",
+   "in": [
+    "saumriff"
+   ],
+   "depth": [
+    5,
+    25
+   ],
+   "density": 0.003,
+   "layer": "large",
+   "find": "Riffbogen"
+  },
+  {
+   "structure": "uw_reef_grotto",
+   "in": [
+    "saumriff"
+   ],
+   "depth": [
+    6,
+    25
+   ],
+   "density": 0.002,
+   "layer": "large",
+   "find": "Riffgrotte"
+  },
+  {
+   "structure": "uw_reef_arch",
+   "in": [
+    "lagune",
+    "korallengarten"
+   ],
+   "depth": [
+    4,
+    20
+   ],
+   "density": 0.002,
+   "layer": "large",
+   "reef": "off",
+   "find": "Riffbogen"
+  },
+  {
+   "structure": "uw_reef_grotto",
+   "in": [
+    "lagune",
+    "korallengarten"
+   ],
+   "depth": [
+    5,
+    25
+   ],
+   "density": 0.002,
+   "layer": "large",
+   "reef": "off",
+   "find": "Riffgrotte"
+  },
+  {
+   "structure": "uw_reef_overhang",
+   "in": [
+    "korallengarten"
+   ],
+   "depth": [
+    3,
+    25
+   ],
+   "density": 0.003,
+   "layer": "large",
+   "reef": "off"
   }
  ],
- "//flora": "Unterwasserflora (D-U4): Kandidaten der Vegetationsebenen im Wasser, die das Schilf der Biome frei lässt; in: Seecharaktere, river, sea, lake; depth in m; density je Zelle; cluster m; alongFlow = Modell-+x flussabwärts. Untergetauchte Flora wird am Spiegel abgeschnitten; emerge = darf herausragen (Steine, Stämme). find = Fundort (Wrack, Ruine) mit deutschem Namen, abrufbar über underwaterFindsNear (D-U6).",
+ "//flora": "Unterwasserflora (D-U4): Kandidaten der Vegetationsebenen im Wasser, die das Schilf der Biome frei lässt; in: Seecharaktere, river, sea, lake; depth in m; density je Zelle; cluster m; alongFlow = Modell-+x flussabwärts. Untergetauchte Flora wird am Spiegel abgeschnitten; emerge = darf herausragen (Steine, Stämme). find = Fundort (Wrack, Ruine) mit deutschem Namen, abrufbar über underwaterFindsNear (D-U6). Warmes Meer (D-U7): reef = \"on\" nur auf Fleckenriffen, \"off\" nur daneben im Sand.",
  "sea": {
-  "//": "Meeresgrund (D-U5): ein Rauschfeld (characterScale m) wählt Felsgrund, Sandgrund oder Mischgrund; steile Hänge sind immer Fels. reef/ripple/dune in m formen den Grund unterhalb von shape.keepTop.",
+  "//": "Meeresgrund (D-U5): ein Rauschfeld (characterScale m) wählt Felsgrund, Sandgrund oder Mischgrund; steile Hänge sind immer Fels. reef/ripple/dune in m formen den Grund unterhalb von shape.keepTop. Warmes Meer (D-U7): temperature = Fenster der Wassertemperatur (°C, Jahresmittel auf Meereshöhe aus der Planetenkarte, weicher Rand temperatureFade); die Gewichte gehen außerhalb auf 0. onSteep: steile Hänge nehmen den Charakter mit onSteep und dem größten Gewicht. fringe = Saumriff (Riffdach bis crest unter dem Spiegel, wo der Grund flacher als edge war; moat = Rinne hinter der Kante, wall = Steilheit der Riffkante, grooves = Sandrinnen), patchReefs = Fleckenriffe (Hügel mit flachem Dach, Anteil share).",
   "characterScale": 1200,
   "steep": 1.0,
   "characters": [
@@ -1266,7 +1901,12 @@
      }
     ],
     "steep": 1.4,
-    "steepMaterial": "sea_rock_dark"
+    "steepMaterial": "sea_rock_dark",
+    "temperature": [
+     -99,
+     20
+    ],
+    "onSteep": true
    },
    {
     "name": "sand",
@@ -1309,7 +1949,11 @@
      }
     ],
     "steep": 1.2,
-    "steepMaterial": "sea_rock"
+    "steepMaterial": "sea_rock",
+    "temperature": [
+     -99,
+     20
+    ]
    },
    {
     "name": "misch",
@@ -1340,8 +1984,222 @@
      }
     ],
     "steep": 1.2,
-    "steepMaterial": "sea_rock"
+    "steepMaterial": "sea_rock",
+    "temperature": [
+     -99,
+     20
+    ]
+   },
+   {
+    "name": "saumriff",
+    "label": "Saumriff",
+    "weight": 1.2,
+    "temperature": [
+     20,
+     99
+    ],
+    "onSteep": true,
+    "fringe": {
+     "crest": 1.4,
+     "edge": 7.0,
+     "edgeJitter": 2.5,
+     "edgeJitterScale": 40,
+     "moat": 1.0,
+     "wall": 4.0,
+     "rough": 0.5,
+     "grooveScale": 18,
+     "grooveWidth": 0.18,
+     "grooveCut": 5.0
+    },
+    "bands": [
+     {
+      "depth": 5,
+      "top": "reef_rock",
+      "alt": "coral_rubble",
+      "mix": 0.25,
+      "sub": "reef_rock"
+     },
+     {
+      "depth": 25,
+      "top": "reef_rock",
+      "alt": "coral_boulder",
+      "mix": 0.2,
+      "sub": "reef_rock"
+     },
+     {
+      "depth": 9999,
+      "top": "coral_sand_dark",
+      "alt": "coral_rubble",
+      "mix": 0.15,
+      "sub": "sand"
+     }
+    ],
+    "patches": [
+     {
+      "material": "coral_magenta",
+      "depth": [
+       1,
+       10
+      ],
+      "share": 0.06,
+      "scale": 2
+     },
+     {
+      "material": "coral_lime",
+      "depth": [
+       1,
+       12
+      ],
+      "share": 0.07,
+      "scale": 2.5
+     },
+     {
+      "material": "coral_purple",
+      "depth": [
+       2,
+       20
+      ],
+      "share": 0.06,
+      "scale": 2
+     },
+     {
+      "material": "coral_boulder_alt",
+      "depth": [
+       1,
+       14
+      ],
+      "share": 0.1,
+      "scale": 4
+     },
+     {
+      "material": "sponge_orange",
+      "depth": [
+       5,
+       40
+      ],
+      "share": 0.08,
+      "scale": 2
+     },
+     {
+      "material": "coral_soft",
+      "depth": [
+       4,
+       35
+      ],
+      "share": 0.08,
+      "scale": 2
+     },
+     {
+      "material": "sponge_purple",
+      "depth": [
+       8,
+       45
+      ],
+      "share": 0.06,
+      "scale": 2.5
+     },
+     {
+      "material": "coral_sand",
+      "depth": [
+       8,
+       40
+      ],
+      "share": 0.15,
+      "scale": 6
+     }
+    ],
+    "steep": 99
+   },
+   {
+    "name": "lagune",
+    "label": "Lagune",
+    "weight": 1.0,
+    "temperature": [
+     20,
+     99
+    ],
+    "ripple": 0.08,
+    "rippleLength": 0.9,
+    "rippleDepth": 12,
+    "dune": 0.4,
+    "duneLength": 40,
+    "patchReefs": {
+     "height": 2.5,
+     "scale": 12,
+     "share": 0.06,
+     "top": "coral_boulder",
+     "alt": "coral_magenta",
+     "mix": 0.3
+    },
+    "bands": [
+     {
+      "depth": 12,
+      "top": "coral_sand",
+      "alt": "coral_rubble",
+      "mix": 0.04,
+      "sub": "sand"
+     },
+     {
+      "depth": 9999,
+      "top": "coral_sand_dark",
+      "alt": "coral_sand",
+      "mix": 0.3,
+      "sub": "sand"
+     }
+    ],
+    "patches": [
+     {
+      "material": "seagrass",
+      "depth": [
+       1,
+       8
+      ],
+      "share": 0.15,
+      "scale": 10
+     }
+    ],
+    "steep": 1.4,
+    "steepMaterial": "reef_rock"
+   },
+   {
+    "name": "korallengarten",
+    "label": "Korallengarten",
+    "weight": 1.0,
+    "temperature": [
+     20,
+     99
+    ],
+    "ripple": 0.06,
+    "rippleLength": 0.9,
+    "rippleDepth": 15,
+    "patchReefs": {
+     "height": 3.0,
+     "scale": 9,
+     "share": 0.35,
+     "top": "reef_rock",
+     "alt": "coral_lime",
+     "mix": 0.35
+    },
+    "bands": [
+     {
+      "depth": 20,
+      "top": "coral_sand",
+      "alt": "coral_rubble",
+      "mix": 0.15,
+      "sub": "sand"
+     },
+     {
+      "depth": 9999,
+      "top": "coral_sand_dark",
+      "alt": "coral_rubble",
+      "mix": 0.2,
+      "sub": "sand"
+     }
+    ],
+    "steep": 1.2,
+    "steepMaterial": "reef_rock"
    }
-  ]
+  ],
+  "temperatureWithoutPlanet": 10
  }
 }

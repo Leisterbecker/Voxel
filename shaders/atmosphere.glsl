@@ -84,6 +84,12 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 aurora;     // northern lights (D-W27), see aurora.glsl
     vec4 auroraAxis;
     vec4 optics;     // rainbows and halos (D-W28): x: rainbow, y: halo strength, z: diamond dust 0..1
+    // Clouds of single mountains (D-W31), see mountainclouds.glsl.
+    vec4 mountainGrid;     // xy: world xz (m) of cell (0, 0), z: cells per m, w: strength of the bands
+    vec4 mountainRange;    // x: altitude (m) of value 0, y: m per step, z: altitude of the valleys, w: relief (m)
+    vec4 mountainWind;     // x: banner length (m), y: strength of the banners, z: visible terrain (m)
+    vec4 mountainPeaks[6]; // xyz: summit (world m), w: strength; farthest first, w = 0 ends the list
+    uvec4 mountainHeight[144]; // ground, 48 x 48 cells of 8 bits (MountainClouds::packed)
 } A;
 const int FRONT_SIZE = 64; // FrontProfile::SIZE
 const int PHENO_BANDS = 8; // PhenologyProfile::SIZE

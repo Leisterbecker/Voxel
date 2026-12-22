@@ -5,6 +5,7 @@
 #include "world/Atmosphere.hpp"
 #include "world/Materials.hpp"
 #include "world/Monsoon.hpp"
+#include "world/MountainClouds.hpp"
 #include "world/Orography.hpp"
 #include "world/Planet.hpp"
 #include "world/Structures.hpp"
@@ -205,6 +206,17 @@ int runOrographyMap(const LaunchOptions& options) {
         if (bestH >= 0.0f)
             log::info("  {}: {:.0f} {:.0f}, Hoehe {:.0f} m, Boden {:.0f} m, Auftrieb {:.0f} m", lee ? "Lee" : "Luv", best.x, best.y, bestH,
                       gen.climateAt(best.x / voxelSize, best.y / voxelSize).height * voxelSize, bestL);
+    }
+    // Summits with banner clouds around the place (D-W31).
+    {
+        MountainClouds m;
+        if (wj.contains("mountainClouds")) m.params.load(wj.at("mountainClouds"));
+        const auto sync = [](std::function<void()> job) { job(); };
+        t = Clock::now();
+        const auto exact = [&](double x, double z) { return gen.climateAt(x / voxelSize, z / voxelSize).height * voxelSize; };
+        for (int k = 0; k < 2; ++k) m.update(dvec2(pos.x, pos.z), 0.0f, heights, exact, sync);
+        log::info("Bergwolken: Tal {:.0f} m, Hoehenunterschied {:.0f} m, {} Gipfel ({:.0f} ms)", m.valley(), m.relief(), m.peaks().size(), ms(t));
+        for (const auto& q : m.peaks()) log::info("  Gipfel {:.0f} {:.0f}, {:.0f} m, Fahne {:.2f}", q.xz.x, q.xz.y, q.y, q.strength);
     }
     auto mean = [&](int k) { return count[k] ? cover[k] / static_cast<float>(count[k]) : 0.0f; };
     log::info("Orographie um {:.0f} {:.0f}: Gelaende {:.0f}..{:.0f} m, Auftrieb {:.0f}..{:.0f} m, Wind nach {:.0f} Grad", pos.x, pos.z, lo,

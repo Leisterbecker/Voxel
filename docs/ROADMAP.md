@@ -63,6 +63,7 @@
 - [x] Unterwassersicht Stufe 1: Wasser als Medium je Gewässer, Licht nach Tiefe, Kamera im Wasser mit Himmelsfenster (D-R19)
 - [x] Lichtnetze am Grund und Schwebeteilchen unter Wasser (D-R20)
 - [x] Wasserlinie beim Ein- und Auftauchen, Lichtstrahlen im Wasser (D-R21)
+- [x] Altes Licht und graue Wolken nach einem Uhrzeitsprung behoben (D-R22)
 - [ ] Unterwassersicht weiter: Blasen, Eis von unten, Tropfen nach dem Auftauchen (`docs/UNDERWATER.md`)
 - [ ] Wind in Sträuchern/Laub (Vegetations-Instanzen, Rendering + Welt) und Wegdrücken beim Durchlaufen
       (Interaktionskarte, Wetter), animiertes Wasser, Wasserfälle
@@ -245,7 +246,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [x] Landschaftsräume mit Charakter: Provinzen, Biomtausch, Artenmischung, Mikrobiome und Orte je Raum (D-G23)
   - [x] Bergland: Mittel- und Hochgebirge mit langen Hängen statt Zackenfelder (D-G24)
   - [x] Geologie-Provinzen (D-G32: Gesteinskarte, Schichten, Reliefstil)
-  - [ ] Einzelformen je Gestein (Dolinen, Wollsäcke, Blockmeere, Basaltsäulen, Maare, Felsenstädte, Drumlins)
+  - [x] Einzelformen je Gestein (D-G33: Dolinen, Felsburgen, Blockmeere, Basaltsäulen, Vulkankegel, Maare, Felsenstädte, Drumlins)
   - [ ] Catena
   - [ ] Mikrobiome mit Seltenheit und Größe
   - [x] Bestände: Mosaik mit vorherrschenden Arten, Urwald als Mikrobiom, uralte Bäume (D-G31)
@@ -272,7 +273,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [x] Polarlicht nach Breite und Sonnenstürmen (D-W27)
   - [x] Regenbogen, Lichtringe und Nebensonnen (D-W28)
   - [x] Geräusche auf und unter Eis: Knacken, Einbrechen, singende Seen (D-W29)
-  - [ ] Fahnenwolken im Lee, Wolkenbänder an Flanken, dunklerer Himmel in dünner Luft (Wetter)
+  - [x] Fahnenwolken im Lee, Wolkenbänder an Flanken, dunklerer Himmel in dünner Luft (D-W31)
 - [ ] C Jahreszeiten je Ort (Wetter)
   - [x] C1 Wettersimulation nach dem Klima am Spieler: Temperatur, Jahresgang, Niederschlag, Breite für die Sonne,
         Südhalbkugel, Tropen mit Regen-/Trockenzeit, Fronten nach Windgürtel, echter Temperaturgradient (D-W19)
@@ -365,11 +366,14 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       Schaukeln im Wasser, Flugneigung (D-P1)
 - [x] Werkzeug in der rechten Hand, Baumaterial als Block in der linken, Ausholen und Schlag beim Abbauen, Stoß beim
       Bauen; Gegenstände als Daten (`assets/items.json`) (D-P2)
-- [ ] Steuerung frei belegbar (`assets/input.json`), Gamepad (SDL3), Interaktionstaste
+- [x] Interaktionstaste E und Schnittstelle für benutzbare Objekte (ECS `Usable` + Anbieter), Hervorhebung und Hinweis;
+      Tastenbelegung nach Aktionen in `assets/input.json` (D-P3)
+- [ ] Restliche Tasten nach `input.json`, Gamepad (SDL3)
+- [ ] Portalschreine (`docs/ideas/portalschreine.md`): Schrein als Anbieter, Auswahlmenü, Steine im Inventar, Teleport
 - [ ] Klettern und Leitern
 - [ ] Aussehen anpassen (Farben, Haare, Kleidung), Varianten für NPCs
-- [ ] Inventar: Gegenstände (`assets/items.json`), Stapel, Schnellleiste; Abbauen gibt Material, Bauen verbraucht es;
-      Werkzeuge bestimmen das Abbautempo
+- [x] Inventar (Stapel mit Zusatz, 24 Plätze, Fenster mit Tab, Werkzeug in die Hand) und Auswahlmenü (D-P4)
+- [ ] Schnellleiste; Abbauen gibt Material, Bauen verbraucht es; Werkzeuge bestimmen das Abbautempo; Speichern
 - [ ] Fähigkeiten durch Tun (`assets/skills.json`): Bergbau, Holzfällen, Bauen, Schwimmen, Klettern, Laufen
 
 ## Höhlen und Untergrund (Bereich caves, Zielbild `docs/ideas/hoehlen.md`)
