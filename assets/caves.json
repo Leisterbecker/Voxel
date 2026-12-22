@@ -42,7 +42,9 @@
     "top": [200, 600], "thickness": [90, 220], "scale": 3200,
     "plates": { "km": 45, "lift": 0.4 },
     "hotSpots": { "cellKm": 14, "radiusKm": 1.2, "top": 75, "chance": 0.5 },
-    "windows": { "cells": 10, "chance": 0.8, "radius": [9, 14] }
+    "windows": { "cells": 10, "chance": 0.8, "radius": [9, 14] },
+    "lava": { "//": "Fluessige Lava (D-H10): Regionen mit liquid teilen je block x block einen Spiegel; share der Bloecke sind lavareich (Gewicht x rich), die uebrigen x poor. bank = Dicke der Felsufer m, streams = Anteil der Lavaroehren im Guertel mit Lavastrom, falls = Chance auf einen Lavafall je Zelle fallCell m ueber einem See.",
+      "block": 4, "share": 0.6, "rich": 6.0, "poor": 0.5, "bank": 1.6, "streams": 0.65, "falls": 0.6, "fallCell": 34 }
   },
   "regions": {
     "//": "Grossregionen (D-H2): Zellen von cellSize [waagrecht, senkrecht] m mit je einem verschobenen Kernpunkt (jitter); der naechste Kern (Position um warp m verbogen, undergroundA/B/C) bestimmt die Region, ihr Hash waehlt das Biom nach den Gewichten der Schicht.",
@@ -114,7 +116,7 @@
   },
   "underground": [
     {
-      "//": "layers: Gewicht je Tiefenschicht (D-H2). climates (D-H8): Faktor je Klima darueber (ice, tundra, boreal, continental, oceanic, subtropics, steppe, desert, savanna, rainforest; nicht genannte = other, sonst 0; ohne climates ueberall 1), gilt bis zum Lavaguertel. window (D-H9): Faktor in und um kalte Fenster, windowOnly: nur dort. surfaceAffinity: Gewichtsfaktor 1 + Wert unter dem Oberflaechenbiom, nimmt bis affinityDepth m ab. rock (D-H4): layers = Gesteinsbaender an Wand und Decke (thickness m), patches = Muster der Groesse scale m, pattern: spots (Flecken, share = Anteil), streak (Schlieren die Wand hinab), vein (Adern, share = Breite), speckle (Punkte), cracks (Risse, share = Breite), pebbles (eingebackene Steine), band (alte Wasserlinie, level = von/bis m zur Raummitte). features (D-H4): Formen auf Boden/Decke; materials = [Haupt, Zweitfarbe, Detail], size = [kleinste, groesste] m (kleine haeufig), chance je Ankerpunkt des kleinen (1,3 m) oder grossen Rasters (large, 3,6 m). on = floor/ceiling/wall, wo eine Form mehrere Flaechen kann. rooms (D-H5): Charaktere der Kammern; Materialien und rock ersetzen die des Bioms (rock.add ergaenzt Muster), features kommen zuerst, die des Biomes bleiben mit Faktor keep (everywhere = immer voll), density = Spanne der Haeufigkeit, centre = hoechstens ein Herzstueck in der Raummitte. liquid/liquidLevel: Fluessigkeit unter der Mittelhoehe der Region + liquidLevel m.",
+      "//": "layers: Gewicht je Tiefenschicht (D-H2). climates (D-H8): Faktor je Klima darueber (ice, tundra, boreal, continental, oceanic, subtropics, steppe, desert, savanna, rainforest; nicht genannte = other, sonst 0; ohne climates ueberall 1), gilt bis zum Lavaguertel. window (D-H9): Faktor in und um kalte Fenster, windowOnly: nur dort. surfaceAffinity: Gewichtsfaktor 1 + Wert unter dem Oberflaechenbiom, nimmt bis affinityDepth m ab. rock (D-H4): layers = Gesteinsbaender an Wand und Decke (thickness m), patches = Muster der Groesse scale m, pattern: spots (Flecken, share = Anteil), streak (Schlieren die Wand hinab), vein (Adern, share = Breite), speckle (Punkte), cracks (Risse, share = Breite), pebbles (eingebackene Steine), band (alte Wasserlinie, level = von/bis m zur Raummitte). features (D-H4): Formen auf Boden/Decke; materials = [Haupt, Zweitfarbe, Detail], size = [kleinste, groesste] m (kleine haeufig), chance je Ankerpunkt des kleinen (1,3 m) oder grossen Rasters (large, 3,6 m). on = floor/ceiling/wall, wo eine Form mehrere Flaechen kann. rooms (D-H5): Charaktere der Kammern; Materialien und rock ersetzen die des Bioms (rock.add ergaenzt Muster), features kommen zuerst, die des Biomes bleiben mit Faktor keep (everywhere = immer voll), density = Spanne der Haeufigkeit, centre = hoechstens ein Herzstueck in der Raummitte. liquid: Fluessigkeit in den Seen (Spiegel siehe belt.lava).",
       "name": "stone_caves", "largeRooms": true, "label": "Steinhoehlen", "mapColor": "#8c8c8c", "seepage": 0.35,
       "layers": { "roots": 1.0, "upper": 1.0, "halls": 0.8, "abyss": 0.5, "core": 0.25, "crust": 1.0, "under": 0.2 },
       "rock": {
@@ -937,8 +939,8 @@
     },
     {
       "name": "magma_depths", "largeRooms": true, "label": "Magmatiefen", "mapColor": "#c0402a", "caveBias": 0.04, "seepage": 0.0,
-      "layers": { "abyss": 0.1, "core": 1.9 }, "window": 0.0,
-      "wall": "basalt", "floor": "basalt", "ceiling": "basalt", "liquid": "lava", "liquidLevel": -2,
+      "layers": { "core": 2.0 }, "window": 0.0,
+      "wall": "basalt", "floor": "basalt", "ceiling": "basalt", "liquid": "lava",
       "rock": {
         "layers": ["basalt", "obsidian", "basalt", "ochre_rock"], "thickness": 1.8,
         "patches": [{ "material": "ember_crystal", "share": 0.035, "scale": 3.5, "pattern": "vein" },
@@ -979,7 +981,7 @@
           ] },
         { "name": "cracked_crust", "label": "Rissige Kruste", "weight": 0.8, "keep": 0.3,
           "rock": { "layers": ["basalt", "ash_rock", "basalt"], "thickness": 2,
-                    "patches": [{ "material": "lava", "pattern": "cracks", "share": 0.05, "scale": 1.6, "on": "floor" },
+                    "patches": [{ "material": "magma_rock", "pattern": "cracks", "share": 0.05, "scale": 1.6, "on": "floor" },
                         { "material": "ember_crystal", "pattern": "cracks", "share": 0.04, "scale": 1.3, "on": "wall" },
                         { "material": "ash_rock", "share": 0.25, "scale": 1.2, "on": "floor" }] },
           "features": [

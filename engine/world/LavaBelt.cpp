@@ -4,6 +4,9 @@
 // The belt is a layer of the underground whose depth wanders: broad waves, higher along plate borders, and hot spots where
 // it nearly reaches the surface. Below it lies a crust without any caves. Only cold windows lead through: a wide shaft with a
 // winding ledge, in the middle of a few regions without lava.
+//
+// Lava (D-H10) is a liquid: lakes with one level over many regions, held by banks of rock, streams along lava tubes and
+// falls from the ceiling.
 #include "world/CavesInline.hpp"
 
 #include "core/Hash.hpp"
@@ -17,6 +20,7 @@
 namespace vox {
 
 namespace {
+constexpr float PI2 = 6.2831853f;
 float smooth01(float t) {
     t = std::clamp(t, 0.0f, 1.0f);
     return t * t * (3.0f - 2.0f * t);
@@ -49,6 +53,15 @@ void WorldGenerator::loadBelt(const nlohmann::json& j, const std::function<int(c
         b.windowCells = std::max(w.value("cells", b.windowCells), 4), b.windowChance = w.value("chance", b.windowChance);
         b.windowRadius = range(w, "radius", b.windowRadius);
     }
+    if (j.contains("lava")) { // D-H10
+        const auto& l = j["lava"];
+        b.lakeBlock = std::max(l.value("block", b.lakeBlock), 1), b.lakeShare = l.value("share", b.lakeShare);
+        b.lakeRich = l.value("rich", b.lakeRich), b.lakePoor = l.value("poor", b.lakePoor);
+        b.bank = l.value("bank", 1.6f) / voxelSize_;
+        b.streamChance = l.value("streams", b.streamChance);
+        b.fallCell = l.value("fallCell", 34.0) / voxelSize_, b.fallChance = l.value("falls", b.fallChance);
+    }
+    lavaFallMat_ = mats_.id("lava_fall"), magmaRock_ = mats_.id("magma_rock"), obsidian_ = mats_.id("obsidian");
     if (std::min(b.top.x, b.spotTop) < b.fixed + 10.0f) throw std::runtime_error("caves.json belt: top must be deeper than the fixed layers");
 }
 
@@ -100,25 +113,141 @@ int WorldGenerator::beltSide(dvec3 p) const {
     return d < top - margin ? -1 : d > bottom + margin ? 1 : 0;
 }
 
-u8 WorldGenerator::regionClimate(i64 cx, i64 cz) const {
+WorldGenerator::RegionColumn WorldGenerator::regionColumn(i64 cx, i64 cz) const {
     const u64 key = hash3(cx, 0x11, cz, 0xC11A);
     {
         std::shared_lock lock(regionMutex_);
-        if (auto it = regionClimates_.find(key); it != regionClimates_.end()) return it->second;
+        if (auto it = regionColumns_.find(key); it != regionColumns_.end()) return it->second;
     }
-    u8 c = 4; // temperate without the planet map
+    RegionColumn c;
+    const double x = (static_cast<double>(cx) + 0.5) * regionSize_.x, z = (static_cast<double>(cz) + 0.5) * regionSize_.z;
+    const Raw raw = sampleRaw(x, z);
+    c.ground = compose(raw, x, z, false).rawHeight;
+    c.beltTop = c.ground - beltAt(x, z).x / voxelSize_;
     if (planet_) {
-        const double x = (static_cast<double>(cx) + 0.5) * regionSize_.x, z = (static_cast<double>(cz) + 0.5) * regionSize_.z;
-        const Raw raw = sampleRaw(x, z);
-        const float height = std::max(compose(raw, x, z, false).rawHeight, 0.0f);
         const dvec2 p = planetPosition(x, z);
-        c = static_cast<u8>(PlanetMap::climateClass(raw.tSea - lapseVox_ * height, raw.tAmp, planet_->climateAt(p.x, p.y).precip));
+        c.climate = static_cast<u8>(PlanetMap::climateClass(raw.tSea - lapseVox_ * std::max(c.ground, 0.0f), raw.tAmp, planet_->climateAt(p.x, p.y).precip));
     }
     for (i64 k = 0; k < 9; ++k)
-        if (windowCell(cx + k % 3 - 1, cz + k / 3 - 1)) c |= 0x80;
+        if (windowCell(cx + k % 3 - 1, cz + k / 3 - 1)) c.climate |= 0x80;
     std::unique_lock lock(regionMutex_);
-    regionClimates_.emplace(key, c);
+    regionColumns_.emplace(key, c);
     return c;
+}
+
+// Lava stands level (D-H10): where the region of a lake meets one without lava or with another level, a bank of rock holds it.
+// q = warped position in cell units, as nearestRegion sees it.
+bool WorldGenerator::lavaBank(const CaveRegion* cand, int n, const CaveRegion& own, dvec3 q, dvec3 p) const {
+    const dvec3 d0 = q - own.q;
+    const double own2 = glm::dot(d0, d0);
+    double near = 1e9;
+    for (int i = 0; i < n; ++i) {
+        if (cand[i].lavaY == own.lavaY) continue;
+        const dvec3 d = q - cand[i].q, way = (own.q - cand[i].q) / regionSize_;
+        near = std::min(near, (glm::dot(d, d) - own2) / (2.0 * std::max(glm::length(way), 1e-9))); // distance to the border
+    }
+    if (near > 1.5 * belt_.bank) return false;
+    const vec3 v(dvec3(static_cast<i64>(p.x) & 0xFFFFF, static_cast<i64>(p.y) & 0xFFFFF, static_cast<i64>(p.z) & 0xFFFFF));
+    return near < belt_.bank * (1.0f + 0.45f * valueNoise3(v * 0.05f, 0x1A7C));
+}
+
+// Lava falling from the ceiling into a lake: one per cell at most, where a lake lies open below a ceiling 5 to 42 m above it.
+WorldGenerator::LavaFall WorldGenerator::buildLavaFall(i64vec3 cell) const {
+    LavaFall f;
+    const u64 h = hash3(cell.x, cell.y, cell.z, static_cast<u64>(seed_) ^ 0xFA11Aull);
+    Rng rng(h);
+    if (!rng.chance(belt_.fallChance)) return f;
+    const double x = std::floor((static_cast<double>(cell.x) + rng.range(0.15f, 0.85f)) * belt_.fallCell) + 0.5, z = std::floor((static_cast<double>(cell.z) + rng.range(0.15f, 0.85f)) * belt_.fallCell) + 0.5;
+    const double y0 = static_cast<double>(cell.y) * regionSize_.y;
+    CaveRegion cand[MAX_REGION_CANDIDATES];
+    const int n = regionCandidates(dvec3(x, y0, z), dvec3(x, y0 + regionSize_.y, z), cand, MAX_REGION_CANDIDATES);
+    float level = -1e30f;
+    for (int i = 0; i < n; ++i)
+        if (cand[i].lavaY >= y0 && cand[i].lavaY < y0 + regionSize_.y) {
+            const dvec3 p(x, cand[i].lavaY, z);
+            if (nearestRegion(cand, n, p, vec3(nUgA_.point3D(p.x, p.y, p.z), 0.5f * nUgC_.point3D(p.x, p.y, p.z), nUgB_.point3D(p.x, p.y, p.z))).hash == cand[i].hash) level = cand[i].lavaY;
+        }
+    if (level < -1e29f) return f;
+    constexpr int S = 112;
+    std::array<double, S> xs, ys, zs;
+    std::array<float, S> hs;
+    std::array<u8, S> bs;
+    std::array<CaveSample, S> out;
+    const Composed c = compose(sampleRaw(x, z), x, z, false);
+    xs.fill(x), zs.fill(z), hs.fill(c.rawHeight), bs.fill(static_cast<u8>(c.biome));
+    for (int i = 0; i < S; ++i) ys[i] = level - 6.0 + 4.0 * i;
+    sampleCaves(S, xs.data(), ys.data(), zs.data(), hs.data(), bs.data(), out.data());
+    if (out[0].state != CaveSample::LIQUID || out[2].state != CaveSample::AIR) return f;
+    int i = 2;
+    while (i < S && out[i].state == CaveSample::AIR) ++i;
+    if (i == S || out[i].state != CaveSample::ROCK || i < 14) return f;
+    f.foot = dvec3(x, level, z);
+    f.height = static_cast<float>(ys[i] - level) + 2.0f;
+    f.width = rng.range(8.0f, 44.0f);
+    f.turn = rng.range(0.0f, PI2);
+    f.seed = rng.next() >> 8;
+    return f;
+}
+
+const WorldGenerator::LavaFall& WorldGenerator::lavaFallOf(i64vec3 cell) const {
+    const u64 key = hash3(cell.x, cell.y, cell.z, 0xFA11B);
+    {
+        std::shared_lock lock(regionMutex_);
+        if (auto it = lavaFalls_.find(key); it != lavaFalls_.end()) return it->second; // nodes of the map never move
+    }
+    const LavaFall f = buildLavaFall(cell);
+    std::unique_lock lock(regionMutex_);
+    return lavaFalls_.emplace(key, f).first->second;
+}
+
+std::vector<WorldGenerator::LavaFall> WorldGenerator::lavaFallsNear(dvec3 center, double radius) const {
+    std::vector<LavaFall> out;
+    if (!belt_.enabled) return out;
+    const dvec3 size(belt_.fallCell, regionSize_.y, belt_.fallCell);
+    const i64vec3 c0(glm::floor((center - radius) / size)), c1(glm::floor((center + radius) / size));
+    for (i64 z = c0.z; z <= c1.z; ++z)
+        for (i64 y = c0.y; y <= c1.y; ++y)
+            for (i64 x = c0.x; x <= c1.x; ++x)
+                if (const LavaFall& f = lavaFallOf({x, y, z}); f.height > 0.0f && glm::length(f.foot - center) <= radius) out.push_back(f);
+    return out;
+}
+
+void WorldGenerator::drawLavaFalls(MaterialId* ws, int level, i64vec3 origin) const {
+    if (!belt_.enabled || belt_.fallChance <= 0.0f || lavaFallMat_ == AIR) return;
+    const int step = 1 << level;
+    const dvec3 lo(origin), hi = lo + dvec3(CHUNK_SIZE * step);
+    const RegionColumn col = regionColumn(static_cast<i64>(std::floor(lo.x / regionSize_.x)), static_cast<i64>(std::floor(lo.z / regionSize_.z)));
+    if (lo.y > col.beltTop + 1500.0) return; // well above any lake
+    constexpr double SIDE = 40.0, TALL = 470.0;
+    for (i64 cz = static_cast<i64>(std::floor((lo.z - SIDE) / belt_.fallCell)); cz <= static_cast<i64>(std::floor((hi.z + SIDE) / belt_.fallCell)); ++cz)
+        for (i64 cy = static_cast<i64>(std::floor((lo.y - TALL) / regionSize_.y)); cy <= static_cast<i64>(std::floor(hi.y / regionSize_.y)); ++cy)
+            for (i64 cx = static_cast<i64>(std::floor((lo.x - SIDE) / belt_.fallCell)); cx <= static_cast<i64>(std::floor((hi.x + SIDE) / belt_.fallCell)); ++cx) {
+                const LavaFall& f = lavaFallOf({cx, cy, cz});
+                if (f.height <= 0.0f) continue;
+                const float top = f.height + 14.0f; // it comes out of a hole in the ceiling
+                const vec3 a(lo - f.foot), dir(std::cos(f.turn), 0.0f, std::sin(f.turn));
+                const float s = static_cast<float>(step);
+                const ivec3 v0 = glm::clamp(ivec3(glm::floor((vec3(-SIDE, 0.0f, -SIDE) - a) / s)), ivec3(0), ivec3(CHUNK_SIZE));
+                const ivec3 v1 = glm::clamp(ivec3(glm::ceil((vec3(SIDE, top + 6.0f, SIDE) - a) / s)), ivec3(0), ivec3(CHUNK_SIZE));
+                const int strands = 1 + static_cast<int>(f.width / 8.0f);
+                for (int z = v0.z; z < v1.z; ++z)
+                    for (int y = v0.y; y < v1.y; ++y)
+                        for (int x = v0.x; x < v1.x; ++x) {
+                            const vec3 p = a + (vec3(x, y, z) + 0.5f) * s;
+                            const float along = p.x * dir.x + p.z * dir.z, across = -p.x * dir.z + p.z * dir.x;
+                            float d = 1e9f; // distance outside the nearest strand
+                            for (int i = 0; i < strands; ++i) {
+                                const u64 h = hashCombine(f.seed, static_cast<u64>(i));
+                                const float mid = f.width * ((static_cast<float>(i) + 0.5f) / static_cast<float>(strands) - 0.5f) + 1.6f * valueNoise3(vec3(p.y * 0.035f, static_cast<float>(i) * 7.3f, 0.5f), f.seed);
+                                const float r = (2.4f + 3.2f * hashToFloat(h)) * (1.0f + 0.25f * valueNoise3(vec3(p.y * 0.07f, static_cast<float>(i) * 3.1f, 2.5f), f.seed)) + 0.5f * std::max(7.0f - p.y, 0.0f) * 0.6f;
+                                const float e = std::sqrt((along - mid) * (along - mid) + 1.7f * across * across);
+                                d = std::min(d, e - std::max(r, 0.7f * s));
+                            }
+                            MaterialId& m = ws[voxelIndex(x, y, z)];
+                            if (d < 0.0f && p.y < top) { if (m == AIR || p.y > f.height - 8.0f) m = lavaFallMat_; }
+                            else if (d < 5.0f && p.y > f.height - 10.0f && m != AIR && !mats_.isLiquid(m)) m = d < 2.0f ? magmaRock_ : obsidian_;
+                        }
+            }
 }
 
 int WorldGenerator::climateClassAt(double x, double z) const {

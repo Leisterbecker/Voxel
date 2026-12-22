@@ -385,7 +385,7 @@ void CaveDripSounds::update(const CauseContext& ctx, AudioSystem& audio) {
         DripPoint p;
         p.ceiling = ceiling;
         p.impact = dvec3(ceiling.x, static_cast<double>(floor.voxel.y + 1), ceiling.z);
-        p.pool = ctx.materials->isLiquid(floor.material);
+        p.pool = ctx.materials->isWater(floor.material);
         p.seed = spot;
         const float rate = std::clamp(wetness_ * (0.4f + 0.6f * hashToFloat(hashCombine(spot, 2))), 0.0f, 1.0f);
         p.period = period_.y + (period_.x - period_.y) * rate;

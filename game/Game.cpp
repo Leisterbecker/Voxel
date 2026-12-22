@@ -483,7 +483,7 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
     w.light = cave ? 0.0f : 1.0f;
     const bool open = !cave && eye.y < static_cast<double>(w.column.water);
     w.mode = 0.0f;
-    if (open ? wet(v) : materials_->isLiquid(world_->voxel(v))) {
+    if (open ? wet(v) : materials_->isWater(world_->voxel(v))) { // in lava one sees nothing but lava (D-H10)
         if (open) {
             // Topmost voxel of the water in this column (the level is a fraction of a voxel).
             i64vec3 p(v.x, static_cast<i64>(std::floor(w.column.water)) + 2, v.z);
@@ -505,7 +505,7 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
         // Just above the surface? Then the waterline may cross the picture (D-R21).
         const i64 reach = static_cast<i64>(std::ceil(WATERLINE_REACH / voxelSize_));
         for (i64 d = 1; d <= reach && w.mode == 0.0f; ++d)
-            if (materials_->isLiquid(world_->voxel(v - i64vec3(0, d, 0)))) {
+            if (materials_->isWater(world_->voxel(v - i64vec3(0, d, 0)))) {
                 w.top = static_cast<double>(v.y - d + 1);
                 w.mode = 0.5f;
             }

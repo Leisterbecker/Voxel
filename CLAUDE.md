@@ -41,7 +41,7 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Pilze … an weltweiten Ankern, D-H4; Kammern mit eigenem Charakter und Herzstück, Wandbewuchs, `rooms`, D-H5,
                  Testszene `scenes/cave_rooms.json`), CaveForms (15 platzierte Raumformen und Verbindungsgänge, `forms`, D-H6; leuchtender Himmel in manchen Hallen, `forms.skies`, D-H7,
                  Testszene `scenes/cave_forms.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
-                 kalten Fenstern, `belt`, `beltAt`/`layerDepth`, D-H9, Testszene `scenes/cave_climates.json`), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
+                 kalten Fenstern, `belt`, `beltAt`/`layerDepth`, D-H9, Testszene `scenes/cave_climates.json`; flüssige Lava mit Seen, Strömen, Fällen, `belt.lava`, D-H10), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
                  Underwater (alles unter dem Wasserspiegel: Grund, Unterwasserbiome, Flora, Fundorte; D-U1,
                  `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`; Schaar/Halde D-U2, Seecharaktere D-U3,
                  Unterwasserflora `UnderwaterFlora.cpp` D-U4, Testszene `scenes/underwater.json`; Küstenmeer mit
@@ -72,7 +72,7 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
-                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, litter.glsl
+                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, lava.glsl, litter.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -318,7 +318,7 @@ assets/          JSON-Daten (siehe README)
   Begleiter an Totholz, `mood.mushrooms`. Test: `--pos -14.9,250.9,-1148.6 --look 140,-20 --hour 23`, Laterne aus: `render.lanternAuto 0`.
 * Eis und Raureif (D-W25, `engine/world/Frost.hpp`, `shaders/ice.glsl`, `weather.json` → `simulation.ice`): Eisdicke je
   Höhenstufe auf der Wasseroberfläche (Zustand, keine Voxeländerung), trägt ab 6 cm (`World::blocks`/`isIce`). Wasser hat
-  drei Materialien (`water` stehend, `water_flow`, `water_warm`; Feld `"freeze"`) → auf Wasser mit `isLiquid` prüfen.
+  drei Materialien (`water` stehend, `water_flow`, `water_warm`; Feld `"freeze"`) → auf Wasser mit `isWater` prüfen (`isLiquid` gilt auch für Lava, D-H10).
   Test: `--weather frost`, `set weather.ice 0.2`, `set weather.frost 1`; `--weather-test` druckt Eis und Reif je Tag.
   Eiszapfen (D-W26, `shaders/icicles.glsl`): `structures.json` → `"icicles"` legt Plätze unter Traufen und Überhänge
   (Material `icicle`, sonst Luft); sichtbar nur in Ebene 0, Länge `weather.icicles`.

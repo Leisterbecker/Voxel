@@ -68,6 +68,17 @@ float pillarAt(vec3 q, vec2 at, float r, float height) {
 }
 } // namespace
 
+// Bed of the lava stream of a lava tube at x (same course as formAt): middle line, floor of the tube, half width, depth.
+struct Stream {
+    float mid, floor, half, deep;
+};
+Stream streamAt(const CaveForm& c, float at) {
+    const float x = std::clamp(at / c.a, -0.98f, 0.98f), ph = 6.0f * c.k[0];
+    const float r = c.w * (1.0f + 0.16f * std::sin(x * 11.0f + ph)) * std::pow(1.0f - x * x, 0.25f);
+    const float level = c.a * 0.07f * (std::sin(x * 2.6f + 1.7f * ph) - std::sin(1.7f * ph));
+    return {c.a * 0.16f * std::sin(x * 3.4f + ph) + c.a * 0.05f * std::sin(x * 8.0f + 2.0f * ph), level + 0.6f * c.w - 0.6f * r, 0.45f * r, std::max(0.3f * r, 7.0f)};
+}
+
 // q = position relative to the form's origin (middle of its floor), turned into its own axes: x along, z across.
 static Field formAt(const CaveForm& c, dvec3 p) {
     Field f;
@@ -112,6 +123,12 @@ static Field formAt(const CaveForm& c, dvec3 p) {
             f.open(std::min(r - len2(u, y * 1.08f) + flute + 1.5f * valueNoise3(v * 0.05f, seed), y + 0.6f * r - bench));
         };
         tube(q, a, w, s, 6.0f * k[0]);
+        if (c.stream && std::abs(q.x) < 0.94f * a) { // bed of the lava stream (D-H10), closed towards caves below
+            const Stream b = streamAt(c, q.x);
+            const float u = std::abs(q.z - b.mid), bottom = b.floor - b.deep;
+            f.open(std::min({b.half - u, q.y - bottom, b.floor + 3.0f - q.y}));
+            f.rock(std::min({b.half + 8.0f - u, q.y - bottom + 8.0f, b.floor + 1.0f - q.y, std::max(u - b.half, bottom - q.y)}));
+        }
         const float bx = a * (k[1] - 0.5f), turn = (k[2] > 0.5f ? 1.0f : -1.0f) * (0.6f + 0.7f * k[3]);
         const float mid = a * 0.16f * std::sin(bx / a * 3.4f + 6.0f * k[0]) + a * 0.05f * std::sin(bx / a * 8.0f + 12.0f * k[0]);
         const float level = a * 0.07f * (std::sin(bx / a * 2.6f + 10.2f * k[0]) - std::sin(10.2f * k[0]));
@@ -352,6 +369,21 @@ static Field formAt(const CaveForm& c, dvec3 p) {
     return f;
 }
 
+float WorldGenerator::lavaStream(const CaveForm& c, dvec3 p) {
+    if (glm::any(glm::lessThan(p, c.lo)) || glm::any(glm::greaterThan(p, c.hi))) return -1e6f;
+    const vec3 r(p - c.origin);
+    const vec3 q(r.x * c.dir.x + r.z * c.dir.y, r.y, -r.x * c.dir.y + r.z * c.dir.x);
+    if (std::abs(q.x) > 0.93f * c.a) return -1e6f;
+    const Stream b = streamAt(c, q.x);
+    return std::min({b.half + 1.0f - std::abs(q.z - b.mid), b.floor - 2.0f - q.y, q.y - (b.floor - b.deep) + 2.0f});
+}
+
+bool WorldGenerator::inLavaStream(const std::vector<const CaveForm*>& forms, dvec3 p) const {
+    for (const CaveForm* f : forms)
+        if (f->stream && lavaStream(*f, p) > 0.0f) return true;
+    return false;
+}
+
 vec2 WorldGenerator::formField(const CaveForm* const* forms, size_t n, dvec3 p) const {
     float air = NONE, solid = NONE, link = NONE, window = NONE;
     for (size_t i = 0; i < n; ++i) {
@@ -490,6 +522,7 @@ CaveForm WorldGenerator::buildForm(i64vec3 cell) const {
         const dvec2 q = dvec2(c.origin.x, c.origin.z) + (i < 2 ? dvec2(0.0) : dvec2(i & 2 ? reach : -reach, i & 4 ? reach : -reach));
         if (side == 0 || beltSide(dvec3(q.x, i & 1 ? c.hi.y : c.lo.y, q.y)) != side) return CaveForm{};
     }
+    if (c.type == T::LavaTube && belt_.enabled && layer == belt_.layer) c.stream = hashToFloat(hashCombine(h, 0x21FE)) < belt_.streamChance; // D-H10
     // Glowing sky (D-H7), with random numbers of its own: the shape does not depend on it.
     Rng skyRng(hashCombine(h, 0x5C1E));
     if (skyRng.chance(pick->sky)) {
@@ -547,7 +580,7 @@ bool WorldGenerator::carvedAt(dvec3 p, const CaveProbe& probe, const std::vector
     if (depth <= caveMinDepth_) return false;
     const CavePick k = cavePick(probe.regions.data(), probe.count, p, nUgA_.point3D(p.x, p.y, p.z),
                                 nUgB_.point3D(p.x, p.y, p.z), nUgC_.point3D(p.x, p.y, p.z), depth, probe.biome);
-    if (p.y < k.liquidY) return false; // no way through lava
+    if (p.y < k.liquidY || inLavaStream(forms, p)) return false; // no way through lava
     return caveCarved(nCheese_.point3D(p.x, p.y, p.z), k.shape.large > 0.0f ? nCheeseLarge_.point3D(p.x, p.y, p.z) : 0.0f, nTunnelA_.point3D(p.x, p.y, p.z),
                       nTunnelB_.point3D(p.x, p.y, p.z), depth, k.shape, underground_[k.biome], formField(forms.data(), forms.size(), p));
 }

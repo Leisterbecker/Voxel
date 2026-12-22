@@ -24,6 +24,7 @@ struct Locomotion {
     float groundSpeed = 1.0f; // speed factor from the ground, set each frame by the game (deep snow, D-W10)
     float iceGrip = 0.12f;    // share of accelGround on bare ice, set each frame by the game (snow gives grip, D-W25)
     float swimSpeed = 2.5f;   // m/s upwards when paddling
+    float lavaSpeed = 0.2f;   // speed factor with the feet in lava: tough, one sinks in to the waist (D-H10)
 };
 
 // One physics step for a body (positions in level-0 voxels). `worldReady`: the chunks around the body exist;

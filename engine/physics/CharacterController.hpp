@@ -16,6 +16,7 @@ struct CharacterBody {
     bool onGround = false;
     bool inLiquid = false;
     bool onIce = false; // stands on frozen water (D-W25)
+    bool inLava = false; // feet in lava (D-H10)
     double stepOffset = 0.0; // decays to 0; used to smooth the camera after step-ups
 };
 
