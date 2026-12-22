@@ -1359,7 +1359,7 @@ void CreatureSystem::renderInstances(entt::registry& reg, dvec3 camera, double m
                     vi.pos = f.pos + dvec3(yawQ * (vec3(parts[p][3]) * toWorld * f.size));
                     vi.rot = yawQ * glm::quat_cast(glm::mat3(glm::normalize(m3[0]), glm::normalize(m3[1]), glm::normalize(m3[2])));
                     vi.scale = std::cbrt(det) * toWorld * f.size;
-                    vi.id = 0x20000000u | ((static_cast<u32>(entt::to_integral(e)) * 128u + static_cast<u32>(k) * 2u + static_cast<u32>(p)) & 0x1FFFFFFFu);
+                    vi.id = 0x20000000u | ((static_cast<u32>(entt::to_integral(e)) * 256u + static_cast<u32>(k) * 4u + static_cast<u32>(p)) & 0x1FFFFFFFu); // up to 4 parts (bats, bees: 3)
                     out.push_back(vi);
                 }
             }
