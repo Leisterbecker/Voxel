@@ -1,0 +1,5 @@
+{
+  "//": "Wie headless.json, aber mit weiter Sicht (6 Ebenen, 820 m) fuer den Schlund (D-H11); ca. 3 Minuten je Bild mit lavapipe.",
+  "world": { "levels": 6, "grid": [16, 14, 16] },
+  "renderer": { "brickBudgetMB": 1500, "vsync": false }
+}

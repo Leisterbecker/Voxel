@@ -122,10 +122,10 @@ void WorldGenerator::placeChasms() {
         if (up < 180.0f || up > 900.0f) return false;
         const int climate = climateClassAt(x, z);
         if (climate < 2 || climate == 6 || climate == 7) return false;
-        const float g = ground(x, z);
-        for (int k = 0; k < 16; ++k) {
-            const double a = k * 0.7853981, r = k < 8 ? 6000.0 : 12000.0;
-            if (std::abs(ground(x + std::cos(a) * r, z + std::sin(a) * r) - g) > (k < 8 ? 300.0f : 700.0f)) return false;
+        // Only the planet map decides, so that work on the terrain does not move the two places.
+        for (int k = 0; k < 8; ++k) {
+            const double a = k * 0.7853981;
+            if (std::abs(planetSample(x + std::cos(a) * 30000.0, z + std::sin(a) * 30000.0, false).elevation * voxelSize_ - up) > 120.0f) return false;
         }
         return true;
     };

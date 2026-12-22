@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <memory>
 #include <mutex>
@@ -40,6 +41,15 @@ int main(int argc, char** argv) {
             printf("rim of %s: %.1f,%.1f,%.1f look %.0f,-20\n", s.name.c_str(), p.x * 0.1, gen.surfaceAt(p.x, p.z).height * 0.1 + 0.2, p.z * 0.1, std::atan2(-std::cos(turn), std::sin(turn)) * 57.29578);
             break;
         }
+    // Standing on the winding path at the depths of env PATH (m, comma separated), looking across the hole.
+    if (const char* list = getenv("PATH_AT"))
+        for (const auto& s : gen.chasms().sites())
+            for (const char* q = list; q; q = strchr(q, ',') ? strchr(q, ',') + 1 : nullptr) {
+                const double depth = atof(q) * 10, pitch = loadAsset("caves.json")["chasm"]["pathPitch"].get<double>() * 10, turn = 6.2831853 * (depth / pitch + double(hashToFloat(s.seed)));
+                const double r = gen.chasms().pathRadius(s, float(depth), float(std::fmod(turn, 6.2831853))) - 24;
+                const dvec3 p = s.center + dvec3(std::cos(turn) * r, -depth + 3, std::sin(turn) * r);
+                printf("path of %s at %.0f m: %.1f,%.1f,%.1f look %.0f\n", s.name.c_str(), depth * 0.1, p.x * 0.1, p.y * 0.1, p.z * 0.1, std::atan2(-std::cos(turn), std::sin(turn)) * 57.29578);
+            }
     for (int arg = 3; arg + 2 < argc; arg += 3) {
         const std::string name = argv[arg];
         dvec3 rel; float look[2];
