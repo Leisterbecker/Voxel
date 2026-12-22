@@ -63,6 +63,7 @@
 - [x] Unterwassersicht Stufe 1: Wasser als Medium je Gewässer, Licht nach Tiefe, Kamera im Wasser mit Himmelsfenster (D-R19)
 - [x] Lichtnetze am Grund und Schwebeteilchen unter Wasser (D-R20)
 - [x] Wasserlinie beim Ein- und Auftauchen, Lichtstrahlen im Wasser (D-R21)
+- [x] Altes Licht und graue Wolken nach einem Uhrzeitsprung behoben (D-R22)
 - [ ] Unterwassersicht weiter: Blasen, Eis von unten, Tropfen nach dem Auftauchen (`docs/UNDERWATER.md`)
 - [ ] Wind in Sträuchern/Laub (Vegetations-Instanzen, Rendering + Welt) und Wegdrücken beim Durchlaufen
       (Interaktionskarte, Wetter), animiertes Wasser, Wasserfälle

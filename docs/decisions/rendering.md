@@ -495,3 +495,16 @@ Bisher sprang das Bild beim Durchqueren der Oberfläche um, und das Wasser streu
 * Grenzen: Die Bahnen passen nicht genau zu den Lichtnetzen am Grund (beide aus eigenen Wellen); Schatten im Wasser fallen in
   gerader Sonnenrichtung wie am Grund, die Bahnen gebrochen; keine Tropfen auf der Linse nach dem Auftauchen. Offen: Blasen,
   Eis von unten.
+
+## D-R22 – Gemitteltes Licht verfällt, wenn die Sonne springt
+Nach einem Uhrzeitsprung (`time`, Regler, Szenen) blieb das alte Licht noch viele Bilder im Bild: mit einer Kante, wo der vorige
+Bildausschnitt endete, und mit nachtgrauen Wolken am Mittagshimmel. Die Mittelung prüfte nur, ob es dieselbe Fläche ist.
+* **Licht**: `U.prevCamPos.w` ist nicht mehr nur 0/1, sondern die Höchstzahl gemittelter Bilder: 3° geteilt durch die Bewegung der
+  Sonne in diesem Bild. Ein Sprung ergibt 1 (nur neues Licht), Ziehen am Regler wenige Bilder, der normale Tageslauf mehrere
+  hundert, also keine Änderung. Gelesen in `temporal.comp` und `volumetric.comp`; das TAA bleibt, es begrenzt die alte Farbe selbst.
+* **Wolken**: `Sky::update` bekommt die Uhrzeit; weicht die Sonne um mehr als etwa 9° von der ab, mit der die Wolkenkarte gemalt ist,
+  wird diese wie nach einem Kamerasprung in 17 Bildern neu gezeichnet.
+* **Skripte** (Bilder nach Teleport oder Sprung entstehen dadurch 17 Bilder später, mit anderem Restrauschen): `waitload`, `--screenshot` und Szenen warten ab dem Ende dieser Neuzeichnung. Vorher zählten sie die Bilder ab dem
+  Laden der Welt und nahmen nach einem Uhrzeitsprung zu früh auf.
+* Verworfen: die Lichtstärke vergleichen – der Wechsel von Sonne zu Mond hätte in jeder Dämmerung sichtbar umgeschaltet.
+* Grenze: Wettersprünge (`weather …` ohne Überblendung) mitteln weiter wie bisher.

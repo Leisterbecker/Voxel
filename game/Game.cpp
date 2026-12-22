@@ -1091,7 +1091,7 @@ int Game::run() {
             }
         }
         sky_.freezeDrift = animTime_ >= 0.0f; // like the cloud animation: fixed in scripts (identical images)
-        sky_.update(dt, weather_.state());
+        sky_.update(dt, hour_, weather_.state());
         {
             VOX_PROFILE_SCOPE("Baumschwingung");
             // Trees in the wind (D-R18): collected around the camera in a job, each an oscillator driven by the gusts.
