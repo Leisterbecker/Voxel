@@ -610,3 +610,26 @@ Der Winter kannte nur Schnee; Seen und Bäche blieben bei −14 °C offen.
   abends; Hochgebirge bei x = 278300, z = 269000, dort quillt die Fahne eines Nachbargipfels über den Grat. `dorf`, `turm`,
   `abend` aus `overview.json` gegen `main`: gleich. Composite 13 ms ohne, 23 ms mit Fahne, 33 ms mit Bändern (von ≈ 400 ms je
   Bild, 640 × 360). Auf echter GPU offen.
+
+## D-W32 – Stimmung je Ort: Nebelschleier, Waldlicht, Tau, Glühwürmchen
+Roadmap „Welt mit Charakter“, Punkt 9. Das Wetter kannte bisher nur Region, Höhe und Relief, nicht den Boden.
+- **Grundsatz** (`engine/world/PlaceMood.*`): Die Stärke folgt aus dem Ort (Feuchte, Kronen, Wasser aus `siteAt` und den
+  Biomen), der Sonnenhöhe (steigend oder sinkend, gilt damit für jede Breite) und dem Wetterzustand. Keine neuen Felder
+  im `AtmosphereState`, gilt auch für feste Voreinstellungen. Gelesen wird in Hintergrundjobs.
+- **Nebelschleier** über Seen, Bächen, Mooren und nassen Wiesen, von Sonnenuntergang bis in den Morgen: eigene Karte (2 km,
+  32-m-Zellen) im Platz der Talnebelkarte (`FogSurface`). Ist er dichter als der Nebel der Region, gibt er Dichte und
+  Abfall vor, und deren Oberfläche sinkt um die Höhe, über die sie sich auf ihre eigene Dichte verdünnt (keine zweite
+  Nebelart im Shader). Erster Versuch in der 64-m-Karte: schmale Flüsse versanken zwischen zwei Zellen.
+- **Waldlicht**: Unter geschlossenen Kronen kommt bei tiefer Sonne feuchter Dunst dazu (`A.volume.z`, nur in der Reichweite
+  der Volumetrik); die Strahlen zeichnet das vorhandene volumetrische Licht (D-W3).
+- **Tau** auf Pflanzen nach klaren Nächten: silbriger Belag und einzelne Tropfen, die in der tiefen Sonne aufblitzen (`shadeHit`).
+- **Glühwürmchen** in feuchten Wäldern und am Wasser, in Sommernächten über 10–15 °C ohne Wind und Regen, am meisten in den
+  ersten Nachtstunden. Feste Plätze im Weltgitter, Bewegung und Blinken als Funktion der Zeit; die 40 nächsten gehen als
+  Uniforms an den Shader (`placemood.glsl`, nach dem TAA wie der Regen).
+- Parameter `weather.json` → `placeMood`, live `mood.*` (0 = aus), Befehl `mood`. Der Atmosphären-Block ist mit 15,2 von
+  16 KB voll: Weitere Karten brauchen einen eigenen Puffer.
+- Falle beim Prüfen: In Szenen vergehen zwischen zwei Aufnahmen am selben Ort nur ein, zwei Bilder. Nach dem Umschalten
+  `waitframes 40`, sonst zeigen Volumetrik und TAA noch den alten Zustand.
+- **Geprüft** (lavapipe): Flussaue bei x = −300, z = −1330, Wald am `erlenbach`, Wiese bei x = 44, z = −1836, jeweils mit und
+  ohne; `dorf`, `turm`, `abend` aus `overview.json` mit und ohne gleich (dort zu hell, zu windig oder trocken). Kosten bei
+  Nebel und 40 Glühwürmchen im Messrauschen (Bild ≈ 1,1–1,2 s auf der CPU). Auf echter GPU offen.

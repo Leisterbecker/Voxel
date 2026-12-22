@@ -856,6 +856,46 @@
    "emerge": true
   },
   {
+   "structure": "uw_jewel_anemones",
+   "in": [
+    "riff"
+   ],
+   "depth": [
+    3,
+    35
+   ],
+   "density": 0.35,
+   "cluster": 22,
+   "clump": 0.97
+  },
+  {
+   "structure": "uw_dead_mans_fingers",
+   "in": [
+    "riff"
+   ],
+   "depth": [
+    5,
+    40
+   ],
+   "density": 0.25,
+   "cluster": 18,
+   "clump": 0.95
+  },
+  {
+   "structure": "uw_cold_sponges",
+   "in": [
+    "riff",
+    "misch"
+   ],
+   "depth": [
+    6,
+    50
+   ],
+   "density": 0.15,
+   "cluster": 16,
+   "clump": 0.95
+  },
+  {
    "structure": "uw_kelp",
    "in": [
     "riff"
