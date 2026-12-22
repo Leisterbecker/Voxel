@@ -102,6 +102,9 @@ struct FrameUniforms {
                          // camera, z: share of the daylight that comes through its ice and snow (1 = open water)
     vec4 bubbles[3 * MAX_BUBBLE_COLUMNS]; // per column: xyz foot (relative), w height to the surface (m) | first and last
                          // emission (s), bubbles per second and lane, spread (m) | radius (m), rise (m/s), seed, kind (0 steady, 1 chains, 2 white water)
+    vec4 chasm;          // chasm near the camera (chasm.glsl, D-H11): xyz: centre of its rim relative to the camera (m),
+                         // w: radius (m, 0 = none)
+    vec4 chasmAir;       // x: density of the wisps in it (1/m), y: its depth (m)
 };
 
 // One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.

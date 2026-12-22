@@ -234,6 +234,8 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                 if (kettleMax_ > 0.0f)
                     out[k] += kettles(static_cast<double>(x0 + static_cast<i64>(k % n) * step),
                                       static_cast<double>(z0 + static_cast<i64>(k / n) * step));
+                if (!chasms_.sites().empty())
+                    out[k] += chasms_.lift(static_cast<double>(x0 + static_cast<i64>(k % n) * step), static_cast<double>(z0 + static_cast<i64>(k / n) * step));
             }
         };
     };
@@ -833,6 +835,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             log::info("Landscape at the start: region {} ({})", m.region, mix);
         }
     }
+    if (planet_) placeChasms(); // before any hydrology tile is built: they shape the ground
     // A single village (worldgen.json villages.single = [x, z] in m, only with the planet map; the village is a
     // placeholder, elsewhere civilisation only shows as ruins): the valid village nearest to that point, found before
     // the cache is used (after the landscapes: they change the biomes).
@@ -1243,7 +1246,7 @@ int WorldGenerator::patchBiome(int biome, double x, double z, const LandMix& lan
 float WorldGenerator::terrainAt(double x, double z) const {
     float m;
     const Raw r = sampleRaw(x, z, false);
-    float h = landforms(x, z, mesaHeight(x, z, baseHeight(r, m)), r) + kettles(x, z);
+    float h = landforms(x, z, mesaHeight(x, z, baseHeight(r, m)), r) + kettles(x, z) + chasms_.lift(x, z);
     h += relief(x, z, h);
     if (!hydro_->enabled()) return h;
     const Hydrology::Sample hs = hydro_->sample(x, z, h);
@@ -1256,7 +1259,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
     float mm;
     float h = baseHeight(r, mm);
     float mesaLift = landforms(x, z, mesaHeight(x, z, h), r) - h; // single landforms are no mountains (D-G33)
-    h += mesaLift + kettles(x, z);
+    h += mesaLift + kettles(x, z) + chasms_.lift(x, z);
     h += relief(x, z, h);
     const float regional = biomeLift(r, h - mesaLift);
     // A lowered shore stays the shore it was (wide beaches), the sea floor has no lift (D-G34).
@@ -2870,6 +2873,39 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
     const int step = 1 << level;
     const i64vec3 origin = cc * static_cast<i64>(N * step); // level-0 voxel coords
     const i64vec3 originL = cc * static_cast<i64>(N);       // level-l voxel coords
+    // The chasm (D-H11): most of its chunks hold nothing but air.
+    bool nothing = false;
+    const Chasms::Fill hole = chasms_.sites().empty() ? Chasms::Fill::None : chasms_.classify(origin, N * step, nothing);
+    if (hole == Chasms::Fill::Open && nothing) return {nullptr, AIR};
+    auto finish = [&](MaterialId* ws) -> Result {
+        const MaterialId first = ws[0];
+        for (int i = 1; i < CHUNK_VOLUME; ++i)
+            if (ws[i] != first) return {Chunk::fromDense(ws), AIR};
+        return {nullptr, first};
+    };
+    auto furnish = [&](MaterialId* ws) {
+        std::vector<const Chasms::Tree*> trees;
+        chasms_.draw(ws, level, origin, mats_, trees);
+        if (level > 4) trees.clear();
+        const Chasms::Site* site = chasms_.near(static_cast<double>(origin.x), static_cast<double>(origin.z), 4.0 * N * step);
+        for (const Chasms::Tree* t : trees) {
+            const Structure& s = structures_.get(t->structure);
+            Placement p;
+            p.structure = t->structure;
+            p.variant = static_cast<int>(t->seed % s.variants.size());
+            p.rotation = static_cast<int>((t->seed >> 20) & 3);
+            p.anchor = i64vec3(glm::floor(site->center + dvec3(t->at))) - i64vec3(0, s.sink + 1, 0);
+            p.hang = {80, 130, 220}; // the air is always wet here (D-H12)
+            stamp(ws, level, originL, p);
+        }
+        chasms_.finish(ws, level, origin, mats_);
+    };
+    if (hole == Chasms::Fill::Open) {
+        thread_local std::vector<MaterialId> open(CHUNK_VOLUME);
+        std::fill(open.begin(), open.end(), AIR);
+        furnish(open.data());
+        return finish(open.data());
+    }
     const auto col = column(level, cc.x, cc.z);
     const float yMin = static_cast<float>(origin.y);
     const float yMax = yMin + static_cast<float>(N * step);
@@ -2881,17 +2917,23 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
         const VoxelModel& m = s.variants[p.variant].mips[0];
         const float py0 = static_cast<float>(p.anchor.y - m.anchor().y);
         const float py1 = py0 + static_cast<float>(m.size().y);
-        if (py1 >= yMin && py0 < yMax) placements.push_back(&p);
+        if (py1 < yMin || py0 >= yMax) continue;
+        if (!chasms_.sites().empty() && chasms_.rimDistance(static_cast<double>(p.anchor.x), static_cast<double>(p.anchor.z)) < 30.0f) continue; // over the edge
+        placements.push_back(&p);
     }
 
     bool entranceHere = false;
     for (const CaveEntrance* e : col->entrances)
         if (e->hi.y >= yMin && e->lo.y < yMax) entranceHere = true;
     const float top = std::max(col->maxHeight, col->maxWater) + static_cast<float>(8 * step);
-    if (yMin >= top && placements.empty()) return {nullptr, AIR};
+    if (yMin >= top && placements.empty()) {
+        // Where the ground dips below the chasm's rim, its path still needs rock to stand on (D-H11).
+        const Chasms::Site* site = hole == Chasms::Fill::Wall ? chasms_.near(static_cast<double>(origin.x), static_cast<double>(origin.z), 4.0 * N * step) : nullptr;
+        if (!site || yMin >= static_cast<float>(site->center.y)) return {nullptr, AIR};
+    }
     const bool deep = yMax < col->minHeight - std::max(30.0f / voxelSize_, static_cast<float>(4 * step));
     const bool caves = level <= caveMaxLevel_ && yMin < col->maxHeight - caveMinDepth_;
-    if (deep && !caves && placements.empty() && !entranceHere) return {nullptr, stone_};
+    if (deep && !caves && placements.empty() && !entranceHere && hole == Chasms::Fill::None) return {nullptr, stone_};
 
     thread_local std::vector<MaterialId> wsStorage(CHUNK_VOLUME);
     thread_local std::vector<u8> ugStorage(CHUNK_VOLUME);
@@ -2987,6 +3029,10 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
 
     // Cave surfaces and decorations (near levels only, Caves.cpp, CaveFeatures.cpp).
     if (caves && level <= 2 && paintCaves(ws, ug, level, origin, caveNoise, *col)) placeCaveFeatures(ws, level, origin);
+    if (hole == Chasms::Fill::Wall) {
+        chasms_.carve(ws, level, origin, mats_);
+        furnish(ws);
+    }
 
     // Grass blades and flowers on top of the surface (levels 0 and 1).
     if (level <= 1) {
@@ -3307,6 +3353,8 @@ std::vector<PointOfInterest> WorldGenerator::pointsOfInterest(dvec3 center, doub
                 out.push_back({d.kind, d.label, p.center});
             }
     }
+    for (const Chasms::Site& s : chasms_.sites())
+        if (glm::length(dvec2(s.center.x - center.x, s.center.z - center.z)) <= radius) out.push_back({"chasm", s.name, s.center + dvec3(s.radius * 1.35, 20.0, 0.0)});
     for (const Spring& sp : springsNear(center, radius))
         if (sp.radius >= springPoiRadius_) out.push_back({"spring", "Quelltopf", sp.center});
     for (const Waterfall& f : waterfallsNear(center, radius))
@@ -3322,7 +3370,8 @@ std::vector<PointOfInterest> WorldGenerator::pointsOfInterest(dvec3 center, doub
     {
         std::vector<const CaveEntrance*> es;
         entrancesNear(center.x - radius, center.z - radius, center.x + radius, center.z + radius, es);
-        for (const CaveEntrance* e : es) out.push_back({"cave", e->name, e->origin});
+        for (const CaveEntrance* e : es)
+            if (chasms_.sites().empty() || chasms_.rimDistance(e->origin.x, e->origin.z) > 100.0f) out.push_back({"cave", e->name, e->origin});
     }
     return out;
 }
@@ -3338,6 +3387,7 @@ std::vector<std::pair<std::string, std::string>> WorldGenerator::pointOfInterest
     add("village", "Dorf");
     if (springPoiRadius_ < 1e8f) add("spring", "Quelltopf");
     if (fallPoiDrop_ < 1e8f) add("waterfall", "Wasserfall");
+    if (!chasms_.sites().empty()) add("chasm", "Schlund");
     add("mesa", "Tafelberg");
     if (rockMap_ && landforms_.volcanoCell > 0.0) add("volcano", "Vulkankegel"), add("maar", "Maar");
     add("cave", "Höhleneingang");
@@ -3386,6 +3436,7 @@ void WorldGenerator::sampleSurfaceGrid(i64 x0, i64 z0, int nx, int nz, int step,
             s.height = c.rawHeight;
             s.water = std::max(seaLevel_, c.water);
             s.flags = c.river > 0.5f ? MapSample::RIVER : 0;
+            if (!chasms_.sites().empty() && chasms_.rimDistance(x, z) < 0.0f) s.flags |= MapSample::CHASM;
             s.ground = 0;
             bool inVillage = false, onPath = false;
             if (!near.empty()) {

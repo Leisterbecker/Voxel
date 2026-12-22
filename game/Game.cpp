@@ -569,6 +569,13 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
     }
     const VkExtent2D ext = renderer_.swapchainExtent();
     u.camPos = vec4(vec3(rel), voxelSize_);
+    if (generator_) { // air of the chasm (D-H11)
+        if (const Chasms::Site* s = generator_->chasms().near(eye.x, eye.z, 20000.0)) {
+            u.chasm = vec4(vec3((s->center - eye) * static_cast<double>(voxelSize_)), s->radius * voxelSize_);
+            const bool beside = glm::length(vec2(u.chasm.x, u.chasm.z)) < (u.chasm.y > 300.0f ? 2.5f : 1.7f) * u.chasm.w; // deep down it is wider
+            u.chasmAir = vec4(generator_->chasms().mist(), s->depth * voxelSize_, beside ? 1.0f : 0.0f, 0.0f);
+        }
+    }
     u.camForward = vec4(fwd, std::tan(glm::radians(fov) * 0.5f));
     u.camRight = vec4(right, static_cast<float>(ext.width) / static_cast<float>(std::max(1u, ext.height)));
     u.camUp = vec4(up, time);
