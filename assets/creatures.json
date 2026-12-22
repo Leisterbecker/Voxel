@@ -1654,6 +1654,118 @@
     },
 
     {
+      "id": "common_octopus", "label": "Gemeiner Krake",
+      "//": "Krake (D-C32): 1 m Spannweite, am felsigen Meeresgrund 2 bis 30 m tief; kriecht mit rollenden Armen, vor allem in der Daemmerung und nachts, verschwindet zum Ruhen in einer Felsspalte; gefleckt rotbraun, grau oder sandfarben.",
+      "body": "octopus", "locomotion": "fish", "modelVoxel": 0.022,
+      "collider": { "width": 1.0, "height": 1.0 },
+      "speeds": { "swim": 0.35, "turn": 1.5 },
+      "school": { "size": [1, 1], "fry": 1.0, "radius": 0.5, "depth": [0.05, 0.35], "beat": 2.0, "bottom": true, "minDepth": 2 },
+      "habitat": { "sea": true, "waterDistance": 15, "spawnSites": [1, 2], "siteChance": 0.3 },
+      "density": 0, "group": [1, 1], "homeRadius": 15,
+      "senses": { "alert": 6, "flee": 2.5, "hearing": 1.0, "nightVision": 1.0, "groupAlarm": 0.0, "heardAlarm": 0.0, "habituate": 30 },
+      "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": { "baby": { "label": "Jungkrake", "scale": 0.3, "chance": 0.2, "count": [1, 1] }, "juvenile": { "label": "Jungtier", "scale": 0.6, "chance": 0.3, "count": [1, 1] } },
+      "variants": 3,
+      "appearance": { "scale": [0.85, 1.15], "skins": ["#8e4a32", "#7a6a5a", "#a08a68", "#6e3a2c"], "sucker": "#e2c8b0", "eye": "#c8b060" },
+      "sounds": {},
+      "actions": [
+        { "id": "crawl", "type": "wander", "weight": 1.0, "duration": [15, 40], "gait": "swim", "radius": 6,
+          "considerations": [["daylight", [[0, 1], [0.3, 0.6], [0.6, 0.3]]]] },
+        { "id": "hunt", "type": "forage", "weight": 1.0, "duration": [15, 40], "gait": "swim", "radius": 4,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["daylight", [[0, 1], [0.4, 0.5], [0.8, 0.3]]]] },
+        { "id": "den", "type": "rest", "weight": 1.0, "duration": [40, 160],
+          "considerations": [["daylight", [[0, 0.2], [0.4, 0.6], [0.8, 1]]], ["fatigue", [[0, 0.4], [1, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 5], "gait": "swim", "distance": 4,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "giant_squid", "label": "Riesenkalmar",
+      "//": "Riesenkalmar (D-C32): 12 m mit den Fangarmen, tiefroter Mantel, die groessten Augen des Tierreichs; sehr selten, nur in tiefem Wasser ab 30 m, schwimmt mit dem Mantel voran, Arme und Fangarme schleppen nach.",
+      "body": "squid", "locomotion": "fish", "modelVoxel": 0.08,
+      "collider": { "width": 1.0, "height": 1.0 },
+      "speeds": { "swim": 1.2, "turn": 1.5 },
+      "school": { "size": [1, 1], "fry": 1.0, "radius": 1.0, "depth": [10.0, 30.0], "beat": 1.5, "minDepth": 30 },
+      "habitat": { "sea": true, "waterDistance": 80, "spawnSites": [1, 1], "siteChance": 0.02 },
+      "density": 0, "group": [1, 1], "homeRadius": 400,
+      "senses": { "alert": 20, "flee": 6, "hearing": 1.2, "nightVision": 1.0, "groupAlarm": 0.5, "heardAlarm": 0.0, "habituate": 60 },
+      "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": { "baby": { "label": "Jungtier (klein)", "scale": 0.2, "chance": 0.15, "count": [1, 1] }, "juvenile": { "label": "Jungtier", "scale": 0.5, "chance": 0.25, "count": [1, 1] } },
+      "variants": 3,
+      "appearance": { "mantle": 2.2, "arms": 2.0, "tentacles": 7.0, "scale": [0.85, 1.1], "skin": "#8a2a22", "pale": "#c88a7a", "eye": "#0a0a10", "ring": "#c8ccd2" },
+      "sounds": {},
+      "actions": [
+        { "id": "cruise", "type": "wander", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 80,
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "feed", "type": "forage", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 40,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]]] },
+        { "id": "rest", "type": "rest", "weight": 0.6, "duration": [30, 90],
+          "considerations": [["fatigue", [[0, 0.3], [1, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [4, 10], "gait": "swim", "distance": 40,
+          "considerations": [["threat", [[0, 0], [0.6, 0.1], [0.85, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "megalodon", "label": "Urhai",
+      "//": "Fabelhafter Urzeit-Hai (D-C32, Otodus megalodon): 16 m, massig, dunkelgrau ueber hellem Bauch, sichelfoermige Schwanzflosse; aeusserst selten in tiefem Wasser ab 25 m.",
+      "body": "shark", "locomotion": "fish", "modelVoxel": 0.15,
+      "collider": { "width": 1.0, "height": 1.0 },
+      "speeds": { "swim": 2.0, "turn": 1.5 },
+      "school": { "size": [1, 1], "fry": 1.0, "radius": 1.0, "depth": [3.0, 25.0], "beat": 1.6, "minDepth": 25 },
+      "habitat": { "sea": true, "waterDistance": 80, "spawnSites": [1, 1], "siteChance": 0.01 },
+      "density": 0, "group": [1, 1], "homeRadius": 500,
+      "senses": { "alert": 30, "flee": 3, "hearing": 1.5, "nightVision": 1.0, "groupAlarm": 0.0, "heardAlarm": 0.0, "habituate": 60 },
+      "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": { "baby": { "label": "Neugeborenes", "scale": 0.15, "chance": 0.1, "count": [1, 1] }, "juvenile": { "label": "Jungtier", "scale": 0.5, "chance": 0.2, "count": [1, 1] } },
+      "variants": 3,
+      "appearance": { "kind": "megalodon", "length": 16.0, "girth": 0.12, "scale": [0.9, 1.08], "back": "#3e4248", "flank": "#3e4248", "belly": "#d8d8d2", "dark": "#1a1c1e", "eye": "#050505", "blow": "#ffffff" },
+      "sounds": {},
+      "actions": [
+        { "id": "cruise", "type": "wander", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 80,
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "feed", "type": "forage", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 40,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]]] },
+        { "id": "rest", "type": "rest", "weight": 0.6, "duration": [30, 90],
+          "considerations": [["fatigue", [[0, 0.3], [1, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [4, 10], "gait": "swim", "distance": 40,
+          "considerations": [["threat", [[0, 0], [0.6, 0.1], [0.85, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "sea_serpent", "label": "Seeschlange",
+      "//": "Fabelwesen (D-C32): eine 36 m lange Seeschlange mit Hoernern, gluehenden Augen und rotem Rueckenkamm; aeusserst selten in tiefem Wasser, schlaengelt sich unter Wasser und zeigt beim Auftauchen Buckel ueber der Oberflaeche.",
+      "body": "serpent", "locomotion": "fish", "modelVoxel": 0.1,
+      "collider": { "width": 1.0, "height": 1.0 },
+      "speeds": { "swim": 3.0, "turn": 1.5 },
+      "school": { "size": [1, 1], "fry": 1.0, "radius": 1.0, "depth": [3.0, 20.0], "beat": 1.2, "breathe": [20, 50], "arcTime": 10.0, "crest": -0.4, "minDepth": 20 },
+      "habitat": { "sea": true, "waterDistance": 80, "spawnSites": [1, 1], "siteChance": 0.008 },
+      "density": 0, "group": [1, 1], "homeRadius": 600,
+      "senses": { "alert": 30, "flee": 4, "hearing": 1.5, "nightVision": 1.0, "groupAlarm": 0.0, "heardAlarm": 0.0, "habituate": 60 },
+      "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": { "baby": { "label": "Jungtier (klein)", "scale": 0.2, "chance": 0.1, "count": [1, 1] }, "juvenile": { "label": "Jungtier", "scale": 0.5, "chance": 0.2, "count": [1, 1] } },
+      "variants": 3,
+      "appearance": { "length": 36.0, "girth": 0.025, "scale": [0.92, 1.05], "scales": "#1f4a4c", "belly": "#b8b090", "crest": "#a8321e", "horn": "#d8ccb0", "eye": "#ffb428" },
+      "sounds": {},
+      "actions": [
+        { "id": "cruise", "type": "wander", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 80,
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "feed", "type": "forage", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 40,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]]] },
+        { "id": "rest", "type": "rest", "weight": 0.6, "duration": [30, 90],
+          "considerations": [["fatigue", [[0, 0.3], [1, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [4, 10], "gait": "swim", "distance": 40,
+          "considerations": [["threat", [[0, 0], [0.6, 0.1], [0.85, 1]]]] }
+      ]
+    },
+
+    {
       "id": "red_deer", "label": "Rothirsch",
       "body": "red_deer", "locomotion": "walker",
       "modelVoxel": 0.036,

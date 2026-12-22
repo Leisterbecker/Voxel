@@ -226,6 +226,7 @@ struct SpeciesDef {
         // (`leap` chance, `leapHeight` m). Spawns only where the sea is `minDepth` m deep.
         vec2 breathe{0.0f, 0.0f};
         float arcTime = 1.5f, crest = -0.1f, leap = 0.0f, leapHeight = 1.0f, minDepth = 0.0f;
+        bool bottom = false; // bottom dwellers (octopus, D-C32): `depth` is the height above the sea floor; resting hides in a crevice
     } school;
     bool lake = true;
     bool migrates() const { return !presence.points.empty(); }

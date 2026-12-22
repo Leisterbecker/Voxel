@@ -47,6 +47,10 @@ Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen:
 | Riesenhai | Fisch-Schwarm, Hai (D-C31) | Küstenmeer ab 6 m | 9 m, graubraun gesprenkelt, weit offenes Maul, helle Kiemenspalten rund um den Kopf | gleitet langsam knapp unter der Oberfläche, Rückenflosse und Schwanzspitze ragen heraus; harmlos | – |
 | Weißer Hai | Fisch-Schwarm, Hai (D-C31) | Meer ab 10 m | 5,5 m, grau über weiß mit scharfer Grenze, schwarze Flossenspitzen, sichelförmige Schwanzflosse | einzeln, patrouilliert in 1,5–18 m Tiefe | – |
 | Blauhai | Fisch-Schwarm, Hai (D-C31) | offenes Meer ab 15 m | 3 m, tiefblau und leuchtend blau, lange Brustflossen, langer oberer Schwanzlappen | einzeln oder zu mehreren | – |
+| Gemeiner Krake | Fisch-Schwarm am Grund (D-C32) | felsiger Meeresgrund 2–30 m | Männchen, Weibchen, Jungtier, Jungkrake; 1 m Spannweite, gefleckt rotbraun, grau oder sandfarben, helle Saugnäpfe | kriecht in der Dämmerung und nachts 5–35 cm über dem Grund, die Arme rollen nacheinander; tagsüber in einer Felsspalte (nicht gezeichnet) | – |
+| Riesenkalmar | Fisch-Schwarm (D-C32) | tiefes Meer ab 30 m, sehr selten | 12 m mit Fangarmen, tiefroter Mantel mit Flossen, riesige Augen mit silbernem Ring | schwimmt 10–30 m tief mit dem Mantel voran, Arme und Fangarme schleppen wellend nach | – |
+| Urhai (Megalodon) | Fisch-Schwarm, Hai (D-C32) | tiefes Meer ab 25 m, äußerst selten | 16 m, massig, dunkelgrau über hellem Bauch, sichelförmige Schwanzflosse | patrouilliert 3–25 m tief | – |
+| Seeschlange | Fisch-Schwarm, Fabelwesen (D-C32) | tiefes Meer ab 20 m, äußerst selten | 36 m, dunkel blaugrün geschuppt, heller Bauch mit Platten, roter Stachelkamm, Hörner, Kragen, glühende Augen, Schwanzflosse | schlängelt sich 3–20 m tief, taucht alle 20–50 s auf und wirft dabei Buckel aus dem Wasser | – |
 | Rothirsch | Läufer (Physik) | Wald, Taiga, Waldrand, Auen | Hirsch mit Geweih vom Sechser bis zum Zwölfender (auch ungerade) und dunkler Mähne, Alttier, Schmaltier/Spießer, geflecktes Kalb; Sommerfell rotbraun, Winterfell graubraun | Rudel nach Geschlecht (Kahlwild, Hirschrudel), äsen in der Dämmerung, suhlen, weit fliehen; im Herbst Brunft: röhren, um das Kahlwild kämpfen | `roar`, `clash`, `alarm`, `step` |
 | Rabenkrähe | Vogel (kinematisch, Warten 4–11 m hoch) | Wiese, Dorf, Waldrand, Ufer | schwarz mit bläulichem bis grünlichem Glanz, Jungkrähe matt braunschwarz, grauer Ästling mit rosa Rachen; Größe | am Boden suchen, krächzen, im Sommer Paare, im Winter Trupps mit gemeinsamem Schlafbaum; bedrängt Bussard, Kauz und Fuchs (Hassen), frisst Reste von Fängen, misstrauisch gegen den Spieler (Warnruf 40 m) | `caw`, `scold`, `flap` |
 | Kuckuck | Vogel (kinematisch, Warten 3–10 m hoch), Zugvogel | Auen, Ufer, Moor, Wiese mit Bäumen, Waldrand, lichter Wald; von weit her besiedelt | Männchen aschgrau mit fein gebänderter weißer Unterseite, gelbem Augenring und gelben Füßen; Weibchen mit bräunlicher Brust, manche rotbraun (hepatisch); Jungvogel graubraun gebändert mit weißem Nackenfleck, Nestling mit orangem Rachen | Mitte April bis August da (`presence`), Männchen rufen von Warten (morgens am meisten), am Boden und in Büschen nach Raupen suchen, auffliegen, nachts auf Warten schlafen; zieht nach Süden ab | `call`, `flap` |
@@ -247,6 +251,11 @@ Große Wale und Haie (D-C31): Das Modell (`cetacean` für Wale, `shark` für Hai
 bei der gewählten `modelVoxel` verlangt; eine Welle läuft zum Schwanz (Wale auf und ab, Haie seitlich mit aufrechter Schwanzflosse `caudal`).
 Haie atmen nicht (`breathe` fehlt); der Riesenhai schwimmt 0,5–0,9 m tief, sodass die Rückenflosse herausragt. Testort im tiefen Meer:
 `--pos 22000,1,-2500` (33 m).
+Grund, Tiefe, Fabelwesen (D-C32): `school.bottom` misst `depth` vom Meeresgrund aus; die Ruhe versteckt Grundbewohner in einer Spalte (Krake).
+Eigene Modelle `octopus` (acht Arme in vier Teilen), `squid` (Mantel voran, Arme, zwei Fangarme in je zwei Teilen), `serpent` (Kopf und sieben
+Glieder; seitliche Welle, beim Auftauchen Buckel aus `AnimState::time`). Der Urhai ist ein Hai mit `kind` `megalodon`. Im Tiertest im tiefen Meer
+sinkt der Spieler auf den Grund: mit kleinem Gitter liegt die Oberfläche dann außerhalb der geladenen Box, also ein hohes Gitter nehmen
+(`{"world":{"levels":3,"grid":[16,20,16]}}`).
 
 **Jahreszeit** (D-C19): Eingabe `season` = Jahresphase am Ort (0 Mittwinter, 0,25 Frühling, 0,5 Hochsommer, 0,75 Herbst), dieselbe wie bei den
 Pflanzen (im Spiel der Kalender, in Skripten Hochsommer; `set creatures.season 0.78` setzt sie fest, auch im `--creature-test`).

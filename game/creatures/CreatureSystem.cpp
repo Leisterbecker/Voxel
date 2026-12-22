@@ -596,7 +596,7 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
         s.depth = std::clamp(rng.range(range.x, range.y), 0.08f, std::max(avail, 0.08f));
         s.surface = surf;
         s.bottom = bottom;
-        tr.position.y = surf - s.depth * toV;
+        tr.position.y = sp.school.bottom ? bottom + s.depth * toV : surf - s.depth * toV; // bottom dwellers: above the floor (D-C32)
         c.home = tr.position;
         m.mode = Motion::Mode::Water;
         m.lastPos = tr.position;
