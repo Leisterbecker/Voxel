@@ -42,7 +42,7 @@ float iceCrack(vec2 p, float size, float w, float share, float footprint) {
 vec4 iceLook(vec2 xz, float ice, float footprint) {
     float white = smoothstep(0.35, 0.7, valueNoise2(xz * 0.17 + 5.0) * 0.6 + valueNoise2(xz * 0.9 + 21.0) * 0.4) *
                   smoothstep(0.04, 0.3, ice);
-    vec4 c = vec4(mix(vec3(0.24, 0.38, 0.45), vec3(0.5, 0.61, 0.68), white), mix(0.3, 0.75, smoothstep(0.02, 0.3, ice)));
+    vec4 c = vec4(mix(vec3(0.18, 0.31, 0.38), vec3(0.42, 0.53, 0.6), white), mix(0.3, 0.75, smoothstep(0.02, 0.3, ice)));
     c.a = mix(c.a, 0.92, white);
     // Cracks: long ones through the whole sheet, a finer net once it is thick; frozen-in bubbles in the clear parts.
     vec2 bent = xz + 0.25 * vec2(valueNoise2(xz * 1.1), valueNoise2(xz * 1.1 + 50.0)); // slightly jagged
