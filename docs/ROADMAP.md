@@ -263,6 +263,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [x] Talnebel: Nebelseen je Tal, Strahlungsnebel in der Simulation (D-W24)
   - [x] Eis und Frost: zufrierende, begehbare Gewässer, Raureif, erstarrte Wasserfälle (D-W25)
   - [x] Eiszapfen an Dachkanten und Felsüberhängen (D-W26)
+  - [x] Polarlicht nach Breite und Sonnenstürmen (D-W27)
+  - [ ] Regenbogen, Lichtringe und Nebensonnen (Wetter)
   - [ ] Fahnenwolken im Lee, Wolkenbänder an Flanken, dunklerer Himmel in dünner Luft (Wetter)
 - [ ] C Jahreszeiten je Ort (Wetter)
   - [x] C1 Wettersimulation nach dem Klima am Spieler: Temperatur, Jahresgang, Niederschlag, Breite für die Sonne,
@@ -333,6 +335,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Schwimmer und Biber mit Burg und Fraßspuren (Phase 2, D-C17)
 - [x] Fischotter: Tauchen nach Fisch, Rutschen, Jagd im Wasser (Phase 2, D-C18)
 - [ ] Biberburg, Fraßspuren und Damm als Worldgen-Strukturen (echte Voxel, Stau)
+- [x] Jahreszeit für Tiere, Winterfell (Reh, Rothirsch), Rothirsch mit Rudeln und Brunft (Phase 3, D-C19)
+- [x] Tiere in allen Biomen: verwandte Biome, Waldrand (D-C20)
 - [x] Baby und Jungtier für alle Arten, Pflicht auch für künftige (D-C15)
 - [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 2–5: Fische; Rothirsch, Krähe, Igel; Fledermäuse, Insekten;
   Wolf, Luchs)
@@ -341,7 +345,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Mäusesprung des Fuchses, Warnrufe (Häher, Rotkehlchen, Eichhörnchen, Specht) beim Räuber (D-C10, D-C12)
 - [ ] Mehr Jagd: Frösche schnappen Grillen (Hüpfer), Reste/Federn am Fangort, Eltern verteidigen Junge (Bache greift an),
   Hassen (Häher/Krähen bedrängen ruhende Greife)
-- [ ] Jahreszeiten (Winterfell, Brunft, Gesang im Frühjahr)
+- [ ] Weitere Jahreszeiten: Geweihabwurf und Bast, Rehbrunft, Gesang im Frühjahr, Jungtiere nur im Frühling und Sommer
 - [ ] NPCs: Dorfbewohner mit Tagesablauf (Wege, Arbeit, Schlafen), Gespräche
 - [x] Interaktionskarte: Körper drücken Pflanzen weg und treten sie nieder, Zurückfedern (`interactionAt`, D-W8)
 

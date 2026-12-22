@@ -81,6 +81,8 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     // Ice and hoarfrost (D-W25) in altitude bands: x: ice on still water (m), y: on flowing water (m), z: frost 0..1, w: icicles 0..1.
     vec4 frostRange; // x: altitude (m) of band 0, y: band step (m), z: ice that carries (m), w: 1 = any ice or frost
     vec4 frostBands[8];
+    vec4 aurora;     // northern lights (D-W27), see aurora.glsl
+    vec4 auroraAxis;
 } A;
 const int FRONT_SIZE = 64; // FrontProfile::SIZE
 const int PHENO_BANDS = 8; // PhenologyProfile::SIZE
@@ -731,6 +733,8 @@ vec3 moonDisc(vec3 rd) {
     return radiance * edge;
 }
 
+#include "aurora.glsl"
+
 // ---------------------------------------------------------------------------------------
 // Sky radiance
 // ---------------------------------------------------------------------------------------
@@ -812,6 +816,8 @@ float skyHazeDistance(vec3 rd) {
     return mix(d, min(d, t0 + 0.25 * (t1 - t0)), sampleCloudMap(rd).a);
 }
 
+float skyJitter = 0.5; // per pixel and frame, set by raymarch.comp (dithers the steps of the northern lights)
+
 // Sky radiance. `sunDisk` = 0 leaves out the sun disc, moon and stars (indirect rays sample the sun separately)
 // and uses cheaper clouds.
 vec3 skyColor(vec3 rd, float sunDisk) {
@@ -830,6 +836,8 @@ vec3 skyColor(vec3 rd, float sunDisk) {
         if (night > 0.0) col += (starField(rd) * A.storm.z * night + moonDisc(rd)) * tv;
         else col += moonDisc(rd) * tv;
     }
+    if (night > 0.0 && A.aurora.y > 0.0)
+        col += auroraLight(rd, sunDisk > 0.0 ? 18 : 5, sunDisk > 0.0 ? skyJitter : 0.5) * night * transmittanceToTop(cameraRadius(), max(rd.y, 0.0));
     vec4 ci = cirrusLayer(rd, camW);
     col = mix(col, ci.rgb, ci.a);
     vec4 cl = cloudsAlong(rd, camW, sunDisk > 0.0 ? 5 : 3);

@@ -15,6 +15,7 @@ constexpr int MAX_ACTIONS = 12;
 struct Creature {
     u16 species = 0;
     u16 model = 0;      // index into the species' baked models
+    int coat = -1;          // model index of the winter coat worn now, -1: the normal (summer) model
     u8 sexIndex = 0;
     Age age = Age::Adult;
     bool young = false;  // not grown up (baby or juvenile)
@@ -51,6 +52,7 @@ struct Brain {
     float huntPause = 0;             // s: after a failed hunt the hunter does not start the next at once
     float listenIn = -1;             // mouse leap: s of listening left (-1: not listening)
     bool leaping = false;            // mouse leap in the air
+    float sparTime = 0, sparPause = 0; // sparring stags: s antlers locked, s until the next fight
     float zigSide = 1.0f;            // side of the next hook in a zigzag flight
 };
 
@@ -89,6 +91,8 @@ struct Perception {
     int lastThreatSpecies = -1;
     entt::entity prey = entt::null; // best noticed prey (hunters)
     float preyScore = 0;          // input `prey`
+    entt::entity rival = entt::null; // nearest grown male of the own species (males with a `spar` action)
+    float rivalScore = 0;            // 0..1 closeness
     float preyDistance = 1e9f;    // m
     float temperature = 0.5f, nearWater = 0.0f, nearMud = 0.0f;
     float random = 0.5f;
@@ -114,6 +118,7 @@ struct Motion {
     bool hasWater = false;
     dvec3 mud{0};           // a mud wallow near the home (boars, D-C8)
     bool hasMud = false, mudSearched = false;
+    bool sparring = false;  // antlers locked with a rival right now
     bool wallowing = false; // lying in the mud right now
     bool inHome = false;    // hidden in its home (mode Hidden)
     // Soaring (birds of prey): circling on a thermal around `circle` (level-0 voxels) at `circleAlt` m above ground.

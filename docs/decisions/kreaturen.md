@@ -195,3 +195,20 @@ Böschungen (kein Gegenanstieg, keine Klippe) werden aus den Voxeln gesucht, gib
 Flucht jetzt ein freies Ziel im Wasser: Vorher hoben sich Abdrehen am Ufer und Zurückdrehen zum Ziel auf, und sie standen
 unter Wasser still. Weil Schilf seit D-C17 als Wasser zählt, suchen alle Schwimmer (auch die
 Ente) ihre Ziele zuerst in schilffreiem Wasser; hindurch schwimmen dürfen sie.
+
+## D-C19 – Jahreszeit für Tiere: Winterfell als zweites Kleid, Rudel und Brunft aus Daten
+Der Rothirsch (Phase 3) lebt vom Jahreslauf. Die Tiere lesen dieselbe Jahresphase wie die Pflanzen (`Renderer::yearPhase`), damit Bild
+und Verhalten zusammenpassen; sie ist eine normale Eingabe der Bewertungskurven. Das Winterfell ist ein zweiter Satz
+gebackener Modelle mit gleichem Seed und anderen Farben: Dasselbe Tier behält Körper und Geweih, Überblenden oder Tönen je
+Instanz kann der Renderer nicht. Es kostet nur Speicher beim Backen, registriert wird, was gezeichnet wird. Rudel nach
+Geschlecht stehen als Zusammensetzungen mit Jahreskurve in den Daten statt als Sonderfall im Code. Der Kampf ist ein Aktionstyp für zwei:
+Ein Tier startet ihn, zieht das andere hinein, und genau eines (kleinerer Seed) entscheidet den Ausgang; sonst entscheiden beide
+verschieden. Geweihe werden noch nicht abgeworfen.
+Suhlen werden jetzt in Zeitscheiben gesucht: Mehrere Hirsche suchten im selben Bild und kosteten zusammen 55 ms.
+
+## D-C20 – Lebensräume über Verwandtschaft der Biome
+Die Arten nannten nur sechs Biome beim Namen. Mit dem neuen Start (D-G29) lag das Dorf auf Trockenrasen, einem Mikrobiom, das keine Art
+kannte, und die Umgebung war leer. Statt jede neue Landschaft in jede Art einzutragen, sagt eine Tabelle, welchem bekannten
+Biom ein anderes gleicht; ohne Eintrag zählt das Elternbiom. So kann die Weltgenerierung Biome ergänzen, ohne dass Tiere
+verschwinden. Dafür ist das Elternbiom über `WorldGenerator::parentBiome` lesbar. `habitat.edge` stand seit dem Reh in den Daten, war aber nie
+ausgewertet; jetzt hebt es die Eignung, wo Wald binnen 14 m an offenes Land grenzt.

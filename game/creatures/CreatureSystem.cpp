@@ -50,7 +50,7 @@ CreatureSystem::CreatureSystem(const nlohmann::json& config, const MaterialRegis
         std::vector<std::vector<int>> buckets(sp.sexes.size() * 3);
         for (size_t i = 0; i < models_.back().size(); ++i) {
             const CreatureModel& m = models_.back()[i];
-            if (!m.prop.empty()) continue; // lodge, stump: placed with the home
+            if (!m.prop.empty() || m.winter) continue; // winter coats: twins of the summer models; lodge, stump: placed with the home
             buckets[m.sexIndex * 3 + static_cast<int>(m.age)].push_back(static_cast<int>(i));
         }
         modelBuckets_.push_back(std::move(buckets));
@@ -94,7 +94,9 @@ void CreatureSystem::clear(entt::registry& reg) {
 // Update
 // ---------------------------------------------------------------------------------------------------------------
 
-void CreatureSystem::update(entt::registry& reg, const CreatureContext& ctx) {
+void CreatureSystem::update(entt::registry& reg, const CreatureContext& frame) {
+    CreatureContext ctx = frame;
+    if (seasonOverride >= 0.0f) ctx.season = seasonOverride;
     VOX_PROFILE_SCOPE("Kreaturen");
     if (!enabled) {
         if (reg.view<Creature>().size() > 0) clear(reg);
@@ -117,11 +119,12 @@ void CreatureSystem::update(entt::registry& reg, const CreatureContext& ctx) {
     std::vector<entt::entity> list;
     for (auto e : reg.view<Creature>()) list.push_back(e);
     count_ = list.size();
+    mudSlices_ = 0;
     neighbors_.clear();
     for (entt::entity e : list) {
         const auto& c = reg.get<Creature>(e);
         const auto& m = reg.get<Motion>(e);
-        neighbors_.push_back({e, c.species, reg.get<Transform>(e).position, m.mode, m.speed, model(c).eyeHeight, c.age});
+        neighbors_.push_back({e, c.species, reg.get<Transform>(e).position, m.mode, m.speed, model(c).eyeHeight, c.age, c.male});
     }
     calls_.clear();
     for (entt::entity e : list) {
@@ -169,6 +172,7 @@ void CreatureSystem::update(entt::registry& reg, const CreatureContext& ctx) {
         brain.actionTime += ctx.dt;
         for (float& cd : brain.cooldown) cd = std::max(0.0f, cd - ctx.dt);
         brain.huntPause = std::max(0.0f, brain.huntPause - ctx.dt);
+        brain.sparPause = std::max(0.0f, brain.sparPause - ctx.dt);
         // Danger interrupts at once; otherwise decide at thinkHz.
         const bool danger = per.threat > 0.5f && at != ActionType::Flee;
         brain.forced = std::max(0.0f, brain.forced - ctx.dt);
@@ -263,11 +267,45 @@ void CreatureSystem::updatePopulation(entt::registry& reg, const CreatureContext
     }
 }
 
+float CreatureSystem::biomeSuitability(const SpeciesDef& sp, const CreatureContext& ctx, int biome) const {
+    // Named by the species, like a biome it names (creatures.json, `biomes.like`), else judged by the parent biome:
+    // new biomes of the world generator are never empty of animals.
+    auto rate = [&](const std::string& name, bool& known) {
+        float s = 0.0f;
+        if (const auto it = sp.biomes.find(name); it != sp.biomes.end()) {
+            known = true;
+            s = it->second;
+        }
+        if (const auto like = cfg_.biomeLike.find(name); like != cfg_.biomeLike.end()) {
+            known = true;
+            for (const auto& [other, w] : like->second)
+                if (const auto it = sp.biomes.find(other); it != sp.biomes.end()) s = std::max(s, w * it->second);
+        }
+        return s;
+    };
+    bool known = false;
+    const float s = rate(ctx.generator->biomeName(biome), known);
+    if (known) return s;
+    const int root = ctx.generator->parentBiome(biome);
+    return root == biome ? 0.0f : 0.9f * rate(ctx.generator->biomeName(root), known);
+}
+
 float CreatureSystem::suitability(const SpeciesDef& sp, const CreatureContext& ctx, dvec3 pos) const {
-    const auto cl = ctx.generator->climateAt(pos.x, pos.z);
-    const std::string& biome = ctx.generator->biomeName(cl.surfaceBiome);
-    float s = 0.0f;
-    if (const auto it = sp.biomes.find(biome); it != sp.biomes.end()) s = it->second;
+    const int biome = ctx.generator->climateAt(pos.x, pos.z).surfaceBiome;
+    float s = biomeSuitability(sp, ctx, biome);
+    if (s > 0.0f && sp.edge > 1.0f) {
+        // Forest edge: closed canopy on one side, open land on the other within 14 m.
+        auto wooded = [&](int b) {
+            return std::find(cfg_.wooded.begin(), cfg_.wooded.end(), ctx.generator->biomeName(ctx.generator->parentBiome(b))) != cfg_.wooded.end();
+        };
+        const bool here = wooded(biome);
+        for (int k = 0; k < 4; ++k) {
+            const double r = 14.0 / voxelSize_;
+            if (wooded(ctx.generator->climateAt(pos.x + (k == 0 ? r : k == 1 ? -r : 0), pos.z + (k == 2 ? r : k == 3 ? -r : 0)).surfaceBiome) == here) continue;
+            s *= sp.edge;
+            break;
+        }
+    }
     if (sp.village > 0.0f && ctx.generator->surfaceAt(pos.x, pos.z).inVillage) s = std::max(s, sp.village);
     return s;
 }
@@ -285,18 +323,40 @@ void CreatureSystem::fillCell(entt::registry& reg, const CreatureContext& ctx, i
         };
         auto spawnGroup = [&](dvec3 pos, int groupIndex) {
             const u64 group = hashCombine(hash2(cell.x, cell.y, static_cast<u64>(si)), static_cast<u64>(groupIndex));
-            const int adults = rng.rangeInt(sp.group.x, sp.group.y);
+            int adults = rng.rangeInt(sp.group.x, sp.group.y);
+            // Herds by sex and season: hinds with their calves, bachelor stags, a stag with his harem in the rut.
+            std::vector<int> plan; // sex of each adult, females first (the leading hind)
+            bool mothers = true;
+            if (!sp.herds.empty()) {
+                float total = 0;
+                for (const auto& h : sp.herds) total += h.weight * h.season(ctx.season);
+                float pickHerd = rng.uniform() * total;
+                const SpeciesDef::HerdDef* herd = &sp.herds.back();
+                for (const auto& h : sp.herds)
+                    if ((pickHerd -= h.weight * h.season(ctx.season)) <= 0) {
+                        herd = &h;
+                        break;
+                    }
+                const int nf = rng.rangeInt(herd->female.x, herd->female.y), nm = rng.rangeInt(herd->male.x, herd->male.y);
+                for (int k = 0; k < static_cast<int>(sp.sexes.size()); ++k)
+                    if (sp.sexes[k].id == "female") plan.insert(plan.begin(), nf, k);
+                    else plan.insert(plan.end(), nm, k);
+                adults = nf + nm;
+                mothers = nf > 0;
+            }
             // At most one brood per group: babies or half-grown juveniles, then the first adult is the mother.
             Age brood = Age::Adult;
             const float roll = rng.uniform();
             if (roll < sp.ageDef(Age::Baby).chance) brood = Age::Baby;
             else if (roll < sp.ageDef(Age::Baby).chance + sp.ageDef(Age::Juvenile).chance) brood = Age::Juvenile;
-            const int offspring = brood == Age::Adult ? 0 : rng.rangeInt(sp.ageDef(brood).count.x, sp.ageDef(brood).count.y);
+            const int offspring = brood == Age::Adult || !mothers ? 0 : rng.rangeInt(sp.ageDef(brood).count.x, sp.ageDef(brood).count.y);
             entt::entity mother = entt::null;
             for (int i = 0; i < adults + offspring; ++i) {
                 const Age age = i < adults ? Age::Adult : brood;
                 int sex = 0;
-                if (i == 0 && offspring > 0) {
+                if (i < static_cast<int>(plan.size())) {
+                    sex = plan[i];
+                } else if (i == 0 && offspring > 0) {
                     for (int k = 0; k < static_cast<int>(sp.sexes.size()); ++k)
                         if (sp.sexes[k].id == "female") sex = k;
                 } else {
@@ -520,6 +580,11 @@ int CreatureSystem::spawnNear(entt::registry& reg, const CreatureContext& ctx, c
 void CreatureSystem::sense(entt::registry& reg, const CreatureContext& ctx, entt::entity e) {
     const auto& c = reg.get<Creature>(e);
     const SpeciesDef& sp = cfg_.species[c.species];
+    // Winter coat (species with `appearance.winter`): from late autumn to early spring, some change earlier than others.
+    if (const int twin = models_[c.species][c.model].twin; twin >= 0) {
+        const float fromMidwinter = std::min(ctx.season, 1.0f - ctx.season);
+        reg.get<Creature>(e).coat = fromMidwinter < 0.19f + 0.05f * hashToFloat(hashCombine(c.seed, 21)) ? twin : -1;
+    }
     const auto& tr = reg.get<Transform>(e);
     auto& per = reg.get<Perception>(e);
     auto& m = reg.get<Motion>(e);
@@ -606,8 +671,7 @@ void CreatureSystem::sense(entt::registry& reg, const CreatureContext& ctx, entt
             // The group wallows together: members use the leader's wallow (the leader searches around its home).
             const entt::entity lead = reg.get<Brain>(e).leader;
             const dvec3 from = (lead != entt::null && reg.valid(lead) && reg.all_of<Creature>(lead)) ? reg.get<Creature>(lead).home : c.home;
-            m.mudSearched = true;
-            m.hasMud = findMud(ctx, from, sp.mudDistance / voxelSize_, m.mud);
+            m.mudSearched = findMud(ctx, from, sp.mudDistance / voxelSize_, m.hasMud, m.mud);
         }
         per.nearMud = m.hasMud ? 1.0f - std::clamp(static_cast<float>(glm::length(dvec2(m.mud.x - tr.position.x, m.mud.z - tr.position.z)) * voxelSize_) / sp.mudDistance, 0.0f, 1.0f) : 0.0f;
     }
@@ -650,6 +714,8 @@ float CreatureSystem::input(entt::registry& reg, const CreatureContext& ctx, ent
     case Input::Prey: return per.preyScore;
     case Input::Predator: return per.predator;
     case Input::HeardAlarm: return per.heard;
+    case Input::Season: return ctx.season;
+    case Input::Rival: return reg.get<Brain>(e).sparPause > 0 ? 0.0f : per.rivalScore;
     default: return 0.0f;
     }
 }
@@ -669,6 +735,18 @@ void CreatureSystem::senseCreatures(entt::registry& reg, const CreatureContext& 
     per.prey = entt::null;
     per.preyScore = 0.0f;
     per.preyDistance = 1e9f;
+    // Rivals: the nearest grown male of the own species, for males that spar.
+    per.rival = entt::null;
+    per.rivalScore = 0.0f;
+    if (c.male && c.age == Age::Adult && std::any_of(sp.actions.begin(), sp.actions.end(), [](const ActionDef& a) { return a.type == ActionType::Spar; }))
+        for (const Neighbor& n : neighbors_) {
+            if (n.e == e || n.species != c.species || !n.male || n.age != Age::Adult) continue;
+            const float score = 1.0f - static_cast<float>(glm::length(n.pos - tr.position)) * voxelSize_ / 35.0f;
+            if (score > per.rivalScore) {
+                per.rivalScore = score;
+                per.rival = n.e;
+            }
+        }
     if (sp.predators.empty() && !sp.diet.hunts()) return;
     const dvec3 eye = tr.position + dvec3(0, model(c).eyeHeight / voxelSize_, 0);
     auto visible = [&](dvec3 target) {
@@ -763,6 +841,7 @@ void CreatureSystem::think(entt::registry& reg, const CreatureContext& ctx, entt
         if (a.type == ActionType::Hunt)
             ok = sp.diet.hunts() && c.age != Age::Baby && (b.eatIn > 0 || b.huntPause <= 0) && (b.eatIn > 0 || (per.prey != entt::null && reg.valid(per.prey))) &&
                  (sp.locomotor == Locomotor::Walker || sp.locomotor == Locomotor::Bird || sp.locomotor == Locomotor::Swimmer);
+        if (a.type == ActionType::Spar) ok = b.sparPause <= 0 && per.rival != entt::null && reg.valid(per.rival) && sp.locomotor == Locomotor::Walker;
         if (a.type == ActionType::Wallow) ok = m.hasMud && sp.locomotor == Locomotor::Walker;
         if (a.type == ActionType::Follow) ok = b.leader != entt::null && reg.valid(b.leader) && b.leader != e;
         if (a.water && sp.locomotor == Locomotor::Hopper && a.type != ActionType::Flee) ok = m.hasWater || m.mode == Motion::Mode::Water;
@@ -888,7 +967,8 @@ void CreatureSystem::animate(entt::registry& reg, const CreatureContext& ctx, en
         if (m.mode == Motion::Mode::Water && (m.chew > 0 || (at == ActionType::Hunt && b.eatIn > 0))) pose = PoseKind::Forage; // otter with a catch
         break;
     default:
-        if (m.strike > 0) pose = PoseKind::Jump; // stab with the beak (heron)
+        if (m.sparring) pose = PoseKind::Spar;
+        else if (m.strike > 0) pose = PoseKind::Jump; // stab with the beak (heron)
         else if (m.sliding) pose = PoseKind::Wallow;
         else if (m.chew > 0) pose = PoseKind::Forage;
         else if (sp.locomotor == Locomotor::Swimmer && m.moving) pose = PoseKind::Move;
@@ -1091,7 +1171,7 @@ int CreatureSystem::renderVariant(int species, int model) {
     const CreatureModel& want = models_[species][model];
     for (int mi = 0; mi < static_cast<int>(models_[species].size()); ++mi) {
         const CreatureModel& o = models_[species][mi];
-        if (o.sexIndex == want.sexIndex && o.age == want.age && ready(mi)) return mi;
+        if (o.sexIndex == want.sexIndex && o.age == want.age && o.winter == want.winter && o.prop == want.prop && ready(mi)) return mi;
     }
     return -1;
 }
@@ -1110,7 +1190,7 @@ void CreatureSystem::renderInstances(entt::registry& reg, dvec3 camera, double m
     for (const auto& [d, e] : list) {
         const auto& c = reg.get<Creature>(e);
         const auto& tr = reg.get<Transform>(e);
-        const int mi = renderVariant(c.species, c.model);
+        const int mi = renderVariant(c.species, drawModel(c));
         if (mi < 0) continue;
         const CreatureModel& m = models_[c.species][mi];
         computePose(cfg_.species[c.species], m, reg.get<CreatureAnim>(e).state, parts);

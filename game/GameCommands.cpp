@@ -498,6 +498,10 @@ void Game::registerCommands() {
         c.bindFloat("orography.rainUp", "Auftrieb, der den Regen verdoppelt (m)", op.rainUp, 1.0f, 5000.0f, refresh);
         c.bindFloat("orography.rainDown", "Absinken, das den Regen austrocknet (m)", op.rainDown, 1.0f, 5000.0f, refresh);
     }
+    c.bindFloat("sky.aurora", "Polarlicht: Staerke des Sonnensturms 0..1 (-1 = nach der Zeit)", sky_.auroraOverride, -1.0f, 1.0f);
+    c.bindFloat("sky.latitude", "Breitengrad des Himmels (-100 = vom Ort): Sonne, Sterne, Polarlicht", sky_.latitudeOverride, -100.0f, 89.0f,
+                [this] { climateSampled_ = false; });
+    c.bindFloat("aurora.brightness", "Polarlicht: Helligkeit", sky_.auroraSettings.brightness, 0.0f, 1.0f);
     c.bindFloat("render.animTime", "Animationszeit von Himmel und Wolken in s (-1 = echte Zeit; Skripte: 0)", animTime_, -1.0f, 1e6f);
     c.bindBool("render.lanternAuto", "Laterne automatisch (Nacht, Hoehlen)", lanternAuto_);
     c.bindInt("debug.view", "Debug-Ansicht (0 normal, 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Himmel, 6 AO, 7 Laterne, 8 Wind)",
