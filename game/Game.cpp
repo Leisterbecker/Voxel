@@ -231,6 +231,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         renderer_.caustics = wf->value("caustics", renderer_.caustics);
         waterSpecks_ = wf->value("specks", waterSpecks_);
         waterShafts_ = wf->value("shafts", waterShafts_);
+        bubbles_.density = wf->value("bubbles", bubbles_.density);
     }
     if (const auto sr = rs.find("snowRelief"); sr != rs.end() && sr->is_object()) {
         renderer_.snowRelief = sr->value("strength", renderer_.snowRelief);
@@ -485,7 +486,12 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
         if (open) {
             // Topmost voxel of the water in this column (the level is a fraction of a voxel).
             i64vec3 p(v.x, static_cast<i64>(std::floor(w.column.water)) + 2, v.z);
-            while (p.y > v.y && !materials_->isLiquid(world_->voxel(p))) --p.y;
+            // Foam and plants take the place of water voxels: up to the level they count as water, too.
+            const auto filled = [&](i64vec3 q) {
+                const MaterialId m = world_->voxel(q);
+                return materials_->isLiquid(m) || (materials_->isPlant(m) && static_cast<float>(q.y) + 0.5f < w.column.water);
+            };
+            while (p.y > v.y && !filled(p)) --p.y;
             w.top = static_cast<double>(p.y + 1);
             if (p.y == v.y) w.top = std::max(w.top, static_cast<double>(w.column.water)); // not loaded or plants up to the top
         } else {
@@ -506,6 +512,38 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
     const double above = (eye.y - w.top) * voxelSize_;
     if (w.mode > 0.0f && std::abs(above) < WATERLINE_REACH) w.mode = 0.5f;
     else if (above > 0.0) w.mode = 0.0f;
+    // Ice and snow on the water over the camera let less light in (D-R23).
+    float through = 1.0f;
+    if (w.mode > 0.0f) {
+        const MaterialId m = world_->voxel(i64vec3(v.x, static_cast<i64>(std::ceil(w.top)) - 1, v.z));
+        if (materials_->isLiquid(m)) w.flags = materials_->flags(m) & (MAT_FREEZES | MAT_FLOWS);
+        const float ice = world_->frost().iceOn(w.flags, static_cast<float>(w.top * voxelSize_));
+        const float snow = ice >= world_->frost().carry ? weather_.state().snowDepth : 0.0f;
+        through = 1.0f - 0.2f * glm::smoothstep(0.0f, 0.06f, ice);
+        through *= std::exp(-1.2f * ice - 7.0f * std::min(snow, 0.4f));
+    }
+    w.iceLight = moved > 100.0 || dt <= 0.0f ? through : glm::mix(w.iceLight, through, 1.0f - std::exp(-dt / 0.5f));
+}
+
+// What the bubbles need to know of the player and the water (D-R23).
+Bubbles::Frame Game::bubbleFrame(const dvec3& eye, float time) const {
+    Bubbles::Frame f;
+    const auto& tr = registry_.get<Transform>(player_);
+    const auto& body = registry_.get<CharacterBody>(player_);
+    f.eye = eye;
+    f.mouth = players_->eyePosition(tr, body);
+    const double fromHead = glm::length(eye - f.mouth) * voxelSize_;
+    if (fromHead < 0.6) f.mouth = eye; // first person: the camera moves with the head
+    f.forward = view_.forward;
+    f.surface = waterView_.top;
+    f.diving = waterView_.mode > 0.0f;
+    f.breathing = f.diving && f.mouth.y < waterView_.top - 0.1 / voxelSize_ &&
+                  (fromHead < 0.6 || materials_->isLiquid(world_->voxel(floorToVoxel(f.mouth))));
+    f.sinking = static_cast<float>(-body.velocity.y * voxelSize_);
+    f.time = renderer_.swayClock(time);
+    f.generator = generator_.get();
+    f.falls = renderer_.waterfalls();
+    return f;
 }
 
 FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time, float skyTime) {
@@ -580,6 +618,12 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
                    (features & FEATURE_WATER) ? waterView_.mode : 0.0f, waterView_.light, waterShafts_);
     u.waterAbsorb = vec4(waterView_.medium.absorb, renderer_.caustics);
     u.waterScatter = vec4(waterView_.medium.scatter, waterSpecks_ * std::clamp(waterView_.medium.scatter.g / 0.18f, 0.5f, 1.6f));
+    if (generator_) {
+        bubbles_.update(bubbleFrame(eye, time));
+        bubbles_.write(u, origin);
+    }
+    u.bubbleInfo.y = static_cast<float>(waterView_.flags);
+    u.bubbleInfo.z = waterView_.mode > 0.0f ? waterView_.iceLight : 1.0f;
     u.taa = vec4(0.0f, 0.0f, taa_ ? 1.0f : 0.0f, 0.1f);
     for (int l = 0; l < ws.levels; ++l) {
         // Box of the grid the GPU actually holds this frame (World's committed box can be ahead of it).
