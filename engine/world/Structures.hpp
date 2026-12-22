@@ -34,6 +34,7 @@ struct Structure {
     int waterBody = 0;                      // 0 any, 1 still (lakes, ponds, bogs), 2 sea, 3 rivers
     float icicles = 0.0f;      // share of the eave columns that carry icicles in frost (D-W26, JSON "icicles")
     float maxSlope = 1.15f;    // vegetation placement: max terrain rise per meter (JSON "maxSlope")
+    float settle = 0.0f; // m: stands at the lowest ground within this distance (thick boles on slopes, D-G31)
     SiteRule site;             // vegetation placement: preferred site conditions (D-G5, JSON "site")
     // Smaller structures placed around this one (D-G6, JSON "companions"): mushrooms at dead wood, ...
     struct Companion {

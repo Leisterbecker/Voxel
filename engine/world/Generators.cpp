@@ -2,6 +2,7 @@
 // the world's real voxel size. Lengths in structures.json params are meters (converted by Ctx::len*).
 // Each generator gets its own deterministic Rng, so every variant is reproducible.
 #include "world/Structures.hpp"
+#include "world/UnderwaterFlora.hpp"
 
 #include <cmath>
 #include <functional>
@@ -390,9 +391,343 @@ VoxelModel treeBroadleaf(Ctx& c) {
         drawLimb(b, limb(rng, start, end, crown * 0.1f), r0 * 0.3f, 1.0f, c.mat("deadBark", "deadwood"));
     }
     const vec3 lobeSpace = radii - vec3(lobeR.y * 0.6f);
-    const auto lobes = scatterPuffs(rng, center, lobeSpace, lobeR, 0.35f, -0.6f, 0.8f, lobeCount);
+    auto lobes = scatterPuffs(rng, center, lobeSpace, lobeR, 0.35f, -0.6f, 0.8f, lobeCount);
+    // Giants (D-G31): heavy boughs leave the bole below the crown and carry leaf clusters of their own, so the crown
+    // reaches down unevenly instead of sitting on the trunk like a ball.
+    if (const int boughs = static_cast<int>(c.num("boughs", 0.0f)); boughs > 0) {
+        const float az1 = rng.range(0, 2 * PI);
+        for (int i = 0; i < boughs; ++i) {
+            const float az = az1 + i * 2.4f + rng.range(-0.4f, 0.4f); // golden angle: spread around the bole
+            const vec3 from = pathPoint(trunk, rng.range(0.62f, 0.95f));
+            const float reach = crown * rng.range(0.55f, 0.95f);
+            const vec3 to = from + vec3(std::cos(az), 0, std::sin(az)) * reach + vec3(0, reach * rng.range(0.25f, 0.6f), 0);
+            const auto bough = limb(rng, from, to, crown * 0.12f);
+            drawLimb(b, bough, r0 * rng.range(0.22f, 0.36f), 1.4f, bark);
+            skeleton.push_back(bough);
+            for (int k = rng.rangeInt(3, 5); k > 0; --k) {
+                const float r = rng.range(lobeR.x, lobeR.y);
+                lobes.push_back({glm::mix(bough[1], to, rng.range(0.2f, 1.0f)) + randomInBall(rng) * vec3(r, r * 0.6f, r), r});
+            }
+        }
+    }
     fillCrownCore(b, rng, center, radii, tones.dark);
     drawLobes(b, rng, lobes, skeleton, center, radii, bark, tones, st);
+    return b.build();
+}
+
+// Growth on old wood (D-G31): moss on everything that faces up and on the foot of the bole, ivy climbing in one or two
+// broad strips.
+void woodGrowth(ModelBuilder& b, Rng& rng, std::array<MaterialId, 2> barks, MaterialId moss, MaterialId ivy, MaterialId ivyLight,
+                float r0, float height, float bole, float reach, float mossAmount, float ivyAmount) {
+    const u64 seed = rng.next();
+    const int nIvy = ivyAmount > 0.15f ? rng.rangeInt(1, 2) : 0;
+    const float ivyAz[2] = {rng.range(0, 2 * PI), rng.range(0, 2 * PI)};
+    const float ivyTop = bole * rng.range(0.7f, 1.3f);
+    const auto wood = [&](MaterialId m) { return m == barks[0] || m == barks[1]; };
+    std::vector<std::pair<ivec3, MaterialId>> add;
+    const int rr = static_cast<int>(r0 * 5.0f), hTop = static_cast<int>(height);
+    const int e = std::max(rr, static_cast<int>(reach));
+    for (int z = -e; z <= e; ++z)
+        for (int y = -2; y < hTop; ++y)
+            for (int x = -e; x <= e; ++x) {
+                const ivec3 p(x, y, z);
+                if (!wood(b.get(p))) continue;
+                const float n = valueNoise3(vec3(p) * 0.09f, seed) + 0.5f * valueNoise3(vec3(p) * 0.3f, seed + 1);
+                const bool open = b.get(p + ivec3(0, 1, 0)) == AIR;
+                const float low = 1.0f - glm::clamp(y / (r0 * 3.0f), 0.0f, 1.0f);
+                if (open && n > 0.55f - 1.3f * mossAmount) {
+                    add.emplace_back(p, moss);
+                    if (n > 1.0f - 1.2f * mossAmount) add.emplace_back(p + ivec3(0, 1, 0), moss); // cushions
+                } else if (n > 1.25f - 1.1f * mossAmount - 0.75f * low) {
+                    for (const ivec3 q : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 0, 1), ivec3(0, 0, -1)})
+                        if (b.get(p + q) == AIR) {
+                            add.emplace_back(p, moss);
+                            break;
+                        }
+                }
+                if (nIvy > 0 && y < ivyTop && x * x + z * z < r0 * r0 * 4.0f) {
+                    const float ang = std::atan2(static_cast<float>(z), static_cast<float>(x));
+                    for (int k = 0; k < nIvy; ++k) {
+                        const float da = std::abs(std::remainder(ang - ivyAz[k] - 0.01f * y, 2 * PI));
+                        const float width = ivyAmount * 1.6f * (1.0f - 0.6f * y / ivyTop);
+                        if (da > width || valueNoise3(vec3(p) * 0.22f, seed + 2 + k) < -0.25f + 0.6f * da / width) continue;
+                        for (const ivec3 q : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 0, 1), ivec3(0, 0, -1)})
+                            if (b.get(p + q) == AIR) add.emplace_back(p + q, hashToFloat(hash3(x, y, z, seed + 9)) < 0.3f ? ivyLight : ivy);
+                    }
+                }
+            }
+    for (const auto& [p, m] : add) b.set(p, m);
+}
+
+// Veteran tree (D-G31): centuries old, massive rather than tall. Fluted, bulging bole on snaking buttress roots, heavy
+// limbs that leave it at different heights and branch three times, a wide broken crown; hollows at the base and higher
+// up, burls, dead limbs, and growth on the wood: moss, ivy, bracket fungi, ferns in the forks, beards of lichen.
+struct VeteranBranch {
+    vec3 start, dir;
+    float len, r;
+    int depth;
+};
+
+VoxelModel treeVeteran(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId bark = c.mat("bark", "oak_bark"), barkDark = c.mat("barkDark", "oak_bark_dark");
+    const MaterialId dead = c.mat("deadBark", "deadwood"), moss = c.mat("moss", "moss"), beard = c.mat("beard", "lichen");
+    const MaterialId ivy = c.mat("ivy", "ivy"), ivyLight = c.mat("ivyLight", "ivy_light"), fern = c.mat("fern", "fern");
+    const MaterialId fungus = c.mat("fungus", "mushroom_cap_brown"), fungusPale = c.mat("fungusPale", "mushroom_cap_pale");
+    const LeafTones tones = leafTones(c, "oak_leaves", "oak_leaves_dark", "oak_leaves_light");
+    const float height = c.lenRange("height", 240, 320), r0 = c.lenRange("trunkRadius", 13, 19), crown = c.lenRange("crownRadius", 100, 130);
+    const float bole = height * c.rangeParam("crownBase", 0.26f, 0.38f);
+    const float mossAmount = c.num("mossAmount", 0.5f), ivyAmount = c.rangeParam("ivyAmount", 0.0f, 0.6f);
+    const vec2 lobeR(c.lenNum("lobeMin", 13.0f), c.lenNum("lobeMax", 23.0f));
+    const FoliageStyle st = foliageStyle(c, FoliageStyle{});
+    const int ext = extentFor(crown * 1.35f);
+    ModelBuilder b({-ext, -14, -ext}, {ext, static_cast<int>(height * 1.12f) + 30, ext}, c.scale);
+
+    // Bole: leaning, with deep flutes.
+    const auto trunk = trunkPath(rng, bole, c.num("bend", 1.4f), 5);
+    TrunkStyle ts;
+    ts.gnarl = c.rangeParam("gnarl", 0.9f, 1.3f);
+    ts.flare = c.rangeParam("flare", 0.5f, 0.9f);
+    ts.barkDark = barkDark;
+    gnarledTrunk(b, trunk, r0, r0 * 0.8f, bark, rng.next(), ts);
+    burls(b, rng, trunk, r0, bark, rng.rangeInt(2, 5));
+
+    // Buttress roots: fins at the bole that sink away outwards, snake over the ground and fork.
+    const int nRoots = rng.rangeInt(7, 10);
+    const float rootAz = rng.range(0, 2 * PI);
+    for (int i = 0; i < nRoots; ++i) {
+        float az = rootAz + i * 2 * PI / nRoots + rng.range(-0.25f, 0.25f);
+        const float reach = r0 * rng.range(1.6f, 3.6f), top = r0 * rng.range(0.7f, 1.5f);
+        vec3 p(std::cos(az) * r0 * 0.6f, top, std::sin(az) * r0 * 0.6f);
+        const int segs = 7;
+        for (int k = 1; k <= segs; ++k) {
+            const float t = static_cast<float>(k) / segs;
+            az += rng.range(-0.22f, 0.22f);
+            const vec3 q = p + vec3(std::cos(az), 0, std::sin(az)) * (reach / segs);
+            const float y = top * std::pow(1.0f - t, 2.2f) + (k == segs ? -3.0f : rng.range(-1.0f, 1.2f));
+            const vec3 n(q.x, y, q.z);
+            const float ra = r0 * glm::mix(0.36f, 0.09f, (t - 1.0f / segs)) , rb = std::max(r0 * glm::mix(0.36f, 0.09f, t), 1.0f);
+            b.capsule(p, n, ra, rb, bark);
+            b.capsule(p - vec3(0, ra * 1.2f, 0), n - vec3(0, rb * 1.2f, 0), ra, rb, bark); // fin down into the ground
+            if (k >= 3 && k <= 5 && rng.chance(0.3f)) {
+                const float a2 = az + (rng.chance(0.5f) ? 0.8f : -0.8f);
+                b.capsule(n, n + vec3(std::cos(a2) * reach * 0.3f, -y - 3.0f, std::sin(a2) * reach * 0.3f), rb * 0.8f, 1.0f, bark);
+            }
+            p = n;
+        }
+    }
+
+    // Limbs: two or three leaders from the top of the bole, more from its upper half, each branching twice again.
+    std::vector<VeteranBranch> todo;
+    const int leaders = rng.rangeInt(3, 4), side = static_cast<int>(c.num("limbs", 6)) + rng.rangeInt(-1, 1);
+    const float az0 = rng.range(0, 2 * PI);
+    const float up = height - bole;
+    for (int i = 0; i < leaders; ++i)
+        todo.push_back({trunk.back() - vec3(0, r0 * 0.4f, 0), dirFromAngles(az0 + i * 2 * PI / leaders, rng.range(0.75f, 1.2f)), up * rng.range(0.5f, 0.62f),
+                        r0 * rng.range(0.5f, 0.62f), 0});
+    for (int i = 0; i < side; ++i)
+        todo.push_back({pathPoint(trunk, rng.range(0.55f, 0.98f)), dirFromAngles(az0 + 0.7f + i * 2.4f + rng.range(-0.3f, 0.3f), rng.range(0.15f, 0.6f)),
+                        crown * rng.range(0.6f, 0.82f), r0 * rng.range(0.32f, 0.46f), 0});
+    std::vector<std::vector<vec3>> skeleton{trunk};
+    std::vector<Puff> lobes;
+    std::vector<std::pair<vec3, float>> forks; // places for ferns
+    std::vector<std::pair<std::vector<vec3>, float>> limbs;
+    const float deadChance = c.num("deadLimbs", 0.12f);
+    while (!todo.empty()) {
+        VeteranBranch br = todo.back();
+        todo.pop_back();
+        // Crooked path: the direction wanders, sags with the weight and turns up towards the light.
+        const int segs = br.depth == 0 ? 5 : 4;
+        std::vector<vec3> pts{br.start};
+        vec3 d = br.dir;
+        const bool isDead = br.depth > 0 && rng.chance(deadChance);
+        const float rEnd = std::max(br.r * (br.depth == 2 ? 0.35f : 0.55f), 0.8f);
+        for (int k = 0; k < segs; ++k) {
+            d = glm::normalize(d + vec3(rng.range(-1, 1), rng.range(-0.55f, 0.75f), rng.range(-1, 1)) * (0.34f + 0.08f * br.depth));
+            if (d.y < -0.15f) d.y = -0.1f;
+            pts.push_back(pts.back() + d * (br.len / segs));
+        }
+        for (int k = 0; k < segs; ++k)
+            b.capsule(pts[k], pts[k + 1], glm::mix(br.r, rEnd, static_cast<float>(k) / segs), glm::mix(br.r, rEnd, static_cast<float>(k + 1) / segs), isDead ? dead : bark, br.depth == 2);
+        if (br.depth == 0 && rng.chance(0.6f)) { // knot where a limb broke off
+            const vec3 at = pts[2];
+            b.blob(at, vec3(br.r * 1.35f), bark, 0.35f, 0.4f, rng.next(), false);
+        }
+        if (isDead) continue;
+        skeleton.push_back(pts);
+        if (br.depth < 2) {
+            limbs.emplace_back(pts, br.r);
+            forks.emplace_back(pts[1], br.r);
+            const int kids = br.depth == 0 ? rng.rangeInt(4, 5) : rng.rangeInt(2, 3);
+            for (int k = 0; k < kids; ++k) {
+                const float t = k == 0 ? 1.0f : rng.range(0.3f, 0.95f);
+                const vec3 at = pathPoint(pts, t);
+                const vec3 out = glm::normalize(vec3(d.x, 0, d.z) + vec3(1e-3f, 0, 0));
+                const float turn = (k == 0 ? rng.range(-0.3f, 0.3f) : (k % 2 ? 1.0f : -1.0f) * rng.range(0.5f, 1.2f));
+                const vec3 dir(out.x * std::cos(turn) - out.z * std::sin(turn), rng.range(0.05f, 0.9f) + (k == 0 ? d.y * 0.5f : 0.0f), out.x * std::sin(turn) + out.z * std::cos(turn));
+                todo.push_back({at, glm::normalize(dir), br.len * rng.range(0.42f, 0.6f), glm::mix(br.r, rEnd, t) * rng.range(0.55f, 0.75f), br.depth + 1});
+            }
+        } else {
+            for (float t : {0.45f, 1.0f}) {
+                const float r = rng.range(lobeR.x, lobeR.y) * (t < 1.0f ? 0.8f : 1.0f);
+                lobes.push_back({pathPoint(pts, t) + randomInBall(rng) * r * 0.35f, r});
+            }
+        }
+    }
+    // Stubs of lost limbs on the bole.
+    for (int i = rng.rangeInt(1, 3); i > 0; --i) {
+        const vec3 at = pathPoint(trunk, rng.range(0.35f, 0.85f));
+        const vec3 dir = dirFromAngles(rng.range(0, 2 * PI), rng.range(0.0f, 0.5f));
+        b.capsule(at, at + dir * (r0 * rng.range(1.3f, 2.2f)), r0 * 0.24f, r0 * 0.12f, dead);
+    }
+
+    // Hollows: lined with dead wood, then carved. A big one between the roots that a person can stand in, small ones above.
+    const auto hollow = [&](vec3 centre, vec3 rad, float az) {
+        const vec3 f(std::cos(az), 0, std::sin(az)), s(-f.z, 0, f.x);
+        const float m = std::max({rad.x, rad.y, rad.z}) + 3.0f;
+        const auto inside = [&](vec3 p, float grow) {
+            const vec3 q = p - centre;
+            const vec3 l(glm::dot(q, f) / (rad.x + grow), q.y / (rad.y + grow), glm::dot(q, s) / (rad.z + grow));
+            return glm::dot(l, l) < 1.0f;
+        };
+        b.edit(centre - m, centre + m, [&](vec3 p, MaterialId d) {
+            if (d == AIR || p.y < 0.5f) return d;
+            if (inside(p, 0.0f)) return static_cast<MaterialId>(AIR);
+            return inside(p, 1.6f) ? barkDark : d;
+        });
+    };
+    if (rng.chance(c.num("hollowChance", 0.6f))) {
+        const float az = rootAz + (rng.rangeInt(0, nRoots - 1) + 0.5f) * 2 * PI / nRoots; // between two roots
+        const vec3 f(std::cos(az), 0, std::sin(az));
+        const float h = std::min(rng.range(10.0f, 14.0f), bole * 0.3f);
+        hollow(vec3(0, h * 0.75f, 0) + f * r0 * 0.15f, vec3(r0 * 0.62f, h, r0 * 0.6f), az);                  // chamber
+        hollow(vec3(0, h * 0.55f, 0) + f * r0 * 1.0f, vec3(r0 * 0.9f, h * 0.75f, std::min(r0 * 0.36f, 6.5f)), az); // way in
+    }
+    for (int i = rng.rangeInt(1, 4); i > 0; --i) {
+        const float az = rng.range(0, 2 * PI), r = rng.range(1.8f, 3.6f);
+        const vec3 f(std::cos(az), 0, std::sin(az)), at = pathPoint(trunk, rng.range(0.45f, 0.95f));
+        b.blob(at + f * r0 * 0.88f, vec3(r * 1.7f, r * 2.0f, r * 1.7f), bark, 0.25f, 0.5f, rng.next(), false); // swollen lip
+        hollow(at + f * r0 * 0.95f, vec3(r0 * 0.7f, r * 1.35f, r), az);
+    }
+
+    // Growth on the wood. Bracket fungi in tiers on one side.
+    for (int g = rng.rangeInt(1, 3); g > 0; --g) {
+        const float az = rng.range(0, 2 * PI), y0 = rng.range(0.12f, 0.6f);
+        const MaterialId cap = rng.chance(0.5f) ? fungus : fungusPale;
+        for (int i = rng.rangeInt(3, 7); i > 0; --i) {
+            const float a = az + rng.range(-0.35f, 0.35f), s = rng.range(2.0f, 4.5f);
+            vec3 at = pathPoint(trunk, y0) + vec3(0, i * rng.range(2.5f, 4.0f), 0);
+            const vec3 f(std::cos(a), 0, std::sin(a));
+            for (float d = r0 * 1.7f; d > 0.0f; d -= 1.0f) // outermost wood in this direction
+                if (b.get(ivec3(glm::floor(at + f * d))) != AIR) {
+                    b.blob(at + f * (d + s * 0.4f), vec3(s, 0.9f, s), cap, 0.15f, 0.5f, rng.next(), true, 0.0f, AIR, 0.0f, -0.6f);
+                    break;
+                }
+        }
+    }
+    woodGrowth(b, rng, {bark, barkDark}, moss, ivy, ivyLight, r0, height, bole, crown * 0.8f, mossAmount, ivyAmount);
+    // Ferns in the forks, beards of lichen under the limbs.
+    for (const auto& [at, r] : forks)
+        if (rng.chance(0.45f))
+            for (int k = 0; k < 9; ++k) {
+                const vec3 d = dirFromAngles(rng.range(0, 2 * PI), rng.range(0.2f, 0.9f));
+                const vec3 a = at + vec3(0, r, 0), tip = a + d * rng.range(3.0f, 6.0f);
+                b.capsule(a, tip, 0.6f, 0.5f, fern, true);
+                b.capsule(tip, tip + vec3(d.x, -1.2f, d.z) * 2.0f, 0.5f, 0.4f, fern, true);
+            }
+    const float beards = c.num("beards", 0.5f);
+    for (const auto& [pts, r] : limbs)
+        for (int k = static_cast<int>(beards * 14.0f); k > 0; --k) {
+            const vec3 at = pathPoint(pts, rng.range(0.15f, 1.0f)) + vec3(rng.range(-0.6f, 0.6f) * r, -r * 0.6f, rng.range(-0.6f, 0.6f) * r);
+            const int len = rng.rangeInt(4, 14);
+            for (int y = 0; y < len; ++y) b.setIfAir(ivec3(glm::floor(at)) - ivec3(0, y, 0), beard);
+        }
+    // Foliage.
+    vec3 lo(1e9f), hi(-1e9f);
+    for (const Puff& l : lobes) lo = glm::min(lo, l.center), hi = glm::max(hi, l.center);
+    drawLobes(b, rng, lobes, skeleton, (lo + hi) * 0.5f, glm::max((hi - lo) * 0.5f, vec3(1.0f)), bark, tones, st);
+    return b.build();
+}
+
+// Veteran spruce or fir (D-G31): thick mossy bole on spreading roots, broken old crown with several upturned tops
+// ("candelabra"), long sagging branches with beards of lichen, dead lower branches.
+VoxelModel treeConiferVeteran(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId bark = c.mat("bark", "pine_bark"), dead = c.mat("deadBark", "deadwood"), beard = c.mat("beard", "lichen");
+    const LeafTones tones = leafTones(c, "spruce_needles", "spruce_needles_dark", "spruce_needles_light");
+    const float height = c.lenRange("height", 330, 430), r0 = c.lenRange("trunkRadius", 9, 14), maxR = c.lenRange("crownRadius", 55, 75);
+    const float baseT = c.rangeParam("crownBase", 0.2f, 0.34f), droopK = c.rangeParam("droop", 0.3f, 0.5f);
+    const int ext = extentFor(maxR * 1.35f);
+    ModelBuilder b({-ext, -12, -ext}, {ext, static_cast<int>(height * 1.05f) + 24, ext}, c.scale);
+    const auto trunk = trunkPath(rng, height, 0.6f, 7);
+    const std::vector<vec3> foot(trunk.begin(), trunk.begin() + 4);
+    TrunkStyle ts;
+    ts.gnarl = 0.5f, ts.flare = c.rangeParam("flare", 0.7f, 1.1f);
+    gnarledTrunk(b, foot, r0, r0 * 0.68f, bark, rng.next(), ts);
+    for (size_t i = 3; i + 1 < trunk.size(); ++i) {
+        const float n = static_cast<float>(trunk.size() - 1);
+        b.capsule(trunk[i], trunk[i + 1], r0 * glm::mix(1.0f, 0.08f, (i / n - 0.12f) / 0.88f), r0 * glm::mix(1.0f, 0.08f, ((i + 1) / n - 0.12f) / 0.88f), bark);
+    }
+    roots(b, rng, r0, bark);
+    surfaceRoots(b, rng, r0, bark, rng.rangeInt(6, 9));
+    burls(b, rng, foot, r0 * 0.85f, bark, rng.rangeInt(1, 3));
+    std::vector<vec3> beardsAt;
+    const auto whorls = [&](const std::vector<vec3>& stem, float t0, float R0, float lean) {
+        const float top = stem.back().y, y0 = glm::mix(stem.front().y, top, t0), span = top - stem.front().y;
+        for (float y = y0; y < top - 5; y += rng.range(5.0f, 8.5f)) {
+            const float t = (y - y0) / (top - y0);
+            const float R = 4.0f + (R0 - 4.0f) * std::pow(1.0f - t, 0.8f) * rng.range(0.65f, 1.15f); // ragged outline
+            const vec3 at = pathPoint(stem, (y - stem.front().y) / span);
+            const int n = rng.rangeInt(4, 7);
+            const float az0 = rng.range(0, 2 * PI);
+            for (int i = 0; i < n; ++i) {
+                if (rng.chance(0.12f)) continue; // gaps where branches broke off
+                const float az = az0 + i * 2 * PI / n + rng.range(-0.35f, 0.35f), L = R * rng.range(0.6f, 1.1f);
+                const vec3 dir(std::cos(az), 0.0f, std::sin(az));
+                const float droop = droopK * rng.range(0.7f, 1.3f) * lean;
+                const auto branchAt = [&](float s) { return at + dir * (L * s) + vec3(0, -L * droop * s * s + L * 0.16f * std::pow(s, 4.0f), 0); };
+                const float br = glm::clamp(L * 0.03f, 0.8f, 2.4f);
+                b.capsule(at, branchAt(0.5f), br, br * 0.75f, bark, true);
+                b.capsule(branchAt(0.5f), branchAt(0.92f), br * 0.75f, 0.5f, bark, true);
+                if (rng.chance(0.5f)) beardsAt.push_back(branchAt(rng.range(0.25f, 0.8f)));
+                const MaterialId tone = tones.pick(rng, t);
+                const vec3 side(-dir.z, 0, dir.x);
+                for (float s = 0.22f; s <= 1.0f; s += 2.6f / std::max(L, 3.0f)) {
+                    const float pr = (1.8f + 2.6f * (1.0f - s)) * std::min(1.0f, 0.4f + L / 25.0f);
+                    const float fan = L > 25.0f ? L * 0.16f * std::sin(s * PI) : 0.0f; // long branches carry side sprays
+                    for (int k = fan > 0.0f ? -1 : 0; k <= (fan > 0.0f ? 1 : 0); ++k) {
+                        const MaterialId m = rng.chance(0.85f) ? tone : tones.pick(rng, t);
+                        const vec3 p = branchAt(s) + side * (fan * k) + vec3(rng.range(-0.8f, 0.8f), 0.6f - 0.25f * std::abs(k) * fan * 0.3f, rng.range(-0.8f, 0.8f));
+                        b.blob(p, vec3(pr * 1.35f, pr * 0.6f, pr * 1.35f), m, 0.3f, 0.4f, rng.next(), true, 0.3f, tones.darker(m), 0.35f, -0.4f);
+                    }
+                }
+            }
+        }
+        b.capsule(stem.back() - vec3(0, 8, 0), stem.back() + vec3(0, 5, 0), 2.2f, 0.6f, tones.main, true);
+    };
+    // Side tops: heavy branches that turned up after the main top lost its lead.
+    for (int i = rng.rangeInt(1, 3); i > 0; --i) {
+        const float t = rng.range(0.38f, 0.62f), az = rng.range(0, 2 * PI), out = maxR * rng.range(0.28f, 0.45f);
+        const vec3 at = pathPoint(trunk, t), o(std::cos(az), 0, std::sin(az));
+        const float rise = height * (1.0f - t) * rng.range(0.5f, 0.85f);
+        const std::vector<vec3> stem{at, at + o * out * 0.75f + vec3(0, rise * 0.1f, 0), at + o * out + vec3(0, rise * 0.45f, 0), at + o * out * 1.05f + vec3(0, rise, 0)};
+        drawTrunk(b, stem, r0 * 0.42f, 1.0f, bark);
+        whorls(stem, 0.35f, maxR * 0.42f, 0.8f);
+    }
+    whorls(trunk, baseT, maxR, 1.0f);
+    for (int i = rng.rangeInt(6, 12); i > 0; --i) { // dead lower branches
+        const vec3 at = pathPoint(trunk, rng.range(baseT * 0.35f, baseT * 1.05f));
+        const vec3 d = dirFromAngles(rng.range(0, 2 * PI), rng.range(-0.35f, 0.15f));
+        const float L = maxR * rng.range(0.2f, 0.55f);
+        b.capsule(at, at + d * L, 1.4f, 0.5f, dead, true);
+        beardsAt.push_back(at + d * L * rng.range(0.5f, 0.9f));
+    }
+    woodGrowth(b, rng, {bark, bark}, c.mat("moss", "moss"), AIR, AIR, r0, height * 0.6f, height * 0.4f, maxR * 0.5f, c.num("mossAmount", 0.55f), 0.0f);
+    for (const vec3& at : beardsAt)
+        for (int k = rng.rangeInt(1, 3); k > 0; --k) {
+            const ivec3 p = ivec3(glm::floor(at)) + ivec3(rng.rangeInt(-2, 2), 0, rng.rangeInt(-2, 2));
+            for (int y = 0, len = rng.rangeInt(4, 13); y < len; ++y) b.setIfAir(p - ivec3(0, y, 0), beard);
+        }
     return b.build();
 }
 
@@ -1684,7 +2019,7 @@ VoxelModel snag(Ctx& c) {
     const float height = c.lenRange("height", 50.0f, 110.0f);
     const float r0 = c.lenRange("trunkRadius", 2.5f, 4.5f);
     const int ext = static_cast<int>(height * 0.5f) + 12;
-    ModelBuilder b({-ext, -8, -ext}, {ext + 1, static_cast<int>(height) + 10, ext + 1}, c.scale);
+    ModelBuilder b({-ext, -8, -ext}, {ext + 1, static_cast<int>(height) + (c.num("splinters", 0.0f) > 0 ? 30 : 10), ext + 1}, c.scale);
     const auto trunk = trunkPath(rng, height, 0.7f, 5);
     TrunkStyle ts;
     ts.gnarl = rng.range(0.4f, 0.8f);
@@ -1699,6 +2034,17 @@ VoxelModel snag(Ctx& c) {
         const vec3 at = pathPoint(trunk, rng.range(0.1f, 0.6f));
         const float az = rng.range(0, 2 * PI);
         b.blob(at + vec3(std::cos(az), 0, std::sin(az)) * (r0 + 1.0f), vec3(2.2f, 0.7f, 2.2f), fungus, 0.1f, 0.5f, rng.next(), true);
+    }
+    // Snapped top of a giant (D-G31): a ring of splinters, one side torn off much higher.
+    if (const int splinters = static_cast<int>(c.num("splinters", 0.0f)); splinters > 0) {
+        const vec3 top = trunk.back();
+        const float tr = r0 * 0.55f, tall = rng.range(0, 2 * PI);
+        for (int i = 0; i < splinters; ++i) {
+            const float az = i * 2 * PI / splinters + rng.range(-0.3f, 0.3f);
+            const float len = (4.0f + 14.0f * std::pow(std::cos(0.5f * (az - tall)), 4.0f)) * rng.range(0.6f, 1.2f);
+            const vec3 foot = top + vec3(std::cos(az), 0, std::sin(az)) * tr * 0.7f - vec3(0, 3, 0);
+            b.capsule(foot, foot + vec3(rng.range(-1, 1), len, rng.range(-1, 1)), tr * 0.35f, 0.5f, bark);
+        }
     }
     return b.build();
 }
@@ -2725,7 +3071,7 @@ VoxelModel farmstead(Ctx& c) {
 using GenFn = VoxelModel (*)(Ctx&);
 const std::unordered_map<std::string, GenFn>& registry() {
     static const std::unordered_map<std::string, GenFn> r = {
-        {"tree_broadleaf", treeBroadleaf}, {"tree_conifer", treeConifer}, {"tree_birch", treeBirch},
+        {"tree_broadleaf", treeBroadleaf}, {"tree_veteran", treeVeteran}, {"tree_conifer_veteran", treeConiferVeteran}, {"tree_conifer", treeConifer}, {"tree_birch", treeBirch},
         {"tree_acacia", treeAcacia},       {"bush", bush},                {"rock", rock},
         {"house", house},                  {"well", well},                {"lamp_post", lampPost},
         {"tower", tower},                  {"stone_circle", stoneCircle}, {"ruins", ruins},
@@ -2749,7 +3095,11 @@ const std::unordered_map<std::string, GenFn>& registry() {
 VoxelModel generate(const std::string& name, Rng& rng, const MaterialRegistry& mats, const nlohmann::json& params,
                     float voxelSize) {
     auto it = registry().find(name);
-    if (it == registry().end()) throw std::runtime_error("Unknown structure generator: " + name);
+    if (it == registry().end()) {
+        VoxelModel uw; // aquatic flora and finds (UnderwaterFlora.cpp, D-U4)
+        if (generateUnderwater(name, rng, mats, params, voxelSize, uw)) return uw;
+        throw std::runtime_error("Unknown structure generator: " + name);
+    }
     Ctx ctx{rng, mats, params, 0.1f / voxelSize};
     return it->second(ctx);
 }

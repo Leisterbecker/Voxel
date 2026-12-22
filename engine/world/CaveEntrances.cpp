@@ -289,10 +289,10 @@ void WorldGenerator::carveEntrances(MaterialId* ws, const Column& col, int level
                             // Timber frames every 3 m along the adit: posts and a cap beam around the opening.
                             const float spacing = 3.0f / voxelSize_;
                             if (std::fmod(along, spacing) < 0.35f / voxelSize_ + step) dst = timberMat_;
-                            else if (mats_.isPlant(dst)) dst = AIR;
+                            else if (mats_.isPlant(dst)) dst = (wy < col.water[ci] && wy > col.height[ci]) ? waterOf(col, ci) : AIR;
                             else dst = rimMat_;
                         } else if (mats_.isPlant(dst)) {
-                            dst = AIR;
+                            dst = (wy < col.water[ci] && wy > col.height[ci]) ? waterOf(col, ci) : AIR; // plants under water (D-U4) leave water, not an air pocket
                         } else {
                             const bool nearSurface = wy > col.height[ci] - 3.0f / voxelSize_;
                             dst = nearSurface && (hash3(static_cast<i64>(p.x), static_cast<i64>(p.y), static_cast<i64>(p.z), e->seed) & 3) == 0
@@ -335,6 +335,9 @@ WorldGenerator::Probe WorldGenerator::probe(dvec3 pos) const {
             p.landscape += std::format("{}{} {:.0f} %", i ? ", " : "", land_->type(m.type[i]).label, m.w[i] * 100.0f);
         p.landscape += std::format(" (Raum {})", m.region);
     }
+    float standAge = 0.0f;
+    if (const StandType* st = standAt(pos.x, pos.z, compose(sampleRaw(pos.x, pos.z), pos.x, pos.z, false).biome, &standAge))
+        p.stand = std::format("{} ({}), Alter {:.2f}", st->label, st->name, standAge);
     if (const int ub = undergroundBiomeAt(pos); ub >= 0) p.undergroundBiome = underground_[ub].name;
     if (const int l = caveLayerAt(pos); l >= 0) p.caveLayer = caveLayers_[l].label;
     if (const CaveForm* f = caveFormAt(pos)) p.caveForm = *f->label + (f->sky ? " mit " + f->sky->label : "");

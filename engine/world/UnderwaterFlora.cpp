@@ -1,0 +1,456 @@
+// Models of the aquatic flora and the small finds on lake and river beds (D-U4). Generators like those in
+// Generators.cpp (design units of 0.1 m, y = 0 is the first water voxel above the bed), reached through
+// generators::generate() for names starting with "uw_". Placement and data: Underwater.cpp, assets/underwater.json.
+#include "world/UnderwaterFlora.hpp"
+
+#include "core/Hash.hpp"
+#include "world/Materials.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <nlohmann/json.hpp>
+#include <string>
+#include <unordered_map>
+
+namespace vox::generators {
+
+namespace {
+
+constexpr float PI = std::numbers::pi_v<float>;
+
+struct Ctx {
+    Rng& rng;
+    const MaterialRegistry& mats;
+    const nlohmann::json& params;
+    float scale;
+    MaterialId mat(const char* key, const char* fallback) const { return mats.id(params.value(key, std::string(fallback))); }
+    float num(const char* key, float fallback) const { return params.value(key, fallback); }
+    // Length ranges: JSON in meters, result in design units.
+    float lenRange(const char* key, float lo, float hi) const {
+        if (params.contains(key)) return rng.range(params[key][0].get<float>(), params[key][1].get<float>()) * 10.0f;
+        return rng.range(lo, hi);
+    }
+};
+
+ivec3 fl(vec3 p) { return ivec3(glm::floor(p)); }
+
+// Charophyte lawn (Armleuchteralgen): dense low tufts of jointed stems with whorls, grey-green and chalky.
+VoxelModel chara(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId m = c.mat("material", "chara"), mAlt = c.mat("materialAlt", "chara_light");
+    const float spread = c.lenRange("radius", 5.0f, 10.0f);
+    const float hMax = c.lenRange("height", 1.5f, 4.0f);
+    const int ext = static_cast<int>(spread) + 2;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, static_cast<int>(hMax) + 3, ext + 1}, c.scale);
+    for (int i = static_cast<int>(spread * spread * 0.9f); i > 0; --i) {
+        const vec2 q(rng.range(-spread, spread), rng.range(-spread, spread));
+        const float edge = 1.0f - glm::length(q) / (spread * 1.15f);
+        if (edge <= 0.0f) continue;
+        const int h = std::max(1, static_cast<int>(rng.range(0.4f, 1.0f) * hMax * (0.5f + 0.5f * edge)));
+        const MaterialId mm = rng.chance(0.35f) ? mAlt : m;
+        for (int y = 0; y < h; ++y) {
+            const ivec3 p(static_cast<int>(std::floor(q.x)), y, static_cast<int>(std::floor(q.y)));
+            b.setIfAir(p, mm);
+            if (y % 2 == 1 && rng.chance(0.6f)) b.setIfAir(p + (rng.chance(0.5f) ? ivec3(1, 0, 0) : ivec3(0, 0, 1)), mm);
+        }
+    }
+    return b.build();
+}
+
+// Water milfoil (Tausendblatt): a few long stems with feathery whorls, reddish growing tips near the top.
+VoxelModel milfoil(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId m = c.mat("material", "milfoil"), mDark = c.mat("materialAlt", "milfoil_dark"), tip = c.mat("tip", "milfoil_tip");
+    const float spread = c.lenRange("radius", 2.0f, 5.0f);
+    const vec2 hr(c.lenRange("heightMin", 7.0f, 9.0f), c.lenRange("heightMax", 14.0f, 24.0f));
+    const int ext = static_cast<int>(spread) + 6;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, static_cast<int>(hr.y) + 3, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(3, 8); i > 0; --i) {
+        vec3 p(rng.range(-spread, spread), 0.0f, rng.range(-spread, spread));
+        const int h = static_cast<int>(rng.range(hr.x, hr.y));
+        vec2 lean(rng.range(-0.15f, 0.15f), rng.range(-0.15f, 0.15f));
+        const MaterialId stem = rng.chance(0.4f) ? mDark : m;
+        for (int y = 0; y < h; ++y) {
+            lean += vec2(rng.range(-0.03f, 0.03f), rng.range(-0.03f, 0.03f));
+            p += vec3(lean.x, 1.0f, lean.y);
+            const ivec3 q = fl(p);
+            const bool top = y >= h - 2;
+            b.setIfAir(q, top ? tip : stem);
+            if (y % 2 == 0 && y > 1) { // whorl: four feathery leaves, alternating axes
+                const MaterialId leaf = top && rng.chance(0.5f) ? tip : stem;
+                if (y % 4 == 0) for (const ivec3 o : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 0, 1), ivec3(0, 0, -1)}) b.setIfAir(q + o, leaf);
+                else for (const ivec3 o : {ivec3(1, 0, 1), ivec3(-1, 0, -1), ivec3(1, 0, -1), ivec3(-1, 0, 1)}) if (rng.chance(0.7f)) b.setIfAir(q + o, leaf);
+            }
+        }
+    }
+    return b.build();
+}
+
+// Waterweed (Wasserpest): dense dark-green bushy cushions.
+VoxelModel elodea(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId m = c.mat("material", "elodea"), mAlt = c.mat("materialAlt", "elodea_light");
+    const float spread = c.lenRange("radius", 3.0f, 7.0f);
+    const float hMax = c.lenRange("height", 3.0f, 8.0f);
+    const int ext = static_cast<int>(spread + hMax) + 2;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, static_cast<int>(hMax * 1.6f) + 3, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(2, 5); i > 0; --i) {
+        const vec3 ctr(rng.range(-spread, spread) * 0.6f, 0.0f, rng.range(-spread, spread) * 0.6f);
+        const vec3 r(rng.range(0.5f, 0.9f) * spread, rng.range(0.6f, 1.0f) * hMax, rng.range(0.5f, 0.9f) * spread);
+        b.blob(ctr, r, m, 0.35f, 0.5f, rng.next(), true, 0.35f, mAlt, 0.6f, 0.0f);
+    }
+    return b.build();
+}
+
+// Hornwort (Hornkraut): loose dark stems with stiff forked side shoots, drifting in tangles.
+VoxelModel hornwort(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId m = c.mat("material", "hornwort");
+    const float spread = c.lenRange("radius", 3.0f, 6.0f);
+    const float hMax = c.lenRange("height", 6.0f, 14.0f);
+    const int ext = static_cast<int>(spread) + 6;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, static_cast<int>(hMax) + 4, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(3, 7); i > 0; --i) {
+        vec3 p(rng.range(-spread, spread), 0.0f, rng.range(-spread, spread));
+        const vec3 dir = glm::normalize(vec3(rng.range(-0.5f, 0.5f), 1.0f, rng.range(-0.5f, 0.5f)));
+        const int h = static_cast<int>(rng.range(0.5f, 1.0f) * hMax);
+        for (int y = 0; y < h; ++y) {
+            p += dir;
+            const ivec3 q = fl(p);
+            b.setIfAir(q, m);
+            if (rng.chance(0.45f)) { // forked shoot pointing up and out
+                const ivec3 o(rng.rangeInt(-1, 1), 1, rng.rangeInt(-1, 1));
+                b.setIfAir(q + ivec3(o.x, 0, o.z), m);
+                if (rng.chance(0.5f)) b.setIfAir(q + o + ivec3(o.x, 0, o.z), m);
+            }
+        }
+    }
+    return b.build();
+}
+
+// Perfoliate pondweed (Durchwachsenes Laichkraut): tall stems with broad clasping leaves, olive to bronze.
+VoxelModel broadPondweed(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId m = c.mat("material", "pondweed_broad"), mAlt = c.mat("materialAlt", "pondweed_broad_dark");
+    const float spread = c.lenRange("radius", 2.0f, 5.0f);
+    const vec2 hr(c.lenRange("heightMin", 6.0f, 9.0f), c.lenRange("heightMax", 12.0f, 26.0f));
+    const int ext = static_cast<int>(spread) + 5;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, static_cast<int>(hr.y) + 3, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(3, 7); i > 0; --i) {
+        vec3 p(rng.range(-spread, spread), 0.0f, rng.range(-spread, spread));
+        const int h = static_cast<int>(rng.range(hr.x, hr.y));
+        const vec2 lean(rng.range(-0.12f, 0.12f), rng.range(-0.12f, 0.12f));
+        const MaterialId mm = rng.chance(0.4f) ? mAlt : m;
+        for (int y = 0; y < h; ++y) {
+            p += vec3(lean.x, 1.0f, lean.y);
+            const ivec3 q = fl(p);
+            b.setIfAir(q, mm);
+            if (y > 2 && y % 3 == 0) { // broad leaf: a small plate on alternating sides, tilted up
+                const ivec3 s = (y / 3) % 2 ? ivec3(1, 0, 0) : ivec3(-1, 0, 0);
+                const ivec3 t = (y / 3) % 4 < 2 ? ivec3(0, 0, 1) : ivec3(0, 0, -1);
+                b.setIfAir(q + s, mm), b.setIfAir(q + s * 2 + ivec3(0, 1, 0), mm), b.setIfAir(q + s + t, mm), b.setIfAir(q + s - t, mm);
+            }
+        }
+    }
+    return b.build();
+}
+
+// Quillwort (Brachsenkraut): lawns of small stiff rosettes in clear, sandy lakes.
+VoxelModel quillwort(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId m = c.mat("material", "quillwort"), mAlt = c.mat("materialAlt", "chara");
+    const float spread = c.lenRange("radius", 5.0f, 9.0f);
+    const int ext = static_cast<int>(spread) + 2;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 4, ext + 1}, c.scale);
+    for (int i = static_cast<int>(spread * spread * 0.25f); i > 0; --i) {
+        const ivec3 p(static_cast<int>(std::floor(rng.range(-spread, spread))), 0, static_cast<int>(std::floor(rng.range(-spread, spread))));
+        const MaterialId mm = rng.chance(0.2f) ? mAlt : m;
+        b.setIfAir(p, mm);
+        b.setIfAir(p + ivec3(0, 1, 0), mm);
+        for (const ivec3 o : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 0, 1), ivec3(0, 0, -1)})
+            if (rng.chance(0.75f)) b.setIfAir(p + o, mm);
+    }
+    return b.build();
+}
+
+// Water crowfoot streamers (flutender Hahnenfuß): long bright-green tresses trailing downstream (+x), a few white
+// flowers held up at the ends. Placed along the flow (Underwater.cpp).
+VoxelModel streamer(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId m = c.mat("material", "streamer"), mDark = c.mat("materialAlt", "streamer_dark");
+    const MaterialId petal = c.mat("flower", "flower_white"), center = c.mat("center", "flower_center");
+    const float len = c.lenRange("length", 10.0f, 28.0f);
+    const float width = c.lenRange("width", 2.0f, 5.0f);
+    const float rise = c.lenRange("rise", 1.5f, 5.0f);
+    const float flowers = c.num("flowers", 0.5f);
+    const int ext = static_cast<int>(len) + 3;
+    ModelBuilder b({-4, -1, -ext / 2 - 3}, {ext + 2, static_cast<int>(rise) + 5, ext / 2 + 4}, c.scale);
+    for (int i = rng.rangeInt(4, 10); i > 0; --i) {
+        const float z0 = rng.range(-width, width);
+        const float l = rng.range(0.6f, 1.0f) * len;
+        const float phase = rng.range(0.0f, 2.0f * PI), wav = rng.range(0.25f, 0.5f);
+        const MaterialId mm = rng.chance(0.4f) ? mDark : m;
+        ivec3 last(0);
+        for (float x = 0.0f; x < l; x += 0.7f) {
+            const float t = x / l;
+            const vec3 p(x, rise * std::sqrt(t) + 0.3f, z0 + std::sin(phase + x * wav) * (0.5f + 1.5f * t));
+            last = fl(p);
+            b.setIfAir(last, mm);
+            if (rng.chance(0.3f)) b.setIfAir(last + ivec3(0, 0, rng.chance(0.5f) ? 1 : -1), mm);
+        }
+        if (rng.chance(flowers)) {
+            b.setIfAir(last + ivec3(0, 1, 0), center);
+            for (const ivec3 o : {ivec3(1, 1, 0), ivec3(-1, 1, 0), ivec3(0, 1, 1), ivec3(0, 1, -1)}) b.setIfAir(last + o, petal);
+        }
+    }
+    return b.build();
+}
+
+// Water soldier (Krebsschere): rosettes of stiff serrated leaves, floating with their tips just above the surface.
+// Anchored at the water surface (onWater): y = 0 is the first voxel above the water.
+VoxelModel waterSoldier(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId m = c.mat("material", "water_soldier"), mDark = c.mat("materialAlt", "pondweed_dark");
+    const float spread = c.lenRange("radius", 4.0f, 9.0f);
+    const int ext = static_cast<int>(spread) + 4;
+    ModelBuilder b({-ext, -4, -ext}, {ext + 1, 4, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(2, 6); i > 0; --i) {
+        const vec3 ctr(rng.range(-spread, spread), -2.0f, rng.range(-spread, spread));
+        const int leaves = rng.rangeInt(7, 12);
+        const float a0 = rng.range(0.0f, 2.0f * PI);
+        for (int k = 0; k < leaves; ++k) {
+            const float a = a0 + k * 2.0f * PI / leaves;
+            const vec3 dir(std::cos(a) * 0.6f, 1.0f, std::sin(a) * 0.6f);
+            vec3 p = ctr;
+            const int l = rng.rangeInt(3, 5);
+            for (int s = 0; s < l; ++s) {
+                p += dir * 0.9f;
+                b.setIfAir(fl(p), s < 2 ? mDark : m);
+            }
+        }
+    }
+    return b.build();
+}
+
+// Mussels (Teich- und Flussmuscheln) half buried in the bed, some gaping, a few empty pale shells.
+VoxelModel mussels(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId m = c.mat("material", "mussel"), pale = c.mat("materialAlt", "mussel_light");
+    const float spread = c.lenRange("radius", 3.0f, 8.0f);
+    const int ext = static_cast<int>(spread) + 2;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 3, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(4, 14); i > 0; --i) {
+        const ivec3 p(static_cast<int>(std::floor(rng.range(-spread, spread))), 0, static_cast<int>(std::floor(rng.range(-spread, spread))));
+        const bool empty = rng.chance(0.2f);
+        const ivec3 along = rng.chance(0.5f) ? ivec3(1, 0, 0) : ivec3(0, 0, 1);
+        const MaterialId mm = empty ? pale : m;
+        b.set(p, mm), b.set(p + along, mm);
+        if (!empty && rng.chance(0.5f)) b.set(p + ivec3(0, 1, 0), mm);
+    }
+    return b.build();
+}
+
+// Sunken log: a waterlogged trunk lying half in the mud, dark wood under a coat of algae, broken branch stubs.
+VoxelModel sunkenLog(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId wood = c.mat("material", "wood_sunken"), algae = c.mat("coat", "algae_coat");
+    const float len = c.lenRange("length", 15.0f, 45.0f);
+    const float r = c.lenRange("radius", 1.2f, 3.0f);
+    const int ext = static_cast<int>(len * 0.5f + r) + 4;
+    ModelBuilder b({-ext, -4, -ext}, {ext + 1, static_cast<int>(r * 2.0f) + 6, ext + 1}, c.scale);
+    const float a = rng.range(0.0f, PI);
+    const vec3 d(std::cos(a), 0.0f, std::sin(a));
+    const vec3 p0 = -d * len * 0.5f + vec3(0, r * 0.4f, 0), p1 = d * len * 0.5f + vec3(0, r * 0.25f, 0);
+    b.capsule(p0, p1, r, r * 0.7f, wood);
+    for (int i = rng.rangeInt(1, 4); i > 0; --i) { // branch stubs
+        const vec3 s = glm::mix(p0, p1, rng.range(0.2f, 0.9f));
+        const vec3 o = glm::normalize(vec3(-d.z * (rng.chance(0.5f) ? 1.0f : -1.0f), rng.range(0.3f, 1.0f), d.x)) * rng.range(r + 2.0f, r + 8.0f);
+        b.capsule(s, s + o, r * 0.35f, r * 0.2f, wood);
+    }
+    // Algae coat on the upper side.
+    const ivec3 lo = b.minCorner(), hi = b.maxCorner();
+    for (int z = lo.z; z < hi.z; ++z)
+        for (int y = hi.y - 2; y >= lo.y; --y)
+            for (int x = lo.x; x < hi.x; ++x)
+                if (b.get({x, y, z}) == wood && b.get({x, y + 1, z}) == AIR && hashToFloat(hash3(x, y, z, 0xA1CA)) < 0.65f) b.set({x, y, z}, algae);
+    return b.build();
+}
+
+// Tangle of sunken branches (Astverhau).
+VoxelModel branches(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId wood = c.mat("material", "wood_sunken"), alt = c.mat("materialAlt", "deadwood");
+    const float spread = c.lenRange("radius", 6.0f, 12.0f);
+    const int ext = static_cast<int>(spread) + 4;
+    ModelBuilder b({-ext, -2, -ext}, {ext + 1, 8, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(4, 9); i > 0; --i) {
+        const vec3 a(rng.range(-spread, spread), rng.range(0.0f, 2.0f), rng.range(-spread, spread));
+        const vec3 e(rng.range(-spread, spread), rng.range(0.0f, 4.0f), rng.range(-spread, spread));
+        b.capsule(a, e, rng.range(0.5f, 1.0f), 0.4f, rng.chance(0.3f) ? alt : wood);
+    }
+    return b.build();
+}
+
+// River boulder with spring moss (Quellmoos) on top, its strands trailing downstream (+x).
+VoxelModel mossBoulder(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId stone = c.mat("material", "stone"), moss = c.mat("moss", "fontinalis");
+    const float r = c.lenRange("radius", 2.5f, 7.0f);
+    const int ext = static_cast<int>(r * 1.6f) + 6;
+    ModelBuilder b({-ext, -3, -ext}, {ext + 1, static_cast<int>(r * 1.6f) + 4, ext + 1}, c.scale);
+    b.blob(vec3(0, r * 0.45f, 0), vec3(r * rng.range(1.0f, 1.4f), r * rng.range(0.6f, 0.9f), r * rng.range(0.8f, 1.2f)), stone, 0.25f, 0.35f,
+           rng.next(), false);
+    const ivec3 lo = b.minCorner(), hi = b.maxCorner();
+    for (int z = lo.z; z < hi.z; ++z)
+        for (int x = lo.x; x < hi.x; ++x)
+            for (int y = hi.y - 1; y >= lo.y; --y) {
+                if (b.get({x, y, z}) != stone) continue;
+                if (b.get({x, y + 1, z}) == AIR && hashToFloat(hash3(x, y, z, 0xF0E7)) < 0.7f) {
+                    b.set({x, y + 1, z}, moss);
+                    for (int s = 1; s <= rng.rangeInt(0, 3); ++s) b.setIfAir({x + s, y + 1 - s / 2, z}, moss); // trailing strand
+                }
+                break;
+            }
+    return b.build();
+}
+
+// Nixenhaar (fantasy): pale, faintly glowing strands rising from deep clear lakes, brightest at the tips.
+VoxelModel nixhair(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId m = c.mat("material", "nixhair"), glow = c.mat("glow", "nixhair_glow");
+    const float spread = c.lenRange("radius", 2.0f, 5.0f);
+    const float hMax = c.lenRange("height", 15.0f, 40.0f);
+    const int ext = static_cast<int>(spread) + 8;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, static_cast<int>(hMax) + 3, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(5, 12); i > 0; --i) {
+        vec3 p(rng.range(-spread, spread), 0.0f, rng.range(-spread, spread));
+        const int h = static_cast<int>(rng.range(0.5f, 1.0f) * hMax);
+        const float ph = rng.range(0.0f, 2.0f * PI), amp = rng.range(0.15f, 0.4f);
+        for (int y = 0; y < h; ++y) {
+            p += vec3(std::sin(ph + y * 0.25f) * amp, 1.0f, std::cos(ph + y * 0.21f) * amp);
+            b.setIfAir(fl(p), y > h - 4 || (y % 9 == 4) ? glow : m);
+        }
+    }
+    return b.build();
+}
+
+// Relics in the mud (fantasy finds): a rusted sword stuck point down, a sunken helmet or an old jug.
+VoxelModel relic(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId rust = c.mat("metal", "iron_rust"), rustDark = c.mat("metalDark", "iron_rust_dark");
+    const MaterialId grip = c.mat("grip", "wood_sunken"), clay = c.mat("clay", "pottery");
+    const MaterialId algae = c.mat("coat", "algae_coat");
+    ModelBuilder b({-6, -3, -6}, {7, 14, 7}, c.scale);
+    const int kind = rng.rangeInt(0, 2);
+    if (kind == 0) { // sword
+        const int blade = rng.rangeInt(3, 5), lean = rng.chance(0.5f) ? 1 : -1;
+        for (int y = -3; y < blade; ++y) b.set({y > 1 ? lean : 0, y, 0}, y % 3 == 0 ? rustDark : rust);
+        const int g = blade;
+        for (int x = -2; x <= 2; ++x) b.set({lean + x, g, 0}, rustDark);           // crossguard
+        b.set({lean, g + 1, 0}, grip), b.set({lean, g + 2, 0}, grip);               // grip
+        b.set({lean, g + 3, 0}, rust);                                              // pommel
+        if (rng.chance(0.6f)) b.set({lean + 1, g, 0}, algae);
+    } else if (kind == 1) { // helmet, half buried, tipped over
+        b.blob(vec3(0, 0.5f, 0), vec3(2.2f, 2.0f, 2.2f), rust, 0.1f, 0.6f, rng.next(), false, 0.0f, rustDark, 0.8f, 0.0f);
+        b.box({-1, 0, -1}, {1, 1, 1}, AIR);
+        b.box({-1, -1, -1}, {1, -1, 1}, AIR);
+        for (int x = -2; x <= 2; ++x) b.set({x, 0, -3}, rustDark); // nose guard and rim
+    } else { // jug
+        b.blob(vec3(0, 1.5f, 0), vec3(1.8f, 2.0f, 1.8f), clay, 0.05f, 0.5f, rng.next(), false);
+        b.set({0, 4, 0}, clay), b.set({0, 3, 0}, AIR), b.set({0, 2, 0}, AIR);
+        b.set({2, 2, 0}, clay), b.set({2, 3, 0}, clay);
+        if (rng.chance(0.5f)) b.set({-1, 3, 0}, algae);
+    }
+    return b.build();
+}
+
+// Water lilies (Seerose, Teichrose): round floating pads with a clear notch, flowers as a cup of petals (white or pink)
+// or a yellow ball on a short stalk, and long stalks down to the bed. Anchored at the water surface (onWater): y = 0 is
+// the first voxel above the water, the pads lie in it, stalks run down through the water and stop where the stamp meets
+// the bed (stamping never replaces solid ground).
+VoxelModel waterLily(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId pad = c.mat("pad", "lily_pad"), padDark = c.mat("padAlt", "lily_pad_dark"), rim = c.mat("rim", "lily_pad_rim");
+    const MaterialId petal = c.mat("petal", rng.chance(0.75f) ? "flower_white" : "flower_pink");
+    const MaterialId petalIn = c.mat("petalInner", "lily_petal_inner"), center = c.mat("center", "flower_center");
+    const MaterialId stalk = c.mat("stalk", "lily_stalk");
+    const bool ball = c.num("ball", 0.0f) > 0.5f; // yellow pond lily: closed ball flowers
+    const float spread = c.lenRange("radius", 5.0f, 11.0f);
+    const int depth = static_cast<int>(c.lenRange("stalkDepth", 30.0f, 30.0f));
+    const float flowers = c.num("flowers", 0.4f);
+    const int ext = static_cast<int>(spread) + 6;
+    ModelBuilder b({-ext, -depth - 1, -ext}, {ext + 1, 5, ext + 1}, c.scale);
+    const vec2 root(rng.range(-1.5f, 1.5f), rng.range(-1.5f, 1.5f)); // rhizome below: all stalks lean towards it
+    auto stalkDown = [&](vec2 top) {
+        // A gently curving stalk from the pad down towards the rhizome.
+        for (int y = -1; y >= -depth; --y) {
+            const float t = static_cast<float>(-y) / depth;
+            const vec2 p = glm::mix(top, root, std::sqrt(t)) + vec2(std::sin(y * 0.3f + top.x), std::cos(y * 0.27f + top.y)) * 0.2f;
+            b.setIfAir(ivec3(static_cast<int>(std::floor(p.x)), y, static_cast<int>(std::floor(p.y))), stalk);
+        }
+    };
+    for (int i = rng.rangeInt(4, 9); i > 0; --i) {
+        const vec2 p(rng.range(-spread, spread), rng.range(-spread, spread));
+        const float r = rng.range(1.3f, 2.6f);
+        const float notch = rng.range(0, 2 * PI);
+        const MaterialId m = rng.chance(0.35f) ? padDark : pad;
+        const bool showRim = r > 2.0f && rng.chance(0.4f);
+        b.field(vec3(p.x - r - 1, 0, p.y - r - 1), vec3(p.x + r + 1, 0.9f, p.y + r + 1), [&](vec3 q) -> MaterialId {
+            const vec2 d = vec2(q.x, q.z) - p;
+            const float l = glm::length(d);
+            if (l > r) return AIR;
+            float a = std::atan2(d.y, d.x) - notch;
+            a = std::atan2(std::sin(a), std::cos(a));
+            if (std::abs(a) < 0.45f && l > 0.35f) return AIR; // the notch, a clear wedge to the centre
+            return showRim && l > r - 0.5f ? rim : m;      // some larger pads show a reddish rim
+        }, true);
+        stalkDown(p);
+    }
+    for (int i = rng.rangeInt(1, 3); i > 0; --i) {
+        if (!rng.chance(flowers)) continue;
+        const ivec3 f(static_cast<int>(std::floor(rng.range(-spread, spread) * 0.7f)), 0, static_cast<int>(std::floor(rng.range(-spread, spread) * 0.7f)));
+        stalkDown(vec2(f.x, f.z));
+        if (ball) { // Teichrose: a yellow ball held a little above the water
+            b.set(f, stalk), b.set(f + ivec3(0, 1, 0), petal), b.set(f + ivec3(0, 2, 0), center);
+            for (const ivec3 o : {ivec3(1, 1, 0), ivec3(-1, 1, 0), ivec3(0, 1, 1), ivec3(0, 1, -1)}) b.set(f + o, petal);
+        } else { // Seerose: golden centre, an inner ring of upright petals, an outer star of spreading ones
+            b.set(f, center), b.set(f + ivec3(0, 1, 0), center);
+            for (const ivec3 o : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 0, 1), ivec3(0, 0, -1)}) {
+                b.set(f + o, petal);
+                b.set(f + o * 2, petal);
+                b.set(f + o + ivec3(0, 1, 0), petalIn);
+            }
+            for (const ivec3 o : {ivec3(1, 0, 1), ivec3(-1, 0, 1), ivec3(1, 0, -1), ivec3(-1, 0, -1)}) {
+                b.set(f + o, petal);
+                b.set(f + o + ivec3(0, 1, 0), petal);
+            }
+        }
+    }
+    return b.build();
+}
+
+using GenFn = VoxelModel (*)(Ctx&);
+const std::unordered_map<std::string, GenFn>& registry() {
+    static const std::unordered_map<std::string, GenFn> r = {
+        {"uw_chara", chara},           {"uw_milfoil", milfoil},     {"uw_elodea", elodea},
+        {"uw_hornwort", hornwort},     {"uw_pondweed", broadPondweed}, {"uw_quillwort", quillwort},
+        {"uw_streamer", streamer},     {"uw_water_soldier", waterSoldier}, {"uw_mussels", mussels},
+        {"uw_sunken_log", sunkenLog},  {"uw_branches", branches},   {"uw_moss_boulder", mossBoulder},
+        {"uw_nixhair", nixhair},       {"uw_relic", relic},         {"uw_water_lily", waterLily},
+    };
+    return r;
+}
+
+} // namespace
+
+bool generateUnderwater(const std::string& name, Rng& rng, const MaterialRegistry& mats, const nlohmann::json& params,
+                        float voxelSize, VoxelModel& out) {
+    auto it = registry().find(name);
+    if (it == registry().end()) return false;
+    Ctx ctx{rng, mats, params, 0.1f / voxelSize};
+    out = it->second(ctx);
+    return true;
+}
+
+} // namespace vox::generators
