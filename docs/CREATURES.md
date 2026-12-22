@@ -1,8 +1,9 @@
 # Tiere und NPCs (Bereich creatures)
 
-Stand: Phase 1 des Artenplans (Mäuse, Feldhase, Dachs, Eichelhäher, Buntspecht, Mäusebussard) im Nahbereich. Code in `game/creatures/`, Daten in `assets/creatures.json`, gemeinsame
-Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen: D-C1 bis D-C4 in
-`docs/DECISIONS.md`.
+Stand: Phase 1 des Artenplans (Mäuse, Feldhase, Dachs, Eichelhäher, Buntspecht, Mäusebussard) und die Stockente aus Phase 2
+im Nahbereich, jede Art mit Baby und Jungtier. Code in `game/creatures/`, Daten in `assets/creatures.json`, gemeinsame
+Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen: D-C1 ff. in
+`docs/decisions/kreaturen.md`.
 
 ## Arten
 
@@ -22,7 +23,27 @@ Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen:
 | Eichelhäher | Vogel (kinematisch, Warten 3–8 m hoch) | Wald, Birkenwald, Taiga, braucht Bäume | rosabraun, blaue gebänderte Flügeldecken (breit/schmal), weißer Bürzel, schwarzer Schwanz, Bartstreif | am Boden suchen, auf Warten sitzen, bei Spieler oder Räuber von einer Warte aus warnen (Warnruf, den alle Arten hören), auffliegen, im Laub schlafen | `screech` |
 | Buntspecht | Vogel (kinematisch), klettert am Stamm | Wald, Birkenwald, Taiga, braucht Bäume | Männchen (roter Nackenfleck), Weibchen, Jungvogel (rote Kappe) | am Stamm ruckweise hinaufklettern und hacken, morgens trommeln (Revier), von der Warte warnen (`kick`, Warnruf 20 m), auffliegen, schlafen | `drum`, `kick` |
 | Mäusebussard | Vogel (kinematisch), segelt | Wiese, Waldrand, lichter Wald, braucht Bäume (Warten 4–12 m) | Terzel (kleiner), Weibchen, Jungvogel; Farbformen von dunkelbraun bis fast weiß, helles Brustband | mittags in der Thermik kreisen (ruft `mew`), Ansitz auf Bäumen, aus Kreis oder Ansitz auf Mäuse, Frösche, junge Hasen stoßen, nachts schlafen | `mew` |
+| Stockente | Vogel (kinematisch), schwimmt (`swim`) | Teiche, Seen, Flüsse und ihr Ufer | Erpel im Prachtkleid (grüner Kopf, weißer Halsring), Weibchen braun gestrichelt, Jungente ohne Prachtkleid, gelb-braune Küken; Größe | schwimmen, gründeln (Kopf unter Wasser, Schwanz hoch), am Ufer watscheln und ruhen, bei Gefahr laut auffliegen und auf dem Wasser landen; Küken schwimmen der Ente nach und paddeln davon | `quack`, `flap`, `splash` |
 | Eichhörnchen | Kletterer (Physik + Stamm) | Wald, Taiga, Birkenwald, braucht Bäume | Männchen, Weibchen; Fell fuchsrot bis fast schwarz, Ohrpinsel von keinen bis lang, Größe | am Boden suchen und sitzend fressen, umherspringen, Stamm hinauf und hinab (kopfüber), schimpfen mit Schwanzzucken, in den Baum flüchten, im Kobel schlafen | `scold`, `scratch` |
+
+### Altersstufen (D-C15)
+
+**Jede Art hat drei Altersstufen: Baby, Jungtier, erwachsen** – auch jede künftige. Der Block `"ages"` ist Pflicht; fehlt
+`baby` oder `juvenile`, bricht das Laden mit dem Namen der Art ab.
+
+```json
+"ages": { "baby":     { "label": "Kitz", "scale": 0.5, "chance": 0.3, "count": [1, 2], "follows": true },
+          "juvenile": { "label": "Jaehrling", "scale": 0.8, "chance": 0.2, "count": [1, 1], "follows": true } }
+```
+
+`scale` = Körpergröße gegenüber Erwachsenen (auch für Tempo und Sprungweite), `chance` = Anteil der Gruppen mit einem Wurf dieser Stufe,
+`count` = Größe des Wurfs, `follows` = läuft der Mutter nach. Eine Gruppe hat höchstens einen Wurf (Babys **oder**
+Jungtiere); `group` zählt nur die Erwachsenen, das Weibchen kommt zuerst und führt. Die Modelle (`CreatureModels.cpp`,
+Parameter `Age`) sind nicht nur kleiner: Babys haben großen Kopf, kurze Schnauze und kurze Beine, dazu das Jugendkleid
+der Art (geflecktes Kitz, gestreifter Frischling, graubrauner Welpe, weißes Dunenjunges, gelbes Küken, Hüpferling mit
+Schwanzrest, flügellose Grillennymphe); Jungtiere liegen dazwischen (Spießer, rotbrauner Überläufer, Jungspecht mit roter Kappe).
+Babys jagen nicht und gelten nicht als Räuber, ihre Laute sind höher und leiser. Aktionen mit `"from": "juvenile"` oder `"adult"` gibt es erst
+ab dieser Stufe (Singen, Quaken, Trommeln: erwachsen).
 
 Die Varianten werden beim Start gebacken (Seed der Welt): `--creature-catalog dir` schreibt alle Varianten je Art
 (`<art>.bmp`) und einen Posenbogen (`<art>_poses.bmp`) mit Maßstab (Balken 10 cm bzw. 1 cm). Dauer ≈ 2 s, ohne GPU.
@@ -64,6 +85,9 @@ des Spielers prüft Deckung (verdeckt: nur gehört, × 0,55). Alarm klingt in ~7
   Höhe des Stamms bestimmen, kinematisch hinauf und kopfüber hinunter, leicht spiralig.
 * Vogel (Rotkehlchen): Hüpfer am Boden (0,08–0,16 m), Flüge als Bögen zwischen Boden und Sitzplätzen auf Laub oder
   Rinde (Suche von oben nach unten), nur bei freiem Weg (Strahl).
+* Schwimmvogel (Stockente, D-C14; Vogel mit `"swim": { "draft", "depth" }`): schwimmt auf dem Wasserspiegel (`draft` = Eintauchtiefe), Ziele
+  nur auf freiem Wasserweg; watschelt am Ufer und fliegt zurück aufs Wasser, wenn es weiter als 3 m weg ist. Gründeln ist
+  eine Futtersuche im Wasser (Pose `Dabble`).
 * Hüpfer (Frosch): Sprünge, landet im Wasser oder am Ufer, schwimmt an der Oberfläche, taucht bei Gefahr ab.
 
 **Pfadfindung** (D-C5, `engine/ai/NavGrid.*`): Läufer (Reh, Eichhörnchen am Boden) planen Ziele ab 2,5 m über ein
@@ -149,7 +173,8 @@ vor dem Ziel blockiert den Anflug nicht. Findet ein Rufer keinen Sitzplatz, ruft
 Ebene 1 (Arten, die Bäume oder Teiche in den Voxeln brauchen) bis 80 % des Physikradius und nur mit geladenen Chunks.
 Anzahl je Zelle = `density` (Tiere je ha bei Eignung 1, Spieldichte) × Fläche / mittlere Gruppengröße; Eignung aus
 dem Oberflächenbiom (`habitat.biomes`), im Dorf `habitat.village`. Teichfrösche suchen Ufer stehender Gewässer
-(`climateAt.waterKind == 2`). Jenseits von `despawnRadius` (95 m) verschwinden Tiere; die Zelle wird bei Rückkehr
+(`climateAt.waterKind == 2`), mit `habitat.river` auch Flüsse; `spawnSites` = Plätze je Uferzelle, `siteChance` = Anteil der
+besiedelten Uferzellen. Schwimmvögel haben eine eigene Ebene bis `spawnRadius`, soweit die Chunks geladen sind. Jenseits von `despawnRadius` (95 m) verschwinden Tiere; die Zelle wird bei Rückkehr
 gleich wieder besetzt (gleiche Tiere, gleicher Heimatpunkt). Obergrenze `maxCreatures`.
 
 ## Schnittstellen
@@ -161,7 +186,7 @@ Stamm, im Flug und abgetaucht still). Ereignisnamen stehen in `creatures.json` �
 `creature.deer.bark`, `creature.deer.step`, `creature.robin.song`, `creature.robin.alarm`, `creature.robin.flap`,
 `creature.frog.croak`, `creature.frog.splash`, `creature.squirrel.scold`, `creature.squirrel.scratch`,
 `creature.owl.hoot`, `creature.owl.kewick`, `creature.cricket.chirp`, `creature.boar.grunt`, `creature.boar.squeal`,
-`creature.fox.bark`, `creature.fox.scream`, `creature.mouse.squeak`, `creature.badger.snuffle`, `creature.jay.screech`, `creature.woodpecker.drum`, `creature.woodpecker.kick`, `creature.buzzard.mew` (Grillen rufen alle 0,35–0,8 s je Männchen; der
+`creature.fox.bark`, `creature.fox.scream`, `creature.mouse.squeak`, `creature.badger.snuffle`, `creature.jay.screech`, `creature.woodpecker.drum`, `creature.woodpecker.kick`, `creature.buzzard.mew`, `creature.duck.quack`, `creature.duck.flap`, `creature.duck.splash` (Grillen rufen alle 0,35–0,8 s je Männchen; der
 Sound-Bereich kann daraus auch einen Chor-Loop machen).
 
 **Schritte** (D-C7): Läufer mit `steps` in `creatures.json` (Reh, Wildschwein, Fuchs, Eichhörnchen) lösen je
@@ -186,8 +211,8 @@ nächste Tiere zuerst. `CreatureSystem::instances` liefert dieselben Daten als M
   [--gait sneak|walk|run] [--move vx,vy,vz]`: ohne GPU, Echtzeit. Ohne `--pos` sucht der Test Wald an einem Teich
   nahe dem Spawn. Loggt je Sekunde die nächsten drei Tiere jeder Art (Abstand, Höhe, Aktion, Modus, Gefahr,
   Bedürfnisse, Tempo) und am Ende die Sekunden je Aktion, die ausgelösten Klänge, Schlammsuchen samt gefundener
-  Suhlen und die Navigationsstatistik.
-* Im Spiel: `creature spawn <art> [n] [abstand]` (mit Abstand: so viele Meter vor der Kamera, für Nahaufnahmen), `creature look [art] [abstand]` (Kamera auf
+  Suhlen und die Navigationsstatistik. Bilder über 5 ms nennt er einzeln (Zeitpunkt, neue Tiere, Heim-Suchen).
+* Im Spiel: `creature spawn <art> [n] [abstand] [baby|juvenile|adult]` (mit Abstand: so viele Meter vor der Kamera, für Nahaufnahmen), `creature look [art] [abstand]` (Kamera auf
   das nächste Tier; mit Abstand schwebt sie daneben, z. B. für Bilder kreisender Bussarde), `creature do <aktion> [art] [sekunden]` (Aktion erzwingen, Gefahr bricht ab;
   `wallow` setzt den Suhlbedarf auf 1), `set creatures.ignorePlayer 1` (Tiere übersehen den Spieler – für Bilder aus
   der Nähe), `creature clear`, `creature reload` (creatures.json neu), `creatures [filter]`

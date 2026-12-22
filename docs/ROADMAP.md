@@ -321,7 +321,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [ ] Schlammiges Fell nach dem Suhlen (Variante mit dunkleren Beinen/Flanken oder Tönung je Instanz), Malbäume
 - [x] Phase 1 aus `docs/CREATURES_PLAN.md`: Wald- und Rötelmaus, Feldhase, Dachs, Eichelhäher, Buntspecht, Mäusebussard;
   Heim-Orte (Mauseloch, Dachsbau, Sasse), Mäusesprung, artübergreifende Warnrufe, Gewöhnung, Klettern/Segeln (D-C10 … D-C13)
-- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 2–5: Wasser; Rothirsch, Krähe, Igel; Fledermäuse, Insekten;
+- [x] Schwimmvögel und Stockente (Phase 2, D-C14); Ufertiere suchen das Ufer wieder auf der echten Höhe
+- [x] Baby und Jungtier für alle Arten, Pflicht auch für künftige (D-C15)
+- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 2–5: Reiher, Fische, Biber, Otter; Rothirsch, Krähe, Igel; Fledermäuse, Insekten;
   Wolf, Luchs)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
 - [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)
