@@ -110,6 +110,11 @@ void WorldGenerator::loadCaves(const nlohmann::json& caves, const std::function<
         throw std::runtime_error("Unknown cave layer: " + name);
     };
     if (caves.contains("belt")) loadBelt(caves["belt"], layerIndex); // D-H9
+    if (caves.contains("chasm")) { // D-H11
+        const auto& ch = caves["chasm"];
+        chasms_.load(ch, mats_, [&](const std::string& id) { return structures_.index(id); }, voxelSize_);
+        chasmBelt_ = readRange(ch, "belt", {500.0f, 320.0f});
+    }
     // Regions (D-H2): cells of cellSize [horizontal, vertical] m, one jittered feature point each.
     const auto& rg = caves.at("regions");
     const vec2 cell = readRange(rg, "cellSize", {220.0f, 70.0f});
@@ -287,7 +292,7 @@ int WorldGenerator::regionCandidates(dvec3 lo, dvec3 hi, CaveRegion* out, int ma
         const i64 cy = static_cast<i64>(std::floor(r.q.y)), b = belt_.lakeBlock;
         const u64 h = hash3(floorDiv(cx, b), cy, floorDiv(cz, b), static_cast<u64>(seed_) ^ 0x1A7Aull);
         const float level = static_cast<float>(std::floor((static_cast<double>(cy) + 0.35 + 0.3 * hashToFloat(h)) * regionSize_.y));
-        r.lavaOk = !r.window && (!belt_.enabled || level < col.beltTop - 250.0f);
+        r.lavaOk = !r.window && !col.dry && (!belt_.enabled || level < col.beltTop - 250.0f);
         r.lavaFactor = hashToFloat(hashCombine(h, 1)) < belt_.lakeShare ? belt_.lakeRich : belt_.lakePoor;
         if (r.lavaOk && underground_[regionBiome(r, belt_.layer, 0, -1)].liquid != AIR) r.lavaY = level;
     }

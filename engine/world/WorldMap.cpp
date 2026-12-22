@@ -162,6 +162,7 @@ void renderMapTile(const WorldGenerator& gen, const MapLayerParams& params, i64 
             case MapLayer::Count: {
                 c = gen.surfaceBiome(s.biome).mapColor;
                 if (s.flags & MapSample::VILLAGE) c = glm::mix(c, VILLAGE, 0.5f);
+                if (s.flags & MapSample::CHASM) c = vec3(0.03f, 0.03f, 0.05f); // D-H11
                 c = groundColor(c, s.ground);
                 if (s.flags & MapSample::PATH) c = PATH;
                 c *= 0.45f + 0.75f * lambert;
