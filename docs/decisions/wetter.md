@@ -422,3 +422,32 @@ Oberseite überschlagen nur ≈ 0,075 der Sonnenstrahlung als Leuchtdichte zurü
 - Offen: Die Oberseiten sind weiter eher eben; die Kosten auf der RTX sind nicht gemessen (eine Exponentialfunktion je
   Probe).
 - Verworfen: wechselnde Kuppenhöhe über 2D-Rauschen (kein sichtbarer Unterschied – es fehlte Licht, nicht Form).
+
+## D-W23 – Gelände und Wetter: Stau, Gipfelwolken, Föhn
+Aus `docs/ideas/planet-klima.md` B („Wolken richten sich nach dem Gelände“). Bisher lag eine Wolkenschicht über allem,
+und es regnete überall gleich.
+- **Auftrieb** (`engine/world/Orography.*`): Geländehöhe minus mittlere Höhe des Geländes, über das die Luft gekommen
+  ist (windaufwärts, exponentiell gewichtet, `upwindKm` 8). Geschlossene Formel: positiv an Luvhängen und auf Gipfeln,
+  negativ im Lee; unabhängig vom Kartenrand und vom Standort. 64 × 64 Zellen zu 1 km um den Spieler, Zellen auf ganzen
+  Kilometern, neu nach 6 km Weg (Hintergrundjob, ≈ 30 ms) oder bei 3° Winddrehung (< 1 ms).
+- **Gelände** aus `WorldGenerator::broadHeights` – das Grobgelände der regionalen Wasserkarte (D-G25), ohne Hügel und
+  Hydrologie, über ≈ 2 km geglättet.
+- **Wirkung** (`weather.json` → `orography`), erst ab `threshold` 100 m: Aufsteigen schließt in feuchter Luft die Decke
+  (`cloudUp`), macht sie schichtiger und bis doppelt so nass (`rainUp`); Absinken löst Wolken auf (`cloudDown`),
+  trocknet den Regen aus (`rainDown`) und erwärmt um 3,5 °C je km (`foehnWarming`, trocken- minus feuchtadiabatisch).
+- **Eine Stelle im Shader**: `orographicLift` in `frontCloudsAt`/`frontMoreAt`; Wolken, Schatten, Regenschleier und
+  Himmel passen damit zusammen. Die Karte liegt gepackt (8 Bit je Zelle, 4 KB) am Ende des Atmosphären-Blocks – keine
+  neue Textur, kein neues Binding. Ist die ganze Umgebung unter der Schwelle, ist der Zweig aus.
+- **Am Ort**: `WeatherController::state()` ist das Wetter am Spieler (Regen, Bedeckung, Temperatur; auch für Ton und
+  Boden in der Simulation), `base()` das der Region; das Frontprofil rechnet mit `base()`, sonst zählte das Gelände
+  doppelt. Manuelles Wetter bleibt unverändert.
+- **Windgürtel**: Der Wind der Voreinstellungen (nach Ostnordost) dreht im Passat und in den polaren Ostwinden um, wie
+  die Fronten (D-W19) und der Regenschatten der Planetenkarte.
+- **Kosten**: Wolken-Pass auf lavapipe ≈ +8 % mit Gelände (114 → 123 ms). `frontCloudsAt` wird dafür je Probe nur noch
+  einmal gefragt (vorher zweimal), netto bleiben ≈ +4 %. RTX nicht gemessen.
+- **Geprüft** mit und ohne (`orography.enabled`) im selben Lauf, Hochgebirge bei x = 259 km, z = 276 km: Wolken steigen
+  am Luvhang auf, Gipfel ragen heraus, die Decke schwappt über den Grat und reißt im Lee auf (Bedeckung 0,95 → 0,57,
+  Regen 0,80 → 0,36, +1,2 °C bei 430 m Absinken; im Luv Regen 0,80 → 1,00). Übersichtsszene am Start ohne sichtbaren
+  Unterschied, `--weather-test` 40 Tage gleich.
+- Offen: Fahnenwolken, Wolkenbänder an Flanken; Wolkenbasis bleibt für alle gleich; der Wind selbst folgt dem Gelände
+  noch nicht (Düsen in Tälern, Bergwind).

@@ -92,6 +92,9 @@ assets/          JSON-Daten (siehe README)
   Grundgelände. Typen Seenplatte, Moor- und Bruchland, Karst-Hochfläche.
   Hochgebirge (D-G27): Trogseen in übertieften Talböden (`planet.relief.troughs`), Gewässerstil nach Rauheit
   (`hydrology.alpine`, Schmelzwasser). Von der Hydrologie aufgefüllter Boden zählt für die Biomwahl nicht als Berg.
+  Ufer, Moore, Auen (D-G28, `hydrology.shores|bogs|floodplain`): Hügel an Seeufern gedämpft (keine Inselchen), eingeebnete
+  Moore (`water.bog`), ebene Flussauen mit Sonderbiom `floodplain` (`Sample::flood`, `water.flood`) und Altarmen
+  (Flusssegmente mit `still`). Nur mit Planetenkarte; Bookmarks `altarm`, `moor`, `schilfufer`.
   Ufer sind wasserdicht (D-G3): Wasser nur in der Zone eines Gewässers und dort, wo der Boden unter dem Spiegel liegt;
   außerhalb hebt ein Uferwall den Boden über den Spiegel. Kachelgrenzen werden in einem 64-m-Band überblendet.
 * **Gras**: Büschel auf 0,5-m-Raster aus einzelnen Halmen mit Lücken, `biomes.json` → `grass.density` (Anteil Zellen),
@@ -244,6 +247,12 @@ assets/          JSON-Daten (siehe README)
   (`frontCloudsAt`); Kaltfronten mit Wolkenwand, Warmfronten mit Zirren voraus (`"front"` je Wetterlage, D-W18).
   Test: `front test <km>`, `weather` druckt das Profil. Regenschleier unter Schauern
   (`applyRainShafts` im Composite, `precipitation.shafts`, D-W15; neutral und nach Regenstärke D-W16).
+* Gelände und Wetter (D-W23, `engine/world/Orography.*`, `weather.json` → `orography`): Auftrieb = Geländehöhe minus
+  mittlere Höhe windaufwärts (64 × 64 km um den Spieler, 1-km-Zellen, Grobgelände `WorldGenerator::broadHeights`) →
+  Stau- und Gipfelwolken, mehr Regen im Luv, Aufheiterung und Wärme im Lee. GPU: `orographicLift` in
+  `frontCloudsAt`/`frontMoreAt` (aus, wenn die Umgebung flach ist); CPU: `WeatherController::state()` gilt am Ort,
+  `base()` für die Region. Bei manuellem Wetter aus. Test ohne GPU: `--orography karte.bmp --pos x,0,z [--weather name]`;
+  Befehl `lift [x z]`, Variablen `orography.*`.
 * Phänologie (D-W17, `engine/world/Phenology.*`, `weather.json` → `simulation.phenology`): Laub, Herbstfärbung, Blüte,
   braunes Gras, Laubstreu als reine Funktion aus Jahreskurve der Temperatur, Höhe und Trockenheit (Gradtage);
   8 Höhenstufen im Atmosphären-Block, Leser `phenologyAt(höhe, streuung, …)` (atmosphere.glsl), CPU `WeatherSim::phenology`.

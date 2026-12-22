@@ -3,12 +3,20 @@
 #include "core/Log.hpp"
 #include "core/Paths.hpp"
 #include "world/Atmosphere.hpp"
+#include "world/Materials.hpp"
+#include "world/Orography.hpp"
 #include "world/Planet.hpp"
+#include "world/Structures.hpp"
 #include "world/WeatherSim.hpp"
+#include "world/WorldGenerator.hpp"
+
+#include <SDL3/SDL.h>
 
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <chrono>
+#include <cmath>
 #include <format>
 #include <map>
 #include <string>
@@ -113,6 +121,90 @@ int runWeatherTest(const LaunchOptions& options) {
         share += std::format("{}{} {:.0f} %", share.empty() ? "" : ", ", name, 100.0f * hours / (24.0f * std::max(days, 1)));
     log::info("Summe: Regen {:.0f} h, Schnee {:.0f} h, {} Tage mit Schneedecke, groesste Schneehoehe {:.0f} cm | {}", totalRain,
               totalSnow, snowDays, maxDepth * 100.0f, share);
+    return 0;
+}
+
+int runOrographyMap(const LaunchOptions& options) {
+    auto json = [](const char* name) { return nlohmann::json::parse(paths::readText(paths::asset(name)), nullptr, true, true); };
+    const nlohmann::json settings = json("settings.json"), wj = json("weather.json");
+    const float voxelSize = settings.value("voxelSize", 0.1f);
+    MaterialRegistry materials;
+    materials.loadFromJson(json("materials.json"));
+    StructureLibrary structures;
+    structures.load(json("structures.json"), materials, 1, voxelSize);
+    const WorldGenerator gen(json("worldgen.json"), json("biomes.json"), json("caves.json"), materials, structures, voxelSize, 1);
+    WeatherController weather;
+    weather.load(wj);
+    const AtmosphereState base = weather.presets()[weather.presetIndex(options.weather.empty() ? "clear" : options.weather)].state;
+    Orography oro;
+    if (wj.contains("orography")) oro.params.load(wj.at("orography"));
+    const dvec3 pos = options.position.value_or(dvec3(0.0));
+    using Clock = std::chrono::steady_clock;
+    const auto ms = [](Clock::time_point a) { return std::chrono::duration<double, std::milli>(Clock::now() - a).count(); };
+    const auto heights = [&](float* out, dvec2 c, int n, float spacing) { gen.broadHeights(out, c, n, spacing); };
+    auto t = Clock::now();
+    oro.update(dvec2(pos.x, pos.z), base.windDir, heights);
+    const double first = ms(t);
+    t = Clock::now();
+    oro.update(dvec2(pos.x, pos.z), base.windDir + 90.0f, heights);
+    const double turn = ms(t);
+    oro.update(dvec2(pos.x, pos.z), base.windDir, heights);
+
+    constexpr int S = Orography::SIZE, Z = 8;
+    float lo = 1e9f, hi = -1e9f;
+    for (int j = 0; j < S; ++j)
+        for (int i = 0; i < S; ++i) lo = std::min(lo, oro.heightAt(i, j)), hi = std::max(hi, oro.heightAt(i, j));
+    SDL_Surface* img = SDL_CreateSurface(3 * S * Z, S * Z, SDL_PIXELFORMAT_RGB24);
+    auto put = [&](int panel, int i, int j, vec3 c) {
+        for (int y = 0; y < Z; ++y)
+            for (int x = 0; x < Z; ++x) {
+                u8* p = static_cast<u8*>(img->pixels) + (j * Z + y) * img->pitch + ((panel * S + i) * Z + x) * 3;
+                for (int k = 0; k < 3; ++k) p[k] = static_cast<u8>(std::clamp(c[k], 0.0f, 1.0f) * 255.0f);
+            }
+    };
+    float cover[3] = {0.0f, 0.0f, 0.0f}; // windward, flat, lee
+    int count[3] = {0, 0, 0};
+    float minLift = 0.0f, maxLift = 0.0f;
+    for (int j = 0; j < S; ++j)
+        for (int i = 0; i < S; ++i) {
+            const float lift = oro.liftAt(oro.corner() + dvec2(i, j) * static_cast<double>(Orography::CELL) + dvec2(0.01));
+            AtmosphereState s = base;
+            Orography::apply(s, lift, oro.params);
+            put(0, i, j, vec3((oro.heightAt(i, j) - lo) / std::max(hi - lo, 1.0f)));
+            const float r = std::clamp(lift / 1000.0f, -1.0f, 1.0f);
+            put(1, i, j, r > 0.0f ? vec3(1.0f, 1.0f - r, 1.0f - r) : vec3(1.0f + r, 1.0f + r, 1.0f));
+            put(2, i, j, glm::mix(vec3(0.25f, 0.45f, 0.8f), vec3(1.0f), s.cloudCover));
+            const int k = lift > oro.params.threshold ? 0 : lift < -oro.params.threshold ? 2 : 1;
+            cover[k] += s.cloudCover;
+            ++count[k];
+            minLift = std::min(minLift, lift), maxLift = std::max(maxLift, lift);
+        }
+    const bool ok = SDL_SaveBMP(img, options.orographyMap.c_str());
+    SDL_DestroySurface(img);
+    if (!ok) {
+        log::error("Konnte {} nicht schreiben", options.orographyMap);
+        return 1;
+    }
+    // Places for pictures: the highest broad summit on the windward side and in the lee within 26 km.
+    for (const bool lee : {false, true}) {
+        dvec2 best{0.0};
+        float bestH = -1.0f, bestL = 0.0f;
+        for (int j = 6; j < S - 6; ++j)
+            for (int i = 6; i < S - 6; ++i) {
+                const dvec2 c = oro.corner() + dvec2(i, j) * static_cast<double>(Orography::CELL);
+                const float l = oro.liftAt(c);
+                if ((lee ? l < -400.0f : l > 400.0f) && oro.heightAt(i, j) > bestH) best = c, bestH = oro.heightAt(i, j), bestL = l;
+            }
+        if (bestH >= 0.0f)
+            log::info("  {}: {:.0f} {:.0f}, Hoehe {:.0f} m, Boden {:.0f} m, Auftrieb {:.0f} m", lee ? "Lee" : "Luv", best.x, best.y, bestH,
+                      gen.climateAt(best.x / voxelSize, best.y / voxelSize).height * voxelSize, bestL);
+    }
+    auto mean = [&](int k) { return count[k] ? cover[k] / static_cast<float>(count[k]) : 0.0f; };
+    log::info("Orographie um {:.0f} {:.0f}: Gelaende {:.0f}..{:.0f} m, Auftrieb {:.0f}..{:.0f} m, Wind nach {:.0f} Grad", pos.x, pos.z, lo,
+              hi, minLift, maxLift, base.windDir);
+    log::info("  Bedeckung {:.2f}: Luv {:.2f} ({} Zellen), flach {:.2f} ({}), Lee {:.2f} ({})", base.cloudCover, mean(0), count[0],
+              mean(1), count[1], mean(2), count[2]);
+    log::info("  Rechenzeit: Karte neu {:.1f} ms, Wind gedreht {:.1f} ms | {}", first, turn, options.orographyMap);
     return 0;
 }
 

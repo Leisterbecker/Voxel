@@ -193,6 +193,8 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
 
     // Regional hydrology (D27): sampled on a coarse grid of the base terrain (no detail, no rivers).
     nlohmann::json hydroDef = wg.value("hydrology", nlohmann::json::object());
+    if (!planet_)
+        for (const char* key : {"shores", "bogs", "floodplain"}) hydroDef.erase(key); // D-G28, planet map only
     if (!planet_) hydroDef["breachDepth"] = 0.0f; // the old lowland drains to the sea; keep it as it was
     // Waterfalls on the planet map (D-G24): the upland relief makes most brooks steep, so falls get their own,
     // stricter settings there (hydrology.waterfalls.planet overrides the keys it names).
@@ -229,6 +231,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             }
         };
     };
+    coarseBase_ = baseFn(true);
     // Regional water map (D-G25) only on the planet map: the old world stays as it was.
     if (hydroDef.contains("alpine")) {
         const auto& a = hydroDef["alpine"];
@@ -244,13 +247,13 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         waterStyle = [this](double x, double z) {
             WaterStyle st;
             const LandMix m = land_ ? landscapeAt(x, z) : LandMix{};
-            if (m.n) st = WaterStyle{0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+            if (m.n) st = WaterStyle{0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0};
             for (int i = 0; i < m.n; ++i) {
                 const WaterStyle& w = landFx_[m.type[i]].water;
                 const float k = m.w[i];
                 st.lakes += k * w.lakes, st.compact += k * w.compact, st.breach += k * w.breach, st.ponds += k * w.ponds;
                 st.streams += k * w.streams, st.springs += k * w.springs, st.wet += k * w.wet, st.silt += k * w.silt;
-                st.fen += k * w.fen;
+                st.fen += k * w.fen, st.bog += k * w.bog, st.flood += k * w.flood;
             }
             // High mountains (D-G27): lakes fed by snow melt, long and narrow in the troughs, tarns in the cirques.
             if (alpineOn_ && relief_.enabled) {
@@ -545,6 +548,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                         if (surface_[k].name == n.get<std::string>()) sb.specialFrom.push_back(static_cast<int>(k));
                 if (sb.special == "wetland") wetlandBiome_ = static_cast<int>(bi);
                 if (sb.special == "shore") shoreBiome_ = static_cast<int>(bi);
+                if (sb.special == "floodplain") floodplainBiome_ = static_cast<int>(bi);
             }
             ++bi;
         }
@@ -671,6 +675,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                 fx.water.breach = w.value("breach", 1.0f), fx.water.ponds = w.value("ponds", 1.0f);
                 fx.water.streams = w.value("streams", 1.0f), fx.water.springs = w.value("springs", 1.0f);
                 fx.water.wet = w.value("wet", 1.0f), fx.water.silt = w.value("silt", 0.0f), fx.water.fen = w.value("fen", 0.0f);
+                fx.water.bog = w.value("bog", 0.0f), fx.water.flood = w.value("flood", 1.0f);
                 fx.kettles = w.value("kettles", 0.0f) * toVox;
                 kettleMax_ = std::max(kettleMax_, fx.kettles);
             }
@@ -894,6 +899,13 @@ int WorldGenerator::landSwap(int biome, const Raw& r) const {
             if (n > thr) return sw.to;
         }
     return biome;
+}
+
+void WorldGenerator::broadHeights(float* out, dvec2 corner, int n, float spacing) const {
+    std::vector<float> datum(static_cast<size_t>(n) * n), rain(static_cast<size_t>(n) * n);
+    coarseBase_(out, datum.data(), rain.data(), static_cast<i64>(std::floor(corner.x / voxelSize_)),
+                static_cast<i64>(std::floor(corner.y / voxelSize_)), n, std::max(1, static_cast<int>(std::lround(spacing / voxelSize_))));
+    for (int i = 0; i < n * n; ++i) out[i] = std::max(out[i] - seaLevel_, 0.0f) * voxelSize_; // air flows over the sea
 }
 
 float WorldGenerator::ruggedness(float elevation, float upland) const {
@@ -1130,6 +1142,8 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
             }
         } else if (water > -1e29f && h >= water - 0.1f / voxelSize_ && h < water + shoreHeight_ && allowed(shoreBiome_)) {
             c.biome = shoreBiome_;
+        } else if (hs.flood > 0.4f && allowed(floodplainBiome_)) {
+            c.biome = floodplainBiome_; // riparian woods and wet meadows (D-G28)
         } else {
             c.biome = patchBiome(c.biome, x, z, r.land);
         }

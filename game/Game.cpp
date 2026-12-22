@@ -105,6 +105,7 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
         else if (a == "--find-radius") o.findRadius = std::stod(next());
         else if (a == "--catalog") o.catalog = next();
         else if (a == "--catalog-filter") o.catalogFilter = next();
+        else if (a == "--orography") o.orographyMap = next();
         else if (a == "--planet-map") o.planetMap = next();
         else if (a == "--planet-layer") o.planetLayer = next();
         else if (a == "--move") {
@@ -160,6 +161,7 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
                         "          [--creature-test seconds [--creatures roe_deer:3,robin] [--approach roe_deer] [--gait sneak|walk|run]]\n"
                         "          [--map file.bmp [--map-radius m] [--map-size px] [--find-caves] [--map-verify]]\n"
                         "          [--find biome|patch|poi [--pos x,y,z] [--find-radius m]]\n"
+                        "          [--orography file.bmp [--pos x,y,z] [--weather name]]\n"
                         "          [--planet-map file.bmp [--planet-layer height|plates|crust|temperature|precipitation|climate] [--map-size px]]\n"
                         "          [--map-layer biomes|height|temperature|humidity|underground|caves|moisture|soil|aspect|region]\n"
                         "          [--map-depth m | --map-y m] [--exec \"befehl; befehl\"] [--script datei]\n"
@@ -243,6 +245,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     {
         const nlohmann::json wj = loadJson("weather.json");
         weather_.load(wj);
+        if (wj.contains("orography")) orography_.params.load(wj.at("orography"));
         // Weather simulation (D-W9): the game's default source; scripts and screenshots keep the day schedule
         // (stable regression images) unless --weather sim asks for it.
         if (wj.contains("simulation")) {
@@ -902,6 +905,15 @@ int Game::run() {
         {
             const dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
             weather_.setObserver(dvec2(p.x, p.z)); // fronts reach places downstream later (D-W13)
+            // Mountains shape clouds and rain (D-W23): lift of the air around the player in the current wind.
+            orography_.update(dvec2(p.x, p.z), weather_.base().windDir,
+                              [gen = generator_.get()](float* out, dvec2 c, int n, float spacing) {
+                                  VOX_PROFILE_SCOPE("Orographie");
+                                  gen->broadHeights(out, c, n, spacing);
+                              },
+                              [this](std::function<void()> job) { jobs_->submit(1000.0f, std::move(job), "Orographie"); });
+            weather_.setOrography(&orography_);
+            sky_.setOrography(weather_.orography(), weather_.base().humidity);
             weather_.update(dt, hour_);
             sky_.setFrontProfile(weather_.frontProfile(hour_), dvec2(p.x, p.z));
             // Sun path by season (D-W14): the simulation's calendar, also when it does not drive the weather.
