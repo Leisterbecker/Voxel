@@ -1,0 +1,56 @@
+// Gegenstände (D-P2): kleine Voxelmodelle aus Formen, in Metern relativ zum Griffpunkt (dort hält die Hand).
+// Der Stiel läuft entlang +y, das Arbeitsende (Spitze, Klinge) zeigt nach -z.
+// Formen: "box": [[min], [max]] oder "rod": [[a], [b]] mit "r" (Radius oder [Radius bei a, Radius bei b]);
+// spätere Formen übermalen frühere. "hold": Drehung in der Hand (Grad: Nicken, Gieren, Rollen).
+// "voxel": Modellvoxel in m (je Achse höchstens 64 Voxel). Prüfen: voxelgame --player-catalog <ordner>.
+{
+  "items": [
+    {
+      "id": "pickaxe",
+      "name": "Spitzhacke",
+      "kind": "tool",
+      "voxel": 0.0125,
+      "hold": [-62, 60, 6],
+      "digSpeed": 1.0,
+      "colors": { "wood": "#8a6238", "leather": "#4a3020", "iron": "#7d8288", "ironDark": "#4f5357" },
+      "shapes": [
+        { "rod": [[0, -0.06, 0], [0, 0.60, 0]], "r": 0.016, "color": "wood" },
+        { "rod": [[0, -0.05, 0], [0, 0.09, 0]], "r": 0.02, "color": "leather" },
+        { "rod": [[0, 0.585, 0.0], [0, 0.53, -0.27]], "r": [0.022, 0.006], "color": "iron" },
+        { "rod": [[0, 0.585, 0.0], [0, 0.55, 0.17]], "r": [0.021, 0.009], "color": "iron" },
+        { "box": [[-0.023, 0.55, -0.03], [0.023, 0.62, 0.03]], "color": "ironDark" }
+      ]
+    },
+    {
+      "id": "axe",
+      "name": "Axt",
+      "kind": "tool",
+      "voxel": 0.0125,
+      "hold": [-62, 60, 6],
+      "digSpeed": 1.0,
+      "colors": { "wood": "#8a6238", "leather": "#4a3020", "iron": "#7d8288", "edge": "#b4b9be" },
+      "shapes": [
+        { "rod": [[0, -0.06, 0], [0, 0.58, 0]], "r": 0.016, "color": "wood" },
+        { "rod": [[0, -0.05, 0], [0, 0.08, 0]], "r": 0.02, "color": "leather" },
+        { "box": [[-0.012, 0.47, -0.035], [0.012, 0.60, 0.04]], "color": "iron" },
+        { "box": [[-0.008, 0.43, -0.15], [0.008, 0.62, -0.03]], "color": "iron" },
+        { "box": [[-0.006, 0.42, -0.17], [0.006, 0.63, -0.15]], "color": "edge" }
+      ]
+    },
+    {
+      "id": "shovel",
+      "name": "Schaufel",
+      "kind": "tool",
+      "voxel": 0.015,
+      "hold": [-40, 0, 0],
+      "digSpeed": 1.0,
+      "colors": { "wood": "#8a6238", "iron": "#7d8288", "ironDark": "#4f5357" },
+      "shapes": [
+        { "box": [[-0.05, -0.08, -0.012], [0.05, -0.05, 0.012]], "color": "wood" },
+        { "rod": [[0, -0.06, 0], [0, 0.62, 0]], "r": 0.017, "color": "wood" },
+        { "rod": [[0, 0.58, 0], [0, 0.66, 0]], "r": 0.022, "color": "ironDark" },
+        { "box": [[-0.085, 0.64, -0.012], [0.085, 0.86, 0.006]], "color": "iron" }
+      ]
+    }
+  ]
+}

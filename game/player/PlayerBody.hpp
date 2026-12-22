@@ -7,6 +7,8 @@
 //
 // Space: meters, figure looks along -z, x = right, y = up, origin between the feet on the ground.
 #include "core/Types.hpp"
+
+#include <glm/gtc/quaternion.hpp>
 #include "../creatures/CreatureModels.hpp"
 
 #include <nlohmann/json_fwd.hpp>
@@ -54,7 +56,9 @@ struct BodyAnim {
     float air = 0.0f;        // 0 on the ground .. 1 in the air (smoothed)
     float swim = 0.0f;       // 0 .. 1 in water (smoothed)
     float swimPhase = 0.0f;  // stroke cycle
-    float action = 0.0f;     // 1 .. 0 after digging/building (right arm swing)
+    float action = 0.0f;     // 1 .. 0 after digging/building (arm swing)
+    int actionArm = 1;       // 0 left (build: push the block), 1 right (dig: swing the tool)
+    float hold[2] = {0, 0};  // 0 .. 1: the hand holds something (arm raised into view, follows the look)
     float bodyYaw = 0.0f;    // radians, like Transform::yaw (feet and hips)
     float lookYaw = 0.0f, lookPitch = 0.0f; // head direction (Transform)
 };
@@ -72,6 +76,7 @@ creatures::CreatureModel buildBody(const Appearance& a);
 struct PoseResult {
     std::vector<mat4> parts; // part space -> body space (model voxels), like creatures::computePose
     vec3 neck{0};            // neck joint in body space (m), after the pose
+    mat4 hand[2]{mat4(1.0f), mat4(1.0f)}; // grip frame of the left/right hand in body space (m): held items attach here
     float torsoPitch = 0.0f; // forward lean (radians)
 };
 void poseBody(const creatures::CreatureModel& model, const Appearance& a, const BodyAnim& anim, PoseResult& out);
@@ -96,13 +101,23 @@ public:
     const PoseResult& pose() const { return pose_; }
     void computePose() { poseBody(model_, a_, anim_, pose_); }
 
-    // Appends the posed parts at `feet` (level-0 voxels). `showHead` = false in first person (the eye sits in it).
+    // Held items (D-P2): renderer model id (-1 = empty hand), model voxel size (m) and the rotation in the hand.
+    void setHeld(int hand, int model, float voxel, vec3 holdDeg);
+    bool holding(int hand) const { return held_[hand].model >= 0; }
+
+    // Appends the posed parts (and held items) at `feet` (level-0 voxels). `showHead` = false in first person.
     void appendInstances(dvec3 feet, float voxelSize, bool showHead, std::vector<VoxelInstance>& out) const;
 
 private:
     Appearance a_;
     creatures::CreatureModel model_;
     std::vector<int> partIds_;
+    struct Held {
+        int model = -1;
+        float voxel = 0.0125f;
+        glm::quat rot{1, 0, 0, 0};
+    };
+    Held held_[2];
     BodyAnim anim_;
     PoseResult pose_;
 };
