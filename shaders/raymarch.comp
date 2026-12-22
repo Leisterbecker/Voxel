@@ -40,6 +40,9 @@ Hit snowAsHit(SnowHit s, vec3 ro, vec3 rd) {
 
 // Shading of one surface hit, split for temporal accumulation:
 // color = albedo * light + direct, where `light` (sun + indirect) is noisy and gets averaged over frames.
+float gCaustics = 0.0;   // packCaustics() of the point shaded, for gDirect.a
+float gViewBefore = 0.0; // distance from the eye to the start of the ray being shaded (seen through water)
+
 struct Shade {
     vec3 albedo;
     vec3 light;
@@ -105,7 +108,7 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     // Weather (weather.glsl): wet darkening, puddles and snow change the albedo before it multiplies the light;
     // the reflection of wet surfaces is direct light.
     // Leaf litter under deciduous crowns (D-R15), before the weather: snow covers it, rain darkens it.
-    float footprint = h.t * U.camPos.w * 2.0 * U.camForward.w / float(U.flags.w);
+    float footprint = (h.t + gViewBefore) * U.camPos.w * 2.0 * U.camForward.w / float(U.flags.w);
     o.albedo = litterAlbedo(o.albedo, h.mat, worldMeters, n, footprint);
     uint flags = uint(mat.params.y);
     o.solid = 1.0;
@@ -129,6 +132,10 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     o.solid = mix(1.0, o.solid, o.bare);
     o.albedo = weatherAlbedo(o.albedo, sw, flags);
     o.light = sun + indirect;
+    if (under > 0.0 && ndl > 0.0) { // sunlight focused by the waves (D-R20), applied in composite.comp
+        vec3 full = U.sunColor.rgb * waterSunLight(under) * (U.sunDir.w * ndl * cloudShadow(worldMeters));
+        gCaustics = packCaustics(waterCaustics(pos, under, footprint), dot(full, vec3(0.2126, 0.7152, 0.0722)), gLodJitter);
+    }
     // Rain rings on puddles (D-W11) bend the mirrored direction.
     vec3 rn = rainRippleNormal(worldMeters, n, footprint, sw.puddle);
     o.direct = o.albedo * (mat.params.x + lightningLight(offsetPos, n, h.level)) + weatherReflection(sw, rn, rd, shadow);
@@ -187,6 +194,7 @@ vec3 shadeInstance(InstanceHit ih, vec3 ro, vec3 rd, out vec3 albedo) {
     }
     float under = waterDepth(p);
     vec3 light = U.sunColor.rgb * U.sunDir.w * ndl * sunVis * waterSunLight(under);
+    if (under > 0.0 && sunVis > 0.0) light *= waterCaustics(p, under, ih.t * U.camPos.w * 2.0 * U.camForward.w / float(U.flags.w));
     // Sky and ground bounce like the fallback ambient, scaled by how open the surroundings are (up to 6 m).
     vec3 ambient = mix(vec3(0.32, 0.27, 0.2) * U.sunDir.w * 0.35, skyAmbient(), 0.5 + 0.5 * n.y);
     float open = 0.0;
@@ -215,7 +223,7 @@ vec3 shadeInstance(InstanceHit ih, vec3 ro, vec3 rd, out vec3 albedo) {
 void writeOutputs(vec4 pos, vec3 albedo, float fogDist, vec3 direct, vec3 light, float lightW) {
     imageStore(gPos[curBuf()], gPixel, pos);
     imageStore(gAlbedo, gPixel, vec4(albedo, fogDist));
-    imageStore(gDirect, gPixel, vec4(min(direct, vec3(60000.0)), 1.0));
+    imageStore(gDirect, gPixel, vec4(min(direct, vec3(60000.0)), gCaustics));
     imageStore(gLight, gPixel, vec4(min(light, vec3(60000.0)), lightW));
 }
 void writeOutputs(vec4 pos, vec3 albedo, float fogDist, vec3 direct, vec3 light) {
@@ -337,7 +345,7 @@ void main() {
         if (fromBelow) {
             // The surface from below (D-R19): inside a cone of 97 degrees the world above, bent (Snell's window); outside of
             // it the surface mirrors the water and its bottom. composite.comp adds the water in front.
-            n = waterWaveNormal(waterM.xz);
+            n = waterWaveNormal(waterPlane(surf.xz));
             vec3 up = refract(rd, n, WATER_IOR);
             window = up.y > 1e-3;
             dir = window ? up : reflect(rd, n);
@@ -354,6 +362,7 @@ void main() {
             if (U.water.z < 0.5) gWaterDay = traceRay(surf.xyz + vec3(0.0, 0.01, 0.0), normalize(vec3(0.05, 1.0, 0.03)), 0.0, 3000.0, h.level, MAT_LIQUID).hit ? 0.0 : 1.0;
         }
         target = traceRay(from, dir, 0.0, maxT, h.level, MAT_LIQUID);
+        gViewBefore = h.t;
         bool solid = target.hit && target.mat != 0u;
         float dist = target.t * U.camPos.w;
         if (window) {
@@ -386,6 +395,7 @@ void main() {
                 gWaterTop = -1e30;
                 target = h;
                 from = ro;
+                gViewBefore = 0.0;
             } else {
                 surfaceShare = 1.0 - fresnel;
                 through *= surfaceShare;

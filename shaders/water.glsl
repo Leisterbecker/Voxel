@@ -37,13 +37,132 @@ vec3 waterFog(vec3 col, float depth0, vec3 rd, float dist) {
     return col * exp(-c * dist) + inScatter;
 }
 
-// The surface from below: downward normal of small waves (m, world position).
+// Waves repeat every 64 m, so they stay exact anywhere in the world: wave vectors are whole multiples of WATER_K.
+const float WATER_PERIOD = 64.0, WATER_K = 0.0981747704; // m, 2 pi / 64 m
+vec2 waterPlane(vec2 p) { // world x/z (m) within the period, from relative level-0 units
+    int n = int(WATER_PERIOD / U.camPos.w + 0.5);
+    return (vec2(((U.origin.xz % n) + n) % n) + p) * U.camPos.w;
+}
+
+// The surface from below: downward normal of small waves at p (waterPlane).
 vec3 waterWaveNormal(vec2 p) {
     float t = U.swayTime.x;
     vec2 g = vec2(0.0);
-    const vec4 W[5] = vec4[](vec4(0.7, 0.4, 1.1, 0.045), vec4(-0.9, 1.3, 1.9, 0.04), vec4(2.3, -1.1, 2.6, 0.03),
-                             vec4(1.7, 3.1, 3.4, 0.025), vec4(-4.6, 2.2, 4.4, 0.02));
-    for (int i = 0; i < 5; ++i) g += normalize(W[i].xy) * W[i].w * cos(dot(W[i].xy, p) + W[i].z * t + float(i) * 1.7);
+    const vec4 W[5] = vec4[](vec4(7.0, 4.0, 1.1, 0.045), vec4(-9.0, 13.0, 1.9, 0.04), vec4(23.0, -11.0, 2.6, 0.03),
+                             vec4(17.0, 32.0, 3.4, 0.025), vec4(-47.0, 22.0, 4.4, 0.02));
+    for (int i = 0; i < 5; ++i) g += normalize(W[i].xy) * W[i].w * cos(WATER_K * dot(W[i].xy, p) + W[i].z * t + float(i) * 1.7);
     return normalize(vec3(g.x, -1.0, g.y));
+}
+
+// Sunlight focused by the waves on a point `depth` m below the surface (D-R20): 1 on average, bright net, dark cells.
+// Light entering at s lands at s + f * gradient(s); the density there is 1 / |det(1 + f * Hessian(s))|. One step finds
+// s from the point. `footprint`: size of a pixel there (m), the net fades out before it is finer than that.
+float waterCaustics(vec3 pos, float depth, float footprint) {
+    float strength = U.waterAbsorb.w * exp(-0.35 * U.waterScatter.g * depth) * (1.0 - smoothstep(0.05, 0.22, footprint)) *
+                     smoothstep(0.02, 0.35, depth) * smoothstep(0.05, 0.3, U.sunDir.y);
+    if (strength <= 0.01 || waterIce((pos.y + float(U.origin.y)) * U.camPos.w + depth, MAT_FREEZES) > 0.0) return 1.0;
+    vec3 sun = refract(-U.sunDir.xyz, vec3(0.0, 1.0, 0.0), 1.0 / WATER_IOR);
+    float t = U.swayTime.x;
+    vec2 p = waterPlane(pos.xz) + sun.xz / sun.y * depth; // where the light came in
+    p += 0.12 * vec2(sin(WATER_K * dot(p, vec2(13.0, 9.0)) + 0.8 * t), sin(WATER_K * dot(p, vec2(-11.0, 15.0)) + 0.9 * t + 2.0)) +
+         0.07 * vec2(sin(WATER_K * dot(p, vec2(-21.0, 17.0)) - 1.1 * t), sin(WATER_K * dot(p, vec2(19.0, 23.0)) + 1.2 * t));
+    const vec4 W[7] = vec4[](vec4(45.0, 10.0, 2.0, 0.5), vec4(26.0, 49.0, 2.3, 0.5), vec4(-20.0, 62.0, 2.5, 0.45), vec4(-68.0, 32.0, 2.7, 0.45),
+                             vec4(75.0, 53.0, 3.0, 0.4), vec4(8.0, 95.0, 3.1, 0.4), vec4(-62.0, 74.0, 3.2, 0.35));
+    float f = 1.0 - exp(-depth / 0.9);
+    vec2 g = vec2(0.0);
+    for (int i = 0; i < 7; ++i)
+        g -= W[i].xy * (W[i].w / (WATER_K * dot(W[i].xy, W[i].xy)) * cos(WATER_K * dot(W[i].xy, p) + W[i].z * t + 1.7 * float(i)));
+    p -= f * g;
+    vec3 H = vec3(0.0); // xx, xz, zz
+    for (int i = 0; i < 7; ++i) {
+        vec2 n = normalize(W[i].xy);
+        H += vec3(n.x * n.x, n.x * n.y, n.y * n.y) * (W[i].w * sin(WATER_K * dot(W[i].xy, p) + W[i].z * t + 1.7 * float(i)));
+    }
+    float det = (1.0 + f * H.x) * (1.0 + f * H.z) - f * f * H.y * H.y;
+    float net = 1.0 / (sqrt(det * det + 0.0144) * (1.0 + 0.265 * f * f * f * f));
+    return mix(1.0, min(net, 4.0), strength);
+}
+
+// The net moves, the light is averaged over frames: composite.comp applies it to the averaged light (gDirect.a). Packed as
+// the bits of a half float: net 0..4 (6 bits) and the full sun light at the point as a luminance (8 bits, logarithmic).
+// 0 = none. `dither` 0..1 hides the steps.
+float packCaustics(float net, float sun, float dither) {
+    uint a = uint(clamp(sqrt(net * 0.25) * 63.0 + dither, 0.0, 63.0));
+    uint b = uint(clamp((log2(max(sun, 1e-4)) + 8.0) * 16.0, 0.0, 255.0));
+    return unpackHalf2x16(1024u + a * 256u + b).x;
+}
+// Factor for the averaged light: only what the sun adds to it shimmers, shadows stay as they are (sky light is about 0.3 of it).
+float causticsFactor(float packed, vec3 light) {
+    if (packed <= 0.0) return 1.0;
+    uint bits = packHalf2x16(vec2(packed, 0.0)) - 1024u;
+    float net = float(bits >> 8) / 63.0, sun = exp2(float(bits & 255u) / 16.0 - 8.0);
+    net = 4.0 * net * net;
+    float lum = dot(light, vec3(0.2126, 0.7152, 0.0722));
+    float share = sun * clamp((lum / sun - 0.3) / 0.95, 0.0, 1.0) / max(lum, 1e-5);
+    return 1.0 + (net - 1.0) * min(share, 1.0);
+}
+
+// Drifting specks in the water around a diving camera (D-R20), drawn over the finished image like rain. One speck in
+// some of the cells of a grid that repeats with the waves' period.
+vec3 waterSpecks(vec3 ldr, ivec2 px, ivec2 size) {
+    float density = U.waterScatter.w;
+    if (density <= 0.0 || U.flags.y != 0u) return ldr;
+    const float CELL = 0.5, RANGE = 7.0;
+    const int CELLS = int(WATER_PERIOD / CELL);
+    float fd = imageLoad(gAlbedo, px).w;
+    float range = min(fd >= 0.0 ? fd * U.camPos.w : RANGE, RANGE);
+    vec3 rd = cameraRayUnjittered(vec2(px), size);
+    float pixel = 2.0 * U.camForward.w / float(size.y);
+    float t = U.swayTime.x, depth = (U.water.x - U.camPos.y) * U.camPos.w;
+    int n = int(WATER_PERIOD / U.camPos.w + 0.5);
+    float camY = (float(((U.origin.y % n) + n) % n) + U.camPos.y) * U.camPos.w;
+    vec2 camP = waterPlane(U.camPos.xz);
+    // The whole cloud drifts and sinks slowly.
+    vec3 oc = (vec3(camP.x, camY, camP.y) - vec3(0.035, -0.012, 0.02) * t) / CELL;
+    vec3 dir = mix(rd, vec3(1e-6), lessThan(abs(rd), vec3(1e-6))) / CELL;
+    ivec3 c = ivec3(floor(oc)), stepI = ivec3(sign(dir));
+    vec3 tDelta = abs(1.0 / dir), tNext = (vec3(c) + max(vec3(stepI), vec3(0.0)) - oc) / dir;
+    vec3 sky = skyAmbient() * U.sunColor.w * U.lighting.y;
+    vec3 sun = U.sunColor.rgb * U.sunDir.w * max(U.sunDir.y, 0.0) * cloudShadow((U.camPos.xyz + vec3(U.origin.xyz)) * U.camPos.w) *
+               (0.35 + 1.4 * pow(max(dot(rd, U.sunDir.xyz), 0.0), 4.0));
+    vec3 k = U.waterAbsorb.rgb + U.waterScatter.rgb;
+    vec3 sum = vec3(0.0);
+    float cover = 0.0, tCell = 0.0;
+    for (int i = 0; i < 40 && tCell < range && cover < 0.95; ++i) {
+        ivec3 w = ((c % CELLS) + CELLS) % CELLS;
+        uint h = hash32(uint(w.x) + uint(CELLS) * (uint(w.y) + uint(CELLS) * uint(w.z)));
+        if (float(h & 1023u) < 1024.0 * density) {
+            uint h2 = hash32(h), h3 = hash32(h2);
+            vec3 j = vec3(h2 & 1023u, (h2 >> 10) & 1023u, (h2 >> 20) & 1023u) / 1023.0;
+            float ph = float(h3 & 1023u) * 0.0061359;
+            vec3 q = (vec3(c) + 0.2 + 0.6 * j - oc) * CELL + 0.05 * vec3(sin(0.5 * t + ph), sin(0.37 * t + 2.0 * ph), cos(0.43 * t + ph));
+            float s = dot(q, rd);
+            float dSurface = depth - q.y;
+            if (s > 0.15 && s < range && dSurface > 0.0) {
+                float size1 = mix(0.0025, 0.0085, pow(float((h3 >> 10) & 1023u) / 1023.0, 3.0)); // radius (m), few large ones
+                float r = max(size1, 0.6 * s * pixel);
+                float a = 1.0 - smoothstep(0.5 * r, 1.25 * r, length(q - rd * s));
+                a *= min(size1 * size1 / (r * r), 1.0) * smoothstep(0.2, 0.7, s) * (1.0 - smoothstep(0.6 * RANGE, RANGE, s));
+                if (a > 0.0) {
+                    vec3 light = (sun + sky) * U.water.z * waterSkyLight(dSurface);
+                    if ((U.flags.x & FEATURE_LANTERN) != 0u) {
+                        float r2 = U.lantern.w * U.lantern.w, atten = r2 / (r2 + s * s);
+                        light += U.lantern.rgb * atten * atten * 0.3;
+                    }
+                    a *= 0.85 * (1.0 - cover);
+                    sum += a * light * vec3(0.75, 0.72, 0.62) * exp(-k * s);
+                    cover += a;
+                }
+            }
+        }
+        int ax = tNext.x < tNext.y ? (tNext.x < tNext.z ? 0 : 2) : (tNext.y < tNext.z ? 1 : 2);
+        tCell = tNext[ax];
+        tNext[ax] += tDelta[ax];
+        c[ax] += stepI[ax];
+    }
+    if (cover <= 1e-4) return ldr;
+    // Specks scatter light on top of the water's own glow behind them: never darker than what is there.
+    vec3 speck = aces(sum / cover * U.skyHorizon.w * E.exposure);
+    return mix(ldr, max(speck, ldr), cover);
 }
 #endif

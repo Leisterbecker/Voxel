@@ -58,8 +58,8 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     vec4 treeFlutter;    // xy: render origin mod 64 m (m), z: flutter of the foliage (level-0 units)
     vec4 water;          // water as a medium (D-R19): x: surface above the camera (relative), y: 1 = camera under water,
                          //    z: daylight reaching the water here (0 in caves)
-    vec4 waterAbsorb;    // light absorbed per meter
-    vec4 waterScatter;   // light scattered per meter
+    vec4 waterAbsorb;    // light absorbed per meter; w: strength of the caustics (D-R20)
+    vec4 waterScatter;   // light scattered per meter; w: share of cells with a drifting speck (D-R20)
 } U;
 
 layout(std430, set = 0, binding = 2) readonly buffer GridBuffer { uint gridSlots[]; };
@@ -140,7 +140,7 @@ const uint FEATURE_WEATHER = 128u; // wet / snowy surfaces and precipitation par
 //       or -1 when the pixel has no accumulated lighting (sky, debug views), or GPOS_INSTANCE for dynamic voxel
 //       instances: then xyz is the point's position in the previous frame (TAA reprojection), no light history.
 // gAlbedo: rgb factor applied to the accumulated light, w: fog distance (level-0 voxels) or -1 for no fog.
-// gDirect: radiance that is not accumulated (sky, emission, lantern, water reflection).
+// gDirect: radiance that is not accumulated (sky, emission, lantern, water reflection); a: caustics (packCaustics).
 // gLight: this frame's noisy light sample (sun + indirect), history: accumulated light, w: frame count.
 layout(set = 0, binding = 6, rgba32f) uniform image2D gPos[2];
 layout(set = 0, binding = 7, rgba16f) uniform image2D gAlbedo;
