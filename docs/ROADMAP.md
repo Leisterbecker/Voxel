@@ -244,9 +244,9 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [ ] Gewässer: Seen aller Größen, Moore/Auen, Gewässerstil je Raum
     - [x] Regionale Wasserkarte: große Seen ohne Kachelkanten, Durchbruch/Verlandung großer Becken, Seeabfluss (D-G25)
     - [x] Gewässerstil je Landschaftsraum: Seenplatte, Moor- und Bruchland, Karst-Hochfläche (D-G26)
-    - [ ] Auen mit Altarmen und Überschwemmungswiesen
+    - [x] Auen mit Altarmen, Auwald und Auenwiesen (D-G28)
     - [x] Trogtalseen und Karseen im Hochgebirge (D-G27)
-    - [ ] Verlandungszonen, Moore und Bruchwald als Landschaft
+    - [x] Verlandungszonen mit Schilfgürtel, Moore als Landschaft (D-G28)
     - [ ] Große Ströme aus der regionalen Abflusskarte
   - [ ] Naturmonumente und Ruinen je Biom/Raum
   - [ ] Meer und Küste

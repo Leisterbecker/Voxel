@@ -678,3 +678,25 @@ Becken fielen unter `minRain`, dazu schloss `minCompact` lange Seen aus.
   289 km²: schon seit D-G26, weil die Toteis-Mulden den tiefsten Punkt dieses Beckens und damit seinen Würfelwurf verschoben.
 - Ohne Planetenkarte bitgleich (`--map` biomes/height).
 - Offen: Kare als eigene Geländeform, Gletscherzungen, Seen mit `maxDepth` ohne Abfluss.
+
+## D-G28 Verlandungszonen, Moore als Landschaft, Flussauen mit Altarmen (Gewässer IV)
+Letzter Teil des Gewässerschritts. Offen waren zerfranste flache Seeufer (viele Inselchen), nur punktuelle Moore und Flüsse
+ohne Aue. Alles in der feinen Hydrologie, Parameter `worldgen.json` → `hydrology`, nur mit Planetenkarte (sonst
+entfernt der `WorldGenerator` die drei Blöcke; `--map` biomes/height bitgleich).
+- **Seeufer** (`shores`): Die Hügel (Wellenlänge ≈ 170 m) schnitten den Spiegel flacher Seen in Flecken. Wo das über 100 m
+  gemittelte Gelände höchstens `band` 9 m vom Spiegel eines regionalen Sees abweicht, werden sie um `damp` 85 % gedämpft;
+  übrige Inselchen unter `minIsland` werden Untiefen, Restpfützen unter `minPond` Sumpf. Verworfen: nur Inselchen
+  entfernen – sie sind meist ≈ 80 m groß, es blieb fast alles stehen.
+- **Schilfgürtel**: `reed_belt` ist jetzt 1,7–2,9 m hoch und dicht (vorher 0,8–1,8 m wie einzelnes Schilf) und wächst von
+  knapp über dem Wasser bis 1 m Tiefe in stehenden Gewässern, auch in den Biomen `shore` und `floodplain`. Gilt überall.
+- **Moore** (`bogs`): In Landschaften mit `water.bog` (Moorland 0,42, Taiga, Birkenland und Heide 0,1–0,15) werden Flecken
+  von ≈ 1,4 km auf sanftem Gelände auf ihr Mittel eingeebnet und nass; kleine Bäche versickern darin. Niedermoor
+  (`fen`, D-G26) nur noch bei deutlichem Abfluss: Schmale Streifen zeichneten das Rechenraster nach.
+- **Flussauen** (`floodplain`): Ab 1,5 km² Einzugsgebiet und höchstens 1,2 % Wassergefälle wird der Boden 35–160 m beiderseits
+  des Flusses knapp über dem Wasser eingeebnet (nächste Flusszelle per Dijkstra, Höhen über 9 m bleiben). `Sample::flood` →
+  Sonderbiom `floodplain` („Flussaue“): Weiden- und Erlengruppen, hohe Wiesen. Breite je Landschaftsraum (`water.flood`).
+- **Altarme**: Hufeisen aus Flusssegmenten mit festem Spiegel (`Segment::still`, stehendes Wasser), gewählt über die
+  Weltposition der Flusszelle; bis sechs Versuche (Seite, Radius), nötig sind 7 von 13 Bogenpunkten frei auf der Aue.
+- Vier Kamerahöhen nachgeführt (höchstens 0,8 m); Bookmarks `altarm`, `moor`, `schilfufer`.
+- Offen: große Ströme aus der regionalen Abflusskarte, Auwald als eigener Bestand (Schritt „Bestände“), Kreaturen und Klang
+  für das neue Biom.

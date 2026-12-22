@@ -67,6 +67,7 @@ public:
         float fallTop = -1e30f, fallDist = 1e9f;
         float foam = 0.0f;         // 0..1 foam on the plunge pool
         float spring = 0.0f;       // 0..1 inside a karst spring pool and its rock rim (D-G14)
+        float flood = 0.0f;        // 0..1 floodplain of a river (D-G28)
     };
     // Waterfall (D-G13): a step in a river. Lip = centre of the edge the water falls over (voxels, x/z).
     struct Fall {
@@ -119,6 +120,7 @@ private:
         float pa = 0, pb = 0;     // plunge pool strength 0..1 below a fall (deeper, wider)
         float walla = 0, wallb = 0; // 0..1 vertical rock walls around falls and pools
         bool beforeFall = false;  // a fall follows within a few segments: no water or rim beyond its lip
+        bool still = false;       // oxbow lake (D-G28): standing water
         vec2 lipP{0.0f}, lipD{0.0f};
     };
     struct Tile {
@@ -130,6 +132,7 @@ private:
         std::vector<float> lakeDist;  // distance (grid cells) to the nearest lake cell, capped at lakeCap_
         std::vector<float> lakeLevel; // surface of that lake (voxels), -inf beyond the cap
         std::vector<u8> wet;      // 0..255 wetness of silted-up basins
+        std::vector<u8> flood;    // 0..255 floodplain (D-G28), empty if the tile has none
         std::vector<u8> flow;     // 0..255 drainage index (D-G5)
         std::vector<i8> gradX, gradZ; // coarse gradient * 127 (clamped to +-1) (D-G5)
         std::vector<u8> scree;        // 0..255 foot of a steep slope (D-G8)
@@ -199,6 +202,22 @@ private:
     float plungeDepth_ = 0.0f, plungeLength_ = 0.0f, plungeWiden_ = 0.5f; // voxels, voxels, factor
     float curtainFoam_ = 0.0f;        // voxels: radius of the foam on the pool, as multiple of the half width added
     // Karst springs (D-G14): stream sources at the foot of a slope (terrain springRise_ higher at springProbe_ around).
+    // Shallow shores (D-G28): tiny islands in regional lakes become shoals, tiny ponds beside them wet ground.
+    int minIsland_ = 0, minPond_ = 0; // cells, 0 = off
+    float shoalDepth_ = 0.0f;         // voxels below the lake level
+    float shoreBand_ = 0.0f, shoreDamp_ = 0.8f; // hills fade by shoreDamp_ where the mean ground is this near the level (voxels)
+    // Moors (D-G28): in landscapes with a bog style, patches of gentle ground are levelled into wide wet flats.
+    float bogScale_ = 0.0f;           // voxels, size of the moors; 0 = off
+    int bogRadius_ = 12;              // cells: the ground is levelled to its mean over this radius
+    vec2 bogSlope_{0.03f, 0.09f};     // slope of the levelled ground from full moor to none
+    // Floodplains (D-G28): flat ground along gently flowing rivers, with oxbow lakes.
+    float floodArea_ = 0.0f;          // catchment (cells) from which a river has a floodplain; 0 = off
+    vec2 floodWidth_{0.0f};           // voxels: half width at floodArea_ and at riverArea_
+    float floodHeight_ = 0.0f;        // voxels: height of the plain above the river
+    vec2 floodRise_{0.0f};            // voxels: ground this far above the river from fully levelled to untouched
+    float floodSlope_ = 0.01f;        // water slope above which a river has none
+    float oxbowChance_ = 0.0f;        // per river cell
+    vec2 oxbowRadius_{0.0f};          // voxels
     bool springsOn_ = false;
     float springChance_ = 0.0f, springRise_ = 0.0f, springProbe_ = 0.0f, springRim_ = 0.0f; // voxels except chance
     vec2 springRadius_{0.0f}, springDepth_{0.0f};                                            // voxels

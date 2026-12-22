@@ -155,6 +155,31 @@ Hydrology::Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelV
         springRadius_ = vec2(sp.at("radius")[0].get<float>(), sp.at("radius")[1].get<float>()) * toVox;
         springDepth_ = vec2(sp.at("depth")[0].get<float>(), sp.at("depth")[1].get<float>()) * toVox;
     }
+    const float cellArea = (cellVox_ * voxelSize) * (cellVox_ * voxelSize);
+    if (cfg.contains("shores")) {
+        const auto& s = cfg["shores"];
+        minIsland_ = static_cast<int>(s.value("minIsland", 0.0f) / cellArea);
+        minPond_ = static_cast<int>(s.value("minPond", 0.0f) / cellArea);
+        shoalDepth_ = s.value("shoalDepth", 0.5f) * toVox;
+        shoreBand_ = s.value("band", 0.0f) * toVox;
+        shoreDamp_ = s.value("damp", 0.8f);
+    }
+    if (cfg.contains("bogs")) {
+        const auto& b = cfg["bogs"];
+        bogScale_ = b.value("scale", 0.0f) * toVox;
+        bogRadius_ = std::max(1, static_cast<int>(b.value("radius", 100.0f) * toVox / cellVox_));
+        bogSlope_ = vec2(b.at("slope")[0].get<float>(), b.at("slope")[1].get<float>());
+    }
+    if (cfg.contains("floodplain")) {
+        const auto& f = cfg["floodplain"];
+        floodArea_ = f.value("area", 0.0f) / cellKm2;
+        floodWidth_ = vec2(f.at("width")[0].get<float>(), f.at("width")[1].get<float>()) * toVox;
+        floodHeight_ = f.value("height", 0.7f) * toVox;
+        floodRise_ = vec2(f.at("rise")[0].get<float>(), f.at("rise")[1].get<float>()) * toVox;
+        floodSlope_ = f.value("maxSlope", 0.01f);
+        oxbowChance_ = f.value("oxbowChance", 0.0f);
+        oxbowRadius_ = vec2(f.at("oxbowRadius")[0].get<float>(), f.at("oxbowRadius")[1].get<float>()) * toVox;
+    }
     if (cfg.contains("gorges") && cfg["gorges"].value("enabled", true)) {
         const auto& g = cfg["gorges"];
         gorgeDepth_ = vec2(g.at("depth")[0].get<float>(), g.at("depth")[1].get<float>()) * toVox;
@@ -320,9 +345,107 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
         s.lakes = bl(&WaterStyle::lakes), s.compact = bl(&WaterStyle::compact), s.breach = bl(&WaterStyle::breach);
         s.ponds = bl(&WaterStyle::ponds), s.streams = bl(&WaterStyle::streams), s.springs = bl(&WaterStyle::springs);
         s.wet = bl(&WaterStyle::wet), s.silt = bl(&WaterStyle::silt), s.fen = bl(&WaterStyle::fen);
-        s.minRain = bl(&WaterStyle::minRain);
+        s.minRain = bl(&WaterStyle::minRain), s.bog = bl(&WaterStyle::bog), s.flood = bl(&WaterStyle::flood);
         return s;
     };
+
+    // Shallow shores (D-G28): the hills of the fine terrain cut the level of a regional lake into specks where the lake
+    // is flat. Tiny islands go just below the surface (reeds grow there), tiny ponds beside the lake silt up.
+    std::vector<u8> marsh; // 0..255 extra wetness of moors and silted shores
+    auto addMarsh = [&](int k, float v) {
+        if (marsh.empty()) marsh.assign(N, 0);
+        marsh[k] = std::max(marsh[k], static_cast<u8>(std::clamp(v, 0.0f, 1.0f) * 255.0f));
+    };
+    // Mean height over bogRadius_: two box blurs, rows and columns.
+    auto blurred = [&](const std::vector<float>& src) {
+        std::vector<float> mean = src, tmp(N);
+        const int r = bogRadius_;
+        for (int pass = 0; pass < 2; ++pass) { // two box blurs: rows, then columns
+            for (int axis = 0; axis < 2; ++axis) {
+                const int step = axis ? n : 1, line = axis ? 1 : n;
+                for (int l = 0; l < n; ++l) {
+                    const int b = l * line;
+                    double sum = 0.0;
+                    for (int q = -r; q <= r; ++q) sum += mean[b + std::clamp(q, 0, n - 1) * step];
+                    for (int q = 0; q < n; ++q) {
+                        tmp[b + q * step] = static_cast<float>(sum / (2 * r + 1));
+                        sum += mean[b + std::min(q + r + 1, n - 1) * step] - mean[b + std::max(q - r, 0) * step];
+                    }
+                }
+                mean.swap(tmp);
+            }
+        }
+        return mean;
+    };
+    if (!regional.empty() && (minIsland_ > 0 || minPond_ > 0)) {
+        // Around the shoreline the hills fade out, so the shore follows the broad shape of the basin.
+        if (shoreBand_ > 0.0f && std::any_of(regional.begin(), regional.end(), [](float v) { return v != NONE; })) {
+            const std::vector<float> mean = blurred(h);
+            for (size_t k = 0; k < N; ++k) {
+                if (regional[k] == NONE) continue;
+                const float s = shoreDamp_ * (1.0f - smooth01(0.4f, 1.0f, std::abs(mean[k] - regional[k]) / shoreBand_));
+                if (s > 0.0f) h[k] = glm::mix(h[k], mean[k], s);
+            }
+        }
+        std::vector<u8> seen(N, 0);
+        std::vector<int> cells, stack;
+        for (size_t s0 = 0; s0 < N; ++s0) {
+            if (seen[s0] || regional[s0] == NONE) continue;
+            const bool water = h[s0] < regional[s0];
+            bool open = false; // reaches the tile border or land outside the lake zone: not a speck
+            cells.clear();
+            seen[s0] = 1;
+            stack.push_back(static_cast<int>(s0));
+            while (!stack.empty()) {
+                const int k = stack.back();
+                stack.pop_back();
+                cells.push_back(k);
+                const int i = k % n, j = k / n;
+                if (i == 0 || j == 0 || i == n - 1 || j == n - 1) {
+                    open = true;
+                    continue;
+                }
+                for (int d = 0; d < 4; ++d) {
+                    const int q = (i + DX[d]) + (j + DZ[d]) * n;
+                    if (regional[q] == NONE) {
+                        if (!water) open = true;
+                        continue;
+                    }
+                    if (seen[q] || (h[q] < regional[q]) != water) continue;
+                    seen[q] = 1;
+                    stack.push_back(q);
+                }
+            }
+            if (open || static_cast<int>(cells.size()) >= (water ? minPond_ : minIsland_)) continue;
+            for (int k : cells) {
+                const double x = static_cast<double>(t->x0 + static_cast<i64>(k % n) * cellVox_), z = static_cast<double>(t->z0 + static_cast<i64>(k / n) * cellVox_);
+                const float u = valueNoise(x, z, 4.0 * cellVox_, 0x5E0A);
+                if (water) h[k] = regional[k] + (0.2f + 0.4f * u) / voxelSize_, addMarsh(k, 0.75f);
+                else h[k] = regional[k] - shoalDepth_ * (0.4f + 1.2f * u);
+            }
+        }
+    }
+    // Moors (D-G28): where the landscape has a bog style, patches of gentle ground lose their hills (mean over bogRadius_).
+    if (bogScale_ > 0.0f && std::any_of(sgrid.begin(), sgrid.end(), [](const WaterStyle& s) { return s.bog > 0.0f; })) {
+        const std::vector<float> mean = blurred(h);
+        for (int j = 1; j < n - 1; ++j)
+            for (int i = 1; i < n - 1; ++i) {
+                const int k = i + j * n;
+                const float bog = styleAt(k).bog;
+                if (bog <= 0.0f || mean[k] < outlet[k]) continue;
+                const double x = static_cast<double>(t->x0 + static_cast<i64>(i) * cellVox_), z = static_cast<double>(t->z0 + static_cast<i64>(j) * cellVox_);
+                const float u = valueNoise(x, z, bogScale_, 0xB06);
+                const float t0 = 0.5f + (0.5f - bog) * 0.45f; // noise threshold for a share of about `bog`
+                const float m = smooth01(t0, t0 + 0.08f, u);
+                if (m <= 0.0f) continue;
+                const float gx = (mean[k + 1] - mean[k - 1]) / (2.0f * cellVox_), gz = (mean[k + n] - mean[k - n]) / (2.0f * cellVox_);
+                const float flat = 1.0f - smooth01(bogSlope_.x, bogSlope_.y, std::sqrt(gx * gx + gz * gz));
+                const float s = m * flat;
+                if (s <= 0.0f) continue;
+                h[k] = glm::mix(h[k], mean[k], 0.92f * s);
+                addMarsh(k, s * 0.9f);
+            }
+    }
 
     std::vector<float> filled, area(N);
     std::vector<int> recv, order;
@@ -471,6 +594,59 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
     }
     priorityFlood(h, n, sea_, filled, recv, order);
     accumulate();
+    if (!marsh.empty())
+        for (size_t k = 0; k < N; ++k)
+            if (!keepWater[k] && h[k] >= outlet[k]) t->wet[k] = std::max(t->wet[k], marsh[k]);
+
+    // Floodplains (D-G28): along gently flowing rivers the ground is levelled a little above the water, out to a
+    // width that grows with the catchment (nearest river cell by breadth-first distance).
+    std::vector<int> floodSrc;
+    if (floodArea_ > 0.0f) {
+        std::vector<float> dist(N, 1e9f), width(N, 0.0f);
+        using Item = std::pair<float, int>;
+        std::priority_queue<Item, std::vector<Item>, std::greater<Item>> pq;
+        for (size_t k = 0; k < N; ++k) {
+            if (area[k] < floodArea_ || h[k] < outlet[k] || keepWater[k]) continue;
+            // Water slope over the next cells downstream.
+            int q = static_cast<int>(k), steps = 0;
+            for (; steps < 8 && recv[q] >= 0; ++steps) q = recv[q];
+            if (steps < 4 || (filled[k] - filled[q]) / (static_cast<float>(steps) * cellVox_) > floodSlope_) continue;
+            const float f = styleAt(static_cast<int>(k)).flood;
+            const float u = std::sqrt(std::clamp((area[k] - floodArea_) / std::max(riverArea_ - floodArea_, 1.0f), 0.0f, 1.0f));
+            width[k] = f * glm::mix(floodWidth_.x, floodWidth_.y, u) / cellVox_;
+            if (width[k] < 1.5f) continue;
+            if (floodSrc.empty()) floodSrc.assign(N, -1);
+            floodSrc[k] = static_cast<int>(k), dist[k] = 0.0f;
+            pq.push({0.0f, static_cast<int>(k)});
+        }
+        while (!pq.empty()) {
+            const auto [dk, k] = pq.top();
+            pq.pop();
+            if (dk > dist[k]) continue;
+            const int i = k % n, j = k / n, src = floodSrc[k];
+            for (int d = 0; d < 8; ++d) {
+                const int ni = i + DX[d], nj = j + DZ[d];
+                if (ni < 0 || nj < 0 || ni >= n || nj >= n) continue;
+                const int q = ni + nj * n;
+                const float nd = dk + (d < 4 ? 1.0f : 1.4142f);
+                if (nd >= dist[q] || nd > width[src] || h[q] < outlet[q] || keepWater[q] || h[q] - filled[src] > floodRise_.y) continue;
+                dist[q] = nd, floodSrc[q] = src;
+                pq.push({nd, q});
+            }
+        }
+        if (!floodSrc.empty()) {
+            t->flood.assign(N, 0);
+            for (size_t k = 0; k < N; ++k) {
+                const int src = floodSrc[k];
+                if (src < 0) continue;
+                const float u = dist[k] / width[src], rise = h[k] - filled[src];
+                const float s = (1.0f - smooth01(0.6f, 1.0f, u)) * (1.0f - smooth01(floodRise_.x, floodRise_.y, rise));
+                t->flood[k] = static_cast<u8>(s * 255.0f);
+                const float target = filled[src] + floodHeight_ * (0.8f + 0.6f * u);
+                if (static_cast<int>(k) != src && h[k] > target) h[k] = glm::mix(h[k], target, s);
+            }
+        }
+    }
 
     t->delta.resize(N);
     if (gorgeBand_ > 0.0f) t->coarse = h;
@@ -524,8 +700,11 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
     // Rivers: chains of cells above the stream threshold, from each head downstream to the sea, a lake or a junction.
     std::vector<u8> isRiver(N, 0), visited(N, 0);
     std::vector<int> donors(N, 0);
-    for (size_t k = 0; k < N; ++k)
+    for (size_t k = 0; k < N; ++k) {
+        // Moors soak up small brooks (D-G28).
+        if (!marsh.empty() && marsh[k] > 100 && area[k] < 4.0f * streamArea_) continue;
         if (area[k] >= (sgrid.empty() ? streamArea_ : streamArea_ * styleAt(static_cast<int>(k)).streams) && h[k] >= outlet[k]) isRiver[k] = 1;
+    }
     for (size_t k = 0; k < N; ++k)
         if (isRiver[k] && recv[k] >= 0) donors[recv[k]]++;
 
@@ -580,7 +759,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
                     const float fen = styleAt(k).fen;
                     if (fen <= 0.0f) continue;
                     const float slope = std::sqrt(static_cast<float>(t->gradX[k]) * t->gradX[k] + static_cast<float>(t->gradZ[k]) * t->gradZ[k]) / 127.0f;
-                    const float v = fen * (1.0f - smooth01(0.08f, 0.22f, slope)) * smooth01(0.1f, 0.45f, t->flow[k] / 255.0f);
+                    const float v = fen * (1.0f - smooth01(0.08f, 0.22f, slope)) * smooth01(0.5f, 0.8f, t->flow[k] / 255.0f);
                     t->wet[k] = std::max(t->wet[k], static_cast<u8>(std::min(v, 1.0f) * 255.0f));
                 }
         // Chamfer distance to the nearest stream or lake cell.
@@ -623,6 +802,20 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
     t->bucketsPerSide = (n + bpc - 1) / bpc;
     t->buckets.assign(static_cast<size_t>(t->bucketsPerSide) * t->bucketsPerSide, {});
     const u64 seed = hashCombine(static_cast<u64>(tx) * 31 + static_cast<u64>(tz), 0x41D0);
+    auto addSegment = [&](const Segment& s) {
+        const int idx = static_cast<int>(t->segs.size());
+        t->segs.push_back(s);
+        // Insert into every bucket its influence box touches.
+        const float reach = std::max(std::max(s.ra, s.rb) * 2.5f + bankWidth_ + bankMax_, gorgeBand_) + cellVox_;
+        const vec2 lo = glm::min(s.a, s.b) - reach, hi = glm::max(s.a, s.b) + reach;
+        const float bv = static_cast<float>(bpc * cellVox_);
+        const int bi0 = std::max(0, static_cast<int>(std::floor((lo.x - t->x0) / bv)));
+        const int bj0 = std::max(0, static_cast<int>(std::floor((lo.y - t->z0) / bv)));
+        const int bi1 = std::min(t->bucketsPerSide - 1, static_cast<int>(std::floor((hi.x - t->x0) / bv)));
+        const int bj1 = std::min(t->bucketsPerSide - 1, static_cast<int>(std::floor((hi.y - t->z0) / bv)));
+        for (int bj = bj0; bj <= bj1; ++bj)
+            for (int bi = bi0; bi <= bi1; ++bi) t->buckets[bi + bj * t->bucketsPerSide].push_back(idx);
+    };
     for (size_t it = 0; it < N + outflows.size(); ++it) {
         const size_t head = std::min(it, N - 1);
         std::vector<Node> chain;
@@ -814,19 +1007,71 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
                     t->falls.push_back({lip, glm::normalize(b.p - a.p), s.wa, s.wb, std::max(s.ra, s.rb)});
             }
             s.rimA = rimNode[i], s.rimB = rimNode[i + 1];
-            const int idx = static_cast<int>(t->segs.size());
-            t->segs.push_back(s);
-            // Insert into every bucket its influence box touches.
-            const float reach = std::max(std::max(s.ra, s.rb) * 2.5f + bankWidth_ + bankMax_, gorgeBand_) + cellVox_;
-            const vec2 lo = glm::min(s.a, s.b) - reach, hi = glm::max(s.a, s.b) + reach;
-            const float bv = static_cast<float>(bpc * cellVox_);
-            const int bi0 = std::max(0, static_cast<int>(std::floor((lo.x - t->x0) / bv)));
-            const int bj0 = std::max(0, static_cast<int>(std::floor((lo.y - t->z0) / bv)));
-            const int bi1 = std::min(t->bucketsPerSide - 1, static_cast<int>(std::floor((hi.x - t->x0) / bv)));
-            const int bj1 = std::min(t->bucketsPerSide - 1, static_cast<int>(std::floor((hi.y - t->z0) / bv)));
-            for (int bj = bj0; bj <= bj1; ++bj)
-                for (int bi = bi0; bi <= bi1; ++bi) t->buckets[bi + bj * t->bucketsPerSide].push_back(idx);
+            addSegment(s);
         }
+    }
+    // Oxbow lakes (D-G28): horseshoes of standing water beside the river, chosen by the world position of a river cell.
+    if (!t->flood.empty() && oxbowChance_ > 0.0f) {
+        std::vector<vec3> placed; // centre, radius
+        for (int j = 8; j < n - 8; ++j)
+            for (int i = 8; i < n - 8; ++i) {
+                const int k = i + j * n;
+                if (floodSrc[k] != k || recv[k] < 0 || recv[recv[k]] < 0) continue;
+                const u64 hh = hash2(i + t->x0 / cellVox_, j + t->z0 / cellVox_, 0x0B0A);
+                if (hashToFloat(hh) >= oxbowChance_) continue;
+                const vec2 p = cellPos(k), dir = glm::normalize(cellPos(recv[recv[k]]) - p);
+                const float a1 = hashToFloat(hashCombine(hh, 2)) < 0.5f ? -1.0f : 1.0f, span = glm::mix(1.7f, 2.3f, hashToFloat(hashCombine(hh, 3)));
+                // Try both sides and smaller loops until a long enough arc lies on the plain, clear of other water.
+                std::vector<vec2> arc, best;
+                vec2 c(0.0f);
+                float R = 0.0f, hw = 0.0f;
+                for (int attempt = 0; attempt < 6 && best.empty(); ++attempt) {
+                    R = std::max(glm::mix(oxbowRadius_.x, oxbowRadius_.y, hashToFloat(hashCombine(hh, 1))) * (attempt < 2 ? 1.0f : attempt < 4 ? 0.7f : 0.5f), oxbowRadius_.x * 0.75f);
+                    hw = std::clamp(halfWidth(area[k]) * 0.8f, 2.0f / voxelSize_, R * 0.3f);
+                    const vec2 side = vec2(-dir.y, dir.x) * (attempt % 2 ? -a1 : a1);
+                    c = p + side * (R + hw + halfWidth(area[k]) + 0.8f * cellVox_);
+                    bool apart = true;
+                    for (const vec3& o : placed) apart = apart && glm::length(vec2(o) - c) > (o.z + R) * 1.3f;
+                    if (!apart) continue;
+                    const float a0 = std::atan2(side.y, side.x);
+                    arc.clear();
+                    for (int q = 0; q <= 13; ++q) {
+                        bool ok = q < 13;
+                        vec2 at(0.0f);
+                        if (ok) {
+                            const float a = a0 - span + 2.0f * span * static_cast<float>(q) / 12.0f;
+                            const float wob = 1.0f + 0.25f * (valueNoise(c.x + R * std::cos(a), c.y + R * std::sin(a), R * 0.8, 0x0B0B) - 0.5f);
+                            at = c + vec2(std::cos(a), std::sin(a)) * R * wob;
+                            const int ci = static_cast<int>(std::lround((at.x - t->x0) / cellVox_)), cj = static_cast<int>(std::lround((at.y - t->z0) / cellVox_));
+                            ok = ci >= 1 && cj >= 1 && ci < n - 1 && cj < n - 1;
+                            const int m = ok ? ci + cj * n : 0;
+                            ok = ok && t->flood[m] > 60 && !isRiver[m] && t->lake[m] == NONE && std::abs(h[m] - filled[k]) < 2.5f * floodHeight_;
+                            for (int dj = -2; dj <= 2 && ok; ++dj) // two cells clear of any channel
+                                for (int di = -2; di <= 2 && ok; ++di)
+                                    if (ci + di >= 0 && cj + dj >= 0 && ci + di < n && cj + dj < n) ok = !isRiver[m + di + dj * n];
+                        }
+                        if (ok) arc.push_back(at);
+                        else {
+                            if (arc.size() >= 7 && arc.size() > best.size()) best = arc;
+                            arc.clear();
+                        }
+                    }
+                }
+                if (best.empty()) continue;
+                arc = best;
+                placed.push_back(vec3(c, R));
+                for (size_t q = 0; q + 1 < arc.size(); ++q) {
+                    Segment s{};
+                    s.a = arc[q], s.b = arc[q + 1];
+                    s.wa = s.wb = filled[k];
+                    // Narrow, silted ends.
+                    auto taper = [&](size_t v) { return hw * smooth01(-1.5f, 3.0f, static_cast<float>(std::min(v, arc.size() - 1 - v))); };
+                    s.ra = taper(q), s.rb = taper(q + 1);
+                    s.da = s.db = std::clamp(depthOf(area[k]) * 0.7f, 0.6f / voxelSize_, 1.6f / voxelSize_);
+                    s.still = true;
+                    addSegment(s);
+                }
+            }
     }
     // Springs into the bucket grid (D-G14).
     t->springBuckets.assign(t->buckets.size(), {});
@@ -1073,7 +1318,10 @@ void Hydrology::sampleRivers(const Tile& t, double x, double z, float weight, Sa
         const float zone = r + bank * 0.35f;
         if (s.beforeFall && glm::dot(p - s.lipP, s.lipD) > 0.0f) continue; // the pool below a fall is not ours
         if (dist >= zone) shore.rim = std::max(shore.rim, w + bankHeight_ - shoreSlope_ * (dist - zone));
-        else shore.water = std::max(shore.water, w);
+        else {
+            shore.water = std::max(shore.water, w);
+            if (s.still) out.lake = 1.0f; // standing water (D-G28)
+        }
         if (dist > r + bank) continue;
         const float depth = (glm::mix(s.da, s.db, u) + plungeDepth_ * plunge) * scale;
         float carved;
@@ -1148,7 +1396,7 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
 
     // Coarse fields: erosion delta, wetness, lake distance and surface (bilinear, blended across tiles).
     float delta = 0.0f, wet = 0.0f, lakeDist = 0.0f, levelSum = 0.0f, levelW = 0.0f;
-    float flow = 0.0f, waterDist = 0.0f, scree = 0.0f;
+    float flow = 0.0f, waterDist = 0.0f, scree = 0.0f, flood = 0.0f;
     vec2 grad(0.0f);
     for (int c = 0; c < count; ++c) {
         const Tile& t = *tiles[c];
@@ -1168,6 +1416,7 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
             lakeDist += tw * bw[q] * t.lakeDist[ks[q]];
             flow += tw * bw[q] * t.flow[ks[q]] / 255.0f;
             scree += tw * bw[q] * t.scree[ks[q]] / 255.0f;
+            if (!t.flood.empty()) flood += tw * bw[q] * t.flood[ks[q]] / 255.0f;
             grad += tw * bw[q] * vec2(t.gradX[ks[q]], t.gradZ[ks[q]]) / 127.0f;
             waterDist += tw * bw[q] * (t.waterDist[ks[q]] == 255 ? waterCap_ + 2.0f : t.waterDist[ks[q]] / 16.0f);
             if (t.lakeLevel[ks[q]] != NONE) lw += bw[q], ls += bw[q] * t.lakeLevel[ks[q]];
@@ -1178,6 +1427,7 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
     out.wet = wet;
     out.flow = flow;
     out.scree = scree;
+    out.flood = flood;
     out.gradient = grad;
     out.waterDist = waterDist >= waterCap_ ? 1e9f : waterDist * cellVox_;
     Shore shore;
