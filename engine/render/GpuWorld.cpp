@@ -88,6 +88,15 @@ void GpuWorld::updateMaterials(const std::vector<GpuMaterial>& materials) {
     for (size_t i = 0; i < materials.size(); ++i) sway_[i] = materials[i].params.w > 0.0f ? 1 : 0;
 }
 
+void GpuWorld::setGlow(u32 material, float emission) {
+    if (material >= materialTable_.size() || !emissive_[material]) return;
+    float& x = materialTable_[material].params.x;
+    emission = std::max(emission, 1e-5f);
+    if (std::abs(emission - x) <= 0.01f * std::max(emission, x)) return; // slow changes in small steps
+    x = emission;
+    if (std::find(glowChanged_.begin(), glowChanged_.end(), material) == glowChanged_.end()) glowChanged_.push_back(material);
+}
+
 void GpuWorld::shutdown() {
     if (!vk_) return;
     vk_->destroyBuffer(grid_);
@@ -389,6 +398,24 @@ void GpuWorld::stageUploads(int frame) {
 
 void GpuWorld::recordUploads(VkCommandBuffer cmd, int frame) {
     const std::vector<CopyGroup>& groups = staged_[frame];
+    if (!glowChanged_.empty()) {
+        VkMemoryBarrier2 b{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
+        VkDependencyInfo d{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+        d.memoryBarrierCount = 1;
+        d.pMemoryBarriers = &b;
+        b.srcStageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+        b.srcAccessMask = VK_ACCESS_2_SHADER_STORAGE_READ_BIT;
+        b.dstStageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
+        b.dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+        vkCmdPipelineBarrier2(cmd, &d);
+        for (const u32 m : glowChanged_)
+            vkCmdUpdateBuffer(cmd, materials_.buffer, m * sizeof(GpuMaterial) + offsetof(GpuMaterial, params), sizeof(float),
+                              &materialTable_[m].params.x);
+        std::swap(b.srcStageMask, b.dstStageMask);
+        std::swap(b.srcAccessMask, b.dstAccessMask);
+        vkCmdPipelineBarrier2(cmd, &d);
+        glowChanged_.clear();
+    }
     if (groups.empty()) return;
     std::array<VkBuffer, TARGET_COUNT> targets{};
     targets[GRID] = grid_.buffer;

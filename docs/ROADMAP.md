@@ -316,7 +316,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       Anzeige mit Tools/UI).
 9. - [x] **Licht und Atmosphäre je Ort** (mit Wetter/Rendering): Bodennebel in Senken und Mooren, Lichtschächte in
       Buchenhallen, Glühwürmchen/Leuchtpilze in feuchten Wäldern bei Nacht, Tau am Morgen – Welt liefert die Orte
-      (Feuchte, Senke, Mikrobiom) als Abfrage. (D-W32; Leuchtpilze offen)
+      (Feuchte, Senke, Mikrobiom) als Abfrage. (D-W32, Leuchtpilze D-W33)
 
 ### Tiere und NPCs (Sitzung creatures, siehe `docs/CREATURES.md`)
 - [x] Gemeinsame Bewegungsphysik für Spieler und Tiere (`Locomotion`, `updateMovement`, D-C1)

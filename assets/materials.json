@@ -393,6 +393,8 @@
     { "name": "anemone_green", "color": "#7cf070", "variation": 0.12, "type": "plant", "acoustic": "foliage" },
     { "name": "anemone_purple", "color": "#b45cff", "variation": 0.12, "type": "plant", "acoustic": "foliage" },
     { "name": "sea_whip_yellow", "color": "#ffd23a", "variation": 0.1, "type": "plant", "acoustic": "foliage" },
-    { "name": "sea_whip_red", "color": "#ff5a3a", "variation": 0.1, "type": "plant", "acoustic": "foliage" }
+    { "name": "sea_whip_red", "color": "#ff5a3a", "variation": 0.1, "type": "plant", "acoustic": "foliage" },
+    { "name": "foxfire_cap", "color": "#c2d69a", "variation": 0.1, "nightGlow": 0.13, "acoustic": "fungus" },
+    { "name": "foxfire_gills", "color": "#5fe58a", "variation": 0.1, "nightGlow": 1.4, "acoustic": "fungus" }
   ]
 }

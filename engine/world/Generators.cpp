@@ -1409,6 +1409,7 @@ void mushroomCap(ModelBuilder& b, Rng& rng, vec3 top, float r, MaterialId cap, M
 //   porcini:    thick bulbous light stem, thick brown cap
 //   chanterelle: yellow funnel, wavy rim, short
 //   trumpet:    black-grey hollow funnel (horn of plenty)
+//   foxfire:    tiers of small pale caps in a tight clump, glow at night (D-W33)
 //   brown:      generic brown cap; fairy: small pale cap on a thin stem (fairy rings)
 void mushroom(ModelBuilder& b, Rng& rng, const MaterialRegistry& mats, const std::string& kind, vec3 p, float big) {
     const MaterialId stem = mats.id("mushroom_stem");
@@ -1444,6 +1445,24 @@ void mushroom(ModelBuilder& b, Rng& rng, const MaterialRegistry& mats, const std
             const float outer = 0.5f + r * std::pow(glm::clamp(d.y / h, 0.0f, 1.0f), 1.6f);
             return (d.y >= 0 && d.y <= h && rad <= outer && (rad >= outer - 0.9f || d.y < h * 0.3f)) ? m : AIR; // hollow
         }, true);
+    } else if (kind == "foxfire") {
+        const float h = 1.0f + big * 3.2f;
+        b.capsule(p, p + vec3(0, h, 0), 0.5f, 0.5f, stem, true);
+        const float r = 1.0f + big * 1.3f;
+        const MaterialId cap = mats.id("foxfire_cap"), gills = mats.id("foxfire_gills");
+        const vec3 top = p + vec3(0, h + 0.3f, 0);
+        mushroomCap(b, rng, top, r, cap, AIR, 0.5f);
+        // Bright gills under the cap: hidden by day, at night they light the ground and the wood below.
+        const ivec3 t = ivec3(glm::floor(top));
+        const int R = static_cast<int>(r) + 1;
+        for (int z = -R; z <= R; ++z)
+            for (int x = -R; x <= R; ++x) {
+                if (static_cast<float>(x * x + z * z) > r * r) continue;
+                for (int y = -2; y <= 1; ++y) {
+                    const ivec3 v = t + ivec3(x, y, z);
+                    if (b.get(v + ivec3(0, 1, 0)) == cap && b.get(v) == AIR) b.set(v, gills);
+                }
+            }
     } else {
         const bool fairy = kind == "fairy";
         const float h = fairy ? 1.0f + big * 1.5f : 1.0f + big * 3.5f;

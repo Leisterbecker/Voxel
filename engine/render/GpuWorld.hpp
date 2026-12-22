@@ -45,6 +45,9 @@ public:
     void shutdown();
     // Replaces the material table (same count). The GPU must be idle.
     void updateMaterials(const std::vector<GpuMaterial>& materials);
+    // Emission of one material from the next frame on (glow that changes with the time of day, D-W33). Only for
+    // materials that glow in the table already (> 0): their light boxes are known.
+    void setGlow(u32 material, float emission);
 
     u32 uploadChunk(const Chunk& chunk) override;
     void freeChunk(u32 record) override;
@@ -138,6 +141,7 @@ private:
     std::vector<u8> emissive_; // per material id: 1 if it glows
     std::vector<u8> sway_;     // per material id: 1 if it bends in the wind
     std::vector<GpuMaterial> materialTable_;
+    std::vector<u32> glowChanged_; // materials whose emission recordUploads() writes to the GPU
     std::array<std::shared_ptr<const std::vector<LightBox>>, MAX_LEVELS> levelLights_{}; // per level, as on the GPU
     bool outOfMemory_ = false;
     size_t uploadedLastFrame_ = 0;
