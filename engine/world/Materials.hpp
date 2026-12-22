@@ -18,6 +18,7 @@ enum MaterialFlags : u32 {
     MAT_EMISSIVE = 1u << 3,
     MAT_FALL = 1u << 4,  // falling water: streaks run downward (rendering, D-R10)
     MAT_FOAM = 1u << 5,  // churning foam: flickers (rendering, D-R10)
+    MAT_BLADES = 1u << 7,    // plant voxels drawn as thin blades near the camera (rendering, D-R17)
     MAT_DECIDUOUS = 1u << 6, // leaves that drop in autumn: a foliage window over the year (rendering, D-R12)
 };
 

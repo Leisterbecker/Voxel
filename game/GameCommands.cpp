@@ -380,6 +380,9 @@ void Game::registerCommands() {
         std::string mats, levels;
         for (const auto& [name, n] : perMat) mats += std::format(" {} {}", name, n);
         for (const auto& [level, n] : perLevel) levels += std::format(" E{} {}", level, n);
+        std::string passes; // of the last frame (the F1 window smooths over many frames)
+        for (const auto& [name, ms] : renderer_.gpuPasses()) passes += std::format("{} {:.1f}  ", name, ms);
+        log::info("GPU letztes Bild (ms): {}", passes);
         log::info("Belichtung {:.3f}, Szenenhelligkeit {:.4f}, beleuchteter Bildanteil {:.3f}", renderer_.exposure(),
                   renderer_.averageLuminance(), renderer_.litShare());
         log::info("Leuchtende Voxel: {} Kaesten ({} ;{} ), {} direkt abgetastet", lights.size(), mats, levels,
@@ -436,10 +439,15 @@ void Game::registerCommands() {
     c.bindBool("renderer.lightBounce", "Leuchtende Voxel auch am Abprallpunkt abtasten (Lampenlicht ueber Boden und Waende)",
                renderer_.lightBounce);
     c.bindFloat("renderer.windSway.strength", "Pflanzen im Wind: Staerke (0 = aus)", renderer_.windSway, 0.0f, 5.0f);
+    c.bindFloat("renderer.grassBlades.range", "Gras als feine Halme bis zu dieser Entfernung in m (0 = ganze Voxel)",
+                renderer_.grassBlades, 0.0f, 60.0f);
+    c.bindFloat("renderer.grassBlades.light", "Feine Halme: Anteil des Lichts, den ein Grasvoxel durchlaesst", renderer_.grassLight, 0.0f, 1.0f);
     c.bindFloat("renderer.windSway.range", "Pflanzen im Wind: Reichweite (m)", renderer_.windSwayRange, 0.0f, 200.0f);
     c.bindFloat("renderer.windSway.lean", "Pflanzen im Wind: Neigung je m/s", renderer_.windSwayLean, 0.0f, 1.0f);
     c.bindFloat("renderer.windSway.time", "Pflanzen im Wind: feste Animationszeit in s (-1 = Echtzeit; fuer Aufnahmen)",
                 renderer_.windSwayTime, -1.0f, 1e6f);
+    c.bindFloat("renderer.windSway.timeStep", "Pflanzen im Wind: feste Zeit laeuft je Bild um so viele s weiter (Aufnahmen)",
+                renderer_.windSwayStep, 0.0f, 1.0f);
     c.bindFloat("renderer.windSway.flutter", "Pflanzen im Wind: Wogen je m/s", renderer_.windSwayFlutter, 0.0f, 1.0f);
     c.bindFloat("renderer.snowRelief.strength", "Schnee als Hoehenfeld (1 = an, 0 = nur schattiert)", renderer_.snowRelief,
                 0.0f, 1.0f);
