@@ -140,6 +140,12 @@ void Game::registerCommands() {
                      sky_.forceStrike(dist, bearing, a.size() > 3 && a[3] == "hold");
                      log::info("Blitz in {:.0f} m, Richtung {:.0f} Grad (im naechsten Bild)", dist, bearing);
                  });
+    c.addCommand("bubbles", "bubbles [breath|plunge] [alter_s]", "Blasenquellen auflisten; breath/plunge: Atemzug oder Eintauchen vor der Kamera, so alt wie angegeben",
+                 [this](const Args& a) {
+                     if (a.size() < 2) return log::info("{}", bubbles_.describe());
+                     const float age = a.size() > 2 ? std::stof(a[2]) : 1.0f;
+                     bubbles_.test(bubbleFrame(view_.eye, static_cast<float>(ImGui::GetTime())), age, a.size() > 1 && a[1] == "plunge");
+                 });
     c.addCommand("lift", "lift [x z]", "Auftrieb der Luft ueber dem Gelaende (D-W23): > 0 Stau, < 0 Foehn, und seine Wirkung am Ort",
                  [this](const Args& a) {
                      dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
@@ -167,9 +173,10 @@ void Game::registerCommands() {
                      log::info("Stimmung: Feuchte {:.2f}, Kronen {:.2f}, nasser Boden {:.2f} (Karte {:.0f} %) | Sonne {:.1f} Grad {}, {:.1f} C, Sommer {:.2f}",
                                placeMood_.moisture(), placeMood_.canopy(), placeMood_.wetAt(dvec2(p.x, p.z)), placeMood_.wetShare() * 100.0f,
                                placeAir_.sunElevation, placeAir_.morning ? "steigend" : "sinkend", placeAir_.temperature, placeAir_.summer);
-                     log::info("  Nebelschleier {:.2f}, Dunst {:.4f} 1/m, Tau {:.2f}, Gluehwuermchen {:.2f} ({} Plaetze, {} leuchten)",
+                     log::info("  Nebelschleier {:.2f}, Dunst {:.4f} 1/m, Tau {:.2f}, Gluehwuermchen {:.2f} ({} Plaetze, {} leuchten), Leuchtpilze {:.2f}",
                                placeMood_.mist(s, placeAir_), placeMood_.haze(s, placeAir_), placeMood_.dew(s, placeAir_),
-                               placeMood_.fireflies(s, placeAir_), placeMood_.homes(), flies_.size());
+                               placeMood_.fireflies(s, placeAir_), placeMood_.homes(), flies_.size(),
+                               placeMood_.mushrooms(s, placeAir_));
                  });
     c.addCommand("wind", "wind [x z]", "Wind (Mittel und Boeen) an der Position des Spielers oder bei x z (m)",
                  [this](const Args& a) {
@@ -490,6 +497,7 @@ void Game::registerCommands() {
     c.bindFloat("renderer.waterFx.foamRate", "Schaum: Flackern je Sekunde", renderer_.foamRate, 0.0f, 30.0f);
     c.bindFloat("renderer.waterFx.caustics", "Lichtnetze unter Wasser: Staerke (0 = aus)", renderer_.caustics, 0.0f, 1.0f);
     c.bindFloat("renderer.waterFx.shafts", "Lichtstrahlen und Schatten im Wasser: Staerke (0 = aus)", waterShafts_, 0.0f, 1.0f);
+    c.bindFloat("renderer.waterFx.bubbles", "Luftblasen unter Wasser: Haeufigkeit der Ketten vom Grund (0 = keine Blasen)", bubbles_.density, 0.0f, 3.0f);
     c.bindFloat("renderer.waterFx.specks", "Schwebeteilchen unter Wasser: Anteil der 0,5-m-Zellen (0 = aus)", waterSpecks_, 0.0f, 1.0f);
     c.bindFloat("renderer.waterFx.mist", "Wasserfall: Dichte des Gischtnebels am Fuss je m (0 = aus)", renderer_.mistDensity,
                 0.0f, 5.0f);
@@ -517,6 +525,7 @@ void Game::registerCommands() {
         c.bindFloat("mood.shafts", "Dunst unter Baumkronen fuer Lichtstrahlen: Staerke (0 = aus, D-W32)", placeMood_.params.shafts, 0.0f, 5.0f);
         c.bindFloat("mood.dew", "Morgentau auf Gras und Laub: Staerke (0 = aus, D-W32)", placeMood_.params.dew, 0.0f, 5.0f);
         c.bindFloat("mood.fireflies", "Gluehwuermchen: Staerke (0 = aus, D-W32)", placeMood_.params.fireflies, 0.0f, 5.0f);
+        c.bindFloat("mood.mushrooms", "Leuchtpilze bei Nacht: Staerke (0 = aus, D-W33)", placeMood_.params.mushrooms, 0.0f, 20.0f);
         c.bindFloat("clouds.banners", "Fahnenwolken hinter steilen Gipfeln: Staerke (0 = aus, D-W31)", mountainClouds_.params.banners, 0.0f, 5.0f);
         c.bindFloat("clouds.bands", "Wolkenbaender an Berghaengen: Staerke (0 = aus, D-W31)", mountainClouds_.params.bands, 0.0f, 5.0f);
         OrographyParams& op = orography_.params;

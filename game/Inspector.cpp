@@ -92,6 +92,7 @@ std::vector<std::string> Inspector::describe(const InspectorContext& ctx, const 
     const MaterialDef& def = mats.get(t.material);
     std::string kind = mats.isLiquid(t.material) ? "fluessig" : mats.isPlant(t.material) ? "Pflanze" : mats.isSolid(t.material) ? "fest" : "Luft";
     if (def.emissive > 0) kind += std::format(", leuchtet {:.1f}", def.emissive);
+    if (def.nightGlow > 0) kind += std::format(", leuchtet nachts {:.1f}", def.nightGlow);
     out.push_back(std::format("Material: {} (#{}), {}", def.name, t.material, kind));
 
     if (probedVoxel_ != t.voxel) {

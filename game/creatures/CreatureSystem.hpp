@@ -6,6 +6,7 @@
 // Simulation levels (D10, D-C1): only the near level (full entities) exists so far. Cells are filled
 // deterministically, so walking away and back brings the same animals to the same homes.
 #include "Creature.hpp"
+#include "core/Hash.hpp"
 #include "CreatureModels.hpp"
 #include "Species.hpp"
 #include "audio/AudioTypes.hpp"
@@ -85,6 +86,7 @@ public:
     float densityScale = 1.0f; // console: creatures.density
     bool debug = false;        // labels in the overlay
     float seasonOverride = -1.0f; // console: creatures.season (0..1, -1 = calendar)
+    float timeScale = 1.0f;       // console: creatures.timeScale (0 = frozen, for close-ups)
     bool ignorePlayer = false; // console: creatures.ignorePlayer (screenshots, watching behaviour up close)
 
     const CreatureConfig& config() const { return cfg_; }
@@ -157,6 +159,8 @@ public:
     int warnCalls() const { return warnCalls_; }
     int departures() const { return departures_; }
     int fishTaken() const { return fishTaken_; }
+    int flowerVisits() const { return flowerVisits_; } // flowers visited by bees and bumblebees (D-C27)
+    int nestReturns() const { return nestReturns_; }   // members back in their nest
     int warnHeard() const { return warnHeard_; }
     int leapCatches() const { return leapCatches_; }
 
@@ -186,6 +190,7 @@ private:
     void actWader(entt::registry& reg, const CreatureContext& ctx, entt::entity e); // herons: lurking in the shallows, stabbing
     void actSwimmer(entt::registry& reg, const CreatureContext& ctx, entt::entity e); // beaver: cruising, gnawing, diving
     void actFish(entt::registry& reg, const CreatureContext& ctx, entt::entity e);    // a school (D-C25)
+    void actSwarm(entt::registry& reg, const CreatureContext& ctx, entt::entity e);   // bats, fireflies (D-C26)
     // Water a fish can be in (D-C25): liquid (not the frozen top), or a plant standing in water; the column through p.
     bool fishWater(const CreatureContext& ctx, i64vec3 v) const;
     bool fishColumn(const CreatureContext& ctx, dvec3 p, double& surface, double& bottom) const;
@@ -206,6 +211,11 @@ private:
                      bool stopAtLiquid = true) const;
     double terrainHeight(const CreatureContext& ctx, dvec3 p) const; // loaded voxels, else the generator surface
     bool findTree(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3& trunk) const;
+    // Flower visitors (D-C27): top of an open flower head (air above it) in a random column within radius (voxels),
+    // `tries` columns; `top` is the air voxel above the head (where an insect sits).
+    bool findFlower(const CreatureContext& ctx, dvec3 around, double radius, Rng& rng, int tries, dvec3& top, bool anyPlant = false) const;
+    // Nest hole on the side of a trunk near `around` (the open voxel in front of the bark), for tree-nesting swarms.
+    bool findTreeNest(const CreatureContext& ctx, dvec3 around, u64 seed, dvec3& nest) const;
     bool findPerch(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3 away, dvec3& perch,
                    vec2 heights = vec2(2.5f, 5.5f)) const;
     bool findWater(const CreatureContext& ctx, dvec3 around, double radius, dvec3& water) const;
@@ -249,7 +259,7 @@ private:
     CreatureConfig cfg_;
     std::vector<std::vector<CreatureModel>> models_;
     std::vector<std::vector<std::vector<int>>> modelBuckets_; // species -> (sex*3 + age) -> model indices
-    std::vector<bool> trunk_, foliage_;                      // by material id
+    std::vector<bool> trunk_, foliage_, flower_;             // by material id
     std::vector<std::vector<bool>> homeNear_;                // species -> material id -> beside a home entrance
     std::vector<std::unordered_map<std::string, audio::EventId>> soundIds_;
     std::function<audio::EventId(const std::string&)> findSound_;
@@ -281,6 +291,7 @@ private:
     int warnCalls_ = 0, warnHeard_ = 0;
     int departures_ = 0; // migrants that left (D-C24)
     int fishTaken_ = 0;  // fish caught out of schools (D-C25)
+    int flowerVisits_ = 0, nestReturns_ = 0; // flower visitors (D-C27)
     // Open water (ducks) or nest (herons) of the group spawned last: families share it instead of searching once per chick.
     u64 waterGroup_ = 0;
     dvec3 groupWater_{0};

@@ -184,3 +184,25 @@ Code `engine/world/LavaBelt.cpp`:
 - **Neue Biome im Gürtel**: Schwefelhöhlen, Aschehöhlen, Obsidianfelder, dazu Basalthallen und Magmatiefen. Schicht `under` darunter ist
   Platzhalter (Kristall, Pilze, Leuchtgrotten), bis die Unterreiche kommen (`docs/ideas/hoehlen.md`, Abschnitt 11).
 - Offen: Der Schlund als zweiter Durchgang; einzelne Bachschwinden haben 1–7 offene Voxel im Felsbett (gemeldet von underwater).
+
+## D-H10 – Echte Lava: Flüssigkeit, Seen mit Ufern, Ströme und Fälle
+Wunsch des Nutzers (2026-12-22): „richtige Lava“. Bisher war `lava` ein festes, leuchtendes Material; der Spiegel hing an der
+Mittelhöhe jeder Region, Seen endeten an Biomgrenzen als senkrechte Wand.
+- **Material**: `lava` ist `liquid` mit `"animate": "lava"` (`MAT_MOLTEN`), dazu `lava_fall` (`"lavafall"`) und das feste `magma_rock` für
+  glühende Risse und Ufer. Code unterscheidet `isLava` und `isWater`; nur Wasser gluckert, dämpft den Klang unter dem Spiegel und zählt
+  als Tiertränke. Lava ist für Tiere kein Boden.
+- **Oberfläche** (`shaders/lava.glsl`, aufgerufen in `materialAlbedo`): treibende Krustenplatten mit glühenden Fugen, offene Schmelze,
+  Blasen, die anschwellen und platzen; Fälle mit zähen Strähnen. Die Farbe steuert die Emission, deshalb leuchtet auch im Licht der Höhle nur,
+  was offen glüht. In Skripten steht die Zeit still.
+- **Aussehen und Licht getrennt** (`LAVA_SEEN`): Im Bild erscheint nur ein gutes Drittel der Emission, sonst wird die Lava durch die
+  Augenanpassung in Höhlen gelblich weiß. Ihr Licht auf die Höhle bleibt voll. Testszene `scenes/lava.json`, Bookmarks `lavafall`, `lavastrom`.
+- **Körper**: In Lava kommt man nur mit einem Fünftel der Geschwindigkeit voran, sinkt langsam bis zur Hüfte ein und wird dann getragen
+  (`Locomotion::lavaSpeed`). Schaden gibt es erst mit Lebenspunkten.
+- **Seen**: Alle lavahaltigen Regionen eines Blocks (4 × 4 Regionen, 880 m) und einer Höhenlage teilen einen Spiegel. Etwas mehr als die Hälfte
+  der Blöcke ist lavareich, dort laufen Seen durch viele Regionen. Lava nur tief genug im Gürtel, damit keine Schichtgrenze sie abschneidet.
+- **Ufer** (`lavaBank`): Wo ein See an eine trockene Region oder einen anderen Spiegel grenzt, hält eine rund 1,6 m dicke Felsbank ihn.
+  Am Rand glüht das Gestein, darüber liegt Obsidian.
+- **Ströme**: Ein Teil der Lavaröhren im Gürtel führt einen Lavastrom in einem eigenen Felsbett. Er folgt dem Gefälle der Röhre in Stufen.
+- **Fälle** (`lavaFallsNear`): höchstens einer je 34-m-Zelle über einem See, aus einem Loch in der Decke, 5 bis 42 m hoch.
+- Werkzeug `lavacheck.cpp`: Lavaanteil im Gürtel, Dichtigkeit, Kameraplätze.
+- Offen: echtes Fließen (Simulation), Schaden und Hitze, Hitzeflimmern, Klang (Blubbern, Fälle), Lava trifft Wasser.

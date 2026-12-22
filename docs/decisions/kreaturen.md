@@ -257,3 +257,29 @@ bleibt der Schwarm als Beute bestehen und schrumpft sichtbar. Statt die Jagd der
 Fische kommen vorbei, der Reiher stößt zu. Der Zufallsfang des Otters (D-C18) hängt jetzt an einem Schwarm in der Nähe. Fische sehen das Eis
 als Decke, nicht als Boden; auf zugefrorenen Gewässern entstehen aber keine neuen Schwärme (die Besiedlung sucht offenes Wasser).
 
+## D-C26 – Luftschwärme und leuchtende Tiere ohne Renderer-Änderung
+Fledermäuse und Glühwürmchen nutzen den Schwarm der Fische (D-C25) mit Höhe über dem Boden statt Tiefe unter dem Spiegel; die Ruhe versteckt
+den Schwarm, statt ihn hinzusetzen, weil Quartier und Gras ihn ohnehin verbergen. Das Leuchten braucht keinen neuen Instanzpfad: Die
+Instanzen geben schon die Eigenhelligkeit ihres Materials aus, also wird eine leuchtende Palettenfarbe als Farbvariante eines vorhandenen
+leuchtenden Materials (`lantern_glow`) angelegt. Sie beleuchtet die Umgebung nicht (Instanzen sind keine Lichtkästen von D-R2), was zu
+Glühwürmchen passt. Modelle unter etwa 4 mm Voxelgröße sind im Renderer offenbar nicht zu sehen; Fledermaus (4 mm) und Glühwürmchen
+(2,5 mm) liegen deshalb an der Grenze und sind noch nicht im Renderer bestätigt.
+
+## D-C27 – Blütenbesucher: jedes Mitglied fliegt allein, Blüten sind Voxel
+Bienen und Hummeln sind Luftschwärme (D-C26), aber ein Schwarm, der als Wolke um seinen Mittelpunkt kreist, sieht nicht nach Bienen aus. Deshalb
+bekommt jedes Mitglied einen kleinen eigenen Ablauf (frei, zur Blüte, auf der Blüte, heim, im Nest), während Wahrnehmung und Entscheidung beim
+Schwarm bleiben: Er wählt „fressen“ oder „ruhen“, die Mitglieder füllen das aus. Blüten werden nicht als eigene Orte gespeichert, sondern in den
+Voxeln gesucht (oberster Voxel einer Spalte aus der Materialgruppe `flowers`, zwei Spalten je Schwarm und Bild); so passen die Besuche immer zu
+dem, was dort wächst, auch zu Mohnfeldern, Heide und späteren Gartenblumen, und es braucht nichts aus worldgen. Das Nest ist ein Ort (Loch im
+Stamm oder im Boden), kein Modell: Die Tiere verschwinden darin. Die Blühzeit kommt vorerst aus der Jahresphase der Arten, nicht aus der
+Blüte der Phänologie (D-W17), weil die Blumenvoxel das ganze Jahr stehen; wenn Blumen einmal jahreszeitlich verschwinden, finden die Bienen
+dann von selbst keine mehr. Die Honigbiene ist mit 1,5 mm Voxeln gebaut, die Hummel mit 2 mm, also unter der in D-C26 vermuteten
+Sichtbarkeitsgrenze; das klärt dieselbe Sichtprüfung auf der RTX.
+
+## D-C28 – Falter auf dem Blütenbesuch, Raupen ohne Flug
+Falter brauchen keine eigene Technik: Sie sind Blütenbesucher (D-C27) ohne Nest. Was sie von Bienen unterscheidet, sind Daten: weites
+Zittern auf dem Weg zur Blüte (dieselbe Größe `jitter`, die bei Fledermäusen das Zickzack macht, bestimmt jetzt auch den Umweg zum Ziel),
+langsamer Flügelschlag, lange Sitzzeiten und eine Pose, in der die Flügel beim Sitzen langsam auf- und zugehen. Die Raupe als Babystufe
+fliegt nicht; statt einer neuen Fortbewegung sitzt jedes Mitglied fest auf dem obersten Pflanzenvoxel in seiner Nähe (`babyCrawls`). Das ist
+genug, weil Raupen sich im Spielmaßstab kaum sichtbar bewegen; Futterpflanzen (Brennnessel, Faulbaum) gibt es noch nicht, deshalb taugt jede
+Pflanze. Das Flügelmuster ist eine Funktion je Art (`appearance.pattern`), nicht ein Bild, damit es bei jeder Modellvoxelgröße gleich bleibt.

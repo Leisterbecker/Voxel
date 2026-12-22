@@ -62,6 +62,10 @@ layout(std140, set = 0, binding = 1) uniform Frame {
                          //    z: daylight reaching the water here (0 in caves), w: shafts of light (0 = off)
     vec4 waterAbsorb;    // light absorbed per meter; w: strength of the caustics (D-R20)
     vec4 waterScatter;   // light scattered per meter; w: share of cells with a drifting speck (D-R20)
+    vec4 bubbleInfo;     // D-R23: x: columns of bubbles listed, y: MAT_FREEZES / MAT_FLOWS flags of the water above the
+                         //    camera, z: share of the daylight that comes through its ice and snow (1 = open water)
+    vec4 bubbles[48];    // 3 per column (bubbles.glsl): xyz foot (relative), w height to the surface (m) | first and last
+                         //    emission (s), bubbles per second and lane, spread (m) | radius (m), rise (m/s), seed, kind (0 steady, 1 chains, 2 white water)
 } U;
 
 layout(std430, set = 0, binding = 2) readonly buffer GridBuffer { uint gridSlots[]; };
@@ -125,6 +129,7 @@ const uint MAT_DECIDUOUS = 64u; // leaves that drop in autumn (D-R12)
 const uint MAT_FREEZES = 256u; // still water: a sheet of ice in frost (D-W25)
 const uint MAT_FLOWS = 512u; // flowing water: freezes later and thinner (D-W25)
 const uint MAT_ICICLE = 1024u; // place where an icicle hangs in frost, otherwise air (icicles.glsl, D-W26)
+const uint MAT_MOLTEN = 2048u; // lava: drifting crust over a glowing melt, with MAT_FALL a lava fall (lava.glsl, D-H10)
 
 const float GPOS_INSTANCE = -3.0;
 

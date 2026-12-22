@@ -852,7 +852,7 @@ WorldGenerator::RoomPiece WorldGenerator::buildRoomPiece(int grid, const CaveReg
             const CavePick k = cavePick(cand, nc, dvec3(x, ys[i], z), ua[i], ub[i], uc[i], depth, c.biome);
             biome[i] = static_cast<u8>(k.biome);
             const UndergroundBiome& u = underground_[k.biome];
-            if (caveCarved(ch[i], cl[i], ta[i], tb[i], depth, k.shape, u, formField(forms.data(), forms.size(), dvec3(x, ys[i], z)))) air[i] = u.liquid != AIR && ys[i] < k.liquidY ? 2 : 1;
+            if (caveCarved(ch[i], cl[i], ta[i], tb[i], depth, k.shape, u, formField(forms.data(), forms.size(), dvec3(x, ys[i], z)))) air[i] = (u.liquid != AIR && ys[i] < k.liquidY) || inLavaStream(forms, dvec3(x, ys[i], z)) ? 2 : 1;
         }
         for (int i = 1, from = -1; i < n; ++i) {
             if (air[i] == 1 && air[i - 1] == 0) from = i;
@@ -933,6 +933,7 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
     roomPiecesNear(origin, extent, pieces);
     for (const RoomPiece& p : pieces) drawCaveFeature(ws, vec3(dvec3(origin) - p.pos), step, *p.f, p.normal, p.size, p.room, p.closed, p.seed);
 
+    drawLavaFalls(ws, level, origin);
     // Grids: anchor spacing, how far a shape can reach from its anchor, and how high a gap a column can bridge.
     struct Grid {
         i64 cell;
@@ -1007,7 +1008,7 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
                     const CavePick k = cavePick(cand, nc, dvec3(x, ys[i], z), ua[i], ub[i], uc[i], depth, c.biome);
                     biome[i] = static_cast<u8>(k.biome);
                     if (caveCarved(ch[i], large ? cl[i] : 0.0f, ta[i], tb[i], depth, k.shape, underground_[k.biome], formOf(dvec3(x, ys[i], z)))) {
-                        air[i] = static_cast<float>(ys[i]) < k.liquidY && underground_[k.biome].liquid != AIR ? 2 : 1;
+                        air[i] = (static_cast<float>(ys[i]) < k.liquidY && underground_[k.biome].liquid != AIR) || inLavaStream(forms, dvec3(x, ys[i], z)) ? 2 : 1;
                         any = true;
                     }
                 }

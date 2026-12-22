@@ -633,3 +633,18 @@ Roadmap „Welt mit Charakter“, Punkt 9. Das Wetter kannte bisher nur Region, 
 - **Geprüft** (lavapipe): Flussaue bei x = −300, z = −1330, Wald am `erlenbach`, Wiese bei x = 44, z = −1836, jeweils mit und
   ohne; `dorf`, `turm`, `abend` aus `overview.json` mit und ohne gleich (dort zu hell, zu windig oder trocken). Kosten bei
   Nebel und 40 Glühwürmchen im Messrauschen (Bild ≈ 1,1–1,2 s auf der CPU). Auf echter GPU offen.
+
+## D-W33 – Leuchtpilze bei Nacht
+Rest von Punkt 9 der Roadmap „Welt mit Charakter“ (D-W32), abgestimmt über das Status-Issue mit worldgen und rendering.
+- **Materialfeld `nightGlow`**: Emission in dunkler, feuchter Nacht, tagsüber ein gewöhnliches Material (ohne `MAT_EMISSIVE`, wird
+  nass und verschneit). `PlaceMood::mushrooms` gibt die Stärke (Sonnenhöhe, Luftfeuchte oder Nässe, kein Frost), `GpuWorld::setGlow`
+  schreibt die Emission einzelner Materialien in die Materialtabelle, wenn sie sich um mehr als 1 % ändert. Alle Shader und die
+  Auswahl der Leuchtkästen (D-R2) lesen sie wie bisher: Die Pilze beleuchten Boden und Holz ohne neuen Lichtweg. In der Tabelle
+  steht tagsüber eine Spur (1e-5), damit die Kästen schon gesammelt sind; unter 1e-4 kommen sie nicht in die Lichtliste.
+- **Pilzart** `mushrooms_foxfire` (Generator `mushrooms`, `kind: foxfire`): dichte Gruppen blasser Hüte, darunter grüne Lamellen, die
+  den Boden anleuchten. Nur die Hüte leuchten zu lassen wirkte weiß und ließ den Boden dunkel.
+- **Vorkommen** als Begleiter (D-G6) an liegenden Stämmen, Stümpfen, Baumleichen und umgestürzten Riesen, feucht und in alten
+  Beständen; Urwälder haben die meisten. Am Ende der Begleiterlisten angehängt, die übrigen Begleiter bleiben an ihrem Platz.
+- Regler `mood.mushrooms` (0 = aus), `mood` zeigt die Stärke.
+- **Geprüft** (lavapipe): Nadelurwald (−16, −1150) und Buchen-Urwald nachts mit und ohne Laterne und am Tag; Validierung ohne
+  Meldungen zur neuen Übertragung; Kosten im Messrauschen. Auf echter GPU offen.

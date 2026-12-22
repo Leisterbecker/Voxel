@@ -20,7 +20,7 @@ public:
     static constexpr int FLIES = 40; // drawn at once
 
     struct Params {
-        float mist = 1.0f, shafts = 1.0f, dew = 1.0f, fireflies = 1.0f; // strength, 0 = off
+        float mist = 1.0f, shafts = 1.0f, dew = 1.0f, fireflies = 1.0f, mushrooms = 1.0f; // strength, 0 = off
         float mistDensity = 0.06f;   // extinction (1/m) near the ground
         float mistFalloff = 0.9f;    // 1/m above its surface
         float mistDepth = 2.0f;      // m
@@ -68,6 +68,9 @@ public:
     float mistTopAt(dvec2 xz) const; // m, after mistSurface()
     float wetShare() const { return wetShare_; }
     float wetAt(dvec2 xz) const; // 0..1, nearest place
+
+    // Glow of the mushrooms on rotting wood (D-W33): 0..1 of the materials' nightGlow.
+    float mushrooms(const AtmosphereState& s, const Air& a) const;
 
     // Fireflies at time `t` (s): xyz world m (double), w: light 0..1. Nearest FLIES around `eye`.
     struct Fly {

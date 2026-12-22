@@ -170,7 +170,7 @@ void Acoustics::occlusionToFilter(float lossDb, float maxDb, float& gain, float&
 void Acoustics::probe(const World& world, dvec3 listener, float dt) {
     const float k = 1.0f - std::exp(-dt / std::max(s_.smoothing, 0.01f));
     auto mix = [&](float& a, float b) { a += (b - a) * k; };
-    if (materials_.isLiquid(world.voxel(floorToVoxel(listener)))) {
+    if (materials_.isWater(world.voxel(floorToVoxel(listener)))) {
         // Head under water: no air room to probe. Short, dark, dense reverb; AudioSystem muffles all sounds.
         state_.underwater = true;
         state_.label = "unter Wasser";

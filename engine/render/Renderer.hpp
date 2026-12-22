@@ -29,6 +29,8 @@ namespace vox {
 
 class VoxelModel;
 
+inline constexpr int MAX_BUBBLE_COLUMNS = 16; // must match common.glsl (D-R23)
+
 // Must match `Frame` in shaders/common.glsl (std140).
 struct LevelUniform {
     ivec4 gridMinRel; // xyz: min chunk relative to the render origin (this level's chunks), w: committed
@@ -96,6 +98,10 @@ struct FrameUniforms {
                          // z: daylight reaching the water here (0 in caves), w: shafts of light (0 = off)
     vec4 waterAbsorb;    // light absorbed per meter; w: strength of the caustics (D-R20)
     vec4 waterScatter;   // light scattered per meter; w: share of cells with a drifting speck (D-R20)
+    vec4 bubbleInfo;     // D-R23: x: columns of bubbles listed, y: MAT_FREEZES / MAT_FLOWS flags of the water above the
+                         // camera, z: share of the daylight that comes through its ice and snow (1 = open water)
+    vec4 bubbles[3 * MAX_BUBBLE_COLUMNS]; // per column: xyz foot (relative), w height to the surface (m) | first and last
+                         // emission (s), bubbles per second and lane, spread (m) | radius (m), rise (m/s), seed, kind (0 steady, 1 chains, 2 white water)
 };
 
 // One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.
@@ -178,6 +184,9 @@ public:
         float width; // level-0 voxels
         vec2 dir;    // flow direction
     };
+    // Animation time of plants and water the next frame uses (fixed in scripts and recordings), given the frame time.
+    float swayClock(float time) const { return windSwayTime >= 0.0f ? windSwayTime + windSwayStep : time; }
+    std::span<const Waterfall> waterfalls() const { return waterfalls_; }
     static constexpr int MAX_FALLS = 8; // must match FrameUniforms.falls
     void setWaterfalls(std::vector<Waterfall> falls) { waterfalls_ = std::move(falls); }
     // Colors over the year (D-R11): year phase 0..1 (0 = midwinter), set by the game each frame.

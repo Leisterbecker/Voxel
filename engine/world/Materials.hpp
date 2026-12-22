@@ -23,6 +23,7 @@ enum MaterialFlags : u32 {
     MAT_FREEZES = 1u << 8, // still water: a sheet of ice in frost (D-W25)
     MAT_FLOWS = 1u << 9,   // flowing water: freezes later and thinner (D-W25)
     MAT_ICICLE = 1u << 10, // place where an icicle hangs in frost, otherwise air (D-W26)
+    MAT_MOLTEN = 1u << 11, // lava: drifting crust over a glowing melt, with MAT_FALL a lava fall (rendering, D-H10)
 };
 
 struct MaterialDef {
@@ -30,6 +31,9 @@ struct MaterialDef {
     vec3 color{1.0f};    // linear RGB
     float variation = 0.08f; // per-voxel brightness jitter
     float emissive = 0.0f;
+    // Glows in damp nights (D-W33): emission at full strength, scaled by the game (GpuWorld::setGlow); by day an ordinary
+    // material without MAT_EMISSIVE.
+    float nightGlow = 0.0f;
     float tint = 0.1f;       // strength of low-frequency color patches
     float sway = 0.0f;       // bends in the wind (plants; 0 = rigid, 1 = grass), D-R4
     u32 flags = MAT_SOLID;
@@ -75,6 +79,8 @@ public:
     size_t count() const { return defs_.size(); }
     bool isSolid(MaterialId m) const { return (flags_[m] & MAT_SOLID) != 0; }
     bool isLiquid(MaterialId m) const { return (flags_[m] & MAT_LIQUID) != 0; }
+    bool isLava(MaterialId m) const { return (flags_[m] & (MAT_LIQUID | MAT_MOLTEN)) == (MAT_LIQUID | MAT_MOLTEN); } // D-H10
+    bool isWater(MaterialId m) const { return (flags_[m] & (MAT_LIQUID | MAT_MOLTEN)) == MAT_LIQUID; }
     bool isPlant(MaterialId m) const { return (flags_[m] & MAT_PLANT) != 0; }
     u32 flags(MaterialId m) const { return flags_[m]; }
 
