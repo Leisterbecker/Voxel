@@ -35,6 +35,42 @@ VoxelModel::VoxelModel(ivec3 size, ivec3 anchor, const std::vector<MaterialId>& 
             }
 }
 
+VoxelModel VoxelModel::withIcicles(MaterialId icicle, int length, float share, u64 seed) const {
+    constexpr int CLEARANCE = 4; // voxels of air an eave needs below it
+    const ivec3 n = size_;
+    std::vector<MaterialId> d(static_cast<size_t>(n.x) * n.y * n.z, AIR);
+    std::vector<int> top(static_cast<size_t>(n.x) * n.z, -1); // highest voxel per column
+    for (int z = 0; z < n.z; ++z)
+        for (int y = 0; y < n.y; ++y)
+            for (int x = 0; x < n.x; ++x)
+                if (const MaterialId m = get(x, y, z); m != AIR) {
+                    d[x + static_cast<size_t>(y) * n.x + static_cast<size_t>(z) * n.x * n.y] = m;
+                    top[x + static_cast<size_t>(z) * n.x] = y;
+                }
+    size_t added = 0;
+    for (int z = 0; z < n.z; ++z)
+        for (int x = 0; x < n.x; ++x) {
+            if (hashToFloat(hash2(x, z, seed)) >= share) continue;
+            // The lowest neighbor column decides which undersides are open to the sky.
+            int low = 1 << 30;
+            for (const ivec2 o : {ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1)}) {
+                const ivec2 q(x + o.x, z + o.y);
+                low = std::min(low, q.x < 0 || q.y < 0 || q.x >= n.x || q.y >= n.z ? -1 : top[q.x + static_cast<size_t>(q.y) * n.x]);
+            }
+            for (int y = top[x + static_cast<size_t>(z) * n.x]; y > CLEARANCE; --y) {
+                if (low > y - CLEARANCE) break; // everything further down lies behind the neighbor as well
+                if (get(x, y, z) == AIR || get(x, y - 1, z) != AIR) continue;
+                int free = 1;
+                while (free < length && y - 1 - free >= 0 && get(x, y - 1 - free, z) == AIR) ++free;
+                if (free < CLEARANCE) continue;
+                for (int k = 1; k <= free; ++k)
+                    d[x + static_cast<size_t>(y - k) * n.x + static_cast<size_t>(z) * n.x * n.y] = icicle;
+                ++added;
+            }
+        }
+    return added > 0 ? VoxelModel(size_, anchor_, d) : *this;
+}
+
 VoxelModel VoxelModel::downsample() const {
     const ivec3 ns = glm::max((size_ + 1) / 2, ivec3(1));
     std::vector<MaterialId> dense(static_cast<size_t>(ns.x) * ns.y * ns.z, AIR);

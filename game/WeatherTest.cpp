@@ -101,10 +101,10 @@ int runWeatherTest(const LaunchOptions& options) {
         maxDepth = std::max(maxDepth, s.snowDepth);
         snowDays += s.snowCover > 0.5f ? 1.0f : 0.0f;
         log::info("Tag {:3} {:9} {:5.1f}..{:5.1f} C  Regen {:4.1f} h  Schnee {:4.1f} h  Nebel {:4.1f} h  Talnebel {:4.1f} h  Gewitter {:3.1f} h | "
-                  "Naesse {:.2f} Schneedecke {:.2f} Schneegrenze {:6.0f} m ({:.2f}) | Eis {:4.1f} cm (+600 m {:4.1f}, Fluss {:4.1f}) Reif {:.2f} | {}",
+                  "Naesse {:.2f} Schneedecke {:.2f} Schneegrenze {:6.0f} m ({:.2f}) | Eis {:4.1f} cm (+600 m {:4.1f}, Fluss {:4.1f}) Reif {:.2f} Zapfen {:.2f} | {}",
                   d, in.season, tMin, tMax, rainH, snowH, fogH, valleyH, stormH, s.wetness, s.snowCover, s.snowLine, s.snowLineCover,
                   s.ice * 100.0f, sim.frostProfile().at(sim.frostProfile().ice, ground + 600.0f) * 100.0f, sim.frostProfile().flowing(s.ice) * 100.0f,
-                  frostMax, regimes);
+                  frostMax, s.icicles, regimes);
         // Vegetation (D-W17, D-W20) at noon on the valley floor and 600 m higher (heights above the climate datum).
         for (float alt : {ground, ground + 600.0f}) {
             const Phenology ph = sim.phenology(d * 24.0 + 12.0, alt);

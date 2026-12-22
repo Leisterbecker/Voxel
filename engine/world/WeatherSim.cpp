@@ -89,6 +89,7 @@ void WeatherSim::load(const nlohmann::json& j, const std::vector<WeatherPreset>&
         iceDays_ = std::max(i.value("daysPerDay", iceDays_), 0.0f);
         waterLagHours_ = std::max(i.value("waterLagHours", waterLagHours_), 0.1f);
         frostHours_ = std::max(i.value("frostHours", frostHours_), 0.1f);
+        icicleHours_ = std::max(i.value("icicleHours", icicleHours_), 0.1f);
         frost_.flowShare = i.value("flowShare", frost_.flowShare);
         frost_.flowDelay = i.value("flowDelay", frost_.flowDelay);
         frost_.carry = std::max(i.value("carry", frost_.carry), 0.01f);
@@ -362,6 +363,14 @@ void WeatherSim::stepFrost(double t, float dt, const AtmosphereState& a) {
         else frost -= dt * (0.4f + 0.3f * surface);
         frost -= dt * ((day ? 0.25f * clear : 0.0f) + 0.03f * a.windSpeed * (1.0f - calm) + a.rain);
         frost = std::clamp(frost, 0.0f, 1.0f);
+        // Icicles (D-W26): melt water of the snow on roofs and rocks (sun, warmth of the house) or freezing rain runs to
+        // the eaves and freezes there; most in light frost. They drop within hours in a thaw.
+        const float snowOnRoof = water <= 0.0f ? std::max(snow_, highSnow_) : snow_;
+        const float drip = std::max(snowOnRoof * (day ? 0.4f + 0.6f * clear : 0.25f) * smoothstepf(-16.0f, -3.0f, temp), a.rain);
+        float& icicles = frost_.icicles[i];
+        if (temp < 0.5f) icicles += (drip * smoothstepf(0.5f, -1.5f, temp) * (1.0f - 0.7f * icicles) / icicleHours_ - icicles / 250.0f) * dt;
+        else icicles -= temp * dt / 25.0f; // long ones break off first: the loss does not depend on the length
+        icicles = std::clamp(icicles, 0.0f, 1.0f);
     }
 }
 
@@ -401,7 +410,7 @@ void WeatherSim::advance(double t, float groundAltitude) {
         highSnow_ = 0.0f;
         drought_ = 0.0f;
         tAvg_ = air(std::max(t - spin, 0.0), frontShiftHours(observer_)).temperature;
-        frost_.fill(0.0f, 0.0f);
+        frost_.fill(0.0f, 0.0f, 0.0f);
         for (int i = 0; i < FrostProfile::SIZE; ++i)
             water_[i] = std::max(tAvg_ - lapse_ * (frost_.base + frost_.step * static_cast<float>(i)), 0.0f);
         for (double s = std::max(t - spin, 0.0); s < t; s += 0.25) stepGround(s, std::min(0.25, t - s), groundAltitude);
@@ -416,6 +425,7 @@ void WeatherSim::advance(double t, float groundAltitude) {
     state_.snowDepth = depth_;
     state_.ice = frost_.at(frost_.ice, groundAltitude);
     state_.frost = frost_.at(frost_.frost, groundAltitude);
+    state_.icicles = frost_.at(frost_.icicles, groundAltitude);
     // Freezing level of the last days: above it the ground keeps snow (mountains white while the valley is green).
     state_.snowLine = tAvg_ > 0.0f ? tAvg_ / std::max(lapse_, 1e-4f) : -1000.0f;
     state_.snowLineCover = highSnow_;

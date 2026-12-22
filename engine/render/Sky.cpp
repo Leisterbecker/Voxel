@@ -488,8 +488,8 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     // Ice and hoarfrost (D-W25).
     float any = 0.0f;
     for (int i = 0; i < FrostProfile::SIZE; ++i) {
-        a.frostBands[i] = vec4(frost_.ice[i], frost_.flowing(frost_.ice[i]), frost_.frost[i], 0.0f);
-        any = std::max({any, frost_.ice[i], frost_.frost[i]});
+        a.frostBands[i] = vec4(frost_.ice[i], frost_.flowing(frost_.ice[i]), frost_.frost[i], frost_.icicles[i]);
+        any = std::max({any, frost_.ice[i], frost_.frost[i], frost_.icicles[i]});
     }
     a.frostRange = vec4(frost_.base, frost_.step, frost_.carry, any > 0.0f ? 1.0f : 0.0f);
     // Phenology (D-W17).

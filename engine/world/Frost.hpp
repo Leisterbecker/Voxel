@@ -14,13 +14,15 @@ struct FrostProfile {
     static constexpr int SIZE = PhenologyProfile::SIZE;
     float ice[SIZE] = {};   // m of ice on still water
     float frost[SIZE] = {}; // 0..1 hoarfrost
+    float icicles[SIZE] = {}; // 0..1 length of icicles (D-W26)
     float base = 0.0f, step = 150.0f; // altitude (m) of band 0 and between bands
     // Flowing water freezes later and thinner; ice carries a person from `carry` m on.
     float flowShare = 0.6f, flowDelay = 0.08f, carry = 0.06f;
 
-    void fill(float iceMeters, float frostAmount) {
+    void fill(float iceMeters, float frostAmount, float icicleAmount) {
         std::fill(std::begin(ice), std::end(ice), iceMeters);
         std::fill(std::begin(frost), std::end(frost), frostAmount);
+        std::fill(std::begin(icicles), std::end(icicles), icicleAmount);
     }
     float at(const float (&v)[SIZE], float altitude) const {
         const float c = std::clamp((altitude - base) / step, 0.0f, static_cast<float>(SIZE - 1));
