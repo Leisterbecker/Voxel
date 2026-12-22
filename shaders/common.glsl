@@ -118,6 +118,7 @@ const uint MAT_BLADES = 128u;   // plant voxels drawn as thin blades near the ca
 const uint MAT_DECIDUOUS = 64u; // leaves that drop in autumn (D-R12)
 const uint MAT_FREEZES = 256u; // still water: a sheet of ice in frost (D-W25)
 const uint MAT_FLOWS = 512u; // flowing water: freezes later and thinner (D-W25)
+const uint MAT_ICICLE = 1024u; // place where an icicle hangs in frost, otherwise air (icicles.glsl, D-W26)
 
 const float GPOS_INSTANCE = -3.0;
 
@@ -285,6 +286,7 @@ float foliageAmount(uint m, float p) {
 // cubes. The kept voxels turn twig-colored (materialAlbedo).
 float twigShare(int level) { return level < 2 ? 0.0 : min(0.05 * float(level - 1), 0.15); }
 bool leafBare(uint m, int level, ivec3 v) {
+    if (m != 0u && (uint(materials[m].params.y) & MAT_ICICLE) != 0u) return true; // drawn by icicleHit (D-W26)
 #ifdef LEAVES_ALWAYS
     return false; // canopy map (D-R15): the crowns as stored, also while bare
 #endif

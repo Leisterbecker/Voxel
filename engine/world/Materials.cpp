@@ -56,6 +56,7 @@ void MaterialRegistry::loadFromJson(const nlohmann::json& j) {
         else if (!anim.empty()) throw std::runtime_error("Unknown material animation: " + anim);
         if (const std::string fr = m.value("freeze", std::string()); fr == "still") def.flags |= MAT_FREEZES;
         else if (fr == "flow") def.flags |= MAT_FLOWS;
+        else if (fr == "icicle") def.flags |= MAT_ICICLE;
         else if (!fr.empty()) throw std::runtime_error("Unknown freeze type: " + fr);
         if (m.contains("season")) {
             // A named curve from "seasons" or inline keys [[phase, "#hex" | "base"], ...] (D-R11).

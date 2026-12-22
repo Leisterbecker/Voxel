@@ -114,6 +114,9 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
         flags &= ~MAT_LIQUID; // it gets wet and carries snow like the ground
     }
     SurfaceWeather sw = surfaceWeather(worldMeters, n, flags, U.camPos.w * s);
+    // The rim of snow on side faces belongs to the top voxel only: a wall going on above has none (the precipitation map
+    // is too coarse to tell at its edge, which striped gables and chimneys).
+    if (n.y < 0.5 && sw.snow > 0.0 && (materialFlags(voxelAt(h.level, h.voxel + ivec3(0, 1, 0))) & MAT_SOLID) != 0u) sw.snow = 0.0;
     if (blade) sw.snow *= mix(0.1, 0.5, smoothstep(0.1, 0.5, h.blade)); // a light dusting, more towards the tips
     if (h.mat == uint(U.snowRelief.x) && snowReliefOn()) {
         // Snow height field (D-R6): the column is snow all over (sides too); pressed snow keeps its tint.
@@ -126,6 +129,13 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     // Rain rings on puddles (D-W11) bend the mirrored direction.
     vec3 rn = rainRippleNormal(worldMeters, n, footprint, sw.puddle);
     o.direct = o.albedo * (mat.params.x + lightningLight(offsetPos, n, h.level)) + weatherReflection(sw, rn, rd, shadow);
+
+    if ((flags & MAT_ICICLE) != 0u) { // clear ice (D-W26): mirrors the sky at the rims, lets daylight through
+        vec3 r = reflect(rd, n);
+        o.direct += skyColor(r, 0.0) * (0.03 + 0.4 * pow(1.0 - clamp(dot(-rd, n), 0.0, 1.0), 4.0));
+        o.direct += o.albedo * skyAmbient() * 0.25;
+        o.direct += U.sunColor.rgb * (U.sunDir.w * pow(max(dot(r, U.sunDir.xyz), 0.0), 60.0) * 0.6 * step(1e-4, shadow));
+    }
 
     o.lantern = 0.0;
     if ((features & FEATURE_LANTERN) != 0u) {
@@ -225,10 +235,12 @@ void main() {
     gUseLodRegions = true;
     gSway = U.sway.x > 0.0;
     gTreeWarp = true;
+    gIcicles = A.frostRange.w > 0.0;
     Hit h = traceRay(ro, rd, 0.0, 1e7, 0, skip);
     gUseLodRegions = false;
     gSway = false;
     gTreeWarp = false;
+    gIcicles = false;
     gThinGrass = true;
     // Snow lies over the voxel tops as a height field (D-R6): in front of the voxel hit it wins.
     SnowHit snow = snowTrace(ro, rd, h.hit ? h.t : 1e7);

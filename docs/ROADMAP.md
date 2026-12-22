@@ -262,7 +262,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [x] Wolken in der Höhe: von oben und innen (D-W21), Stau, Gipfelwolken und Föhn nach dem Gelände (D-W23)
   - [x] Talnebel: Nebelseen je Tal, Strahlungsnebel in der Simulation (D-W24)
   - [x] Eis und Frost: zufrierende, begehbare Gewässer, Raureif, erstarrte Wasserfälle (D-W25)
-  - [ ] Eiszapfen an Dachkanten und Felsen (Wetter mit Rendering)
+  - [x] Eiszapfen an Dachkanten und Felsüberhängen (D-W26)
   - [ ] Fahnenwolken im Lee, Wolkenbänder an Flanken, dunklerer Himmel in dünner Luft (Wetter)
 - [ ] C Jahreszeiten je Ort (Wetter)
   - [x] C1 Wettersimulation nach dem Klima am Spieler: Temperatur, Jahresgang, Niederschlag, Breite für die Sonne,
@@ -331,9 +331,10 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Schwimmvögel und Stockente (Phase 2, D-C14); Ufertiere suchen das Ufer wieder auf der echten Höhe
 - [x] Watvögel und Graureiher mit Horst und Nestlingen (Phase 2, D-C16)
 - [x] Schwimmer und Biber mit Burg und Fraßspuren (Phase 2, D-C17)
+- [x] Fischotter: Tauchen nach Fisch, Rutschen, Jagd im Wasser (Phase 2, D-C18)
 - [ ] Biberburg, Fraßspuren und Damm als Worldgen-Strukturen (echte Voxel, Stau)
 - [x] Baby und Jungtier für alle Arten, Pflicht auch für künftige (D-C15)
-- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 2–5: Otter, Fische; Rothirsch, Krähe, Igel; Fledermäuse, Insekten;
+- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 2–5: Fische; Rothirsch, Krähe, Igel; Fledermäuse, Insekten;
   Wolf, Luchs)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
 - [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)

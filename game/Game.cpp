@@ -954,7 +954,7 @@ int Game::run() {
             frost = sim->frostProfile();
             frost.base += climateDatum_;
         }
-        if (weather_.source() != WeatherController::Source::Simulation) frost.fill(weather_.state().ice, weather_.state().frost);
+        if (weather_.source() != WeatherController::Source::Simulation) frost.fill(weather_.state().ice, weather_.state().frost, weather_.state().icicles);
         sky_.setFrost(frost);
         world_->setFrost(frost);
         // Colors over the year (D-R11): the calendar's season; fixed in scripts and screenshots (like the cloud

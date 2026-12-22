@@ -35,7 +35,7 @@ struct Hit {
 };
 
 // Amanatides-Woo traversal through the model grid. `ro` in model voxel coordinates.
-Hit trace(const VoxelModel& m, vec3 ro, vec3 rd, float tMax) {
+Hit trace(const VoxelModel& m, vec3 ro, vec3 rd, float tMax, MaterialId hidden) { // hidden: places of icicles (D-W26)
     const vec3 lo(0.0f), hi = vec3(m.size());
     const vec3 inv = 1.0f / rd;
     const vec3 t0 = (lo - ro) * inv, t1 = (hi - ro) * inv;
@@ -51,7 +51,7 @@ Hit trace(const VoxelModel& m, vec3 ro, vec3 rd, float tMax) {
     int axis = tEnter == tmin.x ? 0 : (tEnter == tmin.y ? 1 : 2);
     float t = tEnter;
     for (;;) {
-        if (m.get(v.x, v.y, v.z) != AIR) return {true, v, axis, t};
+        if (const MaterialId mat = m.get(v.x, v.y, v.z); mat != AIR && mat != hidden) return {true, v, axis, t};
         if (side.x < side.y && side.x < side.z) {
             t = side.x;
             side.x += delta.x;
@@ -120,6 +120,7 @@ int writeStructureCatalog(const LaunchOptions& options) {
             if (!id.empty()) filter.push_back(id);
     }
     std::filesystem::create_directories(options.catalog);
+    const MaterialId icicle = materials.find("icicle");
     const View view = makeView();
     const vec3 sun = glm::normalize(vec3(-0.45f, 0.8f, 0.35f));
     const vec3 sky(0.62f, 0.72f, 0.85f), ground(0.33f, 0.36f, 0.30f);
@@ -171,14 +172,14 @@ int writeStructureCatalog(const LaunchOptions& options) {
                         // Ray origin: on the screen plane through the anchor, moved back past the model.
                         vec3 ro = anchor + view.right * sp.x + view.up * sp.y;
                         ro += view.dir * (glm::dot(center - ro, view.dir) - diag);
-                        const Hit h = trace(m, ro, view.dir, 4.0f * diag);
+                        const Hit h = trace(m, ro, view.dir, 4.0f * diag, icicle);
                         if (!h.hit) continue;
                         const MaterialId mat = m.get(h.voxel.x, h.voxel.y, h.voxel.z);
                         const MaterialDef& def = materials.get(mat);
                         vec3 n(0.0f);
                         n[h.axis] = view.dir[h.axis] > 0 ? -1.0f : 1.0f;
                         const vec3 hp = ro + view.dir * h.t + n * 0.01f;
-                        const bool lit = glm::dot(n, sun) > 0 && !trace(m, hp, sun, diag).hit;
+                        const bool lit = glm::dot(n, sun) > 0 && !trace(m, hp, sun, diag, icicle).hit;
                         const float diffuse = lit ? glm::dot(n, sun) : 0.0f;
                         const float skyLight = 0.35f + 0.15f * n.y;
                         const float var = 1.0f + def.variation * (hashToFloat(hash3(h.voxel.x, h.voxel.y, h.voxel.z, 77)) * 2 - 1);
