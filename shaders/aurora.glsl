@@ -31,7 +31,7 @@ float auroraCurtain(vec2 p, float blur) {
     return band * (sheet * strength * rays + 0.025 + 0.07 * act * strength);
 }
 
-// Radiance along a direction (unattenuated). `steps`: 24 for the visible sky, fewer for reflections and light.
+// Radiance along a direction (unattenuated). `steps`: 18 for the visible sky, fewer for reflections and light.
 vec3 auroraLight(vec3 rd, int steps, float jitter) {
     if (A.aurora.y <= 0.0 || rd.y < -0.02) return vec3(0.0);
     const float R = 6360.0, LOW = 95.0, HIGH = 350.0;

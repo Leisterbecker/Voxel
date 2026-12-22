@@ -837,7 +837,7 @@ vec3 skyColor(vec3 rd, float sunDisk) {
         else col += moonDisc(rd) * tv;
     }
     if (night > 0.0 && A.aurora.y > 0.0)
-        col += auroraLight(rd, sunDisk > 0.0 ? 24 : 7, sunDisk > 0.0 ? skyJitter : 0.5) * night * transmittanceToTop(cameraRadius(), max(rd.y, 0.0));
+        col += auroraLight(rd, sunDisk > 0.0 ? 18 : 5, sunDisk > 0.0 ? skyJitter : 0.5) * night * transmittanceToTop(cameraRadius(), max(rd.y, 0.0));
     vec4 ci = cirrusLayer(rd, camW);
     col = mix(col, ci.rgb, ci.a);
     vec4 cl = cloudsAlong(rd, camW, sunDisk > 0.0 ? 5 : 3);
