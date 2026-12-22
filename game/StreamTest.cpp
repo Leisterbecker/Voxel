@@ -79,7 +79,7 @@ int runStreamTest(const LaunchOptions& options) {
     materials.loadFromJson(loadAsset("materials.json"));
     StructureLibrary structures;
     structures.load(loadAsset("structures.json"), materials, worldSettings.levels, voxelSize);
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), materials, structures, voxelSize,
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), materials, structures, voxelSize,
                        worldSettings.levels);
     JobSystem jobs(settings.value("workerThreads", 0));
     const size_t brickCapacity = static_cast<size_t>(rs.value("brickBudgetMB", 2048)) * 1024; // 1 KB per brick

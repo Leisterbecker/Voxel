@@ -136,7 +136,7 @@ int runOrographyMap(const LaunchOptions& options) {
     materials.loadFromJson(json("materials.json"));
     StructureLibrary structures;
     structures.load(json("structures.json"), materials, 1, voxelSize);
-    const WorldGenerator gen(json("worldgen.json"), json("biomes.json"), json("caves.json"), materials, structures, voxelSize, 1);
+    const WorldGenerator gen(json("worldgen.json"), json("biomes.json"), json("caves.json"), json("underwater.json"), materials, structures, voxelSize, 1);
     WeatherController weather;
     weather.load(wj);
     const AtmosphereState base = weather.presets()[weather.presetIndex(options.weather.empty() ? "clear" : options.weather)].state;

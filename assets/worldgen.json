@@ -56,7 +56,7 @@
     "minWidth": 1.2, "maxWidth": 16.0, "minDepth": 0.3, "maxDepth": 2.5,
     "bankWidth": 4.0, "bankHeight": 0.4, "lakeMinDepth": 0.3, "breachDepth": 30.0, "breachLength": 1200.0, "lakeMinRain": 0.45, "meander": 0.35,
     "lakeDepth": 4.0, "lakeArea": 0.01, "pondDepth": 1.2, "pondChance": 0.25,
-    "riverbedMaterial": "riverbed", "lakebedMaterial": "lakebed", "shoreHeight": 1.0, "bogPoolDepth": 0.35,
+    "shoreHeight": 1.0, "bogPoolDepth": 0.35,
     "lakeReach": 16.0, "shoreSlope": 0.6, "seamBlend": 64.0, "bogPoolSlope": 0.1,
     "waterfalls": {
       "//": "Wasserfaelle (D-G13): runs of rapids (water slope >= slope) become steps of `height` m [min, max] with flat stretches between; below each fall a plunge pool (plungeDepth m deeper, plungeWiden times wider over plungeLength m) in rock walls. The curtain (`material`, `curtain` m thick, at least one voxel per LOD) hangs from the lip to the pool, foam (`foamMaterial`) covers the pool within `foam` m. Falls of at least poiDrop m are points of interest.",
