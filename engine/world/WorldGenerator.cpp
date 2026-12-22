@@ -2436,7 +2436,11 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
     for (const CaveEntrance* e : col->entrances)
         if (e->hi.y >= yMin && e->lo.y < yMax) entranceHere = true;
     const float top = std::max(col->maxHeight, col->maxWater) + static_cast<float>(8 * step);
-    if (yMin >= top && placements.empty()) return {nullptr, AIR};
+    if (yMin >= top && placements.empty()) {
+        // Where the ground dips below the chasm's rim, its path still needs rock to stand on (D-H11).
+        const Chasms::Site* site = hole == Chasms::Fill::Wall ? chasms_.near(static_cast<double>(origin.x), static_cast<double>(origin.z), 4.0 * N * step) : nullptr;
+        if (!site || yMin >= static_cast<float>(site->center.y)) return {nullptr, AIR};
+    }
     const bool deep = yMax < col->minHeight - std::max(30.0f / voxelSize_, static_cast<float>(4 * step));
     const bool caves = level <= caveMaxLevel_ && yMin < col->maxHeight - caveMinDepth_;
     if (deep && !caves && placements.empty() && !entranceHere && hole == Chasms::Fill::None) return {nullptr, stone_};
