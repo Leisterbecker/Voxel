@@ -248,6 +248,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.hop.maxRise = h.value("maxRise", s.hop.maxRise);
         }
         s.appearance = js.value("appearance", nlohmann::json::object());
+        for (const auto& pt : js.value("presence", nlohmann::json::array())) s.presence.points.emplace_back(pt.at(0).get<float>(), pt.at(1).get<float>());
         if (js.contains("antlerCycle")) {
             const auto& ac = js.at("antlerCycle");
             s.antlers.has = true;

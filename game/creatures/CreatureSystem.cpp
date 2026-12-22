@@ -326,6 +326,7 @@ void CreatureSystem::fillCell(entt::registry& reg, const CreatureContext& ctx, i
         };
         auto spawnGroup = [&](dvec3 pos, int groupIndex) {
             const u64 group = hashCombine(hash2(cell.x, cell.y, static_cast<u64>(si)), static_cast<u64>(groupIndex));
+            if (!present(sp, ctx, group)) return; // migrants: this group is away now (D-C24)
             int adults = rng.rangeInt(sp.group.x, sp.group.y);
             // Herds by sex and season: hinds with their calves, bachelor stags, a stag with his harem in the rut.
             std::vector<int> plan; // sex of each adult, females first (the leading hind)
@@ -596,6 +597,13 @@ void CreatureSystem::sense(entt::registry& reg, const CreatureContext& ctx, entt
             if (const int stage = sp.antlers.stageAt(ctx.season, hashToFloat(hashCombine(c.seed, 23))); stage > 0 && ms[worn].antlers[stage - 1] >= 0)
                 worn = ms[worn].antlers[stage - 1];
         reg.get<Creature>(e).coat = worn == c.model ? -1 : worn;
+    }
+    if (sp.migrates() && !present(sp, ctx, c.group)) {
+        auto& mo = reg.get<Motion>(e);
+        if (mo.departing == 0 && !mo.inHome && mo.mode != Motion::Mode::Hidden) {
+            mo.departing = 1;
+            ++departures_;
+        }
     }
     const auto& tr = reg.get<Transform>(e);
     auto& per = reg.get<Perception>(e);

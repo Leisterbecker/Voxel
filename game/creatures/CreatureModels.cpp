@@ -1962,6 +1962,68 @@ void buildCrow(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64
     d.m.label = male ? "Maennchen" : "Weibchen";
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Common cuckoo (Cuculus canorus, D-C24): slender, long-winged and long-tailed like a small falcon. Ash grey head,
+// breast and back, white underside with fine dark bars, yellow eye ring and feet, dark tail with white spots. Some
+// females are rufous with dark bars all over (hepatic). Juveniles grey-brown, barred, with a white patch on the nape;
+// nestlings brown with a wide orange gape (raised by foster parents, so nobody looks after them here).
+// ---------------------------------------------------------------------------------------------------------------
+void buildCuckoo(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    const auto& a = sp.appearance;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 1.02f : 0.98f);
+    const bool hepatic = !male && !young && !juv && rng.chance(a.value("hepatic", 0.15f));
+    Palette& pal = d.m.palette;
+    const vec3 greyC = young || juv ? pickColor(a, "juvenile", rng, 0.05f) : hepatic ? pickColor(a, "rufous", rng, 0.05f) : pickColor(a, "grey", rng, 0.04f);
+    const u16 grey = pal.add(greyC, 0.07f);
+    const u16 greyDark = pal.add(greyC * 0.7f, 0.06f);
+    const u16 white = pal.add(young || juv || hepatic ? glm::mix(pickColor(a, "white", rng, 0.02f), greyC, 0.3f) : pickColor(a, "white", rng, 0.02f), 0.03f);
+    const u16 bar = pal.add(pickColor(a, "bars", rng, 0.04f) * (hepatic || juv || young ? 0.8f : 1.0f), 0.05f);
+    const u16 buff = pal.add(pickColor(a, "buff", rng, 0.04f), 0.05f); // warm wash on the female's upper breast
+    const u16 yellow = pal.add(pickColor(a, "yellow", rng, 0.03f), 0.04f);
+    const u16 tailC = pal.add(greyC * 0.55f, 0.05f);
+    const u64 fs = hashCombine(seed, 241);
+    auto barred = [&](float z, float density) { return std::fmod(z * density + 50.0f, 1.0f) < 0.38f; };
+    BirdShape b;
+    b.k = 2.2f;
+    b.bodyR = vec3(0.025f, 0.027f, 0.056f);
+    b.headSize = young ? 1.25f : juv ? 1.05f : 0.92f;
+    b.wingLen = young ? 0.6f : juv ? 1.15f : 1.35f;
+    b.tailLen = young ? 0.45f : juv ? 1.5f : 2.0f;
+    b.tailWidth = 0.75f;
+    b.beakLen = young ? 0.6f : 0.75f;
+    b.beakThick = young ? 1.8f : 1.0f;
+    b.beakHook = young ? 0.0f : 0.25f;
+    b.legThick = 1.2f;
+    b.beak = pal.add(young ? pickColor(a, "gape", rng, 0.04f) : pickColor(a, "beak", rng, 0.04f), 0.03f);
+    b.eye = yellow;
+    b.legs = yellow;
+    b.body = [&](vec3 q) -> u16 {
+        if (q.y < -0.004f) return barred(q.z, 115.0f) ? bar : white; // barred underside
+        if (q.y < 0.006f && q.z < -0.025f) return young || juv ? (barred(q.z, 115.0f) ? bar : white) : (!male && !hepatic ? buff : grey); // upper breast
+        if (hepatic || young || juv) return barred(q.z + q.x * 0.3f, 110.0f) ? bar : grey;
+        return valueNoise3(q * 600.0f, fs) > 0.55f ? greyDark : grey;
+    };
+    b.head = [&](vec3 q) -> u16 {
+        if (juv && q.y > 0.022f && q.z > -0.004f) return white; // white nape patch
+        if ((hepatic || young || juv) && q.y > 0.0f) return barred(q.y, 150.0f) ? bar : grey;
+        return grey;
+    };
+    b.wing = [&](vec3 q) -> u16 {
+        if (std::abs(q.x) > 0.05f || q.z > 0.02f) return (hepatic || juv || young) && barred(std::abs(q.x), 120.0f) ? bar : greyDark; // flight feathers
+        return (hepatic || juv || young) && barred(q.z, 120.0f) ? bar : grey;
+    };
+    b.tail = [&](vec3 q) -> u16 {
+        // White spots along the shafts and white tips.
+        if (q.z > 0.056f) return white;
+        if (std::abs(std::abs(q.x) - 0.006f) < 0.002f && barred(q.z, 120.0f)) return white;
+        return hepatic && barred(q.z, 160.0f) ? bar : tailC;
+    };
+    buildBirdShape(d, sp, s, b);
+    d.m.label = male ? "Maennchen" : hepatic ? "Weibchen (rotbraun)" : "Weibchen";
+}
+
 void buildRemains(Draft& d, const SpeciesDef& sp, Rng& rng) {
     constexpr float VOXEL = 0.018f;
     Palette& pal = d.m.palette;
@@ -2120,6 +2182,7 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
         else if (sp.body == "otter") buildOtter(d, sp, rng, male, age, vs);
         else if (sp.body == "beaver") buildBeaver(d, sp, rng, male, age, vs);
         else if (sp.body == "crow") buildCrow(d, sp, rng, male, age, vs);
+        else if (sp.body == "cuckoo") buildCuckoo(d, sp, rng, male, age, vs);
         else if (sp.body == "hedgehog") buildHedgehog(d, sp, rng, male, age, vs);
         else if (sp.body == "badger") buildBadger(d, sp, rng, male, age, vs);
         else throw std::runtime_error("creatures.json: unbekannter Koerperbau '" + sp.body + "' bei " + sp.id);
@@ -2936,7 +2999,7 @@ void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& 
     std::vector<PartPose> p(m.parts.size());
     if (!m.prop.empty()) {} // lodge, stump, remains: no animal, no pose
     else if (sp.body == "deer" || sp.body == "red_deer" || sp.body == "boar" || sp.body == "fox" || sp.body == "badger") poseDeer(m, an, p);
-    else if (sp.body == "bird" || sp.body == "owl" || sp.body == "jay" || sp.body == "woodpecker" || sp.body == "buzzard" || sp.body == "duck" || sp.body == "crow") {
+    else if (sp.body == "bird" || sp.body == "owl" || sp.body == "jay" || sp.body == "woodpecker" || sp.body == "buzzard" || sp.body == "duck" || sp.body == "crow" || sp.body == "cuckoo") {
         poseBird(m, an, p);
         if (sp.body == "owl" && an.pose != PoseKind::Fly) {
             // Upright owls: folded wings and tail point down along the back.

@@ -239,3 +239,12 @@ Enden, mit späten Enden. Gebacken werden nur männliche Tiere ab Jungtier, je F
 6–7 MB Modelle, registriert beim Renderer wird nur, was gezeichnet wird. Die Zeiten stehen als vier Jahresphasen in `antlerCycle`; jedes
 Tier liegt nach seinem Seed etwas früher oder später. Die Brunft braucht dafür keine Regel: Zur Brunft sind die Geweihe gefegt.
 
+## D-C24 – Zugvögel: Anwesenheit je Gruppe aus einer Jahreskurve
+Ob ein Zugvogel da ist, entscheidet keine Simulation der Reise, sondern eine Kurve `presence` über die Jahresphase und ein fester
+Schwellwert je Gruppe (aus dem Gruppenschlüssel). Damit bleibt die Besiedlung deterministisch: Dieselbe Zelle zur selben Jahreszeit hat
+dieselben Vögel, im Herbst ziehen die Gruppen nacheinander ab und kommen im Frühling in derselben Reihenfolge zurück. Abziehende Vögel
+fliegen sichtbar nach Süden davon und werden dann wie ein Fang entfernt; das Abheben ist der einzige Moment, den der Spieler sehen kann.
+Ankunft braucht keinen eigenen Flug: Zellen werden ohnehin neu besiedelt, wenn der Spieler wiederkommt. Der Kuckuck ist der erste Zugvogel,
+weil er mit dem vorhandenen Vogelverhalten auskommt und man ihn hört, bevor man ihn sieht; deshalb wird er wie der Bussard von weit her
+besiedelt (`farSeen`). Brutparasitismus (Eier in fremden Nestern) fehlt, weil es noch keine Nester der Singvögel gibt.
+

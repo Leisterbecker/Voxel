@@ -168,6 +168,7 @@ int runCreatureTest(const LaunchOptions& options) {
     // The creature console commands of --exec (no console here): "set creatures.ignorePlayer 1",
     // "creature do <action> [species] [seconds]", "set weather.ice <m> [from second]" (ice on all water, D-W25).
     float iceMeters = -1.0f, iceFrom = 0.0f;
+    std::vector<std::pair<float, float>> seasonLater; // "set creatures.season <phase> <from second>"
     for (const std::string& script : options.exec) {
         std::stringstream ss(script);
         for (std::string cmd; std::getline(ss, cmd, ';');) {
@@ -175,6 +176,7 @@ int runCreatureTest(const LaunchOptions& options) {
             std::vector<std::string> w;
             for (std::string x; ws >> x;) w.push_back(x);
             if (w.size() >= 3 && w[0] == "set" && w[1] == "creatures.ignorePlayer") creatures.ignorePlayer = w[2] == "1";
+            else if (w.size() >= 4 && w[0] == "set" && w[1] == "creatures.season") seasonLater.emplace_back(std::stof(w[3]), std::stof(w[2])); // from second
             else if (w.size() >= 3 && w[0] == "set" && w[1] == "creatures.season") creatures.seasonOverride = std::stof(w[2]);
             else if (w.size() >= 3 && w[0] == "set" && w[1] == "weather.ice") {
                 iceMeters = std::stof(w[2]);
@@ -193,6 +195,12 @@ int runCreatureTest(const LaunchOptions& options) {
     const auto start = clock::now();
     for (double t = 0.0; t < options.creatureTest; t += dt) {
         fillContext(t, static_cast<float>(dt));
+        for (auto& [from, phase] : seasonLater)
+            if (from >= 0.0f && t >= from) {
+                creatures.seasonOverride = phase;
+                log::info("Creature test: Jahresphase {:.2f} ab t={:.1f}s", phase, t);
+                from = -1.0f;
+            }
         if (iceMeters >= 0.0f && t >= iceFrom) { // the game sets this from the weather each frame (Game.cpp)
             FrostProfile frost;
             frost.fill(iceMeters, 0.0f, 0.0f);
@@ -283,6 +291,7 @@ int runCreatureTest(const LaunchOptions& options) {
     if (const auto& hs = creatures.homeStats(); hs.searches > 0)
         log::info("  Heim-Orte: {} Suchen ({:.2f} ms im Mittel, max {:.2f}), {} gefunden ({} unter Wurzeln/Totholz/Steinen), {}x hineingeschlüpft",
                   hs.searches, hs.ms / hs.searches, hs.maxMs, hs.found, hs.covered, hs.entered);
+    if (creatures.departures() > 0) log::info("  Zugvoegel: {} abgezogen", creatures.departures());
     if (creatures.warnCalls() > 0)
         log::info("  Warnrufe: {} Frames mit Rufer, {}x Alarm bei Zuhörern ausgelöst", creatures.warnCalls(), creatures.warnHeard());
     if (creatures.leaps() > 0) log::info("  Mäusesprünge: {}, davon {} Fänge", creatures.leaps(), creatures.leapCatches());

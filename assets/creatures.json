@@ -629,6 +629,51 @@
     },
 
     {
+      "id": "cuckoo", "label": "Kuckuck",
+      "//": "Zugvogel (D-C24): ab Mitte April da, Altvoegel ziehen ab Ende Juli, Jungvoegel bis September. Ruft von Warten am Waldrand und in Auen.",
+      "body": "cuckoo", "locomotion": "bird",
+      "wingBeat": 5,
+      "modelVoxel": 0.01,
+      "collider": { "width": 0.14, "height": 0.18 },
+      "speeds": { "walk": 0.4, "hop": 0.6, "fly": 11.0, "turn": 6.0 },
+      "habitat": { "biomes": { "forest": 0.5, "birch_forest": 0.8, "meadow": 0.7, "shore": 0.8, "wetland": 1.0, "taiga": 0.4 }, "edge": 2.0, "village": 0.3, "needsTrees": true, "farSeen": true },
+      "presence": [[0, 0], [0.29, 0], [0.34, 1], [0.58, 1], [0.66, 0.3], [0.72, 0], [1, 0]],
+      "density": 1.6,
+      "group": [1, 1],
+      "homeRadius": 60,
+      "perchHeight": [3.0, 10.0],
+      "senses": { "alert": 30, "flee": 12, "hearing": 1.2, "nightVision": 0.2, "groupAlarm": 0.0, "heardAlarm": 0.5, "habituate": 25 },
+      "needs": { "hungerPerMinute": 0.14, "fatiguePerMinute": 0.03 },
+      "sexes": [
+        { "id": "male", "label": "Maennchen", "share": 0.55 },
+        { "id": "female", "label": "Weibchen", "share": 0.45 }
+      ],
+      "ages": { "baby": { "label": "Nestling", "scale": 0.75, "chance": 0.08, "count": [1, 1] },
+                "juvenile": { "label": "Jungvogel", "scale": 0.9, "chance": 0.15, "count": [1, 1] } },
+      "variants": 6,
+      "appearance": {
+        "//": "Kuckuck: aschgrau, weisse Unterseite fein dunkel gebaendert, gelber Augenring und gelbe Fuesse, dunkler Schwanz mit weissen Flecken; manche Weibchen rotbraun",
+        "scale": [0.95, 1.05],
+        "grey": ["#6e7377", "#73787c", "#686d71"], "rufous": ["#9a5a2e", "#a3632f"], "juvenile": ["#5e5248", "#66584c"],
+        "white": "#ece9e2", "bars": "#2f2f33", "buff": "#a89a86", "yellow": "#e3b62b",
+        "beak": "#2b2724", "gape": "#e2702a", "hepatic": 0.15
+      },
+      "sounds": { "call": "creature.cuckoo.call", "flap": "creature.cuckoo.flap" },
+      "actions": [
+        { "id": "call", "type": "call", "from": "adult", "weight": 1.6, "duration": [20, 60], "sound": "call", "interval": [1.2, 2.2], "perch": true,
+          "considerations": [["male", [[0, 0], [1, 1]]], ["hour", [[0, 0], [4, 0], [5, 1], [12, 0.7], [19, 0.8], [21.5, 0.2], [22.5, 0], [24, 0]]], ["threat", [[0, 1], [0.3, 0]]]] },
+        { "id": "forage", "type": "forage", "weight": 1.0, "duration": [8, 20], "gait": "hop", "radius": 6,
+          "considerations": [["hunger", [[0, 0.25], [1, 1]]], ["daylight", [[0, 0], [0.2, 1]]]] },
+        { "id": "perch", "type": "perch", "weight": 0.8, "duration": [10, 30],
+          "considerations": [["random", [[0, 0.5], [1, 1]]], ["daylight", [[0, 0.1], [0.2, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [3, 7], "gait": "fly", "distance": 35, "sound": "flap", "soundChance": 0.6,
+          "considerations": [["threat", [[0, 0], [0.75, 0.1], [0.9, 1]]]] },
+        { "id": "roost", "type": "rest", "weight": 1.0, "duration": [30, 120], "perch": true,
+          "considerations": [["daylight", [[0, 1], [0.1, 0.6], [0.25, 0]]], ["fatigue", [[0, 0.5], [1, 1]]]] }
+      ]
+    },
+
+    {
       "id": "great_spotted_woodpecker", "label": "Buntspecht",
       "body": "woodpecker", "locomotion": "bird",
       "wingBeat": 9,
