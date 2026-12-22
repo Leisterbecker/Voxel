@@ -441,7 +441,8 @@ CaveForm WorldGenerator::buildForm(i64vec3 cell) const {
     const float depth = col.rawHeight - static_cast<float>(at.y);
     if (depth < formRoof_ + 25.0f) return c;
     int layer = 0;
-    while (layer + 1 < static_cast<int>(caveLayers_.size()) && depth * voxelSize_ >= caveLayers_[layer + 1].top) ++layer;
+    const float level = layerDepth(depth * voxelSize_, beltAt(at.x, at.z));
+    while (layer + 1 < static_cast<int>(caveLayers_.size()) && level >= caveLayers_[layer + 1].top) ++layer;
     CaveRegion cand[MAX_REGION_CANDIDATES];
     const int biome = cavePick(cand, regionCandidates(at, at, cand, MAX_REGION_CANDIDATES), at, nUgA_.point3D(at.x, at.y, at.z),
                                nUgB_.point3D(at.x, at.y, at.z), nUgC_.point3D(at.x, at.y, at.z), depth, col.biome).biome;
@@ -481,6 +482,7 @@ CaveForm WorldGenerator::buildForm(i64vec3 cell) const {
     c.lo = c.origin - dvec3(reach, low, reach);
     c.hi = c.origin + dvec3(reach, high, reach);
     c.links = kind.links;
+    if (beltSide(c.lo) * beltSide(dvec3(c.origin.x, c.hi.y, c.origin.z)) != 1) return CaveForm{}; // the crust stays closed
     // Glowing sky (D-H7), with random numbers of its own: the shape does not depend on it.
     Rng skyRng(hashCombine(h, 0x5C1E));
     if (skyRng.chance(pick->sky)) {
@@ -578,6 +580,9 @@ bool WorldGenerator::buildLink(dvec3 a, dvec3 b, bool up, vec2 width, vec2 radiu
     const double flat = glm::length(dvec2(b.x - a.x, b.z - a.z)), rise = b.y - a.y;
     up = rise > 0.5 * flat; // steeper than a staircase
     if (up ? rise < 50.0 : flat < 30.0) return false;
+    const int side0 = beltSide(a);
+    for (int i = 1; i <= 4; ++i)
+        if (side0 == 0 || beltSide(glm::mix(a, b, 0.25 * i) + dvec3(0.0, i == 4 ? 30.0 : 0.0, 0.0)) != side0) return false;
     Rng rng(seed);
     g = CaveForm{};
     g.type = up ? T::Spiral : T::Gallery;
@@ -624,6 +629,11 @@ dvec3 WorldGenerator::netNode(i64vec3 cell) const {
     if (std::isnan(node.y) && lo.y < ground - formRoof_) {
         std::vector<const CaveForm*> forms;
         placedForms(lo, hi, forms);
+        for (const CaveForm* f : forms) { // both ends of a cold window (D-H9)
+            if (f->type != T::Shaft || f->to.y == 0.0) continue;
+            for (const dvec3& end : {f->port, f->to})
+                if (glm::all(glm::greaterThanEqual(end, lo)) && glm::all(glm::lessThan(end, hi))) node = end;
+        }
         // Well below the surface the ground above the middle of the cell will do for all of it.
         const bool shallow = hi.y > ground - 500.0f;
         CaveProbe col{ground, compose(sampleRaw(mid.x, mid.z), mid.x, mid.z, false).biome};
@@ -638,7 +648,7 @@ dvec3 WorldGenerator::netNode(i64vec3 cell) const {
         }
         if (std::isnan(node.y) && rng.chance(0.6f)) {
             const dvec3 p = at();
-            if (p.y < compose(sampleRaw(p.x, p.z), p.x, p.z, false).rawHeight - formRoof_ - 20.0f) node = glm::floor(p);
+            if (p.y < compose(sampleRaw(p.x, p.z), p.x, p.z, false).rawHeight - formRoof_ - 20.0f && beltSide(p) != 0) node = glm::floor(p);
         }
     }
     std::lock_guard lock(formMutex_);
@@ -740,6 +750,7 @@ void WorldGenerator::placedForms(dvec3 lo, dvec3 hi, std::vector<const CaveForm*
     // Forms reach half a cell beyond their own, links into the next one.
     gather(formMutex_, forms_, i64vec3(glm::floor(lo / formSize_)) - i64vec3(2), i64vec3(glm::floor(hi / formSize_)) + i64vec3(1), lo, hi, cellKey,
            [&](i64vec3 c) -> const std::vector<CaveForm>& { return cellForms(c); }, out);
+    windowsNear(lo, hi, out);
 }
 
 void WorldGenerator::formsNear(dvec3 lo, dvec3 hi, std::vector<const CaveForm*>& out) const {

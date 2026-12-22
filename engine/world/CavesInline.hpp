@@ -30,6 +30,15 @@ inline float lerp3(const float* g, int n, float fx, float fy, float fz) {
 }
 } // namespace caves_detail
 
+// Depth on the scale of the layers: stretched so that the lava belt and all below it follow beltAt (D-H9).
+inline float WorldGenerator::layerDepth(float d, vec2 belt) const {
+    if (!belt_.enabled || d <= belt_.fixed) return d;
+    const float top = caveLayers_[belt_.layer].top, crust = caveLayers_[belt_.crust].top;
+    if (d < belt.x) return belt_.fixed + (d - belt_.fixed) * (top - belt_.fixed) / (belt.x - belt_.fixed);
+    if (d < belt.x + belt.y) return top + (d - belt.x) * (crust - top) / belt.y;
+    return crust + d - belt.x - belt.y;
+}
+
 // Cave shape at a (warped) depth below the surface: the layer's values, blended over `layerBlend_` at boundaries.
 inline WorldGenerator::CaveShape WorldGenerator::caveShape(float d) const {
     const int n = static_cast<int>(caveLayers_.size());
@@ -80,11 +89,14 @@ inline const WorldGenerator::CaveRegion& WorldGenerator::nearestRegion(const Cav
 }
 
 // Biome of a region in a layer: weighted pick by the region's hash; near the surface the surface biome shifts weights.
-inline int WorldGenerator::regionBiome(u64 hash, int layer, int surfaceBiome, int depthStep) const {
+// Down to the lava belt the climate above decides which biomes there are at all (D-H8).
+inline int WorldGenerator::regionBiome(const CaveRegion& region, int layer, int surfaceBiome, int depthStep) const {
     const int root = rootBiome(surfaceBiome);
     const float depthM = static_cast<float>(depthStep);
     auto weight = [&](const UndergroundBiome& u) {
         float w = u.layerWeight[layer];
+        if (layer < belt_.layer || !belt_.enabled) w *= u.climate[region.climate];
+        if (region.window) w *= u.window;
         if (w > 0.0f && depthStep >= 0 && depthM < u.affinityDepth && !u.surfaceAffinity.empty())
             if (auto it = u.surfaceAffinity.find(root); it != u.surfaceAffinity.end())
                 w *= 1.0f + it->second * (1.0f - depthM / u.affinityDepth);
@@ -92,7 +104,7 @@ inline int WorldGenerator::regionBiome(u64 hash, int layer, int surfaceBiome, in
     };
     float total = 0.0f;
     for (const UndergroundBiome& u : underground_) total += weight(u);
-    float r = hashToFloat(hash) * total;
+    float r = hashToFloat(region.hash) * total;
     int last = 0;
     for (size_t i = 0; i < underground_.size(); ++i) {
         const float w = weight(underground_[i]);
@@ -108,7 +120,7 @@ inline WorldGenerator::CavePick WorldGenerator::cavePick(const CaveRegion* cand,
                                                          float depth, int surfaceBiome, const CaveNoise* memo) const {
     const float depthM = depth * voxelSize_;
     CavePick k;
-    k.shape = caveShape(depthM + uc * layerWarp_);
+    k.shape = caveShape(layerDepth(depthM, depthM > belt_.fixed ? beltAt(p.x, p.z) : vec2(0.0f)) + uc * layerWarp_);
     return pickIn(k, nearestRegion(cand, n, p, vec3(ua, 0.5f * uc, ub)), depthM, surfaceBiome, memo);
 }
 
@@ -120,11 +132,11 @@ inline WorldGenerator::CavePick WorldGenerator::pickIn(CavePick k, const CaveReg
                         static_cast<u64>(surfaceBiome) << 16 | static_cast<u64>(static_cast<u32>(step)) << 32;
         if (key != memo->memoKey) {
             memo->memoKey = key;
-            memo->memoBiome = regionBiome(r.hash, k.shape.layer, surfaceBiome, step);
+            memo->memoBiome = regionBiome(r, k.shape.layer, surfaceBiome, step);
         }
         k.biome = memo->memoBiome;
     } else {
-        k.biome = regionBiome(r.hash, k.shape.layer, surfaceBiome, step);
+        k.biome = regionBiome(r, k.shape.layer, surfaceBiome, step);
     }
     const UndergroundBiome& u = underground_[k.biome];
     if (u.liquid != AIR) k.liquidY = static_cast<float>(regionCenter(r).y) + u.liquidLevel / voxelSize_;
@@ -152,6 +164,7 @@ inline void WorldGenerator::prepareCaveColumn(const CaveNoise& c, int x, int z) 
     constexpr int CN = CaveNoise::CN, UN = CaveNoise::UN;
     c.colX = x;
     c.colZ = z;
+    if (c.deep) c.belt = beltAt(static_cast<double>(c.origin.x) + (x + 0.5) * c.step, static_cast<double>(c.origin.z) + (z + 0.5) * c.step);
     auto column = [](const float* g, int n, float fx, float fz, float* out) {
         const int ix = std::min(static_cast<int>(fx), n - 2), iz = std::min(static_cast<int>(fz), n - 2);
         const float tx = fx - ix, tz = fz - iz;
@@ -197,7 +210,7 @@ inline MaterialId WorldGenerator::carveCave(const CaveNoise& c, int x, int y, in
     }
     const float depthM = depth * voxelSize_;
     CavePick k;
-    k.shape = caveShape(depthM + uc * layerWarp_);
+    k.shape = caveShape(layerDepth(depthM, c.belt) + uc * layerWarp_);
     k = pickIn(k, *region, depthM, surfaceBiome, &c);
     ug[voxelIndex(x, y, z)] = static_cast<u8>(k.biome);
     const UndergroundBiome& ubiome = underground_[k.biome];

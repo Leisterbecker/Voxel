@@ -28,6 +28,7 @@
 #include <mutex>
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
+#include <shared_mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -109,7 +110,8 @@ struct SurfaceBiome {
 struct CaveFeature {
     enum class Type {
         Stalactite, Stalagmite, Column, Curtain, Straws, Terrace, Rubble, Crystals, Basalt, Mushrooms, Roots, Fern,
-        Shelf, Flow, Vines, Cushion, Web, Glowworms, Bones, Skeleton, Tuft, Lantern, Vent, Geode, Pool
+        Shelf, Flow, Vines, Cushion, Web, Glowworms, Bones, Skeleton, Tuft, Lantern, Vent, Geode, Pool,
+        Dune, Eggs, Comb
     } type;
     enum Surface : u8 { FLOOR = 0, CEILING = 1, WALL = 2 } surface = FLOOR;
     std::array<MaterialId, 3> materials{AIR, AIR, AIR}; // main, second colour, detail (depends on the type)
@@ -204,6 +206,9 @@ struct UndergroundBiome {
     std::string name;
     std::string label; // display name (UI), defaults to name
     std::vector<float> layerWeight; // per CaveLayer: chance of this biome in a region (0 = not in that layer)
+    // Factor on it per climate class of the surface above (PlanetMap::climateClass, D-H8), down to the lava belt.
+    std::array<float, PlanetMap::CLIMATE_CLASSES> climate = [] { std::array<float, PlanetMap::CLIMATE_CLASSES> a; a.fill(1.0f); return a; }();
+    float window = 1.0f;            // factor in and around cold windows (D-H9)
     float caveBias = 0.0f;          // > 0: larger caverns
     MaterialId liquid = AIR;
     float liquidLevel = -1e9f; // m relative to the region's center height; cave air below it is filled with `liquid`
@@ -675,6 +680,8 @@ private:
     struct CaveRegion {
         dvec3 q;      // feature point in cell units
         u64 hash = 0; // picks the biome
+        u8 climate = 4;      // PlanetMap::climateClass of the surface above (D-H8), set by regionCandidates
+        bool window = false; // in or beside a cold window through the lava belt (D-H9)
     };
     static constexpr int MAX_REGION_CANDIDATES = 48;
     struct CaveShape {
@@ -690,6 +697,8 @@ private:
         std::array<float, UN * UN * UN> ugA, ugB, ugC;
         std::array<float, CN * CN * CN> formAir, formSolid; // placed forms (D-H6), only if `forms`
         bool forms = false;
+        bool deep = false;          // reaches below the layers whose depth is fixed: needs beltAt
+        mutable vec2 belt{0.0f};    // beltAt of the current column
         bool large = false; // cheeseLarge sampled
         i64vec3 origin{0};
         int step = 1;
@@ -737,7 +746,18 @@ private:
     void roomPiecesNear(i64vec3 origin, int extent, std::vector<RoomPiece>& out) const;
     // Weighted pick by the region's hash. Surface affinity uses whole metres (depthStep = floor(depth m), -1 below
     // every affinityDepth), so the pick only changes at metre steps and can be memoised per chunk.
-    int regionBiome(u64 hash, int layer, int surfaceBiome, int depthStep) const;
+    int regionBiome(const CaveRegion& region, int layer, int surfaceBiome, int depthStep) const;
+    // Lava belt (D-H9): depth of its top below the surface and its thickness (m) in a column. layerDepth maps a depth (m)
+    // there to the scale of caves.json "layers", where the belt is always as deep as its layer says.
+    vec2 beltAt(double x, double z) const;
+    float layerDepth(float depthM, vec2 belt) const;
+    int beltSide(dvec3 p) const; // -1 above the crust under the belt, 0 in it, 1 below
+    void loadBelt(const nlohmann::json& belt, const std::function<int(const std::string&)>& layerIndex);
+    // Climate class of the surface above a column of region cells (cached), and whether a cold window is in reach.
+    u8 regionClimate(i64 cx, i64 cz) const;
+    bool windowCell(i64 cx, i64 cz) const;
+    const CaveForm* windowShaft(i64 sx, i64 sz) const; // shaft of a cell of the window grid, null = none
+    void windowsNear(dvec3 lo, dvec3 hi, std::vector<const CaveForm*>& out) const;
     int affinityDepthStep(float depthM) const { return depthM < maxAffinityDepth_ ? static_cast<int>(depthM) : -1; }
     dvec3 regionCenter(const CaveRegion& r) const { return r.q * regionSize_; } // level-0 voxels
     // Shared by chunk generation and sampleCaves: is this point (depth below surface in voxels) cave space?
@@ -816,6 +836,20 @@ private:
     // Depth layers and regions (D-H2, Caves.cpp).
     std::vector<CaveLayer> caveLayers_;
     float layerWarp_ = 12.0f, layerBlend_ = 10.0f; // m
+    struct Belt { // D-H9, meters
+        bool enabled = false;
+        int layer = 0, crust = 0; // the belt's layer; the closed one below it
+        float fixed = 60.0f;      // layers above this depth do not move
+        vec2 top{300.0f}, thickness{130.0f}; // smallest, largest
+        float scale = 3200.0f;
+        float plateKm = 45.0f, plateLift = 0.4f;
+        float spotCellKm = 14.0f, spotKm = 1.2f, spotTop = 75.0f, spotChance = 0.5f;
+        int windowCells = 10; // region cells per cell of the window grid
+        float windowChance = 0.8f;
+        vec2 windowRadius{9.0f, 14.0f};
+    } belt_;
+    u64 instance_ = nextInstance(); // for thread-local memos
+    static u64 nextInstance();
     float largeFromM_ = 1e9f;                       // shallowest depth (m) where the large cavern noise can matter
     float maxAffinityDepth_ = 0.0f;                 // deepest affinityDepth of any underground biome (m)
     dvec3 regionSize_{2200, 700, 2200};             // level-0 voxels
@@ -1004,6 +1038,9 @@ private:
     mutable std::unordered_map<u64, std::unique_ptr<CaveEntrance>> entrances_;
     mutable std::mutex formMutex_;
     mutable std::unordered_map<u64, dvec3> netNodes_;
+    mutable std::unordered_map<u64, std::unique_ptr<CaveForm>> windows_; // shafts of the window grid (D-H9)
+    mutable std::shared_mutex regionMutex_;
+    mutable std::unordered_map<u64, u8> regionClimates_; // D-H8
     mutable std::unordered_map<u64, std::unique_ptr<std::vector<CaveForm>>> net_;
     mutable std::unordered_map<u64, CaveForm> formBases_;                       // by cell
     mutable std::unordered_map<u64, std::unique_ptr<std::vector<CaveForm>>> forms_; // with links, by cell

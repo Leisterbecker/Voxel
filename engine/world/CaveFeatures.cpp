@@ -536,6 +536,72 @@ void skeleton(const Canvas& c, float len, const Mats& m, Rng rng) {
     });
 }
 
+// Sand dune: long windward side, steep lee side, ripples across. m = sand, darker ripples, grains on the crest.
+void dune(const Canvas& c, float size, float height, const Mats& m, u64 seed) {
+    const float ang = 2.0f * PI * hashToFloat(seed), s = static_cast<float>(c.step);
+    const vec2 wind(std::cos(ang), std::sin(ang));
+    c.draw(vec3(-size, -EMBED, -size), vec3(size, height, size), [&](vec3 p) -> MaterialId {
+        const float u = (p.x * wind.x + p.z * wind.y) / size, v = (p.z * wind.x - p.x * wind.y) / size;
+        const float bend = u + 0.35f * v * v + 0.12f * valueNoise3(vec3(p.x, 0.0f, p.z) * (3.0f / size), seed + 1); // horns point downwind
+        const float d = std::sqrt(bend * bend + v * v);
+        if (d > 1.0f) return AIR;
+        const float side = 1.0f - v * v, crest = 0.25f;
+        const float top = height * side * (bend < crest ? caves_detail::smoothstep(-1.0f, crest, bend) : std::max(1.0f - (bend - crest) / 0.45f, 0.0f));
+        if (p.y > top || p.y < -EMBED * side) return AIR;
+        const float ripple = std::sin(bend * size * 0.9f + 1.5f * valueNoise3(vec3(p.x, 0.0f, p.z) * 0.12f, seed + 2));
+        if (m[2] != AIR && std::abs(bend - crest) < 1.5f * s / size) return m[2];
+        return m[1] != AIR && p.y > top - 1.6f * s && ripple > 0.45f ? m[1] : m[0];
+    });
+}
+
+// Clutch of eggs on any surface: upright ovals leaning on each other. m = shell, spots, one that glows from within.
+void eggs(const Canvas& c, vec3 n, float size, const Mats& m, Rng rng) {
+    const vec3 t = glm::normalize(glm::cross(n, std::abs(n.y) < 0.8f ? vec3(0, 1, 0) : vec3(1, 0, 0))), b = glm::cross(n, t);
+    const int count = rng.rangeInt(5, 13);
+    for (int i = 0; i < count; ++i) {
+        const float a = static_cast<float>(i) * 2.4f + rng.range(-0.3f, 0.3f), far = size * std::sqrt((static_cast<float>(i) + 0.3f) / static_cast<float>(count));
+        const float r = std::max(size * rng.range(0.15f, 0.25f), c.thin()), l = r * rng.range(1.25f, 1.6f);
+        const vec3 o = (t * std::cos(a) + b * std::sin(a)) * far + n * (l * 0.55f);
+        const vec3 axis = glm::normalize(n + (t * std::cos(a) + b * std::sin(a)) * rng.range(0.0f, 0.4f));
+        const MaterialId shell = m[2] != AIR && rng.chance(0.22f) ? m[2] : m[0];
+        const u64 seed = rng.next();
+        c.draw(o - l, o + l, [&](vec3 p) -> MaterialId {
+            const vec3 q = p - o;
+            const float h = glm::dot(q, axis), taper = 1.0f + 0.25f * h / l; // the lower end is the blunt one
+            const float d = glm::length(q - axis * h) * taper / r;
+            if (d * d + h * h / (l * l) > 1.0f) return AIR;
+            return m[1] != AIR && valueNoise3(q * 0.7f, seed) > 0.42f ? m[1] : shell;
+        });
+    }
+}
+
+// Honeycomb on a wall or ceiling: a ragged slab of six-sided cells, open, capped or filled with something that glows.
+// m = wax, filling, glowing larva.
+void comb(const Canvas& c, vec3 n, float size, const Mats& m, u64 seed) {
+    const vec3 t = glm::normalize(glm::cross(n, std::abs(n.y) < 0.8f ? vec3(0, 1, 0) : vec3(1, 0, 0))), b = glm::cross(n, t);
+    const float s = static_cast<float>(c.step), cell = 3.4f + 1.6f * hashToFloat(seed), thick = std::clamp(size * 0.16f, 3.0f, 9.0f);
+    c.draw(vec3(-size * 1.1f), vec3(size * 1.1f), [&](vec3 p) -> MaterialId {
+        const float h = glm::dot(p, n), x = glm::dot(p, t), y = glm::dot(p, b);
+        const float d = std::sqrt(x * x + y * y) / size + 0.3f * valueNoise3(vec3(x, y, 0.0f) * (2.5f / size), seed + 1);
+        if (d > 0.8f || h < -EMBED * 0.6f) return AIR;
+        const float top = thick * (1.0f - 0.7f * d * d);
+        if (h > top) return AIR;
+        // Nearest centre of a hexagonal lattice: the better one of two shifted rectangular ones.
+        const vec2 q(x / cell, y / cell), r(1.0f, 1.7320508f);
+        const vec2 ca = glm::floor(q / r) + 0.5f, cb = glm::floor((q - r * 0.5f) / r) + 0.5f;
+        const vec2 da = q - ca * r, db = q - r * 0.5f - cb * r;
+        const bool first = glm::dot(da, da) < glm::dot(db, db);
+        const vec2 e = glm::abs(first ? da : db);
+        const float edge = std::max(e.x, 0.5f * e.x + 0.8660254f * e.y); // 0 centre .. 0.5 wall
+        if (h < top - thick * 0.7f || edge > 0.5f - 0.55f * std::max(s, 1.0f) / cell || s > 2.0f) return m[0];
+        const vec2 id = first ? ca : cb;
+        const float roll = hashToFloat(hash3(static_cast<i64>(std::floor(id.x * 2.0f)), static_cast<i64>(std::floor(id.y * 2.0f)), first ? 0 : 1, seed));
+        if (roll < 0.14f && m[2] != AIR) return h < top - 1.0f ? m[2] : AIR;
+        if (roll < 0.45f && m[1] != AIR) return m[1];
+        return AIR;
+    });
+}
+
 // Tuft of blades or bristles. m = blade, tip.
 void tuft(const Canvas& c, float height, const Mats& m, u64 seed) {
     const float s = static_cast<float>(c.step), radius = std::max(height * 0.6f, 1.5f);
@@ -681,7 +747,8 @@ CaveFeature WorldGenerator::loadCaveFeature(const nlohmann::json& f, float maxRe
                                  {"bones", T::Bones, {FLOOR}, 1.6f},             {"skeleton", T::Skeleton, {FLOOR}, 0.75f},
                                  {"tuft", T::Tuft, {FLOOR}, 1.1f},               {"lantern", T::Lantern, {FLOOR, CEILING}, 1.1f},
                                  {"vent", T::Vent, {FLOOR}, 1.2f},               {"geode", T::Geode, {FLOOR, WALL}, 1.7f},
-                                 {"pool", T::Pool, {FLOOR}, 2.0f}};
+                                 {"pool", T::Pool, {FLOOR}, 2.0f},               {"dune", T::Dune, {FLOOR}, 1.1f},
+                                 {"eggs", T::Eggs, {FLOOR, CEILING, WALL}, 1.5f}, {"comb", T::Comb, {WALL, CEILING}, 1.2f}};
     CaveFeature c;
     const std::string type = f.at("type").get<std::string>();
     const auto* k = std::find_if(std::begin(kinds), std::end(kinds), [&](const Kind& e) { return type == e.name; });
@@ -709,7 +776,7 @@ float WorldGenerator::supportedSize(const CaveFeature& f, float size, dvec3 at, 
                                     const std::vector<const CaveForm*>& forms) const {
     using T = CaveFeature::Type;
     if (f.surface != CaveFeature::FLOOR) return size;
-    const float wide = f.type == T::Basalt || f.type == T::Terrace || f.type == T::Pool ? 0.85f : f.type == T::Vent || f.type == T::Cushion ? 0.5f : f.type == T::Skeleton ? 0.3f : 0.0f;
+    const float wide = f.type == T::Basalt || f.type == T::Terrace || f.type == T::Pool ? 0.85f : f.type == T::Vent || f.type == T::Cushion || f.type == T::Dune ? 0.5f : f.type == T::Skeleton ? 0.3f : 0.0f;
     if (wide == 0.0f) return size;
     if (f.type == T::Pool) { // entrances are carved afterwards and could cut a rim open (D-H3)
         std::vector<const CaveEntrance*> es;
@@ -723,7 +790,7 @@ float WorldGenerator::supportedSize(const CaveFeature& f, float size, dvec3 at, 
     for (float part : {1.0f, 0.6f, 0.36f}) {
         const float r = size * part;
         if (r < 4.0f) break;
-        const float deep = f.type == T::Vent || f.type == T::Skeleton ? EMBED : f.type == T::Cushion ? 5.0f : foot(r);
+        const float deep = f.type == T::Vent || f.type == T::Skeleton || f.type == T::Dune ? EMBED : f.type == T::Cushion ? 5.0f : foot(r);
         for (int q = 0; q < 8; ++q) {
             const float a = static_cast<float>(q) * 0.25f * PI;
             px[q] = at.x + std::cos(a) * r * wide, py[q] = at.y - static_cast<double>(deep) + 1.0, pz[q] = at.z + std::sin(a) * r * wide;
@@ -1101,6 +1168,9 @@ void WorldGenerator::drawCaveFeature(MaterialId* ws, vec3 lo, int step, const Ca
     case T::Lantern: lanterns(c, normal.y, std::min(size, room * 0.8f), m, rng); break;
     case T::Vent: vents(c, std::min(size, room * 0.8f), m, rng); break;
     case T::Geode: geode(c, normal, std::min(size, f.surface == CaveFeature::WALL ? size : room * 0.6f), m, rng); break;
+    case T::Dune: dune(c, size, std::min(size * 0.3f, room * 0.5f), m, seed); break;
+    case T::Eggs: eggs(c, normal, size, m, rng); break;
+    case T::Comb: comb(c, normal, size, m, seed); break;
     case T::Pool: pools(c, size, size > 14.0f ? rng.rangeInt(1, 3) : 1, m, rng); break;
     }
 }
