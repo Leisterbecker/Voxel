@@ -194,7 +194,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     // Regional hydrology (D27): sampled on a coarse grid of the base terrain (no detail, no rivers).
     nlohmann::json hydroDef = wg.value("hydrology", nlohmann::json::object());
     if (!planet_)
-        for (const char* key : {"shores", "bogs", "floodplain"}) hydroDef.erase(key); // D-G28, planet map only
+        for (const char* key : {"shores", "bogs", "floodplain", "valleys"}) hydroDef.erase(key); // D-G28, D-G30: planet map only
     if (!planet_) hydroDef["breachDepth"] = 0.0f; // the old lowland drains to the sea; keep it as it was
     // Waterfalls on the planet map (D-G24): the upland relief makes most brooks steep, so falls get their own,
     // stricter settings there (hydrology.waterfalls.planet overrides the keys it names).

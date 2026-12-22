@@ -250,6 +250,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Auen mit Altarmen, Auwald und Auenwiesen (D-G28)
     - [x] Trogtalseen und Karseen im Hochgebirge (D-G27)
     - [x] Verlandungszonen mit Schilfgürtel, Moore als Landschaft (D-G28)
+    - [x] Verzweigte Täler statt gerader Diagonalrinnen an Hängen (D-G30)
     - [ ] Große Ströme aus der regionalen Abflusskarte
   - [ ] Naturmonumente und Ruinen je Biom/Raum
   - [ ] Meer und Küste
