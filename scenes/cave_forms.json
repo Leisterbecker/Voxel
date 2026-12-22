@@ -11,7 +11,7 @@
     { "name": "labyrinth", "pos": [233.55, 191.3, -72.55], "look": [0, 4] },
     { "name": "lavaroehre", "pos": [-73.35, 28.6, 340.25], "look": [-158, 4] },
     { "name": "riesenkaverne", "pos": [-393.65, 16.8, -37.55], "look": [-23, 4] },
-    { "name": "schacht_mit_wendelsims", "pos": [-205.15, 189.2, 215.55], "look": [-113, 24] },
+    { "name": "schacht_mit_wendelsims", "pos": [-205.15, 186.9, 215.55], "look": [-113, 24] },
     { "name": "schichtfugenhalle", "pos": [378.55, 117.4, -15.65], "look": [22, 4] },
     { "name": "schlucht_mit_felsbruecken", "pos": [-251.75, 56.1, 351.05], "look": [90, 24] },
     { "name": "schluessellochgang", "pos": [-410.35, 103.9, -86.45], "look": [112, 4] },
