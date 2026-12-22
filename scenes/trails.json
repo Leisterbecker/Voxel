@@ -3,8 +3,8 @@
   "size": [960, 540],
   "defaults": { "hour": 10, "debugView": 0 },
   "shots": [
-    { "name": "wechsel_wald", "pos": [113.6,327.1,212.7], "look": [-25.0, -12.0] },
-    { "name": "wechsel_taiga", "pos": [-308.9,320.1,-38.7], "look": [38.0, -12.0] },
-    { "name": "wechsel_oben", "pos": [117.4,339.5,221.1], "look": [-25.0, -42.0] }
+    { "name": "wechsel_wald", "pos": [-1355.6, 294.2, -1683], "look": [-147.0, -12.0] },
+    { "name": "wechsel_taiga", "pos": [-60.1, 251.6, -1424.7], "look": [70.0, -12.0] },
+    { "name": "wechsel_oben", "pos": [-69.5, 265.8, -1421.3], "look": [70.0, -42.0] }
   ]
 }

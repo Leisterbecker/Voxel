@@ -252,6 +252,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [ ] Große Ströme aus der regionalen Abflusskarte
   - [ ] Naturmonumente und Ruinen je Biom/Raum
   - [ ] Meer und Küste
+    - [x] Start an der Küste: 9 km bis zum Meer, Mittelgebirge und Seen in der Nähe (D-G29)
 - [ ] Klimabiome mit eigener Vegetation (Wunsch des Nutzers)
   - [x] Krummholz, Tundra, Firn (D-G22)
   - [ ] Steppe, Halbwüste, Wüste
@@ -260,7 +261,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [x] Wolken in der Höhe: von oben und innen (D-W21), Stau, Gipfelwolken und Föhn nach dem Gelände (D-W23)
   - [x] Talnebel: Nebelseen je Tal, Strahlungsnebel in der Simulation (D-W24)
   - [x] Eis und Frost: zufrierende, begehbare Gewässer, Raureif, erstarrte Wasserfälle (D-W25)
-  - [ ] Eiszapfen an Dachkanten und Felsen (Wetter mit Rendering)
+  - [x] Eiszapfen an Dachkanten und Felsüberhängen (D-W26)
   - [ ] Fahnenwolken im Lee, Wolkenbänder an Flanken, dunklerer Himmel in dünner Luft (Wetter)
 - [ ] C Jahreszeiten je Ort (Wetter)
   - [x] C1 Wettersimulation nach dem Klima am Spieler: Temperatur, Jahresgang, Niederschlag, Breite für die Sonne,
@@ -329,9 +330,10 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Schwimmvögel und Stockente (Phase 2, D-C14); Ufertiere suchen das Ufer wieder auf der echten Höhe
 - [x] Watvögel und Graureiher mit Horst und Nestlingen (Phase 2, D-C16)
 - [x] Schwimmer und Biber mit Burg und Fraßspuren (Phase 2, D-C17)
+- [x] Fischotter: Tauchen nach Fisch, Rutschen, Jagd im Wasser (Phase 2, D-C18)
 - [ ] Biberburg, Fraßspuren und Damm als Worldgen-Strukturen (echte Voxel, Stau)
 - [x] Baby und Jungtier für alle Arten, Pflicht auch für künftige (D-C15)
-- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 2–5: Otter, Fische; Rothirsch, Krähe, Igel; Fledermäuse, Insekten;
+- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 2–5: Fische; Rothirsch, Krähe, Igel; Fledermäuse, Insekten;
   Wolf, Luchs)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
 - [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)
@@ -369,3 +371,10 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Eingänge über Wasser: Bachschwinden und Schlucklöcher mit Höhlenbach, Wasserfällen und Höhlensee, Seegrotten,
       Unterwasserhöhlen mit Luftkammer (D-H3, Wunsch des Nutzers)
 - [ ] Erzadern, Fundorte (Minen, Lager, Schatzräume, Katakomben), später Zwergenstädte
+
+## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)
+- [x] E0: Unterwassercode und -daten in eigene Dateien (`Underwater.cpp`, `assets/underwater.json`, D-U1), bitgleich
+- [ ] E1: Seen und Flüsse unter Wasser (Grund, Zonen, Flora, Seerosen/Laichkraut übernehmen)
+- [ ] E2: kühles Küstenmeer (Seegras, Tang, Felsriff, Muschelbank, Rippel) – am neuen Start am Meer
+- [ ] E3: Wracks und versunkene Ruinen
+- [ ] Später: warmes Meer, Tiefe (Seeberge, Gräben, Schlote, Biolumineszenz), Eismeer; Unterwassersicht mit rendering

@@ -57,7 +57,7 @@ int runAudioTest(const LaunchOptions& options) {
     materials.loadFromJson(loadAsset("materials.json"));
     StructureLibrary structures;
     structures.load(loadAsset("structures.json"), materials, worldSettings.levels, voxelSize);
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), materials, structures, voxelSize, worldSettings.levels);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), materials, structures, voxelSize, worldSettings.levels);
     JobSystem jobs(settings.value("workerThreads", 0));
     NullSink sink;
     World world(worldSettings, gen, materials, jobs, sink);
@@ -137,7 +137,7 @@ int runAudioTest(const LaunchOptions& options) {
 
         weather.update(static_cast<float>(dt), hour);
         FrostProfile frost; // frozen water carries (D-W25)
-        frost.fill(weather.state().ice, weather.state().frost);
+        frost.fill(weather.state().ice, weather.state().frost, 0.0f);
         world.setFrost(frost);
         sky.setObserver(eye * static_cast<double>(voxelSize), fogBase);
         sky.update(static_cast<float>(dt), weather.state());

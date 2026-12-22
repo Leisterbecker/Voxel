@@ -40,7 +40,7 @@ struct SurfaceBiome {
     int priority = 0;
     vec2 temperature{-10, 10}, humidity{-10, 10}, elevation{-1e9f, 1e9f};
     bool climateRestricted = false;
-    MaterialId surface = AIR, subsurface = AIR, underwater = AIR, cliff = AIR, path = AIR;
+    MaterialId surface = AIR, subsurface = AIR, underwater = AIR /* underwater.json */, cliff = AIR, path = AIR;
     float cliffSlope = 1.5f; // slope (rise per voxel) above which the cliff material shows ("cliffSlope", D-G24)
     float subsurfaceDepth = 0.6f; // meters
     std::vector<MaterialId> strata;
@@ -272,8 +272,9 @@ struct PointOfInterest {
 class WorldGenerator {
 public:
     // `caves` = assets/caves.json (cave parameters, entrances, cave noise, underground biomes).
+    // `underwater` = assets/underwater.json (everything below the water surface, D-U1).
     WorldGenerator(const nlohmann::json& worldgen, const nlohmann::json& biomes, const nlohmann::json& caves,
-                   const MaterialRegistry& materials, const StructureLibrary& structures, float voxelSize, int levels);
+                   const nlohmann::json& underwater, const MaterialRegistry& materials, const StructureLibrary& structures, float voxelSize, int levels);
     ~WorldGenerator();
 
     struct Result {
@@ -632,6 +633,8 @@ private:
     Poi buildPoi(int type, i64 cellX, i64 cellZ) const;
     bool reserved(double x, double z) const;
     void reservedCircles(double x0, double z0, double x1, double z1, std::vector<dvec3>& out) const;
+    // Below the water surface (Underwater.cpp, D-U1): bed materials of rivers, lakes and the sea.
+    void loadUnderwater(const nlohmann::json& underwater);
     // Caves and underground biomes (Caves.cpp).
     void loadCaves(const nlohmann::json& caves, const std::function<int(const std::string&)>& biomeIndex);
     // Underground region (D-H2): one jittered feature point per 3D cell; the nearest (after warping) owns a voxel.
@@ -885,6 +888,7 @@ private:
     double villageCell_ = 0;
     bool singleVillage_ = false; // only the village in singleCell_ exists (villages.single)
     i64vec2 singleCell_{0};
+    std::string singleName_;     // its name (villages.singleName), "" = by seed
     float villageChance_ = 0, villageRadius_ = 0;
     int villageHousesMin_ = 3, villageHousesMax_ = 6;
     std::vector<int> villageBiomes_;

@@ -14,7 +14,7 @@ int main(int argc, char** argv) {
     const float vs = 0.1f; const int levels = 6;
     MaterialRegistry mats; mats.loadFromJson(loadAsset("materials.json"));
     StructureLibrary st; st.load(loadAsset("structures.json"), mats, levels, vs);
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), mats, st, vs, levels);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), mats, st, vs, levels);
     const double x = atof(argv[1]), z = atof(argv[2]);
     auto s0 = gen.surfaceAt(x / vs, z / vs);
     printf("center h=%.1f biome=%s\n", s0.height * vs, gen.biomeName(s0.biome).c_str());

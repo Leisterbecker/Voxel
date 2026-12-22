@@ -67,6 +67,8 @@ struct ActionDef {
     float warn = 0.0f;        // m: while it runs with alarm, a warning call heard this far by every listening species
     float zigzag = 0.0f;      // flee (walkers): hooks of this angle (rad), alternating sides (hare)
     bool crouch = false;      // alert: press flat instead of standing up (hare in its form)
+    bool dive = false;   // swimmers, forage: fishing dives, comes up with a fish now and then
+    bool slide = false;  // swimmers, wander: climbs the bank and slides down into the water
     std::vector<std::pair<Input, Curve>> considerations;
 };
 

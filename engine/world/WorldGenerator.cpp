@@ -85,7 +85,7 @@ std::shared_ptr<const PlanetMap> sharedPlanet(const nlohmann::json& def, int see
 } // namespace
 
 WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& biomes, const nlohmann::json& caves,
-                               const MaterialRegistry& materials, const StructureLibrary& structures, float voxelSize,
+                               const nlohmann::json& underwater, const MaterialRegistry& materials, const StructureLibrary& structures, float voxelSize,
                                int levels)
     : mats_(materials), structures_(structures), voxelSize_(voxelSize), levels_(levels) {
     const float toVox = 1.0f / voxelSize;
@@ -348,8 +348,6 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     }
     {
         const auto hy = wg.value("hydrology", nlohmann::json::object());
-        riverbedMat_ = mats_.id(hy.value("riverbedMaterial", std::string("gravel")));
-        lakebedMat_ = mats_.id(hy.value("lakebedMaterial", std::string("dirt")));
         shoreHeight_ = hy.value("shoreHeight", 1.0f) * toVox;
         bogPoolDepth_ = hy.value("bogPoolDepth", 0.35f) * toVox;
         bogPoolSlope_ = hy.value("bogPoolSlope", 0.1f);
@@ -409,7 +407,6 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         s.elevation = readRange(b, "elevation", s.elevation) * toVox;
         s.surface = mats_.id(b.at("surface").get<std::string>());
         s.subsurface = mats_.id(b.value("subsurface", "dirt"));
-        s.underwater = mats_.id(b.value("underwater", "sand"));
         s.cliff = mats_.id(b.value("cliff", "stone"));
         s.cliffSlope = b.value("cliffSlope", cliffSlope_);
         s.path = mats_.id(b.value("path", "path"));
@@ -588,6 +585,9 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                   sc.elevation + (sc.tempMean + sc.tempAmp - snowWarm_) / planet_->lapseRate());
     }
 
+    // Below the water surface (Underwater.cpp, underwater.json).
+    loadUnderwater(underwater);
+
     // Caves and underground biomes (Caves.cpp, caves.json).
     loadCaves(caves, biomeIndex);
 
@@ -752,6 +752,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                 if (d < best) best = d, singleCell_ = i64vec2(cx, cz);
             }
         singleVillage_ = true;
+        singleName_ = wg["villages"].value("singleName", std::string{});
         log::info("Single village at cell {},{} ({:.0f} m from the requested place)", singleCell_.x, singleCell_.y, best * voxelSize_);
     }
     log::info("World generator ready: {} surface biomes, {} underground biomes, {} POI types", surface_.size(),
@@ -1421,7 +1422,7 @@ WorldGenerator::Village WorldGenerator::buildVillage(i64 cellX, i64 cellZ) const
     if (hi - lo > 9.0f / voxelSize_) return v;
     v.baseHeight = std::round(c.rawHeight);
     v.seed = rng.next();
-    v.name = VILLAGE_NAMES[v.seed % std::size(VILLAGE_NAMES)];
+    v.name = singleName_.empty() ? VILLAGE_NAMES[v.seed % std::size(VILLAGE_NAMES)] : singleName_;
 
     const Structure& house = structures_.get(houseStructure_);
     const int count = rng.rangeInt(villageHousesMin_, villageHousesMax_);

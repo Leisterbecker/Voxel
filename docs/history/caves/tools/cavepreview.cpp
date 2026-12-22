@@ -28,7 +28,7 @@ int main(int argc, char** argv) {
     nlohmann::json caves = loadAsset("caves.json");
     if (argc > 5 && atoi(argv[5]) != 0) // bare: the shape of the space without rooms and growth
         for (auto& u : caves["underground"]) u["features"] = nlohmann::json::array(), u.erase("rooms"), u["rock"].erase("patches");
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), caves, mats, st, 0.1f, 6);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), caves, loadAsset("underwater.json"), mats, st, 0.1f, 6);
     const int W = 720, H = 405;
     const bool far = argc > 4 && atoi(argv[4]) != 0;
     const float fall = far ? 500000.0f : 40000.0f;

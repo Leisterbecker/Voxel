@@ -121,6 +121,9 @@ struct Motion {
     dvec3 circle{0};
     float circleAngle = 0, circleRadius = 20, circleAlt = 30;
     float strike = 0;       // s left of a stab with the beak (herons) or a slap with the tail (beavers)
+    float chew = 0;         // s left of eating a fish (otters)
+    bool sliding = false;   // on the belly down the bank (otters)
+    dvec3 slideTo{0};       // where the slide ends in the water
     float speed = 0;        // m/s actually moved (animation)
     dvec3 lastPos{0};
 };

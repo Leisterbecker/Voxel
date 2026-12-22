@@ -27,7 +27,7 @@ int main(int argc, char** argv) {
     const std::string filter = argc > 6 ? argv[6] : "";
     MaterialRegistry mats; mats.loadFromJson(loadAsset("materials.json"));
     StructureLibrary st; st.load(loadAsset("structures.json"), mats, 6, 0.1f);
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), mats, st, 0.1f, 6);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), mats, st, 0.1f, 6);
     const double top = gen.surfaceAt(X, Z).height;
     std::vector<const CaveForm*> all;
     gen.formsNear(dvec3(X - half, top - deep, Z - half), dvec3(X + half, top, Z + half), all);

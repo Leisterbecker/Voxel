@@ -40,6 +40,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Pilze … an weltweiten Ankern, D-H4; Kammern mit eigenem Charakter und Herzstück, Wandbewuchs, `rooms`, D-H5,
                  Testszene `scenes/cave_rooms.json`), CaveForms (15 platzierte Raumformen und Verbindungsgänge, `forms`, D-H6,
                  Testszene `scenes/cave_forms.json`), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
+                 Underwater (alles unter dem Wasserspiegel: Grund, Unterwasserbiome, Flora, Fundorte; D-U1,
+                 `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
@@ -123,7 +125,7 @@ assets/          JSON-Daten (siehe README)
   (`pad`, `padBlend`, `padGrass`) und Ausrichtung (`face`: `downhill`/`open`); Testszene `scenes/homesteads.json`.
 * **Planetenkarte** (D-G17, `engine/world/Planet.*`, `worldgen.json` → `planet`): Torus 5000 km, 2-km-Zellen, Plattentektonik
   → Grundhöhe, Breite, Startregion. Seit D-G19 steht die Welt darauf: Grundhöhe aus `elevationAt`, Welt (0, 0) = Mitte
-  der Startzelle (≈ 315 m, 49,8° N, −z = Norden), Biome sehen die Höhe über der Umgebung (`biomeLift`), Senken werden
+  der Startzelle (≈ 244 m, 50° N, 9 km westlich der Küste, D-G29: `startCoastKm`, −z = Norden), Biome sehen die Höhe über der Umgebung (`biomeLift`), Senken werden
   durchbrochen (`hydrology.breachDepth`); Wetter liest das Klima der Karte am Spieler (D-W19). `enabled: false` = alte Welt.
   Biome aus dem Klima der Karte (D-G20, `planet.biomes`): Achsen Temperatur/Feuchte = Klima relativ zur Startregion +
   Rauschen, Baum-/Schneegrenze nach wärmstem Monat auf echter Höhe (`climateBiome`), Abfluss nach Niederschlag. Klimastufen (D-G22,
@@ -135,7 +137,7 @@ assets/          JSON-Daten (siehe README)
   Feldflur, Heide, Kiefern-Sandplatte …). Der Typ tauscht Biome fleckweise (`biomes`), verschiebt die Artenmischung
   (`vegetation`, `cover`, `add`), Mikrobiome (`patches`), Orte (`places`), Sand und Bestandsalter; Grenzen sind breite
   Übergänge. Karte `--map-layer region`, `inspect` zeigt den Raum. Nur mit Planetenkarte.
-  Nur ein Dorf (Mühlbach, `villages.single`), sonst Zivilisation nur als Ruinen.
+  Nur ein Dorf (Mühlbach, `villages.single` + `singleName`), sonst Zivilisation nur als Ruinen.
 * **Bergland** (D-G24, `massifHeight`, `planet.relief`): Täler/Rücken 3–10 km, 25 m (Ebene) bis 1800 m (Hochgebirge) nach
   Planetenhöhe und Hochlandzonen; Talnetz auf der Nulllinie des Rauschens, Grate nur oben. Altes Gebirgsrauschen × 0,2;
   Fels/Schnee aus Klima und Steilheit (`cliffSlope` je Biom). Testbilder hoher Berge mit Standardeinstellungen, nicht
@@ -265,6 +267,8 @@ assets/          JSON-Daten (siehe README)
   Höhenstufe auf der Wasseroberfläche (Zustand, keine Voxeländerung), trägt ab 6 cm (`World::blocks`/`isIce`). Wasser hat
   drei Materialien (`water` stehend, `water_flow`, `water_warm`; Feld `"freeze"`) → auf Wasser mit `isLiquid` prüfen.
   Test: `--weather frost`, `set weather.ice 0.2`, `set weather.frost 1`; `--weather-test` druckt Eis und Reif je Tag.
+  Eiszapfen (D-W26, `shaders/icicles.glsl`): `structures.json` → `"icicles"` legt Plätze unter Traufen und Überhänge
+  (Material `icicle`, sonst Luft); sichtbar nur in Ebene 0, Länge `weather.icicles`.
 * Phänologie (D-W17, `engine/world/Phenology.*`, `weather.json` → `simulation.phenology`): Laub, Herbstfärbung, Blüte,
   braunes Gras, Laubstreu als reine Funktion aus Jahreskurve der Temperatur, Höhe und Trockenheit (Gradtage);
   8 Höhenstufen im Atmosphären-Block, Leser `phenologyAt(höhe, streuung, …)` (atmosphere.glsl), CPU `WeatherSim::phenology`.

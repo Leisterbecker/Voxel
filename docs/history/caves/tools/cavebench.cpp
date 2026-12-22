@@ -25,7 +25,7 @@ int main(int argc, char** argv) {
     if (without.find("forms") != std::string::npos) caves.erase("forms");
     if (without.find("growth") != std::string::npos)
         for (auto& u : caves["underground"]) u["features"] = nlohmann::json::array(), u.erase("rooms");
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), caves, mats, st, vs, levels);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), caves, loadAsset("underwater.json"), mats, st, vs, levels);
 #endif
     std::vector<dvec2> places = {{0, 0}, {-667.2, -1485.9}, {215.3, -1383.2}};
     for (auto p : places) gen.surfaceAt(p.x / vs, p.y / vs);

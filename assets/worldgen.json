@@ -23,7 +23,8 @@
     "riftDepth": 700, "riftKm": 45, "oceanRidgeHeight": 2000, "oceanRidgeKm": 90,
     "interiorRanges": { "//": "Alte Mittelgebirge im Inneren der Kontinente (D-G20): Anteil share der Landflaeche in Zonen von maskKm, Hoehe height", "height": 1800, "share": 0.3, "maskKm": 700 },
     "hotspots": 8, "hotspotHeight": 5200, "hotspotKm": 22,
-    "startLatitude": 50, "startMinPrecip": 550,
+    "//start": "Startzelle = Welt (0, 0), D-G29: gemaessigt nahe startLatitude, Jahresniederschlag ab startMinPrecip mm, Meer in startCoastKm km Entfernung, Jahresgang ab startMinSeasons Grad (kontinental). Ohne startCoastKm gilt die alte Regel (tief im Binnenland).",
+    "startLatitude": 50, "startMinPrecip": 550, "startCoastKm": [6, 14], "startMinSeasons": 12,
     "climate": {
       "//": "Klima je Zelle (D-G18): Temperatur nach Breite und Höhe, Jahresgang nach Breite und Kontinentalität, Niederschlag aus Feuchtetransport entlang der Windgürtel",
       "equatorTemp": 27, "poleTemp": -18, "lapseRate": 6.5, "seasonalitySea": 6, "seasonalityInland": 26, "inlandKm": 1500,
@@ -56,7 +57,7 @@
     "minWidth": 1.2, "maxWidth": 16.0, "minDepth": 0.3, "maxDepth": 2.5,
     "bankWidth": 4.0, "bankHeight": 0.4, "lakeMinDepth": 0.3, "breachDepth": 30.0, "breachLength": 1200.0, "lakeMinRain": 0.45, "meander": 0.35,
     "lakeDepth": 4.0, "lakeArea": 0.01, "pondDepth": 1.2, "pondChance": 0.25,
-    "riverbedMaterial": "riverbed", "lakebedMaterial": "lakebed", "shoreHeight": 1.0, "bogPoolDepth": 0.35,
+    "shoreHeight": 1.0, "bogPoolDepth": 0.35,
     "lakeReach": 16.0, "shoreSlope": 0.6, "seamBlend": 64.0, "bogPoolSlope": 0.1,
     "waterfalls": {
       "//": "Wasserfaelle (D-G13): runs of rapids (water slope >= slope) become steps of `height` m [min, max] with flat stretches between; below each fall a plunge pool (plungeDepth m deeper, plungeWiden times wider over plungeLength m) in rock walls. The curtain (`material`, `curtain` m thick, at least one voxel per LOD) hangs from the lip to the pool, foam (`foamMaterial`) covers the pool within `foam` m. Falls of at least poiDrop m are points of interest.",
@@ -197,7 +198,8 @@
      "pad": 15, "padBlend": 10, "padGrass": 1.2, "face": "downhill", "minHeight": 2, "maxHeight": 60, "reserve": 4}
   ],
   "villages": {
-    "single": [215, -668],
+    "//": "single: nur das Dorf, das diesem Punkt (m) am naechsten liegt; singleName = sein fester Name (sonst nach Seed)",
+    "single": [-214, -1465], "singleName": "Mühlbach",
     "cellSize": 420,
     "chance": 0.75,
     "radius": 42,

@@ -26,7 +26,7 @@ int main(int argc, char** argv) {
     const std::string filter = argc > 6 ? argv[6] : "";
     MaterialRegistry mats; mats.loadFromJson(loadAsset("materials.json"));
     StructureLibrary st; st.load(loadAsset("structures.json"), mats, 6, 0.1f);
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), mats, st, 0.1f, 6);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), mats, st, 0.1f, 6);
     struct Spot { dvec3 pos; float yaw = 0, pitch = 0, score = -1, depth = 0; dvec3 aim{0.0}; bool sight = false; };
     std::map<std::pair<std::string, std::string>, std::vector<Spot>> spots; // the best few by noise alone
     std::map<std::pair<std::string, std::string>, int> seen;

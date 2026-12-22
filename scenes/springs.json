@@ -3,8 +3,8 @@
   "size": [960, 540],
   "defaults": { "hour": 11, "debugView": 0 },
   "shots": [
-    { "name": "quelltopf_taiga", "pos": [432.0,322.0,-28.0], "look": [0.0, -45.0] },
-    { "name": "quelltopf_wiese", "pos": [624.0,323.9,-264.0], "look": [0.0, -16.0] },
-    { "name": "quelltopf_birken", "pos": [-824.0,324.3,504.0], "look": [0.0, -45.0] }
+    { "name": "quelltopf_taiga", "pos": [-40.0, 263.4, -1420.0], "look": [0.0, -45.0] },
+    { "name": "quelltopf_wiese", "pos": [696.0, 243.6, -750.0], "look": [0.0, -16.0] },
+    { "name": "quelltopf_birken", "pos": [-920.0, 270.1, -662.0], "look": [180.0, -45.0] }
   ]
 }

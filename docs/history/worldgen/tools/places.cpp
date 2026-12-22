@@ -13,7 +13,7 @@ int main(int argc, char** argv) {
     const float vs = 0.1f; const int levels = 6;
     MaterialRegistry mats; mats.loadFromJson(loadAsset("materials.json"));
     StructureLibrary st; st.load(loadAsset("structures.json"), mats, levels, vs);
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), mats, st, vs, levels);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), mats, st, vs, levels);
     const double x = atof(argv[1]), z = atof(argv[2]), r = atof(argv[3]);
     const char* kinds = argc > 4 ? argv[4] : "";
     int n = 0;

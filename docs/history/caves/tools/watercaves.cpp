@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
     const size_t maxCheck = argc > 4 ? atoi(argv[4]) : 24;
     MaterialRegistry mats; mats.loadFromJson(loadAsset("materials.json"));
     StructureLibrary st; st.load(loadAsset("structures.json"), mats, 6, 0.1f);
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), mats, st, 0.1f, 6);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), mats, st, 0.1f, 6);
     const auto t0 = std::chrono::steady_clock::now();
     std::vector<const CaveEntrance*> es;
     gen.caveEntrancesNear(dvec3(X * 10, 0, Z * 10), Rm * 10, es);

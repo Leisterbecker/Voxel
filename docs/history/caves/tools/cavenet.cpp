@@ -24,7 +24,7 @@ int main(int argc, char** argv) {
     nlohmann::json caves = loadAsset("caves.json");
     if (without == "forms") caves.erase("forms");
     if (without == "net" && caves.contains("forms")) caves["forms"].erase("net");
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), caves, mats, st, 0.1f, 6);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), caves, loadAsset("underwater.json"), mats, st, 0.1f, 6);
     const double ground = gen.climateAt(X * 10, Z * 10).height;
     const int H = (bottom - top) * 2; // half metres in height
     std::vector<u8> open(size_t(N) * N * H);
