@@ -31,7 +31,7 @@ void main() {
         if (!isGrassSurface(pos)) ro = treeRestPos(ro, treeBend(ro), n, s); // light rays meet trees at rest (D-R18)
         ro += n * (0.02 * s);
         vec3 radiance = bounceRadiance(ro, n, cosineDir(n, sample2(2u)), level);
-        if (U.water.y > 0.5) radiance *= waterSkyLight((U.water.x - pos.y) * U.camPos.w); // under water (D-R19)
+        if (divingAt(px, size)) radiance *= waterSkyLight((U.water.x - pos.y) * U.camPos.w); // under water (D-R19)
         radiance += emissiveLight(ro, n, level, 4u); // lamps, crystals, lava nearby (D-R2)
         imageStore(gIndirect, blk, vec4(min(radiance, vec3(60000.0)), float(idx)));
         return;

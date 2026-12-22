@@ -229,10 +229,12 @@ private:
         WorldGenerator::WaterMedium medium, target;
         dvec3 at{1e18};
         WorldGenerator::WaterColumn column; // at the camera
-        bool known = false, under = false;
+        bool known = false;
+        float mode = 0.0f; // 0 = in the air, 1 = under water, 0.5 = close to the surface (U.water.y)
         double top = 0; // surface above the camera (voxels)
         float light = 1.0f;
     } waterView_;
+    float waterShafts_ = 1.0f; // shafts of light under water (D-R21), 0 = off
     float waterSpecks_ = 0.35f; // drifting specks under water (D-R20): share of 0.5 m cells, in clear lakes less
     TreeWind treeWind_; // after generator_: its job reads it (D-R18)
     std::unique_ptr<JobSystem> jobs_;

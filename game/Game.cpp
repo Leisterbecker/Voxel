@@ -229,6 +229,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         renderer_.mistDensity = wf->value("mist", renderer_.mistDensity);
         renderer_.caustics = wf->value("caustics", renderer_.caustics);
         waterSpecks_ = wf->value("specks", waterSpecks_);
+        waterShafts_ = wf->value("shafts", waterShafts_);
     }
     if (const auto sr = rs.find("snowRelief"); sr != rs.end() && sr->is_object()) {
         renderer_.snowRelief = sr->value("strength", renderer_.snowRelief);
@@ -437,6 +438,9 @@ void Game::updateEditing(const Input& in, const dvec3& eye, const vec3& fwd) {
     }
 }
 
+// Within this distance (m) of the surface the picture may show both sides of it: lens (WATER_LENS in water.glsl) + waves.
+static constexpr float WATERLINE_REACH = 0.25f;
+
 void Game::updateWaterView(const dvec3& eye, float dt) {
     WaterView& w = waterView_;
     if (!generator_ || !world_) return;
@@ -471,19 +475,32 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
     const bool cave = eye.y < static_cast<double>(w.column.height) - 2.0 / voxelSize_;
     w.light = cave ? 0.0f : 1.0f;
     const bool open = !cave && eye.y < static_cast<double>(w.column.water);
-    w.under = open ? wet(v) : materials_->isLiquid(world_->voxel(v));
-    if (!w.under) return;
-    if (open) {
-        // Topmost voxel of the water in this column (the level is a fraction of a voxel).
-        i64vec3 p(v.x, static_cast<i64>(std::floor(w.column.water)) + 2, v.z);
-        while (p.y > v.y && !materials_->isLiquid(world_->voxel(p))) --p.y;
-        w.top = static_cast<double>(p.y + 1);
-        if (p.y == v.y) w.top = std::max(w.top, static_cast<double>(w.column.water)); // not loaded or plants up to the top
+    w.mode = 0.0f;
+    if (open ? wet(v) : materials_->isLiquid(world_->voxel(v))) {
+        if (open) {
+            // Topmost voxel of the water in this column (the level is a fraction of a voxel).
+            i64vec3 p(v.x, static_cast<i64>(std::floor(w.column.water)) + 2, v.z);
+            while (p.y > v.y && !materials_->isLiquid(world_->voxel(p))) --p.y;
+            w.top = static_cast<double>(p.y + 1);
+            if (p.y == v.y) w.top = std::max(w.top, static_cast<double>(w.column.water)); // not loaded or plants up to the top
+        } else {
+            i64vec3 p = v;
+            while (p.y < v.y + 512 && wet(p)) ++p.y;
+            w.top = static_cast<double>(p.y);
+        }
+        w.mode = 1.0f;
     } else {
-        i64vec3 p = v;
-        while (p.y < v.y + 512 && wet(p)) ++p.y;
-        w.top = static_cast<double>(p.y);
+        // Just above the surface? Then the waterline may cross the picture (D-R21).
+        const i64 reach = static_cast<i64>(std::ceil(WATERLINE_REACH / voxelSize_));
+        for (i64 d = 1; d <= reach && w.mode == 0.0f; ++d)
+            if (materials_->isLiquid(world_->voxel(v - i64vec3(0, d, 0)))) {
+                w.top = static_cast<double>(v.y - d + 1);
+                w.mode = 0.5f;
+            }
     }
+    const double above = (eye.y - w.top) * voxelSize_;
+    if (w.mode > 0.0f && std::abs(above) < WATERLINE_REACH) w.mode = 0.5f;
+    else if (above > 0.0) w.mode = 0.0f;
 }
 
 FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time, float skyTime) {
@@ -555,7 +572,7 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
     }
     updateWaterView(eye, ImGui::GetIO().DeltaTime);
     u.water = vec4(static_cast<float>(waterView_.top - static_cast<double>(origin.y)),
-                   waterView_.under && (features & FEATURE_WATER) ? 1.0f : 0.0f, waterView_.light, 0.0f);
+                   (features & FEATURE_WATER) ? waterView_.mode : 0.0f, waterView_.light, waterShafts_);
     u.waterAbsorb = vec4(waterView_.medium.absorb, renderer_.caustics);
     u.waterScatter = vec4(waterView_.medium.scatter, waterSpecks_ * std::clamp(waterView_.medium.scatter.g / 0.18f, 0.5f, 1.6f));
     u.taa = vec4(0.0f, 0.0f, taa_ ? 1.0f : 0.0f, 0.1f);

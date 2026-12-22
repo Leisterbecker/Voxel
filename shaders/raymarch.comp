@@ -248,7 +248,11 @@ void main() {
 
     uint skip = (features & FEATURE_WATER) != 0u ? 0u : MAT_LIQUID;
     // Camera under water (D-R19): the ray sees through the water up to its surface; there it goes on by itself.
-    bool diving = U.water.y > 0.5;
+    bool diving = divingAt(px, size);
+    if (U.water.y > 0.25 && U.water.y < 0.75) { // the surface crosses the picture (D-R21): start on its side of it
+        ro += rd * (WATER_LENS / (U.camPos.w * max(dot(rd, U.camForward.xyz), 0.2)));
+        ro.y = diving ? min(ro.y, U.water.x - 0.05) : max(ro.y, U.water.x + 0.05);
+    }
     float tSurface = 1e7;
     if (diving) {
         skip = MAT_LIQUID;
@@ -353,6 +357,7 @@ void main() {
             dir = window ? up : reflect(rd, n);
             if (window) maxT = 1e7;
             else dir.y = min(dir.y, -1e-3);
+            gSunInVolume = !window && U.water.w > 0.0 && A.volume.x > 0.5;
             from = surf.xyz + vec3(0.0, window ? 0.01 : -0.01, 0.0);
         } else {
             // From above: reflection of the sky plus the bottom seen through the surface.
