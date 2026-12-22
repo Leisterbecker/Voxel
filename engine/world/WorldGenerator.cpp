@@ -1210,11 +1210,11 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         h = hs.height;
         river = hs.river;
         water = hs.water;
-        if (water <= -1e29f && river <= 0.0f) { // sinkholes and rock cities on dry ground (D-G33)
-            const float crag = crags(x, z, h, r.rock, hs.waterDist);
-            h += crag, lift += crag;
-        }
         Composed c;
+        if (water <= -1e29f && river <= 0.0f) { // sinkholes and rock cities on dry ground (D-G33)
+            c.crag = crags(x, z, h, r.rock, hs.waterDist);
+            h += c.crag, lift += c.crag;
+        }
         c.flow = hs.flow;
         c.wet = hs.wet;
         c.waterDist = hs.waterDist;
@@ -1776,7 +1776,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
     std::array<u8, NP * NP> waterKinds;
     std::array<float, NP * NP> strata;
     std::array<SiteInfo, N * N> sites;
-    std::array<float, N * N> curtains;
+    std::array<float, N * N> curtains, crags;
     std::array<u8, N * N> foams;
     std::array<u8, N * N> springs;
     const float curtainThick = std::max(curtainThick_, static_cast<float>(step));
@@ -1797,6 +1797,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             strata[k] = c.strata;
             if (i > 0 && j > 0 && i <= N && j <= N) {
                 const int o = (i - 1) + (j - 1) * N;
+                crags[o] = c.crag;
                 sites[o] = site(r, c, static_cast<double>(bx + i * step), static_cast<double>(bz + j * step));
                 curtains[o] = c.fallDist < curtainThick ? c.fallTop : -1e30f;
                 foams[o] = static_cast<u8>(std::clamp(c.foam, 0.0f, 1.0f) * 255.0f);
@@ -1844,6 +1845,11 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             const float dx = (heights[k + 1] - heights[k - 1]) * 0.5f;
             const float dz = (heights[k + NP] - heights[k - NP]) * 0.5f;
             col->slope[o] = std::sqrt(dx * dx + dz * dz) / static_cast<float>(step);
+            // Bare rock on the tops of rock towers, soil only in patches (D-G33): counts as a face of the cliff.
+            if (crags[o] > 2.0f / voxelSize_ &&
+                vnoise(static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step), 4.5f / voxelSize_, 0xC1A6) +
+                        0.4f * vnoise(static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step), 1.2f / voxelSize_, 0xC1A7) > -0.12f)
+                col->slope[o] = std::max(col->slope[o], 2.0f);
             u8 flags = 0;
             u8 extra = 0;
             col->water[o] = waters[k];
@@ -1972,6 +1978,8 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 const Composed c = compose(raw, x, z, false);
                 const float waterTop = std::max(seaLevel_, c.water);
                 const bool wet = c.rawHeight < waterTop + 0.3f / voxelSize_ || c.river > 0.3f;
+                // Few trees find a hold on rock towers (D-G33).
+                if (c.crag > 2.0f / voxelSize_ && layer.role != 0 && hashToFloat(hash2(static_cast<i64>(x), static_cast<i64>(z), 0xC1A8)) < 0.75f) continue;
                 const SurfaceBiome& biome = surface_[c.biome];
                 float acc = 0.0f;
                 int chosen = -1;

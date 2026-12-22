@@ -543,6 +543,7 @@ private:
                                // (pointsOfInterest min/maxHeight) are measured above it
         float fallTop = -1e30f, fallDist = 1e9f, foam = 0.0f; // waterfall curtain and pool foam (D-G13)
         float spring = 0.0f;                                  // karst spring pot and rim (D-G14)
+        float crag = 0.0f;    // voxels: height of a rock tower, < 0 depth of a sinkhole (D-G33)
         u8 waterKind = 0;     // 0 none/sea, 1 river, 2 lake/pond/bog pool
         // Hydrology context for site conditions (D-G5)
         float flow = 0.0f, wet = 0.0f, waterDist = 1e9f, scree = 0.0f; // waterDist in voxels
@@ -1017,6 +1018,7 @@ private:
     // Single landforms of the rock provinces (D-G33, Landforms.cpp).
     struct LandformParams { // lengths in voxels
         double volcanoCell = 0, drumlinCell = 0, holeCell = 0; // 0 = off
+        float volcanoScale = 1, volcanoShare = 0;
         float maarShare = 0.4f, craterShare = 0.35f;
         vec2 coneRadius{0}, coneSlope{0}, maarRadius{0}, maarDepth{0}, maarRim{0};
         vec2 drumlinHeight{0}, drumlinLength{0}, drumlinWidth{0}; // width as share of the length

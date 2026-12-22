@@ -202,9 +202,9 @@
     { "id": "uw_column_hall", "//": "versunkene Säulenhalle mit Meeresgöttin (D-U6)", "generator": "uw_column_hall", "variants": 4, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 0.15 },
     { "id": "uw_treasure_chest", "//": "Schatztruhe (D-U6, selten)", "generator": "uw_treasure_chest", "variants": 4, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 0.5 },
     { "id": "uw_cargo", "//": "Treibgut: Fässer, Kisten, Anker (D-U6)", "generator": "uw_cargo", "variants": 8, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 0.4 },
-    { "id": "tor", "//": "Felsburg aus Wollsackblöcken (D-G33)", "localRock": true, "icicles": 0.3, "generator": "tor", "variants": 8, "sink": 0.2, "params": { "stone": "stone", "stoneAlt": "stone_dark" } },
+    { "id": "tor", "//": "Felsburg aus Wollsackblöcken (D-G33)", "localRock": true, "icicles": 0.3, "generator": "tor", "variants": 8, "sink": 0.2, "params": { "stone": "stone", "stoneAlt": "stone_dark", "height": [6, 14], "block": [1.9, 3.3] } },
     { "id": "tor_small", "//": "Kleiner Wollsackfelsen (D-G33)", "localRock": true, "generator": "tor", "variants": 6, "sink": 0.2, "params": { "stone": "stone", "stoneAlt": "stone_dark", "pillars": [1, 2], "height": [2.2, 4.5], "block": [1.0, 1.7] } },
-    { "id": "rock_block", "//": "Blockmeer: gerundete Blöcke (D-G33)", "localRock": true, "generator": "erratic", "variants": 10, "sink": 0.25, "params": { "stone": "stone", "stoneAlt": "stone_dark", "size": [0.7, 1.9], "splitChance": 0.06, "mossAmount": 0.45 } },
+    { "id": "rock_block", "//": "Blockmeer: gerundete Blöcke (D-G33)", "localRock": true, "generator": "erratic", "variants": 10, "sink": 0.0, "params": { "stone": "stone", "stoneAlt": "stone_dark", "tall": [0.65, 0.95], "size": [0.6, 1.9], "splitChance": 0.06, "mossAmount": 0.45 } },
     { "id": "basalt_columns", "//": "Basaltsäulen (D-G33)", "icicles": 0.3, "generator": "basalt_columns", "variants": 5, "sink": 0.3, "params": {} }
   ]
 }

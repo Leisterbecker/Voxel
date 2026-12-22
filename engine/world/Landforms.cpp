@@ -32,6 +32,7 @@ void WorldGenerator::loadLandforms(const nlohmann::json& def) {
     if (def.contains("volcanoes")) {
         const auto& v = def["volcanoes"];
         p.volcanoCell = v.value("cellSize", 2600.0) * toVox;
+        p.volcanoScale = v.value("fieldScale", 9000.0f) * toVox, p.volcanoShare = v.value("fieldShare", 0.4f);
         p.maarShare = v.value("maarShare", 0.4f), p.craterShare = v.value("craterShare", 0.35f);
         p.coneRadius = range(v, "coneRadius", {260, 700}) * toVox, p.coneSlope = range(v, "coneSlope", {0.24f, 0.42f});
         p.maarRadius = range(v, "maarRadius", {110, 380}) * toVox, p.maarDepth = range(v, "maarDepth", {35, 80}) * toVox;
@@ -79,7 +80,10 @@ const WorldGenerator::Volcano& WorldGenerator::volcano(i64 cx, i64 cz) const {
     if (volcanoCandidate(cx, cz, v->center)) {
         Rng rng(hashCombine(volcanoKey(cx, cz) ^ static_cast<u64>(seed_), 7));
         const float share = rocks_[rockTypeAt(v->center.x, v->center.y)].volcanoes;
-        if (rng.uniform() < share) {
+        // Volcanic fields: many vents close together, single ones far apart in between.
+        const float n = vnoise(v->center.x, v->center.y, p.volcanoScale, 0x701D) + 0.3f * vnoise(v->center.x, v->center.y, p.volcanoScale * 0.35f, 0x701E);
+        const float t = shareThreshold(p.volcanoShare);
+        if (rng.uniform() < share * (0.08f + 0.92f * smoothstep(t - 0.1f, t + 0.25f, n))) {
             const Raw raw = sampleRaw(v->center.x, v->center.y, false);
             float mm;
             v->base = baseHeight(raw, mm);
@@ -253,8 +257,8 @@ float WorldGenerator::rockCity(double x, double z, float amount) const {
     const float t = amount * smoothstep(thr - 0.02f, thr + 0.3f, n); // 0 outside .. 1 heart of the city
     if (t <= 0.03f) return 0.0f;
     // Two sets of joints, a little curved, crossing at right angles (rotated against the grid).
-    const float bx = 5.0f * mpv * vnoise(x, z, 55.0f * mpv, 0xC173) + 0.9f * mpv * vnoise(x, z, 7.0f * mpv, 0xC174);
-    const float bz = 5.0f * mpv * vnoise(x, z, 55.0f * mpv, 0xC175) + 0.9f * mpv * vnoise(x, z, 7.0f * mpv, 0xC176);
+    const float bx = 11.0f * mpv * vnoise(x, z, 85.0f * mpv, 0xC173) + 0.9f * mpv * vnoise(x, z, 7.0f * mpv, 0xC174);
+    const float bz = 11.0f * mpv * vnoise(x, z, 85.0f * mpv, 0xC175) + 0.9f * mpv * vnoise(x, z, 7.0f * mpv, 0xC176);
     constexpr double CA = 0.8290375, SA = 0.5591929; // 34 degrees
     const double u = (x * CA + z * SA) + bx, v = (z * CA - x * SA) + bz;
     struct Strip {
@@ -262,11 +266,12 @@ float WorldGenerator::rockCity(double x, double z, float amount) const {
         float dist; // to the edge of the block (voxels), negative in the alley
     };
     auto strip = [&](double c, float size, u64 salt) {
-        auto line = [&](i64 i) { return (static_cast<double>(i) + 0.32 * (hashToFloat(hash2(i, 0, salt)) - 0.5) * 2.0) * size; };
+        auto line = [&](i64 i) { return (static_cast<double>(i) + 0.4 * (hashToFloat(hash2(i, 0, salt)) - 0.5) * 2.0) * size; };
         auto half = [&](i64 i) {
             const float r = hashToFloat(hash2(i, 1, salt));
-            if (r < 0.14f) return 0.0f; // closed joint
-            return 0.5f * glm::mix(p.cityAlley.x, p.cityAlley.y, r * r) + (1.0f - t) * (1.0f - t) * size * 0.32f; // the rim dissolves into single towers
+            // Joints open and close along their length: alleys, dead ends, places where two blocks grew together.
+            const float open = smoothstep(-0.55f, 0.05f, vnoise(x, z, 38.0f * mpv, hash2(i, 2, salt)));
+            return open * glm::mix(p.cityAlley.x, p.cityAlley.y, r * r) * 0.5f + (1.0f - t) * (1.0f - t) * size * 0.32f; // the rim dissolves into single towers
         };
         i64 i = static_cast<i64>(std::floor(c / size));
         if (c < line(i)) --i;
