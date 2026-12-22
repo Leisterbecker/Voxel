@@ -56,6 +56,7 @@ creatures::CreatureContext Game::creatureContext(float dt, double time) const {
     c.playerSneaking = pc.sneaking;
     c.playerFlying = pc.flying;
     c.playerEntity = player_;
+    c.season = renderer_.yearPhase; // as the vegetation shows it: calendar in the game, midsummer in scripts
     return c;
 }
 
@@ -204,6 +205,13 @@ void Game::registerCreatureCommands() {
         [this] { return std::format("{:g}", creatures_ ? creatures_->densityScale : 0.0f); },
         [this](const std::string& s) {
             if (creatures_) creatures_->densityScale = std::clamp(std::stof(s), 0.0f, 10.0f);
+            return creatures_ != nullptr;
+        });
+    c.addVar(
+        "creatures.season", "Jahresphase fuer Tiere (0 Mittwinter, 0.5 Hochsommer, 0.78 Brunft; -1 = Kalender)",
+        [this] { return std::format("{:g}", creatures_ ? creatures_->seasonOverride : -1.0f); },
+        [this](const std::string& s) {
+            if (creatures_) creatures_->seasonOverride = std::stof(s);
             return creatures_ != nullptr;
         });
     c.addVar(

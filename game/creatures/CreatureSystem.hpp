@@ -49,6 +49,7 @@ struct CreatureContext {
     dvec3 playerVelocity{0}; // voxels/s
     bool playerSneaking = false;
     bool playerFlying = false;
+    float season = 0.5f; // year phase at the place: 0 midwinter, 0.25 spring, 0.5 midsummer, 0.75 autumn
     entt::entity playerEntity = entt::null;
 };
 
@@ -83,11 +84,13 @@ public:
     bool enabled = true;
     float densityScale = 1.0f; // console: creatures.density
     bool debug = false;        // labels in the overlay
+    float seasonOverride = -1.0f; // console: creatures.season (0..1, -1 = calendar)
     bool ignorePlayer = false; // console: creatures.ignorePlayer (screenshots, watching behaviour up close)
 
     const CreatureConfig& config() const { return cfg_; }
     const SpeciesDef& species(int i) const { return cfg_.species[i]; }
-    const CreatureModel& model(const Creature& c) const { return models_[c.species][c.model]; }
+    const CreatureModel& model(const Creature& c) const { return models_[c.species][drawModel(c)]; }
+    static int drawModel(const Creature& c) { return c.coat >= 0 ? c.coat : c.model; }
     const std::vector<CreatureModel>& models(int species) const { return models_[species]; }
     size_t count() const { return count_; }
     std::string describe(entt::registry& registry, entt::entity e) const; // one-line status
@@ -146,6 +149,7 @@ public:
     const HomeStats& homeStats() const { return homeStats_; }
     // Mouse leaps (D-C9 extended): started, caught.
     int leaps() const { return leaps_; }
+    int sparFights() const { return sparFights_; }
     // Warning calls (D-C12): frames with a caller, alarms raised in listeners by a call.
     int warnCalls() const { return warnCalls_; }
     int warnHeard() const { return warnHeard_; }
@@ -194,7 +198,8 @@ private:
     bool clearOfReeds(const CreatureContext& ctx, dvec3 surface) const; // no plants above the water around this spot
     bool findOpenWater(const CreatureContext& ctx, dvec3 around, double radius, double minDepth, u64 seed, dvec3 away, dvec3& water) const;
     // Nearest mud wallow (worldgen ground flags, D-C8) within radius; cached per 16-m home cell for the whole group.
-    bool findMud(const CreatureContext& ctx, dvec3 around, double radius, dvec3& mud);
+    // Returns false while the search is still running (a slice of ~1.5 ms per call, one per frame).
+    bool findMud(const CreatureContext& ctx, dvec3 around, double radius, bool& found, dvec3& mud);
     // Home entrance (HomeDef) around a point: nearest ground spot beside a `near` material, else in the open.
     bool findHome(const CreatureContext& ctx, int species, dvec3 around, u64 seed, Home& home) const;
     bool findLodge(const CreatureContext& ctx, int species, dvec3 around, u64 seed, Home& home) const;
@@ -239,6 +244,7 @@ private:
         float speed;      // m/s
         float eyeHeight;  // m
         Age age;
+        bool male;
     };
     std::vector<Neighbor> neighbors_;
     // Warning calls (D-C12): animals in a `warn` action with alarm, collected once per frame.
@@ -257,7 +263,7 @@ private:
     std::vector<entt::entity> caught_;
     std::vector<CatchCount> catchCounts_;
     HomeStats homeStats_;
-    int leaps_ = 0, leapCatches_ = 0;
+    int leaps_ = 0, leapCatches_ = 0, sparFights_ = 0;
     void senseCreatures(entt::registry& reg, const CreatureContext& ctx, entt::entity e, float light);
     void catchPrey(entt::registry& reg, entt::entity hunter, entt::entity prey);
 
@@ -269,10 +275,12 @@ private:
     };
     std::unordered_map<u64, CellRecord> cellRecords_;
     struct MudSpot {
-        bool found = false;
+        bool found = false, done = false, wet = false;
         dvec3 pos{0};
+        double distance = 1e30, radius = 0; // best hit so far, next ring (the search is spread over frames)
     };
     std::unordered_map<u64, MudSpot> mudCache_;
+    int mudSlices_ = 0; // slices of mud searches done this frame
     int mudSearches_ = 0;
     double mudSearchMs_ = 0;
     float smallRadius_ = 0; // largest spawnRadius of the small-animal layer (2)
