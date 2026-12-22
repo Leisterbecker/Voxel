@@ -58,7 +58,7 @@ int main(int argc, char** argv) {
             ++valid;
             const auto s = gen.surfaceAt(p.center.x, p.center.z);
             const auto& m = p.members[0];
-            printf("%-17s %9.1f %7.1f %9.1f rot %d n %zu v %d  %-14s %-10s water %.1f\n", d.kind.c_str(), m.anchor.x / 10.0, m.anchor.y / 10.0, m.anchor.z / 10.0, m.rotation, p.members.size(), m.variant,
+            printf("%-17s %9.1f %7.1f %9.1f rot %d n %zu v %d  %-14s %-10s water %.1f\n", d.kind.c_str(), m.anchor.x / 10.0, m.anchor.y / 10.0, m.anchor.z / 10.0, m.rotation, p.members.size() * 100 + p.apron.size(), m.variant,
                    gen.surface_[s.biome].name.c_str(), gen.rockMap_->type(gen.rockTypeAt(p.center.x, p.center.z)).name.c_str(), s.water / 10);
         }
         printf("# %s: %d of %lld cells, one per %.1f km2\n", d.kind.c_str(), valid, (long long)n, valid ? n * d.cellSize * d.cellSize / 1e8 / valid : 0.0);

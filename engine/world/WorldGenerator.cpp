@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
+#include <future>
 #include <nlohmann/json.hpp>
 #include <numbers>
 #include <stdexcept>
@@ -688,13 +690,38 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                 d.seekGap = sk.value("gap", 0.0f) * toVox;
                 d.prominence = sk.value("prominence", 0.0f) * toVox;
             }
+            if (planet_) { // embedding (D-G36)
+                d.clear = vec3(p.value("reserve", 10.0f) + 2.0f, 0.8f, 0.2f);
+                if (p.contains("clear")) d.clear = vec3(p["clear"][0].get<float>(), p["clear"][1].get<float>(), p["clear"][2].get<float>());
+                d.clear *= toVox;
+                d.relief = p.value("padRelief", 0.35f) * toVox;
+                d.path = p.value("path", 0.0) * toVox;
+                if (d.seek != PoiDef::Seek::Stream) d.padBlend *= 1.7f; // slopes instead of steps need room
+                if (p.contains("apron"))
+                    for (const auto& a : p["apron"]) {
+                        PoiDef::Apron ap;
+                        ap.structure = structureIndex(a.at("structure").get<std::string>());
+                        ap.count = ivec2(a["count"][0].get<int>(), a["count"][1].get<int>());
+                        ap.distance = vec2(a["distance"][0].get<float>(), a["distance"][1].get<float>()) * toVox;
+                        d.apron.push_back(ap);
+                    }
+                if (p.contains("lane")) {
+                    d.lane = true;
+                    d.laneSpacing = p["lane"].at("spacing").get<double>() * toVox;
+                    d.laneSetback = p["lane"].at("setback").get<double>() * toVox;
+                    if (p["lane"].contains("center")) d.centerpiece = structureIndex(p["lane"]["center"].get<std::string>());
+                }
+            }
+            if (d.path > 0 || d.lane) pathPoiTypes_.push_back(static_cast<int>(poiDefs_.size()));
             for (int si : d.structures) d.reach = std::max(d.reach, static_cast<double>(structures.get(si).radiusMeters) * toVox);
-            d.reach += d.spread + d.seekRadius + d.seekGap + d.reserve + d.pad + d.padBlend + 16.0;
+            d.reach += d.spread + d.seekRadius + d.seekGap + std::max(d.reserve, d.clear.x) + d.pad + d.padBlend + d.path + 16.0;
             if (d.spread * 2.0 > d.cellSize) throw std::runtime_error("pointsOfInterest: spread must be at most half the cellSize");
-            if (d.pad > 0 && (d.count.x != 1 || d.count.y != 1)) throw std::runtime_error("pointsOfInterest: a pad needs a single member");
+            if (d.pad > 0 && !p.contains("lane") && (d.count.x != 1 || d.count.y != 1)) throw std::runtime_error("pointsOfInterest: a pad needs a single member");
             if (d.pad > 0) padPoiTypes_.push_back(static_cast<int>(poiDefs_.size()));
             poiDefs_.push_back(d);
         }
+
+    if (planet_) buildFootprints();
 
     // Villages.
     if (wg.contains("villages")) {
@@ -1453,9 +1480,27 @@ float WorldGenerator::settle(float h, double x, double z, bool* onPath, bool* in
     return applyPads(h, x, z, pads);
 }
 
-float WorldGenerator::applyPads(float h, double x, double z, const std::vector<Pad>& pads, float* grass) {
+float WorldGenerator::applyPads(float h, double x, double z, const std::vector<Pad>& pads, float* grass) const {
     for (const Pad& p : pads) {
         const float d = static_cast<float>(glm::length(dvec2(x, z) - p.center));
+        if (p.natural) {
+            // Embedded ground (D-G36): an uneven outline; outside it the terrain may leave the level of the place ever more
+            // steeply the farther away it is, so a cut or a fill ends in a slope. Small mounds bury the foot of walls.
+            if (d > (p.radius + p.blend) * 1.25f) continue;
+            const float n = vnoise(x, z, 8.0f / voxelSize_, 0xE0B1), fine = vnoise(x, z, 2.6f / voxelSize_, 0xE0B2);
+            const float t = (d * (1.0f + 0.15f * n) - p.radius) * voxelSize_, blend = p.blend * voxelSize_;
+            if (t >= blend) continue;
+            const float rim = 0.45f + 0.55f * smoothstep(p.radius * 0.35f, p.radius, d);
+            const float level = p.height + p.relief * rim * std::clamp(0.75f * fine + 0.5f * n + 0.15f, 0.0f, 1.0f);
+            float to = level;
+            if (t > 0.0f) {
+                const float room = (0.2f * t + 0.03f * t * t) / voxelSize_ + 0.01f;
+                to = glm::mix(level + room * std::tanh((h - level) / room), h, smoothstep(0.7f, 1.0f, t / blend));
+            }
+            h = to;
+            if (grass) *grass *= glm::mix(1.0f, p.grass, 1.0f - smoothstep(-p.radius * voxelSize_ * 0.4f, 0.3f * blend, t));
+            continue;
+        }
         const float w = 1.0f - smoothstep(p.radius, p.radius + p.blend, d);
         if (w <= 0.0f) continue;
         h = glm::mix(h, p.height, w);
@@ -1467,7 +1512,7 @@ float WorldGenerator::applyPads(float h, double x, double z, const std::vector<P
 void WorldGenerator::padsNear(double x0, double z0, double x1, double z1, std::vector<Pad>& out) const {
     for (int t : padPoiTypes_) {
         const PoiDef& d = poiDefs_[t];
-        const double m = d.pad + d.padBlend;
+        const double m = (d.pad + d.padBlend) * 1.25 + d.spread * 2.0;
         const i64 cx0 = static_cast<i64>(std::floor((x0 - m) / d.cellSize)), cx1 = static_cast<i64>(std::floor((x1 + m) / d.cellSize));
         const i64 cz0 = static_cast<i64>(std::floor((z0 - m) / d.cellSize)), cz1 = static_cast<i64>(std::floor((z1 + m) / d.cellSize));
         for (i64 cz = cz0; cz <= cz1; ++cz)
@@ -1475,11 +1520,39 @@ void WorldGenerator::padsNear(double x0, double z0, double x1, double z1, std::v
                 if (!poiReaches(t, cx, cz, x0, z0, x1, z1)) continue;
                 const Poi& p = poi(t, cx, cz);
                 if (!p.valid) continue;
-                const dvec2 c(p.members[0].anchor.x, p.members[0].anchor.z);
-                if (c.x + m < x0 || c.x - m > x1 || c.y + m < z0 || c.y - m > z1) continue;
-                out.push_back({c, p.padHeight, d.pad, d.padBlend, d.padGrass});
+                for (const Pad& pad : p.pads) {
+                    const double r = (pad.radius + pad.blend) * (pad.natural ? 1.25 : 1.0);
+                    if (pad.center.x + r < x0 || pad.center.x - r > x1 || pad.center.y + r < z0 || pad.center.y - r > z1) continue;
+                    out.push_back(pad);
+                }
             }
     }
+}
+
+void WorldGenerator::poiPathsNear(double x0, double z0, double x1, double z1, Segments& out) const {
+    for (int t : pathPoiTypes_) {
+        const PoiDef& d = poiDefs_[t];
+        const double m = d.reach;
+        const i64 cx0 = static_cast<i64>(std::floor((x0 - m) / d.cellSize)), cx1 = static_cast<i64>(std::floor((x1 + m) / d.cellSize));
+        const i64 cz0 = static_cast<i64>(std::floor((z0 - m) / d.cellSize)), cz1 = static_cast<i64>(std::floor((z1 + m) / d.cellSize));
+        const double w = 3.0 / voxelSize_;
+        for (i64 cz = cz0; cz <= cz1; ++cz)
+            for (i64 cx = cx0; cx <= cx1; ++cx) {
+                if (!poiReaches(t, cx, cz, x0, z0, x1, z1)) continue;
+                const Poi& p = poi(t, cx, cz);
+                if (!p.valid) continue;
+                for (const auto& [a, b] : p.paths)
+                    if (std::max(a.x, b.x) + w >= x0 && std::min(a.x, b.x) - w <= x1 && std::max(a.y, b.y) + w >= z0 && std::min(a.y, b.y) - w <= z1)
+                        out.push_back({a, b});
+            }
+    }
+}
+
+float WorldGenerator::poiPathDistance(const Segments& paths, double x, double z) const {
+    double best = 1e9;
+    for (const auto& [a, b] : paths) best = std::min(best, distToSegment({x, z}, a, b));
+    // Uneven edges, and the track narrows in places.
+    return static_cast<float>(best) * (1.0f + 0.25f * vnoise(x, z, 4.0f / voxelSize_, 0xE0B3));
 }
 
 // Rotation (0..3) that turns a model's front (-Z) towards open land or downhill (D-G15); -1 = keep the random one.
@@ -1766,6 +1839,11 @@ WorldGenerator::Poi WorldGenerator::buildPoi(int type, i64 cellX, i64 cellZ) con
     // Members: one at the center, or a field of several in a few loose groups.
     // Single landmarks draw their random numbers exactly as before fields existed (variant, rotation), so existing
     // towers, stone circles etc. keep their look.
+    if (d.lane && planet_) {
+        layLane(p, d, c, rng);
+        if (p.valid) surroundPoi(p, d, cellX, cellZ, rng);
+        return p;
+    }
     const int count = d.count.x >= d.count.y ? d.count.x : rng.rangeInt(d.count.x, d.count.y);
     std::vector<dvec2> groups;
     if (count > 1) {
@@ -1817,7 +1895,7 @@ WorldGenerator::Poi WorldGenerator::buildPoi(int type, i64 cellX, i64 cellZ) con
         if (d.face == 3 && glm::length(towards) > 0.0) pl.rotation = faceRotation(1, mx, mz, vec2(-towards));
         else if (d.face != 0)
             if (const int r = faceRotation(d.face, mx, mz, mc.gradient); r >= 0) pl.rotation = r;
-        if (d.pad > 0) p.padHeight = ground;
+        if (d.pad > 0) p.pads.push_back({dvec2(static_cast<double>(static_cast<i64>(mx)), static_cast<double>(static_cast<i64>(mz))), ground, d.pad, d.padBlend, d.padGrass, d.relief, planet_ != nullptr});
         pl.anchor = i64vec3(static_cast<i64>(mx), static_cast<i64>(std::ceil(ground - 0.5f)) - s.sink, static_cast<i64>(mz));
         if (mossOn_ != AIR) {
             if (!haveSite) si = site(raw, c, x, z), haveSite = true;
@@ -1829,7 +1907,194 @@ WorldGenerator::Poi WorldGenerator::buildPoi(int type, i64 cellX, i64 cellZ) con
         p.extent = std::max(p.extent, static_cast<float>(glm::length(dvec2(mx - x, mz - z)) + rad + d.reserve));
     }
     p.valid = !p.members.empty();
+    if (p.valid && planet_) surroundPoi(p, d, cellX, cellZ, rng);
     return p;
+}
+
+constexpr float FOOT_CELL = 0.4f; // m
+
+// Ground plans of the models that places use (D-G36): columns with anything solid between the ground and 2.2 m.
+void WorldGenerator::buildFootprints() {
+    std::vector<int> ids;
+    for (const PoiDef& d : poiDefs_) {
+        for (int s : d.structures) ids.push_back(s);
+        if (d.centerpiece >= 0) ids.push_back(d.centerpiece);
+    }
+    std::sort(ids.begin(), ids.end());
+    ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+    std::vector<std::vector<Footprint>> made(ids.size());
+    std::atomic<size_t> next{0};
+    const int cell = std::max(1, static_cast<int>(std::lround(FOOT_CELL / voxelSize_)));
+    const int high = static_cast<int>(std::ceil(2.2f / voxelSize_));
+    auto worker = [&] {
+        for (size_t i; (i = next.fetch_add(1)) < ids.size();)
+            for (const StructureVariant& v : structures_.get(ids[i]).variants) {
+                const VoxelModel& m = v.mips[0];
+                const ivec3 sz = m.size(), a = m.anchor();
+                Footprint f;
+                f.size = ivec2((sz.x + cell - 1) / cell, (sz.z + cell - 1) / cell);
+                f.anchor = ivec2(a.x, a.z); // voxels
+                f.dist.assign(static_cast<size_t>(f.size.x) * f.size.y, 255);
+                for (int z = 0; z < sz.z; ++z)
+                    for (int x = 0; x < sz.x; ++x) {
+                        u8& d = f.dist[x / cell + static_cast<size_t>(z / cell) * f.size.x];
+                        if (d == 0) continue;
+                        for (int y = a.y; y < std::min(sz.y, a.y + high); ++y) {
+                            if (m.brickEmpty(x >> 3, y >> 3, z >> 3)) { y |= 7; continue; }
+                            const MaterialId mat = m.get(x, y, z);
+                            if (mat != AIR && !mats_.isPlant(mat)) { d = 0; break; }
+                        }
+                    }
+                // Two-pass city/diagonal distance, in cells.
+                const auto at = [&](int x, int z) -> int { return x < 0 || z < 0 || x >= f.size.x || z >= f.size.y ? 255 : f.dist[x + static_cast<size_t>(z) * f.size.x]; };
+                const auto relax = [&](int x, int z, int dx) {
+                    int d = at(x, z);
+                    const int dz = dx; // direction of the pass
+                    d = std::min({d, at(x + dx, z) + 1, at(x, z + dz) + 1, at(x + dx, z + dz) + 1, at(x - dx, z + dz) + 1});
+                    f.dist[x + static_cast<size_t>(z) * f.size.x] = static_cast<u8>(std::min(d, 255));
+                };
+                for (int z = 0; z < f.size.y; ++z)
+                    for (int x = 0; x < f.size.x; ++x) relax(x, z, -1);
+                for (int z = f.size.y - 1; z >= 0; --z)
+                    for (int x = f.size.x - 1; x >= 0; --x) relax(x, z, 1);
+                made[i].push_back(std::move(f));
+            }
+    };
+    {
+        const unsigned threads = std::clamp(std::thread::hardware_concurrency(), 1u, 8u);
+        std::vector<std::future<void>> pool;
+        for (unsigned t = 1; t < threads; ++t) pool.push_back(std::async(std::launch::async, worker));
+        worker();
+        for (auto& f : pool) f.get();
+    }
+    for (size_t i = 0; i < ids.size(); ++i) footprints_[ids[i]] = std::move(made[i]);
+}
+
+// Distance (voxels) from a point to the solid parts of a placed model; outside its box a lower bound plus the way to it.
+float WorldGenerator::footprintDistance(const Placement& p, double x, double z) const {
+    const auto it = footprints_.find(p.structure);
+    if (it == footprints_.end()) return 0.0f;
+    const Footprint& f = it->second[p.variant];
+    const float cell = std::max(1.0f, std::round(FOOT_CELL / voxelSize_));
+    const ivec2 l = inverseRotateXZ(static_cast<int>(std::floor(x)) - static_cast<int>(p.anchor.x), static_cast<int>(std::floor(z)) - static_cast<int>(p.anchor.z), p.rotation) + f.anchor;
+    const vec2 c = vec2(l) / cell;
+    const vec2 q = glm::clamp(c, vec2(0.0f), vec2(f.size) - 1.0f);
+    const float inside = f.dist[static_cast<int>(q.x) + static_cast<size_t>(q.y) * f.size.x];
+    return (inside + glm::length(c - q)) * cell;
+}
+
+// Everything that ties a place to its surroundings (D-G36): fallen stones and rubble that lie on the real ground around
+// it, denser towards the walls, and an old track from its front to the next one.
+void WorldGenerator::surroundPoi(Poi& p, const PoiDef& d, i64 cellX, i64 cellZ, Rng& rng) const {
+    const auto groundAtPoint = [&](double x, double z, Composed& c) {
+        c = compose(sampleRaw(x, z), x, z, false);
+        return applyPads(c.rawHeight, x, z, p.pads);
+    };
+    static const dvec2 fronts[4] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+    if (d.path > 0.0) {
+        const Placement& m = p.members[0];
+        const dvec2 a(m.anchor.x, m.anchor.z), f = fronts[m.rotation];
+        dvec2 from = a;
+        while (footprintDistance(m, from.x, from.y) < 4.0f || glm::length(from - a) < d.pad * 0.5) {
+            from += f * (0.5 / voxelSize_);
+            if (glm::length(from - a) > structures_.get(m.structure).radiusMeters / voxelSize_ * 1.3) break;
+        }
+        PoiDef track;
+        track.cellSize = d.cellSize, track.seek = PoiDef::Seek::Track, track.seekRadius = d.path;
+        double x = from.x + f.x * d.path * 0.35, z = from.y + f.y * d.path * 0.35;
+        dvec2 towards(0.0);
+        const bool found = seekPoi(track, cellX, cellZ, x, z, towards);
+        const dvec2 to(x, z), side(-(to - from).y, (to - from).x);
+        dvec2 prev = from;
+        const int n = 6;
+        const float bend = rng.range(-0.16f, 0.16f), wave = rng.range(-0.07f, 0.07f);
+        for (int i = 1; i <= n; ++i) {
+            const double t = static_cast<double>(i) / n;
+            const dvec2 q = glm::mix(from, to, t) + side * (std::sin(t * 3.14159) * bend + std::sin(t * 6.28318) * wave);
+            Composed c = compose(sampleRaw(q.x, q.y), q.x, q.y, false);
+            if (c.rawHeight < std::max(seaLevel_, c.water) + 0.3f / voxelSize_) break; // ends at the water
+            p.paths.push_back({prev, q});
+            prev = q;
+            if (!found && i >= n - 1) break;
+        }
+        for (const auto& [u, v] : p.paths) p.extent = std::max(p.extent, static_cast<float>(glm::length(v - dvec2(p.center.x, p.center.z))));
+    }
+    for (const PoiDef::Apron& ap : d.apron) {
+        const Structure& s = structures_.get(ap.structure);
+        const int count = rng.rangeInt(ap.count.x, ap.count.y);
+        for (int i = 0; i < count; ++i) {
+            const Placement& host = p.members[rng.next() % p.members.size()];
+            const double r = structures_.get(host.structure).radiusMeters / voxelSize_ + ap.distance.y;
+            const float want = glm::mix(ap.distance.x, ap.distance.y, rng.uniform() * rng.uniform()); // most of them close
+            for (int attempt = 0; attempt < 24; ++attempt) {
+                const double x = static_cast<double>(host.anchor.x) + rng.range(-1.0f, 1.0f) * r, z = static_cast<double>(host.anchor.z) + rng.range(-1.0f, 1.0f) * r;
+                if (std::abs(footprintDistance(host, x, z) - want) > 5.0f) continue;
+                bool clash = poiPathDistance(p.paths, x, z) < 1.2f / voxelSize_;
+                for (const Placement& o : p.members) clash |= &o != &host && footprintDistance(o, x, z) < ap.distance.x;
+                Composed c;
+                const float h = groundAtPoint(x, z, c);
+                if (clash || h < std::max(seaLevel_, c.water) + 0.3f / voxelSize_) break;
+                Placement pl;
+                pl.structure = ap.structure;
+                pl.variant = static_cast<int>(rng.next() % s.variants.size());
+                pl.rotation = rng.rangeInt(0, 3);
+                pl.moss = p.members[0].moss;
+                pl.anchor = i64vec3(static_cast<i64>(x), static_cast<i64>(std::ceil(h - 0.5f)) - s.sink, static_cast<i64>(z));
+                p.apron.push_back(pl);
+                p.extent = std::max(p.extent, static_cast<float>(glm::length(dvec2(x - p.center.x, z - p.center.z)) + s.radiusMeters / voxelSize_));
+                break;
+            }
+        }
+    }
+}
+
+// Deserted village (D-G36): houses on both sides of a bending lane that runs along the slope, each at its own height.
+void WorldGenerator::layLane(Poi& p, const PoiDef& d, const Composed& c, Rng& rng) const {
+    const bool alongX = std::abs(c.gradient.x) < std::abs(c.gradient.y);
+    const dvec2 axis = alongX ? dvec2(1, 0) : dvec2(0, 1), side = alongX ? dvec2(0, 1) : dvec2(1, 0), center(p.center.x, p.center.z);
+    const u64 seed = rng.next();
+    const auto lane = [&](double s) {
+        return center + axis * s + side * (5.0 / voxelSize_ * std::sin(s * voxelSize_ * 0.045 + static_cast<double>(seed % 7)) + 2.5 / voxelSize_ * std::sin(s * voxelSize_ * 0.11 + static_cast<double>(seed % 5)));
+    };
+    const auto dry = [&](const Composed& q) { return q.rawHeight > std::max(seaLevel_, q.water) + 0.5f / voxelSize_ && q.river < 0.01f; };
+    const int count = rng.rangeInt(d.count.x, d.count.y);
+    const double half = d.laneSpacing * (count - 1) * 0.25;
+    const double step = 5.0 / voxelSize_;
+    for (double s = -half - 4.0 * step; s < half + 4.0 * step; s += step) {
+        const dvec2 a = lane(s), b = lane(s + step);
+        if (dry(compose(sampleRaw(b.x, b.y), b.x, b.y, false))) p.paths.push_back({a, b});
+    }
+    const auto add = [&](int structure, dvec2 at, int rotation, float pad, float blend) {
+        const Composed q = compose(sampleRaw(at.x, at.y), at.x, at.y, false);
+        if (!dry(q) || glm::length(q.gradient) > 0.3f) return;
+        float ground = q.rawHeight;
+        for (int k = 0; k < 8; ++k) {
+            const dvec2 e = at + dvec2(std::cos(k * 0.785398), std::sin(k * 0.785398)) * static_cast<double>(pad * 0.6f);
+            ground += compose(sampleRaw(e.x, e.y), e.x, e.y, false).rawHeight;
+        }
+        ground /= 9.0f;
+        const Structure& st = structures_.get(structure);
+        Placement pl;
+        pl.structure = structure;
+        pl.variant = static_cast<int>(rng.next() % st.variants.size());
+        pl.rotation = rotation;
+        pl.anchor = i64vec3(static_cast<i64>(at.x), static_cast<i64>(std::ceil(ground - 0.5f)) - st.sink, static_cast<i64>(at.y));
+        if (mossOn_ != AIR) pl.moss = mossStrength(site(sampleRaw(at.x, at.y), q, at.x, at.y));
+        p.pads.push_back({dvec2(pl.anchor.x, pl.anchor.z), ground, pad, blend, d.padGrass, d.relief * 0.7f, true});
+        const double rad = st.radiusMeters / voxelSize_;
+        p.members.push_back(pl);
+        p.reserveRadius.push_back(static_cast<float>(rad) + d.reserve);
+        p.extent = std::max(p.extent, static_cast<float>(glm::length(at - center) + rad + d.reserve));
+    };
+    if (d.centerpiece >= 0) add(d.centerpiece, lane(0.0) + side * (3.2 / voxelSize_), rng.rangeInt(0, 3), 1.6f / voxelSize_, 3.0f / voxelSize_);
+    for (int i = 0; i < count; ++i) {
+        const double s = -half + (i / 2) * d.laneSpacing + (i % 2) * d.laneSpacing * 0.4 + rng.range(-1.5f, 1.5f) / voxelSize_;
+        const double sgn = i % 2 ? 1.0 : -1.0;
+        if (std::abs(s) < d.laneSpacing * 0.45 && sgn > 0.0) continue; // open space at the well
+        const dvec2 at = lane(s) + side * sgn * (d.laneSetback + rng.range(-1.2f, 2.5f) / voxelSize_);
+        add(d.structures[rng.next() % d.structures.size()], at, faceRotation(1, at.x, at.y, vec2(side * sgn)), d.pad, d.padBlend);
+    }
+    p.valid = p.members.size() >= 4;
 }
 
 // Circles (x, z, radius; voxels) that keep vegetation and cave entrances away: villages and every POI member whose
@@ -1863,6 +2128,44 @@ void WorldGenerator::reservedCircles(double x0, double z0, double x1, double z1,
 static bool insideCircles(const std::vector<dvec3>& circles, double x, double z) {
     for (const dvec3& c : circles)
         if ((x - c.x) * (x - c.x) + (z - c.y) * (z - c.y) < c.z * c.z) return true;
+    return false;
+}
+
+void WorldGenerator::reservesNear(double x0, double z0, double x1, double z1, std::vector<Reserve>& out) const {
+    if (!planet_) {
+        std::vector<dvec3> circles;
+        reservedCircles(x0, z0, x1, z1, circles);
+        for (const dvec3& c : circles) out.push_back({c, nullptr, vec3(0.0f)});
+        return;
+    }
+    std::vector<const Village*> near;
+    villagesNear(x0, z0, x1, z1, near);
+    for (const Village* v : near) out.push_back({dvec3(v->center.x, v->center.y, v->radius * 1.05), nullptr, vec3(0.0f)});
+    for (size_t t = 0; t < poiDefs_.size(); ++t) {
+        const PoiDef& d = poiDefs_[t];
+        const i64 cx0 = static_cast<i64>(std::floor((x0 - d.reach) / d.cellSize)), cx1 = static_cast<i64>(std::floor((x1 + d.reach) / d.cellSize));
+        const i64 cz0 = static_cast<i64>(std::floor((z0 - d.reach) / d.cellSize)), cz1 = static_cast<i64>(std::floor((z1 + d.reach) / d.cellSize));
+        for (i64 cz = cz0; cz <= cz1; ++cz)
+            for (i64 cx = cx0; cx <= cx1; ++cx) {
+                if (!poiReaches(static_cast<int>(t), cx, cz, x0, z0, x1, z1)) continue;
+                const Poi& p = poi(static_cast<int>(t), cx, cz);
+                if (!p.valid) continue;
+                for (const Placement& m : p.members) {
+                    const double r = structures_.get(m.structure).radiusMeters / voxelSize_ * 1.42 + d.clear.x;
+                    if (m.anchor.x + r < x0 || m.anchor.x - r > x1 || m.anchor.z + r < z0 || m.anchor.z - r > z1) continue;
+                    out.push_back({dvec3(m.anchor.x, m.anchor.z, r), &m, d.clear});
+                }
+            }
+    }
+}
+
+// Role of the vegetation layer: 1 canopy, 2 understory, 0 floor.
+bool WorldGenerator::blockedByPlace(const std::vector<Reserve>& reserves, int role, double x, double z) const {
+    for (const Reserve& r : reserves) {
+        if ((x - r.circle.x) * (x - r.circle.x) + (z - r.circle.y) * (z - r.circle.y) >= r.circle.z * r.circle.z) continue;
+        if (!r.model) return true;
+        if (footprintDistance(*r.model, x, z) < (role == 1 ? r.clear.x : role == 2 ? r.clear.y : r.clear.z)) return true;
+    }
     return false;
 }
 
@@ -1978,6 +2281,8 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
                 }
             }
 
+    Segments poiPaths; // tracks to the places (D-G36)
+    if (planet_) poiPathsNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + N * step), static_cast<double>(z0 + N * step), poiPaths);
     // Game trails (D-G7) only near the player and only if a trail can pass through this column at all.
     const bool gameTrailsHere = level <= 2 && hydro_->gameTrailsInBox(static_cast<double>(x0), static_cast<double>(z0),
                                                                       static_cast<double>(x0 + N * step),
@@ -2013,7 +2318,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
                     const float gx = (n[k + 1] - n[k - 1]) / (2.0f * step), gz = (n[k + NP] - n[k - NP]) / (2.0f * step);
                     return std::abs(n[k]) / std::max(std::sqrt(gx * gx + gz * gz), 1e-6f);
                 };
-                const Ground g = groundAt(surface_[biomes[k]], iso(groundN[0]), iso(groundN[1]), groundN[2][k], groundN[3][k],
+                const Ground g = groundAt(surface_[biomes[k]], iso(groundN[0]), poiPaths.empty() ? iso(groundN[1]) : std::min(iso(groundN[1]), poiPathDistance(poiPaths, static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step))), groundN[2][k], groundN[3][k],
                                           static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step), col->slope[o],
                                           gameTrailsHere, sites[o].slope);
                 flags |= g.flags;
@@ -2085,13 +2390,16 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
 }
 
 void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i64 extent) const {
-    std::vector<dvec3> reservedHere; // villages and POIs around this column, see reservedCircles
+    std::vector<Reserve> reservedHere; // villages and places around this column
+    std::vector<Pad> pads;             // plants stand on the ground of the place, not on the terrain it replaced (D-G36)
+    Segments paths;
     {
         double r = 0;
         for (const VegLayer& l : layers_)
             if (level <= l.maxLevel) r = std::max(r, l.maxRadius);
-        reservedCircles(static_cast<double>(x0) - r, static_cast<double>(z0) - r, static_cast<double>(x0 + extent) + r,
-                        static_cast<double>(z0 + extent) + r, reservedHere);
+        const double ax = static_cast<double>(x0) - r, az = static_cast<double>(z0) - r, bx = static_cast<double>(x0 + extent) + r, bz = static_cast<double>(z0 + extent) + r;
+        reservesNear(ax, az, bx, bz, reservedHere);
+        if (planet_) padsNear(ax, az, bx, bz, pads), poiPathsNear(ax, az, bx, bz, paths);
     }
     // Giants (D-G31) come first: the trees of the other canopy layers keep clear of their boles. They are collected in
     // a wider range than their own crowns need, so that every chunk makes the same decision.
@@ -2254,7 +2562,8 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 const float hx = compose(sampleRaw(x + probe, z, false), x + probe, z, false).rawHeight; // height only
                 const float hz = compose(sampleRaw(x, z + probe, false), x, z + probe, false).rawHeight;
                 if (std::max(std::abs(hx - c.rawHeight), std::abs(hz - c.rawHeight)) > s.maxSlope * 1.2f / voxelSize_) continue;
-                if (insideCircles(reservedHere, x, z)) continue;
+                if (blockedByPlace(reservedHere, layer.role, x, z)) continue;
+                if (!paths.empty() && poiPathDistance(paths, x, z) < (layer.role == 1 ? 2.2f : 1.2f) / voxelSize_) continue;
                 if (layer.keepClear > 0.0) boles.push_back({x, z, layer.keepClear});
                 else if (layer.role == 1 && insideCircles(boles, x, z)) continue;
                 Placement p;
@@ -2268,6 +2577,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                         const double px = x + std::cos(k * 0.7854) * s.settle / voxelSize_, pz = z + std::sin(k * 0.7854) * s.settle / voxelSize_;
                         ground = std::min(ground, compose(sampleRaw(px, pz, false), px, pz, false).rawHeight);
                     }
+                if (!pads.empty() && !s.onWater) ground = applyPads(ground, x, z, pads);
                 const i64 ay = s.onWater ? static_cast<i64>(std::ceil(waterTop - 0.5f))
                                          : static_cast<i64>(std::ceil(ground - 0.5f)) - s.sink;
                 p.anchor = i64vec3(static_cast<i64>(x), ay, static_cast<i64>(z));
@@ -2294,6 +2604,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
         if (level > d.maxLevel) continue;
         double r = d.spread + 8;
         for (int si : d.structures) r = std::max(r, static_cast<double>(d.spread + structures_.get(si).radiusMeters / voxelSize_ + 8));
+        for (const PoiDef::Apron& ap : d.apron) r = std::max(r, d.spread + structures_.get(d.structures[0]).radiusMeters / voxelSize_ * 1.42 + ap.distance.y + 40.0);
         const i64 cx0 = static_cast<i64>(std::floor((x0 - r) / d.cellSize));
         const i64 cx1 = static_cast<i64>(std::floor((x0 + extent + r) / d.cellSize));
         const i64 cz0 = static_cast<i64>(std::floor((z0 - r) / d.cellSize));
@@ -2308,6 +2619,12 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                     if (m.anchor.x + mr < x0 || m.anchor.x - mr > x0 + extent || m.anchor.z + mr < z0 ||
                         m.anchor.z - mr > z0 + extent)
                         continue;
+                    col.placements.push_back(m);
+                }
+                if (level > 3) continue;
+                for (const Placement& m : p.apron) {
+                    const double mr = structures_.get(m.structure).radiusMeters / voxelSize_ + 8;
+                    if (m.anchor.x + mr < x0 || m.anchor.x - mr > x0 + extent || m.anchor.z + mr < z0 || m.anchor.z - mr > z0 + extent) continue;
                     col.placements.push_back(m);
                 }
             }
@@ -2920,7 +3237,9 @@ WorldGenerator::SurfaceInfo WorldGenerator::surfaceAt(double x, double z) const 
     info.inVillage = inVillage;
     info.water = std::max(seaLevel_, c.water);
     info.river = c.river;
-    info.ground = groundAt(surface_[info.biome], isoDistance(nTrail_, x, z), isoDistance(nOldPath_, x, z), nMud_.point2D(x, z),
+    Segments paths;
+    if (planet_) poiPathsNear(x, z, x, z, paths);
+    info.ground = groundAt(surface_[info.biome], isoDistance(nTrail_, x, z), std::min(isoDistance(nOldPath_, x, z), poiPathDistance(paths, x, z)), nMud_.point2D(x, z),
                            nGroundMask_.point2D(x, z), x, z, 0.0f).flags;
     return info;
 }
