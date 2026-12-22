@@ -641,7 +641,16 @@ bool WorldGenerator::paintCaves(MaterialId* ws, u8* ug, int level, i64vec3 origi
         if (rise < 16.0f) {
             const vec3 q(dvec3(p.x & 0xFFFFF, p.y & 0xFFFFF, p.z & 0xFFFFF));
             const float n = valueNoise3(q * 0.11f, 0x1A7B);
-            if (rise < 2.5f + 3.0f * n) m = magmaRock_;
+            // Glowing only right beside the melt (seen inside this chunk).
+            bool hot = false;
+            const int reach = std::max(static_cast<int>(2.4f + 2.0f * n) / step, 1);
+            for (int k = 0; k < 8 && !hot; ++k)
+                for (int d = 1; d <= reach && !hot; ++d)
+                    for (int dy = 0; dy >= -2 && !hot; --dy) {
+                        const ivec3 q2(x + d * ((k + 1) % 4 == 3 ? 0 : k < 2 || k == 6 || k == 7 ? 1 : -1), y + dy, z + d * (k % 4 == 0 ? 0 : k < 4 ? 1 : -1));
+                        hot = glm::all(glm::greaterThanEqual(q2, ivec3(0))) && glm::all(glm::lessThan(q2, ivec3(N))) && mats_.isLava(ws[voxelIndex(q2.x, q2.y, q2.z)]);
+                    }
+            if (hot) m = magmaRock_;
             else if (rise < 9.0f + 8.0f * n) m = obsidian_;
         }
     };

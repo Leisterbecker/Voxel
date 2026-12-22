@@ -44,7 +44,7 @@
     "hotSpots": { "cellKm": 14, "radiusKm": 1.2, "top": 75, "chance": 0.5 },
     "windows": { "cells": 10, "chance": 0.8, "radius": [9, 14] },
     "lava": { "//": "Fluessige Lava (D-H10): Regionen mit liquid teilen je block x block einen Spiegel; share der Bloecke sind lavareich (Gewicht x rich), die uebrigen x poor. bank = Dicke der Felsufer m, streams = Anteil der Lavaroehren im Guertel mit Lavastrom, falls = Chance auf einen Lavafall je Zelle fallCell m ueber einem See.",
-      "block": 4, "share": 0.55, "rich": 3.0, "poor": 0.35, "bank": 1.6, "streams": 0.65, "falls": 0.6, "fallCell": 34 }
+      "block": 4, "share": 0.6, "rich": 6.0, "poor": 0.5, "bank": 1.6, "streams": 0.65, "falls": 0.6, "fallCell": 34 }
   },
   "regions": {
     "//": "Grossregionen (D-H2): Zellen von cellSize [waagrecht, senkrecht] m mit je einem verschobenen Kernpunkt (jitter); der naechste Kern (Position um warp m verbogen, undergroundA/B/C) bestimmt die Region, ihr Hash waehlt das Biom nach den Gewichten der Schicht.",

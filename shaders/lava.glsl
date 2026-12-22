@@ -23,8 +23,8 @@ vec2 lavaPlates(vec2 p, float t) {
 vec3 lavaColor(vec3 base, uint flags, ivec3 absVoxel, vec3 worldMeters) {
     float vs = U.camPos.w, t = U.swayTime.x;
     vec3 w = (floor(worldMeters / vs) + 0.5) * vs;
-    vec3 deep = base * vec3(0.55, 0.16, 0.10), hot = base * vec3(1.0, 1.9, 4.0);
-    vec3 crust = vec3(0.034, 0.018, 0.015);
+    vec3 deep = base * vec3(0.55, 0.16, 0.10), hot = base * vec3(1.0, 1.55, 2.2);
+    vec3 crust = vec3(0.0042, 0.0016, 0.0012); // times emissive and the exposure of a dark cave
     if ((flags & MAT_FALL) != 0u) { // falling lava: slow, thick strands with darker clots
         uint colHash = hash32(uint(absVoxel.x) * 73856093u ^ uint(absVoxel.z) * 19349663u);
         float y = worldMeters.y + t * (0.9 + 0.5 * float(colHash & 255u) / 255.0) + float((colHash >> 16) & 1023u) * 0.02;

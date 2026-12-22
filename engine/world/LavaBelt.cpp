@@ -183,7 +183,7 @@ WorldGenerator::LavaFall WorldGenerator::buildLavaFall(i64vec3 cell) const {
     if (i == S || out[i].state != CaveSample::ROCK || i < 14) return f;
     f.foot = dvec3(x, level, z);
     f.height = static_cast<float>(ys[i] - level) + 2.0f;
-    f.width = rng.range(5.0f, 26.0f);
+    f.width = rng.range(8.0f, 44.0f);
     f.turn = rng.range(0.0f, PI2);
     f.seed = rng.next() >> 8;
     return f;
