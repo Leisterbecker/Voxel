@@ -225,6 +225,7 @@ int writeCreatureCatalog(const std::filesystem::path& dir, const std::string& fi
         }
         if (sp.body == "deer" || sp.body == "boar" || sp.body == "fox") kinds.push_back(PoseKind::Jump);
         if (sp.mudDistance > 0) kinds.push_back(PoseKind::Wallow);
+        if (std::any_of(sp.actions.begin(), sp.actions.end(), [](const ActionDef& a) { return a.type == ActionType::Spar; })) kinds.push_back(PoseKind::Spar);
         std::vector<const CreatureModel*> subjects;
         for (int sx = 0; sx < static_cast<int>(sp.sexes.size()); ++sx)
             for (const auto& m : models)
@@ -238,6 +239,11 @@ int writeCreatureCatalog(const std::filesystem::path& dir, const std::string& fi
                     subjects.push_back(&m);
                     break;
                 }
+        for (const auto& m : models) // the first grown animal in its winter coat
+            if (m.winter && m.age == Age::Adult) {
+                subjects.insert(subjects.begin() + static_cast<long>(sp.sexes.size()), &m);
+                break;
+            }
         for (const CreatureModel* m : subjects)
             for (size_t k = 0; k < kinds.size(); ++k) {
                 AnimState an;

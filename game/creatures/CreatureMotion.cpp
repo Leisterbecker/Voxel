@@ -224,25 +224,33 @@ bool CreatureSystem::findShallow(const CreatureContext& ctx, const SpeciesDef& s
     return found > 0;
 }
 
-bool CreatureSystem::findMud(const CreatureContext& ctx, dvec3 around, double radius, dvec3& mud) {
+bool CreatureSystem::findMud(const CreatureContext& ctx, dvec3 around, double radius, bool& found, dvec3& mud) {
     const double toV = 1.0 / voxelSize_;
     const double cell = 16.0 * toV;
     const u64 key = hashCombine(static_cast<u64>(static_cast<i64>(std::floor(around.x / cell))),
                                 static_cast<u64>(static_cast<i64>(std::floor(around.z / cell))));
-    if (const auto it = mudCache_.find(key); it != mudCache_.end()) {
-        mud = it->second.pos;
-        return it->second.found;
+    MudSpot& best = mudCache_[key];
+    if (best.done) {
+        mud = best.pos;
+        found = best.found;
+        return true;
     }
+    found = false;
+    if (mudSlices_++ > 0) return false; // another search had its slice this frame
     const auto t0 = std::chrono::steady_clock::now();
     constexpr u8 MUD = 64, WET = 128; // SurfaceInfo::ground bits (WorldGenerator COL_MUD, COL_WET)
     // Rings of 2-m samples from the cell center outwards; the first ring with wet mud (wallow core) wins,
     // plain muddy ground only if no wallow is in range.
     const dvec3 c((std::floor(around.x / cell) + 0.5) * cell, 0, (std::floor(around.z / cell) + 0.5) * cell);
-    MudSpot best;
-    double bestD = 1e30;
-    bool bestWet = false;
+    bool& bestWet = best.wet;
+    double& bestD = best.distance;
     const double step = 2.0 * toV;
-    for (double r = 0; r <= radius && !bestWet; r += step) {
+    for (; best.radius <= radius && !bestWet; best.radius += step) {
+        if (std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() > 1.5) { // go on next time
+            mudSearchMs_ += 1.5;
+            return false;
+        }
+        const double r = best.radius;
         const int n = r == 0 ? 1 : std::max(6, static_cast<int>(2 * PI * r / step));
         for (int k = 0; k < n; ++k) {
             const double a = k * 2 * PI / n;
@@ -252,7 +260,8 @@ bool CreatureSystem::findMud(const CreatureContext& ctx, dvec3 around, double ra
             const bool wet = (s.ground & WET) != 0;
             const double d = std::hypot(x - around.x, z - around.z);
             if ((wet && !bestWet) || (wet == bestWet && d < bestD)) {
-                best = {true, dvec3(x, s.height, z)};
+                best.found = true;
+                best.pos = dvec3(x, s.height, z);
                 bestD = d;
                 bestWet = wet;
             }
@@ -273,11 +282,12 @@ bool CreatureSystem::findMud(const CreatureContext& ctx, dvec3 around, double ra
             }
         if (count > 0) best.pos = sum / static_cast<double>(count);
     }
-    mudCache_[key] = best;
+    best.done = true;
     ++mudSearches_;
     mudSearchMs_ += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     mud = best.pos;
-    return best.found;
+    found = best.found;
+    return true;
 }
 
 bool CreatureSystem::findHome(const CreatureContext& ctx, int species, dvec3 around, u64 seed, Home& home) const {
@@ -484,6 +494,7 @@ void CreatureSystem::act(entt::registry& reg, const CreatureContext& ctx, entt::
             // Perch callers sing from a perch; if none was found for a while, from where they are.
             if (a.perch && sp.locomotor == Locomotor::Bird) ok = ok && (m.mode == Motion::Mode::Perch || b.actionTime > 8.0f);
             if (a.type == ActionType::Climb) ok = m.mode == Motion::Mode::Climb;
+            if (a.type == ActionType::Spar) ok = m.sparring; // antlers clashing, not on the way there
             if (a.tree && sp.locomotor == Locomotor::Swimmer) ok = ok && m.hasTree; // gnawing, not on the way there
             if (m.mode == Motion::Mode::Hidden || (m.mode == Motion::Mode::Air && !m.soaring)) ok = false; // buzzards call while circling
             if (m.soaring) ok = true;
@@ -568,6 +579,8 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
     gg.arrive = std::max(0.4f, sp.colliderWidth * 1.5f * scale);
     const bool wasWallowing = m.wallowing;
     m.wallowing = false;
+    m.sparring = false;
+    dvec3 push(0); // m/s, shoving while the antlers are locked
 
     // Home (sett, form): flee and rest actions with `home` lead there; hiding homes swallow the creature until an
     // action needs the outside again (alarmed or resting it stays in).
@@ -739,6 +752,69 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
         }
         break;
     }
+    case ActionType::Spar: {
+        // Rutting stags (D-C19): walk up to each other, lock antlers, shove; the weaker one gives way and runs.
+        const entt::entity r = per.rival;
+        const bool ok = r != entt::null && reg.valid(r) && reg.get<Perception>(r).threat < 0.5f && reg.get<Brain>(r).action >= 0;
+        auto stop = [&](Brain& x, float pause) {
+            x.forced = 0;
+            x.sparTime = 0;
+            x.sparPause = pause;
+            x.actionTime = x.actionDuration;
+        };
+        if (!ok) {
+            stop(b, 20.0f);
+            break;
+        }
+        auto& rb = reg.get<Brain>(r);
+        if (sp.actions[rb.action].type != ActionType::Spar || reg.get<Perception>(r).rival != e) {
+            if (rb.sparPause > 0 || b.sparTime > 0) { // not in the mood, or it broke off
+                stop(b, 25.0f);
+                break;
+            }
+            startAction(reg, ctx, r, b.action); // takes up the challenge
+            reg.get<Perception>(r).rival = e;
+            rb.forced = b.forced = 45.0f;
+        }
+        const auto& rt = reg.get<Transform>(r);
+        dvec3 dir = flat(tr.position - rt.position);
+        dir = flatLen(dir) > 1e-3 ? glm::normalize(dir) : forwardOf(tr.yaw);
+        const double gap = flatLen(tr.position - rt.position) * voxelSize_, locked = sp.colliderWidth * 3.1;
+        gg.face = true;
+        gg.faceDir = -dir;
+        if (gap > locked + 0.3) {
+            gg.has = true;
+            gg.goal = rt.position + dir * locked * toV;
+            gg.arrive = 0.15f;
+            gg.speed = sp.speed(gap > 9.0 ? Gait::Trot : Gait::Walk);
+            break;
+        }
+        m.sparring = std::abs(wrapAngle(yawOf(-dir) - tr.yaw)) < 0.5f;
+        if (!m.sparring || !reg.get<Motion>(r).sparring) break;
+        b.sparTime += dt;
+        // Shoved to and fro as a pair (same direction for both), kept at antler's length.
+        const bool first = c.seed < reg.get<Creature>(r).seed;
+        push = (first ? dir : -dir) * (0.45 * std::sin(ctx.time * 0.8 + static_cast<double>((c.seed ^ reg.get<Creature>(r).seed) % 7))) + dir * ((locked - gap) * 1.5);
+        if (first && b.sparTime > 8.0f + static_cast<float>((c.seed ^ reg.get<Creature>(r).seed) % 9)) {
+            auto strength = [&](entt::entity x) { return model(reg.get<Creature>(x)).height + 0.12f * hashToFloat(hashCombine(reg.get<Creature>(x).seed, 77)); };
+            const entt::entity loser = strength(e) < strength(r) ? e : r, winner = loser == e ? r : e;
+            stop(reg.get<Brain>(loser), 150.0f);
+            stop(reg.get<Brain>(winner), 60.0f);
+            ++sparFights_;
+            for (int k = 0; k < static_cast<int>(sp.actions.size()); ++k) {
+                if (sp.actions[k].type == ActionType::Flee) {
+                    reg.get<Perception>(loser).threatPos = reg.get<Transform>(winner).position;
+                    startAction(reg, ctx, loser, k);
+                    reg.get<Brain>(loser).forced = 3.5f;
+                }
+                if (sp.actions[k].type == ActionType::Call) { // the winner roars after him
+                    startAction(reg, ctx, winner, k);
+                    reg.get<Brain>(winner).forced = 6.0f;
+                }
+            }
+        }
+        break;
+    }
     case ActionType::Alert:
         gg.face = true;
         gg.faceDir = flat(per.threatPos - tr.position);
@@ -851,6 +927,7 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
     } else if (gg.face && flatLen(gg.faceDir) > 1e-3) {
         tr.yaw = turnTowards(tr.yaw, yawOf(gg.faceDir), sp.turnRate() * 0.6f * dt);
     }
+    if (m.sparring) wish = push;
     // Stuck: wanted to move, hardly moved.
     if (speed > 0.3f && m.speed < speed * 0.15f) b.stuckTime += dt;
     else b.stuckTime = 0;
