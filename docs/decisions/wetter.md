@@ -648,3 +648,28 @@ Rest von Punkt 9 der Roadmap „Welt mit Charakter“ (D-W32), abgestimmt über 
 - Regler `mood.mushrooms` (0 = aus), `mood` zeigt die Stärke.
 - **Geprüft** (lavapipe): Nadelurwald (−16, −1150) und Buchen-Urwald nachts mit und ohne Laterne und am Tag; Validierung ohne
   Meldungen zur neuen Übertragung; Kosten im Messrauschen. Auf echter GPU offen.
+
+## D-W34 – Wind im Gelände und Schneetreiben
+Der Wind war überall gleich stark und wehte überall in dieselbe Richtung. Jetzt formt ihn das Gelände.
+- **Modell** (`engine/world/TerrainWind.*`): 12 × 12 Punkte zu 40 m um den Spieler, je Punkt der mittlere Wind am Ort.
+  Grate und Gipfel beschleunigen (Höhe über dem Gelände vor und hinter ihnen, vier Maßstäbe von 80 bis 640 m, höchstens gut
+  doppelt), Mulden bremsen, im Lee fehlt nach der Steigung zum Horizont gegen den Wind bis zu 75 %. Täler (Krümmung des
+  Geländes in 160 und 320 m) behalten nur den Anteil längs ihrer Achse, enge und tiefe werden dabei schneller.
+- **Eine Quelle**: `WindField::at` und `windAt` (Shader) lesen dieselben gepackten Punkte; Gras, Bäume, Regen, Schnee und
+  Windgeräusche folgen ohne eigenen Code. Am Rand der Karte geht der Wind in den der Region über. Regen und Schnee
+  treiben mit dem Wind am Spieler. Wolken, Fronten, Dunst und Nebel bleiben beim Wind der Region (`mean()`).
+- **Grobes Gelände** (`broadHeights`, im Hintergrund, alle 200 m neu): 3–5 ms je Karte, die Antwort auf den Wind 0,06 ms je Bild.
+  Von der Hydrologie eingeschnittene Klammen und einzelne Felsen kennt es nicht. Genaue Höhen brauchen im Hochgebirge
+  Sekunden (Hydrologie-Kacheln).
+- **Uniforms**: 624 Byte im Atmosphären-Block; mehr passt dort kaum noch hinein.
+- **Schneetreiben** (`shaders/snowdrift.glsl`, im Composite vor dem TAA): Bei Frost und lockerem Schnee ziehen ab 8 m/s (mit Böen,
+  voll ab 15) Streifen knapp über dem Boden, nur über Schnee, Eis und Stein. Entlang des Windes gemitteltes Rauschen statt
+  gedrehter Koordinaten, sonst springt das Muster weit vom Ursprung, wenn der Wind dreht. Erster Versuch nach dem TAA:
+  rauschte an Kanten und überzog Baumkronen.
+- Regler `wind.terrain`, `wind.snowDrift` (0 = aus), Befehl `wind [x z]` nennt den Geländefaktor; Parameter `atmosphere.json` →
+  `wind.terrain`, `snowDrift`.
+- **Geprüft** (lavapipe): Windkarten des Berglands bei x = −5950, z = 16480 und des Hochgebirges bei x = 236000, z = 270000 in zwei
+  Richtungen; am Start Faktor 0,95–1,1. Debug-Ansicht 8 über dem Gipfel (−6219, 16025) zeigt die Werte von `wind`. Ton bei Sturm:
+  24,0 m/s am Grat, 4,6 im Lee, 8 dB Unterschied. Schneetreiben am `waldsee` morgens, abends und bei bedecktem Himmel. `dorf`,
+  `turm`, `abend` gegen `main` gleich, Validierung ohne Meldungen. Composite 14 → 24 ms mit Schneetreiben (Bild ≈ 360 ms,
+  640 × 360), sonst im Messrauschen. Auf echter GPU offen.
