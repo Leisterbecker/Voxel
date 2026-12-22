@@ -78,7 +78,7 @@
       "temperature": 25, "humidity": 1.0,
       "base": "rain",
       "hazeDensity": 0.0016,
-      "cloudDensity": 1.0, "cloudBase": 600, "cloudThickness": 3200,
+      "cloudDensity": 0.93, "cloudBase": 650, "cloudThickness": 1500,
       "cloudCumulus": 0.7, "cloudStratus": 0.5,
       "windSpeed": 10, "windGust": 0.5,
       "rain": 1.0, "wetness": 1.0
