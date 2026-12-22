@@ -124,7 +124,7 @@ assets/          JSON-Daten (siehe README)
   (`pad`, `padBlend`, `padGrass`) und Ausrichtung (`face`: `downhill`/`open`); Testszene `scenes/homesteads.json`.
 * **Planetenkarte** (D-G17, `engine/world/Planet.*`, `worldgen.json` → `planet`): Torus 5000 km, 2-km-Zellen, Plattentektonik
   → Grundhöhe, Breite, Startregion. Seit D-G19 steht die Welt darauf: Grundhöhe aus `elevationAt`, Welt (0, 0) = Mitte
-  der Startzelle (≈ 315 m, 49,8° N, −z = Norden), Biome sehen die Höhe über der Umgebung (`biomeLift`), Senken werden
+  der Startzelle (≈ 244 m, 50° N, 9 km westlich der Küste, D-G29: `startCoastKm`, −z = Norden), Biome sehen die Höhe über der Umgebung (`biomeLift`), Senken werden
   durchbrochen (`hydrology.breachDepth`); Wetter liest das Klima der Karte am Spieler (D-W19). `enabled: false` = alte Welt.
   Biome aus dem Klima der Karte (D-G20, `planet.biomes`): Achsen Temperatur/Feuchte = Klima relativ zur Startregion +
   Rauschen, Baum-/Schneegrenze nach wärmstem Monat auf echter Höhe (`climateBiome`), Abfluss nach Niederschlag. Klimastufen (D-G22,
@@ -136,7 +136,7 @@ assets/          JSON-Daten (siehe README)
   Feldflur, Heide, Kiefern-Sandplatte …). Der Typ tauscht Biome fleckweise (`biomes`), verschiebt die Artenmischung
   (`vegetation`, `cover`, `add`), Mikrobiome (`patches`), Orte (`places`), Sand und Bestandsalter; Grenzen sind breite
   Übergänge. Karte `--map-layer region`, `inspect` zeigt den Raum. Nur mit Planetenkarte.
-  Nur ein Dorf (Mühlbach, `villages.single`), sonst Zivilisation nur als Ruinen.
+  Nur ein Dorf (Mühlbach, `villages.single` + `singleName`), sonst Zivilisation nur als Ruinen.
 * **Bergland** (D-G24, `massifHeight`, `planet.relief`): Täler/Rücken 3–10 km, 25 m (Ebene) bis 1800 m (Hochgebirge) nach
   Planetenhöhe und Hochlandzonen; Talnetz auf der Nulllinie des Rauschens, Grate nur oben. Altes Gebirgsrauschen × 0,2;
   Fels/Schnee aus Klima und Steilheit (`cliffSlope` je Biom). Testbilder hoher Berge mit Standardeinstellungen, nicht
