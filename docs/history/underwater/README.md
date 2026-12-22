@@ -12,3 +12,8 @@ Bauen wie die worldgen-Werkzeuge: `TOOLS=/tmp/tools docs/history/worldgen/tools/
   Riesensee, Trogsee und einer Meeresbucht (226 km SO) – Nachweis für bitgleiche Umbauten, ≈ 40 s.
 
 Das nächste Meer liegt ≈ 320 km vom Start (Richtung SO, Badlands-Küste, flach); tiefe kühle Meere ≈ 480–700 km NW/N.
+- `startfind.cpp`: Startkandidaten nach den Regeln von `Planet.cpp`, aber mit Küste in 6–14 km. `cellmap.cpp name i j …`:
+  Höhenkarte 120 km um Planetenzellen (PPM).
+
+**Startplatz (Wunsch des Nutzers, 22.12.):** Zelle 1186,771 (+768 km O, 50,0° N, 244 m, kontinental, Küste 9 km östlich,
+Becken bis −600 m). Umsetzung bei worldgen.
