@@ -237,6 +237,12 @@ Fußaufsatz im Gangzyklus (`perCycle`, Vierbeiner 4) den Schrittklang der Akusti
 Spieler (`PlayerAudio`), dazu das Rascheln von Pflanzen an den Beinen. Lautstärke steigt mit der Gangart
 (Galopp lauter), Jungtiere leiser und höher. `--creature-test` zählt sie als `<art>.step`.
 
+**Eis** (D-W25, D-C22): Tragendes Eis ist für Tiere Boden, kein Wasser (`groundBelow`, Navigationskacheln). Wer beim Zufrieren
+im Wasser ist, steht danach auf dem Eis (`liftOntoIce`). Schwimmvögel, Schwimmer und Frösche prüfen bei jedem Sinnestakt, ob ihr
+Wasser noch offen ist (`checkIce`); sonst suchen sie offenes Wasser im Umkreis von 60 m (Altvögel fliegen hin) und versuchen es
+alle 15 s wieder, bis es taut. Ohne offenes Wasser wählen sie keine Wasser-Aktionen; auf zugefrorenen Gewässern entstehen keine
+neuen Wassertiere. Fließendes Wasser friert später und dünner (`FrostProfile::flowing`) und bleibt oft offen.
+
 **Rendering** (D-C2, D-R3): Die Tiere sind Voxel-Instanzen des Raymarchers. Beim Laden der Assets fügt
 `CreatureSystem::addMaterials` jede Palettenfarbe aller gebackenen Modelle als Material hinzu (`vox_default` +
 Farbe, ≈ 550 Materialien, immer in derselben Reihenfolge, damit die GPU-Tabelle beim Neuladen gleich bleibt). Beim
@@ -255,6 +261,7 @@ nächste Tiere zuerst. `CreatureSystem::instances` liefert dieselben Daten als M
   nahe dem Spawn. Loggt je Sekunde die nächsten drei Tiere jeder Art (Abstand, Höhe, Aktion, Modus, Gefahr,
   Bedürfnisse, Tempo) und am Ende die Sekunden je Aktion, die ausgelösten Klänge, Schlammsuchen samt gefundener
   Suhlen und die Navigationsstatistik. Bilder über 5 ms nennt er einzeln (Zeitpunkt, neue Tiere, Heim-Suchen).
+  `--exec "set weather.ice 0.3 10"` legt ab Sekunde 10 Eis von 0,3 m auf alles Wasser (fließendes: 0,1 m), wie es im Spiel das Wetter tut.
 * Im Spiel: `creature spawn <art> [n] [abstand] [baby|juvenile|adult]` (mit Abstand: so viele Meter vor der Kamera, für Nahaufnahmen), `creature look [art] [abstand] [home]` (mit `home` auf Bau oder Burg; Kamera auf
   das nächste Tier; mit Abstand schwebt sie daneben, z. B. für Bilder kreisender Bussarde), `creature do <aktion> [art] [sekunden]` (Aktion erzwingen, Gefahr bricht ab;
   `wallow` setzt den Suhlbedarf auf 1), `set creatures.ignorePlayer 1` (Tiere übersehen den Spieler – für Bilder aus
