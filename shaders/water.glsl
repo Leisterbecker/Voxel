@@ -32,7 +32,7 @@ vec3 waterFog(vec3 col, float depth0, vec3 rd, float dist) {
                    (0.8 + 1.2 * pow(max(dot(rd, U.sunDir.xyz), 0.0), 6.0)) + skyAmbient() * U.sunColor.w * U.lighting.y;
     vec3 q = c - k * rd.y; // looking up, the water ahead is brighter
     q = mix(q, vec3(1e-3), lessThan(abs(q), vec3(1e-3)));
-    vec3 inScatter = U.waterScatter.rgb * 0.3 * day * U.water.z * exp(-k * max(depth0, 0.0)) * (1.0 - exp(-q * dist)) / q;
+    vec3 inScatter = U.waterScatter.rgb * 0.1 * day * U.water.z * exp(-k * max(depth0, 0.0)) * (1.0 - exp(-q * dist)) / q;
     return col * exp(-c * dist) + inScatter;
 }
 
