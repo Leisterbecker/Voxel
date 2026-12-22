@@ -47,7 +47,7 @@ Gefälle des Wasserspiegels), Krebsschere (treibend), Teichrose (`lily_pads` mit
 Stämme, Astverhau, Bachsteine mit Quellmoos, Findlinge; selten Nixenhaar (schwach leuchtende Fäden in tiefen klaren Seen)
 und Funde im Schlamm (rostiges Schwert, Helm, Krug). Untergetauchte Pflanzen werden beim Stempeln am Spiegel
 abgeschnitten (ersetzen nur Wasser, `emerge` erlaubt Steinen und Stämmen herauszuragen). Testszene `scenes/underwater.json`,
-Bookmarks `klarer_see`, `sandsee`, `waldsee`, `moorsee`, `unter_wasser`; Werkzeug `docs/history/underwater/tools/uwfind.cpp`.
+Bookmarks `klarer_see`, `sandsee`, `waldsee`, `moorsee`, `flussgrund`, `unter_wasser`; Werkzeug `docs/history/underwater/tools/uwfind.cpp`.
 Dünne Pflanzen (Armleuchteralgen, Brachsenkraut, Hahnenfuß, Hornkraut, Tausendblatt) haben wie das Gras `"blades": true`
 (D-R17) und ein leichtes `sway`: Unter Wasser zeigt der Primärstrahl sie als feine Halme; durch die Oberfläche hindurch und
 das Wiegen nach dem Wind statt nach der Strömung sind Sache von rendering (Wunsch in `docs/UNDERWATER.md`).
