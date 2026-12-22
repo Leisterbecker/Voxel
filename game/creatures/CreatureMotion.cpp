@@ -671,8 +671,8 @@ bool CreatureSystem::fishColumn(const CreatureContext& ctx, dvec3 p, double& sur
     const i64vec3 v = floorToVoxel(p);
     if (!fishWater(ctx, v)) return false;
     i64 up = v.y, down = v.y;
-    for (int i = 0; i < 80 && fishWater(ctx, {v.x, up + 1, v.z}); ++i) ++up;
-    for (int i = 0; i < 200 && fishWater(ctx, {v.x, down - 1, v.z}); ++i) --down;
+    for (int i = 0; i < 400 && fishWater(ctx, {v.x, up + 1, v.z}); ++i) ++up; // 40 m: whales in the deep sea (D-C31)
+    for (int i = 0; i < 400 && fishWater(ctx, {v.x, down - 1, v.z}); ++i) --down;
     surface = static_cast<double>(up + 1);
     bottom = static_cast<double>(down);
     return true;

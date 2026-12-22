@@ -304,3 +304,11 @@ weißen Voxeln, das beim Auftauchen wächst; das braucht nichts vom Renderer. Gr
 Instanzmodell höchstens 64 Voxel je Achse hat; die Teile geben zugleich die Biegung beim Schwimmen. Die Instanz-Ids der Mitglieder haben
 deshalb Platz für acht Teile, und das Laden prüft die Teilgröße, statt einen zu großen Teil stillschweigend nicht zu zeichnen. Größen
 sind echt (Schweinswal 1,6 m, Tümmler 2,8 m, Buckelwal 13,5 m).
+
+## D-C31 – Ein Körperbaukasten für Wale und Haie, Rumpf als Gliederkette
+Sieben neue große Meerestiere sollten nicht sieben Modellfunktionen werden. Wale und Haie teilen deshalb einen Bauplan: ein Rumpfprofil
+(Radius über die Länge, je Art anders: Kastenkopf des Pottwals, spitze Schnauze der Haie, schlanker Blauwal), Rückenflosse, Brustflossen,
+Schwanz und Blas, dazu Farben als Funktion der Lage am Körper. Der Rumpf ist eine Kette aus so vielen Gliedern, wie die 64-Voxel-Grenze bei
+der Modellvoxelgröße der Art verlangt (der 27-m-Blauwal hat drei, bei 20 cm Voxeln); dieselbe Kette gibt die Schwimmwelle, bei Walen auf und ab,
+bei Haien seitlich. Das hält Größen echt, ohne Renderer-Grenzen anzuheben. Haie bewegen sich wie Fische, nur größer; Jagd auf Robben und
+Gefahr für den Spieler kommen erst mit Robben und Tauchen.

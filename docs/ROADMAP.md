@@ -360,7 +360,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Falter: Zitronenfalter und Tagpfauenauge, Raupen auf Pflanzen (D-C28)
 - [x] Große Räuber: Wolf mit Rudeljagd (Treiber, Flankierer, Riss), Luchs mit Ansitz (D-C29)
 - [x] Meeressäuger: Schweinswal, Großer Tümmler, Buckelwal mit Atembögen, Sprüngen und Blas (D-C30)
-- [ ] Große Meerestiere: große Wale, Haie, Rochen, Quallen, Kraken, Riesenkalmar, Urhai, Seeschlange (`docs/CREATURES_PLAN.md`, Meer)
+- [x] Große Wale und Haie: Blauwal, Finnwal, Pottwal, Orca, Riesenhai, Weißer Hai, Blauhai (D-C31)
+- [ ] Weitere Meerestiere: Rochen, Quallen, Kraken, Riesenkalmar, Urhai, Seeschlange (`docs/CREATURES_PLAN.md`, Meer)
 - [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Ameisen, weitere Zugvögel; Wanderungen der Wölfe über D10)
 - [x] Tiere auf Eis: Enten, Biber, Otter und Ufertiere bei zugefrorenem Wasser (`World::isIce`, D-W25, D-C22)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
