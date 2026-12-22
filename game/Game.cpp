@@ -1318,25 +1318,6 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
                           VOX_PROFILE_SCOPE("Talnebel");
                           gen->surfaceHeights(out, c, n, spacing);
                       },
-                      [gen, vs](float* wet, float* ground, dvec2 c, int n, float spacing) {
-                          VOX_PROFILE_SCOPE("Nebelschleier");
-                          for (int j = 0; j < n; ++j)
-                              for (int i = 0; i < n; ++i) {
-                                  const double x = (c.x + i * static_cast<double>(spacing)) / vs, z = (c.y + j * static_cast<double>(spacing)) / vs;
-                                  const WorldGenerator::ClimateInfo k = gen->climateAt(x, z);
-                                  const SiteInfo s = gen->siteAt(x, z);
-                                  const std::string& b = gen->biomeName(k.surfaceBiome);
-                                  // Still water, bogs and wet meadows; the sea makes its own fog (weather).
-                                  float w = k.waterKind == 2 ? 0.8f : k.waterKind == 1 ? 0.6f : 0.0f;
-                                  if (b == "wetland") w = 1.0f;
-                                  else if (b == "floodplain" || b == "shore") w = std::max(w, 0.7f);
-                                  w = std::max(w, 0.9f * s.peat);
-                                  if (s.waterDist < 60.0f && s.aboveWater < 6.0f && k.waterKind != 0) w = std::max(w, 0.5f);
-                                  if (s.moisture > 0.75f && s.slope < 0.1f) w = std::max(w, 0.6f * std::min((s.moisture - 0.75f) / 0.15f, 1.0f));
-                                  wet[i + j * n] = w;
-                                  ground[i + j * n] = std::max(k.height, k.waterKind != 0 ? k.water : 0.0f) * static_cast<float>(vs);
-                              }
-                      },
                       [this](std::function<void()> job) { jobs_->submit(-0.5f, std::move(job), "Talnebel"); });
     placeMood_.update(p, dt,
                       [gen, vs](double xm, double zm) {
@@ -1352,6 +1333,23 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
                           const float bank = s.waterDist < 30.0f && s.waterDist > 0.5f ? 0.8f * (1.0f - s.waterDist / 30.0f) + 0.2f : 0.0f;
                           const float wood = r.canopy * std::clamp((s.moisture - 0.45f) / 0.2f, 0.0f, 1.0f);
                           r.habitat = wet ? 0.0f : std::max(wood, bank) * (1.0f - s.rock);
+                          return r;
+                      },
+                      [gen, vs](double xm, double zm) {
+                          const double x = xm / vs, z = zm / vs;
+                          const WorldGenerator::ClimateInfo k = gen->climateAt(x, z);
+                          const SiteInfo s = gen->siteAt(x, z);
+                          const std::string& b = gen->biomeName(k.surfaceBiome);
+                          // Lakes, streams, bogs and wet meadows; the sea makes its own fog (weather).
+                          PlaceMood::Wet r;
+                          r.wet = k.waterKind == 2 ? 0.9f : k.waterKind == 1 ? 0.8f : 0.0f;
+                          if (b == "wetland") r.wet = 1.0f;
+                          else if (b == "floodplain" || b == "shore") r.wet = std::max(r.wet, 0.7f);
+                          r.wet = std::max(r.wet, 0.9f * s.peat);
+                          // Banks: narrow streams fall between the places of the map.
+                          if (s.waterDist < 40.0f && s.aboveWater < 4.0f) r.wet = std::max(r.wet, 0.7f * (1.0f - s.waterDist / 60.0f));
+                          if (s.moisture > 0.75f && s.slope < 0.1f) r.wet = std::max(r.wet, 0.6f * std::min((s.moisture - 0.75f) / 0.15f, 1.0f));
+                          r.ground = std::max(k.height, k.waterKind != 0 ? k.water : 0.0f) * static_cast<float>(vs);
                           return r;
                       },
                       [this](std::function<void()> job) { jobs_->submit(0.0f, std::move(job), "Stimmung"); });
@@ -1374,16 +1372,22 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
     const float mist = placeMood_.mist(w, placeAir_);
     const PlaceMood::Params& mp = placeMood_.params;
     fogTopHere_ = fogBase_ + w.fogTop;
+    const float flatTop = fogTopHere_;
+    const bool pools = w.fogDensity > 0.0f && fogValleys_ && valleyFog_.surface(flatTop, w.fogTop, w.fogValley);
+    if (pools) fogTopHere_ = valleyFog_.topAt(p, flatTop);
+    const FogSurface* surface = pools ? &valleyFog_.map() : nullptr;
     // Where the region's fog is thinner than the mist, the mist sets density and falloff and the region's fog sinks by
     // the height over which it thins out to its own density.
-    const float density = mist > 0.02f ? mp.mistDensity * std::min(4.0f * mist, 1.0f) : 0.0f;
-    const bool misty = density > w.fogDensity;
-    const float sink = misty ? std::min(std::log(density / std::max(w.fogDensity, 1e-6f)) / mp.mistFalloff, 30.0f) : 0.0f;
-    const bool pools = std::max(w.fogDensity, density) > 0.0f && fogValleys_ &&
-                       valleyFog_.surface(fogTopHere_, w.fogTop, w.fogValley, mist, mp.mistDepth, sink);
-    sky_.setValleyFog(pools ? &valleyFog_ : nullptr);
-    if (pools) fogTopHere_ = valleyFog_.topAt(p, fogTopHere_);
-    look.mistDensity = pools ? density : 0.0f;
+    const float density = mp.mistDensity * std::min(4.0f * mist, 1.0f);
+    if (mist > 0.02f && density > w.fogDensity) {
+        const float sink = w.fogDensity > 1e-5f ? std::log(density / w.fogDensity) / mp.mistFalloff : 1000.0f;
+        if (placeMood_.mistSurface(mist, [&](dvec2 xz) { return pools ? valleyFog_.topAt(xz, flatTop) : flatTop; }, sink)) {
+            surface = &placeMood_.mistMap();
+            fogTopHere_ = placeMood_.mistTopAt(p);
+            look.mistDensity = density;
+        }
+    }
+    sky_.setFogSurface(surface);
     look.mistFalloff = mp.mistFalloff;
     sky_.setPlaceLook(look);
 }

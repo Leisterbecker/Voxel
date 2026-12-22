@@ -420,12 +420,13 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.haze = vec4(w.hazeDensity, w.hazeFalloff, multipleScattering_, 0.7f);
     a.hazeTint = vec4(w.hazeTint, 2000.0f);
     a.fog = vec4(w.fogDensity, fogBaseAltitude + w.fogTop, w.fogFalloff, w.fogNoise);
-    if (valleyFog_ && place_.mistDensity > w.fogDensity) { // mist over wet ground (D-W32), its map sinks the rest
+    a.fogTint = vec4(w.fogTint, 0.45f);
+    if (fogSurface_ && place_.mistDensity > w.fogDensity) { // mist over wet ground (D-W32), its map sinks the rest
         a.fog.x = place_.mistDensity;
         a.fog.z = place_.mistFalloff;
         a.fog.w = std::max(w.fogNoise, 0.6f);
+        a.fogTint = vec4(w.fogTint * vec3(1.0f, 1.06f, 1.16f), 0.45f); // fine droplets scatter a little bluer
     }
-    a.fogTint = vec4(w.fogTint, 0.45f);
     a.clouds = vec4(std::clamp(w.cloudCover, 0.0f, 1.0f), std::clamp(w.cloudDensity, 0.0f, 1.0f), w.cloudBase + datum_,
                     w.cloudThickness);
     a.cloudType = vec4(w.cloudCumulus, w.cloudStratus, w.cloudCirrus, std::fmod(time, 10000.0f));
@@ -497,11 +498,11 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     // Fog in valleys (D-W24).
     a.fogPool = vec4(0.0f);
     a.fogPoolRange = vec4(0.0f, 0.0f, datum_, 0.0f);
-    if (valleyFog_ && a.fog.x > 0.0f) {
-        a.fogPool = vec4(vec2(valleyFog_->corner()), 1.0f / ValleyFog::CELL, 1.0f);
-        a.fogPoolRange = vec4(valleyFog_->base(), valleyFog_->unit(), datum_, 0.0f);
-        static_assert(sizeof(a.fogPoolTop) == sizeof(valleyFog_->packed()));
-        std::memcpy(a.fogPoolTop, valleyFog_->packed().data(), sizeof(a.fogPoolTop));
+    if (fogSurface_ && a.fog.x > 0.0f) {
+        a.fogPool = vec4(vec2(fogSurface_->corner), 1.0f / fogSurface_->cell, 1.0f);
+        a.fogPoolRange = vec4(fogSurface_->base, fogSurface_->unit, datum_, 0.0f);
+        static_assert(sizeof(a.fogPoolTop) == sizeof(fogSurface_->packed));
+        std::memcpy(a.fogPoolTop, fogSurface_->packed.data(), sizeof(a.fogPoolTop));
     }
     // Clouds of single mountains (D-W31).
     const float banners = mountains_ ? mountains_->bannerStrength(w) : 0.0f, bands = mountains_ ? mountains_->bandStrength(w) : 0.0f;

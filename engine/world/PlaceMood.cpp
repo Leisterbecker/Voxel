@@ -62,13 +62,79 @@ PlaceMood::Map PlaceMood::read(dvec2 center, const PlaceFn& place) {
     return m;
 }
 
+PlaceMood::WetMap PlaceMood::readWet(dvec2 observer, const WetFn& wet) {
+    constexpr int N = FogSurface::SIZE;
+    WetMap m;
+    const double snap = 4.0 * MIST_CELL;
+    m.corner = glm::floor(observer / snap + 0.5) * snap - dvec2(0.5 * N * MIST_CELL);
+    m.cells.resize(N * N);
+    for (int j = 0; j < N; ++j)
+        for (int i = 0; i < N; ++i) {
+            Wet& c = m.cells[i + j * N];
+            c = wet(m.corner.x + i * static_cast<double>(MIST_CELL), m.corner.y + j * static_cast<double>(MIST_CELL));
+            m.share += (c.wet > 0.3f ? 1.0f : 0.0f) / static_cast<float>(N * N);
+        }
+    return m;
+}
+
+float PlaceMood::wetAt(dvec2 xz) const {
+    constexpr int N = FogSurface::SIZE;
+    const dvec2 p = (xz - wet_.corner) / static_cast<double>(MIST_CELL) + 0.5;
+    if (!mistValid_ || p.x < 0.0 || p.y < 0.0 || p.x >= N || p.y >= N) return 0.0f;
+    return wet_.cells[static_cast<int>(p.x) + static_cast<int>(p.y) * N].wet;
+}
+
+bool PlaceMood::mistSurface(float strength, const std::function<float(dvec2)>& regionTop, float sink) {
+    constexpr int N = FogSurface::SIZE;
+    if (!mistValid_ || wet_.share <= 0.0f || strength <= 0.0f) return false;
+    for (int j = 0; j < N; ++j)
+        for (int i = 0; i < N; ++i) {
+            const int c = i + j * N;
+            const Wet& w = wet_.cells[c];
+            const float s = strength * w.wet;
+            // Dry ground: the mist stays a few meters below (deep enough to thin out, shallow enough that the surface
+            // rises over the banks and not only at the middle of the water).
+            constexpr float BELOW = 5.0f;
+            const float k = 1.0f - std::min(s / 0.4f, 1.0f);
+            const float mist = w.ground + params.mistDepth * std::min(s * 1.5f, 1.0f) - BELOW * k * k;
+            mistTop_[c] = std::max(regionTop(wet_.corner + dvec2(i, j) * static_cast<double>(MIST_CELL)) - sink, mist);
+        }
+    mistSurface_.corner = wet_.corner;
+    mistSurface_.cell = MIST_CELL;
+    mistSurface_.pack(mistTop_);
+    return true;
+}
+
+float PlaceMood::mistTopAt(dvec2 xz) const {
+    constexpr int N = FogSurface::SIZE;
+    const dvec2 p = glm::clamp((xz - mistSurface_.corner) / static_cast<double>(MIST_CELL), dvec2(0.0), dvec2(N - 1.001));
+    const int i = static_cast<int>(p.x), j = static_cast<int>(p.y);
+    const float fx = static_cast<float>(p.x - i), fy = static_cast<float>(p.y - j);
+    const float* r = &mistTop_[i + j * N];
+    return glm::mix(glm::mix(r[0], r[1], fx), glm::mix(r[N], r[N + 1], fx), fy);
+}
+
 void PlaceMood::reset() {
+    if (mistPending_.valid()) mistPending_.wait();
+    mistPending_ = {};
+    mistValid_ = false;
     if (pending_.valid()) pending_.wait();
     pending_ = {};
     valid_ = false;
 }
 
-void PlaceMood::update(dvec2 observer, float dt, const PlaceFn& place, const SubmitFn& submit) {
+void PlaceMood::update(dvec2 observer, float dt, const PlaceFn& place, const WetFn& wet, const SubmitFn& submit) {
+    if (mistPending_.valid() && mistPending_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        wet_ = mistPending_.get();
+        wetShare_ = wet_.share;
+        mistValid_ = true;
+    }
+    const dvec2 off = glm::abs(observer - (wet_.corner + dvec2(0.5 * FogSurface::SIZE * MIST_CELL)));
+    if (!mistPending_.valid() && (!mistValid_ || std::max(off.x, off.y) > 5.0 * MIST_CELL)) {
+        auto task = std::make_shared<std::packaged_task<WetMap()>>([observer, wet] { return readWet(observer, wet); });
+        mistPending_ = task->get_future();
+        submit([task] { (*task)(); });
+    }
     if (pending_.valid() && pending_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         const bool jump = !valid_;
         const dvec2 old = map_.center;

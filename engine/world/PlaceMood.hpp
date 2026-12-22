@@ -5,6 +5,7 @@
 // the weather state; no weather field of its own.
 #include "core/Types.hpp"
 #include "world/Atmosphere.hpp"
+#include "world/ValleyFog.hpp"
 
 #include <nlohmann/json_fwd.hpp>
 
@@ -20,10 +21,10 @@ public:
 
     struct Params {
         float mist = 1.0f, shafts = 1.0f, dew = 1.0f, fireflies = 1.0f; // strength, 0 = off
-        float mistDensity = 0.02f;   // extinction (1/m) near the ground
-        float mistFalloff = 0.45f;   // 1/m above its surface
-        float mistDepth = 1.4f;      // m
-        float canopyHaze = 0.01f;    // extra haze (1/m) in a humid forest
+        float mistDensity = 0.06f;   // extinction (1/m) near the ground
+        float mistFalloff = 0.9f;    // 1/m above its surface
+        float mistDepth = 2.0f;      // m
+        float canopyHaze = 0.007f;   // extra haze (1/m) in a humid forest
         void load(const nlohmann::json& j);
     } params;
 
@@ -35,12 +36,18 @@ public:
         float habitat = 0.0f;  // 0..1 for fireflies
     };
     using PlaceFn = std::function<Place(double x, double z)>;
+    // Wet ground, where mist forms: wetness 0..1 and altitude (m) of the ground or water.
+    struct Wet {
+        float wet = 0.0f, ground = 0.0f;
+    };
+    using WetFn = std::function<Wet(double x, double z)>;
+    static constexpr float MIST_CELL = 32.0f; // m, map of 2 km
     using SubmitFn = std::function<void(std::function<void()>)>;
 
     // Follows the observer (world xz, m); reads the places around in the background.
-    void update(dvec2 observer, float dt, const PlaceFn& place, const SubmitFn& submit);
+    void update(dvec2 observer, float dt, const PlaceFn& place, const WetFn& wet, const SubmitFn& submit);
     void reset(); // new terrain; waits for a running job (it reads the old one)
-    bool settled() const { return valid_ && !pending_.valid(); }
+    bool settled() const { return valid_ && !pending_.valid() && mistValid_ && !mistPending_.valid(); }
 
     // Sun and air for the strengths below.
     struct Air {
@@ -53,6 +60,14 @@ public:
     float haze(const AtmosphereState& s, const Air& a) const;      // 1/m, here
     float dew(const AtmosphereState& s, const Air& a) const;       // 0..1, here
     float fireflies(const AtmosphereState& s, const Air& a) const; // 0..1 where they live
+
+    // Surface of the mist (`strength` 0..1 from mist()) around the observer, over the region's fog with the surface
+    // `regionTop(xz)`, which is thinner by `sink` meters of the mist's falloff. False without wet ground.
+    bool mistSurface(float strength, const std::function<float(dvec2)>& regionTop, float sink);
+    const FogSurface& mistMap() const { return mistSurface_; }
+    float mistTopAt(dvec2 xz) const; // m, after mistSurface()
+    float wetShare() const { return wetShare_; }
+    float wetAt(dvec2 xz) const; // 0..1, nearest place
 
     // Fireflies at time `t` (s): xyz world m (double), w: light 0..1. Nearest FLIES around `eye`.
     struct Fly {
@@ -77,6 +92,19 @@ private:
         std::vector<Home> homes;
     };
     static Map read(dvec2 center, const PlaceFn& place);
+
+    struct WetMap {
+        dvec2 corner{0.0};
+        std::vector<Wet> cells;
+        float share = 0.0f;
+    };
+    static WetMap readWet(dvec2 observer, const WetFn& wet);
+    WetMap wet_;
+    std::future<WetMap> mistPending_;
+    bool mistValid_ = false;
+    float wetShare_ = 0.0f;
+    std::array<float, FogSurface::SIZE * FogSurface::SIZE> mistTop_{};
+    FogSurface mistSurface_;
 
     Map map_;
     std::future<Map> pending_;

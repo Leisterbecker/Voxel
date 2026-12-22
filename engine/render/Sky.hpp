@@ -220,8 +220,8 @@ public:
     // Redraw the cloud map from scratch over the next frames (after a jump of the camera or the weather).
     void refreshClouds() { cloudRefresh_ = 17; }
     // Clouds along the front axis around `origin` (world xz, m), from the weather controller (D-W13).
-    // Surface of the fog in valleys (D-W24, after ValleyFog::surface), null = the flat layer.
-    void setValleyFog(const ValleyFog* f) { valleyFog_ = f; }
+    // Surface of the fog in valleys (D-W24) or of the mist (D-W32), null = the flat layer.
+    void setFogSurface(const FogSurface* f) { fogSurface_ = f; }
     // Mood of the place (D-W32): mist over wet ground (its density and falloff replace thinner fog of the region; needs
     // the fog map), extra haze under the crowns (1/m), dew 0..1.
     struct PlaceLook {
@@ -354,7 +354,7 @@ private:
                                 // jump in the second frame moves old texels over those of the first (D-W22)
     dvec3 lastObserver_{0.0};
     const Orography* oro_ = nullptr;
-    const ValleyFog* valleyFog_ = nullptr;
+    const FogSurface* fogSurface_ = nullptr;
     PlaceLook place_;
     std::vector<vec4> fireflies_;
     const MountainClouds* mountains_ = nullptr;

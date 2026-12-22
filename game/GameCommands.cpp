@@ -165,7 +165,7 @@ void Game::registerCommands() {
                      const AtmosphereState& s = weather_.state();
                      const dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
                      log::info("Stimmung: Feuchte {:.2f}, Kronen {:.2f}, nasser Boden {:.2f} (Karte {:.0f} %) | Sonne {:.1f} Grad {}, {:.1f} C, Sommer {:.2f}",
-                               placeMood_.moisture(), placeMood_.canopy(), valleyFog_.wetAt(dvec2(p.x, p.z)), valleyFog_.wetShare() * 100.0f,
+                               placeMood_.moisture(), placeMood_.canopy(), placeMood_.wetAt(dvec2(p.x, p.z)), placeMood_.wetShare() * 100.0f,
                                placeAir_.sunElevation, placeAir_.morning ? "steigend" : "sinkend", placeAir_.temperature, placeAir_.summer);
                      log::info("  Nebelschleier {:.2f}, Dunst {:.4f} 1/m, Tau {:.2f}, Gluehwuermchen {:.2f} ({} Plaetze, {} leuchten)",
                                placeMood_.mist(s, placeAir_), placeMood_.haze(s, placeAir_), placeMood_.dew(s, placeAir_),
