@@ -108,3 +108,24 @@ Formen auf 220 m Breite. Neu ist eine dritte Ebene zwischen Region und Voxel:
 - `inspect` nennt die Kammer. Testszene `scenes/cave_rooms.json`; Werkzeuge `roomfind.cpp` (Kameraplatz je Charakter)
   und `seamcheck.cpp` (Formen an Chunkgrenzen abgeschnitten? Chunks reproduzierbar?).
 - Offen: eigene Raumformen (Schluchten, Röhren, Schächte), Bewuchs in den Wasserhöhlen (D-H3), Namen der Kammern auf der Karte.
+
+## D-H6 – Raumformen: platzierte Höhlen mit eigener Gestalt
+Kammern (D-H5) unterschieden sich in Gestein und Bewuchs, der Hohlraum selbst kam aber immer aus demselben Rauschen
+(Blasen und Schläuche). Wunsch des Nutzers: neue Formen, gern viele. `engine/world/CaveForms.cpp`, `caves.json → forms`:
+- **15 Formen**: Schlucht mit Felsbrücken, Lavaröhre mit Seitenast, Schacht mit Wendelsims, Riesenkaverne (bis 78 m Radius,
+  mit Pfeilern und hängenden Felskegeln), Labyrinth in 2–3 Stockwerken, Schichtfugenhalle, Stufenhalle, Wendelgang,
+  Schlüssellochgang, Kathedrale mit Rippen und Säulenreihen, Blasenhöhle, Felsnadelwald, Einsturzkessel mit
+  Schuttkegel, Kluftnetz und die ringsum verschlossene verborgene Kammer (Belohnung fürs Graben).
+- **Platzierung**: höchstens eine je Zelle (150 × 80 m), Art nach Tiefenschicht und Untergrundbiom gewichtet (Lavaröhren im Basalt,
+  Labyrinthe im Karst), große selten. Wie Oberflächen-POIs, nicht je Voxel gesucht.
+- **Verbindungen**: begehbare Gänge zu den Nachbarformen auf ähnlicher Höhe und Wendelgänge zur Form darüber. In
+  Hallen windet sich die Rampe um einen Felspfeiler. Damit sind die Tiefenschichten zu Fuß verbunden.
+- **Zwei Abstandsfelder je Form**: `air` öffnet, was das Rauschen geschlossen lässt, `solid` schließt, was es öffnet (Pfeiler,
+  Brücken, Böden). `caveCarved` verrechnet beide mit dem Rauschen. Alle Abfragen (Chunks, Karte, Bewuchs, Herzstücke, Wandsuche)
+  gehen dort hindurch, deshalb gelten Biome, Kammern, Gestein und Bewuchs ohne Sonderfälle auch in den Formen.
+- Chunks werten die Felder auf dem Halbraster der Höhle aus. Rauheit wird nur nahe der Wand berechnet; das spart den
+  größten Teil der Kosten. `cavebench`: mit und ohne Formen gleich schnell im Rahmen der Messschwankung.
+- Unter der Oberfläche bleiben mindestens 8 m Fels. Wasserbecken (D-H3) werden danach gegraben und bringen ihr Felsbett mit.
+- `inspect` nennt die Raumform. Testszene `scenes/cave_forms.json`; Werkzeuge `formfind.cpp` (Kameraplätze) und
+  `formsection.cpp` (Längsschnitt und Grundriss je Form).
+- Offen: Formen nur bis Ebene 2 (≈ 200 m Sicht); eigene Fundorte und Bewohner je Form; Seen und Flüsse in Formen.

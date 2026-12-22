@@ -152,6 +152,7 @@ void WorldGenerator::loadCaves(const nlohmann::json& caves, const std::function<
         underground_.push_back(std::move(u));
     }
     if (underground_.empty()) throw std::runtime_error("caves.json needs at least one underground biome");
+    if (caves.contains("forms")) loadCaveForms(caves["forms"], layerIndex); // D-H6
     if (underground_.size() > 255) throw std::runtime_error("caves.json: at most 255 underground biomes");
     for (size_t l = 0; l < caveLayers_.size(); ++l) {
         float total = 0.0f;
@@ -338,6 +339,12 @@ void WorldGenerator::sampleCaves(int count, const double* x, const double* y, co
     nUgA_.positions3D(ua.data(), count, x, y, z);
     nUgB_.positions3D(ub.data(), count, x, y, z);
     nUgC_.positions3D(uc.data(), count, x, y, z);
+    std::vector<const CaveForm*> forms;
+    if (count > 0) {
+        dvec3 lo(x[0], y[0], z[0]), hi = lo;
+        for (int i = 1; i < count; ++i) lo = glm::min(lo, dvec3(x[i], y[i], z[i])), hi = glm::max(hi, dvec3(x[i], y[i], z[i]));
+        formsNear(lo, hi, forms);
+    }
     CaveRegion cand[MAX_REGION_CANDIDATES];
     for (int i = 0; i < count; ++i) {
         CaveSample& s = out[i];
@@ -354,7 +361,7 @@ void WorldGenerator::sampleCaves(int count, const double* x, const double* y, co
         const UndergroundBiome& u = underground_[k.biome];
         s.underground = static_cast<u8>(k.biome);
         s.state = CaveSample::ROCK;
-        if (caveCarved(ch[i], cl[i], ta[i], tb[i], depth, k.shape, u))
+        if (caveCarved(ch[i], cl[i], ta[i], tb[i], depth, k.shape, u, formField(forms.data(), forms.size(), p)))
             s.state = u.liquid != AIR && wy < k.liquidY ? CaveSample::LIQUID : CaveSample::AIR;
     }
 }
@@ -376,6 +383,18 @@ void WorldGenerator::sampleCaveNoise(CaveNoise& c, i64vec3 origin, int step, flo
     nUgA_.grid3D(c.ugA.data(), origin.x, origin.y, origin.z, UN, 8 * step);
     nUgB_.grid3D(c.ugB.data(), origin.x, origin.y, origin.z, UN, 8 * step);
     nUgC_.grid3D(c.ugC.data(), origin.x, origin.y, origin.z, UN, 8 * step);
+    // Placed forms (D-H6) on the lattice of the cave shape.
+    thread_local std::vector<const CaveForm*> forms;
+    formsNear(dvec3(origin), dvec3(origin) + dvec3(CHUNK_SIZE * step), forms);
+    c.forms = false;
+    if (!forms.empty())
+        for (int z = 0, i = 0; z < CN; ++z)
+            for (int y = 0; y < CN; ++y)
+                for (int x = 0; x < CN; ++x, ++i) {
+                    const vec2 f = formField(forms.data(), forms.size(), dvec3(origin) + dvec3(x, y, z) * static_cast<double>(2 * step));
+                    c.formAir[i] = f.x, c.formSolid[i] = f.y;
+                    c.forms = c.forms || f.x > -8.0f || f.y > -8.0f;
+                }
     // Regions that can own a voxel of this chunk, and the owner of each lattice point (exact warp there); voxels
     // between lattice points that agree take that owner without a search (carveCave).
     const dvec3 lo(origin);
@@ -479,14 +498,15 @@ void WorldGenerator::openChunkFaces(const u8* ug, i64vec3 origin, const CaveNois
             const int plane = side ? (CN - 1) * stride[axis] : 0;
             for (int j = 0; j < CN - 1; ++j)
                 for (int i = 0; i < CN - 1; ++i) {
-                    float cheese = -1e9f, aLo = 1e9f, aHi = -1e9f, bLo = 1e9f, bHi = -1e9f;
+                    float form = -1e9f, cheese = -1e9f, aLo = 1e9f, aHi = -1e9f, bLo = 1e9f, bHi = -1e9f;
                     for (int k = 0; k < 4; ++k) {
                         const int n = plane + (i + (k & 1)) * stride[a] + (j + (k >> 1)) * stride[b];
                         cheese = std::max(cheese, c.large ? std::max(c.cheese[n], c.cheeseLarge[n]) * 1.42f : c.cheese[n]);
+                        if (c.forms) form = std::max(form, c.formAir[n]);
                         aLo = std::min(aLo, c.tunA[n]), aHi = std::max(aHi, c.tunA[n]);
                         bLo = std::min(bLo, c.tunB[n]), bHi = std::max(bHi, c.tunB[n]);
                     }
-                    if (cheese < loose && (aLo > wide || aHi < -wide || bLo > wide || bHi < -wide)) continue;
+                    if (form < -4.0f && cheese < loose && (aLo > wide || aHi < -wide || bLo > wide || bHi < -wide)) continue;
                     for (int k = 0; k < 4; ++k) {
                         ivec3 v;
                         v[axis] = side ? N - 1 : 0, v[a] = 2 * i + (k & 1), v[b] = 2 * j + (k >> 1);
@@ -498,7 +518,8 @@ void WorldGenerator::openChunkFaces(const u8* ug, i64vec3 origin, const CaveNois
                         auto noise = [&](const std::array<float, CN * CN * CN>& n) { return caves_detail::lerp3(n.data(), CN, f.x, f.y, f.z); };
                         const float depth = col.height[v.x + v.z * N] - (static_cast<float>(origin.y) + (static_cast<float>(o.y) + 0.5f) * c.step);
                         const CaveShape s = caveShape(depth * voxelSize_ + caves_detail::lerp3(c.ugC.data(), UN, g.x, g.y, g.z) * layerWarp_);
-                        if (caveCarved(noise(c.cheese), c.large ? noise(c.cheeseLarge) : 0.0f, noise(c.tunA), noise(c.tunB), depth, s, underground_[ug[vi]]))
+                        if (caveCarved(noise(c.cheese), c.large ? noise(c.cheeseLarge) : 0.0f, noise(c.tunA), noise(c.tunB), depth, s, underground_[ug[vi]],
+                                       c.forms ? vec2(noise(c.formAir), noise(c.formSolid)) : vec2(-24.0f)))
                             out.push_back({vi, static_cast<u8>(1 << (axis * 2 + side))});
                     }
                 }

@@ -132,8 +132,9 @@ inline WorldGenerator::CavePick WorldGenerator::pickIn(CavePick k, const CaveReg
 }
 
 inline bool WorldGenerator::caveCarved(float cheese, float cheeseLarge, float tunnelA, float tunnelB, float depth,
-                                       const CaveShape& shape, const UndergroundBiome& u) const {
-    if (depth <= caveMinDepth_) return false;
+                                       const CaveShape& shape, const UndergroundBiome& u, vec2 form) const {
+    if (depth <= caveMinDepth_ || form.y > 0.0f) return false;
+    if (form.x > std::max(0.0f, 0.3f * (caveMinDepth_ + caveFade_ - depth))) return true; // forms keep a roof below the surface
     const float fade = caves_detail::smoothstep(caveMinDepth_, caveMinDepth_ + caveFade_, depth);
     const float c = shape.large > 0.0f ? glm::mix(cheese, cheeseLarge, shape.large) * shape.largeNorm : cheese;
     const bool cheeseCave = c > cheeseThreshold_ + shape.threshold - u.caveBias + (1.0f - fade) * 0.4f;
@@ -159,6 +160,7 @@ inline void WorldGenerator::prepareCaveColumn(const CaveNoise& c, int x, int z) 
     column(c.tunA.data(), CN, fx, fz, c.colTunA.data());
     column(c.tunB.data(), CN, fx, fz, c.colTunB.data());
     if (c.large) column(c.cheeseLarge.data(), CN, fx, fz, c.colLarge.data());
+    if (c.forms) column(c.formAir.data(), CN, fx, fz, c.colAir.data()), column(c.formSolid.data(), CN, fx, fz, c.colSolid.data());
     column(c.ugA.data(), UN, gx, gz, c.colUgA.data());
     column(c.ugB.data(), UN, gx, gz, c.colUgB.data());
     column(c.ugC.data(), UN, gx, gz, c.colUgC.data());
@@ -197,7 +199,8 @@ inline MaterialId WorldGenerator::carveCave(const CaveNoise& c, int x, int y, in
     const float ch = lerpY(c.colCheese.data(), jy, ty);
     const float cl = c.large ? lerpY(c.colLarge.data(), jy, ty) : 0.0f;
     const float ta = lerpY(c.colTunA.data(), jy, ty), tb = lerpY(c.colTunB.data(), jy, ty);
-    if (caveCarved(ch, cl, ta, tb, depth, k.shape, ubiome)) {
+    const vec2 form = c.forms ? vec2(lerpY(c.colAir.data(), jy, ty), lerpY(c.colSolid.data(), jy, ty)) : vec2(-24.0f);
+    if (caveCarved(ch, cl, ta, tb, depth, k.shape, ubiome, form)) {
         m = AIR;
         if (ubiome.liquid != AIR && wy < k.liquidY) m = ubiome.liquid;
     }

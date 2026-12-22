@@ -21,3 +21,6 @@ Bauen wie die worldgen-Werkzeuge gegen `build/libengine.a`:
 - `roomfind.cpp ziel.json [x z] [halbe Seite m] [Tiefe m] [Biom]`: Kameraplatz je Kammer-Charakter (D-H5) als Szene, mit
   Blick auf das Herzstück (≈ 80 s für 700 × 700 m).
 - `seamcheck.cpp [x z]`: sind Formen an Chunkgrenzen abgeschnitten, entsteht jeder Chunk zweimal gleich? (≈ 15 s)
+- `formfind.cpp ziel.json [x z] [halbe Seite m] [Tiefe m] [Name]`: Raumformen (D-H6) zählen und je Art Kameraplätze finden.
+- `formsection.cpp ordner [x z] [halbe Seite m] [Name] [je Art]`: Längsschnitt und Grundriss je Raumform als Bild (≈ 20 s).
+- `cavebench.cpp [forms|growth]` misst ohne Raumformen bzw. Bewuchs; `cavepreview.cpp … "" 1 1` = weite Sicht, ohne Bewuchs.
