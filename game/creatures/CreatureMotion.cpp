@@ -110,6 +110,56 @@ bool CreatureSystem::findTree(const CreatureContext& ctx, dvec3 around, double r
     return found;
 }
 
+bool CreatureSystem::findFlower(const CreatureContext& ctx, dvec3 around, double radius, Rng& rng, int tries, dvec3& top) const {
+    // From 1.5 m above the point down to the first voxel that is not air: a flower head if that is a flower material.
+    const double toV = 1.0 / voxelSize_;
+    const int maxDown = static_cast<int>(4.0 * toV);
+    for (int i = 0; i < tries; ++i) {
+        const double a = rng.uniform() * 2 * PI, r = std::sqrt(rng.uniform()) * radius;
+        const dvec3 q = around + dvec3(std::cos(a) * r, 1.5 * toV, std::sin(a) * r);
+        if (!loaded(ctx, q)) continue;
+        i64vec3 v = floorToVoxel(q);
+        if (ctx.world->voxel(v) != AIR) continue;
+        for (int k = 0; k < maxDown; ++k) {
+            --v.y;
+            const MaterialId m = ctx.world->voxel(v);
+            if (m == AIR) continue; // flowers are plants (not solid): the first voxel that is not air
+            if (m < flower_.size() && flower_[m]) {
+                top = dvec3(static_cast<double>(v.x) + 0.5, static_cast<double>(v.y + 1), static_cast<double>(v.z) + 0.5);
+                return true;
+            }
+            break;
+        }
+    }
+    return false;
+}
+
+bool CreatureSystem::findTreeNest(const CreatureContext& ctx, dvec3 around, u64 seed, dvec3& nest) const {
+    // A trunk within 25 m, then sideways out of the bark at 2-4 m until the air: the entrance hole.
+    const double toV = 1.0 / voxelSize_;
+    dvec3 trunk;
+    if (!findTree(ctx, around, 25.0 * toV, seed, trunk)) return false;
+    Rng rng(seed ^ 0x4E57);
+    for (int i = 0; i < 12; ++i) {
+        const double ang = rng.uniform() * 2 * PI;
+        const dvec3 dir(std::cos(ang), 0, std::sin(ang));
+        const double g = terrainHeight(ctx, trunk);
+        dvec3 p(trunk.x, g + rng.range(1.8f, 4.0f) * toV, trunk.z);
+        if (!loaded(ctx, p) || p.y < trunk.y - 2.0 * toV) continue;
+        const MaterialId at = ctx.world->voxel(floorToVoxel(p));
+        if (at >= trunk_.size() || !trunk_[at]) continue; // the trunk is thinner up there
+        for (int k = 0; k < static_cast<int>(1.5 * toV); ++k) {
+            p += dir;
+            const MaterialId m = ctx.world->voxel(floorToVoxel(p));
+            if (m < trunk_.size() && trunk_[m]) continue;
+            if (ctx.materials->isSolid(m)) break; // a branch or leaves right at the bark: another side
+            nest = dvec3(std::floor(p.x) + 0.5, std::floor(p.y) + 0.5, std::floor(p.z) + 0.5);
+            return true;
+        }
+    }
+    return false;
+}
+
 bool CreatureSystem::findPerch(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3 away, dvec3& perch,
                                vec2 heights) const {
     Rng rng(seed ^ 0x9E7C);
@@ -736,9 +786,14 @@ void CreatureSystem::actFish(entt::registry& reg, const CreatureContext& ctx, en
 // Swarms in the air (D-C26): like a school of fish, but the center flies between points at a height above the ground
 // and every member zigzags around its place (bats hawking for insects, fireflies drifting). Resting = in the roost or
 // down in the grass: not drawn.
+// Flower visitors (D-C27, bees, bumblebees): while foraging the center lingers over flowery spots and each member flies
+// on its own from flower head to flower head, sits a few seconds, and after some flowers flies back to the nest (a
+// hole in a trunk or in the ground), stays in it a while and comes out again. Resting: all fly home and stay inside.
+// Babies of nesting species (young bees) only make orientation flights in front of the nest.
 // ---------------------------------------------------------------------------------------------------------------
 
 void CreatureSystem::actSwarm(entt::registry& reg, const CreatureContext& ctx, entt::entity e) {
+    using Task = SchoolFish::Task;
     const auto& c = reg.get<Creature>(e);
     const SpeciesDef& sp = cfg_.species[c.species];
     auto& tr = reg.get<Transform>(e);
@@ -748,29 +803,50 @@ void CreatureSystem::actSwarm(entt::registry& reg, const CreatureContext& ctx, e
     auto* school = reg.try_get<School>(e);
     if (!school || !loaded(ctx, tr.position)) return;
     const ActionDef& a = sp.actions[b.action];
+    const auto& sc = sp.school;
     const double toV = 1.0 / voxelSize_;
     const float dt = ctx.dt;
     Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 1000.0)));
-    if (a.type == ActionType::Rest) { // in the roost / in the grass
+    const bool resting = a.type == ActionType::Rest, fleeing = a.type == ActionType::Flee;
+    const bool nest = !sc.nest.empty();
+    if (resting && !nest) { // in the roost / in the grass
         m.mode = Motion::Mode::Hidden;
         m.speed = 0;
         return;
     }
+    const bool orient = nest && c.age == Age::Baby; // young bees: orientation flights in front of the nest
+    const bool visiting = sc.flowers && !orient && a.type == ActionType::Forage;
+    if (resting) {
+        bool allIn = true;
+        for (const SchoolFish& f : school->fish) allIn = allIn && f.task == Task::InNest;
+        if (allIn) {
+            m.mode = Motion::Mode::Hidden;
+            m.speed = 0;
+            return;
+        }
+    }
     m.mode = Motion::Mode::Air;
-    const vec2 hr = c.age == Age::Baby ? sp.school.babyHeight : sp.school.height;
+    const vec2 hr = c.age == Age::Baby ? sc.babyHeight : sc.height;
     const float fly = sp.speed(Gait::Fly);
-    const float speed = a.type == ActionType::Flee ? fly * 2.5f : a.type == ActionType::Forage ? fly : fly * 0.6f;
+    const float speed = fleeing ? fly * 2.5f : a.type == ActionType::Forage ? fly : fly * 0.6f;
     auto freeAt = [&](dvec3 p) { return !ctx.materials->isSolid(ctx.world->voxel(floorToVoxel(p))); };
-    if (b.pauseIn > 0) b.pauseIn -= dt;
+    if (resting) { // the center goes home with the members
+        b.target = c.home;
+        b.hasTarget = glm::length(c.home - tr.position) * voxelSize_ > 0.3;
+    } else if (b.pauseIn > 0) b.pauseIn -= dt;
     else if (!b.hasTarget) {
-        const dvec3 away = a.type == ActionType::Flee && flatLen(tr.position - per.threatPos) > 1e-3 ? glm::normalize(flat(tr.position - per.threatPos)) : dvec3(0);
-        const dvec3 center = a.type == ActionType::Flee ? tr.position + away * 8.0 * toV
-                             : glm::length(flat(c.home - tr.position)) * voxelSize_ > sp.homeRadius ? c.home : tr.position;
+        const dvec3 away = fleeing && flatLen(tr.position - per.threatPos) > 1e-3 ? glm::normalize(flat(tr.position - per.threatPos)) : dvec3(0);
+        const dvec3 center = fleeing ? tr.position + away * 8.0 * toV
+                             : orient || glm::length(flat(c.home - tr.position)) * voxelSize_ > sp.homeRadius ? c.home : tr.position;
+        const float radius = orient ? 1.5f : std::max(a.radius, 2.0f);
+        dvec3 flower;
         for (int i = 0; i < 10 && !b.hasTarget; ++i) {
-            const double ang = rng.uniform() * 2 * PI, r = std::sqrt(rng.uniform()) * std::max(a.radius, 2.0f) * toV;
+            const double ang = rng.uniform() * 2 * PI, r = std::sqrt(rng.uniform()) * radius * toV;
             dvec3 q = center + dvec3(std::cos(ang) * r, 0, std::sin(ang) * r);
             q.y = terrainHeight(ctx, q + dvec3(0, 3.0 * toV, 0)) + rng.range(hr.x, hr.y) * toV;
+            if (orient) q.y = c.home.y + rng.range(-0.3f, 0.6f) * toV;
             bool ok = freeAt(q);
+            if (ok && visiting && i < 7) ok = findFlower(ctx, q, 1.2 * toV, rng, 3, flower); // a flowery spot first
             const double len = glm::length(q - tr.position) * voxelSize_;
             for (int k = 1, n = static_cast<int>(len / 0.5) + 1; k <= n && ok; ++k) ok = freeAt(glm::mix(tr.position, q, static_cast<double>(k) / n));
             if (ok) {
@@ -786,7 +862,7 @@ void CreatureSystem::actSwarm(entt::registry& reg, const CreatureContext& ctx, e
         const double dist = glm::length(to) * voxelSize_;
         if (dist < 0.4) {
             b.hasTarget = false;
-            b.pauseIn = a.type == ActionType::Flee ? 0.0f : rng.range(0.2f, 2.0f);
+            b.pauseIn = fleeing ? 0.0f : visiting ? rng.range(4.0f, 15.0f) : rng.range(0.2f, 2.0f); // bees work a patch
         } else move = to / glm::length(to) * std::min(dist, static_cast<double>(speed) * dt) * toV;
     }
     tr.position += move;
@@ -795,25 +871,87 @@ void CreatureSystem::actSwarm(entt::registry& reg, const CreatureContext& ctx, e
     const double ground = terrainHeight(ctx, tr.position + dvec3(0, 1.0 * toV, 0));
     school->depth = static_cast<float>((tr.position.y - ground) * voxelSize_);
 
-    // Members: zigzag around their places; never into the ground or a trunk.
-    const float t = static_cast<float>(ctx.time), J = sp.school.jitter;
+    // Members: zigzag around their places, or on their own to flowers and the nest.
+    const float t = static_cast<float>(ctx.time), J = sc.jitter;
     const float maxSpeed = std::max(speed, fly) * 1.6f + 0.3f;
+    int lookups = 2; // flower searches per swarm and frame (each a few voxel columns)
     for (SchoolFish& f : school->fish) {
-        const float w = f.phase * 0.37f;
-        const float fq = 0.6f + J * 3.0f; // jumpier when the wobble is wide (bats)
-        const vec3 wob = vec3(std::sin(t * 1.3f * fq + w), std::sin(t * 0.9f * fq + w * 1.7f) * 0.5f, std::cos(t * 1.1f * fq + w * 1.3f)) * J;
-        const dvec3 slot = tr.position + rotateY(dvec3(f.slot + wob), static_cast<double>(tr.yaw)) * toV;
-        const vec3 want = vec3((slot - f.pos) * static_cast<double>(voxelSize_)) * 2.0f;
-        const vec3 desired = glm::length(want) > maxSpeed ? glm::normalize(want) * maxSpeed : want;
-        f.vel += (desired - f.vel) * std::min(1.0f, dt * 4.0f);
-        dvec3 np = f.pos + dvec3(f.vel) * static_cast<double>(dt) * toV;
-        np.y = std::max(np.y, ground + 0.03 * toV);
-        if (freeAt(np)) f.pos = np;
-        else f.vel *= -0.3f;
+        f.phase += dt * sc.beat; // wing beats; fireflies: slow glow rhythm
+        if (f.task == Task::InNest) {
+            f.stay -= dt;
+            f.pos = c.home;
+            f.vel = vec3(0);
+            if (!resting && f.stay <= 0) {
+                f.task = Task::Free;
+                f.visits = 0;
+            }
+            continue;
+        }
+        if (nest && (resting || (fleeing && f.task == Task::OnFlower))) f.task = Task::ToNest;
+        else if (!visiting && (f.task == Task::ToFlower || f.task == Task::OnFlower)) f.task = Task::Free;
+        if (f.task == Task::OnFlower) {
+            f.stay -= dt;
+            f.pos = f.goal;
+            f.vel = vec3(0);
+            f.pitch = 0;
+            if (f.stay <= 0) {
+                ++f.visits;
+                if (f.trips == 0 && sc.trips.y > 0) f.trips = rng.rangeInt(sc.trips.x, sc.trips.y);
+                f.task = nest && f.trips > 0 && f.visits >= f.trips ? Task::ToNest : Task::Free;
+                f.vel = vec3(0, 0.3f, 0); // lift off
+            }
+            continue;
+        }
+        if (f.task == Task::Free && visiting && lookups > 0) {
+            --lookups;
+            if (findFlower(ctx, tr.position, sc.radius * 1.5 * toV, rng, 2, f.goal)) {
+                f.task = Task::ToFlower;
+                f.stay = 6.0f; // give up after this long
+            }
+        }
+        if (f.task == Task::ToFlower || f.task == Task::ToNest) {
+            // Straight to the goal, slowing down at the end; small insects slip through leaves and stems.
+            const bool home = f.task == Task::ToNest;
+            if (home) f.goal = c.home;
+            const vec3 to = vec3((f.goal - f.pos) * static_cast<double>(voxelSize_));
+            const float dist = glm::length(to);
+            const float top = home ? fly * 1.5f : fly * 0.8f;
+            const vec3 wob = vec3(std::sin(t * 7.0f + f.phase * 0.1f), std::sin(t * 5.0f + f.phase * 0.13f), std::cos(t * 6.0f + f.phase * 0.07f)) *
+                             std::min(dist, 0.3f) * 0.6f;
+            vec3 want = (to + wob) * 3.0f;
+            if (glm::length(want) > top) want = glm::normalize(want) * top;
+            f.vel += (want - f.vel) * std::min(1.0f, dt * 6.0f);
+            f.pos += dvec3(f.vel) * static_cast<double>(dt) * toV;
+            f.stay -= dt;
+            if (dist < (home ? 0.06f : 0.02f)) {
+                f.pos = f.goal;
+                f.vel = vec3(0);
+                if (home) {
+                    ++nestReturns_;
+                    f.task = Task::InNest;
+                    f.stay = rng.range(sc.inNest.x, sc.inNest.y);
+                } else {
+                    ++flowerVisits_;
+                    f.task = Task::OnFlower;
+                    f.stay = rng.range(sc.visit.x, sc.visit.y);
+                }
+            } else if (!home && f.stay <= 0) f.task = Task::Free;
+        } else {
+            const float w = f.phase * 0.37f;
+            const float fq = 0.6f + J * 3.0f; // jumpier when the wobble is wide (bats)
+            const vec3 wob = vec3(std::sin(t * 1.3f * fq + w), std::sin(t * 0.9f * fq + w * 1.7f) * 0.5f, std::cos(t * 1.1f * fq + w * 1.3f)) * J;
+            const dvec3 slot = tr.position + rotateY(dvec3(f.slot + wob), static_cast<double>(tr.yaw)) * toV;
+            const vec3 want = vec3((slot - f.pos) * static_cast<double>(voxelSize_)) * 2.0f;
+            const vec3 desired = glm::length(want) > maxSpeed ? glm::normalize(want) * maxSpeed : want;
+            f.vel += (desired - f.vel) * std::min(1.0f, dt * 4.0f);
+            dvec3 np = f.pos + dvec3(f.vel) * static_cast<double>(dt) * toV;
+            np.y = std::max(np.y, ground + 0.03 * toV);
+            if (freeAt(np)) f.pos = np;
+            else f.vel *= -0.3f;
+        }
         const float sp2 = glm::length(vec2(f.vel.x, f.vel.z));
         if (sp2 > 0.05f) f.yaw = turnTowards(f.yaw, yawOf(dvec3(f.vel)), 8.0f * dt);
         f.pitch = std::clamp(std::atan2(f.vel.y, std::max(sp2, 0.1f)), -0.5f, 0.5f);
-        f.phase += dt * (sp.body == "bat" ? 70.0f : 4.0f); // wing beats; fireflies: slow glow rhythm
     }
 }
 
