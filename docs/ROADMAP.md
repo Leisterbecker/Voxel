@@ -64,7 +64,8 @@
 - [x] Lichtnetze am Grund und Schwebeteilchen unter Wasser (D-R20)
 - [x] Wasserlinie beim Ein- und Auftauchen, Lichtstrahlen im Wasser (D-R21)
 - [x] Altes Licht und graue Wolken nach einem Uhrzeitsprung behoben (D-R22)
-- [ ] Unterwassersicht weiter: Blasen, Eis von unten, Tropfen nach dem Auftauchen (`docs/UNDERWATER.md`)
+- [x] Luftblasen unter Wasser und Eis von unten (D-R23)
+- [ ] Unterwassersicht weiter: Tropfen nach dem Auftauchen, Tiefe und Biolumineszenz (`docs/UNDERWATER.md`)
 - [ ] Wind in Sträuchern/Laub (Vegetations-Instanzen, Rendering + Welt) und Wegdrücken beim Durchlaufen
       (Interaktionskarte, Wetter), animiertes Wasser, Wasserfälle
 - [x] Atmosphärische Streuung (Transmittance-/Sky-View-LUT), Wolkenschicht mit Typen und Schatten, Sterne/Mond (D-W2)
@@ -318,7 +319,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       Anzeige mit Tools/UI).
 9. - [x] **Licht und Atmosphäre je Ort** (mit Wetter/Rendering): Bodennebel in Senken und Mooren, Lichtschächte in
       Buchenhallen, Glühwürmchen/Leuchtpilze in feuchten Wäldern bei Nacht, Tau am Morgen – Welt liefert die Orte
-      (Feuchte, Senke, Mikrobiom) als Abfrage. (D-W32; Leuchtpilze offen)
+      (Feuchte, Senke, Mikrobiom) als Abfrage. (D-W32, Leuchtpilze D-W33)
 
 ### Tiere und NPCs (Sitzung creatures, siehe `docs/CREATURES.md`)
 - [x] Gemeinsame Bewegungsphysik für Spieler und Tiere (`Locomotion`, `updateMovement`, D-C1)
@@ -350,7 +351,10 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Tiere in allen Biomen: verwandte Biome, Waldrand (D-C20)
 - [x] Baby und Jungtier für alle Arten, Pflicht auch für künftige (D-C15)
 - [x] Fische als Schwarm: Rotauge und Bachforelle, echte Fänge für Otter und Reiher (D-C25)
-- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 4–5: Fledermäuse, Insekten; Wolf, Luchs; weitere Zugvögel)
+- [x] Nachtschwärmer: Zwergfledermaus und Glühwürmchen als Luftschwärme (D-C26)
+- [x] Blütenbesucher: Honigbiene und Erdhummel fliegen Blüten an und kehren ins Nest zurück (D-C27)
+- [x] Falter: Zitronenfalter und Tagpfauenauge, Raupen auf Pflanzen (D-C28)
+- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 4–5: Ameisen; Wolf, Luchs; weitere Zugvögel)
 - [x] Tiere auf Eis: Enten, Biber, Otter und Ufertiere bei zugefrorenem Wasser (`World::isIce`, D-W25, D-C22)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
 - [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)

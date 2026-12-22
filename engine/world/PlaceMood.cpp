@@ -28,6 +28,7 @@ void PlaceMood::Params::load(const nlohmann::json& j) {
     shafts = j.value("shafts", shafts);
     dew = j.value("dew", dew);
     fireflies = j.value("fireflies", fireflies);
+    mushrooms = j.value("mushrooms", mushrooms);
     mistDensity = j.value("mistDensity", mistDensity);
     mistFalloff = std::max(j.value("mistFalloff", mistFalloff), 0.01f);
     mistDepth = j.value("mistDepth", mistDepth);
@@ -179,6 +180,13 @@ float PlaceMood::fireflies(const AtmosphereState& s, const Air& a) const {
     const float night = (1.0f - smooth(-9.0f, -3.0f, a.sunElevation)) * (a.morning ? 0.35f : 1.0f);
     return std::clamp(params.fireflies * night * a.summer * smooth(10.0f, 15.0f, a.temperature) * smooth(5.0f, 2.5f, s.windSpeed) *
                           (1.0f - smooth(0.02f, 0.2f, s.rain)), 0.0f, 1.0f);
+}
+
+float PlaceMood::mushrooms(const AtmosphereState& s, const Air& a) const {
+    // The fungus always glows a little; it shows once it is dark, brighter in damp air and after rain, not in frost.
+    const float dark = 1.0f - smooth(-8.0f, 0.0f, a.sunElevation);
+    const float damp = 0.45f + 0.55f * std::max(smooth(0.45f, 0.75f, s.humidity), smooth(0.1f, 0.6f, s.wetness));
+    return std::max(params.mushrooms, 0.0f) * dark * damp * smooth(0.0f, 6.0f, a.temperature);
 }
 
 void PlaceMood::flies(dvec3 eye, double t, float strength, std::vector<Fly>& out) const {

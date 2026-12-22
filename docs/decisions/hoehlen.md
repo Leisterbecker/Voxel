@@ -238,4 +238,5 @@ Wunsch des Nutzers (2026-12-22): hängendes Moos, Lianen und hängende Vegetatio
   (uralte Bäume mehr, junge weniger).
 - Büschelweise statt gleichmäßig: Manche Äste hängen voll, andere bleiben frei.
 - Alle neuen Materialien sind Pflanzen, man läuft hindurch. Gezeichnet in den Ebenen 0 und 1, weiter weg wären die Strähnen zu dick.
+- Testszene `scenes/hanging.json`.
 - Offen: Schwingen im Wind; `sway` rechnet mit der Höhe über dem Pflanzenfuß und passt nicht für Hängendes.

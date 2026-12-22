@@ -17,12 +17,12 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 // Under water (D-R21): only the sun light scattered by the water, with its shadows and shafts; the rest is analytic
 // (composite.comp).
 vec3 sunInWater(vec3 rd, float dist, float jitter) {
-    vec3 day = waterDaySun(rd) * U.water.z;
+    vec3 day = waterDaySun(rd) * (U.water.z * U.bubbleInfo.z);
     if (dot(day, vec3(1.0)) < 1e-6) return vec3(0.0);
     vec3 c = U.waterAbsorb.rgb + U.waterScatter.rgb, k = waterDownK();
     vec3 camW = cameraWorldMeters();
     float depth = max((U.water.x - U.camPos.y) * U.camPos.w, 0.0);
-    float still = smoothstep(0.05, 0.3, U.sunDir.y) * smoothstep(0.35, 0.85, cloudShadow(camW)); // as for the caustics
+    float still = smoothstep(0.8, 1.0, U.bubbleInfo.z) * smoothstep(0.05, 0.3, U.sunDir.y) * smoothstep(0.35, 0.85, cloudShadow(camW)); // as for the caustics
     int steps = max(2 * int(A.volume.x), 12);
     // Outside of Snell's window the surface mirrors the water: the ray goes on downwards. Its end needs no test, below the
     // ground everything lies in shadow.

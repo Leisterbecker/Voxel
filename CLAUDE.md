@@ -73,7 +73,7 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
-                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, lava.glsl, litter.glsl, chasm.glsl
+                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, lava.glsl, litter.glsl, chasm.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -230,6 +230,8 @@ assets/          JSON-Daten (siehe README)
   Sonnenanteil des gemittelten Lichts; `renderer.waterFx.caustics`/`specks`.
   Wasserlinie und Lichtstrahlen (D-R21): Ob ein Pixel durch Wasser sieht, sagt `divingAt(px, size)`, nicht `U.water.y`;
   Sonnenlicht im Wasser mit Schatten in `volumetric.comp` (`sunInWater`), `renderer.waterFx.shafts`.
+  Blasen und Eis von unten (D-R23, `game/Bubbles.*`, `shaders/bubbles.glsl`, `iceFromBelow`): Säulen als Uniforms, jede Blase eine
+  Funktion der Zeit; `U.bubbleInfo.z` = Tageslicht durch das Eis über der Kamera; Befehl `bubbles`, `renderer.waterFx.bubbles`, Szene `scenes/diving.json`.
 * Uhrzeitsprung (D-R22): `U.prevCamPos.w` = Höchstzahl gemittelter Lichtbilder (0 = keine History), sinkt mit der Bewegung der
   Sonne je Bild; bei großem Sprung zeichnet `Sky::update` die Wolkenkarte neu, `waitload` wartet darauf.
 * Farben über das Jahr (D-R11): `materials.json` → `"seasons"` (Kurven, bis 4 Stützstellen, `ref` für Varianten) und
@@ -315,6 +317,8 @@ assets/          JSON-Daten (siehe README)
 * Stimmung je Ort (D-W32, `engine/world/PlaceMood.*`, `shaders/placemood.glsl`, `weather.json` → `placeMood`): Nebelschleier über nassem
   Boden (`FogSurface`, 32 m, im Platz der Talnebelkarte), Dunst unter Kronen (Lichtstrahlen), Tau, Glühwürmchen; Befehl `mood`,
   Variablen `mood.mist|shafts|dew|fireflies`. Test: Bookmark `erlenbach`, 6:30 oder 22:30 Uhr, wenig Wind; nach `set` `waitframes 40`.
+  Leuchtpilze (D-W33): `materials.json` → `nightGlow` (Emission nur nachts, `GpuWorld::setGlow`), Struktur `mushrooms_foxfire` als
+  Begleiter an Totholz, `mood.mushrooms`. Test: `--pos -14.9,250.9,-1148.6 --look 140,-20 --hour 23`, Laterne aus: `render.lanternAuto 0`.
 * Eis und Raureif (D-W25, `engine/world/Frost.hpp`, `shaders/ice.glsl`, `weather.json` → `simulation.ice`): Eisdicke je
   Höhenstufe auf der Wasseroberfläche (Zustand, keine Voxeländerung), trägt ab 6 cm (`World::blocks`/`isIce`). Wasser hat
   drei Materialien (`water` stehend, `water_flow`, `water_warm`; Feld `"freeze"`) → auf Wasser mit `isWater` prüfen (`isLiquid` gilt auch für Lava, D-H10).
