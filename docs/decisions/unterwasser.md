@@ -69,3 +69,24 @@ behalten das Bodenmaterial des Bioms. `seaCharacter()` ist öffentlich. Testszen
 `seegraswiese`, `muschelbank`.
 Offen bei worldgen: Vor dem Start fehlt ein Schelf (der Grund fällt nach ≈ 1 km unter 100 m, `oceanDepthScale` wirkt auch
 auf den Schelf der Planetenkarte); die Zonen dieses Eintrags liegen deshalb vorerst in einem schmalen Streifen.
+
+## D-U6 – Wracks und versunkene Ruinen
+Fundorte unter Wasser sind Strukturen wie die Flora (`underwater.json → flora`, meist Ebene `large` mit 7-m-Zellen und
+sehr kleiner Dichte, ≈ 0,2–2 je km² passenden Grundes), mit Modellen in `engine/world/UnderwaterWrecks.cpp`:
+**Kogge** (bauchiger Rumpf aus Klinkerplanken über Spanten, auf der Seite liegend und zu einem Drittel im Sand, eine
+Bordwand aufgerissen, halb eingestürztes Achterkastell, abgebrochener Mast mit Segelfetzen daneben, verstreute Fässer,
+Kisten, Anker), **Langschiff** (schlank, hoher Steven, nur Kiel, Spanten und untere Planken, Rundschilde, der
+Drachenkopf abgebrochen daneben), **Kahn** (aufrecht oder kieloben, Ruder daneben; Seen und Flüsse), **Turmstumpf**
+(Quadermauerwerk mit Fugen, Tür, stufig abgebrochene Krone, Blöcke ringsum), **Säulenhalle** mit Statue einer
+Meeresgöttin (Säulen teils umgestürzt in Trommeln, Bodenplatten), **Kirchturm eines ertrunkenen Dorfs** (ragt aus
+Seen, Glocke im Glockenstuhl), **Treibgut** und selten eine **Schatztruhe** mit leuchtendem Gold. Ein gemeinsamer
+Rumpfgenerator (`hull`: Wasserlinie, Sprung, Krängung, Einsinken, Planken-/Spantenraster, Loch) trägt alle Schiffe.
+Algen auf den Oberseiten (`coatTops`). Teile unter dem Grund werden beim Stempeln nicht gesetzt (liegen „im Sand“),
+Wracks werden am Spiegel abgeschnitten, Türme dürfen herausragen (`emerge`).
+Einträge mit `"find"` sind Fundorte: `WorldGenerator::underwaterFindsNear(center, radius)` liefert Name, Struktur und
+Ort (Spalten der Ebene 3; für Karte, Inspektor, Sound, Kreaturen), Werkzeug `docs/history/underwater/tools/uwfinds.cpp`.
+Die Flora hebt jetzt wie die Biom-Vegetation den Suchradius ihrer Ebene an (`maxRadius`), sonst würden große Modelle an
+Chunkgrenzen abgeschnitten.
+Das Meer war mit dem Medium aus D-R19 (`media.types.sea`, Streuung 0,14/0,25/0,36 je m) in 15–20 m Tiefe auf ≈ 10 m
+Sicht so trüb, dass Wracks nicht zu sehen waren; jetzt Streuung 0,05/0,08/0,11 und etwas weniger Absorption
+(≈ 25 m Sicht im Blau), der blaue Ton bleibt. Testszene `scenes/wrecks.json`, Bookmarks `kogge`, `turm_im_meer`.

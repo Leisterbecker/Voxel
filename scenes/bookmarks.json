@@ -64,6 +64,8 @@
     {"name":"muschelbank","pos": [8104.0,1.8,2120.0],"look":[90.0,-40.0],"hour":12.0,"note":"Mischgrund mit Miesmuschelbänken von oben (D-U5)"},
     {"name": "uralte_eiche", "pos": [-389, 265.9, -1855], "look": [0.0, 14.0], "hour": 11.0, "note": "Uralte Eichen auf der Wiese bei Muehlbach (D-G31)"},
     {"name": "urwald", "pos": [-1528.1, 287.4, -692.5], "look": [20.0, 4.0], "hour": 11.0, "note": "Buchen-Urwald: Stammfuss mit Wurzeln, Moos und Hoehle (D-G31)"},
-    {"name": "nadelurwald", "pos": [-16, 251.1, -1150], "look": [20.0, 2.0], "hour": 11.0, "note": "Nadelurwald 400 m suedoestlich von Muehlbach (D-G31)"}
+    {"name": "nadelurwald", "pos": [-16, 251.1, -1150], "look": [20.0, 2.0], "hour": 11.0, "note": "Nadelurwald 400 m suedoestlich von Muehlbach (D-G31)"},
+    {"name":"kogge","pos": [8687.4,-17.5,1526.5],"look":[180.0,-12.0],"hour":12.0,"note":"Wrack einer Kogge in 20 m Tiefe (D-U6)"},
+    {"name":"turm_im_meer","pos": [9786.0,-11.0,-152.9],"look":[90.0,-20.0],"hour":12.0,"note":"Versunkener Turm im Meer (D-U6)"}
   ]
 }

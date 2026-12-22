@@ -151,6 +151,9 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         fl.structure = structures_.index(id);
         if (fl.structure < 0) throw std::runtime_error("underwater.json: unknown structure " + id);
         fl.layer = layerIndex(f.value("layer", std::string("floor")));
+        // A structure wider than the layer's search radius would be cut off at chunk borders (as for biome vegetation).
+        const double needed = structures_.get(fl.structure).radiusMeters * toVox + 2.0;
+        layers_[fl.layer].maxRadius = std::max(layers_[fl.layer].maxRadius, needed);
         fl.depth = readPair(f, "depth", {0.0f, 1e9f}) * toVox;
         fl.fade = f.value("fade", 0.3f) * toVox;
         fl.density = f.value("density", 0.1f);
@@ -161,6 +164,10 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         if (!structures_.get(fl.structure).onWater && !f.value("emerge", false)) {
             if (d.submerged.size() <= static_cast<size_t>(fl.structure)) d.submerged.resize(fl.structure + 1, 0);
             d.submerged[fl.structure] = 1;
+        }
+        if (f.contains("find")) {
+            if (d.findLabel.size() <= static_cast<size_t>(fl.structure)) d.findLabel.resize(fl.structure + 1);
+            d.findLabel[fl.structure] = f["find"].get<std::string>();
         }
         if (f.value("alongFlow", false)) {
             if (d.alongFlow.size() <= static_cast<size_t>(fl.structure)) d.alongFlow.resize(fl.structure + 1, 0);
@@ -370,6 +377,28 @@ int WorldGenerator::chooseAquatic(int layer, const Composed& c, double x, double
         if (roll < acc) return f.structure;
     }
     return -1;
+}
+
+// --- Finds (D-U6) ----------------------------------------------------------------------------------------------------
+
+std::vector<WorldGenerator::UnderwaterFind> WorldGenerator::underwaterFindsNear(dvec2 center, double radius) const {
+    std::vector<UnderwaterFind> out;
+    if (uw_.findLabel.empty()) return out;
+    constexpr int LEVEL = 3; // the large vegetation layer places down to level 5; level 3 columns are 25.6 m wide
+    const i64 width = static_cast<i64>(CHUNK_SIZE) << LEVEL;
+    auto colOf = [&](double v) { return static_cast<i64>(std::floor(v / static_cast<double>(width))); };
+    for (i64 cz = colOf(center.y - radius); cz <= colOf(center.y + radius); ++cz)
+        for (i64 cx = colOf(center.x - radius); cx <= colOf(center.x + radius); ++cx) {
+            const auto col = column(LEVEL, cx, cz);
+            for (const Placement& p : col->placements) {
+                if (static_cast<size_t>(p.structure) >= uw_.findLabel.size() || uw_.findLabel[p.structure].empty()) continue;
+                if (colOf(static_cast<double>(p.anchor.x)) != cx || colOf(static_cast<double>(p.anchor.z)) != cz) continue; // reported once
+                const double dx = static_cast<double>(p.anchor.x) - center.x, dz = static_cast<double>(p.anchor.z) - center.y;
+                if (dx * dx + dz * dz > radius * radius) continue;
+                out.push_back({uw_.findLabel[p.structure], structures_.get(p.structure).id, p.anchor});
+            }
+        }
+    return out;
 }
 
 int WorldGenerator::aquaticRotation(int structure, double x, double z, int rotation) const {
