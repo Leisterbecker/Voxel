@@ -190,6 +190,7 @@ private:
     // Random open water (at least minDepth m, also 0.6 m around) within radius (voxels); `away` prefers that direction.
     bool wadeSpot(const CreatureContext& ctx, dvec3 p, double up, double down, double& ground, double& depth) const;
     bool findShallow(const CreatureContext& ctx, const SpeciesDef& sp, dvec3 around, double radius, u64 seed, dvec3 away, dvec3& spot) const;
+    bool clearOfReeds(const CreatureContext& ctx, dvec3 surface) const; // no plants above the water around this spot
     bool findOpenWater(const CreatureContext& ctx, dvec3 around, double radius, double minDepth, u64 seed, dvec3 away, dvec3& water) const;
     // Nearest mud wallow (worldgen ground flags, D-C8) within radius; cached per 16-m home cell for the whole group.
     bool findMud(const CreatureContext& ctx, dvec3 around, double radius, dvec3& mud);
@@ -197,6 +198,7 @@ private:
     bool findHome(const CreatureContext& ctx, int species, dvec3 around, u64 seed, Home& home) const;
     bool findLodge(const CreatureContext& ctx, int species, dvec3 around, u64 seed, Home& home) const;
     void updateHome(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
+    bool findSlide(const CreatureContext& ctx, dvec3 water, u64 seed, dvec3& top, dvec3& end) const;
     // Shared by ducks and swimmers.
     bool swimStep(const CreatureContext& ctx, const SpeciesDef& sp, const Creature& c, Transform& tr, double surf, dvec3 goal, float speed) const;
     bool waddleStep(const CreatureContext& ctx, const SpeciesDef& sp, const Creature& c, Transform& tr, Motion& m, dvec3 goal, float speed);

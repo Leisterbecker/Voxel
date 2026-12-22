@@ -155,7 +155,7 @@ Verhalten (D-C15, `"ages"` in `creatures.json`). Eine neue Art ist erst fertig, 
    Fuchses), Dachs mit Bau, Eichelhäher (Warnrufe für alle), Buntspecht, Mäusebussard (Ansitz + Sturzflug).
    Liefert: Heim-Orte, artübergreifende Warnrufe, mehr Beute für D-C9.
 2. **Phase 2 – Wasser** (in Arbeit; ✅ Schwimmvögel und Stockente, D-C14; ✅ Graureiher, D-C16;
-   ✅ Biber mit Burg und Fraßspuren, D-C17, Damm später): Fischotter, Fische als Schwarm (warten auf Sichtbarkeit unter Wasser).
+   ✅ Biber mit Burg und Fraßspuren, D-C17, Damm später; ✅ Fischotter, D-C18): Fische als Schwarm (warten auf Sichtbarkeit unter Wasser).
 3. **Phase 3 – soziale Großtiere und Jahreszeit:** Rothirsch mit Revier und Brunft, Rabenkrähe (Hassen, Aas), Igel
    (einrollen, Winterschlaf), Fellwechsel und Zugvögel aus dem Kalender.
 4. **Phase 4 – Nacht und Insekten:** Fledermäuse, Glühwürmchen, Bienen/Falter, Ameisenhaufen.
