@@ -213,6 +213,7 @@ struct UndergroundBiome {
     // Factor on it per climate class of the surface above (PlanetMap::climateClass, D-H8), down to the lava belt.
     std::array<float, PlanetMap::CLIMATE_CLASSES> climate = [] { std::array<float, PlanetMap::CLIMATE_CLASSES> a; a.fill(1.0f); return a; }();
     float window = 1.0f;            // factor in and around cold windows (D-H9)
+    bool windowOnly = false;        // occurs nowhere else
     float caveBias = 0.0f;          // > 0: larger caverns
     MaterialId liquid = AIR;
     float liquidLevel = -1e9f; // m relative to the region's center height; cave air below it is filled with `liquid`

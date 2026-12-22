@@ -114,7 +114,7 @@
   },
   "underground": [
     {
-      "//": "layers: Gewicht je Tiefenschicht (D-H2). climates (D-H8): Faktor je Klima darueber (ice, tundra, boreal, continental, oceanic, subtropics, steppe, desert, savanna, rainforest; nicht genannte = other, sonst 0; ohne climates ueberall 1), gilt bis zum Lavaguertel. window (D-H9): Faktor in und um kalte Fenster. surfaceAffinity: Gewichtsfaktor 1 + Wert unter dem Oberflaechenbiom, nimmt bis affinityDepth m ab. rock (D-H4): layers = Gesteinsbaender an Wand und Decke (thickness m), patches = Muster der Groesse scale m, pattern: spots (Flecken, share = Anteil), streak (Schlieren die Wand hinab), vein (Adern, share = Breite), speckle (Punkte), cracks (Risse, share = Breite), pebbles (eingebackene Steine), band (alte Wasserlinie, level = von/bis m zur Raummitte). features (D-H4): Formen auf Boden/Decke; materials = [Haupt, Zweitfarbe, Detail], size = [kleinste, groesste] m (kleine haeufig), chance je Ankerpunkt des kleinen (1,3 m) oder grossen Rasters (large, 3,6 m). on = floor/ceiling/wall, wo eine Form mehrere Flaechen kann. rooms (D-H5): Charaktere der Kammern; Materialien und rock ersetzen die des Bioms (rock.add ergaenzt Muster), features kommen zuerst, die des Biomes bleiben mit Faktor keep (everywhere = immer voll), density = Spanne der Haeufigkeit, centre = hoechstens ein Herzstueck in der Raummitte. liquid/liquidLevel: Fluessigkeit unter der Mittelhoehe der Region + liquidLevel m.",
+      "//": "layers: Gewicht je Tiefenschicht (D-H2). climates (D-H8): Faktor je Klima darueber (ice, tundra, boreal, continental, oceanic, subtropics, steppe, desert, savanna, rainforest; nicht genannte = other, sonst 0; ohne climates ueberall 1), gilt bis zum Lavaguertel. window (D-H9): Faktor in und um kalte Fenster, windowOnly: nur dort. surfaceAffinity: Gewichtsfaktor 1 + Wert unter dem Oberflaechenbiom, nimmt bis affinityDepth m ab. rock (D-H4): layers = Gesteinsbaender an Wand und Decke (thickness m), patches = Muster der Groesse scale m, pattern: spots (Flecken, share = Anteil), streak (Schlieren die Wand hinab), vein (Adern, share = Breite), speckle (Punkte), cracks (Risse, share = Breite), pebbles (eingebackene Steine), band (alte Wasserlinie, level = von/bis m zur Raummitte). features (D-H4): Formen auf Boden/Decke; materials = [Haupt, Zweitfarbe, Detail], size = [kleinste, groesste] m (kleine haeufig), chance je Ankerpunkt des kleinen (1,3 m) oder grossen Rasters (large, 3,6 m). on = floor/ceiling/wall, wo eine Form mehrere Flaechen kann. rooms (D-H5): Charaktere der Kammern; Materialien und rock ersetzen die des Bioms (rock.add ergaenzt Muster), features kommen zuerst, die des Biomes bleiben mit Faktor keep (everywhere = immer voll), density = Spanne der Haeufigkeit, centre = hoechstens ein Herzstueck in der Raummitte. liquid/liquidLevel: Fluessigkeit unter der Mittelhoehe der Region + liquidLevel m.",
       "name": "stone_caves", "largeRooms": true, "label": "Steinhoehlen", "mapColor": "#8c8c8c", "seepage": 0.35,
       "layers": { "roots": 1.0, "upper": 1.0, "halls": 0.8, "abyss": 0.5, "core": 0.25, "crust": 1.0, "under": 0.2 },
       "rock": {
@@ -1398,6 +1398,39 @@
           "features": [
             { "type": "crystals", "materials": ["ember_crystal", "obsidian"], "size": [0.6, 1.6], "chance": 0.3 },
             { "type": "geode", "materials": ["obsidian", "basalt", "ember_crystal"], "size": [1.2, 3.0], "chance": 0.4, "large": true }
+          ] }
+      ]
+    },
+    {
+      "name": "frost_basalt", "largeRooms": true, "label": "Frostbasalt", "mapColor": "#4a78b0", "seepage": 0.05,
+      "windowOnly": true, "layers": { "abyss": 15.0, "core": 1000, "crust": 1000, "under": 6.0 },
+      "wall": "basalt", "floor": "basalt", "ceiling": "basalt",
+      "rock": { "layers": ["basalt", "shale", "basalt", "ice_deep"], "thickness": 1.7,
+        "patches": [{ "material": "hoarfrost", "share": 0.35, "scale": 1.8, "on": "floor" },
+                    { "material": "hoarfrost", "pattern": "streak", "share": 0.25, "scale": 0.9, "on": "wall" },
+                    { "material": "crystal_blue", "pattern": "vein", "share": 0.03, "scale": 2.6, "on": "wall ceiling" }] },
+      "features": [
+        { "type": "crystals", "materials": ["crystal_blue", "ice_deep"], "size": [0.2, 0.9], "chance": 0.14 },
+        { "type": "cushion", "materials": ["hoarfrost", "ice_deep"], "size": [0.3, 1.2], "chance": 0.1 },
+        { "type": "stalactite", "materials": ["ice_deep", "hoarfrost"], "size": [0.4, 1.6], "chance": 0.2 },
+        { "type": "tuft", "materials": ["hoarfrost", "ice_deep"], "size": [0.15, 0.5], "chance": 0.06 },
+        { "type": "crystals", "materials": ["sky_crystal_blue", "crystal_blue"], "size": [0.3, 0.99], "on": "wall", "chance": 0.12, "everywhere": true },
+        { "type": "crystals", "materials": ["sky_crystal_blue", "crystal_blue"], "size": [0.8, 2.8], "on": "wall", "chance": 0.4, "large": true, "everywhere": true },
+        { "type": "basalt", "materials": ["basalt", "ice_deep"], "size": [1.2, 4.0], "chance": 0.25, "large": true },
+        { "type": "stalactite", "materials": ["ice_deep", "basalt"], "size": [1.4, 4.8], "chance": 0.35, "large": true },
+        { "type": "crystals", "materials": ["sky_crystal_blue", "ice_deep"], "size": [0.8, 3.0], "chance": 0.16, "large": true, "everywhere": true }
+      ],
+      "rooms": [
+        { "name": "frost_hall", "label": "Frosthalle", "weight": 1.0 },
+        { "name": "blue_veins", "label": "Blaue Adern", "weight": 0.8, "keep": 0.7,
+          "rock": { "add": [{ "material": "sky_crystal_blue", "pattern": "vein", "share": 0.02, "scale": 2.0, "on": "wall" }] },
+          "features": [
+            { "type": "crystals", "materials": ["sky_crystal_blue", "sky_crystal_white"], "size": [0.5, 2.4], "chance": 0.3, "large": true }
+          ] },
+        { "name": "ice_organ", "label": "Eisorgel", "weight": 0.7, "keep": 0.6,
+          "features": [
+            { "type": "basalt", "materials": ["ice_deep", "basalt"], "size": [2.4, 4.8], "chance": 0.7, "large": true },
+            { "type": "curtain", "materials": ["ice_deep", "hoarfrost"], "size": [1.4, 4.6], "chance": 0.4, "large": true }
           ] }
       ]
     }

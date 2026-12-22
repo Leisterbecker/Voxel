@@ -179,6 +179,7 @@ Code `engine/world/LavaBelt.cpp`:
   berühren würden, entstehen nicht (`beltSide`). Gemessen an drei Orten: überall mindestens 23 m geschlossener Fels. Graben geht weiterhin.
 - **Kalte Fenster**: höchstens eins je 2,2 × 2,2 km (`windows`). Ein Schacht (Radius 9–14 m) mit breitem Wendelsims führt vom Abgrund
   durch Gürtel und Kruste; die Regionen ringsum haben keine Lava (`window` je Biom). Beide Enden sind Knoten des Gangnetzes.
+  Ringsum liegt **Frostbasalt** (`windowOnly`: Eisbasalt, Reif, blaue Kristalle) – unten heißt Blau „sicherer Weg“.
   Im Schacht gilt nur dessen eigene Form, sonst schnitten Gänge den Sims durch. Drei Fenster zu Fuß geprüft (`cavenet`).
 - **Neue Biome im Gürtel**: Schwefelhöhlen, Aschehöhlen, Obsidianfelder, dazu Basalthallen und Magmatiefen. Schicht `under` darunter ist
   Platzhalter (Kristall, Pilze, Leuchtgrotten), bis die Unterreiche kommen (`docs/ideas/hoehlen.md`, Abschnitt 11).

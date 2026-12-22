@@ -149,6 +149,7 @@ void WorldGenerator::loadCaves(const nlohmann::json& caves, const std::function<
             }
         }
         u.window = b.value("window", 1.0f);
+        u.windowOnly = b.value("windowOnly", false);
         u.affinityDepth = b.value("affinityDepth", 40.0f);
         u.mapColor = b.contains("mapColor") ? hexToSrgb(b["mapColor"].get<std::string>())
                                             : linearToSrgb(mats_.get(b.contains("floor") ? matOrAir(b, "floor") : b.contains("wall") ? matOrAir(b, "wall") : stone_).color);

@@ -97,6 +97,7 @@ inline int WorldGenerator::regionBiome(const CaveRegion& region, int layer, int 
         float w = u.layerWeight[layer];
         if (layer < belt_.layer || !belt_.enabled) w *= u.climate[region.climate];
         if (region.window) w *= u.window;
+        else if (u.windowOnly) w = 0.0f;
         if (w > 0.0f && depthStep >= 0 && depthM < u.affinityDepth && !u.surfaceAffinity.empty())
             if (auto it = u.surfaceAffinity.find(root); it != u.surfaceAffinity.end())
                 w *= 1.0f + it->second * (1.0f - depthM / u.affinityDepth);
