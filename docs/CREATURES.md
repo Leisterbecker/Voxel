@@ -179,6 +179,11 @@ Der Jäger schleicht bis `distance`, steht `listen` s still (lauscht, Kopf zur B
 Pflanzen (im Spiel der Kalender, in Skripten Hochsommer; `set creatures.season 0.78` setzt sie fest, auch im `--creature-test`).
 * Winterfell: `appearance.winter` nennt nur die abweichenden Farben. Jede Variante wird damit ein zweites Mal gebacken
   (`CreatureModel::twin`); das Tier wechselt je nach Seed zwischen Herbst und Frühjahr früher oder später (Reh, Rothirsch).
+* Geweih (D-C23): `antlerCycle` (Jahresphasen `cast`, `grow`, `full`, `clean`, je Tier bis `spread` früher oder später) legt fest,
+  wann das Geweih abgeworfen ist, im Bast wächst, voll im Bast steht und gefegt ist. Männliche Modelle werden dafür je Fell noch
+  dreimal gebacken (`CreatureModel::antlers`, `appearance.antlerStage`; Farben `velvet`, `pedicle`); `sense` wählt Fell und Stufe.
+  Rothirsch: Abwurf Ende Februar, Bast bis Juli, Fegen Anfang August. Reh: Abwurf Oktober/November, Bast im Winter, Fegen März/April.
+  Katalogbild `<art>_antlers.bmp` zeigt je Zeile einen Hirsch oder Bock in allen vier Stufen.
 * Rudel: `herds` nennt Zusammensetzungen nach Geschlecht mit Gewicht über das Jahr (Kahlwild, Hirschrudel, Brunftrudel);
   ausgewählt wird beim Besiedeln einer Zelle.
 

@@ -105,6 +105,36 @@ struct Draft {
     }
 };
 
+// Antlers through the year (D-C23): `appearance.antlerStage` 0 hard, 1 growing in velvet, 2 full grown in velvet,
+// 3 cast. Velvet colors come from a stream of their own so the rest of the animal stays the same in every stage.
+struct AntlerLook {
+    u16 beam = 0, base = 0, tip = 0;
+    float grow = 1.0f, thick = 1.0f, tipRadius = 0.0f; // length factor, radius factor, rounded tips (m) in velvet
+    bool cast = false;
+    std::string label;
+};
+AntlerLook antlerLook(const nlohmann::json& a, Palette& pal, u64 seed, u16 beam, u16 base, u16 tip) {
+    AntlerLook l{beam, base, tip};
+    const int stage = a.value("antlerStage", 0);
+    if (stage == 0) return l;
+    Rng vr(hashCombine(seed, 0xBA57));
+    if (stage == 3) {
+        l.cast = true;
+        l.base = pal.add(pickColor(a, "pedicle", vr, 0.04f, "#5a3a2c"), 0.08f); // fresh scab on the pedicles
+        l.label = " - Geweih abgeworfen";
+        return l;
+    }
+    const vec3 v = pickColor(a, "velvet", vr, 0.05f, "#6f5e50");
+    l.beam = pal.add(v, 0.10f);
+    l.base = pal.add(v * 0.85f, 0.08f);
+    l.tip = pal.add(glm::mix(v, vec3(0.55f, 0.5f, 0.45f), 0.25f), 0.06f); // lighter, swollen ends
+    l.grow = stage == 1 ? 0.55f : 1.0f;
+    l.thick = 1.35f;
+    l.tipRadius = 0.009f;
+    l.label = stage == 1 ? " - Bast, wachsend" : " - Bast";
+    return l;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Roe deer (Capreolus capreolus): red-brown summer to grey-brown coat, white rump patch, black nose with white
 // chin, bucks with spike / fork / six-point antlers, fawns spotted with large ears and long legs.
@@ -134,9 +164,13 @@ void buildDeer(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64
     const u16 hoof = pal.add(pickColor(a, "hoof", rng, 0.05f), 0.05f);
     const u16 innerEar = pal.add(pickColor(a, "inner_ear", rng, 0.05f), 0.06f);
     const u16 spots = pal.add(pickColor(a, "spots", rng, 0.02f), 0.03f);
-    const u16 antler = pal.add(pickColor(a, "antler", rng, 0.08f), 0.10f);
-    const u16 antlerBase = pal.add(pickColor(a, "antlerBase", rng, 0.08f), 0.12f);
-    const u16 antlerTip = pal.add(pickColor(a, "antlerTip", rng, 0.03f), 0.05f);
+    const u16 hardAntler = pal.add(pickColor(a, "antler", rng, 0.08f), 0.10f);
+    const u16 hardBase = pal.add(pickColor(a, "antlerBase", rng, 0.08f), 0.12f);
+    const u16 hardTip = pal.add(pickColor(a, "antlerTip", rng, 0.03f), 0.05f);
+    // Antler cycle (D-C23): 0 hard, 1 growing in velvet, 2 full grown in velvet, 3 cast (only the pedicles). Velvet colors
+    // from their own random stream, so the animal itself stays the same in every stage.
+    const AntlerLook al = antlerLook(a, pal, seed, hardAntler, hardBase, hardTip);
+    const u16 antler = al.beam, antlerBase = al.base, antlerTip = al.tip;
 
     const u64 fur = hashCombine(seed, 11);
     auto furColor = [&](vec3 p, float topY, float bellyY) -> u16 {
@@ -211,30 +245,35 @@ void buildDeer(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64
                 }
             }
             if (juv) kind = "spike"; // yearling: short spikes
-            const float len = (juv ? 0.55f : 1.0f) * (kind == "spike" ? rng.range(0.11f, 0.17f) : rng.range(0.19f, 0.26f));
+            const float len = (juv ? 0.55f : 1.0f) * (kind == "spike" ? rng.range(0.11f, 0.17f) : rng.range(0.19f, 0.26f)) * al.grow;
             const float spread = rng.range(0.02f, 0.07f), lean = rng.range(0.0f, 0.05f);
             for (int side = -1; side <= 1; side += 2) {
                 const float x = static_cast<float>(side);
                 const vec3 base = vec3(0.03f * x, 0.335f, -0.125f) * k;
+                if (al.cast) {
+                    h.capsule(base + vec3(0, -0.01f, 0), base + vec3(0, 0.004f, 0), 0.017f, 0.017f, solid(antlerBase), false); // pedicle
+                    continue;
+                }
                 const vec3 mid = base + vec3(spread * 0.5f * x, len * 0.55f, lean * 0.6f);
                 const vec3 tip = base + vec3(spread * x, len, lean - 0.015f);
                 auto beamCol = [&](vec3 p) -> u16 {
                     const float t = (p.y - base.y) / len;
                     return t > 0.85f ? antlerTip : (t < 0.35f ? antlerBase : antler);
                 };
+                const float th = al.thick, tine = al.grow * al.grow; // tines sprout late
                 h.capsule(base + vec3(0, -0.01f, 0), base + vec3(0, 0.012f, 0), 0.02f, 0.02f, solid(antlerBase), false); // rose
-                h.capsule(base, mid, 0.014f, 0.011f, beamCol, false);
-                h.capsule(mid, tip, 0.011f, 0.006f, beamCol, false);
-                if (kind != "spike") {
+                h.capsule(base, mid, 0.014f * th, 0.011f * th, beamCol, false);
+                h.capsule(mid, tip, 0.011f * th, std::max(0.006f, al.tipRadius), beamCol, false);
+                if (kind != "spike" && tine > 0.2f) {
                     const vec3 f0 = base + (mid - base) * (kind == "six" ? 0.85f : 1.0f);
-                    h.capsule(f0, f0 + vec3(0.005f * x, 0.05f, -0.06f), 0.009f, 0.005f, solid(antlerTip), false); // front tine
+                    h.capsule(f0, f0 + vec3(0.005f * x, 0.05f, -0.06f) * tine, 0.009f * th, std::max(0.005f, al.tipRadius), solid(antlerTip), false); // front tine
                 }
-                if (kind == "six") {
+                if (kind == "six" && tine > 0.2f) {
                     const vec3 b0 = mid + (tip - mid) * 0.35f;
-                    h.capsule(b0, b0 + vec3(0.0f, 0.045f, 0.05f), 0.008f, 0.004f, solid(antlerTip), false); // back tine
+                    h.capsule(b0, b0 + vec3(0.0f, 0.045f, 0.05f) * tine, 0.008f * th, std::max(0.004f, al.tipRadius), solid(antlerTip), false); // back tine
                 }
             }
-            d.m.label = std::string("Bock (") + (kind == "spike" ? "Spiesser" : kind == "fork" ? "Gabler" : "Sechser") + ")";
+            d.m.label = std::string("Bock (") + (kind == "spike" ? "Spiesser" : kind == "fork" ? "Gabler" : "Sechser") + ")" + al.label;
         }
         d.add("head", h.build(), 0, vec3(0, 0.1f, -0.33f) * s);
     }
@@ -1766,7 +1805,9 @@ void buildRedDeer(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, 
     const u16 eye = pal.add(pickColor(a, "eye", rng, 0.0f), 0.02f);
     const u16 hoof = pal.add(pickColor(a, "hoof", rng, 0.05f), 0.05f);
     const u16 spots = pal.add(pickColor(a, "spots", rng, 0.02f), 0.03f);
-    const u16 antler = pal.add(pickColor(a, "antler", rng, 0.08f), 0.10f), antlerTip = pal.add(pickColor(a, "antlerTip", rng, 0.03f), 0.04f);
+    const u16 hardAntler = pal.add(pickColor(a, "antler", rng, 0.08f), 0.10f), hardTip = pal.add(pickColor(a, "antlerTip", rng, 0.03f), 0.04f);
+    const AntlerLook al = antlerLook(a, pal, seed, hardAntler, hardAntler, hardTip); // cycle as with the roe deer (D-C23)
+    const u16 antler = al.beam, antlerTip = al.tip;
     const u64 fur = hashCombine(seed, 191);
     auto furCol = [&](vec3 p) -> u16 {
         const float n = valueNoise3(p * 24.0f, fur);
@@ -1819,20 +1860,26 @@ void buildRedDeer(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, 
         const vec3 base = hc + vec3(0, 0.085f, 0.01f) * k;
         const int uneven = rng.chance(0.3f) ? (rng.chance(0.5f) ? 1 : -1) : 0;
         if (stag) {
-            const float L = 0.72f + 0.1f * (points - 3) + rng.range(-0.04f, 0.04f), open = rng.range(0.85f, 1.15f);
+            const float L = (0.72f + 0.1f * (points - 3) + rng.range(-0.04f, 0.04f)) * al.grow, open = rng.range(0.85f, 1.15f);
+            const float th = al.thick, tineK = al.grow * al.grow; // tines sprout late
             for (int side = -1; side <= 1; side += 2) {
                 const float x = static_cast<float>(side);
-                const int n = points - (uneven == side && points > 3 ? 1 : 0);
+                if (al.cast) {
+                    h.capsule(base + vec3(0.045f * x, -0.02f, 0), base + vec3(0.045f * x, 0.006f, 0), 0.034f, 0.034f, solid(al.base), false); // pedicle
+                    continue;
+                }
+                const int n = std::min(points - (uneven == side && points > 3 ? 1 : 0), 2 + static_cast<int>(tineK * 4.0f)); // crown last
                 const vec3 p0 = base + vec3(0.045f * x, 0, 0), p1 = p0 + vec3(0.15f * open * x, 0.24f, 0.14f) * L, p2 = p0 + vec3(0.29f * open * x, 0.55f, 0.15f) * L,
                            p3 = p0 + vec3(0.27f * open * x, 0.86f, -0.02f) * L;
                 auto tine = [&](vec3 from, vec3 dir) {
-                    h.capsule(from, from + dir * 0.6f, 0.018f, 0.013f, solid(antler), false);
-                    h.capsule(from + dir * 0.6f, from + dir + vec3(0, 0.03f, 0), 0.013f, 0.006f, solid(antlerTip), false);
+                    dir *= std::max(tineK, 0.25f);
+                    h.capsule(from, from + dir * 0.6f, 0.018f * th, 0.013f * th, solid(antler), false);
+                    h.capsule(from + dir * 0.6f, from + dir + vec3(0, 0.03f, 0) * tineK, 0.013f * th, std::max(0.006f, al.tipRadius * 2.0f), solid(antlerTip), false);
                 };
                 h.capsule(p0 - vec3(0, 0.02f, 0), p0 + vec3(0, 0.02f, 0), 0.04f, 0.036f, solid(antler), false); // rose
-                h.capsule(p0, p1, 0.03f, 0.024f, solid(antler), false);
-                h.capsule(p1, p2, 0.024f, 0.02f, solid(antler), false);
-                h.capsule(p2, p3, 0.02f, 0.008f, solid(antler), false);
+                h.capsule(p0, p1, 0.03f * th, 0.024f * th, solid(antler), false);
+                h.capsule(p1, p2, 0.024f * th, 0.02f * th, solid(antler), false);
+                h.capsule(p2, p3, 0.02f * th, std::max(0.008f, al.tipRadius * 2.0f), solid(antler), false);
                 tine(p0 + vec3(0.01f * x, 0.03f, -0.01f), vec3(0.05f * x, 0.08f, -0.25f) * L);                      // brow
                 tine(glm::mix(p1, p2, 0.35f), vec3(0.07f * x, 0.1f, -0.22f) * L);                                    // trez
                 if (n >= 5) tine(glm::mix(p0, p1, 0.45f), vec3(0.09f * x, 0.1f, -0.2f) * L);                         // bez
@@ -1841,11 +1888,17 @@ void buildRedDeer(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, 
             }
             const int total = 2 * points;
             static const char* names[] = {"Sechser", "Achter", "Zehner", "Zwoelfender"};
-            d.m.label = std::string("Hirsch (") + (uneven && points > 3 ? "ungerader " : "") + names[total / 2 - 3] + ")";
+            d.m.label = std::string("Hirsch (") + (uneven && points > 3 ? "ungerader " : "") + names[total / 2 - 3] + ")" + al.label;
         } else if (juv && male) {
-            const float L = rng.range(0.2f, 0.34f); // spikes
-            for (int side = -1; side <= 1; side += 2)
-                h.capsule(base + vec3(0.045f * side, 0, 0), base + vec3(0.09f * side, L, 0.05f), 0.02f, 0.009f, [&](vec3 p) { return p.y > base.y + L * 0.7f ? antlerTip : antler; }, false);
+            const float L = rng.range(0.2f, 0.34f) * al.grow; // spikes
+            for (int side = -1; side <= 1; side += 2) {
+                if (al.cast) {
+                    h.capsule(base + vec3(0.045f * side, -0.01f, 0), base + vec3(0.05f * side, 0.006f, 0), 0.022f, 0.022f, solid(al.base), false);
+                    continue;
+                }
+                h.capsule(base + vec3(0.045f * side, 0, 0), base + vec3(0.09f * side, L, 0.05f), 0.02f * al.thick, std::max(0.009f, al.tipRadius * 2.0f),
+                          [&](vec3 p) { return p.y > base.y + L * 0.7f ? antlerTip : antler; }, false);
+            }
         }
         d.add("head", h.build(), 0, vec3(0, 0.15f, -0.56f) * s);
     }
@@ -2072,7 +2125,10 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
         else throw std::runtime_error("creatures.json: unbekannter Koerperbau '" + sp.body + "' bei " + sp.id);
         d.m.sexIndex = sexIndex;
         d.m.age = age;
-        if (age != Age::Adult) d.m.label = sp.ageDef(age).label;
+        if (age != Age::Adult) {
+            static const char* stages[] = {"", " - Bast, wachsend", " - Bast", " - Geweih abgeworfen"};
+            d.m.label = sp.ageDef(age).label + (male && age == Age::Juvenile ? stages[std::clamp(sp.appearance.value("antlerStage", 0), 0, 3)] : "");
+        }
         finish(d, sp);
         out.push_back(std::move(d.m));
     };
@@ -2093,6 +2149,24 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
             twins[i].winter = true;
         }
         std::move(twins.begin(), twins.end(), std::back_inserter(out));
+    }
+    if (sp.antlers.has) {
+        // Antler cycle (D-C23): the males again with cast antlers and in velvet, in both coats (same seeds, so same animals).
+        const int n = static_cast<int>(out.size());
+        for (int stage = 1; stage <= 3; ++stage) {
+            SpeciesDef st = sp;
+            st.antlers.has = false;
+            st.appearance["antlerStage"] = stage;
+            if (st.appearance.contains("winter")) st.appearance["winter"]["antlerStage"] = stage;
+            std::vector<CreatureModel> set = buildSpeciesModels(st, seed); // same layout as `out`: summer, then winter coats
+            for (int i = 0; i < n && i < static_cast<int>(set.size()); ++i) {
+                if (out[i].age == Age::Baby || !out[i].prop.empty() || sp.sexes[out[i].sexIndex].id != "male") continue; // no antlers anyway
+                set[i].twin = -1;
+                set[i].antlerStage = stage;
+                out[i].antlers[stage - 1] = static_cast<int>(out.size());
+                out.push_back(std::move(set[i]));
+            }
+        }
     }
     if (sp.body == "crow")
         for (int v = 0; v < 2; ++v) {

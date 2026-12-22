@@ -55,13 +55,15 @@
                 "juvenile": { "label": "Jaehrling", "scale": 0.8, "chance": 0.2, "count": [1, 1], "follows": true } },
       "variants": 10,
       "steps": { "perCycle": 4, "gain": 0.45, "pitch": 1.15, "minSpeed": 0.3 },
+      "//antlerCycle": "Gehoern: Abwurf Oktober/November, Bast im Winter, Fegen Maerz/April (D-C23)",
+      "antlerCycle": { "cast": 0.86, "grow": 0.9, "full": 0.17, "clean": 0.27, "spread": 0.04 },
       "appearance": {
         "scale": [0.9, 1.1],
         "length": 1.15, "shoulder": 0.72,
         "coats": ["#9a4f27", "#8a4a2a", "#a65d31", "#7e5134", "#6f5847", "#857565"],
         "belly": "#cdb79a", "rump": "#efe9dc", "muzzle": "#e8e0d2", "nose": "#1c1816", "eye": "#141110",
         "hoof": "#2b2520", "inner_ear": "#5a3a2a",
-        "antler": "#b8a283", "antlerBase": "#6e5a44", "antlerTip": "#ece3cf",
+        "antler": "#b8a283", "antlerBase": "#6e5a44", "antlerTip": "#ece3cf", "velvet": "#6b5a4c", "pedicle": "#5c3b2e",
         "spots": "#f0e8d8",
         "antlers": { "spike": 0.3, "fork": 0.3, "six": 0.4 },
         "winter": { "//": "graubraunes Winterfell, grosser weisser Spiegel", "coats": ["#6b5c50", "#625449", "#746558", "#5c4f46", "#6f5847", "#7a6b5e"], "belly": "#a99c8c" }
@@ -951,11 +953,13 @@
                 "juvenile": { "label": "Schmaltier", "scale": 0.82, "chance": 0.3, "count": [1, 2], "follows": true } },
       "variants": 8,
       "steps": { "perCycle": 4, "gain": 0.7, "pitch": 0.85, "minSpeed": 0.3 },
+      "//antlerCycle": "Geweih: Abwurf Ende Februar/Maerz, Bast bis Juli, Fegen Anfang August (D-C23)",
+      "antlerCycle": { "cast": 0.19, "grow": 0.23, "full": 0.5, "clean": 0.6, "spread": 0.04 },
       "appearance": {
         "//": "Rothirsch: im Sommer rotbraun, im Winter graubraun, dunkle Maehne, gelblicher Spiegel mit dunklem Rand; Geweih Sechser bis Zwoelfender, auch ungerade",
         "scale": [0.86, 0.97],
         "coats": ["#8a4e2c", "#94562f", "#7e4628", "#9c5f38"], "mane": ["#4a3424", "#54392a"], "belly": "#b59c7c", "rump": "#dcb988",
-        "nose": "#1a1614", "eye": "#120f0d", "hoof": "#241f1b", "spots": "#efe3cc", "antler": ["#7a6248", "#8c7355", "#695440"], "antlerTip": "#e6dcc6",
+        "nose": "#1a1614", "eye": "#120f0d", "hoof": "#241f1b", "spots": "#efe3cc", "antler": ["#7a6248", "#8c7355", "#695440"], "antlerTip": "#e6dcc6", "velvet": ["#6e5c4c", "#62523f"], "pedicle": "#5a3a2c",
         "winter": { "coats": ["#6e5a4a", "#645244", "#786352", "#5c4b3f"], "mane": ["#40332a", "#4a3a30"], "belly": "#8f806f" }
       },
       "sounds": { "alarm": "creature.red_deer.bark", "step": "creature.red_deer.step", "roar": "creature.red_deer.roar", "clash": "creature.red_deer.clash" },

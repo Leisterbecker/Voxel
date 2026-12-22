@@ -50,7 +50,7 @@ CreatureSystem::CreatureSystem(const nlohmann::json& config, const MaterialRegis
         std::vector<std::vector<int>> buckets(sp.sexes.size() * 3);
         for (size_t i = 0; i < models_.back().size(); ++i) {
             const CreatureModel& m = models_.back()[i];
-            if (!m.prop.empty() || m.winter) continue; // winter coats: twins of the summer models; lodge, stump: placed with the home
+            if (!m.prop.empty() || m.winter || m.antlerStage > 0) continue; // winter coats, antler stages: twins of the summer models; lodge, stump: placed with the home
             buckets[m.sexIndex * 3 + static_cast<int>(m.age)].push_back(static_cast<int>(i));
         }
         modelBuckets_.push_back(std::move(buckets));
@@ -584,9 +584,18 @@ void CreatureSystem::sense(entt::registry& reg, const CreatureContext& ctx, entt
     const auto& c = reg.get<Creature>(e);
     const SpeciesDef& sp = cfg_.species[c.species];
     // Winter coat (species with `appearance.winter`): from late autumn to early spring, some change earlier than others.
-    if (const int twin = models_[c.species][c.model].twin; twin >= 0) {
-        const float fromMidwinter = std::min(ctx.season, 1.0f - ctx.season);
-        reg.get<Creature>(e).coat = fromMidwinter < 0.19f + 0.05f * hashToFloat(hashCombine(c.seed, 21)) ? twin : -1;
+    // Antlers (D-C23): cast, growing in velvet, rubbed clean, as a model of the same animal in the coat it wears.
+    {
+        const auto& ms = models_[c.species];
+        int worn = c.model;
+        if (const int twin = ms[c.model].twin; twin >= 0) {
+            const float fromMidwinter = std::min(ctx.season, 1.0f - ctx.season);
+            if (fromMidwinter < 0.19f + 0.05f * hashToFloat(hashCombine(c.seed, 21))) worn = twin;
+        }
+        if (sp.antlers.has)
+            if (const int stage = sp.antlers.stageAt(ctx.season, hashToFloat(hashCombine(c.seed, 23))); stage > 0 && ms[worn].antlers[stage - 1] >= 0)
+                worn = ms[worn].antlers[stage - 1];
+        reg.get<Creature>(e).coat = worn == c.model ? -1 : worn;
     }
     const auto& tr = reg.get<Transform>(e);
     auto& per = reg.get<Perception>(e);
@@ -1208,7 +1217,7 @@ int CreatureSystem::renderVariant(int species, int model) {
     const CreatureModel& want = models_[species][model];
     for (int mi = 0; mi < static_cast<int>(models_[species].size()); ++mi) {
         const CreatureModel& o = models_[species][mi];
-        if (o.sexIndex == want.sexIndex && o.age == want.age && o.winter == want.winter && o.prop == want.prop && ready(mi)) return mi;
+        if (o.sexIndex == want.sexIndex && o.age == want.age && o.winter == want.winter && o.antlerStage == want.antlerStage && o.prop == want.prop && ready(mi)) return mi;
     }
     return -1;
 }
