@@ -1,0 +1,69 @@
+#pragma once
+// Data of the underwater area (D-U1, docs/UNDERWATER.md), loaded from assets/underwater.json by
+// WorldGenerator::loadUnderwater (Underwater.cpp). Everything below the water surface of rivers, lakes and the sea:
+// shape of the bed, bed materials by depth and lake character, aquatic flora.
+#include "core/Types.hpp"
+#include "world/Materials.hpp"
+
+#include <string>
+#include <vector>
+
+namespace vox {
+
+struct UnderwaterDef {
+    // --- Shape of the bed (D-U2). Depths in voxels, scales in voxels.
+    float keepTop = 10.0f;        // the top of the water column stays as worldgen made it (reed belt, shallows)
+    float shelfMin = 10.0f, shelfMax = 22.0f; // depth range below keepTop that the flat shelf (Schaar) covers
+    float shelfScale = 1500.0f;   // noise scale of the shelf width
+    float shelfSlope = 0.3f;      // the shelf is this much flatter than the hydrology's profile
+    float dropSlope = 1.8f;       // the drop-off (Halde) is this much steeper, until the original depth is reached
+    float moundAmp = 0.0f, moundScale = 80.0f; // gentle mounds on the deep floor
+    float poolDepth = 0.0f, poolScale = 250.0f, poolThreshold = 0.2f; // river pools (Kolke)
+
+    // --- Lake characters (D-U3): a lake's bed, flora and finds follow one of these.
+    struct Band {
+        float depth = 1e30f;           // voxels: this band reaches down to here (below the surface)
+        MaterialId top = AIR, alt = AIR, sub = AIR;
+        float mix = 0.0f;              // share of `alt` in the top layer (speckles)
+    };
+    struct Patch {                     // material patches on the bed (chara lawns, leaf litter, shell beds)
+        MaterialId material = AIR;
+        vec2 depth{0.0f, 1e30f};       // voxels
+        float share = 0.1f, scale = 40.0f; // share of the area in the depth window; noise scale in voxels
+        float threshold = 0.0f;
+        u64 seed = 0;
+    };
+    struct Character {
+        std::string name, label;
+        float weight = 1.0f;
+        vec3 altitude{1e30f, 1e30f, 1.0f}; // above x..y (voxels) the weight is multiplied by up to z
+        std::vector<Band> bands;
+        std::vector<Patch> patches;
+        std::vector<int> biomes;       // surface biomes (and their micro-biomes) whose water always has this character
+        float steep = 1.0f;            // bed slope above which the drop-off shows `steepMat`
+        MaterialId steepMat = AIR;
+    };
+    std::vector<Character> characters;
+    float characterScale = 6000.0f;    // voxels
+    Character river;                   // rivers and streams (bands by depth)
+    float riverDepthJitter = 3.0f;     // voxels of noise on band borders
+
+    // --- Aquatic flora (D-U4): candidates of the vegetation layers that fall into water.
+    struct Flora {
+        int structure = -1;
+        int layer = 0;
+        vec2 depth{0.0f, 1e30f};       // voxels
+        float fade = 3.0f;             // voxels: weight fades in/out at the window edges
+        u32 where = 0;                 // bit i: lake character i; bit 31: rivers; bit 30: sea
+        float density = 0.1f;
+        float clusterScale = 0.0f, clump = 0.0f; // voxels; groups and gaps like vegetation clusters
+        float steepMax = 1e30f;        // only on gentler bed
+        u64 seed = 0;
+    };
+    std::vector<Flora> flora;
+    std::vector<u8> alongFlow;         // per structure index: model's +x points downstream
+    std::vector<u8> submerged;         // per structure index: stamped only into water (cut at the surface)
+    static constexpr u32 RIVER = 1u << 31, SEA = 1u << 30;
+};
+
+} // namespace vox

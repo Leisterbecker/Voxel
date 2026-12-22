@@ -250,6 +250,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Auen mit Altarmen, Auwald und Auenwiesen (D-G28)
     - [x] Trogtalseen und Karseen im Hochgebirge (D-G27)
     - [x] Verlandungszonen mit Schilfgürtel, Moore als Landschaft (D-G28)
+    - [x] Verzweigte Täler statt gerader Diagonalrinnen an Hängen (D-G30)
     - [ ] Große Ströme aus der regionalen Abflusskarte
   - [ ] Naturmonumente und Ruinen je Biom/Raum
   - [ ] Meer und Küste
@@ -336,6 +337,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Fischotter: Tauchen nach Fisch, Rutschen, Jagd im Wasser (Phase 2, D-C18)
 - [ ] Biberburg, Fraßspuren und Damm als Worldgen-Strukturen (echte Voxel, Stau)
 - [x] Jahreszeit für Tiere, Winterfell (Reh, Rothirsch), Rothirsch mit Rudeln und Brunft (Phase 3, D-C19)
+- [x] Rabenkrähe (Hassen, Reste von Fängen, Schlafbaum) und Igel (Einrollen, Winterschlaf) (Phase 3, D-C21)
 - [x] Tiere in allen Biomen: verwandte Biome, Waldrand (D-C20)
 - [x] Baby und Jungtier für alle Arten, Pflicht auch für künftige (D-C15)
 - [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 2–5: Fische; Rothirsch, Krähe, Igel; Fledermäuse, Insekten;
@@ -364,7 +366,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 ## Höhlen und Untergrund (Bereich caves, Zielbild `docs/ideas/hoehlen.md`)
 - [x] Höhlencode und Untergrunddaten in eigene Dateien (`Caves.cpp`, `assets/caves.json`, D-H1)
 - [x] Tiefenschichten (Wurzelzone bis Glutkern) und 3D-Großregionen, 10 Untergrundbiome, Leuchtmoos/-wurzeln (D-H2)
-- [ ] Formenbaukasten: Riesenkavernen (auch in groben LOD-Ebenen), Geflechte, Terrassen, Schluchten, Schächte, Geoden
+- [x] Formenbaukasten: 15 Raumformen (Schlucht mit Felsbrücken, Lavaröhre, Schacht, Riesenkaverne, Labyrinth, Kathedrale,
+      Felsnadelwald …) mit Verbindungsgängen und Wendelrampen (D-H6)
+- [ ] Riesenkavernen auch in groben LOD-Ebenen
 - [x] Ausgestaltung: 13 Formen über Chunkgrenzen (Tropfsteine, Säulen, Vorhänge, Kristalle, Basaltsäulen, Riesenpilze,
       Wurzeln, Farne), Gesteinsbänder, Adern und Flecken je Biom (D-H4)
 - [x] Kammern mit eigenem Charakter (74 in 10 Biomen), Herzstücke, Bewuchs an Wänden, neue Gesteinsmuster, mehr
@@ -377,7 +381,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)
 - [x] E0: Unterwassercode und -daten in eigene Dateien (`Underwater.cpp`, `assets/underwater.json`, D-U1), bitgleich
-- [ ] E1: Seen und Flüsse unter Wasser (Grund, Zonen, Flora, Seerosen/Laichkraut übernehmen)
+- [x] E1: Seen und Flüsse unter Wasser: Schaar/Halde, Kolke, vier Seecharaktere, 20 Pflanzen und Funde (D-U2–D-U4)
 - [ ] E2: kühles Küstenmeer (Seegras, Tang, Felsriff, Muschelbank, Rippel) – am neuen Start am Meer
 - [ ] E3: Wracks und versunkene Ruinen
 - [ ] Später: warmes Meer, Tiefe (Seeberge, Gräben, Schlote, Biolumineszenz), Eismeer; Unterwassersicht mit rendering

@@ -3,19 +3,18 @@
   "size": [960, 540],
   "defaults": { "hour": 12, "debugView": 0 },
   "shots": [
-    { "name": "1_wurzelreich_18m", "pos": [-4.95, 295.2, -89.95], "look": [-142, 0] },
-    { "name": "2_mooshoehle_35m", "pos": [-48.15, 288.10, -22.55], "look": [345, -6] },
-    { "name": "2_tropfstein_53m", "pos": [623.85, 288.10, 623.85], "look": [315, -6] },
-    { "name": "3_sinterterrassen_130m", "pos": [-75.85, 188.90, 1.65], "look": [90, -6] },
-    { "name": "3_pilzwald_84m", "pos": [52.85, 227.30, 2.95], "look": [330, -6] },
-    { "name": "4_kristall_175m", "pos": [748.95, 172.90, 774.95], "look": [90, -6] },
-    { "name": "4_leuchtgrotte_161m", "pos": [620.95, 179.90, 621.35], "look": [45, -6] },
-    { "name": "5_basalthalle_282m", "pos": [19.46, 24.0, 173.24], "look": [45, -18] },
-    { "name": "5_magma_322m", "pos": [777.45, 16.10, 697.75], "look": [165, -6] },
-    { "name": "w1_bachschwinde", "pos": [-123.70, 343.82, 980.52], "look": [-113, -12] },
-    { "name": "w2_hoehlenbach", "pos": [-856.62, 313.44, 390.14], "look": [-98, 8] },
-    { "name": "w3_hoehlensee", "pos": [-825.14, 288.05, 389.77], "look": [-107, 8] },
-    { "name": "w4_seegrotte", "pos": [-761.25, 300.06, -5077.91], "look": [-55, -12] },
-    { "name": "w5_unterwasserhoehle", "pos": [-1458.52, 300.06, -4762.46], "look": [-30, -22] }
+    { "name": "1_wurzelreich", "pos": [-294.95, 233.8, -119.95], "look": [-110, 0] },
+    { "name": "2_steinhoehle_21m", "pos": [-75.75, 224.1, 1.65], "look": [135, -6] },
+    { "name": "2_tropfstein_40m", "pos": [52.85, 198.5, -75.15], "look": [30, -6] },
+    { "name": "3_kristall_86m", "pos": [26.05, 153.7, 0.45], "look": [120, -6] },
+    { "name": "3_pilzwald_129m", "pos": [1.15, 108.9, -75.15], "look": [75, -6] },
+    { "name": "4_leuchtgrotte_188m", "pos": [-23.45, 54.5, 54.25], "look": [15, -6] },
+    { "name": "4_basalthalle_199m", "pos": [28.55, 41.7, 28.25], "look": [-120, -6] },
+    { "name": "5_magma_307m", "pos": [54.15, -67.1, 78.75], "look": [15, -6] },
+    { "name": "w1_bachschwinde", "pos": [-630.49, 255.09, -729.76], "look": [-82, -12] },
+    { "name": "w2_hoehlenbach", "pos": [-679.31, 242.43, -737.7], "look": [105, 8] },
+    { "name": "w3_hoehlensee", "pos": [-722.53, 220.46, -753.37], "look": [114, 8] },
+    { "name": "w4_seegrotte", "pos": [-11251.43, 386.97, 672.04], "look": [-125, -12] },
+    { "name": "w5_unterwasserhoehle", "pos": [-5030.32, 672.25, -35236.89], "look": [-173, -12] }
   ]
 }

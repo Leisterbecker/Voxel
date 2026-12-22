@@ -38,9 +38,11 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Caves (Höhlenschicht, Untergrundbiome, Höhlendeko; Eingänge in CaveEntrances, D-H1, `assets/caves.json`;
                  Tiefenschichten und 3D-Großregionen D-H2, Testszene `scenes/caves.json`), CaveFeatures (Tropfsteine, Kristalle,
                  Pilze … an weltweiten Ankern, D-H4; Kammern mit eigenem Charakter und Herzstück, Wandbewuchs, `rooms`, D-H5,
-                 Testszene `scenes/cave_rooms.json`), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
+                 Testszene `scenes/cave_rooms.json`), CaveForms (15 platzierte Raumformen und Verbindungsgänge, `forms`, D-H6,
+                 Testszene `scenes/cave_forms.json`), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
                  Underwater (alles unter dem Wasserspiegel: Grund, Unterwasserbiome, Flora, Fundorte; D-U1,
-                 `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`)
+                 `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`; Schaar/Halde D-U2, Seecharaktere D-U3,
+                 Unterwasserflora `UnderwaterFlora.cpp` D-U4, Testszene `scenes/underwater.json`)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
@@ -98,6 +100,8 @@ assets/          JSON-Daten (siehe README)
   Ufer, Moore, Auen (D-G28, `hydrology.shores|bogs|floodplain`): Hügel an Seeufern gedämpft (keine Inselchen), eingeebnete
   Moore (`water.bog`), ebene Flussauen mit Sonderbiom `floodplain` (`Sample::flood`, `water.flood`) und Altarmen
   (Flusssegmente mit `still`). Nur mit Planetenkarte; Bookmarks `altarm`, `moor`, `schilfufer`.
+  Talformen (D-G30, `hydrology.valleys`): Abfluss mit zufälliger Vorliebe je Zelle (sonst parallele Diagonalrinnen), Einschnitt
+  erst ab `rillArea`, Talflanken bis `talus`. Geländefehler sieht man am besten im Relief (`--map-layer height`).
   Ufer sind wasserdicht (D-G3): Wasser nur in der Zone eines Gewässers und dort, wo der Boden unter dem Spiegel liegt;
   außerhalb hebt ein Uferwall den Boden über den Spiegel. Kachelgrenzen werden in einem 64-m-Band überblendet.
 * **Gras**: Büschel auf 0,5-m-Raster aus einzelnen Halmen mit Lücken, `biomes.json` → `grass.density` (Anteil Zellen),

@@ -9,10 +9,10 @@ namespace {
 
 constexpr std::array<const char*, static_cast<size_t>(Input::Count)> INPUT_NAMES = {
     "threat", "alarm", "hunger", "fatigue", "daylight", "rain", "temperature", "inWater", "nearWater", "onTree",
-    "onGround", "groupDistance", "young", "male", "random", "hour", "nearMud", "wallowNeed", "prey", "predator", "heardAlarm", "season", "rival"};
+    "onGround", "groupDistance", "young", "male", "random", "hour", "nearMud", "wallowNeed", "prey", "predator", "heardAlarm", "season", "rival", "raptor", "carrion"};
 
-constexpr std::array<const char*, 13> ACTION_NAMES = {"idle", "wander", "forage", "alert", "flee",  "rest",
-                                                      "call", "follow", "climb", "perch", "wallow", "hunt", "spar"};
+constexpr std::array<const char*, 14> ACTION_NAMES = {"idle", "wander", "forage", "alert", "flee",  "rest",
+                                                      "call", "follow", "climb", "perch", "wallow", "hunt", "spar", "mob"};
 constexpr std::array<const char*, 8> GAIT_NAMES = {"stand", "walk", "hop", "trot", "run", "fly", "swim", "climb"};
 
 template <size_t N> int indexOf(const std::array<const char*, N>& names, const std::string& s, const char* what) {
@@ -153,6 +153,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.needsTrees = h.value("needsTrees", s.needsTrees);
             s.pond = h.value("pond", s.pond);
             s.river = h.value("river", s.river);
+            s.farSeen = h.value("farSeen", s.farSeen);
             s.siteChance = h.value("siteChance", s.siteChance);
             s.waterDistance = h.value("waterDistance", s.waterDistance);
             s.mudDistance = h.value("mudDistance", s.mudDistance);
@@ -160,6 +161,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         }
         s.density = js.value("density", s.density);
         if (js.contains("group")) s.group = ivec2(js["group"][0].get<int>(), js["group"][1].get<int>());
+        s.scavenges = js.value("scavenges", s.scavenges);
         for (const auto& jh : js.value("herds", nlohmann::json::array())) {
             SpeciesDef::HerdDef h;
             h.id = jh.at("id").get<std::string>();
@@ -274,6 +276,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             else if (from == "adult") a.minAge = Age::Adult;
             else if (from != "baby") throw std::runtime_error("creatures.json: " + s.id + "." + a.id + ": unbekanntes Alter '" + from + "'");
             a.crouch = ja.value("crouch", false);
+            a.curl = ja.value("curl", false);
             a.dive = ja.value("dive", false);
             a.slide = ja.value("slide", false);
             for (const auto& jc : ja.value("considerations", nlohmann::json::array())) {
@@ -289,6 +292,11 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
     // Diets need all species: prey names -> indices, predators derived per prey species (D-C9).
     for (size_t i = 0; i < c.species.size(); ++i) {
         const auto& js = j.at("species").at(i);
+        for (const auto& name : js.value("mobs", std::vector<std::string>{})) {
+            const int k = c.find(name);
+            if (k < 0) throw std::runtime_error("creatures.json: " + c.species[i].id + ".mobs nennt unbekannte Art '" + name + "'");
+            c.species[i].mobs.push_back(k);
+        }
         if (!js.contains("diet")) continue;
         const auto& jd = js.at("diet");
         DietDef& d = c.species[i].diet;

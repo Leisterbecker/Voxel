@@ -497,7 +497,7 @@ void CreatureSystem::act(entt::registry& reg, const CreatureContext& ctx, entt::
             if (a.type == ActionType::Spar) ok = m.sparring; // antlers clashing, not on the way there
             if (a.tree && sp.locomotor == Locomotor::Swimmer) ok = ok && m.hasTree; // gnawing, not on the way there
             if (m.mode == Motion::Mode::Hidden || (m.mode == Motion::Mode::Air && !m.soaring)) ok = false; // buzzards call while circling
-            if (m.soaring) ok = true;
+            if (m.soaring || (a.type == ActionType::Mob && m.mode == Motion::Mode::Air)) ok = true; // scolding on the wing
             if (ok) playSound(reg, e, a.sound);
             Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 100)));
             b.soundIn = ok ? rng.range(a.interval.x, a.interval.y) : 0.3f;
@@ -579,6 +579,7 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
     gg.arrive = std::max(0.4f, sp.colliderWidth * 1.5f * scale);
     const bool wasWallowing = m.wallowing;
     m.wallowing = false;
+    m.curled = false;
     m.sparring = false;
     dvec3 push(0); // m/s, shoving while the antlers are locked
 
@@ -816,6 +817,10 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
         break;
     }
     case ActionType::Alert:
+        if (a.curl) {
+            m.curled = true;
+            break;
+        }
         gg.face = true;
         gg.faceDir = flat(per.threatPos - tr.position);
         break;
@@ -1319,6 +1324,43 @@ void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, en
         return false;
     };
 
+    // Mobbing (D-C21): pass after pass close over the owl or buzzard, calling, until it flies off.
+    if (a.type == ActionType::Mob) {
+        const entt::entity r = per.mob;
+        if (r == entt::null || !reg.valid(r) || reg.get<Motion>(r).mode == Motion::Mode::Hidden || reg.get<Perception>(r).harass > 0.95f || b.actionTime > b.actionDuration) {
+            b.huntPause = rng.range(35.0f, 70.0f); // enough for now: it leaves, or they tire of it
+            b.actionTime = b.actionDuration;
+            return;
+        }
+        if (b.pauseIn > 0) {
+            b.pauseIn -= dt;
+            return;
+        }
+        const dvec3 rp = reg.get<Transform>(r).position;
+        dvec3 dir = flat(rp - tr.position);
+        const double dist = flatLen(dir) * voxelSize_;
+        dir = rotateY(dist > 0.1 ? glm::normalize(dir) : forwardOf(tr.yaw), rng.range(-0.7f, 0.7f));
+        const dvec3 from = tr.position + dvec3(0, (m.mode == Motion::Mode::Ground ? 0.9 : 0.2) * toV, 0);
+        const dvec3 to = rp + dir * (rng.range(2.0f, 4.5f) * toV) + dvec3(0, rng.range(0.7f, 2.4f) * toV, 0);
+        if (!pathClear(ctx, from, to)) {
+            b.pauseIn = 0.4f; // crowns in between: try another line
+            return;
+        }
+        m.mode = Motion::Mode::Air;
+        m.landing = Motion::Mode::Air;
+        tr.yaw = yawOf(to - tr.position);
+        const double len = glm::length(to - tr.position) * voxelSize_;
+        beginSegment(m, tr.position, to, static_cast<float>(len / sp.speed(Gait::Fly) + 0.2), static_cast<float>(-std::min(len * 0.06, 0.8) * toV)); // sagging: a dive and up again
+        if (dist < 12.0) {
+            auto& rper = reg.get<Perception>(r);
+            const bool before = rper.harass < 0.8f;
+            rper.harass = std::min(1.0f, rper.harass + 0.13f);
+            rper.harassPos = tr.position;
+            if (before && rper.harass >= 0.8f) ++mobbings_;
+        }
+        return;
+    }
+
     // Soaring on a thermal (buzzard): circle high above the home, wings still; other actions leave the circle by flying
     // to a perch, swooping onto prey (hunt) or fleeing.
     if (soarAction) {
@@ -1448,14 +1490,23 @@ void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, en
         break;
     }
     case ActionType::Forage: {
-        if (m.mode != Motion::Mode::Ground) {
+        const bool carrion = per.carrion > 0.0f;
+        const double toCarrion = carrion ? flatLen(per.carrionPos - tr.position) * voxelSize_ : 0.0;
+        if (carrion && m.mode == Motion::Mode::Ground && toCarrion < 0.5) { // feeds on what is left
+            tr.yaw = turnTowards(tr.yaw, yawOf(flat(per.carrionPos - tr.position)), 3.0f * dt);
+            for (Remains& r : remains_)
+                if (glm::length(r.pos - per.carrionPos) < 1.0) r.left -= 3.0f * dt;
+            remainsEaten_ += dt;
+            break;
+        }
+        if (m.mode != Motion::Mode::Ground || (carrion && toCarrion > 5.0)) {
             if (b.pauseIn > 0) {
                 b.pauseIn -= dt;
                 break;
             }
             dvec3 to;
-            const dvec3 center = flatLen(c.home - tr.position) * voxelSize_ > sp.homeRadius ? c.home : tr.position;
-            if (groundSpot(center, 4.0, to) && flyTo(to, Motion::Mode::Ground)) break;
+            const dvec3 center = carrion ? per.carrionPos : flatLen(c.home - tr.position) * voxelSize_ > sp.homeRadius ? c.home : tr.position;
+            if (groundSpot(center, carrion ? 1.5 : 4.0, to) && flyTo(to, Motion::Mode::Ground)) break;
             b.pauseIn = 1.0f;
             break;
         }
@@ -1465,7 +1516,9 @@ void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, en
             int hops = rng.rangeInt(1, 4);
             dvec3 dir = rotateY(dvec3(1, 0, 0), rng.uniform() * 2 * PI);
             if (flatLen(c.home - tr.position) * voxelSize_ > a.radius * 2) dir = glm::normalize(flat(c.home - tr.position));
-            const dvec3 to0 = tr.position + dir * (rng.range(0.08f, 0.16f) * toV);
+            if (carrion) dir = glm::normalize(flat(per.carrionPos - tr.position));
+            const double stride = std::clamp(model(c).height / 0.15f, 1.0f, 2.6f); // bigger birds take longer steps
+            const dvec3 to0 = tr.position + dir * (rng.range(0.08f, 0.16f) * stride * toV);
             double g;
             bool liquid = false;
             if (groundBelow(ctx, to0 + dvec3(0, 0.3 * toV, 0), 1.0 * toV, g, &liquid) && !liquid && g - tr.position.y < 0.25 * toV) {
@@ -1509,6 +1562,11 @@ void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, en
             return;
         }
         dvec3 to;
+        // Social species roost together: beside the one that sits already.
+        const entt::entity lead = b.leader;
+        if (a.type == ActionType::Rest && lead != entt::null && reg.valid(lead) && reg.get<Motion>(lead).mode == Motion::Mode::Perch &&
+            findPerch(ctx, reg.get<Transform>(lead).position, 4.0 * toV, rng.next(), dvec3(0), to, sp.perchHeight) && flyTo(to, Motion::Mode::Perch))
+            return;
         if (findPerch(ctx, tr.position, std::max(8.0, sp.perchHeight.y * 1.5) * toV, rng.next(), dvec3(0), to, sp.perchHeight) &&
             flyTo(to, Motion::Mode::Perch))
             return;

@@ -194,7 +194,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     // Regional hydrology (D27): sampled on a coarse grid of the base terrain (no detail, no rivers).
     nlohmann::json hydroDef = wg.value("hydrology", nlohmann::json::object());
     if (!planet_)
-        for (const char* key : {"shores", "bogs", "floodplain"}) hydroDef.erase(key); // D-G28, planet map only
+        for (const char* key : {"shores", "bogs", "floodplain", "valleys"}) hydroDef.erase(key); // D-G28, D-G30: planet map only
     if (!planet_) hydroDef["breachDepth"] = 0.0f; // the old lowland drains to the sea; keep it as it was
     // Waterfalls on the planet map (D-G24): the upland relief makes most brooks steep, so falls get their own,
     // stricter settings there (hydrology.waterfalls.planet overrides the keys it names).
@@ -1125,6 +1125,8 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         c.gradient = hs.gradient;
         c.scree = hs.scree;
         c.waterKind = water > -1e29f ? (hs.lake > 0.0f ? 2 : 1) : 0;
+        // Bed below the untouched top of the water (underwater area, D-U2); not in spring pots and plunge pools.
+        if (c.waterKind && hs.spring <= 0.0f && hs.foam <= 0.0f) h = shapeBed(h, water, c.waterKind, x, z);
         c.fallTop = hs.fallTop, c.fallDist = hs.fallDist, c.foam = hs.foam;
         c.spring = hs.spring;
         c.lift = lift;
@@ -1923,6 +1925,8 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                         }
                     }
                 }
+                // Water: candidates the biome's own species (reeds) leave free go to the aquatic flora (D-U4).
+                if (chosen < 0 && depthHere > 0.05f) chosen = chooseAquatic(static_cast<int>(li), c, x, z, depthHere / voxelSize_, rng.uniform());
                 if (chosen < 0) continue;
                 // Avoid steep slopes (per structure: fallen logs need almost flat ground).
                 const Structure& s = structures_.get(chosen);
@@ -1960,6 +1964,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 p.structure = chosen;
                 p.variant = static_cast<int>(rng.next() % s.variants.size());
                 p.rotation = rng.rangeInt(0, 3);
+                if (aquatic) p.rotation = aquaticRotation(chosen, x, z, p.rotation); // streamers along the flow (D-U4)
                 const i64 ay = s.onWater ? static_cast<i64>(std::ceil(waterTop - 0.5f))
                                          : static_cast<i64>(std::ceil(c.rawHeight - 0.5f)) - s.sink;
                 p.anchor = i64vec3(static_cast<i64>(x), ay, static_cast<i64>(z));
@@ -2043,6 +2048,8 @@ void WorldGenerator::stamp(MaterialId* ws, int level, i64vec3 originL, const Pla
     const int z0 = static_cast<int>(std::max<i64>(relZ0, 0)), z1 = static_cast<int>(std::min<i64>(relZ1, CHUNK_SIZE - 1));
     if (x0 > x1 || y0 > y1 || z0 > z1) return;
     // Ivy amount (D-G9) from the site moisture at the anchor: once per stamp, only for structures with a cover.
+    // Submerged aquatic flora (D-U4) stays below the surface: it only replaces water, never air.
+    const bool submerged = static_cast<size_t>(p.structure) < uw_.submerged.size() && uw_.submerged[p.structure];
     float coverAmount = 0.0f;
     if (s.cover.material != AIR) {
         const double ax = static_cast<double>(p.anchor.x), az = static_cast<double>(p.anchor.z);
@@ -2061,6 +2068,7 @@ void WorldGenerator::stamp(MaterialId* ws, int level, i64vec3 originL, const Pla
                 if (mat == AIR) continue;
                 MaterialId& dst = ws[voxelIndex(x, y, z)];
                 if (!(s.replaceSolid || dst == AIR || mats_.isPlant(dst) || mats_.isLiquid(dst))) continue;
+                if (submerged && dst == AIR) continue;
                 dst = mat;
                 // Ivy (D-G9): on side faces open in the model, strands from the ground up, thinning with height.
                 if (coverAmount > 0.0f) {
@@ -2193,8 +2201,9 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                 // Karst spring pot (D-G14): dark rock under the water (deep blue), a broken limestone rim around it.
                 surfaceMat = subMat = h < col->water[ci] - 0.3f / voxelSize_ ? springBedMat_ : springRimMat_;
             } else if (h < col->water[ci] + 0.3f / voxelSize_ || (flags & COL_RIVERBED)) {
-                const u8 wk = col->waterKind[ci];
-                surfaceMat = subMat = wk == 1 ? riverbedMat_ : (wk == 2 ? lakebedMat_ : biome.underwater);
+                // Bed materials by depth and lake character (Underwater.cpp, D-U3).
+                bedMaterials(col->waterKind[ci], col->water[ci] - h, col->slope[ci], col->water[ci], static_cast<double>(origin.x + x * step),
+                             static_cast<double>(origin.z + z * step), col->biome[ci], biome.underwater, surfaceMat, subMat);
             }
             else if (col->slope[ci] > biome.cliffSlope) surfaceMat = subMat = biome.cliff;
             const float strataWarp = col->strata[ci] * biome.strataThickness * 1.5f;

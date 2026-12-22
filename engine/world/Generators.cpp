@@ -2,6 +2,7 @@
 // the world's real voxel size. Lengths in structures.json params are meters (converted by Ctx::len*).
 // Each generator gets its own deterministic Rng, so every variant is reproducible.
 #include "world/Structures.hpp"
+#include "world/UnderwaterFlora.hpp"
 
 #include <cmath>
 #include <functional>
@@ -2749,7 +2750,11 @@ const std::unordered_map<std::string, GenFn>& registry() {
 VoxelModel generate(const std::string& name, Rng& rng, const MaterialRegistry& mats, const nlohmann::json& params,
                     float voxelSize) {
     auto it = registry().find(name);
-    if (it == registry().end()) throw std::runtime_error("Unknown structure generator: " + name);
+    if (it == registry().end()) {
+        VoxelModel uw; // aquatic flora and finds (UnderwaterFlora.cpp, D-U4)
+        if (generateUnderwater(name, rng, mats, params, voxelSize, uw)) return uw;
+        throw std::runtime_error("Unknown structure generator: " + name);
+    }
     Ctx ctx{rng, mats, params, 0.1f / voxelSize};
     return it->second(ctx);
 }

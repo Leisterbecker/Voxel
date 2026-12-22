@@ -20,7 +20,6 @@
         { "layer": "small", "structure": "juniper", "density": 0.02 },
         { "layer": "floor", "structure": "sedges", "density": 0.18 },
         { "layer": "floor", "structure": "cattails", "density": 0.06 },
-        { "layer": "floor", "structure": "lily_pads", "density": 0.08 },
         { "layer": "floor", "structure": "reeds", "density": 0.05 },
         { "layer": "floor", "structure": "twigs", "density": 0.03 },
         { "layer": "floor", "structure": "stones_small", "density": 0.01 }
@@ -46,7 +45,6 @@
         { "layer": "floor", "structure": "reed_belt", "density": 0.7, "cluster": 22, "clump": 0.75 },
         { "layer": "floor", "structure": "reeds", "density": 0.12 },
         { "layer": "floor", "structure": "cattails", "density": 0.05 },
-        { "layer": "floor", "structure": "lily_pads", "density": 0.08 },
         { "layer": "floor", "structure": "fern", "density": 0.03 },
         { "layer": "floor", "structure": "log", "density": 0.012 },
         { "layer": "floor", "structure": "twigs", "density": 0.03 }
@@ -69,8 +67,6 @@
         { "layer": "floor", "structure": "reeds", "density": 0.18 },
         { "layer": "floor", "structure": "cattails", "density": 0.08 },
         { "layer": "floor", "structure": "sedges", "density": 0.08 },
-        { "layer": "floor", "structure": "lily_pads", "density": 0.06 },
-        { "layer": "floor", "structure": "pondweed", "density": 0.05 },
         { "layer": "floor", "structure": "stones_small", "density": 0.03 },
         { "layer": "floor", "structure": "pebbles", "density": 0.02 }
       ]
@@ -122,7 +118,6 @@
       "vegetation": [
         { "layer": "floor", "structure": "shells", "density": 0.06 },
         { "layer": "small", "structure": "driftwood", "density": 0.03 },
-        { "layer": "floor", "structure": "seagrass", "density": 0.06 },
         { "layer": "floor", "structure": "stones_small", "density": 0.01 }
       ]
     },
@@ -176,9 +171,6 @@
         { "layer": "small", "structure": "rock", "density": 0.06, "site": { "scree": [0.35, 1], "outside": 0 } },
         { "layer": "small", "structure": "rock_bare", "density": 0.04, "site": { "scree": [0.45, 1], "outside": 0 } },
         { "layer": "large", "structure": "alder", "density": 0.12, "cluster": 25, "clump": 0.5 },
-        { "layer": "floor", "structure": "lily_pads", "density": 0.04 },
-        { "layer": "floor", "structure": "pondweed", "density": 0.05 },
-        { "layer": "floor", "structure": "seagrass", "density": 0.03 },
         { "layer": "large", "structure": "wall_ruin", "clearing": false, "density": 0.002 },
         { "layer": "small", "structure": "anthill", "density": 0.01 },
         { "layer": "floor", "structure": "chanterelles", "density": 0.006 },
@@ -230,9 +222,6 @@
         { "layer": "large", "structure": "alder", "density": 0.1, "cluster": 25, "clump": 0.5 },
         { "layer": "large", "structure": "pine", "density": 0.04 },
         { "layer": "small", "structure": "heather", "density": 0.02, "clump": 0.6 },
-        { "layer": "floor", "structure": "lily_pads", "density": 0.04 },
-        { "layer": "floor", "structure": "pondweed", "density": 0.05 },
-        { "layer": "floor", "structure": "seagrass", "density": 0.03 },
         { "layer": "large", "structure": "wall_ruin", "clearing": false, "density": 0.003 },
         { "layer": "large", "structure": "ruin_small", "clearing": false, "density": 0.0015 },
         { "layer": "large", "structure": "willow", "density": 0.25 },
@@ -313,9 +302,6 @@
         { "layer": "large", "structure": "alder", "density": 0.14, "cluster": 25, "clump": 0.5 },
         { "layer": "large", "structure": "pine", "density": 0.035 },
         { "layer": "small", "structure": "heather", "density": 0.02, "clump": 0.6 },
-        { "layer": "floor", "structure": "lily_pads", "density": 0.04 },
-        { "layer": "floor", "structure": "pondweed", "density": 0.05 },
-        { "layer": "floor", "structure": "seagrass", "density": 0.03 },
         { "layer": "large", "structure": "wall_ruin", "clearing": false, "density": 0.003 },
         { "layer": "large", "structure": "ruin_small", "clearing": false, "density": 0.0015 },
         { "layer": "large", "structure": "oak_ancient", "density": 0.006 },
@@ -392,9 +378,6 @@
         { "layer": "small", "structure": "rock", "density": 0.06, "site": { "scree": [0.35, 1], "outside": 0 } },
         { "layer": "small", "structure": "rock_bare", "density": 0.04, "site": { "scree": [0.45, 1], "outside": 0 } },
         { "layer": "large", "structure": "alder", "density": 0.05, "cluster": 20, "clump": 0.5 },
-        { "layer": "floor", "structure": "lily_pads", "density": 0.04 },
-        { "layer": "floor", "structure": "pondweed", "density": 0.05 },
-        { "layer": "floor", "structure": "seagrass", "density": 0.03 },
         { "layer": "large", "structure": "wall_ruin", "clearing": false, "density": 0.006 },
         { "layer": "large", "structure": "ruin_small", "clearing": false, "density": 0.0025 },
         { "layer": "large", "structure": "willow", "density": 0.35 },

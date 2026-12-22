@@ -80,6 +80,10 @@
       "minArea": 0.5, "minDepth": 5.0, "deepDepth": 25.0, "maxDepth": 160.0, "minRain": 0.45, "keep": [0.15, 0.35],
       "minCompact": 0.15, "carveMax": 20.0, "carveSlope": 0.002, "reach": 96.0
     },
+    "valleys": {
+      "//": "Talformen (D-G30): jitter = zufaellige Vorliebe je Rasterzelle und Richtung beim Abfluss (0 = aus; sonst schneidet die Erosion an gleichmaessigen Haengen parallele Diagonalrinnen), rillArea ha = Einzugsgebiet, ab dem Wasser sich eintieft, talus = steilste Talflanke, die Erosion erzeugt (Hoehe je Strecke).",
+      "jitter": 0.6, "rillArea": 1.0, "talus": 0.8
+    },
     "shores": {
       "//": "Flache Seeufer (D-G28): Inselchen unter minIsland m2 in grossen Seen werden Untiefen (shoalDepth m, Schilf), Restpfuetzen unter minPond m2 daneben Sumpf; wo das Gelaende im Mittel (bogs.radius) weniger als band m vom Spiegel abweicht, werden die Huegel um den Anteil damp gedaempft.",
       "minIsland": 6000, "minPond": 8000, "shoalDepth": 0.5, "band": 9, "damp": 0.85
