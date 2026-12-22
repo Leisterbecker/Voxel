@@ -68,17 +68,17 @@
           {"type": "spike", "count": 90, "length": [10, 45], "radius": [2, 7], "materials": ["basalt", "obsidian", "magma_rock"]},
           {"type": "arch", "count": 3, "length": [1, 1], "radius": [4, 8], "materials": ["basalt", "obsidian", "magma_rock"]}
         ] },
-      { "name": "mushroom_terraces", "label": "Pilzterrassen", "to": 1600, "radius": 1.02, "ledge": 60, "every": 95, "layers": ["shale", "stone_dark", "limestone_rose", "stone_dark"], "thickness": 10, "floor": "mycelium", "floorAlt": "moss", "accent": "glowmoss", "accentShare": 0.1, "blade": "cave_moss", "hanging": {"materials": ["glow_thread", "root_hair", "hanging_moss_dark"], "length": [4, 26], "share": 0.8},
+      { "name": "mushroom_terraces", "label": "Pilzterrassen", "to": 1600, "radius": 1.02, "ledge": 60, "every": 95, "layers": ["shale", "stone_dark", "limestone_rose", "stone_dark"], "thickness": 10, "floor": "mycelium", "floorAlt": "moss", "accent": "glowmoss", "accentShare": 0.1, "blade": "cave_moss", "hanging": {"materials": ["glow_tissue", "root_hair", "hanging_moss_dark"], "length": [4, 26], "share": 0.8},
         "pieces": [
           {"type": "mouth", "count": 38, "length": [60, 190], "radius": [9, 42], "materials": ["glowshroom_cap", "mushroom_stem"]},
           {"type": "shelf", "count": 11, "length": [6, 6], "radius": [30, 110], "structures": ["mushrooms_brown", "fairy_ring", "chanterelles", "fern"]},
-          {"type": "bigcap", "count": 70, "length": [25, 80], "radius": [14, 52], "materials": ["mushroom_cap_violet", "mushroom_stem", "glow_gills"]},
-          {"type": "bigcap", "count": 45, "length": [20, 60], "radius": [10, 38], "materials": ["mushroom_cap_pale", "mushroom_stem", "glow_gills"]},
-          {"type": "bigcap", "count": 25, "length": [20, 50], "radius": [10, 30], "materials": ["glowshroom_cap", "mushroom_stem", "glow_gills"]},
-          {"type": "shroom", "count": 420, "length": [1, 1], "radius": [1.5, 9], "materials": ["mushroom_cap_violet", "mushroom_stem", "glow_gills"]},
+          {"type": "bigcap", "count": 70, "length": [25, 80], "radius": [14, 52], "materials": ["mushroom_cap_violet", "mushroom_stem", "glow_tissue"]},
+          {"type": "bigcap", "count": 45, "length": [20, 60], "radius": [10, 38], "materials": ["mushroom_cap_pale", "mushroom_stem", "glow_tissue"]},
+          {"type": "bigcap", "count": 25, "length": [20, 50], "radius": [10, 30], "materials": ["glowshroom_cap", "mushroom_stem", "glow_tissue"]},
+          {"type": "shroom", "count": 420, "length": [1, 1], "radius": [1.5, 9], "materials": ["mushroom_cap_violet", "mushroom_stem", "glow_tissue"]},
           {"type": "shroom", "count": 300, "length": [1, 1], "radius": [1.5, 8], "materials": ["mushroom_cap_brown", "mushroom_stem", "mushroom_dots"]},
           {"type": "root", "count": 40, "length": [60, 220], "radius": [1.5, 5], "materials": ["root", "mycelium", "glowroot"]},
-          {"type": "vine", "count": 300, "length": [10, 70], "radius": [0.12, 0.3], "materials": ["glow_thread", "root"]}
+          {"type": "vine", "count": 300, "length": [10, 70], "radius": [0.12, 0.3], "materials": ["glow_tissue", "root"]}
         ] },
       { "name": "bare_wall", "label": "Kahle Wand", "to": 2400, "radius": 0.88, "ledge": 9, "every": 130, "layers": ["shale", "granite_dark", "stone_dark", "granite_dark"], "thickness": 16, "floor": "gravel", "floorAlt": "shale", "accent": "quartz", "accentShare": 0.05, "hanging": {"materials": ["beard_lichen", "beard_lichen_light", "beard_lichen"], "length": [3, 14], "share": 0.5},
         "pieces": [
@@ -88,7 +88,7 @@
           {"type": "spike", "count": 70, "length": [15, 70], "radius": [4, 12], "materials": ["granite_dark", "shale", "quartz"]},
           {"type": "fall", "count": 4, "length": [200, 600], "radius": [3, 7], "materials": ["waterfall", "water_foam"]}
         ] },
-      { "name": "crystal_thorns", "label": "Kristalldornen", "to": 3200, "radius": 1.0, "ledge": 20, "every": 110, "layers": ["shale", "amethyst_rock", "stone_dark", "shale"], "thickness": 14, "floor": "amethyst_rock", "floorAlt": "shale", "accent": "crystal_blue", "accentShare": 0.12, "hanging": {"materials": ["glow_thread", "root_hair"], "length": [3, 16], "share": 0.3},
+      { "name": "crystal_thorns", "label": "Kristalldornen", "to": 3200, "radius": 1.0, "ledge": 20, "every": 110, "layers": ["shale", "amethyst_rock", "stone_dark", "shale"], "thickness": 14, "floor": "amethyst_rock", "floorAlt": "shale", "accent": "crystal_blue", "accentShare": 0.12, "hanging": {"materials": ["glow_tissue", "root_hair"], "length": [3, 16], "share": 0.3},
         "pieces": [
           {"type": "mouth", "count": 34, "length": [60, 180], "radius": [9, 40], "materials": ["sky_crystal_blue", "crystal_blue"]},
           {"type": "shelf", "count": 6, "length": [30, 30], "radius": [25, 70]},
@@ -97,12 +97,12 @@
           {"type": "spike", "count": 70, "length": [15, 80], "radius": [2, 8], "materials": ["crystal_rose", "quartz", "sky_crystal_white"]},
           {"type": "island", "count": 26, "length": [1, 1], "radius": [14, 55], "materials": ["amethyst_rock", "shale", "crystal_blue"]}
         ] },
-      { "name": "lightless_sea", "label": "Lichtloses Meer", "to": 4000, "radius": 1.45, "ledge": 14, "every": 140, "layers": ["obsidian", "shale", "basalt", "shale"], "thickness": 18, "floor": "sand_dark", "floorAlt": "shale", "accent": "glow_lichen", "accentShare": 0.11, "hanging": {"materials": ["glow_thread", "glow_violet"], "length": [8, 45], "share": 0.8},
+      { "name": "lightless_sea", "label": "Lichtloses Meer", "to": 4000, "radius": 1.45, "ledge": 14, "every": 140, "layers": ["obsidian", "shale", "basalt", "shale"], "thickness": 18, "floor": "sand_dark", "floorAlt": "shale", "accent": "glow_lichen", "accentShare": 0.11, "hanging": {"materials": ["glow_tissue", "glow_tissue_violet"], "length": [8, 45], "share": 0.8},
         "pieces": [
           {"type": "mouth", "count": 18, "length": [60, 200], "radius": [12, 45], "materials": ["glow_lichen", "shale"]},
           {"type": "skeleton", "count": 3, "length": [220, 560], "radius": [8, 17], "materials": ["bone", "bone_dark", "glow_lichen"]},
-          {"type": "vine", "count": 260, "length": [40, 260], "radius": [0.3, 0.9], "materials": ["glow_thread", "glow_violet"]},
-          {"type": "bigcap", "count": 26, "length": [20, 70], "radius": [14, 45], "materials": ["mushroom_cap_pale", "mushroom_stem", "glow_violet"]},
+          {"type": "vine", "count": 260, "length": [40, 260], "radius": [0.12, 0.34], "materials": ["glow_tissue", "glow_tissue_violet"]},
+          {"type": "bigcap", "count": 26, "length": [20, 70], "radius": [14, 45], "materials": ["mushroom_cap_pale", "mushroom_stem", "glow_tissue_violet"]},
           {"type": "island", "count": 10, "length": [1, 1], "radius": [15, 50], "materials": ["shale", "obsidian", "glow_lichen"]},
           {"type": "fall", "count": 5, "length": [250, 600], "radius": [4, 10], "materials": ["waterfall", "water_foam"]}
         ] }

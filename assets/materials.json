@@ -407,6 +407,8 @@
     { "name": "liana", "color": "#5b4b2e", "variation": 0.14, "tint": 0.12, "type": "plant", "acoustic": "foliage" },
     { "name": "liana_leaf", "color": "#3a7429", "variation": 0.18, "tint": 0.12, "type": "plant", "acoustic": "foliage" },
     { "name": "liana_leaf_light", "color": "#62a03b", "variation": 0.16, "tint": 0.12, "type": "plant", "acoustic": "foliage" },
-    { "name": "root_hair", "color": "#6b5239", "variation": 0.14, "tint": 0.12, "type": "plant", "acoustic": "foliage" }
+    { "name": "root_hair", "color": "#6b5239", "variation": 0.14, "tint": 0.12, "type": "plant", "acoustic": "foliage" },
+    { "name": "glow_tissue", "color": "#3fd0b8", "variation": 0.16, "emissive": 0.32, "acoustic": "mud" },
+    { "name": "glow_tissue_violet", "color": "#9a6cf0", "variation": 0.16, "emissive": 0.32, "acoustic": "mud" }
   ]
 }

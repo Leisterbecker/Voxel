@@ -836,10 +836,12 @@ float skyJitter = 0.5; // per pixel and frame, set by raymarch.comp (dithers the
 // Rays start near the camera compared to the depth; higher up the wall itself hides the sky from secondary rays.
 // At the bottom the sea itself gleams a little, the only light besides what grows there.
 vec3 chasmGlow() { return U.chasmAir.z < 0.5 ? vec3(0.0) : vec3(0.006, 0.026, 0.030) * smoothstep(0.6, 0.95, U.chasm.y / max(U.chasmAir.y, 1.0)); }
+// Horizontal reach of the hole and the halls beside it (radii): deep down it is far wider than at the rim.
+float chasmReach() { return mix(1.3, 2.4, smoothstep(150.0, 400.0, U.chasm.y)); }
 bool chasmSeesSky(vec3 rd, bool secondary) {
     if (U.chasmAir.z < 0.5) return true;
     if (secondary && rd.y < 0.0) return false; // no light from below, in or beside it
-    if (U.chasm.y < (secondary ? 500.0 : 20.0) || length(U.chasm.xz) > U.chasm.w * 1.5) return true;
+    if (U.chasm.y < (secondary ? 500.0 : 20.0) || length(U.chasm.xz) > U.chasm.w * max(chasmReach(), 1.5)) return true;
     if (rd.y <= 0.0) return false;
     return length(rd.xz * (U.chasm.y / rd.y) - U.chasm.xz) < U.chasm.w * mix(1.35, 1.0, clamp(U.chasm.y / 1200.0, 0.0, 1.0));
 }

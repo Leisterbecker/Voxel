@@ -10,7 +10,7 @@ float chasmDay(vec3 p) {
     return r * r / (r * r + d * d) * (1.0 - smoothstep(1.0, 1.3, length(p.xz - U.chasm.xz) / r)); // the halls behind the wall are dark
 }
 // From inside, all air below the rim belongs to the hole and the halls beside it.
-bool withinChasm() { return U.chasm.y > 20.0 && length(U.chasm.xz) < U.chasm.w * 1.3; }
+bool withinChasm() { return U.chasmAir.z > 0.5 && U.chasm.y > 20.0 && length(U.chasm.xz) < U.chasm.w * chasmReach(); }
 bool inChasm(vec3 p) { return p.y < U.chasm.y && (withinChasm() || length(p.xz - U.chasm.xz) < U.chasm.w * 1.3); }
 float chasmSun(vec3 p) { // does the main light reach p through the opening?
     if (U.sunDir.y <= 0.02) return 0.0;
