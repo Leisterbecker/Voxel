@@ -7,6 +7,7 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 #include "common.glsl"
 #include "water.glsl"
+#include "mountainclouds.glsl"
 
 // Depth-aware upsampling of the half-resolution volumetric light: bilinear weights times depth similarity of the
 // block's representative pixel (the one volumetric.comp traced from).
@@ -77,6 +78,7 @@ void main() {
         bool volumetric = A.volume.x > 0.5;
         // Clouds in front of the surface (weather, D-W21): peaks in the clouds, a sea of clouds over the valleys.
         if (albedo.w >= 0.0) col = applyCloudsToSurface(col, cameraRay(vec2(px), size), distM);
+        col = applyMountainClouds(col, cameraRay(vec2(px), size), albedo.w >= 0.0 ? distM : 1e9, px); // D-W31
         col = applyAerial(col, cameraRay(vec2(px), size), volumetric ? min(A.volume.y, distM) : 0.0, distM);
         // Rain shafts under distant showers (D-W15, weather): the sky looks through them up to the cloud base.
         col = applyRainShafts(col, cameraRay(vec2(px), size), albedo.w >= 0.0 ? distM : 1e9, px);

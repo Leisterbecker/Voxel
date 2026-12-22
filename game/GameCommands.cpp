@@ -153,6 +153,12 @@ void Game::registerCommands() {
                                p.x, p.z, l, orography_.strongest(), weather_.orography() ? "" : ", aus: manuelles Wetter",
                                r.cloudCover, s.cloudCover, std::max(r.rain, r.snow), std::max(s.rain, s.snow),
                                s.temperature - r.temperature, r.humidity * 100.0f, s.humidity * 100.0f);
+                     // Clouds of single mountains (D-W31).
+                     const MountainClouds& m = mountainClouds_;
+                     log::info("Bergwolken: Fahnen {:.2f}, Baender {:.2f} | Tal {:.0f} m, Hoehenunterschied {:.0f} m, {} Gipfel",
+                               m.bannerStrength(weather_.state()), m.bandStrength(weather_.state()), m.valley(), m.relief(), m.peaks().size());
+                     for (const auto& q : m.peaks())
+                         log::info("  Gipfel {:.0f} {:.0f}, {:.0f} m, Fahne {:.2f}", q.xz.x, q.xz.y, q.y, q.strength);
                  });
     c.addCommand("wind", "wind [x z]", "Wind (Mittel und Boeen) an der Position des Spielers oder bei x z (m)",
                  [this](const Args& a) {
@@ -495,6 +501,8 @@ void Game::registerCommands() {
         c.bindFloat("clouds.diffuse", "Wolken: diffuses Mehrfachstreulicht (0 = aus)", cv.diffuse, 0.0f, 5.0f, refresh);
         c.bindFloat("clouds.diffuseFade", "Wolken: Abklingen des Streulichts mit der Tiefe", cv.diffuseFade, 0.0f, 2.0f, refresh);
         c.bindBool("fog.valleys", "Nebel sammelt sich in Taelern (D-W24; aus = eine Schicht)", fogValleys_);
+        c.bindFloat("clouds.banners", "Fahnenwolken hinter steilen Gipfeln: Staerke (0 = aus, D-W31)", mountainClouds_.params.banners, 0.0f, 5.0f);
+        c.bindFloat("clouds.bands", "Wolkenbaender an Berghaengen: Staerke (0 = aus, D-W31)", mountainClouds_.params.bands, 0.0f, 5.0f);
         OrographyParams& op = orography_.params;
         c.bindBool("orography.enabled", "Gelaende wirkt auf Wolken und Regen (Stau, Foehn, D-W23)", op.enabled, refresh);
         c.bindFloat("orography.threshold", "Auftrieb ohne Wirkung (m)", op.threshold, 0.0f, 2000.0f, refresh);
