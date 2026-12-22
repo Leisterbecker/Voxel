@@ -51,6 +51,6 @@ Bookmarks `klarer_see`, `sandsee`, `waldsee`, `moorsee`, `flussgrund`, `unter_wa
 Dünne Pflanzen (Armleuchteralgen, Brachsenkraut, Hahnenfuß, Hornkraut, Tausendblatt) haben wie das Gras `"blades": true`
 (D-R17) und ein leichtes `sway`: Unter Wasser zeigt der Primärstrahl sie als feine Halme; durch die Oberfläche hindurch und
 das Wiegen nach dem Wind statt nach der Strömung sind Sache von rendering (Wunsch in `docs/UNDERWATER.md`).
-Höhleneingänge (D-H3, D-G1) machen Pflanzen im Rand unter dem Spiegel zu Randgestein statt zu Luft – sonst entstünden
-Luftlöcher in Seegrotten, sobald dort Unterwasserflora wächst (Wasser statt Gestein hinge an Bachschwinden in der Luft;
-je eine Zeile in `WaterCaves.cpp`, `CaveEntrances.cpp`; Prüfung mit `docs/history/caves/tools/watercaves.cpp`).
+Höhleneingänge (D-H3, D-G1) machen Pflanzen im Rand zwischen Grund und Spiegel zu Wasser statt zu Luft (Vorschlag von
+caves) – sonst entstünden Luftlöcher in Seegrotten, sobald dort Unterwasserflora wächst (je eine Zeile in
+`WaterCaves.cpp`, `CaveEntrances.cpp`; Prüfung mit `docs/history/caves/tools/watercaves.cpp`).
