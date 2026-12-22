@@ -501,4 +501,4 @@ Der Winter kannte nur Schnee; Seen und Bäche blieben bei −14 °C offen.
   Physik (`--audio-test --weather frost`): vom Ufer auf das Eis und zurück; ohne Frost watet die Figur in den See.
   `--weather-test 40 --weather-day 25`: See trägt ab Tag 33, Fluss ab Tag 36, eisfrei ab Tag 51.
 - **Grenzen**: Zu Fuß bricht dünnes Eis nur optisch, ohne Klang. Tiere meiden zugefrorenes Wasser weiter wie offenes. Fluss-
-  und Wasserfallgeräusche laufen unter dem Eis weiter (Sound). Eiszapfen fehlen. Kosten auf echter GPU offen.
+  und Wasserfallgeräusche laufen unter dem Eis weiter (Sound), Enten schwimmen im Eis (creatures). Eiszapfen fehlen. Kosten auf echter GPU offen.
