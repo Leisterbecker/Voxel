@@ -774,8 +774,11 @@ vec3 seasonColor(uint m, vec3 base, float p) {
     return mix(k[a].rgb, k[b].rgb, smoothstep(0.0, 1.0, clamp(x / max(span, 1e-4), 0.0, 1.0)));
 }
 
+#include "lava.glsl"
+
 vec3 materialAlbedo(uint m, ivec3 absVoxel, vec3 worldMeters) {
     Material mat = materials[m];
+    if ((uint(mat.params.y) & MAT_MOLTEN) != 0u) return lavaColor(mat.color.rgb, uint(mat.params.y), absVoxel, worldMeters);
     // Deciduous leaves follow the phenology of their place (D-R13), everything else the global phase.
     bool deciduous = (uint(mat.params.y) & MAT_DECIDUOUS) != 0u;
     float phase = deciduous ? seasonPhaseAt(worldMeters) : U.season.x;

@@ -33,6 +33,11 @@ struct SchoolFish {
     vec3 vel{0};       // m/s
     vec3 slot{0};      // place in the school (m, school space: x right, y up, z back)
     float yaw = 0, pitch = 0, phase = 0, size = 1;
+    // Flower visitors (D-C27): what the member is doing, where it is going, how long it stays, flowers since the nest.
+    enum class Task : u8 { Free, ToFlower, OnFlower, ToNest, InNest } task = Task::Free;
+    dvec3 goal{0};
+    float stay = 0;
+    int visits = 0, trips = 0;
 };
 struct School {
     std::vector<SchoolFish> fish;

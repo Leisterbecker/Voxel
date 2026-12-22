@@ -38,7 +38,9 @@
     { "name": "amethyst_rock", "color": "#4b3d5c", "variation": 0.12, "acoustic": "stone" },
     { "name": "amethyst_crystal", "color": "#b77fe8", "variation": 0.15, "emissive": 0.7, "acoustic": "glass" },
     { "name": "moss", "color": "#4f7a2e", "variation": 0.14, "tint": 0.20, "acoustic": "grass" },
-    { "name": "lava", "color": "#ff6a1a", "variation": 0.20, "emissive": 3.0, "acoustic": "lava" },
+    { "name": "lava", "color": "#ff2a06", "variation": 0.20, "type": "liquid", "animate": "lava", "emissive": 3.0, "acoustic": "lava" },
+    { "name": "lava_fall", "color": "#ff2a06", "variation": 0.1, "type": "liquid", "animate": "lavafall", "emissive": 3.0, "acoustic": "lava" },
+    { "name": "magma_rock", "color": "#d8300c", "variation": 0.3, "emissive": 0.8, "acoustic": "stone" },
     { "name": "water", "color": "#2f6f8f", "variation": 0.0, "type": "liquid", "freeze": "still", "acoustic": "water" },
 
     { "name": "grass_blade", "blades": true, "color": "#56913a", "variation": 0.10, "tint": 0.30, "type": "plant", "sway": 1, "season": "grass", "acoustic": "grass" },
@@ -77,6 +79,15 @@
     { "name": "sphagnum", "color": "#8a8f3c", "variation": 0.16, "tint": 0.3, "type": "plant", "acoustic": "mud" },
     { "name": "sphagnum_red", "color": "#8f5a3a", "variation": 0.16, "tint": 0.3, "type": "plant", "acoustic": "mud" },
     { "name": "vine", "color": "#3f6b2a", "variation": 0.15, "type": "plant", "acoustic": "foliage" },
+    { "name": "hanging_moss", "color": "#5f7a35", "variation": 0.16, "tint": 0.12, "type": "plant", "acoustic": "foliage" },
+    { "name": "hanging_moss_dark", "color": "#435a2a", "variation": 0.14, "tint": 0.12, "type": "plant", "acoustic": "foliage" },
+    { "name": "hanging_moss_light", "color": "#8b9a55", "variation": 0.14, "tint": 0.12, "type": "plant", "acoustic": "foliage" },
+    { "name": "beard_lichen", "color": "#a3b088", "variation": 0.12, "tint": 0.12, "type": "plant", "acoustic": "foliage" },
+    { "name": "beard_lichen_light", "color": "#c2caab", "variation": 0.1, "tint": 0.12, "type": "plant", "acoustic": "foliage" },
+    { "name": "liana", "color": "#5b4b2e", "variation": 0.14, "tint": 0.12, "type": "plant", "acoustic": "foliage" },
+    { "name": "liana_leaf", "color": "#3a7429", "variation": 0.18, "tint": 0.12, "type": "plant", "acoustic": "foliage" },
+    { "name": "liana_leaf_light", "color": "#62a03b", "variation": 0.16, "tint": 0.12, "type": "plant", "acoustic": "foliage" },
+    { "name": "root_hair", "color": "#6b5239", "variation": 0.14, "tint": 0.12, "type": "plant", "acoustic": "foliage" },
 
     { "name": "oak_bark", "color": "#5a4330", "variation": 0.14, "acoustic": "wood" },
     { "name": "oak_bark_dark", "color": "#3f3025", "variation": 0.14, "acoustic": "wood" },
@@ -195,7 +206,7 @@
     { "name": "glowmoss", "color": "#5ccf8c", "variation": 0.14, "emissive": 0.35, "acoustic": "grass" },
     { "name": "flowstone", "color": "#dcc9a2", "variation": 0.07, "tint": 0.1, "acoustic": "stone" },
     { "name": "obsidian", "color": "#1d1626", "variation": 0.06, "acoustic": "glass" },
-    { "name": "ember_crystal", "color": "#ff8a3c", "variation": 0.12, "emissive": 1.6, "acoustic": "glass" },
+    { "name": "ember_crystal", "color": "#ff6e24", "variation": 0.12, "emissive": 1.1, "acoustic": "glass" },
     { "name": "flowstone_dark", "color": "#a57c49", "variation": 0.09, "tint": 0.1, "acoustic": "stone" },
     { "name": "flowstone_white", "color": "#ece5d6", "variation": 0.05, "acoustic": "stone" },
     { "name": "ochre_rock", "color": "#96582f", "variation": 0.12, "tint": 0.15, "acoustic": "stone" },
@@ -396,6 +407,8 @@
     { "name": "sea_whip_red", "color": "#ff5a3a", "variation": 0.1, "type": "plant", "acoustic": "foliage" },
     { "name": "sand_black", "color": "#3d3936", "variation": 0.12, "tint": 0.06, "acoustic": "sand" },
     { "name": "shingle", "color": "#a09a8c", "variation": 0.22, "acoustic": "gravel" },
-    { "name": "shingle_dark", "color": "#5d6064", "variation": 0.2, "acoustic": "gravel" }
+    { "name": "shingle_dark", "color": "#5d6064", "variation": 0.2, "acoustic": "gravel" },
+    { "name": "foxfire_cap", "color": "#c2d69a", "variation": 0.1, "nightGlow": 0.13, "acoustic": "fungus" },
+    { "name": "foxfire_gills", "color": "#5fe58a", "variation": 0.1, "nightGlow": 1.4, "acoustic": "fungus" }
   ]
 }

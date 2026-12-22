@@ -40,6 +40,7 @@ void MaterialRegistry::loadFromJson(const nlohmann::json& j) {
         def.color = srgbHexToLinear(m.at("color").get<std::string>());
         def.variation = m.value("variation", def.variation);
         def.emissive = m.value("emissive", 0.0f);
+        def.nightGlow = m.value("nightGlow", 0.0f);
         def.tint = m.value("tint", def.tint);
         def.sway = m.value("sway", 0.0f);
         def.acoustic = m.value("acoustic", std::string());
@@ -53,6 +54,8 @@ void MaterialRegistry::loadFromJson(const nlohmann::json& j) {
         if (m.value("blades", false)) def.flags |= MAT_BLADES;
         if (const std::string anim = m.value("animate", std::string()); anim == "fall") def.flags |= MAT_FALL;
         else if (anim == "foam") def.flags |= MAT_FOAM;
+        else if (anim == "lava") def.flags |= MAT_MOLTEN;
+        else if (anim == "lavafall") def.flags |= MAT_MOLTEN | MAT_FALL;
         else if (!anim.empty()) throw std::runtime_error("Unknown material animation: " + anim);
         if (const std::string fr = m.value("freeze", std::string()); fr == "still") def.flags |= MAT_FREEZES;
         else if (fr == "flow") def.flags |= MAT_FLOWS;
@@ -157,8 +160,9 @@ std::vector<GpuMaterial> MaterialRegistry::gpuData() const {
     std::vector<GpuMaterial> out;
     out.reserve(defs_.size());
     for (const auto& d : defs_)
+        // A trace of emission marks materials that can glow at night, so their light boxes are collected by day too.
         out.push_back({vec4(d.color, d.variation),
-                       vec4(d.emissive, static_cast<float>(d.flags), d.tint, d.sway)});
+                       vec4(d.nightGlow > 0.0f ? 1e-5f : d.emissive, static_cast<float>(d.flags), d.tint, d.sway)});
     return out;
 }
 

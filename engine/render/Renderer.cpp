@@ -491,6 +491,7 @@ void Renderer::selectLights(FrameUniforms& u, Frame& f) {
         const vec3 e = hi - lo;
         const GpuMaterial& m = mats[std::min<size_t>(l.material, mats.size() - 1)];
         const float lum = (0.2126f * m.color.r + 0.7152f * m.color.g + 0.0722f * m.color.b) * m.params.x;
+        if (lum < 1e-4f) continue; // glows only at night (D-W33)
         const float area = e.x * e.y + e.y * e.z + e.x * e.z;
         c.push_back({lum * area / (glm::dot(d, d) + soft), lum, lo, hi, l.material});
     }

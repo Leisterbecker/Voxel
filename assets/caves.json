@@ -42,7 +42,9 @@
     "top": [200, 600], "thickness": [90, 220], "scale": 3200,
     "plates": { "km": 45, "lift": 0.4 },
     "hotSpots": { "cellKm": 14, "radiusKm": 1.2, "top": 75, "chance": 0.5 },
-    "windows": { "cells": 10, "chance": 0.8, "radius": [9, 14] }
+    "windows": { "cells": 10, "chance": 0.8, "radius": [9, 14] },
+    "lava": { "//": "Fluessige Lava (D-H10): Regionen mit liquid teilen je block x block einen Spiegel; share der Bloecke sind lavareich (Gewicht x rich), die uebrigen x poor. bank = Dicke der Felsufer m, streams = Anteil der Lavaroehren im Guertel mit Lavastrom, falls = Chance auf einen Lavafall je Zelle fallCell m ueber einem See.",
+      "block": 4, "share": 0.6, "rich": 6.0, "poor": 0.5, "bank": 1.6, "streams": 0.65, "falls": 0.6, "fallCell": 34 }
   },
   "regions": {
     "//": "Grossregionen (D-H2): Zellen von cellSize [waagrecht, senkrecht] m mit je einem verschobenen Kernpunkt (jitter); der naechste Kern (Position um warp m verbogen, undergroundA/B/C) bestimmt die Region, ihr Hash waehlt das Biom nach den Gewichten der Schicht.",
@@ -114,7 +116,7 @@
   },
   "underground": [
     {
-      "//": "layers: Gewicht je Tiefenschicht (D-H2). climates (D-H8): Faktor je Klima darueber (ice, tundra, boreal, continental, oceanic, subtropics, steppe, desert, savanna, rainforest; nicht genannte = other, sonst 0; ohne climates ueberall 1), gilt bis zum Lavaguertel. window (D-H9): Faktor in und um kalte Fenster, windowOnly: nur dort. surfaceAffinity: Gewichtsfaktor 1 + Wert unter dem Oberflaechenbiom, nimmt bis affinityDepth m ab. rock (D-H4): layers = Gesteinsbaender an Wand und Decke (thickness m), patches = Muster der Groesse scale m, pattern: spots (Flecken, share = Anteil), streak (Schlieren die Wand hinab), vein (Adern, share = Breite), speckle (Punkte), cracks (Risse, share = Breite), pebbles (eingebackene Steine), band (alte Wasserlinie, level = von/bis m zur Raummitte). features (D-H4): Formen auf Boden/Decke; materials = [Haupt, Zweitfarbe, Detail], size = [kleinste, groesste] m (kleine haeufig), chance je Ankerpunkt des kleinen (1,3 m) oder grossen Rasters (large, 3,6 m). on = floor/ceiling/wall, wo eine Form mehrere Flaechen kann. rooms (D-H5): Charaktere der Kammern; Materialien und rock ersetzen die des Bioms (rock.add ergaenzt Muster), features kommen zuerst, die des Biomes bleiben mit Faktor keep (everywhere = immer voll), density = Spanne der Haeufigkeit, centre = hoechstens ein Herzstueck in der Raummitte. liquid/liquidLevel: Fluessigkeit unter der Mittelhoehe der Region + liquidLevel m.",
+      "//": "layers: Gewicht je Tiefenschicht (D-H2). climates (D-H8): Faktor je Klima darueber (ice, tundra, boreal, continental, oceanic, subtropics, steppe, desert, savanna, rainforest; nicht genannte = other, sonst 0; ohne climates ueberall 1), gilt bis zum Lavaguertel. window (D-H9): Faktor in und um kalte Fenster, windowOnly: nur dort. surfaceAffinity: Gewichtsfaktor 1 + Wert unter dem Oberflaechenbiom, nimmt bis affinityDepth m ab. rock (D-H4): layers = Gesteinsbaender an Wand und Decke (thickness m), patches = Muster der Groesse scale m, pattern: spots (Flecken, share = Anteil), streak (Schlieren die Wand hinab), vein (Adern, share = Breite), speckle (Punkte), cracks (Risse, share = Breite), pebbles (eingebackene Steine), band (alte Wasserlinie, level = von/bis m zur Raummitte). features (D-H4): Formen auf Boden/Decke; materials = [Haupt, Zweitfarbe, Detail], size = [kleinste, groesste] m (kleine haeufig), chance je Ankerpunkt des kleinen (1,3 m) oder grossen Rasters (large, 3,6 m). on = floor/ceiling/wall, wo eine Form mehrere Flaechen kann. rooms (D-H5): Charaktere der Kammern; Materialien und rock ersetzen die des Bioms (rock.add ergaenzt Muster), features kommen zuerst, die des Biomes bleiben mit Faktor keep (everywhere = immer voll), density = Spanne der Haeufigkeit, centre = hoechstens ein Herzstueck in der Raummitte. liquid: Fluessigkeit in den Seen (Spiegel siehe belt.lava).",
       "name": "stone_caves", "largeRooms": true, "label": "Steinhoehlen", "mapColor": "#8c8c8c", "seepage": 0.35,
       "layers": { "roots": 1.0, "upper": 1.0, "halls": 0.8, "abyss": 0.5, "core": 0.25, "crust": 1.0, "under": 0.2 },
       "rock": {
@@ -124,6 +126,7 @@
                     { "material": "quartz", "share": 0.035, "scale": 5, "on": "wall ceiling", "pattern": "vein" }]
       },
       "features": [
+        { "type": "beard", "materials": ["beard_lichen", "hanging_moss_dark"], "size": [0.2, 0.8], "chance": 0.05, "everywhere": true },
         { "type": "stalactite", "materials": ["stone_dark", "stone"], "size": [0.3, 1.2], "chance": 0.22 },
         { "type": "rubble", "materials": ["stone", "stone_dark"], "size": [0.1, 0.45], "chance": 0.14 },
         { "type": "stalagmite", "materials": ["stone", "stone_light"], "size": [0.3, 1.2], "chance": 0.16 },
@@ -229,6 +232,8 @@
                     { "material": "gravel", "share": 0.1, "scale": 1.5 }]
       },
       "features": [
+        { "type": "beard", "materials": ["root_hair", "hanging_moss_dark"], "size": [0.3, 1.2], "chance": 0.25, "everywhere": true },
+        { "type": "lianas", "materials": ["liana", "liana_leaf"], "size": [2.0, 4.4], "chance": 0.25, "everywhere": true, "large": true },
         { "type": "roots", "materials": ["root"], "size": [0.4, 1.6], "chance": 0.45 },
         { "type": "fern", "materials": ["fern", "fern_dark"], "size": [0.3, 0.8], "chance": 0.12 },
         { "type": "mushrooms", "materials": ["mushroom_cap_brown", "mushroom_stem"], "size": [0.15, 0.6], "chance": 0.12 },
@@ -319,6 +324,9 @@
                     { "material": "lichen", "share": 0.08, "scale": 0.8, "on": "wall" }]
       },
       "features": [
+        { "type": "beard", "materials": ["hanging_moss", "hanging_moss_dark"], "size": [0.4, 1.6], "chance": 0.4, "everywhere": true },
+        { "type": "beard", "materials": ["hanging_moss", "hanging_moss_light"], "size": [1.8, 4.2], "chance": 0.35, "everywhere": true, "large": true },
+        { "type": "lianas", "materials": ["liana", "liana_leaf", "liana_leaf_light"], "size": [2.0, 4.4], "chance": 0.35, "everywhere": true, "large": true },
         { "type": "fern", "materials": ["fern", "fern_dark"], "size": [0.3, 1.0], "chance": 0.3 },
         { "type": "roots", "materials": ["vine"], "size": [0.5, 1.7], "chance": 0.4 },
         { "type": "mushrooms", "materials": ["glowshroom_cap", "mushroom_stem"], "size": [0.15, 0.6], "chance": 0.1 },
@@ -495,6 +503,7 @@
                     { "material": "flowstone_white", "share": 0.045, "scale": 4, "on": "wall ceiling", "pattern": "vein" }]
       },
       "features": [
+        { "type": "beard", "materials": ["root_hair", "hanging_moss_dark"], "size": [0.2, 0.8], "chance": 0.04, "everywhere": true },
         { "type": "stalactite", "materials": ["flowstone", "flowstone_dark"], "size": [0.3, 1.6], "chance": 0.4 },
         { "type": "straws", "materials": ["flowstone_white"], "size": [0.4, 1.4], "chance": 0.25 },
         { "type": "stalagmite", "materials": ["flowstone", "flowstone_white"], "size": [0.2, 1.4], "chance": 0.35 },
@@ -596,6 +605,7 @@
                     { "material": "quartz", "share": 0.15, "scale": 2.2 }]
       },
       "features": [
+        { "type": "beard", "materials": ["glow_thread", "cobweb"], "size": [0.3, 1.2], "chance": 0.04, "everywhere": true },
         { "type": "crystals", "materials": ["amethyst_crystal", "quartz"], "size": [0.2, 1.2], "chance": 0.4 },
         { "type": "crystals", "on": "ceiling", "materials": ["amethyst_crystal", "crystal_rose"], "size": [0.2, 1.0], "chance": 0.3 },
         { "type": "rubble", "materials": ["amethyst_rock", "quartz"], "size": [0.08, 0.3], "chance": 0.08 },
@@ -682,6 +692,8 @@
                     { "material": "glowmoss", "share": 0.07, "scale": 1.6, "on": "floor" }]
       },
       "features": [
+        { "type": "beard", "materials": ["root_hair", "beard_lichen_light"], "size": [0.3, 1.3], "chance": 0.2, "everywhere": true },
+        { "type": "beard", "materials": ["beard_lichen_light", "root_hair", "glow_thread"], "size": [1.6, 3.8], "chance": 0.25, "everywhere": true, "large": true },
         { "type": "mushrooms", "materials": ["glowshroom_cap", "mushroom_stem", "glow_gills"], "size": [0.2, 1.1], "chance": 0.3 },
         { "type": "mushrooms", "materials": ["mushroom_cap_red", "mushroom_stem", "mushroom_dots"], "size": [0.2, 0.9], "chance": 0.15 },
         { "type": "fern", "materials": ["fern_dark", "fern"], "size": [0.3, 0.9], "chance": 0.12 },
@@ -776,6 +788,9 @@
                     { "material": "crystal_blue", "share": 0.022, "scale": 4, "on": "wall", "pattern": "vein" }]
       },
       "features": [
+        { "type": "beard", "materials": ["hanging_moss_dark", "hanging_moss", "glow_thread"], "size": [0.3, 1.4], "chance": 0.22, "everywhere": true },
+        { "type": "beard", "materials": ["hanging_moss_dark", "hanging_moss", "glow_thread"], "size": [1.6, 4.0], "chance": 0.3, "everywhere": true, "large": true },
+        { "type": "lianas", "materials": ["liana", "liana_leaf", "glow_thread"], "size": [2.0, 4.4], "chance": 0.2, "everywhere": true, "large": true },
         { "type": "roots", "materials": ["glowroot"], "size": [0.4, 1.7], "chance": 0.3 },
         { "type": "fern", "materials": ["glowmoss", "cave_moss"], "size": [0.3, 0.8], "chance": 0.15 },
         { "type": "mushrooms", "materials": ["glow_gills", "mushroom_stem"], "size": [0.15, 0.7], "chance": 0.15 },
@@ -937,8 +952,8 @@
     },
     {
       "name": "magma_depths", "largeRooms": true, "label": "Magmatiefen", "mapColor": "#c0402a", "caveBias": 0.04, "seepage": 0.0,
-      "layers": { "abyss": 0.1, "core": 1.9 }, "window": 0.0,
-      "wall": "basalt", "floor": "basalt", "ceiling": "basalt", "liquid": "lava", "liquidLevel": -2,
+      "layers": { "core": 2.0 }, "window": 0.0,
+      "wall": "basalt", "floor": "basalt", "ceiling": "basalt", "liquid": "lava",
       "rock": {
         "layers": ["basalt", "obsidian", "basalt", "ochre_rock"], "thickness": 1.8,
         "patches": [{ "material": "ember_crystal", "share": 0.035, "scale": 3.5, "pattern": "vein" },
@@ -979,7 +994,7 @@
           ] },
         { "name": "cracked_crust", "label": "Rissige Kruste", "weight": 0.8, "keep": 0.3,
           "rock": { "layers": ["basalt", "ash_rock", "basalt"], "thickness": 2,
-                    "patches": [{ "material": "lava", "pattern": "cracks", "share": 0.05, "scale": 1.6, "on": "floor" },
+                    "patches": [{ "material": "magma_rock", "pattern": "cracks", "share": 0.05, "scale": 1.6, "on": "floor" },
                         { "material": "ember_crystal", "pattern": "cracks", "share": 0.04, "scale": 1.3, "on": "wall" },
                         { "material": "ash_rock", "share": 0.25, "scale": 1.2, "on": "floor" }] },
           "features": [
@@ -1144,6 +1159,7 @@
                     { "material": "resin", "pattern": "streak", "share": 0.12, "scale": 1.4, "on": "wall ceiling" },
                     { "material": "hive_dark", "share": 0.25, "scale": 1.2, "on": "floor" }] },
       "features": [
+        { "type": "beard", "materials": ["cobweb", "root_hair"], "size": [0.3, 1.4], "chance": 0.12, "everywhere": true },
         { "type": "comb", "materials": ["hive_wall", "resin", "larva_glow"], "size": [0.5, 0.9], "chance": 0.12 },
         { "type": "eggs", "materials": ["egg_shell", "hive_dark", "larva_glow"], "size": [0.4, 1.2], "chance": 0.05 },
         { "type": "stalactite", "materials": ["resin", "hive_dark"], "size": [0.3, 1.2], "chance": 0.15 },
@@ -1216,6 +1232,9 @@
                     { "material": "cave_moss", "pattern": "streak", "share": 0.3, "scale": 0.8, "on": "wall" },
                     { "material": "dirt", "share": 0.25, "scale": 2.0, "on": "floor" }] },
       "features": [
+        { "type": "beard", "materials": ["hanging_moss", "hanging_moss_dark"], "size": [0.4, 1.6], "chance": 0.35, "everywhere": true },
+        { "type": "beard", "materials": ["hanging_moss", "hanging_moss_light", "flower_pink"], "size": [1.8, 4.4], "chance": 0.35, "everywhere": true, "large": true },
+        { "type": "lianas", "materials": ["liana", "liana_leaf", "flower_purple"], "size": [2.2, 4.4], "chance": 0.6, "everywhere": true, "large": true },
         { "type": "fern", "materials": ["fern", "fern_dark"], "size": [0.4, 1.8], "chance": 0.35 },
         { "type": "vines", "materials": ["vine", "ivy", "cave_blossom"], "size": [0.49, 0.99], "chance": 0.35 },
         { "type": "stalactite", "materials": ["flowstone_dark", "moss"], "size": [0.3, 1.2], "chance": 0.12 },
@@ -1323,6 +1342,7 @@
                     { "material": "charcoal", "pattern": "speckle", "share": 0.12, "scale": 1.2, "on": "floor" },
                     { "material": "ember_crystal", "pattern": "vein", "share": 0.012, "scale": 3.0, "on": "wall floor" }] },
       "features": [
+        { "type": "beard", "materials": ["root_hair", "cobweb"], "size": [0.3, 1.3], "chance": 0.08, "everywhere": true },
         { "type": "dune", "materials": ["ash", "charcoal_soil"], "size": [2.0, 5.0], "chance": 0.5, "large": true },
         { "type": "rubble", "materials": ["ash_rock", "basalt"], "size": [0.1, 0.5], "chance": 0.12 },
         { "type": "stalactite", "materials": ["ash_rock", "ash"], "size": [0.4, 1.5], "chance": 0.15 },

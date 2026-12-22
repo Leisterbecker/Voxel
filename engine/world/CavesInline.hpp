@@ -30,6 +30,8 @@ inline float lerp3(const float* g, int n, float fx, float fy, float fz) {
 }
 } // namespace caves_detail
 
+inline constexpr float LAVA_FREEBOARD = 4.0f; // banks of lava lakes reach this far above the level (voxels, D-H10)
+
 // Depth on the scale of the layers: stretched so that the lava belt and all below it follow beltAt (D-H9).
 inline float WorldGenerator::layerDepth(float d, vec2 belt) const {
     if (!belt_.enabled || d <= belt_.fixed) return d;
@@ -98,6 +100,7 @@ inline int WorldGenerator::regionBiome(const CaveRegion& region, int layer, int 
         if (layer < belt_.layer || !belt_.enabled) w *= u.climate[region.climate];
         if (region.window) w *= u.window;
         else if (u.windowOnly) w = 0.0f;
+        if (u.liquid != AIR) w = region.lavaOk ? w * region.lavaFactor : 0.0f; // D-H10
         if (w > 0.0f && depthStep >= 0 && depthM < u.affinityDepth && !u.surfaceAffinity.empty())
             if (auto it = u.surfaceAffinity.find(root); it != u.surfaceAffinity.end())
                 w *= 1.0f + it->second * (1.0f - depthM / u.affinityDepth);
@@ -122,7 +125,11 @@ inline WorldGenerator::CavePick WorldGenerator::cavePick(const CaveRegion* cand,
     const float depthM = depth * voxelSize_;
     CavePick k;
     k.shape = caveShape(layerDepth(depthM, depthM > belt_.fixed ? beltAt(p.x, p.z) : vec2(0.0f)) + uc * layerWarp_);
-    return pickIn(k, nearestRegion(cand, n, p, vec3(ua, 0.5f * uc, ub)), depthM, surfaceBiome, memo);
+    const vec3 warp(ua, 0.5f * uc, ub);
+    const CaveRegion& r = nearestRegion(cand, n, p, warp);
+    k = pickIn(k, r, depthM, surfaceBiome, memo);
+    if (p.y < k.liquidY + LAVA_FREEBOARD) k.shape.closed = lavaBank(cand, n, r, (p + dvec3(warp) * static_cast<double>(regionWarp_)) / regionSize_, p);
+    return k;
 }
 
 inline WorldGenerator::CavePick WorldGenerator::pickIn(CavePick k, const CaveRegion& r, float depthM, int surfaceBiome,
@@ -140,13 +147,13 @@ inline WorldGenerator::CavePick WorldGenerator::pickIn(CavePick k, const CaveReg
         k.biome = regionBiome(r, k.shape.layer, surfaceBiome, step);
     }
     const UndergroundBiome& u = underground_[k.biome];
-    if (u.liquid != AIR) k.liquidY = static_cast<float>(regionCenter(r).y) + u.liquidLevel / voxelSize_;
+    if (u.liquid != AIR) k.liquidY = r.lavaY;
     return k;
 }
 
 inline bool WorldGenerator::caveCarved(float cheese, float cheeseLarge, float tunnelA, float tunnelB, float depth,
                                        const CaveShape& shape, const UndergroundBiome& u, vec2 form) const {
-    if (depth <= caveMinDepth_ || form.y > 0.0f) return false;
+    if (depth <= caveMinDepth_ || form.y > 0.0f || shape.closed) return false;
     if (form.x > std::max(0.0f, 0.3f * (caveMinDepth_ + caveFade_ - depth))) return true; // forms keep a roof below the surface
     const float fade = caves_detail::smoothstep(caveMinDepth_, caveMinDepth_ + caveFade_, depth);
     const float c = shape.large > 0.0f ? glm::mix(cheese, cheeseLarge, shape.large) * shape.largeNorm : cheese;
@@ -220,6 +227,12 @@ inline MaterialId WorldGenerator::carveCave(const CaveNoise& c, int x, int y, in
     const float ta = lerpY(c.colTunA.data(), jy, ty), tb = lerpY(c.colTunB.data(), jy, ty);
     const vec2 form = c.forms ? vec2(lerpY(c.colAir.data(), jy, ty), lerpY(c.colSolid.data(), jy, ty)) : vec2(-24.0f);
     if (caveCarved(ch, cl, ta, tb, depth, k.shape, ubiome, form)) {
+        if (wy < k.liquidY + LAVA_FREEBOARD || c.streamCount > 0) {
+            const dvec3 p = dvec3(c.origin) + (dvec3(x, y, z) + 0.5) * static_cast<double>(c.step);
+            if (wy < k.liquidY + LAVA_FREEBOARD && lavaBank(c.regions.data(), c.regionCount, *region, (p + dvec3(ua, 0.5f * uc, ub) * static_cast<double>(regionWarp_)) / regionSize_, p)) return m;
+            for (int i = 0; i < c.streamCount; ++i)
+                if (lavaStream(*c.streams[i], p) > 0.0f) return lavaDefault_;
+        }
         m = AIR;
         if (ubiome.liquid != AIR && wy < k.liquidY) m = ubiome.liquid;
     }

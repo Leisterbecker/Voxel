@@ -136,6 +136,7 @@ const uint MAT_DECIDUOUS = 64u; // leaves that drop in autumn (D-R12)
 const uint MAT_FREEZES = 256u; // still water: a sheet of ice in frost (D-W25)
 const uint MAT_FLOWS = 512u; // flowing water: freezes later and thinner (D-W25)
 const uint MAT_ICICLE = 1024u; // place where an icicle hangs in frost, otherwise air (icicles.glsl, D-W26)
+const uint MAT_MOLTEN = 2048u; // lava: drifting crust over a glowing melt, with MAT_FALL a lava fall (lava.glsl, D-H10)
 
 const float GPOS_INSTANCE = -3.0;
 
