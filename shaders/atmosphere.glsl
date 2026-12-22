@@ -91,6 +91,11 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 mountainPeaks[6]; // xyz: summit (world m), w: strength; farthest first, w = 0 ends the list
     uvec4 mountainHeight[144]; // ground, 48 x 48 cells of 8 bits (MountainClouds::packed)
     vec4 fireflies[40];    // D-W32: xyz relative to the camera (m), w: light 0..1; w = 0 ends the list (placemood.glsl)
+    // Wind and terrain (D-W34), see windMeanAt in weather.glsl.
+    vec4 windGrid;         // xy: world xz (m) of point (0, 0), z: points per m (0 = the region's wind everywhere)
+    vec4 windHere;         // xy: mean wind at the camera (m/s, x/z), zw: wind of the first and of full blowing snow
+    vec4 snowDrift;        // blowing snow: xy: distance it has run (m, x/z), z: strength, w: height of the layer (m)
+    uvec4 windPoints[36];  // 12 x 12 local mean winds, two half floats each (TerrainWind::packed)
 } A;
 const int FRONT_SIZE = 64; // FrontProfile::SIZE
 const int PHENO_BANDS = 8; // PhenologyProfile::SIZE

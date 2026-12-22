@@ -119,6 +119,11 @@ struct AtmosphereUniforms {
     uvec4 mountainHeight[MountainClouds::SIZE * MountainClouds::SIZE / 16];
     // Fireflies (D-W32, shaders/placemood.glsl): xyz relative to the camera (m), w: light 0..1; w = 0 ends the list.
     vec4 fireflies[40];
+    // Wind and terrain (D-W34, windMeanAt in shaders/weather.glsl).
+    vec4 windGrid;  // xy: world xz (m) of point (0, 0), z: points per m (0 = the region's wind everywhere)
+    vec4 windHere;  // xy: mean wind at the camera (m/s, x/z), zw: wind of the first and of full blowing snow
+    vec4 snowDrift; // blowing snow: xy: distance it has run (m, x/z), z: strength, w: height of the layer (m)
+    uvec4 windPoints[TerrainWind::SIZE * TerrainWind::SIZE / 4];
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -287,6 +292,8 @@ public:
     float lightning() const { return flash_; }
     const LightningStrike& strike() const { return strike_; }
     const WindField& wind() const { return wind_; }
+    WindField& wind() { return wind_; }
+    float snowDriftStrength = 1.0f; // blowing snow in strong wind (D-W34), 0 = off
     // Bodies on the ground near the observer this frame; the 16 nearest are kept.
     void setPushers(const std::vector<PlantPusher>& pushers);
     const InteractionSettings& interaction() const { return interaction_; }
@@ -334,6 +341,9 @@ private:
 
     PrecipitationLook precip_;
     WindField wind_;
+    vec2 snowDriftWind_{8.0f, 15.0f}; // m/s incl. gusts: first streaks, full
+    float snowDriftHeight_ = 0.45f;   // m
+    vec2 snowRun_{0.0f};
     InteractionSettings interaction_;
     SnowTrackSettings snowTracks_;
     std::vector<float> track_;        // CPU twin of the interaction map's w (256 x 256, toroidal)
