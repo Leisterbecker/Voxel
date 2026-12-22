@@ -705,7 +705,8 @@ CaveFeature WorldGenerator::loadCaveFeature(const nlohmann::json& f, float maxRe
     return c;
 }
 
-float WorldGenerator::supportedSize(const CaveFeature& f, float size, dvec3 at, const CavePick& k, float depth) const {
+float WorldGenerator::supportedSize(const CaveFeature& f, float size, dvec3 at, const CavePick& k, float depth,
+                                    const std::vector<const CaveForm*>& forms) const {
     using T = CaveFeature::Type;
     if (f.surface != CaveFeature::FLOOR) return size;
     const float wide = f.type == T::Basalt || f.type == T::Terrace || f.type == T::Pool ? 0.85f : f.type == T::Vent || f.type == T::Cushion ? 0.5f : f.type == T::Skeleton ? 0.3f : 0.0f;
@@ -732,7 +733,8 @@ float WorldGenerator::supportedSize(const CaveFeature& f, float size, dvec3 at, 
         nTunnelB_.positions3D(pb.data(), 8, px.data(), py.data(), pz.data());
         if (k.shape.large > 0.0f) nCheeseLarge_.positions3D(pl.data(), 8, px.data(), py.data(), pz.data());
         int rock = 0;
-        for (int q = 0; q < 8; ++q) rock += !caveCarved(pc[q], pl[q], pa[q], pb[q], depth, k.shape, underground_[k.biome]);
+        for (int q = 0; q < 8; ++q)
+            rock += !caveCarved(pc[q], pl[q], pa[q], pb[q], depth, k.shape, underground_[k.biome], formField(forms.data(), forms.size(), dvec3(px[q], py[q], pz[q])));
         if (rock >= 7) return r;
     }
     return size < 4.0f ? size : 0.0f;
@@ -753,6 +755,8 @@ WorldGenerator::RoomPiece WorldGenerator::buildRoomPiece(int grid, const CaveReg
     int bestBiome = -1;
     dvec3 floorAt{0.0}, ceilingAt{0.0};
     CavePick bestPick;
+    std::vector<const CaveForm*> forms;
+    formsNear(centre - cellSize - 110.0, centre + cellSize + 110.0, forms);
     float bestDepth = 0.0f;
     auto owns = [&](dvec3 p) { // is this floor still in the room?
         CaveRegion rooms[MAX_REGION_CANDIDATES];
@@ -781,7 +785,7 @@ WorldGenerator::RoomPiece WorldGenerator::buildRoomPiece(int grid, const CaveReg
             const CavePick k = cavePick(cand, nc, dvec3(x, ys[i], z), ua[i], ub[i], uc[i], depth, c.biome);
             biome[i] = static_cast<u8>(k.biome);
             const UndergroundBiome& u = underground_[k.biome];
-            if (caveCarved(ch[i], cl[i], ta[i], tb[i], depth, k.shape, u)) air[i] = u.liquid != AIR && ys[i] < k.liquidY ? 2 : 1;
+            if (caveCarved(ch[i], cl[i], ta[i], tb[i], depth, k.shape, u, formField(forms.data(), forms.size(), dvec3(x, ys[i], z)))) air[i] = u.liquid != AIR && ys[i] < k.liquidY ? 2 : 1;
         }
         for (int i = 1, from = -1; i < n; ++i) {
             if (air[i] == 1 && air[i - 1] == 0) from = i;
@@ -805,7 +809,7 @@ WorldGenerator::RoomPiece WorldGenerator::buildRoomPiece(int grid, const CaveReg
             continue;
         }
         const bool hang = f.surface == CaveFeature::CEILING;
-        const float size = supportedSize(f, rng.range(f.size.x, f.size.y), floorAt, bestPick, bestDepth);
+        const float size = supportedSize(f, rng.range(f.size.x, f.size.y), floorAt, bestPick, bestDepth, forms);
         if (size > 0.0f) best = {&f, hang ? ceilingAt : floorAt, vec3(0.0f, hang ? -1.0f : 1.0f, 0.0f), size, bestRoom, true, rng.next()};
         break;
     }
@@ -893,6 +897,9 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
         }
         return nullptr;
     };
+    thread_local std::vector<const CaveForm*> forms;
+    formsNear(dvec3(origin) - 84.0, dvec3(origin) + dvec3(extent) + dvec3(84.0, 108.0, 84.0), forms);
+    auto formOf = [&](dvec3 p) { return forms.empty() ? vec2(-24.0f) : formField(forms.data(), forms.size(), p); };
     for (int g = level <= 1 ? 0 : 1; g < 2; ++g) {
         const Grid& grid = grids[g];
         // Sample heights on a global raster of 2 voxels, so every chunk finds the same floors.
@@ -932,7 +939,7 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
                     if (depth <= caveMinDepth_) continue;
                     const CavePick k = cavePick(cand, nc, dvec3(x, ys[i], z), ua[i], ub[i], uc[i], depth, c.biome);
                     biome[i] = static_cast<u8>(k.biome);
-                    if (caveCarved(ch[i], large ? cl[i] : 0.0f, ta[i], tb[i], depth, k.shape, underground_[k.biome])) {
+                    if (caveCarved(ch[i], large ? cl[i] : 0.0f, ta[i], tb[i], depth, k.shape, underground_[k.biome], formOf(dvec3(x, ys[i], z)))) {
                         air[i] = static_cast<float>(ys[i]) < k.liquidY && underground_[k.biome].liquid != AIR ? 2 : 1;
                         any = true;
                     }
@@ -943,7 +950,7 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
                     float size = glm::mix(f.size.x, f.size.y, std::pow(rng.uniform(), sizePower)); // small ones are common, big ones rare
                     if (f.surface == CaveFeature::FLOOR) {
                         const float depth = c.rawHeight - static_cast<float>(ys[i]);
-                        size = supportedSize(f, size, at, cavePick(cand, nc, dvec3(x, ys[i], z), ua[i], ub[i], uc[i], depth, c.biome), depth);
+                        size = supportedSize(f, size, at, cavePick(cand, nc, dvec3(x, ys[i], z), ua[i], ub[i], uc[i], depth, c.biome), depth, forms);
                         if (size <= 0.0f) return;
                     }
                     drawCaveFeature(ws, vec3(dvec3(origin) - at), step, f, normal, size, room, closed, rng.next());
@@ -983,12 +990,16 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
                     std::array<double, 8> px, py, pz;
                     std::array<float, 8> pc, pl{}, pa, pb;
                     std::array<bool, 8> rock;
+                    std::array<vec2, 8> pf;
                     auto probe = [&] {
                         nCheese_.positions3D(pc.data(), 8, px.data(), py.data(), pz.data());
                         nTunnelA_.positions3D(pa.data(), 8, px.data(), py.data(), pz.data());
                         nTunnelB_.positions3D(pb.data(), 8, px.data(), py.data(), pz.data());
                         if (k.shape.large > 0.0f) nCheeseLarge_.positions3D(pl.data(), 8, px.data(), py.data(), pz.data());
-                        for (int q = 0; q < 8; ++q) rock[q] = !caveCarved(pc[q], pl[q], pa[q], pb[q], depth, k.shape, underground_[k.biome]);
+                        for (int q = 0; q < 8; ++q) {
+                            pf[q] = formOf(dvec3(px[q], py[q], pz[q]));
+                            rock[q] = !caveCarved(pc[q], pl[q], pa[q], pb[q], depth, k.shape, underground_[k.biome], pf[q]);
+                        }
                     };
                     py.fill(a.y);
                     const float reach = WALL_REACH[g];
@@ -1022,6 +1033,11 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
                     vec3 normal = std::abs(open) * tw * tw < std::abs(tunnel(6) + tw * tw) * 0.15f
                                       ? vec3(cavern(1) - cavern(0), cavern(3) - cavern(2), cavern(5) - cavern(4))
                                       : vec3(tunnel(1) - tunnel(0), tunnel(3) - tunnel(2), tunnel(5) - tunnel(4));
+                    if (std::abs(pf[6].x) < 5.0f || std::abs(pf[6].y) < 5.0f) { // wall of a placed form, or of something solid in it
+                        const bool solid = std::abs(pf[6].y) < std::abs(pf[6].x);
+                        auto d = [&](int q) { return solid ? -pf[q].y : pf[q].x; };
+                        normal = vec3(d(1) - d(0), d(3) - d(2), d(5) - d(4));
+                    }
                     normal = glm::dot(normal, normal) > 1e-12f ? glm::normalize(normal) : vec3(-towards.x, 0.0f, -towards.y);
                     if (std::abs(normal.y) > 0.8f) continue; // that is a floor or a ceiling
                     draw(*f, at, normal, 2.0f * static_cast<float>(down), i - 1 - down >= 0, mood.sizePower, h, i);
