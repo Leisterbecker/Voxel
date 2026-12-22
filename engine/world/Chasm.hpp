@@ -85,6 +85,8 @@ public:
     Fill classify(i64vec3 origin, int extent, bool& empty) const; // empty: Open without any piece
     void carve(MaterialId* ws, int level, i64vec3 origin, const MaterialRegistry& mats) const;
     void draw(MaterialId* ws, int level, i64vec3 origin, const MaterialRegistry& mats, std::vector<const Tree*>& trees) const;
+    float pathRadius(const Site& s, float depth, float turn) const; // wall side of the path (voxels; turn in radians)
+    void finish(MaterialId* ws, int level, i64vec3 origin, const MaterialRegistry& mats) const; // after the trees: keeps the path free
     float air(const Site& s, vec3 p) const; // > 0 inside the hole (voxels)
 
 private:
@@ -98,9 +100,12 @@ private:
     float ledgeWidth(const Site& s, vec2 dir, int band, int zone) const;
     float mouthAir(const Site& s, vec3 p) const; // > 0 inside a side opening
     void openMouths(Site& s) const;
+    float smoothRadius(const Site& s, float depth, vec2 dir) const; // the wall without its roughness
+    bool path(const Site& s, vec3 q, float& below, float& in) const; // near the path: voxels below its floor (< 0: above), in from the wall
     void furnish(Site& s) const;
     MaterialId rock(const Site& s, const Zone& z, vec3 q) const;
-    bool onPath(const Site& s, vec3 q) const; // headroom above the winding path
+    bool onPath(const Site& s, vec3 q) const;   // headroom above the winding path
+    bool pathBody(const Site& s, vec3 q) const; // the rock that carries it
     static float islandTop(const Piece& p, vec3 r, float& d);
     void index(Site& s) const;
 

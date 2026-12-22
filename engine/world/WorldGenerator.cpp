@@ -2214,7 +2214,7 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
     auto furnish = [&](MaterialId* ws) {
         std::vector<const Chasms::Tree*> trees;
         chasms_.draw(ws, level, origin, mats_, trees);
-        if (level > 4 || trees.empty()) return;
+        if (level > 4) trees.clear();
         const Chasms::Site* site = chasms_.near(static_cast<double>(origin.x), static_cast<double>(origin.z), 4.0 * N * step);
         for (const Chasms::Tree* t : trees) {
             const Structure& s = structures_.get(t->structure);
@@ -2225,6 +2225,7 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
             p.anchor = i64vec3(glm::floor(site->center + dvec3(t->at))) - i64vec3(0, s.sink + 1, 0);
             stamp(ws, level, originL, p);
         }
+        chasms_.finish(ws, level, origin, mats_);
     };
     if (hole == Chasms::Fill::Open) {
         thread_local std::vector<MaterialId> open(CHUNK_VOLUME);

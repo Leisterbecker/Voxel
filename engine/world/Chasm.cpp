@@ -23,6 +23,7 @@ float smooth(float a, float b, float x) {
     return x * x * (3.0f - 2.0f * x);
 }
 // Bracket below a ledge or path of width w: full at its top, gone `thick` further down.
+constexpr float PATH_ROOM = 36.0f, PATH_THICK = 44.0f; // headroom over the path, rock below it
 float bracket(float w, float below) {
     const float thick = std::clamp(w * 0.95f, 34.0f, 280.0f);
     return below < thick ? w * (1.0f - std::pow(below / thick, 0.75f)) : 0.0f;
@@ -138,17 +139,23 @@ float Chasms::ledgeWidth(const Site& s, vec2 dir, int band, int zone) const {
     return zones_[zone].ledge * smooth(-0.2f, 0.5f, valueNoise3(vec3(dir.x * 3.4f, static_cast<float>(band) * 5.3f + 0.5f, dir.y * 3.4f), s.seed + 12));
 }
 
+float Chasms::smoothRadius(const Site& s, float d, vec2 dir) const {
+    float radius, ledge, every;
+    int zone;
+    profile(d, radius, ledge, every, zone);
+    const float wide = valueNoise3(vec3(dir.x * 1.6f, d * 0.00033f, dir.y * 1.6f), s.seed + 1), mid = valueNoise3(vec3(dir.x * 4.6f, d * 0.0011f, dir.y * 4.6f), s.seed + 2);
+    // Buttresses and clefts run down the wall.
+    const float rib = valueNoise3(vec3(dir.x * 11.0f + 3.0f, d * 0.0005f, dir.y * 11.0f), s.seed + 6);
+    return s.radius * radius * (1.0f + 0.17f * wide + 0.08f * mid + 0.055f * (1.0f - 2.6f * std::abs(rib)) * smooth(40.0f, 500.0f, d));
+}
+
 Chasms::Wall Chasms::wallAt(const Site& s, float depth, vec2 dir, vec3 p) const {
     float radius, ledge, every;
     int zone;
     const float d = std::max(depth, 0.0f);
     profile(d, radius, ledge, every, zone);
-    const float wide = valueNoise3(vec3(dir.x * 1.6f, d * 0.00033f, dir.y * 1.6f), s.seed + 1), mid = valueNoise3(vec3(dir.x * 4.6f, d * 0.0011f, dir.y * 4.6f), s.seed + 2);
     Wall w;
-    // Buttresses and clefts run down the wall.
-    const float rib = valueNoise3(vec3(dir.x * 11.0f + 3.0f, d * 0.0005f, dir.y * 11.0f), s.seed + 6);
-    w.radius = s.radius * radius * (1.0f + 0.17f * wide + 0.08f * mid + 0.055f * (1.0f - 2.6f * std::abs(rib)) * smooth(40.0f, 500.0f, d));
-    w.radius += 62.0f * valueNoise3(p * 0.0062f, s.seed + 3) + 16.0f * valueNoise3(p * 0.028f, s.seed + 4);
+    w.radius = smoothRadius(s, d, dir) + 62.0f * valueNoise3(p * 0.0062f, s.seed + 3) + 16.0f * valueNoise3(p * 0.028f, s.seed + 4);
     // The lip: rounded, and funnel-shaped through ground that stands above the rim.
     if (depth < 260.0f) w.radius += 150.0f * (1.0f - d / 260.0f) * (1.0f - d / 260.0f) + 0.7f * std::max(-depth, 0.0f);
     int band;
@@ -157,19 +164,33 @@ Chasms::Wall Chasms::wallAt(const Site& s, float depth, vec2 dir, vec3 p) const 
         const float below = ledgePhase(s, d, dir, every, zone, band);
         w.ledge = bracket(ledgeWidth(s, dir, band, zone), below);
     }
-    if (path_ > 0.0f) { // one path winds from the rim to the bottom
-        const float ph = d / pathPitch_ - std::atan2(dir.y, dir.x) / TAU + hashToFloat(s.seed);
-        w.ledge = std::max(w.ledge, bracket(path_, (ph - std::floor(ph)) * pathPitch_));
-    }
     return w;
 }
+
+// One path winds from the rim to the bottom. It follows the smooth wall at the depth of its floor, so it never jumps.
+bool Chasms::path(const Site& s, vec3 q, float& below, float& in) const {
+    if (path_ <= 0.0f || q.y > -10.0f) return false;
+    const float ph = -q.y / pathPitch_ - std::atan2(q.z, q.x) / TAU + hashToFloat(s.seed);
+    below = (ph - std::floor(ph)) * pathPitch_;
+    if (below > pathPitch_ - PATH_ROOM) below -= pathPitch_; // < 0: above the next turn
+    else if (below > PATH_THICK) return false;
+    const float r = std::sqrt(q.x * q.x + q.z * q.z), floor = std::max(-q.y - below, 0.0f);
+    in = smoothRadius(s, floor, vec2(q.x, q.z) / std::max(r, 1.0f)) + 150.0f * smooth(260.0f, 0.0f, floor) - r;
+    return true;
+}
+
+float Chasms::pathRadius(const Site& s, float depth, float turn) const { return smoothRadius(s, depth, around(turn)) + 150.0f * smooth(260.0f, 0.0f, depth); }
 
 float Chasms::air(const Site& s, vec3 p) const {
     const float r = std::sqrt(p.x * p.x + p.z * p.z);
     const vec2 dir = r > 1.0f ? vec2(p.x, p.z) / r : vec2(1.0f, 0.0f);
     const Wall w = wallAt(s, -p.y, dir, p);
-    float side = w.radius - w.ledge - r;
+    float side = w.radius - w.ledge - r, below, in;
     if (side < 60.0f) side = std::max(side, mouthAir(s, p));
+    if (std::abs(side) < 250.0f && path(s, p, below, in) && in > -120.0f) {
+        if (below >= 0.0f) side = std::min(side, std::max(in - bracket(path_, below), below - PATH_THICK));
+        else side = std::max(side, std::min({in + 3.0f, below + PATH_ROOM, -below}));
+    }
     return std::min(side, s.depth + p.y + 26.0f * valueNoise3(vec3(p.x * 0.01f, 0.5f, p.z * 0.01f), s.seed + 5));
 }
 
@@ -184,9 +205,9 @@ float Chasms::mouthAir(const Site& s, vec3 p) const {
         const float t = std::clamp(glm::dot(p - m.a, ab) / glm::dot(ab, ab), 0.0f, 1.0f), rad = glm::mix(m.ra, m.rb, smooth(0.0f, 1.0f, t));
         const vec3 q = p - (m.a + ab * t);
         const float rough = 0.16f * rad * valueNoise3(p * 0.021f, s.seed + 31) + 4.0f * valueNoise3(p * 0.09f, s.seed + 32);
-        const float tunnel = std::min(rad - glm::length(q) + rough, q.y + 0.5f * rad + 0.35f * rough);
+        const float tunnel = std::min(rad - glm::length(q) + rough, q.y + 0.5f * rad + std::clamp(0.12f * rough, -4.0f, 4.0f));
         const vec3 h = (p - m.b) / m.hall;
-        const float hall = std::min((1.0f - glm::length(h)) * std::min(m.hall.x, m.hall.y) + 1.5f * rough, p.y - m.b.y + 0.5f * m.rb + 0.35f * rough);
+        const float hall = std::min((1.0f - glm::length(h)) * std::min(m.hall.x, m.hall.y) + 1.5f * rough, p.y - m.b.y + 0.5f * m.rb + std::clamp(0.12f * rough, -4.0f, 4.0f));
         best = std::max(best, std::max(tunnel, hall));
     }
     return best;
@@ -381,7 +402,7 @@ void Chasms::furnish(Site& s) const {
                         if (w < need || top < from + 40.0f) continue;
                         const float r = wallR(top, u) - rng.range(0.25f, 0.8f) * w;
                         at = vec3(e.x * r, -top, e.y * r);
-                        if (air(s, at + vec3(0, 14, 0)) > 2.0f && air(s, at - vec3(0, 6, 0)) < 0.0f) return true;
+                        if (air(s, at + vec3(0, 14, 0)) > 2.0f && air(s, at - vec3(0, 6, 0)) < 0.0f && !onPath(s, at + vec3(0, 12, 0))) return true;
                     }
                     return false;
                 };
@@ -555,6 +576,7 @@ void Chasms::carve(MaterialId* ws, int level, i64vec3 origin, const MaterialRegi
                     if (at(px, py - high, pz) <= 0.0f && at(px, py - high - 2.0f, pz) < -1.0f) m = zo.blade;
                     continue;
                 }
+                if ((m == AIR || mats.isLiquid(m)) && d < 0.0f && pathBody(*s, lo + vec3(px, py, pz) * st)) m = zones_[0].layers[0]; // nothing opens under the path
                 if (d < -3.0f * st - 4.0f || m == AIR || depth < 4.0f || mats.isLiquid(m)) continue; // caves stay open, turf stays at the lip
                 int zone = 0;
                 const vec3 e(px * st + lo.x, 0.0f, pz * st + lo.z);
@@ -566,11 +588,8 @@ void Chasms::carve(MaterialId* ws, int level, i64vec3 origin, const MaterialRegi
                 if (above && zo.floor != AIR && at(px, py + 3.0f, pz) > 0.5f * st) {
                     m = zo.floorAlt != AIR && valueNoise3(q * 0.035f, s->seed + 22) > 0.22f ? zo.floorAlt : zo.floor;
                     // The path is worn.
-                    const float turn = std::atan2(q.z, q.x) / TAU, ph = depth / pathPitch_ - turn + hashToFloat(s->seed), below = (ph - std::floor(ph)) * pathPitch_;
-                    if (pathMat_ != AIR && below < 14.0f + 2.0f * st && valueNoise3(q * 0.05f, s->seed + 23) > -0.45f) {
-                        const float r = std::sqrt(q.x * q.x + q.z * q.z);
-                        if (wallAt(*s, depth, vec2(q.x, q.z) / std::max(r, 1.0f), q).radius - r < path_ * 0.85f) m = pathMat_;
-                    }
+                    float below, in;
+                    if (pathMat_ != AIR && valueNoise3(q * 0.05f, s->seed + 23) > -0.45f && path(*s, q, below, in) && below >= 0.0f && below < 14.0f + 2.0f * st && in < path_ && in > -10.0f) m = pathMat_;
                     continue;
                 }
                 m = rock(*s, zo, q);
@@ -589,11 +608,33 @@ MaterialId Chasms::rock(const Site& s, const Zone& z, vec3 q) const {
 }
 
 bool Chasms::onPath(const Site& s, vec3 q) const {
-    if (path_ <= 0.0f) return false;
-    const float ph = -q.y / pathPitch_ - std::atan2(q.z, q.x) / TAU + hashToFloat(s.seed), above = (std::ceil(ph) - ph) * pathPitch_; // over the next turn below
-    if (above > 34.0f) return false;
-    const float r = std::sqrt(q.x * q.x + q.z * q.z);
-    return wallAt(s, -q.y, vec2(q.x, q.z) / std::max(r, 1.0f), q).radius - r < path_ + 6.0f;
+    float below, in;
+    return path(s, q, below, in) && below < 0.0f && in < path_ + 6.0f && in > -2.0f;
+}
+
+bool Chasms::pathBody(const Site& s, vec3 q) const {
+    float below, in;
+    return path(s, q, below, in) && below >= 0.0f && in > -60.0f && in < bracket(path_, below) + 2.0f;
+}
+
+void Chasms::finish(MaterialId* ws, int level, i64vec3 origin, const MaterialRegistry& mats) const {
+    constexpr int N = CHUNK_SIZE;
+    const float st = static_cast<float>(1 << level), half = 0.5f * N * st;
+    if (path_ <= 0.0f || level > 1) return;
+    const Site* s = near(static_cast<double>(origin.x) + half, static_cast<double>(origin.z) + half, half);
+    if (!s) return;
+    const vec3 lo(dvec3(origin) - s->center), mid = lo + half;
+    const float ph = -mid.y / pathPitch_ - std::atan2(mid.z, mid.x) / TAU + hashToFloat(s->seed), above = (std::ceil(ph) - ph) * pathPitch_;
+    const float reach = half + 12.0f * st;
+    if (above > 34.0f + reach && above < pathPitch_ - reach) return;
+    for (int z = 0; z < N; ++z)
+        for (int y = 0; y < N; ++y)
+            for (int x = 0; x < N; ++x) {
+                MaterialId& m = ws[voxelIndex(x, y, z)];
+                if (m == AIR || mats.isLiquid(m) || mats.isPlant(m)) continue;
+                const vec3 q = lo + (vec3(x, y, z) + 0.5f) * st;
+                if (onPath(*s, q - vec3(0.0f, 1.5f, 0.0f)) && onPath(*s, q)) m = AIR;
+            }
 }
 
 float Chasms::islandTop(const Piece& p, vec3 r, float& d) {
@@ -699,7 +740,7 @@ void Chasms::draw(MaterialId* ws, int level, i64vec3 origin, const MaterialRegis
                             break;
                         }
                         }
-                        if (m != AIR) dst = m;
+                        if (m != AIR && (level > 1 || p.type == Piece::Type::Fall || p.zone >= 0 || !onPath(s, q))) dst = m;
                     }
         }
     }
