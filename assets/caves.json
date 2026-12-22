@@ -38,7 +38,7 @@
   },
   "chasm": {
     "//": "Der Schlund (D-H11): gigantische Loecher in der Oberflaeche, count auf dem ganzen Planeten, zufaellig verteilt. Laengen in m: radius am Rand, sea = Tiefe des Meeresspiegels, path = Breite des Wendelpfads, pathPitch = Tiefe je Umlauf, lift/liftWidth = sanfter Wall, der Fluesse abweist, belt = Tiefe und Dicke des Lavaguertels ringsum. zones: Tiefenzonen von oben nach unten (to = Unterkante; radius = Faktor; ledge = groesste Simsbreite, every = Abstand der Simse; layers = Gesteinsbaender je thickness; pieces = Inhalt je Zone).",
-    "count": 2, "names": ["Der Schlund", "Der Ohnegrund"], "radius": [430, 560], "mist": 0.0045, "sea": 3930, "path": 4.5, "pathPitch": 170, "pathMaterial": "gravel", "water": "water", "lift": 14, "liftWidth": 300, "belt": [520, 300],
+    "count": 2, "names": ["Der Schlund", "Der Ohnegrund"], "radius": [430, 560], "mist": 0.0045, "sea": 3930, "path": 4.5, "pathPitch": 320, "pathMaterial": "gravel", "water": "water", "lift": 14, "liftWidth": 300, "belt": [520, 300],
     "zones": [
       { "name": "rim", "label": "Rand", "to": 150, "ledge": 16, "every": 38, "layers": ["stone", "stone_light", "limestone", "stone"], "thickness": 5, "floor": "grass", "floorAlt": "moss", "accent": "moss", "accentShare": 0.22, "blade": "grass_blade",
         "pieces": [
@@ -97,11 +97,12 @@
           {"type": "spike", "count": 70, "length": [15, 80], "radius": [2, 8], "materials": ["crystal_rose", "quartz", "sky_crystal_white"]},
           {"type": "island", "count": 26, "length": [1, 1], "radius": [14, 55], "materials": ["amethyst_rock", "shale", "crystal_blue"]}
         ] },
-      { "name": "lightless_sea", "label": "Lichtloses Meer", "to": 4000, "radius": 1.45, "ledge": 14, "every": 140, "layers": ["obsidian", "shale", "basalt", "shale"], "thickness": 18, "floor": "sand_dark", "floorAlt": "shale", "accent": "glow_lichen", "accentShare": 0.05,
+      { "name": "lightless_sea", "label": "Lichtloses Meer", "to": 4000, "radius": 1.45, "ledge": 14, "every": 140, "layers": ["obsidian", "shale", "basalt", "shale"], "thickness": 18, "floor": "sand_dark", "floorAlt": "shale", "accent": "glow_lichen", "accentShare": 0.11,
         "pieces": [
           {"type": "mouth", "count": 18, "length": [60, 200], "radius": [12, 45], "materials": ["glow_lichen", "shale"]},
           {"type": "skeleton", "count": 3, "length": [220, 560], "radius": [8, 17], "materials": ["bone", "bone_dark", "glow_lichen"]},
-          {"type": "vine", "count": 200, "length": [30, 160], "radius": [0.15, 0.4], "materials": ["glow_thread", "root"]},
+          {"type": "vine", "count": 260, "length": [40, 260], "radius": [0.3, 0.9], "materials": ["glow_thread", "glow_violet"]},
+          {"type": "bigcap", "count": 26, "length": [20, 70], "radius": [14, 45], "materials": ["mushroom_cap_pale", "mushroom_stem", "glow_violet"]},
           {"type": "island", "count": 10, "length": [1, 1], "radius": [15, 50], "materials": ["shale", "obsidian", "glow_lichen"]},
           {"type": "fall", "count": 5, "length": [250, 600], "radius": [4, 10], "materials": ["waterfall", "water_foam"]}
         ] }

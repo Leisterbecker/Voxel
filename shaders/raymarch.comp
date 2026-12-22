@@ -207,6 +207,7 @@ vec3 shadeInstance(InstanceHit ih, vec3 ro, vec3 rd, out vec3 albedo) {
         Hit o = traceRay(off, dirs[k], 0.0, 6.0 / U.camPos.w, 0, MAT_LIQUID);
         open += o.hit ? 0.25 : 0.5;
     }
+    if (withinChasm()) open *= chasmDay((p - U.camPos.xyz) * U.camPos.w); // D-H11
     light += ambient * open * (U.sunColor.w * U.lighting.y) * waterSkyLight(under);
     light += instanceLampLight(off, n) * (U.sunColor.w * U.lighting.y);
     vec3 direct = albedo * light + albedo * materials[ih.mat].params.x;
@@ -364,6 +365,7 @@ void main() {
             from = surf.xyz + rd * 0.01;
             // Seen out of a cave: a pool in it lies in the dark, the lake in front of its mouth does not.
             if (U.water.z < 0.5) gWaterDay = traceRay(surf.xyz + vec3(0.0, 0.01, 0.0), normalize(vec3(0.05, 1.0, 0.03)), 0.0, 3000.0, h.level, MAT_LIQUID).hit ? 0.0 : 1.0;
+            if (withinChasm()) gWaterDay = chasmDay((surf.xyz - U.camPos.xyz) * U.camPos.w); // D-H11
         }
         target = traceRay(from, dir, 0.0, maxT, h.level, MAT_LIQUID);
         gViewBefore = h.t;
@@ -404,7 +406,8 @@ void main() {
                 surfaceShare = 1.0 - fresnel;
                 through *= surfaceShare;
                 over = over * (1.0 - fresnel) + skyColor(reflect(rd, n), 0.0) * (fresnel + rainRippleSheen(n)) * (gWaterDay < 0.0 ? 1.0 : gWaterDay);
-                over += U.sunColor.rgb * pow(max(dot(reflect(rd, n), U.sunDir.xyz), 0.0), 400.0) * 4.0 * U.sunDir.w; // glint
+                if (withinChasm()) over += chasmGlow() * (0.5 + 0.8 * valueNoise3(vec3((surf.xz + vec2(U.origin.xz)) * U.camPos.w * 0.02, 0.05 * U.camUp.w))) * (1.0 - fresnel);
+                over += U.sunColor.rgb * pow(max(dot(reflect(rd, n), U.sunDir.xyz), 0.0), 400.0) * 4.0 * U.sunDir.w * (gWaterDay < 0.0 ? 1.0 : gWaterDay); // glint
             }
         }
         // Animals behind the surface: divers from above, those on the bank from below. Lit per frame, no history.

@@ -825,10 +825,22 @@ float skyHazeDistance(vec3 rd) {
 
 float skyJitter = 0.5; // per pixel and frame, set by raymarch.comp (dithers the steps of the northern lights)
 
+// Down in the chasm (D-H11) the voxels end long before its rim: rays that miss the opening far above see no sky.
+// Rays start near the camera compared to the depth; higher up the wall itself hides the sky from secondary rays.
+// At the bottom the sea itself gleams a little, the only light besides what grows there.
+vec3 chasmGlow() { return U.chasmAir.z < 0.5 ? vec3(0.0) : vec3(0.006, 0.026, 0.030) * smoothstep(0.6, 0.95, U.chasm.y / max(U.chasmAir.y, 1.0)); }
+bool chasmSeesSky(vec3 rd, bool secondary) {
+    if (U.chasmAir.z < 0.5) return true;
+    if (secondary && rd.y < 0.0) return false; // no light from below, in or beside it
+    if (U.chasm.y < (secondary ? 500.0 : 20.0) || length(U.chasm.xz) > U.chasm.w * 1.5) return true;
+    if (rd.y <= 0.0) return false;
+    return length(rd.xz * (U.chasm.y / rd.y) - U.chasm.xz) < U.chasm.w * mix(1.35, 1.0, clamp(U.chasm.y / 1200.0, 0.0, 1.0));
+}
+
 // Sky radiance. `sunDisk` = 0 leaves out the sun disc, moon and stars (indirect rays sample the sun separately)
 // and uses cheaper clouds.
 vec3 skyColor(vec3 rd, float sunDisk) {
-    if (sunDisk == 0.0 && U.chasmAir.z > 0.5 && rd.y < 0.0) return vec3(0.0); // light from below: down in or beside the chasm (D-H11)
+    if (!chasmSeesSky(rd, sunDisk == 0.0)) return chasmGlow() * (sunDisk == 0.0 ? 1.0 : 0.25);
     vec3 col = skyViewRadiance(rd) + A.airglow.rgb;
     vec3 camW = cameraWorldMeters();
     float night = A.storm.w;

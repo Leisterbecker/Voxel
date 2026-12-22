@@ -7,9 +7,11 @@ bool chasmNear() { return U.chasm.w > 0.0; }
 // Share of the sky seen from the middle of the hole at p (m, relative to the camera).
 float chasmDay(vec3 p) {
     float d = max(U.chasm.y - p.y, 0.0), r = U.chasm.w;
-    return r * r / (r * r + d * d);
+    return r * r / (r * r + d * d) * (1.0 - smoothstep(1.0, 1.3, length(p.xz - U.chasm.xz) / r)); // the halls behind the wall are dark
 }
-bool inChasm(vec3 p) { return p.y < U.chasm.y && length(p.xz - U.chasm.xz) < U.chasm.w * 1.3; }
+// From inside, all air below the rim belongs to the hole and the halls beside it.
+bool withinChasm() { return U.chasm.y > 20.0 && length(U.chasm.xz) < U.chasm.w * 1.3; }
+bool inChasm(vec3 p) { return p.y < U.chasm.y && (withinChasm() || length(p.xz - U.chasm.xz) < U.chasm.w * 1.3); }
 float chasmSun(vec3 p) { // does the main light reach p through the opening?
     if (U.sunDir.y <= 0.02) return 0.0;
     vec2 at = p.xz + U.sunDir.xz / U.sunDir.y * max(U.chasm.y - p.y, 0.0);
@@ -29,7 +31,9 @@ bool chasmSegment(vec3 rd, float far, out float t0, out float t1) {
     if (!chasmNear()) return false;
     vec2 o = -U.chasm.xz;
     float r = U.chasm.w * 1.3, a = dot(rd.xz, rd.xz), b = dot(o, rd.xz), c = dot(o, o) - r * r;
-    if (a > 1e-8) {
+    if (withinChasm()) {
+        // no wall in the way
+    } else if (a > 1e-8) {
         float disc = b * b - a * c;
         if (disc <= 0.0) return false;
         disc = sqrt(disc);
@@ -60,7 +64,7 @@ vec3 chasmAerial(vec3 col, vec3 rd, float t0, float t1, float jitter) {
         float a = float(i) / float(N), b = float(i + 1) / float(N), u = mix(a, b, jitter);
         vec3 p = rd * (t0 + (t1 - t0) * u * u);
         float sigma = haze + chasmMist(p), stepT = exp(-sigma * (t1 - t0) * (b * b - a * a));
-        S += T * (1.0 - stepT) * (light * chasmSun(p) + amb * chasmDay(p)) * A.hazeTint.rgb;
+        S += T * (1.0 - stepT) * (light * chasmSun(p) + amb * chasmDay(p) + chasmGlow()) * A.hazeTint.rgb;
         T *= stepT;
     }
     return col * T + S;
