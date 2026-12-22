@@ -265,16 +265,21 @@ float Sky::snowTrackAt(dvec3 w) const {
 
 float Sky::snowDepthAt(dvec3 w) const { return std::max(snowDepth_ - snowTrackAt(w), 0.0f); }
 
-void Sky::update(float dt, const AtmosphereState& w) {
+void Sky::update(float dt, float hour, const AtmosphereState& w) {
     const float lat = latitudeDegrees();
     auroraLatitude_ = std::abs(auroraLatitude_ - lat) > 4.0f ? lat : auroraLatitude_ + (lat - auroraLatitude_) * std::min(dt * 0.1f, 1.0f);
     const vec2 wind = windVector(w);
     wind_.update(freezeDrift ? 0.0f : dt, w); // gusts stand still in scripts (identical images), like the clouds
     // Interaction map window (256 texels) around the observer; the shader clears texels that enter it.
     frameDt_ = std::clamp(dt, 0.0f, 0.25f);
-    // Cloud map (D-W12): after a jump of the camera the old directions show the wrong clouds.
+    // Cloud map (D-W12): after a jump of the camera the old directions show the wrong clouds, after a jump of the sun
+    // (time set by hand, D-R22) the old light. mapSun_ follows the sun as slowly as the blended map does.
+    const vec3 sun = sunDirection(hour);
+    mapSun_ += (sun - mapSun_) * (cloudVolume_.blend / 16.0f);
+    const bool sunJumped = glm::length(sun - mapSun_) > 0.15f;
+    if (sunJumped) mapSun_ = sun;
     const dvec3 cameraMove = observer_ - lastObserver_;
-    if (glm::length(cameraMove) > 300.0) refreshClouds();
+    if (glm::length(cameraMove) > 300.0 || sunJumped) refreshClouds();
     else if (cloudRefresh_ > 0) --cloudRefresh_;
     lastObserver_ = observer_;
     const vec2 driftBefore = cloudDrift_;
@@ -497,6 +502,22 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
         a.fogPoolRange = vec4(valleyFog_->base(), valleyFog_->unit(), datum_, 0.0f);
         static_assert(sizeof(a.fogPoolTop) == sizeof(valleyFog_->packed()));
         std::memcpy(a.fogPoolTop, valleyFog_->packed().data(), sizeof(a.fogPoolTop));
+    }
+    // Clouds of single mountains (D-W31).
+    const float banners = mountains_ ? mountains_->bannerStrength(w) : 0.0f, bands = mountains_ ? mountains_->bandStrength(w) : 0.0f;
+    if (banners > 0.01f || bands > 0.01f) {
+        const MountainClouds& m = *mountains_;
+        a.mountainGrid = vec4(vec2(m.corner()), 1.0f / MountainClouds::CELL, bands);
+        a.mountainRange = vec4(m.base(), m.unit(), m.valley(), m.relief());
+        a.mountainWind = vec4(m.params.bannerLength, banners, mountainRange_, 0.0f);
+        std::vector<MountainClouds::Peak> peaks = m.peaks();
+        std::sort(peaks.begin(), peaks.end(), [&](const auto& p, const auto& q) {
+            return glm::length(p.xz - mountainObserver_) > glm::length(q.xz - mountainObserver_);
+        });
+        for (size_t i = 0; i < peaks.size() && i < MountainClouds::PEAKS; ++i)
+            a.mountainPeaks[i] = vec4(static_cast<float>(peaks[i].xz.x), peaks[i].y, static_cast<float>(peaks[i].xz.y), peaks[i].strength);
+        static_assert(sizeof(a.mountainHeight) == sizeof(m.packed()));
+        std::memcpy(a.mountainHeight, m.packed().data(), sizeof(a.mountainHeight));
     }
     static_assert(sizeof(AtmosphereUniforms) <= 16384); // the size every Vulkan device supports for uniform buffers
     if (const AuroraState au = aurora(); au.intensity > 0.0f && night > 0.0f) {

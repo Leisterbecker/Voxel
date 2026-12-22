@@ -9,6 +9,7 @@
 #include "world/WorldGenerator.hpp"
 
 #include "core/Hash.hpp"
+#include "world/Planet.hpp"
 
 #include <algorithm>
 #include <array>
@@ -111,6 +112,36 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         c.duneLen = j.value("duneLength", 25.0f) * toVox;
         c.steep = j.value("steep", 1e9f);
         c.steepMat = j.contains("steepMaterial") ? mats_.id(j["steepMaterial"].get<std::string>()) : AIR;
+        c.seed = seed;
+        // Warm sea (D-U7).
+        if (j.contains("temperature")) {
+            const vec2 t = readPair(j, "temperature", {-1e30f, 1e30f});
+            c.tempMin = t.x, c.tempMax = t.y;
+        }
+        c.tempFade = std::max(j.value("temperatureFade", 1.5f), 0.01f);
+        c.onSteep = j.value("onSteep", false);
+        if (j.contains("fringe")) {
+            const auto& f = j["fringe"];
+            c.fringeCrest = std::max(f.value("crest", 1.5f) * toVox, d.keepTop);
+            c.fringeEdge = f.value("edge", 6.0f) * toVox;
+            c.fringeJitter = f.value("edgeJitter", 0.0f) * toVox;
+            c.fringeJitterScale = f.value("edgeJitterScale", 30.0f) * toVox;
+            c.fringeMoat = f.value("moat", 0.0f) * toVox;
+            c.fringeWall = std::max(f.value("wall", 4.0f), 1.05f);
+            c.fringeRough = f.value("rough", 0.0f) * toVox;
+            c.grooveScale = f.value("grooveScale", 20.0f) * toVox;
+            c.grooveWidth = f.value("grooveWidth", 0.0f);
+            c.grooveCut = f.value("grooveCut", 0.0f) * toVox;
+        }
+        if (j.contains("patchReefs")) {
+            const auto& f = j["patchReefs"];
+            c.patchHeight = f.value("height", 2.0f) * toVox;
+            c.patchScale = f.value("scale", 15.0f) * toVox;
+            c.patchThreshold = shareThreshold(f.value("share", 0.2f));
+            c.patchTop = mats_.id(f.at("top").get<std::string>());
+            c.patchAlt = f.contains("alt") ? mats_.id(f["alt"].get<std::string>()) : c.patchTop;
+            c.patchMix = f.value("mix", 0.0f);
+        }
     };
     if (uw.contains("lakes")) {
         const auto& l = uw["lakes"];
@@ -127,6 +158,7 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         const auto& l = uw["sea"];
         d.seaScale = l.value("characterScale", 1500.0f) * toVox;
         d.seaSteep = l.value("steep", 1e9f);
+        d.seaTempDefault = l.value("temperatureWithoutPlanet", 10.0f);
         u64 k = 0;
         for (const auto& j : l.at("characters")) {
             UnderwaterDef::Character c;
@@ -134,6 +166,7 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
             d.sea.push_back(std::move(c));
         }
         if (d.sea.size() > 14) throw std::runtime_error("underwater.json: at most 14 sea characters");
+        if (!d.sea.empty() && !d.sea[0].onSteep) d.sea[0].onSteep = true; // the first one is the rocky default
     }
     if (uw.contains("rivers")) {
         readCharacter(uw["rivers"], d.river, 0x21AE5);
@@ -160,6 +193,11 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         if (f.contains("cluster")) fl.clusterScale = f["cluster"].get<float>() * toVox;
         fl.clump = f.value("clump", fl.clusterScale > 0.0f ? 0.7f : 0.0f);
         fl.steepMax = f.value("steepMax", 1e9f);
+        if (f.contains("reef")) {
+            const std::string r = f["reef"].get<std::string>();
+            if (r != "on" && r != "off") throw std::runtime_error("underwater.json: flora " + id + ": reef must be on or off");
+            fl.reef = r == "on" ? 1 : -1;
+        }
         fl.seed = std::hash<std::string>{}(id) ^ 0xF10A;
         if (!structures_.get(fl.structure).onWater && !f.value("emerge", false)) {
             if (d.submerged.size() <= static_cast<size_t>(fl.structure)) d.submerged.resize(fl.structure + 1, 0);
@@ -224,26 +262,57 @@ float WorldGenerator::shapeBed(float h, float water, u8 waterKind, double x, dou
 
 // --- Sea floor (D-U5) ----------------------------------------------------------------------------------------------
 
+float WorldGenerator::seaTemperature(double x, double z) const {
+    if (!planet_) return uw_.seaTempDefault;
+    const dvec2 p = planetPosition(x, z);
+    const PlanetMap::ClimateSample c = planet_->climateAt(p.x, p.y);
+    return c.tempMean + planet_->lapseRate() * c.elevation; // back down to sea level
+}
+
 int WorldGenerator::seaCharacter(double x, double z, float slope, float* inside) const {
     const UnderwaterDef& d = uw_;
     if (d.sea.empty()) return -1;
     if (inside) *inside = 1.0f;
-    if (slope > d.seaSteep) return 0; // steep slopes are bare rock
+    // Weights by water temperature (D-U7): cool characters fade out towards the tropics, warm ones in. Characters
+    // outside their window get weight 0 and take no share of the noise range.
+    const float t = seaTemperature(x, z);
+    float w[16];
     float total = 0.0f;
-    for (const auto& c : d.sea) total += c.weight;
+    int first = -1, last = -1;
+    for (size_t i = 0; i < d.sea.size(); ++i) {
+        const auto& c = d.sea[i];
+        w[i] = c.weight * smooth01(c.tempMin - c.tempFade, c.tempMin + c.tempFade, t) *
+               (1.0f - smooth01(c.tempMax - c.tempFade, c.tempMax + c.tempFade, t));
+        total += w[i];
+        if (w[i] > 0.0f) last = static_cast<int>(i), first = first < 0 ? static_cast<int>(i) : first;
+    }
+    if (slope > d.seaSteep || last < 0) { // steep slopes are bare rock (or reef wall in warm water)
+        int best = 0;
+        float bw = 0.0f;
+        for (size_t i = 0; i < d.sea.size(); ++i)
+            if (d.sea[i].onSteep && w[i] > bw) bw = w[i], best = static_cast<int>(i);
+        return best;
+    }
     const float n = vnoise(x, z, d.seaScale, 0x5EA1) + 0.3f * vnoise(x, z, d.seaScale * 0.3f, 0x5EA2);
     const float u = std::clamp(0.5f + 0.5f * n / 0.75f, 0.0f, 0.9999f) * total;
     float acc = 0.0f;
-    for (size_t i = 0; i < d.sea.size(); ++i) {
+    for (int i = first; i <= last; ++i) {
+        if (w[i] <= 0.0f) continue;
         const float lo = acc;
-        acc += d.sea[i].weight;
-        if (u < acc || i + 1 == d.sea.size()) {
+        acc += w[i];
+        if (u < acc || i == last) {
             // How far inside its share of the noise range: 0 at a border to another character, 1 well inside.
-            if (inside) *inside = smooth01(0.0f, 0.08f * total, std::min(i ? u - lo : 1e9f, i + 1 < d.sea.size() ? acc - u : 1e9f));
-            return static_cast<int>(i);
+            if (inside) *inside = smooth01(0.0f, 0.08f * total, std::min(i != first ? u - lo : 1e9f, i != last ? acc - u : 1e9f));
+            return i;
         }
     }
-    return static_cast<int>(d.sea.size()) - 1;
+    return last;
+}
+
+float WorldGenerator::patchReef(const UnderwaterDef::Character& c, double x, double z) const {
+    if (c.patchHeight <= 0.0f) return 0.0f;
+    const float n = vnoise(x, z, c.patchScale, c.seed ^ 0xC0A1) + 0.3f * vnoise(x, z, c.patchScale * 0.33f, c.seed ^ 0xC0A2);
+    return smooth01(c.patchThreshold, c.patchThreshold + 0.12f, n);
 }
 
 float WorldGenerator::shapeSea(float h, double x, double z) const {
@@ -269,6 +338,28 @@ float WorldGenerator::shapeSea(float h, double x, double z) const {
         const double along = x * std::cos(a) + z * std::sin(a);
         const float phase = static_cast<float>(along / c.rippleLen) * 6.28318f + 0.8f * vnoise(x, z, c.rippleLen * 4.0f, 0x41B2);
         add += c.ripple * inside * (0.5f + 0.5f * std::sin(phase)) * (1.0f - smooth01(c.rippleDepth * 0.6f, c.rippleDepth, depth));
+    }
+    if (c.patchHeight > 0.0f) {
+        // Patch reefs (D-U7): flat-topped knolls with a lumpy crown, never above the untouched top.
+        const float m = patchReef(c, x, z);
+        if (m > 0.0f) add += c.patchHeight * inside * m * (0.75f + 0.25f * vnoise(x, z, c.patchScale * 0.15f, c.seed ^ 0xC0A3));
+    }
+    if (c.fringeEdge > 0.0f && depth > c.fringeCrest) {
+        // Fringing reef (D-U7): everything shallower than the edge becomes a reef flat near the crest depth, the outer
+        // part highest (crest), a shallow moat behind it; seaward the wall drops steeply back to the old bed. Grooves
+        // cut sand channels into the edge (spur and groove).
+        float edge = c.fringeEdge + c.fringeJitter * vnoise(x, z, c.fringeJitterScale, c.seed ^ 0xF41);
+        if (c.grooveWidth > 0.0f) {
+            const float g = 1.0f - std::abs(vnoise(x * 1.7, z, c.grooveScale, c.seed ^ 0xF42));
+            edge -= c.grooveCut * smooth01(1.0f - c.grooveWidth, 1.0f - 0.4f * c.grooveWidth, g);
+        }
+        if (edge > c.fringeCrest) {
+            const float s = std::clamp((depth - d.keepTop) / std::max(edge - d.keepTop, 1.0f), 0.0f, 1.0f);
+            float flat = c.fringeCrest + c.fringeMoat * 4.0f * s * (1.0f - s);
+            if (c.fringeRough > 0.0f) flat += c.fringeRough * (0.5f + 0.5f * vnoise(x, z, 30.0f, c.seed ^ 0xF43));
+            const float target = depth <= edge ? flat : flat + (depth - edge) * c.fringeWall;
+            if (target < depth) add += (depth - target) * inside;
+        }
     }
     return h + std::min(add, room);
 }
@@ -335,6 +426,12 @@ void WorldGenerator::bedMaterials(u8 waterKind, float depth, float slope, float 
     top = band->top, sub = band->sub;
     if (band->mix > 0.0f && hashToFloat(hash2(static_cast<i64>(std::floor(x)), static_cast<i64>(std::floor(z)), 0xB3D)) < band->mix)
         top = band->alt;
+    if (waterKind == 0 && c->patchHeight > 0.0f && patchReef(*c, x, z) > 0.3f) { // patch reef knolls (D-U7)
+        top = sub = c->patchTop;
+        if (c->patchMix > 0.0f && hashToFloat(hash2(static_cast<i64>(std::floor(x)), static_cast<i64>(std::floor(z)), 0xC0B)) < c->patchMix)
+            top = c->patchAlt;
+        return;
+    }
     if (slope > c->steep && c->steepMat != AIR) {
         top = sub = c->steepMat; // drop-off and steep banks: gravel and stones
         return;
@@ -354,6 +451,7 @@ int WorldGenerator::chooseAquatic(int layer, const Composed& c, double x, double
     const UnderwaterDef& d = uw_;
     if (d.flora.empty()) return -1;
     u32 where = 0;
+    const UnderwaterDef::Character* sea = nullptr;
     if (c.waterKind == 1) where = UnderwaterDef::RIVER;
     else if (c.waterKind == 2) {
         const int ci = lakeCharacter(x, z, c.water, c.biome);
@@ -363,11 +461,17 @@ int WorldGenerator::chooseAquatic(int layer, const Composed& c, double x, double
         const int si = seaCharacter(x, z, glm::length(c.gradient));
         if (si < 0) return -1;
         where = 1u << (UnderwaterDef::SEA_SHIFT + si);
+        sea = &d.sea[si];
     }
+    int onReef = 0; // patch reef under this candidate: computed when a flora entry asks (D-U7)
     const float slope = glm::length(c.gradient);
     float acc = 0.0f;
     for (const auto& f : d.flora) {
         if (f.layer != layer || !(f.where & where) || depth < f.depth.x || depth > f.depth.y || slope > f.steepMax) continue;
+        if (f.reef != 0) {
+            if (!onReef) onReef = sea && patchReef(*sea, x, z) > 0.3f ? 1 : -1;
+            if (onReef != f.reef) continue;
+        }
         float w = f.density * smooth01(f.depth.x, f.depth.x + f.fade, depth) * (1.0f - smooth01(f.depth.y - f.fade, f.depth.y, depth));
         if (f.clusterScale > 0.0f && f.clump > 0.0f) {
             const float u = vnoise(x, z, f.clusterScale, f.seed) * 0.5f + 0.5f;
@@ -451,12 +555,25 @@ void WorldGenerator::loadWaterMedia(const nlohmann::json& uw) {
             if (uw_.characters[i].name == name) mediumByCharacter_[i] = medium(type.get<std::string>()), known = true;
         if (!known) throw std::runtime_error("underwater.json: unknown lake character " + name);
     }
+    // Sea characters (D-U7): clear turquoise water over warm reefs.
+    mediumBySea_.assign(uw_.sea.size(), std::nullopt);
+    const auto seaCharacters = media.value("seaCharacters", nlohmann::json::object()); // keep alive for the loop
+    for (const auto& [name, type] : seaCharacters.items()) {
+        bool known = false;
+        for (size_t i = 0; i < uw_.sea.size(); ++i)
+            if (uw_.sea[i].name == name) mediumBySea_[i] = medium(type.get<std::string>()), known = true;
+        if (!known) throw std::runtime_error("underwater.json: unknown sea character " + name);
+    }
 }
 
 WorldGenerator::WaterColumn WorldGenerator::waterAt(double x, double z) const {
     const ClimateInfo c = climateAt(x, z);
     WaterColumn w{c.height, c.water, mediumByKind_[std::min<int>(c.waterKind, 2)]};
-    if (c.waterKind == 0) return w; // the sea is the same along all coasts
+    if (c.waterKind == 0) { // the sea: by its floor character (warm reefs, D-U7), else the same along all coasts
+        const int si = seaCharacter(x, z, 0.0f);
+        if (si >= 0 && mediumBySea_[si]) w.medium = *mediumBySea_[si];
+        return w;
+    }
     if (c.waterKind == 2) {
         const int lake = lakeCharacter(x, z, c.water, c.surfaceBiome);
         if (lake >= 0 && mediumByCharacter_[lake]) {

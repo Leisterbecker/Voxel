@@ -7,6 +7,10 @@
 #include "Player.hpp"
 #include "player/PlayerCamera.hpp"
 #include "player/Items.hpp"
+#include "player/Interaction.hpp"
+#include "player/InputMap.hpp"
+#include "player/Inventory.hpp"
+#include "player/ChoiceMenu.hpp"
 #include "WeatherEnvironment.hpp"
 #include "Inspector.hpp"
 #include "creatures/CreatureSystem.hpp"
@@ -20,6 +24,7 @@
 #include "render/Renderer.hpp"
 #include "render/VulkanContext.hpp"
 #include "world/Atmosphere.hpp"
+#include "world/MountainClouds.hpp"
 #include "world/Orography.hpp"
 #include "world/ValleyFog.hpp"
 #include "world/WeatherSim.hpp"
@@ -197,6 +202,7 @@ private:
     ValleyFog valleyFog_; // surface of the fog in the valleys around the player (D-W24)
     bool fogValleys_ = true;
     float fogTopHere_ = 0.0f; // m: altitude of the fog's surface at the player
+    MountainClouds mountainClouds_; // banner clouds and bands on the slopes (D-W31)
     Orography orography_; // terrain effects on the weather around the player (D-W23)
     // Climate at the player (D-W19): sampled from the planet map, again after climateUpdateMeters of travel.
     void updateLocalClimate();
@@ -259,6 +265,18 @@ private:
     std::string rightHandItem_ = "pickaxe";                // player.rightHand ("" = empty)
     bool leftHandBlock_ = true;                            // player.leftHandBlock: the build material in the left hand
     void updateHeldItems();
+    // Usable objects and key bindings (D-P3, game/player/PlayerGame.cpp)
+    player::InteractionSystem interaction_;
+    player::InputMap inputMap_;
+    void updateInteraction(const Input& in);
+    void drawInteractionUi(float dt);
+    void appendPlayerInstances(std::vector<VoxelInstance>& out); // body, held items, test props
+    // Inventory and choice menu (D-P4)
+    player::ChoiceMenu menu_;
+    bool inventoryOpen_ = false;
+    bool playerUiOpen() const { return menu_.isOpen() || inventoryOpen_; }
+    void closePlayerUi();
+    void drawInventory();
     std::unique_ptr<MapView> map_;
     std::unique_ptr<UserSettings> userSettings_; // personal settings, interactive runs only (D-T8)
     double userSettingsTimer_ = 0.0;

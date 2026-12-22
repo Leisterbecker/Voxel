@@ -1,0 +1,121 @@
+{
+  "//": "Warmes Meer E4 (D-U7): Saumriff, Lagune, Korallengarten an der Monsunküste ≈ 730 km SO vom Start (Wassertemperatur ≈ 26 °C), von oben und unter Wasser. Riffbogen und Riffgrotte (Blick aus der Höhle) bei 337,1 km O / 631–632 km S.",
+  "size": [
+    960,
+    540
+  ],
+  "defaults": {
+    "hour": 12,
+    "debugView": 0
+  },
+  "shots": [
+    {
+      "name": "saumriff",
+      "pos": [
+        337745.0,
+        2.5,
+        633000.0
+      ],
+      "look": [
+        90,
+        -35
+      ]
+    },
+    {
+      "name": "saumriff_unter",
+      "pos": [
+        337806.0,
+        -3.0,
+        633000.0
+      ],
+      "look": [
+        270,
+        -30
+      ]
+    },
+    {
+      "name": "saumriff_wand",
+      "pos": [
+        337812.0,
+        -9.0,
+        633002.0
+      ],
+      "look": [
+        265,
+        -5
+      ]
+    },
+    {
+      "name": "lagune",
+      "pos": [
+        336790.0,
+        2.5,
+        630075.0
+      ],
+      "look": [
+        90,
+        -40
+      ]
+    },
+    {
+      "name": "lagune_unter",
+      "pos": [
+        336800.0,
+        -3.0,
+        630075.0
+      ],
+      "look": [
+        90,
+        -20
+      ]
+    },
+    {
+      "name": "korallengarten",
+      "pos": [
+        336420.0,
+        2.5,
+        630000.0
+      ],
+      "look": [
+        90,
+        -45
+      ]
+    },
+    {
+      "name": "korallengarten_unter",
+      "pos": [
+        336456.0,
+        -2.5,
+        630000.0
+      ],
+      "look": [
+        90,
+        -18
+      ]
+    },
+    {
+      "name": "riffbogen",
+      "pos": [
+        337166.5,
+        -5.6,
+        631372.4
+      ],
+      "look": [
+        315,
+        0
+      ]
+    },
+    {
+      "name": "riffgrotte",
+      "pos": [
+        337104.2,
+        -9.0,
+        632218.3
+      ],
+      "look": [
+        0,
+        0
+      ]
+    }
+  ]
+}

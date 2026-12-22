@@ -589,3 +589,24 @@ Der Winter kannte nur Schnee; Seen und Bäche blieben bei −14 °C offen.
   | Äquator (2237 mm) | keine Trockenzeit mehr (0 h Regen in den letzten fünf Tagen → 37 h) |
   | Start | Wetterlagen gleich, Regen 94 → 88 h; Sommertage höchstens 1,1 °C wärmer, Winternächte 1 °C milder |
 - `weather` druckt Regenzeit, Monsun und Tagesspanne am Ort.
+
+## D-W31 – Fahnenwolken und Wolkenbänder an einzelnen Bergen
+- **Was**: Hinter steilen Gipfeln zieht bei Wind und feuchter Luft eine zerfranste Wolkenfahne ins Lee. Nach Regen und an
+  feuchten, ruhigen Tagen hängen Schwaden in zwei Höhen an den Hängen (ein und zwei Drittel des Höhenunterschieds).
+- **Eigener kleiner Marsch statt Wolkenkarte** (`shaders/mountainclouds.glsl`, `applyMountainClouds` im Composite nach
+  den Schichtwolken): Die Richtungskarte der Wolken (D-W12) kennt keine Entfernung; diese Wolken sind 0,2–1,6 km entfernt
+  und liegen vor und hinter Hängen. Je Pixel höchstens zwei Bänder (18 Proben) und die Fahnen, deren Kugel der Strahl trifft
+  (22 Proben), bis zur Oberfläche. Ohne feuchtes Wetter oder ohne Berge entfällt der Pass-Anteil ganz.
+- **Gelände** (`engine/world/MountainClouds.*`): Grobgelände auf 48 × 48 Zellen zu 80 m (3 ms, Hintergrundjob, neu nach
+  400 m Weg); die Hydrologie-Höhen kosteten 20 s bei 50 m mittlerer Abweichung. Nur die höchstens 6 Gipfel werden genau
+  nachgemessen, weil die Fahne an der Spitze ansetzen muss. Gipfel = höchste Zelle im Umkreis von 320 m, mindestens
+  110–260 m über einem Ring in 560 m Entfernung. Karte gepackt im Atmosphären-Block (jetzt 14,5 von 16 KB).
+- **Wetter**: Stärke aus dem vorhandenen Zustand (Wind, Feuchte, Bedeckung, Nässe, Talnebel), keine neuen Felder. Parameter
+  `weather.json` → `mountainClouds`, live `clouds.banners`, `clouds.bands`; `lift` listet Gipfel und Stärken,
+  `--orography` ebenso ohne GPU.
+- **Dunklerer Himmel in dünner Luft** war schon richtig: Die Himmels-LUT rechnet mit der Kamerahöhe (D-W2).
+- Nicht in Spiegelungen und indirektem Licht, kein Schatten auf den Boden.
+- **Geprüft** (lavapipe): Gipfel 1180 m bei x = −6219, z = 16023 (17 km südlich des Starts) mit und ohne, vormittags und
+  abends; Hochgebirge bei x = 278300, z = 269000, dort quillt die Fahne eines Nachbargipfels über den Grat. `dorf`, `turm`,
+  `abend` aus `overview.json` gegen `main`: gleich. Composite 13 ms ohne, 23 ms mit Fahne, 33 ms mit Bändern (von ≈ 400 ms je
+  Bild, 640 × 360). Auf echter GPU offen.
