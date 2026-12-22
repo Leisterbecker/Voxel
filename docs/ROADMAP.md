@@ -380,7 +380,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)
 - [x] E0: Unterwassercode und -daten in eigene Dateien (`Underwater.cpp`, `assets/underwater.json`, D-U1), bitgleich
-- [ ] E1: Seen und Flüsse unter Wasser (Grund, Zonen, Flora, Seerosen/Laichkraut übernehmen)
+- [x] E1: Seen und Flüsse unter Wasser: Schaar/Halde, Kolke, vier Seecharaktere, 20 Pflanzen und Funde (D-U2–D-U4)
 - [ ] E2: kühles Küstenmeer (Seegras, Tang, Felsriff, Muschelbank, Rippel) – am neuen Start am Meer
 - [ ] E3: Wracks und versunkene Ruinen
 - [ ] Später: warmes Meer, Tiefe (Seeberge, Gräben, Schlote, Biolumineszenz), Eismeer; Unterwassersicht mit rendering
