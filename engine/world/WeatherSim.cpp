@@ -68,6 +68,25 @@ void WeatherSim::load(const nlohmann::json& j, const std::vector<WeatherPreset>&
         tropicalRainSeason_ = std::clamp(c.value("tropicalRainSeason", tropicalRainSeason_), 0.0f, 1.0f);
         climateUpdateMeters_ = std::max(c.value("updateKm", climateUpdateMeters_ / 1000.0), 0.1) * 1000.0;
         dailyAmp_ = c.value("dailyAmplitude", dailyAmp_);
+        if (c.contains("dailyRange")) {
+            const auto& d = c.at("dailyRange");
+            dailySea_ = d.value("sea", dailySea_);
+            dailyInland_ = d.value("inland", dailyInland_);
+            dailyDry_ = d.value("dry", dailyDry_);
+            dailyMax_ = d.value("max", dailyMax_);
+        }
+        if (c.contains("convection")) {
+            convectionFrom_ = c.at("convection").at(0).get<float>();
+            convectionTo_ = c.at("convection").at(1).get<float>();
+        }
+        if (c.contains("rainSeason")) {
+            const auto& r = c.at("rainSeason");
+            rainOnset_ = r.at("window").at(0).get<float>(), rainFull_ = r.at("window").at(1).get<float>();
+            rainFade_ = r.at("window").at(2).get<float>(), rainEnd_ = r.at("window").at(3).get<float>();
+            equatorial_ = r.value("equatorial", equatorial_);
+            monsoonWind_ = r.value("monsoonWind", monsoonWind_);
+            preMonsoonHeat_ = r.value("preMonsoonHeat", preMonsoonHeat_);
+        }
         lapse_ = c.value("lapseRate", lapse_);
     }
     if (j.contains("ground")) {
@@ -135,6 +154,7 @@ void WeatherSim::load(const nlohmann::json& j, const std::vector<WeatherPreset>&
         g.front = front == "warm" ? 1 : front == "cold" ? 2 : 0;
         if (!front.empty() && g.front == 0) throw std::runtime_error("weather.json simulation: unknown front type " + front);
         g.wet = r.value("wet", 0.0f);
+        g.monsoon = r.value("monsoon", false);
         regimes_.push_back(g);
     }
     if (regimes_.empty()) throw std::runtime_error("weather.json simulation: no regimes");
@@ -179,6 +199,39 @@ float WeatherSim::seasonPhase(double t) const {
     return p >= 1.0f ? p - 1.0f : p;
 }
 
+float WeatherSim::seasonTemperature(double t) const {
+    return climate_.meanTemp - climate_.seasonAmp * std::cos(static_cast<float>(TWO_PI) * seasonPhase(t));
+}
+
+// Share of the rainy season, 0 dry .. 1 full: it breaks in quickly and fades slowly.
+float WeatherSim::rainWindow(double t) const {
+    const float p = seasonPhase(t);
+    return smoothstepf(rainOnset_, rainFull_, p) * (1.0f - smoothstepf(rainFade_, rainEnd_, p));
+}
+
+float WeatherSim::monsoonAt(double t) const { return climate_.monsoon * rainWindow(t); }
+
+float WeatherSim::rainSeason(double t) const {
+    const float lat = static_cast<float>(std::abs(climate_.latitude));
+    const float tropics = smoothstepf(tropicsFrom_, tropicsTo_, lat) * smoothstepf(equatorial_, equatorial_ + 6.0f, lat);
+    const float strength = std::max(tropicalRainSeason_ * tropics, 0.92f * climate_.monsoon);
+    // The year's total stays: what the dry season lacks falls in the rainy season (the ramps count half).
+    const float share = 0.5f * (rainFade_ + rainEnd_ - rainOnset_ - rainFull_);
+    const float dry = 1.0f - strength, wet = (1.0f - dry * (1.0f - share)) / share;
+    return dry + (wet - dry) * rainWindow(t);
+}
+
+// Day and night differ most under the dry sky of deserts and deep inland, little at the sea, and hardly in the
+// polar night, when the sun does not come up at all.
+float WeatherSim::dailyAmplitude(double t) const {
+    const float decl = -glm::radians(23.44f) * std::cos(static_cast<float>(TWO_PI) * yearPhase(t));
+    const float noon = std::sin(std::max(glm::half_pi<float>() - std::abs(glm::radians(static_cast<float>(climate_.latitude)) - decl), 0.0f));
+    const float sun = 0.25f + 1.15f * noon; // about 1 on average at the latitude of the start region
+    const float dry = std::clamp(-std::log2(std::max(climate_.precipitation * rainSeason(t), 1.0f) / referencePrecip_), -1.0f, 2.5f);
+    const float inland = dailySea_ + (dailyInland_ - dailySea_) * climate_.continentality;
+    return std::min(dailyAmp_ * sun * inland * (1.0f + dailyDry_ * dry), dailyMax_);
+}
+
 // Weight of a regime at time t: the four season weights interpolated around the year (season centers at 0, 1/4, ...).
 // Local climate (D-W19): in the tropics every season counts as summer; wet regimes are more frequent where it rains
 // more, fair weather where it is dry, and in the tropics the rain follows the sun (rainy and dry season).
@@ -190,8 +243,8 @@ float WeatherSim::seasonWeight(const Regime& r, double t) const {
     const float calendar = r.weights[a] * (1.0f - f) + r.weights[(a + 1) % 4] * f;
     const float tropics = smoothstepf(tropicsFrom_, tropicsTo_, static_cast<float>(std::abs(climate_.latitude)));
     const float w = calendar + (r.weights[2] - calendar) * tropics;
-    const float rainySeason = 1.0f - tropicalRainSeason_ * tropics * std::cos(static_cast<float>(TWO_PI) * phase);
-    const float ratio = std::max(climate_.precipitation * rainySeason, 1.0f) / referencePrecip_;
+    const float ratio = std::max(climate_.precipitation * rainSeason(t), 1.0f) / referencePrecip_;
+    if (r.monsoon) return w * monsoonAt(t) * std::clamp(ratio, 0.0f, 4.0f);
     return w * std::clamp(std::pow(ratio, r.wet), 0.05f, 4.0f);
 }
 
@@ -207,7 +260,7 @@ const WeatherSim::Segment& WeatherSim::segmentAt(double t) {
         for (size_t i = 0; i < regimes_.size(); ++i) {
             // Regimes need a fitting season temperature (no summer haze in winter, no snowfall in summer).
             const Regime& r = regimes_[i];
-            const float seasonTemp = climate_.meanTemp - climate_.seasonAmp * std::cos(static_cast<float>(TWO_PI) * seasonPhase(start));
+            const float seasonTemp = seasonTemperature(start);
             const bool fits = seasonTemp >= r.minTemp && seasonTemp <= r.maxTemp;
             w[i] = fits ? seasonWeight(r, start) * (static_cast<int>(i) == prev ? 0.15f : 1.0f) : 0.0f;
             total += w[i];
@@ -246,6 +299,12 @@ AtmosphereState WeatherSim::air(double t, double shiftHours) {
     AtmosphereState s = lerp(presets_[q.preset].state, presets_[r.preset].state, b);
     // The presets' wind belongs to the westerlies; trade winds and polar easterlies blow the other way (D-W23).
     if (PlanetMap::windFromWest(climate_.latitude) < 0) s.windDir = std::fmod(s.windDir + 180.0f, 360.0f);
+    // Summer monsoon (D-W30): the wind turns and blows from the sea towards the heated land in the direction of the pole.
+    const float monsoon = monsoonAt(t);
+    if (monsoon > 0.0f) {
+        const float target = climate_.latitude >= 0.0 ? monsoonWind_ : 180.0f - monsoonWind_;
+        s.windDir = std::fmod(s.windDir + std::remainder(target - s.windDir, 360.0f) * smoothstepf(0.0f, 0.5f, monsoon) + 360.0f, 360.0f);
+    }
     // Warm front ahead: cirrus first, then the sheet lowers and thickens towards the front (D-W18).
     float lead = 0.0f;
     if (nextSeg && regimes_[nextSeg->regime].front == 1 && warmLeadHours_ > 0.0f)
@@ -276,17 +335,28 @@ AtmosphereState WeatherSim::air(double t, double shiftHours) {
     const float hour = static_cast<float>(std::fmod(t, 24.0));
     const float tempOffset = q.tempOffset + (r.tempOffset - q.tempOffset) * b;
     const float humidityBase = q.humidity + (r.humidity - q.humidity) * b;
-    // Temperature at sea level: season (coldest at midwinter), day (warmest at 15 h, damped under clouds), regime.
-    const float season = -std::cos(static_cast<float>(TWO_PI) * seasonPhase(t));
-    const float daily = std::cos(static_cast<float>(TWO_PI) * (hour - 15.0f) / 24.0f) * (1.0f - 0.6f * s.cloudCover);
-    s.temperature = climate_.meanTemp + climate_.seasonAmp * season + dailyAmp_ * daily + tempOffset;
+    // Temperature at sea level: season (coldest at midwinter), day (coldest at sunrise, warmest at 15 h, damped under
+    // clouds), regime. The heat peaks just before the monsoon breaks in.
+    const float seasonTemp = seasonTemperature(t);
+    const float dawn = std::clamp(sunHours(t).x, 3.0f, 9.0f), sinceDawn = hour < dawn ? hour + 24.0f - dawn : hour - dawn;
+    const float up = 15.0f - dawn, pi = std::numbers::pi_v<float>;
+    const float daily = (sinceDawn < up ? -std::cos(pi * sinceDawn / up) : std::cos(pi * (sinceDawn - up) / (24.0f - up))) *
+                        (1.0f - 0.6f * s.cloudCover);
+    const float phase = seasonPhase(t);
+    const float heat = climate_.monsoon * smoothstepf(rainOnset_ - 0.12f, rainOnset_, phase) * (1.0f - smoothstepf(rainOnset_, rainFull_, phase));
+    s.temperature = seasonTemp + preMonsoonHeat_ * heat + dailyAmplitude(t) * daily + tempOffset;
     s.lapseRate = lapse_;
     // Humidity: highest before dawn.
     s.humidity = std::clamp(humidityBase + 0.15f * std::cos(static_cast<float>(TWO_PI) * (hour - 5.0f) / 24.0f), 0.15f, 1.0f);
 
     // Showers: precipitation comes and goes within a regime.
     const float showers = q.showers + (r.showers - q.showers) * b;
-    const float shower = std::min(smoothstepf(0.35f, 0.75f, noise1(ts / 1.5, seg.seed)) * 1.3f, 1.3f);
+    float shower = std::min(smoothstepf(0.35f, 0.75f, noise1(ts / 1.5, seg.seed)) * 1.3f, 1.3f);
+    // Warm air rises with the sun (D-W30): clear mornings, clouds towering up around noon, downpours in the afternoon
+    // and evening. In cool air the showers come with the front at any hour.
+    const float warm = smoothstepf(convectionFrom_, convectionTo_, seasonTemp);
+    const float afternoon = smoothstepf(11.5f, 15.0f, hour) * (1.0f - smoothstepf(19.0f, 23.0f, hour));
+    shower *= 1.0f + warm * (0.1f + 1.1f * afternoon - 1.0f);
     float precipitation = std::max(s.rain, s.snow) * (1.0f - showers + showers * shower);
     // The clouds tower up in a shower and break up behind it: the sun shines on the rain that moves away (D-W28).
     if (showers > 0.5f) {
@@ -296,7 +366,7 @@ AtmosphereState WeatherSim::air(double t, double shiftHours) {
         s.cloudStratus *= 1.0f - k * (1.0f - 0.4f * in);
     }
     precipitation = std::max(precipitation, 0.95f * wall); // squall line of the cold front
-    if (wall > 0.0f) s.storm = std::max(s.storm, 0.6f * wall * smoothstepf(10.0f, 16.0f, climate_.meanTemp + climate_.seasonAmp * season));
+    if (wall > 0.0f) s.storm = std::max(s.storm, 0.6f * wall * smoothstepf(10.0f, 16.0f, seasonTemp));
     // Rain or snow by temperature at the valley floor (D-W9: game-scaled lapse rate).
     const float snowShare = smoothstepf(2.0f, -1.0f, s.temperature);
     s.rain = precipitation * (1.0f - snowShare);

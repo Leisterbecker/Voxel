@@ -33,6 +33,8 @@ public:
     struct LocalClimate {
         float meanTemp = 9.0f, seasonAmp = 10.0f, precipitation = 800.0f;
         double latitude = 50.0;
+        float continentality = 0.5f; // 0 maritime .. 1 deep inland: days and nights differ more inland (D-W30)
+        float monsoon = 0.0f;        // 0..1 (world/Monsoon.hpp)
         bool operator==(const LocalClimate&) const = default;
     };
     // A different climate rebuilds the regime timeline (weights by local temperature and precipitation) and spins
@@ -56,6 +58,11 @@ public:
     AtmosphereState airAt(double t, double shiftHours) { return air(t, shiftHours); }
     float yearPhase(double t) const; // calendar: 0 = northern midwinter, 0.5 northern midsummer (game time in hours)
     float seasonPhase(double t) const;
+    // Rainy season (D-W30): rain of the season relative to the annual mean (1 = evenly spread), and 0..1 how far the
+    // summer monsoon has set in.
+    float rainSeason(double t) const;
+    float monsoonAt(double t) const;
+    float dailyAmplitude(double t) const; // half the difference between day and night under a clear sky (deg C)
     int daysPerYear() const { return static_cast<int>(daysPerYear_); } // local season: 0 = midwinter; half a year after the calendar south of the equator
     vec2 frontAxis() const;                    // unit vector (x, z) the fronts move along
     float frontSpeed() const { return frontSpeed_; } // m/s
@@ -93,6 +100,7 @@ private:
         int front = 0; // how this regime arrives (D-W18): 0 plain transition, 1 warm front, 2 cold front
         // Weight factor (P / referencePrecipitation)^wet (D-W19): > 0 more frequent in wet climates, < 0 in dry ones.
         float wet = 0.0f;
+        bool monsoon = false; // only while the summer monsoon blows (D-W30)
     };
     struct Segment {
         double start, end;
@@ -117,9 +125,17 @@ private:
     LocalClimate climate_, defaultClimate_;
     float dailyAmp_ = 5.0f, lapse_ = 0.0065f;
     float referencePrecip_ = 800.0f;           // mm per year: regimes keep their weights (D-W19)
-    // Tropics (D-W19): below tropicsTo_ degrees every season weighs like summer (blend from tropicsFrom_); the
-    // precipitation swings by +-tropicalRainSeason_ over the year (rainy season when the sun is high).
+    // Tropics (D-W19): below tropicsTo_ degrees every season weighs like summer (blend from tropicsFrom_);
+    // tropicalRainSeason_ of the rain of the dry season falls in the rainy season instead (D-W30).
     float tropicsFrom_ = 30.0f, tropicsTo_ = 18.0f, tropicalRainSeason_ = 0.8f;
+    // Rainy season as year phase (0.5 = local midsummer): onset, full, fading, over; no dry season at the equator.
+    float rainOnset_ = 0.40f, rainFull_ = 0.46f, rainFade_ = 0.68f, rainEnd_ = 0.78f, equatorial_ = 4.0f;
+    float monsoonWind_ = 45.0f, preMonsoonHeat_ = 3.0f; // deg (as windDir, mirrored in the south), deg C
+    // Daily range (D-W30): factors for sea air and deep inland, per halving of the rain, and the upper limit (deg C).
+    float dailySea_ = 0.6f, dailyInland_ = 0.92f, dailyDry_ = 0.32f, dailyMax_ = 11.0f;
+    float convectionFrom_ = 13.0f, convectionTo_ = 22.0f; // season temperature: showers follow the day (D-W30)
+    float rainWindow(double t) const;
+    float seasonTemperature(double t) const;
     double climateUpdateMeters_ = 20000.0;
     float transitionHours_ = 3.0f;
     float wetRate_ = 2.0f, dryRate_ = 0.12f, snowRate_ = 0.3f, meltRate_ = 0.04f, snowLineWidth_ = 150.0f;
