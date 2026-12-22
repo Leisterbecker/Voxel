@@ -35,6 +35,7 @@ float wrapAngle(float a) {
 // Layer 2: small animals with their own (short) spawn radius (crickets).
 int layerOf(const SpeciesDef& sp) {
     if (sp.spawnRadius > 0.0f) return 2;
+    if (sp.swims) return 3; // seen from afar across open water: as far as the voxels are loaded
     return (sp.needsTrees || sp.pond || sp.locomotor == Locomotor::Bird) ? 1 : 0;
 }
 
@@ -229,10 +230,10 @@ void CreatureSystem::updatePopulation(entt::registry& reg, const CreatureContext
         pendingCells_.pop_back();
         const double d = glm::length(cellCenter(c) - pm);
         bool waiting = false;
-        for (int layer = 0; layer < 3; ++layer) {
+        for (int layer = 0; layer < 4; ++layer) {
             const u64 key = cellKey(c, layer);
             if (cellRecords_.contains(key)) continue;
-            const double limit = layer == 0 ? ps.spawnRadius : (layer == 1 ? ps.physicsRadius * 0.8 : smallRadius_);
+            const double limit = (layer == 0 || layer == 3) ? ps.spawnRadius : (layer == 1 ? ps.physicsRadius * 0.8 : smallRadius_);
             if (layer == 2 && smallRadius_ <= 0) continue;
             if (d > limit) {
                 waiting |= d < ps.spawnRadius + ps.cellSize; // may come into range later
@@ -319,16 +320,18 @@ void CreatureSystem::fillCell(entt::registry& reg, const CreatureContext& ctx, i
             for (int s = 0; s < sites * 3 && groups < sites; ++s) {
                 dvec3 p = randomPoint();
                 const auto cl = ctx.generator->climateAt(p.x, p.z);
-                if (cl.waterKind != 2 && cl.water <= cl.height) {
+                p.y = std::max(cl.height, cl.water) + 1.0; // the voxel searches below start at the ground there
+                auto fits = [&](u8 kind) { return kind == 2 || (sp.river && kind == 1); };
+                if (!fits(cl.waterKind) && cl.water <= cl.height) {
                     // Not in a lake: is one close?
                     bool near = false;
                     for (int k = 0; k < 8 && !near; ++k) {
                         const double a = k * PI / 4, r = sp.waterDistance * toV;
                         const auto c2 = ctx.generator->climateAt(p.x + std::cos(a) * r, p.z + std::sin(a) * r);
-                        near = c2.waterKind == 2 && c2.water > c2.height + 0.5f;
+                        near = fits(c2.waterKind) && c2.water > c2.height + 0.5f;
                     }
                     if (!near) continue;
-                } else if (cl.waterKind != 2) {
+                } else if (!fits(cl.waterKind)) {
                     continue;
                 }
                 dvec3 water;
@@ -409,6 +412,17 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
     m.lastPos = pos;
     if (liquid) m.mode = Motion::Mode::Water;
     if (sp.locomotor == Locomotor::Hopper && !sp.home.has()) m.hasWater = findWater(ctx, pos, sp.waterDistance * 2.0 * toV, m.water);
+    if (sp.swims) m.hasWater = findOpenWater(ctx, pos, sp.waterDistance * 3.0 * toV, sp.swimDepth, seed, dvec3(0), m.water) ||
+                               findWater(ctx, pos, sp.waterDistance * 2.0 * toV, m.water);
+    if (sp.swims && m.hasWater) { // starts afloat; the spawn point on the bank stays its home (preening, resting)
+        const double side = (hashToFloat(hashCombine(seed, 14)) - 0.5) * 1.2 * toV;
+        dvec3 p = m.water + dvec3(side, 0, -side * 0.6);
+        double surf, depth;
+        if (!waterColumn(ctx, p, surf, depth) || depth < sp.swimDepth) p = m.water;
+        m.mode = Motion::Mode::Water;
+        tr.position = dvec3(p.x, m.water.y - sp.draft * (c.young ? sp.youngScale : 1.0f) * toV, p.z);
+        m.lastPos = tr.position;
+    }
     if (sp.home.has()) reg.emplace<Home>(e);
     if (sp.needsTrees || sp.locomotor == Locomotor::Climber) m.hasTree = findTree(ctx, pos, 14.0 * toV, seed, m.tree);
     reg.emplace<CreatureAnim>(e);
@@ -640,6 +654,7 @@ void CreatureSystem::senseCreatures(entt::registry& reg, const CreatureContext& 
         float t = std::clamp((alert - dist) / std::max(alert - flee, 0.01f), 0.0f, 1.0f);
         // Up a tree or on a perch, a ground hunter is only watched (squirrels scold it from above).
         if (cfg_.species[n.species].locomotor == Locomotor::Walker && m.mode != Motion::Mode::Ground && m.mode != Motion::Mode::Water) t *= 0.4f;
+        if (cfg_.species[n.species].locomotor == Locomotor::Walker && sp.swims && m.mode == Motion::Mode::Water) t *= 0.6f; // safer afloat
         per.predator = std::max(per.predator, t);
         if (t > per.threat) {
             per.threat = t;
@@ -823,7 +838,14 @@ void CreatureSystem::animate(entt::registry& reg, const CreatureContext& ctx, en
     case Motion::Mode::Air: pose = PoseKind::Fly; break;
     case Motion::Mode::Climb: pose = (sp.locomotor == Locomotor::Climber || sp.locomotor == Locomotor::Bird) ? PoseKind::Climb : PoseKind::Stand; break;
     case Motion::Mode::Water:
-    case Motion::Mode::Hidden: pose = (m.speed > 0.03f || m.mode == Motion::Mode::Hidden) ? PoseKind::Swim : (at == ActionType::Call ? PoseKind::Call : PoseKind::Stand); break;
+    case Motion::Mode::Hidden: pose = (m.speed > 0.03f || m.mode == Motion::Mode::Hidden) ? PoseKind::Swim : (at == ActionType::Call ? PoseKind::Call : PoseKind::Stand);
+        if (sp.swims && pose != PoseKind::Swim) {
+            if (at == ActionType::Rest) pose = PoseKind::Rest;
+            else if (at == ActionType::Forage) pose = PoseKind::Dabble;
+            else if (at == ActionType::Alert) pose = PoseKind::Alert;
+            else if (at != ActionType::Call) pose = PoseKind::Swim; // drifting, feet paddling slowly
+        }
+        break;
     default:
         if (m.moving && (sp.locomotor == Locomotor::Hopper || sp.locomotor == Locomotor::Walker)) pose = PoseKind::Jump; // hops, mouse leap
         else if (at == ActionType::Hunt && b.listenIn >= 0) pose = PoseKind::Alert; // listening for the mouse

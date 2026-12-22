@@ -138,6 +138,39 @@ bool CreatureSystem::findWater(const CreatureContext& ctx, dvec3 around, double 
     return false;
 }
 
+bool CreatureSystem::waterColumn(const CreatureContext& ctx, dvec3 p, double& surface, double& depth) const {
+    const double toV = 1.0 / voxelSize_;
+    bool liquid = false;
+    if (!groundBelow(ctx, p + dvec3(0, 3.0 * toV, 0), 7.0 * toV, surface, &liquid) || !liquid) return false;
+    double bottom;
+    depth = groundBelow(ctx, dvec3(p.x, surface - 0.5, p.z), 12.0 * toV, bottom, nullptr, false) ? (surface - bottom) * voxelSize_ : 12.0;
+    return true;
+}
+
+bool CreatureSystem::findOpenWater(const CreatureContext& ctx, dvec3 around, double radius, double minDepth, u64 seed, dvec3 away,
+                                   dvec3& water) const {
+    Rng rng(seed ^ 0x3A7E);
+    const double toV = 1.0 / voxelSize_;
+    const bool directed = flatLen(away) > 1e-6;
+    const double base = directed ? std::atan2(away.z, away.x) : 0.0;
+    for (int i = 0; i < 24; ++i) {
+        const double a = directed ? base + rng.range(-1.0f, 1.0f) * (0.4 + i * 0.1) : rng.uniform() * 2 * PI;
+        const double r = directed ? rng.range(0.35f, 1.0f) * radius : std::sqrt(rng.uniform()) * radius;
+        const dvec3 q = around + dvec3(std::cos(a) * r, 0, std::sin(a) * r);
+        double surf, depth;
+        if (!waterColumn(ctx, q, surf, depth) || depth < minDepth) continue;
+        bool open = true;
+        for (int k = 0; k < 4 && open; ++k) {
+            double s2, d2;
+            open = waterColumn(ctx, q + rotateY(dvec3(0.6 * toV, 0, 0), k * PI / 2), s2, d2) && std::abs(s2 - surf) < 1.5;
+        }
+        if (!open) continue;
+        water = dvec3(q.x, surf, q.z);
+        return true;
+    }
+    return false;
+}
+
 bool CreatureSystem::findMud(const CreatureContext& ctx, dvec3 around, double radius, dvec3& mud) {
     const double toV = 1.0 / voxelSize_;
     const double cell = 16.0 * toV;
@@ -320,7 +353,7 @@ void CreatureSystem::act(entt::registry& reg, const CreatureContext& ctx, entt::
     case Locomotor::Walker: actWalker(reg, ctx, e); break;
     case Locomotor::Hopper: actHopper(reg, ctx, e); break;
     case Locomotor::Climber: actClimber(reg, ctx, e); break;
-    case Locomotor::Bird: actBird(reg, ctx, e); break;
+    case Locomotor::Bird: sp.swims ? actWaterBird(reg, ctx, e) : actBird(reg, ctx, e); break;
     }
     // Repeated calls of the running action (song, croaks, scolding, scratching on bark).
     const ActionDef& a = sp.actions[b.action];
@@ -1285,6 +1318,183 @@ void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, en
             flyTo(to, Motion::Mode::Perch))
             return;
         b.pauseIn = 1.5f; // nothing found: try again later (sing or rest on the ground meanwhile)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Water birds (ducks): afloat most of the time, waddling on the bank, noisy take-off to other open water.
+// ---------------------------------------------------------------------------------------------------------------
+
+void CreatureSystem::actWaterBird(entt::registry& reg, const CreatureContext& ctx, entt::entity e) {
+    const auto& c = reg.get<Creature>(e);
+    const SpeciesDef& sp = cfg_.species[c.species];
+    auto& tr = reg.get<Transform>(e);
+    auto& m = reg.get<Motion>(e);
+    auto& b = reg.get<Brain>(e);
+    const auto& per = reg.get<Perception>(e);
+    auto& an = reg.get<CreatureAnim>(e).state;
+    const ActionDef& a = sp.actions[b.action];
+    const double toV = 1.0 / voxelSize_;
+    const float dt = ctx.dt;
+    const float scale = c.young ? sp.youngScale : 1.0f;
+    const double draft = sp.draft * scale * toV, minDepth = sp.swimDepth * scale;
+    Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 1000.0)));
+    if (!loaded(ctx, tr.position)) return;
+
+    if (m.moving) {
+        const bool flying = m.mode == Motion::Mode::Air;
+        const dvec3 before = tr.position;
+        if (stepSegment(m, tr, dt)) {
+            if (flying) {
+                m.mode = m.landing;
+                b.hasTarget = false;
+                if (m.landing == Motion::Mode::Water) {
+                    playSound(reg, e, "splash");
+                    m.water = dvec3(tr.position.x, tr.position.y + draft, tr.position.z);
+                    m.hasWater = true;
+                }
+            }
+        } else if (flying) {
+            const dvec3 v = tr.position - before;
+            if (flatLen(v) > 1e-6) tr.yaw = yawOf(v);
+            an.bodyPitch = static_cast<float>(std::atan2(v.y, flatLen(v)));
+        }
+        return;
+    }
+    // Follow the real surface (or notice that the water ended here).
+    double surf = 0, depth = 0;
+    const bool afloat = waterColumn(ctx, tr.position + dvec3(0, draft, 0), surf, depth) && depth >= minDepth * 0.5;
+    if (afloat) {
+        m.mode = Motion::Mode::Water;
+        tr.position.y = surf - draft;
+    } else m.mode = Motion::Mode::Ground;
+
+    // One frame of paddling towards a point; false if the water ends there.
+    auto swim = [&](dvec3 goal, float speed) {
+        const dvec3 d = flat(goal - tr.position);
+        if (flatLen(d) * voxelSize_ < 0.15) return true;
+        tr.yaw = turnTowards(tr.yaw, yawOf(d), sp.turnRate() * 0.5f * dt);
+        const dvec3 f = forwardOf(tr.yaw);
+        double s2, d2;
+        if (!waterColumn(ctx, tr.position + dvec3(0, draft, 0) + f * (0.25 * scale * toV), s2, d2) || d2 < minDepth * 0.5 || std::abs(s2 - surf) > 2.0)
+            return false;
+        // Turning on the spot first when the goal is behind.
+        const float ahead = std::clamp(std::cos(wrapAngle(yawOf(d) - tr.yaw)) * 1.3f, 0.1f, 1.0f);
+        tr.position += f * static_cast<double>(speed * ahead * dt) * toV;
+        return true;
+    };
+    // One waddling step (a short flat segment); false if blocked.
+    auto waddle = [&](dvec3 goal, float speed) {
+        const dvec3 d = flat(goal - tr.position);
+        const double dist = flatLen(d) * voxelSize_;
+        if (dist < 0.1) return true;
+        for (const double turn : {0.0, 0.6, -0.6, 1.2, -1.2}) {
+            const dvec3 dir = rotateY(d / flatLen(d), turn);
+            dvec3 to = tr.position + dir * (std::min(dist, 0.12 + 0.1 * scale) * toV);
+            double g;
+            bool liquid = false;
+            if (!groundBelow(ctx, to + dvec3(0, 0.55 * toV, 0), 1.6 * toV, g, &liquid)) continue;
+            if (g - tr.position.y > 0.45 * toV) continue;
+            to.y = liquid ? g - draft : g;
+            if (!liquid && ctx.materials->isSolid(ctx.world->voxel(floorToVoxel(dvec3(to.x, g + 0.5, to.z))))) continue;
+            tr.yaw = yawOf(dir);
+            const float len = static_cast<float>(glm::length(to - tr.position)) * voxelSize_;
+            beginSegment(m, tr.position, to, len / std::max(speed, 0.05f), g > tr.position.y + 0.5 ? static_cast<float>(0.06 * toV) : 0.0f);
+            return true;
+        }
+        return false;
+    };
+    auto moveTo = [&](dvec3 goal, float swimSpeed, float walkSpeed) { return afloat ? swim(goal, swimSpeed) : waddle(goal, walkSpeed); };
+
+    const float paddle = sp.speed(Gait::Swim), walk = sp.speed(Gait::Walk);
+    // Take-off to a point on open water (surface height); false if the way is blocked.
+    auto flyToWater = [&](dvec3 to) {
+        to.y -= draft;
+        const dvec3 up = dvec3(0, 0.9 * toV, 0);
+        if (!pathClear(ctx, tr.position + up, to + up)) return false;
+        const double dist = glm::length(to - tr.position) * voxelSize_;
+        m.mode = Motion::Mode::Air;
+        m.landing = Motion::Mode::Water;
+        tr.yaw = yawOf(to - tr.position);
+        beginSegment(m, tr.position, to, static_cast<float>(dist / sp.speed(Gait::Fly) + 0.8), static_cast<float>(std::clamp(dist * 0.12, 0.5, 5.0) * toV));
+        playSound(reg, e, "flap");
+        return true;
+    };
+    if (b.pauseIn > 0) b.pauseIn -= dt;
+
+    if (a.type == ActionType::Flee) {
+        // Adults take off to other open water; young (and birds with nowhere to go) paddle away from the danger.
+        const dvec3 away = flatLen(tr.position - per.threatPos) > 1e-3 ? glm::normalize(flat(tr.position - per.threatPos)) : forwardOf(tr.yaw);
+        dvec3 to;
+        if (!c.young && b.pauseIn <= 0) {
+            b.pauseIn = 0.8f;
+            if (findOpenWater(ctx, tr.position, a.distance * toV, minDepth, rng.next(), away, to) && flatLen(to - tr.position) * voxelSize_ > 6.0 &&
+                flyToWater(to))
+                return;
+        }
+        const dvec3 goal = !afloat && m.hasWater ? m.water : tr.position + away * 4.0 * toV;
+        if (!moveTo(goal, paddle * 2.2f, sp.speed(Gait::Run))) tr.yaw = wrapAngle(tr.yaw + (((c.seed >> 4) & 1) ? 2.5f : -2.5f) * dt); // along the bank
+        return;
+    }
+    if (a.type == ActionType::Follow && b.leader != entt::null && reg.valid(b.leader)) {
+        // Ducklings in a loose line behind the mother.
+        const auto& lt = reg.get<Transform>(b.leader);
+        const double back = 0.35 + 0.22 * static_cast<double>(c.seed % 5);
+        const dvec3 goal = lt.position - forwardOf(lt.yaw) * back * toV + rotateY(dvec3(0.12 * toV, 0, 0), hashToFloat(c.seed) * 6.28);
+        const double dist = flatLen(goal - tr.position) * voxelSize_;
+        if (dist > 0.12) moveTo(goal, paddle * static_cast<float>(std::clamp(dist, 0.6, 2.2)), walk * static_cast<float>(std::clamp(dist, 0.8, 2.5)));
+        return;
+    }
+    if (a.type == ActionType::Alert) {
+        const dvec3 to = flat(per.threatPos - tr.position);
+        if (flatLen(to) > 1e-3) tr.yaw = turnTowards(tr.yaw, yawOf(to), 1.2f * dt);
+        return;
+    }
+    if (a.water != afloat) {
+        // To the element of the action: into the water, or out onto the bank (home) to preen and rest.
+        if (a.water && !m.hasWater) return;
+        const dvec3 goal = a.water ? m.water : c.home;
+        // Far from the water adults fly; on foot over the bank, around what blocks the way.
+        if (!afloat && !c.young && b.pauseIn <= 0 && flatLen(goal - tr.position) * voxelSize_ > 3.0) {
+            if (flyToWater(goal)) return;
+            b.pauseIn = 2.0f;
+        }
+        if (moveTo(goal, paddle, walk) || (afloat && waddle(goal, walk))) return;
+        waddle(tr.position + rotateY(flat(goal - tr.position), rng.range(-2.6f, 2.6f)), walk);
+        return;
+    }
+    if (a.type != ActionType::Wander && a.type != ActionType::Forage) return; // resting, preening, calling
+    // Cruising and dabbling (afloat) or grazing on the bank: short legs with pauses; dabbling prefers shallow water.
+    if (b.pauseIn > 0) return;
+    if (!b.hasTarget) {
+        const dvec3 center = afloat ? (m.hasWater ? m.water : tr.position) : c.home;
+        if (afloat) b.hasTarget = findOpenWater(ctx, flatLen(center - tr.position) * voxelSize_ > sp.homeRadius ? center : tr.position, a.radius * toV, minDepth, rng.next(), dvec3(0), b.target);
+        if (afloat && b.hasTarget) {
+            // Shorten the leg to what is open water on the straight way there (bays, islands, reeds).
+            const dvec3 way = b.target - tr.position;
+            const int n = std::max(2, static_cast<int>(flatLen(way) * voxelSize_ / 0.7));
+            int reach = 0;
+            for (double s2, d2; reach < n && waterColumn(ctx, tr.position + dvec3(0, draft, 0) + flat(way) * (static_cast<double>(reach + 1) / n), s2, d2) && d2 >= minDepth;) ++reach;
+            b.target = tr.position + flat(way) * (static_cast<double>(reach) / n);
+            if (reach < 2) b.hasTarget = false;
+        } else if (!afloat) {
+            b.target = center + rotateY(dvec3(rng.range(0.3f, a.radius) * toV, 0, 0), rng.uniform() * 2 * PI);
+            b.hasTarget = true;
+        }
+        if (!b.hasTarget) {
+            // Boxed in (a puddle, a narrow bay): adults move over to open water nearby.
+            dvec3 to;
+            b.pauseIn = 0.5f;
+            if (afloat && !c.young && rng.chance(0.2f) && findOpenWater(ctx, tr.position, 40.0 * toV, minDepth, rng.next(), dvec3(0), to) &&
+                flatLen(to - tr.position) * voxelSize_ > 3.0)
+                flyToWater(to);
+            return;
+        }
+    }
+    const bool dabbling = a.type == ActionType::Forage;
+    if (flatLen(b.target - tr.position) * voxelSize_ < 0.25 || !moveTo(b.target, paddle * (dabbling ? 0.6f : 1.0f), walk)) {
+        b.hasTarget = false;
+        b.pauseIn = dabbling ? rng.range(3.0f, 8.0f) : rng.range(0.5f, 3.0f);
     }
 }
 

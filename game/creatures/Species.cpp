@@ -141,6 +141,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.edge = h.value("edge", s.edge);
             s.needsTrees = h.value("needsTrees", s.needsTrees);
             s.pond = h.value("pond", s.pond);
+            s.river = h.value("river", s.river);
             s.waterDistance = h.value("waterDistance", s.waterDistance);
             s.mudDistance = h.value("mudDistance", s.mudDistance);
             if (h.contains("spawnSites")) s.spawnSites = ivec2(h["spawnSites"][0].get<int>(), h["spawnSites"][1].get<int>());
@@ -150,6 +151,12 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         s.homeRadius = js.value("homeRadius", s.homeRadius);
         s.perchHeight = readVec2(js, "perchHeight", s.perchHeight);
         s.wingBeat = js.value("wingBeat", s.wingBeat);
+        if (js.contains("swim")) {
+            const auto& w = js.at("swim");
+            s.swims = true;
+            s.draft = w.value("draft", s.draft);
+            s.swimDepth = w.value("depth", s.swimDepth);
+        }
         s.spawnRadius = js.value("spawnRadius", s.spawnRadius);
         if (js.contains("senses")) {
             const auto& se = js.at("senses");

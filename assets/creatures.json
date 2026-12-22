@@ -353,7 +353,7 @@
         "cub": "#7a6658", "white": "#efe9de", "black": "#1e1916", "eye": "#b8862a"
       },
       "sounds": { "bark": "creature.fox.bark", "scream": "creature.fox.scream" },
-      "diet": { "prey": { "red_squirrel": 1.0, "robin": 0.6, "pond_frog": 0.7, "field_cricket": 0.15, "wood_mouse": 0.9, "bank_vole": 0.9, "brown_hare": 0.35, "jay": 0.2, "great_spotted_woodpecker": 0.1 },
+      "diet": { "prey": { "red_squirrel": 1.0, "robin": 0.6, "pond_frog": 0.7, "field_cricket": 0.15, "wood_mouse": 0.9, "bank_vole": 0.9, "brown_hare": 0.35, "jay": 0.2, "great_spotted_woodpecker": 0.1, "mallard": 0.6 },
                 "huntRange": 25, "pounce": 4, "catch": 0.4, "stalk": 0.45, "rushTime": 3.5, "eat": 25, "satiety": 0.7,
                 "leap": { "//": "Maeusesprung: anschleichen bis distance, still lauschen (listen s), dann im hohen Bogen (height m) auf die Beute",
                           "prey": ["wood_mouse", "bank_vole", "field_cricket"], "distance": [1.0, 2.4], "listen": [1.0, 2.5], "height": 0.75 } },
@@ -682,6 +682,56 @@
           "considerations": [["threat", [[0, 0], [0.7, 0.1], [0.85, 1]]]] },
         { "id": "roost", "type": "rest", "weight": 1.0, "duration": [60, 240], "perch": true,
           "considerations": [["daylight", [[0, 1], [0.15, 0.5], [0.3, 0]]], ["fatigue", [[0, 0.5], [1, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "mallard", "label": "Stockente",
+      "body": "duck", "locomotion": "bird",
+      "wingBeat": 8,
+      "modelVoxel": 0.011,
+      "collider": { "width": 0.2, "height": 0.3 },
+      "speeds": { "walk": 0.45, "run": 1.1, "swim": 0.45, "fly": 12.0, "turn": 3.5 },
+      "swim": { "//": "draft: Fuesse bis Wasserlinie (m), depth: noetige Wassertiefe (m)", "draft": 0.105, "depth": 0.2 },
+      "habitat": { "pond": true, "river": true, "waterDistance": 5, "spawnSites": [0, 1] },
+      "density": 0,
+      "group": [2, 7],
+      "homeRadius": 14,
+      "senses": { "alert": 24, "flee": 7, "hearing": 1.0, "nightVision": 0.5, "groupAlarm": 0.7, "heardAlarm": 0.5, "habituate": 30 },
+      "needs": { "hungerPerMinute": 0.15, "fatiguePerMinute": 0.03 },
+      "sexes": [
+        { "id": "male", "label": "Erpel", "share": 0.55 },
+        { "id": "female", "label": "Ente", "share": 0.45 }
+      ],
+      "young": { "label": "Kueken", "share": 0.4, "scale": 0.36, "followsMother": true },
+      "variants": 6,
+      "appearance": {
+        "//": "Stockente: Erpel im Prachtkleid (gruener Kopf, weisser Halsring, braune Brust), Ente braun gescheckt, Kueken gelb-braun",
+        "scale": [0.94, 1.06],
+        "brown": ["#8a6a48", "#94724e", "#7c5e42", "#9a7a58"],
+        "green": ["#1c5a3c", "#1a5246", "#235f34"], "white": "#f0eee8", "breast": ["#5e3424", "#54301f", "#6a3c28"],
+        "flank": ["#b8b5ad", "#aeaba4", "#c2bfb8"], "back": ["#7a7268", "#6e675e", "#857c70"], "black": "#161412",
+        "speculum": ["#2c4a9a", "#34429c"], "bill": "#bfae38", "billFemale": "#b06a34", "legs": "#d8742a",
+        "duckling": "#dcbc50", "ducklingDark": "#54452c"
+      },
+      "sounds": { "quack": "creature.duck.quack", "flap": "creature.duck.flap", "splash": "creature.duck.splash" },
+      "actions": [
+        { "id": "dabble", "type": "forage", "weight": 1.0, "duration": [15, 40], "gait": "swim", "radius": 5, "water": true,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 0.4], [0.15, 1]]]] },
+        { "id": "cruise", "type": "wander", "weight": 0.6, "duration": [10, 30], "gait": "swim", "radius": 12, "water": true,
+          "considerations": [["random", [[0, 0.4], [1, 1]]], ["daylight", [[0, 0.3], [0.2, 1]]]] },
+        { "id": "preen", "type": "idle", "weight": 0.8, "duration": [20, 50],
+          "considerations": [["random", [[0, 1], [0.6, 0.2], [1, 0.1]]], ["daylight", [[0, 0], [0.3, 1]]], ["alarm", [[0, 1], [0.1, 0]]]] },
+        { "id": "quack", "type": "call", "weight": 0.5, "duration": [4, 10], "sound": "quack", "interval": [0.8, 2.5], "water": true,
+          "considerations": [["male", [[0, 1], [1, 0.4]]], ["random", [[0, 0.1], [0.6, 0.5], [1, 1]]], ["young", [[0, 1], [1, 0]]]] },
+        { "id": "sleep", "type": "rest", "weight": 1.0, "duration": [40, 120], "water": true,
+          "considerations": [["daylight", [[0, 0.9], [0.2, 0.4], [1, 0.3]]], ["fatigue", [[0, 0.3], [1, 1]]], ["alarm", [[0, 1], [0.1, 0]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.4, "duration": [2, 5], "sound": "quack", "soundChance": 0.4,
+          "considerations": [["alarm", [[0.1, 0], [0.3, 0.7], [0.6, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [4, 9], "gait": "fly", "distance": 45, "sound": "quack", "soundChance": 0.9,
+          "considerations": [["threat", [[0, 0], [0.55, 0.1], [0.75, 1]]]] },
+        { "id": "follow", "type": "follow", "weight": 1.6, "duration": [2, 5], "gait": "swim",
+          "considerations": [["groupDistance", [[0.12, 0], [0.35, 0.6], [0.8, 1]]], ["young", [[0, 0.3], [1, 1.3]]]] }
       ]
     }
   ]

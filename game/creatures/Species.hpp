@@ -124,6 +124,7 @@ struct SpeciesDef {
     float edge = 1.0f;        // forest-edge preference (walkers)
     bool needsTrees = false;
     bool pond = false;        // spawns at the banks of ponds/lakes
+    bool river = false;       // pond species: rivers and streams count too
     float waterDistance = 4.0f;
     float mudDistance = 0.0f; // m; > 0: looks for a mud wallow (worldgen ground flags) within this distance of home
     ivec2 spawnSites{2, 4};   // pond species: banks per cell checked
@@ -132,6 +133,10 @@ struct SpeciesDef {
     float homeRadius = 30.0f;
     float spawnRadius = 0.0f;     // m; > 0: small animals live only this close to the player (own spawn layer)
     vec2 perchHeight{2.5f, 5.5f}; // birds: search height for perches above the ground (m)
+    // Swimming birds (ducks): live on open water, actions with `water` are done afloat.
+    bool swims = false;
+    float draft = 0.0f;           // m from the feet up to the waterline
+    float swimDepth = 0.2f;       // m of water needed to swim
     float wingBeat = 0.0f;        // birds: wing beats per second in flapping flight (0 = 13, small songbirds)
 
     // Senses

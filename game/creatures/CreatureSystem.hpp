@@ -166,6 +166,7 @@ private:
     void actHopper(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
     void actClimber(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
     void actBird(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
+    void actWaterBird(entt::registry& reg, const CreatureContext& ctx, entt::entity e); // ducks: afloat, waddling, take-off
     void animate(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
 
     // --- World queries (level-0 voxels; CreatureMotion.cpp) ---
@@ -178,6 +179,10 @@ private:
     bool findPerch(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3 away, dvec3& perch,
                    vec2 heights = vec2(2.5f, 5.5f)) const;
     bool findWater(const CreatureContext& ctx, dvec3 around, double radius, dvec3& water) const;
+    // Water column at p (searched from 3 m above it): surface height (level-0 voxels) and depth in m.
+    bool waterColumn(const CreatureContext& ctx, dvec3 p, double& surface, double& depth) const;
+    // Random open water (at least minDepth m, also 0.6 m around) within radius (voxels); `away` prefers that direction.
+    bool findOpenWater(const CreatureContext& ctx, dvec3 around, double radius, double minDepth, u64 seed, dvec3 away, dvec3& water) const;
     // Nearest mud wallow (worldgen ground flags, D-C8) within radius; cached per 16-m home cell for the whole group.
     bool findMud(const CreatureContext& ctx, dvec3 around, double radius, dvec3& mud);
     // Home entrance (HomeDef) around a point: nearest ground spot beside a `near` material, else in the open.
