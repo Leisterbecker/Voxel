@@ -2,6 +2,8 @@
 // seams between its plates light the cave. Works in whole voxels (level 0) like everything else.
 // Included by trace.glsl before materialAlbedo.
 
+const float LAVA_SEEN = 0.35; // share of its emission in the image, see shadeHit
+
 // Crust plates: x = distance to the nearest seam (0 at the seam), y = random number of the plate.
 vec2 lavaPlates(vec2 p, float t) {
     vec2 c = floor(p);
@@ -23,8 +25,8 @@ vec2 lavaPlates(vec2 p, float t) {
 vec3 lavaColor(vec3 base, uint flags, ivec3 absVoxel, vec3 worldMeters) {
     float vs = U.camPos.w, t = U.swayTime.x;
     vec3 w = (floor(worldMeters / vs) + 0.5) * vs;
-    vec3 deep = base * vec3(0.55, 0.16, 0.10), hot = base * vec3(1.0, 1.55, 2.2);
-    vec3 crust = vec3(0.0042, 0.0016, 0.0012); // times emissive and the exposure of a dark cave
+    vec3 deep = base * vec3(0.42, 0.25, 0.3), hot = base * vec3(1.0, 3.4, 3.0);
+    vec3 crust = vec3(0.011, 0.0042, 0.0034);
     if ((flags & MAT_FALL) != 0u) { // falling lava: slow, thick strands with darker clots
         uint colHash = hash32(uint(absVoxel.x) * 73856093u ^ uint(absVoxel.z) * 19349663u);
         float y = worldMeters.y + t * (0.9 + 0.5 * float(colHash & 255u) / 255.0) + float((colHash >> 16) & 1023u) * 0.02;

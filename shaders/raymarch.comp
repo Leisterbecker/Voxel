@@ -140,7 +140,9 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     }
     // Rain rings on puddles (D-W11) bend the mirrored direction.
     vec3 rn = rainRippleNormal(worldMeters, n, footprint, sw.puddle);
-    o.direct = o.albedo * (mat.params.x + lightningLight(offsetPos, n, h.level)) + weatherReflection(sw, rn, rd, shadow);
+    // Lava is seen darker than it lights the cave (D-H10): at the exposure of a dark hall its red would run into white.
+    float seen = mat.params.x * ((uint(mat.params.y) & MAT_MOLTEN) != 0u ? LAVA_SEEN : 1.0);
+    o.direct = o.albedo * (seen + lightningLight(offsetPos, n, h.level)) + weatherReflection(sw, rn, rd, shadow);
 
     if ((flags & MAT_ICICLE) != 0u) { // clear ice (D-W26): mirrors the sky at the rims, lets daylight through
         vec3 r = reflect(rd, n);
