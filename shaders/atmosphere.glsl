@@ -78,7 +78,7 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 fogPool;         // xy: world xz (m) of cell (0, 0), z: cells per m, w: 1 = map on
     vec4 fogPoolRange;    // x: altitude (m) of value 0, y: m per step, z: altitude (m) the haze thins out above
     uvec4 fogPoolTop[256];
-    // Ice and hoarfrost (D-W25) in altitude bands: x: ice on still water (m), y: on flowing water (m), z: frost 0..1.
+    // Ice and hoarfrost (D-W25) in altitude bands: x: ice on still water (m), y: on flowing water (m), z: frost 0..1, w: icicles 0..1.
     vec4 frostRange; // x: altitude (m) of band 0, y: band step (m), z: ice that carries (m), w: 1 = any ice or frost
     vec4 frostBands[8];
 } A;
@@ -103,6 +103,13 @@ vec3 frostAt(float altitudeM) {
     float c = clamp((altitudeM - A.frostRange.x) / A.frostRange.y, 0.0, float(PHENO_BANDS - 1));
     int i = min(int(c), PHENO_BANDS - 2);
     return mix(A.frostBands[i], A.frostBands[i + 1], c - float(i)).xyz;
+}
+// Icicles 0..1 (D-W26).
+float icicleAt(float altitudeM) {
+    if (A.frostRange.w == 0.0) return 0.0;
+    float c = clamp((altitudeM - A.frostRange.x) / A.frostRange.y, 0.0, float(PHENO_BANDS - 1));
+    int i = min(int(c), PHENO_BANDS - 2);
+    return mix(A.frostBands[i].w, A.frostBands[i + 1].w, c - float(i));
 }
 // Ice (m) on water with the given material flags.
 float waterIce(float altitudeM, uint flags) {

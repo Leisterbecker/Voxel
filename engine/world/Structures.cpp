@@ -86,6 +86,8 @@ void StructureLibrary::load(const nlohmann::json& j, MaterialRegistry& materials
         VoxelModel model;
     };
     std::vector<BakeJob> jobs;
+    constexpr float ICICLE_LENGTH = 0.95f; // m, longest icicle (icicles.glsl)
+    const MaterialId icicle = materials.id("icicle");
     for (const auto& def : j.at("structures")) {
         Structure s;
         s.id = def.at("id").get<std::string>();
@@ -93,6 +95,7 @@ void StructureLibrary::load(const nlohmann::json& j, MaterialRegistry& materials
         s.replaceSolid = def.value("replaceSolid", false);
         s.maxSlope = def.value("maxSlope", s.maxSlope);
         s.nearWater = def.value("nearWater", false);
+        s.icicles = def.value("icicles", 0.0f);
         if (def.contains("site")) s.site.parse(def["site"]);
         if (def.contains("cover")) {
             const auto& cv = def["cover"];
@@ -155,6 +158,10 @@ void StructureLibrary::load(const nlohmann::json& j, MaterialRegistry& materials
                 StructureVariant& var = baked[i];
                 var.mips.push_back(std::move(base));
                 for (int l = 1; l < levels; ++l) var.mips.push_back(var.mips.back().downsample());
+                // Icicles only in the finest level: they are thinner than a coarse voxel (D-W26).
+                if (const float share = structures_[job.structure].icicles; share > 0.0f)
+                    var.mips[0] = var.mips[0].withIcicles(icicle, static_cast<int>(std::lround(ICICLE_LENGTH / voxelSize)), share,
+                                                          hashCombine(job.seed, 0x1C1C + static_cast<u64>(job.variant)));
             }
             jobMs[i] = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         }
