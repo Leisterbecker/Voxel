@@ -261,6 +261,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [ ] Große Ströme aus der regionalen Abflusskarte
   - [ ] Naturmonumente und Ruinen je Biom/Raum
     - [x] Ruinen: Burgen, Kapellen, Mühlen, Wüstungen, Gräber, Menhire, Stollen, Hirtenhütten, Lager, Wegzeichen (D-G35)
+    - [x] Orte eingebettet: Böschungen, Bewuchs bis an die Mauer, Schutt, Zuwege, Wüstungen an einer Gasse (D-G36)
     - [ ] Naturmonumente: Geysire und Sinterterrassen, Inselberge, versteinerte Bäume
   - [ ] Meer und Küste
     - [x] Schelf, Steilküsten, Dünen, Watt, Schären, Strand je Gestein (D-G34)
@@ -311,7 +312,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       - [x] Eingeebnete Plätze und Ausrichtung für POIs, Hochsitz an der Waldkante, Köhlerplatz im Altbestand (D-G15)
       - [x] Einsiedlerklause am Wasser mit Kräutergarten, Bienenkörben, Bildstock (D-G16)
       - [x] Verlassener Hof mit Obstgarten, Trockenmauern, Vogelscheuche (D-G16)
-      - [ ] Trampelpfade zu den Orten; Klang (Bienen, Köhlerfeuer) und Rauch bei Sound/Rendering
+      - [ ] Klang (Bienen, Köhlerfeuer) und Rauch bei Sound/Rendering
 6. - [ ] **Einzigartigkeit über Seltenheit**: Seltenheitsskala; Riesenbaum, versteinerter Wald, Kristallgrotte an der
       Oberfläche, verwunschener See – nur einmal in vielen Kilometern.
 7. - [ ] **Orte mit Bedeutung**: wenige gestaltete Orte (Quelltopf unter uralter Linde, Felsnadel mit Adlerhorst, Moor
