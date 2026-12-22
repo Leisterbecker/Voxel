@@ -206,3 +206,17 @@ Mittelhöhe jeder Region, Seen endeten an Biomgrenzen als senkrechte Wand.
 - **Fälle** (`lavaFallsNear`): höchstens einer je 34-m-Zelle über einem See, aus einem Loch in der Decke, 5 bis 42 m hoch.
 - Werkzeug `lavacheck.cpp`: Lavaanteil im Gürtel, Dichtigkeit, Kameraplätze.
 - Offen: echtes Fließen (Simulation), Schaden und Hitze, Hitzeflimmern, Klang (Blubbern, Fälle), Lava trifft Wasser.
+
+## D-H12 – Hängender Bewuchs: Moos, Bartflechten und Lianen in Höhlen und an Bäumen
+Wunsch des Nutzers (2026-12-22): hängendes Moos, Lianen und hängende Vegetation, wo es Sinn ergibt. (D-H11 ist der Schlund.)
+- **Höhlen**: zwei neue Deko-Arten für die Decke in `caves.json`: `beard` (ausgefranster Vorhang aus einzelnen Strähnen) und `lianas`
+  (lange beblätterte Stränge, manche von Halt zu Halt gespannt). Jedes belebte Untergrundbiom hat eigene Farben und Mengen: Mooshöhlen
+  und Regenwaldhöhlen viel, Wurzelhöhlen Haarwurzeln, Leuchtgrotte mit leuchtenden Spitzen, Insektenbau Seide. Eis, Lava und Kristall bleiben kahl.
+- **Bäume** (`worldgen.json` → `hanging`): Beim Backen merkt sich jede Baumvariante Haltepunkte unter Ästen und Laub. Beim Stempeln
+  entscheidet der Standort, was daran hängt: Bartflechten im Kühlen und Feuchten, Moosbehang in feuchten milden Lagen, Lianen im Warmen.
+  Maßstab sind Bodenfeuchte, Jahresniederschlag und Jahresmittel. Im Regenwald reicht die nasse Luft. `structures.json` → `"hanging"` ist die Menge je Baumart
+  (uralte Bäume mehr, junge weniger).
+- Büschelweise statt gleichmäßig: Manche Äste hängen voll, andere bleiben frei.
+- Alle neuen Materialien sind Pflanzen, man läuft hindurch. Gezeichnet in den Ebenen 0 und 1, weiter weg wären die Strähnen zu dick.
+- Testszene `scenes/hanging.json`.
+- Offen: Schwingen im Wind; `sway` rechnet mit der Höhe über dem Pflanzenfuß und passt nicht für Hängendes.

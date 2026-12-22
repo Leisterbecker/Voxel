@@ -387,6 +387,61 @@ void flow(const Canvas& c, vec3 n, float len, const Mats& m, Rng rng) {
     });
 }
 
+// Hanging moss (D-H12): a ragged curtain of single strands, long in the middle of its clumps. m = strand, second tone, tip.
+void beard(const Canvas& c, float radius, float len, const Mats& m, u64 seed) {
+    const float s = static_cast<float>(c.step);
+    c.draw(vec3(-radius, -len, -radius), vec3(radius, EMBED, radius), [&](vec3 p) -> MaterialId {
+        const float d = glm::length(vec2(p.x, p.z)) / radius;
+        if (d > 1.0f) return AIR;
+        const float clump = 0.5f + 0.5f * valueNoise3(vec3(p.x * 0.23f, 0.5f, p.z * 0.23f), seed);
+        const u64 h = hash2(static_cast<i64>(std::floor(p.x / s)), static_cast<i64>(std::floor(p.z / s)), seed);
+        const float full = clump * (1.0f - 0.7f * d * d), reach = len * full * (0.35f + 0.65f * hashToFloat(hashCombine(h, 1)));
+        if (hashToFloat(h) > 0.12f + 0.4f * full || -p.y > reach) return AIR;
+        if (m[2] != AIR && -p.y > reach - s && hashToFloat(hashCombine(h, 3)) < 0.3f) return m[2];
+        return m[1] != AIR && hashToFloat(hashCombine(h, 2)) < 0.35f ? m[1] : m[0];
+    });
+}
+
+// Lianas (D-H12): long leafy strands from the ceiling, some slung from one hold to the next. m = stem, leaf, bud.
+void lianas(const Canvas& c, float len, const Mats& m, Rng rng) {
+    const int count = rng.rangeInt(3, 6);
+    std::array<vec3, 6> hold;
+    auto dress = [&](vec3 off, float along, float side, u64 seed) -> MaterialId { // stem and leaves around the axis
+        const float d = glm::length(off);
+        if (d <= c.thin()) return m[0];
+        if (m[1] == AIR || d > 2.0f + 0.5f * c.step) return AIR;
+        const u64 k = hash3(static_cast<i64>(std::floor(along / 2.0f)), side > 0.0f, off.y > 0.0f, seed);
+        if (hashToFloat(k) > 0.3f) return AIR;
+        return m[2] != AIR && hashToFloat(hashCombine(k, 1)) < 0.14f ? m[2] : m[1];
+    };
+    for (int i = 0; i < count; ++i) {
+        const float a = rng.range(0.0f, 2.0f * PI), o = std::sqrt(rng.uniform()) * 0.42f * len;
+        hold[i] = vec3(std::cos(a) * o, 0.0f, std::sin(a) * o);
+        const float l = len * rng.range(0.45f, 1.0f), amp = rng.range(0.5f, 1.8f), f = rng.range(0.06f, 0.16f), ph = rng.range(0.0f, 6.0f), R = amp * 2.0f + 3.5f;
+        const u64 seed = rng.next();
+        const vec3 q = hold[i];
+        c.draw(q + vec3(-R, -l, -R), q + vec3(R, EMBED, R), [&](vec3 p) -> MaterialId {
+            const float h = q.y - p.y;
+            const vec3 axis(q.x + amp * (std::sin(h * f + ph) - std::sin(ph)), p.y, q.z + amp * (std::sin(h * f * 0.8f + 2.0f * ph) - std::sin(2.0f * ph)));
+            return dress(p - axis, h, p.x - axis.x, seed);
+        });
+        if (i == 0 || !rng.chance(0.65f)) continue;
+        // Slung over to an earlier hold.
+        const vec3 e = hold[rng.rangeInt(0, i - 1)], way = e - q;
+        const float span = glm::length(way), sag = std::min(rng.range(0.25f, 0.6f) * span + 2.0f, 0.8f * len);
+        if (span < 4.0f) continue;
+        const u64 seed2 = rng.next();
+        c.draw(glm::min(q, e) - vec3(3.0f, sag + 3.0f, 3.0f), glm::max(q, e) + vec3(3.0f, EMBED, 3.0f), [&](vec3 p) -> MaterialId {
+            const float t = std::clamp(glm::dot(p - q, way) / (span * span), 0.0f, 1.0f);
+            const vec3 axis = q + way * t - vec3(0.0f, sag * 4.0f * t * (1.0f - t), 0.0f);
+            const float steep = std::abs(sag * 4.0f * (1.0f - 2.0f * t)) / span; // distance to the curve, not only straight down
+            vec3 off = p - axis;
+            off.y /= std::sqrt(1.0f + steep * steep);
+            return dress(off, t * span, off.x * way.z - off.z * way.x, seed2);
+        });
+    }
+}
+
 // Climbing or trailing plants on a wall: strands with leaves, buds or blossoms at some leaves. m = stem, leaf, bud.
 void vines(const Canvas& c, vec3 n, float len, const Mats& m, Rng rng) {
     vec3 t, b;
@@ -748,7 +803,8 @@ CaveFeature WorldGenerator::loadCaveFeature(const nlohmann::json& f, float maxRe
                                  {"tuft", T::Tuft, {FLOOR}, 1.1f},               {"lantern", T::Lantern, {FLOOR, CEILING}, 1.1f},
                                  {"vent", T::Vent, {FLOOR}, 1.2f},               {"geode", T::Geode, {FLOOR, WALL}, 1.7f},
                                  {"pool", T::Pool, {FLOOR}, 2.0f},               {"dune", T::Dune, {FLOOR}, 1.1f},
-                                 {"eggs", T::Eggs, {FLOOR, CEILING, WALL}, 1.5f}, {"comb", T::Comb, {WALL, CEILING}, 1.2f}};
+                                 {"eggs", T::Eggs, {FLOOR, CEILING, WALL}, 1.5f}, {"comb", T::Comb, {WALL, CEILING}, 1.2f},
+                                 {"beard", T::Beard, {CEILING}, 1.1f},           {"lianas", T::Lianas, {CEILING}, 1.1f}};
     CaveFeature c;
     const std::string type = f.at("type").get<std::string>();
     const auto* k = std::find_if(std::begin(kinds), std::end(kinds), [&](const Kind& e) { return type == e.name; });
@@ -1154,6 +1210,10 @@ void WorldGenerator::drawCaveFeature(MaterialId* ws, vec3 lo, int step, const Ca
         break;
     }
     case T::Roots: roots(c, std::min(size, room * 0.9f), rng.rangeInt(2, 5), m, rng); break;
+    case T::Beard: beard(c, std::min(size * rng.range(0.5f, 1.0f), 22.0f), std::min(size, room * 0.75f), m, seed); break;
+    case T::Lianas:
+        if (room > 8.0f) lianas(c, std::min(size, room * 0.97f), m, rng);
+        break;
     case T::Fern: fern(c, std::min(size, room * 0.8f), m, rng); break;
     case T::Shelf: shelves(c, level(normal), size, m, rng); break;
     case T::Flow: flow(c, normal, size, m, rng); break;
