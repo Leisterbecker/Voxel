@@ -343,7 +343,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Tiere in allen Biomen: verwandte Biome, Waldrand (D-C20)
 - [x] Baby und Jungtier für alle Arten, Pflicht auch für künftige (D-C15)
 - [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 2–5: Fische; Zugvögel; Fledermäuse, Insekten; Wolf, Luchs)
-- [ ] Tiere auf Eis: Enten, Biber, Otter und Ufertiere bei zugefrorenem Wasser (`World::isIce`, D-W25)
+- [x] Tiere auf Eis: Enten, Biber, Otter und Ufertiere bei zugefrorenem Wasser (`World::isIce`, D-W25, D-C22)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
 - [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)
 - [x] Mäusesprung des Fuchses, Warnrufe (Häher, Rotkehlchen, Eichhörnchen, Specht) beim Räuber (D-C10, D-C12)
@@ -387,6 +387,6 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)
 - [x] E0: Unterwassercode und -daten in eigene Dateien (`Underwater.cpp`, `assets/underwater.json`, D-U1), bitgleich
 - [x] E1: Seen und Flüsse unter Wasser: Schaar/Halde, Kolke, vier Seecharaktere, 20 Pflanzen und Funde (D-U2–D-U4)
-- [ ] E2: kühles Küstenmeer (Seegras, Tang, Felsriff, Muschelbank, Rippel) – am neuen Start am Meer
+- [x] E2: kühles Küstenmeer: Fels-, Sand-, Mischgrund mit Tang, Seegras, Muschelbänken, Riffen, Rippeln (D-U5); Schelf bei worldgen offen
 - [ ] E3: Wracks und versunkene Ruinen
 - [ ] Später: warmes Meer, Tiefe (Seeberge, Gräben, Schlote, Biolumineszenz), Eismeer; Unterwassersicht mit rendering

@@ -166,7 +166,8 @@ int runCreatureTest(const LaunchOptions& options) {
         }
     }
     // The creature console commands of --exec (no console here): "set creatures.ignorePlayer 1",
-    // "creature do <action> [species] [seconds]".
+    // "creature do <action> [species] [seconds]", "set weather.ice <m> [from second]" (ice on all water, D-W25).
+    float iceMeters = -1.0f, iceFrom = 0.0f;
     for (const std::string& script : options.exec) {
         std::stringstream ss(script);
         for (std::string cmd; std::getline(ss, cmd, ';');) {
@@ -175,7 +176,10 @@ int runCreatureTest(const LaunchOptions& options) {
             for (std::string x; ws >> x;) w.push_back(x);
             if (w.size() >= 3 && w[0] == "set" && w[1] == "creatures.ignorePlayer") creatures.ignorePlayer = w[2] == "1";
             else if (w.size() >= 3 && w[0] == "set" && w[1] == "creatures.season") creatures.seasonOverride = std::stof(w[2]);
-            else if (w.size() >= 3 && w[0] == "creature" && w[1] == "do")
+            else if (w.size() >= 3 && w[0] == "set" && w[1] == "weather.ice") {
+                iceMeters = std::stof(w[2]);
+                iceFrom = w.size() >= 4 ? std::stof(w[3]) : 0.0f;
+            } else if (w.size() >= 3 && w[0] == "creature" && w[1] == "do")
                 log::info("Creature test: {} Tiere {}", creatures.forceAction(registry, ctx, w[2], w.size() >= 4 ? w[3] : "", w.size() >= 5 ? std::stof(w[4]) : 60.0f), w[2]);
             else if (!w.empty()) log::info("Creature test: --exec '{}' ignoriert", cmd);
         }
@@ -189,6 +193,13 @@ int runCreatureTest(const LaunchOptions& options) {
     const auto start = clock::now();
     for (double t = 0.0; t < options.creatureTest; t += dt) {
         fillContext(t, static_cast<float>(dt));
+        if (iceMeters >= 0.0f && t >= iceFrom) { // the game sets this from the weather each frame (Game.cpp)
+            FrostProfile frost;
+            frost.fill(iceMeters, 0.0f, 0.0f);
+            world.setFrost(frost);
+            log::info("Creature test: Eis {:.2f} m auf allem Wasser ab t={:.1f}s ({})", iceMeters, t, world.hasIce() ? "traegt" : "traegt nicht");
+            iceMeters = -1.0f;
+        }
         vox::Input in;
         bool walking = glm::length(dvec2(move.x, move.z)) > 1e-6;
         if (walking) tr.yaw = static_cast<float>(std::atan2(move.x, -move.z));

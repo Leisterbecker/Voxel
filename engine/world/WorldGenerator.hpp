@@ -691,10 +691,16 @@ private:
     void loadUnderwater(const nlohmann::json& underwater);
     // Bed shape below the top `keepTop` of the water column (D-U2): shelf and drop-off in lakes, pools in rivers.
     float shapeBed(float h, float water, u8 waterKind, double x, double z) const;
+    // Sea floor relief below the untouched top (D-U5): reefs, ripples, dunes.
+    float shapeSea(float h, double x, double z) const;
 public:
     // Lake character at a position (D-U3): index into underwater.json lake.characters, its German label.
     int lakeCharacter(double x, double z, float water, int biome) const;
     const std::string& lakeCharacterLabel(int c) const { return uw_.characters[c].label; }
+    // Sea floor character (D-U5): index into underwater.json sea.characters (rocky reef, sand, mixed ground), its label.
+    // `inside` (optional) is 0 at the border to another character, 1 well inside.
+    int seaCharacter(double x, double z, float slope, float* inside = nullptr) const;
+    const std::string& seaCharacterLabel(int c) const { return uw_.sea[c].label; }
 private:
     // Bed materials under water: top layer and the layer below, `fallback` = the biome's bed (sea).
     void bedMaterials(u8 waterKind, float depth, float slope, float water, double x, double z, int biome, MaterialId fallback,

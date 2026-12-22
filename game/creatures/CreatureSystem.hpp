@@ -195,6 +195,10 @@ private:
     bool findWater(const CreatureContext& ctx, dvec3 around, double radius, dvec3& water) const;
     // Water column at p (searched from 3 m above it): surface height (level-0 voxels) and depth in m.
     bool waterColumn(const CreatureContext& ctx, dvec3 p, double& surface, double& depth) const;
+    // Frozen over or thawed (D-W25): checks the remembered water of a swimmer or frog, looks for open water elsewhere.
+    // Lifts a body that the ice froze in onto the ice (p in level-0 voxels); false if there is no ice above it.
+    bool liftOntoIce(const CreatureContext& ctx, dvec3& p) const;
+    void checkIce(const CreatureContext& ctx, const SpeciesDef& sp, dvec3 pos, Motion& m, float dt) const;
     // Random open water (at least minDepth m, also 0.6 m around) within radius (voxels); `away` prefers that direction.
     bool wadeSpot(const CreatureContext& ctx, dvec3 p, double up, double down, double& ground, double& depth) const;
     bool findShallow(const CreatureContext& ctx, const SpeciesDef& sp, dvec3 around, double radius, u64 seed, dvec3 away, dvec3& spot) const;
