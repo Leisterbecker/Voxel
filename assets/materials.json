@@ -396,6 +396,8 @@
     { "name": "sea_whip_red", "color": "#ff5a3a", "variation": 0.1, "type": "plant", "acoustic": "foliage" },
     { "name": "sand_black", "color": "#3d3936", "variation": 0.12, "tint": 0.06, "acoustic": "sand" },
     { "name": "shingle", "color": "#a09a8c", "variation": 0.22, "acoustic": "gravel" },
-    { "name": "shingle_dark", "color": "#5d6064", "variation": 0.2, "acoustic": "gravel" }
+    { "name": "shingle_dark", "color": "#5d6064", "variation": 0.2, "acoustic": "gravel" },
+    { "name": "foxfire_cap", "color": "#c2d69a", "variation": 0.1, "nightGlow": 0.13, "acoustic": "fungus" },
+    { "name": "foxfire_gills", "color": "#5fe58a", "variation": 0.1, "nightGlow": 1.4, "acoustic": "fungus" }
   ]
 }

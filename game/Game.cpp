@@ -1412,6 +1412,10 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
                                                        sim->climate().seasonAmp > 5.0f)
         placeAir_.summer = glm::smoothstep(0.34f, 0.42f, localSeasonPhase_) * (1.0f - glm::smoothstep(0.6f, 0.7f, localSeasonPhase_));
 
+    const float mushrooms = placeMood_.mushrooms(w, placeAir_);
+    for (u32 m = 0; m < materials_->count(); ++m)
+        if (const float glow = materials_->get(static_cast<MaterialId>(m)).nightGlow; glow > 0.0f) gpuWorld_.setGlow(m, glow * mushrooms);
+
     Sky::PlaceLook look;
     look.haze = placeMood_.haze(w, placeAir_);
     look.dew = placeMood_.dew(w, placeAir_);

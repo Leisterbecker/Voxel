@@ -30,6 +30,9 @@ struct MaterialDef {
     vec3 color{1.0f};    // linear RGB
     float variation = 0.08f; // per-voxel brightness jitter
     float emissive = 0.0f;
+    // Glows in damp nights (D-W33): emission at full strength, scaled by the game (GpuWorld::setGlow); by day an ordinary
+    // material without MAT_EMISSIVE.
+    float nightGlow = 0.0f;
     float tint = 0.1f;       // strength of low-frequency color patches
     float sway = 0.0f;       // bends in the wind (plants; 0 = rigid, 1 = grass), D-R4
     u32 flags = MAT_SOLID;
