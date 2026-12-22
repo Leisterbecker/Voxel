@@ -496,3 +496,9 @@ Der Winter kannte nur Schnee; Seen und Bäche blieben bei −14 °C offen.
 - **Raureif**: In klaren, ruhigen, feuchten Frostnächten strahlt der Boden Wärme ab und wird kälter als die Luft;
   gefrierender Nebel macht am meisten. Sonne, Tauwetter und Wind nehmen ihn weg. Er liegt vor allem auf Pflanzen, weniger
   auf Oberseiten, kaum unter Dächern und Kronen.
+- **Geprüft** (lavapipe, `headless.json`): See mit dünnem, dickem und verschneitem Eis, Kaskade mit Wasserfall, simulierter
+  Winter (Tag 33/38/49). `scenes/overview.json` ohne Frost: 0 Bilder mit Unterschieden zur Fassung davor. Gehen mit echter
+  Physik (`--audio-test --weather frost`): vom Ufer auf das Eis und zurück; ohne Frost watet die Figur in den See.
+  `--weather-test 40 --weather-day 25`: See trägt ab Tag 33, Fluss ab Tag 36, eisfrei ab Tag 51.
+- **Grenzen**: Zu Fuß bricht dünnes Eis nur optisch, ohne Klang. Tiere meiden zugefrorenes Wasser weiter wie offenes. Fluss-
+  und Wasserfallgeräusche laufen unter dem Eis weiter (Sound). Eiszapfen fehlen. Kosten auf echter GPU offen.
