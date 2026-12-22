@@ -1,6 +1,6 @@
 # Tiere und NPCs (Bereich creatures)
 
-Stand: Phase 1 des Artenplans (Mäuse, Feldhase, Dachs, Eichelhäher, Buntspecht, Mäusebussard) sowie Stockente und Graureiher aus Phase 2
+Stand: Phase 1 des Artenplans (Mäuse, Feldhase, Dachs, Eichelhäher, Buntspecht, Mäusebussard) sowie Stockente, Graureiher und Biber aus Phase 2
 im Nahbereich, jede Art mit Baby und Jungtier. Code in `game/creatures/`, Daten in `assets/creatures.json`, gemeinsame
 Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen: D-C1 ff. in
 `docs/decisions/kreaturen.md`.
@@ -25,6 +25,7 @@ Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen:
 | Mäusebussard | Vogel (kinematisch), segelt | Wiese, Waldrand, lichter Wald, braucht Bäume (Warten 4–12 m) | Terzel (kleiner), Weibchen, Jungvogel; Farbformen von dunkelbraun bis fast weiß, helles Brustband | mittags in der Thermik kreisen (ruft `mew`), Ansitz auf Bäumen, aus Kreis oder Ansitz auf Mäuse, Frösche, junge Hasen stoßen, nachts schlafen | `mew` |
 | Stockente | Vogel (kinematisch), schwimmt (`swim`) | Teiche, Seen, Flüsse und ihr Ufer | Erpel im Prachtkleid (grüner Kopf, weißer Halsring), Weibchen braun gestrichelt, Jungente ohne Prachtkleid, gelb-braune Küken; Größe | schwimmen, gründeln (Kopf unter Wasser, Schwanz hoch), am Ufer watscheln und ruhen, bei Gefahr laut auffliegen und auf dem Wasser landen; Küken schwimmen der Ente nach und paddeln davon | `quack`, `flap`, `splash` |
 | Graureiher | Vogel (kinematisch), watet (`wade`) | flache Ufer von Teichen, Seen, Flüssen; Schlafplatz und Horst in Bäumen (6–15 m) | Männchen, Weibchen (kleiner), Jungreiher (grau, ohne Schopf), Nestling (graue Dunen, im Reisighorst); Größe, Grauton | im Flachwasser schreiten und regungslos lauern, auf Frösche und Mäuse zuschleichen und zustoßen, Uferstelle wechseln, auf einem Bein dösen, nachts im Baum schlafen, früh und mit Krächzen auffliegen; Nestlinge betteln | `croak`, `flap`, `splash`, `beg` |
+| Biber | Schwimmer (kinematisch) | bewaldete Ufer von Teichen, Seen, Flüssen; Burg am Wasser | Männchen, Weibchen, Jungbiber, Biberkind (rund, großer Kopf, kurze Kelle); Fell dunkel- bis rotbraun, Größe | abends und nachts schwimmen, an Land watscheln und aufrecht an Stämmen nagen, sich putzen, tagsüber in der Burg schlafen; bei Gefahr mit der Kelle aufs Wasser schlagen (Warnruf 35 m) und abtauchen, Junge folgen | `gnaw`, `slap`, `splash`, `whine` |
 | Eichhörnchen | Kletterer (Physik + Stamm) | Wald, Taiga, Birkenwald, braucht Bäume | Männchen, Weibchen; Fell fuchsrot bis fast schwarz, Ohrpinsel von keinen bis lang, Größe | am Boden suchen und sitzend fressen, umherspringen, Stamm hinauf und hinab (kopfüber), schimpfen mit Schwanzzucken, in den Baum flüchten, im Kobel schlafen | `scold`, `scratch` |
 
 ### Altersstufen (D-C15)
@@ -92,6 +93,9 @@ des Spielers prüft Deckung (verdeckt: nur gehört, × 0,55). Alarm klingt in ~7
 * Watvogel (Graureiher, D-C16; Vogel mit `"wade": { "depth": [min, max] }`): schreitet am Grund durch Wasser bis `max` m, sucht offene
   Stellen ohne Schilf und steht dort 6–20 s still. Jagd: Schritt für Schritt heran, unter `catch` m ein Schnabelstoß (0,5 s,
   60 % Treffer), auch auf schwimmende Beute. Nestlinge bleiben im Horst (Teil „nest“ des Modells) auf einem Baum im Umkreis von 25 m, ohne Baum am Ufer.
+* Schwimmer (Biber, D-C17; `"locomotion": "swimmer"` mit `swim`): schwimmt an der Oberfläche, watschelt an Land, taucht ab. Unter Wasser
+  (unsichtbar, 2,4-faches Tempo) geht es zur Burg, wenn sie näher als 25 m und erreichbar ist, sonst von der Gefahr weg; nach
+  spätestens 14 s taucht er auf. `tree` bei `forage`: an einen Stamm in der Nähe gehen und nagen.
 * Hüpfer (Frosch): Sprünge, landet im Wasser oder am Ufer, schwimmt an der Oberfläche, taucht bei Gefahr ab.
 
 **Pfadfindung** (D-C5, `engine/ai/NavGrid.*`): Läufer (Reh, Eichhörnchen am Boden) planen Ziele ab 2,5 m über ein
@@ -133,6 +137,11 @@ Standort (`site`: Fenster wie in `structures.json`, hier trocken, kein Sand, kei
 Böschung + Standort → offen. Die Sasse des Hasen ist ein Heim mit `"hide": false`: Er liegt darin sichtbar.
 Flucht mit `zigzag` (rad) schlägt Haken zu wechselnden Seiten, `crouch` bei Sichern drückt das Tier flach (Pose Ruhe).
 Endet ein Fluchtpfad dicht vor dem Tier (Wasser, Felsen), bricht es seitlich oder zurück aus.
+
+**Biberburg** (D-C17): Heim vom Typ `lodge` – flaches, stammfreies Ufer neben tiefem Wasser mit demselben Spiegel wie das
+Wohngewässer. Der Eingang liegt unter Wasser (`Home::water`). Burg (3 m) und bis zu drei angenagte Stümpfe sind Modelle der Art
+(`CreatureModel::prop`, Katalog `beaver_lodge.bmp`, `beaver_stump.bmp`), einmal je Familie gezeichnet, solange ein Tier der Familie da ist
+(auch wenn alle darin schlafen). Sie sind keine Voxel: kein Zusammenstoß, nicht abbaubar.
 
 **Warnrufe** (D-C12): Eine Aktion mit `warn` (Reichweite in m) ist ein Warnruf, solange ihr Tier die Gefahr **selbst**
 wahrnimmt (sonst hielten sich Rufer gegenseitig am Rufen): Eichelhäher (45 m), Rotkehlchen (15 m), Eichhörnchen (20 m).
@@ -190,7 +199,7 @@ Stamm, im Flug und abgetaucht still). Ereignisnamen stehen in `creatures.json` �
 `creature.deer.bark`, `creature.deer.step`, `creature.robin.song`, `creature.robin.alarm`, `creature.robin.flap`,
 `creature.frog.croak`, `creature.frog.splash`, `creature.squirrel.scold`, `creature.squirrel.scratch`,
 `creature.owl.hoot`, `creature.owl.kewick`, `creature.cricket.chirp`, `creature.boar.grunt`, `creature.boar.squeal`,
-`creature.fox.bark`, `creature.fox.scream`, `creature.mouse.squeak`, `creature.badger.snuffle`, `creature.jay.screech`, `creature.woodpecker.drum`, `creature.woodpecker.kick`, `creature.buzzard.mew`, `creature.duck.quack`, `creature.duck.flap`, `creature.duck.splash`, `creature.heron.croak`, `creature.heron.flap`, `creature.heron.splash`, `creature.heron.beg` (Grillen rufen alle 0,35–0,8 s je Männchen; der
+`creature.fox.bark`, `creature.fox.scream`, `creature.mouse.squeak`, `creature.badger.snuffle`, `creature.jay.screech`, `creature.woodpecker.drum`, `creature.woodpecker.kick`, `creature.buzzard.mew`, `creature.duck.quack`, `creature.duck.flap`, `creature.duck.splash`, `creature.heron.croak`, `creature.heron.flap`, `creature.heron.splash`, `creature.heron.beg`, `creature.beaver.gnaw`, `creature.beaver.slap`, `creature.beaver.splash`, `creature.beaver.whine` (Grillen rufen alle 0,35–0,8 s je Männchen; der
 Sound-Bereich kann daraus auch einen Chor-Loop machen).
 
 **Schritte** (D-C7): Läufer mit `steps` in `creatures.json` (Reh, Wildschwein, Fuchs, Eichhörnchen) lösen je
@@ -216,7 +225,7 @@ nächste Tiere zuerst. `CreatureSystem::instances` liefert dieselben Daten als M
   nahe dem Spawn. Loggt je Sekunde die nächsten drei Tiere jeder Art (Abstand, Höhe, Aktion, Modus, Gefahr,
   Bedürfnisse, Tempo) und am Ende die Sekunden je Aktion, die ausgelösten Klänge, Schlammsuchen samt gefundener
   Suhlen und die Navigationsstatistik. Bilder über 5 ms nennt er einzeln (Zeitpunkt, neue Tiere, Heim-Suchen).
-* Im Spiel: `creature spawn <art> [n] [abstand] [baby|juvenile|adult]` (mit Abstand: so viele Meter vor der Kamera, für Nahaufnahmen), `creature look [art] [abstand]` (Kamera auf
+* Im Spiel: `creature spawn <art> [n] [abstand] [baby|juvenile|adult]` (mit Abstand: so viele Meter vor der Kamera, für Nahaufnahmen), `creature look [art] [abstand] [home]` (mit `home` auf Bau oder Burg; Kamera auf
   das nächste Tier; mit Abstand schwebt sie daneben, z. B. für Bilder kreisender Bussarde), `creature do <aktion> [art] [sekunden]` (Aktion erzwingen, Gefahr bricht ab;
   `wallow` setzt den Suhlbedarf auf 1), `set creatures.ignorePlayer 1` (Tiere übersehen den Spieler – für Bilder aus
   der Nähe), `creature clear`, `creature reload` (creatures.json neu), `creatures [filter]`

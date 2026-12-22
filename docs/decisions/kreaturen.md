@@ -174,3 +174,14 @@ dass die Beine fehlten (Instanzen enden im Bild an der Wasseroberfläche), daher
 sonst kommt er nicht aus dem Schilf. Das Modell hat Hals, Beine und Flügel in je zwei Teilen (S-Kurve, Knie, gefaltete Hand).
 Der Horst ist ein Modellteil des Nestlings statt Weltgeometrie: Er braucht weder Worldgen noch Edits, steht immer dort, wo Junge
 sind, und überlappende Horste von Geschwistern wirken wie ein großer. Leere Horste gibt es dadurch nicht.
+
+## D-C17 – Schwimmer als eigene Fortbewegung, Burg als gezeichnetes Modell am Heim-Ort
+Der Biber (Phase 2) teilt mit der Ente nur zwei Handgriffe (ein Bild schwimmen, ein Schritt watscheln, `swimStep`/`waddleStep`), sonst nichts:
+kein Flug, dafür Tauchen, Nagen und ein Eingang unter Wasser. Deshalb gibt es `Locomotor::Swimmer`, den der Fischotter mitnutzt, statt
+weiterer Sonderfälle im Vogelcode. Der Kellenschlag nutzt die Warnrufe (D-C12), so reagieren auch Enten und Reiher darauf.
+Die Burg ist ein Modell am Heim-Ort (D-C10), wie der Horst (D-C16) ohne Weltgeometrie: Edits werden noch nicht gespeichert und eine
+Worldgen-Struktur müsste vorab wissen, wo Biber leben. Preis: Man läuft hindurch und kann sie nicht abbauen; als Worldgen-Struktur mit
+Damm ist sie auf der Roadmap. Anders als der Horst hängt sie nicht am Modell eines Tiers, weil sie auch sichtbar sein muss, wenn alle
+darin schlafen. Eine Burg zählt nur bei gleichem Wasserspiegel wie das Wohngewässer, sonst wäre sie vom Wasser aus nicht erreichbar.
+Flüchtende Biber hingen anfangs unter Wasser fest: Ein Schilfhalm ersetzt die Wasservoxel seiner Säule, die Bodensuche (`groundBelow`) sah
+dort trockenen Seegrund oder einen zu tiefen Spiegel. Pflanzenvoxel mit Wasser daneben zählen jetzt als Wasser, für alle Tiere.

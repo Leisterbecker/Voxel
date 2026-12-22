@@ -806,6 +806,54 @@
         { "id": "flee", "type": "flee", "from": "juvenile", "weight": 3.0, "duration": [5, 10], "gait": "fly", "distance": 45, "sound": "croak", "soundChance": 0.9,
           "considerations": [["threat", [[0, 0], [0.55, 0.1], [0.75, 1]]]] }
       ]
+    },
+
+    {
+      "id": "beaver", "label": "Biber",
+      "body": "beaver", "locomotion": "swimmer",
+      "modelVoxel": 0.014,
+      "collider": { "width": 0.3, "height": 0.32 },
+      "speeds": { "walk": 0.4, "run": 1.3, "swim": 0.7, "turn": 3.0 },
+      "swim": { "//": "draft: Fuesse bis Wasserlinie (m), depth: noetige Wassertiefe (m)", "draft": 0.2, "depth": 0.35 },
+      "habitat": { "pond": true, "river": true, "waterDistance": 6, "needsTrees": true, "spawnSites": [1, 1], "siteChance": 0.08 },
+      "density": 0,
+      "group": [2, 2],
+      "homeRadius": 28,
+      "home": { "type": "lodge", "label": "Biberburg", "radius": 16, "hideDistance": 0.7 },
+      "senses": { "alert": 20, "flee": 9, "hearing": 1.4, "nightVision": 0.9, "groupAlarm": 0.8, "heardAlarm": 0.4 },
+      "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
+      "sexes": [
+        { "id": "male", "label": "Maennchen", "share": 0.5 },
+        { "id": "female", "label": "Weibchen", "share": 0.5 }
+      ],
+      "ages": { "baby": { "label": "Biberkind", "scale": 0.42, "chance": 0.4, "count": [2, 3], "follows": true },
+                "juvenile": { "label": "Jungbiber", "scale": 0.72, "chance": 0.35, "count": [1, 2], "follows": true } },
+      "variants": 6,
+      "appearance": {
+        "//": "Biber: Fell dunkel bis rotbraun, flache geschuppte Kelle, orange Schneidezaehne; Burg aus Aesten und Schlamm, angenagte Stuempfe",
+        "scale": [0.94, 1.1],
+        "fur": ["#5a3f2a", "#6b472c", "#4a3424", "#7a5030"], "skin": "#2e2622", "tail": "#4a4340", "teeth": "#d8762a",
+        "stick": ["#6e5a44", "#7d6a52", "#5c4a38", "#8a7a66"], "peeled": ["#d8bf92", "#cdb184"], "mud": "#4a3b2c"
+      },
+      "sounds": { "gnaw": "creature.beaver.gnaw", "slap": "creature.beaver.slap", "splash": "creature.beaver.splash", "whine": "creature.beaver.whine" },
+      "actions": [
+        { "id": "gnaw", "type": "forage", "from": "juvenile", "weight": 1.1, "duration": [60, 140], "gait": "walk", "tree": true, "sound": "gnaw", "interval": [1.5, 4],
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 1], [0.3, 0.9], [0.6, 0.12]]]] },
+        { "id": "cruise", "type": "wander", "weight": 0.8, "duration": [20, 60], "gait": "swim", "radius": 14, "water": true,
+          "considerations": [["random", [[0, 0.4], [1, 1]]], ["daylight", [[0, 1], [0.3, 0.9], [0.6, 0.2]]]] },
+        { "id": "groom", "type": "idle", "weight": 0.5, "duration": [15, 40],
+          "considerations": [["random", [[0, 1], [0.6, 0.3], [1, 0.1]]], ["daylight", [[0, 1], [0.6, 0.15]]], ["alarm", [[0, 1], [0.1, 0]]]] },
+        { "id": "whine", "type": "call", "weight": 0.4, "duration": [4, 8], "sound": "whine", "interval": [1.0, 2.5], "water": true,
+          "considerations": [["young", [[0, 0], [1, 1]]], ["groupDistance", [[0, 0.1], [0.5, 1]]]] },
+        { "id": "sleep", "type": "rest", "weight": 1.2, "duration": [90, 300], "home": true, "water": true,
+          "considerations": [["daylight", [[0, 0.05], [0.3, 0.2], [0.6, 1]]], ["fatigue", [[0, 0.5], [1, 1]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.3, "duration": [2, 5],
+          "considerations": [["alarm", [[0.1, 0], [0.3, 0.7], [0.6, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [20, 60], "gait": "swim", "distance": 25, "home": true, "warn": 35,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.7, 1]]]] },
+        { "id": "follow", "type": "follow", "weight": 1.5, "duration": [3, 8], "gait": "swim",
+          "considerations": [["groupDistance", [[0.1, 0], [0.35, 0.5], [0.8, 1]]], ["young", [[0, 0.3], [1, 1.2]]]] }
+      ]
     }
   ]
 }

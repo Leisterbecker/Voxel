@@ -126,6 +126,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         else if (loc == "hopper") s.locomotor = Locomotor::Hopper;
         else if (loc == "climber") s.locomotor = Locomotor::Climber;
         else if (loc == "bird") s.locomotor = Locomotor::Bird;
+        else if (loc == "swimmer") s.locomotor = Locomotor::Swimmer;
         else throw std::runtime_error("creatures.json: unbekannte Fortbewegung '" + loc + "' bei " + s.id);
         s.modelVoxel = js.value("modelVoxel", s.modelVoxel);
         if (js.contains("collider")) {

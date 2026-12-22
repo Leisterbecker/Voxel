@@ -69,7 +69,7 @@ void Game::registerCreatureCommands() {
         return v;
     };
     c.addCommand(
-        "creature", "creature spawn <art> [anzahl] [abstand] [baby|juvenile|adult] | creature do <aktion> [art] [sekunden] | creature look [art] [abstand] | creature clear | creature reload",
+        "creature", "creature spawn <art> [anzahl] [abstand] [baby|juvenile|adult] | creature do <aktion> [art] [sekunden] | creature look [art] [abstand] [home] | creature clear | creature reload",
         "Tiere setzen (3-10 m um den Spieler, mit Abstand in Metern davor im Blick), eine Aktion erzwingen (z. B. wallow), Kamera auf das naechste Tier richten (mit Abstand: daneben schweben), alle entfernen oder creatures.json neu laden",
         [this](const Args& a) {
             if (a.size() >= 2 && a[1] == "reload") {
@@ -108,7 +108,7 @@ void Game::registerCreatureCommands() {
                 double bestD = 1e30;
                 for (auto [e, cr, tr, m] : registry_.view<creatures::Creature, Transform, creatures::Motion>().each()) {
                     if (a.size() >= 3 && creatures_->species(cr.species).id != a[2]) continue;
-                    if (m.mode == creatures::Motion::Mode::Hidden) continue;
+                    if (m.mode == creatures::Motion::Mode::Hidden && a.size() < 5) continue;
                     const double d = glm::length(tr.position - ptr.position);
                     if (d < bestD) {
                         bestD = d;
@@ -117,7 +117,12 @@ void Game::registerCreatureCommands() {
                 }
                 if (best == entt::null) throw std::runtime_error("Kein sichtbares Tier dieser Art in der Naehe");
                 const auto& tr = registry_.get<Transform>(best);
-                const dvec3 target = tr.position + dvec3(0, creatures_->model(registry_.get<creatures::Creature>(best)).height * 0.5 / voxelSize_, 0);
+                dvec3 target = tr.position + dvec3(0, creatures_->model(registry_.get<creatures::Creature>(best)).height * 0.5 / voxelSize_, 0);
+                if (a.size() >= 5 && a[4] == "home") { // its hole, sett or lodge instead
+                    const auto* h = registry_.try_get<creatures::Home>(best);
+                    if (!h || !h->found) throw std::runtime_error("Das naechste Tier dieser Art hat keinen Heim-Ort");
+                    target = h->entrance + dvec3(0, 0.6 / voxelSize_, 0);
+                }
                 dvec3 eye = ptr.position + eyeOffset;
                 if (a.size() >= 4) {
                     // From the front side; clinging birds face the trunk, so from behind them.
@@ -139,7 +144,7 @@ void Game::registerCreatureCommands() {
                 log::info("Blick auf {}", creatures_->describe(registry_, best));
                 return;
             }
-            throw std::runtime_error("creature spawn <art> [anzahl] [abstand] [baby|juvenile|adult] | creature do <aktion> [art] [sekunden] | creature look [art] [abstand] | "
+            throw std::runtime_error("creature spawn <art> [anzahl] [abstand] [baby|juvenile|adult] | creature do <aktion> [art] [sekunden] | creature look [art] [abstand] [home] | "
                                      "creature clear | creature reload");
         },
         [speciesIds] {

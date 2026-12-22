@@ -70,7 +70,7 @@ struct ActionDef {
     std::vector<std::pair<Input, Curve>> considerations;
 };
 
-enum class Locomotor : u8 { Walker, Hopper, Climber, Bird };
+enum class Locomotor : u8 { Walker, Hopper, Climber, Bird, Swimmer }; // Swimmer: otter, beaver (surface, dive, waddle)
 
 struct SexDef {
     std::string id, label;
@@ -100,7 +100,8 @@ struct DietDef {
 // Home place (CREATURES_PLAN, Phase 1): where a creature hides and sleeps (hole, burrow ...). Searched in the
 // loaded voxels around the home point once per group; actions with `home` lead there, the creature disappears.
 struct HomeDef {
-    std::string type;               // "" = none; "hole" (mouse hole under roots, deadwood, stones)
+    std::string type;               // "" = none; "hole" (mouse hole under roots, deadwood, stones),
+                                    // "lodge" (beaver: visible heap of sticks at the water's edge, entered from below)
     std::string label;
     float radius = 6.0f;            // m around the home point
     std::vector<std::string> near;  // material patterns beside the entrance; empty = anywhere
@@ -147,7 +148,7 @@ struct SpeciesDef {
     float homeRadius = 30.0f;
     float spawnRadius = 0.0f;     // m; > 0: small animals live only this close to the player (own spawn layer)
     vec2 perchHeight{2.5f, 5.5f}; // birds: search height for perches above the ground (m)
-    // Swimming birds (ducks): live on open water, actions with `water` are done afloat.
+    // Swimming birds (ducks) and swimmers: live on open water, actions with `water` are done afloat.
     bool swims = false;
     float draft = 0.0f;           // m from the feet up to the waterline
     float swimDepth = 0.2f;       // m of water needed to swim
