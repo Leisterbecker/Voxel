@@ -76,7 +76,7 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     uvec4 oroLift[256];
     // Fog in valleys (D-W24): altitude of the fog's surface, 64 x 64 cells of 8 bits (ValleyFog::packed).
     vec4 fogPool;         // xy: world xz (m) of cell (0, 0), z: cells per m, w: 1 = map on
-    vec4 fogPoolRange;    // x: altitude (m) of value 0, y: m per step
+    vec4 fogPoolRange;    // x: altitude (m) of value 0, y: m per step, z: altitude (m) the haze thins out above
     uvec4 fogPoolTop[256];
 } A;
 const int FRONT_SIZE = 64; // FrontProfile::SIZE
@@ -895,7 +895,9 @@ float fogDepth(vec3 camW, vec3 rd, float t0, float t1) {
     return A.fog.x * sum;
 }
 
-float hazeAt(float y) { return A.haze.x * min(1.0, exp(-A.haze.y * y)); }
+// Haze thins out above the region's ground (hazeBase), not above the sea: highlands are as hazy as lowlands (D-W24).
+float hazeBase() { return A.fogPoolRange.z; }
+float hazeAt(float y) { return A.haze.x * min(1.0, exp(-A.haze.y * (y - hazeBase()))); }
 // Ground fog with drifting patches (only the volumetric pass uses the noise; the analytic far part the mean).
 float fogAt(vec3 worldMeters) {
     if (A.fog.x <= 0.0) return 0.0;
@@ -985,7 +987,7 @@ vec3 applyRainShafts(vec3 col, vec3 rd, float t1, ivec2 px) {
 vec3 applyAerial(vec3 col, vec3 rd, float t0, float t1) {
     if (t1 <= t0) return col;
     vec3 camW = cameraWorldMeters();
-    float tauH = A.haze.x * profileIntegral(camW.y, rd.y, t0, t1, 0.0, A.haze.y);
+    float tauH = A.haze.x * profileIntegral(camW.y, rd.y, t0, t1, hazeBase(), A.haze.y);
     float tauF = fogDepth(camW, rd, t0, t1);
     float tau = tauH + tauF;
     if (tau <= 1e-6) return col;

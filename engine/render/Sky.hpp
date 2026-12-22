@@ -96,7 +96,7 @@ struct AtmosphereUniforms {
     uvec4 oroLift[Orography::SIZE * Orography::SIZE / 16];
     // Fog in valleys (D-W24): altitude of the fog's surface, ValleyFog::packed (four 8-bit cells per word).
     vec4 fogPool;      // xy: world xz (m) of cell (0, 0), z: cells per m, w: 1 = map on
-    vec4 fogPoolRange; // x: altitude (m) of value 0, y: m per step
+    vec4 fogPoolRange; // x: altitude (m) of value 0, y: m per step, z: altitude (m) the haze thins out above
     uvec4 fogPoolTop[ValleyFog::SIZE * ValleyFog::SIZE / 16];
 };
 

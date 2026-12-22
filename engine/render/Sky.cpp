@@ -477,9 +477,10 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     }
     // Fog in valleys (D-W24).
     a.fogPool = vec4(0.0f);
+    a.fogPoolRange = vec4(0.0f, 0.0f, datum_, 0.0f);
     if (valleyFog_ && w.fogDensity > 0.0f) {
         a.fogPool = vec4(vec2(valleyFog_->corner()), 1.0f / ValleyFog::CELL, 1.0f);
-        a.fogPoolRange = vec4(valleyFog_->base(), valleyFog_->unit(), 0.0f, 0.0f);
+        a.fogPoolRange = vec4(valleyFog_->base(), valleyFog_->unit(), datum_, 0.0f);
         static_assert(sizeof(a.fogPoolTop) == sizeof(valleyFog_->packed()));
         std::memcpy(a.fogPoolTop, valleyFog_->packed().data(), sizeof(a.fogPoolTop));
     }

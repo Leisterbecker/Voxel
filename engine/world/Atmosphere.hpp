@@ -18,7 +18,7 @@ namespace vox {
 
 struct AtmosphereState {
     // Haze (aerosols): aerial perspective near the ground, also thickens the sky's Mie scattering.
-    float hazeDensity = 0.0006f; // extinction per meter at sea level
+    float hazeDensity = 0.0006f; // extinction per meter at the region's ground (climate datum, D-W24)
     float hazeFalloff = 0.012f;  // 1/m: density decays with altitude
     vec3 hazeTint{1.0f};
     // Ground fog: constant up to `fogTop` above the valley floor around the camera, exponential decay above.

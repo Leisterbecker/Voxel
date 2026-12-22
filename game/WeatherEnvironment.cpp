@@ -19,7 +19,7 @@ vox::audio::EnvironmentState environmentFromWeather(const vox::AtmosphereState& 
     e.thunder = std::clamp(w.storm, 0.0f, 1.0f);
     // Fog as the share of light lost over 100 m at the listener's height (haze alone stays small, dense fog ~1).
     const float fogProfile = std::min(1.0f, std::exp(-w.fogFalloff * (altitude - fogTop)));
-    const float haze = w.hazeDensity * std::min(1.0f, std::exp(-w.hazeFalloff * altitude));
+    const float haze = w.hazeDensity * std::min(1.0f, std::exp(-w.hazeFalloff * (altitude - datum)));
     e.fog = std::clamp(1.0f - std::exp(-(w.fogDensity * fogProfile + haze) * 100.0f), 0.0f, 1.0f);
     // Temperature at the listener's altitude (D-W9; datum value minus the lapse rate, D-W19).
     e.temperature = w.temperature - w.lapseRate * (altitude - datum);
