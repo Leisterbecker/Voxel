@@ -665,13 +665,13 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     }
     // Landscape regions with character (D-G23).
     if (planet_ && biomes.contains("landscapes")) land_ = sharedLandscapes(biomes["landscapes"], wg["planet"], planet_, seed_);
+    linkGeology();
     if (land_) {
         auto biomeIdx = [&](const std::string& n) {
             for (size_t i = 0; i < surface_.size(); ++i)
                 if (surface_[i].name == n) return static_cast<int>(i);
             throw std::runtime_error("landscapes: unknown biome " + n);
         };
-        linkGeology();
         poiMaxFactor_.assign(poiDefs_.size(), 1.0f);
         for (int t = 0; t < land_->typeCount(); ++t) {
             const nlohmann::json e = land_->type(t).effects.value("effects", nlohmann::json::object());
@@ -918,6 +918,8 @@ int WorldGenerator::climateBiome(int biome, const Raw& r, float hReal, float jit
     if (alpineBiome_ >= 0 && t + r.tAmp < treelineWarm_) return rocky ? biome : alpineBiome_; // warmest month < ~10 C
     // Just below the tree line: krummholz belt (mountain pines, stunted spruces) instead of closed forest.
     if (subalpineBiome_ >= 0 && !rocky && t + r.tAmp < treelineWarm_ + subalpineBand_) return subalpineBiome_;
+    // Badlands are carved from soft, layered rock (D-G32): on granite or slate the dry spots carry grass.
+    if (rockMap_ && surface_[biome].ownRock && badlandsAs_ >= 0 && !rocks_[rockTypeAt(r.x, r.z)].badlands) biome = badlandsAs_;
     return landSwap(biome, r);
 }
 
@@ -962,7 +964,7 @@ float WorldGenerator::massifHeight(const Raw& r) const {
     const ReliefParams& p = relief_;
     const float e = r.planet * voxelSize_; // planet elevation, m
     // Ruggedness: high ground is rugged, and upland zones (~60 km) raise hill countries out of the plains.
-    const float rug = ruggedness(e, r.upland);
+    const float rug = std::min(ruggedness(e, r.upland) + r.rock.rugged, 1.0f);
     const float amp = (p.amplitude.x + (p.amplitude.y - p.amplitude.x) * std::pow(rug, p.power)) * r.rock.height *
                       smoothstep(p.coastFade.x, p.coastFade.y, e);
     if (amp <= 0.0f) return 0.0f;
@@ -1012,7 +1014,7 @@ float WorldGenerator::massifHeight(const Raw& r) const {
 float WorldGenerator::benches(const Raw& r, float h) const {
     // Hard layers stand out as steps, soft ones weather back to gentle treads; the layers dip and undulate a little.
     // Only where the relief is high enough to cut through several of them.
-    const float rug = ruggedness(r.planet * voxelSize_, r.upland);
+    const float rug = ruggedness(r.planet * voxelSize_, r.upland) + r.rock.rugged;
     const float w = r.rock.bench * smoothstep(0.06f, 0.18f, rug) * smoothstep(0.02f, 0.12f, std::abs(r.massif) / relief_.noiseRange);
     if (w <= 0.0f) return h;
     const float step = rockForm_.benchStep;
@@ -2336,6 +2338,10 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
             const float strataWarp = rock ? col->strata[ci] : col->strata[ci] * biome.strataThickness * 1.5f;
             const float strataThickness = rock ? rock->thickness : biome.strataThickness;
             const std::vector<MaterialId>& strata = rock ? rock->strata : biome.strata;
+            // Folds cost memory (every brick they cross is dense). Out of sight, deeper than any face of this column can
+            // show, the layers lie flat and thick, thicker still on the coarse levels.
+            const float foldDepth = rock ? std::max(4.0f / voxelSize_, (2.0f + 2.0f * col->slope[ci]) * static_cast<float>(step)) : 1e30f;
+            const float deepThickness = rock ? std::max({4.0f / voxelSize_, 16.0f * static_cast<float>(step), rock->thickness}) : 1.0f;
             const MaterialId water = waterOf(*col, ci);
             for (int y = 0; y < N; ++y) {
                 const float wy = yMin + (static_cast<float>(y) + 0.5f) * step;
@@ -2354,13 +2360,14 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                     }
                 } else {
                     const float depth = h - wy;
-                    if (cliff && rock) m = strata[hash2(static_cast<i64>(std::floor((wy + strataWarp) / strataThickness)), 0, 0x57A7A) % strata.size()];
+                    auto layer = [&] {
+                        const float k = depth > foldDepth ? wy / deepThickness : (wy + strataWarp) / strataThickness;
+                        return strata[hash2(static_cast<i64>(std::floor(k)), 0, 0x57A7A) % strata.size()];
+                    };
+                    if (cliff && rock) m = layer();
                     else if (depth <= std::max(static_cast<float>(step), 1.0f)) m = surfaceMat;
                     else if (depth < biome.subsurfaceDepth + step) m = subMat;
-                    else {
-                        const i64 band = static_cast<i64>(std::floor((wy + strataWarp) / strataThickness));
-                        m = strata[hash2(band, 0, 0x57A7A) % strata.size()];
-                    }
+                    else m = layer();
                     if (caves && depth > caveMinDepth_) m = carveCave(caveNoise, x, y, z, depth, wy, col->biome[ci], m, ug);
                 }
                 ws[voxelIndex(x, y, z)] = m;

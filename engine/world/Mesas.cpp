@@ -72,7 +72,8 @@ const WorldGenerator::Mesa& WorldGenerator::mesa(i64 cx, i64 cz) const {
         if (rockMap_) { // the rock decides (D-G32): flat layers of sandstone and lava make table mountains; badlands keep theirs
             const SurfaceBiome& b = surface_[climateBiome(selectBiome(baseHeight_, temp, humid, 0.0f), raw, base, 0.0f)];
             const float share = b.ownRock ? 1.0f : rocks_[rockTypeAt(m->center.x, m->center.y)].mesas;
-            m->valid = m->valid && hashToFloat(hashCombine(mesaKey(cx, cz) ^ static_cast<u64>(seed_), 0x60C)) < share;
+            // Not on the flanks of high mountains.
+            m->valid = m->valid && ruggedness(raw.planet * voxelSize_, raw.upland) < 0.4f && hashToFloat(hashCombine(mesaKey(cx, cz) ^ static_cast<u64>(seed_), 0x60C)) < share;
         } else {
             m->valid = m->valid && temp >= p.temperature.x && temp <= p.temperature.y && humid >= p.humidity.x && humid <= p.humidity.y;
         }

@@ -481,6 +481,7 @@ public:
 private:
     // Relief style of the rock (D-G32, Geology.cpp), blended over the province borders. Neutral = the plain relief.
     struct RockRelief {
+        float rugged = 0.0f; // added ruggedness: hard rock stands out as a low mountain range where soft land lies flat
         float height = 1.0f; // factor on the upland relief
         float hills = 1.0f;  // factor on the local hills
         float crest = 1.0f;  // factor on the share of sharp crests
@@ -490,9 +491,9 @@ private:
         float bench = 0.0f;  // 0..1 stepped slopes along hard layers
         float towers = 0.0f; // m, jagged towers on top of the walls
         float soilRock = 0.0f, soilSand = 0.0f, moisture = 0.0f; // shifts of the site conditions (D-G5)
-        static RockRelief zero() { return {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}; }
+        static RockRelief zero() { return {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}; }
         void add(const RockRelief& o, float w) {
-            height += w * o.height, hills += w * o.hills, crest += w * o.crest, valley += w * o.valley;
+            rugged += w * o.rugged, height += w * o.height, hills += w * o.hills, crest += w * o.crest, valley += w * o.valley;
             dome += w * o.dome, wall += w * o.wall, bench += w * o.bench, towers += w * o.towers;
             soilRock += w * o.soilRock, soilSand += w * o.soilSand, moisture += w * o.moisture;
         }
@@ -1043,6 +1044,7 @@ private:
         float cliffSlope = 1.0f;      // factor on the biome's cliffSlope: brittle rock shows on gentler slopes
         MaterialId stones[3] = {0, 0, 0}; // loose stones and boulders: replaces stone, stone_dark, stone_light
         RockRelief relief;
+        bool badlands = false;            // biomes with their own rock (badlands) may stand here
         float mesas = 0.0f;               // share of the table mountain candidates that stand on this rock (D-G11)
         float lakes = 1, ponds = 1, streams = 1, springs = 1, wet = 1, bog = 1, erosion = 1, talus = 1; // factors on the water style
     };
@@ -1054,6 +1056,8 @@ private:
     std::vector<RockType> rocks_;
     std::vector<int> landRock_; // per landscape type: rock it stands on, -1 = the province's
     RockForm rockForm_;
+    std::string badlandsAsName_;
+    int badlandsAs_ = -1; // biome that replaces badlands on other rocks
     float contactScale_ = 600.0f, contactFray_ = 0.35f;
     void loadGeology(const nlohmann::json& def, const nlohmann::json& planetDef);
     void linkGeology();

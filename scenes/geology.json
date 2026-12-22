@@ -1,0 +1,13 @@
+{
+  "//": "Gesteinsprovinzen (D-G32): Kalk und Quadersandstein mit Schichtstufen, Kerbtal im Schiefer, Dolomitwand, Granitdom, Falten. Mit Standardeinstellungen ansehen (--fly), headless.json laedt nur 150 m weit.",
+  "size": [960, 540],
+  "defaults": { "hour": 10, "debugView": 0 },
+  "shots": [
+    { "name": "kalkstufe", "pos": [-24650, 783.0, 24560], "look": [-45, 2] },
+    { "name": "quaderstufe", "pos": [3000, 583.0, -14300], "look": [-15, -2] },
+    { "name": "schiefertal", "pos": [22150, 600.4, -27850], "look": [-5, -4] },
+    { "name": "dolomitwand", "pos": [-67750, 1277.4, 211750], "look": [-90, 10] },
+    { "name": "granitdom", "pos": [12430, 1897.4, 267800], "look": [100, 16] },
+    { "name": "falten", "pos": [218380, 1864.7, 243450], "look": [-90, 14] }
+  ]
+}

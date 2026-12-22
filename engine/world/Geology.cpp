@@ -37,6 +37,7 @@ void WorldGenerator::loadGeology(const nlohmann::json& def, const nlohmann::json
         r.thickness = std::max(e.value("thickness", 2.5f) * toVox, 1.0f);
         r.wave = e.value("wave", 1.5f) * r.thickness;
         if (e.contains("fold")) r.fold = e["fold"].at(0).get<float>() * toVox, r.foldScale = e["fold"].at(1).get<float>() * toVox;
+        r.badlands = e.value("badlands", false);
         r.mesas = e.value("mesas", 0.0f);
         r.cliffSlope = e.value("cliffSlope", 1.0f);
         if (e.contains("stones"))
@@ -46,6 +47,7 @@ void WorldGenerator::loadGeology(const nlohmann::json& def, const nlohmann::json
         if (e.contains("relief")) {
             const auto& v = e["relief"];
             RockRelief& k = r.relief;
+            k.rugged = v.value("rugged", k.rugged);
             k.height = v.value("height", k.height), k.hills = v.value("hills", k.hills), k.crest = v.value("crest", k.crest);
             k.valley = v.value("valley", k.valley), k.dome = v.value("dome", k.dome), k.wall = v.value("wall", k.wall);
             k.bench = v.value("bench", k.bench), k.towers = v.value("towers", k.towers);
@@ -62,6 +64,7 @@ void WorldGenerator::loadGeology(const nlohmann::json& def, const nlohmann::json
         }
         rocks_.push_back(std::move(r));
     }
+    badlandsAsName_ = def.value("badlandsAs", std::string{});
     if (def.contains("form")) {
         const auto& f = def["form"];
         rockForm_.wallAt = f.value("wallAt", rockForm_.wallAt);
@@ -73,9 +76,16 @@ void WorldGenerator::loadGeology(const nlohmann::json& def, const nlohmann::json
     }
 }
 
-// Landscape types may stand on a certain rock (effects.rock): resolved once the landscape map is loaded.
+// Names of biomes and landscape types, resolved once both are loaded. Landscape types may stand on a certain rock
+// (effects.rock).
 void WorldGenerator::linkGeology() {
-    if (!rockMap_ || !land_) return;
+    if (!rockMap_) return;
+    if (!badlandsAsName_.empty()) {
+        for (size_t i = 0; i < surface_.size(); ++i)
+            if (surface_[i].name == badlandsAsName_) badlandsAs_ = static_cast<int>(i);
+        if (badlandsAs_ < 0) throw std::runtime_error("geology.badlandsAs: unknown biome " + badlandsAsName_);
+    }
+    if (!land_) return;
     landRock_.assign(land_->typeCount(), -1);
     for (int t = 0; t < land_->typeCount(); ++t) {
         const nlohmann::json e = land_->type(t).effects.value("effects", nlohmann::json::object());
