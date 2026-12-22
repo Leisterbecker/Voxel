@@ -401,6 +401,7 @@ void WorldGenerator::loadCaveForms(const nlohmann::json& forms, const std::funct
             s.band = j.value("band", s.band);
             s.bandWidth = j.value("bandWidth", 9.0f) * toVox;
             s.scatter = j.value("scatter", s.scatter);
+            s.density = j.value("density", s.density);
             for (const auto& f : j.at("features")) {
                 const bool large = f.value("large", false);
                 const CaveFeature c = loadCaveFeature(f, large ? 56.0f : 20.0f);
@@ -515,11 +516,11 @@ const CaveFeature* WorldGenerator::skyGrowth(const std::vector<const CaveForm*>&
         // A winding band across the middle of the hall, and clusters.
         const float turn = 2.0f * PI * f->k[3], side = (q.x * std::cos(turn) + q.z * std::sin(turn) + 80.0f * noise(260.0f, 0x52)) / s.bandWidth;
         const float band = std::exp(-side * side) * glm::smoothstep(-0.9f, 0.3f, fine);
-        const float cluster = glm::smoothstep(0.05f, 0.6f, noise(120.0f, 0x53) + 0.4f * fine);
-        roll /= std::max(glm::mix(cluster, band, s.band), s.scatter);
+        const float cluster = glm::smoothstep(-0.02f, 0.4f, noise(120.0f, 0x53) + 0.4f * fine);
+        roll /= s.density * std::max(glm::mix(cluster, band, s.band), s.scatter);
         const float hue = std::clamp(0.5f + 0.9f * noise(170.0f, 0x54), 0.0f, 1.0f);
         for (const CaveSky::Growth& e : s.growth[g]) {
-            const float chance = e.feature.chance * (e.hue < 0.0f ? 1.0f : std::max(1.0f - 2.0f * std::abs(e.hue - hue), 0.0f));
+            const float chance = e.feature.chance * (e.hue < 0.0f ? 1.0f : std::clamp(1.5f - 2.5f * std::abs(e.hue - hue), 0.0f, 1.0f));
             if (roll < chance) return &e.feature;
             roll -= chance;
         }

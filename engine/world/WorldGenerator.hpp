@@ -168,6 +168,7 @@ struct CaveSky {
     float band = 0.5f;                     // 0 = clusters only .. 1 = band only
     float bandWidth = 90.0f;               // voxels
     float scatter = 0.05f;                 // density between the clusters
+    float density = 2.0f;                  // factor on all chances
     std::vector<Growth> growth[2];         // [small, large grid]
 };
 

@@ -963,6 +963,7 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
                     const Mood mood = moodAt(dvec3(x, y, z), biome[floor ? i : i - 1]);
                     const u64 h = hashCombine(cellHash, static_cast<u64>(static_cast<i64>(y)));
                     const CaveFeature* f = ceiling ? skyGrowth(forms, g, dvec3(x, y, z), hashToFloat(hashCombine(h, 0x5C1E))) : nullptr;
+                    const float power = f ? 1.0f : mood.sizePower; // a sky is bold
                     if (!f) f = pickFeature(mood.room->features[g][ceiling ? 1 : 0], hashToFloat(hashCombine(h, 3)) / mood.density);
                     if (!f) continue;
                     // Free height at the anchor (voxels, capped): shapes never grow through the other side.
@@ -970,7 +971,7 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
                     if (floor) while (i + free < n && air[i + free] == 1) ++free;
                     else while (i - 1 - free >= 0 && air[i - 1 - free] == 1) ++free;
                     const bool closed = floor ? i + free < n : i - 1 - free >= 0;
-                    draw(*f, dvec3(x, y, z), vec3(0.0f, ceiling ? -1.0f : 1.0f, 0.0f), 2.0f * static_cast<float>(free), closed, mood.sizePower, h, i);
+                    draw(*f, dvec3(x, y, z), vec3(0.0f, ceiling ? -1.0f : 1.0f, 0.0f), 2.0f * static_cast<float>(free), closed, power, h, i);
                 }
                 // Walls: one jittered height per block of the column; if it is in the open, look around for the rock.
                 const i64 tall = g == 0 ? 14 : 30;
