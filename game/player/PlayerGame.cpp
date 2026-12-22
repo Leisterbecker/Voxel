@@ -64,15 +64,16 @@ void Game::initPlayerBody(const nlohmann::json& settings) {
     rightHandItem_ = ps.value("rightHand", rightHandItem_);
     leftHandBlock_ = ps.value("leftHandBlock", leftHandBlock_);
 
-    // Key bindings (D-P3): defaults, then assets/input.json.
-    inputMap_.bindDefault("interact", SDL_SCANCODE_E);
-    inputMap_.bindDefault("toggleView", SDL_SCANCODE_V);
-    inputMap_.bindDefault("inventory", SDL_SCANCODE_TAB);
+    // Key bindings (D-P3, D-P7): defaults for all actions (InputMap), then assets/input.json; the gamepad (SDL3).
+    registry_.emplace_or_replace<player::PlayerActions>(player_);
+    gamepad_ = std::make_unique<player::Gamepad>();
+    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad; // menus and inventory with the gamepad
     try {
         inputMap_.load(nlohmann::json::parse(paths::readText(paths::asset("input.json")), nullptr, true, true));
     } catch (const std::exception& e) {
         log::error("input.json: {} (Standardtasten)", e.what());
     }
+    gamepad_->deadzone = inputMap_.padDeadzone;
 
     Console& c = *console_;
     using Args = Console::Args;
@@ -210,7 +211,12 @@ void Game::initPlayerBody(const nlohmann::json& settings) {
     c.addCommand("bind", "bind [aktion] [taste]", "Taste einer Aktion zeigen oder setzen (Namen wie in assets/input.json)",
                  [this](const Args& a) {
                      if (a.size() < 2) {
-                         for (const char* act : {"interact", "toggleView"}) log::info("  {} = {}", act, inputMap_.keyName(act));
+                         for (int i = 0; i < player::ACTION_COUNT; ++i) {
+                             const char* act = player::actionName(static_cast<player::Action>(i));
+                             const std::string pad = inputMap_.padName(act);
+                             log::info("  {} = {}{}", act, inputMap_.keyName(act), pad.empty() ? "" : " / Gamepad " + pad);
+                         }
+                         log::info("Gamepad: {}", gamepad_ && gamepad_->connected() ? gamepad_->name() : std::string("keins"));
                          return;
                      }
                      if (a.size() < 3) {
@@ -262,14 +268,34 @@ void Game::closePlayerUi() {
     updateMouseCapture();
 }
 
-void Game::updateInteraction(const Input& in, float dt) {
-    if (inputMap_.pressed(in, "inventory") && !console_->isOpen()) {
+void Game::updatePlayerActions(const Input& in, float dt) {
+    if (gamepad_) gamepad_->update(dt);
+    inputMap_.mouseSensitivity = players_->settings().mouseSensitivity; // live tunable (player.mouseSensitivity)
+    const bool consoleOpen = console_->isOpen();
+    const bool uiOpen = consoleOpen || playerUiOpen() || map_->fullscreen();
+    auto& act = registry_.get<player::PlayerActions>(player_);
+    act = inputMap_.read(in, gamepad_.get(), window_->mouseCaptured() && !consoleOpen, uiOpen, dt);
+    if (consoleOpen) act.clearAll(); // typing in the console moves nobody
+    // Prompts follow the device used last.
+    if (act.fromGamepad) usingGamepad_ = true;
+    else if (glm::length(in.mouseDelta) > 2.0f || act.pressed.any() || act.held(player::Action::MoveForward)) usingGamepad_ = false;
+    if (act.hit(player::Action::Map)) setMapOpen(!map_->fullscreen());
+}
+
+std::string Game::promptKey(const std::string& action) const {
+    const std::string pad = inputMap_.padName(action);
+    return usingGamepad_ && !pad.empty() ? pad : inputMap_.keyName(action);
+}
+
+void Game::updateInteraction(float dt) {
+    const auto& act = registry_.get<player::PlayerActions>(player_);
+    if (act.hit(player::Action::Inventory) && !console_->isOpen() && !menu_.isOpen()) {
         inventoryOpen_ = !inventoryOpen_;
         updateMouseCapture();
     }
     updateShrines(dt); // awakening, journeys (D-P5)
     interaction_.update(registry_, *world_, view_.head, view_.forward, voxelSize_);
-    if (window_->mouseCaptured() && !console_->isOpen() && transit_.phase == 0 && inputMap_.pressed(in, "interact")) {
+    if (transit_.phase == 0 && act.hit(player::Action::Interact)) {
         player::UseContext ctx{registry_, player_, view_.head, voxelSize_, {}};
         if (interaction_.use(ctx) && avatar_) { // a short reach with the free hand
             avatar_->anim().action = 1.0f;
@@ -280,7 +306,7 @@ void Game::updateInteraction(const Input& in, float dt) {
 
 void Game::drawInteractionUi(float dt) {
     player::InteractionSystem::View v{view_.eye, view_.forward, view_.right, view_.up, view_.fovDeg};
-    interaction_.draw(v, inputMap_.keyName("interact"), dt);
+    interaction_.draw(v, promptKey("interact"), dt);
     const bool menuWasOpen = menu_.isOpen();
     menu_.draw();
     if (menuWasOpen && !menu_.isOpen()) updateMouseCapture();

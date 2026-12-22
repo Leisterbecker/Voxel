@@ -83,21 +83,22 @@ float Game::editCursorRadius() const {
     return survivalMode() ? static_cast<float>(mining_.digRadius / voxelSize_) : brushRadius_;
 }
 
-void Game::updateSurvivalEditing(const Input& in) {
+void Game::updateSurvivalEditing() {
+    using player::Action;
+    const auto& act = registry_.get<player::PlayerActions>(player_);
     const double now = SDL_GetTicks() / 1000.0;
     const float dt = static_cast<float>(std::clamp(now - lastMineTime_, 0.0, 0.25));
     lastMineTime_ = now;
-    // Hotbar: keys 1–9, mouse wheel.
-    if (!map_->fullscreen() && !console_->isOpen()) {
-        for (int i = 0; i < 9; ++i)
-            if (in.keyPressed(static_cast<SDL_Scancode>(SDL_SCANCODE_1 + i))) selectHotbar(i);
-        if (in.wheel != 0 && window_->mouseCaptured()) selectHotbar((hotbar_ + (in.wheel < 0 ? 1 : 8)) % 9);
-    }
-    const bool mouse = window_->mouseCaptured() && !playerUiOpen();
+    // Hotbar: keys 1–9, mouse wheel, shoulder buttons (actions, D-P7).
+    for (int i = 0; i < 9; ++i)
+        if (act.hit(static_cast<Action>(static_cast<int>(Action::Hotbar1) + i))) selectHotbar(i);
+    if (act.wheel != 0) selectHotbar((hotbar_ + (act.wheel < 0 ? 1 : 8)) % 9);
+    if (act.hit(Action::HotbarNext)) selectHotbar((hotbar_ + 1) % 9);
+    if (act.hit(Action::HotbarPrev)) selectHotbar((hotbar_ + 8) % 9);
     const bool simulated = simDig_ > 0.0f;
     simDig_ = std::max(simDig_ - dt, 0.0f);
-    const bool dig = simulated || (mouse && in.mouseDown[0]);
-    const bool build = simPlace_ > 0 || (mouse && in.mousePressed[1]);
+    const bool dig = simulated || act.held(Action::Dig);
+    const bool build = simPlace_ > 0 || act.hit(Action::Place);
     if (!target_ || !(dig || build)) {
         digProgress_ = 0.0f;
         return;
@@ -142,7 +143,7 @@ void Game::updateSurvivalEditing(const Input& in) {
     const player::ItemDef* tool = rightHandItem_.empty() ? nullptr : items_.find(rightHandItem_);
     const float bite = mining_.biteSeconds(target_->material, tool && tool->kind == "tool" ? tool->id : "", tool ? tool->digSpeed : 1.0f);
     if (!std::isfinite(bite)) {
-        if (in.mousePressed[0]) interaction_.notify("Das lässt sich nicht abbauen.");
+        if (act.hit(Action::Dig)) interaction_.notify("Das lässt sich nicht abbauen.");
         digProgress_ = 0.0f;
         return;
     }

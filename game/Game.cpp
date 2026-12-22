@@ -423,16 +423,19 @@ void Game::updateMouseCapture() {
 void Game::updateEditing(const Input& in, const dvec3& eye, const vec3& fwd) {
     target_ = world_->raycast(eye, dvec3(fwd), 12.0 / voxelSize_);
     if (survivalMode()) { // collect and consume material, hotbar (D-P6, game/player/MiningGame.cpp)
-        updateSurvivalEditing(in);
+        updateSurvivalEditing();
         return;
     }
-    if (in.wheel != 0) brushRadius_ = std::clamp(brushRadius_ + in.wheel, 1.0f, 40.0f);
-    for (int i = 0; i < 9 && i < static_cast<int>(buildMaterials_.size()) && !map_->fullscreen(); ++i)
-        if (in.keyPressed(static_cast<SDL_Scancode>(SDL_SCANCODE_1 + i))) buildIndex_ = i;
-    if (!window_->mouseCaptured() || !target_) return;
+    // Creative: the free brush, driven by the player's actions (D-P7, D28).
+    using player::Action;
+    const auto& act = registry_.get<player::PlayerActions>(player_);
+    if (act.wheel != 0) brushRadius_ = std::clamp(brushRadius_ + act.wheel, 1.0f, 40.0f);
+    for (int i = 0; i < 9 && i < static_cast<int>(buildMaterials_.size()); ++i)
+        if (act.hit(static_cast<Action>(static_cast<int>(Action::Hotbar1) + i))) buildIndex_ = i;
+    if (!target_) return;
     const double now = SDL_GetTicks() / 1000.0;
-    const bool dig = in.mouseDown[0], build = in.mouseDown[1];
-    if (!(dig || build) || (now < editCooldown_ && !(in.mousePressed[0] || in.mousePressed[1]))) return;
+    const bool dig = act.held(Action::Dig), build = act.held(Action::Place);
+    if (!(dig || build) || (now < editCooldown_ && !(act.hit(Action::Dig) || act.hit(Action::Place)))) return;
     editCooldown_ = now + 0.12;
     if (avatar_) { // arm swing (D-P1): the right hand digs, the left hand places (D-P2)
         avatar_->anim().action = 1.0f;
@@ -1033,7 +1036,6 @@ int Game::run() {
             else if (map_->fullscreen()) setMapOpen(false);
             else window_->setMouseCaptured(false);
         }
-        if (input.keyPressed(SDL_SCANCODE_M) && !io.WantTextInput) setMapOpen(!map_->fullscreen());
         if (!window_->mouseCaptured() && input.mousePressed[0] && !io.WantCaptureMouse && !automated && !map_->fullscreen() &&
             !playerUiOpen() &&
             !console_->isOpen()) {
@@ -1077,6 +1079,13 @@ int Game::run() {
             sky_.setFrontProfile(weather_.frontProfile(hour_), dvec2(p.x, p.z));
             // Fog gathers in the valleys (D-W24), mist over wet ground (D-W32).
             updatePlaceMood(dvec2(p.x, p.z), dt);
+            // Ridges, lee and valleys bend the wind (D-W34).
+            sky_.wind().terrain.update(dvec2(p.x, p.z),
+                                       [gen = generator_.get()](float* out, dvec2 c, int n, float spacing) {
+                                           VOX_PROFILE_SCOPE("Wind im Gelaende");
+                                           gen->broadHeights(out, c, n, spacing);
+                                       },
+                                       [this](std::function<void()> job) { jobs_->submit(1000.0f, std::move(job), "Wind im Gelaende"); });
             // Banner clouds on summits, bands along the slopes (D-W31).
             mountainClouds_.update(dvec2(p.x, p.z), dt,
                                    [gen = generator_.get()](float* out, dvec2 c, int n, float spacing) {
@@ -1175,9 +1184,9 @@ int Game::run() {
             const vec4 mean = sky_.wind().uniformMean();
             const dvec3 drift = fixed ? dvec3(mean.x, 0.0, mean.y) * static_cast<double>(renderer_.windSwayTime) : dvec3(0.0);
             treeWind_.update(fixed ? renderer_.windSwayStep : dt, fixed ? renderer_.windSwayTime : static_cast<float>(time),
-                             [&](dvec3 m) { return sky_.wind().at(m - drift); });
+                             [&](dvec3 m) { return sky_.wind().at(m, -drift); });
             renderer_.treeWind = &treeWind_;
-            renderer_.windSpeed = glm::length(vec2(mean));
+            renderer_.windSpeed = glm::length(sky_.wind().localMean(registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_)));
         }
         if (const auto changed = watcher_->poll(); !changed.empty() && autoReload_) {
             std::string list;
@@ -1205,9 +1214,11 @@ int Game::run() {
             input.down[SDL_SCANCODE_LSHIFT] = glm::length(dvec2(v.x, v.z)) > 5.0;
             pc.flying = false;
         }
-        players_->control(tr, pc, registry_.get<Locomotion>(player_), input, window_->mouseCaptured(), time);
+        updatePlayerActions(input, dt); // keys, mouse, gamepad -> actions of the player (D-P7, D28)
+        const auto& act = registry_.get<player::PlayerActions>(player_);
+        players_->control(tr, pc, registry_.get<Locomotion>(player_), act, time);
         auto& rig = registry_.get<player::CameraRig>(player_);
-        if (inputMap_.pressed(input, "toggleView")) rig.thirdPerson = !rig.thirdPerson;
+        if (act.hit(player::Action::ToggleView)) rig.thirdPerson = !rig.thirdPerson;
         if (forceCrouch_) pc.sneaking = true;
         players_->updateStance(body, pc, *world_, *materials_, camera_->settings().crouchHeight);
         camera_->beforeStep(rig, body);
@@ -1243,7 +1254,7 @@ int Game::run() {
             cf.dt = dt;
             view_ = camera_->update(rig, *avatar_, tr, body, pc, *world_, cf);
         }
-        updateInteraction(input, dt); // usable objects (D-P3), portal shrines (D-P5)
+        updateInteraction(dt); // usable objects (D-P3), portal shrines (D-P5)
         const dvec3 eye = view_.eye;
         const vec3 fwd = view_.forward;
         updateFogBase(eye, dt);

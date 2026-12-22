@@ -1,9 +1,51 @@
-// Tastenbelegung nach Aktion (D-P3). Tastennamen wie in SDL (z. B. "E", "V", "Left Shift", "Space", "F");
-// mehrere Tasten als Liste, z. B. "interact": ["E", "F"]. Live ändern: `bind <aktion> <taste>` in der Konsole.
-// Weitere Aktionen (Bewegen, Springen, Fliegen …) ziehen nach und nach hierher um.
+// Tastenbelegung nach Aktion (D-P3, D-P7). Tastennamen wie in SDL (z. B. "E", "V", "Left Shift", "Space", "F"),
+// Maustasten "Mouse Left", "Mouse Right", "Mouse Middle"; mehrere Tasten als Liste, z. B. "interact": ["E", "F"].
+// Fehlt eine Aktion, gilt ihre Standardtaste. Live ändern: `bind <aktion> <taste>`, `bind` listet alles.
+// "gamepad": Knöpfe nach SDL ("a", "b", "x", "y", "back", "start", "leftstick", "rightstick", "leftshoulder",
+// "rightshoulder", "dpup", "dpdown", "dpleft", "dpright", "lefttrigger", "righttrigger"); linker Stick bewegt,
+// rechter Stick schaut ("lookSpeed" Grad je Sekunde bei vollem Ausschlag, "deadzone", "invertY").
+// Debug-Tasten (F1–F6, Konsole ^, Esc) und der Kreativ-Pinsel bleiben fest.
 {
   "actions": {
+    "moveForward": "W",
+    "moveBack": "S",
+    "moveLeft": "A",
+    "moveRight": "D",
+    "jump": "Space",
+    "sprint": ["Left Shift", "Right Shift"],
+    "crouch": "Left Ctrl",
+    "flyDown": ["C", "Q"],
+    "toggleFly": "F",
+    "toggleNoclip": "N",
     "interact": "E",
-    "toggleView": "V"
+    "toggleView": "V",
+    "inventory": "Tab",
+    "map": "M",
+    "dig": "Mouse Left",
+    "place": "Mouse Right",
+    "hotbarNext": [],
+    "hotbarPrev": [],
+    "hotbar1": "1", "hotbar2": "2", "hotbar3": "3", "hotbar4": "4", "hotbar5": "5",
+    "hotbar6": "6", "hotbar7": "7", "hotbar8": "8", "hotbar9": "9"
+  },
+  "gamepad": {
+    "lookSpeed": 160,
+    "deadzone": 0.18,
+    "invertY": false,
+    "buttons": {
+      "jump": "a",
+      "crouch": "b",
+      "flyDown": "b",
+      "interact": "x",
+      "inventory": "y",
+      "sprint": "leftstick",
+      "toggleView": "rightstick",
+      "map": "back",
+      "toggleFly": "dpup",
+      "dig": "righttrigger",
+      "place": "lefttrigger",
+      "hotbarNext": "rightshoulder",
+      "hotbarPrev": "leftshoulder"
+    }
   }
 }
