@@ -62,12 +62,15 @@ CreatureSystem::CreatureSystem(const nlohmann::json& config, const MaterialRegis
     for (const SpeciesDef& sp : cfg_.species) smallRadius_ = std::max(smallRadius_, sp.spawnRadius);
     trunk_.assign(materials.count(), false);
     foliage_.assign(materials.count(), false);
+    flower_.assign(materials.count(), false);
     for (size_t m = 0; m < materials.count(); ++m) {
         const std::string& name = materials.get(static_cast<MaterialId>(m)).name;
         for (const auto& p : cfg_.trunkPatterns)
             if (matchPattern(p, name)) trunk_[m] = true;
         for (const auto& p : cfg_.foliagePatterns)
             if (matchPattern(p, name)) foliage_[m] = true;
+        for (const auto& p : cfg_.flowerPatterns)
+            if (matchPattern(p, name)) flower_[m] = true;
     }
     homeNear_.assign(cfg_.species.size(), std::vector<bool>(materials.count(), false));
     for (size_t si = 0; si < cfg_.species.size(); ++si)
@@ -542,13 +545,19 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
         Rng rng(hashCombine(seed, 0xB47));
         const vec2 hr = age == Age::Baby ? sp.school.babyHeight : sp.school.height;
         s.depth = rng.range(hr.x, hr.y); // here: height above the ground (m)
-        tr.position.y = terrainHeight(ctx, pos + dvec3(0, 2.0 * toV, 0)) + s.depth * toV;
+        const double groundY = terrainHeight(ctx, pos + dvec3(0, 2.0 * toV, 0));
+        tr.position.y = groundY + s.depth * toV;
         c.home = tr.position;
+        // Flower visitors (D-C27): the nest, a hole in a nearby trunk or in the ground; young bees start in front of it.
+        if (sp.school.nest == "tree" && !findTreeNest(ctx, pos, seed, c.home)) c.home = dvec3(pos.x, groundY + 0.03 * toV, pos.z);
+        if (sp.school.nest == "ground") c.home = dvec3(pos.x, groundY + 0.03 * toV, pos.z);
+        if (!sp.school.nest.empty() && age == Age::Baby) tr.position = c.home + dvec3(0, 0.3 * toV, 0);
         m.lastPos = tr.position;
         const int n = std::clamp(static_cast<int>(static_cast<float>(rng.rangeInt(sp.school.size.x, sp.school.size.y)) * (age == Age::Baby ? sp.school.fry : 1.0f)), 1, 40);
         for (int i = 0; i < n; ++i) {
             SchoolFish f;
             f.slot = n == 1 ? vec3(0) : vec3(rng.range(-1, 1), rng.range(-0.4f, 0.4f), rng.range(-1, 1)) * sp.school.radius;
+            if (sp.school.trips.y > 0) f.trips = rng.rangeInt(sp.school.trips.x, sp.school.trips.y);
             f.pos = tr.position + dvec3(f.slot) * toV;
             f.phase = rng.range(0.0f, 6.28f);
             f.size = rng.range(0.9f, 1.1f);
@@ -1341,6 +1350,7 @@ void CreatureSystem::renderInstances(entt::registry& reg, dvec3 camera, double m
             const float toWorld = m.voxel / voxelSize_;
             for (size_t k = 0; k < school->fish.size() && out.size() + m.parts.size() <= 1024; ++k) {
                 const SchoolFish& f = school->fish[k];
+                if (f.task == SchoolFish::Task::InNest) continue; // inside the nest (D-C27)
                 AnimState an;
                 an.pose = PoseKind::Swim;
                 an.phase = f.phase;

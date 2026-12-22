@@ -204,6 +204,14 @@ struct SpeciesDef {
         vec2 height{1.0f, 4.0f}; // swarms in the air: m above the ground
         vec2 babyHeight{1.0f, 4.0f}; // babies (firefly larvae: on the ground)
         float jitter = 0.25f;    // wobble of each member (m), bats zigzag
+        float beat = 4.0f;       // wing beat / glow rhythm of each member (rad/s)
+        // Flower visitors (bees, bumblebees, D-C27): members fly from flower to flower near the center, sit for `visit`
+        // seconds, and after `trips` flowers fly back to the nest and stay in it a while. Babies stay near the nest.
+        bool flowers = false;
+        std::string nest;        // "" (hide where it is), "tree" (a hole in a trunk nearby), "ground" (at the spawn point)
+        vec2 visit{2.0f, 6.0f};  // s on a flower
+        ivec2 trips{0, 0};       // flowers before going back to the nest (0 = never)
+        vec2 inNest{3.0f, 10.0f}; // s in the nest between trips
     } school;
     bool lake = true;
     bool migrates() const { return !presence.points.empty(); }
@@ -223,7 +231,7 @@ struct PopulationSettings {
 
 struct CreatureConfig {
     PopulationSettings population;
-    std::vector<std::string> trunkPatterns, foliagePatterns;
+    std::vector<std::string> trunkPatterns, foliagePatterns, flowerPatterns;
     // Biomes the species do not name: how much they are like others (biome -> [(known biome, weight)]).
     std::unordered_map<std::string, std::vector<std::pair<std::string, float>>> biomeLike;
     std::vector<std::string> wooded; // biomes with a closed canopy (forest edge = wooded next to open)

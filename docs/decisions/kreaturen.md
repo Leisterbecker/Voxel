@@ -265,3 +265,13 @@ leuchtenden Materials (`lantern_glow`) angelegt. Sie beleuchtet die Umgebung nic
 Glühwürmchen passt. Modelle unter etwa 4 mm Voxelgröße sind im Renderer offenbar nicht zu sehen; Fledermaus (4 mm) und Glühwürmchen
 (2,5 mm) liegen deshalb an der Grenze und sind noch nicht im Renderer bestätigt.
 
+## D-C27 – Blütenbesucher: jedes Mitglied fliegt allein, Blüten sind Voxel
+Bienen und Hummeln sind Luftschwärme (D-C26), aber ein Schwarm, der als Wolke um seinen Mittelpunkt kreist, sieht nicht nach Bienen aus. Deshalb
+bekommt jedes Mitglied einen kleinen eigenen Ablauf (frei, zur Blüte, auf der Blüte, heim, im Nest), während Wahrnehmung und Entscheidung beim
+Schwarm bleiben: Er wählt „fressen“ oder „ruhen“, die Mitglieder füllen das aus. Blüten werden nicht als eigene Orte gespeichert, sondern in den
+Voxeln gesucht (oberster Voxel einer Spalte aus der Materialgruppe `flowers`, zwei Spalten je Schwarm und Bild); so passen die Besuche immer zu
+dem, was dort wächst, auch zu Mohnfeldern, Heide und späteren Gartenblumen, und es braucht nichts aus worldgen. Das Nest ist ein Ort (Loch im
+Stamm oder im Boden), kein Modell: Die Tiere verschwinden darin. Die Blühzeit kommt vorerst aus der Jahresphase der Arten, nicht aus der
+Blüte der Phänologie (D-W17), weil die Blumenvoxel das ganze Jahr stehen; wenn Blumen einmal jahreszeitlich verschwinden, finden die Bienen
+dann von selbst keine mehr. Die Honigbiene ist mit 1,5 mm Voxeln gebaut, die Hummel mit 2 mm, also unter der in D-C26 vermuteten
+Sichtbarkeitsgrenze; das klärt dieselbe Sichtprüfung auf der RTX.

@@ -119,6 +119,17 @@ void Game::registerCreatureCommands() {
                 if (best == entt::null) throw std::runtime_error("Kein sichtbares Tier dieser Art in der Naehe");
                 const auto& tr = registry_.get<Transform>(best);
                 dvec3 target = tr.position + dvec3(0, creatures_->model(registry_.get<creatures::Creature>(best)).height * 0.5 / voxelSize_, 0);
+                if (const auto* school = registry_.try_get<creatures::School>(best)) { // a swarm: one member (bees: one sitting on a flower)
+                    double bestM = 1e30;
+                    for (const auto& f : school->fish) {
+                        if (f.task == creatures::SchoolFish::Task::InNest) continue;
+                        const double dm = glm::length(f.pos - ptr.position) - (f.task == creatures::SchoolFish::Task::OnFlower ? 1e6 : 0.0);
+                        if (dm < bestM) {
+                            bestM = dm;
+                            target = f.pos;
+                        }
+                    }
+                }
                 if (a.size() >= 5 && a[4] == "home") { // its hole, sett or lodge instead
                     const auto* h = registry_.try_get<creatures::Home>(best);
                     if (!h || !h->found) throw std::runtime_error("Das naechste Tier dieser Art hat keinen Heim-Ort");

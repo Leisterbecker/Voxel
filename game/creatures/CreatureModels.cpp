@@ -2176,6 +2176,83 @@ void buildFirefly(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, 
     d.m.label = larva ? "Larve" : male ? "Maennchen" : "Weibchen";
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Honeybee and bumblebee (D-C27): head, hairy thorax, striped abdomen, pale wings as parts wing_l/wing_r (they beat
+// around z and lie back over the abdomen when sitting), hanging legs with pollen baskets on workers. Honeybee: amber and
+// dark brown bands; drones bigger-eyed and blunt. Bumblebee (body "bumblebee", Bombus terrestris): round, black with a
+// yellow collar and band and a white tail, smoky wings, short. Young bees: paler, greyer hair.
+// ---------------------------------------------------------------------------------------------------------------
+void buildBee(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    (void)seed;
+    const bool bumble = sp.body == "bumblebee";
+    const bool young = age == Age::Baby && !bumble; // honeybee: freshly hatched, still downy grey
+    const auto& a = sp.appearance;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 1.12f : 1.0f);
+    Palette& pal = d.m.palette;
+    const float pale = young ? 0.45f : 0.0f;
+    const vec3 grey(0.55f, 0.53f, 0.5f);
+    const u16 dark = pal.add(pickColor(a, "dark", rng, 0.04f), 0.06f);
+    const u16 hair = pal.add(glm::mix(pickColor(a, "hair", rng, 0.05f), grey, pale), 0.10f);
+    const u16 band = pal.add(glm::mix(pickColor(a, "band", rng, 0.05f), grey, pale * 0.6f), 0.08f);
+    const u16 tail = pal.add(pickColor(a, bumble ? "tail" : "dark", rng, 0.03f), 0.05f);
+    const u16 eye = pal.add(pickColor(a, "eye", rng, 0.02f), 0.03f);
+    const u16 wing = pal.add(pickColor(a, "wing", rng, 0.03f), 0.03f);
+    const u16 pollen = pal.add(pickColor(a, "pollen", rng, 0.10f), 0.10f);
+    const u16 face = male && bumble ? band : dark; // bumblebee drones: yellow face tuft
+    // Body (meters, forward -z): bumblebee about 1.6x a honeybee and rounder.
+    const float k = bumble ? 1.6f : 1.0f;
+    const float round = bumble ? 1.25f : 1.0f;
+    {
+        Sculpt b(sp.modelVoxel, s, vec3(-0.008f, -0.008f, -0.012f) * k, vec3(0.008f, 0.006f, 0.012f) * k);
+        // Head with the compound eyes (drones: eyes meeting on top).
+        const vec3 hc = vec3(0, 0.0, -0.0048f) * k;
+        b.ellipsoid(hc, vec3(0.0017f, 0.0017f, 0.0012f) * k, solid(face));
+        const float eyeR = male ? 0.0011f : 0.0007f;
+        for (int side = -1; side <= 1; side += 2)
+            b.ellipsoid(hc + vec3(0.0012f * side, male ? 0.0005f : 0.0002f, 0.0001f) * k, vec3(0.6f, 1.0f, 0.8f) * eyeR * k, solid(eye), false);
+        // Thorax: hairy; the bumblebee's front edge is a yellow collar.
+        b.ellipsoid(vec3(0, 0.0002f, -0.0018f) * k, vec3(0.0021f, 0.002f, 0.0021f) * k * round, [&](vec3 p) -> u16 {
+            if (bumble && p.z < -0.0028f * k) return band;
+            return bumble ? dark : hair;
+        });
+        // Abdomen: bands front to back (drones blunt and wider).
+        const vec3 ar = vec3(male ? 0.0024f : 0.0021f, 0.0019f, male ? 0.0036f : 0.004f) * k * round;
+        b.ellipsoid(vec3(0, -0.0003f, 0.0032f) * k, ar, [&](vec3 p) -> u16 {
+            const float u = (p.z / k - 0.0002f) / 0.0072f; // 0 at the waist .. 1 at the tip
+            if (bumble) return u < 0.18f ? dark : u < 0.42f ? band : u < 0.68f ? dark : tail;
+            return u < 0.3f ? band : u < 0.42f ? dark : u < 0.62f ? band : u < 0.72f ? hair : dark; // amber front, dark tip
+        });
+        // Legs hanging below the thorax; workers carry pollen in the baskets of the hind legs.
+        for (int side = -1; side <= 1; side += 2) {
+            const float x = static_cast<float>(side);
+            for (int l = 0; l < 3; ++l) {
+                const float z = (-0.0028f + 0.0012f * static_cast<float>(l)) * k;
+                b.capsule(vec3(0.0011f * x * k, -0.0012f * k, z), vec3(0.0018f * x * k, -0.0026f * k, z + 0.0010f * k * static_cast<float>(l)),
+                          0.00035f * k, 0.00025f * k, solid(dark));
+            }
+            if (!male && rng.chance(bumble ? 0.5f : 0.6f)) b.sphere(vec3(0.002f * x, -0.0026f, 0.0011f) * k, 0.0008f * k, solid(pollen), false);
+        }
+        d.add("body", b.build(), -1, vec3(0));
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        const float x = static_cast<float>(side);
+        // Wing: a flat oval pointing out and back from the root on the thorax.
+        const vec2 dir = glm::normalize(vec2(0.6f * x, 0.8f));
+        const float len = (bumble ? 0.0042f : 0.0048f) * k, wid = (bumble ? 0.0011f : 0.0012f) * k;
+        Sculpt w(sp.modelVoxel, s, vec3(-0.008f, -0.001f, -0.002f) * k, vec3(0.008f, 0.001f, 0.008f) * k);
+        w.fill(vec3(-len, -0.0003f * k, -len), vec3(len, 0.0003f * k, len), [&](vec3 p) -> u16 {
+            const float along = p.x * dir.x + p.z * dir.y, across = -p.x * dir.y + p.z * dir.x;
+            if (along < 0) return 0;
+            const float u = along / len - 0.5f, v = across / wid;
+            return u * u * 4.0f + v * v <= 1.0f ? wing : u16(0);
+        });
+        d.add(side < 0 ? "wing_l" : "wing_r", w.build(), 0, vec3(0.0006f * x, 0.0018f, -0.0022f) * k * s);
+    }
+    if (bumble) d.m.label = male ? "Drohne" : age == Age::Baby ? "kleine Arbeiterin" : age == Age::Juvenile ? "Arbeiterin" : "Koenigin";
+    else d.m.label = male ? "Drohne" : age == Age::Baby ? "Jungbiene" : "Arbeiterin";
+}
+
 void buildRemains(Draft& d, const SpeciesDef& sp, Rng& rng) {
     constexpr float VOXEL = 0.018f;
     Palette& pal = d.m.palette;
@@ -2339,6 +2416,7 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
         else if (sp.body == "fish") buildFish(d, sp, rng, male, age, vs);
         else if (sp.body == "bat") buildBat(d, sp, rng, male, age, vs);
         else if (sp.body == "firefly") buildFirefly(d, sp, rng, male, age, vs);
+        else if (sp.body == "bee" || sp.body == "bumblebee") buildBee(d, sp, rng, male, age, vs);
         else if (sp.body == "hedgehog") buildHedgehog(d, sp, rng, male, age, vs);
         else if (sp.body == "badger") buildBadger(d, sp, rng, male, age, vs);
         else throw std::runtime_error("creatures.json: unbekannter Koerperbau '" + sp.body + "' bei " + sp.id);
@@ -3002,6 +3080,16 @@ void poseBat(const CreatureModel& m, const AnimState& an, std::vector<PartPose>&
     if (const int b = m.find("body"); b >= 0) p[static_cast<size_t>(b)].r = rx(an.bodyPitch);
 }
 
+void poseBee(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
+    // Flying: a blur of fast beats up and down; sitting on a flower: wings lie back over the abdomen.
+    const bool sits = an.speed < 0.04f;
+    const float beat = sits ? 0.0f : 0.7f * std::sin(an.phase);
+    const float fold = sits ? 0.55f : 0.0f;
+    if (const int l = m.find("wing_l"); l >= 0) p[static_cast<size_t>(l)].r = rz(-beat) * ry(fold);
+    if (const int r = m.find("wing_r"); r >= 0) p[static_cast<size_t>(r)].r = rz(beat) * ry(-fold);
+    if (const int b = m.find("body"); b >= 0) p[static_cast<size_t>(b)].r = rx(an.bodyPitch);
+}
+
 void poseFirefly(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
     // The light swells and fades slowly (phase), never quite out.
     if (const int l = m.find("lamp"); l >= 0) p[static_cast<size_t>(l)].scale = vec3(0.55f + 0.45f * (0.5f + 0.5f * std::sin(an.phase)));
@@ -3196,6 +3284,7 @@ void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& 
     else if (sp.body == "fish") poseFish(m, an, p);
     else if (sp.body == "bat") poseBat(m, an, p);
     else if (sp.body == "firefly") poseFirefly(m, an, p);
+    else if (sp.body == "bee" || sp.body == "bumblebee") poseBee(m, an, p);
     out.resize(m.parts.size());
     const float toVox = 1.0f / m.voxel;
     for (size_t i = 0; i < m.parts.size(); ++i) {
