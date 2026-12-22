@@ -34,7 +34,7 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Noise (FastNoise2-Wrapper), WorldGenerator, World (Clipmap-Streaming, Edits, Raycast),
                  Atmosphere (AtmosphereState = Wetter, WeatherController: Voreinstellungen, Tagesablauf, Überblendung),
                  WorldMap (Kartenkacheln je Ebene, rein CPU, für Ingame-Karte und --map),
-                 Landscape (Landschaftsräume mit Charakter, D-G23),
+                 Landscape (Landschaftsräume mit Charakter, D-G23), Stands (Waldbestände, Urwald, D-G31),
                  Caves (Höhlenschicht, Untergrundbiome, Höhlendeko; Eingänge in CaveEntrances, D-H1, `assets/caves.json`;
                  Tiefenschichten und 3D-Großregionen D-H2, Testszene `scenes/caves.json`), CaveFeatures (Tropfsteine, Kristalle,
                  Pilze … an weltweiten Ankern, D-H4; Kammern mit eigenem Charakter und Herzstück, Wandbewuchs, `rooms`, D-H5,
@@ -141,6 +141,11 @@ assets/          JSON-Daten (siehe README)
   (`vegetation`, `cover`, `add`), Mikrobiome (`patches`), Orte (`places`), Sand und Bestandsalter; Grenzen sind breite
   Übergänge. Karte `--map-layer region`, `inspect` zeigt den Raum. Nur mit Planetenkarte.
   Nur ein Dorf (Mühlbach, `villages.single` + `singleName`), sonst Zivilisation nur als Ruinen.
+* **Waldbestände** (D-G31, `engine/world/Stands.cpp`, `biomes.json` → `stands`): Mosaik aus Beständen (60–400 m) mit vorherrschender
+  Baumart, Alter, Dichte und Bodenstreu nach Standort und Landschaftsraum; Ebenen `pole` und `giant` in `vegetationLayers`.
+  Urwald (`primeval_forest`, `primeval_taiga`) als Mikrobiom, häufiger an Steilhängen; uralte Bäume (`*_veteran`, Generatoren
+  `tree_veteran`, `tree_conifer_veteran`) auch einzeln in Wäldern und Wiesen. Karte `--map-layer stands`, `inspect`, Szene
+  `scenes/stands.json`. Nur mit Planetenkarte.
 * **Bergland** (D-G24, `massifHeight`, `planet.relief`): Täler/Rücken 3–10 km, 25 m (Ebene) bis 1800 m (Hochgebirge) nach
   Planetenhöhe und Hochlandzonen; Talnetz auf der Nulllinie des Rauschens, Grate nur oben. Altes Gebirgsrauschen × 0,2;
   Fels/Schnee aus Klima und Steilheit (`cliffSlope` je Biom). Testbilder hoher Berge mit Standardeinstellungen, nicht

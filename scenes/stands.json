@@ -1,0 +1,15 @@
+{
+  "//": "Waldbestaende, Urwald und uralte Baeume (D-G31): einzelne alte Eichen auf der Wiese, Buchen-Urwald (Stammfuss, Lichtung, Kronendach), Nadelurwald bei Muehlbach, Bestandsmosaik am Hang. Mit Standardeinstellungen ansehen, headless.json zeigt die Baeume grob.",
+  "size": [960, 540],
+  "defaults": { "hour": 11, "debugView": 0 },
+  "shots": [
+    { "name": "uralte_eiche", "pos": [-389, 265.9, -1855], "look": [0.0, 14.0] },
+    { "name": "uralte_eiche_krumm", "pos": [-515, 270.7, -1610], "look": [0.0, 14.0] },
+    { "name": "urwald_buche", "pos": [-1528.1, 287.4, -692.5], "look": [20.0, 4.0] },
+    { "name": "urwald_lichtung", "pos": [-1572, 295.6, -690], "look": [0.0, 12.0] },
+    { "name": "urwald_oben", "pos": [-1558, 328.4, -560], "look": [0.0, -20.0] },
+    { "name": "nadelurwald", "pos": [-16, 251.1, -1150], "look": [20.0, 2.0] },
+    { "name": "nadelurwald_oben", "pos": [-16, 289.2, -1040], "look": [0.0, -18.0] },
+    { "name": "mosaik_oben", "pos": [-2300, 390.8, 6500], "look": [20.0, -18.0] }
+  ]
+}
