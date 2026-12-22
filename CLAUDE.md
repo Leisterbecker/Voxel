@@ -170,6 +170,9 @@ assets/          JSON-Daten (siehe README)
   Voxel windabwärts verschoben (`swayVoxel` in trace.glsl, Windfeld D-W7); Bricks mit `BRICK_SWAY`-Bit tragen im
   Voxelwort die Höhe über dem Pflanzenfuß, Binding 25 die beweglichen Zellen; `settings.json` → `renderer.windSway`.
   Körper drücken Pflanzen weg und treten sie nieder (D-R5, Interaktionskarte D-W8 `interactionAt`).
+* Feine Voxelhalme (D-R17, `bladeVoxel` in trace.glsl): bis `renderer.grassBlades.range` (18 m) erscheinen Materialien mit
+  `"blades": true` als dünne Halme je Voxelspalte, stufenlos gebogen von einem Wellenmuster, das mit den Böen zieht;
+  Lichtstrahlen gehen anteilig durch (`grassBlades.light`). Range 0 = ganze Voxel (D-R4). `worldgen.ground.grassKinks` aus.
 * Schnee als Höhenfeld (D-R6, `shaders/snow.glsl`): Säulen je Ebene-0-Spalte über dem ersten festen Nicht-Pflanzen-
   Voxel, Höhe aus `snowDepthAt` (Spuren sind Rinnen); Bodenkarte, Oberfläche, Maxima in Bindings 28–30, nur bei
   Schnee aktiv (`snow_surface.comp`, `snow_max.comp` im Slot „sky“), Schnitt im Primärstrahl vor dem Voxeltreffer;

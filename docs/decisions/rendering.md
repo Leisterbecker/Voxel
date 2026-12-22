@@ -368,3 +368,33 @@ Wunsch der Höhlen-Sitzung (große Höhlen wirken schwarz), Entscheidung des Nut
   bleiben fast schwarz**: Basalt wirft nur 2,5 % des Lichts zurück (Stein 20 %), Lava hat Leuchtdichte 0,95 (Laterne 2,7).
   Das ist eine Frage von Materialfarben und Leuchtstärken, nicht der Belichtung.
 * Test: `stats` nennt Belichtung und Lichtanteil, `fill <x y z> <r> <material>` setzt eine Materialkugel (z. B. Lava).
+
+## D-R17 – Feine Voxelhalme
+Rückmeldung des Nutzers: Das Gras im Wind (D-R4) wirkt wie Rauschen. Drei Ursachen: Halme springen in ganzen Voxeln
+(höchstens 2), jede 0,4-m-Spalte schwingt in eigenem Zufallstakt, und über einem Knick im Halm beginnt die
+Höhenzählung neu (der obere Teil blieb stehen).
+* **Form**: Bis `renderer.grassBlades.range` (18 m) sehen Primärstrahlen in Ebene 0 Grasvoxel (`materials.json` →
+  `"blades": true`: Gras, Samenstände, Seggen, Schilf) als bis zu 5 dünne Halme je Voxelspalte (`bladeVoxel`,
+  trace.glsl), 1,4–2,6 cm breit, in Scheiben von einem Viertelvoxel. Wurzel, Spitze und Länge je Halm aus einem Hash.
+  Die Voxeldaten bleiben unverändert; dahinter und in groben Ebenen gelten weiter ganze Voxel (über ¼ der Reichweite
+  gestreut übergeblendet). Andere Pflanzen (Blumen, Farn) behalten ihr Voxel, gleiten aber mit.
+* **Bewegung**: Jede Scheibe verschiebt sich stufenlos (∝ Höhe^1,5, sanft auf 1,95 Voxel begrenzt). Der Takt kommt aus
+  einem Wellenmuster, das mit den Böen zieht (`grassWave`: 4 ebene Wellen, 1,4–4,6 m lang, Periode 64 m, dadurch
+  überall auf der Welt genau) – Büschel neigen sich gemeinsam. Wegdrücken und Niedertreten wie in D-R5.
+* **Gerade Halme**: `worldgen.json` → `ground.grassKinks` ist jetzt aus; die Halme neigen sich selbst.
+* **Licht**: Halme nehmen das Licht der Wiese (Normale nach oben, zum Boden hin dunkler) und mitteln es über das
+  Büschel (`SURFACE_GRASS` in `sameSurface`) statt je Fläche. Licht-, Schatten- und Abprallstrahlen sehen weiter ganze
+  Voxel, ein Grasvoxel lässt sie aber mit `grassBlades.light` (65 %) zufällig durch, gemittelt ergibt das Halbschatten.
+  Gebogene Pflanzen werden in ihrer Ruhelage beleuchtet (`Hit.bend`), sonst verschatten sich verschobene Blumen am
+  unverschobenen Voxel selbst. Schnee liegt auf Halmen nur als leichte Schicht.
+* **Kantenglättung**: Bewegte Halme melden ihre Lage im letzten Bild (wie Instanzen); schärfer wurde das Bild dadurch
+  nicht messbar.
+* **Skripte**: Böen und Pflanzenzeit stehen dort still (`Sky::update`, `windSwayTime` 0), sonst wären Vergleichsbilder nie
+  gleich.
+* **Kosten** (lavapipe, 640×360, Wiese füllt mehr als das halbe Bild, Werte des letzten Bildes, abwechselnd): Raymarch
+  131 → 285 ms (Wiederholung 184 → 356 ms), also gut das Doppelte, übrige Pässe gleich. Zerlegung: Nachbarhalme suchen kostete fast die Hälfte des Aufschlags (jetzt
+  werden erst die möglichen Spalten gesammelt), der Rest sind Strahlen, die zwischen den Halmen weiterlaufen (Halme
+  schließen sich deshalb nach 3 durchquerten Grasvoxeln). **Auf echter GPU noch nicht gemessen.**
+* Test: `renderer.windSway.time` mit `renderer.windSway.timeStep` (feste Zeit je Bild) für Bewegungsaufnahmen, `stats`
+  nennt die Zeiten je Pass des letzten Bildes; `renderer.grassBlades.range 0` = altes Blockgras.
+* Grenzen: Schatten am Boden folgen der Bewegung nicht; Bäume und Büsche bewegen sich noch nicht.

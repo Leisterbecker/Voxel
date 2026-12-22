@@ -38,8 +38,7 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     vec4 instances;      // x: dynamic voxel instances in the instance buffer (instances.glsl, D-R3), y: groups
     vec4 sway;           // plants in the wind (trace.glsl, D-R4): x: strength (0 = off), y: range (level-0 voxels),
                          //    z: lean, w: flutter (m of bend per m/s of wind and m^2 of height above the plant's base)
-    vec4 swayTime;       // x: animation time of the plants (s), y: range of the thin blades (level-0 units,
-                         // 0 = off, D-R17), zw: drift of their wave pattern (m)
+    vec4 swayTime;       // x: animation time of the plants (s)
     vec4 snowRelief;     // snow height field (snow.glsl, D-R6): x: snow material, y: 1 = on, z: fade width (columns),
                          //    w: shadow range of the relief (level-0 units, D-R7)
     vec4 waterFx;        // water in motion (waterfx.glsl, D-R10): x: fall speed (m/s), y: foam rate (1/s), z: mist
@@ -51,6 +50,9 @@ layout(std140, set = 0, binding = 1) uniform Frame {
                          //    phase from the phenology per altitude (D-R13)
     vec4 litter;         // leaf litter (D-R15): x: strength (0 = off), y: canopy map texel (m), z: leaf size (m),
                          //    w: litter depth (m) for full cover
+    vec4 grass;          // thin blades (D-R17): x: range (level-0 units, 0 = off), y: share of light rays a grass voxel
+                         //    lets through, zw: drift of the wave pattern since the last frame (m)
+    vec4 grassDrift;     // drift of its broad (xy) and small (zw) waves relative to the render origin (m, wrapped)
 } U;
 
 layout(std430, set = 0, binding = 2) readonly buffer GridBuffer { uint gridSlots[]; };

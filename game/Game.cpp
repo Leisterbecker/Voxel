@@ -209,7 +209,10 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         renderer_.leafLitterDepth = ll->value("fullDepth", renderer_.leafLitterDepth);
     }
     renderer_.lightThreshold = rs.value("lightThreshold", renderer_.lightThreshold);
-    renderer_.grassBlades = rs.value("grassBlades", renderer_.grassBlades);
+    if (const auto gb = rs.find("grassBlades"); gb != rs.end() && gb->is_object()) {
+        renderer_.grassBlades = gb->value("range", renderer_.grassBlades);
+        renderer_.grassLight = gb->value("light", renderer_.grassLight);
+    }
     if (const auto ws = rs.find("windSway"); ws != rs.end() && ws->is_object()) {
         renderer_.windSway = ws->value("strength", renderer_.windSway);
         renderer_.windSwayRange = ws->value("range", renderer_.windSwayRange);
@@ -836,7 +839,10 @@ int Game::run() {
     if (!options_.script.empty()) console_->execute("exec " + options_.script.generic_string());
     if (!scene_.is_null())
         for (const std::string& line : compileScene()) console_->execute(line);
-    if (automated || scripted_) animTime_ = 0.0f; // identical images in repeated runs
+    if (automated || scripted_) {
+        animTime_ = 0.0f; // identical images in repeated runs
+        if (renderer_.windSwayTime < 0.0f) renderer_.windSwayTime = 0.0f; // plants in the wind as well
+    }
     const double scriptTimeout = scene_.is_object() ? scene_.value("timeout", 3600.0) : 3600.0;
 
     // Main loop phases for the profiler (stacked in the frame graph, see ProfilerView).

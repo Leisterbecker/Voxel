@@ -31,6 +31,8 @@ Hit snowAsHit(SnowHit s, vec3 ro, vec3 rd) {
     h.steps = 0;
     h.shift = ivec3(0);
     h.blade = -1.0;
+    h.bend = vec2(0.0);
+    h.motion = vec2(0.0);
     return h;
 }
 
@@ -64,7 +66,9 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     }
     Material mat = materials[h.mat];
     uint features = U.flags.x;
-    vec3 offsetPos = pos + n * (0.02 * s);
+    // Light rays meet plants at rest (whole voxels): start them where this point is without the wind (D-R17).
+    vec3 restPos = pos - vec3(h.bend.x, 0.0, h.bend.y);
+    vec3 offsetPos = restPos + n * (0.02 * s);
 
     // Sun with a jittered direction inside the sun's disc: averaged over frames this gives penumbrae.
     float ndl = max(dot(n, U.sunDir.xyz), 0.0);
@@ -73,7 +77,7 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     if (shadow > 0.0) shadow *= snowShadow(offsetPos, coneDir(U.sunDir.xyz, sample2(1u), U.lighting.x));
     vec3 sun = U.sunColor.rgb * U.sunDir.w * ndl * shadow;
 
-    float ao = (features & FEATURE_AO) != 0u ? voxelAO(h.level, h.voxel, h.normal, pos / s) : 1.0;
+    float ao = (features & FEATURE_AO) != 0u && !blade ? voxelAO(h.level, h.bend != vec2(0.0) ? h.voxel - h.shift : h.voxel, h.normal, restPos / s) : 1.0;
     if (blade) ao = mix(0.45, 1.0, smoothstep(0.0, 0.3, h.blade));
     if ((features & FEATURE_AO) != 0u && h.mat == uint(U.snowRelief.x)) ao *= snowAO(pos); // grooves in the snow (D-R7)
     // Indirect light: one cosine-weighted ray per pixel and frame. A miss returns the sky, a hit the sunlit or
@@ -98,6 +102,7 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     float footprint = h.t * U.camPos.w * 2.0 * U.camForward.w / float(U.flags.w);
     o.albedo = litterAlbedo(o.albedo, h.mat, worldMeters, n, footprint);
     SurfaceWeather sw = surfaceWeather(worldMeters, n, uint(mat.params.y), U.camPos.w * s);
+    if (blade) sw.snow *= mix(0.1, 0.5, smoothstep(0.1, 0.5, h.blade)); // a light dusting, more towards the tips
     if (h.mat == uint(U.snowRelief.x) && snowReliefOn()) {
         // Snow height field (D-R6): the column is snow all over (sides too); pressed snow keeps its tint.
         sw = SurfaceWeather(0.0, 1.0, 0.0, A.snow.x > 1e-3 ? clamp(snowTrackAt(worldMeters) / A.snow.x, -1.0, 1.0) : 0.0);
@@ -309,6 +314,8 @@ void main() {
                 sh.direct -= sh.albedo * U.sunColor.rgb * (U.sunDir.w * ndl * vis);
             }
         }
+        // Bent plants move: like instances they leave the point of the last frame, for the reprojection (D-R17).
+        surf.xz -= h.motion;
         writeOutputs(surf, sh.albedo, h.t, sh.direct, sh.light, lightW(sh));
     }
 }

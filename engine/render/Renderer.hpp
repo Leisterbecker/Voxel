@@ -69,8 +69,7 @@ struct FrameUniforms {
     vec4 instances;      // dynamic voxel instances (filled by the Renderer, D-R3): x: count, y: groups, zw: unused
     vec4 sway;           // plants in the wind (filled by the Renderer, D-R4): x: strength (0 = off), y: range
                          // (level-0 voxels), z: lean per m/s, w: flutter per m/s
-    vec4 swayTime;       // x: animation time of the plants (s), y: range of the thin blades (level-0 units,
-                         // 0 = off, D-R17), zw: drift of their wave pattern (m)
+    vec4 swayTime;       // x: animation time of the plants (s)
     vec4 snowRelief;     // snow as a height field (filled by the Renderer, D-R6): x: snow material, y: 1 = on,
                          // z: fade-out width at the window border (level-0 columns), w: shadow range
                          // of the snow relief (level-0 units, 0 = off, D-R7)
@@ -84,6 +83,9 @@ struct FrameUniforms {
                          // from the phenology per altitude in the atmosphere block (D-R13)
     vec4 litter;         // leaf litter (filled by the Renderer, D-R15): x: strength (0 = off), y: canopy map texel (m),
                          // z: leaf size (m), w: litter depth (m) for full cover
+    vec4 grass;          // thin blades (filled by the Renderer, D-R17): x: range (level-0 units, 0 = off), y: share of
+                         // light rays a grass voxel lets through, zw: drift of the wave pattern since the last frame (m)
+    vec4 grassDrift;     // drift of its broad (xy) and small (zw) waves relative to the render origin (m, wrapped)
 };
 
 // One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.
@@ -149,7 +151,9 @@ public:
     // Plants bending in the wind (D-R4): strength (0 = off), range in meters, lean and flutter (bend per m/s of
     // wind and m^2 of height above the plant's base, in meters).
     float windSway = 1.0f, windSwayRange = 40.0f, windSwayLean = 0.05f, windSwayFlutter = 0.03f;
-    float grassBlades = 0.0f; // m around the camera with thin grass blades (D-R17), 0 = whole voxels everywhere
+    // Thin grass blades (D-R17): m around the camera (0 = whole voxels everywhere), share of the light a grass voxel
+    // lets through there.
+    float grassBlades = 18.0f, grassLight = 0.65f;
     float windSwayStep = 0.0f; // s added to a fixed windSwayTime every frame (recordings of the motion)
     float windSwayTime = -1.0f; // >= 0: fixed animation time (scripts, recordings), else the frame time
     // Snow as a height field over the voxel tops (D-R6, shaders/snow.glsl): 0 = off (snow only shaded).
@@ -282,6 +286,7 @@ private:
     u32 seasonCount_ = 0;
     std::vector<vec4> foliageWindows_; // distinct foliage windows of the deciduous materials (D-R12)
     Image snowGround_, snowSurface_, snowMax_; // snow height field (D-R6, shaders/snow.glsl)
+    dvec2 grassDrift_{0.0};                    // drift of the grass waves in the last frame (m, D-R17)
     Image canopyMap_;                          // deciduous crowns seen from above, for the leaf litter (D-R15)
     AtmosphereUniforms atmosphere_{};
     bool historyValid_ = false;

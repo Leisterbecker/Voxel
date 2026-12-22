@@ -97,7 +97,7 @@
     "trailDepth": 0.1, "rutDepth": 0.14, "puddleDepth": 0.08, "puddleShare": 0.14, "vergeWidth": 0.7, "stoneChance": 0.025,
     "//3": "D-G9: old paths on slopes sink into hollow lanes: depth in m, width factor of the cut, coarse slope range from none to full depth.",
     "//4": "D-R17: grassKinks: tall blades step sideways by whole voxels (true, block grass) or stand straight (false, for thin blades, renderer.grassBlades).",
-    "grassKinks": true,
+    "grassKinks": false,
     "hollowWayDepth": 1.3, "hollowWayWidth": 1.8, "hollowWaySlope": [0.07, 0.25]
   },
   "site": {
