@@ -71,7 +71,8 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  Hand aus `assets/items.json`, D-P2; benutzbare Objekte mit Taste E, `Usable`/Anbieter, Tasten in
                  `assets/input.json`, D-P3; Inventar (Tab) und Auswahlmenü, D-P4; Portalschreine: Netz, Menü, Reise,
                  Quellen `ShrineSource` für worldgen/caves, Platzhalter `shrine test`, D-P5; Modi Überleben/Kreativ
-                 (`player.mode`), Schnellleiste, Abbauen sammelt Materialgruppen aus `assets/mining.json`, D-P6)
+                 (`player.mode`), Schnellleiste, Abbauen sammelt Materialgruppen aus `assets/mining.json`, D-P6; alle Tasten
+                 als Aktionen je Spieler `PlayerActions` aus `assets/input.json`, Gamepad, D-P7)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,

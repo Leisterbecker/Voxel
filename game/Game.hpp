@@ -14,6 +14,7 @@
 #include "player/ChoiceMenu.hpp"
 #include "player/Shrines.hpp"
 #include "player/Mining.hpp"
+#include "player/Gamepad.hpp"
 #include "WeatherEnvironment.hpp"
 #include "Inspector.hpp"
 #include "creatures/CreatureSystem.hpp"
@@ -280,7 +281,12 @@ private:
     // Usable objects and key bindings (D-P3, game/player/PlayerGame.cpp)
     player::InteractionSystem interaction_;
     player::InputMap inputMap_;
-    void updateInteraction(const Input& in, float dt);
+    // Keys, mouse and gamepad -> actions of the player entity (D-P7, D28): every player system reads those
+    std::unique_ptr<player::Gamepad> gamepad_;
+    bool usingGamepad_ = false; // prompts show gamepad buttons
+    void updatePlayerActions(const Input& in, float dt);
+    std::string promptKey(const std::string& action) const;
+    void updateInteraction(float dt);
     void drawInteractionUi(float dt);
     void appendPlayerInstances(std::vector<VoxelInstance>& out); // body, held items, test props
     // Inventory and choice menu (D-P4)
@@ -320,7 +326,7 @@ private:
     void selectHotbar(int index);
     MaterialId heldBuildMaterial() const; // AIR = nothing in the left hand
     float editCursorRadius() const;       // voxels
-    void updateSurvivalEditing(const Input& in);
+    void updateSurvivalEditing();
     void drawHotbar();
     std::unique_ptr<MapView> map_;
     std::unique_ptr<UserSettings> userSettings_; // personal settings, interactive runs only (D-T8)
