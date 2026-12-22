@@ -517,6 +517,46 @@ bool stepSegment(Motion& m, Transform& tr, float dt) {
 }
 } // namespace
 
+bool CreatureSystem::present(const SpeciesDef& sp, const CreatureContext& ctx, u64 group) const {
+    // Each group has a fixed threshold: as the curve falls in autumn the groups leave one after the other, in spring
+    // they come back in the same order.
+    return !sp.migrates() || hashToFloat(hashCombine(group, 0x316)) < sp.presence(ctx.season);
+}
+
+bool CreatureSystem::depart(entt::registry& reg, const CreatureContext& ctx, entt::entity e) {
+    auto& c = reg.get<Creature>(e);
+    const SpeciesDef& sp = cfg_.species[c.species];
+    auto& m = reg.get<Motion>(e);
+    auto& tr = reg.get<Transform>(e);
+    const double toV = 1.0 / voxelSize_;
+    auto leave = [&] {
+        c.caught = true; // removed at the end of the update like a catch
+        caught_.push_back(e);
+        return true;
+    };
+    if (sp.locomotor != Locomotor::Bird) // on foot: slips away where nobody sees it
+        return glm::length(flat(tr.position - ctx.player)) * voxelSize_ > 40.0 ? leave() : false;
+    if (m.departing == 1) {
+        if (m.moving && m.mode != Motion::Mode::Air) return false; // finish the hop first
+        // Up and away to the south (+z), a little to either side, out of sight.
+        const double a = (hashToFloat(hashCombine(c.seed, 0x50D)) - 0.5) * 1.2;
+        const dvec3 to = tr.position + dvec3(std::sin(a) * 180.0, 35.0, std::cos(a) * 180.0) * toV;
+        const double dist = glm::length(to - tr.position) * voxelSize_;
+        m.mode = Motion::Mode::Air;
+        m.landing = Motion::Mode::Air;
+        m.departing = 2;
+        tr.yaw = static_cast<float>(std::atan2(to.x - tr.position.x, -(to.z - tr.position.z)));
+        beginSegment(m, tr.position, to, static_cast<float>(dist / std::max(sp.speed(Gait::Fly), 1.0f)), static_cast<float>(8.0 * toV));
+        playSound(reg, e, "flap");
+    }
+    auto& an = reg.get<CreatureAnim>(e).state;
+    const dvec3 before = tr.position;
+    if (stepSegment(m, tr, ctx.dt)) return leave();
+    const dvec3 v = tr.position - before;
+    an.bodyPitch = static_cast<float>(std::atan2(v.y, std::max(flatLen(v), 1e-6)));
+    return true;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Dispatch and shared parts
 // ---------------------------------------------------------------------------------------------------------------
@@ -526,6 +566,7 @@ void CreatureSystem::act(entt::registry& reg, const CreatureContext& ctx, entt::
     const SpeciesDef& sp = cfg_.species[c.species];
     auto& b = reg.get<Brain>(e);
     if (b.action < 0) return;
+    if (reg.get<Motion>(e).departing && depart(reg, ctx, e)) return;
     if (ctx.world->hasIce() && (sp.swims || sp.wades || sp.locomotor == Locomotor::Hopper || sp.locomotor == Locomotor::Swimmer)) {
         // The water froze around it (D-W25): up onto the ice, which is ground now.
         auto& m = reg.get<Motion>(e);

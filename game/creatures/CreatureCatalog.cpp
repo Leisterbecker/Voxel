@@ -193,6 +193,24 @@ int writeCreatureCatalog(const std::filesystem::path& dir, const std::string& fi
         renderSheet(tiles, sp.modelVoxel, file, static_cast<int>(sp.variants));
         log::info("Creature catalog: {} ({} Varianten, {:.0f} KB Modelle): {}", file, models.size(), voxels / 1024.0, labels);
 
+        // Antler cycle (D-C23): a few males per row: hard, growing in velvet, full in velvet, cast.
+        if (sp.antlers.has) {
+            std::vector<CatalogTile> sheet;
+            int rows = 0;
+            for (const CreatureModel& m : models) {
+                if (m.winter || m.antlerStage > 0 || m.antlers[0] < 0 || rows >= 4) continue;
+                ++rows;
+                for (int st = 0; st <= 3; ++st) {
+                    const CreatureModel& v = st == 0 ? m : models[static_cast<size_t>(m.antlers[st - 1])];
+                    computePose(sp, v, AnimState{}, pose);
+                    sheet.push_back({composePose(v, pose), &v.palette});
+                }
+            }
+            const std::string af = (dir / (sp.id + "_antlers.bmp")).string();
+            renderSheet(sheet, sp.modelVoxel, af, 4);
+            log::info("Creature catalog: {} (je Zeile: hart, Bast wachsend, Bast, abgeworfen)", af);
+        }
+
         // Things at the home (lodge and stumps have their own voxel sizes: one sheet per kind).
         for (const char* kind : {"lodge", "stump", "remains"}) {
             std::vector<CatalogTile> sheet;

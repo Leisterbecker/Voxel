@@ -1,0 +1,61 @@
+{
+  "//": "Wracks und versunkene Ruinen E3 (D-U6): Kogge in 20 m Tiefe vor der Küste, versunkener Turm, Kahn im See.",
+  "size": [
+    960,
+    540
+  ],
+  "defaults": {
+    "hour": 12,
+    "debugView": 0
+  },
+  "shots": [
+    {
+      "name": "wrack_kogge",
+      "pos": [
+        8687.4,
+        -17.5,
+        1526.5
+      ],
+      "look": [
+        180,
+        -12
+      ]
+    },
+    {
+      "name": "wrack_kogge_seite",
+      "pos": [
+        8676.0,
+        -14.0,
+        1539.7
+      ],
+      "look": [
+        90,
+        -22
+      ]
+    },
+    {
+      "name": "turm_meer",
+      "pos": [
+        9786.0,
+        -11.0,
+        -152.9
+      ],
+      "look": [
+        90,
+        -20
+      ]
+    },
+    {
+      "name": "kahn_see",
+      "pos": [
+        -1013.5,
+        267.6,
+        -1160.5
+      ],
+      "look": [
+        90,
+        -55
+      ]
+    }
+  ]
+}

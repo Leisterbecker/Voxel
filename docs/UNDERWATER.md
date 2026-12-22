@@ -52,6 +52,9 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
 - **E2** (D-U5): Küstenmeer mit Fels-, Sand- und Mischgrund, Tang und Riesentang, Seegras, Muschelbänken, Riffen und
   Rippeln. Testszene `scenes/sea.json`. Offen: Schelf vor dem Start (worldgen).
 
+- **E3** (D-U6): Wracks (Kogge, Langschiff, Kahn), Ruinen (Turm, Säulenhalle, Kirchturm), Treibgut, Schatztruhe;
+  `underwaterFindsNear`. Testszene `scenes/wrecks.json`.
+
 ## Etappen (vom Nutzer gewählt, 22.12.)
 
 E0 Auslagerung (bitgleich) + Testwerkzeuge → E1 Seen und Flüsse unter Wasser → E2 kühles Küstenmeer (Seegras, Tang,

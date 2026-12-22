@@ -231,3 +231,20 @@ Ottern und Fröschen wird bei jedem Sinnestakt geprüft, weil er sonst als Ziel 
 Wasser-Aktionen sind ohne offenes Wasser nicht wählbar, wie bisher schon beim Frosch. Biber unter dem Eis, Eislöcher und Frösche im
 Schlamm am Grund wären natürlicher, brauchen aber Sicht unter Eis und Wasser; das kommt mit den Fischen.
 
+## D-C23 – Geweih im Jahreslauf: gebackene Stufen statt verformbarer Teile
+Abwurf, Bast und Fegen sind wie das Winterfell (D-C19) zusätzliche gebackene Modelle desselben Tiers: Das Modell bekommt die Stufe in
+`appearance.antlerStage`, die Bastfarben kommen aus einem eigenen Zufallsstrom, damit Körper, Fell und Geweihform in jeder Stufe gleich
+bleiben. Ein Geweih als eigener, skalierbarer Teil hätte weniger Speicher gekostet, aber Bast ist nicht nur kürzer: dicker, ohne helle
+Enden, mit späten Enden. Gebacken werden nur männliche Tiere ab Jungtier, je Fell drei Stufen; das kostet beim Reh und Hirsch je etwa
+6–7 MB Modelle, registriert beim Renderer wird nur, was gezeichnet wird. Die Zeiten stehen als vier Jahresphasen in `antlerCycle`; jedes
+Tier liegt nach seinem Seed etwas früher oder später. Die Brunft braucht dafür keine Regel: Zur Brunft sind die Geweihe gefegt.
+
+## D-C24 – Zugvögel: Anwesenheit je Gruppe aus einer Jahreskurve
+Ob ein Zugvogel da ist, entscheidet keine Simulation der Reise, sondern eine Kurve `presence` über die Jahresphase und ein fester
+Schwellwert je Gruppe (aus dem Gruppenschlüssel). Damit bleibt die Besiedlung deterministisch: Dieselbe Zelle zur selben Jahreszeit hat
+dieselben Vögel, im Herbst ziehen die Gruppen nacheinander ab und kommen im Frühling in derselben Reihenfolge zurück. Abziehende Vögel
+fliegen sichtbar nach Süden davon und werden dann wie ein Fang entfernt; das Abheben ist der einzige Moment, den der Spieler sehen kann.
+Ankunft braucht keinen eigenen Flug: Zellen werden ohnehin neu besiedelt, wenn der Spieler wiederkommt. Der Kuckuck ist der erste Zugvogel,
+weil er mit dem vorhandenen Vogelverhalten auskommt und man ihn hört, bevor man ihn sieht; deshalb wird er wie der Bussard von weit her
+besiedelt (`farSeen`). Brutparasitismus (Eier in fremden Nestern) fehlt, weil es noch keine Nester der Singvögel gibt.
+

@@ -186,6 +186,16 @@ struct SpeciesDef {
     int stepsPerCycle = 0; // 0 = silent feet
     float stepGain = 0.5f, stepPitch = 1.0f, stepMinSpeed = 0.25f, stepRustle = 0.6f;
     nlohmann::json appearance;
+    // Antlers through the year (D-C23), year phases (0 midwinter): cast, growing in velvet from `grow`, full size in velvet
+    // from `full`, velvet rubbed off at `clean`; each animal up to `spread` earlier or later.
+    struct AntlerCycle {
+        bool has = false;
+        float cast = 0.19f, grow = 0.23f, full = 0.5f, clean = 0.6f, spread = 0.04f;
+        int stageAt(float season, float personal) const; // 0 hard, 1 growing, 2 full in velvet, 3 cast; personal 0..1
+    } antlers;
+    // Migrants (D-C24): share of the groups present over the year phase; empty = always all.
+    Curve presence;
+    bool migrates() const { return !presence.points.empty(); }
     std::unordered_map<std::string, std::string> sounds; // key -> sound event name
     std::vector<ActionDef> actions;
     DietDef diet;

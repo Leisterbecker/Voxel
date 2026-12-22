@@ -1,6 +1,7 @@
 #include "Species.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 namespace game::creatures {
@@ -247,6 +248,16 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.hop.maxRise = h.value("maxRise", s.hop.maxRise);
         }
         s.appearance = js.value("appearance", nlohmann::json::object());
+        for (const auto& pt : js.value("presence", nlohmann::json::array())) s.presence.points.emplace_back(pt.at(0).get<float>(), pt.at(1).get<float>());
+        if (js.contains("antlerCycle")) {
+            const auto& ac = js.at("antlerCycle");
+            s.antlers.has = true;
+            s.antlers.cast = ac.value("cast", s.antlers.cast);
+            s.antlers.grow = ac.value("grow", s.antlers.grow);
+            s.antlers.full = ac.value("full", s.antlers.full);
+            s.antlers.clean = ac.value("clean", s.antlers.clean);
+            s.antlers.spread = ac.value("spread", s.antlers.spread);
+        }
         if (js.contains("sounds"))
             for (const auto& [k, v] : js.at("sounds").items()) s.sounds[k] = v.get<std::string>();
         for (const auto& ja : js.at("actions")) {
@@ -327,6 +338,15 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         }
     }
     return c;
+}
+
+int SpeciesDef::AntlerCycle::stageAt(float season, float personal) const {
+    auto frac = [](float x) { return x - std::floor(x); };
+    const float d = frac(season - cast - (personal - 0.5f) * 2.0f * spread); // time since this animal cast its antlers
+    if (d < frac(grow - cast)) return 3;
+    if (d < frac(full - cast)) return 1;
+    if (d < frac(clean - cast)) return 2;
+    return 0;
 }
 
 } // namespace game::creatures
