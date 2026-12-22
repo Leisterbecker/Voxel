@@ -411,7 +411,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [ ] Untergrundseen und Höhlenflüsse mit Wasser; Lava trifft Wasser; Hitze und Schaden (braucht Lebenspunkte)
 - [x] Eingänge über Wasser: Bachschwinden und Schlucklöcher mit Höhlenbach, Wasserfällen und Höhlensee, Seegrotten,
       Unterwasserhöhlen mit Luftkammer (D-H3, Wunsch des Nutzers)
-- [ ] Orte und Bauwerke unter der Erde: Spuren, Orte, Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
+- [x] Spuren und kleine Orte: Lager, letzte Rast, Höhlenmalerei, Fossilien, Wegzeichen … (D-H13, Wunsch des Nutzers)
+- [ ] Orte und Bauwerke unter der Erde: Orte, Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)
 - [x] E0: Unterwassercode und -daten in eigene Dateien (`Underwater.cpp`, `assets/underwater.json`, D-U1), bitgleich

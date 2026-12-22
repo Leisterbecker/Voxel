@@ -1,0 +1,17 @@
+{
+  "//": "Spuren und kleine Orte in Hoehlen (D-H13), Plaetze aus docs/history/caves/tools/placefind.cpp. --settings scenes/headless.json.",
+  "size": [960, 540],
+  "defaults": { "hour": 12, "debugView": 0 },
+  "shots": [
+    {"name": "camp", "pos": [-119.85, 209.75, -12.15], "look": [-90.0, -31.0]},
+    {"name": "last_rest", "pos": [-137.7, 65.65, -19.19], "look": [30.0, -18.0]},
+    {"name": "painting", "pos": [41.76, 182.35, -92.86], "look": [-135.0, 3.0]},
+    {"name": "offering", "pos": [-144.48, 123.95, 79.82], "look": [135.0, -37.0]},
+    {"name": "den", "pos": [-127.4, 227.75, 35.84], "look": [15.0, -31.0]},
+    {"name": "diggings", "pos": [-130.05, 39.55, 97.15], "look": [-90.0, -11.0]},
+    {"name": "silk_cocoon", "pos": [-156.5, 6.05, 159.64], "look": [15.0, 25.0]},
+    {"name": "fossils", "pos": [-143.83, 69.85, -64.2], "look": [-120.0, -29.0]},
+    {"name": "basket", "pos": [-149.64, 158.65, -51.1], "look": [60.0, -42.0]},
+    {"name": "cairn", "pos": [-158.95, 182.15, -108.36], "look": [165.0, -37.0]}
+  ]
+}

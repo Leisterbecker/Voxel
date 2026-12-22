@@ -186,6 +186,186 @@
       { "type": "hidden", "label": "Verborgene Kammer", "size": [3, 8], "height": [3, 8], "layers": { "upper": 0.35, "halls": 0.35, "abyss": 0.35, "core": 0.3, "under": 0.35 } }
     ]
   },
+  "places": {
+    "//": "Spuren und kleine Orte in Hoehlen (D-H13): je Zelle cell [Breite, Hoehe] m hoechstens ein Ort (chance), Wegzeichen auf einem eigenen Raster (markCell, markChance) zeigen auf einen Ort in der Naehe. kinds: weight, depth m, radius = ebener Platz m, room = freie Hoehe m, wall = steht an einer Wand, biomes = nur dort (Faktor) oder not = dort nicht; parts = Teile aus structures.json (count, distance m, chance, wall); picture = Bilder auf dem Fels aus patterns (materials fuer die Ziffern 1-3, pixel = Voxel je Bildpunkt, height m ueber dem Boden).",
+    "cell": [24, 14], "chance": 0.8, "markCell": [17, 12], "markChance": 0.09,
+    "patterns": {
+      "bison": [
+        "......1111........",
+        "....11111111......",
+        "..11111111111111..",
+        ".11111111111111111",
+        "111111111111111111",
+        "1.111111111111111.",
+        "..11111111111111..",
+        "...11.11....11.1..",
+        "...1..1.....1..1..",
+        "...1..1.....1..1.."
+      ],
+      "mammoth": [
+        ".....1111.........",
+        "...11111111.......",
+        "..1111111111111...",
+        ".1111111111111111.",
+        ".1111111111111111.",
+        "11.11111111111111.",
+        "1..11111111111111.",
+        "1.1111111111111.1.",
+        "1.1.111.11.111....",
+        ".1..111.11.111....",
+        "....111.11.111...."
+      ],
+      "deer": [
+        "1.1...1.1.......",
+        ".11...11........",
+        "..1111..........",
+        "...111..........",
+        "..11111.........",
+        "....111.........",
+        "....111111111...",
+        "....11111111111.",
+        "....1111111111..",
+        "....1.1....1.1..",
+        "....1.1....1.1..",
+        "....1.1....1.1.."
+      ],
+      "horse": [
+        "..11............",
+        ".11111..........",
+        "1111111.........",
+        "...11111111111..",
+        "...111111111111.",
+        "...11111111111.1",
+        "...1.1.....1.1..",
+        "...1.1.....1.1..",
+        "..1..1....1..1.."
+      ],
+      "hunter": [
+        "..22.....2",
+        "..22....2.",
+        "...2...2..",
+        ".222222...",
+        "2..2......",
+        "...22.....",
+        "..2..2....",
+        ".2....2..."
+      ],
+      "hand": [
+        ".1.1.1.",
+        ".1.1.1.",
+        ".1.1.11",
+        "11111.1",
+        "1111111",
+        ".11111.",
+        ".11111.",
+        "..111.."
+      ],
+      "sun": [
+        "1...1...1",
+        ".1.....1.",
+        "...111...",
+        "..1...1..",
+        "1.1.1.1.1",
+        "..1...1..",
+        "...111...",
+        ".1.....1.",
+        "1...1...1"
+      ],
+      "tally": [
+        "1.1.1.1.1..1.1.1.1.1..1.1.",
+        "1.1.1.111..1.1.1.111..1.1.",
+        "1.1.111.1..1.1.111.1..1.1.",
+        "1.111.1.1..1.111.1.1..1.1.",
+        "111.1.1.1..111.1.1.1..1.1."
+      ],
+      "arrow": [
+        ".......1...",
+        "........1..",
+        "11111111111",
+        "........1..",
+        ".......1..."
+      ],
+      "scratches": [
+        "1..1..1....",
+        "1..1..1....",
+        ".1..1..1...",
+        ".1..1..1...",
+        "..1..1..1..",
+        "..1..1..1..",
+        "...1..1..1.",
+        "......1..1."
+      ],
+      "ammonite": [
+        "....11111....",
+        "..112222211..",
+        ".12211111221.",
+        ".12112221121.",
+        "121122.12112.",
+        "12112..112121",
+        "1211222211121",
+        ".12111111121.",
+        ".112222222112",
+        "..1111111122.",
+        "......112222.",
+        ".......1111.."
+      ],
+      "fish": [
+        "1...............11..",
+        "11...1.1.1.1.1.1221.",
+        ".11..1.1.1.1.1.12212",
+        "..11111111111111222.",
+        ".11..1.1.1.1.1.1221.",
+        "11...1.1.1.1.1.1221.",
+        "1...............11.."
+      ],
+      "skull": [
+        "...1111111......",
+        "..112222211111..",
+        ".11222222222221.",
+        ".12..222222..22.",
+        ".12..2222222222.",
+        ".1222222222.2.2.",
+        "..1122222111111.",
+        "...1112211......"
+      ],
+      "spine": [
+        "1..1..1..1..1..1..1..1..",
+        "1..1..1..1..1..1..1..1..",
+        ".22222222222222222222222",
+        ".1..1..1..1..1..1..1..1.",
+        ".1..1..1..1..1..1..1..1.",
+        "..1..1..1..1..1..1..1..."
+      ],
+      "fern_print": [
+        ".....1.....",
+        "..1..1..1..",
+        "...1.1.1...",
+        "....111....",
+        ".1...1...1.",
+        "..1..1..1..",
+        "...1.1.1...",
+        "....111....",
+        "1....1....1",
+        ".1...1...1.",
+        "..11.1.11..",
+        "....111....",
+        ".....1.....",
+        ".....1....."
+      ]
+    },
+    "kinds": [
+      {"name": "camp", "label": "Verlassenes Lager", "weight": 2.4, "depth": [4, 170], "radius": 1.5, "room": 2.4, "not": ["ash_caves", "basalt_halls", "frost_basalt", "insect_hive", "magma_depths", "obsidian_fields", "sulfur_caves"], "parts": [{"structures": ["cave_firepit"]}, {"structures": ["cave_bedroll"], "count": [1, 2], "distance": [1.5, 2.1]}, {"structures": ["cave_supplies"], "distance": [1.8, 2.6], "chance": 0.75}, {"structures": ["cave_belongings"], "distance": [1.3, 2.2], "chance": 0.7}, {"structures": ["cave_lantern"], "distance": [0.9, 1.6], "chance": 0.6}]},
+      {"name": "last_rest", "label": "Letzte Rast", "weight": 1.0, "depth": [10, 900], "radius": 0.9, "room": 2.0, "wall": true, "parts": [{"structures": ["cave_sitting"], "wall": true}, {"structures": ["cave_lantern"], "wall": true, "distance": [0.8, 1.1]}, {"structures": ["cave_belongings"], "wall": true, "distance": [1.1, 1.6], "chance": 0.5}], "picture": {"patterns": ["tally"], "materials": ["gypsum"], "count": [1, 1], "pixel": [1, 1], "height": [1.0, 1.4], "chance": 0.6}},
+      {"name": "painting", "label": "Höhlenmalerei", "weight": 2.2, "depth": [4, 70], "radius": 1.0, "room": 2.4, "wall": true, "biomes": {"stone_caves": 1, "dripstone_caves": 1, "root_caves": 0.6, "sand_caves": 2, "mossy_caves": 0.4, "gypsum_caves": 0.7}, "parts": [{"structures": ["cave_firepit"], "distance": [1.4, 2.2], "chance": 0.35}], "picture": {"patterns": ["bison", "mammoth", "deer", "horse", "hunter", "hunter", "hand", "hand", "sun"], "materials": ["rust_rock", "charcoal"], "count": [4, 7], "pixel": [1, 2], "height": [0.6, 1.3]}},
+      {"name": "offering", "label": "Opferstelle", "weight": 0.7, "depth": [8, 260], "radius": 1.1, "room": 2.2, "not": ["ash_caves", "basalt_halls", "frost_basalt", "insect_hive", "magma_depths", "obsidian_fields", "sulfur_caves"], "parts": [{"structures": ["cave_offerings"]}, {"structures": ["cave_cairn"], "count": [1, 3], "distance": [1.3, 2.0], "chance": 0.6}]},
+      {"name": "den", "label": "Bau eines Raubtiers", "weight": 1.8, "depth": [4, 60], "radius": 1.1, "room": 1.6, "biomes": {"root_caves": 1.5, "stone_caves": 1.2, "mossy_caves": 1, "dripstone_caves": 0.6, "jungle_caves": 1.2, "sand_caves": 0.5}, "parts": [{"structures": ["cave_nest"]}, {"structures": ["cave_bones"], "count": [1, 2], "distance": [1.6, 2.4]}], "picture": {"patterns": ["scratches"], "materials": ["stone_light"], "count": [2, 4], "pixel": [1, 1], "height": [0.3, 0.9], "chance": 0.7}},
+      {"name": "fossils", "label": "Fossilienwand", "weight": 0.9, "depth": [12, 320], "radius": 0.7, "room": 2.4, "wall": true, "biomes": {"stone_caves": 1.4, "dripstone_caves": 1.2, "sand_caves": 1, "gypsum_caves": 0.7, "crystal_caves": 0.5, "mossy_caves": 0.6, "frozen_caves": 0.5}, "picture": {"patterns": ["ammonite", "ammonite", "fish", "fish", "skull", "spine", "fern_print"], "materials": ["bone_dark", "bone"], "count": [3, 6], "pixel": [1, 2], "height": [0.4, 1.4]}},
+      {"name": "diggings", "label": "Schürfstelle", "weight": 0.8, "depth": [12, 420], "radius": 1.1, "room": 2.0, "wall": true, "not": ["insect_hive", "magma_depths", "root_caves"], "parts": [{"structures": ["cave_tools"], "wall": true}, {"structures": ["cave_supplies"], "wall": true, "distance": [1.5, 2.2], "chance": 0.5}, {"structures": ["cave_lantern"], "distance": [0.9, 1.4], "chance": 0.6}]},
+      {"name": "silk_cocoon", "label": "Beute einer Spinne", "weight": 0.45, "depth": [20, 320], "radius": 0.8, "room": 2.8, "wall": true, "biomes": {"stone_caves": 1.4, "dripstone_caves": 0.6, "insect_hive": 1.5, "crystal_caves": 0.5, "jungle_caves": 0.8}, "parts": [{"structures": ["cave_cocoon"], "wall": true}, {"structures": ["cave_bones"], "distance": [1.0, 1.6], "chance": 0.8}]},
+      {"name": "basket", "label": "Korb eines Pilzsammlers", "weight": 0.6, "depth": [8, 260], "radius": 0.7, "room": 1.9, "biomes": {"mushroom_forest": 2.5, "root_caves": 0.7, "glow_grotto": 1.0, "mossy_caves": 0.4}, "parts": [{"structures": ["cave_basket"]}, {"structures": ["cave_lantern"], "distance": [0.7, 1.2], "chance": 0.5}]},
+      {"name": "cairn", "label": "Wegzeichen", "mark": true, "weight": 1, "depth": [4, 900], "radius": 0.6, "room": 1.8, "not": ["magma_depths"], "parts": [{"structures": ["cave_cairn"]}], "picture": {"patterns": ["arrow"], "materials": ["gypsum"], "count": [1, 1], "pixel": [1, 1], "onFloor": true}}
+    ]
+  },
   "underground": [
     {
       "//": "layers: Gewicht je Tiefenschicht (D-H2). climates (D-H8): Faktor je Klima darueber (ice, tundra, boreal, continental, oceanic, subtropics, steppe, desert, savanna, rainforest; nicht genannte = other, sonst 0; ohne climates ueberall 1), gilt bis zum Lavaguertel. window (D-H9): Faktor in und um kalte Fenster, windowOnly: nur dort. surfaceAffinity: Gewichtsfaktor 1 + Wert unter dem Oberflaechenbiom, nimmt bis affinityDepth m ab. rock (D-H4): layers = Gesteinsbaender an Wand und Decke (thickness m), patches = Muster der Groesse scale m, pattern: spots (Flecken, share = Anteil), streak (Schlieren die Wand hinab), vein (Adern, share = Breite), speckle (Punkte), cracks (Risse, share = Breite), pebbles (eingebackene Steine), band (alte Wasserlinie, level = von/bis m zur Raummitte). features (D-H4): Formen auf Boden/Decke; materials = [Haupt, Zweitfarbe, Detail], size = [kleinste, groesste] m (kleine haeufig), chance je Ankerpunkt des kleinen (1,3 m) oder grossen Rasters (large, 3,6 m). on = floor/ceiling/wall, wo eine Form mehrere Flaechen kann. rooms (D-H5): Charaktere der Kammern; Materialien und rock ersetzen die des Bioms (rock.add ergaenzt Muster), features kommen zuerst, die des Biomes bleiben mit Faktor keep (everywhere = immer voll), density = Spanne der Haeufigkeit, centre = hoechstens ein Herzstueck in der Raummitte. liquid: Fluessigkeit in den Seen (Spiegel siehe belt.lava).",
