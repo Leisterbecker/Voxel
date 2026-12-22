@@ -376,7 +376,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       Bauen; Gegenstände als Daten (`assets/items.json`) (D-P2)
 - [x] Interaktionstaste E und Schnittstelle für benutzbare Objekte (ECS `Usable` + Anbieter), Hervorhebung und Hinweis;
       Tastenbelegung nach Aktionen in `assets/input.json` (D-P3)
-- [ ] Restliche Tasten nach `input.json`, Gamepad (SDL3)
+- [x] Alle Spielertasten als Aktionen je Spielerentität nach `input.json`, Gamepad (SDL3) (D-P7, D28)
 - [x] Portalschreine, Teil player (D-P5): Netz (Erwecken zu Fuß, Urpaar, Sockel, beidseitige Verbindungen), Menü mit
       Zielen und Steinen, lose Steine aufheben, Kompass im Inventar, Reise mit Blende und Nachladen; Platzhalter `shrine test`
 - [ ] Portalschreine: echte Schreine und Steinfundorte von worldgen/caves/underwater über `ShrineSource`; Warp und
