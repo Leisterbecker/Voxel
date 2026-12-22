@@ -365,7 +365,10 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       Schaukeln im Wasser, Flugneigung (D-P1)
 - [x] Werkzeug in der rechten Hand, Baumaterial als Block in der linken, Ausholen und Schlag beim Abbauen, Stoß beim
       Bauen; Gegenstände als Daten (`assets/items.json`) (D-P2)
-- [ ] Steuerung frei belegbar (`assets/input.json`), Gamepad (SDL3), Interaktionstaste
+- [x] Interaktionstaste E und Schnittstelle für benutzbare Objekte (ECS `Usable` + Anbieter), Hervorhebung und Hinweis;
+      Tastenbelegung nach Aktionen in `assets/input.json` (D-P3)
+- [ ] Restliche Tasten nach `input.json`, Gamepad (SDL3)
+- [ ] Portalschreine (`docs/ideas/portalschreine.md`): Schrein als Anbieter, Auswahlmenü, Steine im Inventar, Teleport
 - [ ] Klettern und Leitern
 - [ ] Aussehen anpassen (Farben, Haare, Kleidung), Varianten für NPCs
 - [ ] Inventar: Gegenstände (`assets/items.json`), Stapel, Schnellleiste; Abbauen gibt Material, Bauen verbraucht es;

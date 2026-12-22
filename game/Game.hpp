@@ -7,6 +7,8 @@
 #include "Player.hpp"
 #include "player/PlayerCamera.hpp"
 #include "player/Items.hpp"
+#include "player/Interaction.hpp"
+#include "player/InputMap.hpp"
 #include "WeatherEnvironment.hpp"
 #include "Inspector.hpp"
 #include "creatures/CreatureSystem.hpp"
@@ -259,6 +261,12 @@ private:
     std::string rightHandItem_ = "pickaxe";                // player.rightHand ("" = empty)
     bool leftHandBlock_ = true;                            // player.leftHandBlock: the build material in the left hand
     void updateHeldItems();
+    // Usable objects and key bindings (D-P3, game/player/PlayerGame.cpp)
+    player::InteractionSystem interaction_;
+    player::InputMap inputMap_;
+    void updateInteraction(const Input& in);
+    void drawInteractionUi(float dt);
+    void appendPlayerInstances(std::vector<VoxelInstance>& out); // body, held items, test props
     std::unique_ptr<MapView> map_;
     std::unique_ptr<UserSettings> userSettings_; // personal settings, interactive runs only (D-T8)
     double userSettingsTimer_ = 0.0;

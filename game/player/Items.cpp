@@ -61,7 +61,8 @@ ItemDef parseItem(const nlohmann::json& j) {
     std::vector<Shape> shapes;
     for (const auto& s : j.at("shapes")) {
         Shape sh;
-        sh.color = colorIndex(s.at("color").get<std::string>());
+        const std::string cname = s.at("color").get<std::string>();
+        sh.color = cname == "none" ? u16(0) : colorIndex(cname); // "none" carves (hollows, openings)
         if (s.contains("box")) {
             sh.a = glm::min(toVec3(s.at("box").at(0)), toVec3(s.at("box").at(1)));
             sh.b = glm::max(toVec3(s.at("box").at(0)), toVec3(s.at("box").at(1)));
