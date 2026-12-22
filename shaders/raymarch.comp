@@ -113,6 +113,9 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
         flags &= ~MAT_LIQUID; // it gets wet and carries snow like the ground
     }
     SurfaceWeather sw = surfaceWeather(worldMeters, n, flags, U.camPos.w * s);
+    // The rim of snow on side faces belongs to the top voxel only: a wall going on above has none (the precipitation map
+    // is too coarse to tell at its edge, which striped gables and chimneys).
+    if (n.y < 0.5 && sw.snow > 0.0 && (materialFlags(voxelAt(h.level, h.voxel + ivec3(0, 1, 0))) & MAT_SOLID) != 0u) sw.snow = 0.0;
     if (blade) sw.snow *= mix(0.1, 0.5, smoothstep(0.1, 0.5, h.blade)); // a light dusting, more towards the tips
     if (h.mat == uint(U.snowRelief.x) && snowReliefOn()) {
         // Snow height field (D-R6): the column is snow all over (sides too); pressed snow keeps its tint.
