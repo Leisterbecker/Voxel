@@ -9,10 +9,10 @@ namespace {
 
 constexpr std::array<const char*, static_cast<size_t>(Input::Count)> INPUT_NAMES = {
     "threat", "alarm", "hunger", "fatigue", "daylight", "rain", "temperature", "inWater", "nearWater", "onTree",
-    "onGround", "groupDistance", "young", "male", "random", "hour", "nearMud", "wallowNeed", "prey", "predator", "heardAlarm"};
+    "onGround", "groupDistance", "young", "male", "random", "hour", "nearMud", "wallowNeed", "prey", "predator", "heardAlarm", "season", "rival"};
 
-constexpr std::array<const char*, 12> ACTION_NAMES = {"idle", "wander", "forage", "alert", "flee",  "rest",
-                                                      "call", "follow", "climb", "perch", "wallow", "hunt"};
+constexpr std::array<const char*, 13> ACTION_NAMES = {"idle", "wander", "forage", "alert", "flee",  "rest",
+                                                      "call", "follow", "climb", "perch", "wallow", "hunt", "spar"};
 constexpr std::array<const char*, 8> GAIT_NAMES = {"stand", "walk", "hop", "trot", "run", "fly", "swim", "climb"};
 
 template <size_t N> int indexOf(const std::array<const char*, N>& names, const std::string& s, const char* what) {
@@ -112,6 +112,12 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         s.thinkHz = p.value("thinkHz", s.thinkHz);
         s.senseHz = p.value("senseHz", s.senseHz);
     }
+    if (j.contains("biomes")) {
+        const auto& jb = j.at("biomes");
+        c.wooded = jb.value("wooded", std::vector<std::string>{});
+        for (const auto& [name, like] : jb.at("like").items())
+            for (const auto& [known, w] : like.items()) c.biomeLike[name].emplace_back(known, w.get<float>());
+    }
     if (j.contains("materials")) {
         c.trunkPatterns = j.at("materials").value("trunk", std::vector<std::string>{});
         c.foliagePatterns = j.at("materials").value("foliage", std::vector<std::string>{});
@@ -154,6 +160,15 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         }
         s.density = js.value("density", s.density);
         if (js.contains("group")) s.group = ivec2(js["group"][0].get<int>(), js["group"][1].get<int>());
+        for (const auto& jh : js.value("herds", nlohmann::json::array())) {
+            SpeciesDef::HerdDef h;
+            h.id = jh.at("id").get<std::string>();
+            h.weight = jh.value("weight", h.weight);
+            if (jh.contains("male")) h.male = ivec2(jh["male"][0].get<int>(), jh["male"][1].get<int>());
+            if (jh.contains("female")) h.female = ivec2(jh["female"][0].get<int>(), jh["female"][1].get<int>());
+            for (const auto& pt : jh.value("season", nlohmann::json::array())) h.season.points.emplace_back(pt.at(0).get<float>(), pt.at(1).get<float>());
+            s.herds.push_back(std::move(h));
+        }
         s.homeRadius = js.value("homeRadius", s.homeRadius);
         s.perchHeight = readVec2(js, "perchHeight", s.perchHeight);
         s.wingBeat = js.value("wingBeat", s.wingBeat);

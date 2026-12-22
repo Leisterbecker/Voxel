@@ -174,6 +174,7 @@ int runCreatureTest(const LaunchOptions& options) {
             std::vector<std::string> w;
             for (std::string x; ws >> x;) w.push_back(x);
             if (w.size() >= 3 && w[0] == "set" && w[1] == "creatures.ignorePlayer") creatures.ignorePlayer = w[2] == "1";
+            else if (w.size() >= 3 && w[0] == "set" && w[1] == "creatures.season") creatures.seasonOverride = std::stof(w[2]);
             else if (w.size() >= 3 && w[0] == "creature" && w[1] == "do")
                 log::info("Creature test: {} Tiere {}", creatures.forceAction(registry, ctx, w[2], w.size() >= 4 ? w[3] : "", w.size() >= 5 ? std::stof(w[4]) : 60.0f), w[2]);
             else if (!w.empty()) log::info("Creature test: --exec '{}' ignoriert", cmd);
@@ -264,6 +265,7 @@ int runCreatureTest(const LaunchOptions& options) {
         log::info("  {}:{}", sp, line);
     }
     for (const auto& s : creatures.soundCounts()) log::info("  Klang {}.{}: {}x", s.species, s.sound, s.count);
+    if (creatures.sparFights() > 0) log::info("  Kaempfe unter Rivalen: {}", creatures.sparFights());
     for (const auto& cc : creatures.catchCounts()) log::info("  Fang: {} -> {} {}x", cc.hunter, cc.prey, cc.count);
     if (const auto& hs = creatures.homeStats(); hs.searches > 0)
         log::info("  Heim-Orte: {} Suchen ({:.2f} ms im Mittel, max {:.2f}), {} gefunden ({} unter Wurzeln/Totholz/Steinen), {}x hineingeschlüpft",

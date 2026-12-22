@@ -32,6 +32,8 @@ enum class Sex : u8 { Female, Male };
 struct CreatureModel {
     std::string label;      // e.g. "Bock (Gabler)"
     int sexIndex = 0;       // into SpeciesDef::sexes
+    bool winter = false;    // winter coat (appearance.winter) of the model that names it as `twin`
+    int twin = -1;          // same animal in its winter coat, -1: none
     std::string prop; // not an animal but something at its home: "lodge", "stump"
     Age age = Age::Adult;
     float voxel = 0.02f;    // m per model voxel
@@ -44,7 +46,7 @@ struct CreatureModel {
 };
 
 // Animation state written by the creature systems and turned into a pose per body plan.
-enum class PoseKind : u8 { Stand, Move, Forage, Alert, Rest, Call, Fly, Climb, Swim, Jump, Wallow, Dabble };
+enum class PoseKind : u8 { Stand, Move, Forage, Alert, Rest, Call, Fly, Climb, Swim, Jump, Wallow, Dabble, Spar };
 struct AnimState {
     PoseKind pose = PoseKind::Stand;
     float phase = 0.0f;  // gait cycle (radians), advanced by the speed

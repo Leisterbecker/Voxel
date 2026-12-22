@@ -289,6 +289,7 @@ public:
     };
     Probe probe(dvec3 posVoxels) const;
     const std::string& biomeName(int index) const { return surface_[index].name; }
+    int parentBiome(int index) const { return rootBiome(index); } // micro-biomes: the biome they belong to
     std::vector<PointOfInterest> pointsOfInterest(dvec3 center, double radiusVoxels) const;
     // Kinds pointsOfInterest() can return as (kind, label), for search lists (D-T7): the POI definitions of
     // worldgen.json, then village, spring, waterfall, mesa and cave.
