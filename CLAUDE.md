@@ -37,7 +37,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Landscape (Landschaftsräume mit Charakter, D-G23),
                  Caves (Höhlenschicht, Untergrundbiome, Höhlendeko; Eingänge in CaveEntrances, D-H1, `assets/caves.json`;
                  Tiefenschichten und 3D-Großregionen D-H2, Testszene `scenes/caves.json`), CaveFeatures (Tropfsteine, Kristalle,
-                 Pilze … an weltweiten Ankern, D-H4), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
+                 Pilze … an weltweiten Ankern, D-H4; Kammern mit eigenem Charakter und Herzstück, Wandbewuchs, `rooms`, D-H5,
+                 Testszene `scenes/cave_rooms.json`), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
                  Underwater (alles unter dem Wasserspiegel: Grund, Unterwasserbiome, Flora, Fundorte; D-U1,
                  `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
@@ -175,6 +176,9 @@ assets/          JSON-Daten (siehe README)
   Voxel windabwärts verschoben (`swayVoxel` in trace.glsl, Windfeld D-W7); Bricks mit `BRICK_SWAY`-Bit tragen im
   Voxelwort die Höhe über dem Pflanzenfuß, Binding 25 die beweglichen Zellen; `settings.json` → `renderer.windSway`.
   Körper drücken Pflanzen weg und treten sie nieder (D-R5, Interaktionskarte D-W8 `interactionAt`).
+* Feine Voxelhalme (D-R17, `bladeVoxel` in trace.glsl): bis `renderer.grassBlades.range` (18 m) erscheinen Materialien mit
+  `"blades": true` als dünne Halme je Voxelspalte, stufenlos gebogen von einem Wellenmuster, das mit den Böen zieht;
+  Lichtstrahlen gehen anteilig durch (`grassBlades.light`). Range 0 = ganze Voxel (D-R4). `worldgen.ground.grassKinks` aus.
 * Schnee als Höhenfeld (D-R6, `shaders/snow.glsl`): Säulen je Ebene-0-Spalte über dem ersten festen Nicht-Pflanzen-
   Voxel, Höhe aus `snowDepthAt` (Spuren sind Rinnen); Bodenkarte, Oberfläche, Maxima in Bindings 28–30, nur bei
   Schnee aktiv (`snow_surface.comp`, `snow_max.comp` im Slot „sky“), Schnitt im Primärstrahl vor dem Voxeltreffer;
@@ -255,6 +259,13 @@ assets/          JSON-Daten (siehe README)
   `frontCloudsAt`/`frontMoreAt` (aus, wenn die Umgebung flach ist); CPU: `WeatherController::state()` gilt am Ort,
   `base()` für die Region. Bei manuellem Wetter aus. Test ohne GPU: `--orography karte.bmp --pos x,0,z [--weather name]`;
   Befehl `lift [x z]`, Variablen `orography.*`.
+* Talnebel (D-W24, `engine/world/ValleyFog.*`): Höhe der Nebeloberfläche je Tal (64 × 64 × 64 m um den Spieler, Talboden +
+  Tiefe nach Relief und `fogValley`), Leser `fogTopAt(xz)` (atmosphere.glsl); entsteht in klaren, ruhigen Nächten und
+  löst sich nach Sonnenaufgang auf. `fog.valleys 0` = alte waagerechte Schicht. Dunst zählt ab `hazeBase()` (Region).
+* Eis und Raureif (D-W25, `engine/world/Frost.hpp`, `shaders/ice.glsl`, `weather.json` → `simulation.ice`): Eisdicke je
+  Höhenstufe auf der Wasseroberfläche (Zustand, keine Voxeländerung), trägt ab 6 cm (`World::blocks`/`isIce`). Wasser hat
+  drei Materialien (`water` stehend, `water_flow`, `water_warm`; Feld `"freeze"`) → auf Wasser mit `isLiquid` prüfen.
+  Test: `--weather frost`, `set weather.ice 0.2`, `set weather.frost 1`; `--weather-test` druckt Eis und Reif je Tag.
 * Phänologie (D-W17, `engine/world/Phenology.*`, `weather.json` → `simulation.phenology`): Laub, Herbstfärbung, Blüte,
   braunes Gras, Laubstreu als reine Funktion aus Jahreskurve der Temperatur, Höhe und Trockenheit (Gradtage);
   8 Höhenstufen im Atmosphären-Block, Leser `phenologyAt(höhe, streuung, …)` (atmosphere.glsl), CPU `WeatherSim::phenology`.

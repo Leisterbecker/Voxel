@@ -18,7 +18,7 @@ namespace vox {
 
 struct AtmosphereState {
     // Haze (aerosols): aerial perspective near the ground, also thickens the sky's Mie scattering.
-    float hazeDensity = 0.0006f; // extinction per meter at sea level
+    float hazeDensity = 0.0002f; // extinction per meter at the region's ground (climate datum, D-W24)
     float hazeFalloff = 0.012f;  // 1/m: density decays with altitude
     vec3 hazeTint{1.0f};
     // Ground fog: constant up to `fogTop` above the valley floor around the camera, exponential decay above.
@@ -26,6 +26,7 @@ struct AtmosphereState {
     float fogTop = 15.0f;    // meters above the valley floor
     float fogFalloff = 0.15f; // 1/m above the top
     float fogNoise = 0.5f;   // patchiness 0..1
+    float fogValley = 0.3f;  // 0..1: how far fog has filled the valleys (D-W24); flat country keeps fogTop
     vec3 fogTint{1.0f};
     // Clouds: one layer; the type weights blend puffy cumulus, flat stratus and thin, high cirrus.
     float cloudCover = 0.35f;   // 0..1
@@ -56,6 +57,8 @@ struct AtmosphereState {
     float snowLine = 10000.0f;
     float snowLineCover = 0.0f;
     float snowDepth = 0.0f; // m of snow on open ground (D-W10: tracks, sinking in) // snow cover 0..1 above the snow line (precipitation fell as snow up there)
+    float ice = 0.0f;       // m of ice on still water (D-W25); the simulation knows it per altitude (FrostProfile)
+    float frost = 0.0f;     // hoarfrost 0..1
 };
 
 AtmosphereState lerp(const AtmosphereState& a, const AtmosphereState& b, float t);

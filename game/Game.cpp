@@ -209,6 +209,10 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         renderer_.leafLitterDepth = ll->value("fullDepth", renderer_.leafLitterDepth);
     }
     renderer_.lightThreshold = rs.value("lightThreshold", renderer_.lightThreshold);
+    if (const auto gb = rs.find("grassBlades"); gb != rs.end() && gb->is_object()) {
+        renderer_.grassBlades = gb->value("range", renderer_.grassBlades);
+        renderer_.grassLight = gb->value("light", renderer_.grassLight);
+    }
     if (const auto ws = rs.find("windSway"); ws != rs.end() && ws->is_object()) {
         renderer_.windSway = ws->value("strength", renderer_.windSway);
         renderer_.windSwayRange = ws->value("range", renderer_.windSwayRange);
@@ -581,6 +585,7 @@ void Game::drawWeatherUi() {
         changed |= ImGui::SliderFloat("Nebelhoehe", &s.fogTop, 0.0f, 80.0f, "%.0f m");
         changed |= ImGui::SliderFloat("Nebel-Abfall", &s.fogFalloff, 0.01f, 1.0f, "%.2f /m");
         changed |= ImGui::SliderFloat("Nebelflecken", &s.fogNoise, 0.0f, 1.0f, "%.2f");
+        changed |= ImGui::SliderFloat("Talnebel", &s.fogValley, 0.0f, 1.0f, "%.2f");
         changed |= ImGui::ColorEdit3("Nebelfarbe", &s.fogTint.x, ImGuiColorEditFlags_NoInputs);
         changed |= ImGui::SliderFloat("Bedeckung", &s.cloudCover, 0.0f, 1.0f, "%.2f");
         changed |= ImGui::SliderFloat("Wolkendichte", &s.cloudDensity, 0.0f, 1.0f, "%.2f");
@@ -835,7 +840,10 @@ int Game::run() {
     if (!options_.script.empty()) console_->execute("exec " + options_.script.generic_string());
     if (!scene_.is_null())
         for (const std::string& line : compileScene()) console_->execute(line);
-    if (automated || scripted_) animTime_ = 0.0f; // identical images in repeated runs
+    if (automated || scripted_) {
+        animTime_ = 0.0f; // identical images in repeated runs
+        if (renderer_.windSwayTime < 0.0f) renderer_.windSwayTime = 0.0f; // plants in the wind as well
+    }
     const double scriptTimeout = scene_.is_object() ? scene_.value("timeout", 3600.0) : 3600.0;
 
     // Main loop phases for the profiler (stacked in the frame graph, see ProfilerView).
@@ -916,6 +924,18 @@ int Game::run() {
             sky_.setOrography(weather_.orography(), weather_.base().humidity);
             weather_.update(dt, hour_);
             sky_.setFrontProfile(weather_.frontProfile(hour_), dvec2(p.x, p.z));
+            // Fog gathers in the valleys (D-W24).
+            valleyFog_.update(dvec2(p.x, p.z),
+                              [gen = generator_.get()](float* out, dvec2 c, int n, float spacing) {
+                                  VOX_PROFILE_SCOPE("Talnebel");
+                                  gen->surfaceHeights(out, c, n, spacing);
+                              },
+                              [this](std::function<void()> job) { jobs_->submit(-0.5f, std::move(job), "Talnebel"); });
+            const AtmosphereState& w = weather_.state();
+            fogTopHere_ = fogBase_ + w.fogTop;
+            const bool pools = w.fogDensity > 0.0f && fogValleys_ && valleyFog_.surface(fogTopHere_, w.fogTop, w.fogValley);
+            sky_.setValleyFog(pools ? &valleyFog_ : nullptr);
+            if (pools) fogTopHere_ = valleyFog_.topAt(dvec2(p.x, p.z), fogTopHere_);
             // Sun path by season (D-W14): the simulation's calendar, also when it does not drive the weather.
             if (const WeatherSim* sim = weather_.simulation(); sim && sim->loaded()) {
                 const double t = weather_.gameTime(hour_);
@@ -924,6 +944,15 @@ int Game::run() {
                 sky_.setPhenology(sim->phenologyProfile(t), sim->phenologyParams(), sim->drought()); // D-W17
             }
         }
+        // Ice and hoarfrost (D-W25): per altitude from the simulation, otherwise the state's values everywhere.
+        FrostProfile frost;
+        if (const WeatherSim* sim = weather_.simulation(); sim && sim->loaded()) {
+            frost = sim->frostProfile();
+            frost.base += climateDatum_;
+        }
+        if (weather_.source() != WeatherController::Source::Simulation) frost.fill(weather_.state().ice, weather_.state().frost);
+        sky_.setFrost(frost);
+        world_->setFrost(frost);
         // Colors over the year (D-R11): the calendar's season; fixed in scripts and screenshots (like the cloud
         // animation) at midsummer, where the curves give the materials' own colors. renderer.season overrides.
         // Deciduous trees follow the phenology of their altitude (D-R13) whenever the phase comes from the calendar;
@@ -1003,6 +1032,7 @@ int Game::run() {
                 const float depth = sky_.snowDepthAt(body.position * vs);
                 const float knee = static_cast<float>(body.height * vs) * 0.3f;
                 loco.groundSpeed = 1.0f - 0.55f * glm::smoothstep(0.0f, std::max(knee, 0.05f), depth);
+                loco.iceGrip = glm::mix(0.12f, 0.8f, glm::smoothstep(0.005f, 0.04f, depth)); // bare ice is slippery (D-W25)
             }
         }
         updateMovement(registry_, *world_, *materials_, voxelSize_, dt); // player and creatures

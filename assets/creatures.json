@@ -32,7 +32,7 @@
       "speeds": { "walk": 1.1, "trot": 3.0, "run": 10.5, "turn": 4.0 },
       "habitat": { "biomes": { "forest": 1.0, "birch_forest": 1.0, "meadow": 0.9, "taiga": 0.5, "shore": 0.4, "wetland": 0.3 }, "edge": 1.5 },
       "density": 1.2,
-      "group": [1, 3],
+      "group": [1, 2],
       "homeRadius": 45,
       "senses": { "alert": 48, "flee": 26, "hearing": 1.0, "nightVision": 0.6, "groupAlarm": 0.8, "heardAlarm": 0.6, "habituate": 45 },
       "needs": { "hungerPerMinute": 0.06, "fatiguePerMinute": 0.03 },
@@ -40,7 +40,8 @@
         { "id": "male", "label": "Bock", "share": 0.45 },
         { "id": "female", "label": "Ricke", "share": 0.55 }
       ],
-      "young": { "label": "Kitz", "share": 0.3, "scale": 0.58, "followsMother": true },
+      "ages": { "baby": { "label": "Kitz", "scale": 0.5, "chance": 0.3, "count": [1, 2], "follows": true },
+                "juvenile": { "label": "Jaehrling", "scale": 0.8, "chance": 0.2, "count": [1, 1], "follows": true } },
       "variants": 10,
       "steps": { "perCycle": 4, "gain": 0.45, "pitch": 1.15, "minSpeed": 0.3 },
       "appearance": {
@@ -86,7 +87,8 @@
         { "id": "male", "label": "Maennchen", "share": 0.5 },
         { "id": "female", "label": "Weibchen", "share": 0.5 }
       ],
-      "young": { "label": "Jungvogel", "share": 0.1, "scale": 0.95 },
+      "ages": { "baby": { "label": "Aestling", "scale": 0.85, "chance": 0.15, "count": [1, 3] },
+                "juvenile": { "label": "Jungvogel", "scale": 0.95, "chance": 0.15, "count": [1, 3] } },
       "variants": 8,
       "appearance": {
         "scale": [0.93, 1.07],
@@ -103,7 +105,7 @@
           "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["daylight", [[0, 0], [0.15, 1]]]] },
         { "id": "perch", "type": "perch", "weight": 0.6, "duration": [6, 16],
           "considerations": [["random", [[0, 0.5], [1, 1]]], ["daylight", [[0, 0.1], [0.2, 1]]]] },
-        { "id": "sing", "type": "call", "weight": 1.3, "duration": [10, 30], "sound": "song", "interval": [3.5, 8], "perch": true,
+        { "id": "sing", "type": "call", "from": "adult", "weight": 1.3, "duration": [10, 30], "sound": "song", "interval": [3.5, 8], "perch": true,
           "considerations": [["hour", [[0, 0], [4, 0], [4.8, 1], [7, 1], [10, 0.45], [14, 0.25], [17, 0.5], [19.5, 1], [21, 0.4], [22, 0], [24, 0]]],
                              ["rain", [[0, 1], [0.3, 0.4], [0.7, 0.05]]], ["male", [[0, 0.45], [1, 1]]], ["hunger", [[0, 1], [0.8, 0.4], [1, 0.1]]]] },
         { "id": "alert", "type": "alert", "weight": 1.5, "duration": [2, 5], "sound": "alarm", "interval": [0.8, 1.6], "warn": 15,
@@ -131,6 +133,8 @@
         { "id": "male", "label": "Maennchen", "share": 0.55 },
         { "id": "female", "label": "Weibchen", "share": 0.45 }
       ],
+      "ages": { "baby": { "label": "Huepferling", "scale": 0.35, "chance": 0.3, "count": [2, 5] },
+                "juvenile": { "label": "Jungfrosch", "scale": 0.62, "chance": 0.3, "count": [1, 3] } },
       "variants": 8,
       "appearance": {
         "scale": [0.85, 1.2],
@@ -145,7 +149,7 @@
           "considerations": [["random", [[0, 0.6], [1, 1]]]] },
         { "id": "hunt", "type": "forage", "weight": 0.8, "duration": [6, 14], "gait": "hop", "radius": 1.5,
           "considerations": [["hunger", [[0, 0.1], [1, 1]]], ["temperature", [[0, 0.1], [0.4, 1]]]] },
-        { "id": "croak", "type": "call", "weight": 1.2, "duration": [8, 25], "sound": "croak", "interval": [1.2, 4],
+        { "id": "croak", "type": "call", "from": "adult", "weight": 1.2, "duration": [8, 25], "sound": "croak", "interval": [1.2, 4],
           "considerations": [["male", [[0, 0.05], [1, 1]]], ["hour", [[0, 1], [3, 0.6], [6, 0.2], [11, 0.15], [16, 0.4], [19, 0.9], [21, 1], [24, 1]]],
                              ["temperature", [[0, 0], [0.35, 0.2], [0.55, 1]]], ["nearWater", [[0, 0.2], [1, 1]]]] },
         { "id": "swim", "type": "wander", "weight": 0.5, "duration": [5, 12], "gait": "swim", "radius": 3, "water": true,
@@ -173,6 +177,8 @@
         { "id": "male", "label": "Maennchen", "share": 0.5 },
         { "id": "female", "label": "Weibchen", "share": 0.5 }
       ],
+      "ages": { "baby": { "label": "Jungtier (klein)", "scale": 0.5, "chance": 0.15, "count": [1, 3] },
+                "juvenile": { "label": "Jungtier (halbwuechsig)", "scale": 0.78, "chance": 0.15, "count": [1, 2] } },
       "variants": 10,
       "steps": { "perCycle": 2, "gain": 0.15, "pitch": 1.6, "minSpeed": 0.4, "rustle": 0.4 },
       "appearance": {
@@ -216,7 +222,8 @@
         { "id": "male", "label": "Maennchen", "share": 0.5 },
         { "id": "female", "label": "Weibchen", "share": 0.5 }
       ],
-      "young": { "label": "Aestling", "share": 0.15, "scale": 0.8 },
+      "ages": { "baby": { "label": "Aestling", "scale": 0.75, "chance": 0.15, "count": [1, 3] },
+                "juvenile": { "label": "Jungkauz", "scale": 0.93, "chance": 0.12, "count": [1, 2] } },
       "variants": 6,
       "appearance": {
         "scale": [0.92, 1.08],
@@ -228,10 +235,10 @@
       "actions": [
         { "id": "roost", "type": "rest", "weight": 1.2, "duration": [40, 120], "perch": true,
           "considerations": [["daylight", [[0, 0.05], [0.15, 0.6], [0.3, 1]]]] },
-        { "id": "hoot", "type": "call", "weight": 1.3, "duration": [20, 50], "sound": "hoot", "interval": [8, 20], "perch": true,
+        { "id": "hoot", "type": "call", "from": "adult", "weight": 1.3, "duration": [20, 50], "sound": "hoot", "interval": [8, 20], "perch": true,
           "considerations": [["daylight", [[0, 1], [0.2, 0]]], ["male", [[0, 0.15], [1, 1]]],
                              ["hour", [[0, 1], [4, 0.8], [5.5, 0.1], [17, 0], [19, 0.4], [21, 1], [24, 1]]], ["rain", [[0, 1], [0.5, 0.2]]]] },
-        { "id": "kewick", "type": "call", "weight": 1.0, "duration": [15, 40], "sound": "kewick", "interval": [6, 15], "perch": true,
+        { "id": "kewick", "type": "call", "from": "juvenile", "weight": 1.0, "duration": [15, 40], "sound": "kewick", "interval": [6, 15], "perch": true,
           "considerations": [["daylight", [[0, 1], [0.2, 0]]], ["male", [[0, 1], [1, 0.2]]],
                              ["hour", [[0, 1], [4, 0.8], [5.5, 0.1], [17, 0], [19, 0.4], [21, 1], [24, 1]]], ["rain", [[0, 1], [0.5, 0.2]]]] },
         { "id": "watch", "type": "perch", "weight": 0.8, "duration": [15, 40],
@@ -264,13 +271,15 @@
         { "id": "male", "label": "Maennchen", "share": 0.6 },
         { "id": "female", "label": "Weibchen", "share": 0.4 }
       ],
+      "ages": { "baby": { "label": "Nymphe (klein)", "scale": 0.4, "chance": 0.3, "count": [2, 4] },
+                "juvenile": { "label": "Nymphe (gross)", "scale": 0.7, "chance": 0.3, "count": [1, 3] } },
       "variants": 3,
       "appearance": { "scale": [0.9, 1.1], "body": "#1a1614", "wingBase": "#c9a03a", "legs": "#2a221c" },
       "sounds": { "chirp": "creature.cricket.chirp" },
       "actions": [
         { "id": "sit", "type": "idle", "weight": 0.6, "duration": [10, 30],
           "considerations": [["random", [[0, 0.6], [1, 1]]]] },
-        { "id": "chirp", "type": "call", "weight": 1.4, "duration": [20, 60], "sound": "chirp", "interval": [0.35, 0.8],
+        { "id": "chirp", "type": "call", "from": "adult", "weight": 1.4, "duration": [20, 60], "sound": "chirp", "interval": [0.35, 0.8],
           "considerations": [["male", [[0, 0], [1, 1]]], ["hour", [[0, 1], [3, 0.7], [5, 0.15], [9, 0.05], [14, 0.25], [17, 0.5], [19.5, 1], [24, 1]]],
                              ["temperature", [[0, 0], [0.4, 0.1], [0.55, 1]]], ["rain", [[0, 1], [0.2, 0.1], [0.4, 0]]],
                              ["alarm", [[0, 1], [0.1, 0.15], [0.3, 0]]]] },
@@ -291,7 +300,7 @@
       "speeds": { "walk": 1.0, "trot": 2.8, "run": 8.5, "turn": 3.0 },
       "habitat": { "biomes": { "forest": 1.0, "birch_forest": 0.8, "taiga": 0.5, "wetland": 0.9, "shore": 0.5, "meadow": 0.3 }, "mudDistance": 70 },
       "density": 0.5,
-      "group": [1, 6],
+      "group": [1, 3],
       "homeRadius": 50,
       "senses": { "alert": 35, "flee": 18, "hearing": 1.2, "nightVision": 0.9, "groupAlarm": 0.9, "heardAlarm": 0.4, "habituate": 45 },
       "needs": { "hungerPerMinute": 0.08, "fatiguePerMinute": 0.03, "wallowPerMinute": 0.06 },
@@ -299,7 +308,8 @@
         { "id": "male", "label": "Keiler", "share": 0.3 },
         { "id": "female", "label": "Bache", "share": 0.7 }
       ],
-      "young": { "label": "Frischling", "share": 0.55, "scale": 0.4, "followsMother": true },
+      "ages": { "baby": { "label": "Frischling", "scale": 0.36, "chance": 0.4, "count": [2, 5], "follows": true },
+                "juvenile": { "label": "Ueberlaeufer", "scale": 0.7, "chance": 0.25, "count": [1, 3], "follows": true } },
       "variants": 8,
       "steps": { "perCycle": 4, "gain": 0.55, "pitch": 0.9, "minSpeed": 0.3 },
       "appearance": {
@@ -336,7 +346,7 @@
       "speeds": { "walk": 1.2, "trot": 3.5, "run": 11.0, "turn": 5.0 },
       "habitat": { "biomes": { "forest": 0.8, "birch_forest": 0.9, "meadow": 1.0, "taiga": 0.6, "shore": 0.5 }, "village": 0.6 },
       "density": 0.35,
-      "group": [1, 2],
+      "group": [1, 1],
       "homeRadius": 60,
       "senses": { "alert": 40, "flee": 22, "hearing": 1.6, "nightVision": 1.0, "groupAlarm": 0.5, "heardAlarm": 0.3 },
       "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
@@ -344,7 +354,8 @@
         { "id": "male", "label": "Rüde", "share": 0.5 },
         { "id": "female", "label": "Fähe", "share": 0.5 }
       ],
-      "young": { "label": "Welpe", "share": 0.3, "scale": 0.55, "followsMother": true },
+      "ages": { "baby": { "label": "Welpe", "scale": 0.45, "chance": 0.25, "count": [1, 4], "follows": true },
+                "juvenile": { "label": "Jungfuchs", "scale": 0.8, "chance": 0.2, "count": [1, 2], "follows": true } },
       "variants": 8,
       "steps": { "perCycle": 4, "gain": 0.2, "pitch": 1.35, "minSpeed": 0.4 },
       "appearance": {
@@ -353,7 +364,7 @@
         "cub": "#7a6658", "white": "#efe9de", "black": "#1e1916", "eye": "#b8862a"
       },
       "sounds": { "bark": "creature.fox.bark", "scream": "creature.fox.scream" },
-      "diet": { "prey": { "red_squirrel": 1.0, "robin": 0.6, "pond_frog": 0.7, "field_cricket": 0.15, "wood_mouse": 0.9, "bank_vole": 0.9, "brown_hare": 0.35, "jay": 0.2, "great_spotted_woodpecker": 0.1 },
+      "diet": { "prey": { "red_squirrel": 1.0, "robin": 0.6, "pond_frog": 0.7, "field_cricket": 0.15, "wood_mouse": 0.9, "bank_vole": 0.9, "brown_hare": 0.35, "jay": 0.2, "great_spotted_woodpecker": 0.1, "mallard": 0.6 },
                 "huntRange": 25, "pounce": 4, "catch": 0.4, "stalk": 0.45, "rushTime": 3.5, "eat": 25, "satiety": 0.7,
                 "leap": { "//": "Maeusesprung: anschleichen bis distance, still lauschen (listen s), dann im hohen Bogen (height m) auf die Beute",
                           "prey": ["wood_mouse", "bank_vole", "field_cricket"], "distance": [1.0, 2.4], "listen": [1.0, 2.5], "height": 0.75 } },
@@ -364,7 +375,7 @@
           "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["hour", [[0, 1], [5, 1], [8, 0.4], [12, 0.2], [17, 0.6], [20, 1], [24, 1]]]] },
         { "id": "roam", "type": "wander", "weight": 0.7, "duration": [10, 25], "gait": "trot", "radius": 30,
           "considerations": [["random", [[0, 0.3], [1, 1]]], ["daylight", [[0, 1], [0.5, 0.5], [1, 0.3]]]] },
-        { "id": "bark", "type": "call", "weight": 0.6, "duration": [6, 15], "sound": "bark", "interval": [2, 5],
+        { "id": "bark", "type": "call", "from": "adult", "weight": 0.6, "duration": [6, 15], "sound": "bark", "interval": [2, 5],
           "considerations": [["daylight", [[0, 1], [0.2, 0]]], ["random", [[0, 0], [0.6, 0.2], [1, 1]]]] },
         { "id": "alert", "type": "alert", "weight": 1.5, "duration": [2, 5],
           "considerations": [["alarm", [[0, 0], [0.15, 0.6], [0.5, 1]]]] },
@@ -386,7 +397,7 @@
       "habitat": { "biomes": { "forest": 1.0, "birch_forest": 1.0, "taiga": 0.6, "meadow": 0.5, "shore": 0.3 }, "village": 0.8 },
       "spawnRadius": 28,
       "density": 22,
-      "group": [1, 3],
+      "group": [1, 2],
       "homeRadius": 5,
       "home": { "type": "hole", "label": "Mauseloch", "radius": 5, "hideDistance": 0.15,
                 "near": ["*_bark", "*_bark_*", "deadwood", "driftwood", "stone*", "granite*", "fern*", "bush_leaves", "moss", "leaf_litter*"] },
@@ -397,7 +408,8 @@
         { "id": "male", "label": "Maennchen", "share": 0.5 },
         { "id": "female", "label": "Weibchen", "share": 0.5 }
       ],
-      "young": { "label": "Jungmaus", "share": 0.3, "scale": 0.75 },
+      "ages": { "baby": { "label": "Mausbaby", "scale": 0.55, "chance": 0.2, "count": [2, 4] },
+                "juvenile": { "label": "Jungmaus", "scale": 0.78, "chance": 0.25, "count": [1, 3] } },
       "variants": 6,
       "appearance": {
         "//": "Waldmaus: grosse Ohren und Augen, spitze Schnauze, Schwanz so lang wie der Koerper, Ruecken gelblich- bis graubraun",
@@ -429,7 +441,7 @@
       "habitat": { "biomes": { "forest": 1.0, "birch_forest": 0.8, "taiga": 1.0, "wetland": 0.8, "shore": 0.6, "meadow": 0.2 } },
       "spawnRadius": 28,
       "density": 18,
-      "group": [1, 3],
+      "group": [1, 2],
       "homeRadius": 4,
       "home": { "type": "hole", "label": "Mauseloch", "radius": 4, "hideDistance": 0.15,
                 "near": ["*_bark", "*_bark_*", "deadwood", "driftwood", "stone*", "granite*", "fern*", "bush_leaves", "moss", "sphagnum*", "blueberry_leaves", "heather*"] },
@@ -440,7 +452,8 @@
         { "id": "male", "label": "Maennchen", "share": 0.5 },
         { "id": "female", "label": "Weibchen", "share": 0.5 }
       ],
-      "young": { "label": "Jungtier", "share": 0.3, "scale": 0.75 },
+      "ages": { "baby": { "label": "Mausbaby", "scale": 0.55, "chance": 0.2, "count": [2, 4] },
+                "juvenile": { "label": "Jungmaus", "scale": 0.78, "chance": 0.25, "count": [1, 3] } },
       "variants": 6,
       "appearance": {
         "//": "Roetelmaus: rundlich, stumpfe Schnauze, kleine Ohren im Fell, kurzer Schwanz, Ruecken rotbraun, Flanken grau",
@@ -481,7 +494,8 @@
         { "id": "male", "label": "Rammler", "share": 0.5 },
         { "id": "female", "label": "Haesin", "share": 0.5 }
       ],
-      "young": { "label": "Junghase", "share": 0.2, "scale": 0.6 },
+      "ages": { "baby": { "label": "Haeschen", "scale": 0.4, "chance": 0.2, "count": [1, 3] },
+                "juvenile": { "label": "Junghase", "scale": 0.7, "chance": 0.2, "count": [1, 2] } },
       "variants": 8,
       "steps": { "perCycle": 2, "gain": 0.2, "pitch": 1.4, "minSpeed": 0.5 },
       "appearance": {
@@ -512,7 +526,7 @@
       "speeds": { "walk": 0.7, "trot": 1.8, "run": 5.5, "turn": 3.5 },
       "habitat": { "biomes": { "forest": 1.0, "birch_forest": 0.9, "meadow": 0.4, "taiga": 0.4 }, "edge": 1.3 },
       "density": 0.25,
-      "group": [1, 3],
+      "group": [1, 2],
       "homeRadius": 80,
       "home": { "type": "sett", "label": "Dachsbau", "radius": 40, "hideDistance": 0.4, "bank": 0.5,
                 "near": ["*_bark", "*_bark_*", "deadwood", "stone*", "granite*"],
@@ -523,7 +537,8 @@
         { "id": "male", "label": "Rüde", "share": 0.5 },
         { "id": "female", "label": "Fähe", "share": 0.5 }
       ],
-      "young": { "label": "Jungdachs", "share": 0.3, "scale": 0.65, "followsMother": true },
+      "ages": { "baby": { "label": "Dachswelpe", "scale": 0.42, "chance": 0.25, "count": [1, 3], "follows": true },
+                "juvenile": { "label": "Jungdachs", "scale": 0.72, "chance": 0.2, "count": [1, 2], "follows": true } },
       "variants": 6,
       "steps": { "perCycle": 4, "gain": 0.35, "pitch": 0.9, "minSpeed": 0.3 },
       "appearance": {
@@ -571,7 +586,8 @@
         { "id": "male", "label": "Maennchen", "share": 0.5 },
         { "id": "female", "label": "Weibchen", "share": 0.5 }
       ],
-      "young": { "label": "Jungvogel", "share": 0.1, "scale": 0.92 },
+      "ages": { "baby": { "label": "Aestling", "scale": 0.8, "chance": 0.12, "count": [1, 3] },
+                "juvenile": { "label": "Jungvogel", "scale": 0.93, "chance": 0.12, "count": [1, 2] } },
       "variants": 6,
       "appearance": {
         "//": "Eichelhaeher: rosabraun, weisser Buerzel, schwarzer Schwanz, blaue schwarz gebaenderte Fluegeldecken, weisser Fluegelfleck, gestrichelter Scheitel, schwarzer Bartstreif, helles Auge",
@@ -613,7 +629,8 @@
         { "id": "male", "label": "Maennchen", "share": 0.5 },
         { "id": "female", "label": "Weibchen", "share": 0.5 }
       ],
-      "young": { "label": "Jungvogel", "share": 0.15, "scale": 0.95 },
+      "ages": { "baby": { "label": "Aestling", "scale": 0.8, "chance": 0.12, "count": [1, 2] },
+                "juvenile": { "label": "Jungvogel", "scale": 0.95, "chance": 0.15, "count": [1, 2] } },
       "variants": 6,
       "appearance": {
         "//": "Buntspecht: schwarz-weiss, weisse Schulterflecken, rote Unterschwanzdecken; Maennchen roter Nackenfleck, Jungvoegel rote Kappe",
@@ -623,9 +640,9 @@
       },
       "sounds": { "drum": "creature.woodpecker.drum", "kick": "creature.woodpecker.kick" },
       "actions": [
-        { "id": "hack", "type": "forage", "weight": 1.0, "duration": [12, 35], "tree": true,
+        { "id": "hack", "type": "forage", "from": "juvenile", "weight": 1.0, "duration": [12, 35], "tree": true,
           "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 0], [0.2, 1]]]] },
-        { "id": "drum", "type": "call", "weight": 0.9, "duration": [10, 30], "tree": true, "sound": "drum", "interval": [4, 12],
+        { "id": "drum", "type": "call", "from": "adult", "weight": 0.9, "duration": [10, 30], "tree": true, "sound": "drum", "interval": [4, 12],
           "considerations": [["hour", [[0, 0], [5, 0], [6, 1], [10, 0.6], [13, 0.2], [17, 0.3], [20, 0], [24, 0]]], ["male", [[0, 0.5], [1, 1]]],
                              ["rain", [[0, 1], [0.5, 0.2]]]] },
         { "id": "perch", "type": "perch", "weight": 0.4, "duration": [6, 15],
@@ -657,7 +674,8 @@
         { "id": "male", "label": "Terzel", "share": 0.5 },
         { "id": "female", "label": "Weibchen", "share": 0.5 }
       ],
-      "young": { "label": "Jungvogel", "share": 0.15, "scale": 0.95 },
+      "ages": { "baby": { "label": "Dunenjunges", "scale": 0.6, "chance": 0.12, "count": [1, 2] },
+                "juvenile": { "label": "Jungbussard", "scale": 0.95, "chance": 0.15, "count": [1, 2] } },
       "variants": 8,
       "appearance": {
         "//": "Maeusebussard: sehr variabel von fast weiss bis dunkelbraun, helles Brustband, gebaenderter Schwanz, gelbe Wachshaut und Faenge",
@@ -669,7 +687,7 @@
       "diet": { "prey": { "wood_mouse": 1.0, "bank_vole": 1.0, "pond_frog": 0.3, "brown_hare": 0.15, "jay": 0.05, "great_spotted_woodpecker": 0.05 },
                 "huntRange": 70, "catch": 0.6, "eat": 30, "satiety": 0.5 },
       "actions": [
-        { "id": "soar", "type": "wander", "weight": 1.0, "duration": [40, 120], "gait": "fly", "sound": "mew", "interval": [8, 25],
+        { "id": "soar", "type": "wander", "from": "juvenile", "weight": 1.0, "duration": [40, 120], "gait": "fly", "sound": "mew", "interval": [8, 25],
           "considerations": [["daylight", [[0, 0], [0.4, 0.3], [0.7, 1]]], ["hour", [[0, 0], [9, 0.3], [11, 1], [16, 1], [18, 0.3], [24, 0]]],
                              ["rain", [[0, 1], [0.3, 0.2]]], ["fatigue", [[0, 1], [1, 0.3]]]] },
         { "id": "watch", "type": "perch", "weight": 0.9, "duration": [30, 90],
@@ -682,6 +700,159 @@
           "considerations": [["threat", [[0, 0], [0.7, 0.1], [0.85, 1]]]] },
         { "id": "roost", "type": "rest", "weight": 1.0, "duration": [60, 240], "perch": true,
           "considerations": [["daylight", [[0, 1], [0.15, 0.5], [0.3, 0]]], ["fatigue", [[0, 0.5], [1, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "mallard", "label": "Stockente",
+      "body": "duck", "locomotion": "bird",
+      "wingBeat": 8,
+      "modelVoxel": 0.011,
+      "collider": { "width": 0.2, "height": 0.3 },
+      "speeds": { "walk": 0.45, "run": 1.1, "swim": 0.45, "fly": 12.0, "turn": 3.5 },
+      "swim": { "//": "draft: Fuesse bis Wasserlinie (m), depth: noetige Wassertiefe (m)", "draft": 0.105, "depth": 0.2 },
+      "habitat": { "pond": true, "river": true, "waterDistance": 5, "spawnSites": [1, 1], "siteChance": 0.2 },
+      "density": 0,
+      "group": [1, 3],
+      "homeRadius": 14,
+      "senses": { "alert": 24, "flee": 7, "hearing": 1.0, "nightVision": 0.5, "groupAlarm": 0.7, "heardAlarm": 0.5, "habituate": 30 },
+      "needs": { "hungerPerMinute": 0.15, "fatiguePerMinute": 0.03 },
+      "sexes": [
+        { "id": "male", "label": "Erpel", "share": 0.55 },
+        { "id": "female", "label": "Ente", "share": 0.45 }
+      ],
+      "ages": { "baby": { "label": "Kueken", "scale": 0.36, "chance": 0.35, "count": [4, 8], "follows": true },
+                "juvenile": { "label": "Jungente", "scale": 0.75, "chance": 0.2, "count": [2, 5], "follows": true } },
+      "variants": 6,
+      "appearance": {
+        "//": "Stockente: Erpel im Prachtkleid (gruener Kopf, weisser Halsring, braune Brust), Ente braun gescheckt, Kueken gelb-braun",
+        "scale": [0.94, 1.06],
+        "brown": ["#8a6a48", "#94724e", "#7c5e42", "#9a7a58"],
+        "green": ["#1c5a3c", "#1a5246", "#235f34"], "white": "#f0eee8", "breast": ["#5e3424", "#54301f", "#6a3c28"],
+        "flank": ["#b8b5ad", "#aeaba4", "#c2bfb8"], "back": ["#7a7268", "#6e675e", "#857c70"], "black": "#161412",
+        "speculum": ["#2c4a9a", "#34429c"], "bill": "#bfae38", "billFemale": "#b06a34", "legs": "#d8742a",
+        "duckling": "#dcbc50", "ducklingDark": "#54452c"
+      },
+      "sounds": { "quack": "creature.duck.quack", "flap": "creature.duck.flap", "splash": "creature.duck.splash" },
+      "actions": [
+        { "id": "dabble", "type": "forage", "weight": 1.0, "duration": [15, 40], "gait": "swim", "radius": 5, "water": true,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 0.4], [0.15, 1]]]] },
+        { "id": "cruise", "type": "wander", "weight": 0.6, "duration": [10, 30], "gait": "swim", "radius": 12, "water": true,
+          "considerations": [["random", [[0, 0.4], [1, 1]]], ["daylight", [[0, 0.3], [0.2, 1]]]] },
+        { "id": "preen", "type": "idle", "weight": 0.8, "duration": [20, 50],
+          "considerations": [["random", [[0, 1], [0.6, 0.2], [1, 0.1]]], ["daylight", [[0, 0], [0.3, 1]]], ["alarm", [[0, 1], [0.1, 0]]]] },
+        { "id": "quack", "type": "call", "from": "juvenile", "weight": 0.5, "duration": [4, 10], "sound": "quack", "interval": [0.8, 2.5], "water": true,
+          "considerations": [["male", [[0, 1], [1, 0.4]]], ["random", [[0, 0.1], [0.6, 0.5], [1, 1]]], ["young", [[0, 1], [1, 0]]]] },
+        { "id": "sleep", "type": "rest", "weight": 1.0, "duration": [40, 120], "water": true,
+          "considerations": [["daylight", [[0, 0.9], [0.2, 0.4], [1, 0.3]]], ["fatigue", [[0, 0.3], [1, 1]]], ["alarm", [[0, 1], [0.1, 0]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.4, "duration": [2, 5], "sound": "quack", "soundChance": 0.4,
+          "considerations": [["alarm", [[0.1, 0], [0.3, 0.7], [0.6, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [4, 9], "gait": "fly", "distance": 45, "sound": "quack", "soundChance": 0.9,
+          "considerations": [["threat", [[0, 0], [0.55, 0.1], [0.75, 1]]]] },
+        { "id": "follow", "type": "follow", "weight": 1.6, "duration": [2, 5], "gait": "swim",
+          "considerations": [["groupDistance", [[0.12, 0], [0.35, 0.6], [0.8, 1]]], ["young", [[0, 0.3], [1, 1.3]]]] }
+      ]
+    },
+
+    {
+      "id": "grey_heron", "label": "Graureiher",
+      "body": "heron", "locomotion": "bird",
+      "wingBeat": 2.3,
+      "modelVoxel": 0.016,
+      "collider": { "width": 0.3, "height": 0.9 },
+      "speeds": { "walk": 0.4, "run": 1.4, "fly": 9.0, "turn": 1.8 },
+      "wade": { "//": "gesuchte Wassertiefe zum Fischen (m); tiefer watet er nicht", "depth": [0.04, 0.22] },
+      "perchHeight": [6, 15],
+      "habitat": { "pond": true, "river": true, "waterDistance": 6, "spawnSites": [1, 1], "siteChance": 0.12 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 25,
+      "senses": { "alert": 38, "flee": 16, "hearing": 1.0, "nightVision": 0.6, "groupAlarm": 0.4, "heardAlarm": 0.5, "habituate": 60 },
+      "needs": { "hungerPerMinute": 0.12, "fatiguePerMinute": 0.03 },
+      "sexes": [
+        { "id": "male", "label": "Maennchen", "share": 0.5 },
+        { "id": "female", "label": "Weibchen", "share": 0.5 }
+      ],
+      "ages": { "baby": { "label": "Nestling", "scale": 0.5, "chance": 0.25, "count": [2, 4] },
+                "juvenile": { "label": "Jungreiher", "scale": 0.93, "chance": 0.25, "count": [1, 2] } },
+      "variants": 6,
+      "appearance": {
+        "//": "Graureiher: grau, weisser Hals mit schwarzen Strichen, schwarzer Augenstreif mit Schopf; jung grau ohne Schopf; Nestling graue Dunen im Reisighorst",
+        "scale": [0.94, 1.06],
+        "grey": ["#8d969e", "#858f98", "#969da3"], "white": "#ecebe6", "black": "#1c1d22",
+        "beak": ["#d8a032", "#cf9438", "#dca848"], "beakYoung": "#7d7358", "legs": "#7a6a4c", "eye": "#e8c832",
+        "down": ["#a9a7a2", "#9c9a98"], "stick": ["#6e5a44", "#7a664c"]
+      },
+      "sounds": { "croak": "creature.heron.croak", "flap": "creature.heron.flap", "splash": "creature.heron.splash", "beg": "creature.heron.beg" },
+      "diet": { "prey": { "pond_frog": 1.0, "wood_mouse": 0.4, "bank_vole": 0.5 },
+                "huntRange": 12, "catch": 0.8, "stalk": 0.5, "eat": 12, "satiety": 0.5, "stealth": 0.4 },
+      "actions": [
+        { "id": "fish", "type": "forage", "from": "juvenile", "weight": 1.0, "duration": [40, 120], "gait": "walk", "radius": 9,
+          "considerations": [["hunger", [[0, 0.35], [1, 1]]], ["daylight", [[0, 0.3], [0.15, 1]]]] },
+        { "id": "stalk", "type": "hunt", "from": "juvenile", "weight": 1.7, "duration": [20, 60],
+          "considerations": [["prey", [[0, 0], [0.1, 0.6], [0.5, 1]]], ["hunger", [[0, 0.3], [0.5, 0.8], [1, 1]]]] },
+        { "id": "relocate", "type": "wander", "from": "juvenile", "weight": 0.5, "duration": [15, 30], "gait": "fly",
+          "considerations": [["random", [[0, 0], [0.8, 0.2], [1, 1.4]]], ["daylight", [[0, 0.2], [0.2, 1]]]] },
+        { "id": "preen", "type": "idle", "weight": 0.7, "duration": [20, 60],
+          "considerations": [["random", [[0, 1], [0.6, 0.3], [1, 0.1]]], ["alarm", [[0, 1], [0.1, 0]]]] },
+        { "id": "doze", "type": "rest", "weight": 0.8, "duration": [40, 120],
+          "considerations": [["fatigue", [[0, 0.2], [1, 1]]], ["alarm", [[0, 1], [0.1, 0]]]] },
+        { "id": "roost", "type": "rest", "from": "juvenile", "weight": 1.3, "duration": [90, 240], "perch": true,
+          "considerations": [["daylight", [[0, 1], [0.12, 0.5], [0.25, 0]]], ["alarm", [[0, 1], [0.2, 0]]]] },
+        { "id": "beg", "type": "call", "weight": 0.9, "duration": [6, 15], "sound": "beg", "interval": [0.8, 2.0],
+          "considerations": [["young", [[0, 0], [1, 1]]], ["hunger", [[0.2, 0], [1, 1]]], ["daylight", [[0, 0.1], [0.2, 1]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.4, "duration": [3, 8],
+          "considerations": [["alarm", [[0.1, 0], [0.3, 0.7], [0.6, 1]]]] },
+        { "id": "flee", "type": "flee", "from": "juvenile", "weight": 3.0, "duration": [5, 10], "gait": "fly", "distance": 45, "sound": "croak", "soundChance": 0.9,
+          "considerations": [["threat", [[0, 0], [0.55, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "beaver", "label": "Biber",
+      "body": "beaver", "locomotion": "swimmer",
+      "modelVoxel": 0.014,
+      "collider": { "width": 0.3, "height": 0.32 },
+      "speeds": { "walk": 0.4, "run": 1.3, "swim": 0.7, "turn": 3.0 },
+      "swim": { "//": "draft: Fuesse bis Wasserlinie (m), depth: noetige Wassertiefe (m)", "draft": 0.2, "depth": 0.35 },
+      "habitat": { "pond": true, "river": true, "waterDistance": 6, "needsTrees": true, "spawnSites": [1, 1], "siteChance": 0.08 },
+      "density": 0,
+      "group": [2, 2],
+      "homeRadius": 28,
+      "home": { "type": "lodge", "label": "Biberburg", "radius": 16, "hideDistance": 0.7 },
+      "senses": { "alert": 20, "flee": 9, "hearing": 1.4, "nightVision": 0.9, "groupAlarm": 0.8, "heardAlarm": 0.4 },
+      "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
+      "sexes": [
+        { "id": "male", "label": "Maennchen", "share": 0.5 },
+        { "id": "female", "label": "Weibchen", "share": 0.5 }
+      ],
+      "ages": { "baby": { "label": "Biberkind", "scale": 0.42, "chance": 0.4, "count": [2, 3], "follows": true },
+                "juvenile": { "label": "Jungbiber", "scale": 0.72, "chance": 0.35, "count": [1, 2], "follows": true } },
+      "variants": 6,
+      "appearance": {
+        "//": "Biber: Fell dunkel bis rotbraun, flache geschuppte Kelle, orange Schneidezaehne; Burg aus Aesten und Schlamm, angenagte Stuempfe",
+        "scale": [0.94, 1.1],
+        "fur": ["#5a3f2a", "#6b472c", "#4a3424", "#7a5030"], "skin": "#2e2622", "tail": "#4a4340", "teeth": "#d8762a",
+        "stick": ["#6e5a44", "#7d6a52", "#5c4a38", "#8a7a66"], "peeled": ["#d8bf92", "#cdb184"], "mud": "#4a3b2c"
+      },
+      "sounds": { "gnaw": "creature.beaver.gnaw", "slap": "creature.beaver.slap", "splash": "creature.beaver.splash", "whine": "creature.beaver.whine" },
+      "actions": [
+        { "id": "gnaw", "type": "forage", "from": "juvenile", "weight": 1.1, "duration": [60, 140], "gait": "walk", "tree": true, "sound": "gnaw", "interval": [1.5, 4],
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 1], [0.3, 0.9], [0.6, 0.12]]]] },
+        { "id": "cruise", "type": "wander", "weight": 0.8, "duration": [20, 60], "gait": "swim", "radius": 14, "water": true,
+          "considerations": [["random", [[0, 0.4], [1, 1]]], ["daylight", [[0, 1], [0.3, 0.9], [0.6, 0.2]]]] },
+        { "id": "groom", "type": "idle", "weight": 0.5, "duration": [15, 40],
+          "considerations": [["random", [[0, 1], [0.6, 0.3], [1, 0.1]]], ["daylight", [[0, 1], [0.6, 0.15]]], ["alarm", [[0, 1], [0.1, 0]]]] },
+        { "id": "whine", "type": "call", "weight": 0.4, "duration": [4, 8], "sound": "whine", "interval": [1.0, 2.5], "water": true,
+          "considerations": [["young", [[0, 0], [1, 1]]], ["groupDistance", [[0, 0.1], [0.5, 1]]]] },
+        { "id": "sleep", "type": "rest", "weight": 1.2, "duration": [90, 300], "home": true, "water": true,
+          "considerations": [["daylight", [[0, 0.05], [0.3, 0.2], [0.6, 1]]], ["fatigue", [[0, 0.5], [1, 1]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.3, "duration": [2, 5],
+          "considerations": [["alarm", [[0.1, 0], [0.3, 0.7], [0.6, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [20, 60], "gait": "swim", "distance": 25, "home": true, "warn": 35,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.7, 1]]]] },
+        { "id": "follow", "type": "follow", "weight": 1.5, "duration": [3, 8], "gait": "swim",
+          "considerations": [["groupDistance", [[0.1, 0], [0.35, 0.5], [0.8, 1]]], ["young", [[0, 0.3], [1, 1.2]]]] }
       ]
     }
   ]

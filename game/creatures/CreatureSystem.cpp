@@ -35,6 +35,7 @@ float wrapAngle(float a) {
 // Layer 2: small animals with their own (short) spawn radius (crickets).
 int layerOf(const SpeciesDef& sp) {
     if (sp.spawnRadius > 0.0f) return 2;
+    if (sp.swims || sp.wades) return 3; // seen from afar across open water: as far as the voxels are loaded
     return (sp.needsTrees || sp.pond || sp.locomotor == Locomotor::Bird) ? 1 : 0;
 }
 
@@ -46,10 +47,11 @@ CreatureSystem::CreatureSystem(const nlohmann::json& config, const MaterialRegis
         if (sp.actions.size() > MAX_ACTIONS)
             throw std::runtime_error(std::format("creatures.json: {} hat mehr als {} Aktionen", sp.id, MAX_ACTIONS));
         models_.push_back(buildSpeciesModels(sp, worldSeed));
-        std::vector<std::vector<int>> buckets(sp.sexes.size() * 2);
+        std::vector<std::vector<int>> buckets(sp.sexes.size() * 3);
         for (size_t i = 0; i < models_.back().size(); ++i) {
             const CreatureModel& m = models_.back()[i];
-            buckets[m.sexIndex * 2 + (m.young ? 1 : 0)].push_back(static_cast<int>(i));
+            if (!m.prop.empty()) continue; // lodge, stump: placed with the home
+            buckets[m.sexIndex * 3 + static_cast<int>(m.age)].push_back(static_cast<int>(i));
         }
         modelBuckets_.push_back(std::move(buckets));
         soundIds_.emplace_back();
@@ -119,7 +121,7 @@ void CreatureSystem::update(entt::registry& reg, const CreatureContext& ctx) {
     for (entt::entity e : list) {
         const auto& c = reg.get<Creature>(e);
         const auto& m = reg.get<Motion>(e);
-        neighbors_.push_back({e, c.species, reg.get<Transform>(e).position, m.mode, m.speed, model(c).eyeHeight, c.young});
+        neighbors_.push_back({e, c.species, reg.get<Transform>(e).position, m.mode, m.speed, model(c).eyeHeight, c.age});
     }
     calls_.clear();
     for (entt::entity e : list) {
@@ -229,10 +231,10 @@ void CreatureSystem::updatePopulation(entt::registry& reg, const CreatureContext
         pendingCells_.pop_back();
         const double d = glm::length(cellCenter(c) - pm);
         bool waiting = false;
-        for (int layer = 0; layer < 3; ++layer) {
+        for (int layer = 0; layer < 4; ++layer) {
             const u64 key = cellKey(c, layer);
             if (cellRecords_.contains(key)) continue;
-            const double limit = layer == 0 ? ps.spawnRadius : (layer == 1 ? ps.physicsRadius * 0.8 : smallRadius_);
+            const double limit = (layer == 0 || layer == 3) ? ps.spawnRadius : (layer == 1 ? ps.physicsRadius * 0.8 : smallRadius_);
             if (layer == 2 && smallRadius_ <= 0) continue;
             if (d > limit) {
                 waiting |= d < ps.spawnRadius + ps.cellSize; // may come into range later
@@ -283,13 +285,18 @@ void CreatureSystem::fillCell(entt::registry& reg, const CreatureContext& ctx, i
         };
         auto spawnGroup = [&](dvec3 pos, int groupIndex) {
             const u64 group = hashCombine(hash2(cell.x, cell.y, static_cast<u64>(si)), static_cast<u64>(groupIndex));
-            const int n = rng.rangeInt(sp.group.x, sp.group.y);
+            const int adults = rng.rangeInt(sp.group.x, sp.group.y);
+            // At most one brood per group: babies or half-grown juveniles, then the first adult is the mother.
+            Age brood = Age::Adult;
+            const float roll = rng.uniform();
+            if (roll < sp.ageDef(Age::Baby).chance) brood = Age::Baby;
+            else if (roll < sp.ageDef(Age::Baby).chance + sp.ageDef(Age::Juvenile).chance) brood = Age::Juvenile;
+            const int offspring = brood == Age::Adult ? 0 : rng.rangeInt(sp.ageDef(brood).count.x, sp.ageDef(brood).count.y);
             entt::entity mother = entt::null;
-            for (int i = 0; i < n; ++i) {
-                // Families: first an adult female, then young following her (if the species has them).
-                bool young = i > 0 && sp.youngShare > 0 && rng.chance(sp.youngShare * 1.6f);
+            for (int i = 0; i < adults + offspring; ++i) {
+                const Age age = i < adults ? Age::Adult : brood;
                 int sex = 0;
-                if (i == 0 && sp.youngFollowsMother) {
+                if (i == 0 && offspring > 0) {
                     for (int k = 0; k < static_cast<int>(sp.sexes.size()); ++k)
                         if (sp.sexes[k].id == "female") sex = k;
                 } else {
@@ -302,33 +309,38 @@ void CreatureSystem::fillCell(entt::registry& reg, const CreatureContext& ctx, i
                         }
                     }
                 }
-                const double spread = (sp.locomotor == Locomotor::Hopper ? 1.5 : 4.0) * toV;
+                const double spread = (sp.locomotor == Locomotor::Hopper ? 1.5 : 4.0) * (age == Age::Baby ? 0.4 : 1.0) * toV;
                 dvec3 p = pos + dvec3(rng.range(-1, 1) * spread * (i > 0), 0, rng.range(-1, 1) * spread * (i > 0));
                 const u64 seed = hashCombine(group, static_cast<u64>(i));
-                const entt::entity e = spawn(reg, ctx, si, p, seed, group, young, sex);
+                const entt::entity e = spawn(reg, ctx, si, p, seed, group, age, sex);
                 if (e == entt::null) continue;
-                if (i == 0) mother = e;
-                else if (young && sp.youngFollowsMother && mother != entt::null) reg.get<Brain>(e).leader = mother;
-                else if (mother != entt::null && sp.group.y > 1) reg.get<Brain>(e).leader = mother;
+                if (mother == entt::null) mother = e;
+                else if (age == Age::Adult ? sp.group.y > 1 : sp.ageDef(age).follows) reg.get<Brain>(e).leader = mother;
             }
         };
         if (sp.pond) {
             // Banks of ponds and lakes: dry ground within a few meters of standing water.
-            const int sites = rng.rangeInt(sp.spawnSites.x, sp.spawnSites.y);
+            const int sites = rng.chance(sp.siteChance) ? rng.rangeInt(sp.spawnSites.x, sp.spawnSites.y) : 0;
             int groups = 0;
             for (int s = 0; s < sites * 3 && groups < sites; ++s) {
                 dvec3 p = randomPoint();
                 const auto cl = ctx.generator->climateAt(p.x, p.z);
-                if (cl.waterKind != 2 && cl.water <= cl.height) {
+                p.y = std::max(cl.height, cl.water) + 1.0; // the voxel searches below start at the ground there
+                auto fits = [&](u8 kind) { return kind == 2 || (sp.river && kind == 1); };
+                if (sp.needsTrees) {
+                    dvec3 trunk;
+                    if (!findTree(ctx, p, 14.0 * toV, rng.next(), trunk)) continue;
+                }
+                if (!fits(cl.waterKind) && cl.water <= cl.height) {
                     // Not in a lake: is one close?
                     bool near = false;
                     for (int k = 0; k < 8 && !near; ++k) {
                         const double a = k * PI / 4, r = sp.waterDistance * toV;
                         const auto c2 = ctx.generator->climateAt(p.x + std::cos(a) * r, p.z + std::sin(a) * r);
-                        near = c2.waterKind == 2 && c2.water > c2.height + 0.5f;
+                        near = fits(c2.waterKind) && c2.water > c2.height + 0.5f;
                     }
                     if (!near) continue;
-                } else if (cl.waterKind != 2) {
+                } else if (!fits(cl.waterKind)) {
                     continue;
                 }
                 dvec3 water;
@@ -351,7 +363,8 @@ void CreatureSystem::fillCell(entt::registry& reg, const CreatureContext& ctx, i
             }
             continue;
         }
-        const double perGroup = 0.5 * (sp.group.x + sp.group.y);
+        double perGroup = 0.5 * (sp.group.x + sp.group.y);
+        for (const Age age : {Age::Baby, Age::Juvenile}) perGroup += sp.ageDef(age).chance * 0.5 * (sp.ageDef(age).count.x + sp.ageDef(age).count.y);
         const double expected = sp.density * densityScale * areaHa / perGroup;
         int groups = static_cast<int>(expected) + (rng.uniform() < expected - std::floor(expected) ? 1 : 0);
         for (int g = 0; g < groups; ++g) {
@@ -371,11 +384,11 @@ void CreatureSystem::fillCell(entt::registry& reg, const CreatureContext& ctx, i
     }
 }
 
-entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& ctx, int si, dvec3 pos, u64 seed, u64 group, bool young,
+entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& ctx, int si, dvec3 pos, u64 seed, u64 group, Age age,
                                    int sexIndex) {
     const SpeciesDef& sp = cfg_.species[si];
-    const auto& bucket = modelBuckets_[si][sexIndex * 2 + (young ? 1 : 0)];
-    const auto& fallback = modelBuckets_[si][sexIndex * 2];
+    const auto& bucket = modelBuckets_[si][sexIndex * 3 + static_cast<int>(age)];
+    const auto& fallback = modelBuckets_[si][sexIndex * 3 + static_cast<int>(Age::Adult)];
     const auto& use = bucket.empty() ? fallback : bucket;
     if (use.empty()) return entt::null;
     const double toV = 1.0 / voxelSize_;
@@ -383,6 +396,21 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
     double g;
     bool liquid = false;
     if (loaded(ctx, pos) && groundBelow(ctx, pos + dvec3(0, 3.0 * toV, 0), 8.0 * toV, g, &liquid)) pos.y = g;
+
+    // Heron chicks sit in a nest high in a tree near the water (without one: on the bank, like nests in the reeds).
+    const bool nestling = sp.wades && age == Age::Baby;
+    bool inTree = false;
+    if (nestling) {
+        if (waterGroup_ != group) {
+            waterGroup_ = group;
+            groupWater_ = pos;
+            groupInTree_ = findPerch(ctx, pos, 25.0 * toV, group, dvec3(0), groupWater_, sp.perchHeight);
+        }
+        inTree = groupInTree_;
+        const double around = hashToFloat(hashCombine(seed, 15)) * 2 * PI;
+        pos = groupWater_ + dvec3(std::cos(around), 0, std::sin(around)) * (0.13 * toV);
+        pos.y = groupWater_.y;
+    }
 
     const entt::entity e = reg.create();
     auto& tr = reg.emplace<Transform>(e);
@@ -393,7 +421,8 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
     c.model = static_cast<u16>(use[hashCombine(seed, 7) % use.size()]);
     c.sexIndex = static_cast<u8>(sexIndex);
     c.male = sp.sexes[sexIndex].id == "male";
-    c.young = young && !bucket.empty();
+    c.age = bucket.empty() ? Age::Adult : age;
+    c.young = c.age != Age::Adult;
     c.seed = seed;
     c.group = group;
     c.home = pos;
@@ -407,15 +436,34 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
     per.senseIn = hashToFloat(hashCombine(seed, 6)) / cfg_.population.senseHz;
     auto& m = reg.emplace<Motion>(e);
     m.lastPos = pos;
-    if (liquid) m.mode = Motion::Mode::Water;
+    if (liquid && !sp.wades) m.mode = Motion::Mode::Water;
+    if (inTree) m.mode = Motion::Mode::Perch;
     if (sp.locomotor == Locomotor::Hopper && !sp.home.has()) m.hasWater = findWater(ctx, pos, sp.waterDistance * 2.0 * toV, m.water);
+    if (sp.swims && waterGroup_ == group && glm::length(groupWater_ - pos) * voxelSize_ < 40.0) {
+        m.hasWater = true;
+        m.water = groupWater_;
+    } else if (sp.swims) m.hasWater = findOpenWater(ctx, pos, sp.waterDistance * 3.0 * toV, sp.swimDepth, seed, dvec3(0), m.water) ||
+                               findWater(ctx, pos, sp.waterDistance * 2.0 * toV, m.water);
+    if (sp.swims && m.hasWater) {
+        waterGroup_ = group;
+        groupWater_ = m.water;
+    }
+    if (sp.swims && m.hasWater) { // starts afloat; the spawn point on the bank stays its home (preening, resting)
+        const double side = (hashToFloat(hashCombine(seed, 14)) - 0.5) * 1.2 * toV;
+        dvec3 p = m.water + dvec3(side, 0, -side * 0.6);
+        double surf, depth;
+        if (!waterColumn(ctx, p, surf, depth) || depth < sp.swimDepth) p = m.water;
+        m.mode = Motion::Mode::Water;
+        tr.position = dvec3(p.x, m.water.y - sp.draft * sp.ageScale(c.age) * toV, p.z);
+        m.lastPos = tr.position;
+    }
     if (sp.home.has()) reg.emplace<Home>(e);
     if (sp.needsTrees || sp.locomotor == Locomotor::Climber) m.hasTree = findTree(ctx, pos, 14.0 * toV, seed, m.tree);
     reg.emplace<CreatureAnim>(e);
     reg.emplace<audio::SoundEmitter>(e).active = false;
     if (sp.locomotor == Locomotor::Walker || sp.locomotor == Locomotor::Climber) {
         auto& body = reg.emplace<CharacterBody>(e);
-        const float scale = young ? sp.youngScale : 1.0f;
+        const float scale = sp.ageScale(c.age);
         body.halfWidth = sp.colliderWidth * scale * 0.5 * toV;
         body.height = sp.colliderHeight * scale * toV;
         body.stepHeight = std::max(1.0, std::floor(sp.stepHeight * toV));
@@ -429,7 +477,7 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
 }
 
 int CreatureSystem::spawnNear(entt::registry& reg, const CreatureContext& ctx, const std::string& id, int count, dvec3 pos, double distance,
-                               float yaw) {
+                               float yaw, int age) {
     const int si = cfg_.find(id);
     if (si < 0) throw std::runtime_error("Unbekannte Tierart: " + id);
     const SpeciesDef& sp = cfg_.species[si];
@@ -458,8 +506,9 @@ int CreatureSystem::spawnNear(entt::registry& reg, const CreatureContext& ctx, c
             if (loaded(ctx, p) && groundBelow(ctx, p + dvec3(0, 3.0 * toV, 0), 8.0 * toV, g, &liquid) && liquid) continue;
         }
         const int sex = rng.rangeInt(0, static_cast<int>(sp.sexes.size()) - 1);
-        const bool young = sp.youngShare > 0 && rng.chance(sp.youngShare);
-        if (spawn(reg, ctx, si, p, rng.next(), group, young, sex) != entt::null) ++placed;
+        const float roll = rng.uniform();
+        const Age stage = age >= 0 ? static_cast<Age>(age) : roll < 0.2f ? Age::Baby : roll < 0.4f ? Age::Juvenile : Age::Adult;
+        if (spawn(reg, ctx, si, p, rng.next(), group, stage, sex) != entt::null) ++placed;
     }
     return placed;
 }
@@ -630,16 +679,18 @@ void CreatureSystem::senseCreatures(entt::registry& reg, const CreatureContext& 
     // Predators: rated like the player; a stalking predator is quiet, a running one loud.
     for (const Neighbor& n : neighbors_) {
         if (n.e == e || std::find(sp.predators.begin(), sp.predators.end(), n.species) == sp.predators.end()) continue;
-        if (reg.get<Creature>(n.e).young) continue; // cubs do not hunt
+        if (n.age == Age::Baby) continue; // cubs do not hunt
         const float dist = static_cast<float>(glm::length(n.pos - tr.position) * voxelSize_);
         float k = (n.speed < 0.3f ? 0.5f : (n.speed < 1.0f ? 0.6f : (n.speed > 4.0f ? 1.35f : 1.0f))) * std::sqrt(sp.hearing) * (0.35f + 0.65f * light);
         if (dist > sp.alertDistance * k * 1.2f) continue;
         if (!visible(n.pos + dvec3(0, n.eyeHeight / voxelSize_, 0))) k *= 0.55f;
         if (cfg_.species[n.species].locomotor == Locomotor::Bird) k *= 0.6f; // owls fly silently
+        k *= cfg_.species[n.species].diet.stealth;
         const float alert = sp.alertDistance * k, flee = sp.fleeDistance * k;
         float t = std::clamp((alert - dist) / std::max(alert - flee, 0.01f), 0.0f, 1.0f);
         // Up a tree or on a perch, a ground hunter is only watched (squirrels scold it from above).
         if (cfg_.species[n.species].locomotor == Locomotor::Walker && m.mode != Motion::Mode::Ground && m.mode != Motion::Mode::Water) t *= 0.4f;
+        if (cfg_.species[n.species].locomotor == Locomotor::Walker && sp.swims && m.mode == Motion::Mode::Water) t *= 0.6f; // safer afloat
         per.predator = std::max(per.predator, t);
         if (t > per.threat) {
             per.threat = t;
@@ -649,13 +700,13 @@ void CreatureSystem::senseCreatures(entt::registry& reg, const CreatureContext& 
         }
     }
     // Prey: preference x closeness; only reachable prey (walkers: on the ground, birds of prey: on the ground too).
-    if (!sp.diet.hunts() || c.young) return;
+    if (!sp.diet.hunts() || c.age == Age::Baby) return;
     const float range = sp.diet.huntRange * (0.35f + 0.65f * glm::mix(sp.nightVision, 1.0f, ctx.daylight));
     float best = 0.0f;
     for (const Neighbor& n : neighbors_) {
         if (n.e == e) continue;
         const auto it = std::find_if(sp.diet.prey.begin(), sp.diet.prey.end(), [&](const auto& p) { return p.first == n.species; });
-        if (it == sp.diet.prey.end() || n.mode != Motion::Mode::Ground) continue;
+        if (it == sp.diet.prey.end() || (n.mode != Motion::Mode::Ground && !(sp.wades && n.mode == Motion::Mode::Water))) continue;
         const float dist = static_cast<float>(glm::length(n.pos - tr.position) * voxelSize_);
         if (dist > range) continue;
         float score = it->second * (1.0f - dist / range);
@@ -710,11 +761,12 @@ void CreatureSystem::think(entt::registry& reg, const CreatureContext& ctx, entt
         if (a.type == ActionType::Climb) ok = sp.locomotor == Locomotor::Climber && m.hasTree;
         if (a.type == ActionType::Perch) ok = sp.locomotor == Locomotor::Bird;
         if (a.type == ActionType::Hunt)
-            ok = sp.diet.hunts() && !c.young && (b.eatIn > 0 || b.huntPause <= 0) && (b.eatIn > 0 || (per.prey != entt::null && reg.valid(per.prey))) &&
+            ok = sp.diet.hunts() && c.age != Age::Baby && (b.eatIn > 0 || b.huntPause <= 0) && (b.eatIn > 0 || (per.prey != entt::null && reg.valid(per.prey))) &&
                  (sp.locomotor == Locomotor::Walker || sp.locomotor == Locomotor::Bird);
         if (a.type == ActionType::Wallow) ok = m.hasMud && sp.locomotor == Locomotor::Walker;
         if (a.type == ActionType::Follow) ok = b.leader != entt::null && reg.valid(b.leader) && b.leader != e;
         if (a.water && sp.locomotor == Locomotor::Hopper && a.type != ActionType::Flee) ok = m.hasWater || m.mode == Motion::Mode::Water;
+        if (c.age < a.minAge) ok = false;
         float s = ok ? a.weight : 0.0f;
         for (const auto& [in, curve] : a.considerations) {
             if (s <= 0.0f) break;
@@ -796,7 +848,7 @@ void CreatureSystem::playSound(entt::registry& reg, entt::entity e, const std::s
     em.event = idIt->second;
     em.loop = false;
     em.trigger = true;
-    em.pitch = c.young ? 1.15f : 1.0f;
+    em.pitch = c.age == Age::Baby ? 1.3f : c.age == Age::Juvenile ? 1.12f : 1.0f;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -823,9 +875,20 @@ void CreatureSystem::animate(entt::registry& reg, const CreatureContext& ctx, en
     case Motion::Mode::Air: pose = PoseKind::Fly; break;
     case Motion::Mode::Climb: pose = (sp.locomotor == Locomotor::Climber || sp.locomotor == Locomotor::Bird) ? PoseKind::Climb : PoseKind::Stand; break;
     case Motion::Mode::Water:
-    case Motion::Mode::Hidden: pose = (m.speed > 0.03f || m.mode == Motion::Mode::Hidden) ? PoseKind::Swim : (at == ActionType::Call ? PoseKind::Call : PoseKind::Stand); break;
+    case Motion::Mode::Hidden: pose = (m.speed > 0.03f || m.mode == Motion::Mode::Hidden) ? PoseKind::Swim : (at == ActionType::Call ? PoseKind::Call : PoseKind::Stand);
+        if (sp.swims && pose != PoseKind::Swim) {
+            if (sp.locomotor == Locomotor::Swimmer) pose = PoseKind::Swim;
+            else if (at == ActionType::Rest) pose = PoseKind::Rest;
+            else if (at == ActionType::Forage) pose = PoseKind::Dabble;
+            else if (at == ActionType::Alert) pose = PoseKind::Alert;
+            else if (at != ActionType::Call) pose = PoseKind::Swim; // drifting, feet paddling slowly
+        }
+        if (m.strike > 0) pose = PoseKind::Jump; // tail slap (beaver)
+        break;
     default:
-        if (m.moving && (sp.locomotor == Locomotor::Hopper || sp.locomotor == Locomotor::Walker)) pose = PoseKind::Jump; // hops, mouse leap
+        if (m.strike > 0) pose = PoseKind::Jump; // stab with the beak (heron)
+        else if (sp.locomotor == Locomotor::Swimmer && m.moving) pose = PoseKind::Move;
+        else if (m.moving && (sp.locomotor == Locomotor::Hopper || sp.locomotor == Locomotor::Walker)) pose = PoseKind::Jump; // hops, mouse leap
         else if (at == ActionType::Hunt && b.listenIn >= 0) pose = PoseKind::Alert; // listening for the mouse
         else if (m.moving && sp.locomotor == Locomotor::Bird) pose = PoseKind::Move;
         else if (at == ActionType::Hunt && b.rushTime > 0 && per.preyDistance < 1.6f && sp.locomotor == Locomotor::Walker) pose = PoseKind::Jump; // pounce
@@ -1022,7 +1085,7 @@ int CreatureSystem::renderVariant(int species, int model) {
     const CreatureModel& want = models_[species][model];
     for (int mi = 0; mi < static_cast<int>(models_[species].size()); ++mi) {
         const CreatureModel& o = models_[species][mi];
-        if (o.sexIndex == want.sexIndex && o.young == want.young && ready(mi)) return mi;
+        if (o.sexIndex == want.sexIndex && o.age == want.age && ready(mi)) return mi;
     }
     return -1;
 }
@@ -1066,6 +1129,24 @@ void CreatureSystem::renderInstances(entt::registry& reg, dvec3 camera, double m
             out.push_back(vi);
         }
     }
+    // Lodges and gnawed stumps: once per home, whoever of the family is around (or inside).
+    std::vector<dvec3> drawn;
+    for (auto [e, c, h] : reg.view<Creature, Home>().each()) {
+        if (!h.found || h.propCount == 0 || std::find(drawn.begin(), drawn.end(), h.entrance) != drawn.end()) continue;
+        drawn.push_back(h.entrance);
+        for (int i = 0; i < h.propCount; ++i) {
+            const Home::Prop& pr = h.props[i];
+            if (glm::length(pr.pos - camera) * voxelSize_ > maxDistance + 20.0) continue; // big: visible a bit further
+            if (renderVariant(c.species, pr.model) != pr.model) continue;
+            VoxelInstance vi;
+            vi.model = static_cast<u32>(partIds_[c.species][pr.model][0]);
+            vi.pos = pr.pos;
+            vi.rot = glm::angleAxis(-pr.yaw, vec3(0, 1, 0));
+            vi.scale = models_[c.species][pr.model].voxel / voxelSize_;
+            vi.id = 0x80000000u | static_cast<u32>(hashCombine(static_cast<u64>(static_cast<i64>(pr.pos.x)) * 73856093ull, static_cast<u64>(static_cast<i64>(pr.pos.z))) & 0x7FFFFFFFu);
+            out.push_back(vi);
+        }
+    }
 }
 
 } // namespace game::creatures
@@ -1086,9 +1167,9 @@ void CreatureSystem::ensureNav(const CreatureContext& ctx) {
     nav_->setObstacleMaterials(std::move(obstacle));
 }
 
-vox::NavAgent CreatureSystem::agentFor(int species, bool young) const {
+vox::NavAgent CreatureSystem::agentFor(int species, Age age) const {
     const SpeciesDef& sp = cfg_.species[species];
-    const float scale = young ? sp.youngScale : 1.0f;
+    const float scale = sp.ageScale(age);
     vox::NavAgent a;
     a.height = std::max(0.1f, sp.colliderHeight * scale * 0.9f);
     a.maxStep = std::max(0.1f, std::min(sp.jumpHeight, 1.0f) * scale);

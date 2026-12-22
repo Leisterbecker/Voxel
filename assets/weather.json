@@ -16,8 +16,8 @@
     "clear": {
       "label": "Klar",
       "temperature": 16, "humidity": 0.55,
-      "hazeDensity": 0.0011, "hazeFalloff": 0.012, "hazeTint": [1.0, 1.0, 1.0],
-      "fogDensity": 0.0, "fogTop": 12, "fogFalloff": 0.15, "fogNoise": 0.5, "fogTint": [1.0, 1.0, 1.0],
+      "hazeDensity": 0.00033, "hazeFalloff": 0.012, "hazeTint": [1.0, 1.0, 1.0],
+      "fogDensity": 0.0, "fogTop": 12, "fogFalloff": 0.15, "fogNoise": 0.5, "fogValley": 0.3, "fogTint": [1.0, 1.0, 1.0],
       "cloudCover": 0.35, "cloudDensity": 0.85, "cloudBase": 1400, "cloudThickness": 900,
       "cloudCumulus": 1.0, "cloudStratus": 0.0, "cloudCirrus": 0.25,
       "windDir": 70, "windSpeed": 4, "windGust": 0.3,
@@ -26,21 +26,21 @@
     "hazy": {
       "label": "Dunstig",
       "temperature": 20, "humidity": 0.6,
-      "hazeDensity": 0.0032, "hazeFalloff": 0.008, "hazeTint": [1.0, 0.97, 0.92],
+      "hazeDensity": 0.00096, "hazeFalloff": 0.008, "hazeTint": [1.0, 0.97, 0.92],
       "fogDensity": 0.002, "fogTop": 25, "fogNoise": 0.3,
       "cloudCover": 0.2, "cloudCirrus": 0.8, "windSpeed": 2
     },
     "morningMist": {
       "label": "Morgendunst",
       "temperature": 9, "humidity": 0.95,
-      "hazeDensity": 0.0022,
-      "fogDensity": 0.012, "fogTop": 6, "fogFalloff": 0.2, "fogNoise": 0.6,
+      "hazeDensity": 0.00066,
+      "fogDensity": 0.012, "fogTop": 6, "fogFalloff": 0.2, "fogNoise": 0.6, "fogValley": 1.0,
       "cloudCover": 0.25, "windSpeed": 1.5
     },
     "fog": {
       "label": "Nebel",
       "temperature": 6, "humidity": 1.0,
-      "hazeDensity": 0.004, "hazeFalloff": 0.006,
+      "hazeDensity": 0.0012, "hazeFalloff": 0.006,
       "fogDensity": 0.03, "fogTop": 18, "fogFalloff": 0.08, "fogNoise": 0.45, "fogTint": [0.97, 0.98, 1.0],
       "cloudCover": 0.7, "cloudStratus": 0.8, "cloudCumulus": 0.3, "cloudBase": 900,
       "windSpeed": 1.0, "wetness": 0.4
@@ -48,7 +48,7 @@
     "overcast": {
       "label": "Bewoelkt",
       "temperature": 12, "humidity": 0.75,
-      "hazeDensity": 0.0018,
+      "hazeDensity": 0.00054,
       "cloudCover": 0.95, "cloudDensity": 0.92, "cloudBase": 1000, "cloudThickness": 1200,
       "cloudCumulus": 0.35, "cloudStratus": 1.0, "cloudCirrus": 0.0,
       "windSpeed": 7, "windGust": 0.5
@@ -57,7 +57,7 @@
       "label": "Regen",
       "temperature": 10, "humidity": 0.95,
       "base": "overcast",
-      "hazeDensity": 0.0045, "hazeFalloff": 0.006, "hazeTint": [0.92, 0.95, 1.0],
+      "hazeDensity": 0.00135, "hazeFalloff": 0.006, "hazeTint": [0.92, 0.95, 1.0],
       "fogDensity": 0.003, "fogTop": 30, "fogNoise": 0.4,
       "cloudCover": 1.0, "cloudDensity": 0.97, "cloudBase": 700,
       "windSpeed": 9, "windGust": 0.6,
@@ -73,11 +73,18 @@
       "label": "Schnee",
       "temperature": -3, "humidity": 0.9,
       "base": "overcast",
-      "hazeDensity": 0.004, "hazeFalloff": 0.006, "hazeTint": [0.95, 0.97, 1.0],
+      "hazeDensity": 0.0012, "hazeFalloff": 0.006, "hazeTint": [0.95, 0.97, 1.0],
       "fogDensity": 0.004, "fogTop": 30, "fogNoise": 0.5, "fogTint": [0.96, 0.98, 1.0],
       "cloudCover": 1.0, "cloudDensity": 0.95, "cloudBase": 800,
       "windSpeed": 3, "windGust": 0.3,
-      "snow": 0.7, "snowCover": 1.0, "snowDepth": 0.25
+      "snow": 0.7, "snowCover": 1.0, "snowDepth": 0.25, "ice": 0.15, "frost": 0.3
+    },
+    "frost": {
+      "label": "Frost",
+      "temperature": -8, "humidity": 0.8,
+      "base": "clear",
+      "cloudCover": 0.15, "windSpeed": 1.5, "windGust": 0.1,
+      "ice": 0.25, "frost": 1.0
     }
   },
   "//simulation": "Wettersimulation (D-W9, engine/world/WeatherSim.*): Wetterlagen folgen aufeinander, gewichtet nach Jahreszeit (seasons = Winter, Fruehling, Sommer, Herbst), Dauer hours = [min, max] Spielstunden, Uebergang ueber transitionHours (Front). temperature/humidity der Lage verschieben Temperatur und Feuchte. Niederschlag faellt je nach Temperatur als Regen oder Schnee; showers = Schauer kommen und gehen; min/maxSeasonTemperature = Lage nur, wenn die Jahreszeit am Ort so warm ist (Mittel auf der Bezugshoehe). climate (D-W19): Klima am Ort des Spielers aus der Planetenkarte (Jahresmittel und halber Jahresgang auf der Bezugshoehe, Niederschlag mm/Jahr, Breite); meanTemperature, seasonAmplitude, precipitation, latitude gelten ohne Planetenkarte; neu gelesen nach updateKm km Weg; dailyAmplitude Tagesgang; lapseRate = Abkuehlung je m (wie die Planetenkarte). tropics: Breiten [von, bis], ab denen jede Jahreszeit wie Sommer gewichtet wird; tropicalRainSeason: Niederschlag schwankt dort um +- diesen Anteil (Regenzeit bei hohem Sonnenstand). wet: Wetterlage haeufiger (> 0) oder seltener (< 0) mit (Niederschlag / referencePrecipitation)^wet. Suedlich des Aequators ist die Jahreszeit um ein halbes Jahr verschoben. ground: Naesse und Schneedecke werden ueber die Zeit aufgebaut (wetRate, snowRate je Stunde bei voller Staerke) und bauen sich ab (dryRate, meltRate je Grad und Stunde); memoryHours = Gedaechtnis der Frostgrenze, darueber bleibt Schnee liegen; snowDepthRate = m Neuschnee je Stunde bei vollem Schneefall, settleHours = Setzen der Decke, meltDepthRate = m je Grad und Stunde (D-W10). Quelle 'simulation' ist im Spiel Standard; Skripte/Screenshots nutzen den Tagesablauf, ausser --weather sim.",
@@ -94,6 +101,8 @@
                  "tropics": [30, 18], "tropicalRainSeason": 0.8, "updateKm": 20, "dailyAmplitude": 5, "lapseRate": 0.0065 },
     "ground": { "wetRate": 2.0, "dryRate": 0.12, "snowRate": 0.3, "meltRate": 0.015, "snowLineWidth": 150, "memoryHours": 36,
                 "snowDepthRate": 0.03, "settleHours": 120, "meltDepthRate": 0.004 },
+    "//ice": "Eis und Raureif (D-W25, engine/world/Frost.hpp): Eisdicke auf stehendem Wasser waechst mit der Wurzel der Kaeltesumme (growth m je Wurzel aus Grad x Tag), sobald das Wasser abgekuehlt ist (waterLagHours), und taut mit melt m je Grad x Tag; ein Spieltag zaehlt dafuer daysPerDay Tage. Fliessendes Wasser: Dicke x flowShare - flowDelay. Ab carry m traegt das Eis. frostHours: Stunden bis zu vollem Raureif in klarer, feuchter Frostnacht.",
+    "ice": { "growth": 0.025, "melt": 0.008, "daysPerDay": 4, "waterLagHours": 24, "flowShare": 0.6, "flowDelay": 0.08, "carry": 0.06, "frostHours": 5 },
     "//phenology": "Jahreszeiten der Vegetation (D-W17, engine/world/Phenology.hpp): aus der Jahreskurve der Temperatur je Hoehe. Gradtage in climateDays echten Tagen je Spieljahr; Waermesumme ueber gddBase seit Mittwinter (leaf: Austrieb start..full, grass: Ergruenen, bloom: Bluete start..peak..end), Kaeltesumme unter cddBase seit Mittsommer (autumn: Faerbung colorStart..colorFull, Laubfall fallStart..fallFull; grass.dormantStart..dormantFull: Gras ruht, winterBrown: wie braun). droughtHours: Gedaechtnis fuer trockene, warme Tage (braunes Gras). litter: Laubstreu, Abbau mit decayYears, depth m je voller Laubfall. bands: Hoehenstufen fuer die GPU ab base m alle step m (8 Stufen), jitter m Streuung je Baum.",
     "phenology": {
       "climateDays": 365, "gddBase": 5, "cddBase": 13, "droughtHours": 96,

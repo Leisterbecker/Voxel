@@ -20,6 +20,7 @@ constexpr FloatField FLOAT_FIELDS[] = {
     {"hazeDensity", &AtmosphereState::hazeDensity},   {"hazeFalloff", &AtmosphereState::hazeFalloff},
     {"fogDensity", &AtmosphereState::fogDensity},     {"fogTop", &AtmosphereState::fogTop},
     {"fogFalloff", &AtmosphereState::fogFalloff},     {"fogNoise", &AtmosphereState::fogNoise},
+    {"fogValley", &AtmosphereState::fogValley},
     {"cloudCover", &AtmosphereState::cloudCover},     {"cloudDensity", &AtmosphereState::cloudDensity},
     {"cloudBase", &AtmosphereState::cloudBase},       {"cloudThickness", &AtmosphereState::cloudThickness},
     {"cloudCumulus", &AtmosphereState::cloudCumulus}, {"cloudStratus", &AtmosphereState::cloudStratus},
@@ -31,6 +32,7 @@ constexpr FloatField FLOAT_FIELDS[] = {
     {"temperature", &AtmosphereState::temperature},   {"lapseRate", &AtmosphereState::lapseRate},
     {"humidity", &AtmosphereState::humidity},         {"snowLine", &AtmosphereState::snowLine},
     {"snowLineCover", &AtmosphereState::snowLineCover}, {"snowDepth", &AtmosphereState::snowDepth},
+    {"ice", &AtmosphereState::ice}, {"frost", &AtmosphereState::frost},
 };
 struct ColorField {
     const char* name;

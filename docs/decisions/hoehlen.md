@@ -79,3 +79,32 @@ einförmig. Neu in `engine/world/CaveFeatures.cpp`:
 - Kosten: Höhlen-Chunks ≈ 1290 ms im `cavebench` (vor D-H1 1384 ms, D-H2 ≈ 1010 ms).
 - Werkzeug `cavepreview.cpp`: hell ausgeleuchtete CPU-Vorschau einer Szene (≈ 3 s je Bild) für die Gestaltung.
 - Offen: Formen an Wänden (Konsolenpilze, Sinterfahnen), Mikrobiome, Bewuchs in den Wasserhöhlen (D-H3).
+
+## D-H5 – Kammern mit eigenem Charakter
+Wunsch des Nutzers: Jedes Höhlenbiom für sich hatte zu wenig Charakter – überall dieselben Häufigkeiten, Gesteine und
+Formen auf 220 m Breite. Neu ist eine dritte Ebene zwischen Region und Voxel:
+- **Kammer** (`rooms` in `caves.json`): verbogene Zellen innerhalb der Regionen in zwei Rastern, 24 × 13 m für enge
+  Höhlen nahe der Oberfläche, 46 × 24 m für tiefe Hallen (`largeRooms`). Mit einem einzigen kleinen Raster sah man in
+  großen Hallen fünf Kammern auf einmal – ein Flickenteppich. Jede Kammer würfelt einen der 6–9 **Charaktere** ihres
+  Bioms (zusammen 74, seltene mit kleinem `weight`), dazu eine eigene Dichte und Größenverteilung.
+- Ein Charakter erbt vom Biom und ändert nur, was er nennt: Materialien und Bänder ersetzen, `rock.add` ergänzt
+  Muster, eigene `features` kommen zuerst, die des Bioms bleiben mit dem Faktor `keep`.
+- **Herzstück** (`centre`): höchstens eine große Form in der Raummitte (Riesensäule, Sinterbecken, Riesenkristall,
+  Geode, Riesenpilz, Skelett …, Reichweite 11 m). Sie steht im höchsten freien Raum der Kammer; Ergebnis je Kammer
+  gemerkt, `caveSightsNear` listet sie.
+- **Wände bewachsen**: Von den Ankersäulen aus wird in einer zufälligen Höhe rundum nach Fels gesucht; die Neigung der Wand
+  kommt aus dem Gradienten des Höhlenrauschens. Darauf wachsen Konsolenpilze, Sinterfahnen, Ranken mit Blüten,
+  Polster, Netze, Kristalle und Geoden.
+- **13 neue Formen** (jetzt 25): dazu Glühwürmchenfäden, Knochen, Skelette, Halmbüschel, Laternenpflanzen, Schlote und Becken mit
+  Wasser oder Lava. Becken sind unten massiv, das Wasser kann also nirgends auslaufen. Breite Formen prüfen ihren
+  Untergrund und schrumpfen an Kanten (`supportedSize`), sonst hingen Basaltgruppen in der Luft.
+- **Gesteinsmuster**: neben Flecken und Adern auch Schlieren die Wand hinab, Punkte, Risse, eingebackene Steine und alte Wasserlinien.
+  20 neue Materialien, sieben davon leuchten (zwei nur schwach).
+- **Licht**: Unbeleuchtete Höhlen bleiben laut D-R16 dunkel. Deshalb wächst in jedem Biom vereinzelt etwas Leuchtendes
+  (`everywhere`, unabhängig von `keep`): Leuchtflechten, Laternenpflanzen, Glühwürmchen, Blaueis- und Glutkristalle.
+- Grenzen von Kammern und Biomen greifen mit Zungen und Körnern ineinander statt als gerader Schnitt.
+- Becken entstehen nicht im Umkreis von Höhleneingängen: Die werden danach gegraben und könnten einen Rand öffnen.
+- Kosten: Höhlen-Chunks ≈ 1380 ms im `cavebench` (D-H4 ≈ 1300 ms); Kammergrenzen und Herzstücke je Chunk einmal.
+- `inspect` nennt die Kammer. Testszene `scenes/cave_rooms.json`; Werkzeuge `roomfind.cpp` (Kameraplatz je Charakter)
+  und `seamcheck.cpp` (Formen an Chunkgrenzen abgeschnitten? Chunks reproduzierbar?).
+- Offen: eigene Raumformen (Schluchten, Röhren, Schächte), Bewuchs in den Wasserhöhlen (D-H3), Namen der Kammern auf der Karte.

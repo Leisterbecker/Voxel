@@ -61,6 +61,7 @@ constexpr VkExtent2D SKY_VIEW_LUT_SIZE{192, 108};
 constexpr VkExtent2D SUN_SHADOW_SIZE{512, 512};
 constexpr VkExtent2D PRECIP_MAP_SIZE{512, 512}; // must match weather.glsl
 constexpr VkExtent2D CANOPY_MAP_SIZE{512, 512}; // must match litter.glsl (D-R15)
+constexpr double GRASS_WAVE_PERIOD = 64.0;       // m, must match trace.glsl (D-R17)
 constexpr float CANOPY_TEXEL = 0.5f;             // m per canopy map texel (512 x 0.5 m = 256 m)
 constexpr VkExtent2D INTERACTION_SIZE{256, 256}; // must match weather.glsl (D-W8)
 constexpr VkExtent2D CLOUD_MAP_SIZE{1536, 768};  // must match atmosphere.glsl (D-W12; whole sphere D-W21)
@@ -847,7 +848,24 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     if (instanceProvider) instanceProvider(static_cast<double>(u.camUp.w), instances_);
     prepareInstances(u, f);
     u.sway = vec4(std::max(windSway, 0.0f), windSwayRange / std::max(u.camPos.w, 1e-4f), windSwayLean, windSwayFlutter);
+    if (windSwayTime >= 0.0f) windSwayTime += windSwayStep;
     u.swayTime = vec4(windSwayTime >= 0.0f ? windSwayTime : u.camUp.w, 0.0f, 0.0f, 0.0f);
+    // Thin blades (D-R17): their wave pattern travels with the gusts (or with a fixed time in recordings). It repeats
+    // every GRASS_WAVE_PERIOD, so the shader works near the render origin with exact floats anywhere in the world.
+    {
+        const dvec2 drift = windSwayTime >= 0.0f ? dvec2(atmosphere_.windMean) * static_cast<double>(windSwayTime)
+                                                 : dvec2(atmosphere_.windGusts);
+        const dvec2 org = dvec2(u.origin.x, u.origin.z) * static_cast<double>(u.camPos.w);
+        const dvec2 broad = glm::mod(drift - org, dvec2(GRASS_WAVE_PERIOD));
+        // The small waves travel at half speed; the gust offset wraps after hours, one jump then is invisible.
+        const dvec2 ripples = glm::mod(0.5 * drift - org, dvec2(GRASS_WAVE_PERIOD));
+        vec2 step = vec2(drift - grassDrift_);
+        if (glm::dot(step, step) > 25.0f || !historyValid_) step = vec2(0.0f);
+        grassDrift_ = drift;
+        u.grass = vec4(windSway > 0.0f ? std::max(grassBlades, 0.0f) / std::max(u.camPos.w, 1e-4f) : 0.0f,
+                       std::clamp(grassLight, 0.0f, 1.0f), step);
+        u.grassDrift = vec4(vec2(broad), vec2(ripples));
+    }
     // Snow height field (D-R6) only while there is snow to draw; the passes are skipped otherwise.
     const bool snowActive = snowRelief > 0.0f && snowMaterial != 0 && atmosphere_.snow.x > 0.004f &&
                             (static_cast<u32>(u.flags.x) & FEATURE_WEATHER) != 0;

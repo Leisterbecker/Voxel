@@ -16,7 +16,8 @@ struct Creature {
     u16 species = 0;
     u16 model = 0;      // index into the species' baked models
     u8 sexIndex = 0;
-    bool young = false;
+    Age age = Age::Adult;
+    bool young = false;  // not grown up (baby or juvenile)
     bool male = false;
     u64 seed = 0;       // individual randomness
     u64 group = 0;      // spawn group key (herd, family, pond colony)
@@ -58,6 +59,15 @@ struct Home {
     dvec3 entrance{0}; // level-0 voxels, on the ground
     bool found = false, searched = false;
     bool covered = false; // under roots/deadwood/stones (else in the open)
+    dvec3 water{0};       // lodge: surface point of the water beside it (underwater entrance)
+    // Models standing at the home (lodge, gnawed stumps): drawn once per home, no voxels, no collision.
+    struct Prop {
+        dvec3 pos{0};
+        float yaw = 0;
+        int model = 0; // index into the species' models
+    };
+    std::array<Prop, 4> props;
+    int propCount = 0;
 };
 
 struct Needs {
@@ -110,6 +120,7 @@ struct Motion {
     bool soaring = false;
     dvec3 circle{0};
     float circleAngle = 0, circleRadius = 20, circleAlt = 30;
+    float strike = 0;       // s left of a stab with the beak (herons) or a slap with the tail (beavers)
     float speed = 0;        // m/s actually moved (animation)
     dvec3 lastPos{0};
 };

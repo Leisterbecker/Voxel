@@ -178,8 +178,13 @@ int writeCreatureCatalog(const std::filesystem::path& dir, const std::string& fi
         std::string labels;
         size_t voxels = 0;
         std::vector<mat4> pose;
+        std::vector<CatalogTile> props;
         for (const CreatureModel& m : models) {
             computePose(sp, m, AnimState{}, pose);
+            if (!m.prop.empty()) {
+                props.push_back({composePose(m, pose), &m.palette});
+                continue;
+            }
             tiles.push_back({composePose(m, pose), &m.palette});
             labels += (labels.empty() ? "" : ", ") + m.label + std::format(" {:.2f} m (Fuss {:.3f})", m.height, m.boundsMin.y * m.voxel);
             for (const auto& p : m.parts) voxels += p.model.memoryBytes();
@@ -188,11 +193,32 @@ int writeCreatureCatalog(const std::filesystem::path& dir, const std::string& fi
         renderSheet(tiles, sp.modelVoxel, file, static_cast<int>(sp.variants));
         log::info("Creature catalog: {} ({} Varianten, {:.0f} KB Modelle): {}", file, models.size(), voxels / 1024.0, labels);
 
+        // Things at the home (lodge and stumps have their own voxel sizes: one sheet per kind).
+        for (const char* kind : {"lodge", "stump"}) {
+            std::vector<CatalogTile> sheet;
+            float voxel = sp.modelVoxel;
+            size_t k = 0;
+            for (const CreatureModel& m : models) {
+                if (m.prop.empty()) continue;
+                if (m.prop == kind) {
+                    sheet.push_back(props[k]);
+                    voxel = m.voxel;
+                }
+                ++k;
+            }
+            renderSheet(sheet, voxel, (dir / (sp.id + "_" + kind + ".bmp")).string(), 4);
+        }
+
         // Sheet 2: poses of the first variant of each sex (and the first young).
         std::vector<CatalogTile> poses;
         std::vector<PoseKind> kinds = {PoseKind::Stand, PoseKind::Move, PoseKind::Move, PoseKind::Forage, PoseKind::Alert, PoseKind::Rest,
                                        PoseKind::Call};
-        if (sp.body == "bird" || sp.body == "owl") kinds.push_back(PoseKind::Fly);
+        if (sp.locomotor == Locomotor::Bird) kinds.push_back(PoseKind::Fly);
+        if (sp.swims) {
+            kinds.push_back(PoseKind::Swim);
+            kinds.push_back(sp.locomotor == Locomotor::Swimmer ? PoseKind::Jump : PoseKind::Dabble);
+        }
+        if (sp.wades) kinds.push_back(PoseKind::Jump);
         if (sp.body == "frog" || sp.body == "cricket") {
             kinds.push_back(PoseKind::Jump);
             kinds.push_back(PoseKind::Swim);
@@ -202,7 +228,13 @@ int writeCreatureCatalog(const std::filesystem::path& dir, const std::string& fi
         std::vector<const CreatureModel*> subjects;
         for (int sx = 0; sx < static_cast<int>(sp.sexes.size()); ++sx)
             for (const auto& m : models)
-                if (m.sexIndex == sx && !m.young) {
+                if (m.sexIndex == sx && m.age == Age::Adult) {
+                    subjects.push_back(&m);
+                    break;
+                }
+        for (const Age age : {Age::Juvenile, Age::Baby}) // one row per young stage
+            for (const auto& m : models)
+                if (m.age == age) {
                     subjects.push_back(&m);
                     break;
                 }
@@ -215,13 +247,14 @@ int writeCreatureCatalog(const std::filesystem::path& dir, const std::string& fi
                 an.gaitAmount = (k == 2) ? 1.0f : 0.0f; // second Move: run/gallop
                 an.headYaw = 0.5f;
                 if (kinds[k] == PoseKind::Fly) an.phase = 1.4f;
+                if ((sp.wades || sp.swims) && kinds[k] == PoseKind::Jump) an.time = 0.2f; // beak down, tail up
                 computePose(sp, *m, an, pose);
                 poses.push_back({composePose(*m, pose), &m->palette});
             }
         const std::string poseFile = (dir / (sp.id + "_poses.bmp")).string();
         renderSheet(poses, sp.modelVoxel, poseFile, static_cast<int>(kinds.size()));
         log::info("Creature catalog: {} (Posen je Zeile: Stehen, Gehen, Rennen, Fressen, Sichern, Ruhen, Rufen{}{})", poseFile,
-                  (sp.body == "bird" || sp.body == "owl") ? ", Fliegen" : (sp.body == "frog" || sp.body == "cricket") ? ", Sprung, Schwimmen" : (sp.body == "deer" || sp.body == "boar" || sp.body == "fox") ? ", Sprung" : "",
+                  sp.locomotor == Locomotor::Swimmer ? ", Schwimmen, Kellenschlag" : sp.swims ? ", Fliegen, Schwimmen, Gruendeln" : sp.wades ? ", Fliegen, Zustossen" : sp.locomotor == Locomotor::Bird ? ", Fliegen" : (sp.body == "frog" || sp.body == "cricket") ? ", Sprung, Schwimmen" : (sp.body == "deer" || sp.body == "boar" || sp.body == "fox") ? ", Sprung" : "",
                   sp.mudDistance > 0 ? ", Suhlen" : "");
     }
     return 0;

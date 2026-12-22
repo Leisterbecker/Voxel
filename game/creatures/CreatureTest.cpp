@@ -215,11 +215,17 @@ int runCreatureTest(const LaunchOptions& options) {
         weather.update(static_cast<float>(dt), hour);
 
         const auto s0 = clock::now();
+        const size_t before = creatures.count();
+        const int homesBefore = creatures.homeStats().searches;
         creatures.update(registry, ctx);
+        const double creatureMs = std::chrono::duration<double, std::milli>(clock::now() - s0).count();
         updateMovement(registry, world, materials, voxelSize, static_cast<float>(dt));
         const double ms = std::chrono::duration<double, std::milli>(clock::now() - s0).count();
         simMsSum += ms;
         simMsMax = std::max(simMsMax, ms);
+        if (ms > 5.0) // name the cause of slow frames: population, home search or physics
+            log::info("  Langsames Bild bei t={:.2f}s: {:.1f} ms (Tiere {:.1f} ms), {} -> {} Tiere, {} Heim-Suchen", t, ms, creatureMs, before,
+                      creatures.count(), creatures.homeStats().searches - homesBefore);
         ++frames;
 
         for (auto [e, c, b] : registry.view<Creature, Brain>().each())

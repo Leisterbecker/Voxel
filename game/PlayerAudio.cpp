@@ -78,6 +78,7 @@ int PlayerAudio::surfaceCategory(const Transform& tr, const CharacterBody& body,
         }
     }
     if (wading) return bank.categoryIndex("water");
+    if (body.onIce) return bank.categoryIndex("ice"); // frozen water (D-W25)
     if (leaves >= 0) return leaves;
     return bestCat;
 }

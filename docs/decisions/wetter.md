@@ -451,3 +451,54 @@ und es regnete überall gleich.
   Unterschied, `--weather-test` 40 Tage gleich.
 - Offen: Fahnenwolken, Wolkenbänder an Flanken; Wolkenbasis bleibt für alle gleich; der Wind selbst folgt dem Gelände
   noch nicht (Düsen in Tälern, Bergwind).
+
+## D-W24 – Talnebel; Dunst ab der Höhe der Region
+Der Bodennebel war eine waagerechte Schicht auf der Höhe des Talbodens beim Spieler: Von einem Berg aus lag sie als
+glatte Platte über Tälern und Hängen, tiefere Täler versanken, höhere blieben leer.
+- **Nebelsee je Tal** (`engine/world/ValleyFog.*`): 64 × 64 Zellen zu 64 m um den Spieler mit der Höhe der
+  Nebeloberfläche = örtlicher Talboden (tiefste Boden- oder Wasserhöhe im Umkreis von ≈ 580 m, geglättet) + `fogTop` +
+  `fogValley` × 40 % des Reliefs (höchstens 90 m). Unter 15 m Relief gilt die alte Schicht, bis 50 m wird überblendet.
+  Höhen aus dem fertigen Gelände (`WorldGenerator::surfaceHeights`, mit Seen), im Hintergrundjob, neu nach 512 m Weg.
+- **Shader**: `fogTopAt(xz)` ersetzt die feste Höhe; nah in den Volumenproben, fern `fogDepth` in 10 Stücken, die mit
+  der Entfernung wachsen (in der Höhe je Stück exakt). Karte gepackt (4 KB) am Ende des Atmosphären-Blocks, der damit
+  ≈ 12 von 16 KB belegt (`static_assert`). Ohne Nebel ist der Zweig aus.
+- **Neues Feld** `fogValley` (0…1) im `AtmosphereState`; Regler „Talnebel“, `fog.valleys 0` = alte Schicht.
+- **Entstehung** (Wettersimulation): Strahlungsnebel in klaren, ruhigen, feuchten Nächten. Er wächst ab zwei Stunden
+  nach Sonnenuntergang bis Sonnenaufgang und löst sich 1–3,5 h danach auf; Auf- und Untergang nach Breite und
+  Jahreszeit. Lange Nächte fördern, trockenes Klima dämpft. Der alte Morgennebel (feste Uhrzeit, Feuchte > 0,8) kam in
+  40 Testtagen nie zustande. `--weather-test` zeigt die Stunden: Start 12 von 40 Tagen, Küste 10, Wüste 0.
+- **Dunst** (`hazeDensity`) nahm ab Meereshöhe 0 ab. Seit die Welt auf der Planetenkarte steht (D-G19, Start 319 m),
+  blieben dort nur ≈ 2 % übrig. Er zählt jetzt ab der Bezugshöhe der Region (`climateDatum`), auch für den Ton.
+  Mit den alten Dichten wirkte klares Wetter dadurch diesig (Bilder), deshalb sind alle Dichten und der Bezugswert
+  des Himmels (`hazeReference`) × 0,3; die Himmelsfarben bleiben gleich. „Klar“ heißt damit ≈ 12 km Sichtweite.
+- **Geprüft** (lavapipe, volle Welt): Bergland morgens 6:24 und 8:30 mit `fog.valleys` 0/1 (Kuppen ragen heraus statt
+  zu versinken); Mühlbach mit Bodennebel unverändert; Dunst klar/abends/diesig/Regen gegen die alte Fassung. Offen:
+  Kosten auf echter GPU, Nebel endet am Rand der geladenen Welt, Oberfläche ohne Schwaden.
+
+## D-W25 – Eis auf Gewässern und Raureif
+Der Winter kannte nur Schnee; Seen und Bäche blieben bei −14 °C offen.
+- **Zustand** (`engine/world/Frost.hpp`): Eisdicke und Raureif in den acht Höhenstufen der Phänologie. Die
+  Simulation rechnet sie mit (`weather.json` → `simulation.ice`): Das Wasser kühlt mit einem Tag Verzögerung ab, dann
+  wächst das Eis mit der Wurzel der Kältesumme und taut linear. Ein Spieltag zählt für das Eis vier Tage, weil der
+  Winter nur zehn Spieltage hat. Ohne Simulation gelten `weather.ice`/`weather.frost` überall (Voreinstellung „Frost“).
+- **Drei Wasser** (`materials.json` → `"freeze"`): `water` (stehend), `water_flow` (Flüsse, Meer; Dicke × 0,6 − 8 cm),
+  `water_warm` (Quelltöpfe, Höhlen; nie Eis). Der Generator wählt nach Gewässerart. Prüfungen auf Wasser im Code
+  gehen deshalb über `isLiquid`, nicht über ein einzelnes Material.
+- **Kein Voxelwechsel**: Eis ist ein Zustand der Wasseroberfläche. Beim Zufrieren ändern sich weder Chunks noch Uploads,
+  und das Tauwetter stellt das Wasser von selbst wieder her.
+- **Bild** (`shaders/ice.glsl`, Wasserzweig in `raymarch.comp`): Dünnes Eis beginnt im Flachen und in Flecken; klares Eis
+  lässt den Grund durchscheinen, dickes wird stellenweise weiß, dazu Risse und Luftblasen. Beleuchtet wie der Boden,
+  der Grund liefert nur seine Farbe (kein zweites Lichtsignal). Auf tragendem Eis liegt Schnee als Höhenfeld (D-R6).
+  Wasserfälle erstarren, ihr Gischtnebel fehlt dann.
+- **Physik** (`World::blocks`, `isIce`): Ab 6 cm trägt das Eis Spieler und Tiere. Wer im Flachen steht, steigt auf den
+  Rand; wer schwimmt, wird nicht unter dem Eis festgehalten. Blankes Eis ist glatt (`Locomotion::iceGrip`), Schnee gibt
+  Halt. Schritte klingen nach Eis.
+- **Raureif**: In klaren, ruhigen, feuchten Frostnächten strahlt der Boden Wärme ab und wird kälter als die Luft;
+  gefrierender Nebel macht am meisten. Sonne, Tauwetter und Wind nehmen ihn weg. Er liegt vor allem auf Pflanzen, weniger
+  auf Oberseiten, kaum unter Dächern und Kronen.
+- **Geprüft** (lavapipe, `headless.json`): See mit dünnem, dickem und verschneitem Eis, Kaskade mit Wasserfall, simulierter
+  Winter (Tag 33/38/49). `scenes/overview.json` ohne Frost: 0 Bilder mit Unterschieden zur Fassung davor. Gehen mit echter
+  Physik (`--audio-test --weather frost`): vom Ufer auf das Eis und zurück; ohne Frost watet die Figur in den See.
+  `--weather-test 40 --weather-day 25`: See trägt ab Tag 33, Fluss ab Tag 36, eisfrei ab Tag 51.
+- **Grenzen**: Zu Fuß bricht dünnes Eis nur optisch, ohne Klang. Tiere meiden zugefrorenes Wasser weiter wie offenes. Fluss-
+  und Wasserfallgeräusche laufen unter dem Eis weiter (Sound), Enten schwimmen im Eis (creatures). Eiszapfen fehlen. Kosten auf echter GPU offen.

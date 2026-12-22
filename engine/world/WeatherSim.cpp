@@ -82,6 +82,17 @@ void WeatherSim::load(const nlohmann::json& j, const std::vector<WeatherPreset>&
         settleHours_ = std::max(g.value("settleHours", settleHours_), 1.0f);
         meltDepthRate_ = g.value("meltDepthRate", meltDepthRate_);
     }
+    if (j.contains("ice")) {
+        const auto& i = j.at("ice");
+        iceGrowth_ = i.value("growth", iceGrowth_);
+        iceMelt_ = i.value("melt", iceMelt_);
+        iceDays_ = std::max(i.value("daysPerDay", iceDays_), 0.0f);
+        waterLagHours_ = std::max(i.value("waterLagHours", waterLagHours_), 0.1f);
+        frostHours_ = std::max(i.value("frostHours", frostHours_), 0.1f);
+        frost_.flowShare = i.value("flowShare", frost_.flowShare);
+        frost_.flowDelay = i.value("flowDelay", frost_.flowDelay);
+        frost_.carry = std::max(i.value("carry", frost_.carry), 0.01f);
+    }
     if (j.contains("fronts")) {
         const auto& f = j.at("fronts");
         frontDir_ = f.value("direction", frontDir_);
@@ -98,6 +109,8 @@ void WeatherSim::load(const nlohmann::json& j, const std::vector<WeatherPreset>&
     pheno_.meanTemp = defaultClimate_.meanTemp;
     pheno_.seasonAmp = defaultClimate_.seasonAmp;
     pheno_.lapse = lapse_;
+    frost_.base = pheno_.bandBase;
+    frost_.step = pheno_.bandStep;
     mistPreset_ = j.contains("mistPreset") ? presetIndex(j.at("mistPreset").get<std::string>()) : -1;
     regimes_.clear();
     for (const auto& [name, r] : j.at("regimes").items()) {
@@ -282,10 +295,21 @@ AtmosphereState WeatherSim::air(double t, double shiftHours) {
     s.snow = precipitation * snowShare;
     s.storm *= 1.0f - snowShare;
 
-    // Morning mist on humid, calm mornings.
+    // Radiation fog (D-W24): on clear, calm, humid nights the ground cools, cold air drains into the valleys and fog
+    // fills them until sunrise; the sun dissolves it within a few hours. Long nights (autumn) make more of it.
     if (mistPreset_ >= 0) {
-        const float dawn = smoothstepf(4.0f, 6.5f, hour) * (1.0f - smoothstepf(8.5f, 10.5f, hour));
-        const float m = smoothstepf(0.8f, 0.95f, s.humidity) * smoothstepf(3.5f, 1.0f, s.windSpeed) * dawn;
+        const vec2 sun = sunHours(t);
+        const float rise = sun.x, set = sun.y, night = 24.0f - (set - rise);
+        const float sinceSet = hour > 12.0f ? hour - set : hour + 24.0f - set; // hours of darkness so far
+        const float grown = smoothstepf(2.0f, std::max(night, 4.0f), sinceSet);
+        const float dissolved = hour < 12.0f ? smoothstepf(rise + 1.0f, rise + 3.5f, hour) : 0.0f;
+        // The air at the ground cools to its dew point even when the day was fairly dry (high pressure); under a clear
+        // night sky the wind above does not reach down into the valleys.
+        const float dryClimate = std::clamp(std::log2(std::max(climate_.precipitation, 1.0f) / referencePrecip_), -2.5f, 0.0f);
+        const float humid = smoothstepf(0.58f, 0.78f, s.humidity + 0.02f * (night - 10.0f) + 0.1f * dryClimate);
+        const float calm = smoothstepf(5.0f, 2.0f, 0.6f * s.windSpeed), clear = 1.0f - 0.8f * smoothstepf(0.4f, 0.9f, s.cloudCover);
+        const float m = humid * calm * clear * (1.0f - dissolved) * (hour < rise + 3.5f || hour > set ? grown : 0.0f);
+        s.fogValley = std::max(s.fogValley * (1.0f - m), m);
         if (m > 0.0f) {
             const AtmosphereState& mist = presets_[mistPreset_].state;
             s.fogDensity = std::max(s.fogDensity, mist.fogDensity * m);
@@ -301,9 +325,50 @@ AtmosphereState WeatherSim::atObserver(AtmosphereState s) const {
     return s;
 }
 
+vec2 WeatherSim::sunHours(double t) const {
+    const float decl = -glm::radians(23.44f) * std::cos(static_cast<float>(TWO_PI) * yearPhase(t));
+    const float lat = glm::radians(static_cast<float>(std::clamp(climate_.latitude, -65.0, 65.0)));
+    const float half = std::acos(std::clamp(-std::tan(lat) * std::tan(decl), -1.0f, 1.0f)) * 12.0f / std::numbers::pi_v<float>;
+    return {12.0f - half, 12.0f + half};
+}
+
+// Ice on open water and hoarfrost per altitude band (D-W25).
+void WeatherSim::stepFrost(double t, float dt, const AtmosphereState& a) {
+    const float hour = static_cast<float>(std::fmod(t, 24.0));
+    const vec2 sun = sunHours(t);
+    const bool day = hour > sun.x + 0.5f && hour < sun.y - 0.5f;
+    const float clear = 1.0f - smoothstepf(0.3f, 0.9f, a.cloudCover);
+    const float calm = smoothstepf(7.0f, 2.0f, a.windSpeed);
+    const float days = iceDays_ * dt / 24.0f;
+    for (int i = 0; i < FrostProfile::SIZE; ++i) {
+        const float temp = a.temperature - lapse_ * (frost_.base + frost_.step * static_cast<float>(i));
+        // Water follows the air slowly and only freezes once it has cooled down to 0 °C.
+        float& water = water_[i];
+        float& ice = frost_.ice[i];
+        water = std::max(water + (temp - water) * (1.0f - std::exp(-dt / waterLagHours_)), -2.0f);
+        if (temp < 0.0f) {
+            if (water <= 0.0f || ice > 0.0f) ice = std::sqrt(ice * ice + iceGrowth_ * iceGrowth_ * -temp * days);
+        } else {
+            ice = std::max(ice - (iceMelt_ * temp + 0.01f * a.rain) * days, 0.0f);
+        }
+        ice = std::min(ice, 1.5f);
+        // Hoarfrost: the ground radiates heat under a clear, calm night sky and gets colder than the air; moist air
+        // freezes onto it. Freezing fog makes the most (rime). Sun, thaw and wind take it away again.
+        const float surface = temp - (day ? 0.0f : 4.0f * clear * calm);
+        const float fog = smoothstepf(0.0f, 0.01f, a.fogDensity);
+        const float moist = std::max(smoothstepf(0.5f, 0.75f, a.humidity) * clear * calm * (day ? 0.0f : 1.0f), 1.5f * fog);
+        float& frost = frost_.frost[i];
+        if (surface < 0.0f) frost += moist * smoothstepf(0.0f, -2.0f, surface) * dt / frostHours_;
+        else frost -= dt * (0.4f + 0.3f * surface);
+        frost -= dt * ((day ? 0.25f * clear : 0.0f) + 0.03f * a.windSpeed * (1.0f - calm) + a.rain);
+        frost = std::clamp(frost, 0.0f, 1.0f);
+    }
+}
+
 void WeatherSim::stepGround(double t, double dtHours, float groundAltitude) {
     const AtmosphereState a = atObserver(air(t, frontShiftHours(observer_)));
     const float dt = static_cast<float>(dtHours);
+    stepFrost(t, dt, a);
     const float temp = a.temperature - lapse_ * groundAltitude;
     // Snow falls and stays below freezing, melts above it (faster in rain); melt water wets the ground.
     // Snow depth (m, D-W10): falls with the snow intensity, settles slowly, melts above 0 °C (faster in rain).
@@ -336,6 +401,9 @@ void WeatherSim::advance(double t, float groundAltitude) {
         highSnow_ = 0.0f;
         drought_ = 0.0f;
         tAvg_ = air(std::max(t - spin, 0.0), frontShiftHours(observer_)).temperature;
+        frost_.fill(0.0f, 0.0f);
+        for (int i = 0; i < FrostProfile::SIZE; ++i)
+            water_[i] = std::max(tAvg_ - lapse_ * (frost_.base + frost_.step * static_cast<float>(i)), 0.0f);
         for (double s = std::max(t - spin, 0.0); s < t; s += 0.25) stepGround(s, std::min(0.25, t - s), groundAltitude);
     } else if (t > time_) {
         for (double s = time_; s < t; s += 0.25) stepGround(s, std::min(0.25, t - s), groundAltitude);
@@ -346,6 +414,8 @@ void WeatherSim::advance(double t, float groundAltitude) {
     state_.wetness = wet_;
     state_.snowCover = snow_;
     state_.snowDepth = depth_;
+    state_.ice = frost_.at(frost_.ice, groundAltitude);
+    state_.frost = frost_.at(frost_.frost, groundAltitude);
     // Freezing level of the last days: above it the ground keeps snow (mountains white while the valley is green).
     state_.snowLine = tAvg_ > 0.0f ? tAvg_ / std::max(lapse_, 1e-4f) : -1000.0f;
     state_.snowLineCover = highSnow_;

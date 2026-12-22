@@ -272,6 +272,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                                          planet_ ? Hydrology::BaseFn(baseFn(true)) : Hydrology::BaseFn(), waterStyle);
     if (wg.contains("ground")) {
         const auto& g = wg["ground"];
+        grassKinks_ = g.value("grassKinks", grassKinks_);
         hollowWayDepth_ = g.value("hollowWayDepth", 0.0f) * toVox;
         hollowWayWidth_ = g.value("hollowWayWidth", 1.7f);
         hollowWaySlope_ = readRange(g, "hollowWaySlope", hollowWaySlope_);
@@ -330,6 +331,8 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     }
 
     water_ = mats_.id("water");
+    waterFlow_ = mats_.id("water_flow");
+    waterWarm_ = mats_.id("water_warm");
     timberMat_ = mats_.id("timber_dark");
     rimMat_ = mats_.id("stone");
     mossMat_ = mats_.id("moss");
@@ -906,6 +909,15 @@ void WorldGenerator::broadHeights(float* out, dvec2 corner, int n, float spacing
     coarseBase_(out, datum.data(), rain.data(), static_cast<i64>(std::floor(corner.x / voxelSize_)),
                 static_cast<i64>(std::floor(corner.y / voxelSize_)), n, std::max(1, static_cast<int>(std::lround(spacing / voxelSize_))));
     for (int i = 0; i < n * n; ++i) out[i] = std::max(out[i] - seaLevel_, 0.0f) * voxelSize_; // air flows over the sea
+}
+
+void WorldGenerator::surfaceHeights(float* out, dvec2 corner, int n, float spacing) const {
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i) {
+            const ClimateInfo c = climateAt((corner.x + i * static_cast<double>(spacing)) / voxelSize_,
+                                            (corner.y + j * static_cast<double>(spacing)) / voxelSize_);
+            out[i + j * n] = std::max(c.height, c.water) * voxelSize_;
+        }
 }
 
 float WorldGenerator::ruggedness(float elevation, float upland) const {
@@ -2185,12 +2197,13 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
             }
             else if (col->slope[ci] > biome.cliffSlope) surfaceMat = subMat = biome.cliff;
             const float strataWarp = col->strata[ci] * biome.strataThickness * 1.5f;
+            const MaterialId water = waterOf(*col, ci);
             for (int y = 0; y < N; ++y) {
                 const float wy = yMin + (static_cast<float>(y) + 0.5f) * step;
                 MaterialId m;
                 if (wy >= h) {
-                    m = wy < col->water[ci] ? water_ : AIR;
-                    if (m == water_ && col->foam[ci] > 0 && wy + step >= col->water[ci] &&
+                    m = wy < col->water[ci] ? water : AIR;
+                    if (m == water && col->foam[ci] > 0 && wy + step >= col->water[ci] &&
                         (hash3(origin.x + x * step, static_cast<i64>(wy), origin.z + z * step, 0xF0A3) & 255) < col->foam[ci])
                         m = foamMat_; // foam on the plunge pool (D-G13)
                     else if (m == AIR && wy < col->curtain[ci] && fallMat_ != AIR) {
@@ -2323,7 +2336,7 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                 const MaterialId blade = biome.grass[colorHash % biome.grass.size()];
                 // Taller blades bend away from the tuft center, the tallest twice (one voxel at ~55 % and ~85 %).
                 ivec2 lean(0);
-                if (level == 0 && height >= 4) {
+                if (level == 0 && height >= 4 && grassKinks_) {
                     vec2 away = vec2(static_cast<float>(w.x) + 0.5f, static_cast<float>(w.z) + 0.5f) - tuftCenter;
                     if (best > 1.0f || glm::dot(away, away) < 0.3f) // lone or central blades lean in a random direction
                         away = vec2(hashToFloat(hashCombine(hsh, 50)) - 0.5f, hashToFloat(hashCombine(hsh, 56)) - 0.5f);

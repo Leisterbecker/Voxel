@@ -57,6 +57,8 @@
 - [ ] Instanzen: LOD-Stufen der Modelle, im Abprall/Spiegelungen sichtbar, weiche Schatten
 - [x] Windfeld mit ziehenden Böen, gleich auf CPU und GPU (`WindField`, `windAt`, Debug-Ansicht 8, Befehl `wind`; D-W7)
 - [x] Gras im Wind: Biegung im Raymarcher, Ebene 0, bis 40 m (D-R4)
+- [x] Feine Voxelhalme: Gras, Schilf, Seggen bis 18 m als dünne, stufenlos wehende Halme (D-R17)
+- [ ] Bäume im Wind: erst flirrendes Laub an Kronenrändern und Büschen, dann wiegende Äste und Kronen
 - [ ] Wind in Sträuchern/Laub (Vegetations-Instanzen, Rendering + Welt) und Wegdrücken beim Durchlaufen
       (Interaktionskarte, Wetter), animiertes Wasser, Wasserfälle
 - [x] Atmosphärische Streuung (Transmittance-/Sky-View-LUT), Wolkenschicht mit Typen und Schatten, Sterne/Mond (D-W2)
@@ -256,6 +258,9 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [ ] Mittelmeer-Hartlaub, Savanne, Tropenwald
 - [ ] B Flussnetz über den Planeten, Fernfeld (Rendering)
   - [x] Wolken in der Höhe: von oben und innen (D-W21), Stau, Gipfelwolken und Föhn nach dem Gelände (D-W23)
+  - [x] Talnebel: Nebelseen je Tal, Strahlungsnebel in der Simulation (D-W24)
+  - [x] Eis und Frost: zufrierende, begehbare Gewässer, Raureif, erstarrte Wasserfälle (D-W25)
+  - [ ] Eiszapfen an Dachkanten und Felsen (Wetter mit Rendering)
   - [ ] Fahnenwolken im Lee, Wolkenbänder an Flanken, dunklerer Himmel in dünner Luft (Wetter)
 - [ ] C Jahreszeiten je Ort (Wetter)
   - [x] C1 Wettersimulation nach dem Klima am Spieler: Temperatur, Jahresgang, Niederschlag, Breite für die Sonne,
@@ -321,7 +326,12 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [ ] Schlammiges Fell nach dem Suhlen (Variante mit dunkleren Beinen/Flanken oder Tönung je Instanz), Malbäume
 - [x] Phase 1 aus `docs/CREATURES_PLAN.md`: Wald- und Rötelmaus, Feldhase, Dachs, Eichelhäher, Buntspecht, Mäusebussard;
   Heim-Orte (Mauseloch, Dachsbau, Sasse), Mäusesprung, artübergreifende Warnrufe, Gewöhnung, Klettern/Segeln (D-C10 … D-C13)
-- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 2–5: Wasser; Rothirsch, Krähe, Igel; Fledermäuse, Insekten;
+- [x] Schwimmvögel und Stockente (Phase 2, D-C14); Ufertiere suchen das Ufer wieder auf der echten Höhe
+- [x] Watvögel und Graureiher mit Horst und Nestlingen (Phase 2, D-C16)
+- [x] Schwimmer und Biber mit Burg und Fraßspuren (Phase 2, D-C17)
+- [ ] Biberburg, Fraßspuren und Damm als Worldgen-Strukturen (echte Voxel, Stau)
+- [x] Baby und Jungtier für alle Arten, Pflicht auch für künftige (D-C15)
+- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 2–5: Otter, Fische; Rothirsch, Krähe, Igel; Fledermäuse, Insekten;
   Wolf, Luchs)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
 - [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)
@@ -350,7 +360,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [ ] Formenbaukasten: Riesenkavernen (auch in groben LOD-Ebenen), Geflechte, Terrassen, Schluchten, Schächte, Geoden
 - [x] Ausgestaltung: 13 Formen über Chunkgrenzen (Tropfsteine, Säulen, Vorhänge, Kristalle, Basaltsäulen, Riesenpilze,
       Wurzeln, Farne), Gesteinsbänder, Adern und Flecken je Biom (D-H4)
-- [ ] Formen an Wänden (Konsolenpilze, Sinterfahnen), Bewuchs in Wasserhöhlen, Mikrobiome (Kammern mit eigener Geschichte)
+- [x] Kammern mit eigenem Charakter (74 in 10 Biomen), Herzstücke, Bewuchs an Wänden, neue Gesteinsmuster, mehr
+      Leuchtendes (D-H5, Wunsch des Nutzers)
+- [ ] Bewuchs in Wasserhöhlen; Namen besonderer Kammern auf der Karte
 - [ ] Wasser und Lava: Untergrundseen, Höhlenflüsse, Wasser- und Lavafälle, Basaltsäulen, Obsidian an Lavarändern
 - [x] Eingänge über Wasser: Bachschwinden und Schlucklöcher mit Höhlenbach, Wasserfällen und Höhlensee, Seegrotten,
       Unterwasserhöhlen mit Luftkammer (D-H3, Wunsch des Nutzers)

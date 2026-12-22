@@ -260,7 +260,7 @@ float Sky::snowDepthAt(dvec3 w) const { return std::max(snowDepth_ - snowTrackAt
 
 void Sky::update(float dt, const AtmosphereState& w) {
     const vec2 wind = windVector(w);
-    wind_.update(dt, w);
+    wind_.update(freezeDrift ? 0.0f : dt, w); // gusts stand still in scripts (identical images), like the clouds
     // Interaction map window (256 texels) around the observer; the shader clears texels that enter it.
     frameDt_ = std::clamp(dt, 0.0f, 0.25f);
     // Cloud map (D-W12): after a jump of the camera the old directions show the wrong clouds.
@@ -475,6 +475,23 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
         static_assert(sizeof(a.oroLift) == sizeof(oro_->packed()));
         std::memcpy(a.oroLift, oro_->packed().data(), sizeof(a.oroLift));
     }
+    // Fog in valleys (D-W24).
+    a.fogPool = vec4(0.0f);
+    a.fogPoolRange = vec4(0.0f, 0.0f, datum_, 0.0f);
+    if (valleyFog_ && w.fogDensity > 0.0f) {
+        a.fogPool = vec4(vec2(valleyFog_->corner()), 1.0f / ValleyFog::CELL, 1.0f);
+        a.fogPoolRange = vec4(valleyFog_->base(), valleyFog_->unit(), datum_, 0.0f);
+        static_assert(sizeof(a.fogPoolTop) == sizeof(valleyFog_->packed()));
+        std::memcpy(a.fogPoolTop, valleyFog_->packed().data(), sizeof(a.fogPoolTop));
+    }
+    static_assert(sizeof(AtmosphereUniforms) <= 16384); // the size every Vulkan device supports for uniform buffers
+    // Ice and hoarfrost (D-W25).
+    float any = 0.0f;
+    for (int i = 0; i < FrostProfile::SIZE; ++i) {
+        a.frostBands[i] = vec4(frost_.ice[i], frost_.flowing(frost_.ice[i]), frost_.frost[i], 0.0f);
+        any = std::max({any, frost_.ice[i], frost_.frost[i]});
+    }
+    a.frostRange = vec4(frost_.base, frost_.step, frost_.carry, any > 0.0f ? 1.0f : 0.0f);
     // Phenology (D-W17).
     a.phenoBands = vec4(phenoParams_.bandBase + datum_, phenoParams_.bandStep, phenoParams_.jitterMeters,
                         static_cast<float>(PhenologyProfile::SIZE));
