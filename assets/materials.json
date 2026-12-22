@@ -221,7 +221,7 @@
     { "name": "ice_deep", "color": "#5a9fd0", "variation": 0.08, "tint": 0.08, "emissive": 0.05, "acoustic": "ice" },
     { "name": "lichen_orange", "color": "#c26a2a", "variation": 0.14, "tint": 0.12, "acoustic": "stone" },
     { "name": "moss_red", "color": "#8a3b38", "variation": 0.14, "tint": 0.2, "acoustic": "grass" },
-    { "name": "glow_lichen", "color": "#46b8b4", "variation": 0.14, "emissive": 0.3, "acoustic": "grass" },
+    { "name": "glow_lichen", "color": "#46b8b4", "variation": 0.14, "emissive": 0.6, "acoustic": "grass" },
     { "name": "bracket_fungus", "color": "#c5874a", "variation": 0.1, "tint": 0.1, "acoustic": "fungus" },
     { "name": "bracket_fungus_dark", "color": "#6b3d22", "variation": 0.12, "tint": 0.1, "acoustic": "fungus" },
     { "name": "cave_blossom", "color": "#efe6ff", "variation": 0.06, "type": "plant", "emissive": 0.25, "acoustic": "foliage" },

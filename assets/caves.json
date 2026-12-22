@@ -178,6 +178,7 @@
           "rock": { "add": [{ "material": "moss", "share": 0.4, "scale": 1.6, "on": "wall" }] },
           "features": [
             { "type": "fern", "materials": ["fern", "fern_dark"], "size": [0.4, 1.3], "chance": 0.55 },
+            { "type": "lantern", "materials": ["glow_gills", "fern", "fern_dark"], "size": [0.3, 1.0], "chance": 0.06 },
             { "type": "tuft", "materials": ["cave_moss", "fern"], "size": [0.2, 0.5], "chance": 0.2 },
             { "type": "cushion", "materials": ["moss", "cave_moss", "cave_blossom"], "size": [0.4, 1.4], "chance": 0.3 },
             { "type": "vines", "materials": ["vine", "ivy"], "size": [0.5, 1.0], "chance": 0.4 }
@@ -299,6 +300,8 @@
             { "type": "cushion", "materials": ["moss_red", "lichen_orange"], "size": [0.4, 1.5], "chance": 0.45 },
             { "type": "cushion", "materials": ["moss_red", "moss_red"], "size": [0.4, 1.0], "on": "wall", "chance": 0.45 },
             { "type": "tuft", "materials": ["moss_red", "lichen_orange"], "size": [0.2, 0.6], "chance": 0.3 },
+            { "type": "lantern", "materials": ["glow_amber", "moss_red", "lichen_orange"], "size": [0.3, 1.2], "chance": 0.08 },
+            { "type": "lantern", "materials": ["glow_amber", "moss_red"], "size": [1.4, 3.2], "chance": 0.15, "large": true },
             { "type": "mushrooms", "materials": ["mushroom_cap_pale", "mushroom_stem"], "size": [0.15, 0.8], "chance": 0.15 }
           ] },
         { "name": "dripping_wall", "label": "Tropfwand", "weight": 0.7, "keep": 0.5,
@@ -451,13 +454,15 @@
             { "type": "column", "materials": ["flowstone", "flowstone_dark"], "size": [6.0, 11.0], "chance": 1.0 }
           ],
           "features": [
-            { "type": "rubble", "materials": ["limestone", "flowstone"], "size": [0.1, 0.4], "chance": 0.08 }
+            { "type": "rubble", "materials": ["limestone", "flowstone"], "size": [0.1, 0.4], "chance": 0.08 },
+            { "type": "glowworms", "materials": [null, "glow_thread"], "size": [0.6, 1.6], "chance": 0.12 }
           ] },
         { "name": "curtains", "label": "Sintervorhänge", "weight": 0.8, "keep": 0.3,
           "rock": { "layers": ["flowstone", "limestone_rose", "flowstone_white", "flowstone"], "thickness": 0.8,
                     "add": [{ "material": "limestone_rose", "pattern": "streak", "share": 0.25, "scale": 1.1, "on": "wall" }] },
           "features": [
             { "type": "curtain", "materials": ["flowstone", "limestone_rose"], "size": [1.8, 5.0], "chance": 0.85, "large": true },
+            { "type": "glowworms", "materials": [null, "glow_thread"], "size": [0.5, 1.4], "chance": 0.1 },
             { "type": "flow", "materials": ["flowstone", "flowstone_white", "flowstone_dark"], "size": [1.6, 4.2], "chance": 0.9, "large": true },
             { "type": "flow", "materials": ["flowstone", "flowstone_white"], "size": [0.5, 1.4], "chance": 0.4 }
           ] },
@@ -477,6 +482,7 @@
                         { "material": "clay", "share": 0.3, "scale": 2, "on": "floor" }] },
           "features": [
             { "type": "stalactite", "materials": ["rust_rock", "flowstone"], "size": [0.4, 1.8], "chance": 0.4 },
+            { "type": "lantern", "materials": ["glow_amber", "rust_rock"], "size": [0.3, 1.0], "chance": 0.03 },
             { "type": "stalactite", "materials": ["rust_rock", "limestone_rose"], "size": [1.4, 4.8], "chance": 0.5, "large": true },
             { "type": "stalagmite", "materials": ["limestone_rose", "rust_rock"], "size": [1.0, 4.5], "chance": 0.4, "large": true },
             { "type": "flow", "materials": ["rust_rock", "limestone_rose"], "size": [1.5, 4.2], "chance": 0.6, "large": true }
