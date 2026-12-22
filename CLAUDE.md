@@ -41,7 +41,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Testszene `scenes/cave_rooms.json`), CaveForms (15 platzierte Raumformen und Verbindungsgänge, `forms`, D-H6,
                  Testszene `scenes/cave_forms.json`), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
                  Underwater (alles unter dem Wasserspiegel: Grund, Unterwasserbiome, Flora, Fundorte; D-U1,
-                 `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`)
+                 `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`; Schaar/Halde D-U2, Seecharaktere D-U3,
+                 Unterwasserflora `UnderwaterFlora.cpp` D-U4, Testszene `scenes/underwater.json`)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe

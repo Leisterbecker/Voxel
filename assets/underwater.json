@@ -1,7 +1,7 @@
 {
-  "//": "Unterwasser (D-U1, docs/UNDERWATER.md): alles unter dem Wasserspiegel von Meer, Seen und Flüssen. Gelesen von engine/world/Underwater.cpp.",
+ "//": "Unterwasser (D-U1, docs/UNDERWATER.md): alles unter dem Wasserspiegel von Meer, Seen und Flüssen. Gelesen von engine/world/Underwater.cpp.",
   "media": {
-    "//": "Wasser als Medium (D-R19): absorb = verschluckter, scatter = gestreuter Anteil je m (rot, grün, blau). Sichtweite ≈ 4 / (absorb + scatter) der klarsten Farbe. Auswahl: Biom der Wasserspalte, sonst Gewässerart.",
+    "//": "Wasser als Medium (D-R19): absorb = verschluckter, scatter = gestreuter Anteil je m (rot, grün, blau). Sichtweite ≈ 4 / (absorb + scatter) der klarsten Farbe. Auswahl: Seecharakter (lakes.characters), sonst Biom der Wasserspalte, sonst Gewässerart.",
     "types": {
       "alpine": { "absorb": [0.30, 0.055, 0.025], "scatter": [0.04, 0.09, 0.14] },
       "lake": { "absorb": [0.36, 0.095, 0.050], "scatter": [0.07, 0.115, 0.155] },
@@ -12,6 +12,7 @@
     "river": "river",
     "lake": "lake",
     "sea": "sea",
+    "characters": { "klar": "alpine", "moor": "bog" },
     "biomes": {
       "wetland": "bog",
       "snow": "alpine",
@@ -21,23 +22,774 @@
       "glacier": "alpine"
     }
   },
-  "bed": {
-    "//": "Bodenmaterial unter Wasser: Fluss, See (inkl. Altarme), sonst (Meer, Bach am Meer) je Oberflächenbiom; Mikrobiome erben vom Biom.",
-    "river": "riverbed",
-    "lake": "lakebed",
-    "default": "sand",
-    "biomes": {
-      "wetland": "peat",
-      "floodplain": "lakebed",
-      "shore": "lakebed",
-      "snow": "gravel",
-      "mesa_peaks": "red_sand",
-      "mountains": "gravel",
-      "beach": "sand",
-      "badlands": "red_sand",
-      "krummholz": "gravel",
-      "tundra": "gravel",
-      "glacier": "gravel"
-    }
+ "bed": {
+  "//": "Bodenmaterial unter Wasser: Fluss, See (inkl. Altarme), sonst (Meer, Bach am Meer) je Oberflächenbiom; Mikrobiome erben vom Biom.",
+  "river": "riverbed",
+  "lake": "lakebed",
+  "default": "sand",
+  "biomes": {
+   "wetland": "peat",
+   "floodplain": "lakebed",
+   "shore": "lakebed",
+   "snow": "gravel",
+   "mesa_peaks": "red_sand",
+   "mountains": "gravel",
+   "beach": "sand",
+   "badlands": "red_sand",
+   "krummholz": "gravel",
+   "tundra": "gravel",
+   "glacier": "gravel"
   }
+ },
+ "shape": {
+  "//": "Form des Grundes (D-U2): die obersten keepTop m bleiben wie von worldgen; darunter flache Schaar und steile Halde in Seen, Kolke in Flüssen.",
+  "keepTop": 1.0,
+  "shelf": [
+   0.8,
+   2.4
+  ],
+  "shelfScale": 160,
+  "shelfSlope": 0.3,
+  "dropSlope": 1.9,
+  "moundHeight": 0.5,
+  "moundScale": 9,
+  "poolDepth": 0.9,
+  "poolScale": 30,
+  "poolThreshold": 0.2
+ },
+ "lakes": {
+  "//": "Seecharaktere (D-U3): ein großes Rauschfeld (characterScale m) wählt je See einen Charakter; Bänder nach Tiefe (m unter dem Spiegel), Flecken auf dem Grund, steile Halde.",
+  "characterScale": 700,
+  "characters": [
+   {
+    "name": "klar",
+    "label": "Klarer See",
+    "weight": 1.0,
+    "altitude": [
+     500,
+     1400,
+     3.0
+    ],
+    "bands": [
+     {
+      "depth": 1.2,
+      "top": "river_pebbles",
+      "alt": "gravel",
+      "mix": 0.4,
+      "sub": "gravel"
+     },
+     {
+      "depth": 4,
+      "top": "lake_sand",
+      "alt": "river_pebbles",
+      "mix": 0.15
+     },
+     {
+      "depth": 10,
+      "top": "lake_marl",
+      "alt": "lake_marl_grey",
+      "mix": 0.2
+     },
+     {
+      "depth": 999,
+      "top": "lake_marl_grey",
+      "alt": "lake_mud",
+      "mix": 0.3,
+      "sub": "lake_mud"
+     }
+    ],
+    "patches": [
+     {
+      "material": "chara_bed",
+      "depth": [
+       1.5,
+       9
+      ],
+      "share": 0.3,
+      "scale": 6
+     }
+    ],
+    "steep": 0.9,
+    "steepMaterial": "gravel"
+   },
+   {
+    "name": "sand",
+    "label": "Sandsee",
+    "weight": 1.0,
+    "bands": [
+     {
+      "depth": 1.5,
+      "top": "lake_sand",
+      "alt": "sand",
+      "mix": 0.3
+     },
+     {
+      "depth": 5,
+      "top": "lake_sand",
+      "alt": "chara_bed",
+      "mix": 0.1
+     },
+     {
+      "depth": 11,
+      "top": "lake_mud",
+      "alt": "lake_sand",
+      "mix": 0.2
+     },
+     {
+      "depth": 999,
+      "top": "lake_mud_dark",
+      "alt": "lake_mud",
+      "mix": 0.2
+     }
+    ],
+    "patches": [
+     {
+      "material": "chara_bed",
+      "depth": [
+       1,
+       6
+      ],
+      "share": 0.25,
+      "scale": 7
+     }
+    ],
+    "steep": 1.1,
+    "steepMaterial": "river_pebbles"
+   },
+   {
+    "name": "wald",
+    "label": "Waldsee",
+    "weight": 1.0,
+    "bands": [
+     {
+      "depth": 1.2,
+      "top": "lakebed",
+      "alt": "leaf_litter_wet",
+      "mix": 0.3
+     },
+     {
+      "depth": 6,
+      "top": "lake_mud",
+      "alt": "leaf_litter_wet",
+      "mix": 0.35
+     },
+     {
+      "depth": 999,
+      "top": "lake_mud_dark",
+      "alt": "lake_mud",
+      "mix": 0.2
+     }
+    ],
+    "patches": [
+     {
+      "material": "leaf_litter_wet",
+      "depth": [
+       0,
+       20
+      ],
+      "share": 0.25,
+      "scale": 5
+     }
+    ],
+    "steep": 1.1,
+    "steepMaterial": "lakebed"
+   },
+   {
+    "name": "moor",
+    "label": "Moorsee",
+    "weight": 0.7,
+    "biomes": [
+     "wetland"
+    ],
+    "bands": [
+     {
+      "depth": 2,
+      "top": "peat",
+      "alt": "peat_mud",
+      "mix": 0.3
+     },
+     {
+      "depth": 999,
+      "top": "peat_mud",
+      "alt": "peat",
+      "mix": 0.2
+     }
+    ]
+   }
+  ]
+ },
+ "rivers": {
+  "//": "Flüsse und Bäche: Bänder nach Tiefe, Schlamm in ruhigen Kolken, Steine an steilen Ufern.",
+  "name": "fluss",
+  "label": "Fluss",
+  "depthJitter": 0.3,
+  "bands": [
+   {
+    "depth": 0.4,
+    "top": "river_pebbles",
+    "alt": "riverbed",
+    "mix": 0.5,
+    "sub": "gravel"
+   },
+   {
+    "depth": 1.2,
+    "top": "riverbed",
+    "alt": "river_pebbles_dark",
+    "mix": 0.3,
+    "sub": "gravel"
+   },
+   {
+    "depth": 999,
+    "top": "lake_sand",
+    "alt": "river_pebbles",
+    "mix": 0.3,
+    "sub": "gravel"
+   }
+  ],
+  "patches": [
+   {
+    "material": "lake_mud",
+    "depth": [
+     1.0,
+     20
+    ],
+    "share": 0.25,
+    "scale": 6
+   }
+  ],
+  "steep": 1.2,
+  "steepMaterial": "river_pebbles_dark"
+ },
+ "flora": [
+  {
+   "structure": "uw_chara",
+   "in": [
+    "klar"
+   ],
+   "depth": [
+    0.8,
+    9
+   ],
+   "density": 0.35,
+   "cluster": 8
+  },
+  {
+   "structure": "uw_chara_tall",
+   "in": [
+    "klar",
+    "sand"
+   ],
+   "depth": [
+    2,
+    8
+   ],
+   "density": 0.12,
+   "cluster": 10
+  },
+  {
+   "structure": "uw_quillwort",
+   "in": [
+    "klar"
+   ],
+   "depth": [
+    0.4,
+    3
+   ],
+   "density": 0.2,
+   "cluster": 6
+  },
+  {
+   "structure": "uw_milfoil",
+   "in": [
+    "klar"
+   ],
+   "depth": [
+    2,
+    7
+   ],
+   "density": 0.08,
+   "cluster": 12
+  },
+  {
+   "structure": "uw_pondweed",
+   "in": [
+    "klar"
+   ],
+   "depth": [
+    1.5,
+    5
+   ],
+   "density": 0.05,
+   "cluster": 10
+  },
+  {
+   "structure": "uw_nixhair",
+   "in": [
+    "klar"
+   ],
+   "depth": [
+    7,
+    30
+   ],
+   "density": 0.006,
+   "cluster": 20
+  },
+  {
+   "structure": "uw_relic",
+   "in": [
+    "klar",
+    "moor"
+   ],
+   "depth": [
+    2.5,
+    30
+   ],
+   "density": 0.0015
+  },
+  {
+   "structure": "uw_chara",
+   "in": [
+    "sand"
+   ],
+   "depth": [
+    1,
+    6
+   ],
+   "density": 0.25,
+   "cluster": 8
+  },
+  {
+   "structure": "uw_quillwort",
+   "in": [
+    "sand"
+   ],
+   "depth": [
+    0.4,
+    2.5
+   ],
+   "density": 0.12,
+   "cluster": 6
+  },
+  {
+   "structure": "uw_milfoil",
+   "in": [
+    "sand"
+   ],
+   "depth": [
+    1.5,
+    6
+   ],
+   "density": 0.15,
+   "cluster": 12
+  },
+  {
+   "structure": "uw_milfoil_short",
+   "in": [
+    "sand",
+    "klar"
+   ],
+   "depth": [
+    0.6,
+    2
+   ],
+   "density": 0.1,
+   "cluster": 8
+  },
+  {
+   "structure": "uw_pondweed",
+   "in": [
+    "sand",
+    "wald"
+   ],
+   "depth": [
+    1,
+    5
+   ],
+   "density": 0.12,
+   "cluster": 10
+  },
+  {
+   "structure": "uw_pondweed_bronze",
+   "in": [
+    "sand"
+   ],
+   "depth": [
+    1.5,
+    4
+   ],
+   "density": 0.05,
+   "cluster": 10
+  },
+  {
+   "structure": "pondweed",
+   "in": [
+    "sand",
+    "wald"
+   ],
+   "depth": [
+    1,
+    5
+   ],
+   "density": 0.05,
+   "cluster": 8
+  },
+  {
+   "structure": "uw_elodea",
+   "in": [
+    "sand"
+   ],
+   "depth": [
+    1.5,
+    5
+   ],
+   "density": 0.05,
+   "cluster": 8
+  },
+  {
+   "structure": "uw_mussels",
+   "in": [
+    "sand",
+    "klar"
+   ],
+   "depth": [
+    0.8,
+    6
+   ],
+   "density": 0.04,
+   "cluster": 10
+  },
+  {
+   "structure": "water_lily",
+   "in": [
+    "sand"
+   ],
+   "depth": [
+    0.4,
+    2.5
+   ],
+   "density": 0.04,
+   "cluster": 14
+  },
+  {
+   "structure": "yellow_lily",
+   "in": [
+    "sand"
+   ],
+   "depth": [
+    0.6,
+    3
+   ],
+   "density": 0.03,
+   "cluster": 14
+  },
+  {
+   "structure": "uw_elodea",
+   "in": [
+    "wald"
+   ],
+   "depth": [
+    0.6,
+    6
+   ],
+   "density": 0.25,
+   "cluster": 8
+  },
+  {
+   "structure": "uw_hornwort",
+   "in": [
+    "wald"
+   ],
+   "depth": [
+    1,
+    6
+   ],
+   "density": 0.12,
+   "cluster": 10
+  },
+  {
+   "structure": "water_lily",
+   "in": [
+    "wald"
+   ],
+   "depth": [
+    0.3,
+    2.5
+   ],
+   "density": 0.08,
+   "cluster": 14
+  },
+  {
+   "structure": "yellow_lily",
+   "in": [
+    "wald"
+   ],
+   "depth": [
+    0.5,
+    3
+   ],
+   "density": 0.06,
+   "cluster": 14
+  },
+  {
+   "structure": "uw_branches",
+   "in": [
+    "wald",
+    "moor"
+   ],
+   "depth": [
+    0.5,
+    15
+   ],
+   "density": 0.03,
+   "emerge": true
+  },
+  {
+   "structure": "uw_mussels",
+   "in": [
+    "wald"
+   ],
+   "depth": [
+    0.6,
+    4
+   ],
+   "density": 0.03,
+   "cluster": 10
+  },
+  {
+   "structure": "uw_hornwort",
+   "in": [
+    "moor"
+   ],
+   "depth": [
+    0.35,
+    5
+   ],
+   "density": 0.3,
+   "cluster": 8
+  },
+  {
+   "structure": "uw_water_soldier",
+   "in": [
+    "moor"
+   ],
+   "depth": [
+    0.4,
+    3
+   ],
+   "density": 0.08,
+   "cluster": 12
+  },
+  {
+   "structure": "yellow_lily",
+   "in": [
+    "moor"
+   ],
+   "depth": [
+    0.4,
+    2.5
+   ],
+   "density": 0.08,
+   "cluster": 14
+  },
+  {
+   "structure": "water_lily",
+   "in": [
+    "moor"
+   ],
+   "depth": [
+    0.3,
+    2
+   ],
+   "density": 0.1,
+   "cluster": 14
+  },
+  {
+   "structure": "uw_elodea",
+   "in": [
+    "moor"
+   ],
+   "depth": [
+    0.6,
+    4
+   ],
+   "density": 0.06,
+   "cluster": 8
+  },
+  {
+   "structure": "uw_relic",
+   "in": [
+    "moor"
+   ],
+   "depth": [
+    1,
+    20
+   ],
+   "density": 0.002
+  },
+  {
+   "structure": "uw_streamer",
+   "in": [
+    "river"
+   ],
+   "depth": [
+    0.25,
+    2.5
+   ],
+   "density": 0.3,
+   "cluster": 6,
+   "alongFlow": true
+  },
+  {
+   "structure": "uw_streamer_short",
+   "in": [
+    "river"
+   ],
+   "depth": [
+    0.15,
+    0.6
+   ],
+   "density": 0.2,
+   "cluster": 6,
+   "alongFlow": true
+  },
+  {
+   "structure": "uw_mussels",
+   "in": [
+    "river"
+   ],
+   "depth": [
+    0.3,
+    3
+   ],
+   "density": 0.05,
+   "cluster": 8
+  },
+  {
+   "structure": "uw_elodea",
+   "in": [
+    "river"
+   ],
+   "depth": [
+    1,
+    5
+   ],
+   "density": 0.08,
+   "cluster": 10
+  },
+  {
+   "structure": "uw_pondweed",
+   "in": [
+    "river"
+   ],
+   "depth": [
+    1,
+    4
+   ],
+   "density": 0.05,
+   "cluster": 10
+  },
+  {
+   "structure": "seagrass",
+   "in": [
+    "sea"
+   ],
+   "depth": [
+    1.5,
+    12
+   ],
+   "density": 0.06
+  },
+  {
+   "structure": "uw_sunken_log",
+   "in": [
+    "wald"
+   ],
+   "depth": [
+    0.6,
+    25
+   ],
+   "density": 0.05,
+   "layer": "small",
+   "emerge": true
+  },
+  {
+   "structure": "uw_sunken_log",
+   "in": [
+    "moor"
+   ],
+   "depth": [
+    0.6,
+    25
+   ],
+   "density": 0.08,
+   "layer": "small",
+   "emerge": true
+  },
+  {
+   "structure": "uw_sunken_log",
+   "in": [
+    "river"
+   ],
+   "depth": [
+    0.6,
+    5
+   ],
+   "density": 0.02,
+   "layer": "small",
+   "emerge": true
+  },
+  {
+   "structure": "uw_branches",
+   "in": [
+    "river"
+   ],
+   "depth": [
+    0.4,
+    4
+   ],
+   "density": 0.02,
+   "layer": "small",
+   "emerge": true
+  },
+  {
+   "structure": "uw_moss_boulder",
+   "in": [
+    "river"
+   ],
+   "depth": [
+    0.2,
+    3
+   ],
+   "density": 0.12,
+   "layer": "small",
+   "emerge": true
+  },
+  {
+   "structure": "uw_boulder",
+   "in": [
+    "klar"
+   ],
+   "depth": [
+    0.5,
+    10
+   ],
+   "density": 0.04,
+   "layer": "small",
+   "emerge": true
+  },
+  {
+   "structure": "uw_boulder",
+   "in": [
+    "sand"
+   ],
+   "depth": [
+    0.5,
+    10
+   ],
+   "density": 0.015,
+   "layer": "small",
+   "emerge": true
+  }
+ ],
+ "//flora": "Unterwasserflora (D-U4): Kandidaten der Vegetationsebenen im Wasser, die das Schilf der Biome frei lässt; in: Seecharaktere, river, sea, lake; depth in m; density je Zelle; cluster m; alongFlow = Modell-+x flussabwärts. Untergetauchte Flora wird am Spiegel abgeschnitten; emerge = darf herausragen (Steine, Stämme)."
 }

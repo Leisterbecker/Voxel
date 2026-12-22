@@ -1,19 +1,41 @@
 // Below the water surface (D-U1, docs/UNDERWATER.md): bed of rivers, lakes and the sea. Part of WorldGenerator, data in
 // assets/underwater.json. worldgen decides where water is and how high it stands (planet map, hydrology); this file
-// shapes and dresses what lies below the surface.
+// shapes and dresses what lies below the surface:
+//   - bed shape (D-U2): flat shelf (Schaar) and steep drop-off (Halde) in lakes, pools (Kolke) in rivers, only below
+//     the top `keepTop` of the water column (reed belt and shallows of D-G28 stay as they are);
+//   - lake characters (D-U3): clear, sandy, forest and bog lakes with their own bed bands and patches;
+//   - aquatic flora (D-U4): vegetation candidates that fall into water draw from underwater.json "flora".
+// All functions are pure (noise and hashes of the position), like the rest of the generator.
 #include "world/WorldGenerator.hpp"
 
+#include "core/Hash.hpp"
+
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <nlohmann/json.hpp>
+#include <stdexcept>
 #include <string>
 
 namespace vox {
 
+namespace {
+float smooth01(float a, float b, float x) {
+    const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+vec2 readPair(const nlohmann::json& j, const char* key, vec2 fallback) {
+    if (!j.contains(key)) return fallback;
+    return {j[key][0].get<float>(), j[key][1].get<float>()};
+}
+} // namespace
+
 void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
+    const float toVox = 1.0f / voxelSize_;
     const auto bed = uw.at("bed");
     riverbedMat_ = mats_.id(bed.at("river").get<std::string>());
     lakebedMat_ = mats_.id(bed.at("lake").get<std::string>());
-    // Bed below the sea and other water per surface biome; micro-biomes (patches) take their biome's bed unless named.
+    // Bed below the sea per surface biome; micro-biomes (patches) take their biome's bed unless named.
     const MaterialId fallback = mats_.id(bed.at("default").get<std::string>());
     const auto byBiome = bed.value("biomes", nlohmann::json::object());
     for (const auto& [name, mat] : byBiome.items()) {
@@ -27,7 +49,260 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         s.underwater = key && byBiome.contains(*key) ? mats_.id(byBiome[*key].get<std::string>()) : fallback;
     }
 
-    // Water as a medium (D-R19).
+    UnderwaterDef& d = uw_;
+    d = UnderwaterDef{};
+    // --- Shape (D-U2).
+    if (uw.contains("shape")) {
+        const auto& s = uw["shape"];
+        d.keepTop = s.value("keepTop", 1.0f) * toVox;
+        const vec2 shelf = readPair(s, "shelf", {1.0f, 2.2f});
+        d.shelfMin = shelf.x * toVox, d.shelfMax = shelf.y * toVox;
+        d.shelfScale = s.value("shelfScale", 150.0f) * toVox;
+        d.shelfSlope = s.value("shelfSlope", 0.3f);
+        d.dropSlope = std::max(s.value("dropSlope", 1.8f), 1.05f);
+        d.moundAmp = s.value("moundHeight", 0.0f) * toVox;
+        d.moundScale = s.value("moundScale", 8.0f) * toVox;
+        d.poolDepth = s.value("poolDepth", 0.0f) * toVox;
+        d.poolScale = s.value("poolScale", 25.0f) * toVox;
+        d.poolThreshold = s.value("poolThreshold", 0.2f);
+    }
+    // --- Characters (D-U3).
+    auto readCharacter = [&](const nlohmann::json& j, UnderwaterDef::Character& c, u64 seed) {
+        c.name = j.value("name", std::string());
+        c.label = j.value("label", c.name);
+        c.weight = j.value("weight", 1.0f);
+        if (j.contains("altitude")) {
+            const auto& a = j["altitude"];
+            c.altitude = vec3(a[0].get<float>() * toVox, a[1].get<float>() * toVox, a[2].get<float>());
+        }
+        for (const auto& b : j.at("bands")) {
+            UnderwaterDef::Band band;
+            band.depth = b.value("depth", 1e9f) * toVox;
+            band.top = mats_.id(b.at("top").get<std::string>());
+            band.alt = b.contains("alt") ? mats_.id(b["alt"].get<std::string>()) : band.top;
+            band.mix = b.value("mix", 0.0f);
+            band.sub = mats_.id(b.value("sub", b.at("top").get<std::string>()));
+            c.bands.push_back(band);
+        }
+        if (c.bands.empty()) throw std::runtime_error("underwater.json: character " + c.name + " has no bands");
+        for (const auto& p : j.value("patches", nlohmann::json::array())) {
+            UnderwaterDef::Patch patch;
+            patch.material = mats_.id(p.at("material").get<std::string>());
+            patch.depth = readPair(p, "depth", {0.0f, 1e9f}) * toVox;
+            patch.share = p.value("share", 0.1f);
+            patch.scale = p.value("scale", 4.0f) * toVox;
+            patch.threshold = shareThreshold(patch.share);
+            patch.seed = hashCombine(seed, std::hash<std::string>{}(p.at("material").get<std::string>()));
+            c.patches.push_back(patch);
+        }
+        for (const auto& bn : j.value("biomes", nlohmann::json::array())) {
+            int found = -1;
+            for (size_t i = 0; i < surface_.size(); ++i)
+                if (surface_[i].name == bn.get<std::string>()) found = static_cast<int>(i);
+            if (found < 0) throw std::runtime_error("underwater.json: character " + c.name + ": unknown biome " + bn.get<std::string>());
+            c.biomes.push_back(found);
+        }
+        c.steep = j.value("steep", 1e9f);
+        c.steepMat = j.contains("steepMaterial") ? mats_.id(j["steepMaterial"].get<std::string>()) : AIR;
+    };
+    if (uw.contains("lakes")) {
+        const auto& l = uw["lakes"];
+        d.characterScale = l.value("characterScale", 600.0f) * toVox;
+        u64 k = 0;
+        for (const auto& j : l.at("characters")) {
+            UnderwaterDef::Character c;
+            readCharacter(j, c, 0x1A4E0 + ++k);
+            d.characters.push_back(std::move(c));
+        }
+        if (d.characters.size() > 30) throw std::runtime_error("underwater.json: at most 30 lake characters");
+    }
+    if (uw.contains("rivers")) {
+        readCharacter(uw["rivers"], d.river, 0x21AE5);
+        d.riverDepthJitter = uw["rivers"].value("depthJitter", 0.3f) * toVox;
+    }
+    // --- Flora (D-U4).
+    auto layerIndex = [&](const std::string& name) {
+        for (size_t i = 0; i < layers_.size(); ++i)
+            if (layers_[i].name == name) return static_cast<int>(i);
+        throw std::runtime_error("underwater.json: unknown vegetation layer " + name);
+    };
+    for (const auto& f : uw.value("flora", nlohmann::json::array())) {
+        UnderwaterDef::Flora fl;
+        const std::string id = f.at("structure").get<std::string>();
+        fl.structure = structures_.index(id);
+        if (fl.structure < 0) throw std::runtime_error("underwater.json: unknown structure " + id);
+        fl.layer = layerIndex(f.value("layer", std::string("floor")));
+        fl.depth = readPair(f, "depth", {0.0f, 1e9f}) * toVox;
+        fl.fade = f.value("fade", 0.3f) * toVox;
+        fl.density = f.value("density", 0.1f);
+        if (f.contains("cluster")) fl.clusterScale = f["cluster"].get<float>() * toVox;
+        fl.clump = f.value("clump", fl.clusterScale > 0.0f ? 0.7f : 0.0f);
+        fl.steepMax = f.value("steepMax", 1e9f);
+        fl.seed = std::hash<std::string>{}(id) ^ 0xF10A;
+        if (!structures_.get(fl.structure).onWater && !f.value("emerge", false)) {
+            if (d.submerged.size() <= static_cast<size_t>(fl.structure)) d.submerged.resize(fl.structure + 1, 0);
+            d.submerged[fl.structure] = 1;
+        }
+        if (f.value("alongFlow", false)) {
+            if (d.alongFlow.size() <= static_cast<size_t>(fl.structure)) d.alongFlow.resize(fl.structure + 1, 0);
+            d.alongFlow[fl.structure] = 1;
+        }
+        for (const auto& w : f.at("in")) {
+            const std::string n = w.get<std::string>();
+            if (n == "river") fl.where |= UnderwaterDef::RIVER;
+            else if (n == "sea") fl.where |= UnderwaterDef::SEA;
+            else if (n == "lake") fl.where |= (1u << d.characters.size()) - 1u;
+            else {
+                bool found = false;
+                for (size_t i = 0; i < d.characters.size(); ++i)
+                    if (d.characters[i].name == n) fl.where |= 1u << i, found = true;
+                if (!found) throw std::runtime_error("underwater.json: flora " + id + ": unknown water " + n);
+            }
+        }
+        d.flora.push_back(fl);
+    }
+    loadWaterMedia(uw);
+}
+
+// --- Shape (D-U2) ------------------------------------------------------------------------------------------------------
+
+float WorldGenerator::shapeBed(float h, float water, u8 waterKind, double x, double z) const {
+    const UnderwaterDef& d = uw_;
+    const float depth = water - h;
+    if (water < -1e29f || depth <= d.keepTop) return h;
+    const float below = depth - d.keepTop; // voxels below the untouched top of the water column
+    if (waterKind == 1) {
+        // River pools: patches along the channel where the bed lies deeper, faded in below the untouched top.
+        if (d.poolDepth <= 0.0f) return h;
+        const float n = vnoise(x, z, d.poolScale, 0xB0071);
+        const float pool = smooth01(d.poolThreshold, d.poolThreshold + 0.35f, n);
+        return h - pool * d.poolDepth * smooth01(0.0f, 4.0f, below);
+    }
+    // Lakes: a flat shelf (Schaar) out from the shore, then a steep drop-off (Halde) down to the original depth. The
+    // mapping is continuous: shelf width s at slope a, drop-off of width t at slope k with a*s + k*t = s + t.
+    const float s = d.shelfMin + (d.shelfMax - d.shelfMin) * (0.5f + 0.5f * vnoise(x, z, d.shelfScale, 0x5E1F));
+    const float a = d.shelfSlope, k = d.dropSlope;
+    const float t = s * (1.0f - a) / (k - 1.0f);
+    float mapped;
+    if (below <= s) mapped = below * a;
+    else if (below <= s + t) mapped = a * s + (below - s) * k;
+    else mapped = below;
+    // Gentle mounds on the deep floor (old slumps, mud heaps), never up into the shelf zone.
+    if (d.moundAmp > 0.0f && below > s + t)
+        mapped -= d.moundAmp * smooth01(s + t, s + t + 3.0f * d.moundAmp, below) *
+                  std::max(0.0f, vnoise(x, z, d.moundScale, 0x40D5));
+    return water - d.keepTop - mapped;
+}
+
+// --- Characters and bed materials (D-U3) ---------------------------------------------------------------------------
+
+int WorldGenerator::lakeCharacter(double x, double z, float water, int biome) const {
+    const UnderwaterDef& d = uw_;
+    if (d.characters.empty()) return -1;
+    // Water in some biomes always has one character (bog pools in the wetland).
+    const int root = biome >= 0 ? rootBiome(biome) : -1;
+    for (size_t i = 0; i < d.characters.size(); ++i)
+        for (int b : d.characters[i].biomes)
+            if (b == biome || b == root) return static_cast<int>(i);
+    // One large noise field picks the character; high lakes lean towards the ones with an altitude boost.
+    float total = 0.0f;
+    float w[32];
+    for (size_t i = 0; i < d.characters.size(); ++i) {
+        const auto& c = d.characters[i];
+        const float alt = c.altitude.x < 1e29f ? 1.0f + (c.altitude.z - 1.0f) * smooth01(c.altitude.x, c.altitude.y, water) : 1.0f;
+        w[i] = c.weight * alt;
+        total += w[i];
+    }
+    // Two octaves, stretched to an even distribution in [0, 1).
+    const float n = vnoise(x, z, d.characterScale, 0xC4A2) + 0.3f * vnoise(x, z, d.characterScale * 0.35f, 0xC4A3);
+    const float u = std::clamp(0.5f + 0.5f * n / 0.75f, 0.0f, 0.9999f) * total;
+    float acc = 0.0f;
+    for (size_t i = 0; i < d.characters.size(); ++i) {
+        acc += w[i];
+        if (u < acc) return static_cast<int>(i);
+    }
+    return static_cast<int>(d.characters.size()) - 1;
+}
+
+void WorldGenerator::bedMaterials(u8 waterKind, float depth, float slope, float water, double x, double z, int biome,
+                                  MaterialId fallback, MaterialId& top, MaterialId& sub) const {
+    const UnderwaterDef& d = uw_;
+    const UnderwaterDef::Character* c = nullptr;
+    if (waterKind == 1 && !d.river.bands.empty()) c = &d.river;
+    else if (waterKind == 2) {
+        const int ci = lakeCharacter(x, z, water, biome);
+        if (ci >= 0) c = &d.characters[ci];
+    }
+    if (!c) {
+        top = sub = waterKind == 1 ? riverbedMat_ : (waterKind == 2 ? lakebedMat_ : fallback);
+        return;
+    }
+    // Band by depth, with ragged borders.
+    const float jd = depth + d.riverDepthJitter * vnoise(x, z, 3.0f / voxelSize_, 0xBA4D);
+    const UnderwaterDef::Band* band = &c->bands.back();
+    for (const auto& b : c->bands)
+        if (jd < b.depth) {
+            band = &b;
+            break;
+        }
+    top = band->top, sub = band->sub;
+    if (band->mix > 0.0f && hashToFloat(hash2(static_cast<i64>(std::floor(x)), static_cast<i64>(std::floor(z)), 0xB3D)) < band->mix)
+        top = band->alt;
+    if (slope > c->steep && c->steepMat != AIR) {
+        top = sub = c->steepMat; // drop-off and steep banks: gravel and stones
+        return;
+    }
+    for (const auto& p : c->patches) {
+        if (depth < p.depth.x || depth > p.depth.y) continue;
+        if (vnoise(x, z, p.scale, p.seed) + 0.25f * vnoise(x, z, p.scale * 0.3f, p.seed + 1) > p.threshold) {
+            top = p.material;
+            break;
+        }
+    }
+}
+
+// --- Flora (D-U4) ---------------------------------------------------------------------------------------------------
+
+int WorldGenerator::chooseAquatic(int layer, const Composed& c, double x, double z, float depth, float roll) const {
+    const UnderwaterDef& d = uw_;
+    if (d.flora.empty()) return -1;
+    u32 where = 0;
+    if (c.waterKind == 1) where = UnderwaterDef::RIVER;
+    else if (c.waterKind == 2) {
+        const int ci = lakeCharacter(x, z, c.water, c.biome);
+        if (ci < 0) return -1;
+        where = 1u << ci;
+    } else where = UnderwaterDef::SEA;
+    const float slope = glm::length(c.gradient);
+    float acc = 0.0f;
+    for (const auto& f : d.flora) {
+        if (f.layer != layer || !(f.where & where) || depth < f.depth.x || depth > f.depth.y || slope > f.steepMax) continue;
+        float w = f.density * smooth01(f.depth.x, f.depth.x + f.fade, depth) * (1.0f - smooth01(f.depth.y - f.fade, f.depth.y, depth));
+        if (f.clusterScale > 0.0f && f.clump > 0.0f) {
+            const float u = vnoise(x, z, f.clusterScale, f.seed) * 0.5f + 0.5f;
+            w *= (1.0f - f.clump) + f.clump * smooth01(0.35f, 0.75f, u) / clusterNorm_;
+        }
+        acc += w;
+        if (roll < acc) return f.structure;
+    }
+    return -1;
+}
+
+int WorldGenerator::aquaticRotation(int structure, double x, double z, int rotation) const {
+    if (static_cast<size_t>(structure) >= uw_.alongFlow.size() || !uw_.alongFlow[structure]) return rotation;
+    // Downstream = where the water surface falls (rivers have a slope; lakes are flat and keep the random rotation).
+    const double dd = 2.0 / voxelSize_;
+    auto waterAt = [&](double px, double pz) { return compose(sampleRaw(px, pz, false), px, pz, false).water; };
+    const float wx = waterAt(x - dd, z) - waterAt(x + dd, z), wz = waterAt(x, z - dd) - waterAt(x, z + dd);
+    if (std::abs(wx) + std::abs(wz) < 0.02f / voxelSize_ || std::abs(wx) > 1e20f || std::abs(wz) > 1e20f) return rotation;
+    // rotateXZ: r = 0 keeps +x, 1 turns it to +z, 2 to -x, 3 to -z.
+    if (std::abs(wx) >= std::abs(wz)) return wx > 0.0f ? 0 : 2;
+    return wz > 0.0f ? 1 : 3;
+}
+
+// --- Water as a medium for the renderer (D-R19) ------------------------------------------------------------------------
+
+void WorldGenerator::loadWaterMedia(const nlohmann::json& uw) {
     const auto& media = uw.at("media");
     const auto medium = [&](const std::string& name) {
         const auto& t = media.at("types");
@@ -54,12 +329,28 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         }
         if (!known) throw std::runtime_error("underwater.json: unknown biome " + name);
     }
+    // Lake characters (D-U3) may have their own water.
+    mediumByCharacter_.assign(uw_.characters.size(), std::nullopt);
+    const auto characters = media.value("characters", nlohmann::json::object());
+    for (const auto& [name, type] : characters.items()) {
+        bool known = false;
+        for (size_t i = 0; i < uw_.characters.size(); ++i)
+            if (uw_.characters[i].name == name) mediumByCharacter_[i] = medium(type.get<std::string>()), known = true;
+        if (!known) throw std::runtime_error("underwater.json: unknown lake character " + name);
+    }
 }
 
 WorldGenerator::WaterColumn WorldGenerator::waterAt(double x, double z) const {
     const ClimateInfo c = climateAt(x, z);
     WaterColumn w{c.height, c.water, mediumByKind_[std::min<int>(c.waterKind, 2)]};
     if (c.waterKind == 0) return w; // the sea is the same along all coasts
+    if (c.waterKind == 2) {
+        const int lake = lakeCharacter(x, z, c.water, c.surfaceBiome);
+        if (lake >= 0 && mediumByCharacter_[lake]) {
+            w.medium = *mediumByCharacter_[lake];
+            return w;
+        }
+    }
     for (const int biome : {c.surfaceBiome, c.biome}) // special biomes (bog, shore) first, then the climate
         if (biome >= 0 && mediumByBiome_[biome]) {
             w.medium = *mediumByBiome_[biome];

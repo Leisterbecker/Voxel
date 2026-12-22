@@ -402,7 +402,7 @@ void WorldGenerator::carveWaterEntrance(MaterialId* ws, const Column& col, int l
                 }
                 if (done || rim > shell || dst == AIR || mats_.isLiquid(dst)) continue;
                 // Around the opening the turf gives way to rock; deeper down the cave biome's walls stay.
-                if (mats_.isPlant(dst)) dst = AIR;
+                if (mats_.isPlant(dst)) dst = (wy < col.water[ci] && wy > col.height[ci]) ? waterOf(col, ci) : AIR; // plants under water (D-U4) leave water, not an air pocket
                 else if (wy > col.height[ci] - 5.0f * m)
                     dst = (hash3(static_cast<i64>(p.x), static_cast<i64>(p.y), static_cast<i64>(p.z), e.seed) & 3) == 0 ? mossMat_ : rimMat_;
             }

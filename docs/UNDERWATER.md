@@ -42,6 +42,13 @@ Luftkammer (D-H3) und deren Dekoration. underwater formt nur den offenen Grund. 
 Meeresgrund (Blaue Löcher, Höhlen in Unterwasserklippen) – caves liefert den Hohlraum, underwater die Lage/Einbettung
 in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund reichen darf (`minDepth`).
 
+## Stand
+
+- **E0** (D-U1): eigene Dateien `Underwater.cpp`, `assets/underwater.json`.
+- **E1** (D-U2–D-U4): Seen mit Schaar und Halde, Kolke in Flüssen; vier Seecharaktere (klar, Sand, Wald, Moor) mit
+  Bodenbändern; Unterwasserflora (Armleuchteralgen, Tausendblatt, Wasserpest, Hornkraut, Laichkräuter, Brachsenkraut,
+  Hahnenfuß, Krebsschere, Teichrose, Muscheln, Stämme, Steine, Nixenhaar, Funde). Testszene `scenes/underwater.json`.
+
 ## Etappen (vom Nutzer gewählt, 22.12.)
 
 E0 Auslagerung (bitgleich) + Testwerkzeuge → E1 Seen und Flüsse unter Wasser → E2 kühles Küstenmeer (Seegras, Tang,
@@ -73,6 +80,9 @@ Vorschlag in Stufen, jeweils mit Werten je Gewässer (Farbe/Trübung aus `underw
 7. **Übergang** – Wasserlinie quer durchs Bild beim Auftauchen, Tropfen/Verzerrung kurz nach dem Auftauchen.
 8. **Tiefe und Biolumineszenz** (E5) – ab ≈ 200 m Dunkelheit, leuchtende Materialien (`emissive`) tragen das Bild; die
    Augenanpassung (D-R16) muss dafür unter Wasser ebenso nach Lichtquellen gehen.
+
+**Wünsche aus E1:** dünne Unterwasserpflanzen (`"blades": true`) auch hinter der Wasseroberfläche als Halme zeigen (heute
+nur für Primärstrahlen); Wiegen unter Wasser nach einer langsamen Strömung (in Flüssen flussabwärts) statt nach dem Wind.
 
 Dazu Sound (gedämpfter Mix, Blasen, Brandung von unten; `Acoustics` kennt „Unterwasser“ schon), player (Tauchen, Luft,
 Auftrieb, Schwimmen) und creatures (Fische, Schwärme). Reihenfolge mit rendering absprechen, sobald E1 sichtbare Seen

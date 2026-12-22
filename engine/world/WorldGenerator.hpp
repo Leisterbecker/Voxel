@@ -18,6 +18,7 @@
 #include "world/Materials.hpp"
 #include "world/Noise.hpp"
 #include "world/Planet.hpp"
+#include "world/Underwater.hpp"
 #include "world/Site.hpp"
 #include "world/Structures.hpp"
 
@@ -658,8 +659,23 @@ private:
     Poi buildPoi(int type, i64 cellX, i64 cellZ) const;
     bool reserved(double x, double z) const;
     void reservedCircles(double x0, double z0, double x1, double z1, std::vector<dvec3>& out) const;
-    // Below the water surface (Underwater.cpp, D-U1): bed materials of rivers, lakes and the sea.
+    // Below the water surface (Underwater.cpp, D-U1..D-U4): bed shape and materials, lake characters, aquatic flora.
+    void loadWaterMedia(const nlohmann::json& uw);
     void loadUnderwater(const nlohmann::json& underwater);
+    // Bed shape below the top `keepTop` of the water column (D-U2): shelf and drop-off in lakes, pools in rivers.
+    float shapeBed(float h, float water, u8 waterKind, double x, double z) const;
+public:
+    // Lake character at a position (D-U3): index into underwater.json lake.characters, its German label.
+    int lakeCharacter(double x, double z, float water, int biome) const;
+    const std::string& lakeCharacterLabel(int c) const { return uw_.characters[c].label; }
+private:
+    // Bed materials under water: top layer and the layer below, `fallback` = the biome's bed (sea).
+    void bedMaterials(u8 waterKind, float depth, float slope, float water, double x, double z, int biome, MaterialId fallback,
+                      MaterialId& top, MaterialId& sub) const;
+    // Aquatic flora (D-U4): structure for a vegetation candidate in water, or -1. `roll` in [0, 1).
+    int chooseAquatic(int layer, const Composed& c, double x, double z, float depth, float roll) const;
+    // Rotation of an aquatic placement: flora marked "alongFlow" points its +x downstream (water surface slope).
+    int aquaticRotation(int structure, double x, double z, int rotation) const;
     // Caves and underground biomes (Caves.cpp).
     void loadCaves(const nlohmann::json& caves, const std::function<int(const std::string&)>& biomeIndex);
     // Underground region (D-H2): one jittered feature point per 3D cell; the nearest (after warping) owns a voxel.
@@ -973,8 +989,10 @@ private:
     float subalpineBand_ = 2.5f;   // deg C of the warmest month above the tree line: krummholz belt (D-G22)
     std::vector<int> keepAlpine_;  // relative rock/snow biomes that stay above the tree line
     WaterMedium mediumByKind_[3];           // sea, river, lake
+    std::vector<std::optional<WaterMedium>> mediumByCharacter_; // of the lake characters, first choice
     std::vector<std::optional<WaterMedium>> mediumByBiome_; // of the surface biomes, overrides the kind (not at sea)
     MaterialId riverbedMat_ = AIR, lakebedMat_ = AIR;
+    UnderwaterDef uw_; // underwater.json (D-U1)
     MaterialId fallMat_ = AIR, fallMat2_ = AIR, foamMat_ = AIR; // waterfall curtain (+ streaks) and pool foam (D-G13)
     float curtainThick_ = 0.0f;                // voxels at level 0; at least one voxel of the level
     float fallPoiDrop_ = 1e9f;                 // voxels: falls at least this high are points of interest

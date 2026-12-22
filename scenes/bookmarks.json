@@ -50,6 +50,12 @@
     {"name":"moor","pos": [-37763, 736.2, -9300],"look":[180.0, -12.0],"hour":10.0,"note":"Weites Moor mit Flussaue im Moor- und Bruchland (D-G28)"},
     {"name":"schilfufer","pos": [-11817, 384.5, 825],"look":[0.0, -4.0],"hour":10.0,"note":"Schilfguertel am flachen Seeufer (D-G28)"},
     {"name": "kueste", "pos": [9000, 30.0, 700], "look": [110.0, -10.0], "hour": 10.0, "note": "Schaerenkueste 9 km oestlich vom Start (D-G29)"},
-    {"name": "tafelbergsee", "pos": [-11732, 439.9, 797], "look": [0.0, -12.0], "hour": 10.0, "note": "See am Fuss eines Tafelbergs, Blick von der Kante (D-G25, D-G29)"}
+    {"name": "tafelbergsee", "pos": [-11732, 439.9, 797], "look": [0.0, -12.0], "hour": 10.0, "note": "See am Fuss eines Tafelbergs, Blick von der Kante (D-G25, D-G29)"},
+    {"name":"klarer_see","pos": [3451.6,174.1,-141.4],"look":[23.0,-42.0],"hour":12.0,"note":"Klarer See: Seekreide, Armleuchteralgen, Tausendblatt (D-U3, D-U4)"},
+    {"name":"sandsee","pos": [-906.2,268.9,3182.1],"look":[180.0,-42.0],"hour":12.0,"note":"Sandsee mit Tausendblatt und Laichkraut (D-U4)"},
+    {"name":"waldsee","pos": [-1535.3,268.0,1455.1],"look":[67.0,-42.0],"hour":12.0,"note":"Waldsee: Teichrosen, Wasserpest, Schlamm mit Laub (D-U3)"},
+    {"name":"flussgrund","pos": [-116.4,238.8,-504.7],"look":[112.0,-42.0],"hour":12.0,"note":"Fluss mit Hahnenfuß, Muscheln, Kieseln (D-U3, D-U4)"},
+    {"name":"unter_wasser","pos": [-906.2,264.9,3185.6],"look":[180.0,-12.0],"hour":12.0,"note":"Unter Wasser im Sandsee: Tausendblatt-Wald (D-U4)"},
+    {"name":"moorsee","pos": [5403.7,159.8,-2200.2],"look":[292.0,-42.0],"hour":12.0,"note":"Moorsee: Torf, Hornkraut, Krebsschere, Teichrosen (D-U3)"}
   ]
 }

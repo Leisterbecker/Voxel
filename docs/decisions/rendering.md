@@ -432,7 +432,8 @@ auseinandergerissen und in Voxelstufen gewackelt.
 Wunsch des Nutzers (Vorschläge aus `docs/UNDERWATER.md`). Bisher: feste Dämpfung des Sichtstrahls von oben, der Grund war
 gleich hell in jeder Tiefe, und eine Kamera im Wasser sah den Himmel statt der Oberfläche.
 * **Medium je Gewässer** (`assets/underwater.json` → `media`): `absorb` und `scatter` je m (rot, grün, blau) für `alpine`,
-  `lake`, `river`, `bog`, `sea`; Wahl nach Biom der Wasserspalte, sonst nach Gewässerart (`WorldGenerator::waterAt`).
+  `lake`, `river`, `bog`, `sea`; Wahl nach Seecharakter (D-U3, `media.characters`: klar → `alpine`, Moorsee → `bog`), sonst Biom der
+  Wasserspalte, sonst Gewässerart (`WorldGenerator::waterAt`).
   See und Meer auf Wunsch des Nutzers eher blau. Es gilt **ein** Medium je Bild: das Wasser an der Kamera, sonst das
   nächste im Umkreis von 130 m, in 1,5 s überblendet (`Game::updateWaterView`).
 * **Licht** (`shaders/water.glsl`): Sonne und Himmelslicht nehmen mit der Tiefe ab, die Sonne auf ihrem gebrochenen Weg
