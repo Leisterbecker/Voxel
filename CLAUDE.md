@@ -267,6 +267,8 @@ assets/          JSON-Daten (siehe README)
   nach `climate.updateKm`), Höhen ab der Bezugshöhe der Klimazelle, 6,5 °C je km; Wetterlagen nach Niederschlag (`wet`),
   Tropen mit Regen-/Trockenzeit, Südhalbkugel um ein halbes Jahr versetzt, Sonne nach Breite, Fronten nach Windgürtel.
   `--weather-test … --pos x,y,z` testet einen Ort der Karte, `--weather-day n` setzt auch im Spiel den ersten Tag.
+  Regenzeiten, Monsun (`engine/world/Monsoon.*`, aus Meer/Land der Planetenkarte), Tagesgang nach Trockenheit, Meer und
+  Sonnenstand, Nachmittagsschauer (D-W30, `simulation.climate`); Monsunküste zum Testen: `--pos 328000,213,628000`.
 * Fronten (D-W13): Wetterlagen ziehen mit `simulation.fronts` über die Karte (Zeitachse je Ort verschoben);
   `frontProfile` (64 × 1 km um den Spieler) → Atmosphären-Block → Wolken nehmen Bedeckung/Typ vom Ort
   (`frontCloudsAt`); Kaltfronten mit Wolkenwand, Warmfronten mit Zirren voraus (`"front"` je Wetterlage, D-W18).

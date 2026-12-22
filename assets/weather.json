@@ -73,6 +73,16 @@
       "windSpeed": 7, "windGust": 0.6,
       "rain": 0.6, "wetness": 0.8
     },
+    "monsoon": {
+      "label": "Monsunregen",
+      "temperature": 25, "humidity": 1.0,
+      "base": "rain",
+      "hazeDensity": 0.0016,
+      "cloudDensity": 1.0, "cloudBase": 600, "cloudThickness": 3200,
+      "cloudCumulus": 0.7, "cloudStratus": 0.5,
+      "windSpeed": 10, "windGust": 0.5,
+      "rain": 1.0, "wetness": 1.0
+    },
     "storm": {
       "label": "Gewitter",
       "base": "rain",
@@ -108,7 +118,10 @@
     "fronts": { "direction": 90, "speedKmh": 30, "coldHours": 0.8, "wallHours": 0.7, "warmLeadHours": 10 },
     "mistPreset": "morningMist",
     "climate": { "meanTemperature": 9, "seasonAmplitude": 10, "precipitation": 800, "latitude": 50, "referencePrecipitation": 800,
-                 "tropics": [30, 18], "tropicalRainSeason": 0.8, "updateKm": 20, "dailyAmplitude": 5, "lapseRate": 0.0065 },
+                 "tropics": [30, 18], "tropicalRainSeason": 0.8, "updateKm": 20, "dailyAmplitude": 5, "lapseRate": 0.0065,
+                 "//": "D-W30: rainSeason.window = Jahresphase (0,5 = Hochsommer am Ort), in der die Regenzeit einsetzt, voll ist, nachlaesst, endet; equatorial = bis zu dieser Breite gibt es keine Trockenzeit; monsoonWind = Windrichtung (wie windDir) des Sommermonsuns, im Sueden gespiegelt; preMonsoonHeat = Hitze vor dem Einsetzen. dailyRange = Faktoren auf dailyAmplitude an der See und tief im Binnenland, je Halbierung des Regens, Obergrenze in Grad. convection = Temperatur der Jahreszeit, ab der Schauer dem Tagesgang folgen (Nachmittag, Abend).",
+                 "rainSeason": { "window": [0.40, 0.46, 0.68, 0.78], "equatorial": 4, "monsoonWind": 45, "preMonsoonHeat": 3 },
+                 "dailyRange": { "sea": 0.6, "inland": 0.92, "dry": 0.32, "max": 11 }, "convection": [13, 22] },
     "ground": { "wetRate": 2.0, "dryRate": 0.12, "snowRate": 0.3, "meltRate": 0.015, "snowLineWidth": 150, "memoryHours": 36,
                 "snowDepthRate": 0.03, "settleHours": 120, "meltDepthRate": 0.004 },
     "//ice": "Eis und Raureif (D-W25, engine/world/Frost.hpp): Eisdicke auf stehendem Wasser waechst mit der Wurzel der Kaeltesumme (growth m je Wurzel aus Grad x Tag), sobald das Wasser abgekuehlt ist (waterLagHours), und taut mit melt m je Grad x Tag; ein Spieltag zaehlt dafuer daysPerDay Tage. Fliessendes Wasser: Dicke x flowShare - flowDelay. Ab carry m traegt das Eis. frostHours: Stunden bis zu vollem Raureif in klarer, feuchter Frostnacht. icicleHours (D-W26): Stunden Schmelzwasser bis zu voll ausgewachsenen Eiszapfen.",
@@ -131,7 +144,8 @@
       "showers": { "label": "Schauerwetter", "wet": 1.2, "preset": "showers", "seasons": [0.3, 1.0, 0.7, 0.7], "hours": [6, 16], "temperature": -1, "humidity": 0.85, "showers": 0.9, "front": "cold" },
       "thunderstorm": { "label": "Gewitter", "wet": 0.6, "minSeasonTemperature": 13, "preset": "storm", "seasons": [0.0, 0.3, 0.9, 0.2], "hours": [2, 5], "temperature": 1, "humidity": 0.9, "showers": 0.4, "front": "cold" },
       "fogSpell": { "label": "Nebellage", "wet": 0.3, "maxSeasonTemperature": 14, "preset": "fog", "seasons": [1.0, 0.3, 0.1, 1.2], "hours": [8, 30], "temperature": -2, "humidity": 1.0 },
-      "snowfall": { "label": "Schneefall", "wet": 0.8, "maxSeasonTemperature": 4, "preset": "snow", "seasons": [1.4, 0.3, 0.0, 0.3], "hours": [6, 20], "temperature": -4, "humidity": 0.9, "showers": 0.2, "front": "warm" }
+      "snowfall": { "label": "Schneefall", "wet": 0.8, "maxSeasonTemperature": 4, "preset": "snow", "seasons": [1.4, 0.3, 0.0, 0.3], "hours": [6, 20], "temperature": -4, "humidity": 0.9, "showers": 0.2, "front": "warm" },
+      "monsoonRain": { "label": "Monsunregen", "monsoon": true, "wet": 1.0, "minSeasonTemperature": 16, "preset": "monsoon", "seasons": [1.6, 1.6, 1.6, 1.6], "hours": [8, 30], "temperature": -3, "humidity": 1.0, "showers": 0.5 }
     }
   },
   "//orography": "Gelaende und Wetter (D-W23, engine/world/Orography.*): Auftrieb = Gelaendehoehe minus mittlere Hoehe windaufwaerts (upwindKm Gedaechtnis), in m. Unter threshold keine Wirkung (Huegel). cloudUp: Auftrieb, der die Wolkendecke in feuchter Luft schliesst (Stau, Gipfelwolken); cloudDown: Absinken, das sie aufloest (Foehn); rainUp: verdoppelt Regen und Schnee; rainDown: trocknet ihn aus; foehnWarming: Erwaermung im Lee, Grad je m Absinken. Bei manuellem Wetter (Regler) aus.",

@@ -4,6 +4,7 @@
 #include "core/Paths.hpp"
 #include "world/Atmosphere.hpp"
 #include "world/Materials.hpp"
+#include "world/Monsoon.hpp"
 #include "world/Orography.hpp"
 #include "world/Planet.hpp"
 #include "world/Structures.hpp"
@@ -47,10 +48,12 @@ int runWeatherTest(const LaunchOptions& options) {
         const double north = planet.latitudeOfRow(sc.y + 1.0) > planet.latitudeOfRow(sc.y) ? -1.0 : 1.0;
         const dvec3 pos = options.position.value_or(dvec3(0.0));
         const PlanetMap::ClimateSample c = planet.climateAt((sc.x + 0.5) * cm + pos.x, (sc.y + 0.5) * cm + north * pos.z);
-        sim.setClimate({c.tempMean, c.tempAmp, c.precip, c.latitude});
+        const dvec2 pp((sc.x + 0.5) * cm + pos.x, (sc.y + 0.5) * cm + north * pos.z);
+        const float monsoon = monsoonAt(planet, pp.x, pp.y);
+        sim.setClimate({c.tempMean, c.tempAmp, c.precip, c.latitude, c.continentality, monsoon});
         ground = pos.y > 0.0 ? static_cast<float>(pos.y) - c.elevation : 10.0f;
-        log::info("Klima am Ort ({:.0f}, {:.0f}): {:.1f} C (+-{:.1f} C), {:.0f} mm, {:.1f} Grad, Bezugshoehe {:.0f} m, Klasse {}",
-                  pos.x, pos.z, c.tempMean, c.tempAmp, c.precip, c.latitude, c.elevation,
+        log::info("Klima am Ort ({:.0f}, {:.0f}): {:.1f} C (+-{:.1f} C), {:.0f} mm, {:.1f} Grad, Monsun {:.2f}, Bezugshoehe {:.0f} m, Klasse {}",
+                  pos.x, pos.z, c.tempMean, c.tempAmp, c.precip, c.latitude, monsoon, c.elevation,
                   PlanetMap::climateClassName(PlanetMap::climateClass(c.tempMean, c.tempAmp, c.precip)));
     }
     const int days = static_cast<int>(options.weatherTest);
