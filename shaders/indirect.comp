@@ -25,7 +25,10 @@ void main() {
         gThinGrass = true;
         vec3 n = normalFromCode(pos.w);
         int level = int(pos.w) / 6;
-        vec3 ro = pos.xyz + n * (0.02 * float(1 << level));
+        float s = float(1 << level);
+        vec3 ro = pos.xyz;
+        if (!isGrassSurface(pos)) ro = treeRestPos(ro, treeBend(ro), n, s); // light rays meet trees at rest (D-R18)
+        ro += n * (0.02 * s);
         vec3 radiance = bounceRadiance(ro, n, cosineDir(n, sample2(2u)), level);
         radiance += emissiveLight(ro, n, level, 4u); // lamps, crystals, lava nearby (D-R2)
         imageStore(gIndirect, blk, vec4(min(radiance, vec3(60000.0)), float(idx)));

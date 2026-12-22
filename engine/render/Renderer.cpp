@@ -55,7 +55,7 @@ void computeBarrier(VkCommandBuffer cmd, VkPipelineStageFlags2 srcStage = VK_PIP
     vkCmdPipelineBarrier2(cmd, &dep);
 }
 
-constexpr uint32_t BINDING_COUNT = 33;
+constexpr uint32_t BINDING_COUNT = 34;
 constexpr VkExtent2D TRANSMITTANCE_LUT_SIZE{256, 64}; // must match atmosphere.glsl
 constexpr VkExtent2D SKY_VIEW_LUT_SIZE{192, 108};
 constexpr VkExtent2D SUN_SHADOW_SIZE{512, 512};
@@ -108,6 +108,7 @@ void Renderer::init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, cons
         VK_CHECK(vkCreateSemaphore(vk.device, &sci, nullptr, &f.imageAvailable));
         f.uniforms = vk.createBuffer(sizeof(FrameUniforms), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true, "frame.uniforms");
         f.atmosphere = vk.createBuffer(sizeof(AtmosphereUniforms), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true, "frame.atmosphere");
+        f.trees = vk.createBuffer(sizeof(vec4) * TreeWind::MAP_VALUES, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.trees");
         f.lights = vk.createBuffer(sizeof(GpuLight) * MAX_LIGHTS, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.lights");
         f.instances = vk.createBuffer(sizeof(VoxelInstanceGpu) * MAX_INSTANCES +
                                           sizeof(vec4) * 2 * (MAX_INSTANCES / INSTANCE_GROUP) * 2,
@@ -157,6 +158,7 @@ void Renderer::shutdown() {
         vkDestroyQueryPool(vk_->device, f.timestamps, nullptr);
         vk_->destroyBuffer(f.uniforms);
         vk_->destroyBuffer(f.atmosphere);
+        vk_->destroyBuffer(f.trees);
         vk_->destroyBuffer(f.lights);
         vk_->destroyBuffer(f.instances);
         vkDestroySemaphore(vk_->device, f.imageAvailable, nullptr);
@@ -389,6 +391,7 @@ void Renderer::createPipelines() {
     for (uint32_t i = 28; i < 31; ++i) bindings[i] = {i, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[31] = {31, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // season colors (D-R11)
     bindings[32] = {32, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // canopy map (D-R15)
+    bindings[33] = {33, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // tree map (D-R18)
     VkDescriptorSetLayoutCreateInfo lci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     lci.bindingCount = BINDING_COUNT;
     lci.pBindings = bindings;
@@ -396,7 +399,7 @@ void Renderer::createPipelines() {
 
     VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 26 * FRAMES},
                                     {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 2 * FRAMES},
-                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (12 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
+                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (13 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
     VkDescriptorPoolCreateInfo dpci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     dpci.maxSets = FRAMES;
     dpci.poolSizeCount = 3;
@@ -726,6 +729,9 @@ void Renderer::writeDescriptors() {
         writes[31].pBufferInfo = &seasonBuf;
         const VkDescriptorImageInfo canopy = info(canopyMap_);
         writes[32].pImageInfo = &canopy;
+        VkDescriptorBufferInfo treeBuf{f.trees.buffer, 0, VK_WHOLE_SIZE};
+        writes[33].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        writes[33].pBufferInfo = &treeBuf;
         vkUpdateDescriptorSets(vk_->device, BINDING_COUNT, writes, 0, nullptr);
     }
 }
@@ -850,6 +856,8 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     u.sway = vec4(std::max(windSway, 0.0f), windSwayRange / std::max(u.camPos.w, 1e-4f), windSwayLean, windSwayFlutter);
     if (windSwayTime >= 0.0f) windSwayTime += windSwayStep;
     u.swayTime = vec4(windSwayTime >= 0.0f ? windSwayTime : u.camUp.w, 0.0f, 0.0f, 0.0f);
+    u.swayTime.y = std::abs(u.swayTime.x - lastSwayTime_) < 1.0f ? lastSwayTime_ : u.swayTime.x; // of the last frame
+    lastSwayTime_ = u.swayTime.x;
     // Thin blades (D-R17): their wave pattern travels with the gusts (or with a fixed time in recordings). It repeats
     // every GRASS_WAVE_PERIOD, so the shader works near the render origin with exact floats anywhere in the world.
     {
@@ -869,6 +877,19 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     // Snow height field (D-R6) only while there is snow to draw; the passes are skipped otherwise.
     const bool snowActive = snowRelief > 0.0f && snowMaterial != 0 && atmosphere_.snow.x > 0.004f &&
                             (static_cast<u32>(u.flags.x) & FEATURE_WEATHER) != 0;
+    // Trees in the wind (D-R18).
+    u.trees = u.treeFlutter = vec4(0.0f);
+    if (treeWind && treeWind->active()) {
+        auto* map = static_cast<vec4*>(f.trees.mapped);
+        // Snow lies on the crowns as a height field that does not sway (D-R6): laden trees hardly move.
+        const float load = snowActive ? 0.12f : 1.0f;
+        const float top = treeWind->write({map, TreeWind::MAP_VALUES}, static_cast<int>(&f - frames_.data()), u.origin.y, load);
+        const i64vec2 corner = treeWind->mapMin() - i64vec2(u.origin.x, u.origin.z);
+        const float vs = std::max(u.camPos.w, 1e-4f);
+        u.trees = vec4(static_cast<float>(corner.x), static_cast<float>(corner.y), TreeWind::MAP_TEXEL / vs, top);
+        const dvec2 org = glm::mod(dvec2(u.origin.x, u.origin.z) * static_cast<double>(vs), dvec2(GRASS_WAVE_PERIOD));
+        u.treeFlutter = vec4(vec2(org), load * treeWind->strength * treeWind->flutter * std::min(0.007f * windSpeed, 0.07f) / vs, 0.0f);
+    }
     u.snowRelief = vec4(static_cast<float>(snowMaterial), snowActive ? 1.0f : 0.0f, std::max(snowReliefFade, 1.0f),
                         std::max(snowShadowRange, 0.0f) / std::max(u.camPos.w, 1e-4f));
     // Colors over the year (D-R11): keys per material, phase from the calendar (or fixed).

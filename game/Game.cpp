@@ -209,6 +209,10 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         renderer_.leafLitterDepth = ll->value("fullDepth", renderer_.leafLitterDepth);
     }
     renderer_.lightThreshold = rs.value("lightThreshold", renderer_.lightThreshold);
+    if (const auto ts = rs.find("treeSway"); ts != rs.end() && ts->is_object()) {
+        treeWind_.strength = ts->value("strength", treeWind_.strength);
+        treeWind_.flutter = ts->value("flutter", treeWind_.flutter);
+    }
     if (const auto gb = rs.find("grassBlades"); gb != rs.end() && gb->is_object()) {
         renderer_.grassBlades = gb->value("range", renderer_.grassBlades);
         renderer_.grassLight = gb->value("light", renderer_.grassLight);
@@ -991,6 +995,39 @@ int Game::run() {
         }
         sky_.freezeDrift = animTime_ >= 0.0f; // like the cloud animation: fixed in scripts (identical images)
         sky_.update(dt, weather_.state());
+        {
+            VOX_PROFILE_SCOPE("Baumschwingung");
+            // Trees in the wind (D-R18): collected around the camera in a job, each an oscillator driven by the gusts.
+            // Scripts hold them still in their lean; recordings advance by a fixed step (renderer.windSway.timeStep) and
+            // let the frozen gust pattern travel with the mean wind.
+            const dvec3 cam = registry_.get<Transform>(player_).position;
+            treeWind_.follow(
+                cam, voxelSize_,
+                [gen = generator_.get()](i64vec2 min, int size, double cell) {
+                    VOX_PROFILE_SCOPE("Baeume im Wind");
+                    WorldGenerator::SwayField f = gen->swayField(min, size, cell);
+                    TreeWind::Field out;
+                    out.ground = std::move(f.ground);
+                    out.trees.reserve(f.plants.size());
+                    for (const auto& p : f.plants)
+                        out.trees.push_back({dvec3(p.base) + dvec3(0.5, 0.0, 0.5), p.height, p.radius, p.flex, p.trunk,
+                                             hashCombine(static_cast<u64>(p.base.x), static_cast<u64>(p.base.z))});
+                    return out;
+                },
+                [this](std::function<void()> job) { jobs_->submit(500.0f, std::move(job), "Baeume im Wind"); },
+                [this](i64vec3 p) {
+                    bool loaded = false;
+                    const MaterialId m = world_->voxel(p, &loaded);
+                    return !loaded || m != AIR;
+                });
+            const bool fixed = renderer_.windSwayTime >= 0.0f;
+            const vec4 mean = sky_.wind().uniformMean();
+            const dvec3 drift = fixed ? dvec3(mean.x, 0.0, mean.y) * static_cast<double>(renderer_.windSwayTime) : dvec3(0.0);
+            treeWind_.update(fixed ? renderer_.windSwayStep : dt, fixed ? renderer_.windSwayTime : static_cast<float>(time),
+                             [&](dvec3 m) { return sky_.wind().at(m - drift); });
+            renderer_.treeWind = &treeWind_;
+            renderer_.windSpeed = glm::length(vec2(mean));
+        }
         if (const auto changed = watcher_->poll(); !changed.empty() && autoReload_) {
             std::string list;
             for (const auto& f : changed) list += (list.empty() ? "" : ", ") + f;
