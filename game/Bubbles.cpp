@@ -27,13 +27,14 @@ void Bubbles::breathe(const Frame& f, float start) {
     }
 }
 
-void Bubbles::plunge(const Frame& f, float start) {
+// Air a falling body drags along: `length` s of dense bubbles around it.
+void Bubbles::plunge(const Frame& f, float start, float length) {
     ++seed_;
     Column c;
-    c.at = f.mouth + dvec3(f.forward * 0.7f - vec3(0, 0.6f, 0)) / static_cast<double>(voxel_);
+    c.at = f.mouth + dvec3(f.forward * 0.6f - vec3(0, 0.5f, 0)) / static_cast<double>(voxel_);
     c.height = static_cast<float>((f.surface - c.at.y) * voxel_);
     c.start = start;
-    c.end = start + 0.8f;
+    c.end = start + length;
     c.rate = 70.0f;
     c.spread = 0.5f;
     c.radius = 0.0075f;
@@ -44,7 +45,7 @@ void Bubbles::plunge(const Frame& f, float start) {
 
 void Bubbles::test(const Frame& f, float age, bool deep) {
     voxel_ = f.generator ? f.generator->voxelSize() : voxel_;
-    if (deep) plunge(f, f.time - age);
+    if (deep) plunge(f, f.time - age, 0.6f);
     else breathe(f, f.time - age);
 }
 
@@ -97,7 +98,7 @@ void Bubbles::collect(const Frame& f) {
             const double ahead = 0.8 + 0.35 * std::sin(2.4 * i + 1.0); // m, a ragged front
             const dvec2 p = dvec2(w.lip.x, w.lip.z) + dvec2(w.dir) * (ahead / voxel_) + side * off;
             const size_t before = fixed_.size();
-            add(p.x, p.y, 32.0f, 0.85f, 0.007f, Column::White, 31u * static_cast<u64>(i) + 3u);
+            add(p.x, p.y, 20.0f, 0.95f, 0.008f, Column::White, 31u * static_cast<u64>(i) + 3u);
             if (fixed_.size() == before) continue;
             Column& c = fixed_.back(); // only as deep as the water plunges
             const float deep = std::min(c.height, 0.5f + 0.35f * std::sqrt(w.drop * voxel_));
@@ -115,13 +116,19 @@ void Bubbles::update(const Frame& f) {
     if (std::abs(f.time - lastTime_) > 5.0f) { // the clock was set
         bursts_.clear();
         nextBreath_ = f.time + 1.5f;
+        plungeEnd_ = 0;
     }
     lastTime_ = f.time;
     if (f.breathing && !wasBreathing_) {
-        if (f.sinking > 1.0f) plunge(f, f.time);
+        if (f.sinking > 1.0f) plungeEnd_ = f.time + 1.5f, nextPlunge_ = f.time;
         nextBreath_ = f.time + 2.0f;
     }
     wasBreathing_ = f.breathing;
+    // As long as the body still sinks fast after the jump, or the bubbles would stay behind above it.
+    if (f.breathing && f.time < plungeEnd_ && f.time >= nextPlunge_ && f.sinking > 0.7f) {
+        plunge(f, f.time, 0.18f);
+        nextPlunge_ = f.time + 0.16f;
+    }
     if (f.breathing && f.time >= nextBreath_) {
         breathe(f, f.time);
         nextBreath_ = f.time + 4.2f + 0.8f * std::sin(static_cast<float>(seed_) * 2.4f);

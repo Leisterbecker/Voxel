@@ -44,7 +44,7 @@ private:
         enum Kind { Steady, Chains, White } kind = Steady; // chains come with pauses, white water adds a cloud of fine air
     };
     void breathe(const Frame& f, float start);
-    void plunge(const Frame& f, float start);
+    void plunge(const Frame& f, float start, float length);
     void collect(const Frame& f);
 
     std::vector<Column> fixed_, bursts_;
@@ -52,7 +52,7 @@ private:
     double surface_ = 0, sources_ = -1;
     dvec3 eye_{0};
     bool diving_ = false, wasBreathing_ = false;
-    float nextBreath_ = 0, lastTime_ = 0, voxel_ = 0.1f;
+    float nextBreath_ = 0, nextPlunge_ = 0, plungeEnd_ = 0, lastTime_ = 0, voxel_ = 0.1f;
     u32 seed_ = 0;
 };
 

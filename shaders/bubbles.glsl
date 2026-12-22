@@ -4,8 +4,9 @@
 // bubbles (game/Bubbles.hpp); every single bubble is a pure function of its column, lane and number, nothing is stored.
 #include "water.glsl"
 
-// Look of one bubble: `q` position on its disc (up = y, 1 = rim), `light` what falls on it. a: opacity.
-vec4 bubbleLook(vec2 q, vec3 light, vec3 deep) {
+// Look of one bubble: `q` position on its disc (up = y, 1 = rim), `light` the daylight around it, `lamp` the lantern, of
+// which only a glint and a thin rim come back. a: opacity.
+vec4 bubbleLook(vec2 q, vec3 light, vec3 deep, vec3 lamp) {
     float d = length(q);
     float rim = smoothstep(0.5, 1.0, d);
     // Air mirrors at grazing angles: the bright surface in the upper rim, the deep water in the lower one.
@@ -15,6 +16,10 @@ vec4 bubbleLook(vec2 q, vec3 light, vec3 deep) {
     float cap = smoothstep(0.25, 0.75, q.y) * (1.0 - rim) * 0.35;
     col = mix(col, light * 1.9, max(spot, cap));
     a = max(a, max(0.9 * spot, cap));
+    col += lamp * (1.6 * spot + 0.35 * pow(rim, 5.0));
+    // In the dark the rim mirrors next to nothing: mostly clear.
+    float dark = 1.0 - smoothstep(0.0, 0.6, dot(light, vec3(1.0)) / max(dot(lamp, vec3(1.0)), 1e-5));
+    a *= 1.0 - 0.55 * dark * (1.0 - spot);
     return vec4(col, a * (1.0 - smoothstep(0.92, 1.0, d)));
 }
 
@@ -77,17 +82,22 @@ vec3 waterBubbles(vec3 ldr, ivec2 px, ivec2 size) {
             bool up = n1 < n0; // nearest first
             for (int i = 0; i < steps; ++i) {
                 int n = up ? last - i : first + i;
-                uint h = hash32(uint(n) * 4u + uint(lane) + uint(A2.z) * 7919u), h2 = hash32(h);
+                uint h = hash32(uint(n) * 4u + uint(lane) + uint(A2.z) * 7919u);
                 float left = (float(n) + phase) / rate;
-                if (A2.w == 1.0 && sin(1.1 * left + A2.z) + 0.6 * sin(0.37 * left + 2.0 * A2.z) < 0.25) continue; // chains with pauses
                 float age = t - left, y = v * age;
                 if (age < 0.0 || y > A0.w) continue;
-                float u = float(h & 1023u) / 1023.0, ang = float((h >> 10) & 1023u) * 0.0061359;
-                float r = A2.x * (0.45 + 1.5 * u * u) * (1.0 + 0.04 * y);
-                float away = A1.w * sqrt(float((h >> 20) & 1023u) / 1023.0) * (0.45 + 0.55 * smoothstep(0.0, 1.2, age));
-                float wob = min(0.006 + 1.6 * r, 0.03) * smoothstep(0.0, 0.4, age), wt = 7.0 * age + float(h2 & 1023u);
-                vec3 p = o + vec3(cos(ang) * away + wob * sin(wt), y, sin(ang) * away + wob * cos(0.9 * wt));
-                float s = dot(p, rd);
+                float u = float(h & 1023u) / 1023.0;
+                float r = A2.x * (0.45 + 1.5 * u * u) * (1.0 + 0.04 * y), wob = min(0.006 + 1.6 * r, 0.03);
+                vec2 away = (vec2((h >> 10) & 1023u, (h >> 20) & 1023u) / 511.5 - 1.0) * (0.75 * A1.w * (0.45 + 0.55 * smoothstep(0.0, 1.2, age)));
+                // Most bubbles are nowhere near this pixel: out before anything expensive.
+                vec3 p = o + vec3(away.x, y, away.y);
+                float s = dot(p, rd), reach = max(r, 0.75 * s * pixel) + wob * 1.42;
+                if (s < 0.1 || dot(p, p) - s * s > reach * reach) continue;
+                if (A2.w == 1.0 && sin(1.1 * left + A2.z) + 0.6 * sin(0.37 * left + 2.0 * A2.z) < 0.25) continue; // chains with pauses
+                float wt = 7.0 * age + float(hash32(h) & 1023u);
+                wob *= smoothstep(0.0, 0.4, age);
+                p.xz += wob * vec2(sin(wt), cos(0.9 * wt));
+                s = dot(p, rd);
                 if (s < 0.12 || s > range) continue;
                 vec3 off = rd * s - p; // from the bubble's center to the ray
                 float flat1 = mix(1.0, 0.62, smoothstep(0.004, 0.014, r)); // large bubbles are flat caps
@@ -98,14 +108,15 @@ vec3 waterBubbles(vec3 ldr, ivec2 px, ivec2 size) {
                 if (day.x < 0.0) day = bubbleDay(p);
                 float depth = max(eyeDepth - s * rd.y, 0.0);
                 vec3 light = day * waterSkyLight(max(depth, 0.01)) * 0.8;
+                vec3 lamp = vec3(0.0);
                 if ((U.flags.x & FEATURE_LANTERN) != 0u) {
                     float r2 = U.lantern.w * U.lantern.w, atten = r2 / (r2 + s * s);
-                    light += U.lantern.rgb * atten * atten * 0.12;
+                    lamp = U.lantern.rgb * atten * atten * 0.12;
                 }
-                vec4 look = bubbleLook(q, light, light * 0.12 + U.waterScatter.rgb * light * 0.3);
+                vec4 look = bubbleLook(q, light, light * 0.12 + U.waterScatter.rgb * light * 0.3, lamp);
                 // Too small for its rim: a bright dot. Far away the water in between swallows it.
                 float tiny = smoothstep(2.5, 1.0, r / max(s * pixel, 1e-5));
-                look = mix(look, vec4(light * 1.5, 0.7 * (1.0 - smoothstep(0.4, 1.0, length(q)))), tiny);
+                look = mix(look, vec4(light * 1.5 + 0.4 * lamp, 0.7 * (1.0 - smoothstep(0.4, 1.0, length(q)))), tiny);
                 look.a *= pow(min(r / rr, 1.0), 1.4) * smoothstep(0.12, 0.3, s) * exp(-k.g * s) * (1.0 - smoothstep(0.7 * RANGE, RANGE, s));
                 ldr = mix(ldr, aces(look.rgb * U.skyHorizon.w * E.exposure), look.a);
             }
