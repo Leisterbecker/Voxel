@@ -1,0 +1,25 @@
+{
+  "//": "Kammern der Hoehlen (Bereich caves, D-H5): je Kammer-Charakter eine Aufnahme, Auswahl aus docs/history/caves/tools/roomfind.cpp. Ohne GPU: xvfb-run -a voxelgame --settings scenes/headless.json --scene scenes/cave_rooms.json --out dir. Nach Aenderungen an der Hoehlengenerierung mit roomfind neu suchen.",
+  "size": [960, 540],
+  "defaults": { "hour": 12, "debugView": 0 },
+  "shots": [
+    { "name": "root_caves__fern_cellar", "pos": [-99.95, 296.9, -274.95], "look": [-94, 0] },
+    { "name": "root_caves__glow_roots", "pos": [-54.95, 305.7, -69.95], "look": [-4, 0] },
+    { "name": "mossy_caves__dripping_wall", "pos": [-32.41, 306.7, 32.25], "look": [-90, -33] },
+    { "name": "mossy_caves__bracket_wall", "pos": [-89.33, 273.1, -249.15], "look": [90, 25] },
+    { "name": "mossy_caves__red_moss", "pos": [-34.95, 292.1, 240.05], "look": [-12, 0] },
+    { "name": "frozen_caves__blue_ice", "pos": [52.09, 248.2, -347.65], "look": [90, -17] },
+    { "name": "dripstone_caves__rimstone", "pos": [-169.45, 234.5, -186.15], "look": [-90, -36] },
+    { "name": "dripstone_caves__red_karst", "pos": [-334.95, 115.5, -269.95], "look": [-109, 0] },
+    { "name": "dripstone_caves__glowworms", "pos": [-26.85, 273.1, -232.34], "look": [-180, -22] },
+    { "name": "crystal_caves__blue_needles", "pos": [252.27, 149.1, 274.97], "look": [135, 27] },
+    { "name": "crystal_caves__rose_quartz", "pos": [-344.95, 225.8, 185.05], "look": [-110, 0] },
+    { "name": "mushroom_forest__giants", "pos": [-353.95, 41.5, 11.58], "look": [-180, -16] },
+    { "name": "mushroom_forest__spore_meadow", "pos": [25.05, 233.5, 60.05], "look": [142, 0] },
+    { "name": "glow_grotto__lantern_garden", "pos": [-24.95, 78.9, 65.05], "look": [-137, 0] },
+    { "name": "glow_grotto__violet", "pos": [-219.95, 35.2, 85.05], "look": [11, 0] },
+    { "name": "stone_caves__spider_nest", "pos": [260.05, 243.2, 85.05], "look": [100, 0] },
+    { "name": "basalt_halls__sulfur", "pos": [82.59, -22.4, -59.85], "look": [-90, -2] },
+    { "name": "magma_depths__cracked_crust", "pos": [205.05, -12.3, -69.95], "look": [155, 0] }
+  ]
+}

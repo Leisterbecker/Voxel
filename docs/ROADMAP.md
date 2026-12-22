@@ -258,6 +258,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [ ] Mittelmeer-Hartlaub, Savanne, Tropenwald
 - [ ] B Flussnetz über den Planeten, Fernfeld (Rendering)
   - [x] Wolken in der Höhe: von oben und innen (D-W21), Stau, Gipfelwolken und Föhn nach dem Gelände (D-W23)
+  - [x] Talnebel: Nebelseen je Tal, Strahlungsnebel in der Simulation (D-W24)
+  - [ ] Eis und Frost: zufrierende Gewässer, Raureif, Eiszapfen (Wetter mit Rendering/Welt; Wunsch des Nutzers)
   - [ ] Fahnenwolken im Lee, Wolkenbänder an Flanken, dunklerer Himmel in dünner Luft (Wetter)
 - [ ] C Jahreszeiten je Ort (Wetter)
   - [x] C1 Wettersimulation nach dem Klima am Spieler: Temperatur, Jahresgang, Niederschlag, Breite für die Sonne,
@@ -357,7 +359,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [ ] Formenbaukasten: Riesenkavernen (auch in groben LOD-Ebenen), Geflechte, Terrassen, Schluchten, Schächte, Geoden
 - [x] Ausgestaltung: 13 Formen über Chunkgrenzen (Tropfsteine, Säulen, Vorhänge, Kristalle, Basaltsäulen, Riesenpilze,
       Wurzeln, Farne), Gesteinsbänder, Adern und Flecken je Biom (D-H4)
-- [ ] Formen an Wänden (Konsolenpilze, Sinterfahnen), Bewuchs in Wasserhöhlen, Mikrobiome (Kammern mit eigener Geschichte)
+- [x] Kammern mit eigenem Charakter (74 in 10 Biomen), Herzstücke, Bewuchs an Wänden, neue Gesteinsmuster, mehr
+      Leuchtendes (D-H5, Wunsch des Nutzers)
+- [ ] Bewuchs in Wasserhöhlen; Namen besonderer Kammern auf der Karte
 - [ ] Wasser und Lava: Untergrundseen, Höhlenflüsse, Wasser- und Lavafälle, Basaltsäulen, Obsidian an Lavarändern
 - [x] Eingänge über Wasser: Bachschwinden und Schlucklöcher mit Höhlenbach, Wasserfällen und Höhlensee, Seegrotten,
       Unterwasserhöhlen mit Luftkammer (D-H3, Wunsch des Nutzers)

@@ -19,7 +19,7 @@ vox::audio::EnvironmentState environmentFromWeather(const vox::AtmosphereState& 
     e.thunder = std::clamp(w.storm, 0.0f, 1.0f);
     // Fog as the share of light lost over 100 m at the listener's height (haze alone stays small, dense fog ~1).
     const float fogProfile = std::min(1.0f, std::exp(-w.fogFalloff * (altitude - fogTop)));
-    const float haze = w.hazeDensity * std::min(1.0f, std::exp(-w.hazeFalloff * altitude));
+    const float haze = w.hazeDensity * std::min(1.0f, std::exp(-w.hazeFalloff * (altitude - datum)));
     e.fog = std::clamp(1.0f - std::exp(-(w.fogDensity * fogProfile + haze) * 100.0f), 0.0f, 1.0f);
     // Temperature at the listener's altitude (D-W9; datum value minus the lapse rate, D-W19).
     e.temperature = w.temperature - w.lapseRate * (altitude - datum);
@@ -31,7 +31,7 @@ vox::audio::EnvironmentState environmentFromWeather(const vox::AtmosphereState& 
 vox::audio::EnvironmentState WeatherEnvironment::environmentAt(vox::dvec3 position, double /*time*/) const {
     const float altitude = static_cast<float>(position.y) * voxelSize_;
     const vox::AtmosphereState& w = weather_.state();
-    vox::audio::EnvironmentState e = environmentFromWeather(w, hour_, altitude, fogBase_ + w.fogTop, datum_);
+    vox::audio::EnvironmentState e = environmentFromWeather(w, hour_, altitude, fogTop_, datum_);
     if (wind_) {
         // Local wind with its travelling gusts (same function as grass, leaves and particles on the GPU).
         e.localWind = wind_->at(position * static_cast<double>(voxelSize_));

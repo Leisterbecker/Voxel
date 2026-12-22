@@ -1,10 +1,12 @@
-// Cave features (D-H4): dripstone, columns, curtains, terraces, rubble, crystals, basalt columns, giant mushrooms, roots
-// and ferns. Part of WorldGenerator, data per underground biome in assets/caves.json ("features").
+// Cave features (D-H4, D-H5): dripstone, columns, curtains, terraces, rubble, crystals, basalt columns, giant mushrooms,
+// roots, ferns; on walls bracket fungi, flowstone, vines, cushions, webs; in rooms with a story bones, geodes, pools ...
+// Part of WorldGenerator, data per underground biome and room in assets/caves.json ("features", "centre").
 //
 // Features stand on anchors of a world-wide jittered grid (two grids: small ones every ~1.2 m, large ones every
 // ~3.6 m), not on voxels of a chunk. A chunk evaluates every anchor column within reach, finds floors and ceilings there
 // with the exact cave noise, and draws the part of each shape that lies inside it. So shapes cross chunk borders without
-// seams and can be metres tall. They only ever fill air; chunks without cave air skip all of this.
+// seams and can be metres tall. They only ever fill air; chunks without cave air skip all of this. Walls are found by
+// looking around from heights of the same columns. Each room (D-H5) can have one centrepiece of up to ~11 m reach.
 //
 // Shapes are distance tests at voxel centres, evaluated at the voxel size of the level: coarser levels see the same forms.
 #include "world/CavesInline.hpp"
@@ -22,7 +24,11 @@ namespace vox {
 
 namespace {
 constexpr float PI = std::numbers::pi_v<float>;
+// Distance from an anchor column within which it looks for walls (voxels), per grid; wall shapes reach this much less.
+constexpr float WALL_REACH[2] = {9.0f, 24.0f};
 constexpr float EMBED = 10.0f; // shapes continue this far into the rock behind their anchor (uneven floors, slopes)
+// Wide shapes stand on slopes and ledges: the wider, the deeper their foot.
+float foot(float size) { return std::clamp(0.5f * size, EMBED, 28.0f); }
 
 struct Canvas {
     MaterialId* ws;
@@ -48,9 +54,28 @@ struct Canvas {
 
 using Mats = std::array<MaterialId, 3>;
 
+// How the second colour runs through a column or spike: rings, stains running down, clouds, or hardly at all.
+struct Grain {
+    int style;
+    float band, phase;
+    u64 seed;
+    explicit Grain(Rng& rng) : style(rng.rangeInt(0, 4)), band(rng.range(4.0f, 11.0f)), phase(rng.range(0.0f, 6.0f)), seed(rng.next()) {}
+    MaterialId at(const Mats& m, vec3 p) const {
+        if (m[1] == AIR) return m[0];
+        switch (style) {
+        case 0: return static_cast<i64>(std::floor((p.y + phase + 0.8f * std::atan2(p.z, p.x)) / band)) % 2 != 0 ? m[1] : m[0];
+        case 1:
+        case 2: return valueNoise3(vec3(p.x * 0.45f, p.y * 0.05f, p.z * 0.45f), seed) > 0.12f ? m[1] : m[0];
+        case 3: return valueNoise3(p * 0.16f, seed) > 0.1f ? m[1] : m[0];
+        default: return valueNoise3(p * 0.3f, seed) > 0.55f ? m[1] : m[0];
+        }
+    }
+};
+
 // Cone-like dripstone from `base` along y (dir = -1 hangs, +1 stands). `style` 0 smooth, 1 ringed, 2 stacked plates.
 void spike(const Canvas& c, vec3 base, float dir, float len, float r0, float power, int style, vec2 lean, const Mats& m, Rng rng) {
-    const float phase = rng.range(0.0f, 6.0f), period = rng.range(3.0f, 7.0f), band = rng.range(4.0f, 9.0f);
+    const float phase = rng.range(0.0f, 6.0f), period = rng.range(3.0f, 7.0f);
+    const Grain grain(rng);
     const float R = r0 * 1.45f + 1.0f + glm::length(lean);
     const vec3 a = base + vec3(-R, dir > 0 ? -EMBED : -len, -R), b = base + vec3(R, dir > 0 ? len : EMBED, R);
     c.draw(a, b, [&](vec3 p) -> MaterialId {
@@ -66,24 +91,26 @@ void spike(const Canvas& c, vec3 base, float dir, float len, float r0, float pow
         }
         const vec2 d = vec2(q.x, q.z) - lean * (t * t);
         if (glm::length(d) > std::max(r, c.thin())) return AIR;
-        return m[1] != AIR && static_cast<i64>(std::floor((h + phase) / band)) % 2 != 0 ? m[1] : m[0];
+        return grain.at(m, q);
     });
 }
 
 // Floor to ceiling, narrow in the middle, with rings and colour bands.
 void pillar(const Canvas& c, float gap, float r0, const Mats& m, Rng rng) {
-    const float waist = rng.range(0.35f, 0.75f), period = rng.range(4.0f, 9.0f), phase = rng.range(0.0f, 6.0f), band = rng.range(5.0f, 11.0f);
+    const float waist = rng.range(0.35f, 0.75f), period = rng.range(4.0f, 14.0f), phase = rng.range(0.0f, 6.0f);
+    const float bulge = rng.range(0.03f, 0.16f), flutes = std::floor(rng.range(4.0f, 9.0f)), flute = rng.range(0.04f, 0.14f);
     const vec2 lean(rng.range(-1.5f, 1.5f), rng.range(-1.5f, 1.5f));
+    const Grain grain(rng);
     const float R = r0 * 1.35f + 3.0f;
     c.draw(vec3(-R, -EMBED, -R), vec3(R, gap + EMBED, R), [&](vec3 p) -> MaterialId {
         const float t = std::clamp(p.y / gap, 0.0f, 1.0f);
         const float k = std::pow(std::abs(2.0f * t - 1.0f), 2.2f);
-        const float r = r0 * (waist + (1.0f - waist) * k) * (1.0f + 0.14f * std::sin(p.y * 2.0f * PI / period + phase));
+        const float r = r0 * (waist + (1.0f - waist) * k) * (1.0f + bulge * std::sin(p.y * 2.0f * PI / period + phase));
         // Fluted like water-worn stone.
         const float a = std::atan2(p.z, p.x);
         const vec2 d = vec2(p.x, p.z) - lean * std::sin(t * PI);
-        if (glm::length(d) > r * (1.0f + 0.08f * std::sin(a * 5.0f + phase))) return AIR;
-        return m[1] != AIR && static_cast<i64>(std::floor((p.y + phase + a) / band)) % 2 != 0 ? m[1] : m[0];
+        if (glm::length(d) > r * (1.0f + flute * std::sin(a * flutes + phase))) return AIR;
+        return grain.at(m, p);
     });
 }
 
@@ -117,7 +144,7 @@ void straws(const Canvas& c, float radius, float len, const Mats& m, u64 seed) {
 // Flowstone cascade: a low mound of round steps with light rims.
 void terrace(const Canvas& c, float radius, float height, const Mats& m, u64 seed) {
     const float tread = std::max(2.0f, static_cast<float>(c.step));
-    c.draw(vec3(-radius * 1.3f, -EMBED, -radius * 1.3f), vec3(radius * 1.3f, height, radius * 1.3f), [&](vec3 p) -> MaterialId {
+    c.draw(vec3(-radius * 1.3f, -foot(radius), -radius * 1.3f), vec3(radius * 1.3f, height, radius * 1.3f), [&](vec3 p) -> MaterialId {
         const float d = glm::length(vec2(p.x, p.z)) / radius * (1.0f + 0.28f * valueNoise3(vec3(p.x, 0.0f, p.z) * 0.14f, seed));
         const float h = height * (1.0f - d * d);
         const float top = std::floor(h / tread) * tread;
@@ -149,11 +176,12 @@ void rubble(const Canvas& c, float size, int count, float spread, const Mats& m,
     }
 }
 
-// Hexagonal prisms with pointed ends, growing out of floor (dir = 1) or ceiling (-1).
-void crystals(const Canvas& c, float dir, float len, int count, const Mats& m, Rng rng) {
+// Hexagonal prisms with pointed ends, growing out of a surface with normal n.
+void crystals(const Canvas& c, vec3 n, float len, int count, const Mats& m, Rng rng) {
     for (int i = 0; i < count; ++i) {
         const float a = rng.range(0.0f, 2.0f * PI), tilt = i == 0 ? rng.range(0.0f, 0.35f) : rng.range(0.25f, 1.05f);
-        const vec3 axis(std::cos(a) * std::sin(tilt), dir * std::cos(tilt), std::sin(a) * std::sin(tilt));
+        const vec3 t0 = glm::normalize(glm::cross(n, std::abs(n.x) < 0.8f ? vec3(1, 0, 0) : vec3(0, 0, 1))), t1 = glm::cross(n, t0);
+        const vec3 axis = (t0 * std::cos(a) + t1 * std::sin(a)) * std::sin(tilt) + n * std::cos(tilt);
         const float l = len * (i == 0 ? 1.0f : rng.range(0.35f, 0.85f)), r = std::max(l * rng.range(0.07f, 0.14f), c.thin());
         const vec3 u = glm::normalize(glm::cross(axis, vec3(0.31f, 0.17f, 0.93f))), v = glm::cross(axis, u);
         const vec3 foot = axis * -3.0f, tip = axis * l;
@@ -175,7 +203,7 @@ void crystals(const Canvas& c, float dir, float len, int count, const Mats& m, R
 void basalt(const Canvas& c, float radius, float height, const Mats& m, u64 seed) {
     const float size = 2.6f + 1.6f * hashToFloat(seed), turn = hashToFloat(hashCombine(seed, 1)) * PI;
     const float ca = std::cos(turn), sa = std::sin(turn);
-    c.draw(vec3(-radius, -EMBED, -radius), vec3(radius, height, radius), [&](vec3 p) -> MaterialId {
+    c.draw(vec3(-radius, -foot(radius), -radius), vec3(radius, height, radius), [&](vec3 p) -> MaterialId {
         const vec2 q(p.x * ca + p.z * sa, -p.x * sa + p.z * ca);
         // Axial hexagon coordinates, rounded to the nearest cell.
         const float fq = (0.57735f * q.x - 0.33333f * q.y) / size, fr = 0.66667f * q.y / size, fs = -fq - fr;
@@ -289,38 +317,551 @@ void fern(const Canvas& c, float size, const Mats& m, Rng rng) {
         return m[1] != AIR && t > 0.7f ? m[1] : m[0];
     });
 }
+
+// Horizontal part of a wall's normal.
+vec3 level(vec3 n) { return glm::normalize(vec3(n.x, 0.0f, n.z)); }
+
+// Unit vectors along a surface: t horizontal, b the other tangent (roughly up for walls).
+void tangents(vec3 n, vec3& t, vec3& b) {
+    t = std::abs(n.y) > 0.9f ? vec3(1, 0, 0) : glm::normalize(vec3(-n.z, 0.0f, n.x));
+    b = glm::normalize(glm::cross(t, n));
+    if (b.y < 0.0f) b = -b;
+}
+
+void capsule(const Canvas& c, vec3 a, vec3 b, float ra, float rb, MaterialId m) {
+    ra = std::max(ra, c.thin()), rb = std::max(rb, c.thin());
+    const vec3 ab = b - a;
+    const float R = std::max(ra, rb), l2 = std::max(glm::dot(ab, ab), 1e-4f);
+    c.draw(glm::min(a, b) - R, glm::max(a, b) + R, [&](vec3 p) -> MaterialId {
+        const float t = std::clamp(glm::dot(p - a, ab) / l2, 0.0f, 1.0f), r = glm::mix(ra, rb, t);
+        const vec3 d = p - (a + ab * t);
+        return glm::dot(d, d) <= r * r ? m : AIR;
+    });
+}
+
+// Bracket fungi: tiers of half-discs on a wall. m = top, rim and rings, underside.
+void shelves(const Canvas& c, vec3 n, float size, const Mats& m, Rng rng) {
+    vec3 t, b;
+    tangents(n, t, b);
+    const int count = rng.rangeInt(2, 6);
+    const float drift = rng.range(-0.5f, 0.5f);
+    float y = 0.0f;
+    for (int i = 0; i < count; ++i) {
+        const float r = std::max(size * (i == 0 ? 1.0f : rng.range(0.35f, 0.85f)), 1.5f), thick = std::max(r * rng.range(0.16f, 0.26f), c.thin() * 1.7f);
+        const vec3 o = t * (y * drift + rng.range(-0.35f, 0.35f) * size) + vec3(0, y, 0) - n * (r * 0.2f);
+        const float wave = rng.range(3.0f, 7.0f), phase = rng.range(0.0f, 6.0f);
+        c.draw(o - vec3(r * 1.1f, thick, r * 1.1f), o + vec3(r * 1.1f, thick, r * 1.1f), [&](vec3 p) -> MaterialId {
+            const vec3 q = p - o;
+            const float e = glm::length(vec2(q.x, q.z)) / (r * (1.0f + 0.07f * std::sin(std::atan2(q.z, q.x) * wave + phase)));
+            if (e > 1.0f) return AIR;
+            const float up = thick * 0.5f * (1.0f - 0.7f * e * e), low = -thick * 0.5f * (1.0f - e);
+            if (q.y > up || q.y < low - 0.5f * c.step) return AIR;
+            if (m[2] != AIR && q.y < low + 0.5f * c.step && e < 0.9f) return m[2];
+            return m[1] != AIR && (e > 0.84f || (e > 0.45f && e < 0.58f)) ? m[1] : m[0];
+        });
+        y += (rng.chance(0.75f) ? 1.0f : -1.6f) * (thick + size * rng.range(0.25f, 0.5f));
+        if (std::abs(y) > size * 2.2f) break;
+    }
+}
+
+// Flowstone running down a wall like a frozen waterfall: ribs along the fall line, thin at the top, swelling and
+// splitting into tongues towards the bottom.
+void flow(const Canvas& c, vec3 n, float len, const Mats& m, Rng rng) {
+    vec3 t, b;
+    tangents(n, t, b);
+    const float half = len * rng.range(0.2f, 0.42f), thick = std::max(len * rng.range(0.05f, 0.1f), 1.3f);
+    const float rib = rng.range(0.5f, 0.95f), phase = rng.range(0.0f, 6.0f), ring = rng.range(5.0f, 11.0f);
+    const vec3 R = glm::min(vec3(len * 0.72f), glm::abs(t) * half * 1.2f + glm::abs(b) * (len * 0.5f) + glm::abs(n) * EMBED + thick * 1.6f);
+    c.draw(-R, R, [&](vec3 p) -> MaterialId {
+        const float x = glm::dot(p, t), y = glm::dot(p, b), d = glm::dot(p, n), h = 0.5f - y / len; // h: 0 top .. 1 bottom
+        if (d < -EMBED || h < 0.0f) return AIR;
+        const float bend = x + 0.09f * len * std::sin(y * 0.09f + phase);
+        const float s = bend / (half * (0.5f + 0.5f * h));
+        const float ribs = std::sin(bend * rib + phase);
+        const float end = 0.78f + 0.2f * std::sin(bend * rib * 0.5f + 2.0f * phase) - 0.25f * s * s; // tongues of different length
+        if (std::abs(s) > 1.0f || h > end) return AIR;
+        const float u = h / end, along = std::sin(PI * std::pow(u, 1.5f)) * 0.9f + 0.25f * (1.0f - u);
+        const float body = thick * std::sqrt(1.0f - s * s) * along * (1.0f + 0.35f * ribs + 0.15f * std::sin(y * 2.0f * PI / ring + phase));
+        if (d > std::max(body, 0.4f * c.step)) return AIR;
+        return m[2] != AIR && ribs < -0.8f ? m[2] : m[1] != AIR && ribs > 0.55f ? m[1] : m[0];
+    });
+}
+
+// Climbing or trailing plants on a wall: strands with leaves, buds or blossoms at some leaves. m = stem, leaf, bud.
+void vines(const Canvas& c, vec3 n, float len, const Mats& m, Rng rng) {
+    vec3 t, b;
+    tangents(n, t, b);
+    const int count = rng.rangeInt(3, 7);
+    for (int i = 0; i < count; ++i) {
+        const float l = len * rng.range(0.4f, 1.0f), off = rng.range(-0.4f, 0.4f) * len, out = rng.range(0.4f, 2.6f);
+        const float amp = rng.range(0.8f, 2.6f), f = rng.range(0.1f, 0.25f), phase = rng.range(0.0f, 6.0f), start = rng.range(0.0f, 0.25f) * len;
+        const u64 seed = rng.next();
+        const vec3 o = t * off + n * out + vec3(0, start, 0);
+        const float R = amp + 4.0f;
+        c.draw(o + vec3(-R, -l, -R), o + vec3(R, 1.0f, R), [&](vec3 p) -> MaterialId {
+            const vec3 q = p - o;
+            const float h = -q.y;
+            const vec2 axis = vec2(t.x, t.z) * (amp * std::sin(h * f + phase)) + vec2(n.x, n.z) * (0.6f * amp * std::sin(h * f * 1.7f + phase));
+            const float d = glm::length(vec2(q.x, q.z) - axis);
+            if (d <= c.thin()) return m[0];
+            if (m[1] == AIR || d > 2.6f + 0.5f * c.step) return AIR;
+            const u64 k = hash3(static_cast<i64>(std::floor(h / 2.0f)), q.x > axis.x, q.z > axis.y, seed);
+            if (hashToFloat(k) > 0.42f) return AIR;
+            return m[2] != AIR && hashToFloat(hashCombine(k, 1)) < 0.16f ? m[2] : m[1];
+        });
+    }
+}
+
+// Low soft growth on any surface: moss cushions, slime, spore mats, frost. m = body, tips, dots.
+void cushion(const Canvas& c, vec3 n, float size, const Mats& m, u64 seed) {
+    const float thick = std::max(size * (0.12f + (std::abs(n.y) > 0.8f ? 0.2f : 0.1f) * hashToFloat(seed)), 1.3f);
+    c.draw(vec3(-size), vec3(size), [&](vec3 p) -> MaterialId {
+        const float h = glm::dot(p, n);
+        const vec3 flat = p - n * h;
+        const float d = glm::length(flat) / size * (1.4f + 0.45f * valueNoise3(flat * (3.0f / size + 0.06f), seed)); // ragged outline
+        if (d > 1.0f || h < -2.5f - 2.0f * d) return AIR; // shallow: a pad, no curtain down the edge of a ledge
+        const float s = static_cast<float>(c.step);
+        const u64 k = hash3(static_cast<i64>(std::floor(p.x / s)), std::abs(n.y) > 0.7f ? 0 : static_cast<i64>(std::floor(p.y / s)), static_cast<i64>(std::floor(p.z / s)), seed);
+        const float top = thick * (1.0f - d * d) * (0.65f + 0.35f * valueNoise3(flat * 0.35f, seed + 1)) + 0.9f * hashToFloat(k);
+        if (h > top) return AIR;
+        if (m[2] != AIR && h > top - 1.2f * s && hashToFloat(hashCombine(k, 1)) < 0.07f) return m[2];
+        return m[1] != AIR && h > top * 0.6f && hashToFloat(hashCombine(k, 2)) < 0.4f ? m[1] : m[0];
+    });
+}
+
+// Spider web across a corner between wall and ceiling, with a few wrapped bundles. m = thread, bundle.
+void web(const Canvas& c, vec3 n, float size, const Mats& m, Rng rng) {
+    const float turn = rng.range(-0.7f, 0.7f), tilt = rng.range(-0.35f, 0.35f);
+    vec3 t, b;
+    tangents(n, t, b);
+    const vec3 u = glm::normalize(n * std::cos(turn) + t * std::sin(turn));
+    const vec3 v = glm::normalize(vec3(0, 1, 0) + glm::cross(u, vec3(0, 1, 0)) * tilt), w = glm::normalize(glm::cross(u, v));
+    const vec3 o = u * (size * 0.42f);
+    const int spokes = rng.rangeInt(9, 14);
+    const float gap = rng.range(2.6f, 4.0f), phase = rng.range(0.0f, 1.0f), half = 0.55f * static_cast<float>(c.step);
+    c.draw(o - size, o + size, [&](vec3 p) -> MaterialId {
+        const vec3 q = p - o;
+        const float x = glm::dot(q, u), y = glm::dot(q, v), r = std::sqrt(x * x + y * y);
+        if (r > size) return AIR;
+        if (std::abs(glm::dot(q, w) - 0.06f * r * r / size) > half) return AIR;
+        const float a = (std::atan2(y, x) / (2.0f * PI) + phase) * spokes, off = std::abs(a - std::round(a)) / spokes * 2.0f * PI * r;
+        if (off < half) return m[0];
+        const float sag = r + 1.4f * (1.0f - 4.0f * (a - std::round(a)) * (a - std::round(a))); // threads hang between the spokes
+        const float k = sag / gap;
+        return r < size * 0.86f && std::abs(k - std::round(k)) * gap < half * 0.8f ? m[0] : AIR;
+    });
+    for (int i = rng.rangeInt(0, 3); i > 0 && m[1] != AIR; --i) {
+        const vec3 at = o + u * rng.range(-0.5f, 0.5f) * size + v * rng.range(-0.6f, 0.3f) * size;
+        const float r = std::max(size * rng.range(0.05f, 0.09f), 1.2f);
+        capsule(c, at, at - vec3(0, r * 2.4f, 0), r, r * 0.7f, m[1]);
+    }
+}
+
+// Glowworm threads: fine silk with shining drops. m = thread, drop.
+void glowworms(const Canvas& c, float radius, float len, const Mats& m, u64 seed) {
+    const float s = static_cast<float>(c.step);
+    c.draw(vec3(-radius, -len, -radius), vec3(radius, EMBED, radius), [&](vec3 p) -> MaterialId {
+        if (p.x * p.x + p.z * p.z > radius * radius) return AIR;
+        const u64 h = hash2(static_cast<i64>(std::floor(p.x / s)), static_cast<i64>(std::floor(p.z / s)), seed);
+        if (hashToFloat(h) > 0.04f) return AIR;
+        const float l = len * (0.2f + 0.8f * hashToFloat(hashCombine(h, 1))), y = -p.y;
+        if (y > l) return AIR;
+        return y > l - s || (static_cast<i64>(std::floor(y / s)) % 4 == 3 && hashToFloat(hash3(static_cast<i64>(h), static_cast<i64>(std::floor(y / s)), 0, 7)) < 0.55f) ? m[1] : m[0];
+    });
+}
+
+// Loose bones and a skull. m = bone, darker bone.
+void bones(const Canvas& c, float size, const Mats& m, Rng rng) {
+    for (int i = rng.rangeInt(3, 8); i > 0; --i) {
+        const float a = rng.range(0.0f, 2.0f * PI), l = size * rng.range(0.25f, 0.6f), r = std::max(size * 0.04f, 0.6f);
+        const vec3 o(rng.range(-0.8f, 0.8f) * size, rng.range(0.4f, 1.2f), rng.range(-0.8f, 0.8f) * size);
+        const vec3 e = o + vec3(std::cos(a) * l, rng.range(0.0f, 0.3f) * l, std::sin(a) * l);
+        const MaterialId mat = m[1] != AIR && rng.chance(0.35f) ? m[1] : m[0];
+        capsule(c, o, e, r, r, mat);
+        capsule(c, o, o, r * 1.7f, r * 1.7f, mat), capsule(c, e, e, r * 1.7f, r * 1.7f, mat);
+    }
+    if (size < 5.0f || !rng.chance(0.5f)) return;
+    const float r = size * 0.2f, a = rng.range(0.0f, 2.0f * PI);
+    const vec3 f(std::cos(a), 0.0f, std::sin(a)), side(-f.z, 0.0f, f.x), o(0.0f, r * 0.8f, 0.0f);
+    c.draw(o - r * 1.6f, o + r * 1.6f, [&](vec3 p) -> MaterialId {
+        const vec3 q = p - o;
+        const float x = glm::dot(q, f), z = glm::dot(q, side);
+        const bool skull = glm::length(vec3(x * 0.85f, q.y, z)) < r || (x > 0 && x < r * 1.5f && std::abs(z) < r * 0.55f && q.y < r * 0.05f && q.y > -r * 0.8f);
+        const bool eye = x > r * 0.45f && std::abs(std::abs(z) - r * 0.42f) < r * 0.27f && std::abs(q.y - r * 0.1f) < r * 0.27f;
+        return skull && !eye ? m[0] : AIR;
+    });
+}
+
+// Skeleton of a giant, half sunk into the ground: spine on arched ribs, skull in front. `len` = whole length.
+void skeleton(const Canvas& c, float len, const Mats& m, Rng rng) {
+    const float a = rng.range(0.0f, 2.0f * PI), arch = len * rng.range(0.17f, 0.23f), bend = rng.range(-0.25f, 0.25f) * len;
+    const vec3 f(std::cos(a), 0.0f, std::sin(a)), side(-f.z, 0.0f, f.x);
+    const float r = std::max(len * 0.017f, 0.9f);
+    auto spine = [&](float s) { // s = -0.5 (tail) .. 0.5 (neck)
+        return f * (s * len) + side * (bend * s * s) + vec3(0.0f, arch * (0.35f + 0.65f * std::cos(s * 2.6f)), 0.0f);
+    };
+    constexpr int SEG = 14;
+    for (int i = 0; i < SEG; ++i) {
+        const float s0 = -0.5f + 0.86f * static_cast<float>(i) / SEG, s1 = -0.5f + 0.86f * static_cast<float>(i + 1) / SEG;
+        const vec3 p0 = spine(s0), p1 = spine(s1);
+        capsule(c, p0, p1, r * 0.9f, r * 0.9f, m[0]);
+        capsule(c, p0, p0 + vec3(0, r * 2.2f, 0), r * 0.9f, r * 0.5f, m[1] != AIR ? m[1] : m[0]);
+        if (i < 3 || i > 11) continue;
+        if (rng.chance(0.12f)) continue; // lost ribs
+        const float w = arch * (0.62f + 0.38f * std::sin(static_cast<float>(i - 3) / 8.0f * PI)), broken = rng.chance(0.25f) ? rng.range(0.35f, 0.7f) : 1.0f;
+        for (int k = -1; k <= 1; k += 2) {
+            vec3 last = p0;
+            for (int j = 1; j <= 6; ++j) {
+                const float u = static_cast<float>(j) / 6.0f;
+                if (k > 0 && u > broken) break;
+                const vec3 at = p0 + side * (static_cast<float>(k) * w * std::sin(u * PI * 0.62f)) - vec3(0.0f, (p0.y + 4.0f) * (1.0f - std::cos(u * PI * 0.5f)), 0.0f) + f * (-0.03f * len * u);
+                capsule(c, last, at, r * (1.0f - 0.4f * u), r * (0.9f - 0.4f * u), m[0]);
+                last = at;
+            }
+        }
+    }
+    const vec3 neck = spine(0.36f), head = f * (len * 0.45f) + side * (bend * 0.2f) + vec3(0.0f, len * 0.055f, 0.0f);
+    capsule(c, neck, head, r, r, m[0]);
+    const float hr = len * 0.062f;
+    c.draw(head - hr * 2.6f, head + hr * 2.6f, [&](vec3 p) -> MaterialId {
+        const vec3 q = p - head;
+        const float x = glm::dot(q, f) / hr, z = std::abs(glm::dot(q, side)) / hr, y = q.y / hr;
+        const float taper = 1.0f - 0.28f * std::max(x, 0.0f);
+        const bool bone = (x > -1.0f && x < 2.2f && z < taper && y < 0.85f * taper && y > -0.15f && (x > 0.0f || x * x + z * z < 1.1f)) || // cranium and snout
+                          (x > -0.4f && x < 2.0f && z < taper * 0.95f && z > taper * 0.5f && y > -0.75f && y < -0.45f);            // jaw
+        const bool eye = x > 0.1f && x < 0.75f && z > 0.35f && z < 0.8f && y > 0.15f;
+        const bool nose = x > 1.7f && z < 0.25f && y > 0.1f;
+        const bool tooth = x > 0.6f && x < 2.1f && z < taper && z > taper * 0.72f && y <= -0.15f && y > -0.45f && std::fmod(x * 4.0f, 1.0f) < 0.5f;
+        return (bone && !eye && !nose) || tooth ? m[0] : AIR;
+    });
+}
+
+// Tuft of blades or bristles. m = blade, tip.
+void tuft(const Canvas& c, float height, const Mats& m, u64 seed) {
+    const float s = static_cast<float>(c.step), radius = std::max(height * 0.6f, 1.5f);
+    c.draw(vec3(-radius, -4.0f, -radius), vec3(radius, height, radius), [&](vec3 p) -> MaterialId {
+        const float d = glm::length(vec2(p.x, p.z)) / radius;
+        if (d > 1.0f) return AIR;
+        const float h = std::max(p.y, 0.0f), k = 1.0f + 0.5f * (h / height); // blades lean outwards
+        const u64 b = hash2(static_cast<i64>(std::floor(p.x / (k * s))), static_cast<i64>(std::floor(p.z / (k * s))), seed);
+        if (hashToFloat(b) > 0.45f - 0.2f * d) return AIR;
+        const float top = height * (1.0f - 0.55f * d) * (0.45f + 0.55f * hashToFloat(hashCombine(b, 1)));
+        if (p.y > top) return AIR;
+        return m[1] != AIR && p.y > top - std::max(1.0f * s, top * 0.18f) ? m[1] : m[0];
+    });
+}
+
+// Plants with shining bulbs: nodding on curved stems (floor) or strung on threads (ceiling). m = bulb, stem, calyx.
+void lanterns(const Canvas& c, float dir, float len, const Mats& m, Rng rng) {
+    const int count = rng.rangeInt(1, 5);
+    for (int i = 0; i < count; ++i) {
+        const float l = len * (i == 0 ? 1.0f : rng.range(0.45f, 0.9f)), a = rng.range(0.0f, 2.0f * PI), rb = std::max(l * rng.range(0.07f, 0.12f), 1.1f);
+        const vec3 out(std::cos(a), 0.0f, std::sin(a)), o = out * (i == 0 ? 0.0f : l * 0.12f);
+        if (dir > 0.0f) {
+            vec3 last = o - vec3(0, 3, 0);
+            for (int j = 1; j <= 6; ++j) { // rises, then bows over
+                const float u = static_cast<float>(j) / 6.0f;
+                const vec3 at = o + out * (l * 0.4f * u * u) + vec3(0.0f, l * 0.88f * std::sin(u * 2.0f), 0.0f);
+                capsule(c, last, at, 0.6f + l * 0.012f, 0.6f, m[1]);
+                last = at;
+            }
+            const vec3 bulb = last - vec3(0.0f, rb * 1.3f, 0.0f);
+            capsule(c, last, last - vec3(0.0f, rb * 0.5f, 0.0f), rb * 0.5f, rb * 0.8f, m[2] != AIR ? m[2] : m[1]);
+            capsule(c, bulb, bulb - vec3(0.0f, rb * 0.6f, 0.0f), rb, rb * 0.65f, m[0]);
+        } else {
+            capsule(c, o + vec3(0, EMBED * 0.5f, 0), o - vec3(0, l - rb, 0), 0.6f, 0.6f, m[1]);
+            for (int j = 0, n = rng.rangeInt(1, 4); j < n; ++j) {
+                const vec3 at = o - vec3(0.0f, (l - rb) * (1.0f - 0.24f * static_cast<float>(j)), 0.0f) + (j ? vec3(rng.range(-1.0f, 1.0f), 0.0f, rng.range(-1.0f, 1.0f)) * rb : vec3(0.0f));
+                const float r = rb * (j ? rng.range(0.55f, 0.8f) : 1.0f);
+                if (m[2] != AIR) capsule(c, at + vec3(0, r, 0), at + vec3(0, r, 0), r * 0.6f, r * 0.6f, m[2]);
+                capsule(c, at, at - vec3(0, r * 0.5f, 0), r, r * 0.7f, m[0]);
+            }
+        }
+    }
+}
+
+// Chimneys with an open mouth: smokers, sulphur vents, spatter cones. m = body, crust, filling of the mouth.
+void vents(const Canvas& c, float height, const Mats& m, Rng rng) {
+    const int count = rng.rangeInt(1, 4);
+    for (int i = 0; i < count; ++i) {
+        const float h = height * (i == 0 ? 1.0f : rng.range(0.3f, 0.7f)), foot = std::max(h * rng.range(0.32f, 0.5f), 2.5f), mouth = std::max(foot * rng.range(0.36f, 0.5f), 1.8f);
+        const vec3 o = i == 0 ? vec3(0.0f) : vec3(rng.range(-1.0f, 1.0f), 0.0f, rng.range(-1.0f, 1.0f)) * height * 0.5f;
+        const u64 seed = rng.next();
+        c.draw(o + vec3(-foot * 1.3f, -EMBED, -foot * 1.3f), o + vec3(foot * 1.3f, h, foot * 1.3f), [&](vec3 p) -> MaterialId {
+            const vec3 q = p - o;
+            const float t = std::clamp(q.y / h, 0.0f, 1.0f), rough = 1.0f + 0.22f * valueNoise3(q * 0.3f, seed);
+            const float r = (mouth + (foot - mouth) * std::pow(1.0f - t, 1.7f)) * rough, d = glm::length(vec2(q.x, q.z));
+            if (d > r) return AIR;
+            const float hole = (mouth - std::max(1.0f, mouth * 0.35f)) * rough;
+            if (d < hole && q.y > h * 0.72f) return q.y < h * 0.86f && m[2] != AIR ? m[2] : AIR;
+            return m[1] != AIR && (q.y > h * 0.88f || valueNoise3(vec3(q.x, q.y * 0.25f, q.z) * 0.5f, seed + 1) > 0.25f) ? m[1] : m[0];
+        });
+    }
+}
+
+// Broken-open geode: a round shell with an agate rim and crystals growing inwards. m = shell, rim, crystals.
+void geode(const Canvas& c, vec3 n, float r, const Mats& m, Rng rng) {
+    const vec3 open = glm::normalize(n + vec3(rng.range(-0.5f, 0.5f), rng.range(0.0f, 0.4f), rng.range(-0.5f, 0.5f)));
+    const vec3 o = n * (r * 0.45f);
+    constexpr int DIRS = 48;
+    std::array<vec3, DIRS> dirs;
+    std::array<float, DIRS> len;
+    const float spin = rng.range(0.0f, 6.0f);
+    for (int i = 0; i < DIRS; ++i) {
+        const float y = 1.0f - 2.0f * (static_cast<float>(i) + 0.5f) / DIRS, q = std::sqrt(1.0f - y * y), a = 2.39996f * static_cast<float>(i) + spin;
+        dirs[i] = vec3(q * std::cos(a), y, q * std::sin(a)), len[i] = rng.range(0.18f, 0.55f);
+    }
+    const u64 seed = rng.next();
+    c.draw(o - r * 1.12f, o + r * 1.12f, [&](vec3 p) -> MaterialId {
+        const vec3 q = p - o;
+        const float d = std::max(glm::length(q), 0.01f), cut = glm::dot(q, open) / r;
+        const float e = d / (r * (1.0f + 0.1f * valueNoise3(q * (3.0f / r), seed)));
+        if (e > 1.0f || cut > 0.42f + 0.12f * valueNoise3(q * (5.0f / r), seed + 1)) return AIR;
+        if (e > 0.87f) return m[0];
+        if (e > 0.76f) return m[1] != AIR ? m[1] : m[0];
+        int best = 0;
+        float dot = -2.0f;
+        for (int i = 0; i < DIRS; ++i)
+            if (const float k = glm::dot(q, dirs[i]); k > dot) dot = k, best = i;
+        const float along = (0.76f - e) / len[best]; // 0 at the rim .. 1 at the tip
+        if (along > 1.0f) return AIR;
+        const float side = std::sqrt(std::max(d * d - dot * dot, 0.0f)) / r;
+        return side < 0.15f * (1.0f - along) + 0.4f * c.step / r ? m[2] : AIR;
+    });
+}
+
+// Sinter basins with standing water: rims hold the water at one level each, lower basins hug the upper ones. Solid
+// below, so nothing leaks whatever the floor does. m = rim, liquid, bed.
+void pools(const Canvas& c, float size, int count, const Mats& m, Rng rng) {
+    const float turn = rng.range(0.0f, 2.0f * PI), wall = std::max(1.5f, 1.5f * static_cast<float>(c.step));
+    float level = static_cast<float>(count - 1) * rng.range(2.5f, 4.0f) + std::max(3.0f, size * 0.12f);
+    vec2 at(0.0f);
+    for (int i = 0; i < count; ++i) {
+        const float r = size * (i == 0 ? 1.0f : rng.range(0.5f, 0.85f)) / (count > 1 ? 1.9f : 1.0f);
+        const float rim = std::round(level), depth = std::max(2.0f, r * 0.22f);
+        c.draw(vec3(at.x - r * 1.35f, -foot(size), at.y - r * 1.35f), vec3(at.x + r * 1.35f, rim, at.y + r * 1.35f), [&](vec3 p) -> MaterialId {
+            const vec2 q = vec2(p.x, p.z) - at;
+            const float a = std::atan2(q.y, q.x), d = glm::length(q);
+            const float edge = r * (1.0f + 0.13f * std::sin(a * 3.0f + turn) + 0.07f * std::sin(a * 7.0f + 2.0f * turn));
+            const float skirt = std::min((rim - p.y) * 0.35f, r * 0.2f); // the outside spreads towards the foot
+            if (d > edge + skirt) return AIR;
+            if (d > edge - wall) return m[0];
+            const float in = 1.0f - d / (edge - wall);
+            if (p.y > rim - static_cast<float>(c.step)) return AIR; // water stands one voxel below the rim
+            const float bed = rim - 1.0f - depth * std::min(1.0f, 0.35f + 2.0f * in);
+            if (p.y > bed) return m[1];
+            return m[2] != AIR ? m[2] : m[0];
+        });
+        const float a = turn + rng.range(-0.9f, 0.9f);
+        at += vec2(std::cos(a), std::sin(a)) * r * 1.25f;
+        level = std::max(2.0f, level - rng.range(2.0f, 4.5f));
+    }
+}
 } // namespace
 
-void WorldGenerator::loadCaveFeatures(const nlohmann::json& list, UndergroundBiome& u) const {
+CaveFeature WorldGenerator::loadCaveFeature(const nlohmann::json& f, float maxReach) const {
     using T = CaveFeature::Type;
-    static const std::pair<const char*, T> kinds[] = {
-        {"stalactite", T::Stalactite}, {"stalagmite", T::Stalagmite}, {"column", T::Column},       {"curtain", T::Curtain},
-        {"straws", T::Straws},         {"terrace", T::Terrace},       {"rubble", T::Rubble},       {"crystals", T::Crystals},
-        {"crystalsCeiling", T::CrystalsCeiling},                      {"basalt", T::Basalt},       {"mushrooms", T::Mushrooms},
-        {"roots", T::Roots},           {"fern", T::Fern}};
-    for (const auto& f : list) {
-        CaveFeature c;
-        const std::string type = f.at("type").get<std::string>();
-        const auto* k = std::find_if(std::begin(kinds), std::end(kinds), [&](const auto& e) { return type == e.first; });
-        if (k == std::end(kinds)) throw std::runtime_error("Unknown cave feature: " + type);
-        c.type = k->second;
-        const auto& m = f.at("materials");
-        for (size_t i = 0; i < m.size() && i < 3; ++i) c.materials[i] = m[i].is_null() ? AIR : mats_.id(m[i].get<std::string>());
-        c.size = vec2(f.at("size")[0].get<float>(), f.at("size")[1].get<float>()) / voxelSize_;
-        c.chance = f.at("chance").get<float>();
-        const bool ceiling = c.type == T::Stalactite || c.type == T::Curtain || c.type == T::Straws || c.type == T::Roots || c.type == T::CrystalsCeiling;
-        const bool large = f.value("large", false);
-        // Reach of the shape relative to its size; must stay within the reach of its grid (placeCaveFeatures).
-        const float reach = c.type == T::Rubble ? 3.3f : c.type == T::Mushrooms ? 1.7f : c.type == T::Terrace ? 1.3f : 1.1f;
-        if (c.type != T::Column && c.size.y * reach > (large ? 56.0f : 20.0f))
-            throw std::runtime_error("Cave feature larger than the reach of its grid: " + type);
-        u.features[large ? 1 : 0][ceiling ? 1 : 0].push_back(c);
+    constexpr auto FLOOR = CaveFeature::FLOOR, CEILING = CaveFeature::CEILING, WALL = CaveFeature::WALL;
+    // Name, shape, the surfaces it can stand on (the first is the default) and its reach relative to its size.
+    struct Kind {
+        const char* name;
+        T type;
+        std::vector<CaveFeature::Surface> on;
+        float reach;
+    };
+    static const Kind kinds[] = {{"stalactite", T::Stalactite, {CEILING}, 1.1f}, {"stalagmite", T::Stalagmite, {FLOOR}, 1.1f},
+                                 {"column", T::Column, {FLOOR}, 0.9f},           {"curtain", T::Curtain, {CEILING}, 1.1f},
+                                 {"straws", T::Straws, {CEILING}, 1.1f},         {"terrace", T::Terrace, {FLOOR}, 1.3f},
+                                 {"rubble", T::Rubble, {FLOOR}, 3.3f},           {"crystals", T::Crystals, {FLOOR, CEILING, WALL}, 1.1f},
+                                 {"basalt", T::Basalt, {FLOOR}, 1.1f},           {"mushrooms", T::Mushrooms, {FLOOR}, 1.7f},
+                                 {"roots", T::Roots, {CEILING}, 1.1f},           {"fern", T::Fern, {FLOOR}, 1.1f},
+                                 {"shelf", T::Shelf, {WALL}, 2.6f},              {"flow", T::Flow, {WALL}, 0.75f},
+                                 {"vines", T::Vines, {WALL}, 1.1f},              {"cushion", T::Cushion, {FLOOR, CEILING, WALL}, 1.1f},
+                                 {"web", T::Web, {WALL}, 1.5f},                  {"glowworms", T::Glowworms, {CEILING}, 1.1f},
+                                 {"bones", T::Bones, {FLOOR}, 1.6f},             {"skeleton", T::Skeleton, {FLOOR}, 0.75f},
+                                 {"tuft", T::Tuft, {FLOOR}, 1.1f},               {"lantern", T::Lantern, {FLOOR, CEILING}, 1.1f},
+                                 {"vent", T::Vent, {FLOOR}, 1.2f},               {"geode", T::Geode, {FLOOR, WALL}, 1.7f},
+                                 {"pool", T::Pool, {FLOOR}, 2.0f}};
+    CaveFeature c;
+    const std::string type = f.at("type").get<std::string>();
+    const auto* k = std::find_if(std::begin(kinds), std::end(kinds), [&](const Kind& e) { return type == e.name; });
+    if (k == std::end(kinds)) throw std::runtime_error("Unknown cave feature: " + type);
+    c.type = k->type;
+    c.surface = k->on.front();
+    if (f.contains("on")) {
+        const std::string on = f["on"].get<std::string>();
+        c.surface = on == "floor" ? FLOOR : on == "ceiling" ? CEILING : WALL;
+        if (std::find(k->on.begin(), k->on.end(), c.surface) == k->on.end() || (c.surface == WALL && on != "wall"))
+            throw std::runtime_error("Cave feature " + type + " cannot grow on " + on);
+    }
+    const auto& m = f.at("materials");
+    for (size_t i = 0; i < m.size() && i < 3; ++i) c.materials[i] = m[i].is_null() ? AIR : mats_.id(m[i].get<std::string>());
+    c.size = vec2(f.at("size")[0].get<float>(), f.at("size")[1].get<float>()) / voxelSize_;
+    c.chance = f.value("chance", 1.0f);
+    // Shapes must stay within the reach of their grid (placeCaveFeatures), or chunk borders would cut them; walls are
+    // up to WALL_REACH away from their anchor.
+    if (c.surface == WALL) maxReach -= WALL_REACH[maxReach > 30.0f ? 1 : 0];
+    if (c.size.y * k->reach > maxReach) throw std::runtime_error("Cave feature larger than the reach of its grid: " + type);
+    return c;
+}
+
+float WorldGenerator::supportedSize(const CaveFeature& f, float size, dvec3 at, const CavePick& k, float depth) const {
+    using T = CaveFeature::Type;
+    if (f.surface != CaveFeature::FLOOR) return size;
+    const float wide = f.type == T::Basalt || f.type == T::Terrace || f.type == T::Pool ? 0.85f : f.type == T::Vent || f.type == T::Cushion ? 0.5f : f.type == T::Skeleton ? 0.3f : 0.0f;
+    if (wide == 0.0f) return size;
+    if (f.type == T::Pool) { // entrances are carved afterwards and could cut a rim open (D-H3)
+        std::vector<const CaveEntrance*> es;
+        const double r = 2.0 * size;
+        entrancesNear(at.x - r, at.z - r, at.x + r, at.z + r, es);
+        for (const CaveEntrance* e : es)
+            if (at.y + r > e->lo.y && at.y - r < e->hi.y) return 0.0f;
+    }
+    std::array<double, 8> px, py, pz;
+    std::array<float, 8> pc, pl{}, pa, pb;
+    for (float part : {1.0f, 0.6f, 0.36f}) {
+        const float r = size * part;
+        if (r < 4.0f) break;
+        const float deep = f.type == T::Vent || f.type == T::Skeleton ? EMBED : f.type == T::Cushion ? 5.0f : foot(r);
+        for (int q = 0; q < 8; ++q) {
+            const float a = static_cast<float>(q) * 0.25f * PI;
+            px[q] = at.x + std::cos(a) * r * wide, py[q] = at.y - static_cast<double>(deep) + 1.0, pz[q] = at.z + std::sin(a) * r * wide;
+        }
+        nCheese_.positions3D(pc.data(), 8, px.data(), py.data(), pz.data());
+        nTunnelA_.positions3D(pa.data(), 8, px.data(), py.data(), pz.data());
+        nTunnelB_.positions3D(pb.data(), 8, px.data(), py.data(), pz.data());
+        if (k.shape.large > 0.0f) nCheeseLarge_.positions3D(pl.data(), 8, px.data(), py.data(), pz.data());
+        int rock = 0;
+        for (int q = 0; q < 8; ++q) rock += !caveCarved(pc[q], pl[q], pa[q], pb[q], depth, k.shape, underground_[k.biome]);
+        if (rock >= 7) return r;
+    }
+    return size < 4.0f ? size : 0.0f;
+}
+
+// Middle of a room (D-H5): the tallest free space near the room's centre and what stands (or hangs) there.
+WorldGenerator::RoomPiece WorldGenerator::buildRoomPiece(int grid, const CaveRegion& cell) const {
+    RoomPiece best;
+    const dvec3 cellSize = roomSize_[grid];
+    const dvec3 centre = cell.q * cellSize;
+    Rng rng(hashCombine(cell.hash, 0xCE27));
+    constexpr int TRIES = 6;
+    const int n = static_cast<int>(cellSize.y * 1.5 / 2.0);
+    std::vector<double> xs(n), ys(n), zs(n);
+    std::vector<float> ch(n), cl(n), ta(n), tb(n), ua(n), ub(n), uc(n);
+    std::vector<u8> air(n), biome(n);
+    float bestRoom = 14.0f;
+    int bestBiome = -1;
+    dvec3 floorAt{0.0}, ceilingAt{0.0};
+    CavePick bestPick;
+    float bestDepth = 0.0f;
+    auto owns = [&](dvec3 p) { // is this floor still in the room?
+        CaveRegion rooms[MAX_REGION_CANDIDATES];
+        return nearestRoom(grid, rooms, roomCandidates(grid, p, p, rooms, MAX_REGION_CANDIDATES), p).hash == cell.hash;
+    };
+    for (int t = 0; t < TRIES; ++t) {
+        const double spread = cellSize.x * 0.22;
+        const double x = std::floor(centre.x + (t ? rng.range(-1.0f, 1.0f) * spread : 0.0)) + 0.5, z = std::floor(centre.z + (t ? rng.range(-1.0f, 1.0f) * spread : 0.0)) + 0.5;
+        const double y0 = std::floor(centre.y / 2.0) * 2.0 - n;
+        for (int i = 0; i < n; ++i) xs[i] = x, zs[i] = z, ys[i] = y0 + 2.0 * i;
+        const Composed c = compose(sampleRaw(x, z), x, z, false);
+        if (y0 > c.rawHeight - caveMinDepth_) continue;
+        nCheese_.positions3D(ch.data(), n, xs.data(), ys.data(), zs.data());
+        nCheeseLarge_.positions3D(cl.data(), n, xs.data(), ys.data(), zs.data());
+        nTunnelA_.positions3D(ta.data(), n, xs.data(), ys.data(), zs.data());
+        nTunnelB_.positions3D(tb.data(), n, xs.data(), ys.data(), zs.data());
+        nUgA_.positions3D(ua.data(), n, xs.data(), ys.data(), zs.data());
+        nUgB_.positions3D(ub.data(), n, xs.data(), ys.data(), zs.data());
+        nUgC_.positions3D(uc.data(), n, xs.data(), ys.data(), zs.data());
+        CaveRegion cand[MAX_REGION_CANDIDATES];
+        const int nc = regionCandidates(dvec3(x, y0, z), dvec3(x, y0 + 2.0 * n, z), cand, MAX_REGION_CANDIDATES);
+        for (int i = 0; i < n; ++i) {
+            const float depth = c.rawHeight - static_cast<float>(ys[i]);
+            air[i] = 0;
+            if (depth <= caveMinDepth_) continue;
+            const CavePick k = cavePick(cand, nc, dvec3(x, ys[i], z), ua[i], ub[i], uc[i], depth, c.biome);
+            biome[i] = static_cast<u8>(k.biome);
+            const UndergroundBiome& u = underground_[k.biome];
+            if (caveCarved(ch[i], cl[i], ta[i], tb[i], depth, k.shape, u)) air[i] = u.liquid != AIR && ys[i] < k.liquidY ? 2 : 1;
+        }
+        for (int i = 1, from = -1; i < n; ++i) {
+            if (air[i] == 1 && air[i - 1] == 0) from = i;
+            if (air[i] == 1 || from < 0) continue;
+            const float room = 2.0f * static_cast<float>(i - from);
+            if (air[i] == 0 && room > bestRoom && underground_[biome[from]].roomGrid == grid && owns(dvec3(x, ys[from], z))) {
+                bestRoom = room, bestBiome = biome[from];
+                floorAt = dvec3(x, ys[from] - 1.0, z), ceilingAt = dvec3(x, ys[i] - 1.0, z);
+                bestDepth = c.rawHeight - static_cast<float>(ys[from]);
+                bestPick = cavePick(cand, nc, dvec3(x, ys[from], z), ua[from], ub[from], uc[from], bestDepth, c.biome);
+            }
+            from = -1;
+        }
+    }
+    if (bestBiome < 0) return best;
+    const CaveRoom& r = roomOf(underground_[bestBiome], cell.hash);
+    float roll = rng.uniform();
+    for (const CaveFeature& f : r.centre) {
+        if (roll >= f.chance) {
+            roll -= f.chance;
+            continue;
+        }
+        const bool hang = f.surface == CaveFeature::CEILING;
+        const float size = supportedSize(f, rng.range(f.size.x, f.size.y), floorAt, bestPick, bestDepth);
+        if (size > 0.0f) best = {&f, hang ? ceilingAt : floorAt, vec3(0.0f, hang ? -1.0f : 1.0f, 0.0f), size, bestRoom, true, rng.next()};
+        break;
+    }
+    return best;
+}
+
+void WorldGenerator::roomPiecesNear(i64vec3 origin, int extent, std::vector<RoomPiece>& out) const {
+    out.clear();
+    constexpr double REACH = 112.0;
+    const dvec3 lo(origin), hi = lo + dvec3(extent);
+    for (int grid = 0; grid < 2; ++grid) {
+        const dvec3 size = roomSize_[grid], r = dvec3(REACH) + size * dvec3(0.22, 0.8, 0.22); // how far buildRoomPiece looks
+        const double jit = 0.5 * roomJitter_;
+        const i64vec3 c0(glm::floor((lo - r) / size - 0.5 - jit)), c1(glm::floor((hi + r) / size - 0.5 + jit));
+        for (i64 cz = c0.z; cz <= c1.z; ++cz)
+            for (i64 cy = c0.y; cy <= c1.y; ++cy)
+                for (i64 cx = c0.x; cx <= c1.x; ++cx) {
+                    const CaveRegion cell = cellPoint({cx, cy, cz}, roomJitter_, roomSeed(grid));
+                    const dvec3 centre = cell.q * size;
+                    if (glm::any(glm::lessThan(centre, lo - r)) || glm::any(glm::greaterThan(centre, hi + r))) continue;
+                    RoomPiece p;
+                    bool known = false;
+                    {
+                        std::lock_guard lock(roomMutex_);
+                        if (auto it = roomPieces_.find(cell.hash); it != roomPieces_.end()) p = it->second, known = true;
+                    }
+                    if (!known) {
+                        p = buildRoomPiece(grid, cell);
+                        std::lock_guard lock(roomMutex_);
+                        roomPieces_.emplace(cell.hash, p);
+                    }
+                    if (p.f && glm::all(glm::greaterThan(p.pos, lo - REACH)) && glm::all(glm::lessThan(p.pos, hi + REACH))) out.push_back(p);
+                }
+    }
+}
+
+void WorldGenerator::caveSightsNear(dvec3 center, double r, std::vector<CaveSight>& out) const {
+    out.clear();
+    std::vector<RoomPiece> pieces;
+    const i64 e = static_cast<i64>(2.0 * r);
+    roomPiecesNear(i64vec3(glm::floor(center - r)), static_cast<int>(e), pieces);
+    for (const RoomPiece& p : pieces) {
+        const dvec3 at = p.pos + dvec3(p.normal) * 3.0;
+        const int b = undergroundBiomeAt(at);
+        const CaveRoom* room = caveRoomAt(at);
+        if (b >= 0 && room) out.push_back({p.pos, underground_[b].name, room, p.size, p.normal.y < 0.0f});
     }
 }
 
 void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin) const {
     const int step = 1 << level, extent = CHUNK_SIZE * step;
     const float m = 1.0f / voxelSize_;
+    thread_local std::vector<RoomPiece> pieces;
+    roomPiecesNear(origin, extent, pieces);
+    for (const RoomPiece& p : pieces) drawCaveFeature(ws, vec3(dvec3(origin) - p.pos), step, *p.f, p.normal, p.size, p.room, p.closed, p.seed);
+
     // Grids: anchor spacing, how far a shape can reach from its anchor, and how high a gap a column can bridge.
     struct Grid {
         i64 cell;
@@ -330,6 +871,28 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
     thread_local std::vector<double> xs, ys, zs;
     thread_local std::vector<float> ch, cl, ta, tb, ua, ub, uc;
     thread_local std::vector<u8> air, biome;
+    CaveRegion rooms[2][MAX_REGION_CANDIDATES];
+    int roomCount[2] = {0, 0};
+    // Room of an anchor: which features grow there, how dense, and how often large ones occur.
+    struct Mood {
+        const CaveRoom* room;
+        float density, sizePower;
+    };
+    auto moodAt = [&](dvec3 p, int b) {
+        const int grid = underground_[b].roomGrid;
+        if (roomCount[grid] == 0)
+            roomCount[grid] = roomCandidates(grid, dvec3(origin) - 60.0, dvec3(origin) + dvec3(extent + 60.0), rooms[grid], MAX_REGION_CANDIDATES);
+        const u64 h = nearestRoom(grid, rooms[grid], roomCount[grid], p).hash;
+        const CaveRoom& r = roomOf(underground_[b], h);
+        return Mood{&r, glm::mix(r.density.x, r.density.y, hashToFloat(hashCombine(h, 0xDE5))), 1.3f + 1.6f * hashToFloat(hashCombine(h, 0x512E))};
+    };
+    auto pickFeature = [](const std::vector<CaveFeature>& list, float roll) -> const CaveFeature* {
+        for (const CaveFeature& e : list) {
+            if (roll < e.chance) return &e;
+            roll -= e.chance;
+        }
+        return nullptr;
+    };
     for (int g = level <= 1 ? 0 : 1; g < 2; ++g) {
         const Grid& grid = grids[g];
         // Sample heights on a global raster of 2 voxels, so every chunk finds the same floors.
@@ -362,50 +925,112 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
                 if (large) nCheeseLarge_.positions3D(cl.data(), n, xs.data(), ys.data(), zs.data());
                 CaveRegion cand[MAX_REGION_CANDIDATES];
                 const int nc = regionCandidates(dvec3(x, static_cast<double>(y0), z), dvec3(x, static_cast<double>(y1), z), cand, MAX_REGION_CANDIDATES);
+                bool any = false;
                 for (int i = 0; i < n; ++i) {
                     const float depth = c.rawHeight - static_cast<float>(ys[i]);
                     air[i] = 0;
                     if (depth <= caveMinDepth_) continue;
                     const CavePick k = cavePick(cand, nc, dvec3(x, ys[i], z), ua[i], ub[i], uc[i], depth, c.biome);
                     biome[i] = static_cast<u8>(k.biome);
-                    if (caveCarved(ch[i], large ? cl[i] : 0.0f, ta[i], tb[i], depth, k.shape, underground_[k.biome]))
+                    if (caveCarved(ch[i], large ? cl[i] : 0.0f, ta[i], tb[i], depth, k.shape, underground_[k.biome])) {
                         air[i] = static_cast<float>(ys[i]) < k.liquidY && underground_[k.biome].liquid != AIR ? 2 : 1;
+                        any = true;
+                    }
                 }
+                if (!any) continue;
+                auto draw = [&](const CaveFeature& f, dvec3 at, vec3 normal, float room, bool closed, float sizePower, u64 h, int i) {
+                    Rng rng(h);
+                    float size = glm::mix(f.size.x, f.size.y, std::pow(rng.uniform(), sizePower)); // small ones are common, big ones rare
+                    if (f.surface == CaveFeature::FLOOR) {
+                        const float depth = c.rawHeight - static_cast<float>(ys[i]);
+                        size = supportedSize(f, size, at, cavePick(cand, nc, dvec3(x, ys[i], z), ua[i], ub[i], uc[i], depth, c.biome), depth);
+                        if (size <= 0.0f) return;
+                    }
+                    drawCaveFeature(ws, vec3(dvec3(origin) - at), step, f, normal, size, room, closed, rng.next());
+                };
                 for (int i = 1; i < n; ++i) {
                     const bool floor = air[i] == 1 && air[i - 1] == 0, ceiling = air[i] == 0 && air[i - 1] == 1;
                     if (!floor && !ceiling) continue;
                     const double y = floor ? ys[i] - 1.0 : ys[i - 1] + 1.0;
                     if (y < origin.y - grid.reach || y > origin.y + extent + grid.reach) continue;
-                    const auto& list = underground_[biome[floor ? i : i - 1]].features[g][ceiling ? 1 : 0];
-                    if (list.empty()) continue;
+                    const Mood mood = moodAt(dvec3(x, y, z), biome[floor ? i : i - 1]);
                     const u64 h = hashCombine(cellHash, static_cast<u64>(static_cast<i64>(y)));
-                    float roll = hashToFloat(hashCombine(h, 3));
-                    const CaveFeature* f = nullptr;
-                    for (const CaveFeature& e : list) {
-                        if (roll < e.chance) {
-                            f = &e;
-                            break;
-                        }
-                        roll -= e.chance;
-                    }
+                    const CaveFeature* f = pickFeature(mood.room->features[g][ceiling ? 1 : 0], hashToFloat(hashCombine(h, 3)) / mood.density);
                     if (!f) continue;
                     // Free height at the anchor (voxels, capped): shapes never grow through the other side.
                     int free = 0;
                     if (floor) while (i + free < n && air[i + free] == 1) ++free;
                     else while (i - 1 - free >= 0 && air[i - 1 - free] == 1) ++free;
                     const bool closed = floor ? i + free < n : i - 1 - free >= 0;
-                    const float room = 2.0f * static_cast<float>(free);
-                    Rng rng(h);
-                    const float u = rng.uniform();
-                    const float size = glm::mix(f->size.x, f->size.y, u * u); // small ones are common, big ones rare
-                    const Canvas canvas{ws, vec3(dvec3(origin) - dvec3(x, y, z)), step};
-                    drawCaveFeature(canvas.ws, canvas.lo, canvas.step, *f, size, room, closed, rng.next());
+                    draw(*f, dvec3(x, y, z), vec3(0.0f, ceiling ? -1.0f : 1.0f, 0.0f), 2.0f * static_cast<float>(free), closed, mood.sizePower, h, i);
+                }
+                // Walls: one jittered height per block of the column; if it is in the open, look around for the rock.
+                const i64 tall = g == 0 ? 14 : 30;
+                for (i64 by = floorDiv(origin.y - grid.reach, tall); by <= floorDiv(origin.y + extent + grid.reach, tall); ++by) {
+                    const u64 h = hashCombine(cellHash, 0x3A11ull + static_cast<u64>(by) * 2);
+                    const i64 wy = by * tall + static_cast<i64>(hashToFloat(hashCombine(h, 1)) * static_cast<float>(tall));
+                    if (wy < origin.y - grid.reach || wy > origin.y + extent + grid.reach) continue;
+                    const i64 raster = floorDiv(wy, static_cast<i64>(2)) * 2;
+                    const int i = static_cast<int>((raster - y0) / 2);
+                    if (i < 1 || i + 1 >= n || air[i] != 1 || air[i - 1] != 1 || air[i + 1] != 1) continue;
+                    const dvec3 a(x, static_cast<double>(raster), z);
+                    const Mood mood = moodAt(a, biome[i]);
+                    const CaveFeature* f = pickFeature(mood.room->features[g][2], hashToFloat(hashCombine(h, 3)) / mood.density);
+                    if (!f) continue;
+                    const float depth = c.rawHeight - static_cast<float>(raster);
+                    const CavePick k = cavePick(cand, nc, a, ua[i], ub[i], uc[i], depth, c.biome);
+                    // Rock at these offsets? Shape, layer and biome are taken from the anchor (the same for every chunk).
+                    std::array<double, 8> px, py, pz;
+                    std::array<float, 8> pc, pl{}, pa, pb;
+                    std::array<bool, 8> rock;
+                    auto probe = [&] {
+                        nCheese_.positions3D(pc.data(), 8, px.data(), py.data(), pz.data());
+                        nTunnelA_.positions3D(pa.data(), 8, px.data(), py.data(), pz.data());
+                        nTunnelB_.positions3D(pb.data(), 8, px.data(), py.data(), pz.data());
+                        if (k.shape.large > 0.0f) nCheeseLarge_.positions3D(pl.data(), 8, px.data(), py.data(), pz.data());
+                        for (int q = 0; q < 8; ++q) rock[q] = !caveCarved(pc[q], pl[q], pa[q], pb[q], depth, k.shape, underground_[k.biome]);
+                    };
+                    py.fill(a.y);
+                    const float reach = WALL_REACH[g];
+                    for (int q = 0; q < 8; ++q) {
+                        const float ang = static_cast<float>(q) * 0.25f * PI;
+                        px[q] = x + std::cos(ang) * reach, pz[q] = z + std::sin(ang) * reach;
+                    }
+                    probe();
+                    vec2 towards(0.0f);
+                    for (int q = 0; q < 8; ++q)
+                        if (rock[q]) towards += vec2(px[q] - x, pz[q] - z) / reach;
+                    if (glm::length(towards) < 0.35f) continue; // open space, or a tube with rock all around
+                    towards = glm::normalize(towards);
+                    for (int q = 0; q < 8; ++q) px[q] = x + towards.x * reach * (q + 1) / 8.0f, pz[q] = z + towards.y * reach * (q + 1) / 8.0f;
+                    probe();
+                    int hit = 0;
+                    while (hit < 8 && !rock[hit]) ++hit;
+                    if (hit == 8) continue;
+                    int down = 0;
+                    while (i - 1 - down >= 0 && air[i - 1 - down] == 1) ++down;
+                    const float d = reach * (static_cast<float>(hit) + 0.5f) / 8.0f;
+                    const dvec3 at = a + dvec3(towards.x * d, 0.0, towards.y * d);
+                    // Slope of the wall from the field that forms it there (cavern or tunnel), 3 voxels to each side.
+                    for (int q = 0; q < 8; ++q) px[q] = at.x, py[q] = at.y, pz[q] = at.z;
+                    for (int q = 0; q < 6; ++q) (q < 2 ? px : q < 4 ? py : pz)[q] += q & 1 ? 3.0 : -3.0;
+                    probe();
+                    auto cavern = [&](int q) { return k.shape.large > 0.0f ? glm::mix(pc[q], pl[q], k.shape.large) * k.shape.largeNorm : pc[q]; };
+                    auto tunnel = [&](int q) { return -(pa[q] * pa[q] + pb[q] * pb[q]); };
+                    const float tw = tunnelWidth_ * k.shape.tunnel;
+                    const float open = cavern(6) - (cheeseThreshold_ + k.shape.threshold - underground_[k.biome].caveBias);
+                    vec3 normal = std::abs(open) * tw * tw < std::abs(tunnel(6) + tw * tw) * 0.15f
+                                      ? vec3(cavern(1) - cavern(0), cavern(3) - cavern(2), cavern(5) - cavern(4))
+                                      : vec3(tunnel(1) - tunnel(0), tunnel(3) - tunnel(2), tunnel(5) - tunnel(4));
+                    normal = glm::dot(normal, normal) > 1e-12f ? glm::normalize(normal) : vec3(-towards.x, 0.0f, -towards.y);
+                    if (std::abs(normal.y) > 0.8f) continue; // that is a floor or a ceiling
+                    draw(*f, at, normal, 2.0f * static_cast<float>(down), i - 1 - down >= 0, mood.sizePower, h, i);
                 }
             }
     }
 }
 
-void WorldGenerator::drawCaveFeature(MaterialId* ws, vec3 lo, int step, const CaveFeature& f, float size, float room, bool closed, u64 seed) const {
+void WorldGenerator::drawCaveFeature(MaterialId* ws, vec3 lo, int step, const CaveFeature& f, vec3 normal, float size, float room, bool closed, u64 seed) const {
     using T = CaveFeature::Type;
     const Canvas c{ws, lo, step};
     Rng rng(seed);
@@ -429,14 +1054,13 @@ void WorldGenerator::drawCaveFeature(MaterialId* ws, vec3 lo, int step, const Ca
         break;
     }
     case T::Column:
-        if (closed && room > 6.0f && room <= 48.0f) pillar(c, room, std::max(size * 0.5f, room * 0.06f), m, rng);
+        if (closed && room > 6.0f) pillar(c, room, std::max(size * 0.5f, room * 0.06f), m, rng);
         break;
     case T::Curtain: curtain(c, size, std::min(size * rng.range(0.4f, 0.8f), room * 0.7f), m, rng); break;
     case T::Straws: straws(c, std::min(size, 14.0f), std::min(size * rng.range(0.6f, 1.2f), room * 0.6f), m, seed); break;
     case T::Terrace: terrace(c, size, std::min(size * rng.range(0.25f, 0.45f), room * 0.5f), m, seed); break;
     case T::Rubble: rubble(c, size, rng.rangeInt(2, 7), size * 2.2f, m, rng); break;
-    case T::Crystals:
-    case T::CrystalsCeiling: crystals(c, f.type == T::Crystals ? 1.0f : -1.0f, std::min(size, room * 0.8f), rng.rangeInt(3, 8), m, rng); break;
+    case T::Crystals: crystals(c, normal, f.surface == CaveFeature::WALL ? size : std::min(size, room * 0.8f), rng.rangeInt(3, 8), m, rng); break;
     case T::Basalt: basalt(c, std::max(size * rng.range(0.6f, 1.0f), 6.0f), std::min(size, room * 0.75f), m, seed); break;
     case T::Mushrooms: {
         const float h = std::min(size, room * 0.62f);
@@ -445,6 +1069,21 @@ void WorldGenerator::drawCaveFeature(MaterialId* ws, vec3 lo, int step, const Ca
     }
     case T::Roots: roots(c, std::min(size, room * 0.9f), rng.rangeInt(2, 5), m, rng); break;
     case T::Fern: fern(c, std::min(size, room * 0.8f), m, rng); break;
+    case T::Shelf: shelves(c, level(normal), size, m, rng); break;
+    case T::Flow: flow(c, normal, size, m, rng); break;
+    case T::Vines: vines(c, level(normal), size, m, rng); break;
+    case T::Cushion: cushion(c, normal, size, m, seed); break;
+    case T::Web: web(c, level(normal), size, m, rng); break;
+    case T::Glowworms: glowworms(c, size, std::min(size * rng.range(0.5f, 1.0f), room * 0.6f), m, seed); break;
+    case T::Bones: bones(c, size, m, rng); break;
+    case T::Skeleton:
+        if (room > size * 0.24f) skeleton(c, size, m, rng);
+        break;
+    case T::Tuft: tuft(c, std::min(size, room * 0.7f), m, seed); break;
+    case T::Lantern: lanterns(c, normal.y, std::min(size, room * 0.8f), m, rng); break;
+    case T::Vent: vents(c, std::min(size, room * 0.8f), m, rng); break;
+    case T::Geode: geode(c, normal, std::min(size, f.surface == CaveFeature::WALL ? size : room * 0.6f), m, rng); break;
+    case T::Pool: pools(c, size, size > 14.0f ? rng.rangeInt(1, 3) : 1, m, rng); break;
     }
 }
 

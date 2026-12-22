@@ -282,10 +282,23 @@ AtmosphereState WeatherSim::air(double t, double shiftHours) {
     s.snow = precipitation * snowShare;
     s.storm *= 1.0f - snowShare;
 
-    // Morning mist on humid, calm mornings.
+    // Radiation fog (D-W24): on clear, calm, humid nights the ground cools, cold air drains into the valleys and fog
+    // fills them until sunrise; the sun dissolves it within a few hours. Long nights (autumn) make more of it.
     if (mistPreset_ >= 0) {
-        const float dawn = smoothstepf(4.0f, 6.5f, hour) * (1.0f - smoothstepf(8.5f, 10.5f, hour));
-        const float m = smoothstepf(0.8f, 0.95f, s.humidity) * smoothstepf(3.5f, 1.0f, s.windSpeed) * dawn;
+        const float decl = -glm::radians(23.44f) * std::cos(static_cast<float>(TWO_PI) * yearPhase(t));
+        const float lat = glm::radians(static_cast<float>(std::clamp(climate_.latitude, -65.0, 65.0)));
+        const float half = std::acos(std::clamp(-std::tan(lat) * std::tan(decl), -1.0f, 1.0f)) * 12.0f / std::numbers::pi_v<float>;
+        const float rise = 12.0f - half, set = 12.0f + half, night = 24.0f - 2.0f * half;
+        const float sinceSet = hour > 12.0f ? hour - set : hour + 24.0f - set; // hours of darkness so far
+        const float grown = smoothstepf(2.0f, std::max(night, 4.0f), sinceSet);
+        const float dissolved = hour < 12.0f ? smoothstepf(rise + 1.0f, rise + 3.5f, hour) : 0.0f;
+        // The air at the ground cools to its dew point even when the day was fairly dry (high pressure); under a clear
+        // night sky the wind above does not reach down into the valleys.
+        const float dryClimate = std::clamp(std::log2(std::max(climate_.precipitation, 1.0f) / referencePrecip_), -2.5f, 0.0f);
+        const float humid = smoothstepf(0.58f, 0.78f, s.humidity + 0.02f * (night - 10.0f) + 0.1f * dryClimate);
+        const float calm = smoothstepf(5.0f, 2.0f, 0.6f * s.windSpeed), clear = 1.0f - 0.8f * smoothstepf(0.4f, 0.9f, s.cloudCover);
+        const float m = humid * calm * clear * (1.0f - dissolved) * (hour < rise + 3.5f || hour > set ? grown : 0.0f);
+        s.fogValley = std::max(s.fogValley * (1.0f - m), m);
         if (m > 0.0f) {
             const AtmosphereState& mist = presets_[mistPreset_].state;
             s.fogDensity = std::max(s.fogDensity, mist.fogDensity * m);

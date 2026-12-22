@@ -12,7 +12,7 @@
   "ozoneCenter": 25000,
   "ozoneWidth": 15000,
   "//hazeReference": "Dunstdichte (weather.json), bei der die Mie-Streuung des Himmels ihren Normalwert hat; mehr Dunst macht den Himmel weisslicher.",
-  "hazeReference": 0.0011,
+  "hazeReference": 0.00033,
   "//sun": "Beleuchtungsstaerke oberhalb der Atmosphaere in Szeneneinheiten; skyScale hebt das Himmelslicht gegenueber der reinen Einfachstreuung an (Spielbalance, vgl. indirectStrength).",
   "sunIlluminance": 3.5,
   "sunColor": [1.0, 0.98, 0.94],
