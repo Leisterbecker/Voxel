@@ -109,6 +109,7 @@ void WorldGenerator::loadCaves(const nlohmann::json& caves, const std::function<
             if (caveLayers_[i].name == name) return static_cast<int>(i);
         throw std::runtime_error("Unknown cave layer: " + name);
     };
+    if (caves.contains("belt")) loadBelt(caves["belt"], layerIndex); // D-H9
     // Regions (D-H2): cells of cellSize [horizontal, vertical] m, one jittered feature point each.
     const auto& rg = caves.at("regions");
     const vec2 cell = readRange(rg, "cellSize", {220.0f, 70.0f});
@@ -137,6 +138,18 @@ void WorldGenerator::loadCaves(const nlohmann::json& caves, const std::function<
         u.seepage = b.value("seepage", u.seepage);
         u.liquid = matOrAir(b, "liquid");
         u.liquidLevel = b.value("liquidLevel", -1e9f);
+        if (b.contains("climates")) { // D-H8
+            static const char* names[PlanetMap::CLIMATE_CLASSES] = {"ice", "tundra", "boreal", "continental", "oceanic", "subtropics", "steppe", "desert", "savanna", "rainforest"};
+            u.climate.fill(b["climates"].value("other", 0.0f));
+            for (const auto& [name, w] : b["climates"].items()) {
+                if (name == "other") continue;
+                const auto it = std::find(std::begin(names), std::end(names), name);
+                if (it == std::end(names)) throw std::runtime_error("Unknown climate in underground biome " + u.name + ": " + name);
+                u.climate[static_cast<size_t>(it - std::begin(names))] = w.get<float>();
+            }
+        }
+        u.window = b.value("window", 1.0f);
+        u.windowOnly = b.value("windowOnly", false);
         u.affinityDepth = b.value("affinityDepth", 40.0f);
         u.mapColor = b.contains("mapColor") ? hexToSrgb(b["mapColor"].get<std::string>())
                                             : linearToSrgb(mats_.get(b.contains("floor") ? matOrAir(b, "floor") : b.contains("wall") ? matOrAir(b, "wall") : stone_).color);
@@ -263,8 +276,14 @@ int WorldGenerator::cellCandidates(dvec3 lo, dvec3 hi, dvec3 size, float jitter,
 }
 
 int WorldGenerator::regionCandidates(dvec3 lo, dvec3 hi, CaveRegion* out, int maxOut) const {
-    return cellCandidates(lo, hi, regionSize_, regionJitter_, dvec3(1.0, 0.5, 1.0) * (static_cast<double>(regionWarp_) * 1.1),
-                          static_cast<u64>(seed_) ^ 0xCA7E5E610ull, out, maxOut);
+    const int n = cellCandidates(lo, hi, regionSize_, regionJitter_, dvec3(1.0, 0.5, 1.0) * (static_cast<double>(regionWarp_) * 1.1),
+                                 static_cast<u64>(seed_) ^ 0xCA7E5E610ull, out, maxOut);
+    for (int i = 0; i < n; ++i) {
+        const i64 cx = static_cast<i64>(std::floor(out[i].q.x)), cz = static_cast<i64>(std::floor(out[i].q.z));
+        const u8 c = regionClimate(cx, cz);
+        out[i].climate = c & 0x7F, out[i].window = c >> 7;
+    }
+    return n;
 }
 
 int WorldGenerator::roomCandidates(int grid, dvec3 lo, dvec3 hi, CaveRegion* out, int maxOut) const {
@@ -325,7 +344,7 @@ int WorldGenerator::caveLayerAt(dvec3 p) const {
     const ClimateInfo c = climateAt(p.x, p.z);
     const float depth = c.height - static_cast<float>(p.y);
     if (depth <= caveMinDepth_) return -1;
-    return caveShape(depth * voxelSize_ + nUgC_.point3D(p.x, p.y, p.z) * layerWarp_).layer;
+    return caveShape(layerDepth(depth * voxelSize_, beltAt(p.x, p.z)) + nUgC_.point3D(p.x, p.y, p.z) * layerWarp_).layer;
 }
 
 void WorldGenerator::sampleCaves(int count, const double* x, const double* y, const double* z, const float* surfaceHeight,
@@ -388,6 +407,7 @@ void WorldGenerator::sampleCaveNoise(CaveNoise& c, i64vec3 origin, int step, flo
     nTunnelA_.grid3D(c.tunA.data(), origin.x, origin.y, origin.z, CN, 2 * step);
     nTunnelB_.grid3D(c.tunB.data(), origin.x, origin.y, origin.z, CN, 2 * step);
     c.large = maxDepthM + layerWarp_ * 1.1f >= largeFromM_;
+    c.deep = belt_.enabled && maxDepthM > belt_.fixed;
     if (c.large) nCheeseLarge_.grid3D(c.cheeseLarge.data(), origin.x, origin.y, origin.z, CN, 2 * step);
     nUgA_.grid3D(c.ugA.data(), origin.x, origin.y, origin.z, UN, 8 * step);
     nUgB_.grid3D(c.ugB.data(), origin.x, origin.y, origin.z, UN, 8 * step);
@@ -549,7 +569,8 @@ void WorldGenerator::openChunkFaces(const u8* ug, i64vec3 origin, const CaveNois
                         const vec3 f = (vec3(o) + 0.5f) / 2.0f, g = (vec3(o) + 0.5f) / 8.0f;
                         auto noise = [&](const std::array<float, CN * CN * CN>& n) { return caves_detail::lerp3(n.data(), CN, f.x, f.y, f.z); };
                         const float depth = col.height[v.x + v.z * N] - (static_cast<float>(origin.y) + (static_cast<float>(o.y) + 0.5f) * c.step);
-                        const CaveShape s = caveShape(depth * voxelSize_ + caves_detail::lerp3(c.ugC.data(), UN, g.x, g.y, g.z) * layerWarp_);
+                        const vec2 belt = c.deep ? beltAt(static_cast<double>(origin.x) + (o.x + 0.5) * c.step, static_cast<double>(origin.z) + (o.z + 0.5) * c.step) : vec2(0.0f);
+                        const CaveShape s = caveShape(layerDepth(depth * voxelSize_, belt) + caves_detail::lerp3(c.ugC.data(), UN, g.x, g.y, g.z) * layerWarp_);
                         if (caveCarved(noise(c.cheese), c.large ? noise(c.cheeseLarge) : 0.0f, noise(c.tunA), noise(c.tunB), depth, s, underground_[ug[vi]],
                                        c.forms ? vec2(noise(c.formAir), noise(c.formSolid)) : vec2(-24.0f)))
                             out.push_back({vi, static_cast<u8>(1 << (axis * 2 + side))});
