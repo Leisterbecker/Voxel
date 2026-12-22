@@ -221,6 +221,13 @@ void Game::registerCreatureCommands() {
             if (creatures_) creatures_->ignorePlayer = s == "1" || s == "true";
             return creatures_ != nullptr;
         });
+    c.addVar(
+        "creatures.timeScale", "Zeitraffer der Tiere (0 = angehalten, fuer Nahaufnahmen; 1 = normal)",
+        [this] { return std::format("{:g}", creatures_ ? creatures_->timeScale : 1.0f); },
+        [this](const std::string& s) {
+            if (creatures_) creatures_->timeScale = std::max(0.0f, std::stof(s));
+            return creatures_ != nullptr;
+        });
     // Start options: --creatures roe_deer:3,robin
     if (!options_.creatureSpawn.empty()) {
         std::string cmd;

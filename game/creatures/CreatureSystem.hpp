@@ -85,6 +85,7 @@ public:
     float densityScale = 1.0f; // console: creatures.density
     bool debug = false;        // labels in the overlay
     float seasonOverride = -1.0f; // console: creatures.season (0..1, -1 = calendar)
+    float timeScale = 1.0f;       // console: creatures.timeScale (0 = frozen, for close-ups)
     bool ignorePlayer = false; // console: creatures.ignorePlayer (screenshots, watching behaviour up close)
 
     const CreatureConfig& config() const { return cfg_; }
@@ -186,6 +187,7 @@ private:
     void actWader(entt::registry& reg, const CreatureContext& ctx, entt::entity e); // herons: lurking in the shallows, stabbing
     void actSwimmer(entt::registry& reg, const CreatureContext& ctx, entt::entity e); // beaver: cruising, gnawing, diving
     void actFish(entt::registry& reg, const CreatureContext& ctx, entt::entity e);    // a school (D-C25)
+    void actSwarm(entt::registry& reg, const CreatureContext& ctx, entt::entity e);   // bats, fireflies (D-C26)
     // Water a fish can be in (D-C25): liquid (not the frozen top), or a plant standing in water; the column through p.
     bool fishWater(const CreatureContext& ctx, i64vec3 v) const;
     bool fishColumn(const CreatureContext& ctx, dvec3 p, double& surface, double& bottom) const;

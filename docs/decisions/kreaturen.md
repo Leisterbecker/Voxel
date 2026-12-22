@@ -257,3 +257,11 @@ bleibt der Schwarm als Beute bestehen und schrumpft sichtbar. Statt die Jagd der
 Fische kommen vorbei, der Reiher stößt zu. Der Zufallsfang des Otters (D-C18) hängt jetzt an einem Schwarm in der Nähe. Fische sehen das Eis
 als Decke, nicht als Boden; auf zugefrorenen Gewässern entstehen aber keine neuen Schwärme (die Besiedlung sucht offenes Wasser).
 
+## D-C26 – Luftschwärme und leuchtende Tiere ohne Renderer-Änderung
+Fledermäuse und Glühwürmchen nutzen den Schwarm der Fische (D-C25) mit Höhe über dem Boden statt Tiefe unter dem Spiegel; die Ruhe versteckt
+den Schwarm, statt ihn hinzusetzen, weil Quartier und Gras ihn ohnehin verbergen. Das Leuchten braucht keinen neuen Instanzpfad: Die
+Instanzen geben schon die Eigenhelligkeit ihres Materials aus, also wird eine leuchtende Palettenfarbe als Farbvariante eines vorhandenen
+leuchtenden Materials (`lantern_glow`) angelegt. Sie beleuchtet die Umgebung nicht (Instanzen sind keine Lichtkästen von D-R2), was zu
+Glühwürmchen passt. Modelle unter etwa 4 mm Voxelgröße sind im Renderer offenbar nicht zu sehen; Fledermaus (4 mm) und Glühwürmchen
+(2,5 mm) liegen deshalb an der Grenze und sind noch nicht im Renderer bestätigt.
+

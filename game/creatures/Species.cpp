@@ -135,6 +135,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         else if (loc == "bird") s.locomotor = Locomotor::Bird;
         else if (loc == "swimmer") s.locomotor = Locomotor::Swimmer;
         else if (loc == "fish") s.locomotor = Locomotor::Fish;
+        else if (loc == "swarm") s.locomotor = Locomotor::Swarm;
         else throw std::runtime_error("creatures.json: unbekannte Fortbewegung '" + loc + "' bei " + s.id);
         s.modelVoxel = js.value("modelVoxel", s.modelVoxel);
         if (js.contains("collider")) {
@@ -257,6 +258,9 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.school.fry = js2.value("fry", s.school.fry);
             s.school.radius = js2.value("radius", s.school.radius);
             s.school.depth = readVec2(js2, "depth", s.school.depth);
+            s.school.height = readVec2(js2, "height", s.school.height);
+            s.school.babyHeight = readVec2(js2, "babyHeight", s.school.height);
+            s.school.jitter = js2.value("jitter", s.school.jitter);
         }
         if (js.contains("antlerCycle")) {
             const auto& ac = js.at("antlerCycle");
