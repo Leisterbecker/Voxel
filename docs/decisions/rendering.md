@@ -398,3 +398,32 @@ Höhenzählung neu (der obere Teil blieb stehen).
 * Test: `renderer.windSway.time` mit `renderer.windSway.timeStep` (feste Zeit je Bild) für Bewegungsaufnahmen, `stats`
   nennt die Zeiten je Pass des letzten Bildes; `renderer.grassBlades.range 0` = altes Blockgras.
 * Grenzen: Schatten am Boden folgen der Bewegung nicht; Bäume und Büsche bewegen sich noch nicht.
+
+## D-R18 – Bäume im Wind
+Bäume und Büsche standen bisher still. Verschobene Blattvoxel (wie beim Gras, D-R4/D-R17) hätten Krone, Äste und Stamm
+auseinandergerissen und in Voxelstufen gewackelt.
+* **Prinzip**: Die Voxel bleiben, wo sie sind; stattdessen wird der **Primärstrahl zurückgebogen**. Alle 4 Voxel (ferner
+  seltener) liest `marchLevel` an der erreichten Stelle, wie weit der Baum dort ausgelenkt ist (`treeBend`,
+  trace.glsl), und läuft um diesen Betrag versetzt weiter. Stamm, Äste und Krone bewegen sich so gemeinsam und
+  stufenlos, in allen Ebenen, ohne Kopie der Baumdaten.
+* **Schwingung** (`engine/render/TreeWind.*`): Jeder Baum ist ein gedämpfter Schwinger, angetrieben vom Windfeld (D-W7) an
+  seiner Spitze: Eigenfrequenz ≈ 1,8/√Höhe Hz, Neigung ∝ Wind² und nach oben begrenzt, Auslenkung ∝ Höhe^1,5. Dazu
+  Laubflirren (Wellen von 1–2 m, höchstens wenige cm), nicht am Stamm.
+* **Karte**: 256² × 0,75 m um die Kamera (Binding 33, je Bild in Flight ein Puffer à 2 MB): Auslenkung der Spitze, Boden,
+  Höhe, Flirranteil; dahinter die Änderung seit dem letzten Bild. Wo sich Kronen treffen, werden die zwei stärksten
+  Bäume gemischt. Ein Job sammelt die Bäume nach je 8 m Weg aus den Spalten der Welt (`WorldGenerator::swayField`);
+  die Schwingung läuft über den Wechsel weiter. Bis 65 m volle Bewegung, bis 88 m ausgeblendet.
+* **Was stillsteht**: Häuser, Ruinen und Felsen halten die Krone neben sich fest (sonst schwanken Wände mit), der Hang
+  oberhalb eines Baums zählt als Boden, und ein gefällter Baum (Voxel im Stamm fehlt) verbiegt nichts mehr.
+  `structures.json` → `"sway"` je Struktur: 1 Laubbaum, 0,7 Nadelbaum, 2 Busch, 0 egal, < 0 starr; Vorgabe nach Generator.
+* **Licht**: Beleuchtet wird die Ruhelage (`treeRestPos`), genau auf der Voxelfläche; ein Startpunkt knapp im Blatt
+  machte die Kronen dunkler. Die Bewegung seit dem letzten Bild geht als Verschiebung in Lichtverlauf und
+  Kantenglättung ein, dadurch rauscht bewegtes Laub nicht stärker als ruhendes.
+* **Schnee**: Die Schneeschicht (D-R6) schwingt nicht mit; solange sie aktiv ist, bewegen sich Bäume nur mit 12 %.
+* **Skripte**: Bäume stehen in ihrer mittleren Neigung still; `renderer.windSway.timeStep` bewegt sie für Aufnahmen.
+* **Kosten**: Raymarch im nahen Wald (lavapipe, 640×360, abwechselnd je 4 Läufe, Zeiten schwanken stark) im Median 251 →
+  364 ms; Schwingung aller Bäume 0,3 ms je Bild auf der CPU; Sammeljob ≈ 0,2–0,4 s alle 8 m
+  im Hintergrund. **Auf echter GPU noch nicht gemessen.**
+* Schalter: `renderer.treeSway.strength` (0 = aus, dann bildgleich mit vorher), `renderer.treeSway.flutter`.
+* Grenzen: Schatten am Boden schwingen nicht mit; vom Spieler unter eine Krone gebaute Wände schwanken in Kronenhöhe
+  mit; Kollision und Raycast (Editieren) sehen die Ruhelage.

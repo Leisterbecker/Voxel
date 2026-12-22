@@ -21,7 +21,7 @@ using namespace vox;
 // HeardAlarm: loudest warning call of another animal in range (1 at the caller .. 0 at its range, D-C12).
 enum class Input : u8 {
     Threat, Alarm, Hunger, Fatigue, Daylight, Rain, Temperature, InWater, NearWater, OnTree, OnGround,
-    GroupDistance, Young, Male, Random, Hour, NearMud, WallowNeed, Prey, Predator, HeardAlarm, Count
+    GroupDistance, Young, Male, Random, Hour, NearMud, WallowNeed, Prey, Predator, HeardAlarm, Season, Rival, Count
 };
 const char* inputName(Input i);
 
@@ -31,7 +31,7 @@ struct Curve {
     float operator()(float x) const;
 };
 
-enum class ActionType : u8 { Idle, Wander, Forage, Alert, Flee, Rest, Call, Follow, Climb, Perch, Wallow, Hunt };
+enum class ActionType : u8 { Idle, Wander, Forage, Alert, Flee, Rest, Call, Follow, Climb, Perch, Wallow, Hunt, Spar };
 const char* actionTypeName(ActionType t);
 
 enum class Gait : u8 { Stand, Walk, Hop, Trot, Run, Fly, Swim, Climb };
@@ -146,6 +146,14 @@ struct SpeciesDef {
     float siteChance = 1.0f;  // pond species: share of the shore cells that are settled at all
     ivec2 spawnSites{2, 4};   // pond species: banks per cell checked
     float density = 0.5f;     // groups' individuals per hectare (suitability 1)
+    // Herds by sex and season (red deer): one is picked per group, weight x season curve; replaces `group`.
+    struct HerdDef {
+        std::string id;
+        float weight = 1.0f;
+        ivec2 male{0, 0}, female{0, 0};
+        Curve season; // over the year phase (0 midwinter, 0.5 midsummer)
+    };
+    std::vector<HerdDef> herds;
     ivec2 group{1, 1};        // adults per group (broods come on top, `ages`)
     float homeRadius = 30.0f;
     float spawnRadius = 0.0f;     // m; > 0: small animals live only this close to the player (own spawn layer)
@@ -191,6 +199,9 @@ struct PopulationSettings {
 struct CreatureConfig {
     PopulationSettings population;
     std::vector<std::string> trunkPatterns, foliagePatterns;
+    // Biomes the species do not name: how much they are like others (biome -> [(known biome, weight)]).
+    std::unordered_map<std::string, std::vector<std::pair<std::string, float>>> biomeLike;
+    std::vector<std::string> wooded; // biomes with a closed canopy (forest edge = wooded next to open)
     std::vector<SpeciesDef> species;
     static CreatureConfig fromJson(const nlohmann::json& j); // throws on unknown names
     int find(const std::string& id) const;                   // -1 if missing

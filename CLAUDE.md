@@ -179,6 +179,10 @@ assets/          JSON-Daten (siehe README)
 * Feine Voxelhalme (D-R17, `bladeVoxel` in trace.glsl): bis `renderer.grassBlades.range` (18 m) erscheinen Materialien mit
   `"blades": true` als dünne Halme je Voxelspalte, stufenlos gebogen von einem Wellenmuster, das mit den Böen zieht;
   Lichtstrahlen gehen anteilig durch (`grassBlades.light`). Range 0 = ganze Voxel (D-R4). `worldgen.ground.grassKinks` aus.
+* Bäume im Wind (D-R18, `engine/render/TreeWind.*`, `treeBend` in trace.glsl): Der Primärstrahl wird um die Auslenkung des
+  Baums zurückgebogen (Voxel bleiben stehen); je Baum ein gedämpfter Schwinger am Windfeld, Karte 256² × 0,75 m
+  (Binding 33) aus `WorldGenerator::swayField`; beleuchtet wird die Ruhelage (`treeRestPos`). `structures.json` →
+  `"sway"` (< 0 = starr, hält Kronen daneben fest); `renderer.treeSway.strength 0` = aus.
 * Schnee als Höhenfeld (D-R6, `shaders/snow.glsl`): Säulen je Ebene-0-Spalte über dem ersten festen Nicht-Pflanzen-
   Voxel, Höhe aus `snowDepthAt` (Spuren sind Rinnen); Bodenkarte, Oberfläche, Maxima in Bindings 28–30, nur bei
   Schnee aktiv (`snow_surface.comp`, `snow_max.comp` im Slot „sky“), Schnitt im Primärstrahl vor dem Voxeltreffer;

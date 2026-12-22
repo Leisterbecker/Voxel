@@ -1,6 +1,6 @@
 # Tiere und NPCs (Bereich creatures)
 
-Stand: Phase 1 des Artenplans (Mäuse, Feldhase, Dachs, Eichelhäher, Buntspecht, Mäusebussard) sowie Stockente, Graureiher, Biber und Fischotter aus Phase 2
+Stand: Phase 1 des Artenplans (Mäuse, Feldhase, Dachs, Eichelhäher, Buntspecht, Mäusebussard) sowie Stockente, Graureiher, Biber und Fischotter aus Phase 2 und der Rothirsch aus Phase 3
 im Nahbereich, jede Art mit Baby und Jungtier. Code in `game/creatures/`, Daten in `assets/creatures.json`, gemeinsame
 Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen: D-C1 ff. in
 `docs/decisions/kreaturen.md`.
@@ -27,6 +27,7 @@ Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen:
 | Graureiher | Vogel (kinematisch), watet (`wade`) | flache Ufer von Teichen, Seen, Flüssen; Schlafplatz und Horst in Bäumen (6–15 m) | Männchen, Weibchen (kleiner), Jungreiher (grau, ohne Schopf), Nestling (graue Dunen, im Reisighorst); Größe, Grauton | im Flachwasser schreiten und regungslos lauern, auf Frösche und Mäuse zuschleichen und zustoßen, Uferstelle wechseln, auf einem Bein dösen, nachts im Baum schlafen, früh und mit Krächzen auffliegen; Nestlinge betteln | `croak`, `flap`, `splash`, `beg` |
 | Biber | Schwimmer (kinematisch) | bewaldete Ufer von Teichen, Seen, Flüssen; Burg am Wasser | Männchen, Weibchen, Jungbiber, Biberkind (rund, großer Kopf, kurze Kelle); Fell dunkel- bis rotbraun, Größe | abends und nachts schwimmen, an Land watscheln und aufrecht an Stämmen nagen, sich putzen, tagsüber in der Burg schlafen; bei Gefahr mit der Kelle aufs Wasser schlagen (Warnruf 35 m) und abtauchen, Junge folgen | `gnaw`, `slap`, `splash`, `whine` |
 | Fischotter | Schwimmer (kinematisch) | Ufer von Teichen, Seen, Flüssen; Bau in der Böschung | Rüde (größer), Fähe, Jungotter, graubrauner Welpe; Fell und Kehle hell bis dunkel, Größe | nach Fischen tauchen und sie aufrecht im Wasser oder am Ufer fressen, Frösche, Küken und Mäuse jagen, Uferböschungen auf dem Bauch hinunterrutschen, pfeifen, tagsüber oft im Bau; flieht tauchend, Junge folgen der Mutter | `whistle`, `splash`, `slide` |
+| Rothirsch | Läufer (Physik) | Wald, Taiga, Waldrand, Auen | Hirsch mit Geweih vom Sechser bis zum Zwölfender (auch ungerade) und dunkler Mähne, Alttier, Schmaltier/Spießer, geflecktes Kalb; Sommerfell rotbraun, Winterfell graubraun | Rudel nach Geschlecht (Kahlwild, Hirschrudel), äsen in der Dämmerung, suhlen, weit fliehen; im Herbst Brunft: röhren, um das Kahlwild kämpfen | `roar`, `clash`, `alarm`, `step` |
 | Eichhörnchen | Kletterer (Physik + Stamm) | Wald, Taiga, Birkenwald, braucht Bäume | Männchen, Weibchen; Fell fuchsrot bis fast schwarz, Ohrpinsel von keinen bis lang, Größe | am Boden suchen und sitzend fressen, umherspringen, Stamm hinauf und hinab (kopfüber), schimpfen mit Schwanzzucken, in den Baum flüchten, im Kobel schlafen | `scold`, `scratch` |
 
 ### Altersstufen (D-C15)
@@ -68,8 +69,8 @@ Sprung- und Flugsegmente), `CreatureAnim`, dazu `Transform`, `audio::SoundEmitte
 `CharacterBody` + `Locomotion`.
 
 **Verhalten** = Utility-AI (D-C3). Jede Aktion in `creatures.json` hat einen Typ (`idle`, `wander`, `forage`,
-`alert`, `flee`, `rest`, `call`, `follow`, `climb`, `perch`, `wallow`, `hunt`), ein Gewicht und Bewertungskurven über Eingaben
-(`threat`, `alarm`, `hunger`, `fatigue`, `daylight`, `rain`, `temperature`, `inWater`, `nearWater`, `onTree`,
+`alert`, `flee`, `rest`, `call`, `follow`, `climb`, `perch`, `wallow`, `hunt`, `spar`), ein Gewicht und Bewertungskurven über Eingaben
+(`threat`, `alarm`, `hunger`, `fatigue`, `daylight`, `rain`, `temperature`, `season`, `rival`, `inWater`, `nearWater`, `onTree`,
 `onGround`, `groupDistance`, `young`, `male`, `random`, `hour`, `nearMud`, `wallowNeed`, `prey`, `predator`, `heardAlarm`). Punkte = Gewicht × Π Kurve(Eingabe). Die laufende
 Aktion bekommt ×1,3, bis ihre Dauer um ist; beendete Aktionen ×0,25 für 6 s (außer Flucht und Sichern). Was eine
 Aktion konkret tut, hängt von der Fortbewegungsart ab (`game/creatures/CreatureMotion.cpp`).
@@ -172,10 +173,21 @@ Der Jäger schleicht bis `distance`, steht `listen` s still (lauscht, Kopf zur B
 (`height`) auf die Stelle und fängt, was dort noch sitzt; sonst Pause. `describe` zeigt „lauscht“/„springt“,
 `--creature-test` „Mäusesprünge: n, davon m Fänge“. Mäuse sind auch Beute des Waldkauzes.
 
+**Jahreszeit** (D-C19): Eingabe `season` = Jahresphase am Ort (0 Mittwinter, 0,25 Frühling, 0,5 Hochsommer, 0,75 Herbst), dieselbe wie bei den
+Pflanzen (im Spiel der Kalender, in Skripten Hochsommer; `set creatures.season 0.78` setzt sie fest, auch im `--creature-test`).
+* Winterfell: `appearance.winter` nennt nur die abweichenden Farben. Jede Variante wird damit ein zweites Mal gebacken
+  (`CreatureModel::twin`); das Tier wechselt je nach Seed zwischen Herbst und Frühjahr früher oder später (Reh, Rothirsch).
+* Rudel: `herds` nennt Zusammensetzungen nach Geschlecht mit Gewicht über das Jahr (Kahlwild, Hirschrudel, Brunftrudel);
+  ausgewählt wird beim Besiedeln einer Zelle.
+
+**Brunftkampf** (D-C19): Aktion `spar` (nur Läufer, erwachsene Männchen) mit der Eingabe `rival` (Nähe des nächsten ausgewachsenen Männchens, bis 35 m).
+Der Herausforderer zieht den Rivalen in dieselbe Aktion, beide gehen aufeinander zu, verkeilen die Geweihe (Pose `Spar`) und
+schieben sich 8–16 s hin und her. Der schwächere (Größe, dazu etwas Zufall) flieht, der Sieger röhrt; danach Pause (60 bzw. 150 s). Gefahr bricht ab.
+
 **Suhlen** (D-C8): Arten mit `habitat.mudDistance` (Wildschwein, 70 m) suchen beim ersten Wahrnehmen die nächste
 Suhle um den Heimatpunkt des Anführers – Ringe aus 2-m-Proben von `WorldGenerator::surfaceAt` (Bodenflags Schlamm
 64 / nasser Kern 128, nicht unter Wasser), nasser Kern bevorzugt, dessen Mitte aus einem 0,5-m-Raster gemittelt;
-Ergebnis je 16-m-Zelle zwischengespeichert (≈ 10 ms je Suche, einmal je Rotte). `needs.wallowPerMinute` lässt den
+Ergebnis je 16-m-Zelle zwischengespeichert (≈ 10–25 ms je Suche, in Scheiben von 1,5 ms über mehrere Bilder verteilt). `needs.wallowPerMinute` lässt den
 Suhlbedarf steigen; die Aktion `wallow` läuft (mit Pfad) zu einem eigenen Platz am Kern, legt sich hin und wälzt sich
 von Flanke zu Flanke (Pose `Wallow`, grunzt), senkt dabei Suhlbedarf und Müdigkeit. Unerreichbare Suhle: am Ende
 eines Teilpfads unter 4 m gilt der Rand, sonst wird sie vergessen. `--creature-test` zeigt „Suhle … m (suhlt)“ und
@@ -189,7 +201,8 @@ vor dem Ziel blockiert den Anflug nicht. Findet ein Rufer keinen Sitzplatz, ruft
 **Population** (Nahstufe von D10): Zellen 24 m. Ebene 0 (Läufer, Generatorhöhe genügt) bis `spawnRadius` 70 m,
 Ebene 1 (Arten, die Bäume oder Teiche in den Voxeln brauchen) bis 80 % des Physikradius und nur mit geladenen Chunks.
 Anzahl je Zelle = `density` (Tiere je ha bei Eignung 1, Spieldichte) × Fläche / mittlere Gruppengröße; Eignung aus
-dem Oberflächenbiom (`habitat.biomes`), im Dorf `habitat.village`. Teichfrösche suchen Ufer stehender Gewässer
+dem Oberflächenbiom (`habitat.biomes`), im Dorf `habitat.village`; am Waldrand × `habitat.edge`. Biome, die eine Art nicht
+nennt, zählen nach `creatures.json` → `biomes.like` wie verwandte (Trockenrasen wie Wiese), sonst wie ihr Elternbiom × 0,9. Teichfrösche suchen Ufer stehender Gewässer
 (`climateAt.waterKind == 2`), mit `habitat.river` auch Flüsse; `spawnSites` = Plätze je Uferzelle, `siteChance` = Anteil der
 besiedelten Uferzellen. Schwimmvögel haben eine eigene Ebene bis `spawnRadius`, soweit die Chunks geladen sind. Jenseits von `despawnRadius` (95 m) verschwinden Tiere; die Zelle wird bei Rückkehr
 gleich wieder besetzt (gleiche Tiere, gleicher Heimatpunkt). Obergrenze `maxCreatures`.
@@ -203,7 +216,7 @@ Stamm, im Flug und abgetaucht still). Ereignisnamen stehen in `creatures.json` �
 `creature.deer.bark`, `creature.deer.step`, `creature.robin.song`, `creature.robin.alarm`, `creature.robin.flap`,
 `creature.frog.croak`, `creature.frog.splash`, `creature.squirrel.scold`, `creature.squirrel.scratch`,
 `creature.owl.hoot`, `creature.owl.kewick`, `creature.cricket.chirp`, `creature.boar.grunt`, `creature.boar.squeal`,
-`creature.fox.bark`, `creature.fox.scream`, `creature.mouse.squeak`, `creature.badger.snuffle`, `creature.jay.screech`, `creature.woodpecker.drum`, `creature.woodpecker.kick`, `creature.buzzard.mew`, `creature.duck.quack`, `creature.duck.flap`, `creature.duck.splash`, `creature.heron.croak`, `creature.heron.flap`, `creature.heron.splash`, `creature.heron.beg`, `creature.beaver.gnaw`, `creature.beaver.slap`, `creature.beaver.splash`, `creature.beaver.whine`, `creature.otter.whistle`, `creature.otter.splash`, `creature.otter.slide` (Grillen rufen alle 0,35–0,8 s je Männchen; der
+`creature.fox.bark`, `creature.fox.scream`, `creature.mouse.squeak`, `creature.badger.snuffle`, `creature.jay.screech`, `creature.woodpecker.drum`, `creature.woodpecker.kick`, `creature.buzzard.mew`, `creature.duck.quack`, `creature.duck.flap`, `creature.duck.splash`, `creature.heron.croak`, `creature.heron.flap`, `creature.heron.splash`, `creature.heron.beg`, `creature.beaver.gnaw`, `creature.beaver.slap`, `creature.beaver.splash`, `creature.beaver.whine`, `creature.otter.whistle`, `creature.otter.splash`, `creature.otter.slide`, `creature.red_deer.roar`, `creature.red_deer.clash`, `creature.red_deer.bark`, `creature.red_deer.step` (Grillen rufen alle 0,35–0,8 s je Männchen; der
 Sound-Bereich kann daraus auch einen Chor-Loop machen).
 
 **Schritte** (D-C7): Läufer mit `steps` in `creatures.json` (Reh, Wildschwein, Fuchs, Eichhörnchen) lösen je

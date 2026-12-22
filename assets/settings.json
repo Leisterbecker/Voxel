@@ -33,6 +33,8 @@
     "//grassBlades": "Feine Voxelhalme (D-R17): Gras, Schilf, Seggen (materials.json -> blades) nahe der Kamera als duenne Halme; range in m (0 = ganze Voxel), light: Anteil des Lichts, den ein Grasvoxel durchlaesst.",
     "grassBlades": { "range": 18, "light": 0.65 },
     "windSway": { "strength": 1.0, "range": 40, "lean": 0.05, "flutter": 0.03 },
+    "//treeSway": "Baeume und Buesche im Wind (D-R18): strength 0 = aus, flutter = Flirren des Laubs. Biegsamkeit je Struktur: structures.json -> sway.",
+    "treeSway": { "strength": 1.0, "flutter": 1.0 },
     "//snowRelief": "Schnee als Hoehenfeld ueber den Voxel-Oberseiten (D-R6): strength 1 = an, 0 = Schnee nur schattiert; fade: Ausblenden am Rand der 1024-Spalten-Karte (Voxelspalten); shadowRange: so weit (m) pruefen Sonnenstrahlen den Schnee auf Schatten (D-R7, 0 = aus).",
     "//waterFx": "Wasser in Bewegung (D-R10): fallSpeed = Schlieren im Wasserfallvorhang (m/s), foamRate = Flackern des Schaums je s, mist = Dichte des Gischtnebels am Fuss (je m, 0 = aus). Welche Materialien: materials.json -> animate.",
     "waterFx": { "fallSpeed": 4.0, "foamRate": 3.0, "mist": 0.35 },

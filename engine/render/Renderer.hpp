@@ -9,6 +9,7 @@
 //   composite.comp - light * albedo + direct radiance, fog, tone mapping
 //   taa.comp       - temporal anti-aliasing (jittered primary rays) into the output image
 // The result is blitted to the swapchain and the Dear ImGui overlay is drawn on top.
+#include "render/TreeWind.hpp"
 #include "render/GpuWorld.hpp"
 #include "render/Sky.hpp"
 #include "render/VoxelInstances.hpp"
@@ -86,6 +87,9 @@ struct FrameUniforms {
     vec4 grass;          // thin blades (filled by the Renderer, D-R17): x: range (level-0 units, 0 = off), y: share of
                          // light rays a grass voxel lets through, zw: drift of the wave pattern since the last frame (m)
     vec4 grassDrift;     // drift of its broad (xy) and small (zw) waves relative to the render origin (m, wrapped)
+    vec4 trees;          // swaying trees (filled by the Renderer, D-R18): xy: corner of the tree map (level-0 units, x/z),
+                         // z: its texel (level-0 units, 0 = off), w: highest tree top (relative)
+    vec4 treeFlutter;    // xy: render origin mod 64 m (m), z: flutter of the foliage (level-0 units)
 };
 
 // One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.
@@ -220,6 +224,8 @@ public:
     // Eye adaptation state from the GPU (one frame or so behind).
     float exposure() const;
     float averageLuminance() const;
+    TreeWind* treeWind = nullptr; // trees in the wind (D-R18), owned by the game
+    float windSpeed = 0.0f;       // mean wind (m/s), for the flutter of the foliage
     float litShare() const; // share of the view lit by more than the lantern (D-R16), smoothed
     double gpuLastFrameMs() const { return gpuLastMs_; } // all passes of the last measured frame (benchmarks)
     const std::vector<std::pair<const char*, float>>& gpuPasses() const { return gpuPasses_; } // last frame, raw
@@ -245,6 +251,7 @@ private:
         VkSemaphore imageAvailable = VK_NULL_HANDLE;
         Buffer uniforms;
         Buffer atmosphere;
+        Buffer trees;  // TreeWind map (D-R18, binding 33)
         Buffer lights; // MAX_LIGHTS GpuLight
         Buffer instances; // MAX_INSTANCES VoxelInstanceGpu
         VkDescriptorSet set = VK_NULL_HANDLE;
@@ -286,6 +293,7 @@ private:
     u32 seasonCount_ = 0;
     std::vector<vec4> foliageWindows_; // distinct foliage windows of the deciduous materials (D-R12)
     Image snowGround_, snowSurface_, snowMax_; // snow height field (D-R6, shaders/snow.glsl)
+    float lastSwayTime_ = 0.0f;
     dvec2 grassDrift_{0.0};                    // drift of the grass waves in the last frame (m, D-R17)
     Image canopyMap_;                          // deciduous crowns seen from above, for the leaf litter (D-R15)
     AtmosphereUniforms atmosphere_{};
