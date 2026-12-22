@@ -3,7 +3,7 @@
   "size": [960, 540],
   "defaults": { "hour": 10, "debugView": 0 },
   "shots": [
-    { "name": "findlingsfeld", "pos": [162.5, 278.2, -883.0], "look": [0.0, -38.0] },
+    { "name": "findlingsfeld", "pos": [505.0, 275.3, -1877.0], "look": [0.0, -40.0] },
     { "name": "riesenfindling", "pos": [-1239.2, 286.6, -1536.9], "look": [0.0, -2.0] },
     { "name": "felsbogen", "pos": [2145.9, 226.1, -3030.7], "look": [90.0, 2.0] },
     { "name": "hoodoos", "pos": [462.9, 252.9, -2083.3], "look": [0.0, 0.0] },
