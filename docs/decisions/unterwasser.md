@@ -87,3 +87,6 @@ Einträge mit `"find"` sind Fundorte: `WorldGenerator::underwaterFindsNear(cente
 Ort (Spalten der Ebene 3; für Karte, Inspektor, Sound, Kreaturen), Werkzeug `docs/history/underwater/tools/uwfinds.cpp`.
 Die Flora hebt jetzt wie die Biom-Vegetation den Suchradius ihrer Ebene an (`maxRadius`), sonst würden große Modelle an
 Chunkgrenzen abgeschnitten.
+Das Meer war mit dem Medium aus D-R19 (`media.types.sea`, Streuung 0,14/0,25/0,36 je m) in 15–20 m Tiefe auf ≈ 10 m
+Sicht so trüb, dass Wracks nicht zu sehen waren; jetzt Streuung 0,05/0,08/0,11 und etwas weniger Absorption
+(≈ 25 m Sicht im Blau), der blaue Ton bleibt. Testszene `scenes/wrecks.json`, Bookmarks `kogge`, `turm_im_meer`.
