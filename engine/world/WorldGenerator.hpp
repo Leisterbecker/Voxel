@@ -159,6 +159,23 @@ struct CaveLayer {
     float largeNorm = 1.0f; // 1 / sqrt((1 - large)^2 + large^2), keeps the spread of the mixed noise
 };
 
+// Glowing crystals on the ceiling of a large hall, like a night sky (D-H7, caves.json "forms.skies"): in a winding band and
+// in clusters, with darkness between them. Only some halls have one.
+struct CaveSky {
+    struct Growth {
+        CaveFeature feature;
+        float hue; // 0..1: the part of the sky where it grows (colours drift over the ceiling), < 0 = everywhere
+    };
+    std::string name, label;
+    float weight = 1.0f;
+    std::unordered_map<int, float> biomes; // underground biome -> factor on the weight
+    float band = 0.5f;                     // 0 = clusters only .. 1 = band only
+    float bandWidth = 90.0f;               // voxels
+    float scatter = 0.05f;                 // density between the clusters
+    float density = 2.0f;                  // factor on all chances
+    std::vector<Growth> growth[2];         // [small, large grid]
+};
+
 // Placed cave with a shape of its own (D-H6, CaveForms.cpp). Lengths in level-0 voxels.
 struct CaveForm {
     enum class Type : u8 {
@@ -174,6 +191,7 @@ struct CaveForm {
     std::array<float, 4> k{};     // random numbers 0..1, their use depends on the type
     u64 seed = 0;
     bool links = false;           // links may lead to it
+    const CaveSky* sky = nullptr; // D-H7
 };
 
 // Kind of placed cave, caves.json "forms".
@@ -183,6 +201,7 @@ struct CaveFormType {
     vec2 size{0.0f}, width{0.0f}, height{0.0f}; // smallest and largest (voxels)
     std::vector<float> layerWeight;             // per CaveLayer
     std::unordered_map<int, float> biomes;      // underground biome -> factor on the weight
+    float sky = 0.0f;                           // chance of a glowing sky (D-H7)
 };
 
 struct UndergroundBiome {
@@ -768,6 +787,8 @@ private:
     // Cave forms (CaveForms.cpp, D-H6): signed distances (voxels, +-24) to the air (x) and the solid parts (y).
     void loadCaveForms(const nlohmann::json& forms, const std::function<int(const std::string&)>& layerIndex);
     CaveForm buildForm(i64vec3 cell) const;
+    // What grows on the ceiling at p if it belongs to a hall with a glowing sky (D-H7), else null. g = anchor grid.
+    const CaveFeature* skyGrowth(const std::vector<const CaveForm*>& forms, int g, dvec3 p, float roll) const;
     const std::vector<CaveForm>& cellForms(i64vec3 cell) const;
     vec2 formField(const CaveForm* const* forms, size_t n, dvec3 p) const;
     void placedForms(dvec3 lo, dvec3 hi, std::vector<const CaveForm*>& out) const; // without the net
@@ -842,6 +863,7 @@ private:
     dvec3 roomSize_[2] = {{240, 130, 240}, {460, 240, 460}}; // cells of the rooms (D-H5) per grid, level-0 voxels
     float roomJitter_ = 0.8f, roomWarp_ = 0.14f;             // warp relative to the cell
     std::vector<CaveFormType> formTypes_;              // D-H6
+    std::vector<CaveSky> caveSkies_;                   // D-H7
     dvec3 formSize_{1500, 800, 1500};                  // cells of the forms (level-0 voxels)
     dvec3 netSize_{0.0};                               // cells of the passage net, 0 = none
     vec2 netChance_{0.8f, 0.6f}, netWidth_{8.0f, 20.0f}; // chance [sideways, up], half width (voxels)

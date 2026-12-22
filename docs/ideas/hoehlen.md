@@ -108,3 +108,22 @@ Kanten = Gänge/Schächte), damit Verbindungen sinnvoll sind und große Räume g
 5. Vegetation und Biolumineszenz, Pilzwälder.
 6. Fundorte: Minen, Lager, Schatzräume, Katakomben, Schreine.
 7. Später: Behausungen, Siedlungen, Zwergenstädte.
+
+## 11. Klima, Lavagürtel, Unterreiche (Wunsch des Nutzers, 2026-12-22)
+
+Ändert Grundsatz 1 („unabhängig von oben“) für die oberen ≈ 150 m:
+- **Klima streng** (entschieden): Oben bestimmt das Klima der Planetenkarte die Untergrundbiome. Eis nur in kaltem Klima;
+  Wüste: Sandhöhlen, Gipshöhlen, Insektenbau; Tropen: überwucherte Einsturzbecken; gemäßigt: Wurzeln, Moos, Tropfstein.
+- **Lavagürtel** (entschieden: echte Barriere): Tiefe wogt etwa zwischen 200 und 600 m, höher an Plattengrenzen und
+  Vulkanen; darunter eine dichte Kruste. Durchgänge nur in seltenen „kalten Fenstern“ und im Schlund. Nach unten gefährlicher.
+- **Unterreiche** unter dem Gürtel (Auswahl offen): Lichtloses Meer, Titanengrab, Pilzurwald, Kaltes Feuer, Geodenwelt,
+  Schattenreich, Versunkene Stadt, Die Leere.
+
+## 12. Der Schlund: gigantisches Loch an der Oberfläche (Wunsch des Nutzers, 2026-12-22)
+
+Sehr seltenes Biom der Oberfläche, Größenordnung und Vielfalt wie das Loch in „Made in Abyss“ (eigene Gestaltung und Namen, nichts
+nachbauen): etwa 1 km Durchmesser, mindestens bis unter den Lavagürtel, später deutlich tiefer. Es ist zugleich ein Durchgang durch
+die Barriere. In den Wänden öffnen sich sichtbar Hallen und Höhlensysteme; Nebelschwaden ziehen im Loch. Mehrere Zonen
+übereinander mit eigener Flora, eigenen Formen und Fundorten, dazu hereinragende Wurzeln und Riesenpilze.
+Betrifft auch worldgen (Rand, Wasserfälle, Hydrologie), rendering/weather (Nebel, Licht in der Tiefe) und die groben LOD-Ebenen
+(Sicht mit Standardeinstellungen: 1,6 km waagrecht, 0,8 km nach unten; Höhlen gibt es bisher nur bis Ebene 2).
