@@ -40,6 +40,7 @@ void MaterialRegistry::loadFromJson(const nlohmann::json& j) {
         def.color = srgbHexToLinear(m.at("color").get<std::string>());
         def.variation = m.value("variation", def.variation);
         def.emissive = m.value("emissive", 0.0f);
+        def.nightGlow = m.value("nightGlow", 0.0f);
         def.tint = m.value("tint", def.tint);
         def.sway = m.value("sway", 0.0f);
         def.acoustic = m.value("acoustic", std::string());
@@ -159,8 +160,9 @@ std::vector<GpuMaterial> MaterialRegistry::gpuData() const {
     std::vector<GpuMaterial> out;
     out.reserve(defs_.size());
     for (const auto& d : defs_)
+        // A trace of emission marks materials that can glow at night, so their light boxes are collected by day too.
         out.push_back({vec4(d.color, d.variation),
-                       vec4(d.emissive, static_cast<float>(d.flags), d.tint, d.sway)});
+                       vec4(d.nightGlow > 0.0f ? 1e-5f : d.emissive, static_cast<float>(d.flags), d.tint, d.sway)});
     return out;
 }
 
