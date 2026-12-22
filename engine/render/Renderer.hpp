@@ -69,7 +69,8 @@ struct FrameUniforms {
     vec4 instances;      // dynamic voxel instances (filled by the Renderer, D-R3): x: count, y: groups, zw: unused
     vec4 sway;           // plants in the wind (filled by the Renderer, D-R4): x: strength (0 = off), y: range
                          // (level-0 voxels), z: lean per m/s, w: flutter per m/s
-    vec4 swayTime;       // x: animation time of the plants (s)
+    vec4 swayTime;       // x: animation time of the plants (s), y: range of the thin blades (level-0 units,
+                         // 0 = off, D-R17), zw: drift of their wave pattern (m)
     vec4 snowRelief;     // snow as a height field (filled by the Renderer, D-R6): x: snow material, y: 1 = on,
                          // z: fade-out width at the window border (level-0 columns), w: shadow range
                          // of the snow relief (level-0 units, 0 = off, D-R7)
@@ -148,6 +149,8 @@ public:
     // Plants bending in the wind (D-R4): strength (0 = off), range in meters, lean and flutter (bend per m/s of
     // wind and m^2 of height above the plant's base, in meters).
     float windSway = 1.0f, windSwayRange = 40.0f, windSwayLean = 0.05f, windSwayFlutter = 0.03f;
+    float grassBlades = 0.0f; // m around the camera with thin grass blades (D-R17), 0 = whole voxels everywhere
+    float windSwayStep = 0.0f; // s added to a fixed windSwayTime every frame (recordings of the motion)
     float windSwayTime = -1.0f; // >= 0: fixed animation time (scripts, recordings), else the frame time
     // Snow as a height field over the voxel tops (D-R6, shaders/snow.glsl): 0 = off (snow only shaded).
     float snowRelief = 1.0f, snowReliefFade = 64.0f;

@@ -3,6 +3,10 @@
 
 const int MAX_STEPS = 768;
 
+ivec2 gPixel = ivec2(0);
+float gLodJitter = 0.0;
+bool gThinGrass = false; // light rays pass grass voxels at random (D-R17), set by the shading passes
+
 struct Hit {
     bool hit;
     float t;      // level-0 units along the ray
@@ -12,6 +16,8 @@ struct Hit {
     uint mat;
     int steps;
     ivec3 shift;  // plants bent by the wind (D-R4): hit voxel minus the voxel it comes from (level 0)
+    float blade;  // thin grass blade (D-R17): height above its base (m), < 0 = ordinary voxel
+    uint bladeId; // random bits of the blade
 };
 
 // Ray vs axis aligned box. Returns (tNear, tFar); entry and exit axes in `axisIn`/`axisOut`.
@@ -218,6 +224,114 @@ uint swayVoxel(ivec3 v, out ivec3 shift) {
     return 0u;
 }
 
+// ---------------------------------------------------------------------------------------
+// Thin blades (D-R17)
+// ---------------------------------------------------------------------------------------
+// Near the camera (U.swayTime.y voxels) primary rays do not see grass voxels as 10-cm blocks: each voxel of a
+// MAT_BLADES material holds BLADES thin square blades in slices of a quarter voxel. The slices of a blade slide
+// sideways without steps, so it bends smoothly; tufts lean together because the bend comes from a pattern that travels
+// with the wind. Other swaying plants (flowers, ferns) keep their voxel, but slide the same way.
+const int BLADES = 5;
+const int BLADE_SLICES = 4;
+const float BLADE_MAX_BEND = 1.95; // voxels; stays inside the cells swayDilate() marks
+
+// Bend pattern at a world point (m), about -1..1: broad waves carried by the wind, smaller ripples behind them.
+float grassWave(vec2 xz) {
+    vec2 d = U.swayTime.zw; // drift of the wind (m)
+    float broad = valueNoise2((xz - d) / 3.2);
+    float ripple = valueNoise2((xz - 0.55 * d) / 1.1 + 19.7);
+    return (broad * 0.7 + ripple * 0.3) * 2.0 - 1.0;
+}
+
+// Sideways offset (voxels) of a plant slice at height hm (m) over its base.
+vec2 grassBend(float sw, float hm, float wave, vec3 push) {
+    float vs = U.camPos.w;
+    float x = sw * U.sway.x * gSwaySpeed * max(U.sway.z + 1.6 * U.sway.w * wave, 0.0) * hm * sqrt(hm) / vs;
+    vec2 o = gSwayDir * x + sw * push.xy * min(hm * hm / (SWAY_PUSH_HEIGHT * SWAY_PUSH_HEIGHT), 1.0) / vs;
+    float l = length(o);
+    return l > 1e-4 ? o * (BLADE_MAX_BEND * (1.0 - exp(-l / BLADE_MAX_BEND)) / l) : vec2(0.0);
+}
+
+// First thin blade or sliding plant voxel in the displayed voxel v between tEnter and tExit.
+bool bladeVoxel(ivec3 v, vec3 ro, vec3 rd, vec3 invDir, float tEnter, float tExit, ivec3 entryNormal, inout Hit h) {
+    swayWind(v);
+    float best = 1e30;
+    ivec2 sd = ivec2(sign(gSwayDir));
+    ivec2 lo = gSwayPush ? ivec2(-2) : min(-2 * sd, ivec2(0)), hi = gSwayPush ? ivec2(2) : max(-2 * sd, ivec2(0));
+    float width2 = abs(gSwayDir.x) + abs(gSwayDir.y);
+    float y0 = ro.y + rd.y * tEnter - float(v.y), y1 = ro.y + rd.y * tExit - float(v.y);
+    int k0 = clamp(int(floor(min(y0, y1) * float(BLADE_SLICES))), 0, BLADE_SLICES - 1);
+    int k1 = clamp(int(floor(max(y0, y1) * float(BLADE_SLICES))), 0, BLADE_SLICES - 1);
+    for (int sx = lo.x; sx <= hi.x; ++sx)
+        for (int sz = lo.y; sz <= hi.y; ++sz) {
+            if (!gSwayPush && abs(float(sx) * gSwayDir.y - float(sz) * gSwayDir.x) >= width2) continue;
+            ivec3 q = v + ivec3(sx, 0, sz);
+            uvec2 w = swayLookup(q);
+            float sw = swayOf(w.x);
+            if (sw <= 0.0 || (w.y < 2u && (sx != 0 || sz != 0))) continue;
+            vec3 push = gSwayPush ? interactionAt(swayWorldM(q)) : vec3(0.0);
+            if (push.z > 0.0 && float(w.y) >= mix(16.0, 2.0, push.z)) continue;
+            bool thin = (materialFlags(w.x) & MAT_BLADES) != 0u;
+            bool top = thin && swayOf(swayLookup(q + ivec3(0, 1, 0)).x) <= 0.0;
+            ivec3 a = q + U.origin.xyz;
+            float wave = grassWave(swayWorldM(q).xz);
+            uint seed = hash32(uint(a.x) * 73856093u ^ hash32(uint(a.z) * 19349663u));
+            for (int k = k0; k <= k1; ++k) {
+                float hv = float(w.y) + (float(k) + 0.5) / float(BLADE_SLICES); // voxels over the base
+                float yLo = float(v.y) + float(k) / float(BLADE_SLICES), yHi = yLo + 1.0 / float(BLADE_SLICES);
+                vec2 bend = grassBend(sw, hv * U.camPos.w, wave, push);
+                for (int i = 0; i < (thin ? BLADES : 1); ++i) {
+                    vec2 c = vec2(0.5);
+                    float r = 0.5;
+                    uint id = 0u;
+                    if (thin) {
+                        id = hash32(seed + uint(i) * 0x9E3779B9u);
+                        vec4 u = vec4(uvec4(id, id >> 8, id >> 16, id >> 24) & 255u) / 255.0;
+                        // Ragged tips: in its top voxel every blade ends at its own height and gets thinner.
+                        float left = top ? 0.3 + 0.7 * fract(u.x * 7.13 + u.w * 3.7) - (float(k) + 0.5) / float(BLADE_SLICES) : 1.0;
+                        // Some blades of a column stay shorter than the others.
+                        if (i >= 2) left = min(left, 1.0 + 7.0 * fract(u.y * 5.31 + u.z * 2.9) - hv);
+                        if (left <= 0.0) continue;
+                        r = left < 0.35 ? 0.07 : (hv < 2.0 ? 0.13 : 0.105);
+                        // Root and tip lie anywhere in the column: every blade leans its own way, inside its cell.
+                        c = mix(0.15 + 0.7 * u.xy, 0.12 + 0.76 * u.zw, clamp(hv / 6.0, 0.0, 1.0));
+                    }
+                    vec2 p = vec2(q.xz) + c + bend;
+                    int ax, ex;
+                    vec2 t = rayBox(ro, invDir, vec3(p.x - r, yLo, p.y - r), vec3(p.x + r, yHi, p.y + r), ax, ex);
+                    if (t.x > t.y || t.y <= tEnter || t.x >= tExit) continue;
+                    float tn = max(t.x, tEnter);
+                    if (tn >= best) continue;
+                    best = tn;
+                    h.normal = ivec3(0);
+                    if (t.x >= tEnter) h.normal[ax] = rd[ax] > 0.0 ? -1 : 1;
+                    else h.normal = entryNormal == ivec3(0) ? startNormal(rd) : entryNormal;
+                    h.mat = w.x;
+                    h.shift = v - q;
+                    h.blade = thin ? hv * U.camPos.w : -1.0;
+                    h.bladeId = id;
+                }
+            }
+        }
+    if (best >= 1e30) return false;
+    h.hit = true;
+    h.t = best;
+    h.voxel = v;
+    h.level = 0;
+    return true;
+}
+
+// Shadow, bounce and AO rays still meet grass as whole voxels. Where it is drawn as thin blades it lets part of the
+// light through: a ray passes a grass voxel at random, the light history averages this to half shade.
+bool grassLetsThrough(uint m, ivec3 v) {
+    if (!gThinGrass || U.swayTime.y <= 0.0 || (materialFlags(m) & MAT_BLADES) == 0u) return false;
+    vec3 d = vec3(v) - U.camPos.xyz;
+    if (dot(d, d) > U.swayTime.y * U.swayTime.y) return false;
+    uint r = hash32(hash32(uint(v.x) * 73856093u ^ uint(v.y) * 19349663u ^ uint(v.z) * 83492791u) ^
+                    (uint(gPixel.x) * 7919u + uint(gPixel.y) * 104729u + uint(U.origin.w) * 2654435761u));
+    return (r & 255u) >= 90u;
+}
+
 bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, int crossAxis, uint skipMask,
                 inout Hit h, out float tMissing, out int missingAxis) {
     tMissing = -1.0;
@@ -313,11 +427,23 @@ bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, 
             normal = ivec3(0); normal[axis] = -sgn[axis];
             continue;
         }
+        if (sway && t < U.swayTime.y * (1.0 - 0.25 * gLodJitter)) {
+            uvec2 own = swayLookup(v);
+            if (own.x == 0u || swayOf(own.x) > 0.0) {
+                int ax;
+                float tExit = cellExit(ro, invDir, vec3(v), 1.0, ax);
+                if (bladeVoxel(v, ro, rd, invDir, t, tExit, normal, h)) return true;
+                axis = ax;
+                normal = ivec3(0); normal[axis] = -sgn[axis];
+                if (tExit >= t) { t = tExit; next = v; next[axis] += sgn[axis]; haveNext = true; }
+                continue;
+            }
+        }
         ivec3 shift = ivec3(0);
         uint m = (be & SLOT_UNIFORM) != 0u ? (be & 0xFFFFu)
                  : (sway ? swayVoxel(v, shift)
                         : brickVoxel((be & BRICK_INDEX) - 1u, local & 7) & ((be & BRICK_SWAY) != 0u ? SWAY_MATERIAL : 0xFFFFu));
-        if (skipMaterial(m, skipMask) || leafBare(m, L, v)) { // bare deciduous leaves count as air (D-R12)
+        if (skipMaterial(m, skipMask) || leafBare(m, L, v) || (L == 0 && !gSway && grassLetsThrough(m, v))) { // bare deciduous leaves count as air (D-R12)
             float tExit = cellExit(ro, invDir, vec3(v), 1.0, axis);
             normal = ivec3(0); normal[axis] = -sgn[axis];
             if (tExit >= t) {
@@ -336,7 +462,7 @@ bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, 
             if (tExit >= t) { t = tExit; next = v; next[axis] += sgn[axis]; haveNext = true; }
             continue;
         }
-        h.hit = true; h.t = t; h.voxel = v; h.normal = normal; h.mat = m; h.level = L; h.shift = shift;
+        h.hit = true; h.t = t; h.voxel = v; h.normal = normal; h.mat = m; h.level = L; h.shift = shift; h.blade = -1.0;
         if (normal == ivec3(0)) h.normal = startNormal(rd); // ray started inside solid (level switch)
         return true;
     }
@@ -353,7 +479,7 @@ bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, 
 // step can open tunnels to the surface that do not exist in level 0), and light rays through them leaked sky
 // light into caves.
 bool gUseLodRegions = false;
-float gLodJitter = 0.0; // per pixel and frame, 0..1: dithers the region border over a band (blended by TAA)
+// gLodJitter (declared at the top): per pixel and frame, 0..1: dithers the region border over a band (blended by TAA)
 
 float lodRegionExit(vec3 ro, vec3 rd, int L) {
     if (!gUseLodRegions || U.lod.z < 0.5 || L >= U.grid.w - 1) return 1e30;
@@ -371,6 +497,8 @@ Hit traceRay(vec3 ro, vec3 rd, float tMin, float tMax, int startLevel, uint skip
     Hit h;
     h.hit = false; h.t = tMax; h.level = 0; h.steps = 0; h.mat = 0u; h.voxel = ivec3(0); h.normal = ivec3(0, 1, 0);
     h.shift = ivec3(0);
+    h.blade = -1.0;
+    h.bladeId = 0u;
     vec3 safeDir = rd;
     for (int a = 0; a < 3; ++a) if (abs(safeDir[a]) < 1e-7) safeDir[a] = 1e-7;
     vec3 invDir = 1.0 / safeDir;
@@ -532,7 +660,6 @@ vec3 materialAlbedo(uint m, ivec3 absVoxel, vec3 worldMeters) {
 // Sampling: every frame draws new random directions, temporal.comp averages them over frames.
 // ---------------------------------------------------------------------------------------
 
-ivec2 gPixel;
 
 // Per-pixel random offset plus the R2 low-discrepancy sequence over frames: each pixel walks a
 // well-spread set of 2D samples, so the temporal average converges faster than with white noise.

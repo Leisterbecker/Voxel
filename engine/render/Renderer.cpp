@@ -847,7 +847,11 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     if (instanceProvider) instanceProvider(static_cast<double>(u.camUp.w), instances_);
     prepareInstances(u, f);
     u.sway = vec4(std::max(windSway, 0.0f), windSwayRange / std::max(u.camPos.w, 1e-4f), windSwayLean, windSwayFlutter);
-    u.swayTime = vec4(windSwayTime >= 0.0f ? windSwayTime : u.camUp.w, 0.0f, 0.0f, 0.0f);
+    if (windSwayTime >= 0.0f) windSwayTime += windSwayStep;
+    // Thin blades (D-R17): range, and the drift of their wave pattern (that of the gusts, or fixed for recordings).
+    const vec2 drift = windSwayTime >= 0.0f ? vec2(atmosphere_.windMean) * windSwayTime : vec2(atmosphere_.windGusts);
+    u.swayTime = vec4(windSwayTime >= 0.0f ? windSwayTime : u.camUp.w,
+                      windSway > 0.0f ? std::max(grassBlades, 0.0f) / std::max(u.camPos.w, 1e-4f) : 0.0f, drift);
     // Snow height field (D-R6) only while there is snow to draw; the passes are skipped otherwise.
     const bool snowActive = snowRelief > 0.0f && snowMaterial != 0 && atmosphere_.snow.x > 0.004f &&
                             (static_cast<u32>(u.flags.x) & FEATURE_WEATHER) != 0;

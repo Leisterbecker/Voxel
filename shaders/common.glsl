@@ -38,7 +38,8 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     vec4 instances;      // x: dynamic voxel instances in the instance buffer (instances.glsl, D-R3), y: groups
     vec4 sway;           // plants in the wind (trace.glsl, D-R4): x: strength (0 = off), y: range (level-0 voxels),
                          //    z: lean, w: flutter (m of bend per m/s of wind and m^2 of height above the plant's base)
-    vec4 swayTime;       // x: animation time of the plants (s)
+    vec4 swayTime;       // x: animation time of the plants (s), y: range of the thin blades (level-0 units,
+                         // 0 = off, D-R17), zw: drift of their wave pattern (m)
     vec4 snowRelief;     // snow height field (snow.glsl, D-R6): x: snow material, y: 1 = on, z: fade width (columns),
                          //    w: shadow range of the relief (level-0 units, D-R7)
     vec4 waterFx;        // water in motion (waterfx.glsl, D-R10): x: fall speed (m/s), y: foam rate (1/s), z: mist
@@ -108,6 +109,7 @@ const uint MAT_PLANT = 4u;
 const uint MAT_EMISSIVE = 8u;
 const uint MAT_FALL = 16u; // falling water, streaks run down (D-R10)
 const uint MAT_FOAM = 32u; // churning foam, flickers (D-R10)
+const uint MAT_BLADES = 128u;   // plant voxels drawn as thin blades near the camera (D-R17)
 const uint MAT_DECIDUOUS = 64u; // leaves that drop in autumn (D-R12)
 
 const float GPOS_INSTANCE = -3.0;
@@ -164,7 +166,17 @@ float levelScaleFromCode(float code) { return float(1 << (int(code) / 6)); }
 int normalIndexFromCode(float code) { return int(code) % 6; }
 // Same surface for light reuse: same face orientation and the same plane within the coarser of the two voxel
 // sizes. The LOD level may differ (pixels in the dithered transition band alternate between levels).
+// Thin grass blades (D-R17) carry the code of an upward level-0 face plus 0.5. Their light is averaged over the tuft
+// (within SURFACE_GRASS_REACH voxels) instead of one plane: blades are pixels wide and move.
+const float SURFACE_GRASS = 2.5;
+const float SURFACE_GRASS_REACH = 2.5;
+bool isGrassSurface(vec4 p) { return p.w == SURFACE_GRASS; }
 bool sameSurface(vec4 a, vec4 b) {
+    if (isGrassSurface(a) != isGrassSurface(b)) return false;
+    if (isGrassSurface(a)) {
+        vec3 d = a.xyz - b.xyz;
+        return dot(d, d) <= SURFACE_GRASS_REACH * SURFACE_GRASS_REACH;
+    }
     if (a.w < 0.0 || b.w < 0.0 || normalIndexFromCode(a.w) != normalIndexFromCode(b.w)) return false;
     float s = max(levelScaleFromCode(a.w), levelScaleFromCode(b.w));
     return abs(dot(a.xyz - b.xyz, normalFromCode(a.w))) <= 0.6 * s;

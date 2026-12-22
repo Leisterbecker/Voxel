@@ -269,6 +269,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                                          planet_ ? Hydrology::BaseFn(baseFn(true)) : Hydrology::BaseFn(), waterStyle);
     if (wg.contains("ground")) {
         const auto& g = wg["ground"];
+        grassKinks_ = g.value("grassKinks", grassKinks_);
         hollowWayDepth_ = g.value("hollowWayDepth", 0.0f) * toVox;
         hollowWayWidth_ = g.value("hollowWayWidth", 1.7f);
         hollowWaySlope_ = readRange(g, "hollowWaySlope", hollowWaySlope_);
@@ -2309,7 +2310,7 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                 const MaterialId blade = biome.grass[colorHash % biome.grass.size()];
                 // Taller blades bend away from the tuft center, the tallest twice (one voxel at ~55 % and ~85 %).
                 ivec2 lean(0);
-                if (level == 0 && height >= 4) {
+                if (level == 0 && height >= 4 && grassKinks_) {
                     vec2 away = vec2(static_cast<float>(w.x) + 0.5f, static_cast<float>(w.z) + 0.5f) - tuftCenter;
                     if (best > 1.0f || glm::dot(away, away) < 0.3f) // lone or central blades lean in a random direction
                         away = vec2(hashToFloat(hashCombine(hsh, 50)) - 0.5f, hashToFloat(hashCombine(hsh, 56)) - 0.5f);

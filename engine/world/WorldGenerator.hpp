@@ -689,6 +689,7 @@ private:
     vec2 rockSlope_{0.55f, 1.0f};
     float ageScale_ = 260.0f; // voxels after load: size of forest stands of one age (D-G9)
     // Sunken old paths on slopes (D-G9): depth (voxels), slope range, width factor of the cut.
+    bool grassKinks_ = true; // tall blades step sideways by whole voxels (off: straight, for thin blades, D-R17)
     float hollowWayDepth_ = 0.0f, hollowWayWidth_ = 1.7f;
     vec2 hollowWaySlope_{0.08f, 0.3f};
     // Moss on the north side of trunks, rocks and walls (D-G6), worldgen.json "moss".

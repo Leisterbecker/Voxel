@@ -207,6 +207,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         renderer_.leafLitterDepth = ll->value("fullDepth", renderer_.leafLitterDepth);
     }
     renderer_.lightThreshold = rs.value("lightThreshold", renderer_.lightThreshold);
+    renderer_.grassBlades = rs.value("grassBlades", renderer_.grassBlades);
     if (const auto ws = rs.find("windSway"); ws != rs.end() && ws->is_object()) {
         renderer_.windSway = ws->value("strength", renderer_.windSway);
         renderer_.windSwayRange = ws->value("range", renderer_.windSwayRange);
