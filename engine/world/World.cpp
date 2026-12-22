@@ -367,7 +367,7 @@ std::optional<RayHit> World::raycast(dvec3 origin, dvec3 dir, double maxDistance
     double t = 0;
     while (t <= maxDistance) {
         const MaterialId m = voxel(cell);
-        if (m != AIR && !materials_.isLiquid(m)) return RayHit{cell, normal, t, m};
+        if (m != AIR && !materials_.isLiquid(m) && (materials_.flags(m) & MAT_ICICLE) == 0) return RayHit{cell, normal, t, m};
         int axis = tMax.x < tMax.y ? (tMax.x < tMax.z ? 0 : 2) : (tMax.y < tMax.z ? 1 : 2);
         t = tMax[axis];
         tMax[axis] += tDelta[axis];

@@ -706,7 +706,7 @@ void CreatureSystem::senseCreatures(entt::registry& reg, const CreatureContext& 
     for (const Neighbor& n : neighbors_) {
         if (n.e == e) continue;
         const auto it = std::find_if(sp.diet.prey.begin(), sp.diet.prey.end(), [&](const auto& p) { return p.first == n.species; });
-        if (it == sp.diet.prey.end() || (n.mode != Motion::Mode::Ground && !(sp.wades && n.mode == Motion::Mode::Water))) continue;
+        if (it == sp.diet.prey.end() || (n.mode != Motion::Mode::Ground && !((sp.wades || sp.locomotor == Locomotor::Swimmer) && n.mode == Motion::Mode::Water))) continue;
         const float dist = static_cast<float>(glm::length(n.pos - tr.position) * voxelSize_);
         if (dist > range) continue;
         float score = it->second * (1.0f - dist / range);
@@ -762,7 +762,7 @@ void CreatureSystem::think(entt::registry& reg, const CreatureContext& ctx, entt
         if (a.type == ActionType::Perch) ok = sp.locomotor == Locomotor::Bird;
         if (a.type == ActionType::Hunt)
             ok = sp.diet.hunts() && c.age != Age::Baby && (b.eatIn > 0 || b.huntPause <= 0) && (b.eatIn > 0 || (per.prey != entt::null && reg.valid(per.prey))) &&
-                 (sp.locomotor == Locomotor::Walker || sp.locomotor == Locomotor::Bird);
+                 (sp.locomotor == Locomotor::Walker || sp.locomotor == Locomotor::Bird || sp.locomotor == Locomotor::Swimmer);
         if (a.type == ActionType::Wallow) ok = m.hasMud && sp.locomotor == Locomotor::Walker;
         if (a.type == ActionType::Follow) ok = b.leader != entt::null && reg.valid(b.leader) && b.leader != e;
         if (a.water && sp.locomotor == Locomotor::Hopper && a.type != ActionType::Flee) ok = m.hasWater || m.mode == Motion::Mode::Water;
@@ -820,6 +820,7 @@ void CreatureSystem::startAction(entt::registry& reg, const CreatureContext& ctx
     Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 1000.0)));
     b.actionDuration = rng.range(a.duration.x, a.duration.y);
     if (!repeat || a.type == ActionType::Flee) b.hasTarget = false;
+    if (!repeat) reg.get<Motion>(e).sliding = false;
     if (!repeat) b.rushTime = 0;
     b.pauseIn = a.type == ActionType::Hunt && sp.locomotor == Locomotor::Bird && !repeat ? rng.range(1.0f, 3.0f) : 0.0f;
     b.stuckTime = 0;
@@ -884,9 +885,12 @@ void CreatureSystem::animate(entt::registry& reg, const CreatureContext& ctx, en
             else if (at != ActionType::Call) pose = PoseKind::Swim; // drifting, feet paddling slowly
         }
         if (m.strike > 0) pose = PoseKind::Jump; // tail slap (beaver)
+        if (m.mode == Motion::Mode::Water && (m.chew > 0 || (at == ActionType::Hunt && b.eatIn > 0))) pose = PoseKind::Forage; // otter with a catch
         break;
     default:
         if (m.strike > 0) pose = PoseKind::Jump; // stab with the beak (heron)
+        else if (m.sliding) pose = PoseKind::Wallow;
+        else if (m.chew > 0) pose = PoseKind::Forage;
         else if (sp.locomotor == Locomotor::Swimmer && m.moving) pose = PoseKind::Move;
         else if (m.moving && (sp.locomotor == Locomotor::Hopper || sp.locomotor == Locomotor::Walker)) pose = PoseKind::Jump; // hops, mouse leap
         else if (at == ActionType::Hunt && b.listenIn >= 0) pose = PoseKind::Alert; // listening for the mouse
@@ -986,6 +990,8 @@ std::string CreatureSystem::describe(entt::registry& reg, entt::entity e) const 
                                 h->covered ? "" : " (offen)", m.inHome ? " (drin)" : "");
     }
     if (b.listenIn >= 0) hunt += " lauscht";
+    if (m.chew > 0) hunt += " frisst Fisch";
+    if (m.sliding) hunt += " rutscht";
     if (b.leaping) hunt += " springt";
     return std::format("{} ({}) {} [{}] Gefahr {:.2f} Alarm {:.2f} Hunger {:.2f} Muede {:.2f} {:.1f} m/s{}{}", sp.label, model(c).label, act,
                        modes[static_cast<int>(m.mode)], per.threat, per.alarm, n.hunger, n.fatigue, m.speed, path, mud + hunt);

@@ -32,6 +32,7 @@ struct Structure {
     bool inWater = false, onWater = false; // water plants: grow from the bed / float on the surface
     vec2 waterDepth{0.0f, 1e9f};           // allowed water depth (m) for in/onWater
     int waterBody = 0;                      // 0 any, 1 still (lakes, ponds, bogs), 2 sea, 3 rivers
+    float icicles = 0.0f;      // share of the eave columns that carry icicles in frost (D-W26, JSON "icicles")
     float maxSlope = 1.15f;    // vegetation placement: max terrain rise per meter (JSON "maxSlope")
     SiteRule site;             // vegetation placement: preferred site conditions (D-G5, JSON "site")
     // Smaller structures placed around this one (D-G6, JSON "companions"): mushrooms at dead wood, ...

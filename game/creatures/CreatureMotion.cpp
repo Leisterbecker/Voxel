@@ -152,18 +152,27 @@ bool CreatureSystem::waterColumn(const CreatureContext& ctx, dvec3 p, double& su
     return true;
 }
 
+bool CreatureSystem::clearOfReeds(const CreatureContext& ctx, dvec3 p) const {
+    for (int k = 0; k < 8; ++k)
+        if (ctx.world->voxel(floorToVoxel(p + rotateY(dvec3(0.7 / voxelSize_, 2.5, 0), k * PI / 4))) != AIR) return false;
+    return true;
+}
+
 bool CreatureSystem::findOpenWater(const CreatureContext& ctx, dvec3 around, double radius, double minDepth, u64 seed, dvec3 away,
                                    dvec3& water) const {
     Rng rng(seed ^ 0x3A7E);
     const double toV = 1.0 / voxelSize_;
     const bool directed = flatLen(away) > 1e-6;
     const double base = directed ? std::atan2(away.z, away.x) : 0.0;
-    for (int i = 0; i < 24; ++i) {
-        const double a = directed ? base + rng.range(-1.0f, 1.0f) * (0.4 + i * 0.1) : rng.uniform() * 2 * PI;
-        const double r = directed ? rng.range(0.35f, 1.0f) * radius : std::sqrt(rng.uniform()) * radius;
+    // Reeds are water to swim through, but not where to go: clear spots first, then clear ones farther away, then any.
+    for (int i = 0; i < 44; ++i) {
+        const bool wide = i >= 16 && i < 32;
+        const double a = directed ? base + rng.range(-1.0f, 1.0f) * (0.4 + i % 16 * 0.1) : rng.uniform() * 2 * PI;
+        const double r = (directed ? rng.range(0.35f, 1.0f) * radius : std::sqrt(rng.uniform()) * radius) * (wide && !directed ? 2.5 : 1.0);
         const dvec3 q = around + dvec3(std::cos(a) * r, 0, std::sin(a) * r);
         double surf, depth;
         if (!waterColumn(ctx, q, surf, depth) || depth < minDepth) continue;
+        if (i < 32 && !clearOfReeds(ctx, dvec3(q.x, surf, q.z))) continue;
         bool open = true;
         for (int k = 0; k < 4 && open; ++k) {
             double s2, d2;
@@ -320,7 +329,7 @@ bool CreatureSystem::findHome(const CreatureContext& ctx, int species, dvec3 aro
     }
     home.found = bestRank >= 0;
     home.covered = bestRank >= 1 && (!near.empty() ? bestRank == 2 : true);
-    if (home.found) home.entrance = pick;
+    if (home.found) home.entrance = home.water = pick;
     return home.found;
 }
 
@@ -1482,6 +1491,13 @@ bool CreatureSystem::pickSwimLeg(const CreatureContext& ctx, dvec3 center, dvec3
     const int n = std::max(2, static_cast<int>(flatLen(way) * voxelSize_ / 0.7));
     int reach = 0;
     for (double s2, d2; reach < n && waterColumn(ctx, from + way * (static_cast<double>(reach + 1) / n), s2, d2) && d2 >= minDepth;) ++reach;
+    // Cut short by the bank: back out of its reeds if the way there was clearer.
+    if (reach < n)
+        for (int k = reach; k >= 2; --k)
+            if (clearOfReeds(ctx, from + way * (static_cast<double>(k) / n))) {
+                reach = k;
+                break;
+            }
     target = from + way * (static_cast<double>(reach) / n);
     return reach >= 2;
 }
@@ -1803,6 +1819,32 @@ void CreatureSystem::actWader(entt::registry& reg, const CreatureContext& ctx, e
 // water). In danger they slap the water with the tail, dive and surface at a distance or stay in the lodge.
 // ---------------------------------------------------------------------------------------------------------------
 
+// A bank to slide down: `top` on dry ground 0.4-3 m above the water, falling all the way to `end` in open water.
+bool CreatureSystem::findSlide(const CreatureContext& ctx, dvec3 water, u64 seed, dvec3& top, dvec3& end) const {
+    const double toV = 1.0 / voxelSize_;
+    Rng rng(seed ^ 0x511DE);
+    for (int i = 0; i < 40; ++i) {
+        const dvec3 q = water + rotateY(dvec3(rng.range(2.5f, 10.0f) * toV, 0, 0), rng.uniform() * 2 * PI);
+        double g;
+        bool liquid = false;
+        if (!loaded(ctx, q) || !groundBelow(ctx, dvec3(q.x, water.y + 3.0 * toV, q.z), 3.0 * toV, g, &liquid) || liquid || g < water.y + 0.4 * toV) continue;
+        const dvec3 dir = glm::normalize(flat(water - q));
+        double last = g;
+        const int steps = static_cast<int>(flatLen(water - q) * voxelSize_ / 0.3);
+        for (int k = 1; k <= steps; ++k) {
+            const dvec3 p = q + dir * (k * 0.3 * toV);
+            if (!groundBelow(ctx, dvec3(p.x, last + 0.5 * toV, p.z), 2.0 * toV, g, &liquid) || g > last + 0.1 * toV) break;
+            if (liquid) { // reached the water without a rise or a cliff in between
+                top = dvec3(q.x, 0, q.z);
+                end = p + dir * 1.2 * toV;
+                return k >= 4;
+            }
+            last = g;
+        }
+    }
+    return false;
+}
+
 void CreatureSystem::actSwimmer(entt::registry& reg, const CreatureContext& ctx, entt::entity e) {
     const auto& c = reg.get<Creature>(e);
     const SpeciesDef& sp = cfg_.species[c.species];
@@ -1819,14 +1861,15 @@ void CreatureSystem::actSwimmer(entt::registry& reg, const CreatureContext& ctx,
     const Home* home = reg.try_get<Home>(e);
     const bool hasHome = home && home->found;
     const bool toHome = a.home && hasHome;
+    const bool lodgeHome = hasHome && sp.home.type == "lodge"; // entered from under water; others (holt) from the bank
     m.hasTree = false; // set again below while it gnaws
 
     if (m.inHome) {
         // In the lodge: alarmed or resting it stays, anything else brings it out through the water.
         if (toHome || a.type == ActionType::Alert || a.type == ActionType::Flee || a.type == ActionType::Rest) return;
         m.inHome = false;
-        m.mode = Motion::Mode::Water;
-        tr.position = home->water - dvec3(0, draft, 0);
+        m.mode = lodgeHome ? Motion::Mode::Water : Motion::Mode::Ground;
+        tr.position = lodgeHome ? home->water - dvec3(0, draft, 0) : home->entrance;
         b.pauseIn = rng.range(1.0f, 3.0f);
         return;
     }
@@ -1850,25 +1893,48 @@ void CreatureSystem::actSwimmer(entt::registry& reg, const CreatureContext& ctx,
     if (m.mode == Motion::Mode::Hidden) {
         // Under water: to the lodge if it is close, else away from the danger; up again for air.
         b.rushTime += dt;
-        const bool lodge = hasHome && b.stuckTime < 2.5f && flatLen(home->water - tr.position) * voxelSize_ < 25.0; // not if the way is blocked
+        const bool fishing = a.dive && a.type == ActionType::Forage;
+        const bool lodge = lodgeHome && !fishing && b.stuckTime < 2.5f && flatLen(home->water - tr.position) * voxelSize_ < 25.0; // not if the way is blocked
         if (lodge && flatLen(home->water - tr.position) * voxelSize_ < std::max(0.5f, sp.home.hideDistance)) {
             m.inHome = true;
             ++homeStats_.entered;
             return;
         }
         const dvec3 away = flatLen(tr.position - per.threatPos) > 1e-3 ? glm::normalize(flat(tr.position - per.threatPos)) : forwardOf(tr.yaw);
-        const bool swam = afloat && swimStep(ctx, sp, c, tr, surf, lodge ? home->water : tr.position + away * 5.0 * toV, paddle * 2.4f);
+        // Fleeing: open water away from the danger, a new goal whenever the bank is in the way.
+        const dvec3 from = tr.position + dvec3(0, draft, 0);
+        auto escape = [&] {
+            b.hasTarget = afloat && (pickSwimLeg(ctx, tr.position + away * 7.0 * toV, from, 7.0, minDepth, rng.next(), b.target) ||
+                                     pickSwimLeg(ctx, tr.position, from, 10.0, minDepth, rng.next(), b.target));
+        };
+        if (!lodge && !fishing && (!b.hasTarget || flatLen(b.target - tr.position) * voxelSize_ < 0.5)) escape();
+        const dvec3 goal = lodge ? home->water : fishing ? tr.position + forwardOf(tr.yaw + std::sin(static_cast<float>(ctx.time) * 1.7f + static_cast<float>(c.seed % 7))) * 3.0 * toV
+                                                         : b.hasTarget ? b.target : tr.position + away * 5.0 * toV;
+        const bool swam = afloat && swimStep(ctx, sp, c, tr, surf, goal, paddle * (fishing ? 1.5f : 2.4f));
         if (!swam) {
             b.stuckTime += dt;
-            tr.yaw = wrapAngle(tr.yaw + (((c.seed >> 4) & 1) ? 2.5f : -2.5f) * dt); // along the bank
+            if (fishing) tr.yaw = wrapAngle(tr.yaw + (((c.seed >> 4) & 1) ? 2.5f : -2.5f) * dt); // along the bank
+            else if (!lodge) escape();
         }
         if (afloat) tr.position.y = surf - draft;
-        if (!afloat || b.rushTime > 14.0f || (a.type != ActionType::Flee && b.rushTime > 4.0f)) m.mode = afloat ? Motion::Mode::Water : Motion::Mode::Ground;
+        if (fishing && afloat && b.rushTime > m.hopIn) { // up again, often with a fish
+            m.mode = Motion::Mode::Water;
+            playSound(reg, e, "splash");
+            if (rng.chance(0.45f)) m.chew = rng.range(7.0f, 14.0f);
+            b.pauseIn = m.chew + rng.range(1.0f, 4.0f);
+            return;
+        }
+        if (!afloat || b.rushTime > 14.0f || (a.type != ActionType::Flee && !fishing && b.rushTime > 4.0f)) {
+            m.mode = afloat ? Motion::Mode::Water : Motion::Mode::Ground;
+            b.hasTarget = false;
+        }
         return;
     }
+    if (a.type == ActionType::Flee || a.type == ActionType::Alert) m.chew = 0; // drops the fish
     if (afloat) {
         m.mode = Motion::Mode::Water;
-        tr.position.y = surf - draft;
+        const bool upright = m.chew > 0 || (a.type == ActionType::Hunt && b.eatIn > 0); // eating: treading water up to the chest
+        tr.position.y = surf - draft * (upright ? 2.1 : 1.0);
     } else m.mode = Motion::Mode::Ground;
     if (b.pauseIn > 0) b.pauseIn -= dt;
     auto moveTo = [&](dvec3 goal, float swimSpeed, float walkSpeed) {
@@ -1880,7 +1946,7 @@ void CreatureSystem::actSwimmer(entt::registry& reg, const CreatureContext& ctx,
     if (a.type == ActionType::Flee) {
         if (afloat) {
             // Adults warn the family with a slap of the tail; kits just go under.
-            if (c.age != Age::Baby && per.sensed > 0.15f) {
+            if (c.age != Age::Baby && per.sensed > 0.15f && sp.sounds.contains("slap")) {
                 m.strike = 0.6f;
                 playSound(reg, e, "slap");
             } else {
@@ -1895,6 +1961,7 @@ void CreatureSystem::actSwimmer(entt::registry& reg, const CreatureContext& ctx,
     }
     if (toHome) {
         if (flatLen(home->water - tr.position) * voxelSize_ < std::max(0.5f, sp.home.hideDistance)) {
+            if (!sp.home.hide) return;
             m.mode = Motion::Mode::Hidden;
             m.inHome = true;
             ++homeStats_.entered;
@@ -1915,6 +1982,59 @@ void CreatureSystem::actSwimmer(entt::registry& reg, const CreatureContext& ctx,
     if (a.type == ActionType::Alert) {
         const dvec3 to = flat(per.threatPos - tr.position);
         if (flatLen(to) > 1e-3) tr.yaw = turnTowards(tr.yaw, yawOf(to), 1.5f * dt);
+        return;
+    }
+    if (m.chew > 0) { // treading water or sitting on the bank with the fish in the paws
+        m.chew -= dt;
+        return;
+    }
+    if (a.type == ActionType::Hunt) {
+        // Frogs, ducklings, mice: swims or runs them down; what dives or hides is lost.
+        if (b.eatIn > 0) {
+            b.eatIn -= dt;
+            if (b.eatIn <= 0) b.actionTime = b.actionDuration;
+            return;
+        }
+        const entt::entity prey = per.prey;
+        const bool gone = prey == entt::null || !reg.valid(prey) || reg.get<Creature>(prey).caught;
+        if (gone || b.rushTime > sp.diet.rushTime || b.stuckTime > 2.0f) {
+            b.huntPause = gone ? 8.0f : 18.0f;
+            b.actionTime = b.actionDuration;
+            return;
+        }
+        const dvec3 to = reg.get<Transform>(prey).position;
+        const double dist = flatLen(to - tr.position) * voxelSize_;
+        if (dist < sp.diet.catchDistance && std::abs(to.y - tr.position.y) < 1.0 * toV) {
+            catchPrey(reg, e, prey);
+            return;
+        }
+        const bool rush = dist < sp.diet.pounce;
+        if (rush) b.rushTime += dt;
+        if (!moveTo(to, paddle * (rush ? 2.2f : 1.1f), rush ? sp.speed(Gait::Run) : walk)) b.stuckTime += dt;
+        return;
+    }
+    if (a.slide) {
+        // Up the bank, then down on the belly into the water, again and again.
+        if (m.sliding) {
+            if (afloat || !waddleStep(ctx, sp, c, tr, m, m.slideTo, 2.4f)) {
+                m.sliding = b.hasTarget = false;
+                b.pauseIn = rng.range(1.5f, 5.0f);
+            }
+            return;
+        }
+        if (b.pauseIn > 0) return;
+        if (!b.hasTarget) {
+            b.hasTarget = m.hasWater && findSlide(ctx, m.water, rng.next(), b.target, m.slideTo);
+            b.stuckTime = 0;
+            if (!b.hasTarget) b.actionTime = b.actionDuration; // flat banks here
+            return;
+        }
+        b.stuckTime += dt;
+        if (flatLen(b.target - tr.position) * voxelSize_ < 0.35) {
+            m.sliding = true;
+            playSound(reg, e, "slide");
+        } else if (b.stuckTime > 30.0f) b.hasTarget = false;
+        else moveTo(b.target, paddle, walk);
         return;
     }
     if (a.type == ActionType::Forage && a.tree) {
@@ -1970,6 +2090,13 @@ void CreatureSystem::actSwimmer(entt::registry& reg, const CreatureContext& ctx,
         return;
     }
     const bool there = flatLen(b.target - tr.position) * voxelSize_ < 0.3;
+    if (there && a.dive && afloat && depth >= minDepth) {
+        m.mode = Motion::Mode::Hidden;
+        b.rushTime = b.stuckTime = 0;
+        m.hopIn = rng.range(4.0f, 9.0f); // length of the dive
+        b.hasTarget = false;
+        return;
+    }
     if (there || !(afloat ? swimStep(ctx, sp, c, tr, surf, b.target, paddle) : waddleStep(ctx, sp, c, tr, m, b.target, walk))) {
         b.hasTarget = false;
         b.pauseIn = rng.range(0.3f, 2.0f);
