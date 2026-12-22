@@ -826,7 +826,7 @@ private:
     float fallPoiDrop_ = 1e9f;                 // voxels: falls at least this high are points of interest
     MaterialId springRimMat_ = AIR, springBedMat_ = AIR; // rim and bed rock of a karst spring pot (D-G14)
     float springPoiRadius_ = 1e9f;             // voxels: springs at least this wide are points of interest
-    int wetlandBiome_ = -1, shoreBiome_ = -1;
+    int wetlandBiome_ = -1, shoreBiome_ = -1, floodplainBiome_ = -1;
     float shoreHeight_ = 0, bogPoolDepth_ = 0, bogPoolSlope_ = 0.1f;
     float oceanDepthScale_ = 1.0f;
 

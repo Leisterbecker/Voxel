@@ -27,6 +27,30 @@
       ]
     },
     {
+      "name": "floodplain", "label": "Flussaue", "mapColor": "#2fb39a", "special": "floodplain", "from": ["meadow", "forest", "birch_forest", "taiga"],
+      "//": "Flat ground along larger rivers (D-G28): groves of willow, alder and maple, tall wet meadows between them.",
+      "surface": "grass", "subsurface": "dirt", "underwater": "lakebed", "path": "trail",
+      "strata": ["stone", "stone_light"], "strataThickness": 2.5,
+      "ground": { "trails": 0.5, "oldPaths": 0.3, "mud": 0.06 },
+      "grass": { "density": 0.8, "maxHeight": 0.8, "tallShare": 0.4, "tallHeight": 1.3, "materials": ["grass_blade", "grass_blade_dark", "sedge"] },
+      "flowers": { "density": 0.05, "materials": ["flower_yellow", "flower_purple", "flower_white", "flower_pink"] },
+      "vegetation": [
+        { "layer": "large", "structure": "willow", "density": 0.16, "cluster": 60, "clump": 0.85 },
+        { "layer": "large", "structure": "alder", "density": 0.2, "cluster": 60, "clump": 0.85 },
+        { "layer": "large", "structure": "maple", "density": 0.1, "cluster": 60, "clump": 0.85 },
+        { "layer": "large", "structure": "oak_old", "density": 0.02 },
+        { "layer": "small", "structure": "bush_large", "density": 0.06, "cluster": 40, "clump": 0.7 },
+        { "layer": "small", "structure": "bush", "density": 0.05, "cluster": 40, "clump": 0.7 },
+        { "layer": "floor", "structure": "sedges", "density": 0.08 },
+        { "layer": "floor", "structure": "reeds", "density": 0.06 },
+        { "layer": "floor", "structure": "cattails", "density": 0.05 },
+        { "layer": "floor", "structure": "lily_pads", "density": 0.08 },
+        { "layer": "floor", "structure": "fern", "density": 0.03 },
+        { "layer": "floor", "structure": "log", "density": 0.012 },
+        { "layer": "floor", "structure": "twigs", "density": 0.03 }
+      ]
+    },
+    {
       "name": "shore", "label": "Ufer", "mapColor": "#8cbf73", "special": "shore", "from": ["meadow", "forest", "birch_forest", "taiga", "mountains", "tundra", "krummholz"],
       "//": "Banks of rivers, lakes and ponds (up to shoreHeight above the water).",
       "surface": "grass", "subsurface": "dirt", "underwater": "lakebed", "cliff": "stone",
@@ -436,7 +460,7 @@
     }
   ],
   "landscapes": {
-    "//": "Landscape regions with character (D-G23, docs/ideas/landschaftscharakter.md): the world (with the planet map) is split into irregular regions; each draws one type from the climate at its seed (temperature = annual mean deg C at the land height, precipitation mm/a, elevation m; [lo, hi, soft edge]). weight = rarity (1 common, ~0.35 occasional, ~0.1 rare, ~0.03 very rare), size = region size factor, cohesion = how often neighbours take over the type (big landscapes). provinceKm/provinceContrast: every type has a smooth preference field of that size, so types gather in provinces instead of an even patchwork. cellKm: mean seed spacing; sizeSpread/sizeRange: log-normal seed weights; border: width range of the transitions (m); warp: border meander (share of a cell at 1.5 and 0.3 cells). effects: biomes = biome swaps (patches of `scale` m covering `share` of the area where a climate biome in `from` becomes `to`), vegetation = species factors at the same total cover (dominance), cover = total density factor per layer, add = extra species per biome, patches = area factor of micro-biomes, places = chance factor of points of interest, sandShare = share of sand plains, age = stand age shift, water = Gewaesserstil (D-G26): Faktoren auf die Regeln der Hydrologie - lakes (Anteil der Becken mit See), compact (Mindest-Kompaktheit grosser Seen, klein = lange Rinnenseen), breach (Durchbruchtiefe kleiner Senken, klein = mehr Weiher und Moore), ponds (Weiher), streams (noetiges Einzugsgebiet eines Bachs, gross = Trockentaeler), springs (Karstquellen), wet (Naesse verlandeter Senken), silt (0..1: grosse Becken verlanden statt durchbrochen), kettles (Tiefe der Toteis-Mulden in m, worldgen.json kettles), fen (0..1: flache Talniederungen mit viel Abfluss werden Niedermoor/Bruch).",
+    "//": "Landscape regions with character (D-G23, docs/ideas/landschaftscharakter.md): the world (with the planet map) is split into irregular regions; each draws one type from the climate at its seed (temperature = annual mean deg C at the land height, precipitation mm/a, elevation m; [lo, hi, soft edge]). weight = rarity (1 common, ~0.35 occasional, ~0.1 rare, ~0.03 very rare), size = region size factor, cohesion = how often neighbours take over the type (big landscapes). provinceKm/provinceContrast: every type has a smooth preference field of that size, so types gather in provinces instead of an even patchwork. cellKm: mean seed spacing; sizeSpread/sizeRange: log-normal seed weights; border: width range of the transitions (m); warp: border meander (share of a cell at 1.5 and 0.3 cells). effects: biomes = biome swaps (patches of `scale` m covering `share` of the area where a climate biome in `from` becomes `to`), vegetation = species factors at the same total cover (dominance), cover = total density factor per layer, add = extra species per biome, patches = area factor of micro-biomes, places = chance factor of points of interest, sandShare = share of sand plains, age = stand age shift, water = Gewaesserstil (D-G26): Faktoren auf die Regeln der Hydrologie - lakes (Anteil der Becken mit See), compact (Mindest-Kompaktheit grosser Seen, klein = lange Rinnenseen), breach (Durchbruchtiefe kleiner Senken, klein = mehr Weiher und Moore), ponds (Weiher), streams (noetiges Einzugsgebiet eines Bachs, gross = Trockentaeler), springs (Karstquellen), wet (Naesse verlandeter Senken), silt (0..1: grosse Becken verlanden statt durchbrochen), kettles (Tiefe der Toteis-Mulden in m, worldgen.json kettles), fen (0..1: flache Talniederungen mit viel Abfluss werden Niedermoor/Bruch), bog (0..1: Anteil weiter Moore auf sanftem Gelaende, worldgen.json bogs), flood (Breite der Flussauen).",
     "enabled": true,
     "cellKm": 7.0,
     "jitter": 0.8,
@@ -487,7 +511,7 @@
           "places": { "erratic_field": 1.5, "erratic_giant": 1.5, "charcoal_site": 1.4 } } },
       { "name": "heath", "label": "Heide", "mapColor": "#a5708f", "weight": 0.35, "size": 0.85,
         "temperature": [4, 12, 1.5], "precipitation": [450, 1100, 100],
-        "effects": { "sandShare": 0.5, "water": { "ponds": 2, "breach": 0.7, "wet": 1.2 },
+        "effects": { "sandShare": 0.5, "water": { "ponds": 2, "breach": 0.7, "wet": 1.2, "bog": 0.1 },
           "biomes": [ { "from": ["forest", "birch_forest"], "to": "meadow", "share": 0.6, "scale": 500 },
                       { "from": ["taiga"], "to": "heath", "share": 0.6, "scale": 500 },
                       { "from": ["meadow"], "to": "dry_grassland", "share": 0.45, "scale": 300 } ],
@@ -508,14 +532,14 @@
           "places": { "charcoal_site": 1.3, "hunting_stand": 1.3, "rock_needle": 1.5 } } },
       { "name": "birch_lands", "label": "Birkenland", "mapColor": "#b9c98a", "weight": 0.5,
         "temperature": [-3, 7, 1.5],
-        "effects": { "water": { "lakes": 2, "ponds": 2, "breach": 0.6, "wet": 1.3, "kettles": 6 },
+        "effects": { "water": { "lakes": 2, "ponds": 2, "breach": 0.6, "wet": 1.3, "kettles": 6, "bog": 0.12 },
           "biomes": [ { "from": ["forest", "taiga"], "to": "birch_forest", "share": 0.6, "scale": 500 } ],
           "vegetation": { "birch": 3 },
           "add": [ { "biomes": ["taiga"], "structure": "birch", "layer": "large", "density": 0.15 } ],
           "patches": { "blueberry_floor": 1.5, "heath": 1.5 } } },
       { "name": "pine_taiga", "label": "Kiefern-Flechtentaiga", "mapColor": "#8a8a5a", "weight": 0.8,
         "temperature": [-10, 3, 1.5], "precipitation": [150, 650, 60],
-        "effects": { "sandShare": 0.5, "water": { "lakes": 3, "compact": 0.5, "ponds": 2.5, "breach": 0.5, "kettles": 10 },
+        "effects": { "sandShare": 0.5, "water": { "lakes": 3, "compact": 0.5, "ponds": 2.5, "breach": 0.5, "kettles": 10, "bog": 0.15 },
           "vegetation": { "pine": 5, "spruce": 0.4, "spruce_small": 0.4, "alder": 0.5, "juniper": 2 },
           "patches": { "heath": 3, "mossy_boulders": 0.5 } } },
       { "name": "old_growth", "label": "Urwaldrest", "mapColor": "#24502c", "weight": 0.06, "size": 0.55, "cohesion": 0.3,
@@ -547,7 +571,7 @@
         "temperature": [-2, 13, 1.5], "precipitation": [600, 5000, 100], "elevation": [-100, 700, 100],
         "//": "Weite nasse Niederungen: grosse Becken verlanden zu Mooren, Erlen- und Birkenbruch, wenige offene Seen, viele Moorweiher.",
         "effects": {
-          "water": { "lakes": 0.35, "breach": 0.15, "ponds": 1.5, "wet": 1.9, "silt": 1.0, "kettles": 5, "fen": 1.4 },
+          "water": { "lakes": 0.35, "breach": 0.15, "ponds": 1.5, "wet": 1.9, "silt": 1.0, "kettles": 5, "fen": 1.4, "bog": 0.42, "flood": 1.3 },
           "biomes": [ { "from": ["forest", "taiga"], "to": "birch_forest", "share": 0.5, "scale": 500 } ],
           "vegetation": { "alder": 4, "birch": 2.5, "willow": 3, "spruce_small": 0.8, "beech": 0.3, "beech_young": 0.3, "oak": 0.5,
                           "fern": 1.6, "fern_large": 1.4, "sedges": 2, "log": 1.5, "snag": 2 },
@@ -557,7 +581,7 @@
         "temperature": [1, 16, 1.5], "elevation": [380, 2400, 120],
         "//": "Kalkhochflaeche: kaum Oberflaechenwasser, Trockentaeler, Quelltoepfe am Hangfuss, Wacholderheiden und Trockenrasen.",
         "effects": {
-          "water": { "lakes": 0.05, "breach": 2.5, "ponds": 0.1, "streams": 5, "springs": 4, "wet": 0.3 },
+          "water": { "lakes": 0.05, "breach": 2.5, "ponds": 0.1, "streams": 5, "springs": 4, "wet": 0.3, "flood": 0.4 },
           "biomes": [ { "from": ["meadow"], "to": "dry_grassland", "share": 0.55, "scale": 400 },
                       { "from": ["taiga", "birch_forest"], "to": "forest", "share": 0.5, "scale": 600 } ],
           "vegetation": { "beech": 1.8, "beech_young": 1.5, "pine": 1.3, "juniper": 4, "spruce_small": 0.5, "alder": 0.2, "willow": 0.2 },

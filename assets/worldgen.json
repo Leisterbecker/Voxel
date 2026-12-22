@@ -79,6 +79,18 @@
       "minArea": 0.5, "minDepth": 5.0, "deepDepth": 25.0, "maxDepth": 160.0, "minRain": 0.45, "keep": [0.15, 0.35],
       "minCompact": 0.15, "carveMax": 20.0, "carveSlope": 0.002, "reach": 96.0
     },
+    "shores": {
+      "//": "Flache Seeufer (D-G28): Inselchen unter minIsland m2 in grossen Seen werden Untiefen (shoalDepth m, Schilf), Restpfuetzen unter minPond m2 daneben Sumpf; wo das Gelaende im Mittel (bogs.radius) weniger als band m vom Spiegel abweicht, werden die Huegel um den Anteil damp gedaempft.",
+      "minIsland": 6000, "minPond": 8000, "shoalDepth": 0.5, "band": 9, "damp": 0.85
+    },
+    "bogs": {
+      "//": "Moore als Landschaft (D-G28): wo der Landschaftsraum water.bog hat, werden Flecken von scale m auf sanftem Gelaende (slope: voll bis keins) auf ihr Mittel ueber radius m eingeebnet und nass.",
+      "scale": 1400, "radius": 100, "slope": [0.03, 0.09]
+    },
+    "floodplain": {
+      "//": "Flussauen (D-G28): ab area km2 Einzugsgebiet und hoechstens maxSlope Wassergefaelle wird der Boden bis width m (halbe Breite, klein bis gross) beiderseits auf height m ueber dem Fluss eingeebnet, wenn er hoechstens rise m darueber liegt (voll bis keins). Altarme: Hufeisen mit oxbowRadius m, Chance je Flusszelle (8 m).",
+      "area": 1.5, "width": [35, 160], "height": 0.8, "rise": [3, 9], "maxSlope": 0.012, "oxbowChance": 0.05, "oxbowRadius": [22, 55]
+    },
     "alpine": {
       "//": "Hochgebirge (D-G27): Faktoren auf den Gewaesserstil (wie biomes.json water) nach der Rauheit des Berglands: Schmelzwasser haelt Seen auch bei wenig Niederschlag (minRain), lange schmale Trogseen (compact), Karseen (ponds, breach).",
       "ruggedness": [0.5, 0.8], "lakes": 2.5, "compact": 0.3, "breach": 0.5, "ponds": 2.0, "minRain": 0.15
