@@ -1134,6 +1134,7 @@ private:
     struct RockType {
         std::vector<MaterialId> strata;
         float thickness = 25.0f, wave = 0.0f, fold = 0.0f, foldScale = 1.0f; // voxels
+        float fault = 0.0f, faultScale = 1.0f; // voxels: throw of the faults and distance between them
         float cliffSlope = 1.0f;      // factor on the biome's cliffSlope: brittle rock shows on gentler slopes
         std::vector<MaterialId> beach;    // sand or shingle on its beaches (D-G34), empty = the biome's
         MaterialId stones[3] = {0, 0, 0}; // loose stones and boulders: replaces stone, stone_dark, stone_light
@@ -1159,6 +1160,18 @@ private:
     RockRelief rockRelief(const LandMix& m) const;
     int rockPick(const LandMix& m, double x, double z) const;
     float rockShift(const RockType& r, float strataNoise, double x, double z) const;
+    // Beds of the local rock along one column, called with rising heights (D-G32): formations of uneven thickness, each
+    // massive or divided into few or many beds of its main rock and a companion.
+    struct Bedding {
+        const RockType* rock = nullptr;
+        double x = 0, z = 0;
+        int step = 1;
+        float lo = 1.0f, hi = 0.0f; // current formation
+        i64 id = 0;
+        int beds = 1;
+        MaterialId main = 0, other = 0;
+    };
+    MaterialId bedAt(Bedding& b, float y) const;
     void rockColumns(Column& col, i64 x0, i64 z0, int step) const;
 
     // Forest stands (D-G31, Stands.cpp, biomes.json "stands"): mosaic of stands with a dominant species.

@@ -837,5 +837,9 @@ sahen gleich aus. `Coast.cpp`, Zahlen in `worldgen.json` → `coast`, Küstenfor
 - Die Klippenhöhe zählt nicht als Berg, ein abgeflachter Strand bleibt Strand (`Composed::lift`). `shapeSea` (D-U5) läuft danach auf
   der neuen Tiefe; Bewuchs, Riffe und Wracks verteilen sich dadurch über mehrere Kilometer.
 - Werkzeug `docs/history/worldgen/tools/coasts.cpp` (nächste Küste je Gestein, Tiefenprofile), Szene `scenes/coast.json`.
-- Kosten: Chunks und Speicher wie vorher (Messrauschen). Ohne Planetenkarte sind die erzeugten Chunks bitgleich.
+- **Klippen und Höhlen**: Die Wandbemalung der Höhlen färbte auch die Außenseite hoher Klippen bunt; offene Außenwände bleiben jetzt Fels.
+- **Schichten unregelmäßiger** (Wunsch des Nutzers: „etwas zu gleichmäßig“; `bedAt` in `Geology.cpp`): Schichten liegen in Formationen von
+  rund sechs Schichtdicken, jede fünfte massig, die meisten mit wenigen Bänken, manche fein gebankt. Dicken sind ungleich,
+  Formationen schwellen seitlich an und keilen aus, Verwerfungen (`fault`) versetzen sie um einige Meter.
+- Kosten: Chunks rund 5 % langsamer, Speicher gleich. Ohne Planetenkarte sind die erzeugten Chunks bitgleich.
 - Offen: Fjorde (das Bergland läuft zur Küste hin aus), Flussdeltas und Trichtermündungen, Gezeiten.

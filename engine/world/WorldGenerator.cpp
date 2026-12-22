@@ -2387,7 +2387,8 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
             else if (col->slope[ci] > biome.cliffSlope * (rock ? rock->cliffSlope : 1.0f)) surfaceMat = subMat = biome.cliff, cliff = true;
             else if (rock && !rock->beach.empty() && col->biome[ci] == beachBiome_) // sand or shingle of the local rock (D-G34)
                 surfaceMat = subMat = rock->beach[hash2(static_cast<i64>(std::floor((vnoise(origin.x + x * step, origin.z + z * step, 9.0f / voxelSize_, 0xC0B4) + 1.0f) * 2.5f)), 0, 0xC0B5) % rock->beach.size()];
-            const float strataWarp = rock ? col->strata[ci] : col->strata[ci] * biome.strataThickness * 1.5f;
+            Bedding bedding{rock, static_cast<double>(origin.x + x * step), static_cast<double>(origin.z + z * step), step};
+            const float strataWarp = rock ? col->strata[ci] + 1.4f * (hashToFloat(hash2(origin.x + x * step, origin.z + z * step, 0xBED7)) - 0.5f) : col->strata[ci] * biome.strataThickness * 1.5f;
             const float strataThickness = rock ? rock->thickness : biome.strataThickness;
             const std::vector<MaterialId>& strata = rock ? rock->strata : biome.strata;
             // Lowest ground beside this column: above it the rock faces the open air on the side (D-G34).
@@ -2422,6 +2423,7 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                 } else {
                     const float depth = h - wy;
                     auto layer = [&] {
+                        if (rock && depth <= foldDepth) return bedAt(bedding, wy + strataWarp);
                         const float k = depth > foldDepth ? wy / deepThickness : (wy + strataWarp) / strataThickness;
                         return strata[hash2(static_cast<i64>(std::floor(k)), 0, 0x57A7A) % strata.size()];
                     };

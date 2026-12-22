@@ -37,6 +37,7 @@ void WorldGenerator::loadGeology(const nlohmann::json& def, const nlohmann::json
         r.thickness = std::max(e.value("thickness", 2.5f) * toVox, 1.0f);
         r.wave = e.value("wave", 1.5f) * r.thickness;
         if (e.contains("fold")) r.fold = e["fold"].at(0).get<float>() * toVox, r.foldScale = e["fold"].at(1).get<float>() * toVox;
+        if (e.contains("fault")) r.fault = e["fault"].at(0).get<float>() * toVox, r.faultScale = e["fault"].at(1).get<float>() * toVox;
         r.badlands = e.value("badlands", false);
         r.mesas = e.value("mesas", 0.0f);
         r.cliffSlope = e.value("cliffSlope", 1.0f);
@@ -181,7 +182,42 @@ int WorldGenerator::rockTypeAt(double x, double z) const { return rockMap_ ? roc
 float WorldGenerator::rockShift(const RockType& r, float strataNoise, double x, double z) const {
     float s = strataNoise * r.wave;
     if (r.fold > 0.0f) s += r.fold * (0.8f * vnoise(x, z, r.foldScale, 0xF01D) + 0.2f * vnoise(x, z, r.foldScale * 0.3f, 0xF01E));
+    if (r.fault > 0.0f) {
+        // Faults: blocks of crust slipped against each other, the layers break off and go on higher or lower.
+        const double wx = x + 0.12 * r.faultScale * vnoise(x, z, r.faultScale * 0.6f, 0xFA17), wz = z + 0.12 * r.faultScale * vnoise(x, z, r.faultScale * 0.6f, 0xFA18);
+        const i64 a = static_cast<i64>(std::floor((wx * 0.927 + wz * 0.375) / r.faultScale));
+        const i64 b = static_cast<i64>(std::floor((wz * 0.848 - wx * 0.53) / (r.faultScale * 1.9)));
+        s += r.fault * 2.0f * (hashToFloat(hash2(a, b, 0xFA19)) - 0.5f);
+    }
     return s;
+}
+
+MaterialId WorldGenerator::bedAt(Bedding& b, float y) const {
+    const RockType& r = *b.rock;
+    if (y < b.lo || y >= b.hi) {
+        const float F = r.thickness * 6.0f;
+        // Border below formation i: uneven spacing, drifting sideways so that formations swell and thin out.
+        auto border = [&](i64 i) {
+            return F * (static_cast<float>(i) + 0.6f * (hashToFloat(hash2(i, 1, 0xBED1)) - 0.5f) +
+                        0.17f * vnoise(b.x, b.z, 130.0f / voxelSize_, 0xBED2 + static_cast<u64>(i) * 7));
+        };
+        i64 i = static_cast<i64>(std::floor(y / F));
+        if (y < border(i)) --i;
+        else if (y >= border(i + 1)) ++i;
+        b.id = i, b.lo = border(i), b.hi = border(i + 1);
+        const u64 h = hash2(i, 2, 0xBED3);
+        const float u = hashToFloat(h);
+        // One in five is a single massive bank, most have a few beds, some are finely banded.
+        b.beds = u < 0.2f ? 1 : u < 0.72f ? 2 + static_cast<int>(hashToFloat(hashCombine(h, 1)) * 5.0f) : 8 + static_cast<int>(hashToFloat(hashCombine(h, 1)) * 14.0f);
+        b.beds = std::clamp(b.beds, 1, std::max(1, static_cast<int>((b.hi - b.lo) / (1.5f * static_cast<float>(b.step)))));
+        b.main = r.strata[hashCombine(h, 2) % r.strata.size()], b.other = r.strata[hashCombine(h, 3) % r.strata.size()];
+    }
+    if (b.beds == 1) return b.main;
+    const float t = (y - b.lo) / (b.hi - b.lo) * static_cast<float>(b.beds);
+    i64 j = static_cast<i64>(std::floor(t));
+    if (t - static_cast<float>(j) < 0.75f * hashToFloat(hash2(b.id, j, 0xBED4))) --j; // beds between a quarter and almost two units thick
+    const float k = hashToFloat(hash2(b.id, j, 0xBED5));
+    return k < 0.52f ? b.main : k < 0.93f ? b.other : r.strata[hash2(b.id, j, 0xBED6) % r.strata.size()];
 }
 
 // Rock per column of a chunk: the mix at the corners (shared with the neighbours), bilinear weights in between.
