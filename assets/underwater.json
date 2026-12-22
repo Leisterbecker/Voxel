@@ -1,27 +1,85 @@
 {
  "//": "Unterwasser (D-U1, docs/UNDERWATER.md): alles unter dem Wasserspiegel von Meer, Seen und Flüssen. Gelesen von engine/world/Underwater.cpp.",
-  "media": {
-    "//": "Wasser als Medium (D-R19): absorb = verschluckter, scatter = gestreuter Anteil je m (rot, grün, blau). Sichtweite ≈ 4 / (absorb + scatter) der klarsten Farbe. Auswahl: Seecharakter (lakes.characters), sonst Biom der Wasserspalte, sonst Gewässerart.",
-    "types": {
-      "alpine": { "absorb": [0.30, 0.055, 0.025], "scatter": [0.04, 0.09, 0.14] },
-      "lake": { "absorb": [0.36, 0.095, 0.050], "scatter": [0.07, 0.115, 0.155] },
-      "river": { "absorb": [0.40, 0.115, 0.070], "scatter": [0.13, 0.19, 0.22] },
-      "bog": { "absorb": [0.75, 1.150, 1.900], "scatter": [0.30, 0.26, 0.17] },
-      "sea": { "absorb": [0.38, 0.105, 0.048], "scatter": [0.14, 0.25, 0.36] }
-    },
-    "river": "river",
-    "lake": "lake",
-    "sea": "sea",
-    "characters": { "klar": "alpine", "moor": "bog" },
-    "biomes": {
-      "wetland": "bog",
-      "snow": "alpine",
-      "mountains": "alpine",
-      "krummholz": "alpine",
-      "tundra": "alpine",
-      "glacier": "alpine"
-    }
+ "media": {
+  "//": "Wasser als Medium (D-R19): absorb = verschluckter, scatter = gestreuter Anteil je m (rot, grün, blau). Sichtweite ≈ 4 / (absorb + scatter) der klarsten Farbe. Auswahl: Seecharakter (lakes.characters), sonst Biom der Wasserspalte, sonst Gewässerart.",
+  "types": {
+   "alpine": {
+    "absorb": [
+     0.3,
+     0.055,
+     0.025
+    ],
+    "scatter": [
+     0.04,
+     0.09,
+     0.14
+    ]
+   },
+   "lake": {
+    "absorb": [
+     0.36,
+     0.095,
+     0.05
+    ],
+    "scatter": [
+     0.07,
+     0.115,
+     0.155
+    ]
+   },
+   "river": {
+    "absorb": [
+     0.4,
+     0.115,
+     0.07
+    ],
+    "scatter": [
+     0.13,
+     0.19,
+     0.22
+    ]
+   },
+   "bog": {
+    "absorb": [
+     0.75,
+     1.15,
+     1.9
+    ],
+    "scatter": [
+     0.3,
+     0.26,
+     0.17
+    ]
+   },
+   "sea": {
+    "absorb": [
+     0.34,
+     0.075,
+     0.035
+    ],
+    "scatter": [
+     0.05,
+     0.08,
+     0.11
+    ]
+   }
   },
+  "river": "river",
+  "lake": "lake",
+  "sea": "sea",
+  "characters": {
+   "klar": "alpine",
+   "moor": "bog"
+  },
+  "biomes": {
+   "wetland": "bog",
+   "snow": "alpine",
+   "mountains": "alpine",
+   "krummholz": "alpine",
+   "tundra": "alpine",
+   "glacier": "alpine"
+  }
+ },
  "bed": {
   "//": "Bodenmaterial unter Wasser: Fluss, See (inkl. Altarme), sonst (Meer, Bach am Meer) je Oberflächenbiom; Mikrobiome erben vom Biom.",
   "river": "riverbed",
@@ -1004,9 +1062,165 @@
     40
    ],
    "density": 0.001
+  },
+  {
+   "structure": "uw_cog_wreck",
+   "in": [
+    "sand",
+    "misch"
+   ],
+   "depth": [
+    5,
+    60
+   ],
+   "density": 0.00012,
+   "layer": "large",
+   "find": "Wrack einer Kogge"
+  },
+  {
+   "structure": "uw_longship_wreck",
+   "in": [
+    "sand",
+    "misch",
+    "riff"
+   ],
+   "depth": [
+    3,
+    40
+   ],
+   "density": 8e-05,
+   "layer": "large",
+   "find": "Wrack eines Langschiffs"
+  },
+  {
+   "structure": "uw_cargo",
+   "in": [
+    "sea"
+   ],
+   "depth": [
+    3,
+    80
+   ],
+   "density": 0.0003,
+   "layer": "large",
+   "find": "Treibgut"
+  },
+  {
+   "structure": "uw_cargo",
+   "in": [
+    "klar",
+    "sand"
+   ],
+   "depth": [
+    2,
+    30
+   ],
+   "density": 0.0001,
+   "layer": "large",
+   "find": "Treibgut"
+  },
+  {
+   "structure": "uw_rowboat",
+   "in": [
+    "lake"
+   ],
+   "depth": [
+    1.5,
+    20
+   ],
+   "density": 0.0004,
+   "layer": "large",
+   "find": "Versunkener Kahn"
+  },
+  {
+   "structure": "uw_rowboat",
+   "in": [
+    "river"
+   ],
+   "depth": [
+    1.2,
+    5
+   ],
+   "density": 0.0003,
+   "layer": "large",
+   "find": "Versunkener Kahn"
+  },
+  {
+   "structure": "uw_tower_ruin",
+   "in": [
+    "sea"
+   ],
+   "depth": [
+    3,
+    30
+   ],
+   "density": 4e-05,
+   "layer": "large",
+   "emerge": true,
+   "find": "Versunkener Turm"
+  },
+  {
+   "structure": "uw_tower_ruin",
+   "in": [
+    "klar",
+    "sand",
+    "wald"
+   ],
+   "depth": [
+    4,
+    30
+   ],
+   "density": 8e-05,
+   "layer": "large",
+   "emerge": true,
+   "find": "Versunkener Turm"
+  },
+  {
+   "structure": "uw_column_hall",
+   "in": [
+    "riff",
+    "sand"
+   ],
+   "depth": [
+    6,
+    40
+   ],
+   "density": 2e-05,
+   "layer": "large",
+   "find": "Versunkene Säulenhalle"
+  },
+  {
+   "structure": "uw_church_tower",
+   "in": [
+    "klar",
+    "sand",
+    "wald"
+   ],
+   "depth": [
+    8,
+    25
+   ],
+   "density": 2e-05,
+   "layer": "large",
+   "emerge": true,
+   "find": "Kirchturm eines ertrunkenen Dorfs"
+  },
+  {
+   "structure": "uw_treasure_chest",
+   "in": [
+    "sea",
+    "lake"
+   ],
+   "depth": [
+    3,
+    60
+   ],
+   "density": 4e-05,
+   "layer": "small",
+   "find": "Schatztruhe"
   }
  ],
- "//flora": "Unterwasserflora (D-U4): Kandidaten der Vegetationsebenen im Wasser, die das Schilf der Biome frei lässt; in: Seecharaktere, river, sea, lake; depth in m; density je Zelle; cluster m; alongFlow = Modell-+x flussabwärts. Untergetauchte Flora wird am Spiegel abgeschnitten; emerge = darf herausragen (Steine, Stämme).",
+ "//flora": "Unterwasserflora (D-U4): Kandidaten der Vegetationsebenen im Wasser, die das Schilf der Biome frei lässt; in: Seecharaktere, river, sea, lake; depth in m; density je Zelle; cluster m; alongFlow = Modell-+x flussabwärts. Untergetauchte Flora wird am Spiegel abgeschnitten; emerge = darf herausragen (Steine, Stämme). find = Fundort (Wrack, Ruine) mit deutschem Namen, abrufbar über underwaterFindsNear (D-U6).",
  "sea": {
   "//": "Meeresgrund (D-U5): ein Rauschfeld (characterScale m) wählt Felsgrund, Sandgrund oder Mischgrund; steile Hänge sind immer Fels. reef/ripple/dune in m formen den Grund unterhalb von shape.keepTop.",
   "characterScale": 1200,

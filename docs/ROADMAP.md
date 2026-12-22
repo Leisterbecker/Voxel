@@ -392,5 +392,5 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] E0: Unterwassercode und -daten in eigene Dateien (`Underwater.cpp`, `assets/underwater.json`, D-U1), bitgleich
 - [x] E1: Seen und Flüsse unter Wasser: Schaar/Halde, Kolke, vier Seecharaktere, 20 Pflanzen und Funde (D-U2–D-U4)
 - [x] E2: kühles Küstenmeer: Fels-, Sand-, Mischgrund mit Tang, Seegras, Muschelbänken, Riffen, Rippeln (D-U5); Schelf bei worldgen offen
-- [ ] E3: Wracks und versunkene Ruinen
+- [x] E3: Wracks und versunkene Ruinen: Kogge, Langschiff, Kahn, Turm, Säulenhalle, Kirchturm, Treibgut, Schatztruhe; `underwaterFindsNear` (D-U6)
 - [ ] Später: warmes Meer, Tiefe (Seeberge, Gräben, Schlote, Biolumineszenz), Eismeer; Unterwassersicht mit rendering

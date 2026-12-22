@@ -193,6 +193,14 @@
     { "id": "beech_pole", "//": "schlanke Buche im dichten Bestand (D-G31)", "generator": "tree_broadleaf", "variants": 8,
       "params": { "bark": "beech_bark", "leaves": "beech_leaves", "leavesAlt": "beech_leaves_dark", "leavesLight": "beech_leaves_light",
                   "height": [14, 20], "trunkRadius": [0.18, 0.28], "crownRadius": [2.0, 2.9], "crownBase": [0.5, 0.62],
-                  "crownTall": [1.2, 1.4], "lobes": 26, "lobeMin": 0.8, "lobeMax": 1.4, "bend": 0.4, "gnarl": [0.05, 0.15], "burlChance": 0.0 } }
+                  "crownTall": [1.2, 1.4], "lobes": 26, "lobeMin": 0.8, "lobeMax": 1.4, "bend": 0.4, "gnarl": [0.05, 0.15], "burlChance": 0.0 } },
+    { "id": "uw_cog_wreck", "//": "Wrack einer Kogge (D-U6)", "generator": "uw_cog_wreck", "variants": 6, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 0.15 },
+    { "id": "uw_longship_wreck", "//": "Wrack eines Langschiffs mit Drachenkopf (D-U6)", "generator": "uw_longship_wreck", "variants": 6, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 0.15 },
+    { "id": "uw_rowboat", "//": "versunkener Kahn (D-U6)", "generator": "uw_rowboat", "variants": 8, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 0.3 },
+    { "id": "uw_tower_ruin", "//": "versunkener Turmstumpf (D-U6)", "generator": "uw_tower_ruin", "variants": 6, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 0.4 },
+    { "id": "uw_church_tower", "//": "Kirchturm eines ertrunkenen Dorfs (D-U6)", "generator": "uw_church_tower", "variants": 4, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 0.25 },
+    { "id": "uw_column_hall", "//": "versunkene Säulenhalle mit Meeresgöttin (D-U6)", "generator": "uw_column_hall", "variants": 4, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 0.15 },
+    { "id": "uw_treasure_chest", "//": "Schatztruhe (D-U6, selten)", "generator": "uw_treasure_chest", "variants": 4, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 0.5 },
+    { "id": "uw_cargo", "//": "Treibgut: Fässer, Kisten, Anker (D-U6)", "generator": "uw_cargo", "variants": 8, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 0.4 }
   ]
 }
