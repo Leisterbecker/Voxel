@@ -1,8 +1,12 @@
 # Unterwasser
 
-Bereich der Sitzung „Voxel: underwater“ (Branch `underwater`). Stand: Vorschlag zur Abgrenzung, noch nicht vereinbart.
+Bereich der Sitzung „Voxel: underwater“ (Branch `underwater`). Abgrenzung mit worldgen vereinbart (22.12.); mit caves offen.
 
-## Abgrenzung (Vorschlag)
+## Abgrenzung
+
+worldgen (22.12.): einverstanden; Seerosen gehen an underwater, Schilf bleibt bei worldgen. **Die obersten ≈ 1 m unter dem
+Spiegel werden nicht umgeformt** (Schilfgürtel, Untiefen aus D-G28). E0 setzt auf worldgen-PR #109 auf (Auen, Altarme).
+
 
 **worldgen behält** – alles, was *wo* Wasser ist und wie hoch es steht:
 - Planetenkarte: Küstenlinie, grobe Meerestiefe aus der Tektonik (Schelf, Tiefsee, Gräben, Rücken, Inselbögen; 2-km-Raster).
