@@ -82,7 +82,7 @@ int main(int argc, char** argv) {
     std::vector<const CaveForm*> forms;
     const dvec3 lo(X * 10 - N * 2.5, ground - bottom * 10, Z * 10 - N * 2.5), hi(X * 10 + N * 2.5, ground - top * 10, Z * 10 + N * 2.5);
     gen.formsNear(lo, hi, forms);
-    int all[2] = {}, good[2] = {}, lost[2] = {}, shown = 0;
+    int all[3] = {}, good[3] = {}, lost[3] = {}, shown = 0;
     auto partAt = [&](dvec3 p) { // standing cells within 1.5 m
         std::vector<int> ids;
         const i64vec3 c(glm::floor((p - lo) / 5.0));
@@ -94,16 +94,29 @@ int main(int argc, char** argv) {
         return ids;
     };
     for (const CaveForm* f : forms) {
-        if (f->type != CaveForm::Type::Gallery && f->type != CaveForm::Type::Spiral) continue;
+        const bool window = f->type == CaveForm::Type::Shaft && f->to.y != 0.0; // through the lava belt (D-H9)
+        if (f->type != CaveForm::Type::Gallery && f->type != CaveForm::Type::Spiral && !window) continue;
+        if (window) printf("  cold window at %.1f,%.1f,%.1f, floor %.0f m deep, ledge ends %.0f m deep\n", f->origin.x * 0.1, f->origin.y * 0.1, f->origin.z * 0.1, (ground - f->port.y) * 0.1, (ground - f->to.y) * 0.1);
         if (glm::any(glm::lessThan(f->lo, lo)) || glm::any(glm::greaterThan(f->hi, hi))) continue;
-        const int k = f->type == CaveForm::Type::Spiral;
+        const int k = window ? 2 : f->type == CaveForm::Type::Spiral;
         ++all[k];
-        const auto a = partAt(f->origin), b = partAt(f->to);
+        const auto a = partAt(window ? f->port : f->origin), b = partAt(f->to);
         bool ok = false;
         for (int i : a) ok = ok || std::find(b.begin(), b.end(), i) != b.end();
+        if (window && !ok) { // where the ledge breaks: how far one gets from both ends within the shaft
+            int up = 0, down = H; const i64vec3 c(glm::floor((f->origin - lo) / 5.0)); const int R = int(f->w / 5) + 2;
+            for (int z = -R; z <= R; ++z) for (int x = -R; x <= R; ++x) {
+                if (x * x + z * z > R * R || c.x + x < 0 || c.z + z < 0 || c.x + x >= N || c.z + z >= N) continue;
+                for (int y = 0; y < H; ++y) if (const int id = part[(size_t(c.z + z) * N + c.x + x) * H + y]; id >= 0) {
+                    if (std::find(a.begin(), a.end(), id) != a.end()) up = std::max(up, y);
+                    if (std::find(b.begin(), b.end(), id) != b.end()) down = std::min(down, y);
+                }
+            }
+            printf("  from the floor up to %.1f m, from the top down to %.1f m (absolute height)\n", (lo.y + up * 5) * 0.1, (lo.y + down * 5) * 0.1);
+        }
         good[k] += ok, lost[k] += a.empty() || b.empty();
         if (!ok && ++shown <= 14) printf("  blocked %s w %.1f rise %.1f length %.1f  %zu/%zu  from %.1f,%.1f,%.1f to %.1f,%.1f,%.1f\n", f->label->c_str(), f->w * 0.1, (f->to.y - f->origin.y) * 0.1, glm::length(f->to - f->origin) * 0.1, a.size(), b.size(),
                                           f->origin.x * 0.1, f->origin.y * 0.1, f->origin.z * 0.1, f->to.x * 0.1, f->to.y * 0.1, f->to.z * 0.1);
     }
-    printf("galleries walkable %d of %d (no floor at an end: %d), ramps %d of %d (%d)\n", good[0], all[0], lost[0], good[1], all[1], lost[1]);
+    printf("galleries walkable %d of %d (no floor at an end: %d), ramps %d of %d (%d), cold windows %d of %d (%d)\n", good[0], all[0], lost[0], good[1], all[1], lost[1], good[2], all[2], lost[2]);
 }

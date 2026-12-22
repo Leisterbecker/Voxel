@@ -234,7 +234,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
 ### Planet und Klima (Spezifikation `docs/ideas/planet-klima.md`, vom Nutzer vor Punkt 6–9 gezogen)
 - [x] A1 Planetenkarte: Torus, Plattentektonik, Kruste, Grundhöhe, Breite, Startregion, `--planet-map` (D-G17)
 - [x] A2 Klima je Zelle: Temperatur, Niederschlag, Jahresgang, Windgürtel, Kontinentalität, Regenschatten (D-G18;
-      Monsun/Meeresströmungen offen)
+      Meeresströmungen offen; Monsun im Wetter: D-W30)
 - [x] A3 Umstellung: Grundhöhe und Biomwahl aus der Karte, Höhenabkühlung, Startregion; Biome, Szenen, Bookmarks neu
   - [x] A3a Grundhöhe aus der Karte, Startregion, Senken durchbrechen, Höhenbezug für Wetter (D-G19)
   - [x] A3b Biomwahl aus dem Klima (`climateAt`, Temperatur auf echte Höhe), Baum-/Schneegrenze (D-G20)
@@ -275,7 +275,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [x] C1 Wettersimulation nach dem Klima am Spieler: Temperatur, Jahresgang, Niederschlag, Breite für die Sonne,
         Südhalbkugel, Tropen mit Regen-/Trockenzeit, Fronten nach Windgürtel, echter Temperaturgradient (D-W19)
   - [x] C2 Phänologie und Laubfarben je Ort (`climateAt` statt globalem Klima, Südhalbkugel, immergrün ohne Winter) (D-W20)
-  - [ ] Monsun, Polarnacht-Feinheiten, Tagesgang nach Kontinentalität
+  - [x] Monsun aus der Geografie, Regenzeiten, Tagesgang nach Trockenheit, Meer und Sonnenstand, Nachmittagsschauer (D-W30)
 
 ### Welt mit Charakter (vom Nutzer gewünscht, 2026-12-17; Reihenfolge = Vorschlag)
 Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (Gruppen, Lichtungen, Mikrobiome).
@@ -375,8 +375,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Formenbaukasten: 15 Raumformen (Schlucht mit Felsbrücken, Lavaröhre, Schacht, Riesenkaverne, Labyrinth, Kathedrale,
       Felsnadelwald …) mit Verbindungsgängen und Wendelrampen (D-H6)
 - [x] Leuchtender Himmel aus Kristallen an der Decke mancher großen Hallen, fünf Varianten (D-H7, Wunsch des Nutzers)
-- [ ] Untergrundbiome streng nach Klima, neue Wüstenhöhlen (Sand, Gips, Insektenbau) (Zielbild Abschnitt 11)
-- [ ] Unebener Lavagürtel als Barriere mit seltenen kalten Fenstern, darunter Unterreiche (Abschnitt 11)
+- [x] Untergrundbiome streng nach Klima: Sandhöhlen, Gipshöhlen, Insektenbau, Dschungelkarst (D-H8, Wunsch des Nutzers)
+- [x] Unebener Lavagürtel als Barriere mit kalten Fenstern, Schwefel-, Asche- und Obsidianhöhlen (D-H9, Wunsch des Nutzers)
+- [ ] Unterreiche unter dem Lavagürtel (Abschnitt 11)
 - [ ] Der Schlund: gigantisches Loch an der Oberfläche mit eigenen Zonen (Abschnitt 12)
 - [ ] Riesenkavernen auch in groben LOD-Ebenen
 - [x] Ausgestaltung: 13 Formen über Chunkgrenzen (Tropfsteine, Säulen, Vorhänge, Kristalle, Basaltsäulen, Riesenpilze,

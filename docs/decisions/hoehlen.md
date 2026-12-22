@@ -154,3 +154,33 @@ Leuchtkristalle an der Decke, „aber nicht überall“. `caves.json → forms.s
 - Fünf Leuchtmaterialien `sky_crystal_*`. `inspect` nennt den Himmel. Werkzeug `skymap.cpp` (Decke von unten, Leuchtanteil je Ebene).
 - **Falle beim Testen**: Höhlen gibt es nur bis Ebene 2. Mit `scenes/headless.json` endet Ebene 2 schon nach ≈ 40 m, dahinter steht
   massiver, schwarzer Fels. Große Hallen mit `scenes/headless_caves.json` prüfen; Testszene `scenes/cave_skies.json`.
+
+## D-H8 – Untergrundbiome streng nach Klima
+Entscheidung des Nutzers (2026-12-22): „Klima streng“ – Eis nur in der Kälte, eigene Höhlen für Wüsten. Ersetzt für die
+Schichten über dem Lavagürtel den Grundsatz „unabhängig von oben“ (D-H2).
+- Jede Säule von Regionszellen (220 m) hat eine **Klimaklasse** (`PlanetMap::climateClass`) aus der Planetenkarte, Temperatur auf der
+  echten Geländehöhe (hohe Berge sind also kalt). `regionClimate`, einmal je Säule berechnet und gemerkt.
+- `caves.json → climates` je Untergrundbiom: Faktor je Klima, nicht genannte `other` (sonst 0); ohne Angabe überall 1. Gilt für ganze
+  Regionen, nicht je Voxel; Grenzen verlaufen wie Regionsgrenzen. Ab dem Lavagürtel zählt das Klima nicht mehr.
+- **Neue Biome**: Sandhöhlen (Wüste, etwas Steppe/Savanne), Gipshöhlen, Insektenbau (Savanne, Wüste, etwas Steppe und Regenwald),
+  Dschungelkarst (Regenwald). Eishöhlen nur bei Eis und Tundra, dort bis in die Tiefen Hallen. 23 neue Kammern.
+- **Drei Formen**: Düne (`dune`), Gelege (`eggs`), Wabe (`comb`). 12 neue Materialien.
+- Gemessen (`beltcheck climates`, zwei Orte je Klima): Eis 89 % Eishöhlen nahe der Oberfläche, Tundra 84 %, sonst nirgends; Wüste
+  51 % Sand, 14 % Insektenbau, 7 % Gips.
+
+## D-H9 – Lavagürtel als Barriere, kalte Fenster
+Entscheidung des Nutzers: der Lavagürtel liegt nicht überall gleich tief und ist eine echte Barriere. `caves.json → belt`,
+Code `engine/world/LavaBelt.cpp`:
+- **Tiefe je Ort** (`beltAt`): Oberkante 200–600 m, Dicke 90–220 m in Wellen von einigen Kilometern, bis zu 40 % höher an
+  Plattengrenzen, an seltenen Glutstellen (`hotSpots`) nur 75 m tief.
+- Die Schichten (`layers`) behalten ihre Zahlen; `layerDepth` streckt die echte Tiefe auf ihre Skala. Alles über 60 m bleibt,
+  wo es war. Alle Abfragen gehen über `cavePick`/`carveCave`, Karte, Bewuchs und Chunks sehen dieselbe Lage.
+- **Barriere**: Unter dem Gürtel liegt die Schicht `crust` ohne Höhlen (30 m, Grenzen verwellt). Raumformen und Gänge, die sie
+  berühren würden, entstehen nicht (`beltSide`). Gemessen an drei Orten: überall mindestens 23 m geschlossener Fels. Graben geht weiterhin.
+- **Kalte Fenster**: höchstens eins je 2,2 × 2,2 km (`windows`). Ein Schacht (Radius 9–14 m) mit breitem Wendelsims führt vom Abgrund
+  durch Gürtel und Kruste; die Regionen ringsum haben keine Lava (`window` je Biom). Beide Enden sind Knoten des Gangnetzes.
+  Ringsum liegt **Frostbasalt** (`windowOnly`: Eisbasalt, Reif, blaue Kristalle) – unten heißt Blau „sicherer Weg“.
+  Im Schacht gilt nur dessen eigene Form, sonst schnitten Gänge den Sims durch. Drei Fenster zu Fuß geprüft (`cavenet`).
+- **Neue Biome im Gürtel**: Schwefelhöhlen, Aschehöhlen, Obsidianfelder, dazu Basalthallen und Magmatiefen. Schicht `under` darunter ist
+  Platzhalter (Kristall, Pilze, Leuchtgrotten), bis die Unterreiche kommen (`docs/ideas/hoehlen.md`, Abschnitt 11).
+- Offen: Der Schlund als zweiter Durchgang; einzelne Bachschwinden haben 1–7 offene Voxel im Felsbett (gemeldet von underwater).
