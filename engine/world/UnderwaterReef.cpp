@@ -588,6 +588,85 @@ VoxelModel reefGrotto(Ctx& c) {
     return b.build();
 }
 
+// Sunken portal shrine (D-U9, portal shrines D-P5): a ruined gate of ashlar blocks on a stepped platform, 1–3 sockets on
+// the front step (-z, the side travellers step out to), runes and a faintly glowing ring inside the arch. Overgrown by
+// its water: kelp, wrack crust and anemones ("warm": 0) or corals, sponges and fans ("warm": 1).
+VoxelModel portalShrine(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId stone = c.mat("stone", "stone_ruin"), dark = c.mat("stoneAlt", "stone_ruin_dark"), rune = c.mat("rune", "portal_rune"),
+                     ring = c.mat("ring", "portal_glow"), socket = c.mat("socket", "stone_ruin_dark");
+    const bool warm = c.num("warm", 0.0f) > 0.0f;
+    const int sockets = std::clamp(static_cast<int>(c.num("sockets", 2.0f)), 1, 3);
+    ModelBuilder b({-56, -22, -56}, {57, 75, 57}, c.scale);
+    const u64 seed = rng.next();
+    auto block = [&](ivec3 p) { // ashlar pattern: blocks of 4 x 3 x 4 with darker joints
+        const bool joint = (p.y % 3 == 0) || ((p.x + (p.y / 3) * 2) % 4 == 0);
+        return joint ? dark : stone;
+    };
+    // Platform with a foundation reaching into the bed; broken edges.
+    for (int z = -26; z <= 26; ++z)
+        for (int x = -30; x <= 30; ++x) {
+            const bool edge = std::abs(x) > 27 || std::abs(z) > 23;
+            if (edge && hashToFloat(hash2(x, z, seed)) < 0.3f) continue;
+            for (int y = -20; y < 3; ++y) b.set({x, y, z}, block({x + 64, y + 30, z + 64}));
+        }
+    // Front step with the sockets.
+    for (int z = -32; z < -26; ++z)
+        for (int x = -20; x <= 20; ++x)
+            for (int y = -20; y < 1; ++y) b.set({x, y, z}, block({x + 64, y + 30, z + 64}));
+    for (int i = 0; i < sockets; ++i) {
+        const int sx = static_cast<int>(std::lround((static_cast<float>(i) - (sockets - 1) * 0.5f) * 10.0f));
+        for (int y = 1; y < 5; ++y)
+            for (int z = -31; z <= -28; ++z)
+                for (int x = sx - 2; x <= sx + 2; ++x) b.set({x, y, z}, y == 4 && std::abs(x - sx) <= 1 && z >= -30 && z <= -29 ? socket : stone);
+        b.set({sx, 4, -29}, AIR); // the hollow for the stone
+        b.set({sx, 4, -30}, rune);
+    }
+    // Pillars and the arch (plane z in [-4, 4]).
+    const float archY = 40.0f, archR = 18.0f, band = 3.6f;
+    for (int z = -4; z <= 4; ++z)
+        for (int y = 3; y < 64; ++y)
+            for (int x = -24; x <= 24; ++x) {
+                const bool pillar = y < archY && std::abs(std::abs(x) - 18) <= 4;
+                const float d = std::sqrt(static_cast<float>(x * x) + (y - archY) * (y - archY));
+                const bool arch = y >= archY && std::abs(d - archR) <= band;
+                if (!pillar && !arch) continue;
+                // Ruin: the arch is broken on one side near its top.
+                if (arch && x > 2 && x < 9 && hashToFloat(seed) < 0.5f) continue;
+                const bool isRune = (pillar && std::abs(x) == 14 && y % 5 == 2 && z == -4) || (arch && std::abs(d - (archR - band)) < 0.6f && z == -4 && (x + y) % 4 == 0);
+                b.set({x, y, z}, isRune ? rune : block({x + 64, y, z + 64}));
+            }
+    // The glowing ring inside the arch.
+    for (float a = 0.0f; a < 2.0f * PI; a += 0.02f) {
+        const vec3 q(std::cos(a) * 12.5f, archY - 8.0f + std::sin(a) * 12.5f, 0.0f);
+        if (q.y > 3.5f) b.set(fl(q), ring);
+    }
+    // Fallen blocks around.
+    for (int i = rng.rangeInt(3, 7); i > 0; --i) {
+        const float a = rng.range(0.0f, 2.0f * PI), r = rng.range(32.0f, 48.0f);
+        const ivec3 p(static_cast<int>(std::cos(a) * r), 0, static_cast<int>(std::sin(a) * r));
+        b.box(p, p + ivec3(rng.rangeInt(3, 5), rng.rangeInt(2, 3), rng.rangeInt(3, 5)), rng.chance(0.5f) ? stone : dark);
+    }
+    // Overgrowth.
+    if (warm) {
+        colonize(b, c, rng, 30.0f, 70, rng.rangeInt(18, 30), 0.8f);
+        underside(b, c, rng, vec3(-14.0f, 4.0f, -4.0f), vec3(14.0f, 62.0f, 4.0f), rng.rangeInt(6, 12));
+    } else {
+        const MaterialId algae = c.mat("coat", "algae_coat"), kelp = c.mat("kelp", "kelp"), anem = c.mat("anemone", "anemone_orange");
+        for (int z = -50; z <= 50; ++z) // crust on upper faces
+            for (int x = -50; x <= 50; ++x) {
+                int y = 70;
+                while (y > -20 && b.get({x, y, z}) == AIR) --y;
+                if (y <= -20 || b.get({x, y, z}) == ring) continue;
+                const float h = hashToFloat(hash2(x, z, seed ^ 0xA1));
+                if (h < 0.35f) b.set({x, y, z}, algae);
+                else if (h < 0.37f) b.setIfAir({x, y + 1, z}, anem);
+                else if (h < 0.39f) line(b, vec3(x, y + 1, z), vec3(x + rng.range(-2.0f, 2.0f), y + rng.range(8.0f, 22.0f), z + rng.range(-2.0f, 2.0f)), kelp);
+            }
+    }
+    return b.build();
+}
+
 // Giant clam (Riesenmuschel): two thick valves with a wavy lip, half sunk, the coloured mantle filling the gape; with
 // "pearl" a softly glowing pearl (fantasy, a find).
 VoxelModel giantClam(Ctx& c) {
@@ -658,7 +737,7 @@ const std::unordered_map<std::string, GenFn>& registry() {
         {"uw_sea_whips", seaWhips},             {"uw_soft_coral", softCoral},       {"uw_reef_anemones", anemones},
         {"uw_tube_sponges", tubeSponges},       {"uw_giant_clam", giantClam},       {"uw_sea_cucumbers", seaCucumbers},
         {"uw_dead_coral", deadCoral},           {"uw_reef_arch", reefArch},         {"uw_reef_overhang", reefOverhang},
-        {"uw_reef_grotto", reefGrotto},
+        {"uw_reef_grotto", reefGrotto},      {"uw_portal_shrine", portalShrine},
     };
     return r;
 }

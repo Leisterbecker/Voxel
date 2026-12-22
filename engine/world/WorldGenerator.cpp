@@ -2191,6 +2191,8 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
             }
     }
 
+    addUnderwaterShrines(col.placements, level, x0, z0, extent); // sunken portal shrines (D-U9)
+
     // Villages: houses, well, lamp posts.
     std::vector<const Village*> near;
     villagesNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + extent),

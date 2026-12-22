@@ -20,6 +20,34 @@ std::string inQuotes(const std::string& s) { return "»" + s + "«"; } // Latin-
 } // namespace
 
 void Game::initShrines() {
+    // Sunken shrines from the world (underwater, D-U9): shown, awakened only with a later diving skill.
+    auto toSite = [](const WorldGenerator::UnderwaterShrine& u) {
+        player::ShrineSite s;
+        s.id = u.id, s.name = u.name, s.pos = u.pos, s.yaw = u.yaw, s.exit = u.exit, s.sockets = u.sockets;
+        s.reachable = false;
+        s.model = ""; // the world stamps the shrine
+        return s;
+    };
+    player::ShrineSource uw;
+    uw.near = [this, toSite](dvec3 c, double r, std::vector<player::ShrineSite>& out) {
+        if (!generator_) return;
+        std::vector<WorldGenerator::UnderwaterShrine> found;
+        generator_->underwaterShrinesNear(c, r, found);
+        for (const auto& u : found) out.push_back(toSite(u));
+    };
+    uw.byName = [this, toSite](const std::string& name) -> std::optional<player::ShrineSite> {
+        if (!generator_) return std::nullopt;
+        if (auto u = generator_->underwaterShrineByName(name)) return toSite(*u);
+        return std::nullopt;
+    };
+    uw.stones = [this](dvec3 c, double r, std::vector<player::StoneSite>& out) {
+        if (!generator_) return;
+        std::vector<WorldGenerator::UnderwaterStone> found;
+        generator_->underwaterStonesNear(c, r, found);
+        for (const auto& s : found) out.push_back({s.id, s.pos, s.target});
+    };
+    shrines_.addSource("underwater", std::move(uw));
+
     // Shrines as usable objects (D-P3 provider): the portal of every known shrine near the eye.
     interaction_.addProvider("shrines", [this](dvec3 eye, double radius, std::vector<player::InteractTarget>& out) {
         const double vs = voxelSize_;
