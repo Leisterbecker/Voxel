@@ -248,3 +248,12 @@ Ankunft braucht keinen eigenen Flug: Zellen werden ohnehin neu besiedelt, wenn d
 weil er mit dem vorhandenen Vogelverhalten auskommt und man ihn hört, bevor man ihn sieht; deshalb wird er wie der Bussard von weit her
 besiedelt (`farSeen`). Brutparasitismus (Eier in fremden Nestern) fehlt, weil es noch keine Nester der Singvögel gibt.
 
+## D-C25 – Fische: ein Schwarm ist ein Tier, die Fische sind leichte Mitglieder
+Jeder Fisch als eigene Entität hätte Wahrnehmung, Entscheidungen und Wegsuche je Fisch gekostet und die Tierzahl gesprengt. Stattdessen ist
+der Schwarm das Tier: Er nimmt wahr, entscheidet und bewegt seinen Mittelpunkt; die Fische halten nur einen Platz in seiner Form, mit eigenem
+Wackeln, und weichen Ufer und Grund aus (ein Voxeltest je Fisch und Bild). Gezeichnet wird jeder Fisch als Instanz, sodass die Zahl der Instanzen,
+nicht die der Tiere, die Grenze ist. Einzelfische wie die Forelle sind Schwärme der Größe eins. Gefangen wird ein Fisch, nicht der Schwarm; so
+bleibt der Schwarm als Beute bestehen und schrumpft sichtbar. Statt die Jagd der Reiher neu zu schreiben, nutzt sie die vorhandene Lauer:
+Fische kommen vorbei, der Reiher stößt zu. Der Zufallsfang des Otters (D-C18) hängt jetzt an einem Schwarm in der Nähe. Fische sehen das Eis
+als Decke, nicht als Boden; auf zugefrorenen Gewässern entstehen aber keine neuen Schwärme (die Besiedlung sucht offenes Wasser).
+

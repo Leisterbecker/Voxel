@@ -105,6 +105,7 @@ std::vector<std::string> Inspector::describe(const InspectorContext& ctx, const 
     biome += std::format("; Temperatur {:.2f}, Feuchte {:.2f}", p.temperature, p.humidity);
     out.push_back(biome);
     if (!p.landscape.empty()) out.push_back("Landschaft: " + p.landscape); // D-G23
+    if (!p.rock.empty()) out.push_back("Gestein: " + p.rock); // D-G32
     if (!p.stand.empty()) out.push_back("Waldbestand: " + p.stand);        // D-G31
     std::string water = std::format("Oberflaeche {:.1f} m, Wasserspiegel {:.1f} m", p.surfaceY, p.waterY);
     if (!p.waterKind.empty()) water += " (" + waterLabel(p.waterKind) + ")";

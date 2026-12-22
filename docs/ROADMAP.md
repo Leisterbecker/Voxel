@@ -245,7 +245,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   Catena, Mikrobiome mit Seltenheit/Größe, Bestände, Gewässerstil, Naturmonumente und Ruinen, Meer und Küste
   - [x] Landschaftsräume mit Charakter: Provinzen, Biomtausch, Artenmischung, Mikrobiome und Orte je Raum (D-G23)
   - [x] Bergland: Mittel- und Hochgebirge mit langen Hängen statt Zackenfelder (D-G24)
-  - [ ] Geologie-Provinzen
+  - [x] Geologie-Provinzen (D-G32: Gesteinskarte, Schichten, Reliefstil)
+  - [ ] Einzelformen je Gestein (Dolinen, Wollsäcke, Blockmeere, Basaltsäulen, Maare, Felsenstädte, Drumlins)
   - [ ] Catena
   - [ ] Mikrobiome mit Seltenheit und Größe
   - [x] Bestände: Mosaik mit vorherrschenden Arten, Urwald als Mikrobiom, uralte Bäume (D-G31)
@@ -346,7 +347,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Rabenkrähe (Hassen, Reste von Fängen, Schlafbaum) und Igel (Einrollen, Winterschlaf) (Phase 3, D-C21)
 - [x] Tiere in allen Biomen: verwandte Biome, Waldrand (D-C20)
 - [x] Baby und Jungtier für alle Arten, Pflicht auch für künftige (D-C15)
-- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 2–5: Fische; Zugvögel; Fledermäuse, Insekten; Wolf, Luchs)
+- [x] Fische als Schwarm: Rotauge und Bachforelle, echte Fänge für Otter und Reiher (D-C25)
+- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 4–5: Fledermäuse, Insekten; Wolf, Luchs; weitere Zugvögel)
 - [x] Tiere auf Eis: Enten, Biber, Otter und Ufertiere bei zugefrorenem Wasser (`World::isIce`, D-W25, D-C22)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
 - [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)

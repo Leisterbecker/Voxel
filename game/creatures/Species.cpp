@@ -134,6 +134,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         else if (loc == "climber") s.locomotor = Locomotor::Climber;
         else if (loc == "bird") s.locomotor = Locomotor::Bird;
         else if (loc == "swimmer") s.locomotor = Locomotor::Swimmer;
+        else if (loc == "fish") s.locomotor = Locomotor::Fish;
         else throw std::runtime_error("creatures.json: unbekannte Fortbewegung '" + loc + "' bei " + s.id);
         s.modelVoxel = js.value("modelVoxel", s.modelVoxel);
         if (js.contains("collider")) {
@@ -154,6 +155,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.needsTrees = h.value("needsTrees", s.needsTrees);
             s.pond = h.value("pond", s.pond);
             s.river = h.value("river", s.river);
+            s.lake = h.value("lake", s.lake);
             s.farSeen = h.value("farSeen", s.farSeen);
             s.siteChance = h.value("siteChance", s.siteChance);
             s.waterDistance = h.value("waterDistance", s.waterDistance);
@@ -249,6 +251,13 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         }
         s.appearance = js.value("appearance", nlohmann::json::object());
         for (const auto& pt : js.value("presence", nlohmann::json::array())) s.presence.points.emplace_back(pt.at(0).get<float>(), pt.at(1).get<float>());
+        if (js.contains("school")) {
+            const auto& js2 = js.at("school");
+            if (js2.contains("size")) s.school.size = ivec2(js2.at("size")[0].get<int>(), js2.at("size")[1].get<int>());
+            s.school.fry = js2.value("fry", s.school.fry);
+            s.school.radius = js2.value("radius", s.school.radius);
+            s.school.depth = readVec2(js2, "depth", s.school.depth);
+        }
         if (js.contains("antlerCycle")) {
             const auto& ac = js.at("antlerCycle");
             s.antlers.has = true;

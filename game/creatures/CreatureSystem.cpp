@@ -35,7 +35,7 @@ float wrapAngle(float a) {
 // Layer 2: small animals with their own (short) spawn radius (crickets).
 int layerOf(const SpeciesDef& sp) {
     if (sp.spawnRadius > 0.0f) return 2;
-    if (sp.swims || sp.wades || sp.farSeen) return 3; // seen from afar across open water: as far as the voxels are loaded
+    if (sp.swims || sp.wades || sp.farSeen || sp.locomotor == Locomotor::Fish) return 3; // seen from afar across open water: as far as the voxels are loaded
     return (sp.needsTrees || sp.pond || sp.locomotor == Locomotor::Bird) ? 1 : 0;
 }
 
@@ -390,7 +390,7 @@ void CreatureSystem::fillCell(entt::registry& reg, const CreatureContext& ctx, i
                 dvec3 p = randomPoint();
                 const auto cl = ctx.generator->climateAt(p.x, p.z);
                 p.y = std::max(cl.height, cl.water) + 1.0; // the voxel searches below start at the ground there
-                auto fits = [&](u8 kind) { return kind == 2 || (sp.river && kind == 1); };
+                auto fits = [&](u8 kind) { return (sp.lake && kind == 2) || (sp.river && kind == 1); };
                 if (sp.needsTrees) {
                     dvec3 trunk;
                     if (!findTree(ctx, p, 14.0 * toV, rng.next(), trunk)) continue;
@@ -409,6 +409,10 @@ void CreatureSystem::fillCell(entt::registry& reg, const CreatureContext& ctx, i
                 }
                 dvec3 water;
                 if (!findWater(ctx, p, sp.waterDistance * 2.0 * toV, water)) continue;
+                if (sp.locomotor == Locomotor::Fish) { // schools: in the water itself (spawn finds open water)
+                    spawnGroup(water, groups++);
+                    continue;
+                }
                 // Sit on the bank next to the water point (ground above the water level).
                 dvec3 bank = p;
                 bool ok = false;
@@ -461,6 +465,13 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
     bool liquid = false;
     if (loaded(ctx, pos) && groundBelow(ctx, pos + dvec3(0, 3.0 * toV, 0), 8.0 * toV, g, &liquid)) pos.y = g;
 
+    // Schools (D-C25): somewhere in open water near the point, deep enough for the fish.
+    if (sp.locomotor == Locomotor::Fish) {
+        dvec3 w;
+        const double minDepth = age == Age::Baby ? 0.25 : sp.school.depth.x + 0.25;
+        if (!loaded(ctx, pos) || !findOpenWater(ctx, pos, 10.0 * toV, minDepth, seed, dvec3(0), w)) return entt::null;
+        pos = w;
+    }
     // Heron chicks sit in a nest high in a tree near the water (without one: on the bank, like nests in the reeds).
     const bool nestling = sp.wades && age == Age::Baby;
     bool inTree = false;
@@ -520,6 +531,33 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
         m.mode = Motion::Mode::Water;
         tr.position = dvec3(p.x, m.water.y - sp.draft * sp.ageScale(c.age) * toV, p.z);
         m.lastPos = tr.position;
+    }
+    if (sp.locomotor == Locomotor::Fish) {
+        // The school below the surface point, its fish in an elongated cloud around the center.
+        auto& s = reg.emplace<School>(e);
+        double surf = pos.y, bottom = pos.y - 1.0 * toV;
+        fishColumn(ctx, dvec3(pos.x, pos.y - 0.5, pos.z), surf, bottom);
+        Rng rng(hashCombine(seed, 0xF15));
+        const float avail = static_cast<float>((surf - bottom) * voxelSize_) - 0.15f;
+        const vec2 range = age == Age::Baby ? vec2(0.1f, 0.35f) : sp.school.depth;
+        s.depth = std::clamp(rng.range(range.x, range.y), 0.08f, std::max(avail, 0.08f));
+        s.surface = surf;
+        s.bottom = bottom;
+        tr.position.y = surf - s.depth * toV;
+        c.home = tr.position;
+        m.mode = Motion::Mode::Water;
+        m.lastPos = tr.position;
+        const int n = std::clamp(static_cast<int>(static_cast<float>(rng.rangeInt(sp.school.size.x, sp.school.size.y)) * (age == Age::Baby ? sp.school.fry : 1.0f)), 1, 40);
+        const float r = sp.school.radius * (age == Age::Baby ? 0.5f : age == Age::Juvenile ? 0.8f : 1.0f);
+        for (int i = 0; i < n; ++i) {
+            SchoolFish f;
+            f.slot = n == 1 ? vec3(0) : vec3(rng.range(-1, 1), rng.range(-0.3f, 0.3f), rng.range(-1.4f, 1.4f)) * r;
+            f.pos = tr.position + dvec3(f.slot) * toV;
+            f.yaw = tr.yaw;
+            f.phase = rng.range(0.0f, 6.28f);
+            f.size = rng.range(0.85f, 1.15f);
+            s.fish.push_back(f);
+        }
     }
     if (sp.home.has()) reg.emplace<Home>(e);
     if (sp.needsTrees || sp.locomotor == Locomotor::Climber) m.hasTree = findTree(ctx, pos, 14.0 * toV, seed, m.tree);
@@ -835,6 +873,10 @@ void CreatureSystem::senseCreatures(entt::registry& reg, const CreatureContext& 
         if (n.e == e) continue;
         const auto it = std::find_if(sp.diet.prey.begin(), sp.diet.prey.end(), [&](const auto& p) { return p.first == n.species; });
         if (n.curled) continue; // a ball of spines
+        if (sp.wades && cfg_.species[n.species].locomotor == Locomotor::Fish) { // herons: only fish in reach of the beak
+            const auto* s = reg.try_get<School>(n.e);
+            if (!s || s->depth > 0.45f) continue;
+        }
         if (it == sp.diet.prey.end() || (n.mode != Motion::Mode::Ground && !((sp.wades || sp.locomotor == Locomotor::Swimmer) && n.mode == Motion::Mode::Water))) continue;
         const float dist = static_cast<float>(glm::length(n.pos - tr.position) * voxelSize_);
         if (dist > range) continue;
@@ -850,11 +892,32 @@ void CreatureSystem::senseCreatures(entt::registry& reg, const CreatureContext& 
     per.preyScore = std::min(best, 1.0f);
 }
 
+bool CreatureSystem::takeFish(entt::registry& reg, entt::entity school, dvec3 near) {
+    auto* s = reg.try_get<School>(school);
+    auto& c = reg.get<Creature>(school);
+    if (!s || c.caught || s->fish.empty()) return false;
+    size_t best = 0;
+    for (size_t i = 1; i < s->fish.size(); ++i)
+        if (glm::length(s->fish[i].pos - near) < glm::length(s->fish[best].pos - near)) best = i;
+    s->fish.erase(s->fish.begin() + static_cast<long>(best));
+    ++fishTaken_;
+    if (s->fish.empty()) {
+        c.caught = true;
+        caught_.push_back(school);
+    }
+    reg.get<Perception>(school).alarm = 1.0f; // the others scatter
+    return true;
+}
+
 void CreatureSystem::catchPrey(entt::registry& reg, entt::entity hunter, entt::entity prey) {
     auto& pc = reg.get<Creature>(prey);
     if (pc.caught) return;
-    pc.caught = true;
-    caught_.push_back(prey);
+    if (reg.all_of<School>(prey)) {
+        takeFish(reg, prey, reg.get<Transform>(hunter).position); // one fish of the school (D-C25)
+    } else {
+        pc.caught = true;
+        caught_.push_back(prey);
+    }
     const SpeciesDef& hs = cfg_.species[reg.get<Creature>(hunter).species];
     const SpeciesDef& ps = cfg_.species[pc.species];
     auto& n = reg.get<Needs>(hunter);
@@ -866,7 +929,7 @@ void CreatureSystem::catchPrey(entt::registry& reg, entt::entity hunter, entt::e
     if (cc == catchCounts_.end()) cc = catchCounts_.insert(catchCounts_.end(), CatchCount{hs.id, ps.id, 0});
     ++cc->count;
     if (hs.sounds.contains("catch")) playSound(reg, hunter, "catch");
-    if (ps.body != "cricket") remains_.push_back({reg.get<Transform>(prey).position, hs.diet.eatSeconds + 3.0f, 240.0f});
+    if (ps.body != "cricket" && ps.locomotor != Locomotor::Fish) remains_.push_back({reg.get<Transform>(prey).position, hs.diet.eatSeconds + 3.0f, 240.0f});
     if (onCatch) onCatch(hs, ps, reg.get<Transform>(prey).position);
     // The prey's group saw it: everyone nearby panics.
     for (auto [o, oc, op] : reg.view<Creature, Perception>().each())
@@ -1127,6 +1190,7 @@ std::string CreatureSystem::describe(entt::registry& reg, entt::entity e) const 
     if (m.chew > 0) hunt += " frisst Fisch";
     if (m.sliding) hunt += " rutscht";
     if (b.leaping) hunt += " springt";
+    if (const auto* s = reg.try_get<School>(e)) hunt += std::format(" Schwarm {} Fische, {:.1f} m tief", s->fish.size(), s->depth);
     return std::format("{} ({}) {} [{}] Gefahr {:.2f} Alarm {:.2f} Hunger {:.2f} Muede {:.2f} {:.1f} m/s{}{}", sp.label, model(c).label, act,
                        modes[static_cast<int>(m.mode)], per.threat, per.alarm, n.hunger, n.fatigue, m.speed, path, mud + hunt);
 }
@@ -1247,6 +1311,35 @@ void CreatureSystem::renderInstances(entt::registry& reg, dvec3 camera, double m
         const int mi = renderVariant(c.species, drawModel(c));
         if (mi < 0) continue;
         const CreatureModel& m = models_[c.species][mi];
+        if (const auto* school = reg.try_get<School>(e)) {
+            // A school (D-C25): every fish with its own tail beat, turn and tilt.
+            const float toWorld = m.voxel / voxelSize_;
+            for (size_t k = 0; k < school->fish.size() && out.size() + m.parts.size() <= 1024; ++k) {
+                const SchoolFish& f = school->fish[k];
+                AnimState an;
+                an.pose = PoseKind::Swim;
+                an.phase = f.phase;
+                an.speed = glm::length(f.vel);
+                an.bodyPitch = f.pitch;
+                computePose(cfg_.species[c.species], m, an, parts);
+                const glm::quat yawQ = glm::angleAxis(-f.yaw, vec3(0, 1, 0));
+                for (size_t p = 0; p < m.parts.size(); ++p) {
+                    const int id = partIds_[c.species][mi][p];
+                    if (id < 0) continue;
+                    const glm::mat3 m3(parts[p]);
+                    const float det = glm::determinant(m3);
+                    if (det <= 1e-9f) continue;
+                    VoxelInstance vi;
+                    vi.model = static_cast<u32>(id);
+                    vi.pos = f.pos + dvec3(yawQ * (vec3(parts[p][3]) * toWorld * f.size));
+                    vi.rot = yawQ * glm::quat_cast(glm::mat3(glm::normalize(m3[0]), glm::normalize(m3[1]), glm::normalize(m3[2])));
+                    vi.scale = std::cbrt(det) * toWorld * f.size;
+                    vi.id = 0x20000000u | ((static_cast<u32>(entt::to_integral(e)) * 128u + static_cast<u32>(k) * 2u + static_cast<u32>(p)) & 0x1FFFFFFFu);
+                    out.push_back(vi);
+                }
+            }
+            continue;
+        }
         computePose(cfg_.species[c.species], m, reg.get<CreatureAnim>(e).state, parts);
         const glm::quat yawQ = glm::angleAxis(-tr.yaw, vec3(0, 1, 0)); // creature -> world (forward -z -> yaw)
         const float toWorld = m.voxel / voxelSize_;                       // level-0 voxels per model voxel
