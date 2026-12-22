@@ -194,6 +194,8 @@ Mittelhöhe jeder Region, Seen endeten an Biomgrenzen als senkrechte Wand.
 - **Oberfläche** (`shaders/lava.glsl`, aufgerufen in `materialAlbedo`): treibende Krustenplatten mit glühenden Fugen, offene Schmelze,
   Blasen, die anschwellen und platzen; Fälle mit zähen Strähnen. Die Farbe steuert die Emission, deshalb leuchtet auch im Licht der Höhle nur,
   was offen glüht. In Skripten steht die Zeit still.
+- **Aussehen und Licht getrennt** (`LAVA_SEEN`): Im Bild erscheint nur ein gutes Drittel der Emission, sonst wird die Lava durch die
+  Augenanpassung in Höhlen gelblich weiß. Ihr Licht auf die Höhle bleibt voll. Testszene `scenes/lava.json`, Bookmarks `lavafall`, `lavastrom`.
 - **Körper**: In Lava kommt man nur mit einem Fünftel der Geschwindigkeit voran, sinkt langsam bis zur Hüfte ein und wird dann getragen
   (`Locomotion::lavaSpeed`). Schaden gibt es erst mit Lebenspunkten.
 - **Seen**: Alle lavahaltigen Regionen eines Blocks (4 × 4 Regionen, 880 m) und einer Höhenlage teilen einen Spiegel. Etwas mehr als die Hälfte
