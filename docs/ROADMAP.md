@@ -246,7 +246,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [x] Landschaftsräume mit Charakter: Provinzen, Biomtausch, Artenmischung, Mikrobiome und Orte je Raum (D-G23)
   - [x] Bergland: Mittel- und Hochgebirge mit langen Hängen statt Zackenfelder (D-G24)
   - [x] Geologie-Provinzen (D-G32: Gesteinskarte, Schichten, Reliefstil)
-  - [ ] Einzelformen je Gestein (Dolinen, Wollsäcke, Blockmeere, Basaltsäulen, Maare, Felsenstädte, Drumlins)
+  - [x] Einzelformen je Gestein (D-G33: Dolinen, Felsburgen, Blockmeere, Basaltsäulen, Vulkankegel, Maare, Felsenstädte, Drumlins)
   - [ ] Catena
   - [ ] Mikrobiome mit Seltenheit und Größe
   - [x] Bestände: Mosaik mit vorherrschenden Arten, Urwald als Mikrobiom, uralte Bäume (D-G31)

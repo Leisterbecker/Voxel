@@ -35,7 +35,7 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Atmosphere (AtmosphereState = Wetter, WeatherController: Voreinstellungen, Tagesablauf, Überblendung),
                  WorldMap (Kartenkacheln je Ebene, rein CPU, für Ingame-Karte und --map),
                  Landscape (Landschaftsräume mit Charakter, D-G23), Stands (Waldbestände, Urwald, D-G31),
-                 Geology (Gesteinsprovinzen, D-G32),
+                 Geology (Gesteinsprovinzen, D-G32), Landforms (Einzelformen, D-G33),
                  Caves (Höhlenschicht, Untergrundbiome, Höhlendeko; Eingänge in CaveEntrances, D-H1, `assets/caves.json`;
                  Tiefenschichten und 3D-Großregionen D-H2, Testszene `scenes/caves.json`), CaveFeatures (Tropfsteine, Kristalle,
                  Pilze … an weltweiten Ankern, D-H4; Kammern mit eigenem Charakter und Herzstück, Wandbewuchs, `rooms`, D-H5,
@@ -158,6 +158,9 @@ assets/          JSON-Daten (siehe README)
   verlangen ein Gestein mit `effects.rock`, Biome mit `ownRock` behalten ihres. Karte `--map-layer rock`, Szene `scenes/geology.json`; Formen
   prüft man im Schummerbild: `docs/history/worldgen/tools/hillshade.cpp`. Schichten liegen ab 4 m unter jeder sichtbaren Wand flach und
   dick (Speicher). Nur mit Planetenkarte.
+* **Einzelformen** (D-G33, `engine/world/Landforms.cpp`, `worldgen.json` → `landforms`, Menge je Gestein `geology.types[].forms`): Vulkankegel, Maare,
+  Drumlins im Grundgelände; Dolinen und Felsenstädte nach der Hydrologie auf trockenem Boden (`Composed::crag`); Felsburgen,
+  Blockmeere, Basaltsäulen als POI mit `rocks`. Szene `scenes/landforms.json`.
 * **Bergland** (D-G24, `massifHeight`, `planet.relief`): Täler/Rücken 3–10 km, 25 m (Ebene) bis 1800 m (Hochgebirge) nach
   Planetenhöhe und Hochlandzonen; Talnetz auf der Nulllinie des Rauschens, Grate nur oben. Altes Gebirgsrauschen × 0,2;
   Fels/Schnee aus Klima und Steilheit (`cliffSlope` je Biom). Testbilder hoher Berge mit Standardeinstellungen, nicht

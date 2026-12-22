@@ -2760,6 +2760,7 @@ std::vector<std::pair<std::string, std::string>> WorldGenerator::pointOfInterest
     if (springPoiRadius_ < 1e8f) add("spring", "Quelltopf");
     if (fallPoiDrop_ < 1e8f) add("waterfall", "Wasserfall");
     add("mesa", "Tafelberg");
+    if (rockMap_ && landforms_.volcanoCell > 0.0) add("volcano", "Vulkankegel"), add("maar", "Maar");
     add("cave", "Höhleneingang");
     return out;
 }
