@@ -470,6 +470,20 @@
       "surface": "firn", "subsurface": "ice", "cliff": "stone",
       "strata": ["stone", "stone_dark"], "strataThickness": 2.0,
       "vegetation": [{"layer": "small", "structure": "rock_bare", "density": 0.006}]
+    },
+    {
+      "name": "dunes", "label": "Dünen", "mapColor": "#e3d6a0", "special": "dunes", "planetOnly": true, "//": "Kuestenduenen hinter dem Strand (D-G34): Strandhafer, Kriechweiden, Wacholder, weiter hinten Heide",
+      "surface": "sand", "subsurface": "sand", "subsurfaceDepth": 4.0, "cliffSlope": 3.0,
+      "strata": ["sand", "gravel"], "strataThickness": 2.5,
+      "grass": { "density": 0.42, "maxHeight": 0.6, "tallShare": 0.35, "tallHeight": 0.95, "materials": ["grass_blade_dry", "grass_blade_light", "sedge"] },
+      "groundPatches": [ { "material": "grass_dry", "share": 0.3, "scale": 7.0, "grass": 1.6 }, { "material": "heather", "share": 0.07, "scale": 5.0, "grass": 0.4 } ],
+      "vegetation": [
+        { "layer": "small", "structure": "bush_dry", "density": 0.05, "cluster": 20, "clump": 0.8 },
+        { "layer": "small", "structure": "juniper", "density": 0.02, "cluster": 26, "clump": 0.8 },
+        { "layer": "small", "structure": "heather", "density": 0.05, "cluster": 14, "clump": 0.85 },
+        { "layer": "floor", "structure": "dwarf_willow", "density": 0.05, "cluster": 9, "clump": 0.8 },
+        { "layer": "floor", "structure": "shells", "density": 0.01 }
+      ]
     }
   ],
   "stands": {

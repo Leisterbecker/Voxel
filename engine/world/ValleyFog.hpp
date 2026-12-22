@@ -12,9 +12,19 @@
 
 namespace vox {
 
+// Altitude of the fog's surface around the observer, as the shader reads it (atmosphere.glsl fogTopAt).
+struct FogSurface {
+    static constexpr int SIZE = 64; // cells along an edge
+    dvec2 corner{0.0};              // world xz (m) of cell (0, 0)
+    float cell = 64.0f;             // m
+    float base = 0.0f, unit = 1.0f; // altitude (m) of packed value 0, m per step
+    std::array<u32, SIZE * SIZE / 4> packed{};
+    void pack(const std::array<float, SIZE * SIZE>& top);
+};
+
 class ValleyFog {
 public:
-    static constexpr int SIZE = 64;           // cells of the map along an edge
+    static constexpr int SIZE = FogSurface::SIZE; // cells of the map along an edge
     static constexpr float CELL = 64.0f;      // m
     static constexpr int FLOOR_RADIUS = 9;    // cells: how far the valley floor is looked for (~580 m)
     static constexpr int BLUR = 4;            // cells
@@ -37,10 +47,7 @@ public:
     // floor) and `strength` 0..1 (how far cold air has filled the valleys). False if the map has no effect.
     bool surface(float flatTop, float depth, float strength);
     float topAt(dvec2 xz, float flatTop) const; // m, after surface(); flatTop outside the map
-    dvec2 corner() const { return corner_; }
-    float base() const { return base_; }   // altitude (m) of packed value 0
-    float unit() const { return unit_; }   // m per packed step
-    const std::array<u32, SIZE * SIZE / 4>& packed() const { return packed_; }
+    const FogSurface& map() const { return surface_; }
     float floorAt(int i, int j) const { return map_.floor[i + j * SIZE]; }
     float reliefAt(int i, int j) const { return map_.relief[i + j * SIZE]; }
 
@@ -55,10 +62,8 @@ private:
     Map map_;
     std::future<Map> pending_;
     bool valid_ = false, active_ = false;
-    dvec2 corner_{0.0};
-    float base_ = 0.0f, unit_ = 1.0f;
     std::array<float, SIZE * SIZE> top_{};
-    std::array<u32, SIZE * SIZE / 4> packed_{};
+    FogSurface surface_;
 };
 
 } // namespace vox

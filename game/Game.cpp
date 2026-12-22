@@ -258,6 +258,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         const nlohmann::json wj = loadJson("weather.json");
         weather_.load(wj);
         if (wj.contains("orography")) orography_.params.load(wj.at("orography"));
+        if (wj.contains("placeMood")) placeMood_.params.load(wj.at("placeMood"));
         if (wj.contains("mountainClouds")) mountainClouds_.params.load(wj.at("mountainClouds"));
         // Weather simulation (D-W9): the game's default source; scripts and screenshots keep the day schedule
         // (stable regression images) unless --weather sim asks for it.
@@ -548,6 +549,12 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
     u.sunColor = vec4(light.lightColor / intensity, 0.55f + 0.25f * (1.0f - day));
     u.skyZenith = vec4(0.0f);
     u.skyHorizon = vec4(0.0f, 0.0f, 0.0f, 1.0f); // w: exposure
+    // Fireflies around the eye (D-W32).
+    const dvec3 eyeM = eye * static_cast<double>(voxelSize_);
+    placeMood_.flies(eyeM, skyTime, placeMood_.fireflies(weather, placeAir_), flies_);
+    std::vector<vec4> lights;
+    for (const PlaceMood::Fly& f : flies_) lights.emplace_back(vec3(f.pos - eyeM), f.light);
+    sky_.setFireflies(std::move(lights));
     renderer_.setAtmosphere(sky_.uniforms(hour_, altitude, fogBase_, skyTime, weather, volumetricSettings()));
 
     u.grid = ivec4(ws.grid, ws.levels);
@@ -1020,18 +1027,8 @@ int Game::run() {
             sky_.setOrography(weather_.orography(), weather_.base().humidity);
             weather_.update(dt, hour_);
             sky_.setFrontProfile(weather_.frontProfile(hour_), dvec2(p.x, p.z));
-            // Fog gathers in the valleys (D-W24).
-            valleyFog_.update(dvec2(p.x, p.z),
-                              [gen = generator_.get()](float* out, dvec2 c, int n, float spacing) {
-                                  VOX_PROFILE_SCOPE("Talnebel");
-                                  gen->surfaceHeights(out, c, n, spacing);
-                              },
-                              [this](std::function<void()> job) { jobs_->submit(-0.5f, std::move(job), "Talnebel"); });
-            const AtmosphereState& w = weather_.state();
-            fogTopHere_ = fogBase_ + w.fogTop;
-            const bool pools = w.fogDensity > 0.0f && fogValleys_ && valleyFog_.surface(fogTopHere_, w.fogTop, w.fogValley);
-            sky_.setValleyFog(pools ? &valleyFog_ : nullptr);
-            if (pools) fogTopHere_ = valleyFog_.topAt(dvec2(p.x, p.z), fogTopHere_);
+            // Fog gathers in the valleys (D-W24), mist over wet ground (D-W32).
+            updatePlaceMood(dvec2(p.x, p.z), dt);
             // Banner clouds on summits, bands along the slopes (D-W31).
             mountainClouds_.update(dvec2(p.x, p.z), dt,
                                    [gen = generator_.get()](float* out, dvec2 c, int n, float spacing) {
@@ -1198,7 +1195,7 @@ int Game::run() {
             cf.dt = dt;
             view_ = camera_->update(rig, *avatar_, tr, body, pc, *world_, cf);
         }
-        updateInteraction(input); // usable objects (D-P3)
+        updateInteraction(input, dt); // usable objects (D-P3), portal shrines (D-P5)
         const dvec3 eye = view_.eye;
         const vec3 fwd = view_.forward;
         updateFogBase(eye, dt);
@@ -1320,6 +1317,88 @@ int Game::run() {
         prof::endFrame();
     }
     return console_->timeouts() > 0 ? 1 : 0;
+}
+
+void Game::updatePlaceMood(dvec2 p, float dt) {
+    const WorldGenerator* gen = generator_.get();
+    const double vs = voxelSize_;
+    valleyFog_.update(p,
+                      [gen](float* out, dvec2 c, int n, float spacing) {
+                          VOX_PROFILE_SCOPE("Talnebel");
+                          gen->surfaceHeights(out, c, n, spacing);
+                      },
+                      [this](std::function<void()> job) { jobs_->submit(-0.5f, std::move(job), "Talnebel"); });
+    placeMood_.update(p, dt,
+                      [gen, vs](double xm, double zm) {
+                          const double x = xm / vs, z = zm / vs;
+                          const WorldGenerator::ClimateInfo k = gen->climateAt(x, z);
+                          const SiteInfo s = gen->siteAt(x, z);
+                          PlaceMood::Place r;
+                          r.ground = k.height * static_cast<float>(vs);
+                          r.moisture = s.moisture;
+                          r.canopy = gen->surfaceBiome(gen->parentBiome(k.surfaceBiome)).canopy ? 1.0f : 0.0f;
+                          const bool wet = k.waterKind != 0 && k.water > k.height;
+                          // Damp woods, and grass along the water; not over open water, on rock or in the dry.
+                          const float bank = s.waterDist < 30.0f && s.waterDist > 0.5f ? 0.8f * (1.0f - s.waterDist / 30.0f) + 0.2f : 0.0f;
+                          const float wood = r.canopy * std::clamp((s.moisture - 0.45f) / 0.2f, 0.0f, 1.0f);
+                          r.habitat = wet ? 0.0f : std::max(wood, bank) * (1.0f - s.rock);
+                          return r;
+                      },
+                      [gen, vs](double xm, double zm) {
+                          const double x = xm / vs, z = zm / vs;
+                          const WorldGenerator::ClimateInfo k = gen->climateAt(x, z);
+                          const SiteInfo s = gen->siteAt(x, z);
+                          const std::string& b = gen->biomeName(k.surfaceBiome);
+                          // Lakes, streams, bogs and wet meadows; the sea makes its own fog (weather).
+                          PlaceMood::Wet r;
+                          r.wet = k.waterKind == 2 ? 0.9f : k.waterKind == 1 ? 0.8f : 0.0f;
+                          if (b == "wetland") r.wet = 1.0f;
+                          else if (b == "floodplain" || b == "shore") r.wet = std::max(r.wet, 0.7f);
+                          r.wet = std::max(r.wet, 0.9f * s.peat);
+                          // Banks: narrow streams fall between the places of the map.
+                          if (s.waterDist < 40.0f && s.aboveWater < 4.0f) r.wet = std::max(r.wet, 0.7f * (1.0f - s.waterDist / 60.0f));
+                          if (s.moisture > 0.75f && s.slope < 0.1f) r.wet = std::max(r.wet, 0.6f * std::min((s.moisture - 0.75f) / 0.15f, 1.0f));
+                          r.ground = std::max(k.height, k.waterKind != 0 ? k.water : 0.0f) * static_cast<float>(vs);
+                          return r;
+                      },
+                      [this](std::function<void()> job) { jobs_->submit(0.0f, std::move(job), "Stimmung"); });
+
+    const AtmosphereState& w = weather_.state();
+    // The sun's height and whether it rises tell the time of day everywhere on the planet.
+    const float up = sky_.sunDirection(hour_).y;
+    placeAir_.sunElevation = glm::degrees(std::asin(std::clamp(up, -1.0f, 1.0f)));
+    placeAir_.morning = sky_.sunDirection(hour_ + 0.05f).y > up;
+    placeAir_.temperature = w.temperature - w.lapseRate * (fogBase_ - climateDatum_);
+    // Fireflies fly in early summer; without seasons all year.
+    placeAir_.summer = 1.0f;
+    if (const WeatherSim* sim = weather_.simulation(); sim && sim->loaded() && weather_.source() == WeatherController::Source::Simulation &&
+                                                       sim->climate().seasonAmp > 5.0f)
+        placeAir_.summer = glm::smoothstep(0.34f, 0.42f, localSeasonPhase_) * (1.0f - glm::smoothstep(0.6f, 0.7f, localSeasonPhase_));
+
+    Sky::PlaceLook look;
+    look.haze = placeMood_.haze(w, placeAir_);
+    look.dew = placeMood_.dew(w, placeAir_);
+    const float mist = placeMood_.mist(w, placeAir_);
+    const PlaceMood::Params& mp = placeMood_.params;
+    fogTopHere_ = fogBase_ + w.fogTop;
+    const float flatTop = fogTopHere_;
+    const bool pools = w.fogDensity > 0.0f && fogValleys_ && valleyFog_.surface(flatTop, w.fogTop, w.fogValley);
+    if (pools) fogTopHere_ = valleyFog_.topAt(p, flatTop);
+    const FogSurface* surface = pools ? &valleyFog_.map() : nullptr;
+    // Where the region's fog is thinner than the mist, the mist sets density and falloff and the region's fog sinks by
+    // the height over which it thins out to its own density.
+    const float density = mp.mistDensity * std::min(4.0f * mist, 1.0f);
+    if (mist > 0.02f && density > w.fogDensity) {
+        const float sink = w.fogDensity > 1e-5f ? std::log(density / w.fogDensity) / mp.mistFalloff : 1000.0f;
+        if (placeMood_.mistSurface(mist, [&](dvec2 xz) { return pools ? valleyFog_.topAt(xz, flatTop) : flatTop; }, sink)) {
+            surface = &placeMood_.mistMap();
+            fogTopHere_ = placeMood_.mistTopAt(p);
+            look.mistDensity = density;
+        }
+    }
+    sky_.setFogSurface(surface);
+    look.mistFalloff = mp.mistFalloff;
+    sky_.setPlaceLook(look);
 }
 
 void Game::updateLocalClimate() {

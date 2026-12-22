@@ -260,6 +260,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [ ] Große Ströme aus der regionalen Abflusskarte
   - [ ] Naturmonumente und Ruinen je Biom/Raum
   - [ ] Meer und Küste
+    - [x] Schelf, Steilküsten, Dünen, Watt, Schären, Strand je Gestein (D-G34)
+    - [ ] Fjorde, Flussdeltas und Trichtermündungen
     - [x] Start an der Küste: 9 km bis zum Meer, Mittelgebirge und Seen in der Nähe (D-G29)
 - [ ] Klimabiome mit eigener Vegetation (Wunsch des Nutzers)
   - [x] Krummholz, Tundra, Firn (D-G22)
@@ -274,7 +276,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [x] Regenbogen, Lichtringe und Nebensonnen (D-W28)
   - [x] Geräusche auf und unter Eis: Knacken, Einbrechen, singende Seen (D-W29)
   - [x] Fahnenwolken im Lee, Wolkenbänder an Flanken, dunklerer Himmel in dünner Luft (D-W31)
-- [ ] C Jahreszeiten je Ort (Wetter)
+- [x] C Jahreszeiten je Ort (Wetter)
   - [x] C1 Wettersimulation nach dem Klima am Spieler: Temperatur, Jahresgang, Niederschlag, Breite für die Sonne,
         Südhalbkugel, Tropen mit Regen-/Trockenzeit, Fronten nach Windgürtel, echter Temperaturgradient (D-W19)
   - [x] C2 Phänologie und Laubfarben je Ort (`climateAt` statt globalem Klima, Südhalbkugel, immergrün ohne Winter) (D-W20)
@@ -314,9 +316,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 8. - [ ] **Namen und Karte**: Flur- und Ortsnamen aus Geländemerkmalen („Rabenmoor“, „Am Hohlen Stein“), auf der
       Ingame-Karte und beim Betreten als Einblendung auf dem Bildschirm (Welt liefert Namen + Gebiet per Abfrage,
       Anzeige mit Tools/UI).
-9. - [ ] **Licht und Atmosphäre je Ort** (mit Wetter/Rendering): Bodennebel in Senken und Mooren, Lichtschächte in
+9. - [x] **Licht und Atmosphäre je Ort** (mit Wetter/Rendering): Bodennebel in Senken und Mooren, Lichtschächte in
       Buchenhallen, Glühwürmchen/Leuchtpilze in feuchten Wäldern bei Nacht, Tau am Morgen – Welt liefert die Orte
-      (Feuchte, Senke, Mikrobiom) als Abfrage.
+      (Feuchte, Senke, Mikrobiom) als Abfrage. (D-W32; Leuchtpilze offen)
 
 ### Tiere und NPCs (Sitzung creatures, siehe `docs/CREATURES.md`)
 - [x] Gemeinsame Bewegungsphysik für Spieler und Tiere (`Locomotion`, `updateMovement`, D-C1)
@@ -369,7 +371,10 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Interaktionstaste E und Schnittstelle für benutzbare Objekte (ECS `Usable` + Anbieter), Hervorhebung und Hinweis;
       Tastenbelegung nach Aktionen in `assets/input.json` (D-P3)
 - [ ] Restliche Tasten nach `input.json`, Gamepad (SDL3)
-- [ ] Portalschreine (`docs/ideas/portalschreine.md`): Schrein als Anbieter, Auswahlmenü, Steine im Inventar, Teleport
+- [x] Portalschreine, Teil player (D-P5): Netz (Erwecken zu Fuß, Urpaar, Sockel, beidseitige Verbindungen), Menü mit
+      Zielen und Steinen, lose Steine aufheben, Kompass im Inventar, Reise mit Blende und Nachladen; Platzhalter `shrine test`
+- [ ] Portalschreine: echte Schreine und Steinfundorte von worldgen/caves/underwater über `ShrineSource`; Warp und
+      Portalblick (rendering), Klang (sound), Mitreisende (creatures), Karte (tools); Speichern
 - [ ] Klettern und Leitern
 - [ ] Aussehen anpassen (Farben, Haare, Kleidung), Varianten für NPCs
 - [x] Inventar (Stapel mit Zusatz, 24 Plätze, Fenster mit Tab, Werkzeug in die Hand) und Auswahlmenü (D-P4)
@@ -404,6 +409,6 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)
 - [x] E0: Unterwassercode und -daten in eigene Dateien (`Underwater.cpp`, `assets/underwater.json`, D-U1), bitgleich
 - [x] E1: Seen und Flüsse unter Wasser: Schaar/Halde, Kolke, vier Seecharaktere, 20 Pflanzen und Funde (D-U2–D-U4)
-- [x] E2: kühles Küstenmeer: Fels-, Sand-, Mischgrund mit Tang, Seegras, Muschelbänken, Riffen, Rippeln (D-U5); Schelf bei worldgen offen
+- [x] E2: kühles Küstenmeer: Fels-, Sand-, Mischgrund mit Tang, Seegras, Muschelbänken, Riffen, Rippeln (D-U5); Schelf: D-G34
 - [x] E3: Wracks und versunkene Ruinen: Kogge, Langschiff, Kahn, Turm, Säulenhalle, Kirchturm, Treibgut, Schatztruhe; `underwaterFindsNear` (D-U6)
 - [ ] Später: warmes Meer, Tiefe (Seeberge, Gräben, Schlote, Biolumineszenz), Eismeer; Unterwassersicht mit rendering

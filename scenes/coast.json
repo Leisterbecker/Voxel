@@ -1,0 +1,13 @@
+{
+  "//": "Kuesten (D-G34): Schelf, Duenen, Kreidefelsen, Schaeren, Watt, Basaltklippen. Mit Standardeinstellungen ansehen, headless.json laedt nur 150 m weit.",
+  "size": [960, 540],
+  "defaults": { "hour": 11, "debugView": 0 },
+  "shots": [
+    { "name": "kueste", "pos": [8850, 30.4, 760], "look": [45, -10] },
+    { "name": "duenen", "pos": [8522, 6.1, 1600], "look": [35, -6] },
+    { "name": "kreidekueste", "pos": [-100690, 24.0, -64440], "look": [80, 4] },
+    { "name": "schaeren", "pos": [-98750, 114.3, -52000], "look": [-55, -12] },
+    { "name": "watt", "pos": [12600, 55.3, 22750], "look": [50, -12] },
+    { "name": "basaltkueste", "pos": [304740, 14.0, 6860], "look": [150, 0] }
+  ]
+}
