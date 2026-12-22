@@ -92,3 +92,33 @@ Zustand). Beides ist allgemein gehalten.
 * **Testen**: Die Testtruhe enthält zwei Portalsteine (`portal_stone` mit Zusatz „Norden“/„Küste“); Öffnen zeigt den
   Inhalt im Menü. Konsole: `give <id> [n] [zusatz]`, `inventory [open|close]`, `menu [n|close]`.
 * Offen: Persistenz (Speicherstände fehlen noch), Schnellleiste, Abbauen gibt Material, Gegenstände ablegen.
+
+## D-P5 – Portalschreine: Netz, Menü, Reise (Teil player)
+Spezifikation `docs/ideas/portalschreine.md`. player hält den Zustand des Netzes und die Reise; wo Schreine und Steine
+liegen, bestimmen worldgen/caves/underwater, das Bild beim Reisen rendering.
+* **Netz** (`game/player/Shrines.*`, rein logisch): bekannte Schreine (`ShrineSite`: id, eindeutiger Name, Position,
+  Ausrichtung, Austrittspunkt, 1–3 Sockel, feste Verbindung `link`, `primal` fürs Urpaar, `reachable`) mit Zustand
+  „erweckt“ und den Steinen in den Sockeln (`Inventory`). Ein Portalstein ist `portal_stone` mit dem **Namen des
+  Zielschreins als Zusatz** – Namen müssen deshalb weltweit eindeutig sein.
+* **Regeln**: Erweckt wird ein Schrein, wenn der Spieler ihm zu Fuß (nicht im Flugmodus) auf `awakenRadius` (6 m) nahe
+  kommt; `reachable = false` (Unterwasser bis zur Tauchfähigkeit) wird nie erweckt. Eine Verbindung ist offen, wenn das
+  Ziel erweckt ist (Urpaar: sofort); feste Verbindungen und Steine wirken in beide Richtungen (Stein für B in A öffnet
+  A ↔ B). Erweckte Schreine ohne Verbindung erscheinen als „Stein fehlt“. Keine Kosten, keine Abklingzeit.
+* **Quellen** (`ShrineSource`, `addSource`): `near(center, radius)` liefert Schreine um den Spieler (alle 2 s bzw. nach
+  75 m Weg, Radius 300 m), `byName(name)` ferne Schreine für Reise und Kompass, `stones(center, radius)` lose Steine
+  (`StoneSite`: id, Ort, Ziel). Aufgehobene Steine merkt sich das Netz nach id. Schreine werden über den Anbieter
+  „shrines“ der Interaktion benutzbar (Portal als Kasten, 4,5 m Reichweite), lose Steine „aufheben“.
+* **Menü**: Reisen nach … mit Zustand (offen zuerst), Steine entnehmen (je Sockel), Steine aus dem Inventar einsetzen.
+  Kompass: Der Hinweis eines Portalsteins im Inventar nennt Himmelsrichtung und Entfernung seines Schreins.
+* **Reise** (`Game::travelTo`, `ShrineGame.cpp`): Blende 0,45 s → Spieler an den Austritt des Ziels (Blick vom Schrein
+  weg, Flugmodus aus; die Physik wartet, bis der Boden geladen ist) → Ereignis `ShrineNetwork::onTravel` (`PortalTravel`:
+  von, nach, Orte) → warten, bis die Welt um den Spieler geladen ist (höchstens 30 s) → Blende auf (0,7 s). Die Blende
+  (heller blauer Schleier, ImGui) ist ein Platzhalter für den Warp von rendering; `transitVeil()` gibt ihren Stand.
+  Andocken: rendering (Warp, Verlauf zurücksetzen), sound (Übergang), creatures (Mitreisende in Reichweite),
+  weather (Wetter am Ziel folgt schon dem Ort).
+* **Platzhalter** bis zur Platzierung: `shrine test` stellt „Start“ 4,5 m vor den Spieler (Urpaar mit „Norden“, an
+  Land mit Jahresmittel unter −4 °C, gesucht auf der Planetenkarte nahe 400 km nach −z) und „Küste“ (flaches Land
+  3–30 km entfernt, 1 Sockel). Beim Nordschrein liegt der Stein zur Küste. Modell `shrine` in `items.json`
+  (Voxel-Instanz, ohne Kollision). Konsole: `shrine test|list|wake|go|goto|stone|clear`, `player.shrine.awakenRadius`.
+* Offen: echte Schreine (Modelle, Schutzzone am Austritt) und Steinfundorte durch worldgen/caves/underwater;
+  Speichern des Netzes (Persistenz fehlt); Leuchten/Summen der Steine (rendering/sound).

@@ -426,6 +426,12 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.hazeTint = vec4(w.hazeTint, 2000.0f);
     a.fog = vec4(w.fogDensity, fogBaseAltitude + w.fogTop, w.fogFalloff, w.fogNoise);
     a.fogTint = vec4(w.fogTint, 0.45f);
+    if (fogSurface_ && place_.mistDensity > w.fogDensity) { // mist over wet ground (D-W32), its map sinks the rest
+        a.fog.x = place_.mistDensity;
+        a.fog.z = place_.mistFalloff;
+        a.fog.w = std::max(w.fogNoise, 0.6f);
+        a.fogTint = vec4(w.fogTint * vec3(1.0f, 1.06f, 1.16f), 0.45f); // fine droplets scatter a little bluer
+    }
     a.clouds = vec4(std::clamp(w.cloudCover, 0.0f, 1.0f), std::clamp(w.cloudDensity, 0.0f, 1.0f), w.cloudBase + datum_,
                     w.cloudThickness);
     a.cloudType = vec4(w.cloudCumulus, w.cloudStratus, w.cloudCirrus, std::fmod(time, 10000.0f));
@@ -438,7 +444,7 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     // Celestial pole towards the north (-z), stars turn once per day.
     a.starAxis = vec4(glm::normalize(vec3(0.0f, std::sin(poleElevation_), -std::cos(poleElevation_))),
                       hour / 24.0f * 2.0f * PI);
-    a.volume = vec4(static_cast<float>(std::max(vol.steps, 0)), vol.range, 0.0f, std::fmod(time, 10000.0f));
+    a.volume = vec4(static_cast<float>(std::max(vol.steps, 0)), vol.range, place_.haze, std::fmod(time, 10000.0f));
     // The sun shadow map (512 texels) covers the volumetric range around the camera with some margin.
     a.fogBase = vec4(fogDrift_, vol.range * 2.2f / 512.0f, 0.0f);
 
@@ -451,7 +457,7 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.snowCell = vec4(p.snowCell, p.snowDensity * std::sqrt(snow));
     a.snowOffset = vec4(snowOffset_, p.snowRange);
     a.precipLook = vec4(p.snowRadius, p.snowWobble, p.rainRadius, p.rainOpacity * (0.6f + 0.4f * rain));
-    const bool mapNeeded = rain + snow + w.wetness + w.snowCover > 1e-3f;
+    const bool mapNeeded = rain + snow + w.wetness + w.snowCover + place_.dew > 1e-3f;
     a.precipMap = vec4(p.mapTexel, p.solidTolerance, p.plantTolerance, mapNeeded ? 1.0f : 0.0f);
     a.surfaceWet = vec4(p.wetDarkening, p.puddles, p.wetReflection, p.puddleScale);
     a.snowSurface = vec4(p.snowAlbedo, p.snowPatchScale);
@@ -497,11 +503,11 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     // Fog in valleys (D-W24).
     a.fogPool = vec4(0.0f);
     a.fogPoolRange = vec4(0.0f, 0.0f, datum_, 0.0f);
-    if (valleyFog_ && w.fogDensity > 0.0f) {
-        a.fogPool = vec4(vec2(valleyFog_->corner()), 1.0f / ValleyFog::CELL, 1.0f);
-        a.fogPoolRange = vec4(valleyFog_->base(), valleyFog_->unit(), datum_, 0.0f);
-        static_assert(sizeof(a.fogPoolTop) == sizeof(valleyFog_->packed()));
-        std::memcpy(a.fogPoolTop, valleyFog_->packed().data(), sizeof(a.fogPoolTop));
+    if (fogSurface_ && a.fog.x > 0.0f) {
+        a.fogPool = vec4(vec2(fogSurface_->corner), 1.0f / fogSurface_->cell, 1.0f);
+        a.fogPoolRange = vec4(fogSurface_->base, fogSurface_->unit, datum_, 0.0f);
+        static_assert(sizeof(a.fogPoolTop) == sizeof(fogSurface_->packed));
+        std::memcpy(a.fogPoolTop, fogSurface_->packed.data(), sizeof(a.fogPoolTop));
     }
     // Clouds of single mountains (D-W31).
     const float banners = mountains_ ? mountains_->bannerStrength(w) : 0.0f, bands = mountains_ ? mountains_->bandStrength(w) : 0.0f;
@@ -519,6 +525,8 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
         static_assert(sizeof(a.mountainHeight) == sizeof(m.packed()));
         std::memcpy(a.mountainHeight, m.packed().data(), sizeof(a.mountainHeight));
     }
+    static_assert(sizeof(a.fireflies) == FIREFLIES * sizeof(vec4));
+    for (size_t i = 0; i < fireflies_.size() && i < FIREFLIES; ++i) a.fireflies[i] = fireflies_[i];
     static_assert(sizeof(AtmosphereUniforms) <= 16384); // the size every Vulkan device supports for uniform buffers
     if (const AuroraState au = aurora(); au.intensity > 0.0f && night > 0.0f) {
         a.aurora = vec4(au.offsetKm, au.intensity, au.halfWidthKm, std::fmod(time, 10000.0f));
@@ -527,7 +535,7 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     // Rainbows and halos (D-W28). Diamond dust: hard frost near the ground, humid, calm air without fog.
     const float cold = w.temperature - w.lapseRate * (ground_ - datum_);
     const float dust = smoothstep(-8.0f, -15.0f, cold) * smoothstep(0.5f, 0.75f, w.humidity) * smoothstep(6.0f, 2.0f, w.windSpeed);
-    a.optics = vec4(rainbowStrength, haloStrength, diamondDust * dust, 0.0f);
+    a.optics = vec4(rainbowStrength, haloStrength, diamondDust * dust, place_.dew);
     // Ice and hoarfrost (D-W25).
     float any = 0.0f;
     for (int i = 0; i < FrostProfile::SIZE; ++i) {

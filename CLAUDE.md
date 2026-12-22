@@ -35,7 +35,7 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Atmosphere (AtmosphereState = Wetter, WeatherController: Voreinstellungen, Tagesablauf, Überblendung),
                  WorldMap (Kartenkacheln je Ebene, rein CPU, für Ingame-Karte und --map),
                  Landscape (Landschaftsräume mit Charakter, D-G23), Stands (Waldbestände, Urwald, D-G31),
-                 Geology (Gesteinsprovinzen, D-G32), Landforms (Einzelformen, D-G33),
+                 Geology (Gesteinsprovinzen, D-G32), Landforms (Einzelformen, D-G33), Coast (Schelf und Küsten, D-G34),
                  Caves (Höhlenschicht, Untergrundbiome, Höhlendeko; Eingänge in CaveEntrances, D-H1, `assets/caves.json`;
                  Tiefenschichten und 3D-Großregionen D-H2, Testszene `scenes/caves.json`), CaveFeatures (Tropfsteine, Kristalle,
                  Pilze … an weltweiten Ankern, D-H4; Kammern mit eigenem Charakter und Herzstück, Wandbewuchs, `rooms`, D-H5,
@@ -67,7 +67,8 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  creatures/ (Tiere: Arten, Modelle, Utility-AI, Fortbewegung, Katalog, Test; docs/CREATURES.md)
                  player/ (Spielerkörper als Voxelfigur, Ego-Kamera im Kopf, dritte Person mit V, D-P1; Gegenstände in der
                  Hand aus `assets/items.json`, D-P2; benutzbare Objekte mit Taste E, `Usable`/Anbieter, Tasten in
-                 `assets/input.json`, D-P3; Inventar (Tab) und Auswahlmenü, D-P4)
+                 `assets/input.json`, D-P3; Inventar (Tab) und Auswahlmenü, D-P4; Portalschreine: Netz, Menü, Reise,
+                 Quellen `ShrineSource` für worldgen/caves, Platzhalter `shrine test`, D-P5)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
@@ -162,6 +163,9 @@ assets/          JSON-Daten (siehe README)
 * **Einzelformen** (D-G33, `engine/world/Landforms.cpp`, `worldgen.json` → `landforms`, Menge je Gestein `geology.types[].forms`): Vulkankegel, Maare,
   Drumlins im Grundgelände; Dolinen und Felsenstädte nach der Hydrologie auf trockenem Boden (`Composed::crag`); Felsburgen,
   Blockmeere, Basaltsäulen als POI mit `rocks`. Szene `scenes/landforms.json`.
+* **Küste** (D-G34, `engine/world/Coast.cpp`, `worldgen.json` → `coast`, je Gestein `geology.types[].coast`): Schelf nach Küstenabstand
+  (`PlanetMap::coastDistanceKm`), Steilküsten mit Felstürmen, Strand und Dünen (Biom `dunes`), Watt, Schären, Strandmaterial je Gestein.
+  Szene `scenes/coast.json`. Tiefen unter dem Spiegel formt danach `shapeSea` (D-U5).
 * **Bergland** (D-G24, `massifHeight`, `planet.relief`): Täler/Rücken 3–10 km, 25 m (Ebene) bis 1800 m (Hochgebirge) nach
   Planetenhöhe und Hochlandzonen; Talnetz auf der Nulllinie des Rauschens, Grate nur oben. Altes Gebirgsrauschen × 0,2;
   Fels/Schnee aus Klima und Steilheit (`cliffSlope` je Biom). Testbilder hoher Berge mit Standardeinstellungen, nicht
@@ -305,6 +309,9 @@ assets/          JSON-Daten (siehe README)
 * Talnebel (D-W24, `engine/world/ValleyFog.*`): Höhe der Nebeloberfläche je Tal (64 × 64 × 64 m um den Spieler, Talboden +
   Tiefe nach Relief und `fogValley`), Leser `fogTopAt(xz)` (atmosphere.glsl); entsteht in klaren, ruhigen Nächten und
   löst sich nach Sonnenaufgang auf. `fog.valleys 0` = alte waagerechte Schicht. Dunst zählt ab `hazeBase()` (Region).
+* Stimmung je Ort (D-W32, `engine/world/PlaceMood.*`, `shaders/placemood.glsl`, `weather.json` → `placeMood`): Nebelschleier über nassem
+  Boden (`FogSurface`, 32 m, im Platz der Talnebelkarte), Dunst unter Kronen (Lichtstrahlen), Tau, Glühwürmchen; Befehl `mood`,
+  Variablen `mood.mist|shafts|dew|fireflies`. Test: Bookmark `erlenbach`, 6:30 oder 22:30 Uhr, wenig Wind; nach `set` `waitframes 40`.
 * Eis und Raureif (D-W25, `engine/world/Frost.hpp`, `shaders/ice.glsl`, `weather.json` → `simulation.ice`): Eisdicke je
   Höhenstufe auf der Wasseroberfläche (Zustand, keine Voxeländerung), trägt ab 6 cm (`World::blocks`/`isIce`). Wasser hat
   drei Materialien (`water` stehend, `water_flow`, `water_warm`; Feld `"freeze"`) → auf Wasser mit `isWater` prüfen (`isLiquid` gilt auch für Lava, D-H10).

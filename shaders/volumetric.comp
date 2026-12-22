@@ -89,7 +89,8 @@ void main() {
         float t = tEnd * u * u;
         float dt = tEnd * (b * b - a * a);
         vec3 pW = camW + rd * t;
-        float sH = hazeAt(pW.y), sF = fogAt(pW);
+        // Damp air under the crowns (D-W32), ending softly before the range.
+        float sH = hazeAt(pW.y) + A.volume.z * (1.0 - smoothstep(0.4, 0.9, t / range)), sF = fogAt(pW);
         float sigma = sH + sF;
         if (sigma < 1e-7) continue;
         float vis = 1.0;
