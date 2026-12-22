@@ -126,6 +126,7 @@ std::vector<std::string> Inspector::describe(const InspectorContext& ctx, const 
                                      : std::format("{:.1f} m ueber der Oberflaeche", -p.depth);
     if (!p.caveLayer.empty()) depth += ", Schicht: " + p.caveLayer;
     if (!p.undergroundBiome.empty()) depth += ", Untergrund: " + undergroundLabel(gen, p.undergroundBiome);
+    if (!p.caveRoom.empty()) depth += ", Kammer: " + p.caveRoom;
     if (!p.caveEntrance.empty()) depth += ", Hoehleneingang: " + p.caveEntrance;
     out.push_back(depth);
 
