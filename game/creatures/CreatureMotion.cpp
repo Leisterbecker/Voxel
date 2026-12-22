@@ -160,6 +160,28 @@ bool CreatureSystem::findTreeNest(const CreatureContext& ctx, dvec3 around, u64 
     return false;
 }
 
+bool CreatureSystem::findLookout(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3& spot) const {
+    // The highest ground among random points (rocks, root plates, hill tops), a little above the surroundings.
+    Rng rng(seed ^ 0x100C);
+    const double toV = 1.0 / voxelSize_;
+    const double base = terrainHeight(ctx, around + dvec3(0, 3.0 * toV, 0));
+    double best = base + 0.3 * toV;
+    bool found = false;
+    for (int i = 0; i < 40; ++i) {
+        const double a = rng.uniform() * 2 * PI, r = std::sqrt(rng.uniform()) * radius;
+        const dvec3 q = around + dvec3(std::cos(a) * r, 0, std::sin(a) * r);
+        if (!loaded(ctx, q)) continue;
+        double g;
+        if (!groundBelow(ctx, dvec3(q.x, base + 6.0 * toV, q.z), 12.0 * toV, g, nullptr, true)) continue;
+        if (g > best) {
+            best = g;
+            spot = dvec3(q.x, g, q.z);
+            found = true;
+        }
+    }
+    return found;
+}
+
 bool CreatureSystem::findPerch(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3 away, dvec3& perch,
                                vec2 heights) const {
     Rng rng(seed ^ 0x9E7C);
@@ -1141,6 +1163,24 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
         }
         const entt::entity prey = per.prey;
         const bool lost = prey == entt::null || !reg.valid(prey) || reg.get<Creature>(prey).caught;
+        PackHunt* pk = diet.pack ? packOf(c) : nullptr;
+        if (lost && pk && pk->killAge < diet.eatSeconds) {
+            // The pack made a kill (D-C29): over there and eat with the others.
+            const double dist = flatLen(pk->kill - tr.position) * voxelSize_;
+            if (dist < 1.2 + sp.colliderWidth * scale) {
+                b.eatIn = std::max(10.0f, diet.eatSeconds - pk->killAge);
+                b.rushTime = 0;
+                auto& n = reg.get<Needs>(e);
+                n.hunger = std::max(0.0f, n.hunger - diet.satiety * 0.8f);
+                tr.yaw = yawOf(pk->kill - tr.position);
+            } else {
+                gg.has = true;
+                gg.goal = pk->kill + rotateY(dvec3(0.9 * toV, 0, 0), hashToFloat(hashCombine(c.seed, 0x4B1)) * 6.28); // a place around the carcass
+                gg.arrive = 0.5f;
+                gg.speed = sp.speed(dist > 15.0 ? Gait::Run : Gait::Trot);
+            }
+            break;
+        }
         if (lost && b.rushTime <= 0 && b.forced > 0) {
             // Forced from the console without prey in sight: prowl about until perception finds some.
             if (!b.hasTarget || flatLen(b.target - tr.position) * voxelSize_ < 1.0) {
@@ -1154,6 +1194,7 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
         }
         if (lost || (b.rushTime > 0 && b.rushTime > diet.rushTime)) {
             // Lost sight of it, it escaped up a tree or into the water, or the rush failed: give up for a while.
+            if (pk && pk->prey == prey) *pk = PackHunt{entt::null, 1e9f, 0, false, pk->kill, pk->killAge}; // the whole pack gives up
             b.huntPause = b.rushTime > 0 ? 25.0f : 8.0f;
             b.rushTime = 0;
             b.actionTime = b.actionDuration;
@@ -1162,6 +1203,17 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
         const dvec3 pp = reg.get<Transform>(prey).position;
         const double dist = flatLen(pp - tr.position) * voxelSize_;
         if (dist < diet.catchDistance + sp.colliderWidth * 0.5 * scale && std::abs(pp.y - tr.position.y) * voxelSize_ < 0.8) {
+            // Big prey (D-C29): a grown deer or boar may break free; the hunter is left behind.
+            const Creature& pc = reg.get<Creature>(prey);
+            float chance = 1.0f;
+            for (const auto& [k, ch] : diet.overpower)
+                if (k == pc.species && pc.age == Age::Adult) chance = ch;
+            if (chance < 1.0f && !rng.chance(chance)) {
+                ++brokeFree_;
+                reg.get<Perception>(prey).alarm = 1.0f;
+                b.rushTime = diet.rushTime + 1.0f; // gives up next frame
+                break;
+            }
             catchPrey(reg, e, prey);
             break;
         }
@@ -1190,11 +1242,57 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
             gg.speed = sp.speed(Gait::Walk) * diet.stalk;
             break;
         }
+        if (pk && pk->prey == prey) {
+            // Pack roles (D-C29): flankers circle to the far side of the prey at a trot, drivers creep to the edge of
+            // the rush distance and wait there; when one rushes (or the flankers took long enough) all rush.
+            const auto& pb = reg.get<Brain>(prey);
+            const bool bolts = pb.action >= 0 && cfg_.species[reg.get<Creature>(prey).species].actions[pb.action].type == ActionType::Flee;
+            if (b.rushTime > 0 || dist < diet.pounce * 0.4 || bolts) pk->rushing = true; // it noticed them, or one is right there
+            if (pk->rushing && b.rushTime <= 0) b.rushTime = dt;
+            if (!pk->rushing) {
+                const u64 role = hashCombine(c.seed, 0xF1A);
+                const bool flanker = (role & 1) != 0;
+                if (flanker) {
+                    const double side = (role & 2) ? 1.0 : -1.0;
+                    const dvec3 from = flatLen(pp - tr.position) > 1e-3 ? glm::normalize(flat(pp - tr.position)) : forwardOf(tr.yaw);
+                    const dvec3 spot = pp + rotateY(from, side * 1.1) * static_cast<double>(diet.flank) * toV;
+                    gg.has = true;
+                    gg.goal = spot;
+                    gg.arrive = 2.0f;
+                    gg.speed = sp.speed(Gait::Trot);
+                    if (flatLen(spot - tr.position) * voxelSize_ < 3.0 && pk->stalk > 6.0f) pk->rushing = true; // in place: go
+                    break;
+                }
+                if (dist < diet.pounce * 1.4 && pk->stalk < 15.0f) { // wait for the flankers, eyes on the prey
+                    gg.face = true;
+                    gg.faceDir = flat(pp - tr.position);
+                    break;
+                }
+                if (pk->stalk >= 15.0f && dist < diet.pounce * 1.4) pk->rushing = true;
+            }
+        }
         if (b.rushTime > 0 || dist < diet.pounce) b.rushTime += dt;
         gg.has = true;
         gg.goal = pp;
         gg.arrive = 0.05f;
         gg.speed = b.rushTime > 0 ? sp.speed(Gait::Run) : sp.speed(Gait::Walk) * diet.stalk;
+        break;
+    }
+    case ActionType::Rest:
+    case ActionType::Idle: {
+        // Lying in wait on a lookout (lynx, D-C29): the highest spot nearby, then rest there watching.
+        if (!a.lookout) break;
+        if (!b.hasTarget) {
+            dvec3 spot;
+            b.hasTarget = true;
+            b.target = findLookout(ctx, tr.position, std::max(a.radius, 5.0f) * toV, hashCombine(c.seed, static_cast<u64>(ctx.time / 60.0)), spot) ? spot : tr.position;
+        }
+        if (flatLen(b.target - tr.position) * voxelSize_ > 0.8) {
+            gg.has = true;
+            gg.goal = b.target;
+            gg.arrive = 0.6f;
+            gg.speed = sp.speed(Gait::Walk) * (sp.diet.hunts() ? std::max(sp.diet.stalk, 0.5f) : 1.0f); // sneaks up there
+        }
         break;
     }
     case ActionType::Wallow: {

@@ -128,6 +128,15 @@ void CreatureSystem::update(entt::registry& reg, const CreatureContext& frame) {
     count_ = list.size();
     mudSlices_ = 0;
     for (Remains& r : remains_) (r.wait > 0 ? r.wait : r.left) -= ctx.dt;
+    for (auto it = packs_.begin(); it != packs_.end();) {
+        PackHunt& pk = it->second;
+        pk.seen += ctx.dt;
+        pk.killAge += ctx.dt;
+        if (pk.prey != entt::null) pk.stalk += ctx.dt;
+        if (pk.seen > 5.0f && pk.prey != entt::null) pk = PackHunt{entt::null, pk.seen, 0, false, pk.kill, pk.killAge}; // lost it
+        if (pk.prey == entt::null && pk.killAge > 600.0f) it = packs_.erase(it);
+        else ++it;
+    }
     std::erase_if(remains_, [](const Remains& r) { return r.left <= 0; });
     if (!remains_.empty()) remainsSeen_ = std::max(remainsSeen_, static_cast<int>(remains_.size()));
     neighbors_.clear();
@@ -922,6 +931,29 @@ void CreatureSystem::senseCreatures(entt::registry& reg, const CreatureContext& 
         }
     }
     per.preyScore = std::min(best, 1.0f);
+    if (sp.diet.pack) {
+        // Pack hunt (D-C29): the pack's prey becomes everyone's; a member that is hunting on its own starts one.
+        PackHunt& pk = packs_[c.group];
+        const bool shared = pk.prey != entt::null && reg.valid(pk.prey) && !reg.get<Creature>(pk.prey).caught;
+        const auto& b = reg.get<Brain>(e);
+        const bool hunting = b.action >= 0 && sp.actions[b.action].type == ActionType::Hunt && b.huntPause <= 0;
+        if (shared) {
+            const float dist = static_cast<float>(glm::length(reg.get<Transform>(pk.prey).position - tr.position) * voxelSize_);
+            if (per.prey == pk.prey) pk.seen = 0;
+            if (dist < range * 3.0f) {
+                per.prey = pk.prey;
+                per.preyDistance = dist;
+                per.preyScore = std::max(per.preyScore, 0.9f);
+            }
+        } else if (hunting && per.prey != entt::null) {
+            pk.prey = per.prey;
+            pk.seen = 0;
+            pk.stalk = 0;
+            pk.rushing = false;
+        }
+        // A fresh kill: the hungry come to eat.
+        if (!shared && pk.killAge < sp.diet.eatSeconds && reg.get<Needs>(e).hunger > 0.25f) per.preyScore = 1.0f;
+    }
 }
 
 bool CreatureSystem::takeFish(entt::registry& reg, entt::entity school, dvec3 near) {
@@ -961,6 +993,14 @@ void CreatureSystem::catchPrey(entt::registry& reg, entt::entity hunter, entt::e
     if (cc == catchCounts_.end()) cc = catchCounts_.insert(catchCounts_.end(), CatchCount{hs.id, ps.id, 0});
     ++cc->count;
     if (hs.sounds.contains("catch")) playSound(reg, hunter, "catch");
+    if (hs.diet.pack) { // the pack eats at the kill (D-C29)
+        PackHunt& pk = packs_[reg.get<Creature>(hunter).group];
+        pk.prey = entt::null;
+        pk.rushing = false;
+        pk.kill = reg.get<Transform>(prey).position;
+        pk.killAge = 0;
+        ++packKills_;
+    }
     if (ps.body != "cricket" && ps.locomotor != Locomotor::Fish) remains_.push_back({reg.get<Transform>(prey).position, hs.diet.eatSeconds + 3.0f, 240.0f});
     if (onCatch) onCatch(hs, ps, reg.get<Transform>(prey).position);
     // The prey's group saw it: everyone nearby panics.
@@ -1207,6 +1247,9 @@ std::string CreatureSystem::describe(entt::registry& reg, entt::entity e) const 
     if (b.eatIn > 0) hunt = std::format(" frisst ({:.0f} s)", b.eatIn);
     else if (per.prey != entt::null && reg.valid(per.prey))
         hunt = std::format(" Beute {} {:.1f} m{}", cfg_.species[reg.get<Creature>(per.prey).species].label, per.preyDistance, b.rushTime > 0 ? " (Sprint)" : "");
+    if (sp.diet.pack && b.eatIn <= 0 && b.action >= 0 && sp.actions[b.action].type == ActionType::Hunt)
+        if (const auto it = packs_.find(c.group); it != packs_.end() && it->second.prey != entt::null && it->second.prey == per.prey)
+            hunt += it->second.rushing ? " Rudel greift an" : (hashCombine(c.seed, 0xF1A) & 1) ? " Rudel: Flanke" : " Rudel: Treiber";
     if (per.threatSpecies >= 0 && per.threat > 0.05f) hunt += std::format(" Gefahr durch {}", cfg_.species[per.threatSpecies].label);
     std::string mud;
     if (sp.mudDistance > 0)
