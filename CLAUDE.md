@@ -170,6 +170,9 @@ assets/          JSON-Daten (siehe README)
 * **Küste** (D-G34, `engine/world/Coast.cpp`, `worldgen.json` → `coast`, je Gestein `geology.types[].coast`): Schelf nach Küstenabstand
   (`PlanetMap::coastDistanceKm`), Steilküsten mit Felstürmen, Strand und Dünen (Biom `dunes`), Watt, Schären, Strandmaterial je Gestein.
   Szene `scenes/coast.json`. Tiefen unter dem Spiegel formt danach `shapeSea` (D-U5).
+* **Ruinen** (D-G35, `engine/world/RuinModels.cpp`, Helfer in `GeneratorKit.hpp`): Burgen auf Kuppen, Mühlen am Bach, Kapellen, Wüstungen, Gräber,
+  Stollen … als POI mit `seek` (`summit`/`stream`/`track`), `face: "sought"`, `elevation`, `apart`, `planetOnly`; Mauern aus dem Gestein der Gegend
+  (`localRock`, Platzhalter `stone`/`stone_dark`/`stone_light`), Turf aus dem Biom (`localGround`). Szene `scenes/ruins.json`, Werkzeug `tools/ruins.cpp`.
 * **Bergland** (D-G24, `massifHeight`, `planet.relief`): Täler/Rücken 3–10 km, 25 m (Ebene) bis 1800 m (Hochgebirge) nach
   Planetenhöhe und Hochlandzonen; Talnetz auf der Nulllinie des Rauschens, Grate nur oben. Altes Gebirgsrauschen × 0,2;
   Fels/Schnee aus Klima und Steilheit (`cliffSlope` je Biom). Testbilder hoher Berge mit Standardeinstellungen, nicht

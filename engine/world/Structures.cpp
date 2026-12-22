@@ -96,6 +96,7 @@ void StructureLibrary::load(const nlohmann::json& j, MaterialRegistry& materials
         s.maxSlope = def.value("maxSlope", s.maxSlope);
         s.nearWater = def.value("nearWater", false);
         s.localRock = def.value("localRock", false);
+        s.localGround = def.value("localGround", false);
         s.settle = def.value("settle", 0.0f);
         s.icicles = def.value("icicles", 0.0f);
         if (def.contains("site")) s.site.parse(def["site"]);

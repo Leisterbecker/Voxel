@@ -260,6 +260,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Verzweigte Täler statt gerader Diagonalrinnen an Hängen (D-G30)
     - [ ] Große Ströme aus der regionalen Abflusskarte
   - [ ] Naturmonumente und Ruinen je Biom/Raum
+    - [x] Ruinen: Burgen, Kapellen, Mühlen, Wüstungen, Gräber, Menhire, Stollen, Hirtenhütten, Lager, Wegzeichen (D-G35)
+    - [ ] Naturmonumente: Geysire und Sinterterrassen, Inselberge, versteinerte Bäume
   - [ ] Meer und Küste
     - [x] Schelf, Steilküsten, Dünen, Watt, Schären, Strand je Gestein (D-G34)
     - [ ] Fjorde, Flussdeltas und Trichtermündungen
