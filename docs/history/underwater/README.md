@@ -17,3 +17,7 @@ Das nächste Meer liegt ≈ 320 km vom Start (Richtung SO, Badlands-Küste, flac
 
 **Startplatz (Wunsch des Nutzers, 22.12.):** Zelle 1186,771 (+768 km O, 50,0° N, 244 m, kontinental, Küste 9 km östlich,
 Becken bis −600 m). Umsetzung bei worldgen.
+- `seafind.cpp`, `seaprof.cpp`: Meeresorte je Grund-Charakter, Tiefenprofil vor dem Start. `uwfinds.cpp x z r`: Fundorte.
+  `matcount.cpp x y z r`: Wrack-/Ruinenmaterialien um einen Punkt.
+
+Übergaben: `handoff-2026-12-22.md` (erste Sitzung, E0–E3).
