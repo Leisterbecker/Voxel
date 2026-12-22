@@ -474,3 +474,25 @@ glatte Platte über Tälern und Hängen, tiefere Täler versanken, höhere blieb
 - **Geprüft** (lavapipe, volle Welt): Bergland morgens 6:24 und 8:30 mit `fog.valleys` 0/1 (Kuppen ragen heraus statt
   zu versinken); Mühlbach mit Bodennebel unverändert; Dunst klar/abends/diesig/Regen gegen die alte Fassung. Offen:
   Kosten auf echter GPU, Nebel endet am Rand der geladenen Welt, Oberfläche ohne Schwaden.
+
+## D-W25 – Eis auf Gewässern und Raureif
+Der Winter kannte nur Schnee; Seen und Bäche blieben bei −14 °C offen.
+- **Zustand** (`engine/world/Frost.hpp`): Eisdicke und Raureif in den acht Höhenstufen der Phänologie. Die
+  Simulation rechnet sie mit (`weather.json` → `simulation.ice`): Das Wasser kühlt mit einem Tag Verzögerung ab, dann
+  wächst das Eis mit der Wurzel der Kältesumme und taut linear. Ein Spieltag zählt für das Eis vier Tage, weil der
+  Winter nur zehn Spieltage hat. Ohne Simulation gelten `weather.ice`/`weather.frost` überall (Voreinstellung „Frost“).
+- **Drei Wasser** (`materials.json` → `"freeze"`): `water` (stehend), `water_flow` (Flüsse, Meer; Dicke × 0,6 − 8 cm),
+  `water_warm` (Quelltöpfe, Höhlen; nie Eis). Der Generator wählt nach Gewässerart. Prüfungen auf Wasser im Code
+  gehen deshalb über `isLiquid`, nicht über ein einzelnes Material.
+- **Kein Voxelwechsel**: Eis ist ein Zustand der Wasseroberfläche. Beim Zufrieren ändern sich weder Chunks noch Uploads,
+  und das Tauwetter stellt das Wasser von selbst wieder her.
+- **Bild** (`shaders/ice.glsl`, Wasserzweig in `raymarch.comp`): Dünnes Eis beginnt im Flachen und in Flecken; klares Eis
+  lässt den Grund durchscheinen, dickes wird stellenweise weiß, dazu Risse und Luftblasen. Beleuchtet wie der Boden,
+  der Grund liefert nur seine Farbe (kein zweites Lichtsignal). Auf tragendem Eis liegt Schnee als Höhenfeld (D-R6).
+  Wasserfälle erstarren, ihr Gischtnebel fehlt dann.
+- **Physik** (`World::blocks`, `isIce`): Ab 6 cm trägt das Eis Spieler und Tiere. Wer im Flachen steht, steigt auf den
+  Rand; wer schwimmt, wird nicht unter dem Eis festgehalten. Blankes Eis ist glatt (`Locomotion::iceGrip`), Schnee gibt
+  Halt. Schritte klingen nach Eis.
+- **Raureif**: In klaren, ruhigen, feuchten Frostnächten strahlt der Boden Wärme ab und wird kälter als die Luft;
+  gefrierender Nebel macht am meisten. Sonne, Tauwetter und Wind nehmen ihn weg. Er liegt vor allem auf Pflanzen, weniger
+  auf Oberseiten, kaum unter Dächern und Kronen.

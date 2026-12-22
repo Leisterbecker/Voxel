@@ -257,7 +257,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
 - [ ] B Flussnetz über den Planeten, Fernfeld (Rendering)
   - [x] Wolken in der Höhe: von oben und innen (D-W21), Stau, Gipfelwolken und Föhn nach dem Gelände (D-W23)
   - [x] Talnebel: Nebelseen je Tal, Strahlungsnebel in der Simulation (D-W24)
-  - [ ] Eis und Frost: zufrierende Gewässer, Raureif, Eiszapfen (Wetter mit Rendering/Welt; Wunsch des Nutzers)
+  - [x] Eis und Frost: zufrierende, begehbare Gewässer, Raureif, erstarrte Wasserfälle (D-W25)
+  - [ ] Eiszapfen an Dachkanten und Felsen (Wetter mit Rendering)
   - [ ] Fahnenwolken im Lee, Wolkenbänder an Flanken, dunklerer Himmel in dünner Luft (Wetter)
 - [ ] C Jahreszeiten je Ort (Wetter)
   - [x] C1 Wettersimulation nach dem Klima am Spieler: Temperatur, Jahresgang, Niederschlag, Breite für die Sonne,
