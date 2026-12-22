@@ -1046,6 +1046,9 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
                             ok = ci >= 1 && cj >= 1 && ci < n - 1 && cj < n - 1;
                             const int m = ok ? ci + cj * n : 0;
                             ok = ok && t->flood[m] > 60 && !isRiver[m] && t->lake[m] == NONE && std::abs(h[m] - filled[k]) < 2.5f * floodHeight_;
+                            for (int dj = -2; dj <= 2 && ok; ++dj) // two cells clear of any channel
+                                for (int di = -2; di <= 2 && ok; ++di)
+                                    if (ci + di >= 0 && cj + dj >= 0 && ci + di < n && cj + dj < n) ok = !isRiver[m + di + dj * n];
                         }
                         if (ok) arc.push_back(at);
                         else {
