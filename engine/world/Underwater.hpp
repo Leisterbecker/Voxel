@@ -46,12 +46,28 @@ struct UnderwaterDef {
         float reef = 0.0f, reefScale = 400.0f;          // voxels: height of reef ridges, their spacing
         float ripple = 0.0f, rippleLen = 12.0f, rippleDepth = 300.0f; // ripples only above rippleDepth (voxels)
         float dune = 0.0f, duneLen = 250.0f;
+        // Warm sea (D-U7): water temperature window (deg C at sea level, soft by `tempFade`), steep-slope fallback.
+        float tempMin = -1e30f, tempMax = 1e30f, tempFade = 1.5f;
+        bool onSteep = false;           // steep sea floor takes the onSteep character with the largest weight
+        // Fringing reef (Saumriff): the bed shallower than `fringeEdge` is built up to a reef flat at `fringeCrest`
+        // (a shallow moat behind the crest), dropping at `fringeWall` times the slope back to the old bed; grooves
+        // (ridged noise) cut sand channels into the edge. Voxels.
+        float fringeCrest = 0.0f, fringeEdge = 0.0f, fringeJitter = 0.0f, fringeJitterScale = 300.0f;
+        float fringeMoat = 0.0f, fringeWall = 4.0f, fringeRough = 0.0f;
+        float grooveScale = 200.0f, grooveWidth = 0.0f, grooveCut = 0.0f;
+        // Patch reefs (Fleckenriffe, Korallenköpfe): flat-topped knolls of `patchHeight` where a noise field is above
+        // the share threshold; their tops and sides take `patchTop`/`patchAlt` (`patchMix`).
+        float patchHeight = 0.0f, patchScale = 150.0f, patchThreshold = 1.0f;
+        MaterialId patchTop = AIR, patchAlt = AIR;
+        float patchMix = 0.0f;
+        u64 seed = 0;
     };
     std::vector<Character> characters;
     float characterScale = 6000.0f;    // voxels
     std::vector<Character> sea;        // sea floor characters (D-U5): rocky reef, sand, mixed ground
     float seaScale = 15000.0f;         // voxels
-    float seaSteep = 1e30f;            // slope above which the sea floor is always the first (rocky) character
+    float seaSteep = 1e30f;            // slope above which the sea floor is always rocky (the onSteep character)
+    float seaTempDefault = 10.0f;      // deg C: water temperature without the planet map (D-U7)
     Character river;                   // rivers and streams (bands by depth)
     float riverDepthJitter = 3.0f;     // voxels of noise on band borders
 
@@ -65,6 +81,7 @@ struct UnderwaterDef {
         float density = 0.1f;
         float clusterScale = 0.0f, clump = 0.0f; // voxels; groups and gaps like vegetation clusters
         float steepMax = 1e30f;        // only on gentler bed
+        int reef = 0;                  // D-U7: +1 only on patch reefs, -1 only beside them (sand), 0 anywhere
         u64 seed = 0;
     };
     std::vector<Flora> flora;
