@@ -28,6 +28,7 @@ struct ItemDef {
     VoxelModel model;          // palette indices, anchor = grip point
     vec3 hold{-60.0f, 0.0f, 0.0f}; // rotation in the hand (degrees: pitch, yaw, roll) on top of "handle up"
     float digSpeed = 1.0f;     // later: mining speed factor (inventory/skills)
+    int stack = 1;             // items per inventory slot ("stack"; default 1 for tools and props, 64 otherwise)
 };
 
 class ItemLibrary {

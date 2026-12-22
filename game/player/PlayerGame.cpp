@@ -5,6 +5,8 @@
 #include "core/Log.hpp"
 #include "core/Paths.hpp"
 
+#include <imgui.h>
+
 #include <algorithm>
 #include <format>
 
@@ -16,6 +18,7 @@ struct TestProp {
     std::string closed, open; // item ids of the two models
     bool isOpen = false;
     float yaw = 0.0f;
+    player::Inventory contents{std::vector<player::ItemStack>(8)}; // what lies in it (D-P4)
 };
 } // namespace
 
@@ -49,6 +52,12 @@ void Game::initPlayerBody(const nlohmann::json& settings) {
     } catch (const std::exception& e) {
         log::error("items.json: {} (keine Gegenstaende in der Hand)", e.what());
     }
+    // Inventory (D-P4): the tools of the start kit.
+    {
+        auto& inv = registry_.emplace_or_replace<player::Inventory>(player_);
+        for (const char* id : {"pickaxe", "axe", "shovel"})
+            if (items_.find(id)) inv.add(items_, id, 1);
+    }
     const auto& ps = settings.at("player");
     rightHandItem_ = ps.value("rightHand", rightHandItem_);
     leftHandBlock_ = ps.value("leftHandBlock", leftHandBlock_);
@@ -56,6 +65,7 @@ void Game::initPlayerBody(const nlohmann::json& settings) {
     // Key bindings (D-P3): defaults, then assets/input.json.
     inputMap_.bindDefault("interact", SDL_SCANCODE_E);
     inputMap_.bindDefault("toggleView", SDL_SCANCODE_V);
+    inputMap_.bindDefault("inventory", SDL_SCANCODE_TAB);
     try {
         inputMap_.load(nlohmann::json::parse(paths::readText(paths::asset("input.json")), nullptr, true, true));
     } catch (const std::exception& e) {
@@ -97,7 +107,9 @@ void Game::initPlayerBody(const nlohmann::json& settings) {
                          p.y = static_cast<double>(hit->voxel.y + 1);
                      const entt::entity e = registry_.create();
                      registry_.emplace<Transform>(e).position = p;
-                     registry_.emplace<TestProp>(e, TestProp{"chest", "chest_open", false, tr.yaw + 3.14159265f} /* front towards the player */);
+                     auto& prop = registry_.emplace<TestProp>(e, TestProp{"chest", "chest_open", false, tr.yaw + 3.14159265f}); // front to the player
+                     prop.contents.add(items_, "portal_stone", 1, "Norden");
+                     prop.contents.add(items_, "portal_stone", 1, "Küste");
                      player::Usable u;
                      u.label = "Truhe";
                      u.verb = "öffnen";
@@ -107,10 +119,91 @@ void Game::initPlayerBody(const nlohmann::json& settings) {
                          auto& prop = ctx.registry.get<TestProp>(self);
                          prop.isOpen = !prop.isOpen;
                          ctx.registry.get<player::Usable>(self).verb = prop.isOpen ? "schließen" : "öffnen";
-                         ctx.notify(prop.isOpen ? "Die Truhe ist leer." : "Truhe geschlossen");
+                         if (!prop.isOpen) {
+                             menu_.close();
+                             updateMouseCapture();
+                             return;
+                         }
+                         if (prop.contents.usedSlots() == 0) {
+                             ctx.notify("Die Truhe ist leer.");
+                             return;
+                         }
+                         // Contents as a menu: take one stack or everything (D-P4).
+                         menu_.open("Truhe", [this, self] {
+                             std::vector<player::MenuEntry> out;
+                             if (!registry_.valid(self)) return out;
+                             auto& c = registry_.get<TestProp>(self).contents;
+                             auto& inv = registry_.get<player::Inventory>(player_);
+                             auto take = [this, &inv](player::ItemStack& st) {
+                                 const int left = inv.add(items_, st.id, st.count, st.tag);
+                                 if (left < st.count) interaction_.notify(std::format("{} genommen", player::stackName(items_, st)));
+                                 if (left > 0) interaction_.notify("Das Inventar ist voll.");
+                                 st.count = left;
+                                 if (st.count <= 0) st = {};
+                             };
+                             for (auto& st : c.slots) {
+                                 if (st.empty()) continue;
+                                 player::MenuEntry m;
+                                 m.label = player::stackName(items_, st) + " nehmen";
+                                 m.detail = std::format("x{}", st.count);
+                                 m.action = [&st, take] { take(st); };
+                                 out.push_back(std::move(m));
+                             }
+                             if (out.size() > 1)
+                                 out.push_back({"Alles nehmen", "", true, [&c, take] {
+                                                    for (auto& st : c.slots)
+                                                        if (!st.empty()) take(st);
+                                                }});
+                             if (out.empty()) return out; // empty: the menu closes itself
+                             out.push_back({"Schließen", "", true, [this] {
+                                                menu_.close();
+                                                updateMouseCapture();
+                                            }});
+                             return out;
+                         });
+                         updateMouseCapture();
                      };
                      registry_.emplace<player::Usable>(e, std::move(u));
                      log::info("Testtruhe bei ({:.1f}, {:.1f}, {:.1f}) m", p.x * voxelSize_, p.y * voxelSize_, p.z * voxelSize_);
+                 });
+    c.addCommand("give", "give <gegenstand> [anzahl] [zusatz]", "Gegenstand aus items.json ins Inventar legen (zusatz z. B. Ziel eines Portalsteins)",
+                 [this](const Args& a) {
+                     if (a.size() < 2 || !items_.find(a[1])) {
+                         std::string ids;
+                         for (const auto& it : items_.items()) ids += " " + it.id;
+                         log::error("give <gegenstand> [anzahl] [zusatz]; Gegenstaende:{}", ids);
+                         return;
+                     }
+                     const int n = a.size() > 2 ? std::stoi(a[2]) : 1;
+                     const int left = registry_.get<player::Inventory>(player_).add(items_, a[1], n, a.size() > 3 ? a[3] : "");
+                     log::info("{} x{} ins Inventar{}", a[1], n - left, left > 0 ? std::format(" ({} passen nicht)", left) : "");
+                 });
+    c.addCommand("inventory", "inventory [open|close]", "Inventar auflisten bzw. das Fenster oeffnen/schliessen (Taste Tab)",
+                 [this](const Args& a) {
+                     if (a.size() > 1) {
+                         inventoryOpen_ = a[1] == "open";
+                         updateMouseCapture();
+                         return;
+                     }
+                     const auto& inv = registry_.get<player::Inventory>(player_);
+                     log::info("Inventar: {} von {} Plaetzen belegt", inv.usedSlots(), inv.slots.size());
+                     for (size_t i = 0; i < inv.slots.size(); ++i)
+                         if (!inv.slots[i].empty())
+                             log::info("  {:2}: {} x{}", i + 1, player::stackName(items_, inv.slots[i]), inv.slots[i].count);
+                 });
+    c.addCommand("menu", "menu <nummer> | menu close", "Eintrag des offenen Auswahlmenues waehlen (wie ein Klick) oder schliessen",
+                 [this](const Args& a) {
+                     if (!menu_.isOpen()) {
+                         log::info("Kein Menue offen");
+                         return;
+                     }
+                     if (a.size() > 1 && a[1] == "close") {
+                         closePlayerUi();
+                         return;
+                     }
+                     for (size_t i = 0; i < menu_.entries().size(); ++i)
+                         log::info("  {}. {} {}", i + 1, menu_.entries()[i].label, menu_.entries()[i].detail);
+                     if (a.size() > 1 && !menu_.choose(std::stoi(a[1]) - 1)) log::error("Eintrag {} nicht waehlbar", a[1]);
                  });
     c.addCommand("bind", "bind [aktion] [taste]", "Taste einer Aktion zeigen oder setzen (Namen wie in assets/input.json)",
                  [this](const Args& a) {
@@ -160,7 +253,17 @@ void Game::initPlayerBody(const nlohmann::json& settings) {
         });
 }
 
+void Game::closePlayerUi() {
+    menu_.close();
+    inventoryOpen_ = false;
+    updateMouseCapture();
+}
+
 void Game::updateInteraction(const Input& in) {
+    if (inputMap_.pressed(in, "inventory") && !console_->isOpen()) {
+        inventoryOpen_ = !inventoryOpen_;
+        updateMouseCapture();
+    }
     interaction_.update(registry_, *world_, view_.head, view_.forward, voxelSize_);
     if (window_->mouseCaptured() && !console_->isOpen() && inputMap_.pressed(in, "interact")) {
         player::UseContext ctx{registry_, player_, view_.head, voxelSize_, {}};
@@ -174,6 +277,42 @@ void Game::updateInteraction(const Input& in) {
 void Game::drawInteractionUi(float dt) {
     player::InteractionSystem::View v{view_.eye, view_.forward, view_.right, view_.up, view_.fovDeg};
     interaction_.draw(v, inputMap_.keyName("interact"), dt);
+    const bool menuWasOpen = menu_.isOpen();
+    menu_.draw();
+    if (menuWasOpen && !menu_.isOpen()) updateMouseCapture();
+    if (inventoryOpen_) drawInventory();
+}
+
+void Game::drawInventory() {
+    auto& inv = registry_.get<player::Inventory>(player_);
+    const ImGuiIO& io = ImGui::GetIO();
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    bool keep = true;
+    if (ImGui::Begin(std::format("Inventar ({}/{})###inventory", inv.usedSlots(), inv.slots.size()).c_str(), &keep,
+                     ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings)) {
+        constexpr int cols = 6;
+        for (size_t i = 0; i < inv.slots.size(); ++i) {
+            player::ItemStack& st = inv.slots[i];
+            ImGui::PushID(static_cast<int>(i));
+            if (i % cols) ImGui::SameLine();
+            const player::ItemDef* d = st.empty() ? nullptr : items_.find(st.id);
+            std::string text = st.empty() ? "" : (d ? d->name : st.id);
+            if (!st.tag.empty()) text += "\n" + st.tag;
+            if (st.count > 1) text += std::format("\nx{}", st.count);
+            const bool held = d && d->kind == "tool" && st.id == rightHandItem_;
+            if (held) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.45f, 0.38f, 0.18f, 1.0f));
+            if (ImGui::Button(text.c_str(), ImVec2(92, 60)) && d && d->kind == "tool")
+                rightHandItem_ = held ? "" : st.id; // click a tool: take it into the right hand (again: put it away)
+            if (held) ImGui::PopStyleColor();
+            if (d && ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s", d->kind == "tool" ? (held ? "In der Hand – Klick legt es weg" : "Klick nimmt es in die Hand")
+                                                         : d->name.c_str());
+            ImGui::PopID();
+        }
+        ImGui::TextDisabled("Tab oder Esc schliesst");
+    }
+    ImGui::End();
+    if (!keep) closePlayerUi();
 }
 
 void Game::appendPlayerInstances(std::vector<VoxelInstance>& out) {

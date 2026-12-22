@@ -2,6 +2,7 @@
 // Der Stiel läuft entlang +y, das Arbeitsende (Spitze, Klinge) zeigt nach -z.
 // Formen: "box": [[min], [max]] oder "rod": [[a], [b]] mit "r" (Radius oder [Radius bei a, Radius bei b]);
 // spätere Formen übermalen frühere, "color": "none" höhlt aus. "hold": Drehung in der Hand (Grad: Nicken, Gieren, Rollen).
+// "stack": Anzahl je Inventarplatz (Standard 1 für Werkzeuge/Requisiten, sonst 64).
 // "voxel": Modellvoxel in m (je Achse höchstens 64 Voxel). Prüfen: voxelgame --player-catalog <ordner>.
 {
   "items": [
@@ -82,6 +83,20 @@
         { "box": [[-0.36, 0.36, 0.22], [0.36, 0.82, 0.34]], "color": "woodDark" },
         { "box": [[-0.27, 0.36, 0.215], [-0.23, 0.83, 0.345]], "color": "iron" },
         { "box": [[0.23, 0.36, 0.215], [0.27, 0.83, 0.345]], "color": "iron" }
+      ]
+    },
+    {
+      "id": "portal_stone",
+      "name": "Portalstein",
+      "kind": "stone",
+      "voxel": 0.01,
+      "stack": 4,
+      "colors": { "stone": "#3d4450", "stoneLight": "#58616e", "rune": "#7fd4ff" },
+      "shapes": [
+        { "rod": [[0, 0.0, 0], [0, 0.11, 0]], "r": [0.035, 0.028], "color": "stone" },
+        { "rod": [[0, 0.11, 0], [0, 0.135, 0]], "r": [0.028, 0.012], "color": "stoneLight" },
+        { "box": [[-0.006, 0.03, -0.037], [0.006, 0.09, -0.02]], "color": "rune" },
+        { "box": [[-0.02, 0.055, -0.037], [0.02, 0.065, -0.02]], "color": "rune" }
       ]
     }
   ]
