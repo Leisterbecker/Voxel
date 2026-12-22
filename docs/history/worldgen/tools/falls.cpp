@@ -11,7 +11,7 @@ int main(int argc, char** argv) {
     const float vs = 0.1f;
     MaterialRegistry mats; mats.loadFromJson(loadAsset("materials.json"));
     StructureLibrary st; st.load(loadAsset("structures.json"), mats, 6, vs);
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), mats, st, vs, 6);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), mats, st, vs, 6);
     auto fs = gen.waterfallsNear(dvec3(atof(argv[1]) / vs, 0, atof(argv[2]) / vs), atof(argv[3]) / vs);
     int hist[6] = {0};
     for (auto& f : fs) { int b = std::min(5, int(f.drop * vs / 3)); hist[b]++; if (f.drop * vs >= atof(argc > 4 ? argv[4] : "100")) printf("fall %.1f %.1f %.1f drop %.1f width %.1f dir %.2f %.2f\n", f.lip.x * vs, f.lip.y * vs, f.lip.z * vs, f.drop * vs, f.width * vs, f.dir.x, f.dir.y); }

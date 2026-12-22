@@ -27,7 +27,7 @@ int main(int argc, char** argv) {
     const float vs = 0.1f; const int levels = 6;
     MaterialRegistry mats; mats.loadFromJson(loadAsset("materials.json"));
     StructureLibrary st; st.load(loadAsset("structures.json"), mats, levels, vs);
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), mats, st, vs, levels);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), mats, st, vs, levels);
     const double cx = atof(argv[1]), cz = atof(argv[2]), rs = atof(argv[3]), rp = atof(argv[4]);
     const int top = argc > 5 ? atoi(argv[5]) : 4;
     const auto H = [&](double x, double z) { return gen.surfaceAt(x / vs, z / vs); };
