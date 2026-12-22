@@ -516,3 +516,17 @@ Der Winter kannte nur Schnee; Seen und Bäche blieben bei −14 °C offen.
   Höhenstufe im vierten Kanal der Froststufen.
 - **Schneestreifen behoben**: Der Schneerand an Seitenflächen lag auf jedem Voxel einer Wand, wo die Niederschlagskarte
   (0,25 m) über die Dachkante reicht. Er liegt jetzt nur auf Voxeln ohne festen Voxel darüber.
+
+## D-W27 – Polarlicht
+- **Ort und Häufigkeit** (`engine/world/Aurora.*`, `atmosphere.json` → `aurora`): Ein Ring um den Pol, in ruhigen Nächten
+  bei 71°, bei Sonnenstürmen bis 55° Breite. Die Aktivität ist eine reine Funktion der Spielzeit: gewöhnliche Nächte,
+  im Mittel alle neun Tage ein Sturm mit unruhiger Folgenacht, in der Nacht Schübe von ein bis zwei Stunden, am stärksten
+  um Mitternacht. Bei 60–70° Breite ist fast jede Nacht etwas zu sehen, am Start (50°) an 13 von 80 Nächten.
+- **Zeichnen** (`shaders/aurora.glsl`, in `skyColor`): Der Sichtstrahl läuft auf der gekrümmten Erde durch 95–350 km
+  Höhe. Das Muster hängt nur vom Ort am Boden ab (Feldlinien fast senkrecht): gefaltete, dünne Bahnen entlang des Rings,
+  senkrechte Strahlen entstehen von selbst. Farbe nach Höhe: grün ab 100 km, rot über 200 km, violetter Unterrand im
+  Sturm. Deshalb zeigt sich am Start nur ein niedriger Schein im Norden, im hohen Norden stehen die Bahnen über einem.
+- Sichtbarer Himmel 24 Schritte (je Pixel versetzt, das TAA glättet), Spiegelungen und Streulicht 7. Wolken liegen davor,
+  das Licht fällt über die Himmelsstrahlen auf Schnee und Wasser. Ohne Polarlicht (Tag, falsche Breite) kostenlos.
+- Kein Wetterzustand: Sonnenwind hat mit dem Wetter nichts zu tun. Regler „Polarlicht“ (F1), `sky.aurora` (−1 = nach der
+  Zeit), `aurora.brightness`; `sky.latitude` setzt für Tests den Breitengrad des Himmels.

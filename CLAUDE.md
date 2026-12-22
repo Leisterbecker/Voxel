@@ -268,6 +268,8 @@ assets/          JSON-Daten (siehe README)
   Test: `--weather frost`, `set weather.ice 0.2`, `set weather.frost 1`; `--weather-test` druckt Eis und Reif je Tag.
   Eiszapfen (D-W26, `shaders/icicles.glsl`): `structures.json` → `"icicles"` legt Plätze unter Traufen und Überhänge
   (Material `icicle`, sonst Luft); sichtbar nur in Ebene 0, Länge `weather.icicles`.
+* Polarlicht (D-W27, `engine/world/Aurora.*`, `shaders/aurora.glsl`, `atmosphere.json` → `aurora`): Ring um den Pol, Stärke
+  aus der Spielzeit. Test: `set sky.latitude 68`, `set sky.aurora 0.6`, nachts nach Norden (−z) sehen.
 * Phänologie (D-W17, `engine/world/Phenology.*`, `weather.json` → `simulation.phenology`): Laub, Herbstfärbung, Blüte,
   braunes Gras, Laubstreu als reine Funktion aus Jahreskurve der Temperatur, Höhe und Trockenheit (Gradtage);
   8 Höhenstufen im Atmosphären-Block, Leser `phenologyAt(höhe, streuung, …)` (atmosphere.glsl), CPU `WeatherSim::phenology`.
