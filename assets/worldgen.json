@@ -163,7 +163,10 @@
   "vegetationLayers": [
     { "name": "large", "cellSize": 7.0, "maxRadius": 9.0, "maxLevel": 5, "clusterScale": 45, "clump": 0.7, "role": "canopy" },
     { "name": "small", "cellSize": 2.2, "maxRadius": 2.5, "maxLevel": 2, "clusterScale": 14, "clump": 0.65, "role": "understory" },
-    { "name": "floor", "cellSize": 1.1, "maxRadius": 1.0, "maxLevel": 1, "clusterScale": 6, "clump": 0.8 }
+    { "name": "floor", "cellSize": 1.1, "maxRadius": 1.0, "maxLevel": 1, "clusterScale": 6, "clump": 0.8 },
+    { "//": "nur fuer Waldbestaende (D-G31): Stangenholz und Unterstand enger als die Kronenschicht; Baumriesen, um deren Stamm keepClear m andere Baeume frei bleiben",
+      "name": "pole", "cellSize": 4.0, "maxRadius": 4.0, "maxLevel": 5, "clusterScale": 25, "clump": 0.3, "role": "canopy", "standsOnly": true },
+    { "name": "giant", "cellSize": 16.0, "maxRadius": 14.0, "maxLevel": 5, "clusterScale": 60, "clump": 0.15, "role": "canopy", "keepClear": 5.0 }
   ],
   "pointsOfInterest": [
     { "structure": "tower", "cellSize": 480, "chance": 0.5, "biomes": ["meadow", "forest", "birch_forest", "mountains", "taiga"], "minHeight": 1.5, "maxHeight": 90, "reserve": 10 },

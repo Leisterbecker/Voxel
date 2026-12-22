@@ -243,7 +243,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [ ] Geologie-Provinzen
   - [ ] Catena
   - [ ] Mikrobiome mit Seltenheit und Größe
-  - [ ] Bestände
+  - [x] Bestände: Mosaik mit vorherrschenden Arten, Urwald als Mikrobiom, uralte Bäume (D-G31)
   - [ ] Gewässer: Seen aller Größen, Moore/Auen, Gewässerstil je Raum
     - [x] Regionale Wasserkarte: große Seen ohne Kachelkanten, Durchbruch/Verlandung großer Becken, Seeabfluss (D-G25)
     - [x] Gewässerstil je Landschaftsraum: Seenplatte, Moor- und Bruchland, Karst-Hochfläche (D-G26)

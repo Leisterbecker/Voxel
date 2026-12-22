@@ -18,7 +18,7 @@ constexpr LayerInfo LAYERS[] = {
     {"biomes", "Biome"},         {"height", "Hoehe"},         {"temperature", "Temperatur"},
     {"humidity", "Feuchte"},     {"underground", "Untergrundbiome"}, {"caves", "Hoehlen-Querschnitt"},
     {"moisture", "Bodenfeuchte"}, {"soil", "Boden"},           {"aspect", "Exposition"},
-    {"region", "Landschaftsraeume"},
+    {"region", "Landschaftsraeume"}, {"stands", "Waldbestaende"},
 };
 
 struct Stop {
@@ -205,6 +205,12 @@ void renderMapTile(const WorldGenerator& gen, const MapLayerParams& params, i64 
                 if ((s.region != sx.region && s.land != sx.land) || (s.region != sz.region && s.land != sz.land)) c *= 0.45f;
                 break;
             }
+            case MapLayer::Stands: { // forest stands (D-G31); open land pale
+                c = s.stand != 255 ? gen.standTypes()[s.stand].mapColor : vec3(0.72f, 0.72f, 0.6f);
+                c *= 0.6f + 0.5f * lambert;
+                if (water) c = waterColor;
+                break;
+            }
             case MapLayer::Underground:
             case MapLayer::Caves: {
                 const CaveSample& cs = caves[i + j * size];
@@ -282,6 +288,10 @@ std::vector<MapLegendEntry> mapLegend(const WorldGenerator& gen, const MapLayerP
         else
             out.push_back({vec3(0.6f), "keine Landschaftsraeume (nur mit Planetenkarte)"});
         out.push_back({vec3(0.25f), "Grenze zweier Raeume"});
+        break;
+    case MapLayer::Stands:
+        for (const auto& st : gen.standTypes()) out.push_back({st.mapColor, st.label});
+        out.push_back({vec3(0.72f, 0.72f, 0.6f), "kein Wald"});
         break;
     case MapLayer::Underground:
     case MapLayer::Caves:
