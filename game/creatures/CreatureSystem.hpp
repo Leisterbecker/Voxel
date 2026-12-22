@@ -150,6 +150,9 @@ public:
     // Mouse leaps (D-C9 extended): started, caught.
     int leaps() const { return leaps_; }
     int sparFights() const { return sparFights_; }
+    int mobbings() const { return mobbings_; }
+    int remainsSeen() const { return remainsSeen_; }
+    double remainsEaten() const { return remainsEaten_; }
     // Warning calls (D-C12): frames with a caller, alarms raised in listeners by a call.
     int warnCalls() const { return warnCalls_; }
     int warnHeard() const { return warnHeard_; }
@@ -244,7 +247,7 @@ private:
         float speed;      // m/s
         float eyeHeight;  // m
         Age age;
-        bool male;
+        bool male, curled;
     };
     std::vector<Neighbor> neighbors_;
     // Warning calls (D-C12): animals in a `warn` action with alarm, collected once per frame.
@@ -260,6 +263,16 @@ private:
     u64 waterGroup_ = 0;
     dvec3 groupWater_{0};
     bool groupInTree_ = false;
+    // What a hunter leaves of its prey: draws scavengers, gone after a few minutes.
+    struct Remains {
+        dvec3 pos;
+        float wait; // s the hunter still eats there
+        float left; // s until it is gone (eaten faster)
+    };
+    std::vector<Remains> remains_;
+    int remainsSeen_ = 0;       // most at once (statistics)
+    double remainsEaten_ = 0;   // s of feeding by scavengers
+    int mobbings_ = 0; // raptors driven off
     std::vector<entt::entity> caught_;
     std::vector<CatchCount> catchCounts_;
     HomeStats homeStats_;
