@@ -2390,6 +2390,15 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
             const float strataWarp = rock ? col->strata[ci] : col->strata[ci] * biome.strataThickness * 1.5f;
             const float strataThickness = rock ? rock->thickness : biome.strataThickness;
             const std::vector<MaterialId>& strata = rock ? rock->strata : biome.strata;
+            // Lowest ground beside this column: above it the rock faces the open air on the side (D-G34).
+            float openFace = 1e30f;
+            if (caves && rockMap_ && col->slope[ci] > 1.0f) {
+                openFace = h - 2.0f * col->slope[ci] * static_cast<float>(step);
+                for (const ivec2 d : {ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1)}) {
+                    const int nx = x + d.x, nz = z + d.y;
+                    if (nx >= 0 && nz >= 0 && nx < N && nz < N) openFace = std::min(openFace, col->height[nx + nz * N]);
+                }
+            }
             // Folds cost memory (every brick they cross is dense). Out of sight, deeper than any face of this column can
             // show, the layers lie flat and thick, thicker still on the coarse levels.
             const float foldDepth = rock ? std::max(4.0f / voxelSize_, (2.0f + 2.0f * col->slope[ci]) * static_cast<float>(step)) : 1e30f;
@@ -2421,6 +2430,7 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                     else if (depth < biome.subsurfaceDepth + step) m = subMat;
                     else m = layer();
                     if (caves && depth > caveMinDepth_) m = carveCave(caveNoise, x, y, z, depth, wy, col->biome[ci], m, ug);
+                    if (wy > openFace && m != AIR) ug[voxelIndex(x, y, z)] = 0xFF; // outside face of a cliff, no cave wall
                 }
                 ws[voxelIndex(x, y, z)] = m;
             }
