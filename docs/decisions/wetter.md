@@ -530,3 +530,7 @@ Der Winter kannte nur Schnee; Seen und Bäche blieben bei −14 °C offen.
   das Licht fällt über die Himmelsstrahlen auf Schnee und Wasser. Ohne Polarlicht (Tag, falsche Breite) kostenlos.
 - Kein Wetterzustand: Sonnenwind hat mit dem Wetter nichts zu tun. Regler „Polarlicht“ (F1), `sky.aurora` (−1 = nach der
   Zeit), `aurora.brightness`; `sky.latitude` setzt für Tests den Breitengrad des Himmels.
+- **Geprüft** (lavapipe): Breiten 50/63/66/68 bei schwacher und starker Aktivität, über verschneitem Dorf;
+  `overview.json` und eine Nacht ohne Polarlicht gegen `main`: 0 Bilder mit Unterschieden. Kosten bei vollem Himmel
+  640 × 360: Raymarching 32 → 109 ms, indirektes Licht 3 → 23 ms (CPU-Rasterizer, leere Welt; eine normale Szene
+  braucht dort ≈ 250 ms). Auf echter GPU offen.
