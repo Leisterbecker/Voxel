@@ -756,6 +756,37 @@ private:
     float shapeBed(float h, float water, u8 waterKind, double x, double z) const;
     // Sea floor relief below the untouched top (D-U5): reefs, ripples, dunes.
     float shapeSea(float h, double x, double z) const;
+public:
+    // Sunken portal shrines (D-U9): see underwaterShrinesNear.
+    struct UnderwaterShrine {
+        u64 id = 0;
+        std::string name;    // unique, German
+        dvec3 pos{0};        // center of the platform, on its top
+        float yaw = 0.0f;    // front side (radians, 0 = -z)
+        dvec3 exit{0};       // feet position in front of the gate
+        int sockets = 2;
+        bool warm = false;
+    };
+    struct UnderwaterStone {
+        u64 id = 0;
+        dvec3 pos{0};        // in front of the chest on the bed
+        std::string target;  // shrine name
+    };
+private:
+    // Sunken portal shrines (UnderwaterShrines.cpp, D-U9): per planet cell, cached.
+    struct ShrineCell {
+        bool valid = false;
+        UnderwaterShrine shrine;
+        Placement placement;
+        bool hasChest = false;   // chest in this cell for the shrine of cell `chestFor`
+    };
+    void loadUnderwaterShrines(const nlohmann::json& uw);
+    const ShrineCell& shrineCell(i64 ci, i64 cj) const;
+    bool shrineCandidate(i64 ci, i64 cj, u64 salt, dvec2& out) const; // first shelf candidate of a cell (planet map only)
+    bool shrineCandidateSearch(i64 ci, i64 cj, u64 salt, dvec2& out) const;
+    bool shrineChestHost(i64 ci, i64 cj, i64& hi, i64& hj) const;    // neighbour cell holding the stone of (ci, cj)
+    const std::optional<std::pair<Placement, UnderwaterStone>>& shrineChest(i64 ci, i64 cj) const; // chest for (ci, cj)'s shrine
+    void addUnderwaterShrines(std::vector<Placement>& out, int level, i64 x0, i64 z0, i64 extent) const;
     // Patch reef mask (D-U7): 0..1, 1 on a knoll's flat top.
     float patchReef(const UnderwaterDef::Character& c, double x, double z) const;
 public:
@@ -777,6 +808,11 @@ public:
         i64vec3 anchor;      // level-0 voxels
     };
     std::vector<UnderwaterFind> underwaterFindsNear(dvec2 center, double radius) const;
+    // Sunken portal shrines (D-U9, for the portal shrines of D-P5): shrines and the stones that lead to them, in level-0
+    // voxels. Pure functions of the seed (cached per planet cell); call from the game thread or a job.
+    void underwaterShrinesNear(dvec3 center, double radius, std::vector<UnderwaterShrine>& out) const;
+    std::optional<UnderwaterShrine> underwaterShrineByName(const std::string& name) const;
+    void underwaterStonesNear(dvec3 center, double radius, std::vector<UnderwaterStone>& out) const;
 private:
     // Bed materials under water: top layer and the layer below, `fallback` = the biome's bed (sea).
     void bedMaterials(u8 waterKind, float depth, float slope, float water, double x, double z, int biome, MaterialId fallback,
@@ -1338,6 +1374,10 @@ private:
     mutable std::unordered_map<u64, std::unique_ptr<std::vector<CaveForm>>> forms_; // with links, by cell
     mutable std::mutex roomMutex_;
     mutable std::unordered_map<u64, RoomPiece> roomPieces_; // by room hash
+    mutable std::mutex shrineMutex_;
+    mutable std::unordered_map<u64, std::unique_ptr<ShrineCell>> shrineCells_;                     // D-U9
+    mutable std::unordered_map<u64, std::pair<bool, dvec2>> shrineCandidates_;
+    mutable std::unordered_map<u64, std::unique_ptr<std::optional<std::pair<Placement, UnderwaterStone>>>> shrineChests_;
     // Cave entrance parameters (voxels unless noted).
     double waterEntranceCell_ = 0; // cell of the water entrances (D-H3), 0 = none
     float waterEntranceChance_ = 0;

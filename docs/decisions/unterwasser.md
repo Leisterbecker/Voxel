@@ -142,3 +142,24 @@ nicht überall. Stellenweise stehen Farbinseln: **Juwelenanemonen** (Pink, Grün
 Sehr starkes Gruppieren (`clump` 0,95–0,97, Gruppen 16–22 m) lässt sie fast nur in Flecken wachsen; dort stehen sie
 in der Liste vor dem Tang und verdrängen ihn, außerhalb bleibt ihr Gewicht bei ≈ 3–5 %. Die Platzierung der übrigen
 Riff-Flora verschiebt sich dadurch leicht (gewollt); Grundform und Material sind unverändert.
+
+## D-U9 – Versunkene Portalschreine
+Für die Portalschreine von player (D-P5, `game/player/Shrines.hpp`) liefert underwater die Schreine unter Wasser.
+**Lage**: Die Planetenkarte wird in Zellen von `shrines.cellKm` (250 km, so dass sie den Torus genau kacheln: 20 × 20)
+geteilt; je Zelle höchstens ein Schrein: der erste von `candidates` gehashten Punkten, an dem die Planetenkarte flaches
+Meer zeigt (`planetDepth`), und nur, wenn der echte Grund dort in `depth` (5–90 m) liegt. Die Auswahl braucht nur die
+Planetenkarte, damit eine Zelle nie die Hydrologie einer anderen baut; geprüft wird nur der eine Punkt. Ergebnis: ≈ 11
+Schreine in 1300 km um den Start, als seltene Taucher-Belohnung (`docs/history/underwater/tools/uwshrines.cpp`).
+**Name**: „Schrein der“ + Wort aus `first` + Wort aus `second` (20 × 20 Wörter, nur weibliche Endungen), über eine
+Permutation der 400 Zellen eindeutig; `underwaterShrineByName` rechnet den Namen in die Zelle zurück (nächster Vertreter
+um den Ursprung). **Modell** (`uw_portal_shrine` in `UnderwaterReef.cpp`): Plattform aus Quadern mit Fundament im Grund,
+Stufe mit 1–3 Sockeln, Torbogen mit Runen (`portal_rune`) und leuchtendem Ring (`portal_glow`), umgestürzte Blöcke; kühl
+mit Algenkruste, Tang und Seenelken, warm (ab `warmFrom` 20 °C Wassertemperatur) mit Korallenkolonien und Schwämmen unter
+dem Bogen. Sechs Strukturen (kühl/warm × 1–3 Sockel), Vorderseite in Richtung `yaw`, Austrittspunkt 4,5 m davor.
+**Steine**: Der Stein zu einem Schrein liegt neben einer versunkenen Truhe in einer Nachbarzelle mit Schelf (erste von
+acht in gehashter Reihenfolge) – wer eine Meeresregion abtaucht, findet den Weg zur nächsten (Wunsch des Nutzers).
+**Schnittstelle**: `underwaterShrinesNear`, `underwaterShrineByName`, `underwaterStonesNear` (rein, je Zelle im Speicher,
+Kandidaten je Zelle ebenfalls, weil jede Spalte jeder Ebene fragt); Schrein und Truhe werden in `collectPlacements`
+gestempelt (`addUnderwaterShrines`, bis Ebene 5). In `Game::initShrines` als Quelle „underwater“ mit `reachable = false`
+und `model = ""` – sichtbar, erweckbar erst mit der späteren Tauchfähigkeit. Chunks außerhalb der Schrein- und
+Truhenplätze bleiben bitgleich (`uwhash`, `seahash`). Testszene `scenes/shrines_underwater.json`, Bookmark `tangfurt`.
