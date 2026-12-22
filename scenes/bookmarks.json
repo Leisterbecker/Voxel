@@ -33,6 +33,9 @@
     {"name":"laterne","pos": [228.1,331.9,-666.7],"look":[0.0,-5.0],"hour":23.0,"note":"Muehlbach nachts, Hauswand am Laternenpfahl (Licht leuchtender Voxel)"},
     {"name":"trogsee","pos": [265300.0,2480.0,250750.0],"look":[-92.0,-7.0],"hour":11.0,"note":"Trogsee im Hochgebirge, 6 km lang (D-G27); mit Standardeinstellungen ansehen"},
     {"name":"riesensee","pos": [-35000.0,470.0,57060.0],"look":[-77.0,-9.0],"hour":11.0,"note":"Ufer des 205-km2-Sees mit Tafelbergen als Inseln (D-G25)"},
-    {"name":"seenplatte","pos": [-525.0,365.0,-5850.0],"look":[124.0,-12.0],"hour":11.0,"note":"Seenplatte noerdlich von Muehlbach (D-G26)"}
+    {"name":"seenplatte","pos": [-525.0,365.0,-5850.0],"look":[124.0,-12.0],"hour":11.0,"note":"Seenplatte noerdlich von Muehlbach (D-G26)"},
+    {"name":"altarm","pos": [-4685.0,311.0,625.0],"look":[5.0,-14.0],"hour":10.0,"note":"Flussaue mit Altarm und Kopfweiden (D-G28)"},
+    {"name":"moor","pos": [-3500.0,334.0,1500.0],"look":[45.0,-12.0],"hour":10.0,"note":"Weites Moor im Moor- und Bruchland (D-G28)"},
+    {"name":"schilfufer","pos": [-1096.0,299.8,-5888.0],"look":[0.0,-10.0],"hour":10.0,"note":"Schilfguertel am flachen Seeufer (D-G28)"}
   ]
 }

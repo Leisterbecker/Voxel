@@ -3,8 +3,8 @@
   "size": [960, 540],
   "defaults": { "hour": 10, "debugView": 0 },
   "shots": [
-    { "name": "tafelberg_fern", "pos": [-2289.8,352.5,1017.8], "look": [0.0, 1.0] },
-    { "name": "tafelberg_wand", "pos": [-2289.8,331.2,822.8], "look": [0.0, 14.0] },
-    { "name": "tafelberg_rand", "pos": [-2289.8,377.9,727.8], "look": [180.0, -18.0] }
+    { "name": "tafelberg_fern", "pos": [-2289.8,351.7,1017.8], "look": [0.0, 1.0] },
+    { "name": "tafelberg_wand", "pos": [-2289.8,331.4,822.8], "look": [0.0, 14.0] },
+    { "name": "tafelberg_rand", "pos": [-2289.8,377.3,727.8], "look": [180.0, -18.0] }
   ]
 }
