@@ -962,7 +962,8 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
                     if (y < origin.y - grid.reach || y > origin.y + extent + grid.reach) continue;
                     const Mood mood = moodAt(dvec3(x, y, z), biome[floor ? i : i - 1]);
                     const u64 h = hashCombine(cellHash, static_cast<u64>(static_cast<i64>(y)));
-                    const CaveFeature* f = pickFeature(mood.room->features[g][ceiling ? 1 : 0], hashToFloat(hashCombine(h, 3)) / mood.density);
+                    const CaveFeature* f = ceiling ? skyGrowth(forms, g, dvec3(x, y, z), hashToFloat(hashCombine(h, 0x5C1E))) : nullptr;
+                    if (!f) f = pickFeature(mood.room->features[g][ceiling ? 1 : 0], hashToFloat(hashCombine(h, 3)) / mood.density);
                     if (!f) continue;
                     // Free height at the anchor (voxels, capped): shapes never grow through the other side.
                     int free = 0;

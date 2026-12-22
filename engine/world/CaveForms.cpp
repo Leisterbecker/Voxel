@@ -381,6 +381,34 @@ void WorldGenerator::loadCaveForms(const nlohmann::json& forms, const std::funct
         netChance_ = {n.at("chance")[0].get<float>(), n.at("chance")[1].get<float>()};
         netWidth_ = vec2(n.at("width")[0].get<float>(), n.at("width")[1].get<float>()) * toVox;
     }
+    auto biomeFactors = [&](const nlohmann::json& j, const std::string& what) {
+        std::unordered_map<int, float> out;
+        if (!j.contains("biomes")) return out;
+        for (const auto& [name, w] : j["biomes"].items()) {
+            const auto it = std::find_if(underground_.begin(), underground_.end(), [&](const UndergroundBiome& u) { return u.name == name; });
+            if (it == underground_.end()) throw std::runtime_error("Unknown underground biome in " + what + ": " + name);
+            out[static_cast<int>(it - underground_.begin())] = w.get<float>();
+        }
+        return out;
+    };
+    if (forms.contains("skies"))
+        for (const auto& j : forms["skies"]) { // D-H7
+            CaveSky s;
+            s.name = j.at("name").get<std::string>();
+            s.label = j.value("label", s.name);
+            s.weight = j.value("weight", s.weight);
+            s.biomes = biomeFactors(j, "cave sky " + s.name);
+            s.band = j.value("band", s.band);
+            s.bandWidth = j.value("bandWidth", 9.0f) * toVox;
+            s.scatter = j.value("scatter", s.scatter);
+            for (const auto& f : j.at("features")) {
+                const bool large = f.value("large", false);
+                const CaveFeature c = loadCaveFeature(f, large ? 56.0f : 20.0f);
+                if (c.surface != CaveFeature::CEILING) throw std::runtime_error("Cave sky " + s.name + ": features must hang from the ceiling");
+                s.growth[large ? 1 : 0].push_back({c, f.value("hue", -1.0f)});
+            }
+            caveSkies_.push_back(std::move(s));
+        }
     for (const auto& j : forms.at("list")) {
         CaveFormType t;
         const std::string type = j.at("type").get<std::string>();
@@ -388,16 +416,12 @@ void WorldGenerator::loadCaveForms(const nlohmann::json& forms, const std::funct
         if (k == std::end(KINDS)) throw std::runtime_error("Unknown cave form: " + type);
         t.type = k->type;
         t.label = j.value("label", type);
+        t.sky = j.value("sky", 0.0f);
         auto range = [&](const char* key) { return j.contains(key) ? vec2(j[key][0].get<float>(), j[key][1].get<float>()) * toVox : vec2(0.0f); };
         t.size = range("size"), t.width = range("width"), t.height = range("height");
         t.layerWeight.assign(caveLayers_.size(), 0.0f);
         for (const auto& [name, w] : j.at("layers").items()) t.layerWeight[layerIndex(name)] = w.get<float>();
-        if (j.contains("biomes"))
-            for (const auto& [name, w] : j["biomes"].items()) {
-                const auto it = std::find_if(underground_.begin(), underground_.end(), [&](const UndergroundBiome& u) { return u.name == name; });
-                if (it == underground_.end()) throw std::runtime_error("Unknown underground biome in cave form " + type + ": " + name);
-                t.biomes[static_cast<int>(it - underground_.begin())] = w.get<float>();
-            }
+        t.biomes = biomeFactors(j, "cave form " + type);
         // A form may reach half a cell beyond its own (cellForms searches the neighbours).
         if (t.size.y * k->reachA + t.width.y * k->reachW > formSize_.x * 0.62 || t.height.y > formSize_.y * 1.05)
             throw std::runtime_error("Cave form too large for its cell: " + type);
@@ -456,10 +480,52 @@ CaveForm WorldGenerator::buildForm(i64vec3 cell) const {
     c.lo = c.origin - dvec3(reach, low, reach);
     c.hi = c.origin + dvec3(reach, high, reach);
     c.links = kind.links;
+    // Glowing sky (D-H7), with random numbers of its own: the shape does not depend on it.
+    Rng skyRng(hashCombine(h, 0x5C1E));
+    if (skyRng.chance(pick->sky)) {
+        auto skyWeight = [&](const CaveSky& s) {
+            const auto it = s.biomes.find(biome);
+            return s.weight * (it != s.biomes.end() ? it->second : 1.0f);
+        };
+        float sum = 0.0f;
+        for (const CaveSky& s : caveSkies_) sum += skyWeight(s);
+        float r = skyRng.uniform() * sum;
+        for (const CaveSky& s : caveSkies_) {
+            const float w = skyWeight(s);
+            if (w <= 0.0f) continue;
+            c.sky = &s;
+            if (r < w) break;
+            r -= w;
+        }
+    }
     // Where galleries arrive: just above the middle of the floor.
     c.port = c.origin + dvec3(0.0, c.type == T::LavaTube ? 0.0 : c.type == T::Keyhole ? c.h - 0.6 * c.w : 5.0, 0.0);
     if (c.type == T::Helix) c.port += dvec3(c.dir.x * c.a, 0.0, c.dir.y * c.a);
     return c;
+}
+
+const CaveFeature* WorldGenerator::skyGrowth(const std::vector<const CaveForm*>& forms, int g, dvec3 p, float roll) const {
+    for (const CaveForm* f : forms) {
+        if (!f->sky || f->sky->growth[g].empty() || p.y < f->origin.y + 0.4 * f->h || glm::any(glm::lessThan(p, f->lo)) || glm::any(glm::greaterThan(p, f->hi))) continue;
+        if (formField(&f, 1, p - dvec3(0.0, 4.0, 0.0)).x <= 0.0f) continue; // ceiling of a noise cave or passage beside it
+        const CaveSky& s = *f->sky;
+        const vec3 q(static_cast<float>(p.x - f->origin.x), 0.5f, static_cast<float>(p.z - f->origin.z));
+        auto noise = [&](float scale, u64 k) { return valueNoise3(vec3(q.x / scale, 0.5f, q.z / scale), f->seed + k); };
+        const float fine = noise(45.0f, 0x51);
+        // A winding band across the middle of the hall, and clusters.
+        const float turn = 2.0f * PI * f->k[3], side = (q.x * std::cos(turn) + q.z * std::sin(turn) + 80.0f * noise(260.0f, 0x52)) / s.bandWidth;
+        const float band = std::exp(-side * side) * glm::smoothstep(-0.9f, 0.3f, fine);
+        const float cluster = glm::smoothstep(0.05f, 0.6f, noise(120.0f, 0x53) + 0.4f * fine);
+        roll /= std::max(glm::mix(cluster, band, s.band), s.scatter);
+        const float hue = std::clamp(0.5f + 0.9f * noise(170.0f, 0x54), 0.0f, 1.0f);
+        for (const CaveSky::Growth& e : s.growth[g]) {
+            const float chance = e.feature.chance * (e.hue < 0.0f ? 1.0f : std::max(1.0f - 2.0f * std::abs(e.hue - hue), 0.0f));
+            if (roll < chance) return &e.feature;
+            roll -= chance;
+        }
+        return nullptr;
+    }
+    return nullptr;
 }
 
 static u64 cellKey(i64vec3 c) { return hash3(c.x, c.y, c.z, 0xCE11); }

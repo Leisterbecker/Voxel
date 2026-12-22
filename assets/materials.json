@@ -230,6 +230,11 @@
     { "name": "glow_violet", "color": "#b472f2", "variation": 0.1, "emissive": 1.2, "acoustic": "fungus" },
     { "name": "water_flow", "color": "#2f6f8f", "variation": 0.0, "type": "liquid", "freeze": "flow", "acoustic": "water" },
     { "name": "water_warm", "color": "#2f6f8f", "variation": 0.0, "type": "liquid", "acoustic": "water" },
-    { "name": "icicle", "color": "#bfdbe8", "variation": 0.04, "tint": 0.0, "type": "plant", "freeze": "icicle", "acoustic": "ice" }
+    { "name": "icicle", "color": "#bfdbe8", "variation": 0.04, "tint": 0.0, "type": "plant", "freeze": "icicle", "acoustic": "ice" },
+    { "name": "sky_crystal_white", "color": "#e8f0ff", "variation": 0.1, "emissive": 3.0, "acoustic": "glass" },
+    { "name": "sky_crystal_blue", "color": "#5aa8ff", "variation": 0.12, "emissive": 2.6, "acoustic": "glass" },
+    { "name": "sky_crystal_violet", "color": "#a86cff", "variation": 0.12, "emissive": 2.6, "acoustic": "glass" },
+    { "name": "sky_crystal_gold", "color": "#ffb04a", "variation": 0.12, "emissive": 2.6, "acoustic": "glass" },
+    { "name": "sky_crystal_teal", "color": "#4fe0b8", "variation": 0.12, "emissive": 2.2, "acoustic": "glass" }
   ]
 }
