@@ -134,6 +134,26 @@
     { "id": "spruce_stunted", "//": "Kuemmerfichte im Kampfwald (D-G22)", "generator": "tree_conifer", "variants": 8, "params": { "height": [2.5, 5.5], "trunkRadius": [0.12, 0.2], "crownRadius": [0.7, 1.2], "crownBase": [0.02, 0.08] } },
     { "id": "dwarf_birch", "//": "Zwergbirke (Tundra, D-G22)", "generator": "bush", "variants": 8, "sink": 0.05, "params": { "leaves": "birch_leaves_dark", "leavesAlt": "moss", "leavesLight": "birch_leaves", "radius": [0.3, 0.55], "berryChance": 0.0 } },
     { "id": "dwarf_willow", "//": "Zwergweide, flach (Tundra, D-G22)", "generator": "bush", "variants": 6, "sink": 0.05, "params": { "leaves": "birch_leaves_dark", "leavesAlt": "moss", "leavesLight": "birch_leaves", "radius": [0.18, 0.3], "berryChance": 0.0 } },
-    { "id": "lichen_rock", "//": "Fels mit gelben Flechten (Tundra)", "generator": "rock", "variants": 8, "params": { "size": [0.3, 0.9], "moss": "lichen_yellow", "mossAmount": 0.22, "facets": 3 } }
+    { "id": "lichen_rock", "//": "Fels mit gelben Flechten (Tundra)", "generator": "rock", "variants": 8, "params": { "size": [0.3, 0.9], "moss": "lichen_yellow", "mossAmount": 0.22, "facets": 3 } },
+    { "id": "uw_chara", "//": "Armleuchteralgen-Rasen (D-U4)", "generator": "uw_chara", "variants": 10, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 400.0], "maxSlope": 3.0 },
+    { "id": "uw_chara_tall", "//": "hohe Armleuchteralgen", "generator": "uw_chara", "variants": 8, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 400.0], "maxSlope": 3.0, "params": { "height": [0.35, 0.6], "radius": [0.4, 0.8] } },
+    { "id": "uw_milfoil", "//": "Tausendblatt", "generator": "uw_milfoil", "variants": 10, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 400.0], "maxSlope": 3.0 },
+    { "id": "uw_milfoil_short", "//": "Tausendblatt im Flachen", "generator": "uw_milfoil", "variants": 8, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 400.0], "maxSlope": 3.0, "params": { "heightMin": [0.4, 0.6], "heightMax": [0.7, 1.1] } },
+    { "id": "uw_elodea", "//": "Wasserpest", "generator": "uw_elodea", "variants": 10, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 400.0], "maxSlope": 3.0 },
+    { "id": "uw_hornwort", "//": "Hornkraut", "generator": "uw_hornwort", "variants": 8, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 400.0], "maxSlope": 3.0 },
+    { "id": "uw_pondweed", "//": "Durchwachsenes Laichkraut", "generator": "uw_pondweed", "variants": 10, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 400.0], "maxSlope": 3.0 },
+    { "id": "uw_pondweed_bronze", "//": "Glänzendes Laichkraut, bronzefarben", "generator": "uw_pondweed", "variants": 8, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 400.0], "maxSlope": 3.0, "params": { "material": "pondweed_bronze", "materialAlt": "pondweed_broad_dark" } },
+    { "id": "uw_quillwort", "//": "Brachsenkraut", "generator": "uw_quillwort", "variants": 8, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 400.0], "maxSlope": 3.0 },
+    { "id": "uw_streamer", "//": "flutender Hahnenfuß", "generator": "uw_streamer", "variants": 12, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 400.0], "maxSlope": 3.0 },
+    { "id": "uw_streamer_short", "//": "Hahnenfuß im flachen Bach", "generator": "uw_streamer", "variants": 8, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 400.0], "maxSlope": 3.0, "params": { "rise": [0.05, 0.2], "length": [0.6, 1.4], "flowers": 0.2 } },
+    { "id": "uw_water_soldier", "//": "Krebsschere", "generator": "uw_water_soldier", "variants": 8, "sink": 0.0, "onWater": true, "waterDepth": [0.4, 4.0] },
+    { "id": "yellow_lily", "//": "Teichrose", "generator": "lily_pads", "variants": 10, "sink": 0.0, "onWater": true, "waterDepth": [0.5, 3.5], "params": { "petal": "flower_yellow", "center": "flower_yellow", "padAlt": "pondweed_broad", "radius": [0.6, 1.5] } },
+    { "id": "uw_mussels", "//": "Teich- und Flussmuscheln", "generator": "uw_mussels", "variants": 10, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 400.0], "maxSlope": 3.0 },
+    { "id": "uw_sunken_log", "//": "versunkener Stamm", "generator": "uw_sunken_log", "variants": 10, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 400.0], "maxSlope": 3.0 },
+    { "id": "uw_branches", "//": "Astverhau", "generator": "uw_branches", "variants": 8, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 400.0], "maxSlope": 3.0 },
+    { "id": "uw_moss_boulder", "//": "Bachstein mit Quellmoos", "generator": "uw_moss_boulder", "variants": 10, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 400.0], "maxSlope": 3.0 },
+    { "id": "uw_boulder", "//": "Findling im See", "generator": "uw_moss_boulder", "variants": 8, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 400.0], "maxSlope": 3.0, "params": { "radius": [0.5, 1.2], "moss": "algae_coat" } },
+    { "id": "uw_nixhair", "//": "Nixenhaar (Fantasie, leuchtet schwach)", "generator": "uw_nixhair", "variants": 8, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 400.0], "maxSlope": 3.0 },
+    { "id": "uw_relic", "//": "Fund im Schlamm: Schwert, Helm, Krug", "generator": "uw_relic", "variants": 12, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 400.0], "maxSlope": 3.0 }
   ]
 }

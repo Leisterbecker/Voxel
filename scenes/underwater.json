@@ -1,0 +1,109 @@
+{
+  "//": "Unterwasser E1 (D-U2..D-U4): Seen je Charakter und ein Fluss, schräg von oben durch das Wasser; ein Bild unter Wasser.",
+  "size": [
+    960,
+    540
+  ],
+  "defaults": {
+    "hour": 12,
+    "debugView": 0
+  },
+  "shots": [
+    {
+      "name": "fluss",
+      "pos": [
+        38.5,
+        313.2,
+        -2.5
+      ],
+      "look": [
+        225,
+        -42
+      ]
+    },
+    {
+      "name": "sandsee",
+      "pos": [
+        -173.8,
+        314.9,
+        -152.3
+      ],
+      "look": [
+        158,
+        -42
+      ]
+    },
+    {
+      "name": "klar",
+      "pos": [
+        -197.7,
+        313.0,
+        -437.2
+      ],
+      "look": [
+        247,
+        -42
+      ]
+    },
+    {
+      "name": "klar2",
+      "pos": [
+        -23.6,
+        313.7,
+        -479.2
+      ],
+      "look": [
+        270,
+        -42
+      ]
+    },
+    {
+      "name": "waldsee",
+      "pos": [
+        -608.7,
+        316.5,
+        -10.7
+      ],
+      "look": [
+        292,
+        -42
+      ]
+    },
+    {
+      "name": "moorsee",
+      "pos": [
+        -1548.2,
+        311.4,
+        -81.4
+      ],
+      "look": [
+        45,
+        -42
+      ]
+    },
+    {
+      "name": "sandsee_unter",
+      "pos": [
+        -172.5,
+        310.7,
+        -149.1
+      ],
+      "look": [
+        158,
+        -10
+      ]
+    },
+    {
+      "name": "klar_unter",
+      "pos": [
+        -200.9,
+        309.0,
+        -435.9
+      ],
+      "look": [
+        100,
+        -15
+      ]
+    }
+  ]
+}

@@ -42,6 +42,11 @@
     {"name":"seenplatte","pos": [-525.0,365.0,-5850.0],"look":[124.0,-12.0],"hour":11.0,"note":"Seenplatte noerdlich von Muehlbach (D-G26)"},
     {"name":"altarm","pos": [-4685.0,311.0,625.0],"look":[5.0,-14.0],"hour":10.0,"note":"Flussaue mit Altarm und Kopfweiden (D-G28)"},
     {"name":"moor","pos": [-3500.0,334.0,1500.0],"look":[45.0,-12.0],"hour":10.0,"note":"Weites Moor im Moor- und Bruchland (D-G28)"},
-    {"name":"schilfufer","pos": [-1096.0,299.8,-5888.0],"look":[0.0,-10.0],"hour":10.0,"note":"Schilfguertel am flachen Seeufer (D-G28)"}
-  ]
+    {"name":"schilfufer","pos": [-1096.0,299.8,-5888.0],"look":[0.0,-10.0],"hour":10.0,"note":"Schilfguertel am flachen Seeufer (D-G28)"},
+    {"name":"klarer_see","pos": [-197.7,313.0,-437.2],"look":[247.0,-42.0],"hour":12.0,"note":"Klarer See: Kies, Seekreide, Armleuchteralgen, Halde (D-U2, D-U3)"},
+    {"name":"sandsee","pos": [-173.8,314.9,-152.3],"look":[158.0,-42.0],"hour":12.0,"note":"Sandsee mit Tausendblatt und Laichkraut (D-U4)"},
+    {"name":"waldsee","pos": [-608.7,316.5,-10.7],"look":[292.0,-42.0],"hour":12.0,"note":"Waldsee: Teichrosen, Schlamm, Laub (D-U3)"},
+    {"name":"moorsee","pos": [-1548.2,311.4,-81.4],"look":[45.0,-42.0],"hour":12.0,"note":"Moorsee mit Krebsschere und Seerosen (D-U3)"},
+    {"name":"unter_wasser","pos": [-200.9,309.0,-435.9],"look":[100.0,-15.0],"hour":12.0,"note":"Unter Wasser im klaren See: Schaar und Halde (D-U2)"}
+]
 }

@@ -304,7 +304,7 @@ Fast alles ist datengetrieben in `assets/`:
 * `materials.json` – Farben, Variation, Leuchtkraft, Typ (fest / flüssig / Pflanze)
 * `biomes.json` – Oberflächenbiome (inkl. Anzeigename `label` und Kartenfarbe `mapColor`), Landschaftsräume
 * `caves.json` – Höhlen: Parameter der Höhlenschicht, Eingänge, Höhlen-Rauschfelder, Tiefenschichten, Großregionen, Untergrundbiome mit Gestein (`rock`), Formen (`features`) und Kammer-Charakteren (`rooms`)
-* `underwater.json` – Unterwasser: Bodenmaterial unter Fluss, See und Meer (`bed`, je Biom); später Unterwasserbiome, Flora, Fundorte (D-U1)
+* `underwater.json` – Unterwasser: Bodenmaterial unter dem Meer je Biom (`bed`), Form des Grundes (`shape`), Seecharaktere und Flüsse mit Bändern nach Tiefe (`lakes`, `rivers`), Unterwasserflora (`flora`) (D-U1–D-U4)
 * `worldgen.json` – Gelände, Flüsse, Noise, Dörfer, POIs
 * `structures.json` – Bäume, Häuser, Türme … (prozedurale Generatoren oder MagicaVoxel `.vox`)
 * `weather.json` – Wetter-Voreinstellungen (Dunst, Nebel, Wolken, Wind, Niederschlag, Nässe, Schnee, Gewitter)

@@ -16,3 +16,41 @@ je Biom in `biomes.json`; Mikrobiome erben vom Biom). Nachweis: Chunks Ebene 0�
 Seen, Trogsee und Meeresbucht (`docs/history/underwater/tools/uwhash.cpp`), Höhlen-Chunkhash, `--map`-Bilder mit `cmp`.
 Wasserpflanzen (Seerosen, Laichkraut, Seegras) bleiben vorerst in `biomes.json`/`structures.json`; sie wandern mit der
 eigenen Unterwasserflora (E1), weil eine eigene Platzierung die Reihenfolge der Vegetation ändert.
+
+## D-U2 – Form des Grundes: Schaar und Halde, Kolke
+Der Grund unter Wasser wird in `compose()` nach der Hydrologie umgeformt (`shapeBed`, nur wo das Wasser tiefer als
+`shape.keepTop` = 1 m ist; die obersten 1 m mit Schilfgürtel und Untiefen bleiben wie bei worldgen, nicht in Quelltöpfen
+und Tosbecken). **Seen**: eine flache Uferbank (Schaar, Breite 0,8–2,4 m Tiefe nach Rauschen, 0,3 × so steil wie das Profil
+der Hydrologie), dann eine steile Halde (1,9 ×), bis die ursprüngliche Tiefe wieder erreicht ist – die Abbildung ist stetig,
+tiefe Seen behalten ihre Tiefe. Auf dem tiefen Grund flache Hügel (`moundHeight`). **Flüsse**: Kolke als Rauschflecken,
+bis 0,9 m tiefer. Weil alles in `compose()` passiert, sehen Chunks, `surfaceAt`, Vegetation und Karten denselben Grund.
+Kosten: ein bis zwei Rauschwerte je Wasserspalte (Chunk-Erzeugung an Seen ≈ +1 %).
+
+## D-U3 – Seecharaktere und Bodenmaterial
+Ein großes Rauschfeld (`lakes.characterScale` 700 m, zwei Oktaven) wählt je See einen Charakter; Gewichte je Charakter,
+hohe Lagen bevorzugen den klaren See (`altitude`), Wasser in bestimmten Biomen hat immer einen (Moortümpel im `wetland` →
+Moorsee). Charaktere: **Klarer See** (Kies, Sand, Seekreide `lake_marl`, Armleuchteralgenflecken), **Sandsee** (Sand,
+in der Tiefe Schlamm), **Waldsee** (Schlamm mit nassem Laub), **Moorsee** (Torf, Torfschlamm). Jeder Charakter hat Bänder
+nach Tiefe (oberes Material, Sprenkel `alt`/`mix`, darunter `sub`, Grenzen mit Rauschen), Flecken (`patches`, Anteil über
+`shareThreshold`) und ein Material für steile Halden. Flüsse haben eigene Bänder (Kiesel, Flusskies, in der Tiefe Sand,
+Schlamm in ruhigen Kolken). Das Meer behält das Material je Biom (`bed.biomes`, D-U1). `lakeCharacter()` ist öffentlich
+(Werkzeuge, später Inspektor und Rendering: Farbe und Sichtweite je Gewässer).
+
+## D-U4 – Unterwasserflora und kleine Funde
+Die Wasserpflanzen stehen nicht mehr in den Biomen, sondern in `underwater.json → flora`: Kandidaten der
+Vegetationsebenen (`floor`, `small`), die im Wasser liegen und vom Biom (Schilf, Rohrkolben bleiben bei worldgen) nicht
+belegt werden, losen aus diesen Einträgen – je Eintrag Gewässer (Seecharaktere, `river`, `sea`), Tiefenfenster mit
+weichen Rändern, Dichte, Gruppen (`cluster`/`clump` wie die Vegetation). Neue Modelle in `UnderwaterFlora.cpp`
+(Generatoren `uw_*`, über `generators::generate` erreichbar): Armleuchteralgen, Tausendblatt, Wasserpest, Hornkraut,
+Durchwachsenes und Glänzendes Laichkraut, Brachsenkraut, flutender Hahnenfuß (liegt flussabwärts, `alongFlow` aus dem
+Gefälle des Wasserspiegels), Krebsschere (treibend), Teichrose (`lily_pads` mit gelben Blüten), Muscheln, versunkene
+Stämme, Astverhau, Bachsteine mit Quellmoos, Findlinge; selten Nixenhaar (schwach leuchtende Fäden in tiefen klaren Seen)
+und Funde im Schlamm (rostiges Schwert, Helm, Krug). Untergetauchte Pflanzen werden beim Stempeln am Spiegel
+abgeschnitten (ersetzen nur Wasser, `emerge` erlaubt Steinen und Stämmen herauszuragen). Testszene `scenes/underwater.json`,
+Bookmarks `klarer_see`, `sandsee`, `waldsee`, `moorsee`, `unter_wasser`; Werkzeug `docs/history/underwater/tools/uwfind.cpp`.
+Dünne Pflanzen (Armleuchteralgen, Brachsenkraut, Hahnenfuß, Hornkraut, Tausendblatt) haben wie das Gras `"blades": true`
+(D-R17) und ein leichtes `sway`: Unter Wasser zeigt der Primärstrahl sie als feine Halme; durch die Oberfläche hindurch und
+das Wiegen nach dem Wind statt nach der Strömung sind Sache von rendering (Wunsch in `docs/UNDERWATER.md`).
+Höhleneingänge (D-H3, D-G1) machen Pflanzen im Rand unter dem Spiegel zu Randgestein statt zu Luft – sonst entstünden
+Luftlöcher in Seegrotten, sobald dort Unterwasserflora wächst (Wasser statt Gestein hinge an Bachschwinden in der Luft;
+je eine Zeile in `WaterCaves.cpp`, `CaveEntrances.cpp`; Prüfung mit `docs/history/caves/tools/watercaves.cpp`).
