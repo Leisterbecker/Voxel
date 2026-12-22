@@ -38,7 +38,7 @@
   },
   "chasm": {
     "//": "Der Schlund (D-H11): gigantische Loecher in der Oberflaeche, count auf dem ganzen Planeten, zufaellig verteilt. Laengen in m: radius am Rand, sea = Tiefe des Meeresspiegels, path = Breite des Wendelpfads, pathPitch = Tiefe je Umlauf, lift/liftWidth = sanfter Wall, der Fluesse abweist, belt = Tiefe und Dicke des Lavaguertels ringsum. zones: Tiefenzonen von oben nach unten (to = Unterkante; radius = Faktor; ledge = groesste Simsbreite, every = Abstand der Simse; layers = Gesteinsbaender je thickness; pieces = Inhalt je Zone).",
-    "count": 2, "names": ["Der Schlund", "Der Ohnegrund"], "radius": [430, 560], "sea": 3930, "path": 4.5, "pathPitch": 170, "pathMaterial": "gravel", "water": "water", "lift": 14, "liftWidth": 300, "belt": [520, 300],
+    "count": 2, "names": ["Der Schlund", "Der Ohnegrund"], "radius": [430, 560], "mist": 0.0045, "sea": 3930, "path": 4.5, "pathPitch": 170, "pathMaterial": "gravel", "water": "water", "lift": 14, "liftWidth": 300, "belt": [520, 300],
     "zones": [
       { "name": "rim", "label": "Rand", "to": 150, "ledge": 16, "every": 38, "layers": ["stone", "stone_light", "limestone", "stone"], "thickness": 5, "floor": "grass", "floorAlt": "moss", "accent": "moss", "accentShare": 0.22, "blade": "grass_blade",
         "pieces": [

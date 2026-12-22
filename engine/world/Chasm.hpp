@@ -74,6 +74,7 @@ public:
 
     const std::vector<Site>& sites() const { return sites_; }
     const std::vector<Zone>& zones() const { return zones_; }
+    float mist() const { return mist_; } // density of the wisps in the hole (1/m)
     const Site* near(double x, double z, double margin) const; // site whose rim is within `margin` (voxels), or that contains (x, z)
     float rimDistance(double x, double z) const;                // voxels outside the opening at the surface, < 0 inside; 1e9 if far
     float lift(double x, double z) const;                       // gentle swell around the hole that turns rivers away
@@ -103,7 +104,7 @@ private:
     static float islandTop(const Piece& p, vec3 r, float& d);
     void index(Site& s) const;
 
-    float voxel_ = 0.1f;
+    float voxel_ = 0.1f, mist_ = 0.01f;
     int count_ = 0;
     vec2 radius_{4500.0f, 5500.0f};
     float depth_ = 40000.0f, sea_ = 0.0f, path_ = 50.0f, pathPitch_ = 3000.0f, lift_ = 120.0f, liftWidth_ = 2500.0f;

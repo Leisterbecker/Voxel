@@ -40,7 +40,7 @@ void Chasms::load(const nlohmann::json& j, const MaterialRegistry& mats, const S
     const float v = 1.0f / voxelSize;
     auto range = [&](const nlohmann::json& o, const char* key, vec2 f) { return o.contains(key) ? vec2(o[key][0].get<float>(), o[key][1].get<float>()) * v : f; };
     auto mat = [&](const nlohmann::json& o, const char* key) { return o.contains(key) ? mats.id(o[key].get<std::string>()) : AIR; };
-    count_ = j.value("count", 2);
+    count_ = j.value("count", 2), mist_ = j.value("mist", 0.01f);
     radius_ = range(j, "radius", radius_);
     sea_ = j.value("sea", 0.0f) * v;
     path_ = j.value("path", 5.0f) * v, pathPitch_ = j.value("pathPitch", 300.0f) * v;

@@ -19,7 +19,7 @@ void main() {
     ivec2 size = ivec2(U.flags.zw);
     uint t = gl_LocalInvocationIndex;
     ivec2 cell = ivec2(gl_LocalInvocationID.xy);
-    float sum = 0.0, lit = 0.0;
+    float sum = 0.0, lit = 0.0, seen = 1e-3;
     for (int k = 0; k < 16; ++k) {
         ivec2 g = cell * 4 + ivec2(k & 3, k >> 2);
         ivec2 px = ivec2((vec2(g) + 0.5) / 64.0 * vec2(size));
@@ -30,10 +30,12 @@ void main() {
             lit += smoothstep(LIT_LO, LIT_HI, luminance(l));
         } else {
             lit += 1.0; // sky
+            if (U.chasmAir.z > 0.5 && cameraRay(vec2(px), size).y < 0.0) continue; // the depth of the chasm tells nothing (D-H11)
         }
+        seen += 1.0;
         sum += log(max(luminance(c), 1e-4));
     }
-    sLog[t] = sum / 16.0;
+    sLog[t] = seen > 0.5 ? sum / seen : log(0.05);
     sLit[t] = lit / 16.0;
     barrier();
     for (uint s = 128u; s > 0u; s >>= 1) {
@@ -48,6 +50,11 @@ void main() {
         float target = 1.0;
         if ((U.flags.x & FEATURE_AUTO_EXPOSURE) != 0u)
             target = clamp(pow(U.exposureParams.x / max(avg, 1e-4), U.exposureParams.y), U.exposureParams.z, U.exposureParams.w);
+        if (U.chasmAir.z > 0.5 && (U.flags.x & FEATURE_AUTO_EXPOSURE) != 0u) {
+            // In the chasm (D-H11) the lit mist is bright, but only the darker rock is measured: open up with the depth.
+            float r = U.chasm.w, d = max(U.chasm.y, 0.0);
+            target = min(target, mix(U.exposureParams.w, 1.5, r * r / (r * r + d * d)));
+        }
         float k = E.averageLum <= 0.0 ? 1.0 : 1.0 - exp(-U.lighting.w * 1.5);
         E.exposure = mix(E.exposure, target, k);
         E.averageLum = avg;

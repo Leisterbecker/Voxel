@@ -94,6 +94,9 @@ struct FrameUniforms {
                          // z: daylight reaching the water here (0 in caves)
     vec4 waterAbsorb;    // light absorbed per meter; w: strength of the caustics (D-R20)
     vec4 waterScatter;   // light scattered per meter; w: share of cells with a drifting speck (D-R20)
+    vec4 chasm;          // chasm near the camera (chasm.glsl, D-H11): xyz: centre of its rim relative to the camera (m),
+                         // w: radius (m, 0 = none)
+    vec4 chasmAir;       // x: density of the wisps in it (1/m), y: its depth (m)
 };
 
 // One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.

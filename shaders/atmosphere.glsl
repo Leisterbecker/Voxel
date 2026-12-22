@@ -828,6 +828,7 @@ float skyJitter = 0.5; // per pixel and frame, set by raymarch.comp (dithers the
 // Sky radiance. `sunDisk` = 0 leaves out the sun disc, moon and stars (indirect rays sample the sun separately)
 // and uses cheaper clouds.
 vec3 skyColor(vec3 rd, float sunDisk) {
+    if (sunDisk == 0.0 && U.chasmAir.z > 0.5 && rd.y < 0.0) return vec3(0.0); // light from below: down in or beside the chasm (D-H11)
     vec3 col = skyViewRadiance(rd) + A.airglow.rgb;
     vec3 camW = cameraWorldMeters();
     float night = A.storm.w;
@@ -1055,10 +1056,12 @@ vec3 applyRainbow(vec3 col, vec3 rd, float t1, ivec2 px) {
     return col + U.sunColor.rgb * bow * (lit * A.optics.x);
 }
 
+#include "chasm.glsl"
+
 // Analytic haze + fog between distances t0 and t1 (meters) along rd: color behind * transmittance + in-scatter.
 // Haze takes the horizon color of the sky; ground fog is lit by the sun (not shadowed here, except by clouds) and
 // the sky. volumetric.comp handles the shadowed part near the camera.
-vec3 applyAerial(vec3 col, vec3 rd, float t0, float t1) {
+vec3 openAerial(vec3 col, vec3 rd, float t0, float t1) {
     if (t1 <= t0) return col;
     vec3 camW = cameraWorldMeters();
     float tauH = A.haze.x * profileIntegral(camW.y, rd.y, t0, t1, hazeBase(), A.haze.y);
@@ -1072,4 +1075,12 @@ vec3 applyAerial(vec3 col, vec3 rd, float t0, float t1) {
     }
     float T = exp(-tau);
     return col * T + (1.0 - T) * (hazeSrc * tauH + fogSrc * tauF) / tau;
+}
+vec3 applyAerial(vec3 col, vec3 rd, float t0, float t1, float jitter) {
+    float a, b;
+    if (!chasmSegment(rd, t1, a, b) || b <= t0) return openAerial(col, rd, t0, t1);
+    a = max(a, t0);
+    col = openAerial(col, rd, b, t1);
+    col = chasmAerial(col, rd, a, b, jitter);
+    return openAerial(col, rd, t0, a);
 }
