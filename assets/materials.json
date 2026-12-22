@@ -318,6 +318,18 @@
     { "name": "sky_crystal_blue", "color": "#3f8cff", "variation": 0.12, "emissive": 0.9, "acoustic": "glass" },
     { "name": "sky_crystal_violet", "color": "#8a45f5", "variation": 0.12, "emissive": 0.85, "acoustic": "glass" },
     { "name": "sky_crystal_gold", "color": "#ff9a2a", "variation": 0.12, "emissive": 0.95, "acoustic": "glass" },
-    { "name": "sky_crystal_teal", "color": "#2fd6a4", "variation": 0.12, "emissive": 0.8, "acoustic": "glass" }
+    { "name": "sky_crystal_teal", "color": "#2fd6a4", "variation": 0.12, "emissive": 0.8, "acoustic": "glass" },
+    { "name": "sand_dark", "color": "#c4a874", "variation": 0.1, "acoustic": "sand" },
+    { "name": "gypsum", "color": "#eee8dc", "variation": 0.06, "acoustic": "stone" },
+    { "name": "selenite", "color": "#e4ecf4", "variation": 0.1, "emissive": 0.12, "acoustic": "glass" },
+    { "name": "hive_wall", "color": "#a07c4a", "variation": 0.14, "acoustic": "dirt" },
+    { "name": "hive_dark", "color": "#6b4d2e", "variation": 0.14, "acoustic": "dirt" },
+    { "name": "resin", "color": "#c98524", "variation": 0.14, "emissive": 0.18, "acoustic": "wood" },
+    { "name": "egg_shell", "color": "#e6dac0", "variation": 0.08, "emissive": 0.04, "acoustic": "stone" },
+    { "name": "larva_glow", "color": "#d2f07a", "variation": 0.1, "emissive": 0.8, "acoustic": "fungus" },
+    { "name": "chitin", "color": "#3a2a20", "variation": 0.16, "acoustic": "wood" },
+    { "name": "chitin_green", "color": "#2f5a44", "variation": 0.16, "acoustic": "wood" },
+    { "name": "guano", "color": "#6a6048", "variation": 0.12, "acoustic": "dirt" },
+    { "name": "ash", "color": "#8d8782", "variation": 0.08, "acoustic": "sand" }
   ]
 }
