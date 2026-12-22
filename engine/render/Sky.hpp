@@ -262,7 +262,7 @@ private:
     float mieScattering_ = 3.996e-6f, mieAbsorption_ = 0.444e-6f, mieH_ = 1200.0f, mieG_ = 0.8f;
     vec3 ozone_{0.65e-6f, 1.881e-6f, 0.085e-6f};
     float ozoneCenter_ = 25000.0f, ozoneWidth_ = 15000.0f;
-    float hazeReference_ = 0.0011f;
+    float hazeReference_ = 0.00033f;
     vec3 sunIlluminance_{3.5f};
     float sunRadius_ = 0.02f;
     float skyScale_ = 3.0f, multipleScattering_ = 0.6f;
