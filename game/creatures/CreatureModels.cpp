@@ -1518,9 +1518,149 @@ void buildHeron(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u6
     d.m.label = (male ? "Maennchen" : "Weibchen");
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Beaver (Castor fiber): plump body with a high rear, blunt head with small ears and orange incisors, small dark front
+// paws, big webbed hind feet, flat scaly tail. Kits: round, big head, stubby tail, darker fluffy fur. Also the
+// lodge (heap of sticks and mud) and gnawed hourglass stumps with chips, both without collision.
+// ---------------------------------------------------------------------------------------------------------------
+void buildBeaver(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    const auto& a = sp.appearance;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age);
+    const float bulk = rng.range(0.94f, 1.08f) * (young ? 0.95f : juv ? 0.92f : 1.0f);
+    Palette& pal = d.m.palette;
+    const vec3 furC = pickColor(a, "fur", rng, 0.06f) * (young ? 0.8f : 1.0f);
+    const u16 fur = pal.add(furC, 0.10f);
+    const u16 furDark = pal.add(furC * 0.6f, 0.09f);
+    const u16 furLight = pal.add(glm::mix(furC, vec3(0.6f, 0.45f, 0.3f), 0.35f), 0.08f);
+    const u16 skin = pal.add(pickColor(a, "skin", rng, 0.05f), 0.06f);
+    const u16 scales = pal.add(pickColor(a, "tail", rng, 0.05f), 0.05f);
+    const u16 scalesDark = pal.add(pickColor(a, "tail", rng, 0.05f) * 0.6f, 0.05f);
+    const u16 teeth = pal.add(pickColor(a, "teeth", rng, 0.05f), 0.04f);
+    const u16 eye = pal.add(vec3(0.015f), 0.0f);
+    const u64 fs = hashCombine(seed, 171);
+    auto coat = [&](vec3 p) -> u16 {
+        const float n = valueNoise3(p * vec3(60.0f, 60.0f, 30.0f), fs);
+        if (p.y < -0.07f) return furLight;
+        return n > 0.35f ? furDark : (n < -0.5f ? furLight : fur);
+    };
+    const float bodyY = 0.17f;
+    {
+        Sculpt b(sp.modelVoxel, s, vec3(-0.24f, -0.2f, -0.36f), vec3(0.24f, 0.24f, 0.36f));
+        b.ellipsoid(vec3(0, 0.0f, 0.03f), vec3(0.145f * bulk, 0.135f * bulk, 0.25f), coat);
+        b.ellipsoid(vec3(0, 0.02f, 0.11f), vec3(0.15f * bulk, 0.145f * bulk, 0.16f), coat); // high rear
+        b.ellipsoid(vec3(0, 0.01f, -0.16f), vec3(0.1f * bulk, 0.1f * bulk, 0.12f), coat);   // shoulders
+        d.add("body", b.build(), -1, vec3(0, bodyY * s, 0));
+    }
+    {
+        const float k = young ? 1.35f : juv ? 1.1f : 1.0f;
+        Sculpt h(sp.modelVoxel, s * k, vec3(-0.12f, -0.12f, -0.24f), vec3(0.12f, 0.13f, 0.08f));
+        h.ellipsoid(vec3(0, 0.01f, -0.05f), vec3(0.075f, 0.072f, 0.1f), coat);
+        h.ellipsoid(vec3(0, -0.012f, -0.125f), vec3(0.048f, 0.045f, 0.045f), [&](vec3 p) -> u16 { return p.y < -0.03f ? furLight : fur; }); // blunt muzzle
+        h.ellipsoid(vec3(0, 0.005f, -0.168f), vec3(0.02f, 0.014f, 0.01f), solid(skin), false);
+        h.fill(vec3(-0.008f, -0.058f, -0.162f), vec3(0.008f, -0.036f, -0.148f), solid(teeth), false);
+        for (int side = -1; side <= 1; side += 2) {
+            const float x = static_cast<float>(side);
+            h.sphere(vec3(0.055f * x, 0.034f, -0.1f), 0.008f, solid(eye), false);
+            h.ellipsoid(vec3(0.052f * x, 0.072f, -0.02f), vec3(0.018f, 0.02f, 0.009f), solid(furDark));
+        }
+        d.add("head", h.build(), 0, vec3(0, 0.03f, -0.23f) * s);
+    }
+    {
+        // Paddle: narrow furry root, then the flat oval with a scale pattern.
+        const float L = young ? 0.6f : juv ? 0.85f : 1.0f;
+        Sculpt t(sp.modelVoxel, s, vec3(-0.11f, -0.05f, -0.05f), vec3(0.11f, 0.05f, 0.36f));
+        t.capsule(vec3(0, 0.01f, -0.02f), vec3(0, 0, 0.06f), 0.05f, 0.03f, coat);
+        t.ellipsoid(vec3(0, -0.004f, 0.05f + 0.13f * L), vec3(0.068f * (young ? 0.75f : 1.0f), 0.0125f, 0.14f * L), [&](vec3 p) -> u16 {
+            const float u = std::fmod(std::abs(p.x + p.z) * 45.0f, 1.0f), v = std::fmod(std::abs(p.x - p.z + 1.0f) * 45.0f, 1.0f);
+            return u < 0.3f || v < 0.3f ? scalesDark : scales;
+        });
+        d.add("tail", t.build(), 0, vec3(0, -0.06f, 0.24f) * s);
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        const float x = static_cast<float>(side);
+        for (int front = 0; front < 2; ++front) {
+            const float L = bodyY - 0.075f;
+            Sculpt l(sp.modelVoxel, s, vec3(-0.08f, -L - 0.04f, -0.14f), vec3(0.08f, 0.08f, 0.08f));
+            if (front) {
+                l.capsule(vec3(0, 0.01f, 0), vec3(0, -L * 0.8f, -0.01f), 0.036f, 0.022f, solid(furDark));
+                l.capsule(vec3(0, -L + 0.012f, -0.012f), vec3(0, -L + 0.01f, -0.05f), 0.018f, 0.012f, solid(skin));
+            } else {
+                l.ellipsoid(vec3(0, 0.01f, 0), vec3(0.045f, 0.07f, 0.075f), coat);
+                l.capsule(vec3(0, -0.02f, 0.01f), vec3(0, -L + 0.02f, 0.0f), 0.035f, 0.025f, solid(furDark));
+                l.ellipsoid(vec3(0.005f * x, -L + 0.008f, -0.045f), vec3(0.036f, 0.01f, 0.062f), solid(skin)); // webbed
+            }
+            const vec3 off = front ? vec3(0.075f * x * bulk, -0.075f, -0.17f) : vec3(0.1f * x * bulk, -0.075f, 0.13f);
+            d.add(front ? (side < 0 ? "leg_fl" : "leg_fr") : (side < 0 ? "leg_hl" : "leg_hr"), l.build(), 0, off * s);
+        }
+    }
+    d.m.label = (male ? "Maennchen" : "Weibchen");
+}
+
+// Heap of sticks over mud, 3 m across; the anchor lies 0.25 m under the waterline.
+void buildLodge(Draft& d, const SpeciesDef& sp, Rng& rng, u64 seed) {
+    const auto& a = sp.appearance;
+    constexpr float VOXEL = 0.06f;
+    Palette& pal = d.m.palette;
+    u16 sticks[4];
+    for (u16& c : sticks) c = pal.add(pickColor(a, "stick", rng, 0.1f), 0.10f);
+    const u16 mud = pal.add(pickColor(a, "mud", rng, 0.06f), 0.10f), peeled = pal.add(pickColor(a, "peeled", rng, 0.05f), 0.06f);
+    const float R = rng.range(1.2f, 1.4f), H = rng.range(1.0f, 1.3f);
+    Sculpt b(VOXEL, 1.0f, vec3(-1.6f, -0.45f, -1.6f), vec3(1.6f, 1.7f, 1.6f));
+    b.ellipsoid(vec3(0), vec3(R, H, R) * 0.9f, [&](vec3 p) -> u16 { return p.y < -0.4f ? u16(0) : valueNoise3(p * 4.0f, seed) > 0.1f ? mud : sticks[0]; });
+    for (int k = 0; k < 300; ++k) {
+        // Sticks lying on the dome, mostly sloping down, some crossing, their ends sticking out.
+        const float ang = rng.uniform() * 6.283f, up = rng.uniform();
+        const float r = std::sqrt(std::max(0.0f, 1.0f - up * up)), len = rng.range(0.4f, 0.95f);
+        const vec3 p(std::cos(ang) * r * R, up * H, std::sin(ang) * r * R);
+        const vec3 slope = glm::normalize(vec3(std::cos(ang) * up, -r * H / R, std::sin(ang) * up)), side(-std::sin(ang), 0, std::cos(ang));
+        const float t = rng.range(-1.4f, 1.4f);
+        const vec3 dir = glm::normalize(slope * std::cos(t) + side * std::sin(t) + p * rng.range(-0.35f, 0.35f));
+        vec3 p0 = p - dir * len * 0.5f, p1 = p + dir * len * 0.5f;
+        const float lim = 1.5f;
+        p0 = glm::clamp(p0, vec3(-lim, -0.4f, -lim), vec3(lim, 1.6f, lim));
+        p1 = glm::clamp(p1, vec3(-lim, -0.4f, -lim), vec3(lim, 1.6f, lim));
+        b.capsule(p0, p1, rng.range(0.025f, 0.045f), 0.025f, solid(rng.chance(0.12f) ? peeled : sticks[k % 4]), false);
+    }
+    d.add("body", b.build(), -1, vec3(0));
+    d.m.voxel = VOXEL;
+    d.m.prop = "lodge";
+    d.m.label = sp.home.label;
+}
+
+// Stump gnawed to a cone, fresh wood and chips around it; now and then the felled stem beside it.
+void buildStump(Draft& d, const SpeciesDef& sp, Rng& rng, u64 seed) {
+    const auto& a = sp.appearance;
+    constexpr float VOXEL = 0.03f;
+    Palette& pal = d.m.palette;
+    const u16 bark = pal.add(pickColor(a, "stick", rng, 0.08f), 0.10f), wood = pal.add(pickColor(a, "peeled", rng, 0.04f), 0.06f);
+    const u16 woodDark = pal.add(pickColor(a, "peeled", rng, 0.04f) * 0.75f, 0.06f);
+    const float r = rng.range(0.08f, 0.14f), h = rng.range(0.28f, 0.42f);
+    Sculpt b(VOXEL, 1.0f, vec3(-0.6f, -0.1f, -0.9f), vec3(0.6f, 0.75f, 0.9f));
+    b.capsule(vec3(0, -0.05f, 0), vec3(0, h * 0.45f, 0), r * 1.1f, r, solid(bark));
+    b.fill(vec3(-r, h * 0.4f, -r), vec3(r, h + 0.16f, r), [&](vec3 p) -> u16 {
+        const float t = std::clamp((p.y - h * 0.4f) / (h * 0.6f + 0.12f), 0.0f, 1.0f);
+        return std::hypot(p.x, p.z) < r * (1.0f - t) ? (valueNoise3(p * 40.0f, seed) > 0.3f ? woodDark : wood) : u16(0); // cone with tooth marks
+    }, false);
+    for (int k = 0; k < 26; ++k) {
+        const float ang = rng.uniform() * 6.283f, q = rng.range(r, 0.5f);
+        b.ellipsoid(vec3(std::cos(ang) * q, 0.01f, std::sin(ang) * q), vec3(0.03f, 0.012f, 0.02f), solid(rng.chance(0.5f) ? wood : woodDark));
+    }
+    if (rng.chance(0.5f)) {
+        const float x = rng.range(0.2f, 0.4f);
+        b.capsule(vec3(x, r * 0.8f, -0.75f), vec3(x + rng.range(-0.1f, 0.1f), r * 0.8f, 0.7f), r * 0.8f, r * 0.6f, solid(bark));
+        b.sphere(vec3(x, r * 0.8f, -0.8f), r * 0.6f, solid(wood), false);
+    }
+    d.add("body", b.build(), -1, vec3(0));
+    d.m.voxel = VOXEL;
+    d.m.prop = "stump";
+    d.m.label = "Frassspur";
+}
+
 void finish(Draft& d, const SpeciesDef& sp) {
     CreatureModel& m = d.m;
-    m.voxel = sp.modelVoxel;
+    if (m.prop.empty()) m.voxel = sp.modelVoxel;
     for (size_t i = 0; i < m.parts.size(); ++i) m.parts[i].offset = d.offsetM[i] / sp.modelVoxel;
     // Parent offsets were given relative to the parent's pivot in meters; parts are already in pivot space.
     std::vector<mat4> pose;
@@ -1583,6 +1723,7 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
         else if (sp.body == "buzzard") buildBuzzard(d, sp, rng, male, age, vs);
         else if (sp.body == "duck") buildDuck(d, sp, rng, male, age, vs);
         else if (sp.body == "heron") buildHeron(d, sp, rng, male, age, vs);
+        else if (sp.body == "beaver") buildBeaver(d, sp, rng, male, age, vs);
         else if (sp.body == "badger") buildBadger(d, sp, rng, male, age, vs);
         else throw std::runtime_error("creatures.json: unbekannter Koerperbau '" + sp.body + "' bei " + sp.id);
         d.m.sexIndex = sexIndex;
@@ -1596,6 +1737,16 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
     const int nYoung = std::max(2, sp.variants / 3);
     for (const Age age : {Age::Baby, Age::Juvenile})
         for (int v = 0; v < nYoung; ++v) make(v % static_cast<int>(sp.sexes.size()), age, v);
+    if (sp.home.type == "lodge")
+        for (int v = 0; v < 6; ++v) {
+            Draft d;
+            const u64 vs = hashCombine(hashCombine(base, 0x10D6E), static_cast<u64>(v));
+            Rng rng(vs);
+            if (v < 2) buildLodge(d, sp, rng, vs);
+            else buildStump(d, sp, rng, vs);
+            finish(d, sp);
+            out.push_back(std::move(d.m));
+        }
     return out;
 }
 
@@ -2014,6 +2165,73 @@ void poseSquirrel(const CreatureModel& m, const AnimState& an, std::vector<PartP
     }
 }
 
+void poseBeaver(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
+    auto at = [&](const char* n) -> PartPose* {
+        const int i = m.find(n);
+        return i >= 0 ? &p[i] : nullptr;
+    };
+    PartPose *body = at("body"), *head = at("head"), *tail = at("tail"), *fl = at("leg_fl"), *fr = at("leg_fr"), *hl = at("leg_hl"), *hr = at("leg_hr");
+    if (!body || !head || !tail || !fl || !fr || !hl || !hr) return; // lodge, stump
+    const float h = m.parts[0].offset.y * m.voxel, ph = an.phase;
+    tail->r = rx(0.2f); // drags on the ground
+    switch (an.pose) {
+    case PoseKind::Move: {
+        const float amp = 0.5f + 0.25f * an.gaitAmount;
+        fl->r = rx(amp * wave(ph, 0.0f));
+        hr->r = rx(amp * wave(ph, 0.05f));
+        fr->r = rx(amp * wave(ph, 0.5f));
+        hl->r = rx(amp * wave(ph, 0.55f));
+        body->r = rz(0.06f * std::sin(ph)); // waddles
+        body->t.y = 0.05f * h * std::abs(std::sin(ph));
+        tail->r = rx(0.2f) * ry(0.12f * std::sin(ph));
+        break;
+    }
+    case PoseKind::Forage: // on the haunches at the trunk, tail as a prop, head gnawing sideways in bursts
+        body->r = rx(0.8f);
+        body->t = vec3(0, 0.45f * h, 0.3f * h);
+        hl->r = hr->r = rx(-0.8f);
+        hl->t = hr->t = vec3(0, -0.12f * h, 0.0f);
+        fl->r = fr->r = rx(0.55f);
+        tail->r = rx(-0.75f);
+        head->r = rx(-0.75f + (std::fmod(an.time, 3.2f) < 2.3f ? 0.09f * std::sin(an.time * 26.0f) : 0.25f)) * rz(0.45f * std::sin(an.time * 0.6f));
+        break;
+    case PoseKind::Alert:
+        body->r = rx(0.25f);
+        head->r = rx(-0.05f) * ry(std::clamp(an.headYaw, -1.0f, 1.0f));
+        hl->r = hr->r = fl->r = fr->r = rx(-0.25f);
+        fl->t = fr->t = vec3(0, -0.1f * h, 0);
+        break;
+    case PoseKind::Rest:
+        body->t.y = -0.25f * h;
+        fl->r = fr->r = rx(1.2f);
+        hl->r = hr->r = rx(1.0f);
+        head->r = rx(-0.35f) * ry(0.5f);
+        tail->r = rx(-0.05f);
+        break;
+    case PoseKind::Call: head->r = rx(0.35f); break;
+    case PoseKind::Swim: // low and level, front paws folded, hind feet kicking, tail steering
+        body->r = rx(0.06f);
+        fl->r = fr->r = rx(-1.1f);
+        hl->r = rx(-0.9f + 0.5f * std::sin(ph));
+        hr->r = rx(-0.9f - 0.5f * std::sin(ph));
+        head->r = rx(0.12f);
+        head->t.y = 0.1f * h;
+        tail->r = rx(-0.05f) * ry(0.25f * std::sin(ph * 0.5f));
+        break;
+    case PoseKind::Jump: { // slap (0.6 s): the tail goes up, smacks flat, the body rolls under
+        const float up = glm::smoothstep(0.0f, 0.2f, an.time) * (1.0f - glm::smoothstep(0.24f, 0.3f, an.time));
+        const float under = glm::smoothstep(0.32f, 0.6f, an.time);
+        tail->r = rx(-1.3f * up + 0.05f);
+        body->r = rx(-0.1f * up - 0.7f * under);
+        body->t.y = -1.3f * h * under;
+        fl->r = fr->r = rx(-1.1f);
+        hl->r = hr->r = rx(-0.9f);
+        break;
+    }
+    default: head->r = ry(0.5f * std::sin(an.time * 0.7f)); break;
+    }
+}
+
 void poseMouse(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
     auto at = [&](const char* n) -> PartPose* {
         const int i = m.find(n);
@@ -2161,6 +2379,7 @@ void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& 
     else if (sp.body == "frog" || sp.body == "cricket") poseFrog(m, an, p);
     else if (sp.body == "heron") poseHeron(m, an, p);
     else if (sp.body == "squirrel") poseSquirrel(m, an, p);
+    else if (sp.body == "beaver") poseBeaver(m, an, p);
     else if (sp.body == "mouse") poseMouse(m, an, p);
     else if (sp.body == "hare") poseHare(m, an, p);
     out.resize(m.parts.size());

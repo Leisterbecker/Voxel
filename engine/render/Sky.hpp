@@ -9,6 +9,7 @@
 #include "world/ValleyFog.hpp"
 #include "world/Phenology.hpp"
 #include "world/Wind.hpp"
+#include "world/Frost.hpp"
 
 #include <nlohmann/json_fwd.hpp>
 
@@ -98,6 +99,9 @@ struct AtmosphereUniforms {
     vec4 fogPool;      // xy: world xz (m) of cell (0, 0), z: cells per m, w: 1 = map on
     vec4 fogPoolRange; // x: altitude (m) of value 0, y: m per step, z: altitude (m) the haze thins out above
     uvec4 fogPoolTop[ValleyFog::SIZE * ValleyFog::SIZE / 16];
+    // Ice and hoarfrost (D-W25) in altitude bands: x: ice on still water (m), y: on flowing water (m), z: frost 0..1.
+    vec4 frostRange; // x: altitude (m) of band 0, y: band step (m), z: ice that carries (m), w: 1 = any ice or frost
+    vec4 frostBands[FrostProfile::SIZE];
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -229,6 +233,9 @@ public:
         phenoParams_ = params;
         drought_ = drought;
     }
+    // Ice on open water and hoarfrost per altitude band (D-W25), altitudes above sea level.
+    void setFrost(const FrostProfile& f) { frost_ = f; }
+    const FrostProfile& frost() const { return frost_; }
     float yearPhase() const { return yearPhase_; }
     // Sun and moon direction at `hour` (x east, y up, -z north).
     vec3 sunDirection(float hour) const;
@@ -276,6 +283,7 @@ private:
     float latitude_ = 0.87f, axialTilt_ = 0.409f; // rad
     float yearPhase_ = 0.25f;
     PhenologyProfile pheno_;
+    FrostProfile frost_;
     PhenologyParams phenoParams_;
     float drought_ = 0.0f;
 

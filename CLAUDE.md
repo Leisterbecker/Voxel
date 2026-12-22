@@ -39,6 +39,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Tiefenschichten und 3D-Großregionen D-H2, Testszene `scenes/caves.json`), CaveFeatures (Tropfsteine, Kristalle,
                  Pilze … an weltweiten Ankern, D-H4; Kammern mit eigenem Charakter und Herzstück, Wandbewuchs, `rooms`, D-H5,
                  Testszene `scenes/cave_rooms.json`), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
+                 Underwater (alles unter dem Wasserspiegel: Grund, Unterwasserbiome, Flora, Fundorte; D-U1,
+                 `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
@@ -264,6 +266,10 @@ assets/          JSON-Daten (siehe README)
 * Talnebel (D-W24, `engine/world/ValleyFog.*`): Höhe der Nebeloberfläche je Tal (64 × 64 × 64 m um den Spieler, Talboden +
   Tiefe nach Relief und `fogValley`), Leser `fogTopAt(xz)` (atmosphere.glsl); entsteht in klaren, ruhigen Nächten und
   löst sich nach Sonnenaufgang auf. `fog.valleys 0` = alte waagerechte Schicht. Dunst zählt ab `hazeBase()` (Region).
+* Eis und Raureif (D-W25, `engine/world/Frost.hpp`, `shaders/ice.glsl`, `weather.json` → `simulation.ice`): Eisdicke je
+  Höhenstufe auf der Wasseroberfläche (Zustand, keine Voxeländerung), trägt ab 6 cm (`World::blocks`/`isIce`). Wasser hat
+  drei Materialien (`water` stehend, `water_flow`, `water_warm`; Feld `"freeze"`) → auf Wasser mit `isLiquid` prüfen.
+  Test: `--weather frost`, `set weather.ice 0.2`, `set weather.frost 1`; `--weather-test` druckt Eis und Reif je Tag.
 * Phänologie (D-W17, `engine/world/Phenology.*`, `weather.json` → `simulation.phenology`): Laub, Herbstfärbung, Blüte,
   braunes Gras, Laubstreu als reine Funktion aus Jahreskurve der Temperatur, Höhe und Trockenheit (Gradtage);
   8 Höhenstufen im Atmosphären-Block, Leser `phenologyAt(höhe, streuung, …)` (atmosphere.glsl), CPU `WeatherSim::phenology`.

@@ -27,6 +27,10 @@ class MaterialRegistry;
 class WorldGenerator;
 } // namespace vox
 
+namespace game {
+struct Transform;
+}
+
 namespace game::creatures {
 
 // Everything the creatures look at in one update. Pointers stay valid during the call.
@@ -167,6 +171,7 @@ private:
     void actClimber(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
     void actBird(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
     void actWader(entt::registry& reg, const CreatureContext& ctx, entt::entity e); // herons: lurking in the shallows, stabbing
+    void actSwimmer(entt::registry& reg, const CreatureContext& ctx, entt::entity e); // beaver: cruising, gnawing, diving
     void actWaterBird(entt::registry& reg, const CreatureContext& ctx, entt::entity e); // ducks: afloat, waddling, take-off
     void animate(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
 
@@ -190,7 +195,12 @@ private:
     bool findMud(const CreatureContext& ctx, dvec3 around, double radius, dvec3& mud);
     // Home entrance (HomeDef) around a point: nearest ground spot beside a `near` material, else in the open.
     bool findHome(const CreatureContext& ctx, int species, dvec3 around, u64 seed, Home& home) const;
+    bool findLodge(const CreatureContext& ctx, int species, dvec3 around, u64 seed, Home& home) const;
     void updateHome(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
+    // Shared by ducks and swimmers.
+    bool swimStep(const CreatureContext& ctx, const SpeciesDef& sp, const Creature& c, Transform& tr, double surf, dvec3 goal, float speed) const;
+    bool waddleStep(const CreatureContext& ctx, const SpeciesDef& sp, const Creature& c, Transform& tr, Motion& m, dvec3 goal, float speed);
+    bool pickSwimLeg(const CreatureContext& ctx, dvec3 center, dvec3 from, double radiusM, double minDepth, u64 seed, dvec3& target) const;
     bool pathClear(const CreatureContext& ctx, dvec3 a, dvec3 b) const;
     void beginSegment(Motion& m, dvec3 from, dvec3 to, float duration, float arcVoxels);
 

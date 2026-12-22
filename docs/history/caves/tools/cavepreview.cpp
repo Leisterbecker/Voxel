@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
     const nlohmann::json scene = nlohmann::json::parse(f, nullptr, true, true);
     MaterialRegistry mats; mats.loadFromJson(loadAsset("materials.json"));
     StructureLibrary st; st.load(loadAsset("structures.json"), mats, 6, 0.1f);
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), mats, st, 0.1f, 6);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), mats, st, 0.1f, 6);
     const int W = 720, H = 405;
     for (const auto& shot : scene["shots"]) {
         const std::string name = shot["name"];

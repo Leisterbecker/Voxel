@@ -32,6 +32,7 @@ enum class Sex : u8 { Female, Male };
 struct CreatureModel {
     std::string label;      // e.g. "Bock (Gabler)"
     int sexIndex = 0;       // into SpeciesDef::sexes
+    std::string prop; // not an animal but something at its home: "lodge", "stump"
     Age age = Age::Adult;
     float voxel = 0.02f;    // m per model voxel
     Palette palette;

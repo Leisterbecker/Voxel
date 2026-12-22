@@ -948,6 +948,15 @@ int Game::run() {
                 sky_.setPhenology(sim->phenologyProfile(t), sim->phenologyParams(), sim->drought()); // D-W17
             }
         }
+        // Ice and hoarfrost (D-W25): per altitude from the simulation, otherwise the state's values everywhere.
+        FrostProfile frost;
+        if (const WeatherSim* sim = weather_.simulation(); sim && sim->loaded()) {
+            frost = sim->frostProfile();
+            frost.base += climateDatum_;
+        }
+        if (weather_.source() != WeatherController::Source::Simulation) frost.fill(weather_.state().ice, weather_.state().frost);
+        sky_.setFrost(frost);
+        world_->setFrost(frost);
         // Colors over the year (D-R11): the calendar's season; fixed in scripts and screenshots (like the cloud
         // animation) at midsummer, where the curves give the materials' own colors. renderer.season overrides.
         // Deciduous trees follow the phenology of their altitude (D-R13) whenever the phase comes from the calendar;
@@ -1060,6 +1069,7 @@ int Game::run() {
                 const float depth = sky_.snowDepthAt(body.position * vs);
                 const float knee = static_cast<float>(body.height * vs) * 0.3f;
                 loco.groundSpeed = 1.0f - 0.55f * glm::smoothstep(0.0f, std::max(knee, 0.05f), depth);
+                loco.iceGrip = glm::mix(0.12f, 0.8f, glm::smoothstep(0.005f, 0.04f, depth)); // bare ice is slippery (D-W25)
             }
         }
         updateMovement(registry_, *world_, *materials_, voxelSize_, dt); // player and creatures

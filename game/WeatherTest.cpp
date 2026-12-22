@@ -58,7 +58,7 @@ int runWeatherTest(const LaunchOptions& options) {
     std::map<std::string, float> regimeHours;
     float totalRain = 0.0f, totalSnow = 0.0f, maxDepth = 0.0f, snowDays = 0.0f;
     for (int d = startDay; d < startDay + days; ++d) {
-        float tMin = 1e9f, tMax = -1e9f, rainH = 0.0f, snowH = 0.0f, fogH = 0.0f, valleyH = 0.0f, stormH = 0.0f;
+        float tMin = 1e9f, tMax = -1e9f, frostMax = 0.0f, rainH = 0.0f, snowH = 0.0f, fogH = 0.0f, valleyH = 0.0f, stormH = 0.0f;
         std::string regimes;
         // Fronts (D-W13): first precipitation of the day 30 km upstream, here and 30 km downstream.
         const double along = 30000.0 / (static_cast<double>(sim.frontSpeed()) * 3600.0);
@@ -84,6 +84,7 @@ int runWeatherTest(const LaunchOptions& options) {
             const float temp = s.temperature - s.lapseRate * ground;
             tMin = std::min(tMin, temp);
             tMax = std::max(tMax, temp);
+            frostMax = std::max(frostMax, s.frost); // hoarfrost (D-W25)
             rainH += s.rain > 0.1f ? 0.25f : 0.0f;
             snowH += s.snow > 0.1f ? 0.25f : 0.0f;
             fogH += s.fogDensity > 0.008f ? 0.25f : 0.0f;
@@ -100,8 +101,10 @@ int runWeatherTest(const LaunchOptions& options) {
         maxDepth = std::max(maxDepth, s.snowDepth);
         snowDays += s.snowCover > 0.5f ? 1.0f : 0.0f;
         log::info("Tag {:3} {:9} {:5.1f}..{:5.1f} C  Regen {:4.1f} h  Schnee {:4.1f} h  Nebel {:4.1f} h  Talnebel {:4.1f} h  Gewitter {:3.1f} h | "
-                  "Naesse {:.2f} Schneedecke {:.2f} Schneegrenze {:6.0f} m ({:.2f}) | {}",
-                  d, in.season, tMin, tMax, rainH, snowH, fogH, valleyH, stormH, s.wetness, s.snowCover, s.snowLine, s.snowLineCover, regimes);
+                  "Naesse {:.2f} Schneedecke {:.2f} Schneegrenze {:6.0f} m ({:.2f}) | Eis {:4.1f} cm (+600 m {:4.1f}, Fluss {:4.1f}) Reif {:.2f} | {}",
+                  d, in.season, tMin, tMax, rainH, snowH, fogH, valleyH, stormH, s.wetness, s.snowCover, s.snowLine, s.snowLineCover,
+                  s.ice * 100.0f, sim.frostProfile().at(sim.frostProfile().ice, ground + 600.0f) * 100.0f, sim.frostProfile().flowing(s.ice) * 100.0f,
+                  frostMax, regimes);
         // Vegetation (D-W17, D-W20) at noon on the valley floor and 600 m higher (heights above the climate datum).
         for (float alt : {ground, ground + 600.0f}) {
             const Phenology ph = sim.phenology(d * 24.0 + 12.0, alt);
@@ -133,7 +136,7 @@ int runOrographyMap(const LaunchOptions& options) {
     materials.loadFromJson(json("materials.json"));
     StructureLibrary structures;
     structures.load(json("structures.json"), materials, 1, voxelSize);
-    const WorldGenerator gen(json("worldgen.json"), json("biomes.json"), json("caves.json"), materials, structures, voxelSize, 1);
+    const WorldGenerator gen(json("worldgen.json"), json("biomes.json"), json("caves.json"), json("underwater.json"), materials, structures, voxelSize, 1);
     WeatherController weather;
     weather.load(wj);
     const AtmosphereState base = weather.presets()[weather.presetIndex(options.weather.empty() ? "clear" : options.weather)].state;
