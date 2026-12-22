@@ -11,6 +11,7 @@
 #include "player/InputMap.hpp"
 #include "player/Inventory.hpp"
 #include "player/ChoiceMenu.hpp"
+#include "player/Shrines.hpp"
 #include "WeatherEnvironment.hpp"
 #include "Inspector.hpp"
 #include "creatures/CreatureSystem.hpp"
@@ -273,7 +274,7 @@ private:
     // Usable objects and key bindings (D-P3, game/player/PlayerGame.cpp)
     player::InteractionSystem interaction_;
     player::InputMap inputMap_;
-    void updateInteraction(const Input& in);
+    void updateInteraction(const Input& in, float dt);
     void drawInteractionUi(float dt);
     void appendPlayerInstances(std::vector<VoxelInstance>& out); // body, held items, test props
     // Inventory and choice menu (D-P4)
@@ -282,6 +283,22 @@ private:
     bool playerUiOpen() const { return menu_.isOpen() || inventoryOpen_; }
     void closePlayerUi();
     void drawInventory();
+    // Portal shrines (D-P5, game/player/ShrineGame.cpp)
+    player::ShrineNetwork shrines_;
+    struct PortalTransit {
+        int phase = 0; // 0 none, 1 fade out, 2 moved: wait for the target, 3 fade in
+        float t = 0.0f;
+        std::string from, to;
+    } transit_;
+    void initShrines();
+    void placeTestShrines();
+    void updateShrines(float dt);
+    void openShrineMenu(const std::string& name);
+    bool travelTo(const std::string& from, const std::string& to);
+    float transitVeil() const; // 0..1, covers the picture while travelling
+    void drawShrineUi();
+    void appendShrineInstances(std::vector<VoxelInstance>& out);
+    const player::ShrineNetwork::Shrine* nearestShrine(dvec3 p, double radius) const;
     std::unique_ptr<MapView> map_;
     std::unique_ptr<UserSettings> userSettings_; // personal settings, interactive runs only (D-T8)
     double userSettingsTimer_ = 0.0;
