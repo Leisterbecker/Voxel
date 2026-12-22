@@ -43,7 +43,7 @@ belegt werden, losen aus diesen Einträgen – je Eintrag Gewässer (Seecharakte
 weichen Rändern, Dichte, Gruppen (`cluster`/`clump` wie die Vegetation). Neue Modelle in `UnderwaterFlora.cpp`
 (Generatoren `uw_*`, über `generators::generate` erreichbar): Armleuchteralgen, Tausendblatt, Wasserpest, Hornkraut,
 Durchwachsenes und Glänzendes Laichkraut, Brachsenkraut, flutender Hahnenfuß (liegt flussabwärts, `alongFlow` aus dem
-Gefälle des Wasserspiegels), Krebsschere (treibend), Teichrose (`lily_pads` mit gelben Blüten), Muscheln, versunkene
+Gefälle des Wasserspiegels), Krebsschere (treibend), Seerose und Teichrose (`uw_water_lily`: Blätter mit Kerbe, Kelch- bzw. Kugelblüten, Stiele bis zum Grund), Muscheln, versunkene
 Stämme, Astverhau, Bachsteine mit Quellmoos, Findlinge; selten Nixenhaar (schwach leuchtende Fäden in tiefen klaren Seen)
 und Funde im Schlamm (rostiges Schwert, Helm, Krug). Untergetauchte Pflanzen werden beim Stempeln am Spiegel
 abgeschnitten (ersetzen nur Wasser, `emerge` erlaubt Steinen und Stämmen herauszuragen). Testszene `scenes/underwater.json`,

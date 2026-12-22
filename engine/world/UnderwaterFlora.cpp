@@ -365,6 +365,71 @@ VoxelModel relic(Ctx& c) {
     return b.build();
 }
 
+// Water lilies (Seerose, Teichrose): round floating pads with a clear notch, flowers as a cup of petals (white or pink)
+// or a yellow ball on a short stalk, and long stalks down to the bed. Anchored at the water surface (onWater): y = 0 is
+// the first voxel above the water, the pads lie in it, stalks run down through the water and stop where the stamp meets
+// the bed (stamping never replaces solid ground).
+VoxelModel waterLily(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId pad = c.mat("pad", "lily_pad"), padDark = c.mat("padAlt", "lily_pad_dark"), rim = c.mat("rim", "lily_pad_rim");
+    const MaterialId petal = c.mat("petal", rng.chance(0.75f) ? "flower_white" : "flower_pink");
+    const MaterialId petalIn = c.mat("petalInner", "lily_petal_inner"), center = c.mat("center", "flower_center");
+    const MaterialId stalk = c.mat("stalk", "lily_stalk");
+    const bool ball = c.num("ball", 0.0f) > 0.5f; // yellow pond lily: closed ball flowers
+    const float spread = c.lenRange("radius", 5.0f, 11.0f);
+    const int depth = static_cast<int>(c.lenRange("stalkDepth", 30.0f, 30.0f));
+    const float flowers = c.num("flowers", 0.4f);
+    const int ext = static_cast<int>(spread) + 6;
+    ModelBuilder b({-ext, -depth - 1, -ext}, {ext + 1, 5, ext + 1}, c.scale);
+    const vec2 root(rng.range(-1.5f, 1.5f), rng.range(-1.5f, 1.5f)); // rhizome below: all stalks lean towards it
+    auto stalkDown = [&](vec2 top) {
+        // A gently curving stalk from the pad down towards the rhizome.
+        for (int y = -1; y >= -depth; --y) {
+            const float t = static_cast<float>(-y) / depth;
+            const vec2 p = glm::mix(top, root, std::sqrt(t)) + vec2(std::sin(y * 0.3f + top.x), std::cos(y * 0.27f + top.y)) * 0.2f;
+            b.setIfAir(ivec3(static_cast<int>(std::floor(p.x)), y, static_cast<int>(std::floor(p.y))), stalk);
+        }
+    };
+    for (int i = rng.rangeInt(4, 9); i > 0; --i) {
+        const vec2 p(rng.range(-spread, spread), rng.range(-spread, spread));
+        const float r = rng.range(1.3f, 2.6f);
+        const float notch = rng.range(0, 2 * PI);
+        const MaterialId m = rng.chance(0.35f) ? padDark : pad;
+        const bool showRim = r > 2.0f && rng.chance(0.4f);
+        b.field(vec3(p.x - r - 1, 0, p.y - r - 1), vec3(p.x + r + 1, 0.9f, p.y + r + 1), [&](vec3 q) -> MaterialId {
+            const vec2 d = vec2(q.x, q.z) - p;
+            const float l = glm::length(d);
+            if (l > r) return AIR;
+            float a = std::atan2(d.y, d.x) - notch;
+            a = std::atan2(std::sin(a), std::cos(a));
+            if (std::abs(a) < 0.45f && l > 0.35f) return AIR; // the notch, a clear wedge to the centre
+            return showRim && l > r - 0.5f ? rim : m;      // some larger pads show a reddish rim
+        }, true);
+        stalkDown(p);
+    }
+    for (int i = rng.rangeInt(1, 3); i > 0; --i) {
+        if (!rng.chance(flowers)) continue;
+        const ivec3 f(static_cast<int>(std::floor(rng.range(-spread, spread) * 0.7f)), 0, static_cast<int>(std::floor(rng.range(-spread, spread) * 0.7f)));
+        stalkDown(vec2(f.x, f.z));
+        if (ball) { // Teichrose: a yellow ball held a little above the water
+            b.set(f, stalk), b.set(f + ivec3(0, 1, 0), petal), b.set(f + ivec3(0, 2, 0), center);
+            for (const ivec3 o : {ivec3(1, 1, 0), ivec3(-1, 1, 0), ivec3(0, 1, 1), ivec3(0, 1, -1)}) b.set(f + o, petal);
+        } else { // Seerose: golden centre, an inner ring of upright petals, an outer star of spreading ones
+            b.set(f, center), b.set(f + ivec3(0, 1, 0), center);
+            for (const ivec3 o : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 0, 1), ivec3(0, 0, -1)}) {
+                b.set(f + o, petal);
+                b.set(f + o * 2, petal);
+                b.set(f + o + ivec3(0, 1, 0), petalIn);
+            }
+            for (const ivec3 o : {ivec3(1, 0, 1), ivec3(-1, 0, 1), ivec3(1, 0, -1), ivec3(-1, 0, -1)}) {
+                b.set(f + o, petal);
+                b.set(f + o + ivec3(0, 1, 0), petal);
+            }
+        }
+    }
+    return b.build();
+}
+
 using GenFn = VoxelModel (*)(Ctx&);
 const std::unordered_map<std::string, GenFn>& registry() {
     static const std::unordered_map<std::string, GenFn> r = {
@@ -372,7 +437,7 @@ const std::unordered_map<std::string, GenFn>& registry() {
         {"uw_hornwort", hornwort},     {"uw_pondweed", broadPondweed}, {"uw_quillwort", quillwort},
         {"uw_streamer", streamer},     {"uw_water_soldier", waterSoldier}, {"uw_mussels", mussels},
         {"uw_sunken_log", sunkenLog},  {"uw_branches", branches},   {"uw_moss_boulder", mossBoulder},
-        {"uw_nixhair", nixhair},       {"uw_relic", relic},
+        {"uw_nixhair", nixhair},       {"uw_relic", relic},         {"uw_water_lily", waterLily},
     };
     return r;
 }

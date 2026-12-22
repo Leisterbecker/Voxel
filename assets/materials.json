@@ -265,6 +265,10 @@
     { "name": "iron_rust_dark", "color": "#4b2b1b", "variation": 0.1, "acoustic": "metal" },
     { "name": "pondweed_bronze", "color": "#7b6232", "variation": 0.12, "type": "plant", "acoustic": "foliage" },
     { "name": "pottery", "color": "#8c5b3b", "variation": 0.08, "acoustic": "stone" },
-    { "name": "icicle", "color": "#bfdbe8", "variation": 0.04, "tint": 0.0, "type": "plant", "freeze": "icicle", "acoustic": "ice" }
+    { "name": "icicle", "color": "#bfdbe8", "variation": 0.04, "tint": 0.0, "type": "plant", "freeze": "icicle", "acoustic": "ice" },
+    { "name": "lily_pad_rim", "color": "#7a4a3a", "variation": 0.1, "type": "plant", "acoustic": "foliage" },
+    { "name": "lily_petal_inner", "color": "#fbf3df", "variation": 0.04, "type": "plant", "acoustic": "foliage" },
+    { "name": "lily_stalk", "color": "#5e6b33", "variation": 0.12, "type": "plant", "acoustic": "foliage" },
+    { "name": "lily_ball_top", "color": "#d9a62a", "variation": 0.08, "type": "plant", "acoustic": "foliage" }
   ]
 }

@@ -437,7 +437,7 @@
    "cluster": 10
   },
   {
-   "structure": "lily_pads",
+   "structure": "water_lily",
    "in": [
     "sand"
    ],
@@ -485,7 +485,7 @@
    "cluster": 10
   },
   {
-   "structure": "lily_pads",
+   "structure": "water_lily",
    "in": [
     "wald"
    ],
@@ -570,7 +570,7 @@
    "cluster": 14
   },
   {
-   "structure": "lily_pads",
+   "structure": "water_lily",
    "in": [
     "moor"
    ],
