@@ -9,6 +9,7 @@
 // depend on how one got there either.
 #include "core/Types.hpp"
 #include "world/Atmosphere.hpp"
+#include "world/Frost.hpp"
 #include "world/Phenology.hpp"
 
 #include <nlohmann/json_fwd.hpp>
@@ -66,6 +67,8 @@ public:
     PhenologyProfile phenologyProfile(double t) const { return vox::phenologyProfile(pheno_, seasonPhase(t), drought_); }
     const PhenologyParams& phenologyParams() const { return pheno_; }
     float drought() const { return drought_; }
+    // Ice and hoarfrost in the altitude bands (D-W25), altitudes relative to the climate's datum.
+    const FrostProfile& frostProfile() const { return frost_; }
 
     // For display and tests.
     struct Info {
@@ -102,6 +105,8 @@ private:
     // Weather at time t without the ground state (pure); regimes at t - shiftHours, day and season at t.
     AtmosphereState air(double t, double shiftHours);
     void stepGround(double t, double dtHours, float groundAltitude);
+    void stepFrost(double t, float dt, const AtmosphereState& a);
+    vec2 sunHours(double t) const; // sunrise and sunset (hour of the day) at the place and season
 
     std::vector<WeatherPreset> presets_;
     std::vector<Regime> regimes_;
@@ -135,6 +140,12 @@ private:
     float depth_ = 0.0f;    // snow depth on the valley floor (m)
     float highSnow_ = 0.0f; // snow above the freezing level: any precipitation there is snow
     float drought_ = 0.0f; // 0..1: dry, warm days lately
+    // Ice (D-W25): grows with the square root of the frost sum once the water has cooled down, melts linearly. A game
+    // day counts as iceDays_ days, since the short game winter would otherwise never close a lake.
+    FrostProfile frost_;
+    float water_[FrostProfile::SIZE] = {}; // water temperature (°C) before it freezes
+    float iceGrowth_ = 0.025f, iceMelt_ = 0.008f, iceDays_ = 4.0f; // m per sqrt(°C day), m per °C day
+    float waterLagHours_ = 24.0f, frostHours_ = 5.0f;
     float wet_ = 0.0f, snow_ = 0.0f, tAvg_ = 9.0f; // ground wetness, snow cover, multi-day mean temperature (sea level)
     AtmosphereState state_;
 };

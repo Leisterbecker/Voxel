@@ -94,6 +94,8 @@
                  "tropics": [30, 18], "tropicalRainSeason": 0.8, "updateKm": 20, "dailyAmplitude": 5, "lapseRate": 0.0065 },
     "ground": { "wetRate": 2.0, "dryRate": 0.12, "snowRate": 0.3, "meltRate": 0.015, "snowLineWidth": 150, "memoryHours": 36,
                 "snowDepthRate": 0.03, "settleHours": 120, "meltDepthRate": 0.004 },
+    "//ice": "Eis und Raureif (D-W25, engine/world/Frost.hpp): Eisdicke auf stehendem Wasser waechst mit der Wurzel der Kaeltesumme (growth m je Wurzel aus Grad x Tag), sobald das Wasser abgekuehlt ist (waterLagHours), und taut mit melt m je Grad x Tag; ein Spieltag zaehlt dafuer daysPerDay Tage. Fliessendes Wasser: Dicke x flowShare - flowDelay. Ab carry m traegt das Eis. frostHours: Stunden bis zu vollem Raureif in klarer, feuchter Frostnacht.",
+    "ice": { "growth": 0.025, "melt": 0.008, "daysPerDay": 4, "waterLagHours": 24, "flowShare": 0.6, "flowDelay": 0.08, "carry": 0.06, "frostHours": 5 },
     "//phenology": "Jahreszeiten der Vegetation (D-W17, engine/world/Phenology.hpp): aus der Jahreskurve der Temperatur je Hoehe. Gradtage in climateDays echten Tagen je Spieljahr; Waermesumme ueber gddBase seit Mittwinter (leaf: Austrieb start..full, grass: Ergruenen, bloom: Bluete start..peak..end), Kaeltesumme unter cddBase seit Mittsommer (autumn: Faerbung colorStart..colorFull, Laubfall fallStart..fallFull; grass.dormantStart..dormantFull: Gras ruht, winterBrown: wie braun). droughtHours: Gedaechtnis fuer trockene, warme Tage (braunes Gras). litter: Laubstreu, Abbau mit decayYears, depth m je voller Laubfall. bands: Hoehenstufen fuer die GPU ab base m alle step m (8 Stufen), jitter m Streuung je Baum.",
     "phenology": {
       "climateDays": 365, "gddBase": 5, "cddBase": 13, "droughtHours": 96,

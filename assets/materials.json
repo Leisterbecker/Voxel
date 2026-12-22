@@ -39,7 +39,7 @@
     { "name": "amethyst_crystal", "color": "#b77fe8", "variation": 0.15, "emissive": 0.7, "acoustic": "glass" },
     { "name": "moss", "color": "#4f7a2e", "variation": 0.14, "tint": 0.20, "acoustic": "grass" },
     { "name": "lava", "color": "#ff6a1a", "variation": 0.20, "emissive": 3.0, "acoustic": "lava" },
-    { "name": "water", "color": "#2f6f8f", "variation": 0.0, "type": "liquid", "acoustic": "water" },
+    { "name": "water", "color": "#2f6f8f", "variation": 0.0, "type": "liquid", "freeze": "still", "acoustic": "water" },
 
     { "name": "grass_blade", "color": "#56913a", "variation": 0.10, "tint": 0.30, "type": "plant", "sway": 1, "season": "grass", "acoustic": "grass" },
     { "name": "grass_blade_light", "color": "#6fa443", "variation": 0.10, "tint": 0.30, "type": "plant", "sway": 1, "season": "grass", "acoustic": "grass" },
@@ -174,9 +174,9 @@
     { "name": "granite_dark", "color": "#625d58", "variation": 0.16, "tint": 0.06, "acoustic": "stone" },
     { "name": "lichen", "color": "#8f957a", "variation": 0.12, "tint": 0.1, "acoustic": "stone" },
     { "name": "lichen_yellow", "color": "#b39a45", "variation": 0.14, "tint": 0.1, "acoustic": "stone" },
-    { "name": "waterfall", "color": "#d3e5e8", "variation": 0.18, "tint": 0.12, "type": "plant", "animate": "fall", "acoustic": "water" },
-    { "name": "waterfall_dark", "color": "#86a9b2", "variation": 0.16, "tint": 0.1, "type": "plant", "animate": "fall", "acoustic": "water" },
-    { "name": "water_foam", "color": "#cfe3e6", "variation": 0.14, "tint": 0.1, "type": "plant", "animate": "foam", "acoustic": "water" },
+    { "name": "waterfall", "freeze": "flow", "color": "#d3e5e8", "variation": 0.18, "tint": 0.12, "type": "plant", "animate": "fall", "acoustic": "water" },
+    { "name": "waterfall_dark", "freeze": "flow", "color": "#86a9b2", "variation": 0.16, "tint": 0.1, "type": "plant", "animate": "fall", "acoustic": "water" },
+    { "name": "water_foam", "freeze": "flow", "color": "#cfe3e6", "variation": 0.14, "tint": 0.1, "type": "plant", "animate": "foam", "acoustic": "water" },
     { "name": "planks_old", "color": "#86775f", "variation": 0.14, "tint": 0.12, "acoustic": "wood" },
     { "name": "shingles", "color": "#5c4a3a", "variation": 0.16, "tint": 0.1, "acoustic": "wood" },
     { "name": "charcoal_soil", "color": "#2b2622", "variation": 0.18, "tint": 0.1, "acoustic": "dirt" },
@@ -207,6 +207,8 @@
     { "name": "mushroom_cap_pale", "color": "#d6c896", "variation": 0.08, "tint": 0.1, "acoustic": "fungus" },
     { "name": "glow_gills", "color": "#86f0cc", "variation": 0.10, "emissive": 1.1, "acoustic": "fungus" },
     { "name": "cave_moss", "color": "#46683a", "variation": 0.14, "tint": 0.2, "acoustic": "grass" },
-    { "name": "hoarfrost", "color": "#eaf4fb", "variation": 0.05, "emissive": 0.03, "acoustic": "snow" }
+    { "name": "hoarfrost", "color": "#eaf4fb", "variation": 0.05, "emissive": 0.03, "acoustic": "snow" },
+    { "name": "water_flow", "color": "#2f6f8f", "variation": 0.0, "type": "liquid", "freeze": "flow", "acoustic": "water" },
+    { "name": "water_warm", "color": "#2f6f8f", "variation": 0.0, "type": "liquid", "acoustic": "water" }
   ]
 }
