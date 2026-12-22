@@ -282,7 +282,7 @@
     { "name": "hive_dark", "color": "#6b4d2e", "variation": 0.14, "acoustic": "dirt" },
     { "name": "resin", "color": "#c98524", "variation": 0.14, "emissive": 0.18, "acoustic": "wood" },
     { "name": "egg_shell", "color": "#e6dac0", "variation": 0.08, "emissive": 0.04, "acoustic": "stone" },
-    { "name": "larva_glow", "color": "#d2f07a", "variation": 0.1, "emissive": 1.2, "acoustic": "fungus" },
+    { "name": "larva_glow", "color": "#d2f07a", "variation": 0.1, "emissive": 0.8, "acoustic": "fungus" },
     { "name": "chitin", "color": "#3a2a20", "variation": 0.16, "acoustic": "wood" },
     { "name": "chitin_green", "color": "#2f5a44", "variation": 0.16, "acoustic": "wood" },
     { "name": "guano", "color": "#6a6048", "variation": 0.12, "acoustic": "dirt" },

@@ -369,8 +369,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Formenbaukasten: 15 Raumformen (Schlucht mit Felsbrücken, Lavaröhre, Schacht, Riesenkaverne, Labyrinth, Kathedrale,
       Felsnadelwald …) mit Verbindungsgängen und Wendelrampen (D-H6)
 - [x] Leuchtender Himmel aus Kristallen an der Decke mancher großen Hallen, fünf Varianten (D-H7, Wunsch des Nutzers)
-- [ ] Untergrundbiome streng nach Klima, neue Wüstenhöhlen (Sand, Gips, Insektenbau) (Zielbild Abschnitt 11)
-- [ ] Unebener Lavagürtel als Barriere mit seltenen kalten Fenstern, darunter Unterreiche (Abschnitt 11)
+- [x] Untergrundbiome streng nach Klima: Sandhöhlen, Gipshöhlen, Insektenbau, Dschungelkarst (D-H8, Wunsch des Nutzers)
+- [x] Unebener Lavagürtel als Barriere mit kalten Fenstern, Schwefel-, Asche- und Obsidianhöhlen (D-H9, Wunsch des Nutzers)
+- [ ] Unterreiche unter dem Lavagürtel (Abschnitt 11)
 - [ ] Der Schlund: gigantisches Loch an der Oberfläche mit eigenen Zonen (Abschnitt 12)
 - [ ] Riesenkavernen auch in groben LOD-Ebenen
 - [x] Ausgestaltung: 13 Formen über Chunkgrenzen (Tropfsteine, Säulen, Vorhänge, Kristalle, Basaltsäulen, Riesenpilze,
