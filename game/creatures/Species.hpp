@@ -70,6 +70,7 @@ struct ActionDef {
     bool crouch = false;      // alert: press flat instead of standing up (hare in its form)
     bool dive = false;   // swimmers, forage: fishing dives, comes up with a fish now and then
     bool slide = false;  // swimmers, wander: climbs the bank and slides down into the water
+    bool lookout = false; // rest/idle (walkers): lie in wait on the highest spot nearby (lynx on a rock, D-C29)
     std::vector<std::pair<Input, Curve>> considerations;
 };
 
@@ -91,6 +92,12 @@ struct DietDef {
     float eatSeconds = 20.0f;  // s: eating after a catch
     float satiety = 0.7f;      // hunger removed by one catch
     float stealth = 1.0f;      // how easily prey notices this hunter (heron: stands still like a reed)
+    // Pack hunting (wolves, D-C29): the group shares one prey; drivers rush it, flankers circle to the far side first,
+    // all rush together and the pack eats at the kill.
+    bool pack = false;
+    float flank = 12.0f;       // m beyond the prey where flankers go before the rush
+    // Big prey (D-C29): chance to bring down a grown animal of that species on contact (else it breaks free).
+    std::vector<std::pair<int, float>> overpower;
     // Mouse leap (fox): small prey is not rushed but stalked to `leapDistance`, listened for, then jumped onto.
     std::vector<int> leapPrey; // species index
     vec2 leapDistance{1.0f, 2.5f}; // m

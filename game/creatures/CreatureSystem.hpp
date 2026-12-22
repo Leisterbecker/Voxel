@@ -161,6 +161,8 @@ public:
     int fishTaken() const { return fishTaken_; }
     int flowerVisits() const { return flowerVisits_; } // flowers visited by bees and bumblebees (D-C27)
     int nestReturns() const { return nestReturns_; }   // members back in their nest
+    int packKills() const { return packKills_; }       // kills by packs (D-C29)
+    int brokeFree() const { return brokeFree_; }       // grown big prey that broke free
     int warnHeard() const { return warnHeard_; }
     int leapCatches() const { return leapCatches_; }
 
@@ -292,6 +294,7 @@ private:
     int departures_ = 0; // migrants that left (D-C24)
     int fishTaken_ = 0;  // fish caught out of schools (D-C25)
     int flowerVisits_ = 0, nestReturns_ = 0; // flower visitors (D-C27)
+    int packKills_ = 0, brokeFree_ = 0;       // pack kills, big prey that broke free (D-C29)
     // Open water (ducks) or nest (herons) of the group spawned last: families share it instead of searching once per chick.
     u64 waterGroup_ = 0;
     dvec3 groupWater_{0};
@@ -303,6 +306,21 @@ private:
         float left; // s until it is gone (eaten faster)
     };
     std::vector<Remains> remains_;
+    // Pack hunts (wolves, D-C29), one per group: the shared prey, the joint rush and the kill everyone eats at.
+    struct PackHunt {
+        entt::entity prey = entt::null;
+        float seen = 1e9f;      // s since a member last saw the prey
+        float stalk = 0;        // s since the hunt began (drivers wait for the flankers)
+        bool rushing = false;
+        dvec3 kill{0};
+        float killAge = 1e9f;   // s since the kill
+    };
+    std::unordered_map<u64, PackHunt> packs_;
+    PackHunt* packOf(const Creature& c) {
+        const auto it = packs_.find(c.group);
+        return it == packs_.end() ? nullptr : &it->second;
+    }
+    bool findLookout(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3& spot) const;
     int remainsSeen_ = 0;       // most at once (statistics)
     double remainsEaten_ = 0;   // s of feeding by scavengers
     int mobbings_ = 0; // raptors driven off

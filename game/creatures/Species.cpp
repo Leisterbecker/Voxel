@@ -311,6 +311,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             else if (from != "baby") throw std::runtime_error("creatures.json: " + s.id + "." + a.id + ": unbekanntes Alter '" + from + "'");
             a.crouch = ja.value("crouch", false);
             a.curl = ja.value("curl", false);
+            a.lookout = ja.value("lookout", false);
             a.dive = ja.value("dive", false);
             a.slide = ja.value("slide", false);
             for (const auto& jc : ja.value("considerations", nlohmann::json::array())) {
@@ -348,6 +349,14 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         d.eatSeconds = jd.value("eat", d.eatSeconds);
         d.satiety = jd.value("satiety", d.satiety);
         d.stealth = jd.value("stealth", d.stealth);
+        d.pack = jd.value("pack", d.pack);
+        d.flank = jd.value("flank", d.flank);
+        if (jd.contains("overpower"))
+            for (const auto& [name, chance] : jd.at("overpower").items()) {
+                const int k = c.find(name);
+                if (k < 0) throw std::runtime_error("creatures.json: " + c.species[i].id + ".diet.overpower nennt unbekannte Art '" + name + "'");
+                d.overpower.emplace_back(k, chance.get<float>());
+            }
         if (jd.contains("leap")) {
             const auto& jl = jd.at("leap");
             for (const auto& name : jl.at("prey")) {
