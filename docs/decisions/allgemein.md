@@ -208,3 +208,32 @@ Wasserpflanzen: `inWater`/`onWater` mit `waterDepth` und `waterBody` (still/sea/
 Pflanzen dürfen Wasser überschreiben. Meer: Tiefe unter 0 m mit `oceanDepthScale` (3) gestreckt, Küste unverändert.
 Bekannt: an Kachelgrenzen können Flüsse versetzt sein (Einzugsgebiete über den Rand hinaus); Wasserfälle sind bisher
 steile Stufen im Wasserspiegel, kein Wasservorhang.
+
+## D28 – Offen halten für zwei Spieler (Splitscreen, LAN)
+Der Nutzer fragte, ob das Spiel später zu zweit gespielt werden kann: im Splitscreen an einem PC oder im WLAN mit
+zwei PCs. Gebaut wird das jetzt nicht. Damit der Weg offen bleibt, gelten ab sofort vier Grundsätze; sie kosten
+heute wenig, nachgerüstet wären sie ein großer Umbau. Xbox gegen PC wird nicht eingeplant (kein Vulkan auf der Xbox,
+eigener DirectX-12-Renderer nötig, Zugang über Dev Mode bzw. ID@Xbox).
+1. **Spieler sind Entitäten, kein Einzelstück.** Code für den Spieler arbeitet auf einer übergebenen Entität
+   (Komponenten wie `Inventory`, `CameraRig`), nicht auf einem globalen „dem Spieler“. Heute gibt es genau einen
+   (`Game::player_`); neue Systeme sollen trotzdem über alle Entitäten mit Spielerkomponente laufen oder die Entität als
+   Parameter nehmen. Dinge, die es je Spieler gibt (Kamera, Inventarfenster, Auswahlmenü, Hinweise, Zuhörer für Sound),
+   gehören an die Spielerentität oder an eine Ansicht, nicht in `Game` als Einzelfeld.
+2. **Eingabe wird zu Befehlen, Spiellogik ist von Bild und Eingabe getrennt.** Tasten werden über `InputMap` (D-P3) zu
+   Aktionen; die Logik reagiert auf Aktionen einer bestimmten Spielerentität, nicht direkt auf SDL-Ereignisse. Die
+   Simulation (Bewegung, Kreaturen, Wetter, Tageszeit) soll in festen Schritten laufen können; das Bild interpoliert.
+   Zufall in der Simulation aus Startwerten, nicht aus Bildrate oder Uhrzeit.
+3. **Weltänderungen sind Befehle.** Abbauen, Bauen, Explosionen usw. laufen über eine Änderung als Datensatz („Kugel
+   Radius r bei Position p abtragen“, „Block Material m bei p setzen“), die man speichern, verschicken und erneut
+   ausführen kann. Nie einzelne Mikrovoxel als Ergebnis übertragen. Die Welt selbst entsteht aus dem Seed auf jedem
+   Rechner; gespeichert und verschickt werden nur die Befehle. Das hilft zugleich bei Speicherständen und Rückgängig.
+4. **Der Renderer kann mehrere Ansichten zeichnen.** Kamera, Uniforms und Verlaufspuffer (zeitliche Glättung) hängen an
+   einer Ansicht mit eigenem Bildausschnitt, nicht global. Laden und Streamen der Welt soll mehrere Mittelpunkte
+   annehmen können (heute einer).
+Kosten zu zweit: Beim Splitscreen bleibt die Pixelzahl gleich, die Grafikkarte rechnet für die Strahlen also etwa
+gleich viel, plus feste Kosten je Ansicht (Schatten, Wolken, Verlaufspuffer, zweiter Dispatch) – geschätzt 10–30 %
+mehr. Speicher (RAM und vor allem VRAM für die Bricks) wächst, wenn beide weit auseinander sind, bis fast aufs
+Doppelte; Abhilfe: Abstand begrenzen oder für den zweiten Mittelpunkt gröbere Stufen. Im LAN rechnet jeder PC nur sein
+Bild; ein Rechner ist Gastgeber und entscheidet über Kreaturen, Wetter, Zeit und die Reihenfolge der Weltbefehle.
+Netzwerkbibliothek (z. B. GameNetworkingSockets oder ENet) erst bei Bedarf, mit OK des Nutzers.
+Zuständig: player (1, 2), rendering (4), worldgen/caves/player gemeinsam für Weltbefehle (3); Prüfung in Reviews.

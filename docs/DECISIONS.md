@@ -4,7 +4,7 @@ Die Entscheidungen stehen je Bereich in einer eigenen Datei unter `docs/decision
 mehr alle an dieselbe Datei an (früher die häufigste Konfliktquelle). Nummern und Kürzel bleiben unverändert;
 `D-G7` steht also in `docs/decisions/welt.md`. Suchen über alle: `grep -rn "D-G7" docs/decisions/`.
 
-- [Grundgerüst (D1–D27, vor der Aufteilung in Bereiche)](decisions/allgemein.md) – 27 Einträge
+- [Grundgerüst und bereichsübergreifend (D1–D28)](decisions/allgemein.md) – 28 Einträge
 - [Rendering (D-R)](decisions/rendering.md) – 15 Einträge
 - [Wetter & Atmosphäre (D-W)](decisions/wetter.md) – 33 Einträge
 - [Welt, Biome, Strukturen (D-G)](decisions/welt.md) – 26 Einträge
