@@ -19,7 +19,7 @@ float auroraCurtain(vec2 p, float blur) {
     // Sheets lie side by side about 75 km apart, each with its own strength that changes along it.
     float s = (p.y + fold) / 75.0;
     float k = floor(s), d = (s - k - 0.5) * 75.0;
-    float strength = smoothstep(0.35, 0.75, valueNoise2(vec2(p.x / 330.0 + k * 17.3 - t * 0.004, k * 5.7 + t * 0.002)));
+    float strength = smoothstep(0.42, 0.78, valueNoise2(vec2(p.x / 330.0 + k * 17.3 - t * 0.004, k * 5.7 + t * 0.002)));
     float w = 3.5 + 0.7 * blur;
     // Sharp on the side towards the equator, fading towards the pole.
     float sheet = d < 0.0 ? exp(-d * d / (w * w)) : exp(-d / (w * 2.2));
@@ -28,7 +28,7 @@ float auroraCurtain(vec2 p, float blur) {
     float rays = 0.35 + 1.3 * smoothstep(0.25, 0.8, valueNoise2(vec2(p.x / 5.0 + fold * 0.05 + t * 0.22, k * 3.1 + t * 0.03)));
     rays = mix(rays, 1.0, clamp(blur / 30.0, 0.0, 1.0));
     // Diffuse glow between the sheets.
-    return band * (sheet * strength * rays + 0.05 + 0.1 * act * strength);
+    return band * (sheet * strength * rays + 0.025 + 0.07 * act * strength);
 }
 
 // Radiance along a direction (unattenuated). `steps`: 24 for the visible sky, fewer for reflections and light.
@@ -60,7 +60,7 @@ vec3 auroraLight(vec3 rd, int steps, float jitter) {
         if (dens > 0.0) {
             float edge = smoothstep(95.0, 104.0, h);
             vec3 c = vec3(0.10, 1.0, 0.42) * edge * exp(-max(h - 108.0, 0.0) / 32.0);
-            c += vec3(1.0, 0.07, 0.10) * (0.12 + 0.35 * act) * smoothstep(130.0, 230.0, h) * exp(-max(h - 230.0, 0.0) / 70.0);
+            c += vec3(1.0, 0.07, 0.10) * (0.05 + 0.25 * act * act) * smoothstep(130.0, 230.0, h) * exp(-max(h - 230.0, 0.0) / 70.0);
             c += vec3(0.75, 0.18, 0.9) * act * act * 0.8 * exp(-(h - 98.0) * (h - 98.0) / 18.0);
             c += vec3(0.16, 0.12, 0.55) * 0.12 * edge * exp(-max(h - 120.0, 0.0) / 90.0);
             sum += c * dens * ds;
