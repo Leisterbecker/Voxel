@@ -333,6 +333,7 @@ void main() {
         vec3 waterM = (surf.xyz + vec3(U.origin.xyz)) * U.camPos.w;
         float maxT = 4000.0;
         bool window = false;
+        float surfaceShare = 1.0; // of the light that crosses the surface
         if (fromBelow) {
             // The surface from below (D-R19): inside a cone of 97 degrees the world above, bent (Snell's window); outside of
             // it the surface mirrors the water and its bottom. composite.comp adds the water in front.
@@ -386,9 +387,27 @@ void main() {
                 target = h;
                 from = ro;
             } else {
-                through *= 1.0 - fresnel;
+                surfaceShare = 1.0 - fresnel;
+                through *= surfaceShare;
                 over = over * (1.0 - fresnel) + skyColor(reflect(rd, n), 0.0) * (fresnel + rainRippleSheen(n)) * (gWaterDay < 0.0 ? 1.0 : gWaterDay);
                 over += U.sunColor.rgb * pow(max(dot(reflect(rd, n), U.sunDir.xyz), 0.0), 400.0) * 4.0 * U.sunDir.w; // glint
+            }
+        }
+        // Animals behind the surface: divers from above, those on the bank from below. Lit per frame, no history.
+        if (viaWater && U.instances.x > 0.5) {
+            InstanceHit ih = traceInstances(from, dir, 0.0, solid ? target.t : maxT, false, -1);
+            if (ih.hit) {
+                vec3 albedo;
+                vec3 col = shadeInstance(ih, from, dir, albedo);
+                if (!window) {
+                    // Less water in between than up to the bottom.
+                    float near = ih.t * U.camPos.w;
+                    vec3 k = U.waterAbsorb.rgb + U.waterScatter.rgb;
+                    over -= surfaceShare * (waterFog(vec3(0.0), 0.0, dir, solid ? dist : 200.0) - waterFog(vec3(0.0), 0.0, dir, near));
+                    through = surfaceShare * exp(-near * k);
+                }
+                writeOutputs(vec4(surf.xyz, GPOS_INSTANCE), vec3(0.0), h.t, col * through + max(over, vec3(0.0)), vec3(0.0));
+                return;
             }
         }
         if (viaWater && !solid) {

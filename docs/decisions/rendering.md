@@ -427,3 +427,26 @@ auseinandergerissen und in Voxelstufen gewackelt.
 * Schalter: `renderer.treeSway.strength` (0 = aus, dann bildgleich mit vorher), `renderer.treeSway.flutter`.
 * Grenzen: Schatten am Boden schwingen nicht mit; vom Spieler unter eine Krone gebaute Wände schwanken in Kronenhöhe
   mit; Kollision und Raycast (Editieren) sehen die Ruhelage.
+
+## D-R19 – Wasser als Medium, Kamera unter Wasser (Stufe 1)
+Wunsch des Nutzers (Vorschläge aus `docs/UNDERWATER.md`). Bisher: feste Dämpfung des Sichtstrahls von oben, der Grund war
+gleich hell in jeder Tiefe, und eine Kamera im Wasser sah den Himmel statt der Oberfläche.
+* **Medium je Gewässer** (`assets/underwater.json` → `media`): `absorb` und `scatter` je m (rot, grün, blau) für `alpine`,
+  `lake`, `river`, `bog`, `sea`; Wahl nach Biom der Wasserspalte, sonst nach Gewässerart (`WorldGenerator::waterAt`).
+  See und Meer auf Wunsch des Nutzers eher blau. Es gilt **ein** Medium je Bild: das Wasser an der Kamera, sonst das
+  nächste im Umkreis von 130 m, in 1,5 s überblendet (`Game::updateWaterView`).
+* **Licht** (`shaders/water.glsl`): Sonne und Himmelslicht nehmen mit der Tiefe ab, die Sonne auf ihrem gebrochenen Weg
+  (`waterSunLight`, `waterSkyLight`); am Grund liegt weder Schnee noch Nässe. Dazwischen streut das Wasser Tageslicht
+  zum Auge (`waterFog`, analytisch über den Strahl, zur Sonne hin heller). In Höhlen ist das Tageslicht 0: Wasser dort
+  ist dunkel und spiegelt keinen Himmel mehr (ein Strahl nach oben, nur wenn die Kamera unter Tage ist).
+* **Kamera im Wasser** (`U.water.y`): Der Primärstrahl läuft bis zum Spiegel. Dort wird er gebrochen (runder Ausschnitt mit
+  der Welt darüber, 97°) oder total gespiegelt (Grund von oben), mit kleinen Wellen. Im Composite ersetzt das Wasser
+  Dunst, Wolken und Regen.
+* **Tiere** (D-R3) sind durch die Oberfläche zu sehen, tauchende von oben und die am Ufer von unten.
+* **Umbau `raymarch.comp`**: `shadeHit` wird nur noch einmal am Ende aufgerufen (vorher in jedem Zweig eingesetzt; mit zwei
+  weiteren stürzte `glslc` ab). Zweige wählen Ziel, Strahl, Durchlass und Zusatzlicht.
+* **Kosten** (lavapipe, 640×360, schwankend): Raymarch beim Blick auf einen See rund +30 %, unter Wasser rund +40 %.
+  **Auf echter GPU noch nicht gemessen.**
+* Grenzen: ein Medium je Bild (Moorloch neben klarem See hat dessen Farbe), Spiegel als Ebene in Kamerahöhe (Stufen von
+  Kaskaden ungenau), kein Übergang quer durchs Bild beim Auftauchen, zugefrorene Flächen von unten wie offene. Offen
+  aus `docs/UNDERWATER.md`: Kaustiken, Lichtstrahlen, Schwebeteilchen, Blasen, Auftauchen, Tiefsee.
