@@ -61,7 +61,8 @@
 - [x] Bäume und Büsche im Wind: wiegende Stämme, Äste und Kronen, flirrendes Laub (D-R18); offen: Schatten am Boden
       schwingen mit
 - [x] Unterwassersicht Stufe 1: Wasser als Medium je Gewässer, Licht nach Tiefe, Kamera im Wasser mit Himmelsfenster (D-R19)
-- [ ] Unterwassersicht weiter: Kaustiken, Lichtstrahlen, Schwebeteilchen, Blasen, Wasserlinie beim Auftauchen (`docs/UNDERWATER.md`)
+- [x] Lichtnetze am Grund und Schwebeteilchen unter Wasser (D-R20)
+- [ ] Unterwassersicht weiter: Lichtstrahlen, Blasen, Wasserlinie beim Auftauchen, Eis von unten (`docs/UNDERWATER.md`)
 - [ ] Wind in Sträuchern/Laub (Vegetations-Instanzen, Rendering + Welt) und Wegdrücken beim Durchlaufen
       (Interaktionskarte, Wetter), animiertes Wasser, Wasserfälle
 - [x] Atmosphärische Streuung (Transmittance-/Sky-View-LUT), Wolkenschicht mit Typen und Schatten, Sterne/Mond (D-W2)
