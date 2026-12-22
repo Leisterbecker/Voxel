@@ -318,6 +318,27 @@
     { "name": "sky_crystal_blue", "color": "#3f8cff", "variation": 0.12, "emissive": 0.9, "acoustic": "glass" },
     { "name": "sky_crystal_violet", "color": "#8a45f5", "variation": 0.12, "emissive": 0.85, "acoustic": "glass" },
     { "name": "sky_crystal_gold", "color": "#ff9a2a", "variation": 0.12, "emissive": 0.95, "acoustic": "glass" },
-    { "name": "sky_crystal_teal", "color": "#2fd6a4", "variation": 0.12, "emissive": 0.8, "acoustic": "glass" }
+    { "name": "sky_crystal_teal", "color": "#2fd6a4", "variation": 0.12, "emissive": 0.8, "acoustic": "glass" },
+    { "name": "slate", "color": "#565c63", "variation": 0.1, "tint": 0.08, "acoustic": "stone" },
+    { "name": "slate_dark", "color": "#3f444b", "variation": 0.1, "tint": 0.08, "acoustic": "stone" },
+    { "name": "slate_light", "color": "#7a7f80", "variation": 0.09, "tint": 0.08, "acoustic": "stone" },
+    { "name": "gneiss", "color": "#777470", "variation": 0.14, "tint": 0.06, "acoustic": "stone" },
+    { "name": "gneiss_dark", "color": "#4d4b4a", "variation": 0.12, "tint": 0.06, "acoustic": "stone" },
+    { "name": "gneiss_light", "color": "#8f8a84", "variation": 0.12, "tint": 0.06, "acoustic": "stone" },
+    { "name": "granite_light", "color": "#918981", "variation": 0.17, "tint": 0.06, "acoustic": "stone" },
+    { "name": "limestone_grey", "color": "#8c8778", "variation": 0.08, "tint": 0.08, "acoustic": "stone" },
+    { "name": "limestone_dark", "color": "#6f6a5d", "variation": 0.09, "tint": 0.08, "acoustic": "stone" },
+    { "name": "dolomite", "color": "#a39789", "variation": 0.08, "tint": 0.1, "acoustic": "stone" },
+    { "name": "dolomite_dark", "color": "#7f7468", "variation": 0.09, "tint": 0.1, "acoustic": "stone" },
+    { "name": "dolomite_rose", "color": "#a78672", "variation": 0.08, "tint": 0.1, "acoustic": "stone" },
+    { "name": "limestone_warm", "color": "#a39a83", "variation": 0.08, "tint": 0.08, "acoustic": "stone" },
+    { "name": "chalk", "color": "#d2cdbd", "variation": 0.05, "tint": 0.05, "acoustic": "stone" },
+    { "name": "sandstone_pale", "color": "#a48f6d", "variation": 0.08, "tint": 0.08, "acoustic": "stone" },
+    { "name": "sandstone_weathered", "color": "#8a7c66", "variation": 0.1, "tint": 0.08, "acoustic": "stone" },
+    { "name": "basalt_grey", "color": "#4b4846", "variation": 0.1, "tint": 0.06, "acoustic": "stone" },
+    { "name": "tuff", "color": "#8d7f68", "variation": 0.12, "tint": 0.08, "acoustic": "stone" },
+    { "name": "marl", "color": "#8a8573", "variation": 0.08, "tint": 0.1, "acoustic": "stone" },
+    { "name": "till", "color": "#7d6e58", "variation": 0.14, "tint": 0.08, "acoustic": "dirt" },
+    { "name": "loess", "color": "#a5834f", "variation": 0.07, "tint": 0.06, "acoustic": "dirt" }
   ]
 }

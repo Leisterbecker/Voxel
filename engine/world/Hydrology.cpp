@@ -64,14 +64,18 @@ float valueNoise(double x, double z, double spacing, u64 seed) {
 } // namespace
 
 void hydro::priorityFlood(const std::vector<float>& h, int n, float sea, std::vector<float>& filled, std::vector<int>& recv,
-                          std::vector<int>& order, const float* outlet) {
+                          std::vector<int>& order, const float* outlet, const u64* cellHash) {
     const size_t N = static_cast<size_t>(n) * n;
     filled.assign(N, 0.0f);
     recv.assign(N, -1);
     order.clear();
     order.reserve(N);
     std::vector<u8> done(N, 0);
-    using Item = std::pair<float, int>;
+    struct Item {
+        float h, way; // filled height; random length of the way across level ground
+        int k;
+        bool operator>(const Item& o) const { return h != o.h ? h > o.h : way != o.way ? way > o.way : k > o.k; }
+    };
     std::priority_queue<Item, std::vector<Item>, std::greater<Item>> pq;
     for (int j = 0; j < n; ++j)
         for (int i = 0; i < n; ++i) {
@@ -79,12 +83,12 @@ void hydro::priorityFlood(const std::vector<float>& h, int n, float sea, std::ve
             if (i == 0 || j == 0 || i == n - 1 || j == n - 1 || h[k] < (outlet ? outlet[k] : sea)) {
                 filled[k] = h[k];
                 done[k] = 1;
-                pq.push({h[k], k});
+                pq.push({h[k], 0.0f, k});
             }
         }
-    constexpr float EPS = 1e-3f;
+    const float EPS = cellHash ? 0.0f : 1e-3f;
     while (!pq.empty()) {
-        const auto [hc, k] = pq.top();
+        const auto [hc, way, k] = pq.top();
         pq.pop();
         order.push_back(k);
         const int i = k % n, j = k / n;
@@ -96,7 +100,12 @@ void hydro::priorityFlood(const std::vector<float>& h, int n, float sea, std::ve
             done[nk] = 1;
             filled[nk] = std::max(h[nk], hc + EPS);
             recv[nk] = k;
-            pq.push({filled[nk], nk});
+            float w = 0.0f;
+            if (cellHash && filled[nk] == hc) {
+                const float u = static_cast<float>(cellHash[nk] >> 48) / 65535.0f; // few slow cells: winding ways
+                w = way + 0.05f + 4.0f * u * u * u * u;
+            }
+            pq.push({filled[nk], w, nk});
         }
     }
 }
@@ -355,6 +364,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
         s.lakes = bl(&WaterStyle::lakes), s.compact = bl(&WaterStyle::compact), s.breach = bl(&WaterStyle::breach);
         s.ponds = bl(&WaterStyle::ponds), s.streams = bl(&WaterStyle::streams), s.springs = bl(&WaterStyle::springs);
         s.wet = bl(&WaterStyle::wet), s.silt = bl(&WaterStyle::silt), s.fen = bl(&WaterStyle::fen);
+        s.erosion = bl(&WaterStyle::erosion), s.talus = bl(&WaterStyle::talus);
         s.minRain = bl(&WaterStyle::minRain), s.bog = bl(&WaterStyle::bog), s.flood = bl(&WaterStyle::flood);
         return s;
     };
@@ -468,7 +478,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
     }
     auto priorityFlood = [&](const std::vector<float>& hh, int nn, float sea, std::vector<float>& f, std::vector<int>& r,
                              std::vector<int>& o) {
-        hydro::priorityFlood(hh, nn, sea, f, r, o, outletPtr);
+        hydro::priorityFlood(hh, nn, sea, f, r, o, outletPtr, routeHash.empty() ? nullptr : routeHash.data());
         if (routeJitter_ <= 0.0f) return;
         // The flood hands every cell to its lowest neighbour, on an even slope always the diagonal one, and erosion
         // would cut straight parallel furrows (D-G30). Where water runs freely, follow the steepest way instead
@@ -554,6 +564,18 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
         }
     }
 
+    // Hard rock (D-G32) resists the streams and stands in steeper valley sides.
+    std::vector<float> hardK, sideK;
+    if (!sgrid.empty() && std::any_of(sgrid.begin(), sgrid.end(), [](const WaterStyle& s) { return s.erosion != 1.0f || s.talus != 1.0f; })) {
+        hardK.resize(N), sideK.resize(N);
+        for (int k = 0; k < static_cast<int>(N); ++k) {
+            const WaterStyle s = styleAt(k);
+            hardK[k] = s.erosion;
+            // Buttresses and gullies: an even slope limit would leave smooth cones around every stream cell.
+            const float v = valueNoise(static_cast<double>(t->x0 / cellVox_ + k % n), static_cast<double>(t->z0 / cellVox_ + k / n), 7.0, 0x7A15);
+            sideK[k] = s.talus * (0.55f + 0.9f * v);
+        }
+    }
     // Stream-power erosion: h_i <- (h_i + F h_r) / (1 + F), F = K A^m / dist, processed from the outlets upwards.
     for (int it = 0; it < erosionIters_; ++it) {
         priorityFlood(h, n, sea_, filled, recv, order);
@@ -563,7 +585,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             if (r < 0 || h[k] < outlet[k] || filled[k] > h[k] + lakeMinDepth_) continue;
             const int di = std::abs(k % n - r % n) + std::abs(k / n - r / n);
             const float dist = cellVox_ * (di == 2 ? 1.4142f : 1.0f);
-            const float F = erosionK_ * std::max(std::pow(area[k], erosionM_) - rillFlow_, 0.0f) * cellVox_ / dist / 8.0f;
+            const float F = erosionK_ * std::max(std::pow(area[k], erosionM_) - rillFlow_, 0.0f) * cellVox_ / dist / 8.0f * (hardK.empty() ? 1.0f : hardK[k]);
             const float hn = (h[k] + F * h[r]) / (1.0f + F);
             h[k] = std::max(hn, std::max(h[r], std::max(outlet[k], outlet[r]) - 1.0f)); // never cut below the receiver (no new pits)
         }
@@ -579,7 +601,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
                 const int ni = i + DX[d], nj = j + DZ[d];
                 if (ni < 0 || nj < 0 || ni >= n || nj >= n) continue;
                 const int q = ni + nj * n;
-                const float rise = std::max(talus_ * cellVox_ * (d < 4 ? 1.0f : 1.4142f), h0[q] - h0[k]);
+                const float rise = std::max(talus_ * (sideK.empty() ? 1.0f : sideK[q]) * cellVox_ * (d < 4 ? 1.0f : 1.4142f), h0[q] - h0[k]);
                 h[q] = std::min(h[q], h[k] + rise);
             }
         }

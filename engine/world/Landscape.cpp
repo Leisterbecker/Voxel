@@ -75,6 +75,9 @@ template <class F> void parallelRows(int rows, F&& f) {
 LandscapeMap::LandscapeMap(const nlohmann::json& def, const PlanetMap& planet, int seed) {
     const auto t0 = std::chrono::steady_clock::now();
     seed_ = hashCombine(static_cast<u64>(seed), 0x1A2D5CA9Eull);
+    if (def.contains("salt")) seed_ = hashCombine(seed_, def["salt"].get<u64>());
+    const bool rock = def.contains("salt"); // the rock map has no climate windows: all land counts in the statistics
+    const std::string mapName = def.value("logName", std::string("Landscape"));
     size_ = planet.sizeMeters();
     n_ = std::max(8, static_cast<int>(std::lround(size_ / (def.value("cellKm", 6.0) * 1000.0))));
     cell_ = size_ / n_;
@@ -100,6 +103,10 @@ LandscapeMap::LandscapeMap(const nlohmann::json& def, const PlanetMap& planet, i
         lt.temperature = readWindow(t, "temperature", lt.temperature);
         lt.precipitation = readWindow(t, "precipitation", lt.precipitation);
         lt.elevation = readWindow(t, "elevation", lt.elevation);
+        lt.seaTemperature = readWindow(t, "seaTemperature", lt.seaTemperature);
+        lt.boundaryKm = readWindow(t, "boundaryKm", lt.boundaryKm);
+        lt.boost = t.value("boost", lt.boost);
+        lt.boostKm = t.value("boostKm", lt.boostKm);
         lt.size = t.value("size", 1.0f);
         lt.cohesion = t.value("cohesion", 1.0f);
         lt.effects = t;
@@ -115,12 +122,14 @@ LandscapeMap::LandscapeMap(const nlohmann::json& def, const PlanetMap& planet, i
     // Pass 1: seed positions, weights and the character each seed draws from its own climate.
     const size_t count = static_cast<size_t>(n_) * n_;
     seeds_.resize(count);
-    std::vector<float> baseS(count), cT(count), cP(count), cE(count);
+    std::vector<float> baseS(count), cT(count), cP(count), cE(count), cS(count), cB(count);
     std::vector<u8> drawn(count), covered(count, 0); // covered: some type besides the fallback suits the climate
     const int T = typeCount();
     auto suit = [&](int t, size_t k) {
         const LandscapeType& lt = types_[t];
-        return window(lt.temperature, cT[k]) * window(lt.precipitation, cP[k]) * window(lt.elevation, cE[k]);
+        const float f = window(lt.temperature, cT[k]) * window(lt.precipitation, cP[k]) * window(lt.elevation, cE[k]) *
+                        window(lt.seaTemperature, cS[k]) * window(lt.boundaryKm, cB[k]);
+        return lt.boost == 1.0f ? f : f * glm::mix(lt.boost, 1.0f, smooth01(lt.boostKm * 0.5f, lt.boostKm, cB[k]));
     };
     parallelRows(n_, [&](int j) {
         std::vector<float> w(T);
@@ -137,13 +146,17 @@ LandscapeMap::LandscapeMap(const nlohmann::json& def, const PlanetMap& planet, i
             const double px = i * cell_ + s.x, pz = j * cell_ + s.z;
             const PlanetMap::ClimateSample c = planet.climateAt(px, pz);
             cT[k] = c.tempMean, cP[k] = c.precip, cE[k] = planet.elevationAt(px, pz);
+            cS[k] = c.tempMean + planet.lapseRate() * c.elevation;
+            const int N = planet.width();
+            cB[k] = planet.boundaryDistanceKm(((static_cast<int>(px / planet.cellMeters()) % N) + N) % N,
+                                              ((static_cast<int>(pz / planet.cellMeters()) % N) + N) % N);
             int pick = fallback_;
             if (cE[k] >= 0.0f) {
                 float sum = 0.0f;
                 for (int t = 0; t < T; ++t) {
                     w[t] = types_[t].weight * suit(t, k);
                     if (w[t] <= 0.0f) continue;
-                    if (t != fallback_ && types_[t].temperature.x > -99.0f) covered[k] = 1;
+                    if (t != fallback_ && (rock || types_[t].temperature.x > -99.0f)) covered[k] = 1;
                     const u64 ts = hashCombine(seed_, 0x9100 + t);
                     const float f = 0.7f * valueNoise(px, pz, provinceM, ts) + 0.3f * valueNoise(px, pz, provinceM * 0.33, ts + 1);
                     sum += w[t] *= std::exp(contrast * f);
@@ -217,10 +230,10 @@ LandscapeMap::LandscapeMap(const nlohmann::json& def, const PlanetMap& planet, i
         for (int t = 0; t < T; ++t)
             if (perType[t] > 0) shares += std::format("{} {:.1f} %, ", types_[t].name, 100.0 * perType[t] / std::max<size_t>(land, 1));
         const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-        log::info("Landscapes: {} regions where types have a climate ({} seeds of {:.1f} km, {:.2f} s); size (sqrt area) p10 {:.0f} km, "
-                  "median {:.0f} km, p90 {:.0f} km, p99 {:.0f} km, max {:.0f} km", km.size(), land, cell_ / 1000.0, secs, q(0.1f),
+        log::info("{} map: {} regions where types have a climate ({} seeds of {:.1f} km, {:.2f} s); size (sqrt area) p10 {:.0f} km, "
+                  "median {:.0f} km, p90 {:.0f} km, p99 {:.0f} km, max {:.0f} km", mapName, km.size(), land, cell_ / 1000.0, secs, q(0.1f),
                   q(0.5f), q(0.9f), q(0.99f), km.empty() ? 0.0f : km.back());
-        log::info("Landscape shares there: {}", shares);
+        log::info("{} shares there: {}", mapName, shares);
     }
 }
 
