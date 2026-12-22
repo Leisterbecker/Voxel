@@ -384,6 +384,8 @@ bool grassLetsThrough(uint m, ivec3 v) {
     return float(r & 255u) < 255.0 * U.grass.y;
 }
 
+#include "icicles.glsl"
+
 bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, int crossAxis, uint skipMask,
                 inout Hit h, out float tMissing, out int missingAxis) {
     tMissing = -1.0;
@@ -495,6 +497,10 @@ bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, 
         uint m = (be & SLOT_UNIFORM) != 0u ? (be & 0xFFFFu)
                  : (sway ? swayVoxel(v, shift)
                         : brickVoxel((be & BRICK_INDEX) - 1u, local & 7) & ((be & BRICK_SWAY) != 0u ? SWAY_MATERIAL : 0xFFFFu));
+        if (gIcicles && L == 0 && m != 0u && (materialFlags(m) & MAT_ICICLE) != 0u) { // icicles (D-W26)
+            int ax;
+            if (icicleHit(v, m, ro, rd, invDir, t, cellExit(ro, invDir, vec3(v), 1.0, ax), normal, h)) return true;
+        }
         if (skipMaterial(m, skipMask) || leafBare(m, L, v) || (L == 0 && !gSway && grassLetsThrough(m, v))) { // bare deciduous leaves count as air (D-R12)
             float tExit = cellExit(ro, invDir, vec3(v), 1.0, axis);
             normal = ivec3(0); normal[axis] = -sgn[axis];

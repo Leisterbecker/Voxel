@@ -502,3 +502,17 @@ Der Winter kannte nur Schnee; Seen und Bäche blieben bei −14 °C offen.
   `--weather-test 40 --weather-day 25`: See trägt ab Tag 33, Fluss ab Tag 36, eisfrei ab Tag 51.
 - **Grenzen**: Zu Fuß bricht dünnes Eis nur optisch, ohne Klang. Tiere meiden zugefrorenes Wasser weiter wie offenes. Fluss-
   und Wasserfallgeräusche laufen unter dem Eis weiter (Sound), Enten schwimmen im Eis (creatures). Eiszapfen fehlen. Kosten auf echter GPU offen.
+
+## D-W26 – Eiszapfen
+- **Plätze statt Geometrie zur Laufzeit**: Beim Backen der Strukturen hängt `VoxelModel::withIcicles` unter Unterseiten,
+  die nach einer Seite zum Himmel offen sind (Traufen, Giebel, Felsüberhänge), Spalten des Materials `icicle` (bis
+  0,95 m, nur feinste Ebene). `structures.json` → `"icicles"` = Anteil der Spalten; gesetzt für Häuser, Ruinen,
+  handgemachte Orte und Felsen.
+- **Zeichnen** (`shaders/icicles.glsl`): Für alle Strahlen sind diese Voxel Luft (`leafBare`). Nur der Primärstrahl sucht
+  bei Frost bis 45 m Entfernung ein bis zwei dünne, spitze Zapfen je Spalte (drei Scheiben je Voxel, Länge aus Hash,
+  Gruppe und Wetter). Sie werfen keinen Schatten und haben keine Kollision. Wird die Traufe abgebaut, verschwinden sie.
+- **Wachstum** (Simulation, `ice.icicleHours`): Schmelzwasser vom Schnee auf Dach und Fels, am meisten bei Sonne und
+  leichtem Frost, oder gefrierender Regen. Über 0,5 °C fallen sie in Stunden ab. Zustand `weather.icicles` (0…1), je
+  Höhenstufe im vierten Kanal der Froststufen.
+- **Schneestreifen behoben**: Der Schneerand an Seitenflächen lag auf jedem Voxel einer Wand, wo die Niederschlagskarte
+  (0,25 m) über die Dachkante reicht. Er liegt jetzt nur auf Voxeln ohne festen Voxel darüber.

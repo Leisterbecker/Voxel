@@ -137,7 +137,7 @@ int runAudioTest(const LaunchOptions& options) {
 
         weather.update(static_cast<float>(dt), hour);
         FrostProfile frost; // frozen water carries (D-W25)
-        frost.fill(weather.state().ice, weather.state().frost);
+        frost.fill(weather.state().ice, weather.state().frost, 0.0f);
         world.setFrost(frost);
         sky.setObserver(eye * static_cast<double>(voxelSize), fogBase);
         sky.update(static_cast<float>(dt), weather.state());
