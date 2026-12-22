@@ -62,6 +62,11 @@ void WorldGenerator::loadGeology(const nlohmann::json& def, const nlohmann::json
             const auto& v = e["soil"];
             r.relief.soilRock = v.value("rock", 0.0f), r.relief.soilSand = v.value("sand", 0.0f), r.relief.moisture = v.value("moisture", 0.0f);
         }
+        if (e.contains("forms")) { // amounts 0..1 of the single landforms (D-G33)
+            const auto& v = e["forms"];
+            r.volcanoes = r.relief.volcanoes = v.value("volcanoes", 0.0f);
+            r.relief.drumlins = v.value("drumlins", 0.0f), r.relief.sinkholes = v.value("sinkholes", 0.0f), r.relief.city = v.value("city", 0.0f);
+        }
         rocks_.push_back(std::move(r));
     }
     badlandsAsName_ = def.value("badlandsAs", std::string{});

@@ -123,8 +123,8 @@ void main() {
                 bool mirrored = water && prevPos.w < 0.0 && imageLoad(gPos[curBuf()], px).w < 0.0;
                 if (mirrored || abs(min(prevDist, range) - expect) < 0.08 * expect + 0.5) {
                     vec4 hist = imageLoad(volumeLight[prevBuf()], q);
-                    result = mix(hist, result, 0.12);
-                    averaged = true;
+                    result = mix(hist, result, max(0.12, 1.0 / U.prevCamPos.w)); // the sun jumped: only the new light
+                    averaged = U.prevCamPos.w > 2.0;
                 }
             }
         }

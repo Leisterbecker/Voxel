@@ -75,3 +75,20 @@ eine allgemeine Schnittstelle, die später auch für Türen, Truhen und NPCs gil
   `"color": "none"` höhlen aus) in den Blick, `interact` benutzt das Ziel wie die Taste, `interact list` zeigt alle
   Kandidaten. In Skripten zwischen Aufstellen und Benutzen `waitframes` (die Auswahl läuft einmal je Bild).
 * Offen: Schreine als Anbieter (worldgen platziert sie), Auswahlmenü und Inventar für die Steine, Teleport.
+
+## D-P4 – Inventar und Auswahlmenü
+Für die Portalschreine braucht der Spieler ein Inventar (Steine einsetzen/entnehmen) und ein Auswahlmenü (Ziele mit
+Zustand). Beides ist allgemein gehalten.
+* **Inventar** (`game/player/Inventory.*`): ECS-Komponente mit 24 Plätzen; ein Stapel = Gegenstand (`items.json`) +
+  Anzahl + Zusatz (`tag`, z. B. das Ziel eines Portalsteins). Nur gleiche Gegenstände mit gleichem Zusatz stapeln;
+  Stapelgröße `"stack"` je Gegenstand (Standard 1 für Werkzeuge/Requisiten, sonst 64). Der Spieler startet mit
+  Spitzhacke, Axt und Schaufel. Dieselbe Komponente dient als Inhalt von Behältern (Testtruhe), später NPCs/Händler.
+* **Inventarfenster** (Taste Tab, Aktion `inventory` in `input.json`): Raster der Plätze; ein Klick auf ein Werkzeug
+  nimmt es in die rechte Hand (D-P2), noch einmal legt es weg. Noch ohne Ziehen/Ablegen und ohne Schnellleiste.
+* **Auswahlmenü** (`game/player/ChoiceMenu.*`): Fenster mit Titel und Einträgen (Text, Zustand grau, Aktion); die
+  Einträge kommen je Bild aus einer Funktion und zeigen so immer den aktuellen Stand; ein Menü ohne Einträge schließt
+  sich. Für den Schrein: Ziele mit „offen / Stein fehlt / nicht besucht“, Steine einsetzen/entnehmen.
+* Solange Menü oder Inventar offen sind, ist die Maus frei; Esc schließt (`Game::playerUiOpen`, `closePlayerUi`).
+* **Testen**: Die Testtruhe enthält zwei Portalsteine (`portal_stone` mit Zusatz „Norden“/„Küste“); Öffnen zeigt den
+  Inhalt im Menü. Konsole: `give <id> [n] [zusatz]`, `inventory [open|close]`, `menu [n|close]`.
+* Offen: Persistenz (Speicherstände fehlen noch), Schnellleiste, Abbauen gibt Material, Gegenstände ablegen.

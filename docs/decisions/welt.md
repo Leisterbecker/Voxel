@@ -804,3 +804,20 @@ im Schiefer. Vorher bestand die Welt fast überall aus denselben zwei Grautönen
 - **Verworfen**: Türme aus Gitterrauschen (sichtbares Raster, abflusslose Löcher), Stufen in jeder Schicht (sah nach Höhenlinien aus).
 - Offen, nächster Schritt: Einzelformen je Gestein (Dolinen, Wollsäcke und Blockmeere, Basaltsäulen, Kegel und Maare, Felsenstädte,
   Drumlins).
+
+## D-G33 Einzelformen je Gestein
+Die Gesteinsprovinzen (D-G32) geben Farbe und Bergform vor, D-G33 setzt die Formen hinein, an denen man ein Gestein erkennt.
+- **Im Grundgelände** (`Landforms.cpp`, `worldgen.json` → `landforms`), die Hydrologie sieht sie: **Vulkankegel** mit oder ohne Krater und
+  **Maare** mit rundem See auf Basalt, gehäuft in Vulkanfeldern; **Drumlins** in der Moräne, Schwärme gestreckter Hügel, alle in
+  Richtung des alten Eisflusses, der sich über einige 10 km langsam dreht.
+- **Nach der Hydrologie, nur auf trockenem Boden**: **Dolinen** in Feldern auf Kalk und Kreide, meist flache Schüsseln, einzelne
+  Einsturzschächte; **Felsenstädte** auf Quadersandstein: ein von Klüften zerschnittenes Plateau mit 14–38 m hohen Blöcken und engen
+  Gassen, am Rand in einzelne Türme aufgelöst. Beide halten Abstand zu Gewässern, damit nichts staut oder ausläuft.
+- **Strukturen** (`pointsOfInterest` mit `rocks`): **Felsburgen** aus Wollsackblöcken auf Granit, **Blockmeere** auf Granit, Gneis und Basalt,
+  **Basaltsäulen** aus sechsseitigen Säulen (Generatoren `tor`, `basalt_columns`).
+- Menge je Gestein: `geology.types[].forms`. Einzelformen zählen nicht als Berg (`Composed::lift`), auf ihnen wächst, was ringsum wächst.
+  Auf den Blöcken der Felsenstadt liegt nackter Fels, nur ein Viertel der Bäume hält sich dort.
+- `pois`, `find` und die Karte kennen Vulkankegel, Maar, Felsburg, Blockmeer und Basaltsäulen. Szene `scenes/landforms.json`,
+  Werkzeug `docs/history/worldgen/tools/landforms.cpp` (listet Vulkane, Felsenstädte und Drumlinschwärme ohne Hydrologie).
+- Kosten: Chunks rund 5 % langsamer, Speicher gleich. Ohne Planetenkarte sind die erzeugten Chunks bitgleich.
+- Offen: Kegelkarst der Tropen (mit den Klimabiomen), Schluchten und Gänge als Höhle unter der Felsenstadt.

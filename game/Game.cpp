@@ -416,7 +416,7 @@ void Game::setConsoleOpen(bool open) {
 // Overlays that need the mouse (map, console) release it; closing the last one captures it again.
 void Game::updateMouseCapture() {
     if (!options_.screenshot.empty() || options_.hidden || scripted_) return;
-    window_->setMouseCaptured(!map_->fullscreen() && !console_->isOpen());
+    window_->setMouseCaptured(!map_->fullscreen() && !console_->isOpen() && !playerUiOpen());
 }
 
 void Game::updateEditing(const Input& in, const dvec3& eye, const vec3& fwd) {
@@ -974,11 +974,13 @@ int Game::run() {
         if (input.keyPressedRaw(SDL_SCANCODE_GRAVE) || input.keyPressedRaw(SDL_SCANCODE_F4)) setConsoleOpen(!console_->isOpen());
         if (input.keyPressedRaw(SDL_SCANCODE_ESCAPE)) {
             if (console_->isOpen()) setConsoleOpen(false);
+            else if (playerUiOpen()) closePlayerUi(); // menu / inventory (D-P4)
             else if (map_->fullscreen()) setMapOpen(false);
             else window_->setMouseCaptured(false);
         }
         if (input.keyPressed(SDL_SCANCODE_M) && !io.WantTextInput) setMapOpen(!map_->fullscreen());
         if (!window_->mouseCaptured() && input.mousePressed[0] && !io.WantCaptureMouse && !automated && !map_->fullscreen() &&
+            !playerUiOpen() &&
             !console_->isOpen()) {
             window_->setMouseCaptured(true);
             input.mousePressed[0] = false;
@@ -1088,7 +1090,7 @@ int Game::run() {
             }
         }
         sky_.freezeDrift = animTime_ >= 0.0f; // like the cloud animation: fixed in scripts (identical images)
-        sky_.update(dt, weather_.state());
+        sky_.update(dt, hour_, weather_.state());
         {
             VOX_PROFILE_SCOPE("Baumschwingung");
             // Trees in the wind (D-R18): collected around the camera in a job, each an oscillator driven by the gusts.

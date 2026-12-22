@@ -1,0 +1,15 @@
+{
+  "//": "Einzelformen je Gestein (D-G33): Felsenstadt, Felsburg, Blockmeer, Maar, Vulkankegel, Basaltsaeulen, Drumlins. Mit Standardeinstellungen ansehen, headless.json laedt nur 150 m weit.",
+  "size": [960, 540],
+  "defaults": { "hour": 12.5, "debugView": 0 },
+  "shots": [
+    { "name": "felsenstadt_oben", "pos": [3850, 705.7, -12230], "look": [45, -14] },
+    { "name": "felsenstadt", "pos": [3941.5, 648.2, -12300], "look": [34, 12] },
+    { "name": "felsburg", "pos": [-669.4, 965.7, -26698], "look": [0, 8] },
+    { "name": "blockmeer", "pos": [-233.8, 996.5, -26158], "look": [0, -14] },
+    { "name": "maar", "pos": [-132490, 531.3, -30580], "look": [-45, -20] },
+    { "name": "vulkan", "pos": [-130800, 408.7, -30570], "look": [-45, 6] },
+    { "name": "basaltsaeulen", "pos": [-131278, 415.3, -30772], "look": [0, 14] },
+    { "name": "drumlins", "pos": [-1900, 508.5, -70200], "look": [45, -12] }
+  ]
+}

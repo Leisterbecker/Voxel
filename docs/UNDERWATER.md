@@ -55,10 +55,17 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
 - **E3** (D-U6): Wracks (Kogge, Langschiff, Kahn), Ruinen (Turm, Säulenhalle, Kirchturm), Treibgut, Schatztruhe;
   `underwaterFindsNear`. Testszene `scenes/wrecks.json`.
 
+- **E4** (D-U7): warmes Meer nach Wassertemperatur der Planetenkarte: Saumriff (Riffdach, Riffwand, Sandrinnen), Lagune
+  (Korallensand, Seegras, Korallenköpfe), Korallengarten (Fleckenriffe); Geweih-, Tisch-, Hirn-, Poren-, Fächer- und
+  Weichkorallen, Elchgeweih-, Säulen-, Salat- und Peitschenkorallen, Anemonen, Schwämme, Riesenmuscheln (selten mit
+  Perle), Seegurken; Korallenstöcke und -köpfe, Riffbögen, Überhänge, Riffgrotten; türkises Wasser `tropical`. Testszene
+  `scenes/reef.json` (≈ 730 km SO vom Start). Atolle und Barriereriffe später mit E5.
+- D-U8: Farbinseln in den Nordseeriffen (Juwelenanemonen, Tote Mannshand, bunte Schwämme), sonst gedämpft.
+
 ## Etappen (vom Nutzer gewählt, 22.12.)
 
 E0 Auslagerung (bitgleich) + Testwerkzeuge → E1 Seen und Flüsse unter Wasser → E2 kühles Küstenmeer (Seegras, Tang,
-Felsriff, Muschelbank, Rippel) → E3 Wracks und versunkene Ruinen. Danach warmes Meer, Tiefe, Eismeer.
+Felsriff, Muschelbank, Rippel) → E3 Wracks und versunkene Ruinen → E4 warmes Meer (Korallenriffe). Danach Tiefe, Eismeer.
 
 ## Unterwassersicht (rendering)
 
