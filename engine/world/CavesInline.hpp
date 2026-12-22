@@ -140,7 +140,12 @@ inline bool WorldGenerator::caveCarved(float cheese, float cheeseLarge, float tu
     const bool cheeseCave = c > cheeseThreshold_ + shape.threshold - u.caveBias + (1.0f - fade) * 0.4f;
     const float tw = tunnelWidth_ * shape.tunnel;
     const bool tunnel = tunnelA * tunnelA + tunnelB * tunnelB < tw * tw * fade;
-    return cheeseCave || tunnel;
+    if (cheeseCave || tunnel || form.x <= -22.0f) return cheeseCave || tunnel;
+    // Close to a form the two melt together: both as distances (the slope of the noises is about 1/150 per voxel).
+    const float noise = 150.0f * std::max(c - (cheeseThreshold_ + shape.threshold - u.caveBias + (1.0f - fade) * 0.4f),
+                                          tw * std::sqrt(fade) - std::sqrt(tunnelA * tunnelA + tunnelB * tunnelB));
+    const float near = 1.0f - std::abs(noise - form.x) / 22.0f;
+    return near > 0.0f && std::max(noise, form.x) + 5.5f * near * near > 0.0f && fade >= 1.0f;
 }
 
 inline void WorldGenerator::prepareCaveColumn(const CaveNoise& c, int x, int z) const {

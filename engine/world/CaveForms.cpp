@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <stdexcept>
 
@@ -211,18 +212,20 @@ static Field formAt(const CaveForm& c, dvec3 p) {
         const float t = q.y / h;
         if (t < -0.1f || t > 1.1f) break;
         vec2 centre(0.0f);
-        float R = a;
-        if (link) {
+        const float R = a, pitch = 75.0f + 20.0f * k[1];
+        if (link) { // the axis runs so that the ramp starts at one end and arrives at the other
             const vec3 to(c.to - c.origin);
-            const float e = std::clamp(t, 0.0f, 1.0f);
-            centre = vec2(to.x, to.z) * e;
-            R = a * std::min({1.0f, 7.0f * e, 7.0f * (1.0f - e)});
+            const float a0 = 2.0f * PI * k[2], a1 = a0 + 2.0f * PI * h / pitch;
+            centre = glm::mix(vec2(std::cos(a0), std::sin(a0)) * -R, vec2(to.x, to.z) - vec2(std::cos(a1), std::sin(a1)) * R, std::clamp(t, 0.0f, 1.0f));
+            for (const vec3 end : {vec3(0.0f), to}) // little landings
+                f.open(std::min(1.5f * w - glm::length((q - end - vec3(0.0f, 0.5f * w, 0.0f)) * vec3(1.0f, 1.2f, 1.0f)), q.y - end.y));
         }
-        const float x = q.x - centre.x, z = q.z - centre.y, d = len2(x, z), pitch = 75.0f + 20.0f * k[1];
+        const float x = q.x - centre.x, z = q.z - centre.y, d = len2(x, z);
+        if (d > R + 3.0f * w + 30.0f) break;
         const float phase = q.y / pitch - std::atan2(z, x) / (2.0f * PI) + k[2];
         const float dy = (phase - std::round(phase)) * pitch; // height above the nearest turn of the ramp
         const float round = w - len2(d - R, dy), tube = std::abs(round) > 0.25f * w + 5.0f ? round : round + 0.18f * w * valueNoise3(q * 0.03f, s) + 0.5f * rough(q, s);
-        f.open(std::min({tube, dy + 0.55f * w, 6.0f + h - q.y, q.y + 0.7f * w}));
+        f.open(std::min({tube, dy + 0.55f * w, 1.6f * w + h - q.y, q.y + 0.7f * w}));
         f.rock(std::min({-0.55f * w - dy, dy + 0.55f * w + 9.0f, 0.9f * w - std::abs(d - R), h - q.y, q.y + 8.0f}));
         if (!link) f.open(std::min({0.32f * a - d, h - 14.0f - q.y, q.y - 4.0f})); // open core
         else f.rock(std::min({roughen(R - 0.75f * w - d, 0.6f, q, s), h - q.y, q.y + 12.0f})); // in halls it winds around a pillar
@@ -330,10 +333,18 @@ static Field formAt(const CaveForm& c, dvec3 p) {
         if (t < -0.02f || t > 1.02f) break;
         const float e = std::clamp(t, 0.0f, 1.0f), env = std::min({1.0f, 6.0f * e, 6.0f * (1.0f - e)});
         const float side = (-q.x * to.z + q.z * to.x) / l - env * (0.09f * l * std::sin(e * 7.0f + 6.0f * k[0]) + 0.035f * l * std::sin(e * 19.0f + 6.0f * k[1]));
-        const float level = to.y * e + env * 9.0f * std::sin(e * 11.0f + 6.0f * k[2]);
-        const float r = w * (1.0f + 0.3f * valueNoise3(vec3(e * l * 0.02f, 0.0f, 0.0f), s)), y = q.y - level;
-        f.open(std::min(roughen(r - len2(side * (0.75f + 0.5f * k[3]), y - 0.55f * r), 0.6f, q, s), y + 0.8f * valueNoise3(q * 0.08f, s + 3)));
-        f.rock(std::min({-y - 1.0f, y + 9.0f, r - std::abs(side)}));
+        const float level = to.y * e + env * std::min(9.0f, 0.009f * l) * std::sin(e * 11.0f + 6.0f * k[2]);
+        // The profile drifts along the way between a tall slit, a round tube and a low wide crawl, swells into little
+        // rooms and opens like a funnel at both ends.
+        const float at = e * l, swell = std::max(std::sin(at * 0.031f + 6.0f * k[1]) * std::sin(at * 0.0117f + 6.0f * k[2]) - 0.45f, 0.0f);
+        const float funnel = 0.7f * std::exp(-std::min(at, l - at) / 22.0f);
+        const float r = w * (1.0f + 0.25f * std::sin(at * 0.047f + 6.0f * k[0]) + 2.2f * swell + funnel), y = q.y - level;
+        if (y < -30.0f || y > 5.0f * r + 30.0f || std::abs(side) > 4.0f * r + 30.0f) break;
+        const float flat = std::exp2(1.5f * (k[3] - 0.5f) + 0.9f * std::sin(at * 0.019f + 6.0f * k[2]) * std::sin(at * 0.0083f + 6.0f * k[0])); // > 1: wide and low
+        const float sx = std::max(flat, 9.0f / r), sy = std::max(1.0f / std::sqrt(flat), 12.5f / r); // one can always walk upright
+        const float tube = (r - len2(side / sx, (y - 0.7f * r * sy) / sy)) * std::min({sx, sy, 1.0f});
+        f.open(std::min(roughen(tube, 0.35f + 0.012f * w, q, s), y + 0.8f * valueNoise3(q * 0.08f, s + 3)));
+        f.rock(std::min({-y - 1.0f, y + 8.0f + 0.25f * r, r * sx - std::abs(side)}));
         break;
     }
     }
@@ -346,7 +357,8 @@ vec2 WorldGenerator::formField(const CaveForm* const* forms, size_t n, dvec3 p) 
         const CaveForm& c = *forms[i];
         if (p.x < c.lo.x || p.y < c.lo.y || p.z < c.lo.z || p.x > c.hi.x || p.y > c.hi.y || p.z > c.hi.z) continue;
         const Field f = formAt(c, p);
-        air = std::max(air, f.air), solid = std::max(solid, f.solid);
+        const float near = std::max(1.0f - std::abs(air - f.air) / 16.0f, 0.0f); // neighbours melt into each other
+        air = std::max(air, f.air) + 4.0f * near * near, solid = std::max(solid, f.solid);
         if (c.type == T::Gallery || c.type == T::Spiral) link = std::max(link, f.air);
     }
     // Links stay open through pillars, walls and floors of what they join.
@@ -363,6 +375,12 @@ void WorldGenerator::loadCaveForms(const nlohmann::json& forms, const std::funct
     formChance_ = forms.value("chance", formChance_);
     formLink_ = forms.value("link", formLink_);
     formRoof_ = forms.value("roof", 8.0f) * toVox;
+    if (forms.contains("net")) {
+        const auto& n = forms["net"];
+        netSize_ = dvec3(n.at("cellSize")[0].get<double>(), n.at("cellSize")[1].get<double>(), n.at("cellSize")[0].get<double>()) * static_cast<double>(toVox);
+        netChance_ = {n.at("chance")[0].get<float>(), n.at("chance")[1].get<float>()};
+        netWidth_ = vec2(n.at("width")[0].get<float>(), n.at("width")[1].get<float>()) * toVox;
+    }
     for (const auto& j : forms.at("list")) {
         CaveFormType t;
         const std::string type = j.at("type").get<std::string>();
@@ -445,6 +463,142 @@ CaveForm WorldGenerator::buildForm(i64vec3 cell) const {
 }
 
 static u64 cellKey(i64vec3 c) { return hash3(c.x, c.y, c.z, 0xCE11); }
+static u64 netKey(i64vec3 c) { return hash3(c.x, c.y, c.z, 0x4E72); }
+
+// Is this point in a cave (noise and the given forms)? Depth and surface biome are those of the column `at` belongs to.
+bool WorldGenerator::carvedAt(dvec3 p, const Composed& col, const std::vector<const CaveForm*>& forms) const {
+    const float depth = col.rawHeight - static_cast<float>(p.y);
+    if (depth <= caveMinDepth_) return false;
+    CaveRegion cand[MAX_REGION_CANDIDATES];
+    const CavePick k = cavePick(cand, regionCandidates(p, p, cand, MAX_REGION_CANDIDATES), p, nUgA_.point3D(p.x, p.y, p.z),
+                                nUgB_.point3D(p.x, p.y, p.z), nUgC_.point3D(p.x, p.y, p.z), depth, col.biome);
+    if (p.y < k.liquidY) return false; // no way through lava
+    return caveCarved(nCheese_.point3D(p.x, p.y, p.z), k.shape.large > 0.0f ? nCheeseLarge_.point3D(p.x, p.y, p.z) : 0.0f, nTunnelA_.point3D(p.x, p.y, p.z),
+                      nTunnelB_.point3D(p.x, p.y, p.z), depth, k.shape, underground_[k.biome], formField(forms.data(), forms.size(), p));
+}
+
+// Walks over the floor of the cave at `from` towards `to` until a wall stops it: links leave a hall there, at floor level,
+// instead of crossing it in the air.
+dvec3 WorldGenerator::walkToWall(dvec3 from, dvec3 to, const std::vector<const CaveForm*>& forms) const {
+    const dvec2 way(to.x - from.x, to.z - from.z);
+    const double l = glm::length(way);
+    if (l < 40.0) return from;
+    const Composed col = compose(sampleRaw(from.x, from.z), from.x, from.z, false);
+    dvec3 at = from;
+    for (double d = 8.0; d < 0.7 * l; d += 8.0) {
+        dvec3 p(from.x + way.x / l * d, at.y, from.z + way.y / l * d);
+        if (carvedAt(p, col, forms)) {
+            int down = 0;
+            while (down < 9 && carvedAt(p - dvec3(0, 3, 0), col, forms)) p.y -= 3.0, ++down;
+            if (down == 9) break; // edge of a drop
+        } else {
+            int up = 0;
+            while (up < 5 && !carvedAt(p, col, forms)) p.y += 3.0, ++up;
+            if (up == 5) break;
+        }
+        at = p;
+    }
+    return at;
+}
+
+// Passage between two points: a winding gallery, or a ramp around an axis if `up` or too steep. False if they are too close.
+bool WorldGenerator::buildLink(dvec3 a, dvec3 b, bool up, vec2 width, vec2 radius, const std::vector<const CaveForm*>& forms, u64 seed, CaveForm& g) const {
+    static const std::string gallery = "Verbindungsgang", spiral = "Wendelgang";
+    const dvec3 a0 = a;
+    a = walkToWall(a, b, forms), b = walkToWall(b, a0, forms);
+    if (a.y > b.y) std::swap(a, b);
+    const double flat = glm::length(dvec2(b.x - a.x, b.z - a.z)), rise = b.y - a.y;
+    up = rise > 0.5 * flat; // steeper than a staircase
+    if (up ? rise < 50.0 : flat < 30.0) return false;
+    Rng rng(seed);
+    g = CaveForm{};
+    g.type = up ? T::Spiral : T::Gallery;
+    g.label = up ? &spiral : &gallery;
+    g.origin = a, g.to = b;
+    g.w = glm::mix(width.x, width.y, sq(rng.uniform()));
+    g.a = up ? rng.range(radius.x, radius.y) : 0.0f;
+    g.h = static_cast<float>(rise);
+    for (float& k : g.k) k = rng.uniform();
+    if (up) {
+        g.w = std::max(g.w, 14.0f);
+        g.a = std::max(g.a, static_cast<float>(flat / rise) * (75.0f + 20.0f * g.k[1]) * 0.4f); // the more the axis drifts, the wider the turns
+    }
+    g.seed = rng.next() >> 8;
+    const double side = up ? 2.0 * g.a + 2.0 * g.w + 8.0 : 0.14 * flat + 8.0 * g.w;
+    g.lo = glm::min(a, b) - dvec3(side, 45.0, side);
+    g.hi = glm::max(a, b) + dvec3(side, 35.0 + 5.0 * g.w, side);
+    return true;
+}
+
+// Node of the passage net (D-H6): a spot on the floor of a cave in this cell (the end of an entrance, a form, a noise cave),
+// else sometimes a bare junction. y = NaN: nothing here.
+dvec3 WorldGenerator::netNode(i64vec3 cell) const {
+    const u64 key = hash3(cell.x, cell.y, cell.z, 0x4E7);
+    {
+        std::lock_guard lock(formMutex_);
+        if (auto it = netNodes_.find(key); it != netNodes_.end()) return it->second;
+    }
+    const dvec3 lo = dvec3(cell) * netSize_, hi = lo + netSize_, none(0.0, std::nan(""), 0.0);
+    dvec3 node = none;
+    Rng rng(hash3(cell.x, cell.y, cell.z, static_cast<u64>(seed_) ^ 0x4E70ull));
+    auto at = [&] { return lo + netSize_ * dvec3(rng.uniform(), rng.uniform(), rng.uniform()); };
+    const dvec3 mid = (lo + hi) * 0.5;
+    const float ground = compose(sampleRaw(mid.x, mid.z), mid.x, mid.z, false).rawHeight;
+    if (hi.y > ground - formRoof_ && lo.y < ground) { // near the surface: the end of a dry entrance comes first
+        std::vector<const CaveEntrance*> es;
+        entrancesNear(lo.x, lo.z, hi.x, hi.z, es);
+        for (const CaveEntrance* e : es) {
+            if (e->nodes.empty() || !e->basins.empty()) continue;
+            const dvec3 end = e->origin + dvec3(vec3(e->nodes.back())) - dvec3(0.0, 0.4 * e->nodes.back().w, 0.0);
+            if (glm::all(glm::greaterThanEqual(end, lo)) && glm::all(glm::lessThan(end, hi))) node = end;
+        }
+    }
+    if (std::isnan(node.y) && lo.y < ground - formRoof_) {
+        std::vector<const CaveForm*> forms;
+        placedForms(lo, hi, forms);
+        for (int i = 0; i < 26 && std::isnan(node.y); ++i) {
+            dvec3 p = at();
+            const Composed col = compose(sampleRaw(p.x, p.z), p.x, p.z, false);
+            if (p.y > col.rawHeight - formRoof_ || !carvedAt(p, col, forms) || !carvedAt(p + dvec3(0, 6, 0), col, forms)) continue;
+            int down = 0;
+            while (down < 60 && carvedAt(p - dvec3(0, 4, 0), col, forms)) p.y -= 4.0, ++down;
+            if (down < 60 && p.y > lo.y - 40.0) node = glm::floor(p);
+        }
+        if (std::isnan(node.y) && rng.chance(0.6f)) {
+            const dvec3 p = at();
+            if (p.y < compose(sampleRaw(p.x, p.z), p.x, p.z, false).rawHeight - formRoof_ - 20.0f) node = glm::floor(p);
+        }
+    }
+    std::lock_guard lock(formMutex_);
+    return netNodes_.emplace(key, node).first->second;
+}
+
+// Passages from a cell of the net to the next ones in x, z and y, cached.
+const std::vector<CaveForm>& WorldGenerator::netLinks(i64vec3 cell) const {
+    const u64 key = netKey(cell);
+    {
+        std::lock_guard lock(formMutex_);
+        if (auto it = net_.find(key); it != net_.end()) return *it->second;
+    }
+    auto out = std::make_unique<std::vector<CaveForm>>();
+    const dvec3 a = netNode(cell);
+    if (!std::isnan(a.y)) {
+        const i64vec3 steps[3] = {{1, 0, 0}, {0, 0, 1}, {0, 1, 0}};
+        for (int i = 0; i < 3; ++i) {
+            Rng rng(hash3(cell.x, cell.y, cell.z, 0x4E71 + i));
+            if (!rng.chance(i == 2 ? netChance_.y : netChance_.x)) continue;
+            const dvec3 b = netNode(cell + steps[i]);
+            if (std::isnan(b.y)) continue;
+            std::vector<const CaveForm*> forms;
+            placedForms(glm::min(a, b) - 60.0, glm::max(a, b) + 60.0, forms);
+            CaveForm link;
+            if (buildLink(a, b, i == 2, netWidth_, vec2(30.0f, 52.0f), forms, rng.next(), link)) out->push_back(link);
+        }
+    }
+    std::lock_guard lock(formMutex_);
+    return *net_.emplace(key, std::move(out)).first->second;
+}
+
 
 // Form of a cell and its links to the next cells in x, z (galleries) and y (winding ramps), cached.
 const std::vector<CaveForm>& WorldGenerator::cellForms(i64vec3 cell) const {
@@ -468,59 +622,60 @@ const std::vector<CaveForm>& WorldGenerator::cellForms(i64vec3 cell) const {
     const CaveForm own = base(cell);
     if (own.type != T::None) out->push_back(own);
     if (own.links) {
-        static const std::string gallery = "Verbindungsgang", spiral = "Wendelgang";
         const i64vec3 steps[3] = {{1, 0, 0}, {0, 0, 1}, {0, 1, 0}};
         for (int i = 0; i < 3; ++i) {
             Rng rng(hash3(cell.x, cell.y, cell.z, 0x71A6 + i));
             if (!rng.chance(formLink_)) continue;
             const CaveForm next = base(cell + steps[i]);
             if (!next.links) continue;
-            const bool up = i == 2;
-            dvec3 a = own.port, b = next.port;
-            if (up && b.y - a.y < 60.0) continue;
-            CaveForm g;
-            g.type = up ? T::Spiral : T::Gallery;
-            g.label = up ? &spiral : &gallery;
-            g.origin = a, g.to = b;
-            g.dir = {1.0f, 0.0f};
-            g.w = rng.range(13.0f, 24.0f);
-            g.a = up ? rng.range(75.0f, 125.0f) : 0.0f;
-            g.h = static_cast<float>(b.y - a.y);
-            for (float& k : g.k) k = rng.uniform();
-            g.seed = rng.next() >> 8;
-            const double side = up ? g.a + 2.0 * g.w : 0.14 * glm::length(dvec2(b.x - a.x, b.z - a.z)) + 2.0 * g.w;
-            g.lo = glm::min(a, b) - dvec3(side, 45.0, side);
-            g.hi = glm::max(a, b) + dvec3(side, 60.0, side);
-            out->push_back(g);
+            const std::vector<const CaveForm*> ends = {&own, &next};
+            CaveForm link;
+            const bool ok = buildLink(own.port, next.port, i == 2, vec2(13.0f, 24.0f), vec2(75.0f, 125.0f), ends, rng.next(), link);
+            if (ok) out->push_back(link);
         }
     }
     std::lock_guard lock(formMutex_);
     return *forms_.emplace(key, std::move(out)).first->second;
 }
 
-void WorldGenerator::formsNear(dvec3 lo, dvec3 hi, std::vector<const CaveForm*>& out) const {
-    out.clear();
-    if (formTypes_.empty()) return;
-    // Forms reach half a cell beyond their own, links into the next one.
-    const i64vec3 c0 = i64vec3(glm::floor(lo / formSize_)) - i64vec3(2), c1 = i64vec3(glm::floor(hi / formSize_)) + i64vec3(1);
-    if ((c1.x - c0.x) * (c1.z - c0.z) * (c1.y - c0.y) > 6000) return; // maps of whole regions: forms are below a pixel
-    thread_local std::vector<i64vec3> missing;
-    missing.clear();
+// Cells c0..c1 of a cached grid: adds every form that touches [lo, hi]; `build` makes a missing cell.
+template <class Map, class Key, class Build>
+static void gather(std::mutex& mutex, const Map& map, i64vec3 c0, i64vec3 c1, dvec3 lo, dvec3 hi, Key&& key, Build&& build, std::vector<const CaveForm*>& out) {
+    if ((c1.x - c0.x) * (c1.z - c0.z) * (c1.y - c0.y) > 9000) return; // maps of whole regions: forms are below a pixel
+    std::vector<i64vec3> missing;
     auto add = [&](const std::vector<CaveForm>& cell) {
         for (const CaveForm& f : cell)
             if (glm::all(glm::lessThanEqual(f.lo, hi)) && glm::all(glm::greaterThanEqual(f.hi, lo))) out.push_back(&f);
     };
     {
-        std::lock_guard lock(formMutex_); // once for all cells: nearly always they are known
+        std::lock_guard lock(mutex); // once for all cells: nearly always they are known
         for (i64 z = c0.z; z <= c1.z; ++z)
             for (i64 y = c0.y; y <= c1.y; ++y)
                 for (i64 x = c0.x; x <= c1.x; ++x) {
-                    if (auto it = forms_.find(cellKey({x, y, z})); it != forms_.end()) add(*it->second);
+                    if (auto it = map.find(key({x, y, z})); it != map.end()) add(*it->second);
                     else missing.push_back({x, y, z});
                 }
     }
-    const std::vector<i64vec3> build = missing; // cellForms may come back here
-    for (const i64vec3& c : build) add(cellForms(c));
+    for (const i64vec3& c : missing) add(build(c));
+    // One order for every caller: formField melts forms together one after the other.
+    std::sort(out.begin(), out.end(), [](const CaveForm* a, const CaveForm* b) { return a->seed < b->seed; });
+}
+
+// Placed forms and the links between them, without the net (which is laid out around them).
+void WorldGenerator::placedForms(dvec3 lo, dvec3 hi, std::vector<const CaveForm*>& out) const {
+    out.clear();
+    if (formTypes_.empty()) return;
+    // Forms reach half a cell beyond their own, links into the next one.
+    gather(formMutex_, forms_, i64vec3(glm::floor(lo / formSize_)) - i64vec3(2), i64vec3(glm::floor(hi / formSize_)) + i64vec3(1), lo, hi, cellKey,
+           [&](i64vec3 c) -> const std::vector<CaveForm>& { return cellForms(c); }, out);
+}
+
+void WorldGenerator::formsNear(dvec3 lo, dvec3 hi, std::vector<const CaveForm*>& out) const {
+    placedForms(lo, hi, out);
+    if (netSize_.x <= 0.0) return;
+    const dvec3 m(250.0, 120.0, 250.0); // passages swing beyond the line between their ends
+    gather(formMutex_, net_, i64vec3(glm::floor((lo - m) / netSize_)) - i64vec3(1), i64vec3(glm::floor((hi + m) / netSize_)), lo, hi, netKey,
+           [&](i64vec3 c) -> const std::vector<CaveForm>& { return netLinks(c); }, out);
 }
 
 const CaveForm* WorldGenerator::caveFormAt(dvec3 p) const {

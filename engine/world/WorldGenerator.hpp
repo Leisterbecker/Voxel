@@ -712,6 +712,13 @@ private:
     CaveForm buildForm(i64vec3 cell) const;
     const std::vector<CaveForm>& cellForms(i64vec3 cell) const;
     vec2 formField(const CaveForm* const* forms, size_t n, dvec3 p) const;
+    void placedForms(dvec3 lo, dvec3 hi, std::vector<const CaveForm*>& out) const; // without the net
+    // Passages (D-H6): between forms, and as a finer net between all caves, entrances and forms.
+    bool carvedAt(dvec3 p, const Composed& col, const std::vector<const CaveForm*>& forms) const;
+    dvec3 walkToWall(dvec3 from, dvec3 to, const std::vector<const CaveForm*>& forms) const;
+    bool buildLink(dvec3 a, dvec3 b, bool up, vec2 width, vec2 radius, const std::vector<const CaveForm*>& forms, u64 seed, CaveForm& out) const;
+    dvec3 netNode(i64vec3 cell) const;
+    const std::vector<CaveForm>& netLinks(i64vec3 cell) const;
     // Underground biome and liquid of a point: ua/ub/uc = region warp noise, depth in voxels.
     struct CavePick {
         int biome = 0;
@@ -772,6 +779,8 @@ private:
     float roomJitter_ = 0.8f, roomWarp_ = 0.14f;             // warp relative to the cell
     std::vector<CaveFormType> formTypes_;              // D-H6
     dvec3 formSize_{1500, 800, 1500};                  // cells of the forms (level-0 voxels)
+    dvec3 netSize_{0.0};                               // cells of the passage net, 0 = none
+    vec2 netChance_{0.8f, 0.6f}, netWidth_{8.0f, 20.0f}; // chance [sideways, up], half width (voxels)
     float formChance_ = 0.8f, formLink_ = 0.6f, formRoof_ = 80.0f;
     int caveMaxLevel_;
 
@@ -947,6 +956,8 @@ private:
     mutable std::unordered_map<u64, std::unique_ptr<Poi>> pois_;
     mutable std::unordered_map<u64, std::unique_ptr<CaveEntrance>> entrances_;
     mutable std::mutex formMutex_;
+    mutable std::unordered_map<u64, dvec3> netNodes_;
+    mutable std::unordered_map<u64, std::unique_ptr<std::vector<CaveForm>>> net_;
     mutable std::unordered_map<u64, CaveForm> formBases_;                       // by cell
     mutable std::unordered_map<u64, std::unique_ptr<std::vector<CaveForm>>> forms_; // with links, by cell
     mutable std::mutex roomMutex_;

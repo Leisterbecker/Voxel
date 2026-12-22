@@ -45,6 +45,8 @@
   "forms": {
     "//": "Raumformen (D-H6): hoechstens eine je Zelle cellSize [waagrecht, senkrecht] m (chance), mit link verbunden durch Gaenge (seitlich) und Wendelgaenge (nach oben); roof = Fels bis zur Oberflaeche (m). list: size = halbe Laenge oder Radius, width = halbe Breite oder Radius der Roehre, height (m, je [kleinste, groesste], grosse selten), layers = Gewicht je Tiefenschicht, biomes = Faktor im Untergrundbiom.",
     "cellSize": [150, 80], "chance": 0.75, "link": 0.55, "roof": 8,
+    "net": { "//": "Feines Gangnetz: je Zelle ein Knoten am Boden einer Hoehle (Eingangsende, Raumform, Rauschhoehle), Gaenge zu den Nachbarzellen; chance [seitlich, nach oben], width = halbe Breite m.",
+      "cellSize": [62, 36], "chance": [0.85, 0.7], "width": [0.8, 2.1] },
     "list": [
       { "type": "canyon", "label": "Schlucht mit Felsbruecken", "size": [30, 72], "width": [2.5, 6], "height": [18, 62], "layers": { "upper": 0.5, "halls": 1.0, "abyss": 1.3, "core": 0.9 } },
       { "type": "lavaTube", "label": "Lavaroehre", "size": [40, 74], "width": [2.4, 5.5], "layers": { "halls": 0.1, "abyss": 1.0, "core": 1.4 }, "biomes": { "basalt_halls": 2.5, "magma_depths": 2.0, "dripstone_caves": 0.1, "mushroom_forest": 0.3 } },

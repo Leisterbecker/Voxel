@@ -73,12 +73,13 @@ int main(int argc, char** argv) {
                 return it->second.chunk ? it->second.chunk->get(int(x & 31), int(y & 31), int(z & 31)) : it->second.uniform;
             };
             int water = 0, leaks = 0, top1 = 0; i64 lx = 0, ly = 0, lz = 0;
-            const MaterialId W = mats.id("water");
+            const MaterialId W0 = mats.id("water"), W1 = mats.id("water_flow"), W2 = mats.id("water_warm"); // still, flowing, never freezing
+            auto wet = [&](MaterialId m) { return m == W0 || m == W1 || m == W2; };
             for (i64 z = i64(e.lo.z); z <= i64(e.hi.z); ++z) for (i64 x = i64(e.lo.x); x <= i64(e.hi.x); ++x) {
                 WorldGenerator::SurfaceInfo s; bool haveS = false;
                 const i64 top = std::min(i64(e.hi.y), i64(e.origin.y) + 1);
                 for (i64 y = i64(e.lo.y); y <= top; ++y) {
-                    if (at(x, y, z) != W) continue;
+                    if (!wet(at(x, y, z))) continue;
                     if (y > e.origin.y - 40) { // the stream or lake outside
                         if (!haveS) s = gen.surfaceAt(x + 0.5, z + 0.5), haveS = true;
                         if (s.water > s.height && y + 1 > s.height) continue;
