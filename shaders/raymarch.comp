@@ -132,15 +132,29 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     o.solid = mix(1.0, o.solid, o.bare);
     o.albedo = weatherAlbedo(o.albedo, sw, flags);
     o.light = sun + indirect;
+    vec3 dewGlint = vec3(0.0);
     if (under > 0.0 && ndl > 0.0) { // sunlight focused by the waves (D-R20), applied in composite.comp
         float clouds = cloudShadow(worldMeters);
         vec3 full = U.sunColor.rgb * waterSunLight(under) * (U.sunDir.w * ndl * clouds);
         // Light that comes diffusely through thick clouds is not focused.
         gCaustics = packCaustics(mix(1.0, waterCaustics(pos, under, footprint), smoothstep(0.35, 0.85, clouds)), dot(full, vec3(0.2126, 0.7152, 0.0722)), gLodJitter);
     }
+    // Morning dew (D-W32) on grass and leaves: a pale film on the voxels, and drops that glitter against the low sun,
+    // each at its own angle, others with every step of the viewer.
+    if (A.optics.w > 0.01 && (flags & MAT_PLANT) != 0u && under <= 0.0 && h.level == 0) {
+        float open = A.optics.w * mix(0.35, 1.0, precipExposure(worldMeters + n * 0.05)) * o.bare * (1.0 - smoothstep(25.0, 45.0, h.t * U.camPos.w));
+        o.albedo = mix(o.albedo, vec3(0.55, 0.62, 0.62), 0.16 * open * (blade ? smoothstep(0.1, 0.5, h.blade) : 1.0));
+        if (shadow > 0.0 && footprint < 0.02) {
+            vec3 cell = floor(worldMeters / 0.025);
+            float r1 = hashF(ivec3(cell)), r2 = hashF(ivec3(cell) + 71);
+            vec3 facet = normalize(vec3(r1 * 2.0 - 1.0, 0.4 + r2, fract(r1 * 57.0 + r2 * 13.0) * 2.0 - 1.0));
+            float glint = pow(max(dot(reflect(rd, facet), U.sunDir.xyz), 0.0), 220.0) * (1.0 - smoothstep(0.006, 0.02, footprint));
+            dewGlint = U.sunColor.rgb * (U.sunDir.w * shadow * glint * 2.5 * open);
+        }
+    }
     // Rain rings on puddles (D-W11) bend the mirrored direction.
     vec3 rn = rainRippleNormal(worldMeters, n, footprint, sw.puddle);
-    o.direct = o.albedo * (mat.params.x + lightningLight(offsetPos, n, h.level)) + weatherReflection(sw, rn, rd, shadow);
+    o.direct = o.albedo * (mat.params.x + lightningLight(offsetPos, n, h.level)) + weatherReflection(sw, rn, rd, shadow) + dewGlint;
 
     if ((flags & MAT_ICICLE) != 0u) { // clear ice (D-W26): mirrors the sky at the rims, lets daylight through
         vec3 r = reflect(rd, n);

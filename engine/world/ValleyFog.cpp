@@ -34,7 +34,7 @@ void blur(std::vector<float>& v, int n, int r) {
 
 } // namespace
 
-ValleyFog::Map ValleyFog::read(dvec2 observer, const HeightFn& heights) {
+ValleyFog::Map ValleyFog::read(dvec2 observer, const HeightFn& heights, const WetFn& wet) {
     Map m;
     const double snap = 8.0 * CELL;
     m.corner = glm::floor(observer / snap + 0.5) * snap - dvec2(0.5 * SIZE * CELL);
@@ -54,6 +54,10 @@ ValleyFog::Map ValleyFog::read(dvec2 observer, const HeightFn& heights) {
             m.relief[i + j * SIZE] = hi[s] - lo[s];
             m.maxRelief = std::max(m.maxRelief, hi[s] - lo[s]);
         }
+    m.wet.assign(SIZE * SIZE, 0.0f);
+    m.ground.assign(SIZE * SIZE, 0.0f);
+    if (wet) wet(m.wet.data(), m.ground.data(), m.corner, SIZE, CELL);
+    for (const float w : m.wet) m.wetShare += (w > 0.3f ? 1.0f : 0.0f) / static_cast<float>(SIZE * SIZE);
     return m;
 }
 
@@ -63,7 +67,7 @@ void ValleyFog::reset() {
     valid_ = active_ = false;
 }
 
-void ValleyFog::update(dvec2 observer, const HeightFn& heights, const SubmitFn& submit) {
+void ValleyFog::update(dvec2 observer, const HeightFn& heights, const WetFn& wet, const SubmitFn& submit) {
     if (pending_.valid()) {
         if (pending_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
         map_ = pending_.get();
@@ -71,13 +75,20 @@ void ValleyFog::update(dvec2 observer, const HeightFn& heights, const SubmitFn& 
     }
     const dvec2 off = glm::abs(observer - (map_.corner + dvec2(0.5 * SIZE * CELL)));
     if (valid_ && std::max(off.x, off.y) < 8.0 * CELL) return;
-    auto task = std::make_shared<std::packaged_task<Map()>>([observer, heights] { return read(observer, heights); });
+    auto task = std::make_shared<std::packaged_task<Map()>>([observer, heights, wet] { return read(observer, heights, wet); });
     pending_ = task->get_future();
     submit([task] { (*task)(); });
 }
 
-bool ValleyFog::surface(float flatTop, float depth, float strength) {
-    active_ = valid_ && map_.maxRelief > MIN_RELIEF;
+float ValleyFog::wetAt(dvec2 xz) const {
+    if (!valid_) return 0.0f;
+    const dvec2 p = (xz - map_.corner) / static_cast<double>(CELL) + 0.5;
+    if (p.x < 0.0 || p.y < 0.0 || p.x >= SIZE || p.y >= SIZE) return 0.0f;
+    return map_.wet[static_cast<int>(p.x) + static_cast<int>(p.y) * SIZE];
+}
+
+bool ValleyFog::surface(float flatTop, float depth, float strength, float mist, float mistDepth, float sink) {
+    active_ = valid_ && (map_.maxRelief > MIN_RELIEF || (mist > 0.0f && map_.wetShare > 0.0f));
     if (!active_) return false;
     corner_ = map_.corner;
     float lo = 1e9f, hi = -1e9f;
@@ -85,7 +96,11 @@ bool ValleyFog::surface(float flatTop, float depth, float strength) {
         const float r = map_.relief[c];
         const float t = std::clamp((r - MIN_RELIEF) / (FULL_RELIEF - MIN_RELIEF), 0.0f, 1.0f);
         const float pool = map_.floor[c] + depth + strength * std::min(FILL * r, MAX_DEPTH);
-        top_[c] = flatTop + (pool - flatTop) * t * t * (3.0f - 2.0f * t);
+        top_[c] = flatTop + (pool - flatTop) * t * t * (3.0f - 2.0f * t) - sink;
+        if (const float w = mist * map_.wet[c]; w > 0.0f) {
+            const float k = std::min(w / 0.5f, 1.0f); // rises out of the ground
+            top_[c] = std::max(top_[c], map_.ground[c] + mistDepth * w - 12.0f * (1.0f - k) * (1.0f - k));
+        }
         lo = std::min(lo, top_[c]), hi = std::max(hi, top_[c]);
     }
     base_ = lo;

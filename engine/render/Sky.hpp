@@ -108,7 +108,8 @@ struct AtmosphereUniforms {
     // width (km), w: time (s); axis: xy direction to the pole (world xz), z: activity, w: radiance scale.
     vec4 aurora;
     vec4 auroraAxis;
-    // Rainbows and halos (D-W28, shaders/optics.glsl): x: rainbow, y: halo strength, z: diamond dust 0..1.
+    // Rainbows and halos (D-W28, shaders/optics.glsl): x: rainbow, y: halo strength, z: diamond dust 0..1, w: dew 0..1
+    // (D-W32).
     vec4 optics;
     // Clouds of single mountains (D-W31, shaders/mountainclouds.glsl).
     vec4 mountainGrid;  // xy: world xz (m) of cell (0, 0), z: cells per m, w: strength of the bands
@@ -116,6 +117,8 @@ struct AtmosphereUniforms {
     vec4 mountainWind;  // x: banner length (m), y: strength of the banners, z: visible terrain (m)
     vec4 mountainPeaks[MountainClouds::PEAKS]; // xyz: summit (world m), w: strength; farthest first
     uvec4 mountainHeight[MountainClouds::SIZE * MountainClouds::SIZE / 16];
+    // Fireflies (D-W32, shaders/placemood.glsl): xyz relative to the camera (m), w: light 0..1; w = 0 ends the list.
+    vec4 fireflies[40];
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -219,6 +222,15 @@ public:
     // Clouds along the front axis around `origin` (world xz, m), from the weather controller (D-W13).
     // Surface of the fog in valleys (D-W24, after ValleyFog::surface), null = the flat layer.
     void setValleyFog(const ValleyFog* f) { valleyFog_ = f; }
+    // Mood of the place (D-W32): mist over wet ground (its density and falloff replace thinner fog of the region; needs
+    // the fog map), extra haze under the crowns (1/m), dew 0..1.
+    struct PlaceLook {
+        float mistDensity = 0.0f, mistFalloff = 0.5f, haze = 0.0f, dew = 0.0f;
+    };
+    void setPlaceLook(const PlaceLook& l) { place_ = l; }
+    // Fireflies of this frame: xyz relative to the camera (m), w: light 0..1 (at most FIREFLIES).
+    static constexpr int FIREFLIES = 40;
+    void setFireflies(std::vector<vec4> f) { fireflies_ = std::move(f); }
     // Banner clouds and bands on the slopes around `observer` (world xz, m; D-W31), null = none; `range`: distance (m) up
     // to which there is terrain.
     void setMountainClouds(const MountainClouds* m, dvec2 observer, float range) {
@@ -343,6 +355,8 @@ private:
     dvec3 lastObserver_{0.0};
     const Orography* oro_ = nullptr;
     const ValleyFog* valleyFog_ = nullptr;
+    PlaceLook place_;
+    std::vector<vec4> fireflies_;
     const MountainClouds* mountains_ = nullptr;
     dvec2 mountainObserver_{0.0};
     float mountainRange_ = 1500.0f;
