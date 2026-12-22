@@ -71,6 +71,12 @@ void Sky::load(const nlohmann::json& j) {
     }
     if (j.contains("wind")) wind_.load(j.at("wind"));
     if (j.contains("aurora")) auroraSettings.load(j.at("aurora"));
+    if (j.contains("optics")) {
+        const auto& o = j.at("optics");
+        rainbowStrength = std::max(o.value("rainbow", rainbowStrength), 0.0f);
+        haloStrength = std::max(o.value("halo", haloStrength), 0.0f);
+        diamondDust = std::clamp(o.value("diamondDust", diamondDust), 0.0f, 1.0f);
+    }
     if (j.contains("snowTracks")) {
         const auto& t = j.at("snowTracks");
         snowTracks_.compaction = std::clamp(t.value("compaction", snowTracks_.compaction), 0.0f, 1.0f);
@@ -497,6 +503,10 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
         a.aurora = vec4(au.offsetKm, au.intensity, au.halfWidthKm, std::fmod(time, 10000.0f));
         a.auroraAxis = vec4(0.0f, latitude_ >= 0.0f ? -1.0f : 1.0f, au.activity, auroraSettings.brightness);
     }
+    // Rainbows and halos (D-W28). Diamond dust: hard frost near the ground, humid, calm air without fog.
+    const float cold = w.temperature - w.lapseRate * (ground_ - datum_);
+    const float dust = smoothstep(-8.0f, -15.0f, cold) * smoothstep(0.5f, 0.75f, w.humidity) * smoothstep(6.0f, 2.0f, w.windSpeed);
+    a.optics = vec4(rainbowStrength, haloStrength, diamondDust * dust, 0.0f);
     // Ice and hoarfrost (D-W25).
     float any = 0.0f;
     for (int i = 0; i < FrostProfile::SIZE; ++i) {

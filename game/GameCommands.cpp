@@ -501,6 +501,8 @@ void Game::registerCommands() {
     c.bindFloat("sky.aurora", "Polarlicht: Staerke des Sonnensturms 0..1 (-1 = nach der Zeit)", sky_.auroraOverride, -1.0f, 1.0f);
     c.bindFloat("sky.latitude", "Breitengrad des Himmels (-100 = vom Ort): Sonne, Sterne, Polarlicht", sky_.latitudeOverride, -100.0f, 89.0f,
                 [this] { climateSampled_ = false; });
+    c.bindFloat("sky.rainbow", "Regenbogen: Staerke (0 = aus)", sky_.rainbowStrength, 0.0f, 5.0f);
+    c.bindFloat("sky.halo", "Lichtringe und Nebensonnen: Staerke (0 = aus)", sky_.haloStrength, 0.0f, 10.0f);
     c.bindFloat("aurora.brightness", "Polarlicht: Helligkeit", sky_.auroraSettings.brightness, 0.0f, 1.0f);
     c.bindFloat("render.animTime", "Animationszeit von Himmel und Wolken in s (-1 = echte Zeit; Skripte: 0)", animTime_, -1.0f, 1e6f);
     c.bindBool("render.lanternAuto", "Laterne automatisch (Nacht, Hoehlen)", lanternAuto_);
