@@ -22,6 +22,7 @@ struct Locomotion {
     float accelGround = 14.0f, accelAir = 2.5f, accelLiquid = 4.0f, accelFly = 10.0f; // 1/s (exponential approach)
     float liquidSpeed = 0.6f; // speed factor in liquid
     float groundSpeed = 1.0f; // speed factor from the ground, set each frame by the game (deep snow, D-W10)
+    float iceGrip = 0.12f;    // share of accelGround on bare ice, set each frame by the game (snow gives grip, D-W25)
     float swimSpeed = 2.5f;   // m/s upwards when paddling
 };
 

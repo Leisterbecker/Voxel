@@ -20,7 +20,7 @@ int main() {
 #ifdef OLD_CTOR
     WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), mats, st, vs, levels);
 #else
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), mats, st, vs, levels);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), mats, st, vs, levels);
 #endif
     std::vector<dvec2> places = {{0, 0}, {-667.2, -1485.9}, {215.3, -1383.2}};
     for (auto p : places) gen.surfaceAt(p.x / vs, p.y / vs);

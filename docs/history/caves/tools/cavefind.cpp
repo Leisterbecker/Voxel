@@ -26,7 +26,7 @@ int main(int argc, char** argv) {
     const int levels = settings["world"].value("levels", 6);
     MaterialRegistry mats; mats.loadFromJson(loadAsset("materials.json"));
     StructureLibrary st; st.load(loadAsset("structures.json"), mats, levels, vs);
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), mats, st, vs, levels);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), mats, st, vs, levels);
     struct Best { int score = 0, air = 0; dvec3 pos; float depth = 0; };
     std::map<std::pair<int, int>, Best> best;
     std::mutex m;

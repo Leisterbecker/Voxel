@@ -20,6 +20,8 @@ enum MaterialFlags : u32 {
     MAT_FOAM = 1u << 5,  // churning foam: flickers (rendering, D-R10)
     MAT_BLADES = 1u << 7,    // plant voxels drawn as thin blades near the camera (rendering, D-R17)
     MAT_DECIDUOUS = 1u << 6, // leaves that drop in autumn: a foliage window over the year (rendering, D-R12)
+    MAT_FREEZES = 1u << 8, // still water: a sheet of ice in frost (D-W25)
+    MAT_FLOWS = 1u << 9,   // flowing water: freezes later and thinner (D-W25)
 };
 
 struct MaterialDef {

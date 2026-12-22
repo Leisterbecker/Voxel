@@ -85,7 +85,7 @@ std::shared_ptr<const PlanetMap> sharedPlanet(const nlohmann::json& def, int see
 } // namespace
 
 WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& biomes, const nlohmann::json& caves,
-                               const MaterialRegistry& materials, const StructureLibrary& structures, float voxelSize,
+                               const nlohmann::json& underwater, const MaterialRegistry& materials, const StructureLibrary& structures, float voxelSize,
                                int levels)
     : mats_(materials), structures_(structures), voxelSize_(voxelSize), levels_(levels) {
     const float toVox = 1.0f / voxelSize;
@@ -331,6 +331,8 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     }
 
     water_ = mats_.id("water");
+    waterFlow_ = mats_.id("water_flow");
+    waterWarm_ = mats_.id("water_warm");
     timberMat_ = mats_.id("timber_dark");
     rimMat_ = mats_.id("stone");
     mossMat_ = mats_.id("moss");
@@ -346,8 +348,6 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     }
     {
         const auto hy = wg.value("hydrology", nlohmann::json::object());
-        riverbedMat_ = mats_.id(hy.value("riverbedMaterial", std::string("gravel")));
-        lakebedMat_ = mats_.id(hy.value("lakebedMaterial", std::string("dirt")));
         shoreHeight_ = hy.value("shoreHeight", 1.0f) * toVox;
         bogPoolDepth_ = hy.value("bogPoolDepth", 0.35f) * toVox;
         bogPoolSlope_ = hy.value("bogPoolSlope", 0.1f);
@@ -407,7 +407,6 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         s.elevation = readRange(b, "elevation", s.elevation) * toVox;
         s.surface = mats_.id(b.at("surface").get<std::string>());
         s.subsurface = mats_.id(b.value("subsurface", "dirt"));
-        s.underwater = mats_.id(b.value("underwater", "sand"));
         s.cliff = mats_.id(b.value("cliff", "stone"));
         s.cliffSlope = b.value("cliffSlope", cliffSlope_);
         s.path = mats_.id(b.value("path", "path"));
@@ -585,6 +584,9 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                   sc.tempAmp, sc.precip, sc.elevation + (sc.tempMean + sc.tempAmp - treelineWarm_) / planet_->lapseRate(),
                   sc.elevation + (sc.tempMean + sc.tempAmp - snowWarm_) / planet_->lapseRate());
     }
+
+    // Below the water surface (Underwater.cpp, underwater.json).
+    loadUnderwater(underwater);
 
     // Caves and underground biomes (Caves.cpp, caves.json).
     loadCaves(caves, biomeIndex);
@@ -2195,12 +2197,13 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
             }
             else if (col->slope[ci] > biome.cliffSlope) surfaceMat = subMat = biome.cliff;
             const float strataWarp = col->strata[ci] * biome.strataThickness * 1.5f;
+            const MaterialId water = waterOf(*col, ci);
             for (int y = 0; y < N; ++y) {
                 const float wy = yMin + (static_cast<float>(y) + 0.5f) * step;
                 MaterialId m;
                 if (wy >= h) {
-                    m = wy < col->water[ci] ? water_ : AIR;
-                    if (m == water_ && col->foam[ci] > 0 && wy + step >= col->water[ci] &&
+                    m = wy < col->water[ci] ? water : AIR;
+                    if (m == water && col->foam[ci] > 0 && wy + step >= col->water[ci] &&
                         (hash3(origin.x + x * step, static_cast<i64>(wy), origin.z + z * step, 0xF0A3) & 255) < col->foam[ci])
                         m = foamMat_; // foam on the plunge pool (D-G13)
                     else if (m == AIR && wy < col->curtain[ci] && fallMat_ != AIR) {

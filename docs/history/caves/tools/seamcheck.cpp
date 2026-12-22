@@ -21,7 +21,7 @@ int main(int argc, char** argv) {
     const int n = argc > 3 ? atoi(argv[3]) : 14;
     MaterialRegistry mats; mats.loadFromJson(loadAsset("materials.json"));
     StructureLibrary st; st.load(loadAsset("structures.json"), mats, 6, 0.1f);
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), mats, st, 0.1f, 6);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), mats, st, 0.1f, 6);
     const float top = gen.surfaceAt(X, Z).height;
     long border[3] = {}, middle[3] = {}, colB[3] = {}, colM[3] = {};
     long differ = 0, total = 0;
