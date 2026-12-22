@@ -2500,85 +2500,155 @@ void buildButterfly(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Whales and dolphins (D-C30), `appearance.kind`: "porpoise" (harbour porpoise, 1.6 m, blunt head, small triangular
-// fin, dark grey back), "dolphin" (bottlenose, 2.8 m, short beak, tall curved fin, grey with a paler flank) or
-// "humpback" (12 m, black with a white throat and belly with pleats, knobbly head, small fin on a hump, very long white
-// flippers, broad flukes, and a blow). Parts stay under 64 voxels per axis: front body, rear (tail stock), flukes,
-// flippers, blow; the tail beats up and down. Calves are shorter and rounder.
+// Whales, dolphins and sharks (D-C30, D-C31), `appearance.kind`:
+//   whales (body "cetacean", flukes beat up and down): "porpoise" 1.6 m, "dolphin" 2.8 m (beak, tall curved fin),
+//   "humpback" 13.5 m (white throat pleats, knobs, hump fin, very long white flippers, bushy blow), "blue" 27 m (slender,
+//   mottled blue-grey, tiny fin far back, tall slender blow), "fin" 20 m (slender, grey, white right jaw, small curved fin),
+//   "sperm" 16 m (huge blunt box head, wrinkled dark skin, low hump, blow angled forward and left), "orca" 7 m (black and
+//   white, eye patch, grey saddle, bulls with a tall straight fin);
+//   sharks (body "shark", caudal fin upright, beats sideways): "basking" 9 m (gaping mouth, gill slits round the head,
+//   big fin at the surface), "white" 5.5 m (grey over white, black fin tips, crescent tail), "blueshark" 3 m (indigo and
+//   bright blue, long pectoral fins, long upper tail lobe).
+// The trunk is a chain of parts (body, rear, rear2, rear3) short enough for the 64-voxel limit of instance models; then
+// flukes or caudal fin, flippers or pectorals, and the blow, which grows while surfacing.
 // ---------------------------------------------------------------------------------------------------------------
 void buildCetacean(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
     const auto& a = sp.appearance;
     const std::string kind = a.value("kind", "porpoise");
-    const bool hump = kind == "humpback", dolph = kind == "dolphin";
+    const bool shark = sp.body == "shark";
+    const bool hump = kind == "humpback", dolph = kind == "dolphin", blueW = kind == "blue", finW = kind == "fin", sperm = kind == "sperm",
+               orca = kind == "orca", basking = kind == "basking", whiteS = kind == "white", blueS = kind == "blueshark";
     const bool calf = age == Age::Baby;
     const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
-    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 0.97f : 1.03f);
-    const float L = a.value("length", 1.6f);           // m, nose to fluke notch
-    const float R = L * (hump ? 0.13f : dolph ? 0.11f : 0.125f) * (calf ? 1.12f : 1.0f); // max body radius
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (orca || sperm ? (male ? 1.1f : 0.9f) : male ? 0.97f : 1.03f);
+    const float L = a.value("length", 1.6f);
+    const float R = L * a.value("girth", 0.12f) * (calf ? 1.12f : 1.0f);
+    const float vox = sp.modelVoxel;
     Palette& pal = d.m.palette;
     const u16 back = pal.add(pickColor(a, "back", rng, 0.04f), 0.06f);
     const u16 flank = pal.add(pickColor(a, "flank", rng, 0.04f), 0.06f);
     const u16 belly = pal.add(pickColor(a, "belly", rng, 0.04f), 0.05f);
     const u16 eye = pal.add(pickColor(a, "eye", rng, 0.02f), 0.03f);
     const u16 blowC = pal.add(pickColor(a, "blow", rng, 0.02f), 0.04f);
+    const u16 mark = pal.add(pickColor(a, "mark", rng, 0.03f, "#e8e8e4"), 0.04f);
+    const u16 dark = pal.add(pickColor(a, "dark", rng, 0.03f, "#101010"), 0.04f);
     const u16 knob = pal.add(pickColor(a, "back", rng, 0.04f) * 0.8f, 0.05f);
     const u64 ns = hashCombine(seed, 0xCE7);
-    const float zNose = -0.5f * L, zEnd = 0.42f * L; // body runs nose .. fluke base
+    const float zNose = -0.5f * L, zEnd = (shark ? 0.4f : 0.42f) * L; // trunk: nose .. tail base
+    auto tOf = [&](float z) { return (z - zNose) / (zEnd - zNose); };
     auto radius = [&](float z) {
-        const float t = (z - zNose) / (zEnd - zNose);
+        const float t = tOf(z);
         if (t < 0 || t > 1) return 0.0f;
-        float r = t < 0.32f ? std::sqrt(t / 0.32f) : 1.0f - 0.88f * std::pow((t - 0.32f) / 0.68f, 1.25f);
-        if (dolph && t < 0.07f) r = 0.28f + 0.4f * t / 0.07f; // the beak
+        float r;
+        if (shark) {
+            r = t < 0.28f ? std::pow(t / 0.28f, basking ? 0.35f : 0.6f) : t < 0.45f ? 1.0f : 1.0f - 0.86f * std::pow((t - 0.45f) / 0.55f, 1.1f);
+            if (basking && t < 0.28f) r = std::max(r, 0.6f);
+        } else if (sperm) {
+            r = t < 0.34f ? 0.95f * (t < 0.05f ? 0.8f + 0.2f * t / 0.05f : 1.0f) : 1.0f - 0.9f * std::pow((t - 0.34f) / 0.66f, 1.2f); // the box head, rounded front
+        } else {
+            const float peak = blueW || finW ? 0.38f : 0.32f;
+            r = t < peak ? std::sqrt(t / peak) : 1.0f - 0.88f * std::pow((t - peak) / (1.0f - peak), 1.25f);
+            if (dolph && t < 0.07f) r = 0.28f + 0.4f * t / 0.07f; // the beak
+        }
         return R * std::max(r, 0.06f);
     };
+    // Dorsal fin: position (z), height, half length, curved back.
+    float fz = -0.04f * L, fh = 0.07f * L, fl = 0.09f * L;
+    bool falcate = false, finOn = !hump && !sperm;
+    if (dolph) fh = 0.12f * L, fl = 0.11f * L, falcate = true;
+    if (blueW) fz = 0.26f * L, fh = 0.012f * L, fl = 0.03f * L, falcate = true;
+    if (finW) fz = 0.2f * L, fh = 0.03f * L, fl = 0.04f * L, falcate = true;
+    if (orca) fz = -0.05f * L, fh = (male ? 0.24f : 0.13f) * L, fl = 0.1f * L, falcate = !male;
+    if (shark) fz = -0.07f * L, fh = (basking ? 0.13f : blueS ? 0.07f : 0.1f) * L, fl = 0.09f * L, falcate = true;
+    if (calf) fh *= 0.7f;
+    auto finAt = [&](vec3 p) {
+        if (!finOn) return false;
+        const float h = (p.y - radius(fz) * 0.8f) / fh;
+        if (h < 0 || h > 1 || std::abs(p.x) > R * 0.1f * (1.0f - h) + 0.5f * vox) return false;
+        const float lead = fz - fl * (1.0f - h) + (falcate ? fl * 0.9f * h * h : 0.0f);
+        const float trail = fz + fl * (falcate ? 0.4f + 0.6f * h * h : (1.0f - h) * 0.6f);
+        return p.z >= lead && p.z <= trail;
+    };
     auto skin = [&](vec3 p, float r) -> u16 {
-        const float v = p.y / std::max(r, 1e-4f);
+        const float v = p.y / std::max(r, 1e-4f), t = tOf(p.z), side = std::abs(p.x) / std::max(r, 1e-4f);
+        if (shark) {
+            if (basking && t < 0.03f && std::abs(v) < 0.7f) return dark; // the gaping mouth
+            const bool gills = basking ? (t > 0.1f && t < 0.24f && std::fmod((t - 0.1f) / 0.028f, 1.0f) < 0.25f)
+                                       : (t > 0.17f && t < 0.25f && side > 0.6f && v > -0.4f && v < 0.3f && std::fmod((t - 0.17f) / 0.017f, 1.0f) < 0.3f);
+            if (gills) return basking ? mark : dark;
+            if (whiteS) return v > -0.15f + 0.1f * std::sin(t * 20.0f) ? back : belly; // sharp line, a little wavy
+            if (blueS) return v > 0.35f ? back : v > -0.35f ? flank : belly;
+            return valueNoise3(p * (8.0f / L), ns) > 0.62f ? flank : back; // basking: mottled
+        }
         if (hump) {
             if (v < -0.35f && p.z < 0.05f * L) return (static_cast<int>(std::floor(p.x / (0.05f * L))) & 1) ? belly : flank; // throat pleats
             if (v < -0.55f) return belly;
             if (v > 0.55f && p.z < -0.3f * L && valueNoise3(p * (6.0f / L * 12.0f), ns) > 0.62f) return knob; // knobs on the head
             return back;
         }
+        if (blueW) {
+            if (v < -0.55f) return belly;
+            return valueNoise3(p * (60.0f / L), ns) > 0.6f ? flank : back; // mottled
+        }
+        if (finW) {
+            if (t < 0.2f && p.x > 0 && v < -0.1f) return mark; // the white right lower jaw
+            return v < -0.4f ? belly : v < 0.1f ? flank : back;
+        }
+        if (sperm) {
+            if (t < 0.32f && v < -0.75f && side < 0.45f) return mark; // white lips of the narrow lower jaw
+            return valueNoise3(p * (25.0f / L), ns) > 0.6f ? knob : back; // wrinkled
+        }
+        if (orca) {
+            if (t > 0.1f && t < 0.19f && v > -0.05f && v < 0.45f && side > 0.55f) return mark; // eye patch
+            if (v < -0.45f && t < 0.75f) return belly;
+            if (t > 0.5f && t < 0.62f && v > 0.62f) return flank; // grey saddle behind the fin
+            if (t > 0.55f && t < 0.72f && v < -0.1f && v > -0.6f && side > 0.5f) return belly; // flank sweep
+            return back;
+        }
         if (v > 0.35f) return back;
         if (v > -0.3f) return dolph ? flank : (v > 0.0f ? back : flank);
         return belly;
     };
-    auto trunk = [&](Sculpt& b, float z0, float z1, float zOff) {
-        b.fill(vec3(-R * 1.1f, -R * 1.1f, z0 - zOff), vec3(R * 1.1f, R * 1.1f, z1 - zOff), [&](vec3 p) -> u16 {
-            const float r = radius(p.z + zOff);
-            if (r <= 0) return 0;
-            const float ry = r * (hump ? 0.9f : 0.95f);
-            return (p.x * p.x) / (r * r) + (p.y * p.y) / (ry * ry) <= 1.0f ? skin(vec3(p.x, p.y, p.z + zOff), r) : u16(0);
-        });
-    };
-    const float zSplit = 0.0f; // front | rear
-    {
-        Sculpt b(sp.modelVoxel, s, vec3(-R * 1.2f, -R * 1.2f, zNose - 0.02f * L), vec3(R * 1.2f, R * 1.3f, zSplit + 0.02f * L));
-        trunk(b, zNose, zSplit + 0.01f * L, 0.0f);
-        for (int side = -1; side <= 1; side += 2) // eyes low on the head, behind the mouth line
-            b.sphere(vec3(R * 0.62f * side, -R * 0.12f, zNose + 0.13f * L), std::max(R * 0.07f, sp.modelVoxel * 0.6f), solid(eye), false);
-        if (!hump) { // dorsal fin at mid-body: triangle (porpoise) or tall and curved back (dolphin)
-            const float fz = -0.04f * L, fh = (dolph ? 0.12f : 0.07f) * L * (calf ? 0.7f : 1.0f), fl = (dolph ? 0.11f : 0.09f) * L;
-            b.fill(vec3(-R * 0.15f, R * 0.5f, fz - fl), vec3(R * 0.15f, R + fh, fz + fl), [&](vec3 p) -> u16 {
-                const float h = (p.y - R * 0.8f) / fh;
-                if (h < 0 || h > 1 || std::abs(p.x) > R * 0.1f * (1.0f - h) + 0.5f * sp.modelVoxel) return 0;
-                const float lead = fz - fl * (1.0f - h) + (dolph ? fl * 0.9f * h * h : 0.0f);
-                const float trail = fz + fl * (dolph ? 0.4f + 0.6f * h * h : (1.0f - h) * 0.6f);
-                return p.z >= lead && p.z <= trail ? back : u16(0);
-            });
+    auto shape = [&](vec3 p) -> u16 { // world (unsegmented) coordinates
+        const float r = radius(p.z);
+        if (r > 0) {
+            const float ry = r * (hump ? 0.9f : shark ? 0.85f : 0.95f);
+            const bool head = sperm && tOf(p.z) < 0.34f; // the sperm whale's head: narrow and deep, rounded box
+            const float qx = p.x / (head ? r * 0.78f : r), qy = p.y / (head ? r * 1.02f : ry);
+            const bool inside = head ? std::pow(std::abs(qx), 2.8f) + std::pow(std::abs(qy), 2.8f) <= 1.0f : qx * qx + qy * qy <= 1.0f;
+            if (inside) return skin(p, r);
         }
-        d.add("body", b.build(), -1, vec3(0));
+        if (finAt(p)) return shark && whiteS && p.y > radius(fz) * 0.8f + fh * 0.85f ? dark : back;
+        if ((hump || sperm) && glm::length((p - vec3(0, radius(sperm ? 0.15f * L : 0.12f * L) * 0.85f, sperm ? 0.15f * L : 0.12f * L)) /
+                                           vec3(R * 0.12f, R * (sperm ? 0.18f : 0.32f), 0.05f * L)) <= 1.0f)
+            return back; // hump with a small fin (humpback) or the low hump (sperm whale)
+        return 0;
+    };
+    // Trunk chain: as many parts as the 64-voxel limit needs (at most 4).
+    const float segMax = 52.0f * vox / s;
+    const int nSeg = std::clamp(static_cast<int>(std::ceil((zEnd - zNose) / segMax)), 2, 4);
+    std::vector<float> zs(nSeg + 1);
+    for (int k = 0; k <= nSeg; ++k) zs[k] = zNose + (zEnd - zNose) * static_cast<float>(k) / static_cast<float>(nSeg);
+    const float yTop = std::max(R * 1.3f, finOn ? radius(fz) * 0.8f + fh + vox : 0.0f), pad = 2.0f * vox / s;
+    int last = -1;
+    for (int k = 0; k < nSeg; ++k) {
+        const float origin = k == 0 ? 0.0f : zs[k];
+        const float z0 = zs[k] - (k == 0 ? pad : 0.0f), z1 = zs[k + 1] + (k == nSeg - 1 ? pad : 0.0f);
+        Sculpt b(vox, s, vec3(-R * 1.25f, -R * 1.2f, z0 - origin - pad), vec3(R * 1.25f, yTop, z1 - origin + pad));
+        b.fill(vec3(-R * 1.25f, -R * 1.2f, z0 - origin), vec3(R * 1.25f, yTop, z1 - origin), [&](vec3 p) { return shape(vec3(p.x, p.y, p.z + origin)); });
+        if (k == 0)
+            for (int side = -1; side <= 1; side += 2) { // eyes low on the head
+                const float ez = zNose + (sperm ? 0.3f : shark ? 0.1f : 0.13f) * L;
+                b.sphere(vec3(radius(ez) * 0.72f * side, -R * (sperm ? 0.35f : 0.12f), ez), std::max(R * 0.07f, vox * 0.6f), solid(eye), false);
+            }
+        static const char* names[] = {"body", "rear", "rear2", "rear3"};
+        const float parentOrigin = k <= 1 ? 0.0f : zs[k - 1];
+        last = d.add(names[k], b.build(), k - 1, vec3(0, 0, origin - parentOrigin) * s);
     }
-    {
-        Sculpt r(sp.modelVoxel, s, vec3(-R * 1.1f, -R * 1.1f, -0.02f * L), vec3(R * 1.1f, R * 1.3f, zEnd + 0.02f * L));
-        trunk(r, zSplit, zEnd, 0.0f);
-        if (hump) // small fin on a hump, two thirds back
-            r.ellipsoid(vec3(0, radius(0.12f * L) * 0.85f, 0.12f * L), vec3(R * 0.12f, R * 0.32f, 0.05f * L), solid(back));
-        d.add("rear", r.build(), 0, vec3(0));
-    }
-    {
-        const float W = (hump ? 0.17f : 0.13f) * L, C = (hump ? 0.07f : 0.06f) * L; // half span, chord
-        Sculpt f(sp.modelVoxel, s, vec3(-W * 1.05f, -0.03f * L, -0.01f * L), vec3(W * 1.05f, 0.03f * L, C * 1.3f));
+    const float lastOrigin = zs[nSeg - 1];
+    if (!shark) { // flukes, flat
+        const float W = (hump ? 0.17f : blueW || finW ? 0.12f : sperm ? 0.14f : 0.13f) * L, C = (hump ? 0.07f : 0.06f) * L; // half span, chord
+        Sculpt f(vox, s, vec3(-W * 1.05f, -0.03f * L, -0.01f * L), vec3(W * 1.05f, 0.03f * L, C * 1.3f));
         f.fill(vec3(-W, -0.012f * L, 0), vec3(W, 0.012f * L, C * 1.2f), [&](vec3 p) -> u16 {
             const float u = std::abs(p.x) / W; // 0 at the notch .. 1 at the tip
             const float lead = C * 0.15f * u * u * 2.0f, trail = C * (1.0f - 0.85f * u * u) + C * 0.25f * u;
@@ -2586,37 +2656,63 @@ void buildCetacean(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age,
             if (hump && p.z > trail - C * 0.12f && valueNoise3(p * 30.0f, ns) > 0.5f) return 0; // ragged trailing edge
             return hump && p.y < 0 ? belly : back; // humpbacks: white undersides
         });
-        d.add("flukes", f.build(), 1, vec3(0, 0, zEnd) * s);
+        d.add("flukes", f.build(), last, vec3(0, 0, zEnd - lastOrigin) * s);
+    } else { // caudal fin, upright: upper lobe longer (blue shark: much longer), white shark nearly a crescent
+        const float Hu = (blueS ? 0.2f : 0.15f) * L, Hl = (whiteS ? 0.13f : blueS ? 0.06f : 0.09f) * L, C = (blueS ? 0.16f : 0.12f) * L;
+        auto inTri = [](vec2 p, vec2 a0, vec2 b0, vec2 c0) {
+            auto cr = [](vec2 u, vec2 v, vec2 w) { return (v.x - u.x) * (w.y - u.y) - (v.y - u.y) * (w.x - u.x); };
+            const float d1 = cr(a0, b0, p), d2 = cr(b0, c0, p), d3 = cr(c0, a0, p);
+            return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+        };
+        Sculpt f(vox, s, vec3(-0.03f * L, -Hl * 1.1f, -0.02f * L), vec3(0.03f * L, Hu * 1.1f, C * 1.1f));
+        f.fill(vec3(-R * 0.08f - vox, -Hl * 1.05f, 0), vec3(R * 0.08f + vox, Hu * 1.05f, C * 1.05f), [&](vec3 p) -> u16 {
+            const vec2 q(p.z, p.y);
+            const bool up = inTri(q, vec2(-0.02f * L, -0.03f * L), vec2(C, Hu), vec2(C * 0.42f, 0.0f));
+            const bool low = inTri(q, vec2(-0.02f * L, 0.03f * L), vec2(C * 0.8f, -Hl), vec2(C * 0.42f, 0.0f));
+            if (!up && !low) return 0;
+            return whiteS && (p.y > Hu * 0.85f || p.y < -Hl * 0.85f) ? dark : back;
+        });
+        d.add("caudal", f.build(), last, vec3(0, 0, zEnd - lastOrigin) * s);
     }
-    for (int side = -1; side <= 1; side += 2) {
+    for (int side = -1; side <= 1; side += 2) { // flippers (whales) or pectoral fins (sharks): flat blades
         const float x = static_cast<float>(side);
-        const float FL = (hump ? 0.31f : 0.14f) * L, FW = (hump ? 0.045f : 0.05f) * L;
+        const float FL = (hump ? 0.31f : shark ? (blueS ? 0.24f : 0.16f) : orca ? 0.15f : sperm ? 0.09f : blueW || finW ? 0.11f : 0.14f) * L;
+        const float FW = (hump ? 0.045f : shark ? 0.06f : orca ? 0.07f : 0.05f) * L;
+        const vec3 dir = shark ? glm::normalize(vec3(0.8f * x, -0.35f, 0.45f)) : glm::normalize(vec3(0.75f * x, -0.45f, 0.45f));
         const vec3 lo(x < 0 ? -FL * 1.05f : -FW * 1.5f, -FL * 0.7f, -FW * 1.5f), hi(x < 0 ? FW * 1.5f : FL * 1.05f, 0.04f * L, FL * 0.6f); // one side only (64-voxel limit)
-        Sculpt fl(sp.modelVoxel, s, lo, hi);
-        const vec3 dir = glm::normalize(vec3(0.75f * x, -0.45f, 0.45f));
-        const vec3 n = glm::normalize(glm::cross(dir, vec3(0, 0, 1))); // the thin axis: a flat blade
+        Sculpt fl(vox, s, lo, hi);
+        const vec3 n = glm::normalize(glm::cross(dir, vec3(0, 0, 1))); // the thin axis
         fl.fill(lo, hi, [&](vec3 p) -> u16 {
             const float t = glm::dot(p, dir) / FL;
             if (t < 0 || t > 1) return 0;
             const vec3 q = p - dir * (t * FL);
             const float thick = std::abs(glm::dot(q, n)), wide = glm::length(q - n * glm::dot(q, n));
-            if (thick > std::max(FW * 0.22f * (1.0f - 0.5f * t), sp.modelVoxel * 0.6f) || wide > FW * (1.0f - 0.55f * t)) return 0;
+            if (thick > std::max(FW * 0.22f * (1.0f - 0.5f * t), vox * 0.6f) || wide > FW * (1.0f - (orca ? 0.2f : 0.55f) * t)) return 0;
             if (hump && valueNoise3(p * 25.0f, ns) > 0.72f) return knob; // knobbly edge
+            if (whiteS && t > 0.8f) return dark; // black tips
             return hump ? belly : back;
         });
-        d.add(side < 0 ? "flipper_l" : "flipper_r", fl.build(), 0, vec3(R * 0.7f * x, -R * 0.45f, zNose + 0.2f * L) * s);
+        const float pz = zNose + (shark ? 0.27f : 0.2f) * L;
+        d.add(side < 0 ? "flipper_l" : "flipper_r", fl.build(), 0, vec3(radius(pz) * 0.7f * x, -R * 0.45f, pz) * s);
     }
-    if (hump) { // the blow: a bushy column of vapour above the blowhole, shown while surfacing
-        const float H = 0.25f * L;
-        Sculpt bw(sp.modelVoxel, s, vec3(-H * 0.4f, 0, -H * 0.4f), vec3(H * 0.4f, H * 1.05f, H * 0.4f));
-        bw.fill(vec3(-H * 0.4f, 0, -H * 0.4f), vec3(H * 0.4f, H, H * 0.4f), [&](vec3 p) -> u16 {
-            const float h = p.y / H, w = H * (0.06f + 0.3f * h * h);
-            if (glm::length(vec2(p.x, p.z)) > w || valueNoise3(p * (20.0f / H), ns) < 0.38f) return 0;
+    const float blowH = hump ? 0.25f : blueW ? 0.3f : finW ? 0.25f : sperm ? 0.2f : 0.0f;
+    if (blowH > 0 && !calf) { // the blow: vapour above the blowhole while surfacing; bushy, tall and slender, or slanted (sperm whale)
+        const float H = blowH * L, width = hump ? 0.3f : sperm ? 0.25f : 0.14f;
+        const float bz = sperm ? zNose + 0.02f * L : zNose + 0.12f * L;
+        const vec3 lean = sperm ? vec3(-0.45f, 0, -0.6f) : vec3(0); // forward and to the left
+        const float bx = H * (0.06f + width) + vox, lx = std::abs(lean.x) * H, lz = std::abs(lean.z) * H;
+        const vec3 lo(-bx - lx, 0, -bx - lz), hi(bx, H, bx); // leans only forward (-z) and left (-x)
+        Sculpt bw(vox, s, lo, hi + vec3(0, 0.05f * H, 0));
+        bw.fill(lo, hi, [&](vec3 p) -> u16 {
+            const float h = p.y / H, w = H * (0.05f + width * h * h);
+            const vec3 c = lean * p.y;
+            if (glm::length(vec2(p.x - c.x, p.z - c.z)) > w || valueNoise3(p * (20.0f / H), ns) < 0.38f) return 0;
             return blowC;
         });
-        d.add("blow", bw.build(), 0, vec3(0, radius(zNose + 0.12f * L) * 0.9f, zNose + 0.12f * L) * s);
+        d.add("blow", bw.build(), 0, vec3(sperm ? -R * 0.4f : 0.0f, radius(bz) * 0.9f, bz) * s);
     }
-    d.m.label = calf ? "Kalb" : age == Age::Juvenile ? "Jungtier" : male ? "Bulle" : "Kuh";
+    if (shark) d.m.label = calf ? "Neugeborenes" : age == Age::Juvenile ? "Jungtier" : male ? "Maennchen" : "Weibchen";
+    else d.m.label = calf ? "Kalb" : age == Age::Juvenile ? "Jungtier" : male ? "Bulle" : "Kuh";
 }
 
 void buildRemains(Draft& d, const SpeciesDef& sp, Rng& rng) {
@@ -2786,7 +2882,7 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
         else if (sp.body == "firefly") buildFirefly(d, sp, rng, male, age, vs);
         else if (sp.body == "bee" || sp.body == "bumblebee") buildBee(d, sp, rng, male, age, vs);
         else if (sp.body == "butterfly") buildButterfly(d, sp, rng, male, age, vs);
-        else if (sp.body == "cetacean") buildCetacean(d, sp, rng, male, age, vs);
+        else if (sp.body == "cetacean" || sp.body == "shark") buildCetacean(d, sp, rng, male, age, vs);
         else if (sp.body == "hedgehog") buildHedgehog(d, sp, rng, male, age, vs);
         else if (sp.body == "badger") buildBadger(d, sp, rng, male, age, vs);
         else throw std::runtime_error("creatures.json: unbekannter Koerperbau '" + sp.body + "' bei " + sp.id);
@@ -3477,14 +3573,23 @@ void poseButterfly(const CreatureModel& m, const AnimState& an, std::vector<Part
 }
 
 void poseCetacean(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
-    // The tail stock and flukes beat up and down (the front swings a little against them); flippers steer; the blow
-    // grows from the blowhole while surfacing (an.time 0..1).
-    const float amp = 0.2f + 0.25f * std::clamp(an.speed / 3.0f, 0.0f, 1.0f), b = std::sin(an.phase);
-    if (const int r = m.find("rear"); r >= 0) p[static_cast<size_t>(r)].r = rx(0.22f * amp * b);
-    if (const int f = m.find("flukes"); f >= 0) p[static_cast<size_t>(f)].r = rx(0.6f * amp * std::sin(an.phase - 0.8f));
-    if (const int c = m.find("body"); c >= 0) p[static_cast<size_t>(c)].r = rx(an.bodyPitch - 0.06f * amp * b);
+    // A wave runs down the trunk chain to the tail: up and down for whales (flukes), sideways for sharks (upright caudal fin).
+    // Flippers steer; the blow grows from the blowhole while surfacing (an.time 0..1).
+    const bool sideways = m.find("caudal") >= 0;
+    const float amp = 0.2f + 0.25f * std::clamp(an.speed / 3.0f, 0.0f, 1.0f);
+    auto bend = [&](float a) { return sideways ? ry(a) : rx(a); };
+    const char* chain[] = {"rear", "rear2", "rear3", sideways ? "caudal" : "flukes"};
+    float k = 0.22f;
+    for (int i = 0; i < 4; ++i) {
+        const int part = m.find(chain[i]);
+        if (part < 0) continue;
+        const bool tail = i == 3;
+        p[static_cast<size_t>(part)].r = bend((tail ? 0.6f : k) * amp * std::sin(an.phase - 0.6f * static_cast<float>(i + 1)));
+        k += 0.08f;
+    }
+    if (const int c = m.find("body"); c >= 0) p[static_cast<size_t>(c)].r = rx(an.bodyPitch) * bend(-0.06f * amp * std::sin(an.phase));
     for (const char* n : {"flipper_l", "flipper_r"})
-        if (const int f = m.find(n); f >= 0) p[static_cast<size_t>(f)].r = rx(0.1f * std::sin(an.phase * 0.5f));
+        if (const int f = m.find(n); f >= 0) p[static_cast<size_t>(f)].r = rx(sideways ? 0.0f : 0.1f * std::sin(an.phase * 0.5f));
     if (const int w = m.find("blow"); w >= 0) p[static_cast<size_t>(w)].scale = vec3(std::clamp(an.time, 0.0f, 1.0f));
 }
 
@@ -3684,7 +3789,7 @@ void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& 
     else if (sp.body == "firefly") poseFirefly(m, an, p);
     else if (sp.body == "bee" || sp.body == "bumblebee") poseBee(m, an, p);
     else if (sp.body == "butterfly") poseButterfly(m, an, p);
-    else if (sp.body == "cetacean") poseCetacean(m, an, p);
+    else if (sp.body == "cetacean" || sp.body == "shark") poseCetacean(m, an, p);
     out.resize(m.parts.size());
     const float toVox = 1.0f / m.voxel;
     for (size_t i = 0; i < m.parts.size(); ++i) {
