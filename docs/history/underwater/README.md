@@ -19,5 +19,9 @@ Das nächste Meer liegt ≈ 320 km vom Start (Richtung SO, Badlands-Küste, flac
 Becken bis −600 m). Umsetzung bei worldgen.
 - `seafind.cpp`, `seaprof.cpp`: Meeresorte je Grund-Charakter, Tiefenprofil vor dem Start. `uwfinds.cpp x z r`: Fundorte.
   `matcount.cpp x y z r`: Wrack-/Ruinenmaterialien um einen Punkt.
+- Warmes Meer (D-U7): `warmfind.cpp T [n]` warme Flachküsten (Wassertemperatur ≥ T °C) nach Entfernung vom Start;
+  `seanear.cpp x z r dMin dMax [step]` Meeresorte je Charakter um einen Punkt; `sealine.cpp x0 z0 x1 z1 step`
+  Tiefenprofil mit Charakter; `seahash.cpp` Hash über den E2-Streifen vor dem Start (Nachweis: kühles Meer unverändert);
+  `reefcount.cpp x y z R` Riffmaterialien um einen Punkt.
 
 Übergaben: `handoff-2026-12-22.md` (erste Sitzung, E0–E3).

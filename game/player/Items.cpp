@@ -46,6 +46,7 @@ ItemDef parseItem(const nlohmann::json& j) {
     it.kind = j.value("kind", it.kind);
     it.voxel = j.value("voxel", it.voxel);
     it.digSpeed = j.value("digSpeed", it.digSpeed);
+    it.stack = j.value("stack", (it.kind == "tool" || it.kind == "prop") ? 1 : 64);
     if (j.contains("hold")) it.hold = toVec3(j.at("hold"));
     // Named colors -> palette indices.
     std::vector<std::string> names;

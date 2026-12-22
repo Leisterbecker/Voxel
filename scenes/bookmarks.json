@@ -81,6 +81,16 @@
     {"name": "schiefertal", "pos": [22150, 600.4, -27850], "look": [-5, -4], "hour": 10.0, "note": "Enges Kerbtal im Schiefergebirge, 36 km nordoestlich (D-G32)"},
     {"name": "dolomitwand", "pos": [-67750, 1277.4, 211750], "look": [-90, 10], "hour": 10.0, "note": "Dolomitwand mit Tuermen, 220 km suedlich (D-G32)"},
     {"name": "granitdom", "pos": [12430, 1897.4, 267800], "look": [100, 16], "hour": 10.0, "note": "Kahler Granitdom mit Sturzbaechen, 268 km suedlich (D-G32)"},
-    {"name": "falten", "pos": [218380, 1864.7, 243450], "look": [-90, 14], "hour": 10.0, "note": "Gefalteter Schiefer in einer Felswand, 327 km suedoestlich (D-G32)"}
+    {"name": "falten", "pos": [218380, 1864.7, 243450], "look": [-90, 14], "hour": 10.0, "note": "Gefalteter Schiefer in einer Felswand, 327 km suedoestlich (D-G32)"},
+    {"name": "felsenstadt", "pos": [3941.5, 648.2, -12300], "look": [34, 12], "hour": 12.5, "note": "Gasse in der Felsenstadt (D-G33)"},
+    {"name": "felsburg", "pos": [-669.4, 965.7, -26698], "look": [0, 8], "hour": 12.5, "note": "Felsburg aus Wollsackbloecken im Granit, 27 km noerdlich (D-G33)"},
+    {"name": "blockmeer", "pos": [-233.8, 996.5, -26158], "look": [0, -14], "hour": 12.5, "note": "Blockmeer auf Granit (D-G33)"},
+    {"name": "maar", "pos": [-132490, 531.3, -30580], "look": [-45, -20], "hour": 12.5, "note": "Maar: runder Kratersee im Vulkanland, 136 km westlich (D-G33)"},
+    {"name": "vulkan", "pos": [-130800, 408.7, -30570], "look": [-45, 6], "hour": 12.5, "note": "Bewaldeter Vulkankegel (D-G33)"},
+    {"name": "basaltsaeulen", "pos": [-131278, 415.3, -30772], "look": [0, 14], "hour": 12.5, "note": "Basaltsaeulen am Hang (D-G33)"},
+    {"name":"saumriff","pos": [337745.0,2.5,633000.0],"look":[90.0,-35.0],"hour":12.0,"note":"Saumriff mit Riffdach, Riffkante und Sandrinnen, warmes Meer 730 km SO (D-U7)"},
+    {"name":"lagune","pos": [336800.0,-3.0,630075.0],"look":[90.0,-20.0],"hour":12.0,"note":"Lagune mit Korallensand und Seegras (D-U7)"},
+    {"name":"korallengarten","pos": [336456.0,-2.5,630000.0],"look":[90.0,-18.0],"hour":12.0,"note":"Korallengarten mit Fleckenriffen (D-U7)"},
+    {"name":"riffgrotte","pos": [337104.2,-9.0,632218.3],"look":[0.0,0.0],"hour":12.0,"note":"In einer Riffgrotte, Blick durch die Öffnung (D-U7)"}
   ]
 }

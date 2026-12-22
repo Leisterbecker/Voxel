@@ -15,5 +15,8 @@ bool generateUnderwater(const std::string& name, Rng& rng, const MaterialRegistr
 // Wrecks and sunken ruins (UnderwaterWrecks.cpp, D-U6), also "uw_" names; called by generateUnderwater.
 bool generateWreck(const std::string& name, Rng& rng, const MaterialRegistry& mats, const nlohmann::json& params,
                    float voxelSize, VoxelModel& out);
+// Corals, sponges and giant clams of the warm sea (UnderwaterReef.cpp, D-U7), also "uw_" names; called by generateWreck.
+bool generateReef(const std::string& name, Rng& rng, const MaterialRegistry& mats, const nlohmann::json& params,
+                  float voxelSize, VoxelModel& out);
 } // namespace generators
 } // namespace vox

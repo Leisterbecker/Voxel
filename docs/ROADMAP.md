@@ -246,7 +246,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [x] Landschaftsräume mit Charakter: Provinzen, Biomtausch, Artenmischung, Mikrobiome und Orte je Raum (D-G23)
   - [x] Bergland: Mittel- und Hochgebirge mit langen Hängen statt Zackenfelder (D-G24)
   - [x] Geologie-Provinzen (D-G32: Gesteinskarte, Schichten, Reliefstil)
-  - [ ] Einzelformen je Gestein (Dolinen, Wollsäcke, Blockmeere, Basaltsäulen, Maare, Felsenstädte, Drumlins)
+  - [x] Einzelformen je Gestein (D-G33: Dolinen, Felsburgen, Blockmeere, Basaltsäulen, Vulkankegel, Maare, Felsenstädte, Drumlins)
   - [ ] Catena
   - [ ] Mikrobiome mit Seltenheit und Größe
   - [x] Bestände: Mosaik mit vorherrschenden Arten, Urwald als Mikrobiom, uralte Bäume (D-G31)
@@ -372,8 +372,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [ ] Portalschreine (`docs/ideas/portalschreine.md`): Schrein als Anbieter, Auswahlmenü, Steine im Inventar, Teleport
 - [ ] Klettern und Leitern
 - [ ] Aussehen anpassen (Farben, Haare, Kleidung), Varianten für NPCs
-- [ ] Inventar: Gegenstände (`assets/items.json`), Stapel, Schnellleiste; Abbauen gibt Material, Bauen verbraucht es;
-      Werkzeuge bestimmen das Abbautempo
+- [x] Inventar (Stapel mit Zusatz, 24 Plätze, Fenster mit Tab, Werkzeug in die Hand) und Auswahlmenü (D-P4)
+- [ ] Schnellleiste; Abbauen gibt Material, Bauen verbraucht es; Werkzeuge bestimmen das Abbautempo; Speichern
 - [ ] Fähigkeiten durch Tun (`assets/skills.json`): Bergbau, Holzfällen, Bauen, Schwimmen, Klettern, Laufen
 
 ## Höhlen und Untergrund (Bereich caves, Zielbild `docs/ideas/hoehlen.md`)

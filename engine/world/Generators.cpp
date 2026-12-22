@@ -2128,6 +2128,129 @@ VoxelModel erratic(Ctx& c) {
     return b.build();
 }
 
+// Granite tor (Felsburg, Wollsackfelsen; D-G33): weathering along the joints leaves piles of rounded blocks, stacked like
+// wool sacks. A few pillars of different height side by side, some blocks tumbled at the foot.
+VoxelModel tor(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId rock = c.mat("stone", "granite"), rockAlt = c.mat("stoneAlt", "granite_dark");
+    const int pillars = static_cast<int>(std::lround(c.rangeParam("pillars", 2, 4)));
+    const float H = c.lenRange("height", 50, 110), W = c.lenRange("block", 16, 27); // design units; W = half width of a block
+    struct Block {
+        vec3 c, r;
+        float turn;
+    };
+    std::vector<Block> blocks;
+    float ext = 0.0f;
+    const float az0 = rng.range(0.0f, 2 * PI);
+    for (int i = 0; i < pillars; ++i) {
+        const float az = az0 + i * 2.4f, off = i == 0 ? 0.0f : W * rng.range(1.35f, 1.9f);
+        vec3 p(std::cos(az) * off, -W * 0.8f, std::sin(az) * off);
+        const float top = H * (i == 0 ? 1.0f : rng.range(0.35f, 0.85f));
+        float w = W * rng.range(0.9f, 1.15f);
+        while (p.y < top) {
+            const float hy = w * rng.range(0.34f, 0.62f);
+            blocks.push_back({p + vec3(0, hy, 0), {w * rng.range(0.92f, 1.15f), hy * 1.06f, w * rng.range(0.85f, 1.1f)}, rng.range(-0.35f, 0.35f)});
+            p.y += hy * 1.92f;
+            p.x += rng.range(-0.22f, 0.22f) * w, p.z += rng.range(-0.22f, 0.22f) * w;
+            w *= rng.range(0.88f, 1.06f);
+            if (rng.chance(0.12f)) break; // the top has fallen
+        }
+    }
+    for (int i = rng.rangeInt(3, 6); i > 0; --i) { // tumbled blocks
+        const float a = rng.range(0, 2 * PI), d = W * rng.range(2.6f, 3.6f), w = W * rng.range(0.35f, 0.7f);
+        blocks.push_back({vec3(std::cos(a) * d, w * 0.25f, std::sin(a) * d), {w, w * 0.65f, w * rng.range(0.7f, 1.0f)}, rng.range(0.0f, 3.0f)});
+    }
+    float topY = 0.0f, low = 0.0f;
+    for (const Block& k : blocks)
+        ext = std::max({ext, std::abs(k.c.x) + k.r.x * 1.25f, std::abs(k.c.z) + k.r.z * 1.25f, std::abs(k.c.x) + k.r.z * 1.25f, std::abs(k.c.z) + k.r.x * 1.25f}),
+        topY = std::max(topY, k.c.y + k.r.y), low = std::min(low, k.c.y - k.r.y);
+    const float footing = c.lenNum("footing", 25.0f); // the lowest blocks reach into the slope
+    const int ex = static_cast<int>(ext) + 3, ty = static_cast<int>(topY) + 4, by = static_cast<int>(-low + footing) + 2;
+    ModelBuilder b({-ex, -by, -ex}, {ex, ty, ex}, c.scale);
+    const u64 seed = rng.next();
+    for (size_t i = 0; i < blocks.size(); ++i) {
+        const Block& k = blocks[i];
+        const float ca = std::cos(k.turn), sa = std::sin(k.turn), rad = std::max(k.r.x, k.r.z) * 1.2f + 2.0f;
+        const bool ground = k.c.y - k.r.y < 0.0f; // footing below the lowest blocks
+        const vec3 lo(k.c.x - rad, ground ? -by : k.c.y - k.r.y - 2, k.c.z - rad), hi(k.c.x + rad, k.c.y + k.r.y + 3, k.c.z + rad);
+        b.field(lo, hi, [&](vec3 p) -> MaterialId {
+            vec3 d = p - k.c;
+            if (ground && d.y < 0.0f) d.y = std::min(d.y + footing * (k.r.x < W * 0.8f ? 0.25f : 1.0f), 0.0f);
+            const vec3 q = glm::abs(vec3(d.x * ca + d.z * sa, d.y, d.z * ca - d.x * sa) / k.r);
+            // Between a box and an ellipsoid: flat faces, well rounded edges.
+            const vec3 q2 = q * q;
+            const float e = q2.x * q.x + q2.y * q.y + q2.z * q.z;
+            if (e > 1.45f || e > 1.0f + 0.3f * valueNoise3(p * (1.6f / W), seed + i)) return AIR;
+            return valueNoise3(p * 0.16f, seed + 77) > 0.35f ? rockAlt : rock;
+        });
+    }
+    Crust cr;
+    cr.lichen = c.mat("lichen", "lichen"), cr.lichen2 = c.mat("lichenAlt", "lichen_yellow"), cr.moss = c.mat("moss", "moss");
+    cr.lichenAmount = c.num("lichenAmount", 0.3f), cr.mossAmount = c.num("mossAmount", 0.25f);
+    weatherSurface(b, ivec3(-ex, -2, -ex), ivec3(ex, ty, ex), cr, rng.next());
+    return b.build();
+}
+
+// Basalt columns (D-G33): cooling lava cracks into six-sided columns. A bank of them, tallest at the back, broken off in
+// steps towards the front (-Z), with stumps and fallen pieces before it.
+VoxelModel basaltColumns(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId rock = c.mat("stone", "basalt_grey"), dark = c.mat("stoneDark", "basalt"), light = c.mat("stoneLight", "stone_dark");
+    const float H = c.lenRange("height", 60, 130), wide = c.lenRange("width", 60, 110), deep = c.lenRange("depth", 35, 60);
+    const float pitch = c.lenRange("column", 5.5f, 8.0f); // across the flats
+    const float footing = c.lenNum("footing", 40.0f);
+    const vec2 lean(rng.range(-0.07f, 0.07f), rng.range(-0.02f, 0.1f));
+    const u64 seed = rng.next();
+    const int ex = static_cast<int>(wide + H * 0.1f) + 8, ez = static_cast<int>(deep + H * 0.1f) + 10, ty = static_cast<int>(H * 1.15f) + 6;
+    ModelBuilder b({-ex, -static_cast<int>(footing), -ez}, {ex, ty, ez}, c.scale);
+    const float hx = pitch * 0.8660254f; // spacing of the hexagon rows along X
+    // Height of the column (i, j), 0 = none.
+    auto columnTop = [&](int i, int j, vec2 at) {
+        const float r = hashToFloat(hash2(i, j, seed));
+        const float ax = std::abs(at.x) / wide, az = at.y / deep; // az: -1 front .. 1 back
+        const float edge = ax * ax + 0.25f * az * az + 0.18f * valueNoise3(vec3(at.x, 0, at.y) * 0.05f, seed + 3);
+        if (edge > 0.95f) return 0.0f;
+        const float step = std::floor((az * 0.5f + 0.5f) * 4.0f + 0.9f * r) / 4.0f; // broken off in terraces
+        return H * std::clamp(0.12f + 0.95f * step, 0.08f, 1.0f) * (1.0f - 0.55f * std::pow(ax, 3.0f)) * (0.93f + 0.12f * r);
+    };
+    b.field(vec3(-ex, -footing, -ez), vec3(ex, ty, ez), [&](vec3 p) -> MaterialId {
+        const vec2 q = vec2(p.x, p.z) - lean * p.y;
+        // Nearest hexagon centre; the second nearest gives the distance to the joint.
+        const int i0 = static_cast<int>(std::lround(q.x / hx));
+        float d1 = 1e9f, d2 = 1e9f;
+        int bi = 0, bj = 0;
+        vec2 bc(0);
+        for (int i = i0 - 1; i <= i0 + 1; ++i) {
+            const float zo = (i & 1) ? pitch * 0.5f : 0.0f;
+            const int j0 = static_cast<int>(std::lround((q.y - zo) / pitch));
+            for (int j = j0 - 1; j <= j0 + 1; ++j) {
+                const vec2 at(i * hx, j * pitch + zo);
+                const float d = glm::length(q - at);
+                if (d < d1) d2 = d1, d1 = d, bi = i, bj = j, bc = at;
+                else if (d < d2) d2 = d;
+            }
+        }
+        const float top = columnTop(bi, bj, bc);
+        if (top <= 0.0f || p.y > top) return AIR;
+        const u64 k = hash2(bi, bj, seed + 1);
+        if (d2 - d1 < 1.15f) return p.y > top - 1.0f ? AIR : dark; // joints: dark lines, notched at the top
+        // Cross joints every ~1.2 m, at another height in every column.
+        const float cross = p.y / 12.0f + hashToFloat(k);
+        if (cross - std::floor(cross) < 0.07f) return dark;
+        return hashToFloat(hashCombine(k, 2)) < 0.25f ? light : rock;
+    });
+    for (int i = rng.rangeInt(4, 9); i > 0; --i) { // fallen pieces of columns
+        const float x = rng.range(-wide * 0.8f, wide * 0.8f), z = -deep * rng.range(0.95f, 1.12f), a = rng.range(0, PI), len = pitch * rng.range(0.8f, 2.2f);
+        const vec3 d(std::cos(a) * len, 0, std::sin(a) * len), at(x, pitch * 0.25f, z);
+        b.capsule(at - d * 0.5f, at + d * 0.5f, pitch * 0.45f, pitch * 0.45f, rng.chance(0.5f) ? rock : dark);
+    }
+    Crust cr;
+    cr.lichen = c.mat("lichen", "lichen"), cr.moss = c.mat("moss", "moss");
+    cr.lichenAmount = c.num("lichenAmount", 0.12f), cr.mossAmount = c.num("mossAmount", 0.3f);
+    weatherSurface(b, ivec3(-ex, 0, -ez), ivec3(ex, ty, ez), cr, rng.next());
+    return b.build();
+}
+
 // Layered rock: material by height band (strata), bands wavy and of varying thickness.
 struct Strata {
     std::vector<MaterialId> bands;
@@ -3082,6 +3205,7 @@ const std::unordered_map<std::string, GenFn>& registry() {
         {"wall_ruin", wallRuin},           {"ruin_small", ruinSmall},
         {"reeds", reeds},                  {"lily_pads", lilyPads},       {"waterweed", waterweed},
         {"shells", shells},                {"snag", snag},
+        {"tor", tor},                      {"basalt_columns", basaltColumns},
         {"erratic", erratic},              {"rock_arch", rockArch},       {"rock_needle", rockNeedle},
         {"hunting_stand", huntingStand},   {"charcoal_site", charcoalSite},
         {"hermitage", hermitage},          {"farmstead", farmstead},
