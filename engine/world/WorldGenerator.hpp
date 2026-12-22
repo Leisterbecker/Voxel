@@ -622,8 +622,8 @@ private:
         float pad = 0, padBlend = 0, padGrass = 1.0f;
         int face = 0;               // model front (-Z) faces: 0 random, 1 downhill, 2 open land, 3 what `seek` found
         // Places that look for their spot (D-G35): from the random point in the cell to the highest ground, to the bank
-        // of a stream or to the edge of a track within `seekRadius`; no such spot = no place.
-        enum class Seek { None, Summit, Stream, Track } seek = Seek::None;
+        // of a stream, to the edge of a track or to the gentlest dry ground (`seekGap` = its radius) within `seekRadius`; no such spot = no place.
+        enum class Seek { None, Summit, Stream, Track, Flat } seek = Seek::None;
         double seekRadius = 0;      // voxels
         float seekGap = 0;          // voxels between the anchor and the bank / track
         float prominence = 0;       // summit: voxels above the mean ground at `seekRadius`

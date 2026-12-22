@@ -659,7 +659,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                 if (face != "random" && d.face == 0) throw std::runtime_error("pointsOfInterest: unknown face '" + face + "'");
             }
             d.cellSize = p.at("cellSize").get<double>() * toVox;
-            d.chance = p.value("chance", 0.5f);
+            d.chance = p.value(planet_ && p.contains("planetChance") ? "planetChance" : "chance", 0.5f);
             for (const auto& b : p.at("biomes")) d.biomes.push_back(biomeIndex(b.get<std::string>()));
             if (p.contains("rocks")) {
                 d.needsRock = true;
@@ -684,7 +684,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                 const auto& sk = p["seek"];
                 const std::string what = sk.at("what").get<std::string>();
                 d.seek = what == "summit" ? PoiDef::Seek::Summit : what == "stream" ? PoiDef::Seek::Stream
-                       : what == "track" ? PoiDef::Seek::Track : PoiDef::Seek::None;
+                       : what == "track" ? PoiDef::Seek::Track : what == "flat" ? PoiDef::Seek::Flat : PoiDef::Seek::None;
                 if (d.seek == PoiDef::Seek::None) throw std::runtime_error("pointsOfInterest: unknown seek '" + what + "'");
                 d.seekRadius = sk.at("radius").get<double>() * toVox;
                 d.seekGap = sk.value("gap", 0.0f) * toVox;
@@ -714,7 +714,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             }
             if (d.path > 0 || d.lane) pathPoiTypes_.push_back(static_cast<int>(poiDefs_.size()));
             for (int si : d.structures) d.reach = std::max(d.reach, static_cast<double>(structures.get(si).radiusMeters) * toVox);
-            d.reach += d.spread + d.seekRadius + d.seekGap + std::max(d.reserve, d.clear.x) + d.pad + d.padBlend + d.path + 16.0;
+            d.reach += d.spread + d.seekRadius + d.seekGap + std::max(d.reserve, d.clear.x) + d.pad + d.padBlend + d.path + d.clear.x * 2.3 + 16.0;
             if (d.spread * 2.0 > d.cellSize) throw std::runtime_error("pointsOfInterest: spread must be at most half the cellSize");
             if (d.pad > 0 && !p.contains("lane") && (d.count.x != 1 || d.count.y != 1)) throw std::runtime_error("pointsOfInterest: a pad needs a single member");
             if (d.pad > 0) padPoiTypes_.push_back(static_cast<int>(poiDefs_.size()));
@@ -1752,6 +1752,25 @@ bool WorldGenerator::seekPoi(const PoiDef& d, i64 cellX, i64 cellZ, double& x, d
         x = p.x, z = p.y;
         return best - around >= d.prominence;
     }
+    if (d.seek == PoiDef::Seek::Flat) {
+        // Of points on a spiral the one with the least relief around it; none if all touch water.
+        float best = 1e30f;
+        for (int i = 0; i < 28; ++i) {
+            const double a = i * 2.39996, r = d.seekRadius * std::sqrt(i / 28.0);
+            const dvec2 p = start + dvec2(std::cos(a), std::sin(a)) * r;
+            if (!allowed(p)) continue;
+            float lowest = 1e30f, highest = -1e30f;
+            bool dry = true;
+            for (int k = 0; k < 9 && dry; ++k) {
+                const dvec2 q = k == 0 ? p : p + dvec2(std::cos(k * 0.785398), std::sin(k * 0.785398)) * static_cast<double>(d.seekGap) * (k % 2 ? 1.0 : 0.6);
+                const Composed c = at(q);
+                dry = c.river < 0.01f && c.rawHeight > std::max(seaLevel_, c.water) + 0.5f / voxelSize_;
+                lowest = std::min(lowest, c.rawHeight), highest = std::max(highest, c.rawHeight);
+            }
+            if (dry && highest - lowest < best) best = highest - lowest, x = p.x, z = p.y;
+        }
+        return best < 1e29f;
+    }
     // Stream or track: rings outwards, then the edge between the last dry point and the hit by bisection.
     const bool stream = d.seek == PoiDef::Seek::Stream;
     const auto hit = [&](dvec2 p) {
@@ -1912,6 +1931,7 @@ WorldGenerator::Poi WorldGenerator::buildPoi(int type, i64 cellX, i64 cellZ) con
 }
 
 constexpr float FOOT_CELL = 0.4f; // m
+constexpr float THIN_BAND = 2.2f;  // width of the thinned forest around a place, times its clear distance
 
 // Ground plans of the models that places use (D-G36): columns with anything solid between the ground and 2.2 m.
 void WorldGenerator::buildFootprints() {
@@ -2094,7 +2114,7 @@ void WorldGenerator::layLane(Poi& p, const PoiDef& d, const Composed& c, Rng& rn
         const dvec2 at = lane(s) + side * sgn * (d.laneSetback + rng.range(-1.2f, 2.5f) / voxelSize_);
         add(d.structures[rng.next() % d.structures.size()], at, faceRotation(1, at.x, at.y, vec2(side * sgn)), d.pad, d.padBlend);
     }
-    p.valid = p.members.size() >= 4;
+    p.valid = p.members.size() >= 6;
 }
 
 // Circles (x, z, radius; voxels) that keep vegetation and cave entrances away: villages and every POI member whose
@@ -2151,7 +2171,7 @@ void WorldGenerator::reservesNear(double x0, double z0, double x1, double z1, st
                 const Poi& p = poi(static_cast<int>(t), cx, cz);
                 if (!p.valid) continue;
                 for (const Placement& m : p.members) {
-                    const double r = structures_.get(m.structure).radiusMeters / voxelSize_ * 1.42 + d.clear.x;
+                    const double r = structures_.get(m.structure).radiusMeters / voxelSize_ * 1.42 + d.clear.x * (1.0f + THIN_BAND);
                     if (m.anchor.x + r < x0 || m.anchor.x - r > x1 || m.anchor.z + r < z0 || m.anchor.z - r > z1) continue;
                     out.push_back({dvec3(m.anchor.x, m.anchor.z, r), &m, d.clear});
                 }
@@ -2164,7 +2184,14 @@ bool WorldGenerator::blockedByPlace(const std::vector<Reserve>& reserves, int ro
     for (const Reserve& r : reserves) {
         if ((x - r.circle.x) * (x - r.circle.x) + (z - r.circle.y) * (z - r.circle.y) >= r.circle.z * r.circle.z) continue;
         if (!r.model) return true;
-        if (footprintDistance(*r.model, x, z) < (role == 1 ? r.clear.x : role == 2 ? r.clear.y : r.clear.z)) return true;
+        const float d = footprintDistance(*r.model, x, z);
+        if (role != 1) {
+            if (d < (role == 2 ? r.clear.y : r.clear.z)) return true;
+            continue;
+        }
+        // The forest thins out towards the place instead of ending at a line.
+        const float near = (d - r.clear.x) / (r.clear.x * THIN_BAND);
+        if (near < 0.0f || (near < 1.0f && hashToFloat(hash2(static_cast<i64>(std::floor(x)), static_cast<i64>(std::floor(z)), 0xE0B4)) > 0.15f + 0.85f * near * near)) return true;
     }
     return false;
 }
