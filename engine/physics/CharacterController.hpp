@@ -26,6 +26,7 @@ public:
     static bool overlaps(const World& world, const MaterialRegistry& mats, dvec3 min, dvec3 max, bool ice = true);
 
 private:
+    static bool inIce(const World& world, dvec3 min, dvec3 max);
     static double sweepAxis(const World& world, const MaterialRegistry& mats, dvec3 min, dvec3 max, int axis, double d,
                             bool ice);
 };

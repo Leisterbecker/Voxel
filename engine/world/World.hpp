@@ -16,6 +16,7 @@
 #include "world/WorldGenerator.hpp"
 #include "world/Frost.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <memory>
 #include <mutex>
@@ -81,7 +82,11 @@ public:
     bool isSolid(i64vec3 p) const;
     // Ice on open water (D-W25): the surface of water that is frozen thick enough carries bodies. `blocks` is the
     // collision test (solid voxels, with `ice` also ice), `isIce` tells whether a voxel is such a surface.
-    void setFrost(const FrostProfile& f) { frost_ = f; }
+    void setFrost(const FrostProfile& f) {
+        frost_ = f;
+        hasIce_ = std::any_of(std::begin(f.ice), std::end(f.ice), [&](float v) { return v >= f.carry; });
+    }
+    bool hasIce() const { return hasIce_; } // any altitude with ice that carries
     bool isIce(i64vec3 p, MaterialId m) const;
     bool blocks(i64vec3 p, bool ice = true) const;
     bool isLoadedAround(dvec3 p) const;
@@ -181,6 +186,7 @@ private:
     WorldSettings settings_;
     const WorldGenerator& generator_;
     const MaterialRegistry& materials_;
+    bool hasIce_ = false;
     FrostProfile frost_; // ice on open water (D-W25)
     JobSystem& jobs_;
     ChunkGpuSink& gpu_;

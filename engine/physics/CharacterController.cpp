@@ -19,6 +19,18 @@ bool CharacterController::overlaps(const World& world, const MaterialRegistry& m
     return false;
 }
 
+// Whether the box reaches into a sheet of ice (D-W25).
+bool CharacterController::inIce(const World& world, dvec3 min, dvec3 max) {
+    const i64vec3 lo = floorToVoxel(min);
+    const i64vec3 hi = i64vec3(static_cast<i64>(std::ceil(max.x)) - 1, static_cast<i64>(std::ceil(max.y)) - 1,
+                               static_cast<i64>(std::ceil(max.z)) - 1);
+    for (i64 z = lo.z; z <= hi.z; ++z)
+        for (i64 y = lo.y; y <= hi.y; ++y)
+            for (i64 x = lo.x; x <= hi.x; ++x)
+                if (world.isIce({x, y, z}, world.voxel({x, y, z}))) return true;
+    return false;
+}
+
 // Returns how far the box can move along `axis` (signed), stopping at the first solid layer.
 double CharacterController::sweepAxis(const World& world, const MaterialRegistry& mats, dvec3 min, dvec3 max, int axis,
                                       double d, bool ice) {
@@ -65,9 +77,20 @@ void CharacterController::move(CharacterBody& b, const World& world, const Mater
 
     // Vertical first.
     bounds(mn, mx);
-    // Ice (D-W25) carries what stands on it. A body that swims or already stands in the sheet (it froze around it, or
-    // it broke in) has broken it open and is not held by it.
-    const bool ice = !b.inLiquid && (!overlaps(world, mats, mn, mx, true) || overlaps(world, mats, mn, mx, false));
+    // Ice (D-W25) carries what stands on it. A body standing in the sheet in the shallows (at the shore) climbs onto it
+    // like onto a step; one that swims, or stands in too deep, has broken it open and is not held by it.
+    bool ice = world.hasIce() && !b.inLiquid;
+    if (ice && inIce(world, mn, mx)) {
+        ice = false;
+        for (int s = 1; b.onGround && s <= static_cast<int>(b.stepHeight); ++s) {
+            if (overlaps(world, mats, mn + dvec3(0, s, 0), mx + dvec3(0, s, 0), true)) continue;
+            b.position.y = std::floor(b.position.y + SKIN) + s;
+            b.stepOffset -= s;
+            ice = true;
+            bounds(mn, mx);
+            break;
+        }
+    }
     const double dy = sweepAxis(world, mats, mn, mx, 1, delta.y, ice);
     b.position.y += dy;
     const bool hitY = std::abs(dy - delta.y) > 1e-9;

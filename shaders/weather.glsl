@@ -156,7 +156,8 @@ SurfaceWeather surfaceWeather(vec3 worldM, vec3 n, uint flags, float voxelM) {
         // Hoarfrost (D-W25): most on thin plants, then on tops; less under a roof or crown, where the ground keeps its
         // warmth. Every voxel catches a little more or less.
         float h = hashF(ivec3(floor((worldM - n * (0.5 * voxelM)) / voxelM)));
-        float share = (flags & MAT_PLANT) != 0u ? 0.9 : up ? 0.6 : 0.3;
+        bool ice = (flags & (MAT_FREEZES | MAT_FLOWS)) != 0u; // little on a smooth sheet
+        float share = (flags & MAT_PLANT) != 0u ? 0.8 : ice ? 0.2 : up ? 0.45 : 0.2;
         s.frost = clamp(frost * share * mix(0.2, 1.0, e) * (0.6 + 0.6 * h), 0.0, 1.0) * (1.0 - s.snow);
     }
     s.wet = wetness * e * (up ? 1.0 : 0.75) * (1.0 - s.snow) * (1.0 - s.frost);
