@@ -469,3 +469,8 @@ glatte Platte über Tälern und Hängen, tiefere Täler versanken, höhere blieb
   40 Testtagen nie zustande. `--weather-test` zeigt die Stunden: Start 12 von 40 Tagen, Küste 10, Wüste 0.
 - **Dunst** (`hazeDensity`) nahm ab Meereshöhe 0 ab. Seit die Welt auf der Planetenkarte steht (D-G19, Start 319 m),
   blieben dort nur ≈ 2 % übrig. Er zählt jetzt ab der Bezugshöhe der Region (`climateDatum`), auch für den Ton.
+  Mit den alten Dichten wirkte klares Wetter dadurch diesig (Bilder), deshalb sind alle Dichten und der Bezugswert
+  des Himmels (`hazeReference`) × 0,3; die Himmelsfarben bleiben gleich. „Klar“ heißt damit ≈ 12 km Sichtweite.
+- **Geprüft** (lavapipe, volle Welt): Bergland morgens 6:24 und 8:30 mit `fog.valleys` 0/1 (Kuppen ragen heraus statt
+  zu versinken); Mühlbach mit Bodennebel unverändert; Dunst klar/abends/diesig/Regen gegen die alte Fassung. Offen:
+  Kosten auf echter GPU, Nebel endet am Rand der geladenen Welt, Oberfläche ohne Schwaden.
