@@ -6,6 +6,7 @@
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 #include "common.glsl"
+#include "water.glsl"
 
 // Depth-aware upsampling of the half-resolution volumetric light: bilinear weights times depth similarity of the
 // block's representative pixel (the one volumetric.comp traced from).
@@ -67,7 +68,10 @@ void main() {
     }
     // Haze and fog: analytic beyond the volumetric range, volumetric light (shadowed, half resolution) in front.
     // albedo.w: distance in level-0 voxels, -2 = sky (fogged up to A.hazeTint.w meters), -1 = no fog (debug views).
-    if (albedo.w >= 0.0 || albedo.w < -1.5) {
+    if (U.water.y > 0.5 && albedo.w >= 0.0) {
+        // Under water (D-R19) the water itself takes the place of haze, clouds and rain.
+        col = waterFog(col, (U.water.x - U.camPos.y) * U.camPos.w, cameraRay(vec2(px), size), albedo.w * U.camPos.w);
+    } else if (albedo.w >= 0.0 || albedo.w < -1.5) {
         float distM = albedo.w >= 0.0 ? albedo.w * U.camPos.w : skyHazeDistance(cameraRay(vec2(px), size));
         bool volumetric = A.volume.x > 0.5;
         // Clouds in front of the surface (weather, D-W21): peaks in the clouds, a sea of clouds over the valleys.
