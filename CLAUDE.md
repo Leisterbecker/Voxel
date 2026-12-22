@@ -175,6 +175,8 @@ assets/          JSON-Daten (siehe README)
 * **Ruinen** (D-G35, `engine/world/RuinModels.cpp`, Helfer in `GeneratorKit.hpp`): Burgen auf Kuppen, Mühlen am Bach, Kapellen, Wüstungen, Gräber,
   Stollen … als POI mit `seek` (`summit`/`stream`/`track`), `face: "sought"`, `elevation`, `apart`, `planetOnly`; Mauern aus dem Gestein der Gegend
   (`localRock`, Platzhalter `stone`/`stone_dark`/`stone_light`), Turf aus dem Biom (`localGround`). Szene `scenes/ruins.json`, Werkzeug `tools/ruins.cpp`.
+  Einbettung aller Orte (D-G36, nur Planetenwelt): `clear` (Abstand der Pflanzen vom Grundriss), `padRelief`, `apron` (Steine, Schutt), `path` (Zuweg), `lane`
+  (Häuser an einer Gasse), `planetChance`; neue Orte immer damit anlegen. Kameraplätze mit freier Sicht: `docs/history/worldgen/tools/views.cpp`.
 * **Bergland** (D-G24, `massifHeight`, `planet.relief`): Täler/Rücken 3–10 km, 25 m (Ebene) bis 1800 m (Hochgebirge) nach
   Planetenhöhe und Hochlandzonen; Talnetz auf der Nulllinie des Rauschens, Grate nur oben. Altes Gebirgsrauschen × 0,2;
   Fels/Schnee aus Klima und Steilheit (`cliffSlope` je Biom). Testbilder hoher Berge mit Standardeinstellungen, nicht

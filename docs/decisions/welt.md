@@ -872,3 +872,20 @@ Landschaft passend. Zehn neue Orte, Modelle in `RuinModels.cpp`, Verteilung in `
   sind die erzeugten Chunks bitgleich.
 - Werkzeug `docs/history/worldgen/tools/ruins.cpp` (Orte im Umkreis, Ablehnungsgründe), Szene `scenes/ruins.json`.
 - Offen: Naturmonumente (Geysire, Sinterterrassen, Inselberge, versteinerte Bäume), Brückenreste, Zisternen und Karawanenreste der Trockengebiete.
+
+## D-G36 Orte in ihre Umgebung einbetten
+Rückmeldung des Nutzers: Orte sollen nicht „wie hingesetzt“ wirken, sondern mit Bewuchs, kleinen Höhenversätzen und Blöcken in die Landschaft
+übergehen. Gilt in der Planetenwelt für **alle** Orte, auch die älteren (Hof, Klause, Köhlerplatz, Turm …).
+- **Bauplatz statt Scheibe** (`applyPads`, `Pad::natural`): unregelmäßiger Umriss; außerhalb darf das Gelände mit wachsendem Abstand immer
+  steiler vom Niveau des Ortes abweichen, Einschnitt und Aufschüttung enden in einer Böschung. Kleine Erdhügel (`padRelief`) begraben Mauerfüße.
+- **Bewuchs bis an die Mauer**: Pflanzen halten Abstand vom Grundriss des Modells (`buildFootprints`, 0,4-m-Raster), nicht mehr von
+  seinem Umkreis; `clear` = Abstand für Bäume, Sträucher, Bodenpflanzen. Der Wald wird zum Ort hin allmählich lichter.
+  Pflanzen stehen jetzt auf der Höhe des Bauplatzes (vorher auf dem Gelände darunter).
+- **Kranz aus Steinen und Schutt** (`apron`): Struktur, Anzahl, Abstand vom Grundriss; dichter an der Mauer, auf echtem Boden. Neues Modell
+  `rubble_heap` (überwachsener Mauerschutt), sonst vorhandene Steine, Stümpfe, Stämme.
+- **Zuwege** (`path`): ein alter Karrenweg von der Vorderseite zum nächsten Weg im Umkreis, sonst verliert er sich nach einem Stück.
+- **Wüstungen an einer Gasse** (`lane`): statt eines großen Modells einzelne Häuser (`village_house`), jedes auf eigener Höhe, Brunnen in der
+  Mitte. `seek: "flat"` sucht trockenes, sanftes Gelände (auch für Kapellen).
+- **Türme, Steinkreise und alte Ruinen seltener** (`planetChance`): Bisher stand alle 800 m ein Turm, jetzt rund einer je 7 km².
+- Werkzeug `docs/history/worldgen/tools/views.cpp` findet Kamerapositionen mit freier Sicht auf Orte.
+- Kosten: Chunks und Grafikspeicher gleich. Ohne Planetenkarte sind die erzeugten Chunks bitgleich.

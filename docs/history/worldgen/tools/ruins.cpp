@@ -61,6 +61,8 @@ int main(int argc, char** argv) {
             printf("%-17s %9.1f %7.1f %9.1f rot %d n %zu v %d  %-14s %-10s water %.1f\n", d.kind.c_str(), m.anchor.x / 10.0, m.anchor.y / 10.0, m.anchor.z / 10.0, m.rotation, p.members.size(), m.variant,
                    gen.surface_[s.biome].name.c_str(), gen.rockMap_->type(gen.rockTypeAt(p.center.x, p.center.z)).name.c_str(), s.water / 10);
         }
+        if (r < 6000) // a small radius lists every member
+            for (i64 i = 0; i < n; ++i) for (const auto& m : gen.poi(int(t), x0 + i % w, z0 + i / w).members) printf("  %s %.1f %.1f %.1f rot %d\n", gen.structures_.get(m.structure).id.c_str(), m.anchor.x / 10.0, m.anchor.y / 10.0, m.anchor.z / 10.0, m.rotation);
         printf("# %s: %d of %lld cells, one per %.1f km2\n", d.kind.c_str(), valid, (long long)n, valid ? n * d.cellSize * d.cellSize / 1e8 / valid : 0.0);
         printf("#  "); for (const auto& [k, v] : why) printf(" %s %d;", k.c_str(), v); printf("\n");
     }
