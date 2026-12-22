@@ -5,6 +5,7 @@
 // Physical constants come from assets/atmosphere.json.
 #include "core/Types.hpp"
 #include "world/Atmosphere.hpp"
+#include "world/Orography.hpp"
 #include "world/Phenology.hpp"
 #include "world/Wind.hpp"
 
@@ -86,6 +87,12 @@ struct AtmosphereUniforms {
     vec4 phenoGround[PhenologyProfile::SIZE]; // x: leaf litter depth (m) under deciduous canopy, y: litter age
                                               //    (years), z: leaf-out, w: drought
     vec4 cloudLight; // D-W22: x: diffuse multiple scattering in clouds, y: its fade with the depth towards the light
+    // Terrain and clouds (D-W23): lift of the air over the ground, Orography::packed (four 8-bit cells per word).
+    vec4 oroGrid;   // xy: world xz (m) of cell (0, 0), z: cells per m, w: 1 = the map has an effect
+    vec4 oroEffect; // x: lift without effect (m), y: lift that closes the clouds, z: sinking that dissolves them,
+                    // w: moisture of the air 0..1 (dry air gives no clouds)
+    vec4 oroRain;   // x: lift (m) that doubles the rain, y: sinking that dries it up
+    uvec4 oroLift[Orography::SIZE * Orography::SIZE / 16];
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -187,6 +194,11 @@ public:
     // Redraw the cloud map from scratch over the next frames (after a jump of the camera or the weather).
     void refreshClouds() { cloudRefresh_ = 17; }
     // Clouds along the front axis around `origin` (world xz, m), from the weather controller (D-W13).
+    // Terrain effects on clouds and rain (D-W23), null = none; `humidity` of the region's air (0..1).
+    void setOrography(const Orography* o, float humidity) {
+        oro_ = o;
+        oroHumidity_ = humidity;
+    }
     void setFrontProfile(const FrontProfile& p, dvec2 origin) {
         front_ = p;
         frontOrigin_ = origin;
@@ -282,6 +294,8 @@ private:
                                 // teleports): every texel once in 16 frames, one more because a camera
                                 // jump in the second frame moves old texels over those of the first (D-W22)
     dvec3 lastObserver_{0.0};
+    const Orography* oro_ = nullptr;
+    float oroHumidity_ = 0.6f;
     vec3 cloudMotion_{0.0f}; // see AtmosphereUniforms::cloudMotion
     FrontProfile front_;
     dvec2 frontOrigin_{0.0};

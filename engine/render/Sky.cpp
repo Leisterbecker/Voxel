@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <cstdint>
 #include <numbers>
 
@@ -464,6 +465,16 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.rainShafts = vec4(precip_.shaftExtinction, precip_.shaftStart, precip_.shaftRange, maxRain);
     a.frontAxis = vec4(front_.axis, front_.step, maxCover);
     a.frontOrigin = vec4(static_cast<float>(frontOrigin_.x), static_cast<float>(frontOrigin_.y), 0.0f, 0.0f);
+    // Terrain and clouds (D-W23).
+    a.oroGrid = vec4(0.0f);
+    if (oro_ && oro_->active() && oro_->strongest() > oro_->params.threshold) {
+        const OrographyParams& o = oro_->params;
+        a.oroGrid = vec4(vec2(oro_->corner()), 1.0f / Orography::CELL, 1.0f);
+        a.oroEffect = vec4(o.threshold, o.cloudUp, o.cloudDown, std::clamp((oroHumidity_ - 0.3f) / 0.4f, 0.0f, 1.0f));
+        a.oroRain = vec4(o.rainUp, o.rainDown, 0.0f, 0.0f);
+        static_assert(sizeof(a.oroLift) == sizeof(oro_->packed()));
+        std::memcpy(a.oroLift, oro_->packed().data(), sizeof(a.oroLift));
+    }
     // Phenology (D-W17).
     a.phenoBands = vec4(phenoParams_.bandBase + datum_, phenoParams_.bandStep, phenoParams_.jitterMeters,
                         static_cast<float>(PhenologyProfile::SIZE));

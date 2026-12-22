@@ -68,6 +68,12 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 phenoGround[8];  // x: leaf litter depth (m) under deciduous canopy, y: litter age (years), z: leaf-out,
                           // w: drought
     vec4 cloudLight;      // D-W22: x: diffuse multiple scattering in clouds, y: its fade with the depth towards the light
+    // Terrain and clouds (D-W23): lift of the air over the ground, 64 x 64 cells of 8 bits (Orography::packed).
+    vec4 oroGrid;         // xy: world xz (m) of cell (0, 0), z: cells per m, w: 1 = the map has an effect
+    vec4 oroEffect;       // x: lift without effect (m), y: lift that closes the clouds, z: sinking that dissolves
+                          // them, w: moisture of the air 0..1
+    vec4 oroRain;         // x: lift (m) that doubles the rain, y: sinking that dries it up
+    uvec4 oroLift[256];
 } A;
 const int FRONT_SIZE = 64; // FrontProfile::SIZE
 const int PHENO_BANDS = 8; // PhenologyProfile::SIZE
@@ -250,21 +256,59 @@ float frontCoord(vec2 xz) {
     float c = dot(xz - A.frontOrigin.xy, A.frontAxis.xy) / A.frontAxis.z + 0.5 * float(FRONT_SIZE - 1);
     return clamp(c, 0.0, float(FRONT_SIZE - 1) - 1e-3);
 }
+
+// Lift of the air (m) at world xz over the terrain (D-W23): > 0 windward and over summits, < 0 in the lee; fades out at
+// the rim of the map. Only the part beyond the threshold counts (hills have no effect).
+float orographicCell(ivec2 c) {
+    int i = c.x + c.y * 64;
+    return float((A.oroLift[i >> 4][(i >> 2) & 3] >> uint(8 * (i & 3))) & 0xFFu);
+}
+float orographicLift(vec2 xz) {
+    vec2 p = (xz - A.oroGrid.xy) * A.oroGrid.z;
+    vec2 rim = min(p, 63.0 - p);
+    float fade = clamp(min(rim.x, rim.y) * 0.25, 0.0, 1.0);
+    if (fade <= 0.0) return 0.0;
+    ivec2 i = ivec2(p);
+    vec2 f = p - vec2(i);
+    float l = mix(mix(orographicCell(i), orographicCell(i + ivec2(1, 0)), f.x),
+                  mix(orographicCell(i + ivec2(0, 1)), orographicCell(i + ivec2(1, 1)), f.x), f.y);
+    l = (l - 128.0) * 10.0 * fade; // Orography::LIFT_STEP
+    return sign(l) * max(abs(l) - A.oroEffect.x, 0.0);
+}
+
+// Cover, density, cumulus, stratus at world xz: the fronts' profile, shaped by the terrain (Orography::apply).
 vec4 frontCloudsAt(vec2 xz) {
     float c = frontCoord(xz);
     int i = int(c);
-    return mix(A.frontClouds[i], A.frontClouds[i + 1], c - float(i));
+    vec4 fc = mix(A.frontClouds[i], A.frontClouds[i + 1], c - float(i));
+    if (A.oroGrid.w > 0.5) {
+        float l = orographicLift(xz);
+        if (l > 0.0) {
+            float rise = min(l / A.oroEffect.y, 1.0) * A.oroEffect.w * min(fc.x * 5.0, 1.0);
+            fc.xy += (1.0 - fc.xy) * vec2(rise, 0.5 * rise);
+            fc.w += 0.6 * rise;
+        } else if (l < 0.0) {
+            float sink = min(-l / A.oroEffect.z, 1.0);
+            fc.xy *= vec2(1.0 - 0.85 * sink, 1.0 - 0.5 * sink);
+        }
+    }
+    return fc;
 }
 vec4 frontMoreAt(vec2 xz) {
     float c = frontCoord(xz);
     int i = int(c);
-    return mix(A.frontMore[i], A.frontMore[i + 1], c - float(i));
+    vec4 m = mix(A.frontMore[i], A.frontMore[i + 1], c - float(i));
+    if (A.oroGrid.w > 0.5 && m.y > 0.0) {
+        float l = orographicLift(xz);
+        m.y = min(m.y * (l > 0.0 ? 1.0 + min(l / A.oroRain.x, 1.0) : 1.0 - min(-l / A.oroRain.y, 0.95)), 1.0);
+    }
+    return m;
 }
 
 // Share of the sky covered by clouds 0..1 at world xz (meters): the weather map of the cloud layer.
 // `soft` widens the cumulus edge band (the volume grows domes from it: tall in the middle, low at the rim).
-float cloudCoverage(vec2 xz, int octaves, float soft) {
-    vec4 fc = frontCloudsAt(xz); // cover, density, cumulus, stratus here (fronts, D-W13)
+// `fc` = frontCloudsAt(xz): cover, density, cumulus, stratus here (fronts D-W13, terrain D-W23).
+float cloudCoverage(vec2 xz, vec4 fc, int octaves, float soft) {
     float cover = fc.x;
     if (cover <= 0.001) return 0.0;
     vec2 p = xz + A.wind.xy;
@@ -284,8 +328,12 @@ float cloudCoverage(vec2 xz, int octaves, float soft) {
     return clamp(d / max(wCu + wSt, 1e-3), 0.0, 1.0);
 }
 // Cloud optical density 0..1 at a point of the cloud layer (world xz in meters).
-float cloudCoverage(vec2 xz, int octaves) { return cloudCoverage(xz, octaves, 0.0); }
-float cloudDensity(vec2 xz, int octaves) { return cloudCoverage(xz, octaves) * frontCloudsAt(xz).y; }
+float cloudCoverage(vec2 xz, int octaves, float soft) { return cloudCoverage(xz, frontCloudsAt(xz), octaves, soft); }
+float cloudDensity(vec2 xz, int octaves, float soft) {
+    vec4 fc = frontCloudsAt(xz);
+    return cloudCoverage(xz, fc, octaves, soft) * fc.y;
+}
+float cloudDensity(vec2 xz, int octaves) { return cloudDensity(xz, octaves, 0.0); }
 
 // Altitude of the cloud layer's mid plane (rendering and shadows).
 float cloudPlane() { return A.clouds.z + A.clouds.w * 0.3; }
@@ -364,7 +412,7 @@ float cloudShadow(vec3 worldMeters) {
     if (worldMeters.y >= cloudAlt || A.frontAxis.w <= 0.001) return 1.0;
     vec2 xz = worldMeters.xz + L.xz / max(L.y, 0.08) * (cloudAlt - worldMeters.y);
     // Same coverage as the volumetric clouds (D-W12), so shadows match the clouds in the sky.
-    float d = (A.cloudMapParams.x > 0.5 ? cloudCoverage(xz, 3, 1.5) : cloudCoverage(xz, 3)) * frontCloudsAt(xz).y;
+    float d = cloudDensity(xz, 3, A.cloudMapParams.x > 0.5 ? 1.5 : 0.0);
     return exp(-d * A.clouds.w / 300.0);
 }
 
@@ -448,9 +496,9 @@ float fbm3(vec3 p, int octaves) {
 // cumulus grow taller where the coverage is high (flat base, rounded tops), stratus form a deck in the lower part;
 // 3D noise erodes billows into the shape, the detail octave frays the edges.
 float cloudVolumeDensity(vec3 p, float hf, bool detail) {
-    float cov = cloudCoverage(p.xz, detail ? 5 : 3, 1.5);
-    if (cov <= 0.0) return 0.0;
     vec4 fc = frontCloudsAt(p.xz);
+    float cov = cloudCoverage(p.xz, fc, detail ? 5 : 3, 1.5);
+    if (cov <= 0.0) return 0.0;
     float wCu = fc.z, wSt = fc.w;
     float base = smoothstep(0.0, 0.07, hf);
     vec3 q = vec3(p.x + A.wind.x, p.y, p.z + A.wind.y);

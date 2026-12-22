@@ -229,6 +229,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             }
         };
     };
+    coarseBase_ = baseFn(true);
     // Regional water map (D-G25) only on the planet map: the old world stays as it was.
     if (hydroDef.contains("alpine")) {
         const auto& a = hydroDef["alpine"];
@@ -895,6 +896,13 @@ int WorldGenerator::landSwap(int biome, const Raw& r) const {
             if (n > thr) return sw.to;
         }
     return biome;
+}
+
+void WorldGenerator::broadHeights(float* out, dvec2 corner, int n, float spacing) const {
+    std::vector<float> datum(static_cast<size_t>(n) * n), rain(static_cast<size_t>(n) * n);
+    coarseBase_(out, datum.data(), rain.data(), static_cast<i64>(std::floor(corner.x / voxelSize_)),
+                static_cast<i64>(std::floor(corner.y / voxelSize_)), n, std::max(1, static_cast<int>(std::lround(spacing / voxelSize_))));
+    for (int i = 0; i < n * n; ++i) out[i] = std::max(out[i] - seaLevel_, 0.0f) * voxelSize_; // air flows over the sea
 }
 
 float WorldGenerator::ruggedness(float elevation, float upland) const {
