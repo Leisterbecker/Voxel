@@ -94,8 +94,10 @@ void main() {
         if (albedo.w >= 0.0) col = applySnowDrift(col, cameraRay(vec2(px), size), distM, albedo.rgb); // D-W34
         // Clouds in front of the surface (weather, D-W21): peaks in the clouds, a sea of clouds over the valleys.
         if (albedo.w >= 0.0) col = applyCloudsToSurface(col, cameraRay(vec2(px), size), distM);
+        else if (chasmVoid(cameraRay(vec2(px), size), distM)) col = vec3(0.0); // the depth of the chasm (D-H11)
         col = applyMountainClouds(col, cameraRay(vec2(px), size), albedo.w >= 0.0 ? distM : 1e9, px); // D-W31
-        col = applyAerial(col, cameraRay(vec2(px), size), volumetric ? min(A.volume.y, distM) : 0.0, distM);
+        float grain = fract(float(hash32(uint(px.x) * 1973u ^ hash32(uint(px.y) * 9277u)) & 0xFFFFu) / 65536.0 + float(uint(U.origin.w) % 1024u) * 0.6180339887);
+        col = applyAerial(col, cameraRay(vec2(px), size), volumetric ? min(A.volume.y, distM) : 0.0, distM, grain);
         // Rain shafts under distant showers (D-W15, weather): the sky looks through them up to the cloud base.
         col = applyRainShafts(col, cameraRay(vec2(px), size), albedo.w >= 0.0 ? distM : 1e9, px);
         col = applyRainbow(col, cameraRay(vec2(px), size), albedo.w >= 0.0 ? distM : 1e9, px); // D-W28

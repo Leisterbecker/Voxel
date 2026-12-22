@@ -36,6 +36,8 @@ public:
     void load(const nlohmann::json& itemsJson); // throws with the item id on errors
     const ItemDef* find(const std::string& id) const;
     const std::vector<ItemDef>& items() const { return items_; }
+    // Adds (or replaces) an item made in code, e.g. the material units of mining (D-P6). Call before taking pointers.
+    void add(ItemDef item);
     // Palette colors as extra materials, before the material table goes to the GPU (same order every load).
     static void addMaterials(MaterialRegistry& materials, const nlohmann::json& itemsJson);
     // The model with material ids instead of palette indices (for the renderer).

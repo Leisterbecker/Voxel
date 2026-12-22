@@ -54,6 +54,8 @@ void MaterialRegistry::loadFromJson(const nlohmann::json& j) {
         if (m.value("blades", false)) def.flags |= MAT_BLADES;
         if (const std::string anim = m.value("animate", std::string()); anim == "fall") def.flags |= MAT_FALL;
         else if (anim == "foam") def.flags |= MAT_FOAM;
+        else if (anim == "lava") def.flags |= MAT_MOLTEN;
+        else if (anim == "lavafall") def.flags |= MAT_MOLTEN | MAT_FALL;
         else if (!anim.empty()) throw std::runtime_error("Unknown material animation: " + anim);
         if (const std::string fr = m.value("freeze", std::string()); fr == "still") def.flags |= MAT_FREEZES;
         else if (fr == "flow") def.flags |= MAT_FLOWS;

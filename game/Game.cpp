@@ -422,6 +422,10 @@ void Game::updateMouseCapture() {
 
 void Game::updateEditing(const Input& in, const dvec3& eye, const vec3& fwd) {
     target_ = world_->raycast(eye, dvec3(fwd), 12.0 / voxelSize_);
+    if (survivalMode()) { // collect and consume material, hotbar (D-P6, game/player/MiningGame.cpp)
+        updateSurvivalEditing(in);
+        return;
+    }
     if (in.wheel != 0) brushRadius_ = std::clamp(brushRadius_ + in.wheel, 1.0f, 40.0f);
     for (int i = 0; i < 9 && i < static_cast<int>(buildMaterials_.size()) && !map_->fullscreen(); ++i)
         if (in.keyPressed(static_cast<SDL_Scancode>(SDL_SCANCODE_1 + i))) buildIndex_ = i;
@@ -483,7 +487,7 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
     w.light = cave ? 0.0f : 1.0f;
     const bool open = !cave && eye.y < static_cast<double>(w.column.water);
     w.mode = 0.0f;
-    if (open ? wet(v) : materials_->isLiquid(world_->voxel(v))) {
+    if (open ? wet(v) : materials_->isWater(world_->voxel(v))) { // in lava one sees nothing but lava (D-H10)
         if (open) {
             // Topmost voxel of the water in this column (the level is a fraction of a voxel).
             i64vec3 p(v.x, static_cast<i64>(std::floor(w.column.water)) + 2, v.z);
@@ -505,7 +509,7 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
         // Just above the surface? Then the waterline may cross the picture (D-R21).
         const i64 reach = static_cast<i64>(std::ceil(WATERLINE_REACH / voxelSize_));
         for (i64 d = 1; d <= reach && w.mode == 0.0f; ++d)
-            if (materials_->isLiquid(world_->voxel(v - i64vec3(0, d, 0)))) {
+            if (materials_->isWater(world_->voxel(v - i64vec3(0, d, 0)))) {
                 w.top = static_cast<double>(v.y - d + 1);
                 w.mode = 0.5f;
             }
@@ -565,6 +569,13 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
     }
     const VkExtent2D ext = renderer_.swapchainExtent();
     u.camPos = vec4(vec3(rel), voxelSize_);
+    if (generator_) { // air of the chasm (D-H11)
+        if (const Chasms::Site* s = generator_->chasms().near(eye.x, eye.z, 20000.0)) {
+            u.chasm = vec4(vec3((s->center - eye) * static_cast<double>(voxelSize_)), s->radius * voxelSize_);
+            const bool beside = glm::length(vec2(u.chasm.x, u.chasm.z)) < (u.chasm.y > 300.0f ? 2.5f : 1.7f) * u.chasm.w; // deep down it is wider
+            u.chasmAir = vec4(generator_->chasms().mist(), s->depth * voxelSize_, beside ? 1.0f : 0.0f, 0.0f);
+        }
+    }
     u.camForward = vec4(fwd, std::tan(glm::radians(fov) * 0.5f));
     u.camRight = vec4(right, static_cast<float>(ext.width) / static_cast<float>(std::max(1u, ext.height)));
     u.camUp = vec4(up, time);
@@ -599,7 +610,7 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
     u.flags = uvec4(features, static_cast<u32>(debugView_), 0, 0);
     if (target_) {
         const dvec3 c = dvec3(target_->voxel) + 0.5 - dvec3(origin);
-        u.cursor = vec4(vec3(c), brushRadius_);
+        u.cursor = vec4(vec3(c), editCursorRadius());
     }
     u.lantern = vec4(vec3(1.0f, 0.72f, 0.42f) * 1.9f, 3.0f); // color * intensity, falloff radius in meters
     u.lighting = vec4(glm::radians(sunSoftnessDeg_), indirectStrength_, historyFrames_, 0.0f);

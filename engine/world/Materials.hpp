@@ -23,6 +23,7 @@ enum MaterialFlags : u32 {
     MAT_FREEZES = 1u << 8, // still water: a sheet of ice in frost (D-W25)
     MAT_FLOWS = 1u << 9,   // flowing water: freezes later and thinner (D-W25)
     MAT_ICICLE = 1u << 10, // place where an icicle hangs in frost, otherwise air (D-W26)
+    MAT_MOLTEN = 1u << 11, // lava: drifting crust over a glowing melt, with MAT_FALL a lava fall (rendering, D-H10)
 };
 
 struct MaterialDef {
@@ -78,6 +79,8 @@ public:
     size_t count() const { return defs_.size(); }
     bool isSolid(MaterialId m) const { return (flags_[m] & MAT_SOLID) != 0; }
     bool isLiquid(MaterialId m) const { return (flags_[m] & MAT_LIQUID) != 0; }
+    bool isLava(MaterialId m) const { return (flags_[m] & (MAT_LIQUID | MAT_MOLTEN)) == (MAT_LIQUID | MAT_MOLTEN); } // D-H10
+    bool isWater(MaterialId m) const { return (flags_[m] & (MAT_LIQUID | MAT_MOLTEN)) == MAT_LIQUID; }
     bool isPlant(MaterialId m) const { return (flags_[m] & MAT_PLANT) != 0; }
     u32 flags(MaterialId m) const { return flags_[m]; }
 

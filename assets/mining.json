@@ -1,0 +1,28 @@
+// Abbauen und Bauen im Modus „Überleben“ (D-P6). Materialien fallen nach ihrer Klangkategorie ("acoustic" in
+// materials.json) in Gruppen; abgebaut wird je Biss eine Kugel mit Radius "digRadius" (m), jedes Voxel ergibt eine
+// Einheit der Gruppe (Gegenstand "block_<id>", Stapel "stack"). Gebaut wird mit "material" der Gruppe ("material": ""
+// = nicht baubar). "hardness": Sekunden je Biss mit dem passenden Werkzeug ("tool", items.json) bei digSpeed 1;
+// ein anderes Werkzeug zählt "wrongTool", die bloße Hand "hand" (Faktoren auf das Tempo).
+// Kategorien ohne Gruppe (Wasser, Lava) lassen sich nicht abbauen.
+{
+  "digRadius": 0.16,
+  "stack": 999,
+  "hand": 0.3,
+  "wrongTool": 0.5,
+  "//": "Pflanzen (type plant) zählen immer als fallbackPlant, feste Materialien ohne Klangkategorie als fallbackSolid.",
+  "fallbackSolid": "stein",
+  "fallbackPlant": "pflanzen",
+  "groups": [
+    { "id": "erde",     "name": "Erde",     "sounds": ["dirt", "grass", "mud"], "material": "dirt",        "hardness": 0.35, "tool": "shovel" },
+    { "id": "sand",     "name": "Sand",     "sounds": ["sand"],                 "material": "sand",        "hardness": 0.25, "tool": "shovel" },
+    { "id": "kies",     "name": "Kies",     "sounds": ["gravel"],               "material": "gravel",      "hardness": 0.4,  "tool": "shovel" },
+    { "id": "schnee",   "name": "Schnee",   "sounds": ["snow"],                 "material": "snow",        "hardness": 0.15, "tool": "shovel" },
+    { "id": "stein",    "name": "Stein",    "sounds": ["stone"],                "material": "cobblestone", "hardness": 1.2,  "tool": "pickaxe" },
+    { "id": "eis",      "name": "Eis",      "sounds": ["ice"],                  "material": "ice",         "hardness": 0.8,  "tool": "pickaxe" },
+    { "id": "kristall", "name": "Kristall", "sounds": ["glass"],                "material": "amethyst_crystal", "hardness": 1.6, "tool": "pickaxe" },
+    { "id": "metall",   "name": "Metall",   "sounds": ["metal"],                "material": "iron_rust",   "hardness": 2.5,  "tool": "pickaxe" },
+    { "id": "holz",     "name": "Holz",     "sounds": ["wood"],                 "material": "planks",      "hardness": 0.8,  "tool": "axe" },
+    { "id": "stroh",    "name": "Stroh",    "sounds": ["thatch"],               "material": "thatch",      "hardness": 0.3,  "tool": "axe" },
+    { "id": "pflanzen", "name": "Pflanzen", "sounds": ["foliage", "leaves", "fungus"], "material": "",     "hardness": 0.12, "tool": "axe" }
+  ]
+}

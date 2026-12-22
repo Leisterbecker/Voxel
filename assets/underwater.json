@@ -2201,5 +2201,76 @@
    }
   ],
   "temperatureWithoutPlanet": 10
+ },
+ "shrines": {
+  "//": "Versunkene Portalschreine (D-U9, Schreine D-P5): höchstens einer je Planetenzelle (cellKm), wo die Planetenkarte flaches Meer zeigt (planetDepth, m) und der echte Grund in depth (m) liegt. Name = prefix + first + second (eindeutig je Zelle). Der Stein zum Schrein liegt an einer Truhe (chest) in einer Nachbarzelle. cool/warm: Strukturen mit 1, 2, 3 Sockeln; warm ab warmFrom °C Wassertemperatur.",
+  "enabled": true,
+  "cellKm": 250,
+  "planetDepth": [
+   -80,
+   -3
+  ],
+  "depth": [
+   5,
+   90
+  ],
+  "candidates": 64,
+  "prefix": "Schrein der ",
+  "first": [
+   "Perlen",
+   "Tang",
+   "Muschel",
+   "Wellen",
+   "Gezeiten",
+   "Salz",
+   "Nebel",
+   "Bernstein",
+   "Korallen",
+   "Sturm",
+   "Möwen",
+   "Robben",
+   "Austern",
+   "Seestern",
+   "Mond",
+   "Silber",
+   "Schaum",
+   "Brandungs",
+   "Dünen",
+   "Strömungs"
+  ],
+  "second": [
+   "tiefe",
+   "bucht",
+   "bank",
+   "senke",
+   "schwelle",
+   "kuhle",
+   "rinne",
+   "halde",
+   "furt",
+   "weite",
+   "stille",
+   "pforte",
+   "wacht",
+   "kammer",
+   "schlucht",
+   "au",
+   "zunge",
+   "mulde",
+   "klippe",
+   "grotte"
+  ],
+  "warmFrom": 20,
+  "cool": [
+   "uw_portal_shrine_cool_1",
+   "uw_portal_shrine_cool_2",
+   "uw_portal_shrine_cool_3"
+  ],
+  "warm": [
+   "uw_portal_shrine_warm_1",
+   "uw_portal_shrine_warm_2",
+   "uw_portal_shrine_warm_3"
+  ],
+  "chest": "uw_treasure_chest"
  }
 }

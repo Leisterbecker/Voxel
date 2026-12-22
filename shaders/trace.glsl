@@ -774,8 +774,11 @@ vec3 seasonColor(uint m, vec3 base, float p) {
     return mix(k[a].rgb, k[b].rgb, smoothstep(0.0, 1.0, clamp(x / max(span, 1e-4), 0.0, 1.0)));
 }
 
+#include "lava.glsl"
+
 vec3 materialAlbedo(uint m, ivec3 absVoxel, vec3 worldMeters) {
     Material mat = materials[m];
+    if ((uint(mat.params.y) & MAT_MOLTEN) != 0u) return lavaColor(mat.color.rgb, uint(mat.params.y), absVoxel, worldMeters);
     // Deciduous leaves follow the phenology of their place (D-R13), everything else the global phase.
     bool deciduous = (uint(mat.params.y) & MAT_DECIDUOUS) != 0u;
     float phase = deciduous ? seasonPhaseAt(worldMeters) : U.season.x;
@@ -869,7 +872,8 @@ vec3 coneDir(vec3 d, vec2 u, float radius) {
 // Visibility of the main light: voxel shadow times the drifting cloud shadow (atmosphere.glsl).
 float sunShadow(vec3 pos, int level, vec2 u) {
     float clouds = cloudShadow((pos + vec3(U.origin.xyz)) * U.camPos.w);
-    if ((U.flags.x & FEATURE_SHADOWS) == 0u) return clouds;
+    if (withinChasm() && U.chasm.y > 500.0) clouds *= chasmSun((pos - U.camPos.xyz) * U.camPos.w); // the voxels end below its rim (D-H11)
+    if ((U.flags.x & FEATURE_SHADOWS) == 0u || clouds <= 0.0) return clouds;
     Hit sh = traceRay(pos, coneDir(U.sunDir.xyz, u, U.lighting.x), 0.0, 1e6, level, MAT_LIQUID);
     return sh.hit ? 0.0 : clouds;
 }

@@ -16,7 +16,9 @@ void stepLocomotion(CharacterBody& body, Locomotion& loco, const World& world, c
 
     // Liquid check at waist height.
     const i64vec3 waist = floorToVoxel(body.position + dvec3(0, body.height * 0.4, 0));
-    body.inLiquid = mats.isLiquid(world.voxel(waist));
+    const MaterialId around = world.voxel(waist);
+    body.inLiquid = mats.isLiquid(around);
+    body.inLava = mats.isLava(around) || mats.isLava(world.voxel(floorToVoxel(body.position + dvec3(0, 0.5, 0))));
     const i64vec3 under = floorToVoxel(body.position - dvec3(0, 0.5, 0));
     body.onIce = body.onGround && world.isIce(under, world.voxel(under));
 
@@ -26,14 +28,19 @@ void stepLocomotion(CharacterBody& body, Locomotion& loco, const World& world, c
         body.velocity += (target - body.velocity) * k;
     } else {
         dvec3 target = dvec3(loco.wish.x, 0, loco.wish.z) * toVox;
-        if (body.inLiquid) target *= loco.liquidSpeed;
+        if (body.inLava) target *= loco.lavaSpeed;
+        else if (body.inLiquid) target *= loco.liquidSpeed;
         else if (body.onGround) target *= loco.groundSpeed;
         const double accel = body.onGround ? loco.accelGround * (body.onIce ? loco.iceGrip : 1.0f) : (body.inLiquid ? loco.accelLiquid : loco.accelAir);
         const double k = 1.0 - std::exp(-dt * accel);
         body.velocity.x += (target.x - body.velocity.x) * k;
         body.velocity.z += (target.z - body.velocity.z) * k;
         if (worldReady) {
-            if (body.inLiquid) {
+            if (body.inLava) {
+                // Far denser and tougher than water: slowly down to the waist, then it carries; paddling lifts a little.
+                const double up = loco.swimUp || loco.jump ? 0.9 : body.inLiquid ? 0.25 : -0.45;
+                body.velocity.y += (up * toVox - body.velocity.y) * (1.0 - std::exp(-dt * 5.0));
+            } else if (body.inLiquid) {
                 body.velocity.y -= loco.gravity * 0.15 * toVox * dt;
                 body.velocity.y *= std::exp(-dt * 2.0);
                 if (loco.swimUp || loco.jump) body.velocity.y = loco.swimSpeed * toVox;

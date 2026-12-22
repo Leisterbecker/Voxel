@@ -40,14 +40,16 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Tiefenschichten und 3D-Großregionen D-H2, Testszene `scenes/caves.json`), CaveFeatures (Tropfsteine, Kristalle,
                  Pilze … an weltweiten Ankern, D-H4; Kammern mit eigenem Charakter und Herzstück, Wandbewuchs, `rooms`, D-H5,
                  Testszene `scenes/cave_rooms.json`), CaveForms (15 platzierte Raumformen und Verbindungsgänge, `forms`, D-H6; leuchtender Himmel in manchen Hallen, `forms.skies`, D-H7,
-                 Testszene `scenes/cave_forms.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
-                 kalten Fenstern, `belt`, `beltAt`/`layerDepth`, D-H9, Testszene `scenes/cave_climates.json`), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
+                 Testszene `scenes/cave_forms.json`), Chasm (Der Schlund: zwei gigantische Löcher, Zonen, Wendelpfad, `chasm`, Luft in `chasm.glsl`, D-H11,
+                 Testszene `scenes/chasm.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
+                 kalten Fenstern, `belt`, `beltAt`/`layerDepth`, D-H9, Testszene `scenes/cave_climates.json`; flüssige Lava mit Seen, Strömen, Fällen, `belt.lava`, D-H10), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
                  Underwater (alles unter dem Wasserspiegel: Grund, Unterwasserbiome, Flora, Fundorte; D-U1,
                  `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`; Schaar/Halde D-U2, Seecharaktere D-U3,
                  Unterwasserflora `UnderwaterFlora.cpp` D-U4, Testszene `scenes/underwater.json`; Küstenmeer mit
                  Fels-, Sand- und Mischgrund D-U5, Testszene `scenes/sea.json`; Wracks und Ruinen `UnderwaterWrecks.cpp`,
                  Fundorte `underwaterFindsNear` D-U6, Testszene `scenes/wrecks.json`; warmes Meer nach Wassertemperatur:
-                 Saumriff, Lagune, Korallengarten, Korallen `UnderwaterReef.cpp` D-U7, Testszene `scenes/reef.json`)
+                 Saumriff, Lagune, Korallengarten, Korallen `UnderwaterReef.cpp` D-U7, Testszene `scenes/reef.json`;
+                 versunkene Portalschreine `UnderwaterShrines.cpp` D-U9)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
@@ -68,11 +70,12 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  player/ (Spielerkörper als Voxelfigur, Ego-Kamera im Kopf, dritte Person mit V, D-P1; Gegenstände in der
                  Hand aus `assets/items.json`, D-P2; benutzbare Objekte mit Taste E, `Usable`/Anbieter, Tasten in
                  `assets/input.json`, D-P3; Inventar (Tab) und Auswahlmenü, D-P4; Portalschreine: Netz, Menü, Reise,
-                 Quellen `ShrineSource` für worldgen/caves, Platzhalter `shrine test`, D-P5)
+                 Quellen `ShrineSource` für worldgen/caves, Platzhalter `shrine test`, D-P5; Modi Überleben/Kreativ
+                 (`player.mode`), Schnellleiste, Abbauen sammelt Materialgruppen aus `assets/mining.json`, D-P6)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
-                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, litter.glsl
+                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, lava.glsl, litter.glsl, chasm.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -121,6 +124,8 @@ assets/          JSON-Daten (siehe README)
   (`structures.json`/`biomes.json`). Kartenebenen `moisture|soil|aspect`, Testszene `scenes/site.json`.
   Moos an der Nordseite beim Stempeln (`worldgen.json` → `moss`), Begleiter (`"companions"`, Pilze am Totholz, D-G6).
   Wildwechsel zum Wasser aus dem Abflussbaum (`hydrology.gameTrails`, `gameTrailsNear()` für Tierwege, D-G7).
+  Hängender Bewuchs an Bäumen (D-H12, `worldgen.json` → `hanging`, Menge je Art `structures.json` → `"hanging"`): Bartflechten, Moos, Lianen nach Feuchte
+  und Jahresmittel; in Höhlen die Deko-Arten `beard` und `lianas` (`caves.json`).
   Kanten (D-G8): `edge` (Waldmantel/Saum, Biome mit `"canopy"`), `scree` (Geröll am Hangfuß), Schilfgürtel `reed_belt`;
   Regeln auch je Vegetationseintrag (`vegetation[].site`).
   Alter (D-G9): Bestandsalter `age`, `fallen_giant` mit Wurzelteller und Jungwuchs, Efeu `"cover"`, Hohlwege
@@ -166,6 +171,9 @@ assets/          JSON-Daten (siehe README)
 * **Küste** (D-G34, `engine/world/Coast.cpp`, `worldgen.json` → `coast`, je Gestein `geology.types[].coast`): Schelf nach Küstenabstand
   (`PlanetMap::coastDistanceKm`), Steilküsten mit Felstürmen, Strand und Dünen (Biom `dunes`), Watt, Schären, Strandmaterial je Gestein.
   Szene `scenes/coast.json`. Tiefen unter dem Spiegel formt danach `shapeSea` (D-U5).
+* **Ruinen** (D-G35, `engine/world/RuinModels.cpp`, Helfer in `GeneratorKit.hpp`): Burgen auf Kuppen, Mühlen am Bach, Kapellen, Wüstungen, Gräber,
+  Stollen … als POI mit `seek` (`summit`/`stream`/`track`), `face: "sought"`, `elevation`, `apart`, `planetOnly`; Mauern aus dem Gestein der Gegend
+  (`localRock`, Platzhalter `stone`/`stone_dark`/`stone_light`), Turf aus dem Biom (`localGround`). Szene `scenes/ruins.json`, Werkzeug `tools/ruins.cpp`.
 * **Bergland** (D-G24, `massifHeight`, `planet.relief`): Täler/Rücken 3–10 km, 25 m (Ebene) bis 1800 m (Hochgebirge) nach
   Planetenhöhe und Hochlandzonen; Talnetz auf der Nulllinie des Rauschens, Grate nur oben. Altes Gebirgsrauschen × 0,2;
   Fels/Schnee aus Klima und Steilheit (`cliffSlope` je Biom). Testbilder hoher Berge mit Standardeinstellungen, nicht
@@ -318,7 +326,7 @@ assets/          JSON-Daten (siehe README)
   Begleiter an Totholz, `mood.mushrooms`. Test: `--pos -14.9,250.9,-1148.6 --look 140,-20 --hour 23`, Laterne aus: `render.lanternAuto 0`.
 * Eis und Raureif (D-W25, `engine/world/Frost.hpp`, `shaders/ice.glsl`, `weather.json` → `simulation.ice`): Eisdicke je
   Höhenstufe auf der Wasseroberfläche (Zustand, keine Voxeländerung), trägt ab 6 cm (`World::blocks`/`isIce`). Wasser hat
-  drei Materialien (`water` stehend, `water_flow`, `water_warm`; Feld `"freeze"`) → auf Wasser mit `isLiquid` prüfen.
+  drei Materialien (`water` stehend, `water_flow`, `water_warm`; Feld `"freeze"`) → auf Wasser mit `isWater` prüfen (`isLiquid` gilt auch für Lava, D-H10).
   Test: `--weather frost`, `set weather.ice 0.2`, `set weather.frost 1`; `--weather-test` druckt Eis und Reif je Tag.
   Eiszapfen (D-W26, `shaders/icicles.glsl`): `structures.json` → `"icicles"` legt Plätze unter Traufen und Überhänge
   (Material `icicle`, sonst Luft); sichtbar nur in Ebene 0, Länge `weather.icicles`.
@@ -374,7 +382,8 @@ Lichtakkumulation. `stats` zeigt Welt- und GPU-Speicher.
 (CPU) und prüft, dass das Ego-Auge nicht in Körper oder Werkzeug steckt; `--camera-log cam.csv` schreibt die Kamera je Bild (Wippen, Neigung, Sichtfeld, Landestoß),
 `python3 scripts/plot_camera.py cam.csv kurven.ppm` zeichnet die Kurven; `--third-person` zeigt die Figur.
 Benutzbare Objekte: `usable test` stellt eine Testtruhe hin, `interact [list]` benutzt bzw. listet (mit `--ui` im Bild);
-`menu [n]` wählt im offenen Menü, `give`/`inventory` für das Inventar. Bilder nach Aktionen per `--script` mit `screenshot … ui`.
+`menu [n]` wählt im offenen Menü, `give`/`inventory` für das Inventar; Abbauen im Überleben: `set player.mode survival`,
+`mine <s>`, `place [n]`, `hotbar [n]`. Bilder nach Aktionen per `--script` mit `screenshot … ui`.
 `./build/voxelgame --catalog dir [--catalog-filter oak,fern]` rendert alle Strukturvarianten (CPU, < 5 s) nach
 `dir/<id>.bmp`, mit 1,8-m-Figur als Maßstab – für Modellarbeit statt Screenshots im Spiel.
 Streaming-Test: `--fly --move 0,0,40 --move-frames 60` fliegt nach dem Laden und nimmt sofort auf.

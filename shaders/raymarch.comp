@@ -154,7 +154,9 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     }
     // Rain rings on puddles (D-W11) bend the mirrored direction.
     vec3 rn = rainRippleNormal(worldMeters, n, footprint, sw.puddle);
-    o.direct = o.albedo * (mat.params.x + lightningLight(offsetPos, n, h.level)) + weatherReflection(sw, rn, rd, shadow) + dewGlint;
+    // Lava is seen darker than it lights the cave (D-H10): at the exposure of a dark hall its red would run into white.
+    float seen = mat.params.x * ((uint(mat.params.y) & MAT_MOLTEN) != 0u ? LAVA_SEEN : 1.0);
+    o.direct = o.albedo * (seen + lightningLight(offsetPos, n, h.level)) + weatherReflection(sw, rn, rd, shadow) + dewGlint;
 
     if ((flags & MAT_ICICLE) != 0u) { // clear ice (D-W26): mirrors the sky at the rims, lets daylight through
         vec3 r = reflect(rd, n);
@@ -219,6 +221,7 @@ vec3 shadeInstance(InstanceHit ih, vec3 ro, vec3 rd, out vec3 albedo) {
         Hit o = traceRay(off, dirs[k], 0.0, 6.0 / U.camPos.w, 0, MAT_LIQUID);
         open += o.hit ? 0.25 : 0.5;
     }
+    if (withinChasm()) open *= chasmDay((p - U.camPos.xyz) * U.camPos.w); // D-H11
     light += ambient * open * (U.sunColor.w * U.lighting.y) * waterSkyLight(under);
     light += instanceLampLight(off, n) * (U.sunColor.w * U.lighting.y);
     vec3 direct = albedo * light + albedo * materials[ih.mat].params.x;
@@ -386,6 +389,7 @@ void main() {
             if (!fromBelow) gWaterDay = probe.hit ? 0.0 : 1.0;
             else iceDepth = probe.hit ? probe.t * U.camPos.w : 50.0;
         }
+        if (!fromBelow && withinChasm()) gWaterDay = chasmDay((surf.xyz - U.camPos.xyz) * U.camPos.w); // D-H11
         if (fromBelow && ice > 0.0 && iceClosed(waterM, ice, iceDepth)) {
             // Under ice there are no waves; its underside is only a little uneven.
             vec2 q = waterM.xz * 1.7;
@@ -441,7 +445,8 @@ void main() {
                 surfaceShare = 1.0 - fresnel;
                 through *= surfaceShare;
                 over = over * (1.0 - fresnel) + skyColor(reflect(rd, n), 0.0) * (fresnel + rainRippleSheen(n)) * (gWaterDay < 0.0 ? 1.0 : gWaterDay);
-                over += U.sunColor.rgb * pow(max(dot(reflect(rd, n), U.sunDir.xyz), 0.0), 400.0) * 4.0 * U.sunDir.w; // glint
+                if (withinChasm()) over += chasmGlow() * (0.5 + 0.8 * valueNoise3(vec3((surf.xz + vec2(U.origin.xz)) * U.camPos.w * 0.02, 0.05 * U.camUp.w))) * (1.0 - fresnel);
+                over += U.sunColor.rgb * pow(max(dot(reflect(rd, n), U.sunDir.xyz), 0.0), 400.0) * 4.0 * U.sunDir.w * (gWaterDay < 0.0 ? 1.0 : gWaterDay); // glint
             }
         }
         if (underIce) {

@@ -843,3 +843,32 @@ sahen gleich aus. `Coast.cpp`, Zahlen in `worldgen.json` → `coast`, Küstenfor
   Formationen schwellen seitlich an und keilen aus, Verwerfungen (`fault`) versetzen sie um einige Meter.
 - Kosten: Chunks rund 5 % langsamer, Speicher gleich. Ohne Planetenkarte sind die erzeugten Chunks bitgleich.
 - Offen: Fjorde (das Bergland läuft zur Küste hin aus), Flussdeltas und Trichtermündungen, Gezeiten.
+
+## D-G35 Ruinen und Spuren vergangener Zeiten
+Wunsch des Nutzers: mittelalterlich und märchenhaft, ein einziges Dorf, sonst nur verlassene Überreste, alles nach Regeln verteilt und zur
+Landschaft passend. Zehn neue Orte, Modelle in `RuinModels.cpp`, Verteilung in `worldgen.json` → `pointsOfInterest`:
+
+| Ort | Wo | Häufigkeit am Start |
+|---|---|---|
+| Burgruine (Ringmauer mit Bresche, Torhaus, Bergfried, Palas) | sucht im Umkreis von 700 m die höchste Kuppe (mindestens 16 m über dem Umland) | alle ≈ 7 km |
+| Kapellenruine mit Friedhof und Eibe | sanfte Hänge | ≈ 9 km |
+| Verfallene Mühle (Rad, trockener Mühlgraben, Gerinne) | sucht einen Bach, steht 14 m vom Ufer | ≈ 3,5 km |
+| Wüstung (Gasse, Grundmauern, Kamine, Dorfbrunnen) | flache Wiesen und Birkenwald | ≈ 7,5 km |
+| Hügelgräber und Großsteingräber, Menhire | Wiese, Heide, Tundra; häufig in Heide und altem Wald | ≈ 3–4 km |
+| Alter Stollen mit Halde | Hänge aus Fels (nicht Mergel, Löss, Sander) | ≈ 2,5 km im Schieferland |
+| Hirtenhütte mit Pferch | Hochweiden ab 850 m, Krummholz, Tundra | nur Gebirge |
+| Holzfällerlager, Wegzeichen (Bildstock, Kreuze, Meilenstein, Wegweiser) | Wald; am Rand von Wegen | ≈ 2–3 km; ≈ 600 m |
+
+- **Mauern aus dem Gestein der Gegend**: `localRock` gilt auch für Bauwerke; auf Buntsandstein ist die Burg rot, im Schieferland grau.
+  Grabhügel tragen den Boden ihres Bioms (`localGround`).
+- **Neue Regeln für Orte**: `seek` (`summit`, `stream`, `track`: Umkreis, Abstand, Mindesthöhe über dem Umland), `face: "sought"` (Front zum
+  Gefundenen), `elevation` (m über dem Meer), `apart` (Abstand zum Rand der Orte, die in der Liste davor stehen), `planetOnly`.
+- **Je Landschaftsraum andere Mengen** (`landscapes.types[].effects.places`): Gräber und Menhire in der Heide, Mühlen und Kapellen im
+  Bauernland, Stollen und Holzfäller im Fichtenbergland, kaum Bauten in Moor und Urwald.
+- **Zellen, die nicht hinreichen, kosten nichts mehr** (`poiReaches`): Der Zufallspunkt einer Zelle steht ohne Gelände fest. Vorher fragte
+  jede Spalte neun Zellen je Ort ab; bei 5-km-Zellen hätte das ferne Hydrologie-Kacheln gebaut. Chunks sind dadurch rund 10 % schneller.
+- Die Zeichenhelfer der Generatoren stehen in `GeneratorKit.hpp`.
+- Kosten: rund 90 MB mehr Arbeitsspeicher für die Modelle, 1–2 s längeres Backen beim Start; Grafikspeicher gleich. Ohne Planetenkarte
+  sind die erzeugten Chunks bitgleich.
+- Werkzeug `docs/history/worldgen/tools/ruins.cpp` (Orte im Umkreis, Ablehnungsgründe), Szene `scenes/ruins.json`.
+- Offen: Naturmonumente (Geysire, Sinterterrassen, Inselberge, versteinerte Bäume), Brückenreste, Zisternen und Karawanenreste der Trockengebiete.

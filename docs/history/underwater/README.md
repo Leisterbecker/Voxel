@@ -23,5 +23,6 @@ Becken bis −600 m). Umsetzung bei worldgen.
   `seanear.cpp x z r dMin dMax [step]` Meeresorte je Charakter um einen Punkt; `sealine.cpp x0 z0 x1 z1 step`
   Tiefenprofil mit Charakter; `seahash.cpp` Hash über den E2-Streifen vor dem Start (Nachweis: kühles Meer unverändert);
   `reefcount.cpp x y z R` Riffmaterialien um einen Punkt.
+- `uwshrines.cpp x z Rkm`: versunkene Portalschreine und ihre Steine (D-U9), prüft die Namenssuche.
 
 Übergaben: `handoff-2026-12-22.md` (erste Sitzung, E0–E3).

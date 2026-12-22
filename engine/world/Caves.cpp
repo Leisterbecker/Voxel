@@ -110,6 +110,11 @@ void WorldGenerator::loadCaves(const nlohmann::json& caves, const std::function<
         throw std::runtime_error("Unknown cave layer: " + name);
     };
     if (caves.contains("belt")) loadBelt(caves["belt"], layerIndex); // D-H9
+    if (caves.contains("chasm")) { // D-H11
+        const auto& ch = caves["chasm"];
+        chasms_.load(ch, mats_, [&](const std::string& id) { return structures_.index(id); }, voxelSize_);
+        chasmBelt_ = readRange(ch, "belt", {500.0f, 320.0f});
+    }
     // Regions (D-H2): cells of cellSize [horizontal, vertical] m, one jittered feature point each.
     const auto& rg = caves.at("regions");
     const vec2 cell = readRange(rg, "cellSize", {220.0f, 70.0f});
@@ -137,7 +142,6 @@ void WorldGenerator::loadCaves(const nlohmann::json& caves, const std::function<
         u.caveBias = b.value("caveBias", 0.0f);
         u.seepage = b.value("seepage", u.seepage);
         u.liquid = matOrAir(b, "liquid");
-        u.liquidLevel = b.value("liquidLevel", -1e9f);
         if (b.contains("climates")) { // D-H8
             static const char* names[PlanetMap::CLIMATE_CLASSES] = {"ice", "tundra", "boreal", "continental", "oceanic", "subtropics", "steppe", "desert", "savanna", "rainforest"};
             u.climate.fill(b["climates"].value("other", 0.0f));
@@ -280,8 +284,17 @@ int WorldGenerator::regionCandidates(dvec3 lo, dvec3 hi, CaveRegion* out, int ma
                                  static_cast<u64>(seed_) ^ 0xCA7E5E610ull, out, maxOut);
     for (int i = 0; i < n; ++i) {
         const i64 cx = static_cast<i64>(std::floor(out[i].q.x)), cz = static_cast<i64>(std::floor(out[i].q.z));
-        const u8 c = regionClimate(cx, cz);
-        out[i].climate = c & 0x7F, out[i].window = c >> 7;
+        const RegionColumn col = regionColumn(cx, cz);
+        CaveRegion& r = out[i];
+        r.climate = col.climate & 0x7F, r.window = col.climate >> 7;
+        // Lava (D-H10): neighbouring regions of a row share a level, so lakes run through many of them. Only well inside
+        // the belt, where nothing above cuts the lake off.
+        const i64 cy = static_cast<i64>(std::floor(r.q.y)), b = belt_.lakeBlock;
+        const u64 h = hash3(floorDiv(cx, b), cy, floorDiv(cz, b), static_cast<u64>(seed_) ^ 0x1A7Aull);
+        const float level = static_cast<float>(std::floor((static_cast<double>(cy) + 0.35 + 0.3 * hashToFloat(h)) * regionSize_.y));
+        r.lavaOk = !r.window && !col.dry && (!belt_.enabled || level < col.beltTop - 250.0f);
+        r.lavaFactor = hashToFloat(hashCombine(h, 1)) < belt_.lakeShare ? belt_.lakeRich : belt_.lakePoor;
+        if (r.lavaOk && underground_[regionBiome(r, belt_.layer, 0, -1)].liquid != AIR) r.lavaY = level;
     }
     return n;
 }
@@ -390,7 +403,7 @@ void WorldGenerator::sampleCaves(int count, const double* x, const double* y, co
         s.underground = static_cast<u8>(k.biome);
         s.state = CaveSample::ROCK;
         if (caveCarved(ch[i], cl[i], ta[i], tb[i], depth, k.shape, u, formField(forms.data(), forms.size(), p)))
-            s.state = u.liquid != AIR && wy < k.liquidY ? CaveSample::LIQUID : CaveSample::AIR;
+            s.state = (u.liquid != AIR && wy < k.liquidY) || inLavaStream(forms, p) ? CaveSample::LIQUID : CaveSample::AIR;
     }
 }
 
@@ -416,6 +429,9 @@ void WorldGenerator::sampleCaveNoise(CaveNoise& c, i64vec3 origin, int step, flo
     thread_local std::vector<const CaveForm*> forms;
     formsNear(dvec3(origin), dvec3(origin) + dvec3(CHUNK_SIZE * step), forms);
     c.forms = false;
+    c.streamCount = 0;
+    for (const CaveForm* f : forms)
+        if (f->stream && c.streamCount < static_cast<int>(c.streams.size())) c.streams[c.streamCount++] = f;
     if (!forms.empty())
     {
         // Every second lattice point first; the points between them only where a wall can be near, else interpolated.
@@ -615,6 +631,33 @@ bool WorldGenerator::paintCaves(MaterialId* ws, u8* ug, int level, i64vec3 origi
         if (!last || cell.hash != lastRoom || biome != lastBiome) last = &roomOf(underground_[biome], cell.hash), lastRoom = cell.hash, lastBiome = biome;
         const MaterialId own = above ? last->floor : below ? last->ceiling : last->wall;
         m = rockFace(*last, own != AIR ? own : m, above ? 1 : below ? 4 : 2, p, cell.q.y * roomSize_[grid].y);
+        // Shores of lava (D-H10): glowing right at the melt, then glassy.
+        float rise = 1e9f; // voxels above the lava
+        if (underground_[biome].liquid != AIR) {
+            double best = 1e300;
+            for (int i = 0; i < c.regionCount; ++i) {
+                const dvec3 d = c.regions[i].q - dvec3(p) / regionSize_;
+                if (const double d2 = glm::dot(d, d); c.regions[i].lavaY > -1e29f && d2 < best) best = d2, rise = static_cast<float>(p.y) - c.regions[i].lavaY;
+            }
+            if (rise < -6.0f) rise = 1e9f;
+        }
+        for (int i = 0; i < c.streamCount; ++i)
+            if (const float d = -lavaStream(*c.streams[i], dvec3(p) + 0.5); d < 12.0f) rise = std::min(rise, d);
+        if (rise < 16.0f) {
+            const vec3 q(dvec3(p.x & 0xFFFFF, p.y & 0xFFFFF, p.z & 0xFFFFF));
+            const float n = valueNoise3(q * 0.11f, 0x1A7B);
+            // Glowing only right beside the melt (seen inside this chunk).
+            bool hot = false;
+            const int reach = std::max(static_cast<int>(2.4f + 2.0f * n) / step, 1);
+            for (int k = 0; k < 8 && !hot; ++k)
+                for (int d = 1; d <= reach && !hot; ++d)
+                    for (int dy = 0; dy >= -2 && !hot; --dy) {
+                        const ivec3 q2(x + d * ((k + 1) % 4 == 3 ? 0 : k < 2 || k == 6 || k == 7 ? 1 : -1), y + dy, z + d * (k % 4 == 0 ? 0 : k < 4 ? 1 : -1));
+                        hot = glm::all(glm::greaterThanEqual(q2, ivec3(0))) && glm::all(glm::lessThan(q2, ivec3(N))) && mats_.isLava(ws[voxelIndex(q2.x, q2.y, q2.z)]);
+                    }
+            if (hot) m = magmaRock_;
+            else if (rise < 9.0f + 8.0f * n) m = obsidian_;
+        }
     };
     // Faces towards the next chunk: only what no air inside this chunk paints below.
     thread_local std::vector<std::pair<int, u8>> open;

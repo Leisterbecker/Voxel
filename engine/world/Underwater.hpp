@@ -89,6 +89,23 @@ struct UnderwaterDef {
     std::vector<u8> submerged;         // per structure index: stamped only into water (cut at the surface)
     std::vector<std::string> findLabel; // per structure index: label of a find (wreck, ruin), "" for plain flora (D-U6)
     static constexpr u32 RIVER = 1u << 31, SEA_SHIFT = 16;
+
+    // --- Sunken portal shrines (D-U9, portal shrines D-P5): at most one per planet cell of `cellKm`, on the shelf.
+    struct Shrines {
+        bool enabled = false;
+        int cellsPerAxis = 20;                 // planet size / cell, so cells tile the torus and names repeat with it
+        double cell = 0.0;                     // voxels
+        vec2 planetDepth{-40.0f, -8.0f};       // m: candidates where the planet map is this deep (shelf)
+        vec2 depth{60.0f, 600.0f};             // voxels: the real bed must lie this deep below sea level
+        int candidates = 24;                   // hashed tries per cell
+        std::vector<std::string> first, second; // name parts: "Schrein der " + first + second
+        std::string prefix = "Schrein der ";
+        int structures[2][3] = {{-1, -1, -1}, {-1, -1, -1}}; // [cool/warm][sockets - 1]
+        float warmFrom = 20.0f;                // deg C sea temperature for the warm (coral) shrine
+        int chest = -1;                        // structure of the chest that holds a stone for a neighbour's shrine
+        u64 permA = 1, permB = 0;              // name permutation over the cells
+    };
+    Shrines shrines;
 };
 
 } // namespace vox

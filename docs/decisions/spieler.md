@@ -122,3 +122,28 @@ liegen, bestimmen worldgen/caves/underwater, das Bild beim Reisen rendering.
   (Voxel-Instanz, ohne Kollision). Konsole: `shrine test|list|wake|go|goto|stone|clear`, `player.shrine.awakenRadius`.
 * Offen: echte Schreine (Modelle, Schutzzone am Austritt) und Steinfundorte durch worldgen/caves/underwater;
   Speichern des Netzes (Persistenz fehlt); Leuchten/Summen der Steine (rendering/sound).
+
+## D-P6 – Spielmodi, Schnellleiste, Abbauen gibt Material, Bauen verbraucht es
+Mit dem Nutzer abgestimmt (2026-12-22): zwei Modi, Materialgruppen, Tempo nach Werkzeug und Härte.
+* **Modi** (`player.mode`): `auto` (Standard) = **Überleben** zu Fuß im interaktiven Spiel, **Kreativ** im Flugmodus, in
+  Skripten, Szenen und `--screenshot`; `survival`/`creative` erzwingen. Kreativ ist der bisherige freie Pinsel
+  (Radius 1–40 Voxel, Mausrad, Tasten 1–9 für `buildMaterials`, kein Verbrauch) – Tests und Werkzeuge der anderen
+  Bereiche bleiben unverändert.
+* **Materialgruppen** (`assets/mining.json`, `game/player/Mining.*`): Materialien fallen nach ihrer Klangkategorie
+  (`acoustic` in `materials.json`) in 11 Gruppen (Erde, Sand, Kies, Schnee, Stein, Eis, Kristall, Metall, Holz, Stroh,
+  Pflanzen); Pflanzen immer → Pflanzen, feste ohne Kategorie → Stein; Flüssigkeiten gar nicht. Je Gruppe ein Gegenstand
+  `block_<id>` (Art `block`, Stapel 999), **1 Einheit = 1 Voxel**. Gebaut wird mit dem Grundmaterial der Gruppe
+  (`material`, Pflanzen nicht baubar). Keine Änderung an `materials.json`.
+* **Abbauen**: fester Pinsel (`digRadius` 0,16 m), Taste gedrückt halten füllt einen Fortschritt (Balken unter dem
+  Fadenkreuz); ein Biss dauert `hardness` Sekunden mit dem passenden Werkzeug (`tool`) bei `digSpeed` 1, mit einem
+  anderen Werkzeug × 1/`wrongTool`, mit der Hand × 1/`hand`. Ein neues Ziel-Voxel beginnt von vorn. Der Biss zählt die
+  Voxel der Kugel genau wie `World::editSphere` (Voxelmitte im Radius, nur geladene Chunks) und legt sie ins Inventar –
+  ganz oder gar nicht („Das Inventar ist voll“).
+* **Bauen**: rechte Maustaste setzt eine Kugel des Materials der linken Hand; Kosten = Voxel, die dabei Luft, Pflanze
+  oder Flüssigkeit waren; zu wenig → Hinweis „Zu wenig Stein (n von m)“.
+* **Schnellleiste**: die ersten 9 Inventarplätze, Tasten 1–9 und Mausrad. Ein Werkzeug geht in die rechte Hand, ein
+  Material in die linke (D-P2 bleibt: Werkzeug baut ab, Block baut). Anzeige unten (Rahmen gold = rechte Hand,
+  blau = linke Hand); Klick im Inventar wählt ebenso. Das erste gesammelte Material landet von selbst in der linken Hand.
+* **Testen**: `set player.mode survival`, `look 0 -70`, `mine <sekunden>` (hält die Abbautaste), `place [n]`,
+  `hotbar [n]`, `inventory`.
+* Offen: Speichern; Härte je einzelnem Material statt je Gruppe, falls nötig; Fähigkeiten (Tempo durch Übung).
