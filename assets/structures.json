@@ -186,11 +186,7 @@
                   "height": [35, 44], "trunkRadius": [1.1, 1.6], "crownRadius": [6.0, 8.0], "crownBase": [0.28, 0.4], "droop": [0.12, 0.25] } },
     { "id": "pine_giant", "generator": "tree_pine", "variants": 3,
       "params": { "height": [30, 37], "trunkRadius": [0.5, 0.7], "crownRadius": [4.5, 6.0], "crownBase": [0.62, 0.72], "lobes": 34, "lobeMin": 1.0, "lobeMax": 1.6 } },
-<<<<<<< HEAD
-    { "id": "snag_giant", "hanging": 1.5, "//": "abgestorbener Baumriese (D-G31)", "companions": [ { "structure": "mushrooms_brown", "chance": 0.6, "count": [1, 3], "distance": [0.8, 2.0] } ], "generator": "snag", "variants": 5, "sink": 0.1,
-=======
-    { "id": "snag_giant", "//": "abgestorbener Baumriese (D-G31)", "companions": [ { "structure": "mushrooms_brown", "chance": 0.6, "count": [1, 3], "distance": [0.8, 2.0] }, { "structure": "mushrooms_foxfire", "chance": 0.6, "count": [1, 3], "distance": [0.7, 1.6] } ], "generator": "snag", "variants": 5, "sink": 0.1,
->>>>>>> caves
+    { "id": "snag_giant", "hanging": 1.5, "//": "abgestorbener Baumriese (D-G31)", "companions": [ { "structure": "mushrooms_brown", "chance": 0.6, "count": [1, 3], "distance": [0.8, 2.0] }, { "structure": "mushrooms_foxfire", "chance": 0.6, "count": [1, 3], "distance": [0.7, 1.6] } ], "generator": "snag", "variants": 5, "sink": 0.1,
       "params": { "height": [11, 22], "trunkRadius": [0.6, 0.95], "splinters": 9 } },
     { "id": "spruce_pole", "hanging": 0.7, "//": "schlanke Fichte im dichten Bestand, unten abgestorben (D-G31)", "generator": "tree_conifer", "variants": 8,
       "params": { "height": [15, 22], "trunkRadius": [0.22, 0.32], "crownRadius": [1.8, 2.5], "crownBase": [0.35, 0.5] } },
