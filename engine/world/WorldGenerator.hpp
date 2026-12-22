@@ -12,6 +12,7 @@
 //   3. Caves (3D noise: large caverns + tunnels), painted by underground biome.
 //   4. Small details: grass blades, flowers, crystals, stalactites, mushrooms, vines.
 //   5. Structure stamping from the pre-baked StructureLibrary.
+#include "world/Chasm.hpp"
 #include "world/Chunk.hpp"
 #include "world/Hydrology.hpp"
 #include "world/Landscape.hpp"
@@ -228,7 +229,7 @@ struct UndergroundBiome {
 
 // Surface data of one map sample (see WorldGenerator::sampleSurfaceGrid).
 struct MapSample {
-    enum Flags : u8 { VILLAGE = 1, PATH = 2, RIVER = 4 };
+    enum Flags : u8 { VILLAGE = 1, PATH = 2, RIVER = 4, CHASM = 8 };
     float height = 0;      // level-0 voxels
     float water = 0;       // water surface (voxels): sea level or a river/lake above it
     float temperature = 0; // 0..1
@@ -353,6 +354,7 @@ public:
         std::string caveEntrance;     // name of a cave entrance whose volume contains the point, else ""
         std::string caveLayer;        // depth layer label (D-H2) below caves.minDepth
         std::string caveForm;         // placed cave form (D-H6) that contains the point, else ""
+        std::string chasm;            // zone of the chasm (D-H11), else ""
         std::string caveRoom;         // character of the cave room (D-H5) below caves.minDepth
         SiteInfo site;                // site conditions of the column (D-G5)
         std::string rock;             // rock provinces here (D-G32), "" without the planet map
@@ -472,6 +474,8 @@ public:
     const CaveRoom* caveRoomAt(dvec3 p, dvec3* center = nullptr) const;
     // Placed cave form (D-H6) whose air contains the position, null if none; all forms touching a box.
     const CaveForm* caveFormAt(dvec3 p) const;
+    // The gigantic holes in the surface (D-H11).
+    const Chasms& chasms() const { return chasms_; }
     void formsNear(dvec3 lo, dvec3 hi, std::vector<const CaveForm*>& out) const;
     // Lava belt (D-H9): depth of its top below the surface and its thickness (m) in a column; its cold windows in a box.
     vec2 beltAt(double x, double z) const;
@@ -918,6 +922,7 @@ private:
     struct RegionColumn {
         u8 climate = 4;
         float ground = 0.0f, beltTop = 0.0f; // surface height, height of the belt's top (level-0 voxels)
+        bool dry = false;                    // beside the chasm: lava lakes would lie open (D-H11)
     };
     RegionColumn regionColumn(i64 cx, i64 cz) const;
     // Lava as a liquid (D-H10): banks where lakes of different level or dry regions meet, streams in lava tubes, falls.
@@ -1026,6 +1031,9 @@ private:
         float fallChance = 0.6f;
     } belt_;
     u64 instance_ = nextInstance(); // for thread-local memos
+    Chasms chasms_;                 // D-H11
+    vec2 chasmBelt_{0.0f};          // depth and thickness of the lava belt around a chasm (m), so its zones fit
+    void placeChasms();
     static u64 nextInstance();
     float largeFromM_ = 1e9f;                       // shallowest depth (m) where the large cavern noise can matter
     float maxAffinityDepth_ = 0.0f;                 // deepest affinityDepth of any underground biome (m)

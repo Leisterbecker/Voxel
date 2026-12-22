@@ -406,6 +406,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       Leuchtendes (D-H5, Wunsch des Nutzers)
 - [ ] Bewuchs in Wasserhöhlen; Namen besonderer Kammern auf der Karte
 - [x] Echte Lava: Flüssigkeit mit bewegter Kruste, Seen mit Ufern, Ströme, Fälle, Obsidianränder (D-H10, Wunsch des Nutzers)
+- [x] Der Schlund: zwei gigantische Löcher mit sieben Zonen, Wendelpfad und eigener Luft (D-H11, Wunsch des Nutzers)
+- [x] Hängender Bewuchs in Höhlen und an Bäumen (D-H12, Wunsch des Nutzers)
+- [ ] Schlund: Tiere und Klänge je Zone, Gefahren nach Tiefe
 - [ ] Untergrundseen und Höhlenflüsse mit Wasser; Lava trifft Wasser; Hitze und Schaden (braucht Lebenspunkte)
 - [x] Eingänge über Wasser: Bachschwinden und Schlucklöcher mit Höhlenbach, Wasserfällen und Höhlensee, Seegrotten,
       Unterwasserhöhlen mit Luftkammer (D-H3, Wunsch des Nutzers)

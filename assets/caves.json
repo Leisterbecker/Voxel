@@ -36,6 +36,78 @@
       { "name": "under", "label": "Unterreich", "top": 460, "threshold": -0.12, "tunnel": 1.3, "large": 0.75 }
     ]
   },
+  "chasm": {
+    "//": "Der Schlund (D-H11): gigantische Loecher in der Oberflaeche, count auf dem ganzen Planeten, zufaellig verteilt. Laengen in m: radius am Rand, sea = Tiefe des Meeresspiegels, path = Breite des Wendelpfads, pathPitch = Tiefe je Umlauf, lift/liftWidth = sanfter Wall, der Fluesse abweist, belt = Tiefe und Dicke des Lavaguertels ringsum. zones: Tiefenzonen von oben nach unten (to = Unterkante; radius = Faktor; ledge = groesste Simsbreite, every = Abstand der Simse; layers = Gesteinsbaender je thickness; hanging = Lianen, Moos, Leuchtfaeden unter Wurzeln, Bruecken, Terrassen, Pilzhueten; pieces = Inhalt je Zone).",
+    "count": 2, "names": ["Der Schlund", "Der Ohnegrund"], "radius": [430, 560], "mist": 0.0045, "sea": 3930, "path": 4.5, "pathPitch": 320, "pathMaterial": "gravel", "water": "water", "lift": 14, "liftWidth": 300, "belt": [520, 300],
+    "zones": [
+      { "name": "rim", "label": "Rand", "to": 150, "ledge": 16, "every": 38, "layers": ["stone", "stone_light", "limestone", "stone"], "thickness": 5, "floor": "grass", "floorAlt": "moss", "accent": "moss", "accentShare": 0.22, "blade": "grass_blade", "hanging": {"materials": ["liana", "liana_leaf", "liana_leaf_light"], "length": [3, 16], "share": 0.9},
+        "pieces": [
+          {"type": "mouth", "count": 9, "length": [25, 60], "radius": [5, 13], "materials": ["glow_amber", "glow_amber"]},
+          {"type": "fall", "count": 5, "length": [90, 420], "radius": [5, 14], "materials": ["waterfall", "water_foam"]},
+          {"type": "vine", "count": 420, "length": [8, 55], "radius": [0.12, 0.3], "materials": ["liana", "liana_leaf", "liana_leaf_light"]},
+          {"type": "root", "count": 90, "length": [14, 70], "radius": [0.4, 1.7], "materials": ["root", "oak_bark_dark", "moss"]},
+          {"type": "tree", "count": 120, "structures": ["oak", "birch", "bush", "bush_large", "oak_young"]}
+        ] },
+      { "name": "hanging_forest", "label": "Hängewald", "to": 500, "radius": 0.94, "ledge": 42, "every": 62, "layers": ["stone", "stone_dark", "limestone", "stone_dark"], "thickness": 8, "floor": "moss", "floorAlt": "grass", "accent": "moss", "accentShare": 0.4, "blade": "fern", "hanging": {"materials": ["liana", "hanging_moss", "liana_leaf"], "length": [5, 34], "share": 1.0},
+        "pieces": [
+          {"type": "mouth", "count": 30, "length": [50, 170], "radius": [8, 36], "materials": ["glow_lichen", "glowmoss"]},
+          {"type": "shelf", "count": 9, "length": [9, 9], "radius": [35, 120], "structures": ["oak", "oak_old", "beech", "birch", "fern_large", "fern", "bush_large", "oak_young", "log"]},
+          {"type": "shelf", "count": 12, "length": [7, 7], "radius": [10, 35], "structures": ["birch", "bush", "fern_large", "fern"]},
+          {"type": "vine", "count": 700, "length": [15, 110], "radius": [0.12, 0.35], "materials": ["liana", "hanging_moss", "liana_leaf"]},
+          {"type": "root", "count": 170, "length": [30, 170], "radius": [0.7, 4.0], "materials": ["root", "oak_bark_dark", "moss"]},
+          {"type": "arch", "count": 5, "length": [1, 1], "radius": [2.5, 5.0], "materials": ["root", "oak_bark_dark", "moss"]},
+          {"type": "fall", "count": 7, "length": [80, 300], "radius": [3, 9], "materials": ["waterfall", "water_foam"]},
+          {"type": "tree", "count": 480, "structures": ["oak", "oak_old", "beech", "willow", "fern_large", "bush_large", "alder"]},
+          {"type": "tree", "count": 12, "structures": ["oak_veteran", "beech_veteran"]}
+        ] },
+      { "name": "ember_ring", "label": "Glutring", "to": 900, "radius": 0.9, "ledge": 22, "every": 75, "layers": ["basalt", "basalt", "obsidian", "ash_rock"], "thickness": 11, "floor": "ash_rock", "floorAlt": "basalt", "accent": "magma_rock", "accentShare": 0.16, "hanging": {"materials": ["root_hair", "ash_rock"], "length": [2, 9], "share": 0.25},
+        "pieces": [
+          {"type": "mouth", "count": 22, "length": [50, 150], "radius": [8, 32], "materials": ["ember_crystal", "magma_rock"]},
+          {"type": "shelf", "count": 7, "length": [30, 30], "radius": [20, 70]},
+          {"type": "fall", "count": 13, "length": [120, 420], "radius": [3, 11], "materials": ["lava_fall", "lava_fall"]},
+          {"type": "spike", "count": 90, "length": [10, 45], "radius": [2, 7], "materials": ["basalt", "obsidian", "magma_rock"]},
+          {"type": "arch", "count": 3, "length": [1, 1], "radius": [4, 8], "materials": ["basalt", "obsidian", "magma_rock"]}
+        ] },
+      { "name": "mushroom_terraces", "label": "Pilzterrassen", "to": 1600, "radius": 1.02, "ledge": 60, "every": 95, "layers": ["shale", "stone_dark", "limestone_rose", "stone_dark"], "thickness": 10, "floor": "mycelium", "floorAlt": "moss", "accent": "glowmoss", "accentShare": 0.1, "blade": "cave_moss", "hanging": {"materials": ["glow_tissue", "root_hair", "hanging_moss_dark"], "length": [4, 26], "share": 0.8},
+        "pieces": [
+          {"type": "mouth", "count": 38, "length": [60, 190], "radius": [9, 42], "materials": ["glowshroom_cap", "mushroom_stem"]},
+          {"type": "shelf", "count": 11, "length": [6, 6], "radius": [30, 110], "structures": ["mushrooms_brown", "fairy_ring", "chanterelles", "fern"]},
+          {"type": "bigcap", "count": 70, "length": [25, 80], "radius": [14, 52], "materials": ["mushroom_cap_violet", "mushroom_stem", "glow_tissue"]},
+          {"type": "bigcap", "count": 45, "length": [20, 60], "radius": [10, 38], "materials": ["mushroom_cap_pale", "mushroom_stem", "glow_tissue"]},
+          {"type": "bigcap", "count": 25, "length": [20, 50], "radius": [10, 30], "materials": ["glowshroom_cap", "mushroom_stem", "glow_tissue"]},
+          {"type": "shroom", "count": 420, "length": [1, 1], "radius": [1.5, 9], "materials": ["mushroom_cap_violet", "mushroom_stem", "glow_tissue"]},
+          {"type": "shroom", "count": 300, "length": [1, 1], "radius": [1.5, 8], "materials": ["mushroom_cap_brown", "mushroom_stem", "mushroom_dots"]},
+          {"type": "root", "count": 40, "length": [60, 220], "radius": [1.5, 5], "materials": ["root", "mycelium", "glowroot"]},
+          {"type": "vine", "count": 300, "length": [10, 70], "radius": [0.12, 0.3], "materials": ["glow_tissue", "root"]}
+        ] },
+      { "name": "bare_wall", "label": "Kahle Wand", "to": 2400, "radius": 0.88, "ledge": 9, "every": 130, "layers": ["shale", "granite_dark", "stone_dark", "granite_dark"], "thickness": 16, "floor": "gravel", "floorAlt": "shale", "accent": "quartz", "accentShare": 0.05, "hanging": {"materials": ["beard_lichen", "beard_lichen_light", "beard_lichen"], "length": [3, 14], "share": 0.5},
+        "pieces": [
+          {"type": "mouth", "count": 26, "length": [60, 170], "radius": [9, 36], "materials": ["glow_amber", "quartz"]},
+          {"type": "shelf", "count": 6, "length": [30, 30], "radius": [20, 60]},
+          {"type": "arch", "count": 7, "length": [1, 1], "radius": [6, 14], "materials": ["granite_dark", "shale", "lichen"]},
+          {"type": "spike", "count": 70, "length": [15, 70], "radius": [4, 12], "materials": ["granite_dark", "shale", "quartz"]},
+          {"type": "fall", "count": 4, "length": [200, 600], "radius": [3, 7], "materials": ["waterfall", "water_foam"]}
+        ] },
+      { "name": "crystal_thorns", "label": "Kristalldornen", "to": 3200, "radius": 1.0, "ledge": 20, "every": 110, "layers": ["shale", "amethyst_rock", "stone_dark", "shale"], "thickness": 14, "floor": "amethyst_rock", "floorAlt": "shale", "accent": "crystal_blue", "accentShare": 0.12, "hanging": {"materials": ["glow_tissue", "root_hair"], "length": [3, 16], "share": 0.3},
+        "pieces": [
+          {"type": "mouth", "count": 34, "length": [60, 180], "radius": [9, 40], "materials": ["sky_crystal_blue", "crystal_blue"]},
+          {"type": "shelf", "count": 6, "length": [30, 30], "radius": [25, 70]},
+          {"type": "spike", "count": 320, "length": [15, 130], "radius": [2.5, 13], "materials": ["crystal_blue", "quartz", "sky_crystal_blue"]},
+          {"type": "spike", "count": 200, "length": [15, 100], "radius": [2.5, 10], "materials": ["amethyst_crystal", "amethyst_rock", "sky_crystal_violet"]},
+          {"type": "spike", "count": 70, "length": [15, 80], "radius": [2, 8], "materials": ["crystal_rose", "quartz", "sky_crystal_white"]},
+          {"type": "island", "count": 26, "length": [1, 1], "radius": [14, 55], "materials": ["amethyst_rock", "shale", "crystal_blue"]}
+        ] },
+      { "name": "lightless_sea", "label": "Lichtloses Meer", "to": 4000, "radius": 1.45, "ledge": 14, "every": 140, "layers": ["obsidian", "shale", "basalt", "shale"], "thickness": 18, "floor": "sand_dark", "floorAlt": "shale", "accent": "glow_lichen", "accentShare": 0.11, "hanging": {"materials": ["glow_tissue", "glow_tissue_violet"], "length": [8, 45], "share": 0.8},
+        "pieces": [
+          {"type": "mouth", "count": 18, "length": [60, 200], "radius": [12, 45], "materials": ["glow_lichen", "shale"]},
+          {"type": "skeleton", "count": 3, "length": [220, 560], "radius": [8, 17], "materials": ["bone", "bone_dark", "glow_lichen"]},
+          {"type": "vine", "count": 260, "length": [40, 260], "radius": [0.12, 0.34], "materials": ["glow_tissue", "glow_tissue_violet"]},
+          {"type": "bigcap", "count": 26, "length": [20, 70], "radius": [14, 45], "materials": ["mushroom_cap_pale", "mushroom_stem", "glow_tissue_violet"]},
+          {"type": "island", "count": 10, "length": [1, 1], "radius": [15, 50], "materials": ["shale", "obsidian", "glow_lichen"]},
+          {"type": "fall", "count": 5, "length": [250, 600], "radius": [4, 10], "materials": ["waterfall", "water_foam"]}
+        ] }
+    ]
+  },
   "belt": {
     "//": "Lavaguertel (D-H9): Die Schicht layer liegt je Ort verschieden tief: top = Tiefe ihrer Oberkante [geringste, groesste] m, thickness m, scale = Wellenlaenge m; Schichten ueber fixedAbove bleiben, was dazwischen und darunter liegt, wird gestreckt (die Tiefen in layers gelten dort nur im Verhaeltnis). plates: naeher als km an Plattengrenzen um den Anteil lift hoeher; hotSpots: Aufstiege bis top m, einer je Zelle cellKm mit chance. crust = Schicht ohne Hoehlen darunter. windows: kalte Fenster, je Zelle aus cells x cells Regionen hoechstens eines (chance): Schacht mit Wendelsims (radius m) durch Guertel und Kruste, ringsum Regionen ohne Lava (window je Untergrundbiom).",
     "layer": "core", "crust": "crust", "fixedAbove": "halls",

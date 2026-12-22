@@ -239,6 +239,8 @@
     { "name": "glow_thread", "color": "#8cc4ff", "variation": 0.08, "type": "plant", "emissive": 1.8, "acoustic": "foliage" },
     { "name": "glow_amber", "color": "#ffb24a", "variation": 0.1, "emissive": 1.3, "acoustic": "fungus" },
     { "name": "glow_violet", "color": "#b472f2", "variation": 0.1, "emissive": 1.2, "acoustic": "fungus" },
+    { "name": "glow_tissue", "color": "#3fd0b8", "variation": 0.16, "emissive": 0.32, "acoustic": "mud" },
+    { "name": "glow_tissue_violet", "color": "#9a6cf0", "variation": 0.16, "emissive": 0.32, "acoustic": "mud" },
     { "name": "water_flow", "color": "#2f6f8f", "variation": 0.0, "type": "liquid", "freeze": "flow", "acoustic": "water" },
     { "name": "water_warm", "color": "#2f6f8f", "variation": 0.0, "type": "liquid", "acoustic": "water" },
     { "name": "lake_mud", "color": "#3f372c", "variation": 0.1, "tint": 0.15, "acoustic": "mud" },

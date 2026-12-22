@@ -101,8 +101,35 @@ vec2 WorldGenerator::beltAt(double x, double z) const {
             if (d < 2.2f) top = glm::mix(std::min(b.spotTop, top), top, smooth01(d / 2.2f));
         }
     }
-    memo = {instance_, x, z, {top, thick}};
+    float height = thick;
+    if (chasmBelt_.x > 0.0f && !chasms_.sites().empty())
+        if (const float d = chasms_.rimDistance(x, z); d < 4000.0f) { // around a chasm the belt lies where its zones expect it (D-H11)
+            const float t = smooth01(std::max(d, 0.0f) / 3900.0f);
+            top = glm::mix(chasmBelt_.x, top, t), height = glm::mix(chasmBelt_.y, thick, t);
+        }
+    memo = {instance_, x, z, {top, height}};
     return memo.v;
+}
+
+void WorldGenerator::placeChasms() {
+    auto ground = [&](double x, double z) {
+        float m;
+        return baseHeight(sampleRaw(x, z, false), m);
+    };
+    // Calm, moderately high land in a climate with plants, away from ice and desert.
+    auto suits = [&](double x, double z) {
+        const float up = planetSample(x, z, false).elevation * voxelSize_;
+        if (up < 180.0f || up > 900.0f) return false;
+        const int climate = climateClassAt(x, z);
+        if (climate < 2 || climate == 6 || climate == 7) return false;
+        // Only the planet map decides, so that work on the terrain does not move the two places.
+        for (int k = 0; k < 8; ++k) {
+            const double a = k * 0.7853981;
+            if (std::abs(planetSample(x + std::cos(a) * 30000.0, z + std::sin(a) * 30000.0, false).elevation * voxelSize_ - up) > 120.0f) return false;
+        }
+        return true;
+    };
+    chasms_.place(static_cast<u64>(seed_) ^ 0xC4A5ull, planet_->sizeMeters() / voxelSize_, ground, suits);
 }
 
 int WorldGenerator::beltSide(dvec3 p) const {
@@ -124,6 +151,7 @@ WorldGenerator::RegionColumn WorldGenerator::regionColumn(i64 cx, i64 cz) const 
     const Raw raw = sampleRaw(x, z);
     c.ground = compose(raw, x, z, false).rawHeight;
     c.beltTop = c.ground - beltAt(x, z).x / voxelSize_;
+    c.dry = !chasms_.sites().empty() && chasms_.near(x, z, 2500.0) != nullptr;
     if (planet_) {
         const dvec2 p = planetPosition(x, z);
         c.climate = static_cast<u8>(PlanetMap::climateClass(raw.tSea - lapseVox_ * std::max(c.ground, 0.0f), raw.tAmp, planet_->climateAt(p.x, p.y).precip));

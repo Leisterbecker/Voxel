@@ -74,7 +74,7 @@ void main() {
     bool lit = dot(light, vec3(1.0)) > 1e-5 && (U.flags.x & FEATURE_SHADOWS) != 0u;
     float c = dot(rd, U.sunDir.xyz);
     float pH = phaseHG(c, A.haze.w), pF = phaseHG(c, A.fogTint.w);
-    vec3 amb = skyAmbient() * ambientShade();
+    vec3 skyAmb = skyAmbient(), amb = skyAmb * ambientShade();
 
     vec3 S = vec3(0.0);
     float T = 1.0;
@@ -91,11 +91,14 @@ void main() {
         vec3 pW = camW + rd * t;
         // Damp air under the crowns (D-W32), ending softly before the range.
         float sH = hazeAt(pW.y) + A.volume.z * (1.0 - smoothstep(0.4, 0.9, t / range)), sF = fogAt(pW);
+        bool hole = chasmNear() && inChasm(rd * t); // D-H11
+        if (hole) sH = min(sH, A.haze.x) + chasmMist(rd * t), sF = 0.0;
         float sigma = sH + sF;
         if (sigma < 1e-7) continue;
         float vis = 1.0;
         if (lit) vis = sunShadowMapVisibility(pW);
-        vec3 src = sH * (light * vis * pH + amb) * A.hazeTint.rgb + sF * (light * vis * pF + amb) * A.fogTint.rgb;
+        if (hole) vis *= chasmSun(rd * t);
+        vec3 src = sH * (light * vis * pH + (hole ? skyAmb * chasmDay(rd * t) : amb)) * A.hazeTint.rgb + sF * (light * vis * pF + amb) * A.fogTint.rgb;
         float stepT = exp(-sigma * dt);
         S += T * src * (1.0 - stepT) / sigma;
         T *= stepT;
