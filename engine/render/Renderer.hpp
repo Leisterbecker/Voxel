@@ -89,7 +89,7 @@ struct FrameUniforms {
     vec4 grassDrift;     // drift of its broad (xy) and small (zw) waves relative to the render origin (m, wrapped)
     vec4 trees;          // swaying trees (filled by the Renderer, D-R18): xy: corner of the tree map (level-0 units, x/z),
                          // z: its texel (level-0 units, 0 = off), w: highest tree top (relative)
-    vec4 treeFlutter;    // xy: render origin mod 64 m (m), z: flutter of the foliage (level-0 units), w: time (s)
+    vec4 treeFlutter;    // xy: render origin mod 64 m (m), z: flutter of the foliage (level-0 units)
 };
 
 // One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.
@@ -293,6 +293,7 @@ private:
     u32 seasonCount_ = 0;
     std::vector<vec4> foliageWindows_; // distinct foliage windows of the deciduous materials (D-R12)
     Image snowGround_, snowSurface_, snowMax_; // snow height field (D-R6, shaders/snow.glsl)
+    float lastSwayTime_ = 0.0f;
     dvec2 grassDrift_{0.0};                    // drift of the grass waves in the last frame (m, D-R17)
     Image canopyMap_;                          // deciduous crowns seen from above, for the leaf litter (D-R15)
     AtmosphereUniforms atmosphere_{};

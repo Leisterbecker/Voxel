@@ -108,7 +108,7 @@ void Renderer::init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, cons
         VK_CHECK(vkCreateSemaphore(vk.device, &sci, nullptr, &f.imageAvailable));
         f.uniforms = vk.createBuffer(sizeof(FrameUniforms), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true, "frame.uniforms");
         f.atmosphere = vk.createBuffer(sizeof(AtmosphereUniforms), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true, "frame.atmosphere");
-        f.trees = vk.createBuffer(sizeof(vec4) * TreeWind::MAP_SIZE * TreeWind::MAP_SIZE, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.trees");
+        f.trees = vk.createBuffer(sizeof(vec4) * TreeWind::MAP_VALUES, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.trees");
         f.lights = vk.createBuffer(sizeof(GpuLight) * MAX_LIGHTS, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.lights");
         f.instances = vk.createBuffer(sizeof(VoxelInstanceGpu) * MAX_INSTANCES +
                                           sizeof(vec4) * 2 * (MAX_INSTANCES / INSTANCE_GROUP) * 2,
@@ -856,6 +856,8 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     u.sway = vec4(std::max(windSway, 0.0f), windSwayRange / std::max(u.camPos.w, 1e-4f), windSwayLean, windSwayFlutter);
     if (windSwayTime >= 0.0f) windSwayTime += windSwayStep;
     u.swayTime = vec4(windSwayTime >= 0.0f ? windSwayTime : u.camUp.w, 0.0f, 0.0f, 0.0f);
+    u.swayTime.y = std::abs(u.swayTime.x - lastSwayTime_) < 1.0f ? lastSwayTime_ : u.swayTime.x; // of the last frame
+    lastSwayTime_ = u.swayTime.x;
     // Thin blades (D-R17): their wave pattern travels with the gusts (or with a fixed time in recordings). It repeats
     // every GRASS_WAVE_PERIOD, so the shader works near the render origin with exact floats anywhere in the world.
     {
@@ -881,12 +883,12 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
         auto* map = static_cast<vec4*>(f.trees.mapped);
         // Snow lies on the crowns as a height field that does not sway (D-R6): laden trees hardly move.
         const float load = snowActive ? 0.12f : 1.0f;
-        const float top = treeWind->write({map, static_cast<size_t>(TreeWind::MAP_SIZE) * TreeWind::MAP_SIZE}, u.origin.y, load);
+        const float top = treeWind->write({map, TreeWind::MAP_VALUES}, static_cast<int>(&f - frames_.data()), u.origin.y, load);
         const i64vec2 corner = treeWind->mapMin() - i64vec2(u.origin.x, u.origin.z);
         const float vs = std::max(u.camPos.w, 1e-4f);
         u.trees = vec4(static_cast<float>(corner.x), static_cast<float>(corner.y), TreeWind::MAP_TEXEL / vs, top);
         const dvec2 org = glm::mod(dvec2(u.origin.x, u.origin.z) * static_cast<double>(vs), dvec2(GRASS_WAVE_PERIOD));
-        u.treeFlutter = vec4(vec2(org), load * treeWind->strength * treeWind->flutter * std::min(0.007f * windSpeed, 0.07f) / vs, u.swayTime.x);
+        u.treeFlutter = vec4(vec2(org), load * treeWind->strength * treeWind->flutter * std::min(0.007f * windSpeed, 0.07f) / vs, 0.0f);
     }
     u.snowRelief = vec4(static_cast<float>(snowMaterial), snowActive ? 1.0f : 0.0f, std::max(snowReliefFade, 1.0f),
                         std::max(snowShadowRange, 0.0f) / std::max(u.camPos.w, 1e-4f));

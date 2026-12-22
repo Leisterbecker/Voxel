@@ -987,21 +987,30 @@ int Game::run() {
         sky_.freezeDrift = animTime_ >= 0.0f; // like the cloud animation: fixed in scripts (identical images)
         sky_.update(dt, weather_.state());
         {
+            VOX_PROFILE_SCOPE("Baumschwingung");
             // Trees in the wind (D-R18): collected around the camera in a job, each an oscillator driven by the gusts.
             // Scripts hold them still in their lean; recordings advance by a fixed step (renderer.windSway.timeStep) and
             // let the frozen gust pattern travel with the mean wind.
             const dvec3 cam = registry_.get<Transform>(player_).position;
             treeWind_.follow(
                 cam, voxelSize_,
-                [gen = generator_.get()](dvec3 c, double r) {
+                [gen = generator_.get()](i64vec2 min, int size, double cell) {
                     VOX_PROFILE_SCOPE("Baeume im Wind");
-                    std::vector<TreeInfo> out;
-                    for (const auto& p : gen->swayingPlantsNear(c, r))
-                        out.push_back({dvec3(p.base) + dvec3(0.5, 0.0, 0.5), p.height, p.radius, p.flex,
-                                       static_cast<u64>(p.base.x) * 0x9E3779B97F4A7C15ull ^ static_cast<u64>(p.base.z) * 0xC2B2AE3D27D4EB4Full});
+                    WorldGenerator::SwayField f = gen->swayField(min, size, cell);
+                    TreeWind::Field out;
+                    out.ground = std::move(f.ground);
+                    out.trees.reserve(f.plants.size());
+                    for (const auto& p : f.plants)
+                        out.trees.push_back({dvec3(p.base) + dvec3(0.5, 0.0, 0.5), p.height, p.radius, p.flex, p.trunk,
+                                             hashCombine(static_cast<u64>(p.base.x), static_cast<u64>(p.base.z))});
                     return out;
                 },
-                [this](std::function<void()> job) { jobs_->submit(500.0f, std::move(job), "Baeume im Wind"); });
+                [this](std::function<void()> job) { jobs_->submit(500.0f, std::move(job), "Baeume im Wind"); },
+                [this](i64vec3 p) {
+                    bool loaded = false;
+                    const MaterialId m = world_->voxel(p, &loaded);
+                    return !loaded || m != AIR;
+                });
             const bool fixed = renderer_.windSwayTime >= 0.0f;
             const vec4 mean = sky_.wind().uniformMean();
             const dvec3 drift = fixed ? dvec3(mean.x, 0.0, mean.y) * static_cast<double>(renderer_.windSwayTime) : dvec3(0.0);

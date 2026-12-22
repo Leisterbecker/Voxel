@@ -389,46 +389,68 @@ bool grassLetsThrough(uint m, ivec3 v) {
 // ---------------------------------------------------------------------------------------
 // The voxels of a tree stay where they are; instead the ray is bent back by the sway of the tree at the point it has
 // reached, so trunk, branches and crown move together without steps. TreeWind.cpp fills the map each frame: xy sway of
-// the tree top, z ground at the tree (relative, level-0 units), w height in 1/8 units plus the share of flutter (0..1).
+// the tree top, z ground at the tree (relative, level-0 units), w height in 1/8 units plus the share of flutter
+// (0..1); a second map holds the change of the sway since the last frame.
 layout(std430, set = 0, binding = 33) readonly buffer TreeMap { vec4 treeMap[]; };
 const int TREE_MAP_SIZE = 256;
 const float TREE_WARP_STEP = 4.0; // level-0 units between two looks at the map along a ray
 bool gTreeWarp = false;           // set around the primary ray
 
-// Sideways offset (level-0 units, x/z) of whatever is seen at p (relative level-0 units).
-vec2 treeBend(vec3 p) {
-    if (U.trees.z <= 0.0 || p.y > U.trees.w + 8.0) return vec2(0.0);
+// The trees at p (relative level-0 units): share h of their height, flutter of the foliage there. `change`: the sway
+// since the last frame instead of the sway (second half of the map). False where nothing moves.
+bool treeAt(vec3 p, bool change, out vec2 sway, out float h, out float flutter) {
+    if (U.trees.z <= 0.0 || p.y > U.trees.w + 8.0) return false;
     vec2 g = (p.xz - U.trees.xy) / U.trees.z - 0.5;
     ivec2 i = ivec2(floor(g));
-    if (any(lessThan(i, ivec2(0))) || any(greaterThanEqual(i, ivec2(TREE_MAP_SIZE - 1)))) return vec2(0.0);
+    if (any(lessThan(i, ivec2(0))) || any(greaterThanEqual(i, ivec2(TREE_MAP_SIZE - 1)))) return false;
     vec2 f = g - vec2(i);
-    vec2 sway = vec2(0.0);
-    float base = 0.0, height = 0.0, crown = 0.0, known = 0.0;
+    sway = vec2(0.0);
+    float ground = 0.0, height = 0.0, known = 0.0;
+    flutter = 0.0;
     for (int k = 0; k < 4; ++k) {
         ivec2 o = ivec2(k & 1, k >> 1);
-        vec4 t = treeMap[(i.y + o.y) * TREE_MAP_SIZE + i.x + o.x];
+        int at = (i.y + o.y) * TREE_MAP_SIZE + i.x + o.x;
+        vec4 t = treeMap[at];
         if (t.w <= 0.0) continue;
         float w = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
-        sway += t.xy * w;
-        base += t.z * w;
+        sway += (change ? treeMap[TREE_MAP_SIZE * TREE_MAP_SIZE + at].xy : t.xy) * w;
+        ground += t.z * w;
         height += floor(t.w) * 0.125 * w;
-        crown += fract(t.w) * w;
+        flutter += fract(t.w) * w;
         known += w;
     }
-    if (known <= 1e-4) return vec2(0.0);
-    float h = clamp((p.y - base / known) / (height / known), 0.0, 1.1);
-    if (h <= 0.0) return vec2(0.0);
-    vec2 bend = sway * h * sqrt(h);
-    // Foliage flutters a little on its own: waves of 1-2 m running through the crown.
-    float a = U.treeFlutter.z * crown * smoothstep(0.2, 0.55, h);
-    if (a > 0.0) {
-        vec3 q = vec3(p.x * U.camPos.w + U.treeFlutter.x, (p.y + float(U.origin.y)) * U.camPos.w, p.z * U.camPos.w + U.treeFlutter.y);
-        vec2 e = q.xz * 0.0981747704;
-        float t = U.treeFlutter.w;
-        bend += a * vec2(sin(dot(e, vec2(37.0, 19.0)) + 3.1 * q.y + 7.3 * t) + 0.6 * sin(dot(e, vec2(-23.0, 53.0)) - 4.3 * q.y + 11.9 * t),
-                         sin(dot(e, vec2(-41.0, 29.0)) + 2.7 * q.y + 6.1 * t + 1.3) + 0.6 * sin(dot(e, vec2(47.0, 31.0)) + 4.9 * q.y + 10.3 * t));
-    }
-    return bend;
+    if (known <= 1e-4) return false;
+    h = clamp((p.y - ground / known) / (height / known), 0.0, 1.1);
+    flutter *= U.treeFlutter.z * smoothstep(0.2, 0.55, h);
+    return h > 0.0;
+}
+
+// Foliage flutters a little on its own: waves of 1-2 m running through the crown.
+vec2 treeFlutter(vec3 p, float t) {
+    vec3 q = vec3(p.x * U.camPos.w + U.treeFlutter.x, (p.y + float(U.origin.y)) * U.camPos.w, p.z * U.camPos.w + U.treeFlutter.y);
+    vec2 e = q.xz * 0.0981747704; // 2 pi / 64 m
+    return vec2(sin(dot(e, vec2(37.0, 19.0)) + 3.1 * q.y + 7.3 * t) + 0.6 * sin(dot(e, vec2(-23.0, 53.0)) - 4.3 * q.y + 11.9 * t),
+                sin(dot(e, vec2(-41.0, 29.0)) + 2.7 * q.y + 6.1 * t + 1.3) + 0.6 * sin(dot(e, vec2(47.0, 31.0)) + 4.9 * q.y + 10.3 * t));
+}
+
+// Sideways offset (level-0 units, x/z) of whatever is seen at p (relative level-0 units).
+vec2 treeBend(vec3 p) {
+    vec2 sway;
+    float h, flutter;
+    if (!treeAt(p, false, sway, h, flutter)) return vec2(0.0);
+    sway *= h * sqrt(h);
+    if (flutter > 0.0) sway += flutter * treeFlutter(p, U.swayTime.x);
+    return sway;
+}
+
+// How far that point has moved since the last frame, for the reprojection (light history, TAA).
+vec2 treeMotion(vec3 p) {
+    vec2 sway;
+    float h, flutter;
+    if (!treeAt(p, true, sway, h, flutter)) return vec2(0.0);
+    sway *= h * sqrt(h);
+    if (flutter > 0.0 && U.swayTime.y != U.swayTime.x) sway += flutter * (treeFlutter(p, U.swayTime.x) - treeFlutter(p, U.swayTime.y));
+    return sway;
 }
 
 // Where a point seen at p on a swaying tree (offset `bend`) sits without the wind: exactly on its voxel face again, as
@@ -602,7 +624,8 @@ bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, 
             if (tExit >= t) { t = tExit; next = v; next[axis] += sgn[axis]; haveNext = true; }
             continue;
         }
-        h.hit = true; h.t = t; h.voxel = v; h.normal = normal; h.mat = m; h.level = L; h.shift = shift; h.blade = -1.0; h.bend = bend; h.motion = vec2(0.0);
+        h.hit = true; h.t = t; h.voxel = v; h.normal = normal; h.mat = m; h.level = L; h.shift = shift; h.blade = -1.0; h.bend = bend;
+        h.motion = bend != vec2(0.0) ? treeMotion((straight + rd * t) / unit) : vec2(0.0);
         if (normal == ivec3(0)) h.normal = startNormal(rd); // ray started inside solid (level switch)
         return true;
     }

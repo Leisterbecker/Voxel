@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <unordered_map>
 
 namespace vox {
 
@@ -11,60 +12,88 @@ void TreeWind::reset() {
     pending_ = {};
     map_.reset();
     states_.clear();
+    filled_.fill(nullptr);
     center_ = dvec3(1e18);
 }
 
-std::shared_ptr<TreeWind::Map> TreeWind::build(std::vector<TreeInfo> trees, i64vec2 min, float voxelSize) {
+std::shared_ptr<TreeWind::Map> TreeWind::build(Field field, i64vec2 min, float voxelSize) {
     auto map = std::make_shared<Map>();
     map->min = min;
+    std::vector<TreeInfo> rigid;
+    for (TreeInfo& t : field.trees) (t.flex > 0.0f ? map->trees : rigid).push_back(t);
+    std::vector<TreeInfo>& trees = map->trees;
+    if (trees.empty()) return map;
     if (trees.size() > 0xFFFF) trees.resize(0xFFFF);
+    map->baseY = static_cast<i64>(trees[0].base.y);
     const float texel = MAP_TEXEL / voxelSize; // voxels
     const float margin = 1.5f / voxelSize;     // the bend fades out over this distance around the crown
-    std::vector<Texel> cells(static_cast<size_t>(MAP_SIZE) * MAP_SIZE, Texel{0, {0, 0}, {0.0f, 0.0f}, 1.0f});
-    for (size_t t = 0; t < trees.size(); ++t) {
-        const TreeInfo& tree = trees[t];
-        const vec2 c = vec2(dvec2(tree.base.x, tree.base.z) - dvec2(min)) / texel;
-        const float r = (tree.radius + margin) / texel;
+    // Calls f(cell index, distance to the center in voxels) for the cells of a circle.
+    const auto circle = [&](const TreeInfo& t, float r, auto&& f) {
+        const vec2 c = vec2(dvec2(t.base.x, t.base.z) - dvec2(min)) / texel;
+        r /= texel;
         const ivec2 lo = glm::max(ivec2(glm::floor(c - r)), ivec2(0)), hi = glm::min(ivec2(glm::ceil(c + r)), ivec2(MAP_SIZE - 1));
         for (int z = lo.y; z <= hi.y; ++z)
-            for (int x = lo.x; x <= hi.x; ++x) {
-                const float d = glm::length(vec2(x, z) + 0.5f - c) * texel;
-                // 1 at the trunk, about a half at the edge of the crown: where crowns meet, the nearer tree wins smoothly.
-                const float w = 1.0f - glm::smoothstep(0.4f * tree.radius, tree.radius + margin, d);
-                if (w <= 0.0f) continue;
-                Texel& cell = cells[static_cast<size_t>(z) * MAP_SIZE + x];
-                const float m = d * voxelSize, crown = tree.radius * voxelSize;
-                cell.flutter = std::min(cell.flutter, crown < 2.0f ? glm::smoothstep(0.0f, 0.8f * crown, m) : glm::smoothstep(1.0f, 3.0f, m));
-                if (w > cell.weight[0]) {
-                    cell.tree[1] = cell.tree[0];
-                    cell.weight[1] = cell.weight[0];
-                    cell.tree[0] = static_cast<u16>(t);
-                    cell.weight[0] = w;
-                } else if (w > cell.weight[1]) {
-                    cell.tree[1] = static_cast<u16>(t);
-                    cell.weight[1] = w;
-                }
+            for (int x = lo.x; x <= hi.x; ++x)
+                f(static_cast<size_t>(z) * MAP_SIZE + x, glm::length(vec2(x, z) + 0.5f - c) * texel);
+    };
+    std::vector<Texel> cells(static_cast<size_t>(MAP_SIZE) * MAP_SIZE, Texel{0, {0, 0}, {0.0f, 0.0f}, 1.0f, 0.0f, 0.0f});
+    for (size_t t = 0; t < trees.size(); ++t) {
+        const TreeInfo& tree = trees[t];
+        const float crown = tree.radius * voxelSize;
+        circle(tree, tree.radius + margin, [&](size_t i, float d) {
+            // 1 at the trunk, about a half at the edge of the crown: where crowns meet, the nearer tree wins smoothly.
+            const float w = 1.0f - glm::smoothstep(0.4f * tree.radius, tree.radius + margin, d);
+            if (w <= 0.0f) return;
+            Texel& cell = cells[i];
+            const float m = d * voxelSize;
+            cell.flutter = std::min(cell.flutter, crown < 2.0f ? glm::smoothstep(0.0f, 0.8f * crown, m) : glm::smoothstep(1.0f, 3.0f, m));
+            if (w > cell.weight[0]) {
+                cell.tree[1] = cell.tree[0];
+                cell.weight[1] = cell.weight[0];
+                cell.tree[0] = static_cast<u16>(t);
+                cell.weight[0] = w;
+            } else if (w > cell.weight[1]) {
+                cell.tree[1] = static_cast<u16>(t);
+                cell.weight[1] = w;
             }
+        });
     }
-    for (size_t i = 0; i < cells.size(); ++i)
-        if (cells[i].weight[0] > 0.0f) {
-            Texel c = cells[i];
-            c.cell = static_cast<u32>(i);
-            // Fade towards the border of the map, so trees do not start to move at a visible line.
-            const vec2 p = vec2(static_cast<float>(i % MAP_SIZE), static_cast<float>(i / MAP_SIZE)) + 0.5f - MAP_SIZE * 0.5f;
-            const float fade = 1.0f - glm::smoothstep(MAP_SIZE * 0.36f, MAP_SIZE * 0.48f, glm::length(p));
-            const float sum = c.weight[0] + c.weight[1];
-            const float k = fade / std::max(sum, 1.0f);
-            c.weight[0] *= k;
-            c.weight[1] *= k;
-            c.flutter *= std::min(sum, 1.0f) * fade;
-            if (fade > 0.0f) map->texels.push_back(c);
-        }
-    map->trees = std::move(trees);
+    // Walls and rocks under a crown must not be dragged along.
+    const float clear = 1.0f / voxelSize;
+    for (const TreeInfo& r : rigid)
+        circle(r, r.radius + 3.0f * clear, [&](size_t i, float d) {
+            const float k = glm::smoothstep(r.radius + clear, r.radius + 3.0f * clear, d);
+            cells[i].weight[0] *= k;
+            cells[i].weight[1] *= k;
+        });
+    for (size_t i = 0; i < cells.size(); ++i) {
+        Texel c = cells[i];
+        if (c.weight[0] <= 0.0f) continue;
+        c.cell = static_cast<u32>(i);
+        // Fade towards the border of the map, so trees do not start to move at a visible line.
+        const vec2 p = vec2(static_cast<float>(i % MAP_SIZE), static_cast<float>(i / MAP_SIZE)) + 0.5f - MAP_SIZE * 0.5f;
+        const float fade = 1.0f - glm::smoothstep(MAP_SIZE * 0.34f, MAP_SIZE * 0.46f, glm::length(p));
+        if (fade <= 0.0f) continue;
+        const float sum = c.weight[0] + c.weight[1];
+        // Base and top of the two trees, mixed by weight; a slope rising above the base counts as ground.
+        const TreeInfo &a = trees[c.tree[0]], &b = trees[c.weight[1] > 0.0f ? c.tree[1] : c.tree[0]];
+        const float share = c.weight[1] / sum;
+        const float baseA = static_cast<float>(a.base.y - static_cast<double>(map->baseY));
+        const float baseB = static_cast<float>(b.base.y - static_cast<double>(map->baseY));
+        const float base = glm::mix(baseA, baseB, share), top = glm::mix(baseA + a.height, baseB + b.height, share);
+        c.ground = i < field.ground.size() ? std::max(base, field.ground[i] - static_cast<float>(map->baseY)) : base;
+        c.height = top - c.ground;
+        if (c.height < 1.0f) continue; // a bush below a cliff
+        const float k = fade / std::max(sum, 1.0f);
+        c.weight[0] *= k;
+        c.weight[1] *= k;
+        c.flutter = std::clamp(c.flutter * std::min(sum, 1.0f) * fade, 0.0f, 0.99f);
+        map->texels.push_back(c);
+    }
     return map;
 }
 
-void TreeWind::follow(dvec3 center, float voxelSize, const Gather& gather, const Submit& submit) {
+void TreeWind::follow(dvec3 center, float voxelSize, const Gather& gather, const Submit& submit, const Standing& standing) {
     voxelSize_ = voxelSize;
     if (pending_.valid() && pending_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         std::shared_ptr<Map> next = pending_.get();
@@ -75,6 +104,16 @@ void TreeWind::follow(dvec3 center, float voxelSize, const Gather& gather, const
         for (size_t i = 0; i < states_.size(); ++i)
             if (const auto it = old.find(next->trees[i].id); it != old.end()) states_[i] = it->second;
         map_ = std::move(next);
+        filled_.fill(nullptr);
+        checkNext_ = 0;
+    }
+    if (map_ && !states_.empty() && standing) {
+        // A few trees per frame, all of them within a second or so.
+        for (size_t k = 0; k < std::min<size_t>(states_.size(), 32); ++k) {
+            checkNext_ = (checkNext_ + 1) % states_.size();
+            const TreeInfo& t = map_->trees[checkNext_];
+            if (t.trunk >= 0) states_[checkNext_].standing = standing(i64vec3(glm::floor(t.base)) + i64vec3(0, t.trunk, 0));
+        }
     }
     if (pending_.valid() || strength <= 0.0f) return;
     const double moved = glm::length(dvec2(center.x - center_.x, center.z - center_.z)) * voxelSize;
@@ -85,9 +124,7 @@ void TreeWind::follow(dvec3 center, float voxelSize, const Gather& gather, const
                       static_cast<i64>(std::floor(center.z - MAP_SIZE * 0.5 * texel)));
     auto promise = std::make_shared<std::promise<std::shared_ptr<Map>>>();
     pending_ = promise->get_future();
-    submit([promise, gather, center, min, voxelSize] {
-        promise->set_value(build(gather(center, (MAP_RADIUS + 8.0) / voxelSize), min, voxelSize));
-    });
+    submit([promise, gather, min, texel, voxelSize] { promise->set_value(build(gather(min, MAP_SIZE, texel), min, voxelSize)); });
 }
 
 void TreeWind::update(float dt, float time, const std::function<vec3(dvec3)>& wind) {
@@ -122,24 +159,31 @@ void TreeWind::update(float dt, float time, const std::function<vec3(dvec3)>& wi
     }
 }
 
-float TreeWind::write(std::span<vec4> out, i64 originY, float scale) const {
-    std::fill(out.begin(), out.end(), vec4(0.0f));
+float TreeWind::write(std::span<vec4> out, int buffer, i64 originY, float scale) {
     float top = -1e30f;
     if (!map_) return top;
+    if (filled_[buffer] != map_.get()) {
+        std::fill(out.begin(), out.end(), vec4(0.0f));
+        filled_[buffer] = map_.get();
+    }
+    std::span<vec4> change = out.subspan(out.size() / 2);
+    thread_local std::vector<vec4> tip; // of every tree: sway, change
+    tip.resize(states_.size());
     const float toVoxels = strength * scale / voxelSize_;
+    for (size_t i = 0; i < states_.size(); ++i) {
+        State& s = states_[i];
+        const vec2 now = s.standing ? s.pos * toVoxels : vec2(0.0f);
+        tip[i] = vec4(now, s.known ? now - s.written : vec2(0.0f));
+        s.written = now;
+        s.known = true;
+    }
+    const float offset = static_cast<float>(map_->baseY - originY);
     for (const Texel& c : map_->texels) {
-        const TreeInfo& a = map_->trees[c.tree[0]];
-        vec2 sway = states_[c.tree[0]].pos * c.weight[0];
-        float base = static_cast<float>(a.base.y - static_cast<double>(originY)), height = a.height;
-        if (c.weight[1] > 0.0f) {
-            const TreeInfo& b = map_->trees[c.tree[1]];
-            const float k = c.weight[1] / (c.weight[0] + c.weight[1]);
-            sway += states_[c.tree[1]].pos * c.weight[1];
-            base = glm::mix(base, static_cast<float>(b.base.y - static_cast<double>(originY)), k);
-            height = glm::mix(height, b.height, k);
-        }
-        out[c.cell] = vec4(sway * toVoxels, base, std::max(std::floor(height * 8.0f), 1.0f) + std::clamp(c.flutter, 0.0f, 0.99f));
-        top = std::max(top, base + height);
+        const vec4 sway = tip[c.tree[0]] * c.weight[0] + tip[c.tree[1]] * c.weight[1];
+        // Mapped memory: whole values, never read back.
+        out[c.cell] = vec4(sway.x, sway.y, c.ground + offset, std::floor(c.height * 8.0f) + c.flutter);
+        change[c.cell] = vec4(sway.z, sway.w, 0.0f, 0.0f);
+        top = std::max(top, c.ground + offset + c.height);
     }
     return top;
 }
