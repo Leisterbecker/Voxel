@@ -17,7 +17,8 @@ namespace game::creatures {
 struct Palette {
     std::vector<vec3> colors{vec3(0)}; // linear RGB; index 0 = empty
     std::vector<float> variation{0.0f}; // per-voxel brightness jitter
-    u16 add(vec3 linear, float variation);
+    std::vector<u8> glow{0};             // 1: emissive (fireflies, D-C26)
+    u16 add(vec3 linear, float variation, bool glows = false);
 };
 
 struct ModelPart {

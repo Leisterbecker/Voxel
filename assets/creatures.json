@@ -14,9 +14,10 @@
   },
 
   "materials": {
-    "//": "Materialgruppen (Namensmuster, * = beliebig): Staemme zum Klettern, Laub als Sitz- und Schlafplatz.",
+    "//": "Materialgruppen (Namensmuster, * = beliebig): Staemme zum Klettern, Laub als Sitz- und Schlafplatz, Blueten fuer Bienen und Hummeln (D-C27).",
     "trunk": ["*_bark", "*_bark_*"],
-    "foliage": ["*_leaves", "*_leaves_*", "*_needles", "*_needles_*"]
+    "foliage": ["*_leaves", "*_leaves_*", "*_needles", "*_needles_*"],
+    "flowers": ["flower_*", "heather", "heather_dark"]
   },
 
   "biomes": {
@@ -1050,6 +1051,229 @@
           "considerations": [["random", [[0, 0.3], [1, 1]]]] },
         { "id": "flee", "type": "flee", "weight": 3.0, "duration": [4, 10], "gait": "swim", "distance": 5,
           "considerations": [["threat", [[0, 0], [0.6, 0.1], [0.85, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "common_pipistrelle", "label": "Zwergfledermaus",
+      "//": "Nachtschwaermer (D-C26): kleine Gruppen jagen ab der Daemmerung an Waldraendern, ueber Wasser und im Dorf; Winterschlaf November bis Maerz (presence).",
+      "body": "bat", "locomotion": "swarm",
+      "modelVoxel": 0.004,
+      "collider": { "width": 0.1, "height": 0.05 },
+      "speeds": { "fly": 4.5, "turn": 10.0 },
+      "school": { "size": [2, 6], "fry": 1.0, "radius": 4.0, "height": [2.0, 7.0], "jitter": 1.4, "beat": 70 },
+      "habitat": { "biomes": { "forest": 0.6, "birch_forest": 0.8, "meadow": 0.6, "shore": 1.0, "wetland": 1.0, "floodplain": 1.0 }, "edge": 2.0, "village": 2.0 },
+      "presence": [[0, 0], [0.24, 0], [0.29, 1], [0.84, 1], [0.89, 0], [1, 0]],
+      "density": 1.5,
+      "group": [1, 1],
+      "homeRadius": 40,
+      "senses": { "alert": 4, "flee": 1.5, "hearing": 1.5, "nightVision": 1.0, "groupAlarm": 0.3, "heardAlarm": 0.0, "habituate": 10 },
+      "needs": { "hungerPerMinute": 0.3, "fatiguePerMinute": 0.03 },
+      "sexes": [
+        { "id": "male", "label": "Maennchen", "share": 0.5 },
+        { "id": "female", "label": "Weibchen", "share": 0.5 }
+      ],
+      "ages": { "baby": { "label": "Jungtier", "scale": 0.7, "chance": 0.15, "count": [1, 1] },
+                "juvenile": { "label": "Jungfledermaus", "scale": 0.9, "chance": 0.2, "count": [1, 1] } },
+      "variants": 4,
+      "appearance": {
+        "//": "Zwergfledermaus: rotbraunes bis dunkelbraunes Fell, Gesicht, Ohren und Flughaut schwarzbraun",
+        "scale": [0.92, 1.08], "fur": ["#6a4a34", "#5c4030", "#73513a"], "face": "#2a201c", "wing": ["#3a2e28", "#33281f"]
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "hawk", "type": "forage", "weight": 1.2, "duration": [20, 60], "gait": "fly", "radius": 12,
+          "considerations": [["daylight", [[0, 1], [0.12, 0.8], [0.25, 0]]]] },
+        { "id": "roost", "type": "rest", "weight": 1.0, "duration": [60, 240],
+          "considerations": [["daylight", [[0, 0.15], [0.15, 0.6], [0.3, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 2.0, "duration": [1, 3], "gait": "fly",
+          "considerations": [["threat", [[0, 0], [0.7, 0.1], [0.9, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "firefly", "label": "Gluehwuermchen",
+      "//": "Grosser Leuchtkaefer (D-C26): Ende Juni bis Mitte Juli schweben leuchtende Maennchen in warmen Naechten an Waldraendern; Larven leuchten schwach am Boden.",
+      "body": "firefly", "locomotion": "swarm",
+      "modelVoxel": 0.0025,
+      "collider": { "width": 0.02, "height": 0.01 },
+      "speeds": { "fly": 0.5, "turn": 4.0 },
+      "school": { "size": [10, 28], "fry": 0.3, "radius": 3.0, "height": [0.2, 1.8], "babyHeight": [0.0, 0.04], "jitter": 0.5 },
+      "habitat": { "biomes": { "forest": 0.7, "birch_forest": 0.9, "meadow": 0.8, "shore": 0.6, "wetland": 0.7, "floodplain": 0.8 }, "edge": 2.5, "village": 0.5 },
+      "presence": [[0, 0], [0.47, 0], [0.5, 1], [0.55, 1], [0.58, 0], [1, 0]],
+      "density": 2.0,
+      "group": [1, 1],
+      "homeRadius": 15,
+      "senses": { "alert": 2, "flee": 0.6, "hearing": 0.3, "nightVision": 1.0, "groupAlarm": 0.0, "heardAlarm": 0.0, "habituate": 5 },
+      "needs": { "hungerPerMinute": 0.05, "fatiguePerMinute": 0.03 },
+      "sexes": [
+        { "id": "male", "label": "Maennchen", "share": 1.0 },
+        { "id": "female", "label": "Weibchen", "share": 0.0 }
+      ],
+      "ages": { "baby": { "label": "Larve", "scale": 1.3, "chance": 0.2, "count": [1, 1] },
+                "juvenile": { "label": "Jungkaefer", "scale": 0.85, "chance": 0.2, "count": [1, 1] } },
+      "variants": 2,
+      "appearance": {
+        "//": "Leuchtkaefer: dunkelbraun mit hellem Halsschild, gelbgruenes Licht am Hinterleib; Larve schwarz",
+        "scale": [0.9, 1.1], "body": "#3a2c22", "shield": "#b8a07a", "larva": "#1c1814", "light": "#c8ff5a"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "glow", "type": "wander", "weight": 1.2, "duration": [20, 60], "gait": "fly", "radius": 6,
+          "considerations": [["daylight", [[0, 1], [0.06, 0.7], [0.15, 0]]]] },
+        { "id": "hide", "type": "rest", "weight": 1.0, "duration": [60, 240],
+          "considerations": [["daylight", [[0, 0.1], [0.08, 0.6], [0.2, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "honey_bee", "label": "Honigbiene",
+      "//": "Bluetenbesucher (D-C27): Sammlerinnen fliegen einzeln von Bluete zu Bluete und nach einigen Blueten zurueck zum Nest im Baumloch; Jungbienen machen Orientierungsfluege vor dem Nest. Ab etwa April bis September, nur bei Tag und trocken.",
+      "body": "bee", "locomotion": "swarm", "modelVoxel": 0.0015,
+      "collider": { "width": 0.015, "height": 0.008 },
+      "speeds": { "fly": 2.2, "turn": 8.0 },
+      "school": { "size": [4, 9], "fry": 0.6, "radius": 2.5, "height": [0.4, 1.2], "babyHeight": [0.3, 1.0], "jitter": 0.3, "beat": 90,
+                  "flowers": true, "nest": "tree", "visit": [2, 6], "trips": [3, 8], "inNest": [4, 12] },
+      "habitat": { "biomes": { "meadow": 1.0, "poppy_field": 1.3, "heath": 1.1, "floodplain": 0.8, "shore": 0.5, "birch_forest": 0.4, "forest": 0.25, "wetland": 0.3 },
+                   "edge": 1.5, "village": 1.5 },
+      "density": 2.5, "group": [1, 1], "homeRadius": 40,
+      "senses": { "alert": 1.5, "flee": 0.5, "hearing": 0.2, "nightVision": 0.2, "groupAlarm": 0.0, "heardAlarm": 0.0, "habituate": 5 },
+      "needs": { "hungerPerMinute": 0.05, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "female", "label": "Arbeiterin", "share": 0.95 }, { "id": "male", "label": "Drohne", "share": 0.05 } ],
+      "ages": {
+        "baby": { "label": "Jungbiene", "scale": 0.95, "chance": 0.3, "count": [1, 1] },
+        "juvenile": { "label": "junge Sammlerin", "scale": 0.97, "chance": 0.2, "count": [1, 1] }
+      },
+      "variants": 3,
+      "appearance": {
+        "//": "Arbeiterin: braun behaarte Brust, Hinterleib mit bernsteinfarbenen und dunklen Ringen, helle Fluegel, Pollen an den Hinterbeinen; Jungbienen grauer",
+        "scale": [0.95, 1.05], "dark": "#2a2018", "hair": "#9a7a48", "band": "#c98d2c", "eye": "#1a1410", "wing": "#aeb8c0",
+        "pollen": ["#e8b030", "#d88a20", "#f0d060"]
+      },
+      "sounds": { "buzz": "creature.bee.buzz" },
+      "actions": [
+        { "id": "nectar", "type": "forage", "weight": 1.3, "duration": [30, 90], "gait": "fly", "radius": 10, "sound": "buzz", "interval": [2, 5],
+          "considerations": [["daylight", [[0, 0], [0.25, 0.2], [0.45, 1]]],
+                             ["season", [[0, 0], [0.22, 0], [0.3, 1], [0.72, 1], [0.8, 0], [1, 0]]],
+                             ["rain", [[0, 1], [0.1, 0.3], [0.25, 0]]]] },
+        { "id": "hive", "type": "rest", "weight": 1.0, "duration": [60, 240],
+          "considerations": [["daylight", [[0, 1], [0.4, 0.5], [0.5, 0.25]]]] },
+        { "id": "flee", "type": "flee", "weight": 2.0, "duration": [1, 3], "gait": "fly",
+          "considerations": [["threat", [[0, 0], [0.7, 0.1], [0.9, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "bumblebee", "label": "Erdhummel",
+      "//": "Bluetenbesucher (D-C27): wenige grosse Hummeln, fliegen frueher im Jahr, frueher am Tag und auch bei leichtem Regen; Nest in einem Loch im Boden. Im Fruehjahr sieht man vor allem Koeniginnen, spaeter kleine Arbeiterinnen.",
+      "body": "bumblebee", "locomotion": "swarm", "modelVoxel": 0.002,
+      "collider": { "width": 0.025, "height": 0.015 },
+      "speeds": { "fly": 1.6, "turn": 6.0 },
+      "school": { "size": [2, 5], "fry": 0.8, "radius": 2.0, "height": [0.2, 0.8], "jitter": 0.35, "beat": 70,
+                  "flowers": true, "nest": "ground", "visit": [1.5, 4], "trips": [5, 12], "inNest": [3, 8] },
+      "habitat": { "biomes": { "meadow": 1.0, "poppy_field": 1.0, "heath": 1.3, "floodplain": 0.8, "shore": 0.5, "birch_forest": 0.6, "forest": 0.35, "wetland": 0.5, "taiga": 0.3 },
+                   "edge": 1.8, "village": 1.2 },
+      "density": 3.0, "group": [1, 1], "homeRadius": 30,
+      "senses": { "alert": 1.5, "flee": 0.5, "hearing": 0.2, "nightVision": 0.2, "groupAlarm": 0.0, "heardAlarm": 0.0, "habituate": 5 },
+      "needs": { "hungerPerMinute": 0.05, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "female", "label": "Weibchen", "share": 0.85 }, { "id": "male", "label": "Drohne", "share": 0.15 } ],
+      "ages": {
+        "baby": { "label": "kleine Arbeiterin", "scale": 0.6, "chance": 0.3, "count": [1, 1] },
+        "juvenile": { "label": "Arbeiterin", "scale": 0.8, "chance": 0.3, "count": [1, 1] }
+      },
+      "variants": 3,
+      "appearance": {
+        "//": "Erdhummel: schwarz, gelber Kragen und gelbe Binde, weisses Hinterende, rauchige Fluegel; Drohnen mit gelbem Gesichtsbart",
+        "scale": [0.95, 1.1], "dark": "#16130f", "hair": "#16130f", "band": "#e8b828", "tail": "#efeadf", "eye": "#0e0c0a", "wing": "#6e6a62",
+        "pollen": ["#d8902a", "#e0b040"]
+      },
+      "sounds": { "buzz": "creature.bumblebee.buzz" },
+      "actions": [
+        { "id": "nectar", "type": "forage", "weight": 1.3, "duration": [30, 90], "gait": "fly", "radius": 8, "sound": "buzz", "interval": [2, 5],
+          "considerations": [["daylight", [[0, 0], [0.15, 0.3], [0.35, 1]]],
+                             ["season", [[0, 0], [0.17, 0], [0.24, 1], [0.76, 1], [0.84, 0], [1, 0]]],
+                             ["rain", [[0, 1], [0.2, 0.5], [0.4, 0]]]] },
+        { "id": "nest", "type": "rest", "weight": 1.0, "duration": [60, 240],
+          "considerations": [["daylight", [[0, 1], [0.3, 0.5], [0.4, 0.25]]]] },
+        { "id": "flee", "type": "flee", "weight": 2.0, "duration": [1, 3], "gait": "fly",
+          "considerations": [["threat", [[0, 0], [0.7, 0.1], [0.9, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "brimstone", "label": "Zitronenfalter",
+      "//": "Falter (D-C28): ueberwintert als Falter und fliegt deshalb schon an den ersten warmen Tagen im Fruehjahr; taumelnder Flug von Bluete zu Bluete, sonnt sich mit langsam oeffnenden Fluegeln. Maennchen schwefelgelb, Weibchen gruenlich weiss. Raupe gruen auf Pflanzen.",
+      "body": "butterfly", "locomotion": "swarm", "modelVoxel": 0.002,
+      "collider": { "width": 0.06, "height": 0.03 },
+      "speeds": { "fly": 1.5, "turn": 5.0 },
+      "school": { "size": [1, 2], "fry": 0.7, "radius": 3.0, "height": [0.4, 2.2], "babyHeight": [0.0, 0.05], "jitter": 0.7, "beat": 9,
+                  "flowers": true, "visit": [4, 14], "babyCrawls": true },
+      "habitat": { "biomes": { "meadow": 1.0, "birch_forest": 1.0, "forest": 0.6, "floodplain": 0.9, "shore": 0.5, "heath": 0.7, "wetland": 0.4 },
+                   "edge": 2.0, "village": 1.0 },
+      "density": 2.0, "group": [1, 1], "homeRadius": 40,
+      "senses": { "alert": 2.0, "flee": 0.8, "hearing": 0.1, "nightVision": 0.2, "groupAlarm": 0.0, "heardAlarm": 0.0, "habituate": 5 },
+      "needs": { "hungerPerMinute": 0.05, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Raupe", "scale": 1.0, "chance": 0.25, "count": [1, 1] },
+        "juvenile": { "label": "frisch geschluepft", "scale": 0.92, "chance": 0.2, "count": [1, 1] }
+      },
+      "variants": 3,
+      "appearance": {
+        "//": "Fluegel blattfoermig mit Spitze, je ein orangeroter Punkt; Raupe gruen mit heller Seitenlinie",
+        "pattern": "brimstone", "scale": [0.92, 1.08],
+        "body": "#4a4a32", "wing": "#f0dc38", "wingFemale": "#e4ead0", "dot": "#d8702a",
+        "edge": "#c8b830", "ring": "#c8b830", "eyeBlue": "#c8b830", "eyeBlack": "#c8b830",
+        "larva": "#5f9a3a", "larvaMark": "#cfe2a0"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "nectar", "type": "forage", "weight": 1.3, "duration": [40, 120], "gait": "fly", "radius": 12,
+          "considerations": [["daylight", [[0, 0], [0.4, 0], [0.6, 1]]],
+                             ["season", [[0, 0], [0.12, 0], [0.17, 1], [0.4, 1], [0.45, 0.5], [0.55, 0.8], [0.76, 0.8], [0.8, 0], [1, 0]]],
+                             ["rain", [[0, 1], [0.05, 0.2], [0.15, 0]]]] },
+        { "id": "hide", "type": "rest", "weight": 1.0, "duration": [60, 240],
+          "considerations": [["daylight", [[0, 1], [0.5, 0.5], [0.6, 0.25]]]] },
+        { "id": "flee", "type": "flee", "weight": 2.0, "duration": [1, 3], "gait": "fly",
+          "considerations": [["threat", [[0, 0], [0.7, 0.1], [0.9, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "peacock_butterfly", "label": "Tagpfauenauge",
+      "//": "Falter (D-C28): rotbraun mit vier grossen Augenflecken, sonnt sich mit offenen Fluegeln auf Blueten; im Fruehling wenige ueberwinterte, im Hochsommer viele. Raupe schwarz mit weissen Punkten und Dornen, in Gruppen.",
+      "body": "butterfly", "locomotion": "swarm", "modelVoxel": 0.002,
+      "collider": { "width": 0.06, "height": 0.03 },
+      "speeds": { "fly": 1.8, "turn": 5.0 },
+      "school": { "size": [1, 3], "fry": 3.0, "radius": 3.0, "height": [0.3, 1.8], "babyHeight": [0.0, 0.05], "jitter": 0.6, "beat": 10,
+                  "flowers": true, "visit": [5, 18], "babyCrawls": true },
+      "habitat": { "biomes": { "meadow": 1.0, "poppy_field": 1.0, "floodplain": 1.0, "shore": 0.8, "heath": 0.8, "birch_forest": 0.5, "forest": 0.3, "wetland": 0.6 },
+                   "edge": 1.8, "village": 1.5 },
+      "density": 2.0, "group": [1, 1], "homeRadius": 40,
+      "senses": { "alert": 2.0, "flee": 0.8, "hearing": 0.1, "nightVision": 0.2, "groupAlarm": 0.0, "heardAlarm": 0.0, "habituate": 5 },
+      "needs": { "hungerPerMinute": 0.05, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Raupe", "scale": 1.0, "chance": 0.25, "count": [1, 1] },
+        "juvenile": { "label": "frisch geschluepft", "scale": 0.92, "chance": 0.2, "count": [1, 1] }
+      },
+      "variants": 3,
+      "appearance": {
+        "//": "rotbraun, dunkler Rand, Augen aus Blau, Schwarz und gelbem Ring; Raupe schwarz mit weissen Punkten",
+        "pattern": "peacock", "scale": [0.92, 1.08],
+        "body": "#2a2220", "wing": "#a3301e", "dot": "#a3301e", "edge": "#4a2a20", "ring": "#e6cc72", "eyeBlue": "#5a78c0", "eyeBlack": "#141010",
+        "larva": "#16141a", "larvaMark": "#e8e8e0"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "nectar", "type": "forage", "weight": 1.3, "duration": [40, 120], "gait": "fly", "radius": 12,
+          "considerations": [["daylight", [[0, 0], [0.4, 0], [0.6, 1]]],
+                             ["season", [[0, 0], [0.2, 0], [0.25, 0.5], [0.35, 0.3], [0.45, 1], [0.75, 1], [0.8, 0], [1, 0]]],
+                             ["rain", [[0, 1], [0.05, 0.2], [0.15, 0]]]] },
+        { "id": "hide", "type": "rest", "weight": 1.0, "duration": [60, 240],
+          "considerations": [["daylight", [[0, 1], [0.5, 0.5], [0.6, 0.25]]]] },
+        { "id": "flee", "type": "flee", "weight": 2.0, "duration": [1, 3], "gait": "fly",
+          "considerations": [["threat", [[0, 0], [0.7, 0.1], [0.9, 1]]]] }
       ]
     },
 

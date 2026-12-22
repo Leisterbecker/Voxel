@@ -58,3 +58,31 @@ vec4 iceLook(vec2 xz, float ice, float footprint) {
     }
     return c;
 }
+
+// The sheet from below (D-R23): daylight glows through it, dimmed by thickness and snow, cracks and white ice scatter
+// it; clear ice shows what lies above. rgb: its glow in daylight `day`, a: opacity. `deep`: the water it mirrors in air
+// pockets, bubbles flattened against its underside.
+vec4 iceFromBelow(vec3 worldM, float ice, float footprint, vec3 day, vec3 deep) {
+    vec2 xz = worldM.xz;
+    float snow = snowDepthAt(worldM);
+    vec4 look = iceLook(xz, ice, 1.0); // without its fine cracks and frozen-in bubbles
+    // Cracks seen against the light: a thin bright line of uneven strength in a faint, wide band of healed ice.
+    vec2 bent = xz + 0.25 * vec2(valueNoise2(xz * 1.1), valueNoise2(xz * 1.1 + 50.0)) + 0.03 * vec2(valueNoise2(xz * 9.0), valueNoise2(xz * 9.0 + 20.0));
+    float uneven = smoothstep(0.15, 0.75, valueNoise2(xz * 2.3 + 9.0));
+    float crack = iceCrack(bent, 5.0, 0.006, 0.45, footprint) * (0.25 + 0.75 * uneven) + 0.28 * iceCrack(bent, 5.0, 0.07, 0.45, footprint);
+    crack = max(crack, 0.45 * uneven * iceCrack(bent + 40.0, 1.3, 0.004, 0.3, footprint)) * smoothstep(0.05, 0.1, ice);
+    look = mix(look, vec4(0.85, 0.92, 0.95, 0.95), min(crack, 1.0));
+    // Frost grows on the underside: a fine grain, gone where it would be finer than a pixel.
+    float grain = (valueNoise2(xz * 14.0) * 0.6 + valueNoise2(xz * 37.0 + 5.0) * 0.4 - 0.5) * (1.0 - smoothstep(0.02, 0.07, footprint));
+    // Most of the light goes back up; the rest would dazzle an eye adapted to the water if it were brighter than land in the sun.
+    vec3 trans = 0.4 * exp(-ice * vec3(2.6, 0.9, 0.6) - snow * vec3(9.0, 7.5, 7.0));
+    float patches = valueNoise2(worldM.xz * 0.6 + 31.0) * 0.6 + valueNoise2(worldM.xz * 2.7 + 3.0) * 0.4;
+    vec3 col = day * trans * (0.12 + 0.75 * look.rgb) * (0.7 + 0.6 * patches) * (1.0 + 0.7 * grain);
+    float a = mix(clamp(look.a + 0.25 * grain, 0.0, 1.0), 1.0, 1.0 - exp(-40.0 * snow));
+    float n = valueNoise2(worldM.xz * 2.3 + 60.0) * 0.55 + valueNoise2(worldM.xz * 6.1 + 7.0) * 0.45;
+    // Flat bubbles mirror the water below; only their rounded rims catch the light, more on one side.
+    float pocket = smoothstep(0.74, 0.755, n), edge = pocket * (1.0 - smoothstep(0.755, 0.785, n));
+    vec3 air = deep + day * trans * (0.16 + 0.25 * smoothstep(0.78, 0.95, n));
+    col = mix(mix(col, air, 0.7 * pocket), day * trans * 0.8, 0.55 * edge * (0.3 + 0.7 * valueNoise2(xz * 5.0 + 40.0)));
+    return vec4(col, max(a, 0.8 * pocket));
+}
