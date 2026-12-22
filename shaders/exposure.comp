@@ -53,7 +53,8 @@ void main() {
         if (U.chasmAir.z > 0.5 && (U.flags.x & FEATURE_AUTO_EXPOSURE) != 0u) {
             // In the chasm (D-H11) the lit mist is bright, but only the darker rock is measured: open up with the depth.
             float r = U.chasm.w, d = max(U.chasm.y, 0.0);
-            target = min(target, mix(U.exposureParams.w, 1.5, r * r / (r * r + d * d)));
+            float at = 1.0 - smoothstep(1.02, 1.12, length(U.chasm.xz) / r), into = smoothstep(0.1, 0.5, -U.camForward.y); // in it, or looking down into it
+            target = min(target, mix(U.exposureParams.w, 1.8, max(at, into) * r * r / (r * r + d * d)));
         }
         float k = E.averageLum <= 0.0 ? 1.0 : 1.0 - exp(-U.lighting.w * 1.5);
         E.exposure = mix(E.exposure, target, k);
