@@ -245,6 +245,12 @@ assets/          JSON-Daten (siehe README)
   (`frontCloudsAt`); Kaltfronten mit Wolkenwand, Warmfronten mit Zirren voraus (`"front"` je Wetterlage, D-W18).
   Test: `front test <km>`, `weather` druckt das Profil. Regenschleier unter Schauern
   (`applyRainShafts` im Composite, `precipitation.shafts`, D-W15; neutral und nach Regenstärke D-W16).
+* Gelände und Wetter (D-W23, `engine/world/Orography.*`, `weather.json` → `orography`): Auftrieb = Geländehöhe minus
+  mittlere Höhe windaufwärts (64 × 64 km um den Spieler, 1-km-Zellen, Grobgelände `WorldGenerator::broadHeights`) →
+  Stau- und Gipfelwolken, mehr Regen im Luv, Aufheiterung und Wärme im Lee. GPU: `orographicLift` in
+  `frontCloudsAt`/`frontMoreAt` (aus, wenn die Umgebung flach ist); CPU: `WeatherController::state()` gilt am Ort,
+  `base()` für die Region. Bei manuellem Wetter aus. Test ohne GPU: `--orography karte.bmp --pos x,0,z [--weather name]`;
+  Befehl `lift [x z]`, Variablen `orography.*`.
 * Phänologie (D-W17, `engine/world/Phenology.*`, `weather.json` → `simulation.phenology`): Laub, Herbstfärbung, Blüte,
   braunes Gras, Laubstreu als reine Funktion aus Jahreskurve der Temperatur, Höhe und Trockenheit (Gradtage);
   8 Höhenstufen im Atmosphären-Block, Leser `phenologyAt(höhe, streuung, …)` (atmosphere.glsl), CPU `WeatherSim::phenology`.
