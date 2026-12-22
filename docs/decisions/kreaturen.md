@@ -221,3 +221,13 @@ verbrachten die Krähen fast ihre ganze Zeit damit, darum haben sie nach jedem M
 Reste sind bloße Orte mit Restzeit, keine Entitäten: Nur Aasfresser fragen danach, und gezeichnet werden sie als kleines Modell der Krähe,
 bewusst nur Federn und Knochen. Einrollen ist ein Schalter am Sichern; Jäger übersehen eingerollte Tiere, damit
 Fuchs und Dachs ohne eigene Regel aufgeben. Winterschlaf ist eine gewöhnliche Ruheaktion mit Jahreskurve im Nest.
+
+## D-C22 – Eis ist Boden: eine Abfrage statt eines Winterverhaltens je Art
+Das Eis (D-W25) ist ein Zustand ohne Voxeländerung; nur `World::isIce` kennt es. Statt jeder Art Winterregeln zu geben, sieht die eine
+Bodenabfrage der Tiere (`groundBelow`) tragendes Eis als festen Boden, ebenso die Navigationskacheln. Daraus folgt fast alles von selbst:
+Schwimmer finden dort kein Wasser mehr, Laufende gehen darüber, Reiher finden keine Watstellen. Zwei Dinge brauchten eigenen Code: Wer
+beim Zufrieren im Wasser liegt, wird auf die Oberfläche gehoben (sonst steckt er im Eis), und der gemerkte Wasserort von Enten, Bibern,
+Ottern und Fröschen wird bei jedem Sinnestakt geprüft, weil er sonst als Ziel stehen bliebe und die Tiere auf dem Eis gründelten.
+Wasser-Aktionen sind ohne offenes Wasser nicht wählbar, wie bisher schon beim Frosch. Biber unter dem Eis, Eislöcher und Frösche im
+Schlamm am Grund wären natürlicher, brauchen aber Sicht unter Eis und Wasser; das kommt mit den Fischen.
+

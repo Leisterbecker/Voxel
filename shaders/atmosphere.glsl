@@ -83,6 +83,7 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 frostBands[8];
     vec4 aurora;     // northern lights (D-W27), see aurora.glsl
     vec4 auroraAxis;
+    vec4 optics;     // rainbows and halos (D-W28): x: rainbow, y: halo strength, z: diamond dust 0..1
 } A;
 const int FRONT_SIZE = 64; // FrontProfile::SIZE
 const int PHENO_BANDS = 8; // PhenologyProfile::SIZE
@@ -418,6 +419,8 @@ vec4 cloudLayer(vec3 rd, vec3 camWorld, int octaves) {
     return vec4(col, alpha);
 }
 
+#include "optics.glsl"
+
 vec4 cirrusLayer(vec3 rd, vec3 camWorld) {
     if (rd.y < 0.01) return vec4(0.0);
     float alt = 8500.0;
@@ -429,9 +432,13 @@ vec4 cirrusLayer(vec3 rd, vec3 camWorld) {
     vec2 dir = normalize(A.wind.xy + vec2(1e-3, 0.0));
     vec2 q = vec2(dot(p, dir), dot(p, vec2(-dir.y, dir.x)));
     float n = fbm2(q / vec2(7000.0, 2200.0), 4) * 0.7 + fbm2(p / 2500.0, 2) * 0.3;
-    float alpha = w * 0.3 * smoothstep(0.5, 0.8, n) * exp(-t * 2.0e-5);
+    // Much cirrus closes to an even veil (cirrostratus ahead of a warm front, D-W28).
+    float veil = smoothstep(0.35, 0.85, w);
+    float alpha = w * 0.3 * smoothstep(mix(0.5, 0.05, veil), 0.8, n) * exp(-t * 2.0e-5);
     if (alpha <= 0.001) return vec4(0.0);
     vec3 col = lightAtAltitude(alt) * (0.2 + 0.5 * phaseHG(dot(rd, U.sunDir.xyz), 0.7)) + cloudAmbient() * 0.5;
+    // Halo (D-W28): in an even veil of ice crystals, as it runs ahead of a warm front; heaped clouds hide the light.
+    if (veil > 0.0) col += lightAtAltitude(alt) * haloPhase(rd, U.sunDir.xyz, 0.0) * (veil * A.optics.y);
     return vec4(col, alpha);
 }
 
@@ -842,6 +849,8 @@ vec3 skyColor(vec3 rd, float sunDisk) {
     col = mix(col, ci.rgb, ci.a);
     vec4 cl = cloudsAlong(rd, camW, sunDisk > 0.0 ? 5 : 3);
     col = col * (1.0 - cl.a) + cl.rgb;
+    // Diamond dust (D-W28): ice crystals floating in the clear air of a hard frost, below the clouds.
+    if (A.optics.z > 0.0 && rd.y > -0.02) col += U.sunColor.rgb * haloPhase(rd, U.sunDir.xyz, 1.0) * (A.optics.z * 0.2 * cloudShadow(camW));
     // The bolt is below the cloud base: in front of the clouds.
     if (sunDisk > 0.0) col += lightningBolt(rd, camW);
     return col;
@@ -1011,6 +1020,39 @@ vec3 applyRainShafts(vec3 col, vec3 rd, float t1, ivec2 px) {
         T *= stepT;
     }
     return col * T + L;
+}
+
+// Rainbow (D-W28) in the rain between the camera and the scene at t1: sunlit drops only, so it stands out where the
+// sun shines on a shower in front of dark clouds.
+vec3 applyRainbow(vec3 col, vec3 rd, float t1, ivec2 px) {
+    if ((U.flags.x & FEATURE_WEATHER) == 0u || A.optics.x <= 0.0 || A.rainShafts.w < 0.02 || U.sunDir.y < -0.01) return col;
+    vec3 bow = rainbowPhase(rd, U.sunDir.xyz);
+    if (max(bow.r, max(bow.g, bow.b)) < 0.004) return col;
+    vec3 camW = cameraWorldMeters();
+    float base = A.clouds.z;
+    float tTop = rd.y > 1e-4 ? (base - camW.y) / rd.y : 1e9;
+    float tEnd = min(min(t1, tTop), 9000.0);
+    if (tEnd <= 0.0 || camW.y >= base) return col;
+    vec2 slope = A.rainShape.xz / max(-A.rainShape.y, 0.5);
+    float jitter = hashF(ivec3(px, int(uint(U.origin.w) & 63u) + 91)) - 0.5;
+    const int N = 7;
+    float T = 1.0, lit = 0.0;
+    for (int i = 0; i < N; ++i) {
+        float a = (float(i) + 0.5 + 0.8 * jitter) / float(N);
+        float t = tEnd * a * a, dt = tEnd * 2.0 * a / float(N);
+        vec3 p = camW + rd * t;
+        float rain = frontMoreAt(p.xz).y * (1.0 - A.weather.y / max(A.weather.x + A.weather.y, 1e-3)); // snow makes none
+        if (rain <= 0.01) continue;
+        // Far showers fall in curtains like the shafts, around the camera the rain is everywhere.
+        vec2 q = p.xz - slope * (base - p.y) + A.wind.xy;
+        float curtain = smoothstep(0.36, 0.62, valueNoise2(q / 1800.0) * 0.75 + valueNoise2(q / 600.0) * 0.25);
+        curtain = mix(1.0, curtain, smoothstep(300.0, 1200.0, t));
+        float sigma = A.rainShafts.x * sqrt(rain) * curtain;
+        float stepT = exp(-sigma * dt);
+        lit += T * (1.0 - stepT) * cloudShadow(p);
+        T *= stepT;
+    }
+    return col + U.sunColor.rgb * bow * (lit * A.optics.x);
 }
 
 // Analytic haze + fog between distances t0 and t1 (meters) along rd: color behind * transmittance + in-scatter.

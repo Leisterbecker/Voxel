@@ -63,6 +63,16 @@
       "windSpeed": 9, "windGust": 0.6,
       "rain": 0.8, "wetness": 1.0
     },
+    "showers": {
+      "label": "Schauer",
+      "temperature": 11, "humidity": 0.85,
+      "base": "clear",
+      "hazeDensity": 0.00045,
+      "cloudCover": 0.6, "cloudDensity": 0.95, "cloudBase": 900, "cloudThickness": 1800,
+      "cloudCumulus": 1.0, "cloudStratus": 0.1, "cloudCirrus": 0.1,
+      "windSpeed": 7, "windGust": 0.6,
+      "rain": 0.6, "wetness": 0.8
+    },
     "storm": {
       "label": "Gewitter",
       "base": "rain",
@@ -118,7 +128,7 @@
       "summerHaze": { "label": "Sommerdunst", "wet": -0.5, "minSeasonTemperature": 12, "preset": "hazy", "seasons": [0.0, 0.3, 1.0, 0.2], "hours": [8, 24], "temperature": 4, "humidity": 0.6 },
       "cloudy": { "label": "Wolkig", "wet": 0.3, "preset": "overcast", "seasons": [1.0, 1.0, 0.6, 1.0], "hours": [6, 18], "temperature": -1, "humidity": 0.75 },
       "rainFront": { "label": "Regenfront", "wet": 1.5, "preset": "rain", "seasons": [0.6, 1.0, 0.6, 1.2], "hours": [4, 12], "temperature": -2, "humidity": 0.95, "showers": 0.3, "front": "warm" },
-      "showers": { "label": "Schauerwetter", "wet": 1.2, "preset": "rain", "seasons": [0.3, 1.0, 0.7, 0.7], "hours": [6, 16], "temperature": -1, "humidity": 0.85, "showers": 0.9, "front": "cold" },
+      "showers": { "label": "Schauerwetter", "wet": 1.2, "preset": "showers", "seasons": [0.3, 1.0, 0.7, 0.7], "hours": [6, 16], "temperature": -1, "humidity": 0.85, "showers": 0.9, "front": "cold" },
       "thunderstorm": { "label": "Gewitter", "wet": 0.6, "minSeasonTemperature": 13, "preset": "storm", "seasons": [0.0, 0.3, 0.9, 0.2], "hours": [2, 5], "temperature": 1, "humidity": 0.9, "showers": 0.4, "front": "cold" },
       "fogSpell": { "label": "Nebellage", "wet": 0.3, "maxSeasonTemperature": 14, "preset": "fog", "seasons": [1.0, 0.3, 0.1, 1.2], "hours": [8, 30], "temperature": -2, "humidity": 1.0 },
       "snowfall": { "label": "Schneefall", "wet": 0.8, "maxSeasonTemperature": 4, "preset": "snow", "seasons": [1.4, 0.3, 0.0, 0.3], "hours": [6, 20], "temperature": -4, "humidity": 0.9, "showers": 0.2, "front": "warm" }

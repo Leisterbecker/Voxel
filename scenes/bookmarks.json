@@ -59,6 +59,9 @@
     {"name":"flussgrund","pos": [-116.4,238.8,-504.7],"look":[112.0,-42.0],"hour":12.0,"note":"Fluss mit Hahnenfuß, Muscheln, Kieseln (D-U3, D-U4)"},
     {"name":"unter_wasser","pos": [-906.2,264.9,3185.6],"look":[180.0,-12.0],"hour":12.0,"note":"Unter Wasser im Sandsee: Tausendblatt-Wald (D-U4)"},
     {"name":"moorsee","pos": [5403.7,159.8,-2200.2],"look":[292.0,-42.0],"hour":12.0,"note":"Moorsee: Torf, Hornkraut, Krebsschere, Teichrosen (D-U3)"},
+    {"name":"felsriff","pos": [11965.0,-3.2,-3000.0],"look":[90.0,-15.0],"hour":12.0,"note":"Felsriff mit Tang und Riesentang (D-U5)"},
+    {"name":"seegraswiese","pos": [11233.0,-3.2,-2320.0],"look":[90.0,-15.0],"hour":12.0,"note":"Seegraswiese auf Sand (D-U5)"},
+    {"name":"muschelbank","pos": [8104.0,1.8,2120.0],"look":[90.0,-40.0],"hour":12.0,"note":"Mischgrund mit Miesmuschelbänken von oben (D-U5)"},
     {"name": "uralte_eiche", "pos": [-389, 265.9, -1855], "look": [0.0, 14.0], "hour": 11.0, "note": "Uralte Eichen auf der Wiese bei Muehlbach (D-G31)"},
     {"name": "urwald", "pos": [-1528.1, 287.4, -692.5], "look": [20.0, 4.0], "hour": 11.0, "note": "Buchen-Urwald: Stammfuss mit Wurzeln, Moos und Hoehle (D-G31)"},
     {"name": "nadelurwald", "pos": [-16, 251.1, -1150], "look": [20.0, 2.0], "hour": 11.0, "note": "Nadelurwald 400 m suedoestlich von Muehlbach (D-G31)"}

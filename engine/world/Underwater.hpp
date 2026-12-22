@@ -42,9 +42,16 @@ struct UnderwaterDef {
         std::vector<int> biomes;       // surface biomes (and their micro-biomes) whose water always has this character
         float steep = 1.0f;            // bed slope above which the drop-off shows `steepMat`
         MaterialId steepMat = AIR;
+        // Sea floor shape (D-U5): rock reefs raised from the floor, sand ripples and dunes.
+        float reef = 0.0f, reefScale = 400.0f;          // voxels: height of reef ridges, their spacing
+        float ripple = 0.0f, rippleLen = 12.0f, rippleDepth = 300.0f; // ripples only above rippleDepth (voxels)
+        float dune = 0.0f, duneLen = 250.0f;
     };
     std::vector<Character> characters;
     float characterScale = 6000.0f;    // voxels
+    std::vector<Character> sea;        // sea floor characters (D-U5): rocky reef, sand, mixed ground
+    float seaScale = 15000.0f;         // voxels
+    float seaSteep = 1e30f;            // slope above which the sea floor is always the first (rocky) character
     Character river;                   // rivers and streams (bands by depth)
     float riverDepthJitter = 3.0f;     // voxels of noise on band borders
 
@@ -54,7 +61,7 @@ struct UnderwaterDef {
         int layer = 0;
         vec2 depth{0.0f, 1e30f};       // voxels
         float fade = 3.0f;             // voxels: weight fades in/out at the window edges
-        u32 where = 0;                 // bit i: lake character i; bit 31: rivers; bit 30: sea
+        u32 where = 0;                 // bits 0..15: lake characters, 16..29: sea characters, 31: rivers
         float density = 0.1f;
         float clusterScale = 0.0f, clump = 0.0f; // voxels; groups and gaps like vegetation clusters
         float steepMax = 1e30f;        // only on gentler bed
@@ -63,7 +70,7 @@ struct UnderwaterDef {
     std::vector<Flora> flora;
     std::vector<u8> alongFlow;         // per structure index: model's +x points downstream
     std::vector<u8> submerged;         // per structure index: stamped only into water (cut at the surface)
-    static constexpr u32 RIVER = 1u << 31, SEA = 1u << 30;
+    static constexpr u32 RIVER = 1u << 31, SEA_SHIFT = 16;
 };
 
 } // namespace vox

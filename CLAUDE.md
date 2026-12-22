@@ -43,7 +43,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  kalten Fenstern, `belt`, `beltAt`/`layerDepth`, D-H9, Testszene `scenes/cave_climates.json`), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
                  Underwater (alles unter dem Wasserspiegel: Grund, Unterwasserbiome, Flora, Fundorte; D-U1,
                  `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`; Schaar/Halde D-U2, Seecharaktere D-U3,
-                 Unterwasserflora `UnderwaterFlora.cpp` D-U4, Testszene `scenes/underwater.json`)
+                 Unterwasserflora `UnderwaterFlora.cpp` D-U4, Testszene `scenes/underwater.json`; Küstenmeer mit
+                 Fels-, Sand- und Mischgrund D-U5, Testszene `scenes/sea.json`)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
@@ -65,7 +66,7 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
-                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, litter.glsl
+                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, litter.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -201,6 +202,9 @@ assets/          JSON-Daten (siehe README)
 * Wasser in Bewegung (D-R10, `shaders/waterfx.glsl`): Materialien mit `"animate": "fall"|"foam"` (Schlieren laufen nach
   unten, Schaum flackert, in `materialAlbedo`); die 8 nächsten Wasserfälle (`waterfallsNear`) als Uniforms → Gischtnebel
   am Fuß nach dem TAA (Farbe aus der Bildumgebung), aufgewühlte Normale im Becken; `settings.json` → `renderer.waterFx`.
+* Wasser als Medium (D-R19, `shaders/water.glsl`, `underwater.json` → `media`): Absorption/Streuung je Gewässer, ein Medium
+  je Bild (`Game::updateWaterView`, `WorldGenerator::waterAt`, `U.water*`); Kamera im Wasser: `U.water.y`, Brechung und
+  Totalreflexion am Spiegel, Wassernebel im Composite. `shadeHit` in `raymarch.comp` nur einmal aufrufen (Shadergröße).
 * Farben über das Jahr (D-R11): `materials.json` → `"seasons"` (Kurven, bis 4 Stützstellen, `ref` für Varianten) und
   `"season"` je Material; Puffer Binding 31, `seasonColor` in `materialAlbedo`; Phase aus dem Kalender, in Skripten
   0,5 (Hochsommer = eigene Farben), `renderer.season` setzt sie fest.
@@ -284,6 +288,8 @@ assets/          JSON-Daten (siehe README)
   (Material `icicle`, sonst Luft); sichtbar nur in Ebene 0, Länge `weather.icicles`.
 * Polarlicht (D-W27, `engine/world/Aurora.*`, `shaders/aurora.glsl`, `atmosphere.json` → `aurora`): Ring um den Pol, Stärke
   aus der Spielzeit. Test: `set sky.latitude 68`, `set sky.aurora 0.6`, nachts nach Norden (−z) sehen.
+* Regenbogen und Lichtringe (D-W28, `shaders/optics.glsl`, `atmosphere.json` → `optics`): `applyRainbow` im Composite (besonnter
+  Regen gegenüber der Sonne, `--weather showers`, nachmittags nach Osten), Halo in `cirrusLayer` (`weather.cloudCirrus 1`).
 * Phänologie (D-W17, `engine/world/Phenology.*`, `weather.json` → `simulation.phenology`): Laub, Herbstfärbung, Blüte,
   braunes Gras, Laubstreu als reine Funktion aus Jahreskurve der Temperatur, Höhe und Trockenheit (Gradtage);
   8 Höhenstufen im Atmosphären-Block, Leser `phenologyAt(höhe, streuung, …)` (atmosphere.glsl), CPU `WeatherSim::phenology`.
@@ -342,7 +348,7 @@ Umschaltungen, Lücken im Sichtbereich und GPU-Speicher (Budget nur verbucht).
 Screenshots warten auf die Lichtakkumulation (`renderer.screenshotAccumulateFrames`, für schnelle Tests klein setzen).
 Profiling: GPU-ms je Pass im F1-Fenster und in den Log-Zeilen von `--screenshot`/`--capture-every`;
 `--features-off shadows,ao,indirect,water,temporal,exposure,volumetric,weather` schaltet Teile ab, um Kosten aufzuschlüsseln.
-Wetter und Tageszeit für Testbilder: `--weather clear|hazy|morningMist|fog|overcast|rain|storm|snow`, `--hour h`;
+Wetter und Tageszeit für Testbilder: `--weather clear|hazy|morningMist|fog|overcast|rain|showers|storm|snow|frost`, `--hour h`;
 volumetrisches Licht `--volumetric 0-3` (aus / 4 / 8 / 16 Proben).
 Mit `--validation` `renderer.stagingMB` klein setzen (z. B. 2): Die Validierung prüft Kopierregionen quadratisch
 und hängt sonst beim Laden minutenlang.

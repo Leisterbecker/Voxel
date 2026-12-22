@@ -56,13 +56,23 @@ bool CreatureSystem::groundBelow(const CreatureContext& ctx, dvec3 p, double max
         bool l = false;
         const MaterialId m = ctx.world->voxel(v - i64vec3(0, i, 0), &l);
         if (!l) return false;
+        const i64vec3 at = v - i64vec3(0, i, 0);
         bool isLiquid = ctx.materials->isLiquid(m);
+        i64vec3 wet = at;
+        MaterialId wm = m;
         if (!isLiquid && stopAtLiquid && m != AIR && !ctx.materials->isSolid(m)) {
             // A reed stem or lily standing in the water replaces the water voxels of its column: look beside it.
             static const int DX[4] = {1, -1, 0, 0}, DZ[4] = {0, 0, 1, -1};
-            for (int k = 0; k < 4 && !isLiquid; ++k) isLiquid = ctx.materials->isLiquid(ctx.world->voxel(v + i64vec3(DX[k], -i, DZ[k])));
+            for (int k = 0; k < 4 && !isLiquid; ++k) {
+                wet = at + i64vec3(DX[k], 0, DZ[k]);
+                wm = ctx.world->voxel(wet);
+                isLiquid = ctx.materials->isLiquid(wm);
+            }
         }
-        if ((isLiquid && stopAtLiquid) || ctx.materials->isSolid(m)) {
+        // Ice that carries (D-W25) is ground: nothing swims there, everything walks on it.
+        const bool ice = isLiquid && ctx.world->hasIce() && ctx.world->isIce(wet, wm);
+        if (ice) isLiquid = false;
+        if ((isLiquid && stopAtLiquid) || ice || ctx.materials->isSolid(m)) {
             groundY = static_cast<double>(v.y - i + 1);
             if (liquid) *liquid = isLiquid;
             return true;
@@ -183,6 +193,45 @@ bool CreatureSystem::findOpenWater(const CreatureContext& ctx, dvec3 around, dou
         return true;
     }
     return false;
+}
+
+void CreatureSystem::checkIce(const CreatureContext& ctx, const SpeciesDef& sp, dvec3 pos, Motion& m, float dt) const {
+    if (!ctx.world->hasIce() && !m.waterFrozen) return; // nothing frozen, nothing to thaw
+    if (m.mode == Motion::Mode::Water || m.mode == Motion::Mode::Hidden || (!m.hasWater && !m.waterFrozen)) return;
+    double surf, depth;
+    if (m.hasWater) {
+        if (waterColumn(ctx, m.water, surf, depth)) return; // still open
+        m.hasWater = false;
+        m.waterFrozen = true;
+        m.waterRetry = 0.0f;
+    }
+    if ((m.waterRetry -= dt) > 0.0f) return;
+    m.waterRetry = 15.0f;
+    const double toV = 1.0 / voxelSize_;
+    dvec3 open;
+    if (waterColumn(ctx, m.water, surf, depth)) open = m.water; // thawed
+    else if (!findOpenWater(ctx, pos, std::max(sp.waterDistance * 6.0, 60.0) * toV, sp.swims ? sp.swimDepth : 0.0, hashCombine(static_cast<u64>(pos.x), static_cast<u64>(pos.z)), dvec3(0), open))
+        return; // all frozen around here: stays on land and the ice
+    m.water = open;
+    m.hasWater = true;
+    m.waterFrozen = false;
+}
+
+bool CreatureSystem::liftOntoIce(const CreatureContext& ctx, dvec3& p) const {
+    const double toV = 1.0 / voxelSize_;
+    double g;
+    bool liquid = false;
+    if (!groundBelow(ctx, p + dvec3(0, 0.6 * toV, 0), 1.2 * toV, g, &liquid) || liquid || g <= p.y + 1e-3) return false;
+    const i64vec3 top = floorToVoxel(dvec3(p.x, g - 0.5, p.z));
+    if (!ctx.world->isIce(top, ctx.world->voxel(top))) {
+        // Reeds stand in for the water of their column: the ice is beside them.
+        static const int DX[4] = {1, -1, 0, 0}, DZ[4] = {0, 0, 1, -1};
+        bool ice = false;
+        for (int k = 0; k < 4 && !ice; ++k) ice = ctx.world->isIce(top + i64vec3(DX[k], 0, DZ[k]), ctx.world->voxel(top + i64vec3(DX[k], 0, DZ[k])));
+        if (!ice) return false;
+    }
+    p.y = g;
+    return true;
 }
 
 // Ground under p (level-0 voxels) and the water standing on it (m), searched from `up` above to `down` below p.
@@ -477,6 +526,12 @@ void CreatureSystem::act(entt::registry& reg, const CreatureContext& ctx, entt::
     const SpeciesDef& sp = cfg_.species[c.species];
     auto& b = reg.get<Brain>(e);
     if (b.action < 0) return;
+    if (ctx.world->hasIce() && (sp.swims || sp.wades || sp.locomotor == Locomotor::Hopper || sp.locomotor == Locomotor::Swimmer)) {
+        // The water froze around it (D-W25): up onto the ice, which is ground now.
+        auto& m = reg.get<Motion>(e);
+        auto& tr = reg.get<Transform>(e);
+        if (!m.moving && !m.inHome && liftOntoIce(ctx, tr.position) && m.mode != Motion::Mode::Perch && m.mode != Motion::Mode::Air) m.mode = Motion::Mode::Ground;
+    }
     switch (sp.locomotor) {
     case Locomotor::Walker: actWalker(reg, ctx, e); break;
     case Locomotor::Hopper: actHopper(reg, ctx, e); break;

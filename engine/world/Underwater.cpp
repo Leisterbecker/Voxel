@@ -11,6 +11,7 @@
 #include "core/Hash.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
@@ -101,6 +102,13 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
             if (found < 0) throw std::runtime_error("underwater.json: character " + c.name + ": unknown biome " + bn.get<std::string>());
             c.biomes.push_back(found);
         }
+        c.reef = j.value("reef", 0.0f) * toVox;
+        c.reefScale = j.value("reefScale", 40.0f) * toVox;
+        c.ripple = j.value("ripple", 0.0f) * toVox;
+        c.rippleLen = j.value("rippleLength", 1.2f) * toVox;
+        c.rippleDepth = j.value("rippleDepth", 30.0f) * toVox;
+        c.dune = j.value("dune", 0.0f) * toVox;
+        c.duneLen = j.value("duneLength", 25.0f) * toVox;
         c.steep = j.value("steep", 1e9f);
         c.steepMat = j.contains("steepMaterial") ? mats_.id(j["steepMaterial"].get<std::string>()) : AIR;
     };
@@ -113,7 +121,19 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
             readCharacter(j, c, 0x1A4E0 + ++k);
             d.characters.push_back(std::move(c));
         }
-        if (d.characters.size() > 30) throw std::runtime_error("underwater.json: at most 30 lake characters");
+        if (d.characters.size() > 16) throw std::runtime_error("underwater.json: at most 16 lake characters");
+    }
+    if (uw.contains("sea")) {
+        const auto& l = uw["sea"];
+        d.seaScale = l.value("characterScale", 1500.0f) * toVox;
+        d.seaSteep = l.value("steep", 1e9f);
+        u64 k = 0;
+        for (const auto& j : l.at("characters")) {
+            UnderwaterDef::Character c;
+            readCharacter(j, c, 0x5EA00 + ++k);
+            d.sea.push_back(std::move(c));
+        }
+        if (d.sea.size() > 14) throw std::runtime_error("underwater.json: at most 14 sea characters");
     }
     if (uw.contains("rivers")) {
         readCharacter(uw["rivers"], d.river, 0x21AE5);
@@ -149,17 +169,20 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         for (const auto& w : f.at("in")) {
             const std::string n = w.get<std::string>();
             if (n == "river") fl.where |= UnderwaterDef::RIVER;
-            else if (n == "sea") fl.where |= UnderwaterDef::SEA;
+            else if (n == "sea") fl.where |= ((1u << d.sea.size()) - 1u) << UnderwaterDef::SEA_SHIFT;
             else if (n == "lake") fl.where |= (1u << d.characters.size()) - 1u;
             else {
                 bool found = false;
                 for (size_t i = 0; i < d.characters.size(); ++i)
                     if (d.characters[i].name == n) fl.where |= 1u << i, found = true;
+                for (size_t i = 0; i < d.sea.size(); ++i)
+                    if (d.sea[i].name == n) fl.where |= 1u << (UnderwaterDef::SEA_SHIFT + i), found = true;
                 if (!found) throw std::runtime_error("underwater.json: flora " + id + ": unknown water " + n);
             }
         }
         d.flora.push_back(fl);
     }
+    loadWaterMedia(uw);
 }
 
 // --- Shape (D-U2) ------------------------------------------------------------------------------------------------------
@@ -190,6 +213,57 @@ float WorldGenerator::shapeBed(float h, float water, u8 waterKind, double x, dou
         mapped -= d.moundAmp * smooth01(s + t, s + t + 3.0f * d.moundAmp, below) *
                   std::max(0.0f, vnoise(x, z, d.moundScale, 0x40D5));
     return water - d.keepTop - mapped;
+}
+
+// --- Sea floor (D-U5) ----------------------------------------------------------------------------------------------
+
+int WorldGenerator::seaCharacter(double x, double z, float slope, float* inside) const {
+    const UnderwaterDef& d = uw_;
+    if (d.sea.empty()) return -1;
+    if (inside) *inside = 1.0f;
+    if (slope > d.seaSteep) return 0; // steep slopes are bare rock
+    float total = 0.0f;
+    for (const auto& c : d.sea) total += c.weight;
+    const float n = vnoise(x, z, d.seaScale, 0x5EA1) + 0.3f * vnoise(x, z, d.seaScale * 0.3f, 0x5EA2);
+    const float u = std::clamp(0.5f + 0.5f * n / 0.75f, 0.0f, 0.9999f) * total;
+    float acc = 0.0f;
+    for (size_t i = 0; i < d.sea.size(); ++i) {
+        const float lo = acc;
+        acc += d.sea[i].weight;
+        if (u < acc || i + 1 == d.sea.size()) {
+            // How far inside its share of the noise range: 0 at a border to another character, 1 well inside.
+            if (inside) *inside = smooth01(0.0f, 0.08f * total, std::min(i ? u - lo : 1e9f, i + 1 < d.sea.size() ? acc - u : 1e9f));
+            return static_cast<int>(i);
+        }
+    }
+    return static_cast<int>(d.sea.size()) - 1;
+}
+
+float WorldGenerator::shapeSea(float h, double x, double z) const {
+    const UnderwaterDef& d = uw_;
+    const float depth = seaLevel_ - h;
+    if (depth <= d.keepTop || d.sea.empty()) return h;
+    float inside = 1.0f;
+    const int ci = seaCharacter(x, z, 0.0f, &inside);
+    const UnderwaterDef::Character& c = d.sea[ci];
+    const float room = depth - d.keepTop; // never up into the untouched top of the water
+    float add = 0.0f;
+    if (c.reef > 0.0f) {
+        // Reef ridges: ridged noise (sharp crests where the field crosses zero), broken into knobs by a second field.
+        const float r1 = 1.0f - std::abs(vnoise(x, z, c.reefScale, 0x4EEF));
+        const float r2 = 0.5f + 0.5f * vnoise(x, z, c.reefScale * 0.31f, 0x4EF0);
+        const float ridge = std::pow(std::clamp(r1, 0.0f, 1.0f), 3.0f) * (0.35f + 0.65f * r2);
+        add += c.reef * ridge * inside; // faded in from the character's border, no wall where the sand begins
+    }
+    if (c.dune > 0.0f) add += c.dune * inside * vnoise(x * 0.7, z * 1.3, c.duneLen, 0xD0E5);
+    if (c.ripple > 0.0f && depth < c.rippleDepth) {
+        // Wave ripples: long crests across a slowly turning direction, weaker towards the depth limit.
+        const float a = 3.14159f * vnoise(x, z, 300.0f / voxelSize_, 0x41B1);
+        const double along = x * std::cos(a) + z * std::sin(a);
+        const float phase = static_cast<float>(along / c.rippleLen) * 6.28318f + 0.8f * vnoise(x, z, c.rippleLen * 4.0f, 0x41B2);
+        add += c.ripple * inside * (0.5f + 0.5f * std::sin(phase)) * (1.0f - smooth01(c.rippleDepth * 0.6f, c.rippleDepth, depth));
+    }
+    return h + std::min(add, room);
 }
 
 // --- Characters and bed materials (D-U3) ---------------------------------------------------------------------------
@@ -231,6 +305,14 @@ void WorldGenerator::bedMaterials(u8 waterKind, float depth, float slope, float 
         const int ci = lakeCharacter(x, z, water, biome);
         if (ci >= 0) c = &d.characters[ci];
     }
+    else if (waterKind == 0) {
+        if (depth < d.keepTop * 0.5f) { // beach and the shallowest strip keep the biome's bed
+            top = sub = fallback;
+            return;
+        }
+        const int si = seaCharacter(x, z, slope);
+        if (si >= 0) c = &d.sea[si];
+    }
     if (!c) {
         top = sub = waterKind == 1 ? riverbedMat_ : (waterKind == 2 ? lakebedMat_ : fallback);
         return;
@@ -270,7 +352,11 @@ int WorldGenerator::chooseAquatic(int layer, const Composed& c, double x, double
         const int ci = lakeCharacter(x, z, c.water, c.biome);
         if (ci < 0) return -1;
         where = 1u << ci;
-    } else where = UnderwaterDef::SEA;
+    } else {
+        const int si = seaCharacter(x, z, glm::length(c.gradient));
+        if (si < 0) return -1;
+        where = 1u << (UnderwaterDef::SEA_SHIFT + si);
+    }
     const float slope = glm::length(c.gradient);
     float acc = 0.0f;
     for (const auto& f : d.flora) {
@@ -296,6 +382,65 @@ int WorldGenerator::aquaticRotation(int structure, double x, double z, int rotat
     // rotateXZ: r = 0 keeps +x, 1 turns it to +z, 2 to -x, 3 to -z.
     if (std::abs(wx) >= std::abs(wz)) return wx > 0.0f ? 0 : 2;
     return wz > 0.0f ? 1 : 3;
+}
+
+// --- Water as a medium for the renderer (D-R19) ------------------------------------------------------------------------
+
+void WorldGenerator::loadWaterMedia(const nlohmann::json& uw) {
+    const auto& media = uw.at("media");
+    const auto medium = [&](const std::string& name) {
+        const auto& t = media.at("types");
+        if (!t.contains(name)) throw std::runtime_error("underwater.json: unknown medium " + name);
+        const auto rgb = [&](const char* key) {
+            const auto v = t[name].at(key).get<std::array<float, 3>>();
+            return glm::max(vec3(v[0], v[1], v[2]), vec3(1e-4f));
+        };
+        return WaterMedium{rgb("absorb"), rgb("scatter")};
+    };
+    mediumByKind_[0] = medium(media.at("sea").get<std::string>());
+    mediumByKind_[1] = medium(media.at("river").get<std::string>());
+    mediumByKind_[2] = medium(media.at("lake").get<std::string>());
+    mediumByBiome_.assign(surface_.size(), std::nullopt);
+    const auto special = media.value("biomes", nlohmann::json::object());
+    for (const auto& [name, type] : special.items()) {
+        bool known = false;
+        for (size_t i = 0; i < surface_.size(); ++i) {
+            const SurfaceBiome& s = surface_[i];
+            const bool own = s.name == name;
+            known |= own;
+            const bool inherits = s.parent >= 0 && surface_[s.parent].name == name && !special.contains(s.name);
+            if (own || inherits) mediumByBiome_[i] = medium(type.get<std::string>());
+        }
+        if (!known) throw std::runtime_error("underwater.json: unknown biome " + name);
+    }
+    // Lake characters (D-U3) may have their own water.
+    mediumByCharacter_.assign(uw_.characters.size(), std::nullopt);
+    const auto characters = media.value("characters", nlohmann::json::object());
+    for (const auto& [name, type] : characters.items()) {
+        bool known = false;
+        for (size_t i = 0; i < uw_.characters.size(); ++i)
+            if (uw_.characters[i].name == name) mediumByCharacter_[i] = medium(type.get<std::string>()), known = true;
+        if (!known) throw std::runtime_error("underwater.json: unknown lake character " + name);
+    }
+}
+
+WorldGenerator::WaterColumn WorldGenerator::waterAt(double x, double z) const {
+    const ClimateInfo c = climateAt(x, z);
+    WaterColumn w{c.height, c.water, mediumByKind_[std::min<int>(c.waterKind, 2)]};
+    if (c.waterKind == 0) return w; // the sea is the same along all coasts
+    if (c.waterKind == 2) {
+        const int lake = lakeCharacter(x, z, c.water, c.surfaceBiome);
+        if (lake >= 0 && mediumByCharacter_[lake]) {
+            w.medium = *mediumByCharacter_[lake];
+            return w;
+        }
+    }
+    for (const int biome : {c.surfaceBiome, c.biome}) // special biomes (bog, shore) first, then the climate
+        if (biome >= 0 && mediumByBiome_[biome]) {
+            w.medium = *mediumByBiome_[biome];
+            break;
+        }
+    return w;
 }
 
 } // namespace vox
