@@ -12,5 +12,8 @@ namespace generators {
 // Builds the model if `name` is one of the underwater generators; false otherwise.
 bool generateUnderwater(const std::string& name, Rng& rng, const MaterialRegistry& mats, const nlohmann::json& params,
                         float voxelSize, VoxelModel& out);
+// Wrecks and sunken ruins (UnderwaterWrecks.cpp, D-U6), also "uw_" names; called by generateUnderwater.
+bool generateWreck(const std::string& name, Rng& rng, const MaterialRegistry& mats, const nlohmann::json& params,
+                   float voxelSize, VoxelModel& out);
 } // namespace generators
 } // namespace vox

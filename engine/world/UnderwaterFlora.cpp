@@ -706,7 +706,7 @@ const std::unordered_map<std::string, GenFn>& registry() {
 bool generateUnderwater(const std::string& name, Rng& rng, const MaterialRegistry& mats, const nlohmann::json& params,
                         float voxelSize, VoxelModel& out) {
     auto it = registry().find(name);
-    if (it == registry().end()) return false;
+    if (it == registry().end()) return generateWreck(name, rng, mats, params, voxelSize, out);
     Ctx ctx{rng, mats, params, 0.1f / voxelSize};
     out = it->second(ctx);
     return true;

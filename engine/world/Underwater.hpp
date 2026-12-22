@@ -70,6 +70,7 @@ struct UnderwaterDef {
     std::vector<Flora> flora;
     std::vector<u8> alongFlow;         // per structure index: model's +x points downstream
     std::vector<u8> submerged;         // per structure index: stamped only into water (cut at the surface)
+    std::vector<std::string> findLabel; // per structure index: label of a find (wreck, ruin), "" for plain flora (D-U6)
     static constexpr u32 RIVER = 1u << 31, SEA_SHIFT = 16;
 };
 

@@ -682,6 +682,15 @@ public:
     // `inside` (optional) is 0 at the border to another character, 1 well inside.
     int seaCharacter(double x, double z, float slope, float* inside = nullptr) const;
     const std::string& seaCharacterLabel(int c) const { return uw_.sea[c].label; }
+    // Finds under water (D-U6): wrecks, ruins, treasure – placements whose flora entry has a "find" label, anchored
+    // within `radius` (voxels) of `center` (x, z voxels). Builds the columns of level 3 it needs (call from a job or a
+    // tool); thread-safe.
+    struct UnderwaterFind {
+        std::string label;   // German, from underwater.json flora[].find
+        std::string structure;
+        i64vec3 anchor;      // level-0 voxels
+    };
+    std::vector<UnderwaterFind> underwaterFindsNear(dvec2 center, double radius) const;
 private:
     // Bed materials under water: top layer and the layer below, `fallback` = the biome's bed (sea).
     void bedMaterials(u8 waterKind, float depth, float slope, float water, double x, double z, int biome, MaterialId fallback,
