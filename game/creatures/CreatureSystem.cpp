@@ -398,7 +398,7 @@ void CreatureSystem::fillCell(entt::registry& reg, const CreatureContext& ctx, i
                 else if (age == Age::Adult ? sp.group.y > 1 : sp.ageDef(age).follows) reg.get<Brain>(e).leader = mother;
             }
         };
-        if (sp.pond) {
+        if (sp.pond || sp.sea) {
             // Banks of ponds and lakes: dry ground within a few meters of standing water.
             const int sites = rng.chance(sp.siteChance) ? rng.rangeInt(sp.spawnSites.x, sp.spawnSites.y) : 0;
             int groups = 0;
@@ -406,12 +406,24 @@ void CreatureSystem::fillCell(entt::registry& reg, const CreatureContext& ctx, i
                 dvec3 p = randomPoint();
                 const auto cl = ctx.generator->climateAt(p.x, p.z);
                 p.y = std::max(cl.height, cl.water) + 1.0; // the voxel searches below start at the ground there
-                auto fits = [&](u8 kind) { return (sp.lake && kind == 2) || (sp.river && kind == 1); };
+                auto fits = [&](u8 kind) { return (sp.pond && ((sp.lake && kind == 2) || (sp.river && kind == 1))) || (sp.sea && kind == 0); };
+                if (sp.sea) {
+                    // The sea (D-C30): open water of the needed depth here, or (coast dwellers) the sea within reach.
+                    const double depth = (cl.water - cl.height) * voxelSize_;
+                    bool sea = cl.waterKind == 0 && depth >= std::max(sp.school.minDepth, 0.3f);
+                    for (int k = 0; k < 8 && !sea && sp.locomotor != Locomotor::Fish; ++k) {
+                        const double a = k * PI / 4, r = sp.waterDistance * toV;
+                        const auto c2 = ctx.generator->climateAt(p.x + std::cos(a) * r, p.z + std::sin(a) * r);
+                        sea = c2.waterKind == 0 && c2.water > c2.height + 0.5f / voxelSize_;
+                    }
+                    if (!sea) continue;
+                }
                 if (sp.needsTrees) {
                     dvec3 trunk;
                     if (!findTree(ctx, p, 14.0 * toV, rng.next(), trunk)) continue;
                 }
-                if (!fits(cl.waterKind) && cl.water <= cl.height) {
+                if (sp.sea) {
+                } else if (!fits(cl.waterKind) && cl.water <= cl.height) {
                     // Not in a lake: is one close?
                     bool near = false;
                     for (int k = 0; k < 8 && !near; ++k) {
@@ -580,7 +592,7 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
         fishColumn(ctx, dvec3(pos.x, pos.y - 0.5, pos.z), surf, bottom);
         Rng rng(hashCombine(seed, 0xF15));
         const float avail = static_cast<float>((surf - bottom) * voxelSize_) - 0.15f;
-        const vec2 range = age == Age::Baby ? vec2(0.1f, 0.35f) : sp.school.depth;
+        const vec2 range = age == Age::Baby && !sp.sea ? vec2(0.1f, 0.35f) : sp.school.depth;
         s.depth = std::clamp(rng.range(range.x, range.y), 0.08f, std::max(avail, 0.08f));
         s.surface = surf;
         s.bottom = bottom;
@@ -597,6 +609,7 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
             f.yaw = tr.yaw;
             f.phase = rng.range(0.0f, 6.28f);
             f.size = rng.range(0.85f, 1.15f);
+            f.breathIn = rng.range(0.0f, sp.school.breathe.y); // air-breathers surface one after another (D-C30)
             s.fish.push_back(f);
         }
     }
@@ -636,13 +649,13 @@ int CreatureSystem::spawnNear(entt::registry& reg, const CreatureContext& ctx, c
             r = rng.range(0.6f, 1.0f) * distance * toV;
         }
         dvec3 p = pos + dvec3(std::cos(a) * r, 0, std::sin(a) * r);
-        if (sp.pond) {
+        if (sp.pond || sp.sea) {
             dvec3 w;
             if (findWater(ctx, pos, 20.0 * toV, w)) p = w + dvec3(std::cos(a) * toV, 0, std::sin(a) * toV);
         }
         // In view: the ground from hip height (not onto a roof or a well in front of the viewer).
         p.y = terrainHeight(ctx, p + dvec3(0, (distance > 0 ? 0.8 : 4.0) * toV, 0));
-        if (!sp.pond) {
+        if (!sp.pond && !sp.sea) {
             // Land animals not into water (puddles, lakes).
             double g;
             bool liquid = false;
@@ -1267,7 +1280,7 @@ std::string CreatureSystem::describe(entt::registry& reg, entt::entity e) const 
     if (b.leaping) hunt += " springt";
     if (const auto* s = reg.try_get<School>(e))
         hunt += sp.locomotor == Locomotor::Swarm ? std::format(" Schwarm {} Tiere, {:.1f} m hoch", s->fish.size(), s->depth)
-                                                 : std::format(" Schwarm {} Fische, {:.1f} m tief", s->fish.size(), s->depth);
+                                                 : std::format(" Schwarm {} {}, {:.1f} m tief", s->fish.size(), sp.sea ? "Tiere" : "Fische", s->depth);
     return std::format("{} ({}) {} [{}] Gefahr {:.2f} Alarm {:.2f} Hunger {:.2f} Muede {:.2f} {:.1f} m/s{}{}", sp.label, model(c).label, act,
                        modes[static_cast<int>(m.mode)], per.threat, per.alarm, n.hunger, n.fatigue, m.speed, path, mud + hunt);
 }
@@ -1399,6 +1412,7 @@ void CreatureSystem::renderInstances(entt::registry& reg, dvec3 camera, double m
                 an.phase = f.phase;
                 an.speed = glm::length(f.vel);
                 an.bodyPitch = f.pitch;
+                an.time = f.arc >= 0.3f && f.arc <= 0.8f ? std::sin((f.arc - 0.3f) / 0.5f * PI) : 0.0f; // whales: the blow (D-C30)
                 computePose(cfg_.species[c.species], m, an, parts);
                 const glm::quat yawQ = glm::angleAxis(-f.yaw, vec3(0, 1, 0));
                 for (size_t p = 0; p < m.parts.size(); ++p) {
@@ -1412,7 +1426,7 @@ void CreatureSystem::renderInstances(entt::registry& reg, dvec3 camera, double m
                     vi.pos = f.pos + dvec3(yawQ * (vec3(parts[p][3]) * toWorld * f.size));
                     vi.rot = yawQ * glm::quat_cast(glm::mat3(glm::normalize(m3[0]), glm::normalize(m3[1]), glm::normalize(m3[2])));
                     vi.scale = std::cbrt(det) * toWorld * f.size;
-                    vi.id = 0x20000000u | ((static_cast<u32>(entt::to_integral(e)) * 256u + static_cast<u32>(k) * 4u + static_cast<u32>(p)) & 0x1FFFFFFFu); // up to 4 parts (bats, bees: 3)
+                    vi.id = 0x20000000u | ((static_cast<u32>(entt::to_integral(e)) * 512u + static_cast<u32>(k) * 8u + static_cast<u32>(p)) & 0x1FFFFFFFu); // up to 8 parts (whales: 6)
                     out.push_back(vi);
                 }
             }

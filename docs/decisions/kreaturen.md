@@ -294,3 +294,13 @@ loszureißen (`overpower`), damit Wölfe nicht jeden Hirsch reißen. Der Luchs b
 `lookout`, die die höchste Stelle der Umgebung sucht; von dort sieht er weit, und Tarnung (`stealth`) und Sprint tun den Rest. Die weiten
 Wanderungen der Wölfe gehören zur mittleren Simulationsstufe (D10) und bleiben offen; bis dahin sind Wölfe selten und besiedeln wie alle
 Tiere ihre Zellen in Spielernähe.
+
+## D-C30 – Meeressäuger als Schwärme mit Atembögen, große Körper aus Teilen
+Wale und Delfine bewegen sich wie Fischschwärme (D-C25), nur im Meer statt in Teichen, deshalb keine neue Fortbewegung: Das Meer ist
+ein Lebensraum (`sea`) mit Mindesttiefe, und ein Mitglied unterscheidet sich vom Fisch nur dadurch, dass es atmen muss. Das Auftauchen ist
+ein Bogen je Mitglied mit eigener Uhr, zurück in die Ausgangstiefe; so tauchen Gruppen nacheinander auf, und der Spieler sieht Rücken,
+Finnen, Sprünge und den Blas, ohne dass jemand die Oberfläche planen muss. Der Blas ist kein Partikeleffekt, sondern ein Körperteil aus
+weißen Voxeln, das beim Auftauchen wächst; das braucht nichts vom Renderer. Große Körper bestehen aus mehreren Teilen, weil ein
+Instanzmodell höchstens 64 Voxel je Achse hat; die Teile geben zugleich die Biegung beim Schwimmen. Die Instanz-Ids der Mitglieder haben
+deshalb Platz für acht Teile, und das Laden prüft die Teilgröße, statt einen zu großen Teil stillschweigend nicht zu zeichnen. Größen
+sind echt (Schweinswal 1,6 m, Tümmler 2,8 m, Buckelwal 13,5 m).

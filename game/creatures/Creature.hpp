@@ -38,6 +38,10 @@ struct SchoolFish {
     dvec3 goal{0};
     float stay = 0;
     int visits = 0, trips = 0;
+    // Air-breathers (D-C30): seconds to the next breath, progress of the surfacing arc (-1: none), leaping, start depth.
+    float breathIn = 0, arc = -1;
+    bool leap = false;
+    double arcFrom = 0;
 };
 struct School {
     std::vector<SchoolFish> fish;
