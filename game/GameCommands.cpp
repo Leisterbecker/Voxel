@@ -487,6 +487,7 @@ void Game::registerCommands() {
         c.bindFloat("clouds.lightLength", "Wolken: Lichtweg als Anteil der Schichtdicke", cv.lightLength, 0.05f, 3.0f, refresh);
         c.bindFloat("clouds.diffuse", "Wolken: diffuses Mehrfachstreulicht (0 = aus)", cv.diffuse, 0.0f, 5.0f, refresh);
         c.bindFloat("clouds.diffuseFade", "Wolken: Abklingen des Streulichts mit der Tiefe", cv.diffuseFade, 0.0f, 2.0f, refresh);
+        c.bindBool("fog.valleys", "Nebel sammelt sich in Taelern (D-W24; aus = eine Schicht)", fogValleys_);
         OrographyParams& op = orography_.params;
         c.bindBool("orography.enabled", "Gelaende wirkt auf Wolken und Regen (Stau, Foehn, D-W23)", op.enabled, refresh);
         c.bindFloat("orography.threshold", "Auftrieb ohne Wirkung (m)", op.threshold, 0.0f, 2000.0f, refresh);

@@ -6,6 +6,7 @@
 #include "core/Types.hpp"
 #include "world/Atmosphere.hpp"
 #include "world/Orography.hpp"
+#include "world/ValleyFog.hpp"
 #include "world/Phenology.hpp"
 #include "world/Wind.hpp"
 
@@ -93,6 +94,10 @@ struct AtmosphereUniforms {
                     // w: moisture of the air 0..1 (dry air gives no clouds)
     vec4 oroRain;   // x: lift (m) that doubles the rain, y: sinking that dries it up
     uvec4 oroLift[Orography::SIZE * Orography::SIZE / 16];
+    // Fog in valleys (D-W24): altitude of the fog's surface, ValleyFog::packed (four 8-bit cells per word).
+    vec4 fogPool;      // xy: world xz (m) of cell (0, 0), z: cells per m, w: 1 = map on
+    vec4 fogPoolRange; // x: altitude (m) of value 0, y: m per step, z: altitude (m) the haze thins out above
+    uvec4 fogPoolTop[ValleyFog::SIZE * ValleyFog::SIZE / 16];
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -194,6 +199,8 @@ public:
     // Redraw the cloud map from scratch over the next frames (after a jump of the camera or the weather).
     void refreshClouds() { cloudRefresh_ = 17; }
     // Clouds along the front axis around `origin` (world xz, m), from the weather controller (D-W13).
+    // Surface of the fog in valleys (D-W24, after ValleyFog::surface), null = the flat layer.
+    void setValleyFog(const ValleyFog* f) { valleyFog_ = f; }
     // Terrain effects on clouds and rain (D-W23), null = none; `humidity` of the region's air (0..1).
     void setOrography(const Orography* o, float humidity) {
         oro_ = o;
@@ -255,7 +262,7 @@ private:
     float mieScattering_ = 3.996e-6f, mieAbsorption_ = 0.444e-6f, mieH_ = 1200.0f, mieG_ = 0.8f;
     vec3 ozone_{0.65e-6f, 1.881e-6f, 0.085e-6f};
     float ozoneCenter_ = 25000.0f, ozoneWidth_ = 15000.0f;
-    float hazeReference_ = 0.0011f;
+    float hazeReference_ = 0.00033f;
     vec3 sunIlluminance_{3.5f};
     float sunRadius_ = 0.02f;
     float skyScale_ = 3.0f, multipleScattering_ = 0.6f;
@@ -295,6 +302,7 @@ private:
                                 // jump in the second frame moves old texels over those of the first (D-W22)
     dvec3 lastObserver_{0.0};
     const Orography* oro_ = nullptr;
+    const ValleyFog* valleyFog_ = nullptr;
     float oroHumidity_ = 0.6f;
     vec3 cloudMotion_{0.0f}; // see AtmosphereUniforms::cloudMotion
     FrontProfile front_;

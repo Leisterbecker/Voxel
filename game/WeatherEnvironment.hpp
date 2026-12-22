@@ -14,9 +14,9 @@ vox::audio::EnvironmentState environmentFromWeather(const vox::AtmosphereState& 
 
 class WeatherEnvironment final : public vox::audio::EnvironmentProvider {
 public:
-    // References stay owned by Game; `fogBase` is the valley floor the ground fog sits on (world meters).
-    WeatherEnvironment(const vox::WeatherController& weather, const float& hour, const float& fogBase, const float& voxelSize)
-        : weather_(weather), hour_(hour), fogBase_(fogBase), voxelSize_(voxelSize) {}
+    // References stay owned by Game; `fogTop` is the surface of the ground fog at the player (world meters).
+    WeatherEnvironment(const vox::WeatherController& weather, const float& hour, const float& fogTop, const float& voxelSize)
+        : weather_(weather), hour_(hour), fogTop_(fogTop), voxelSize_(voxelSize) {}
     vox::audio::EnvironmentState environmentAt(vox::dvec3 position, double time) const override;
     // Once per frame with the sky's latest strike (render::Sky::strike(), D-W6): its count and place give the
     // thunder (EnvironmentState::lightningCount, distance and direction from the listener).
@@ -32,7 +32,7 @@ private:
     vox::LightningStrike strike_;
     const vox::WeatherController& weather_;
     const float& hour_;
-    const float& fogBase_;
+    const float& fogTop_;
     const float& voxelSize_;
 };
 

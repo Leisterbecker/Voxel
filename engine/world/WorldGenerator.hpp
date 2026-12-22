@@ -305,6 +305,8 @@ public:
     // Broad ground heights (m) for the weather (D-W23): n x n samples from the world corner (m) with `spacing` (m).
     // The coarse base terrain of the regional water map: no hills, rivers or detail; pure, thread-safe.
     void broadHeights(float* out, dvec2 corner, int n, float spacing) const;
+    // Surface heights (ground or water, m) as broadHeights, but of the finished terrain with rivers and lakes (D-W24).
+    void surfaceHeights(float* out, dvec2 corner, int n, float spacing) const;
     float voxelSize() const { return voxelSize_; }
     float seaLevelVoxels() const { return seaLevel_; }
     // Planet map (A3, D-G19): null while worldgen.json planet.enabled is false. World (0, 0) lies in the middle of the
