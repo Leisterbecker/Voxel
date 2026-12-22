@@ -353,7 +353,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Fische als Schwarm: Rotauge und Bachforelle, echte Fänge für Otter und Reiher (D-C25)
 - [x] Nachtschwärmer: Zwergfledermaus und Glühwürmchen als Luftschwärme (D-C26)
 - [x] Blütenbesucher: Honigbiene und Erdhummel fliegen Blüten an und kehren ins Nest zurück (D-C27)
-- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 4–5: Falter, Ameisen; Wolf, Luchs; weitere Zugvögel)
+- [x] Falter: Zitronenfalter und Tagpfauenauge, Raupen auf Pflanzen (D-C28)
+- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 4–5: Ameisen; Wolf, Luchs; weitere Zugvögel)
 - [x] Tiere auf Eis: Enten, Biber, Otter und Ufertiere bei zugefrorenem Wasser (`World::isIce`, D-W25, D-C22)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
 - [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)

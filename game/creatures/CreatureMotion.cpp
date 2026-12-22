@@ -110,7 +110,7 @@ bool CreatureSystem::findTree(const CreatureContext& ctx, dvec3 around, double r
     return found;
 }
 
-bool CreatureSystem::findFlower(const CreatureContext& ctx, dvec3 around, double radius, Rng& rng, int tries, dvec3& top) const {
+bool CreatureSystem::findFlower(const CreatureContext& ctx, dvec3 around, double radius, Rng& rng, int tries, dvec3& top, bool anyPlant) const {
     // From 1.5 m above the point down to the first voxel that is not air: a flower head if that is a flower material.
     const double toV = 1.0 / voxelSize_;
     const int maxDown = static_cast<int>(4.0 * toV);
@@ -124,7 +124,7 @@ bool CreatureSystem::findFlower(const CreatureContext& ctx, dvec3 around, double
             --v.y;
             const MaterialId m = ctx.world->voxel(v);
             if (m == AIR) continue; // flowers are plants (not solid): the first voxel that is not air
-            if (m < flower_.size() && flower_[m]) {
+            if ((m < flower_.size() && flower_[m]) || (anyPlant && ctx.materials->isPlant(m))) { // caterpillars: any plant
                 top = dvec3(static_cast<double>(v.x) + 0.5, static_cast<double>(v.y + 1), static_cast<double>(v.z) + 0.5);
                 return true;
             }
@@ -814,6 +814,22 @@ void CreatureSystem::actSwarm(entt::registry& reg, const CreatureContext& ctx, e
         m.speed = 0;
         return;
     }
+    if (sc.babyCrawls && c.age == Age::Baby) { // caterpillars (D-C28): each sits on a plant top near its place and feeds
+        m.mode = Motion::Mode::Air;
+        m.speed = 0;
+        int lookups = 2;
+        for (SchoolFish& f : school->fish) {
+            f.phase += dt * 1.5f; // slow chewing sway
+            f.vel = vec3(0);
+            if (f.task != Task::OnFlower && lookups-- > 0 && findFlower(ctx, f.pos, 0.6 / voxelSize_, rng, 2, f.goal, true)) {
+                f.task = Task::OnFlower;
+                f.pos = f.goal;
+                f.yaw = rng.range(0.0f, 6.28f);
+            }
+            f.pitch = 0;
+        }
+        return;
+    }
     const bool orient = nest && c.age == Age::Baby; // young bees: orientation flights in front of the nest
     const bool visiting = sc.flowers && !orient && a.type == ActionType::Forage;
     if (resting) {
@@ -917,7 +933,7 @@ void CreatureSystem::actSwarm(entt::registry& reg, const CreatureContext& ctx, e
             const float dist = glm::length(to);
             const float top = home ? fly * 1.5f : fly * 0.8f;
             const vec3 wob = vec3(std::sin(t * 7.0f + f.phase * 0.1f), std::sin(t * 5.0f + f.phase * 0.13f), std::cos(t * 6.0f + f.phase * 0.07f)) *
-                             std::min(dist, 0.3f) * 0.6f;
+                             std::min(dist, 0.3f) * 2.0f * J; // butterflies tumble (wide jitter), bees dart
             vec3 want = (to + wob) * 3.0f;
             if (glm::length(want) > top) want = glm::normalize(want) * top;
             f.vel += (want - f.vel) * std::min(1.0f, dt * 6.0f);

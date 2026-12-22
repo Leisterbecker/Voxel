@@ -275,3 +275,11 @@ Stamm oder im Boden), kein Modell: Die Tiere verschwinden darin. Die Blühzeit k
 Blüte der Phänologie (D-W17), weil die Blumenvoxel das ganze Jahr stehen; wenn Blumen einmal jahreszeitlich verschwinden, finden die Bienen
 dann von selbst keine mehr. Die Honigbiene ist mit 1,5 mm Voxeln gebaut, die Hummel mit 2 mm, also unter der in D-C26 vermuteten
 Sichtbarkeitsgrenze; das klärt dieselbe Sichtprüfung auf der RTX.
+
+## D-C28 – Falter auf dem Blütenbesuch, Raupen ohne Flug
+Falter brauchen keine eigene Technik: Sie sind Blütenbesucher (D-C27) ohne Nest. Was sie von Bienen unterscheidet, sind Daten: weites
+Zittern auf dem Weg zur Blüte (dieselbe Größe `jitter`, die bei Fledermäusen das Zickzack macht, bestimmt jetzt auch den Umweg zum Ziel),
+langsamer Flügelschlag, lange Sitzzeiten und eine Pose, in der die Flügel beim Sitzen langsam auf- und zugehen. Die Raupe als Babystufe
+fliegt nicht; statt einer neuen Fortbewegung sitzt jedes Mitglied fest auf dem obersten Pflanzenvoxel in seiner Nähe (`babyCrawls`). Das ist
+genug, weil Raupen sich im Spielmaßstab kaum sichtbar bewegen; Futterpflanzen (Brennnessel, Faulbaum) gibt es noch nicht, deshalb taugt jede
+Pflanze. Das Flügelmuster ist eine Funktion je Art (`appearance.pattern`), nicht ein Bild, damit es bei jeder Modellvoxelgröße gleich bleibt.

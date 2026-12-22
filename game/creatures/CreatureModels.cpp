@@ -2253,6 +2253,85 @@ void buildBee(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 
     else d.m.label = male ? "Drohne" : age == Age::Baby ? "Jungbiene" : "Arbeiterin";
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Butterflies (D-C28): slim dark body with antennae, each side one flat wing part (fore and hind wing) with the pattern
+// of `appearance.pattern`: "brimstone" (leaf-shaped, sulphur yellow males, pale green-white females, an orange dot per
+// wing) or "peacock" (red-brown with a big blue-yellow-black eye on each wing, dark edge). Babies are caterpillars
+// (no wings): brimstone green with a pale side line, peacock black with white dots and spines. Juveniles: freshly
+// hatched, a little smaller and brightest.
+// ---------------------------------------------------------------------------------------------------------------
+void buildButterfly(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    (void)seed;
+    const auto& a = sp.appearance;
+    const std::string pattern = a.value("pattern", "brimstone");
+    const bool peacock = pattern == "peacock";
+    const bool larva = age == Age::Baby;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age);
+    Palette& pal = d.m.palette;
+    const u16 body = pal.add(pickColor(a, "body", rng, 0.05f), 0.06f);
+    if (larva) {
+        const u16 skin = pal.add(pickColor(a, "larva", rng, 0.04f), 0.06f);
+        const u16 mark = pal.add(pickColor(a, "larvaMark", rng, 0.03f), 0.04f);
+        Sculpt b(sp.modelVoxel, s, vec3(-0.006f, -0.001f, -0.024f), vec3(0.006f, 0.01f, 0.022f));
+        for (int k = 0; k < 11; ++k) {
+            const float z = -0.016f + 0.0032f * static_cast<float>(k);
+            b.ellipsoid(vec3(0, 0.003f, z), vec3(0.003f, 0.003f, 0.0022f), [&](vec3 p) -> u16 {
+                if (peacock) return (p.y > 0.0042f && std::abs(p.x) > 0.0008f && k % 2 == 0) ? mark : skin; // white dots on the back
+                return (p.y < 0.003f && std::abs(p.x) > 0.0018f) ? mark : skin; // pale line along the side
+            });
+            if (peacock && k % 2 == 1)
+                for (int side = -1; side <= 1; side += 2) b.capsule(vec3(0.0014f * side, 0.005f, z), vec3(0.003f * side, 0.0075f, z), 0.0004f, 0.0003f, solid(body));
+        }
+        b.sphere(vec3(0, 0.003f, -0.019f), 0.0026f, solid(body)); // head
+        d.add("body", b.build(), -1, vec3(0));
+        d.m.label = "Raupe";
+        return;
+    }
+    const bool fresh = age == Age::Juvenile;
+    const u16 wingC = pal.add(pickColor(a, male || peacock ? "wing" : "wingFemale", rng, 0.04f) * (fresh ? 1.06f : 1.0f), 0.05f); // fresh: brightest
+    const u16 dot = pal.add(pickColor(a, "dot", rng, 0.04f), 0.04f);
+    const u16 edge = pal.add(pickColor(a, "edge", rng, 0.04f), 0.05f);
+    const u16 ring = pal.add(pickColor(a, "ring", rng, 0.03f), 0.04f);
+    const u16 blue = pal.add(pickColor(a, "eyeBlue", rng, 0.04f), 0.05f);
+    const u16 black = pal.add(pickColor(a, "eyeBlack", rng, 0.02f), 0.03f);
+    {
+        Sculpt b(sp.modelVoxel, s, vec3(-0.004f, -0.003f, -0.016f), vec3(0.004f, 0.006f, 0.012f));
+        b.capsule(vec3(0, 0, -0.008f), vec3(0, -0.0004f, 0.009f), 0.0017f, 0.0009f, solid(body));
+        b.sphere(vec3(0, 0.0003f, -0.0095f), 0.0017f, solid(body));
+        for (int side = -1; side <= 1; side += 2)
+            b.capsule(vec3(0.0006f * side, 0.0012f, -0.0105f), vec3(0.0032f * side, 0.0042f, -0.0155f), 0.00035f, 0.0004f, solid(body));
+        d.add("body", b.build(), -1, vec3(0));
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        const float x = static_cast<float>(side);
+        Sculpt w(sp.modelVoxel, s, vec3(-0.032f, -0.001f, -0.024f), vec3(0.032f, 0.001f, 0.026f));
+        w.fill(vec3(-0.031f, -0.0003f, -0.023f), vec3(0.031f, 0.0003f, 0.025f), [&](vec3 p) -> u16 {
+            const float px = p.x * x; // outward
+            if (px < 0.0005f) return 0;
+            // Fore wing: an oval swept forward; brimstone with a pointed tip. Hind wing: a rounder lobe behind.
+            const vec2 fq = vec2(px - 0.0145f, p.z + 0.0065f), hq = vec2(px - 0.0105f, p.z - 0.0085f);
+            const float fr = (fq.x * fq.x) / (0.0155f * 0.0155f) + ((fq.y + fq.x * 0.25f) * (fq.y + fq.x * 0.25f)) / (0.0085f * 0.0085f);
+            const float hr = (hq.x * hq.x) / (0.0115f * 0.0115f) + (hq.y * hq.y) / (0.0095f * 0.0095f);
+            const bool tip = !peacock && px > 0.024f && px < 0.03f && std::abs(p.z + 0.0115f) < 0.0015f * (0.03f - px) / 0.006f;
+            if (fr > 1.0f && hr > 1.0f && !tip) return 0;
+            const bool fore = fr <= 1.0f || tip;
+            if (peacock) {
+                const float de = glm::length(fore ? vec2(px - 0.021f, p.z + 0.0095f) : vec2(px - 0.0125f, p.z - 0.0105f));
+                if (fore ? de < 0.0018f : de < 0.0022f) return blue;
+                if (fore ? de < 0.0030f : de < 0.0045f) return black;
+                if (fore && de < 0.0046f) return ring;
+                if ((fore ? fr : hr) > 0.78f) return edge;
+                return wingC;
+            }
+            const float dd = glm::length(fore ? vec2(px - 0.0135f, p.z + 0.0055f) : vec2(px - 0.011f, p.z - 0.0075f));
+            return dd < 0.0011f ? dot : wingC;
+        });
+        d.add(side < 0 ? "wing_l" : "wing_r", w.build(), 0, vec3(0.0008f * x, 0.0012f, -0.003f) * s);
+    }
+    d.m.label = fresh ? "frisch geschluepft" : male ? "Maennchen" : "Weibchen";
+}
+
 void buildRemains(Draft& d, const SpeciesDef& sp, Rng& rng) {
     constexpr float VOXEL = 0.018f;
     Palette& pal = d.m.palette;
@@ -2417,6 +2496,7 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
         else if (sp.body == "bat") buildBat(d, sp, rng, male, age, vs);
         else if (sp.body == "firefly") buildFirefly(d, sp, rng, male, age, vs);
         else if (sp.body == "bee" || sp.body == "bumblebee") buildBee(d, sp, rng, male, age, vs);
+        else if (sp.body == "butterfly") buildButterfly(d, sp, rng, male, age, vs);
         else if (sp.body == "hedgehog") buildHedgehog(d, sp, rng, male, age, vs);
         else if (sp.body == "badger") buildBadger(d, sp, rng, male, age, vs);
         else throw std::runtime_error("creatures.json: unbekannter Koerperbau '" + sp.body + "' bei " + sp.id);
@@ -3090,6 +3170,16 @@ void poseBee(const CreatureModel& m, const AnimState& an, std::vector<PartPose>&
     if (const int b = m.find("body"); b >= 0) p[static_cast<size_t>(b)].r = rx(an.bodyPitch);
 }
 
+void poseButterfly(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
+    // Flying: slow, wide beats. Sitting: wings slowly open (basking) and close upright over the back.
+    float up;
+    if (an.speed < 0.04f) up = 1.45f * (0.5f + 0.5f * std::sin(an.phase * 0.03f));
+    else up = 0.35f + 1.0f * std::sin(an.phase);
+    if (const int l = m.find("wing_l"); l >= 0) p[static_cast<size_t>(l)].r = rz(-up);
+    if (const int r = m.find("wing_r"); r >= 0) p[static_cast<size_t>(r)].r = rz(up);
+    if (const int b = m.find("body"); b >= 0) p[static_cast<size_t>(b)].r = rx(an.bodyPitch) * (m.find("wing_l") < 0 ? ry(0.08f * std::sin(an.phase)) : quat(1, 0, 0, 0));
+}
+
 void poseFirefly(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
     // The light swells and fades slowly (phase), never quite out.
     if (const int l = m.find("lamp"); l >= 0) p[static_cast<size_t>(l)].scale = vec3(0.55f + 0.45f * (0.5f + 0.5f * std::sin(an.phase)));
@@ -3285,6 +3375,7 @@ void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& 
     else if (sp.body == "bat") poseBat(m, an, p);
     else if (sp.body == "firefly") poseFirefly(m, an, p);
     else if (sp.body == "bee" || sp.body == "bumblebee") poseBee(m, an, p);
+    else if (sp.body == "butterfly") poseButterfly(m, an, p);
     out.resize(m.parts.size());
     const float toVox = 1.0f / m.voxel;
     for (size_t i = 0; i < m.parts.size(); ++i) {
