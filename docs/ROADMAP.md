@@ -61,7 +61,8 @@
 - [x] Bäume und Büsche im Wind: wiegende Stämme, Äste und Kronen, flirrendes Laub (D-R18); offen: Schatten am Boden
       schwingen mit
 - [x] Unterwassersicht Stufe 1: Wasser als Medium je Gewässer, Licht nach Tiefe, Kamera im Wasser mit Himmelsfenster (D-R19)
-- [ ] Unterwassersicht weiter: Kaustiken, Lichtstrahlen, Schwebeteilchen, Blasen, Wasserlinie beim Auftauchen (`docs/UNDERWATER.md`)
+- [x] Lichtnetze am Grund und Schwebeteilchen unter Wasser (D-R20)
+- [ ] Unterwassersicht weiter: Lichtstrahlen, Blasen, Wasserlinie beim Auftauchen, Eis von unten (`docs/UNDERWATER.md`)
 - [ ] Wind in Sträuchern/Laub (Vegetations-Instanzen, Rendering + Welt) und Wegdrücken beim Durchlaufen
       (Interaktionskarte, Wetter), animiertes Wasser, Wasserfälle
 - [x] Atmosphärische Streuung (Transmittance-/Sky-View-LUT), Wolkenschicht mit Typen und Schatten, Sterne/Mond (D-W2)
@@ -268,6 +269,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [x] Eiszapfen an Dachkanten und Felsüberhängen (D-W26)
   - [x] Polarlicht nach Breite und Sonnenstürmen (D-W27)
   - [x] Regenbogen, Lichtringe und Nebensonnen (D-W28)
+  - [x] Geräusche auf und unter Eis: Knacken, Einbrechen, singende Seen (D-W29)
   - [ ] Fahnenwolken im Lee, Wolkenbänder an Flanken, dunklerer Himmel in dünner Luft (Wetter)
 - [ ] C Jahreszeiten je Ort (Wetter)
   - [x] C1 Wettersimulation nach dem Klima am Spieler: Temperatur, Jahresgang, Niederschlag, Breite für die Sonne,
@@ -343,7 +345,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Tiere in allen Biomen: verwandte Biome, Waldrand (D-C20)
 - [x] Baby und Jungtier für alle Arten, Pflicht auch für künftige (D-C15)
 - [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 2–5: Fische; Zugvögel; Fledermäuse, Insekten; Wolf, Luchs)
-- [ ] Tiere auf Eis: Enten, Biber, Otter und Ufertiere bei zugefrorenem Wasser (`World::isIce`, D-W25)
+- [x] Tiere auf Eis: Enten, Biber, Otter und Ufertiere bei zugefrorenem Wasser (`World::isIce`, D-W25, D-C22)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
 - [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)
 - [x] Mäusesprung des Fuchses, Warnrufe (Häher, Rotkehlchen, Eichhörnchen, Specht) beim Räuber (D-C10, D-C12)
@@ -369,6 +371,10 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Tiefenschichten (Wurzelzone bis Glutkern) und 3D-Großregionen, 10 Untergrundbiome, Leuchtmoos/-wurzeln (D-H2)
 - [x] Formenbaukasten: 15 Raumformen (Schlucht mit Felsbrücken, Lavaröhre, Schacht, Riesenkaverne, Labyrinth, Kathedrale,
       Felsnadelwald …) mit Verbindungsgängen und Wendelrampen (D-H6)
+- [x] Leuchtender Himmel aus Kristallen an der Decke mancher großen Hallen, fünf Varianten (D-H7, Wunsch des Nutzers)
+- [ ] Untergrundbiome streng nach Klima, neue Wüstenhöhlen (Sand, Gips, Insektenbau) (Zielbild Abschnitt 11)
+- [ ] Unebener Lavagürtel als Barriere mit seltenen kalten Fenstern, darunter Unterreiche (Abschnitt 11)
+- [ ] Der Schlund: gigantisches Loch an der Oberfläche mit eigenen Zonen (Abschnitt 12)
 - [ ] Riesenkavernen auch in groben LOD-Ebenen
 - [x] Ausgestaltung: 13 Formen über Chunkgrenzen (Tropfsteine, Säulen, Vorhänge, Kristalle, Basaltsäulen, Riesenpilze,
       Wurzeln, Farne), Gesteinsbänder, Adern und Flecken je Biom (D-H4)

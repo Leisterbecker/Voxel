@@ -13,6 +13,7 @@ layout(set = 0, binding = 0, rgba16f) uniform writeonly image2D outImage;
 
 #include "common.glsl"
 #include "waterfx.glsl"
+#include "water.glsl"
 
 vec3 toYCoCg(vec3 c) {
     return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25)));
@@ -80,6 +81,7 @@ void main() {
     imageStore(colorHistory[curBuf()], px, vec4(result, 1.0));
     // Rain and snow go on top, outside the history (weather.glsl).
     // Mist at the foot of waterfalls (waterfx.glsl, D-R10) behind the rain and snow.
-    if (U.water.y < 0.5) result = applyPrecipitation(applyFallMist(result, px, size), px, size); // not under water
+    if (U.water.y < 0.5) result = applyPrecipitation(applyFallMist(result, px, size), px, size);
+    else result = waterSpecks(result, px, size); // under water (D-R20)
     imageStore(outImage, px, vec4(result, 1.0));
 }

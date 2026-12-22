@@ -92,8 +92,8 @@ struct FrameUniforms {
     vec4 treeFlutter;    // xy: render origin mod 64 m (m), z: flutter of the foliage (level-0 units)
     vec4 water;          // water as a medium (D-R19): x: surface above the camera (relative), y: 1 = camera under water,
                          // z: daylight reaching the water here (0 in caves)
-    vec4 waterAbsorb;    // light absorbed per meter
-    vec4 waterScatter;   // light scattered per meter
+    vec4 waterAbsorb;    // light absorbed per meter; w: strength of the caustics (D-R20)
+    vec4 waterScatter;   // light scattered per meter; w: share of cells with a drifting speck (D-R20)
 };
 
 // One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.
@@ -169,6 +169,7 @@ public:
     float snowShadowRange = 4.0f; // m the sun shadow rays test against the snow relief (D-R7), 0 = off
     // Water in motion (D-R10, shaders/waterfx.glsl): curtain streaks, foam, mist at the foot of waterfalls.
     float fallSpeed = 4.0f, foamRate = 3.0f, mistDensity = 0.35f;
+    float caustics = 1.0f; // sunlight focused by the waves on what lies under water (D-R20), 0 = off
     struct Waterfall {
         dvec3 lip;   // absolute level-0 voxels (top of the falling water)
         float drop;  // level-0 voxels

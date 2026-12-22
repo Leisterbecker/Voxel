@@ -122,6 +122,8 @@ struct Motion {
     dvec3 tree{0};          // a trunk voxel near the home (climbers, perch search)
     dvec3 water{0};         // a water surface point near the home (frogs)
     bool hasWater = false;
+    bool waterFrozen = false; // the water was frozen over (D-W25): no water now, looked for again after `waterRetry` s
+    float waterRetry = 0.0f;
     dvec3 mud{0};           // a mud wallow near the home (boars, D-C8)
     bool hasMud = false, mudSearched = false;
     bool curled = false;    // rolled up (hedgehog): no prey for hunters

@@ -1,5 +1,6 @@
 // Lists the placed cave forms (D-H6) in an area - number, size, share of the volume - and finds a camera spot inside the
 // best few of every kind: standing on its floor with the widest view. Prints a scene for --scene / cavepreview.cpp.
+// Halls with a glowing sky (D-H7) are listed as "<form> <sky>"; filter "himmel" finds only them.
 // Usage: formfind out.json [x z = 0 0] [half size m = 500] [max depth m = 420] [label filter]
 #include "core/Paths.hpp"
 #include "world/Chunk.hpp"
@@ -8,6 +9,7 @@
 #include "world/WorldGenerator.hpp"
 #include <nlohmann/json.hpp>
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -32,7 +34,13 @@ int main(int argc, char** argv) {
     std::vector<const CaveForm*> all;
     gen.formsNear(dvec3(X - half, top - deep, Z - half), dvec3(X + half, top, Z + half), all);
     std::map<std::string, std::vector<const CaveForm*>> kinds;
-    for (const CaveForm* f : all) if (filter.empty() || f->label->find(filter) != std::string::npos) kinds[*f->label].push_back(f);
+    std::map<std::string, std::array<int, 2>> skies; // halls, halls with a sky (D-H7)
+    for (const CaveForm* f : all) {
+        ++skies[*f->label][0], skies[*f->label][1] += f->sky != nullptr;
+        const std::string name = *f->label + (f->sky ? " " + f->sky->label : "");
+        if (filter.empty() || name.find(filter) != std::string::npos) kinds[name].push_back(f);
+    }
+    for (const auto& [name, n] : skies) if (n[1]) printf("%-28s %d of %d with a glowing sky\n", name.c_str(), n[1], n[0]);
     struct Shot { std::string name; dvec3 pos; int yaw = 0, pitch = 0; double score = -1; const CaveForm* f = nullptr; };
     std::vector<Shot> jobs;
     for (auto& [name, list] : kinds) {
@@ -114,7 +122,7 @@ int main(int argc, char** argv) {
         printf("%-28s of %3zu  a %4.1f w %4.1f h %4.1f m, depth %4.0f m, view %3.0f  --pos %.1f,%.1f,%.1f --look %d,0\n", s.name.c_str(), l.size(), s.f->a * 0.1, s.f->w * 0.1, s.f->h * 0.1,
                (gen.surfaceAt(s.pos.x, s.pos.z).height - s.pos.y) * 0.1, s.score, s.pos.x * 0.1, s.pos.y * 0.1, s.pos.z * 0.1, s.yaw);
         using FT = CaveForm::Type; // look up where the shape is above
-        const bool tall = s.f->type == FT::Canyon || s.f->type == FT::Shaft || s.f->type == FT::Fissures || s.f->type == FT::Collapse || s.f->type == FT::Helix;
+        const bool tall = s.f->type == FT::Canyon || s.f->type == FT::Shaft || s.f->type == FT::Fissures || s.f->type == FT::Collapse || s.f->type == FT::Helix || s.f->sky;
         std::string id = s.name; std::replace(id.begin(), id.end(), ' ', '_');
         scene["shots"].push_back({{"name", id + "_" + std::to_string(i)}, {"pos", {r2(s.pos.x * 0.1), r2(s.pos.y * 0.1), r2(s.pos.z * 0.1)}}, {"look", {s.yaw > 180 ? s.yaw - 360 : s.yaw, tall ? 24 : 4}}});
     }

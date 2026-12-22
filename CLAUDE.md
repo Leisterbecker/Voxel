@@ -38,7 +38,7 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Caves (Höhlenschicht, Untergrundbiome, Höhlendeko; Eingänge in CaveEntrances, D-H1, `assets/caves.json`;
                  Tiefenschichten und 3D-Großregionen D-H2, Testszene `scenes/caves.json`), CaveFeatures (Tropfsteine, Kristalle,
                  Pilze … an weltweiten Ankern, D-H4; Kammern mit eigenem Charakter und Herzstück, Wandbewuchs, `rooms`, D-H5,
-                 Testszene `scenes/cave_rooms.json`), CaveForms (15 platzierte Raumformen und Verbindungsgänge, `forms`, D-H6,
+                 Testszene `scenes/cave_rooms.json`), CaveForms (15 platzierte Raumformen und Verbindungsgänge, `forms`, D-H6; leuchtender Himmel in manchen Hallen, `forms.skies`, D-H7,
                  Testszene `scenes/cave_forms.json`), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
                  Underwater (alles unter dem Wasserspiegel: Grund, Unterwasserbiome, Flora, Fundorte; D-U1,
                  `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`; Schaar/Halde D-U2, Seecharaktere D-U3,
@@ -205,6 +205,8 @@ assets/          JSON-Daten (siehe README)
 * Wasser als Medium (D-R19, `shaders/water.glsl`, `underwater.json` → `media`): Absorption/Streuung je Gewässer, ein Medium
   je Bild (`Game::updateWaterView`, `WorldGenerator::waterAt`, `U.water*`); Kamera im Wasser: `U.water.y`, Brechung und
   Totalreflexion am Spiegel, Wassernebel im Composite. `shadeHit` in `raymarch.comp` nur einmal aufrufen (Shadergröße).
+  Lichtnetze und Schwebeteilchen (D-R20, `waterCaustics`, `waterSpecks`): Netz verpackt in `gDirect.a`, im Composite auf den
+  Sonnenanteil des gemittelten Lichts; `renderer.waterFx.caustics`/`specks`.
 * Farben über das Jahr (D-R11): `materials.json` → `"seasons"` (Kurven, bis 4 Stützstellen, `ref` für Varianten) und
   `"season"` je Material; Puffer Binding 31, `seasonColor` in `materialAlbedo`; Phase aus dem Kalender, in Skripten
   0,5 (Hochsommer = eigene Farben), `renderer.season` setzt sie fest.
@@ -290,6 +292,8 @@ assets/          JSON-Daten (siehe README)
   aus der Spielzeit. Test: `set sky.latitude 68`, `set sky.aurora 0.6`, nachts nach Norden (−z) sehen.
 * Regenbogen und Lichtringe (D-W28, `shaders/optics.glsl`, `atmosphere.json` → `optics`): `applyRainbow` im Composite (besonnter
   Regen gegenüber der Sonne, `--weather showers`, nachmittags nach Osten), Halo in `cirrusLayer` (`weather.cloudCirrus 1`).
+* Geräusche und Eis (D-W29): `World::iceThickness(material, y)` dämpft Wellen und Fließgeräusche; `ice.crack`/`ice.break` am
+  Spieler (`PlayerAudio::iceStep`), `ice.boom` vom See (`WaterFlowSounds::updateIce`). Test: `--audio-test … --weather frost`.
 * Phänologie (D-W17, `engine/world/Phenology.*`, `weather.json` → `simulation.phenology`): Laub, Herbstfärbung, Blüte,
   braunes Gras, Laubstreu als reine Funktion aus Jahreskurve der Temperatur, Höhe und Trockenheit (Gradtage);
   8 Höhenstufen im Atmosphären-Block, Leser `phenologyAt(höhe, streuung, …)` (atmosphere.glsl), CPU `WeatherSim::phenology`.

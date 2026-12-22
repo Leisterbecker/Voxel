@@ -35,7 +35,13 @@
     "waveMinWind": 1.5,
     "surfFetch": 300,
     "surfWind": 6,
-    "maxShoreSources": 4
+    "maxShoreSources": 4,
+    "//ice": "Ice (D-W29): a closed sheet leaves underIce of the flow sound and no waves. boom: a frozen lake sings below boomTemperature C with boomIce m of ice, every boomPeriod [min, max] s; ice.crack/ice.break come from the player's steps.",
+    "underIce": 0.12,
+    "boom": "ice.boom",
+    "boomTemperature": -4,
+    "boomIce": 0.08,
+    "boomPeriod": [18, 80]
   },
   "caves": {
     "//": "Drips from cave ceilings. Radii in m, period [fast,slow] s between drops of one spot, spotChance scales with wetness.",
@@ -81,6 +87,9 @@
     "creature.owl.hoot": {"clips": ["synth:owl_hoot_00", "synth:owl_hoot_01", "synth:owl_hoot_02"], "bus": "ambience", "gain": 0.6, "gainJitter": 0.1, "pitch": [0.97, 1.03], "minDistance": 5, "maxDistance": 250, "rolloff": 0.5, "reverb": 0.9, "priority": 6},
     "creature.owl.kewick": {"clips": ["synth:owl_kewick_00", "synth:owl_kewick_01", "synth:owl_kewick_02"], "bus": "ambience", "gain": 0.55, "gainJitter": 0.1, "pitch": [0.97, 1.03], "minDistance": 4, "maxDistance": 150, "rolloff": 0.6, "reverb": 0.8, "priority": 6},
     "creature.cricket.chirp": {"clips": ["synth:cricket_chirp_00", "synth:cricket_chirp_01", "synth:cricket_chirp_02", "synth:cricket_chirp_03"], "bus": "ambience", "gain": 0.25, "gainJitter": 0.15, "pitch": [0.98, 1.02], "minDistance": 1.5, "maxDistance": 30, "rolloff": 1.0, "reverb": 0.2, "priority": 2},
+    "ice.crack": {"clips": ["synth:ice_crack_00", "synth:ice_crack_01", "synth:ice_crack_02", "synth:ice_crack_03", "synth:ice_crack_04"], "gain": 0.6, "gainJitter": 0.3, "pitch": [0.88, 1.12], "spatial": false, "reverb": 1.0, "priority": 7},
+    "ice.break": {"clips": ["synth:ice_break_00", "synth:ice_break_01", "synth:ice_break_02", "synth:ice_break_03"], "gain": 0.6, "gainJitter": 0.2, "pitch": [0.92, 1.08], "spatial": false, "reverb": 0.8, "priority": 7},
+    "ice.boom": {"clips": ["synth:ice_boom_00", "synth:ice_boom_01", "synth:ice_boom_02", "synth:ice_boom_03", "synth:ice_boom_04"], "bus": "ambience", "gain": 0.8, "gainJitter": 0.3, "pitch": [0.85, 1.15], "spatial": true, "minDistance": 12, "maxDistance": 220, "reverb": 1.0, "priority": 4},
     "step.wet": {"clips": ["synth:wet_step_00", "synth:wet_step_01", "synth:wet_step_02", "synth:wet_step_03"], "gain": 0.45, "gainJitter": 0.2, "pitch": [0.92, 1.08], "spatial": false, "reverb": 0.6, "priority": 6},
     "creature.deer.bark": {"clips": ["synth:deer_bark_00", "synth:deer_bark_01", "synth:deer_bark_02"], "bus": "ambience", "gain": 0.8, "gainJitter": 0.1, "pitch": [0.95, 1.05], "minDistance": 4, "maxDistance": 150, "rolloff": 0.6, "reverb": 0.8, "priority": 6},
     "creature.deer.step": {"clips": ["synth:hoof_step_00", "synth:hoof_step_01", "synth:hoof_step_02", "synth:hoof_step_03"], "bus": "sfx", "gain": 0.35, "gainJitter": 0.2, "pitch": [0.9, 1.1], "minDistance": 1.5, "maxDistance": 25, "reverb": 0.5, "priority": 3},

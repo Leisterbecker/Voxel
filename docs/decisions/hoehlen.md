@@ -139,3 +139,18 @@ Kammern (D-H5) unterschieden sich in Gestein und Bewuchs, der Hohlraum selbst ka
 - `inspect` nennt die Raumform. Testszene `scenes/cave_forms.json`; Werkzeuge `formfind.cpp` (Kameraplätze) und
   `formsection.cpp` (Längsschnitt und Grundriss je Form).
 - Offen: Formen nur bis Ebene 2 (≈ 200 m Sicht); eigene Fundorte und Bewohner je Form; Seen und Flüsse in Formen.
+
+## D-H7 – Leuchtender Himmel in einem Teil der großen Hallen
+Große Hallen waren unter Tage kaum als groß zu erkennen: Licht wuchs nur am Boden und an den Wänden. Wunsch des Nutzers:
+Leuchtkristalle an der Decke, „aber nicht überall“. `caves.json → forms.skies`:
+- **Nur manche Hallen**: Jede Raumform hat eine Chance (`sky`: Riesenkaverne 0,5, Kathedrale 0,35, Felsnadelwald 0,3, Stufenhalle
+  0,25, Schlucht 0,15). Am Start haben 41 von 146 dieser Hallen einen Himmel, die anderen bleiben dunkel.
+- **Fünf Himmel**, nach Untergrundbiom gewichtet: Kristall (blau/weiß), Amethyst (violett/rosa), Bernstein (Basalt, Magma),
+  Sterne (kleine weiße Punkte, locker verteilt) und Schleier (grüne und violette Glühwürmchen- und Flechtenbänder).
+- **Auch in der Halle nicht überall**: ein gewundenes Band quer durch die Halle und Haufen, dazwischen Dunkelheit
+  (`band`, `bandWidth`, `scatter`, `density`); Farben wandern über die Decke (`hue`).
+- Die Kristalle stehen auf denselben Ankern wie der übrige Bewuchs (`skyGrowth` vor dem Bewuchs der Kammer), also ohne
+  Schnitte an Chunkgrenzen. Zufallszahlen des Himmels sind eigene: Lage und Form der Hallen bleiben unverändert.
+- Fünf Leuchtmaterialien `sky_crystal_*`. `inspect` nennt den Himmel. Werkzeug `skymap.cpp` (Decke von unten, Leuchtanteil je Ebene).
+- **Falle beim Testen**: Höhlen gibt es nur bis Ebene 2. Mit `scenes/headless.json` endet Ebene 2 schon nach ≈ 40 m, dahinter steht
+  massiver, schwarzer Fels. Große Hallen mit `scenes/headless_caves.json` prüfen; Testszene `scenes/cave_skies.json`.

@@ -313,6 +313,11 @@
     { "name": "mortar", "color": "#9a968a", "variation": 0.08, "acoustic": "stone" },
     { "name": "bronze_green", "color": "#4f8a74", "variation": 0.12, "acoustic": "metal" },
     { "name": "statue_stone", "color": "#a19d90", "variation": 0.08, "acoustic": "stone" },
-    { "name": "gold_coin", "color": "#e4b343", "variation": 0.1, "emissive": 0.15, "acoustic": "metal" }
+    { "name": "gold_coin", "color": "#e4b343", "variation": 0.1, "emissive": 0.15, "acoustic": "metal" },
+    { "name": "sky_crystal_white", "color": "#e8f0ff", "variation": 0.1, "emissive": 1.3, "acoustic": "glass" },
+    { "name": "sky_crystal_blue", "color": "#3f8cff", "variation": 0.12, "emissive": 0.9, "acoustic": "glass" },
+    { "name": "sky_crystal_violet", "color": "#8a45f5", "variation": 0.12, "emissive": 0.85, "acoustic": "glass" },
+    { "name": "sky_crystal_gold", "color": "#ff9a2a", "variation": 0.12, "emissive": 0.95, "acoustic": "glass" },
+    { "name": "sky_crystal_teal", "color": "#2fd6a4", "variation": 0.12, "emissive": 0.8, "acoustic": "glass" }
   ]
 }

@@ -114,7 +114,7 @@ bool NavGrid::buildTile(const World& world, i64vec2 t, double refY) {
                 if (m < obstacle_.size() && obstacle_[m]) continue; // leaves and trunks are not ground
                 if (mats_.isLiquid(m)) {
                     c.h = static_cast<float>(y + 1);
-                    c.flags = HAS_GROUND | WATER;
+                    c.flags = world.hasIce() && world.isIce({x, y, z}, m) ? HAS_GROUND : HAS_GROUND | WATER; // ice carries (D-W25)
                     break;
                 }
                 if (mats_.isSolid(m)) {

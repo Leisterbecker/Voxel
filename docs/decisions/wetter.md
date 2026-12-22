@@ -555,3 +555,15 @@ Der Winter kannte nur Schnee; Seen und Bäche blieben bei −14 °C offen.
   `overview.json` und eine Nacht gegen `main`: 9 von 10 Bildern gleich, die Kristallhöhle rauscht an Kanten leuchtender
   Kristalle auch ohne Änderung (die alte Fassung weicht dort zu 1,9 % von sich selbst ab, die neue zu 1,3 %). Kosten auf
   echter GPU offen.
+
+## D-W29 – Geräusche auf und unter Eis
+- **Unter Eis wird Wasser still**: `WaterFlowSounds` fragt die Eisdicke am Wasserspiegel ab (`World::iceThickness`). Bis
+  zur tragenden Dicke blenden Uferwellen ganz aus, fließendes Wasser behält ein gedämpftes Gluckern (`underIce` 0,12).
+- **Der See singt**: Bei Frost unter −4 °C und ab 8 cm Eis laufen Risse durch die Decke, zu hören als fallende Töne von
+  einer zufälligen Stelle der Eisfläche (`ice.boom`, alle 18–80 s, weit tragend).
+- **Dünnes Eis warnt**: Schritte auf Eis knapp über der Tragfähigkeit (bis zum 2,2-Fachen) lassen es knacken, je
+  dünner, desto öfter (`ice.crack`). Trägt es nicht, splittert es beim Hineinwaten und Eintauchen (`ice.break`).
+- Alles hängt an der Eisdicke der Simulation, keine Ambient-Schleife (Grundregel von `docs/SOUND.md`). Klänge
+  synthetisch (`Synth.cpp`), Parameter `sounds.json` → `water`.
+- **Geprüft** (`--audio-test`, echte Physik, Offline-Mix): See mit 25, 7,5 und 3 cm Eis und offen; Fluss bei Mühlbach mit
+  und ohne Eis (Mix −30 → −47 dB). Ob die Klänge gefallen, muss auf echten Lautsprechern entschieden werden.

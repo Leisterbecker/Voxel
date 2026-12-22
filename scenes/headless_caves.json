@@ -1,0 +1,5 @@
+{
+  "//": "Wie headless.json, fuer grosse Hoehlen: Hoehlen gibt es nur bis Ebene 2, hier reicht sie 166 m weit und 102 m hoch (ca. 4 Minuten je Bild mit lavapipe).",
+  "world": { "levels": 3, "grid": [26, 16, 26] },
+  "renderer": { "brickBudgetMB": 1400, "vsync": false }
+}
