@@ -55,6 +55,12 @@ Region bleibt eine Reise über Land, danach wird sie zur Abkürzung.
   Ebenen (z. B. ≥ 0,8 m) in kleinem Budget und geringer Auflösung; ein Warp-/Verschwimm-Effekt verdeckt die grobe
   Detailstufe. Beim Durchschreiten ist das Ziel grob geladen und schärft sich nach (wie beim Streaming, D20).
   Verworfen: Momentaufnahme (am Ziel andere Tageszeit/Wetter, veraltet sofort); volle zweite Clipmap (≈ 1,2 GB).
+* Einschätzung rendering (2026-12-22, aus dem Code, nicht gemessen): machbar, mittlerer bis großer Umbau in 2 PRs –
+  (1) zweite kleine World/GpuWorld ab Ebene 3 mit eigenem Descriptor-Set und kleinem Portal-Durchgang (¼ Auflösung,
+  Himmel/Sonne/Nebel des Zielorts, ohne indirektes Licht), (2) Warp, Übergang, Reif/Partikel. Speicher 64–128 MB, zu
+  messen. Knackpunkte: World, Streaming und Wetter-Uniforms kennen heute nur einen Ort; Laden am Ziel konkurriert mit
+  dem normalen Streaming → **nur ein aktives Portal gleichzeitig**. Rückfall/Vorstufe: Fernfeld-Höhenfeld des Ziels
+  (viel kleiner, zeigt aber nur Gelände, keine Bäume/Orte, nichts unter Tage).
 * **Übergang**: kurzer Warp-Blitz verdeckt das Neuaufsetzen (Render-Ursprung, TAA-Verlauf, Lichtakkumulation,
   Wetter am Ort).
 * **Durchlässig**: Ein offenes Portal tauscht etwas Luft und Klang aus – Schnee und Kälte wehen aus dem Norden durch,
@@ -77,7 +83,7 @@ Abhängigkeit: Lage von „Start“ und „Norden“ folgt aus der Planetenkarte
 
 ## Offene Fragen
 
-* Aufwand des Portalblicks (Variante C) – Rückmeldung rendering steht aus.
+* Reihenfolge Portalblick: erst Fernfeld-Vorstufe oder gleich Variante C?
 * Lore: Wer hat die Schreine gebaut, warum sind sie verlassen?
 * Persistenz: Erweckte Schreine, eingesetzte Steine und Inventar müssen gespeichert werden (Speicherstände fehlen noch).
 * Händler und Makrowelt: wie das Netz in Handelsrouten und Siedlungen eingeht.
