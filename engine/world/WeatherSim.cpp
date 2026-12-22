@@ -286,8 +286,15 @@ AtmosphereState WeatherSim::air(double t, double shiftHours) {
 
     // Showers: precipitation comes and goes within a regime.
     const float showers = q.showers + (r.showers - q.showers) * b;
-    float precipitation = std::max(s.rain, s.snow) *
-                          (1.0f - showers + showers * smoothstepf(0.35f, 0.75f, noise1(ts / 1.5, seg.seed)) * 1.3f);
+    const float shower = std::min(smoothstepf(0.35f, 0.75f, noise1(ts / 1.5, seg.seed)) * 1.3f, 1.3f);
+    float precipitation = std::max(s.rain, s.snow) * (1.0f - showers + showers * shower);
+    // The clouds tower up in a shower and break up behind it: the sun shines on the rain that moves away (D-W28).
+    if (showers > 0.5f) {
+        const float k = 2.0f * showers - 1.0f, in = std::min(shower, 1.0f);
+        s.cloudCover += k * ((0.4f + 0.5f * in) - s.cloudCover);
+        s.cloudCumulus += k * (1.0f - s.cloudCumulus);
+        s.cloudStratus *= 1.0f - k * (1.0f - 0.4f * in);
+    }
     precipitation = std::max(precipitation, 0.95f * wall); // squall line of the cold front
     if (wall > 0.0f) s.storm = std::max(s.storm, 0.6f * wall * smoothstepf(10.0f, 16.0f, climate_.meanTemp + climate_.seasonAmp * season));
     // Rain or snow by temperature at the valley floor (D-W9: game-scaled lapse rate).

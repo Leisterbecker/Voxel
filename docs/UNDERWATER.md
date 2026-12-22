@@ -54,9 +54,12 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
 E0 Auslagerung (bitgleich) + Testwerkzeuge → E1 Seen und Flüsse unter Wasser → E2 kühles Küstenmeer (Seegras, Tang,
 Felsriff, Muschelbank, Rippel) → E3 Wracks und versunkene Ruinen. Danach warmes Meer, Tiefe, Eismeer.
 
-## Unterwassersicht (Ideen für rendering, noch nicht abgestimmt)
+## Unterwassersicht (rendering)
 
-Heute (Stand `main`, `raymarch.comp`): Von oben sieht man durch die Oberfläche den Grund, gedämpft mit festen
+**Stand: Stufe 1 und das Fenster aus Stufe 2 sind umgesetzt (D-R19).** Farbe und Trübung je Gewässer stehen in
+`assets/underwater.json` → `media` (Wahl nach Biom, sonst Gewässerart) und dürfen von underwater geändert und ergänzt werden.
+
+Ausgangslage vor D-R19 (`raymarch.comp`): Von oben sieht man durch die Oberfläche den Grund, gedämpft mit festen
 Koeffizienten (0,55/0,14/0,09 je m) entlang des Sichtstrahls. Es fehlt: Licht, das den Grund erreicht, wird nicht nach
 Wassertiefe gedämpft (Sonnenstrahl überspringt Flüssigkeiten); eine Kamera *im* Wasser hat keine eigene Behandlung
 (kein Wassernebel, Himmel statt Wasseroberfläche von unten).

@@ -80,5 +80,6 @@ void main() {
     imageStore(colorHistory[curBuf()], px, vec4(result, 1.0));
     // Rain and snow go on top, outside the history (weather.glsl).
     // Mist at the foot of waterfalls (waterfx.glsl, D-R10) behind the rain and snow.
-    imageStore(outImage, px, vec4(applyPrecipitation(applyFallMist(result, px, size), px, size), 1.0));
+    if (U.water.y < 0.5) result = applyPrecipitation(applyFallMist(result, px, size), px, size); // not under water
+    imageStore(outImage, px, vec4(result, 1.0));
 }
