@@ -160,8 +160,14 @@ int runCreatureTest(const LaunchOptions& options) {
             if (item.empty()) continue;
             const auto colon = item.find(':');
             const std::string id = item.substr(0, colon);
-            const int n = colon == std::string::npos ? 1 : std::stoi(item.substr(colon + 1));
-            const int placed = creatures.spawnNear(registry, ctx, id, n, tr.position);
+            // roe_deer:3 or brimstone:2:baby (age baby|juvenile|adult)
+            const auto colon2 = colon == std::string::npos ? std::string::npos : item.find(':', colon + 1);
+            const int n = colon == std::string::npos ? 1 : std::stoi(item.substr(colon + 1, colon2 == std::string::npos ? std::string::npos : colon2 - colon - 1));
+            int age = -1;
+            if (colon2 != std::string::npos)
+                for (int k = 0; k < 3; ++k)
+                    if (item.substr(colon2 + 1) == ageName(static_cast<Age>(k))) age = k;
+            const int placed = creatures.spawnNear(registry, ctx, id, n, tr.position, 0.0, 0.0f, age);
             log::info("Creature test: {} x {} gesetzt", placed, id);
         }
     }

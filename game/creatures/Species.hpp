@@ -212,6 +212,7 @@ struct SpeciesDef {
         vec2 visit{2.0f, 6.0f};  // s on a flower
         ivec2 trips{0, 0};       // flowers before going back to the nest (0 = never)
         vec2 inNest{3.0f, 10.0f}; // s in the nest between trips
+        bool babyCrawls = false; // babies are caterpillars: each sits on a plant top and feeds (butterflies, D-C28)
     } school;
     bool lake = true;
     bool migrates() const { return !presence.points.empty(); }

@@ -213,7 +213,7 @@ private:
     bool findTree(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3& trunk) const;
     // Flower visitors (D-C27): top of an open flower head (air above it) in a random column within radius (voxels),
     // `tries` columns; `top` is the air voxel above the head (where an insect sits).
-    bool findFlower(const CreatureContext& ctx, dvec3 around, double radius, Rng& rng, int tries, dvec3& top) const;
+    bool findFlower(const CreatureContext& ctx, dvec3 around, double radius, Rng& rng, int tries, dvec3& top, bool anyPlant = false) const;
     // Nest hole on the side of a trunk near `around` (the open voxel in front of the bark), for tree-nesting swarms.
     bool findTreeNest(const CreatureContext& ctx, dvec3 around, u64 seed, dvec3& nest) const;
     bool findPerch(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3 away, dvec3& perch,

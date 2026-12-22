@@ -33,6 +33,8 @@ Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen:
 | Glühwürmchen | Luftschwarm (D-C26) | Waldrand, Wiese, Auen, lichter Wald | Männchen mit gelbgrün leuchtendem Hinterleib (Leuchtfarbe `Palette::glow`); Larve schwarz, leuchtet schwach am Boden; Jungkäfer | Ende Juni bis Mitte Juli: 10–28 schweben nachts 0,2–1,8 m hoch, das Licht schwillt langsam an und ab; tagsüber im Gras | – |
 | Honigbiene | Luftschwarm, Blütenbesucher (D-C27) | Wiese, Mohnfeld, Heide, Auen, Waldrand, Dorf | Arbeiterin mit bernsteinfarben und dunkel geringeltem Hinterleib, Pollen an den Hinterbeinen; Drohne größer mit großen Augen; Jungbiene grauer; junge Sammlerin | 4–9 Sammlerinnen fliegen einzeln von Blüte zu Blüte (2–6 s je Blüte), nach 3–8 Blüten zurück zum Nest in einem Baumloch und wieder hinaus; Jungbienen machen Orientierungsflüge vor dem Nest; abends, bei Regen und im Winter im Nest (nicht gezeichnet) | `buzz` |
 | Erdhummel | Luftschwarm, Blütenbesucher (D-C27) | Wiese, Heide, Auen, Waldrand, lichter Wald, Dorf | Königin groß, schwarz mit gelbem Kragen, gelber Binde und weißem Hinterende, rauchige Flügel; Drohne mit gelbem Gesichtsbart; kleine Arbeiterin, Arbeiterin | 2–5 Hummeln besuchen tief über dem Boden Blüten (1,5–4 s), nach 5–12 Blüten zurück ins Erdnest; früher im Jahr und am Tag unterwegs als Bienen und auch bei leichtem Regen | `buzz` |
+| Zitronenfalter | Luftschwarm, Blütenbesucher (D-C28) | Waldrand, lichter Wald, Wiese, Auen, Heide, Dorf | Männchen schwefelgelb, Weibchen grünlich weiß, blattförmige Flügel mit Spitze und orangem Punkt; Raupe grün mit heller Seitenlinie, einzeln; frisch geschlüpfter Falter | taumelt 0,4–2,2 m hoch von Blüte zu Blüte, sitzt 4–14 s und öffnet und schließt dabei langsam die Flügel; fliegt als überwinterter Falter schon an den ersten warmen Frühlingstagen, dann wieder im Sommer; nur bei Sonne, nachts und bei Regen versteckt | – |
+| Tagpfauenauge | Luftschwarm, Blütenbesucher (D-C28) | Wiese, Mohnfeld, Auen, Ufer, Heide, Dorf | rotbraun mit vier blau-gelb-schwarzen Augenflecken und dunklem Rand; Raupe schwarz mit weißen Punkten und Dornen, in Gruppen; frisch geschlüpfter Falter | wie der Zitronenfalter, sonnt sich länger (5–18 s); im Frühling wenige, im Hochsommer viele | – |
 | Rothirsch | Läufer (Physik) | Wald, Taiga, Waldrand, Auen | Hirsch mit Geweih vom Sechser bis zum Zwölfender (auch ungerade) und dunkler Mähne, Alttier, Schmaltier/Spießer, geflecktes Kalb; Sommerfell rotbraun, Winterfell graubraun | Rudel nach Geschlecht (Kahlwild, Hirschrudel), äsen in der Dämmerung, suhlen, weit fliehen; im Herbst Brunft: röhren, um das Kahlwild kämpfen | `roar`, `clash`, `alarm`, `step` |
 | Rabenkrähe | Vogel (kinematisch, Warten 4–11 m hoch) | Wiese, Dorf, Waldrand, Ufer | schwarz mit bläulichem bis grünlichem Glanz, Jungkrähe matt braunschwarz, grauer Ästling mit rosa Rachen; Größe | am Boden suchen, krächzen, im Sommer Paare, im Winter Trupps mit gemeinsamem Schlafbaum; bedrängt Bussard, Kauz und Fuchs (Hassen), frisst Reste von Fängen, misstrauisch gegen den Spieler (Warnruf 40 m) | `caw`, `scold`, `flap` |
 | Kuckuck | Vogel (kinematisch, Warten 3–10 m hoch), Zugvogel | Auen, Ufer, Moor, Wiese mit Bäumen, Waldrand, lichter Wald; von weit her besiedelt | Männchen aschgrau mit fein gebänderter weißer Unterseite, gelbem Augenring und gelben Füßen; Weibchen mit bräunlicher Brust, manche rotbraun (hepatisch); Jungvogel graubraun gebändert mit weißem Nackenfleck, Nestling mit orangem Rachen | Mitte April bis August da (`presence`), Männchen rufen von Warten (morgens am meisten), am Boden und in Büschen nach Raupen suchen, auffliegen, nachts auf Warten schlafen; zieht nach Süden ab | `call`, `flap` |
@@ -206,6 +208,12 @@ blühenden Stelle. `school.nest` (`tree`: Loch in einem Stamm bis 25 m entfernt,
 schickt alle heim; erst wenn alle drin sind, ist der Schwarm versteckt. Babys nistender Arten fliegen nur vor dem Nest. `school.beat` ist
 der Flügelschlag (rad/s). `--creature-test` meldet „Bluetenbesuche“ und „zurueck im Nest“; Testort Mohnfeld `-56,248,-16`, 11 Uhr.
 
+**Falter** (D-C28): Blütenbesucher ohne Nest (`school.nest` leer: die Ruheaktion versteckt sie), mit weitem Zittern auf dem Weg zur Blüte
+(`school.jitter`: der Umweg wächst mit ihm, so taumeln Falter, wo Bienen geradeaus schießen) und langsamem Flügelschlag. Sitzend öffnen und
+schließen sie die Flügel langsam (`poseButterfly`). `school.babyCrawls`: Babys sind Raupen, jede sitzt auf dem obersten Pflanzenvoxel in ihrer
+Nähe und frisst (wiegt den Kopf), ohne zu fliegen. Flügelmuster über `appearance.pattern` (`brimstone`, `peacock`). Im Tiertest setzt
+`--creatures brimstone:3:baby` Tiere einer Altersstufe.
+
 **Jahreszeit** (D-C19): Eingabe `season` = Jahresphase am Ort (0 Mittwinter, 0,25 Frühling, 0,5 Hochsommer, 0,75 Herbst), dieselbe wie bei den
 Pflanzen (im Spiel der Kalender, in Skripten Hochsommer; `set creatures.season 0.78` setzt sie fest, auch im `--creature-test`).
 * Winterfell: `appearance.winter` nennt nur die abweichenden Farben. Jede Variante wird damit ein zweites Mal gebacken
@@ -297,7 +305,7 @@ nächste Tiere zuerst. `CreatureSystem::instances` liefert dieselben Daten als M
 ## Werkzeuge
 
 * `--creature-catalog dir [--catalog-filter robin,roe_deer]`: Modelle und Posen als Bilder.
-* `--creature-test sekunden [--pos x,y,z] [--hour h] [--weather w] [--creatures roe_deer:3,robin] [--approach roe_deer]
+* `--creature-test sekunden [--pos x,y,z] [--hour h] [--weather w] [--creatures roe_deer:3,robin,brimstone:2:baby] [--approach roe_deer]
   [--gait sneak|walk|run] [--move vx,vy,vz]`: ohne GPU, Echtzeit. Ohne `--pos` sucht der Test Wald an einem Teich
   nahe dem Spawn. Loggt je Sekunde die nächsten drei Tiere jeder Art (Abstand, Höhe, Aktion, Modus, Gefahr,
   Bedürfnisse, Tempo) und am Ende die Sekunden je Aktion, die ausgelösten Klänge, Schlammsuchen samt gefundener

@@ -269,6 +269,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
                 throw std::runtime_error("creatures.json: unbekanntes Nest '" + s.school.nest + "' bei " + s.id);
             s.school.visit = readVec2(js2, "visit", s.school.visit);
             s.school.inNest = readVec2(js2, "inNest", s.school.inNest);
+            s.school.babyCrawls = js2.value("babyCrawls", s.school.babyCrawls);
             if (js2.contains("trips")) s.school.trips = ivec2(js2.at("trips")[0].get<int>(), js2.at("trips")[1].get<int>());
         }
         if (js.contains("antlerCycle")) {

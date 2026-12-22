@@ -1201,6 +1201,83 @@
     },
 
     {
+      "id": "brimstone", "label": "Zitronenfalter",
+      "//": "Falter (D-C28): ueberwintert als Falter und fliegt deshalb schon an den ersten warmen Tagen im Fruehjahr; taumelnder Flug von Bluete zu Bluete, sonnt sich mit langsam oeffnenden Fluegeln. Maennchen schwefelgelb, Weibchen gruenlich weiss. Raupe gruen auf Pflanzen.",
+      "body": "butterfly", "locomotion": "swarm", "modelVoxel": 0.002,
+      "collider": { "width": 0.06, "height": 0.03 },
+      "speeds": { "fly": 1.5, "turn": 5.0 },
+      "school": { "size": [1, 2], "fry": 0.7, "radius": 3.0, "height": [0.4, 2.2], "babyHeight": [0.0, 0.05], "jitter": 0.7, "beat": 9,
+                  "flowers": true, "visit": [4, 14], "babyCrawls": true },
+      "habitat": { "biomes": { "meadow": 1.0, "birch_forest": 1.0, "forest": 0.6, "floodplain": 0.9, "shore": 0.5, "heath": 0.7, "wetland": 0.4 },
+                   "edge": 2.0, "village": 1.0 },
+      "density": 2.0, "group": [1, 1], "homeRadius": 40,
+      "senses": { "alert": 2.0, "flee": 0.8, "hearing": 0.1, "nightVision": 0.2, "groupAlarm": 0.0, "heardAlarm": 0.0, "habituate": 5 },
+      "needs": { "hungerPerMinute": 0.05, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Raupe", "scale": 1.0, "chance": 0.25, "count": [1, 1] },
+        "juvenile": { "label": "frisch geschluepft", "scale": 0.92, "chance": 0.2, "count": [1, 1] }
+      },
+      "variants": 3,
+      "appearance": {
+        "//": "Fluegel blattfoermig mit Spitze, je ein orangeroter Punkt; Raupe gruen mit heller Seitenlinie",
+        "pattern": "brimstone", "scale": [0.92, 1.08],
+        "body": "#4a4a32", "wing": "#f0dc38", "wingFemale": "#e4ead0", "dot": "#d8702a",
+        "edge": "#c8b830", "ring": "#c8b830", "eyeBlue": "#c8b830", "eyeBlack": "#c8b830",
+        "larva": "#5f9a3a", "larvaMark": "#cfe2a0"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "nectar", "type": "forage", "weight": 1.3, "duration": [40, 120], "gait": "fly", "radius": 12,
+          "considerations": [["daylight", [[0, 0], [0.4, 0], [0.6, 1]]],
+                             ["season", [[0, 0], [0.12, 0], [0.17, 1], [0.4, 1], [0.45, 0.5], [0.55, 0.8], [0.76, 0.8], [0.8, 0], [1, 0]]],
+                             ["rain", [[0, 1], [0.05, 0.2], [0.15, 0]]]] },
+        { "id": "hide", "type": "rest", "weight": 1.0, "duration": [60, 240],
+          "considerations": [["daylight", [[0, 1], [0.5, 0.5], [0.6, 0.25]]]] },
+        { "id": "flee", "type": "flee", "weight": 2.0, "duration": [1, 3], "gait": "fly",
+          "considerations": [["threat", [[0, 0], [0.7, 0.1], [0.9, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "peacock_butterfly", "label": "Tagpfauenauge",
+      "//": "Falter (D-C28): rotbraun mit vier grossen Augenflecken, sonnt sich mit offenen Fluegeln auf Blueten; im Fruehling wenige ueberwinterte, im Hochsommer viele. Raupe schwarz mit weissen Punkten und Dornen, in Gruppen.",
+      "body": "butterfly", "locomotion": "swarm", "modelVoxel": 0.002,
+      "collider": { "width": 0.06, "height": 0.03 },
+      "speeds": { "fly": 1.8, "turn": 5.0 },
+      "school": { "size": [1, 3], "fry": 3.0, "radius": 3.0, "height": [0.3, 1.8], "babyHeight": [0.0, 0.05], "jitter": 0.6, "beat": 10,
+                  "flowers": true, "visit": [5, 18], "babyCrawls": true },
+      "habitat": { "biomes": { "meadow": 1.0, "poppy_field": 1.0, "floodplain": 1.0, "shore": 0.8, "heath": 0.8, "birch_forest": 0.5, "forest": 0.3, "wetland": 0.6 },
+                   "edge": 1.8, "village": 1.5 },
+      "density": 2.0, "group": [1, 1], "homeRadius": 40,
+      "senses": { "alert": 2.0, "flee": 0.8, "hearing": 0.1, "nightVision": 0.2, "groupAlarm": 0.0, "heardAlarm": 0.0, "habituate": 5 },
+      "needs": { "hungerPerMinute": 0.05, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Raupe", "scale": 1.0, "chance": 0.25, "count": [1, 1] },
+        "juvenile": { "label": "frisch geschluepft", "scale": 0.92, "chance": 0.2, "count": [1, 1] }
+      },
+      "variants": 3,
+      "appearance": {
+        "//": "rotbraun, dunkler Rand, Augen aus Blau, Schwarz und gelbem Ring; Raupe schwarz mit weissen Punkten",
+        "pattern": "peacock", "scale": [0.92, 1.08],
+        "body": "#2a2220", "wing": "#a3301e", "dot": "#a3301e", "edge": "#4a2a20", "ring": "#e6cc72", "eyeBlue": "#5a78c0", "eyeBlack": "#141010",
+        "larva": "#16141a", "larvaMark": "#e8e8e0"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "nectar", "type": "forage", "weight": 1.3, "duration": [40, 120], "gait": "fly", "radius": 12,
+          "considerations": [["daylight", [[0, 0], [0.4, 0], [0.6, 1]]],
+                             ["season", [[0, 0], [0.2, 0], [0.25, 0.5], [0.35, 0.3], [0.45, 1], [0.75, 1], [0.8, 0], [1, 0]]],
+                             ["rain", [[0, 1], [0.05, 0.2], [0.15, 0]]]] },
+        { "id": "hide", "type": "rest", "weight": 1.0, "duration": [60, 240],
+          "considerations": [["daylight", [[0, 1], [0.5, 0.5], [0.6, 0.25]]]] },
+        { "id": "flee", "type": "flee", "weight": 2.0, "duration": [1, 3], "gait": "fly",
+          "considerations": [["threat", [[0, 0], [0.7, 0.1], [0.9, 1]]]] }
+      ]
+    },
+
+    {
       "id": "red_deer", "label": "Rothirsch",
       "body": "red_deer", "locomotion": "walker",
       "modelVoxel": 0.036,
