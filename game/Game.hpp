@@ -6,6 +6,7 @@
 #include "UserSettings.hpp"
 #include "Player.hpp"
 #include "player/PlayerCamera.hpp"
+#include "player/Items.hpp"
 #include "WeatherEnvironment.hpp"
 #include "Inspector.hpp"
 #include "creatures/CreatureSystem.hpp"
@@ -32,6 +33,7 @@
 #include <nlohmann/json.hpp>
 
 #include <filesystem>
+#include <unordered_map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -248,6 +250,13 @@ private:
     player::CameraView view_; // camera of the current frame (uniforms, inspector)
     void initPlayerBody(const nlohmann::json& settings);
     bool forceCrouch_ = false; // player.crouch (scripts)
+    // Held items (D-P2, game/player/PlayerGame.cpp)
+    player::ItemLibrary items_;
+    std::unordered_map<std::string, int> itemModels_;      // item id -> renderer model
+    std::unordered_map<MaterialId, int> blockModels_;      // build material -> small block model for the left hand
+    std::string rightHandItem_ = "pickaxe";                // player.rightHand ("" = empty)
+    bool leftHandBlock_ = true;                            // player.leftHandBlock: the build material in the left hand
+    void updateHeldItems();
     std::unique_ptr<MapView> map_;
     std::unique_ptr<UserSettings> userSettings_; // personal settings, interactive runs only (D-T8)
     double userSettingsTimer_ = 0.0;

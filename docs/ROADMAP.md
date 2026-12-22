@@ -360,7 +360,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Eigener Körper als Voxelfigur, sichtbar in der Ego-Sicht, mit Schatten; dritte Person (V) (D-P1)
 - [x] Kamera im Kopf: Wippen nach Gangphase, Seitenneigung, Landestoß, Ducken mit niedriger Kollision, Sprint-Sichtfeld,
       Schaukeln im Wasser, Flugneigung (D-P1)
-- [ ] Werkzeug bzw. Gegenstand in der Hand (Instanz an der rechten Hand), Schwung beim Abbauen
+- [x] Werkzeug in der rechten Hand, Baumaterial als Block in der linken, Ausholen und Schlag beim Abbauen, Stoß beim
+      Bauen; Gegenstände als Daten (`assets/items.json`) (D-P2)
 - [ ] Steuerung frei belegbar (`assets/input.json`), Gamepad (SDL3), Interaktionstaste
 - [ ] Klettern und Leitern
 - [ ] Aussehen anpassen (Farben, Haare, Kleidung), Varianten für NPCs

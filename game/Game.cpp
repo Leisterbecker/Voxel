@@ -426,7 +426,10 @@ void Game::updateEditing(const Input& in, const dvec3& eye, const vec3& fwd) {
     const bool dig = in.mouseDown[0], build = in.mouseDown[1];
     if (!(dig || build) || (now < editCooldown_ && !(in.mousePressed[0] || in.mousePressed[1]))) return;
     editCooldown_ = now + 0.12;
-    if (avatar_) avatar_->anim().action = 1.0f; // arm swing (D-P1)
+    if (avatar_) { // arm swing (D-P1): the right hand digs, the left hand places (D-P2)
+        avatar_->anim().action = 1.0f;
+        avatar_->anim().actionArm = dig ? 1 : 0;
+    }
     const dvec3 center = dvec3(target_->voxel) + 0.5;
     if (dig) {
         if (playerAudio_) playerAudio_->onDig(target_->material, center);
@@ -1209,6 +1212,7 @@ int Game::run() {
         if (creatures_ && creatures_->rendererBound()) creatures_->renderInstances(registry_, eye, 60.0, creatureInstances_);
         {
             const auto& rig = registry_.get<player::CameraRig>(player_);
+            updateHeldItems();
             if (avatar_->bound() && camera_->bodyVisible(rig, registry_.get<PlayerControl>(player_)))
                 avatar_->appendInstances(camera_->bodyFeet(registry_.get<Transform>(player_), registry_.get<CharacterBody>(player_)),
                                          voxelSize_, rig.thirdPerson, creatureInstances_);

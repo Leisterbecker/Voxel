@@ -69,6 +69,8 @@
     "width": 0.6,
     "stepHeight": 0.55,
     "mouseSensitivity": 0.0022,
+    "rightHand": "pickaxe",
+    "leftHandBlock": true,
     "camera": {
       "bob": 1.0,
       "roll": 0.6,
