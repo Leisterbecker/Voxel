@@ -62,7 +62,8 @@
       schwingen mit
 - [x] Unterwassersicht Stufe 1: Wasser als Medium je Gewässer, Licht nach Tiefe, Kamera im Wasser mit Himmelsfenster (D-R19)
 - [x] Lichtnetze am Grund und Schwebeteilchen unter Wasser (D-R20)
-- [ ] Unterwassersicht weiter: Lichtstrahlen, Blasen, Wasserlinie beim Auftauchen, Eis von unten (`docs/UNDERWATER.md`)
+- [x] Wasserlinie beim Ein- und Auftauchen, Lichtstrahlen im Wasser (D-R21)
+- [ ] Unterwassersicht weiter: Blasen, Eis von unten, Tropfen nach dem Auftauchen (`docs/UNDERWATER.md`)
 - [ ] Wind in Sträuchern/Laub (Vegetations-Instanzen, Rendering + Welt) und Wegdrücken beim Durchlaufen
       (Interaktionskarte, Wetter), animiertes Wasser, Wasserfälle
 - [x] Atmosphärische Streuung (Transmittance-/Sky-View-LUT), Wolkenschicht mit Typen und Schatten, Sterne/Mond (D-W2)
@@ -243,7 +244,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   Catena, Mikrobiome mit Seltenheit/Größe, Bestände, Gewässerstil, Naturmonumente und Ruinen, Meer und Küste
   - [x] Landschaftsräume mit Charakter: Provinzen, Biomtausch, Artenmischung, Mikrobiome und Orte je Raum (D-G23)
   - [x] Bergland: Mittel- und Hochgebirge mit langen Hängen statt Zackenfelder (D-G24)
-  - [ ] Geologie-Provinzen
+  - [x] Geologie-Provinzen (D-G32: Gesteinskarte, Schichten, Reliefstil)
+  - [ ] Einzelformen je Gestein (Dolinen, Wollsäcke, Blockmeere, Basaltsäulen, Maare, Felsenstädte, Drumlins)
   - [ ] Catena
   - [ ] Mikrobiome mit Seltenheit und Größe
   - [x] Bestände: Mosaik mit vorherrschenden Arten, Urwald als Mikrobiom, uralte Bäume (D-G31)
@@ -344,7 +346,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Rabenkrähe (Hassen, Reste von Fängen, Schlafbaum) und Igel (Einrollen, Winterschlaf) (Phase 3, D-C21)
 - [x] Tiere in allen Biomen: verwandte Biome, Waldrand (D-C20)
 - [x] Baby und Jungtier für alle Arten, Pflicht auch für künftige (D-C15)
-- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 2–5: Fische; Zugvögel; Fledermäuse, Insekten; Wolf, Luchs)
+- [x] Fische als Schwarm: Rotauge und Bachforelle, echte Fänge für Otter und Reiher (D-C25)
+- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 4–5: Fledermäuse, Insekten; Wolf, Luchs; weitere Zugvögel)
 - [x] Tiere auf Eis: Enten, Biber, Otter und Ufertiere bei zugefrorenem Wasser (`World::isIce`, D-W25, D-C22)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
 - [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)
@@ -360,7 +363,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Eigener Körper als Voxelfigur, sichtbar in der Ego-Sicht, mit Schatten; dritte Person (V) (D-P1)
 - [x] Kamera im Kopf: Wippen nach Gangphase, Seitenneigung, Landestoß, Ducken mit niedriger Kollision, Sprint-Sichtfeld,
       Schaukeln im Wasser, Flugneigung (D-P1)
-- [ ] Werkzeug bzw. Gegenstand in der Hand (Instanz an der rechten Hand), Schwung beim Abbauen
+- [x] Werkzeug in der rechten Hand, Baumaterial als Block in der linken, Ausholen und Schlag beim Abbauen, Stoß beim
+      Bauen; Gegenstände als Daten (`assets/items.json`) (D-P2)
 - [ ] Steuerung frei belegbar (`assets/input.json`), Gamepad (SDL3), Interaktionstaste
 - [ ] Klettern und Leitern
 - [ ] Aussehen anpassen (Farben, Haare, Kleidung), Varianten für NPCs
@@ -374,8 +378,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Formenbaukasten: 15 Raumformen (Schlucht mit Felsbrücken, Lavaröhre, Schacht, Riesenkaverne, Labyrinth, Kathedrale,
       Felsnadelwald …) mit Verbindungsgängen und Wendelrampen (D-H6)
 - [x] Leuchtender Himmel aus Kristallen an der Decke mancher großen Hallen, fünf Varianten (D-H7, Wunsch des Nutzers)
-- [ ] Untergrundbiome streng nach Klima, neue Wüstenhöhlen (Sand, Gips, Insektenbau) (Zielbild Abschnitt 11)
-- [ ] Unebener Lavagürtel als Barriere mit seltenen kalten Fenstern, darunter Unterreiche (Abschnitt 11)
+- [x] Untergrundbiome streng nach Klima: Sandhöhlen, Gipshöhlen, Insektenbau, Dschungelkarst (D-H8, Wunsch des Nutzers)
+- [x] Unebener Lavagürtel als Barriere mit kalten Fenstern, Schwefel-, Asche- und Obsidianhöhlen (D-H9, Wunsch des Nutzers)
+- [ ] Unterreiche unter dem Lavagürtel (Abschnitt 11)
 - [ ] Der Schlund: gigantisches Loch an der Oberfläche mit eigenen Zonen (Abschnitt 12)
 - [ ] Riesenkavernen auch in groben LOD-Ebenen
 - [x] Ausgestaltung: 13 Formen über Chunkgrenzen (Tropfsteine, Säulen, Vorhänge, Kristalle, Basaltsäulen, Riesenpilze,

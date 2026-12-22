@@ -29,6 +29,7 @@
 #include <mutex>
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
+#include <shared_mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -45,6 +46,7 @@ struct SurfaceBiome {
     float cliffSlope = 1.5f; // slope (rise per voxel) above which the cliff material shows ("cliffSlope", D-G24)
     float subsurfaceDepth = 0.6f; // meters
     std::vector<MaterialId> strata;
+    bool ownRock = false; // keeps its strata on every rock (D-G32), e.g. badlands
     float strataThickness = 2.0f; // meters
     float grassDensity = 0.0f;
     int grassMaxHeight = 4; // voxels
@@ -113,7 +115,8 @@ struct SurfaceBiome {
 struct CaveFeature {
     enum class Type {
         Stalactite, Stalagmite, Column, Curtain, Straws, Terrace, Rubble, Crystals, Basalt, Mushrooms, Roots, Fern,
-        Shelf, Flow, Vines, Cushion, Web, Glowworms, Bones, Skeleton, Tuft, Lantern, Vent, Geode, Pool
+        Shelf, Flow, Vines, Cushion, Web, Glowworms, Bones, Skeleton, Tuft, Lantern, Vent, Geode, Pool,
+        Dune, Eggs, Comb
     } type;
     enum Surface : u8 { FLOOR = 0, CEILING = 1, WALL = 2 } surface = FLOOR;
     std::array<MaterialId, 3> materials{AIR, AIR, AIR}; // main, second colour, detail (depends on the type)
@@ -208,6 +211,10 @@ struct UndergroundBiome {
     std::string name;
     std::string label; // display name (UI), defaults to name
     std::vector<float> layerWeight; // per CaveLayer: chance of this biome in a region (0 = not in that layer)
+    // Factor on it per climate class of the surface above (PlanetMap::climateClass, D-H8), down to the lava belt.
+    std::array<float, PlanetMap::CLIMATE_CLASSES> climate = [] { std::array<float, PlanetMap::CLIMATE_CLASSES> a; a.fill(1.0f); return a; }();
+    float window = 1.0f;            // factor in and around cold windows (D-H9)
+    bool windowOnly = false;        // occurs nowhere else
     float caveBias = 0.0f;          // > 0: larger caverns
     MaterialId liquid = AIR;
     float liquidLevel = -1e9f; // m relative to the region's center height; cave air below it is filled with `liquid`
@@ -237,6 +244,7 @@ struct MapSample {
     u8 land = 255, land2 = 255;
     float landW = 1.0f;
     u32 region = 0;
+    u8 rock = 255;         // rock province (D-G32), 255 = none
     u8 stand = 255;        // forest stand type (D-G31), 255 = none
 };
 
@@ -346,6 +354,7 @@ public:
         std::string caveForm;         // placed cave form (D-H6) that contains the point, else ""
         std::string caveRoom;         // character of the cave room (D-H5) below caves.minDepth
         SiteInfo site;                // site conditions of the column (D-G5)
+        std::string rock;             // rock provinces here (D-G32), "" without the planet map
         std::string landscape;        // landscape region and its character mix (D-G23), "" without the planet map
         std::string stand;            // forest stand (D-G31), "" outside forests
     };
@@ -411,6 +420,10 @@ public:
     const PlanetMap* planet() const { return planet_.get(); }
     // Landscape regions (D-G23): null without the planet map or with biomes.json "landscapes" disabled.
     const LandscapeMap* landscapes() const { return land_.get(); }
+    // Rock provinces (D-G32): the map (null without planet map) and the rock at a position (-1 = none).
+    const LandscapeMap* rocks() const { return rockMap_.get(); }
+    int rockTypeAt(double x, double z) const;
+    LandMix rockMix(double x, double z) const; // provinces blended over their wide borders
     LandMix landscapeAt(double x, double z) const; // level-0 voxel coords; n = 0 without regions
     dvec2 planetPosition(double x, double z) const {
         return {planetOrigin_.x + x * voxelSize_, planetOrigin_.y + planetNorth_ * z * voxelSize_};
@@ -459,6 +472,11 @@ public:
     // Placed cave form (D-H6) whose air contains the position, null if none; all forms touching a box.
     const CaveForm* caveFormAt(dvec3 p) const;
     void formsNear(dvec3 lo, dvec3 hi, std::vector<const CaveForm*>& out) const;
+    // Lava belt (D-H9): depth of its top below the surface and its thickness (m) in a column; its cold windows in a box.
+    vec2 beltAt(double x, double z) const;
+    void windowsNear(dvec3 lo, dvec3 hi, std::vector<const CaveForm*>& out) const;
+    // PlanetMap::climateClass of the surface at a position (D-H8), -1 at sea or without the planet map.
+    int climateClassAt(double x, double z) const;
     // Centrepieces of the cave rooms around a position (giant column, skeleton, geode, basin ...).
     struct CaveSight {
         dvec3 pos;            // level-0 voxels: foot (or the point it hangs from)
@@ -469,9 +487,29 @@ public:
     };
     void caveSightsNear(dvec3 center, double r, std::vector<CaveSight>& out) const;
     const std::vector<CaveLayer>& caveLayers() const { return caveLayers_; }
+    const std::vector<UndergroundBiome>& undergroundBiomes() const { return underground_; }
     const UndergroundBiome& undergroundBiomeDef(int index) const { return underground_[index]; }
 
 private:
+    // Relief style of the rock (D-G32, Geology.cpp), blended over the province borders. Neutral = the plain relief.
+    struct RockRelief {
+        float rugged = 0.0f; // added ruggedness: hard rock stands out as a low mountain range where soft land lies flat
+        float height = 1.0f; // factor on the upland relief
+        float hills = 1.0f;  // factor on the local hills
+        float crest = 1.0f;  // factor on the share of sharp crests
+        float valley = 1.0f; // factor on the width of the valley floors
+        float dome = 0.0f;   // 0..1 convex slopes: rounded domes, valleys cut in between
+        float wall = 0.0f;   // share of the relief that rises in one wall (plateau scarps, rock faces)
+        float bench = 0.0f;  // 0..1 stepped slopes along hard layers
+        float towers = 0.0f; // m, jagged towers on top of the walls
+        float soilRock = 0.0f, soilSand = 0.0f, moisture = 0.0f; // shifts of the site conditions (D-G5)
+        static RockRelief zero() { return {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}; }
+        void add(const RockRelief& o, float w) {
+            rugged += w * o.rugged, height += w * o.height, hills += w * o.hills, crest += w * o.crest, valley += w * o.valley;
+            dome += w * o.dome, wall += w * o.wall, bench += w * o.bench, towers += w * o.towers;
+            soilRock += w * o.soilRock, soilSand += w * o.soilSand, moisture += w * o.moisture;
+        }
+    };
     struct Raw {
         float cont, hills, mmask, mount, river, temp, humid, detail, strata;
         float planet = 0.0f; // planet map elevation (voxels, A3), 0 without the map
@@ -481,6 +519,7 @@ private:
         LandMix land;              // landscape types here (D-G23), n = 0 without regions
         double x = 0.0, z = 0.0;   // position (level-0 voxels), for the landscape's biome swaps
         float massif = 0.0f, ridge = 0.0f, upland = 0.0f; // relief noise (D-G24), 0 without the planet map
+        RockRelief rock;                                  // relief style of the rock (D-G32)
     };
     struct PlanetSample {
         float elevation = 0.0f; // voxels
@@ -488,6 +527,7 @@ private:
         LandMix land;           // exact per sample, not interpolated
         double x = 0.0, z = 0.0; // position (level-0 voxels)
         float massif = 0.0f, ridge = 0.0f, upland = 0.0f; // relief noise (D-G24), exact per sample
+        RockRelief rock;
     };
     struct Composed {
         float height;    // voxels, final
@@ -574,7 +614,8 @@ private:
     struct Column {
         float height[CHUNK_SIZE * CHUNK_SIZE];
         float slope[CHUNK_SIZE * CHUNK_SIZE];
-        float strata[CHUNK_SIZE * CHUNK_SIZE];
+        float strata[CHUNK_SIZE * CHUNK_SIZE]; // noise; with rock provinces the vertical offset of the layers (voxels)
+        u8 rock[CHUNK_SIZE * CHUNK_SIZE];      // rock type (D-G32), 255 = the biome's own strata
         u8 biome[CHUNK_SIZE * CHUNK_SIZE];
         u8 flags[CHUNK_SIZE * CHUNK_SIZE];
         float water[CHUNK_SIZE * CHUNK_SIZE]; // water surface (voxels), at least sea level
@@ -637,6 +678,7 @@ private:
     // Upland relief on the planet map (D-G24): valleys and ridges 3-10 km apart, from gentle swells in the plains to
     // 1800 m in high ranges (voxels, mean about 0). 0 without the planet map.
     float massifHeight(const Raw& r) const;
+    float benches(const Raw& r, float h) const; // stepped slopes along hard layers (D-G32)
     std::function<void(float* out, float* datum, float* rain, i64 x0, i64 z0, int n, int step)> coarseBase_;
     // Ruggedness 0..1 of the upland relief from planet elevation (m) and upland noise.
     float ruggedness(float elevation, float upland) const;
@@ -724,6 +766,8 @@ private:
     struct CaveRegion {
         dvec3 q;      // feature point in cell units
         u64 hash = 0; // picks the biome
+        u8 climate = 4;      // PlanetMap::climateClass of the surface above (D-H8), set by regionCandidates
+        bool window = false; // in or beside a cold window through the lava belt (D-H9)
     };
     static constexpr int MAX_REGION_CANDIDATES = 48;
     struct CaveShape {
@@ -739,6 +783,8 @@ private:
         std::array<float, UN * UN * UN> ugA, ugB, ugC;
         std::array<float, CN * CN * CN> formAir, formSolid; // placed forms (D-H6), only if `forms`
         bool forms = false;
+        bool deep = false;          // reaches below the layers whose depth is fixed: needs beltAt
+        mutable vec2 belt{0.0f};    // beltAt of the current column
         bool large = false; // cheeseLarge sampled
         i64vec3 origin{0};
         int step = 1;
@@ -786,7 +832,15 @@ private:
     void roomPiecesNear(i64vec3 origin, int extent, std::vector<RoomPiece>& out) const;
     // Weighted pick by the region's hash. Surface affinity uses whole metres (depthStep = floor(depth m), -1 below
     // every affinityDepth), so the pick only changes at metre steps and can be memoised per chunk.
-    int regionBiome(u64 hash, int layer, int surfaceBiome, int depthStep) const;
+    int regionBiome(const CaveRegion& region, int layer, int surfaceBiome, int depthStep) const;
+    // Lava belt (D-H9): layerDepth maps a depth (m) in a column with beltAt = belt to the scale of caves.json "layers", where the belt is always as deep as its layer says.
+    float layerDepth(float depthM, vec2 belt) const;
+    int beltSide(dvec3 p) const; // -1 above the crust under the belt, 0 in it, 1 below
+    void loadBelt(const nlohmann::json& belt, const std::function<int(const std::string&)>& layerIndex);
+    // Climate class of the surface above a column of region cells, bit 7 = in or beside a cold window; cached.
+    u8 regionClimate(i64 cx, i64 cz) const;
+    bool windowCell(i64 cx, i64 cz) const;
+    const CaveForm* windowShaft(i64 sx, i64 sz) const; // shaft of a cell of the window grid, null = none
     int affinityDepthStep(float depthM) const { return depthM < maxAffinityDepth_ ? static_cast<int>(depthM) : -1; }
     dvec3 regionCenter(const CaveRegion& r) const { return r.q * regionSize_; } // level-0 voxels
     // Shared by chunk generation and sampleCaves: is this point (depth below surface in voxels) cave space?
@@ -865,6 +919,20 @@ private:
     // Depth layers and regions (D-H2, Caves.cpp).
     std::vector<CaveLayer> caveLayers_;
     float layerWarp_ = 12.0f, layerBlend_ = 10.0f; // m
+    struct Belt { // D-H9, meters
+        bool enabled = false;
+        int layer = 0, crust = 0; // the belt's layer; the closed one below it
+        float fixed = 60.0f;      // layers above this depth do not move
+        vec2 top{300.0f}, thickness{130.0f}; // smallest, largest
+        float scale = 3200.0f;
+        float plateKm = 45.0f, plateLift = 0.4f;
+        float spotCellKm = 14.0f, spotKm = 1.2f, spotTop = 75.0f, spotChance = 0.5f;
+        int windowCells = 10; // region cells per cell of the window grid
+        float windowChance = 0.8f;
+        vec2 windowRadius{9.0f, 14.0f};
+    } belt_;
+    u64 instance_ = nextInstance(); // for thread-local memos
+    static u64 nextInstance();
     float largeFromM_ = 1e9f;                       // shallowest depth (m) where the large cavern noise can matter
     float maxAffinityDepth_ = 0.0f;                 // deepest affinityDepth of any underground biome (m)
     dvec3 regionSize_{2200, 700, 2200};             // level-0 voxels
@@ -883,6 +951,7 @@ private:
     NoiseField nCheese_, nTunnelA_, nTunnelB_, nUgA_, nUgB_, nUgC_, nCheeseLarge_;
     NoiseField nTrail_, nOldPath_, nMud_, nGroundMask_;
     NoiseField nMassif_, nRidge_, nUpland_; // relief on the planet map (D-G24)
+    NoiseField nTower_;                     // rock towers (D-G32)
     float trailWidth_ = 0, oldPathWidth_ = 0, mudDepth_ = 0; // voxels
     // Paths (D-G4): worn trails, cart ruts with puddles, loose stones, overgrown verges (voxels unless noted).
     float trailDepth_ = 0, rutDepth_ = 0, puddleDepth_ = 0, vergeWidth_ = 0, puddleShare_ = 0, stoneChance_ = 0;
@@ -1006,6 +1075,35 @@ private:
     };
     std::shared_ptr<const LandscapeMap> land_;
 
+    // Rock provinces (D-G32, Geology.cpp, worldgen.json "geology").
+    struct RockType {
+        std::vector<MaterialId> strata;
+        float thickness = 25.0f, wave = 0.0f, fold = 0.0f, foldScale = 1.0f; // voxels
+        float cliffSlope = 1.0f;      // factor on the biome's cliffSlope: brittle rock shows on gentler slopes
+        MaterialId stones[3] = {0, 0, 0}; // loose stones and boulders: replaces stone, stone_dark, stone_light
+        RockRelief relief;
+        bool badlands = false;            // biomes with their own rock (badlands) may stand here
+        float mesas = 0.0f;               // share of the table mountain candidates that stand on this rock (D-G11)
+        float lakes = 1, ponds = 1, streams = 1, springs = 1, wet = 1, bog = 1, erosion = 1, talus = 1; // factors on the water style
+    };
+    struct RockForm {
+        float wallAt = 0.42f, wallSlope = 2.2f, wallFray = 0.1f; // height on the slope, steepness and raggedness of the walls
+        float benchStep = 240.0f, benchRiser = 0.3f, benchShare = 0.5f; // voxels; steep part of a step; share of hard layers
+    };
+    std::shared_ptr<const LandscapeMap> rockMap_;
+    std::vector<RockType> rocks_;
+    std::vector<int> landRock_; // per landscape type: rock it stands on, -1 = the province's
+    RockForm rockForm_;
+    std::string badlandsAsName_;
+    int badlandsAs_ = -1; // biome that replaces badlands on other rocks
+    float contactScale_ = 600.0f, contactFray_ = 0.35f;
+    void loadGeology(const nlohmann::json& def, const nlohmann::json& planetDef);
+    void linkGeology();
+    RockRelief rockRelief(const LandMix& m) const;
+    int rockPick(const LandMix& m, double x, double z) const;
+    float rockShift(const RockType& r, float strataNoise, double x, double z) const;
+    void rockColumns(Column& col, i64 x0, i64 z0, int step) const;
+
     // Forest stands (D-G31, Stands.cpp, biomes.json "stands"): mosaic of stands with a dominant species.
 public:
     struct StandType {
@@ -1060,6 +1158,7 @@ private:
     }
 
     MaterialId water_, stone_, lavaDefault_;
+    MaterialId stoneDark_ = 0, stoneLight_ = 0; // replaced by the local rock in loose stones (D-G32)
     // Same look, different ice (D-W25): rivers and the sea freeze late, springs and caves never.
     MaterialId waterFlow_, waterWarm_;
     MaterialId waterOf(const Column& c, int ci) const {
@@ -1103,6 +1202,9 @@ private:
     mutable std::unordered_map<u64, std::unique_ptr<CaveEntrance>> entrances_;
     mutable std::mutex formMutex_;
     mutable std::unordered_map<u64, dvec3> netNodes_;
+    mutable std::unordered_map<u64, std::unique_ptr<CaveForm>> windows_; // shafts of the window grid (D-H9)
+    mutable std::shared_mutex regionMutex_;
+    mutable std::unordered_map<u64, u8> regionClimates_; // D-H8
     mutable std::unordered_map<u64, std::unique_ptr<std::vector<CaveForm>>> net_;
     mutable std::unordered_map<u64, CaveForm> formBases_;                       // by cell
     mutable std::unordered_map<u64, std::unique_ptr<std::vector<CaveForm>>> forms_; // with links, by cell

@@ -6,6 +6,7 @@
 
 #include "../Components.hpp"
 #include "core/Hash.hpp"
+#include "core/Log.hpp"
 #include "physics/Locomotion.hpp"
 #include "world/Materials.hpp"
 #include "world/World.hpp"
@@ -558,6 +559,180 @@ bool CreatureSystem::depart(entt::registry& reg, const CreatureContext& ctx, ent
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Fish (D-C25): the creature is a school. Its center moves between points in open water at a depth below the surface
+// (under ice, above the bottom); every fish keeps a place in the school's shape, with its own wobble. Danger scatters
+// the school and sends it deeper; a caught fish leaves the school.
+// ---------------------------------------------------------------------------------------------------------------
+
+entt::entity CreatureSystem::fishInReach(entt::registry& reg, dvec3 at, double reach) const {
+    for (const Neighbor& n : neighbors_) {
+        if (cfg_.species[n.species].locomotor != Locomotor::Fish || flatLen(n.pos - at) * voxelSize_ > reach + 3.0 || !reg.valid(n.e)) continue;
+        const auto* s = reg.try_get<School>(n.e);
+        if (!s || s->depth > 0.5f || reg.get<Creature>(n.e).caught) continue;
+        if (glm::length(preyPoint(reg, n.e, at) - at) * voxelSize_ < reach) return n.e;
+    }
+    return entt::null;
+}
+
+dvec3 CreatureSystem::preyPoint(entt::registry& reg, entt::entity prey, dvec3 from) const {
+    const auto* s = reg.try_get<School>(prey);
+    if (!s || s->fish.empty()) return reg.get<Transform>(prey).position;
+    dvec3 best = s->fish[0].pos;
+    for (const SchoolFish& f : s->fish)
+        if (glm::length(f.pos - from) < glm::length(best - from)) best = f.pos;
+    return best;
+}
+
+bool CreatureSystem::fishWater(const CreatureContext& ctx, i64vec3 v) const {
+    bool l = false;
+    const MaterialId m = ctx.world->voxel(v, &l);
+    if (!l) return false;
+    if (ctx.materials->isLiquid(m)) return !(ctx.world->hasIce() && ctx.world->isIce(v, m)); // under the ice, not in it
+    if (m == AIR || ctx.materials->isSolid(m)) return false;
+    static const int DX[4] = {1, -1, 0, 0}, DZ[4] = {0, 0, 1, -1}; // a plant standing in the water
+    for (int k = 0; k < 4; ++k)
+        if (ctx.materials->isLiquid(ctx.world->voxel(v + i64vec3(DX[k], 0, DZ[k])))) return true;
+    return false;
+}
+
+bool CreatureSystem::fishColumn(const CreatureContext& ctx, dvec3 p, double& surface, double& bottom) const {
+    const i64vec3 v = floorToVoxel(p);
+    if (!fishWater(ctx, v)) return false;
+    i64 up = v.y, down = v.y;
+    for (int i = 0; i < 80 && fishWater(ctx, {v.x, up + 1, v.z}); ++i) ++up;
+    for (int i = 0; i < 200 && fishWater(ctx, {v.x, down - 1, v.z}); ++i) --down;
+    surface = static_cast<double>(up + 1);
+    bottom = static_cast<double>(down);
+    return true;
+}
+
+bool CreatureSystem::pickFishTarget(const CreatureContext& ctx, const SpeciesDef& sp, dvec3 from, dvec3 around, float radius, vec2 depth,
+                                    u64 seed, dvec3& target, float maxWater) const {
+    (void)sp;
+    Rng rng(seed ^ 0xF154);
+    const double toV = 1.0 / voxelSize_;
+    for (int i = 0; i < 16; ++i) {
+        const double a = rng.uniform() * 2 * PI, r = std::sqrt(rng.uniform()) * radius * toV;
+        dvec3 q = around + dvec3(std::cos(a) * r, 0, std::sin(a) * r);
+        q.y = from.y;
+        double s, bt;
+        if (!fishColumn(ctx, q, s, bt) && !fishColumn(ctx, q + dvec3(0, 0.3 * toV, 0), s, bt) && !fishColumn(ctx, q - dvec3(0, 0.3 * toV, 0), s, bt)) continue;
+        const float avail = static_cast<float>((s - bt) * voxelSize_) - 0.12f;
+        if (avail < 0.1f || avail > maxWater) continue;
+        const float d = std::clamp(rng.range(depth.x, depth.y), 0.08f, avail);
+        const dvec3 t(q.x, s - d * toV, q.z);
+        const double len = glm::length(t - from) * voxelSize_;
+        bool ok = true;
+        for (int k = 1, n = static_cast<int>(len / 0.4) + 1; k <= n && ok; ++k) ok = fishWater(ctx, floorToVoxel(glm::mix(from, t, static_cast<double>(k) / n)));
+        if (!ok) continue;
+        target = t;
+        return true;
+    }
+    return false;
+}
+
+void CreatureSystem::actFish(entt::registry& reg, const CreatureContext& ctx, entt::entity e) {
+    const auto& c = reg.get<Creature>(e);
+    const SpeciesDef& sp = cfg_.species[c.species];
+    auto& tr = reg.get<Transform>(e);
+    auto& m = reg.get<Motion>(e);
+    auto& b = reg.get<Brain>(e);
+    const auto& per = reg.get<Perception>(e);
+    auto* school = reg.try_get<School>(e);
+    if (!school || !loaded(ctx, tr.position)) return;
+    const ActionDef& a = sp.actions[b.action];
+    const double toV = 1.0 / voxelSize_;
+    const float dt = ctx.dt;
+    Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 1000.0)));
+    m.mode = Motion::Mode::Water;
+
+    double surf = school->surface, bottom = school->bottom;
+    const bool inWater = fishColumn(ctx, tr.position, surf, bottom);
+    school->surface = surf;
+    school->bottom = bottom;
+    const vec2 depthRange = c.age == Age::Baby ? vec2(0.1f, 0.35f) : sp.school.depth;
+    const float swim = sp.speed(Gait::Swim);
+    float speed = swim, spread = 1.0f;
+    if (a.type == ActionType::Flee) {
+        // Scatter and down, away from the danger.
+        speed = swim * 3.0f;
+        spread = 1.8f;
+        if (!b.hasTarget || b.pauseIn <= 0) {
+            const dvec3 away = flatLen(tr.position - per.threatPos) > 1e-3 ? glm::normalize(flat(tr.position - per.threatPos)) : forwardOf(tr.yaw);
+            b.hasTarget = pickFishTarget(ctx, sp, tr.position, tr.position + away * (static_cast<double>(std::max(a.distance, 4.0f)) * toV), 3.0f, vec2(depthRange.y, depthRange.y + 2.0f),
+                                         rng.next(), b.target);
+            b.pauseIn = 2.0f;
+        }
+        b.pauseIn -= dt;
+    } else if (a.type == ActionType::Rest) {
+        // Hovering near the bottom or among plants, slow drift.
+        speed = swim * 0.25f;
+        spread = 0.75f;
+        if (!b.hasTarget) b.hasTarget = pickFishTarget(ctx, sp, tr.position, tr.position, 1.5f, vec2(depthRange.y, depthRange.y + 1.0f), rng.next(), b.target);
+    } else {
+        // Cruising and feeding: legs around the home water with pauses (feeding: slower, looser).
+        const bool feeding = a.type == ActionType::Forage;
+        speed = swim * (feeding ? 0.5f : 1.0f);
+        spread = feeding ? 1.3f : 1.0f;
+        if (b.pauseIn > 0) {
+            b.pauseIn -= dt;
+            speed *= 0.15f;
+        } else if (!b.hasTarget) {
+            const dvec3 center = glm::length(flat(c.home - tr.position)) * voxelSize_ > sp.homeRadius ? c.home : tr.position;
+            // Feeding in the shallows along the bank (weeds, insects), cruising anywhere.
+            b.hasTarget = (feeding && pickFishTarget(ctx, sp, tr.position, center, std::max(a.radius, 2.0f) * 1.5f, vec2(0.12f, 0.4f), rng.next(), b.target, 0.9f)) ||
+                          pickFishTarget(ctx, sp, tr.position, center, std::max(a.radius, 2.0f), depthRange, rng.next(), b.target);
+            if (!b.hasTarget) b.pauseIn = 1.0f;
+        }
+    }
+    if (!inWater && !b.hasTarget) { // stranded (the water froze over it or was edited away): back toward the home water
+        b.target = c.home;
+        b.hasTarget = true;
+    }
+    school->spread += (spread - school->spread) * std::min(1.0f, dt * 2.0f);
+    dvec3 move(0);
+    if (b.hasTarget) {
+        const dvec3 to = b.target - tr.position;
+        const double dist = glm::length(to) * voxelSize_;
+        if (dist < 0.3) {
+            b.hasTarget = false;
+            if (a.type != ActionType::Flee) b.pauseIn = rng.range(0.5f, a.type == ActionType::Forage ? 6.0f : 3.0f);
+        } else {
+            const double step = std::min(dist, static_cast<double>(speed) * dt);
+            const dvec3 next = tr.position + to / glm::length(to) * step * toV;
+            if (!inWater || fishWater(ctx, floorToVoxel(next))) move = next - tr.position;
+            else b.hasTarget = false; // bank or bottom in the way: a new leg
+        }
+    }
+    tr.position += move;
+    m.speed = static_cast<float>(glm::length(move) * voxelSize_ / std::max(dt, 1e-4f));
+    if (flatLen(move) > 1e-6) tr.yaw = turnTowards(tr.yaw, yawOf(move), 4.0f * dt);
+    school->depth = static_cast<float>((surf - tr.position.y) * voxelSize_);
+
+    // The fish: each steers to its place in the school (turned with the school), with a wobble of its own.
+    const float t = static_cast<float>(ctx.time);
+    const float maxSpeed = std::max(speed, swim) * 1.8f + 0.25f;
+    const double top = surf - 0.06 * toV, floorY = bottom + 0.04 * toV;
+    for (size_t i = 0; i < school->fish.size(); ++i) {
+        SchoolFish& f = school->fish[i];
+        const float w = f.phase * 0.37f;
+        const vec3 wob = vec3(std::sin(t * 0.7f + w), std::sin(t * 0.5f + w * 1.7f) * 0.4f, std::cos(t * 0.6f + w * 1.3f)) * 0.25f * sp.school.radius;
+        const dvec3 slot = tr.position + rotateY(dvec3(f.slot * school->spread + wob), static_cast<double>(tr.yaw)) * toV;
+        const vec3 want = vec3((slot - f.pos) * static_cast<double>(voxelSize_)) * 1.5f;
+        vec3 desired = glm::length(want) > maxSpeed ? glm::normalize(want) * maxSpeed : want;
+        f.vel += (desired - f.vel) * std::min(1.0f, dt * 3.0f);
+        dvec3 np = f.pos + dvec3(f.vel) * static_cast<double>(dt) * toV;
+        np.y = std::clamp(np.y, floorY, std::max(top, floorY));
+        if (fishWater(ctx, floorToVoxel(np))) f.pos = np;
+        else f.vel *= -0.3f; // the bank: turn back
+        const float sp2 = glm::length(vec2(f.vel.x, f.vel.z));
+        if (sp2 > 0.03f) f.yaw = turnTowards(f.yaw, yawOf(dvec3(f.vel)), 6.0f * dt);
+        f.pitch = std::clamp(std::atan2(f.vel.y, std::max(sp2, 0.05f)), -0.6f, 0.6f);
+        f.phase += dt * (5.0f + glm::length(f.vel) * 25.0f);
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Dispatch and shared parts
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -578,6 +753,7 @@ void CreatureSystem::act(entt::registry& reg, const CreatureContext& ctx, entt::
     case Locomotor::Hopper: actHopper(reg, ctx, e); break;
     case Locomotor::Climber: actClimber(reg, ctx, e); break;
     case Locomotor::Swimmer: actSwimmer(reg, ctx, e); break;
+    case Locomotor::Fish: actFish(reg, ctx, e); break;
     case Locomotor::Bird: sp.swims ? actWaterBird(reg, ctx, e) : sp.wades ? actWader(reg, ctx, e) : actBird(reg, ctx, e); break;
     }
     // Repeated calls of the running action (song, croaks, scolding, scratching on bark).
@@ -1916,10 +2092,12 @@ void CreatureSystem::actWader(entt::registry& reg, const CreatureContext& ctx, e
             double g, depth;
             if (wadeSpot(ctx, tr.position + forwardOf(tr.yaw) * 0.6 * toV, 1.0 * toV, 1.5 * toV, g, depth) && depth > 0.02) playSound(reg, e, "splash");
             const entt::entity prey = per.prey;
+            const entt::entity fish = a.type == ActionType::Hunt ? entt::null : fishInReach(reg, tr.position + forwardOf(tr.yaw) * 0.3 * toV, sp.diet.catchDistance * 1.2);
             if (a.type == ActionType::Hunt && prey != entt::null && reg.valid(prey) && !reg.get<Creature>(prey).caught &&
-                glm::length(reg.get<Transform>(prey).position - tr.position) * voxelSize_ < sp.diet.catchDistance * 1.2 && rng.chance(0.6f))
+                glm::length(preyPoint(reg, prey, tr.position) - tr.position) * voxelSize_ < sp.diet.catchDistance * 1.2 && rng.chance(0.6f))
                 catchPrey(reg, e, prey);
             else if (a.type == ActionType::Hunt) b.huntPause = 12.0f; // missed, the pond is warned
+            else if (fish != entt::null && rng.chance(0.6f)) catchPrey(reg, e, fish); // a fish that swam by while it lurked (D-C25)
         }
         if (m.strike <= 0 && a.type == ActionType::Hunt && b.eatIn <= 0) b.actionTime = b.actionDuration;
         return;
@@ -2008,13 +2186,15 @@ void CreatureSystem::actWader(entt::registry& reg, const CreatureContext& ctx, e
             b.actionTime = b.actionDuration;
             return;
         }
-        const dvec3 d = reg.get<Transform>(prey).position - tr.position;
+        const dvec3 d = preyPoint(reg, prey, tr.position) - tr.position;
         tr.yaw = turnTowards(tr.yaw, yawOf(flat(d)), 2.0f * dt);
         if (glm::length(d) * voxelSize_ < sp.diet.catchDistance) {
             if (std::abs(wrapAngle(yawOf(flat(d)) - tr.yaw)) < 0.3f) m.strike = STRIKE;
             return;
         }
         if (b.pauseIn > 0) return;
+        // Fish come and go: close to a school it stands still and waits for one to pass in reach (D-C25).
+        if (reg.all_of<School>(prey) && glm::length(d) * voxelSize_ < 2.5) return;
         if (!stride(tr.position + d, walk * sp.diet.stalk)) {
             b.huntPause = 15.0f; // out of reach (deep water, reeds)
             b.actionTime = b.actionDuration;
@@ -2028,12 +2208,36 @@ void CreatureSystem::actWader(entt::registry& reg, const CreatureContext& ctx, e
         return;
     }
     if (a.type != ActionType::Wander && a.type != ActionType::Forage) return; // standing, preening, sleeping
-    // Fishing: a few steps to a new spot in the shallows, then lurk; now and then a stab at small fry.
+    // Fishing: a few steps to a new spot in the shallows, then lurk; a stab when a fish passes in reach (D-C25),
+    // now and then one at small fry.
+    if (a.type == ActionType::Forage && b.eatIn <= 0 && b.pauseIn > 0) {
+        const dvec3 beak = tr.position + forwardOf(tr.yaw) * 0.3 * toV;
+        if (const entt::entity fish = fishInReach(reg, beak, sp.diet.catchDistance * 1.5); fish != entt::null) {
+            tr.yaw = turnTowards(tr.yaw, yawOf(flat(preyPoint(reg, fish, beak) - tr.position)), 3.0f * dt);
+            if (std::abs(wrapAngle(yawOf(flat(preyPoint(reg, fish, beak) - tr.position)) - tr.yaw)) < 0.3f) m.strike = STRIKE;
+            return;
+        }
+    }
+    if (b.eatIn > 0) {
+        b.eatIn -= dt;
+        return;
+    }
     if (b.pauseIn > 0) return;
     if (!b.hasTarget) {
         if (a.type == ActionType::Forage && b.actionTime > 5.0f && rng.chance(0.4f)) m.strike = STRIKE;
-        const dvec3 center = flatLen(c.home - tr.position) * voxelSize_ > sp.homeRadius ? c.home : tr.position;
-        b.hasTarget = findShallow(ctx, sp, center, a.radius * toV, rng.next(), dvec3(0), b.target);
+        dvec3 center = flatLen(c.home - tr.position) * voxelSize_ > sp.homeRadius ? c.home : tr.position;
+        float radius = a.radius;
+        // Where fish feed in the shallows (D-C25): wade over there.
+        double nearest = 30.0;
+        for (const Neighbor& n : neighbors_)
+            if (cfg_.species[n.species].locomotor == Locomotor::Fish && flatLen(n.pos - tr.position) * voxelSize_ < nearest) {
+                const auto* s = reg.try_get<School>(n.e);
+                if (!s || s->depth > 0.6f) continue;
+                nearest = flatLen(n.pos - tr.position) * voxelSize_;
+                center = n.pos;
+                radius = 3.0f;
+            }
+        b.hasTarget = findShallow(ctx, sp, center, radius * toV, rng.next(), dvec3(0), b.target);
         if (!b.hasTarget) b.pauseIn = 2.0f;
         // Far from the water (or across a deep arm): fly there.
         else if (flatLen(b.target - tr.position) * voxelSize_ > 8.0 && flyTo(b.target, Motion::Mode::Ground)) b.hasTarget = false;
@@ -2151,7 +2355,21 @@ void CreatureSystem::actSwimmer(entt::registry& reg, const CreatureContext& ctx,
         if (fishing && afloat && b.rushTime > m.hopIn) { // up again, often with a fish
             m.mode = Motion::Mode::Water;
             playSound(reg, e, "splash");
-            if (rng.chance(0.45f)) m.chew = rng.range(7.0f, 14.0f);
+            // A fish out of a school close by (D-C25); without one now and then something small (crayfish, a loach).
+            entt::entity school = entt::null;
+            double best = 4.0;
+            for (const Neighbor& n : neighbors_) {
+                if (cfg_.species[n.species].locomotor != Locomotor::Fish) continue;
+                const double d = flatLen(n.pos - tr.position) * voxelSize_;
+                if (d < best) {
+                    best = d;
+                    school = n.e;
+                }
+            }
+            if (school != entt::null && reg.valid(school) && rng.chance(0.6f) && takeFish(reg, school, tr.position)) {
+                m.chew = rng.range(7.0f, 14.0f);
+                reg.get<Needs>(e).hunger = std::max(0.0f, reg.get<Needs>(e).hunger - sp.diet.satiety);
+            } else if (school == entt::null && rng.chance(0.12f)) m.chew = rng.range(4.0f, 8.0f);
             b.pauseIn = m.chew + rng.range(1.0f, 4.0f);
             return;
         }
@@ -2233,9 +2451,9 @@ void CreatureSystem::actSwimmer(entt::registry& reg, const CreatureContext& ctx,
             b.actionTime = b.actionDuration;
             return;
         }
-        const dvec3 to = reg.get<Transform>(prey).position;
+        const dvec3 to = preyPoint(reg, prey, tr.position);
         const double dist = flatLen(to - tr.position) * voxelSize_;
-        if (dist < sp.diet.catchDistance && std::abs(to.y - tr.position.y) < 1.0 * toV) {
+        if (dist < sp.diet.catchDistance && std::abs(to.y - tr.position.y) < (reg.all_of<School>(prey) ? 2.5 : 1.0) * toV) { // fish: diving after them
             catchPrey(reg, e, prey);
             return;
         }

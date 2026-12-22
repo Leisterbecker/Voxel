@@ -18,6 +18,7 @@ vec4 upsampleVolume(ivec2 px, ivec2 size, float distM) {
     vec2 f = hp - vec2(b0);
     float range = A.volume.y;
     float d0 = min(distM, range);
+    bool split = U.water.y > 0.25 && U.water.y < 0.75, diving = split && divingAt(px, size);
     vec4 sum = vec4(0.0);
     float wsum = 0.0;
     for (int i = 0; i < 4; ++i) {
@@ -25,6 +26,7 @@ vec4 upsampleVolume(ivec2 px, ivec2 size, float distM) {
         float wb = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
         if (wb <= 0.0) continue;
         ivec2 b = min(b0 + o, halfSize - 1);
+        if (split && divingAt(min(b * 2, size - 1), size) != diving) continue; // the other side of the waterline
         float fd = imageLoad(gAlbedo, min(b * 2, size - 1)).w;
         float dq = min(fd >= 0.0 ? fd * U.camPos.w : 1e9, range);
         float w = wb * (exp(-abs(dq - d0) / (0.05 * d0 + 0.3)) + 1e-4);
@@ -70,9 +72,21 @@ void main() {
     }
     // Haze and fog: analytic beyond the volumetric range, volumetric light (shadowed, half resolution) in front.
     // albedo.w: distance in level-0 voxels, -2 = sky (fogged up to A.hazeTint.w meters), -1 = no fog (debug views).
-    if (U.water.y > 0.5 && albedo.w >= 0.0) {
+    if (albedo.w >= 0.0 && divingAt(px, size)) {
         // Under water (D-R19) the water itself takes the place of haze, clouds and rain.
-        col = waterFog(col, (U.water.x - U.camPos.y) * U.camPos.w, cameraRay(vec2(px), size), albedo.w * U.camPos.w);
+        vec3 rd = cameraRay(vec2(px), size);
+        float depth = max((U.water.x - U.camPos.y) * U.camPos.w, 0.0), dist = albedo.w * U.camPos.w;
+        vec3 c = U.waterAbsorb.rgb + U.waterScatter.rgb;
+        col = col * exp(-c * dist) + waterInscatter(waterDaySky(), depth, rd, dist);
+        vec3 sun = waterDaySun(rd);
+        if (A.volume.x > 0.5 && U.water.w > 0.0) {
+            // Sunlight in the water with shadows and shafts from volumetric.comp (D-R21), analytic beyond its range.
+            float near = min(dist, WATER_SHAFT_RANGE);
+            col += upsampleVolume(px, size, dist).rgb;
+            if (dist > near) col += exp(-c * near) * waterInscatter(sun, depth - rd.y * near, rd, dist - near);
+        } else {
+            col += waterInscatter(sun, depth, rd, dist);
+        }
     } else if (albedo.w >= 0.0 || albedo.w < -1.5) {
         float distM = albedo.w >= 0.0 ? albedo.w * U.camPos.w : skyHazeDistance(cameraRay(vec2(px), size));
         bool volumetric = A.volume.x > 0.5;

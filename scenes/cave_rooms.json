@@ -8,18 +8,18 @@
     { "name": "mossy_caves__dripping_wall", "pos": [-322.46, 224.5, 105.96], "look": [45, 4] },
     { "name": "mossy_caves__bracket_wall", "pos": [-129.95, 198.6, 20.05], "look": [55, 0] },
     { "name": "mossy_caves__red_moss", "pos": [-224.95, 211.2, 160.05], "look": [-31, 0] },
-    { "name": "frozen_caves__blue_ice", "pos": [382674.14, 6015.9, 362060.16], "look": [-135, 3] },
+    { "name": "frozen_caves__blue_ice", "pos": [382983.97, 6532.1, 361618.15], "look": [-90, -14] },
     { "name": "dripstone_caves__rimstone", "pos": [-64.37, 140.7, -259.37], "look": [-45, -13] },
     { "name": "dripstone_caves__red_karst", "pos": [215.05, 208.5, 20.05], "look": [74, 0] },
     { "name": "dripstone_caves__glowworms", "pos": [65.4, 219.1, 261.9], "look": [-135, -4] },
     { "name": "crystal_caves__blue_needles", "pos": [-227.54, 166.1, 128.56], "look": [-45, -28] },
     { "name": "crystal_caves__rose_quartz", "pos": [-69.95, 12.1, 185.05], "look": [-177, 0] },
     { "name": "mushroom_forest__giants", "pos": [-273.44, 32.4, -70.46], "look": [-135, -3] },
-    { "name": "mushroom_forest__spore_meadow", "pos": [-9.95, 92.4, -124.95], "look": [145, 0] },
+    { "name": "mushroom_forest__spore_meadow", "pos": [-9.95, 92.5, -124.95], "look": [145, 0] },
     { "name": "glow_grotto__lantern_garden", "pos": [-254.95, 133.7, -74.95], "look": [158, 0] },
     { "name": "glow_grotto__violet", "pos": [0.05, 49.1, 55.05], "look": [-114, 0] },
     { "name": "stone_caves__spider_nest", "pos": [230.05, 11.0, 95.05], "look": [120, 0] },
     { "name": "basalt_halls__sulfur", "pos": [52.69, -59.4, -280.49], "look": [45, -15] },
-    { "name": "magma_depths__cracked_crust", "pos": [-24.95, -168.2, 130.05], "look": [-103, 0] }
+    { "name": "magma_depths__cracked_crust", "pos": [295.05, -214.1, 65.05], "look": [-4, 0] }
   ]
 }

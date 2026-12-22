@@ -117,6 +117,13 @@ Game::LoadedAssets Game::loadAssets() const {
     } catch (const std::exception& e) {
         log::error("player.json: {} (Spielerkoerper ohne Farben)", e.what());
     }
+    try {
+        // Colors of the items the player can hold (D-P2).
+        player::ItemLibrary::addMaterials(
+            *a.materials, nlohmann::json::parse(paths::readText(paths::asset("items.json")), nullptr, true, true));
+    } catch (const std::exception& e) {
+        log::error("items.json: {} (Gegenstaende ohne Farben)", e.what());
+    }
     return a;
 }
 

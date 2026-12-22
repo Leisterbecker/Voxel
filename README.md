@@ -195,7 +195,7 @@ voxelgame [--pos x,y,z] [--look yaw,pitch] [--hour h] [--weather name] [--volume
           [--features-off shadows,ao,indirect,water,temporal,exposure,volumetric]
           [--settings override.json] [--show-map]
           [--map karte.bmp [--map-radius m] [--map-size px] [--find-caves] [--map-verify]]
-          [--map-layer biomes|height|temperature|humidity|underground|caves] [--map-depth m | --map-y m]
+          [--map-layer biomes|height|temperature|humidity|underground|caves|moisture|soil|aspect|region|stands|rock] [--map-depth m | --map-y m]
           [--exec "befehl; befehl"] [--script datei] [--bookmark name]
           [--scene szene.json [--out ordner]] [--compare a b [--out ordner]]
 ```

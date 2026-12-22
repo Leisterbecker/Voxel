@@ -156,6 +156,7 @@ public:
     // Warning calls (D-C12): frames with a caller, alarms raised in listeners by a call.
     int warnCalls() const { return warnCalls_; }
     int departures() const { return departures_; }
+    int fishTaken() const { return fishTaken_; }
     int warnHeard() const { return warnHeard_; }
     int leapCatches() const { return leapCatches_; }
 
@@ -184,6 +185,17 @@ private:
     void actBird(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
     void actWader(entt::registry& reg, const CreatureContext& ctx, entt::entity e); // herons: lurking in the shallows, stabbing
     void actSwimmer(entt::registry& reg, const CreatureContext& ctx, entt::entity e); // beaver: cruising, gnawing, diving
+    void actFish(entt::registry& reg, const CreatureContext& ctx, entt::entity e);    // a school (D-C25)
+    // Water a fish can be in (D-C25): liquid (not the frozen top), or a plant standing in water; the column through p.
+    bool fishWater(const CreatureContext& ctx, i64vec3 v) const;
+    bool fishColumn(const CreatureContext& ctx, dvec3 p, double& surface, double& bottom) const;
+    bool pickFishTarget(const CreatureContext& ctx, const SpeciesDef& sp, dvec3 from, dvec3 around, float radius, vec2 depth, u64 seed,
+                        dvec3& target, float maxWater = 1e9f) const; // maxWater: only where the water is at most that deep (m)
+    // Takes the fish of a school nearest to `near`; the school is caught when it was the last one.
+    bool takeFish(entt::registry& reg, entt::entity school, dvec3 near);
+    // Where to strike at a prey: its position, or the fish of a school nearest to `from`.
+    dvec3 preyPoint(entt::registry& reg, entt::entity prey, dvec3 from) const;
+    entt::entity fishInReach(entt::registry& reg, dvec3 at, double reach) const; // a shallow school with a fish within reach m
     void actWaterBird(entt::registry& reg, const CreatureContext& ctx, entt::entity e); // ducks: afloat, waddling, take-off
     void animate(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
 
@@ -268,6 +280,7 @@ private:
     std::vector<AlarmCall> calls_;
     int warnCalls_ = 0, warnHeard_ = 0;
     int departures_ = 0; // migrants that left (D-C24)
+    int fishTaken_ = 0;  // fish caught out of schools (D-C25)
     // Open water (ducks) or nest (herons) of the group spawned last: families share it instead of searching once per chick.
     u64 waterGroup_ = 0;
     dvec3 groupWater_{0};

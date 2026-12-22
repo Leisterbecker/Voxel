@@ -6,6 +6,7 @@
 #include "UserSettings.hpp"
 #include "Player.hpp"
 #include "player/PlayerCamera.hpp"
+#include "player/Items.hpp"
 #include "WeatherEnvironment.hpp"
 #include "Inspector.hpp"
 #include "creatures/CreatureSystem.hpp"
@@ -33,6 +34,7 @@
 #include <nlohmann/json.hpp>
 
 #include <filesystem>
+#include <unordered_map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -231,10 +233,12 @@ private:
         WorldGenerator::WaterMedium medium, target;
         dvec3 at{1e18};
         WorldGenerator::WaterColumn column; // at the camera
-        bool known = false, under = false;
+        bool known = false;
+        float mode = 0.0f; // 0 = in the air, 1 = under water, 0.5 = close to the surface (U.water.y)
         double top = 0; // surface above the camera (voxels)
         float light = 1.0f;
     } waterView_;
+    float waterShafts_ = 1.0f; // shafts of light under water (D-R21), 0 = off
     float waterSpecks_ = 0.35f; // drifting specks under water (D-R20): share of 0.5 m cells, in clear lakes less
     TreeWind treeWind_; // after generator_: its job reads it (D-R18)
     std::unique_ptr<JobSystem> jobs_;
@@ -250,6 +254,13 @@ private:
     player::CameraView view_; // camera of the current frame (uniforms, inspector)
     void initPlayerBody(const nlohmann::json& settings);
     bool forceCrouch_ = false; // player.crouch (scripts)
+    // Held items (D-P2, game/player/PlayerGame.cpp)
+    player::ItemLibrary items_;
+    std::unordered_map<std::string, int> itemModels_;      // item id -> renderer model
+    std::unordered_map<MaterialId, int> blockModels_;      // build material -> small block model for the left hand
+    std::string rightHandItem_ = "pickaxe";                // player.rightHand ("" = empty)
+    bool leftHandBlock_ = true;                            // player.leftHandBlock: the build material in the left hand
+    void updateHeldItems();
     std::unique_ptr<MapView> map_;
     std::unique_ptr<UserSettings> userSettings_; // personal settings, interactive runs only (D-T8)
     double userSettingsTimer_ = 0.0;

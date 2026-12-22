@@ -473,3 +473,25 @@ Nächste Stufe der Unterwassersicht (`docs/UNDERWATER.md`, Punkte 3 und 5), vom 
 * Grenzen: Die Netze hängen nicht vom Wind ab und passen nicht genau zu den Wellen der Oberfläche; der Anteil des Himmels am
   Licht ist fest mit 0,3 angenommen; keine Netze auf Wänden und Ästen über dem Wasser. Offen: Lichtstrahlen, Blasen,
   Wasserlinie beim Auftauchen.
+
+## D-R21 – Wasserlinie beim Ein- und Auftauchen, Lichtstrahlen im Wasser
+Bisher sprang das Bild beim Durchqueren der Oberfläche um, und das Wasser streute das Sonnenlicht überall gleich.
+* **Wasserlinie** (`waterLine`, `divingAt` in `shaders/water.glsl`): Ist das Auge näher als 25 cm an der Oberfläche
+  (`U.water.y` = 0,5, `Game::updateWaterView`), entscheidet jeder Pixel selbst, ob er durch Wasser sieht. Maßgeblich ist ein
+  gedachter Punkt auf der „Linse“ 13 cm vor dem Auge gegen die Oberfläche mit ihren Wellen und kleinen Kräuseln. Der
+  Strahl beginnt dort, auf seiner Seite der Oberfläche. Alle Pässe fragen `divingAt` statt `U.water.y` direkt. Der dunkle
+  Rand mit hellem Saum kommt nach dem TAA und verdeckt die Pixeltreppe.
+* **Lichtstrahlen** (`sunInWater` in `volumetric.comp`): Unter Wasser ersetzt der Sonnenanteil des Wassers den Luftdunst: mindestens
+  12 Proben bis 24 m, mit den Schatten der Sonnen-Schattenkarte (D-W3) und wandernden Bahnen entlang des gebrochenen
+  Lichts (`waterBeams`, Mittelwert 1). Himmelsanteil und alles jenseits von 24 m bleiben analytisch im Composite.
+* **Spiegelung**: Außerhalb des Himmelsfensters läuft der Strahl nach der Oberfläche gespiegelt weiter, sonst brächen die
+  Bahnen dort ab. Er braucht keinen Treffertest: Unter dem Grund liegt alles im Schatten. `raymarch.comp` lässt den
+  Sonnenanteil dort weg (`gSunInVolume`).
+* **Rauschen**: Gemittelt wird wie beim Dunst über etwa 8 Bilder; wo noch nichts zu mitteln ist (Bildrand bei Bewegung),
+  werden dreimal so viele Proben genommen.
+* **Kosten** (lavapipe, 640×360, abwechselnd je 4 Läufe): Volumetrik-Pass 15 → 22 ms, übrige Pässe innerhalb der
+  Messschwankung. **Auf echter GPU noch nicht gemessen.**
+* Schalter: `renderer.waterFx.shafts` (0 = aus, dann alles analytisch); auch aus bei `--volumetric 0`.
+* Grenzen: Die Bahnen passen nicht genau zu den Lichtnetzen am Grund (beide aus eigenen Wellen); Schatten im Wasser fallen in
+  gerader Sonnenrichtung wie am Grund, die Bahnen gebrochen; keine Tropfen auf der Linse nach dem Auftauchen. Offen: Blasen,
+  Eis von unten.
