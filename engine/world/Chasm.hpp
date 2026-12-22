@@ -46,6 +46,9 @@ public:
         float ledge = 0.0f, every = 400.0f; // widest ledge, distance between them (voxels)
         std::vector<MaterialId> layers;     // rock in bands
         float thickness = 40.0f;
+        std::array<MaterialId, 3> hang{AIR, AIR, AIR}; // lianas, moss curtains, silk below whatever juts out: stem, second, leaves
+        vec2 hangLength{0.0f};
+        float hangShare = 0.0f;
         MaterialId floor = AIR, floorAlt = AIR, accent = AIR, blade = AIR; // on ledges, veins in the wall, tufts
         float accentShare = 0.0f;
         std::vector<Kind> pieces;

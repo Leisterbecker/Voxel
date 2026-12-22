@@ -61,6 +61,11 @@ void Chasms::load(const nlohmann::json& j, const MaterialRegistry& mats, const S
         o.thickness = z.value("thickness", 4.0f) * v;
         o.floor = mat(z, "floor"), o.floorAlt = mat(z, "floorAlt"), o.accent = mat(z, "accent"), o.blade = mat(z, "blade");
         o.accentShare = z.value("accentShare", 0.0f);
+        if (z.contains("hanging")) {
+            const auto& h = z["hanging"];
+            for (size_t i = 0; i < h.at("materials").size() && i < 3; ++i) o.hang[i] = mats.id(h["materials"][i].get<std::string>());
+            o.hangLength = range(h, "length", vec2(30.0f, 150.0f)), o.hangShare = h.value("share", 1.0f);
+        }
         for (const auto& p : z.value("pieces", nlohmann::json::array())) {
             Kind k;
             k.type = p.at("type").get<std::string>();
@@ -383,9 +388,26 @@ void Chasms::furnish(Site& s) const {
             add(p);
         }
     };
+    // Lianas and the like from a point under something that juts out, in bunches of unequal strands.
+    auto hang = [&](const Zone& z, vec3 at, float spread, float shorter) {
+        if (z.hang[0] == AIR || !rng.chance(z.hangShare)) return;
+        for (int i = rng.rangeInt(1, 4); i > 0; --i) {
+            const vec3 a = at + vec3(rng.range(-spread, spread), 2.0f, rng.range(-spread, spread));
+            const float len = shorter * glm::mix(z.hangLength.x, z.hangLength.y, std::pow(rng.uniform(), 1.7f)), lean = rng.range(-0.04f, 0.04f) * len, r = rng.range(0.7f, 1.9f);
+            rope({a, a + vec3(lean, -0.5f * len, 0.5f * lean), a + vec3(0.6f * lean, -len, lean)}, r, 0.7f * r, z.hang);
+        }
+    };
     float from = 0.0f;
     for (int zi = 0; zi < static_cast<int>(zones_.size()); ++zi) {
         const Zone& z = zones_[zi];
+        for (const Mouth& m : s.mouths) { // curtains over the side openings
+            if (-m.a.y < from || -m.a.y >= z.to) continue;
+            const vec3 way = glm::normalize(vec3(m.b.x - m.a.x, 0.0f, m.b.z - m.a.z)), across(-way.z, 0.0f, way.x);
+            for (int i = static_cast<int>(m.ra / 5.0f); i > 0; --i) {
+                const float o = rng.range(-0.85f, 0.85f);
+                hang(z, m.a + way * (m.ra * rng.range(0.8f, 1.5f)) + across * (o * m.ra) + vec3(0.0f, 0.97f * m.ra * std::sqrt(1.0f - o * o), 0.0f), 4.0f, std::min(1.0f, 1.1f * m.ra / z.hangLength.y));
+            }
+        }
         for (const Kind& k : z.pieces)
             for (int n = 0; n < k.count && k.type != "mouth"; ++n) {
                 const float turn = rng.range(0.0f, TAU);
@@ -419,6 +441,8 @@ void Chasms::furnish(Site& s) const {
                         pts.push_back(foot + out * (reach * len * std::pow(t, 0.8f) + 8.0f) + side * (sway * len * t * (root ? 1.0f : 0.1f) + wind) + vec3(0.0f, -len * (root ? 0.75f * t * t + 0.1f * t : t), 0.0f));
                     }
                     rope(pts, rad, rad * (root ? 0.18f : 0.6f), k.m);
+                    if (root)
+                        for (int i = 1; i < parts; ++i) hang(z, glm::mix(pts[i], pts[i + 1], rng.uniform()), 4.0f, 0.7f);
                 } else if (k.type == "arch") {
                     const float turn2 = turn + rng.range(0.35f, 1.0f) * (rng.chance(0.5f) ? 1.0f : -1.0f), d2 = std::clamp(depth + rng.range(-250.0f, 250.0f), from + 30.0f, z.to - 30.0f);
                     const vec2 e = around(turn2);
@@ -430,6 +454,8 @@ void Chasms::furnish(Site& s) const {
                         pts.push_back(glm::mix(foot, b, t) + vec3(0.0f, 0.09f * glm::length(b - foot) * 4.0f * t * (1.0f - t), 0.0f));
                     }
                     rope(pts, rad, rad, k.m);
+                    for (int i = 1; i < 9; ++i)
+                        for (int n = 0; n < 5; ++n) hang(z, glm::mix(pts[i], pts[i + 1], rng.uniform()) - vec3(0.0f, 0.6f * rad, 0.0f), 0.7f * rad, 1.0f);
                 } else if (k.type == "bigcap") {
                     // Giant mushroom: the stem leaves the wall and bends up to a cap one can walk on.
                     const float size = rad, stem = std::max(size * 0.16f, 5.0f);
@@ -443,6 +469,10 @@ void Chasms::furnish(Site& s) const {
                     Piece c;
                     c.type = Piece::Type::Cap, c.a = top, c.ra = size, c.rb = size * rng.range(0.26f, 0.42f), c.m = k.m;
                     add(c);
+                    for (int i = static_cast<int>(size / 14.0f); i > 0; --i) {
+                        const vec2 e = around(rng.range(0.0f, TAU)) * (size * rng.range(0.6f, 0.93f));
+                        hang(z, top + vec3(e.x, 0.0f, e.y), 6.0f, 0.5f);
+                    }
                 } else if (k.type == "shroom") {
                     vec3 at;
                     if (!ledgeSpot(30.0f, at)) continue;
@@ -463,7 +493,12 @@ void Chasms::furnish(Site& s) const {
                     const float at = r - rad * rng.range(-0.1f, 0.35f);
                     p.type = Piece::Type::Island, p.a = vec3(dir.x * at, -depth, dir.y * at), p.ra = rad, p.rb = std::min(rad * 0.1f, 60.0f), p.m = {z.layers[0], z.floor, AIR}, p.zone = static_cast<i8>(zi);
                     add(p);
-                    const Piece& set = s.pieces.back();
+                    const Piece set = s.pieces.back();
+                    for (int i = static_cast<int>(rad / 7.0f); i > 0; --i) { // over the free edge
+                        const float u = turn + 3.14159f + rng.range(-1.7f, 1.7f);
+                        const vec3 q = vec3(std::cos(u), 0.0f, std::sin(u)) * (rad * rng.range(0.55f, 0.88f));
+                        hang(z, set.a + q - vec3(0.0f, 0.2f * rad * (1.0f - glm::length(q) / rad), 0.0f), 10.0f, 1.0f);
+                    }
                     const int woods = k.structures.empty() ? 0 : static_cast<int>(3.14f * rad * rad / (k.length.x * k.length.x));
                     for (int i = 0; i < woods; ++i) {
                         const float u = rng.range(0.0f, TAU), o = std::sqrt(rng.uniform()) * 0.86f * rad;
