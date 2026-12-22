@@ -7,6 +7,8 @@
 // Still water (lakes, sea) is silent without wind.
 #include "audio/SoundCauses.hpp"
 #include "audio/WeatherSounds.hpp"
+#include "core/Hash.hpp"
+#include "world/Chunk.hpp"
 
 #include <atomic>
 #include <memory>
@@ -47,6 +49,7 @@ private:
         dvec3 center{0};
         std::vector<ShoreCell> shore;
         std::vector<u8> still; // per grid cell: 1 = still water
+        std::vector<float> level; // per grid cell: surface of still water (level-0 voxels)
         int n = 0;
         float cell = 1.0f;     // voxels
     };
@@ -79,6 +82,15 @@ private:
     std::unordered_map<u64, ShoreEmitter> shoreEmitters_;
     double nextShoreUpdate_ = 0.0;
     float maxSlope_ = 0.0f;
+    // Ice (D-W29): 1 = open water .. 0 = closed sheet, at the height of a water surface (level-0 voxels).
+    float openWater(const CauseContext& ctx, MaterialId water, double level) const;
+    void updateIce(const CauseContext& ctx, AudioSystem& audio);
+    float underIce_ = 0.12f, boomTemperature_ = -4.0f, boomIce_ = 0.08f;
+    vec2 boomPeriod_{18.0f, 80.0f};
+    EventId boom_ = NO_EVENT;
+    double nextBoom_ = -1.0;
+    int booms_ = 0;
+    Rng iceRng_{0x1CEB};
 };
 
 class CaveDripSounds : public SoundCauseProvider {

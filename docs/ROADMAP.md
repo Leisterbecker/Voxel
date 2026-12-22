@@ -268,6 +268,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [x] Eiszapfen an Dachkanten und Felsüberhängen (D-W26)
   - [x] Polarlicht nach Breite und Sonnenstürmen (D-W27)
   - [x] Regenbogen, Lichtringe und Nebensonnen (D-W28)
+  - [x] Geräusche auf und unter Eis: Knacken, Einbrechen, singende Seen (D-W29)
   - [ ] Fahnenwolken im Lee, Wolkenbänder an Flanken, dunklerer Himmel in dünner Luft (Wetter)
 - [ ] C Jahreszeiten je Ort (Wetter)
   - [x] C1 Wettersimulation nach dem Klima am Spieler: Temperatur, Jahresgang, Niederschlag, Breite für die Sonne,
