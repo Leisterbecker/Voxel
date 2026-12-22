@@ -206,7 +206,13 @@ int writeCreatureCatalog(const std::filesystem::path& dir, const std::string& fi
         std::vector<const CreatureModel*> subjects;
         for (int sx = 0; sx < static_cast<int>(sp.sexes.size()); ++sx)
             for (const auto& m : models)
-                if (m.sexIndex == sx && !m.young) {
+                if (m.sexIndex == sx && m.age == Age::Adult) {
+                    subjects.push_back(&m);
+                    break;
+                }
+        for (const Age age : {Age::Juvenile, Age::Baby}) // one row per young stage
+            for (const auto& m : models)
+                if (m.age == age) {
                     subjects.push_back(&m);
                     break;
                 }

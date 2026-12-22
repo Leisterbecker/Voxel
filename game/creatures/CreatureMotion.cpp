@@ -399,7 +399,7 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
     auto& loco = reg.get<Locomotion>(e);
     const ActionDef& a = sp.actions[b.action];
     const double toV = 1.0 / voxelSize_;
-    const float scale = c.young ? sp.youngScale : 1.0f;
+    const float scale = sp.ageScale(c.age);
     const float dt = ctx.dt;
     Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 1000.0)));
 
@@ -467,11 +467,9 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
         tr.position = home->entrance;
         body.position = tr.position;
     }
-    bool atHome = false;
     if (toHome) {
         const double dist = flatLen(home->entrance - tr.position) * voxelSize_;
         if (dist < std::max(sp.home.hideDistance, 0.3f)) {
-            atHome = true;
             if (sp.home.hide) {
                 m.inHome = true;
                 m.mode = Motion::Mode::Hidden;
@@ -642,7 +640,7 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
         const bool stale = b.pathAge > 6.0f;
         if (goalDist > 2.5 && (goalMoved || stale || (b.path.empty() && !b.pathFailed && !b.pathPartial)) && pathBudget_ > 0) {
             --pathBudget_;
-            const auto r = nav_->findPath(*ctx.world, tr.position, gg.goal, agentFor(c.species, c.young));
+            const auto r = nav_->findPath(*ctx.world, tr.position, gg.goal, agentFor(c.species, c.age));
             if (r.status != vox::NavGrid::Status::Pending) {
                 b.path = r.points;
                 b.pathIndex = 0;
@@ -1336,7 +1334,7 @@ void CreatureSystem::actWaterBird(entt::registry& reg, const CreatureContext& ct
     const ActionDef& a = sp.actions[b.action];
     const double toV = 1.0 / voxelSize_;
     const float dt = ctx.dt;
-    const float scale = c.young ? sp.youngScale : 1.0f;
+    const float scale = sp.ageScale(c.age);
     const double draft = sp.draft * scale * toV, minDepth = sp.swimDepth * scale;
     Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 1000.0)));
     if (!loaded(ctx, tr.position)) return;

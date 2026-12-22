@@ -16,7 +16,8 @@ struct Creature {
     u16 species = 0;
     u16 model = 0;      // index into the species' baked models
     u8 sexIndex = 0;
-    bool young = false;
+    Age age = Age::Adult;
+    bool young = false;  // not grown up (baby or juvenile)
     bool male = false;
     u64 seed = 0;       // individual randomness
     u64 group = 0;      // spawn group key (herd, family, pond colony)

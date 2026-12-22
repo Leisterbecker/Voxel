@@ -48,7 +48,7 @@ vec3 pickColor(const nlohmann::json& a, const char* key, Rng& rng, float jitter 
 class Sculpt {
 public:
     Sculpt(float voxel, float s, vec3 loM, vec3 hiM)
-        : s_(s), minR_(0.55f * voxel / s), b_(ivec3(glm::floor(loM * s * 10.0f)) - 1, ivec3(glm::ceil(hiM * s * 10.0f)) + 1, 0.1f / voxel) {}
+        : s_(s), minR_((s < 0.7f ? 0.85f : 0.55f) * voxel / s) /* small (young) animals: else thin legs break up */, b_(ivec3(glm::floor(loM * s * 10.0f)) - 1, ivec3(glm::ceil(hiM * s * 10.0f)) + 1, 0.1f / voxel) {}
 
     // color(p) gets the point in unscaled meters (part space) and returns a palette index (0 = skip).
     template <class C> void ellipsoid(vec3 c, vec3 r, C&& color, bool onlyAir = true, const mat3& rot = mat3(1.0f)) {
@@ -109,13 +109,16 @@ struct Draft {
 // Roe deer (Capreolus capreolus): red-brown summer to grey-brown coat, white rump patch, black nose with white
 // chin, bucks with spike / fork / six-point antlers, fawns spotted with large ears and long legs.
 // ---------------------------------------------------------------------------------------------------------------
-void buildDeer(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, u64 seed) {
+void buildDeer(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    [[maybe_unused]] const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    [[maybe_unused]] const float headUp = young ? 1.25f : juv ? 1.08f : 1.0f; // young animals: big heads, short tails and wings
+    [[maybe_unused]] const float shorter = young ? 0.6f : juv ? 0.88f : 1.0f;
     const auto& a = sp.appearance;
     const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
-    float s = rng.range(scaleRange.x, scaleRange.y) * (young ? sp.youngScale : 1.0f) * (male ? 1.04f : 0.97f);
-    const float headK = young ? 1.18f : (male ? 1.0f : 0.95f); // fawns: big heads
-    const float legK = young ? 1.12f : 1.0f;                   // fawns: long legs
-    const float bulk = rng.range(0.93f, 1.08f) * (male ? 1.04f : 1.0f); // body width/depth
+    float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 1.04f : 0.97f);
+    const float headK = young ? 1.18f : juv ? 1.06f : (male ? 1.0f : 0.95f); // fawns: big heads
+    const float legK = young ? 1.12f : juv ? 1.06f : 1.0f;                   // fawns: long legs
+    const float bulk = rng.range(0.93f, 1.08f) * (male ? 1.04f : 1.0f) * (juv ? 0.9f : 1.0f); // body width/depth
 
     Palette& pal = d.m.palette;
     const vec3 coatC = pickColor(a, "coats", rng);
@@ -207,7 +210,8 @@ void buildDeer(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, 
                     break;
                 }
             }
-            const float len = (kind == "spike" ? rng.range(0.11f, 0.17f) : rng.range(0.19f, 0.26f));
+            if (juv) kind = "spike"; // yearling: short spikes
+            const float len = (juv ? 0.55f : 1.0f) * (kind == "spike" ? rng.range(0.11f, 0.17f) : rng.range(0.19f, 0.26f));
             const float spread = rng.range(0.02f, 0.07f), lean = rng.range(0.0f, 0.05f);
             for (int side = -1; side <= 1; side += 2) {
                 const float x = static_cast<float>(side);
@@ -257,7 +261,7 @@ void buildDeer(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, 
             d.add(side < 0 ? "leg_hl" : "leg_hr", l.build(), 0, vec3(0.068f * x * bulk, -0.02f, 0.24f) * s);
         }
     }
-    if (d.m.label.empty()) d.m.label = young ? sp.youngLabel : (male ? "Bock" : "Ricke");
+    if (d.m.label.empty()) d.m.label = (male ? "Bock" : "Ricke");
     d.offsetM[0] = vec3(0, bodyY * s, 0); // body pivot height scales with the individual
 }
 
@@ -265,10 +269,14 @@ void buildDeer(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, 
 // European robin (Erithacus rubecula): olive-brown upperparts, orange-red face and breast framed by blue-grey,
 // white belly. Sexes look alike (the female's breast is often a touch paler); juveniles are brown with buff spots.
 // ---------------------------------------------------------------------------------------------------------------
-void buildBird(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, u64 seed) {
+void buildBird(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    [[maybe_unused]] const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    [[maybe_unused]] const float headUp = young ? 1.25f : juv ? 1.08f : 1.0f; // imm animals: big heads, short tails and wings
+    [[maybe_unused]] const float shorter = young ? 0.6f : juv ? 0.88f : 1.0f;
+    const bool imm = age != Age::Adult; // spotted plumage without the orange bib
     const auto& a = sp.appearance;
     const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
-    const float s = rng.range(scaleRange.x, scaleRange.y) * (young ? sp.youngScale : 1.0f);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age);
     const float plump = rng.range(0.94f, 1.08f);
     Palette& pal = d.m.palette;
     const vec3 backC = pickColor(a, "back", rng, 0.05f);
@@ -277,16 +285,17 @@ void buildBird(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, 
     const u16 breast = pal.add(pickColor(a, (male || !a.contains("breastFemale")) ? "breast" : "breastFemale", rng, 0.05f), 0.06f);
     const u16 border = pal.add(pickColor(a, "border", rng, 0.04f), 0.05f);
     const u16 belly = pal.add(pickColor(a, "belly", rng, 0.03f), 0.04f);
-    const u16 beak = pal.add(pickColor(a, "beak", rng, 0.0f), 0.03f);
+    const u16 beak = pal.add(young ? hexToLinear("#d9a53a") : pickColor(a, "beak", rng, 0.0f), 0.03f); // fledgling: yellow gape
     const u16 eye = pal.add(pickColor(a, "eye", rng, 0.0f), 0.02f);
     const u16 legs = pal.add(pickColor(a, "legs", rng, 0.05f), 0.05f);
-    const u16 juv = pal.add(pickColor(a, "juvenile", rng, 0.05f), 0.08f);
+    const vec3 juvC = pickColor(a, "juvenile", rng, 0.05f);
+    const u16 spotted = pal.add(young ? glm::mix(juvC, vec3(0.2f, 0.18f, 0.16f), 0.45f) : juvC, 0.08f);
     const u16 juvSpot = pal.add(pickColor(a, "juvenileSpots", rng, 0.05f), 0.06f);
     const u64 spotSeed = hashCombine(seed, 5);
 
     auto plumage = [&](vec3 p, float frontness, float borderW) -> u16 {
         // frontness > 0: the orange bib; a blue-grey band separates it from the brown upperparts.
-        if (young) return hashToFloat(hash3(static_cast<i64>(p.x * 220), static_cast<i64>(p.y * 220), static_cast<i64>(p.z * 220), spotSeed)) > 0.72f ? juvSpot : juv;
+        if (imm) return hashToFloat(hash3(static_cast<i64>(p.x * 220), static_cast<i64>(p.y * 220), static_cast<i64>(p.z * 220), spotSeed)) > 0.72f ? juvSpot : spotted;
         if (frontness > 0.0f) return breast;
         if (frontness > -borderW && p.y > -0.01f) return border;
         return p.y < -0.012f ? belly : back;
@@ -298,17 +307,17 @@ void buildBird(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, 
         const mat3 tilt = rotX(0.35f);
         b.ellipsoid(vec3(0, 0, 0.004f), vec3(0.031f, 0.033f, 0.049f) * plump, [&](vec3 p) {
             const float front = -p.z * 0.9f + p.y * 0.35f - 0.004f; // breast faces forward and down
-            if (p.y < -0.016f && p.z > -0.02f) return young ? juv : belly;
-            if (p.y > 0.018f || p.z > 0.012f) return young ? juv : back;
+            if (p.y < -0.016f && p.z > -0.02f) return imm ? spotted : belly;
+            if (p.y > 0.018f || p.z > 0.012f) return imm ? spotted : back;
             return plumage(p, front, 0.007f);
         }, true, tilt);
         d.add("body", b.build(), -1, vec3(0, bodyY * s, 0));
     }
     {
-        Sculpt h(sp.modelVoxel, s, vec3(-0.05f), vec3(0.05f));
+        Sculpt h(sp.modelVoxel, s * headUp, vec3(-0.05f), vec3(0.05f));
         h.sphere(vec3(0, 0.018f, -0.012f), 0.021f, [&](vec3 p) {
             const float front = -(p.z + 0.012f) * 1.0f - (p.y - 0.02f) * 0.9f; // face: front and lower half
-            if (p.y > 0.03f) return young ? juv : back;
+            if (p.y > 0.03f) return imm ? spotted : back;
             return plumage(p, front, 0.006f);
         });
         for (int side = -1; side <= 1; side += 2) h.sphere(vec3(0.0135f * side, 0.021f, -0.022f), 0.0045f, solid(eye), false);
@@ -318,22 +327,22 @@ void buildBird(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, 
     for (int side = -1; side <= 1; side += 2) {
         const float x = static_cast<float>(side);
         // Spread wing along +-x; the pose folds it back along the body.
-        Sculpt w(sp.modelVoxel, s, vec3(-0.12f, -0.02f, -0.05f), vec3(0.12f, 0.02f, 0.06f));
+        Sculpt w(sp.modelVoxel, s * (young ? 0.8f : 1.0f), vec3(-0.12f, -0.02f, -0.05f), vec3(0.12f, 0.02f, 0.06f));
         w.ellipsoid(vec3(0.04f * x, 0, 0.01f), vec3(0.045f, 0.0055f, 0.026f), [&](vec3 p) -> u16 {
             const float out = std::abs(p.x);
-            if (young) return juv;
+            if (imm) return spotted;
             return (out > 0.055f || p.z > 0.022f) ? backDark : back; // darker flight feathers
         });
         d.add(side < 0 ? "wing_l" : "wing_r", w.build(), 0, vec3(0.027f * x, 0.012f, -0.01f) * s);
     }
     {
-        Sculpt t(sp.modelVoxel, s, vec3(-0.03f, -0.02f, -0.01f), vec3(0.03f, 0.03f, 0.07f));
+        Sculpt t(sp.modelVoxel, s * (young ? 0.75f : juv ? 0.9f : 1.0f), vec3(-0.03f, -0.02f, -0.01f), vec3(0.03f, 0.03f, 0.07f));
         t.fill(vec3(-0.02f, -0.006f, 0.0f), vec3(0.02f, 0.012f, 0.06f), [&](vec3 p) -> u16 {
             const float hw = 0.009f + p.z * 0.12f;
             const float y = p.z * 0.06f;
-            return (std::abs(p.x) <= hw && std::abs(p.y - y) <= 0.0035f) ? (young ? juv : backDark) : u16(0);
+            return (std::abs(p.x) <= hw && std::abs(p.y - y) <= 0.0035f) ? (imm ? spotted : backDark) : u16(0);
         });
-        d.add("tail", t.build(), 0, vec3(0, 0.004f, 0.045f) * s);
+        d.add("tail", t.build(), 0, vec3(0, 0.004f, young ? 0.036f : 0.045f) * s);
     }
     {
         Sculpt l(sp.modelVoxel, s, vec3(-0.03f, -0.04f, -0.02f), vec3(0.03f, 0.01f, 0.02f));
@@ -344,19 +353,22 @@ void buildBird(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, 
         }
         d.add("legs", l.build(), 0, vec3(0, -0.022f, 0.004f) * s);
     }
-    d.m.label = young ? sp.youngLabel : (male ? "Maennchen" : "Weibchen");
+    d.m.label = (male ? "Maennchen" : "Weibchen");
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Pond / edible frog (Pelophylax kl. esculentus): green to olive-brown back with dark spots and a light dorsal
 // stripe, golden eyes, white belly, banded hind legs; males have white vocal sacs at the mouth corners.
 // ---------------------------------------------------------------------------------------------------------------
-void buildFrog(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool /*young*/, u64 seed) {
+void buildFrog(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    [[maybe_unused]] const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    [[maybe_unused]] const float headUp = young ? 1.25f : juv ? 1.08f : 1.0f; // young animals: big heads, short tails and wings
+    [[maybe_unused]] const float shorter = young ? 0.6f : juv ? 0.88f : 1.0f;
     const auto& a = sp.appearance;
     const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
-    const float s = rng.range(scaleRange.x, scaleRange.y) * (male ? 0.92f : 1.05f);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 0.92f : 1.05f);
     Palette& pal = d.m.palette;
-    const vec3 skinC = pickColor(a, "skins", rng, 0.06f);
+    const vec3 skinC = glm::mix(pickColor(a, "skins", rng, 0.06f), vec3(0.11f, 0.09f, 0.05f), young ? 0.55f : juv ? 0.25f : 0.0f); // froglets duller
     const u16 skin = pal.add(skinC, 0.08f);
     const u16 skinSide = pal.add(glm::mix(skinC, vec3(0.45f, 0.42f, 0.25f), 0.3f), 0.08f);
     const u16 stripe = pal.add(pickColor(a, "stripe", rng, 0.05f), 0.05f);
@@ -413,6 +425,12 @@ void buildFrog(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool /*young
         f.capsule(vec3(0.006f * x, -0.018f, -0.006f), vec3(0.009f * x, -0.019f, -0.013f), 0.0025f, 0.002f, solid(skinSide));
         d.add(side < 0 ? "leg_fl" : "leg_fr", f.build(), 0, vec3(0.017f * x, -0.004f, -0.02f) * s);
     }
+    if (young) {
+        // Just out of the water: the rest of the tadpole tail.
+        Sculpt t(sp.modelVoxel, s, vec3(-0.02f, -0.03f, -0.01f), vec3(0.02f, 0.03f, 0.08f));
+        t.capsule(vec3(0), vec3(0, -0.004f, 0.055f), 0.013f, 0.005f, solid(skinSide));
+        d.add("tail", t.build(), 0, vec3(0, -0.004f, 0.03f) * s);
+    }
     d.m.label = male ? "Maennchen" : "Weibchen";
 }
 
@@ -420,10 +438,13 @@ void buildFrog(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool /*young
 // Red squirrel (Sciurus vulgaris): fox-red to dark brown or almost black fur, creamy white belly, large bushy tail,
 // ear tufts (long in winter, short or missing in summer).
 // ---------------------------------------------------------------------------------------------------------------
-void buildSquirrel(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, u64 seed) {
+void buildSquirrel(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    [[maybe_unused]] const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    [[maybe_unused]] const float headUp = young ? 1.25f : juv ? 1.08f : 1.0f; // young animals: big heads, short tails and wings
+    [[maybe_unused]] const float shorter = young ? 0.6f : juv ? 0.88f : 1.0f;
     const auto& a = sp.appearance;
     const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
-    const float s = rng.range(scaleRange.x, scaleRange.y) * (young ? sp.youngScale : 1.0f) * (male ? 1.02f : 0.98f);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 1.02f : 0.98f);
     Palette& pal = d.m.palette;
     const vec3 furC = pickColor(a, "furs", rng, 0.06f);
     const u16 fur = pal.add(furC, 0.10f);
@@ -434,7 +455,7 @@ void buildSquirrel(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool you
     const u16 nose = pal.add(pickColor(a, "nose", rng, 0.04f), 0.04f);
     const u16 claw = pal.add(pickColor(a, "claw", rng, 0.03f), 0.04f);
     const vec2 tuftRange = a.contains("tufts") ? vec2(a["tufts"][0].get<float>(), a["tufts"][1].get<float>()) : vec2(0.5f);
-    const float tuft = rng.range(tuftRange.x, tuftRange.y);
+    const float tuft = rng.range(tuftRange.x, tuftRange.y) * (young ? 0.0f : juv ? 0.4f : 1.0f);
     const u64 furSeed = hashCombine(seed, 31);
     auto furCol = [&](vec3 p) -> u16 {
         if (p.y < -0.02f) return belly;
@@ -452,7 +473,7 @@ void buildSquirrel(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool you
         d.add("body", b.build(), -1, vec3(0, bodyY * s, 0));
     }
     {
-        Sculpt h(sp.modelVoxel, s, vec3(-0.06f, -0.05f, -0.1f), vec3(0.06f, 0.1f, 0.05f));
+        Sculpt h(sp.modelVoxel, s * headUp, vec3(-0.06f, -0.05f, -0.1f), vec3(0.06f, 0.1f, 0.05f));
         auto headCol = [&](vec3 p) -> u16 {
             if (p.y < -0.004f && p.z < -0.02f) return belly;
             return furCol(p);
@@ -473,7 +494,7 @@ void buildSquirrel(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool you
     {
         // Bushy tail along an S-curve up behind the back; ragged edges from noise.
         const vec3 pts[] = {{0, 0, 0}, {0, 0.02f, 0.055f}, {0, 0.075f, 0.1f}, {0, 0.145f, 0.085f}, {0, 0.19f, 0.035f}, {0, 0.195f, -0.01f}};
-        Sculpt t(sp.modelVoxel, s, vec3(-0.07f, -0.05f, -0.06f), vec3(0.07f, 0.26f, 0.17f));
+        Sculpt t(sp.modelVoxel, s * shorter, vec3(-0.07f, -0.05f, -0.06f), vec3(0.07f, 0.26f, 0.17f));
         const u64 hair = hashCombine(seed, 41);
         for (int i = 0; i + 1 < 6; ++i) {
             const float r0 = 0.011f + 0.024f * std::min(1.0f, i / 2.0f), r1 = 0.011f + 0.024f * std::min(1.0f, (i + 1) / 2.0f);
@@ -497,7 +518,7 @@ void buildSquirrel(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool you
         h.capsule(vec3(0, -0.056f, 0.025f), vec3(0, -0.057f, -0.02f), 0.0065f, 0.004f, legCol); // long hind foot
         d.add(side < 0 ? "leg_hl" : "leg_hr", h.build(), 0, vec3(0.027f * x, -0.014f, 0.045f) * s);
     }
-    d.m.label = young ? sp.youngLabel : (male ? "Maennchen" : "Weibchen");
+    d.m.label = (male ? "Maennchen" : "Weibchen");
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -505,14 +526,17 @@ void buildSquirrel(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool you
 // a darker mane along the back, short legs; males (Keiler) with curved tusks, piglets (Frischlinge) striped.
 // Quadruped parts and poses like the deer.
 // ---------------------------------------------------------------------------------------------------------------
-void buildBoar(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, u64 seed) {
+void buildBoar(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    [[maybe_unused]] const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    [[maybe_unused]] const float headUp = young ? 1.25f : juv ? 1.08f : 1.0f; // young animals: big heads, short tails and wings
+    [[maybe_unused]] const float shorter = young ? 0.6f : juv ? 0.88f : 1.0f;
     const auto& a = sp.appearance;
     const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
-    const float s = rng.range(scaleRange.x, scaleRange.y) * (young ? sp.youngScale : 1.0f) * (male ? 1.08f : 0.92f);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 1.08f : 0.92f);
     const float bulk = rng.range(0.92f, 1.1f) * (male ? 1.06f : 1.0f);
-    const float headK = young ? 1.2f : 1.0f;
+    const float headK = young ? 1.2f : juv ? 1.08f : 1.0f;
     Palette& pal = d.m.palette;
-    const vec3 furC = pickColor(a, "furs", rng, 0.07f);
+    const vec3 furC = glm::mix(pickColor(a, "furs", rng, 0.07f), hexToLinear("#7a4f34"), juv ? 0.55f : 0.0f); // yearlings (Ueberlaeufer) red-brown
     const u16 fur = pal.add(furC, 0.16f);
     const u16 furDark = pal.add(furC * 0.55f, 0.14f);
     const u16 furLight = pal.add(glm::mix(furC, vec3(0.45f, 0.38f, 0.3f), 0.35f), 0.14f);
@@ -551,7 +575,7 @@ void buildBoar(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, 
             const float x = static_cast<float>(side);
             h.sphere(vec3(0.07f * x, 0.02f, -0.17f) * k, 0.013f * k, solid(eye), false);
             h.ellipsoid(vec3(0.08f * x, 0.13f, -0.03f) * k, vec3(0.03f, 0.065f, 0.02f) * k, coat, true, rotZ(-0.4f * x));
-            if (male && !young) {
+            if (male && age == Age::Adult) {
                 const vec3 t0 = vec3(0.05f * x, -0.12f, -0.33f);
                 h.capsule(t0, t0 + vec3(0.03f * x, 0.06f, 0.02f), 0.011f, 0.005f, solid(tusk), false);
             }
@@ -571,21 +595,25 @@ void buildBoar(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, 
         }
     }
     d.offsetM[0] = vec3(0, bodyY * s, 0);
-    d.m.label = young ? sp.youngLabel : (male ? "Keiler" : "Bache");
+    d.m.label = (male ? "Keiler" : "Bache");
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Red fox (Vulpes vulpes): slender, orange-red coat (from yellowish to dark brick red), white throat, chest and tail
 // tip, black "stockings" and ear backs, long bushy tail; cubs grey-brown with short snouts.
 // ---------------------------------------------------------------------------------------------------------------
-void buildFox(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, u64 seed) {
+void buildFox(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    [[maybe_unused]] const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    [[maybe_unused]] const float headUp = young ? 1.25f : juv ? 1.08f : 1.0f; // young animals: big heads, short tails and wings
+    [[maybe_unused]] const float shorter = young ? 0.6f : juv ? 0.88f : 1.0f;
     const auto& a = sp.appearance;
     const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
-    const float s = rng.range(scaleRange.x, scaleRange.y) * (young ? sp.youngScale : 1.0f) * (male ? 1.05f : 0.95f);
-    const float headK = young ? 1.25f : 1.0f;
-    const float snoutK = young ? 0.6f : 1.0f;
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 1.05f : 0.95f);
+    const float headK = headUp;
+    const float snoutK = young ? 0.6f : juv ? 0.88f : 1.0f;
     Palette& pal = d.m.palette;
-    const vec3 furC = young ? pickColor(a, "cub", rng, 0.05f) : pickColor(a, "furs", rng, 0.06f);
+    const vec3 cubC = pickColor(a, "cub", rng, 0.05f);
+    const vec3 furC = young ? cubC : glm::mix(pickColor(a, "furs", rng, 0.06f), cubC, juv ? 0.35f : 0.0f);
     const u16 fur = pal.add(furC, 0.10f);
     const u16 furDark = pal.add(furC * 0.75f, 0.10f);
     const u16 white = pal.add(pickColor(a, "white", rng, 0.03f), 0.05f);
@@ -636,7 +664,7 @@ void buildFox(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, u
         }
     }
     {
-        Sculpt t(sp.modelVoxel, s, vec3(-0.1f, -0.25f, -0.05f), vec3(0.1f, 0.1f, 0.5f));
+        Sculpt t(sp.modelVoxel, s * shorter, vec3(-0.1f, -0.25f, -0.05f), vec3(0.1f, 0.1f, 0.5f));
         const vec3 pts[] = {{0, 0, 0}, {0, -0.04f, 0.14f}, {0, -0.1f, 0.28f}, {0, -0.14f, 0.4f}};
         const u64 hair = hashCombine(seed, 83);
         for (int i = 0; i + 1 < 4; ++i)
@@ -648,17 +676,20 @@ void buildFox(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, u
         d.add("tail", t.build(), 0, vec3(0, 0.03f, 0.26f) * s);
     }
     d.offsetM[0] = vec3(0, bodyY * s, 0);
-    d.m.label = young ? sp.youngLabel : (male ? "Rüde" : "Fähe");
+    d.m.label = (male ? "Rüde" : "Fähe");
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Tawny owl (Strix aluco): stocky, big round head without ear tufts, pale facial disc with a dark rim, large dark
 // eyes, mottled and streaked plumage in a rufous-brown and a grey morph. Uses the bird parts and poses.
 // ---------------------------------------------------------------------------------------------------------------
-void buildOwl(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, u64 seed) {
+void buildOwl(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    [[maybe_unused]] const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    [[maybe_unused]] const float headUp = young ? 1.25f : juv ? 1.08f : 1.0f; // young animals: big heads, short tails and wings
+    [[maybe_unused]] const float shorter = young ? 0.6f : juv ? 0.88f : 1.0f;
     const auto& a = sp.appearance;
     const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
-    const float s = rng.range(scaleRange.x, scaleRange.y) * (young ? sp.youngScale : 1.0f) * (male ? 0.95f : 1.05f);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 0.95f : 1.05f);
     Palette& pal = d.m.palette;
     const vec3 baseC = pickColor(a, "morphs", rng, 0.05f);
     const u16 plum = pal.add(baseC, 0.12f);
@@ -674,6 +705,7 @@ void buildOwl(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, u
     // Mottling: dark vertical streaks on the breast, pale spots on the back and wings.
     auto mottled = [&](vec3 p, bool front) -> u16 {
         if (young) return valueNoise3(p * 120.0f, st) > 0.35f ? plum : down; // fluffy fledgling
+        if (juv && valueNoise3(p * 70.0f, st + 7) > 0.35f) return down; // last tufts of down
         const float n = valueNoise3(vec3(p.x * 90.0f, p.y * 25.0f, p.z * 90.0f), st);
         if (front) return n > 0.45f ? dark : (n < -0.4f ? plum : light);
         const float m = valueNoise3(p * 110.0f, st + 1);
@@ -708,7 +740,7 @@ void buildOwl(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, u
     }
     for (int side = -1; side <= 1; side += 2) {
         const float x = static_cast<float>(side);
-        Sculpt w(sp.modelVoxel, s, vec3(-0.3f, -0.05f, -0.1f), vec3(0.3f, 0.05f, 0.12f));
+        Sculpt w(sp.modelVoxel, s * (young ? 0.65f : 1.0f), vec3(-0.3f, -0.05f, -0.1f), vec3(0.3f, 0.05f, 0.12f));
         w.ellipsoid(vec3(0.13f * x, 0, 0.02f), vec3(0.14f, 0.012f, 0.07f), [&](vec3 p) -> u16 {
             // Barred flight feathers towards the tip.
             if (std::abs(p.x) > 0.17f || p.z > 0.06f) return std::sin(std::abs(p.x) * 160.0f) > 0.3f ? dark : light;
@@ -717,7 +749,7 @@ void buildOwl(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, u
         d.add(side < 0 ? "wing_l" : "wing_r", w.build(), 0, vec3(0.07f * x, 0.035f, -0.01f) * s);
     }
     {
-        Sculpt t(sp.modelVoxel, s, vec3(-0.06f, -0.03f, -0.02f), vec3(0.06f, 0.04f, 0.12f));
+        Sculpt t(sp.modelVoxel, s * shorter, vec3(-0.06f, -0.03f, -0.02f), vec3(0.06f, 0.04f, 0.12f));
         t.fill(vec3(-0.05f, -0.01f, 0.0f), vec3(0.05f, 0.025f, 0.1f), [&](vec3 p) -> u16 {
             const float hw = 0.028f + p.z * 0.15f;
             return (std::abs(p.x) <= hw && std::abs(p.y - p.z * 0.1f) <= 0.006f) ? (std::sin(p.z * 220.0f) > 0.2f ? dark : plum) : u16(0);
@@ -734,19 +766,22 @@ void buildOwl(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, u
         }
         d.add("legs", l.build(), 0, vec3(0, -0.085f, 0.01f) * s);
     }
-    d.m.label = young ? sp.youngLabel : (male ? "Maennchen" : "Weibchen");
+    d.m.label = (male ? "Maennchen" : "Weibchen");
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Field cricket (Gryllus campestris): shiny black body, big head, golden-yellow wing bases, long antennae, strong
 // hind legs; males chirp by rubbing the forewings. Uses the frog parts (hops) and poses.
 // ---------------------------------------------------------------------------------------------------------------
-void buildCricket(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool /*young*/, u64 seed) {
+void buildCricket(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    [[maybe_unused]] const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    [[maybe_unused]] const float headUp = young ? 1.25f : juv ? 1.08f : 1.0f; // young animals: big heads, short tails and wings
+    [[maybe_unused]] const float shorter = young ? 0.6f : juv ? 0.88f : 1.0f;
     const auto& a = sp.appearance;
     const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
-    const float s = rng.range(scaleRange.x, scaleRange.y) * (male ? 0.95f : 1.05f);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 0.95f : 1.05f);
     Palette& pal = d.m.palette;
-    const u16 body = pal.add(pickColor(a, "body", rng, 0.08f), 0.10f);
+    const u16 body = pal.add(glm::mix(pickColor(a, "body", rng, 0.08f), hexToLinear("#6a5236"), young ? 0.6f : juv ? 0.3f : 0.0f), 0.10f); // nymphs paler
     const u16 wing = pal.add(pickColor(a, "wingBase", rng, 0.08f), 0.08f);
     const u16 leg = pal.add(pickColor(a, "legs", rng, 0.06f), 0.08f);
     (void)seed;
@@ -755,12 +790,12 @@ void buildCricket(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool /*yo
         Sculpt b(sp.modelVoxel, s, vec3(-0.03f), vec3(0.03f));
         b.ellipsoid(vec3(0, 0, 0.002f), vec3(0.0045f, 0.004f, 0.011f), solid(body));
         b.sphere(vec3(0, 0.0015f, -0.011f), 0.0045f, solid(body));                                   // head
-        b.ellipsoid(vec3(0, 0.003f, -0.002f), vec3(0.0042f, 0.0015f, 0.004f), solid(wing), false); // wing bases
+        if (!young) b.ellipsoid(vec3(0, 0.003f, -0.002f), vec3(0.0042f, 0.0015f, 0.004f) * (juv ? 0.6f : 1.0f), solid(wing), false); // wing bases (nymphs: none or pads)
         for (int side = -1; side <= 1; side += 2) {
             const float x = 0.002f * side;
             b.capsule(vec3(x, 0.003f, -0.014f), vec3(x * 6, 0.006f, -0.03f), 0.0005f, 0.0004f, solid(leg)); // antennae
         }
-        if (!male) b.capsule(vec3(0, 0, 0.012f), vec3(0, 0.001f, 0.024f), 0.0006f, 0.0005f, solid(leg)); // ovipositor
+        if (!male && age == Age::Adult) b.capsule(vec3(0, 0, 0.012f), vec3(0, 0.001f, 0.024f), 0.0006f, 0.0005f, solid(leg)); // ovipositor
         d.add("body", b.build(), -1, vec3(0, bodyY * s, 0));
     }
     for (int side = -1; side <= 1; side += 2) {
@@ -781,17 +816,20 @@ void buildCricket(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool /*yo
 // appearance – wood mouse with big ears and eyes, pointed snout and a tail as long as the body; bank vole rounder,
 // blunt snout, small ears half hidden in the fur, short tail, red-brown back. Young are greyer and smaller.
 // ---------------------------------------------------------------------------------------------------------------
-void buildMouse(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, u64 seed) {
+void buildMouse(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    [[maybe_unused]] const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    [[maybe_unused]] const float headUp = young ? 1.25f : juv ? 1.08f : 1.0f; // young animals: big heads, short tails and wings
+    [[maybe_unused]] const float shorter = young ? 0.6f : juv ? 0.88f : 1.0f;
     const auto& a = sp.appearance;
     const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
-    const float s = rng.range(scaleRange.x, scaleRange.y) * (young ? sp.youngScale : 1.0f) * (male ? 1.03f : 0.97f);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 1.03f : 0.97f);
     const float ear = a.value("ear", 1.0f) * rng.range(0.9f, 1.1f) * (young ? 1.15f : 1.0f);
     const float tailLen = a.value("tail", 1.0f) * rng.range(0.9f, 1.1f);
     const float snout = a.value("snout", 1.0f);
     const float round = a.value("round", 1.0f); // body plumpness (voles rounder)
     Palette& pal = d.m.palette;
     vec3 backC = pickColor(a, "backs", rng, 0.06f);
-    if (young) backC = glm::mix(backC, vec3(0.16f, 0.15f, 0.14f), 0.45f); // juveniles grey
+    backC = glm::mix(backC, vec3(0.16f, 0.15f, 0.14f), young ? 0.65f : juv ? 0.35f : 0.0f); // young ones grey
     const u16 back = pal.add(backC, 0.10f);
     const u16 backDark = pal.add(backC * 0.72f, 0.10f);
     const u16 flank = pal.add(glm::mix(backC, pickColor(a, "belly", rng, 0.03f), 0.35f), 0.08f);
@@ -813,7 +851,7 @@ void buildMouse(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young,
         d.add("body", b.build(), -1, vec3(0, bodyY * s, 0));
     }
     {
-        Sculpt h(sp.modelVoxel, s, vec3(-0.03f, -0.025f, -0.045f), vec3(0.03f, 0.035f, 0.02f));
+        Sculpt h(sp.modelVoxel, s * headUp, vec3(-0.03f, -0.025f, -0.045f), vec3(0.03f, 0.035f, 0.02f));
         auto headCol = [&](vec3 p) -> u16 { return p.y < -0.005f ? belly : coat(p); };
         h.ellipsoid(vec3(0, 0.003f, -0.01f), vec3(0.012f, 0.011f, 0.015f) * vec3(round, 1.0f, 1.0f), headCol);
         h.capsule(vec3(0, 0.001f, -0.018f), vec3(0, -0.002f, -0.018f - 0.012f * snout), 0.0085f, 0.004f, headCol);
@@ -830,7 +868,7 @@ void buildMouse(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young,
     {
         // Thin tail in a low curve behind, one voxel thick at the tip.
         const float L = 0.085f * tailLen;
-        Sculpt t(sp.modelVoxel, s, vec3(-0.05f, -0.03f, -0.01f), vec3(0.05f, 0.02f, 0.11f));
+        Sculpt t(sp.modelVoxel, s * shorter, vec3(-0.05f, -0.03f, -0.01f), vec3(0.05f, 0.02f, 0.11f));
         const vec3 pts[] = {{0, 0, 0}, {0, -0.01f, L * 0.35f}, {0.006f, -0.014f, L * 0.7f}, {0.014f, -0.012f, L}};
         // At least 0.75 model voxels thick, else the thin tail breaks up into dashes at the voxel size.
         const float rMin = 0.75f * sp.modelVoxel / s;
@@ -849,7 +887,7 @@ void buildMouse(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young,
         hl.capsule(vec3(0, -0.012f, 0.003f), vec3(0, -0.0135f, -0.009f), 0.0024f, 0.0018f, solid(pink)); // long hind foot
         d.add(side < 0 ? "leg_hl" : "leg_hr", hl.build(), 0, vec3(0.011f * x, -0.004f, 0.024f) * s);
     }
-    d.m.label = young ? sp.youngLabel : (male ? "Maennchen" : "Weibchen");
+    d.m.label = (male ? "Maennchen" : "Weibchen");
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -857,11 +895,14 @@ void buildMouse(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young,
 // pressed flat), large amber eyes high on the head, long hind legs, tail white below and black on top. Coat grizzled
 // grey- to rufous-brown, belly white; leverets smaller with shorter ears.
 // ---------------------------------------------------------------------------------------------------------------
-void buildHare(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, u64 seed) {
+void buildHare(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    [[maybe_unused]] const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    [[maybe_unused]] const float headUp = young ? 1.25f : juv ? 1.08f : 1.0f; // young animals: big heads, short tails and wings
+    [[maybe_unused]] const float shorter = young ? 0.6f : juv ? 0.88f : 1.0f;
     const auto& a = sp.appearance;
     const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
-    const float s = rng.range(scaleRange.x, scaleRange.y) * (young ? sp.youngScale : 1.0f) * (male ? 0.98f : 1.03f);
-    const float earK = rng.range(0.92f, 1.08f) * (young ? 0.85f : 1.0f);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 0.98f : 1.03f);
+    const float earK = rng.range(0.92f, 1.08f) * (young ? 0.7f : juv ? 0.9f : 1.0f);
     Palette& pal = d.m.palette;
     const vec3 furC = pickColor(a, "furs", rng, 0.05f);
     const u16 fur = pal.add(furC, 0.12f);
@@ -887,7 +928,7 @@ void buildHare(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, 
     }
     int head = -1;
     {
-        Sculpt h(sp.modelVoxel, s, vec3(-0.1f, -0.1f, -0.16f), vec3(0.1f, 0.1f, 0.08f));
+        Sculpt h(sp.modelVoxel, s * headUp, vec3(-0.1f, -0.1f, -0.16f), vec3(0.1f, 0.1f, 0.08f));
         auto headCol = [&](vec3 p) -> u16 { return p.y < -0.025f ? belly : coat(p); };
         h.ellipsoid(vec3(0, 0.0f, -0.045f), vec3(0.052f, 0.056f, 0.072f), headCol);
         h.ellipsoid(vec3(0, -0.012f, -0.105f), vec3(0.034f, 0.035f, 0.034f), [&](vec3 p) { return p.y < -0.02f ? belly : furLight; });
@@ -907,7 +948,7 @@ void buildHare(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, 
                         [&](vec3 p) { return p.y > L * 0.85f ? black : (std::abs(p.x) < 0.017f && p.z < -0.004f ? furLight : fur); }, true,
                         rotZ(-0.12f * x));
         }
-        d.add("ears", e.build(), head, vec3(0, 0.035f, -0.025f) * s);
+        d.add("ears", e.build(), head, vec3(0, 0.035f, -0.025f) * s * headUp);
     }
     {
         Sculpt t(sp.modelVoxel, s, vec3(-0.05f), vec3(0.05f));
@@ -926,7 +967,7 @@ void buildHare(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, 
         h.capsule(vec3(0, -0.195f, 0.065f), vec3(0, -0.2f, -0.06f), 0.016f, 0.013f, solid(furLight)); // long foot
         d.add(side < 0 ? "leg_hl" : "leg_hr", h.build(), 0, vec3(0.055f * x, -0.0f, 0.09f) * s);
     }
-    d.m.label = young ? sp.youngLabel : (male ? "Rammler" : "Haesin");
+    d.m.label = (male ? "Rammler" : "Haesin");
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -934,14 +975,17 @@ void buildHare(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, 
 // head with two black stripes from the nose over the eyes to the small white-rimmed ears; strong digging claws.
 // Quadruped parts and poses like the deer (heights scale with the body).
 // ---------------------------------------------------------------------------------------------------------------
-void buildBadger(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, u64 seed) {
+void buildBadger(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    [[maybe_unused]] const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    [[maybe_unused]] const float headUp = young ? 1.25f : juv ? 1.08f : 1.0f; // young animals: big heads, short tails and wings
+    [[maybe_unused]] const float shorter = young ? 0.6f : juv ? 0.88f : 1.0f;
     const auto& a = sp.appearance;
     const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
-    const float s = rng.range(scaleRange.x, scaleRange.y) * (young ? sp.youngScale : 1.0f) * (male ? 1.05f : 0.96f);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 1.05f : 0.96f);
     const float bulk = rng.range(0.92f, 1.1f) * (male ? 1.05f : 1.0f);
     const float stripeK = rng.range(0.75f, 1.2f); // stripe width
     Palette& pal = d.m.palette;
-    const vec3 greyC = pickColor(a, "greys", rng, 0.05f);
+    const vec3 greyC = glm::mix(pickColor(a, "greys", rng, 0.05f), vec3(0.55f, 0.52f, 0.5f), young ? 0.35f : 0.0f);
     const u16 grey = pal.add(greyC, 0.14f);
     const u16 greyDark = pal.add(greyC * 0.6f, 0.12f);
     const u16 greyLight = pal.add(glm::mix(greyC, vec3(0.8f), 0.35f), 0.10f);
@@ -964,7 +1008,7 @@ void buildBadger(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young
         d.add("body", b.build(), -1, vec3(0, bodyY * s, 0));
     }
     {
-        Sculpt h(sp.modelVoxel, s, vec3(-0.15f, -0.15f, -0.3f), vec3(0.15f, 0.15f, 0.1f));
+        Sculpt h(sp.modelVoxel, s * headUp, vec3(-0.15f, -0.15f, -0.3f), vec3(0.15f, 0.15f, 0.1f));
         auto headCol = [&](vec3 p) -> u16 {
             const float ax = std::abs(p.x);
             // Two black stripes from the snout over the eyes to the ears, white in between and on the cheeks.
@@ -994,7 +1038,7 @@ void buildBadger(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young
             d.add(front ? (side < 0 ? "leg_fl" : "leg_fr") : (side < 0 ? "leg_hl" : "leg_hr"), l.build(), 0, off * s);
         }
     }
-    d.m.label = young ? sp.youngLabel : (male ? "Rüde" : "Fähe");
+    d.m.label = (male ? "Rüde" : "Fähe");
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1002,14 +1046,17 @@ void buildBadger(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young
 // blue, black-barred patch on the wing coverts, streaked crown (raised crest when alarmed – head part), black moustache,
 // pale eye. Parts like the robin (bird poses), about 2.3 times as large.
 // ---------------------------------------------------------------------------------------------------------------
-void buildJay(Draft& d, const SpeciesDef& sp, Rng& rng, bool /*male*/, bool young, u64 seed) {
+void buildJay(Draft& d, const SpeciesDef& sp, Rng& rng, bool /*male*/, Age age, u64 seed) {
+    [[maybe_unused]] const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    [[maybe_unused]] const float headUp = young ? 1.25f : juv ? 1.08f : 1.0f; // young animals: big heads, short tails and wings
+    [[maybe_unused]] const float shorter = young ? 0.6f : juv ? 0.88f : 1.0f;
     const auto& a = sp.appearance;
     const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
-    const float s = rng.range(scaleRange.x, scaleRange.y) * (young ? sp.youngScale : 1.0f);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age);
     const float k = 2.3f; // robin -> jay
     const float blueW = rng.range(0.75f, 1.25f); // width of the blue wing patch
     Palette& pal = d.m.palette;
-    const vec3 bodyC = pickColor(a, "body", rng, 0.05f);
+    const vec3 bodyC = glm::mix(pickColor(a, "body", rng, 0.05f), vec3(0.24f, 0.2f, 0.18f), young ? 0.4f : juv ? 0.15f : 0.0f);
     const u16 body = pal.add(bodyC, 0.07f);
     const u16 bodyDark = pal.add(bodyC * 0.8f, 0.07f);
     const u16 white = pal.add(pickColor(a, "white", rng, 0.02f), 0.03f);
@@ -1031,7 +1078,7 @@ void buildJay(Draft& d, const SpeciesDef& sp, Rng& rng, bool /*male*/, bool youn
         d.add("body", b.build(), -1, vec3(0, bodyY * s, 0));
     }
     {
-        Sculpt h(sp.modelVoxel, s, vec3(-0.05f * k), vec3(0.05f * k));
+        Sculpt h(sp.modelVoxel, s * headUp, vec3(-0.05f * k), vec3(0.05f * k));
         h.sphere(vec3(0, 0.018f, -0.012f) * k, 0.021f * k, [&](vec3 p) -> u16 {
             const vec3 q = p / k;
             if (q.y > 0.028f) return hashToFloat(hash3(static_cast<i64>(p.x * 300), static_cast<i64>(p.z * 300), 0, cs)) > 0.6f ? black : crown;
@@ -1040,7 +1087,7 @@ void buildJay(Draft& d, const SpeciesDef& sp, Rng& rng, bool /*male*/, bool youn
             return body;
         });
         // Crest feathers on the back of the crown.
-        h.ellipsoid(vec3(0, 0.038f, -0.004f) * k, vec3(0.009f, 0.006f, 0.014f) * k, solid(crown), true, rotX(-0.5f));
+        if (!young) h.ellipsoid(vec3(0, 0.038f, -0.004f) * k, vec3(0.009f, 0.006f, 0.014f) * k, solid(crown), true, rotX(-0.5f));
         for (int side = -1; side <= 1; side += 2) {
             h.sphere(vec3(0.0135f * side, 0.021f, -0.022f) * k, 0.0045f * k, solid(eye), false);
             h.sphere(vec3(0.0165f * side, 0.021f, -0.023f) * k, 0.002f * k, solid(black), false);
@@ -1050,7 +1097,7 @@ void buildJay(Draft& d, const SpeciesDef& sp, Rng& rng, bool /*male*/, bool youn
     }
     for (int side = -1; side <= 1; side += 2) {
         const float x = static_cast<float>(side);
-        Sculpt w(sp.modelVoxel, s, vec3(-0.12f * k, -0.02f * k, -0.05f * k), vec3(0.12f * k, 0.02f * k, 0.06f * k));
+        Sculpt w(sp.modelVoxel, s * (young ? 0.75f : 1.0f), vec3(-0.12f * k, -0.02f * k, -0.05f * k), vec3(0.12f * k, 0.02f * k, 0.06f * k));
         w.ellipsoid(vec3(0.04f * x, 0, 0.01f) * k, vec3(0.045f, 0.0055f, 0.026f) * k, [&](vec3 p) -> u16 {
             const vec3 q = p / k;
             const float out = std::abs(q.x);
@@ -1065,7 +1112,7 @@ void buildJay(Draft& d, const SpeciesDef& sp, Rng& rng, bool /*male*/, bool youn
         d.add(side < 0 ? "wing_l" : "wing_r", w.build(), 0, vec3(0.027f * x, 0.012f, -0.01f) * k * s);
     }
     {
-        Sculpt t(sp.modelVoxel, s, vec3(-0.03f, -0.02f, -0.01f) * k, vec3(0.03f, 0.03f, 0.075f) * k);
+        Sculpt t(sp.modelVoxel, s * (young ? 0.5f : 1.0f), vec3(-0.03f, -0.02f, -0.01f) * k, vec3(0.03f, 0.03f, 0.075f) * k);
         t.fill(vec3(-0.02f, -0.006f, 0.0f) * k, vec3(0.02f, 0.012f, 0.065f) * k, [&](vec3 p) -> u16 {
             const vec3 q = p / k;
             const float hw = 0.009f + q.z * 0.08f;
@@ -1083,7 +1130,7 @@ void buildJay(Draft& d, const SpeciesDef& sp, Rng& rng, bool /*male*/, bool youn
         }
         d.add("legs", l.build(), 0, vec3(0, -0.022f, 0.004f) * k * s);
     }
-    d.m.label = young ? sp.youngLabel : "Altvogel";
+    d.m.label = "Altvogel";
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1093,6 +1140,7 @@ void buildJay(Draft& d, const SpeciesDef& sp, Rng& rng, bool /*male*/, bool youn
 struct BirdShape {
     float k = 1.0f;          // robin -> this bird
     vec3 bodyR{0.031f, 0.033f, 0.049f};
+    float headSize = 1.0f;
     float wingLen = 1.0f;    // wing span factor
     float tailLen = 1.0f, tailWidth = 1.0f;
     float beakLen = 1.0f, beakThick = 1.0f, beakHook = 0.0f;
@@ -1109,7 +1157,7 @@ void buildBirdShape(Draft& d, const SpeciesDef& sp, float s, const BirdShape& b)
         d.add("body", sc.build(), -1, vec3(0, bodyY * s, 0));
     }
     {
-        Sculpt h(sp.modelVoxel, s, vec3(-0.06f * k), vec3(0.06f * k));
+        Sculpt h(sp.modelVoxel, s * b.headSize, vec3(-0.06f * k), vec3(0.06f * k));
         h.sphere(vec3(0, 0.018f, -0.012f) * k, 0.021f * k, [&](vec3 p) { return b.head(p / k); });
         for (int side = -1; side <= 1; side += 2) h.sphere(vec3(0.0135f * side, 0.021f, -0.022f) * k, 0.0045f * k, solid(b.eye), false);
         const vec3 tip = vec3(0, 0.014f - 0.004f * b.beakHook, -0.03f - 0.016f * b.beakLen) * k;
@@ -1153,10 +1201,14 @@ void buildBirdShape(Draft& d, const SpeciesDef& sp, float s, const BirdShape& b)
 // Great spotted woodpecker (Dendrocopos major): black back with big white shoulder patches, white-barred black wings,
 // white cheeks framed by a black stripe, buff-white underside, red vent; males with a red nape patch, juveniles with
 // a red crown. Long chisel beak, stiff black tail as a prop.
-void buildWoodpecker(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, u64 seed) {
+void buildWoodpecker(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    [[maybe_unused]] const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    [[maybe_unused]] const float headUp = young ? 1.25f : juv ? 1.08f : 1.0f; // young animals: big heads, short tails and wings
+    [[maybe_unused]] const float shorter = young ? 0.6f : juv ? 0.88f : 1.0f;
     const auto& a = sp.appearance;
     const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
-    const float s = rng.range(scaleRange.x, scaleRange.y);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age);
+    const bool imm = age != Age::Adult;
     Palette& pal = d.m.palette;
     const u16 black = pal.add(pickColor(a, "black", rng, 0.03f), 0.04f);
     const u16 white = pal.add(pickColor(a, "white", rng, 0.03f), 0.03f);
@@ -1166,9 +1218,11 @@ void buildWoodpecker(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool y
     BirdShape b;
     b.k = 1.6f;
     b.bodyR = vec3(0.028f, 0.031f, 0.052f);
-    b.beakLen = 1.5f;
+    b.headSize = headUp;
+    b.beakLen = young ? 0.9f : 1.5f;
     b.beakThick = 1.15f;
-    b.tailLen = 1.1f;
+    b.tailLen = 1.1f * shorter;
+    b.wingLen = young ? 0.75f : 1.0f;
     b.beak = pal.add(pickColor(a, "beak", rng, 0.03f), 0.03f);
     b.eye = pal.add(pickColor(a, "eye", rng, 0.03f), 0.02f);
     b.legs = pal.add(pickColor(a, "legs", rng, 0.04f), 0.04f);
@@ -1177,40 +1231,44 @@ void buildWoodpecker(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool y
         if (q.z > 0.02f && q.y < -0.01f) return red;                                                                     // vent
         return under;
     };
-    b.head = [&, male, young](vec3 q) -> u16 {
-        if (q.y > 0.03f) return young ? red : black;                       // crown
-        if (q.y > 0.022f && q.z > 0.0f) return (male && !young) ? red : black; // nape
+    b.head = [&, male, imm](vec3 q) -> u16 {
+        if (q.y > 0.03f) return imm ? red : black;                       // crown
+        if (q.y > 0.022f && q.z > 0.0f) return (male && !imm) ? red : black; // nape
         if (q.z < -0.012f && q.y < 0.026f && q.y > 0.006f) return std::abs(q.x) > 0.012f && q.y < 0.014f ? black : white; // cheek, moustache
         return q.y < 0.01f ? under : black;
     };
     b.wing = [&](vec3 q) -> u16 { return std::fmod(std::abs(q.x) * 700.0f + q.z * 300.0f, 3.0f) < 0.9f && std::abs(q.x) > 0.03f ? white : black; };
     b.tail = [&](vec3) -> u16 { return black; };
     buildBirdShape(d, sp, s, b);
-    d.m.label = young ? sp.youngLabel : (male ? "Maennchen" : "Weibchen");
+    d.m.label = (male ? "Maennchen" : "Weibchen");
 }
 
 // Common buzzard (Buteo buteo): broad wings, short banded tail, hooked beak with yellow cere and yellow feet; plumage
 // very variable from almost white to dark brown, mostly brown with a pale band across the breast.
-void buildBuzzard(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, u64 seed) {
+void buildBuzzard(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    [[maybe_unused]] const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    [[maybe_unused]] const float headUp = young ? 1.25f : juv ? 1.08f : 1.0f; // young animals: big heads, short tails and wings
+    [[maybe_unused]] const float shorter = young ? 0.6f : juv ? 0.88f : 1.0f;
     const auto& a = sp.appearance;
     const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
-    const float s = rng.range(scaleRange.x, scaleRange.y) * (male ? 0.93f : 1.05f) * (young ? sp.youngScale : 1.0f);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * (male ? 0.93f : 1.05f) * sp.ageScale(age);
     Palette& pal = d.m.palette;
     const float pale = rng.uniform(); // morph: 0 dark .. 1 pale
     const vec3 darkC = pickColor(a, "brown", rng, 0.05f);
     const vec3 lightC = pickColor(a, "pale", rng, 0.03f);
-    const vec3 mainC = glm::mix(darkC, lightC, pale * pale * 0.8f);
+    const vec3 mainC = young ? glm::mix(lightC, vec3(0.5f, 0.48f, 0.46f), 0.3f) : glm::mix(darkC, lightC, pale * pale * 0.8f); // chick: pale down
     const u16 main = pal.add(mainC, 0.10f);
     const u16 dark = pal.add(mainC * 0.6f, 0.08f);
     const u16 light = pal.add(glm::mix(mainC, lightC, 0.7f), 0.07f);
-    const u16 band = pal.add(glm::mix(lightC, mainC, 0.2f), 0.06f);
+    const u16 band = pal.add(glm::mix(lightC, mainC, juv ? 0.75f : 0.2f), 0.06f); // juveniles: streaked, no clear band
     const u16 cere = pal.add(pickColor(a, "yellow", rng, 0.04f), 0.04f);
     const u64 fs = hashCombine(seed, 131);
     BirdShape b;
     b.k = 3.6f;
     b.bodyR = vec3(0.033f, 0.034f, 0.05f);
-    b.wingLen = 1.45f;
-    b.tailLen = 0.85f;
+    b.headSize = headUp;
+    b.wingLen = young ? 0.75f : 1.45f;
+    b.tailLen = 0.85f * shorter;
     b.tailWidth = 1.2f;
     b.beakLen = 0.65f;
     b.beakThick = 1.2f;
@@ -1235,7 +1293,7 @@ void buildBuzzard(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool youn
     };
     b.tail = [&](vec3 q) -> u16 { return std::fmod(q.z * 200.0f, 1.0f) < 0.3f ? dark : main; }; // barred
     buildBirdShape(d, sp, s, b);
-    d.m.label = young ? sp.youngLabel : (male ? "Terzel" : "Weibchen");
+    d.m.label = (male ? "Terzel" : "Weibchen");
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1243,11 +1301,14 @@ void buildBuzzard(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool youn
 // bottle-green head, white collar, chestnut breast, grey flanks and black rump; duck mottled brown with a dark eye
 // stripe; both with the blue, white-edged wing patch. Ducklings yellow below, dark brown above. Bird parts and poses.
 // ---------------------------------------------------------------------------------------------------------------
-void buildDuck(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, u64 seed) {
+void buildDuck(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    [[maybe_unused]] const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    [[maybe_unused]] const float headUp = young ? 1.25f : juv ? 1.08f : 1.0f; // young animals: big heads, short tails and wings
+    [[maybe_unused]] const float shorter = young ? 0.6f : juv ? 0.88f : 1.0f;
     const auto& a = sp.appearance;
     const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
-    const float s = rng.range(scaleRange.x, scaleRange.y) * (young ? sp.youngScale : 1.0f) * (male ? 1.03f : 0.96f);
-    const bool drake = male && !young;
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 1.03f : 0.96f);
+    const bool drake = male && age == Age::Adult;
     Palette& pal = d.m.palette;
     const vec3 brownC = pickColor(a, "brown", rng, 0.06f);
     const u16 brown = pal.add(brownC, 0.10f);
@@ -1285,8 +1346,8 @@ void buildDuck(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, 
         d.add("body", b.build(), -1, vec3(0, bodyY * s, 0));
     }
     {
-        const float big = young ? 1.35f : 1.0f; // ducklings: big heads, short necks
-        const float neck = young ? 0.55f : 1.0f;
+        const float big = young ? 1.35f : juv ? 1.08f : 1.0f; // ducklings: big heads, short necks
+        const float neck = young ? 0.55f : juv ? 0.85f : 1.0f;
         const vec3 top = vec3(0, 0.125f * neck, -0.03f);
         Sculpt h(sp.modelVoxel, s, vec3(-0.07f, -0.06f, -0.17f), vec3(0.07f, 0.23f, 0.06f));
         auto neckCol = [&](vec3 p) -> u16 {
@@ -1310,7 +1371,7 @@ void buildDuck(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, 
     }
     for (int side = -1; side <= 1; side += 2) {
         const float x = static_cast<float>(side);
-        const float L = young ? 0.35f : 1.0f; // ducklings: stubs
+        const float L = young ? 0.35f : juv ? 0.7f : 1.0f; // ducklings: stubs
         Sculpt w(sp.modelVoxel, s, vec3(-0.32f, -0.03f, -0.09f), vec3(0.32f, 0.03f, 0.12f));
         w.ellipsoid(vec3(0.13f * x * L, 0, 0.015f), vec3(0.145f * L, 0.013f, 0.06f), [&](vec3 p) -> u16 {
             if (young) return downDark;
@@ -1338,7 +1399,7 @@ void buildDuck(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, bool young, 
         }
         d.add("legs", l.build(), 0, vec3(0, -0.056f, 0.03f) * s);
     }
-    d.m.label = young ? sp.youngLabel : (male ? "Erpel" : "Ente");
+    d.m.label = (male ? "Erpel" : "Ente");
 }
 
 void finish(Draft& d, const SpeciesDef& sp) {
@@ -1386,38 +1447,38 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
     u64 idHash = 1469598103934665603ull; // FNV-1a: the same on every compiler (std::hash is not)
     for (const char ch : sp.id) idHash = (idHash ^ static_cast<u8>(ch)) * 1099511628211ull;
     const u64 base = hashCombine(seed, idHash);
-    auto make = [&](int sexIndex, bool young, int v) {
+    auto make = [&](int sexIndex, Age age, int v) {
         Draft d;
-        const u64 vs = hashCombine(hashCombine(base, static_cast<u64>(sexIndex * 2 + (young ? 1 : 0))), static_cast<u64>(v));
+        const u64 vs = hashCombine(hashCombine(base, static_cast<u64>(sexIndex * 2 + (age == Age::Baby ? 1 : age == Age::Juvenile ? 100 : 0))), static_cast<u64>(v));
         Rng rng(vs);
         const bool male = sp.sexes[sexIndex].id == "male";
-        if (sp.body == "deer") buildDeer(d, sp, rng, male, young, vs);
-        else if (sp.body == "bird") buildBird(d, sp, rng, male, young, vs);
-        else if (sp.body == "frog") buildFrog(d, sp, rng, male, young, vs);
-        else if (sp.body == "squirrel") buildSquirrel(d, sp, rng, male, young, vs);
-        else if (sp.body == "owl") buildOwl(d, sp, rng, male, young, vs);
-        else if (sp.body == "boar") buildBoar(d, sp, rng, male, young, vs);
-        else if (sp.body == "fox") buildFox(d, sp, rng, male, young, vs);
-        else if (sp.body == "cricket") buildCricket(d, sp, rng, male, young, vs);
-        else if (sp.body == "mouse") buildMouse(d, sp, rng, male, young, vs);
-        else if (sp.body == "hare") buildHare(d, sp, rng, male, young, vs);
-        else if (sp.body == "jay") buildJay(d, sp, rng, male, young, vs);
-        else if (sp.body == "woodpecker") buildWoodpecker(d, sp, rng, male, young, vs);
-        else if (sp.body == "buzzard") buildBuzzard(d, sp, rng, male, young, vs);
-        else if (sp.body == "duck") buildDuck(d, sp, rng, male, young, vs);
-        else if (sp.body == "badger") buildBadger(d, sp, rng, male, young, vs);
+        if (sp.body == "deer") buildDeer(d, sp, rng, male, age, vs);
+        else if (sp.body == "bird") buildBird(d, sp, rng, male, age, vs);
+        else if (sp.body == "frog") buildFrog(d, sp, rng, male, age, vs);
+        else if (sp.body == "squirrel") buildSquirrel(d, sp, rng, male, age, vs);
+        else if (sp.body == "owl") buildOwl(d, sp, rng, male, age, vs);
+        else if (sp.body == "boar") buildBoar(d, sp, rng, male, age, vs);
+        else if (sp.body == "fox") buildFox(d, sp, rng, male, age, vs);
+        else if (sp.body == "cricket") buildCricket(d, sp, rng, male, age, vs);
+        else if (sp.body == "mouse") buildMouse(d, sp, rng, male, age, vs);
+        else if (sp.body == "hare") buildHare(d, sp, rng, male, age, vs);
+        else if (sp.body == "jay") buildJay(d, sp, rng, male, age, vs);
+        else if (sp.body == "woodpecker") buildWoodpecker(d, sp, rng, male, age, vs);
+        else if (sp.body == "buzzard") buildBuzzard(d, sp, rng, male, age, vs);
+        else if (sp.body == "duck") buildDuck(d, sp, rng, male, age, vs);
+        else if (sp.body == "badger") buildBadger(d, sp, rng, male, age, vs);
         else throw std::runtime_error("creatures.json: unbekannter Koerperbau '" + sp.body + "' bei " + sp.id);
         d.m.sexIndex = sexIndex;
-        d.m.young = young;
+        d.m.age = age;
+        if (age != Age::Adult) d.m.label = sp.ageDef(age).label;
         finish(d, sp);
         out.push_back(std::move(d.m));
     };
     for (int sx = 0; sx < static_cast<int>(sp.sexes.size()); ++sx)
-        for (int v = 0; v < sp.variants; ++v) make(sx, false, v);
-    if (sp.youngShare > 0.0f) {
-        const int nYoung = std::max(2, sp.variants / 3);
-        for (int v = 0; v < nYoung; ++v) make(v % static_cast<int>(sp.sexes.size()), true, v);
-    }
+        for (int v = 0; v < sp.variants; ++v) make(sx, Age::Adult, v);
+    const int nYoung = std::max(2, sp.variants / 3);
+    for (const Age age : {Age::Baby, Age::Juvenile})
+        for (int v = 0; v < nYoung; ++v) make(v % static_cast<int>(sp.sexes.size()), age, v);
     return out;
 }
 
