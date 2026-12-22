@@ -279,6 +279,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [x] Regenbogen, Lichtringe und Nebensonnen (D-W28)
   - [x] Geräusche auf und unter Eis: Knacken, Einbrechen, singende Seen (D-W29)
   - [x] Fahnenwolken im Lee, Wolkenbänder an Flanken, dunklerer Himmel in dünner Luft (D-W31)
+  - [x] Wind im Gelände: Grate, Windschatten, Täler; Schneetreiben am Boden (D-W34)
 - [x] C Jahreszeiten je Ort (Wetter)
   - [x] C1 Wettersimulation nach dem Klima am Spieler: Temperatur, Jahresgang, Niederschlag, Breite für die Sonne,
         Südhalbkugel, Tropen mit Regen-/Trockenzeit, Fronten nach Windgürtel, echter Temperaturgradient (D-W19)
@@ -356,7 +357,11 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Nachtschwärmer: Zwergfledermaus und Glühwürmchen als Luftschwärme (D-C26)
 - [x] Blütenbesucher: Honigbiene und Erdhummel fliegen Blüten an und kehren ins Nest zurück (D-C27)
 - [x] Falter: Zitronenfalter und Tagpfauenauge, Raupen auf Pflanzen (D-C28)
-- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 4–5: Ameisen; Wolf, Luchs; weitere Zugvögel)
+- [x] Große Räuber: Wolf mit Rudeljagd (Treiber, Flankierer, Riss), Luchs mit Ansitz (D-C29)
+- [x] Meeressäuger: Schweinswal, Großer Tümmler, Buckelwal mit Atembögen, Sprüngen und Blas (D-C30)
+- [x] Große Wale und Haie: Blauwal, Finnwal, Pottwal, Orca, Riesenhai, Weißer Hai, Blauhai (D-C31)
+- [ ] Weitere Meerestiere: Rochen, Quallen, Kraken, Riesenkalmar, Urhai, Seeschlange (`docs/CREATURES_PLAN.md`, Meer)
+- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Ameisen, weitere Zugvögel; Wanderungen der Wölfe über D10)
 - [x] Tiere auf Eis: Enten, Biber, Otter und Ufertiere bei zugefrorenem Wasser (`World::isIce`, D-W25, D-C22)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
 - [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)
@@ -376,7 +381,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       Bauen; Gegenstände als Daten (`assets/items.json`) (D-P2)
 - [x] Interaktionstaste E und Schnittstelle für benutzbare Objekte (ECS `Usable` + Anbieter), Hervorhebung und Hinweis;
       Tastenbelegung nach Aktionen in `assets/input.json` (D-P3)
-- [ ] Restliche Tasten nach `input.json`, Gamepad (SDL3)
+- [x] Alle Spielertasten als Aktionen je Spielerentität nach `input.json`, Gamepad (SDL3) (D-P7, D28)
 - [x] Portalschreine, Teil player (D-P5): Netz (Erwecken zu Fuß, Urpaar, Sockel, beidseitige Verbindungen), Menü mit
       Zielen und Steinen, lose Steine aufheben, Kompass im Inventar, Reise mit Blende und Nachladen; Platzhalter `shrine test`
 - [ ] Portalschreine: echte Schreine und Steinfundorte von worldgen/caves/underwater über `ShrineSource`; Warp und

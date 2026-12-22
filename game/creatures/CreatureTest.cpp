@@ -300,6 +300,9 @@ int runCreatureTest(const LaunchOptions& options) {
     if (creatures.fishTaken() > 0) log::info("  Fische gefangen: {}", creatures.fishTaken());
     if (creatures.flowerVisits() > 0 || creatures.nestReturns() > 0)
         log::info("  Bluetenbesuche: {}, zurueck im Nest: {}", creatures.flowerVisits(), creatures.nestReturns());
+    if (creatures.packKills() > 0 || creatures.brokeFree() > 0)
+        log::info("  Rudeljagd: {} Risse, {} grosse Tiere losgerissen", creatures.packKills(), creatures.brokeFree());
+    if (creatures.breaths() > 0) log::info("  Meeressaeuger: {}x aufgetaucht, {} Spruenge", creatures.breaths(), creatures.seaLeaps());
     if (creatures.departures() > 0) log::info("  Zugvoegel: {} abgezogen", creatures.departures());
     if (creatures.warnCalls() > 0)
         log::info("  Warnrufe: {} Frames mit Rufer, {}x Alarm bei Zuhörern ausgelöst", creatures.warnCalls(), creatures.warnHeard());

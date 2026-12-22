@@ -241,7 +241,7 @@ int writeCreatureCatalog(const std::filesystem::path& dir, const std::string& fi
             kinds.push_back(PoseKind::Jump);
             kinds.push_back(PoseKind::Swim);
         }
-        if (sp.body == "deer" || sp.body == "boar" || sp.body == "fox") kinds.push_back(PoseKind::Jump);
+        if (sp.body == "deer" || sp.body == "boar" || sp.body == "fox" || sp.body == "wolf" || sp.body == "lynx") kinds.push_back(PoseKind::Jump);
         if (sp.mudDistance > 0) kinds.push_back(PoseKind::Wallow);
         if (sp.body == "hedgehog") kinds.push_back(PoseKind::Curl);
         if (std::any_of(sp.actions.begin(), sp.actions.end(), [](const ActionDef& a) { return a.type == ActionType::Spar; })) kinds.push_back(PoseKind::Spar);
@@ -279,7 +279,7 @@ int writeCreatureCatalog(const std::filesystem::path& dir, const std::string& fi
         const std::string poseFile = (dir / (sp.id + "_poses.bmp")).string();
         renderSheet(poses, sp.modelVoxel, poseFile, static_cast<int>(kinds.size()));
         log::info("Creature catalog: {} (Posen je Zeile: Stehen, Gehen, Rennen, Fressen, Sichern, Ruhen, Rufen{}{})", poseFile,
-                  sp.body == "otter" ? ", Schwimmen, Rutschen" : sp.locomotor == Locomotor::Swimmer ? ", Schwimmen, Kellenschlag" : sp.swims ? ", Fliegen, Schwimmen, Gruendeln" : sp.wades ? ", Fliegen, Zustossen" : sp.locomotor == Locomotor::Bird ? ", Fliegen" : (sp.body == "frog" || sp.body == "cricket") ? ", Sprung, Schwimmen" : (sp.body == "deer" || sp.body == "boar" || sp.body == "fox") ? ", Sprung" : "",
+                  sp.body == "otter" ? ", Schwimmen, Rutschen" : sp.locomotor == Locomotor::Swimmer ? ", Schwimmen, Kellenschlag" : sp.swims ? ", Fliegen, Schwimmen, Gruendeln" : sp.wades ? ", Fliegen, Zustossen" : sp.locomotor == Locomotor::Bird ? ", Fliegen" : (sp.body == "frog" || sp.body == "cricket") ? ", Sprung, Schwimmen" : (sp.body == "deer" || sp.body == "boar" || sp.body == "fox" || sp.body == "wolf" || sp.body == "lynx") ? ", Sprung" : "",
                   sp.mudDistance > 0 ? ", Suhlen" : "");
     }
     return 0;

@@ -70,6 +70,12 @@ void Sky::load(const nlohmann::json& j) {
         poleElevation_ = latitude_; // the celestial pole stands as high as the latitude
     }
     if (j.contains("wind")) wind_.load(j.at("wind"));
+    if (j.contains("snowDrift")) {
+        const auto& d = j.at("snowDrift");
+        snowDriftStrength = std::clamp(d.value("strength", snowDriftStrength), 0.0f, 5.0f);
+        if (d.contains("wind")) snowDriftWind_ = vec2(d.at("wind").at(0).get<float>(), d.at("wind").at(1).get<float>());
+        snowDriftHeight_ = std::clamp(d.value("height", snowDriftHeight_), 0.05f, 3.0f);
+    }
     if (j.contains("aurora")) auroraSettings.load(j.at("aurora"));
     if (j.contains("optics")) {
         const auto& o = j.at("optics");
@@ -270,6 +276,8 @@ void Sky::update(float dt, float hour, const AtmosphereState& w) {
     auroraLatitude_ = std::abs(auroraLatitude_ - lat) > 4.0f ? lat : auroraLatitude_ + (lat - auroraLatitude_) * std::min(dt * 0.1f, 1.0f);
     const vec2 wind = windVector(w);
     wind_.update(freezeDrift ? 0.0f : dt, w); // gusts stand still in scripts (identical images), like the clouds
+    const vec2 windHere = wind_.localMean(observer_); // bent by the terrain (D-W34): carries rain and snow
+    snowRun_ = glm::mod(snowRun_ + windHere * dt, vec2(1.0e5f));
     // Interaction map window (256 texels) around the observer; the shader clears texels that enter it.
     frameDt_ = std::clamp(dt, 0.0f, 0.25f);
     // Cloud map (D-W12): after a jump of the camera the old directions show the wrong clouds, after a jump of the sun
@@ -308,8 +316,8 @@ void Sky::update(float dt, float hour, const AtmosphereState& w) {
 
     // Precipitation particles move with the fall velocity (rain drops take up part of the wind, snow all of it).
     // Offsets in cells, wrapped to a multiple of the shader's hash period (PRECIP_PERIOD in weather.glsl).
-    rainVelocity_ = vec3(wind.x * precip_.rainWind, -precip_.rainSpeed, wind.y * precip_.rainWind);
-    const vec3 snowVelocity(wind.x * precip_.snowWind, -precip_.snowSpeed, wind.y * precip_.snowWind);
+    rainVelocity_ = vec3(windHere.x * precip_.rainWind, -precip_.rainSpeed, windHere.y * precip_.rainWind);
+    const vec3 snowVelocity(windHere.x * precip_.snowWind, -precip_.snowSpeed, windHere.y * precip_.snowWind);
     constexpr float PERIOD = 1024.0f;
     rainOffset_ = glm::mod(rainOffset_ + rainVelocity_ * dt / precip_.rainCell, vec3(PERIOD));
     // Snow flakes also drift slowly in gusts: the wobble is added per flake in the shader.
@@ -535,6 +543,8 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     // Rainbows and halos (D-W28). Diamond dust: hard frost near the ground, humid, calm air without fog.
     const float cold = w.temperature - w.lapseRate * (ground_ - datum_);
     const float dust = smoothstep(-8.0f, -15.0f, cold) * smoothstep(0.5f, 0.75f, w.humidity) * smoothstep(6.0f, 2.0f, w.windSpeed);
+    // Blowing snow (D-W34): dry, loose snow of some depth; where the wind is strong enough, the shader decides.
+    a.snowDrift = vec4(snowRun_, snowDriftStrength * smoothstep(0.02f, 0.08f, snowDepth_) * smoothstep(0.5f, -2.0f, cold), snowDriftHeight_);
     a.optics = vec4(rainbowStrength, haloStrength, diamondDust * dust, place_.dew);
     // Ice and hoarfrost (D-W25).
     float any = 0.0f;
@@ -558,6 +568,11 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.lightning = vec4(rel.x, rel.y, rel.z, flash_);
     a.windMean = wind_.uniformMean();
     a.windGusts = wind_.uniformGusts();
+    const TerrainWind& tw = wind_.terrain;
+    a.windGrid = vec4(vec2(tw.corner()), tw.active() ? 1.0f / TerrainWind::CELL : 0.0f, 0.0f);
+    a.windHere = vec4(wind_.localMean(observer_), snowDriftWind_);
+    static_assert(sizeof(a.windPoints) == sizeof(tw.packed()));
+    std::memcpy(a.windPoints, tw.packed().data(), sizeof(a.windPoints));
 
     // Snow line (D-W9): above the freezing level of the last days the ground keeps snow.
     a.climate = vec4(w.snowLine + datum_, precip_.snowLineWidth, w.snowLineCover, w.humidity);

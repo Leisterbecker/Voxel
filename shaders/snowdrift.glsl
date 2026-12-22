@@ -1,0 +1,44 @@
+// Blowing snow over the ground (D-W34), for composite.comp. The wind that carries it: windAt (weather.glsl).
+
+// Blowing snow (D-W34): in strong wind loose snow runs over the ground in low streaks. Coverage (0..1) in front of a
+// surface point at distance t: a few steps back along the ray through a layer A.snowDrift.w high.
+float snowDriftCover(vec3 rd, float t) {
+    vec3 end = cameraWorldMeters() + rd * t;
+    vec3 wind = windAt(end); // incl. gusts: the streaks come and go with them
+    float force = smoothstep(A.windHere.z, A.windHere.w, length(wind.xz)) * A.snowDrift.z;
+    if (force <= 1e-3) return 0.0;
+    float high = A.snowDrift.w;
+    float path = min(min(high / max(-rd.y, 0.05), 6.0), t); // through the layer (m)
+    vec2 dir = normalize(wind.xz + vec2(1e-4, 0.0));
+    float lit = precipExposure(end + vec3(0.0, 0.05, 0.0));
+    if (lit <= 1e-3) return 0.0;
+    float tau = 0.0;
+    for (int i = 0; i < 4; ++i) {
+        float s = path * (float(i) + 0.5) / 4.0;
+        vec3 p = end - rd * s;
+        float up = clamp(s * max(-rd.y, 0.02) / high, 0.0, 1.0);
+        vec2 q = p.xz - A.snowDrift.xy;
+        // Noise averaged along the wind: long, thin streaks that need no rotated coordinates.
+        float n = 0.0;
+        for (int k = 0; k < 5; ++k) n += valueNoise3(vec3((q + dir * (float(k) - 2.0) * 0.4) / 0.4, A.volume.w * 0.7));
+        n = n / 3.0 + 0.6 * valueNoise3(vec3(q / 4.0, A.volume.w * 0.15)); // and patches of some meters
+        tau += smoothstep(0.0, 0.8, n) * (1.0 - up) * (1.0 - up);
+    }
+    return (1.0 - exp(-tau * path * 0.8 * force)) * lit * (1.0 - smoothstep(40.0, 90.0, t));
+}
+
+// The scene with blowing snow in front of it (composite.comp). Over snow, ice and stone (gray `albedo`),
+// not over plants and tree crowns. Sunlit where the layer is, a little darker than the snow below, whose light it takes.
+vec3 applySnowDrift(vec3 col, vec3 rd, float t, vec3 albedo) {
+    if (A.snowDrift.z <= 1e-3 || (U.flags.x & FEATURE_WEATHER) == 0u || t > 90.0) return col;
+    float hi = max(albedo.r, max(albedo.g, albedo.b)), lo = min(albedo.r, min(albedo.g, albedo.b));
+    float bare = 1.0 - smoothstep(0.2, 0.4, (hi - lo) / max(hi, 1e-3));
+    if (bare <= 0.0) return col;
+    float c = 0.8 * snowDriftCover(rd, t) * bare;
+    if (c <= 1e-3) return col;
+    vec3 p = cameraWorldMeters() + rd * max(t - 0.5, 0.0) + vec3(0.0, 0.15, 0.0);
+    float lit = A.volume.x > 0.5 && (U.flags.x & FEATURE_SHADOWS) != 0u ? sunShadowMapVisibility(p) : 1.0;
+    float glow = 0.4 + 0.8 * pow(max(dot(rd, U.sunDir.xyz), 0.0), 4.0); // brighter against the light
+    vec3 light = skyAmbient() + U.sunColor.rgb * U.sunDir.w * cloudShadow(p) * lit * glow;
+    return mix(col, A.snowSurface.rgb * light, c);
+}
