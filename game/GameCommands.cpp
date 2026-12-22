@@ -215,6 +215,9 @@ void Game::registerCommands() {
                          const WeatherSim::LocalClimate& c = sim->climate();
                          log::info("  Klima am Ort (D-W19): {:.1f} C +-{:.1f} C, {:.0f} mm, Breite {:.1f}, Jahreszeit-Phase {:.2f}",
                                    c.meanTemp, c.seasonAmp, c.precipitation, c.latitude, sim->seasonPhase(weather_.gameTime(hour_)));
+                         const double now = weather_.gameTime(hour_);
+                         log::info("  Regenzeit (D-W30): Regen der Jahreszeit x{:.2f}, Monsun {:.2f} (Ort {:.2f}), Tag/Nacht +-{:.1f} C bei klarem Himmel",
+                                   sim->rainSeason(now), sim->monsoonAt(now), c.monsoon, sim->dailyAmplitude(now));
                      }
                      log::info("  Zustand: Regen {:.2f}, Schnee {:.2f}, Naesse {:.2f}, Schneedecke {:.2f}, Schneegrenze {:.0f} m, "
                                "Feuchte {:.0f} %, Wind {:.1f} m/s, Wolken {:.2f}, Nebel {:.4f}",

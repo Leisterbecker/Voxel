@@ -567,3 +567,25 @@ Der Winter kannte nur Schnee; Seen und Bäche blieben bei −14 °C offen.
   synthetisch (`Synth.cpp`), Parameter `sounds.json` → `water`.
 - **Geprüft** (`--audio-test`, echte Physik, Offline-Mix): See mit 25, 7,5 und 3 cm Eis und offen; Fluss bei Mühlbach mit
   und ohne Eis (Mix −30 → −47 dB). Ob die Klänge gefallen, muss auf echten Lautsprechern entschieden werden.
+
+## D-W30 – Monsun, Regenzeiten und Tagesgang
+- **Regenzeit**: In den Tropen fällt der Regen in einem Fenster des Jahres (Einsetzen rasch, Ende langsam; `rainSeason`)
+  statt in einer sanften Welle. Die Jahressumme der Karte bleibt, die Trockenzeit gibt ab, was die Regenzeit bekommt.
+  Am Äquator (unter 4–10°) gibt es keine Trockenzeit.
+- **Monsun aus der Geografie** (`engine/world/Monsoon.*`): warme Breite, Meer Richtung Äquator, große Landmasse Richtung
+  Pol (Stichproben der Planetenkarte über 14 Breitengrade). Etwa 4 % der Landfläche. Der Sommerwind dreht dort und weht
+  vom Meer ins Land (Berghänge stauen ihn, D-W23), vorher staut sich Hitze, dann kommt die Wetterlage „Monsunregen“
+  (eigene Voreinstellung). Sie hat außerhalb kein Gewicht, die Abfolge der Wetterlagen am Start bleibt deshalb gleich.
+- **Tag und Nacht nach Ort** (`dailyRange`): größere Spanne bei Trockenheit und tief im Land, kleine an der See, kaum eine
+  in der Polarnacht (Mittagshöhe der Sonne). Kälteste Stunde ist der Sonnenaufgang statt fest 3 Uhr.
+- **Schauer folgen der Sonne** (`convection`): In warmer Jahreszeit sind Vormittage klar, Güsse fallen nachmittags und
+  abends. In kühler Luft kommen sie wie bisher zu jeder Stunde.
+- **Geprüft** (`--weather-test 40`, ein Spieljahr, alt → neu):
+  | Ort | Ergebnis |
+  |---|---|
+  | Monsunküste (15° N, 1001 mm) | Anteil des Regens in Tag 16–31: 70 % → 98 %; Tmax vor der Regenzeit 33 → 37 °C, darin 28 °C |
+  | Wüste (30° N, 79 mm) | Tag/Nacht im Sommer 9 → 16 °C |
+  | Küste (50° N) | Tag/Nacht 7 → 5 °C, Regen gleich |
+  | Äquator (2237 mm) | keine Trockenzeit mehr (0 h Regen in den letzten fünf Tagen → 37 h) |
+  | Start | Wetterlagen gleich, Regen 94 → 88 h; Sommertage höchstens 1,1 °C wärmer, Winternächte 1 °C milder |
+- `weather` druckt Regenzeit, Monsun und Tagesspanne am Ort.

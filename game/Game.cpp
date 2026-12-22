@@ -1,4 +1,5 @@
 #include "Game.hpp"
+#include "world/Monsoon.hpp"
 #include "Movement.hpp"
 
 #include "audio/WorldSounds.hpp"
@@ -1318,6 +1319,8 @@ void Game::updateLocalClimate() {
     lc.seasonAmp = c.tempAmp;
     lc.precipitation = c.precip;
     lc.latitude = c.latitude;
+    lc.continentality = c.continentality;
+    lc.monsoon = monsoonAt(*planet, pp.x, pp.y);
     sim->setClimate(lc);
     sky_.setLatitude(static_cast<float>(c.latitude));
     log::info("Klima am Ort: {:.1f} C (+-{:.1f} C), {:.0f} mm, {:.1f} Grad {}, Bezugshoehe {:.0f} m", c.tempMean, c.tempAmp,

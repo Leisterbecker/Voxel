@@ -121,7 +121,7 @@ Kanten = Gänge/Schächte), damit Verbindungen sinnvoll sind und große Räume g
 
 ## 12. Der Schlund: gigantisches Loch an der Oberfläche (Wunsch des Nutzers, 2026-12-22)
 
-Sehr seltenes Biom der Oberfläche, Größenordnung und Vielfalt wie das Loch in „Made in Abyss“ (eigene Gestaltung und Namen, nichts
+**Entschieden: genau zwei auf dem ganzen Planeten, zufällig platziert.** Biom der Oberfläche, Größenordnung und Vielfalt wie das Loch in „Made in Abyss“ (eigene Gestaltung und Namen, nichts
 nachbauen): etwa 1 km Durchmesser, mindestens bis unter den Lavagürtel, später deutlich tiefer. Es ist zugleich ein Durchgang durch
 die Barriere. In den Wänden öffnen sich sichtbar Hallen und Höhlensysteme; Nebelschwaden ziehen im Loch. Mehrere Zonen
 übereinander mit eigener Flora, eigenen Formen und Fundorten, dazu hereinragende Wurzeln und Riesenpilze.

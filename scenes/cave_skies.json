@@ -7,6 +7,6 @@
     { "name": "schleierhimmel", "pos": [197.05, -32.9, 393.55], "look": [135, 30] },
     { "name": "kristallhimmel", "pos": [93.05, 29.5, -173.85], "look": [-90, 30] },
     { "name": "sternenhimmel", "pos": [224.75, 103.0, -389.75], "look": [-90, 30] },
-    { "name": "bernsteinhimmel", "pos": [-201.45, 40.0, -33.75], "look": [-45, 30] }
+    { "name": "bernsteinhimmel", "pos": [-203.75, 38.0, -51.65], "look": [-135, 30] }
   ]
 }
