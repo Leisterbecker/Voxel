@@ -396,13 +396,39 @@ PlanetMap::PlanetMap(const nlohmann::json& def, int seed) {
     {
         const double lat0 = def.value("startLatitude", 50.0);
         const float minRain = def.value("startMinPrecip", 550.0f);
+        // Start near the sea (D-G29): startCoastKm = [nearest, farthest] distance to the sea instead of keeping away from
+        // it, startMinSeasons = least half annual temperature range (deg C), so the start has real winters and summers.
+        const bool nearSea = def.contains("startCoastKm");
+        const vec2 coastKm = nearSea ? vec2(def["startCoastKm"][0].get<float>(), def["startCoastKm"][1].get<float>()) : vec2(0.0f);
+        const float minSeasons = def.value("startMinSeasons", 0.0f);
         float best = -1e30f;
         for (int j = 0; j < h_; ++j) {
             const double lat = latitudeOfRow(j);
             if (std::abs(lat - lat0) > 3.0) continue;
-            for (int i = 0; i < w_; i += 2) {
+            for (int i = 0; i < w_; i += nearSea ? 1 : 2) {
                 const float e = elev_[index(i, j)];
                 if (e < 80.0f || e > 700.0f) continue;
+                if (nearSea) {
+                    const size_t kc = index(i, j);
+                    const int cls = climateClass(temp_[kc], tamp_[kc], precip_[kc]);
+                    if ((cls != 3 && cls != 4) || precip_[kc] < minRain || tamp_[kc] < minSeasons) continue;
+                    float coast = 1e9f, deepest = 0.0f, top = e;
+                    const int R = static_cast<int>(30.0 / km) + 1;
+                    for (int dj = -R; dj <= R; ++dj)
+                        for (int di = -R; di <= R; ++di) {
+                            const float d = static_cast<float>(std::sqrt(static_cast<double>(di * di + dj * dj)) * km);
+                            if (d > 30.0f) continue;
+                            const float q = elev_[index(i + di, j + dj)];
+                            if (q < 0.0f) coast = std::min(coast, d), deepest = std::min(deepest, q);
+                            if (d <= 15.0f) top = std::max(top, q);
+                        }
+                    if (coast < coastKm.x || coast > coastKm.y || top > 1400.0f) continue;
+                    // Middle height, a sea that gets deep soon, enough rain for forest.
+                    const float score = -std::abs(static_cast<float>(lat - lat0)) * 20.0f - std::abs(e - 250.0f) * 0.2f +
+                                        std::min(-deepest, 200.0f) * 0.1f - std::abs(precip_[kc] - 800.0f) * 0.03f;
+                    if (score > best) best = score, start_ = ivec2(i, j);
+                    continue;
+                }
                 float hi = e, lo = e;
                 bool coast = false;
                 for (int k = 0; k < 16; ++k) {
