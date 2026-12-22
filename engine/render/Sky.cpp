@@ -260,7 +260,7 @@ float Sky::snowDepthAt(dvec3 w) const { return std::max(snowDepth_ - snowTrackAt
 
 void Sky::update(float dt, const AtmosphereState& w) {
     const vec2 wind = windVector(w);
-    wind_.update(dt, w);
+    wind_.update(freezeDrift ? 0.0f : dt, w); // gusts stand still in scripts (identical images), like the clouds
     // Interaction map window (256 texels) around the observer; the shader clears texels that enter it.
     frameDt_ = std::clamp(dt, 0.0f, 0.25f);
     // Cloud map (D-W12): after a jump of the camera the old directions show the wrong clouds.

@@ -50,6 +50,7 @@ void MaterialRegistry::loadFromJson(const nlohmann::json& j) {
         else if (type == "plant") def.flags |= MAT_PLANT;
         else throw std::runtime_error("Unknown material type: " + type);
         if (def.emissive > 0.0f) def.flags |= MAT_EMISSIVE;
+        if (m.value("blades", false)) def.flags |= MAT_BLADES;
         if (const std::string anim = m.value("animate", std::string()); anim == "fall") def.flags |= MAT_FALL;
         else if (anim == "foam") def.flags |= MAT_FOAM;
         else if (!anim.empty()) throw std::runtime_error("Unknown material animation: " + anim);

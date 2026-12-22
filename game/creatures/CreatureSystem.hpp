@@ -71,7 +71,7 @@ public:
     // Spawns `count` creatures of a species near `pos` (console, tests). Returns how many were placed.
     // `distance` > 0: within that many meters in front of `yaw` (close-ups of small animals), else 3-10 m around.
     int spawnNear(entt::registry& registry, const CreatureContext& ctx, const std::string& species, int count, dvec3 pos,
-                  double distance = 0.0, float yaw = 0.0f);
+                  double distance = 0.0, float yaw = 0.0f, int age = -1); // age: Age or -1 = mixed
     void clear(entt::registry& registry);
     // Console/tests: every creature (of `species`, empty = all) that has the action `actionId` does it for `seconds`.
     int forceAction(entt::registry& registry, const CreatureContext& ctx, const std::string& actionId, const std::string& species, float seconds);
@@ -117,7 +117,7 @@ public:
             }
         return s;
     }
-    vox::NavAgent agentFor(int species, bool young) const;
+    vox::NavAgent agentFor(int species, Age age) const;
     int pathRequestsPerFrame = 3;
 
     // Sound events that were triggered (for logs/tests): species, event key, count.
@@ -151,7 +151,7 @@ private:
     // --- Population (CreatureSystem.cpp) ---
     void updatePopulation(entt::registry& reg, const CreatureContext& ctx);
     void fillCell(entt::registry& reg, const CreatureContext& ctx, i64vec2 cell, int layer);
-    entt::entity spawn(entt::registry& reg, const CreatureContext& ctx, int species, dvec3 pos, u64 seed, u64 group, bool young,
+    entt::entity spawn(entt::registry& reg, const CreatureContext& ctx, int species, dvec3 pos, u64 seed, u64 group, Age age,
                        int sexIndex);
     float suitability(const SpeciesDef& sp, const CreatureContext& ctx, dvec3 pos) const;
     // --- Perception and decisions ---
@@ -166,6 +166,8 @@ private:
     void actHopper(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
     void actClimber(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
     void actBird(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
+    void actWader(entt::registry& reg, const CreatureContext& ctx, entt::entity e); // herons: lurking in the shallows, stabbing
+    void actWaterBird(entt::registry& reg, const CreatureContext& ctx, entt::entity e); // ducks: afloat, waddling, take-off
     void animate(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
 
     // --- World queries (level-0 voxels; CreatureMotion.cpp) ---
@@ -178,6 +180,12 @@ private:
     bool findPerch(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3 away, dvec3& perch,
                    vec2 heights = vec2(2.5f, 5.5f)) const;
     bool findWater(const CreatureContext& ctx, dvec3 around, double radius, dvec3& water) const;
+    // Water column at p (searched from 3 m above it): surface height (level-0 voxels) and depth in m.
+    bool waterColumn(const CreatureContext& ctx, dvec3 p, double& surface, double& depth) const;
+    // Random open water (at least minDepth m, also 0.6 m around) within radius (voxels); `away` prefers that direction.
+    bool wadeSpot(const CreatureContext& ctx, dvec3 p, double up, double down, double& ground, double& depth) const;
+    bool findShallow(const CreatureContext& ctx, const SpeciesDef& sp, dvec3 around, double radius, u64 seed, dvec3 away, dvec3& spot) const;
+    bool findOpenWater(const CreatureContext& ctx, dvec3 around, double radius, double minDepth, u64 seed, dvec3 away, dvec3& water) const;
     // Nearest mud wallow (worldgen ground flags, D-C8) within radius; cached per 16-m home cell for the whole group.
     bool findMud(const CreatureContext& ctx, dvec3 around, double radius, dvec3& mud);
     // Home entrance (HomeDef) around a point: nearest ground spot beside a `near` material, else in the open.
@@ -199,7 +207,7 @@ private:
 
     CreatureConfig cfg_;
     std::vector<std::vector<CreatureModel>> models_;
-    std::vector<std::vector<std::vector<int>>> modelBuckets_; // species -> (sex*2 + young) -> model indices
+    std::vector<std::vector<std::vector<int>>> modelBuckets_; // species -> (sex*3 + age) -> model indices
     std::vector<bool> trunk_, foliage_;                      // by material id
     std::vector<std::vector<bool>> homeNear_;                // species -> material id -> beside a home entrance
     std::vector<std::unordered_map<std::string, audio::EventId>> soundIds_;
@@ -217,7 +225,7 @@ private:
         Motion::Mode mode;
         float speed;      // m/s
         float eyeHeight;  // m
-        bool young;
+        Age age;
     };
     std::vector<Neighbor> neighbors_;
     // Warning calls (D-C12): animals in a `warn` action with alarm, collected once per frame.
@@ -229,6 +237,10 @@ private:
     };
     std::vector<AlarmCall> calls_;
     int warnCalls_ = 0, warnHeard_ = 0;
+    // Open water (ducks) or nest (herons) of the group spawned last: families share it instead of searching once per chick.
+    u64 waterGroup_ = 0;
+    dvec3 groupWater_{0};
+    bool groupInTree_ = false;
     std::vector<entt::entity> caught_;
     std::vector<CatchCount> catchCounts_;
     HomeStats homeStats_;

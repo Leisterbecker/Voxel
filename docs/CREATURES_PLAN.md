@@ -142,13 +142,19 @@ zählen sie als Lichtquelle?), Schwarm, Jahreszeit.
 zurück. **Zitronenfalter / Tagpfauenauge** – taumelnder Flug, sonnen sich. **Rote Waldameise** – Ameisenhaufen als
 Struktur, Straßen. *Technik:* Schwarm/kleine Ebene, Blüten als Nahrungsorte, Ameisenhaufen als Worldgen-Struktur.
 
+## Leitlinie: jede Art mit Baby und Jungtier
+
+Vorgabe des Nutzers (22.12.): Zu **jedem** Tier gehören eine Baby- und eine Jungversion, mit eigenem Aussehen und passendem
+Verhalten (D-C15, `"ages"` in `creatures.json`). Eine neue Art ist erst fertig, wenn alle drei Stufen im Katalog
+(`--creature-catalog`) erkennbar sind und im Test bei der Mutter auftauchen.
+
 ## Reihenfolge (Vorschlag)
 
 1. ✅ **Phase 1 – mit vorhandener Technik, plus Heim-Orte und Warnrufe** (erledigt 2026-12-19, D-C10 … D-C13; Biber-, Fuchs-
    und Dachsbaue als sichtbare Worldgen-Strukturen und Spechthöhlen stehen noch aus): Feldhase, Waldmaus/Rötelmaus (+ Mäusesprung des
    Fuchses), Dachs mit Bau, Eichelhäher (Warnrufe für alle), Buntspecht, Mäusebussard (Ansitz + Sturzflug).
    Liefert: Heim-Orte, artübergreifende Warnrufe, mehr Beute für D-C9.
-2. **Phase 2 – Wasser:** Schwimmer-Fortbewegung, Stockente, Graureiher, Fische als Schwarm, Biber (zuerst Burg und
+2. **Phase 2 – Wasser** (in Arbeit; ✅ Schwimmvögel und Stockente, D-C14; ✅ Graureiher, D-C16): Fische als Schwarm, Biber (zuerst Burg und
    Fraßspuren, Damm später), Fischotter.
 3. **Phase 3 – soziale Großtiere und Jahreszeit:** Rothirsch mit Revier und Brunft, Rabenkrähe (Hassen, Aas), Igel
    (einrollen, Winterschlaf), Fellwechsel und Zugvögel aus dem Kalender.

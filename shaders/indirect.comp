@@ -22,6 +22,7 @@ void main() {
         vec4 pos = imageLoad(gPos[curBuf()], px);
         if (pos.w < 0.0 || imageLoad(gLight, px).a < 0.0) continue; // sky, debug view or complete light
         gPixel = px;
+        gThinGrass = true;
         vec3 n = normalFromCode(pos.w);
         int level = int(pos.w) / 6;
         vec3 ro = pos.xyz + n * (0.02 * float(1 << level));
