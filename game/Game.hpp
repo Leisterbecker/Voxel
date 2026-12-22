@@ -9,6 +9,8 @@
 #include "player/Items.hpp"
 #include "player/Interaction.hpp"
 #include "player/InputMap.hpp"
+#include "player/Inventory.hpp"
+#include "player/ChoiceMenu.hpp"
 #include "WeatherEnvironment.hpp"
 #include "Inspector.hpp"
 #include "creatures/CreatureSystem.hpp"
@@ -269,6 +271,12 @@ private:
     void updateInteraction(const Input& in);
     void drawInteractionUi(float dt);
     void appendPlayerInstances(std::vector<VoxelInstance>& out); // body, held items, test props
+    // Inventory and choice menu (D-P4)
+    player::ChoiceMenu menu_;
+    bool inventoryOpen_ = false;
+    bool playerUiOpen() const { return menu_.isOpen() || inventoryOpen_; }
+    void closePlayerUi();
+    void drawInventory();
     std::unique_ptr<MapView> map_;
     std::unique_ptr<UserSettings> userSettings_; // personal settings, interactive runs only (D-T8)
     double userSettingsTimer_ = 0.0;
