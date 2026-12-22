@@ -70,6 +70,7 @@ struct ActionDef {
     bool crouch = false;      // alert: press flat instead of standing up (hare in its form)
     bool dive = false;   // swimmers, forage: fishing dives, comes up with a fish now and then
     bool slide = false;  // swimmers, wander: climbs the bank and slides down into the water
+    bool lookout = false; // rest/idle (walkers): lie in wait on the highest spot nearby (lynx on a rock, D-C29)
     std::vector<std::pair<Input, Curve>> considerations;
 };
 
@@ -91,6 +92,12 @@ struct DietDef {
     float eatSeconds = 20.0f;  // s: eating after a catch
     float satiety = 0.7f;      // hunger removed by one catch
     float stealth = 1.0f;      // how easily prey notices this hunter (heron: stands still like a reed)
+    // Pack hunting (wolves, D-C29): the group shares one prey; drivers rush it, flankers circle to the far side first,
+    // all rush together and the pack eats at the kill.
+    bool pack = false;
+    float flank = 12.0f;       // m beyond the prey where flankers go before the rush
+    // Big prey (D-C29): chance to bring down a grown animal of that species on contact (else it breaks free).
+    std::vector<std::pair<int, float>> overpower;
     // Mouse leap (fox): small prey is not rushed but stalked to `leapDistance`, listened for, then jumped onto.
     std::vector<int> leapPrey; // species index
     vec2 leapDistance{1.0f, 2.5f}; // m
@@ -141,6 +148,7 @@ struct SpeciesDef {
     float edge = 1.0f;        // forest-edge preference (walkers)
     bool needsTrees = false;
     bool pond = false;        // spawns at the banks of ponds/lakes
+    bool sea = false;         // spawns in or at the sea (D-C30): schools in open water of `school.minDepth`, swimmers on the coast
     bool river = false;       // pond species: rivers and streams count too
     float waterDistance = 4.0f;
     float mudDistance = 0.0f; // m; > 0: looks for a mud wallow (worldgen ground flags) within this distance of home
@@ -213,6 +221,11 @@ struct SpeciesDef {
         ivec2 trips{0, 0};       // flowers before going back to the nest (0 = never)
         vec2 inNest{3.0f, 10.0f}; // s in the nest between trips
         bool babyCrawls = false; // babies are caterpillars: each sits on a plant top and feeds (butterflies, D-C28)
+        // Air-breathing swimmers (porpoises, dolphins, whales, D-C30): every member rises to the surface in an arc every
+        // `breathe` seconds (arcTime s, centre `crest` m above the surface at the top), sometimes leaping out
+        // (`leap` chance, `leapHeight` m). Spawns only where the sea is `minDepth` m deep.
+        vec2 breathe{0.0f, 0.0f};
+        float arcTime = 1.5f, crest = -0.1f, leap = 0.0f, leapHeight = 1.0f, minDepth = 0.0f;
     } school;
     bool lake = true;
     bool migrates() const { return !presence.points.empty(); }

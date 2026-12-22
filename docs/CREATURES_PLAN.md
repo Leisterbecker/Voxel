@@ -142,6 +142,12 @@ zählen sie als Lichtquelle?), Schwarm, Jahreszeit.
 zurück. **Zitronenfalter / Tagpfauenauge** – taumelnder Flug, sonnen sich. **Rote Waldameise** – Ameisenhaufen als
 Struktur, Straßen. *Technik:* Schwarm/kleine Ebene, Blüten als Nahrungsorte, Ameisenhaufen als Worldgen-Struktur.
 
+### Meer (Wunsch des Nutzers, 22.12.)
+
+Große Tiere des Meeres in realistischen Größen: ✅ Schweinswal (1,6 m), Großer Tümmler (2,8 m), Buckelwal (13,5 m), D-C30; ✅ Blauwal (27 m),
+Finnwal (20 m), Pottwal (16 m), Orca (7 m), Riesenhai (9 m), Weißer Hai (5,5 m), Blauhai (3 m), D-C31. Als Nächstes Mantarochen, Quallen (treibende Schwärme), Tintenfische, Kraken am Grund, Riesenkalmar in der Tiefe, dazu Urhaie (Megalodon) und eine riesige
+Seeschlange als seltene Fabelwesen der Tiefsee. Seehund und Kegelrobbe an der Küste.
+
 ## Leitlinie: jede Art mit Baby und Jungtier
 
 Vorgabe des Nutzers (22.12.): Zu **jedem** Tier gehören eine Baby- und eine Jungversion, mit eigenem Aussehen und passendem
@@ -159,7 +165,7 @@ Verhalten (D-C15, `"ages"` in `creatures.json`). Eine neue Art ist erst fertig, 
 3. **Phase 3 – soziale Großtiere und Jahreszeit** (✅ Jahreszeit, Winterfell, Rothirsch mit Brunft, D-C19; ✅ Rabenkrähe mit
    Hassen und Resten, Igel mit Einrollen und Winterschlaf, D-C21). ✅ Geweihabwurf und Bast, D-C23; ✅ Zugvögel aus dem Kalender, Kuckuck, D-C24). Weitere Zugvögel (Weißstorch, Feldlerche) später.
 4. **Phase 4 – Nacht und Insekten** (in Arbeit; ✅ Zwergfledermaus und Glühwürmchen als Luftschwärme, D-C26; ✅ Honigbiene und Erdhummel als Blütenbesucher mit Nest, D-C27; ✅ Zitronenfalter und Tagpfauenauge mit Raupen, D-C28): Ameisenhaufen.
-5. **Phase 5 – seltene Großräuber:** Wolf (Rudeljagd, mittlere Simulationsstufe D10), Luchs.
+5. **Phase 5 – seltene Großräuber** (✅ Wolf mit Rudeljagd und Luchs mit Ansitz, D-C29): weite Wanderungen des Wolfs über die mittlere Simulationsstufe (D10) später.
 
 ## Abhängigkeiten zu anderen Bereichen
 

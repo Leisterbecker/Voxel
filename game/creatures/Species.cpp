@@ -158,6 +158,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.pond = h.value("pond", s.pond);
             s.river = h.value("river", s.river);
             s.lake = h.value("lake", s.lake);
+            s.sea = h.value("sea", s.sea);
             s.farSeen = h.value("farSeen", s.farSeen);
             s.siteChance = h.value("siteChance", s.siteChance);
             s.waterDistance = h.value("waterDistance", s.waterDistance);
@@ -270,6 +271,12 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.school.visit = readVec2(js2, "visit", s.school.visit);
             s.school.inNest = readVec2(js2, "inNest", s.school.inNest);
             s.school.babyCrawls = js2.value("babyCrawls", s.school.babyCrawls);
+            s.school.breathe = readVec2(js2, "breathe", s.school.breathe);
+            s.school.arcTime = js2.value("arcTime", s.school.arcTime);
+            s.school.crest = js2.value("crest", s.school.crest);
+            s.school.leap = js2.value("leap", s.school.leap);
+            s.school.leapHeight = js2.value("leapHeight", s.school.leapHeight);
+            s.school.minDepth = js2.value("minDepth", s.school.minDepth);
             if (js2.contains("trips")) s.school.trips = ivec2(js2.at("trips")[0].get<int>(), js2.at("trips")[1].get<int>());
         }
         if (js.contains("antlerCycle")) {
@@ -311,6 +318,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             else if (from != "baby") throw std::runtime_error("creatures.json: " + s.id + "." + a.id + ": unbekanntes Alter '" + from + "'");
             a.crouch = ja.value("crouch", false);
             a.curl = ja.value("curl", false);
+            a.lookout = ja.value("lookout", false);
             a.dive = ja.value("dive", false);
             a.slide = ja.value("slide", false);
             for (const auto& jc : ja.value("considerations", nlohmann::json::array())) {
@@ -348,6 +356,14 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         d.eatSeconds = jd.value("eat", d.eatSeconds);
         d.satiety = jd.value("satiety", d.satiety);
         d.stealth = jd.value("stealth", d.stealth);
+        d.pack = jd.value("pack", d.pack);
+        d.flank = jd.value("flank", d.flank);
+        if (jd.contains("overpower"))
+            for (const auto& [name, chance] : jd.at("overpower").items()) {
+                const int k = c.find(name);
+                if (k < 0) throw std::runtime_error("creatures.json: " + c.species[i].id + ".diet.overpower nennt unbekannte Art '" + name + "'");
+                d.overpower.emplace_back(k, chance.get<float>());
+            }
         if (jd.contains("leap")) {
             const auto& jl = jd.at("leap");
             for (const auto& name : jl.at("prey")) {
