@@ -21,7 +21,7 @@ using namespace vox;
 // HeardAlarm: loudest warning call of another animal in range (1 at the caller .. 0 at its range, D-C12).
 enum class Input : u8 {
     Threat, Alarm, Hunger, Fatigue, Daylight, Rain, Temperature, InWater, NearWater, OnTree, OnGround,
-    GroupDistance, Young, Male, Random, Hour, NearMud, WallowNeed, Prey, Predator, HeardAlarm, Season, Rival, Count
+    GroupDistance, Young, Male, Random, Hour, NearMud, WallowNeed, Prey, Predator, HeardAlarm, Season, Rival, Raptor, Carrion, Count
 };
 const char* inputName(Input i);
 
@@ -31,7 +31,7 @@ struct Curve {
     float operator()(float x) const;
 };
 
-enum class ActionType : u8 { Idle, Wander, Forage, Alert, Flee, Rest, Call, Follow, Climb, Perch, Wallow, Hunt, Spar };
+enum class ActionType : u8 { Idle, Wander, Forage, Alert, Flee, Rest, Call, Follow, Climb, Perch, Wallow, Hunt, Spar, Mob };
 const char* actionTypeName(ActionType t);
 
 enum class Gait : u8 { Stand, Walk, Hop, Trot, Run, Fly, Swim, Climb };
@@ -66,6 +66,7 @@ struct ActionDef {
     Age minAge = Age::Baby;   // youngest stage that does this (singing, soaring: adults)
     float warn = 0.0f;        // m: while it runs with alarm, a warning call heard this far by every listening species
     float zigzag = 0.0f;      // flee (walkers): hooks of this angle (rad), alternating sides (hare)
+    bool curl = false;        // alert: roll up into a ball of spines, hunters give up (hedgehog)
     bool crouch = false;      // alert: press flat instead of standing up (hare in its form)
     bool dive = false;   // swimmers, forage: fishing dives, comes up with a fish now and then
     bool slide = false;  // swimmers, wander: climbs the bank and slides down into the water
@@ -144,6 +145,7 @@ struct SpeciesDef {
     float waterDistance = 4.0f;
     float mudDistance = 0.0f; // m; > 0: looks for a mud wallow (worldgen ground flags) within this distance of home
     float siteChance = 1.0f;  // pond species: share of the shore cells that are settled at all
+    bool farSeen = false;     // conspicuous birds (crow, buzzard): settled as far as the voxels are loaded
     ivec2 spawnSites{2, 4};   // pond species: banks per cell checked
     float density = 0.5f;     // groups' individuals per hectare (suitability 1)
     // Herds by sex and season (red deer): one is picked per group, weight x season curve; replaces `group`.
@@ -154,6 +156,8 @@ struct SpeciesDef {
         Curve season; // over the year phase (0 midwinter, 0.5 midsummer)
     };
     std::vector<HerdDef> herds;
+    std::vector<int> mobs;    // species it harasses until they leave (crows and jays: owls, buzzards)
+    bool scavenges = false;   // finds the remains of kills
     ivec2 group{1, 1};        // adults per group (broods come on top, `ages`)
     float homeRadius = 30.0f;
     float spawnRadius = 0.0f;     // m; > 0: small animals live only this close to the player (own spawn layer)

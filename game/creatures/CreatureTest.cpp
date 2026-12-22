@@ -265,6 +265,8 @@ int runCreatureTest(const LaunchOptions& options) {
         log::info("  {}:{}", sp, line);
     }
     for (const auto& s : creatures.soundCounts()) log::info("  Klang {}.{}: {}x", s.species, s.sound, s.count);
+    if (creatures.remainsSeen() > 0) log::info("  Reste von Faengen: bis zu {} zugleich, {:.0f} s von Aasfressern befressen", creatures.remainsSeen(), creatures.remainsEaten());
+    if (creatures.mobbings() > 0) log::info("  Greife und Eulen vertrieben (Hassen): {}", creatures.mobbings());
     if (creatures.sparFights() > 0) log::info("  Kaempfe unter Rivalen: {}", creatures.sparFights());
     for (const auto& cc : creatures.catchCounts()) log::info("  Fang: {} -> {} {}x", cc.hunter, cc.prey, cc.count);
     if (const auto& hs = creatures.homeStats(); hs.searches > 0)

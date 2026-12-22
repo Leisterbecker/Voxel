@@ -93,6 +93,12 @@ struct Perception {
     float preyScore = 0;          // input `prey`
     entt::entity rival = entt::null; // nearest grown male of the own species (males with a `spar` action)
     float rivalScore = 0;            // 0..1 closeness
+    entt::entity mob = entt::null;   // owl or bird of prey worth harassing (input `raptor`)
+    float mobScore = 0;
+    float harass = 0;                // being mobbed: rises with every pass, felt as a threat
+    dvec3 harassPos{0};
+    dvec3 carrionPos{0};             // nearest remains of a kill (input `carrion`)
+    float carrion = 0;
     float preyDistance = 1e9f;    // m
     float temperature = 0.5f, nearWater = 0.0f, nearMud = 0.0f;
     float random = 0.5f;
@@ -118,6 +124,7 @@ struct Motion {
     bool hasWater = false;
     dvec3 mud{0};           // a mud wallow near the home (boars, D-C8)
     bool hasMud = false, mudSearched = false;
+    bool curled = false;    // rolled up (hedgehog): no prey for hunters
     bool sparring = false;  // antlers locked with a rival right now
     bool wallowing = false; // lying in the mud right now
     bool inHome = false;    // hidden in its home (mode Hidden)

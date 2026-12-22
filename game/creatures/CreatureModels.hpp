@@ -46,7 +46,7 @@ struct CreatureModel {
 };
 
 // Animation state written by the creature systems and turned into a pose per body plan.
-enum class PoseKind : u8 { Stand, Move, Forage, Alert, Rest, Call, Fly, Climb, Swim, Jump, Wallow, Dabble, Spar };
+enum class PoseKind : u8 { Stand, Move, Forage, Alert, Rest, Call, Fly, Climb, Swim, Jump, Wallow, Dabble, Spar, Curl };
 struct AnimState {
     PoseKind pose = PoseKind::Stand;
     float phase = 0.0f;  // gait cycle (radians), advanced by the speed
