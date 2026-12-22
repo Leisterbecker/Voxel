@@ -35,6 +35,7 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Atmosphere (AtmosphereState = Wetter, WeatherController: Voreinstellungen, Tagesablauf, Überblendung),
                  WorldMap (Kartenkacheln je Ebene, rein CPU, für Ingame-Karte und --map),
                  Landscape (Landschaftsräume mit Charakter, D-G23), Stands (Waldbestände, Urwald, D-G31),
+                 Geology (Gesteinsprovinzen, D-G32),
                  Caves (Höhlenschicht, Untergrundbiome, Höhlendeko; Eingänge in CaveEntrances, D-H1, `assets/caves.json`;
                  Tiefenschichten und 3D-Großregionen D-H2, Testszene `scenes/caves.json`), CaveFeatures (Tropfsteine, Kristalle,
                  Pilze … an weltweiten Ankern, D-H4; Kammern mit eigenem Charakter und Herzstück, Wandbewuchs, `rooms`, D-H5,
@@ -150,6 +151,12 @@ assets/          JSON-Daten (siehe README)
   Urwald (`primeval_forest`, `primeval_taiga`) als Mikrobiom, häufiger an Steilhängen; uralte Bäume (`*_veteran`, Generatoren
   `tree_veteran`, `tree_conifer_veteran`) auch einzeln in Wäldern und Wiesen. Karte `--map-layer stands`, `inspect`, Szene
   `scenes/stands.json`. Nur mit Planetenkarte.
+* **Gesteinsprovinzen** (D-G32, `engine/world/Geology.cpp`, `worldgen.json` → `geology`): zweite Regionenkarte (`LandscapeMap` mit `salt`) mit 13
+  Gesteinen nach Tektonik, Höhe, Klima. Je Gestein Schichten (`strata`, `fold`; Steilwände zeigen sie), Reliefstil (`relief`: `rugged`,
+  `dome`, `wall`, `bench`, `towers` …), Gewässer-/Erosionsfaktoren, Boden, Tafelberge (`mesas`), lose Steine (`localRock`). Landschaften
+  verlangen ein Gestein mit `effects.rock`, Biome mit `ownRock` behalten ihres. Karte `--map-layer rock`, Szene `scenes/geology.json`; Formen
+  prüft man im Schummerbild: `docs/history/worldgen/tools/hillshade.cpp`. Schichten liegen ab 4 m unter jeder sichtbaren Wand flach und
+  dick (Speicher). Nur mit Planetenkarte.
 * **Bergland** (D-G24, `massifHeight`, `planet.relief`): Täler/Rücken 3–10 km, 25 m (Ebene) bis 1800 m (Hochgebirge) nach
   Planetenhöhe und Hochlandzonen; Talnetz auf der Nulllinie des Rauschens, Grate nur oben. Altes Gebirgsrauschen × 0,2;
   Fels/Schnee aus Klima und Steilheit (`cliffSlope` je Biom). Testbilder hoher Berge mit Standardeinstellungen, nicht

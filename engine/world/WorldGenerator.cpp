@@ -160,6 +160,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             nMassif_ = noise("massif");
             nRidge_ = noise("massifRidge");
             nUpland_ = noise("upland");
+            if (n.contains("towers")) nTower_ = noise("towers");
         }
     }
     // Planet map (A3, D-G19): base elevation of the whole planet; world (0, 0) in the middle of the start cell.
@@ -232,6 +233,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         };
     };
     coarseBase_ = baseFn(true);
+    if (planet_ && wg.contains("geology")) loadGeology(wg["geology"], wg["planet"]);
     // Regional water map (D-G25) only on the planet map: the old world stays as it was.
     if (hydroDef.contains("alpine")) {
         const auto& a = hydroDef["alpine"];
@@ -247,13 +249,24 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         waterStyle = [this](double x, double z) {
             WaterStyle st;
             const LandMix m = land_ ? landscapeAt(x, z) : LandMix{};
-            if (m.n) st = WaterStyle{0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0};
+            if (m.n) st = WaterStyle{0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0};
             for (int i = 0; i < m.n; ++i) {
                 const WaterStyle& w = landFx_[m.type[i]].water;
                 const float k = m.w[i];
                 st.lakes += k * w.lakes, st.compact += k * w.compact, st.breach += k * w.breach, st.ponds += k * w.ponds;
                 st.streams += k * w.streams, st.springs += k * w.springs, st.wet += k * w.wet, st.silt += k * w.silt;
                 st.fen += k * w.fen, st.bog += k * w.bog, st.flood += k * w.flood;
+            }
+            if (rockMap_) { // rock (D-G32): limestone swallows the streams, granite and clay hold the water
+                const LandMix k = rockMix(x, z);
+                auto f = [&](float RockType::*v) {
+                    float s = 0.0f;
+                    for (int i = 0; i < k.n; ++i) s += k.w[i] * rocks_[k.type[i]].*v;
+                    return s;
+                };
+                st.lakes *= f(&RockType::lakes), st.ponds *= f(&RockType::ponds), st.streams *= f(&RockType::streams);
+                st.springs *= f(&RockType::springs), st.wet *= f(&RockType::wet), st.bog *= f(&RockType::bog);
+                st.erosion = f(&RockType::erosion), st.talus = f(&RockType::talus);
             }
             // High mountains (D-G27): lakes fed by snow melt, long and narrow in the troughs, tarns in the cirques.
             if (alpineOn_ && relief_.enabled) {
@@ -353,6 +366,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         bogPoolSlope_ = hy.value("bogPoolSlope", 0.1f);
     }
     stone_ = mats_.id("stone");
+    stoneDark_ = mats_.id("stone_dark"), stoneLight_ = mats_.id("stone_light");
     pebbleMat_ = mats_.id("gravel");
     lavaDefault_ = mats_.id("lava");
 
@@ -428,6 +442,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         s.strata = matList(b, "strata");
         if (s.strata.empty()) s.strata.push_back(stone_);
         s.strataThickness = b.value("strataThickness", 2.0f) * toVox;
+        s.ownRock = b.value("ownRock", false);
         if (b.contains("grass")) {
             const auto& g = b["grass"];
             s.grassDensity = g.value("density", 0.0f);
@@ -650,6 +665,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     }
     // Landscape regions with character (D-G23).
     if (planet_ && biomes.contains("landscapes")) land_ = sharedLandscapes(biomes["landscapes"], wg["planet"], planet_, seed_);
+    linkGeology();
     if (land_) {
         auto biomeIdx = [&](const std::string& n) {
             for (size_t i = 0; i < surface_.size(); ++i)
@@ -791,6 +807,7 @@ WorldGenerator::PlanetSample WorldGenerator::planetSample(double x, double z, bo
     out.precip = c.precip;
     if (land_ && withLand) out.land = land_->at(p.x, p.y);
     out.x = x, out.z = z;
+    if (rockMap_) out.rock = rockRelief(rockMix(x, z));
     if (relief_.enabled) out.massif = nMassif_.point2D(x, z), out.ridge = nRidge_.point2D(x, z), out.upland = nUpland_.point2D(x, z);
     return out;
 }
@@ -848,6 +865,11 @@ void WorldGenerator::planetGrid(PlanetSample* out, i64 x0, i64 z0, int nx, int n
             o.tSea = bl(&PlanetSample::tSea);
             o.tAmp = bl(&PlanetSample::tAmp);
             o.precip = bl(&PlanetSample::precip);
+            if (rockMap_) {
+                o.rock = RockRelief::zero();
+                o.rock.add(r0[0].rock, (1 - tx) * (1 - tz)), o.rock.add(r0[1].rock, tx * (1 - tz));
+                o.rock.add(r1[0].rock, (1 - tx) * tz), o.rock.add(r1[1].rock, tx * tz);
+            }
             o.x = static_cast<double>(x0 + ox), o.z = static_cast<double>(z0 + oz);
             if (land_ && withLand) o.land = coreOnly ? core : landscapeAt(o.x, o.z);
         }
@@ -877,6 +899,7 @@ void WorldGenerator::applyPlanet(Raw& r, const PlanetSample& p) const {
     r.land = p.land; // landscape types (D-G23)
     r.x = p.x, r.z = p.z;
     r.massif = p.massif, r.ridge = p.ridge, r.upland = p.upland; // relief (D-G24)
+    r.rock = p.rock; // relief style of the rock (D-G32)
 }
 
 int WorldGenerator::climateBiome(int biome, const Raw& r, float hReal, float jitter) const {
@@ -895,6 +918,8 @@ int WorldGenerator::climateBiome(int biome, const Raw& r, float hReal, float jit
     if (alpineBiome_ >= 0 && t + r.tAmp < treelineWarm_) return rocky ? biome : alpineBiome_; // warmest month < ~10 C
     // Just below the tree line: krummholz belt (mountain pines, stunted spruces) instead of closed forest.
     if (subalpineBiome_ >= 0 && !rocky && t + r.tAmp < treelineWarm_ + subalpineBand_) return subalpineBiome_;
+    // Badlands are carved from soft, layered rock (D-G32): on granite or slate the dry spots carry grass.
+    if (rockMap_ && surface_[biome].ownRock && badlandsAs_ >= 0 && !rocks_[rockTypeAt(r.x, r.z)].badlands) biome = badlandsAs_;
     return landSwap(biome, r);
 }
 
@@ -939,22 +964,43 @@ float WorldGenerator::massifHeight(const Raw& r) const {
     const ReliefParams& p = relief_;
     const float e = r.planet * voxelSize_; // planet elevation, m
     // Ruggedness: high ground is rugged, and upland zones (~60 km) raise hill countries out of the plains.
-    const float rug = ruggedness(e, r.upland);
-    const float amp = (p.amplitude.x + (p.amplitude.y - p.amplitude.x) * std::pow(rug, p.power)) *
+    const float rug = std::min(ruggedness(e, r.upland) + r.rock.rugged, 1.0f);
+    const float amp = (p.amplitude.x + (p.amplitude.y - p.amplitude.x) * std::pow(rug, p.power)) * r.rock.height *
                       smoothstep(p.coastFade.x, p.coastFade.y, e);
     if (amp <= 0.0f) return 0.0f;
     // Valley network along the zero line of the massif noise (connected, so it drains), flat floors, rounded tops.
     const float u = std::min(std::abs(r.massif) / p.noiseRange, 1.0f);
-    const float w = glm::mix(p.valleyFloor.x, p.valleyFloor.y, rug);
+    const float w = glm::mix(p.valleyFloor.x, p.valleyFloor.y, rug) * r.rock.valley;
     const float s1 = std::clamp((u - w) / (1.0f - w), 0.0f, 1.0f);
     const float rounded = s1 * s1 * (3.0f - 2.0f * s1);
     const float concave = std::pow(s1, 1.35f); // high ranges: gentle lower slopes, steep upper slopes
     float shape = glm::mix(rounded, concave, rug);
+    if (r.rock.dome > 0.0f) shape = glm::mix(shape, 1.0f - (1.0f - s1) * (1.0f - s1), r.rock.dome); // convex: domes (D-G32)
+    float above = 0.0f; // 0..1 on top of the walls
+    if (r.rock.wall > 0.0f) {
+        // One part of the height is gained in a wall at a certain height on the flank (scarp of a plateau, rock faces),
+        // as wide as its slope needs over the ~2.5 km from valley to crest, ragged with bays and buttresses.
+        const float fray = rockForm_.wallFray * (0.65f * vnoise(r.x, r.z, 500.0f / voxelSize_, 0x3A11) +
+                                                 0.35f * vnoise(r.x, r.z, 130.0f / voxelSize_, 0x3A12));
+        const float width = std::clamp(r.rock.wall * amp / (rockForm_.wallSlope * 2500.0f), 0.012f, 0.25f);
+        float at = rockForm_.wallAt + fray;
+        if (std::abs(s1 - at) < width + 0.02f) // ribs, gullies and buttresses in the face itself
+            at += rockForm_.wallFray * (0.05f * vnoise(r.x, r.z, 38.0f / voxelSize_, 0x3A13) + 0.018f * vnoise(r.x, r.z, 11.0f / voxelSize_, 0x3A14));
+        above = smoothstep(at - width * 0.5f, at + width * 0.5f, s1);
+        shape = shape * (1.0f - r.rock.wall) + r.rock.wall * above;
+    }
     // Sharp crests only up high: ridged noise scaled by the height on the flank, so valleys stay smooth.
-    const float rho = glm::mix(p.ridgeShare.x, p.ridgeShare.y, rug);
+    const float rho = std::min(glm::mix(p.ridgeShare.x, p.ridgeShare.y, rug) * r.rock.crest, 0.9f);
     const float crest = (1.0f - std::abs(r.ridge)) * (1.0f - std::abs(r.ridge));
     shape *= 1.0f - rho + rho * 1.6f * crest;
     float out = (shape - p.mean) * amp / voxelSize_;
+    // Towers on the walls of high ranges (Dolomites, D-G32): peaks with deep notches in between.
+    if (r.rock.towers > 0.0f && above > 0.0f && rug > 0.25f) {
+        // Notches along the zero lines (connected, so they drain), peaks in the cells between them.
+        const float n = std::abs(nTower_.point2D(r.x, r.z));
+        const float t = std::pow(std::min(n / 0.5f, 1.0f), 0.85f);
+        out += r.rock.towers / voxelSize_ * above * smoothstep(0.25f, 0.5f, rug) * t;
+    }
     // Glacial troughs (D-G27): the valley floor is scoured out between sills that stay at its old level.
     if (p.troughDepth > 0.0f && rug > p.troughRugged.x && u < w * p.troughWidth) {
         const float n = vnoise(r.x, r.z, p.troughScale / voxelSize_, 0x7209);
@@ -963,6 +1009,23 @@ float WorldGenerator::massifHeight(const Raw& r) const {
         out -= p.troughDepth / voxelSize_ * smoothstep(p.troughRugged.x, p.troughRugged.y, rug) * along * across;
     }
     return out;
+}
+
+float WorldGenerator::benches(const Raw& r, float h) const {
+    // Hard layers stand out as steps, soft ones weather back to gentle treads; the layers dip and undulate a little.
+    // Only where the relief is high enough to cut through several of them.
+    const float rug = ruggedness(r.planet * voxelSize_, r.upland) + r.rock.rugged;
+    const float w = r.rock.bench * smoothstep(0.06f, 0.18f, rug) * smoothstep(0.02f, 0.12f, std::abs(r.massif) / relief_.noiseRange);
+    if (w <= 0.0f) return h;
+    const float step = rockForm_.benchStep;
+    const float dip = step * 0.8f * vnoise(r.x, r.z, 1800.0f / voxelSize_, 0xBE7C) + step * 0.12f * vnoise(r.x, r.z, 90.0f / voxelSize_, 0xBE7D);
+    const float k = (h + dip) / step, f = k - std::floor(k);
+    // Every other layer or so is hard, and none of them holds out everywhere: ledges begin and end along the slope.
+    const u64 layer = hash2(static_cast<i64>(std::floor(k)), 0, 0xBE7E);
+    const float hard = hashToFloat(layer) < rockForm_.benchShare ? smoothstep(-0.35f, 0.25f, vnoise(r.x, r.z, 420.0f / voxelSize_, layer)) : 0.0f;
+    if (hard <= 0.0f) return h;
+    const float t = (std::floor(k) + smoothstep(1.0f - rockForm_.benchRiser, 1.0f, f)) * step - dip;
+    return glm::mix(h, t, w * hard);
 }
 
 float WorldGenerator::seenHeight(float h, float lift) const {
@@ -998,12 +1061,13 @@ float WorldGenerator::baseHeight(const Raw& r, float& mm) const {
         landness = smoothstep(-0.6f, 0.3f, r.cont);
         h = baseHeight_ + r.cont * continentalAmp_;
     }
-    h += r.hills * hillAmp_ * (0.35f + 0.65f * landness);
+    h += r.hills * hillAmp_ * (0.35f + 0.65f * landness) * r.rock.hills;
     mm = smoothstep(mountainStart_, mountainEnd_, r.mmask);
     const float ridge = std::clamp(r.mount * 0.5f + 0.5f, 0.0f, 1.0f);
     h += mm * std::pow(ridge, 1.6f) * mountainAmp_ * landness * (relief_.enabled ? relief_.oldMountains : 1.0f);
     h += r.detail * detailAmp_;
     if (relief_.enabled) h += massifHeight(r);
+    if (r.rock.bench > 0.0f && relief_.enabled) h = benches(r, h);
 
     // Biome-specific terrain shaping (badland mesas etc.), blended by climate membership.
     for (const SurfaceBiome& b : surface_) {
@@ -1228,6 +1292,11 @@ SiteInfo WorldGenerator::site(const Raw& r, const Composed& c, double x, double 
     }
     if (s.waterDist < 30.0f && s.aboveWater > 0.3f && s.aboveWater < 2.0f && c.river > 0.0f)
         s.sand = std::max(s.sand, terraceSand_ * (1.0f - smoothstep(0.05f, 0.15f, s.slope)));
+    if (rockMap_) { // rock (D-G32): thin soil over limestone and granite, sandy soil over sandstone, deep loam on loess
+        // Thin soil shows on slopes and knolls first, never in the hollows that collect it.
+        s.rock = std::clamp(s.rock + r.rock.soilRock * (0.4f + 0.6f * smoothstep(0.05f, 0.3f, s.slope)) * (1.0f - s.flow), 0.0f, 1.0f);
+        s.sand = std::clamp(s.sand + r.rock.soilSand, 0.0f, 1.0f);
+    }
     s.sand *= 1.0f - s.rock;
     s.peat = smoothstep(0.25f, 0.6f, c.wet);
     // Stand age (D-G9): large patches of one age, stretched towards both ends (young growth / old growth).
@@ -1238,7 +1307,7 @@ SiteInfo WorldGenerator::site(const Raw& r, const Composed& c, double x, double 
                                                   (1.0f - smoothstep(0.5f, 5.0f, s.aboveWater)));
     const float nearSea = 0.6f * (1.0f - smoothstep(0.5f, 3.0f, (c.rawHeight - seaLevel_) * voxelSize_));
     float m = moistureBase_ + wHumid_ * humid + wNear_ * std::max(nearWater, nearSea) + wFlow_ * s.flow +
-              wAspect_ * s.north - 0.2f * s.sand - 0.1f * s.rock;
+              wAspect_ * s.north - 0.2f * s.sand - 0.1f * s.rock + r.rock.moisture;
     if (s.peat > 0.0f) m = std::max(m, glm::mix(m, 1.0f, s.peat));
     s.moisture = std::clamp(m, 0.0f, 1.0f);
     s.soil = s.peat > 0.5f ? Soil::Peat : s.rock > 0.5f ? Soil::Rock : s.sand > 0.5f ? Soil::Sand : Soil::Loam;
@@ -1828,6 +1897,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             col->maxHeight = std::max(col->maxHeight, h);
         }
 
+    rockColumns(*col, x0, z0, step); // rock type and folds of the layers (D-G32)
     entrancesNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + N * step),
                   static_cast<double>(z0 + N * step), col->entrances);
     collectPlacements(*col, level, x0, z0, static_cast<i64>(N) * step);
@@ -2101,6 +2171,10 @@ void WorldGenerator::stamp(MaterialId* ws, int level, i64vec3 originL, const Pla
     // Ivy amount (D-G9) from the site moisture at the anchor: once per stamp, only for structures with a cover.
     // Submerged aquatic flora (D-U4) stays below the surface: it only replaces water, never air.
     const bool submerged = static_cast<size_t>(p.structure) < uw_.submerged.size() && uw_.submerged[p.structure];
+    // Loose stones and crags consist of the local rock (D-G32).
+    const RockType* rock = nullptr;
+    if (s.localRock && rockMap_)
+        rock = &rocks_[rockTypeAt(static_cast<double>(p.anchor.x), static_cast<double>(p.anchor.z))];
     float coverAmount = 0.0f;
     if (s.cover.material != AIR) {
         const double ax = static_cast<double>(p.anchor.x), az = static_cast<double>(p.anchor.z);
@@ -2115,8 +2189,9 @@ void WorldGenerator::stamp(MaterialId* ws, int level, i64vec3 originL, const Pla
                               ivec2(a.x, a.z);
             for (int y = y0; y <= y1; ++y) {
                 const int my = static_cast<int>(originL.y + y - anchorL.y) + a.y;
-                const MaterialId mat = m.get(mxz.x, my, mxz.y);
+                MaterialId mat = m.get(mxz.x, my, mxz.y);
                 if (mat == AIR) continue;
+                if (rock) mat = mat == stone_ ? rock->stones[0] : mat == stoneDark_ ? rock->stones[1] : mat == stoneLight_ ? rock->stones[2] : mat;
                 MaterialId& dst = ws[voxelIndex(x, y, z)];
                 if (!(s.replaceSolid || dst == AIR || mats_.isPlant(dst) || mats_.isLiquid(dst))) continue;
                 if (submerged && dst == AIR) continue;
@@ -2247,6 +2322,9 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
             else if (flags & COL_TRAIL) surfaceMat = biome.trailMat;
             else if (const int gp = col->extra[ci] >> 4; gp > 0 && gp <= static_cast<int>(biome.groundPatches.size()))
                 surfaceMat = biome.groundPatches[gp - 1].material;
+            // Rock provinces (D-G32): the layers of the local rock, laid open on steep faces.
+            const RockType* rock = col->rock[ci] != 255 && !biome.ownRock ? &rocks_[col->rock[ci]] : nullptr;
+            bool cliff = false;
             if (col->spring[ci] > 90 && springRimMat_ != AIR &&
                 (h < col->water[ci] || vnoise(origin.x + x * step, origin.z + z * step, 1.2f / voxelSize_, 0x5B3) > -0.25f)) {
                 // Karst spring pot (D-G14): dark rock under the water (deep blue), a broken limestone rim around it.
@@ -2256,8 +2334,14 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                 bedMaterials(col->waterKind[ci], col->water[ci] - h, col->slope[ci], col->water[ci], static_cast<double>(origin.x + x * step),
                              static_cast<double>(origin.z + z * step), col->biome[ci], biome.underwater, surfaceMat, subMat);
             }
-            else if (col->slope[ci] > biome.cliffSlope) surfaceMat = subMat = biome.cliff;
-            const float strataWarp = col->strata[ci] * biome.strataThickness * 1.5f;
+            else if (col->slope[ci] > biome.cliffSlope * (rock ? rock->cliffSlope : 1.0f)) surfaceMat = subMat = biome.cliff, cliff = true;
+            const float strataWarp = rock ? col->strata[ci] : col->strata[ci] * biome.strataThickness * 1.5f;
+            const float strataThickness = rock ? rock->thickness : biome.strataThickness;
+            const std::vector<MaterialId>& strata = rock ? rock->strata : biome.strata;
+            // Folds cost memory (every brick they cross is dense). Out of sight, deeper than any face of this column can
+            // show, the layers lie flat and thick, thicker still on the coarse levels.
+            const float foldDepth = rock ? std::max(4.0f / voxelSize_, (2.0f + 2.0f * col->slope[ci]) * static_cast<float>(step)) : 1e30f;
+            const float deepThickness = rock ? std::max({4.0f / voxelSize_, 16.0f * static_cast<float>(step), rock->thickness}) : 1.0f;
             const MaterialId water = waterOf(*col, ci);
             for (int y = 0; y < N; ++y) {
                 const float wy = yMin + (static_cast<float>(y) + 0.5f) * step;
@@ -2276,12 +2360,14 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                     }
                 } else {
                     const float depth = h - wy;
-                    if (depth <= std::max(static_cast<float>(step), 1.0f)) m = surfaceMat;
+                    auto layer = [&] {
+                        const float k = depth > foldDepth ? wy / deepThickness : (wy + strataWarp) / strataThickness;
+                        return strata[hash2(static_cast<i64>(std::floor(k)), 0, 0x57A7A) % strata.size()];
+                    };
+                    if (cliff && rock) m = layer();
+                    else if (depth <= std::max(static_cast<float>(step), 1.0f)) m = surfaceMat;
                     else if (depth < biome.subsurfaceDepth + step) m = subMat;
-                    else {
-                        const i64 band = static_cast<i64>(std::floor((wy + strataWarp) / biome.strataThickness));
-                        m = biome.strata[hash2(band, 0, 0x57A7A) % biome.strata.size()];
-                    }
+                    else m = layer();
                     if (caves && depth > caveMinDepth_) m = carveCave(caveNoise, x, y, z, depth, wy, col->biome[ci], m, ug);
                 }
                 ws[voxelIndex(x, y, z)] = m;
@@ -2703,6 +2789,7 @@ void WorldGenerator::sampleSurfaceGrid(i64 x0, i64 z0, int nx, int nz, int step,
                 s.north = si.north;
                 s.soil = static_cast<u8>(si.soil);
             }
+            s.rock = static_cast<u8>(rockTypeAt(x, z)); // 255 = none
             if (r.land.n) {
                 s.land = r.land.type[0];
                 s.land2 = r.land.n > 1 ? r.land.type[1] : 255;

@@ -164,7 +164,7 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
                         "          [--find biome|patch|poi [--pos x,y,z] [--find-radius m]]\n"
                         "          [--orography file.bmp [--pos x,y,z] [--weather name]]\n"
                         "          [--planet-map file.bmp [--planet-layer height|plates|crust|temperature|precipitation|climate] [--map-size px]]\n"
-                        "          [--map-layer biomes|height|temperature|humidity|underground|caves|moisture|soil|aspect|region]\n"
+                        "          [--map-layer biomes|height|temperature|humidity|underground|caves|moisture|soil|aspect|region|stands|rock]\n"
                         "          [--map-depth m | --map-y m] [--exec \"befehl; befehl\"] [--script datei]\n"
                         "          [--scene szene.json [--out ordner]] [--bookmark name] [--compare a b [--out ordner]]\n"
                         "          [--audio-test seconds [--gait sneak|walk|run] [--jump-every s] [--audio-device]] [--audio-out mix.wav]\n"

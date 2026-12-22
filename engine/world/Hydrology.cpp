@@ -64,14 +64,18 @@ float valueNoise(double x, double z, double spacing, u64 seed) {
 } // namespace
 
 void hydro::priorityFlood(const std::vector<float>& h, int n, float sea, std::vector<float>& filled, std::vector<int>& recv,
-                          std::vector<int>& order, const float* outlet) {
+                          std::vector<int>& order, const float* outlet, const u64* cellHash) {
     const size_t N = static_cast<size_t>(n) * n;
     filled.assign(N, 0.0f);
     recv.assign(N, -1);
     order.clear();
     order.reserve(N);
     std::vector<u8> done(N, 0);
-    using Item = std::pair<float, int>;
+    struct Item {
+        float h, way; // filled height; random length of the way across level ground
+        int k;
+        bool operator>(const Item& o) const { return h != o.h ? h > o.h : way != o.way ? way > o.way : k > o.k; }
+    };
     std::priority_queue<Item, std::vector<Item>, std::greater<Item>> pq;
     for (int j = 0; j < n; ++j)
         for (int i = 0; i < n; ++i) {
@@ -79,12 +83,12 @@ void hydro::priorityFlood(const std::vector<float>& h, int n, float sea, std::ve
             if (i == 0 || j == 0 || i == n - 1 || j == n - 1 || h[k] < (outlet ? outlet[k] : sea)) {
                 filled[k] = h[k];
                 done[k] = 1;
-                pq.push({h[k], k});
+                pq.push({h[k], 0.0f, k});
             }
         }
-    constexpr float EPS = 1e-3f;
+    const float EPS = cellHash ? 0.0f : 1e-3f;
     while (!pq.empty()) {
-        const auto [hc, k] = pq.top();
+        const auto [hc, way, k] = pq.top();
         pq.pop();
         order.push_back(k);
         const int i = k % n, j = k / n;
@@ -96,7 +100,12 @@ void hydro::priorityFlood(const std::vector<float>& h, int n, float sea, std::ve
             done[nk] = 1;
             filled[nk] = std::max(h[nk], hc + EPS);
             recv[nk] = k;
-            pq.push({filled[nk], nk});
+            float w = 0.0f;
+            if (cellHash && filled[nk] == hc) {
+                const float u = static_cast<float>(cellHash[nk] >> 48) / 65535.0f; // few slow cells: winding ways
+                w = way + 0.05f + 4.0f * u * u * u * u;
+            }
+            pq.push({filled[nk], w, nk});
         }
     }
 }
@@ -121,6 +130,7 @@ Hydrology::Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelV
         routeJitter_ = v.value("jitter", 0.0f);
         rillFlow_ = std::pow(v.value("rillArea", 0.0f) * 1e4f / ((cellVox_ * voxelSize) * (cellVox_ * voxelSize)), erosionM_);
         talus_ = v.value("talus", 0.0f);
+        maxCut_ = v.value("maxCut", 0.0f) * toVox;
     }
     rainMountain_ = cfg.value("rainMountain", 2.0f);
     rainHeight_ = cfg.value("rainHeight", 80.0f) * toVox;
@@ -355,6 +365,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
         s.lakes = bl(&WaterStyle::lakes), s.compact = bl(&WaterStyle::compact), s.breach = bl(&WaterStyle::breach);
         s.ponds = bl(&WaterStyle::ponds), s.streams = bl(&WaterStyle::streams), s.springs = bl(&WaterStyle::springs);
         s.wet = bl(&WaterStyle::wet), s.silt = bl(&WaterStyle::silt), s.fen = bl(&WaterStyle::fen);
+        s.erosion = bl(&WaterStyle::erosion), s.talus = bl(&WaterStyle::talus);
         s.minRain = bl(&WaterStyle::minRain), s.bog = bl(&WaterStyle::bog), s.flood = bl(&WaterStyle::flood);
         return s;
     };
@@ -468,7 +479,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
     }
     auto priorityFlood = [&](const std::vector<float>& hh, int nn, float sea, std::vector<float>& f, std::vector<int>& r,
                              std::vector<int>& o) {
-        hydro::priorityFlood(hh, nn, sea, f, r, o, outletPtr);
+        hydro::priorityFlood(hh, nn, sea, f, r, o, outletPtr, routeHash.empty() ? nullptr : routeHash.data());
         if (routeJitter_ <= 0.0f) return;
         // The flood hands every cell to its lowest neighbour, on an even slope always the diagonal one, and erosion
         // would cut straight parallel furrows (D-G30). Where water runs freely, follow the steepest way instead
@@ -554,6 +565,25 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
         }
     }
 
+    // Hard rock (D-G32) resists the streams and stands in steeper valley sides.
+    std::vector<float> hardK, sideK;
+    if (!sgrid.empty() && std::any_of(sgrid.begin(), sgrid.end(), [](const WaterStyle& s) { return s.erosion != 1.0f || s.talus != 1.0f; })) {
+        hardK.resize(N), sideK.resize(N);
+        for (int k = 0; k < static_cast<int>(N); ++k) {
+            const WaterStyle s = styleAt(k);
+            hardK[k] = s.erosion;
+            // Buttresses and gullies: an even slope limit would leave smooth cones around every stream cell.
+            const float v = valueNoise(static_cast<double>(t->x0 / cellVox_ + k % n), static_cast<double>(t->z0 / cellVox_ + k / n), 7.0, 0x7A15);
+            sideK[k] = s.talus * (0.55f + 0.9f * v);
+        }
+    }
+    // A stream never cuts deeper than maxCut (times the rock's erosion factor, D-G32): the outflow of a lake high above a
+    // valley would saw a crater into the hillside, and a neighbouring tile that does not know the lake would not.
+    std::vector<float> floorH;
+    if (maxCut_ > 0.0f) {
+        floorH.resize(N);
+        for (size_t k = 0; k < N; ++k) floorH[k] = h[k] - maxCut_ * (hardK.empty() ? 1.0f : hardK[k]);
+    }
     // Stream-power erosion: h_i <- (h_i + F h_r) / (1 + F), F = K A^m / dist, processed from the outlets upwards.
     for (int it = 0; it < erosionIters_; ++it) {
         priorityFlood(h, n, sea_, filled, recv, order);
@@ -563,13 +593,14 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             if (r < 0 || h[k] < outlet[k] || filled[k] > h[k] + lakeMinDepth_) continue;
             const int di = std::abs(k % n - r % n) + std::abs(k / n - r / n);
             const float dist = cellVox_ * (di == 2 ? 1.4142f : 1.0f);
-            const float F = erosionK_ * std::max(std::pow(area[k], erosionM_) - rillFlow_, 0.0f) * cellVox_ / dist / 8.0f;
-            const float hn = (h[k] + F * h[r]) / (1.0f + F);
+            const float F = erosionK_ * std::max(std::pow(area[k], erosionM_) - rillFlow_, 0.0f) * cellVox_ / dist / 8.0f * (hardK.empty() ? 1.0f : hardK[k]);
+            float hn = (h[k] + F * h[r]) / (1.0f + F);
+            if (!floorH.empty()) hn = std::max(hn, std::min(floorH[k], h[k]));
             h[k] = std::max(hn, std::max(h[r], std::max(outlet[k], outlet[r]) - 1.0f)); // never cut below the receiver (no new pits)
         }
     }
-    // Valley sides (D-G30): the cut is one cell wide; its walls slide until they stand no steeper than talus_ (or than
-    // the hillside was before). Upwards from the outlets, so one pass is enough.
+    // Valley sides (D-G30): the cut is one cell wide; its walls slide until they stand no steeper than talus_ (or a
+    // little steeper than the hillside was before, so that a deep cut does not lower a steep slope up to its ridge). Upwards from the outlets, so one pass is enough.
     if (talus_ > 0.0f) {
         priorityFlood(h, n, sea_, filled, recv, order);
         for (int k : order) {
@@ -579,7 +610,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
                 const int ni = i + DX[d], nj = j + DZ[d];
                 if (ni < 0 || nj < 0 || ni >= n || nj >= n) continue;
                 const int q = ni + nj * n;
-                const float rise = std::max(talus_ * cellVox_ * (d < 4 ? 1.0f : 1.4142f), h0[q] - h0[k]);
+                const float rise = std::max(talus_ * (sideK.empty() ? 1.0f : sideK[q]) * cellVox_ * (d < 4 ? 1.0f : 1.4142f), 1.25f * (h0[q] - h0[k]));
                 h[q] = std::min(h[q], h[k] + rise);
             }
         }
@@ -1341,6 +1372,9 @@ void Hydrology::sampleRivers(const Tile& t, double x, double z, float weight, Sa
     // The rim dam falls off faster than the hillside, else it would hang over a steep slope as a flat ledge that ends
     // at the border of the segment buckets (D-G30).
     const float rimSlope = talus_ > 0.0f ? shoreSlope_ + 2.0f * glm::length(out.gradient) : shoreSlope_;
+    // Beside a river that runs over the edge of a rock wall the ground lies far below it: the dam also gets steeper with
+    // the distance (1 m lower after 3 m, 10 m after 10 m), or it would fill the foot of the wall with rubble (D-G32).
+    const float rimCurve = talus_ > 0.0f ? 0.1f * voxelSize_ : 0.0f;
     for (int si : bucket) {
         const Segment& s = t.segs[si];
         const vec2 ab = s.b - s.a;
@@ -1373,7 +1407,7 @@ void Hydrology::sampleRivers(const Tile& t, double x, double z, float weight, Sa
         if (gorge > 0.0f) bank = glm::mix(bank, wallW + r * 0.3f, gorge); // near-vertical walls
         const float zone = r + bank * 0.35f;
         if (s.beforeFall && glm::dot(p - s.lipP, s.lipD) > 0.0f) continue; // the pool below a fall is not ours
-        if (dist >= zone) shore.rim = std::max(shore.rim, w + bankHeight_ - rimSlope * (dist - zone));
+        if (dist >= zone) shore.rim = std::max(shore.rim, w + bankHeight_ - (rimSlope + rimCurve * (dist - zone)) * (dist - zone));
         else {
             shore.water = std::max(shore.water, w);
             if (s.still) out.lake = 1.0f; // standing water (D-G28)
@@ -1408,7 +1442,7 @@ void Hydrology::sampleRivers(const Tile& t, double x, double z, float weight, Sa
                 const float q = d / r;
                 out.height = std::min(out.height, sp.level - sp.depth * std::sqrt(std::max(0.0f, 1.0f - q * q * q * q)) * scale);
             } else {
-                shore.rim = std::max(shore.rim, sp.level + bankHeight_ - rimSlope * (d - r));
+                shore.rim = std::max(shore.rim, sp.level + bankHeight_ - (rimSlope + rimCurve * (d - r)) * (d - r));
             }
         }
 }

@@ -82,7 +82,7 @@
       ]
     },
     {
-      "name": "mesa_peaks", "label": "Mesa-Gipfel", "mapColor": "#b5532e", "priority": 95, "elevation": [46, 110], "climate": { "temperature": [0.6, 1.0], "humidity": [0.0, 0.44] },
+      "ownRock": true, "name": "mesa_peaks", "label": "Mesa-Gipfel", "mapColor": "#b5532e", "priority": 95, "elevation": [46, 110], "climate": { "temperature": [0.6, 1.0], "humidity": [0.0, 0.44] },
       "surface": "red_sand", "subsurface": "sandstone_orange", "cliff": "sandstone_red", "path": "red_sand",
       "strata": ["sandstone_red", "sandstone_orange", "sandstone_light", "sandstone_red_dark", "sandstone_orange", "sandstone_light"], "strataThickness": 1.6,
       "grass": { "density": 0.08, "maxHeight": 0.25, "materials": ["grass_blade_dry"] },
@@ -123,7 +123,7 @@
       ]
     },
     {
-      "name": "badlands", "label": "Badlands", "mapColor": "#c77340", "priority": 50, "climate": { "temperature": [0.6, 1.0], "humidity": [0.0, 0.44] },
+      "ownRock": true, "name": "badlands", "label": "Badlands", "mapColor": "#c77340", "priority": 50, "climate": { "temperature": [0.6, 1.0], "humidity": [0.0, 0.44] },
       "surface": "red_sand", "subsurface": "sandstone_orange", "cliff": "sandstone_red", "path": "red_sand",
       "strata": ["sandstone_red", "sandstone_orange", "sandstone_light", "sandstone_red_dark", "sandstone_orange"], "strataThickness": 1.2,
       "terrain": { "heightOffset": 6, "terraceStep": 3.5, "terraceStrength": 0.85 },
@@ -590,7 +590,7 @@
           "places": { "farmstead": 2, "tower": 1.4, "ruins": 1.6, "stone_circle": 1.3, "hunting_stand": 0.6 } } },
       { "name": "pine_sands", "label": "Kiefern-Sandplatte", "mapColor": "#c9b37a", "weight": 0.6,
         "temperature": [1, 13, 1.5], "precipitation": [250, 850, 80],
-        "effects": { "sandShare": 0.7, "water": { "lakes": 1.6, "compact": 0.6, "ponds": 1.5, "kettles": 6 },
+        "effects": { "rock": "outwash", "sandShare": 0.7, "water": { "lakes": 1.6, "compact": 0.6, "ponds": 1.5, "kettles": 6 },
           "biomes": [ { "from": ["meadow"], "to": "forest", "share": 0.45, "scale": 600 } ],
           "vegetation": { "pine": 8, "birch": 1.6, "heather": 5, "beech": 0.2, "beech_young": 0.3, "oak": 0.5, "oak_young": 0.5,
                           "spruce_small": 0.6, "maple": 0.2, "alder": 0.6, "fern": 0.5, "fern_large": 0.3 },
@@ -599,7 +599,7 @@
           "places": { "erratic_field": 1.5, "erratic_giant": 1.5, "charcoal_site": 1.4 } } },
       { "name": "heath", "label": "Heide", "mapColor": "#a5708f", "weight": 0.35, "size": 0.85,
         "temperature": [4, 12, 1.5], "precipitation": [450, 1100, 100],
-        "effects": { "sandShare": 0.5, "water": { "ponds": 2, "breach": 0.7, "wet": 1.2, "bog": 0.1 },
+        "effects": { "rock": "outwash", "sandShare": 0.5, "water": { "ponds": 2, "breach": 0.7, "wet": 1.2, "bog": 0.1 },
           "biomes": [ { "from": ["forest", "birch_forest"], "to": "meadow", "share": 0.6, "scale": 500 },
                       { "from": ["taiga"], "to": "heath", "share": 0.6, "scale": 500 },
                       { "from": ["meadow"], "to": "dry_grassland", "share": 0.45, "scale": 300 } ],
@@ -649,7 +649,7 @@
       { "name": "lake_district", "label": "Seenplatte", "mapColor": "#4f8fb8", "weight": 0.3, "size": 1.3, "cohesion": 1.3,
         "temperature": [2, 13, 1.5], "precipitation": [450, 1300, 100], "elevation": [-100, 500, 80],
         "//": "Eiszeitliche Seenlandschaft: viele Seen aller Groessen, lange Rinnenseen, Weiher und Soelle, Kiefern- und Buchenwald dazwischen.",
-        "effects": { "sandShare": 0.35,
+        "effects": { "rock": "moraine", "sandShare": 0.35,
           "water": { "lakes": 6, "compact": 0.25, "breach": 0.08, "ponds": 3, "wet": 1.2, "kettles": 24 },
           "biomes": [ { "from": ["taiga"], "to": "forest", "share": 0.5, "scale": 600 } ],
           "vegetation": { "pine": 2.5, "beech": 1.6, "alder": 2.5, "birch": 1.5, "willow": 2, "spruce_small": 0.6, "oak_old": 1.3 },
@@ -658,7 +658,7 @@
       { "name": "fen_land", "label": "Moor- und Bruchland", "mapColor": "#5e6b3a", "weight": 0.3, "size": 1.0,
         "temperature": [-2, 13, 1.5], "precipitation": [600, 5000, 100], "elevation": [-100, 700, 100],
         "//": "Weite nasse Niederungen: grosse Becken verlanden zu Mooren, Erlen- und Birkenbruch, wenige offene Seen, viele Moorweiher.",
-        "effects": {
+        "effects": { "rock": "moraine",
           "water": { "lakes": 0.35, "breach": 0.15, "ponds": 1.5, "wet": 1.9, "silt": 1.0, "kettles": 5, "fen": 1.4, "bog": 0.42, "flood": 1.3 },
           "biomes": [ { "from": ["forest", "taiga"], "to": "birch_forest", "share": 0.5, "scale": 500 } ],
           "vegetation": { "alder": 4, "birch": 2.5, "willow": 3, "spruce_small": 0.8, "beech": 0.3, "beech_young": 0.3, "oak": 0.5,
@@ -668,7 +668,7 @@
       { "name": "karst_plateau", "label": "Karst-Hochflaeche", "mapColor": "#c4c0a8", "weight": 0.35, "size": 1.1,
         "temperature": [1, 16, 1.5], "elevation": [380, 2400, 120],
         "//": "Kalkhochflaeche: kaum Oberflaechenwasser, Trockentaeler, Quelltoepfe am Hangfuss, Wacholderheiden und Trockenrasen.",
-        "effects": {
+        "effects": { "rock": "limestone",
           "water": { "lakes": 0.05, "breach": 2.5, "ponds": 0.1, "streams": 5, "springs": 4, "wet": 0.3, "flood": 0.4 },
           "biomes": [ { "from": ["meadow"], "to": "dry_grassland", "share": 0.55, "scale": 400 },
                       { "from": ["taiga", "birch_forest"], "to": "forest", "share": 0.5, "scale": 600 } ],
