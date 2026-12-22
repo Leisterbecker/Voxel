@@ -1,4 +1,5 @@
 #include "world/Atmosphere.hpp"
+#include "world/Orography.hpp"
 #include "world/WeatherSim.hpp"
 
 #include <nlohmann/json.hpp>
@@ -170,6 +171,17 @@ void WeatherController::update(float dt, float hour) {
     // schedule, manual edits all blend the same way).
     const float k = 1.0f - std::exp(-3.0f * dt / std::max(transitionSeconds_, 1e-3f));
     current_ = lerp(current_, desired(hour), k);
+    updateLocal();
+}
+
+void WeatherController::setOrography(const Orography* o) {
+    oro_ = o;
+    if (sim_) sim_->setOrography(o);
+}
+
+void WeatherController::updateLocal() {
+    local_ = current_;
+    if (const Orography* o = orography(); o && o->active()) Orography::apply(local_, o->liftAt(observer_), o->params);
 }
 
 void WeatherController::setObserver(dvec2 xz) {
@@ -231,6 +243,7 @@ void WeatherController::snap(float hour) {
     lastHour_ = hour;
     if (sim_ && sim_->loaded()) sim_->advance(gameTime(hour), groundAltitude_);
     current_ = desired(hour);
+    updateLocal();
     initialized_ = true;
 }
 

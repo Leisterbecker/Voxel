@@ -19,6 +19,7 @@
 #include "render/Renderer.hpp"
 #include "render/VulkanContext.hpp"
 #include "world/Atmosphere.hpp"
+#include "world/Orography.hpp"
 #include "world/WeatherSim.hpp"
 #include "world/Materials.hpp"
 #include "world/Structures.hpp"
@@ -62,6 +63,7 @@ struct LaunchOptions {
     double findRadius = 5000.0;          // --find-radius m
     std::filesystem::path catalog;       // render every structure variant to <dir>/<id>.bmp and exit
     std::string catalogFilter;           // with --catalog: comma-separated structure ids (empty = all)
+    std::string orographyMap;            // --orography file.bmp: lift of the air over the terrain at --pos (D-W23)
     std::string planetMap;               // --planet-map file.bmp: whole planet map (D-G17)
     std::string planetLayer = "height"; // --planet-layer height|plates|crust|temperature|precipitation|climate
     std::optional<dvec3> move;           // automated: after loading, fly with this velocity (m/s) ...
@@ -189,6 +191,7 @@ private:
     // Weather and sky (assets/weather.json, assets/atmosphere.json).
     WeatherController weather_;
     WeatherSim weatherSim_; // D-W9, drives weather_ when its source is the simulation
+    Orography orography_; // terrain effects on the weather around the player (D-W23)
     // Climate at the player (D-W19): sampled from the planet map, again after climateUpdateMeters of travel.
     void updateLocalClimate();
     bool climateSampled_ = false;
