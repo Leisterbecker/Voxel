@@ -622,6 +622,11 @@ void Game::drawWeatherUi() {
         ImGui::TextDisabled("(%s)", names[static_cast<int>(std::floor(phase * 4.0f + 0.5f)) % 4]);
     }
     ImGui::SliderFloat("Mondphase", &sky_.moonPhase, 0.0f, 1.0f, "%.2f");
+    bool auroraAuto = sky_.auroraOverride < 0.0f;
+    float auroraNow = sky_.aurora().activity;
+    if (ImGui::SliderFloat("Polarlicht", &auroraNow, 0.0f, 1.0f, "%.2f")) sky_.auroraOverride = auroraNow, auroraAuto = false;
+    ImGui::SameLine();
+    if (ImGui::Checkbox("Auto##aurora", &auroraAuto)) sky_.auroraOverride = auroraAuto ? -1.0f : auroraNow;
     const char* quality[] = {"Aus", "Niedrig (4)", "Mittel (8)", "Hoch (16)"};
     ImGui::Combo("Volumetrisches Licht", &volumetricQuality_, quality, 4);
     ImGui::SliderFloat("Volumetrik-Reichweite", &volumetricRange_, 16.0f, 256.0f, "%.0f m");
@@ -944,6 +949,7 @@ int Game::run() {
             if (const WeatherSim* sim = weather_.simulation(); sim && sim->loaded()) {
                 const double t = weather_.gameTime(hour_);
                 sky_.setYearPhase(sim->yearPhase(t));
+                sky_.setAuroraTime(t);
                 localSeasonPhase_ = sim->seasonPhase(t); // colors and leaves: season of the place (D-W20)
                 sky_.setPhenology(sim->phenologyProfile(t), sim->phenologyParams(), sim->drought()); // D-W17
             }

@@ -225,6 +225,7 @@ void main() {
     if (px.x >= size.x || px.y >= size.y) return;
     gPixel = px;
     gLodJitter = sample2(7u).x;
+    skyJitter = sample2(9u).x;
 
     vec3 rd = cameraRay(vec2(px), size);
     vec3 ro = U.camPos.xyz;
