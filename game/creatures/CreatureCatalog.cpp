@@ -197,6 +197,7 @@ int writeCreatureCatalog(const std::filesystem::path& dir, const std::string& fi
             kinds.push_back(PoseKind::Swim);
             kinds.push_back(PoseKind::Dabble);
         }
+        if (sp.wades) kinds.push_back(PoseKind::Jump);
         if (sp.body == "frog" || sp.body == "cricket") {
             kinds.push_back(PoseKind::Jump);
             kinds.push_back(PoseKind::Swim);
@@ -225,13 +226,14 @@ int writeCreatureCatalog(const std::filesystem::path& dir, const std::string& fi
                 an.gaitAmount = (k == 2) ? 1.0f : 0.0f; // second Move: run/gallop
                 an.headYaw = 0.5f;
                 if (kinds[k] == PoseKind::Fly) an.phase = 1.4f;
+                if (sp.wades && kinds[k] == PoseKind::Jump) an.time = 0.2f; // beak down
                 computePose(sp, *m, an, pose);
                 poses.push_back({composePose(*m, pose), &m->palette});
             }
         const std::string poseFile = (dir / (sp.id + "_poses.bmp")).string();
         renderSheet(poses, sp.modelVoxel, poseFile, static_cast<int>(kinds.size()));
         log::info("Creature catalog: {} (Posen je Zeile: Stehen, Gehen, Rennen, Fressen, Sichern, Ruhen, Rufen{}{})", poseFile,
-                  sp.swims ? ", Fliegen, Schwimmen, Gruendeln" : sp.locomotor == Locomotor::Bird ? ", Fliegen" : (sp.body == "frog" || sp.body == "cricket") ? ", Sprung, Schwimmen" : (sp.body == "deer" || sp.body == "boar" || sp.body == "fox") ? ", Sprung" : "",
+                  sp.swims ? ", Fliegen, Schwimmen, Gruendeln" : sp.wades ? ", Fliegen, Zustossen" : sp.locomotor == Locomotor::Bird ? ", Fliegen" : (sp.body == "frog" || sp.body == "cricket") ? ", Sprung, Schwimmen" : (sp.body == "deer" || sp.body == "boar" || sp.body == "fox") ? ", Sprung" : "",
                   sp.mudDistance > 0 ? ", Suhlen" : "");
     }
     return 0;

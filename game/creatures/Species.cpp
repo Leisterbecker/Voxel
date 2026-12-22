@@ -162,6 +162,10 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.draft = w.value("draft", s.draft);
             s.swimDepth = w.value("depth", s.swimDepth);
         }
+        if (js.contains("wade")) {
+            s.wades = true;
+            s.wadeDepth = readVec2(js.at("wade"), "depth", s.wadeDepth);
+        }
         s.spawnRadius = js.value("spawnRadius", s.spawnRadius);
         if (js.contains("senses")) {
             const auto& se = js.at("senses");
@@ -283,6 +287,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         d.rushTime = jd.value("rushTime", d.rushTime);
         d.eatSeconds = jd.value("eat", d.eatSeconds);
         d.satiety = jd.value("satiety", d.satiety);
+        d.stealth = jd.value("stealth", d.stealth);
         if (jd.contains("leap")) {
             const auto& jl = jd.at("leap");
             for (const auto& name : jl.at("prey")) {

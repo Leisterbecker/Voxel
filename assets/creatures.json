@@ -752,6 +752,60 @@
         { "id": "follow", "type": "follow", "weight": 1.6, "duration": [2, 5], "gait": "swim",
           "considerations": [["groupDistance", [[0.12, 0], [0.35, 0.6], [0.8, 1]]], ["young", [[0, 0.3], [1, 1.3]]]] }
       ]
+    },
+
+    {
+      "id": "grey_heron", "label": "Graureiher",
+      "body": "heron", "locomotion": "bird",
+      "wingBeat": 2.3,
+      "modelVoxel": 0.016,
+      "collider": { "width": 0.3, "height": 0.9 },
+      "speeds": { "walk": 0.4, "run": 1.4, "fly": 9.0, "turn": 1.8 },
+      "wade": { "//": "gesuchte Wassertiefe zum Fischen (m); tiefer watet er nicht", "depth": [0.04, 0.22] },
+      "perchHeight": [6, 15],
+      "habitat": { "pond": true, "river": true, "waterDistance": 6, "spawnSites": [1, 1], "siteChance": 0.12 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 25,
+      "senses": { "alert": 38, "flee": 16, "hearing": 1.0, "nightVision": 0.6, "groupAlarm": 0.4, "heardAlarm": 0.5, "habituate": 60 },
+      "needs": { "hungerPerMinute": 0.12, "fatiguePerMinute": 0.03 },
+      "sexes": [
+        { "id": "male", "label": "Maennchen", "share": 0.5 },
+        { "id": "female", "label": "Weibchen", "share": 0.5 }
+      ],
+      "ages": { "baby": { "label": "Nestling", "scale": 0.5, "chance": 0.25, "count": [2, 4] },
+                "juvenile": { "label": "Jungreiher", "scale": 0.93, "chance": 0.25, "count": [1, 2] } },
+      "variants": 6,
+      "appearance": {
+        "//": "Graureiher: grau, weisser Hals mit schwarzen Strichen, schwarzer Augenstreif mit Schopf; jung grau ohne Schopf; Nestling graue Dunen im Reisighorst",
+        "scale": [0.94, 1.06],
+        "grey": ["#8d969e", "#858f98", "#969da3"], "white": "#ecebe6", "black": "#1c1d22",
+        "beak": ["#d8a032", "#cf9438", "#dca848"], "beakYoung": "#7d7358", "legs": "#7a6a4c", "eye": "#e8c832",
+        "down": ["#a9a7a2", "#9c9a98"], "stick": ["#6e5a44", "#7a664c"]
+      },
+      "sounds": { "croak": "creature.heron.croak", "flap": "creature.heron.flap", "splash": "creature.heron.splash", "beg": "creature.heron.beg" },
+      "diet": { "prey": { "pond_frog": 1.0, "wood_mouse": 0.4, "bank_vole": 0.5 },
+                "huntRange": 12, "catch": 0.8, "stalk": 0.5, "eat": 12, "satiety": 0.5, "stealth": 0.4 },
+      "actions": [
+        { "id": "fish", "type": "forage", "from": "juvenile", "weight": 1.0, "duration": [40, 120], "gait": "walk", "radius": 9,
+          "considerations": [["hunger", [[0, 0.35], [1, 1]]], ["daylight", [[0, 0.3], [0.15, 1]]]] },
+        { "id": "stalk", "type": "hunt", "from": "juvenile", "weight": 1.7, "duration": [20, 60],
+          "considerations": [["prey", [[0, 0], [0.1, 0.6], [0.5, 1]]], ["hunger", [[0, 0.3], [0.5, 0.8], [1, 1]]]] },
+        { "id": "relocate", "type": "wander", "from": "juvenile", "weight": 0.5, "duration": [15, 30], "gait": "fly",
+          "considerations": [["random", [[0, 0], [0.8, 0.2], [1, 1.4]]], ["daylight", [[0, 0.2], [0.2, 1]]]] },
+        { "id": "preen", "type": "idle", "weight": 0.7, "duration": [20, 60],
+          "considerations": [["random", [[0, 1], [0.6, 0.3], [1, 0.1]]], ["alarm", [[0, 1], [0.1, 0]]]] },
+        { "id": "doze", "type": "rest", "weight": 0.8, "duration": [40, 120],
+          "considerations": [["fatigue", [[0, 0.2], [1, 1]]], ["alarm", [[0, 1], [0.1, 0]]]] },
+        { "id": "roost", "type": "rest", "from": "juvenile", "weight": 1.3, "duration": [90, 240], "perch": true,
+          "considerations": [["daylight", [[0, 1], [0.12, 0.5], [0.25, 0]]], ["alarm", [[0, 1], [0.2, 0]]]] },
+        { "id": "beg", "type": "call", "weight": 0.9, "duration": [6, 15], "sound": "beg", "interval": [0.8, 2.0],
+          "considerations": [["young", [[0, 0], [1, 1]]], ["hunger", [[0.2, 0], [1, 1]]], ["daylight", [[0, 0.1], [0.2, 1]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.4, "duration": [3, 8],
+          "considerations": [["alarm", [[0.1, 0], [0.3, 0.7], [0.6, 1]]]] },
+        { "id": "flee", "type": "flee", "from": "juvenile", "weight": 3.0, "duration": [5, 10], "gait": "fly", "distance": 45, "sound": "croak", "soundChance": 0.9,
+          "considerations": [["threat", [[0, 0], [0.55, 0.1], [0.75, 1]]]] }
+      ]
     }
   ]
 }

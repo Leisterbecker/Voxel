@@ -87,6 +87,7 @@ struct DietDef {
     float rushTime = 4.0f;     // s: a rush that does not catch gives up
     float eatSeconds = 20.0f;  // s: eating after a catch
     float satiety = 0.7f;      // hunger removed by one catch
+    float stealth = 1.0f;      // how easily prey notices this hunter (heron: stands still like a reed)
     // Mouse leap (fox): small prey is not rushed but stalked to `leapDistance`, listened for, then jumped onto.
     std::vector<int> leapPrey; // species index
     vec2 leapDistance{1.0f, 2.5f}; // m
@@ -150,6 +151,9 @@ struct SpeciesDef {
     bool swims = false;
     float draft = 0.0f;           // m from the feet up to the waterline
     float swimDepth = 0.2f;       // m of water needed to swim
+    // Wading birds (herons): stalk and lurk on foot in shallow water, roost and nest in trees.
+    bool wades = false;
+    vec2 wadeDepth{0.04f, 0.22f};  // m of water sought for fishing; deeper water is not entered
     float wingBeat = 0.0f;        // birds: wing beats per second in flapping flight (0 = 13, small songbirds)
 
     // Senses

@@ -154,7 +154,7 @@ Verhalten (D-C15, `"ages"` in `creatures.json`). Eine neue Art ist erst fertig, 
    und Dachsbaue als sichtbare Worldgen-Strukturen und Spechthöhlen stehen noch aus): Feldhase, Waldmaus/Rötelmaus (+ Mäusesprung des
    Fuchses), Dachs mit Bau, Eichelhäher (Warnrufe für alle), Buntspecht, Mäusebussard (Ansitz + Sturzflug).
    Liefert: Heim-Orte, artübergreifende Warnrufe, mehr Beute für D-C9.
-2. **Phase 2 – Wasser** (in Arbeit; ✅ Schwimmvögel und Stockente, D-C14): Graureiher, Fische als Schwarm, Biber (zuerst Burg und
+2. **Phase 2 – Wasser** (in Arbeit; ✅ Schwimmvögel und Stockente, D-C14; ✅ Graureiher, D-C16): Fische als Schwarm, Biber (zuerst Burg und
    Fraßspuren, Damm später), Fischotter.
 3. **Phase 3 – soziale Großtiere und Jahreszeit:** Rothirsch mit Revier und Brunft, Rabenkrähe (Hassen, Aas), Igel
    (einrollen, Winterschlaf), Fellwechsel und Zugvögel aus dem Kalender.

@@ -35,7 +35,7 @@ float wrapAngle(float a) {
 // Layer 2: small animals with their own (short) spawn radius (crickets).
 int layerOf(const SpeciesDef& sp) {
     if (sp.spawnRadius > 0.0f) return 2;
-    if (sp.swims) return 3; // seen from afar across open water: as far as the voxels are loaded
+    if (sp.swims || sp.wades) return 3; // seen from afar across open water: as far as the voxels are loaded
     return (sp.needsTrees || sp.pond || sp.locomotor == Locomotor::Bird) ? 1 : 0;
 }
 
@@ -392,6 +392,21 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
     bool liquid = false;
     if (loaded(ctx, pos) && groundBelow(ctx, pos + dvec3(0, 3.0 * toV, 0), 8.0 * toV, g, &liquid)) pos.y = g;
 
+    // Heron chicks sit in a nest high in a tree near the water (without one: on the bank, like nests in the reeds).
+    const bool nestling = sp.wades && age == Age::Baby;
+    bool inTree = false;
+    if (nestling) {
+        if (waterGroup_ != group) {
+            waterGroup_ = group;
+            groupWater_ = pos;
+            groupInTree_ = findPerch(ctx, pos, 25.0 * toV, group, dvec3(0), groupWater_, sp.perchHeight);
+        }
+        inTree = groupInTree_;
+        const double around = hashToFloat(hashCombine(seed, 15)) * 2 * PI;
+        pos = groupWater_ + dvec3(std::cos(around), 0, std::sin(around)) * (0.13 * toV);
+        pos.y = groupWater_.y;
+    }
+
     const entt::entity e = reg.create();
     auto& tr = reg.emplace<Transform>(e);
     tr.position = pos;
@@ -416,7 +431,8 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
     per.senseIn = hashToFloat(hashCombine(seed, 6)) / cfg_.population.senseHz;
     auto& m = reg.emplace<Motion>(e);
     m.lastPos = pos;
-    if (liquid) m.mode = Motion::Mode::Water;
+    if (liquid && !sp.wades) m.mode = Motion::Mode::Water;
+    if (inTree) m.mode = Motion::Mode::Perch;
     if (sp.locomotor == Locomotor::Hopper && !sp.home.has()) m.hasWater = findWater(ctx, pos, sp.waterDistance * 2.0 * toV, m.water);
     if (sp.swims && waterGroup_ == group && glm::length(groupWater_ - pos) * voxelSize_ < 40.0) {
         m.hasWater = true;
@@ -664,6 +680,7 @@ void CreatureSystem::senseCreatures(entt::registry& reg, const CreatureContext& 
         if (dist > sp.alertDistance * k * 1.2f) continue;
         if (!visible(n.pos + dvec3(0, n.eyeHeight / voxelSize_, 0))) k *= 0.55f;
         if (cfg_.species[n.species].locomotor == Locomotor::Bird) k *= 0.6f; // owls fly silently
+        k *= cfg_.species[n.species].diet.stealth;
         const float alert = sp.alertDistance * k, flee = sp.fleeDistance * k;
         float t = std::clamp((alert - dist) / std::max(alert - flee, 0.01f), 0.0f, 1.0f);
         // Up a tree or on a perch, a ground hunter is only watched (squirrels scold it from above).
@@ -684,7 +701,7 @@ void CreatureSystem::senseCreatures(entt::registry& reg, const CreatureContext& 
     for (const Neighbor& n : neighbors_) {
         if (n.e == e) continue;
         const auto it = std::find_if(sp.diet.prey.begin(), sp.diet.prey.end(), [&](const auto& p) { return p.first == n.species; });
-        if (it == sp.diet.prey.end() || n.mode != Motion::Mode::Ground) continue;
+        if (it == sp.diet.prey.end() || (n.mode != Motion::Mode::Ground && !(sp.wades && n.mode == Motion::Mode::Water))) continue;
         const float dist = static_cast<float>(glm::length(n.pos - tr.position) * voxelSize_);
         if (dist > range) continue;
         float score = it->second * (1.0f - dist / range);
@@ -862,7 +879,8 @@ void CreatureSystem::animate(entt::registry& reg, const CreatureContext& ctx, en
         }
         break;
     default:
-        if (m.moving && (sp.locomotor == Locomotor::Hopper || sp.locomotor == Locomotor::Walker)) pose = PoseKind::Jump; // hops, mouse leap
+        if (m.strike > 0) pose = PoseKind::Jump; // stab with the beak (heron)
+        else if (m.moving && (sp.locomotor == Locomotor::Hopper || sp.locomotor == Locomotor::Walker)) pose = PoseKind::Jump; // hops, mouse leap
         else if (at == ActionType::Hunt && b.listenIn >= 0) pose = PoseKind::Alert; // listening for the mouse
         else if (m.moving && sp.locomotor == Locomotor::Bird) pose = PoseKind::Move;
         else if (at == ActionType::Hunt && b.rushTime > 0 && per.preyDistance < 1.6f && sp.locomotor == Locomotor::Walker) pose = PoseKind::Jump; // pounce

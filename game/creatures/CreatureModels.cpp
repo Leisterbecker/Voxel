@@ -1402,6 +1402,122 @@ void buildDuck(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64
     d.m.label = (male ? "Erpel" : "Ente");
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Grey heron (Ardea cinerea): long legs with knees, S-shaped neck in two parts, dagger beak, broad grey wings folded
+// in two, black shoulder patch and eye stripe with a long crest. Juveniles: grey crown, no crest, dull beak. Chicks:
+// grey down with a scruffy crown, short beak, sitting in a nest of sticks (part "nest").
+// ---------------------------------------------------------------------------------------------------------------
+void buildHeron(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    const auto& a = sp.appearance;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 1.03f : 0.97f);
+    Palette& pal = d.m.palette;
+    const vec3 greyC = pickColor(a, "grey", rng, 0.05f);
+    const u16 grey = pal.add(greyC, 0.05f);
+    const u16 greyLight = pal.add(glm::mix(greyC, vec3(0.75f), 0.35f), 0.04f);
+    const u16 greyDark = pal.add(greyC * 0.45f, 0.06f);
+    const u16 white = pal.add(pickColor(a, "white", rng, 0.02f), 0.03f);
+    const u16 black = pal.add(pickColor(a, "black", rng, 0.03f), 0.04f);
+    const u16 beak = pal.add(pickColor(a, juv || young ? "beakYoung" : "beak", rng, 0.06f), 0.05f);
+    const u16 legC = pal.add(pickColor(a, "legs", rng, 0.05f), 0.05f);
+    const u16 iris = pal.add(pickColor(a, "eye", rng, 0.03f), 0.02f);
+    const u16 down = pal.add(pickColor(a, "down", rng, 0.05f), 0.08f);
+    const u64 fs = hashCombine(seed, 151);
+    const float legK = young ? 0.45f : 1.0f, neckK = young ? 0.6f : juv ? 0.95f : 1.0f, headK = young ? 1.35f : 1.0f;
+    const float thin = 0.75f * sp.modelVoxel / s; // thinnest part that stays connected
+    const float thigh = 0.21f * legK, shank = 0.25f * legK;
+    const float bodyY = young ? 0.24f : thigh + shank + 0.045f;
+    int body;
+    {
+        Sculpt b(sp.modelVoxel, s, vec3(-0.12f, -0.16f, -0.24f), vec3(0.12f, 0.16f, 0.26f));
+        b.ellipsoid(vec3(0), vec3(0.078f, 0.085f, 0.175f), [&](vec3 p) -> u16 {
+            if (young) return down;
+            if (p.y < -0.02f) return std::abs(p.x) < 0.022f && p.z < 0.02f && valueNoise3(p * 60.0f, fs) > 0.0f ? greyDark : white; // streaked breast
+            if (p.z < -0.09f && std::abs(p.x) > 0.035f) return juv ? greyDark : black;                                             // shoulder patch
+            return grey;
+        }, true, rotX(0.3f));
+        body = d.add("body", b.build(), -1, vec3(0, bodyY * s, 0));
+    }
+    // Neck: a lower and an upper part (S-curve in the poses), the head level on top.
+    const float n1 = 0.19f * neckK, n2 = 0.17f * neckK;
+    auto neckCol = [&](vec3 p) -> u16 {
+        if (young) return down;
+        if (p.z < -0.012f && std::abs(p.x) < 0.012f) return valueNoise3(p * 70.0f, fs) > -0.1f ? black : white; // rows of streaks in front
+        return juv ? grey : greyLight;
+    };
+    Sculpt k1(sp.modelVoxel, s, vec3(-0.06f, -0.05f, -0.06f), vec3(0.06f, 0.26f, 0.06f));
+    k1.capsule(vec3(0, -0.02f, 0), vec3(0, n1, 0), 0.036f, 0.023f, neckCol);
+    const int neck = d.add("neck", k1.build(), body, vec3(0, 0.055f, -0.135f) * s);
+    Sculpt k2(sp.modelVoxel, s, vec3(-0.05f, -0.04f, -0.05f), vec3(0.05f, 0.24f, 0.05f));
+    k2.capsule(vec3(0), vec3(0, n2, 0), 0.023f, 0.019f, neckCol);
+    const int neck2 = d.add("neck2", k2.build(), neck, vec3(0, n1, 0) * s);
+    {
+        Sculpt h(sp.modelVoxel, s, vec3(-0.06f, -0.08f, -0.24f), vec3(0.06f, 0.08f, 0.18f));
+        h.ellipsoid(vec3(0, 0.008f, -0.02f) * headK, vec3(0.024f, 0.026f, 0.045f) * headK, [&](vec3 p) -> u16 {
+            const vec3 q = p / headK;
+            if (young) return down;
+            if (juv) return q.y > 0.012f ? greyDark : greyLight;
+            return q.y > 0.01f && std::abs(q.x) > 0.009f ? black : white; // white crown between the black stripes
+        });
+        const float bl = young ? 0.55f : juv ? 0.92f : 1.0f;
+        h.capsule(vec3(0, 0.002f, -0.055f) * headK, vec3(0, -0.004f, -0.055f - 0.13f * bl) * headK, 0.013f * headK, std::max(0.005f, thin), solid(beak));
+        for (int side = -1; side <= 1; side += 2) h.sphere(vec3(0.021f * side, 0.008f, -0.038f) * headK, std::max(0.0065f, thin), solid(iris), false);
+        if (age == Age::Adult) h.capsule(vec3(0, 0.014f, 0.02f), vec3(0, -0.03f, 0.13f), std::max(0.008f, thin), std::max(0.004f, thin), solid(black)); // crest plumes
+        if (young) // scruffy down on the crown
+            for (int k = 0; k < 7; ++k)
+                h.capsule(vec3(0, 0.03f, -0.02f) * headK, vec3(rng.range(-0.03f, 0.03f), rng.range(0.04f, 0.055f), rng.range(-0.045f, 0.03f)) * headK, 0.007f, 0.005f, solid(down));
+        d.add("head", h.build(), neck2, vec3(0, n2, 0) * s);
+    }
+    // Wings in two parts: arm (grey) and hand (black flight feathers), the hand folds back over the arm.
+    const float W = young ? 0.32f : juv ? 0.94f : 1.0f;
+    for (int side = -1; side <= 1; side += 2) {
+        const float x = static_cast<float>(side);
+        Sculpt w(sp.modelVoxel, s, vec3(-0.44f, -0.04f, -0.1f), vec3(0.44f, 0.04f, 0.2f));
+        w.ellipsoid(vec3(0.18f * x * W, 0, 0.045f * W), vec3(0.27f * W, std::max(0.011f, thin), 0.105f * W), [&](vec3 p) -> u16 {
+            if (young) return down;
+            return p.z > 0.075f ? (juv ? greyDark : black) : (p.z < -0.03f ? greyLight : grey);
+        });
+        const int arm = d.add(side < 0 ? "wing_l" : "wing_r", w.build(), body, vec3(0.055f * x, 0.055f, -0.11f) * s);
+        Sculpt t(sp.modelVoxel, s, vec3(-0.44f, -0.04f, -0.1f), vec3(0.44f, 0.04f, 0.2f));
+        t.ellipsoid(vec3(0.13f * x * W, 0, 0.04f * W), vec3(0.27f * W, std::max(0.009f, thin), 0.085f * W), [&](vec3) -> u16 { return young ? down : juv ? greyDark : black; });
+        d.add(side < 0 ? "hand_l" : "hand_r", t.build(), arm, vec3(0.36f * x * W, 0, 0) * s);
+    }
+    {
+        Sculpt t(sp.modelVoxel, s, vec3(-0.07f, -0.03f, -0.03f), vec3(0.07f, 0.03f, 0.17f));
+        t.ellipsoid(vec3(0, 0, 0.05f), vec3(0.042f, std::max(0.012f, thin), 0.085f) * (young ? 0.5f : 1.0f), solid(young ? down : grey));
+        d.add("tail", t.build(), body, vec3(0, -0.035f, 0.14f) * s);
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        const float x = static_cast<float>(side);
+        Sculpt u(sp.modelVoxel, s, vec3(-0.05f, -0.26f, -0.05f), vec3(0.05f, 0.05f, 0.05f));
+        u.capsule(vec3(0, 0.02f, 0), vec3(0, -thigh * 0.55f, 0), 0.026f, 0.014f, solid(young ? down : white)); // feathered thigh
+        u.capsule(vec3(0, -thigh * 0.5f, 0), vec3(0, -thigh, 0), std::max(0.009f, thin), std::max(0.01f, thin), solid(legC));
+        const int up = d.add(side < 0 ? "leg_l" : "leg_r", u.build(), body, vec3(0.034f * x, -0.045f, 0.01f) * s);
+        Sculpt l(sp.modelVoxel, s, vec3(-0.06f, -0.3f, -0.12f), vec3(0.06f, 0.03f, 0.08f));
+        const float r = std::max(0.0075f, thin);
+        l.capsule(vec3(0), vec3(0, -shank + r, 0), std::max(0.01f, thin), r, solid(legC));
+        for (const float dx : {-0.032f, 0.0f, 0.032f}) l.capsule(vec3(0, -shank + r, 0), vec3(dx, -shank + r, dx == 0 ? -0.075f : -0.06f), r, r * 0.8f, solid(legC)); // long toes
+        l.capsule(vec3(0, -shank + r, 0), vec3(0, -shank + r, 0.04f), r, r * 0.8f, solid(legC));
+        d.add(side < 0 ? "shank_l" : "shank_r", l.build(), up, vec3(0, -thigh, 0) * s);
+    }
+    if (young) {
+        // Flat bowl of sticks, always at full size.
+        const u16 stick = pal.add(pickColor(a, "stick", rng, 0.08f), 0.12f), stickDark = pal.add(pickColor(a, "stick", rng, 0.08f) * 0.6f, 0.1f);
+        Sculpt n(sp.modelVoxel, 1.0f, vec3(-0.42f, -0.16f, -0.42f), vec3(0.42f, 0.12f, 0.42f));
+        for (int k = 0; k < 90; ++k) {
+            const float ang = rng.uniform() * 6.283f, rad = rng.range(0.1f, 0.3f), len = rng.range(0.1f, 0.17f);
+            const float y = -0.11f + 0.15f * rad * rad / 0.09f * rng.range(0.4f, 1.0f);
+            const float dir = ang + 1.57f + rng.range(-0.6f, 0.6f);
+            const vec3 mid(std::cos(ang) * rad, y, std::sin(ang) * rad), half = vec3(std::cos(dir), rng.range(-0.15f, 0.15f), std::sin(dir)) * len;
+            n.capsule(mid - half, mid + half, 0.012f, 0.009f, solid(rng.chance(0.4f) ? stickDark : stick));
+        }
+        n.ellipsoid(vec3(0, -0.09f, 0), vec3(0.24f, 0.055f, 0.24f), [&](vec3 p) -> u16 { return valueNoise3(p * 45.0f, fs) > 0.0f ? stick : stickDark; });
+        d.add("nest", n.build(), -1, vec3(0, 0.06f, 0));
+    }
+    d.m.label = (male ? "Maennchen" : "Weibchen");
+}
+
 void finish(Draft& d, const SpeciesDef& sp) {
     CreatureModel& m = d.m;
     m.voxel = sp.modelVoxel;
@@ -1466,6 +1582,7 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
         else if (sp.body == "woodpecker") buildWoodpecker(d, sp, rng, male, age, vs);
         else if (sp.body == "buzzard") buildBuzzard(d, sp, rng, male, age, vs);
         else if (sp.body == "duck") buildDuck(d, sp, rng, male, age, vs);
+        else if (sp.body == "heron") buildHeron(d, sp, rng, male, age, vs);
         else if (sp.body == "badger") buildBadger(d, sp, rng, male, age, vs);
         else throw std::runtime_error("creatures.json: unbekannter Koerperbau '" + sp.body + "' bei " + sp.id);
         d.m.sexIndex = sexIndex;
@@ -1689,6 +1806,104 @@ void poseBird(const CreatureModel& m, const AnimState& an, std::vector<PartPose>
     }
     default: head->r = ry(0.6f * std::sin(an.time * 0.9f)); break;
     }
+}
+
+void poseHeron(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
+    auto at = [&](const char* n) -> PartPose& { return p[static_cast<size_t>(m.find(n))]; };
+    const bool chick = m.age == Age::Baby;
+    PartPose &body = at("body"), &tail = at("tail");
+    // Angles against the world for the neck parts and the beak (0 = upright / level, negative = forward / down).
+    float lower = -0.75f, upper = 0.42f, bill = -0.05f, look = 0.0f, pitch = 0.0f;
+    // Folded wings hug the flanks, trailing edges over the back; the hand lies back over the arm.
+    at("wing_r").r = ry(-1.5f) * rz(-0.1f) * rx(-0.95f);
+    at("wing_l").r = ry(1.5f) * rz(0.1f) * rx(-0.95f);
+    at("hand_r").r = ry(-2.9f);
+    at("hand_l").r = ry(2.9f);
+    at("hand_r").t = at("hand_l").t = vec3(0, -0.014f, 0.0f); // under the grey arm, only its black edge shows
+    float legL = 0, legR = 0, kneeL = 0, kneeR = 0;
+    switch (an.pose) {
+    case PoseKind::Fly: {
+        // Slow deep beats, neck drawn in, legs trailing.
+        const float flap = 0.1f + 0.6f * std::sin(an.phase), hand = 0.45f * std::sin(an.phase - 0.9f);
+        at("wing_r").r = rz(flap);
+        at("wing_l").r = rz(-flap);
+        at("hand_r").r = rz(hand);
+        at("hand_l").r = rz(-hand);
+        at("hand_r").t = at("hand_l").t = vec3(0);
+        pitch = std::clamp(an.bodyPitch, -0.5f, 0.5f) - 0.2f;
+        lower = -1.25f;
+        upper = 1.15f;
+        legL = legR = -1.35f;
+        kneeL = kneeR = -0.1f;
+        break;
+    }
+    case PoseKind::Move: {
+        // Deliberate strides: the lifted leg bends, the foot is drawn up before it swings forward; the head nods.
+        auto leg = [&](float ph, float& hip, float& knee) {
+            hip = 0.42f * std::sin(ph);
+            const float lift = std::max(0.0f, std::cos(ph)); // swinging forward
+            hip += 0.35f * lift;
+            knee = -1.1f * lift;
+        };
+        leg(an.phase, legL, kneeL);
+        leg(an.phase + PI, legR, kneeR);
+        lower = -0.65f + 0.1f * std::sin(an.phase * 2.0f);
+        upper = 0.3f - 0.1f * std::sin(an.phase * 2.0f);
+        break;
+    }
+    case PoseKind::Forage: // lurking, bent forward over the water, only the head follows something down there
+        pitch = -0.12f;
+        lower = -1.0f;
+        upper = -0.35f;
+        bill = -0.45f;
+        look = 0.12f * std::sin(an.time * 0.35f);
+        break;
+    case PoseKind::Jump: { // stab: draw back a little, shoot down, come up again (0.5 s)
+        const float back = glm::smoothstep(0.0f, 0.07f, an.time) * (1.0f - glm::smoothstep(0.07f, 0.15f, an.time));
+        const float out = glm::smoothstep(0.08f, 0.17f, an.time) * (1.0f - glm::smoothstep(0.27f, 0.5f, an.time));
+        pitch = -0.12f - 0.55f * out;
+        lower = -1.0f + 0.3f * back - 1.1f * out;
+        upper = -0.35f + 0.7f * back - 2.0f * out;
+        bill = -0.45f - 0.9f * out;
+        break;
+    }
+    case PoseKind::Alert: // neck stretched, tall as a post
+        lower = -0.12f;
+        upper = -0.02f;
+        bill = 0.05f;
+        look = std::clamp(an.headYaw, -1.3f, 1.3f);
+        break;
+    case PoseKind::Call:
+        lower = -0.4f;
+        upper = -0.3f;
+        bill = 0.35f + 0.12f * std::sin(an.time * 18.0f);
+        break;
+    case PoseKind::Rest: // hunched, head between the shoulders, one leg drawn up into the feathers
+        lower = -1.15f;
+        upper = 1.25f;
+        bill = -0.3f;
+        legR = 1.2f;
+        kneeR = -2.5f;
+        break;
+    default: look = 0.7f * std::sin(an.time * 0.4f); break;
+    }
+    if (chick) { // sits in the nest, stretches up begging
+        legL = legR = 1.25f;
+        kneeL = kneeR = -2.4f;
+        if (an.pose == PoseKind::Move || an.pose == PoseKind::Fly || an.pose == PoseKind::Forage || an.pose == PoseKind::Jump) lower = -0.55f, upper = 0.3f, bill = 0.0f, pitch = 0.0f;
+        if (an.pose == PoseKind::Fly) { // flaps, but stays
+            legL = legR = 1.25f;
+        }
+    }
+    body.r = rx(pitch);
+    tail.r = rx(0.25f);
+    at("neck").r = rx(lower - pitch);
+    at("neck2").r = rx(upper - lower);
+    at("head").r = rx(bill - upper) * ry(look);
+    at("leg_l").r = rx(legL - pitch);
+    at("leg_r").r = rx(legR - pitch);
+    at("shank_l").r = rx(kneeL);
+    at("shank_r").r = rx(kneeR);
 }
 
 void poseFrog(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
@@ -1944,6 +2159,7 @@ void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& 
         }
     }
     else if (sp.body == "frog" || sp.body == "cricket") poseFrog(m, an, p);
+    else if (sp.body == "heron") poseHeron(m, an, p);
     else if (sp.body == "squirrel") poseSquirrel(m, an, p);
     else if (sp.body == "mouse") poseMouse(m, an, p);
     else if (sp.body == "hare") poseHare(m, an, p);

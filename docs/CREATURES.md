@@ -1,6 +1,6 @@
 # Tiere und NPCs (Bereich creatures)
 
-Stand: Phase 1 des Artenplans (Mäuse, Feldhase, Dachs, Eichelhäher, Buntspecht, Mäusebussard) und die Stockente aus Phase 2
+Stand: Phase 1 des Artenplans (Mäuse, Feldhase, Dachs, Eichelhäher, Buntspecht, Mäusebussard) sowie Stockente und Graureiher aus Phase 2
 im Nahbereich, jede Art mit Baby und Jungtier. Code in `game/creatures/`, Daten in `assets/creatures.json`, gemeinsame
 Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen: D-C1 ff. in
 `docs/decisions/kreaturen.md`.
@@ -24,6 +24,7 @@ Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen:
 | Buntspecht | Vogel (kinematisch), klettert am Stamm | Wald, Birkenwald, Taiga, braucht Bäume | Männchen (roter Nackenfleck), Weibchen, Jungvogel (rote Kappe) | am Stamm ruckweise hinaufklettern und hacken, morgens trommeln (Revier), von der Warte warnen (`kick`, Warnruf 20 m), auffliegen, schlafen | `drum`, `kick` |
 | Mäusebussard | Vogel (kinematisch), segelt | Wiese, Waldrand, lichter Wald, braucht Bäume (Warten 4–12 m) | Terzel (kleiner), Weibchen, Jungvogel; Farbformen von dunkelbraun bis fast weiß, helles Brustband | mittags in der Thermik kreisen (ruft `mew`), Ansitz auf Bäumen, aus Kreis oder Ansitz auf Mäuse, Frösche, junge Hasen stoßen, nachts schlafen | `mew` |
 | Stockente | Vogel (kinematisch), schwimmt (`swim`) | Teiche, Seen, Flüsse und ihr Ufer | Erpel im Prachtkleid (grüner Kopf, weißer Halsring), Weibchen braun gestrichelt, Jungente ohne Prachtkleid, gelb-braune Küken; Größe | schwimmen, gründeln (Kopf unter Wasser, Schwanz hoch), am Ufer watscheln und ruhen, bei Gefahr laut auffliegen und auf dem Wasser landen; Küken schwimmen der Ente nach und paddeln davon | `quack`, `flap`, `splash` |
+| Graureiher | Vogel (kinematisch), watet (`wade`) | flache Ufer von Teichen, Seen, Flüssen; Schlafplatz und Horst in Bäumen (6–15 m) | Männchen, Weibchen (kleiner), Jungreiher (grau, ohne Schopf), Nestling (graue Dunen, im Reisighorst); Größe, Grauton | im Flachwasser schreiten und regungslos lauern, auf Frösche und Mäuse zuschleichen und zustoßen, Uferstelle wechseln, auf einem Bein dösen, nachts im Baum schlafen, früh und mit Krächzen auffliegen; Nestlinge betteln | `croak`, `flap`, `splash`, `beg` |
 | Eichhörnchen | Kletterer (Physik + Stamm) | Wald, Taiga, Birkenwald, braucht Bäume | Männchen, Weibchen; Fell fuchsrot bis fast schwarz, Ohrpinsel von keinen bis lang, Größe | am Boden suchen und sitzend fressen, umherspringen, Stamm hinauf und hinab (kopfüber), schimpfen mit Schwanzzucken, in den Baum flüchten, im Kobel schlafen | `scold`, `scratch` |
 
 ### Altersstufen (D-C15)
@@ -88,6 +89,9 @@ des Spielers prüft Deckung (verdeckt: nur gehört, × 0,55). Alarm klingt in ~7
 * Schwimmvogel (Stockente, D-C14; Vogel mit `"swim": { "draft", "depth" }`): schwimmt auf dem Wasserspiegel (`draft` = Eintauchtiefe), Ziele
   nur auf freiem Wasserweg; watschelt am Ufer und fliegt zurück aufs Wasser, wenn es weiter als 3 m weg ist. Gründeln ist
   eine Futtersuche im Wasser (Pose `Dabble`).
+* Watvogel (Graureiher, D-C16; Vogel mit `"wade": { "depth": [min, max] }`): schreitet am Grund durch Wasser bis `max` m, sucht offene
+  Stellen ohne Schilf und steht dort 6–20 s still. Jagd: Schritt für Schritt heran, unter `catch` m ein Schnabelstoß (0,5 s,
+  60 % Treffer), auch auf schwimmende Beute. Nestlinge bleiben im Horst (Teil „nest“ des Modells) auf einem Baum im Umkreis von 25 m, ohne Baum am Ufer.
 * Hüpfer (Frosch): Sprünge, landet im Wasser oder am Ufer, schwimmt an der Oberfläche, taucht bei Gefahr ab.
 
 **Pfadfindung** (D-C5, `engine/ai/NavGrid.*`): Läufer (Reh, Eichhörnchen am Boden) planen Ziele ab 2,5 m über ein
@@ -101,7 +105,7 @@ hinter Felsen) enden am nächsten erreichbaren Punkt. Konsole: `nav <x> <z> [art
 (`huntRange`, `pounce`, `catch`, `stalk`, `rushTime`, `eat`, `satiety`); die Räuber jeder Beuteart ergeben sich daraus.
 Je Frame entsteht eine Momentaufnahme aller Tiere (Art, Ort, Modus, Tempo); daraus
 * nehmen Beutetiere Räuber wie den Spieler wahr – Lärm aus dem Tempo (Anschleichen leise, Sprint laut, Eulen fliegen
-  lautlos × 0,6), Deckung per Strahl, Licht; auf Baum oder Warte zählt ein Bodenjäger nur × 0,4. Die größte Gefahr
+  lautlos × 0,6; `diet.stealth` je Jäger, Reiher 0,4), Deckung per Strahl, Licht; auf Baum oder Warte zählt ein Bodenjäger nur × 0,4. Die größte Gefahr
   bestimmt `threatPos` (Flucht, Sichern), `predator` ist der Anteil der Räuber (z. B. für Warnrufe);
 * wählt ein Jäger die beste Beute am Boden (Vorliebe × Nähe, bisheriges Ziel × 1,5) → Eingabe `prey`; gesehen per
   Strahl oder bis 40 % der Reichweite gehört (kleine Beute verschwindet sonst unter den Grashalmen).
@@ -186,7 +190,7 @@ Stamm, im Flug und abgetaucht still). Ereignisnamen stehen in `creatures.json` �
 `creature.deer.bark`, `creature.deer.step`, `creature.robin.song`, `creature.robin.alarm`, `creature.robin.flap`,
 `creature.frog.croak`, `creature.frog.splash`, `creature.squirrel.scold`, `creature.squirrel.scratch`,
 `creature.owl.hoot`, `creature.owl.kewick`, `creature.cricket.chirp`, `creature.boar.grunt`, `creature.boar.squeal`,
-`creature.fox.bark`, `creature.fox.scream`, `creature.mouse.squeak`, `creature.badger.snuffle`, `creature.jay.screech`, `creature.woodpecker.drum`, `creature.woodpecker.kick`, `creature.buzzard.mew`, `creature.duck.quack`, `creature.duck.flap`, `creature.duck.splash` (Grillen rufen alle 0,35–0,8 s je Männchen; der
+`creature.fox.bark`, `creature.fox.scream`, `creature.mouse.squeak`, `creature.badger.snuffle`, `creature.jay.screech`, `creature.woodpecker.drum`, `creature.woodpecker.kick`, `creature.buzzard.mew`, `creature.duck.quack`, `creature.duck.flap`, `creature.duck.splash`, `creature.heron.croak`, `creature.heron.flap`, `creature.heron.splash`, `creature.heron.beg` (Grillen rufen alle 0,35–0,8 s je Männchen; der
 Sound-Bereich kann daraus auch einen Chor-Loop machen).
 
 **Schritte** (D-C7): Läufer mit `steps` in `creatures.json` (Reh, Wildschwein, Fuchs, Eichhörnchen) lösen je

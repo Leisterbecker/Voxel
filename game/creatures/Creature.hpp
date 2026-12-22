@@ -111,6 +111,7 @@ struct Motion {
     bool soaring = false;
     dvec3 circle{0};
     float circleAngle = 0, circleRadius = 20, circleAlt = 30;
+    float strike = 0;       // s left of a stab with the beak (herons)
     float speed = 0;        // m/s actually moved (animation)
     dvec3 lastPos{0};
 };

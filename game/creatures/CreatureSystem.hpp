@@ -166,6 +166,7 @@ private:
     void actHopper(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
     void actClimber(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
     void actBird(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
+    void actWader(entt::registry& reg, const CreatureContext& ctx, entt::entity e); // herons: lurking in the shallows, stabbing
     void actWaterBird(entt::registry& reg, const CreatureContext& ctx, entt::entity e); // ducks: afloat, waddling, take-off
     void animate(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
 
@@ -182,6 +183,8 @@ private:
     // Water column at p (searched from 3 m above it): surface height (level-0 voxels) and depth in m.
     bool waterColumn(const CreatureContext& ctx, dvec3 p, double& surface, double& depth) const;
     // Random open water (at least minDepth m, also 0.6 m around) within radius (voxels); `away` prefers that direction.
+    bool wadeSpot(const CreatureContext& ctx, dvec3 p, double up, double down, double& ground, double& depth) const;
+    bool findShallow(const CreatureContext& ctx, const SpeciesDef& sp, dvec3 around, double radius, u64 seed, dvec3 away, dvec3& spot) const;
     bool findOpenWater(const CreatureContext& ctx, dvec3 around, double radius, double minDepth, u64 seed, dvec3 away, dvec3& water) const;
     // Nearest mud wallow (worldgen ground flags, D-C8) within radius; cached per 16-m home cell for the whole group.
     bool findMud(const CreatureContext& ctx, dvec3 around, double radius, dvec3& mud);
@@ -234,9 +237,10 @@ private:
     };
     std::vector<AlarmCall> calls_;
     int warnCalls_ = 0, warnHeard_ = 0;
-    // Open water of the group spawned last: families share it instead of searching once per duckling.
+    // Open water (ducks) or nest (herons) of the group spawned last: families share it instead of searching once per chick.
     u64 waterGroup_ = 0;
     dvec3 groupWater_{0};
+    bool groupInTree_ = false;
     std::vector<entt::entity> caught_;
     std::vector<CatchCount> catchCounts_;
     HomeStats homeStats_;

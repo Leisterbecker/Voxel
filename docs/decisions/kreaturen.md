@@ -163,3 +163,14 @@ rechnet den erwarteten Wurf mit, sonst gäbe es mehr Tiere als vorher. Die Model
 Beine zusammen. Je Stufe und Geschlecht mindestens zwei Varianten; die Zahl der gebackenen Modelle steigt damit, passt aber in
 `MAX_INSTANCE_MODELS` (1024), weil nur gezeichnete Varianten registriert werden. Verhalten nach Alter läuft über `from` je Aktion und die
 Eingabe `young`. Das Alter ist fest; Wachsen über das Jahr kommt mit dem Kalender (Phase 3).
+
+## D-C16 – Watvögel: Lauern statt Hetzen, Horst als Teil des Nestlings
+Der Graureiher (Phase 2) ist wie die Ente ein Vogel mit Zusatzblock (`wade` → `actWader`), weil Fliegen, Warten und Schlafplatz
+schon da sind und nur das Gehen am Gewässergrund neu ist. Er geht in langen Einzelschritten (Segmente wie beim Hüpfen) und
+prüft je Schritt Tiefe, Stufe und Körperhöhe. Als Ansitzjäger hetzt er nicht: Annäherung mit Pausen, dann ein Stoß mit
+Trefferchance; `diet.stealth` senkt, wie stark ihn Beute wahrnimmt, sonst tauchen Frösche ab, bevor er in Reichweite ist. Fischplätze werden
+nach Tiefe und Schilffreiheit bewertet: Im ersten Versuch stand er unsichtbar mitten in den Rohrkolben und so tief,
+dass die Beine fehlten (Instanzen enden im Bild an der Wasseroberfläche), daher höchstens 0,22 m. Flugwege prüft er 2,2 m über dem Boden,
+sonst kommt er nicht aus dem Schilf. Das Modell hat Hals, Beine und Flügel in je zwei Teilen (S-Kurve, Knie, gefaltete Hand).
+Der Horst ist ein Modellteil des Nestlings statt Weltgeometrie: Er braucht weder Worldgen noch Edits, steht immer dort, wo Junge
+sind, und überlappende Horste von Geschwistern wirken wie ein großer. Leere Horste gibt es dadurch nicht.
