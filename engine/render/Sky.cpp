@@ -485,6 +485,13 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
         std::memcpy(a.fogPoolTop, valleyFog_->packed().data(), sizeof(a.fogPoolTop));
     }
     static_assert(sizeof(AtmosphereUniforms) <= 16384); // the size every Vulkan device supports for uniform buffers
+    // Ice and hoarfrost (D-W25).
+    float any = 0.0f;
+    for (int i = 0; i < FrostProfile::SIZE; ++i) {
+        a.frostBands[i] = vec4(frost_.ice[i], frost_.flowing(frost_.ice[i]), frost_.frost[i], 0.0f);
+        any = std::max({any, frost_.ice[i], frost_.frost[i]});
+    }
+    a.frostRange = vec4(frost_.base, frost_.step, frost_.carry, any > 0.0f ? 1.0f : 0.0f);
     // Phenology (D-W17).
     a.phenoBands = vec4(phenoParams_.bandBase + datum_, phenoParams_.bandStep, phenoParams_.jitterMeters,
                         static_cast<float>(PhenologyProfile::SIZE));

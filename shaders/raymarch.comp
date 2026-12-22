@@ -18,6 +18,7 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 #include "instances.glsl"
 #include "snow.glsl"
 #include "waterfx.glsl"
+#include "ice.glsl"
 
 // Snow surface hit as a voxel Hit for shading (level 0, axis normal, the snow material).
 Hit snowAsHit(SnowHit s, vec3 ro, vec3 rd) {
@@ -41,6 +42,8 @@ struct Shade {
     vec3 direct;
     bool deferred; // indirect light comes from indirect.comp
     float sunTerm, indirect, ao, lantern; // debug views
+    float solid; // 1, on ice: share of the look from the sheet itself (the rest shows what lies below), D-W25
+    float bare;  // ice without snow on it (reflects), D-W25
 };
 
 // `deferIndirect`: leave the indirect ray to indirect.comp (half resolution); `light` then holds only the sun and
@@ -87,12 +90,22 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     // Leaf litter under deciduous crowns (D-R15), before the weather: snow covers it, rain darkens it.
     float footprint = h.t * U.camPos.w * 2.0 * U.camForward.w / float(U.flags.w);
     o.albedo = litterAlbedo(o.albedo, h.mat, worldMeters, n, footprint);
-    SurfaceWeather sw = surfaceWeather(worldMeters, n, uint(mat.params.y), U.camPos.w * s);
+    uint flags = uint(mat.params.y);
+    o.solid = 1.0;
+    if ((flags & MAT_LIQUID) != 0u && (flags & MAT_EMISSIVE) == 0u) { // only frozen water is shaded here (D-W25)
+        vec4 ice = iceLook(worldMeters.xz, waterIce(worldMeters.y, flags), footprint);
+        o.albedo = ice.rgb;
+        o.solid = ice.a;
+        flags &= ~MAT_LIQUID; // it gets wet and carries snow like the ground
+    }
+    SurfaceWeather sw = surfaceWeather(worldMeters, n, flags, U.camPos.w * s);
     if (h.mat == uint(U.snowRelief.x) && snowReliefOn()) {
         // Snow height field (D-R6): the column is snow all over (sides too); pressed snow keeps its tint.
-        sw = SurfaceWeather(0.0, 1.0, 0.0, A.snow.x > 1e-3 ? clamp(snowTrackAt(worldMeters) / A.snow.x, -1.0, 1.0) : 0.0);
+        sw = SurfaceWeather(0.0, 1.0, 0.0, A.snow.x > 1e-3 ? clamp(snowTrackAt(worldMeters) / A.snow.x, -1.0, 1.0) : 0.0, 0.0);
     }
-    o.albedo = weatherAlbedo(o.albedo, sw, uint(mat.params.y));
+    o.bare = 1.0 - max(sw.snow, 0.7 * sw.frost);
+    o.solid = mix(1.0, o.solid, o.bare);
+    o.albedo = weatherAlbedo(o.albedo, sw, flags);
     o.light = sun + indirect;
     // Rain rings on puddles (D-W11) bend the mirrored direction.
     vec3 rn = rainRippleNormal(worldMeters, n, footprint, sw.puddle);
@@ -270,6 +283,25 @@ void main() {
         vec3 refl = skyColor(reflect(rd, n), 0.0);
         vec3 surfPos = surf.xyz;
         Hit bottom = traceRay(surfPos + rd * 0.01, rd, 0.0, 4000.0, h.level, MAT_LIQUID);
+        // Ice (D-W25): the sheet is lit like the ground; what lies below shows through by its color only.
+        float ice = h.normal.y == 1 ? waterIce(waterM.y, opticalFlags(h.mat)) : 0.0;
+        if (ice > 0.0 && iceClosed(waterM, ice, bottom.hit ? -bottom.t * rd.y * U.camPos.w : 50.0)) {
+            Shade sh = shadeHit(h, ro, rd, true);
+            vec3 below = vec3(0.03, 0.08, 0.1);
+            if (bottom.hit && bottom.mat != 0u) {
+                vec3 p = surfPos + rd * (0.01 + bottom.t);
+                vec3 bed = materialAlbedo(bottom.mat, bottom.voxel - bottom.shift + U.origin.xyz / (1 << bottom.level),
+                                          (p + vec3(U.origin.xyz)) * U.camPos.w);
+                below = mix(below, bed, exp(-bottom.t * U.camPos.w * vec3(0.55, 0.14, 0.09)));
+            }
+            vec3 albedo = mix(below * vec3(0.7, 0.85, 0.9), sh.albedo, sh.solid);
+            vec3 r = reflect(rd, vec3(h.normal));
+            float fr = (0.02 + 0.6 * pow(1.0 - clamp(-rd.y, 0.0, 1.0), 5.0)) * sh.bare;
+            vec3 direct = sh.direct + skyColor(r, 0.0) * fr;
+            direct += U.sunColor.rgb * U.sunDir.w * (pow(max(dot(r, U.sunDir.xyz), 0.0), 90.0) * 0.5 * sh.bare * step(1e-4, sh.sunTerm));
+            writeOutputs(surf, albedo, h.t, direct, sh.light, lightW(sh));
+            return;
+        }
         vec3 waterCol = materials[h.mat].color.rgb * (U.sunColor.rgb * U.sunDir.w * 0.25 + skyAmbient() * 0.4);
         vec3 albedo = vec3(0.0), light = vec3(0.0), direct;
         if (bottom.hit && bottom.mat != 0u) {

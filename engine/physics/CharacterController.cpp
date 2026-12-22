@@ -8,20 +8,20 @@ namespace {
 constexpr double SKIN = 1e-3;
 }
 
-bool CharacterController::overlaps(const World& world, const MaterialRegistry& mats, dvec3 min, dvec3 max) {
+bool CharacterController::overlaps(const World& world, const MaterialRegistry& mats, dvec3 min, dvec3 max, bool ice) {
     const i64vec3 lo = floorToVoxel(min);
     const i64vec3 hi = i64vec3(static_cast<i64>(std::ceil(max.x)) - 1, static_cast<i64>(std::ceil(max.y)) - 1,
                                static_cast<i64>(std::ceil(max.z)) - 1);
     for (i64 z = lo.z; z <= hi.z; ++z)
         for (i64 y = lo.y; y <= hi.y; ++y)
             for (i64 x = lo.x; x <= hi.x; ++x)
-                if (mats.isSolid(world.voxel({x, y, z}))) return true;
+                if (world.blocks({x, y, z}, ice)) return true;
     return false;
 }
 
 // Returns how far the box can move along `axis` (signed), stopping at the first solid layer.
 double CharacterController::sweepAxis(const World& world, const MaterialRegistry& mats, dvec3 min, dvec3 max, int axis,
-                                      double d) {
+                                      double d, bool ice) {
     if (d == 0.0) return 0.0;
     const int a1 = (axis + 1) % 3, a2 = (axis + 2) % 3;
     const i64 lo1 = static_cast<i64>(std::floor(min[a1])), hi1 = static_cast<i64>(std::ceil(max[a1])) - 1;
@@ -33,7 +33,7 @@ double CharacterController::sweepAxis(const World& world, const MaterialRegistry
                 p[axis] = i;
                 p[a1] = u;
                 p[a2] = v;
-                if (mats.isSolid(world.voxel(p))) return true;
+                if (world.blocks(p, ice)) return true;
             }
         return false;
     };
@@ -65,7 +65,10 @@ void CharacterController::move(CharacterBody& b, const World& world, const Mater
 
     // Vertical first.
     bounds(mn, mx);
-    const double dy = sweepAxis(world, mats, mn, mx, 1, delta.y);
+    // Ice (D-W25) carries what stands on it. A body that swims or already stands in the sheet (it froze around it, or
+    // it broke in) has broken it open and is not held by it.
+    const bool ice = !b.inLiquid && (!overlaps(world, mats, mn, mx, true) || overlaps(world, mats, mn, mx, false));
+    const double dy = sweepAxis(world, mats, mn, mx, 1, delta.y, ice);
     b.position.y += dy;
     const bool hitY = std::abs(dy - delta.y) > 1e-9;
     if (hitY) {
@@ -80,7 +83,7 @@ void CharacterController::move(CharacterBody& b, const World& world, const Mater
         const double d = delta[axis];
         if (d == 0) continue;
         bounds(mn, mx);
-        const double allowed = sweepAxis(world, mats, mn, mx, axis, d);
+        const double allowed = sweepAxis(world, mats, mn, mx, axis, d, ice);
         if (std::abs(allowed - d) < 1e-9) {
             b.position[axis] += d;
             continue;
@@ -92,8 +95,8 @@ void CharacterController::move(CharacterBody& b, const World& world, const Mater
                 off[axis] = d;
                 off.y = s;
                 // Need head room for the raise and a free spot at the destination.
-                if (overlaps(world, mats, mn + dvec3(0, s, 0), mx + dvec3(0, s, 0))) break;
-                if (!overlaps(world, mats, mn + off, mx + off)) {
+                if (overlaps(world, mats, mn + dvec3(0, s, 0), mx + dvec3(0, s, 0), ice)) break;
+                if (!overlaps(world, mats, mn + off, mx + off, ice)) {
                     b.position += off;
                     b.stepOffset -= s;
                     stepped = true;
@@ -110,7 +113,7 @@ void CharacterController::move(CharacterBody& b, const World& world, const Mater
     // Ground probe so standing still keeps onGround stable.
     if (delta.y <= 0) {
         bounds(mn, mx);
-        b.onGround = std::abs(sweepAxis(world, mats, mn, mx, 1, -0.05)) < 0.049;
+        b.onGround = std::abs(sweepAxis(world, mats, mn, mx, 1, -0.05, ice)) < 0.049;
     }
 }
 

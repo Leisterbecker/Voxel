@@ -118,16 +118,18 @@ struct SurfaceWeather {
     float snow;   // 0..1
     float puddle; // 0..1 (upward faces of solid ground)
     float track;  // snow track: share of the depth pressed down (> 0) or raised rim (< 0), D-W10
+    float frost;  // 0..1 hoarfrost (D-W25)
 };
 
 // Wetness, snow and puddles of a surface point. `worldM`: hit position (m), `n`: face normal, `voxelM`: voxel size
 // of the hit level (m). Snow lies on upward faces and as a thin rim on the side faces just below a snowy top.
 SurfaceWeather surfaceWeather(vec3 worldM, vec3 n, uint flags, float voxelM) {
-    SurfaceWeather s = SurfaceWeather(0.0, 0.0, 0.0, 0.0);
+    SurfaceWeather s = SurfaceWeather(0.0, 0.0, 0.0, 0.0, 0.0);
     float wetness = A.weather.z;
     // Snow cover: the weather's, and above the snow line of the last days the ground keeps snow (D-W9).
     float cover = max(A.weather.w, smoothstep(A.climate.x, A.climate.x + A.climate.y, worldM.y) * A.climate.z);
-    if ((U.flags.x & FEATURE_WEATHER) == 0u || wetness + cover < 1e-3) return s;
+    float frost = frostAt(worldM.y).z;
+    if ((U.flags.x & FEATURE_WEATHER) == 0u || wetness + cover + frost < 1e-3) return s;
     if ((flags & (MAT_LIQUID | MAT_EMISSIVE)) != 0u || n.y < -0.5) return s;
     bool up = n.y > 0.5;
     // Side faces sample the map just in front of the face (the column above them is their own voxel).
@@ -150,7 +152,14 @@ SurfaceWeather surfaceWeather(vec3 worldM, vec3 n, uint flags, float voxelM) {
             if (top - worldM.y < rim) s.snow = snowPattern(inside.xz, cover) * precipExposure(vec3(inside.x, top + 0.02, inside.z));
         }
     }
-    s.wet = wetness * e * (up ? 1.0 : 0.75) * (1.0 - s.snow);
+    if (frost > 0.0) {
+        // Hoarfrost (D-W25): most on thin plants, then on tops; less under a roof or crown, where the ground keeps its
+        // warmth. Every voxel catches a little more or less.
+        float h = hashF(ivec3(floor((worldM - n * (0.5 * voxelM)) / voxelM)));
+        float share = (flags & MAT_PLANT) != 0u ? 0.9 : up ? 0.6 : 0.3;
+        s.frost = clamp(frost * share * mix(0.2, 1.0, e) * (0.6 + 0.6 * h), 0.0, 1.0) * (1.0 - s.snow);
+    }
+    s.wet = wetness * e * (up ? 1.0 : 0.75) * (1.0 - s.snow) * (1.0 - s.frost);
     if (up && (flags & MAT_PLANT) == 0u && A.surfaceWet.y > 0.0) {
         float k = A.surfaceWet.w;
         float n1 = valueNoise2(worldM.xz * k + 7.3) * 0.7 + valueNoise2(worldM.xz * k * 3.1 + 2.9) * 0.3;
@@ -166,6 +175,7 @@ vec3 weatherAlbedo(vec3 albedo, SurfaceWeather s, uint flags) {
     // Pressed snow is denser and lies in the shadow of the track walls: darker and bluer; rims catch more light.
     vec3 snowCol = A.snowSurface.rgb * mix(vec3(1.0), vec3(0.62, 0.68, 0.8), clamp(s.track, 0.0, 1.0)) *
                    (1.0 + 0.08 * clamp(-s.track * 4.0, 0.0, 1.0));
+    albedo = mix(albedo, vec3(0.78, 0.84, 0.9), s.frost);
     return mix(albedo, snowCol, s.snow);
 }
 

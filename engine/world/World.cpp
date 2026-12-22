@@ -335,6 +335,20 @@ const Chunk* World::chunk0(i64vec3 key, MaterialId& uniform, bool& loaded) const
 
 bool World::isSolid(i64vec3 p) const { return materials_.isSolid(voxel(p)); }
 
+bool World::isIce(i64vec3 p, MaterialId m) const {
+    const u32 f = materials_.flags(m);
+    if (!frost_.carries(f, static_cast<float>(static_cast<double>(p.y) * generator_.voxelSize()))) return false;
+    if ((f & MAT_FALL) != 0) return true; // a frozen waterfall is ice all through
+    const u32 above = materials_.flags(voxel(p + i64vec3(0, 1, 0)));
+    return (above & (MAT_FREEZES | MAT_FLOWS | MAT_LIQUID)) == 0;
+}
+
+bool World::blocks(i64vec3 p, bool ice) const {
+    const MaterialId m = voxel(p);
+    if (materials_.isSolid(m)) return true;
+    return ice && (materials_.flags(m) & (MAT_FREEZES | MAT_FLOWS)) != 0 && isIce(p, m);
+}
+
 bool World::isLoadedAround(dvec3 p) const {
     bool loaded = false;
     voxel(floorToVoxel(p), &loaded);

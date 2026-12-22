@@ -109,6 +109,8 @@ const uint MAT_EMISSIVE = 8u;
 const uint MAT_FALL = 16u; // falling water, streaks run down (D-R10)
 const uint MAT_FOAM = 32u; // churning foam, flickers (D-R10)
 const uint MAT_DECIDUOUS = 64u; // leaves that drop in autumn (D-R12)
+const uint MAT_FREEZES = 128u; // still water: a sheet of ice in frost (D-W25)
+const uint MAT_FLOWS = 256u; // flowing water: freezes later and thinner (D-W25)
 
 const float GPOS_INSTANCE = -3.0;
 

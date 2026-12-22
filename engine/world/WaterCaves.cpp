@@ -376,7 +376,8 @@ void WorldGenerator::carveWaterEntrance(MaterialId* ws, const Column& col, int l
                         done = true;
                         // Next to the stream or lake its own surface counts, so both meet without a step.
                         const float surface = bi == 0 && openWater ? col.water[ci] - static_cast<float>(e.origin.y) : b.level;
-                        dst = p.y < surface ? water_ : AIR;
+                        // The open water keeps its kind (freezes, D-W25), the cave's own water does not freeze.
+                        dst = p.y >= surface ? AIR : mats_.isLiquid(dst) ? dst : waterWarm_;
                         if (bi == 0 || !e.basins[bi - 1].lip || fallMat_ == AIR) break;
                         const Basin& up = e.basins[bi - 1];
                         const vec2 q = vec2(p.x, p.z) - up.lipPos;
@@ -387,19 +388,19 @@ void WorldGenerator::carveWaterEntrance(MaterialId* ws, const Column& col, int l
                             const u64 hs = hash2((origin.x + x * step) / w, (origin.z + z * step) / w, 0xFA11);
                             const float streak = hashToFloat(hs) + 0.25f * std::sin(wy * voxelSize_ * 1.7f + hashToFloat(hashCombine(hs, 1)) * 6.28f);
                             dst = streak < 0.3f ? fallMat2_ : fallMat_;
-                        } else if (dst == water_ && p.y + step >= surface && along > -1.0f * m && along < 3.5f * m && side < up.lipHalf + 1.0f * m) {
+                        } else if (mats_.isLiquid(dst) && p.y + step >= surface && along > -1.0f * m && along < 3.5f * m && side < up.lipHalf + 1.0f * m) {
                             const float fade = std::clamp(1.0f - std::abs(along - 0.8f * m) / (3.0f * m), 0.0f, 1.0f);
                             if (hashToFloat(hash3(origin.x + x * step, 7, origin.z + z * step, 0xF0A3)) < fade) dst = foamMat_;
                         }
                     } else if (d < bed && p.y < b.level + freeboard && !(bi == 0 && openWater)) {
                         done = true;
-                        const bool soft = dst == AIR || dst == water_ || mats_.isPlant(dst);
+                        const bool soft = dst == AIR || mats_.isLiquid(dst) || mats_.isPlant(dst);
                         if (soft || wy > col.height[ci] - 3.0f * m) dst = d < 1.5f * step ? riverbedMat_ : rimMat_;
                     } else {
                         rim = std::min(rim, d);
                     }
                 }
-                if (done || rim > shell || dst == AIR || dst == water_) continue;
+                if (done || rim > shell || dst == AIR || mats_.isLiquid(dst)) continue;
                 // Around the opening the turf gives way to rock; deeper down the cave biome's walls stay.
                 if (mats_.isPlant(dst)) dst = AIR;
                 else if (wy > col.height[ci] - 5.0f * m)

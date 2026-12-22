@@ -117,6 +117,7 @@ vec3 applyFallMist(vec3 ldr, ivec2 px, ivec2 size) {
     float sceneT = fd >= 0.0 ? fd * U.camPos.w : 1e9;
     vec3 rd = cameraRayUnjittered(vec2(px), size);
     for (int i = 0; i < count; ++i) {
+        if (waterIce(U.falls[i].y * U.camPos.w + float(U.origin.y) * U.camPos.w, MAT_FLOWS) >= A.frostRange.z) continue; // frozen
         float a = fallMistAlpha(i, rd, sceneT);
         if (a > 1e-4) ldr = mix(ldr, fallMistColor(i, size), a);
     }

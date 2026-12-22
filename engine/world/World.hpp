@@ -14,6 +14,7 @@
 #include "world/Chunk.hpp"
 #include "world/Materials.hpp"
 #include "world/WorldGenerator.hpp"
+#include "world/Frost.hpp"
 
 #include <atomic>
 #include <memory>
@@ -78,6 +79,11 @@ public:
     // `loaded` false if the chunk is not generated yet. Main thread only, valid until the next update().
     const Chunk* chunk0(i64vec3 key, MaterialId& uniform, bool& loaded) const;
     bool isSolid(i64vec3 p) const;
+    // Ice on open water (D-W25): the surface of water that is frozen thick enough carries bodies. `blocks` is the
+    // collision test (solid voxels, with `ice` also ice), `isIce` tells whether a voxel is such a surface.
+    void setFrost(const FrostProfile& f) { frost_ = f; }
+    bool isIce(i64vec3 p, MaterialId m) const;
+    bool blocks(i64vec3 p, bool ice = true) const;
     bool isLoadedAround(dvec3 p) const;
     std::optional<RayHit> raycast(dvec3 origin, dvec3 dir, double maxDistance) const;
     // Sphere edit in level-0 voxels. `material == AIR` digs, anything else builds.
@@ -175,6 +181,7 @@ private:
     WorldSettings settings_;
     const WorldGenerator& generator_;
     const MaterialRegistry& materials_;
+    FrostProfile frost_; // ice on open water (D-W25)
     JobSystem& jobs_;
     ChunkGpuSink& gpu_;
     std::vector<Level> levels_;

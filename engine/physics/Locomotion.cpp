@@ -17,6 +17,8 @@ void stepLocomotion(CharacterBody& body, Locomotion& loco, const World& world, c
     // Liquid check at waist height.
     const i64vec3 waist = floorToVoxel(body.position + dvec3(0, body.height * 0.4, 0));
     body.inLiquid = mats.isLiquid(world.voxel(waist));
+    const i64vec3 under = floorToVoxel(body.position - dvec3(0, 0.5, 0));
+    body.onIce = body.onGround && world.isIce(under, world.voxel(under));
 
     if (loco.mode != Locomotion::Mode::Walk) {
         const dvec3 target = loco.wish * toVox;
@@ -26,7 +28,7 @@ void stepLocomotion(CharacterBody& body, Locomotion& loco, const World& world, c
         dvec3 target = dvec3(loco.wish.x, 0, loco.wish.z) * toVox;
         if (body.inLiquid) target *= loco.liquidSpeed;
         else if (body.onGround) target *= loco.groundSpeed;
-        const double accel = body.onGround ? loco.accelGround : (body.inLiquid ? loco.accelLiquid : loco.accelAir);
+        const double accel = body.onGround ? loco.accelGround * (body.onIce ? loco.iceGrip : 1.0f) : (body.inLiquid ? loco.accelLiquid : loco.accelAir);
         const double k = 1.0 - std::exp(-dt * accel);
         body.velocity.x += (target.x - body.velocity.x) * k;
         body.velocity.z += (target.z - body.velocity.z) * k;

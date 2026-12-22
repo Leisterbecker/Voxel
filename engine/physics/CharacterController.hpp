@@ -15,6 +15,7 @@ struct CharacterBody {
     double stepHeight = 6.0;
     bool onGround = false;
     bool inLiquid = false;
+    bool onIce = false; // stands on frozen water (D-W25)
     double stepOffset = 0.0; // decays to 0; used to smooth the camera after step-ups
 };
 
@@ -22,10 +23,11 @@ class CharacterController {
 public:
     // Moves the body by `delta`, resolving collisions. With collide == false, it just moves.
     static void move(CharacterBody& body, const World& world, const MaterialRegistry& mats, dvec3 delta, bool collide);
-    static bool overlaps(const World& world, const MaterialRegistry& mats, dvec3 min, dvec3 max);
+    static bool overlaps(const World& world, const MaterialRegistry& mats, dvec3 min, dvec3 max, bool ice = true);
 
 private:
-    static double sweepAxis(const World& world, const MaterialRegistry& mats, dvec3 min, dvec3 max, int axis, double d);
+    static double sweepAxis(const World& world, const MaterialRegistry& mats, dvec3 min, dvec3 max, int axis, double d,
+                            bool ice);
 };
 
 } // namespace vox
