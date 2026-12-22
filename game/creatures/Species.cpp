@@ -112,6 +112,12 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         s.thinkHz = p.value("thinkHz", s.thinkHz);
         s.senseHz = p.value("senseHz", s.senseHz);
     }
+    if (j.contains("biomes")) {
+        const auto& jb = j.at("biomes");
+        c.wooded = jb.value("wooded", std::vector<std::string>{});
+        for (const auto& [name, like] : jb.at("like").items())
+            for (const auto& [known, w] : like.items()) c.biomeLike[name].emplace_back(known, w.get<float>());
+    }
     if (j.contains("materials")) {
         c.trunkPatterns = j.at("materials").value("trunk", std::vector<std::string>{});
         c.foliagePatterns = j.at("materials").value("foliage", std::vector<std::string>{});

@@ -263,11 +263,45 @@ void CreatureSystem::updatePopulation(entt::registry& reg, const CreatureContext
     }
 }
 
+float CreatureSystem::biomeSuitability(const SpeciesDef& sp, const CreatureContext& ctx, int biome) const {
+    // Named by the species, like a biome it names (creatures.json, `biomes.like`), else judged by the parent biome:
+    // new biomes of the world generator are never empty of animals.
+    auto rate = [&](const std::string& name, bool& known) {
+        float s = 0.0f;
+        if (const auto it = sp.biomes.find(name); it != sp.biomes.end()) {
+            known = true;
+            s = it->second;
+        }
+        if (const auto like = cfg_.biomeLike.find(name); like != cfg_.biomeLike.end()) {
+            known = true;
+            for (const auto& [other, w] : like->second)
+                if (const auto it = sp.biomes.find(other); it != sp.biomes.end()) s = std::max(s, w * it->second);
+        }
+        return s;
+    };
+    bool known = false;
+    const float s = rate(ctx.generator->biomeName(biome), known);
+    if (known) return s;
+    const int root = ctx.generator->parentBiome(biome);
+    return root == biome ? 0.0f : 0.9f * rate(ctx.generator->biomeName(root), known);
+}
+
 float CreatureSystem::suitability(const SpeciesDef& sp, const CreatureContext& ctx, dvec3 pos) const {
-    const auto cl = ctx.generator->climateAt(pos.x, pos.z);
-    const std::string& biome = ctx.generator->biomeName(cl.surfaceBiome);
-    float s = 0.0f;
-    if (const auto it = sp.biomes.find(biome); it != sp.biomes.end()) s = it->second;
+    const int biome = ctx.generator->climateAt(pos.x, pos.z).surfaceBiome;
+    float s = biomeSuitability(sp, ctx, biome);
+    if (s > 0.0f && sp.edge > 1.0f) {
+        // Forest edge: closed canopy on one side, open land on the other within 14 m.
+        auto wooded = [&](int b) {
+            return std::find(cfg_.wooded.begin(), cfg_.wooded.end(), ctx.generator->biomeName(ctx.generator->parentBiome(b))) != cfg_.wooded.end();
+        };
+        const bool here = wooded(biome);
+        for (int k = 0; k < 4; ++k) {
+            const double r = 14.0 / voxelSize_;
+            if (wooded(ctx.generator->climateAt(pos.x + (k == 0 ? r : k == 1 ? -r : 0), pos.z + (k == 2 ? r : k == 3 ? -r : 0)).surfaceBiome) == here) continue;
+            s *= sp.edge;
+            break;
+        }
+    }
     if (sp.village > 0.0f && ctx.generator->surfaceAt(pos.x, pos.z).inVillage) s = std::max(s, sp.village);
     return s;
 }

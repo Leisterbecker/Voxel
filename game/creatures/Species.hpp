@@ -191,6 +191,9 @@ struct PopulationSettings {
 struct CreatureConfig {
     PopulationSettings population;
     std::vector<std::string> trunkPatterns, foliagePatterns;
+    // Biomes the species do not name: how much they are like others (biome -> [(known biome, weight)]).
+    std::unordered_map<std::string, std::vector<std::pair<std::string, float>>> biomeLike;
+    std::vector<std::string> wooded; // biomes with a closed canopy (forest edge = wooded next to open)
     std::vector<SpeciesDef> species;
     static CreatureConfig fromJson(const nlohmann::json& j); // throws on unknown names
     int find(const std::string& id) const;                   // -1 if missing

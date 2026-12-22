@@ -157,6 +157,7 @@ private:
     void fillCell(entt::registry& reg, const CreatureContext& ctx, i64vec2 cell, int layer);
     entt::entity spawn(entt::registry& reg, const CreatureContext& ctx, int species, dvec3 pos, u64 seed, u64 group, Age age,
                        int sexIndex);
+    float biomeSuitability(const SpeciesDef& sp, const CreatureContext& ctx, int biome) const;
     float suitability(const SpeciesDef& sp, const CreatureContext& ctx, dvec3 pos) const;
     // --- Perception and decisions ---
     void sense(entt::registry& reg, const CreatureContext& ctx, entt::entity e);

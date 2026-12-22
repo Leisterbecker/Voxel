@@ -19,6 +19,17 @@
     "foliage": ["*_leaves", "*_leaves_*", "*_needles", "*_needles_*"]
   },
 
+  "biomes": {
+    "//": "like: Biome, die Arten nicht selbst nennen, zaehlen wie andere (Biom -> Gewicht je bekanntem Biom, das beste gilt). Ohne Eintrag gilt das Elternbiom x 0,9. wooded: geschlossenes Kronendach; habitat.edge bevorzugt Orte, wo es an offenes Land grenzt.",
+    "wooded": ["forest", "birch_forest", "taiga"],
+    "like": {
+      "dry_grassland": { "meadow": 0.8 }, "poppy_field": { "meadow": 1.0 }, "wood_pasture": { "meadow": 0.8, "forest": 0.8 },
+      "windthrow": { "forest": 0.9, "meadow": 0.4 }, "heath": { "meadow": 0.7, "taiga": 0.6 },
+      "floodplain": { "shore": 1.0, "meadow": 0.7, "forest": 0.7, "wetland": 0.7 },
+      "krummholz": { "taiga": 0.4, "meadow": 0.2 }, "mountains": { "taiga": 0.15 }, "tundra": { "meadow": 0.15 }
+    }
+  },
+
   "inputs": {
     "//": "Eingaben der Bewertungskurven, alle 0..1 ausser hour (0..24): threat (Naehe einer wahrgenommenen Gefahr), alarm (abklingende Erinnerung, steckt die Gruppe an), hunger, fatigue, daylight, rain, temperature, inWater, nearWater, onTree, onGround, groupDistance, young, male, random (langsam veraenderlich je Tier), hour."
   },
