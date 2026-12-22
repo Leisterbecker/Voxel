@@ -451,3 +451,21 @@ und es regnete überall gleich.
   Unterschied, `--weather-test` 40 Tage gleich.
 - Offen: Fahnenwolken, Wolkenbänder an Flanken; Wolkenbasis bleibt für alle gleich; der Wind selbst folgt dem Gelände
   noch nicht (Düsen in Tälern, Bergwind).
+
+## D-W24 – Talnebel; Dunst ab der Höhe der Region
+Der Bodennebel war eine waagerechte Schicht auf der Höhe des Talbodens beim Spieler: Von einem Berg aus lag sie als
+glatte Platte über Tälern und Hängen, tiefere Täler versanken, höhere blieben leer.
+- **Nebelsee je Tal** (`engine/world/ValleyFog.*`): 64 × 64 Zellen zu 64 m um den Spieler mit der Höhe der
+  Nebeloberfläche = örtlicher Talboden (tiefste Boden- oder Wasserhöhe im Umkreis von ≈ 580 m, geglättet) + `fogTop` +
+  `fogValley` × 40 % des Reliefs (höchstens 90 m). Unter 15 m Relief gilt die alte Schicht, bis 50 m wird überblendet.
+  Höhen aus dem fertigen Gelände (`WorldGenerator::surfaceHeights`, mit Seen), im Hintergrundjob, neu nach 512 m Weg.
+- **Shader**: `fogTopAt(xz)` ersetzt die feste Höhe; nah in den Volumenproben, fern `fogDepth` in 10 Stücken, die mit
+  der Entfernung wachsen (in der Höhe je Stück exakt). Karte gepackt (4 KB) am Ende des Atmosphären-Blocks, der damit
+  ≈ 12 von 16 KB belegt (`static_assert`). Ohne Nebel ist der Zweig aus.
+- **Neues Feld** `fogValley` (0…1) im `AtmosphereState`; Regler „Talnebel“, `fog.valleys 0` = alte Schicht.
+- **Entstehung** (Wettersimulation): Strahlungsnebel in klaren, ruhigen, feuchten Nächten. Er wächst ab zwei Stunden
+  nach Sonnenuntergang bis Sonnenaufgang und löst sich 1–3,5 h danach auf; Auf- und Untergang nach Breite und
+  Jahreszeit. Lange Nächte fördern, trockenes Klima dämpft. Der alte Morgennebel (feste Uhrzeit, Feuchte > 0,8) kam in
+  40 Testtagen nie zustande. `--weather-test` zeigt die Stunden: Start 12 von 40 Tagen, Küste 10, Wüste 0.
+- **Dunst** (`hazeDensity`) nahm ab Meereshöhe 0 ab. Seit die Welt auf der Planetenkarte steht (D-G19, Start 319 m),
+  blieben dort nur ≈ 2 % übrig. Er zählt jetzt ab der Bezugshöhe der Region (`climateDatum`), auch für den Ton.
