@@ -104,6 +104,7 @@ void main() {
 
     // Temporal accumulation: reproject the end point of the integrated segment. History is used if the previous
     // frame's segment at that pixel ended at about the same distance (no smearing across depth edges).
+    bool averaged = false;
     if (U.prevCamPos.w > 0.5) {
         vec3 pEnd = U.camPos.xyz + rd * (tEnd / vs);
         vec3 d = pEnd - U.prevCamPos.xyz;
@@ -122,9 +123,12 @@ void main() {
                 if (mirrored || abs(min(prevDist, range) - expect) < 0.08 * expect + 0.5) {
                     vec4 hist = imageLoad(volumeLight[prevBuf()], q);
                     result = mix(hist, result, 0.12);
+                    averaged = true;
                 }
             }
         }
     }
+    // Nothing to average yet (edge of a moving picture): more samples in the water, whose shafts would be grainy.
+    if (water && !averaged) result.rgb = (result.rgb + sunInWater(rd, tEnd, fract(jitter + 0.333)) + sunInWater(rd, tEnd, fract(jitter + 0.667))) / 3.0;
     imageStore(volumeLight[curBuf()], blk, result);
 }
