@@ -2693,6 +2693,45 @@ dvec3 WorldGenerator::findSpawn() const {
     return {0.0, std::max(s.height, s.water) + 2.0, 0.0};
 }
 
+WorldGenerator::SwayField WorldGenerator::swayField(i64vec2 min, int size, double cell) const {
+    constexpr int LEVEL = 1; // columns the streaming has cached around the camera
+    constexpr i64 STEP = i64(1) << LEVEL, WIDTH = CHUNK_SIZE * STEP;
+    const auto columnOf = [](i64 v) { return v >= 0 ? v / WIDTH : -((-v + WIDTH - 1) / WIDTH); };
+    const i64 margin = static_cast<i64>(8.0f / voxelSize_); // crowns reach in from outside
+    const i64vec2 max = min + static_cast<i64>(std::ceil(size * cell));
+    const auto cellsFrom = [&](i64 c, i64 lo) { // first cell whose center lies at or beyond the column's edge
+        return std::clamp(static_cast<int>(std::ceil(static_cast<double>(c * WIDTH - lo) / cell - 0.5)), 0, size);
+    };
+    SwayField out;
+    out.ground.assign(static_cast<size_t>(size) * size, 0.0f);
+    for (i64 cz = columnOf(min.y - margin); cz <= columnOf(max.y + margin); ++cz)
+        for (i64 cx = columnOf(min.x - margin); cx <= columnOf(max.x + margin); ++cx) {
+            const auto col = column(LEVEL, cx, cz);
+            for (int z = cellsFrom(cz, min.y); z < cellsFrom(cz + 1, min.y); ++z)
+                for (int x = cellsFrom(cx, min.x); x < cellsFrom(cx + 1, min.x); ++x) {
+                    const auto local = [&](int i, i64 lo, i64 c) {
+                        return std::clamp(static_cast<int>((static_cast<i64>((i + 0.5) * cell) + lo - c * WIDTH) / STEP), 0, CHUNK_SIZE - 1);
+                    };
+                    out.ground[static_cast<size_t>(z) * size + x] = col->height[local(x, min.x, cx) + local(z, min.y, cz) * CHUNK_SIZE];
+                }
+            for (const Placement& p : col->placements) {
+                // Placements reach over several columns: the one that holds the anchor reports them.
+                if (columnOf(p.anchor.x) != cx || columnOf(p.anchor.z) != cz) continue;
+                const Structure& s = structures_.get(p.structure);
+                const VoxelModel& m = s.variants[p.variant].mips[0];
+                const ivec3 sz = m.size(), an = m.anchor();
+                const float height = static_cast<float>(sz.y - an.y - s.sink);
+                if (s.sway == 0.0f || (s.sway < 0.0f && height * voxelSize_ < 1.5f)) continue; // trees hardly move down there
+                SwayingPlant plant{p.anchor + i64vec3(0, s.sink, 0), height,
+                                   static_cast<float>(std::max({an.x, sz.x - an.x, an.z, sz.z - an.z})), std::max(s.sway, 0.0f), -1};
+                for (int y = an.y + s.sink + static_cast<int>(0.6f / voxelSize_); y < sz.y && plant.trunk < 0; ++y)
+                    if (m.get(an.x, y, an.z) != AIR) plant.trunk = y - an.y - s.sink;
+                out.plants.push_back(plant);
+            }
+        }
+    return out;
+}
+
 std::vector<WorldGenerator::Waterfall> WorldGenerator::waterfallsNear(dvec3 center, double radius) const {
     std::vector<Waterfall> out;
     if (!hydro_->enabled()) return out;

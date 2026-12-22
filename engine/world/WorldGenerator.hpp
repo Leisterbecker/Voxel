@@ -290,6 +290,7 @@ public:
     };
     Probe probe(dvec3 posVoxels) const;
     const std::string& biomeName(int index) const { return surface_[index].name; }
+    int parentBiome(int index) const { return rootBiome(index); } // micro-biomes: the biome they belong to
     std::vector<PointOfInterest> pointsOfInterest(dvec3 center, double radiusVoxels) const;
     // Kinds pointsOfInterest() can return as (kind, label), for search lists (D-T7): the POI definitions of
     // worldgen.json, then village, spring, waterfall, mesa and cave.
@@ -309,6 +310,20 @@ public:
         bool underground = false; // in the cave of a sinking stream (D-H3)
     };
     std::vector<Waterfall> waterfallsNear(dvec3 center, double radiusVoxels) const;
+    // What moves in the wind (Structure::sway > 0) and what stands still in a square of size x size cells of `cell`
+    // voxels from `min` (world voxels, x/z), for the renderer (D-R18). Reads the columns of level 1, builds missing
+    // ones, so call it from a job. Thread-safe. Lengths in voxels.
+    struct SwayingPlant {
+        i64vec3 base{0};
+        float height = 0, radius = 0;
+        float flex = 0;  // 0: a rigid structure (house, rock) that must not be dragged along by the tree next to it
+        int trunk = -1;  // height above base at which the anchor column is solid (is it still standing?), -1: unknown
+    };
+    struct SwayField {
+        std::vector<SwayingPlant> plants;
+        std::vector<float> ground; // size x size
+    };
+    SwayField swayField(i64vec2 min, int size, double cell) const;
     // Cave entrances (D-G1, D-H3) whose extent touches the square around `center`; pointers stay valid as long as the
     // generator. Pure, thread-safe.
     void caveEntrancesNear(dvec3 c, double r, std::vector<const CaveEntrance*>& out) const {

@@ -134,6 +134,18 @@ void StructureLibrary::load(const nlohmann::json& j, MaterialRegistry& materials
             const u64 seed = def.value("seed", static_cast<u64>(std::hash<std::string>{}(s.id)));
             for (int v = 0; v < variants; ++v) jobs.push_back({structures_.size(), v, gen, params, seed, {}});
         }
+        {
+            const std::string gen = def.value("generator", std::string());
+            const auto is = [&](std::initializer_list<const char*> names) {
+                return std::any_of(names.begin(), names.end(), [&](const char* n) { return gen == n; });
+            };
+            const float sway = is({"tree_conifer", "tree_pine"}) ? 0.7f
+                               : gen.starts_with("tree_") || gen == "krummholz" ? 1.0f
+                               : gen == "bush" ? 2.0f
+                               : is({"fern", "flower_clump", "reeds", "waterweed", "lily_pads", "mushrooms", "twigs"}) ? 0.0f
+                                                                                                                      : -1.0f;
+            s.sway = def.value("sway", sway);
+        }
         byId_[s.id] = static_cast<int>(structures_.size());
         structures_.push_back(std::move(s));
     }
