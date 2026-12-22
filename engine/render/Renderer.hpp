@@ -50,7 +50,8 @@ struct FrameUniforms {
     vec4 cursor;     // xyz: brush center (relative, level-0 voxels), w: brush radius (0 = off)
     vec4 lantern;    // rgb: color * intensity, w: range (voxels)
     // Filled by the Renderer: previous frame's camera for reprojection.
-    vec4 prevCamPos;  // xyz: relative to the current render origin, w: history valid (0/1)
+    vec4 prevCamPos;  // xyz: relative to the current render origin, w: 0 = no history, else how many frames of
+                      // light may be averaged at most (1 = the old light is worthless, D-R22)
     vec4 prevForward; // w: tan(fovY / 2)
     vec4 prevRight;   // w: aspect ratio
     vec4 prevUp;
@@ -306,6 +307,7 @@ private:
     bool historyValid_ = false;
     u32 historyIndex_ = 0;
     FrameUniforms prev_{};
+    vec3 prevSunDir_{0.0f};
     Buffer screenshotBuffer_;
     std::filesystem::path screenshotPath_;
     bool screenshotCopied_ = false;

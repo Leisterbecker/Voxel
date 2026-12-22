@@ -211,6 +211,8 @@ assets/          JSON-Daten (siehe README)
   Sonnenanteil des gemittelten Lichts; `renderer.waterFx.caustics`/`specks`.
   Wasserlinie und Lichtstrahlen (D-R21): Ob ein Pixel durch Wasser sieht, sagt `divingAt(px, size)`, nicht `U.water.y`;
   Sonnenlicht im Wasser mit Schatten in `volumetric.comp` (`sunInWater`), `renderer.waterFx.shafts`.
+* Uhrzeitsprung (D-R22): `U.prevCamPos.w` = Höchstzahl gemittelter Lichtbilder (0 = keine History), sinkt mit der Bewegung der
+  Sonne je Bild; bei großem Sprung zeichnet `Sky::update` die Wolkenkarte neu, `waitload` wartet darauf.
 * Farben über das Jahr (D-R11): `materials.json` → `"seasons"` (Kurven, bis 4 Stützstellen, `ref` für Varianten) und
   `"season"` je Material; Puffer Binding 31, `seasonColor` in `materialAlbedo`; Phase aus dem Kalender, in Skripten
   0,5 (Hochsommer = eigene Farben), `renderer.season` setzt sie fest.

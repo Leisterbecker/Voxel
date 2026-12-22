@@ -52,7 +52,8 @@ void Game::updateSettled() {
     // Chunks missing for lack of GPU memory count as loaded only while memory is still full (no progress possible).
     const bool done = st.syncedLevels == world_->settings().levels && st.pendingJobs == 0 && gs.pendingBytes == 0 &&
                       (st.waitingForGpu == 0 || gs.outOfMemory) &&
-                      world_->isLoadedAround(registry_.get<Transform>(player_).position) && map_->missingTiles() == 0 && valleyFog_.settled();
+                      world_->isLoadedAround(registry_.get<Transform>(player_).position) && map_->missingTiles() == 0 && valleyFog_.settled() &&
+                      !sky_.cloudsRefreshing(); // teleport or jump of the sun: average light and clouds from here on (D-R22)
     settleFrames_ = done ? settleFrames_ + 1 : 0;
 }
 

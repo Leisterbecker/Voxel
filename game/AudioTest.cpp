@@ -140,7 +140,7 @@ int runAudioTest(const LaunchOptions& options) {
         frost.fill(weather.state().ice, weather.state().frost, 0.0f);
         world.setFrost(frost);
         sky.setObserver(eye * static_cast<double>(voxelSize), fogBase);
-        sky.update(static_cast<float>(dt), weather.state());
+        sky.update(static_cast<float>(dt), hour, weather.state());
         weatherEnv.onLightning(sky.strike());
         const auto a0 = clock::now();
         playerAudio.update(tr, body, pc, world, t, static_cast<float>(dt));

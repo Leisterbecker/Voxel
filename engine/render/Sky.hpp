@@ -202,13 +202,14 @@ public:
     void setAltitudeDatum(float meters) { datum_ = meters; }
     float altitudeDatum() const { return datum_; }
     // Advances cloud drift and lightning.
-    void update(float dt, const AtmosphereState& weather);
+    void update(float dt, float hour, const AtmosphereState& weather);
     SkyLight light(float hour, float cameraAltitude, const AtmosphereState& weather) const;
     AtmosphereUniforms uniforms(float hour, float cameraAltitude, float fogBaseAltitude, float time,
                                 const AtmosphereState& weather, const VolumetricSettings& volumetric) const;
 
     // Redraw the cloud map from scratch over the next frames (after a jump of the camera or the weather).
     void refreshClouds() { cloudRefresh_ = 17; }
+    bool cloudsRefreshing() const { return cloudRefresh_ > 0; }
     // Clouds along the front axis around `origin` (world xz, m), from the weather controller (D-W13).
     // Surface of the fog in valleys (D-W24, after ValleyFog::surface), null = the flat layer.
     void setValleyFog(const ValleyFog* f) { valleyFog_ = f; }
@@ -327,6 +328,7 @@ private:
                                 // teleports): every texel once in 16 frames, one more because a camera
                                 // jump in the second frame moves old texels over those of the first (D-W22)
     dvec3 lastObserver_{0.0};
+    vec3 mapSun_{0.0f}; // direction of the sun the cloud map is lit by, about (D-R22)
     const Orography* oro_ = nullptr;
     const ValleyFog* valleyFog_ = nullptr;
     float oroHumidity_ = 0.6f;

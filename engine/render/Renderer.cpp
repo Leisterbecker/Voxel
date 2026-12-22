@@ -62,6 +62,7 @@ constexpr VkExtent2D SUN_SHADOW_SIZE{512, 512};
 constexpr VkExtent2D PRECIP_MAP_SIZE{512, 512}; // must match weather.glsl
 constexpr VkExtent2D CANOPY_MAP_SIZE{512, 512}; // must match litter.glsl (D-R15)
 constexpr double GRASS_WAVE_PERIOD = 64.0;       // m, must match trace.glsl (D-R17)
+constexpr float SUN_HISTORY_ANGLE = 0.052f;       // rad (3 deg) the sun may move over the averaged frames (D-R22)
 constexpr float CANOPY_TEXEL = 0.5f;             // m per canopy map texel (512 x 0.5 m = 256 m)
 constexpr VkExtent2D INTERACTION_SIZE{256, 256}; // must match weather.glsl (D-W8)
 constexpr VkExtent2D CLOUD_MAP_SIZE{1536, 768};  // must match atmosphere.glsl (D-W12; whole sphere D-W21)
@@ -835,7 +836,13 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     u.origin.w = static_cast<int>(frameCounter_);
     // Previous camera for reprojection, moved into the current render origin's frame.
     const ivec3 originDelta = ivec3(prev_.origin) - ivec3(u.origin);
-    u.prevCamPos = vec4(vec3(prev_.camPos) + vec3(originDelta), historyValid_ ? 1.0f : 0.0f);
+    // Averaged light must not outlive the light it was taken in (D-R22): when the sun jumps (time set by hand) or races,
+    // fewer old frames count, down to none. In a normal day it moves far too little per frame to matter.
+    const vec3 sunDir = vec3(atmosphere_.sunDir);
+    const float sunMove = glm::length(sunDir - prevSunDir_);
+    prevSunDir_ = sunDir;
+    const float lightFrames = std::clamp(SUN_HISTORY_ANGLE / std::max(sunMove, 1e-6f), 1.0f, 1024.0f);
+    u.prevCamPos = vec4(vec3(prev_.camPos) + vec3(originDelta), historyValid_ ? lightFrames : 0.0f);
     u.prevForward = prev_.camForward;
     u.prevRight = prev_.camRight;
     u.prevUp = prev_.camUp;
