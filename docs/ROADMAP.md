@@ -347,7 +347,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Tiere in allen Biomen: verwandte Biome, Waldrand (D-C20)
 - [x] Baby und Jungtier für alle Arten, Pflicht auch für künftige (D-C15)
 - [x] Fische als Schwarm: Rotauge und Bachforelle, echte Fänge für Otter und Reiher (D-C25)
-- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 4–5: Fledermäuse, Insekten; Wolf, Luchs; weitere Zugvögel)
+- [x] Nachtschwärmer: Zwergfledermaus und Glühwürmchen als Luftschwärme (D-C26)
+- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 4–5: Bienen, Falter, Ameisen; Wolf, Luchs; weitere Zugvögel)
 - [x] Tiere auf Eis: Enten, Biber, Otter und Ufertiere bei zugefrorenem Wasser (`World::isIce`, D-W25, D-C22)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
 - [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)

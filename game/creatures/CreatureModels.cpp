@@ -2103,6 +2103,79 @@ void buildFish(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64
     d.m.label = male ? "Milchner" : "Rogner";
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Common pipistrelle (Pipistrellus pipistrellus, D-C26): tiny brown body, dark face and ears, wide dark membrane
+// wings (parts wing_l/wing_r beat around z). Origin at the body. Young paler and smaller.
+// ---------------------------------------------------------------------------------------------------------------
+void buildBat(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    (void)seed;
+    const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    const auto& a = sp.appearance;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 0.97f : 1.03f);
+    Palette& pal = d.m.palette;
+    const float pale = young ? 0.35f : juv ? 0.15f : 0.0f;
+    const u16 fur = pal.add(glm::mix(pickColor(a, "fur", rng, 0.06f), vec3(0.45f, 0.4f, 0.36f), pale), 0.08f);
+    const u16 face = pal.add(pickColor(a, "face", rng, 0.05f), 0.05f);
+    const u16 wing = pal.add(glm::mix(pickColor(a, "wing", rng, 0.05f), vec3(0.3f, 0.26f, 0.24f), pale), 0.05f);
+    {
+        Sculpt b(sp.modelVoxel, s, vec3(-0.03f, -0.03f, -0.04f), vec3(0.03f, 0.03f, 0.04f));
+        b.ellipsoid(vec3(0, 0, 0.004f), vec3(0.011f, 0.01f, 0.022f), solid(fur));
+        b.sphere(vec3(0, 0.003f, -0.02f), 0.008f, solid(fur));
+        b.capsule(vec3(0, 0.003f, -0.026f), vec3(0, 0.002f, -0.03f), 0.004f, 0.003f, solid(face));
+        for (int side = -1; side <= 1; side += 2) b.ellipsoid(vec3(0.005f * side, 0.012f, -0.02f), vec3(0.0025f, 0.006f, 0.002f), solid(face));
+        b.capsule(vec3(0, 0, 0.022f), vec3(0, -0.002f, 0.036f), 0.002f, 0.001f, solid(wing)); // tail in the membrane
+        d.add("body", b.build(), -1, vec3(0));
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        const float x = static_cast<float>(side);
+        Sculpt w(sp.modelVoxel, s, vec3(-0.12f, -0.01f, -0.04f), vec3(0.12f, 0.01f, 0.05f));
+        // Membrane: thin, widest at the body, scalloped trailing edge, the arm bones along the front.
+        w.fill(vec3(0.0f, -0.002f, -0.03f) * vec3(x, 1, 1) - vec3(x < 0 ? 0.11f : 0.0f, 0, 0), vec3(x < 0 ? 0.0f : 0.11f, 0.002f, 0.035f), [&](vec3 p) -> u16 {
+            const float u = std::abs(p.x) / 0.11f;
+            if (u > 1.0f) return 0;
+            const float front = -0.012f - 0.012f * u, back = 0.03f * (1.0f - u * u) + 0.004f * std::cos(u * 18.0f);
+            if (p.z < front || p.z > back) return 0;
+            return wing;
+        });
+        w.capsule(vec3(0), vec3(0.11f * x, 0.0f, -0.024f), 0.0018f, 0.0012f, solid(face));
+        d.add(side < 0 ? "wing_l" : "wing_r", w.build(), 0, vec3(0.008f * x, 0.002f, -0.006f) * s);
+    }
+    d.m.label = male ? "Maennchen" : "Weibchen";
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Firefly (Lampyris noctiluca, D-C26): dark brown, flat, a pale shield over the head, two yellow-green glowing segments
+// at the end of the abdomen (part "lamp", emissive). Larvae: black segmented, two small glowing spots.
+// ---------------------------------------------------------------------------------------------------------------
+void buildFirefly(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    (void)seed;
+    const bool larva = age == Age::Baby;
+    const auto& a = sp.appearance;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age);
+    Palette& pal = d.m.palette;
+    const u16 body = pal.add(pickColor(a, larva ? "larva" : "body", rng, 0.05f), 0.06f);
+    const u16 shield = pal.add(pickColor(a, "shield", rng, 0.04f), 0.05f);
+    const u16 light = pal.add(pickColor(a, "light", rng, 0.03f), 0.02f, true);
+    {
+        Sculpt b(sp.modelVoxel, s, vec3(-0.006f, -0.004f, -0.008f), vec3(0.006f, 0.004f, 0.009f));
+        if (larva) {
+            for (int k = 0; k < 6; ++k) b.ellipsoid(vec3(0, 0, -0.006f + k * 0.0022f), vec3(0.0024f, 0.0012f, 0.0014f), solid(body));
+        } else {
+            b.ellipsoid(vec3(0, 0, 0.001f), vec3(0.0022f, 0.0014f, 0.0055f), solid(body));
+            b.ellipsoid(vec3(0, 0.0004f, -0.0045f), vec3(0.0026f, 0.0008f, 0.002f), solid(shield)); // shield over the head
+        }
+        d.add("body", b.build(), -1, vec3(0));
+    }
+    {
+        Sculpt l(sp.modelVoxel, s, vec3(-0.004f), vec3(0.004f));
+        l.ellipsoid(vec3(0), larva ? vec3(0.0014f, 0.001f, 0.001f) : vec3(0.0026f, 0.0018f, 0.0026f), solid(light));
+        d.add("lamp", l.build(), 0, vec3(0, -0.0003f, larva ? 0.0075f : 0.0055f) * s);
+    }
+    d.m.label = larva ? "Larve" : male ? "Maennchen" : "Weibchen";
+}
+
 void buildRemains(Draft& d, const SpeciesDef& sp, Rng& rng) {
     constexpr float VOXEL = 0.018f;
     Palette& pal = d.m.palette;
@@ -2219,10 +2292,11 @@ void finish(Draft& d, const SpeciesDef& sp) {
 
 } // namespace
 
-u16 Palette::add(vec3 linear, float var) {
+u16 Palette::add(vec3 linear, float var, bool glows) {
     if (colors.size() >= 0xFFFF) throw std::runtime_error("Creature palette full");
     colors.push_back(glm::clamp(linear, vec3(0.0f), vec3(1.0f)));
     variation.push_back(var);
+    glow.push_back(glows ? 1 : 0);
     return static_cast<u16>(colors.size() - 1);
 }
 
@@ -2263,6 +2337,8 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
         else if (sp.body == "crow") buildCrow(d, sp, rng, male, age, vs);
         else if (sp.body == "cuckoo") buildCuckoo(d, sp, rng, male, age, vs);
         else if (sp.body == "fish") buildFish(d, sp, rng, male, age, vs);
+        else if (sp.body == "bat") buildBat(d, sp, rng, male, age, vs);
+        else if (sp.body == "firefly") buildFirefly(d, sp, rng, male, age, vs);
         else if (sp.body == "hedgehog") buildHedgehog(d, sp, rng, male, age, vs);
         else if (sp.body == "badger") buildBadger(d, sp, rng, male, age, vs);
         else throw std::runtime_error("creatures.json: unbekannter Koerperbau '" + sp.body + "' bei " + sp.id);
@@ -2918,6 +2994,19 @@ void poseFish(const CreatureModel& m, const AnimState& an, std::vector<PartPose>
     if (body >= 0) p[static_cast<size_t>(body)].r = ry(-0.12f * amp * std::sin(an.phase)) * rx(an.bodyPitch);
 }
 
+void poseBat(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
+    // Wing beats around z; resting: folded down.
+    const float beat = an.pose == PoseKind::Rest ? 1.3f : 0.9f * std::sin(an.phase);
+    if (const int l = m.find("wing_l"); l >= 0) p[static_cast<size_t>(l)].r = rz(-beat);
+    if (const int r = m.find("wing_r"); r >= 0) p[static_cast<size_t>(r)].r = rz(beat);
+    if (const int b = m.find("body"); b >= 0) p[static_cast<size_t>(b)].r = rx(an.bodyPitch);
+}
+
+void poseFirefly(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
+    // The light swells and fades slowly (phase), never quite out.
+    if (const int l = m.find("lamp"); l >= 0) p[static_cast<size_t>(l)].scale = vec3(0.55f + 0.45f * (0.5f + 0.5f * std::sin(an.phase)));
+}
+
 void poseHedgehog(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
     auto at = [&](const char* n) -> PartPose& { return p[static_cast<size_t>(m.find(n))]; };
     PartPose &body = at("body"), &head = at("head"), &ball = at("ball");
@@ -3105,6 +3194,8 @@ void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& 
     else if (sp.body == "mouse") poseMouse(m, an, p);
     else if (sp.body == "hare") poseHare(m, an, p);
     else if (sp.body == "fish") poseFish(m, an, p);
+    else if (sp.body == "bat") poseBat(m, an, p);
+    else if (sp.body == "firefly") poseFirefly(m, an, p);
     out.resize(m.parts.size());
     const float toVox = 1.0f / m.voxel;
     for (size_t i = 0; i < m.parts.size(); ++i) {

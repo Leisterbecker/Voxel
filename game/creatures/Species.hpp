@@ -73,7 +73,7 @@ struct ActionDef {
     std::vector<std::pair<Input, Curve>> considerations;
 };
 
-enum class Locomotor : u8 { Walker, Hopper, Climber, Bird, Swimmer, Fish }; // Swimmer: otter, beaver (surface, dive, waddle); Fish: a school (D-C25)
+enum class Locomotor : u8 { Walker, Hopper, Climber, Bird, Swimmer, Fish, Swarm }; // Swarm: a flying school (bats, fireflies, D-C26) // Swimmer: otter, beaver (surface, dive, waddle); Fish: a school (D-C25)
 
 struct SexDef {
     std::string id, label;
@@ -201,6 +201,9 @@ struct SpeciesDef {
         ivec2 size{1, 1};
         float fry = 2.0f, radius = 1.0f;
         vec2 depth{0.3f, 2.0f};
+        vec2 height{1.0f, 4.0f}; // swarms in the air: m above the ground
+        vec2 babyHeight{1.0f, 4.0f}; // babies (firefly larvae: on the ground)
+        float jitter = 0.25f;    // wobble of each member (m), bats zigzag
     } school;
     bool lake = true;
     bool migrates() const { return !presence.points.empty(); }

@@ -733,6 +733,91 @@ void CreatureSystem::actFish(entt::registry& reg, const CreatureContext& ctx, en
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Swarms in the air (D-C26): like a school of fish, but the center flies between points at a height above the ground
+// and every member zigzags around its place (bats hawking for insects, fireflies drifting). Resting = in the roost or
+// down in the grass: not drawn.
+// ---------------------------------------------------------------------------------------------------------------
+
+void CreatureSystem::actSwarm(entt::registry& reg, const CreatureContext& ctx, entt::entity e) {
+    const auto& c = reg.get<Creature>(e);
+    const SpeciesDef& sp = cfg_.species[c.species];
+    auto& tr = reg.get<Transform>(e);
+    auto& m = reg.get<Motion>(e);
+    auto& b = reg.get<Brain>(e);
+    const auto& per = reg.get<Perception>(e);
+    auto* school = reg.try_get<School>(e);
+    if (!school || !loaded(ctx, tr.position)) return;
+    const ActionDef& a = sp.actions[b.action];
+    const double toV = 1.0 / voxelSize_;
+    const float dt = ctx.dt;
+    Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 1000.0)));
+    if (a.type == ActionType::Rest) { // in the roost / in the grass
+        m.mode = Motion::Mode::Hidden;
+        m.speed = 0;
+        return;
+    }
+    m.mode = Motion::Mode::Air;
+    const vec2 hr = c.age == Age::Baby ? sp.school.babyHeight : sp.school.height;
+    const float fly = sp.speed(Gait::Fly);
+    const float speed = a.type == ActionType::Flee ? fly * 2.5f : a.type == ActionType::Forage ? fly : fly * 0.6f;
+    auto freeAt = [&](dvec3 p) { return !ctx.materials->isSolid(ctx.world->voxel(floorToVoxel(p))); };
+    if (b.pauseIn > 0) b.pauseIn -= dt;
+    else if (!b.hasTarget) {
+        const dvec3 away = a.type == ActionType::Flee && flatLen(tr.position - per.threatPos) > 1e-3 ? glm::normalize(flat(tr.position - per.threatPos)) : dvec3(0);
+        const dvec3 center = a.type == ActionType::Flee ? tr.position + away * 8.0 * toV
+                             : glm::length(flat(c.home - tr.position)) * voxelSize_ > sp.homeRadius ? c.home : tr.position;
+        for (int i = 0; i < 10 && !b.hasTarget; ++i) {
+            const double ang = rng.uniform() * 2 * PI, r = std::sqrt(rng.uniform()) * std::max(a.radius, 2.0f) * toV;
+            dvec3 q = center + dvec3(std::cos(ang) * r, 0, std::sin(ang) * r);
+            q.y = terrainHeight(ctx, q + dvec3(0, 3.0 * toV, 0)) + rng.range(hr.x, hr.y) * toV;
+            bool ok = freeAt(q);
+            const double len = glm::length(q - tr.position) * voxelSize_;
+            for (int k = 1, n = static_cast<int>(len / 0.5) + 1; k <= n && ok; ++k) ok = freeAt(glm::mix(tr.position, q, static_cast<double>(k) / n));
+            if (ok) {
+                b.target = q;
+                b.hasTarget = true;
+            }
+        }
+        if (!b.hasTarget) b.pauseIn = 0.5f;
+    }
+    dvec3 move(0);
+    if (b.hasTarget) {
+        const dvec3 to = b.target - tr.position;
+        const double dist = glm::length(to) * voxelSize_;
+        if (dist < 0.4) {
+            b.hasTarget = false;
+            b.pauseIn = a.type == ActionType::Flee ? 0.0f : rng.range(0.2f, 2.0f);
+        } else move = to / glm::length(to) * std::min(dist, static_cast<double>(speed) * dt) * toV;
+    }
+    tr.position += move;
+    m.speed = static_cast<float>(glm::length(move) * voxelSize_ / std::max(dt, 1e-4f));
+    if (flatLen(move) > 1e-6) tr.yaw = turnTowards(tr.yaw, yawOf(move), 3.0f * dt);
+    const double ground = terrainHeight(ctx, tr.position + dvec3(0, 1.0 * toV, 0));
+    school->depth = static_cast<float>((tr.position.y - ground) * voxelSize_);
+
+    // Members: zigzag around their places; never into the ground or a trunk.
+    const float t = static_cast<float>(ctx.time), J = sp.school.jitter;
+    const float maxSpeed = std::max(speed, fly) * 1.6f + 0.3f;
+    for (SchoolFish& f : school->fish) {
+        const float w = f.phase * 0.37f;
+        const float fq = 0.6f + J * 3.0f; // jumpier when the wobble is wide (bats)
+        const vec3 wob = vec3(std::sin(t * 1.3f * fq + w), std::sin(t * 0.9f * fq + w * 1.7f) * 0.5f, std::cos(t * 1.1f * fq + w * 1.3f)) * J;
+        const dvec3 slot = tr.position + rotateY(dvec3(f.slot + wob), static_cast<double>(tr.yaw)) * toV;
+        const vec3 want = vec3((slot - f.pos) * static_cast<double>(voxelSize_)) * 2.0f;
+        const vec3 desired = glm::length(want) > maxSpeed ? glm::normalize(want) * maxSpeed : want;
+        f.vel += (desired - f.vel) * std::min(1.0f, dt * 4.0f);
+        dvec3 np = f.pos + dvec3(f.vel) * static_cast<double>(dt) * toV;
+        np.y = std::max(np.y, ground + 0.03 * toV);
+        if (freeAt(np)) f.pos = np;
+        else f.vel *= -0.3f;
+        const float sp2 = glm::length(vec2(f.vel.x, f.vel.z));
+        if (sp2 > 0.05f) f.yaw = turnTowards(f.yaw, yawOf(dvec3(f.vel)), 8.0f * dt);
+        f.pitch = std::clamp(std::atan2(f.vel.y, std::max(sp2, 0.1f)), -0.5f, 0.5f);
+        f.phase += dt * (sp.body == "bat" ? 70.0f : 4.0f); // wing beats; fireflies: slow glow rhythm
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Dispatch and shared parts
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -754,6 +839,7 @@ void CreatureSystem::act(entt::registry& reg, const CreatureContext& ctx, entt::
     case Locomotor::Climber: actClimber(reg, ctx, e); break;
     case Locomotor::Swimmer: actSwimmer(reg, ctx, e); break;
     case Locomotor::Fish: actFish(reg, ctx, e); break;
+    case Locomotor::Swarm: actSwarm(reg, ctx, e); break;
     case Locomotor::Bird: sp.swims ? actWaterBird(reg, ctx, e) : sp.wades ? actWader(reg, ctx, e) : actBird(reg, ctx, e); break;
     }
     // Repeated calls of the running action (song, croaks, scolding, scratching on bark).
