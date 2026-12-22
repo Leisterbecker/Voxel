@@ -76,7 +76,7 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
-                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, lava.glsl, litter.glsl, chasm.glsl
+                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -291,6 +291,9 @@ assets/          JSON-Daten (siehe README)
   `shadeHit`, Donner mit Entfernung/Richtung über `WeatherEnvironment`. Test: `--exec "strike 800 0 hold"`.
 * Wind (D-W7): `WindField::at` (CPU, `engine/world/Wind.*`, über `Sky::wind()`) und `windAt` (weather.glsl) liefern
   dasselbe Windfeld mit ziehenden Böen; Debug-Ansicht 8, Befehl `wind [x z]`, Parameter `atmosphere.json` → `wind`.
+  Gelände (D-W34, `engine/world/TerrainWind.*`): Grate schneller, Lee ruhig, Täler lenken; `mean()` = Region, `localMean(p)` =
+  am Ort (`windMeanAt` im Shader), `wind.terrain 0` = aus. Schneetreiben am Boden `shaders/snowdrift.glsl`, `wind.snowDrift`; Test:
+  `--pos -1520,267.7,1460 --look -70,-7 --hour 17.5`, `weather.snowDepth 0.2`, `weather.windSpeed 15`, `weather.temperature -5`.
 * Interaktion (D-W8): Körper am Boden (`CharacterBody`) drücken Pflanzen weg; Karte `interaction.comp` (Binding 26),
   Leser `interactionAt(worldM)` → xy Auslenkung (m), z niedergetreten; in Debug-Ansicht 8 grün/weiß.
 * Wettersimulation (D-W9, `engine/world/WeatherSim.*`, `weather.json` → `simulation`): Jahreszeiten, Wetterlagen,

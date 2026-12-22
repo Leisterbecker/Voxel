@@ -47,9 +47,28 @@ bool precipSheltered(vec3 w) {
 
 const float WIND_GUST_PERIOD = 4096.0; // gust cells, as GUST_PERIOD in Wind.cpp
 
+// Mean wind (m/s, xz) at a place, bent by the terrain (D-W34): same function as TerrainWind::at. The region's wind
+// outside the grid around the camera.
+vec2 windPoint(ivec2 i) {
+    int k = i.x + i.y * 12;
+    return unpackHalf2x16(A.windPoints[k >> 2][k & 3]);
+}
+vec2 windMeanAt(vec2 xz) {
+    vec2 region = A.windMean.xy;
+    if (A.windGrid.z <= 0.0) return region;
+    vec2 p = (xz - A.windGrid.xy) * A.windGrid.z;
+    vec2 edge = min(p, 11.0 - p);
+    float w = clamp(min(edge.x, edge.y), 0.0, 1.0);
+    if (w <= 0.0) return region;
+    ivec2 i = min(ivec2(p), ivec2(10));
+    vec2 f = p - vec2(i);
+    return mix(region, mix(mix(windPoint(i), windPoint(i + ivec2(1, 0)), f.x),
+                           mix(windPoint(i + ivec2(0, 1)), windPoint(i + ivec2(1, 1)), f.x), f.y), w);
+}
+
 // Wind velocity (m/s, horizontal) at a world point (m): the mean wind, gusts travelling with it, veering inside them.
 vec3 windAt(vec3 worldM) {
-    vec2 mean = A.windMean.xy;
+    vec2 mean = windMeanAt(worldM.xz);
     float gustiness = A.windMean.z, scale = A.windMean.w;
     vec2 q2 = mod(worldM.xz - A.windGusts.xy, vec2(WIND_GUST_PERIOD * scale)) / scale;
     vec3 q = vec3(q2, A.windGusts.z);
@@ -347,10 +366,10 @@ vec4 particleField(vec3 rd, float sceneT, float pixelAngle, bool rain, vec3 colo
             vec3 pc = vec3(c) + 0.15 + 0.7 * j;
             vec3 P = (pc - oc) * cellM; // relative to the camera (m)
             // Local gusts (D-W7): rain streaks tilt with the local wind, flakes are pushed aside by it.
-            vec3 gust = windAt(camW + P) - vec3(A.windMean.x, 0.0, A.windMean.y);
+            vec3 gust = windAt(camW + P) - vec3(A.windHere.x, 0.0, A.windHere.y);
             float tc = 0.0, sc, dist;
             if (rain) {
-                float k = length(A.rainShape.xz) / max(length(A.windMean.xy), 1e-3); // share of the wind drops take up
+                float k = length(A.rainShape.xz) / max(length(A.windHere.xy), 1e-3); // share of the wind drops take up
                 dir = normalize(A.rainShape.xyz + gust * k + vec3(0.0, -1e-4, 0.0));
                 // Closest approach between the view ray and the streak segment P + dir * [-halfLen, halfLen].
                 float b = dot(rd, dir), d = dot(rd, -P), e = dot(dir, -P);

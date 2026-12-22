@@ -45,6 +45,7 @@ void WindField::load(const nlohmann::json& j) {
     settings_.gustEvolve = j.value("gustEvolve", settings_.gustEvolve);
     settings_.gustAdvect = j.value("gustAdvect", settings_.gustAdvect);
     settings_.veer = j.value("veer", settings_.veer);
+    if (j.contains("terrain")) terrain.params.load(j.at("terrain"));
 }
 
 void WindField::update(float dt, const AtmosphereState& w) {
@@ -55,14 +56,15 @@ void WindField::update(float dt, const AtmosphereState& w) {
     const double wrap = GUST_PERIOD * settings_.gustScale;
     offset_ = glm::mod(offset_, dvec2(wrap));
     phase_ = std::fmod(phase_ + settings_.gustEvolve * dt, 1000.0f);
+    terrain.respond(mean_);
 }
 
 vec4 WindField::uniformGusts() const { return vec4(vec2(offset_), phase_, settings_.veer); }
 
-vec3 WindField::at(dvec3 p) const {
+vec3 WindField::at(dvec3 p, dvec3 gustShift) const {
     // Gust pattern coordinates: world position minus the drift, in gust cells, wrapped like the offset (the shader
     // does the same with floats relative to the same wrap).
-    const dvec2 q2 = glm::mod(dvec2(p.x, p.z) - offset_, dvec2(GUST_PERIOD * settings_.gustScale)) /
+    const dvec2 q2 = glm::mod(dvec2(p.x + gustShift.x, p.z + gustShift.z) - offset_, dvec2(GUST_PERIOD * settings_.gustScale)) /
                      static_cast<double>(settings_.gustScale);
     const vec3 q(static_cast<float>(q2.x), static_cast<float>(q2.y), phase_);
     const float n1 = gpuValueNoise3(q);
@@ -71,7 +73,8 @@ vec3 WindField::at(dvec3 p) const {
     const float g = std::max(1.0f + gustiness_ * (0.8f * n1 + 0.4f * n2) * (n1 > 0.0f ? 1.3f : 0.8f), 0.1f);
     const float veer = settings_.veer * gustiness_ * gpuValueNoise3(vec3(q.x * 0.6f + 7.7f, q.y * 0.6f + 2.1f, q.z * 0.8f));
     const float c = std::cos(veer), s = std::sin(veer);
-    const vec2 v = vec2(mean_.x * c - mean_.y * s, mean_.x * s + mean_.y * c) * g;
+    const vec2 mean = localMean(p);
+    const vec2 v = vec2(mean.x * c - mean.y * s, mean.x * s + mean.y * c) * g;
     return vec3(v.x, 0.0f, v.y);
 }
 

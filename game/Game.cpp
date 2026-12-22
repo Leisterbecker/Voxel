@@ -1079,6 +1079,13 @@ int Game::run() {
             sky_.setFrontProfile(weather_.frontProfile(hour_), dvec2(p.x, p.z));
             // Fog gathers in the valleys (D-W24), mist over wet ground (D-W32).
             updatePlaceMood(dvec2(p.x, p.z), dt);
+            // Ridges, lee and valleys bend the wind (D-W34).
+            sky_.wind().terrain.update(dvec2(p.x, p.z),
+                                       [gen = generator_.get()](float* out, dvec2 c, int n, float spacing) {
+                                           VOX_PROFILE_SCOPE("Wind im Gelaende");
+                                           gen->broadHeights(out, c, n, spacing);
+                                       },
+                                       [this](std::function<void()> job) { jobs_->submit(1000.0f, std::move(job), "Wind im Gelaende"); });
             // Banner clouds on summits, bands along the slopes (D-W31).
             mountainClouds_.update(dvec2(p.x, p.z), dt,
                                    [gen = generator_.get()](float* out, dvec2 c, int n, float spacing) {
@@ -1177,9 +1184,9 @@ int Game::run() {
             const vec4 mean = sky_.wind().uniformMean();
             const dvec3 drift = fixed ? dvec3(mean.x, 0.0, mean.y) * static_cast<double>(renderer_.windSwayTime) : dvec3(0.0);
             treeWind_.update(fixed ? renderer_.windSwayStep : dt, fixed ? renderer_.windSwayTime : static_cast<float>(time),
-                             [&](dvec3 m) { return sky_.wind().at(m - drift); });
+                             [&](dvec3 m) { return sky_.wind().at(m, -drift); });
             renderer_.treeWind = &treeWind_;
-            renderer_.windSpeed = glm::length(vec2(mean));
+            renderer_.windSpeed = glm::length(sky_.wind().localMean(registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_)));
         }
         if (const auto changed = watcher_->poll(); !changed.empty() && autoReload_) {
             std::string list;

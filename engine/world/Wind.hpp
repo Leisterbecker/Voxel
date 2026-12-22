@@ -8,6 +8,7 @@
 // (grass near the ground sees less, a forest floor almost nothing).
 #include "core/Types.hpp"
 #include "world/Atmosphere.hpp"
+#include "world/TerrainWind.hpp"
 
 #include <nlohmann/json_fwd.hpp>
 
@@ -26,9 +27,12 @@ public:
     // Advances the gust pattern (integrated, so changes of the weather never make it jump).
     void update(float dt, const AtmosphereState& weather);
 
-    // Wind velocity (m/s, horizontal: y = 0) at a world position (meters).
-    vec3 at(dvec3 worldMeters) const;
-    vec2 mean() const { return mean_; }
+    // Wind velocity (m/s, horizontal: y = 0) at a world position (meters). `gustShift` (m) moves only the gust pattern.
+    vec3 at(dvec3 worldMeters, dvec3 gustShift = dvec3(0.0)) const;
+    vec2 mean() const { return mean_; } // of the region
+    // Mean wind at a place: the region's wind bent by the terrain (D-W34).
+    vec2 localMean(dvec3 worldMeters) const { return terrain.at(dvec2(worldMeters.x, worldMeters.z), mean_); }
+    TerrainWind terrain;
     float gustiness() const { return gustiness_; }
 
     // Uniform values for the shaders (render/Sky.cpp → weather.glsl).
