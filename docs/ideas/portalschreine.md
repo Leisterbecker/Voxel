@@ -61,6 +61,9 @@ Region bleibt eine Reise über Land, danach wird sie zur Abkürzung.
   messen. Knackpunkte: World, Streaming und Wetter-Uniforms kennen heute nur einen Ort; Laden am Ziel konkurriert mit
   dem normalen Streaming → **nur ein aktives Portal gleichzeitig**. Rückfall/Vorstufe: Fernfeld-Höhenfeld des Ziels
   (viel kleiner, zeigt aber nur Gelände, keine Bäume/Orte, nichts unter Tage).
+* **Reihenfolge (Entscheidung des Nutzers)**: zuerst die **Fernfeld-Vorstufe** (Gelände des Ziels aus dem Fernfeld-
+  Höhenfeld hinter dem Warp-Effekt); in Höhlen und unter Wasser bis dahin nur Warp mit Lichtschimmer. Danach die
+  Live-Ansicht (Variante C), wenn Interaktion und Teleport stehen.
 * **Übergang**: kurzer Warp-Blitz verdeckt das Neuaufsetzen (Render-Ursprung, TAA-Verlauf, Lichtakkumulation,
   Wetter am Ort).
 * **Durchlässig**: Ein offenes Portal tauscht etwas Luft und Klang aus – Schnee und Kälte wehen aus dem Norden durch,
@@ -83,7 +86,6 @@ Abhängigkeit: Lage von „Start“ und „Norden“ folgt aus der Planetenkarte
 
 ## Offene Fragen
 
-* Reihenfolge Portalblick: erst Fernfeld-Vorstufe oder gleich Variante C?
 * Lore: Wer hat die Schreine gebaut, warum sind sie verlassen?
 * Persistenz: Erweckte Schreine, eingesetzte Steine und Inventar müssen gespeichert werden (Speicherstände fehlen noch).
 * Händler und Makrowelt: wie das Netz in Handelsrouten und Siedlungen eingeht.
