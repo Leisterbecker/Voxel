@@ -223,6 +223,16 @@ private:
     void initAudio();
 
     std::unique_ptr<WorldGenerator> generator_;
+    // Water around the camera as a medium (D-R19): the nearest water, looked up when the camera has moved.
+    void updateWaterView(const dvec3& eye, float dt);
+    struct WaterView {
+        WorldGenerator::WaterMedium medium, target;
+        dvec3 at{1e18};
+        WorldGenerator::WaterColumn column; // at the camera
+        bool known = false, under = false;
+        double top = 0; // surface above the camera (voxels)
+        float light = 1.0f;
+    } waterView_;
     TreeWind treeWind_; // after generator_: its job reads it (D-R18)
     std::unique_ptr<JobSystem> jobs_;
     std::unique_ptr<Window> window_;

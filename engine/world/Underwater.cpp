@@ -11,6 +11,7 @@
 #include "core/Hash.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
@@ -160,6 +161,7 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         }
         d.flora.push_back(fl);
     }
+    loadWaterMedia(uw);
 }
 
 // --- Shape (D-U2) ------------------------------------------------------------------------------------------------------
@@ -296,6 +298,65 @@ int WorldGenerator::aquaticRotation(int structure, double x, double z, int rotat
     // rotateXZ: r = 0 keeps +x, 1 turns it to +z, 2 to -x, 3 to -z.
     if (std::abs(wx) >= std::abs(wz)) return wx > 0.0f ? 0 : 2;
     return wz > 0.0f ? 1 : 3;
+}
+
+// --- Water as a medium for the renderer (D-R19) ------------------------------------------------------------------------
+
+void WorldGenerator::loadWaterMedia(const nlohmann::json& uw) {
+    const auto& media = uw.at("media");
+    const auto medium = [&](const std::string& name) {
+        const auto& t = media.at("types");
+        if (!t.contains(name)) throw std::runtime_error("underwater.json: unknown medium " + name);
+        const auto rgb = [&](const char* key) {
+            const auto v = t[name].at(key).get<std::array<float, 3>>();
+            return glm::max(vec3(v[0], v[1], v[2]), vec3(1e-4f));
+        };
+        return WaterMedium{rgb("absorb"), rgb("scatter")};
+    };
+    mediumByKind_[0] = medium(media.at("sea").get<std::string>());
+    mediumByKind_[1] = medium(media.at("river").get<std::string>());
+    mediumByKind_[2] = medium(media.at("lake").get<std::string>());
+    mediumByBiome_.assign(surface_.size(), std::nullopt);
+    const auto special = media.value("biomes", nlohmann::json::object());
+    for (const auto& [name, type] : special.items()) {
+        bool known = false;
+        for (size_t i = 0; i < surface_.size(); ++i) {
+            const SurfaceBiome& s = surface_[i];
+            const bool own = s.name == name;
+            known |= own;
+            const bool inherits = s.parent >= 0 && surface_[s.parent].name == name && !special.contains(s.name);
+            if (own || inherits) mediumByBiome_[i] = medium(type.get<std::string>());
+        }
+        if (!known) throw std::runtime_error("underwater.json: unknown biome " + name);
+    }
+    // Lake characters (D-U3) may have their own water.
+    mediumByCharacter_.assign(uw_.characters.size(), std::nullopt);
+    const auto characters = media.value("characters", nlohmann::json::object());
+    for (const auto& [name, type] : characters.items()) {
+        bool known = false;
+        for (size_t i = 0; i < uw_.characters.size(); ++i)
+            if (uw_.characters[i].name == name) mediumByCharacter_[i] = medium(type.get<std::string>()), known = true;
+        if (!known) throw std::runtime_error("underwater.json: unknown lake character " + name);
+    }
+}
+
+WorldGenerator::WaterColumn WorldGenerator::waterAt(double x, double z) const {
+    const ClimateInfo c = climateAt(x, z);
+    WaterColumn w{c.height, c.water, mediumByKind_[std::min<int>(c.waterKind, 2)]};
+    if (c.waterKind == 0) return w; // the sea is the same along all coasts
+    if (c.waterKind == 2) {
+        const int lake = lakeCharacter(x, z, c.water, c.surfaceBiome);
+        if (lake >= 0 && mediumByCharacter_[lake]) {
+            w.medium = *mediumByCharacter_[lake];
+            return w;
+        }
+    }
+    for (const int biome : {c.surfaceBiome, c.biome}) // special biomes (bog, shore) first, then the climate
+        if (biome >= 0 && mediumByBiome_[biome]) {
+            w.medium = *mediumByBiome_[biome];
+            break;
+        }
+    return w;
 }
 
 } // namespace vox

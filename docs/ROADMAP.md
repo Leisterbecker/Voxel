@@ -60,6 +60,8 @@
 - [x] Feine Voxelhalme: Gras, Schilf, Seggen bis 18 m als dünne, stufenlos wehende Halme (D-R17)
 - [x] Bäume und Büsche im Wind: wiegende Stämme, Äste und Kronen, flirrendes Laub (D-R18); offen: Schatten am Boden
       schwingen mit
+- [x] Unterwassersicht Stufe 1: Wasser als Medium je Gewässer, Licht nach Tiefe, Kamera im Wasser mit Himmelsfenster (D-R19)
+- [ ] Unterwassersicht weiter: Kaustiken, Lichtstrahlen, Schwebeteilchen, Blasen, Wasserlinie beim Auftauchen (`docs/UNDERWATER.md`)
 - [ ] Wind in Sträuchern/Laub (Vegetations-Instanzen, Rendering + Welt) und Wegdrücken beim Durchlaufen
       (Interaktionskarte, Wetter), animiertes Wasser, Wasserfälle
 - [x] Atmosphärische Streuung (Transmittance-/Sky-View-LUT), Wolkenschicht mit Typen und Schatten, Sterne/Mond (D-W2)

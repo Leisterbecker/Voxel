@@ -64,7 +64,7 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
-                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, litter.glsl
+                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, litter.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -200,6 +200,9 @@ assets/          JSON-Daten (siehe README)
 * Wasser in Bewegung (D-R10, `shaders/waterfx.glsl`): Materialien mit `"animate": "fall"|"foam"` (Schlieren laufen nach
   unten, Schaum flackert, in `materialAlbedo`); die 8 nächsten Wasserfälle (`waterfallsNear`) als Uniforms → Gischtnebel
   am Fuß nach dem TAA (Farbe aus der Bildumgebung), aufgewühlte Normale im Becken; `settings.json` → `renderer.waterFx`.
+* Wasser als Medium (D-R19, `shaders/water.glsl`, `underwater.json` → `media`): Absorption/Streuung je Gewässer, ein Medium
+  je Bild (`Game::updateWaterView`, `WorldGenerator::waterAt`, `U.water*`); Kamera im Wasser: `U.water.y`, Brechung und
+  Totalreflexion am Spiegel, Wassernebel im Composite. `shadeHit` in `raymarch.comp` nur einmal aufrufen (Shadergröße).
 * Farben über das Jahr (D-R11): `materials.json` → `"seasons"` (Kurven, bis 4 Stützstellen, `ref` für Varianten) und
   `"season"` je Material; Puffer Binding 31, `seasonColor` in `materialAlbedo`; Phase aus dem Kalender, in Skripten
   0,5 (Hochsommer = eigene Farben), `renderer.season` setzt sie fest.

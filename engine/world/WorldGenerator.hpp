@@ -298,6 +298,16 @@ public:
     };
     SurfaceInfo surfaceAt(double x, double z) const;
 
+    // Water as a medium for the renderer (D-R19, underwater.json -> media): light absorbed and scattered per meter.
+    struct WaterMedium {
+        vec3 absorb{0.35f, 0.09f, 0.12f}, scatter{0.12f, 0.16f, 0.12f};
+    };
+    struct WaterColumn {
+        float height = 0, water = 0; // ground and water surface (voxels); no water where water <= height
+        WaterMedium medium;
+    };
+    WaterColumn waterAt(double x, double z) const;
+
     // Inspector query (D-G2) for debugging tools: everything the generator knows about one position.
     // Pure and thread-safe like generate(); costs a few noise samples (no chunk generation).
     struct Probe {
@@ -658,6 +668,7 @@ private:
     bool reserved(double x, double z) const;
     void reservedCircles(double x0, double z0, double x1, double z1, std::vector<dvec3>& out) const;
     // Below the water surface (Underwater.cpp, D-U1..D-U4): bed shape and materials, lake characters, aquatic flora.
+    void loadWaterMedia(const nlohmann::json& uw);
     void loadUnderwater(const nlohmann::json& underwater);
     // Bed shape below the top `keepTop` of the water column (D-U2): shelf and drop-off in lakes, pools in rivers.
     float shapeBed(float h, float water, u8 waterKind, double x, double z) const;
@@ -1031,6 +1042,9 @@ private:
     int alpineBiome_ = -1, nivalBiome_ = -1, subalpineBiome_ = -1;
     float subalpineBand_ = 2.5f;   // deg C of the warmest month above the tree line: krummholz belt (D-G22)
     std::vector<int> keepAlpine_;  // relative rock/snow biomes that stay above the tree line
+    WaterMedium mediumByKind_[3];           // sea, river, lake
+    std::vector<std::optional<WaterMedium>> mediumByCharacter_; // of the lake characters, first choice
+    std::vector<std::optional<WaterMedium>> mediumByBiome_; // of the surface biomes, overrides the kind (not at sea)
     MaterialId riverbedMat_ = AIR, lakebedMat_ = AIR;
     UnderwaterDef uw_; // underwater.json (D-U1)
     MaterialId fallMat_ = AIR, fallMat2_ = AIR, foamMat_ = AIR; // waterfall curtain (+ streaks) and pool foam (D-G13)
