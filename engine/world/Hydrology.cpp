@@ -116,6 +116,12 @@ Hydrology::Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelV
     erosionIters_ = cfg.value("erosionIterations", 8);
     erosionK_ = cfg.value("erosionK", 0.12f);
     erosionM_ = cfg.value("erosionM", 0.5f);
+    if (cfg.contains("valleys")) {
+        const auto& v = cfg["valleys"];
+        routeJitter_ = v.value("jitter", 0.0f);
+        rillFlow_ = std::pow(v.value("rillArea", 0.0f) * 1e4f / ((cellVox_ * voxelSize) * (cellVox_ * voxelSize)), erosionM_);
+        talus_ = v.value("talus", 0.0f);
+    }
     rainMountain_ = cfg.value("rainMountain", 2.0f);
     rainHeight_ = cfg.value("rainHeight", 80.0f) * toVox;
     // Catchment thresholds in km^2 -> cells (rain-weighted).
@@ -454,8 +460,35 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
     std::vector<float> filled, area(N);
     std::vector<int> recv, order;
     auto rain = [&](float hh) { return 1.0f + rainMountain_ * std::clamp((hh - sea_) / rainHeight_, 0.0f, 1.0f); };
+    std::vector<u64> routeHash; // eight random bytes per cell, one per direction; the same in all tiles
+    if (routeJitter_ > 0.0f) {
+        routeHash.resize(N);
+        for (int j = 0; j < n; ++j)
+            for (int i = 0; i < n; ++i) routeHash[i + j * n] = hash2(t->x0 / cellVox_ + i, t->z0 / cellVox_ + j, 0x4077);
+    }
     auto priorityFlood = [&](const std::vector<float>& hh, int nn, float sea, std::vector<float>& f, std::vector<int>& r,
-                             std::vector<int>& o) { hydro::priorityFlood(hh, nn, sea, f, r, o, outletPtr); };
+                             std::vector<int>& o) {
+        hydro::priorityFlood(hh, nn, sea, f, r, o, outletPtr);
+        if (routeJitter_ <= 0.0f) return;
+        // The flood hands every cell to its lowest neighbour, on an even slope always the diagonal one, and erosion
+        // would cut straight parallel furrows (D-G30). Where water runs freely, follow the steepest way instead
+        // (drop per distance), with a fixed random preference per cell and direction: rills join up into branching
+        // valleys. The receiver still lies lower, so it comes earlier in `o`.
+        for (int k : o) {
+            if (r[k] < 0 || f[k] > hh[k]) continue;
+            const int i = k % nn, j = k / nn;
+            float best = 0.0f;
+            for (int d = 0; d < 8; ++d) {
+                const int ni = i + DX[d], nj = j + DZ[d];
+                if (ni < 0 || nj < 0 || ni >= nn || nj >= nn) continue;
+                const int q = ni + nj * nn;
+                const float drop = (f[k] - f[q]) * (d < 4 ? 1.0f : 0.7071f);
+                if (drop <= 0.0f) continue;
+                const float w = 1.0f + routeJitter_ * (static_cast<float>((routeHash[k] >> (8 * d)) & 255) / 127.5f - 1.0f);
+                if (drop * w > best) best = drop * w, r[k] = q;
+            }
+        }
+    };
     auto accumulate = [&] {
         for (size_t k = 0; k < N; ++k) area[k] = rain(h[k] - datum[k]) * rainF[k];
         if (!inflow.empty())
@@ -530,9 +563,25 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             if (r < 0 || h[k] < outlet[k] || filled[k] > h[k] + lakeMinDepth_) continue;
             const int di = std::abs(k % n - r % n) + std::abs(k / n - r / n);
             const float dist = cellVox_ * (di == 2 ? 1.4142f : 1.0f);
-            const float F = erosionK_ * std::pow(area[k], erosionM_) * cellVox_ / dist / 8.0f;
+            const float F = erosionK_ * std::max(std::pow(area[k], erosionM_) - rillFlow_, 0.0f) * cellVox_ / dist / 8.0f;
             const float hn = (h[k] + F * h[r]) / (1.0f + F);
             h[k] = std::max(hn, std::max(h[r], std::max(outlet[k], outlet[r]) - 1.0f)); // never cut below the receiver (no new pits)
+        }
+    }
+    // Valley sides (D-G30): the cut is one cell wide; its walls slide until they stand no steeper than talus_ (or than
+    // the hillside was before). Upwards from the outlets, so one pass is enough.
+    if (talus_ > 0.0f) {
+        priorityFlood(h, n, sea_, filled, recv, order);
+        for (int k : order) {
+            if (h[k] < outlet[k]) continue;
+            const int i = k % n, j = k / n;
+            for (int d = 0; d < 8; ++d) {
+                const int ni = i + DX[d], nj = j + DZ[d];
+                if (ni < 0 || nj < 0 || ni >= n || nj >= n) continue;
+                const int q = ni + nj * n;
+                const float rise = std::max(talus_ * cellVox_ * (d < 4 ? 1.0f : 1.4142f), h0[q] - h0[k]);
+                h[q] = std::min(h[q], h[k] + rise);
+            }
         }
     }
     // Basins: connected regions where the flood fill stands above the terrain. Large deep ones stay lakes, some
@@ -1289,6 +1338,9 @@ void Hydrology::sampleRivers(const Tile& t, double x, double z, float weight, Sa
             if (rim > coarse) raise = std::max(raise, (rim - coarse) * f);
         }
     out.height += raise * weight; // blended tiles each add their share
+    // The rim dam falls off faster than the hillside, else it would hang over a steep slope as a flat ledge that ends
+    // at the border of the segment buckets (D-G30).
+    const float rimSlope = talus_ > 0.0f ? shoreSlope_ + 2.0f * glm::length(out.gradient) : shoreSlope_;
     for (int si : bucket) {
         const Segment& s = t.segs[si];
         const vec2 ab = s.b - s.a;
@@ -1321,7 +1373,7 @@ void Hydrology::sampleRivers(const Tile& t, double x, double z, float weight, Sa
         if (gorge > 0.0f) bank = glm::mix(bank, wallW + r * 0.3f, gorge); // near-vertical walls
         const float zone = r + bank * 0.35f;
         if (s.beforeFall && glm::dot(p - s.lipP, s.lipD) > 0.0f) continue; // the pool below a fall is not ours
-        if (dist >= zone) shore.rim = std::max(shore.rim, w + bankHeight_ - shoreSlope_ * (dist - zone));
+        if (dist >= zone) shore.rim = std::max(shore.rim, w + bankHeight_ - rimSlope * (dist - zone));
         else {
             shore.water = std::max(shore.water, w);
             if (s.still) out.lake = 1.0f; // standing water (D-G28)
@@ -1356,7 +1408,7 @@ void Hydrology::sampleRivers(const Tile& t, double x, double z, float weight, Sa
                 const float q = d / r;
                 out.height = std::min(out.height, sp.level - sp.depth * std::sqrt(std::max(0.0f, 1.0f - q * q * q * q)) * scale);
             } else {
-                shore.rim = std::max(shore.rim, sp.level + bankHeight_ - shoreSlope_ * (d - r));
+                shore.rim = std::max(shore.rim, sp.level + bankHeight_ - rimSlope * (d - r));
             }
         }
 }

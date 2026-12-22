@@ -724,3 +724,18 @@ Wunsch des Nutzers: Beginn in gemäßigtem, kontinentalem Klima, das Meer ≈ 10
 - **Kachelspeicher der Hydrologie**: Er verdrängte nach Alter statt nach Nutzung und war mit 24 Kacheln kleiner als eine
   Weltansicht; Kacheln wurden beim Laden bis zu dreimal gerechnet. Jetzt 48 Kacheln (≈ 200 MB), zuletzt genutzte bleiben.
 - Ohne Planetenkarte bitgleich (`--map` biomes/height).
+
+## D-G30 Verzweigte Täler statt Diagonalrinnen
+Befund des Nutzers auf einer Reliefkarte: schnurgerade, parallele Diagonalen an Berghängen. Es waren echte Rinnen, eine
+Zelle breit und bis 12 m tief. Ursache: Die Flutung gibt jede Zelle an ihren tiefsten Nachbarn ab, an einem gleichmäßigen
+Hang ist das immer der diagonale; die Erosion schnitt diese Linien ein. Flach fiel es kaum auf, im Bergland (D-G24) sehr.
+- **Abfluss** (`hydrology.valleys.jitter`): Wo Wasser frei läuft, folgt es dem steilsten Weg (Gefälle je Strecke) mit einer
+  festen zufälligen Vorliebe je Zelle und Richtung. Rinnen laufen zusammen und bilden verzweigte Täler. Die Vorliebe hängt an
+  der Weltposition, Kachelnachbarn rechnen gleich.
+- **Einschnitt erst ab 1 ha** Einzugsgebiet (`rillArea`), **Talflanken** höchstens 0,8 Höhe je Strecke (`talus`), sofern der Hang
+  vorher nicht steiler war. Dadurch gibt es im Bergland weniger tiefe Klammen (tiefste bei Mühlbach 37 statt 48 m).
+- **Glatte Platten an steilen Bächen behoben**: Der Uferwall (D-G3) fiel flacher ab als der Hang, hing deshalb über ihm und brach an
+  der Grenze des 64-m-Rasters der Flusssegmente ab. Er fällt jetzt mit der Hangneigung steiler ab. Ufer bleiben dicht
+  (Stichprobe von 5700 und 7200 Wasserspalten alt/neu: 11 und 6 Stellen über 0,15 m, vermutlich an Wasserfällen).
+- Nur mit Planetenkarte, sonst bitgleich. Boden am Start 0,3–0,5 m höher (feine Rinnen fehlen); Klamm, Wasserfall und
+  zwei Quelltöpfe der Testszenen neu gesucht.
