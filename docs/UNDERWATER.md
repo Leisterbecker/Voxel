@@ -1,6 +1,6 @@
 # Unterwasser
 
-Bereich der Sitzung „Voxel: underwater“ (Branch `underwater`). Abgrenzung mit worldgen vereinbart (22.12.); mit caves offen.
+Bereich der Sitzung „Voxel: underwater“ (Branch `underwater`). Abgrenzung mit worldgen und caves vereinbart (22.12.).
 
 ## Abgrenzung
 
@@ -32,6 +32,10 @@ Auswahl des Bodenmaterials unter Wasser und die Wasserpflanzen-Einträge wandern
 **Schnittstellen, die underwater von worldgen liest:** Grundhöhe vor der Feinform, Wasserspiegel und `waterKind`,
 Planetenklima (Temperatur, Breite), Tiefe des Meeres aus der Planetenkarte, Abstand zur Küste (für Schelf/Brandung,
 falls vorhanden), Fließrichtung/Stärke der Flüsse (für Kolke und Kiesbänke).
+
+caves (22.12.): einverstanden. Unter dem Meer bleiben ≥ 3 m Fels unter dem Grund (`minDepth`). Blaue Löcher und
+Klippenhöhlen später als Eingangstyp wie Siphon (D-H3): underwater liefert Lage und Richtung (Abfrage je Zelle), caves
+den gefluteten Hohlraum – eigenes Thema nach E2, vorher im Status-Issue melden. Ursprünglicher Vorschlag:
 
 **Grenze zu caves:** Hohlräume im Gestein gehören caves – auch geflutete Höhlen, Seegrotten, Unterwasserhöhlen mit
 Luftkammer (D-H3) und deren Dekoration. underwater formt nur den offenen Grund. Gemeinsam abzustimmen: Öffnungen im
