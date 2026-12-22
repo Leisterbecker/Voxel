@@ -20,7 +20,8 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     uvec4 flags;     // x: features, y: debug view, zw: size
     vec4 cursor;     // xyz: brush center (relative), w: radius
     vec4 lantern;    // rgb, w: range (voxels)
-    vec4 prevCamPos;  // xyz: previous frame's camera relative to the current render origin, w: history valid (0/1)
+    vec4 prevCamPos;  // xyz: previous frame's camera relative to the current render origin, w: 0 = no history, else
+                      // how many frames of light may be averaged at most (1 = the old light is worthless, D-R22)
     vec4 prevForward; // w: previous tan(fovY/2)
     vec4 prevRight;   // w: previous aspect
     vec4 prevUp;      // w: unused

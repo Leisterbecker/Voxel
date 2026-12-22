@@ -50,6 +50,7 @@ void main() {
 
     vec3 histLight = vec3(0.0);
     float histCount = 0.0;
+    float maxFrames = max(min(U.lighting.z, U.prevCamPos.w), 1.0); // fewer when the sun jumps (D-R22)
     bool temporal = (U.flags.x & FEATURE_TEMPORAL) != 0u && U.prevCamPos.w > 0.5;
     if (temporal) {
         vec3 d = cur.xyz - U.prevCamPos.xyz;
@@ -77,7 +78,7 @@ void main() {
             if (wsum > 1e-3) {
                 acc /= wsum;
                 histLight = acc.rgb;
-                histCount = acc.a;
+                histCount = min(acc.a, maxFrames - 1.0);
             }
         }
     }
@@ -85,7 +86,7 @@ void main() {
         imageStore(history[curBuf()], px, vec4(histLight, histCount));
         return;
     }
-    float count = min(histCount + 1.0, max(U.lighting.z, 1.0));
+    float count = histCount + 1.0;
     vec3 light = mix(histLight, sampleLight, 1.0 / count);
     imageStore(history[curBuf()], px, vec4(light, count));
 }
