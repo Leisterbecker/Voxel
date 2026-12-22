@@ -20,6 +20,7 @@
 #include "render/VulkanContext.hpp"
 #include "world/Atmosphere.hpp"
 #include "world/Orography.hpp"
+#include "world/ValleyFog.hpp"
 #include "world/WeatherSim.hpp"
 #include "world/Materials.hpp"
 #include "world/Structures.hpp"
@@ -191,6 +192,9 @@ private:
     // Weather and sky (assets/weather.json, assets/atmosphere.json).
     WeatherController weather_;
     WeatherSim weatherSim_; // D-W9, drives weather_ when its source is the simulation
+    ValleyFog valleyFog_; // surface of the fog in the valleys around the player (D-W24)
+    bool fogValleys_ = true;
+    float fogTopHere_ = 0.0f; // m: altitude of the fog's surface at the player
     Orography orography_; // terrain effects on the weather around the player (D-W23)
     // Climate at the player (D-W19): sampled from the planet map, again after climateUpdateMeters of travel.
     void updateLocalClimate();
@@ -206,7 +210,7 @@ private:
     float fogBaseTimer_ = 0.0f;
     bool fogBaseValid_ = false;
     // Weather for the audio system (wind, rain, thunder, fog); registered in initAudio().
-    WeatherEnvironment weatherEnvironment_{weather_, hour_, fogBase_, voxelSize_};
+    WeatherEnvironment weatherEnvironment_{weather_, hour_, fogTopHere_, voxelSize_};
 
     AssetJson assetJson_;
     WorldSettings worldSettings_;

@@ -26,6 +26,7 @@ struct AtmosphereState {
     float fogTop = 15.0f;    // meters above the valley floor
     float fogFalloff = 0.15f; // 1/m above the top
     float fogNoise = 0.5f;   // patchiness 0..1
+    float fogValley = 0.3f;  // 0..1: how far fog has filled the valleys (D-W24); flat country keeps fogTop
     vec3 fogTint{1.0f};
     // Clouds: one layer; the type weights blend puffy cumulus, flat stratus and thin, high cirrus.
     float cloudCover = 0.35f;   // 0..1

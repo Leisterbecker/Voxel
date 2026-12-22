@@ -17,7 +17,7 @@
       "label": "Klar",
       "temperature": 16, "humidity": 0.55,
       "hazeDensity": 0.0011, "hazeFalloff": 0.012, "hazeTint": [1.0, 1.0, 1.0],
-      "fogDensity": 0.0, "fogTop": 12, "fogFalloff": 0.15, "fogNoise": 0.5, "fogTint": [1.0, 1.0, 1.0],
+      "fogDensity": 0.0, "fogTop": 12, "fogFalloff": 0.15, "fogNoise": 0.5, "fogValley": 0.3, "fogTint": [1.0, 1.0, 1.0],
       "cloudCover": 0.35, "cloudDensity": 0.85, "cloudBase": 1400, "cloudThickness": 900,
       "cloudCumulus": 1.0, "cloudStratus": 0.0, "cloudCirrus": 0.25,
       "windDir": 70, "windSpeed": 4, "windGust": 0.3,
@@ -34,7 +34,7 @@
       "label": "Morgendunst",
       "temperature": 9, "humidity": 0.95,
       "hazeDensity": 0.0022,
-      "fogDensity": 0.012, "fogTop": 6, "fogFalloff": 0.2, "fogNoise": 0.6,
+      "fogDensity": 0.012, "fogTop": 6, "fogFalloff": 0.2, "fogNoise": 0.6, "fogValley": 1.0,
       "cloudCover": 0.25, "windSpeed": 1.5
     },
     "fog": {

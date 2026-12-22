@@ -581,6 +581,7 @@ void Game::drawWeatherUi() {
         changed |= ImGui::SliderFloat("Nebelhoehe", &s.fogTop, 0.0f, 80.0f, "%.0f m");
         changed |= ImGui::SliderFloat("Nebel-Abfall", &s.fogFalloff, 0.01f, 1.0f, "%.2f /m");
         changed |= ImGui::SliderFloat("Nebelflecken", &s.fogNoise, 0.0f, 1.0f, "%.2f");
+        changed |= ImGui::SliderFloat("Talnebel", &s.fogValley, 0.0f, 1.0f, "%.2f");
         changed |= ImGui::ColorEdit3("Nebelfarbe", &s.fogTint.x, ImGuiColorEditFlags_NoInputs);
         changed |= ImGui::SliderFloat("Bedeckung", &s.cloudCover, 0.0f, 1.0f, "%.2f");
         changed |= ImGui::SliderFloat("Wolkendichte", &s.cloudDensity, 0.0f, 1.0f, "%.2f");
@@ -916,6 +917,18 @@ int Game::run() {
             sky_.setOrography(weather_.orography(), weather_.base().humidity);
             weather_.update(dt, hour_);
             sky_.setFrontProfile(weather_.frontProfile(hour_), dvec2(p.x, p.z));
+            // Fog gathers in the valleys (D-W24).
+            valleyFog_.update(dvec2(p.x, p.z),
+                              [gen = generator_.get()](float* out, dvec2 c, int n, float spacing) {
+                                  VOX_PROFILE_SCOPE("Talnebel");
+                                  gen->surfaceHeights(out, c, n, spacing);
+                              },
+                              [this](std::function<void()> job) { jobs_->submit(-0.5f, std::move(job), "Talnebel"); });
+            const AtmosphereState& w = weather_.state();
+            fogTopHere_ = fogBase_ + w.fogTop;
+            const bool pools = w.fogDensity > 0.0f && fogValleys_ && valleyFog_.surface(fogTopHere_, w.fogTop, w.fogValley);
+            sky_.setValleyFog(pools ? &valleyFog_ : nullptr);
+            if (pools) fogTopHere_ = valleyFog_.topAt(dvec2(p.x, p.z), fogTopHere_);
             // Sun path by season (D-W14): the simulation's calendar, also when it does not drive the weather.
             if (const WeatherSim* sim = weather_.simulation(); sim && sim->loaded()) {
                 const double t = weather_.gameTime(hour_);
