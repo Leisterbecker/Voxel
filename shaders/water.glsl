@@ -13,14 +13,15 @@ float gWaterTop = -1e30; // height (relative level-0 units) of the water surface
 vec3 waterDownK() { return 1.15 * (U.waterAbsorb.rgb + 0.25 * U.waterScatter.rgb); }
 
 // Share of the sky light that reaches a depth (m).
-vec3 waterSkyLight(float depth) { return depth > 0.0 ? 0.93 * exp(-waterDownK() * depth) : vec3(1.0); }
+// Ice over the camera (D-R23) dims both.
+vec3 waterSkyLight(float depth) { return depth > 0.0 ? 0.93 * U.bubbleInfo.z * exp(-waterDownK() * depth) : vec3(1.0); }
 
 // Share of the sun light that reaches a depth (m): the refracted sun crosses the water at a steeper angle.
 vec3 waterSunLight(float depth) {
     if (depth <= 0.0) return vec3(1.0);
     float up = max(U.sunDir.y, 0.0);
     float slant = sqrt(1.0 - (1.0 - up * up) / (WATER_IOR * WATER_IOR));
-    return (0.98 - 0.98 * pow(1.0 - up, 5.0)) * exp(-(U.waterAbsorb.rgb + 0.25 * U.waterScatter.rgb) * depth / slant);
+    return U.bubbleInfo.z * (0.98 - 0.98 * pow(1.0 - up, 5.0)) * exp(-(U.waterAbsorb.rgb + 0.25 * U.waterScatter.rgb) * depth / slant);
 }
 
 // Depth (m) of a point (relative) below the surface set in gWaterTop, <= 0 above it.
@@ -38,7 +39,7 @@ vec3 waterInscatter(vec3 day, float depth0, vec3 rd, float dist) {
     vec3 k = waterDownK();
     vec3 q = U.waterAbsorb.rgb + U.waterScatter.rgb - k * rd.y; // looking up, the water ahead is brighter
     q = mix(q, vec3(1e-3), lessThan(abs(q), vec3(1e-3)));
-    return U.waterScatter.rgb * 0.1 * day * (gWaterDay < 0.0 ? U.water.z : gWaterDay) * exp(-k * max(depth0, 0.0)) * (1.0 - exp(-q * dist)) / q;
+    return U.waterScatter.rgb * 0.1 * U.bubbleInfo.z * day * (gWaterDay < 0.0 ? U.water.z : gWaterDay) * exp(-k * max(depth0, 0.0)) * (1.0 - exp(-q * dist)) / q;
 }
 
 // Looking through `dist` meters of water from depth `depth0` along rd at something of radiance `col`.

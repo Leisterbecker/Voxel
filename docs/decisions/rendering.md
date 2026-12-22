@@ -508,3 +508,26 @@ Bildausschnitt endete, und mit nachtgrauen Wolken am Mittagshimmel. Die Mittelun
   Laden der Welt und nahmen nach einem Uhrzeitsprung zu früh auf.
 * Verworfen: die Lichtstärke vergleichen – der Wechsel von Sonne zu Mond hätte in jeder Dämmerung sichtbar umgeschaltet.
 * Grenze: Wettersprünge (`weather …` ohne Überblendung) mitteln weiter wie bisher.
+
+## D-R23 – Luftblasen und Eis von unten
+Unter Wasser fehlte Bewegung am Ort des Tauchers, und unter einer Eisdecke sah man weiter offene Wellen.
+* **Blasen ohne Partikelspeicher** (`game/Bubbles.*`, `shaders/bubbles.glsl`): Das Spiel listet bis zu 16 Säulen (`U.bubbles`: Fuß, Höhe bis zum
+  Spiegel, erste und letzte Abgabe, Rate, Streuung, Größe, Tempo). Jede einzelne Blase ist eine reine Funktion aus Säule, Bahn und
+  Nummer; der Shader rechnet aus, welche Nummern auf dem Stück des Sichtstrahls in der Säule gerade unterwegs sind. Gezeichnet
+  nach dem TAA wie die Schwebeteilchen. Kein Puffer, keine Simulation, in Aufnahmen deterministisch.
+* **Quellen**: Atem (alle etwa 4 s, zwei Schübe neben dem Gesicht), mitgerissene Luft beim Sprung ins Wasser (ab 1 m/s, solange der Körper schnell sinkt), Ketten aus dem Grund (3,5-m-Raster,
+  häufiger in braunem Wasser: `absorb.b`), Quelltöpfe (`springsNear`), Weißwasser unter den gelisteten Wasserfällen (dazu eine Wolke
+  aus Luft, die zu fein für einzelne Blasen ist).
+* **Eis von unten** (`iceFromBelow` in `ice.glsl`): gleiche Decke wie von oben (`iceClosed`, bei dünnem Eis mit der Wassertiefe aus einem
+  Strahl nach unten), ohne Wellen. Das Tageslicht scheint durch, gedämpft durch Dicke und Schnee; Risse, Reif und Lufttaschen. Durch
+  klares Eis bleibt das Himmelsfenster schwach sichtbar, die Sonnenscheibe wird gestreut.
+* **Licht unter dem Eis**: `U.bubbleInfo.z` = Anteil des Tageslichts, der durch Eis und Schnee über der Kamera kommt; `waterSunLight`,
+  `waterSkyLight` und `waterInscatter` rechnen damit, Lichtstrahlen bündeln sich darunter nicht.
+* **Behoben**: Schaum und Pflanzen im obersten Wasservoxel zählen jetzt zum Wasser. Vorher lag der Spiegel unter ihnen 10 cm tiefer, und die
+  Decke eines Wasserfallbeckens sprang beim Tauchen.
+* **Kosten** (lavapipe, 640×360, abwechselnd je 4 × 6 Bilder): Blasen im TAA-Pass 15 → 25 ms (mehrere Atemzüge im Bild), 10 → 37 ms vor einem
+  Wasserfall; das ganze Bild braucht dort 300–700 ms. Eis von unten ist nicht teurer als offene Wellen. **Auf echter GPU noch nicht gemessen.**
+* Test: Szene `scenes/diving.json`; `bubbles` listet die Quellen, `bubbles breath|plunge [alter]` setzt einen Schub; `renderer.waterFx.bubbles` (Häufigkeit der
+  Ketten, 0 = keine Blasen); Eis mit `--weather frost`, `set weather.ice 0.2`.
+* Grenzen: Der Lichtanteil gilt für das Eis über der Kamera, nicht je Punkt. Blasen sind von oben nicht zu sehen, zeichnen keine Ringe an der
+  Oberfläche und sammeln sich nicht unter dem Eis (die Lufttaschen dort sind fest). Tiere atmen keine Blasen aus.
