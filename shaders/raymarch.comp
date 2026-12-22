@@ -450,7 +450,7 @@ void main() {
                        waterDaySky();
             vec4 sheet = iceFromBelow(waterM, ice, h.t * U.camPos.w * 2.0 * U.camForward.w / float(size.y), day * U.water.z,
                                       waterFog(vec3(0.0), 0.0, vec3(rd.x, -abs(rd.y), rd.z), 200.0));
-            over = min(over, day * mix(40.0, 1.3, smoothstep(0.02, 0.15, ice + snowDepthAt(waterM)))); // the ice scatters the sun's disc
+            over = min(over, day * mix(40.0, 0.6, smoothstep(0.02, 0.15, ice + snowDepthAt(waterM)))); // the ice scatters the sun's disc
             over = mix(over, sheet.rgb, sheet.a);
             surfaceShare = 1.0 - sheet.a;
             through *= surfaceShare;

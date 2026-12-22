@@ -74,7 +74,8 @@ vec4 iceFromBelow(vec3 worldM, float ice, float footprint, vec3 day, vec3 deep) 
     look = mix(look, vec4(0.85, 0.92, 0.95, 0.95), min(crack, 1.0));
     // Frost grows on the underside: a fine grain, gone where it would be finer than a pixel.
     float grain = (valueNoise2(xz * 14.0) * 0.6 + valueNoise2(xz * 37.0 + 5.0) * 0.4 - 0.5) * (1.0 - smoothstep(0.02, 0.07, footprint));
-    vec3 trans = exp(-ice * vec3(2.6, 0.9, 0.6) - snow * vec3(9.0, 7.5, 7.0));
+    // Most of the light goes back up; the rest would dazzle an eye adapted to the water if it were brighter than land in the sun.
+    vec3 trans = 0.4 * exp(-ice * vec3(2.6, 0.9, 0.6) - snow * vec3(9.0, 7.5, 7.0));
     float patches = valueNoise2(worldM.xz * 0.6 + 31.0) * 0.6 + valueNoise2(worldM.xz * 2.7 + 3.0) * 0.4;
     vec3 col = day * trans * (0.12 + 0.75 * look.rgb) * (0.7 + 0.6 * patches) * (1.0 + 0.7 * grain);
     float a = mix(clamp(look.a + 0.25 * grain, 0.0, 1.0), 1.0, 1.0 - exp(-40.0 * snow));
