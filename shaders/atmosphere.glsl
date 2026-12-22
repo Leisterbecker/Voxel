@@ -25,7 +25,7 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 storm;           // x: storm, y: lightning flash, z: star brightness, w: night factor
     vec4 airglow;         // rgb: night sky radiance
     vec4 starAxis;        // xyz: celestial pole, w: rotation (rad)
-    vec4 volume;          // x: steps (0 = off), y: range (m), z: unused, w: time (s)
+    vec4 volume;          // x: steps (0 = off), y: range (m), z: extra haze in a humid forest (1/m, D-W32), w: time (s)
     vec4 fogBase;         // xy: fog noise drift (m), z: sun shadow map texel size (m)
     // Precipitation and weathered surfaces (weather.glsl, render/Sky.hpp)
     vec4 rainCell;        // xyz: cell size (m), w: drop probability per cell
@@ -83,13 +83,14 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 frostBands[8];
     vec4 aurora;     // northern lights (D-W27), see aurora.glsl
     vec4 auroraAxis;
-    vec4 optics;     // rainbows and halos (D-W28): x: rainbow, y: halo strength, z: diamond dust 0..1
+    vec4 optics;     // rainbows and halos (D-W28): x: rainbow, y: halo strength, z: diamond dust 0..1, w: dew 0..1 (D-W32)
     // Clouds of single mountains (D-W31), see mountainclouds.glsl.
     vec4 mountainGrid;     // xy: world xz (m) of cell (0, 0), z: cells per m, w: strength of the bands
     vec4 mountainRange;    // x: altitude (m) of value 0, y: m per step, z: altitude of the valleys, w: relief (m)
     vec4 mountainWind;     // x: banner length (m), y: strength of the banners, z: visible terrain (m)
     vec4 mountainPeaks[6]; // xyz: summit (world m), w: strength; farthest first, w = 0 ends the list
     uvec4 mountainHeight[144]; // ground, 48 x 48 cells of 8 bits (MountainClouds::packed)
+    vec4 fireflies[40];    // D-W32: xyz relative to the camera (m), w: light 0..1; w = 0 ends the list (placemood.glsl)
 } A;
 const int FRONT_SIZE = 64; // FrontProfile::SIZE
 const int PHENO_BANDS = 8; // PhenologyProfile::SIZE

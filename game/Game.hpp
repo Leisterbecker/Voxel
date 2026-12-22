@@ -27,6 +27,7 @@
 #include "world/Atmosphere.hpp"
 #include "world/MountainClouds.hpp"
 #include "world/Orography.hpp"
+#include "world/PlaceMood.hpp"
 #include "world/ValleyFog.hpp"
 #include "world/WeatherSim.hpp"
 #include "world/Materials.hpp"
@@ -203,6 +204,10 @@ private:
     ValleyFog valleyFog_; // surface of the fog in the valleys around the player (D-W24)
     bool fogValleys_ = true;
     float fogTopHere_ = 0.0f; // m: altitude of the fog's surface at the player
+    PlaceMood placeMood_; // mist, haze, dew and fireflies by the place (D-W32)
+    PlaceMood::Air placeAir_;
+    std::vector<PlaceMood::Fly> flies_;
+    void updatePlaceMood(dvec2 position, float dt); // position: world xz (m)
     MountainClouds mountainClouds_; // banner clouds and bands on the slopes (D-W31)
     Orography orography_; // terrain effects on the weather around the player (D-W23)
     // Climate at the player (D-W19): sampled from the planet map, again after climateUpdateMeters of travel.

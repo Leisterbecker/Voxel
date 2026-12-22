@@ -307,6 +307,9 @@ assets/          JSON-Daten (siehe README)
 * Talnebel (D-W24, `engine/world/ValleyFog.*`): Höhe der Nebeloberfläche je Tal (64 × 64 × 64 m um den Spieler, Talboden +
   Tiefe nach Relief und `fogValley`), Leser `fogTopAt(xz)` (atmosphere.glsl); entsteht in klaren, ruhigen Nächten und
   löst sich nach Sonnenaufgang auf. `fog.valleys 0` = alte waagerechte Schicht. Dunst zählt ab `hazeBase()` (Region).
+* Stimmung je Ort (D-W32, `engine/world/PlaceMood.*`, `shaders/placemood.glsl`, `weather.json` → `placeMood`): Nebelschleier über nassem
+  Boden (`FogSurface`, 32 m, im Platz der Talnebelkarte), Dunst unter Kronen (Lichtstrahlen), Tau, Glühwürmchen; Befehl `mood`,
+  Variablen `mood.mist|shafts|dew|fireflies`. Test: Bookmark `erlenbach`, 6:30 oder 22:30 Uhr, wenig Wind; nach `set` `waitframes 40`.
 * Eis und Raureif (D-W25, `engine/world/Frost.hpp`, `shaders/ice.glsl`, `weather.json` → `simulation.ice`): Eisdicke je
   Höhenstufe auf der Wasseroberfläche (Zustand, keine Voxeländerung), trägt ab 6 cm (`World::blocks`/`isIce`). Wasser hat
   drei Materialien (`water` stehend, `water_flow`, `water_warm`; Feld `"freeze"`) → auf Wasser mit `isLiquid` prüfen.
