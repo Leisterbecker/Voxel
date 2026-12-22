@@ -160,8 +160,14 @@ int runCreatureTest(const LaunchOptions& options) {
             if (item.empty()) continue;
             const auto colon = item.find(':');
             const std::string id = item.substr(0, colon);
-            const int n = colon == std::string::npos ? 1 : std::stoi(item.substr(colon + 1));
-            const int placed = creatures.spawnNear(registry, ctx, id, n, tr.position);
+            // roe_deer:3 or brimstone:2:baby (age baby|juvenile|adult)
+            const auto colon2 = colon == std::string::npos ? std::string::npos : item.find(':', colon + 1);
+            const int n = colon == std::string::npos ? 1 : std::stoi(item.substr(colon + 1, colon2 == std::string::npos ? std::string::npos : colon2 - colon - 1));
+            int age = -1;
+            if (colon2 != std::string::npos)
+                for (int k = 0; k < 3; ++k)
+                    if (item.substr(colon2 + 1) == ageName(static_cast<Age>(k))) age = k;
+            const int placed = creatures.spawnNear(registry, ctx, id, n, tr.position, 0.0, 0.0f, age);
             log::info("Creature test: {} x {} gesetzt", placed, id);
         }
     }
@@ -292,6 +298,8 @@ int runCreatureTest(const LaunchOptions& options) {
         log::info("  Heim-Orte: {} Suchen ({:.2f} ms im Mittel, max {:.2f}), {} gefunden ({} unter Wurzeln/Totholz/Steinen), {}x hineingeschlüpft",
                   hs.searches, hs.ms / hs.searches, hs.maxMs, hs.found, hs.covered, hs.entered);
     if (creatures.fishTaken() > 0) log::info("  Fische gefangen: {}", creatures.fishTaken());
+    if (creatures.flowerVisits() > 0 || creatures.nestReturns() > 0)
+        log::info("  Bluetenbesuche: {}, zurueck im Nest: {}", creatures.flowerVisits(), creatures.nestReturns());
     if (creatures.departures() > 0) log::info("  Zugvoegel: {} abgezogen", creatures.departures());
     if (creatures.warnCalls() > 0)
         log::info("  Warnrufe: {} Frames mit Rufer, {}x Alarm bei Zuhörern ausgelöst", creatures.warnCalls(), creatures.warnHeard());

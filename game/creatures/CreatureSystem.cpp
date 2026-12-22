@@ -33,9 +33,12 @@ float wrapAngle(float a) {
 
 // Species that need loaded voxels to be placed (trees, pond banks) are filled in layer 1, once the cell is near.
 // Layer 2: small animals with their own (short) spawn radius (crickets).
+// Base of emissive palette colors (fireflies, D-C26): an existing glowing material, its color replaced.
+constexpr const char* GLOW_BASE = "lantern_glow";
+
 int layerOf(const SpeciesDef& sp) {
     if (sp.spawnRadius > 0.0f) return 2;
-    if (sp.swims || sp.wades || sp.farSeen || sp.locomotor == Locomotor::Fish) return 3; // seen from afar across open water: as far as the voxels are loaded
+    if (sp.swims || sp.wades || sp.farSeen || sp.locomotor == Locomotor::Fish || sp.locomotor == Locomotor::Swarm) return 3; // seen from afar across open water: as far as the voxels are loaded
     return (sp.needsTrees || sp.pond || sp.locomotor == Locomotor::Bird) ? 1 : 0;
 }
 
@@ -59,12 +62,15 @@ CreatureSystem::CreatureSystem(const nlohmann::json& config, const MaterialRegis
     for (const SpeciesDef& sp : cfg_.species) smallRadius_ = std::max(smallRadius_, sp.spawnRadius);
     trunk_.assign(materials.count(), false);
     foliage_.assign(materials.count(), false);
+    flower_.assign(materials.count(), false);
     for (size_t m = 0; m < materials.count(); ++m) {
         const std::string& name = materials.get(static_cast<MaterialId>(m)).name;
         for (const auto& p : cfg_.trunkPatterns)
             if (matchPattern(p, name)) trunk_[m] = true;
         for (const auto& p : cfg_.foliagePatterns)
             if (matchPattern(p, name)) foliage_[m] = true;
+        for (const auto& p : cfg_.flowerPatterns)
+            if (matchPattern(p, name)) flower_[m] = true;
     }
     homeNear_.assign(cfg_.species.size(), std::vector<bool>(materials.count(), false));
     for (size_t si = 0; si < cfg_.species.size(); ++si)
@@ -97,6 +103,7 @@ void CreatureSystem::clear(entt::registry& reg) {
 void CreatureSystem::update(entt::registry& reg, const CreatureContext& frame) {
     CreatureContext ctx = frame;
     if (seasonOverride >= 0.0f) ctx.season = seasonOverride;
+    ctx.dt *= timeScale;
     VOX_PROFILE_SCOPE("Kreaturen");
     if (!enabled) {
         if (reg.view<Creature>().size() > 0) clear(reg);
@@ -531,6 +538,31 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
         m.mode = Motion::Mode::Water;
         tr.position = dvec3(p.x, m.water.y - sp.draft * sp.ageScale(c.age) * toV, p.z);
         m.lastPos = tr.position;
+    }
+    if (sp.locomotor == Locomotor::Swarm) {
+        // A swarm in the air (D-C26): members around a center at its height above the ground.
+        auto& s = reg.emplace<School>(e);
+        Rng rng(hashCombine(seed, 0xB47));
+        const vec2 hr = age == Age::Baby ? sp.school.babyHeight : sp.school.height;
+        s.depth = rng.range(hr.x, hr.y); // here: height above the ground (m)
+        const double groundY = terrainHeight(ctx, pos + dvec3(0, 2.0 * toV, 0));
+        tr.position.y = groundY + s.depth * toV;
+        c.home = tr.position;
+        // Flower visitors (D-C27): the nest, a hole in a nearby trunk or in the ground; young bees start in front of it.
+        if (sp.school.nest == "tree" && !findTreeNest(ctx, pos, seed, c.home)) c.home = dvec3(pos.x, groundY + 0.03 * toV, pos.z);
+        if (sp.school.nest == "ground") c.home = dvec3(pos.x, groundY + 0.03 * toV, pos.z);
+        if (!sp.school.nest.empty() && age == Age::Baby) tr.position = c.home + dvec3(0, 0.3 * toV, 0);
+        m.lastPos = tr.position;
+        const int n = std::clamp(static_cast<int>(static_cast<float>(rng.rangeInt(sp.school.size.x, sp.school.size.y)) * (age == Age::Baby ? sp.school.fry : 1.0f)), 1, 40);
+        for (int i = 0; i < n; ++i) {
+            SchoolFish f;
+            f.slot = n == 1 ? vec3(0) : vec3(rng.range(-1, 1), rng.range(-0.4f, 0.4f), rng.range(-1, 1)) * sp.school.radius;
+            if (sp.school.trips.y > 0) f.trips = rng.rangeInt(sp.school.trips.x, sp.school.trips.y);
+            f.pos = tr.position + dvec3(f.slot) * toV;
+            f.phase = rng.range(0.0f, 6.28f);
+            f.size = rng.range(0.9f, 1.1f);
+            s.fish.push_back(f);
+        }
     }
     if (sp.locomotor == Locomotor::Fish) {
         // The school below the surface point, its fish in an elongated cloud around the center.
@@ -1190,7 +1222,9 @@ std::string CreatureSystem::describe(entt::registry& reg, entt::entity e) const 
     if (m.chew > 0) hunt += " frisst Fisch";
     if (m.sliding) hunt += " rutscht";
     if (b.leaping) hunt += " springt";
-    if (const auto* s = reg.try_get<School>(e)) hunt += std::format(" Schwarm {} Fische, {:.1f} m tief", s->fish.size(), s->depth);
+    if (const auto* s = reg.try_get<School>(e))
+        hunt += sp.locomotor == Locomotor::Swarm ? std::format(" Schwarm {} Tiere, {:.1f} m hoch", s->fish.size(), s->depth)
+                                                 : std::format(" Schwarm {} Fische, {:.1f} m tief", s->fish.size(), s->depth);
     return std::format("{} ({}) {} [{}] Gefahr {:.2f} Alarm {:.2f} Hunger {:.2f} Muede {:.2f} {:.1f} m/s{}{}", sp.label, model(c).label, act,
                        modes[static_cast<int>(m.mode)], per.threat, per.alarm, n.hunger, n.fatigue, m.speed, path, mud + hunt);
 }
@@ -1223,7 +1257,7 @@ void CreatureSystem::addMaterials(MaterialRegistry& materials, const nlohmann::j
     size_t before = materials.count();
     for (const SpeciesDef& sp : cfg.species)
         for (const CreatureModel& m : buildSpeciesModels(sp, seed))
-            for (size_t i = 1; i < m.palette.colors.size(); ++i) materials.addColorMaterial("vox_default", m.palette.colors[i]);
+            for (size_t i = 1; i < m.palette.colors.size(); ++i) materials.addColorMaterial(m.palette.glow[i] ? GLOW_BASE : "vox_default", m.palette.colors[i]);
     log::info("Kreaturen: {} Farbmaterialien", materials.count() - before);
 }
 
@@ -1234,7 +1268,7 @@ void CreatureSystem::bindRenderer(MaterialRegistry& materials, std::function<int
     for (size_t s = 0; s < models_.size(); ++s)
         for (const CreatureModel& m : models_[s]) {
             std::vector<MaterialId> map(m.palette.colors.size(), AIR);
-            for (size_t i = 1; i < map.size(); ++i) map[i] = materials.addColorMaterial("vox_default", m.palette.colors[i]);
+            for (size_t i = 1; i < map.size(); ++i) map[i] = materials.addColorMaterial(m.palette.glow[i] ? GLOW_BASE : "vox_default", m.palette.colors[i]);
             paletteMaterials_[s].push_back(std::move(map));
             partIds_[s].push_back(std::vector<int>(m.parts.size(), -1));
         }
@@ -1316,6 +1350,7 @@ void CreatureSystem::renderInstances(entt::registry& reg, dvec3 camera, double m
             const float toWorld = m.voxel / voxelSize_;
             for (size_t k = 0; k < school->fish.size() && out.size() + m.parts.size() <= 1024; ++k) {
                 const SchoolFish& f = school->fish[k];
+                if (f.task == SchoolFish::Task::InNest) continue; // inside the nest (D-C27)
                 AnimState an;
                 an.pose = PoseKind::Swim;
                 an.phase = f.phase;
@@ -1334,7 +1369,7 @@ void CreatureSystem::renderInstances(entt::registry& reg, dvec3 camera, double m
                     vi.pos = f.pos + dvec3(yawQ * (vec3(parts[p][3]) * toWorld * f.size));
                     vi.rot = yawQ * glm::quat_cast(glm::mat3(glm::normalize(m3[0]), glm::normalize(m3[1]), glm::normalize(m3[2])));
                     vi.scale = std::cbrt(det) * toWorld * f.size;
-                    vi.id = 0x20000000u | ((static_cast<u32>(entt::to_integral(e)) * 128u + static_cast<u32>(k) * 2u + static_cast<u32>(p)) & 0x1FFFFFFFu);
+                    vi.id = 0x20000000u | ((static_cast<u32>(entt::to_integral(e)) * 256u + static_cast<u32>(k) * 4u + static_cast<u32>(p)) & 0x1FFFFFFFu); // up to 4 parts (bats, bees: 3)
                     out.push_back(vi);
                 }
             }

@@ -1,4 +1,5 @@
 #pragma once
+#include "Bubbles.hpp"
 #include "AssetWatcher.hpp"
 #include "Console.hpp"
 #include "DevData.hpp"
@@ -247,7 +248,11 @@ private:
         float mode = 0.0f; // 0 = in the air, 1 = under water, 0.5 = close to the surface (U.water.y)
         double top = 0; // surface above the camera (voxels)
         float light = 1.0f;
+        u32 flags = 0;          // of the water at the surface (MAT_FREEZES / MAT_FLOWS)
+        float iceLight = 1.0f;  // share of the daylight coming through its ice and snow (D-R23)
     } waterView_;
+    Bubbles bubbles_; // air bubbles under water (D-R23)
+    Bubbles::Frame bubbleFrame(const dvec3& eye, float time) const;
     float waterShafts_ = 1.0f; // shafts of light under water (D-R21), 0 = off
     float waterSpecks_ = 0.35f; // drifting specks under water (D-R20): share of 0.5 m cells, in clear lakes less
     TreeWind treeWind_; // after generator_: its job reads it (D-R18)
