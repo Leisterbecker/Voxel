@@ -87,6 +87,10 @@
     {"name": "blockmeer", "pos": [-233.8, 996.5, -26158], "look": [0, -14], "hour": 12.5, "note": "Blockmeer auf Granit (D-G33)"},
     {"name": "maar", "pos": [-132490, 531.3, -30580], "look": [-45, -20], "hour": 12.5, "note": "Maar: runder Kratersee im Vulkanland, 136 km westlich (D-G33)"},
     {"name": "vulkan", "pos": [-130800, 408.7, -30570], "look": [-45, 6], "hour": 12.5, "note": "Bewaldeter Vulkankegel (D-G33)"},
-    {"name": "basaltsaeulen", "pos": [-131278, 415.3, -30772], "look": [0, 14], "hour": 12.5, "note": "Basaltsaeulen am Hang (D-G33)"}
+    {"name": "basaltsaeulen", "pos": [-131278, 415.3, -30772], "look": [0, 14], "hour": 12.5, "note": "Basaltsaeulen am Hang (D-G33)"},
+    {"name":"saumriff","pos": [337745.0,2.5,633000.0],"look":[90.0,-35.0],"hour":12.0,"note":"Saumriff mit Riffdach, Riffkante und Sandrinnen, warmes Meer 730 km SO (D-U7)"},
+    {"name":"lagune","pos": [336800.0,-3.0,630075.0],"look":[90.0,-20.0],"hour":12.0,"note":"Lagune mit Korallensand und Seegras (D-U7)"},
+    {"name":"korallengarten","pos": [336456.0,-2.5,630000.0],"look":[90.0,-18.0],"hour":12.0,"note":"Korallengarten mit Fleckenriffen (D-U7)"},
+    {"name":"riffgrotte","pos": [337104.2,-9.0,632218.3],"look":[0.0,0.0],"hour":12.0,"note":"In einer Riffgrotte, Blick durch die Öffnung (D-U7)"}
   ]
 }
