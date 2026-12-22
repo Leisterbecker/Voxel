@@ -355,3 +355,10 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Eingänge über Wasser: Bachschwinden und Schlucklöcher mit Höhlenbach, Wasserfällen und Höhlensee, Seegrotten,
       Unterwasserhöhlen mit Luftkammer (D-H3, Wunsch des Nutzers)
 - [ ] Erzadern, Fundorte (Minen, Lager, Schatzräume, Katakomben), später Zwergenstädte
+
+## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)
+- [x] E0: Unterwassercode und -daten in eigene Dateien (`Underwater.cpp`, `assets/underwater.json`, D-U1), bitgleich
+- [ ] E1: Seen und Flüsse unter Wasser (Grund, Zonen, Flora, Seerosen/Laichkraut übernehmen)
+- [ ] E2: kühles Küstenmeer (Seegras, Tang, Felsriff, Muschelbank, Rippel) – am neuen Start am Meer
+- [ ] E3: Wracks und versunkene Ruinen
+- [ ] Später: warmes Meer, Tiefe (Seeberge, Gräben, Schlote, Biolumineszenz), Eismeer; Unterwassersicht mit rendering

@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
 #ifdef OLD_CTOR
     WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), mats, st, vs, levels);
 #else
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), mats, st, vs, levels);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), mats, st, vs, levels);
 #endif
     // Places (m): start, plus entrances/caves from the POI list near the start.
     std::vector<dvec2> places = {{0, 0}, {-531.5, -387.1}};

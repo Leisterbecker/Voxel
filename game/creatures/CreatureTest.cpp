@@ -63,7 +63,7 @@ int runCreatureTest(const LaunchOptions& options) {
     StructureLibrary structures;
     structures.load(loadAsset("structures.json"), materials, worldSettings.levels, voxelSize);
     const nlohmann::json worldgen = loadAsset("worldgen.json");
-    WorldGenerator gen(worldgen, loadAsset("biomes.json"), loadAsset("caves.json"), materials, structures, voxelSize, worldSettings.levels);
+    WorldGenerator gen(worldgen, loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), materials, structures, voxelSize, worldSettings.levels);
     JobSystem jobs(settings.value("workerThreads", 0));
     NullSink sink;
     World world(worldSettings, gen, materials, jobs, sink);

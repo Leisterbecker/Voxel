@@ -17,7 +17,7 @@ int main(int argc, char** argv) {
     const int levels = settings["world"].value("levels", 6);
     MaterialRegistry mats; mats.loadFromJson(loadAsset("materials.json"));
     StructureLibrary st; st.load(loadAsset("structures.json"), mats, levels, vs);
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), mats, st, vs, levels);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), mats, st, vs, levels);
     std::vector<double> xs, zs; std::vector<float> hs; std::vector<u8> bs;
     for (double z = -radius; z <= radius; z += stepM)
         for (double x = -radius; x <= radius; x += stepM) {

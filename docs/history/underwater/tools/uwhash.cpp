@@ -23,7 +23,7 @@ int main() {
     const int levels = settings["world"].value("levels", 6);
     MaterialRegistry mats; mats.loadFromJson(loadAsset("materials.json"));
     StructureLibrary st; st.load(loadAsset("structures.json"), mats, levels, vs);
-    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), mats, st, vs, levels);
+    WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), mats, st, vs, levels);
     // Places (m): Erlenbach, Seenplatte, lake at the sea grotto, Riesensee, Trogsee, a sea inlet and its coast.
     const std::vector<dvec2> places = {{292, 1380}, {-525, -5850}, {-761, -5060}, {-35000, 57060},
                                        {265300, 250750}, {227686, 227686}, {226272, 226272}};
