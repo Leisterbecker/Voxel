@@ -350,7 +350,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)
 - [x] Mäusesprung des Fuchses, Warnrufe (Häher, Rotkehlchen, Eichhörnchen, Specht) beim Räuber (D-C10, D-C12)
 - [ ] Mehr Jagd: Frösche schnappen Grillen (Hüpfer), Eltern verteidigen Junge (Bache greift an)
-- [ ] Weitere Jahreszeiten: Geweihabwurf und Bast, Rehbrunft, Gesang im Frühjahr, Jungtiere nur im Frühling und Sommer
+- [x] Geweihabwurf und Bast bei Reh und Rothirsch (D-C23)
+- [x] Zugvögel: Anwesenheit über das Jahr, Abzug nach Süden, Kuckuck als erster Zugvogel (D-C24)
+- [ ] Weitere Jahreszeiten: Rehbrunft, Gesang im Frühjahr, Jungtiere nur im Frühling und Sommer
 - [ ] NPCs: Dorfbewohner mit Tagesablauf (Wege, Arbeit, Schlafen), Gespräche
 - [x] Interaktionskarte: Körper drücken Pflanzen weg und treten sie nieder, Zurückfedern (`interactionAt`, D-W8)
 

@@ -155,6 +155,7 @@ public:
     double remainsEaten() const { return remainsEaten_; }
     // Warning calls (D-C12): frames with a caller, alarms raised in listeners by a call.
     int warnCalls() const { return warnCalls_; }
+    int departures() const { return departures_; }
     int warnHeard() const { return warnHeard_; }
     int leapCatches() const { return leapCatches_; }
 
@@ -174,6 +175,9 @@ private:
     void playSound(entt::registry& reg, entt::entity e, const std::string& key);
     // --- Motion per locomotor (CreatureMotion.cpp) ---
     void act(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
+    // Migrants (D-C24): whether a group is here at this time of year; leaving: birds fly off south, others go out of sight.
+    bool present(const SpeciesDef& sp, const CreatureContext& ctx, u64 group) const;
+    bool depart(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
     void actWalker(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
     void actHopper(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
     void actClimber(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
@@ -263,6 +267,7 @@ private:
     };
     std::vector<AlarmCall> calls_;
     int warnCalls_ = 0, warnHeard_ = 0;
+    int departures_ = 0; // migrants that left (D-C24)
     // Open water (ducks) or nest (herons) of the group spawned last: families share it instead of searching once per chick.
     u64 waterGroup_ = 0;
     dvec3 groupWater_{0};

@@ -34,6 +34,8 @@ struct CreatureModel {
     int sexIndex = 0;       // into SpeciesDef::sexes
     bool winter = false;    // winter coat (appearance.winter) of the model that names it as `twin`
     int twin = -1;          // same animal in its winter coat, -1: none
+    int antlerStage = 0;    // antler cycle (D-C23): 0 hard, 1 growing in velvet, 2 full in velvet, 3 cast
+    int antlers[3] = {-1, -1, -1}; // the same animal in antler stages 1..3 (same coat), -1: none
     std::string prop; // not an animal but something at its home: "lodge", "stump"
     Age age = Age::Adult;
     float voxel = 0.02f;    // m per model voxel

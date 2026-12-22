@@ -55,13 +55,15 @@
                 "juvenile": { "label": "Jaehrling", "scale": 0.8, "chance": 0.2, "count": [1, 1], "follows": true } },
       "variants": 10,
       "steps": { "perCycle": 4, "gain": 0.45, "pitch": 1.15, "minSpeed": 0.3 },
+      "//antlerCycle": "Gehoern: Abwurf Oktober/November, Bast im Winter, Fegen Maerz/April (D-C23)",
+      "antlerCycle": { "cast": 0.86, "grow": 0.9, "full": 0.17, "clean": 0.27, "spread": 0.04 },
       "appearance": {
         "scale": [0.9, 1.1],
         "length": 1.15, "shoulder": 0.72,
         "coats": ["#9a4f27", "#8a4a2a", "#a65d31", "#7e5134", "#6f5847", "#857565"],
         "belly": "#cdb79a", "rump": "#efe9dc", "muzzle": "#e8e0d2", "nose": "#1c1816", "eye": "#141110",
         "hoof": "#2b2520", "inner_ear": "#5a3a2a",
-        "antler": "#b8a283", "antlerBase": "#6e5a44", "antlerTip": "#ece3cf",
+        "antler": "#b8a283", "antlerBase": "#6e5a44", "antlerTip": "#ece3cf", "velvet": "#6b5a4c", "pedicle": "#5c3b2e",
         "spots": "#f0e8d8",
         "antlers": { "spike": 0.3, "fork": 0.3, "six": 0.4 },
         "winter": { "//": "graubraunes Winterfell, grosser weisser Spiegel", "coats": ["#6b5c50", "#625449", "#746558", "#5c4f46", "#6f5847", "#7a6b5e"], "belly": "#a99c8c" }
@@ -627,6 +629,51 @@
     },
 
     {
+      "id": "cuckoo", "label": "Kuckuck",
+      "//": "Zugvogel (D-C24): ab Mitte April da, Altvoegel ziehen ab Ende Juli, Jungvoegel bis September. Ruft von Warten am Waldrand und in Auen.",
+      "body": "cuckoo", "locomotion": "bird",
+      "wingBeat": 5,
+      "modelVoxel": 0.01,
+      "collider": { "width": 0.14, "height": 0.18 },
+      "speeds": { "walk": 0.4, "hop": 0.6, "fly": 11.0, "turn": 6.0 },
+      "habitat": { "biomes": { "forest": 0.5, "birch_forest": 0.8, "meadow": 0.7, "shore": 0.8, "wetland": 1.0, "taiga": 0.4 }, "edge": 2.0, "village": 0.3, "needsTrees": true, "farSeen": true },
+      "presence": [[0, 0], [0.29, 0], [0.34, 1], [0.58, 1], [0.66, 0.3], [0.72, 0], [1, 0]],
+      "density": 1.6,
+      "group": [1, 1],
+      "homeRadius": 60,
+      "perchHeight": [3.0, 10.0],
+      "senses": { "alert": 30, "flee": 12, "hearing": 1.2, "nightVision": 0.2, "groupAlarm": 0.0, "heardAlarm": 0.5, "habituate": 25 },
+      "needs": { "hungerPerMinute": 0.14, "fatiguePerMinute": 0.03 },
+      "sexes": [
+        { "id": "male", "label": "Maennchen", "share": 0.55 },
+        { "id": "female", "label": "Weibchen", "share": 0.45 }
+      ],
+      "ages": { "baby": { "label": "Nestling", "scale": 0.75, "chance": 0.08, "count": [1, 1] },
+                "juvenile": { "label": "Jungvogel", "scale": 0.9, "chance": 0.15, "count": [1, 1] } },
+      "variants": 6,
+      "appearance": {
+        "//": "Kuckuck: aschgrau, weisse Unterseite fein dunkel gebaendert, gelber Augenring und gelbe Fuesse, dunkler Schwanz mit weissen Flecken; manche Weibchen rotbraun",
+        "scale": [0.95, 1.05],
+        "grey": ["#6e7377", "#73787c", "#686d71"], "rufous": ["#9a5a2e", "#a3632f"], "juvenile": ["#5e5248", "#66584c"],
+        "white": "#ece9e2", "bars": "#2f2f33", "buff": "#a89a86", "yellow": "#e3b62b",
+        "beak": "#2b2724", "gape": "#e2702a", "hepatic": 0.15
+      },
+      "sounds": { "call": "creature.cuckoo.call", "flap": "creature.cuckoo.flap" },
+      "actions": [
+        { "id": "call", "type": "call", "from": "adult", "weight": 1.6, "duration": [20, 60], "sound": "call", "interval": [1.2, 2.2], "perch": true,
+          "considerations": [["male", [[0, 0], [1, 1]]], ["hour", [[0, 0], [4, 0], [5, 1], [12, 0.7], [19, 0.8], [21.5, 0.2], [22.5, 0], [24, 0]]], ["threat", [[0, 1], [0.3, 0]]]] },
+        { "id": "forage", "type": "forage", "weight": 1.0, "duration": [8, 20], "gait": "hop", "radius": 6,
+          "considerations": [["hunger", [[0, 0.25], [1, 1]]], ["daylight", [[0, 0], [0.2, 1]]]] },
+        { "id": "perch", "type": "perch", "weight": 0.8, "duration": [10, 30],
+          "considerations": [["random", [[0, 0.5], [1, 1]]], ["daylight", [[0, 0.1], [0.2, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [3, 7], "gait": "fly", "distance": 35, "sound": "flap", "soundChance": 0.6,
+          "considerations": [["threat", [[0, 0], [0.75, 0.1], [0.9, 1]]]] },
+        { "id": "roost", "type": "rest", "weight": 1.0, "duration": [30, 120], "perch": true,
+          "considerations": [["daylight", [[0, 1], [0.1, 0.6], [0.25, 0]]], ["fatigue", [[0, 0.5], [1, 1]]]] }
+      ]
+    },
+
+    {
       "id": "great_spotted_woodpecker", "label": "Buntspecht",
       "body": "woodpecker", "locomotion": "bird",
       "wingBeat": 9,
@@ -951,11 +998,13 @@
                 "juvenile": { "label": "Schmaltier", "scale": 0.82, "chance": 0.3, "count": [1, 2], "follows": true } },
       "variants": 8,
       "steps": { "perCycle": 4, "gain": 0.7, "pitch": 0.85, "minSpeed": 0.3 },
+      "//antlerCycle": "Geweih: Abwurf Ende Februar/Maerz, Bast bis Juli, Fegen Anfang August (D-C23)",
+      "antlerCycle": { "cast": 0.19, "grow": 0.23, "full": 0.5, "clean": 0.6, "spread": 0.04 },
       "appearance": {
         "//": "Rothirsch: im Sommer rotbraun, im Winter graubraun, dunkle Maehne, gelblicher Spiegel mit dunklem Rand; Geweih Sechser bis Zwoelfender, auch ungerade",
         "scale": [0.86, 0.97],
         "coats": ["#8a4e2c", "#94562f", "#7e4628", "#9c5f38"], "mane": ["#4a3424", "#54392a"], "belly": "#b59c7c", "rump": "#dcb988",
-        "nose": "#1a1614", "eye": "#120f0d", "hoof": "#241f1b", "spots": "#efe3cc", "antler": ["#7a6248", "#8c7355", "#695440"], "antlerTip": "#e6dcc6",
+        "nose": "#1a1614", "eye": "#120f0d", "hoof": "#241f1b", "spots": "#efe3cc", "antler": ["#7a6248", "#8c7355", "#695440"], "antlerTip": "#e6dcc6", "velvet": ["#6e5c4c", "#62523f"], "pedicle": "#5a3a2c",
         "winter": { "coats": ["#6e5a4a", "#645244", "#786352", "#5c4b3f"], "mane": ["#40332a", "#4a3a30"], "belly": "#8f806f" }
       },
       "sounds": { "alarm": "creature.red_deer.bark", "step": "creature.red_deer.step", "roar": "creature.red_deer.roar", "clash": "creature.red_deer.clash" },
