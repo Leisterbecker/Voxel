@@ -845,6 +845,7 @@ private:
     double villageCell_ = 0;
     bool singleVillage_ = false; // only the village in singleCell_ exists (villages.single)
     i64vec2 singleCell_{0};
+    std::string singleName_;     // its name (villages.singleName), "" = by seed
     float villageChance_ = 0, villageRadius_ = 0;
     int villageHousesMin_ = 3, villageHousesMax_ = 6;
     std::vector<int> villageBiomes_;
