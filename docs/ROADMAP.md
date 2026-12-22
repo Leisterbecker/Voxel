@@ -62,7 +62,8 @@
       schwingen mit
 - [x] Unterwassersicht Stufe 1: Wasser als Medium je Gewässer, Licht nach Tiefe, Kamera im Wasser mit Himmelsfenster (D-R19)
 - [x] Lichtnetze am Grund und Schwebeteilchen unter Wasser (D-R20)
-- [ ] Unterwassersicht weiter: Lichtstrahlen, Blasen, Wasserlinie beim Auftauchen, Eis von unten (`docs/UNDERWATER.md`)
+- [x] Wasserlinie beim Ein- und Auftauchen, Lichtstrahlen im Wasser (D-R21)
+- [ ] Unterwassersicht weiter: Blasen, Eis von unten, Tropfen nach dem Auftauchen (`docs/UNDERWATER.md`)
 - [ ] Wind in Sträuchern/Laub (Vegetations-Instanzen, Rendering + Welt) und Wegdrücken beim Durchlaufen
       (Interaktionskarte, Wetter), animiertes Wasser, Wasserfälle
 - [x] Atmosphärische Streuung (Transmittance-/Sky-View-LUT), Wolkenschicht mit Typen und Schatten, Sterne/Mond (D-W2)

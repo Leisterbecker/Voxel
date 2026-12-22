@@ -209,6 +209,8 @@ assets/          JSON-Daten (siehe README)
   Totalreflexion am Spiegel, Wassernebel im Composite. `shadeHit` in `raymarch.comp` nur einmal aufrufen (Shadergröße).
   Lichtnetze und Schwebeteilchen (D-R20, `waterCaustics`, `waterSpecks`): Netz verpackt in `gDirect.a`, im Composite auf den
   Sonnenanteil des gemittelten Lichts; `renderer.waterFx.caustics`/`specks`.
+  Wasserlinie und Lichtstrahlen (D-R21): Ob ein Pixel durch Wasser sieht, sagt `divingAt(px, size)`, nicht `U.water.y`;
+  Sonnenlicht im Wasser mit Schatten in `volumetric.comp` (`sunInWater`), `renderer.waterFx.shafts`.
 * Farben über das Jahr (D-R11): `materials.json` → `"seasons"` (Kurven, bis 4 Stützstellen, `ref` für Varianten) und
   `"season"` je Material; Puffer Binding 31, `seasonColor` in `materialAlbedo`; Phase aus dem Kalender, in Skripten
   0,5 (Hochsommer = eigene Farben), `renderer.season` setzt sie fest.

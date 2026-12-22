@@ -4,7 +4,9 @@
 // underwater.json by place). Daylight fades with depth, sight fades with distance, red goes first.
 
 const float WATER_IOR = 1.33;
+const float WATER_SHAFT_RANGE = 24.0; // m, sunlight in the water with shadows (volumetric.comp)
 float gWaterDay = -1.0;  // daylight on the water being looked through, < 0: as at the camera (U.water.z)
+bool gSunInVolume = false; // the sun light in the water comes from volumetric.comp (D-R21): waterFog leaves it out
 float gWaterTop = -1e30; // height (relative level-0 units) of the water surface above the points being shaded
 
 // Attenuation of daylight per meter of depth: light scattered forward still arrives.
@@ -24,17 +26,25 @@ vec3 waterSunLight(float depth) {
 // Depth (m) of a point (relative) below the surface set in gWaterTop, <= 0 above it.
 float waterDepth(vec3 p) { return (gWaterTop - p.y) * U.camPos.w; }
 
+// Daylight on the surface as seen along rd: water scatters mostly forward, so it is brighter towards the sun.
+vec3 waterDaySun(vec3 rd) {
+    vec3 camW = (U.camPos.xyz + vec3(U.origin.xyz)) * U.camPos.w;
+    return U.sunColor.rgb * U.sunDir.w * max(U.sunDir.y, 0.0) * cloudShadow(camW) * (0.8 + 1.2 * pow(max(dot(rd, U.sunDir.xyz), 0.0), 6.0));
+}
+vec3 waterDaySky() { return skyAmbient() * U.sunColor.w * U.lighting.y; }
+
+// Light `day` (on the surface) scattered towards the eye along `dist` meters of water from depth `depth0`.
+vec3 waterInscatter(vec3 day, float depth0, vec3 rd, float dist) {
+    vec3 k = waterDownK();
+    vec3 q = U.waterAbsorb.rgb + U.waterScatter.rgb - k * rd.y; // looking up, the water ahead is brighter
+    q = mix(q, vec3(1e-3), lessThan(abs(q), vec3(1e-3)));
+    return U.waterScatter.rgb * 0.1 * day * (gWaterDay < 0.0 ? U.water.z : gWaterDay) * exp(-k * max(depth0, 0.0)) * (1.0 - exp(-q * dist)) / q;
+}
+
 // Looking through `dist` meters of water from depth `depth0` along rd at something of radiance `col`.
 vec3 waterFog(vec3 col, float depth0, vec3 rd, float dist) {
-    vec3 c = U.waterAbsorb.rgb + U.waterScatter.rgb, k = waterDownK();
-    // Daylight on the surface; water scatters mostly forward, so it is brighter towards the sun.
-    vec3 camW = (U.camPos.xyz + vec3(U.origin.xyz)) * U.camPos.w;
-    vec3 day = U.sunColor.rgb * U.sunDir.w * max(U.sunDir.y, 0.0) * cloudShadow(camW) *
-                   (0.8 + 1.2 * pow(max(dot(rd, U.sunDir.xyz), 0.0), 6.0)) + skyAmbient() * U.sunColor.w * U.lighting.y;
-    vec3 q = c - k * rd.y; // looking up, the water ahead is brighter
-    q = mix(q, vec3(1e-3), lessThan(abs(q), vec3(1e-3)));
-    vec3 inScatter = U.waterScatter.rgb * 0.1 * day * (gWaterDay < 0.0 ? U.water.z : gWaterDay) * exp(-k * max(depth0, 0.0)) * (1.0 - exp(-q * dist)) / q;
-    return col * exp(-c * dist) + inScatter;
+    return col * exp(-(U.waterAbsorb.rgb + U.waterScatter.rgb) * dist) +
+           waterInscatter(gSunInVolume ? waterDaySky() : waterDaySun(rd) + waterDaySky(), depth0, rd, dist);
 }
 
 // Waves repeat every 64 m, so they stay exact anywhere in the world: wave vectors are whole multiples of WATER_K.
@@ -44,14 +54,45 @@ vec2 waterPlane(vec2 p) { // world x/z (m) within the period, from relative leve
     return (vec2(((U.origin.xz % n) + n) % n) + p) * U.camPos.w;
 }
 
+const vec4 WATER_WAVES[5] = vec4[](vec4(7.0, 4.0, 1.1, 0.045), vec4(-9.0, 13.0, 1.9, 0.04), vec4(23.0, -11.0, 2.6, 0.03),
+                                      vec4(17.0, 32.0, 3.4, 0.025), vec4(-47.0, 22.0, 4.4, 0.02));
+
 // The surface from below: downward normal of small waves at p (waterPlane).
 vec3 waterWaveNormal(vec2 p) {
     float t = U.swayTime.x;
     vec2 g = vec2(0.0);
-    const vec4 W[5] = vec4[](vec4(7.0, 4.0, 1.1, 0.045), vec4(-9.0, 13.0, 1.9, 0.04), vec4(23.0, -11.0, 2.6, 0.03),
-                             vec4(17.0, 32.0, 3.4, 0.025), vec4(-47.0, 22.0, 4.4, 0.02));
-    for (int i = 0; i < 5; ++i) g += normalize(W[i].xy) * W[i].w * cos(WATER_K * dot(W[i].xy, p) + W[i].z * t + float(i) * 1.7);
+    for (int i = 0; i < 5; ++i) g += normalize(WATER_WAVES[i].xy) * WATER_WAVES[i].w * cos(WATER_K * dot(WATER_WAVES[i].xy, p) + WATER_WAVES[i].z * t + float(i) * 1.7);
     return normalize(vec3(g.x, -1.0, g.y));
+}
+
+// The waterline (D-R21): while the eye is close to the surface, the picture is split where the front of the lens,
+// WATER_LENS in front of the eye, dips in. Height (m) of this pixel's point of the lens above the surface.
+const float WATER_LENS = 0.13;
+float waterLine(ivec2 px, ivec2 size) {
+    vec3 rd = cameraRayUnjittered(vec2(px), size);
+    vec3 p = U.camPos.xyz + rd * (WATER_LENS / (U.camPos.w * max(dot(rd, U.camForward.xyz), 0.2)));
+    vec2 w = waterPlane(p.xz);
+    float wave = 0.0;
+    for (int i = 0; i < 5; ++i)
+        wave += WATER_WAVES[i].w / (WATER_K * length(WATER_WAVES[i].xy)) *
+                sin(WATER_K * dot(WATER_WAVES[i].xy, w) + WATER_WAVES[i].z * U.swayTime.x + float(i) * 1.7);
+    // Ripples as small as the lens itself, or the line would be straight.
+    float t = U.swayTime.x;
+    float ripple = 0.0055 * sin(WATER_K * dot(vec2(170.0, 130.0), w) + 5.0 * t) + 0.004 * sin(WATER_K * dot(vec2(-240.0, 310.0), w) + 6.7 * t) +
+                   0.0022 * sin(WATER_K * dot(vec2(610.0, -420.0), w) - 9.0 * t);
+    return (p.y - U.water.x) * U.camPos.w - 0.3 * wave - ripple;
+}
+// Does this pixel look through water? U.water.y: 0 = no, 1 = yes, 0.5 = the surface may cross the picture.
+bool divingAt(ivec2 px, ivec2 size) { return U.water.y > 0.75 || (U.water.y > 0.25 && waterLine(px, size) < 0.0); }
+
+// Shafts of light under water (D-R21): waves focus the sun into beams that follow the refracted light. Mean 1.
+float waterBeams(vec2 p, float depth) {
+    vec3 sun = refract(-U.sunDir.xyz, vec3(0.0, 1.0, 0.0), 1.0 / WATER_IOR);
+    p += sun.xz / sun.y * depth;
+    float t = U.swayTime.x;
+    float b = sin(WATER_K * dot(p, vec2(31.0, 12.0)) + 0.8 * t) + sin(WATER_K * dot(p, vec2(-19.0, 43.0)) - 1.0 * t + 1.3) +
+              0.8 * sin(WATER_K * dot(p, vec2(59.0, -37.0)) + 1.3 * t + 4.1) + 0.7 * sin(WATER_K * dot(p, vec2(50.0, 74.0)) - 1.6 * t + 2.2);
+    return exp(1.15 * b) / 2.75;
 }
 
 // Sunlight focused by the waves on a point `depth` m below the surface (D-R20): 1 on average, bright net, dark cells.
@@ -71,7 +112,7 @@ float waterCaustics(vec3 pos, float depth, float footprint) {
     float f = 1.0 - exp(-depth / 0.9);
     vec2 g = vec2(0.0);
     for (int i = 0; i < 7; ++i)
-        g -= W[i].xy * (W[i].w / (WATER_K * dot(W[i].xy, W[i].xy)) * cos(WATER_K * dot(W[i].xy, p) + W[i].z * t + 1.7 * float(i)));
+        g -= WATER_WAVES[i].xy * (W[i].w / (WATER_K * dot(W[i].xy, W[i].xy)) * cos(WATER_K * dot(W[i].xy, p) + W[i].z * t + 1.7 * float(i)));
     p -= f * g;
     vec3 H = vec3(0.0); // xx, xz, zz
     for (int i = 0; i < 7; ++i) {
