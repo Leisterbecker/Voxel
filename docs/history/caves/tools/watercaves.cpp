@@ -80,10 +80,8 @@ int main(int argc, char** argv) {
                 const i64 top = std::min(i64(e.hi.y), i64(e.origin.y) + 1);
                 for (i64 y = i64(e.lo.y); y <= top; ++y) {
                     if (!wet(at(x, y, z))) continue;
-                    if (y > e.origin.y - 40) { // the stream or lake outside
-                        if (!haveS) s = gen.surfaceAt(x + 0.5, z + 0.5), haveS = true;
-                        if (s.water > s.height && y + 1 > s.height) continue;
-                    }
+                    if (!haveS) s = gen.surfaceAt(x + 0.5, z + 0.5), haveS = true;
+                    if (s.water > s.height - 1 && y + 1 > s.height) continue; // streams and lakes outside, also further down the slope
                     ++water;
                     if (at(x + 1, y, z) == AIR || at(x - 1, y, z) == AIR || at(x, y, z + 1) == AIR || at(x, y, z - 1) == AIR || at(x, y - 1, z) == AIR) {
                         if (y > e.origin.y - 10) { ++top1; continue; } // where it meets the stream (levels differ by a voxel)

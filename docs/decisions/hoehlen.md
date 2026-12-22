@@ -118,14 +118,24 @@ Kammern (D-H5) unterschieden sich in Gestein und Bewuchs, der Hohlraum selbst ka
   Schuttkegel, Kluftnetz und die ringsum verschlossene verborgene Kammer (Belohnung fürs Graben).
 - **Platzierung**: höchstens eine je Zelle (150 × 80 m), Art nach Tiefenschicht und Untergrundbiom gewichtet (Lavaröhren im Basalt,
   Labyrinthe im Karst), große selten. Wie Oberflächen-POIs, nicht je Voxel gesucht.
-- **Verbindungen**: begehbare Gänge zu den Nachbarformen auf ähnlicher Höhe und Wendelgänge zur Form darüber. In
-  Hallen windet sich die Rampe um einen Felspfeiler. Damit sind die Tiefenschichten zu Fuß verbunden.
+- **Gangnetz** (Wunsch des Nutzers: alles vernetzt, Formen gehen fließend ineinander über): Gänge zwischen benachbarten Formen
+  und darunter ein feines Netz (`net`, Zellen 62 × 36 m). Jede Zelle hat einen Knoten am Boden einer Höhle – Ende eines
+  Eingangs, Raumform oder Rauschhöhle – und Gänge zu den Nachbarn: mäandrierende Stollen, deren Querschnitt unterwegs zwischen Spalt,
+  Röhre und flachem Gang wechselt, oder Wendelrampen, wenn es steiler als 1:2 wäre. Gänge laufen erst über den Hallenboden bis
+  zur Wand und beginnen dort (`walkToWall`), statt durch die Luft zu führen. Man kann überall aufrecht gehen.
+- **Weiche Übergänge**: Formen, Gänge und Rauschhöhlen verschmelzen, wo sie sich nahekommen (weiche Vereinigung der Abstände,
+  das Rauschen wird dafür in einen Abstand umgerechnet), Gänge öffnen sich zu Trichtern.
+- **Gemessen** mit `cavenet.cpp` (Blöcke von 128 m, 0,5-m-Zellen, Stufen bis 1 m): Anteil der Standflächen im größten zu Fuß
+  zusammenhängenden Teil am Start 71 % (ohne Formen und Netz 38 %), an drei früheren Orten 65–77 % (23–47 %). Der Rest sind
+  meist Simse und kleine Hohlräume.
 - **Zwei Abstandsfelder je Form**: `air` öffnet, was das Rauschen geschlossen lässt, `solid` schließt, was es öffnet (Pfeiler,
   Brücken, Böden). `caveCarved` verrechnet beide mit dem Rauschen. Alle Abfragen (Chunks, Karte, Bewuchs, Herzstücke, Wandsuche)
   gehen dort hindurch, deshalb gelten Biome, Kammern, Gestein und Bewuchs ohne Sonderfälle auch in den Formen.
 - Chunks werten die Felder auf dem Halbraster der Höhle aus. Rauheit wird nur nahe der Wand berechnet; das spart den
-  größten Teil der Kosten. `cavebench`: mit und ohne Formen gleich schnell im Rahmen der Messschwankung.
+  größten Teil der Kosten. `cavebench`: Formen und Netz kosten zusammen rund 8 %.
 - Unter der Oberfläche bleiben mindestens 8 m Fels. Wasserbecken (D-H3) werden danach gegraben und bringen ihr Felsbett mit.
+- Nebenbei behoben: `NoiseField::positions3D` las bis zu 15 Werte hinter dem Ende der Punktliste (FastNoise2 lädt ganze
+  SIMD-Vektoren) und konnte selten abstürzen; gefunden mit ThreadSanitizer.
 - `inspect` nennt die Raumform. Testszene `scenes/cave_forms.json`; Werkzeuge `formfind.cpp` (Kameraplätze) und
   `formsection.cpp` (Längsschnitt und Grundriss je Form).
 - Offen: Formen nur bis Ebene 2 (≈ 200 m Sicht); eigene Fundorte und Bewohner je Form; Seen und Flüsse in Formen.

@@ -24,3 +24,5 @@ Bauen wie die worldgen-Werkzeuge gegen `build/libengine.a`:
 - `formfind.cpp ziel.json [x z] [halbe Seite m] [Tiefe m] [Name]`: Raumformen (D-H6) zählen und je Art Kameraplätze finden.
 - `formsection.cpp ordner [x z] [halbe Seite m] [Name] [je Art]`: Längsschnitt und Grundriss je Raumform als Bild (≈ 20 s).
 - `cavebench.cpp [forms|growth]` misst ohne Raumformen bzw. Bewuchs; `cavepreview.cpp … "" 1 1` = weite Sicht, ohne Bewuchs.
+- `cavenet.cpp [x z] [Größe m] [oben unten m] [forms|net]`: Wie gut sind die Höhlen vernetzt? Anteile der zusammenhängenden
+  Teile (beliebig und zu Fuß) und ob jeder Gang begehbar ist; mit `forms` oder `net` zum Vergleich ohne diese.
