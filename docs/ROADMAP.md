@@ -357,7 +357,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [ ] Formenbaukasten: Riesenkavernen (auch in groben LOD-Ebenen), Geflechte, Terrassen, Schluchten, Schächte, Geoden
 - [x] Ausgestaltung: 13 Formen über Chunkgrenzen (Tropfsteine, Säulen, Vorhänge, Kristalle, Basaltsäulen, Riesenpilze,
       Wurzeln, Farne), Gesteinsbänder, Adern und Flecken je Biom (D-H4)
-- [ ] Formen an Wänden (Konsolenpilze, Sinterfahnen), Bewuchs in Wasserhöhlen, Mikrobiome (Kammern mit eigener Geschichte)
+- [x] Kammern mit eigenem Charakter (74 in 10 Biomen), Herzstücke, Bewuchs an Wänden, neue Gesteinsmuster, mehr
+      Leuchtendes (D-H5, Wunsch des Nutzers)
+- [ ] Bewuchs in Wasserhöhlen; Namen besonderer Kammern auf der Karte
 - [ ] Wasser und Lava: Untergrundseen, Höhlenflüsse, Wasser- und Lavafälle, Basaltsäulen, Obsidian an Lavarändern
 - [x] Eingänge über Wasser: Bachschwinden und Schlucklöcher mit Höhlenbach, Wasserfällen und Höhlensee, Seegrotten,
       Unterwasserhöhlen mit Luftkammer (D-H3, Wunsch des Nutzers)

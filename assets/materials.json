@@ -207,6 +207,26 @@
     { "name": "mushroom_cap_pale", "color": "#d6c896", "variation": 0.08, "tint": 0.1, "acoustic": "fungus" },
     { "name": "glow_gills", "color": "#86f0cc", "variation": 0.10, "emissive": 1.1, "acoustic": "fungus" },
     { "name": "cave_moss", "color": "#46683a", "variation": 0.14, "tint": 0.2, "acoustic": "grass" },
-    { "name": "hoarfrost", "color": "#eaf4fb", "variation": 0.05, "emissive": 0.03, "acoustic": "snow" }
+    { "name": "hoarfrost", "color": "#eaf4fb", "variation": 0.05, "emissive": 0.03, "acoustic": "snow" },
+    { "name": "bone", "color": "#d8ccad", "variation": 0.08, "tint": 0.1, "acoustic": "wood" },
+    { "name": "bone_dark", "color": "#9c8a68", "variation": 0.12, "tint": 0.1, "acoustic": "wood" },
+    { "name": "cobweb", "color": "#c9ccd2", "variation": 0.06, "type": "plant", "acoustic": "foliage" },
+    { "name": "salt_rose", "color": "#e3b6a4", "variation": 0.07, "tint": 0.1, "acoustic": "glass" },
+    { "name": "sulfur", "color": "#d6bf3c", "variation": 0.12, "tint": 0.12, "acoustic": "stone" },
+    { "name": "verdigris", "color": "#4d9a80", "variation": 0.14, "tint": 0.15, "acoustic": "stone" },
+    { "name": "rust_rock", "color": "#7a3a24", "variation": 0.13, "tint": 0.15, "acoustic": "stone" },
+    { "name": "ash_rock", "color": "#6d655f", "variation": 0.1, "tint": 0.1, "acoustic": "gravel" },
+    { "name": "limestone_rose", "color": "#c79a88", "variation": 0.08, "tint": 0.1, "acoustic": "stone" },
+    { "name": "pyrite", "color": "#d9ab45", "variation": 0.16, "emissive": 0.06, "acoustic": "metal" },
+    { "name": "ice_deep", "color": "#5a9fd0", "variation": 0.08, "tint": 0.08, "emissive": 0.05, "acoustic": "ice" },
+    { "name": "lichen_orange", "color": "#c26a2a", "variation": 0.14, "tint": 0.12, "acoustic": "stone" },
+    { "name": "moss_red", "color": "#8a3b38", "variation": 0.14, "tint": 0.2, "acoustic": "grass" },
+    { "name": "glow_lichen", "color": "#46b8b4", "variation": 0.14, "emissive": 0.6, "acoustic": "grass" },
+    { "name": "bracket_fungus", "color": "#c5874a", "variation": 0.1, "tint": 0.1, "acoustic": "fungus" },
+    { "name": "bracket_fungus_dark", "color": "#6b3d22", "variation": 0.12, "tint": 0.1, "acoustic": "fungus" },
+    { "name": "cave_blossom", "color": "#efe6ff", "variation": 0.06, "type": "plant", "emissive": 0.25, "acoustic": "foliage" },
+    { "name": "glow_thread", "color": "#8cc4ff", "variation": 0.08, "type": "plant", "emissive": 1.8, "acoustic": "foliage" },
+    { "name": "glow_amber", "color": "#ffb24a", "variation": 0.1, "emissive": 1.3, "acoustic": "fungus" },
+    { "name": "glow_violet", "color": "#b472f2", "variation": 0.1, "emissive": 1.2, "acoustic": "fungus" }
   ]
 }
