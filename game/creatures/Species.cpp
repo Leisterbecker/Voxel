@@ -259,6 +259,8 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             else if (from == "adult") a.minAge = Age::Adult;
             else if (from != "baby") throw std::runtime_error("creatures.json: " + s.id + "." + a.id + ": unbekanntes Alter '" + from + "'");
             a.crouch = ja.value("crouch", false);
+            a.dive = ja.value("dive", false);
+            a.slide = ja.value("slide", false);
             for (const auto& jc : ja.value("considerations", nlohmann::json::array())) {
                 const Input in = static_cast<Input>(indexOf(INPUT_NAMES, jc.at(0).get<std::string>(), "Eingabe"));
                 Curve curve;
