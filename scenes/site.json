@@ -3,10 +3,10 @@
   "size": [960, 540],
   "defaults": { "hour": 10, "debugView": 0 },
   "shots": [
-    { "name": "bach_luft", "pos": [6, 284.6, -3185], "look": [0.0, -28.0] },
-    { "name": "bach_auge", "pos": [6, 253.1, -3225], "look": [0.0, -6.0] },
-    { "name": "sandwald_luft", "pos": [-534, 293.7, -1320], "look": [180.0, -28.0] },
-    { "name": "sandwald_auge", "pos": [-534, 257.1, -1265], "look": [0.0, -8.0] },
-    { "name": "nordhang_luft", "pos": [-354, 297.2, -1490], "look": [180.0, -14.0] }
+    { "name": "bach_luft", "pos": [6, 285.1, -3185], "look": [0.0, -28.0] },
+    { "name": "bach_auge", "pos": [6, 252.9, -3225], "look": [0.0, -6.0] },
+    { "name": "sandwald_luft", "pos": [-534, 293.8, -1320], "look": [180.0, -28.0] },
+    { "name": "sandwald_auge", "pos": [-534, 257.2, -1265], "look": [0.0, -8.0] },
+    { "name": "nordhang_luft", "pos": [-354, 297.5, -1490], "look": [180.0, -14.0] }
   ]
 }

@@ -60,6 +60,8 @@
 - [x] Feine Voxelhalme: Gras, Schilf, Seggen bis 18 m als dünne, stufenlos wehende Halme (D-R17)
 - [x] Bäume und Büsche im Wind: wiegende Stämme, Äste und Kronen, flirrendes Laub (D-R18); offen: Schatten am Boden
       schwingen mit
+- [x] Unterwassersicht Stufe 1: Wasser als Medium je Gewässer, Licht nach Tiefe, Kamera im Wasser mit Himmelsfenster (D-R19)
+- [ ] Unterwassersicht weiter: Kaustiken, Lichtstrahlen, Schwebeteilchen, Blasen, Wasserlinie beim Auftauchen (`docs/UNDERWATER.md`)
 - [ ] Wind in Sträuchern/Laub (Vegetations-Instanzen, Rendering + Welt) und Wegdrücken beim Durchlaufen
       (Interaktionskarte, Wetter), animiertes Wasser, Wasserfälle
 - [x] Atmosphärische Streuung (Transmittance-/Sky-View-LUT), Wolkenschicht mit Typen und Schatten, Sterne/Mond (D-W2)
@@ -243,13 +245,14 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [ ] Geologie-Provinzen
   - [ ] Catena
   - [ ] Mikrobiome mit Seltenheit und Größe
-  - [ ] Bestände
+  - [x] Bestände: Mosaik mit vorherrschenden Arten, Urwald als Mikrobiom, uralte Bäume (D-G31)
   - [ ] Gewässer: Seen aller Größen, Moore/Auen, Gewässerstil je Raum
     - [x] Regionale Wasserkarte: große Seen ohne Kachelkanten, Durchbruch/Verlandung großer Becken, Seeabfluss (D-G25)
     - [x] Gewässerstil je Landschaftsraum: Seenplatte, Moor- und Bruchland, Karst-Hochfläche (D-G26)
     - [x] Auen mit Altarmen, Auwald und Auenwiesen (D-G28)
     - [x] Trogtalseen und Karseen im Hochgebirge (D-G27)
     - [x] Verlandungszonen mit Schilfgürtel, Moore als Landschaft (D-G28)
+    - [x] Verzweigte Täler statt gerader Diagonalrinnen an Hängen (D-G30)
     - [ ] Große Ströme aus der regionalen Abflusskarte
   - [ ] Naturmonumente und Ruinen je Biom/Raum
   - [ ] Meer und Küste
@@ -264,7 +267,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [x] Eis und Frost: zufrierende, begehbare Gewässer, Raureif, erstarrte Wasserfälle (D-W25)
   - [x] Eiszapfen an Dachkanten und Felsüberhängen (D-W26)
   - [x] Polarlicht nach Breite und Sonnenstürmen (D-W27)
-  - [ ] Regenbogen, Lichtringe und Nebensonnen (Wetter)
+  - [x] Regenbogen, Lichtringe und Nebensonnen (D-W28)
   - [ ] Fahnenwolken im Lee, Wolkenbänder an Flanken, dunklerer Himmel in dünner Luft (Wetter)
 - [ ] C Jahreszeiten je Ort (Wetter)
   - [x] C1 Wettersimulation nach dem Klima am Spieler: Temperatur, Jahresgang, Niederschlag, Breite für die Sonne,
@@ -317,7 +320,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Fortbewegung: Läufer, Kletterer, Vogel, Hüpfer; Spawnen nach Biom, Bäumen und Teichen
 - [x] Werkzeuge: `--creature-catalog`, `--creature-test`, Konsole `creature …`, ImGui-Platzhalter
 - [x] Rendering: Tiere als Voxel-Instanzen des Raymarchers (D-R3), Palettenfarben als Materialien
-- [ ] Mehr Platz für Instanzen (`MAX_INSTANCES` 256, `MAX_INSTANCE_MODELS` 256 reichen für ~35 Tiere bzw. ~35 Varianten)
+- [x] Mehr Platz für Instanzen (`MAX_INSTANCES` und `MAX_INSTANCE_MODELS` je 1024 statt 256)
 - [ ] Klänge der Tiere in `sounds.json` (Bereich Sound): Ereignisnamen in `docs/CREATURES.md`
 - [x] Schritte der Tiere aus dem Gangzyklus und dem Boden, wie bei `PlayerAudio` (D-C7)
 - [x] Pfadfindung: Nav-Kacheln (0,5-m-Zellen, Bodenhöhe, freie Höhe, Wasser) + A* je Tier, Glättung (D-C5)
@@ -339,13 +342,12 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Rabenkrähe (Hassen, Reste von Fängen, Schlafbaum) und Igel (Einrollen, Winterschlaf) (Phase 3, D-C21)
 - [x] Tiere in allen Biomen: verwandte Biome, Waldrand (D-C20)
 - [x] Baby und Jungtier für alle Arten, Pflicht auch für künftige (D-C15)
-- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 2–5: Fische; Rothirsch, Krähe, Igel; Fledermäuse, Insekten;
-  Wolf, Luchs)
+- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Phasen 2–5: Fische; Zugvögel; Fledermäuse, Insekten; Wolf, Luchs)
+- [ ] Tiere auf Eis: Enten, Biber, Otter und Ufertiere bei zugefrorenem Wasser (`World::isIce`, D-W25)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
 - [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)
 - [x] Mäusesprung des Fuchses, Warnrufe (Häher, Rotkehlchen, Eichhörnchen, Specht) beim Räuber (D-C10, D-C12)
-- [ ] Mehr Jagd: Frösche schnappen Grillen (Hüpfer), Reste/Federn am Fangort, Eltern verteidigen Junge (Bache greift an),
-  Hassen (Häher/Krähen bedrängen ruhende Greife)
+- [ ] Mehr Jagd: Frösche schnappen Grillen (Hüpfer), Eltern verteidigen Junge (Bache greift an)
 - [ ] Weitere Jahreszeiten: Geweihabwurf und Bast, Rehbrunft, Gesang im Frühjahr, Jungtiere nur im Frühling und Sommer
 - [ ] NPCs: Dorfbewohner mit Tagesablauf (Wege, Arbeit, Schlafen), Gespräche
 - [x] Interaktionskarte: Körper drücken Pflanzen weg und treten sie nieder, Zurückfedern (`interactionAt`, D-W8)

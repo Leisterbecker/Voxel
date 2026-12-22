@@ -172,6 +172,9 @@ private:
     std::unique_ptr<RegionalWater> regional_;
     WaterStyleFn style_;
     // Parameters (voxels unless noted).
+    // Valley shapes (D-G30, hydrology.valleys): random preference in the flow routing, catchment (as A^m) below which
+    // rills do not cut in, steepest valley side made by erosion (rise per distance). 0 = off.
+    float routeJitter_ = 0.0f, rillFlow_ = 0.0f, talus_ = 0.0f;
     int cellVox_ = 80, coreCells_ = 256, marginCells_ = 96;
     int erosionIters_ = 8;
     float erosionK_ = 0.0f, erosionM_ = 0.5f;

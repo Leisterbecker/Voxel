@@ -69,6 +69,7 @@ struct SurfaceBiome {
         u64 seed = 0;
         bool clearing = true; // thinned in clearings / thickened at their edges (layer role)
         SiteRule site;        // biome-specific site preference of this entry (D-G8), on top of the structure's
+        bool standTree = false; // canopy tree that a forest stand replaces by its own species mix (D-G31)
     };
     std::vector<Vegetation> vegetation;
     // Landscape variety (D-G4). Clearings: forest gaps where large trees are missing, bushes and young trees thicken
@@ -84,6 +85,7 @@ struct SurfaceBiome {
         float scale = 0.0f;     // voxels
         float threshold = 1.0f; // noise level above which the patch exists (from its share)
         float grass = 0.0f;     // grass density factor inside
+        float share = 0.0f;     // of the ground (stands scale it, D-G31)
         u64 seed = 0;
         SiteRule where;         // only on matching sites (D-G5, JSON "site"); thins the patch elsewhere
     };
@@ -93,6 +95,7 @@ struct SurfaceBiome {
         int biome = -1;
         float scale = 0.0f, threshold = 1.0f;
         float share = 0.0f; // of the area (landscape types scale it, D-G23)
+        float steep = 0.0f; // more of it on steep ground (added to the noise): places that were never logged (D-G31)
         u64 seed = 0;
     };
     std::vector<Patch> patches;
@@ -215,6 +218,7 @@ struct MapSample {
     u8 land = 255, land2 = 255;
     float landW = 1.0f;
     u32 region = 0;
+    u8 stand = 255;        // forest stand type (D-G31), 255 = none
 };
 
 // What a point below (or above) the surface is made of, without decorations and structures.
@@ -294,6 +298,16 @@ public:
     };
     SurfaceInfo surfaceAt(double x, double z) const;
 
+    // Water as a medium for the renderer (D-R19, underwater.json -> media): light absorbed and scattered per meter.
+    struct WaterMedium {
+        vec3 absorb{0.35f, 0.09f, 0.12f}, scatter{0.12f, 0.16f, 0.12f};
+    };
+    struct WaterColumn {
+        float height = 0, water = 0; // ground and water surface (voxels); no water where water <= height
+        WaterMedium medium;
+    };
+    WaterColumn waterAt(double x, double z) const;
+
     // Inspector query (D-G2) for debugging tools: everything the generator knows about one position.
     // Pure and thread-safe like generate(); costs a few noise samples (no chunk generation).
     struct Probe {
@@ -314,6 +328,7 @@ public:
         std::string caveRoom;         // character of the cave room (D-H5) below caves.minDepth
         SiteInfo site;                // site conditions of the column (D-G5)
         std::string landscape;        // landscape region and its character mix (D-G23), "" without the planet map
+        std::string stand;            // forest stand (D-G31), "" outside forests
     };
     Probe probe(dvec3 posVoxels) const;
     const std::string& biomeName(int index) const { return surface_[index].name; }
@@ -533,6 +548,9 @@ private:
         int maxLevel;
         float clusterScale = 0.0f, clump = 0.0f; // defaults for the layer's vegetation (D-G4)
         int role = 0;                            // 1 = canopy (thinned in clearings), 2 = understory (edges)
+        bool standsOnly = false;                 // used by forest stands alone (D-G31)
+        double keepClear = 0.0;                  // voxels: no trees of the other canopy layers this near (giants)
+        float maxDensity = 1.0f;                 // most any site outside the wanted stands can reach (cheap test)
     };
     struct Column {
         float height[CHUNK_SIZE * CHUNK_SIZE];
@@ -650,6 +668,7 @@ private:
     bool reserved(double x, double z) const;
     void reservedCircles(double x0, double z0, double x1, double z1, std::vector<dvec3>& out) const;
     // Below the water surface (Underwater.cpp, D-U1..D-U4): bed shape and materials, lake characters, aquatic flora.
+    void loadWaterMedia(const nlohmann::json& uw);
     void loadUnderwater(const nlohmann::json& underwater);
     // Bed shape below the top `keepTop` of the water column (D-U2): shelf and drop-off in lakes, pools in rivers.
     float shapeBed(float h, float water, u8 waterKind, double x, double z) const;
@@ -909,7 +928,7 @@ private:
     // Terrain height (voxels) before special biomes: base terrain + relief + hydrology (erosion, rivers, shores).
     float terrainAt(double x, double z) const;
     // Micro-biome (patch variant) of `biome` at (x, z), or `biome` itself.
-    int patchBiome(int biome, double x, double z, const LandMix& land) const;
+    int patchBiome(int biome, double x, double z, const LandMix& land, float slope = 0.0f) const;
     // The biome a patch variant belongs to (itself for normal biomes).
     int rootBiome(int biome) const { return surface_[biome].parent >= 0 ? surface_[biome].parent : biome; }
 
@@ -950,10 +969,56 @@ private:
         std::vector<float> cover;                  // total density factor per vegetation layer
         std::vector<float> patch;                  // area factor per surface biome (micro-biome variants)
         std::vector<float> poi;                    // chance factor per POI type
+        std::vector<float> stand;                  // weight factor per forest stand type (D-G31)
         std::vector<std::vector<SurfaceBiome::Vegetation>> add; // extra vegetation per surface biome
         bool changesVegetation = false;
     };
     std::shared_ptr<const LandscapeMap> land_;
+
+    // Forest stands (D-G31, Stands.cpp, biomes.json "stands"): mosaic of stands with a dominant species.
+public:
+    struct StandType {
+        std::string name, label;
+        float weight = 1.0f;
+        SiteRule site;                // where this stand grows, evaluated at the stand's centre
+        int dominant = -1;            // structure; the landscape region's factor of this species scales the weight
+        std::vector<SurfaceBiome::Vegetation> trees; // the canopy: replaces the biome's own trees
+        u32 layers = 0;               // vegetation layers used by `trees` (bits)
+        std::vector<float> cover;     // density factor of the biome's other plants per layer
+        std::vector<std::vector<float>> ground; // thresholds of the biome's ground patches, per surface biome
+        float clearings = 1.0f;       // how much clearings thin out the trees (0 = closed canopy)
+        float grass = 1.0f;           // grass density factor
+        vec2 age{-1.0f};              // stand age range; x < 0: from the site at the centre
+        vec3 mapColor{0.5f};
+    };
+    const std::vector<StandType>& standTypes() const { return standTypes_; }
+    // Stand type at a position (level-0 voxels) in a surface biome, null outside stands. Pure, thread-safe.
+    const StandType* standAt(double x, double z, int biome, float* age = nullptr) const;
+
+private:
+    static constexpr size_t MAX_STAND_SLOTS = 8;
+    struct StandCell {
+        u64 owner = 0, hash = 0;
+        float age = 0.5f;
+        u32 layers = 0;   // vegetation layers a stand here uses (bits), without micro-biomes
+        float minNoise[MAX_STAND_SLOTS] = {}; // slots of a micro-biome: patch noise needed for it to grow here
+        i16 type[MAX_STAND_SLOTS] = {-1, -1, -1, -1, -1, -1, -1, -1}; // per slot (biome)
+    };
+    struct StandSlot {
+        int biome;
+        std::vector<int> types;
+    };
+    void loadStands(const nlohmann::json& def);
+    const StandCell& standCell(double x, double z) const;
+    bool standsMayUse(int layer, double x, double z) const; // cheap, before any terrain: can a stand here use the layer?
+    std::vector<StandType> standTypes_;
+    std::vector<StandSlot> standSlots_;
+    std::vector<i8> standSlot_;      // per surface biome, -1 = no stands
+    double standCell_ = 0.0;         // voxels
+    float standWarp_ = 0.0f, standFray_ = 0.0f;
+    vec2 standSize_{0.7f, 1.4f};
+    u64 standInstance_ = 0;
+
     std::vector<LandFx> landFx_;
     std::vector<float> poiMaxFactor_; // largest chance factor of a POI type over all landscape types
     float sandShareDefault_ = 0.18f;
@@ -983,6 +1048,9 @@ private:
     int alpineBiome_ = -1, nivalBiome_ = -1, subalpineBiome_ = -1;
     float subalpineBand_ = 2.5f;   // deg C of the warmest month above the tree line: krummholz belt (D-G22)
     std::vector<int> keepAlpine_;  // relative rock/snow biomes that stay above the tree line
+    WaterMedium mediumByKind_[3];           // sea, river, lake
+    std::vector<std::optional<WaterMedium>> mediumByCharacter_; // of the lake characters, first choice
+    std::vector<std::optional<WaterMedium>> mediumByBiome_; // of the surface biomes, overrides the kind (not at sea)
     MaterialId riverbedMat_ = AIR, lakebedMat_ = AIR;
     UnderwaterDef uw_; // underwater.json (D-U1)
     MaterialId fallMat_ = AIR, fallMat2_ = AIR, foamMat_ = AIR; // waterfall curtain (+ streaks) and pool foam (D-G13)

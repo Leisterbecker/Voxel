@@ -107,6 +107,8 @@ struct AtmosphereUniforms {
     // width (km), w: time (s); axis: xy direction to the pole (world xz), z: activity, w: radiance scale.
     vec4 aurora;
     vec4 auroraAxis;
+    // Rainbows and halos (D-W28, shaders/optics.glsl): x: rainbow, y: halo strength, z: diamond dust 0..1.
+    vec4 optics;
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -247,6 +249,8 @@ public:
     AuroraState aurora() const;
     AuroraSettings auroraSettings;
     float auroraOverride = -1.0f;
+    // Rainbows and halos (D-W28): strengths, 0 = off; diamond dust appears by itself in hard, humid, calm frost.
+    float rainbowStrength = 0.3f, haloStrength = 1.0f, diamondDust = 1.0f;
     float latitudeOverride = -100.0f; // degrees, for tests (< -90 = from the place)
     float yearPhase() const { return yearPhase_; }
     // Sun and moon direction at `hour` (x east, y up, -z north).

@@ -163,7 +163,7 @@ Verhalten (D-C15, `"ages"` in `creatures.json`). Eine neue Art ist erst fertig, 
 
 ## Abhängigkeiten zu anderen Bereichen
 
-* **Rendering:** `MAX_INSTANCES` 256 / `MAX_INSTANCE_MODELS` 256 reichen nicht für Schwärme und viele Arten
+* **Rendering:** `MAX_INSTANCES` / `MAX_INSTANCE_MODELS` (seit Dezember je 1024) reichen evtl. nicht für Schwärme
   (Schwarm-Instanzen oder höhere Grenzen); Tönung je Instanz (nasses/schlammiges Fell, Winterfell ohne neue Modelle);
   leuchtende Instanzen (Glühwürmchen); Sichtbarkeit unter Wasser (Fische).
 * **Worldgen:** Dachsbaue/Fuchsbaue an Böschungen, Biberburgen und Fraßspuren an Bächen, Spechthöhlen an Totholz,

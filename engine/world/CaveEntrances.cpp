@@ -335,6 +335,9 @@ WorldGenerator::Probe WorldGenerator::probe(dvec3 pos) const {
             p.landscape += std::format("{}{} {:.0f} %", i ? ", " : "", land_->type(m.type[i]).label, m.w[i] * 100.0f);
         p.landscape += std::format(" (Raum {})", m.region);
     }
+    float standAge = 0.0f;
+    if (const StandType* st = standAt(pos.x, pos.z, compose(sampleRaw(pos.x, pos.z), pos.x, pos.z, false).biome, &standAge))
+        p.stand = std::format("{} ({}), Alter {:.2f}", st->label, st->name, standAge);
     if (const int ub = undergroundBiomeAt(pos); ub >= 0) p.undergroundBiome = underground_[ub].name;
     if (const int l = caveLayerAt(pos); l >= 0) p.caveLayer = caveLayers_[l].label;
     if (const CaveForm* f = caveFormAt(pos)) p.caveForm = *f->label;
