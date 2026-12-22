@@ -148,6 +148,7 @@ void StructureLibrary::load(const nlohmann::json& j, MaterialRegistry& materials
                                : is({"fern", "flower_clump", "reeds", "waterweed", "lily_pads", "mushrooms", "twigs"}) ? 0.0f
                                                                                                                       : -1.0f;
             s.sway = def.value("sway", sway);
+            s.hanging = def.value("hanging", gen.starts_with("tree_") || gen == "snag" ? 1.0f : 0.0f);
         }
         byId_[s.id] = static_cast<int>(structures_.size());
         structures_.push_back(std::move(s));
@@ -177,6 +178,24 @@ void StructureLibrary::load(const nlohmann::json& j, MaterialRegistry& materials
                 if (const float share = structures_[job.structure].icicles; share > 0.0f)
                     var.mips[0] = var.mips[0].withIcicles(icicle, static_cast<int>(std::lround(ICICLE_LENGTH / voxelSize)), share,
                                                           hashCombine(job.seed, 0x1C1C + static_cast<u64>(job.variant)));
+            }
+            if (structures_[job.structure].hanging > 0.0f && !baked[i].mips.empty()) {
+                const VoxelModel& m = baked[i].mips[0];
+                const ivec3 size = m.size(), foot = m.anchor();
+                const int lowest = foot.y + static_cast<int>(1.8f / voxelSize);
+                for (int z = 0; z < size.z; ++z)
+                    for (int x = 0; x < size.x; ++x) {
+                        if (hash2(x, z, 0x4A46) % 5 != 0) continue;
+                        int free = 0;
+                        for (int y = foot.y + structures_[job.structure].sink; y < size.y; ++y) {
+                            if (m.get(x, y, z) == AIR) {
+                                ++free;
+                                continue;
+                            }
+                            if (free >= 4 && y > lowest) baked[i].hangs.push_back({x, y - 1, z, free});
+                            free = 0;
+                        }
+                    }
             }
             jobMs[i] = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         }

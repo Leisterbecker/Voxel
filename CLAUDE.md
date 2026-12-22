@@ -47,7 +47,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Unterwasserflora `UnderwaterFlora.cpp` D-U4, Testszene `scenes/underwater.json`; Küstenmeer mit
                  Fels-, Sand- und Mischgrund D-U5, Testszene `scenes/sea.json`; Wracks und Ruinen `UnderwaterWrecks.cpp`,
                  Fundorte `underwaterFindsNear` D-U6, Testszene `scenes/wrecks.json`; warmes Meer nach Wassertemperatur:
-                 Saumriff, Lagune, Korallengarten, Korallen `UnderwaterReef.cpp` D-U7, Testszene `scenes/reef.json`)
+                 Saumriff, Lagune, Korallengarten, Korallen `UnderwaterReef.cpp` D-U7, Testszene `scenes/reef.json`;
+                 versunkene Portalschreine `UnderwaterShrines.cpp` D-U9)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
@@ -121,6 +122,8 @@ assets/          JSON-Daten (siehe README)
   (`structures.json`/`biomes.json`). Kartenebenen `moisture|soil|aspect`, Testszene `scenes/site.json`.
   Moos an der Nordseite beim Stempeln (`worldgen.json` → `moss`), Begleiter (`"companions"`, Pilze am Totholz, D-G6).
   Wildwechsel zum Wasser aus dem Abflussbaum (`hydrology.gameTrails`, `gameTrailsNear()` für Tierwege, D-G7).
+  Hängender Bewuchs an Bäumen (D-H12, `worldgen.json` → `hanging`, Menge je Art `structures.json` → `"hanging"`): Bartflechten, Moos, Lianen nach Feuchte
+  und Jahresmittel; in Höhlen die Deko-Arten `beard` und `lianas` (`caves.json`).
   Kanten (D-G8): `edge` (Waldmantel/Saum, Biome mit `"canopy"`), `scree` (Geröll am Hangfuß), Schilfgürtel `reed_belt`;
   Regeln auch je Vegetationseintrag (`vegetation[].site`).
   Alter (D-G9): Bestandsalter `age`, `fallen_giant` mit Wurzelteller und Jungwuchs, Efeu `"cover"`, Hohlwege

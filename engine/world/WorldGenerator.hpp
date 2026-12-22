@@ -116,7 +116,7 @@ struct CaveFeature {
     enum class Type {
         Stalactite, Stalagmite, Column, Curtain, Straws, Terrace, Rubble, Crystals, Basalt, Mushrooms, Roots, Fern,
         Shelf, Flow, Vines, Cushion, Web, Glowworms, Bones, Skeleton, Tuft, Lantern, Vent, Geode, Pool,
-        Dune, Eggs, Comb
+        Dune, Eggs, Comb, Beard, Lianas
     } type;
     enum Surface : u8 { FLOOR = 0, CEILING = 1, WALL = 2 } surface = FLOOR;
     std::array<MaterialId, 3> materials{AIR, AIR, AIR}; // main, second colour, detail (depends on the type)
@@ -261,6 +261,7 @@ struct Placement {
     int rotation = 0;   // 90° steps around Y
     i64vec3 anchor{0};  // level-0 voxel coords
     u8 moss = 0;        // 0..255 moss strength on bark/stone facing north (D-G6), from the site moisture
+    std::array<u8, 3> hang{}; // 0..255 share of each kind of hanging growth (D-H12, worldgen.json "hanging")
 };
 
 // Cave entrance (D-G1): a tunnel/shaft from the surface down into the cave layer, carved after everything else.
@@ -765,6 +766,37 @@ private:
     float shapeBed(float h, float water, u8 waterKind, double x, double z) const;
     // Sea floor relief below the untouched top (D-U5): reefs, ripples, dunes.
     float shapeSea(float h, double x, double z) const;
+public:
+    // Sunken portal shrines (D-U9): see underwaterShrinesNear.
+    struct UnderwaterShrine {
+        u64 id = 0;
+        std::string name;    // unique, German
+        dvec3 pos{0};        // center of the platform, on its top
+        float yaw = 0.0f;    // front side (radians, 0 = -z)
+        dvec3 exit{0};       // feet position in front of the gate
+        int sockets = 2;
+        bool warm = false;
+    };
+    struct UnderwaterStone {
+        u64 id = 0;
+        dvec3 pos{0};        // in front of the chest on the bed
+        std::string target;  // shrine name
+    };
+private:
+    // Sunken portal shrines (UnderwaterShrines.cpp, D-U9): per planet cell, cached.
+    struct ShrineCell {
+        bool valid = false;
+        UnderwaterShrine shrine;
+        Placement placement;
+        bool hasChest = false;   // chest in this cell for the shrine of cell `chestFor`
+    };
+    void loadUnderwaterShrines(const nlohmann::json& uw);
+    const ShrineCell& shrineCell(i64 ci, i64 cj) const;
+    bool shrineCandidate(i64 ci, i64 cj, u64 salt, dvec2& out) const; // first shelf candidate of a cell (planet map only)
+    bool shrineCandidateSearch(i64 ci, i64 cj, u64 salt, dvec2& out) const;
+    bool shrineChestHost(i64 ci, i64 cj, i64& hi, i64& hj) const;    // neighbour cell holding the stone of (ci, cj)
+    const std::optional<std::pair<Placement, UnderwaterStone>>& shrineChest(i64 ci, i64 cj) const; // chest for (ci, cj)'s shrine
+    void addUnderwaterShrines(std::vector<Placement>& out, int level, i64 x0, i64 z0, i64 extent) const;
     // Patch reef mask (D-U7): 0..1, 1 on a knoll's flat top.
     float patchReef(const UnderwaterDef::Character& c, double x, double z) const;
 public:
@@ -786,6 +818,11 @@ public:
         i64vec3 anchor;      // level-0 voxels
     };
     std::vector<UnderwaterFind> underwaterFindsNear(dvec2 center, double radius) const;
+    // Sunken portal shrines (D-U9, for the portal shrines of D-P5): shrines and the stones that lead to them, in level-0
+    // voxels. Pure functions of the seed (cached per planet cell); call from the game thread or a job.
+    void underwaterShrinesNear(dvec3 center, double radius, std::vector<UnderwaterShrine>& out) const;
+    std::optional<UnderwaterShrine> underwaterShrineByName(const std::string& name) const;
+    void underwaterStonesNear(dvec3 center, double radius, std::vector<UnderwaterStone>& out) const;
 private:
     // Bed materials under water: top layer and the layer below, `fallback` = the biome's bed (sea).
     void bedMaterials(u8 waterKind, float depth, float slope, float water, double x, double z, int biome, MaterialId fallback,
@@ -1031,6 +1068,18 @@ private:
     // Moss on the north side of trunks, rocks and walls (D-G6), worldgen.json "moss".
     std::vector<u8> mossable_;             // per material: 1 = moss may grow on it
     MaterialId mossOn_ = AIR;              // moss material
+    // Growth hanging from trees (D-H12): lichen beards, moss, lianas; amount from the site's moisture and mean temperature.
+    struct Hanging {
+        std::array<MaterialId, 3> m{AIR, AIR, AIR}; // strand, second tone (lianas: leaf), third tone (lianas: second leaf)
+        vec2 length{2.0f, 10.0f};                   // voxels
+        vec4 moisture{0.5f, 0.8f, 2.0f, 3.0f}, temperature{-50.0f, -40.0f, 60.0f, 70.0f}; // none, full, full, none (C)
+        float share = 0.3f;                         // of the holds under the crown
+        float count = 0.0f;                         // > 0: instead about this many on a middling tree
+        bool leafy = false;
+    };
+    std::vector<Hanging> hanging_;
+    std::array<u8, 3> hangStrength(const SiteInfo& s, double x, double z, float height, const Structure& host) const;
+    void stampHanging(MaterialId* ws, int level, i64vec3 originL, const Placement& p) const;
     vec2 mossMoisture_{0.35f, 0.85f};      // moisture range from no moss to full strength
     float mossHeight_ = 18.0f;             // voxels above the anchor where moss fades out on trunks
     float mossTop_ = 0.5f, mossScale_ = 5.0f; // weight of upward faces; patch size (voxels)
@@ -1332,6 +1381,10 @@ private:
     mutable std::unordered_map<u64, std::unique_ptr<std::vector<CaveForm>>> forms_; // with links, by cell
     mutable std::mutex roomMutex_;
     mutable std::unordered_map<u64, RoomPiece> roomPieces_; // by room hash
+    mutable std::mutex shrineMutex_;
+    mutable std::unordered_map<u64, std::unique_ptr<ShrineCell>> shrineCells_;                     // D-U9
+    mutable std::unordered_map<u64, std::pair<bool, dvec2>> shrineCandidates_;
+    mutable std::unordered_map<u64, std::unique_ptr<std::optional<std::pair<Placement, UnderwaterStone>>>> shrineChests_;
     // Cave entrance parameters (voxels unless noted).
     double waterEntranceCell_ = 0; // cell of the water entrances (D-H3), 0 = none
     float waterEntranceChance_ = 0;

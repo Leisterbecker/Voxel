@@ -61,6 +61,8 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
   Perle), Seegurken; Korallenstöcke und -köpfe, Riffbögen, Überhänge, Riffgrotten; türkises Wasser `tropical`. Testszene
   `scenes/reef.json` (≈ 730 km SO vom Start). Atolle und Barriereriffe später mit E5.
 - D-U8: Farbinseln in den Nordseeriffen (Juwelenanemonen, Tote Mannshand, bunte Schwämme), sonst gedämpft.
+- D-U9: versunkene Portalschreine (je 250-km-Zelle höchstens einer, auf dem Schelf), Steine an Truhen in der Nachbarregion;
+  für die Schreine von player (D-P5), erweckbar erst mit späterer Tauchfähigkeit.
 
 ## Etappen (vom Nutzer gewählt, 22.12.)
 

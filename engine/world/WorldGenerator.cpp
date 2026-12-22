@@ -365,6 +365,16 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         mossTop_ = ms.value("top", 0.5f);
         mossScale_ = ms.value("patchSize", 0.5f) * toVox;
     }
+    for (const auto& h : wg.value("hanging", nlohmann::json::object()).value("kinds", nlohmann::json::array())) { // D-H12
+        if (hanging_.size() == 3) throw std::runtime_error("worldgen.json hanging: at most 3 kinds");
+        Hanging k;
+        for (size_t i = 0; i < h.at("materials").size() && i < 3; ++i) k.m[i] = mats_.id(h["materials"][i].get<std::string>());
+        auto four = [&](const char* key, vec4 f) { return h.contains(key) ? vec4(h[key][0].get<float>(), h[key][1].get<float>(), h[key][2].get<float>(), h[key][3].get<float>()) : f; };
+        k.length = readRange(h, "length", k.length * voxelSize_) * toVox;
+        k.moisture = four("moisture", k.moisture), k.temperature = four("temperature", k.temperature);
+        k.count = h.value("count", 0.0f), k.share = h.value("share", k.count > 0.0f ? 1.0f : k.share), k.leafy = h.value("leafy", false);
+        hanging_.push_back(k);
+    }
     {
         const auto hy = wg.value("hydrology", nlohmann::json::object());
         shoreHeight_ = hy.value("shoreHeight", 1.0f) * toVox;
@@ -1812,6 +1822,7 @@ WorldGenerator::Poi WorldGenerator::buildPoi(int type, i64 cellX, i64 cellZ) con
         if (mossOn_ != AIR) {
             if (!haveSite) si = site(raw, c, x, z), haveSite = true;
             pl.moss = mossStrength(si);
+            pl.hang = hangStrength(si, mx, mz, ground, s);
         }
         p.members.push_back(pl);
         p.reserveRadius.push_back(static_cast<float>(rad) + d.reserve);
@@ -2263,6 +2274,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 if (mossOn_ != AIR) {
                     if (!haveSite) si = site(raw, c, x, z), haveSite = true;
                     p.moss = mossStrength(si);
+                    p.hang = hangStrength(si, x, z, ground, s);
                 }
                 col.placements.push_back(p);
                 if (!s.companions.empty()) {
@@ -2300,6 +2312,8 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 }
             }
     }
+
+    addUnderwaterShrines(col.placements, level, x0, z0, extent); // sunken portal shrines (D-U9)
 
     // Villages: houses, well, lamp posts.
     std::vector<const Village*> near;
@@ -2410,6 +2424,67 @@ void WorldGenerator::stamp(MaterialId* ws, int level, i64vec3 originL, const Pla
                 if (0.7f * patch + 0.3f * grain < pr) dst = mossOn_;
             }
         }
+    if (level <= 1 && (p.hang[0] | p.hang[1] | p.hang[2]) != 0) stampHanging(ws, level, originL, p);
+}
+
+std::array<u8, 3> WorldGenerator::hangStrength(const SiteInfo& s, double x, double z, float height, const Structure& host) const {
+    std::array<u8, 3> out{};
+    if (host.hanging <= 0.0f || hanging_.empty()) return out;
+    float warm = 9.0f, moist = s.moisture;
+    if (planet_) {
+        const PlanetSample c = planetSample(x, z, false);
+        warm = c.tSea - lapseVox_ * std::max(height, 0.0f);
+        moist = std::max(moist, smoothstep(900.0f, 1900.0f, c.precip) * (0.7f + 0.35f * moist)); // in rainforests the wet air is enough
+    }
+    auto window = [](vec4 w, float v) { return smoothstep(w.x, w.y, v) * (1.0f - smoothstep(w.z, w.w, v)); };
+    for (size_t i = 0; i < hanging_.size(); ++i)
+        out[i] = static_cast<u8>(std::clamp(host.hanging * hanging_[i].share * window(hanging_[i].moisture, moist) * window(hanging_[i].temperature, warm), 0.0f, 1.0f) * 255.0f);
+    return out;
+}
+
+void WorldGenerator::stampHanging(MaterialId* ws, int level, i64vec3 originL, const Placement& p) const {
+    const StructureVariant& var = structures_.get(p.structure).variants[p.variant];
+    const ivec3 a = var.mips[0].anchor();
+    const int step = 1 << level;
+    const i64vec3 lo = originL * static_cast<i64>(step);
+    const i64 size = static_cast<i64>(CHUNK_SIZE) * step;
+    const u64 seed = hash3(p.anchor.x, p.anchor.y, p.anchor.z, seed_ + 0x4A46);
+    const float holds = static_cast<float>(std::max<size_t>(var.hangs.size(), 1));
+    auto put = [&](i64 x, i64 y, i64 z, MaterialId m) {
+        if (x < lo.x || y < lo.y || z < lo.z || x >= lo.x + size || y >= lo.y + size || z >= lo.z + size) return true;
+        MaterialId& dst = ws[voxelIndex(static_cast<int>(x - lo.x) >> level, static_cast<int>(y - lo.y) >> level, static_cast<int>(z - lo.z) >> level)];
+        if (dst != AIR) return mats_.isPlant(dst);
+        dst = m;
+        return true;
+    };
+    for (const auto& h : var.hangs) {
+        const ivec2 off = rotateXZ(h.x - a.x, h.z - a.z, p.rotation);
+        const i64 x = p.anchor.x + off.x, z = p.anchor.z + off.y, top = p.anchor.y + h.y - a.y;
+        if (x < lo.x - 1 || x > lo.x + size || z < lo.z - 1 || z > lo.z + size || top < lo.y || top - h.w > lo.y + size) continue;
+        const u64 k = hash3(h.x, h.y, h.z, seed);
+        // Bunches: some limbs are full, others bare.
+        const float bunch = std::clamp(0.5f + 1.3f * valueNoise3(vec3(h.x, h.y, h.z) * 0.045f, seed), 0.0f, 1.0f);
+        float u = hashToFloat(k) * static_cast<float>(step); // fewer, but thicker strands far away
+        for (size_t i = 0; i < hanging_.size(); ++i) {
+            const Hanging& g = hanging_[i];
+            const float share = 1.6f * bunch * p.hang[i] / 255.0f * (g.count > 0.0f ? g.count * std::sqrt(0.001f * holds) / holds : 1.0f);
+            if (u >= share) {
+                u -= share;
+                continue;
+            }
+            const float t = hashToFloat(hashCombine(k, 1));
+            const int len = std::min<int>(static_cast<int>(glm::mix(g.length.x, g.length.y, t * t)), h.w);
+            const MaterialId tone = !g.leafy && g.m[1] != AIR && hashToFloat(hashCombine(k, 2)) < 0.4f ? g.m[1] : g.m[0];
+            const MaterialId far = g.leafy && level > 0 ? g.m[1] : tone; // from afar one sees the leaves
+            for (int y = 0; y < len; y += step) {
+                if (!put(x, top - y, z, !g.leafy && g.m[2] != AIR && y + step >= len ? g.m[2] : far)) break;
+                if (!g.leafy || level > 1) continue;
+                const u64 l = hashCombine(k, 16 + static_cast<u64>(y));
+                if (hashToFloat(l) < 0.75f) put(x + static_cast<i64>(hashCombine(l, 1) % 3) - 1, top - y, z + static_cast<i64>(hashCombine(l, 2) % 3) - 1, hashToFloat(hashCombine(l, 3)) < 0.35f && g.m[2] != AIR ? g.m[2] : g.m[1]);
+            }
+            break;
+        }
+    }
 }
 
 u8 WorldGenerator::mossStrength(const SiteInfo& s) const {

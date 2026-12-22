@@ -18,6 +18,9 @@ namespace vox {
 
 struct StructureVariant {
     std::vector<VoxelModel> mips; // index = level of detail
+    // Places under limbs and leaves where moss, lichen or lianas may hang (D-H12): first air voxel of the finest model,
+    // w = free voxels below it down to the next part of the model or the ground.
+    std::vector<glm::i16vec4> hangs;
 };
 
 struct Structure {
@@ -33,6 +36,7 @@ struct Structure {
     vec2 waterDepth{0.0f, 1e9f};           // allowed water depth (m) for in/onWater
     int waterBody = 0;                      // 0 any, 1 still (lakes, ponds, bogs), 2 sea, 3 rivers
     float icicles = 0.0f;      // share of the eave columns that carry icicles in frost (D-W26, JSON "icicles")
+    float hanging = 0.0f;      // how much hangs from it at a fitting site (D-H12, JSON "hanging", default 1 for trees)
     float maxSlope = 1.15f;    // vegetation placement: max terrain rise per meter (JSON "maxSlope")
     bool localRock = false; // stone, stone_dark, stone_light become the local rock (D-G32)
     bool localGround = false; // grass becomes the surface of the biome at the anchor (turf of burial mounds, D-G35)
