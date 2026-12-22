@@ -39,7 +39,7 @@ Commit ändern und erzeugt keine Merge-Konflikte.
    zuständige Sitzung. Kleine Schnittstellen-Hooks sind ok, im PR-Text nennen.
 7. **Entscheidungen** stehen je Bereich in `docs/decisions/<bereich>.md` (Übersicht `docs/DECISIONS.md`):
    `rendering.md` `D-R`, `wetter.md` `D-W`, `welt.md` `D-G`, `tools.md` `D-T`, `sound.md` `D-S`, `kreaturen.md` `D-C`,
-   `hoehlen.md` `D-H`, `spieler.md` `D-P`, `build.md` `D-B`, `unterwasser.md` `D-U`, `koordination.md` `D-K` (D1–D27 in `allgemein.md`).
+   `hoehlen.md` `D-H`, `spieler.md` `D-P`, `build.md` `D-B`, `unterwasser.md` `D-U`, `koordination.md` `D-K` (D1–D27 und Bereichsübergreifendes wie D28 in `allgemein.md`).
    Neue Einträge mit fortlaufender Nummer **am Ende der eigenen Datei** anhängen – nicht mehr in eine gemeinsame
    Datei. Ein neuer Bereich legt seine Datei an und trägt sie in die Übersicht ein. Roadmap-Ergänzungen im eigenen
    Abschnitt.
