@@ -226,6 +226,9 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                 if (mesaParams_.enabled)
                     out[k] = mesaHeight(static_cast<double>(x0 + static_cast<i64>(k % n) * step),
                                         static_cast<double>(z0 + static_cast<i64>(k / n) * step), out[k]);
+                if (rockMap_)
+                    out[k] = landforms(static_cast<double>(x0 + static_cast<i64>(k % n) * step),
+                                       static_cast<double>(z0 + static_cast<i64>(k / n) * step), out[k], r);
                 if (kettleMax_ > 0.0f)
                     out[k] += kettles(static_cast<double>(x0 + static_cast<i64>(k % n) * step),
                                       static_cast<double>(z0 + static_cast<i64>(k / n) * step));
@@ -234,6 +237,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     };
     coarseBase_ = baseFn(true);
     if (planet_ && wg.contains("geology")) loadGeology(wg["geology"], wg["planet"]);
+    if (rockMap_ && wg.contains("landforms")) loadLandforms(wg["landforms"]);
     // Regional water map (D-G25) only on the planet map: the old world stays as it was.
     if (hydroDef.contains("alpine")) {
         const auto& a = hydroDef["alpine"];
@@ -268,6 +272,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                 st.springs *= f(&RockType::springs), st.wet *= f(&RockType::wet), st.bog *= f(&RockType::bog);
                 st.erosion = f(&RockType::erosion), st.talus = f(&RockType::talus);
             }
+            if (rockMap_ && inMaar(x, z)) st.lakes = 100.0f, st.ponds = 100.0f, st.breach = 0.0f, st.compact = 0.0f, st.minRain = 0.0f; // D-G33
             // High mountains (D-G27): lakes fed by snow melt, long and narrow in the troughs, tarns in the cirques.
             if (alpineOn_ && relief_.enabled) {
                 const dvec2 p = planetPosition(x, z);
@@ -639,6 +644,18 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             d.cellSize = p.at("cellSize").get<double>() * toVox;
             d.chance = p.value("chance", 0.5f);
             for (const auto& b : p.at("biomes")) d.biomes.push_back(biomeIndex(b.get<std::string>()));
+            if (p.contains("rocks")) {
+                d.needsRock = true;
+                for (const auto& name : p["rocks"]) {
+                    if (!rockMap_) break;
+                    const std::string rn = name.get<std::string>();
+                    int id = -1;
+                    for (int i = 0; i < rockMap_->typeCount(); ++i)
+                        if (rockMap_->type(i).name == rn) id = i;
+                    if (id < 0) throw std::runtime_error("pointsOfInterest: unknown rock " + rn);
+                    d.rocks.push_back(id);
+                }
+            }
             d.minHeight = p.value("minHeight", -1e6f) * toVox;
             d.maxHeight = p.value("maxHeight", 1e6f) * toVox;
             d.reserve = p.value("reserve", 10.0f) * toVox;
@@ -1165,9 +1182,12 @@ int WorldGenerator::patchBiome(int biome, double x, double z, const LandMix& lan
 
 float WorldGenerator::terrainAt(double x, double z) const {
     float m;
-    float h = mesaHeight(x, z, baseHeight(sampleRaw(x, z, false), m)) + kettles(x, z);
+    const Raw r = sampleRaw(x, z, false);
+    float h = landforms(x, z, mesaHeight(x, z, baseHeight(r, m)), r) + kettles(x, z);
     h += relief(x, z, h);
-    return hydro_->enabled() ? hydro_->sample(x, z, h).height : h;
+    if (!hydro_->enabled()) return h;
+    const Hydrology::Sample hs = hydro_->sample(x, z, h);
+    return hs.water > -1e29f || hs.river > 0.0f ? hs.height : hs.height + crags(x, z, hs.height, r.rock, hs.waterDist);
 }
 
 WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double z, bool applySettlements) const {
@@ -1175,7 +1195,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
     const float humid = r.humid * 0.5f + 0.5f;
     float mm;
     float h = baseHeight(r, mm);
-    const float mesaLift = mesaHeight(x, z, h) - h;
+    const float mesaLift = landforms(x, z, mesaHeight(x, z, h), r) - h; // single landforms are no mountains (D-G33)
     h += mesaLift + kettles(x, z);
     h += relief(x, z, h);
     const float regional = biomeLift(r, h - mesaLift);
@@ -1191,6 +1211,10 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         river = hs.river;
         water = hs.water;
         Composed c;
+        if (water <= -1e29f && river <= 0.0f) { // sinkholes and rock cities on dry ground (D-G33)
+            c.crag = crags(x, z, h, r.rock, hs.waterDist);
+            h += c.crag, lift += c.crag;
+        }
         c.flow = hs.flow;
         c.wet = hs.wet;
         c.waterDist = hs.waterDist;
@@ -1563,12 +1587,14 @@ const WorldGenerator::Poi& WorldGenerator::poi(int type, i64 cellX, i64 cellZ) c
 WorldGenerator::Poi WorldGenerator::buildPoi(int type, i64 cellX, i64 cellZ) const {
     Poi p;
     const PoiDef& d = poiDefs_[type];
+    if (d.needsRock && !rockMap_) return p; // rock forms belong to the rock map (D-G33)
     Rng rng(hash2(cellX, cellZ, static_cast<u64>(seed_) ^ (0x9017ull + type * 7919ull)));
     // Landscape type (D-G23): the chance differs per region; the same roll is compared after the position is known.
     const float roll = rng.uniform();
     if (roll >= d.chance * (land_ ? poiMaxFactor_[type] : 1.0f)) return p;
     const double x = (cellX + rng.range(0.2f, 0.8f)) * d.cellSize;
     const double z = (cellZ + rng.range(0.2f, 0.8f)) * d.cellSize;
+    if (d.needsRock && std::find(d.rocks.begin(), d.rocks.end(), rockTypeAt(x, z)) == d.rocks.end()) return p;
     if (land_ && roll >= d.chance * landBlend(landscapeAt(x, z), [&](const LandFx& f) { return f.poi[type]; })) return p;
     bool inVillage = false;
     const Raw raw = sampleRaw(x, z);
@@ -1750,7 +1776,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
     std::array<u8, NP * NP> waterKinds;
     std::array<float, NP * NP> strata;
     std::array<SiteInfo, N * N> sites;
-    std::array<float, N * N> curtains;
+    std::array<float, N * N> curtains, crags;
     std::array<u8, N * N> foams;
     std::array<u8, N * N> springs;
     const float curtainThick = std::max(curtainThick_, static_cast<float>(step));
@@ -1771,6 +1797,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             strata[k] = c.strata;
             if (i > 0 && j > 0 && i <= N && j <= N) {
                 const int o = (i - 1) + (j - 1) * N;
+                crags[o] = c.crag;
                 sites[o] = site(r, c, static_cast<double>(bx + i * step), static_cast<double>(bz + j * step));
                 curtains[o] = c.fallDist < curtainThick ? c.fallTop : -1e30f;
                 foams[o] = static_cast<u8>(std::clamp(c.foam, 0.0f, 1.0f) * 255.0f);
@@ -1818,6 +1845,11 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             const float dx = (heights[k + 1] - heights[k - 1]) * 0.5f;
             const float dz = (heights[k + NP] - heights[k - NP]) * 0.5f;
             col->slope[o] = std::sqrt(dx * dx + dz * dz) / static_cast<float>(step);
+            // Bare rock on the tops of rock towers, soil only in patches (D-G33): counts as a face of the cliff.
+            if (crags[o] > 2.0f / voxelSize_ &&
+                vnoise(static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step), 4.5f / voxelSize_, 0xC1A6) +
+                        0.4f * vnoise(static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step), 1.2f / voxelSize_, 0xC1A7) > -0.12f)
+                col->slope[o] = std::max(col->slope[o], 2.0f);
             u8 flags = 0;
             u8 extra = 0;
             col->water[o] = waters[k];
@@ -1946,6 +1978,8 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 const Composed c = compose(raw, x, z, false);
                 const float waterTop = std::max(seaLevel_, c.water);
                 const bool wet = c.rawHeight < waterTop + 0.3f / voxelSize_ || c.river > 0.3f;
+                // Few trees find a hold on rock towers (D-G33).
+                if (c.crag > 2.0f / voxelSize_ && layer.role != 0 && hashToFloat(hash2(static_cast<i64>(x), static_cast<i64>(z), 0xC1A8)) < 0.75f) continue;
                 const SurfaceBiome& biome = surface_[c.biome];
                 float acc = 0.0f;
                 int chosen = -1;
@@ -2698,6 +2732,9 @@ std::vector<PointOfInterest> WorldGenerator::pointsOfInterest(dvec3 center, doub
         if (sp.radius >= springPoiRadius_) out.push_back({"spring", "Quelltopf", sp.center});
     for (const Waterfall& f : waterfallsNear(center, radius))
         if (f.drop >= fallPoiDrop_ && !f.underground) out.push_back({"waterfall", "Wasserfall", f.lip});
+    for (const auto& [at, maar] : volcanoesNear(center.x - radius, center.z - radius, center.x + radius, center.z + radius))
+        if (glm::length(dvec2(at.x - center.x, at.z - center.z)) <= radius)
+            out.push_back({maar ? "maar" : "volcano", maar ? "Maar" : "Vulkankegel", at});
     for (const dvec3& m : mesasNear(center.x - radius, center.z - radius, center.x + radius, center.z + radius))
         if (glm::length(dvec2(m.x - center.x, m.z - center.z)) <= radius) out.push_back({"mesa", "Tafelberg", m});
     std::sort(out.begin(), out.end(), [&](const auto& a, const auto& b) {
@@ -2723,6 +2760,7 @@ std::vector<std::pair<std::string, std::string>> WorldGenerator::pointOfInterest
     if (springPoiRadius_ < 1e8f) add("spring", "Quelltopf");
     if (fallPoiDrop_ < 1e8f) add("waterfall", "Wasserfall");
     add("mesa", "Tafelberg");
+    if (rockMap_ && landforms_.volcanoCell > 0.0) add("volcano", "Vulkankegel"), add("maar", "Maar");
     add("cave", "Höhleneingang");
     return out;
 }

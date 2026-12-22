@@ -503,11 +503,13 @@ private:
         float bench = 0.0f;  // 0..1 stepped slopes along hard layers
         float towers = 0.0f; // m, jagged towers on top of the walls
         float soilRock = 0.0f, soilSand = 0.0f, moisture = 0.0f; // shifts of the site conditions (D-G5)
-        static RockRelief zero() { return {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}; }
+        float volcanoes = 0.0f, drumlins = 0.0f, sinkholes = 0.0f, city = 0.0f;  // amount of single landforms (D-G33)
+        static RockRelief zero() { return {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}; }
         void add(const RockRelief& o, float w) {
             rugged += w * o.rugged, height += w * o.height, hills += w * o.hills, crest += w * o.crest, valley += w * o.valley;
             dome += w * o.dome, wall += w * o.wall, bench += w * o.bench, towers += w * o.towers;
             soilRock += w * o.soilRock, soilSand += w * o.soilSand, moisture += w * o.moisture;
+            volcanoes += w * o.volcanoes, drumlins += w * o.drumlins, sinkholes += w * o.sinkholes, city += w * o.city;
         }
     };
     struct Raw {
@@ -541,6 +543,7 @@ private:
                                // (pointsOfInterest min/maxHeight) are measured above it
         float fallTop = -1e30f, fallDist = 1e9f, foam = 0.0f; // waterfall curtain and pool foam (D-G13)
         float spring = 0.0f;                                  // karst spring pot and rim (D-G14)
+        float crag = 0.0f;    // voxels: height of a rock tower, < 0 depth of a sinkhole (D-G33)
         u8 waterKind = 0;     // 0 none/sea, 1 river, 2 lake/pond/bog pool
         // Hydrology context for site conditions (D-G5)
         float flow = 0.0f, wet = 0.0f, waterDist = 1e9f, scree = 0.0f; // waterDist in voxels
@@ -587,6 +590,8 @@ private:
         double cellSize; // voxels
         float chance;
         std::vector<int> biomes;
+        std::vector<int> rocks;     // only on these rocks (D-G33), empty = everywhere
+        bool needsRock = false;
         float minHeight, maxHeight; // voxels
         float reserve;              // voxels
         int maxLevel;
@@ -1010,6 +1015,36 @@ private:
     bool mesaCandidate(i64 cx, i64 cz, dvec2& center, float& radius) const;
     const Mesa& mesa(i64 cx, i64 cz) const;
     float mesaHeight(double x, double z, float h) const;
+    // Single landforms of the rock provinces (D-G33, Landforms.cpp).
+    struct LandformParams { // lengths in voxels
+        double volcanoCell = 0, drumlinCell = 0, holeCell = 0; // 0 = off
+        float volcanoScale = 1, volcanoShare = 0;
+        float maarShare = 0.4f, craterShare = 0.35f;
+        vec2 coneRadius{0}, coneSlope{0}, maarRadius{0}, maarDepth{0}, maarRim{0};
+        vec2 drumlinHeight{0}, drumlinLength{0}, drumlinWidth{0}; // width as share of the length
+        float swarmScale = 1, swarmShare = 0;
+        vec2 holeRadius{0}, holeDepth{0}; // depth as share of the radius
+        float shaftShare = 0, holeScale = 1, holeShare = 0;
+        float cityScale = 0, cityShare = 0;
+        vec2 cityHeight{0}, cityBlock{0}, cityAlley{0};
+    };
+    struct Volcano {
+        bool valid = false, maar = false;
+        dvec2 center{0.0};
+        float base = 0, radius = 0, height = 0, depth = 0, crater = 0, reach = 0;
+        u64 seed = 0;
+    };
+    LandformParams landforms_;
+    mutable std::unordered_map<u64, std::unique_ptr<Volcano>> volcanoes_; // guarded by settlementMutex_
+    void loadLandforms(const nlohmann::json& def);
+    bool volcanoCandidate(i64 cx, i64 cz, dvec2& center) const;
+    const Volcano& volcano(i64 cx, i64 cz) const;
+    bool inMaar(double x, double z) const;
+    std::vector<std::pair<dvec3, bool>> volcanoesNear(double x0, double z0, double x1, double z1) const; // summit or crater, maar?
+    float landforms(double x, double z, float h, const Raw& r) const; // base terrain: volcanoes, drumlins
+    float crags(double x, double z, float h, const RockRelief& rock, float waterDist) const; // added on dry ground
+    float sinkholes(double x, double z, float amount) const;
+    float rockCity(double x, double z, float amount) const;
     float vegetationFactor(const SurfaceBiome::Vegetation& v, double x, double z) const;
     float shareThreshold(float share) const;
     // Value noise in [-1, 1] at horizontal position (voxels) with feature size `scale` (voxels).
@@ -1083,6 +1118,7 @@ private:
         MaterialId stones[3] = {0, 0, 0}; // loose stones and boulders: replaces stone, stone_dark, stone_light
         RockRelief relief;
         bool badlands = false;            // biomes with their own rock (badlands) may stand here
+        float volcanoes = 0.0f;           // share of the volcano candidates on this rock (D-G33)
         float mesas = 0.0f;               // share of the table mountain candidates that stand on this rock (D-G11)
         float lakes = 1, ponds = 1, streams = 1, springs = 1, wet = 1, bog = 1, erosion = 1, talus = 1; // factors on the water style
     };
