@@ -20,12 +20,11 @@ void ClimbRules::load(const nlohmann::json& j, const MaterialRegistry& mats) {
     regen = j.value("regen", regen);
     minStart = j.value("minStart", minStart);
     reach = j.value("reach", reach);
-    mantleTime = j.value("mantleTime", mantleTime);
     ladders.clear();
     for (const auto& n : j.value("ladderMaterials", std::vector<std::string>{})) ladders.push_back(mats.id(n)); // throws if missing
 }
 
-float updateClimb(ClimbState& st, const ClimbRules& rules, const ClimbFrame& f, float yaw, const vox::CharacterBody& body,
+float updateClimb(ClimbState& st, const ClimbRules& rules, const ClimbFrame& f, float yaw, vox::CharacterBody& body,
                   vox::Locomotion& loco, const PlayerActions& act) {
     const double vs = f.voxelSize;
     const float maxStamina = rules.stamina * f.staminaFactor;
@@ -35,9 +34,9 @@ float updateClimb(ClimbState& st, const ClimbRules& rules, const ClimbFrame& f, 
     if (st.wasClimbing) climbed = static_cast<float>(std::max(0.0, body.position.y - st.lastY) * vs);
     st.lastY = body.position.y;
     st.wasClimbing = false;
+    st.mantle = std::max(0.0f, st.mantle - f.dt);
     if (!f.allowed || !f.world) {
         st.climbing = false;
-        st.mantle = 0.0f;
         return climbed;
     }
 
@@ -61,16 +60,6 @@ float updateClimb(ClimbState& st, const ClimbRules& rules, const ClimbFrame& f, 
     // Stamina: regrows on the ground, used on walls.
     if (body.onGround && !st.climbing) st.stamina = std::min(maxStamina, st.stamina + rules.regen * f.dt);
 
-    if (st.mantle > 0.0f) { // pulling over the edge: up and forward
-        st.mantle -= f.dt;
-        loco.mode = Locomotion::Mode::Fly;
-        loco.wish = (dvec3(0, 1, 0) * 1.6 + fwd * 1.4) * static_cast<double>(rules.speed * f.speedFactor);
-        loco.jump = loco.swimUp = false;
-        st.wasClimbing = true;
-        if (st.mantle <= 0.0f) st.climbing = false;
-        return climbed;
-    }
-
     if (!st.climbing) {
         // Start: jump held against a wall (ladders also with forward alone), enough stamina, not in water.
         const bool want = act.held(Action::Jump) && act.move.y > 0.3f;
@@ -84,9 +73,21 @@ float updateClimb(ClimbState& st, const ClimbRules& rules, const ClimbFrame& f, 
         st.climbing = false;
         return climbed;
     }
-    // At the top: the wall ends at the knees, nothing at head height -> pull over the edge.
-    if (up && low && !mid && !high) {
-        st.mantle = rules.mantleTime;
+    // At the top: the wall ends below the chest -> pull over the edge onto the first free standing place on top.
+    if (up && low && !mid && !high && f.mats) {
+        const dvec3 half(body.halfWidth, 0.0, body.halfWidth);
+        const dvec3 onto = body.position + fwd * (body.halfWidth * 2.0 + rules.reach / vs);
+        for (double dy = 0.1; dy <= 1.3; dy += 0.1) {
+            const dvec3 p = onto + dvec3(0.0, dy / vs, 0.0);
+            if (CharacterController::overlaps(*f.world, *f.mats, p - half + dvec3(0, 1e-3, 0), p + half + dvec3(0, body.height, 0))) continue;
+            if (!CharacterController::overlaps(*f.world, *f.mats, p - half - dvec3(0, 0.15 / vs, 0), p + half)) continue; // no ground under it
+            body.stepOffset -= p.y - body.position.y; // the camera glides up like after a step
+            body.position = p;
+            body.velocity = dvec3(0);
+            st.climbing = false;
+            st.mantle = 1.0f; // counted for the statistics (`climb`)
+            return climbed + static_cast<float>(dy);
+        }
     } else if (up && !low && !mid) {
         st.climbing = false;
         return climbed;
@@ -99,7 +100,7 @@ float updateClimb(ClimbState& st, const ClimbRules& rules, const ClimbFrame& f, 
     // bulge (going up, but hardly rising): lean back from the wall so the body gets around the overhang.
     const dvec3 right(-fwd.z, 0.0, fwd.x);
     const bool stuck = up && body.velocity.y * vs < speed * 0.25 && st.stamina < maxStamina - 0.2f;
-    const double into = stuck || high ? -0.6 : 0.3;
+    const double into = stuck ? -0.6 : 0.3;
     loco.wish = (dvec3(0, vertical, 0) + fwd * into + right * (static_cast<double>(act.move.x) * 0.5)) * static_cast<double>(speed);
     loco.jump = loco.swimUp = false;
     st.wasClimbing = true;

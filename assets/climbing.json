@@ -8,6 +8,5 @@
   "regen": 2.5,
   "minStart": 1.0,
   "reach": 0.25,
-  "mantleTime": 0.45,
   "ladderMaterials": ["ladder"]
 }

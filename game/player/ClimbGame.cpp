@@ -30,6 +30,9 @@ void Game::initClimbing() {
         log::info("Klettern: {}, Leiter {}, Ausdauer {:.1f} s, Kante {:.2f} s, Wand {} (Knie/Brust/Kopf), fliegt {}, Boden {}",
                   st.climbing ? "ja" : "nein", st.ladder ? "ja" : "nein", st.stamina, st.mantle, probe, pc.flying ? "ja" : "nein",
                   body.onGround ? "ja" : "nein");
+        const auto& loco = registry_.get<Locomotion>(player_);
+        log::info("  Wunsch ({:.2f}, {:.2f}, {:.2f}) m/s, Modus {}, Tempo ({:.2f}, {:.2f}, {:.2f}) m/s", loco.wish.x, loco.wish.y, loco.wish.z,
+                  static_cast<int>(loco.mode), body.velocity.x * voxelSize_, body.velocity.y * voxelSize_, body.velocity.z * voxelSize_);
     });
 }
 
@@ -48,6 +51,7 @@ void Game::updateClimbing(float dt) {
     f.allowed = !pc.flying && !pc.noclip && transit_.phase == 0 && world_->isLoadedAround(registry_.get<Transform>(player_).position);
     const float up = player::updateClimb(st, climbRules_, f, registry_.get<Transform>(player_).yaw, registry_.get<CharacterBody>(player_),
                                          registry_.get<Locomotion>(player_), registry_.get<player::PlayerActions>(player_));
+    if (st.mantle >= 0.999f) registry_.get<Transform>(player_).position = registry_.get<CharacterBody>(player_).position; // pulled over
     if (up > 0.0f && up < 3.0f && survivalMode())
         for (size_t i = 0; i < skills_.skills().size(); ++i) awardSkill(static_cast<int>(i), skills_.skills()[i].climbXp * up);
 }

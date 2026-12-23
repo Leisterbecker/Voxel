@@ -27,7 +27,6 @@ struct ClimbRules {
     float stamina = 7.0f, regen = 2.5f;     // s of climbing; s regained per s on the ground
     float minStart = 1.0f;                  // stamina needed to start on a wall
     float reach = 0.25f;                    // m in front of the body that counts as "at the wall"
-    float mantleTime = 0.45f;               // s of pulling over the edge
     std::vector<MaterialId> ladders;
     void load(const nlohmann::json& j, const MaterialRegistry& mats);
 };
@@ -36,7 +35,7 @@ struct ClimbState {
     bool climbing = false;
     bool ladder = false;   // on a ladder this frame
     float stamina = -1.0f; // s left (< 0: not set yet = full)
-    float mantle = 0.0f;   // s of the pull-over left
+    float mantle = 0.0f;   // > 0 shortly after pulling over an edge (display)
     double lastY = 0.0;    // feet height last frame (level-0 voxels), for the climbed distance
     bool wasClimbing = false;
 };
@@ -50,7 +49,7 @@ struct ClimbFrame {
     float speedFactor = 1.0f, staminaFactor = 1.0f; // skill bonuses
     bool allowed = true;                            // walking (not flying, not in a menu)
 };
-float updateClimb(ClimbState& st, const ClimbRules& rules, const ClimbFrame& f, float yaw, const vox::CharacterBody& body,
+float updateClimb(ClimbState& st, const ClimbRules& rules, const ClimbFrame& f, float yaw, vox::CharacterBody& body,
                   vox::Locomotion& loco, const PlayerActions& act);
 
 } // namespace game::player
