@@ -119,7 +119,7 @@ vec4 leavesOnGround(vec3 rd, vec3 w, float t, float pixelAngle) {
     if (mat == 0u) under = 0.7 * canopyAt(w.xz - normalize(wind.xz + 1e-4) * 4.0, mat);
     vec4 plants, ground;
     phenologyAt(w.y, 0.0, plants, ground);
-    float amount = 0.5 * gust * under * clamp(ground.x / U.litter.w, 0.0, 1.0) * clamp(1.6 - 2.5 * ground.y, 0.0, 1.0);
+    float amount = 0.8 * gust * under * clamp(ground.x / U.litter.w, 0.0, 1.0) * clamp(1.6 - 2.5 * ground.y, 0.0, 1.0);
     if (amount <= 0.01 || mat == 0u || leafSheltered(w + vec3(0.0, 0.3, 0.0))) return vec4(0.0);
     vec2 q = (w.xz - A.leafRun.xy) / CELL;
     ivec2 base = ivec2(floor(q));
