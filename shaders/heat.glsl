@@ -71,11 +71,14 @@ vec3 applyDustDevil(vec3 col, vec3 rd, float dist, ivec2 px) {
         vec2 e = vec2(cos(turn) * q.x + sin(turn) * q.y, -sin(turn) * q.x + cos(turn) * q.y) / tube;
         float n = 0.65 * valueNoise3(vec3(e * 1.8, h * height * 0.55 - spin * 0.12 + seed)) + 0.35 * valueNoise3(vec3(e * 4.5, h * height * 1.6 + seed)) + 0.5;
         float wall = exp(-pow((r - 0.75 * tube) / (0.42 * tube), 2.0)) + 0.25 * step(r, 0.75 * tube);
-        float shape = wall * smoothstep(1.0, 0.45, h) * (0.45 + 0.55 * smoothstep(0.0, 0.08, h));
-        float skirt = exp(-p.y / 0.35) * exp(-r * r / (3.5 * radius * radius)) * 1.4 * step(-0.3, p.y);
-        float d = strength * (shape * smoothstep(0.25, 0.95, n) * 1.5 + skirt * (0.4 + 0.6 * n)) / radius;
-        float stepT = exp(-d * dt * 0.95);
-        lit += T * (1.0 - stepT);
+        float shape = wall * smoothstep(1.0, 0.45, h) * (1.0 + 0.8 * exp(-h * 6.0));
+        float low = max(p.y, 0.0) / (0.5 + 0.5 * radius);
+        float skirt = exp(-low * low) * exp(-r * r / (2.2 * radius * radius)) * smoothstep(0.2, 0.8, n);
+        float d = strength * (shape * mix(0.25, 1.0, smoothstep(0.38, 0.72, n)) * 2.3 + skirt * 1.8) / radius;
+        float stepT = exp(-d * dt);
+        // The side towards the sun is bright, the other one and the thick streaks are in their own shadow.
+        float side = dot(q, U.sunDir.xz) / max(r, 0.3 * radius);
+        lit += T * (1.0 - stepT) * (0.72 + 0.28 * side) * (1.15 - 0.5 * smoothstep(0.4, 0.8, n));
         T *= stepT;
         if (T < 0.03) break;
     }

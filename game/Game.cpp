@@ -1532,7 +1532,7 @@ Heat::Soil Game::dustSoil(dvec2 xz) const {
     const float parched = std::max(sim && sim->loaded() ? sim->drought() : 0.0f, glm::smoothstep(0.45f, 0.2f, site.moisture));
     s.dust = std::clamp(std::max({bare, site.sand, 0.8f * parched}), 0.0f, 1.0f);
     // The color of the ground, of the earth below where grass grows; the finest dust is a little paler.
-    s.color = glm::mix(materials_->get(b.grassDensity > 0.3f ? b.subsurface : b.surface).color, vec3(0.42f, 0.34f, 0.25f), 0.2f) * 0.8f;
+    s.color = glm::mix(materials_->get(b.grassDensity > 0.3f ? b.subsurface : b.surface).color, vec3(0.40f, 0.33f, 0.22f), 0.4f) * 0.8f;
     return s;
 }
 
