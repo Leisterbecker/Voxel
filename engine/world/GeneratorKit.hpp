@@ -5,6 +5,7 @@
 #include "world/Materials.hpp"
 #include "world/VoxelModel.hpp"
 
+#include <cmath>
 #include <nlohmann/json.hpp>
 #include <numbers>
 #include <string>
@@ -87,6 +88,32 @@ void woodStack(ModelBuilder& b, Rng& rng, vec3 o, bool alongX, float len, float 
                MaterialId post);
 void cartWheel(ModelBuilder& b, vec3 c, vec3 u, vec3 v, float r, MaterialId wood, MaterialId iron);
 
+inline int fdiv(int a, int b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
+
+// Coursed masonry or bare rock in the placeholder stones that "localRock" replaces by the rock of the region.
+struct Masonry {
+    MaterialId main, dark, light;
+    u64 seed;
+    // Coursed blocks: rows of 3, staggered stones of 4-7, a few dark and light ones.
+    MaterialId at(int along, int y, int depth = 0) const {
+        const int row = fdiv(y, 3);
+        const int off = static_cast<int>(hash3(row, 0, 7, seed) % 6);
+        const u64 h = hash3(row, fdiv(along + off, 5 + static_cast<int>(row & 1)), fdiv(depth, 5), seed);
+        // Single odd stones, more dark ones in weathered zones.
+        const float weather = 0.5f + 0.5f * valueNoise3(vec3(along * 0.04f, y * 0.05f, 0.5f), seed);
+        const float f = hashToFloat(h);
+        return f < 0.03f + 0.22f * weather * weather ? dark : f > 0.9f ? light : main;
+    }
+};
+Masonry masonry(Ctx& c);
+void debris(ModelBuilder& b, Rng& rng, vec3 at, float spread, int count, const Masonry& ms);
+void selfSownTree(ModelBuilder& b, Rng& rng, vec3 at, float h, MaterialId bark, const LeafTones& tones);
+void shrub(ModelBuilder& b, Rng& rng, vec3 at, float r, const LeafTones& tones);
+LeafTones wildLeaves(Ctx& c);
+void slab(ModelBuilder& b, vec3 c, vec3 half, float yaw, float pitch, float roll, const Masonry& ms, u64 seed); // rough stone block
+
+// Natural monuments and places out of tales (MonumentModels.cpp, D-G37): nullptr if the name is not one of them.
+GenFn monumentGenerator(const std::string& name);
 // Ruins and traces of the past (RuinModels.cpp, D-G35): nullptr if the name is not one of them.
 GenFn ruinGenerator(const std::string& name);
 

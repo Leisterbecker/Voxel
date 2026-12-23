@@ -707,6 +707,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                         ap.distance = vec2(a["distance"][0].get<float>(), a["distance"][1].get<float>()) * toVox;
                         d.apron.push_back(ap);
                     }
+                if (p.contains("center")) d.centerpiece = structureIndex(p["center"].get<std::string>());
                 if (p.contains("lane")) {
                     d.lane = true;
                     d.laneSpacing = p["lane"].at("spacing").get<double>() * toVox;
@@ -715,6 +716,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                 }
             }
             if (d.path > 0 || d.lane) pathPoiTypes_.push_back(static_cast<int>(poiDefs_.size()));
+            if (d.centerpiece >= 0) d.reach = static_cast<double>(structures.get(d.centerpiece).radiusMeters) * toVox;
             for (int si : d.structures) d.reach = std::max(d.reach, static_cast<double>(structures.get(si).radiusMeters) * toVox);
             d.reach += d.spread + d.seekRadius + d.seekGap + std::max(d.reserve, d.clear.x) + d.pad + d.padBlend + d.path + d.clear.x * 2.3 + 16.0;
             if (d.spread * 2.0 > d.cellSize) throw std::runtime_error("pointsOfInterest: spread must be at most half the cellSize");
@@ -1877,11 +1879,12 @@ WorldGenerator::Poi WorldGenerator::buildPoi(int type, i64 cellX, i64 cellZ) con
     }
     for (int i = 0; i < count; ++i) {
         double mx = x, mz = z;
-        const int structure = d.structures.size() == 1 ? d.structures[0] : d.structures[rng.next() % d.structures.size()];
+        const bool center = i == 0 && d.centerpiece >= 0; // a field around something (D-G37)
+        const int structure = center ? d.centerpiece : d.structures.size() == 1 ? d.structures[0] : d.structures[rng.next() % d.structures.size()];
         const Structure& s = structures_.get(structure);
         const int variant = static_cast<int>(rng.next() % s.variants.size());
         const int rotation = rng.rangeInt(0, 3);
-        if (count > 1) {
+        if (count > 1 && !center) {
             const dvec2 g = groups[static_cast<size_t>(i) % groups.size()];
             const float a = rng.range(0.0f, 6.2831853f), r = d.spread * 0.45f * std::sqrt(rng.uniform());
             mx = g.x + std::cos(a) * r, mz = g.y + std::sin(a) * r;
@@ -2634,6 +2637,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
         if (level > d.maxLevel) continue;
         double r = d.spread + 8;
         for (int si : d.structures) r = std::max(r, static_cast<double>(d.spread + structures_.get(si).radiusMeters / voxelSize_ + 8));
+        if (d.centerpiece >= 0) r = std::max(r, static_cast<double>(d.spread + structures_.get(d.centerpiece).radiusMeters / voxelSize_ + 8));
         for (const PoiDef::Apron& ap : d.apron) r = std::max(r, d.spread + structures_.get(d.structures[0]).radiusMeters / voxelSize_ * 1.42 + ap.distance.y + 40.0);
         const i64 cx0 = static_cast<i64>(std::floor((x0 - r) / d.cellSize));
         const i64 cx1 = static_cast<i64>(std::floor((x0 + extent + r) / d.cellSize));

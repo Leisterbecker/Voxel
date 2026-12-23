@@ -647,7 +647,7 @@ private:
         std::vector<Apron> apron;
         bool lane = false;          // members stand on both sides of a lane (deserted village)
         double laneSpacing = 0, laneSetback = 0; // voxels
-        int centerpiece = -1;       // structure in the middle of the lane
+        int centerpiece = -1;       // structure in the middle of the lane or field
         double reach = 0;           // voxels: farthest effect from the random point in the cell
     };
     struct VegLayer {

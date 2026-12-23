@@ -250,6 +250,15 @@
     { "id": "mine_adit", "//": "Verbrochener Stollen mit Halde (D-G35)", "localRock": true, "generator": "mine_adit", "variants": 4, "sink": 0, "replaceSolid": true },
     { "id": "woodcutter_camp", "//": "Holzfällerlager (D-G35)", "localRock": true, "generator": "woodcutter_camp", "variants": 4, "sink": 0, "replaceSolid": true },
     { "id": "wayside", "//": "Wegkreuze, Bildstöcke, Meilensteine, Wegweiser (D-G35)", "localRock": true, "generator": "wayside", "variants": 10, "sink": 0, "replaceSolid": true },
-    { "id": "shepherd_hut", "//": "Hirtenhütte mit Pferch (D-G35)", "localRock": true, "generator": "shepherd_hut", "variants": 4, "sink": 0, "replaceSolid": true }
+    { "id": "shepherd_hut", "//": "Hirtenhütte mit Pferch (D-G35)", "localRock": true, "generator": "shepherd_hut", "variants": 4, "sink": 0, "replaceSolid": true },
+    { "id": "hot_spring", "//": "Heiße Quelle mit Sinterterrassen (D-G37)", "generator": "hot_spring", "variants": 4, "sink": 0, "replaceSolid": true },
+    { "id": "geyser_cone", "//": "Geysirkegel (D-G37)", "generator": "geyser_cone", "variants": 5, "sink": 0, "replaceSolid": true },
+    { "id": "petrified_log", "//": "Versteinerter Stamm (D-G37)", "generator": "petrified_log", "variants": 6, "sink": 0, "replaceSolid": true },
+    { "id": "petrified_stump", "//": "Versteinerter Stumpf (D-G37)", "generator": "petrified_stump", "variants": 5, "sink": 0, "replaceSolid": true },
+    { "id": "lightning_oak", "//": "Vom Blitz gespaltene Eiche (D-G37)", "sway": -1, "generator": "lightning_oak", "variants": 2, "sink": 0, "replaceSolid": true },
+    { "id": "sleeping_giant", "//": "Schlafender Steinriese (D-G37)", "localRock": true, "localGround": true, "generator": "sleeping_giant", "variants": 2, "sink": 0, "replaceSolid": true },
+    { "id": "giant_throne", "//": "Riesenthron (D-G37)", "localRock": true, "cover": { "material": "ivy", "alt": "ivy_light", "amount": 0.35, "height": 4.0 }, "generator": "giant_throne", "variants": 3, "sink": 0, "replaceSolid": true },
+    { "id": "witch_hut", "//": "Hexenhaus im Moor (D-G37)", "icicles": 0.6, "generator": "witch_hut", "variants": 3, "sink": 0, "replaceSolid": true },
+    { "id": "dragon_bones", "//": "Drachengerippe (D-G37)", "generator": "dragon_bones", "variants": 3, "sink": 0, "replaceSolid": true }
   ]
 }

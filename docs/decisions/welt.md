@@ -889,3 +889,15 @@ Rückmeldung des Nutzers: Orte sollen nicht „wie hingesetzt“ wirken, sondern
 - **Türme, Steinkreise und alte Ruinen seltener** (`planetChance`): Bisher stand alle 800 m ein Turm, jetzt rund einer je 7 km².
 - Werkzeug `docs/history/worldgen/tools/views.cpp` findet Kamerapositionen mit freier Sicht auf Orte.
 - Kosten: Chunks und Grafikspeicher gleich. Ohne Planetenkarte sind die erzeugten Chunks bitgleich.
+
+## D-G37 Naturmonumente und märchenhafte Orte
+Seltene Blickfänge, nach Regeln verteilt und wie alle Orte eingebettet (D-G36). Modelle in `MonumentModels.cpp`, Verteilung in
+`worldgen.json` → `pointsOfInterest`:
+- **Heiße Quellen** (nur Basalt): Sinterterrassen mit blauem Becken und Algenringen, ringsum Geysirkegel (`center` = Struktur in der Feldmitte).
+- **Versteinerter Wald** (Badlands, Buntsandstein, Quadersandstein): zerbrochene Stämme und Stümpfe mit Achat-Ringen.
+- **Blitzeiche** auf Kuppen in Wiesen: gespalten, verkohlt, eine Hälfte lebt (≈ 3–4 km auseinander).
+- **Schlafender Steinriese** unter Gras und Birke (≈ 9 km), **Riesenthron** auf Gipfeln (≈ 12 km).
+- **Hexenhaus** auf Wurzeln in Moor und Urwald (≈ 7 km), **Drachengerippe** (≈ 20 km und mehr, Badlands, Hochland, Taiga, Wiese).
+- Gemeinsame Zeichenhelfer (`Masonry`, `debris`, `slab`, `selfSownTree` …) stehen in `GeneratorKit.hpp`.
+- Ohne Planetenkarte sind die erzeugten Chunks bitgleich. Szene `scenes/monuments.json`, Kameraplätze aus `tools/views.cpp`.
+- Offen: Dampf über Quellen und Geysirausbrüche (Rendering), Klang (Blubbern, Kessel), Inselberge, große Ruinen (Kloster, Aquädukt).
