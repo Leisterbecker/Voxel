@@ -487,6 +487,7 @@ void main() {
                 surfaceShare = 1.0 - fresnel;
                 through *= surfaceShare;
                 over = over * (1.0 - fresnel) + skyColor(reflect(rd, n), 0.0) * (fresnel + rainRippleSheen(n)) * (gWaterDay < 0.0 ? 1.0 : gWaterDay) + mirrored * fresnel;
+                if (gWaterDay == 0.0 && !withinChasm()) over += waterGlimmer(waterM.xz, solid ? -dir.y * dist : 10.0) * (1.0 - fresnel);
                 if (withinChasm()) over += chasmGlow() * (0.5 + 0.8 * valueNoise3(vec3((surf.xz + vec2(U.origin.xz)) * U.camPos.w * 0.02, 0.05 * U.camUp.w))) * (1.0 - fresnel);
                 over += U.sunColor.rgb * pow(max(dot(reflect(rd, n), U.sunDir.xyz), 0.0), 400.0) * 4.0 * U.sunDir.w * (gWaterDay < 0.0 ? 1.0 : gWaterDay); // glint
             }

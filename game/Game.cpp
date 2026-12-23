@@ -233,6 +233,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         waterSpecks_ = wf->value("specks", waterSpecks_);
         waterShafts_ = wf->value("shafts", waterShafts_);
         bubbles_.density = wf->value("bubbles", bubbles_.density);
+        caveGlimmer_ = wf->value("glimmer", caveGlimmer_);
     }
     if (const auto sr = rs.find("snowRelief"); sr != rs.end() && sr->is_object()) {
         renderer_.snowRelief = sr->value("strength", renderer_.snowRelief);
@@ -646,6 +647,7 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
     }
     writePortal(u, origin); // D-R24
     u.bubbleInfo.y = static_cast<float>(waterView_.flags);
+    u.bubbleInfo.w = caveGlimmer_;
     u.bubbleInfo.z = waterView_.mode > 0.0f ? waterView_.iceLight : 1.0f;
     u.taa = vec4(0.0f, 0.0f, taa_ ? 1.0f : 0.0f, 0.1f);
     for (int l = 0; l < ws.levels; ++l) {

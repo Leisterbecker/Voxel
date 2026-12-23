@@ -271,6 +271,8 @@ Der zweite Punkt der Ideensammlung (`docs/ideas/untergrund-orte.md`). Daten `cav
 - **Eis**: In Eishöhlen und Frostbasalt (`frozen`) liegen Seen unter einer festen Eisdecke, dort ohne Fluss und Wasserfall.
 - **Spiegelung** (`raymarch.comp`, `mirrorLight`): Wasser unter Tage spiegelt, was selbst leuchtet, und das Licht der Laterne. Ein zusätzlicher Strahl je
   Pixel, nur für Wasser unter Fels.
+- **Schimmer** (`waterGlimmer`, `renderer.waterFx.glimmer`): Höhlenwasser leuchtet ganz schwach blaugrün, zum Ufer hin etwas heller. Ohne ihn war jede
+  Wasserfläche außerhalb des Laternenscheins ein schwarzes Loch, Flüsse waren nicht zu erkennen.
 - Nebenbei behoben: Tropfsteinsäulen über 5,6 m Höhe brachen an der Chunkgrenze ab.
 - Werkzeug `lakecheck.cpp` (Anteil, größte Seen, undichte Stellen, Kameraplätze), Testszene `scenes/cave_lakes.json`, Bookmarks `untergrundsee`,
   `hoehlenfluss`, `eissee`. In älteren Szenen sind Kameraplätze verschoben, die sonst unter Wasser oder im Fels lägen.
