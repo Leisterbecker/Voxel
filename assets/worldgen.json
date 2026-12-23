@@ -361,7 +361,7 @@
     "cliffRange": [0.3, 2.6],
     "cliffScale": 11000,
     "cliffMax": 260,
-    "fjord": { "wall": [140, 460], "depth": [60, 260], "inlandKm": 26 },
+    "fjord": { "wall": [15, 430], "depth": [60, 260], "inlandKm": 26 },
     "islets": { "share": 0.13, "scale": 900, "height": 42 },
     "headlandScale": 2400, "stackCell": 85, "stackChance": 0.3, "duneHeight": [3, 11]
   },

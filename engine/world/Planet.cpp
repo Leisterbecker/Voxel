@@ -864,13 +864,13 @@ void PlanetMap::buildClimate(const nlohmann::json& planetDef, int seed) {
         const float pw = def.value("precipWobble", 0.9f), tw = def.value("tempWobble", 3.0f);
         for (size_t k = 0; k < N; ++k) precip_[k] *= std::max(0.2f, 1.0f + pw * np[k]), temp_[k] += tw * nt[k];
     }
+    // Rows are independent above: blur across them so the rain pattern has no streaks.
+    blurTorus(precip_, w_, h_, std::max(1, static_cast<int>(def.value("precipBlurKm", 24.0) / km)), 2);
     // Warm shallow water between tropical islands feeds showers of its own: no deserts there (D-G38).
     const float isleRain = planetDef.value("islands", nlohmann::json::object()).value("tropical", nlohmann::json::object()).value("minPrecip", 0.0f);
     if (isleRain > 0.0f && !isles_.empty())
         for (size_t k = 0; k < N; ++k)
             if (isles_[k] && temp_[k] > 18.0f) precip_[k] = std::max(precip_[k], isleRain * (0.6f + 0.4f * nBelt[k]) * isles_[k] / 255.0f * smooth(18.0f, 22.0f, temp_[k]));
-    // Rows are independent above: blur across them so the rain pattern has no streaks.
-    blurTorus(precip_, w_, h_, std::max(1, static_cast<int>(def.value("precipBlurKm", 24.0) / km)), 2);
     blurTorus(cont_, w_, h_, std::max(1, static_cast<int>(40.0 / km)), 1);
     blurTorus(tamp_, w_, h_, std::max(1, static_cast<int>(def.value("seasonBlurKm", 0.0) / km)), 1);
 }

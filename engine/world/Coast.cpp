@@ -27,9 +27,12 @@ float WorldGenerator::vnoiseTurned(double x, double z, float scale, u64 seed) {
 
 dvec2 WorldGenerator::shoreWarp(double x, double z) const {
     if (!coast_.enabled || coast_.warp <= 0.0f) return dvec2(0.0);
+    const dvec2 p = planetPosition(x, z);
+    const float near = 1.0f - smoothstep(12.0f, 30.0f, std::abs(planet_->coastDistanceKm(p.x, p.y))); // the inland keeps the map
+    if (near <= 0.0f) return dvec2(0.0);
     const float mpv = 1.0f / voxelSize_;
     // How ragged a coast is changes along it: long even stretches between broken ones.
-    const float rough = coast_.warp * (0.55f + 0.7f * smoothstep(-0.45f, 0.35f, vnoiseTurned(x, z, 38000.0f * mpv, 0xC0E0)));
+    const float rough = near * coast_.warp * (0.55f + 0.7f * smoothstep(-0.45f, 0.35f, vnoiseTurned(x, z, 38000.0f * mpv, 0xC0E0)));
     const auto axis = [&](u64 seed) {
         return rough * (1900.0f * vnoiseTurned(x, z, 7000.0f * mpv, seed) + 950.0f * vnoiseTurned(x, z, 2200.0f * mpv, seed + 1) + 330.0f * vnoiseTurned(x, z, 720.0f * mpv, seed + 2));
     };
@@ -98,10 +101,14 @@ float WorldGenerator::drownValleys(const Raw& r, float h) const {
     // Stretches the ice did not scour stay dry: necks of land that turn the network into arms with an end.
     along *= smoothstep(-0.42f, -0.12f, vnoiseTurned(r.x, r.z, 6500.0f * mpv, 0xF115) + 0.4f * smoothstep(-3.0f, 0.0f, r.coast));
     if (along <= 0.0f) return h;
-    const float u = std::min(std::abs(r.massif) / relief_.noiseRange, 1.0f);
+    if (std::abs(r.massif) > 0.75f * relief_.noiseRange) return h;
+    // Coves, ledges and buttresses along the shore instead of a smooth canal.
+    const float u = std::max(std::abs(r.massif) / relief_.noiseRange + 0.034f * vnoiseTurned(r.x, r.z, 640.0f * mpv, 0xF11B) +
+                             0.017f * vnoiseTurned(r.x, r.z, 210.0f * mpv, 0xF11C) + 0.007f * vnoiseTurned(r.x, r.z, 60.0f * mpv, 0xF11D), 0.0f);
     const float w = 0.1f + 0.055f * vnoiseTurned(r.x, r.z, 4500.0f * mpv, 0xF10E) + 0.015f * vnoiseTurned(r.x, r.z, 900.0f * mpv, 0xF114); // wide pools and narrows
-    if (u >= w * 2.2f) return h;
-    const float across = 1.0f - smoothstep(w * 0.55f, w * 2.2f, u);
+    const float rim = w * (4.3f + 2.4f * vnoiseTurned(r.x, r.z, 2600.0f * mpv, 0xF11A)); // steep here, a gentle flank there
+    if (u >= rim) return h;
+    const float across = 1.0f - smoothstep(w * 0.55f, rim, u);
     const float depth = glm::mix(p.fjordDepth.x, p.fjordDepth.y, std::clamp(0.5f + 0.6f * vnoise(r.x, r.z, 7000.0f * mpv, 0xF10F), 0.0f, 1.0f)) * along;
     return std::min(h, glm::mix(h, seaLevel_ - depth * mpv, across * along));
 }
@@ -187,20 +194,27 @@ float WorldGenerator::coastHeight(double x, double z, float h, const Raw& r) con
         }
         return seaLevel_ - depth * mpv;
     }
-    const bool walls = r.fjord > 0.0f && u < 1300.0f;
+    const bool walls = r.fjord > 0.2f && u < 1300.0f && r.coast > -1.35f * coast_.fjordInland;
     if (!walls && islet <= 0.0f && (u > 2.0f * coast_.cliffMax + 60.0f || r.coast < -8.0f || (r.rock.seaCliff <= 0.0f && r.rock.dunes <= 0.0f))) return h;
     const CoastForm f = coastForm(x, z, r);
     const float near = smoothstep(-3.0f - 0.02f * f.cliff, -1.6f - 0.008f * f.cliff, r.coast); // no cliffs around low ground far inland
     float v = u;
     if (islet > 0.0f && f.cay > 0.0f) v = glm::mix(u, std::min(u, 1.5f + 0.13f * u), f.cay); // cays: a few meters of sand
     if (walls) {
-        // Fjord walls: the land gains hundreds of meters over the first steps above the water; the gain is used up by
-        // the high ground behind. Terraces and ribs keep the face from being one smooth slab.
-        const float wall = r.fjord * glm::mix(coast_.fjordWall.x, coast_.fjordWall.y, std::clamp(0.5f + 0.75f * vnoise(x, z, 4200.0f * mpv, 0xF111), 0.0f, 1.0f));
-        const float rib = 9.0f * vnoise(x, z, 130.0f * mpv, 0xF112) + 4.0f * vnoise(x, z, 38.0f * mpv, 0xF113);
-        const float at = std::max(u + rib * smoothstep(2.0f, 20.0f, u), 0.0f);
-        const float part = 0.62f * smoothstep(1.5f, 42.0f, at) + 0.38f * smoothstep(52.0f, 100.0f, at);
-        v += wall * part * (1.0f - smoothstep(260.0f, 1250.0f, u));
+        // Fjord walls: the land gains up to hundreds of meters over the first steps above the water; the gain is used up
+        // by the high ground behind. Sheer faces take turns with slopes that carry forest; buttresses and gullies stand
+        // out of the face, terraces interrupt it, and here and there a strip of shore lies at its foot.
+        const float s1 = vnoiseTurned(x, z, 1900.0f * mpv, 0xF111) + 0.4f * vnoiseTurned(x, z, 600.0f * mpv, 0xF116);
+        const float wall = smoothstep(0.2f, 0.7f, r.fjord) * smoothstep(-1.35f * coast_.fjordInland, -0.6f * coast_.fjordInland, r.coast) * glm::mix(coast_.fjordWall.x, coast_.fjordWall.y, smoothstep(-0.5f, 0.8f, s1));
+        float part = 1.0f;
+        if (u < 290.0f) { // above, the wall is climbed
+            const float rib = 26.0f * vnoiseTurned(x, z, 360.0f * mpv, 0xF112) + 13.0f * vnoiseTurned(x, z, 120.0f * mpv, 0xF113) + 5.0f * vnoiseTurned(x, z, 34.0f * mpv, 0xF117);
+            const float strip = 20.0f * smoothstep(0.0f, 0.55f, vnoiseTurned(x, z, 850.0f * mpv, 0xF118));
+            const float at = u - strip + rib * smoothstep(1.0f, 30.0f, u);
+            const float mid = 78.0f + 30.0f * vnoiseTurned(x, z, 1300.0f * mpv, 0xF119);
+            part = 0.45f * smoothstep(1.5f, 34.0f, at) + 0.33f * smoothstep(mid, mid + 34.0f, at) + 0.22f * smoothstep(mid + 70.0f, mid + 130.0f, at);
+        }
+        v += wall * part * (1.0f - smoothstep(300.0f, 1250.0f, u));
     }
     if (f.dunes > 0.0f && u < 16.0f) {
         // Flat shore: a broad beach, then ridges of blown sand roughly along the shore, then the old land.
