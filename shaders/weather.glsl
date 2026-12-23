@@ -132,6 +132,18 @@ float snowPattern(vec2 xz, float cover) {
     return smoothstep(-0.08, 0.08, cover * 1.2 - 1.0 + n);
 }
 
+// Cold air out of a portal (D-R25): 0..1 at a world point, strongest at the rim of the opening, with a ragged border.
+float portalFrostAt(vec3 worldM) {
+    if (U.portalPos.w <= 0.0) return 0.0;
+    vec3 p = worldM - (U.portalPos.xyz + vec3(U.origin.xyz)) * U.camPos.w;
+    if (dot(p, p) > 40.0) return 0.0;
+    vec2 hs = U.portalAxis.zw * U.camPos.w;
+    float side = dot(p.xz, vec2(-U.portalAxis.y, U.portalAxis.x)), ahead = dot(p.xz, U.portalAxis.xy);
+    float d = length(vec3(max(abs(side) - hs.x, 0.0), max(abs(p.y) - hs.y, 0.0), 0.34 * ahead));
+    float n = valueNoise3(p * 3.1) * 0.6 + valueNoise3(p * 9.0) * 0.4; // -1..1
+    return U.portalPos.w * (1.0 - smoothstep(0.02, 0.85, d + 0.3 * n));
+}
+
 struct SurfaceWeather {
     float wet;    // 0..1
     float snow;   // 0..1
@@ -148,7 +160,7 @@ SurfaceWeather surfaceWeather(vec3 worldM, vec3 n, uint flags, float voxelM) {
     // Snow cover: the weather's, and above the snow line of the last days the ground keeps snow (D-W9).
     float cover = max(A.weather.w, smoothstep(A.climate.x, A.climate.x + A.climate.y, worldM.y) * A.climate.z);
     float frost = frostAt(worldM.y).z;
-    if ((U.flags.x & FEATURE_WEATHER) == 0u || wetness + cover + frost < 1e-3) return s;
+    if ((U.flags.x & FEATURE_WEATHER) == 0u || wetness + cover + frost + U.portalPos.w < 1e-3) return s;
     if ((flags & (MAT_LIQUID | MAT_EMISSIVE)) != 0u || n.y < -0.5) return s;
     bool up = n.y > 0.5;
     // Side faces sample the map just in front of the face (the column above them is their own voxel).
@@ -178,6 +190,12 @@ SurfaceWeather surfaceWeather(vec3 worldM, vec3 n, uint flags, float voxelM) {
         bool ice = (flags & (MAT_FREEZES | MAT_FLOWS)) != 0u; // little on a smooth sheet
         float share = (flags & MAT_PLANT) != 0u ? 0.8 : ice ? 0.2 : up ? 0.45 : 0.2;
         s.frost = clamp(frost * share * mix(0.2, 1.0, e) * (0.6 + 0.6 * h), 0.0, 1.0) * (1.0 - s.snow);
+    }
+    float draught = (flags & (MAT_LIQUID | MAT_EMISSIVE)) == 0u ? portalFrostAt(worldM) : 0.0;
+    if (draught > 0.0) { // beside an open portal into the cold (D-R25): rime, and a dusting of the snow blown through
+        float h = hashF(ivec3(floor((worldM - n * (0.5 * voxelM)) / voxelM)) + ivec3(17, 0, 0));
+        if (up && (flags & MAT_PLANT) == 0u) s.snow = max(s.snow, snowPattern(worldM.xz, 0.9 * draught));
+        s.frost = max(s.frost, clamp(draught * (0.55 + 0.6 * h), 0.0, 0.95) * (1.0 - s.snow));
     }
     s.wet = wetness * e * (up ? 1.0 : 0.75) * (1.0 - s.snow) * (1.0 - s.frost);
     if (up && (flags & MAT_PLANT) == 0u && A.surfaceWet.y > 0.0) {
