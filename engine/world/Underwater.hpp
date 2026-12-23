@@ -90,6 +90,7 @@ struct UnderwaterDef {
         float clusterScale = 0.0f, clump = 0.0f; // voxels; groups and gaps like vegetation clusters
         float steepMax = 1e30f;        // only on gentler bed
         int reef = 0;                  // D-U7: +1 only on patch reefs, -1 only beside them (sand), 0 anywhere
+        float tempMax = 1e30f;         // D-U13: only where the sea temperature is at most this (deg C), e.g. drift ice
         u64 seed = 0;
     };
     std::vector<Flora> flora;

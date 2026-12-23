@@ -1,5 +1,5 @@
 {
-  "//": "Eismeer E6 (D-U12): polarer Felsgrund und Schlick, gestrandeter Eisberg, Wrack ≈ 450 km NW vom Start (Wasser −2 °C). Orte wandern mit dem Planetenumbau von worldgen.",
+  "//": "Eismeer E6 (D-U12): polarer Felsgrund und Schlick, gestrandeter Eisberg, Wrack ≈ 450 km NW vom Start (Wasser −2 °C). Orte wandern mit dem Planetenumbau von worldgen. Treibeis (D-U13): Schollen und treibender Eisberg 4,7 km weiter südlich.",
   "size": [
     960,
     540
@@ -67,6 +67,30 @@
       "look": [
         90,
         -12
+      ]
+    },
+    {
+      "name": "treibeis",
+      "pos": [
+        -404027.0,
+        10.0,
+        -218630.0
+      ],
+      "look": [
+        0,
+        -8
+      ]
+    },
+    {
+      "name": "treibeis_unter",
+      "pos": [
+        -404027.0,
+        -13.0,
+        -218658.0
+      ],
+      "look": [
+        0,
+        10
       ]
     }
   ]

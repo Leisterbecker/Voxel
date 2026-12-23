@@ -210,3 +210,13 @@ Wasser `polar` (klar, blaugrün). Modelle in `UnderwaterDeep.cpp`; Testszene `sc
 mit dem Planetenumbau D-G38); `warmfind.cpp T n cold` sucht kalte Küsten.
 Nicht bei underwater: Packeis und Eisschollen an der Oberfläche (Meereis im Wetter, D-W25 kennt bisher Seen),
 Eisalgen an der Unterseite des Eises (rendering, D-R23 „Eis von unten“) – Wunsch im Status-Issue.
+
+## D-U13 – Treibeis: Eisschollen und treibende Eisberge
+Wunsch des Nutzers (23.12.): Eisberge und Schollen auf dem Eismeer. Feste Modelle auf der Wasseroberfläche (`onWater`,
+y = 0 ist die Oberfläche): **Eisschollen** (`uw_ice_floes`: ein Feld aus 3–7 eckigen, flachen Schollen, 0,2–0,4 m dick,
+verschneit, manchmal mit Presseisrücken) in der Ebene `large` (sichtbar bis Ebene 5), in großen Feldern (`cluster` 120 m,
+`clump` 0,92); **treibende Eisberge** (`uw_drift_iceberg`: etwa ein Viertel über dem Wasser mit Tafel und Zinnen, darunter
+ein breiter Kiel bis 17 m tief, die breiteste Stelle an der Wasserlinie; nur über ≥ 25 m Wasser; Fundort „Treibender
+Eisberg“). Neu je Flora-Eintrag: `temperatureMax` (°C) – Treibeis nur, wo das Meer höchstens −1 °C hat, auch über
+Hang und Tiefsee. Jahreszeitliches Meereis (Zufrieren, Tauen, Tragfähigkeit) bleibt bei weather (D-W25); diese Stücke
+sind immer da. Testszene `scenes/polar.json` (`treibeis`, `treibeis_unter`).
