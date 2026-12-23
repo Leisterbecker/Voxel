@@ -6,7 +6,7 @@
     { "name": "blasenhoehle", "pos": [219.95, -46.3, 64.85], "look": [-90, 4] },
     { "name": "einsturzkessel", "pos": [46.85, 147.4, -59.85], "look": [0, 24] },
     { "name": "felsnadelwald", "pos": [407.25, 105.2, 54.25], "look": [45, 4] },
-    { "name": "kathedrale", "pos": [-366.35, 106.9, 385.75], "look": [67, 4] },
+    { "name": "kathedrale", "pos": [-365.35, 104.8, 387.75], "look": [67, 4] },
     { "name": "kluftnetz", "pos": [370.45, 184.2, -404.25], "look": [-90, 24] },
     { "name": "labyrinth", "pos": [233.55, 191.3, -72.55], "look": [0, 4] },
     { "name": "lavaroehre", "pos": [-73.35, 28.6, 340.25], "look": [-158, 4] },

@@ -1039,7 +1039,7 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
     for (int g = level <= 1 ? 0 : 1; g < 2; ++g) {
         const Grid& grid = grids[g];
         // Sample heights on a global raster of 2 voxels, so every chunk finds the same floors.
-        const i64 y0 = floorDiv(origin.y - grid.reach - 4, static_cast<i64>(2)) * 2;
+        const i64 y0 = floorDiv(origin.y - grid.reach - grid.gap - 4, static_cast<i64>(2)) * 2; // columns reach further up
         const i64 y1 = origin.y + extent + grid.reach + grid.gap + 4;
         const int n = static_cast<int>((y1 - y0) / 2) + 1;
         for (auto* v : {&xs, &ys, &zs}) v->resize(n);
@@ -1095,28 +1095,35 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
                     if (air[i] == 2 && air[i - 1] == 0 && pools_.enabled) { // lake bed
                         const double y = ys[i] - 1.0;
                         const u64 h = hashCombine(cellHash, 0x3A7Eull + static_cast<u64>(static_cast<i64>(y)));
-                        const CaveFeature* f = y < origin.y - grid.reach || y > origin.y + extent + grid.reach || cavePick(cand, nc, dvec3(x, ys[i], z), ua[i], ub[i], uc[i], c.rawHeight - static_cast<float>(ys[i]), c.biome).liquid != pools_.water
-                                                   ? nullptr : pickFeature(pools_.features[g], hashToFloat(hashCombine(h, 3)));
+                        if (y > origin.y + extent + grid.reach) continue;
+                        const CavePick k = cavePick(cand, nc, dvec3(x, ys[i], z), ua[i], ub[i], uc[i], c.rawHeight - static_cast<float>(ys[i]), c.biome);
+                        if (k.liquid != pools_.water) continue;
+                        const CaveFeature* f = pickFeature(pools_.looks[k.look].features[g], hashToFloat(hashCombine(h, 3)));
+                        if (!f || (y < origin.y - grid.reach && f->type != CaveFeature::Type::Column)) continue;
                         int free = 0;
                         while (i + free < n && air[i + free] == 2) ++free;
-                        if (f) draw(*f, dvec3(x, y, z), vec3(0, 1, 0), 2.0f * static_cast<float>(free) + 6.0f, false, 1.6f, h, i);
+                        if (f->type == CaveFeature::Type::Column) { // through the water up to the ceiling
+                            while (i + free < n && air[i + free] != 0) ++free;
+                            draw(*f, dvec3(x, y, z), vec3(0, 1, 0), 2.0f * static_cast<float>(free), i + free < n && 2 * free <= grid.reach + grid.gap, 1.6f, h, i);
+                        } else
+                            draw(*f, dvec3(x, y, z), vec3(0, 1, 0), 2.0f * static_cast<float>(free) + 6.0f, false, 1.6f, h, i);
                         continue;
                     }
                     const bool floor = air[i] == 1 && air[i - 1] == 0, ceiling = air[i] == 0 && air[i - 1] == 1;
                     if (!floor && !ceiling) continue;
                     const double y = floor ? ys[i] - 1.0 : ys[i - 1] + 1.0;
-                    if (y < origin.y - grid.reach || y > origin.y + extent + grid.reach) continue;
+                    if (y < origin.y - grid.reach - grid.gap || y > origin.y + extent + grid.reach) continue;
                     const Mood mood = moodAt(dvec3(x, y, z), biome[floor ? i : i - 1]);
                     const u64 h = hashCombine(cellHash, static_cast<u64>(static_cast<i64>(y)));
                     const CaveFeature* f = ceiling ? skyGrowth(forms, g, dvec3(x, y, z), hashToFloat(hashCombine(h, 0x5C1E))) : nullptr;
                     const float power = f ? 1.0f : mood.sizePower; // a sky is bold
                     if (!f) f = pickFeature(mood.room->features[g][ceiling ? 1 : 0], hashToFloat(hashCombine(h, 3)) / mood.density);
-                    if (!f) continue;
+                    if (!f || (y < origin.y - grid.reach && f->type != CaveFeature::Type::Column)) continue;
                     // Free height at the anchor (voxels, capped): shapes never grow through the other side.
                     int free = 0;
                     if (floor) while (i + free < n && air[i + free] == 1) ++free;
                     else while (i - 1 - free >= 0 && air[i - 1 - free] == 1) ++free;
-                    const bool closed = floor ? i + free < n : i - 1 - free >= 0;
+                    const bool closed = (floor ? i + free < n : i - 1 - free >= 0) && 2 * free <= grid.reach + grid.gap;
                     if (!places.empty() && floor && occupied(dvec3(x, y, z), g == 0 ? 0.0f : 14.0f)) continue;
                     draw(*f, dvec3(x, y, z), vec3(0.0f, ceiling ? -1.0f : 1.0f, 0.0f), 2.0f * static_cast<float>(free), closed, power, h, i);
                 }

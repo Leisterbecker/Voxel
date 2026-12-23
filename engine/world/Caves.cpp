@@ -303,7 +303,8 @@ int WorldGenerator::regionCandidates(dvec3 lo, dvec3 hi, CaveRegion* out, int ma
         const u64 g = hash3(floorDiv(cx, w), cy, floorDiv(cz, w), static_cast<u64>(seed_) ^ 0x3A7E4ull);
         const float at = static_cast<float>(std::floor((static_cast<double>(cy) + 0.3 + 0.4 * hashToFloat(g)) * regionSize_.y));
         if (at > col.low - pools_.depth || (belt_.enabled && at < col.beltTop + pools_.aboveBelt)) continue;
-        if (hashToFloat(hashCombine(g, 1)) < pools_.share * pools_.climate[r.climate] && hashToFloat(hashCombine(r.hash, 0x3A7E)) < pools_.chance) r.lavaY = at, r.pool = pools_.water;
+        if (hashToFloat(hashCombine(g, 1)) < pools_.share * pools_.climate[r.climate] && hashToFloat(hashCombine(r.hash, 0x3A7E)) < pools_.chance)
+            r.lavaY = at, r.pool = pools_.water, r.look = lakeLook(hashCombine(g, 2));
     }
     return n;
 }
@@ -648,16 +649,17 @@ bool WorldGenerator::paintCaves(MaterialId* ws, u8* ug, int level, i64vec3 origi
         // Lake beds and shores (D-H14).
         if (pools_.enabled) {
             float below = -1e9f; // voxels below the level of the lake here
+            size_t look = 0;
             double best = 1e300;
             for (int i = 0; i < c.regionCount; ++i) {
                 const dvec3 d = c.regions[i].q - dvec3(p) / regionSize_;
-                if (const double d2 = glm::dot(d, d); d2 < best) best = d2, below = c.regions[i].pool == pools_.water ? c.regions[i].lavaY - static_cast<float>(p.y) : -1e9f;
+                if (const double d2 = glm::dot(d, d); d2 < best) best = d2, below = c.regions[i].pool == pools_.water ? c.regions[i].lavaY - static_cast<float>(p.y) : -1e9f, look = c.regions[i].look;
             }
             const vec3 q(dvec3(p.x & 0xFFFFF, p.y & 0xFFFFF, p.z & 0xFFFFF));
             const float n = valueNoise3(q * 0.045f, 0x3A7F);
             if (above && below > -3.0f - 4.0f * n && below < 1e8f) {
                 const bool deep = below > 5.0f + 4.0f * n;
-                m = valueNoise3(q * 0.11f, 0x3A80) > 0.2f ? pools_.bed[deep ? 1 : 3] : pools_.bed[deep ? 0 : 2];
+                m = pools_.looks[look].bed[(deep ? 0 : 2) + (valueNoise3(q * 0.11f, 0x3A80) > 0.2f ? 1 : 0)];
             }
         }
         if (underground_[biome].liquid != AIR) {
@@ -670,7 +672,7 @@ bool WorldGenerator::paintCaves(MaterialId* ws, u8* ug, int level, i64vec3 origi
         }
         for (int i = 0; i < c.streamCount; ++i)
             if (const float d = -lavaStream(*c.streams[i], dvec3(p) + 0.5); d < 12.0f && c.streams[i]->type == CaveForm::Type::Canyon) {
-                if (above && d < 5.0f) m = pools_.bed[valueNoise3(vec3(dvec3(p.x & 0xFFFFF, p.y & 0xFFFFF, p.z & 0xFFFFF)) * 0.11f, 0x3A80) > 0.2f ? 3 : 2];
+                if (above && d < 5.0f) m = pools_.looks[0].bed[valueNoise3(vec3(dvec3(p.x & 0xFFFFF, p.y & 0xFFFFF, p.z & 0xFFFFF)) * 0.11f, 0x3A80) > 0.2f ? 3 : 2];
             } else if (d < 12.0f) rise = std::min(rise, d);
         if (rise < 16.0f) {
             const vec3 q(dvec3(p.x & 0xFFFFF, p.y & 0xFFFFF, p.z & 0xFFFFF));

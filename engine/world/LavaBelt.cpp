@@ -172,6 +172,7 @@ WorldGenerator::RegionColumn WorldGenerator::regionColumn(i64 cx, i64 cz) const 
 // Lava stands level (D-H10): where the region of a lake meets one without lava or with another level, a bank of rock holds it.
 // q = warped position in cell units, as nearestRegion sees it.
 bool WorldGenerator::lavaBank(const CaveRegion* cand, int n, const CaveRegion& own, dvec3 q, dvec3 p) const {
+    if (own.pool != AIR && own.pool == pools_.water && lakeGround(own.lavaY, p)) return true;
     const dvec3 d0 = q - own.q;
     const double own2 = glm::dot(d0, d0);
     double near = 1e9;
