@@ -53,6 +53,9 @@ struct UnderwaterDef {
         // only occur on mid-ocean ridges (diverging plate borders of the planet map).
         float depthMin = -1e30f, depthMax = 1e30f, depthFade = 300.0f;
         bool ridgeOnly = false;
+        // Polar sea (D-U12): furrows ploughed by grounded icebergs (long grooves, voxels deep, along a slowly turning
+        // direction).
+        float scour = 0.0f, scourScale = 300.0f, scourWidth = 0.1f;
         // Fringing reef (Saumriff): the bed shallower than `fringeEdge` is built up to a reef flat at `fringeCrest`
         // (a shallow moat behind the crest), dropping at `fringeWall` times the slope back to the old bed; grooves
         // (ridged noise) cut sand channels into the edge. Voxels.

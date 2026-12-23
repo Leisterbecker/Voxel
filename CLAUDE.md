@@ -52,7 +52,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Fundorte `underwaterFindsNear` D-U6, Testszene `scenes/wrecks.json`; warmes Meer nach Wassertemperatur:
                  Saumriff, Lagune, Korallengarten, Korallen `UnderwaterReef.cpp` D-U7, Testszene `scenes/reef.json`;
                  versunkene Portalschreine `UnderwaterShrines.cpp` D-U9; Tiefsee nach Grundtiefe: Hang, Kaltwasserkorallen,
-                 Tiefseeebene, Schlotfelder, Leuchtwesen `UnderwaterDeep.cpp` D-U10, Testszene `scenes/deep.json`)
+                 Tiefseeebene, Schlotfelder, Leuchtwesen `UnderwaterDeep.cpp` D-U10, Testszene `scenes/deep.json`; Eismeer unter ≈ 2 °C
+                 mit Eisbergfurchen und gestrandeten Eisbergen D-U12, Testszene `scenes/polar.json`)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe

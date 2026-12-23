@@ -1,0 +1,73 @@
+{
+  "//": "Eismeer E6 (D-U12): polarer Felsgrund und Schlick, gestrandeter Eisberg, Wrack ≈ 450 km NW vom Start (Wasser −2 °C). Orte wandern mit dem Planetenumbau von worldgen.",
+  "size": [
+    960,
+    540
+  ],
+  "defaults": {
+    "hour": 12,
+    "debugView": 0
+  },
+  "shots": [
+    {
+      "name": "eisfels",
+      "pos": [
+        -403400.0,
+        -20.0,
+        -214000.0
+      ],
+      "look": [
+        90,
+        -15
+      ]
+    },
+    {
+      "name": "eisschlick",
+      "pos": [
+        -401050.0,
+        -21.3,
+        -214000.0
+      ],
+      "look": [
+        90,
+        -20
+      ]
+    },
+    {
+      "name": "eisberg",
+      "pos": [
+        -402535.0,
+        1.5,
+        -209860.7
+      ],
+      "look": [
+        90,
+        6
+      ]
+    },
+    {
+      "name": "eisberg_unter",
+      "pos": [
+        -402514.0,
+        -8.5,
+        -209860.7
+      ],
+      "look": [
+        90,
+        2
+      ]
+    },
+    {
+      "name": "eiswrack",
+      "pos": [
+        -401028.0,
+        -16.0,
+        -210194.1
+      ],
+      "look": [
+        90,
+        -12
+      ]
+    }
+  ]
+}

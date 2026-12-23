@@ -277,12 +277,69 @@ VoxelModel tripodFish(Ctx& c) {
     return b.build();
 }
 
+// Brittle stars (Schlangensterne, D-U12): carpets of small discs with five thin, wavy arms, packed on polar mud.
+VoxelModel brittleStars(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId a = c.mat("material", "brittle_star"), b2 = c.mat("materialAlt", "brittle_star_alt");
+    const float spread = c.lenRange("radius", 5.0f, 9.0f);
+    const int ext = static_cast<int>(spread) + 4;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 2, ext + 1}, c.scale);
+    for (int i = static_cast<int>(spread * spread * 0.25f); i > 0; --i) {
+        const vec2 p(rng.range(-spread, spread), rng.range(-spread, spread));
+        if (glm::length(p) > spread) continue;
+        const MaterialId m = rng.chance(0.3f) ? b2 : a;
+        b.setIfAir({static_cast<int>(std::floor(p.x)), 0, static_cast<int>(std::floor(p.y))}, m);
+        const float a0 = rng.range(0.0f, 2.0f * PI);
+        for (int k = 0; k < 5; ++k) {
+            const float ang = a0 + k * 2.0f * PI / 5.0f, curl = rng.range(-0.4f, 0.4f);
+            vec2 q = p;
+            for (int s = 0; s < 3; ++s) {
+                q += vec2(std::cos(ang + curl * s), std::sin(ang + curl * s)) * 0.9f;
+                b.setIfAir({static_cast<int>(std::floor(q.x)), 0, static_cast<int>(std::floor(q.y))}, m);
+            }
+        }
+    }
+    return b.build();
+}
+
+// Grounded iceberg (gestrandeter Eisberg, D-U12): a blocky mass of old blue ice sitting on the bed in shallow polar
+// water and rising above the surface (placed with "emerge"), its foot undercut and fluted by the water.
+VoxelModel groundedIceberg(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId ice = c.mat("material", "ice"), deep = c.mat("materialAlt", "ice_deep"), snowTop = c.mat("top", "firn");
+    const float r = c.lenRange("radius", 45.0f, 65.0f), h = c.lenRange("height", 150.0f, 200.0f);
+    const int ext = static_cast<int>(r * 1.3f) + 6;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, static_cast<int>(h * 1.2f) + 6, ext + 1}, c.scale);
+    // A pile of noisy ice lumps: wide in the middle, narrower at the foot (undercut by the water), uneven at the top.
+    for (int i = rng.rangeInt(6, 10); i > 0; --i) {
+        const float t = rng.range(0.1f, 0.85f);
+        const float rr = r * rng.range(0.45f, 0.8f) * (1.0f - 0.5f * std::abs(t - 0.5f));
+        const vec3 ctr(rng.range(-0.35f, 0.35f) * r, t * h, rng.range(-0.35f, 0.35f) * r);
+        b.blob(ctr, vec3(rr, rng.range(0.25f, 0.45f) * h, rr * rng.range(0.7f, 1.1f)), rng.chance(0.35f) ? deep : ice, 0.3f, 0.06f,
+               rng.next(), false, 0.0f, deep, 0.05f, -2.0f);
+    }
+    // Flat, snowy table on part of the top; the tallest lumps stay as pinnacles.
+    const float table = h * rng.range(0.8f, 0.95f);
+    b.edit(vec3(-ext, table, -ext), vec3(ext, h * 1.2f + 4.0f, ext), [&](vec3 q, MaterialId m) -> MaterialId {
+        if (m == AIR) return m;
+        return (q.x + q.z * 0.5f) > 0.0f ? AIR : m;
+    });
+    for (int z = -ext; z <= ext; ++z) // snow crust on every top face
+        for (int x = -ext; x <= ext; ++x) {
+            int y = static_cast<int>(h * 1.2f) + 4;
+            while (y > 0 && b.get({x, y, z}) == AIR) --y;
+            if (y > h * 0.4f) b.set({x, y, z}, snowTop);
+        }
+    return b.build();
+}
+
 using GenFn = VoxelModel (*)(Ctx&);
 const std::unordered_map<std::string, GenFn>& registry() {
     static const std::unordered_map<std::string, GenFn> r = {
         {"uw_glass_sponges", glassSponges}, {"uw_sea_lilies", seaLilies},   {"uw_black_smoker", blackSmoker},
         {"uw_whale_fall", whaleFall},       {"uw_glow_jellies", glowJellies},   {"uw_giant_isopods", giantIsopods},
-        {"uw_sea_spiders", seaSpiders},     {"uw_tripod_fish", tripodFish},
+        {"uw_sea_spiders", seaSpiders},     {"uw_tripod_fish", tripodFish},     {"uw_brittle_stars", brittleStars},
+        {"uw_grounded_iceberg", groundedIceberg},
     };
     return r;
 }
