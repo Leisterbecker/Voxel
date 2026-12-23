@@ -2,6 +2,7 @@
 #include "Bubbles.hpp"
 #include "AssetWatcher.hpp"
 #include "Console.hpp"
+#include "Daylight.hpp"
 #include "DevData.hpp"
 #include "MapView.hpp"
 #include "UserSettings.hpp"
@@ -212,6 +213,8 @@ private:
     vec2 litShareRange_{0.02f, 0.2f};     // automated screenshots: frames to accumulate before capture
     int debugView_ = 0;
     bool lanternAuto_ = true;
+    float lanternDaylight_ = 0.08f; // by day the lantern is lit below this share of open directions (D-H16)
+    Daylight daylight_;
     bool taa_ = true;        // temporal anti-aliasing (also cross-fades the LOD band)
     float lodBand_ = 0.25f;  // dithered LOD transition band, fraction of the region radius
     bool lodRegions_ = true; // switch LOD levels at ellipsoids around the camera instead of at the box faces

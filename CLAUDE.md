@@ -275,6 +275,7 @@ assets/          JSON-Daten (siehe README)
 * Höhlenlicht (D-R16): Unter Tage steigt die Grenze der Augenanpassung mit dem Bildanteil, den mehr als die Laterne
   beleuchtet (`E.litShare` aus `exposure.comp`, `renderer.autoExposure.litShare`/`darkMax`); leuchtende Flüssigkeiten (Lava) sind
   optisch fest (`opticalFlags`). `stats` zeigt die Werte, `fill x y z r material` setzt Testlicht.
+  Laterne am Tag: unter 3 m Tiefe oder wo kaum eine Richtung ins Freie führt (`game/Daylight.*`, `render.lanternDaylight`, D-H16).
 * Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Licht (akkumuliert, ohne
   Albedo), 6 AO, 7 Laterne, 8 Wind.
 

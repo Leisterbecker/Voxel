@@ -642,6 +642,8 @@ void Game::registerCommands() {
     c.bindFloat("aurora.brightness", "Polarlicht: Helligkeit", sky_.auroraSettings.brightness, 0.0f, 1.0f);
     c.bindFloat("render.animTime", "Animationszeit von Himmel und Wolken in s (-1 = echte Zeit; Skripte: 0)", animTime_, -1.0f, 1e6f);
     c.bindBool("render.lanternAuto", "Laterne automatisch (Nacht, Hoehlen)", lanternAuto_);
+    c.bindFloat("render.lanternDaylight", "Laterne am Tag: an, wenn weniger als dieser Anteil der Richtungen ins Freie fuehrt (0 = nur nach Tiefe)",
+                lanternDaylight_, 0.0f, 0.5f);
     c.bindInt("debug.view", "Debug-Ansicht (0 normal, 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Himmel, 6 AO, 7 Laterne, 8 Wind)",
               debugView_, 0, 8);
     c.bindBool("ui.show", "Oberflaeche (F1)", showUi_);
