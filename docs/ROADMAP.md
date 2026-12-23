@@ -66,7 +66,8 @@
 - [x] Altes Licht und graue Wolken nach einem Uhrzeitsprung behoben (D-R22)
 - [x] Luftblasen unter Wasser und Eis von unten (D-R23)
 - [x] Portalschreine: Blick auf das Gelände am Ziel, Warp der Reise (D-R24)
-- [ ] Portalschreine: Live-Ansicht aus groben Ebenen, Reif und Schneetreiben am Rahmen (`docs/ideas/portalschreine.md`)
+- [x] Portalschreine: Reif, Schneeflocken und Bodennebel an Portalen in die Kälte (D-R25)
+- [ ] Portalschreine: Live-Ansicht aus groben Ebenen (`docs/ideas/portalschreine.md`)
 - [ ] Unterwassersicht weiter: Tropfen nach dem Auftauchen, Tiefe und Biolumineszenz (`docs/UNDERWATER.md`)
 - [ ] Wind in Sträuchern/Laub (Vegetations-Instanzen, Rendering + Welt) und Wegdrücken beim Durchlaufen
       (Interaktionskarte, Wetter), animiertes Wasser, Wasserfälle

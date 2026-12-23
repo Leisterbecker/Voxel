@@ -323,6 +323,7 @@ private:
         std::unordered_map<std::string, std::string> choice; // last journey from each shrine
         float open = 0.0f;                     // 0 closed .. 1 clear view
         bool enabled = true;
+        bool sunken = false;                   // `from` stands under water: no draught there
         float cold = 1.0f;                     // rime and flakes at portals into the frost (D-R25), 0 = off
         float warpTest = -1.0f;                // >= 0: warp of the journey held at this strength (tests)
     } portalView_;
