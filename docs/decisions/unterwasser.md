@@ -162,7 +162,7 @@ acht in gehashter Reihenfolge) – wer eine Meeresregion abtaucht, findet den We
 Kandidaten je Zelle ebenfalls, weil jede Spalte jeder Ebene fragt); Schrein und Truhe werden in `collectPlacements`
 gestempelt (`addUnderwaterShrines`, bis Ebene 5). In `Game::initShrines` als Quelle „underwater“ mit `reachable = false`
 und `model = ""` – sichtbar, erweckbar erst mit der späteren Tauchfähigkeit. Chunks außerhalb der Schrein- und
-Truhenplätze bleiben bitgleich (`uwhash`, `seahash`). Testszene `scenes/shrines_underwater.json`, Bookmark `tangfurt`.
+Truhenplätze bleiben bitgleich (`uwhash`, `seahash`). Testszene `scenes/shrines_underwater.json`, Bookmark `tangfurt` (seit D-G38 Schrein der Gezeitenbank, Bookmark `gezeitenbank`).
 
 ## D-U10 – Tiefsee: Hang, Kaltwasserkorallen, Tiefseeebene, Schlotfelder, Biolumineszenz
 Hinter dem Schelf (D-G34, ≈ 45 km vor der Küste, 130 m) fällt der Kontinentalhang auf ≈ 2400 m, dahinter liegt die

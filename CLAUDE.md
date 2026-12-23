@@ -148,13 +148,16 @@ assets/          JSON-Daten (siehe README)
   (`pad`, `padBlend`, `padGrass`) und Ausrichtung (`face`: `downhill`/`open`); Testszene `scenes/homesteads.json`.
 * **Planetenkarte** (D-G17, `engine/world/Planet.*`, `worldgen.json` → `planet`): Torus 5000 km, 2-km-Zellen, Plattentektonik
   → Grundhöhe, Breite, Startregion. Seit D-G19 steht die Welt darauf: Grundhöhe aus `elevationAt`, Welt (0, 0) = Mitte
-  der Startzelle (≈ 244 m, 50° N, 9 km westlich der Küste, D-G29: `startCoastKm`, −z = Norden), Biome sehen die Höhe über der Umgebung (`biomeLift`), Senken werden
+  der Startzelle (≈ 320 m, 50° N, 13 km westlich der Küste, D-G29: `startCoastKm`, −z = Norden), Biome sehen die Höhe über der Umgebung (`biomeLift`), Senken werden
   durchbrochen (`hydrology.breachDepth`); Wetter liest das Klima der Karte am Spieler (D-W19). `enabled: false` = alte Welt.
   Biome aus dem Klima der Karte (D-G20, `planet.biomes`): Achsen Temperatur/Feuchte = Klima relativ zur Startregion +
   Rauschen, Baum-/Schneegrenze nach wärmstem Monat auf echter Höhe (`climateBiome`), Abfluss nach Niederschlag. Klimastufen (D-G22,
   Biome mit `"special": "climate"`): Krummholz (Latschen, Generator `krummholz`), Tundra, Firn. `--planet-map p.bmp
-  [--planet-layer height|plates|crust|temperature|precipitation|climate]`; Klima je Zelle (D-G18, `climateAt`).
+  [--planet-layer height|plates|crust|temperature|precipitation|climate|snow]`; Klima je Zelle (D-G18, `climateAt`).
   Nahtloses Rauschen über `NoiseField::torus2D` (braucht `"base": "simplex"`).
+  Neue Karte (D-G38): Meeresarme (`seaways`), Hochgebirge im Binnenland (`inlandBelts`), Vorland (`foreland`), Archipele und tropische Gruppen
+  (`islands`, Feld `islesAt`), Fjordküsten (`fjords`, Feld `fjordAt`). Werkzeuge ohne lange Hydrologie: `planetmap` (Statistik, Karten), `coastsites`
+  (ferne Orte je Klima), `baseshade` (Schummerbild 30 km in Sekunden), `outview` (Kameravorschau über Land und unter Wasser, CPU, Sekunden je Bild).
 * **Landschaftsräume** (D-G23, `engine/world/Landscape.*`, `biomes.json` → `landscapes`): Die Welt zerfällt in
   unregelmäßige Räume (≈ 3–100 km, Provinzen gleichen Charakters), jeder mit einem Typ aus dem Klima (Buchen-Hügelland,
   Feldflur, Heide, Kiefern-Sandplatte …). Der Typ tauscht Biome fleckweise (`biomes`), verschiebt die Artenmischung
@@ -178,6 +181,8 @@ assets/          JSON-Daten (siehe README)
 * **Küste** (D-G34, `engine/world/Coast.cpp`, `worldgen.json` → `coast`, je Gestein `geology.types[].coast`): Schelf nach Küstenabstand
   (`PlanetMap::coastDistanceKm`), Steilküsten mit Felstürmen, Strand und Dünen (Biom `dunes`), Watt, Schären, Strandmaterial je Gestein.
   Szene `scenes/coast.json`. Tiefen unter dem Spiegel formt danach `shapeSea` (D-U5).
+  Seit D-G38: Buchten durch verschobene Kartenabfrage (`shoreWarp` – wer die Karte an einem Ort der Welt abfragt, nimmt dieselbe Verschiebung), Fjorde
+  (`drownValleys`, Wände in `coastHeight`), Klippenhöhe je Abschnitt (`cliffRange`, bis 260 m), Inselchen (`islets`).
 * **Ruinen** (D-G35, `engine/world/RuinModels.cpp`, Helfer in `GeneratorKit.hpp`): Burgen auf Kuppen, Mühlen am Bach, Kapellen, Wüstungen, Gräber,
   Stollen … als POI mit `seek` (`summit`/`stream`/`track`), `face: "sought"`, `elevation`, `apart`, `planetOnly`; Mauern aus dem Gestein der Gegend
   (`localRock`, Platzhalter `stone`/`stone_dark`/`stone_light`), Turf aus dem Biom (`localGround`). Szene `scenes/ruins.json`, Werkzeug `tools/ruins.cpp`.
@@ -312,10 +317,10 @@ assets/          JSON-Daten (siehe README)
   dasselbe Windfeld mit ziehenden Böen; Debug-Ansicht 8, Befehl `wind [x z]`, Parameter `atmosphere.json` → `wind`.
   Gelände (D-W34, `engine/world/TerrainWind.*`): Grate schneller, Lee ruhig, Täler lenken; `mean()` = Region, `localMean(p)` =
   am Ort (`windMeanAt` im Shader), `wind.terrain 0` = aus. Schneetreiben am Boden `shaders/snowdrift.glsl`, `wind.snowDrift`; Test:
-  `--pos -1520,267.7,1460 --look -70,-7 --hour 17.5`, `weather.snowDepth 0.2`, `weather.windSpeed 15`, `weather.temperature -5`.
+  `--pos -1060,504.9,1060 --look -70,-7 --hour 17.5`, `weather.snowDepth 0.2`, `weather.windSpeed 15`, `weather.temperature -5`.
 * Fallende Blätter (D-W36, `shaders/leaves.glsl`, `atmosphere.json` → `leafFall`): im Herbst (Phänologie) und bei Sturm, nur unter und hinter
   Laubkronen; die Kronenkarte (D-R15) trägt dafür auch die Höhe der Krone (`crownOver`). `wind.leaves`, `wind.leavesGround` (0 = aus).
-  Test: `renderer.phenology 2`, `weather day 32`, `--pos -389,266,-1862 --look 0,-24`, `weather.windSpeed 13`.
+  Test: `renderer.phenology 2`, `weather day 32`, `--pos -211,320.5,-80 --look 0,-24`, `weather.windSpeed 13`.
 * Interaktion (D-W8): Körper am Boden (`CharacterBody`) drücken Pflanzen weg; Karte `interaction.comp` (Binding 26),
   Leser `interactionAt(worldM)` → xy Auslenkung (m), z niedergetreten; in Debug-Ansicht 8 grün/weiß.
 * Wettersimulation (D-W9, `engine/world/WeatherSim.*`, `weather.json` → `simulation`): Jahreszeiten, Wetterlagen,
@@ -327,7 +332,7 @@ assets/          JSON-Daten (siehe README)
   Tropen mit Regen-/Trockenzeit, Südhalbkugel um ein halbes Jahr versetzt, Sonne nach Breite, Fronten nach Windgürtel.
   `--weather-test … --pos x,y,z` testet einen Ort der Karte, `--weather-day n` setzt auch im Spiel den ersten Tag.
   Regenzeiten, Monsun (`engine/world/Monsoon.*`, aus Meer/Land der Planetenkarte), Tagesgang nach Trockenheit, Meer und
-  Sonnenstand, Nachmittagsschauer (D-W30, `simulation.climate`); Monsunküste zum Testen: `--pos 328000,213,628000`.
+  Sonnenstand, Nachmittagsschauer (D-W30, `simulation.climate`); Monsunküste zum Testen: `--pos 316000,25,588000`.
 * Fronten (D-W13): Wetterlagen ziehen mit `simulation.fronts` über die Karte (Zeitachse je Ort verschoben);
   `frontProfile` (64 × 1 km um den Spieler) → Atmosphären-Block → Wolken nehmen Bedeckung/Typ vom Ort
   (`frontCloudsAt`); Kaltfronten mit Wolkenwand, Warmfronten mit Zirren voraus (`"front"` je Wetterlage, D-W18).
@@ -349,7 +354,7 @@ assets/          JSON-Daten (siehe README)
   Boden (`FogSurface`, 32 m, im Platz der Talnebelkarte), Dunst unter Kronen (Lichtstrahlen), Tau, Glühwürmchen; Befehl `mood`,
   Variablen `mood.mist|shafts|dew|fireflies`. Test: Bookmark `erlenbach`, 6:30 oder 22:30 Uhr, wenig Wind; nach `set` `waitframes 40`.
   Leuchtpilze (D-W33): `materials.json` → `nightGlow` (Emission nur nachts, `GpuWorld::setGlow`), Struktur `mushrooms_foxfire` als
-  Begleiter an Totholz, `mood.mushrooms`. Test: `--pos -14.9,250.9,-1148.6 --look 140,-20 --hour 23`, Laterne aus: `render.lanternAuto 0`.
+  Begleiter an Totholz, `mood.mushrooms`. Test: `--pos -147.5,319.7,-225.5 --look 45,-20 --hour 23` (Bookmark `leuchtpilze`), Laterne aus: `render.lanternAuto 0`.
 * Eis und Raureif (D-W25, `engine/world/Frost.hpp`, `shaders/ice.glsl`, `weather.json` → `simulation.ice`): Eisdicke je
   Höhenstufe auf der Wasseroberfläche (Zustand, keine Voxeländerung), trägt ab 6 cm (`World::blocks`/`isIce`). Wasser hat
   drei Materialien (`water` stehend, `water_flow`, `water_warm`; Feld `"freeze"`) → auf Wasser mit `isWater` prüfen (`isLiquid` gilt auch für Lava, D-H10).
