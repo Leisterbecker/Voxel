@@ -412,7 +412,9 @@ void WorldGenerator::sampleCaves(int count, const double* x, const double* y, co
         const UndergroundBiome& u = underground_[k.biome];
         s.underground = static_cast<u8>(k.biome);
         s.state = CaveSample::ROCK;
-        if (caveCarved(ch[i], cl[i], ta[i], tb[i], depth, k.shape, u, formField(forms.data(), forms.size(), p)))
+        if (const int passage = lakePassage(forms.data(), forms.size(), k, p); passage != 0)
+            s.state = passage > 0 ? CaveSample::AIR : CaveSample::ROCK;
+        else if (caveCarved(ch[i], cl[i], ta[i], tb[i], depth, k.shape, u, formField(forms.data(), forms.size(), p)))
             s.state = (k.liquid != AIR && wy < k.liquidY) || inLavaStream(forms, p) ? CaveSample::LIQUID : CaveSample::AIR;
     }
 }
@@ -439,9 +441,11 @@ void WorldGenerator::sampleCaveNoise(CaveNoise& c, i64vec3 origin, int step, flo
     thread_local std::vector<const CaveForm*> forms;
     formsNear(dvec3(origin), dvec3(origin) + dvec3(CHUNK_SIZE * step), forms);
     c.forms = false;
-    c.streamCount = 0;
-    for (const CaveForm* f : forms)
+    c.streamCount = 0, c.linkCount = 0;
+    for (const CaveForm* f : forms) {
+        if ((f->type == CaveForm::Type::Gallery || f->type == CaveForm::Type::Spiral) && c.linkCount < static_cast<int>(c.links.size())) c.links[c.linkCount++] = f;
         if (f->stream && c.streamCount < static_cast<int>(c.streams.size())) c.streams[c.streamCount++] = f;
+    }
     if (!forms.empty())
     {
         // Every second lattice point first; the points between them only where a wall can be near, else interpolated.

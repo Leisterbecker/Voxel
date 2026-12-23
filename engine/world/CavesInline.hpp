@@ -231,6 +231,8 @@ inline MaterialId WorldGenerator::carveCave(const CaveNoise& c, int x, int y, in
     if (caveCarved(ch, cl, ta, tb, depth, k.shape, ubiome, form)) {
         if (wy < k.liquidY + LAVA_FREEBOARD || c.streamCount > 0) {
             const dvec3 p = dvec3(c.origin) + (dvec3(x, y, z) + 0.5) * static_cast<double>(c.step);
+            if (c.linkCount > 0)
+                if (const int passage = lakePassage(c.links.data(), static_cast<size_t>(c.linkCount), k, p); passage != 0) return passage > 0 ? AIR : m;
             if (wy < k.liquidY + LAVA_FREEBOARD && lavaBank(c.regions.data(), c.regionCount, *region, (p + dvec3(ua, 0.5f * uc, ub) * static_cast<double>(regionWarp_)) / regionSize_, p)) return m;
             for (int i = 0; i < c.streamCount; ++i)
                 if (lavaStream(*c.streams[i], p) > 0.0f) return c.streams[i]->type == CaveForm::Type::Canyon ? pools_.water : lavaDefault_;

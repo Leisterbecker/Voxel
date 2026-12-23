@@ -945,6 +945,8 @@ private:
         bool forms = false;
         bool deep = false;          // reaches below the layers whose depth is fixed: needs beltAt
         mutable vec2 belt{0.0f};    // beltAt of the current column
+        std::array<const CaveForm*, 12> links{}; // passages, for lakes in their way (D-H14)
+        int linkCount = 0;
         std::array<const CaveForm*, 4> streams{}; // lava tubes with a stream (D-H10)
         int streamCount = 0;
         bool large = false; // cheeseLarge sampled
@@ -1018,6 +1020,7 @@ private:
     // Lava belt (D-H9): layerDepth maps a depth (m) in a column with beltAt = belt to the scale of caves.json "layers", where the belt is always as deep as its layer says.
     float layerDepth(float depthM, vec2 belt) const;
     // Underground lakes and rivers (D-H14), caves.json "water": like the lava lakes, one level per block of regions.
+    struct CavePick;
     struct CaveWater {
         bool enabled = false;
         i64 block = 3;
@@ -1040,6 +1043,8 @@ private:
     void loadCaveWater(const nlohmann::json& j);
     u8 lakeLook(u64 hash) const;
     bool lakeGround(float level, dvec3 p) const;
+    // Passages stay dry where they cross a lake, inside walls of their own: 1 in the passage, -1 in its wall, 0 elsewhere.
+    int lakePassage(const CaveForm* const* forms, size_t n, const CavePick& k, dvec3 p) const;
     int beltSide(dvec3 p) const; // -1 above the crust under the belt, 0 in it, 1 below
     void loadBelt(const nlohmann::json& belt, const std::function<int(const std::string&)>& layerIndex);
     // Of a column of region cells, cached: climate class of the surface above, bit 7 = in or beside a cold window.

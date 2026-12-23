@@ -396,6 +396,19 @@ float WorldGenerator::lavaStream(const CaveForm& c, dvec3 p) {
     return std::min({b.half + 1.0f - std::abs(q.z - b.mid), b.floor - 2.0f - q.y, q.y - (b.floor - b.deep) + 2.0f});
 }
 
+int WorldGenerator::lakePassage(const CaveForm* const* forms, size_t n, const CavePick& k, dvec3 p) const {
+    int found = 0;
+    if (k.liquid == AIR || k.liquid != pools_.water || p.y >= k.liquidY + LAVA_FREEBOARD) return found;
+    for (size_t i = 0; i < n; ++i) {
+        const CaveForm& c = *forms[i];
+        if ((c.type != T::Gallery && c.type != T::Spiral) || glm::any(glm::lessThan(p, c.lo)) || glm::any(glm::greaterThan(p, c.hi))) continue;
+        const float d = formAt(c, p).air;
+        if (d > 0.0f) return 1;
+        if (d > -11.0f) found = -1;
+    }
+    return found;
+}
+
 bool WorldGenerator::inLavaStream(const std::vector<const CaveForm*>& forms, dvec3 p) const {
     for (const CaveForm* f : forms)
         if (f->stream && lavaStream(*f, p) > 0.0f) return true;

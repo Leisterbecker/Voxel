@@ -909,7 +909,8 @@ WorldGenerator::RoomPiece WorldGenerator::buildRoomPiece(int grid, const CaveReg
             const CavePick k = cavePick(cand, nc, dvec3(x, ys[i], z), ua[i], ub[i], uc[i], depth, c.biome);
             biome[i] = static_cast<u8>(k.biome);
             const UndergroundBiome& u = underground_[k.biome];
-            if (caveCarved(ch[i], cl[i], ta[i], tb[i], depth, k.shape, u, formField(forms.data(), forms.size(), dvec3(x, ys[i], z)))) air[i] = (k.liquid != AIR && ys[i] < k.liquidY) || inLavaStream(forms, dvec3(x, ys[i], z)) ? 2 : 1;
+            if (const int passage = lakePassage(forms.data(), forms.size(), k, dvec3(x, ys[i], z)); passage != 0) air[i] = passage > 0 ? 1 : 0;
+            else if (caveCarved(ch[i], cl[i], ta[i], tb[i], depth, k.shape, u, formField(forms.data(), forms.size(), dvec3(x, ys[i], z)))) air[i] = (k.liquid != AIR && ys[i] < k.liquidY) || inLavaStream(forms, dvec3(x, ys[i], z)) ? 2 : 1;
         }
         for (int i = 1, from = -1; i < n; ++i) {
             if (air[i] == 1 && air[i - 1] == 0) from = i;
@@ -1075,6 +1076,10 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
                     if (depth <= caveMinDepth_) continue;
                     const CavePick k = cavePick(cand, nc, dvec3(x, ys[i], z), ua[i], ub[i], uc[i], depth, c.biome);
                     biome[i] = static_cast<u8>(k.biome);
+                    if (const int passage = lakePassage(forms.data(), forms.size(), k, dvec3(x, ys[i], z)); passage != 0) {
+                        air[i] = passage > 0 ? 1 : 0, any = any || passage > 0;
+                        continue;
+                    }
                     if (caveCarved(ch[i], large ? cl[i] : 0.0f, ta[i], tb[i], depth, k.shape, underground_[k.biome], formOf(dvec3(x, ys[i], z)))) {
                         air[i] = (static_cast<float>(ys[i]) < k.liquidY && k.liquid != AIR) || inLavaStream(forms, dvec3(x, ys[i], z)) ? 2 : 1;
                         any = true;
