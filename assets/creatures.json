@@ -1936,6 +1936,60 @@
     },
 
     {
+      "id": "cuttlefish", "label": "Gemeiner Tintenfisch",
+      "//": "Sepia (D-C35): 30 cm, ovaler flacher Mantel mit welligem Flossensaum, grosse Augen, acht kurze Arme; schwebt dicht ueber Sand und Fels, Maennchen mit Zebramuster, Weibchen gefleckt; ruht eingegraben im Sand.",
+      "body": "cuttle", "locomotion": "fish", "modelVoxel": 0.008,
+      "collider": { "width": 0.2, "height": 0.1 },
+      "speeds": { "swim": 0.3, "turn": 3.0 },
+      "school": { "size": [1, 2], "fry": 2.0, "radius": 0.6, "depth": [0.15, 1.0], "beat": 3.0, "bottom": true, "minDepth": 2 },
+      "habitat": { "sea": true, "seaTemp": [6, 30], "waterDistance": 15, "spawnSites": [1, 2], "siteChance": 0.25 },
+      "density": 0, "group": [1, 1], "homeRadius": 60,
+      "senses": { "alert": 6, "flee": 2.5, "hearing": 1.0, "nightVision": 1.0, "groupAlarm": 0.8, "heardAlarm": 0.0, "habituate": 30 },
+      "needs": { "hungerPerMinute": 0.15, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": { "baby": { "label": "Jungtier (klein)", "scale": 0.25, "chance": 0.2, "count": [1, 1] }, "juvenile": { "label": "Jungtier", "scale": 0.55, "chance": 0.3, "count": [1, 1] } },
+      "variants": 4,
+      "appearance": { "length": 0.3, "scale": [0.85, 1.15], "skin": ["#a08262", "#8a7058", "#b49a7a"], "dark": "#3c2c22", "pale": "#e8ded2", "eye": "#101010" },
+      "sounds": {},
+      "actions": [
+        { "id": "hover", "type": "wander", "weight": 1.0, "duration": [15, 40], "gait": "swim", "radius": 6,
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "hunt", "type": "forage", "weight": 1.0, "duration": [15, 40], "gait": "swim", "radius": 4,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["daylight", [[0, 0.5], [0.5, 1]]]] },
+        { "id": "bury", "type": "rest", "weight": 0.8, "duration": [40, 160],
+          "considerations": [["daylight", [[0, 1], [0.3, 0.5], [0.6, 0.2]]], ["fatigue", [[0, 0.3], [1, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 5], "gait": "swim", "distance": 5,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "european_squid", "label": "Kalmar",
+      "//": "Kalmar (D-C35, Loligo): Mantel 45 cm, schlank mit rautenfoermigen Flossen, roetlich mit braunen Farbflecken auf blassem Grund; Schwaerme im freien Wasser, schwimmen mit dem Mantel voran.",
+      "body": "squid", "locomotion": "fish", "modelVoxel": 0.01,
+      "collider": { "width": 0.2, "height": 0.1 },
+      "speeds": { "swim": 1.0, "turn": 3.0 },
+      "school": { "size": [6, 18], "fry": 1.0, "radius": 2.5, "depth": [2.0, 15.0], "beat": 3.0, "minDepth": 8 },
+      "habitat": { "sea": true, "seaTemp": [6, 28], "waterDistance": 30, "spawnSites": [1, 1], "siteChance": 0.2 },
+      "density": 0, "group": [1, 1], "homeRadius": 60,
+      "senses": { "alert": 6, "flee": 2.5, "hearing": 1.0, "nightVision": 1.0, "groupAlarm": 0.8, "heardAlarm": 0.0, "habituate": 30 },
+      "needs": { "hungerPerMinute": 0.15, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": { "baby": { "label": "Jungtier (klein)", "scale": 0.25, "chance": 0.2, "count": [1, 1] }, "juvenile": { "label": "Jungtier", "scale": 0.55, "chance": 0.3, "count": [1, 1] } },
+      "variants": 4,
+      "appearance": { "mantle": 0.45, "arms": 0.16, "tentacles": 0.36, "scale": [0.85, 1.1], "skin": "#b8705a", "pale": "#ecd6cc", "eye": "#0a0a10", "ring": "#d8dce2" },
+      "sounds": {},
+      "actions": [
+        { "id": "cruise", "type": "wander", "weight": 1.0, "duration": [20, 50], "gait": "swim", "radius": 30,
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "hunt", "type": "forage", "weight": 1.0, "duration": [20, 50], "gait": "swim", "radius": 15,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["daylight", [[0, 1], [0.5, 0.6]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 5], "gait": "swim", "distance": 10,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
       "id": "red_deer", "label": "Rothirsch",
       "body": "red_deer", "locomotion": "walker",
       "modelVoxel": 0.036,

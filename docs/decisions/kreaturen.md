@@ -335,3 +335,9 @@ Aufteilung der Aktionen (mit `water` im Meer, ohne an Land). Einen Bau brauchen 
 wird, ist ihr Liegeplatz auf Sandbank oder Fels, und Ruhen führt dorthin zurück. So entstehen Liegeplätze aus der Küste selbst, ohne Strukturen
 oder Kartenwissen. Ob es dort kühl genug ist, entscheidet die Meerestemperatur (D-C33). Fänge im Meer gibt es noch nicht, weil Seefische fehlen;
 das Tauchen bleibt Verhalten ohne Beute.
+
+## D-C35 – Tintenfische aus vorhandenen Bausteinen, Modellmaße nur relativ
+Der Gemeine Tintenfisch ist ein Grundbewohner wie der Krake (D-C32, `school.bottom`), nur mit eigenem Modell (flacher Mantel mit
+Flossensaum, dessen Welle die Pose trägt); der Kalmar ist der Riesenkalmar im Kleinen. Dabei zeigte die Größenprüfung beim Laden (D-C30),
+dass das Kalmarmodell feste Meterangaben enthielt, die nur zum 12-m-Tier passten. Regel für alle Modellfunktionen, die mehrere Arten
+bauen: Maße nur relativ zu den Größen aus `appearance` (Länge, Mantel, Spannweite) und zur Modellvoxelgröße, nie absolut.
