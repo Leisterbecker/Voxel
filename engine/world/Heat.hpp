@@ -16,7 +16,7 @@ class Heat {
 public:
     struct Params {
         float shimmer = 1.0f, haze = 1.0f, devils = 1.0f; // strength, 0 = off
-        vec2 temperature{25.0f, 32.0f};                   // °C in the shade: begins, full
+        vec2 temperature{27.0f, 35.0f};                   // °C in the shade: begins, full
         vec2 wind{7.0f, 2.5f};                            // m/s: the layer is blown away, undisturbed
         float hazeGain = 1.2f;                            // so much more haze at full heat
         float devilsPerMinute = 1.5f;                     // at full heat over bare ground

@@ -731,3 +731,19 @@ Gegenstück zum Laubfall (D-W36). Die Phänologie kannte die Blütezeit seit D-W
 - **Geprüft** (lavapipe): Kirsche bei x = −420, z = −1880 am Tag 14, Wiese am Tag 17, Waldrand am Bookmark `waldmantel`, Herbst wie D-W36;
   `dorf`, `turm`, `abend` gegen `main` gleich; Validierung ohne Meldungen. In voller Blüte 514 → 560 ms je
   Bild (800 × 450, auf der CPU, Streuung ähnlich groß). Auf echter GPU offen.
+
+## D-W38 – Sommerhitze: Luftflimmern, Hitzedunst, Staubwirbel
+Kälte hatte Reif, Eis und Schnee, Hitze war nur eine Zahl.
+- **Eine Größe** (`engine/world/Heat.*`): Temperatur (27–35 °C im Schatten), Sonnenhöhe, Wolken, Nässe, Wind und Kronen über dem Spieler
+  ergeben 0–1. Sie steigt und fällt träge. Im Startgebiet kommen 8 von 10 Sommertagen über 30 °C; volle Hitze ist daher erst bei 35 °C.
+- **Flimmern** (`shaders/heat.glsl`, in `taa.comp`): Nur lange, flache Sehstrahlen dicht über dem Boden schlagen Schlieren, der Boden vor
+  den Füßen und der Himmel nicht. Addiert wird der Unterschied der History an zwei Stellen: Das Bild bleibt scharf, die History selbst
+  bleibt unberührt, es kann nichts verschmieren.
+- **Dunst**: bis 2,2-fache Dichte in voller Hitze, die Ferne wird blass.
+- **Staubwirbel**: höchstens einer zugleich, im Mittel einer in 40 s bei voller Hitze, 20–55 s lang, 5–14 m hoch. Er zieht mit dem Wind und
+  entsteht nur über losem Boden (Sand, kahle Biome, verdorrte Wiesen; nicht auf Wasser oder unter Bäumen). Farbe aus dem Boden dort.
+  Gezeichnet im Composite mit 20 Schritten durch einen Zylinder, mit Eigenschatten. Er bewegt keine Pflanzen und bremst niemanden.
+- Unter Tage und unter Wasser aus. Befehl `heat [devil [m] [grad] [hold]]`, Variablen `heat.shimmer|haze|devils`.
+- **Geprüft** (lavapipe): Badlands bei x = 475, z = −2743 mittags und abends, mit und ohne Flimmern, gehaltener und frei ziehender Wirbel;
+  Wiese am Start; `dorf`, `turm`, `abend` gegen `main` gleich; Validierung ohne Meldungen. 524 → 542 ms je Bild (640 × 360, auf der CPU,
+  Streuung ähnlich groß). Auf echter GPU offen.
