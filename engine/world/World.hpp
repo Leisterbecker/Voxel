@@ -42,6 +42,8 @@ public:
     // `boxMin`: min chunk of the committed box these slots describe. The renderer must only use a box together
     // with the grid contents that belong to it (uploads can lag behind by frames).
     virtual void uploadGrid(int level, const std::vector<u32>& slots, i64vec3 boxMin) = 0;
+    // Slots of the place behind a portal (PortalScene, D-R26), behind those of the levels.
+    virtual void uploadPortalGrid(const std::vector<u32>&) {}
 };
 
 struct I64Vec3Hash {

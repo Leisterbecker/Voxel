@@ -36,7 +36,7 @@ void Game::updatePortalView(const dvec3& eye, float dt) {
             v.land = std::move(land);
             const auto mid = std::bit_cast<float>(v.land->cells[2 * (FarView::NEAR / 2 + FarView::NEAR / 2 * FarView::NEAR)]);
             log::info("Portalblick {} -> {}: {}, Boden {:+.1f} m, {:+.1f} Grad, Schneegrenze {:+.0f} m, Bodenfarbe {:.2f} {:.2f} {:.2f}", v.from, v.to,
-                      v.land->kind == FarView::Kind::Land ? "Land" : "verschleiert", mid, v.land->temperature, v.land->snowLine, v.land->landColor.r,
+                      v.land->kind == FarView::Kind::Land ? "Land" : v.land->kind == FarView::Kind::Cave ? "Hoehle" : "Wasser", mid, v.land->temperature, v.land->snowLine, v.land->landColor.r,
                       v.land->landColor.g, v.land->landColor.b);
         }
     }
@@ -80,6 +80,15 @@ void Game::updatePortalView(const dvec3& eye, float dt) {
             jobs_->submit(500.0f, [task] { (*task)(); }, "Portalblick");
         }
     renderer_.setPortalView(v.land);
+    // The place itself as voxels (D-R26), generated after the land is known.
+    const bool wanted = v.voxels && v.land && v.land->kind != FarView::Kind::Water && !v.to.empty();
+    if (wanted && !v.scene) v.scene = std::make_unique<PortalScene>(*jobs_, gpuWorld_);
+    if (v.scene) {
+        if (wanted && v.shown != v.land) v.scene->show(*generator_, v.target.pos, facing(v.target.yaw));
+        else if (!wanted && v.scene->shown()) v.scene->clear();
+        v.shown = wanted ? v.land : nullptr;
+        v.scene->update();
+    }
 }
 
 void Game::writePortal(FrameUniforms& u, i64vec3 origin) const {
@@ -90,7 +99,14 @@ void Game::writePortal(FrameUniforms& u, i64vec3 origin) const {
     if (!from) return;
     const float vs = voxelSize_;
     const vec2 a = facing(from->site.yaw), b = facing(v.target.yaw);
-    u.portalInfo.x = v.land && v.land->kind == FarView::Kind::Land ? 2.0f : 1.0f;
+    const bool scene = v.scene && v.scene->shown();
+    u.portalInfo.x = v.land && v.land->kind == FarView::Kind::Land ? 2.0f : v.land && v.land->kind == FarView::Kind::Cave && scene ? 3.0f : 1.0f;
+    u.portalOrigin = ivec4(0);
+    if (scene) {
+        u.portalOrigin = ivec4(ivec3(v.scene->origin()), static_cast<int>(gpuWorld_.portalSlots()));
+        for (int i = 0; i < PortalScene::LEVELS; ++i) u.portalBox[i] = ivec4(v.scene->boxMin(i), 0);
+        u.portalPlace = vec4(v.scene->placeRel(), 0.0f);
+    }
     const Opening o = openingOf(from->site);
     u.portalInfo.y = v.open;
     u.portalInfo.z = o.arch ? 1.0f : 0.0f;
@@ -101,7 +117,9 @@ void Game::writePortal(FrameUniforms& u, i64vec3 origin) const {
     if (v.land->kind == FarView::Kind::Land && !v.sunken)
         u.portalPos.w = v.cold * v.open * (1.0f - glm::smoothstep(-3.0f, 1.0f, v.land->temperature));
     // Walking in against the front of one shrine means stepping out along the front of the other.
-    u.portalMap = vec4(-glm::dot(a, b), a.y * b.x - a.x * b.y, o.middle, v.land->snowLine);
+    // From behind as well: whoever travels always arrives in front of the target (updateShrines).
+    const float side = glm::dot(vec2(u.camPos.x - u.portalPos.x, u.camPos.z - u.portalPos.z), a) < 0.0f ? -1.0f : 1.0f;
+    u.portalMap = vec4(-side * glm::dot(a, b), side * (a.y * b.x - a.x * b.y), o.middle, v.land->snowLine);
     u.portalGrid = vec4(v.land->nearCorner, v.land->farCorner);
 }
 
