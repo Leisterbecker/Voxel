@@ -163,3 +163,22 @@ Kandidaten je Zelle ebenfalls, weil jede Spalte jeder Ebene fragt); Schrein und 
 gestempelt (`addUnderwaterShrines`, bis Ebene 5). In `Game::initShrines` als Quelle „underwater“ mit `reachable = false`
 und `model = ""` – sichtbar, erweckbar erst mit der späteren Tauchfähigkeit. Chunks außerhalb der Schrein- und
 Truhenplätze bleiben bitgleich (`uwhash`, `seahash`). Testszene `scenes/shrines_underwater.json`, Bookmark `tangfurt`.
+
+## D-U10 – Tiefsee: Hang, Kaltwasserkorallen, Tiefseeebene, Schlotfelder, Biolumineszenz
+Hinter dem Schelf (D-G34, ≈ 45 km vor der Küste, 130 m) fällt der Kontinentalhang auf ≈ 2400 m, dahinter liegt die
+Tiefseeebene; an auseinanderdriftenden Plattengrenzen der Planetenkarte liegen mittelozeanische Rücken (≈ 4500 m).
+Die Meeres-Charaktere bekommen dafür ein **Tiefenfenster** (`depth`, weicher Rand `depthFade`, wie das Temperaturfenster
+aus D-U7): `seaCharacter` nimmt jetzt die Grundtiefe mit. Die kühlen Charaktere reichen bis 260 m, die warmen bis
+160 m; dort übernehmen **Kontinentalhang** (200–2300 m: Schlick, Wellen im Hang, Felsflecken; Glasschwämme, Seelilien,
+leuchtende Seefedern und Anemonen, Seegurken), **Kaltwasserkorallenriff** (220–1100 m: Hügel aus weißen und rosa
+Korallen, `uw_cold_coral`, `uw_cold_coral_mound` – die Generatoren aus D-U7 mit kalten Paletten), **Tiefseeebene**
+(ab 2000 m: Schlick mit Manganknollen) und **Schlotfeld** (`ridgeOnly`: nur wo `ridgeAt` > 0, d. h. nahe einer
+auseinanderdriftenden Plattengrenze, `sea.ridgeKm` 40 km; Schwarze Raucher mit glühender Mündung, Schwefelkrusten,
+Röhrenwürmer, Bakterienmatten). Steile Hänge in der Tiefe nehmen den Kontinentalhang (`onSteep`).
+**Biolumineszenz**: Leuchtquallen schweben 1–6 m über dem Grund (`uw_glow_jellies`), leuchtende Seefedern und
+Anemonen, Glasschwämme mit leuchtendem Rand, die Mündungen der Raucher – emittierende Materialien `glow_blue`,
+`glow_green`, `jelly_bell`, `smoker_glow`. Selten ein **Walskelett** (Fundort „Walskelett“). Modelle in
+`engine/world/UnderwaterDeep.cpp`. Im flachen Meer ändert sich nichts (`seahash`, `uwhash` bitgleich).
+Testszene `scenes/deep.json`; Werkzeuge `ridgefind.cpp` (Rücken nahe dem Start), `sealine.cpp`/`seanear.cpp` mit Tiefe.
+Offen: Augenanpassung unter Wasser nach Lichtquellen (rendering, Stufe 8 in `docs/UNDERWATER.md`); Atolle und
+Barriereriffe brauchen Inseln bzw. Seeberge bis an den Spiegel (worldgen); Canyons im Hang (Absenken unter den Grund).

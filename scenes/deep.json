@@ -1,0 +1,61 @@
+{
+  "//": "Tiefsee E5 (D-U10): Kaltwasserkorallen (300 m) und Kontinentalhang (550 m) östlich des Starts, Tiefseeebene (2450 m), Schlotfeld am mittelozeanischen Rücken (4500 m, 213 km NO). Ohne Tageslicht; Leuchtwesen tragen das Bild.",
+  "size": [
+    960,
+    540
+  ],
+  "defaults": {
+    "hour": 12,
+    "debugView": 0
+  },
+  "shots": [
+    {
+      "name": "kaltkorallen",
+      "pos": [
+        65000.0,
+        -295.0,
+        -4700.0
+      ],
+      "look": [
+        90,
+        -15
+      ]
+    },
+    {
+      "name": "hang",
+      "pos": [
+        70000.0,
+        -552.0,
+        -4700.0
+      ],
+      "look": [
+        90,
+        -20
+      ]
+    },
+    {
+      "name": "tiefsee",
+      "pos": [
+        105000.0,
+        -2453.5,
+        -4700.0
+      ],
+      "look": [
+        90,
+        -12
+      ]
+    },
+    {
+      "name": "schlotfeld",
+      "pos": [
+        140000.0,
+        -4523.5,
+        -160000.0
+      ],
+      "look": [
+        90,
+        -10
+      ]
+    }
+  ]
+}

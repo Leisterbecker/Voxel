@@ -23,7 +23,7 @@
 - [x] Debug-Konsole (`tp`, `time`, `seed`, `give`, `set`/`get`/`cvars`, `--exec`) mit Tab-Ergänzung und Verlauf
 - [x] Hot-Reload der JSON-Assets und `.vox`-Modelle (Dateiwächter), Laufzeit-Patches per `set <datei>.<pfad>`
 - [x] Konsole: Skripte mit Wartebefehlen (`wait`, `waitframes`, `waitload`), `--script`
-- [ ] Konsole: Laufzeit-Patches in die Asset-Dateien schreiben
+- [x] Konsole: Laufzeit-Patches in die Asset-Dateien schreiben (`patches write`, Diff vorher, formatgetreu, D-T9)
 - [x] Inspektor (F6, `inspect`): Voxel unter dem Fadenkreuz mit Material, Biom/Klima/Wasser/Boden/Untergrund
       (`WorldGenerator::probe`), Chunk/Brick und Zustand je LOD-Ebene; Umrisse von Voxel, Brick, Chunk im Bild
 - [ ] Inspektor: Zugehörigkeit zu Strukturen (Baum/Haus + Variante; braucht Generator-Abfrage), Strukturbrowser
@@ -365,7 +365,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Meeressäuger: Schweinswal, Großer Tümmler, Buckelwal mit Atembögen, Sprüngen und Blas (D-C30)
 - [x] Große Wale und Haie: Blauwal, Finnwal, Pottwal, Orca, Riesenhai, Weißer Hai, Blauhai (D-C31)
 - [x] Krake am Grund, Riesenkalmar, Urhai, Seeschlange (D-C32)
-- [ ] Weitere Meerestiere: Mantarochen, Quallen, Tintenfische, Seehund (`docs/CREATURES_PLAN.md`, Meer)
+- [x] Mantarochen und Quallen (Ohren-, Haar-, Leuchtqualle), Meerestemperatur als Lebensraum (D-C33)
+- [ ] Weitere Meerestiere: Tintenfische, Seehund und Kegelrobbe (`docs/CREATURES_PLAN.md`, Meer)
 - [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Ameisen, weitere Zugvögel; Wanderungen der Wölfe über D10)
 - [x] Tiere auf Eis: Enten, Biber, Otter und Ufertiere bei zugefrorenem Wasser (`World::isIce`, D-W25, D-C22)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
@@ -397,7 +398,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Schnellleiste; Abbauen gibt Material (Gruppen, `assets/mining.json`), Bauen verbraucht es; Werkzeug und Härte
       bestimmen das Abbautempo; Modi Überleben/Kreativ (D-P6)
 - [ ] Speichern (Inventar, Schreine) – wartet auf die Persistenz
-- [ ] Fähigkeiten durch Tun (`assets/skills.json`): Bergbau, Holzfällen, Bauen, Schwimmen, Klettern, Laufen
+- [x] Fähigkeiten durch Tun (`assets/skills.json`): Bergbau, Holzfällen, Graben, Sammeln, Bauen, Laufen, Schwimmen;
+      Ränge mit Boni auf Abbautempo, Materialverbrauch, Geh- und Schwimmtempo (D-P8)
+- [ ] Weitere Fähigkeiten (Klettern, Jagen …)
 
 ## Höhlen und Untergrund (Bereich caves, Zielbild `docs/ideas/hoehlen.md`)
 - [x] Höhlencode und Untergrunddaten in eigene Dateien (`Caves.cpp`, `assets/caves.json`, D-H1)

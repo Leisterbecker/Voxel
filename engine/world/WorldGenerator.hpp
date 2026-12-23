@@ -886,7 +886,10 @@ public:
     const std::string& lakeCharacterLabel(int c) const { return uw_.characters[c].label; }
     // Sea floor character (D-U5): index into underwater.json sea.characters (rocky reef, sand, mixed ground), its label.
     // `inside` (optional) is 0 at the border to another character, 1 well inside.
-    int seaCharacter(double x, double z, float slope, float* inside = nullptr) const;
+    // `depth` = bed depth below sea level in voxels (deep-sea characters, D-U10).
+    int seaCharacter(double x, double z, float slope, float depth, float* inside = nullptr) const;
+    // Mid-ocean ridge (D-U10): 0..1 near a diverging plate border of the planet map.
+    float ridgeAt(double x, double z) const;
     const std::string& seaCharacterLabel(int c) const { return uw_.sea[c].label; }
     // Sea water temperature (D-U7): annual mean at sea level from the planet map (deg C), the default without it.
     float seaTemperature(double x, double z) const;

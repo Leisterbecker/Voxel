@@ -24,7 +24,7 @@ int main(int argc, char** argv) {
         if (!(is >> name >> x >> y >> z)) continue;
         const auto s = gen.surfaceAt(x / vs, z / vs);
         const float ground = s.height * vs, sea = gen.seaLevelVoxels() * vs;
-        const int c = ground < sea ? gen.seaCharacter(x / vs, z / vs, 0.0f) : -1;
+        const int c = ground < sea ? gen.seaCharacter(x / vs, z / vs, 0.0f, (sea - ground) / vs) : -1;
         printf("%-28s Grund %7.1f  Tiefe %6.1f  Fuesse %6.1f  %-18s %s\n", name.c_str(), ground, sea - ground, y,
                c >= 0 ? gen.seaCharacterLabel(c).c_str() : "(Land/See)", y < ground ? "UNTER DEM GRUND" : "");
     }

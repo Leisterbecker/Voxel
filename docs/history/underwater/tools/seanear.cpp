@@ -27,7 +27,7 @@ int main(int argc, char** argv) {
         ++sea;
         if (d < dMin || d > dMax) continue;
         ++win;
-        const int c = gen.seaCharacter(x / vs, z / vs, 0.0f);
+        const int c = gen.seaCharacter(x / vs, z / vs, 0.0f, d / vs);
         ++all[c];
         if (n[c]++ >= 3) continue;
         printf("char %d spot %.1f %.1f depth %.1f\n", c, x, z, d);
