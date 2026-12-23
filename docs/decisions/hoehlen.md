@@ -277,3 +277,25 @@ Der zweite Punkt der Ideensammlung (`docs/ideas/untergrund-orte.md`). Daten `cav
 - Werkzeug `lakecheck.cpp` (Anteil, größte Seen, undichte Stellen, Kameraplätze), Testszene `scenes/cave_lakes.json`, Bookmarks `untergrundsee`,
   `hoehlenfluss`, `eissee`. In älteren Szenen sind Kameraplätze verschoben, die sonst unter Wasser oder im Fels lägen.
 - Offen: Strömung in Flüssen, Tiere im Höhlenwasser, Boote. Selten stehen am Mantel eines Ganges einzelne Wasservoxel offen (6 in elf geprüften Orten).
+
+## D-H15 – Bergwerke
+Der dritte Punkt der Ideensammlung (`docs/ideas/untergrund-orte.md`, B1). Daten `caves.json` → `mines`, Code `engine/world/Mines.*`.
+- **Einstieg** sind die alten Stollen, die es an der Oberfläche schon gibt (`mine_adit`, D-G35): Hinter dem Mundloch geht der Gang jetzt weiter. Lässt das
+  Gelände kein Bergwerk zu (zu dünne Decke, zu viele Hohlräume), bleibt es beim alten Stollen mit Versturz.
+- **Ein Bergwerk ist geplant, nicht gewürfelt**: Hauptstollen, Haspelkammer mit Schacht, zwei bis vier Sohlen, verbunden durch Treppengänge. Die Strecken folgen
+  einer gebogenen Erzader. Darüber liegen Abbaue, wo die Ader herausgeholt wurde, abseits Steigerstube, Pulverkammer, Barbaranische und Versuchsstollen.
+  Der Plan entsteht einmal je Bergwerk und wird gemerkt; die Chunks lesen ihn nur.
+- **Anschluss an die Höhlen**: Strecken brechen von selbst in Naturhöhlen durch. Geschieht das nirgends, wird ein Stollen zur nächsten Höhle getrieben, wenn eine erreichbar ist.
+- **Drei Zustände** (`states`): verlassen; eingestürzt (Versturz hinter dem Mundloch mit schmaler Umgehung, Brüche in den Strecken); abgesoffen (unterste
+  Sohle knietief oder ganz unter Wasser, der Spiegel steht im Treppengang). Der Fels um das Wasser ist dicht.
+- **Erz nach Gestein** (`ores`): Eisen, Kupfer, Silber, Goldquarz, Kohle. Die Ader ist in Strecken und Abbauen zu sehen.
+- **Reihenfolge**: Bergwerke werden zuletzt gezeichnet, nach Höhlen und Strukturen. Naturhöhlen fragen nie nach Bergwerken (`sampleRockCaves`), sonst drehte sich
+  die Planung im Kreis. Spuren (D-H13) entstehen in Bergwerken nicht.
+- **Wege frei**: Hunte und Vorräte stehen nur in Ecken, durch die kein Weg führt. Im ersten Entwurf versperrten sie ganze Sohlen; gefunden hat das `minecheck.cpp`,
+  das jedes Bergwerk mit dem Körper des Spielers abläuft.
+- **Felsmantel**: Der eingeebnete Vorplatz senkt das Gelände bis etwa 9 m hinter dem Stollen ab, Hauptstollen und Umgehung ragten dort aus dem Hang. Wo
+  Gelände fehlt, bekommen sie Fels darum (`Part::walled`). Eine Umgehung gibt es nur bei genug Deckung, sonst ist das Bergwerk verlassen statt eingestürzt.
+- Werkzeug `minecheck.cpp` (Liste, Begehbarkeit, undichte Stellen, Löcher ins Freie, Kameraplätze), Testszene `scenes/mines.json` mit `scenes/headless_mines.json`.
+- Schachtleitern sind kletterbar (Material `ladder`, D-P9).
+- Offen: Tagsüber geht die Laterne erst 3 m unter dem Gelände an (`Game.cpp`); in eingestürzten Bergwerken sind die ersten rund 6 m der Umgehung deshalb
+  stockdunkel. Fahrende Hunte und bewegliche Haspel, Beute, eigene Geräusche.

@@ -431,6 +431,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       Unterwasserhöhlen mit Luftkammer (D-H3, Wunsch des Nutzers)
 - [x] Spuren und kleine Orte: Lager, letzte Rast, Höhlenmalerei, Fossilien, Wegzeichen … (D-H13, Wunsch des Nutzers)
 - [x] Untergrundseen und Höhlenflüsse mit Inseln, Wasserfällen, Eisseen und Spiegelung (D-H14, Wunsch des Nutzers)
+- [x] Bergwerke hinter den alten Stollen: Sohlen, Schacht, Erzadern, drei Zustände (D-H15, Wunsch des Nutzers)
 - [ ] Orte und Bauwerke unter der Erde: Orte, Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)

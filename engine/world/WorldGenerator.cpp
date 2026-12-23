@@ -727,6 +727,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         }
 
     if (planet_) buildFootprints();
+    if (caves.contains("mines") && planet_) loadMines(caves["mines"]); // D-H15: behind places on the surface
 
     // Villages.
     if (wg.contains("villages")) {
@@ -3169,6 +3170,7 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
 
     for (const Placement* p : placements) stamp(ws, level, originL, *p);
     if (entranceHere) carveEntrances(ws, *col, level, origin);
+    if (minePoi_ >= 0 && level <= caveMaxLevel_) drawMines(ws, level, origin, *col);
 
     // Uniform check (cheap early-out for the common all-air/all-stone case).
     const MaterialId first = ws[0];

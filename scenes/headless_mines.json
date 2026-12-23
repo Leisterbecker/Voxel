@@ -1,0 +1,15 @@
+{
+  "//": "Wie headless_caves.json, fuer Gaenge und Kammern: kleines Gitter, kurze Laufzeit.",
+  "world": {
+    "levels": 3,
+    "grid": [
+      12,
+      8,
+      12
+    ]
+  },
+  "renderer": {
+    "brickBudgetMB": 512,
+    "vsync": false
+  }
+}
