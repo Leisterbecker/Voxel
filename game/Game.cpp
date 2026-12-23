@@ -643,6 +643,7 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
         bubbles_.update(bubbleFrame(eye, time));
         bubbles_.write(u, origin);
     }
+    writePortal(u, origin); // D-R24
     u.bubbleInfo.y = static_cast<float>(waterView_.flags);
     u.bubbleInfo.z = waterView_.mode > 0.0f ? waterView_.iceLight : 1.0f;
     u.taa = vec4(0.0f, 0.0f, taa_ ? 1.0f : 0.0f, 0.1f);
@@ -1285,6 +1286,7 @@ int Game::run() {
         updateInteraction(dt); // usable objects (D-P3), portal shrines (D-P5)
         const dvec3 eye = view_.eye;
         const vec3 fwd = view_.forward;
+        updatePortalView(eye, dt); // D-R24
         updateFogBase(eye, dt);
         world_->update(eye);
         updateEditing(input, eye, fwd);

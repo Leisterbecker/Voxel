@@ -680,7 +680,6 @@ bool CreatureSystem::fishColumn(const CreatureContext& ctx, dvec3 p, double& sur
 
 bool CreatureSystem::pickFishTarget(const CreatureContext& ctx, const SpeciesDef& sp, dvec3 from, dvec3 around, float radius, vec2 depth,
                                     u64 seed, dvec3& target, float maxWater) const {
-    (void)sp;
     Rng rng(seed ^ 0xF154);
     const double toV = 1.0 / voxelSize_;
     for (int i = 0; i < 16; ++i) {
@@ -692,7 +691,7 @@ bool CreatureSystem::pickFishTarget(const CreatureContext& ctx, const SpeciesDef
         const float avail = static_cast<float>((s - bt) * voxelSize_) - 0.12f;
         if (avail < 0.1f || avail > maxWater) continue;
         const float d = std::clamp(rng.range(depth.x, depth.y), 0.08f, avail);
-        const dvec3 t(q.x, s - d * toV, q.z);
+        const dvec3 t(q.x, sp.school.bottom ? bt + d * toV : s - d * toV, q.z); // bottom dwellers: height above the floor (D-C32)
         const double len = glm::length(t - from) * voxelSize_;
         bool ok = true;
         for (int k = 1, n = static_cast<int>(len / 0.4) + 1; k <= n && ok; ++k) ok = fishWater(ctx, floorToVoxel(glm::mix(from, t, static_cast<double>(k) / n)));
@@ -718,6 +717,11 @@ void CreatureSystem::actFish(entt::registry& reg, const CreatureContext& ctx, en
     Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 1000.0)));
     const bool fleeing = sp.actions[reg.get<Brain>(e).action].type == ActionType::Flee;
     m.mode = Motion::Mode::Water;
+    if (sp.school.bottom && a.type == ActionType::Rest) { // in its den among the rocks (octopus, D-C32)
+        m.mode = Motion::Mode::Hidden;
+        m.speed = 0;
+        return;
+    }
 
     double surf = school->surface, bottom = school->bottom;
     const bool inWater = fishColumn(ctx, tr.position, surf, bottom);

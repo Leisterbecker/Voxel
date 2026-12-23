@@ -209,7 +209,7 @@ VoxelModel castleRuin(Ctx& c) {
                     [&](float t, float y) { return std::abs(t - 10.0f) < 1.2f && std::fmod(y, 30.0f) > 14.0f && std::fmod(y, 30.0f) < 24.0f; });
     }
     for (int x = -12; x <= 12; x += 5) b.box(ivec3(static_cast<int>(gm.x) + x, 29 - rng.rangeInt(0, 6), static_cast<int>(gm.y)), ivec3(static_cast<int>(gm.x) + x, 46, static_cast<int>(gm.y)), iron);
-    for (int z = -200; z < -20; ++z) // paved way through the gate into the yard
+    for (int z = static_cast<int>(gm.y) - 16; z < -20; ++z) // paved way through the gate into the yard
         for (int x = -9; x <= 9; ++x)
             if (valueNoise3(vec3(x * 0.2f, 0, z * 0.13f), seed + 5) > -0.1f + std::abs(x) * 0.03f) b.set({static_cast<int>(gm.x + std::sin(z * 0.03f) * 4.0f) + x, -1, z}, cobble);
     // --- Keep at the back, one side of the shaft fallen away.
@@ -305,7 +305,7 @@ VoxelModel castleRuin(Ctx& c) {
         const float a = rng.range(0.0f, 2.0f * PI), r = R * rng.range(0.55f, 0.88f);
         shrub(b, rng, vec3(std::cos(a) * r, 0, std::sin(a) * r), rng.range(6.0f, 11.0f), tones);
     }
-    meadow(b, rng, c, {-170, -170}, {170, 170}, 5200, seed + 9, [](ivec3 p) { return p.x * p.x + p.z * p.z < 170 * 170; });
+    meadow(b, rng, c, {-130, -130}, {130, 130}, 900, seed + 9, [](ivec3 p) { return p.x * p.x + p.z * p.z < 130 * 130; });
     return b.build();
 }
 
@@ -471,94 +471,123 @@ VoxelModel chapelRuin(Ctx& c) {
     const LeafTones tones = wildLeaves(c);
     if (rng.chance(0.6f)) selfSownTree(b, rng, vec3(bad * hw * 0.3f, 0, rng.range(-24.0f, 20.0f)), rng.range(56.0f, 80.0f), c.mats.id("birch_bark"), {c.mats.id("birch_leaves_dark"), c.mats.id("birch_leaves"), c.mats.id("birch_leaves_light")});
     for (int k = 0; k < 6; ++k) shrub(b, rng, vec3(rng.range(-110.0f, 110.0f), 0, rng.chance(0.5f) ? rng.range(-130.0f, -80.0f) : rng.range(86.0f, 112.0f)), rng.range(5.0f, 9.0f), tones);
-    meadow(b, rng, c, {-120, -140}, {120, 118}, 4200, seed + 9, [](ivec3) { return true; });
+    meadow(b, rng, c, {-120, -140}, {120, 118}, 1100, seed + 9, [](ivec3) { return true; });
     return b.build();
 }
 
 // ---------------------------------------------------------------------------- deserted village
-// What is left of a hamlet given up long ago: a lane with patches of cobbles, foundations of five to eight houses on both
-// sides, chimneys that outlived them, the village well under its tree, garden walls, wild fruit trees.
-VoxelModel desertedVillage(Ctx& c) {
+// House of a hamlet given up long ago: foundations with one higher wall, the chimney that outlived it, floor remnants,
+// fallen beams, sometimes a tree in the parlour; behind it a bit of garden wall and a fruit tree run wild. The generator
+// sets six to nine of them along a lane (WorldGenerator::layLane), each on its own piece of ground.
+VoxelModel villageHouse(Ctx& c) {
     Rng& rng = c.rng;
     const Masonry ms = masonry(c);
-    const MaterialId cobble = c.mat("cobble", "cobblestone"), timber = c.mats.id("timber_dark"), soot = c.mats.id("charcoal");
-    ModelBuilder b({-256, -20, -256}, {257, 122, 257}, c.scale);
+    const MaterialId timber = c.mats.id("timber_dark"), soot = c.mats.id("charcoal");
+    ModelBuilder b({-70, -20, -50}, {71, 112, 96}, c.scale);
     const u64 seed = rng.next();
     const WallStyle ws = fieldStones(ms, c);
     const LeafTones oak = wildLeaves(c), birch{c.mats.id("birch_leaves_dark"), c.mats.id("birch_leaves"), c.mats.id("birch_leaves_light")};
-    const auto lane = [&](float z) { return 26.0f * valueNoise3(vec3(z * 0.008f, 0.5f, 0.5f), seed); };
-    for (int z = -250; z <= 250; ++z)
-        for (int x = -16; x <= 16; ++x) {
-            const int px = static_cast<int>(lane(static_cast<float>(z))) + x;
-            if (px * px + z * z > 250 * 250) continue;
-            const float n = valueNoise3(vec3(px * 0.07f, 0, z * 0.07f), seed + 1);
-            if (n > 0.05f + std::abs(x) * 0.015f) b.set({px, -1, z}, cobble);
-            else if (n > -0.35f && std::abs(x) < 12) b.set({px, -1, z}, c.mats.id("dirt"));
-        }
-    for (int k = 0; k < 8; ++k) {
-        if (rng.chance(0.15f)) continue; // a gap in the row
-        const float s = k % 2 ? 1.0f : -1.0f;
-        const float cz = -168.0f + (k / 2) * 112.0f + rng.range(-10.0f, 10.0f) + (k % 2) * 22.0f;
-        const float along = rng.range(30.0f, 44.0f), deep = rng.range(22.0f, 30.0f); // half sizes; the long side faces the lane
-        const float cx = lane(cz) + s * (deep + rng.range(30.0f, 46.0f));
-        const vec2 lo(cx - deep, cz - along), hi(cx + deep, cz + along);
-        const float H = rng.range(8.0f, 24.0f);
-        const int tall = rng.rangeInt(0, 5); // one wall stands higher in most houses
-        const std::array<std::pair<vec2, vec2>, 4> run{{{lo, {hi.x, lo.y}}, {{hi.x, lo.y}, hi}, {hi, {lo.x, hi.y}}, {{lo.x, hi.y}, lo}}};
-        const float doorAt = along + rng.range(-10.0f, 10.0f);
-        for (int w = 0; w < 4; ++w) {
-            const bool front = (s > 0 ? w == 3 : w == 1);
-            const u64 hs = rng.next();
-            const float len = glm::length(run[w].second - run[w].first);
-            const float top = w == tall ? H + 16.0f : H;
-            wallRun(b, run[w].first, run[w].second, 3.0f, -14, ms, [&](float t) { return broken(t, 1.0f, top, 26.0f, hs) + (w == tall && w % 2 == 0 ? std::max(0.0f, 14.0f - std::abs(t - len * 0.5f) * 0.6f) : 0.0f); },
-                    [&](float t, float y) { return (front && std::abs(t - doorAt) < 5.0f) || (y > 10.0f && y < 19.0f && std::abs(std::fmod(t, 26.0f) - 13.0f) < 3.5f); });
-        }
-        if (rng.chance(0.75f)) { // the chimney with its hearth, off the middle of the house
-            const int x0 = static_cast<int>(cx) - 6, z0 = static_cast<int>(cz + rng.range(-0.4f, 0.4f) * along) - 6, h = rng.rangeInt(26, 66);
-            for (int y = -8; y < h; ++y) {
-                const int in = y < 16 ? 0 : y < 22 ? (y - 16) / 3 + 1 : 3;
-                for (int z = z0 + in; z < z0 + 13 - in; ++z)
-                    for (int x = x0 + in; x < x0 + 13 - in; ++x) {
-                        const bool hearth = y >= 0 && y < 10 && x > x0 + 2 && x < x0 + 10 && (s > 0 ? z < z0 + 9 : z > z0 + 3);
-                        const bool flue = y >= 10 && x > x0 + 4 && x < x0 + 8 && z > z0 + 4 && z < z0 + 8;
-                        if (y > h - 5 && valueNoise3(vec3(x * 0.3f, 0, z * 0.3f), seed + 3) > (h - y) * 0.2f - 0.6f) continue;
-                        if (!hearth && !flue) b.set({x, y, z}, ms.at(x + z + 600, y, x - x0));
-                        else if (y == 0 && hearth) b.set({x, -1, z}, soot);
-                    }
-            }
-        }
-        for (int z = static_cast<int>(lo.y) + 4; z < static_cast<int>(hi.y) - 3; ++z) // floor remnants
-            for (int x = static_cast<int>(lo.x) + 4; x < static_cast<int>(hi.x) - 3; ++x)
-                if (valueNoise3(vec3(x * 0.09f, 0, z * 0.09f), seed + 4) > 0.2f) b.set({x, -1, z}, ms.at(x + 600, z + 600));
-        for (int i = 0; i < 3; ++i) {
-            const vec3 p(rng.range(lo.x + 8.0f, hi.x - 8.0f), 0.8f, rng.range(lo.y + 8.0f, hi.y - 8.0f));
-            if (rng.chance(0.6f)) b.capsule(p, p + vec3(rng.range(-16.0f, 16.0f), rng.range(0.0f, 13.0f), rng.range(-18.0f, 18.0f)), 1.1f, 0.9f, timber);
-        }
-        debris(b, rng, vec3(cx, 0, cz + (rng.chance(0.5f) ? along : -along)), 15.0f, 26, ms);
-        if (rng.chance(0.45f)) selfSownTree(b, rng, vec3(cx + rng.range(-10.0f, 10.0f), 0, cz + rng.range(-16.0f, 16.0f)), rng.range(46.0f, 92.0f), rng.chance(0.6f) ? c.mats.id("birch_bark") : c.mats.id("oak_bark"), birch);
-        // Garden behind the house: dry-stone walls with gaps, a fruit tree run wild.
-        const int gx0 = static_cast<int>(s > 0 ? hi.x + 6.0f : lo.x - 56.0f);
-        for (int p = 0; p < 2 * static_cast<int>(along); p += 24)
-            if (rng.chance(0.7f)) stoneWall(b, rng, {s > 0 ? gx0 + 50 : gx0, 0, static_cast<int>(lo.y) + p}, false, 24, rng.rangeInt(5, 10), 4, ws);
-        if (rng.chance(0.7f)) stoneWall(b, rng, {gx0, 0, static_cast<int>(lo.y)}, true, 50, rng.rangeInt(5, 10), 4, ws);
-        if (rng.chance(0.6f)) selfSownTree(b, rng, vec3(gx0 + rng.range(16.0f, 36.0f), 0, cz + rng.range(-18.0f, 18.0f)), rng.range(34.0f, 48.0f), c.mats.id("oak_bark_dark"), oak);
+    const float along = rng.range(28.0f, 44.0f), deep = rng.range(21.0f, 29.0f); // half sizes; the long side faces the lane (-Z)
+    const vec2 lo(-along, -deep), hi(along, deep);
+    const float H = rng.range(6.0f, 22.0f);
+    const int tall = rng.rangeInt(0, 5); // one wall stands higher in most houses
+    const std::array<std::pair<vec2, vec2>, 4> run{{{lo, {hi.x, lo.y}}, {{hi.x, lo.y}, hi}, {hi, {lo.x, hi.y}}, {{lo.x, hi.y}, lo}}};
+    const float doorAt = along + rng.range(-10.0f, 10.0f);
+    for (int w = 0; w < 4; ++w) {
+        const u64 hs = rng.next();
+        const float len = glm::length(run[w].second - run[w].first), top = w == tall ? H + 16.0f : H;
+        wallRun(b, run[w].first, run[w].second, 3.0f, -16, ms,
+                [&](float t) { return broken(t, 0.0f, top, 26.0f, hs) + (w == tall && w % 2 == 1 ? std::max(0.0f, 14.0f - std::abs(t - len * 0.5f) * 0.6f) : 0.0f); },
+                [&](float t, float y) { return (w == 0 && std::abs(t - doorAt) < 5.0f) || (y > 10.0f && y < 19.0f && std::abs(std::fmod(t, 26.0f) - 13.0f) < 3.5f); });
     }
-    { // well in a widening of the lane, the old village tree beside it
-        const vec3 w(lane(20.0f) - 4.0f, 0, 14.0f);
-        b.field(w - vec3(10, 6, 10), w + vec3(10, 9, 10), [&](vec3 q) -> MaterialId {
-            const float r = glm::length(vec2(q.x - w.x, q.z - w.z));
-            if (r > 8.0f || (r > 5.0f && q.y > 7.0f - (q.z > w.z + 2.0f ? 3.0f : 0.0f))) return AIR;
-            return r > 5.0f ? ms.at(static_cast<int>(std::atan2(q.z - w.z, q.x - w.x) * 7.0f + 40.0f), static_cast<int>(std::floor(q.y))) : q.y < -1.0f ? c.mats.id("water") : AIR;
+    if (rng.chance(0.75f)) { // the chimney with its hearth
+        const int x0 = static_cast<int>(rng.range(-0.4f, 0.4f) * along) - 6, z0 = -6, h = rng.rangeInt(24, 66);
+        for (int y = -8; y < h; ++y) {
+            const int in = y < 16 ? 0 : y < 22 ? (y - 16) / 3 + 1 : 3;
+            for (int z = z0 + in; z < z0 + 13 - in; ++z)
+                for (int x = x0 + in; x < x0 + 13 - in; ++x) {
+                    const bool hearth = y >= 0 && y < 10 && x > x0 + 2 && x < x0 + 10 && z < z0 + 9;
+                    const bool flue = y >= 10 && x > x0 + 4 && x < x0 + 8 && z > z0 + 4 && z < z0 + 8;
+                    if (y > h - 5 && valueNoise3(vec3(x * 0.3f, 0, z * 0.3f), seed + 3) > (h - y) * 0.2f - 0.6f) continue;
+                    if (!hearth && !flue) b.set({x, y, z}, ms.at(x + z + 600, y, x - x0));
+                    else if (y == 0 && hearth) b.set({x, -1, z}, soot);
+                }
+        }
+    }
+    for (int z = static_cast<int>(lo.y) + 4; z < static_cast<int>(hi.y) - 3; ++z) // floor remnants
+        for (int x = static_cast<int>(lo.x) + 4; x < static_cast<int>(hi.x) - 3; ++x)
+            if (valueNoise3(vec3(x * 0.09f, 0, z * 0.09f), seed + 4) > 0.2f) b.set({x, -1, z}, ms.at(x + 600, z + 600));
+    for (int i = 0; i < 3; ++i) {
+        const vec3 p(rng.range(lo.x + 8.0f, hi.x - 8.0f), 0.8f, rng.range(lo.y + 8.0f, hi.y - 8.0f));
+        if (rng.chance(0.6f)) b.capsule(p, p + vec3(rng.range(-18.0f, 18.0f), rng.range(0.0f, 13.0f), rng.range(-16.0f, 16.0f)), 1.1f, 0.9f, timber);
+    }
+    debris(b, rng, vec3(rng.chance(0.5f) ? along : -along, 0, rng.range(-0.6f, 0.6f) * deep), 15.0f, 30, ms);
+    if (rng.chance(0.4f)) selfSownTree(b, rng, vec3(rng.range(-16.0f, 16.0f), 0, rng.range(-10.0f, 10.0f)), rng.range(46.0f, 92.0f), rng.chance(0.6f) ? c.mats.id("birch_bark") : c.mats.id("oak_bark"), birch);
+    const int g0 = static_cast<int>(deep) + 6; // garden
+    for (int p = 0; p < 2 * static_cast<int>(along); p += 22)
+        if (rng.chance(0.6f)) stoneWall(b, rng, {static_cast<int>(lo.x) + p, 0, g0 + 42}, true, 22, rng.rangeInt(4, 9), 4, ws);
+    if (rng.chance(0.6f)) stoneWall(b, rng, {static_cast<int>(rng.chance(0.5f) ? lo.x : hi.x) - 2, 0, g0}, false, 42, rng.rangeInt(4, 9), 4, ws);
+    if (rng.chance(0.6f)) selfSownTree(b, rng, vec3(rng.range(-0.7f, 0.7f) * along, 0, g0 + rng.range(14.0f, 32.0f)), rng.range(34.0f, 48.0f), c.mats.id("oak_bark_dark"), oak);
+    return b.build();
+}
+
+VoxelModel villageWell(Ctx& c) {
+    Rng& rng = c.rng;
+    const Masonry ms = masonry(c);
+    const MaterialId timber = c.mats.id("timber_dark");
+    ModelBuilder b({-20, -10, -20}, {21, 26, 21}, c.scale);
+    b.field(vec3(-10, -8, -10), vec3(10, 9, 10), [&](vec3 q) -> MaterialId {
+        const float r = glm::length(vec2(q.x, q.z));
+        if (r > 8.0f || (r > 5.0f && q.y > 7.0f - (q.z > 2.0f ? 3.0f : 0.0f))) return AIR;
+        return r > 5.0f ? ms.at(static_cast<int>(std::atan2(q.z, q.x) * 7.0f + 40.0f), static_cast<int>(std::floor(q.y))) : q.y < -1.0f ? c.mats.id("water") : AIR;
+    });
+    for (const int x : {-7, 7}) b.box({x, 0, 0}, {x + 1, 19, 1}, timber);
+    b.capsule(vec3(-8, 18, 0.5f), vec3(rng.chance(0.5f) ? 8.0f : 1.0f, 17, 0.5f), 1.0f, 1.0f, timber);
+    debris(b, rng, vec3(6, 0, 8), 9.0f, 7, ms);
+    return b.build();
+}
+
+// Heap of fallen masonry around a ruin: blocks sinking into earth and turf, some still squared, grass and herbs on top.
+VoxelModel rubbleHeap(Ctx& c) {
+    Rng& rng = c.rng;
+    const Masonry ms = masonry(c);
+    const float r = c.lenRange("radius", 5.0f, 17.0f), h = r * rng.range(0.14f, 0.3f), k = rng.range(0.55f, 1.5f);
+    const int e = static_cast<int>(r * 2.4f) + 6;
+    ModelBuilder b({-e, -14, -e}, {e + 1, static_cast<int>(h) + 14, e + 1}, c.scale);
+    const u64 seed = rng.next();
+    const MaterialId turf = c.mat("turf", "grass"), dirt = c.mats.id("dirt"), moss = c.mats.id("moss");
+    const auto top = [&](float x, float z) {
+        const float d = glm::length(vec2(x * k, z)) / r + 0.22f * valueNoise3(vec3(x, 0, z) * 0.16f, seed);
+        return h * (1.0f - d * d) + 0.9f * valueNoise3(vec3(x, 5, z) * 0.35f, seed);
+    };
+    b.field(vec3(-e, -13, -e), vec3(e, h + 3, e), [&](vec3 q) -> MaterialId {
+        const float t = top(q.x, q.z);
+        if (q.y > t || t < -3.0f - 0.8f * r) return AIR;
+        return q.y > t - 1.0f ? (valueNoise3(q * 0.25f, seed + 1) > 0.35f ? moss : turf) : dirt;
+    });
+    const int blocks = static_cast<int>(r * rng.range(1.6f, 3.4f));
+    for (int i = 0; i < blocks; ++i) {
+        const float a = rng.range(0.0f, 2.0f * PI), d = r * std::sqrt(rng.uniform()) * 1.3f;
+        const float x = std::cos(a) * d / k, z = std::sin(a) * d, t = std::max(-1.0f, top(x, z));
+        const vec3 half(rng.range(1.0f, 3.2f), rng.range(0.9f, 1.8f), rng.range(1.0f, 2.2f));
+        const float yaw = rng.range(0.0f, PI), tilt = rng.range(-0.5f, 0.5f);
+        const MaterialId m = rng.chance(0.2f) ? ms.dark : rng.chance(0.2f) ? ms.light : ms.main;
+        const vec3 at(x, t + rng.range(-0.3f, 1.0f), z);
+        b.field(at - vec3(5), at + vec3(5), [&](vec3 q) -> MaterialId {
+            vec3 v = q - at;
+            v = vec3(v.x * std::cos(yaw) + v.z * std::sin(yaw), v.y, -v.x * std::sin(yaw) + v.z * std::cos(yaw));
+            v = vec3(v.x, v.y * std::cos(tilt) + v.z * std::sin(tilt), -v.y * std::sin(tilt) + v.z * std::cos(tilt));
+            const vec3 n = glm::abs(v) / half;
+            return std::max({n.x, n.y, n.z}) < 1.0f && n.x + n.y + n.z < 2.5f ? m : AIR;
         });
-        for (const int x : {-7, 7}) b.box(fl(w) + ivec3(x, 0, 0), fl(w) + ivec3(x + 1, 19, 1), timber);
-        b.capsule(w + vec3(-8, 18, 0.5f), w + vec3(rng.chance(0.5f) ? 8.0f : 1.0f, 17, 0.5f), 1.0f, 1.0f, timber);
     }
-    for (int k = 0; k < 12; ++k) {
-        const float a = rng.range(0.0f, 2.0f * PI), r = rng.range(90.0f, 235.0f);
-        shrub(b, rng, vec3(std::cos(a) * r, 0, std::sin(a) * r), rng.range(5.0f, 10.0f), oak);
+    const MaterialId blades[3] = {c.mats.id("grass_blade"), c.mats.id("grass_blade_dark"), c.mats.id("fern")};
+    for (int i = 0; i < static_cast<int>(r * r * 0.5f); ++i) {
+        const float x = rng.range(-r, r) / k, z = rng.range(-r, r), t = top(x, z);
+        if (t < 0.0f) continue;
+        const MaterialId m = blades[rng.next() % 3];
+        for (int y = 1, n = rng.rangeInt(1, 5); y <= n; ++y) b.setIfAir({static_cast<int>(std::floor(x)), static_cast<int>(std::floor(t)) + y, static_cast<int>(std::floor(z))}, m);
     }
-    meadow(b, rng, c, {-240, -240}, {240, 240}, 9000, seed + 9, [](ivec3 p) { return p.x * p.x + p.z * p.z < 240 * 240; });
     return b.build();
 }
 
@@ -690,7 +719,7 @@ VoxelModel millRuin(Ctx& c) {
     const LeafTones tones = wildLeaves(c);
     selfSownTree(b, rng, vec3(tornSide * (hw - 12.0f), 0, oz + 4.0f), rng.range(60.0f, 82.0f), c.mats.id("alder_bark"), {c.mats.id("alder_leaves_dark"), c.mats.id("alder_leaves"), c.mats.id("alder_leaves_light")});
     for (int k = 0; k < 5; ++k) shrub(b, rng, vec3(rng.range(-90.0f, 90.0f), 0, rng.range(oz + hd + 12.0f, 76.0f)), rng.range(5.0f, 9.0f), tones);
-    meadow(b, rng, c, {-98, -50}, {98, 80}, 2600, seed + 9, [&](ivec3 p) { return p.z < rz0 || p.z > rz1; });
+    meadow(b, rng, c, {-98, -50}, {98, 80}, 500, seed + 9, [&](ivec3 p) { return p.z < rz0 || p.z > rz1; });
     return b.build();
 }
 
@@ -1072,7 +1101,7 @@ VoxelModel shepherdHut(Ctx& c) {
 
 GenFn ruinGenerator(const std::string& name) {
     static const std::unordered_map<std::string, GenFn> r = {
-        {"castle_ruin", castleRuin}, {"chapel_ruin", chapelRuin},       {"mill_ruin", millRuin}, {"deserted_village", desertedVillage}, {"barrow", barrow},         {"dolmen", dolmen},
+        {"castle_ruin", castleRuin}, {"chapel_ruin", chapelRuin},       {"mill_ruin", millRuin}, {"village_house", villageHouse}, {"village_well", villageWell}, {"rubble_heap", rubbleHeap}, {"barrow", barrow},         {"dolmen", dolmen},
         {"menhir", menhir},          {"mine_adit", mineAdit},           {"wayside", wayside},    {"shepherd_hut", shepherdHut}, {"woodcutter_camp", woodcutterCamp},
     };
     const auto it = r.find(name);

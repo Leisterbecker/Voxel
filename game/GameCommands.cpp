@@ -145,6 +145,21 @@ void Game::registerCommands() {
                      sky_.forceStrike(dist, bearing, a.size() > 3 && a[3] == "hold");
                      log::info("Blitz in {:.0f} m, Richtung {:.0f} Grad (sobald der Einschlagpunkt gefunden ist)", dist, bearing);
                  });
+    c.addCommand("portal", "portal [x y z [richtung] | off]", "Portalblick: Zustand; mit Ort (m) zeigt der naechste Schrein diesen statt seines Ziels (Tests)",
+                 [this](const Args& a) {
+                     PortalView& v = portalView_;
+                     if (a.size() > 3) {
+                         player::ShrineSite s;
+                         s.name = std::format("Test {} {} {} {}", a[1], a[2], a[3], a.size() > 4 ? a[4] : "0");
+                         s.pos = dvec3(std::stod(a[1]), std::stod(a[2]), std::stod(a[3])) / static_cast<double>(voxelSize_);
+                         s.yaw = a.size() > 4 ? glm::radians(std::stof(a[4])) : 0.0f;
+                         v.test = s;
+                     } else if (a.size() > 1) {
+                         v.test.reset();
+                     }
+                     log::info("Portal: {} -> {}, offen {:.0f} %{}", v.from.empty() ? "-" : v.from, v.to.empty() ? "-" : v.to, 100.0f * v.open,
+                               v.pending.valid() ? ", Gelaende wird gelesen" : "");
+                 });
     c.addCommand("bubbles", "bubbles [breath|plunge] [alter_s]", "Blasenquellen auflisten; breath/plunge: Atemzug oder Eintauchen vor der Kamera, so alt wie angegeben",
                  [this](const Args& a) {
                      if (a.size() < 2) return log::info("{}", bubbles_.describe());
@@ -502,6 +517,8 @@ void Game::registerCommands() {
     c.bindFloat("renderer.waterFx.foamRate", "Schaum: Flackern je Sekunde", renderer_.foamRate, 0.0f, 30.0f);
     c.bindFloat("renderer.waterFx.caustics", "Lichtnetze unter Wasser: Staerke (0 = aus)", renderer_.caustics, 0.0f, 1.0f);
     c.bindFloat("renderer.waterFx.shafts", "Lichtstrahlen und Schatten im Wasser: Staerke (0 = aus)", waterShafts_, 0.0f, 1.0f);
+    c.bindBool("renderer.portalView", "Blick durch offene Portalschreine (D-R24)", portalView_.enabled);
+    c.bindFloat("renderer.portalWarp", "Verzerrung der Portalreise festhalten (Tests; -1 = nach der Reise)", portalView_.warpTest, -1.0f, 1.0f);
     c.bindFloat("renderer.waterFx.bubbles", "Luftblasen unter Wasser: Haeufigkeit der Ketten vom Grund (0 = keine Blasen)", bubbles_.density, 0.0f, 3.0f);
     c.bindFloat("renderer.waterFx.specks", "Schwebeteilchen unter Wasser: Anteil der 0,5-m-Zellen (0 = aus)", waterSpecks_, 0.0f, 1.0f);
     c.bindFloat("renderer.waterFx.mist", "Wasserfall: Dichte des Gischtnebels am Fuss je m (0 = aus)", renderer_.mistDensity,

@@ -54,6 +54,7 @@ void Game::updateSettled() {
                       (st.waitingForGpu == 0 || gs.outOfMemory) &&
                       world_->isLoadedAround(registry_.get<Transform>(player_).position) && map_->missingTiles() == 0 && valleyFog_.settled() &&
                       mountainClouds_.settled() && placeMood_.settled() && sky_.wind().terrain.settled() &&
+                      !portalView_.pending.valid() && (!portalView_.land || portalView_.open <= 0.0f || portalView_.open >= 1.0f) &&
                       !sky_.cloudsRefreshing(); // teleport or jump of the sun: average light and clouds from here on (D-R22)
     settleFrames_ = done ? settleFrames_ + 1 : 0;
 }
