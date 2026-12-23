@@ -80,7 +80,7 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
-                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl,
+                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl,
                  seasoncolor.glsl, leaves.glsl
 assets/          JSON-Daten (siehe README)
 ```
@@ -182,6 +182,8 @@ assets/          JSON-Daten (siehe README)
   (`localRock`, Platzhalter `stone`/`stone_dark`/`stone_light`), Turf aus dem Biom (`localGround`). Szene `scenes/ruins.json`, Werkzeug `tools/ruins.cpp`.
   Einbettung aller Orte (D-G36, nur Planetenwelt): `clear` (Abstand der Pflanzen vom Grundriss), `padRelief`, `apron` (Steine, Schutt), `path` (Zuweg), `lane`
   (Häuser an einer Gasse), `planetChance`; neue Orte immer damit anlegen. Kameraplätze mit freier Sicht: `docs/history/worldgen/tools/views.cpp`.
+* **Naturmonumente und Märchenorte** (D-G37, `engine/world/MonumentModels.cpp`): heiße Quellen, versteinerter Wald, Blitzeiche, schlafender Riese,
+  Riesenthron, Hexenhaus, Drachengerippe; `center` = Struktur in der Feldmitte. Szene `scenes/monuments.json`.
 * **Bergland** (D-G24, `massifHeight`, `planet.relief`): Täler/Rücken 3–10 km, 25 m (Ebene) bis 1800 m (Hochgebirge) nach
   Planetenhöhe und Hochlandzonen; Talnetz auf der Nulllinie des Rauschens, Grate nur oben. Altes Gebirgsrauschen × 0,2;
   Fels/Schnee aus Klima und Steilheit (`cliffSlope` je Biom). Testbilder hoher Berge mit Standardeinstellungen, nicht
@@ -247,7 +249,8 @@ assets/          JSON-Daten (siehe README)
   Funktion der Zeit; `U.bubbleInfo.z` = Tageslicht durch das Eis über der Kamera; Befehl `bubbles`, `renderer.waterFx.bubbles`, Szene `scenes/diving.json`.
 * Portalblick (D-R24, `engine/world/FarView.*`, `shaders/portal.glsl`, `game/PortalView.cpp`): Gelände am Ziel des nächsten Schreins als
   Höhenfeld (Binding 34), Fenster im Primärstrahl, Warp der Reise in `taa.comp` (`portalwarp.glsl`); Befehl `portal x y z [richtung]`,
-  `renderer.portalView`/`portalWarp`, Szene `scenes/portal.json`.
+  `renderer.portalView`/`portalWarp`, Szene `scenes/portal.json`. Ziel im Frost: Reif am Rahmen (`portalFrostAt`), Flocken und
+  Bodennebel (`portalcold.glsl`), `renderer.portalCold` (D-R25).
 * Uhrzeitsprung (D-R22): `U.prevCamPos.w` = Höchstzahl gemittelter Lichtbilder (0 = keine History), sinkt mit der Bewegung der
   Sonne je Bild; bei großem Sprung zeichnet `Sky::update` die Wolkenkarte neu, `waitload` wartet darauf.
 * Farben über das Jahr (D-R11): `materials.json` → `"seasons"` (Kurven, bis 4 Stützstellen, `ref` für Varianten) und

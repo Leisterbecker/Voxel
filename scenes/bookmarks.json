@@ -116,6 +116,12 @@
     {"name": "wassermuehle", "pos": [2320.3, 250.9, 664.8], "look": [129.8, 1.8], "hour": 10.0, "note": "Verfallene Muehle am Bach (D-G35)"},
     {"name": "wuestung", "pos": [7952.9, 286.3, -8487.4], "look": [144.0, -11.4], "hour": 10.0, "note": "Verlassenes Dorf an seiner Gasse, 11,6 km nordoestlich (D-G35)"},
     {"name": "stollen", "pos": [23179.3, 1036.7, -26694.5], "look": [28.3, -5.8], "hour": 10.0, "note": "Alter Stollen im Schieferland (D-G35)"},
-    {"name": "hirtenhuette", "pos": [10991.8, 3345.2, 266667.0], "look": [-31.0, -16.0], "hour": 10.0, "note": "Hirtenhuette mit Pferch im Hochgebirge (D-G35)"}
+    {"name": "hirtenhuette", "pos": [10991.8, 3345.2, 266667.0], "look": [-31.0, -16.0], "hour": 10.0, "note": "Hirtenhuette mit Pferch im Hochgebirge (D-G35)"},
+    {"name": "riese", "pos": [-1845.2, 307.3, -3788.0], "look": [-162.0, -26.3], "hour": 10.0, "note": "Schlafender Riese, 3,8 km nordwestlich (D-G37)"},
+    {"name": "riesenthron", "pos": [-3471.2, 611.7, 3862.4], "look": [72.0, -23.9], "hour": 10.0, "note": "Riesenthron auf dem Gipfel (D-G37)"},
+    {"name": "drache", "pos": [10983.6, 21.0, -2368.8], "look": [162.0, -13.1], "hour": 10.0, "note": "Drachengerippe, 11 km oestlich nahe der Kueste (D-G37)"},
+    {"name": "hexenhaus", "pos": [-2399.1, 358.9, -6741.7], "look": [72.0, -9.7], "hour": 17.5, "note": "Hexenhaus im Urwald (D-G37)"},
+    {"name": "blitzeiche", "pos": [1866.7, 225.5, -867.7], "look": [162.0, -21.2], "hour": 10.0, "note": "Vom Blitz gespaltene Eiche (D-G37)"},
+    {"name": "versteinerter_wald", "pos": [474.8, 261.6, -2743.4], "look": [-54.0, -6.4], "hour": 10.0, "note": "Versteinerter Wald in den Badlands (D-G37)"}
   ]
 }

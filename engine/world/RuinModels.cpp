@@ -12,70 +12,10 @@
 
 namespace vox::generators::kit {
 
-namespace {
-
-ivec3 fl(vec3 p) { return ivec3(glm::floor(p)); }
-int fdiv(int a, int b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
-float smooth01(float t) { return t = glm::clamp(t, 0.0f, 1.0f), t * t * (3.0f - 2.0f * t); }
-
-struct Masonry {
-    MaterialId main, dark, light;
-    u64 seed;
-    // Coursed blocks: rows of 3, staggered stones of 4-7, a few dark and light ones.
-    MaterialId at(int along, int y, int depth = 0) const {
-        const int row = fdiv(y, 3);
-        const int off = static_cast<int>(hash3(row, 0, 7, seed) % 6);
-        const u64 h = hash3(row, fdiv(along + off, 5 + static_cast<int>(row & 1)), fdiv(depth, 5), seed);
-        // Single odd stones, more dark ones in weathered zones.
-        const float weather = 0.5f + 0.5f * valueNoise3(vec3(along * 0.04f, y * 0.05f, 0.5f), seed);
-        const float f = hashToFloat(h);
-        return f < 0.03f + 0.22f * weather * weather ? dark : f > 0.9f ? light : main;
-    }
-};
-
+// ---- shared with MonumentModels.cpp
 Masonry masonry(Ctx& c) {
     return {c.mat("stone", "stone"), c.mat("stoneAlt", "stone_dark"), c.mat("stoneLight", "stone_light"), c.rng.next()};
 }
-
-WallStyle fieldStones(const Masonry& ms, Ctx& c) {
-    WallStyle ws;
-    ws.stones[0] = ms.main, ws.stones[1] = ms.dark, ws.stones[2] = ms.light;
-    ws.moss = c.mat("moss", "moss");
-    ws.vine = c.mat("vine", "vine");
-    ws.mossAmount = 0.45f, ws.vineChance = 0.08f;
-    return ws;
-}
-
-// Height profile of a broken wall: long stretches at full height, collapsed ones between, steps of whole courses.
-float broken(float t, float lo, float hi, float scale, u64 seed) {
-    const float n = 0.5f + 0.75f * valueNoise3(vec3(t / scale, 0.5f, 0.5f), seed) + 0.12f * valueNoise3(vec3(t * 0.21f, 7.5f, 0.5f), seed);
-    return std::floor(glm::mix(lo, hi, smooth01((n - 0.12f) / 0.7f)) / 3.0f) * 3.0f + (hashToFloat(hash2(static_cast<i64>(std::floor(t / 5.0f)), 3, seed)) < 0.4f ? 1.0f : 0.0f);
-}
-
-bool pointedArch(float u, float y, float half, float y0, float spring) {
-    if (y < y0 || std::abs(u) > half) return false;
-    if (y <= spring) return true;
-    const float a = std::abs(u) + half;
-    return a * a + (y - spring) * (y - spring) < 4.0f * half * half;
-}
-
-// Straight masonry wall between two points of the ground plan. top(t) = height at t units from `a`, open(t, y) = gap.
-template <class Top, class Open>
-void wallRun(ModelBuilder& b, vec2 a, vec2 e, float half, int bottom, const Masonry& ms, Top&& top, Open&& open) {
-    const float len = glm::length(e - a);
-    const vec2 d = (e - a) / len, n(-d.y, d.x);
-    const ivec2 lo(glm::floor(glm::min(a, e) - half - 1.0f)), hi(glm::ceil(glm::max(a, e) + half + 1.0f));
-    for (int z = lo.y; z <= hi.y; ++z)
-        for (int x = lo.x; x <= hi.x; ++x) {
-            const vec2 p = vec2(x + 0.5f, z + 0.5f) - a;
-            const float t = glm::dot(p, d), s = glm::dot(p, n);
-            if (std::abs(s) > half || t < -half || t > len + half) continue;
-            const int h = static_cast<int>(top(t));
-            for (int y = bottom; y < h; ++y)
-                if (y < 0 || !open(t, static_cast<float>(y) + 0.5f)) b.set({x, y, z}, ms.at(static_cast<int>(std::floor(t)), y, static_cast<int>(s + half)));
-        }
-}
-constexpr auto closed = [](float, float) { return false; };
 
 // Fallen stones: single blocks and a heap, half sunk into the ground.
 void debris(ModelBuilder& b, Rng& rng, vec3 at, float spread, int count, const Masonry& ms) {
@@ -116,6 +56,67 @@ void shrub(ModelBuilder& b, Rng& rng, vec3 at, float r, const LeafTones& tones) 
 }
 
 LeafTones wildLeaves(Ctx& c) { return {c.mats.id("oak_leaves_dark"), c.mats.id("bush_leaves"), c.mats.id("oak_leaves_light")}; }
+
+void slab(ModelBuilder& b, vec3 c, vec3 half, float yaw, float pitch, float roll, const Masonry& ms, u64 seed) {
+    const float cy = std::cos(yaw), sy = std::sin(yaw), cp = std::cos(pitch), sp = std::sin(pitch), cr = std::cos(roll), sr = std::sin(roll);
+    const float r = glm::length(half) + 2.0f;
+    b.field(c - vec3(r), c + vec3(r), [&](vec3 q) -> MaterialId {
+        vec3 d = q - c;
+        d = vec3(d.x * cy + d.z * sy, d.y, -d.x * sy + d.z * cy);
+        d = vec3(d.x, d.y * cp + d.z * sp, -d.y * sp + d.z * cp);
+        d = vec3(d.x * cr + d.y * sr, -d.x * sr + d.y * cr, d.z);
+        const vec3 e = glm::abs(d) / (half + 0.9f * valueNoise3(q * 0.22f, seed));
+        const float m = std::pow(std::pow(e.x, 5.0f) + std::pow(e.y, 5.0f) + std::pow(e.z, 5.0f), 0.2f); // rounded box
+        if (m > 1.0f) return AIR;
+        const float n = valueNoise3(q * 0.13f, seed + 1);
+        return n > 0.42f ? ms.light : n < -0.44f ? ms.dark : ms.main;
+    });
+}
+
+namespace {
+
+ivec3 fl(vec3 p) { return ivec3(glm::floor(p)); }
+float smooth01(float t) { return t = glm::clamp(t, 0.0f, 1.0f), t * t * (3.0f - 2.0f * t); }
+
+WallStyle fieldStones(const Masonry& ms, Ctx& c) {
+    WallStyle ws;
+    ws.stones[0] = ms.main, ws.stones[1] = ms.dark, ws.stones[2] = ms.light;
+    ws.moss = c.mat("moss", "moss");
+    ws.vine = c.mat("vine", "vine");
+    ws.mossAmount = 0.45f, ws.vineChance = 0.08f;
+    return ws;
+}
+
+// Height profile of a broken wall: long stretches at full height, collapsed ones between, steps of whole courses.
+float broken(float t, float lo, float hi, float scale, u64 seed) {
+    const float n = 0.5f + 0.75f * valueNoise3(vec3(t / scale, 0.5f, 0.5f), seed) + 0.12f * valueNoise3(vec3(t * 0.21f, 7.5f, 0.5f), seed);
+    return std::floor(glm::mix(lo, hi, smooth01((n - 0.12f) / 0.7f)) / 3.0f) * 3.0f + (hashToFloat(hash2(static_cast<i64>(std::floor(t / 5.0f)), 3, seed)) < 0.4f ? 1.0f : 0.0f);
+}
+
+bool pointedArch(float u, float y, float half, float y0, float spring) {
+    if (y < y0 || std::abs(u) > half) return false;
+    if (y <= spring) return true;
+    const float a = std::abs(u) + half;
+    return a * a + (y - spring) * (y - spring) < 4.0f * half * half;
+}
+
+// Straight masonry wall between two points of the ground plan. top(t) = height at t units from `a`, open(t, y) = gap.
+template <class Top, class Open>
+void wallRun(ModelBuilder& b, vec2 a, vec2 e, float half, int bottom, const Masonry& ms, Top&& top, Open&& open) {
+    const float len = glm::length(e - a);
+    const vec2 d = (e - a) / len, n(-d.y, d.x);
+    const ivec2 lo(glm::floor(glm::min(a, e) - half - 1.0f)), hi(glm::ceil(glm::max(a, e) + half + 1.0f));
+    for (int z = lo.y; z <= hi.y; ++z)
+        for (int x = lo.x; x <= hi.x; ++x) {
+            const vec2 p = vec2(x + 0.5f, z + 0.5f) - a;
+            const float t = glm::dot(p, d), s = glm::dot(p, n);
+            if (std::abs(s) > half || t < -half || t > len + half) continue;
+            const int h = static_cast<int>(top(t));
+            for (int y = bottom; y < h; ++y)
+                if (y < 0 || !open(t, static_cast<float>(y) + 0.5f)) b.set({x, y, z}, ms.at(static_cast<int>(std::floor(t)), y, static_cast<int>(s + half)));
+        }
+}
+constexpr auto closed = [](float, float) { return false; };
 
 // Grass, herbs and flowers in drifts on free ground of the plan.
 template <class Free> void meadow(ModelBuilder& b, Rng& rng, Ctx& c, ivec2 lo, ivec2 hi, int count, u64 seed, Free&& free) {
@@ -724,22 +725,6 @@ VoxelModel millRuin(Ctx& c) {
 }
 
 // ---------------------------------------------------------------------------- graves and standing stones
-void slab(ModelBuilder& b, vec3 c, vec3 half, float yaw, float pitch, float roll, const Masonry& ms, u64 seed) {
-    const float cy = std::cos(yaw), sy = std::sin(yaw), cp = std::cos(pitch), sp = std::sin(pitch), cr = std::cos(roll), sr = std::sin(roll);
-    const float r = glm::length(half) + 2.0f;
-    b.field(c - vec3(r), c + vec3(r), [&](vec3 q) -> MaterialId {
-        vec3 d = q - c;
-        d = vec3(d.x * cy + d.z * sy, d.y, -d.x * sy + d.z * cy);
-        d = vec3(d.x, d.y * cp + d.z * sp, -d.y * sp + d.z * cp);
-        d = vec3(d.x * cr + d.y * sr, -d.x * sr + d.y * cr, d.z);
-        const vec3 e = glm::abs(d) / (half + 0.9f * valueNoise3(q * 0.22f, seed));
-        const float m = std::pow(std::pow(e.x, 5.0f) + std::pow(e.y, 5.0f) + std::pow(e.z, 5.0f), 0.2f); // rounded box
-        if (m > 1.0f) return AIR;
-        const float n = valueNoise3(q * 0.13f, seed + 1);
-        return n > 0.42f ? ms.light : n < -0.44f ? ms.dark : ms.main;
-    });
-}
-
 // Burial mound: turf over a stone chamber, a ring of kerb stones, the passage to the front open or blocked.
 VoxelModel barrow(Ctx& c) {
     Rng& rng = c.rng;
@@ -1105,7 +1090,7 @@ GenFn ruinGenerator(const std::string& name) {
         {"menhir", menhir},          {"mine_adit", mineAdit},           {"wayside", wayside},    {"shepherd_hut", shepherdHut}, {"woodcutter_camp", woodcutterCamp},
     };
     const auto it = r.find(name);
-    return it == r.end() ? nullptr : it->second;
+    return it == r.end() ? monumentGenerator(name) : it->second;
 }
 
 } // namespace vox::generators::kit
