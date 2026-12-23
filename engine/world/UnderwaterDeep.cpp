@@ -333,13 +333,80 @@ VoxelModel groundedIceberg(Ctx& c) {
     return b.build();
 }
 
+// Drift ice (Treibeis, D-U13), stamped on the water surface ("onWater": y = 0 is the surface voxel).
+// Ice floes (Eisschollen): a field of flat, irregular slabs riding a hand high above the water, snow on top, pressure
+// ridges where two floes were pushed together.
+VoxelModel iceFloes(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId ice = c.mat("material", "ice"), snow = c.mat("top", "snow"), deep = c.mat("materialAlt", "ice_deep");
+    const float spread = c.lenRange("radius", 30.0f, 45.0f);
+    const int ext = static_cast<int>(spread) + 30;
+    ModelBuilder b({-ext, -5, -ext}, {ext + 1, 5, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(3, 7); i > 0; --i) {
+        const vec2 p(rng.range(-spread, spread), rng.range(-spread, spread));
+        const float r = rng.range(8.0f, 25.0f);
+        const u64 seed = rng.next();
+        const int under = rng.rangeInt(2, 4), above = rng.rangeInt(0, 1);
+        b.field(vec3(p.x - r - 1, -under, p.y - r - 1), vec3(p.x + r + 1, above + 1, p.y + r + 1), [&](vec3 q) -> MaterialId {
+            const vec2 d(q.x - p.x, q.z - p.y);
+            const float ang = std::atan2(d.y, d.x);
+            const float edge = r * (0.75f + 0.25f * hashToFloat(hash2(static_cast<i64>((ang + 4.0f) * 2.2f), 0, seed))); // angular, broken outline
+            if (glm::length(d) > edge) return AIR;
+            if (q.y >= above) return snow;
+            return q.y < -under + 1 ? deep : ice;
+        });
+        if (rng.chance(0.5f)) { // pressure ridge: a jumble of blocks across the floe
+            const float a = rng.range(0.0f, PI);
+            const vec2 dir(std::cos(a), std::sin(a));
+            for (float t = -r * 0.7f; t < r * 0.7f; t += 2.0f) {
+                const vec2 q = p + dir * t + vec2(rng.range(-1.5f, 1.5f), rng.range(-1.5f, 1.5f));
+                const vec3 sz(rng.range(1.0f, 2.5f), rng.range(1.0f, 3.0f), rng.range(1.0f, 2.5f));
+                b.blob(vec3(q.x, above + sz.y * 0.5f, q.y), sz, rng.chance(0.6f) ? ice : snow, 0.2f, 0.4f, rng.next(), true);
+            }
+        }
+    }
+    return b.build();
+}
+
+// Drift iceberg (treibender Eisberg): a quarter above the surface (cliffs, a snowy table or pinnacles), the rest a
+// broad keel of blue ice in the deep water below.
+VoxelModel driftIceberg(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId ice = c.mat("material", "ice"), deep = c.mat("materialAlt", "ice_deep"), snowTop = c.mat("top", "firn");
+    const float r = c.lenRange("radius", 40.0f, 65.0f), above = c.lenRange("above", 35.0f, 70.0f), keel = c.lenRange("keel", 100.0f, 170.0f);
+    const int ext = static_cast<int>(r * 1.3f) + 6;
+    ModelBuilder b({-ext, -static_cast<int>(keel) - 4, -ext}, {ext + 1, static_cast<int>(above * 1.3f) + 6, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(7, 11); i > 0; --i) {
+        const bool up = i <= 3;
+        const float y = up ? rng.range(0.1f, 0.6f) * above : -rng.range(0.15f, 0.75f) * keel;
+        const float rr = r * (up ? rng.range(0.4f, 0.7f) : rng.range(0.55f, 0.9f)) * (up ? 1.0f : 1.0f - 0.4f * (-y / keel));
+        const vec3 ctr(rng.range(-0.3f, 0.3f) * r, y, rng.range(-0.3f, 0.3f) * r);
+        const vec3 rad(rr, up ? rng.range(0.5f, 0.9f) * above : rng.range(0.25f, 0.4f) * keel, rr * rng.range(0.7f, 1.1f));
+        b.blob(ctr, rad, rng.chance(up ? 0.15f : 0.5f) ? deep : ice, 0.28f, 0.07f, rng.next(), false, 0.0f, deep, 0.05f, -2.0f);
+    }
+    // The broadest part sits at the waterline: one wide lump joining keel and top.
+    b.blob(vec3(0.0f), vec3(r * 0.95f, above * 0.55f + keel * 0.12f, r * 0.85f), ice, 0.22f, 0.07f, rng.next(), false, 0.0f, deep, 0.05f, -2.0f);
+    // Cut the top flat in places (tabular berg) and put snow on all upper faces above the water.
+    const float table = above * rng.range(0.6f, 0.9f);
+    b.edit(vec3(-ext, table, -ext), vec3(ext, above * 1.3f + 6.0f, ext), [&](vec3 q, MaterialId m) -> MaterialId {
+        return m != AIR && (q.x - q.z * 0.4f) > r * 0.1f ? AIR : m;
+    });
+    for (int z = -ext; z <= ext; ++z)
+        for (int x = -ext; x <= ext; ++x) {
+            int y = static_cast<int>(above * 1.3f) + 5;
+            while (y > 0 && b.get({x, y, z}) == AIR) --y;
+            if (y > 0) b.set({x, y, z}, snowTop);
+        }
+    return b.build();
+}
+
 using GenFn = VoxelModel (*)(Ctx&);
 const std::unordered_map<std::string, GenFn>& registry() {
     static const std::unordered_map<std::string, GenFn> r = {
         {"uw_glass_sponges", glassSponges}, {"uw_sea_lilies", seaLilies},   {"uw_black_smoker", blackSmoker},
         {"uw_whale_fall", whaleFall},       {"uw_glow_jellies", glowJellies},   {"uw_giant_isopods", giantIsopods},
         {"uw_sea_spiders", seaSpiders},     {"uw_tripod_fish", tripodFish},     {"uw_brittle_stars", brittleStars},
-        {"uw_grounded_iceberg", groundedIceberg},
+        {"uw_grounded_iceberg", groundedIceberg}, {"uw_ice_floes", iceFloes},       {"uw_drift_iceberg", driftIceberg},
     };
     return r;
 }

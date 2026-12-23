@@ -206,6 +206,7 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         if (f.contains("cluster")) fl.clusterScale = f["cluster"].get<float>() * toVox;
         fl.clump = f.value("clump", fl.clusterScale > 0.0f ? 0.7f : 0.0f);
         fl.steepMax = f.value("steepMax", 1e9f);
+        fl.tempMax = f.value("temperatureMax", 1e30f);
         if (f.contains("reef")) {
             const std::string r = f["reef"].get<std::string>();
             if (r != "on" && r != "off") throw std::runtime_error("underwater.json: flora " + id + ": reef must be on or off");
@@ -499,10 +500,15 @@ int WorldGenerator::chooseAquatic(int layer, const Composed& c, double x, double
         sea = &d.sea[si];
     }
     int onReef = 0; // patch reef under this candidate: computed when a flora entry asks (D-U7)
+    float seaTemp = 1e30f; // sea temperature, computed when a flora entry asks (D-U13)
     const float slope = glm::length(c.gradient);
     float acc = 0.0f;
     for (const auto& f : d.flora) {
         if (f.layer != layer || !(f.where & where) || depth < f.depth.x || depth > f.depth.y || slope > f.steepMax) continue;
+        if (f.tempMax < 1e29f) {
+            if (seaTemp > 1e29f) seaTemp = seaTemperature(x, z);
+            if (seaTemp > f.tempMax) continue;
+        }
         if (f.reef != 0) {
             if (!onReef) onReef = sea && patchReef(*sea, x, z) > 0.3f ? 1 : -1;
             if (onReef != f.reef) continue;

@@ -70,6 +70,7 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
   Asselspinnen, Dreifußfische. Bewegte Tiefseetiere: Wunsch an creatures.
 - **E6** (D-U12): Eismeer unter ≈ 2 °C: polarer Felsgrund (Anemonen, Weichkorallen, Glasschwämme, Findlinge) und
   Schlick (Schlangensterne, Seescheiden, Eisbergfurchen); gestrandete Eisberge, Wracks mit Reif. Testszene `scenes/polar.json`.
+- D-U13: Treibeis auf polaren Meeren: Eisschollen-Felder und treibende Eisberge mit Kiel.
 
 ## Etappen (vom Nutzer gewählt, 22.12.)
 
