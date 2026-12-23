@@ -396,7 +396,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Schnellleiste; Abbauen gibt Material (Gruppen, `assets/mining.json`), Bauen verbraucht es; Werkzeug und Härte
       bestimmen das Abbautempo; Modi Überleben/Kreativ (D-P6)
 - [ ] Speichern (Inventar, Schreine) – wartet auf die Persistenz
-- [ ] Fähigkeiten durch Tun (`assets/skills.json`): Bergbau, Holzfällen, Bauen, Schwimmen, Klettern, Laufen
+- [x] Fähigkeiten durch Tun (`assets/skills.json`): Bergbau, Holzfällen, Graben, Sammeln, Bauen, Laufen, Schwimmen;
+      Ränge mit Boni auf Abbautempo, Materialverbrauch, Geh- und Schwimmtempo (D-P8)
+- [ ] Weitere Fähigkeiten (Klettern, Jagen …)
 
 ## Höhlen und Untergrund (Bereich caves, Zielbild `docs/ideas/hoehlen.md`)
 - [x] Höhlencode und Untergrunddaten in eigene Dateien (`Caves.cpp`, `assets/caves.json`, D-H1)

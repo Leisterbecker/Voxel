@@ -1,0 +1,20 @@
+// Fähigkeiten durch Tun (D-P8). Erfahrung (EP) gibt es nur im Modus „Überleben“:
+//   "mine": EP je abgebautem Voxel der Materialgruppe (Gruppen aus mining.json),
+//   "build": EP je gesetztem Voxel, "walk": EP je Meter zu Fuß am Boden, "swim": EP je Meter im Wasser.
+// Rang r braucht insgesamt base * (growth^r − 1) / (growth − 1) EP (Rang 1: base, jeder weitere × growth).
+// Boni je Rang: "digSpeed" (Abbautempo der Gruppen aus "mine", +Anteil), "buildSaving" (Anteil Material gespart),
+// "walkSpeed" (Gehen und Rennen), "swimSpeed" (Tempo im Wasser). Prüfen: `skills`, `skills give <id> <ep>`.
+{
+  "ranks": { "max": 10, "base": 150, "growth": 1.55 },
+  "rankNames": ["Anfänger", "Lehrling", "Geübt", "Geselle", "Fortgeschritten", "Kundig", "Erfahren", "Meister",
+                "Großmeister", "Altmeister", "Legende"],
+  "skills": [
+    { "id": "bergbau",     "name": "Bergbau",     "xp": { "mine": { "stein": 1.0, "eis": 1.0, "kristall": 2.0, "metall": 2.0 } }, "bonus": { "digSpeed": 0.08 } },
+    { "id": "holzfaellen", "name": "Holzfällen",  "xp": { "mine": { "holz": 1.0, "stroh": 0.5 } },                              "bonus": { "digSpeed": 0.08 } },
+    { "id": "graben",      "name": "Graben",      "xp": { "mine": { "erde": 0.5, "sand": 0.5, "kies": 0.6, "schnee": 0.3 } },  "bonus": { "digSpeed": 0.08 } },
+    { "id": "sammeln",     "name": "Sammeln",     "xp": { "mine": { "pflanzen": 0.5 } },                                       "bonus": { "digSpeed": 0.10 } },
+    { "id": "bauen",       "name": "Bauen",       "xp": { "build": 0.5 },                                                      "bonus": { "buildSaving": 0.03 } },
+    { "id": "laufen",      "name": "Laufen",      "xp": { "walk": 0.2 },                                                       "bonus": { "walkSpeed": 0.015 } },
+    { "id": "schwimmen",   "name": "Schwimmen",   "xp": { "swim": 1.0 },                                                       "bonus": { "swimSpeed": 0.04 } }
+  ]
+}
