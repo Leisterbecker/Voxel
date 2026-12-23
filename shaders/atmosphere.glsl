@@ -108,6 +108,11 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     // Spring air (D-W37), see springair.glsl.
     vec4 seedOffset;       // xyz: offset of the seeds' grid (cells), w: cell (m)
     vec4 springAir;        // x: seeds 0..1, y: pollen 0..1
+    // Summer heat (D-W38), see heat.glsl.
+    vec4 heat;       // x: shimmer 0.., y: height of the eye above the ground (m), z: deflection at full strength (rad)
+    vec4 devil;      // dust devil: xyz: foot from the camera (m), w: strength 0..1
+    vec4 devilShape; // x: radius (m), y: height (m), z: turn (rad), w: seed
+    vec4 devilColor; // rgb: dust (linear)
 } A;
 const int FRONT_SIZE = 64; // FrontProfile::SIZE
 const int PHENO_BANDS = 8; // PhenologyProfile::SIZE

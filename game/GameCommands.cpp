@@ -206,6 +206,22 @@ void Game::registerCommands() {
                                placeMood_.fireflies(s, placeAir_), placeMood_.homes(), flies_.size(),
                                placeMood_.mushrooms(s, placeAir_));
                  });
+    c.addCommand("heat", "heat [devil [entfernung_m] [richtung_grad] [hold]]", "Hitze am Ort (D-W38); devil setzt einen Staubwirbel, hold haelt ihn fuer Bilder fest",
+                 [this](const Args& a) {
+                     const dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
+                     if (a.size() > 1 && a[1] == "devil") {
+                         const double dist = a.size() > 2 ? std::stod(a[2]) : 25.0, dir = glm::radians(a.size() > 3 ? std::stod(a[3]) : 0.0);
+                         heat_.spawn(dvec2(p.x + std::sin(dir) * dist, p.z - std::cos(dir) * dist), a.size() > 4 && a[4] == "hold",
+                                     [this](dvec2 xz) { return dustSoil(xz); });
+                     }
+                     const Heat::Soil s = dustSoil(dvec2(p.x, p.z));
+                     const Heat::Devil& d = heat_.devil();
+                     log::info("Hitze {:.2f}, Flimmern {:.2f}, Dunst x{:.2f} | {:.1f} C, Sonne {:.1f} Grad, loser Boden {:.2f} | Staubwirbel: {}",
+                               heat_.strength(), heat_.shimmer(), heat_.haze(), placeAir_.temperature, placeAir_.sunElevation, s.dust,
+                               d.alive ? std::format("{:.0f} {:.0f} {:.0f}, {:.1f} m breit, {:.0f} m hoch, Staerke {:.2f}", d.foot.x, d.foot.y, d.foot.z,
+                                                     2.0f * d.radius, d.height, d.strength)
+                                       : std::string("keiner"));
+                 });
     c.addCommand("wind", "wind [x z]", "Wind (Mittel und Boeen) an der Position des Spielers oder bei x z (m)",
                  [this](const Args& a) {
                      const Transform& tr = registry_.get<Transform>(player_);
@@ -622,6 +638,9 @@ void Game::registerCommands() {
         c.bindFloat("spring.petals", "Bluetenblaetter aus bluehenden Kronen (0 = aus, D-W37)", sky_.spring.petals, 0.0f, 5.0f);
         c.bindFloat("spring.seeds", "Schirmchen der Pusteblumen ueber Wiesen (0 = aus, D-W37)", sky_.spring.seeds, 0.0f, 5.0f);
         c.bindFloat("spring.pollen", "Pollen im Gegenlicht (0 = aus, D-W37)", sky_.spring.pollen, 0.0f, 5.0f);
+        c.bindFloat("heat.shimmer", "Luftflimmern ueber heissem Boden (0 = aus, D-W38)", heat_.params.shimmer, 0.0f, 5.0f);
+        c.bindFloat("heat.haze", "Hitzedunst (0 = aus, D-W38)", heat_.params.haze, 0.0f, 5.0f);
+        c.bindFloat("heat.devils", "Staubwirbel in der Mittagshitze (0 = aus, D-W38)", heat_.params.devils, 0.0f, 10.0f);
         c.bindFloat("wind.snowDrift", "Schneetreiben am Boden bei starkem Wind (0 = aus, D-W34)", sky_.snowDriftStrength, 0.0f, 5.0f);
         c.bindFloat("clouds.banners", "Fahnenwolken hinter steilen Gipfeln: Staerke (0 = aus, D-W31)", mountainClouds_.params.banners, 0.0f, 5.0f);
         c.bindFloat("clouds.bands", "Wolkenbaender an Berghaengen: Staerke (0 = aus, D-W31)", mountainClouds_.params.bands, 0.0f, 5.0f);

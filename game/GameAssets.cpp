@@ -217,6 +217,7 @@ bool Game::reloadAssets(bool forceRebuild) {
     portalView_.pending = {}, portalView_.land = nullptr;
     portalView_.scene.reset();
     placeMood_.reset();
+    heat_.reset();
     sky_.wind().terrain.reset();
     sky_.setStrikeFinder({});
     orography_.reset();               // waits for its job that reads the old generator
