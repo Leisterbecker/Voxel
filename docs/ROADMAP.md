@@ -422,10 +422,11 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Der Schlund: zwei gigantische Löcher mit sieben Zonen, Wendelpfad und eigener Luft (D-H11, Wunsch des Nutzers)
 - [x] Hängender Bewuchs in Höhlen und an Bäumen (D-H12, Wunsch des Nutzers)
 - [ ] Schlund: Tiere und Klänge je Zone, Gefahren nach Tiefe
-- [ ] Untergrundseen und Höhlenflüsse mit Wasser; Lava trifft Wasser; Hitze und Schaden (braucht Lebenspunkte)
+- [ ] Lava trifft Wasser; Hitze und Schaden (braucht Lebenspunkte)
 - [x] Eingänge über Wasser: Bachschwinden und Schlucklöcher mit Höhlenbach, Wasserfällen und Höhlensee, Seegrotten,
       Unterwasserhöhlen mit Luftkammer (D-H3, Wunsch des Nutzers)
 - [x] Spuren und kleine Orte: Lager, letzte Rast, Höhlenmalerei, Fossilien, Wegzeichen … (D-H13, Wunsch des Nutzers)
+- [x] Untergrundseen und Höhlenflüsse mit Inseln, Wasserfällen, Eisseen und Spiegelung (D-H14, Wunsch des Nutzers)
 - [ ] Orte und Bauwerke unter der Erde: Orte, Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)

@@ -63,7 +63,8 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     vec4 waterAbsorb;    // light absorbed per meter; w: strength of the caustics (D-R20)
     vec4 waterScatter;   // light scattered per meter; w: share of cells with a drifting speck (D-R20)
     vec4 bubbleInfo;     // D-R23: x: columns of bubbles listed, y: MAT_FREEZES / MAT_FLOWS flags of the water above the
-                         //    camera, z: share of the daylight that comes through its ice and snow (1 = open water)
+                         //    camera, z: share of the daylight that comes through its ice and snow (1 = open water),
+                         //    w: glimmer of the water in caves (D-H14)
     vec4 bubbles[48];    // 3 per column (bubbles.glsl): xyz foot (relative), w height to the surface (m) | first and last
                          //    emission (s), bubbles per second and lane, spread (m) | radius (m), rise (m/s), seed, kind (0 steady, 1 chains, 2 white water)
     vec4 portalInfo;     // active portal (D-R24): x: 0 = none, 1 = only a veil of light, 2 = view of its target, y: how far it is

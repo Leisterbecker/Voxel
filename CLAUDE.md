@@ -42,7 +42,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Testszene `scenes/cave_rooms.json`), CaveForms (15 platzierte Raumformen und Verbindungsgänge, `forms`, D-H6; leuchtender Himmel in manchen Hallen, `forms.skies`, D-H7,
                  Testszene `scenes/cave_forms.json`), Chasm (Der Schlund: zwei gigantische Löcher, Zonen, Wendelpfad, `chasm`, Luft in `chasm.glsl`, D-H11,
                  Testszene `scenes/chasm.json`), CavePlaces (Spuren und kleine Orte: Lager, Malerei, Fossilien …, `places`, Modelle in CaveModels, D-H13,
-                 Testszene `scenes/cave_places.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
+                 Testszene `scenes/cave_places.json`), CaveWater (Untergrundseen, Höhlenflüsse, Eisseen, `water`, Grund `lakeGround`, trockene Gänge `lakePassage`, D-H14,
+                 Testszene `scenes/cave_lakes.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
                  kalten Fenstern, `belt`, `beltAt`/`layerDepth`, D-H9, Testszene `scenes/cave_climates.json`; flüssige Lava mit Seen, Strömen, Fällen, `belt.lava`, D-H10), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
                  Underwater (alles unter dem Wasserspiegel: Grund, Unterwasserbiome, Flora, Fundorte; D-U1,
                  `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`; Schaar/Halde D-U2, Seecharaktere D-U3,

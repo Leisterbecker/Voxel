@@ -255,3 +255,25 @@ Wunsch des Nutzers (2026-12-22): mehr Abwechslung unter der Erde, Orte und Struk
 - Höhlendeko (Tropfsteine, Pilze, Geröll) hält Abstand. `inspect` nennt den Ort. Auf der Karte erscheinen Spuren nicht, man soll sie finden.
 - Werkzeug `placefind.cpp` (Anzahl je Art, Kameraplätze), Testszene `scenes/cave_places.json`.
 - Offen: Beute (braucht Gegenstände in der Welt), Zustände wie überwachsen oder geflutet, Pfeile nur bis zum nächsten Ort statt als Kette.
+
+## D-H14 – Untergrundseen und Höhlenflüsse
+Der zweite Punkt der Ideensammlung (`docs/ideas/untergrund-orte.md`). Daten `caves.json` → `water`, Code `CaveWater.cpp`.
+- **Seen** nutzen die Technik der Lavaseen (D-H10): Ein Block aus 3 × 3 Regionen teilt einen Spiegel, zu trockenen Regionen hin halten Felsufer das Wasser.
+  Seen liegen mindestens 58 m unter dem tiefsten Gelände der Umgebung und 95 m über dem Lavagürtel. Wie viele es gibt, folgt dem Klima darüber:
+  Regenwald viel, Wüste fast keine.
+- **Grund mit Relief** (`deep`, `vary`, `islands`): Das Wasser ist meist 1–9 m tief, dazu kommen Untiefen und flache Inseln. Der erste Versuch ohne eigenen Grund
+  ergab bis zu 40 m tiefe, schwarze, leere Becken, und alle Höhlen darunter liefen voll.
+- **Gänge bleiben trocken** (`lakePassage`): Wo ein Verbindungsgang oder Wendelgang einen See kreuzt, führt er in einem Felsmantel hindurch. Endet er oben
+  im See, steht dort eine Insel mit einer Treppe hinab. Ohne das zerfiel das Wegenetz in Seegebieten in zwei Teile (größter Teil 78–82 statt 97–99 %).
+- **Charakter je See** (`looks`): klarer Kiessee, Leuchtgrund, Tropfsteinsee mit Säulen aus dem Wasser, Kristallsee, Algensee.
+- **Flüsse** laufen in 65 % der Schluchten (seltener in trockenem Klima), ein bis vier Meter breit, mit begehbarem Ufer und Felsbrücken darüber.
+- **Wasserfälle** aus der Decke in einen See, mit Schaum und Gischt; `waterfallsNear` meldet sie, der Klang kommt damit von selbst.
+- **Eis**: In Eishöhlen und Frostbasalt (`frozen`) liegen Seen unter einer festen Eisdecke, dort ohne Fluss und Wasserfall.
+- **Spiegelung** (`raymarch.comp`, `mirrorLight`): Wasser unter Tage spiegelt, was selbst leuchtet, und das Licht der Laterne. Ein zusätzlicher Strahl je
+  Pixel, nur für Wasser unter Fels.
+- **Schimmer** (`waterGlimmer`, `renderer.waterFx.glimmer`): Höhlenwasser leuchtet ganz schwach blaugrün, zum Ufer hin etwas heller. Ohne ihn war jede
+  Wasserfläche außerhalb des Laternenscheins ein schwarzes Loch, Flüsse waren nicht zu erkennen.
+- Nebenbei behoben: Tropfsteinsäulen über 5,6 m Höhe brachen an der Chunkgrenze ab.
+- Werkzeug `lakecheck.cpp` (Anteil, größte Seen, undichte Stellen, Kameraplätze), Testszene `scenes/cave_lakes.json`, Bookmarks `untergrundsee`,
+  `hoehlenfluss`, `eissee`. In älteren Szenen sind Kameraplätze verschoben, die sonst unter Wasser oder im Fels lägen.
+- Offen: Strömung in Flüssen, Tiere im Höhlenwasser, Boote. Selten stehen am Mantel eines Ganges einzelne Wasservoxel offen (6 in elf geprüften Orten).
