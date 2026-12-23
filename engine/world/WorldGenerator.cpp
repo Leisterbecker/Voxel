@@ -3362,7 +3362,7 @@ std::vector<PointOfInterest> WorldGenerator::pointsOfInterest(dvec3 center, doub
         if (glm::length(dvec2(s.center.x - center.x, s.center.z - center.z)) <= radius) out.push_back({"chasm", s.name, s.center + dvec3(s.radius * 1.35, 20.0, 0.0)});
     for (const Spring& sp : springsNear(center, radius))
         if (sp.radius >= springPoiRadius_) out.push_back({"spring", "Quelltopf", sp.center});
-    for (const Waterfall& f : waterfallsNear(center, radius))
+    for (const Waterfall& f : waterfallsNear(center, radius, false)) // underground ones are no places on the map
         if (f.drop >= fallPoiDrop_ && !f.underground) out.push_back({"waterfall", "Wasserfall", f.lip});
     for (const auto& [at, maar] : volcanoesNear(center.x - radius, center.z - radius, center.x + radius, center.z + radius))
         if (glm::length(dvec2(at.x - center.x, at.z - center.z)) <= radius)
@@ -3545,7 +3545,7 @@ WorldGenerator::SwayField WorldGenerator::swayField(i64vec2 min, int size, doubl
     return out;
 }
 
-std::vector<WorldGenerator::Waterfall> WorldGenerator::waterfallsNear(dvec3 center, double radius) const {
+std::vector<WorldGenerator::Waterfall> WorldGenerator::waterfallsNear(dvec3 center, double radius, bool halls) const {
     std::vector<Waterfall> out;
     if (!hydro_->enabled()) return out;
     std::vector<Hydrology::Fall> falls;
@@ -3565,7 +3565,7 @@ std::vector<WorldGenerator::Waterfall> WorldGenerator::waterfallsNear(dvec3 cent
             if (glm::length(lip - center) > radius) continue;
             out.push_back({lip, b.level - e->basins[i + 1].level, b.lipHalf * 2.0f, b.lipDir, true});
         }
-    if (pools_.enabled) // falls from the ceilings of flooded halls (D-H14)
+    if (halls && pools_.enabled) // falls from the ceilings of flooded halls (D-H14)
         for (const LavaFall& f : lavaFallsNear(center, radius))
             if (f.pool == pools_.water) out.push_back({f.foot + dvec3(0.0, f.height, 0.0), f.height, f.width + 6.0f, vec2(-std::sin(f.turn), std::cos(f.turn)), true});
     return out;
