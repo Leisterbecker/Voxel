@@ -27,4 +27,4 @@ Becken bis −600 m). Umsetzung bei worldgen.
 - `ridgefind.cpp [n]`: mittelozeanische Rücken (auseinanderdriftende Plattengrenzen in der Tiefsee) nahe dem Start (D-U10).
 - `uwshrines.cpp x z Rkm`: versunkene Portalschreine und ihre Steine (D-U9), prüft die Namenssuche.
 
-Übergaben: `handoff-2026-12-22.md` (erste Sitzung, E0–E3).
+Übergaben: `handoff-2026-12-22.md` (erste Sitzung, E0–E3), `handoff-2026-12-23.md` (zweite Sitzung, E4–E6, D-U7–D-U13).
