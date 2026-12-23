@@ -22,7 +22,7 @@ int main(int argc, char** argv) {
         const double x = x0 + (x1 - x0) * t / len, z = z0 + (z1 - z0) * t / len;
         auto s = gen.surfaceAt(x / vs, z / vs);
         const float d = (gen.seaLevelVoxels() - s.height) * vs;
-        const int c = d > 0 ? gen.seaCharacter(x / vs, z / vs, 0.0f) : -1;
+        const int c = d > 0 ? gen.seaCharacter(x / vs, z / vs, 0.0f, d / vs) : -1;
         printf("%7.1f  %8.1f %8.1f  depth %6.2f  %s\n", t, x, z, d, c >= 0 ? gen.seaCharacterLabel(c).c_str() : "-");
     }
 }

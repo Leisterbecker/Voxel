@@ -21,7 +21,7 @@ int main(int argc, char** argv) {
         auto s = gen.surfaceAt(x / vs, z / vs);
         const float d = (gen.seaLevelVoxels() - s.height) * vs;
         if (d < dMin || d > dMax) continue;
-        const int c = gen.seaCharacter(x / vs, z / vs, 0.0f);
+        const int c = gen.seaCharacter(x / vs, z / vs, 0.0f, d / vs);
         if (n[c]++ >= 2) continue;
         printf("char %d spot %.1f %.1f depth %.1f\n", c, x, z, d);
         x += 400;

@@ -24,6 +24,7 @@ Becken bis −600 m). Umsetzung bei worldgen.
   Tiefenprofil mit Charakter; `seahash.cpp` Hash über den E2-Streifen vor dem Start (Nachweis: kühles Meer unverändert);
   `reefcount.cpp x y z R` Riffmaterialien um einen Punkt.
 - `seapoints.cpp punkte.txt`: Tiefe und Charakter je Kameraort (Zeilen „name x y z“), nach Geländeänderungen.
+- `ridgefind.cpp [n]`: mittelozeanische Rücken (auseinanderdriftende Plattengrenzen in der Tiefsee) nahe dem Start (D-U10).
 - `uwshrines.cpp x z Rkm`: versunkene Portalschreine und ihre Steine (D-U9), prüft die Namenssuche.
 
 Übergaben: `handoff-2026-12-22.md` (erste Sitzung, E0–E3).

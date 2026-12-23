@@ -120,6 +120,12 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         }
         c.tempFade = std::max(j.value("temperatureFade", 1.5f), 0.01f);
         c.onSteep = j.value("onSteep", false);
+        if (j.contains("depth") && j["depth"].is_array()) {
+            const vec2 dd = readPair(j, "depth", {-1e30f, 1e30f});
+            c.depthMin = dd.x * toVox, c.depthMax = dd.y * toVox;
+        }
+        c.depthFade = j.value("depthFade", 30.0f) * toVox;
+        c.ridgeOnly = j.value("ridgeOnly", false);
         if (j.contains("fringe")) {
             const auto& f = j["fringe"];
             c.fringeCrest = std::max(f.value("crest", 1.5f) * toVox, d.keepTop);
@@ -159,6 +165,7 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         d.seaScale = l.value("characterScale", 1500.0f) * toVox;
         d.seaSteep = l.value("steep", 1e9f);
         d.seaTempDefault = l.value("temperatureWithoutPlanet", 10.0f);
+        d.ridgeKm = l.value("ridgeKm", 40.0f);
         u64 k = 0;
         for (const auto& j : l.at("characters")) {
             UnderwaterDef::Character c;
@@ -270,7 +277,16 @@ float WorldGenerator::seaTemperature(double x, double z) const {
     return c.tempMean + planet_->lapseRate() * c.elevation; // back down to sea level
 }
 
-int WorldGenerator::seaCharacter(double x, double z, float slope, float* inside) const {
+float WorldGenerator::ridgeAt(double x, double z) const {
+    if (!planet_) return 0.0f;
+    const dvec2 p = planetPosition(x, z);
+    const double cm = planet_->cellMeters();
+    const int i = static_cast<int>(std::floor(p.x / cm)), j = static_cast<int>(std::floor(p.y / cm));
+    const float conv = planet_->boundaryConvergence(i, j), dist = planet_->boundaryDistanceKm(i, j);
+    return smooth01(-0.15f, -0.45f, conv) * (1.0f - smooth01(uw_.ridgeKm * 0.5f, uw_.ridgeKm, dist));
+}
+
+int WorldGenerator::seaCharacter(double x, double z, float slope, float depth, float* inside) const {
     const UnderwaterDef& d = uw_;
     if (d.sea.empty()) return -1;
     if (inside) *inside = 1.0f;
@@ -284,6 +300,10 @@ int WorldGenerator::seaCharacter(double x, double z, float slope, float* inside)
         const auto& c = d.sea[i];
         w[i] = c.weight * smooth01(c.tempMin - c.tempFade, c.tempMin + c.tempFade, t) *
                (1.0f - smooth01(c.tempMax - c.tempFade, c.tempMax + c.tempFade, t));
+        if (c.depthMin > -1e29f || c.depthMax < 1e29f) // deep sea (D-U10)
+            w[i] *= smooth01(c.depthMin - c.depthFade, c.depthMin + c.depthFade, depth) *
+                    (1.0f - smooth01(c.depthMax - c.depthFade, c.depthMax + c.depthFade, depth));
+        if (c.ridgeOnly && w[i] > 0.0f) w[i] *= ridgeAt(x, z);
         total += w[i];
         if (w[i] > 0.0f) last = static_cast<int>(i), first = first < 0 ? static_cast<int>(i) : first;
     }
@@ -321,7 +341,7 @@ float WorldGenerator::shapeSea(float h, double x, double z) const {
     const float depth = seaLevel_ - h;
     if (depth <= d.keepTop || d.sea.empty()) return h;
     float inside = 1.0f;
-    const int ci = seaCharacter(x, z, 0.0f, &inside);
+    const int ci = seaCharacter(x, z, 0.0f, depth, &inside);
     const UnderwaterDef::Character& c = d.sea[ci];
     const float room = depth - d.keepTop; // never up into the untouched top of the water
     float add = 0.0f;
@@ -409,7 +429,7 @@ void WorldGenerator::bedMaterials(u8 waterKind, float depth, float slope, float 
             top = sub = fallback;
             return;
         }
-        const int si = seaCharacter(x, z, slope);
+        const int si = seaCharacter(x, z, slope, depth);
         if (si >= 0) c = &d.sea[si];
     }
     if (!c) {
@@ -459,7 +479,7 @@ int WorldGenerator::chooseAquatic(int layer, const Composed& c, double x, double
         if (ci < 0) return -1;
         where = 1u << ci;
     } else {
-        const int si = seaCharacter(x, z, glm::length(c.gradient));
+        const int si = seaCharacter(x, z, glm::length(c.gradient), depth);
         if (si < 0) return -1;
         where = 1u << (UnderwaterDef::SEA_SHIFT + si);
         sea = &d.sea[si];
@@ -571,7 +591,7 @@ WorldGenerator::WaterColumn WorldGenerator::waterAt(double x, double z) const {
     const ClimateInfo c = climateAt(x, z);
     WaterColumn w{c.height, c.water, mediumByKind_[std::min<int>(c.waterKind, 2)]};
     if (c.waterKind == 0) { // the sea: by its floor character (warm reefs, D-U7), else the same along all coasts
-        const int si = seaCharacter(x, z, 0.0f);
+        const int si = seaCharacter(x, z, 0.0f, seaLevel_ - c.height);
         if (si >= 0 && mediumBySea_[si]) w.medium = *mediumBySea_[si];
         return w;
     }
