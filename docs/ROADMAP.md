@@ -395,7 +395,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       Zielen und Steinen, lose Steine aufheben, Kompass im Inventar, Reise mit Blende und Nachladen; Platzhalter `shrine test`
 - [ ] Portalschreine: echte Schreine und Steinfundorte von worldgen/caves/underwater über `ShrineSource`; Warp und
       Portalblick (rendering), Klang (sound), Mitreisende (creatures), Karte (tools); Speichern
-- [ ] Klettern und Leitern
+- [x] Klettern an Wänden (Ausdauer) und Leitern (Material `ladder`), Fähigkeit Klettern (D-P9)
+- [ ] Leitern bauen, Kletteranimation
 - [ ] Aussehen anpassen (Farben, Haare, Kleidung), Varianten für NPCs
 - [x] Inventar (Stapel mit Zusatz, 24 Plätze, Fenster mit Tab, Werkzeug in die Hand) und Auswahlmenü (D-P4)
 - [x] Schnellleiste; Abbauen gibt Material (Gruppen, `assets/mining.json`), Bauen verbraucht es; Werkzeug und Härte
