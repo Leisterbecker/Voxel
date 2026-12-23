@@ -370,8 +370,8 @@ int WorldGenerator::caveLayerAt(dvec3 p) const {
     return caveShape(layerDepth(depth * voxelSize_, beltAt(p.x, p.z)) + nUgC_.point3D(p.x, p.y, p.z) * layerWarp_).layer;
 }
 
-void WorldGenerator::sampleCaves(int count, const double* x, const double* y, const double* z, const float* surfaceHeight,
-                                 const u8* surfaceBiome, CaveSample* out, const float* waterLevel) const {
+void WorldGenerator::sampleRockCaves(int count, const double* x, const double* y, const double* z, const float* surfaceHeight,
+                                     const u8* surfaceBiome, CaveSample* out, const float* waterLevel) const {
     thread_local std::vector<float> ch, cl, ta, tb, ua, ub, uc;
     for (auto* v : {&ch, &cl, &ta, &tb, &ua, &ub, &uc}) v->resize(count);
     nCheese_.positions3D(ch.data(), count, x, y, z);

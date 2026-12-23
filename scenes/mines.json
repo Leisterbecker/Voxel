@@ -1,0 +1,157 @@
+{
+ "//": "Bergwerke (D-H15): abgesoffenes Kupferbergwerk und eingestuerztes Silberbergwerk im Schieferland. Klein genug fuer: --settings scenes/headless_mines.json",
+ "size": [
+  960,
+  540
+ ],
+ "defaults": {
+  "hour": 12,
+  "debugView": 0
+ },
+ "shots": [
+  {
+   "name": "kupfer_stollen",
+   "pos": [
+    23186.35,
+    1033.35,
+    -26719.45
+   ],
+   "look": [
+    0.0,
+    -6
+   ]
+  },
+  {
+   "name": "kupfer_haspel",
+   "pos": [
+    23184.16,
+    1033.75,
+    -26769.66
+   ],
+   "look": [
+    36.0,
+    -6
+   ]
+  },
+  {
+   "name": "kupfer_barbara",
+   "pos": [
+    23186.35,
+    1033.35,
+    -26727.11
+   ],
+   "look": [
+    -90.0,
+    -6
+   ]
+  },
+  {
+   "name": "kupfer_abbau",
+   "pos": [
+    23160.2,
+    1033.45,
+    -26768.75
+   ],
+   "look": [
+    -100.0,
+    25
+   ]
+  },
+  {
+   "name": "kupfer_treppe_wasser",
+   "pos": [
+    23184.15,
+    1033.25,
+    -26776.53
+   ],
+   "look": [
+    -9.0,
+    -25
+   ]
+  },
+  {
+   "name": "kupfer_wasser",
+   "pos": [
+    23183.2,
+    1029.4,
+    -26782.4
+   ],
+   "look": [
+    -9.0,
+    -32.0
+   ]
+  },
+  {
+   "name": "kupfer_steigerstube",
+   "pos": [
+    23154.93,
+    1033.35,
+    -26771.16
+   ],
+   "look": [
+    -10.0,
+    -6
+   ]
+  },
+  {
+   "name": "kupfer_pulver",
+   "pos": [
+    23140.32,
+    1033.35,
+    -26761.73
+   ],
+   "look": [
+    170.0,
+    -6
+   ]
+  },
+  {
+   "name": "kupfer_ort",
+   "pos": [
+    23140.68,
+    1033.45,
+    -26765.15
+   ],
+   "look": [
+    -100.0,
+    -6
+   ]
+  },
+  {
+   "name": "silber_umgehung",
+   "pos": [
+    24743.19,
+    1158.25,
+    -27916.86
+   ],
+   "look": [
+    89.0,
+    -6
+   ]
+  },
+  {
+   "name": "silber_fuellort",
+   "pos": [
+    24689.03,
+    1104.55,
+    -27915.93
+   ],
+   "look": [
+    -35.0,
+    -6
+   ]
+  },
+  {
+   "name": "silber_durchschlag",
+   "pos": [
+    24685.48,
+    1104.55,
+    -27907.19
+   ],
+   "look": [
+    133.0,
+    -6
+   ]
+  }
+ ]
+}
