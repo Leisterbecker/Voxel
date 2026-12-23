@@ -233,6 +233,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         waterSpecks_ = wf->value("specks", waterSpecks_);
         waterShafts_ = wf->value("shafts", waterShafts_);
         bubbles_.density = wf->value("bubbles", bubbles_.density);
+        caveGlimmer_ = wf->value("glimmer", caveGlimmer_);
     }
     if (const auto sr = rs.find("snowRelief"); sr != rs.end() && sr->is_object()) {
         renderer_.snowRelief = sr->value("strength", renderer_.snowRelief);
@@ -372,6 +373,7 @@ Game::~Game() {
     audio_.reset();
     map_.reset();
     world_.reset();
+    portalView_.scene.reset(); // waits for its jobs
     console_.reset();
     jobs_.reset();
     renderer_.shutdown();
@@ -614,6 +616,7 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
                                                        3.0f / voxelSize_;
     // Lantern switches on at night and when the sky is far away (caves).
     if (lanternAuto_ && (day < 0.5f || underground)) features |= FEATURE_LANTERN;
+    sky_.underground = underground;
     u.flags = uvec4(features, static_cast<u32>(debugView_), 0, 0);
     if (target_) {
         const dvec3 c = dvec3(target_->voxel) + 0.5 - dvec3(origin);
@@ -649,6 +652,7 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
     }
     writePortal(u, origin); // D-R24
     u.bubbleInfo.y = static_cast<float>(waterView_.flags);
+    u.bubbleInfo.w = caveGlimmer_;
     u.bubbleInfo.z = waterView_.mode > 0.0f ? waterView_.iceLight : 1.0f;
     u.taa = vec4(0.0f, 0.0f, taa_ ? 1.0f : 0.0f, 0.1f);
     for (int l = 0; l < ws.levels; ++l) {

@@ -29,6 +29,7 @@
 #include "render/Sky.hpp"
 #include "render/Renderer.hpp"
 #include "render/VulkanContext.hpp"
+#include "world/PortalScene.hpp"
 #include "world/Atmosphere.hpp"
 #include "world/MountainClouds.hpp"
 #include "world/Orography.hpp"
@@ -270,6 +271,7 @@ private:
     Bubbles bubbles_; // air bubbles under water (D-R23)
     Bubbles::Frame bubbleFrame(const dvec3& eye, float time) const;
     float waterShafts_ = 1.0f; // shafts of light under water (D-R21), 0 = off
+    float caveGlimmer_ = 1.0f; // faint light of the water in caves (D-H14), 0 = off
     float waterSpecks_ = 0.35f; // drifting specks under water (D-R20): share of 0.5 m cells, in clear lakes less
     TreeWind treeWind_; // after generator_: its job reads it (D-R18)
     std::unique_ptr<JobSystem> jobs_;
@@ -331,11 +333,16 @@ private:
         player::ShrineSite target;             // of `to`
         std::optional<player::ShrineSite> test; // any place instead (console: portal x y z)
         std::shared_ptr<const FarView> land;   // of `to`
+        std::unique_ptr<PortalScene> scene;    // the place as voxels (D-R26)
+        std::shared_ptr<const FarView> shown;  // the land `scene` was made for
+        bool voxels = true;                    // off: only the height field
         std::future<std::shared_ptr<const FarView>> pending;
         std::string pendingFor;
         std::unordered_map<std::string, std::string> choice; // last journey from each shrine
         float open = 0.0f;                     // 0 closed .. 1 clear view
         bool enabled = true;
+        bool sunken = false;                   // `from` stands under water: no draught there
+        float cold = 1.0f;                     // rime and flakes at portals into the frost (D-R25), 0 = off
         float warpTest = -1.0f;                // >= 0: warp of the journey held at this strength (tests)
     } portalView_;
     void updatePortalView(const dvec3& eye, float dt);

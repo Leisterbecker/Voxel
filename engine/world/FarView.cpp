@@ -60,7 +60,8 @@ FarView FarView::build(const WorldGenerator& gen, dvec3 place, float yearPhase) 
     if (land > 0) v.landColor = sum / static_cast<float>(land);
     const MapSample& here = s[NEAR / 2 + (NEAR / 2) * NEAR];
     const double depth = (static_cast<double>(here.height) - place.y) * vs;
-    if (depth > 4.0 || (static_cast<double>(here.water) - place.y) * vs > 1.0) v.kind = Kind::Veiled;
+    if (here.water > here.height && depth < 4.0 && (static_cast<double>(here.water) - place.y) * vs > 1.0) v.kind = Kind::Water;
+    else if (depth > 4.0) v.kind = Kind::Cave;
 
     // Far: the broad terrain, heights above the sea.
     std::vector<float> far(static_cast<size_t>(FAR) * FAR);
@@ -82,6 +83,7 @@ FarView FarView::build(const WorldGenerator& gen, dvec3 place, float yearPhase) 
         const float now = c.tempMean - c.tempAmp * std::cos(6.2831853f * phase);
         const float line = c.elevation + now / std::max(planet->lapseRate(), 1e-4f); // altitude (m) of 0 degrees
         v.snowLine = static_cast<float>(line + sea - v.place.y);
+        v.temperature = v.snowLine * planet->lapseRate();
     }
     return v;
 }

@@ -217,6 +217,7 @@ bool Game::reloadAssets(bool forceRebuild) {
     mountainClouds_.reset();
     if (portalView_.pending.valid()) portalView_.pending.wait(); // reads the old generator
     portalView_.pending = {}, portalView_.land = nullptr;
+    portalView_.scene.reset();
     placeMood_.reset();
     sky_.wind().terrain.reset();
     sky_.setStrikeFinder({});

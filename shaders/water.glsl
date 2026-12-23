@@ -42,6 +42,14 @@ vec3 waterInscatter(vec3 day, float depth0, vec3 rd, float dist) {
     return U.waterScatter.rgb * 0.1 * U.bubbleInfo.z * day * (gWaterDay < 0.0 ? U.water.z : gWaterDay) * exp(-k * max(depth0, 0.0)) * (1.0 - exp(-q * dist)) / q;
 }
 
+// Water in caves glimmers faintly by itself (tiny algae, D-H14), more so along the shore: else it would be a black hole.
+vec3 waterGlimmer(vec2 xz, float depth) {
+    float t = U.swayTime.x;
+    float drift = valueNoise2(xz * 0.21 + vec2(0.05, 0.03) * t), fine = valueNoise2(xz * 0.9 + vec2(-0.07, 0.06) * t);
+    vec3 open = vec3(0.0030, 0.0105, 0.0135) * (0.35 + 1.1 * drift), shore = vec3(0.007, 0.030, 0.028) * exp(-max(depth, 0.0) / 0.45) * (0.3 + fine);
+    return (open + shore) * U.bubbleInfo.w;
+}
+
 // Looking through `dist` meters of water from depth `depth0` along rd at something of radiance `col`.
 vec3 waterFog(vec3 col, float depth0, vec3 rd, float dist) {
     return col * exp(-(U.waterAbsorb.rgb + U.waterScatter.rgb) * dist) +

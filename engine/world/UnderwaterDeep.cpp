@@ -198,11 +198,91 @@ VoxelModel glowJellies(Ctx& c) {
     return b.build();
 }
 
+// Giant isopods (Riesenasseln): pale segmented shells crawling on the mud, a pair of faintly glowing red eyes.
+VoxelModel giantIsopods(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId shell = c.mat("material", "isopod_shell"), dark = c.mat("materialAlt", "isopod_dark"), eye = c.mat("eye", "eye_glow");
+    const float spread = c.lenRange("radius", 3.0f, 9.0f);
+    const int ext = static_cast<int>(spread) + 8;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 6, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(1, 3); i > 0; --i) {
+        const vec3 p(rng.range(-spread, spread), 0.0f, rng.range(-spread, spread));
+        const float a = rng.range(0.0f, 2.0f * PI), L = rng.range(4.0f, 7.0f), W = L * 0.45f;
+        const vec2 f(std::cos(a), std::sin(a)), sd(-f.y, f.x);
+        b.field(p - vec3(L + 1, 0, L + 1), p + vec3(L + 1, W * 0.6f + 1, L + 1), [&](vec3 q) -> MaterialId {
+            const vec2 d(q.x - p.x, q.z - p.z);
+            const float u = glm::dot(d, f) / L, v = glm::dot(d, sd) / W; // along, across
+            const float e = u * u + v * v;
+            if (e > 1.0f || q.y > (1.0f - e) * W * 0.6f + 0.5f) return AIR;
+            const bool ridge = static_cast<int>(std::floor((u + 1.0f) * 6.0f)) % 2 == 0; // segments
+            return ridge ? shell : dark;
+        });
+        const vec2 head = vec2(p.x, p.z) + f * (L * 0.85f);
+        for (const float s2 : {-1.0f, 1.0f}) {
+            const vec2 e2 = head + sd * (W * 0.35f * s2);
+            b.set({static_cast<int>(std::floor(e2.x)), 1, static_cast<int>(std::floor(e2.y))}, eye);
+        }
+        for (int k = 0; k < 7; ++k) // short legs along both sides
+            for (const float s2 : {-1.0f, 1.0f}) {
+                const vec2 o = vec2(p.x, p.z) + f * (L * (k / 3.5f - 0.85f)) + sd * (W * 1.05f * s2);
+                b.setIfAir({static_cast<int>(std::floor(o.x)), 0, static_cast<int>(std::floor(o.y))}, dark);
+            }
+    }
+    return b.build();
+}
+
+// Sea spiders (Asselspinnen): a tiny body on eight long, thin, jointed legs that stand high over the mud.
+VoxelModel seaSpiders(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId m = c.mat("material", "sea_spider");
+    const float spread = c.lenRange("radius", 3.0f, 10.0f);
+    const int ext = static_cast<int>(spread) + 10;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 10, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(1, 2); i > 0; --i) {
+        const vec3 body(rng.range(-spread, spread), rng.range(3.0f, 5.0f), rng.range(-spread, spread));
+        const float span = rng.range(5.0f, 8.0f), a0 = rng.range(0.0f, PI);
+        line(b, body - vec3(1, 0, 0), body + vec3(1, 0, 0), m);
+        for (int k = 0; k < 8; ++k) {
+            const float a = a0 + k * PI / 4.0f + rng.range(-0.15f, 0.15f);
+            const vec3 out(std::cos(a), 0.0f, std::sin(a));
+            const vec3 knee = body + out * span * 0.55f + vec3(0, rng.range(1.5f, 3.0f), 0);
+            const vec3 foot = body + out * span + vec3(0, -body.y, 0);
+            line(b, body, knee, m);
+            line(b, knee, foot, m);
+        }
+    }
+    return b.build();
+}
+
+// Tripod fish (Dreifußfische): dark slender fish standing motionless on three long fin rays, facing the current.
+VoxelModel tripodFish(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId body = c.mat("material", "tripod_fish"), fin = c.mat("fin", "tripod_fin");
+    const float spread = c.lenRange("radius", 3.0f, 12.0f);
+    const int ext = static_cast<int>(spread) + 8;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 10, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(1, 3); i > 0; --i) {
+        const vec3 p(rng.range(-spread, spread), rng.range(4.0f, 6.0f), rng.range(-spread, spread));
+        const float a = rng.range(-0.3f, 0.3f); // all face roughly the same way (+x, the current)
+        const vec3 f(std::cos(a), 0.0f, std::sin(a)), sd(-f.z, 0.0f, f.x);
+        const float L = rng.range(3.0f, 4.5f);
+        for (float t = -L; t <= L; t += 0.5f) { // body: thick at the head, thinning into a long tail
+            const float r = t > 0.0f ? 0.9f * (1.0f - t / L * 0.4f) : 0.9f * (1.0f + t / L);
+            b.blob(p + f * t, vec3(std::max(r, 0.4f)), body, 0.0f, 0.0f, 0, true);
+        }
+        for (const vec3 off : {sd * 0.6f, -sd * 0.6f}) line(b, p - f * 0.5f + off, vec3(p.x, 0.0f, p.z) - f * 1.5f + off * 2.0f, fin); // pelvic rays
+        line(b, p - f * L * 0.9f, vec3(p.x, 0.0f, p.z) - f * (L + 1.5f), fin); // tail ray
+        line(b, p + f * L * 0.6f, p + f * L * 0.6f + vec3(0, 3.0f, 0) + f * 1.0f, fin); // feelers up
+    }
+    return b.build();
+}
+
 using GenFn = VoxelModel (*)(Ctx&);
 const std::unordered_map<std::string, GenFn>& registry() {
     static const std::unordered_map<std::string, GenFn> r = {
         {"uw_glass_sponges", glassSponges}, {"uw_sea_lilies", seaLilies},   {"uw_black_smoker", blackSmoker},
-        {"uw_whale_fall", whaleFall},       {"uw_glow_jellies", glowJellies},
+        {"uw_whale_fall", whaleFall},       {"uw_glow_jellies", glowJellies},   {"uw_giant_isopods", giantIsopods},
+        {"uw_sea_spiders", seaSpiders},     {"uw_tripod_fish", tripodFish},
     };
     return r;
 }

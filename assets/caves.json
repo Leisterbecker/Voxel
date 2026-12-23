@@ -186,6 +186,48 @@
       { "type": "hidden", "label": "Verborgene Kammer", "size": [3, 8], "height": [3, 8], "layers": { "upper": 0.35, "halls": 0.35, "abyss": 0.35, "core": 0.3, "under": 0.35 } }
     ]
   },
+  "water": {
+    "//": "Untergrundseen und Hoehlenfluesse (D-H14): block x block Regionen einer Lage teilen einen Spiegel; share der Bloecke fuehren Wasser (mal climate der Oberflaeche), darin chance der Regionen, der Rest bleibt trocken hinter Felsufern. depth = mindestens so viele m unter dem tiefsten Gelaende, aboveBelt = m ueber dem Lavaguertel. deep +- vary = Wassertiefe in m, islands 0..1 = wie oft Untiefen und Inseln. frozen = Hoehlenbiome, deren Seen unter Eis liegen (ohne Fluss und Wasserfall). rivers = Anteil der Schluchten mit Fluss, falls = Chance auf einen Wasserfall aus der Decke je Zelle ueber einem See. looks = Charakter eines Sees (weight): bed = Seegrund, zweiter Ton, Ufer, zweiter Ton; features = was am Grund waechst, Saeulen stehen bis zur Decke; der erste gibt auch den Fluessen ihr Bett.",
+    "block": 3, "share": 0.5, "chance": 0.8, "climate": {"ice": 0.7, "tundra": 0.8, "boreal": 1.0, "continental": 0.9, "oceanic": 1.1, "subtropics": 1.0, "steppe": 0.45, "desert": 0.12, "savanna": 0.6, "rainforest": 1.5}, "depth": 58, "aboveBelt": 95, "deep": 4.8, "vary": 4.2, "islands": 0.55, "frozen": ["frozen_caves", "frost_basalt"], "rivers": 0.65, "falls": 0.35, "material": "water_warm", "ice": "ice_deep",
+    "looks": [
+      { "name": "Klarer Kiessee", "weight": 1.0, "bed": ["gravel", "river_pebbles", "gravel", "stone_light"], "features": [
+        {"type": "rubble", "materials": ["stone", "stone_light"], "size": [0.1, 0.5], "chance": 0.16},
+        {"type": "tuft", "materials": ["fontinalis", "chara"], "size": [0.3, 1.2], "chance": 0.1},
+        {"type": "tuft", "materials": ["nixhair_glow", "nixhair"], "size": [0.4, 1.4], "chance": 0.03},
+        {"type": "rubble", "materials": ["stone", "limestone"], "size": [0.6, 1.6], "chance": 0.3, "large": true},
+        {"type": "stalagmite", "materials": ["stone", "stone_light"], "size": [2, 4.8], "chance": 0.08, "large": true},
+        {"type": "tuft", "materials": ["nixhair_glow", "nixhair"], "size": [1.6, 3.8], "chance": 0.13, "large": true} ] },
+      { "name": "Leuchtgrund", "weight": 1.4, "bed": ["lake_mud", "lake_mud_dark", "gravel", "lake_mud"], "features": [
+        {"type": "tuft", "materials": ["nixhair_glow", "nixhair"], "size": [0.4, 1.8], "chance": 0.16},
+        {"type": "cushion", "materials": ["glow_lichen", "glow_tissue"], "size": [0.3, 0.8], "chance": 0.06},
+        {"type": "tuft", "materials": ["chara", "fontinalis"], "size": [0.3, 1.2], "chance": 0.08},
+        {"type": "tuft", "materials": ["nixhair_glow", "nixhair"], "size": [2, 4.4], "chance": 0.3, "large": true},
+        {"type": "rubble", "materials": ["stone_dark", "stone"], "size": [0.5, 1.4], "chance": 0.1, "large": true},
+        {"type": "column", "materials": ["stone_dark", "stone"], "size": [1.0, 2.2], "chance": 0.05, "large": true} ] },
+      { "name": "Tropfsteinsee", "weight": 1.4, "bed": ["lake_marl", "lake_marl_grey", "flowstone", "lake_marl"], "features": [
+        {"type": "rubble", "materials": ["flowstone", "flowstone_white"], "size": [0.1, 0.4], "chance": 0.08},
+        {"type": "tuft", "materials": ["nixhair_glow", "nixhair"], "size": [0.3, 1.2], "chance": 0.05},
+        {"type": "cushion", "materials": ["pearl_glow", "flowstone_white"], "size": [0.2, 0.4], "chance": 0.02},
+        {"type": "column", "materials": ["flowstone", "flowstone_dark"], "size": [1.0, 3.2], "chance": 0.26, "large": true},
+        {"type": "stalagmite", "materials": ["flowstone", "flowstone_white"], "size": [2, 4.9], "chance": 0.34, "large": true},
+        {"type": "tuft", "materials": ["nixhair_glow", "nixhair"], "size": [1.6, 3.6], "chance": 0.11, "large": true} ] },
+      { "name": "Kristallsee", "weight": 0.8, "bed": ["lake_marl_grey", "quartz", "quartz", "gravel"], "features": [
+        {"type": "crystals", "materials": ["crystal_blue", "quartz"], "size": [0.3, 1.0], "chance": 0.09},
+        {"type": "crystals", "materials": ["quartz", "crystal_blue"], "size": [0.3, 0.8], "chance": 0.08},
+        {"type": "rubble", "materials": ["quartz", "stone_light"], "size": [0.1, 0.4], "chance": 0.06},
+        {"type": "crystals", "materials": ["crystal_blue", "sky_crystal_blue"], "size": [1.6, 4.6], "chance": 0.28, "large": true},
+        {"type": "crystals", "materials": ["amethyst_crystal", "quartz"], "size": [1.4, 4.0], "chance": 0.12, "large": true},
+        {"type": "column", "materials": ["quartz", "stone_light"], "size": [0.8, 2.0], "chance": 0.05, "large": true} ] },
+      { "name": "Algensee", "weight": 1.0, "bed": ["lake_mud_dark", "algae_coat", "cave_moss", "lake_mud"], "features": [
+        {"type": "tuft", "materials": ["algae_coat", "nixhair"], "size": [0.4, 1.8], "chance": 0.22},
+        {"type": "cushion", "materials": ["glowmoss", "algae_coat"], "size": [0.3, 1.2], "chance": 0.14},
+        {"type": "tuft", "materials": ["glow_thread", "algae_coat"], "size": [0.5, 1.6], "chance": 0.02},
+        {"type": "cushion", "materials": ["glowmoss", "glow_tissue"], "size": [1.2, 3.0], "chance": 0.16, "large": true},
+        {"type": "tuft", "materials": ["algae_coat", "glowmoss"], "size": [1.8, 4.6], "chance": 0.28, "large": true},
+        {"type": "rubble", "materials": ["stone_dark", "cave_moss"], "size": [0.6, 1.6], "chance": 0.12, "large": true},
+        {"type": "column", "materials": ["stone_dark", "cave_moss"], "size": [1.0, 2.4], "chance": 0.06, "large": true} ] }
+    ]
+  },
   "places": {
     "//": "Spuren und kleine Orte in Hoehlen (D-H13): je Zelle cell [Breite, Hoehe] m hoechstens ein Ort (chance), Wegzeichen auf einem eigenen Raster (markCell, markChance) zeigen auf einen Ort in der Naehe. kinds: weight, depth m, radius = ebener Platz m, room = freie Hoehe m, wall = steht an einer Wand, biomes = nur dort (Faktor) oder not = dort nicht; parts = Teile aus structures.json (count, distance m, chance, wall); picture = Bilder auf dem Fels aus patterns (materials fuer die Ziffern 1-3, pixel = Voxel je Bildpunkt, height m ueber dem Boden).",
     "cell": [24, 14], "chance": 0.8, "markCell": [17, 12], "markChance": 0.09,

@@ -52,6 +52,11 @@ public:
     u32 uploadChunk(const Chunk& chunk) override;
     void freeChunk(u32 record) override;
     void uploadGrid(int level, const std::vector<u32>& slots, i64vec3 boxMin) override;
+    void uploadPortalGrid(const std::vector<u32>& slots) override;
+    bool canSpare(size_t bricks) const override {
+        return freeBricks_.size() > bricks + brickCapacity_ / 10 && freeRecords_.size() > recordCapacity_ / 10;
+    }
+    u32 portalSlots() const { return portalSlots_; } // where they start in the grid buffer
 
     // Copies as much pending data as fits into this frame's staging buffer (call after the frame's fence).
     void stageUploads(int frame);
@@ -123,6 +128,7 @@ private:
     std::vector<Buffer> brickPools_;
     Buffer occupancy_, swayOccupancy_;
     u32 brickPoolShift_ = 0;
+    u32 portalSlots_ = 0;
     std::array<Buffer, FRAMES> staging_;
     size_t stagingSize_ = 0;
     u32 brickCapacity_ = 0, recordCapacity_ = 0;

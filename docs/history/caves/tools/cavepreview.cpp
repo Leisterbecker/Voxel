@@ -63,11 +63,12 @@ int main(int argc, char** argv) {
                 const vec3 inv = 1.0f / glm::max(glm::abs(d), vec3(1e-6f));
                 vec3 tm;
                 for (int k = 0; k < 3; ++k) { const double fr = eye[k] - std::floor(eye[k]); tm[k] = float(s[k] > 0 ? 1 - fr : fr) * inv[k]; }
-                int axis = 1; float dist = 0; vec3 col(0.02f, 0.02f, 0.03f), glow(0.0f);
+                int axis = 1; float dist = 0, wet = 0; vec3 col(0.02f, 0.02f, 0.03f), glow(0.0f);
                 for (int i = 0; i < (far ? 2400 : 1200); ++i) {
                     bool in; const MaterialId m = at(v, in);
                     if (!in) break;
-                    if (m != AIR) {
+                    if (mats.isWater(m)) { if (wet == 0) wet = dist + 1e-3f; } // clear, tinted below
+                    else if (m != AIR) {
                         const auto& def = mats.get(m);
                         vec3 n(0.0f); n[axis] = float(-s[axis]);
                         // Corner darkening from the neighbours in front of the face.
@@ -81,6 +82,7 @@ int main(int argc, char** argv) {
                     axis = tm.x < tm.y ? (tm.x < tm.z ? 0 : 2) : (tm.y < tm.z ? 1 : 2);
                     dist = tm[axis]; tm[axis] += inv[axis]; v[axis] += s[axis];
                 }
+                if (wet > 0) col = glm::mix(vec3(0.05f, 0.16f, 0.24f), col, 0.8f * std::exp(-(dist - wet) / 90.0f));
                 for (int k = 0; k < 3; ++k) img[(x + y * W) * 3 + k] = (unsigned char)(std::pow(std::clamp(col[k], 0.0f, 1.0f), 1 / 2.2f) * 255);
             }
         });

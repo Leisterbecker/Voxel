@@ -170,6 +170,7 @@ void WorldGenerator::loadCaves(const nlohmann::json& caves, const std::function<
     }
     if (underground_.empty()) throw std::runtime_error("caves.json needs at least one underground biome");
     if (caves.contains("forms")) loadCaveForms(caves["forms"], layerIndex); // D-H6
+    if (caves.contains("water")) loadCaveWater(caves["water"]); // D-H14
     if (caves.contains("places")) loadCavePlaces(caves["places"]); // D-H13
     if (underground_.size() > 255) throw std::runtime_error("caves.json: at most 255 underground biomes");
     for (size_t l = 0; l < caveLayers_.size(); ++l) {
@@ -295,7 +296,15 @@ int WorldGenerator::regionCandidates(dvec3 lo, dvec3 hi, CaveRegion* out, int ma
         const float level = static_cast<float>(std::floor((static_cast<double>(cy) + 0.35 + 0.3 * hashToFloat(h)) * regionSize_.y));
         r.lavaOk = !r.window && !col.dry && (!belt_.enabled || level < col.beltTop - 250.0f);
         r.lavaFactor = hashToFloat(hashCombine(h, 1)) < belt_.lakeShare ? belt_.lakeRich : belt_.lakePoor;
-        if (r.lavaOk && underground_[regionBiome(r, belt_.layer, 0, -1)].liquid != AIR) r.lavaY = level;
+        if (r.lavaOk && underground_[regionBiome(r, belt_.layer, 0, -1)].liquid != AIR) r.lavaY = level, r.pool = lavaDefault_;
+        if (!pools_.enabled || r.window || col.dry) continue;
+        // Water (D-H14): well below the ground (entrances reach 45 m down) and well above the lava.
+        const i64 w = pools_.block;
+        const u64 g = hash3(floorDiv(cx, w), cy, floorDiv(cz, w), static_cast<u64>(seed_) ^ 0x3A7E4ull);
+        const float at = static_cast<float>(std::floor((static_cast<double>(cy) + 0.3 + 0.4 * hashToFloat(g)) * regionSize_.y));
+        if (at > col.low - pools_.depth || (belt_.enabled && at < col.beltTop + pools_.aboveBelt)) continue;
+        if (hashToFloat(hashCombine(g, 1)) < pools_.share * pools_.climate[r.climate] && hashToFloat(hashCombine(r.hash, 0x3A7E)) < pools_.chance)
+            r.lavaY = at, r.pool = pools_.water, r.look = lakeLook(hashCombine(g, 2));
     }
     return n;
 }
@@ -403,8 +412,10 @@ void WorldGenerator::sampleCaves(int count, const double* x, const double* y, co
         const UndergroundBiome& u = underground_[k.biome];
         s.underground = static_cast<u8>(k.biome);
         s.state = CaveSample::ROCK;
-        if (caveCarved(ch[i], cl[i], ta[i], tb[i], depth, k.shape, u, formField(forms.data(), forms.size(), p)))
-            s.state = (u.liquid != AIR && wy < k.liquidY) || inLavaStream(forms, p) ? CaveSample::LIQUID : CaveSample::AIR;
+        if (const int passage = lakePassage(forms.data(), forms.size(), k, p); passage != 0)
+            s.state = passage > 0 ? CaveSample::AIR : CaveSample::ROCK;
+        else if (caveCarved(ch[i], cl[i], ta[i], tb[i], depth, k.shape, u, formField(forms.data(), forms.size(), p)))
+            s.state = (k.liquid != AIR && wy < k.liquidY) || inLavaStream(forms, p) ? CaveSample::LIQUID : CaveSample::AIR;
     }
 }
 
@@ -430,9 +441,11 @@ void WorldGenerator::sampleCaveNoise(CaveNoise& c, i64vec3 origin, int step, flo
     thread_local std::vector<const CaveForm*> forms;
     formsNear(dvec3(origin), dvec3(origin) + dvec3(CHUNK_SIZE * step), forms);
     c.forms = false;
-    c.streamCount = 0;
-    for (const CaveForm* f : forms)
+    c.streamCount = 0, c.linkCount = 0;
+    for (const CaveForm* f : forms) {
+        if ((f->type == CaveForm::Type::Gallery || f->type == CaveForm::Type::Spiral) && c.linkCount < static_cast<int>(c.links.size())) c.links[c.linkCount++] = f;
         if (f->stream && c.streamCount < static_cast<int>(c.streams.size())) c.streams[c.streamCount++] = f;
+    }
     if (!forms.empty())
     {
         // Every second lattice point first; the points between them only where a wall can be near, else interpolated.
@@ -600,7 +613,10 @@ bool WorldGenerator::paintCaves(MaterialId* ws, u8* ug, int level, i64vec3 origi
     constexpr int N = CHUNK_SIZE;
     const int step = 1 << level;
     bool air = false;
-    auto isAir = [&](int x, int y, int z) { return ws[voxelIndex(x, y, z)] == AIR; };
+    auto isAir = [&](int x, int y, int z) { // open: air, or the clear water of a lake (D-H14)
+        const MaterialId m = ws[voxelIndex(x, y, z)];
+        return m == AIR || (m == pools_.water && m != AIR);
+    };
     CaveRegion rooms[2][MAX_REGION_CANDIDATES];
     int roomCount[2] = {0, 0};
     const CaveRoom* last = nullptr; // neighbouring voxels mostly share room and biome
@@ -611,6 +627,7 @@ bool WorldGenerator::paintCaves(MaterialId* ws, u8* ug, int level, i64vec3 origi
     int mixed = -1; // several biomes in this chunk?
     auto paint = [&](int x, int y, int z, bool above, bool below) {
         MaterialId& m = ws[voxelIndex(x, y, z)];
+        if (pools_.enabled && m == pools_.ice) return; // on a frozen lake
         const i64vec3 p = origin + i64vec3(x, y, z) * static_cast<i64>(step);
         int biome = biomes[voxelIndex(x, y, z)];
         if (mixed < 0) {
@@ -634,16 +651,34 @@ bool WorldGenerator::paintCaves(MaterialId* ws, u8* ug, int level, i64vec3 origi
         m = rockFace(*last, own != AIR ? own : m, above ? 1 : below ? 4 : 2, p, cell.q.y * roomSize_[grid].y);
         // Shores of lava (D-H10): glowing right at the melt, then glassy.
         float rise = 1e9f; // voxels above the lava
+        // Lake beds and shores (D-H14).
+        if (pools_.enabled) {
+            float below = -1e9f; // voxels below the level of the lake here
+            size_t look = 0;
+            double best = 1e300;
+            for (int i = 0; i < c.regionCount; ++i) {
+                const dvec3 d = c.regions[i].q - dvec3(p) / regionSize_;
+                if (const double d2 = glm::dot(d, d); d2 < best) best = d2, below = c.regions[i].pool == pools_.water ? c.regions[i].lavaY - static_cast<float>(p.y) : -1e9f, look = c.regions[i].look;
+            }
+            const vec3 q(dvec3(p.x & 0xFFFFF, p.y & 0xFFFFF, p.z & 0xFFFFF));
+            const float n = valueNoise3(q * 0.045f, 0x3A7F);
+            if (above && below > -3.0f - 4.0f * n && below < 1e8f) {
+                const bool deep = below > 5.0f + 4.0f * n;
+                m = pools_.looks[look].bed[(deep ? 0 : 2) + (valueNoise3(q * 0.11f, 0x3A80) > 0.2f ? 1 : 0)];
+            }
+        }
         if (underground_[biome].liquid != AIR) {
             double best = 1e300;
             for (int i = 0; i < c.regionCount; ++i) {
                 const dvec3 d = c.regions[i].q - dvec3(p) / regionSize_;
-                if (const double d2 = glm::dot(d, d); c.regions[i].lavaY > -1e29f && d2 < best) best = d2, rise = static_cast<float>(p.y) - c.regions[i].lavaY;
+                if (const double d2 = glm::dot(d, d); c.regions[i].lavaY > -1e29f && c.regions[i].pool != pools_.water && d2 < best) best = d2, rise = static_cast<float>(p.y) - c.regions[i].lavaY;
             }
             if (rise < -6.0f) rise = 1e9f;
         }
         for (int i = 0; i < c.streamCount; ++i)
-            if (const float d = -lavaStream(*c.streams[i], dvec3(p) + 0.5); d < 12.0f) rise = std::min(rise, d);
+            if (const float d = -lavaStream(*c.streams[i], dvec3(p) + 0.5); d < 12.0f && c.streams[i]->type == CaveForm::Type::Canyon) {
+                if (above && d < 5.0f) m = pools_.looks[0].bed[valueNoise3(vec3(dvec3(p.x & 0xFFFFF, p.y & 0xFFFFF, p.z & 0xFFFFF)) * 0.11f, 0x3A80) > 0.2f ? 3 : 2];
+            } else if (d < 12.0f) rise = std::min(rise, d);
         if (rise < 16.0f) {
             const vec3 q(dvec3(p.x & 0xFFFFF, p.y & 0xFFFFF, p.z & 0xFFFFF));
             const float n = valueNoise3(q * 0.11f, 0x1A7B);

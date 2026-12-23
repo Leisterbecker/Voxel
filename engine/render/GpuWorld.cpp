@@ -1,6 +1,7 @@
 #include "render/GpuWorld.hpp"
 
 #include "core/Log.hpp"
+#include "world/PortalScene.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -14,7 +15,8 @@ void GpuWorld::init(VulkanContext& vk, const WorldSettings& settings, size_t bri
     vk_ = &vk;
     settings_ = settings;
     const VkBufferUsageFlags usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
-    const size_t slots = static_cast<size_t>(settings.grid.x) * settings.grid.y * settings.grid.z * settings.levels;
+    portalSlots_ = static_cast<u32>(settings.grid.x * settings.grid.y * settings.grid.z * settings.levels);
+    const size_t slots = portalSlots_ + PortalScene::SLOTS; // the place behind a portal comes last (D-R26)
     grid_ = vk.createBuffer(slots * 4, usage, false, "world.grid");
 
     recordCapacity_ = recordCapacity;
@@ -332,6 +334,10 @@ void GpuWorld::uploadGrid(int level, const std::vector<u32>& slots, i64vec3 boxM
     }
 }
 
+void GpuWorld::uploadPortalGrid(const std::vector<u32>& slots) {
+    push(GRID, static_cast<VkDeviceSize>(portalSlots_) * 4, slots.data(), slots.size() * 4);
+}
+
 std::vector<GpuWorld::LightBox> GpuWorld::lights() const {
     std::vector<LightBox> out;
     const i64vec3 g(settings_.grid);
@@ -379,7 +385,7 @@ void GpuWorld::stageUploads(int frame) {
         std::memcpy(static_cast<u8*>(staging.mapped) + used, pendingData_.data() + op.srcOffset, op.size);
         groups.back().regions[op.target].push_back({used, op.dstOffset, op.size});
         used += op.size;
-        if (op.target == GRID) gridBoxes_[op.level] = {op.boxMin, true, op.topChunkY};
+        if (op.target == GRID && op.level >= 0) gridBoxes_[op.level] = {op.boxMin, true, op.topChunkY};
         if (op.lights) levelLights_[op.level] = op.lights;
     }
 

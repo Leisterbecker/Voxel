@@ -45,7 +45,7 @@ float sq(float x) { return x * x; }
 float fract(float x) { return x - std::floor(x); }
 
 struct Field {
-    float air = NONE, solid = NONE;
+    float air = NONE, solid = NONE, bank = NONE; // bank: rock that passages do not cut either
     void open(float d) { air = std::max(air, d); }
     void rock(float d) { solid = std::max(solid, d); }
 };
@@ -79,6 +79,12 @@ Stream streamAt(const CaveForm& c, float at) {
     return {c.a * 0.16f * std::sin(x * 3.4f + ph) + c.a * 0.05f * std::sin(x * 8.0f + 2.0f * ph), level + 0.6f * c.w - 0.6f * r, 0.45f * r, std::max(0.3f * r, 7.0f)};
 }
 
+// River of a canyon (D-H14): one level all along, below the lowest spot of the rolling floor; it swings within the cleft.
+Stream riverAt(const CaveForm& c, float at) {
+    const float x = std::clamp(at / c.a, -0.98f, 0.98f), taper = std::pow(1.0f - x * x, 0.4f);
+    return {2.6f * c.w * meander(at, 0.007f, c.seed + 11) + 0.13f * c.w * std::sin(at * 0.03f + 6.0f * c.k[1]), -8.5f, std::max((0.27f + 0.13f * c.k[2]) * c.w * taper * (1.0f + 0.3f * valueNoise3(vec3(at * 0.02f, 0.4f, 0.1f), c.seed + 12)), 3.0f), 9.0f + 6.0f * c.k[0]};
+}
+
 // q = position relative to the form's origin (middle of its floor), turned into its own axes: x along, z across.
 static Field formAt(const CaveForm& c, dvec3 p) {
     Field f;
@@ -96,10 +102,18 @@ static Field formAt(const CaveForm& c, dvec3 p) {
         const float t = q.y / h, u = q.z - mid;
         const float top = h * (0.75f + 0.25f * valueNoise3(vec3(q.x * 0.03f, 0.5f, 0.5f), s)) * std::sqrt(1.0f - x * x);
         const float ledge = 0.22f * (fract(q.y / (55.0f + 40.0f * k[2]) + 0.35f * valueNoise3(vec3(q.x * 0.02f, 0.0f, u > 0 ? 9.0f : 0.0f), s)) - 0.4f);
-        const float half = w * (0.42f + 0.75f * std::sin(std::clamp(t, 0.0f, 1.0f) * 2.4f) + ledge) * std::pow(1.0f - x * x, 0.4f);
+        const float half = w * ((c.stream ? 0.6f : 0.42f) + 0.75f * std::sin(std::clamp(t, 0.0f, 1.0f) * 2.4f) + ledge) * std::pow(1.0f - x * x, 0.4f);
         const float floor = ground(q, 7.0f, s);
         f.open(std::min({roughen(half - std::abs(u), 0.7f, q, s), q.y - floor, (top - q.y) * 0.6f}));
-        slab(f, q.y, floor, half - std::abs(u));
+        if (c.stream) { // bed of a river (D-H14), left out of the floor and tight towards caves below
+            const Stream b = riverAt(c, q.x);
+            const float side = std::abs(q.z - b.mid), bottom = b.floor - b.deep, bed = std::min(b.half - side, q.y - bottom);
+            f.rock(std::min({floor - q.y, q.y - (floor - SLAB), half - std::abs(u) + 12.0f, -bed}));
+            f.open(std::min(bed, floor + 3.0f - q.y));
+            f.bank = std::min({b.half + 9.0f - side, q.y - bottom + 9.0f, b.floor + 1.0f - q.y, -bed});
+            f.rock(f.bank);
+        } else
+            slab(f, q.y, floor, half - std::abs(u));
         const int bridges = 2 + static_cast<int>(k[3] * 3.99f);
         for (int i = 0; i < bridges; ++i) {
             const u64 b = hashCombine(s, 40 + i);
@@ -374,8 +388,25 @@ float WorldGenerator::lavaStream(const CaveForm& c, dvec3 p) {
     const vec3 r(p - c.origin);
     const vec3 q(r.x * c.dir.x + r.z * c.dir.y, r.y, -r.x * c.dir.y + r.z * c.dir.x);
     if (std::abs(q.x) > 0.93f * c.a) return -1e6f;
+    if (c.type == T::Canyon) {
+        const Stream b = riverAt(c, q.x);
+        return std::min({b.half + 1.0f - std::abs(q.z - b.mid), b.floor - q.y, q.y - (b.floor - b.deep) + 2.0f});
+    }
     const Stream b = streamAt(c, q.x);
     return std::min({b.half + 1.0f - std::abs(q.z - b.mid), b.floor - 2.0f - q.y, q.y - (b.floor - b.deep) + 2.0f});
+}
+
+int WorldGenerator::lakePassage(const CaveForm* const* forms, size_t n, const CavePick& k, dvec3 p) const {
+    int found = 0;
+    if (k.liquid == AIR || k.liquid != pools_.water || p.y >= k.liquidY + LAVA_FREEBOARD) return found;
+    for (size_t i = 0; i < n; ++i) {
+        const CaveForm& c = *forms[i];
+        if ((c.type != T::Gallery && c.type != T::Spiral) || glm::any(glm::lessThan(p, c.lo)) || glm::any(glm::greaterThan(p, c.hi))) continue;
+        const float d = formAt(c, p).air;
+        if (d > 0.0f) return 1;
+        if (d > -11.0f) found = -1;
+    }
+    return found;
 }
 
 bool WorldGenerator::inLavaStream(const std::vector<const CaveForm*>& forms, dvec3 p) const {
@@ -385,20 +416,20 @@ bool WorldGenerator::inLavaStream(const std::vector<const CaveForm*>& forms, dve
 }
 
 vec2 WorldGenerator::formField(const CaveForm* const* forms, size_t n, dvec3 p) const {
-    float air = NONE, solid = NONE, link = NONE, window = NONE;
+    float air = NONE, solid = NONE, link = NONE, window = NONE, bank = NONE;
     for (size_t i = 0; i < n; ++i) {
         const CaveForm& c = *forms[i];
         if (p.x < c.lo.x || p.y < c.lo.y || p.z < c.lo.z || p.x > c.hi.x || p.y > c.hi.y || p.z > c.hi.z) continue;
         const Field f = formAt(c, p);
         const float near = std::max(1.0f - std::abs(air - f.air) / 16.0f, 0.0f); // neighbours melt into each other
-        air = std::max(air, f.air) + 4.0f * near * near, solid = std::max(solid, f.solid);
+        air = std::max(air, f.air) + 4.0f * near * near, solid = std::max(solid, f.solid), bank = std::max(bank, f.bank);
         if (c.type == T::Gallery || c.type == T::Spiral) link = std::max(link, f.air);
         if (c.type == T::Shaft && c.to.y != 0.0 && f.air > 0.0f) window = f.solid;
     }
     // In a cold window (D-H9) nothing cuts or blocks the ledge.
     if (window > NONE) return {std::clamp(air, -24.0f, 24.0f), std::clamp(window, -24.0f, 24.0f)};
-    // Links stay open through pillars, walls and floors of what they join.
-    return {std::clamp(air, -24.0f, 24.0f), std::clamp(std::min(solid, -link), -24.0f, 24.0f)};
+    // Links stay open through pillars, walls and floors of what they join, but not through the banks of a river.
+    return {std::clamp(air, -24.0f, 24.0f), std::clamp(std::max(std::min(solid, -link), bank), -24.0f, 24.0f)};
 }
 
 // ------------------------------------------------------------------------------------------
@@ -523,6 +554,11 @@ CaveForm WorldGenerator::buildForm(i64vec3 cell) const {
         if (side == 0 || beltSide(dvec3(q.x, i & 1 ? c.hi.y : c.lo.y, q.y)) != side) return CaveForm{};
     }
     if (c.type == T::LavaTube && belt_.enabled && layer == belt_.layer) c.stream = hashToFloat(hashCombine(h, 0x21FE)) < belt_.streamChance; // D-H10
+    if (c.type == T::Canyon && pools_.enabled) { // river (D-H14): not in dry or frozen ground, well above the lava
+        const RegionColumn col = regionColumn(static_cast<i64>(std::floor(c.origin.x / regionSize_.x)), static_cast<i64>(std::floor(c.origin.z / regionSize_.z)));
+        const bool high = !belt_.enabled || c.origin.y > col.beltTop + 0.5 * pools_.aboveBelt;
+        c.stream = high && !col.dry && !(col.climate & 0x80) && pools_.frozen[static_cast<size_t>(biome)] == 0 && hashToFloat(hashCombine(h, 0x71E4)) < pools_.rivers * std::min(1.0f, 1.4f * pools_.climate[col.climate & 0x7F]);
+    }
     // Glowing sky (D-H7), with random numbers of its own: the shape does not depend on it.
     Rng skyRng(hashCombine(h, 0x5C1E));
     if (skyRng.chance(pick->sky)) {
