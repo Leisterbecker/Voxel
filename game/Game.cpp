@@ -612,8 +612,10 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
     const auto& playerTr = registry_.get<Transform>(player_);
     const bool underground = playerTr.position.y < generator_->surfaceAt(playerTr.position.x, playerTr.position.z).height -
                                                        3.0f / voxelSize_;
-    // Lantern switches on at night and when the sky is far away (caves).
-    if (lanternAuto_ && (day < 0.5f || underground)) features |= FEATURE_LANTERN;
+    // Lantern switches on at night, when the sky is far away (caves) and where hardly any daylight gets in (adits and
+    // cave mouths with little ground above them, D-H16).
+    if (lanternAuto_ && (day < 0.5f || underground || daylight_.dark(*world_, *materials_, eye, voxelSize_, lanternDaylight_)))
+        features |= FEATURE_LANTERN;
     sky_.underground = underground;
     u.flags = uvec4(features, static_cast<u32>(debugView_), 0, 0);
     if (target_) {
