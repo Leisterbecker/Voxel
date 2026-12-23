@@ -413,6 +413,16 @@ int main(int argc, char** argv) {
                     g->sumTemp / g->cells, g->sumPrec / g->cells, cl.c_str(), land ? 100 * g->mountainCells / land : 0,
                     g->coastCells > 20 ? "ja" : "–", g->lakeCells > 10 ? std::to_string(g->lakeCells * 4 / 1000).append(" Tkm²").c_str() : "–", nb.c_str());
     }
+    // Optional markers (outdir/chasms.txt from tools/factions/chasms.cpp: "i j name").
+    if (FILE* cf = std::fopen((out + "/chasms.txt").c_str(), "r")) {
+        int ci, cj;
+        char name[128];
+        while (std::fscanf(cf, "%d %d %127[^\n]", &ci, &cj, name) == 3)
+            std::printf("\n%s: Zelle %d,%d, %.0f°%s, Gebiet %d", name, ci, cj, std::abs(pm.latitudeOfRow(cj)), pm.latitudeOfRow(cj) >= 0 ? "N" : "S",
+                        regs[reg[idx(ci, cj)]].id);
+        std::fclose(cf);
+        std::printf("\n");
+    }
     std::printf("\nLand in Regionen: %.0f Tkm²; Start (Mühlbach) in Region %d\n", landTotal / 1000.0, regs[reg[idx(start.x, start.y)]].id);
     return 0;
 }

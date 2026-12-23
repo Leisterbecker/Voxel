@@ -1,7 +1,7 @@
-[   3.090] info  Planet climate on land: Eis 6 %, Tundra 8 %, Borealer Wald 2 %, Kontinental 7 %, Gemäßigt ozeanisch 13 %, Feuchte Subtropen 6 %, Steppe 17 %, Wüste 20 %, Savanne 15 %, Regenwald 5 %
-[   3.090] info  Start region: 7.2 C mean, +-19.9 C over the year, 685 mm/a, continentality 0.96 -> Kontinental
-[   3.099] info  Planet land: mean 893 m, >1000 m 30 %, >2000 m 7.5 % of land (Earth ~800 m, ~28 %, ~11 %)
-[   3.099] info  Planet 5000x5000 km (2000 m cells, 16 plates): land 35 %, >2000 m 2.6 %, >4000 m 0.71 %, -6092..7061 m, start cell 1186,771 at 50.0 deg (244 m); built in 3.1 s
+[   2.906] info  Planet climate on land: Eis 6 %, Tundra 8 %, Borealer Wald 2 %, Kontinental 7 %, Gemäßigt ozeanisch 13 %, Feuchte Subtropen 6 %, Steppe 17 %, Wüste 20 %, Savanne 15 %, Regenwald 5 %
+[   2.906] info  Start region: 7.2 C mean, +-19.9 C over the year, 685 mm/a, continentality 0.96 -> Kontinental
+[   2.918] info  Planet land: mean 893 m, >1000 m 30 %, >2000 m 7.5 % of land (Earth ~800 m, ~28 %, ~11 %)
+[   2.918] info  Planet 5000x5000 km (2000 m cells, 16 plates): land 35 %, >2000 m 2.6 %, >4000 m 0.71 %, -6092..7061 m, start cell 1186,771 at 50.0 deg (244 m); built in 2.9 s
 Planet 2500 x 2500 cells, 2.0 km
 467 components, 79 seeds
 
@@ -86,5 +86,8 @@ Planet 2500 x 2500 cells, 2.0 km
 | 77 | Ozean | 2114 | 88°S–11°S | 1133/1619 | 9.1 | 529 | Wüste 85%, Steppe 14% | 20% | – | – | 73 72 78 74 43 48 60 |
 | 78 | Ozean | 1013 | 88°S–23°S | 79/275 | 3.7 | 509 | Gemäßigt ozeanisch 63%, Feuchte Subtropen 29% | 0% | – | – | 73 77 76 48 54 58 79 |
 | 79 | Schelfmeer kalt | 95 | 88°S–44°S | 223/987 | -1.8 | 323 | Eis 43%, Tundra 21%, Kontinental 19% | 0% | – | – | 76 78 75 58 63 59 |
+
+Der Schlund: Zelle 1344,2051, 46°S, Gebiet 57
+Der Ohnegrund: Zelle 24,1265, 1°S, Gebiet 35
 
 Land in Regionen: 9016 Tkm²; Start (Mühlbach) in Region 6
