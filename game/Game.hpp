@@ -15,6 +15,7 @@
 #include "player/Shrines.hpp"
 #include "player/Mining.hpp"
 #include "player/Gamepad.hpp"
+#include "player/Skills.hpp"
 #include "WeatherEnvironment.hpp"
 #include "Inspector.hpp"
 #include "creatures/CreatureSystem.hpp"
@@ -344,6 +345,16 @@ private:
     float editCursorRadius() const;       // voxels
     void updateSurvivalEditing();
     void drawHotbar();
+    // Skills by doing (D-P8, game/player/SkillsGame.cpp)
+    player::SkillBook skills_;
+    dvec3 lastSkillPos_{0};
+    void initSkills();
+    void awardSkill(int skill, float amount);
+    void gainMiningXp(const std::vector<int>& yield);
+    void gainBuildXp(int voxels);
+    void applySkillBonuses(); // after PlayerSystem::control
+    void trackMovementXp();   // after the physics step
+    void drawSkills();        // in the inventory window
     std::unique_ptr<MapView> map_;
     std::unique_ptr<UserSettings> userSettings_; // personal settings, interactive runs only (D-T8)
     double userSettingsTimer_ = 0.0;

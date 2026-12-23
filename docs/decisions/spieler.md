@@ -167,3 +167,19 @@ Mit dem Nutzer abgestimmt (2026-12-22): zwei Modi, Materialgruppen, Tempo nach W
 * Bei offenem Menü, Inventar, Karte oder Konsole bleiben nur die Aktionen, die sie schließen (Inventar, Karte).
 * Kopflose Tests (`--audio-test`, `--creature-test`) gehen über `PlayerSystem::update(Input)` mit der Standardbelegung.
 * Offen: im Container ohne Gerät nicht getestet (nur gebaut); Rumpeln, Zielhilfe; Belegung im Spiel ändern.
+
+## D-P8 – Fähigkeiten durch Tun
+* **Daten** (`assets/skills.json`, `game/player/Skills.*`): 7 Fähigkeiten (Bergbau, Holzfällen, Graben, Sammeln, Bauen,
+  Laufen, Schwimmen). Erfahrung (EP) je abgebautem Voxel einer Materialgruppe (`mine`, Gruppen aus `mining.json`), je
+  gesetztem Voxel (`build`), je Meter zu Fuß am Boden (`walk`) und im Wasser (`swim`). Ränge 0–10, Rang r braucht
+  insgesamt `base · (growthʳ − 1)/(growth − 1)` EP (150, × 1,55 je Rang); Rangnamen Anfänger … Legende.
+* **Boni je Rang**: `digSpeed` (Abbautempo der Gruppen, aus denen die Fähigkeit EP bekommt, +8 % je Rang),
+  `buildSaving` (Bauen spart Material, 3 % je Rang, höchstens 90 %), `walkSpeed` (+1,5 %), `swimSpeed` (+4 %).
+* **Nur im Überleben** gibt es EP und Boni (Skripte und Flugmodus bleiben unverändert). Die EP sind die ECS-Komponente
+  `Skills` an der Spielerentität (D28); Boni wirken nach `PlayerSystem::control` auf `Locomotion` (Wunschgeschwindigkeit,
+  `liquidSpeed`), Strecke nach dem Physikschritt (Sprünge über 5 m je Bild = Teleport, zählen nicht).
+* **Anzeige**: Abschnitt „Fähigkeiten“ im Inventarfenster (Rang, Name, Balken mit EP), Meldung beim Aufstieg
+  („Bergbau steigt auf Rang 2 (Geübt).“). Die Schnellleiste verschwindet, solange das Inventar offen ist.
+* **Testen**: `skills`, `skills give <id> <ep>`, `skills reset`; mit `set player.mode survival` und `mine`/`place`.
+  Gemessen: Höchstrang Laufen → 18,8 m statt 16,4 m im selben Gehtest (+15 %); Bauen Rang 4 → 16 statt 18 Erde.
+* Offen: Speichern; weitere Fähigkeiten (Klettern, Jagen …), Boni über Tempo hinaus (Ertrag, Reichweite).
