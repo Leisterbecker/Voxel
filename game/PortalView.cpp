@@ -55,7 +55,9 @@ void Game::updatePortalView(const dvec3& eye, float dt) {
             if (v.test) to = v.test->name;
         }
     const bool change = from != v.from || to != v.to;
-    const bool show = !change && !to.empty() && v.land && dist < OPEN_RANGE;
+    // A cave has no height field to show until its voxels are there.
+    const bool ready = v.land && (v.land->kind != FarView::Kind::Cave || !v.voxels || (v.scene && v.shown == v.land && v.scene->settled()));
+    const bool show = !change && !to.empty() && ready && dist < OPEN_RANGE;
     v.open = std::clamp(v.open + (show ? dt / 1.6f : -dt / 0.5f), 0.0f, 1.0f);
     if (change && (v.open <= 0.0f || from != v.from)) {
         v.from = from;

@@ -7,6 +7,7 @@
 #include "world/World.hpp"
 
 #include <atomic>
+#include <chrono>
 #include <memory>
 #include <mutex>
 #include <vector>
@@ -65,6 +66,7 @@ private:
     bool shown_ = false, dirty_ = false;
     int open_ = 0, refused_ = 0;
     size_t bricks_ = 0;
+    std::chrono::steady_clock::time_point lastUpdate_ = std::chrono::steady_clock::now();
 };
 
 } // namespace vox

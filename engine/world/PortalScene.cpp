@@ -2,6 +2,7 @@
 
 #include "core/Profiler.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <thread>
 
@@ -84,15 +85,19 @@ void PortalScene::update() {
         std::lock_guard lock(shared_->mutex);
         queue_.swap(shared_->done);
     }
-    // At most about 2 MB per frame.
-    for (int budget = 2048; queueAt_ < queue_.size() && budget > 0; ++queueAt_) {
+    // A small share of the frame time, so that a portal nearby does not make the game stutter.
+    using clock = std::chrono::steady_clock;
+    const auto start = clock::now();
+    const auto budget = std::max<clock::duration>(std::chrono::microseconds(1500), std::min<clock::duration>((start - lastUpdate_) / 20, std::chrono::milliseconds(50)));
+    lastUpdate_ = start;
+    for (; queueAt_ < queue_.size() && clock::now() - start < budget; ++queueAt_) {
         Done& d = queue_[queueAt_];
         if (d.epoch != shared_->epoch.load()) continue;
         --open_;
         u32 value = d.result.uniform == AIR ? 0u : (World::SLOT_UNIFORM | d.result.uniform);
         if (d.result.chunk) {
             const int dense = d.result.chunk->denseBrickCount();
-            const u32 record = gpu_.uploadChunk(*d.result.chunk);
+            const u32 record = gpu_.canSpare(static_cast<size_t>(dense)) ? gpu_.uploadChunk(*d.result.chunk) : ChunkGpuSink::INVALID;
             if (record == ChunkGpuSink::INVALID) {
                 ++refused_;
                 value = World::SLOT_MISSING;
@@ -101,7 +106,6 @@ void PortalScene::update() {
                 bricks_ += static_cast<size_t>(dense);
                 value = record + 1;
             }
-            budget -= dense;
             d.result.chunk.reset();
         }
         slots_[d.slot] = value;

@@ -67,7 +67,8 @@
 - [x] Luftblasen unter Wasser und Eis von unten (D-R23)
 - [x] Portalschreine: Blick auf das Gelände am Ziel, Warp der Reise (D-R24)
 - [x] Portalschreine: Reif, Schneeflocken und Bodennebel an Portalen in die Kälte (D-R25)
-- [ ] Portalschreine: Live-Ansicht aus groben Ebenen (`docs/ideas/portalschreine.md`)
+- [x] Portalschreine: Live-Ansicht des Ziels als Voxel, auch in Höhlen (D-R26)
+- [ ] Portalschreine: Ziele unter Wasser, Umbauten des Spielers und Tiere in der Live-Ansicht
 - [ ] Unterwassersicht weiter: Tropfen nach dem Auftauchen, Tiefe und Biolumineszenz (`docs/UNDERWATER.md`)
 - [ ] Wind in Sträuchern/Laub (Vegetations-Instanzen, Rendering + Welt) und Wegdrücken beim Durchlaufen
       (Interaktionskarte, Wetter), animiertes Wasser, Wasserfälle
