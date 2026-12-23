@@ -28,6 +28,7 @@
 #include "render/Sky.hpp"
 #include "render/Renderer.hpp"
 #include "render/VulkanContext.hpp"
+#include "world/PortalScene.hpp"
 #include "world/Atmosphere.hpp"
 #include "world/MountainClouds.hpp"
 #include "world/Orography.hpp"
@@ -331,6 +332,9 @@ private:
         player::ShrineSite target;             // of `to`
         std::optional<player::ShrineSite> test; // any place instead (console: portal x y z)
         std::shared_ptr<const FarView> land;   // of `to`
+        std::unique_ptr<PortalScene> scene;    // the place as voxels (D-R26)
+        std::shared_ptr<const FarView> shown;  // the land `scene` was made for
+        bool voxels = true;                    // off: only the height field
         std::future<std::shared_ptr<const FarView>> pending;
         std::string pendingFor;
         std::unordered_map<std::string, std::string> choice; // last journey from each shrine

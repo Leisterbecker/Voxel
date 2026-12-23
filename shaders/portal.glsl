@@ -8,6 +8,8 @@ const int FAR_NEAR_N = 160, FAR_FAR_N = 128; // must match FarView
 const float FAR_NEAR_CELL = 4.0, FAR_FAR_CELL = 96.0;
 layout(std430, set = 0, binding = 34) readonly buffer PortalLand { uvec2 portalLand[]; };
 
+#include "portalscene.glsl"
+
 struct PortalHit {
     bool hit;
     float t;
@@ -89,11 +91,13 @@ float portalLandAt(vec2 xz, out vec4 color) {
     return h;
 }
 
-// Radiance seen from `p` (m, relative to the target) along `rd`.
-vec3 portalView(vec3 p, vec3 rd) {
+float gPortalDepth = 0.0; // level-0 units from the opening to what is seen through it
+
+// Radiance of the land seen from `p` (m, relative to the target) along `rd`, beyond the distance `from`.
+vec3 portalLandView(vec3 p, vec3 rd, float from) {
     vec3 sky = skyColor(rd, 1.0);
     vec3 haze = skyViewRadiance(normalize(vec3(rd.x, max(rd.y, 0.03), rd.z)));
-    float t = 0.3, last = 0.3;
+    float t = from, last = from;
     vec4 c;
     bool hit = false;
     for (int i = 0; i < 110 && t < 7000.0; ++i) {
@@ -151,8 +155,47 @@ vec3 portalView(vec3 p, vec3 rd) {
         vec3 sun = U.sunColor.rgb * U.sunDir.w * max(dot(n, U.sunDir.xyz), 0.0) * (1.0 - 0.7 * A.clouds.x * A.clouds.y);
         col = albedo * (sun + skyAmbient() * (0.6 + 0.4 * n.y) * U.sunColor.w * U.lighting.y);
     }
-    col = mix(haze, col, exp(-t * vec3(1.6e-4, 2.0e-4, 2.8e-4)));
-    return col / (1.0 + 0.6 * max(E.exposure * U.skyHorizon.w, 1.0) * max(max(col.r, col.g), col.b)); // the eye is adapted to this side: no glaring snow fields
+    return mix(haze, col, exp(-t * vec3(1.6e-4, 2.0e-4, 2.8e-4)));
+}
+
+// What lies behind the portal: voxels near it (D-R26), then the land; in a cave darkness.
+vec3 portalView(vec3 p, vec3 rd) {
+    bool cave = U.portalInfo.x > 2.5;
+    vec3 col, through = vec3(1.0), add = vec3(0.0);
+    float vs = U.camPos.w;
+    vec3 ro = p / vs + U.portalPlace.xyz;
+    SceneHit h;
+    h.hit = false;
+    h.t = 0.3 / vs;
+    if (U.portalOrigin.w > 0) {
+        // Right in front of the opening plants would stand as blocks: the first meters stay clear of them.
+        const float CLEAR = 2.5;
+        h = sceneTrace(ro, rd, 0.02 / vs, CLEAR / vs, 0, MAT_PLANT, 96);
+        if (!h.hit) h = sceneTrace(ro, rd, CLEAR / vs, 1e6, 0, 0u, 384);
+        if (h.hit && (opticalFlags(h.mat) & MAT_LIQUID) != 0u) { // the surface of water mirrors the sky, below it light fades
+            float at = h.t;
+            vec3 q = (ro + rd * at + vec3(U.portalOrigin.xyz)) * vs, sky = vec3(0.0);
+            if (h.normal.y > 0) {
+                vec3 n = normalize(vec3(0.05 * (valueNoise2(q.xz * 1.3 + U.swayTime.x) - 0.5), 1.0, 0.05 * (valueNoise2(q.xz * 1.3 - U.swayTime.x) - 0.5)));
+                float fr = 0.02 + 0.98 * pow(1.0 - clamp(-rd.y, 0.0, 1.0), 5.0);
+                if (!cave) add = skyViewRadiance(reflect(rd, n)) * fr;
+                through *= 1.0 - fr;
+            }
+            h = sceneTrace(ro, rd, at, 1e6, h.box, MAT_LIQUID, 192);
+            vec3 fade = exp(-(h.t - at) * vs * vec3(0.45, 0.16, 0.12));
+            if (!cave) add += through * (1.0 - fade) * vec3(0.012, 0.045, 0.06) * skyAmbient();
+            through *= fade;
+        }
+    }
+    if (h.hit) {
+        col = sceneShade(h, ro, rd, cave);
+        if (!cave) col = mix(skyViewRadiance(normalize(vec3(rd.x, max(rd.y, 0.03), rd.z))), col, exp(-h.t * vs * vec3(1.6e-4, 2.0e-4, 2.8e-4)));
+    } else col = cave ? vec3(0.0) : portalLandView(p, rd, max(h.t * vs, 0.3));
+    gPortalDepth = h.t;
+    col = col * through + add;
+    // The eye is adapted to this side: only what would glare there (snow fields) is held back.
+    float e = max(E.exposure * U.skyHorizon.w, 1.0), x = max(max(col.r, col.g), col.b) * e;
+    return x > 0.4 ? col * (0.4 + (x - 0.4) / (1.0 + (x - 0.4) / 0.8)) / x : col;
 }
 
 // The glow of a portal's seam at `p` (m in the opening).
@@ -168,8 +211,8 @@ vec3 portalShade(PortalHit h, vec3 rd) {
     vec2 p = h.at;
     // Slow ripples in the veil, stronger towards the seam.
     vec2 bend = vec2(valueNoise3(vec3(p * 2.2, 0.45 * t)), valueNoise3(vec3(p * 2.2 + 31.0, 0.45 * t)));
-    float amount = 0.035 + 0.3 * exp(-6.0 * h.rim);
-    float seam = portalSeam(p, h.rim);
+    float amount = U.portalOrigin.w > 0 ? 0.008 + 0.25 * exp(-14.0 * h.rim) : 0.035 + 0.3 * exp(-6.0 * h.rim); // less over voxels (D-R26)
+    float seam = portalSeam(p, U.portalOrigin.w > 0 ? 2.2 * h.rim : h.rim);
     const vec3 GLOW = vec3(0.30, 0.72, 1.0);
     // The veil where there is no view: a slow swirl of light.
     float a = atan(p.y, p.x), r = length(p);

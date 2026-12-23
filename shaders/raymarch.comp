@@ -318,7 +318,9 @@ void main() {
         if (ih.hit) gate.hit = false;
     }
     if (gate.hit) { // lit by itself, no history of light
-        writeOutputs(vec4(ro + rd * gate.t, GPOS_INSTANCE), vec3(0.0), gate.t, portalShade(gate, rd), vec3(0.0));
+        // For the reprojection the place behind lies as deep as it looks, straight on through the opening.
+        vec3 seen = portalShade(gate, rd);
+        writeOutputs(vec4(ro + rd * (gate.t + gPortalDepth), GPOS_INSTANCE), vec3(0.0), gate.t, seen, vec3(0.0));
         return;
     }
     if (U.instances.x > 0.5) {

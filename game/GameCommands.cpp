@@ -162,6 +162,11 @@ void Game::registerCommands() {
                      }
                      log::info("Portal: {} -> {}, offen {:.0f} %{}", v.from.empty() ? "-" : v.from, v.to.empty() ? "-" : v.to, 100.0f * v.open,
                                v.pending.valid() ? ", Gelaende wird gelesen" : "");
+                     if (v.scene && v.scene->shown()) {
+                         const auto s = v.scene->stats();
+                         log::info("Portalszene: {} Chunks, {} offen, {} ohne GPU-Speicher, {:.1f} MB Bricks", s.chunks, s.open, s.refused,
+                                   static_cast<double>(s.bricks) * sizeof(Brick) / 1048576.0);
+                     }
                  });
     c.addCommand("bubbles", "bubbles [breath|plunge] [alter_s]", "Blasenquellen auflisten; breath/plunge: Atemzug oder Eintauchen vor der Kamera, so alt wie angegeben",
                  [this](const Args& a) {
@@ -578,6 +583,7 @@ void Game::registerCommands() {
     c.bindFloat("renderer.waterFx.caustics", "Lichtnetze unter Wasser: Staerke (0 = aus)", renderer_.caustics, 0.0f, 1.0f);
     c.bindFloat("renderer.waterFx.shafts", "Lichtstrahlen und Schatten im Wasser: Staerke (0 = aus)", waterShafts_, 0.0f, 1.0f);
     c.bindBool("renderer.portalView", "Blick durch offene Portalschreine (D-R24)", portalView_.enabled);
+    c.bindBool("renderer.portalVoxels", "Portalblick mit Voxeln am Ziel, sonst nur das Gelaende (D-R26)", portalView_.voxels);
     c.bindFloat("renderer.portalCold", "Reif und Schneetreiben an Portalen in die Kaelte (0 = aus)", portalView_.cold, 0.0f, 1.0f);
     c.bindFloat("renderer.portalWarp", "Verzerrung der Portalreise festhalten (Tests; -1 = nach der Reise)", portalView_.warpTest, -1.0f, 1.0f);
     c.bindFloat("renderer.waterFx.bubbles", "Luftblasen unter Wasser: Haeufigkeit der Ketten vom Grund (0 = keine Blasen)", bubbles_.density, 0.0f, 3.0f);

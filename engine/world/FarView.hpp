@@ -13,7 +13,7 @@ class WorldGenerator;
 struct FarView {
     static constexpr int NEAR = 160, FAR = 128;             // cells along an edge; must match portal.glsl
     static constexpr float NEAR_CELL = 4.0f, FAR_CELL = 96.0f; // m
-    enum class Kind { Land, Veiled }; // Veiled: under water or in a cave, no view of the land
+    enum class Kind { Land, Cave, Water }; // Cave: under the ground, Water: under water; no view of the land there
 
     dvec3 place{0.0};      // m: the place, all heights are relative to its altitude
     Kind kind = Kind::Land;

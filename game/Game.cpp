@@ -370,6 +370,7 @@ Game::~Game() {
     audio_.reset();
     map_.reset();
     world_.reset();
+    portalView_.scene.reset(); // waits for its jobs
     console_.reset();
     jobs_.reset();
     renderer_.shutdown();

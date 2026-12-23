@@ -1,10 +1,11 @@
 {
-  "//": "Portalblick (D-R24), Reif und Flocken bei Zielen im Frost (D-R25): Platzhalter-Schrein im Dorf mit verschiedenen Zielen, Warp, Blick zurueck aus dem Norden.",
+  "//": "Portalblick (D-R24), Reif und Flocken bei Zielen im Frost (D-R25), Ziel als Voxel (D-R26): Platzhalter-Schrein im Dorf mit verschiedenen Zielen, Warp, Blick zurueck aus dem Norden.",
   "size": [960, 540],
   "shots": [
     {"name": "schnee", "pos": [-208.7, 259.6, -1805.4], "look": [0, 6], "hour": 10, "commands": ["weather clear", "cam -208.7 261.5 -1803.8 0 0", "waitload", "shrine test", "waitframes 5", "cam -208.7 259.6 -1805.4 0 6", "waitload"]},
     {"name": "nacht", "pos": [-208.7, 259.6, -1805.4], "look": [0, 6], "hour": 22, "commands": ["waitload"]},
     {"name": "wald", "pos": [-208.7, 259.6, -1805.4], "look": [0, 8], "hour": 10, "commands": ["portal 8640.1 6.5 894.5 110", "waitframes 4", "waitload"]},
+    {"name": "see", "pos": [-208.7, 259.6, -1806.6], "look": [0, 0], "hour": 10, "commands": ["portal 3451.6 172.4 -141.4 23", "waitframes 4", "waitload"]},
     {"name": "berge", "pos": [-208.7, 259.6, -1805.4], "look": [0, 14], "hour": 10, "commands": ["portal -5950 919.8 16480 -20", "waitframes 4", "waitload"]},
     {"name": "hoehle", "pos": [-208.7, 259.6, -1805.4], "look": [0, 6], "hour": 10, "commands": ["portal 115 -14 -57 0", "waitframes 4", "waitload"]},
     {"name": "warp", "pos": [-208.7, 259.6, -1805.4], "look": [0, 6], "hour": 10, "commands": ["portal off", "set renderer.portalWarp 0.6"]},
