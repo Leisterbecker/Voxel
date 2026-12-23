@@ -990,6 +990,17 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
     for (const RoomPiece& p : pieces) drawCaveFeature(ws, vec3(dvec3(origin) - p.pos), step, *p.f, p.normal, p.size, p.room, p.closed, p.seed);
 
     drawLavaFalls(ws, level, origin);
+    thread_local std::vector<const CavePlace*> places; // traces (D-H13); nothing large grows into them
+    drawCavePlaces(ws, level, origin, places);
+    auto occupied = [&](dvec3 p, float margin) {
+        for (const CavePlace* q : places) {
+            if (std::abs(p.y - q->pos.y) > 30.0) continue;
+            if (glm::length(dvec2(p.x - q->pos.x, p.z - q->pos.z)) < q->kind->radius + margin) return true;
+            for (const CavePlace::Item& i : q->items)
+                if (glm::length(dvec2(p.x - static_cast<double>(i.at.anchor.x), p.z - static_cast<double>(i.at.anchor.z))) < 1.5f * i.radius + 2.0f + margin) return true;
+        }
+        return false;
+    };
     // Grids: anchor spacing, how far a shape can reach from its anchor, and how high a gap a column can bridge.
     struct Grid {
         i64 cell;
@@ -1095,6 +1106,7 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
                     if (floor) while (i + free < n && air[i + free] == 1) ++free;
                     else while (i - 1 - free >= 0 && air[i - 1 - free] == 1) ++free;
                     const bool closed = floor ? i + free < n : i - 1 - free >= 0;
+                    if (!places.empty() && floor && occupied(dvec3(x, y, z), g == 0 ? 0.0f : 14.0f)) continue;
                     draw(*f, dvec3(x, y, z), vec3(0.0f, ceiling ? -1.0f : 1.0f, 0.0f), 2.0f * static_cast<float>(free), closed, power, h, i);
                 }
                 // Walls: one jittered height per block of the column; if it is in the open, look around for the rock.
@@ -1166,6 +1178,7 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
                     }
                     normal = glm::dot(normal, normal) > 1e-12f ? glm::normalize(normal) : vec3(-towards.x, 0.0f, -towards.y);
                     if (std::abs(normal.y) > 0.8f) continue; // that is a floor or a ceiling
+                    if (!places.empty() && occupied(at, 12.0f)) continue;
                     draw(*f, at, normal, 2.0f * static_cast<float>(down), i - 1 - down >= 0, mood.sizePower, h, i);
                 }
             }

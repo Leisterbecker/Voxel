@@ -21,6 +21,7 @@ Bauen wie die worldgen-Werkzeuge gegen `build/libengine.a`:
 - `roomfind.cpp ziel.json [x z] [halbe Seite m] [Tiefe m] [Biom]`: Kameraplatz je Kammer-Charakter (D-H5) als Szene, mit
   Blick auf das Herzstück (≈ 80 s für 700 × 700 m).
 - `seamcheck.cpp [x z]`: sind Formen an Chunkgrenzen abgeschnitten, entsteht jeder Chunk zweimal gleich? (≈ 15 s)
+- `placefind.cpp ziel.json [x z] [halbe Seite m] [Tiefe m] [je Art]`: Spuren und kleine Orte zählen, Kameraplätze davor (D-H13).
 - `chasmview.cpp ordner ebene name dx,dy,dz yaw,pitch ...`: CPU-Ansicht des Schlunds, Kameraplätze auf dem Pfad mit `PATH_AT=60,320` (D-H11).
 - `chasmpath.cpp [ort] [von] [bis]`: ist der Wendelpfad lückenlos begehbar? (D-H11)
 - `lavacheck.cpp ziel.json [x z] [halbe Seite m]`: Lavaanteil im Gürtel, undichte Stellen, Fälle und Ströme mit Kameraplätzen (D-H10).

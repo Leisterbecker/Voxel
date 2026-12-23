@@ -2883,6 +2883,125 @@ void buildSerpent(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, 
     d.m.label = age == Age::Baby ? "Jungtier (klein)" : age == Age::Juvenile ? "Jungtier" : male ? "Maennchen" : "Weibchen";
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Manta ray (Mobula birostris, D-C33): a body disk with the two curled cephalic fins in front of the wide mouth, two
+// pointed wings (wing_l, wing_r) swept back, a thin tail. Black above with white shoulder patches, white below with dark
+// spots. The wings beat slowly up and down.
+// ---------------------------------------------------------------------------------------------------------------
+void buildManta(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    const auto& a = sp.appearance;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 0.95f : 1.05f);
+    const float W = a.value("span", 6.0f) * 0.5f; // half span
+    const float vox = sp.modelVoxel;
+    Palette& pal = d.m.palette;
+    const u16 top = pal.add(pickColor(a, "top", rng, 0.03f), 0.05f);
+    const u16 patch = pal.add(pickColor(a, "patch", rng, 0.03f), 0.04f);
+    const u16 belly = pal.add(pickColor(a, "belly", rng, 0.03f), 0.04f);
+    const u16 spot = pal.add(pickColor(a, "spot", rng, 0.03f), 0.04f);
+    const u16 mouth = pal.add(pickColor(a, "mouth", rng, 0.03f), 0.04f);
+    const u64 ns = hashCombine(seed, 0x3A7);
+    const float B = W * 0.18f; // half width of the body disk
+    auto under = [&](vec3 p) -> u16 { return valueNoise3(p * (8.0f / W), ns) > 0.72f ? spot : belly; };
+    {
+        Sculpt b(vox, s, vec3(-B * 1.6f, -0.35f, -W * 0.62f), vec3(B * 1.6f, 0.35f, W * 0.42f));
+        b.ellipsoid(vec3(0, 0, -0.02f * W), vec3(B, W * 0.075f, W * 0.3f), [&](vec3 p) -> u16 {
+            if (p.y < 0) return under(p);
+            return p.z < -0.05f * W && std::abs(p.x) > B * 0.45f ? patch : top;
+        });
+        b.ellipsoid(vec3(0, -W * 0.02f, -W * 0.3f), vec3(B * 0.75f, W * 0.04f, W * 0.04f), solid(mouth)); // the wide mouth
+        for (int side = -1; side <= 1; side += 2) // cephalic fins, rolled
+            b.capsule(vec3(B * 0.85f * side, 0, -W * 0.28f), vec3(B * 0.95f * side, -W * 0.02f, -W * 0.48f), W * 0.03f, W * 0.022f, solid(top));
+        d.add("body", b.build(), -1, vec3(0));
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        const float x = static_cast<float>(side), span = W - B * 0.8f;
+        const vec3 lo(x < 0 ? -span * 1.02f : -vox, -0.3f, -W * 0.36f), hi(x < 0 ? vox : span * 1.02f, 0.3f, W * 0.3f);
+        Sculpt w(vox, s, lo, hi);
+        w.fill(lo, hi, [&](vec3 p) -> u16 {
+            const float u = p.x * x / span; // 0 at the body .. 1 at the tip
+            if (u < 0 || u > 1) return 0;
+            const float lead = -W * 0.3f + W * 0.42f * std::pow(u, 1.3f), trail = W * 0.24f - W * 0.06f * u;
+            const float th = std::max(W * 0.05f * (1.0f - u) + W * 0.004f, vox * 0.55f);
+            if (p.z < lead || p.z > trail || std::abs(p.y) > th) return 0;
+            if (p.y < 0) return under(p);
+            return u < 0.32f && p.z < lead + W * 0.16f ? patch : top; // the white shoulder patch
+        });
+        d.add(side < 0 ? "wing_l" : "wing_r", w.build(), 0, vec3(B * 0.8f * x, 0, 0) * s);
+    }
+    {
+        Sculpt t(vox, s, vec3(-0.1f, -0.1f, -0.05f), vec3(0.1f, 0.1f, W * 0.4f));
+        t.capsule(vec3(0), vec3(0, 0, W * 0.38f), std::max(W * 0.015f, vox * 0.6f), vox * 0.55f, solid(top));
+        d.add("tail", t.build(), 0, vec3(0, 0, W * 0.27f) * s);
+    }
+    d.m.label = age == Age::Baby ? "Jungtier (klein)" : age == Age::Juvenile ? "Jungtier" : male ? "Maennchen" : "Weibchen";
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Jellyfish (D-C33), `appearance.kind`: "moon" (moon jelly: pale bell with four lilac rings, short fringe and oral
+// arms), "lionsmane" (lion's mane: wide red-brown bell fading to yellow, a curtain of long fine tentacles and folded red
+// oral arms), "mauve" (mauve stinger: small pink bell with glowing warts, eight long tentacles; glows at night). Parts
+// bell and tent; the bell pulses, the tentacles sway. Ephyrae (babies) are tiny.
+// ---------------------------------------------------------------------------------------------------------------
+void buildJelly(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    const auto& a = sp.appearance;
+    const std::string kind = a.value("kind", "moon");
+    const bool lion = kind == "lionsmane", mauve = kind == "mauve";
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 1.0f : 1.0f);
+    const float Rb = a.value("bellSize", 0.15f), H = Rb * (lion ? 0.45f : mauve ? 1.0f : 0.4f), Lt = a.value("tentacles", 0.1f);
+    const float vox = sp.modelVoxel, thin = vox * 0.6f;
+    Palette& pal = d.m.palette;
+    const u16 bell = pal.add(pickColor(a, "bell", rng, 0.04f), 0.05f);
+    const u16 rim = pal.add(pickColor(a, "rim", rng, 0.04f), 0.05f);
+    const u16 mark = pal.add(pickColor(a, "mark", rng, 0.04f), 0.04f, mauve); // mauve stinger: glowing warts
+    const u16 tent = pal.add(pickColor(a, "tent", rng, 0.04f), 0.05f);
+    const u64 ns = hashCombine(seed, 0x7E1);
+    {
+        Sculpt b(vox, s, vec3(-Rb * 1.1f, -Rb * 0.4f, -Rb * 1.1f), vec3(Rb * 1.1f, H * 1.1f, Rb * 1.1f));
+        b.fill(vec3(-Rb, -vox, -Rb), vec3(Rb, H, Rb), [&](vec3 p) -> u16 {
+            const float rr = glm::length(vec2(p.x, p.z)) / Rb, yy = p.y / H;
+            if (yy < 0 || rr * rr + yy * yy > 1.0f) return 0;
+            if (!mauve && yy < 0.35f && rr * rr + (yy + 0.25f) * (yy + 0.25f) < 0.75f) return 0; // hollow underside
+            if (mauve) return valueNoise3(p * (14.0f / Rb), ns) > 0.68f ? mark : bell; // warts
+            if (lion) return rr > 0.75f ? rim : valueNoise3(p * (6.0f / Rb), ns) > 0.6f ? rim : bell;
+            // Moon jelly: four lilac horseshoes seen through the top.
+            for (int k = 0; k < 4; ++k) {
+                const float ang = 0.785f + 1.5708f * static_cast<float>(k);
+                const float dd = glm::length(vec2(p.x, p.z) - vec2(std::cos(ang), std::sin(ang)) * (Rb * 0.32f)) / Rb;
+                if (dd > 0.08f && dd < 0.16f && yy > 0.45f) return mark;
+            }
+            return rr > 0.9f ? rim : bell;
+        });
+        d.add("bell", b.build(), -1, vec3(0));
+    }
+    {
+        const float down = Lt + Rb * 0.2f;
+        Sculpt t(vox, s, vec3(-Rb * 1.1f, -down - 0.05f, -Rb * 1.1f), vec3(Rb * 1.1f, Rb * 0.1f, Rb * 1.1f));
+        const int n = lion ? 40 : mauve ? 8 : 24;
+        for (int k = 0; k < n; ++k) { // tentacles from the rim (moon jelly: a short fringe)
+            const float ang = static_cast<float>(k) / static_cast<float>(n) * 6.2832f + rng.range(-0.05f, 0.05f);
+            const float r0 = Rb * (lion ? rng.range(0.3f, 0.85f) : 0.95f), len = Lt * rng.range(0.7f, 1.0f);
+            vec3 prev(std::cos(ang) * r0, 0, std::sin(ang) * r0);
+            const int steps = 6;
+            for (int i = 1; i <= steps; ++i) {
+                const float u = static_cast<float>(i) / steps;
+                const vec3 pnt = vec3(std::cos(ang) * r0 * (1.0f - 0.3f * u), -len * u, std::sin(ang) * r0 * (1.0f - 0.3f * u)) +
+                                 vec3(std::sin(u * 7.0f + static_cast<float>(k)), 0, std::cos(u * 5.0f + static_cast<float>(k))) * (Rb * 0.08f * u);
+                t.capsule(prev, pnt, thin, thin, solid(tent));
+                prev = pnt;
+            }
+        }
+        for (int k = 0; k < 4; ++k) { // oral arms: short frilly (moon), long curtains (lion's mane, mauve)
+            const float ang = 0.785f + 1.5708f * static_cast<float>(k), len = lion ? Lt * 0.4f : mauve ? Lt * 0.35f : Rb * 0.6f;
+            const vec3 base(std::cos(ang) * Rb * 0.12f, 0, std::sin(ang) * Rb * 0.12f), tip = base * 1.6f - vec3(0, len, 0);
+            t.capsule(base, tip, std::max(Rb * (lion ? 0.12f : 0.08f), thin), thin, solid(lion ? rim : mauve ? mark : bell));
+        }
+        d.add("tent", t.build(), 0, vec3(0, 0, 0));
+    }
+    d.m.label = age == Age::Baby ? "Ephyra" : age == Age::Juvenile ? "junge Qualle" : "Qualle";
+}
+
 void buildRemains(Draft& d, const SpeciesDef& sp, Rng& rng) {
     constexpr float VOXEL = 0.018f;
     Palette& pal = d.m.palette;
@@ -3054,6 +3173,8 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
         else if (sp.body == "octopus") buildOctopus(d, sp, rng, male, age, vs);
         else if (sp.body == "squid") buildSquid(d, sp, rng, male, age, vs);
         else if (sp.body == "serpent") buildSerpent(d, sp, rng, male, age, vs);
+        else if (sp.body == "manta") buildManta(d, sp, rng, male, age, vs);
+        else if (sp.body == "jelly") buildJelly(d, sp, rng, male, age, vs);
         else if (sp.body == "hedgehog") buildHedgehog(d, sp, rng, male, age, vs);
         else if (sp.body == "badger") buildBadger(d, sp, rng, male, age, vs);
         else throw std::runtime_error("creatures.json: unbekannter Koerperbau '" + sp.body + "' bei " + sp.id);
@@ -3797,6 +3918,22 @@ void poseSerpent(const CreatureModel& m, const AnimState& an, std::vector<PartPo
     if (const int b = m.find("body"); b >= 0) p[static_cast<size_t>(b)].r = rx(an.bodyPitch) * ry(-0.5f * side * std::sin(an.phase));
 }
 
+void poseManta(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
+    // Slow deep wing beats (the tips go far up and down), the tail trails.
+    const float beat = 0.5f * std::sin(an.phase);
+    if (const int l = m.find("wing_l"); l >= 0) p[static_cast<size_t>(l)].r = rz(-beat);
+    if (const int r = m.find("wing_r"); r >= 0) p[static_cast<size_t>(r)].r = rz(beat);
+    if (const int b = m.find("body"); b >= 0) p[static_cast<size_t>(b)].r = rx(an.bodyPitch * 0.6f);
+    if (const int t = m.find("tail"); t >= 0) p[static_cast<size_t>(t)].r = ry(0.15f * std::sin(an.phase - 1.0f));
+}
+
+void poseJelly(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
+    // The bell pulses (flatter and wider, then taller and narrower); the tentacles sway after it. Always upright.
+    const float k = std::sin(an.phase);
+    if (const int b = m.find("bell"); b >= 0) p[static_cast<size_t>(b)].scale = vec3(1.0f + 0.07f * k, 1.0f - 0.1f * k, 1.0f + 0.07f * k);
+    if (const int t = m.find("tent"); t >= 0) p[static_cast<size_t>(t)].r = rx(0.08f * std::sin(an.phase - 1.2f)) * rz(0.06f * std::cos(an.phase * 0.7f));
+}
+
 void poseFirefly(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
     // The light swells and fades slowly (phase), never quite out.
     if (const int l = m.find("lamp"); l >= 0) p[static_cast<size_t>(l)].scale = vec3(0.55f + 0.45f * (0.5f + 0.5f * std::sin(an.phase)));
@@ -3997,6 +4134,8 @@ void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& 
     else if (sp.body == "octopus") poseOctopus(m, an, p);
     else if (sp.body == "squid") poseSquid(m, an, p);
     else if (sp.body == "serpent") poseSerpent(m, an, p);
+    else if (sp.body == "manta") poseManta(m, an, p);
+    else if (sp.body == "jelly") poseJelly(m, an, p);
     out.resize(m.parts.size());
     const float toVox = 1.0f / m.voxel;
     for (size_t i = 0; i < m.parts.size(); ++i) {
