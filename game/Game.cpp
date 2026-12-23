@@ -611,6 +611,7 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
                                                        3.0f / voxelSize_;
     // Lantern switches on at night and when the sky is far away (caves).
     if (lanternAuto_ && (day < 0.5f || underground)) features |= FEATURE_LANTERN;
+    sky_.underground = underground;
     u.flags = uvec4(features, static_cast<u32>(debugView_), 0, 0);
     if (target_) {
         const dvec3 c = dvec3(target_->voxel) + 0.5 - dvec3(origin);

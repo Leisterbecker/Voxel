@@ -100,6 +100,11 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 hailOffset;       // xyz: offset of the particle field (cells), w: range (m)
     vec4 hail;             // x: stones per cell 0..1, y: cover of open ground 0..1, z: radius (m), w: fall speed (m/s)
     vec4 struck;           // x: seconds since the bolt, y: sparks 0..1, z: cell of the hail field (m), w: share of the wind
+    // Falling leaves (D-W36), see leaves.glsl.
+    vec4 leafOffset;       // xyz: offset of the moving grid (cells), w: share of its cells that can hold a leaf (0 = none)
+    vec4 leafLook;         // x: cell (m), y: leaf size (m), z: range (m), w: strength (0 = off)
+    vec4 leafSpeed;        // x: fall speed (m/s), y: share of the wind they take up, z: leaves on the ground can fly 0..1
+    vec4 leafRun;          // xy: distance (m) the leaves on the ground have run
 } A;
 const int FRONT_SIZE = 64; // FrontProfile::SIZE
 const int PHENO_BANDS = 8; // PhenologyProfile::SIZE

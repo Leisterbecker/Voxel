@@ -40,6 +40,10 @@ void main() {
     float topL0 = float((U.levels[0].gridMinRel.y + U.grid.y) * 32);
     Hit h = firstSolidBelow(vec3(xz.x, min(boxTop1, contentTop1) - 0.5, xz.y), topL0, L1);
     uint crown = 0u;
-    if (h.hit && h.mat != 0u && (materialFlags(h.mat) & MAT_DECIDUOUS) != 0u) crown = h.mat;
+    if (h.hit && h.mat != 0u && (materialFlags(h.mat) & MAT_DECIDUOUS) != 0u) {
+        // Altitude of its top (quarters of a meter above -1000 m) in the spare bits, for the falling leaves (D-W36).
+        float top = (float(((h.voxel.y + 1) << h.level) + U.origin.y)) * vs;
+        crown = h.mat | (uint(clamp((top + 1000.0) * 4.0, 0.0, 32767.0)) << 16);
+    }
     imageStore(canopyMap, canopyAddr(cell), uvec4(0x80000000u | crown, canopyCellCode(cell), 0u, 0u));
 }
