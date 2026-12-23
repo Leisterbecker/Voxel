@@ -205,6 +205,10 @@ vec3 shadeInstance(InstanceHit ih, vec3 ro, vec3 rd, out vec3 albedo) {
     uint id = uint(voxelInstances[ih.index].boxMax.w + 0.5);
     ivec3 colorKey = ih.voxel + ivec3(int(id * 7919u % 100003u), int(id * 104729u % 100019u), 0);
     albedo = materialAlbedo(ih.mat, colorKey, ih.modelPos * U.camPos.w);
+    if (U.portalPos.w > 0.0 && materials[ih.mat].params.x <= 0.0) { // rime on what stands in the draught of a portal (D-R25)
+        float rime = portalFrostAt((p + vec3(U.origin.xyz)) * U.camPos.w);
+        albedo = mix(albedo, vec3(0.78, 0.84, 0.9), clamp(rime * (n.y > 0.5 ? 1.2 : 0.35 + 0.75 * hashF(colorKey)), 0.0, 0.92));
+    }
     vec3 off = p + n * 0.05;
     float ndl = max(dot(n, U.sunDir.xyz), 0.0);
     float sunVis = 0.0;

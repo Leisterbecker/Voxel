@@ -554,3 +554,16 @@ Entscheidung des Nutzers (`docs/ideas/portalschreine.md`): zuerst nur das Gelän
 * Grenzen: Sonne, Himmel und Wetter sind die des Betrachters. Keine Häuser und einzelnen Bäume, Wald nur als Kronenhügel. Das Portal beleuchtet
   seine Umgebung nicht und spiegelt sich nicht im Wasser. Die Maße der Öffnungen stehen im Code
   (`openingOf`: Platzhalter eckig, versunkene Schreine D-U9 mit Rundbogen); ein neues Schreinmodell braucht dort eine Zeile.
+
+## D-R25 – Reif, Schneeflocken und Bodennebel an Portalen in die Kälte
+* **Wann**: nur an offenen Portalen, deren Ziel im Frost liegt: volle Stärke unter −3 °C, nichts über +1 °C (`FarView::temperature` = Klima des Ziels
+  zur Jahreszeit, nicht das Wetter des Tages). Schleier-Ziele (Höhle, Unterwasser) und Schreine, die selbst unter Wasser stehen
+  (`PortalView::sunken`), bleiben frei. Stärke in `U.portalPos.w`, sie wächst mit dem Öffnen des Portals.
+* **Reif** (`portalFrostAt` in `weather.glsl`): fleckiger Belag am Rahmen und am Boden davor, auf Oberseiten etwas Schnee; hängt nur vom Abstand
+  zur Öffnung ab, kein Zustand, keine Voxeländerung. Gilt auch für das Instanz-Modell des Platzhalters (`shadeInstance`).
+* **Flocken und Nebel** (`shaders/portalcold.glsl`, in `taa.comp` nach dem TAA): Raster aus 20-cm-Zellen zieht mit dem Luftzug aus der Öffnung,
+  Flocken schmelzen nach gut 3 m; flacher Nebel kriecht über den Boden. Immer auf der Seite des Betrachters.
+* **Kosten** (lavapipe, 640×360, Schrein aus 2,4 m, abwechselnd je 4 × 6 Bilder): TAA-Pass 7 → 23 ms, Raymarching (≈ 240 ms) ohne messbaren
+  Unterschied. Ohne kaltes Portal in der Nähe nichts. **Auf echter GPU noch nicht gemessen.**
+* Test: Szene `scenes/portal.json` (`schnee`, `nacht`; `wald` = warmes Ziel ohne Reif), `renderer.portalCold 0..1` (0 = aus).
+* Grenzen: Nur Optik. Es bleibt kein Schnee liegen, die Luft am Schrein wird nicht kälter (Atem, Eis, Klang), und der Luftzug bewegt kein Gras.
