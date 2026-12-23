@@ -3565,6 +3565,9 @@ std::vector<WorldGenerator::Waterfall> WorldGenerator::waterfallsNear(dvec3 cent
             if (glm::length(lip - center) > radius) continue;
             out.push_back({lip, b.level - e->basins[i + 1].level, b.lipHalf * 2.0f, b.lipDir, true});
         }
+    if (pools_.enabled) // falls from the ceilings of flooded halls (D-H14)
+        for (const LavaFall& f : lavaFallsNear(center, radius))
+            if (f.pool == pools_.water) out.push_back({f.foot + dvec3(0.0, f.height, 0.0), f.height, f.width + 6.0f, vec2(-std::sin(f.turn), std::cos(f.turn)), true});
     return out;
 }
 

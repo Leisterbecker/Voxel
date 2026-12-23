@@ -71,6 +71,16 @@ void Sky::load(const nlohmann::json& j) {
         poleElevation_ = latitude_; // the celestial pole stands as high as the latitude
     }
     if (j.contains("wind")) wind_.load(j.at("wind"));
+    if (j.contains("leafFall")) {
+        const auto& l = j.at("leafFall");
+        leafFall.strength = std::clamp(l.value("strength", leafFall.strength), 0.0f, 5.0f);
+        leafFall.cell = std::max(l.value("cell", leafFall.cell), 0.3f);
+        leafFall.size = std::clamp(l.value("size", leafFall.size), 0.005f, 0.3f);
+        leafFall.fallSpeed = std::max(l.value("fallSpeed", leafFall.fallSpeed), 0.1f);
+        leafFall.windFactor = std::clamp(l.value("windFactor", leafFall.windFactor), 0.0f, 2.0f);
+        leafFall.range = std::clamp(l.value("range", leafFall.range), 1.0f, 80.0f);
+        leafFall.ground = std::clamp(l.value("ground", leafFall.ground), 0.0f, 5.0f);
+    }
     if (j.contains("snowDrift")) {
         const auto& d = j.at("snowDrift");
         snowDriftStrength = std::clamp(d.value("strength", snowDriftStrength), 0.0f, 5.0f);
@@ -357,6 +367,9 @@ void Sky::update(float dt, float hour, const AtmosphereState& w) {
     snowOffset_ = glm::mod(snowOffset_ + snowVelocity * dt / precip_.snowCell, vec3(PERIOD));
 
     const vec3 hailVelocity(windHere.x * precip_.hailWind, -precip_.hailSpeed, windHere.y * precip_.hailWind);
+    const vec3 leafVelocity(windHere.x * leafFall.windFactor, -leafFall.fallSpeed, windHere.y * leafFall.windFactor);
+    leafOffset_ = glm::mod(leafOffset_ + leafVelocity * dt / leafFall.cell, vec3(PERIOD));
+    leafRun_ = glm::mod(leafRun_ + windHere * 0.35f * dt, vec2(1.0e5f));
     hailOffset_ = glm::mod(hailOffset_ + hailVelocity * dt / precip_.hailCell, vec3(PERIOD));
 
     // Lightning: random flashes, each a short double flicker. The place of a bolt is searched beforehand (D-W35).
@@ -497,6 +510,17 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     // The sun shadow map (512 texels) covers the volumetric range around the camera with some margin.
     a.fogBase = vec4(fogDrift_, vol.range * 2.2f / 512.0f, 0.0f);
 
+    // Falling leaves (D-W36): the most that can fall at any altitude band; the shader takes the rate of the place.
+    float shed = 0.0f;
+    const float gale = smoothstep(9.0f, 16.0f, glm::length(wind_.localMean(observer_)) * (1.0f + wind_.gustiness()));
+    for (const Phenology& b : pheno_.bands)
+        shed = std::max({shed, smoothstep(0.3f, 0.9f, b.autumn) * smoothstep(0.0f, 0.08f, b.leafCover) * (0.25f + 3.0f * b.leafCover * (1.0f - b.leafCover)),
+                         0.12f * b.leafCover * gale});
+    a.leafLook = vec4(leafFall.cell, leafFall.size, leafFall.range, leafFall.strength);
+    a.leafOffset = vec4(leafOffset_, underground ? 0.0f : std::min(shed * leafFall.strength, 1.0f));
+    a.leafSpeed = vec4(leafFall.fallSpeed, leafFall.windFactor, leafFall.ground * smoothstep(0.5f, 0.2f, w.wetness) * smoothstep(0.3f, 0.05f, w.snowCover), 0.0f);
+    a.leafRun = vec4(leafRun_, 0.0f, 0.0f);
+
     const PrecipitationLook& p = precip_;
     const float rain = std::clamp(w.rain, 0.0f, 1.0f), snow = std::clamp(w.snow, 0.0f, 1.0f);
     // More intensity = more particles per cell (and slightly more opaque streaks in heavy rain).
@@ -506,7 +530,7 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.snowCell = vec4(p.snowCell, p.snowDensity * std::sqrt(snow));
     a.snowOffset = vec4(snowOffset_, p.snowRange);
     a.precipLook = vec4(p.snowRadius, p.snowWobble, p.rainRadius, p.rainOpacity * (0.6f + 0.4f * rain));
-    const bool mapNeeded = rain + snow + w.wetness + w.snowCover + w.hail + w.hailCover + place_.dew > 1e-3f;
+    const bool mapNeeded = rain + snow + w.wetness + w.snowCover + w.hail + w.hailCover + place_.dew + a.leafLook.w * a.leafOffset.w > 1e-3f;
     a.precipMap = vec4(p.mapTexel, p.solidTolerance, p.plantTolerance, mapNeeded ? 1.0f : 0.0f);
     a.surfaceWet = vec4(p.wetDarkening, p.puddles, p.wetReflection, p.puddleScale);
     a.snowSurface = vec4(p.snowAlbedo, p.snowPatchScale);

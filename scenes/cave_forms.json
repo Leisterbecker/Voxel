@@ -6,7 +6,7 @@
     { "name": "blasenhoehle", "pos": [219.95, -46.3, 64.85], "look": [-90, 4] },
     { "name": "einsturzkessel", "pos": [46.85, 147.4, -59.85], "look": [0, 24] },
     { "name": "felsnadelwald", "pos": [407.25, 105.2, 54.25], "look": [45, 4] },
-    { "name": "kathedrale", "pos": [-366.35, 106.9, 385.75], "look": [67, 4] },
+    { "name": "kathedrale", "pos": [-365.35, 104.8, 387.75], "look": [67, 4] },
     { "name": "kluftnetz", "pos": [370.45, 184.2, -404.25], "look": [-90, 24] },
     { "name": "labyrinth", "pos": [233.55, 191.3, -72.55], "look": [0, 4] },
     { "name": "lavaroehre", "pos": [-73.35, 28.6, 340.25], "look": [-158, 4] },
@@ -16,7 +16,7 @@
     { "name": "schlucht_mit_felsbruecken", "pos": [-251.75, 56.1, 351.05], "look": [90, 24] },
     { "name": "schluessellochgang", "pos": [-410.35, 103.9, -86.45], "look": [112, 4] },
     { "name": "stufenhalle", "pos": [-386.15, 131.5, 42.35], "look": [135, 4] },
-    { "name": "verbindungsgang", "pos": [54.55, -148.5, 263.65], "look": [-23, 4] },
+    { "name": "verbindungsgang", "pos": [54.55, -148.1, 263.65], "look": [-23, 4] },
     { "name": "wendelgang", "pos": [-91.65, -90.5, 55.85], "look": [90, 4] }
   ]
 }

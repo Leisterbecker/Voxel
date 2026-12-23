@@ -7,8 +7,8 @@
 // Included by trace.glsl (after materialAlbedo / seasonColor).
 
 // Canopy map (binding 32): texels of U.litter.y meters on a horizontal grid around the camera, anchored in world
-// space (toroidal). x: 0x80000000 | material of the first deciduous crown above the ground (0 = none, bit 31 =
-// traced), y: cell code (the texel's cell, so stale texels after camera moves read as untraced).
+// space (toroidal). x: 0x80000000 | altitude of its top << 16 (crownOver) | material of the first deciduous crown
+// above the ground (0 = none, bit 31 = traced), y: cell code (the texel's cell, so stale texels after camera moves read as untraced).
 layout(set = 0, binding = 32, rg32ui) uniform uimage2D canopyMap;
 const ivec2 CANOPY_MAP_SIZE = ivec2(512, 512);
 
@@ -36,6 +36,14 @@ float canopyAt(vec2 worldXZ, out uint mat) {
         if (w > best) { best = w; mat = m; }
     }
     return share;
+}
+
+// The crown over a point (nearest texel): material (0 = none) and altitude of its top (m).
+uint crownOver(vec2 worldXZ, out float top) {
+    ivec2 cell = ivec2(floor(worldXZ / U.litter.y));
+    uvec2 t = imageLoad(canopyMap, canopyAddr(cell)).xy;
+    top = float((t.x >> 16) & 0x7FFFu) * 0.25 - 1000.0;
+    return (t.x & 0x80000000u) == 0u || t.y != canopyCellCode(cell) ? 0u : t.x & 0xFFFFu;
 }
 
 // Color of a fresh fallen leaf of a crown material: the curve at its autumn color (D-R11), else its own color.

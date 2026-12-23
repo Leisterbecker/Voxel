@@ -132,6 +132,11 @@ struct AtmosphereUniforms {
     vec4 hailOffset; // xyz: offset of the particle field (cells), w: range (m)
     vec4 hail;       // x: stones per cell 0..1, y: cover of open ground 0..1, z: radius (m), w: fall speed (m/s)
     vec4 struck;     // x: seconds since the bolt, y: sparks 0..1, z: size of a cell of the hail field (m), w: share of the wind the stones take up
+    // Falling leaves (D-W36, shaders/leaves.glsl).
+    vec4 leafOffset; // xyz: offset of the moving grid (cells), w: share of its cells that can hold a leaf (0 = none)
+    vec4 leafLook;   // x: cell (m), y: leaf size (m), z: range (m), w: strength (0 = off)
+    vec4 leafSpeed;  // x: fall speed (m/s), y: share of the wind they take up, z: leaves on the ground can fly 0..1
+    vec4 leafRun;    // xy: distance (m) the leaves on the ground have run
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -166,6 +171,17 @@ struct LightningStrike {
     float strength = 0.0f;  // flash brightness factor at the camera (nearer = brighter)
     u32 seed = 0;           // shape of the bolt
     bool object = false;    // struck a tree or tower (sparks), D-W35
+};
+
+// Falling leaves (D-W36), assets/atmosphere.json "leafFall".
+struct LeafFall {
+    float strength = 1.0f;   // 0 = off
+    float cell = 1.1f;       // m, at most one leaf in each
+    float size = 0.045f;     // m, half length of a leaf
+    float fallSpeed = 1.1f;  // m/s
+    float windFactor = 0.6f; // share of the wind they drift with
+    float range = 28.0f;     // m
+    float ground = 1.0f;     // leaves blown along the ground, 0 = off
 };
 
 struct SkyLight {
@@ -304,6 +320,8 @@ public:
     const LightningStrike& strike() const { return strike_; }
     const WindField& wind() const { return wind_; }
     WindField& wind() { return wind_; }
+    LeafFall leafFall;
+    bool underground = false; // the observer is in a cave: no leaves (D-W36)
     float snowDriftStrength = 1.0f; // blowing snow in strong wind (D-W34), 0 = off
     // Bodies on the ground near the observer this frame; the 16 nearest are kept.
     void setPushers(const std::vector<PlantPusher>& pushers);
@@ -335,6 +353,8 @@ private:
     bool aiming_ = false;
     float strikeAge_ = 1e6f; // s
     vec3 hailOffset_{0.0f};
+    vec3 leafOffset_{0.0f};
+    vec2 leafRun_{0.0f};
 
     float groundRadius_ = 6360000.0f, topRadius_ = 6460000.0f;
     vec3 rayleigh_{5.802e-6f, 13.558e-6f, 33.1e-6f};
