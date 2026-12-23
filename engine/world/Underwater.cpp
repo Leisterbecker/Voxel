@@ -126,6 +126,12 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         }
         c.depthFade = j.value("depthFade", 30.0f) * toVox;
         c.ridgeOnly = j.value("ridgeOnly", false);
+        if (j.contains("scour")) {
+            const auto& sc = j["scour"];
+            c.scour = sc.value("depth", 1.0f) * toVox;
+            c.scourScale = sc.value("scale", 30.0f) * toVox;
+            c.scourWidth = sc.value("width", 0.1f);
+        }
         if (j.contains("fringe")) {
             const auto& f = j["fringe"];
             c.fringeCrest = std::max(f.value("crest", 1.5f) * toVox, d.keepTop);
@@ -359,6 +365,14 @@ float WorldGenerator::shapeSea(float h, double x, double z) const {
         const double along = x * std::cos(a) + z * std::sin(a);
         const float phase = static_cast<float>(along / c.rippleLen) * 6.28318f + 0.8f * vnoise(x, z, c.rippleLen * 4.0f, 0x41B2);
         add += c.ripple * inside * (0.5f + 0.5f * std::sin(phase)) * (1.0f - smooth01(c.rippleDepth * 0.6f, c.rippleDepth, depth));
+    }
+    if (c.scour > 0.0f) {
+        // Iceberg furrows (D-U12): ridged noise stretched along a slowly turning direction, a groove where it peaks.
+        const float a = 3.14159f * vnoise(x, z, c.scourScale * 20.0f, c.seed ^ 0x5C0);
+        const double along = x * std::cos(a) + z * std::sin(a), across = -x * std::sin(a) + z * std::cos(a);
+        const float g = 1.0f - std::abs(vnoise(along * 0.15, across, c.scourScale, c.seed ^ 0x5C1));
+        const float groove = smooth01(1.0f - c.scourWidth, 1.0f - 0.3f * c.scourWidth, g);
+        add -= c.scour * groove * inside * smooth01(0.0f, 2.0f * c.scour, depth - d.keepTop); // not in the shallowest strip
     }
     if (c.patchHeight > 0.0f) {
         // Patch reefs (D-U7): flat-topped knolls with a lumpy crown, never above the untouched top.

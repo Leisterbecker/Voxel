@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 #include <vector>
 using namespace vox;
 int main(int argc, char** argv) {
@@ -14,6 +15,7 @@ int main(int argc, char** argv) {
     PlanetMap pm(wg["planet"], wg["terrain"].value("seed", wg.value("seed", 1337)));
     const float T = argc > 1 ? atof(argv[1]) : 22.0f;
     const int count = argc > 2 ? atoi(argv[2]) : 12;
+    const bool cold = argc > 3 && std::string(argv[3]) == "cold";
     const double cm = pm.cellMeters();
     const ivec2 sc = pm.startCell();
     const double north = pm.latitudeOfRow(sc.y + 1.0) > pm.latitudeOfRow(sc.y) ? -1.0 : 1.0;
@@ -29,7 +31,7 @@ int main(int argc, char** argv) {
         if (!coast) continue;
         const auto c = pm.climateAt((i + 0.5) * cm, (j + 0.5) * cm);
         const float t = c.tempMean + pm.lapseRate() * c.elevation;
-        if (t < T) continue;
+        if (cold ? t > T : t < T) continue;
         hits.push_back({std::hypot(di, dj) * cm / 1000.0, di, dj, t, e});
     }
     std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.d < b.d; });
