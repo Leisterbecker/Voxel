@@ -143,6 +143,7 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
         else if (a == "--audio-device") o.audioDevice = true;
         else if (a == "--hrtf") o.hrtf = next();
         else if (a == "--hrtf-test") o.hrtfTest = true;
+        else if (a == "--json-edit-test") o.jsonEditTest = true;
         else if (a == "--creature-catalog") o.creatureCatalog = next();
         else if (a == "--player-catalog") o.playerCatalog = next();
         else if (a == "--camera-log") o.cameraLog = next();
@@ -168,7 +169,7 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
                         "          [--map-depth m | --map-y m] [--exec \"befehl; befehl\"] [--script datei]\n"
                         "          [--scene szene.json [--out ordner]] [--bookmark name] [--compare a b [--out ordner]]\n"
                         "          [--audio-test seconds [--gait sneak|walk|run] [--jump-every s] [--audio-device]] [--audio-out mix.wav]\n"
-                        "          [--hrtf auto|on|off] [--hrtf-test]\n"
+                        "          [--hrtf auto|on|off] [--hrtf-test] [--json-edit-test]\n"
                         "          [--audio-log events.csv] [--synth-sounds dir]\n");
             std::exit(0);
         }
@@ -750,6 +751,8 @@ void Game::drawWeatherUi() {
         changed |= ImGui::SliderFloat("Naesse", &s.wetness, 0.0f, 1.0f, "%.2f");
         changed |= ImGui::SliderFloat("Schneedecke", &s.snowCover, 0.0f, 1.0f, "%.2f");
         changed |= ImGui::SliderFloat("Gewitter", &s.storm, 0.0f, 1.0f, "%.2f");
+        changed |= ImGui::SliderFloat("Hagel", &s.hail, 0.0f, 1.0f, "%.2f");
+        changed |= ImGui::SliderFloat("Hagelkoerner am Boden", &s.hailCover, 0.0f, 1.0f, "%.2f");
         if (changed) weather_.manual() = s;
         ImGui::TreePop();
     }
@@ -1125,8 +1128,34 @@ int Game::run() {
         const bool calendar = seasonOverride_ < 0.0f && (animTime_ < 0.0f || phenologyMode_ >= 2.0f);
         renderer_.yearPhase = seasonOverride_ >= 0.0f ? seasonOverride_ : (calendar ? localSeasonPhase_ : 0.5f);
         renderer_.phenologyPhase = calendar && phenologyMode_ >= 1.0f;
-        // Lightning strikes around the player (D-W6), the bolt's foot on the valley floor.
+        // Lightning strikes around the player (D-W6).
         sky_.setObserver(registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_), fogBase_);
+        if (!sky_.hasStrikeFinder()) {
+            // Bolts end at the highest summit, tree or tower around (D-W35).
+            StrikeTerrain terrain;
+            const WorldGenerator* gen = generator_.get();
+            const double vs = voxelSize_;
+            terrain.heights = [gen](float* out, dvec2 c, int n, float spacing) { gen->broadHeights(out, c, n, spacing); };
+            terrain.exact = [gen, vs](double x, double z) {
+                const WorldGenerator::ClimateInfo c = gen->climateAt(x / vs, z / vs);
+                return static_cast<float>(std::max(c.height, c.water) * vs);
+            };
+            terrain.objects = [gen, vs](dvec2 corner, float size) {
+                std::vector<StrikeTerrain::Object> out;
+                for (const auto& p : gen->swayField(i64vec2(glm::floor(corner / vs)), 1, size / vs).plants)
+                    out.push_back({dvec3(p.base) * vs, p.height * static_cast<float>(vs)});
+                return out;
+            };
+            sky_.setStrikeFinder([this, terrain](dvec2 leader, float distance) {
+                auto task = std::make_shared<std::packaged_task<StrikeSite()>>([=] {
+                    VOX_PROFILE_SCOPE("Blitzeinschlag");
+                    return findStrikeSite(leader, distance < 1500.0f, terrain);
+                });
+                auto result = task->get_future();
+                jobs_->submit(200.0f, [task] { (*task)(); }, "Blitzeinschlag");
+                return result;
+            });
+        }
         {
             // Bodies on the ground push plants aside (D-W8): player and animals.
             std::vector<PlantPusher> pushers;

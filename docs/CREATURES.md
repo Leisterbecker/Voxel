@@ -51,6 +51,10 @@ Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen:
 | Riesenkalmar | Fisch-Schwarm (D-C32) | tiefes Meer ab 30 m, sehr selten | 12 m mit Fangarmen, tiefroter Mantel mit Flossen, riesige Augen mit silbernem Ring | schwimmt 10–30 m tief mit dem Mantel voran, Arme und Fangarme schleppen wellend nach | – |
 | Urhai (Megalodon) | Fisch-Schwarm, Hai (D-C32) | tiefes Meer ab 25 m, äußerst selten | 16 m, massig, dunkelgrau über hellem Bauch, sichelförmige Schwanzflosse | patrouilliert 3–25 m tief | – |
 | Seeschlange | Fisch-Schwarm, Fabelwesen (D-C32) | tiefes Meer ab 20 m, äußerst selten | 36 m, dunkel blaugrün geschuppt, heller Bauch mit Platten, roter Stachelkamm, Hörner, Kragen, glühende Augen, Schwanzflosse | schlängelt sich 3–20 m tief, taucht alle 20–50 s auf und wirft dabei Buckel aus dem Wasser | – |
+| Mantarochen | Fisch-Schwarm (D-C33) | warme Meere ab 20 °C, ab 8 m | Männchen, Weibchen, Jungtier; 6 m Spannweite, schwarz mit weißen Schulterflecken, Bauch weiß mit dunklen Flecken, eingerollte Kopflappen | 1–3 gleiten mit langsamen Flügelschlägen 2–15 m tief, kommen alle 40–120 s an die Oberfläche, springen dabei oft (25 %) ganz heraus | – |
+| Ohrenqualle | Fisch-Schwarm (D-C33) | Küstenmeer bis 28 °C | 30 cm, blass mit vier lila Ringen, Fransensaum; Ephyra, junge Qualle | Schwärme von 8–25, treiben langsam 0,3–4 m tief, der Schirm pulsiert | – |
+| Gelbe Haarqualle | Fisch-Schwarm (D-C33) | kühles Meer bis 18 °C | Schirm 1 m, rotbraun bis gelb, Vorhang aus langen Fäden | einzeln oder zu zweit | – |
+| Leuchtqualle | Fisch-Schwarm (D-C33) | warmes Meer ab 12 °C | kleiner rosa Schirm mit leuchtenden Warzen, acht lange Fäden | Schwärme, leuchten (Biolumineszenz, `Palette::glow`) | – |
 | Rothirsch | Läufer (Physik) | Wald, Taiga, Waldrand, Auen | Hirsch mit Geweih vom Sechser bis zum Zwölfender (auch ungerade) und dunkler Mähne, Alttier, Schmaltier/Spießer, geflecktes Kalb; Sommerfell rotbraun, Winterfell graubraun | Rudel nach Geschlecht (Kahlwild, Hirschrudel), äsen in der Dämmerung, suhlen, weit fliehen; im Herbst Brunft: röhren, um das Kahlwild kämpfen | `roar`, `clash`, `alarm`, `step` |
 | Rabenkrähe | Vogel (kinematisch, Warten 4–11 m hoch) | Wiese, Dorf, Waldrand, Ufer | schwarz mit bläulichem bis grünlichem Glanz, Jungkrähe matt braunschwarz, grauer Ästling mit rosa Rachen; Größe | am Boden suchen, krächzen, im Sommer Paare, im Winter Trupps mit gemeinsamem Schlafbaum; bedrängt Bussard, Kauz und Fuchs (Hassen), frisst Reste von Fängen, misstrauisch gegen den Spieler (Warnruf 40 m) | `caw`, `scold`, `flap` |
 | Kuckuck | Vogel (kinematisch, Warten 3–10 m hoch), Zugvogel | Auen, Ufer, Moor, Wiese mit Bäumen, Waldrand, lichter Wald; von weit her besiedelt | Männchen aschgrau mit fein gebänderter weißer Unterseite, gelbem Augenring und gelben Füßen; Weibchen mit bräunlicher Brust, manche rotbraun (hepatisch); Jungvogel graubraun gebändert mit weißem Nackenfleck, Nestling mit orangem Rachen | Mitte April bis August da (`presence`), Männchen rufen von Warten (morgens am meisten), am Boden und in Büschen nach Raupen suchen, auffliegen, nachts auf Warten schlafen; zieht nach Süden ab | `call`, `flap` |
@@ -256,6 +260,10 @@ Eigene Modelle `octopus` (acht Arme in vier Teilen), `squid` (Mantel voran, Arme
 Glieder; seitliche Welle, beim Auftauchen Buckel aus `AnimState::time`). Der Urhai ist ein Hai mit `kind` `megalodon`. Im Tiertest im tiefen Meer
 sinkt der Spieler auf den Grund: mit kleinem Gitter liegt die Oberfläche dann außerhalb der geladenen Box, also ein hohes Gitter nehmen
 (`{"world":{"levels":3,"grid":[16,20,16]}}`).
+Warmes und kaltes Wasser (D-C33): `habitat.seaTemp` [min, max] °C begrenzt Meeresarten auf die mittlere Meerestemperatur
+(`WorldGenerator::seaTemperature`); Mantas und Leuchtquallen leben im warmen Meer (Saumriff `--pos 337300,1,630264`), die Haarqualle im kühlen.
+Modelle `manta` (Rumpfscheibe, zwei Flügel, Schwanz) und `jelly` (`kind`: `moon`, `lionsmane`, `mauve`; `bellSize`, `tentacles` in m; Schirm
+pulsiert, bleibt aufrecht).
 
 **Jahreszeit** (D-C19): Eingabe `season` = Jahresphase am Ort (0 Mittwinter, 0,25 Frühling, 0,5 Hochsommer, 0,75 Herbst), dieselbe wie bei den
 Pflanzen (im Spiel der Kalender, in Skripten Hochsommer; `set creatures.season 0.78` setzt sie fest, auch im `--creature-test`).

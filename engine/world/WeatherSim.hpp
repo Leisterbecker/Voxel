@@ -162,6 +162,9 @@ private:
     float water_[FrostProfile::SIZE] = {}; // water temperature (°C) before it freezes
     float iceGrowth_ = 0.025f, iceMelt_ = 0.008f, iceDays_ = 4.0f; // m per sqrt(°C day), m per °C day
     float waterLagHours_ = 24.0f, frostHours_ = 5.0f, icicleHours_ = 20.0f;
+    vec2 hailGate_{0.78f, 0.9f};  // noise 0..1: hail begins, full
+    float hailHours_ = 0.6f, hailRate_ = 5.0f, hailMelt_ = 0.06f; // length of a burst, cover per hour, loss per °C and hour
+    float hailCover_ = 0.0f;
     float wet_ = 0.0f, snow_ = 0.0f, tAvg_ = 9.0f; // ground wetness, snow cover, multi-day mean temperature (sea level)
     AtmosphereState state_;
 };

@@ -1766,6 +1766,104 @@
     },
 
     {
+      "id": "manta_ray", "label": "Mantarochen",
+      "//": "Mantarochen (D-C33): 6 m Spannweite, schwarz mit weissen Schulterflecken, Bauch weiss mit dunklen Flecken; nur in warmen Meeren ab 20 Grad, gleitet mit langsamen Fluegelschlaegen, kommt an die Oberflaeche und springt manchmal ganz heraus.",
+      "body": "manta", "locomotion": "fish", "modelVoxel": 0.06,
+      "collider": { "width": 0.5, "height": 0.5 },
+      "speeds": { "swim": 1.5, "turn": 1.5 },
+      "school": { "size": [1, 3], "fry": 0.5, "radius": 6.0, "depth": [2.0, 15.0], "beat": 1.0, "breathe": [40, 120], "arcTime": 4.0, "crest": -0.15, "leap": 0.25, "leapHeight": 2.0, "minDepth": 8 },
+      "habitat": { "sea": true, "seaTemp": [20, 40], "waterDistance": 40, "spawnSites": [1, 1], "siteChance": 0.12 },
+      "density": 0, "group": [1, 1], "homeRadius": 300,
+      "senses": { "alert": 15, "flee": 4, "hearing": 1.0, "nightVision": 1.0, "groupAlarm": 0.3, "heardAlarm": 0.0, "habituate": 60 },
+      "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": { "baby": { "label": "Jungtier (klein)", "scale": 0.25, "chance": 0.15, "count": [1, 1] }, "juvenile": { "label": "Jungtier", "scale": 0.55, "chance": 0.3, "count": [1, 1] } },
+      "variants": 3,
+      "appearance": { "span": 6.0, "scale": [0.85, 1.1], "top": "#15171a", "patch": "#e4e4e0", "belly": "#ecece8", "spot": "#2a2c30", "mouth": "#3a3436" },
+      "sounds": {},
+      "actions": [
+        { "id": "cruise", "type": "wander", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 60,
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "feed", "type": "forage", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 25,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [3, 8], "gait": "swim", "distance": 25,
+          "considerations": [["threat", [[0, 0], [0.6, 0.1], [0.85, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "moon_jelly", "label": "Ohrenqualle",
+      "//": "Qualle (D-C33): 30 cm, blass durchscheinend mit vier lila Ringen, kurzer Fransensaum; treibt in grossen Schwaermen an der Kueste, pulsiert langsam. Harmlos.",
+      "body": "jelly", "locomotion": "fish", "modelVoxel": 0.01,
+      "collider": { "width": 0.5, "height": 0.5 },
+      "speeds": { "swim": 0.08, "turn": 1.5 },
+      "school": { "size": [8, 25], "fry": 1.0, "radius": 3.0, "depth": [0.3, 4.0], "beat": 3.0, "minDepth": 2 },
+      "habitat": { "sea": true, "seaTemp": [-2, 28], "waterDistance": 30, "spawnSites": [1, 2], "siteChance": 0.35 },
+      "density": 0, "group": [1, 1], "homeRadius": 200,
+      "senses": { "alert": 0.5, "flee": 0.2, "hearing": 0.1, "nightVision": 0.0, "groupAlarm": 0.0, "heardAlarm": 0.0, "habituate": 5 },
+      "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Qualle", "share": 0.5 }, { "id": "female", "label": "Qualle", "share": 0.5 } ],
+      "ages": { "baby": { "label": "Ephyra", "scale": 0.15, "chance": 0.2, "count": [1, 1] }, "juvenile": { "label": "junge Qualle", "scale": 0.5, "chance": 0.3, "count": [1, 1] } },
+      "variants": 3,
+      "appearance": { "kind": "moon", "bellSize": 0.15, "bell": "#dfe8ee", "tentacles": 0.06, "scale": [0.8, 1.15], "rim": "#c8d6e0", "mark": "#a678c0", "tent": "#d8e2ea" },
+      "sounds": {},
+      "actions": [
+        { "id": "drift", "type": "wander", "weight": 1.0, "duration": [30, 90], "gait": "swim", "radius": 12,
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "feed", "type": "forage", "weight": 0.8, "duration": [30, 90], "gait": "swim", "radius": 6,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "lions_mane_jelly", "label": "Gelbe Haarqualle",
+      "//": "Qualle (D-C33): Schirm 1 m, rotbraun bis gelb, ein Vorhang aus Hunderten langer feiner Nesselfaeden; einzeln in kuehlen Meeren, nesselt stark.",
+      "body": "jelly", "locomotion": "fish", "modelVoxel": 0.03,
+      "collider": { "width": 0.5, "height": 0.5 },
+      "speeds": { "swim": 0.1, "turn": 1.5 },
+      "school": { "size": [1, 2], "fry": 1.0, "radius": 2.0, "depth": [0.5, 6.0], "beat": 2.0, "minDepth": 4 },
+      "habitat": { "sea": true, "seaTemp": [-2, 18], "waterDistance": 30, "spawnSites": [1, 1], "siteChance": 0.15 },
+      "density": 0, "group": [1, 1], "homeRadius": 200,
+      "senses": { "alert": 0.5, "flee": 0.2, "hearing": 0.1, "nightVision": 0.0, "groupAlarm": 0.0, "heardAlarm": 0.0, "habituate": 5 },
+      "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Qualle", "share": 0.5 }, { "id": "female", "label": "Qualle", "share": 0.5 } ],
+      "ages": { "baby": { "label": "Ephyra", "scale": 0.15, "chance": 0.2, "count": [1, 1] }, "juvenile": { "label": "junge Qualle", "scale": 0.5, "chance": 0.3, "count": [1, 1] } },
+      "variants": 3,
+      "appearance": { "kind": "lionsmane", "bellSize": 0.5, "bell": "#8e3a22", "tentacles": 1.4, "scale": [0.8, 1.1], "rim": "#d8a040", "mark": "#a8402a", "tent": "#e8c890" },
+      "sounds": {},
+      "actions": [
+        { "id": "drift", "type": "wander", "weight": 1.0, "duration": [30, 90], "gait": "swim", "radius": 12,
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "feed", "type": "forage", "weight": 0.8, "duration": [30, 90], "gait": "swim", "radius": 6,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "mauve_stinger", "label": "Leuchtqualle",
+      "//": "Qualle (D-C33): kleiner rosa Schirm mit Nesselwarzen, acht lange Faeden; leuchtet (Biolumineszenz), in Schwaermen in warmen Meeren.",
+      "body": "jelly", "locomotion": "fish", "modelVoxel": 0.012,
+      "collider": { "width": 0.5, "height": 0.5 },
+      "speeds": { "swim": 0.08, "turn": 1.5 },
+      "school": { "size": [6, 20], "fry": 1.0, "radius": 3.0, "depth": [0.3, 5.0], "beat": 3.5, "minDepth": 3 },
+      "habitat": { "sea": true, "seaTemp": [12, 32], "waterDistance": 30, "spawnSites": [1, 1], "siteChance": 0.15 },
+      "density": 0, "group": [1, 1], "homeRadius": 200,
+      "senses": { "alert": 0.5, "flee": 0.2, "hearing": 0.1, "nightVision": 0.0, "groupAlarm": 0.0, "heardAlarm": 0.0, "habituate": 5 },
+      "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Qualle", "share": 0.5 }, { "id": "female", "label": "Qualle", "share": 0.5 } ],
+      "ages": { "baby": { "label": "Ephyra", "scale": 0.15, "chance": 0.2, "count": [1, 1] }, "juvenile": { "label": "junge Qualle", "scale": 0.5, "chance": 0.3, "count": [1, 1] } },
+      "variants": 3,
+      "appearance": { "kind": "mauve", "bellSize": 0.06, "bell": "#d88ab8", "tentacles": 0.55, "scale": [0.85, 1.1], "rim": "#c87aa8", "mark": "#ff8ad0", "tent": "#d890b8" },
+      "sounds": {},
+      "actions": [
+        { "id": "drift", "type": "wander", "weight": 1.0, "duration": [30, 90], "gait": "swim", "radius": 12,
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "feed", "type": "forage", "weight": 0.8, "duration": [30, 90], "gait": "swim", "radius": 6,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]]] }
+      ]
+    },
+
+    {
       "id": "red_deer", "label": "Rothirsch",
       "body": "red_deer", "locomotion": "walker",
       "modelVoxel": 0.036,

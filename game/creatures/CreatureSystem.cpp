@@ -417,6 +417,8 @@ void CreatureSystem::fillCell(entt::registry& reg, const CreatureContext& ctx, i
                         sea = c2.waterKind == 0 && c2.water > c2.height + 0.5f / voxelSize_;
                     }
                     if (!sea) continue;
+                    const float temp = ctx.generator->seaTemperature(p.x, p.z); // warm-water species (D-C33)
+                    if (temp < sp.seaTemp.x || temp > sp.seaTemp.y) continue;
                 }
                 if (sp.needsTrees) {
                     dvec3 trunk;

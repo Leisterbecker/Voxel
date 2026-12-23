@@ -1853,11 +1853,145 @@
    "density": 0.003,
    "layer": "large",
    "reef": "off"
+  },
+  {
+   "structure": "uw_cold_coral",
+   "in": [
+    "kaltkorallen"
+   ],
+   "depth": [
+    150,
+    2000
+   ],
+   "density": 0.3,
+   "reef": "on",
+   "cluster": 8
+  },
+  {
+   "structure": "uw_glow_pens",
+   "in": [
+    "hang",
+    "tiefsee"
+   ],
+   "depth": [
+    150,
+    99999
+   ],
+   "density": 0.05,
+   "cluster": 12
+  },
+  {
+   "structure": "uw_glass_sponges",
+   "in": [
+    "hang",
+    "kaltkorallen",
+    "tiefsee"
+   ],
+   "depth": [
+    150,
+    99999
+   ],
+   "density": 0.015,
+   "cluster": 10
+  },
+  {
+   "structure": "uw_sea_lilies",
+   "in": [
+    "hang",
+    "kaltkorallen",
+    "tiefsee"
+   ],
+   "depth": [
+    150,
+    99999
+   ],
+   "density": 0.04,
+   "cluster": 10
+  },
+  {
+   "structure": "uw_glow_anemones",
+   "in": [
+    "hang",
+    "tiefsee",
+    "schlotfeld"
+   ],
+   "depth": [
+    150,
+    99999
+   ],
+   "density": 0.03,
+   "cluster": 8
+  },
+  {
+   "structure": "uw_sea_cucumbers",
+   "in": [
+    "tiefsee",
+    "hang"
+   ],
+   "depth": [
+    150,
+    99999
+   ],
+   "density": 0.02
+  },
+  {
+   "structure": "uw_cold_coral_mound",
+   "in": [
+    "kaltkorallen"
+   ],
+   "depth": [
+    150,
+    2000
+   ],
+   "density": 0.2,
+   "layer": "small",
+   "reef": "on"
+  },
+  {
+   "structure": "uw_black_smoker",
+   "in": [
+    "schlotfeld"
+   ],
+   "depth": [
+    150,
+    99999
+   ],
+   "density": 0.07,
+   "layer": "small"
+  },
+  {
+   "structure": "uw_glow_jellies",
+   "in": [
+    "hang",
+    "kaltkorallen",
+    "tiefsee",
+    "schlotfeld"
+   ],
+   "depth": [
+    150,
+    99999
+   ],
+   "density": 0.03,
+   "layer": "small"
+  },
+  {
+   "structure": "uw_whale_fall",
+   "in": [
+    "hang",
+    "tiefsee"
+   ],
+   "depth": [
+    300,
+    99999
+   ],
+   "density": 0.0006,
+   "layer": "large",
+   "find": "Walskelett"
   }
  ],
- "//flora": "Unterwasserflora (D-U4): Kandidaten der Vegetationsebenen im Wasser, die das Schilf der Biome frei lässt; in: Seecharaktere, river, sea, lake; depth in m; density je Zelle; cluster m; alongFlow = Modell-+x flussabwärts. Untergetauchte Flora wird am Spiegel abgeschnitten; emerge = darf herausragen (Steine, Stämme). find = Fundort (Wrack, Ruine) mit deutschem Namen, abrufbar über underwaterFindsNear (D-U6). Warmes Meer (D-U7): reef = \"on\" nur auf Fleckenriffen, \"off\" nur daneben im Sand.",
+ "//flora": "Unterwasserflora (D-U4): Kandidaten der Vegetationsebenen im Wasser, die das Schilf der Biome frei lässt; in: Seecharaktere, river, sea, lake; depth in m; density je Zelle; cluster m; alongFlow = Modell-+x flussabwärts. Untergetauchte Flora wird am Spiegel abgeschnitten; emerge = darf herausragen (Steine, Stämme). find = Fundort (Wrack, Ruine) mit deutschem Namen, abrufbar über underwaterFindsNear (D-U6). Warmes Meer (D-U7): reef = \"on\" nur auf Fleckenriffen, \"off\" nur daneben im Sand. Tiefsee (D-U10): Leuchtquallen schweben 1–6 m über dem Grund (Modell).",
  "sea": {
-  "//": "Meeresgrund (D-U5): ein Rauschfeld (characterScale m) wählt Felsgrund, Sandgrund oder Mischgrund; steile Hänge sind immer Fels. reef/ripple/dune in m formen den Grund unterhalb von shape.keepTop. Warmes Meer (D-U7): temperature = Fenster der Wassertemperatur (°C, Jahresmittel auf Meereshöhe aus der Planetenkarte, weicher Rand temperatureFade); die Gewichte gehen außerhalb auf 0. onSteep: steile Hänge nehmen den Charakter mit onSteep und dem größten Gewicht. fringe = Saumriff (Riffdach bis crest unter dem Spiegel, wo der Grund flacher als edge war; moat = Rinne hinter der Kante, wall = Steilheit der Riffkante, grooves = Sandrinnen), patchReefs = Fleckenriffe (Hügel mit flachem Dach, Anteil share).",
+  "//": "Meeresgrund (D-U5): ein Rauschfeld (characterScale m) wählt Felsgrund, Sandgrund oder Mischgrund; steile Hänge sind immer Fels. reef/ripple/dune in m formen den Grund unterhalb von shape.keepTop. Warmes Meer (D-U7): temperature = Fenster der Wassertemperatur (°C, Jahresmittel auf Meereshöhe aus der Planetenkarte, weicher Rand temperatureFade); die Gewichte gehen außerhalb auf 0. onSteep: steile Hänge nehmen den Charakter mit onSteep und dem größten Gewicht. fringe = Saumriff (Riffdach bis crest unter dem Spiegel, wo der Grund flacher als edge war; moat = Rinne hinter der Kante, wall = Steilheit der Riffkante, grooves = Sandrinnen), patchReefs = Fleckenriffe (Hügel mit flachem Dach, Anteil share). Tiefsee (D-U10): depth = Fenster der Grundtiefe (m, weicher Rand depthFade), ridgeOnly = nur an mittelozeanischen Rücken (auseinanderdriftende Plattengrenzen der Planetenkarte, ridgeKm breit).",
   "characterScale": 1200,
   "steep": 1.0,
   "characters": [
@@ -1906,7 +2040,12 @@
      -99,
      20
     ],
-    "onSteep": true
+    "onSteep": true,
+    "depth": [
+     -99,
+     260
+    ],
+    "depthFade": 40
    },
    {
     "name": "sand",
@@ -1953,7 +2092,12 @@
     "temperature": [
      -99,
      20
-    ]
+    ],
+    "depth": [
+     -99,
+     260
+    ],
+    "depthFade": 40
    },
    {
     "name": "misch",
@@ -1988,7 +2132,12 @@
     "temperature": [
      -99,
      20
-    ]
+    ],
+    "depth": [
+     -99,
+     260
+    ],
+    "depthFade": 40
    },
    {
     "name": "saumriff",
@@ -2108,7 +2257,12 @@
       "scale": 6
      }
     ],
-    "steep": 99
+    "steep": 99,
+    "depth": [
+     -99,
+     160
+    ],
+    "depthFade": 30
    },
    {
     "name": "lagune",
@@ -2159,7 +2313,12 @@
      }
     ],
     "steep": 1.4,
-    "steepMaterial": "reef_rock"
+    "steepMaterial": "reef_rock",
+    "depth": [
+     -99,
+     160
+    ],
+    "depthFade": 30
    },
    {
     "name": "korallengarten",
@@ -2197,10 +2356,141 @@
      }
     ],
     "steep": 1.2,
-    "steepMaterial": "reef_rock"
+    "steepMaterial": "reef_rock",
+    "depth": [
+     -99,
+     160
+    ],
+    "depthFade": 30
+   },
+   {
+    "name": "hang",
+    "label": "Kontinentalhang",
+    "weight": 1.0,
+    "depth": [
+     200,
+     2300
+    ],
+    "depthFade": 60,
+    "onSteep": true,
+    "dune": 6.0,
+    "duneLength": 120,
+    "bands": [
+     {
+      "depth": 9999,
+      "top": "deep_ooze",
+      "alt": "deep_ooze_light",
+      "mix": 0.3
+     }
+    ],
+    "patches": [
+     {
+      "material": "sea_rock_dark",
+      "depth": [
+       0,
+       99999
+      ],
+      "share": 0.08,
+      "scale": 15
+     }
+    ],
+    "steep": 1.2,
+    "steepMaterial": "sea_rock_dark"
+   },
+   {
+    "name": "kaltkorallen",
+    "label": "Kaltwasserkorallenriff",
+    "weight": 0.5,
+    "depth": [
+     220,
+     1100
+    ],
+    "depthFade": 60,
+    "patchReefs": {
+     "height": 7.0,
+     "scale": 30,
+     "share": 0.3,
+     "top": "coral_rubble",
+     "alt": "coral_white_tip",
+     "mix": 0.4
+    },
+    "bands": [
+     {
+      "depth": 9999,
+      "top": "deep_ooze",
+      "alt": "coral_rubble",
+      "mix": 0.15
+     }
+    ],
+    "steep": 1.2,
+    "steepMaterial": "sea_rock_dark"
+   },
+   {
+    "name": "tiefsee",
+    "label": "Tiefseeebene",
+    "weight": 1.0,
+    "depth": [
+     2000,
+     99999
+    ],
+    "depthFade": 150,
+    "bands": [
+     {
+      "depth": 99999,
+      "top": "deep_ooze",
+      "alt": "manganese_nodule",
+      "mix": 0.12
+     }
+    ],
+    "patches": [
+     {
+      "material": "deep_ooze_light",
+      "depth": [
+       0,
+       99999
+      ],
+      "share": 0.2,
+      "scale": 40
+     }
+    ],
+    "steep": 1.2,
+    "steepMaterial": "sea_rock_dark"
+   },
+   {
+    "name": "schlotfeld",
+    "label": "Schlotfeld",
+    "weight": 4.0,
+    "depth": [
+     1200,
+     99999
+    ],
+    "depthFade": 100,
+    "ridgeOnly": true,
+    "bands": [
+     {
+      "depth": 99999,
+      "top": "smoker_rock",
+      "alt": "sulfur",
+      "mix": 0.12
+     }
+    ],
+    "patches": [
+     {
+      "material": "bacteria_mat",
+      "depth": [
+       0,
+       99999
+      ],
+      "share": 0.2,
+      "scale": 6
+     }
+    ],
+    "steep": 1.2,
+    "steepMaterial": "smoker_rock"
    }
   ],
-  "temperatureWithoutPlanet": 10
+  "temperatureWithoutPlanet": 10,
+  "ridgeKm": 40
  },
  "shrines": {
   "//": "Versunkene Portalschreine (D-U9, Schreine D-P5): höchstens einer je Planetenzelle (cellKm), wo die Planetenkarte flaches Meer zeigt (planetDepth, m) und der echte Grund in depth (m) liegt. Name = prefix + first + second (eindeutig je Zelle). Der Stein zum Schrein liegt an einer Truhe (chest) in einer Nachbarzelle. cool/warm: Strukturen mit 1, 2, 3 Sockeln; warm ab warmFrom °C Wassertemperatur.",

@@ -23,7 +23,7 @@
 - [x] Debug-Konsole (`tp`, `time`, `seed`, `give`, `set`/`get`/`cvars`, `--exec`) mit Tab-Ergänzung und Verlauf
 - [x] Hot-Reload der JSON-Assets und `.vox`-Modelle (Dateiwächter), Laufzeit-Patches per `set <datei>.<pfad>`
 - [x] Konsole: Skripte mit Wartebefehlen (`wait`, `waitframes`, `waitload`), `--script`
-- [ ] Konsole: Laufzeit-Patches in die Asset-Dateien schreiben
+- [x] Konsole: Laufzeit-Patches in die Asset-Dateien schreiben (`patches write`, Diff vorher, formatgetreu, D-T9)
 - [x] Inspektor (F6, `inspect`): Voxel unter dem Fadenkreuz mit Material, Biom/Klima/Wasser/Boden/Untergrund
       (`WorldGenerator::probe`), Chunk/Brick und Zustand je LOD-Ebene; Umrisse von Voxel, Brick, Chunk im Bild
 - [ ] Inspektor: Zugehörigkeit zu Strukturen (Baum/Haus + Variante; braucht Generator-Abfrage), Strukturbrowser
@@ -66,7 +66,8 @@
 - [x] Altes Licht und graue Wolken nach einem Uhrzeitsprung behoben (D-R22)
 - [x] Luftblasen unter Wasser und Eis von unten (D-R23)
 - [x] Portalschreine: Blick auf das Gelände am Ziel, Warp der Reise (D-R24)
-- [ ] Portalschreine: Live-Ansicht aus groben Ebenen, Reif und Schneetreiben am Rahmen (`docs/ideas/portalschreine.md`)
+- [x] Portalschreine: Reif, Schneeflocken und Bodennebel an Portalen in die Kälte (D-R25)
+- [ ] Portalschreine: Live-Ansicht aus groben Ebenen (`docs/ideas/portalschreine.md`)
 - [ ] Unterwassersicht weiter: Tropfen nach dem Auftauchen, Tiefe und Biolumineszenz (`docs/UNDERWATER.md`)
 - [ ] Wind in Sträuchern/Laub (Vegetations-Instanzen, Rendering + Welt) und Wegdrücken beim Durchlaufen
       (Interaktionskarte, Wetter), animiertes Wasser, Wasserfälle
@@ -167,7 +168,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
 - [x] Blitze mit Ort: Kanal mit Verzweigung am Himmel, Wolken leuchten über dem Einschlag, Blitzlicht mit Schatten in
       der Szene, Donner mit echter Entfernung und Richtung (D-W6)
 - [x] Regenringe auf Wasser und Pfützen, Spritzer (D-W11); Schnee, der sich aufbaut bzw. taut (D-W9/D-W10)
-- [ ] Einschläge in hohe Punkte (Bäume, Türme)
+- [x] Einschläge in hohe Punkte (Bäume, Türme, Gipfel), Funken; Hagel in der Luft, am Boden und als Klang (D-W35)
 - [x] Wettersimulation: Jahreszeiten, Wetterlagen nach Jahreszeit mit Frontübergängen, Temperatur/Feuchte,
       Regen oder Schnee nach Temperatur, Morgennebel, Nässe und Schneedecke über die Zeit, Schneegrenze (D-W9)
 - [x] Schneehöhe in m (wächst bei Dauerschnee, setzt sich, taut), Spuren mit Rand, Bremsen im tiefen Schnee (D-W10)
@@ -264,7 +265,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [ ] Naturmonumente und Ruinen je Biom/Raum
     - [x] Ruinen: Burgen, Kapellen, Mühlen, Wüstungen, Gräber, Menhire, Stollen, Hirtenhütten, Lager, Wegzeichen (D-G35)
     - [x] Orte eingebettet: Böschungen, Bewuchs bis an die Mauer, Schutt, Zuwege, Wüstungen an einer Gasse (D-G36)
-    - [ ] Naturmonumente: Geysire und Sinterterrassen, Inselberge, versteinerte Bäume
+    - [x] Naturmonumente und märchenhafte Orte: heiße Quellen, versteinerter Wald, Blitzeiche, Riese, Thron, Hexenhaus, Drache (D-G37)
+    - [ ] Inselberge, große Ruinen (Kloster, Aquädukt, Brücke), Dampf und Ausbrüche der Geysire (Rendering)
   - [ ] Meer und Küste
     - [x] Schelf, Steilküsten, Dünen, Watt, Schären, Strand je Gestein (D-G34)
     - [ ] Fjorde, Flussdeltas und Trichtermündungen
@@ -364,7 +366,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Meeressäuger: Schweinswal, Großer Tümmler, Buckelwal mit Atembögen, Sprüngen und Blas (D-C30)
 - [x] Große Wale und Haie: Blauwal, Finnwal, Pottwal, Orca, Riesenhai, Weißer Hai, Blauhai (D-C31)
 - [x] Krake am Grund, Riesenkalmar, Urhai, Seeschlange (D-C32)
-- [ ] Weitere Meerestiere: Mantarochen, Quallen, Tintenfische, Seehund (`docs/CREATURES_PLAN.md`, Meer)
+- [x] Mantarochen und Quallen (Ohren-, Haar-, Leuchtqualle), Meerestemperatur als Lebensraum (D-C33)
+- [ ] Weitere Meerestiere: Tintenfische, Seehund und Kegelrobbe (`docs/CREATURES_PLAN.md`, Meer)
 - [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Ameisen, weitere Zugvögel; Wanderungen der Wölfe über D10)
 - [x] Tiere auf Eis: Enten, Biber, Otter und Ufertiere bei zugefrorenem Wasser (`World::isIce`, D-W25, D-C22)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen

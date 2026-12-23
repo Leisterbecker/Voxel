@@ -22,7 +22,7 @@ int main() {
         u32 bits; std::memcpy(&bits, &s.height, 4);
         h = hashCombine(h, bits ^ (u64(s.biome) << 32));
         if (s.height < gen.seaLevelVoxels()) {
-            ++sea; float in = 0; const int c = gen.seaCharacter(x / vs, z / vs, 0.0f, &in);
+            ++sea; float in = 0; const int c = gen.seaCharacter(x / vs, z / vs, 0.0f, gen.seaLevelVoxels() - s.height, &in);
             std::memcpy(&bits, &in, 4);
             h = hashCombine(h, bits ^ (u64(c) << 40));
         }

@@ -49,6 +49,10 @@ struct UnderwaterDef {
         // Warm sea (D-U7): water temperature window (deg C at sea level, soft by `tempFade`), steep-slope fallback.
         float tempMin = -1e30f, tempMax = 1e30f, tempFade = 1.5f;
         bool onSteep = false;           // steep sea floor takes the onSteep character with the largest weight
+        // Deep sea (D-U10): window of the bed depth below sea level (voxels, soft by `depthFade`), and characters that
+        // only occur on mid-ocean ridges (diverging plate borders of the planet map).
+        float depthMin = -1e30f, depthMax = 1e30f, depthFade = 300.0f;
+        bool ridgeOnly = false;
         // Fringing reef (Saumriff): the bed shallower than `fringeEdge` is built up to a reef flat at `fringeCrest`
         // (a shallow moat behind the crest), dropping at `fringeWall` times the slope back to the old bed; grooves
         // (ridged noise) cut sand channels into the edge. Voxels.
@@ -68,6 +72,7 @@ struct UnderwaterDef {
     float seaScale = 15000.0f;         // voxels
     float seaSteep = 1e30f;            // slope above which the sea floor is always rocky (the onSteep character)
     float seaTempDefault = 10.0f;      // deg C: water temperature without the planet map (D-U7)
+    float ridgeKm = 40.0f;             // km: width of a mid-ocean ridge zone around diverging plate borders (D-U10)
     Character river;                   // rivers and streams (bands by depth)
     float riverDepthJitter = 3.0f;     // voxels of noise on band borders
 

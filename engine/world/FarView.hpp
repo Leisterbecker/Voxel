@@ -20,6 +20,7 @@ struct FarView {
     vec2 nearCorner{0.0f}; // m, relative to the place: cell (0, 0) of the grids
     vec2 farCorner{0.0f};
     vec3 landColor{0.2f};  // mean color of the ground nearby (linear), for the far grid
+    float temperature = 10.0f; // deg C at the place, mean of this time of the year
     float snowLine = 1e6f; // m above the place: snow lies above it at this time of the year
     // Two words per cell: height (float bits, m, water surface on water), color (sRGB-like rgb8 of the linear color's square
     // root; a: height of the woods in dm, 255 = water). First the near grid, then the far one.

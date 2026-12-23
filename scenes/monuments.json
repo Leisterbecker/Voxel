@@ -1,0 +1,15 @@
+{
+  "//": "Naturmonumente und maerchenhafte Orte (D-G37): Riese, Thron, Drache, Hexenhaus, Blitzeiche, versteinerter Wald, heisse Quellen. Mit Standardeinstellungen ansehen.",
+  "size": [960, 540],
+  "defaults": { "hour": 10, "debugView": 0 },
+  "shots": [
+    { "name": "riese", "pos": [-1845.2, 307.3, -3788.0], "look": [-162.0, -26.3] },
+    { "name": "riesenthron", "pos": [-3471.2, 611.7, 3862.4], "look": [72.0, -23.9] },
+    { "name": "drache", "pos": [10983.6, 21.0, -2368.8], "look": [162.0, -13.1] },
+    { "name": "hexenhaus", "pos": [-2399.1, 358.9, -6741.7], "look": [72.0, -9.7], "hour": 17.5 },
+    { "name": "hexenhaus_hang", "pos": [-4118.1, 341.2, -4833.0], "look": [144.0, -12.3], "hour": 17.5 },
+    { "name": "blitzeiche", "pos": [1866.7, 225.5, -867.7], "look": [162.0, -21.2] },
+    { "name": "versteinerter_wald", "pos": [474.8, 261.6, -2743.4], "look": [-54.0, -6.4] },
+    { "name": "heisse_quelle", "pos": [-131590.0, 461.0, -30684.0], "look": [18.0, -26.0] }
+  ]
+}

@@ -4,11 +4,14 @@
 #include "WorldSearch.hpp"
 
 #include "core/Log.hpp"
+#include "core/Paths.hpp"
 #include "core/Profiler.hpp"
 
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 
 namespace game {
 
@@ -132,13 +135,18 @@ void Game::registerCommands() {
         if (a.size() > 1) hour_ = std::fmod(std::fmod(std::stof(a[1]), 24.0f) + 24.0f, 24.0f);
         log::info("Uhrzeit {:.2f} h{}", hour_, timeRuns_ ? " (laeuft)" : "");
     });
-    c.addCommand("strike", "strike [entfernung_m] [richtung_grad] [hold]",
-                 "Blitzeinschlag ausloesen (Richtung 0 = Norden, 90 = Osten); hold haelt den Blitz fuer Bilder an",
+    c.addCommand("strike", "strike [entfernung_m] [richtung_grad] [hold] | strike last",
+                 "Blitzeinschlag ausloesen (Richtung 0 = Norden, 90 = Osten); hold haelt den Blitz fuer Bilder an; last nennt den letzten",
                  [this](const Args& a) {
+                     if (a.size() > 1 && a[1] == "last") {
+                         const LightningStrike& s = sky_.strike();
+                         return log::info("Letzter Blitz (Nr. {}): {:.1f} {:.1f} {:.1f}, {:.0f} m entfernt, {}", s.count, s.position.x, s.position.y,
+                                          s.position.z, s.distance, s.object ? "in einen Baum oder ein Bauwerk" : "in den Boden");
+                     }
                      const float dist = a.size() > 1 ? std::stof(a[1]) : 1500.0f;
                      const float bearing = a.size() > 2 ? std::stof(a[2]) : 0.0f;
                      sky_.forceStrike(dist, bearing, a.size() > 3 && a[3] == "hold");
-                     log::info("Blitz in {:.0f} m, Richtung {:.0f} Grad (im naechsten Bild)", dist, bearing);
+                     log::info("Blitz in {:.0f} m, Richtung {:.0f} Grad (sobald der Einschlagpunkt gefunden ist)", dist, bearing);
                  });
     c.addCommand("portal", "portal [x y z [richtung] | off]", "Portalblick: Zustand; mit Ort (m) zeigt der naechste Schrein diesen statt seines Ziels (Tests)",
                  [this](const Args& a) {
@@ -344,10 +352,67 @@ void Game::registerCommands() {
     c.addCommand("reload", "reload", "Assets neu laden (nur Farben: ohne Neugenerierung, sonst Welt neu aufbauen)",
                  [this](const Args&) { reloadAssets(false); });
     c.addCommand("regen", "regen", "Welt neu generieren (Bearbeitungen bleiben)", [this](const Args&) { reloadAssets(true); });
-    c.addCommand("patches", "patches", "Aktive Laufzeit-Patches (set datei.pfad wert) als JSON", [this](const Args&) {
-        if (patches_.empty()) log::info("Keine Patches");
-        for (const auto& [key, value] : patches_) log::info("{} = {}", key, value.dump());
-    });
+    c.addCommand(
+        "patches", "patches [diff|write] [datei] [ja]",
+        "Laufzeit-Patches (set datei.pfad wert) anzeigen; diff = Änderung an den Asset-Dateien zeigen; write = Diff "
+        "zeigen, 'write ... ja' schreibt ihn in die Dateien (Formatierung und Kommentare bleiben)",
+        [this](const Args& a) {
+            const std::string mode = a.size() > 1 ? a[1] : "";
+            if (mode.empty()) {
+                if (patches_.empty()) log::info("Keine Patches");
+                for (const auto& [key, value] : patches_) log::info("{} = {}", key, value.dump());
+                return;
+            }
+            if (mode != "diff" && mode != "write") throw std::runtime_error("patches [diff|write] [datei] [ja]");
+            const bool confirm = a.size() > 2 && a.back() == "ja";
+            const std::string file = a.size() > 2 && a[2] != "ja" ? a[2] : "";
+            const auto plan = planPatchWrite(file);
+            if (plan.empty()) {
+                log::info("Keine Patches{}", file.empty() ? "" : " für " + file + ".json");
+                return;
+            }
+            std::string all;
+            for (const auto& w : plan) all += w.file + "\n" + w.text;
+            const size_t fingerprint = std::hash<std::string>{}(all);
+            if (mode == "diff" || !confirm) {
+                for (const auto& w : plan) {
+                    if (w.diff.empty()) log::info("{}.json: {} Patch(es) entsprechen schon der Datei", w.file, w.keys.size());
+                    else
+                        for (size_t pos = 0, nl; pos < w.diff.size(); pos = nl + 1) {
+                            nl = w.diff.find('\n', pos);
+                            if (nl == std::string::npos) nl = w.diff.size();
+                            log::info("{}", w.diff.substr(pos, nl - pos));
+                        }
+                }
+                if (mode == "write") {
+                    shownPatchWrite_ = fingerprint;
+                    log::info("Schreiben mit: patches write {}{}ja", file, file.empty() ? "" : " ");
+                }
+                return;
+            }
+            if (shownPatchWrite_ != fingerprint)
+                throw std::runtime_error("Erst 'patches write" + (file.empty() ? "" : " " + file) +
+                                         "' ausführen und den Diff ansehen (Patches oder Dateien haben sich geändert)");
+            for (const auto& w : plan) {
+                const std::filesystem::path path = paths::asset(w.file + ".json");
+                if (!w.diff.empty()) {
+                    const std::filesystem::path tmp = path.string() + ".tmp";
+                    {
+                        std::ofstream o(tmp, std::ios::binary | std::ios::trunc);
+                        o << w.text;
+                        if (!o) throw std::runtime_error("Schreiben fehlgeschlagen: " + tmp.string());
+                    }
+                    std::filesystem::rename(tmp, path);
+                    log::info("{} geschrieben ({} Patch(es))", path.string(), w.keys.size());
+                }
+                // Now part of the file: no longer a patch (the file watcher reloads with the same values).
+                std::erase_if(patches_, [&](const auto& p) {
+                    return std::find(w.keys.begin(), w.keys.end(), p.first) != w.keys.end();
+                });
+            }
+            shownPatchWrite_ = 0;
+        },
+        [] { return std::vector<std::string>{"diff", "write"}; });
     c.addCommand("unset", "unset <datei.pfad|all>", "Laufzeit-Patch entfernen und neu laden", [this](const Args& a) {
         if (a.size() < 2) throw std::runtime_error("unset <datei.pfad|all>");
         if (a[1] == "all") patches_.clear();
@@ -513,6 +578,7 @@ void Game::registerCommands() {
     c.bindFloat("renderer.waterFx.caustics", "Lichtnetze unter Wasser: Staerke (0 = aus)", renderer_.caustics, 0.0f, 1.0f);
     c.bindFloat("renderer.waterFx.shafts", "Lichtstrahlen und Schatten im Wasser: Staerke (0 = aus)", waterShafts_, 0.0f, 1.0f);
     c.bindBool("renderer.portalView", "Blick durch offene Portalschreine (D-R24)", portalView_.enabled);
+    c.bindFloat("renderer.portalCold", "Reif und Schneetreiben an Portalen in die Kaelte (0 = aus)", portalView_.cold, 0.0f, 1.0f);
     c.bindFloat("renderer.portalWarp", "Verzerrung der Portalreise festhalten (Tests; -1 = nach der Reise)", portalView_.warpTest, -1.0f, 1.0f);
     c.bindFloat("renderer.waterFx.bubbles", "Luftblasen unter Wasser: Haeufigkeit der Ketten vom Grund (0 = keine Blasen)", bubbles_.density, 0.0f, 3.0f);
     c.bindFloat("renderer.waterFx.specks", "Schwebeteilchen unter Wasser: Anteil der 0,5-m-Zellen (0 = aus)", waterSpecks_, 0.0f, 1.0f);
