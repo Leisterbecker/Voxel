@@ -82,7 +82,7 @@ Bereichscode. Der Nutzer kann ihn fragen: „Was ist offen, in welcher Reihenfol
 | Merge-Koordination | Voxel: merge / `session_013DcUwLJsQek753yX3Zqjqs` | – | Status-Issue, Reihenfolge der PRs; `docs/COORDINATION.md` per PR |
 | Architektur / Grundgerüst | Voxel: main / `session_013DcUwJQWvtdAHRV3zZ3aVX` | `architecture` (Doku-PRs) | ruht; Ansprechpartner für übergreifende Architekturfragen |
 | Kreaturen (NPCs, Tiere, Verhalten) | Voxel: creatures / `session_013DcUwLxw8HFmcq6ABvZyJE` | `creatures` | `game/creatures/`, `engine/ai/`, `assets/creatures.json`, `docs/CREATURES.md` |
-| Höhlen und Untergrund | Voxel: caves / `session_013DcUwLEv35BBFvmFXoqDcE` | `caves` | `engine/world/Caves.cpp`, `engine/world/CaveEntrances.cpp`, `assets/caves.json` |
+| Höhlen und Untergrund | Voxel: caves / `session_013DcUwMZX1Vnv7hdkwtRE5P` | `caves` | `engine/world/Caves.cpp`, `engine/world/CaveEntrances.cpp`, `assets/caves.json` |
 | Spieler (Kamera, Steuerung, Aussehen, Inventar, Skills) | Voxel: player / `session_013DcUwM1nHGH569FEEa3Tr2` | `player` | `game/Player.*`; teilt `Locomotion`/`CharacterController`/`Movement` mit creatures, `PlayerAudio` mit sound |
 | Ideen und Spezifikationen | Voxel: ideas / `session_013DcUwP3Zk4vfDU4V3KTDw9` | `ideas` | `docs/ideas/` – Brainstorming, nach Einigung mit dem Nutzer Spezifikationen für die Bereiche (per PR) |
 | Unterwasser (alles unter der Wasseroberfläche) | Voxel: underwater / `session_013DcUwKXFH6n2oxsqB47xXx` | `underwater` | `engine/world/Underwater*`, `engine/world/UnderwaterFlora*`, `assets/underwater.json`, `docs/UNDERWATER.md` |
