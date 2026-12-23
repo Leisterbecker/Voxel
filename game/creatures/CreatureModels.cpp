@@ -3002,6 +3002,79 @@ void buildJelly(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u6
     d.m.label = age == Age::Baby ? "Ephyra" : age == Age::Juvenile ? "junge Qualle" : "Qualle";
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Seals (D-C34), `appearance.kind`: "harbour" (harbour seal, 1.6 m: round head with a short dog-like muzzle, grey-brown
+// with fine dark spots, grey pups) or "grey" (grey seal, bulls 2.3 m: long straight "Roman nose", bulls dark with pale
+// blotches, cows pale with dark blotches, pups in a white fluffy coat). Parts: body (chest), hips (child), hind flippers
+// (child of hips), head (neck pivot), fore flippers. Lying on the belly, body along -z.
+// ---------------------------------------------------------------------------------------------------------------
+void buildSeal(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    const auto& a = sp.appearance;
+    const bool grey = a.value("kind", "harbour") == "grey";
+    const bool pup = age == Age::Baby;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? (grey ? 1.12f : 1.05f) : 0.95f);
+    const float L = a.value("length", 1.6f), R = L * 0.13f * (pup ? 1.15f : 1.0f);
+    Palette& pal = d.m.palette;
+    vec3 baseC = pickColor(a, grey ? (male ? "bull" : "cow") : "fur", rng, 0.05f);
+    if (pup) baseC = pickColor(a, "pup", rng, 0.03f);
+    const u16 fur = pal.add(baseC, 0.08f);
+    const u16 spot = pal.add(grey ? (male ? glm::mix(baseC, vec3(0.75f), 0.45f) : baseC * 0.45f) : baseC * 0.55f, 0.08f);
+    const u16 belly = pal.add(pup ? baseC : glm::mix(baseC, vec3(0.85f, 0.83f, 0.78f), 0.45f), 0.06f);
+    const u16 dark = pal.add(pickColor(a, "dark", rng, 0.03f), 0.04f);
+    const u16 eye = pal.add(pickColor(a, "eye", rng, 0.02f), 0.02f);
+    const u64 ns = hashCombine(seed, 0x5EA1);
+    const float spotK = grey ? 18.0f : 45.0f, spotT = grey ? 0.6f : 0.68f;
+    auto coat = [&](vec3 p) -> u16 {
+        if (p.y < R * 0.35f) return belly;
+        if (pup && grey) return fur; // white lanugo, plain
+        return valueNoise3(p * (spotK / L), ns) > spotT ? spot : fur;
+    };
+    {
+        Sculpt b(sp.modelVoxel, s, vec3(-R * 1.3f, -0.05f, -L * 0.42f), vec3(R * 1.3f, R * 2.3f, L * 0.12f));
+        b.ellipsoid(vec3(0, R, -L * 0.14f), vec3(R, R * 0.95f, L * 0.26f), coat); // chest
+        d.add("body", b.build(), -1, vec3(0));
+    }
+    int hips;
+    {
+        Sculpt h(sp.modelVoxel, s, vec3(-R * 1.2f, -R * 1.1f, -0.05f), vec3(R * 1.2f, R * 1.1f, L * 0.42f));
+        h.ellipsoid(vec3(0, 0, L * 0.12f), vec3(R * 0.85f, R * 0.8f, L * 0.24f), coat);
+        h.ellipsoid(vec3(0, -R * 0.05f, L * 0.3f), vec3(R * 0.5f, R * 0.45f, L * 0.1f), coat); // tapering to the tail
+        hips = d.add("hips", h.build(), 0, vec3(0, R * 0.95f, -L * 0.02f) * s);
+    }
+    {
+        Sculpt f(sp.modelVoxel, s, vec3(-R * 1.1f, -R * 0.5f, -0.05f), vec3(R * 1.1f, R * 0.5f, L * 0.22f));
+        for (int side = -1; side <= 1; side += 2) // two hind flippers held together, fanned at the end
+            f.fill(vec3(-R, -R * 0.12f, 0), vec3(R, R * 0.12f, L * 0.2f), [&](vec3 p) -> u16 {
+                const float t = p.z / (L * 0.2f), x = p.x * static_cast<float>(side);
+                if (x < 0.02f * R || x > R * (0.25f + 0.55f * t) || std::abs(p.y) > R * 0.1f + 0.5f * sp.modelVoxel) return 0;
+                return t > 0.85f ? dark : fur;
+            });
+        d.add("hind", f.build(), hips, vec3(0, 0, L * 0.38f) * s);
+    }
+    {
+        const float nose = grey ? 0.21f : 0.12f; // grey seal: long straight muzzle
+        Sculpt h(sp.modelVoxel, s, vec3(-R * 1.1f, -R * 0.8f, -L * (0.12f + nose) - 0.05f), vec3(R * 1.1f, R * 1.1f, R * 0.6f));
+        h.ellipsoid(vec3(0, 0, 0), vec3(R * 0.8f, R * 0.75f, R * 0.7f), coat); // neck
+        const vec3 hc(0, R * 0.15f, -L * 0.07f);
+        h.ellipsoid(hc, vec3(R * 0.72f, R * 0.66f, R * (grey ? 0.75f : 0.72f)), coat); // skull: round (harbour) or flat
+        h.capsule(hc + vec3(0, grey ? R * 0.15f : -R * 0.05f, -R * 0.3f), vec3(0, grey ? R * 0.05f : -R * 0.05f, -L * (0.07f + nose)), R * (grey ? 0.42f : 0.4f), R * (grey ? 0.32f : 0.3f), coat);
+        h.sphere(vec3(0, grey ? R * 0.18f : R * 0.05f, -L * (0.07f + nose) - R * 0.22f), R * 0.16f, solid(dark), false); // nostrils
+        for (int side = -1; side <= 1; side += 2)
+            h.sphere(hc + vec3(R * 0.5f * side, R * 0.22f, -R * 0.42f), R * 0.17f, solid(eye), false); // big dark eyes
+        d.add("head", h.build(), 0, vec3(0, R * 1.15f, -L * 0.38f) * s);
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        const float x = static_cast<float>(side);
+        Sculpt f(sp.modelVoxel, s, vec3(-R * 0.8f, -R * 1.0f, -R * 0.6f), vec3(R * 0.8f, R * 0.4f, R * 0.9f));
+        f.capsule(vec3(0), vec3(R * 0.55f * x, -R * 0.42f, R * 0.35f), R * 0.22f, R * 0.17f, coat); // flat against the side
+        f.ellipsoid(vec3(R * 0.62f * x, -R * 0.48f, R * 0.45f), vec3(R * 0.14f, R * 0.07f, R * 0.3f), solid(dark)); // claws
+        d.add(side < 0 ? "flipper_l" : "flipper_r", f.build(), 0, vec3(R * 0.75f * x, R * 0.75f, -L * 0.22f) * s);
+    }
+    if (grey) d.m.label = pup ? "Welpe (weiss)" : age == Age::Juvenile ? "Jungtier" : male ? "Bulle" : "Kuh";
+    else d.m.label = pup ? "Heuler" : age == Age::Juvenile ? "Jungtier" : male ? "Bulle" : "Kuh";
+}
+
 void buildRemains(Draft& d, const SpeciesDef& sp, Rng& rng) {
     constexpr float VOXEL = 0.018f;
     Palette& pal = d.m.palette;
@@ -3174,6 +3247,7 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
         else if (sp.body == "squid") buildSquid(d, sp, rng, male, age, vs);
         else if (sp.body == "serpent") buildSerpent(d, sp, rng, male, age, vs);
         else if (sp.body == "manta") buildManta(d, sp, rng, male, age, vs);
+        else if (sp.body == "seal") buildSeal(d, sp, rng, male, age, vs);
         else if (sp.body == "jelly") buildJelly(d, sp, rng, male, age, vs);
         else if (sp.body == "hedgehog") buildHedgehog(d, sp, rng, male, age, vs);
         else if (sp.body == "badger") buildBadger(d, sp, rng, male, age, vs);
@@ -3934,6 +4008,48 @@ void poseJelly(const CreatureModel& m, const AnimState& an, std::vector<PartPose
     if (const int t = m.find("tent"); t >= 0) p[static_cast<size_t>(t)].r = rx(0.08f * std::sin(an.phase - 1.2f)) * rz(0.06f * std::cos(an.phase * 0.7f));
 }
 
+void poseSeal(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
+    auto at = [&](const char* n) -> PartPose* { const int i = m.find(n); return i >= 0 ? &p[static_cast<size_t>(i)] : nullptr; };
+    PartPose *body = at("body"), *hips = at("hips"), *hind = at("hind"), *head = at("head"), *fl = at("flipper_l"), *fr = at("flipper_r");
+    if (!body || !hips || !hind || !head || !fl || !fr) return;
+    const float ph = an.phase;
+    switch (an.pose) {
+    case PoseKind::Swim: // the hind flippers sweep side to side, fore flippers tucked, head up at the surface
+        hips->r = ry(0.18f * std::sin(ph));
+        hind->r = ry(0.45f * std::sin(ph - 1.0f));
+        fl->r = fr->r = rx(0.6f);
+        head->r = rx(0.25f);
+        body->r = rx(an.bodyPitch);
+        break;
+    case PoseKind::Move: { // galumphing on land: the body humps, the fore flippers prop it up
+        const float k = std::sin(ph);
+        body->t = vec3(0, 0.04f * std::max(k, 0.0f), 0);
+        body->r = rx(0.12f * k);
+        hips->r = rx(-0.3f * k);
+        hind->r = rx(0.25f * k);
+        fl->r = fr->r = rx(0.5f * std::cos(ph));
+        head->r = rx(0.2f - 0.12f * k);
+        break;
+    }
+    case PoseKind::Rest: { // the "banana": head and hind flippers raised, now and then the head down
+        const bool headDown = std::fmod(an.time, 20.0f) > 13.0f;
+        head->r = rx(headDown ? -0.15f : 0.45f);
+        hips->r = rx(-0.12f);
+        hind->r = rx(-0.35f);
+        fl->r = fr->r = rx(-0.2f);
+        break;
+    }
+    case PoseKind::Alert:
+        head->r = rx(0.75f);
+        body->r = rx(0.2f);
+        hips->r = rx(-0.15f);
+        break;
+    default:
+        head->r = rx(0.25f);
+        break;
+    }
+}
+
 void poseFirefly(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
     // The light swells and fades slowly (phase), never quite out.
     if (const int l = m.find("lamp"); l >= 0) p[static_cast<size_t>(l)].scale = vec3(0.55f + 0.45f * (0.5f + 0.5f * std::sin(an.phase)));
@@ -4135,6 +4251,7 @@ void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& 
     else if (sp.body == "squid") poseSquid(m, an, p);
     else if (sp.body == "serpent") poseSerpent(m, an, p);
     else if (sp.body == "manta") poseManta(m, an, p);
+    else if (sp.body == "seal") poseSeal(m, an, p);
     else if (sp.body == "jelly") poseJelly(m, an, p);
     out.resize(m.parts.size());
     const float toVox = 1.0f / m.voxel;
