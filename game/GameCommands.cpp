@@ -135,13 +135,18 @@ void Game::registerCommands() {
         if (a.size() > 1) hour_ = std::fmod(std::fmod(std::stof(a[1]), 24.0f) + 24.0f, 24.0f);
         log::info("Uhrzeit {:.2f} h{}", hour_, timeRuns_ ? " (laeuft)" : "");
     });
-    c.addCommand("strike", "strike [entfernung_m] [richtung_grad] [hold]",
-                 "Blitzeinschlag ausloesen (Richtung 0 = Norden, 90 = Osten); hold haelt den Blitz fuer Bilder an",
+    c.addCommand("strike", "strike [entfernung_m] [richtung_grad] [hold] | strike last",
+                 "Blitzeinschlag ausloesen (Richtung 0 = Norden, 90 = Osten); hold haelt den Blitz fuer Bilder an; last nennt den letzten",
                  [this](const Args& a) {
+                     if (a.size() > 1 && a[1] == "last") {
+                         const LightningStrike& s = sky_.strike();
+                         return log::info("Letzter Blitz (Nr. {}): {:.1f} {:.1f} {:.1f}, {:.0f} m entfernt, {}", s.count, s.position.x, s.position.y,
+                                          s.position.z, s.distance, s.object ? "in einen Baum oder ein Bauwerk" : "in den Boden");
+                     }
                      const float dist = a.size() > 1 ? std::stof(a[1]) : 1500.0f;
                      const float bearing = a.size() > 2 ? std::stof(a[2]) : 0.0f;
                      sky_.forceStrike(dist, bearing, a.size() > 3 && a[3] == "hold");
-                     log::info("Blitz in {:.0f} m, Richtung {:.0f} Grad (im naechsten Bild)", dist, bearing);
+                     log::info("Blitz in {:.0f} m, Richtung {:.0f} Grad (sobald der Einschlagpunkt gefunden ist)", dist, bearing);
                  });
     c.addCommand("portal", "portal [x y z [richtung] | off]", "Portalblick: Zustand; mit Ort (m) zeigt der naechste Schrein diesen statt seines Ziels (Tests)",
                  [this](const Args& a) {
@@ -157,6 +162,11 @@ void Game::registerCommands() {
                      }
                      log::info("Portal: {} -> {}, offen {:.0f} %{}", v.from.empty() ? "-" : v.from, v.to.empty() ? "-" : v.to, 100.0f * v.open,
                                v.pending.valid() ? ", Gelaende wird gelesen" : "");
+                     if (v.scene && v.scene->shown()) {
+                         const auto s = v.scene->stats();
+                         log::info("Portalszene: {} Chunks, {} offen, {} ohne GPU-Speicher, {:.1f} MB Bricks", s.chunks, s.open, s.refused,
+                                   static_cast<double>(s.bricks) * sizeof(Brick) / 1048576.0);
+                     }
                  });
     c.addCommand("bubbles", "bubbles [breath|plunge] [alter_s]", "Blasenquellen auflisten; breath/plunge: Atemzug oder Eintauchen vor der Kamera, so alt wie angegeben",
                  [this](const Args& a) {
@@ -573,8 +583,11 @@ void Game::registerCommands() {
     c.bindFloat("renderer.waterFx.caustics", "Lichtnetze unter Wasser: Staerke (0 = aus)", renderer_.caustics, 0.0f, 1.0f);
     c.bindFloat("renderer.waterFx.shafts", "Lichtstrahlen und Schatten im Wasser: Staerke (0 = aus)", waterShafts_, 0.0f, 1.0f);
     c.bindBool("renderer.portalView", "Blick durch offene Portalschreine (D-R24)", portalView_.enabled);
+    c.bindBool("renderer.portalVoxels", "Portalblick mit Voxeln am Ziel, sonst nur das Gelaende (D-R26)", portalView_.voxels);
+    c.bindFloat("renderer.portalCold", "Reif und Schneetreiben an Portalen in die Kaelte (0 = aus)", portalView_.cold, 0.0f, 1.0f);
     c.bindFloat("renderer.portalWarp", "Verzerrung der Portalreise festhalten (Tests; -1 = nach der Reise)", portalView_.warpTest, -1.0f, 1.0f);
     c.bindFloat("renderer.waterFx.bubbles", "Luftblasen unter Wasser: Haeufigkeit der Ketten vom Grund (0 = keine Blasen)", bubbles_.density, 0.0f, 3.0f);
+    c.bindFloat("renderer.waterFx.glimmer", "Schimmer des Wassers in Hoehlen (0 = aus)", caveGlimmer_, 0.0f, 5.0f);
     c.bindFloat("renderer.waterFx.specks", "Schwebeteilchen unter Wasser: Anteil der 0,5-m-Zellen (0 = aus)", waterSpecks_, 0.0f, 1.0f);
     c.bindFloat("renderer.waterFx.mist", "Wasserfall: Dichte des Gischtnebels am Fuss je m (0 = aus)", renderer_.mistDensity,
                 0.0f, 5.0f);
@@ -604,6 +617,8 @@ void Game::registerCommands() {
         c.bindFloat("mood.fireflies", "Gluehwuermchen: Staerke (0 = aus, D-W32)", placeMood_.params.fireflies, 0.0f, 5.0f);
         c.bindFloat("mood.mushrooms", "Leuchtpilze bei Nacht: Staerke (0 = aus, D-W33)", placeMood_.params.mushrooms, 0.0f, 20.0f);
         c.bindFloat("wind.terrain", "Wind im Gelaende: Grate, Windschatten, Taeler (0 = ueberall gleich, D-W34)", sky_.wind().terrain.params.strength, 0.0f, 1.0f);
+        c.bindFloat("wind.leaves", "Fallende Blaetter: Menge (0 = aus, D-W36)", sky_.leafFall.strength, 0.0f, 5.0f);
+        c.bindFloat("wind.leavesGround", "Laub, das in Boeen ueber den Boden fliegt (0 = aus, D-W36)", sky_.leafFall.ground, 0.0f, 5.0f);
         c.bindFloat("wind.snowDrift", "Schneetreiben am Boden bei starkem Wind (0 = aus, D-W34)", sky_.snowDriftStrength, 0.0f, 5.0f);
         c.bindFloat("clouds.banners", "Fahnenwolken hinter steilen Gipfeln: Staerke (0 = aus, D-W31)", mountainClouds_.params.banners, 0.0f, 5.0f);
         c.bindFloat("clouds.bands", "Wolkenbaender an Berghaengen: Staerke (0 = aus, D-W31)", mountainClouds_.params.bands, 0.0f, 5.0f);

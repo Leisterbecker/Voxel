@@ -66,6 +66,8 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
 - **E5** (D-U10): Tiefsee nach Grundtiefe: Kontinentalhang, Kaltwasserkorallenriff, Tiefseeebene, Schlotfelder an
   mittelozeanischen Rücken; Glasschwämme, Seelilien, Schwarze Raucher, Walskelett, Leuchtquallen (Biolumineszenz).
   Testszene `scenes/deep.json`.
+- D-U11: Die Tiefe wird ab 150 m dunkler, ab 900 m fast schwarz (Abyss-Medium); spärliche Leuchtwesen, Riesenasseln,
+  Asselspinnen, Dreifußfische. Bewegte Tiefseetiere: Wunsch an creatures.
 
 ## Etappen (vom Nutzer gewählt, 22.12.)
 

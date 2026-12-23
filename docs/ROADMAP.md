@@ -66,7 +66,9 @@
 - [x] Altes Licht und graue Wolken nach einem Uhrzeitsprung behoben (D-R22)
 - [x] Luftblasen unter Wasser und Eis von unten (D-R23)
 - [x] Portalschreine: Blick auf das Gelände am Ziel, Warp der Reise (D-R24)
-- [ ] Portalschreine: Live-Ansicht aus groben Ebenen, Reif und Schneetreiben am Rahmen (`docs/ideas/portalschreine.md`)
+- [x] Portalschreine: Reif, Schneeflocken und Bodennebel an Portalen in die Kälte (D-R25)
+- [x] Portalschreine: Live-Ansicht des Ziels als Voxel, auch in Höhlen (D-R26)
+- [ ] Portalschreine: Ziele unter Wasser, Umbauten des Spielers und Tiere in der Live-Ansicht
 - [ ] Unterwassersicht weiter: Tropfen nach dem Auftauchen, Tiefe und Biolumineszenz (`docs/UNDERWATER.md`)
 - [ ] Wind in Sträuchern/Laub (Vegetations-Instanzen, Rendering + Welt) und Wegdrücken beim Durchlaufen
       (Interaktionskarte, Wetter), animiertes Wasser, Wasserfälle
@@ -105,8 +107,8 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       (b) Auflösung – Höhe je 0,1-m-Spalte auf der GPU, Phänologie und Laubmenge grob (je 8-m-Zelle, Karte von weather);
       (c) Kronenfarbe – die Niederschlagskarte (D-W5) schreibt beim Abwärtsstrahl das Material der ersten Pflanzendecke
       mit. Braucht von weather: Laubmenge/-alter je Zelle.
-5. - [ ] **Fallende Blätter**: Partikel nach dem TAA wie Schneeflocken, Dichte aus Laubfallrate und Pflanzendecke, Farbe
-      aus dem Kronenmaterial, Drift mit dem Windfeld.
+5. - [x] **Fallende Blätter**: Partikel nach dem TAA wie Schneeflocken, Dichte aus Laubfallrate und Kronenkarte, Farbe
+      aus dem Kronenmaterial, Drift mit dem Windfeld; Laub am Boden fliegt in Böen mit (D-W36).
 - [x] Laub und Laubfarben nach der Phänologie je Höhe statt einer Jahresphase (D-R13, nach D-W17).
 - [x] Gras nach der Phänologie: Frühjahrsgrün mit dem Austrieb, braun in Winterruhe und Trockenheit (D-R14).
 Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen, Messung auf der RTX, Bloom.
@@ -167,7 +169,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
 - [x] Blitze mit Ort: Kanal mit Verzweigung am Himmel, Wolken leuchten über dem Einschlag, Blitzlicht mit Schatten in
       der Szene, Donner mit echter Entfernung und Richtung (D-W6)
 - [x] Regenringe auf Wasser und Pfützen, Spritzer (D-W11); Schnee, der sich aufbaut bzw. taut (D-W9/D-W10)
-- [ ] Einschläge in hohe Punkte (Bäume, Türme)
+- [x] Einschläge in hohe Punkte (Bäume, Türme, Gipfel), Funken; Hagel in der Luft, am Boden und als Klang (D-W35)
 - [x] Wettersimulation: Jahreszeiten, Wetterlagen nach Jahreszeit mit Frontübergängen, Temperatur/Feuchte,
       Regen oder Schnee nach Temperatur, Morgennebel, Nässe und Schneedecke über die Zeit, Schneegrenze (D-W9)
 - [x] Schneehöhe in m (wächst bei Dauerschnee, setzt sich, taut), Spuren mit Rand, Bremsen im tiefen Schnee (D-W10)
@@ -421,10 +423,11 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Der Schlund: zwei gigantische Löcher mit sieben Zonen, Wendelpfad und eigener Luft (D-H11, Wunsch des Nutzers)
 - [x] Hängender Bewuchs in Höhlen und an Bäumen (D-H12, Wunsch des Nutzers)
 - [ ] Schlund: Tiere und Klänge je Zone, Gefahren nach Tiefe
-- [ ] Untergrundseen und Höhlenflüsse mit Wasser; Lava trifft Wasser; Hitze und Schaden (braucht Lebenspunkte)
+- [ ] Lava trifft Wasser; Hitze und Schaden (braucht Lebenspunkte)
 - [x] Eingänge über Wasser: Bachschwinden und Schlucklöcher mit Höhlenbach, Wasserfällen und Höhlensee, Seegrotten,
       Unterwasserhöhlen mit Luftkammer (D-H3, Wunsch des Nutzers)
 - [x] Spuren und kleine Orte: Lager, letzte Rast, Höhlenmalerei, Fossilien, Wegzeichen … (D-H13, Wunsch des Nutzers)
+- [x] Untergrundseen und Höhlenflüsse mit Inseln, Wasserfällen, Eisseen und Spiegelung (D-H14, Wunsch des Nutzers)
 - [ ] Orte und Bauwerke unter der Erde: Orte, Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)

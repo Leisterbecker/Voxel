@@ -147,7 +147,9 @@ inline WorldGenerator::CavePick WorldGenerator::pickIn(CavePick k, const CaveReg
         k.biome = regionBiome(r, k.shape.layer, surfaceBiome, step);
     }
     const UndergroundBiome& u = underground_[k.biome];
-    if (u.liquid != AIR) k.liquidY = r.lavaY;
+    if (u.liquid != AIR) {
+        if (r.pool != pools_.water || r.pool == AIR) k.liquidY = r.lavaY, k.liquid = u.liquid;
+    } else if (r.pool != AIR && r.pool == pools_.water) k.liquidY = r.lavaY, k.liquid = r.pool, k.frozen = pools_.frozen[static_cast<size_t>(k.biome)] != 0, k.look = r.look;
     return k;
 }
 
@@ -229,12 +231,14 @@ inline MaterialId WorldGenerator::carveCave(const CaveNoise& c, int x, int y, in
     if (caveCarved(ch, cl, ta, tb, depth, k.shape, ubiome, form)) {
         if (wy < k.liquidY + LAVA_FREEBOARD || c.streamCount > 0) {
             const dvec3 p = dvec3(c.origin) + (dvec3(x, y, z) + 0.5) * static_cast<double>(c.step);
+            if (c.linkCount > 0)
+                if (const int passage = lakePassage(c.links.data(), static_cast<size_t>(c.linkCount), k, p); passage != 0) return passage > 0 ? AIR : m;
             if (wy < k.liquidY + LAVA_FREEBOARD && lavaBank(c.regions.data(), c.regionCount, *region, (p + dvec3(ua, 0.5f * uc, ub) * static_cast<double>(regionWarp_)) / regionSize_, p)) return m;
             for (int i = 0; i < c.streamCount; ++i)
-                if (lavaStream(*c.streams[i], p) > 0.0f) return lavaDefault_;
+                if (lavaStream(*c.streams[i], p) > 0.0f) return c.streams[i]->type == CaveForm::Type::Canyon ? pools_.water : lavaDefault_;
         }
         m = AIR;
-        if (ubiome.liquid != AIR && wy < k.liquidY) m = ubiome.liquid;
+        if (k.liquid != AIR && wy < k.liquidY) m = k.frozen && wy >= k.liquidY - 3.0f ? pools_.ice : k.liquid;
     }
     return m;
 }

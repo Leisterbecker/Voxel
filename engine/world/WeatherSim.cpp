@@ -92,6 +92,8 @@ void WeatherSim::load(const nlohmann::json& j, const std::vector<WeatherPreset>&
     if (j.contains("ground")) {
         const auto& g = j.at("ground");
         wetRate_ = g.value("wetRate", wetRate_);
+        hailRate_ = g.value("hailRate", hailRate_);
+        hailMelt_ = g.value("hailMelt", hailMelt_);
         dryRate_ = g.value("dryRate", dryRate_);
         snowRate_ = g.value("snowRate", snowRate_);
         meltRate_ = g.value("meltRate", meltRate_);
@@ -372,6 +374,12 @@ AtmosphereState WeatherSim::air(double t, double shiftHours) {
     s.rain = precipitation * (1.0f - snowShare);
     s.snow = precipitation * snowShare;
     s.storm *= 1.0f - snowShare;
+    // Hail (D-W35): short bursts at the height of a thunderstorm. The updraft must be strong (warm season), but in the
+    // tropics the stones melt on their way down.
+    const float core = smoothstepf(0.35f, 0.6f, s.storm) * smoothstepf(0.45f, 0.8f, precipitation);
+    s.hail = core * smoothstepf(hailGate_.x, hailGate_.y, noise1(ts / hailHours_, seg.seed ^ 0x4A11u)) *
+             smoothstepf(11.0f, 15.0f, seasonTemp) * (1.0f - smoothstepf(27.0f, 31.0f, seasonTemp)) *
+             (0.2f + 0.8f * smoothstepf(18.0f, 30.0f, std::abs(climate_.latitude)));
 
     // Radiation fog (D-W24): on clear, calm, humid nights the ground cools, cold air drains into the valleys and fog
     // fills them until sunrise; the sun dissolves it within a few hours. Long nights (autumn) make more of it.
@@ -468,6 +476,8 @@ void WeatherSim::stepGround(double t, double dtHours, float groundAltitude) {
                          (1.2f - a.humidity) * (1.0f - 0.5f * a.cloudCover);
     wet_ = std::clamp(wet_ + a.rain * wetRate_ * dt + melt * 2.0f - drying * (1.0f - 0.8f * snow_),
                       0.0f, 1.0f);
+    // Hailstones whiten the ground within minutes and melt within an hour or two.
+    hailCover_ = std::clamp(hailCover_ + a.hail * hailRate_ * dt - (0.1f + hailMelt_ * std::max(temp, 0.0f)) * dt, 0.0f, 1.0f);
     tAvg_ += (a.temperature - tAvg_) * (1.0f - std::exp(-dt / memoryHours_));
     // Drought (D-W17): dry ground on warm days, remembered for days (rain resets it quickly through the wetness).
     const float dryness = (1.0f - smoothstepf(0.05f, 0.4f, wet_)) * smoothstepf(12.0f, 24.0f, temp) * (1.0f - snow_);
@@ -483,6 +493,7 @@ void WeatherSim::advance(double t, float groundAltitude) {
         const double spin = 3.0 * std::max(memoryHours_, droughtHours_);
         wet_ = 0.0f;
         snow_ = 0.0f;
+        hailCover_ = 0.0f;
         depth_ = 0.0f;
         highSnow_ = 0.0f;
         drought_ = 0.0f;
@@ -499,6 +510,7 @@ void WeatherSim::advance(double t, float groundAltitude) {
     state_ = air(t, frontShiftHours(observer_));
     state_.wetness = wet_;
     state_.snowCover = snow_;
+    state_.hailCover = hailCover_;
     state_.snowDepth = depth_;
     state_.ice = frost_.at(frost_.ice, groundAltitude);
     state_.frost = frost_.at(frost_.frost, groundAltitude);

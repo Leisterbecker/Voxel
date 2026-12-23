@@ -753,27 +753,7 @@ float voxelAO(int L, ivec3 v, ivec3 n, vec3 hitPosL) {
     return 1.0 - occ * 0.2;
 }
 
-// Colors over the year (D-R11): up to 4 keys per material (rgb, phase; phase < 0 = unused), cyclic, smooth between
-// neighboring keys. Materials without keys keep their color.
-// The buffer (binding 31) is declared in common.glsl, together with the foliage window (D-R12).
-vec3 seasonColor(uint m, vec3 base, float p) {
-    if (float(m) >= U.season.y) return base;
-    uint o = m * SEASON_STRIDE;
-    vec4 k[4] = vec4[](seasonKeys[o], seasonKeys[o + 1u], seasonKeys[o + 2u], seasonKeys[o + 3u]);
-    if (k[0].w < 0.0) return base;
-    int n = 1;
-    for (int i = 1; i < 4; ++i) if (k[i].w >= 0.0) n = i + 1;
-    // The last key at or before p (cyclic) and the one after it.
-    int a = n - 1;
-    for (int i = 0; i < n; ++i) if (k[i].w <= p) a = i;
-    int b = (a + 1) % n;
-    float span = k[b].w - k[a].w;
-    if (span <= 0.0) span += 1.0;
-    float x = p - k[a].w;
-    if (x < 0.0) x += 1.0;
-    return mix(k[a].rgb, k[b].rgb, smoothstep(0.0, 1.0, clamp(x / max(span, 1e-4), 0.0, 1.0)));
-}
-
+#include "seasoncolor.glsl"
 #include "lava.glsl"
 
 vec3 materialAlbedo(uint m, ivec3 absVoxel, vec3 worldMeters) {
@@ -1040,6 +1020,7 @@ vec3 bounceRadiance(vec3 ro, vec3 n0, vec3 dir, int level) {
     albedo = litterAlbedo(albedo, g.mat, worldM, n, 1e3); // leaf litter (D-R15), mean color only
     uint flags = materialFlags(g.mat);
     albedo = weatherAlbedo(albedo, surfaceWeather(worldM, n, flags, U.camPos.w * s), flags);
+    albedo = hailGround(albedo, worldM, n, flags, 1e3, 0.0);
     float ndl = max(dot(n, U.sunDir.xyz), 0.0);
     vec3 sun = vec3(0.0);
     if (ndl > 0.0) sun = U.sunColor.rgb * U.sunDir.w * ndl * sunShadow(p + n * (0.02 * s), g.level, sample2(3u));

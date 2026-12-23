@@ -182,3 +182,16 @@ Anemonen, Glasschwämme mit leuchtendem Rand, die Mündungen der Raucher – emi
 Testszene `scenes/deep.json`; Werkzeuge `ridgefind.cpp` (Rücken nahe dem Start), `sealine.cpp`/`seanear.cpp` mit Tiefe.
 Offen: Augenanpassung unter Wasser nach Lichtquellen (rendering, Stufe 8 in `docs/UNDERWATER.md`); Atolle und
 Barriereriffe brauchen Inseln bzw. Seeberge bis an den Spiegel (worldgen); Canyons im Hang (Absenken unter den Grund).
+
+## D-U11 – Die Tiefe wird schwarz: Abyss-Medium, spärliches Leuchten, unheimliche Bodenfauna
+Wunsch des Nutzers (23.12.): Die tiefsten Tiefen sollen nahezu schwarz sein und beklemmend wirken, mit vereinzelten
+Leuchtwesen und Pflanzen und gruseliger Fauna. Umsetzung bei underwater:
+**Abyss-Medium**: `waterAt` blendet das Medium des Meeres mit der Grundtiefe in ein fast schwarzes Medium über
+(`media.abyss`: `medium` `abyss`, von `from` 150 m bis `to` 900 m) – hohe Absorption, fast keine Streuung: kein
+Wassernebel, der die Szene aufhellt, Leuchtendes verschwindet nach wenigen Metern. Der Übergang folgt der Tiefe, nicht der
+Charaktergrenze, damit beim Abtauchen nichts springt. **Spärlich**: Auf der Tiefseeebene stehen Leuchtwesen, Glasschwämme
+und Seelilien nur noch vereinzelt (Dichten 0,008–0,012 je 1,1-m-Zelle, in Gruppen). **Bodenfauna als Modelle** (Tiere, die
+von Natur aus stillhalten; `UnderwaterDeep.cpp`): Riesenasseln mit schwach rot glimmenden Augen (`eye_glow`), Asselspinnen
+auf langen Beinen, Dreifußfische auf ihren Flossenstrahlen. Bewegte Tiefseetiere (Anglerfisch mit Leuchtköder, Viperfisch,
+Riesenkalmar) sind Sache von creatures – Wunsch im Status-Issue. Ob die Augenanpassung die Dunkelheit wieder aufhellt
+(Belichtung am Anschlag 3,5), entscheidet rendering; mit dem Abyss-Medium bleibt das Bild trotzdem fast schwarz.

@@ -63,16 +63,21 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     vec4 waterAbsorb;    // light absorbed per meter; w: strength of the caustics (D-R20)
     vec4 waterScatter;   // light scattered per meter; w: share of cells with a drifting speck (D-R20)
     vec4 bubbleInfo;     // D-R23: x: columns of bubbles listed, y: MAT_FREEZES / MAT_FLOWS flags of the water above the
-                         //    camera, z: share of the daylight that comes through its ice and snow (1 = open water)
+                         //    camera, z: share of the daylight that comes through its ice and snow (1 = open water),
+                         //    w: glimmer of the water in caves (D-H14)
     vec4 bubbles[48];    // 3 per column (bubbles.glsl): xyz foot (relative), w height to the surface (m) | first and last
                          //    emission (s), bubbles per second and lane, spread (m) | radius (m), rise (m/s), seed, kind (0 steady, 1 chains, 2 white water)
-    vec4 portalInfo;     // active portal (D-R24): x: 0 = none, 1 = only a veil of light, 2 = view of its target, y: how far it is
+    vec4 portalInfo;     // active portal (D-R24): x: 0 = none, 1 = only a veil of light, 2 = view of its target, 3 = the same in a cave, y: how far it is
                          //    open 0..1, z: 1 = round arch on top, w: strength of the warp while travelling 0..1
-    vec4 portalPos;      // xyz: middle of the opening (relative)
+    vec4 portalPos;      // xyz: middle of the opening (relative), w: cold air coming through 0..1 (D-R25)
     vec4 portalAxis;     // xy: horizontal direction (x/z) its front faces, zw: half width and height (level-0 units)
     vec4 portalMap;      // xy: cos, sin of the turn into the target's directions, z: middle of the opening above the ground
                          //    there (m), w: snow line above that ground (m)
     vec4 portalGrid;     // corners of the fine (xy) and coarse (zw) height field relative to the target (m)
+    ivec4 portalOrigin;  // place behind the portal as voxels (PortalScene, D-R26): xyz: its origin (low 32 bits, level-0
+                         // voxels), w: its first slot in the grid buffer (0 = none)
+    ivec4 portalBox[6];  // xyz: min chunk of its box per level, relative to that origin
+    vec4 portalPlace;    // xyz: ground at the target portal relative to that origin (level-0 voxels)
     vec4 chasm;          // chasm near the camera (chasm.glsl, D-H11): xyz: centre of its rim relative to the camera (m),
                          // w: radius (m, 0 = none)
     vec4 chasmAir;       // x: density of the wisps in it (1/m), y: its depth (m)

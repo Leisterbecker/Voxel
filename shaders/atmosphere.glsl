@@ -96,6 +96,15 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 windHere;         // xy: mean wind at the camera (m/s, x/z), zw: wind of the first and of full blowing snow
     vec4 snowDrift;        // blowing snow: xy: distance it has run (m, x/z), z: strength, w: height of the layer (m)
     uvec4 windPoints[36];  // 12 x 12 local mean winds, two half floats each (TerrainWind::packed)
+    // Hail and struck trees (D-W35), see hail.glsl.
+    vec4 hailOffset;       // xyz: offset of the particle field (cells), w: range (m)
+    vec4 hail;             // x: stones per cell 0..1, y: cover of open ground 0..1, z: radius (m), w: fall speed (m/s)
+    vec4 struck;           // x: seconds since the bolt, y: sparks 0..1, z: cell of the hail field (m), w: share of the wind
+    // Falling leaves (D-W36), see leaves.glsl.
+    vec4 leafOffset;       // xyz: offset of the moving grid (cells), w: share of its cells that can hold a leaf (0 = none)
+    vec4 leafLook;         // x: cell (m), y: leaf size (m), z: range (m), w: strength (0 = off)
+    vec4 leafSpeed;        // x: fall speed (m/s), y: share of the wind they take up, z: leaves on the ground can fly 0..1
+    vec4 leafRun;          // xy: distance (m) the leaves on the ground have run
 } A;
 const int FRONT_SIZE = 64; // FrontProfile::SIZE
 const int PHENO_BANDS = 8; // PhenologyProfile::SIZE
@@ -767,6 +776,10 @@ vec2 boltOffset(float s, float seed) {
     vec2 c = vec2(valueNoise2(vec2(s / 6.0, seed + 3.0)), valueNoise2(vec2(s / 6.0, seed + 29.0))) - 0.5;
     return a * 260.0 + b * 40.0 + c * 6.0;
 }
+// Distance (m) along `rd` to the bolt's vertical axis; negative behind the camera.
+float boltDistance(vec3 rd) {
+    return dot(A.lightning.xz, rd.xz) / max(dot(rd.xz, rd.xz), 1e-6);
+}
 
 // Radiance of the latest lightning bolt along `rd` (sky pixels; terrain in front hides it). The channel runs from
 // the cloud base down to its foot with one branch; it is a few meters wide, so far away it is thinner than a pixel:
@@ -782,30 +795,32 @@ vec3 lightningBolt(vec3 rd, vec3 camW) {
     float y = camW.y + rd.y * t;
     float top = A.lightningShape.x, bottom = A.lightningShape.y;
     float s = y - bottom, len = top - bottom;
-    if (s < -20.0 || s > len + 50.0) return vec3(0.0);
+    if (s < -1.0 || s > len + 50.0) return vec3(0.0);
     float seed = A.lightningShape.z;
     vec2 u = rd.xz / sqrt(hl2); // horizontal view direction
     float pixel = t * 2.0 * U.camForward.w / float(max(U.flags.w, 1u));
-    float core = 2.5;
+    // Far away the channel stands for the light it spreads in the rain around it; close by it is a thin, sharp line.
+    float core = clamp(t / 400.0, 0.1, 1.0) * 2.5;
     float width = max(core, pixel);
     // Main channel.
     // Sideways distance of the channel from the view line (its offset along the view does not matter).
-    vec2 c = foot + boltOffset(s, seed);
+    vec2 root = boltOffset(0.0, seed); // the channel ends exactly at the foot (D-W35)
+    vec2 c = foot + boltOffset(s, seed) - root;
     float dist = abs(c.x * u.y - c.y * u.x);
-    float along = smoothstep(-20.0, 0.0, s) * (1.0 - smoothstep(len, len + 50.0, s));
+    float along = smoothstep(-1.0, 0.5, s) * (1.0 - smoothstep(len, len + 50.0, s));
     float k = exp(-(dist / width) * (dist / width)) * core / width;
     // One branch: leaves the channel at 55-75 % of its height and ends in the air.
     float b0 = len * (0.55 + 0.2 * valueNoise2(vec2(seed, 5.0)));
     if (s < b0 && s > b0 - len * 0.35) {
         float down = b0 - s;
         vec2 dir = normalize(vec2(valueNoise2(vec2(seed, 9.0)), valueNoise2(vec2(seed, 13.0))) - 0.5 + 1e-3);
-        vec2 branch = foot + boltOffset(b0, seed) + dir * down * 0.7 + boltOffset(s, seed + 77.0) * 0.3;
+        vec2 branch = foot + boltOffset(b0, seed) - root + dir * down * 0.7 + (boltOffset(s, seed + 77.0) - boltOffset(b0, seed + 77.0)) * 0.3;
         float db = abs(branch.x * u.y - branch.y * u.x);
         float fadeB = 1.0 - down / (len * 0.35);
         k += exp(-(db / width) * (db / width)) * core / width * 0.5 * fadeB;
     }
     // Glow of the air around the channel: a narrow halo and a faint wide one.
-    float glow = exp(-dist / 10.0) * 3.0 + exp(-dist / 120.0) * 0.2;
+    float glow = exp(-dist / (4.0 * core)) * 3.0 + exp(-dist / 120.0) * 0.2;
     return LIGHTNING_COLOR * flash * along * (k * 40000.0 + glow);
 }
 
@@ -1079,6 +1094,8 @@ vec3 applyRainbow(vec3 col, vec3 rd, float t1, ivec2 px) {
         lit += T * (1.0 - stepT) * cloudShadow(p);
         T *= stepT;
     }
+    // Moonbow: the eye sees no colors in such weak light.
+    bow = mix(bow, vec3(dot(bow, vec3(0.2126, 0.7152, 0.0722))), 0.85 * A.storm.w) * (1.0 - 0.4 * A.storm.w);
     return col + U.sunColor.rgb * bow * (lit * A.optics.x);
 }
 

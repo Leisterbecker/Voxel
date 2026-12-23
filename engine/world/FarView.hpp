@@ -13,13 +13,14 @@ class WorldGenerator;
 struct FarView {
     static constexpr int NEAR = 160, FAR = 128;             // cells along an edge; must match portal.glsl
     static constexpr float NEAR_CELL = 4.0f, FAR_CELL = 96.0f; // m
-    enum class Kind { Land, Veiled }; // Veiled: under water or in a cave, no view of the land
+    enum class Kind { Land, Cave, Water }; // Cave: under the ground, Water: under water; no view of the land there
 
     dvec3 place{0.0};      // m: the place, all heights are relative to its altitude
     Kind kind = Kind::Land;
     vec2 nearCorner{0.0f}; // m, relative to the place: cell (0, 0) of the grids
     vec2 farCorner{0.0f};
     vec3 landColor{0.2f};  // mean color of the ground nearby (linear), for the far grid
+    float temperature = 10.0f; // deg C at the place, mean of this time of the year
     float snowLine = 1e6f; // m above the place: snow lies above it at this time of the year
     // Two words per cell: height (float bits, m, water surface on water), color (sRGB-like rgb8 of the linear color's square
     // root; a: height of the woods in dm, 255 = water). First the near grid, then the far one.

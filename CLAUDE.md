@@ -42,7 +42,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Testszene `scenes/cave_rooms.json`), CaveForms (15 platzierte Raumformen und Verbindungsgänge, `forms`, D-H6; leuchtender Himmel in manchen Hallen, `forms.skies`, D-H7,
                  Testszene `scenes/cave_forms.json`), Chasm (Der Schlund: zwei gigantische Löcher, Zonen, Wendelpfad, `chasm`, Luft in `chasm.glsl`, D-H11,
                  Testszene `scenes/chasm.json`), CavePlaces (Spuren und kleine Orte: Lager, Malerei, Fossilien …, `places`, Modelle in CaveModels, D-H13,
-                 Testszene `scenes/cave_places.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
+                 Testszene `scenes/cave_places.json`), CaveWater (Untergrundseen, Höhlenflüsse, Eisseen, `water`, Grund `lakeGround`, trockene Gänge `lakePassage`, D-H14,
+                 Testszene `scenes/cave_lakes.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
                  kalten Fenstern, `belt`, `beltAt`/`layerDepth`, D-H9, Testszene `scenes/cave_climates.json`; flüssige Lava mit Seen, Strömen, Fällen, `belt.lava`, D-H10), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
                  Underwater (alles unter dem Wasserspiegel: Grund, Unterwasserbiome, Flora, Fundorte; D-U1,
                  `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`; Schaar/Halde D-U2, Seecharaktere D-U3,
@@ -80,7 +81,8 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
-                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl
+                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, portalscene.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl,
+                 seasoncolor.glsl, leaves.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -248,7 +250,9 @@ assets/          JSON-Daten (siehe README)
   Funktion der Zeit; `U.bubbleInfo.z` = Tageslicht durch das Eis über der Kamera; Befehl `bubbles`, `renderer.waterFx.bubbles`, Szene `scenes/diving.json`.
 * Portalblick (D-R24, `engine/world/FarView.*`, `shaders/portal.glsl`, `game/PortalView.cpp`): Gelände am Ziel des nächsten Schreins als
   Höhenfeld (Binding 34), Fenster im Primärstrahl, Warp der Reise in `taa.comp` (`portalwarp.glsl`); Befehl `portal x y z [richtung]`,
-  `renderer.portalView`/`portalWarp`, Szene `scenes/portal.json`.
+  `renderer.portalView`/`portalWarp`, Szene `scenes/portal.json`. Ziel im Frost: Reif am Rahmen (`portalFrostAt`), Flocken und
+  Bodennebel (`portalcold.glsl`), `renderer.portalCold` (D-R25). Live-Ansicht (D-R26, `engine/world/PortalScene.*`, `portalscene.glsl`): fester
+  Ausschnitt des Ziels in 6 Ebenen in den Puffern der Welt, dahinter das Höhenfeld; Befehl `portal` zeigt den Speicher, `renderer.portalVoxels`.
 * Uhrzeitsprung (D-R22): `U.prevCamPos.w` = Höchstzahl gemittelter Lichtbilder (0 = keine History), sinkt mit der Bewegung der
   Sonne je Bild; bei großem Sprung zeichnet `Sky::update` die Wolkenkarte neu, `waitload` wartet darauf.
 * Farben über das Jahr (D-R11): `materials.json` → `"seasons"` (Kurven, bis 4 Stützstellen, `ref` für Varianten) und
@@ -300,11 +304,18 @@ assets/          JSON-Daten (siehe README)
   `--features-off weather` schaltet alles ab.
 * Blitze (D-W6): `Sky` legt Einschläge um den Spieler (`Sky::strike()`), Kanal in `skyColor`, Blitzlicht in
   `shadeHit`, Donner mit Entfernung/Richtung über `WeatherEnvironment`. Test: `--exec "strike 800 0 hold"`.
+  Einschlagpunkt (D-W35, `engine/world/StrikeSite.*`): höchster Gipfel, Baum oder Turm, vorab per Job gesucht; `strike last` nennt ihn.
+* Hagel (D-W35, `shaders/hail.glsl`, `hailGround` in weather.glsl): Felder `hail` (Luft) und `hailCover` (Körner am Boden), kurze Schübe in
+  Gewittern der warmen Jahreszeit (`WeatherSim`), Klang `rain.hail`. Test: `--weather hail`; `--weather-test` druckt Hageltage. Neue
+  Niederschlagsteilchen: `Falling` + `particleField` (weather.glsl).
 * Wind (D-W7): `WindField::at` (CPU, `engine/world/Wind.*`, über `Sky::wind()`) und `windAt` (weather.glsl) liefern
   dasselbe Windfeld mit ziehenden Böen; Debug-Ansicht 8, Befehl `wind [x z]`, Parameter `atmosphere.json` → `wind`.
   Gelände (D-W34, `engine/world/TerrainWind.*`): Grate schneller, Lee ruhig, Täler lenken; `mean()` = Region, `localMean(p)` =
   am Ort (`windMeanAt` im Shader), `wind.terrain 0` = aus. Schneetreiben am Boden `shaders/snowdrift.glsl`, `wind.snowDrift`; Test:
   `--pos -1520,267.7,1460 --look -70,-7 --hour 17.5`, `weather.snowDepth 0.2`, `weather.windSpeed 15`, `weather.temperature -5`.
+* Fallende Blätter (D-W36, `shaders/leaves.glsl`, `atmosphere.json` → `leafFall`): im Herbst (Phänologie) und bei Sturm, nur unter und hinter
+  Laubkronen; die Kronenkarte (D-R15) trägt dafür auch die Höhe der Krone (`crownOver`). `wind.leaves`, `wind.leavesGround` (0 = aus).
+  Test: `renderer.phenology 2`, `weather day 32`, `--pos -389,266,-1862 --look 0,-24`, `weather.windSpeed 13`.
 * Interaktion (D-W8): Körper am Boden (`CharacterBody`) drücken Pflanzen weg; Karte `interaction.comp` (Binding 26),
   Leser `interactionAt(worldM)` → xy Auslenkung (m), z niedergetreten; in Debug-Ansicht 8 grün/weiß.
 * Wettersimulation (D-W9, `engine/world/WeatherSim.*`, `weather.json` → `simulation`): Jahreszeiten, Wetterlagen,
@@ -412,7 +423,7 @@ Umschaltungen, Lücken im Sichtbereich und GPU-Speicher (Budget nur verbucht).
 Screenshots warten auf die Lichtakkumulation (`renderer.screenshotAccumulateFrames`, für schnelle Tests klein setzen).
 Profiling: GPU-ms je Pass im F1-Fenster und in den Log-Zeilen von `--screenshot`/`--capture-every`;
 `--features-off shadows,ao,indirect,water,temporal,exposure,volumetric,weather` schaltet Teile ab, um Kosten aufzuschlüsseln.
-Wetter und Tageszeit für Testbilder: `--weather clear|hazy|morningMist|fog|overcast|rain|showers|storm|snow|frost`, `--hour h`;
+Wetter und Tageszeit für Testbilder: `--weather clear|hazy|morningMist|fog|overcast|rain|showers|storm|hail|snow|frost`, `--hour h`;
 volumetrisches Licht `--volumetric 0-3` (aus / 4 / 8 / 16 Proben).
 Mit `--validation` `renderer.stagingMB` klein setzen (z. B. 2): Die Validierung prüft Kopierregionen quadratisch
 und hängt sonst beim Laden minutenlang.

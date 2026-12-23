@@ -132,6 +132,7 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     o.bare = 1.0 - max(sw.snow, 0.7 * sw.frost);
     o.solid = mix(1.0, o.solid, o.bare);
     o.albedo = weatherAlbedo(o.albedo, sw, flags);
+    if (under <= 0.0) o.albedo = hailGround(o.albedo, worldMeters, n, flags, footprint, sw.snow); // D-W35
     o.light = sun + indirect;
     vec3 dewGlint = vec3(0.0);
     if (under > 0.0 && ndl > 0.0) { // sunlight focused by the waves (D-R20), applied in composite.comp
@@ -204,6 +205,10 @@ vec3 shadeInstance(InstanceHit ih, vec3 ro, vec3 rd, out vec3 albedo) {
     uint id = uint(voxelInstances[ih.index].boxMax.w + 0.5);
     ivec3 colorKey = ih.voxel + ivec3(int(id * 7919u % 100003u), int(id * 104729u % 100019u), 0);
     albedo = materialAlbedo(ih.mat, colorKey, ih.modelPos * U.camPos.w);
+    if (U.portalPos.w > 0.0 && materials[ih.mat].params.x <= 0.0) { // rime on what stands in the draught of a portal (D-R25)
+        float rime = portalFrostAt((p + vec3(U.origin.xyz)) * U.camPos.w);
+        albedo = mix(albedo, vec3(0.78, 0.84, 0.9), clamp(rime * (n.y > 0.5 ? 1.2 : 0.35 + 0.75 * hashF(colorKey)), 0.0, 0.92));
+    }
     vec3 off = p + n * 0.05;
     float ndl = max(dot(n, U.sunDir.xyz), 0.0);
     float sunVis = 0.0;
@@ -236,6 +241,18 @@ vec3 shadeInstance(InstanceHit ih, vec3 ro, vec3 rd, out vec3 albedo) {
         direct += albedo * U.lantern.rgb * atten * (0.15 + 0.85 * max(dot(n, toL / max(length(toL), 1e-4)), 0.0));
     }
     return direct;
+}
+
+// Mirror image in cave water (D-H14): what glows by itself and the light of the lantern, that is all one sees there.
+vec3 mirrorLight(Hit g, vec3 p) {
+    vec3 albedo = materialAlbedo(g.mat, g.voxel + U.origin.xyz / (1 << g.level), (p + vec3(U.origin.xyz)) * U.camPos.w);
+    float light = materials[g.mat].params.x * ((uint(materials[g.mat].params.y) & MAT_MOLTEN) != 0u ? LAVA_SEEN : 1.0), lamp = 0.0;
+    if ((U.flags.x & FEATURE_LANTERN) != 0u) {
+        float d = distance(p, U.camPos.xyz) * U.camPos.w, r2 = U.lantern.w * U.lantern.w;
+        lamp = r2 / (r2 + d * d);
+        lamp *= lamp * 0.5;
+    }
+    return albedo * (light + U.lantern.rgb * lamp);
 }
 
 // gLight.a: AO factor (>= 0) when the indirect sample is still to be added by the temporal pass, -1 when `light`
@@ -301,7 +318,9 @@ void main() {
         if (ih.hit) gate.hit = false;
     }
     if (gate.hit) { // lit by itself, no history of light
-        writeOutputs(vec4(ro + rd * gate.t, GPOS_INSTANCE), vec3(0.0), gate.t, portalShade(gate, rd), vec3(0.0));
+        // For the reprojection the place behind lies as deep as it looks, straight on through the opening.
+        vec3 seen = portalShade(gate, rd);
+        writeOutputs(vec4(ro + rd * (gate.t + gPortalDepth), GPOS_INSTANCE), vec3(0.0), gate.t, seen, vec3(0.0));
         return;
     }
     if (U.instances.x > 0.5) {
@@ -379,6 +398,7 @@ void main() {
         float surfaceShare = 1.0; // of the light that crosses the surface
         float ice = 0.0, iceDepth = 50.0;
         bool underIce = false;
+        vec3 mirrored = vec3(0.0);
         if (fromBelow) {
             // The surface from below (D-R19): inside a cone of 97 degrees the world above, bent (Snell's window); outside of
             // it the surface mirrors the water and its bottom. composite.comp adds the water in front.
@@ -396,10 +416,22 @@ void main() {
         // starts in the shallows, so the depth tells whether it is closed (D-R23).
         bool thin = ice > 0.0 && ice < 0.85 * A.frostRange.z;
         if (fromBelow ? thin : U.water.z < 0.5) {
-            Hit probe = traceRay(surf.xyz + vec3(0.0, fromBelow ? -0.01 : 0.01, 0.0), normalize(vec3(0.05, fromBelow ? -1.0 : 1.0, 0.03)), 0.0,
-                                 fromBelow ? 2.0 / U.camPos.w : 3000.0, h.level, MAT_LIQUID);
-            if (!fromBelow) gWaterDay = probe.hit ? 0.0 : 1.0;
-            else iceDepth = probe.hit ? probe.t * U.camPos.w : 50.0;
+            // Second round, for water in a cave: what its surface mirrors (D-H14). A loop, each inlined traceRay costs compile time.
+            for (int i = 0; i < 2; ++i) {
+                vec3 o = surf.xyz + vec3(0.0, fromBelow ? -0.01 : 0.01, 0.0);
+                vec3 d = i == 0 ? normalize(vec3(0.05, fromBelow ? -1.0 : 1.0, 0.03)) : reflect(rd, n);
+                Hit probe = traceRay(o, d, 0.0, fromBelow ? 2.0 / U.camPos.w : 3000.0, h.level, MAT_LIQUID);
+                if (i == 1) {
+                    if (probe.hit && probe.mat != 0u) mirrored = mirrorLight(probe, o + d * probe.t);
+                    break;
+                }
+                if (fromBelow) {
+                    iceDepth = probe.hit ? probe.t * U.camPos.w : 50.0;
+                    break;
+                }
+                gWaterDay = probe.hit ? 0.0 : 1.0;
+                if (!probe.hit || h.normal.y < 1) break;
+            }
         }
         if (!fromBelow && withinChasm()) gWaterDay = chasmDay((surf.xyz - U.camPos.xyz) * U.camPos.w); // D-H11
         if (fromBelow && ice > 0.0 && iceClosed(waterM, ice, iceDepth)) {
@@ -456,7 +488,8 @@ void main() {
             } else {
                 surfaceShare = 1.0 - fresnel;
                 through *= surfaceShare;
-                over = over * (1.0 - fresnel) + skyColor(reflect(rd, n), 0.0) * (fresnel + rainRippleSheen(n)) * (gWaterDay < 0.0 ? 1.0 : gWaterDay);
+                over = over * (1.0 - fresnel) + skyColor(reflect(rd, n), 0.0) * (fresnel + rainRippleSheen(n)) * (gWaterDay < 0.0 ? 1.0 : gWaterDay) + mirrored * fresnel;
+                if (gWaterDay == 0.0 && !withinChasm()) over += waterGlimmer(waterM.xz, solid ? -dir.y * dist : 10.0) * (1.0 - fresnel);
                 if (withinChasm()) over += chasmGlow() * (0.5 + 0.8 * valueNoise3(vec3((surf.xz + vec2(U.origin.xz)) * U.camPos.w * 0.02, 0.05 * U.camUp.w))) * (1.0 - fresnel);
                 over += U.sunColor.rgb * pow(max(dot(reflect(rd, n), U.sunDir.xyz), 0.0), 400.0) * 4.0 * U.sunDir.w * (gWaterDay < 0.0 ? 1.0 : gWaterDay); // glint
             }

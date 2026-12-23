@@ -233,6 +233,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         waterSpecks_ = wf->value("specks", waterSpecks_);
         waterShafts_ = wf->value("shafts", waterShafts_);
         bubbles_.density = wf->value("bubbles", bubbles_.density);
+        caveGlimmer_ = wf->value("glimmer", caveGlimmer_);
     }
     if (const auto sr = rs.find("snowRelief"); sr != rs.end() && sr->is_object()) {
         renderer_.snowRelief = sr->value("strength", renderer_.snowRelief);
@@ -369,6 +370,7 @@ Game::~Game() {
     audio_.reset();
     map_.reset();
     world_.reset();
+    portalView_.scene.reset(); // waits for its jobs
     console_.reset();
     jobs_.reset();
     renderer_.shutdown();
@@ -611,6 +613,7 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
                                                        3.0f / voxelSize_;
     // Lantern switches on at night and when the sky is far away (caves).
     if (lanternAuto_ && (day < 0.5f || underground)) features |= FEATURE_LANTERN;
+    sky_.underground = underground;
     u.flags = uvec4(features, static_cast<u32>(debugView_), 0, 0);
     if (target_) {
         const dvec3 c = dvec3(target_->voxel) + 0.5 - dvec3(origin);
@@ -646,6 +649,7 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
     }
     writePortal(u, origin); // D-R24
     u.bubbleInfo.y = static_cast<float>(waterView_.flags);
+    u.bubbleInfo.w = caveGlimmer_;
     u.bubbleInfo.z = waterView_.mode > 0.0f ? waterView_.iceLight : 1.0f;
     u.taa = vec4(0.0f, 0.0f, taa_ ? 1.0f : 0.0f, 0.1f);
     for (int l = 0; l < ws.levels; ++l) {
@@ -751,6 +755,8 @@ void Game::drawWeatherUi() {
         changed |= ImGui::SliderFloat("Naesse", &s.wetness, 0.0f, 1.0f, "%.2f");
         changed |= ImGui::SliderFloat("Schneedecke", &s.snowCover, 0.0f, 1.0f, "%.2f");
         changed |= ImGui::SliderFloat("Gewitter", &s.storm, 0.0f, 1.0f, "%.2f");
+        changed |= ImGui::SliderFloat("Hagel", &s.hail, 0.0f, 1.0f, "%.2f");
+        changed |= ImGui::SliderFloat("Hagelkoerner am Boden", &s.hailCover, 0.0f, 1.0f, "%.2f");
         if (changed) weather_.manual() = s;
         ImGui::TreePop();
     }
@@ -1126,8 +1132,34 @@ int Game::run() {
         const bool calendar = seasonOverride_ < 0.0f && (animTime_ < 0.0f || phenologyMode_ >= 2.0f);
         renderer_.yearPhase = seasonOverride_ >= 0.0f ? seasonOverride_ : (calendar ? localSeasonPhase_ : 0.5f);
         renderer_.phenologyPhase = calendar && phenologyMode_ >= 1.0f;
-        // Lightning strikes around the player (D-W6), the bolt's foot on the valley floor.
+        // Lightning strikes around the player (D-W6).
         sky_.setObserver(registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_), fogBase_);
+        if (!sky_.hasStrikeFinder()) {
+            // Bolts end at the highest summit, tree or tower around (D-W35).
+            StrikeTerrain terrain;
+            const WorldGenerator* gen = generator_.get();
+            const double vs = voxelSize_;
+            terrain.heights = [gen](float* out, dvec2 c, int n, float spacing) { gen->broadHeights(out, c, n, spacing); };
+            terrain.exact = [gen, vs](double x, double z) {
+                const WorldGenerator::ClimateInfo c = gen->climateAt(x / vs, z / vs);
+                return static_cast<float>(std::max(c.height, c.water) * vs);
+            };
+            terrain.objects = [gen, vs](dvec2 corner, float size) {
+                std::vector<StrikeTerrain::Object> out;
+                for (const auto& p : gen->swayField(i64vec2(glm::floor(corner / vs)), 1, size / vs).plants)
+                    out.push_back({dvec3(p.base) * vs, p.height * static_cast<float>(vs)});
+                return out;
+            };
+            sky_.setStrikeFinder([this, terrain](dvec2 leader, float distance) {
+                auto task = std::make_shared<std::packaged_task<StrikeSite()>>([=] {
+                    VOX_PROFILE_SCOPE("Blitzeinschlag");
+                    return findStrikeSite(leader, distance < 1500.0f, terrain);
+                });
+                auto result = task->get_future();
+                jobs_->submit(200.0f, [task] { (*task)(); }, "Blitzeinschlag");
+                return result;
+            });
+        }
         {
             // Bodies on the ground push plants aside (D-W8): player and animals.
             std::vector<PlantPusher> pushers;
