@@ -419,7 +419,8 @@ public:
         vec2 dir{0.0f};
         bool underground = false; // in the cave of a sinking stream (D-H3)
     };
-    std::vector<Waterfall> waterfallsNear(dvec3 center, double radiusVoxels) const;
+    // `halls`: also those in flooded cave halls (D-H14). Their search looks at every cell of the volume: only for small radii.
+    std::vector<Waterfall> waterfallsNear(dvec3 center, double radiusVoxels, bool halls = true) const;
     // What moves in the wind (Structure::sway > 0) and what stands still in a square of size x size cells of `cell`
     // voxels from `min` (world voxels, x/z), for the renderer (D-R18). Reads the columns of level 1, builds missing
     // ones, so call it from a job. Thread-safe. Lengths in voxels.
