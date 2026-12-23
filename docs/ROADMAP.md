@@ -165,7 +165,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
 - [x] Blitze mit Ort: Kanal mit Verzweigung am Himmel, Wolken leuchten über dem Einschlag, Blitzlicht mit Schatten in
       der Szene, Donner mit echter Entfernung und Richtung (D-W6)
 - [x] Regenringe auf Wasser und Pfützen, Spritzer (D-W11); Schnee, der sich aufbaut bzw. taut (D-W9/D-W10)
-- [ ] Einschläge in hohe Punkte (Bäume, Türme)
+- [x] Einschläge in hohe Punkte (Bäume, Türme, Gipfel), Funken; Hagel in der Luft, am Boden und als Klang (D-W35)
 - [x] Wettersimulation: Jahreszeiten, Wetterlagen nach Jahreszeit mit Frontübergängen, Temperatur/Feuchte,
       Regen oder Schnee nach Temperatur, Morgennebel, Nässe und Schneedecke über die Zeit, Schneegrenze (D-W9)
 - [x] Schneehöhe in m (wächst bei Dauerschnee, setzt sich, taut), Spuren mit Rand, Bremsen im tiefen Schnee (D-W10)
