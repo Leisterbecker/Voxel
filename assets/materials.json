@@ -413,6 +413,7 @@
     { "name": "shingle", "color": "#a09a8c", "variation": 0.22, "acoustic": "gravel" },
     { "name": "shingle_dark", "color": "#5d6064", "variation": 0.2, "acoustic": "gravel" },
     { "name": "foxfire_cap", "color": "#c2d69a", "variation": 0.1, "nightGlow": 0.13, "acoustic": "fungus" },
-    { "name": "foxfire_gills", "color": "#5fe58a", "variation": 0.1, "nightGlow": 1.4, "acoustic": "fungus" }
+    { "name": "foxfire_gills", "color": "#5fe58a", "variation": 0.1, "nightGlow": 1.4, "acoustic": "fungus" },
+    { "name": "ladder", "//": "Leitersprossen: man klettert daran ohne Ausdauer (player D-P9)", "color": "#8a6238", "variation": 0.12, "acoustic": "wood" }
   ]
 }

@@ -1,0 +1,13 @@
+// Klettern (D-P9). An einer Wand vor dem Körper Sprung + vorwärts halten startet das Klettern; vorwärts oder Sprung
+// steigt, zurück steigt ab, loslassen hält fest (verbraucht weiter Ausdauer). Oben zieht man sich über die Kante.
+// Leitern (Material "ladder") kosten keine Ausdauer. Zeiten in Sekunden, Tempi in m/s; Fähigkeit "klettern" in skills.json.
+{
+  "speed": 1.1,
+  "ladderSpeed": 2.2,
+  "stamina": 7.0,
+  "regen": 2.5,
+  "minStart": 1.0,
+  "reach": 0.25,
+  "mantleTime": 0.45,
+  "ladderMaterials": ["ladder"]
+}
