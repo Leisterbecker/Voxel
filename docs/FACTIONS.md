@@ -30,19 +30,59 @@ Alle Namen sind Platzhalter.
 * **Magie heute**: verpönt, nicht verboten, maßvoll. Die in der Schlacht freigesetzte Energie hat sich an bestimmten
   Orten verdichtet (z. B. in einem Mineral) → ein knapper Rohstoff, mit dem Magie die Umwelt kaum schädigt.
 
-### Völker (fest)
+### Völker und Fraktionen
 
-* **Menschen** (mehrere Völker): eine **verderbte Fraktion**; Menschenvölker im **Eis**, in der **Wüste**, in der
-  **gemäßigten Zone**, ein **seefahrendes/piratisches** Volk, eines **unter Tage**, eines **an einem der Schlünde**.
-* **Zwerge**: zwei lebende Fraktionen, zwei ausgelöschte.
-* **Pilzwesen**: viele kleine, nur noch ganz wenige große.
-* Weitere Völker folgen.
+Qualitativer Katalog in eigenem Abschnitt unten. **Keine Zuordnung zu Gebieten**, solange der Weltaufbau umgebaut wird.
 
 ### Simulation
 
 * Ganze Welt, aber gestuft: räumlich Gebiete (~80) → Landschaftsräume (D-G23) → Siedlungsplätze; zeitlich grob für alte
   Epochen, fein zur Gegenwart hin. Details werden deterministisch **nachsimuliert** (Startkontinent beim Erstellen der
   Welt, sonst beim Annähern). Regel: Nachsimulieren fügt nur Einzelheiten hinzu und widerspricht nie der groben Rechnung.
+
+## Katalog der Völker und Fraktionen (qualitativ)
+
+Fest vom Nutzer: welche Völker es gibt. Beschreibung und Lebensraum sind **Entwurf** (mit „Vorschlag“ markiert, was nicht
+vom Nutzer stammt) und werden gemeinsam ausgearbeitet. Lebensraum = Klima und Lage (Oberfläche, Untergrund, Meer),
+keine konkreten Orte.
+
+### Vergangene Kulturen (nur Ruinen und Lore)
+
+| Kultur | Beschreibung | Lebensraum |
+|---|---|---|
+| Schreinbauer | Uralte Hochkultur; Portalschreine, Relikte, Stätten. Verschwunden. | überall, auch in Höhlen und unter Wasser (Schreine) |
+| Turmmagier | Ausbeuter der Schreinbauer-Relikte; Magie, Alchemie, dunkle Magie, wollen das Göttliche an sich reißen; Turmstädte, Akademien, unterirdische Versuchsanlagen. Im großen Krieg fast ausgelöscht. | Turmstädte in heute magiegetränkter Region |
+
+### Menschen
+
+| Volk / Fraktion | Beschreibung | Lebensraum |
+|---|---|---|
+| Die Verderbten | Reste und Erben der Turmmagier: kleiner Zirkel, wahnsinnige Magier, Mutierte. Magie hoch, Mentalität Chaos und Verderbtheit. | magiegetränkte Region um die alten Turmstädte |
+| Gemäßigtes Volk | Erben der bodenständigen Seite: gläubig, praktisch, leicht mechanisiert, feudal; Burgen, Dörfer, kleine Städte; Ackerbau, Handel mit Zwergen. Magie verpönt. Mühlbach gehört dazu. | gemäßigte Zone, Oberfläche |
+| Eisvolk | Vorschlag: wenige, zäh; Jagd, Fischfang, Tran; Wissen über alte Wege nach Norden. | Eis und Tundra, Küsten |
+| Wüstenvolk | Vorschlag: Oasen, Karawanen, Salz; Händler zwischen den Zonen. | Wüste und Steppe |
+| Seevolk / Piraten | Seefahrend, dem Meer zugewandt; Handel und Raub, Inseln und Häfen. | Küsten, Inseln, Meer |
+| Volk unter Tage | Vorschlag: Nachfahren derer, die beim Niedergang in den Untergrund flohen; Pilzanbau, Nachbarn von Zwergen und Pilzwesen. | Höhlen, Untergrund |
+| Volk am Schlund | Lebt an einem der Schlünde. Vorschlag: Terrassen am Rand und am Wendelpfad, Abstieg als Kult oder Gewerbe. | Rand und obere Zonen eines Schlunds |
+
+### Zwerge
+
+| Fraktion | Beschreibung | Lebensraum |
+|---|---|---|
+| Zwerge A (lebend) | Vorschlag: Bergbau und Handel, traditioneller Partner des gemäßigten Volks. | Gebirge, Untergrund |
+| Zwerge B (lebend) | Vorschlag: abgeschottet, tiefer, eigensinniger. | tiefer Untergrund |
+| Zwerge C, D (ausgelöscht) | Ursache offen. Hinterlassen Hallen, Stollen, Ruinen. | Gebirge, Untergrund |
+
+### Pilzwesen
+
+| Form | Beschreibung | Lebensraum |
+|---|---|---|
+| Kleine Pilzwesen | Viele. Vorschlag: gesellig, träge, Träger von Sporen (magische Epidemien möglich). | feuchte Höhlen, Pilzhallen |
+| Große Pilzwesen | Nur noch ganz wenige. Vorschlag: uralt, ortsfest oder sehr langsam, Gedächtnis der Tiefe. | große Pilzhallen, Pilzterrassen der Schlünde |
+
+### Noch offen
+
+Weitere Völker; Unterschiede der beiden lebenden Zwergenfraktionen; Ursache der ausgelöschten; Namen.
 
 ## Gebiete der Oberfläche
 
@@ -51,12 +91,13 @@ Werkzeug `tools/factions/regions.cpp` (nur Planetenkarte, ≈ 9 s; Schlünde aus
 Salzpfannen, Flüsse), `gebiete.png` (79 Gebiete: 63 Land, 16 Meer), Tabelle `gebiete.md`. Seen und Flüsse sind auf
 2-km-Zellen geschätzt (große Becken und Ströme), nicht die Hydrologie des Spiels.
 
-Start (Mühlbach) in Gebiet 6. Schlünde: „Der Schlund“ in Gebiet 57 (46° S, gemäßigt), „Der Ohnegrund“ in Gebiet 35
+**Vorläufig**: Der Weltaufbau wird gerade umstrukturiert; Karte und Gebiete dienen nur der Orientierung, Völker werden
+ihnen noch nicht zugeordnet. Start (Mühlbach) in Gebiet 6. Schlünde: „Der Schlund“ in Gebiet 57 (46° S, gemäßigt), „Der Ohnegrund“ in Gebiet 35
 (1° S, Hochland).
 
 ## Offen
 
-* Zuordnung der Völker zu Gebieten (Entwurf im Chat, 2026-12-23).
+* Zuordnung der Völker zu Orten – erst nach dem Umbau des Weltaufbaus.
 * Woher die Schlünde kommen (Vorschlag: Wunden der Entscheidungsschlacht).
 * Wodurch die zwei Zwergenfraktionen ausgelöscht wurden.
 * Lage der Turmstädte und des Schlachtfelds; erste elementare Region.
