@@ -619,6 +619,9 @@ void Game::registerCommands() {
         c.bindFloat("wind.terrain", "Wind im Gelaende: Grate, Windschatten, Taeler (0 = ueberall gleich, D-W34)", sky_.wind().terrain.params.strength, 0.0f, 1.0f);
         c.bindFloat("wind.leaves", "Fallende Blaetter: Menge (0 = aus, D-W36)", sky_.leafFall.strength, 0.0f, 5.0f);
         c.bindFloat("wind.leavesGround", "Laub, das in Boeen ueber den Boden fliegt (0 = aus, D-W36)", sky_.leafFall.ground, 0.0f, 5.0f);
+        c.bindFloat("spring.petals", "Bluetenblaetter aus bluehenden Kronen (0 = aus, D-W37)", sky_.spring.petals, 0.0f, 5.0f);
+        c.bindFloat("spring.seeds", "Schirmchen der Pusteblumen ueber Wiesen (0 = aus, D-W37)", sky_.spring.seeds, 0.0f, 5.0f);
+        c.bindFloat("spring.pollen", "Pollen im Gegenlicht (0 = aus, D-W37)", sky_.spring.pollen, 0.0f, 5.0f);
         c.bindFloat("wind.snowDrift", "Schneetreiben am Boden bei starkem Wind (0 = aus, D-W34)", sky_.snowDriftStrength, 0.0f, 5.0f);
         c.bindFloat("clouds.banners", "Fahnenwolken hinter steilen Gipfeln: Staerke (0 = aus, D-W31)", mountainClouds_.params.banners, 0.0f, 5.0f);
         c.bindFloat("clouds.bands", "Wolkenbaender an Berghaengen: Staerke (0 = aus, D-W31)", mountainClouds_.params.bands, 0.0f, 5.0f);

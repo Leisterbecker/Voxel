@@ -86,6 +86,18 @@
      0.003,
      0.004
     ]
+   },
+   "polar": {
+    "absorb": [
+     0.33,
+     0.06,
+     0.04
+    ],
+    "scatter": [
+     0.03,
+     0.05,
+     0.06
+    ]
    }
   },
   "river": "river",
@@ -106,7 +118,9 @@
   "seaCharacters": {
    "saumriff": "tropical",
    "lagune": "tropical",
-   "korallengarten": "tropical"
+   "korallengarten": "tropical",
+   "eisfels": "polar",
+   "eisschlick": "polar"
   },
   "//seaCharacters": "Meer-Charaktere mit eigenem Wasser (D-U7), sonst \"sea\".",
   "abyss": {
@@ -2042,11 +2056,187 @@
    ],
    "density": 0.004,
    "cluster": 30
+  },
+  {
+   "structure": "uw_polar_anemones",
+   "in": [
+    "eisfels"
+   ],
+   "depth": [
+    3,
+    260
+   ],
+   "density": 0.12,
+   "cluster": 10
+  },
+  {
+   "structure": "uw_polar_soft_coral",
+   "in": [
+    "eisfels"
+   ],
+   "depth": [
+    6,
+    260
+   ],
+   "density": 0.1,
+   "cluster": 8
+  },
+  {
+   "structure": "uw_glass_sponges",
+   "in": [
+    "eisfels"
+   ],
+   "depth": [
+    10,
+    260
+   ],
+   "density": 0.04,
+   "cluster": 10
+  },
+  {
+   "structure": "uw_urchins_stars",
+   "in": [
+    "eisfels",
+    "eisschlick"
+   ],
+   "depth": [
+    2,
+    200
+   ],
+   "density": 0.06
+  },
+  {
+   "structure": "uw_sea_spiders",
+   "in": [
+    "eisfels",
+    "eisschlick"
+   ],
+   "depth": [
+    8,
+    260
+   ],
+   "density": 0.02
+  },
+  {
+   "structure": "uw_brittle_stars",
+   "in": [
+    "eisschlick"
+   ],
+   "depth": [
+    5,
+    260
+   ],
+   "density": 0.3,
+   "cluster": 14
+  },
+  {
+   "structure": "uw_sea_squirts",
+   "in": [
+    "eisschlick",
+    "eisfels"
+   ],
+   "depth": [
+    4,
+    200
+   ],
+   "density": 0.06,
+   "cluster": 8
+  },
+  {
+   "structure": "uw_seapens",
+   "in": [
+    "eisschlick"
+   ],
+   "depth": [
+    15,
+    260
+   ],
+   "density": 0.05,
+   "cluster": 10
+  },
+  {
+   "structure": "uw_dropstones",
+   "in": [
+    "eisfels",
+    "eisschlick"
+   ],
+   "depth": [
+    2,
+    200
+   ],
+   "density": 0.03,
+   "layer": "small",
+   "emerge": true
+  },
+  {
+   "structure": "uw_grounded_iceberg",
+   "in": [
+    "eisfels",
+    "eisschlick"
+   ],
+   "depth": [
+    6,
+    15
+   ],
+   "density": 0.001,
+   "layer": "large",
+   "emerge": true,
+   "find": "Gestrandeter Eisberg"
+  },
+  {
+   "structure": "uw_ice_wreck",
+   "in": [
+    "eisschlick"
+   ],
+   "depth": [
+    8,
+    60
+   ],
+   "density": 0.00012,
+   "layer": "large",
+   "find": "Wrack im Eismeer"
+  },
+  {
+   "structure": "uw_ice_floes",
+   "in": [
+    "eisfels",
+    "eisschlick",
+    "hang",
+    "kaltkorallen",
+    "tiefsee"
+   ],
+   "depth": [
+    2,
+    99999
+   ],
+   "density": 0.12,
+   "layer": "large",
+   "cluster": 120,
+   "clump": 0.92,
+   "temperatureMax": -1
+  },
+  {
+   "structure": "uw_drift_iceberg",
+   "in": [
+    "eisfels",
+    "eisschlick",
+    "hang",
+    "kaltkorallen",
+    "tiefsee"
+   ],
+   "depth": [
+    25,
+    99999
+   ],
+   "density": 0.0003,
+   "layer": "large",
+   "temperatureMax": -1,
+   "find": "Treibender Eisberg"
   }
  ],
- "//flora": "Unterwasserflora (D-U4): Kandidaten der Vegetationsebenen im Wasser, die das Schilf der Biome frei lässt; in: Seecharaktere, river, sea, lake; depth in m; density je Zelle; cluster m; alongFlow = Modell-+x flussabwärts. Untergetauchte Flora wird am Spiegel abgeschnitten; emerge = darf herausragen (Steine, Stämme). find = Fundort (Wrack, Ruine) mit deutschem Namen, abrufbar über underwaterFindsNear (D-U6). Warmes Meer (D-U7): reef = \"on\" nur auf Fleckenriffen, \"off\" nur daneben im Sand. Tiefsee (D-U10): Leuchtquallen schweben 1–6 m über dem Grund (Modell).",
+ "//flora": "Unterwasserflora (D-U4): Kandidaten der Vegetationsebenen im Wasser, die das Schilf der Biome frei lässt; in: Seecharaktere, river, sea, lake; depth in m; density je Zelle; cluster m; alongFlow = Modell-+x flussabwärts. Untergetauchte Flora wird am Spiegel abgeschnitten; emerge = darf herausragen (Steine, Stämme). find = Fundort (Wrack, Ruine) mit deutschem Namen, abrufbar über underwaterFindsNear (D-U6). Warmes Meer (D-U7): reef = \"on\" nur auf Fleckenriffen, \"off\" nur daneben im Sand. Tiefsee (D-U10): Leuchtquallen schweben 1–6 m über dem Grund (Modell). Treibeis (D-U13): Eisschollen und treibende Eisberge auf dem Wasser (onWater), nur wo das Meer höchstens temperatureMax °C hat.",
  "sea": {
-  "//": "Meeresgrund (D-U5): ein Rauschfeld (characterScale m) wählt Felsgrund, Sandgrund oder Mischgrund; steile Hänge sind immer Fels. reef/ripple/dune in m formen den Grund unterhalb von shape.keepTop. Warmes Meer (D-U7): temperature = Fenster der Wassertemperatur (°C, Jahresmittel auf Meereshöhe aus der Planetenkarte, weicher Rand temperatureFade); die Gewichte gehen außerhalb auf 0. onSteep: steile Hänge nehmen den Charakter mit onSteep und dem größten Gewicht. fringe = Saumriff (Riffdach bis crest unter dem Spiegel, wo der Grund flacher als edge war; moat = Rinne hinter der Kante, wall = Steilheit der Riffkante, grooves = Sandrinnen), patchReefs = Fleckenriffe (Hügel mit flachem Dach, Anteil share). Tiefsee (D-U10): depth = Fenster der Grundtiefe (m, weicher Rand depthFade), ridgeOnly = nur an mittelozeanischen Rücken (auseinanderdriftende Plattengrenzen der Planetenkarte, ridgeKm breit).",
+  "//": "Meeresgrund (D-U5): ein Rauschfeld (characterScale m) wählt Felsgrund, Sandgrund oder Mischgrund; steile Hänge sind immer Fels. reef/ripple/dune in m formen den Grund unterhalb von shape.keepTop. Warmes Meer (D-U7): temperature = Fenster der Wassertemperatur (°C, Jahresmittel auf Meereshöhe aus der Planetenkarte, weicher Rand temperatureFade); die Gewichte gehen außerhalb auf 0. onSteep: steile Hänge nehmen den Charakter mit onSteep und dem größten Gewicht. fringe = Saumriff (Riffdach bis crest unter dem Spiegel, wo der Grund flacher als edge war; moat = Rinne hinter der Kante, wall = Steilheit der Riffkante, grooves = Sandrinnen), patchReefs = Fleckenriffe (Hügel mit flachem Dach, Anteil share). Tiefsee (D-U10): depth = Fenster der Grundtiefe (m, weicher Rand depthFade), ridgeOnly = nur an mittelozeanischen Rücken (auseinanderdriftende Plattengrenzen der Planetenkarte, ridgeKm breit). Eismeer (D-U12): polare Charaktere unter ≈ 2 °C, scour = Furchen gestrandeter Eisberge (depth m, scale m, width).",
   "characterScale": 1200,
   "steep": 1.0,
   "characters": [
@@ -2092,7 +2282,7 @@
     "steep": 1.4,
     "steepMaterial": "sea_rock_dark",
     "temperature": [
-     -99,
+     1.5,
      20
     ],
     "onSteep": true,
@@ -2145,7 +2335,7 @@
     "steep": 1.2,
     "steepMaterial": "sea_rock",
     "temperature": [
-     -99,
+     1.5,
      20
     ],
     "depth": [
@@ -2185,7 +2375,7 @@
     "steep": 1.2,
     "steepMaterial": "sea_rock",
     "temperature": [
-     -99,
+     1.5,
      20
     ],
     "depth": [
@@ -2542,6 +2732,88 @@
     ],
     "steep": 1.2,
     "steepMaterial": "smoker_rock"
+   },
+   {
+    "name": "eisfels",
+    "label": "Polarer Felsgrund",
+    "weight": 1.0,
+    "temperature": [
+     -99,
+     2
+    ],
+    "depth": [
+     -99,
+     260
+    ],
+    "depthFade": 40,
+    "onSteep": true,
+    "reef": 2.0,
+    "reefScale": 30,
+    "bands": [
+     {
+      "depth": 20,
+      "top": "sea_rock",
+      "alt": "crust_pink",
+      "mix": 0.2,
+      "sub": "stone"
+     },
+     {
+      "depth": 9999,
+      "top": "sea_rock_dark",
+      "alt": "polar_gravel",
+      "mix": 0.3,
+      "sub": "stone"
+     }
+    ],
+    "patches": [
+     {
+      "material": "polar_gravel",
+      "depth": [
+       3,
+       200
+      ],
+      "share": 0.2,
+      "scale": 6
+     }
+    ],
+    "steep": 1.4,
+    "steepMaterial": "sea_rock_dark"
+   },
+   {
+    "name": "eisschlick",
+    "label": "Polarer Schlick",
+    "weight": 1.0,
+    "temperature": [
+     -99,
+     2
+    ],
+    "depth": [
+     -99,
+     260
+    ],
+    "depthFade": 40,
+    "scour": {
+     "depth": 1.6,
+     "scale": 30,
+     "width": 0.08
+    },
+    "bands": [
+     {
+      "depth": 15,
+      "top": "polar_gravel",
+      "alt": "polar_mud",
+      "mix": 0.3,
+      "sub": "gravel"
+     },
+     {
+      "depth": 9999,
+      "top": "polar_mud",
+      "alt": "polar_gravel",
+      "mix": 0.15
+     }
+    ],
+    "steep": 1.4,
+    "steepMaterial": "sea_rock_dark"
    }
   ],
   "temperatureWithoutPlanet": 10,

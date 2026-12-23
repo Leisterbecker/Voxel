@@ -33,6 +33,7 @@ public:
         float ground = 0.0f;   // m
         float moisture = 0.5f; // 0..1
         float canopy = 0.0f;   // 0..1 closed crowns
+        float meadow = 0.0f;   // 0..1 open grassland (D-W37)
         float habitat = 0.0f;  // 0..1 for fireflies
     };
     using PlaceFn = std::function<Place(double x, double z)>;
@@ -81,6 +82,7 @@ public:
 
     float moisture() const { return moisture_; } // smoothed, here
     float canopy() const { return canopy_; }
+    float meadow() const { return meadow_; }
     size_t homes() const { return map_.homes.size(); }
 
 private:
@@ -91,7 +93,7 @@ private:
     };
     struct Map {
         dvec2 center{0.0};
-        float moisture = 0.5f, canopy = 0.0f;
+        float moisture = 0.5f, canopy = 0.0f, meadow = 0.0f;
         std::vector<Home> homes;
     };
     static Map read(dvec2 center, const PlaceFn& place);
@@ -112,7 +114,7 @@ private:
     Map map_;
     std::future<Map> pending_;
     bool valid_ = false;
-    float moisture_ = 0.5f, canopy_ = 0.0f;
+    float moisture_ = 0.5f, canopy_ = 0.0f, meadow_ = 0.0f;
 };
 
 } // namespace vox

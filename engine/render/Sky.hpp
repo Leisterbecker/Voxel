@@ -136,7 +136,10 @@ struct AtmosphereUniforms {
     vec4 leafOffset; // xyz: offset of the moving grid (cells), w: share of its cells that can hold a leaf (0 = none)
     vec4 leafLook;   // x: cell (m), y: leaf size (m), z: range (m), w: strength (0 = off)
     vec4 leafSpeed;  // x: fall speed (m/s), y: share of the wind they take up, z: leaves on the ground can fly 0..1
-    vec4 leafRun;    // xy: distance (m) the leaves on the ground have run
+    vec4 leafRun;    // xy: distance (m) the leaves on the ground have run, z: 1 = petals instead of leaves (D-W37)
+    // Spring air (D-W37, shaders/springair.glsl).
+    vec4 seedOffset; // xyz: offset of the seeds' grid (cells), w: cell (m)
+    vec4 springAir;  // x: seeds 0..1, y: pollen 0..1
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -182,6 +185,16 @@ struct LeafFall {
     float windFactor = 0.6f; // share of the wind they drift with
     float range = 28.0f;     // m
     float ground = 1.0f;     // leaves blown along the ground, 0 = off
+};
+
+// Spring (D-W37), assets/atmosphere.json "spring": petals falling from blossoming crowns, dandelion seeds over meadows,
+// pollen in the sun. Seasons in degree-days since midwinter (Phenology::gdd): start, full, waning, over.
+struct SpringAir {
+    float petals = 1.0f, seeds = 1.0f, pollen = 1.0f; // strength, 0 = off
+    float petalCell = 0.6f, petalSize = 0.016f, petalFall = 0.8f, petalRange = 20.0f; // m, m, m/s, m
+    float seedCell = 1.7f;                                                            // m, at most one seed in each
+    vec4 seedSeason{430.0f, 620.0f, 1000.0f, 1300.0f};
+    vec4 pollenSeason{110.0f, 260.0f, 900.0f, 1500.0f};
 };
 
 struct SkyLight {
@@ -321,6 +334,8 @@ public:
     const WindField& wind() const { return wind_; }
     WindField& wind() { return wind_; }
     LeafFall leafFall;
+    SpringAir spring;
+    float meadow = 0.0f; // 0..1 open grassland around the observer
     bool underground = false; // the observer is in a cave: no leaves (D-W36)
     float snowDriftStrength = 1.0f; // blowing snow in strong wind (D-W34), 0 = off
     // Bodies on the ground near the observer this frame; the 16 nearest are kept.
@@ -353,7 +368,9 @@ private:
     bool aiming_ = false;
     float strikeAge_ = 1e6f; // s
     vec3 hailOffset_{0.0f};
-    vec3 leafOffset_{0.0f};
+    vec3 leafOffset_{0.0f}, seedOffset_{0.0f};
+    bool petalTime() const; // the crowns are in bloom at some altitude
+    float springSeason(vec4 season) const; // 0..1 at the observer
     vec2 leafRun_{0.0f};
 
     float groundRadius_ = 6360000.0f, topRadius_ = 6460000.0f;
