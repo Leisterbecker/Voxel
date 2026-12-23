@@ -151,6 +151,12 @@ WorldGenerator::RegionColumn WorldGenerator::regionColumn(i64 cx, i64 cz) const 
     const Raw raw = sampleRaw(x, z);
     c.ground = compose(raw, x, z, false).rawHeight;
     c.beltTop = c.ground - beltAt(x, z).x / voxelSize_;
+    c.low = c.ground;
+    if (pools_.enabled)
+        for (int k = 0; k < 8; ++k) { // valleys beside it count too (D-H14)
+            const double a = k * 0.7853982, r = (k & 1 ? 0.95 : 0.6) * regionSize_.x, px = x + std::cos(a) * r, pz = z + std::sin(a) * r;
+            c.low = std::min(c.low, compose(sampleRaw(px, pz), px, pz, false).rawHeight);
+        }
     c.dry = !chasms_.sites().empty() && chasms_.near(x, z, 2500.0) != nullptr;
     if (planet_) {
         const dvec2 p = planetPosition(x, z);
@@ -184,18 +190,20 @@ WorldGenerator::LavaFall WorldGenerator::buildLavaFall(i64vec3 cell) const {
     LavaFall f;
     const u64 h = hash3(cell.x, cell.y, cell.z, static_cast<u64>(seed_) ^ 0xFA11Aull);
     Rng rng(h);
-    if (!rng.chance(belt_.fallChance)) return f;
+    const float luck = rng.uniform();
     const double x = std::floor((static_cast<double>(cell.x) + rng.range(0.15f, 0.85f)) * belt_.fallCell) + 0.5, z = std::floor((static_cast<double>(cell.z) + rng.range(0.15f, 0.85f)) * belt_.fallCell) + 0.5;
     const double y0 = static_cast<double>(cell.y) * regionSize_.y;
     CaveRegion cand[MAX_REGION_CANDIDATES];
     const int n = regionCandidates(dvec3(x, y0, z), dvec3(x, y0 + regionSize_.y, z), cand, MAX_REGION_CANDIDATES);
     float level = -1e30f;
+    MaterialId pool = AIR;
     for (int i = 0; i < n; ++i)
         if (cand[i].lavaY >= y0 && cand[i].lavaY < y0 + regionSize_.y) {
             const dvec3 p(x, cand[i].lavaY, z);
-            if (nearestRegion(cand, n, p, vec3(nUgA_.point3D(p.x, p.y, p.z), 0.5f * nUgC_.point3D(p.x, p.y, p.z), nUgB_.point3D(p.x, p.y, p.z))).hash == cand[i].hash) level = cand[i].lavaY;
+            if (nearestRegion(cand, n, p, vec3(nUgA_.point3D(p.x, p.y, p.z), 0.5f * nUgC_.point3D(p.x, p.y, p.z), nUgB_.point3D(p.x, p.y, p.z))).hash == cand[i].hash) level = cand[i].lavaY, pool = cand[i].pool;
         }
-    if (level < -1e29f) return f;
+    const bool wet = pool != AIR && pool == pools_.water;
+    if (level < -1e29f || luck > (wet ? pools_.falls : belt_.fallChance)) return f;
     constexpr int S = 112;
     std::array<double, S> xs, ys, zs;
     std::array<float, S> hs;
@@ -214,6 +222,7 @@ WorldGenerator::LavaFall WorldGenerator::buildLavaFall(i64vec3 cell) const {
     f.width = rng.range(8.0f, 44.0f);
     f.turn = rng.range(0.0f, PI2);
     f.seed = rng.next() >> 8;
+    f.pool = pool;
     return f;
 }
 
@@ -245,13 +254,14 @@ void WorldGenerator::drawLavaFalls(MaterialId* ws, int level, i64vec3 origin) co
     const int step = 1 << level;
     const dvec3 lo(origin), hi = lo + dvec3(CHUNK_SIZE * step);
     const RegionColumn col = regionColumn(static_cast<i64>(std::floor(lo.x / regionSize_.x)), static_cast<i64>(std::floor(lo.z / regionSize_.z)));
-    if (lo.y > col.beltTop + 1500.0) return; // well above any lake
+    if (lo.y > (pools_.enabled ? col.low - pools_.depth + 500.0f : col.beltTop + 1500.0f)) return; // well above any lake
     constexpr double SIDE = 40.0, TALL = 470.0;
     for (i64 cz = static_cast<i64>(std::floor((lo.z - SIDE) / belt_.fallCell)); cz <= static_cast<i64>(std::floor((hi.z + SIDE) / belt_.fallCell)); ++cz)
         for (i64 cy = static_cast<i64>(std::floor((lo.y - TALL) / regionSize_.y)); cy <= static_cast<i64>(std::floor(hi.y / regionSize_.y)); ++cy)
             for (i64 cx = static_cast<i64>(std::floor((lo.x - SIDE) / belt_.fallCell)); cx <= static_cast<i64>(std::floor((hi.x + SIDE) / belt_.fallCell)); ++cx) {
                 const LavaFall& f = lavaFallOf({cx, cy, cz});
                 if (f.height <= 0.0f) continue;
+                const bool wet = f.pool == pools_.water && f.pool != AIR;
                 const float top = f.height + 14.0f; // it comes out of a hole in the ceiling
                 const vec3 a(lo - f.foot), dir(std::cos(f.turn), 0.0f, std::sin(f.turn));
                 const float s = static_cast<float>(step);
@@ -272,7 +282,10 @@ void WorldGenerator::drawLavaFalls(MaterialId* ws, int level, i64vec3 origin) co
                                 d = std::min(d, e - std::max(r, 0.7f * s));
                             }
                             MaterialId& m = ws[voxelIndex(x, y, z)];
-                            if (d < 0.0f && p.y < top) { if (m == AIR || p.y > f.height - 8.0f) m = lavaFallMat_; }
+                            if (d < 0.0f && p.y < top) {
+                                if (m != AIR && p.y <= f.height - 8.0f) continue;
+                                m = !wet ? lavaFallMat_ : p.y < 5.0f + 3.0f * hashToFloat(hash3(x, z, y, f.seed)) ? pools_.foam : pools_.fall;
+                            } else if (wet) continue;
                             else if (d < 5.0f && p.y > f.height - 10.0f && m != AIR && !mats_.isLiquid(m)) m = d < 2.0f ? magmaRock_ : obsidian_;
                         }
             }

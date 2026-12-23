@@ -34,6 +34,7 @@ struct Canvas {
     MaterialId* ws;
     vec3 lo;   // chunk corner relative to the feature's anchor (voxels)
     int step;
+    MaterialId wet = AIR; // may also grow into this liquid (lake beds, D-H14)
 
     // Calls f(p) for every voxel of the chunk inside [a, b] (relative to the anchor); f returns AIR to leave it.
     template <class F> void draw(vec3 a, vec3 b, F&& f) const {
@@ -44,8 +45,8 @@ struct Canvas {
             for (int y = v0.y; y <= v1.y; ++y)
                 for (int x = v0.x; x <= v1.x; ++x) {
                     MaterialId& dst = ws[voxelIndex(x, y, z)];
-                    if (dst != AIR) continue;
-                    dst = f(lo + (vec3(x, y, z) + 0.5f) * s);
+                    if (dst != AIR && (wet == AIR || dst != wet)) continue;
+                    if (const MaterialId m = f(lo + (vec3(x, y, z) + 0.5f) * s); m != AIR) dst = m;
                 }
     }
     // Thinnest radius that still catches a voxel centre at this level.
@@ -908,7 +909,7 @@ WorldGenerator::RoomPiece WorldGenerator::buildRoomPiece(int grid, const CaveReg
             const CavePick k = cavePick(cand, nc, dvec3(x, ys[i], z), ua[i], ub[i], uc[i], depth, c.biome);
             biome[i] = static_cast<u8>(k.biome);
             const UndergroundBiome& u = underground_[k.biome];
-            if (caveCarved(ch[i], cl[i], ta[i], tb[i], depth, k.shape, u, formField(forms.data(), forms.size(), dvec3(x, ys[i], z)))) air[i] = (u.liquid != AIR && ys[i] < k.liquidY) || inLavaStream(forms, dvec3(x, ys[i], z)) ? 2 : 1;
+            if (caveCarved(ch[i], cl[i], ta[i], tb[i], depth, k.shape, u, formField(forms.data(), forms.size(), dvec3(x, ys[i], z)))) air[i] = (k.liquid != AIR && ys[i] < k.liquidY) || inLavaStream(forms, dvec3(x, ys[i], z)) ? 2 : 1;
         }
         for (int i = 1, from = -1; i < n; ++i) {
             if (air[i] == 1 && air[i - 1] == 0) from = i;
@@ -1075,7 +1076,7 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
                     const CavePick k = cavePick(cand, nc, dvec3(x, ys[i], z), ua[i], ub[i], uc[i], depth, c.biome);
                     biome[i] = static_cast<u8>(k.biome);
                     if (caveCarved(ch[i], large ? cl[i] : 0.0f, ta[i], tb[i], depth, k.shape, underground_[k.biome], formOf(dvec3(x, ys[i], z)))) {
-                        air[i] = (static_cast<float>(ys[i]) < k.liquidY && underground_[k.biome].liquid != AIR) || inLavaStream(forms, dvec3(x, ys[i], z)) ? 2 : 1;
+                        air[i] = (static_cast<float>(ys[i]) < k.liquidY && k.liquid != AIR) || inLavaStream(forms, dvec3(x, ys[i], z)) ? 2 : 1;
                         any = true;
                     }
                 }
@@ -1091,6 +1092,16 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
                     drawCaveFeature(ws, vec3(dvec3(origin) - at), step, f, normal, size, room, closed, rng.next());
                 };
                 for (int i = 1; i < n; ++i) {
+                    if (air[i] == 2 && air[i - 1] == 0 && pools_.enabled) { // lake bed
+                        const double y = ys[i] - 1.0;
+                        const u64 h = hashCombine(cellHash, 0x3A7Eull + static_cast<u64>(static_cast<i64>(y)));
+                        const CaveFeature* f = y < origin.y - grid.reach || y > origin.y + extent + grid.reach || cavePick(cand, nc, dvec3(x, ys[i], z), ua[i], ub[i], uc[i], c.rawHeight - static_cast<float>(ys[i]), c.biome).liquid != pools_.water
+                                                   ? nullptr : pickFeature(pools_.features[g], hashToFloat(hashCombine(h, 3)));
+                        int free = 0;
+                        while (i + free < n && air[i + free] == 2) ++free;
+                        if (f) draw(*f, dvec3(x, y, z), vec3(0, 1, 0), 2.0f * static_cast<float>(free) + 6.0f, false, 1.6f, h, i);
+                        continue;
+                    }
                     const bool floor = air[i] == 1 && air[i - 1] == 0, ceiling = air[i] == 0 && air[i - 1] == 1;
                     if (!floor && !ceiling) continue;
                     const double y = floor ? ys[i] - 1.0 : ys[i - 1] + 1.0;
@@ -1187,7 +1198,7 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
 
 void WorldGenerator::drawCaveFeature(MaterialId* ws, vec3 lo, int step, const CaveFeature& f, vec3 normal, float size, float room, bool closed, u64 seed) const {
     using T = CaveFeature::Type;
-    const Canvas c{ws, lo, step};
+    const Canvas c{ws, lo, step, f.inWater ? pools_.water : AIR};
     Rng rng(seed);
     const Mats& m = f.materials;
     switch (f.type) {

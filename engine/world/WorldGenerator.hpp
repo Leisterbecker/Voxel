@@ -123,6 +123,7 @@ struct CaveFeature {
     std::array<MaterialId, 3> materials{AIR, AIR, AIR}; // main, second colour, detail (depends on the type)
     vec2 size{10.0f};    // voxels: smallest and largest (length, height or radius)
     float chance = 0.0f; // per anchor of its grid
+    bool inWater = false; // grows on the bed of a lake (D-H14)
 };
 
 // Look of the bare rock in an underground biome (D-H4): layers, veins and patches on the visible faces.
@@ -195,7 +196,7 @@ struct CaveForm {
     std::array<float, 4> k{};     // random numbers 0..1, their use depends on the type
     u64 seed = 0;
     bool links = false;           // links may lead to it
-    bool stream = false;          // lava tube with a stream of lava along its floor (D-H10)
+    bool stream = false;          // lava tube with a stream of lava along its floor (D-H10), canyon with a river (D-H14)
     const CaveSky* sky = nullptr; // D-H7
 };
 
@@ -521,6 +522,7 @@ public:
         dvec3 foot{0.0};             // on the lake
         float height = 0.0f, width = 0.0f, turn = 0.0f; // voxels, direction of its width; height 0 = none
         u64 seed = 0;
+        MaterialId pool = AIR; // lava, or water from the ceiling of a flooded hall (D-H14)
     };
     std::vector<LavaFall> lavaFallsNear(dvec3 center, double radiusVoxels) const;
     // PlanetMap::climateClass of the surface at a position (D-H8), -1 at sea or without the planet map.
@@ -923,6 +925,7 @@ private:
         // Lava lakes (D-H10): one level (level-0 voxels) for a block of regions; whether this region may and does hold lava.
         bool lavaOk = false;
         float lavaFactor = 1.0f, lavaY = -1e30f; // lavaY: only if it does
+        MaterialId pool = AIR; // what stands there up to lavaY: lava, or water of an underground lake (D-H14)
     };
     static constexpr int MAX_REGION_CANDIDATES = 48;
     struct CaveShape {
@@ -1013,6 +1016,21 @@ private:
     int regionBiome(const CaveRegion& region, int layer, int surfaceBiome, int depthStep) const;
     // Lava belt (D-H9): layerDepth maps a depth (m) in a column with beltAt = belt to the scale of caves.json "layers", where the belt is always as deep as its layer says.
     float layerDepth(float depthM, vec2 belt) const;
+    // Underground lakes and rivers (D-H14), caves.json "water": like the lava lakes, one level per block of regions.
+    struct CaveWater {
+        bool enabled = false;
+        i64 block = 3;
+        float share = 0.4f, chance = 0.8f;   // of the blocks, of the regions in them
+        std::array<float, PlanetMap::CLIMATE_CLASSES> climate{}; // factor on share
+        float depth = 600.0f, aboveBelt = 1000.0f; // voxels below the lowest ground, above the lava belt
+        int frozen = 1;                      // climate classes up to this one: lakes under ice
+        float rivers = 0.6f, falls = 0.4f;
+        MaterialId water = AIR, ice = AIR, fall = AIR, foam = AIR;
+        std::array<MaterialId, 4> bed{AIR, AIR, AIR, AIR}; // deep, second tone, shore, second tone
+        std::vector<CaveFeature> features[2]; // growth on the lake bed, small and large grid
+    };
+    CaveWater pools_;
+    void loadCaveWater(const nlohmann::json& j);
     int beltSide(dvec3 p) const; // -1 above the crust under the belt, 0 in it, 1 below
     void loadBelt(const nlohmann::json& belt, const std::function<int(const std::string&)>& layerIndex);
     // Of a column of region cells, cached: climate class of the surface above, bit 7 = in or beside a cold window.
@@ -1020,6 +1038,7 @@ private:
         u8 climate = 4;
         float ground = 0.0f, beltTop = 0.0f; // surface height, height of the belt's top (level-0 voxels)
         bool dry = false;                    // beside the chasm: lava lakes would lie open (D-H11)
+        float low = 0.0f;                    // lowest ground above the region (level-0 voxels), D-H14
     };
     RegionColumn regionColumn(i64 cx, i64 cz) const;
     // Lava as a liquid (D-H10): banks where lakes of different level or dry regions meet, streams in lava tubes, falls.
@@ -1062,6 +1081,8 @@ private:
         int biome = 0;
         CaveShape shape;
         float liquidY = -1e30f; // level-0 voxels
+        MaterialId liquid = AIR; // below liquidY
+        bool frozen = false;     // a lake of water under a sheet of ice (D-H14)
     };
     CavePick cavePick(const CaveRegion* cand, int n, dvec3 p, float ua, float ub, float uc, float depth,
                       int surfaceBiome, const CaveNoise* memo = nullptr) const;
