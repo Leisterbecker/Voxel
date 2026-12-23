@@ -82,7 +82,7 @@ scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (over
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
                  trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, portalscene.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl,
-                 seasoncolor.glsl, leaves.glsl
+                 seasoncolor.glsl, leaves.glsl, springair.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -316,6 +316,10 @@ assets/          JSON-Daten (siehe README)
 * Fallende Blätter (D-W36, `shaders/leaves.glsl`, `atmosphere.json` → `leafFall`): im Herbst (Phänologie) und bei Sturm, nur unter und hinter
   Laubkronen; die Kronenkarte (D-R15) trägt dafür auch die Höhe der Krone (`crownOver`). `wind.leaves`, `wind.leavesGround` (0 = aus).
   Test: `renderer.phenology 2`, `weather day 32`, `--pos -389,266,-1862 --look 0,-24`, `weather.windSpeed 13`.
+* Frühling (D-W37): Materialfeld `blossom` (Farbe, Anteil Blattvoxel, Anteil Pflanzen) färbt Laub in der Blüte (`blossomAt` in
+  `seasoncolor.glsl`), Baumart `cherry` an Waldrändern und auf Wiesen; Blütenblätter im Gitter der Blätter, Schirmchen und Pollen in
+  `shaders/springair.glsl`, `atmosphere.json` → `spring`, `spring.petals|seeds|pollen` (0 = aus). Test: `renderer.phenology 2`, `weather day 14`
+  (Schirmchen Tag 17), `--pos -420,265.8,-1862 --look 14,9`.
 * Interaktion (D-W8): Körper am Boden (`CharacterBody`) drücken Pflanzen weg; Karte `interaction.comp` (Binding 26),
   Leser `interactionAt(worldM)` → xy Auslenkung (m), z niedergetreten; in Debug-Ansicht 8 grün/weiß.
 * Wettersimulation (D-W9, `engine/world/WeatherSim.*`, `weather.json` → `simulation`): Jahreszeiten, Wetterlagen,

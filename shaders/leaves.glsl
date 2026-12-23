@@ -74,6 +74,9 @@ vec4 leavesInAir(vec3 rd, float sceneT, float pixelAngle) {
     vec3 tDelta = abs(1.0 / safe), tNext = (vec3(c) + max(vec3(stepI), vec3(0.0)) - oc) / safe;
     vec2 drift = A.windHere.xy * A.leafSpeed.y / A.leafSpeed.x; // m sideways per m of fall
     float time = A.volume.w, tCell = 0.0;
+    // Gusts are tens of meters wide: two samples along the ray do for all leaves on it.
+    vec3 here = vec3(A.windHere.x, 0.0, A.windHere.y);
+    vec3 gustNear = windAt(camW + rd * 0.1 * A.leafLook.z), gustFar = windAt(camW + rd * 0.7 * A.leafLook.z);
     vec4 acc = vec4(0.0);
     for (int i = 0; i < 80; ++i) {
         if (tCell > range || acc.a > 0.97) break;
@@ -87,11 +90,10 @@ vec4 leavesInAir(vec3 rd, float sceneT, float pixelAngle) {
             vec2 across = vec2(cos(ph * 3.0), sin(ph * 3.0));
             P.xz += across * swing * 0.2;
             P.y += 0.07 * cos(2.0 * (time * w + ph));
+            vec3 gust = mix(gustNear, gustFar, clamp((dot(P, rd) / A.leafLook.z - 0.1) / 0.6, 0.0, 1.0));
+            P += (gust - here) * 0.25;
             float size1 = size * (0.7 + 0.6 * hashUnit(h, 6u));
-            if (length(P - rd * dot(P, rd)) < size1 + max(dot(P, rd), 0.0) * pixelAngle + 0.4) {
-                vec3 W = camW + P;
-                vec3 gust = windAt(W);
-                P += (gust - vec3(A.windHere.x, 0.0, A.windHere.y)) * 0.25;
+            if (length(P - rd * dot(P, rd)) < size1 + max(dot(P, rd), 0.0) * pixelAngle) {
                 // Tilted against the swing, some tumble over and over.
                 float roll = hashUnit(h, 7u) < 0.35 ? time * w * 2.5 + ph : 0.9 * cos(time * w + ph);
                 vec3 u = normalize(vec3(across.x * cos(roll), -sin(roll), across.y * cos(roll)));
@@ -100,7 +102,7 @@ vec4 leavesInAir(vec3 rd, float sceneT, float pixelAngle) {
                 float t;
                 float cov = leafCoverage(rd, P, n, u, size1, pixelAngle, t);
                 if (cov > 1e-3 && t < range) {
-                    W = camW + P;
+                    vec3 W = camW + P;
                     bool petal = A.leafRun.z > 0.5;
                     float rate = petal ? petalFallRate(W.y, length(gust.xz)) : leafFallRate(W.y, length(gust.xz));
                     vec2 from;

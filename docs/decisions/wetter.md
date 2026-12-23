@@ -712,3 +712,22 @@ Punkt 5 des Rendering-Plans (Roadmap). Laubfärbung, Laubfall und Laub am Boden 
 - **Geprüft** (lavapipe): Waldrand bei x = −389, z = −1862 am Tag 32 bei Sturm und schwachem Wind, am Tag 36 nur Laub am Boden;
   `dorf`, `turm`, `abend` gegen `main` gleich; Validierung ohne Meldungen. Kosten im dichtesten Laubfall etwa 5 % der Bildzeit (875 →
   920 ms, 960 × 540, auf der CPU; Streuung ähnlich groß). Auf echter GPU offen.
+
+## D-W37 – Frühling: Blüte, Blütenblätter, Schirmchen, Pollen
+Gegenstück zum Laubfall (D-W36). Die Phänologie kannte die Blütezeit seit D-W17, aber keine Pflanze zeigte sie.
+- **Blüte als Farbe des Laubs**: Materialfeld `blossom` (Farbe, `share` = Anteil der Blattvoxel, `plants` = Anteil der Pflanzen, die
+  blühen; siebter Eintrag je Material im Jahreszeitenpuffer). Einzelne Blattvoxel wechseln mit der Blüte der Phänologie die Farbe, in
+  allen Ebenen. Büsche (`bush_leaves`): 40 % blühen cremeweiß.
+- **Vogelkirsche** (`cherry`, Generator `tree_broadleaf`): an Waldrändern und einzeln auf Wiesen, treibt früh aus und blüht weiß. Die
+  Einträge stehen am Ende der `vegetation`-Listen: Sie füllen nur Zellen, die leer geblieben wären, alle anderen Pflanzen bleiben.
+- **Blütenblätter** fallen im Gitter der Herbstblätter (`leaves.glsl`, kleinere Zellen), nur aus blühenden Kronen; darunter liegt ein
+  dünner Teppich (`petalCarpet` in `litter.glsl`). Solange es irgendwo blüht, fallen keine Sturmblätter: ein Gitter, eine Art Teilchen.
+- **Schirmchen** (`springair.glsl`) segeln nach der Blüte an trockenen Tagen über offene Wiesen (`PlaceMood::meadow`), im Gegenlicht
+  leuchten die Haare. **Pollen** glitzern nur gegen die Sonne und nur, wo sie hinscheint. Zeiten als Wärmesumme (`seedSeason`,
+  `pollenSeason`), gelten damit für jedes Klima. Regen, Nässe und Nacht beenden beides.
+- **Kosten**: Erster Entwurf rechnete den Wind je Blatt, das kostete auf der CPU ein Viertel des Bildes. Zwei Proben je Bildpunkt
+  reichen, Böen sind Dutzende Meter breit; das macht auch den Herbst billiger.
+- Ohne Phänologie (Skripte ohne `renderer.phenology 2`) unverändert Sommer.
+- **Geprüft** (lavapipe): Kirsche bei x = −420, z = −1880 am Tag 14, Wiese am Tag 17, Waldrand am Bookmark `waldmantel`, Herbst wie D-W36;
+  `dorf`, `turm`, `abend` gegen `main` gleich; Validierung ohne Meldungen (vor der Änderung am Wind). In voller Blüte 514 → 560 ms je
+  Bild (800 × 450, auf der CPU, Streuung ähnlich groß). Auf echter GPU offen.
