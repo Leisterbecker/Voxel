@@ -99,6 +99,8 @@
       "//": "Klima je Zelle (D-G18): Temperatur nach Breite und Höhe, Jahresgang nach Breite und Kontinentalität, Niederschlag aus Feuchtetransport entlang der Windgürtel",
       "equatorTemp": 26.1,
       "poleTemp": -13.5,
+      "polarCold": 8,
+      "polarFrom": 58,
       "lapseRate": 6.5,
       "seasonalitySea": 8.7,
       "seasonalityInland": 29,
@@ -115,7 +117,7 @@
       "precipBlurKm": 50,
       "beltShift": 22,
       "seasonBlurKm": 40,
-      "subtropicalDry": 0.5,
+      "subtropicalDry": 0.75,
       "tempCurve": 1.13,
       "itcz": 1.12,
       "itczWidth": 13.2,
@@ -124,7 +126,35 @@
     "islands": {
       "//": "Archipele (D-G38): Anteil share der Karte als flache Baenke, aus denen Rauschen (scaleKm, warpKm) Inseln hebt; chains = Vulkanketten als gewundene Baender (chainKm). Nur im Meer.",
       "share": 0.13,
-      "chains": 9
+      "chains": 9,
+      "tropical": {
+        "//": "Tropische Inselgruppen wie in der Karibik: viele kleine Inseln auf flachen Baenken (bankDepth m) in warmen Meeren bis latitude Grad; kleinste Inselchen legt Coast.cpp dazu (coast.islets).",
+        "share": 0.1,
+        "latitude": 24,
+        "maskKm": 330,
+        "scaleKm": 60,
+        "bankDepth": 45,
+        "height": 900,
+        "level": 0.2,
+        "minPrecip": 1700
+      }
+    },
+    "fjords": {
+      "//": "Fjordkuesten (D-G38): Anteil share der kalten Kuesten (ab latitude Grad) mit hohem Hinterland (minHinterland m); Land steigt am Ufer um rise m, Meeresarme bis lengthKm landeinwaerts, spacingKm auseinander. Seitenfjorde und Waende: coast.fjord.",
+      "share": 0.6,
+      "latitude": [46, 54],
+      "minHinterland": 300,
+      "rise": 550,
+      "lengthKm": 75,
+      "spacingKm": 90,
+      "width": 0.035,
+      "depth": 420
+    },
+    "foreland": {
+      "//": "Vorland (D-G38): Gelaende steigt ueber etwa km*2 allmaehlich zu jedem Hochgebirge an (share des geglaetteten Gebirges ueber from m).",
+      "share": 0.45,
+      "from": 1100,
+      "km": 60
     },
     "seaways": {
       "//": "Meeresarme (D-G38): alte Graeben entlang der Nulllinien eines breiten Rauschens trennen Kontinente; bridges groesser = mehr Landbruecken.",
@@ -324,9 +354,15 @@
     ]
   },
   "coast": {
-    "//": "Kuesten (D-G34, Coast.cpp, nur mit Planetenkarte). shelf: Tiefe ueber dem Abstand zur Kueste - nearDepth m nach nearKm, edgeDepth m an der Schelfkante nach edgeKm, danach Kontinentalhang mit slopePerKm m je km bis zur tektonischen Tiefe (terrain.oceanDepthScale); width = Spanne der Schelfbreite entlang der Kuesten. headlandScale m: Wechsel von Landspitzen und Buchten; stackCell/stackChance: Felsnadeln vor Steilkuesten; duneHeight m. Kuestenform je Gestein unter geology.types[].coast: cliff m, dunes, flats (Watt), skerries (Schaeren) 0..1, beach = Sand oder Kies.",
+    "//": "Kuesten (D-G34, Coast.cpp, nur mit Planetenkarte). shelf: Tiefe ueber dem Abstand zur Kueste - nearDepth m nach nearKm, edgeDepth m an der Schelfkante nach edgeKm, danach Kontinentalhang mit slopePerKm m je km bis zur tektonischen Tiefe (terrain.oceanDepthScale); width = Spanne der Schelfbreite entlang der Kuesten. headlandScale m: Wechsel von Landspitzen und Buchten; stackCell/stackChance: Felsnadeln vor Steilkuesten; duneHeight m. warp: Buchten und Landspitzen unterhalb der 2-km-Zellen der Planetenkarte (Faktor). cliffRange/cliffScale/cliffMax: Klippenhoehe als Faktor auf die Hoehe des Gesteins, hohe und niedrige Abschnitte wechseln (D-G38). fjord: Waende wall m, Tiefe der Seitenfjorde depth m bis inlandKm landeinwaerts. islets: Inselchen in Archipelen (share der Flaeche, scale m, height m). Kuestenform je Gestein unter geology.types[].coast: cliff m, dunes, flats (Watt), skerries (Schaeren) 0..1, beach = Sand oder Kies.",
     "enabled": true,
     "shelf": { "nearDepth": 26, "nearKm": 3.5, "edgeDepth": 150, "edgeKm": 32, "slopePerKm": 70, "width": [0.5, 1.7] },
+    "warp": 1.0,
+    "cliffRange": [0.3, 2.6],
+    "cliffScale": 11000,
+    "cliffMax": 260,
+    "fjord": { "wall": [140, 460], "depth": [60, 260], "inlandKm": 26 },
+    "islets": { "share": 0.13, "scale": 900, "height": 42 },
     "headlandScale": 2400, "stackCell": 85, "stackChance": 0.3, "duneHeight": [3, 11]
   },
   "landforms": {

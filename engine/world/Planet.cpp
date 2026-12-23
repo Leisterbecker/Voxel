@@ -375,10 +375,21 @@ PlanetMap::PlanetMap(const nlohmann::json& def, int seed) {
         elev_[k] = e;
     }
     std::vector<float>().swap(base);
+    // Foreland (D-G38): the ground rises over a long distance towards every high range (rubble carried out of the
+    // mountains, crust bent up in front of them), first as hill country, then as foothills. The coastline stays.
+    if (const auto fl = def.value("foreland", nlohmann::json::object()); fl.value("share", 0.0f) > 0.0f) {
+        const float from = fl.value("from", 1100.0f), share = fl.value("share", 0.0f);
+        std::vector<float> rise(N);
+        for (size_t k = 0; k < N; ++k) rise[k] = std::max(elev_[k] - from, 0.0f);
+        blurTorus(rise, w_, h_, std::max(1, static_cast<int>(fl.value("km", 60.0) / km)), 3);
+        for (size_t k = 0; k < N; ++k)
+            if (elev_[k] > 0.0f) elev_[k] += share * rise[k] * smooth(0.0f, 350.0f, elev_[k]) * (1.0f - smooth(1200.0f, 3000.0f, elev_[k]));
+    }
     raiseIslands(def, seed);
+    carveFjords(def, seed);
 
     buildClimate(def, seed);
-    buildCoast();
+    coast_ = coastDistances();
 
     // --- Start region: temperate hill country near the start latitude.
     {
@@ -395,6 +406,7 @@ PlanetMap::PlanetMap(const nlohmann::json& def, int seed) {
             for (int j = 0; j < h_; ++j) {
                 const double lat = latitudeOfRow(j);
                 if (std::abs(lat - lat0) > 3.0) continue;
+                if (latitudeOfRow(j - 1) < lat) continue; // north is -z at the start (the map holds every latitude twice, mirrored)
                 for (int i = 0; i < w_; i += nearSea ? 1 : 2) {
                     const float e = elev_[index(i, j)];
                     if (e < 80.0f || e > 700.0f) continue;
@@ -529,6 +541,18 @@ void PlanetMap::raiseIslands(const nlohmann::json& planetDef, int seed) {
                 }
         }
     }
+    // Tropical groups (D-G38, like the Caribbean): many small islands on wide, shallow banks in warm seas.
+    const auto tr = def.value("tropical", nlohmann::json::object());
+    const float trShare = tr.value("share", 0.0f), trLat = tr.value("latitude", 24.0f), trBank = tr.value("bankDepth", 45.0f), trHeight = tr.value("height", 900.0f), trLevel = tr.value("level", 0.2f);
+    std::vector<float> trMask, trShape;
+    float trThreshold = 0.0f;
+    if (trShare > 0.0f) {
+        const double trScale = tr.value("scaleKm", 60.0) * 1000.0;
+        torusField(NoiseField(noiseDef(tr, "mask", 1.0 / (tr.value("maskKm", 330.0) * 1000.0), 3), seed + 113, 1.0f), w_, h_, cell_, trMask);
+        torusField(NoiseField(noiseDef(tr, "shape", 1.0 / trScale, 5), seed + 127, 1.0f), w_, h_, cell_, trShape, &wx, &wz, 14.0 / km);
+        trThreshold = quantile(trMask, 1.0f - trShare);
+    }
+    isles_.assign(N, 0);
     const float threshold = quantile(mask, 1.0f - share);
     const float bank = def.value("bankDepth", 260.0f), height = def.value("height", 2600.0f), chainHeight = def.value("chainHeight", 4200.0f);
     const float level = def.value("level", 0.1f);
@@ -538,10 +562,21 @@ void PlanetMap::raiseIslands(const nlohmann::json& planetDef, int seed) {
                 const size_t k = static_cast<size_t>(i) + static_cast<size_t>(j) * w_;
                 const float sea = 1.0f - smooth(landLevel_ - 0.09f, landLevel_ - 0.02f, crust_[k]); // off the continents
                 if (sea <= 0.0f || elev_[k] > 0.0f) continue;
+                if (trShare > 0.0f) {
+                    const float warm = sea * (1.0f - smooth(trLat - 3.0f, trLat + 4.0f, static_cast<float>(std::abs(latitudeOfRow(j)))));
+                    const float group = warm * smooth(trThreshold - 0.08f, trThreshold + 0.14f, trMask[k]);
+                    if (group > 0.02f) {
+                        const float n = trShape[k] + 0.25f * ridge[k], over = n - trLevel - 0.8f * (1.0f - group);
+                        const float flat = glm::mix(elev_[k], std::max(elev_[k], -trBank * (1.0f - 0.7f * n)), smooth(0.05f, 0.6f, group));
+                        elev_[k] = std::max(elev_[k], over > 0.0f ? 6.0f + trHeight * group * std::pow(over, 1.4f) : flat);
+                        isles_[k] = static_cast<u8>(std::lround(255.0f * smooth(0.1f, 0.7f, group)));
+                    }
+                }
                 const float zone = sea * smooth(threshold - 0.12f, threshold + 0.16f, mask[k]);
                 const float volcanic = sea * track[k];
                 const float both = std::max(zone, volcanic);
                 if (both < 0.02f) continue;
+                isles_[k] = std::max(isles_[k], static_cast<u8>(std::lround(255.0f * smooth(0.15f, 0.75f, both))));
                 const float n = 0.72f * shape[k] + 0.4f * ridge[k]; // fbm for outlines, ridges for elongated backs
                 float e = glm::mix(elev_[k], std::max(elev_[k], -bank * (1.35f - 0.5f * shape[k])), smooth(0.0f, 0.75f, both));
                 // Land where the noise passes a level that rises towards the rim of the zone.
@@ -555,7 +590,58 @@ void PlanetMap::raiseIslands(const nlohmann::json& planetDef, int seed) {
     });
 }
 
-void PlanetMap::buildCoast() {
+// Fjord coasts (D-G38): cold coasts with high ground behind them, once under ice. The land rises steeply right at the
+// shore, and long, narrow arms of the sea follow the zero lines of a warped field far inland. `fjord_` marks these
+// coasts for the world generator, which drowns the smaller valleys and builds the walls (Coast.cpp).
+void PlanetMap::carveFjords(const nlohmann::json& planetDef, int seed) {
+    const nlohmann::json def = planetDef.value("fjords", nlohmann::json::object());
+    const float share = def.value("share", 0.0f);
+    if (share <= 0.0f) return;
+    const double km = cell_ / 1000.0;
+    const size_t N = elev_.size();
+    const std::vector<float> coast = coastDistances();
+    // Mean height of the land in the hinterland (sea cells do not count).
+    std::vector<float> high(N), land(N), mask, line;
+    for (size_t k = 0; k < N; ++k) high[k] = std::max(elev_[k], 0.0f), land[k] = elev_[k] > 0.0f ? 1.0f : 0.0f;
+    const int r = std::max(1, static_cast<int>(def.value("hinterlandKm", 40.0) / km));
+    blurTorus(high, w_, h_, r, 2), blurTorus(land, w_, h_, r, 2);
+    torusField(NoiseField(noiseDef(def, "mask", 1.0 / 4.5e5, 3), seed + 101, 1.0f), w_, h_, cell_, mask);
+    std::vector<float> wx, wz;
+    torusField(NoiseField(noiseDef(def, "warpX", 1.0 / 5.0e4, 3), seed + 103, 1.0f), w_, h_, cell_, wx);
+    torusField(NoiseField(noiseDef(def, "warpZ", 1.0 / 5.0e4, 3), seed + 107, 1.0f), w_, h_, cell_, wz);
+    torusField(NoiseField(noiseDef(def, "line", 1.0 / (def.value("spacingKm", 90.0) * 1000.0), 2), seed + 109, 1.0f), w_, h_, cell_, line, &wx, &wz, 9.0 / km);
+    const float threshold = quantile(mask, 1.0f - share);
+    const vec2 lat = def.contains("latitude") ? vec2(def["latitude"][0].get<float>(), def["latitude"][1].get<float>()) : vec2(46.0f, 54.0f);
+    const float minHigh = def.value("minHinterland", 300.0f), lengthKm = def.value("lengthKm", 75.0f), depth = def.value("depth", 420.0f);
+    const float rise = def.value("rise", 550.0f), width = def.value("width", 0.035f);
+    fjord_.assign(N, 0);
+    parallelRows(h_, [&](int j0, int j1) {
+        for (int j = j0; j < j1; ++j) {
+            const float cold = smooth(lat.x, lat.y, static_cast<float>(std::abs(latitudeOfRow(j))));
+            if (cold <= 0.0f) continue;
+            for (int i = 0; i < w_; ++i) {
+                const size_t k = static_cast<size_t>(i) + static_cast<size_t>(j) * w_;
+                const float c = coast[k]; // > 0 at sea
+                if (c > 30.0f || c < -lengthKm * 1.6f) continue;
+                const float f = cold * smooth(minHigh * 0.6f, minHigh * 1.4f, high[k] / std::max(land[k], 0.05f)) * smooth(threshold - 0.12f, threshold + 0.1f, mask[k]);
+                if (f <= 0.02f) continue;
+                fjord_[k] = static_cast<u8>(std::lround(255.0f * f * smooth(30.0f, 12.0f, c)));
+                if (elev_[k] <= 0.0f) continue;
+                const float inland = -c;
+                const float e0 = elev_[k];
+                float e = e0 + f * rise * (0.75f + 0.5f * line[k]) * smooth(0.0f, 7.0f, inland) * (1.0f - smooth(500.0f, 1300.0f, e0));
+                // Main arms: deep between the walls, shallower and narrower towards the head.
+                const float len = lengthKm * (0.55f + 0.9f * std::clamp(0.5f + 0.5f * wx[k], 0.0f, 1.0f)) * f;
+                const float along = 1.0f - smooth(0.45f * len, std::max(len, 1.0f), inland);
+                const float across = 1.0f - smooth(width * 0.55f, width * 1.35f, std::abs(line[k]));
+                e = glm::mix(e, -depth * (0.6f + 0.4f * along), along * across);
+                elev_[k] = e;
+            }
+        }
+    });
+}
+
+std::vector<float> PlanetMap::coastDistances() const {
     // Two-pass chamfer distance on the torus (two rounds, so it carries over the wrapped borders), once from the land
     // and once from the sea. Distances count from the middle between a land and a sea cell.
     const int W = w_, H = h_;
@@ -576,8 +662,19 @@ void PlanetMap::buildCoast() {
         return d;
     };
     const std::vector<float> land = distances(true), sea = distances(false);
-    coast_.resize(elev_.size());
-    for (size_t k = 0; k < coast_.size(); ++k) coast_[k] = land[k] > 0.0f ? land[k] - 0.5f * km : -(sea[k] - 0.5f * km);
+    std::vector<float> out(elev_.size());
+    for (size_t k = 0; k < out.size(); ++k) out[k] = land[k] > 0.0f ? land[k] - 0.5f * km : -(sea[k] - 0.5f * km);
+    return out;
+}
+
+float PlanetMap::share(const std::vector<u8>& f, double x, double z) const {
+    if (f.empty()) return 0.0f;
+    const double gx = x / cell_ - 0.5, gz = z / cell_ - 0.5;
+    const double fx = std::floor(gx), fz = std::floor(gz);
+    const int i = static_cast<int>(fx), j = static_cast<int>(fz);
+    const float tx = static_cast<float>(gx - fx), tz = static_cast<float>(gz - fz);
+    const auto at = [&](int a, int b) { return static_cast<float>(f[index(a, b)]) / 255.0f; };
+    return glm::mix(glm::mix(at(i, j), at(i + 1, j), tx), glm::mix(at(i, j + 1), at(i + 1, j + 1), tx), tz);
 }
 
 float PlanetMap::coastDistanceKm(double x, double z) const {
@@ -699,7 +796,7 @@ void PlanetMap::buildClimate(const nlohmann::json& planetDef, int seed) {
     const float recycle = def.value("recycling", 0.45f);                  // moisture floor over land (share of saturation)
     temp_.resize(N), tamp_.resize(N), precip_.resize(N), cont_.resize(N);
     const float zItcz = def.value("itcz", 1.05f), zItczWidth = def.value("itczWidth", 9.0f), zMid = def.value("midLatitudes", 0.4f), zDry = def.value("subtropicalDry", 0.5f);
-    const float tCurve = def.value("tempCurve", 1.1f);
+    const float tCurve = def.value("tempCurve", 1.1f), polarCold = def.value("polarCold", 0.0f), polarFrom = def.value("polarFrom", 58.0f);
     // Zonal pattern of rain: wet tropics (ITCZ), dry subtropics, wet mid-latitudes, dry polar air.
     auto zonal = [&](double lat) {
         const double a = std::abs(lat);
@@ -718,7 +815,8 @@ void PlanetMap::buildClimate(const nlohmann::json& planetDef, int seed) {
         for (int j = j0; j < j1; ++j) {
             const double lat = latitudeOfRow(j);
             const float cl = static_cast<float>(std::cos(lat * PI / 180.0));
-            const float tSea = tPole + (tEq - tPole) * std::pow(cl, tCurve);
+            const float tSea = tPole + (tEq - tPole) * std::pow(cl, tCurve) -
+                               polarCold * smooth(polarFrom, 78.0f, static_cast<float>(std::abs(lat))); // ice reflects the sun: caps stay cold
             const float sat = 0.2f + 0.8f * smooth(-12.0f, 28.0f, tSea); // warm air carries more water
             const int dir = windFromWest(lat);
             // Two laps along the row in the wind direction: moisture picked up over the sea rains out over land, most on
@@ -766,6 +864,11 @@ void PlanetMap::buildClimate(const nlohmann::json& planetDef, int seed) {
         const float pw = def.value("precipWobble", 0.9f), tw = def.value("tempWobble", 3.0f);
         for (size_t k = 0; k < N; ++k) precip_[k] *= std::max(0.2f, 1.0f + pw * np[k]), temp_[k] += tw * nt[k];
     }
+    // Warm shallow water between tropical islands feeds showers of its own: no deserts there (D-G38).
+    const float isleRain = planetDef.value("islands", nlohmann::json::object()).value("tropical", nlohmann::json::object()).value("minPrecip", 0.0f);
+    if (isleRain > 0.0f && !isles_.empty())
+        for (size_t k = 0; k < N; ++k)
+            if (isles_[k] && temp_[k] > 18.0f) precip_[k] = std::max(precip_[k], isleRain * (0.6f + 0.4f * nBelt[k]) * isles_[k] / 255.0f * smooth(18.0f, 22.0f, temp_[k]));
     // Rows are independent above: blur across them so the rain pattern has no streaks.
     blurTorus(precip_, w_, h_, std::max(1, static_cast<int>(def.value("precipBlurKm", 24.0) / km)), 2);
     blurTorus(cont_, w_, h_, std::max(1, static_cast<int>(40.0 / km)), 1);

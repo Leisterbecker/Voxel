@@ -577,6 +577,7 @@ private:
         double x = 0.0, z = 0.0;   // position (level-0 voxels), for the landscape's biome swaps
         float massif = 0.0f, ridge = 0.0f, upland = 0.0f; // relief noise (D-G24), 0 without the planet map
         float coast = -1e6f;                              // km to the coast, > 0 at sea (D-G34)
+        float fjord = 0.0f, isles = 0.0f;                 // 0..1 fjord coast, archipelago waters (D-G38)
         RockRelief rock;                                  // relief style of the rock (D-G32)
     };
     struct PlanetSample {
@@ -585,7 +586,7 @@ private:
         LandMix land;           // exact per sample, not interpolated
         double x = 0.0, z = 0.0; // position (level-0 voxels)
         float massif = 0.0f, ridge = 0.0f, upland = 0.0f; // relief noise (D-G24), exact per sample
-        float coast = -1e6f;
+        float coast = -1e6f, fjord = 0.0f, isles = 0.0f;
         RockRelief rock;
     };
     struct Composed {
@@ -1288,14 +1289,25 @@ private:
         vec2 width{0.5f, 1.7f};   // shelf width factor along the coasts
         float headlandScale = 2400.0f, stackCell = 85.0f, stackChance = 0.3f;
         vec2 duneHeight{3.0f, 11.0f};
+        float warp = 1.0f;                      // factor on the displacement that gives the coasts bays and points (D-G38)
+        vec2 cliffRange{0.3f, 2.6f};            // cliff height factor along the coasts, low and high stretches (D-G38)
+        float cliffScale = 11000.0f, cliffMax = 260.0f;
+        // Fjord coasts (D-G38): side valleys drowned up to fjordInland km from the sea, walls of fjordWall m.
+        vec2 fjordWall{140.0f, 460.0f}, fjordDepth{60.0f, 260.0f};
+        float fjordInland = 26.0f;
+        // Islets in archipelago waters (D-G38): isletShare of the shallow sea bed, up to isletHeight m, low cays in warm seas.
+        float isletShare = 0.13f, isletScale = 900.0f, isletHeight = 42.0f;
     };
     struct CoastForm {
         float cliff = 0.0f, dunes = 0.0f; // m; 0..1
+        float cay = 0.0f;                 // 0..1 low sandy islands of warm seas (D-G38)
     };
     CoastParams coast_;
     int dunesBiome_ = -1, beachBiome_ = -1;
     void loadCoast(const nlohmann::json& def);
-    CoastForm coastForm(double x, double z, const RockRelief& rock) const;
+    CoastForm coastForm(double x, double z, const Raw& r) const;
+    dvec2 shoreWarp(double x, double z) const;       // m: displaces the lookup in the planet map (D-G38)
+    float drownValleys(const Raw& r, float h) const; // fjords (D-G38)
     float coastHeight(double x, double z, float h, const Raw& r) const;
     mutable std::unordered_map<u64, std::unique_ptr<Volcano>> volcanoes_; // guarded by settlementMutex_
     void loadLandforms(const nlohmann::json& def);
@@ -1311,6 +1323,7 @@ private:
     float shareThreshold(float share) const;
     // Value noise in [-1, 1] at horizontal position (voxels) with feature size `scale` (voxels).
     static float vnoise(double x, double z, float scale, u64 seed);
+    static float vnoiseTurned(double x, double z, float scale, u64 seed); // vnoise on a turned grid (D-G38)
     // Hollows and knolls (voxels) added to the terrain before the hydrology sees it.
     float relief(double x, double z, float h) const;
     // Kettle relief (D-G26): glacial hollows and channels in landscapes with `water.kettles` (lake districts, taiga).

@@ -121,7 +121,8 @@ LandMix WorldGenerator::rockMix(double x, double z) const {
     if (!any) return m;
     // The landscape's own rock takes its share of the weight, the province keeps the rest; not where the rock cannot
     // be (no outwash sands high in the mountains).
-    const float elevation = planet_->elevationAt(p.x, p.y);
+    const dvec2 q = p + shoreWarp(x, z); // the same ground as in planetSample
+    const float elevation = planet_->elevationAt(q.x, q.y);
     float w[6];
     u8 t[6];
     int n = 0;
