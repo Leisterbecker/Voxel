@@ -1495,6 +1495,8 @@ private:
     WaterMedium mediumByKind_[3];           // sea, river, lake
     std::vector<std::optional<WaterMedium>> mediumByCharacter_; // of the lake characters, first choice
     std::vector<std::optional<WaterMedium>> mediumBySea_;       // of the sea characters (D-U7)
+    std::optional<WaterMedium> abyss_;                          // deep sea medium, blended in by bed depth (D-U10)
+    float abyssFrom_ = 0.0f, abyssTo_ = 1.0f;                   // voxels
     std::vector<std::optional<WaterMedium>> mediumByBiome_; // of the surface biomes, overrides the kind (not at sea)
     MaterialId riverbedMat_ = AIR, lakebedMat_ = AIR;
     UnderwaterDef uw_; // underwater.json (D-U1)

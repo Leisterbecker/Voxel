@@ -576,6 +576,14 @@ void WorldGenerator::loadWaterMedia(const nlohmann::json& uw) {
             if (uw_.characters[i].name == name) mediumByCharacter_[i] = medium(type.get<std::string>()), known = true;
         if (!known) throw std::runtime_error("underwater.json: unknown lake character " + name);
     }
+    // Deep sea (D-U10): the medium blends into a nearly black one with the depth of the bed.
+    abyss_.reset();
+    if (media.contains("abyss")) {
+        const auto& a = media["abyss"];
+        abyss_ = medium(a.at("medium").get<std::string>());
+        abyssFrom_ = a.value("from", 300.0f) / voxelSize_;
+        abyssTo_ = a.value("to", 1500.0f) / voxelSize_;
+    }
     // Sea characters (D-U7): clear turquoise water over warm reefs.
     mediumBySea_.assign(uw_.sea.size(), std::nullopt);
     const auto seaCharacters = media.value("seaCharacters", nlohmann::json::object()); // keep alive for the loop
@@ -593,6 +601,11 @@ WorldGenerator::WaterColumn WorldGenerator::waterAt(double x, double z) const {
     if (c.waterKind == 0) { // the sea: by its floor character (warm reefs, D-U7), else the same along all coasts
         const int si = seaCharacter(x, z, 0.0f, seaLevel_ - c.height);
         if (si >= 0 && mediumBySea_[si]) w.medium = *mediumBySea_[si];
+        if (abyss_) { // the deep sea goes black with the depth of the bed (D-U10)
+            const float t = smooth01(abyssFrom_, abyssTo_, seaLevel_ - c.height);
+            w.medium.absorb = glm::mix(w.medium.absorb, abyss_->absorb, t);
+            w.medium.scatter = glm::mix(w.medium.scatter, abyss_->scatter, t);
+        }
         return w;
     }
     if (c.waterKind == 2) {
