@@ -74,6 +74,18 @@
      0.022,
      0.03
     ]
+   },
+   "abyss": {
+    "absorb": [
+     0.45,
+     0.26,
+     0.2
+    ],
+    "scatter": [
+     0.002,
+     0.003,
+     0.004
+    ]
    }
   },
   "river": "river",
@@ -96,7 +108,13 @@
    "lagune": "tropical",
    "korallengarten": "tropical"
   },
-  "//seaCharacters": "Meer-Charaktere mit eigenem Wasser (D-U7), sonst \"sea\"."
+  "//seaCharacters": "Meer-Charaktere mit eigenem Wasser (D-U7), sonst \"sea\".",
+  "abyss": {
+   "medium": "abyss",
+   "from": 150,
+   "to": 900
+  },
+  "//abyss": "Tiefsee (D-U10): Das Meer geht mit der Grundtiefe in das fast schwarze Medium über (from–to in m); dort tragen Leuchtwesen das Bild."
  },
  "bed": {
   "//": "Bodenmaterial unter Wasser: Fluss, See (inkl. Altarme), sonst (Meer, Bach am Meer) je Oberflächenbiom; Mikrobiome erben vom Biom.",
@@ -1877,7 +1895,7 @@
     150,
     99999
    ],
-   "density": 0.05,
+   "density": 0.012,
    "cluster": 12
   },
   {
@@ -1891,7 +1909,7 @@
     150,
     99999
    ],
-   "density": 0.015,
+   "density": 0.008,
    "cluster": 10
   },
   {
@@ -1905,7 +1923,7 @@
     150,
     99999
    ],
-   "density": 0.04,
+   "density": 0.008,
    "cluster": 10
   },
   {
@@ -1919,7 +1937,7 @@
     150,
     99999
    ],
-   "density": 0.03,
+   "density": 0.008,
    "cluster": 8
   },
   {
@@ -1971,8 +1989,9 @@
     150,
     99999
    ],
-   "density": 0.03,
-   "layer": "small"
+   "density": 0.008,
+   "layer": "small",
+   "cluster": 20
   },
   {
    "structure": "uw_whale_fall",
@@ -1987,6 +2006,42 @@
    "density": 0.0006,
    "layer": "large",
    "find": "Walskelett"
+  },
+  {
+   "structure": "uw_giant_isopods",
+   "in": [
+    "tiefsee",
+    "hang"
+   ],
+   "depth": [
+    800,
+    99999
+   ],
+   "density": 0.006
+  },
+  {
+   "structure": "uw_sea_spiders",
+   "in": [
+    "tiefsee",
+    "schlotfeld"
+   ],
+   "depth": [
+    1000,
+    99999
+   ],
+   "density": 0.005
+  },
+  {
+   "structure": "uw_tripod_fish",
+   "in": [
+    "tiefsee"
+   ],
+   "depth": [
+    1500,
+    99999
+   ],
+   "density": 0.004,
+   "cluster": 30
   }
  ],
  "//flora": "Unterwasserflora (D-U4): Kandidaten der Vegetationsebenen im Wasser, die das Schilf der Biome frei lässt; in: Seecharaktere, river, sea, lake; depth in m; density je Zelle; cluster m; alongFlow = Modell-+x flussabwärts. Untergetauchte Flora wird am Spiegel abgeschnitten; emerge = darf herausragen (Steine, Stämme). find = Fundort (Wrack, Ruine) mit deutschem Namen, abrufbar über underwaterFindsNear (D-U6). Warmes Meer (D-U7): reef = \"on\" nur auf Fleckenriffen, \"off\" nur daneben im Sand. Tiefsee (D-U10): Leuchtquallen schweben 1–6 m über dem Grund (Modell).",
