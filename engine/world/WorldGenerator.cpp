@@ -662,7 +662,8 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             }
             d.cellSize = p.at("cellSize").get<double>() * toVox;
             d.chance = p.value(planet_ && p.contains("planetChance") ? "planetChance" : "chance", 0.5f);
-            for (const auto& b : p.at("biomes")) d.biomes.push_back(biomeIndex(b.get<std::string>()));
+            if (planet_ || !p.value("planetOnly", false)) // some biomes exist only on the planet
+                for (const auto& b : p.at("biomes")) d.biomes.push_back(biomeIndex(b.get<std::string>()));
             if (p.contains("rocks")) {
                 d.needsRock = true;
                 for (const auto& name : p["rocks"]) {
