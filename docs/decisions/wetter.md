@@ -729,5 +729,5 @@ Gegenstück zum Laubfall (D-W36). Die Phänologie kannte die Blütezeit seit D-W
   reichen, Böen sind Dutzende Meter breit; das macht auch den Herbst billiger.
 - Ohne Phänologie (Skripte ohne `renderer.phenology 2`) unverändert Sommer.
 - **Geprüft** (lavapipe): Kirsche bei x = −420, z = −1880 am Tag 14, Wiese am Tag 17, Waldrand am Bookmark `waldmantel`, Herbst wie D-W36;
-  `dorf`, `turm`, `abend` gegen `main` gleich; Validierung ohne Meldungen (vor der Änderung am Wind). In voller Blüte 514 → 560 ms je
+  `dorf`, `turm`, `abend` gegen `main` gleich; Validierung ohne Meldungen. In voller Blüte 514 → 560 ms je
   Bild (800 × 450, auf der CPU, Streuung ähnlich groß). Auf echter GPU offen.
