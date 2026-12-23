@@ -214,6 +214,7 @@ WorldGenerator::LavaFall WorldGenerator::buildLavaFall(i64vec3 cell) const {
     xs.fill(x), zs.fill(z), hs.fill(c.rawHeight), bs.fill(static_cast<u8>(c.biome));
     for (int i = 0; i < S; ++i) ys[i] = level - 6.0 + 4.0 * i;
     sampleCaves(S, xs.data(), ys.data(), zs.data(), hs.data(), bs.data(), out.data());
+    if (wet && pools_.frozen[out[0].underground] != 0) return f;
     if (out[0].state != CaveSample::LIQUID || out[2].state != CaveSample::AIR) return f;
     int i = 2;
     while (i < S && out[i].state == CaveSample::AIR) ++i;

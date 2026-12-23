@@ -73,7 +73,7 @@ Spuren von Wesen, einmalige Orte, an die man sich erinnert, und stehendes Wasser
 ## Vorschlag für die Reihenfolge
 
 1. Technik und **Spuren** (A): wirkt sofort überall.
-2. **Untergrundseen und Höhlenflüsse** (D): größte Veränderung der Landschaft.
+2. **Untergrundseen und Höhlenflüsse** (D): größte Veränderung der Landschaft. Erledigt (D-H14).
 3. **Mine** (B1), verbunden mit den Stolleneingängen oben.
 4. Erste Wunder: **Zwergenbrücke, Wurzelherz, Spiegelsee, Titanenhand**.
 5. Katakomben, Schmugglerhöhle, Schreine, weitere Wunder.

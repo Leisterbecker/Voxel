@@ -627,6 +627,7 @@ bool WorldGenerator::paintCaves(MaterialId* ws, u8* ug, int level, i64vec3 origi
     int mixed = -1; // several biomes in this chunk?
     auto paint = [&](int x, int y, int z, bool above, bool below) {
         MaterialId& m = ws[voxelIndex(x, y, z)];
+        if (pools_.enabled && m == pools_.ice) return; // on a frozen lake
         const i64vec3 p = origin + i64vec3(x, y, z) * static_cast<i64>(step);
         int biome = biomes[voxelIndex(x, y, z)];
         if (mixed < 0) {

@@ -73,7 +73,7 @@ int main(int argc, char** argv) {
     printf("%zu falls from the ceiling, %zu of %d canyons with a river\n", falls.size(), rivers.size(), canyons);
     struct Job { std::string name; dvec3 at; bool stream; };
     std::vector<Job> jobs;
-    for (int i = 0; i < std::min<int>(wanted, int(lakes.size())); ++i) jobs.push_back({"see_" + std::to_string(i + 1), lakes[i].at, true}), printf("  lake %.0f %.0f %.0f  %d m2, headroom %.0f m\n", lakes[i].at.x * .1, lakes[i].at.y * .1, lakes[i].at.z * .1, lakes[i].cells * 25, lakes[i].room);
+    for (int i = 0; i < std::min<int>(wanted, int(lakes.size())); ++i) jobs.push_back({"see_" + std::to_string(i + 1), lakes[i].at, true}), printf("  lake %.0f %.0f %.0f  %d m2, headroom %.0f m, %s\n", lakes[i].at.x * .1, lakes[i].at.y * .1, lakes[i].at.z * .1, lakes[i].cells * 25, lakes[i].room, gen.probe(lakes[i].at).undergroundBiome.c_str());
     for (size_t i = 0; i < std::min<size_t>(falls.size(), 2); ++i) jobs.push_back({"fall_" + std::to_string(i + 1), falls[i].foot, false}), printf("  fall %.0f %.0f %.0f  height %.0f m\n", falls[i].foot.x * .1, falls[i].foot.y * .1, falls[i].foot.z * .1, falls[i].height * .1);
     for (size_t i = 0; i < std::min<size_t>(rivers.size(), 3); ++i) jobs.push_back({"fluss_" + std::to_string(i + 1), rivers[i]->origin, true});
     std::vector<std::string> lines(jobs.size()); std::vector<nlohmann::json> shots(jobs.size());

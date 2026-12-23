@@ -29,7 +29,12 @@ void WorldGenerator::loadCaveWater(const nlohmann::json& j) {
     }
     w.depth = j.value("depth", 60.0f) * v, w.aboveBelt = j.value("aboveBelt", 100.0f) * v;
     w.deep = j.value("deep", 5.0f) * v, w.vary = j.value("vary", 4.0f) * v, w.islands = j.value("islands", w.islands);
-    w.frozen = j.value("frozen", w.frozen);
+    w.frozen.assign(underground_.size(), 0);
+    for (const auto& name : j.value("frozen", nlohmann::json::array())) {
+        const auto it = std::find_if(underground_.begin(), underground_.end(), [&](const UndergroundBiome& b) { return b.name == name.get<std::string>(); });
+        if (it == underground_.end()) throw std::runtime_error("caves.json water: unknown underground biome " + name.get<std::string>());
+        w.frozen[static_cast<size_t>(it - underground_.begin())] = 1;
+    }
     w.rivers = j.value("rivers", w.rivers), w.falls = j.value("falls", w.falls);
     w.water = mats_.id(j.value("material", std::string("water_warm"))), w.ice = mats_.id(j.value("ice", std::string("ice_deep")));
     w.fall = mats_.id("waterfall"), w.foam = mats_.id("water_foam");

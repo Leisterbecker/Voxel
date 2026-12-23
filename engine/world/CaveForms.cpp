@@ -557,7 +557,7 @@ CaveForm WorldGenerator::buildForm(i64vec3 cell) const {
     if (c.type == T::Canyon && pools_.enabled) { // river (D-H14): not in dry or frozen ground, well above the lava
         const RegionColumn col = regionColumn(static_cast<i64>(std::floor(c.origin.x / regionSize_.x)), static_cast<i64>(std::floor(c.origin.z / regionSize_.z)));
         const bool high = !belt_.enabled || c.origin.y > col.beltTop + 0.5 * pools_.aboveBelt;
-        c.stream = high && !col.dry && !(col.climate & 0x80) && (col.climate & 0x7F) > pools_.frozen && hashToFloat(hashCombine(h, 0x71E4)) < pools_.rivers * std::min(1.0f, 1.4f * pools_.climate[col.climate & 0x7F]);
+        c.stream = high && !col.dry && !(col.climate & 0x80) && pools_.frozen[static_cast<size_t>(biome)] == 0 && hashToFloat(hashCombine(h, 0x71E4)) < pools_.rivers * std::min(1.0f, 1.4f * pools_.climate[col.climate & 0x7F]);
     }
     // Glowing sky (D-H7), with random numbers of its own: the shape does not depend on it.
     Rng skyRng(hashCombine(h, 0x5C1E));

@@ -149,7 +149,7 @@ inline WorldGenerator::CavePick WorldGenerator::pickIn(CavePick k, const CaveReg
     const UndergroundBiome& u = underground_[k.biome];
     if (u.liquid != AIR) {
         if (r.pool != pools_.water || r.pool == AIR) k.liquidY = r.lavaY, k.liquid = u.liquid;
-    } else if (r.pool != AIR && r.pool == pools_.water) k.liquidY = r.lavaY, k.liquid = r.pool, k.frozen = r.climate <= pools_.frozen, k.look = r.look;
+    } else if (r.pool != AIR && r.pool == pools_.water) k.liquidY = r.lavaY, k.liquid = r.pool, k.frozen = pools_.frozen[static_cast<size_t>(k.biome)] != 0, k.look = r.look;
     return k;
 }
 

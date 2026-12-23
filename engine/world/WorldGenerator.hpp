@@ -1030,7 +1030,7 @@ private:
         float share = 0.4f, chance = 0.8f;   // of the blocks, of the regions in them
         std::array<float, PlanetMap::CLIMATE_CLASSES> climate{}; // factor on share
         float depth = 600.0f, aboveBelt = 1000.0f; // voxels below the lowest ground, above the lava belt
-        int frozen = 1;                      // climate classes up to this one: lakes under ice
+        std::vector<u8> frozen;              // per underground biome: 1 = its lakes lie under ice
         float deep = 50.0f, vary = 40.0f;    // depth of the water, +- (voxels)
         float islands = 0.6f;                // 0..1: how far the noise of shoals reaches up
         float rivers = 0.6f, falls = 0.4f;
