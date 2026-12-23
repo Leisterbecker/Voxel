@@ -77,7 +77,7 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  Quellen `ShrineSource` für worldgen/caves, Platzhalter `shrine test`, D-P5; Modi Überleben/Kreativ
                  (`player.mode`), Schnellleiste, Abbauen sammelt Materialgruppen aus `assets/mining.json`, D-P6; alle Tasten
                  als Aktionen je Spieler `PlayerActions` aus `assets/input.json`, Gamepad, D-P7; Fähigkeiten durch Tun aus
-                 `assets/skills.json`, Befehl `skills`, D-P8)
+                 `assets/skills.json`, Befehl `skills`, D-P8; Klettern an Wänden und Leitern `assets/climbing.json`, D-P9)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
@@ -409,7 +409,7 @@ Lichtakkumulation. `stats` zeigt Welt- und GPU-Speicher.
 `python3 scripts/plot_camera.py cam.csv kurven.ppm` zeichnet die Kurven; `--third-person` zeigt die Figur.
 Benutzbare Objekte: `usable test` stellt eine Testtruhe hin, `interact [list]` benutzt bzw. listet (mit `--ui` im Bild);
 `menu [n]` wählt im offenen Menü, `give`/`inventory` für das Inventar; Abbauen im Überleben: `set player.mode survival`,
-`mine <s>`, `place [n]`, `hotbar [n]`. Bilder nach Aktionen per `--script` mit `screenshot … ui`.
+`mine <s>`, `place [n]`, `hotbar [n]`; Aktionen halten: `hold <aktion> <s>` (`look`/`tp` schalten Fliegen ein → `set player.flying 0`). Bilder nach Aktionen per `--script` mit `screenshot … ui`.
 `./build/voxelgame --catalog dir [--catalog-filter oak,fern]` rendert alle Strukturvarianten (CPU, < 5 s) nach
 `dir/<id>.bmp`, mit 1,8-m-Figur als Maßstab – für Modellarbeit statt Screenshots im Spiel.
 Streaming-Test: `--fly --move 0,0,40 --move-frames 60` fliegt nach dem Laden und nimmt sofort auf.

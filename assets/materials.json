@@ -435,6 +435,7 @@
     { "name": "shingle_dark", "color": "#5d6064", "variation": 0.2, "acoustic": "gravel" },
     { "name": "foxfire_cap", "color": "#c2d69a", "variation": 0.1, "nightGlow": 0.13, "acoustic": "fungus" },
     { "name": "foxfire_gills", "color": "#5fe58a", "variation": 0.1, "nightGlow": 1.4, "acoustic": "fungus" },
+    { "name": "ladder", "//": "Leitersprossen: man klettert daran ohne Ausdauer (player D-P9)", "color": "#8a6238", "variation": 0.12, "acoustic": "wood" },
     { "name": "cherry_bark", "color": "#5a3a34", "variation": 0.12, "acoustic": "wood" },
     { "name": "cherry_leaves", "color": "#4c8433", "variation": 0.12, "tint": 0.18, "season": "cherry", "blossom": { "color": "#fbeef0", "share": 0.85, "plants": 1.0 }, "acoustic": "foliage" },
     { "name": "cherry_leaves_dark", "color": "#3c6b2a", "variation": 0.12, "tint": 0.18, "season": "cherry", "blossom": { "color": "#f3d9df", "share": 0.75, "plants": 1.0 }, "acoustic": "foliage" },
