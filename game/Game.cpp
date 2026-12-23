@@ -371,6 +371,7 @@ Game::~Game() {
     audio_.reset();
     map_.reset();
     world_.reset();
+    farField_.reset(); // likewise
     portalView_.scene.reset(); // waits for its jobs
     console_.reset();
     jobs_.reset();
@@ -1295,6 +1296,8 @@ int Game::run() {
         const dvec3 eye = view_.eye;
         const vec3 fwd = view_.forward;
         updatePortalView(eye, dt); // D-R24
+        farField_.update(dvec2(eye.x, eye.z), *generator_, [this](std::function<void()> job) { jobs_->submit(800.0f, std::move(job), "Fernfeld"); }); // D-R27
+        renderer_.setFarField(farField_.rings());
         updateFogBase(eye, dt);
         world_->update(eye);
         updateEditing(input, eye, fwd);

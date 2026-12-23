@@ -6,6 +6,8 @@ struct LevelUniform {
                       //    relative to the render origin; only air at and above it)
 };
 
+const int FAR_RINGS = 5; // must match FarField::RINGS
+
 layout(std140, set = 0, binding = 1) uniform Frame {
     vec4 camPos;     // xyz relative to render origin (level-0 voxels), w: voxel size (m)
     vec4 camForward; // w: tan(fovY/2)
@@ -81,6 +83,8 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     vec4 chasm;          // chasm near the camera (chasm.glsl, D-H11): xyz: centre of its rim relative to the camera (m),
                          // w: radius (m, 0 = none)
     vec4 chasmAir;       // x: density of the wisps in it (1/m), y: its depth (m)
+    vec4 farInfo;        // land beyond the voxels (farfield.glsl, D-R27): x: 1 = drawn, y: its highest point (m above world zero)
+    vec4 farRings[FAR_RINGS]; // xy: corner of the ring relative to the render origin (m), z: spacing of its samples (m), w: 1 = there
 } U;
 
 layout(std430, set = 0, binding = 2) readonly buffer GridBuffer { uint gridSlots[]; };
