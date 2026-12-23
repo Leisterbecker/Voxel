@@ -269,8 +269,8 @@ uint brickVoxel(uint brick, ivec3 local) {
 
 // Season data per material (D-R11, D-R12): 4 color keys (rgb, phase; phase < 0 = unused) and the foliage window
 // (leaf-out start/end, leaf fall start/end as year phases; x < 0 = keeps its leaves), then the dry color of grass
-// (rgb, w > 0 = follows the brown grass of the phenology, D-R14). Layout: GpuSeason in engine/world/Materials.hpp.
-const uint SEASON_STRIDE = 6u;
+// (rgb, w > 0 = follows the brown grass of the phenology, D-R14), then the blossom (D-W37, seasoncolor.glsl). Layout: GpuSeason in engine/world/Materials.hpp.
+const uint SEASON_STRIDE = 7u;
 layout(std430, set = 0, binding = 31) readonly buffer SeasonBuffer { vec4 seasonKeys[]; };
 
 uint hash3i(ivec3 p);

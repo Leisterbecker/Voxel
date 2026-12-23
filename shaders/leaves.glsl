@@ -16,6 +16,13 @@ float leafFallRate(float altitude, float gust) {
     return max(autumn * (0.3 + 0.7 * smoothstep(1.0, 9.0, gust)), torn);
 }
 
+// Petals on their way down 0..1 (D-W37): most past the height of the bloom, more in gusts.
+float petalFallRate(float altitude, float gust) {
+    vec4 plants, ground;
+    phenologyAt(altitude, 0.0, plants, ground);
+    return plants.z * mix(0.35, 1.0, smoothstep(0.5, 1.0, ground.z)) * (0.35 + 0.65 * smoothstep(1.0, 8.0, gust));
+}
+
 // Coverage of a leaf at `p` (from the camera, m) with normal `n` and long axis `u`: an ellipse seen at any angle.
 float leafCoverage(vec3 rd, vec3 p, vec3 n, vec3 u, float size, float pixelAngle, out float t) {
     t = dot(p, rd);
@@ -42,10 +49,12 @@ vec3 leafLight(vec3 worldM, vec3 n) {
 }
 
 // The crown a leaf at `w` came from: looks against the wind at the height it has fallen. Returns its material (0 = none).
-uint leafOrigin(vec3 w, vec2 drift) {
+uint leafOrigin(vec3 w, vec2 drift, out vec2 at) {
+    at = w.xz;
     for (int i = 0; i < 4; ++i) {
         float fallen = float(i) * 3.0 + 0.5, top; // m below its twig
-        uint mat = crownOver(w.xz - drift * fallen, top);
+        at = w.xz - drift * fallen;
+        uint mat = crownOver(at, top);
         if (mat != 0u && top > w.y + fallen && top < w.y + fallen + 25.0) return mat;
     }
     return 0u;
@@ -92,10 +101,16 @@ vec4 leavesInAir(vec3 rd, float sceneT, float pixelAngle) {
                 float cov = leafCoverage(rd, P, n, u, size1, pixelAngle, t);
                 if (cov > 1e-3 && t < range) {
                     W = camW + P;
-                    uint mat = hashUnit(h, 0u) < leafFallRate(W.y, length(gust.xz)) * A.leafLook.w && !leafSheltered(W) ? leafOrigin(W, drift) : 0u;
+                    bool petal = A.leafRun.z > 0.5;
+                    float rate = petal ? petalFallRate(W.y, length(gust.xz)) : leafFallRate(W.y, length(gust.xz));
+                    vec2 from;
+                    uint mat = hashUnit(h, 0u) < rate * A.leafLook.w && !leafSheltered(W) ? leafOrigin(W, drift, from) : 0u;
+                    vec3 petals;
+                    if (petal && mat != 0u && blossomAt(mat, vec3(from.x, W.y, from.y), petals) <= 0.0) mat = 0u; // this one does not bloom
                     if (mat != 0u) {
                         cov *= 1.0 - smoothstep(0.7 * range, range, t);
                         vec3 col = mix(litterFreshColor(mat), vec3(0.16, 0.09, 0.04), 0.35 * hashUnit(h, 8u)) * (0.6 + 0.4 * hashUnit(h, 9u));
+                        if (petal) col = petals * (0.85 + 0.15 * hashUnit(h, 9u));
                         acc += (1.0 - acc.a) * vec4(col * leafLight(W, n), 1.0) * cov;
                     }
                 }
