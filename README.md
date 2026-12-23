@@ -166,6 +166,7 @@ die Hydrologie rechnet.
 | `help [befehl]`, `cvars [filter]` | Befehle bzw. Variablen mit Wert auflisten |
 | `set <var> <wert>`, `get`, `toggle` | Variable ändern, z. B. `set renderer.fov 90`, `set player.walkSpeed 8`, `set time.hour 18` |
 | `set <datei>.<pfad> <wert>` | Laufzeit-Patch einer Asset-Datei, z. B. `set caves.cheeseThreshold 0.45` oder `set biomes.surface.0.mapColor "#ff0000"`; die Welt wird neu aufgebaut. `patches` zeigt, `unset` entfernt Patches (nicht gespeichert). |
+| `patches diff [datei]`, `patches write [datei] [ja]` | Patches in die Asset-Dateien übernehmen: `diff` zeigt die Änderung (Zeile, alt/neu), `write` zeigt sie ebenfalls, erst `patches write ja` schreibt – nur wenn sich seit dem gezeigten Diff nichts geändert hat. Nur die geänderten Werte werden ersetzt, Formatierung, Kommentare und `"//"`-Felder bleiben; geschriebene Patches sind danach keine Patches mehr. Prüfung ohne GPU: `--json-edit-test`. |
 | `tp x y z`, `tp x z`, `tp <ort>`, `tp spawn` | Teleport (Meter, `~` relativ) |
 | `find [ziel] [km]`, `goto <ziel> [km]` | Nächstes Vorkommen eines Bioms, Mikrobioms oder einer Ortsart (Name oder Bezeichnung, z. B. `heath`, `Mohnfeld`, `village`) suchen bzw. hinteleportieren; ohne Ziel die Liste; Umkreis 5 km |
 | `map.find <ziel> [km] [go]` | Dieselbe Suche im Kartenpanel starten (Markierung, `go` teleportiert danach) |

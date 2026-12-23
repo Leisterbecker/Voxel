@@ -143,6 +143,7 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
         else if (a == "--audio-device") o.audioDevice = true;
         else if (a == "--hrtf") o.hrtf = next();
         else if (a == "--hrtf-test") o.hrtfTest = true;
+        else if (a == "--json-edit-test") o.jsonEditTest = true;
         else if (a == "--creature-catalog") o.creatureCatalog = next();
         else if (a == "--player-catalog") o.playerCatalog = next();
         else if (a == "--camera-log") o.cameraLog = next();
@@ -168,7 +169,7 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
                         "          [--map-depth m | --map-y m] [--exec \"befehl; befehl\"] [--script datei]\n"
                         "          [--scene szene.json [--out ordner]] [--bookmark name] [--compare a b [--out ordner]]\n"
                         "          [--audio-test seconds [--gait sneak|walk|run] [--jump-every s] [--audio-device]] [--audio-out mix.wav]\n"
-                        "          [--hrtf auto|on|off] [--hrtf-test]\n"
+                        "          [--hrtf auto|on|off] [--hrtf-test] [--json-edit-test]\n"
                         "          [--audio-log events.csv] [--synth-sounds dir]\n");
             std::exit(0);
         }

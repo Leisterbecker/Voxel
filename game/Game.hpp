@@ -107,6 +107,7 @@ struct LaunchOptions {
     bool audioDevice = false;            // --audio-test: play on the real output device instead of mixing offline
     std::string hrtf;                    // --hrtf auto|on|off: overrides settings.json audio.hrtf (D-S7)
     bool hrtfTest = false;               // --hrtf-test: binaural check (static directions + orbits), exit code = result
+    bool jsonEditTest = false;            // --json-edit-test: check JsonTextEdit on all asset files (D-T9)
     // Creatures (docs/CREATURES.md)
     std::filesystem::path creatureCatalog; // render all creature variants and poses into this folder and exit
     double creatureTest = 0.0;             // > 0: headless creature test for this many seconds (no GPU)
@@ -166,6 +167,16 @@ private:
     void resolveBuildMaterials(const nlohmann::json& settings);
     // Console patch "file.a.b.0" -> sets /a/b/0 in assets/<file>.json at runtime and reloads.
     bool setAssetPatch(const std::string& path, const std::string& value);
+    // Writing patches back into the asset files (D-T9): the new file texts (formatting and comments kept) and a
+    // readable diff; `file` empty = all files with patches.
+    struct PatchWrite {
+        std::string file;               // "worldgen"
+        std::string text;               // new file content
+        std::string diff;               // "- " / "+ " lines per change
+        std::vector<std::string> keys;  // patches it contains ("worldgen:/caves/x")
+    };
+    std::vector<PatchWrite> planPatchWrite(const std::string& file) const;
+    size_t shownPatchWrite_ = 0; // fingerprint of the last diff shown by `patches write`
 
     // --- Console commands and variables (GameCommands.cpp) ---
     void registerCommands();

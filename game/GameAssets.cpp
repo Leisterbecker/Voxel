@@ -1,6 +1,7 @@
 // Asset loading and hot reload for Game.
 #include "Game.hpp"
 
+#include "JsonTextEdit.hpp"
 #include "core/Log.hpp"
 #include "core/Paths.hpp"
 
@@ -249,6 +250,28 @@ bool Game::reloadAssets(bool forceRebuild) {
     log::info("Welt neu aufgebaut in {} ms (Generierung laeuft)",
               std::chrono::duration_cast<std::chrono::milliseconds>(clock::now() - t0).count());
     return true;
+}
+
+std::vector<Game::PatchWrite> Game::planPatchWrite(const std::string& only) const {
+    std::vector<PatchWrite> out;
+    for (const char* file : ASSET_FILES) {
+        if (!only.empty() && only != file) continue;
+        PatchWrite w{file, {}, {}, {}};
+        for (const auto& [key, value] : patches_)
+            if (key.substr(0, key.find(':')) == file) w.keys.push_back(key);
+        if (w.keys.empty()) continue;
+        const std::string name = std::string(file) + ".json";
+        w.text = paths::readText(paths::asset(name));
+        // One patch after the other on the updated text, so nested patches (/a and /a/b) also work.
+        for (const std::string& key : w.keys) {
+            const auto it = std::find_if(patches_.begin(), patches_.end(), [&](const auto& p) { return p.first == key; });
+            const JsonTextEdit e = jsonEditFor(w.text, nlohmann::json::json_pointer(key.substr(key.find(':') + 1)), it->second);
+            w.diff += describeJsonEdits(w.text, {e}, name);
+            w.text = applyJsonEdits(w.text, {e});
+        }
+        out.push_back(std::move(w));
+    }
+    return out;
 }
 
 bool Game::setAssetPatch(const std::string& path, const std::string& value) {

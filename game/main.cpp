@@ -1,4 +1,5 @@
 #include "Game.hpp"
+#include "JsonTextEdit.hpp"
 #include "AudioTest.hpp"
 #include "CatalogTool.hpp"
 #include "CompareTool.hpp"
@@ -33,6 +34,9 @@ int main(int argc, char** argv) {
         if (!options.compare.empty()) return game::compareRuns(options);
         if (options.audioTest > 0.0) return game::runAudioTest(options);
         if (options.hrtfTest) return game::runHrtfTest(options);
+        if (options.jsonEditTest)
+            return game::runJsonEditTest({"settings.json", "materials.json", "structures.json", "worldgen.json", "biomes.json",
+                                          "caves.json", "underwater.json"}) == 0 ? 0 : 1;
         if (options.weatherTest > 0.0) return game::runWeatherTest(options);
         if (!options.synthSounds.empty()) {
             const int n = vox::audio::synth::writeAll(options.synthSounds);
