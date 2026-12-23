@@ -128,6 +128,7 @@ void Orography::apply(AtmosphereState& s, float lift, const OrographyParams& p) 
     s.rain = std::min(s.rain * rain, 1.0f);
     s.snow = std::min(s.snow * rain, 1.0f);
     s.storm *= std::min(rain, 1.0f);
+    s.hail *= std::min(rain, 1.0f);
     s.temperature += p.foehnWarming * down;
     s.humidity = std::clamp(s.humidity + 0.15f * rise - 0.35f * sink, 0.1f, 1.0f);
 }

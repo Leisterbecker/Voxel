@@ -30,6 +30,7 @@ struct EnvironmentState {
     float gustiness = 0.0f;      // 0..1
     float precipitation = 0.0f;  // 0..1 (rain or snow)
     bool snow = false;           // precipitation falls as snow
+    float hail = 0.0f;           // 0..1 (D-W35)
     float thunder = 0.0f;        // 0..1 storm activity
     float fog = 0.0f;            // 0..1, adds air absorption
     float temperature = 15.0f;   // °C, local (affects e.g. insects)

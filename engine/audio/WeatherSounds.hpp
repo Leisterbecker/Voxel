@@ -76,6 +76,8 @@ private:
     std::unordered_map<std::string, int> kindOfCategory_; // acoustic category -> kind
     int defaultKind_ = 0;
     SmoothLoop distant_;
+    SmoothLoop hailLoop_; // D-W35
+    float hail_ = 0.0f;
     std::vector<Sample> grid_;
     size_t next_ = 0;
     u64 rng_ = 0x2A1;

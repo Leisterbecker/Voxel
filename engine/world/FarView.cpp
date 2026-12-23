@@ -82,6 +82,7 @@ FarView FarView::build(const WorldGenerator& gen, dvec3 place, float yearPhase) 
         const float now = c.tempMean - c.tempAmp * std::cos(6.2831853f * phase);
         const float line = c.elevation + now / std::max(planet->lapseRate(), 1e-4f); // altitude (m) of 0 degrees
         v.snowLine = static_cast<float>(line + sea - v.place.y);
+        v.temperature = v.snowLine * planet->lapseRate();
     }
     return v;
 }

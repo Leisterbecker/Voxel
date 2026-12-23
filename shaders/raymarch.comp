@@ -132,6 +132,7 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     o.bare = 1.0 - max(sw.snow, 0.7 * sw.frost);
     o.solid = mix(1.0, o.solid, o.bare);
     o.albedo = weatherAlbedo(o.albedo, sw, flags);
+    if (under <= 0.0) o.albedo = hailGround(o.albedo, worldMeters, n, flags, footprint, sw.snow); // D-W35
     o.light = sun + indirect;
     vec3 dewGlint = vec3(0.0);
     if (under > 0.0 && ndl > 0.0) { // sunlight focused by the waves (D-R20), applied in composite.comp
@@ -204,6 +205,10 @@ vec3 shadeInstance(InstanceHit ih, vec3 ro, vec3 rd, out vec3 albedo) {
     uint id = uint(voxelInstances[ih.index].boxMax.w + 0.5);
     ivec3 colorKey = ih.voxel + ivec3(int(id * 7919u % 100003u), int(id * 104729u % 100019u), 0);
     albedo = materialAlbedo(ih.mat, colorKey, ih.modelPos * U.camPos.w);
+    if (U.portalPos.w > 0.0 && materials[ih.mat].params.x <= 0.0) { // rime on what stands in the draught of a portal (D-R25)
+        float rime = portalFrostAt((p + vec3(U.origin.xyz)) * U.camPos.w);
+        albedo = mix(albedo, vec3(0.78, 0.84, 0.9), clamp(rime * (n.y > 0.5 ? 1.2 : 0.35 + 0.75 * hashF(colorKey)), 0.0, 0.92));
+    }
     vec3 off = p + n * 0.05;
     float ndl = max(dot(n, U.sunDir.xyz), 0.0);
     float sunVis = 0.0;

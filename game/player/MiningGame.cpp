@@ -121,9 +121,12 @@ void Game::updateSurvivalEditing() {
             return;
         }
         const dvec3 at = center + dvec3(target_->normal) * r;
-        const int cost = mining_.buildCost(at, r, voxelAt, *materials_);
+        const int placed = mining_.buildCost(at, r, voxelAt, *materials_);
+        if (placed <= 0) return;
+        // Practice saves material (D-P8): the building skill lowers the cost.
+        const auto& sk = registry_.get<player::Skills>(player_);
+        const int cost = std::max(1, static_cast<int>(std::ceil(placed * (1.0f - skills_.buildSaving(sk)))));
         const int have = inv.count(survivalBlock_);
-        if (cost <= 0) return;
         if (have < cost) {
             interaction_.notify(std::format("Zu wenig {} ({} von {}).", g->name, have, cost));
             return;
@@ -131,6 +134,7 @@ void Game::updateSurvivalEditing() {
         inv.remove(survivalBlock_, cost);
         if (playerAudio_) playerAudio_->onPlace(g->material, at);
         world_->editSphere(at, static_cast<float>(r), g->material);
+        gainBuildXp(placed);
         swing(0);
         return;
     }
@@ -141,7 +145,8 @@ void Game::updateSurvivalEditing() {
         digProgress_ = 0.0f;
     }
     const player::ItemDef* tool = rightHandItem_.empty() ? nullptr : items_.find(rightHandItem_);
-    const float bite = mining_.biteSeconds(target_->material, tool && tool->kind == "tool" ? tool->id : "", tool ? tool->digSpeed : 1.0f);
+    const float bite = mining_.biteSeconds(target_->material, tool && tool->kind == "tool" ? tool->id : "", tool ? tool->digSpeed : 1.0f) /
+                       skills_.digFactor(registry_.get<player::Skills>(player_), mining_.groupOf(target_->material)); // practice (D-P8)
     if (!std::isfinite(bite)) {
         if (act.hit(Action::Dig)) interaction_.notify("Das lässt sich nicht abbauen.");
         digProgress_ = 0.0f;
@@ -163,6 +168,7 @@ void Game::updateSurvivalEditing() {
     inv = std::move(trial);
     if (playerAudio_) playerAudio_->onDig(target_->material, center);
     world_->editSphere(center, static_cast<float>(r), AIR);
+    gainMiningXp(yield);
     // The first material picked up goes into the left hand when it holds nothing.
     if (survivalBlock_.empty())
         for (size_t g = 0; g < yield.size(); ++g)
@@ -173,7 +179,7 @@ void Game::updateSurvivalEditing() {
 }
 
 void Game::drawHotbar() {
-    if (!survivalMode()) return;
+    if (!survivalMode() || inventoryOpen_) return; // the inventory window shows the same slots
     const auto& inv = registry_.get<player::Inventory>(player_);
     const ImGuiIO& io = ImGui::GetIO();
     ImDrawList* dl = ImGui::GetForegroundDrawList();

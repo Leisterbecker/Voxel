@@ -68,7 +68,7 @@ layout(std140, set = 0, binding = 1) uniform Frame {
                          //    emission (s), bubbles per second and lane, spread (m) | radius (m), rise (m/s), seed, kind (0 steady, 1 chains, 2 white water)
     vec4 portalInfo;     // active portal (D-R24): x: 0 = none, 1 = only a veil of light, 2 = view of its target, y: how far it is
                          //    open 0..1, z: 1 = round arch on top, w: strength of the warp while travelling 0..1
-    vec4 portalPos;      // xyz: middle of the opening (relative)
+    vec4 portalPos;      // xyz: middle of the opening (relative), w: cold air coming through 0..1 (D-R25)
     vec4 portalAxis;     // xy: horizontal direction (x/z) its front faces, zw: half width and height (level-0 units)
     vec4 portalMap;      // xy: cos, sin of the turn into the target's directions, z: middle of the opening above the ground
                          //    there (m), w: snow line above that ground (m)

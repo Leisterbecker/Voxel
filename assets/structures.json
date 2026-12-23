@@ -238,6 +238,15 @@
     { "id": "uw_portal_shrine_warm_1", "//": "versunkener Portalschrein, warm, 1 Sockel (D-U9)", "generator": "uw_portal_shrine", "variants": 3, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 9.0, "params": { "warm": 1, "sockets": 1 } },
     { "id": "uw_portal_shrine_warm_2", "//": "versunkener Portalschrein, warm, 2 Sockel (D-U9)", "generator": "uw_portal_shrine", "variants": 3, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 9.0, "params": { "warm": 1, "sockets": 2 } },
     { "id": "uw_portal_shrine_warm_3", "//": "versunkener Portalschrein, warm, 3 Sockel (D-U9)", "generator": "uw_portal_shrine", "variants": 3, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 4000.0], "maxSlope": 9.0, "params": { "warm": 1, "sockets": 3 } },
+    { "id": "uw_glass_sponges", "//": "Glasschwämme (D-U10)", "generator": "uw_glass_sponges", "variants": 8, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 99999.0], "maxSlope": 3.0 },
+    { "id": "uw_sea_lilies", "//": "Seelilien (D-U10)", "generator": "uw_sea_lilies", "variants": 8, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 99999.0], "maxSlope": 3.0 },
+    { "id": "uw_black_smoker", "//": "Schwarzer Raucher mit Röhrenwürmern (D-U10)", "generator": "uw_black_smoker", "variants": 8, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 99999.0], "maxSlope": 1.5 },
+    { "id": "uw_whale_fall", "//": "Walskelett (D-U10)", "generator": "uw_whale_fall", "variants": 4, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 99999.0], "maxSlope": 0.4 },
+    { "id": "uw_glow_jellies", "//": "Leuchtquallen (D-U10)", "generator": "uw_glow_jellies", "variants": 10, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 99999.0], "maxSlope": 9.0 },
+    { "id": "uw_glow_pens", "//": "leuchtende Seefedern (D-U10)", "generator": "uw_seapens", "variants": 8, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 99999.0], "maxSlope": 3.0, "params": { "material": "sea_lily", "tip": "glow_green" } },
+    { "id": "uw_glow_anemones", "//": "leuchtende Anemonen (D-U10)", "generator": "uw_reef_anemones", "variants": 8, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 99999.0], "maxSlope": 3.0, "params": { "colors": ["glow_blue", "glow_green", "jelly_bell"] } },
+    { "id": "uw_cold_coral", "//": "Kaltwasserkoralle (Lophelia) (D-U10)", "generator": "uw_coral_branching", "variants": 10, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 99999.0], "maxSlope": 3.0, "params": { "colors": ["coral_white_tip", "coral_pink", "coral_white_tip"], "tips": ["coral_white_tip", "coral_orange"] } },
+    { "id": "uw_cold_coral_mound", "//": "Kaltwasser-Korallenhügel (D-U10)", "generator": "uw_coral_mound", "variants": 10, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 99999.0], "maxSlope": 2.0, "params": { "rock": "deep_ooze_light", "encrust": ["coral_white_tip", "coral_pink"], "branch": ["coral_white_tip", "coral_pink"], "tips": ["coral_white_tip", "coral_orange"], "plate": ["coral_white_tip"], "rims": ["coral_pink"], "dome": ["coral_orange", "coral_white_tip"], "soft": ["coral_orange", "coral_soft_alt", "coral_white_tip"], "fan": ["coral_orange", "coral_fan_red"], "anemone": ["anemone_white", "anemone_orange"], "sponge": ["glass_sponge", "sponge_yellow"], "pillar": ["coral_white_tip"], "lettuce": ["coral_white_tip"], "whip": ["coral_white_tip", "sea_whip_yellow"] } },
     { "id": "castle_ruin", "//": "Burgruine auf dem Gipfel (D-G35): Ringmauer, Torhaus, Bergfried, Palas", "localRock": true, "icicles": 0.5, "cover": { "material": "ivy", "alt": "ivy_light", "amount": 0.5, "height": 7.0 }, "generator": "castle_ruin", "variants": 3, "sink": 0, "replaceSolid": true },
     { "id": "chapel_ruin", "//": "Kapellenruine mit Friedhof (D-G35)", "localRock": true, "icicles": 0.5, "cover": { "material": "ivy", "alt": "ivy_light", "amount": 0.55, "height": 5.0 }, "generator": "chapel_ruin", "variants": 3, "sink": 0, "replaceSolid": true },
     { "id": "mill_ruin", "//": "Verfallene Wassermühle (D-G35)", "localRock": true, "icicles": 0.6, "cover": { "material": "ivy", "alt": "ivy_light", "amount": 0.5, "height": 3.5 }, "generator": "mill_ruin", "variants": 3, "sink": 0, "replaceSolid": true },
@@ -263,6 +272,15 @@
     { "id": "cave_offerings", "//": "Opfergaben (Spuren in Hoehlen, D-H13)", "generator": "cave_offerings", "variants": 5, "sink": 0 },
     { "id": "cave_tools", "//": "liegen gelassenes Werkzeug (Spuren in Hoehlen, D-H13)", "generator": "cave_tools", "variants": 5, "sink": 0 },
     { "id": "cave_cocoon", "//": "Kokon aus Spinnenseide (Spuren in Hoehlen, D-H13)", "generator": "cave_cocoon", "variants": 4, "sink": 0 },
-    { "id": "cave_basket", "//": "Korb eines Pilzsammlers (Spuren in Hoehlen, D-H13)", "generator": "cave_basket", "variants": 4, "sink": 0 }
+    { "id": "cave_basket", "//": "Korb eines Pilzsammlers (Spuren in Hoehlen, D-H13)", "generator": "cave_basket", "variants": 4, "sink": 0 },
+    { "id": "hot_spring", "//": "Heiße Quelle mit Sinterterrassen (D-G37)", "generator": "hot_spring", "variants": 4, "sink": 0, "replaceSolid": true },
+    { "id": "geyser_cone", "//": "Geysirkegel (D-G37)", "generator": "geyser_cone", "variants": 5, "sink": 0, "replaceSolid": true },
+    { "id": "petrified_log", "//": "Versteinerter Stamm (D-G37)", "generator": "petrified_log", "variants": 6, "sink": 0, "replaceSolid": true },
+    { "id": "petrified_stump", "//": "Versteinerter Stumpf (D-G37)", "generator": "petrified_stump", "variants": 5, "sink": 0, "replaceSolid": true },
+    { "id": "lightning_oak", "//": "Vom Blitz gespaltene Eiche (D-G37)", "sway": -1, "generator": "lightning_oak", "variants": 2, "sink": 0, "replaceSolid": true },
+    { "id": "sleeping_giant", "//": "Schlafender Steinriese (D-G37)", "localRock": true, "localGround": true, "generator": "sleeping_giant", "variants": 2, "sink": 0, "replaceSolid": true },
+    { "id": "giant_throne", "//": "Riesenthron (D-G37)", "localRock": true, "cover": { "material": "ivy", "alt": "ivy_light", "amount": 0.35, "height": 4.0 }, "generator": "giant_throne", "variants": 3, "sink": 0, "replaceSolid": true },
+    { "id": "witch_hut", "//": "Hexenhaus im Moor (D-G37)", "icicles": 0.6, "generator": "witch_hut", "variants": 3, "sink": 0, "replaceSolid": true },
+    { "id": "dragon_bones", "//": "Drachengerippe (D-G37)", "generator": "dragon_bones", "variants": 3, "sink": 0, "replaceSolid": true }
   ]
 }

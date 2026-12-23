@@ -3,6 +3,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <cstdint>
@@ -160,6 +161,15 @@ void Sky::load(const nlohmann::json& j) {
             q.shaftStart = std::max(s.value("start", q.shaftStart), 0.0f);
             q.shaftRange = std::max(s.value("range", q.shaftRange), 100.0f);
         }
+        if (p.contains("hail")) {
+            const auto& h = p.at("hail");
+            q.hailCell = std::max(h.value("cell", q.hailCell), 0.2f);
+            q.hailDensity = std::clamp(h.value("density", q.hailDensity), 0.0f, 1.0f);
+            q.hailSpeed = std::max(h.value("fallSpeed", q.hailSpeed), 1.0f);
+            q.hailWind = h.value("windFactor", q.hailWind);
+            q.hailRadius = std::max(h.value("radius", q.hailRadius), 0.001f);
+            q.hailRange = std::max(h.value("range", q.hailRange), 1.0f);
+        }
         if (p.contains("splash")) {
             const auto& s = p.at("splash");
             q.splashDuration = std::max(s.value("duration", q.splashDuration), 0.01f);
@@ -195,19 +205,42 @@ vec3 Sky::transmittance(float h, float mu, float turb) const {
     return glm::exp(-tau);
 }
 
-void Sky::placeStrike(float dist, float bearingDeg) {
+void Sky::setStrikeFinder(StrikeFinder finder) {
+    if (aimed_.valid()) aimed_.wait(); // it reads the old terrain
+    aimed_ = {};
+    aiming_ = false;
+    strikeFinder_ = std::move(finder);
+}
+
+void Sky::aimStrike(float dist, float bearingDeg) {
     const float a = glm::radians(bearingDeg);
+    const dvec2 leader(observer_.x + std::sin(a) * dist, observer_.z - std::cos(a) * dist);
+    if (aimed_.valid()) aimed_.wait();
+    aimed_ = strikeFinder_ ? strikeFinder_(leader, dist) : std::future<StrikeSite>();
+    aimedSite_ = {dvec3(leader.x, ground_ - 30.0f, leader.y), ground_, false};
+    aiming_ = true;
+}
+
+bool Sky::placeStrike() {
+    if (aimed_.valid()) {
+        if (aimed_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return false;
+        aimedSite_ = aimed_.get();
+    }
+    aiming_ = false;
+    const float dist = static_cast<float>(glm::length(dvec2(aimedSite_.position.x - observer_.x, aimedSite_.position.z - observer_.z)));
     strike_.count++;
-    strike_.position = observer_ + dvec3(std::sin(a) * dist, 0.0, -std::cos(a) * dist);
-    strike_.position.y = ground_;
+    strike_.position = aimedSite_.position;
+    strike_.object = aimedSite_.object;
     strike_.distance = dist;
     strike_.strength = std::clamp(1500.0f / (dist + 500.0f), 0.15f, 1.6f);
     rng_ = rng_ * 1664525u + 1013904223u;
     strike_.seed = rng_;
+    strikeAge_ = 0.0f;
+    return true;
 }
 
 void Sky::forceStrike(float distance, float bearingDeg, bool hold) {
-    forced_ = {true, hold, std::max(distance, 50.0f), bearingDeg};
+    forced_ = {true, hold, false, std::max(distance, 30.0f), bearingDeg};
 }
 
 void Sky::setPushers(const std::vector<PlantPusher>& pushers) {
@@ -323,29 +356,37 @@ void Sky::update(float dt, float hour, const AtmosphereState& w) {
     // Snow flakes also drift slowly in gusts: the wobble is added per flake in the shader.
     snowOffset_ = glm::mod(snowOffset_ + snowVelocity * dt / precip_.snowCell, vec3(PERIOD));
 
-    // Lightning: random flashes, each a short double flicker.
+    const vec3 hailVelocity(windHere.x * precip_.hailWind, -precip_.hailSpeed, windHere.y * precip_.hailWind);
+    hailOffset_ = glm::mod(hailOffset_ + hailVelocity * dt / precip_.hailCell, vec3(PERIOD));
+
+    // Lightning: random flashes, each a short double flicker. The place of a bolt is searched beforehand (D-W35).
+    strikeAge_ = std::min(strikeAge_ + (hold_ ? 0.0f : dt), 1e6f);
     if (forced_.pending) {
-        placeStrike(forced_.distance, forced_.bearing);
+        if (!forced_.aimed) aimStrike(forced_.distance, forced_.bearing);
+        forced_.aimed = true;
+        if (!placeStrike()) return;
         flash_ = 1.0f;
         hold_ = forced_.hold;
+        if (hold_) strikeAge_ = 0.35f; // the sparks are out
         restrike_ = false;
-        forced_.pending = false;
+        forced_ = {};
     }
     if (hold_) return;
     flash_ *= std::exp(-dt * 9.0f);
     if (w.storm > 0.01f) {
+        auto next = [&] {
+            rng_ = rng_ * 1664525u + 1013904223u;
+            return static_cast<float>(rng_ >> 8) / 16777216.0f;
+        };
+        if (!restrike_ && !aiming_) {
+            // Next bolt: 300 m .. 8 km around the observer, near strikes rarer (uniform over the area would put most of
+            // them far away; sqrt keeps a few close ones). Now and then one right beside the observer.
+            const bool close = next() < 0.05f;
+            const float dist = close ? 70.0f + 230.0f * next() : 300.0f + 7700.0f * std::sqrt(next());
+            aimStrike(dist, next() * 360.0f);
+        }
         flashTimer_ -= dt;
-        if (flashTimer_ <= 0.0f) {
-            auto next = [&] {
-                rng_ = rng_ * 1664525u + 1013904223u;
-                return static_cast<float>(rng_ >> 8) / 16777216.0f;
-            };
-            if (!restrike_) {
-                // New bolt: 300 m .. 8 km around the observer, near strikes rarer (uniform over the area would
-                // put most of them far away; sqrt keeps a few close ones).
-                const float dist = 300.0f + 7700.0f * std::sqrt(next());
-                placeStrike(dist, next() * 360.0f);
-            }
+        if (flashTimer_ <= 0.0f && (restrike_ || placeStrike())) {
             const float u = next();
             flash_ = 1.0f;
             // Mean interval shrinks with storm strength (about 10 s at 0.5, 5 s at 1).
@@ -465,7 +506,7 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.snowCell = vec4(p.snowCell, p.snowDensity * std::sqrt(snow));
     a.snowOffset = vec4(snowOffset_, p.snowRange);
     a.precipLook = vec4(p.snowRadius, p.snowWobble, p.rainRadius, p.rainOpacity * (0.6f + 0.4f * rain));
-    const bool mapNeeded = rain + snow + w.wetness + w.snowCover + place_.dew > 1e-3f;
+    const bool mapNeeded = rain + snow + w.wetness + w.snowCover + w.hail + w.hailCover + place_.dew > 1e-3f;
     a.precipMap = vec4(p.mapTexel, p.solidTolerance, p.plantTolerance, mapNeeded ? 1.0f : 0.0f);
     a.surfaceWet = vec4(p.wetDarkening, p.puddles, p.wetReflection, p.puddleScale);
     a.snowSurface = vec4(p.snowAlbedo, p.snowPatchScale);
@@ -590,8 +631,12 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
         a.pusherVel[i] = vec4(p.velocity, 0.0f, 0.0f);
     }
     const float d = std::max(glm::length(rel), 100.0f);
-    a.lightningShape = vec4(std::max(w.cloudBase + datum_, ground_ + 200.0f), ground_ - 30.0f,
+    a.lightningShape = vec4(std::max(w.cloudBase + datum_, ground_ + 200.0f), static_cast<float>(strike_.position.y),
                             static_cast<float>(strike_.seed % 1000u), std::min(1.2f * (800.0f / d) * (800.0f / d), 2.0f));
+    const PrecipitationLook& h = precip_;
+    a.hailOffset = vec4(hailOffset_, h.hailRange);
+    a.hail = vec4(h.hailDensity * std::sqrt(std::clamp(w.hail, 0.0f, 1.0f)), std::clamp(w.hailCover, 0.0f, 1.0f), h.hailRadius, h.hailSpeed);
+    a.struck = vec4(strikeAge_, strike_.object ? 1.0f : 0.0f, h.hailCell, h.hailWind);
     return a;
 }
 

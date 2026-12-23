@@ -1,4 +1,4 @@
-// views x z radius kind [n] : camera poses with a free view of the places of a kind (D-G36), as JSON: {"kind_i": {"pos": [...], "look": [...]}}. Rays through level-1 chunks.
+// views x z radius kind [n [near]] : camera poses with a free view of the places of a kind (D-G36), as JSON: {"kind_i": {"pos": [...], "look": [...]}}. Rays through level-1 chunks.
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -30,6 +30,7 @@ int main(int argc, char** argv) {
     WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), mats, st, 0.1f, 6);
     const double x = atof(argv[1]) * 10, z = atof(argv[2]) * 10, r = atof(argv[3]) * 10;
     const int want = argc > 5 ? atoi(argv[5]) : 3;
+    const double near = argc > 6 ? atof(argv[6]) * 10 : 60.0; // m: least distance
     int done = 0;
     std::unordered_map<u64, WorldGenerator::Result> chunks;
     const auto solid = [&](dvec3 p) { // level-1 voxel at a level-0 position
@@ -51,21 +52,23 @@ int main(int argc, char** argv) {
                 // Target points on the members; camera rings around them.
                 double reach = 0; dvec3 mid(0.0);
                 for (const auto& m : p.members) mid += dvec3(m.anchor.x, m.anchor.y, m.anchor.z) / double(p.members.size());
-                for (const auto& m : p.members) reach = std::max(reach, glm::length(dvec2(m.anchor.x - mid.x, m.anchor.z - mid.z)) + gen.structures_.get(m.structure).radiusMeters * 6.0);
+                for (const auto& m : p.members) reach = std::max(reach, glm::length(dvec2(m.anchor.x - mid.x, m.anchor.z - mid.z)) + gen.structures_.get(m.structure).radiusMeters * 7.0);
                 Rng rng(7);
                 std::vector<dvec3> targets;
                 for (int tries = 0; tries < 4000 && targets.size() < 40; ++tries) {
                     const auto& m = p.members[rng.next() % p.members.size()];
                     const double q = gen.structures_.get(m.structure).radiusMeters * 10.0;
-                    const dvec3 g(m.anchor.x + rng.range(-1, 1) * q, m.anchor.y + rng.range(4, 60), m.anchor.z + rng.range(-1, 1) * q);
-                    if (gen.footprintDistance(m, g.x, g.z) < 1.0f && solid(g)) targets.push_back(g);
+                    dvec3 g(m.anchor.x + rng.range(-1, 1) * q, m.anchor.y + 90.0, m.anchor.z + rng.range(-1, 1) * q);
+                    if (gen.footprintDistance(m, g.x, g.z) >= 1.0f || solid(g)) continue;
+                    while (g.y > m.anchor.y + 4.0 && !solid(g)) g.y -= 2.0; // its visible top
+                    if (g.y > m.anchor.y + 4.0) targets.push_back(g + dvec3(0, 2, 0));
                 }
                 if (targets.size() < 8) continue;
                 double best = -1; dvec3 cam(0.0);
                 for (int a = 0; a < 20; ++a)
                     for (const double f : {1.5, 2.1, 2.9})
                         for (const double h : {22.0, 60.0, 120.0}) {
-                            const double ang = a * 0.314159, dist = std::max(reach * f, 60.0);
+                            const double ang = a * 0.314159, dist = std::max(reach * f, near * f);
                             dvec3 c(mid.x + std::cos(ang) * dist, 0, mid.z + std::sin(ang) * dist);
                             c.y = std::max<double>(gen.surfaceAt(c.x, c.z).height, gen.surfaceAt(c.x, c.z).water) + h;
                             bool open = true;

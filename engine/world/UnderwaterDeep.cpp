@@ -1,0 +1,221 @@
+// Models of the deep sea (D-U10): glass sponges, sea lilies, black smokers with tube worms, a whale fall, glowing jellies
+// hovering in the water. Generators like those in UnderwaterFlora.cpp (design units of 0.1 m, y = 0 is the first water
+// voxel above the bed), reached through generators::generateUnderwater for names starting with "uw_" (after the reef).
+// Placement and data: Underwater.cpp, assets/underwater.json (sea characters "hang", "kaltkorallen", "tiefsee",
+// "schlotfeld"). Glowing materials (bioluminescence) carry the picture where no daylight arrives.
+#include "world/UnderwaterFlora.hpp"
+
+#include "core/Hash.hpp"
+#include "world/Materials.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <nlohmann/json.hpp>
+#include <string>
+#include <unordered_map>
+
+namespace vox::generators {
+
+namespace {
+
+constexpr float PI = std::numbers::pi_v<float>;
+
+struct Ctx {
+    Rng& rng;
+    const MaterialRegistry& mats;
+    const nlohmann::json& params;
+    float scale;
+    MaterialId mat(const char* key, const char* fallback) const { return mats.id(params.value(key, std::string(fallback))); }
+    float num(const char* key, float fallback) const { return params.value(key, fallback); }
+    float lenRange(const char* key, float lo, float hi) const {
+        if (params.contains(key)) return rng.range(params[key][0].get<float>(), params[key][1].get<float>()) * 10.0f;
+        return rng.range(lo, hi);
+    }
+};
+
+ivec3 fl(vec3 p) { return ivec3(glm::floor(p)); }
+
+void line(ModelBuilder& b, vec3 a, vec3 e, MaterialId m) {
+    const int n = std::max(1, static_cast<int>(std::ceil(glm::length(e - a) * 1.5f)));
+    for (int i = 0; i <= n; ++i) b.setIfAir(fl(glm::mix(a, e, static_cast<float>(i) / n)), m);
+}
+
+// Glass sponges (Glasschwämme): pale lattice vases and tall chimneys, faintly glowing at the rim.
+VoxelModel glassSponges(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId m = c.mat("material", "glass_sponge"), rim = c.mat("rim", "glow_blue");
+    const float spread = c.lenRange("radius", 2.0f, 6.0f);
+    const int ext = static_cast<int>(spread) + 8;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 30, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(1, 3); i > 0; --i) {
+        const vec2 p(rng.range(-spread, spread), rng.range(-spread, spread));
+        const float h = rng.range(8.0f, 24.0f), r0 = rng.range(1.0f, 2.0f), r1 = r0 + rng.range(1.0f, 4.0f);
+        const u64 seed = rng.next();
+        b.field(vec3(p.x - r1 - 2, 0.0f, p.y - r1 - 2), vec3(p.x + r1 + 2, h, p.y + r1 + 2), [&](vec3 q) -> MaterialId {
+            const float t = q.y / h, rad = glm::mix(r0, r1, std::sqrt(t));
+            const float d = glm::length(vec2(q.x - p.x, q.z - p.y));
+            if (d > rad || (d < rad - 0.9f && q.y > 1.0f)) return AIR;
+            // Lattice: square windows in the wall.
+            const float a = std::atan2(q.z - p.y, q.x - p.x) * rad;
+            const bool window = std::fmod(std::abs(a) + 100.0f, 2.0f) > 1.1f && std::fmod(q.y, 2.0f) > 1.1f;
+            if (window && hashToFloat(hash3(static_cast<i64>(q.x), static_cast<i64>(q.y), static_cast<i64>(q.z), seed)) < 0.8f) return AIR;
+            return q.y > h - 1.0f ? rim : m;
+        });
+    }
+    return b.build();
+}
+
+// Sea lilies (Seelilien): long jointed stalks with a feathery crown of arms curling outwards.
+VoxelModel seaLilies(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId stalk = c.mat("material", "sea_lily"), crown = c.mat("crown", "sea_lily_crown");
+    const float spread = c.lenRange("radius", 2.0f, 6.0f);
+    const int ext = static_cast<int>(spread) + 8;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 26, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(1, 4); i > 0; --i) {
+        vec3 p(rng.range(-spread, spread), 0.0f, rng.range(-spread, spread));
+        const float h = rng.range(8.0f, 18.0f);
+        const vec3 lean(rng.range(-0.15f, 0.15f), 1.0f, rng.range(-0.15f, 0.15f));
+        const vec3 top = p + glm::normalize(lean) * h;
+        line(b, p, top, stalk);
+        for (int k = 0; k < 8; ++k) { // arms: up and out, then curling down
+            const float a = k * PI / 4.0f + rng.range(-0.2f, 0.2f);
+            const vec3 out(std::cos(a), 0.0f, std::sin(a));
+            const vec3 mid = top + out * 2.5f + vec3(0, 2.0f, 0);
+            line(b, top, mid, crown);
+            line(b, mid, mid + out * 1.5f - vec3(0, 1.5f, 0), crown);
+        }
+    }
+    return b.build();
+}
+
+// Black smoker (Schwarzer Raucher): stacked chimneys of dark sulphide rock with yellow crusts, the vent mouths glowing
+// hot; tube worms (white tubes, red plumes) and bacterial mats at the foot.
+VoxelModel blackSmoker(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId rock = c.mat("material", "smoker_rock"), sulfur = c.mat("crust", "sulfur"), glow = c.mat("glow", "smoker_glow"),
+                     tube = c.mat("tube", "tube_worm"), plume = c.mat("plume", "tube_worm_plume"), mat = c.mat("mat", "bacteria_mat");
+    const float h = c.lenRange("height", 25.0f, 60.0f);
+    const int ext = 28;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, static_cast<int>(h) + 12, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(1, 4); i > 0; --i) {
+        const vec3 base(rng.range(-6.0f, 6.0f), 0.0f, rng.range(-6.0f, 6.0f));
+        const float hh = h * rng.range(0.5f, 1.0f), r = rng.range(2.5f, 4.5f);
+        const u64 seed = rng.next();
+        b.field(base - vec3(r * 2 + 2, 0, r * 2 + 2), base + vec3(r * 2 + 2, hh + 3, r * 2 + 2), [&](vec3 q) -> MaterialId {
+            const vec3 d = q - base;
+            const float t = d.y / hh;
+            const float rad = r * (1.6f - 0.9f * t) + 0.8f * std::sin(d.y * 0.7f + static_cast<float>(seed % 5)); // knobbly stack
+            const float dist = glm::length(vec2(d.x, d.z));
+            if (d.y > hh || dist > rad) return AIR;
+            if (d.y > hh - 1.5f && dist < 1.2f) return glow;                // the vent mouth
+            if (d.y > hh - 2.5f && dist < 1.0f) return AIR;
+            return hashToFloat(hash3(static_cast<i64>(q.x), static_cast<i64>(q.y), static_cast<i64>(q.z), seed)) < 0.2f ? sulfur : rock;
+        });
+    }
+    // Tube worms in clumps and bacterial mats on the floor around.
+    for (int i = rng.rangeInt(4, 9); i > 0; --i) {
+        const float a = rng.range(0.0f, 2.0f * PI), r = rng.range(7.0f, 20.0f);
+        const vec3 p(std::cos(a) * r, 0.0f, std::sin(a) * r);
+        for (int k = rng.rangeInt(4, 10); k > 0; --k) {
+            const vec3 q = p + vec3(rng.range(-2.0f, 2.0f), 0.0f, rng.range(-2.0f, 2.0f));
+            const int th = rng.rangeInt(4, 12);
+            for (int y = 0; y < th; ++y) b.setIfAir(fl(q) + ivec3(0, y, 0), tube);
+            b.setIfAir(fl(q) + ivec3(0, th, 0), plume);
+            b.setIfAir(fl(q) + ivec3(1, th, 0), plume);
+            b.setIfAir(fl(q) + ivec3(0, th, 1), plume);
+        }
+    }
+    for (int z = -ext; z <= ext; ++z)
+        for (int x = -ext; x <= ext; ++x)
+            if (b.get({x, 0, z}) == AIR && hashToFloat(hash2(x, z, 0xBAC7)) < 0.25f * (1.0f - std::sqrt(x * x + z * z) / ext)) b.set({x, 0, z}, mat);
+    return b.build();
+}
+
+// Whale fall (Walskelett): a long spine of vertebrae, curved ribs, the skull and jaw bones lying on the mud.
+VoxelModel whaleFall(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId bone = c.mat("material", "bone"), dark = c.mat("materialAlt", "bone_dark"), mat = c.mat("mat", "bacteria_mat");
+    const float L = c.lenRange("length", 90.0f, 140.0f);
+    const int ext = static_cast<int>(L * 0.6f) + 8;
+    ModelBuilder b({-ext, -2, -ext}, {ext + 1, 24, ext + 1}, c.scale);
+    const float bend = rng.range(-0.15f, 0.15f);
+    auto spine = [&](float t) { return vec3((t - 0.5f) * L, 2.0f, bend * L * (t - 0.5f) * (t - 0.5f) * 2.0f); };
+    for (float t = 0.08f; t < 1.0f; t += 0.035f) { // vertebrae
+        const vec3 p = spine(t);
+        const float r = 2.0f * (1.0f - 0.6f * t);
+        b.blob(p, vec3(1.2f, r, r), rng.chance(0.3f) ? dark : bone, 0.15f, 0.5f, rng.next(), true);
+    }
+    for (float t = 0.15f; t < 0.5f; t += 0.045f) // ribs: arcs on both sides, partly collapsed
+        for (const float s : {-1.0f, 1.0f}) {
+            if (rng.chance(0.25f)) continue;
+            const vec3 p = spine(t);
+            const float rr = 10.0f * (1.0f - std::abs(t - 0.3f) * 1.5f), fall = rng.range(0.3f, 1.0f);
+            vec3 prev = p;
+            for (float a = 0.0f; a <= PI * 0.55f; a += 0.12f) {
+                const vec3 q = p + vec3(0.0f, std::cos(a) * rr * 0.6f * fall - 1.5f, s * std::sin(a) * rr);
+                line(b, prev, vec3(q.x, std::max(q.y, 0.0f), q.z), bone);
+                prev = vec3(q.x, std::max(q.y, 0.0f), q.z);
+            }
+        }
+    const vec3 head = spine(0.02f) - vec3(10.0f, 0.5f, 0.0f); // skull and the two jaw bones
+    b.blob(head, vec3(9.0f, 3.0f, 6.0f), bone, 0.2f, 0.3f, rng.next(), true, 0.1f, dark, 0.2f);
+    for (const float s : {-1.0f, 1.0f}) line(b, head + vec3(4, -2, s * 4), head - vec3(16.0f, 2.0f, -s * 7.0f), bone);
+    for (int z = -ext; z <= ext; ++z) // bacterial mat around the bones
+        for (int x = -ext; x <= ext; ++x)
+            if (b.get({x, 0, z}) == AIR && std::abs(z) < 12 && std::abs(x) < L * 0.55f && hashToFloat(hash2(x, z, 0xBAC8)) < 0.12f)
+                b.set({x, 0, z}, mat);
+    return b.build();
+}
+
+// Glowing jellies (Leuchtquallen): bells and trailing tentacles hovering 1–6 m above the bed, softly luminous.
+VoxelModel glowJellies(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId bell = c.mat("material", "jelly_bell"), tent = c.mat("tentacle", "glow_blue");
+    const float spread = c.lenRange("radius", 6.0f, 18.0f);
+    const int ext = static_cast<int>(spread) + 6;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 72, ext + 1}, c.scale);
+    for (int i = rng.rangeInt(1, 5); i > 0; --i) {
+        const vec3 p(rng.range(-spread, spread), rng.range(12.0f, 60.0f), rng.range(-spread, spread));
+        const float r = rng.range(1.5f, 3.5f);
+        b.field(p - vec3(r + 1), p + vec3(r + 1), [&](vec3 q) -> MaterialId {
+            const vec3 d = q - p;
+            if (d.y < 0.0f) return AIR;
+            const float e = glm::length(vec3(d.x / r, d.y / (r * 0.8f), d.z / r));
+            return e <= 1.0f && e > 0.55f ? bell : AIR; // hollow bell
+        });
+        for (int k = rng.rangeInt(3, 6); k > 0; --k) {
+            const float a = rng.range(0.0f, 2.0f * PI);
+            vec3 q = p + vec3(std::cos(a) * r * 0.7f, 0.0f, std::sin(a) * r * 0.7f);
+            for (int s = static_cast<int>(rng.range(6.0f, 14.0f)); s > 0; --s) {
+                b.setIfAir(fl(q), tent);
+                q += vec3(rng.range(-0.4f, 0.4f), -1.0f, rng.range(-0.4f, 0.4f));
+                if (q.y < 1.0f) break;
+            }
+        }
+    }
+    return b.build();
+}
+
+using GenFn = VoxelModel (*)(Ctx&);
+const std::unordered_map<std::string, GenFn>& registry() {
+    static const std::unordered_map<std::string, GenFn> r = {
+        {"uw_glass_sponges", glassSponges}, {"uw_sea_lilies", seaLilies},   {"uw_black_smoker", blackSmoker},
+        {"uw_whale_fall", whaleFall},       {"uw_glow_jellies", glowJellies},
+    };
+    return r;
+}
+
+} // namespace
+
+bool generateDeep(const std::string& name, Rng& rng, const MaterialRegistry& mats, const nlohmann::json& params,
+                  float voxelSize, VoxelModel& out) {
+    auto it = registry().find(name);
+    if (it == registry().end()) return false;
+    Ctx ctx{rng, mats, params, 0.1f / voxelSize};
+    out = it->second(ctx);
+    return true;
+}
+
+} // namespace vox::generators

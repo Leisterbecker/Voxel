@@ -149,6 +149,7 @@ struct SpeciesDef {
     bool needsTrees = false;
     bool pond = false;        // spawns at the banks of ponds/lakes
     bool sea = false;         // spawns in or at the sea (D-C30): schools in open water of `school.minDepth`, swimmers on the coast
+    vec2 seaTemp{-100.0f, 100.0f}; // annual mean sea temperature (deg C) where it lives (mantas: warm seas, D-C33)
     bool river = false;       // pond species: rivers and streams count too
     float waterDistance = 4.0f;
     float mudDistance = 0.0f; // m; > 0: looks for a mud wallow (worldgen ground flags) within this distance of home

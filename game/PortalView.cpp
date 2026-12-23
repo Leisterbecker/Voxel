@@ -35,8 +35,8 @@ void Game::updatePortalView(const dvec3& eye, float dt) {
         if (v.pendingFor == v.to) {
             v.land = std::move(land);
             const auto mid = std::bit_cast<float>(v.land->cells[2 * (FarView::NEAR / 2 + FarView::NEAR / 2 * FarView::NEAR)]);
-            log::info("Portalblick {} -> {}: {}, Boden {:+.1f} m, Schneegrenze {:+.0f} m, Bodenfarbe {:.2f} {:.2f} {:.2f}", v.from, v.to,
-                      v.land->kind == FarView::Kind::Land ? "Land" : "verschleiert", mid, v.land->snowLine, v.land->landColor.r,
+            log::info("Portalblick {} -> {}: {}, Boden {:+.1f} m, {:+.1f} Grad, Schneegrenze {:+.0f} m, Bodenfarbe {:.2f} {:.2f} {:.2f}", v.from, v.to,
+                      v.land->kind == FarView::Kind::Land ? "Land" : "verschleiert", mid, v.land->temperature, v.land->snowLine, v.land->landColor.r,
                       v.land->landColor.g, v.land->landColor.b);
         }
     }
@@ -59,6 +59,10 @@ void Game::updatePortalView(const dvec3& eye, float dt) {
     v.open = std::clamp(v.open + (show ? dt / 1.6f : -dt / 0.5f), 0.0f, 1.0f);
     if (change && (v.open <= 0.0f || from != v.from)) {
         v.from = from;
+        if (const auto* s = from.empty() ? nullptr : shrines_.known(from)) {
+            const auto w = generator_->waterAt(s->site.pos.x, s->site.pos.z);
+            v.sunken = w.water > w.height && static_cast<double>(w.water) > s->site.pos.y + 0.5 / vs;
+        }
         if (to != v.to) v.land = nullptr;
         v.to = to;
         v.open = 0.0f;
@@ -93,6 +97,9 @@ void Game::writePortal(FrameUniforms& u, i64vec3 origin) const {
     u.portalPos = vec4(vec3(from->site.pos + dvec3(0.0, o.middle / vs, 0.0) - dvec3(origin)), 0.0f);
     u.portalAxis = vec4(a, o.half / vs);
     if (!v.land) return;
+    // Cold air, flakes and rime where the target lies in frost (D-R25).
+    if (v.land->kind == FarView::Kind::Land && !v.sunken)
+        u.portalPos.w = v.cold * v.open * (1.0f - glm::smoothstep(-3.0f, 1.0f, v.land->temperature));
     // Walking in against the front of one shrine means stepping out along the front of the other.
     u.portalMap = vec4(-glm::dot(a, b), a.y * b.x - a.x * b.y, o.middle, v.land->snowLine);
     u.portalGrid = vec4(v.land->nearCorner, v.land->farCorner);

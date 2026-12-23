@@ -53,6 +53,7 @@ void Game::initPlayerBody(const nlohmann::json& settings) {
         log::error("items.json: {} (keine Gegenstaende in der Hand)", e.what());
     }
     initMining(); // material groups and their items (D-P6), after the item models
+    initSkills(); // skills by doing (D-P8), after the mining groups
     // Inventory (D-P4): the tools of the start kit.
     {
         auto& inv = registry_.emplace_or_replace<player::Inventory>(player_);
@@ -293,6 +294,7 @@ void Game::updateInteraction(float dt) {
         inventoryOpen_ = !inventoryOpen_;
         updateMouseCapture();
     }
+    trackMovementXp(); // walking and swimming practice (D-P8)
     updateShrines(dt); // awakening, journeys (D-P5)
     interaction_.update(registry_, *world_, view_.head, view_.forward, voxelSize_);
     if (transit_.phase == 0 && act.hit(player::Action::Interact)) {
@@ -350,6 +352,7 @@ void Game::drawInventory() {
             }
             ImGui::PopID();
         }
+        drawSkills(); // ranks and experience (D-P8)
         ImGui::TextDisabled("Tab oder Esc schliesst");
     }
     ImGui::End();

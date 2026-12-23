@@ -35,6 +35,8 @@
               "dropRadius": 0.0025, "range": 16, "opacity": 0.45 },
     "snow": { "cell": [0.5, 0.5, 0.5], "density": 0.85, "fallSpeed": 1.1, "windFactor": 0.9, "flakeRadius": 0.012,
               "wobble": 0.12, "range": 14 },
+    "//hail": "Hagel (D-W35): cell = Kantenlaenge (m) einer Zelle mit hoechstens einem Korn, density = Anteil besetzter Zellen, radius = Korn (m).",
+    "hail": { "cell": 0.8, "density": 0.8, "fallSpeed": 15, "windFactor": 0.5, "radius": 0.007, "range": 14 },
     "mapTexel": 0.3,
     "solidTolerance": 0.15,
     "plantTolerance": 1.4,

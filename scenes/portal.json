@@ -1,5 +1,5 @@
 {
-  "//": "Portalblick (D-R24): Platzhalter-Schrein im Dorf mit verschiedenen Zielen, Warp, Blick zurueck aus dem Norden.",
+  "//": "Portalblick (D-R24), Reif und Flocken bei Zielen im Frost (D-R25): Platzhalter-Schrein im Dorf mit verschiedenen Zielen, Warp, Blick zurueck aus dem Norden.",
   "size": [960, 540],
   "shots": [
     {"name": "schnee", "pos": [-208.7, 259.6, -1805.4], "look": [0, 6], "hour": 10, "commands": ["weather clear", "cam -208.7 261.5 -1803.8 0 0", "waitload", "shrine test", "waitframes 5", "cam -208.7 259.6 -1805.4 0 6", "waitload"]},
