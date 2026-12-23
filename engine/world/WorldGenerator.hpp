@@ -265,6 +265,41 @@ struct Placement {
     std::array<u8, 3> hang{}; // 0..255 share of each kind of hanging growth (D-H12, worldgen.json "hanging")
 };
 
+// Trace or small place in a cave (CavePlaces.cpp, D-H13), caves.json "places".
+struct CavePattern {
+    std::vector<std::string> rows; // top row first; '1'..'3' = colour, anything else = bare rock
+    int width = 0;
+};
+struct CavePlaceKind {
+    std::string name, label;
+    float weight = 1.0f;
+    bool mark = false, wall = false;            // way mark (second grid); stands at a wall
+    vec2 depth{0.0f};                           // voxels below the surface
+    float radius = 12.0f, room = 20.0f;         // level ground and headroom it needs (voxels)
+    std::vector<float> biomes;                  // factor per underground biome
+    struct Part {
+        std::vector<int> structures;
+        ivec2 count{1, 1};
+        vec2 distance{0.0f};                    // from the middle (at the wall: along it)
+        float chance = 1.0f;
+        bool wall = false;                      // with its back to the wall
+    };
+    std::vector<Part> parts;
+    std::vector<int> patterns;                  // picture on the wall (or floor): a few of these side by side
+    std::array<MaterialId, 3> paint{AIR, AIR, AIR};
+    ivec2 pictures{1, 1}, pixel{1, 1};
+    vec2 height{6.0f, 12.0f};
+    float pictureChance = 1.0f;
+    bool onFloor = false;
+};
+struct CavePlaceInfo {
+    std::string kind, label;
+    dvec3 position;  // on the floor
+    vec3 normal;     // of the wall, 0 = none
+    dvec3 wall;
+    bool mark = false;
+};
+
 // Cave entrance (D-G1): a tunnel/shaft from the surface down into the cave layer, carved after everything else.
 // Nodes are relative to `origin` (level-0 voxels): xyz + radius (w).
 struct CaveEntrance {
@@ -355,6 +390,7 @@ public:
         std::string caveLayer;        // depth layer label (D-H2) below caves.minDepth
         std::string caveForm;         // placed cave form (D-H6) that contains the point, else ""
         std::string chasm;            // zone of the chasm (D-H11), else ""
+        std::string cavePlace;        // trace or small place within a few metres (D-H13), else ""
         std::string caveRoom;         // character of the cave room (D-H5) below caves.minDepth
         SiteInfo site;                // site conditions of the column (D-G5)
         std::string rock;             // rock provinces here (D-G32), "" without the planet map
@@ -498,6 +534,8 @@ public:
         bool hangs;
     };
     void caveSightsNear(dvec3 center, double r, std::vector<CaveSight>& out) const;
+    // Traces and small places in caves (D-H13).
+    void cavePlacesNear(dvec3 center, double radius, std::vector<CavePlaceInfo>& out) const;
     const std::vector<CaveLayer>& caveLayers() const { return caveLayers_; }
     const std::vector<UndergroundBiome>& undergroundBiomes() const { return underground_; }
     const UndergroundBiome& undergroundBiomeDef(int index) const { return underground_[index]; }
@@ -949,6 +987,26 @@ private:
     float supportedSize(const CaveFeature& f, float size, dvec3 at, const CavePick& k, float depth,
                         const std::vector<const CaveForm*>& forms) const;
     RoomPiece buildRoomPiece(int grid, const CaveRegion& room) const;
+    // Traces and small places (CavePlaces.cpp, D-H13). Grid 0: places, 1: way marks.
+    struct CavePlace {
+        struct Item {
+            Placement at;
+            float radius = 0.0f;
+        };
+        const CavePlaceKind* kind = nullptr;
+        dvec3 pos{0.0}, wall{0.0};
+        vec3 normal{0.0f};            // wall: out of the rock; way mark: where it points
+        std::vector<Item> items;
+        bool picture = false, valid = false;
+        int biome = 0;
+        u64 seed = 0;
+    };
+    void loadCavePlaces(const nlohmann::json& j);
+    CavePlace buildCavePlace(int grid, i64vec3 cell) const;
+    const CavePlace& cavePlace(int grid, i64vec3 cell) const; // cached
+    void cavePlacesNear(dvec3 lo, dvec3 hi, std::vector<const CavePlace*>& out, int grid) const; // grid < 0: both
+    void drawCavePlace(MaterialId* ws, int level, i64vec3 origin, const CavePlace& p) const;
+    void drawCavePlaces(MaterialId* ws, int level, i64vec3 origin, std::vector<const CavePlace*>& near) const;
     void roomPiecesNear(i64vec3 origin, int extent, std::vector<RoomPiece>& out) const;
     // Weighted pick by the region's hash. Surface affinity uses whole metres (depthStep = floor(depth m), -1 below
     // every affinityDepth), so the pick only changes at metre steps and can be memoised per chunk.
@@ -1430,6 +1488,12 @@ private:
     mutable std::unordered_map<u64, std::unique_ptr<std::vector<CaveForm>>> forms_; // with links, by cell
     mutable std::mutex roomMutex_;
     mutable std::unordered_map<u64, RoomPiece> roomPieces_; // by room hash
+    std::vector<CavePlaceKind> placeKinds_;                 // D-H13
+    std::vector<CavePattern> cavePatterns_;
+    std::array<dvec3, 2> placeCell_{dvec3(300.0), dvec3(200.0)};
+    std::array<float, 2> placeChance_{0.5f, 0.5f};
+    mutable std::mutex placeMutex_;
+    mutable std::unordered_map<u64, std::unique_ptr<CavePlace>> cavePlaces_;
     mutable std::mutex shrineMutex_;
     mutable std::unordered_map<u64, std::unique_ptr<ShrineCell>> shrineCells_;                     // D-U9
     mutable std::unordered_map<u64, std::pair<bool, dvec2>> shrineCandidates_;
