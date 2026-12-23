@@ -433,6 +433,20 @@ public:
         std::vector<float> ground; // size x size
     };
     SwayField swayField(i64vec2 min, int size, double cell) const;
+    // Structure queries for the inspector and the structure browser (D-T10). Pure, thread-safe.
+    // structuresAt: every placement whose model box contains the level-0 voxel, with the model voxel there (AIR =
+    // inside the box but not part of the model); solid hits first.
+    struct StructureHit {
+        Placement placement;
+        ivec3 local{0};       // model coordinates (finest mip)
+        MaterialId material = AIR;
+    };
+    std::vector<StructureHit> structuresAt(i64vec3 voxel) const;
+    // Placements anchored within `radiusVoxels` (horizontal) of `center`, from the columns of `level` (1 = trees, rocks
+    // and places; 0 also has the small ground cover). Columns not in the cache are built without caching them, so a
+    // wide search does not push out what the streaming needs.
+    std::vector<Placement> placementsNear(dvec3 center, double radiusVoxels, int level = 1) const;
+    const StructureLibrary& structureLibrary() const { return structures_; }
     // Cave entrances (D-G1, D-H3) whose extent touches the square around `center`; pointers stay valid as long as the
     // generator. Pure, thread-safe.
     void caveEntrancesNear(dvec3 c, double r, std::vector<const CaveEntrance*>& out) const {

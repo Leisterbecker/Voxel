@@ -238,6 +238,15 @@ Wasserhöhe mit Wasserart, Bodenmerkmal (Pfad, alter Weg, Schlamm, Dorf), Tiefe 
 Untergrundbiom und Höhleneingang (aus `WorldGenerator::probe`), Chunk-, Brick- und Voxelkoordinaten sowie je
 LOD-Ebene, ob der Chunk geladen, uniform, auf der GPU oder fehlend ist. Im Bild werden Voxel (weiß), Brick (gelb,
 0,8 m) und Chunk (blau, 3,2 m) umrandet, optional die Nachbar-Chunks. `inspect` schreibt dasselbe ins Log.
+Gehört der Voxel zu einer platzierten Struktur (Baum, Fels, Haus, Ruine …), nennt der Inspektor Art, Variante, Drehung,
+Anker und den Modellvoxel und umrandet das Modell magenta; „Im Strukturbrowser“ öffnet es dort.
+
+**Strukturbrowser** (aus dem Inspektor, `ui.structures 1` oder `structures show <id> [variante]`): alle Strukturen
+aus `structures.json` mit Filter, je Variante Größe, Anker, Einsinken, Wind, Besonderheiten, Materialanteile und eine
+Ansicht von vorne und von der Seite (Strich = 1,8 m). „Nächstes Vorkommen“ sucht die Struktur im Hintergrund in bis zu
+400 m um den Spieler, „Teleport“ springt davor (südlich, Blick nach Norden). `structures [filter]` listet Strukturen
+mit Varianten und Größe im Log; `find`/`goto <id>` und `--find <id>` suchen Strukturen ebenso (kleine Bodenpflanzen in
+32-m-, sonst 64-m-Kacheln; in noch nicht berechneten Gegenden dauert das, weil der Generator Spalten bauen muss).
 
 ## Profiling
 

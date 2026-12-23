@@ -533,7 +533,7 @@ void MapView::drawSearch(const Frame& frame, std::optional<Action>& action) {
     const auto display = [](const SearchTarget& t) { return t.parent.empty() ? t.label : t.label + " (" + t.parent + ")"; };
     ImGui::SetNextItemWidth(-1);
     if (ImGui::BeginCombo("##searchtarget", display(targets_[searchSel_]).c_str(), ImGuiComboFlags_HeightLarge)) {
-        static constexpr const char* GROUPS[] = {"Biome", "Mikrobiome", "Orte"};
+        static constexpr const char* GROUPS[] = {"Biome", "Mikrobiome", "Orte", "Strukturen"};
         int group = -1;
         for (int i = 0; i < static_cast<int>(targets_.size()); ++i) {
             const int g = static_cast<int>(targets_[i].kind);

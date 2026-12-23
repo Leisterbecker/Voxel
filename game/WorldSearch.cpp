@@ -15,6 +15,8 @@ namespace {
 constexpr int TILE_SAMPLES = 64;   // samples per tile side
 constexpr double SAMPLE_M = 8.0;   // raster; micro-biome patches are 50-100 m wide
 constexpr double DRY_MARGIN_M = 0.1;
+// Structures (D-T10): placements come from generator columns, which cost far more per area than map samples.
+constexpr double STRUCTURE_TILE_M = 64.0, SMALL_STRUCTURE_TILE_M = 32.0, STRUCTURE_MAX_RADIUS_M = 400.0;
 
 std::string lowerAscii(std::string s) {
     std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -36,6 +38,12 @@ std::vector<SearchTarget> searchTargets(const WorldGenerator& gen) {
     }
     for (const auto& [kind, label] : gen.pointOfInterestKinds())
         out.push_back({SearchTarget::Kind::Poi, -1, kind, label, {}});
+    const StructureLibrary& lib = gen.structureLibrary();
+    const size_t first = out.size();
+    for (size_t i = 0; i < lib.count(); ++i)
+        out.push_back({SearchTarget::Kind::Structure, static_cast<int>(i), lib.get(static_cast<int>(i)).id,
+                       lib.get(static_cast<int>(i)).id, {}});
+    std::sort(out.begin() + static_cast<std::ptrdiff_t>(first), out.end(), [](const auto& a, const auto& b) { return a.name < b.name; });
     return out;
 }
 
@@ -70,6 +78,13 @@ void WorldSearch::start(const WorldGenerator& gen, const SearchTarget& target, d
     }
     stepVox_ = std::max<i64>(1, std::llround(SAMPLE_M / vs));
     tileVox_ = stepVox_ * TILE_SAMPLES;
+    if (target.kind == SearchTarget::Kind::Structure) {
+        // Small ground cover (ferns, mushrooms) only exists in the finest columns.
+        const VoxelModel& m = gen.structureLibrary().get(target.biome).variants[0].mips[0];
+        structureLevel_ = m.size().y * vs < 1.5 ? 0 : 1;
+        tileVox_ = std::max<i64>(1, std::llround((structureLevel_ == 0 ? SMALL_STRUCTURE_TILE_M : STRUCTURE_TILE_M) / vs));
+        maxRadiusM_ = std::min(maxRadiusM_, STRUCTURE_MAX_RADIUS_M);
+    }
     tileX_ = static_cast<i64>(std::floor(from.x / static_cast<double>(tileVox_)));
     tileZ_ = static_cast<i64>(std::floor(from.z / static_cast<double>(tileVox_)));
     ring_ = -1;
@@ -86,6 +101,32 @@ void WorldSearch::submitRing() {
             if (std::max(std::abs(dx), std::abs(dz)) != ring_) continue;
             shared_->pending++;
             const i64 x0 = (tileX_ + dx) * tileVox_, z0 = (tileZ_ + dz) * tileVox_;
+            if (target_.kind == SearchTarget::Kind::Structure) {
+                jobs_.submit(
+                    -1.0f,
+                    [sh = shared_, g = gen_, structure = target_.biome, level = structureLevel_, x0, z0, size = tileVox_,
+                     from = from_] {
+                        if (!sh->cancelled) {
+                            VOX_PROFILE_SCOPE("Suche: Struktur-Kachel");
+                            const double half = 0.5 * static_cast<double>(size);
+                            const dvec3 c(static_cast<double>(x0) + half, from.y, static_cast<double>(z0) + half);
+                            Best best;
+                            for (const Placement& p : g->placementsNear(c, half * 1.415, level)) {
+                                if (p.structure != structure || p.anchor.x < x0 || p.anchor.x >= x0 + size ||
+                                    p.anchor.z < z0 || p.anchor.z >= z0 + size)
+                                    continue;
+                                const double d2 = (static_cast<double>(p.anchor.x) - from.x) * (static_cast<double>(p.anchor.x) - from.x) +
+                                                  (static_cast<double>(p.anchor.z) - from.z) * (static_cast<double>(p.anchor.z) - from.z);
+                                if (d2 < best.d2) best = {d2, dvec3(p.anchor), {}};
+                            }
+                            std::lock_guard lock(sh->mutex);
+                            if (best.d2 < sh->dry.d2) sh->dry = best;
+                        }
+                        sh->pending--;
+                    },
+                    "Suche");
+                continue;
+            }
             if (target_.kind == SearchTarget::Kind::Poi) {
                 jobs_.submit(
                     -1.0f,
@@ -171,9 +212,16 @@ void WorldSearch::finish(const Best& best) {
     if (best.d2 >= 1e299) return;
     result_.found = true;
     result_.position = best.pos;
-    if (target_.kind == SearchTarget::Kind::Poi) {
-        // Next to the place on the ground, not inside its well or tower (like `tp <ort>`).
-        const dvec2 xz(best.pos.x, best.pos.z + 6.0 / gen_->voxelSize());
+    if (target_.kind == SearchTarget::Kind::Poi || target_.kind == SearchTarget::Kind::Structure) {
+        // Next to the place on the ground, not inside its well or tower (like `tp <ort>`); structures: south of
+        // their footprint, so the camera (looking north) sees them.
+        double offsetM = 6.0;
+        if (target_.kind == SearchTarget::Kind::Structure) {
+            const VoxelModel& m = gen_->structureLibrary().get(target_.biome).variants[0].mips[0];
+            const ivec3 sz = m.size(), a = m.anchor();
+            offsetM = std::max({a.x, sz.x - a.x, a.z, sz.z - a.z}) * gen_->voxelSize() + 2.0;
+        }
+        const dvec2 xz(best.pos.x, best.pos.z + offsetM / gen_->voxelSize());
         const auto s = gen_->surfaceAt(xz.x, xz.y);
         result_.position = dvec3(xz.x, std::max<double>(s.height, gen_->seaLevelVoxels()), xz.y);
     }

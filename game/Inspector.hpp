@@ -31,7 +31,8 @@ class Inspector {
 public:
     bool open = false;
     bool pinned = false;        // keep the current target while moving
-    bool showVoxel = true, showBrick = true, showChunk = true, showNeighbors = false;
+    bool browseRequested = false; // "Im Strukturbrowser" pressed: the game opens the browser on targetStructure()
+    bool showVoxel = true, showBrick = true, showChunk = true, showNeighbors = false, showStructure = true;
     float maxDistance = 150.0f; // meters
 
     // Updates the target (raycast along the view) unless pinned. Call once per frame.
@@ -42,6 +43,9 @@ public:
     std::vector<std::string> report(const InspectorContext& ctx) const;
     std::vector<std::string> reportAt(const InspectorContext& ctx, i64vec3 voxel) const;
     bool hasTarget() const { return target_.has_value(); }
+    // Structure the target voxel belongs to (D-T10), -1 if none; for "im Browser zeigen".
+    int targetStructure() const { return structures_.empty() || structures_[0].material == AIR ? -1 : structures_[0].placement.structure; }
+    int targetVariant() const { return targetStructure() < 0 ? 0 : structures_[0].placement.variant; }
 
 private:
     struct Target {
@@ -57,6 +61,7 @@ private:
     // Generator data is cached per target voxel (probe costs a few noise samples).
     mutable i64vec3 probedVoxel_{std::numeric_limits<i64>::min()};
     mutable WorldGenerator::Probe probe_;
+    mutable std::vector<WorldGenerator::StructureHit> structures_; // structures at probedVoxel_ (D-T10)
 };
 
 } // namespace game

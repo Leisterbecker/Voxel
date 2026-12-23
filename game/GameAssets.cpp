@@ -184,6 +184,7 @@ bool Game::reloadAssets(bool forceRebuild) {
             // Same material ids: swap the table in place and upload it, no regeneration needed.
             world_->waitIdle();
             map_->setGenerator(*generator_); // stops map jobs, drops tiles (liquid colors)
+            structureBrowser_->reset();      // preview colors
             vkDeviceWaitIdle(vk_.device);
             *materials_ = std::move(*a.materials);
             gpuWorld_.updateMaterials(materials_->gpuData());
@@ -210,6 +211,7 @@ bool Game::reloadAssets(bool forceRebuild) {
     playerAudio_.reset(); // the audio system references the material table and the world
     audio_.reset();
     map_->setGenerator(*a.generator); // stops jobs that use the old generator
+    structureBrowser_->reset();       // its search uses the old generator
     world_.reset();                   // waits for its generation jobs
     valleyFog_.reset();
     mountainClouds_.reset();
