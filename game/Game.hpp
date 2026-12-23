@@ -225,6 +225,8 @@ private:
     ValleyFog valleyFog_; // surface of the fog in the valleys around the player (D-W24)
     bool fogValleys_ = true;
     float fogTopHere_ = 0.0f; // m: altitude of the fog's surface at the player
+    Heat heat_; // shimmer, haze and dust devils on hot days (D-W38)
+    Heat::Soil dustSoil(dvec2 xz) const;
     PlaceMood placeMood_; // mist, haze, dew and fireflies by the place (D-W32)
     PlaceMood::Air placeAir_;
     std::vector<PlaceMood::Fly> flies_;

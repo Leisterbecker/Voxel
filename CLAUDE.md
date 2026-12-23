@@ -84,7 +84,7 @@ scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (over
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, farfield, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
                  trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, portalscene.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl, farfield.glsl,
-                 seasoncolor.glsl, leaves.glsl, springair.glsl
+                 seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -327,6 +327,9 @@ assets/          JSON-Daten (siehe README)
   `seasoncolor.glsl`), Baumart `cherry` an Waldrändern und auf Wiesen; Blütenblätter im Gitter der Blätter, Schirmchen und Pollen in
   `shaders/springair.glsl`, `atmosphere.json` → `spring`, `spring.petals|seeds|pollen` (0 = aus). Test: `renderer.phenology 2`, `weather day 14`
   (Schirmchen Tag 17), `--pos -420,265.8,-1862 --look 14,9`.
+* Sommerhitze (D-W38, `engine/world/Heat.*`, `shaders/heat.glsl`, `weather.json` → `heat`): ab 27 °C bei Sonne und wenig Wind Luftflimmern
+  (`taa.comp`, versetzte History), Hitzedunst, Staubwirbel über losem Boden (`Game::dustSoil`, Composite); `heat.shimmer|haze|devils` (0 = aus).
+  Test: `--pos 474.8,261.6,-2743.4 --look -54,-3 --hour 13`, `weather.temperature 36`, `weather.windSpeed 1.5`, `heat devil 20 -57 hold`.
 * Interaktion (D-W8): Körper am Boden (`CharacterBody`) drücken Pflanzen weg; Karte `interaction.comp` (Binding 26),
   Leser `interactionAt(worldM)` → xy Auslenkung (m), z niedergetreten; in Debug-Ansicht 8 grün/weiß.
 * Wettersimulation (D-W9, `engine/world/WeatherSim.*`, `weather.json` → `simulation`): Jahreszeiten, Wetterlagen,

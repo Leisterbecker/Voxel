@@ -262,6 +262,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         weather_.load(wj);
         if (wj.contains("orography")) orography_.params.load(wj.at("orography"));
         if (wj.contains("placeMood")) placeMood_.params.load(wj.at("placeMood"));
+        if (wj.contains("heat")) heat_.params.load(wj.at("heat"));
         if (wj.contains("mountainClouds")) mountainClouds_.params.load(wj.at("mountainClouds"));
         // Weather simulation (D-W9): the game's default source; scripts and screenshots keep the day schedule
         // (stable regression images) unless --weather sim asks for it.
@@ -1506,6 +1507,38 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
     sky_.setFogSurface(surface);
     look.mistFalloff = mp.mistFalloff;
     sky_.setPlaceLook(look);
+
+    // Hot days (D-W38).
+    Heat::Place hot;
+    hot.sunElevation = placeAir_.sunElevation;
+    hot.temperature = placeAir_.temperature;
+    hot.moisture = placeMood_.moisture();
+    hot.canopy = placeMood_.canopy();
+    const dvec3 eye = registry_.get<Transform>(player_).position * vs;
+    heat_.update(dt, w, hot, p, sky_.wind().localMean(eye), [this](dvec2 xz) { return dustSoil(xz); });
+    sky_.heat.shimmer = heat_.shimmer();
+    sky_.heat.haze = heat_.haze();
+    sky_.heat.devil = heat_.devil();
+    if (heat_.shimmer() > 0.0f) sky_.heat.eyeHeight = static_cast<float>(eye.y) + 1.6f - gen->climateAt(p.x / vs, p.y / vs).height * voxelSize_;
+}
+
+// Loose soil a dust devil can pick up: sand and bare, stony ground always, meadows once a drought has parched them.
+Heat::Soil Game::dustSoil(dvec2 xz) const {
+    const double x = xz.x / voxelSize_, z = xz.y / voxelSize_;
+    const WorldGenerator::ClimateInfo k = generator_->climateAt(x, z);
+    Heat::Soil s;
+    s.height = k.height * voxelSize_;
+    if (k.waterKind != 0 && k.water > k.height) return s;
+    const SurfaceBiome& b = generator_->surfaceBiome(k.surfaceBiome);
+    if (generator_->surfaceBiome(generator_->parentBiome(k.surfaceBiome)).canopy) return s;
+    const SiteInfo site = generator_->siteAt(x, z);
+    const WeatherSim* sim = weather_.simulation();
+    const float bare = 1.0f - std::min(b.grassDensity / 0.6f, 1.0f);
+    const float parched = std::max(sim && sim->loaded() ? sim->drought() : 0.0f, glm::smoothstep(0.45f, 0.2f, site.moisture));
+    s.dust = std::clamp(std::max({bare, site.sand, 0.8f * parched}), 0.0f, 1.0f);
+    // The color of the ground, of the earth below where grass grows; the finest dust is a little paler.
+    s.color = glm::mix(materials_->get(b.grassDensity > 0.3f ? b.subsurface : b.surface).color, vec3(0.40f, 0.33f, 0.22f), 0.4f) * 0.8f;
+    return s;
 }
 
 void Game::updateLocalClimate() {
