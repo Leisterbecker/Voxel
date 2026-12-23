@@ -39,6 +39,7 @@
 #include "world/WorldGenerator.hpp"
 #include "world/WorldMap.hpp"
 
+#include <future>
 #include <entt/entt.hpp>
 #include <nlohmann/json.hpp>
 
@@ -311,6 +312,21 @@ private:
     void drawShrineUi();
     void appendShrineInstances(std::vector<VoxelInstance>& out);
     const player::ShrineNetwork::Shrine* nearestShrine(dvec3 p, double radius) const;
+    // View through the nearest open portal and the warp of the journey (D-R24, game/PortalView.cpp)
+    struct PortalView {
+        std::string from, to;                  // shrine whose opening shows its target
+        player::ShrineSite target;             // of `to`
+        std::optional<player::ShrineSite> test; // any place instead (console: portal x y z)
+        std::shared_ptr<const FarView> land;   // of `to`
+        std::future<std::shared_ptr<const FarView>> pending;
+        std::string pendingFor;
+        std::unordered_map<std::string, std::string> choice; // last journey from each shrine
+        float open = 0.0f;                     // 0 closed .. 1 clear view
+        bool enabled = true;
+        float warpTest = -1.0f;                // >= 0: warp of the journey held at this strength (tests)
+    } portalView_;
+    void updatePortalView(const dvec3& eye, float dt);
+    void writePortal(FrameUniforms& u, i64vec3 origin) const;
     // Mining and building in survival mode, hotbar (D-P6, game/player/MiningGame.cpp)
     player::MiningRules mining_;
     std::string playerMode_ = "auto"; // player.mode: auto | survival | creative

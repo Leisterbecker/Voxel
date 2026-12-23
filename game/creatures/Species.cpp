@@ -277,6 +277,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.school.leap = js2.value("leap", s.school.leap);
             s.school.leapHeight = js2.value("leapHeight", s.school.leapHeight);
             s.school.minDepth = js2.value("minDepth", s.school.minDepth);
+            s.school.bottom = js2.value("bottom", s.school.bottom);
             if (js2.contains("trips")) s.school.trips = ivec2(js2.at("trips")[0].get<int>(), js2.at("trips")[1].get<int>());
         }
         if (js.contains("antlerCycle")) {

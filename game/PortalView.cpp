@@ -1,0 +1,101 @@
+// What one sees through a portal shrine (D-R24): picks the opening that is active, has the land around its target read in
+// the background and hands both to the renderer. Only one portal is active at a time.
+#include "Game.hpp"
+
+#include "core/Log.hpp"
+#include "core/Profiler.hpp"
+
+#include <algorithm>
+#include <bit>
+#include <chrono>
+#include <cmath>
+
+namespace game {
+
+namespace {
+// Opening of a shrine: middle above its base, half width and height (m), round arch on top or square.
+struct Opening {
+    float middle;
+    vec2 half;
+    bool arch;
+};
+Opening openingOf(const player::ShrineSite& s) {
+    if (s.model.empty()) return {2.85f, {1.42f, 2.56f}, true}; // shrines of the world: uw_portal_shrine (D-U9)
+    return {1.45f, {0.7f, 1.15f}, false};                      // items.json "shrine", the placeholder
+}
+constexpr double LOAD_RANGE = 80.0, OPEN_RANGE = 30.0; // m
+vec2 facing(float yaw) { return {std::sin(yaw), -std::cos(yaw)}; }
+} // namespace
+
+void Game::updatePortalView(const dvec3& eye, float dt) {
+    PortalView& v = portalView_;
+    const double vs = voxelSize_;
+    if (v.pending.valid() && v.pending.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        auto land = v.pending.get();
+        if (v.pendingFor == v.to) {
+            v.land = std::move(land);
+            const auto mid = std::bit_cast<float>(v.land->cells[2 * (FarView::NEAR / 2 + FarView::NEAR / 2 * FarView::NEAR)]);
+            log::info("Portalblick {} -> {}: {}, Boden {:+.1f} m, Schneegrenze {:+.0f} m, Bodenfarbe {:.2f} {:.2f} {:.2f}", v.from, v.to,
+                      v.land->kind == FarView::Kind::Land ? "Land" : "verschleiert", mid, v.land->snowLine, v.land->landColor.r,
+                      v.land->landColor.g, v.land->landColor.b);
+        }
+    }
+    // The nearest shrine and where it leads: the last journey, else its first open connection.
+    std::string from, to;
+    double dist = 1e9;
+    if (v.enabled)
+        if (const auto* s = nearestShrine(eye, LOAD_RANGE / vs)) {
+            from = s->site.name;
+            dist = glm::length(s->site.pos - eye) * vs;
+            const auto last = v.choice.find(from);
+            for (const auto& d : shrines_.destinations(from)) {
+                if (d.state != player::LinkState::Open) continue;
+                if (to.empty() || (last != v.choice.end() && last->second == d.name)) to = d.name;
+            }
+            if (v.test) to = v.test->name;
+        }
+    const bool change = from != v.from || to != v.to;
+    const bool show = !change && !to.empty() && v.land && dist < OPEN_RANGE;
+    v.open = std::clamp(v.open + (show ? dt / 1.6f : -dt / 0.5f), 0.0f, 1.0f);
+    if (change && (v.open <= 0.0f || from != v.from)) {
+        v.from = from;
+        if (to != v.to) v.land = nullptr;
+        v.to = to;
+        v.open = 0.0f;
+    }
+    if (!v.to.empty() && !v.land && !v.pending.valid())
+        if (const auto* s = v.test ? nullptr : shrines_.find(v.to); s || v.test) {
+            v.target = v.test ? *v.test : s->site;
+            auto task = std::make_shared<std::packaged_task<std::shared_ptr<const FarView>()>>(
+                [gen = generator_.get(), place = v.target.pos, phase = renderer_.yearPhase] {
+                    VOX_PROFILE_SCOPE("Portalblick");
+                    return std::make_shared<const FarView>(FarView::build(*gen, place, phase));
+                });
+            v.pending = task->get_future();
+            v.pendingFor = v.to;
+            jobs_->submit(500.0f, [task] { (*task)(); }, "Portalblick");
+        }
+    renderer_.setPortalView(v.land);
+}
+
+void Game::writePortal(FrameUniforms& u, i64vec3 origin) const {
+    const PortalView& v = portalView_;
+    const float s = v.warpTest >= 0.0f ? v.warpTest : transitVeil();
+    u.portalInfo = vec4(0.0f, 0.0f, 0.0f, s * s * (3.0f - 2.0f * s));
+    const auto* from = v.to.empty() ? nullptr : shrines_.known(v.from);
+    if (!from) return;
+    const float vs = voxelSize_;
+    const vec2 a = facing(from->site.yaw), b = facing(v.target.yaw);
+    u.portalInfo.x = v.land && v.land->kind == FarView::Kind::Land ? 2.0f : 1.0f;
+    const Opening o = openingOf(from->site);
+    u.portalInfo.y = v.open;
+    u.portalInfo.z = o.arch ? 1.0f : 0.0f;
+    u.portalPos = vec4(vec3(from->site.pos + dvec3(0.0, o.middle / vs, 0.0) - dvec3(origin)), 0.0f);
+    u.portalAxis = vec4(a, o.half / vs);
+    if (!v.land) return;
+    // Walking in against the front of one shrine means stepping out along the front of the other.
+    u.portalMap = vec4(-glm::dot(a, b), a.y * b.x - a.x * b.y, o.middle, v.land->snowLine);
+    u.portalGrid = vec4(v.land->nearCorner, v.land->farCorner);
+}
+
+} // namespace game
