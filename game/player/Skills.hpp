@@ -19,8 +19,9 @@ class MiningRules;
 struct SkillDef {
     std::string id, name;
     std::vector<float> mineXp; // per mining group (index as in MiningRules::groups), 0 = none
-    float buildXp = 0.0f, walkXp = 0.0f, swimXp = 0.0f; // per voxel placed / meter
+    float buildXp = 0.0f, walkXp = 0.0f, swimXp = 0.0f, climbXp = 0.0f; // per voxel placed / meter
     float digSpeed = 0.0f, buildSaving = 0.0f, walkSpeed = 0.0f, swimSpeed = 0.0f; // bonus per rank
+    float climbSpeed = 0.0f, climbStamina = 0.0f;                                // bonus per rank (D-P9)
 };
 
 // ECS component: experience per skill (index as in SkillBook::skills).
@@ -47,6 +48,8 @@ public:
     float buildSaving(const Skills& s) const;                // share of material saved (0..0.9)
     float walkFactor(const Skills& s) const;
     float swimFactor(const Skills& s) const;
+    float climbSpeedFactor(const Skills& s) const;
+    float climbStaminaFactor(const Skills& s) const;
 
 private:
     int rankOf(const Skills& s, int i) const { return i < static_cast<int>(s.xp.size()) ? rank(s.xp[i]) : 0; }

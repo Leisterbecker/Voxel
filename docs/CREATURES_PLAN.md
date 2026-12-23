@@ -146,7 +146,7 @@ Struktur, Straßen. *Technik:* Schwarm/kleine Ebene, Blüten als Nahrungsorte, A
 
 Große Tiere des Meeres in realistischen Größen: ✅ Schweinswal (1,6 m), Großer Tümmler (2,8 m), Buckelwal (13,5 m), D-C30; ✅ Blauwal (27 m),
 Finnwal (20 m), Pottwal (16 m), Orca (7 m), Riesenhai (9 m), Weißer Hai (5,5 m), Blauhai (3 m), D-C31; ✅ Gemeiner Krake, Riesenkalmar (12 m),
-Urhai (16 m), Seeschlange (36 m), D-C32; ✅ Mantarochen (6 m Spannweite, warme Meere), Ohrenqualle, Gelbe Haarqualle, Leuchtqualle, D-C33. Als Nächstes (treibende Schwärme), Tintenfische, Kraken am Grund, Riesenkalmar in der Tiefe, dazu Urhaie (Megalodon) und eine riesige
+Urhai (16 m), Seeschlange (36 m), D-C32; ✅ Mantarochen (6 m Spannweite, warme Meere), Ohrenqualle, Gelbe Haarqualle, Leuchtqualle, D-C33; ✅ Seehund und Kegelrobbe, D-C34. Als Nächstes (treibende Schwärme), Tintenfische, Kraken am Grund, Riesenkalmar in der Tiefe, dazu Urhaie (Megalodon) und eine riesige
 Seeschlange als seltene Fabelwesen der Tiefsee. Seehund und Kegelrobbe an der Küste.
 
 ## Leitlinie: jede Art mit Baby und Jungtier
