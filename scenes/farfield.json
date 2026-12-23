@@ -1,0 +1,13 @@
+{
+  "//": "Fernsicht jenseits der Voxelwelt (D-R27). Vergleich ohne: --exec bzw. commands \"set renderer.farField 0\". headless.json zeigt das Fernfeld schon ab 150 m (gut zum Eichen gegen echte Voxel).",
+  "size": [960, 540],
+  "defaults": { "hour": 10 },
+  "shots": [
+    { "name": "thron", "pos": [-3471.2, 660, 3862.4], "look": [72, -6] },
+    { "name": "burg", "pos": [23522.7, 1498.4, -27848.4], "look": [-63.4, -6] },
+    { "name": "burg_schnee", "pos": [23522.7, 1498.4, -27848.4], "look": [-63.4, -6], "commands": ["weather snow"] },
+    { "name": "bergsee", "pos": [-700, 880, -33300], "look": [78, -6], "commands": ["weather schedule"] },
+    { "name": "kueste", "pos": [8850, 45, 760], "look": [45, -3] },
+    { "name": "hochgebirge", "pos": [10991.8, 4300, 266667], "look": [-31, -10] }
+  ]
+}

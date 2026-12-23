@@ -55,7 +55,7 @@ void computeBarrier(VkCommandBuffer cmd, VkPipelineStageFlags2 srcStage = VK_PIP
     vkCmdPipelineBarrier2(cmd, &dep);
 }
 
-constexpr uint32_t BINDING_COUNT = 35;
+constexpr uint32_t BINDING_COUNT = 36;
 constexpr VkExtent2D TRANSMITTANCE_LUT_SIZE{256, 64}; // must match atmosphere.glsl
 constexpr VkExtent2D SKY_VIEW_LUT_SIZE{192, 108};
 constexpr VkExtent2D SUN_SHADOW_SIZE{512, 512};
@@ -112,6 +112,7 @@ void Renderer::init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, cons
         f.trees = vk.createBuffer(sizeof(vec4) * TreeWind::MAP_VALUES, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.trees");
         f.portal = vk.createBuffer(sizeof(u32) * 2 * (FarView::NEAR * FarView::NEAR + FarView::FAR * FarView::FAR),
                                    VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.portal");
+        f.farStaging = vk.createBuffer(sizeof(u32) * FarRing::WORDS, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true, "frame.farfield");
         f.lights = vk.createBuffer(sizeof(GpuLight) * MAX_LIGHTS, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.lights");
         f.instances = vk.createBuffer(sizeof(VoxelInstanceGpu) * MAX_INSTANCES +
                                           sizeof(vec4) * 2 * (MAX_INSTANCES / INSTANCE_GROUP) * 2,
@@ -134,6 +135,8 @@ void Renderer::init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, cons
             prof::gpuTimelineStart(static_cast<int64_t>(tick), timestampPeriod_);
     }
 
+    farBuffer_ = vk.createBuffer(sizeof(u32) * FarRing::WORDS * FarField::RINGS,
+                                 VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, false, "farfield");
     exposureBuffer_ = vk.createBuffer(16, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "exposure");
     // Season keys per material (D-R11), host visible; filled by setMaterialSeasons.
     seasonBuffer_ = vk.createBuffer(MAX_SEASON_MATERIALS * sizeof(GpuSeason), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true,
@@ -163,6 +166,7 @@ void Renderer::shutdown() {
         vk_->destroyBuffer(f.atmosphere);
         vk_->destroyBuffer(f.trees);
         vk_->destroyBuffer(f.portal);
+        vk_->destroyBuffer(f.farStaging);
         vk_->destroyBuffer(f.lights);
         vk_->destroyBuffer(f.instances);
         vkDestroySemaphore(vk_->device, f.imageAvailable, nullptr);
@@ -172,9 +176,10 @@ void Renderer::shutdown() {
     for (VkPipeline p :
          {raymarchPipeline_, indirectPipeline_, temporalPipeline_, exposurePipeline_, compositePipeline_, taaPipeline_,
           skyTransmittancePipeline_, skyViewPipeline_, volumetricPipeline_, sunShadowPipeline_, precipMapPipeline_,
-          interactionPipeline_, cloudsPipeline_, cloudsAdvectPipeline_, snowSurfacePipeline_, snowMaxPipeline_, canopyMapPipeline_})
+          interactionPipeline_, cloudsPipeline_, cloudsAdvectPipeline_, snowSurfacePipeline_, snowMaxPipeline_, canopyMapPipeline_, farPipeline_})
         vkDestroyPipeline(vk_->device, p, nullptr);
     vk_->destroyBuffer(exposureBuffer_);
+    vk_->destroyBuffer(farBuffer_);
     vk_->destroyBuffer(seasonBuffer_);
     vk_->destroyBuffer(modelBuffer_);
     vkDestroyPipelineLayout(vk_->device, pipelineLayout_, nullptr);
@@ -397,6 +402,7 @@ void Renderer::createPipelines() {
     bindings[32] = {32, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // canopy map (D-R15)
     bindings[33] = {33, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // tree map (D-R18)
     bindings[34] = {34, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // portal view (D-R24)
+    bindings[35] = {35, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // far field (D-R27)
     VkDescriptorSetLayoutCreateInfo lci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     lci.bindingCount = BINDING_COUNT;
     lci.pBindings = bindings;
@@ -404,7 +410,7 @@ void Renderer::createPipelines() {
 
     VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 26 * FRAMES},
                                     {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 2 * FRAMES},
-                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (14 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
+                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (15 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
     VkDescriptorPoolCreateInfo dpci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     dpci.maxSets = FRAMES;
     dpci.poolSizeCount = 3;
@@ -442,6 +448,7 @@ void Renderer::createPipelines() {
         return pipeline;
     };
     raymarchPipeline_ = create("raymarch.comp.spv");
+    farPipeline_ = create("farfield.comp.spv");
     temporalPipeline_ = create("temporal.comp.spv");
     exposurePipeline_ = create("exposure.comp.spv");
     compositePipeline_ = create("composite.comp.spv");
@@ -741,6 +748,9 @@ void Renderer::writeDescriptors() {
         VkDescriptorBufferInfo portalBuf{f.portal.buffer, 0, VK_WHOLE_SIZE};
         writes[34].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         writes[34].pBufferInfo = &portalBuf;
+        VkDescriptorBufferInfo farBuf{farBuffer_.buffer, 0, VK_WHOLE_SIZE};
+        writes[35].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        writes[35].pBufferInfo = &farBuf;
         vkUpdateDescriptorSets(vk_->device, BINDING_COUNT, writes, 0, nullptr);
     }
 }
@@ -952,6 +962,26 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
         std::memcpy(f.portal.mapped, portalView_->cells.data(), portalView_->cells.size() * sizeof(u32));
         f.portalVersion = portalVersion_;
     }
+    // Land beyond the voxels (D-R27): at most one new ring per frame; the uniforms describe what this frame finds there.
+    int farUpload = -1;
+    u.farInfo = vec4(0.0f);
+    for (int i = 0; i < FarField::RINGS; ++i) {
+        if (farShown_[i] != farWanted_[i] && (!farWanted_[i] || farUpload < 0)) {
+            if (farWanted_[i]) {
+                std::memcpy(f.farStaging.mapped, farWanted_[i]->words.data(), farWanted_[i]->words.size() * sizeof(u32));
+                vmaFlushAllocation(vk_->allocator, f.farStaging.allocation, 0, VK_WHOLE_SIZE);
+                farUpload = i;
+            }
+            farShown_[i] = farWanted_[i];
+        }
+        u.farRings[i] = vec4(0.0f);
+        if (const auto& r = farShown_[i]) {
+            const dvec2 corner = dvec2(r->corner - i64vec2(u.origin.x, u.origin.z)) * static_cast<double>(u.camPos.w);
+            u.farRings[i] = vec4(vec2(corner), r->spacing, 1.0f);
+            u.farInfo.x = 1.0f;
+            u.farInfo.y = std::max(u.farInfo.y, r->highest);
+        }
+    }
     std::memcpy(f.uniforms.mapped, &u, sizeof(u));
     std::memcpy(f.atmosphere.mapped, &atmosphere_, sizeof(atmosphere_));
     prev_ = u;
@@ -968,6 +998,20 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     world_->recordUploads(cmd, current_);
     for (const auto& [id, hook] : uploadHooks_) hook(cmd, current_);
 
+    if (farUpload >= 0) {
+        VkMemoryBarrier2 read{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2}; // the last frame may still read the ring
+        read.srcStageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+        read.dstStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+        read.dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+        VkDependencyInfo dep{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+        dep.memoryBarrierCount = 1;
+        dep.pMemoryBarriers = &read;
+        vkCmdPipelineBarrier2(cmd, &dep);
+        constexpr VkDeviceSize bytes = sizeof(u32) * FarRing::WORDS;
+        const VkBufferCopy region{0, bytes * static_cast<VkDeviceSize>(farUpload), bytes};
+        vkCmdCopyBuffer(cmd, f.farStaging.buffer, farBuffer_.buffer, 1, &region);
+    }
+
     // Ray march -> temporal accumulation -> composite. The first barrier also orders this frame's writes after
     // the previous frame's reads of the same images (they share one queue).
     const uint32_t gx = (target_.extent.width + 7) / 8, gy = (target_.extent.height + 7) / 8;
@@ -977,7 +1021,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, f.timestamps, 0);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipelineLayout_, 0, 1, &f.set, 0, nullptr);
     // Passes, each followed by a timestamp (GPU time per pass in the debug UI and logs).
-    const VkPipeline passes[PASS_COUNT] = {skyViewPipeline_,   cloudsPipeline_,   raymarchPipeline_, indirectPipeline_,  temporalPipeline_,
+    const VkPipeline passes[PASS_COUNT] = {skyViewPipeline_,   cloudsPipeline_,   raymarchPipeline_, farPipeline_, indirectPipeline_,  temporalPipeline_,
                                            volumetricPipeline_, exposurePipeline_, compositePipeline_, taaPipeline_};
     const uint32_t hx = ((target_.extent.width + 1) / 2 + 7) / 8, hy = ((target_.extent.height + 1) / 2 + 7) / 8;
     for (int i = 0; i < PASS_COUNT; ++i) {

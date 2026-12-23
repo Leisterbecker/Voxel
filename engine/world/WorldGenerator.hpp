@@ -340,6 +340,8 @@ struct PointOfInterest {
     dvec3 position;   // level-0 voxel coords (ground level)
 };
 
+struct FarSample; // FarField.hpp
+
 class WorldGenerator {
 public:
     // `caves` = assets/caves.json (cave parameters, entrances, cave noise, underground biomes).
@@ -455,6 +457,9 @@ public:
     void broadHeights(float* out, dvec2 corner, int n, float spacing) const;
     // Surface heights (ground or water, m) as broadHeights, but of the finished terrain with rivers and lakes (D-W24).
     void surfaceHeights(float* out, dvec2 corner, int n, float spacing) const;
+    // Terrain and surface materials for the land beyond the voxels (D-R27, FarField.cpp): n x n samples from (x0, z0), `step`
+    // voxels apart. Like the finished terrain but without the fine hydrology, so any distance costs the same. Pure, thread-safe.
+    void farGrid(i64 x0, i64 z0, int n, int step, FarSample* out) const;
     float voxelSize() const { return voxelSize_; }
     float seaLevelVoxels() const { return seaLevel_; }
     // Planet map (A3, D-G19): null while worldgen.json planet.enabled is false. World (0, 0) lies in the middle of the
@@ -826,6 +831,11 @@ private:
     bool poiReaches(int type, i64 cellX, i64 cellZ, double x0, double z0, double x1, double z1) const;
     bool seekPoi(const PoiDef& d, i64 cellX, i64 cellZ, double& x, double& z, dvec2& towards) const;
     int faceRotation(int face, double x, double z, vec2 gradient) const;
+    struct FarLook { // a biome from kilometres away (FarField.cpp)
+        MaterialId leaves = AIR;
+        float cover = 0.0f, height = 0.0f; // share of the ground under trees, their height (m)
+    };
+    std::vector<FarLook> farLooks() const;
     int selectBiome(float heightVox, float temp, float humid, float jitter) const;
     SiteInfo site(const Raw& r, const Composed& c, double x, double z) const;
     // Forest edge (D-G8): 0..1, 1 at the climate border between a canopy biome and an open one.
