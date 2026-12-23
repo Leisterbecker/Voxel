@@ -92,3 +92,16 @@ Automatisierte Läufe (`--screenshot`, `--exec`, `--script`, `--scene`) lesen un
 und Benchmarks auf jedem Rechner gleich bleiben; ausdrückliche Startoptionen (`--map-layer` …) gehen vor. Weitere
 Abschnitte: `"ui"` (Debug-Oberfläche, Profiler, Inspektor – nicht die Konsole selbst, sie finge sonst beim Start die
 Eingabe ab) und `"console"` (die letzten 100 eingetippten Befehle; `--exec` und Skripte zählen nicht dazu).
+
+## D-T9 – Patches formatgetreu in die Asset-Dateien schreiben
+`patches write` übernimmt Laufzeit-Patches (D-T2) in die Dateien. Die Datei wird dafür nicht neu ausgegeben
+(nlohmann würde Kommentare, `"//"`-Felder, Reihenfolge und die von Hand gesetzten Zeilenumbrüche verlieren), sondern
+`game/JsonTextEdit` sucht im Originaltext die Zeichen des Werts (Kommentare `//` und `/* */` wie beim Laden, bei
+doppelten Schlüsseln der letzte) und ersetzt nur diese; entspricht der neue Wert dem alten (`0.40` = `0.4`), bleibt
+die Schreibweise. Fehlt der Schlüssel (nur `worldgen.seed`), wird er im Stil des Objekts angehängt. Mehrzeilige Werte
+werden mit `", "`/`": "` und der Einrückung der Zeile geschrieben. Vor dem Schreiben zeigt `patches write` den Diff
+(Zeile, alt/neu); erst `patches write ja` schreibt, und nur wenn Patches und Dateien seitdem gleich sind (Fingerabdruck
+des Ergebnisses). Geschrieben wird über eine temporäre Datei mit Umbenennen; danach sind die Werte keine Patches mehr,
+der Dateiwächter lädt ohne Änderung neu. `--json-edit-test` prüft ohne GPU alle Werte aller Asset-Dateien: auf sich
+selbst gesetzt muss der Text byteweise gleich bleiben, geänderte Werte (Stichprobe) und ein angehängter Schlüssel
+müssen genau das erwartete Dokument ergeben.
