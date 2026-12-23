@@ -4,6 +4,9 @@
 //                    strong wind, leaves/needles rustling at real foliage voxels nearby, grass swishing in meadows.
 //   * RainSounds:    rain hitting the surfaces around the listener, found with rays from above, one loop per surface
 //                    kind (leaves, water, stone/roof, wood, ground); roofs and caves follow from occlusion.
+//                    Hail (EnvironmentState::hail) the same way with its own loops; on snow cover drops land on snow.
+//   * SnowDriftSounds: blowing snow (D-W34): loose snow hissing over the ground in strong wind, grains pelting the
+//                    listener; in falling snow a blizzard (D-S8).
 //   * ThunderSounds: thunder after each lightning strike, delayed by the distance, near crack or far rumble.
 // Waves on lakes and the sea are part of WaterFlowSounds (they need the water scan).
 #include "audio/SoundCauses.hpp"
@@ -63,25 +66,50 @@ public:
 private:
     struct Sample {
         dvec3 position{0};
-        int kind = -1; // index into kinds_, -1 = none
+        int category = -1; // acoustic category hit, -1 = none
+        bool open = false; // under the open sky (snow lies there when there is snow cover)
     };
     struct Kind {
         std::string name;
         SmoothLoop loop;
         int count = 0;
     };
+    // One kind of falling water (rain, hail): a loop per surface kind and a distant hiss.
+    struct Fall {
+        std::vector<Kind> kinds;
+        std::unordered_map<int, int> kindOfCategory; // acoustic category index -> kind
+        int defaultKind = 0;
+        SmoothLoop distant;
+        float intensity = 0.0f;
+        float snowNear = 1.0f, snowDistant = 1.0f; // level factors with snow cover ("onSnow"): loops on snow, distant hiss
+        void load(const SoundBank& bank, const nlohmann::json& cfg, const char* fallback);
+        int kindOf(int category) const;
+        void update(AudioSystem& audio, const CauseContext& ctx, const std::vector<Sample>& grid, int snowCategory, bool snowy,
+                    float target);
+        void stop(AudioSystem& audio, const CauseContext& ctx);
+    };
     float radius_ = 18.0f, dropHeight_ = 40.0f;
     int samples_ = 48, raysPerUpdate_ = 4;
-    std::vector<Kind> kinds_;
-    std::unordered_map<std::string, int> kindOfCategory_; // acoustic category -> kind
-    int defaultKind_ = 0;
-    SmoothLoop distant_;
-    SmoothLoop hailLoop_; // D-W35
-    float hail_ = 0.0f;
+    Fall rain_, hail_;
+    int snowCategory_ = -1;
+    float snowCoverMin_ = 0.35f;
     std::vector<Sample> grid_;
     size_t next_ = 0;
     u64 rng_ = 0x2A1;
-    float intensity_ = 0.0f;
+};
+
+class SnowDriftSounds : public SoundCauseProvider {
+public:
+    SnowDriftSounds(const SoundBank& bank, const nlohmann::json& cfg);
+    const char* name() const override { return "Schneetreiben"; }
+    void update(const CauseContext& ctx, AudioSystem& audio) override;
+    std::string status() const override;
+
+private:
+    SmoothLoop bed_, pelt_;
+    SmoothLoop streaks_[2]; // upwind, left and right: the streaks come and go with the gusts where they are
+    float streakDistance_ = 7.0f, streakAngle_ = 40.0f, blizzardFrom_ = 6.0f, blizzardFull_ = 14.0f;
+    float drift_ = 0.0f, blizzard_ = 0.0f, exposure_ = 0.0f;
 };
 
 class ThunderSounds : public SoundCauseProvider {

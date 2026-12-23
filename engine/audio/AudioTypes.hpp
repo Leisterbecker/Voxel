@@ -30,12 +30,18 @@ struct EnvironmentState {
     float gustiness = 0.0f;      // 0..1
     float precipitation = 0.0f;  // 0..1 (rain or snow)
     bool snow = false;           // precipitation falls as snow
-    float hail = 0.0f;           // 0..1 (D-W35)
+    float hail = 0.0f;           // 0..1 hail stones falling (D-W35); heard per surface (D-S8)
     float thunder = 0.0f;        // 0..1 storm activity
     float fog = 0.0f;            // 0..1, adds air absorption
     float temperature = 15.0f;   // °C, local (affects e.g. insects)
-    float wetness = 0.0f;        // 0..1 wet ground (not used yet: footsteps once wet surfaces are rendered)
-    float snowCover = 0.0f;      // 0..1 snow on the ground (not used yet, same reason)
+    float wetness = 0.0f;        // 0..1 wet ground (footsteps under the open sky, D-W5)
+    float snowCover = 0.0f;      // 0..1 snow on the ground (footsteps, muffled world: absorbing ground, D-S8)
+    float snowDepth = 0.0f;      // m of snow on open ground (D-W10)
+    float hailCover = 0.0f;      // 0..1 hail stones lying on open ground (D-W35): footsteps crunch
+    // Loose, dry snow the wind can carry (0..1, D-W34: depth and cold as for the blowing snow in the image) and the wind
+    // (m/s incl. gusts) at which it starts to drift and drifts fully.
+    float snowLoose = 0.0f;
+    vec2 snowDriftWind{8.0f, 15.0f};
     // Lightning strikes so far (a counter: thunder follows each new strike) and the latest strike's place.
     u32 lightningCount = 0;
     float lightningDistance = 3000.0f; // meters from the listener
@@ -59,6 +65,7 @@ struct AcousticState {
     float reverbWet = 0.0f;   // send level into the reverb
     float reverbSize = 0.5f;  // 0..1 normalized room size for the reverb delay lines
     float damping = 0.5f;     // high-frequency damping of the reverb tail
+    float snow = 0.0f;        // share of probe hits on snow-covered ground (D-S8)
     bool underwater = false;  // the listener's head is in a liquid: everything muffled
     const char* label = "offen";
 };

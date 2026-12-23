@@ -221,7 +221,9 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
 - [x] Wind (Ausgesetztheit, Böen, Laub/Nadeln/Gras), Regen je Oberfläche, Wellen mit Anlauflänge, Donner nach Blitzen,
       Wetterdämpfung (D-S5)
 - [x] Windfeld (wandernde Böen), Schritte auf nassem/verschneitem Boden, Donner aus der Richtung des Blitzes (D-S6)
-- [ ] Schnee/Hagel als Klang, Tropfen nach dem Regen
+- [x] Schnee als Klang: gedämpfte Schneewelt, Schneetreiben nach Wind im Gelände, Schritte nach Tiefe/Kälte (D-S8)
+- [x] Hagel je Oberfläche aus dem Hagel des Wetters (D-W35), Schritte auf liegendem Hagel (D-S8)
+- [ ] Tropfen nach dem Regen
 - [x] Tierklänge (Reh, Rotkehlchen, Frosch, Eichhörnchen) als Platzhalter für die Tier-Entitäten (PR #19)
 - [x] Waldkauz und Feldgrille (PR #25)
 - [ ] Echte Aufnahmen für die Tierklänge

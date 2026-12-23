@@ -16,6 +16,7 @@
 #include <nlohmann/json.hpp>
 
 #include <chrono>
+#include <sstream>
 #include <cmath>
 #include <format>
 #include <thread>
@@ -78,8 +79,29 @@ int runAudioTest(const LaunchOptions& options) {
     weather.snap(hour);
     const float fogBase = 0.0f; // sea level; the game uses the valley floor around the camera
     WeatherEnvironment weatherEnv(weather, hour, fogBase, voxelSize);
-    weatherEnv.setWindField(&sky.wind());
+    weatherEnv.setSky(&sky);
     audio.setEnvironmentProvider(&weatherEnv);
+    // --exec with `set` lines as in the game, for the weather of the test: weather.<field> (manual weather, at once),
+    // and wind.snowDrift. Other commands are ignored.
+    for (const std::string& line : options.exec) {
+        std::istringstream all(line);
+        for (std::string cmd; std::getline(all, cmd, ';');) {
+            std::istringstream in(cmd);
+            std::string verb, name;
+            float value = 0.0f;
+            if (!(in >> verb >> name >> value) || verb != "set") {
+                if (!verb.empty()) log::warn("Audio test: ignored '{}'", cmd);
+                continue;
+            }
+            if (name.starts_with("weather.")) {
+                if (float* f = atmosphereField(weather.manual(), name.substr(8))) {
+                    *f = value;
+                    weather.snap(hour);
+                } else log::warn("Audio test: unknown weather field {}", name);
+            } else if (name == "wind.snowDrift") sky.snowDriftStrength = value;
+            else log::warn("Audio test: ignored '{}'", cmd);
+        }
+    }
 
     PlayerSystem players(PlayerSettings::fromJson(settings.at("player")), voxelSize);
     entt::registry registry;
@@ -170,8 +192,10 @@ int runAudioTest(const LaunchOptions& options) {
             std::string prov;
             for (const auto& p : audio.providerStatus()) prov += " | " + p;
             const auto& env = audio.environment();
-            prov += std::format(" | env wind {:.1f} m/s gust {:.2f} precip {:.2f}{} thunder {:.2f} fog {:.2f}", env.windSpeed,
-                                env.gustiness, env.precipitation, env.snow ? " (Schnee)" : "", env.thunder, env.fog);
+            prov += std::format(" | env wind {:.1f} m/s (hier {:.1f}) gust {:.2f} precip {:.2f}{} thunder {:.2f} fog {:.2f} snow cover {:.2f} "
+                                "depth {:.2f} m loose {:.2f} hail {:.2f} T {:.1f} C | Schnee in der Sonde {:.2f}",
+                                env.windSpeed, glm::length(env.localWind), env.gustiness, env.precipitation, env.snow ? " (Schnee)" : "",
+                                env.thunder, env.fog, env.snowCover, env.snowDepth, env.snowLoose, env.hail, env.temperature, a.snow);
             log::info("t={:4.1f}s pos=({:.1f},{:.1f},{:.1f}) {} {} ground={} water={} | {} encl={:.2f} sky={:.2f} d={:.1f}m "
                       "rt60={:.2f}s wet={:.2f} | voices {}/{} sources {} | peak {:.1f} dB rms {:.1f} dB{}",
                       t, tr.position.x * voxelSize, tr.position.y * voxelSize, tr.position.z * voxelSize, playerAudio.gaitName(),

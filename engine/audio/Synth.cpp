@@ -519,6 +519,78 @@ Buffer rainOn(const std::string& kind, Rng& rng) {
     });
 }
 
+// Blowing snow (D-S8). `drift`: loose snow hissing over the ground, a fine high rustle that swells with the streaks and
+// a dense spray of tiny crystal ticks. `streak`: one streak sweeping past (stronger swells, a little lower). `pelt`:
+// grains hitting hood and jacket, sparse dry ticks over a soft fabric whoosh.
+Buffer snowDrift(const std::string& kind, Rng& rng) {
+    const bool pelt = kind == "pelt", streak = kind == "streak";
+    return makeLoop(8.0f, 0.8f, [&](Buffer& b) {
+        Biquad hp = Biquad::highpass(pelt ? 700.0f : (streak ? 1500.0f : 2200.0f)), lp = Biquad::lowpass(pelt ? 2500.0f : 9000.0f);
+        Biquad hp2 = Biquad::highpass(pelt ? 700.0f : (streak ? 1500.0f : 2200.0f));
+        const u64 seed = pelt ? 51 : (streak ? 52 : 53);
+        for (size_t i = 0; i < b.size(); ++i) {
+            const float t = static_cast<float>(i) / SR;
+            // Streaks: swells of ~0.5-2 s, sharper than the wind's (snow is carried in bands).
+            const float sw = valueNoise(t, streak ? 0.7f : 1.1f, seed) * 0.5f + 0.5f, fast = valueNoise(t, 0.18f, seed + 1) * 0.5f + 0.5f;
+            const float env = pelt ? 0.6f + 0.4f * sw : (streak ? 0.15f + 0.85f * sw * sw : 0.45f + 0.4f * sw + 0.15f * fast);
+            b[i] = lp(hp2(hp(rng.uniform() * 2 - 1))) * env * (pelt ? 0.25f : 0.4f);
+        }
+        const float dur = static_cast<float>(b.size()) / SR;
+        const float rate = pelt ? 45.0f : (streak ? 900.0f : 1400.0f);
+        for (float t = 0.0f; t < dur;) {
+            t += -std::log(std::max(rng.uniform(), 1e-4f)) / rate;
+            const float sw = valueNoise(t, streak ? 0.7f : 1.1f, seed) * 0.5f + 0.5f;
+            if (pelt) {
+                noiseBurst(b, rng, t, 0.0002f, rng.range(0.0008f, 0.002f), rng.range(0.2f, 0.7f), Biquad::bandpass(rng.range(2500.0f, 6000.0f), 2.0f));
+            } else {
+                noiseBurst(b, rng, t, 0.0001f, rng.range(0.0003f, 0.0009f), rng.range(0.05f, 0.25f) * (0.3f + 0.7f * sw),
+                           Biquad::bandpass(rng.range(4000.0f, 10000.0f), 3.0f));
+            }
+        }
+    });
+}
+
+// Hail on a surface: fewer, much harder impacts than rain, each a click with a body of the surface (stone rings,
+// wood knocks, leaves slap, water plops, ground and snow thud dull), plus bouncing ice. `distant`: a dense roar.
+Buffer hailOn(const std::string& kind, Rng& rng) {
+    return makeLoop(6.0f, 0.5f, [&](Buffer& b) {
+        Biquad bed = kind == "distant" ? Biquad::lowpass(3000.0f) : Biquad::bandpass(3000.0f, 0.4f);
+        const float bedAmp = kind == "distant" ? 0.5f : 0.05f;
+        for (size_t i = 0; i < b.size(); ++i) b[i] = bed(rng.uniform() * 2 - 1) * bedAmp;
+        const float dur = static_cast<float>(b.size()) / SR;
+        const float rate = kind == "distant" ? 900.0f : (kind == "snow" ? 90.0f : 140.0f);
+        for (float t = 0.0f; t < dur;) {
+            t += -std::log(std::max(rng.uniform(), 1e-4f)) / rate;
+            const float a = rng.range(0.25f, 1.0f);
+            if (kind == "distant") {
+                noiseBurst(b, rng, t, 0.0002f, 0.002f, a * 0.25f, Biquad::bandpass(rng.range(1500.0f, 5000.0f), 1.2f));
+            } else if (kind == "hard") {
+                noiseBurst(b, rng, t, 0.0001f, 0.0012f, a, Biquad::bandpass(rng.range(3000.0f, 7000.0f), 1.0f));
+                tone(b, t, rng.range(2500.0f, 4500.0f), rng.range(0.006f, 0.015f), a * 0.25f);
+                if (rng.chance(0.35f)) // the stone bounces once
+                    noiseBurst(b, rng, t + rng.range(0.04f, 0.12f), 0.0001f, 0.001f, a * 0.35f, Biquad::bandpass(rng.range(3500.0f, 7000.0f), 1.5f));
+            } else if (kind == "wood") {
+                tone(b, t, rng.range(350.0f, 800.0f), rng.range(0.012f, 0.03f), a * 0.7f);
+                noiseBurst(b, rng, t, 0.0001f, 0.0015f, a * 0.6f, Biquad::bandpass(rng.range(2000.0f, 4000.0f), 1.0f));
+            } else if (kind == "leaves") {
+                noiseBurst(b, rng, t, 0.0002f, 0.004f, a * 0.8f, Biquad::bandpass(rng.range(1500.0f, 5000.0f), 1.0f));
+                if (rng.chance(0.4f)) noiseBurst(b, rng, t + 0.01f, 0.002f, 0.02f, a * 0.25f, Biquad::bandpass(3500.0f, 0.7f)); // leaf shakes
+            } else if (kind == "water") {
+                noiseBurst(b, rng, t, 0.0001f, 0.0015f, a * 0.5f, Biquad::highpass(3000.0f));
+                bubble(b, t + 0.002f, rng.range(600.0f, 1500.0f), rng.range(0.01f, 0.03f), a * 0.5f);
+            } else if (kind == "snow") { // muffled pats: the snow takes the click
+                noiseBurst(b, rng, t, 0.001f, 0.006f, a * 0.5f, Biquad::bandpass(rng.range(500.0f, 1200.0f), 1.0f));
+                noiseBurst(b, rng, t, 0.0005f, 0.002f, a * 0.12f, Biquad::bandpass(rng.range(1800.0f, 3000.0f), 1.5f));
+            } else if (kind == "soft") { // ground, grass: a dull thud and a little tick
+                noiseBurst(b, rng, t, 0.0005f, 0.004f, a * 0.6f, Biquad::bandpass(rng.range(700.0f, 1600.0f), 1.0f));
+                noiseBurst(b, rng, t, 0.0001f, 0.0008f, a * 0.3f, Biquad::bandpass(rng.range(3000.0f, 5000.0f), 1.5f));
+            } else {
+                throw std::runtime_error("No hail synthesis for " + kind);
+            }
+        }
+    });
+}
+
 // Small waves lapping at a shore: irregular swells with gurgles; big surf: slow rolling waves with foam.
 Buffer shore(Rng& rng, bool surf) {
     const float len = surf ? 14.0f : 8.0f;
@@ -879,6 +951,8 @@ bool generate(const std::string& name, u32 sampleRate, std::vector<float>& out) 
     else if (name == "wind_needles") b = windLeaves(rng, true);
     else if (name == "wind_grass") b = windGrass(rng);
     else if (name.starts_with("rain_")) b = rainOn(name.substr(5), rng);
+    else if (name.starts_with("hail_")) b = hailOn(name.substr(5), rng);
+    else if (name.starts_with("snow_")) b = snowDrift(name.substr(5), rng);
     else if (name == "shore_lap") b = shore(rng, false);
     else if (name == "shore_surf") b = shore(rng, true);
     else if (name.starts_with("thunder_near")) b = thunder(rng, true);
@@ -960,7 +1034,8 @@ bool generate(const std::string& name, u32 sampleRate, std::vector<float>& out) 
     if (name.starts_with("thunder")) {
         trim(b);
         fadeEdges(b, 0.001f, 0.3f);
-    } else if (!name.ends_with("_loop") && !name.starts_with("wind_") && !name.starts_with("rain_") && !name.starts_with("shore_")) {
+    } else if (!name.ends_with("_loop") && !name.starts_with("wind_") && !name.starts_with("rain_") && !name.starts_with("shore_") &&
+               !name.starts_with("hail_") && !name.starts_with("snow_")) {
         trim(b); // one-shots
         fadeEdges(b);
     }

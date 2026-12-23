@@ -305,6 +305,7 @@ public:
     const WindField& wind() const { return wind_; }
     WindField& wind() { return wind_; }
     float snowDriftStrength = 1.0f; // blowing snow in strong wind (D-W34), 0 = off
+    vec2 snowDriftWind() const { return snowDriftWind_; } // m/s incl. gusts: first streaks, full (sound of the drift, D-S8)
     // Bodies on the ground near the observer this frame; the 16 nearest are kept.
     void setPushers(const std::vector<PlantPusher>& pushers);
     const InteractionSettings& interaction() const { return interaction_; }
