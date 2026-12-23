@@ -588,3 +588,26 @@ Zweiter Schritt aus `docs/ideas/portalschreine.md` (Variante C). Statt einer zwe
 * Verworfen: zweite `World`/`GpuWorld` ab Ebene 3 mit eigenem Durchgang (mehr Speicher und Umbau, gröberes Bild).
 * Grenzen: Sonne, Himmel, Wetter, Laub- und Jahreszeitenfarben sind die des Betrachters. Keine Tiere, keine Umbauten des Spielers am Ziel. Lampen
   leuchten, beleuchten dort aber nichts. Nur ein Portal ist aktiv; bei zwei Spielern (D28) bräuchte jede Ansicht ihren Ausschnitt.
+
+## D-R27 Fernsicht: Gelände jenseits der Voxelwelt
+
+Hinter der gröbsten Clipmap-Ebene (± 1,6 km) kam bisher Himmel, auf Bergen sah man eine blaue Leere. Jetzt geht das Land bis 65 km weiter.
+
+* **Daten** (`engine/world/FarField.*`): fünf ineinanderliegende Ringe zu 256² Proben (32 … 512 m Abstand, 4 … 65 km Radius), je Ring Höhe, zwei
+  Materialien mit Anteil und Max-Mips. Ein Ring entsteht als Job (0,1–0,3 s, einmal je Regionalwasser-Kachel mehr) und wird neu gelesen, wenn der
+  Betrachter 24 Zellen aus der Mitte ist. Ein Ring je Bild geht in einen Gerätepuffer (Binding 35, 4,4 MB).
+* **`WorldGenerator::farGrid`**: dieselben Regeln wie `compose()`, aber ohne feine Hydrologie (die 2-km-Kacheln wären viel zu langsam). Abweichung
+  vom fertigen Gelände im Mittel 1 m am Start, etwa 10 m im Bergland. Große Seen nur bis 128 m Probenabstand (16 km), sonst verdrängen die Ringe
+  die Kacheln der Weltgenerierung aus dem Cache.
+* **Bild** (`farfield.comp` nach dem Raymarching, `farfield.glsl`): nur Himmelspixel, Start am Austritt aus der gröbsten Ebene, hierarchischer Lauf
+  über die Max-Mips. Eigener Pass, weil `raymarch.comp` an der Größengrenze liegt. Ergebnis ist eine Oberfläche ohne Licht-History; Dunst, Wolken,
+  Regen legt der Composite darüber. Sonne mit Schattenstrahl im Höhenfeld, Wolkenschatten, Schneedecke und Schneegrenze, Jahreszeitenfarben.
+* **Wald**: Die Bedeckung je Biom und Landschaftstyp folgt aus den Vegetationseinträgen (`farLooks`), geeicht an echten Chunks
+  (`docs/history/rendering/tools/farcover.cpp`): Wald bedeckt von oben nur 20–45 %. Dicht wirkt er durch den schrägen Blick und die Schatten, beides
+  rechnet der Shader aus dem Winkel. Einzelne Kronen, solange ein Pixel unter 7 m groß ist.
+* **Entfernung**: `gAlbedo.w` (Half Float) endet bei 6,5 km; ab 5,9e4 nimmt der Composite den Abstand aus `gPos`.
+* **Kosten** (lavapipe, 640×360, Riesenthron, abwechselnd 4 × 5 Bilder): Pass 23 ms bei rund 500 ms Bildzeit. **Auf echter GPU noch nicht gemessen.**
+* Test: Szene `scenes/farfield.json`, `renderer.farField 0` = aus.
+* Verworfen: `sampleSurfaceGrid` als Quelle (Hydrologie, Minuten je Ring); Blatt- und Grasanteile aus Dichten ohne Messung (viel zu dunkel bzw. grell).
+* Grenzen: Wasser spiegelt nur den Himmel, nicht die fernen Berge; keine Flüsse, kleinen Seen, Orte. Ferne Berge werfen keine Schatten in die
+  Voxelwelt. Höhen springen am Übergang im Bergland um einige Meter. Bei zwei Spielern (D28) bräuchte jede Ansicht ihre Ringe.

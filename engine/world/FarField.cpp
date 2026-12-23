@@ -13,10 +13,10 @@
 
 namespace vox {
 
-// What the biomes look like from kilometres away: the leaves of the trees that shape the canopy, how much of the ground
+// What the biomes look like from kilometres away, per landscape type and biome: the leaves of the trees that shape the canopy, how much of the ground
 // they cover and how high they stand.
 std::vector<WorldGenerator::FarLook> WorldGenerator::farLooks() const {
-    std::vector<FarLook> out(surface_.size());
+    std::vector<FarLook> out((landFx_.size() + 1) * surface_.size());
     std::map<int, std::pair<MaterialId, float>> known; // structure -> leaves, height (m)
     const auto lookOf = [&](int s) {
         if (const auto it = known.find(s); it != known.end()) return it->second;
@@ -42,25 +42,33 @@ std::vector<WorldGenerator::FarLook> WorldGenerator::farLooks() const {
         }
         return known[s] = r;
     };
+    // As on ordinary ground: willows, alders and shrubs of the wood's edge do not make the picture.
     SiteInfo usual;
     usual.moisture = 0.45f;
-    for (size_t b = 0; b < surface_.size(); ++b) {
-        FarLook& l = out[b];
-        float best = 0.0f, sum = 0.0f, high = 0.0f;
-        for (const SurfaceBiome::Vegetation& v : surface_[b].vegetation) {
-            if (layers_[v.layer].standsOnly) continue;
-            const auto [leaves, height] = lookOf(v.structure);
-            if (height < 5.0f || leaves == AIR || structures_.get(v.structure).sway <= 0.0f) continue;
-            const float cell = static_cast<float>(layers_[v.layer].cellSize) * voxelSize_;
-            const float r = std::max(structures_.get(v.structure).radiusMeters, 1.0f);
-            // As on ordinary ground: willows, alders and shrubs of the wood's edge do not make the picture.
-            const float cover = v.density * structures_.get(v.structure).site.factor(usual) * v.site.factor(usual) * std::min(1.8f * r * r / (cell * cell), 1.0f);
-            sum += cover, high += cover * height;
-            if (cover > best) best = cover, l.leaves = leaves;
+    const size_t biomes = surface_.size();
+    for (size_t t = 0; t <= landFx_.size(); ++t) { // the last: outside the landscapes
+        const LandFx* fx = t < landFx_.size() ? &landFx_[t] : nullptr;
+        for (size_t b = 0; b < biomes; ++b) {
+            FarLook& l = out[t * biomes + b];
+            float best = 0.0f, sum = 0.0f, high = 0.0f;
+            const auto add = [&](const SurfaceBiome::Vegetation& v, float factor) {
+                if (layers_[v.layer].standsOnly || factor <= 0.0f) return;
+                const auto [leaves, height] = lookOf(v.structure);
+                const Structure& st = structures_.get(v.structure);
+                if (height < 5.0f || leaves == AIR || st.sway <= 0.0f) return;
+                const float cell = static_cast<float>(layers_[v.layer].cellSize) * voxelSize_, r = std::max(st.radiusMeters, 1.0f);
+                const float cover = factor * v.density * st.site.factor(usual) * v.site.factor(usual) * std::min(1.8f * r * r / (cell * cell), 1.0f);
+                sum += cover, high += cover * height;
+                if (cover > best) best = cover, l.leaves = leaves;
+            };
+            for (const SurfaceBiome::Vegetation& v : surface_[b].vegetation)
+                add(v, fx && fx->changesVegetation ? fx->vegetation[v.structure] * fx->cover[v.layer] : 1.0f);
+            if (fx)
+                for (const SurfaceBiome::Vegetation& v : fx->add[b]) add(v, 1.0f);
+            if (sum <= 0.0f) continue;
+            l.cover = surface_[b].canopy ? std::clamp(0.75f * sum, 0.2f, 0.42f) : std::min(sum, 0.4f);
+            l.height = 0.75f * high / sum;
         }
-        if (sum <= 0.0f) continue;
-        l.cover = surface_[b].canopy ? 0.92f : std::min(sum, 0.6f);
-        l.height = 0.75f * high / sum;
     }
     return out;
 }
@@ -116,9 +124,8 @@ void WorldGenerator::farGrid(i64 x0, i64 z0, int n, int step, FarSample* out) co
             const float slope = std::hypot(at(i + 1, j) - at(i - 1, j), at(i, j + 1) - at(i, j - 1)) / (2.0f * static_cast<float>(step));
             const int seen = patchBiome(biome[k], static_cast<double>(x0 + static_cast<i64>(i) * step), static_cast<double>(z0 + static_cast<i64>(j) * step), ps[k].land, slope);
             const SurfaceBiome& b = surface_[seen];
-            const FarLook& look = looks[seen];
+            const FarLook& look = looks[(ps[k].land.n ? ps[k].land.type[0] : landFx_.size()) * surface_.size() + static_cast<size_t>(seen)];
             s.ground = b.surface, s.other = b.surface, s.share = 0.0f;
-            if (!b.grass.empty()) s.other = b.grass[0], s.share = std::clamp(b.grassDensity * 1.5f, 0.0f, 0.8f);
             const int rock = b.ownRock ? -1 : rockTypeAt(static_cast<double>(x0 + static_cast<i64>(i) * step), static_cast<double>(z0 + static_cast<i64>(j) * step));
             MaterialId cliff = b.cliff;
             float limit = b.cliffSlope;
@@ -126,12 +133,10 @@ void WorldGenerator::farGrid(i64 x0, i64 z0, int n, int step, FarSample* out) co
             // Sampled this coarsely slopes look gentler than they are: rock shows earlier.
             const float bare = cliff != AIR ? glm::smoothstep(0.55f, 1.05f, slope / std::max(limit, 0.1f)) : 0.0f;
             if (look.cover > 0.02f && bare < 0.5f) {
-                if (s.share > 0.4f) s.ground = s.other; // grass between the trees
                 s.other = look.leaves;
                 s.share = look.cover * (1.0f - bare);
                 s.trees = look.cover * look.height * (1.0f - bare);
             } else if (bare > 0.0f) {
-                if (s.share > 0.4f) s.ground = s.other;
                 s.other = cliff;
                 s.share = bare;
             }

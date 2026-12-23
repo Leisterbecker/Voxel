@@ -12,7 +12,7 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 void main() {
     ivec2 px = ivec2(gl_GlobalInvocationID.xy);
     ivec2 size = ivec2(U.flags.zw);
-    if (px.x >= size.x || px.y >= size.y || U.farInfo.x < 0.5) return;
+    if (px.x >= size.x || px.y >= size.y || U.farInfo.x < 0.5 || U.flags.y != 0u) return;
     if (imageLoad(gAlbedo, px).w != -2.0) return; // only the sky
     float vs = U.camPos.w;
     vec3 rd = cameraRay(vec2(px), size);
@@ -71,12 +71,15 @@ void main() {
         float rough = 0.6 * (valueNoise2(q / 70.0) - 0.5) + 0.4 * (valueNoise2(q / 23.0) - 0.5) * fine;
         vec2 bump = vec2(valueNoise2(q / 31.0 + 5.0), valueNoise2(q / 31.0 + 47.0)) - 0.5;
         vec2 tilt = bump * fine * 0.3;
-        // Woods thin out toward their edges in groups, not as an even mixture.
-        float cov = clamp(woods + (woods < 0.85 ? 1.2 : 0.4) * rough * step(0.02, woods), 0.0, 1.0);
+        // Woods stand in groups. Seen aslant, the crowns hide more of the ground than from above; for the sun they do too.
+        float cov = clamp(woods * (1.0 + 2.2 * rough), 0.0, 0.95);
+        float open = 1.0 - cov, slant = max(dot(-rd, n), 0.12), low = max(dot(U.sunDir.xyz, n), 0.12);
+        cov = 1.0 - pow(open, 1.0 + 0.9 * sqrt(1.0 - slant * slant) / slant);
+        float sunlit = pow(open, 0.9 * sqrt(max(1.0 - low * low, 0.0)) / low);
         vec3 mixed = mix(albedo, leaves, cov);
         if (trees > 0.0 && cov > 0.0) {
             vec4 c = farCrown(q, cov);
-            mixed = mix(mixed, mix(albedo * mix(1.0, 0.45, cov), leaves * c.z, c.w), trees);
+            mixed = mix(mixed, mix(albedo, leaves * c.z, c.w), trees);
             tilt += c.xy * (0.8 * trees * c.w);
         }
         n = normalize(n + vec3(tilt.x, 0.0, tilt.y));
@@ -88,12 +91,12 @@ void main() {
         float ndl = max(dot(n, U.sunDir.xyz), 0.0);
         vec3 light = sky * (0.55 + 0.45 * n.y) * U.sunColor.w * U.lighting.y;
         light += U.sunColor.rgb * U.sunDir.w * max(U.sunDir.y, 0.0) * 0.1 * (1.3 - n.y); // from the land around
-        light *= mix(0.65, 0.7, woods); // crowns shade each other
+        light *= mix(0.85, 0.6, woods); // crowns shade each other
         if (ndl > 0.0) {
             float s = U.farRings[h.ring].z;
             vec3 p = vec3(rel.x, worldM.y, rel.z) + farNormal(h.ring, h.g) * (0.12 * s);
             if (!farTrace(p, U.sunDir.xyz, 0.25 * s, 60000.0, 90).hit)
-                light += U.sunColor.rgb * U.sunDir.w * ndl * cloudShadow(worldM) * mix(0.55, 0.8, woods);
+                light += U.sunColor.rgb * U.sunDir.w * ndl * cloudShadow(worldM) * mix(0.85, 0.75, woods) * mix(sunlit, 1.0, 0.5 * woods);
         }
         col = albedo * light;
     }
