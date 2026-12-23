@@ -1,0 +1,215 @@
+#include "world/FarField.hpp"
+
+#include "core/Profiler.hpp"
+#include "world/Planet.hpp"
+#include "world/RegionalWater.hpp"
+#include "world/WorldGenerator.hpp"
+
+#include <algorithm>
+#include <bit>
+#include <chrono>
+#include <cmath>
+#include <map>
+
+namespace vox {
+
+// What the biomes look like from kilometres away: the leaves of the trees that shape the canopy, how much of the ground
+// they cover and how high they stand.
+std::vector<WorldGenerator::FarLook> WorldGenerator::farLooks() const {
+    std::vector<FarLook> out(surface_.size());
+    std::map<int, std::pair<MaterialId, float>> known; // structure -> leaves, height (m)
+    const auto lookOf = [&](int s) {
+        if (const auto it = known.find(s); it != known.end()) return it->second;
+        std::pair<MaterialId, float> r{AIR, 0.0f};
+        const Structure& st = structures_.get(s);
+        if (!st.variants.empty()) {
+            // The coarsest copy that still shows the crown, seen from above.
+            const auto& mips = st.variants[0].mips;
+            const int level = std::min<int>(3, static_cast<int>(mips.size()) - 1);
+            const VoxelModel& m = mips[level];
+            std::map<MaterialId, int> seen;
+            for (int z = 0; z < m.size().z; ++z)
+                for (int x = 0; x < m.size().x; ++x)
+                    for (int y = m.size().y - 1; y >= 0; --y)
+                        if (const MaterialId id = m.get(x, y, z); id != AIR) {
+                            ++seen[id];
+                            break;
+                        }
+            int best = 0;
+            for (const auto& [id, n] : seen)
+                if (n > best) best = n, r.first = id;
+            r.second = static_cast<float>((m.size().y - m.anchor().y) << level) * voxelSize_;
+        }
+        return known[s] = r;
+    };
+    SiteInfo usual;
+    usual.moisture = 0.45f;
+    for (size_t b = 0; b < surface_.size(); ++b) {
+        FarLook& l = out[b];
+        float best = 0.0f, sum = 0.0f, high = 0.0f;
+        for (const SurfaceBiome::Vegetation& v : surface_[b].vegetation) {
+            if (layers_[v.layer].standsOnly) continue;
+            const auto [leaves, height] = lookOf(v.structure);
+            if (height < 5.0f || leaves == AIR || structures_.get(v.structure).sway <= 0.0f) continue;
+            const float cell = static_cast<float>(layers_[v.layer].cellSize) * voxelSize_;
+            const float r = std::max(structures_.get(v.structure).radiusMeters, 1.0f);
+            // As on ordinary ground: willows, alders and shrubs of the wood's edge do not make the picture.
+            const float cover = v.density * structures_.get(v.structure).site.factor(usual) * v.site.factor(usual) * std::min(1.8f * r * r / (cell * cell), 1.0f);
+            sum += cover, high += cover * height;
+            if (cover > best) best = cover, l.leaves = leaves;
+        }
+        if (sum <= 0.0f) continue;
+        l.cover = surface_[b].canopy ? 0.92f : std::min(sum, 0.6f);
+        l.height = 0.75f * high / sum;
+    }
+    return out;
+}
+
+void WorldGenerator::farGrid(i64 x0, i64 z0, int n, int step, FarSample* out) const {
+    const std::vector<FarLook> looks = farLooks();
+    const size_t count = static_cast<size_t>(n) * n;
+    std::array<std::vector<float>, 8> raw;
+    const NoiseField* fields[8] = {&nCont_, &nHills_, &nMountMask_, &nMount_, &nTemp_, &nHumid_, &nDetail_, &nStrata_};
+    for (int i = 0; i < 8; ++i) {
+        raw[i].resize(count);
+        fields[i]->grid2D(raw[i].data(), x0, z0, n, n, step);
+    }
+    std::vector<PlanetSample> ps(count);
+    planetGrid(ps.data(), x0, z0, n, n, step);
+    // Large lakes only up to 16 km: more tiles than the regional water map keeps would push out those of the world around us.
+    std::vector<float> lake(count, -1e30f), carve(count, 0.0f);
+    if (const RegionalWater* water = regionalWater(); water && static_cast<float>(step) * voxelSize_ <= 130.0f) {
+        water->lakeGrid(lake.data(), x0, z0, n, step);
+        water->carveGrid(carve.data(), x0, z0, n, step);
+    }
+    std::vector<int> biome(count);
+    std::vector<u8> wet(count);
+    for (size_t k = 0; k < count; ++k) {
+        const double x = static_cast<double>(x0 + static_cast<i64>(k % n) * step), z = static_cast<double>(z0 + static_cast<i64>(k / n) * step);
+        Raw r{raw[0][k], raw[1][k], raw[2][k], raw[3][k], 0.0f, raw[4][k], raw[5][k], raw[6][k], raw[7][k]};
+        applyPlanet(r, ps[k]);
+        // As compose(), without the fine hydrology.
+        float mm;
+        float h = baseHeight(r, mm);
+        const float mesa = mesaParams_.enabled ? mesaHeight(x, z, h) : h;
+        const float lone = (rockMap_ ? landforms(x, z, mesa, r) : mesa) - h;
+        h += lone + (kettleMax_ > 0.0f ? kettles(x, z) : 0.0f) + chasms_.lift(x, z);
+        const float lift = lone + biomeLift(r, h - lone) + std::max(carve[k], 0.0f);
+        h += carve[k];
+        const float level = std::max(seaLevel_, lake[k]);
+        wet[k] = h < level;
+        const float jitter = r.detail * 0.03f;
+        biome[k] = climateBiome(selectBiome(seenHeight(h, lift), r.temp * 0.5f + 0.5f, r.humid * 0.5f + 0.5f, jitter), r, h, jitter);
+        out[k].height = std::max(h, level);
+        out[k].trees = 0.0f;
+    }
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i) {
+            const size_t k = i + static_cast<size_t>(j) * n;
+            FarSample& s = out[k];
+            if (wet[k]) {
+                s.ground = s.other = water_;
+                s.share = 0.0f;
+                continue;
+            }
+            const auto at = [&](int a, int c) { return out[std::clamp(a, 0, n - 1) + static_cast<size_t>(std::clamp(c, 0, n - 1)) * n].height; };
+            const float slope = std::hypot(at(i + 1, j) - at(i - 1, j), at(i, j + 1) - at(i, j - 1)) / (2.0f * static_cast<float>(step));
+            const int seen = patchBiome(biome[k], static_cast<double>(x0 + static_cast<i64>(i) * step), static_cast<double>(z0 + static_cast<i64>(j) * step), ps[k].land, slope);
+            const SurfaceBiome& b = surface_[seen];
+            const FarLook& look = looks[seen];
+            s.ground = b.surface, s.other = b.surface, s.share = 0.0f;
+            if (!b.grass.empty()) s.other = b.grass[0], s.share = std::clamp(b.grassDensity * 1.5f, 0.0f, 0.8f);
+            const int rock = b.ownRock ? -1 : rockTypeAt(static_cast<double>(x0 + static_cast<i64>(i) * step), static_cast<double>(z0 + static_cast<i64>(j) * step));
+            MaterialId cliff = b.cliff;
+            float limit = b.cliffSlope;
+            if (rock >= 0 && !rocks_[rock].strata.empty()) cliff = rocks_[rock].strata[0], limit *= rocks_[rock].cliffSlope;
+            // Sampled this coarsely slopes look gentler than they are: rock shows earlier.
+            const float bare = cliff != AIR ? glm::smoothstep(0.55f, 1.05f, slope / std::max(limit, 0.1f)) : 0.0f;
+            if (look.cover > 0.02f && bare < 0.5f) {
+                if (s.share > 0.4f) s.ground = s.other; // grass between the trees
+                s.other = look.leaves;
+                s.share = look.cover * (1.0f - bare);
+                s.trees = look.cover * look.height * (1.0f - bare);
+            } else if (bare > 0.0f) {
+                if (s.share > 0.4f) s.ground = s.other;
+                s.other = cliff;
+                s.share = bare;
+            }
+        }
+    for (size_t k = 0; k < count; ++k) out[k].height += out[k].trees / voxelSize_;
+}
+
+std::shared_ptr<const FarRing> FarRing::build(const WorldGenerator& gen, i64vec2 corner, int step) {
+    VOX_PROFILE_SCOPE("Fernfeld");
+    auto r = std::make_shared<FarRing>();
+    r->corner = corner;
+    r->spacing = static_cast<float>(step) * gen.voxelSize();
+    r->words.resize(WORDS);
+    std::vector<FarSample> s(static_cast<size_t>(N) * N);
+    gen.farGrid(corner.x, corner.y, N, step, s.data());
+    for (size_t k = 0; k < s.size(); ++k) {
+        r->words[2 * k] = std::bit_cast<u32>(s[k].height * gen.voxelSize());
+        r->words[2 * k + 1] = (s[k].ground & 0xFFFu) | ((s[k].other & 0xFFFu) << 12) |
+                              (static_cast<u32>(std::clamp(s[k].share, 0.0f, 1.0f) * 127.0f + 0.5f) << 24) |
+                              (s[k].trees > 0.0f ? 0x80000000u : 0u);
+    }
+    for (const FarSample& q : s) r->highest = std::max(r->highest, q.height * gen.voxelSize());
+    // Maxima over the cells (each has four corner samples).
+    size_t o = 2 * s.size();
+    std::vector<float> fine(s.size());
+    for (int j = 0; j < N; ++j)
+        for (int i = 0; i < N; ++i) {
+            float m = -1e30f;
+            for (int c = 0; c < 4; ++c) m = std::max(m, s[std::min(i + (c & 1), N - 1) + static_cast<size_t>(std::min(j + (c >> 1), N - 1)) * N].height);
+            fine[i + static_cast<size_t>(j) * N] = m * gen.voxelSize();
+        }
+    int n = N;
+    for (int l = 1; l <= MIPS; ++l) {
+        const int m = n / 2;
+        std::vector<float> next(static_cast<size_t>(m) * m);
+        for (int j = 0; j < m; ++j)
+            for (int i = 0; i < m; ++i) {
+                const float* a = &fine[2 * i + static_cast<size_t>(2 * j) * n];
+                next[i + static_cast<size_t>(j) * m] = std::max(std::max(a[0], a[1]), std::max(a[n], a[n + 1]));
+            }
+        for (const float v : next) r->words[o++] = std::bit_cast<u32>(v);
+        fine = std::move(next);
+        n = m;
+    }
+    return r;
+}
+
+void FarField::update(dvec2 observer, const WorldGenerator& gen, const SubmitFn& submit) {
+    if (!enabled) {
+        if (!pending_.valid()) rings_ = {};
+        complete_ = true;
+        return;
+    }
+    if (pending_.valid() && pending_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) rings_[pendingRing_] = pending_.get();
+    complete_ = true;
+    for (int i = 0; i < RINGS; ++i) {
+        const int step = std::max(1, static_cast<int>(std::lround(SPACING * static_cast<float>(1 << i) / gen.voxelSize())));
+        const dvec2 middle = observer / static_cast<double>(step);
+        if (const auto& r = rings_[i]) {
+            const dvec2 off = glm::abs(middle - dvec2(r->corner) / static_cast<double>(step) - dvec2(0.5 * FarRing::N));
+            if (std::max(off.x, off.y) < SHIFT) continue;
+            if (std::max(off.x, off.y) > FarRing::N / 2) rings_[i] = nullptr; // jumped away
+        }
+        complete_ = false;
+        if (pending_.valid()) return;
+        const i64vec2 corner = (i64vec2(glm::round(middle / static_cast<double>(SNAP))) * static_cast<i64>(SNAP) - static_cast<i64>(FarRing::N / 2)) * static_cast<i64>(step);
+        auto task = std::make_shared<std::packaged_task<std::shared_ptr<const FarRing>()>>([&gen, corner, step] { return FarRing::build(gen, corner, step); });
+        pending_ = task->get_future();
+        pendingRing_ = i;
+        submit([task] { (*task)(); });
+        return;
+    }
+}
+
+void FarField::reset() {
+    if (pending_.valid()) pending_.wait(), pending_ = {};
+    rings_ = {};
+    complete_ = false;
+}
+
+} // namespace vox

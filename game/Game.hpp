@@ -227,6 +227,7 @@ private:
     std::vector<PlaceMood::Fly> flies_;
     void updatePlaceMood(dvec2 position, float dt); // position: world xz (m)
     MountainClouds mountainClouds_; // banner clouds and bands on the slopes (D-W31)
+    FarField farField_; // land beyond the voxels (D-R27)
     Orography orography_; // terrain effects on the weather around the player (D-W23)
     // Climate at the player (D-W19): sampled from the planet map, again after climateUpdateMeters of travel.
     void updateLocalClimate();
