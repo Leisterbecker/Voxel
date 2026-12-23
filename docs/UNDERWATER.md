@@ -63,11 +63,14 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
 - D-U8: Farbinseln in den Nordseeriffen (Juwelenanemonen, Tote Mannshand, bunte Schwämme), sonst gedämpft.
 - D-U9: versunkene Portalschreine (je 250-km-Zelle höchstens einer, auf dem Schelf), Steine an Truhen in der Nachbarregion;
   für die Schreine von player (D-P5), erweckbar erst mit späterer Tauchfähigkeit.
+- **E5** (D-U10): Tiefsee nach Grundtiefe: Kontinentalhang, Kaltwasserkorallenriff, Tiefseeebene, Schlotfelder an
+  mittelozeanischen Rücken; Glasschwämme, Seelilien, Schwarze Raucher, Walskelett, Leuchtquallen (Biolumineszenz).
+  Testszene `scenes/deep.json`.
 
 ## Etappen (vom Nutzer gewählt, 22.12.)
 
 E0 Auslagerung (bitgleich) + Testwerkzeuge → E1 Seen und Flüsse unter Wasser → E2 kühles Küstenmeer (Seegras, Tang,
-Felsriff, Muschelbank, Rippel) → E3 Wracks und versunkene Ruinen → E4 warmes Meer (Korallenriffe). Danach Tiefe, Eismeer.
+Felsriff, Muschelbank, Rippel) → E3 Wracks und versunkene Ruinen → E4 warmes Meer (Korallenriffe) → E5 Tiefsee. Danach Eismeer.
 
 ## Unterwassersicht (rendering)
 

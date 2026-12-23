@@ -41,7 +41,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Pilze … an weltweiten Ankern, D-H4; Kammern mit eigenem Charakter und Herzstück, Wandbewuchs, `rooms`, D-H5,
                  Testszene `scenes/cave_rooms.json`), CaveForms (15 platzierte Raumformen und Verbindungsgänge, `forms`, D-H6; leuchtender Himmel in manchen Hallen, `forms.skies`, D-H7,
                  Testszene `scenes/cave_forms.json`), Chasm (Der Schlund: zwei gigantische Löcher, Zonen, Wendelpfad, `chasm`, Luft in `chasm.glsl`, D-H11,
-                 Testszene `scenes/chasm.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
+                 Testszene `scenes/chasm.json`), CavePlaces (Spuren und kleine Orte: Lager, Malerei, Fossilien …, `places`, Modelle in CaveModels, D-H13,
+                 Testszene `scenes/cave_places.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
                  kalten Fenstern, `belt`, `beltAt`/`layerDepth`, D-H9, Testszene `scenes/cave_climates.json`; flüssige Lava mit Seen, Strömen, Fällen, `belt.lava`, D-H10), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
                  Underwater (alles unter dem Wasserspiegel: Grund, Unterwasserbiome, Flora, Fundorte; D-U1,
                  `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`; Schaar/Halde D-U2, Seecharaktere D-U3,
@@ -49,7 +50,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Fels-, Sand- und Mischgrund D-U5, Testszene `scenes/sea.json`; Wracks und Ruinen `UnderwaterWrecks.cpp`,
                  Fundorte `underwaterFindsNear` D-U6, Testszene `scenes/wrecks.json`; warmes Meer nach Wassertemperatur:
                  Saumriff, Lagune, Korallengarten, Korallen `UnderwaterReef.cpp` D-U7, Testszene `scenes/reef.json`;
-                 versunkene Portalschreine `UnderwaterShrines.cpp` D-U9)
+                 versunkene Portalschreine `UnderwaterShrines.cpp` D-U9; Tiefsee nach Grundtiefe: Hang, Kaltwasserkorallen,
+                 Tiefseeebene, Schlotfelder, Leuchtwesen `UnderwaterDeep.cpp` D-U10, Testszene `scenes/deep.json`)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
@@ -61,6 +63,7 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  MapView (Minimap + Vollbildkarte: Kachelcache im GPU-Atlas, Jobs, Teleport),
                  WorldSearch (nächstes Biom/Mikrobiom/Ort: Karte, `find`/`goto`, `--find`),
                  UserSettings (persönliche Einstellungen in `user/settings.json`, nur interaktiv, D-T8),
+                 JsonTextEdit (Patches formatgetreu in Asset-Dateien: `patches write`, `--json-edit-test`, D-T9),
                  Console (Befehle, cvars, Log-Ansicht), GameCommands (alle Befehle/Variablen),
                  GameAssets (Laden + Hot-Reload), AssetWatcher (Dateiänderungen in assets/),
                  GameTools + DevData (Bookmarks, Kamerapfade, Benchmarks, Szenen), CompareTool (--compare),
@@ -72,11 +75,12 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  `assets/input.json`, D-P3; Inventar (Tab) und Auswahlmenü, D-P4; Portalschreine: Netz, Menü, Reise,
                  Quellen `ShrineSource` für worldgen/caves, Platzhalter `shrine test`, D-P5; Modi Überleben/Kreativ
                  (`player.mode`), Schnellleiste, Abbauen sammelt Materialgruppen aus `assets/mining.json`, D-P6; alle Tasten
-                 als Aktionen je Spieler `PlayerActions` aus `assets/input.json`, Gamepad, D-P7)
+                 als Aktionen je Spieler `PlayerActions` aus `assets/input.json`, Gamepad, D-P7; Fähigkeiten durch Tun aus
+                 `assets/skills.json`, Befehl `skills`, D-P8)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
-                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl
+                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -295,6 +299,10 @@ assets/          JSON-Daten (siehe README)
   `--features-off weather` schaltet alles ab.
 * Blitze (D-W6): `Sky` legt Einschläge um den Spieler (`Sky::strike()`), Kanal in `skyColor`, Blitzlicht in
   `shadeHit`, Donner mit Entfernung/Richtung über `WeatherEnvironment`. Test: `--exec "strike 800 0 hold"`.
+  Einschlagpunkt (D-W35, `engine/world/StrikeSite.*`): höchster Gipfel, Baum oder Turm, vorab per Job gesucht; `strike last` nennt ihn.
+* Hagel (D-W35, `shaders/hail.glsl`, `hailGround` in weather.glsl): Felder `hail` (Luft) und `hailCover` (Körner am Boden), kurze Schübe in
+  Gewittern der warmen Jahreszeit (`WeatherSim`), Klang `rain.hail`. Test: `--weather hail`; `--weather-test` druckt Hageltage. Neue
+  Niederschlagsteilchen: `Falling` + `particleField` (weather.glsl).
 * Wind (D-W7): `WindField::at` (CPU, `engine/world/Wind.*`, über `Sky::wind()`) und `windAt` (weather.glsl) liefern
   dasselbe Windfeld mit ziehenden Böen; Debug-Ansicht 8, Befehl `wind [x z]`, Parameter `atmosphere.json` → `wind`.
   Gelände (D-W34, `engine/world/TerrainWind.*`): Grate schneller, Lee ruhig, Täler lenken; `mean()` = Region, `localMean(p)` =
@@ -407,7 +415,7 @@ Umschaltungen, Lücken im Sichtbereich und GPU-Speicher (Budget nur verbucht).
 Screenshots warten auf die Lichtakkumulation (`renderer.screenshotAccumulateFrames`, für schnelle Tests klein setzen).
 Profiling: GPU-ms je Pass im F1-Fenster und in den Log-Zeilen von `--screenshot`/`--capture-every`;
 `--features-off shadows,ao,indirect,water,temporal,exposure,volumetric,weather` schaltet Teile ab, um Kosten aufzuschlüsseln.
-Wetter und Tageszeit für Testbilder: `--weather clear|hazy|morningMist|fog|overcast|rain|showers|storm|snow|frost`, `--hour h`;
+Wetter und Tageszeit für Testbilder: `--weather clear|hazy|morningMist|fog|overcast|rain|showers|storm|hail|snow|frost`, `--hour h`;
 volumetrisches Licht `--volumetric 0-3` (aus / 4 / 8 / 16 Proben).
 Mit `--validation` `renderer.stagingMB` klein setzen (z. B. 2): Die Validierung prüft Kopierregionen quadratisch
 und hängt sonst beim Laden minutenlang.

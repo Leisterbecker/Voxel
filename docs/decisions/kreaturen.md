@@ -320,3 +320,11 @@ lässt. Weichtiere bekommen eigene Modelle, weil ihre Gestalt nicht in den Baupl
 Kraken sind vier Teile zu je zwei, damit die Teilzahl je Mitglied unter acht bleibt. Die Seeschlange ist eine Kette aus acht Gliedern, die
 größte Länge, die die Teilgrenze bei 0,1-m-Voxeln erlaubt (36 m); ihre Buckel entstehen nur aus der Pose (vertikale Welle während des
 Auftauchens), die Bahn bleibt die eines Atembogens (D-C30). Urhai und Seeschlange sind bewusst Fabelwesen und äußerst selten.
+
+## D-C33 – Meerestemperatur als Lebensraum, Quallen als treibende Schwärme
+Mantas und manche Quallen leben nur in warmem Wasser. Statt neuer Biome für das Meer genügt die mittlere Meerestemperatur, die die Welt
+schon liefert (`seaTemperature`, D-U7): Eine Art nennt ihr Fenster (`habitat.seaTemp`), die Besiedlung prüft es am Ort. So erscheinen
+Mantas am warmen Saumriff und Haarquallen im kühlen Küstenmeer, ohne dass die Unterwasserkarte Tiere kennen muss. Quallen sind Schwärme
+mit sehr langsamem Tempo und ohne Flucht; ihr Schirm pulsiert in der Pose und bleibt aufrecht, weil die Pose die Neigung aus der
+Bewegung nicht übernimmt. Echtes Durchscheinen bräuchte den Renderer; blasse Farben und bei der Leuchtqualle Eigenlicht (D-C26) reichen
+vorerst. Der Manta springt über den Atembogen (D-C30), obwohl er nicht atmen muss: der Bogen ist hier nur der Weg zur Oberfläche.

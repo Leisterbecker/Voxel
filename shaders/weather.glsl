@@ -263,7 +263,36 @@ bool rainDrop(ivec2 cell, uint layer, out vec2 pos, out float age) {
     return age < life && hashUnit(hc, 5u) < 0.35 + 0.65 * rain;
 }
 
-// How much rain falls onto a surface point (0..1): rain intensity times exposure to the sky.
+// Hailstones on the ground (D-W35): single white grains near the camera, their mean color further away. They gather in
+// small drifts, less on plants (they fall through), none under roofs and crowns.
+vec3 hailGround(vec3 albedo, vec3 worldM, vec3 n, uint flags, float footprint, float snow) {
+    float cover = A.hail.y;
+    if (cover <= 1e-3 || n.y < 0.5 || (U.flags.x & FEATURE_WEATHER) == 0u || (flags & (MAT_LIQUID | MAT_EMISSIVE)) != 0u) return albedo;
+    cover *= precipExposure(worldM + vec3(0.0, 0.02, 0.0)) * ((flags & MAT_PLANT) != 0u ? 0.35 : 1.0) * (1.0 - snow);
+    if (cover <= 1e-3) return albedo;
+    cover *= 0.45 + 0.8 * valueNoise2(worldM.xz * 1.7);
+    const vec3 ICE = vec3(0.82, 0.86, 0.9);
+    const float CELL = 0.03;
+    float fine = 1.0 - smoothstep(0.35 * CELL, 0.9 * CELL, footprint);
+    float mean = 0.62 * (1.0 - exp(-1.3 * cover));
+    vec3 far = mix(albedo, ICE * 0.9, mean);
+    if (fine <= 0.0) return far;
+    vec3 near = albedo;
+    for (int layer = 0; layer < 3; ++layer) {
+        vec2 q = worldM.xz / CELL + float(layer) * vec2(0.37, 0.71);
+        ivec2 c = ivec2(floor(q));
+        uint h = hash3i(ivec3(c, 917 + layer));
+        if (hashUnit(h, 0u) > cover) continue;
+        float r = mix(0.22, 0.42, hashUnit(h, 1u)); // in cells
+        vec2 at = r + (1.0 - 2.0 * r) * vec2(hashUnit(h, 2u), hashUnit(h, 3u));
+        float d = length(q - vec2(c) - at) / r;
+        if (d < 1.0) near = ICE * mix(1.0, 0.62, d * d); // round: darker towards the rim
+        else if (d < 1.35) near *= 0.8;                  // its contact shadow
+    }
+    return mix(far, near, fine);
+}
+
+// Ring flanks catch the light from the whole sky: rain intensity times exposure to the sky.
 float rainOnSurface(vec3 worldM) {
     if ((U.flags.x & FEATURE_WEATHER) == 0u || A.weather.x < 1e-3 || A.ripples.w <= 0.0) return 0.0;
     return precipExposure(worldM + vec3(0.0, 0.02, 0.0));
@@ -351,33 +380,55 @@ uint precipHash(ivec3 c, uint salt) {
     return hash3i(w + ivec3(int(salt) * 1031, 0, 0));
 }
 
+// What falls: rain and hail are streaks along their velocity, snow round flakes with a slow wobble.
+struct Falling {
+    vec3 cell;      // m, at most one particle in each
+    float density;  // share of the cells that hold one
+    vec3 offset;    // of the moving grid (cells)
+    float range;    // m
+    vec3 velocity;  // m/s
+    float halfLen, radius, opacity; // of a streak (m), of the particle (m)
+    bool streak;
+    uint salt;
+};
+Falling fallingRain() {
+    return Falling(A.rainCell.xyz, A.rainCell.w, A.rainOffset.xyz, A.rainOffset.w, A.rainShape.xyz,
+                   min(A.rainShape.w * 0.5, A.rainCell.y * 0.3), A.precipLook.z, A.precipLook.w, true, 1u);
+}
+Falling fallingSnow() {
+    return Falling(A.snowCell.xyz, A.snowCell.w, A.snowOffset.xyz, A.snowOffset.w, vec3(0.0), 0.0, A.precipLook.x, 0.9, false, 2u);
+}
+Falling fallingHail() { // the eye smears a stone over about 1/150 s
+    return Falling(vec3(A.struck.z), A.hail.x, A.hailOffset.xyz, A.hailOffset.w, vec3(A.windHere.x * A.struck.w, -A.hail.w, A.windHere.y * A.struck.w),
+                   A.hail.w / 300.0, A.hail.z, 0.95, true, 3u);
+}
+
 // One particle per occupied cell of a grid that moves with the fall velocity. The ray walks the cells front to
-// back (3D DDA) up to `range` or the scene, and composites the particles it passes close to (premultiplied).
-// rain = true: streaks along the velocity; false: round flakes with a slow wobble.
-vec4 particleField(vec3 rd, float sceneT, float pixelAngle, bool rain, vec3 color) {
-    vec3 cellM = rain ? A.rainCell.xyz : A.snowCell.xyz;
-    float density = rain ? A.rainCell.w : A.snowCell.w;
-    float range = min(rain ? A.rainOffset.w : A.snowOffset.w, sceneT);
+// back (3D DDA) up to the range or the scene, and composites the particles it passes close to (premultiplied).
+vec4 particleField(vec3 rd, float sceneT, float pixelAngle, Falling what, vec3 color) {
+    bool rain = what.streak;
+    vec3 cellM = what.cell;
+    float density = what.density;
+    float range = min(what.range, sceneT);
     vec3 camW = cameraWorldMeters();
     // Camera in the moving field's cell coordinates (wrapped to the hash period for float precision).
-    vec3 oc = mod(camW / cellM, float(PRECIP_PERIOD)) - (rain ? A.rainOffset.xyz : A.snowOffset.xyz);
+    vec3 oc = mod(camW / cellM, float(PRECIP_PERIOD)) - what.offset;
     vec3 rdc = rd / cellM;
     vec3 safe = vec3(abs(rdc.x) < 1e-6 ? 1e-6 : rdc.x, abs(rdc.y) < 1e-6 ? 1e-6 : rdc.y, abs(rdc.z) < 1e-6 ? 1e-6 : rdc.z);
     ivec3 c = ivec3(floor(oc));
     ivec3 stepI = ivec3(sign(safe));
     vec3 tDelta = abs(1.0 / safe);
     vec3 tNext = (vec3(c) + max(vec3(stepI), vec3(0.0)) - oc) / safe;
-    vec3 vel = A.rainShape.xyz;
-    vec3 dir = normalize(vel + vec3(0.0, -1e-4, 0.0));
-    float halfLen = min(A.rainShape.w * 0.5, cellM.y * 0.3);
-    float radius = rain ? A.precipLook.z : A.precipLook.x;
-    float opacity = rain ? A.precipLook.w : 0.9;
+    vec3 dir = normalize(what.velocity + vec3(0.0, -1e-4, 0.0));
+    float halfLen = what.halfLen;
+    float radius = what.radius;
+    float opacity = what.opacity;
     float time = A.volume.w;
     vec4 acc = vec4(0.0);
     float tCell = 0.0;
     for (int i = 0; i < 96; ++i) {
         if (tCell > range || acc.a > 0.97) break;
-        uint h = precipHash(c, rain ? 1u : 2u);
+        uint h = precipHash(c, what.salt);
         if (hashUnit(h, 0u) < density) {
             // Particle position inside its cell (kept away from the faces so streaks stay inside).
             vec3 j = vec3(hashUnit(h, 1u), hashUnit(h, 2u), hashUnit(h, 3u));
@@ -387,8 +438,8 @@ vec4 particleField(vec3 rd, float sceneT, float pixelAngle, bool rain, vec3 colo
             vec3 gust = windAt(camW + P) - vec3(A.windHere.x, 0.0, A.windHere.y);
             float tc = 0.0, sc, dist;
             if (rain) {
-                float k = length(A.rainShape.xz) / max(length(A.windHere.xy), 1e-3); // share of the wind drops take up
-                dir = normalize(A.rainShape.xyz + gust * k + vec3(0.0, -1e-4, 0.0));
+                float k = length(what.velocity.xz) / max(length(A.windHere.xy), 1e-3); // share of the wind drops take up
+                dir = normalize(what.velocity + gust * k + vec3(0.0, -1e-4, 0.0));
                 // Closest approach between the view ray and the streak segment P + dir * [-halfLen, halfLen].
                 float b = dot(rd, dir), d = dot(rd, -P), e = dot(dir, -P);
                 float denom = max(1.0 - b * b, 1e-5);
@@ -442,12 +493,12 @@ vec3 applyPrecipitation(vec3 ldr, ivec2 px, ivec2 size) {
     vec3 sun = U.sunColor.rgb * U.sunDir.w * cloudShadow(camW);
     vec4 acc = vec4(0.0);
     if (snow) {
-        acc = particleField(rd, sceneT, pixelAngle, false, A.snowSurface.rgb * (sky + 0.5 * sun));
+        acc = particleField(rd, sceneT, pixelAngle, fallingSnow(), A.snowSurface.rgb * (sky + 0.5 * sun));
     }
     if (rain) {
         // Drops refract and reflect their surroundings: mostly sky light, a glint towards the light.
         float glint = 0.15 + 0.6 * pow(max(dot(rd, U.sunDir.xyz), 0.0), 8.0);
-        vec4 r = particleField(rd, sceneT, pixelAngle, true, sky * 0.9 + sun * glint);
+        vec4 r = particleField(rd, sceneT, pixelAngle, fallingRain(), sky * 0.9 + sun * glint);
         acc.rgb = r.rgb + (1.0 - r.a) * acc.rgb;
         acc.a = r.a + (1.0 - r.a) * acc.a;
     }
