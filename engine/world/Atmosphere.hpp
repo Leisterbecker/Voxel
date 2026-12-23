@@ -48,6 +48,9 @@ struct AtmosphereState {
     float snowCover = 0.0f;
     // Thunderstorm: lightning frequency 0..1.
     float storm = 0.0f;
+    // Hail (D-W35): intensity in the air 0..1 and stones lying on open ground 0..1.
+    float hail = 0.0f;
+    float hailCover = 0.0f;
     // Climate (D-W9): air temperature at sea level (°C), its drop with altitude (°C per m; the planet map's 6.5 °C per km, D-W19), relative
     // humidity 0..1, and the altitude (m) above which the ground keeps snow (freezing level
     // of the last days; very high = none).

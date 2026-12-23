@@ -29,6 +29,7 @@ constexpr FloatField FLOAT_FIELDS[] = {
     {"rain", &AtmosphereState::rain},                 {"snow", &AtmosphereState::snow},
     {"wetness", &AtmosphereState::wetness},           {"snowCover", &AtmosphereState::snowCover},
     {"storm", &AtmosphereState::storm},
+    {"hail", &AtmosphereState::hail},                 {"hailCover", &AtmosphereState::hailCover},
     {"temperature", &AtmosphereState::temperature},   {"lapseRate", &AtmosphereState::lapseRate},
     {"humidity", &AtmosphereState::humidity},         {"snowLine", &AtmosphereState::snowLine},
     {"snowLineCover", &AtmosphereState::snowLineCover}, {"snowDepth", &AtmosphereState::snowDepth},

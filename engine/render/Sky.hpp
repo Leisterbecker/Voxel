@@ -6,6 +6,7 @@
 #include "core/Types.hpp"
 #include "world/Atmosphere.hpp"
 #include "world/MountainClouds.hpp"
+#include "world/StrikeSite.hpp"
 #include "world/Orography.hpp"
 #include "world/ValleyFog.hpp"
 #include "world/Phenology.hpp"
@@ -14,6 +15,9 @@
 #include "world/Frost.hpp"
 
 #include <nlohmann/json_fwd.hpp>
+
+#include <functional>
+#include <future>
 
 #include <vector>
 
@@ -124,6 +128,10 @@ struct AtmosphereUniforms {
     vec4 windHere;  // xy: mean wind at the camera (m/s, x/z), zw: wind of the first and of full blowing snow
     vec4 snowDrift; // blowing snow: xy: distance it has run (m, x/z), z: strength, w: height of the layer (m)
     uvec4 windPoints[TerrainWind::SIZE * TerrainWind::SIZE / 4];
+    // Hail and struck trees (D-W35, shaders/hail.glsl).
+    vec4 hailOffset; // xyz: offset of the particle field (cells), w: range (m)
+    vec4 hail;       // x: stones per cell 0..1, y: cover of open ground 0..1, z: radius (m), w: fall speed (m/s)
+    vec4 struck;     // x: seconds since the bolt, y: sparks 0..1, z: size of a cell of the hail field (m), w: share of the wind the stones take up
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -157,6 +165,7 @@ struct LightningStrike {
     float distance = 0.0f;  // horizontal distance from the camera when it struck (m)
     float strength = 0.0f;  // flash brightness factor at the camera (nearer = brighter)
     u32 seed = 0;           // shape of the bolt
+    bool object = false;    // struck a tree or tower (sparks), D-W35
 };
 
 struct SkyLight {
@@ -183,6 +192,8 @@ struct PrecipitationLook {
     // Rain rings on water and puddles, splashes on the ground (D-W11).
     float rippleCell = 0.3f, rippleSpeed = 0.32f, rippleLife = 0.7f, rippleSlope = 0.6f;
     float shaftExtinction = 1.2e-3f, shaftStart = 600.0f, shaftRange = 30000.0f; // rain shafts (D-W15)
+    // Hail (D-W35): cell (m) with one stone, share of filled cells, m/s, share of the wind, radius (m), range (m).
+    float hailCell = 0.8f, hailDensity = 0.8f, hailSpeed = 15.0f, hailWind = 0.5f, hailRadius = 0.007f, hailRange = 14.0f;
     float splashDuration = 0.09f, splashRadius = 0.035f, splashOpacity = 0.7f, splashRange = 12.0f;
 };
 
@@ -304,6 +315,11 @@ public:
     // A strike at `distance` m in compass direction `bearingDeg` (0 = north/-z, 90 = east/+x) from the observer.
     // `hold` keeps the bolt lit until the next strike (screenshots, tuning). Placed in the next update().
     void forceStrike(float distance, float bearingDeg, bool hold);
+    // Finds the point a bolt attaches to (D-W35): called with the place the leader comes down at and its distance from
+    // the observer, answers in the background. Without a finder bolts end on the valley floor.
+    using StrikeFinder = std::function<std::future<StrikeSite>(dvec2 leader, float distance)>;
+    void setStrikeFinder(StrikeFinder finder);
+    bool hasStrikeFinder() const { return strikeFinder_ != nullptr; }
     const PrecipitationLook& precipitation() const { return precip_; }
 
 private:
@@ -311,7 +327,14 @@ private:
     // atmosphere (0 if the ray hits the ground).
     vec3 transmittance(float h, float mu, float turbidity) const;
     float turbidity(const AtmosphereState& w) const;
-    void placeStrike(float distance, float bearingDeg);
+    void aimStrike(float distance, float bearingDeg);
+    bool placeStrike(); // false while the finder still searches
+    StrikeFinder strikeFinder_;
+    std::future<StrikeSite> aimed_;
+    StrikeSite aimedSite_;
+    bool aiming_ = false;
+    float strikeAge_ = 1e6f; // s
+    vec3 hailOffset_{0.0f};
 
     float groundRadius_ = 6360000.0f, topRadius_ = 6460000.0f;
     vec3 rayleigh_{5.802e-6f, 13.558e-6f, 33.1e-6f};
@@ -382,7 +405,7 @@ private:
     bool restrike_ = false; // the next flash is a return stroke of the same bolt
     bool hold_ = false;     // forced strike stays lit
     struct Forced {
-        bool pending = false, hold = false;
+        bool pending = false, hold = false, aimed = false;
         float distance = 0.0f, bearing = 0.0f;
     } forced_;              // placed in the next update(), around the observer of that frame
     LightningStrike strike_;

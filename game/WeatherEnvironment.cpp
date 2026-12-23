@@ -16,6 +16,7 @@ vox::audio::EnvironmentState environmentFromWeather(const vox::AtmosphereState& 
     e.gustiness = std::clamp(w.windGust, 0.0f, 1.0f);
     e.precipitation = std::clamp(std::max(w.rain, w.snow), 0.0f, 1.0f);
     e.snow = w.snow > w.rain;
+    e.hail = std::clamp(w.hail, 0.0f, 1.0f);
     e.thunder = std::clamp(w.storm, 0.0f, 1.0f);
     // Fog as the share of light lost over 100 m at the listener's height (haze alone stays small, dense fog ~1).
     const float fogProfile = std::min(1.0f, std::exp(-w.fogFalloff * (altitude - fogTop)));
@@ -43,7 +44,8 @@ vox::audio::EnvironmentState WeatherEnvironment::environmentAt(vox::dvec3 positi
     if (strike_.count > 0) {
         const vox::dvec3 listener = position * static_cast<double>(voxelSize_);
         vox::dvec3 d = strike_.position - listener;
-        d.y = std::max(d.y + 300.0, 0.0); // the loudest part of the channel is above the foot
+        // The loudest part of the channel is above the foot; right beside it the foot itself cracks first (D-W35).
+        d.y = std::max(d.y + std::min(300.0, 0.6 * glm::length(vox::dvec2(d.x, d.z))), 0.0);
         e.lightningDistance = static_cast<float>(glm::length(d));
         const vox::vec2 h(static_cast<float>(d.x), static_cast<float>(d.z));
         if (glm::length(h) > 1e-3f) e.lightningDirection = vox::vec3(h.x, 0.0f, h.y) / glm::length(h);

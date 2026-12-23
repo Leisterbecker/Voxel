@@ -1040,6 +1040,7 @@ vec3 bounceRadiance(vec3 ro, vec3 n0, vec3 dir, int level) {
     albedo = litterAlbedo(albedo, g.mat, worldM, n, 1e3); // leaf litter (D-R15), mean color only
     uint flags = materialFlags(g.mat);
     albedo = weatherAlbedo(albedo, surfaceWeather(worldM, n, flags, U.camPos.w * s), flags);
+    albedo = hailGround(albedo, worldM, n, flags, 1e3, 0.0);
     float ndl = max(dot(n, U.sunDir.xyz), 0.0);
     vec3 sun = vec3(0.0);
     if (ndl > 0.0) sun = U.sunColor.rgb * U.sunDir.w * ndl * sunShadow(p + n * (0.02 * s), g.level, sample2(3u));
