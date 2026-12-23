@@ -81,7 +81,7 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
-                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl
+                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -182,6 +182,8 @@ assets/          JSON-Daten (siehe README)
   (`localRock`, Platzhalter `stone`/`stone_dark`/`stone_light`), Turf aus dem Biom (`localGround`). Szene `scenes/ruins.json`, Werkzeug `tools/ruins.cpp`.
   Einbettung aller Orte (D-G36, nur Planetenwelt): `clear` (Abstand der Pflanzen vom Grundriss), `padRelief`, `apron` (Steine, Schutt), `path` (Zuweg), `lane`
   (Häuser an einer Gasse), `planetChance`; neue Orte immer damit anlegen. Kameraplätze mit freier Sicht: `docs/history/worldgen/tools/views.cpp`.
+* **Naturmonumente und Märchenorte** (D-G37, `engine/world/MonumentModels.cpp`): heiße Quellen, versteinerter Wald, Blitzeiche, schlafender Riese,
+  Riesenthron, Hexenhaus, Drachengerippe; `center` = Struktur in der Feldmitte. Szene `scenes/monuments.json`.
 * **Bergland** (D-G24, `massifHeight`, `planet.relief`): Täler/Rücken 3–10 km, 25 m (Ebene) bis 1800 m (Hochgebirge) nach
   Planetenhöhe und Hochlandzonen; Talnetz auf der Nulllinie des Rauschens, Grate nur oben. Altes Gebirgsrauschen × 0,2;
   Fels/Schnee aus Klima und Steilheit (`cliffSlope` je Biom). Testbilder hoher Berge mit Standardeinstellungen, nicht
@@ -299,6 +301,10 @@ assets/          JSON-Daten (siehe README)
   `--features-off weather` schaltet alles ab.
 * Blitze (D-W6): `Sky` legt Einschläge um den Spieler (`Sky::strike()`), Kanal in `skyColor`, Blitzlicht in
   `shadeHit`, Donner mit Entfernung/Richtung über `WeatherEnvironment`. Test: `--exec "strike 800 0 hold"`.
+  Einschlagpunkt (D-W35, `engine/world/StrikeSite.*`): höchster Gipfel, Baum oder Turm, vorab per Job gesucht; `strike last` nennt ihn.
+* Hagel (D-W35, `shaders/hail.glsl`, `hailGround` in weather.glsl): Felder `hail` (Luft) und `hailCover` (Körner am Boden), kurze Schübe in
+  Gewittern der warmen Jahreszeit (`WeatherSim`), Klang `rain.hail`. Test: `--weather hail`; `--weather-test` druckt Hageltage. Neue
+  Niederschlagsteilchen: `Falling` + `particleField` (weather.glsl).
 * Wind (D-W7): `WindField::at` (CPU, `engine/world/Wind.*`, über `Sky::wind()`) und `windAt` (weather.glsl) liefern
   dasselbe Windfeld mit ziehenden Böen; Debug-Ansicht 8, Befehl `wind [x z]`, Parameter `atmosphere.json` → `wind`.
   Gelände (D-W34, `engine/world/TerrainWind.*`): Grate schneller, Lee ruhig, Täler lenken; `mean()` = Region, `localMean(p)` =
@@ -411,7 +417,7 @@ Umschaltungen, Lücken im Sichtbereich und GPU-Speicher (Budget nur verbucht).
 Screenshots warten auf die Lichtakkumulation (`renderer.screenshotAccumulateFrames`, für schnelle Tests klein setzen).
 Profiling: GPU-ms je Pass im F1-Fenster und in den Log-Zeilen von `--screenshot`/`--capture-every`;
 `--features-off shadows,ao,indirect,water,temporal,exposure,volumetric,weather` schaltet Teile ab, um Kosten aufzuschlüsseln.
-Wetter und Tageszeit für Testbilder: `--weather clear|hazy|morningMist|fog|overcast|rain|showers|storm|snow|frost`, `--hour h`;
+Wetter und Tageszeit für Testbilder: `--weather clear|hazy|morningMist|fog|overcast|rain|showers|storm|hail|snow|frost`, `--hour h`;
 volumetrisches Licht `--volumetric 0-3` (aus / 4 / 8 / 16 Proben).
 Mit `--validation` `renderer.stagingMB` klein setzen (z. B. 2): Die Validierung prüft Kopierregionen quadratisch
 und hängt sonst beim Laden minutenlang.

@@ -62,7 +62,7 @@ int runWeatherTest(const LaunchOptions& options) {
     std::map<std::string, float> regimeHours;
     float totalRain = 0.0f, totalSnow = 0.0f, maxDepth = 0.0f, snowDays = 0.0f;
     for (int d = startDay; d < startDay + days; ++d) {
-        float tMin = 1e9f, tMax = -1e9f, frostMax = 0.0f, rainH = 0.0f, snowH = 0.0f, fogH = 0.0f, valleyH = 0.0f, stormH = 0.0f;
+        float tMin = 1e9f, tMax = -1e9f, frostMax = 0.0f, rainH = 0.0f, snowH = 0.0f, fogH = 0.0f, valleyH = 0.0f, stormH = 0.0f, hailH = 0.0f, hailMax = 0.0f;
         std::string regimes;
         // Fronts (D-W13): first precipitation of the day 30 km upstream, here and 30 km downstream.
         const double along = 30000.0 / (static_cast<double>(sim.frontSpeed()) * 3600.0);
@@ -94,6 +94,8 @@ int runWeatherTest(const LaunchOptions& options) {
             fogH += s.fogDensity > 0.008f ? 0.25f : 0.0f;
             valleyH += s.fogDensity > 0.003f && s.fogValley > 0.5f ? 0.25f : 0.0f; // fog in valleys (D-W24)
             stormH += s.storm > 0.3f ? 0.25f : 0.0f;
+            hailH += s.hail > 0.1f ? 0.25f : 0.0f; // D-W35
+            hailMax = std::max(hailMax, s.hailCover);
             const std::string r = sim.info().regime;
             regimeHours[r] += 0.25f;
             if (regimes.find(r) == std::string::npos) regimes += (regimes.empty() ? "" : ", ") + r;
@@ -109,6 +111,7 @@ int runWeatherTest(const LaunchOptions& options) {
                   d, in.season, tMin, tMax, rainH, snowH, fogH, valleyH, stormH, s.wetness, s.snowCover, s.snowLine, s.snowLineCover,
                   s.ice * 100.0f, sim.frostProfile().at(sim.frostProfile().ice, ground + 600.0f) * 100.0f, sim.frostProfile().flowing(s.ice) * 100.0f,
                   frostMax, s.icicles, regimes);
+        if (hailH > 0.0f) log::info("        Hagel {:.2f} h, Koerner am Boden bis {:.2f}", hailH, hailMax);
         // Vegetation (D-W17, D-W20) at noon on the valley floor and 600 m higher (heights above the climate datum).
         for (float alt : {ground, ground + 600.0f}) {
             const Phenology ph = sim.phenology(d * 24.0 + 12.0, alt);

@@ -485,7 +485,7 @@ Buffer rainOn(const std::string& kind, Rng& rng) {
         for (size_t i = 0; i < b.size(); ++i) b[i] = hiss(rng.uniform() * 2 - 1) * hissAmp;
         if (kind == "distant") return;
         const float dur = static_cast<float>(b.size()) / SR;
-        const float rate = kind == "wood" ? 160.0f : (kind == "water" ? 350.0f : 600.0f);
+        const float rate = kind == "wood" ? 160.0f : (kind == "water" ? 350.0f : (kind == "hail" ? 110.0f : 600.0f));
         for (float t = 0.0f; t < dur;) {
             t += -std::log(std::max(rng.uniform(), 1e-4f)) / rate;
             const float a = rng.range(0.1f, 1.0f);
@@ -496,6 +496,16 @@ Buffer rainOn(const std::string& kind, Rng& rng) {
                 if (rng.chance(0.1f)) tone(b, t, rng.range(900.0f, 1600.0f), 0.01f, a * 0.15f); // leaf flick
             } else if (kind == "hard") {
                 noiseBurst(b, rng, t, 0.0002f, 0.0015f, a * 0.7f, Biquad::bandpass(rng.range(3500.0f, 8000.0f), 1.5f));
+            } else if (kind == "hail") { // a hard stone: click, dull knock of what it hits, one or two smaller hops
+                const float body = rng.range(500.0f, 1700.0f);
+                float at = t, amp = a * a;
+                for (int hop = 0; hop < 3; ++hop) {
+                    noiseBurst(b, rng, at, 0.0002f, 0.002f, amp * 0.7f, Biquad::bandpass(rng.range(3000.0f, 6500.0f), 1.2f));
+                    noiseBurst(b, rng, at, 0.0004f, 0.007f, amp * 0.6f, Biquad::bandpass(body, 1.6f));
+                    at += rng.range(0.05f, 0.14f) * (1.0f - 0.3f * static_cast<float>(hop));
+                    amp *= rng.range(0.15f, 0.4f);
+                    if (at > dur - 0.02f || rng.chance(0.4f)) break;
+                }
             } else if (kind == "wood") {
                 tone(b, t, rng.range(250.0f, 600.0f), rng.range(0.01f, 0.025f), a * 0.5f);
                 noiseBurst(b, rng, t, 0.0003f, 0.002f, a * 0.3f, Biquad::bandpass(2000.0f, 1.0f));

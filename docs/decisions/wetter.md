@@ -673,3 +673,24 @@ Der Wind war überall gleich stark und wehte überall in dieselbe Richtung. Jetz
   24,0 m/s am Grat, 4,6 im Lee, 8 dB Unterschied. Schneetreiben am `waldsee` morgens, abends und bei bedecktem Himmel. `dorf`,
   `turm`, `abend` gegen `main` gleich, Validierung ohne Meldungen. Composite 14 → 24 ms mit Schneetreiben (Bild ≈ 360 ms,
   640 × 360), sonst im Messrauschen. Auf echter GPU offen.
+
+## D-W35 – Gewitter: Einschläge in hohe Punkte und Hagel
+Blitze endeten bisher irgendwo auf Talbodenhöhe, oft im Berg, und ihr Kanal lief durch das Rauschen bis zu 130 m am Fußpunkt vorbei.
+- **Einschlagpunkt** (`engine/world/StrikeSite.*`): Um den Ort des Leitblitzes zählt der höchste Punkt im Umkreis von 200 m
+  (seitlicher Weg kostet Höhe), näher als 1,5 km der höchste Baum oder Turm darauf (`swayField`). `Sky` sucht den nächsten
+  Blitz gleich nach dem letzten in einem Hintergrundjob; ist er nicht fertig, wartet der Blitz. 5 % schlagen 70–300 m
+  neben dem Spieler ein.
+- **Kanal**: endet genau am Fußpunkt, ist aus der Nähe dünner und auch vor Gelände dahinter sichtbar (Composite). Getroffene
+  Bäume und Bauwerke sprühen zwei Sekunden Funken (`strikeSparks`). Die Voxel bleiben unverändert. Der Donner naher
+  Einschläge kommt vom Fußpunkt, nicht aus 300 m Höhe.
+- **Hagel**: Felder `hail` (Luft) und `hailCover` (Boden) im `AtmosphereState`. Kurze Schübe auf dem Höhepunkt eines Gewitters ab
+  11–15 °C Jahreszeitmittel, in den Tropen selten. Körner fallen als kurze Striche, hüpfen am Boden und bleiben liegen: nah
+  einzelne Körner, fern ihre mittlere Farbe; unter Dächern und Kronen keine, auf Pflanzen weniger. Sie schmelzen in ein,
+  zwei Spielstunden. Keine Schäden an Pflanzen oder Tieren.
+- `particleField` nimmt jetzt eine Beschreibung (`Falling`) statt „Regen oder Schnee“; ein weiteres Teilchen ist eine Funktion.
+- **Klang** `rain.hail` (Synthese: Klick, dumpfer Schlag, kleine Hüpfer), unter Dach gedämpft.
+- Nebenbei: Der Mondbogen (D-W28) ist nachts fast farblos, das Auge sieht bei so wenig Licht keine Farben.
+- Voreinstellung `hail`, Regler im F1-Fenster, `strike last`; Parameter `atmosphere.json` → `precipitation.hail`, `weather.json` → `ground`.
+- **Geprüft** (lavapipe): Einschläge 120 und 400 m nördlich von x = −389, z = −1870 treffen Baumspitzen; Hagel auf Wiese und unter
+  Bäumen; 200 Tage Wettertest: am Start 12 Hageltage bei 32 Gewittertagen, an der Monsunküste 15 bei 49. `dorf`, `turm`, `abend`
+  gegen `main` gleich, Validierung ohne Meldungen, Kosten im Messrauschen. Auf echter GPU offen.

@@ -176,6 +176,7 @@ RainSounds::RainSounds(const SoundBank& bank, const nlohmann::json& cfg) {
         return kindOfEvent[ev] = static_cast<int>(kinds_.size()) - 1;
     };
     defaultKind_ = kindFor(cfg.value("default", "rain.soft"));
+    hailLoop_.event = bank.id(cfg.value("hail", "rain.hail"));
     if (cfg.contains("surfaces"))
         for (const auto& [cat, ev] : cfg["surfaces"].items()) {
             bank.categoryIndex(cat); // throws on unknown categories
@@ -189,6 +190,10 @@ void RainSounds::update(const CauseContext& ctx, AudioSystem& audio) {
     const EnvironmentState& env = *ctx.environment;
     const AcousticState& ac = *ctx.acoustics;
     const float vs = ctx.voxelSize, dt = ctx.dt;
+    // Hail (D-W35): stones knock on everything around the listener, muffled under a roof, gone in caves.
+    const float exposed = 0.15f + 0.85f * std::clamp(0.6f * ac.skyOpen + 0.4f * (1.0f - ac.enclosure), 0.0f, 1.0f);
+    hail_ += (env.hail - hail_) * (1.0f - std::exp(-dt / 1.5f));
+    hailLoop_.update(audio, ac.underwater || hail_ < 0.01f ? 0.0f : std::pow(hail_, 0.7f) * exposed, ctx.listener, dt);
     // Snow falls (almost) silently: only rain is heard here.
     const float target = env.snow ? 0.0f : env.precipitation;
     intensity_ += (target - intensity_) * (1.0f - std::exp(-dt / 2.0f));
@@ -238,6 +243,7 @@ void RainSounds::update(const CauseContext& ctx, AudioSystem& audio) {
 std::string RainSounds::status() const {
     if (intensity_ < 0.01f) return "kein Regen";
     std::string s = std::format("Staerke {:.2f}:", intensity_);
+    if (hail_ > 0.01f) s += std::format(" Hagel {:.2f}", hail_);
     for (const Kind& k : kinds_)
         if (k.count) s += std::format(" {} {}", k.name.substr(k.name.find('.') + 1), k.count);
     return s;
