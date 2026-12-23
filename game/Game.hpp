@@ -2,6 +2,7 @@
 #include "Bubbles.hpp"
 #include "AssetWatcher.hpp"
 #include "Console.hpp"
+#include "Daylight.hpp"
 #include "DevData.hpp"
 #include "MapView.hpp"
 #include "UserSettings.hpp"
@@ -212,6 +213,8 @@ private:
     vec2 litShareRange_{0.02f, 0.2f};     // automated screenshots: frames to accumulate before capture
     int debugView_ = 0;
     bool lanternAuto_ = true;
+    float lanternDaylight_ = 0.08f; // by day the lantern is lit below this share of open directions (D-H16)
+    Daylight daylight_;
     bool taa_ = true;        // temporal anti-aliasing (also cross-fades the LOD band)
     float lodBand_ = 0.25f;  // dithered LOD transition band, fraction of the region radius
     bool lodRegions_ = true; // switch LOD levels at ellipsoids around the camera instead of at the box faces
@@ -222,11 +225,14 @@ private:
     ValleyFog valleyFog_; // surface of the fog in the valleys around the player (D-W24)
     bool fogValleys_ = true;
     float fogTopHere_ = 0.0f; // m: altitude of the fog's surface at the player
+    Heat heat_; // shimmer, haze and dust devils on hot days (D-W38)
+    Heat::Soil dustSoil(dvec2 xz) const;
     PlaceMood placeMood_; // mist, haze, dew and fireflies by the place (D-W32)
     PlaceMood::Air placeAir_;
     std::vector<PlaceMood::Fly> flies_;
     void updatePlaceMood(dvec2 position, float dt); // position: world xz (m)
     MountainClouds mountainClouds_; // banner clouds and bands on the slopes (D-W31)
+    FarField farField_; // land beyond the voxels (D-R27)
     Orography orography_; // terrain effects on the weather around the player (D-W23)
     // Climate at the player (D-W19): sampled from the planet map, again after climateUpdateMeters of travel.
     void updateLocalClimate();

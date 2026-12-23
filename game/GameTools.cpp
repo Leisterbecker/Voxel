@@ -56,6 +56,7 @@ void Game::updateSettled() {
                       mountainClouds_.settled() && placeMood_.settled() && sky_.wind().terrain.settled() &&
                       !portalView_.pending.valid() && (!portalView_.land || portalView_.open <= 0.0f || portalView_.open >= 1.0f) &&
                       (!portalView_.scene || portalView_.scene->settled()) &&
+                      farField_.complete() && renderer_.farFieldUploaded() &&
                       !sky_.cloudsRefreshing(); // teleport or jump of the sun: average light and clouds from here on (D-R22)
     settleFrames_ = done ? settleFrames_ + 1 : 0;
 }

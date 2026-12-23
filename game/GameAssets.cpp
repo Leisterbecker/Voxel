@@ -217,8 +217,10 @@ bool Game::reloadAssets(bool forceRebuild) {
     portalView_.pending = {}, portalView_.land = nullptr;
     portalView_.scene.reset();
     placeMood_.reset();
+    heat_.reset();
     sky_.wind().terrain.reset();
     sky_.setStrikeFinder({});
+    farField_.reset();                // likewise
     orography_.reset();               // waits for its job that reads the old generator
     treeWind_.reset(); // like the orography: waits for its job
     generator_ = std::move(a.generator);

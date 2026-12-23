@@ -82,9 +82,9 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  `assets/skills.json`, Befehl `skills`, D-P8; Klettern an Wänden und Leitern `assets/climbing.json`, D-P9)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
-                 raymarch, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
-                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, portalscene.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl,
-                 seasoncolor.glsl, leaves.glsl, springair.glsl
+                 raymarch, farfield, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
+                 trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, portalscene.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl, farfield.glsl,
+                 seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -260,6 +260,10 @@ assets/          JSON-Daten (siehe README)
   `renderer.portalView`/`portalWarp`, Szene `scenes/portal.json`. Ziel im Frost: Reif am Rahmen (`portalFrostAt`), Flocken und
   Bodennebel (`portalcold.glsl`), `renderer.portalCold` (D-R25). Live-Ansicht (D-R26, `engine/world/PortalScene.*`, `portalscene.glsl`): fester
   Ausschnitt des Ziels in 6 Ebenen in den Puffern der Welt, dahinter das Höhenfeld; Befehl `portal` zeigt den Speicher, `renderer.portalVoxels`.
+* Fernsicht (D-R27, `engine/world/FarField.*`, `farfield.comp`/`farfield.glsl`, Binding 35): Himmelspixel laufen jenseits der gröbsten Ebene
+  durch fünf Höhenringe bis 65 km (`WorldGenerator::farGrid`, ohne feine Hydrologie). Ab 6,5 km gilt der Abstand aus `gPos`, nicht `gAlbedo.w`.
+  Neue Biome/Bäume erscheinen von selbst; Bedeckung prüfen mit `docs/history/rendering/tools/farcover.cpp`. `renderer.farField 0` = aus, Szene
+  `scenes/farfield.json`.
 * Uhrzeitsprung (D-R22): `U.prevCamPos.w` = Höchstzahl gemittelter Lichtbilder (0 = keine History), sinkt mit der Bewegung der
   Sonne je Bild; bei großem Sprung zeichnet `Sky::update` die Wolkenkarte neu, `waitload` wartet darauf.
 * Farben über das Jahr (D-R11): `materials.json` → `"seasons"` (Kurven, bis 4 Stützstellen, `ref` für Varianten) und
@@ -276,6 +280,7 @@ assets/          JSON-Daten (siehe README)
 * Höhlenlicht (D-R16): Unter Tage steigt die Grenze der Augenanpassung mit dem Bildanteil, den mehr als die Laterne
   beleuchtet (`E.litShare` aus `exposure.comp`, `renderer.autoExposure.litShare`/`darkMax`); leuchtende Flüssigkeiten (Lava) sind
   optisch fest (`opticalFlags`). `stats` zeigt die Werte, `fill x y z r material` setzt Testlicht.
+  Laterne am Tag: unter 3 m Tiefe oder wo kaum eine Richtung ins Freie führt (`game/Daylight.*`, `render.lanternDaylight`, D-H16).
 * Debug-Ansichten (F3 / `--debug-view`): 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Licht (akkumuliert, ohne
   Albedo), 6 AO, 7 Laterne, 8 Wind.
 
@@ -327,6 +332,9 @@ assets/          JSON-Daten (siehe README)
   `seasoncolor.glsl`), Baumart `cherry` an Waldrändern und auf Wiesen; Blütenblätter im Gitter der Blätter, Schirmchen und Pollen in
   `shaders/springair.glsl`, `atmosphere.json` → `spring`, `spring.petals|seeds|pollen` (0 = aus). Test: `renderer.phenology 2`, `weather day 14`
   (Schirmchen Tag 17), `--pos -399,353.8,-1324 --look 0,12`.
+* Sommerhitze (D-W38, `engine/world/Heat.*`, `shaders/heat.glsl`, `weather.json` → `heat`): ab 27 °C bei Sonne und wenig Wind Luftflimmern
+  (`taa.comp`, versetzte History), Hitzedunst, Staubwirbel über losem Boden (`Game::dustSoil`, Composite); `heat.shimmer|haze|devils` (0 = aus).
+  Test: `--pos 474.8,261.6,-2743.4 --look -54,-3 --hour 13`, `weather.temperature 36`, `weather.windSpeed 1.5`, `heat devil 20 -57 hold`.
 * Interaktion (D-W8): Körper am Boden (`CharacterBody`) drücken Pflanzen weg; Karte `interaction.comp` (Binding 26),
   Leser `interactionAt(worldM)` → xy Auslenkung (m), z niedergetreten; in Debug-Ansicht 8 grün/weiß.
 * Wettersimulation (D-W9, `engine/world/WeatherSim.*`, `weather.json` → `simulation`): Jahreszeiten, Wetterlagen,

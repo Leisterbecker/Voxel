@@ -94,10 +94,8 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
 2. - [x] **Laubfall** (D-R12): `"foliage"`-Fenster an den Jahreskurven → `MAT_DECIDUOUS`; Blattvoxel gelten beim
       Strahlschnitt als Luft, wenn ihr Hash über dem Belaubungsgrad liegt (alle Strahlen und Ebenen). Nadeln bleiben.
       Astskelette sind vollständig; grobe Ebenen behalten einen Zweigschleier.
-3. - [ ] **Fernfeld für Gebirge**: Höhenfeld hinter der Clipmap (z. B. 1024² × 64 m ≈ 65 km, ringweise per Job aus
-      `sampleSurfaceGrid`/Planetenkarte), Max-Mips, Schnitt nach dem Verlassen der gröbsten Ebene, Farbe aus Biom/Fels/
-      Schnee, Schatten über den Horizont des Höhenfelds, Dunst aus der Atmosphäre. Ca. 2 PRs; sinnvoll ab Teil A der
-      Planetenkarte (heutiges Gelände reicht zum Testen).
+3. - [x] **Fernfeld für Gebirge** (D-R27): fünf Ringe Höhenfeld bis 65 km hinter der Clipmap, eigener Pass, Wald, Fels, Schnee, Dunst.
+   - [ ] Offen: ferne Berge in Wasserspiegelungen, ihre Schatten auf der Voxelwelt, Messung auf echter GPU.
 4. - [x] **Laub am Boden** (D-R15): Farbschicht aus Einzelblättern auf den Oberseiten unter Laubkronen (Kronenkarte),
       Menge/Alter aus der Phänologie, Farbe aus der Herbstfarbe der Krone. Statt Höhenfeld, weil die Streu (1–5 cm)
       dünner als ein Voxel ist. Offen: Laub als Relief bei feineren Voxeln, vom Wind verwehte Haufen.
@@ -110,6 +108,7 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
 5. - [x] **Fallende Blätter**: Partikel nach dem TAA wie Schneeflocken, Dichte aus Laubfallrate und Kronenkarte, Farbe
       aus dem Kronenmaterial, Drift mit dem Windfeld; Laub am Boden fliegt in Böen mit (D-W36).
       Frühling: blühende Kirschen und Büsche, Blütenblätter, Pusteblumen-Schirmchen, Pollen (D-W37).
+      Sommerhitze: Luftflimmern, Hitzedunst, Staubwirbel (D-W38).
 - [x] Laub und Laubfarben nach der Phänologie je Höhe statt einer Jahresphase (D-R13, nach D-W17).
 - [x] Gras nach der Phänologie: Frühjahrsgrün mit dem Austrieb, braun in Winterruhe und Trockenheit (D-R14).
 Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen, Messung auf der RTX, Bloom.

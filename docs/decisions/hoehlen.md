@@ -297,5 +297,13 @@ Der dritte Punkt der Ideensammlung (`docs/ideas/untergrund-orte.md`, B1). Daten 
   Gelände fehlt, bekommen sie Fels darum (`Part::walled`). Eine Umgehung gibt es nur bei genug Deckung, sonst ist das Bergwerk verlassen statt eingestürzt.
 - Werkzeug `minecheck.cpp` (Liste, Begehbarkeit, undichte Stellen, Löcher ins Freie, Kameraplätze), Testszene `scenes/mines.json` mit `scenes/headless_mines.json`.
 - Schachtleitern sind kletterbar (Material `ladder`, D-P9).
-- Offen: Tagsüber geht die Laterne erst 3 m unter dem Gelände an (`Game.cpp`); in eingestürzten Bergwerken sind die ersten rund 6 m der Umgehung deshalb
-  stockdunkel. Fahrende Hunte und bewegliche Haspel, Beute, eigene Geräusche.
+- Offen: Fahrende Hunte und bewegliche Haspel, Beute, eigene Geräusche.
+
+## D-H16 – Laterne nach Tageslicht
+Tagsüber ging die Laterne erst 3 m unter dem Gelände an. In Stollen mit wenig Fels darüber (Umgehung eingestürzter Bergwerke) war es deshalb stockdunkel.
+- Sie geht jetzt zusätzlich an, wenn vom Auge aus kaum eine Richtung ins Freie führt: 128 Strahlen über die ganze Kugel, bis 24 m; Laub, Pflanzen und
+  Glas lassen Licht durch, sonst ginge sie im dichten Wald an (`game/Daylight.*`).
+- Schwelle `render.lanternDaylight` 0,08: 3,5 m hinter einem Mundloch sind rund 5 % offen, im dichten Wald 37 %. Aus geht sie erst beim 1,6-Fachen,
+  damit sie nicht flackert.
+- Gerechnet wird nach 0,3 m Bewegung oder alle 20 Bilder. Im Freien endet die Prüfung nach wenigen Strahlen.
+- Gilt überall, auch in Häusern fast ohne Öffnung. Die Augenanpassung (D-R16) und das Wetter unter Tage hängen weiter an der Tiefe.
