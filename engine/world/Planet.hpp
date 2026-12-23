@@ -81,7 +81,7 @@ public:
     static constexpr int CLIMATE_CLASSES = 10;
 
     // Map images: "height" (hypsometric tints + hillshade, latitude lines), "plates" (plates and their borders:
-    // red converging, blue diverging), "crust", "temperature" (annual mean), "precipitation", "climate" (classes). RGBA8 rows of `size` x `size * height / width` pixels.
+    // red converging, blue diverging), "crust", "temperature" (annual mean), "precipitation", "climate" (classes), "snow" (share of the year with frost, sea ice). RGBA8 rows of `size` x `size * height / width` pixels.
     std::vector<u32> render(const std::string& layer, int size, int* outHeight) const;
 
     struct Stats {
@@ -116,6 +116,7 @@ private:
     std::vector<float> elev_, crust_, conv_, bdist_;
     std::vector<float> coast_; // km to the coast, > 0 at sea (D-G34)
     void buildCoast();
+    void raiseIslands(const nlohmann::json& def, int seed); // archipelagos and volcanic chains (D-G38)
     std::vector<float> temp_, tamp_, precip_, cont_; // climate (D-G18)
     void buildClimate(const nlohmann::json& def, int seed);
     Stats stats_;
