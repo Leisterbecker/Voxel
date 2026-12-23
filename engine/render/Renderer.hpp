@@ -14,6 +14,7 @@
 #include "render/Sky.hpp"
 #include "render/VoxelInstances.hpp"
 #include "render/VulkanContext.hpp"
+#include "world/FarField.hpp"
 #include "world/FarView.hpp"
 
 #include <array>
@@ -118,6 +119,8 @@ struct FrameUniforms {
     vec4 chasm;          // chasm near the camera (chasm.glsl, D-H11): xyz: centre of its rim relative to the camera (m),
                          // w: radius (m, 0 = none)
     vec4 chasmAir;       // x: density of the wisps in it (1/m), y: its depth (m)
+    vec4 farInfo{0.0f};  // land beyond the voxels (D-R27): x: 1 = drawn, y: its highest point (m above world zero)
+    vec4 farRings[FarField::RINGS]; // xy: corner relative to the render origin (m), z: spacing (m), w: 1 = there
 };
 
 // One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.
@@ -204,6 +207,9 @@ public:
     float swayClock(float time) const { return windSwayTime >= 0.0f ? windSwayTime + windSwayStep : time; }
     std::span<const Waterfall> waterfalls() const { return waterfalls_; }
     // The land seen through the active portal (D-R24); null = none. The uniforms U.portal* come with the frame.
+    // Land beyond the voxels (D-R27); a new ring is copied to the GPU within the next frames, one per frame.
+    void setFarField(const std::array<std::shared_ptr<const FarRing>, FarField::RINGS>& rings) { farWanted_ = rings; }
+    bool farFieldUploaded() const { return farShown_ == farWanted_; }
     void setPortalView(std::shared_ptr<const FarView> view);
     static constexpr int MAX_FALLS = 8; // must match FrameUniforms.falls
     void setWaterfalls(std::vector<Waterfall> falls) { waterfalls_ = std::move(falls); }
@@ -247,10 +253,10 @@ public:
     bool screenshotPending() const { return !screenshotPath_.empty(); }
     double gpuFrameMs() const { return gpuMs_; }
     // Smoothed GPU time per pass (see PASS_NAMES).
-    static constexpr int PASS_COUNT = 9;
-    static constexpr const char* PASS_NAMES[PASS_COUNT] = {"sky",      "clouds",   "raymarch", "indirect",  "temporal",
+    static constexpr int PASS_COUNT = 10;
+    static constexpr const char* PASS_NAMES[PASS_COUNT] = {"sky",      "clouds",   "raymarch", "farfield", "indirect",  "temporal",
                                                           "volumetric", "exposure", "composite", "taa"};
-    static constexpr const char* PASS_LABELS[PASS_COUNT] = {"Himmel",      "Wolken",      "Raymarching", "Indirektes Licht",
+    static constexpr const char* PASS_LABELS[PASS_COUNT] = {"Himmel",      "Wolken",      "Raymarching", "Fernfeld", "Indirektes Licht",
                                                             "Licht (temporal)", "Volumetrik", "Belichtung",
                                                             "Composite",   "TAA"}; // profiler (German UI)
     double passMs(int pass) const { return passMs_[pass]; }
@@ -288,6 +294,7 @@ private:
         Buffer trees;  // TreeWind map (D-R18, binding 33)
         Buffer portal; // FarView cells (D-R24, binding 34)
         u32 portalVersion = 0;
+        Buffer farStaging; // one ring on its way to farBuffer_ (D-R27)
         Buffer lights; // MAX_LIGHTS GpuLight
         Buffer instances; // MAX_INSTANCES VoxelInstanceGpu
         VkDescriptorSet set = VK_NULL_HANDLE;
@@ -338,6 +345,9 @@ private:
     FrameUniforms prev_{};
     std::shared_ptr<const FarView> portalView_;
     u32 portalVersion_ = 0;
+    std::array<std::shared_ptr<const FarRing>, FarField::RINGS> farWanted_, farShown_; // farShown_: in farBuffer_
+    Buffer farBuffer_; // binding 35
+    VkPipeline farPipeline_ = VK_NULL_HANDLE;
     vec3 prevSunDir_{0.0f};
     Buffer screenshotBuffer_;
     std::filesystem::path screenshotPath_;

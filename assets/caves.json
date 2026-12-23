@@ -228,6 +228,23 @@
         {"type": "column", "materials": ["stone_dark", "cave_moss"], "size": [1.0, 2.4], "chance": 0.06, "large": true} ] }
     ]
   },
+  "mines": {
+    "//": "Bergwerke (D-H15) hinter den alten Stollen an der Oberflaeche (poi = Ort aus worldgen.json). chance = Anteil der Stollen, states = Gewichte der Zustaende, levels = Zahl der Sohlen, adit = Laenge des Hauptstollens, drop = Abstand der Sohlen, drift = Reichweite der Strecken je Seite (m). ores: ore = Erz, rich = helle Einsprengsel (Anteil specks), gangue = Saum der Ader, rocks = nur in diesen Gesteinen (worldgen.json geology), leer = ueberall.",
+    "poi": "mine_adit",
+    "chance": 1.0,
+    "states": { "abandoned": 0.6, "collapsed": 1.4, "flooded": 0.9 },
+    "levels": [2, 4],
+    "adit": [36, 95],
+    "drop": [13, 19],
+    "drift": [28, 80],
+    "ores": [
+      { "name": "iron", "label": "Eisenerz", "weight": 1.2, "ore": "rust_rock", "rich": "iron_rust_dark", "gangue": "ochre_rock", "specks": 0.3 },
+      { "name": "copper", "label": "Kupfererz", "weight": 1.1, "ore": "verdigris", "rich": "bronze_green", "gangue": "ochre_rock", "specks": 0.3, "rocks": ["slate", "gneiss", "dolomite", "basalt", "bunter"] },
+      { "name": "silver", "label": "Silbererz", "weight": 0.8, "ore": "slate_light", "rich": "pyrite", "gangue": "quartz", "specks": 0.25, "rocks": ["granite", "gneiss", "slate", "limestone"] },
+      { "name": "gold", "label": "Goldquarz", "weight": 0.4, "ore": "quartz", "rich": "gold_coin", "gangue": "ochre_rock", "specks": 0.12, "rocks": ["granite", "gneiss", "slate"] },
+      { "name": "coal", "label": "Kohle", "weight": 0.7, "ore": "charcoal", "rich": "obsidian", "gangue": "shale", "specks": 0.2, "rocks": ["bunter", "limestone", "slate"] }
+    ]
+  },
   "places": {
     "//": "Spuren und kleine Orte in Hoehlen (D-H13): je Zelle cell [Breite, Hoehe] m hoechstens ein Ort (chance), Wegzeichen auf einem eigenen Raster (markCell, markChance) zeigen auf einen Ort in der Naehe. kinds: weight, depth m, radius = ebener Platz m, room = freie Hoehe m, wall = steht an einer Wand, biomes = nur dort (Faktor) oder not = dort nicht; parts = Teile aus structures.json (count, distance m, chance, wall); picture = Bilder auf dem Fels aus patterns (materials fuer die Ziffern 1-3, pixel = Voxel je Bildpunkt, height m ueber dem Boden).",
     "cell": [24, 14], "chance": 0.8, "markCell": [17, 12], "markChance": 0.09,

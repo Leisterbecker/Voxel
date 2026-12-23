@@ -195,3 +195,28 @@ von Natur aus stillhalten; `UnderwaterDeep.cpp`): Riesenasseln mit schwach rot g
 auf langen Beinen, Dreifußfische auf ihren Flossenstrahlen. Bewegte Tiefseetiere (Anglerfisch mit Leuchtköder, Viperfisch,
 Riesenkalmar) sind Sache von creatures – Wunsch im Status-Issue. Ob die Augenanpassung die Dunkelheit wieder aufhellt
 (Belichtung am Anschlag 3,5), entscheidet rendering; mit dem Abyss-Medium bleibt das Bild trotzdem fast schwarz.
+
+## D-U12 – Eismeer: polarer Felsgrund und Schlick, Eisbergfurchen, gestrandete Eisberge
+Zwei polare Meeres-Charaktere unter ≈ 2 °C Wassertemperatur (`temperature` [−99, 2], die kühlen aus D-U5 jetzt
+[1,5, 20]; dazwischen mischen sie sich, am Start ändert sich nichts – `seahash` bitgleich). **Polarer Felsgrund**
+(`eisfels`): Fels mit Kalkrotalgen-Kruste, Kies, flache Riffrücken; weiße und orange Seeanemonen, rosa Weichkorallen
+(Paletten-Varianten der Generatoren aus D-U7), Glasschwämme schon im Flachen, Seesterne, Asselspinnen, Findlinge aus
+dem Eis (`uw_dropstones`, Granit, ragen auch heraus). **Polarer Schlick** (`eisschlick`): Kies und Schlick, Teppiche aus
+Schlangensternen (`uw_brittle_stars`), Seescheiden, Seefedern; **Eisbergfurchen** (`scour`: Rinnen bis 1,6 m tief aus
+gratigem, längs gestrecktem Rauschen, deren Richtung sich langsam dreht – nur nach unten, nicht im flachsten Streifen).
+Selten ein **gestrandeter Eisberg** in 6–15 m Wasser (`uw_grounded_iceberg`, 15–20 m hoch, ragt mit Tafel und Zinnen aus
+dem Wasser, `emerge`; Fundort „Gestrandeter Eisberg“) und ein **Wrack mit Reifkruste** (Fundort „Wrack im Eismeer“).
+Wasser `polar` (klar, blaugrün). Modelle in `UnderwaterDeep.cpp`; Testszene `scenes/polar.json` (≈ 450 km NW, wandert
+mit dem Planetenumbau D-G38); `warmfind.cpp T n cold` sucht kalte Küsten.
+Nicht bei underwater: Packeis und Eisschollen an der Oberfläche (Meereis im Wetter, D-W25 kennt bisher Seen),
+Eisalgen an der Unterseite des Eises (rendering, D-R23 „Eis von unten“) – Wunsch im Status-Issue.
+
+## D-U13 – Treibeis: Eisschollen und treibende Eisberge
+Wunsch des Nutzers (23.12.): Eisberge und Schollen auf dem Eismeer. Feste Modelle auf der Wasseroberfläche (`onWater`,
+y = 0 ist die Oberfläche): **Eisschollen** (`uw_ice_floes`: ein Feld aus 3–7 eckigen, flachen Schollen, 0,2–0,4 m dick,
+verschneit, manchmal mit Presseisrücken) in der Ebene `large` (sichtbar bis Ebene 5), in großen Feldern (`cluster` 120 m,
+`clump` 0,92); **treibende Eisberge** (`uw_drift_iceberg`: etwa ein Viertel über dem Wasser mit Tafel und Zinnen, darunter
+ein breiter Kiel bis 17 m tief, die breiteste Stelle an der Wasserlinie; nur über ≥ 25 m Wasser; Fundort „Treibender
+Eisberg“). Neu je Flora-Eintrag: `temperatureMax` (°C) – Treibeis nur, wo das Meer höchstens −1 °C hat, auch über
+Hang und Tiefsee. Jahreszeitliches Meereis (Zufrieren, Tauen, Tragfähigkeit) bleibt bei weather (D-W25); diese Stücke
+sind immer da. Testszene `scenes/polar.json` (`treibeis`, `treibeis_unter`).

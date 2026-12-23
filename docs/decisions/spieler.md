@@ -183,3 +183,21 @@ Mit dem Nutzer abgestimmt (2026-12-22): zwei Modi, Materialgruppen, Tempo nach W
 * **Testen**: `skills`, `skills give <id> <ep>`, `skills reset`; mit `set player.mode survival` und `mine`/`place`.
   Gemessen: Höchstrang Laufen → 18,8 m statt 16,4 m im selben Gehtest (+15 %); Bauen Rang 4 → 16 statt 18 Erde.
 * Offen: Speichern; weitere Fähigkeiten (Klettern, Jagen …), Boni über Tempo hinaus (Ertrag, Reichweite).
+
+## D-P9 – Klettern an Wänden und Leitern
+* **Ablauf** (`game/player/Climbing.*`, `assets/climbing.json`): Steht vor dem Körper eine Wand (Fühler knapp vor der
+  Brust in Knie-, Brust- und Kopfhöhe), startet Sprung + vorwärts das Klettern; vorwärts oder Sprung steigt, zurück/Ducken
+  steigt ab, seitlich mit dem Stick/A–D. Endet die Wand auf Kniehöhe, zieht sich der Körper über die Kante (bis er oben steht, höchstens 2 s).
+  Ohne Wand, unten am Boden beim Absteigen oder ohne Ausdauer lässt er los.
+* **Ausdauer**: an Wänden 7 s, wächst am Boden nach (`regen`), Start ab `minStart`; Balken unter dem Fadenkreuz.
+  **Leitern** (Material `ladder`, neu am Ende von `materials.json`, Klang Holz) kosten keine Ausdauer, steigen schneller
+  (2,2 statt 1,1 m/s) und starten schon mit vorwärts allein.
+* **Physik unverändert**: Klettern nutzt den Flugschritt von `Locomotion` (Kollision, keine Schwerkraft); die Wunsch-
+  geschwindigkeit drückt leicht in die Wand, unter Überhängen lehnt sich der Körper zurück. Läuft nach `PlayerSystem::control`
+  (`Game::updateClimbing`), Zustand `ClimbState` an der Spielerentität (D28).
+* **Fähigkeit** `klettern` (skills.json): EP je Meter nach oben, je Rang +5 % Tempo und +12 % Ausdauer.
+* **Testen**: Skriptbefehl `hold <aktion> <s>` hält beliebige Aktionen (z. B. `hold jump 5`, `hold moveForward 5`);
+  `climb` zeigt Zustand, Fühler, Wunsch- und Ist-Geschwindigkeit. Achtung: `look`/`tp` schalten das Fliegen ein → danach
+  `set player.flying 0`. Unter lavapipe (≈ 3 Bilder/s, Physikschritt höchstens 0,05 s) steigt man scheinbar langsam.
+* Offen: Leitern bauen (Gegenstand im Inventar), Kletteranimation der Figur, Klang; worldgen kann `ladder` für Leitern an
+  Hochsitz und Köhlerplatz nehmen.

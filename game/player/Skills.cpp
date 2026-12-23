@@ -36,6 +36,7 @@ void SkillBook::load(const nlohmann::json& j, const MiningRules& mining) {
             s.buildXp = x.value("build", 0.0f);
             s.walkXp = x.value("walk", 0.0f);
             s.swimXp = x.value("swim", 0.0f);
+            s.climbXp = x.value("climb", 0.0f);
         }
         if (e.contains("bonus")) {
             const auto& b = e.at("bonus");
@@ -43,6 +44,8 @@ void SkillBook::load(const nlohmann::json& j, const MiningRules& mining) {
             s.buildSaving = b.value("buildSaving", 0.0f);
             s.walkSpeed = b.value("walkSpeed", 0.0f);
             s.swimSpeed = b.value("swimSpeed", 0.0f);
+            s.climbSpeed = b.value("climbSpeed", 0.0f);
+            s.climbStamina = b.value("climbStamina", 0.0f);
         }
         skills_.push_back(std::move(s));
     }
@@ -112,6 +115,18 @@ float SkillBook::walkFactor(const Skills& s) const {
 float SkillBook::swimFactor(const Skills& s) const {
     float f = 1.0f;
     for (size_t i = 0; i < skills_.size(); ++i) f += skills_[i].swimSpeed * static_cast<float>(rankOf(s, static_cast<int>(i)));
+    return f;
+}
+
+float SkillBook::climbSpeedFactor(const Skills& s) const {
+    float f = 1.0f;
+    for (size_t i = 0; i < skills_.size(); ++i) f += skills_[i].climbSpeed * static_cast<float>(rankOf(s, static_cast<int>(i)));
+    return f;
+}
+
+float SkillBook::climbStaminaFactor(const Skills& s) const {
+    float f = 1.0f;
+    for (size_t i = 0; i < skills_.size(); ++i) f += skills_[i].climbStamina * static_cast<float>(rankOf(s, static_cast<int>(i)));
     return f;
 }
 

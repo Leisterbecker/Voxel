@@ -582,6 +582,7 @@ void Game::registerCommands() {
     c.bindFloat("renderer.waterFx.foamRate", "Schaum: Flackern je Sekunde", renderer_.foamRate, 0.0f, 30.0f);
     c.bindFloat("renderer.waterFx.caustics", "Lichtnetze unter Wasser: Staerke (0 = aus)", renderer_.caustics, 0.0f, 1.0f);
     c.bindFloat("renderer.waterFx.shafts", "Lichtstrahlen und Schatten im Wasser: Staerke (0 = aus)", waterShafts_, 0.0f, 1.0f);
+    c.bindBool("renderer.farField", "Gelaende jenseits der Voxel als Hoehenfeld (D-R27)", farField_.enabled);
     c.bindBool("renderer.portalView", "Blick durch offene Portalschreine (D-R24)", portalView_.enabled);
     c.bindBool("renderer.portalVoxels", "Portalblick mit Voxeln am Ziel, sonst nur das Gelaende (D-R26)", portalView_.voxels);
     c.bindFloat("renderer.portalCold", "Reif und Schneetreiben an Portalen in die Kaelte (0 = aus)", portalView_.cold, 0.0f, 1.0f);
@@ -619,6 +620,9 @@ void Game::registerCommands() {
         c.bindFloat("wind.terrain", "Wind im Gelaende: Grate, Windschatten, Taeler (0 = ueberall gleich, D-W34)", sky_.wind().terrain.params.strength, 0.0f, 1.0f);
         c.bindFloat("wind.leaves", "Fallende Blaetter: Menge (0 = aus, D-W36)", sky_.leafFall.strength, 0.0f, 5.0f);
         c.bindFloat("wind.leavesGround", "Laub, das in Boeen ueber den Boden fliegt (0 = aus, D-W36)", sky_.leafFall.ground, 0.0f, 5.0f);
+        c.bindFloat("spring.petals", "Bluetenblaetter aus bluehenden Kronen (0 = aus, D-W37)", sky_.spring.petals, 0.0f, 5.0f);
+        c.bindFloat("spring.seeds", "Schirmchen der Pusteblumen ueber Wiesen (0 = aus, D-W37)", sky_.spring.seeds, 0.0f, 5.0f);
+        c.bindFloat("spring.pollen", "Pollen im Gegenlicht (0 = aus, D-W37)", sky_.spring.pollen, 0.0f, 5.0f);
         c.bindFloat("wind.snowDrift", "Schneetreiben am Boden bei starkem Wind (0 = aus, D-W34)", sky_.snowDriftStrength, 0.0f, 5.0f);
         c.bindFloat("clouds.banners", "Fahnenwolken hinter steilen Gipfeln: Staerke (0 = aus, D-W31)", mountainClouds_.params.banners, 0.0f, 5.0f);
         c.bindFloat("clouds.bands", "Wolkenbaender an Berghaengen: Staerke (0 = aus, D-W31)", mountainClouds_.params.bands, 0.0f, 5.0f);

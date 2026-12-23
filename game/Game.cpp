@@ -370,6 +370,7 @@ Game::~Game() {
     audio_.reset();
     map_.reset();
     world_.reset();
+    farField_.reset(); // likewise
     portalView_.scene.reset(); // waits for its jobs
     console_.reset();
     jobs_.reset();
@@ -1252,6 +1253,7 @@ int Game::run() {
         const auto& act = registry_.get<player::PlayerActions>(player_);
         players_->control(tr, pc, registry_.get<Locomotion>(player_), act, time);
         applySkillBonuses(); // practice: faster walking and swimming (D-P8)
+        updateClimbing(dt);  // walls and ladders (D-P9)
         auto& rig = registry_.get<player::CameraRig>(player_);
         if (act.hit(player::Action::ToggleView)) rig.thirdPerson = !rig.thirdPerson;
         if (forceCrouch_) pc.sneaking = true;
@@ -1293,6 +1295,8 @@ int Game::run() {
         const dvec3 eye = view_.eye;
         const vec3 fwd = view_.forward;
         updatePortalView(eye, dt); // D-R24
+        farField_.update(dvec2(eye.x, eye.z), *generator_, [this](std::function<void()> job) { jobs_->submit(800.0f, std::move(job), "Fernfeld"); }); // D-R27
+        renderer_.setFarField(farField_.rings());
         updateFogBase(eye, dt);
         world_->update(eye);
         updateEditing(input, eye, fwd);
@@ -1433,6 +1437,7 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
                           r.moisture = s.moisture;
                           r.canopy = gen->surfaceBiome(gen->parentBiome(k.surfaceBiome)).canopy ? 1.0f : 0.0f;
                           const bool wet = k.waterKind != 0 && k.water > k.height;
+                          r.meadow = wet ? 0.0f : (1.0f - r.canopy) * std::min(gen->surfaceBiome(k.surfaceBiome).grassDensity / 0.6f, 1.0f);
                           // Damp woods, and grass along the water; not over open water, on rock or in the dry.
                           const float bank = s.waterDist < 30.0f && s.waterDist > 0.5f ? 0.8f * (1.0f - s.waterDist / 30.0f) + 0.2f : 0.0f;
                           const float wood = r.canopy * std::clamp((s.moisture - 0.45f) / 0.2f, 0.0f, 1.0f);
@@ -1476,6 +1481,7 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
 
     Sky::PlaceLook look;
     look.haze = placeMood_.haze(w, placeAir_);
+    sky_.meadow = placeMood_.meadow();
     look.dew = placeMood_.dew(w, placeAir_);
     const float mist = placeMood_.mist(w, placeAir_);
     const PlaceMood::Params& mp = placeMood_.params;

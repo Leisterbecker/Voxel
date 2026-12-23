@@ -94,10 +94,8 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
 2. - [x] **Laubfall** (D-R12): `"foliage"`-Fenster an den Jahreskurven → `MAT_DECIDUOUS`; Blattvoxel gelten beim
       Strahlschnitt als Luft, wenn ihr Hash über dem Belaubungsgrad liegt (alle Strahlen und Ebenen). Nadeln bleiben.
       Astskelette sind vollständig; grobe Ebenen behalten einen Zweigschleier.
-3. - [ ] **Fernfeld für Gebirge**: Höhenfeld hinter der Clipmap (z. B. 1024² × 64 m ≈ 65 km, ringweise per Job aus
-      `sampleSurfaceGrid`/Planetenkarte), Max-Mips, Schnitt nach dem Verlassen der gröbsten Ebene, Farbe aus Biom/Fels/
-      Schnee, Schatten über den Horizont des Höhenfelds, Dunst aus der Atmosphäre. Ca. 2 PRs; sinnvoll ab Teil A der
-      Planetenkarte (heutiges Gelände reicht zum Testen).
+3. - [x] **Fernfeld für Gebirge** (D-R27): fünf Ringe Höhenfeld bis 65 km hinter der Clipmap, eigener Pass, Wald, Fels, Schnee, Dunst.
+   - [ ] Offen: ferne Berge in Wasserspiegelungen, ihre Schatten auf der Voxelwelt, Messung auf echter GPU.
 4. - [x] **Laub am Boden** (D-R15): Farbschicht aus Einzelblättern auf den Oberseiten unter Laubkronen (Kronenkarte),
       Menge/Alter aus der Phänologie, Farbe aus der Herbstfarbe der Krone. Statt Höhenfeld, weil die Streu (1–5 cm)
       dünner als ein Voxel ist. Offen: Laub als Relief bei feineren Voxeln, vom Wind verwehte Haufen.
@@ -109,6 +107,7 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       mit. Braucht von weather: Laubmenge/-alter je Zelle.
 5. - [x] **Fallende Blätter**: Partikel nach dem TAA wie Schneeflocken, Dichte aus Laubfallrate und Kronenkarte, Farbe
       aus dem Kronenmaterial, Drift mit dem Windfeld; Laub am Boden fliegt in Böen mit (D-W36).
+      Frühling: blühende Kirschen und Büsche, Blütenblätter, Pusteblumen-Schirmchen, Pollen (D-W37).
 - [x] Laub und Laubfarben nach der Phänologie je Höhe statt einer Jahresphase (D-R13, nach D-W17).
 - [x] Gras nach der Phänologie: Frühjahrsgrün mit dem Austrieb, braun in Winterruhe und Trockenheit (D-R14).
 Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen, Messung auf der RTX, Bloom.
@@ -368,7 +367,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Große Wale und Haie: Blauwal, Finnwal, Pottwal, Orca, Riesenhai, Weißer Hai, Blauhai (D-C31)
 - [x] Krake am Grund, Riesenkalmar, Urhai, Seeschlange (D-C32)
 - [x] Mantarochen und Quallen (Ohren-, Haar-, Leuchtqualle), Meerestemperatur als Lebensraum (D-C33)
-- [ ] Weitere Meerestiere: Tintenfische, Seehund und Kegelrobbe (`docs/CREATURES_PLAN.md`, Meer)
+- [x] Seehund und Kegelrobbe mit Liegeplätzen an der Küste (D-C34)
+- [x] Tintenfische: Gemeiner Tintenfisch am Grund, Kalmar-Schwärme (D-C35)
 - [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Ameisen, weitere Zugvögel; Wanderungen der Wölfe über D10)
 - [x] Tiere auf Eis: Enten, Biber, Otter und Ufertiere bei zugefrorenem Wasser (`World::isIce`, D-W25, D-C22)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
@@ -394,7 +394,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       Zielen und Steinen, lose Steine aufheben, Kompass im Inventar, Reise mit Blende und Nachladen; Platzhalter `shrine test`
 - [ ] Portalschreine: echte Schreine und Steinfundorte von worldgen/caves/underwater über `ShrineSource`; Warp und
       Portalblick (rendering), Klang (sound), Mitreisende (creatures), Karte (tools); Speichern
-- [ ] Klettern und Leitern
+- [x] Klettern an Wänden (Ausdauer) und Leitern (Material `ladder`), Fähigkeit Klettern (D-P9)
+- [ ] Leitern bauen, Kletteranimation
 - [ ] Aussehen anpassen (Farben, Haare, Kleidung), Varianten für NPCs
 - [x] Inventar (Stapel mit Zusatz, 24 Plätze, Fenster mit Tab, Werkzeug in die Hand) und Auswahlmenü (D-P4)
 - [x] Schnellleiste; Abbauen gibt Material (Gruppen, `assets/mining.json`), Bauen verbraucht es; Werkzeug und Härte
@@ -428,6 +429,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       Unterwasserhöhlen mit Luftkammer (D-H3, Wunsch des Nutzers)
 - [x] Spuren und kleine Orte: Lager, letzte Rast, Höhlenmalerei, Fossilien, Wegzeichen … (D-H13, Wunsch des Nutzers)
 - [x] Untergrundseen und Höhlenflüsse mit Inseln, Wasserfällen, Eisseen und Spiegelung (D-H14, Wunsch des Nutzers)
+- [x] Bergwerke hinter den alten Stollen: Sohlen, Schacht, Erzadern, drei Zustände (D-H15, Wunsch des Nutzers)
 - [ ] Orte und Bauwerke unter der Erde: Orte, Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)

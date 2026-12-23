@@ -54,6 +54,7 @@ void Game::initPlayerBody(const nlohmann::json& settings) {
     }
     initMining(); // material groups and their items (D-P6), after the item models
     initSkills(); // skills by doing (D-P8), after the mining groups
+    initClimbing(); // walls and ladders (D-P9)
     // Inventory (D-P4): the tools of the start kit.
     {
         auto& inv = registry_.emplace_or_replace<player::Inventory>(player_);
@@ -209,6 +210,16 @@ void Game::initPlayerBody(const nlohmann::json& settings) {
                          log::info("  {}. {} {}", i + 1, menu_.entries()[i].label, menu_.entries()[i].detail);
                      if (a.size() > 1 && !menu_.choose(std::stoi(a[1]) - 1)) log::error("Eintrag {} nicht waehlbar", a[1]);
                  });
+    c.addCommand("hold", "hold <aktion> <sekunden>", "Skript: haelt eine Aktion gedrueckt (Namen wie in input.json, z. B. jump, moveForward)",
+                 [this](const Args& a) {
+                     if (a.size() < 3) throw std::runtime_error("hold <aktion> <sekunden>");
+                     for (int i = 0; i < player::ACTION_COUNT; ++i)
+                         if (a[1] == player::actionName(static_cast<player::Action>(i))) {
+                             heldByScript_[i] = 1e6f + std::stof(a[2]); // + 1e6: not pressed yet
+                             return;
+                         }
+                     throw std::runtime_error("Unbekannte Aktion " + a[1]);
+                 });
     c.addCommand("bind", "bind [aktion] [taste]", "Taste einer Aktion zeigen oder setzen (Namen wie in assets/input.json)",
                  [this](const Args& a) {
                      if (a.size() < 2) {
@@ -277,6 +288,18 @@ void Game::updatePlayerActions(const Input& in, float dt) {
     auto& act = registry_.get<player::PlayerActions>(player_);
     act = inputMap_.read(in, gamepad_.get(), window_->mouseCaptured() && !consoleOpen, uiOpen, dt);
     if (consoleOpen) act.clearAll(); // typing in the console moves nobody
+    for (int i = 0; i < player::ACTION_COUNT; ++i) // scripts: actions held by `hold`
+        if (heldByScript_[i] > 0.0f) {
+            if (!act.down[i] && heldByScript_[i] >= 1e6f) act.pressed[i] = true; // the first frame counts as a press
+            act.down[i] = true;
+            heldByScript_[i] = heldByScript_[i] >= 1e6f ? heldByScript_[i] - 1e6f : heldByScript_[i] - dt;
+            if (i <= static_cast<int>(player::Action::MoveRight)) { // movement keys also steer
+                if (i == static_cast<int>(player::Action::MoveForward)) act.move.y = 1.0f;
+                if (i == static_cast<int>(player::Action::MoveBack)) act.move.y = -1.0f;
+                if (i == static_cast<int>(player::Action::MoveRight)) act.move.x = 1.0f;
+                if (i == static_cast<int>(player::Action::MoveLeft)) act.move.x = -1.0f;
+            }
+        }
     // Prompts follow the device used last.
     if (act.fromGamepad) usingGamepad_ = true;
     else if (glm::length(in.mouseDelta) > 2.0f || act.pressed.any() || act.held(player::Action::MoveForward)) usingGamepad_ = false;
@@ -314,6 +337,7 @@ void Game::drawInteractionUi(float dt) {
     if (menuWasOpen && !menu_.isOpen()) updateMouseCapture();
     if (inventoryOpen_) drawInventory();
     drawHotbar(); // survival (D-P6)
+    drawClimbing(); // stamina (D-P9)
     drawShrineUi();
 }
 

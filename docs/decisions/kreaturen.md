@@ -328,3 +328,16 @@ Mantas am warmen Saumriff und Haarquallen im kühlen Küstenmeer, ohne dass die 
 mit sehr langsamem Tempo und ohne Flucht; ihr Schirm pulsiert in der Pose und bleibt aufrecht, weil die Pose die Neigung aus der
 Bewegung nicht übernimmt. Echtes Durchscheinen bräuchte den Renderer; blasse Farben und bei der Leuchtqualle Eigenlicht (D-C26) reichen
 vorerst. Der Manta springt über den Atembogen (D-C30), obwohl er nicht atmen muss: der Bogen ist hier nur der Weg zur Oberfläche.
+
+## D-C34 – Robben als Schwimmer ohne Bau, der Ansiedlungsort ist der Liegeplatz
+Robben leben halb im Wasser, halb an Land, genau wie der Fischotter (D-C18); sie bekommen deshalb dieselbe Fortbewegung und dieselbe
+Aufteilung der Aktionen (mit `water` im Meer, ohne an Land). Einen Bau brauchen sie nicht: Der Punkt am Ufer, an dem die Gruppe angesiedelt
+wird, ist ihr Liegeplatz auf Sandbank oder Fels, und Ruhen führt dorthin zurück. So entstehen Liegeplätze aus der Küste selbst, ohne Strukturen
+oder Kartenwissen. Ob es dort kühl genug ist, entscheidet die Meerestemperatur (D-C33). Fänge im Meer gibt es noch nicht, weil Seefische fehlen;
+das Tauchen bleibt Verhalten ohne Beute.
+
+## D-C35 – Tintenfische aus vorhandenen Bausteinen, Modellmaße nur relativ
+Der Gemeine Tintenfisch ist ein Grundbewohner wie der Krake (D-C32, `school.bottom`), nur mit eigenem Modell (flacher Mantel mit
+Flossensaum, dessen Welle die Pose trägt); der Kalmar ist der Riesenkalmar im Kleinen. Dabei zeigte die Größenprüfung beim Laden (D-C30),
+dass das Kalmarmodell feste Meterangaben enthielt, die nur zum 12-m-Tier passten. Regel für alle Modellfunktionen, die mehrere Arten
+bauen: Maße nur relativ zu den Größen aus `appearance` (Länge, Mantel, Spannweite) und zur Modellvoxelgröße, nie absolut.

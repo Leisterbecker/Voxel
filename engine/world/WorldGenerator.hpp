@@ -17,6 +17,7 @@
 #include "world/Hydrology.hpp"
 #include "world/Landscape.hpp"
 #include "world/Materials.hpp"
+#include "world/Mines.hpp"
 #include "world/Noise.hpp"
 #include "world/Planet.hpp"
 #include "world/Underwater.hpp"
@@ -339,6 +340,8 @@ struct PointOfInterest {
     dvec3 position;   // level-0 voxel coords (ground level)
 };
 
+struct FarSample; // FarField.hpp
+
 class WorldGenerator {
 public:
     // `caves` = assets/caves.json (cave parameters, entrances, cave noise, underground biomes).
@@ -454,6 +457,9 @@ public:
     void broadHeights(float* out, dvec2 corner, int n, float spacing) const;
     // Surface heights (ground or water, m) as broadHeights, but of the finished terrain with rivers and lakes (D-W24).
     void surfaceHeights(float* out, dvec2 corner, int n, float spacing) const;
+    // Terrain and surface materials for the land beyond the voxels (D-R27, FarField.cpp): n x n samples from (x0, z0), `step`
+    // voxels apart. Like the finished terrain but without the fine hydrology, so any distance costs the same. Pure, thread-safe.
+    void farGrid(i64 x0, i64 z0, int n, int step, FarSample* out) const;
     float voxelSize() const { return voxelSize_; }
     float seaLevelVoxels() const { return seaLevel_; }
     // Planet map (A3, D-G19): null while worldgen.json planet.enabled is false. World (0, 0) lies in the middle of the
@@ -539,6 +545,10 @@ public:
     void caveSightsNear(dvec3 center, double r, std::vector<CaveSight>& out) const;
     // Traces and small places in caves (D-H13).
     void cavePlacesNear(dvec3 center, double radius, std::vector<CavePlaceInfo>& out) const;
+    // Mines behind the old adits (D-H15); label of the part of a mine at a position, empty outside.
+    void minesNear(dvec3 center, double radius, std::vector<MineInfo>& out) const;
+    std::string mineLabelAt(dvec3 p) const;
+    float mineAir(const Mine& m, dvec3 p, const Mine::Part** part = nullptr) const; // voxels, > 0 inside the workings
     const std::vector<CaveLayer>& caveLayers() const { return caveLayers_; }
     const std::vector<UndergroundBiome>& undergroundBiomes() const { return underground_; }
     const UndergroundBiome& undergroundBiomeDef(int index) const { return underground_[index]; }
@@ -821,6 +831,11 @@ private:
     bool poiReaches(int type, i64 cellX, i64 cellZ, double x0, double z0, double x1, double z1) const;
     bool seekPoi(const PoiDef& d, i64 cellX, i64 cellZ, double& x, double& z, dvec2& towards) const;
     int faceRotation(int face, double x, double z, vec2 gradient) const;
+    struct FarLook { // a biome from kilometres away (FarField.cpp)
+        MaterialId leaves = AIR;
+        float cover = 0.0f, height = 0.0f; // share of the ground under trees, their height (m)
+    };
+    std::vector<FarLook> farLooks() const;
     int selectBiome(float heightVox, float temp, float humid, float jitter) const;
     SiteInfo site(const Raw& r, const Composed& c, double x, double z) const;
     // Forest edge (D-G8): 0..1, 1 at the climate border between a canopy biome and an open one.
@@ -1017,6 +1032,14 @@ private:
     void cavePlacesNear(dvec3 lo, dvec3 hi, std::vector<const CavePlace*>& out, int grid) const; // grid < 0: both
     void drawCavePlace(MaterialId* ws, int level, i64vec3 origin, const CavePlace& p) const;
     void drawCavePlaces(MaterialId* ws, int level, i64vec3 origin, std::vector<const CavePlace*>& near) const;
+    // Mines (Mines.cpp, D-H15). They are laid out around the natural caves, so those never ask for them.
+    void loadMines(const nlohmann::json& j);
+    Mine buildMine(i64 cellX, i64 cellZ) const; // of the adit in this cell of its places
+    const Mine& mineOf(i64 cellX, i64 cellZ) const;
+    void minesNear(dvec3 lo, dvec3 hi, std::vector<const Mine*>& out) const;
+    void drawMines(MaterialId* ws, int level, i64vec3 origin, const Column& col) const;
+    void sampleRockCaves(int count, const double* x, const double* y, const double* z, const float* surfaceHeight,
+                         const u8* surfaceBiome, CaveSample* out, const float* waterLevel = nullptr) const; // sampleCaves without the mines
     void roomPiecesNear(i64vec3 origin, int extent, std::vector<RoomPiece>& out) const;
     // Weighted pick by the region's hash. Surface affinity uses whole metres (depthStep = floor(depth m), -1 below
     // every affinityDepth), so the pick only changes at metre steps and can be memoised per chunk.
@@ -1536,6 +1559,10 @@ private:
     std::array<float, 2> placeChance_{0.5f, 0.5f};
     mutable std::mutex placeMutex_;
     mutable std::unordered_map<u64, std::unique_ptr<CavePlace>> cavePlaces_;
+    int minePoi_ = -1; // type of the adits (D-H15)
+    MineSettings mines_;
+    mutable std::mutex mineMutex_;
+    mutable std::unordered_map<u64, std::unique_ptr<Mine>> mineCache_;
     mutable std::mutex shrineMutex_;
     mutable std::unordered_map<u64, std::unique_ptr<ShrineCell>> shrineCells_;                     // D-U9
     mutable std::unordered_map<u64, std::pair<bool, dvec2>> shrineCandidates_;

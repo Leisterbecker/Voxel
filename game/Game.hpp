@@ -16,6 +16,7 @@
 #include "player/Mining.hpp"
 #include "player/Gamepad.hpp"
 #include "player/Skills.hpp"
+#include "player/Climbing.hpp"
 #include "WeatherEnvironment.hpp"
 #include "Inspector.hpp"
 #include "creatures/CreatureSystem.hpp"
@@ -226,6 +227,7 @@ private:
     std::vector<PlaceMood::Fly> flies_;
     void updatePlaceMood(dvec2 position, float dt); // position: world xz (m)
     MountainClouds mountainClouds_; // banner clouds and bands on the slopes (D-W31)
+    FarField farField_; // land beyond the voxels (D-R27)
     Orography orography_; // terrain effects on the weather around the player (D-W23)
     // Climate at the player (D-W19): sampled from the planet map, again after climateUpdateMeters of travel.
     void updateLocalClimate();
@@ -299,6 +301,7 @@ private:
     // Keys, mouse and gamepad -> actions of the player entity (D-P7, D28): every player system reads those
     std::unique_ptr<player::Gamepad> gamepad_;
     bool usingGamepad_ = false; // prompts show gamepad buttons
+    std::array<float, player::ACTION_COUNT> heldByScript_{}; // scripts: `hold <action> <s>` (seconds left)
     void updatePlayerActions(const Input& in, float dt);
     std::string promptKey(const std::string& action) const;
     void updateInteraction(float dt);
@@ -373,6 +376,11 @@ private:
     void applySkillBonuses(); // after PlayerSystem::control
     void trackMovementXp();   // after the physics step
     void drawSkills();        // in the inventory window
+    // Climbing walls and ladders (D-P9, game/player/ClimbGame.cpp)
+    player::ClimbRules climbRules_;
+    void initClimbing();
+    void updateClimbing(float dt); // after control, before the physics step
+    void drawClimbing();           // stamina bar
     std::unique_ptr<MapView> map_;
     std::unique_ptr<UserSettings> userSettings_; // personal settings, interactive runs only (D-T8)
     double userSettingsTimer_ = 0.0;

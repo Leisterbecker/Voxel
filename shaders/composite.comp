@@ -46,6 +46,7 @@ void main() {
     vec4 direct = imageLoad(gDirect, px);
     vec3 col = direct.rgb;
     vec4 pos = imageLoad(gPos[curBuf()], px);
+    if (albedo.w >= 5.9e4) albedo.w = distance(pos.xyz, U.camPos.xyz); // land beyond the voxels (D-R27)
     if (pos.w >= 0.0) {
         vec4 h = imageLoad(history[curBuf()], px);
         vec3 light = h.rgb;
