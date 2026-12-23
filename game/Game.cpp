@@ -1434,6 +1434,7 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
                           r.moisture = s.moisture;
                           r.canopy = gen->surfaceBiome(gen->parentBiome(k.surfaceBiome)).canopy ? 1.0f : 0.0f;
                           const bool wet = k.waterKind != 0 && k.water > k.height;
+                          r.meadow = wet ? 0.0f : (1.0f - r.canopy) * std::min(gen->surfaceBiome(k.surfaceBiome).grassDensity / 0.6f, 1.0f);
                           // Damp woods, and grass along the water; not over open water, on rock or in the dry.
                           const float bank = s.waterDist < 30.0f && s.waterDist > 0.5f ? 0.8f * (1.0f - s.waterDist / 30.0f) + 0.2f : 0.0f;
                           const float wood = r.canopy * std::clamp((s.moisture - 0.45f) / 0.2f, 0.0f, 1.0f);
@@ -1477,6 +1478,7 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
 
     Sky::PlaceLook look;
     look.haze = placeMood_.haze(w, placeAir_);
+    sky_.meadow = placeMood_.meadow();
     look.dew = placeMood_.dew(w, placeAir_);
     const float mist = placeMood_.mist(w, placeAir_);
     const PlaceMood::Params& mp = placeMood_.params;

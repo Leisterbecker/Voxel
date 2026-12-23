@@ -81,6 +81,23 @@ void Sky::load(const nlohmann::json& j) {
         leafFall.range = std::clamp(l.value("range", leafFall.range), 1.0f, 80.0f);
         leafFall.ground = std::clamp(l.value("ground", leafFall.ground), 0.0f, 5.0f);
     }
+    if (j.contains("spring")) {
+        const auto& p = j.at("spring");
+        auto season = [&](const char* key, vec4& v) {
+            if (p.contains(key))
+                for (int i = 0; i < 4; ++i) v[i] = p.at(key).at(i).get<float>();
+        };
+        spring.petals = std::clamp(p.value("petals", spring.petals), 0.0f, 5.0f);
+        spring.seeds = std::clamp(p.value("seeds", spring.seeds), 0.0f, 5.0f);
+        spring.pollen = std::clamp(p.value("pollen", spring.pollen), 0.0f, 5.0f);
+        spring.petalCell = std::max(p.value("petalCell", spring.petalCell), 0.2f);
+        spring.petalSize = std::clamp(p.value("petalSize", spring.petalSize), 0.003f, 0.2f);
+        spring.petalFall = std::max(p.value("petalFall", spring.petalFall), 0.1f);
+        spring.petalRange = std::clamp(p.value("petalRange", spring.petalRange), 1.0f, 60.0f);
+        spring.seedCell = std::max(p.value("seedCell", spring.seedCell), 0.3f);
+        season("seedSeason", spring.seedSeason);
+        season("pollenSeason", spring.pollenSeason);
+    }
     if (j.contains("snowDrift")) {
         const auto& d = j.at("snowDrift");
         snowDriftStrength = std::clamp(d.value("strength", snowDriftStrength), 0.0f, 5.0f);
@@ -220,6 +237,20 @@ void Sky::setStrikeFinder(StrikeFinder finder) {
     aimed_ = {};
     aiming_ = false;
     strikeFinder_ = std::move(finder);
+}
+
+bool Sky::petalTime() const {
+    if (spring.petals <= 0.0f) return false;
+    for (const Phenology& b : pheno_.bands)
+        if (b.bloom > 0.0f) return true;
+    return false;
+}
+
+float Sky::springSeason(vec4 s) const {
+    const float c = std::clamp((ground_ - datum_ - phenoParams_.bandBase) / phenoParams_.bandStep, 0.0f, static_cast<float>(PhenologyProfile::SIZE - 1));
+    const int i = std::min(static_cast<int>(c), PhenologyProfile::SIZE - 2);
+    const float gdd = glm::mix(pheno_.bands[i].gdd, pheno_.bands[i + 1].gdd, c - static_cast<float>(i));
+    return smoothstep(s.x, s.y, gdd) * (1.0f - smoothstep(s.z, s.w, gdd));
 }
 
 void Sky::aimStrike(float dist, float bearingDeg) {
@@ -367,8 +398,10 @@ void Sky::update(float dt, float hour, const AtmosphereState& w) {
     snowOffset_ = glm::mod(snowOffset_ + snowVelocity * dt / precip_.snowCell, vec3(PERIOD));
 
     const vec3 hailVelocity(windHere.x * precip_.hailWind, -precip_.hailSpeed, windHere.y * precip_.hailWind);
-    const vec3 leafVelocity(windHere.x * leafFall.windFactor, -leafFall.fallSpeed, windHere.y * leafFall.windFactor);
-    leafOffset_ = glm::mod(leafOffset_ + leafVelocity * dt / leafFall.cell, vec3(PERIOD));
+    const bool petals = petalTime();
+    const vec3 leafVelocity(windHere.x * leafFall.windFactor, -(petals ? spring.petalFall : leafFall.fallSpeed), windHere.y * leafFall.windFactor);
+    leafOffset_ = glm::mod(leafOffset_ + leafVelocity * dt / (petals ? spring.petalCell : leafFall.cell), vec3(PERIOD));
+    seedOffset_ = glm::mod(seedOffset_ + vec3(windHere.x * 0.85f, -0.2f, windHere.y * 0.85f) * dt / spring.seedCell, vec3(PERIOD));
     leafRun_ = glm::mod(leafRun_ + windHere * 0.35f * dt, vec2(1.0e5f));
     hailOffset_ = glm::mod(hailOffset_ + hailVelocity * dt / precip_.hailCell, vec3(PERIOD));
 
@@ -520,6 +553,21 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.leafOffset = vec4(leafOffset_, underground ? 0.0f : std::min(shed * leafFall.strength, 1.0f));
     a.leafSpeed = vec4(leafFall.fallSpeed, leafFall.windFactor, leafFall.ground * smoothstep(0.5f, 0.2f, w.wetness) * smoothstep(0.3f, 0.05f, w.snowCover), 0.0f);
     a.leafRun = vec4(leafRun_, 0.0f, 0.0f);
+    if (petalTime()) { // the same grid carries petals (D-W37); leaves torn off by a storm wait until the bloom is over
+        float bloom = 0.0f;
+        for (const Phenology& b : pheno_.bands) bloom = std::max(bloom, b.bloom);
+        a.leafLook = vec4(spring.petalCell, spring.petalSize, spring.petalRange, spring.petals);
+        a.leafOffset.w = underground ? 0.0f : std::min(bloom * spring.petals, 1.0f);
+        a.leafSpeed = vec4(spring.petalFall, leafFall.windFactor, 0.0f, 0.0f);
+        a.leafRun.z = 1.0f;
+    }
+    // Dry air by day carries seeds and pollen; rain washes them out.
+    const float airborne = underground ? 0.0f : smoothstep(0.02f, 0.12f, sunDirection(hour).y) * smoothstep(0.45f, 0.15f, w.wetness) *
+                                                    smoothstep(0.05f, 0.0f, w.rain + w.snow);
+    const float breeze = glm::length(wind_.localMean(observer_));
+    a.seedOffset = vec4(seedOffset_, spring.seedCell);
+    a.springAir = vec4(std::min(spring.seeds * springSeason(spring.seedSeason) * meadow * airborne * smoothstep(0.5f, 3.0f, breeze), 1.0f),
+                       spring.pollen * springSeason(spring.pollenSeason) * airborne, 0.0f, 0.0f);
 
     const PrecipitationLook& p = precip_;
     const float rain = std::clamp(w.rain, 0.0f, 1.0f), snow = std::clamp(w.snow, 0.0f, 1.0f);

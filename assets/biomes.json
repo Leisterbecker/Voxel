@@ -250,7 +250,8 @@
         { "layer": "large", "structure": "birch", "density": 0.42 },
         { "layer": "large", "structure": "oak", "density": 0.03 },
         { "layer": "large", "structure": "maple", "density": 0.02 },
-        { "layer": "small", "structure": "bush", "density": 0.08 }
+        { "layer": "small", "structure": "bush", "density": 0.08 },
+        { "layer": "large", "structure": "cherry", "density": 0.12, "clearing": false, "site": { "edge": [0.3, 1], "outside": 0 } }
       ]
     },
     {
@@ -352,7 +353,8 @@
         { "layer": "large", "structure": "maple", "density": 0.008 },
         { "layer": "large", "structure": "birch", "density": 0.07 },
         { "layer": "small", "structure": "bush", "density": 0.14 },
-        { "layer": "small", "structure": "rock", "density": 0.02 }
+        { "layer": "small", "structure": "rock", "density": 0.02 },
+        { "layer": "large", "structure": "cherry", "density": 0.14, "clearing": false, "site": { "edge": [0.3, 1], "outside": 0 } }
       ]
     },
     {
@@ -422,7 +424,8 @@
         { "layer": "large", "structure": "oak_old", "density": 0.006 },
         { "layer": "large", "structure": "birch", "density": 0.008 },
         { "layer": "small", "structure": "bush", "density": 0.03 },
-        { "layer": "small", "structure": "rock", "density": 0.008 }
+        { "layer": "small", "structure": "rock", "density": 0.008 },
+        { "layer": "large", "structure": "cherry", "density": 0.014, "cluster": 60, "clump": 0.6 }
       ]
     },
     {

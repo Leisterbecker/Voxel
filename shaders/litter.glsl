@@ -51,6 +51,26 @@ vec3 litterFreshColor(uint m) {
     return seasonColor(m, materials[m].color.rgb, 0.8);
 }
 
+// Fallen petals under a blossoming crown (D-W37): single petals near the camera, a pale veil further away. They wither with
+// the end of the bloom.
+vec3 petalCarpet(vec3 albedo, vec3 worldM, float canopy, uint crown, float footprint) {
+    vec3 petals;
+    float cover = blossomAt(crown, worldM, petals) * canopy * (0.25 + 0.5 * valueNoise2(worldM.xz * 0.8 + 11.0));
+    if (cover <= 0.01) return albedo;
+    const float CELL = 0.03;
+    float fine = 1.0 - smoothstep(0.35 * CELL, 0.9 * CELL, footprint);
+    vec3 far = mix(albedo, petals * 0.9, 0.45 * cover);
+    if (fine <= 0.0) return far;
+    vec2 q = worldM.xz / CELL;
+    ivec2 c = ivec2(floor(q));
+    uint h = hash3i(ivec3(c, 3307));
+    float r0 = float(h & 0xFFu) / 255.0, r1 = float((h >> 8) & 0xFFu) / 255.0, a = float((h >> 16) & 0xFFu) / 255.0 * 6.2832;
+    vec2 l = q - vec2(c) - 0.5 - 0.15 * vec2(cos(a * 3.0), sin(a * 5.0));
+    vec2 e = vec2(cos(a) * l.x + sin(a) * l.y, -sin(a) * l.x + cos(a) * l.y) / vec2(0.36, 0.26);
+    vec3 near = r0 < cover && dot(e, e) < 1.0 ? petals * (0.75 + 0.25 * r1) : albedo;
+    return mix(far, near, fine);
+}
+
 // Albedo of a surface with leaf litter. worldM: hit point (m), n: normal, flags: material flags, footprint: size of a
 // pixel there (m). Returns the albedo unchanged where no litter lies.
 vec3 litterAlbedo(vec3 albedo, uint m, vec3 worldM, vec3 n, float footprint) {
@@ -62,6 +82,7 @@ vec3 litterAlbedo(vec3 albedo, uint m, vec3 worldM, vec3 n, float footprint) {
     uint crown;
     float canopy = canopyAt(worldM.xz + jitter * 1.6, crown);
     if (canopy <= 0.0 || crown == 0u) return albedo;
+    albedo = petalCarpet(albedo, worldM, canopy, crown, footprint);
     vec4 plants, ground;
     phenologyAt(worldM.y, valueNoise2(worldM.xz * (1.0 / 9.0) + 31.7), plants, ground);
     // Depth -> cover; drifts and bare patches on a scale of ~2 m.

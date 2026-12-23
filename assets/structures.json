@@ -284,6 +284,10 @@
     { "id": "sleeping_giant", "//": "Schlafender Steinriese (D-G37)", "localRock": true, "localGround": true, "generator": "sleeping_giant", "variants": 2, "sink": 0, "replaceSolid": true },
     { "id": "giant_throne", "//": "Riesenthron (D-G37)", "localRock": true, "cover": { "material": "ivy", "alt": "ivy_light", "amount": 0.35, "height": 4.0 }, "generator": "giant_throne", "variants": 3, "sink": 0, "replaceSolid": true },
     { "id": "witch_hut", "//": "Hexenhaus im Moor (D-G37)", "icicles": 0.6, "generator": "witch_hut", "variants": 3, "sink": 0, "replaceSolid": true },
-    { "id": "dragon_bones", "//": "Drachengerippe (D-G37)", "generator": "dragon_bones", "variants": 3, "sink": 0, "replaceSolid": true }
+    { "id": "dragon_bones", "//": "Drachengerippe (D-G37)", "generator": "dragon_bones", "variants": 3, "sink": 0, "replaceSolid": true },
+    { "id": "cherry", "//": "Vogelkirsche: blueht im Fruehling weiss (D-W37)", "site": { "sand": [-1, 0.5], "moisture": [0.3, 0.8], "outside": 0.3 }, "generator": "tree_broadleaf", "variants": 6,
+      "params": { "bark": "cherry_bark", "leaves": "cherry_leaves", "leavesAlt": "cherry_leaves_dark", "leavesLight": "cherry_leaves_light",
+                  "height": [8, 13], "trunkRadius": [0.2, 0.32], "crownRadius": [2.8, 4.0], "crownBase": [0.28, 0.4], "lobes": 34, "lobeMin": 0.8, "lobeMax": 1.4,
+                  "bend": 0.35, "gnarl": [0.05, 0.25], "flare": [0.2, 0.4], "burlChance": 0.05 } }
   ]
 }
