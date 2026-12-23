@@ -131,6 +131,7 @@ std::vector<std::string> Inspector::describe(const InspectorContext& ctx, const 
     if (!p.undergroundBiome.empty()) depth += ", Untergrund: " + undergroundLabel(gen, p.undergroundBiome);
     if (!p.caveForm.empty()) depth += ", Raumform: " + p.caveForm;
     if (!p.chasm.empty()) depth += ", Schlund: " + p.chasm;
+    if (!p.cavePlace.empty()) depth += ", hier: " + p.cavePlace;
     if (!p.caveRoom.empty()) depth += ", Kammer: " + p.caveRoom;
     if (!p.caveEntrance.empty()) depth += ", Hoehleneingang: " + p.caveEntrance;
     out.push_back(depth);

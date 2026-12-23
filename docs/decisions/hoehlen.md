@@ -240,3 +240,18 @@ Wunsch des Nutzers (2026-12-22): hängendes Moos, Lianen und hängende Vegetatio
 - Alle neuen Materialien sind Pflanzen, man läuft hindurch. Gezeichnet in den Ebenen 0 und 1, weiter weg wären die Strähnen zu dick.
 - Testszene `scenes/hanging.json`.
 - Offen: Schwingen im Wind; `sway` rechnet mit der Höhe über dem Pflanzenfuß und passt nicht für Hängendes.
+
+## D-H13 – Spuren und kleine Orte in Höhlen
+Wunsch des Nutzers (2026-12-22): mehr Abwechslung unter der Erde, Orte und Strukturen ausdenken; zuerst die Spuren. Ideensammlung
+`docs/ideas/untergrund-orte.md`, Daten `caves.json` → `places`, Code `CavePlaces.cpp`, Modelle `CaveModels.cpp`.
+- **Zehn Arten**: verlassenes Lager, letzte Rast (Skelett, Laterne, Kreidestriche für die Tage), Höhlenmalerei, Opferstelle, Bau eines Raubtiers,
+  Fossilienwand, Schürfstelle, Beute einer Spinne, Korb eines Pilzsammlers, Wegzeichen. Jede hat Tiefe, Biome und Häufigkeit.
+- **Platzsuche**: höchstens ein Ort je Zelle (24 × 14 × 24 m). Gesucht wird mit dem exakten Höhlenfeld (`sampleCaves`): ebener Boden, genug Höhe,
+  für manche Arten eine Wand, für Bilder eine glatte. Ergebnis je Zelle gemerkt, unabhängig von der Reihenfolge der Chunks.
+- **Teile statt fertiger Szenen**: Ein Ort besteht aus einzelnen Gegenständen, die je ihren eigenen Boden finden und sich nicht überlappen. Unter jedem
+  Gegenstand wird der Boden eingeebnet. So passt ein Lager auch auf unruhigen Grund und sieht jedes Mal anders aus.
+- **Bilder** sind Rasterbilder in `patterns` und färben die sichtbare Felsoberfläche selbst: Malerei, Kreidestriche, Kratzspuren, Fossilien, Pfeile am Boden.
+- **Wegzeichen** stehen auf einem zweiten Raster und zeigen immer auf einen echten Ort im Umkreis von 70 m; gibt es keinen, entfällt das Zeichen.
+- Höhlendeko (Tropfsteine, Pilze, Geröll) hält Abstand. `inspect` nennt den Ort. Auf der Karte erscheinen Spuren nicht, man soll sie finden.
+- Werkzeug `placefind.cpp` (Anzahl je Art, Kameraplätze), Testszene `scenes/cave_places.json`.
+- Offen: Beute (braucht Gegenstände in der Welt), Zustände wie überwachsen oder geflutet, Pfeile nur bis zum nächsten Ort statt als Kette.

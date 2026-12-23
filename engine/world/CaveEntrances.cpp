@@ -349,6 +349,13 @@ WorldGenerator::Probe WorldGenerator::probe(dvec3 pos) const {
     if (const CaveForm* f = caveFormAt(pos)) p.caveForm = *f->label + (f->sky ? " mit " + f->sky->label : "");
     if (const CaveRoom* r = caveRoomAt(pos)) p.caveRoom = r->label;
     if (const Chasms::Zone* z = chasms_.zoneAt(pos)) p.chasm = z->label;
+    {
+        std::vector<CavePlaceInfo> places;
+        cavePlacesNear(pos, 4.0 / voxelSize_, places);
+        double best = 1e300;
+        for (const CavePlaceInfo& i : places)
+            if (const double d = glm::length(i.position - pos); d < best) best = d, p.cavePlace = i.label;
+    }
     std::vector<const CaveEntrance*> es;
     entrancesNear(pos.x - 1, pos.z - 1, pos.x + 1, pos.z + 1, es);
     for (const CaveEntrance* e : es) {

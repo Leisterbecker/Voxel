@@ -116,5 +116,7 @@ void slab(ModelBuilder& b, vec3 c, vec3 half, float yaw, float pitch, float roll
 GenFn monumentGenerator(const std::string& name);
 // Ruins and traces of the past (RuinModels.cpp, D-G35): nullptr if the name is not one of them.
 GenFn ruinGenerator(const std::string& name);
+// Traces in caves (CaveModels.cpp, D-H13): nullptr likewise.
+GenFn caveGenerator(const std::string& name);
 
 } // namespace vox::generators::kit

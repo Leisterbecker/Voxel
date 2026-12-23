@@ -3192,6 +3192,10 @@ VoxelModel generate(const std::string& name, Rng& rng, const MaterialRegistry& m
             kit::Ctx ctx{rng, mats, params, 0.1f / voxelSize};
             return fn(ctx);
         }
+        if (const kit::GenFn fn = kit::caveGenerator(name)) { // traces in caves (CaveModels.cpp, D-H13)
+            kit::Ctx ctx{rng, mats, params, 0.1f / voxelSize};
+            return fn(ctx);
+        }
         VoxelModel uw; // aquatic flora and finds (UnderwaterFlora.cpp, D-U4)
         if (generateUnderwater(name, rng, mats, params, voxelSize, uw)) return uw;
         throw std::runtime_error("Unknown structure generator: " + name);
