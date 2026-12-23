@@ -131,6 +131,7 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     o.bare = 1.0 - max(sw.snow, 0.7 * sw.frost);
     o.solid = mix(1.0, o.solid, o.bare);
     o.albedo = weatherAlbedo(o.albedo, sw, flags);
+    if (under <= 0.0) o.albedo = hailGround(o.albedo, worldMeters, n, flags, footprint, sw.snow); // D-W35
     o.light = sun + indirect;
     vec3 dewGlint = vec3(0.0);
     if (under > 0.0 && ndl > 0.0) { // sunlight focused by the waves (D-R20), applied in composite.comp

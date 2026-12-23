@@ -16,6 +16,7 @@ layout(set = 0, binding = 0, rgba16f) uniform writeonly image2D outImage;
 #include "water.glsl"
 #include "bubbles.glsl"
 #include "placemood.glsl"
+#include "hail.glsl"
 
 vec3 toYCoCg(vec3 c) {
     return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25)));
@@ -83,7 +84,7 @@ void main() {
     imageStore(colorHistory[curBuf()], px, vec4(result, 1.0));
     // Rain and snow go on top, outside the history (weather.glsl).
     // Mist at the foot of waterfalls (waterfx.glsl, D-R10) behind the rain and snow.
-    if (!divingAt(px, size)) result = applyPrecipitation(applyFireflies(applyFallMist(result, px, size), px, size), px, size); // fireflies D-W32
+    if (!divingAt(px, size)) result = applyPrecipitation(applyHail(applyFireflies(applyFallMist(result, px, size), px, size), px, size), px, size); // fireflies D-W32, hail and sparks D-W35
     else result = waterBubbles(waterSpecks(result, px, size), px, size); // under water (D-R20, D-R23)
     if (U.water.y > 0.25 && U.water.y < 0.75 && U.flags.y == 0u) { // the rim of water on the lens (D-R21)
         float d = waterLine(px, size);

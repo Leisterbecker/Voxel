@@ -92,6 +92,10 @@ void main() {
         float distM = albedo.w >= 0.0 ? albedo.w * U.camPos.w : skyHazeDistance(cameraRay(vec2(px), size));
         bool volumetric = A.volume.x > 0.5;
         if (albedo.w >= 0.0) col = applySnowDrift(col, cameraRay(vec2(px), size), distM, albedo.rgb); // D-W34
+        if (albedo.w >= 0.0 && A.lightning.w > 0.01) { // a bolt in front of the land behind it (D-W35)
+            vec3 rd = cameraRay(vec2(px), size);
+            if (boltDistance(rd) < distM) col += lightningBolt(rd, cameraWorldMeters());
+        }
         // Clouds in front of the surface (weather, D-W21): peaks in the clouds, a sea of clouds over the valleys.
         if (albedo.w >= 0.0) col = applyCloudsToSurface(col, cameraRay(vec2(px), size), distM);
         else if (chasmVoid(cameraRay(vec2(px), size), distM)) col = vec3(0.0); // the depth of the chasm (D-H11)
