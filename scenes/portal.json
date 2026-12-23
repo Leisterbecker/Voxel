@@ -9,7 +9,7 @@
     {"name": "berge", "pos": [-635.5, 349.3, -1361.5], "look": [20, 14], "hour": 10, "commands": ["portal -36140 521.4 -28900 -90", "waitframes 4", "waitload"]},
     {"name": "hoehle", "pos": [-635.5, 349.3, -1361.5], "look": [20, 6], "hour": 10, "commands": ["portal 115.05 -14.8 -54.95 0", "waitframes 4", "waitload"]},
     {"name": "warp", "pos": [-635.5, 349.3, -1361.5], "look": [20, 6], "hour": 10, "commands": ["portal off", "set renderer.portalWarp 0.6"]},
-    {"name": "norden", "pos": [-436500, 1224.9, -251000], "look": [-150, 4], "hour": 10, "commands": ["set renderer.portalWarp -1", "waitload"]},
-    {"name": "gezeitenbank", "pos": [26117.0, -13.0, 577533.0], "look": [90, -4], "hour": 12, "commands": ["portal -634.6 349.2 -1363.9 200", "waitframes 4", "waitload"]}
+    {"name": "norden", "pos": [-634, 935.0, -411361.4], "look": [0, 4], "hour": 10, "commands": ["set renderer.portalWarp -1", "waitload"]},
+    {"name": "gezeitenbank", "pos": [26123, -13, 577523.5], "look": [180, 2], "hour": 12, "commands": ["portal -634.6 349.2 -1363.9 200", "waitframes 4", "waitload"]}
   ]
 }

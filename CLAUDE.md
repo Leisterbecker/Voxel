@@ -326,7 +326,7 @@ assets/          JSON-Daten (siehe README)
 * Frühling (D-W37): Materialfeld `blossom` (Farbe, Anteil Blattvoxel, Anteil Pflanzen) färbt Laub in der Blüte (`blossomAt` in
   `seasoncolor.glsl`), Baumart `cherry` an Waldrändern und auf Wiesen; Blütenblätter im Gitter der Blätter, Schirmchen und Pollen in
   `shaders/springair.glsl`, `atmosphere.json` → `spring`, `spring.petals|seeds|pollen` (0 = aus). Test: `renderer.phenology 2`, `weather day 14`
-  (Schirmchen Tag 17), `--pos -420,265.8,-1862 --look 14,9`.
+  (Schirmchen Tag 17), `--pos -399,353.8,-1324 --look 0,12`.
 * Interaktion (D-W8): Körper am Boden (`CharacterBody`) drücken Pflanzen weg; Karte `interaction.comp` (Binding 26),
   Leser `interactionAt(worldM)` → xy Auslenkung (m), z niedergetreten; in Debug-Ansicht 8 grün/weiß.
 * Wettersimulation (D-W9, `engine/world/WeatherSim.*`, `weather.json` → `simulation`): Jahreszeiten, Wetterlagen,

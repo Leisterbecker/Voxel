@@ -132,8 +132,8 @@
     {"name": "wueste", "pos": [44000.0, 311.6, 418000.0], "look": [160, -8], "hour": 10.0, "note": "Weite rote Wueste mit Akazien, 420 km suedlich (D-G38)"},
     {"name": "eisflaeche", "pos": [-436500.0, 1264.7, -251000.0], "look": [-150, -9], "hour": 11.0, "note": "Weite Eisflaeche bei 75 Grad Nord (D-G38)"},
     {"name": "leuchtpilze", "pos": [-147.5, 319.7, -225.5], "look": [45, -20], "hour": 23.0, "note": "Leuchtpilze am Totholz im Fichtenwald, nachts ansehen (D-W33)"},
-    {"name": "bergwerk", "pos": [23184.16, 1033.75, -26769.66], "look": [36.0, -6], "hour": 12.0, "note": "Haspelkammer eines Kupferbergwerks (D-H15)"},
-    {"name": "bergwerk_abgesoffen", "pos": [23183.2, 1029.4, -26782.4], "look": [-9.0, -32.0], "hour": 12.0, "note": "Treppengang ins Wasser (D-H15)"},
-    {"name": "bergwerk_durchschlag", "pos": [24685.48, 1104.55, -27907.19], "look": [133.0, -6], "hour": 12.0, "note": "Strecke bricht in eine Naturhoehle durch (D-H15)"}
+    {"name": "bergwerk", "pos": [1862.64, 659.55, 1010.45], "look": [-154.0, -6], "hour": 12.0, "note": "Haspelkammer eines Eisenbergwerks, 2,1 km suedoestlich (D-H15)"},
+    {"name": "bergwerk_abgesoffen", "pos": [3975.8, 346.3, -4125.2], "look": [24, -32], "hour": 12.0, "note": "Treppengang ins Wasser (D-H15)"},
+    {"name": "bergwerk_durchschlag", "pos": [3003.73, 721.15, 786.39], "look": [63.0, -6], "hour": 12.0, "note": "Strecke bricht in eine Naturhoehle durch (D-H15)"}
   ]
 }
