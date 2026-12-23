@@ -3,11 +3,11 @@
   "size": [960, 540],
   "defaults": { "hour": 11, "debugView": 0 },
   "shots": [
-    { "name": "kueste", "pos": [8850, 30.4, 760], "look": [45, -10] },
-    { "name": "duenen", "pos": [8522, 6.1, 1600], "look": [35, -6] },
-    { "name": "kreidekueste", "pos": [-100690, 24.0, -64440], "look": [80, 4] },
-    { "name": "schaeren", "pos": [-98750, 114.3, -52000], "look": [-55, -12] },
-    { "name": "watt", "pos": [12600, 55.3, 22750], "look": [50, -12] },
-    { "name": "basaltkueste", "pos": [304740, 14.0, 6860], "look": [150, 0] }
+    { "name": "kueste", "pos": [14500.0, 44.0, 9000.0], "look": [90, -10] },
+    { "name": "duenen", "pos": [5400.0, 8.6, 22600.0], "look": [135, -4] },
+    { "name": "kreidekueste", "pos": [104971.0, 30.0, 36629.0], "look": [165, 3] },
+    { "name": "schaeren", "pos": [102200.0, 26.0, -36300.0], "look": [-60, -8] },
+    { "name": "watt", "pos": [107300.0, 49.2, -36500.0], "look": [0, -12] },
+    { "name": "basaltkueste", "pos": [26000.0, 18.7, -10700.0], "look": [-45, 0] }
   ]
 }

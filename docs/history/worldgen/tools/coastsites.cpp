@@ -1,5 +1,5 @@
 // coastsites worldgen.json seed : places on the planet map (world meters) by distance to the start, planet map only (D-G38):
-// fjord coasts, tropical island groups, other archipelagos, ice caps, deserts, mountain feet
+// fjord coasts, tropical island groups, other archipelagos, ice caps, deserts, rain forest, savanna, high ranges, tundra, continental slope, deep sea
 #include "world/Planet.hpp"
 #include <algorithm>
 #include <cmath>
@@ -16,8 +16,8 @@ int main(int argc, char** argv) {
     const double c = p.cellMeters();
     const ivec2 st = p.startCell();
     struct Site { double d; double x, z; float e, t, a, r; double lat; };
-    const char* names[] = {"fjord", "tropic", "isles", "ice", "desert"};
-    std::vector<Site> out[5];
+    const char* names[] = {"fjord", "tropic", "isles", "ice", "desert", "rain", "savanna", "high", "tundra", "slope", "abyss"};
+    std::vector<Site> out[11];
     for (int j = 0; j < H; j += 5)
         for (int i = 0; i < W; i += 5) {
             const double px = (i + 0.5) * c, pz = (j + 0.5) * c, lat = p.latitudeOfRow(j);
@@ -30,8 +30,14 @@ int main(int argc, char** argv) {
             if (p.islesAt(px, pz) > 0.95f && std::abs(coast) < 3) out[std::abs(lat) < 20 ? 1 : 2].push_back(s);
             if (e > 0 && coast < -40 && cl == 0 && e < 1500) out[3].push_back(s);
             if (e > 0 && coast < -80 && cl == 7) out[4].push_back(s);
+            if (e > 0 && coast < -20 && cl == 9) out[5].push_back(s);
+            if (e > 0 && coast < -30 && cl == 8) out[6].push_back(s);
+            if (e < 0 && coast > 42 && coast < 50 && e < -500) out[9].push_back(s);
+            if (e < -1500 && coast > 90) out[10].push_back(s);
+            if (e > 3200) out[7].push_back(s);
+            if (e > 0 && coast < -20 && cl == 1 && e < 1200) out[8].push_back(s);
         }
-    for (int k = 0; k < 5; ++k) {
+    for (int k = 0; k < 11; ++k) {
         std::sort(out[k].begin(), out[k].end(), [](const Site& a, const Site& b) { return a.d < b.d; });
         std::vector<Site> kept;
         for (const Site& s : out[k]) {

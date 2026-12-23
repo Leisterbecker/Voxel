@@ -2,12 +2,12 @@
   "//": "Unter Wasser (D-R19 bis D-R23): Wasserlinie, Atemblasen, Weisswasser unter einem Wasserfall, Quelltopf, Eis von unten.",
   "size": [960, 540],
   "shots": [
-    {"name": "wasserlinie", "pos": [8663.1, -1.62, 894.5], "look": [290, -4], "hour": 12, "commands": ["weather clear"]},
-    {"name": "atem", "pos": [-906.2, 264.9, 3185.6], "look": [180, 10], "hour": 12, "commands": ["weather clear", "waitload", "bubbles breath 0.8"]},
-    {"name": "weisswasser", "pos": [1114.6, 201.5, 3012.6], "look": [-8, 10], "hour": 12, "commands": ["weather clear", "waitload", "waitframes 40"]},
-    {"name": "quelltopf", "pos": [-1912.0, 293.5, 833.6], "look": [0, -5], "hour": 12, "commands": ["weather clear"]},
-    {"name": "eis", "pos": [-906.2, 264.9, 3185.6], "look": [180, 40], "hour": 12, "commands": ["weather frost", "set weather.ice 0.2"]},
-    {"name": "eis_duenn", "pos": [-906.2, 264.9, 3185.6], "look": [180, 40], "hour": 12, "commands": ["weather frost", "set weather.ice 0.03"]},
-    {"name": "eis_schnee", "pos": [-906.2, 264.9, 3185.6], "look": [180, 40], "hour": 12, "commands": ["weather frost", "set weather.ice 0.2", "set weather.snowDepth 0.15"]}
+    {"name": "wasserlinie", "pos": [11700.0, -1.6, 4640.0], "look": [70, -4], "hour": 12, "commands": ["weather clear"]},
+    {"name": "atem", "pos": [1998, 304.8, -2536], "look": [40, 10], "hour": 12, "commands": ["weather clear", "waitload", "bubbles breath 0.8"]},
+    {"name": "weisswasser", "pos": [-1262.0, 353.8, -1043.0], "look": [-56, 10], "hour": 12, "commands": ["weather clear", "waitload", "waitframes 40"]},
+    {"name": "quelltopf", "pos": [1120.0, 316.5, 265.5], "look": [0, -5], "hour": 12, "commands": ["weather clear"]},
+    {"name": "eis", "pos": [1998, 304.8, -2536], "look": [40, 40], "hour": 12, "commands": ["weather frost", "set weather.ice 0.2"]},
+    {"name": "eis_duenn", "pos": [1998, 304.8, -2536], "look": [40, 40], "hour": 12, "commands": ["weather frost", "set weather.ice 0.03"]},
+    {"name": "eis_schnee", "pos": [1998, 304.8, -2536], "look": [40, 40], "hour": 12, "commands": ["weather frost", "set weather.ice 0.2", "set weather.snowDepth 0.15"]}
   ]
 }

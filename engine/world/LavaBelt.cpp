@@ -122,10 +122,16 @@ void WorldGenerator::placeChasms() {
         if (up < 180.0f || up > 900.0f) return false;
         const int climate = climateClassAt(x, z);
         if (climate < 2 || climate == 6 || climate == 7) return false;
-        // Only the planet map decides, so that work on the terrain does not move the two places.
+        // First the planet map decides, so that small work on the terrain does not move the two places.
         for (int k = 0; k < 8; ++k) {
             const double a = k * 0.7853981;
             if (std::abs(planetSample(x + std::cos(a) * 30000.0, z + std::sin(a) * 30000.0, false).elevation * voxelSize_ - up) > 120.0f) return false;
+        }
+        // The rim itself has to be fairly level: no hole in the flank of a mountain (D-G38).
+        const float mid = ground(x, z);
+        for (int k = 0; k < 16; ++k) {
+            const double a = k * 0.7853981, r = (k < 8 ? 450.0 : 800.0) / voxelSize_;
+            if (std::abs(ground(x + std::cos(a) * r, z + std::sin(a) * r) - mid) * voxelSize_ > 90.0f) return false;
         }
         return true;
     };

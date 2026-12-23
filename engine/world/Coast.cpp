@@ -173,7 +173,8 @@ float WorldGenerator::coastHeight(double x, double z, float h, const Raw& r) con
             const float top = (n - 0.46f) * 24.0f * r.rock.skerries * swarm - (6.0f + 1.5f * depth) * (1.0f - r.rock.skerries * swarm); // m above the sea
             depth = std::min(depth, std::max(-top, depth * 0.35f - std::max(top, 0.0f) * 2.0f));
         }
-        if (islet > -400.0f) depth = std::min(depth, std::max(-1.6f * islet, depth * 0.1f)); // submerged foot and banks
+        // Submerged foot and banks of the islets; towards the rim of the archipelago the bed returns to its own depth.
+        if (islet > -400.0f) depth = std::min(depth, std::max(-1.6f * islet, depth * 0.1f) + depth * (1.0f - smoothstep(0.15f, 0.75f, r.isles)));
         if (r.rock.seaCliff > 0.0f && t > 0.5f && t < 6.0f && D < 2.0f) { // stacks, cut off from the cliff by the surf
             const CoastForm f = coastForm(x, z, r);
             if (f.cliff > 6.0f) {
