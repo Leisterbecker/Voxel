@@ -574,7 +574,7 @@ Zweiter Schritt aus `docs/ideas/portalschreine.md` (Variante C). Statt einer zwe
   geschoben, weil man nur dorthin sieht. Der Ort bewegt sich nicht, also wird jeder Chunk einmal erzeugt (Jobs „Portalszene“, nach
   der Welt um den Spieler) und bleibt bis zum Wechsel des Ziels oder bis der Schrein weiter als 80 m weg ist. Dahinter folgt das Höhenfeld aus D-R24.
 * **GPU**: dieselben Record- und Brickpuffer wie die Welt, eigener Bereich am Ende des Gridpuffers (`GpuWorld::uploadPortalGrid`), kein zweiter
-  Descriptor-Set. 61–78 MB je Ziel. Das letzte Zehntel des Budgets bleibt der Welt (`canSpare`); Chunks ohne Platz erscheinen gröber. Hochladen
+  Descriptor-Set. 48–78 MB je Ziel. Das letzte Zehntel des Budgets bleibt der Welt (`canSpare`); Chunks ohne Platz erscheinen gröber. Hochladen
   mit Zeitbudget (1,5 ms bzw. 5 % der Bildzeit).
 * **Shader** (`shaders/portalscene.glsl`): eigener schlanker Strahlenlauf ohne Wind, Halme, Eiszapfen. Sonne mit Schattenstrahl im Ausschnitt,
   Himmelslicht mit Voxel-AO, Emission, Schein des Portals; Wasser spiegelt den Himmel und lässt den Grund sehen. Pflanzen auf den ersten 2,5 m
@@ -582,7 +582,8 @@ Zweiter Schritt aus `docs/ideas/portalschreine.md` (Variante C). Statt einer zwe
 * **Höhlen** sind jetzt sichtbar (`FarView::Kind::Cave`), öffnen sich aber erst, wenn alle Voxel da sind. Ziele unter Wasser bleiben verschleiert.
 * **Richtung**: Auch von der Rückseite zeigt das Portal die Gegend vor dem Zielschrein, denn dort kommt man immer an.
 * **Reprojektion**: Portalpixel tragen die wahre Tiefe des Ziels, das TAA verwischt beim Gehen nicht.
-* **Kosten** (lavapipe, 640×360, Schrein aus 1,4 m, abwechselnd je 4 × 5 Bilder): @KOSTEN@ **Auf echter GPU noch nicht gemessen.**
+* **Kosten** (lavapipe, 640×360, Schrein aus 1,4 m, abwechselnd je 4 × 5 Bilder): Raymarching 316 → 322 ms, TAA 7 → 8 ms gegenüber dem
+  Höhenfeld allein. Laden im Hintergrund rund 25–40 s mit 3 Threads. **Auf echter GPU noch nicht gemessen.**
 * Test: Szene `scenes/portal.json`; `portal` zeigt Chunks und Speicher, `renderer.portalVoxels 0` = nur Höhenfeld.
 * Verworfen: zweite `World`/`GpuWorld` ab Ebene 3 mit eigenem Durchgang (mehr Speicher und Umbau, gröberes Bild).
 * Grenzen: Sonne, Himmel, Wetter, Laub- und Jahreszeitenfarben sind die des Betrachters. Keine Tiere, keine Umbauten des Spielers am Ziel. Lampen
