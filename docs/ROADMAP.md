@@ -106,8 +106,8 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       (b) Auflösung – Höhe je 0,1-m-Spalte auf der GPU, Phänologie und Laubmenge grob (je 8-m-Zelle, Karte von weather);
       (c) Kronenfarbe – die Niederschlagskarte (D-W5) schreibt beim Abwärtsstrahl das Material der ersten Pflanzendecke
       mit. Braucht von weather: Laubmenge/-alter je Zelle.
-5. - [ ] **Fallende Blätter**: Partikel nach dem TAA wie Schneeflocken, Dichte aus Laubfallrate und Pflanzendecke, Farbe
-      aus dem Kronenmaterial, Drift mit dem Windfeld.
+5. - [x] **Fallende Blätter**: Partikel nach dem TAA wie Schneeflocken, Dichte aus Laubfallrate und Kronenkarte, Farbe
+      aus dem Kronenmaterial, Drift mit dem Windfeld; Laub am Boden fliegt in Böen mit (D-W36).
 - [x] Laub und Laubfarben nach der Phänologie je Höhe statt einer Jahresphase (D-R13, nach D-W17).
 - [x] Gras nach der Phänologie: Frühjahrsgrün mit dem Austrieb, braun in Winterruhe und Trockenheit (D-R14).
 Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen, Messung auf der RTX, Bloom.
