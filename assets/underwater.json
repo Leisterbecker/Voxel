@@ -2836,6 +2836,17 @@
    "meanderScale": 7000,
    "gullies": { "cut": 50, "spacing": 3000, "width": 250, "foot": 900 }
   },
+  "reefs": {
+   "//": "Riffsysteme warmer Meere (D-U16), eingeblendet zwischen temperature °C Wassertemperatur. Riffkrone in crest m unter dem Spiegel (rough m Unebenheit), Charaktere reefCharacter auf Krone und Wand, lagoonCharacter in der Lagune. barrier = Barriereriffe: Rifflinie km vor der Küste (Küstenabstand der Planetenkarte, verschoben wie die Küste; scale m Rauschen entlang, wiggleKm/wiggleScale feines Schwingen), Krone width m halbe Breite, wallSlope = Steilheit der Außenwand, backSlope = Rückseite zur Lagune, kein Riff wo der Grund tiefer als maxBase m liegt, Durchlässe (passShare, passScale m); share = Anteil der warmen Küsten (Flecken von regionScale m). atolls = Atolle auf warmen Seebergen (D-U15): Ring auf der Höhenlinie rise m über dem Mittel eines Rings von seamounts.ringKm, Krone width m halbe Breite, Lagune lagoonDepth m, wall/back = Außenwand und Rückseite, share = Anteil der Seeberge (Flecken von scale m).",
+   "enabled": true,
+   "temperature": [21, 23],
+   "crest": 1.5,
+   "rough": 0.4,
+   "reefCharacter": "saumriff",
+   "lagoonCharacter": "lagune",
+   "barrier": { "share": 0.6, "regionScale": 150000, "km": [2.5, 9], "scale": 30000, "wiggleKm": 0.6, "wiggleScale": 4000, "width": 250, "wallSlope": 1.2, "backSlope": 0.15, "maxBase": [35, 70], "passScale": 2500, "passShare": 0.18 },
+   "atolls": { "share": 0.6, "scale": 60000, "rise": 800, "width": 350, "lagoonDepth": [25, 50], "wall": 1.0, "back": 0.4 }
+  },
   "seamounts": {
    "//": "Feinform der Seeberge (D-U15) auf den untermeerischen Gipfeln der Planetenkarte: wo die Planetenhöhe über jedem Punkt eines Rings (ringKm) liegt, um rise m (Maske 0..1). depth = Feinform ab dieser Grundtiefe (m, eingeblendet). gullies = Erosionsrinnen vom Gipfel abwärts (cut m tief, spacing, width m, stretch, floor wie bei den Canyons). cones = Nebenkegel in Zellen (cell m, chance), radius/height m, craters = Anteil mit Krater, craterDepth = Kratertiefe als Anteil der Höhe. guyots = Anteil (Flecken von scale m) mit abgetragenem flachem Gipfel in depth m, Kante edge m. rough = raue Lava (m, Maßstab roughScale m). Nicht in Inselnähe (minCoastKm).",
    "enabled": true,

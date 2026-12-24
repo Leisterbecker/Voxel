@@ -1,6 +1,7 @@
 // Canyon check (D-U14): find the continental slope along a ray from the start (planet map, 40 km off the coast), then
 // hillshade the sea floor around it (out.ppm) and the canyon cut against a generator without canyons (out.ppm.cut.ppm,
-// red = cut / 400 m, green = cut / 60 m); prints a depth row through the middle. FULL=1 puts canyons on every slope.
+// red = cut / 400 m, green = cut / 60 m, blue = built up / 30 m: reefs D-U16); prints a depth row through the middle.
+// The comparison world has no canyons, seamounts (D-U15) or reefs. FULL=1 puts canyons and reef systems everywhere.
 // Build: TOOLS=/tmp/tools docs/history/worldgen/tools/build.sh $PWD/docs/history/underwater/tools/canyonmap.cpp /tmp/tools/canyonmap
 // Run from the repo root: canyonmap out.ppm [dirDeg] [sizeKm] [stepM] [cx cz]   (dir 0 = +x, 90 = +z; ≈ 4 min for 40 km at 120 m)
 #include "core/Paths.hpp"
@@ -19,9 +20,9 @@ int main(int argc, char** argv) {
     const float vs = 0.1f;
     MaterialRegistry mats; mats.loadFromJson(L("materials.json"));
     StructureLibrary st; st.load(L("structures.json"), mats, 6, vs);
-    auto uwOn = L("underwater.json"); if (getenv("FULL")) uwOn["sea"]["canyons"]["share"] = 1.5;
+    auto uwOn = L("underwater.json"); if (getenv("FULL")) { uwOn["sea"]["canyons"]["share"] = 1.5; uwOn["sea"]["reefs"]["barrier"]["share"] = 1.5; uwOn["sea"]["reefs"]["atolls"]["share"] = 1.5; }
     WorldGenerator gen(L("worldgen.json"), L("biomes.json"), L("caves.json"), uwOn, mats, st, vs, 6);
-    auto uwOff = L("underwater.json"); uwOff["sea"]["canyons"]["enabled"] = false;
+    auto uwOff = L("underwater.json"); uwOff["sea"]["canyons"]["enabled"] = false; uwOff["sea"]["seamounts"]["enabled"] = false; uwOff["sea"]["reefs"]["enabled"] = false;
     WorldGenerator off(L("worldgen.json"), L("biomes.json"), L("caves.json"), uwOff, mats, st, vs, 6);
     const double dir = (argc > 2 ? atof(argv[2]) : 90.0) * 3.14159265 / 180.0;
     const double sizeKm = argc > 3 ? atof(argv[3]) : 60.0, step = argc > 4 ? atof(argv[4]) : 100.0;
@@ -65,6 +66,6 @@ int main(int argc, char** argv) {
     float cmax = 0; for (float v : c) cmax = std::max(cmax, v);
     printf("cut max %.0f m\n", cmax);
     f = fopen((std::string(argv[1]) + ".cut.ppm").c_str(), "wb"); fprintf(f, "P6 %d %d 255\n", n, n);
-    for (float v : c) { unsigned char q[3] = {(unsigned char)std::clamp(v / 400.0f * 255.0f, 0.0f, 255.0f), (unsigned char)std::clamp(v / 60.0f * 255.0f, 0.0f, 255.0f), 40}; fwrite(q, 1, 3, f); }
+    for (float v : c) { unsigned char q[3] = {(unsigned char)std::clamp(v / 400.0f * 255.0f, 0.0f, 255.0f), (unsigned char)std::clamp(v / 60.0f * 255.0f, 0.0f, 255.0f), (unsigned char)std::clamp(-v / 30.0f * 255.0f, 0.0f, 255.0f)}; fwrite(q, 1, 3, f); }
     fclose(f);
 }
