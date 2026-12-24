@@ -130,10 +130,12 @@ void Game::registerCreatureCommands() {
                         }
                     }
                 }
-                if (a.size() >= 5 && a[4] == "home") { // its hole, sett or lodge instead
+                if (a.size() >= 5 && a[4] == "home") { // its hole, sett, lodge or nest (stork, D-C36) instead
                     const auto* h = registry_.try_get<creatures::Home>(best);
-                    if (!h || !h->found) throw std::runtime_error("Das naechste Tier dieser Art hat keinen Heim-Ort");
-                    target = h->entrance + dvec3(0, 0.6 / voxelSize_, 0);
+                    const auto& bm = registry_.get<creatures::Motion>(best);
+                    if (bm.hasNest) target = bm.nest + dvec3(0, 0.3 / voxelSize_, 0);
+                    else if (!h || !h->found) throw std::runtime_error("Das naechste Tier dieser Art hat keinen Heim-Ort");
+                    else target = h->entrance + dvec3(0, 0.6 / voxelSize_, 0);
                 }
                 dvec3 eye = ptr.position + eyeOffset;
                 if (a.size() >= 4) {

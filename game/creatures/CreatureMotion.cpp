@@ -160,6 +160,32 @@ bool CreatureSystem::findTreeNest(const CreatureContext& ctx, dvec3 around, u64 
     return false;
 }
 
+// Stork nest (D-C36): the highest top within the radius - a crown, a roof, a ruined tower - at least 6 m above the
+// generator ground and open to the sky (searched down from above, so the first hit is the top).
+bool CreatureSystem::findNestTop(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3& nest) const {
+    Rng rng(seed ^ 0x570C);
+    const double toV = 1.0 / voxelSize_;
+    double best = 6.0;
+    bool found = false;
+    for (int i = 0; i < 72; ++i) {
+        const double a = rng.uniform() * 2 * PI, r = std::sqrt(rng.uniform()) * radius;
+        const dvec3 q = around + dvec3(std::cos(a) * r, 0, std::sin(a) * r);
+        const double ground = ctx.generator->surfaceAt(q.x, q.z).height;
+        if (!loaded(ctx, dvec3(q.x, ground, q.z))) continue;
+        for (double y = ground + 32.0 * toV; y > ground + best * toV; y -= 1.0) {
+            const MaterialId m = ctx.world->voxel(floorToVoxel(dvec3(q.x, y, q.z)));
+            if (m == AIR) continue;
+            if (ctx.materials->isSolid(m) && !ctx.materials->isLiquid(m)) {
+                best = (y - ground) * voxelSize_;
+                nest = dvec3(std::floor(q.x) + 0.5, std::floor(y) + 1.0 + 0.3 * toV, std::floor(q.z) + 0.5); // the floor of the cup: the nest sits half in the top
+                found = true;
+            }
+            break;
+        }
+    }
+    return found;
+}
+
 bool CreatureSystem::findLookout(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3& spot) const {
     // The highest ground among random points (rocks, root plates, hill tops), a little above the surroundings.
     Rng rng(seed ^ 0x100C);
@@ -1070,7 +1096,7 @@ void CreatureSystem::act(entt::registry& reg, const CreatureContext& ctx, entt::
             if (a.type == ActionType::Spar) ok = m.sparring; // antlers clashing, not on the way there
             if (a.tree && sp.locomotor == Locomotor::Swimmer) ok = ok && m.hasTree; // gnawing, not on the way there
             if (m.mode == Motion::Mode::Hidden || (m.mode == Motion::Mode::Air && !m.soaring)) ok = false; // buzzards call while circling
-            if (m.soaring || (a.type == ActionType::Mob && m.mode == Motion::Mode::Air)) ok = true; // scolding on the wing
+            if (m.soaring || m.ascent > 0 || (a.type == ActionType::Mob && m.mode == Motion::Mode::Air)) ok = true; // scolding on the wing, larks singing
             if (ok) playSound(reg, e, a.sound);
             Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 100)));
             b.soundIn = ok ? rng.range(a.interval.x, a.interval.y) : 0.3f;
@@ -1929,7 +1955,11 @@ void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, en
     Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 1000.0)));
     const bool soarAction = a.type == ActionType::Wander && a.gait == Gait::Fly;
     if (!soarAction || m.mode != Motion::Mode::Air) m.soaring = false;
-    if (!loaded(ctx, tr.position) && !m.soaring) return;
+    if (!loaded(ctx, tr.position) && !m.soaring && m.ascent == 0) return;
+    if (c.age == Age::Baby && sp.ageDef(Age::Baby).nest) { // chicks in the nest on the ground: duck, watch, beg
+        if (a.type == ActionType::Alert) tr.yaw = turnTowards(tr.yaw, yawOf(flat(per.threatPos - tr.position)), 1.5f * dt);
+        return;
+    }
 
     if (m.moving) {
         const bool flying = m.mode == Motion::Mode::Air;
@@ -1965,7 +1995,9 @@ void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, en
             const dvec3 q = around + rotateY(dvec3(rng.range(0.5f, static_cast<float>(radiusM)) * toV, 0, 0), rng.uniform() * 2 * PI);
             double g;
             bool liquid = false;
-            if (groundBelow(ctx, dvec3(q.x, around.y + 3.0 * toV, q.z), 8.0 * toV, g, &liquid) && !liquid) {
+            // High in the air (song flight, a high perch): search down from just above the generator ground.
+            const double top = std::min(around.y + 3.0 * toV, ctx.generator->surfaceAt(q.x, q.z).height + 6.0 * toV);
+            if (groundBelow(ctx, dvec3(q.x, top, q.z), 8.0 * toV, g, &liquid) && !liquid) {
                 spot = dvec3(q.x, g, q.z);
                 return true;
             }
@@ -2013,61 +2045,16 @@ void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, en
     // Soaring on a thermal (buzzard): circle high above the home, wings still; other actions leave the circle by flying
     // to a perch, swooping onto prey (hunt) or fleeing.
     if (soarAction) {
-        if (m.mode == Motion::Mode::Air && m.soaring) {
-            const float speed = sp.speed(Gait::Fly) * 0.55f;
-            m.circleAngle += speed / std::max(m.circleRadius, 5.0f) * dt;
-            m.circle += dvec3(std::cos(ctx.time * 0.05 + c.seed % 7), 0, std::sin(ctx.time * 0.04 + c.seed % 5)) * (0.4 * dt * toV); // thermal drifts
-            const double ground = ctx.generator->surfaceAt(m.circle.x, m.circle.z).height;
-            const dvec3 next = dvec3(m.circle.x + std::cos(m.circleAngle) * m.circleRadius * toV,
-                                     ground + (m.circleAlt + 2.0f * std::sin(m.circleAngle * 0.5f)) * toV,
-                                     m.circle.z + std::sin(m.circleAngle) * m.circleRadius * toV);
-            const dvec3 v = next - tr.position;
-            if (flatLen(v) > 1e-6) tr.yaw = yawOf(v);
-            an.bodyPitch = 0.0f;
-            tr.position = next;
-            return;
-        }
-        if (b.pauseIn > 0) {
-            b.pauseIn -= dt;
-            return;
-        }
-        // Take off and climb into a circle around the home.
-        Rng hr(hashCombine(c.seed, 0x50A5));
-        m.circleRadius = hr.range(14.0f, 28.0f);
-        m.circleAlt = hr.range(22.0f, 38.0f);
-        m.circle = c.home + rotateY(dvec3(hr.range(0.0f, sp.homeRadius * 0.4f) * toV, 0, 0), hr.uniform() * 2 * PI);
-        const float nearest = static_cast<float>(std::atan2(tr.position.z - m.circle.z, tr.position.x - m.circle.x));
-        const double height = ctx.generator->surfaceAt(m.circle.x, m.circle.z).height + m.circleAlt * toV;
-        auto entryAt = [&](float angle) {
-            return dvec3(m.circle.x + std::cos(angle) * m.circleRadius * toV, height, m.circle.z + std::sin(angle) * m.circleRadius * toV);
-        };
-        auto climbTo = [&](dvec3 to) {
-            m.mode = Motion::Mode::Air;
-            m.landing = Motion::Mode::Air;
-            const double dist = glm::length(to - tr.position) * voxelSize_;
-            beginSegment(m, tr.position, to, static_cast<float>(dist / (sp.speed(Gait::Fly) * 0.6f) + 0.5), 0.0f);
-        };
-        // A free line to the circle (nearest point first, then around it); from the ground start above the grass.
-        const dvec3 start = tr.position + dvec3(0, (m.mode == Motion::Mode::Air ? 0.0 : 0.9) * toV, 0);
-        for (int k = 0; k < 8; ++k) {
-            const float angle = nearest + (k % 2 ? 1.0f : -1.0f) * static_cast<float>((k + 1) / 2) * PI / 4;
-            if (!pathClear(ctx, start, entryAt(angle))) continue;
-            m.circleAngle = angle;
-            m.soaring = true;
-            climbTo(entryAt(angle));
-            playSound(reg, e, "flap");
-            return;
-        }
-        // Under the canopy: straight up above the treetops first, the circle follows from there.
-        const dvec3 above(tr.position.x, std::max(height, tr.position.y + 1.0 * toV), tr.position.z);
-        if (m.mode != Motion::Mode::Air && pathClear(ctx, start, above)) climbTo(above);
-        else if (m.mode == Motion::Mode::Air) {
-            m.circleAngle = nearest; // already up there: no way around is free, take the direct one
-            m.soaring = true;
-            climbTo(entryAt(nearest));
-        } else b.pauseIn = 2.0f; // crowns above: wait (or another action takes it to a perch)
+        soar(reg, ctx, e);
         return;
     }
+    // Song flight; another action (but flight from danger) first lets the lark come down the usual way.
+    if (a.ascend.y > 0 || (m.ascent > 0 && a.type != ActionType::Flee)) {
+        if (a.ascend.y <= 0) m.ascent = 3;
+        songFlight(reg, ctx, e);
+        return;
+    }
+    m.ascent = 0;
 
     // Trunk work (woodpecker): actions with `tree` are done clinging to a trunk – hitching up in jerks, hacking, drumming.
     if (a.tree && a.type != ActionType::Flee) {
@@ -2119,8 +2106,18 @@ void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, en
     }
     if (m.mode == Motion::Mode::Climb) m.mode = Motion::Mode::Perch; // other actions start from the trunk like from a perch
 
-    const bool wantPerch = a.type == ActionType::Perch || a.type == ActionType::Rest ||
+    const bool wantPerch = a.type == ActionType::Perch || (a.type == ActionType::Rest && a.perch) ||
                            ((a.type == ActionType::Call || a.type == ActionType::Alert) && a.perch); // warning from a lookout
+    // Ground birds (skylark) rest and call on the ground: down from the air first.
+    if (!wantPerch && m.mode == Motion::Mode::Air && (a.type == ActionType::Rest || a.type == ActionType::Call || a.type == ActionType::Idle || a.type == ActionType::Alert)) {
+        if (b.pauseIn > 0) {
+            b.pauseIn -= dt;
+            return;
+        }
+        dvec3 to;
+        if (!(groundSpot(tr.position, 4.0, to) && flyTo(to, Motion::Mode::Ground))) b.pauseIn = 1.0f;
+        return;
+    }
     switch (a.type) {
     case ActionType::Flee: {
         if (b.hasTarget) break; // already fled for this action
@@ -2172,7 +2169,8 @@ void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, en
             bool liquid = false;
             if (groundBelow(ctx, to0 + dvec3(0, 0.3 * toV, 0), 1.0 * toV, g, &liquid) && !liquid && g - tr.position.y < 0.25 * toV) {
                 tr.yaw = yawOf(dir);
-                beginSegment(m, tr.position, dvec3(to0.x, g, to0.z), 0.13f, static_cast<float>(0.035 * toV));
+                const bool walks = a.gait == Gait::Walk; // larks run in short bursts, robins hop
+                beginSegment(m, tr.position, dvec3(to0.x, g, to0.z), walks ? 0.2f : 0.13f, static_cast<float>((walks ? 0.004 : 0.035) * toV));
             }
             m.hopIn = hops > 1 ? rng.range(0.08f, 0.25f) : rng.range(0.6f, 2.5f);
         }
@@ -2221,6 +2219,146 @@ void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, en
             return;
         b.pauseIn = 1.5f; // nothing found: try again later (sing or rest on the ground meanwhile)
     }
+}
+
+// Song flight (skylark, D-C36): from the ground straight up in a loose widening spiral, singing all the way, a long
+// hover high above the field with fluttering wings, then down in stages and a last steep drop to the ground. The
+// action's duration decides when the descent begins; a threat or another action ends it like any flight.
+void CreatureSystem::songFlight(entt::registry& reg, const CreatureContext& ctx, entt::entity e) {
+    const auto& c = reg.get<Creature>(e);
+    const SpeciesDef& sp = cfg_.species[c.species];
+    auto& tr = reg.get<Transform>(e);
+    auto& m = reg.get<Motion>(e);
+    auto& b = reg.get<Brain>(e);
+    auto& an = reg.get<CreatureAnim>(e).state;
+    const ActionDef& a = sp.actions[b.action];
+    const double toV = 1.0 / voxelSize_;
+    const float dt = ctx.dt;
+    constexpr float CLIMB = 1.6f, SINK = 1.8f, DROP = 7.0f, DROP_FROM = 7.0f; // m/s; m above the ground where it plunges
+    if (m.ascent == 0) {
+        if (b.pauseIn > 0) {
+            b.pauseIn -= dt;
+            return;
+        }
+        Rng hr(hashCombine(c.seed, static_cast<u64>(ctx.time * 10.0)));
+        m.circle = tr.position;
+        m.circleAlt = hr.range(a.ascend.x, a.ascend.y);
+        m.circleRadius = 0.0f; // grows while it climbs
+        m.circleAngle = hr.uniform() * 2 * PI;
+        m.climbTarget = 0.0f;  // m above the ground right now
+        m.mode = Motion::Mode::Air;
+        m.ascent = 1;
+        ++songFlights_;
+        playSound(reg, e, "flap");
+    }
+    // The flight path: a spiral around the start point, the height from the generator ground under it.
+    const float remaining = b.actionDuration - b.actionTime;
+    constexpr float HOLD = 1.4f, STEP = 5.0f; // s holding still in every STEP s of the descent
+    const float sink = SINK * (1.0f - HOLD / STEP) + 0.15f * HOLD / STEP;
+    const float down = (m.circleAlt - DROP_FROM) / sink + DROP_FROM / DROP + 3.0f;
+    if (m.ascent < 3 && remaining < down) m.ascent = 3;
+    float h = static_cast<float>(m.climbTarget);
+    if (m.ascent == 1) {
+        h += CLIMB * dt;
+        m.circleRadius = std::min(6.0f, m.circleRadius + 0.25f * dt);
+        m.circleAngle += 0.35f * dt;
+        if (h >= m.circleAlt) m.ascent = 2;
+    } else if (m.ascent == 2) {
+        // Hovering: hangs almost still against the wind, drifting a little.
+        m.circleAngle += 0.05f * dt * std::sin(static_cast<float>(ctx.time) * 0.13f + static_cast<float>(c.seed % 11));
+        h = m.circleAlt + 0.6f * std::sin(static_cast<float>(ctx.time) * 0.4f + static_cast<float>(c.seed % 5));
+    } else {
+        // Down in steps (sinking, holding, sinking again), the last meters a plunge with closed wings.
+        const bool hold = std::fmod(static_cast<float>(ctx.time) + static_cast<float>(c.seed % 7), STEP) < HOLD;
+        h -= (h > DROP_FROM ? (hold ? 0.15f : SINK) : DROP) * dt;
+        m.circleRadius = std::max(0.0f, m.circleRadius - 0.3f * dt);
+    }
+    m.climbTarget = h;
+    songTop_ = std::max(songTop_, h);
+    const dvec3 p(m.circle.x + std::cos(m.circleAngle) * m.circleRadius * toV, 0, m.circle.z + std::sin(m.circleAngle) * m.circleRadius * toV);
+    double ground = ctx.generator->surfaceAt(p.x, p.z).height;
+    bool liquid = false;
+    if (loaded(ctx, p) && h < 3.0f) groundBelow(ctx, dvec3(p.x, tr.position.y + 1.0 * toV, p.z), 4.0 * toV, ground, &liquid);
+    const dvec3 next(p.x, ground + std::max(0.0f, h) * toV, p.z);
+    const dvec3 v = next - tr.position;
+    if (flatLen(v) > 1e-4) tr.yaw = turnTowards(tr.yaw, yawOf(v), 2.0f * dt);
+    an.bodyPitch = m.ascent == 1 ? 0.5f : 0.0f; // climbing steeply, breast up
+    tr.position = next;
+    if (m.ascent == 3 && h <= 0.0f) { // landed
+        m.mode = Motion::Mode::Ground;
+        m.ascent = 0;
+        ++songLandings_;
+        if (a.ascend.y > 0) b.actionTime = b.actionDuration;
+    }
+}
+
+// Soaring on a thermal (buzzard, stork): circle high above the home, wings still; other actions leave the circle by
+// flying to a perch, swooping onto prey (hunt) or fleeing.
+void CreatureSystem::soar(entt::registry& reg, const CreatureContext& ctx, entt::entity e) {
+    const auto& c = reg.get<Creature>(e);
+    const SpeciesDef& sp = cfg_.species[c.species];
+    auto& tr = reg.get<Transform>(e);
+    auto& m = reg.get<Motion>(e);
+    auto& b = reg.get<Brain>(e);
+    auto& an = reg.get<CreatureAnim>(e).state;
+    const double toV = 1.0 / voxelSize_;
+    const float dt = ctx.dt;
+    // Big birds circle wider and higher (stork: 1 m tall; buzzard and smaller unchanged).
+    const float big = std::clamp(model(c).height / 0.6f, 1.0f, 1.6f);
+    if (m.mode == Motion::Mode::Air && m.soaring) {
+        const float speed = sp.speed(Gait::Fly) * 0.55f;
+        m.circleAngle += speed / std::max(m.circleRadius, 5.0f) * dt;
+        m.circle += dvec3(std::cos(ctx.time * 0.05 + c.seed % 7), 0, std::sin(ctx.time * 0.04 + c.seed % 5)) * (0.4 * dt * toV); // thermal drifts
+        const double ground = ctx.generator->surfaceAt(m.circle.x, m.circle.z).height;
+        const dvec3 next = dvec3(m.circle.x + std::cos(m.circleAngle) * m.circleRadius * toV,
+                                 ground + (m.circleAlt + 2.0f * std::sin(m.circleAngle * 0.5f)) * toV,
+                                 m.circle.z + std::sin(m.circleAngle) * m.circleRadius * toV);
+        const dvec3 v = next - tr.position;
+        if (flatLen(v) > 1e-6) tr.yaw = yawOf(v);
+        an.bodyPitch = 0.0f;
+        tr.position = next;
+        return;
+    }
+    if (b.pauseIn > 0) {
+        b.pauseIn -= dt;
+        return;
+    }
+    // Take off and climb into a circle around the home.
+    Rng hr(hashCombine(c.seed, 0x50A5));
+    m.circleRadius = hr.range(14.0f, 28.0f) * big;
+    m.circleAlt = hr.range(22.0f, 38.0f) * std::sqrt(big);
+    m.circle = c.home + rotateY(dvec3(hr.range(0.0f, sp.homeRadius * 0.4f) * toV, 0, 0), hr.uniform() * 2 * PI);
+    const float nearest = static_cast<float>(std::atan2(tr.position.z - m.circle.z, tr.position.x - m.circle.x));
+    const double height = ctx.generator->surfaceAt(m.circle.x, m.circle.z).height + m.circleAlt * toV;
+    auto entryAt = [&](float angle) {
+        return dvec3(m.circle.x + std::cos(angle) * m.circleRadius * toV, height, m.circle.z + std::sin(angle) * m.circleRadius * toV);
+    };
+    auto climbTo = [&](dvec3 to) {
+        m.mode = Motion::Mode::Air;
+        m.landing = Motion::Mode::Air;
+        const double dist = glm::length(to - tr.position) * voxelSize_;
+        beginSegment(m, tr.position, to, static_cast<float>(dist / (sp.speed(Gait::Fly) * 0.6f) + 0.5), 0.0f);
+    };
+    // A free line to the circle (nearest point first, then around it); from the ground start above the grass.
+    const dvec3 start = tr.position + dvec3(0, (m.mode == Motion::Mode::Air ? 0.0 : 0.9) * toV, 0);
+    for (int k = 0; k < 8; ++k) {
+        const float angle = nearest + (k % 2 ? 1.0f : -1.0f) * static_cast<float>((k + 1) / 2) * PI / 4;
+        if (!pathClear(ctx, start, entryAt(angle))) continue;
+        m.circleAngle = angle;
+        m.soaring = true;
+        climbTo(entryAt(angle));
+        playSound(reg, e, "flap");
+        return;
+    }
+    // Under the canopy: straight up above the treetops first, the circle follows from there.
+    const dvec3 above(tr.position.x, std::max(height, tr.position.y + 1.0 * toV), tr.position.z);
+    if (m.mode != Motion::Mode::Air && pathClear(ctx, start, above)) climbTo(above);
+    else if (m.mode == Motion::Mode::Air) {
+        m.circleAngle = nearest; // already up there: no way around is free, take the direct one
+        m.soaring = true;
+        climbTo(entryAt(nearest));
+    } else b.pauseIn = 2.0f; // crowns above: wait (or another action takes it to a perch)
+    return;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -2439,7 +2577,9 @@ void CreatureSystem::actWader(entt::registry& reg, const CreatureContext& ctx, e
     const float scale = sp.ageScale(c.age);
     constexpr float STRIKE = 0.5f; // s from drawing back to standing again
     Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 1000.0)));
-    if (!loaded(ctx, tr.position)) return;
+    const bool soarAction = a.soar && a.type == ActionType::Wander && a.gait == Gait::Fly; // stork on a thermal (D-C36)
+    if (!soarAction || m.mode != Motion::Mode::Air) m.soaring = false;
+    if (!loaded(ctx, tr.position) && !m.soaring && m.mode != Motion::Mode::Air) return; // high up over the loaded box: still flies
 
     if (c.age == Age::Baby) { // nestling: begs, watches, sleeps
         if (a.type == ActionType::Alert) tr.yaw = turnTowards(tr.yaw, yawOf(flat(per.threatPos - tr.position)), 1.5f * dt);
@@ -2522,6 +2662,10 @@ void CreatureSystem::actWader(entt::registry& reg, const CreatureContext& ctx, e
     };
     const float walk = sp.speed(Gait::Walk);
     dvec3 to;
+    if (soarAction) {
+        soar(reg, ctx, e);
+        return;
+    }
 
     if (a.type == ActionType::Flee) {
         if (b.hasTarget || b.pauseIn > 0) return; // already flown for this action
@@ -2535,8 +2679,47 @@ void CreatureSystem::actWader(entt::registry& reg, const CreatureContext& ctx, e
         if (m.mode == Motion::Mode::Ground) stride(tr.position + away * 2.0 * toV, sp.speed(Gait::Run));
         return;
     }
+    // Each bird of the pair has its own place on the nest.
+    const dvec3 onNest = m.nest + rotateY(dvec3(0.22 * toV, 0, 0), (c.seed % 2 ? 0.0 : PI) + static_cast<double>(c.group % 7));
+    // The nest sits on top of a crown or roof: straight in if the way is free, else first to a point above it and
+    // down from there.
+    auto toNest = [&] {
+        if (flyTo(onNest, Motion::Mode::Perch)) return true;
+        const dvec3 above = onNest + dvec3(0, 6.0 * toV, 0);
+        if (glm::length(tr.position - above) * voxelSize_ > 1.0 && flyTo(above, Motion::Mode::Air)) return true;
+        // Crowns in between: straight up over them first.
+        const dvec3 up(tr.position.x, above.y, tr.position.z);
+        return (above.y - tr.position.y) * voxelSize_ > 2.0 && flyTo(up, Motion::Mode::Air);
+    };
+    if (m.mode == Motion::Mode::Air) { // out of the thermal: down to the nest, a roost or the meadow
+        if (b.pauseIn > 0) return;
+        const bool ok = (a.nest && m.hasNest && toNest()) ||
+                        (a.perch && findPerch(ctx, tr.position, 40.0 * toV, rng.next(), dvec3(0), to, sp.perchHeight) && flyTo(to, Motion::Mode::Perch)) ||
+                        (findShallow(ctx, sp, c.home, sp.homeRadius * toV, rng.next(), dvec3(0), to) && flyTo(to, Motion::Mode::Ground));
+        if (!ok) b.pauseIn = 1.0f;
+        return;
+    }
     if (a.type == ActionType::Alert) {
         tr.yaw = turnTowards(tr.yaw, yawOf(flat(per.threatPos - tr.position)), 1.0f * dt);
+        return;
+    }
+    if (a.nest && m.hasNest) { // clattering, roosting: on the nest
+        if (m.mode == Motion::Mode::Perch && glm::length(tr.position - onNest) * voxelSize_ < 0.5) {
+            if (!b.hasTarget) ++nestVisits_; // counted once per action
+            b.hasTarget = true;
+            return;
+        }
+        if (b.pauseIn > 0) return;
+        if (toNest()) return;
+        // Under a crown: walk out to open sky first (the nearest spot with nothing overhead).
+        if (m.mode == Motion::Mode::Ground)
+            for (const double r : {3.0, 6.0, 10.0})
+                for (int k = 0; k < 8; ++k) {
+                    const dvec3 q = tr.position + rotateY(dvec3(r * toV, 0, 0), k * PI / 4 + static_cast<double>(c.seed % 8));
+                    if (ctx.world->raycast(q + dvec3(0, 2.2 * toV, 0), dvec3(0, 1, 0), 30.0 * toV)) continue;
+                    if (stride(q, walk)) return;
+                }
+        b.pauseIn = 3.0f;
         return;
     }
     if (a.perch) { // roosting tree

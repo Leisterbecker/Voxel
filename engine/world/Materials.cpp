@@ -105,6 +105,7 @@ void MaterialRegistry::loadFromJson(const nlohmann::json& j) {
             const float share = std::clamp(b.value("share", 0.6f), 0.0f, 0.99f), plants = std::clamp(b.value("plants", 1.0f), 0.0f, 1.0f);
             def.blossom = vec4(srgbHexToLinear(b.at("color").get<std::string>()), share + std::round(plants * 100.0f));
         }
+        if (m.value("acoustic", std::string()) == "foliage" && (def.flags & MAT_PLANT) == 0) def.flags |= MAT_FOLIAGE;
         if (byName_.contains(def.name)) throw std::runtime_error("Duplicate material: " + def.name);
         if (defs_.size() >= 0xFFFF) throw std::runtime_error("Too many materials");
         byName_[def.name] = static_cast<MaterialId>(defs_.size());

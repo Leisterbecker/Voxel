@@ -206,6 +206,13 @@ void Game::registerCommands() {
                                placeMood_.fireflies(s, placeAir_), placeMood_.homes(), flies_.size(),
                                placeMood_.mushrooms(s, placeAir_));
                  });
+    c.addCommand("afterrain", "afterrain [wasser 0..1] [feuchter waldboden 0..1]", "Nach dem Regen (D-W39): Tropfen aus Kronen und Traufen, Trocknen, Dampf; Zahlen setzen den Zustand",
+                 [this](const Args& a) {
+                     if (a.size() > 1) afterRain_.set(std::stof(a[1]), a.size() > 2 ? std::stof(a[2]) : 1.0f);
+                     log::info("Nach dem Regen: Tropfen {:.2f}, Waldboden feucht {:.2f}, Dampf {:.2f} | Naesse {:.2f}, Regen {:.2f}, Sonne {:.1f} Grad, {:.1f} C",
+                               afterRain_.dripping(), afterRain_.damp(), afterRain_.steam(), weather_.state().wetness, weather_.state().rain,
+                               placeAir_.sunElevation, placeAir_.temperature);
+                 });
     c.addCommand("heat", "heat [devil [entfernung_m] [richtung_grad] [hold]]", "Hitze am Ort (D-W38); devil setzt einen Staubwirbel, hold haelt ihn fuer Bilder fest",
                  [this](const Args& a) {
                      const dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
@@ -639,6 +646,9 @@ void Game::registerCommands() {
         c.bindFloat("spring.petals", "Bluetenblaetter aus bluehenden Kronen (0 = aus, D-W37)", sky_.spring.petals, 0.0f, 5.0f);
         c.bindFloat("spring.seeds", "Schirmchen der Pusteblumen ueber Wiesen (0 = aus, D-W37)", sky_.spring.seeds, 0.0f, 5.0f);
         c.bindFloat("spring.pollen", "Pollen im Gegenlicht (0 = aus, D-W37)", sky_.spring.pollen, 0.0f, 5.0f);
+        c.bindFloat("afterrain.drops", "Tropfen aus Kronen und von Dachkanten (0 = aus, D-W39)", afterRain_.params.drops, 0.0f, 3.0f);
+        c.bindFloat("afterrain.steam", "Dampf ueber nassem Boden in der Sonne (0 = aus, D-W39)", afterRain_.params.steam, 0.0f, 5.0f);
+        c.bindFloat("afterrain.drying", "Boden trocknet fleckweise, Waldboden bleibt feucht (0 = aus, D-W39)", afterRain_.params.drying, 0.0f, 1.0f);
         c.bindFloat("heat.shimmer", "Luftflimmern ueber heissem Boden (0 = aus, D-W38)", heat_.params.shimmer, 0.0f, 5.0f);
         c.bindFloat("heat.haze", "Hitzedunst (0 = aus, D-W38)", heat_.params.haze, 0.0f, 5.0f);
         c.bindFloat("heat.devils", "Staubwirbel in der Mittagshitze (0 = aus, D-W38)", heat_.params.devils, 0.0f, 10.0f);
