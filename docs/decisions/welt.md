@@ -990,5 +990,5 @@ Daten in `worldgen.json` → `shrines`):
 - **Türme und Tore** sind Orte mit `seek: {"what": "wall"}` (Wachtürme alle paar hundert Meter, rund, weil der Wall jeden Winkel haben kann; Tore nur,
   wo er fast achsenparallel läuft). Die Mauer endet an ihrer Außenwand.
 - **Kosten**: abseits nicht messbar (Türme fragen erst, ob der Wall in der Nähe ist), am Wall 5,6 statt 4,8 ms je Spalte aus vier Chunks. Ohne
-  Planetenkarte bitgleich. Rund ein Achtel des Landes hat einen Wall in 10 km Umkreis. Werkzeug `tools/borderwall.cpp`, Szene `scenes/border_wall.json`.
+  Planetenkarte bitgleich. Rund ein Zehntel des Landes hat einen Wall in 10 km Umkreis. Werkzeug `tools/borderwall.cpp`, Szene `scenes/border_wall.json`.
 - Offen: Kastelle, versunkene Stadtmauer, Wall auf der Karte.
