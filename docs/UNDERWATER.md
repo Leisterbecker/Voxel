@@ -59,7 +59,7 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
   (Korallensand, Seegras, Korallenköpfe), Korallengarten (Fleckenriffe); Geweih-, Tisch-, Hirn-, Poren-, Fächer- und
   Weichkorallen, Elchgeweih-, Säulen-, Salat- und Peitschenkorallen, Anemonen, Schwämme, Riesenmuscheln (selten mit
   Perle), Seegurken; Korallenstöcke und -köpfe, Riffbögen, Überhänge, Riffgrotten; türkises Wasser `tropical`. Testszene
-  `scenes/reef.json` (≈ 670 km SO vom Start). Atolle und Barriereriffe später mit E5.
+  `scenes/reef.json` (≈ 670 km SO vom Start). Atolle und Barriereriffe seit D-U16.
 - D-U8: Farbinseln in den Nordseeriffen (Juwelenanemonen, Tote Mannshand, bunte Schwämme), sonst gedämpft.
 - D-U9: versunkene Portalschreine (je 250-km-Zelle höchstens einer, auf dem Schelf), Steine an Truhen in der Nachbarregion;
   für die Schreine von player (D-P5), erweckbar erst mit späterer Tauchfähigkeit.
@@ -75,6 +75,8 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
   am oberen Hang. Werkzeug `canyonmap.cpp`, Testszene `scenes/deep.json` (`canyon`).
 - D-U15: Feinform der Seeberge (Guyots, Rinnen, Nebenkegel mit Kratern, raue Lava); Canyons nur am Küstenhang. Werkzeug
   `smscan.cpp`, Testszene `scenes/deep.json` (`seeberg`, `guyot`).
+- D-U16: Riffsysteme warmer Meere: Barriereriffe 2,5–9 km vor der Küste (mit Lagune und Durchlässen), Atolle auf warmen
+  Seebergen. Dunkelheit der Tiefsee nach der Tiefe des Auges. Testszene `scenes/reef.json` (`barriereriff`, `atoll`).
 
 ## Etappen (vom Nutzer gewählt, 22.12.)
 

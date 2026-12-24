@@ -378,7 +378,8 @@ public:
         float height = 0, water = 0; // ground and water surface (voxels); no water where water <= height
         WaterMedium medium;
     };
-    WaterColumn waterAt(double x, double z) const;
+    // eyeY (voxels): the deep sea goes dark with the eye's depth (at most the bed's, D-U11/D-U16); without it, with the bed's.
+    WaterColumn waterAt(double x, double z, double eyeY = 1e30) const;
 
     // Inspector query (D-G2) for debugging tools: everything the generator knows about one position.
     // Pure and thread-safe like generate(); costs a few noise samples (no chunk generation).
@@ -921,6 +922,7 @@ private:
     float shapeBed(float h, float water, u8 waterKind, double x, double z) const;
     // Sea floor relief below the untouched top (D-U5): reefs, ripples, dunes.
     float shapeSea(float h, double x, double z) const;
+    UnderwaterDef::ReefSite reefSite(double x, double z, float depth) const; // barrier reefs and atolls (D-U16)
 public:
     // Sunken portal shrines (D-U9): see underwaterShrinesNear.
     struct UnderwaterShrine {

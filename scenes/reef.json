@@ -1,5 +1,5 @@
 {
-  "//": "Warmes Meer E4 (D-U7): Saumriff, Lagune, Korallengarten an der Monsunküste ≈ 670 km SO vom Start (Wassertemperatur ≈ 24 °C), von oben und unter Wasser. Riffbogen und Riffgrotte (Blick auf die Grotte) bei 317,5–317,7 km O / 586,6 km S.",
+  "//": "Warmes Meer E4 (D-U7): Saumriff, Lagune, Korallengarten an der Monsunküste ≈ 670 km SO vom Start (Wassertemperatur ≈ 24 °C), von oben und unter Wasser. Riffbogen und Riffgrotte (Blick auf die Grotte) bei 317,5–317,7 km O / 586,6 km S. Barriereriff (D-U16) in der tropischen Inselgruppe 516 km O / 909 km S; Atoll auf einem warmen Seeberg 3780 km O / 1027 km N (Krone, Wand, Lagune).",
   "size": [
     960,
     540
@@ -48,6 +48,36 @@
       "name": "riffbogen",
       "pos": [317487.0, -5.5, 586632.0],
       "look": [90, -4]
+    },
+    {
+      "name": "barriereriff",
+      "pos": [515650.0, 40.0, 909060.0],
+      "look": [90, -20]
+    },
+    {
+      "name": "barriereriff_unter",
+      "pos": [515650.0, -6.0, 909560.0],
+      "look": [180, -5]
+    },
+    {
+      "name": "atoll",
+      "pos": [3780250.0, 20.0, -1027000.0],
+      "look": [270, -35]
+    },
+    {
+      "name": "atoll_krone",
+      "pos": [3780200.0, -0.2, -1027000.0],
+      "look": [90, -20]
+    },
+    {
+      "name": "atoll_wand",
+      "pos": [3779880.0, -18.0, -1027000.0],
+      "look": [90, 5]
+    },
+    {
+      "name": "atoll_lagune",
+      "pos": [3781500.0, -29.0, -1027000.0],
+      "look": [90, -10]
     },
     {
       "name": "riffgrotte",
