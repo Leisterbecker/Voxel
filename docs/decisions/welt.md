@@ -977,3 +977,18 @@ Daten in `worldgen.json` → `shrines`):
 - Helfer für Mauern (`wallRun`, `pointedArch`, `broken` …) liegen jetzt in `RuinKit.hpp`.
 - Speicher der Strukturen: rund 60 MB mehr. Ohne Planetenkarte sind die Chunks bitgleich. Szene `scenes/large_ruins.json`, Werkzeug `tools/ruins.cpp`.
 - Offen: Grenzwall mit Wachtürmen, versunkene Stadtmauer, Wasser im Aquädukt, Brücken an echten Wegen.
+
+## D-G41 – Grenzwall: ein Bauwerk, das sich über viele Kilometer zieht
+- **Linie** (`engine/world/BorderWall.cpp`, `worldgen.json` → `borderWall`): der Wall ist die Nulllinie eines sehr weiten Rauschens (90 km, doppelte
+  Genauigkeit). Jeder Ort weiß dadurch allein, wie weit der Wall entfernt ist und wohin er läuft; niemand muss ihn von einem Ende her bauen. Eine
+  Linie geht durch einen festen Punkt bei (−1500, 1500) m, damit in Startnähe einer steht.
+- **Erhalten** ist er nur in Abschnitten (`wallStretch`: Gegenden, darin Strecken), dort mit Lücken und verschieden hohen Resten. Keine Mauer in
+  Gewässern, an Steilwänden, im Hochgebirge, im Eis und auf älteren Orten.
+- **Kein Modell, sondern gezeichnet**: Der Spaltendurchlauf merkt sich die gefüllten Zellen (`WallColumn`), `generate` füllt sie mit Mauerwerk aus dem
+  Gestein der Gegend. Die Krone ist je 4 m eben (`WallSegment`, zwischengespeichert) und steigt in Stufen mit dem Gelände. Dazu Zinnen zur Außenseite,
+  Graben, Patrouillenweg dahinter, Schutt, Moos, Efeu, ein Streifen mit wenig Bäumen.
+- **Türme und Tore** sind Orte mit `seek: {"what": "wall"}` (Wachtürme alle paar hundert Meter, rund, weil der Wall jeden Winkel haben kann; Tore nur,
+  wo er fast achsenparallel läuft). Die Mauer endet an ihrer Außenwand.
+- **Kosten**: abseits nicht messbar (Türme fragen erst, ob der Wall in der Nähe ist), am Wall 5,6 statt 4,8 ms je Spalte aus vier Chunks. Ohne
+  Planetenkarte bitgleich. Rund ein Achtel des Landes hat einen Wall in 10 km Umkreis. Werkzeug `tools/borderwall.cpp`, Szene `scenes/border_wall.json`.
+- Offen: Kastelle, versunkene Stadtmauer, Wall auf der Karte.

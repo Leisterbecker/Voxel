@@ -271,7 +271,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Orte eingebettet: Böschungen, Bewuchs bis an die Mauer, Schutt, Zuwege, Wüstungen an einer Gasse (D-G36)
     - [x] Naturmonumente und märchenhafte Orte: heiße Quellen, versteinerter Wald, Blitzeiche, Riese, Thron, Hexenhaus, Drache (D-G37)
     - [x] Große Ruinen: Kloster mit Kreuzgang, Aquädukte, zerbrochene Brücken (D-G40)
-    - [ ] Grenzwall mit Wachtürmen, versunkene Stadtmauer
+    - [x] Grenzwall mit Graben, Wehrgang, Wachtürmen und Toren (D-G41)
+    - [ ] Kastelle am Grenzwall, versunkene Stadtmauer
     - [ ] Inselberge, Dampf und Ausbrüche der Geysire (Rendering)
   - [ ] Meer und Küste
     - [x] Schelf, Steilküsten, Dünen, Watt, Schären, Strand je Gestein (D-G34)

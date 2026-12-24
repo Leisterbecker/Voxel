@@ -685,9 +685,10 @@ private:
         int face = 0;               // model front (-Z) faces: 0 random, 1 downhill, 2 open land, 3 what `seek` found
         // Places that look for their spot (D-G35): from the random point in the cell to the highest ground, to the bank
         // of a stream, to the edge of a track or to the gentlest dry ground (`seekGap` = its radius) within `seekRadius`; no such spot = no place.
-        enum class Seek { None, Summit, Stream, Track, Flat } seek = Seek::None;
+        enum class Seek { None, Summit, Stream, Track, Flat, Wall } seek = Seek::None;
         double seekRadius = 0;      // voxels
         float seekGap = 0;          // voxels between the anchor and the bank / track
+        float aligned = 0;          // wall: only where it runs along an axis (cosine of the angle)
         float prominence = 0;       // summit: voxels above the mean ground at `seekRadius`
         vec2 elevation{-1e9f, 1e9f}; // voxels above the sea at the anchor (high pastures)
         bool planetOnly = false;    // only in the planet world (the old world keeps its places)
@@ -757,6 +758,30 @@ private:
         double keepClear = 0.0;                  // voxels: no trees of the other canopy layers this near (giants)
         float maxDensity = 1.0f;                 // most any site outside the wanted stands can reach (cheap test)
     };
+    // Border wall (D-G41, BorderWall.cpp).
+    struct WallDef {
+        bool on = false;
+        double scale = 1.0, offset = 0.0, steepest = 1.0; // voxels; field = noise(p / scale) - offset, wall at 0
+        dvec2 through{0.0};
+        float half = 0, height = 0, ditch = 0, maxElevation = 0; // voxels
+        float share = 0.4f, minTemperature = -99.0f;
+        int rubble = -1;
+        int firstPlace = 1 << 30; // first POI type that stands on the wall
+    };
+    struct WallLine {
+        bool near = false;
+        double value = 0.0;
+        dvec2 gradient{0.0}; // per voxel; distance = value / |gradient|, > 0 on the outer side
+    };
+    struct WallSegment {
+        dvec2 center{0.0};
+        float ground = 0, height = 0, ditch = 0; // voxels; height 0 = nothing left
+        u8 rock = 255;
+    };
+    struct WallColumn {
+        float top[CHUNK_SIZE * CHUNK_SIZE], along[CHUNK_SIZE * CHUNK_SIZE], across[CHUNK_SIZE * CHUNK_SIZE];
+        u8 rock[CHUNK_SIZE * CHUNK_SIZE];
+    };
     struct Column {
         float height[CHUNK_SIZE * CHUNK_SIZE];
         float slope[CHUNK_SIZE * CHUNK_SIZE];
@@ -776,6 +801,7 @@ private:
         float minHeight, maxHeight, maxWater;
         std::vector<Placement> placements;
         std::vector<const CaveEntrance*> entrances;
+        std::unique_ptr<WallColumn> wall;        // border wall in this column (D-G41)
     };
     enum ColumnFlags : u8 {
         COL_PATH = 1, COL_RIVERBED = 2,
@@ -878,6 +904,21 @@ private:
     bool seekPoi(const PoiDef& d, i64 cellX, i64 cellZ, double& x, double& z, dvec2& towards) const;
     Poi buildPoiAt(const PoiDef& d, int type, i64 cellX, i64 cellZ, dvec2 start, float roll, Rng& rng) const;
     void laySpan(Poi& p, const PoiDef& d, dvec2 start, dvec2 towards, Rng& rng) const; // LargeRuins.cpp
+    void loadBorderWall(const nlohmann::json& j); // BorderWall.cpp
+    double wallField(dvec2 p) const;
+    WallLine wallLine(dvec2 p, double reach) const;
+    float wallStretch(dvec2 p) const;
+    bool wallNearBox(double x0, double z0, double x1, double z1) const; // towers and gates can matter here
+    const WallSegment& wallSegment(bool alongX, i64 index, double across) const;
+    const WallSegment& wallSegmentAt(dvec2 p, const WallLine& l, dvec2* foot = nullptr) const;
+    float wallDitch(dvec2 p) const;
+    float ditchDepth(dvec2 p, const WallLine& l) const;
+    std::unique_ptr<WallColumn> wallColumn(int level, i64 x0, i64 z0, const float* height) const;
+    void drawBorderWall(MaterialId* ws, const WallColumn& w, const Column& col, int level, i64vec3 origin) const;
+    void wallRubble(std::vector<Placement>& out, i64 x0, i64 z0, i64 extent) const;
+    bool wallBlocks(int role, dvec2 p) const;
+    bool seekWall(double& x, double& z, dvec2& towards, double radius, float aligned) const;
+    float planetTemperature(dvec2 planetMeters) const;
     void loadPortalShrines(const nlohmann::json& j);
     void planPortalShrines();
     const ShrineSitePlan& shrineSitePlan(i64 cx, i64 cz) const;
@@ -904,7 +945,7 @@ private:
     const Poi& poi(int type, i64 cellX, i64 cellZ) const;
     Poi buildPoi(int type, i64 cellX, i64 cellZ) const;
     bool reserved(double x, double z) const;
-    void reservedCircles(double x0, double z0, double x1, double z1, std::vector<dvec3>& out) const;
+    void reservedCircles(double x0, double z0, double x1, double z1, std::vector<dvec3>& out, int types = 1 << 30) const;
     struct Reserve {
         dvec3 circle{0.0}; // x, z, radius
         const Placement* model = nullptr; // set: keep `clear` from its ground plan, not from the whole circle
@@ -1473,6 +1514,10 @@ private:
     std::unordered_map<int, std::vector<Footprint>> footprints_; // per structure used by a place, per variant
     std::vector<int> pathPoiTypes_;
     ShrinePlan portalShrines_; // D-G39
+    WallDef wall_;             // D-G41
+    MaterialId wallMoss_ = AIR, wallIvy_ = AIR;
+    mutable std::mutex wallMutex_;
+    mutable std::unordered_map<u64, std::unique_ptr<WallSegment>> wallSegments_;
     std::vector<int> padPoiTypes_; // POI types with a pad (D-G15)
 
     // Villages

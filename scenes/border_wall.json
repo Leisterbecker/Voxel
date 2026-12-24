@@ -1,0 +1,15 @@
+{
+  "//": "Grenzwall (D-G41): Wehrgang, Tuerme, Tor, Tafelberg. Verlauf: docs/history/worldgen/tools/borderwall.cpp.",
+  "size": [960, 540],
+  "defaults": { "hour": 10, "debugView": 0 },
+  "shots": [
+    { "name": "wehrgang", "pos": [-2369.0, 357.1, 2092.0], "look": [58, -12] },
+    { "name": "wall_aussen", "pos": [-2389.4, 354.0, 2085.9], "look": [92, 2] },
+    { "name": "wall_fluss", "pos": [-3191.0, 321.4, 2558.4], "look": [82, -22] },
+    { "name": "wall_fluss_oben", "pos": [-3141.0, 301.4, 2555.0], "look": [60, -12] },
+    { "name": "tafelberg", "pos": [-881.8, 560.8, 1151.7], "look": [99, -22] },
+    { "name": "tor", "pos": [-597.0, 551.9, 1163.0], "look": [16, -2] },
+    { "name": "tor_aussen", "pos": [-586.0, 540.6, 1117.0], "look": [-170, 0] },
+    { "name": "wall_osten", "pos": [461.6, 386.9, 1410.9], "look": [139, 2] }
+  ]
+}

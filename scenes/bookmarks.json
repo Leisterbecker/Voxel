@@ -146,6 +146,9 @@
     {"name": "aquaedukt_hoch", "pos": [26848.9, 57.0, -15204.4], "look": [33.0, 8.0], "hour": 10.0, "note": "Zweistoeckiges Aquaedukt, 30 m hoch, 31 km nordoestlich (D-G40)"},
     {"name": "alte_bruecke", "pos": [-3891.8, 308.3, -3096.8], "look": [-62.0, -6.0], "hour": 10.0, "note": "Zerbrochene Steinbruecke am Fluss, 5 km nordwestlich (D-G40)"},
     {"name": "zwergenbruecke", "pos": [738.6, 300.55, -1053.3], "look": [-86.6, -4.8], "hour": 12.0, "note": "Zwergenbruecke Narruk von der Seite, in der Schlucht fliegend (D-H17)"},
-    {"name": "zwergentor", "pos": [707.9, 303.65, -1059.3], "look": [2.4, 5.5], "hour": 12.0, "note": "Zwergenbruecke Narruk: Blick auf das Tor (D-H17)"}
-  ]
+    {"name": "zwergentor", "pos": [707.9, 303.65, -1059.3], "look": [2.4, 5.5], "hour": 12.0, "note": "Zwergenbruecke Narruk: Blick auf das Tor (D-H17)"},
+    {"name": "grenzwall", "pos": [-2369.0, 357.1, 2092.0], "look": [58, -12], "hour": 10.0, "note": "Auf dem Wehrgang des Grenzwalls, 3 km suedwestlich (D-G41)"},
+    {"name": "grenzwall_fluss", "pos": [-3191.0, 321.4, 2558.4], "look": [82, -22], "hour": 10.0, "note": "Grenzwall ueber dem Fluss, 4 km suedwestlich (D-G41)"},
+    {"name": "grenzwall_tor", "pos": [-597.0, 551.9, 1163.0], "look": [16, -2], "hour": 10.0, "note": "Tor im Grenzwall auf dem Tafelberg, 1,3 km suedlich (D-G41)"}
+]
 }
