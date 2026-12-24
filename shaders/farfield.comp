@@ -140,7 +140,7 @@ void main() {
         if (r.y <= 1e-4) return;
         float clear = U.farInfo.z * (1.0 - face.foam);
         share = vec3((waterFresnel(rd, face) + (face.rough > 0.0 ? 0.0 : rainRippleSheen(n))) * clear);
-        skyThere = skyColor(r, 0.0) * share + U.sunColor.rgb * waterGlint(rd, face) * U.sunDir.w * (face.rough > 0.0 ? cloudShadow(waterM) : 1.0) * clear;
+        skyThere = skyColor(r, 0.0) * share + U.sunColor.rgb * waterGlint(rd, face) * U.sunDir.w * (face.rough > 0.0 ? cloudShadow(waterM) : 1.0) * clear + waterStars(rd, face) * clear;
         if (face.rough > 0.0) { // facets finer than a pixel blur the image: one of them per frame, averaged by taa.comp
             int frame = int(uint(U.origin.w) & 1023u);
             float a = 6.2831853 * hashF(ivec3(px, frame)), spread = sqrt(-2.0 * face.rough * log(1.0 - 0.98 * hashF(ivec3(px, frame + 2048))) * 0.5);

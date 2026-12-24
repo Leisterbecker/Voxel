@@ -217,6 +217,19 @@ void Game::registerCommands() {
                                wind, fetch, Waves::height(wind, fetch), Waves::length(wind, fetch),
                                100.0 * static_cast<double>(cells) / static_cast<double>(std::max<size_t>(wavesWater_.size(), 1)));
                  });
+    c.addCommand("night", "night [meteor [hold]]", "Nachthimmel (D-W41): Mondphase, naechster Voll- und Neumond, Sternschnuppen; meteor laesst eine in Blickrichtung fallen",
+                 [this](const Args& a) {
+                     if (a.size() > 1 && a[1] == "meteor") sky_.meteors().spawn(view_.forward, a.size() > 2 && a[2] == "hold");
+                     const double t = weather_.gameTime(hour_);
+                     const NightSkyParams& n = sky_.nightSky;
+                     const float p = sky_.moonPhase;
+                     auto nights = [&](float phase) { return (phase - p + (phase <= p ? 1.0f : 0.0f)) * n.moonDays; };
+                     log::info("Nachthimmel: Tag {}, {} (Phase {:.2f}), Mond {:.0f} Grad hoch | Vollmond in {:.1f} Tagen, Neumond in {:.1f} Tagen",
+                               static_cast<int>(t / 24.0), NightSkyParams::moonName(p), p, glm::degrees(std::asin(sky_.moonDirection(hour_).y)), nights(0.5f), nights(1.0f));
+                     float rate = 0.0f;
+                     const NightSkyParams::Stream* s = n.stream(sky_.yearPhase(), &rate);
+                     log::info("  Sternschnuppen: {:.1f} je Minute, Strom: {}", n.meteors * (n.sporadic + rate), s ? std::format("{} ({:.1f} je Minute)", s->name, rate) : std::string("keiner"));
+                 });
     c.addCommand("afterrain", "afterrain [wasser 0..1] [feuchter waldboden 0..1]", "Nach dem Regen (D-W39): Tropfen aus Kronen und Traufen, Trocknen, Dampf; Zahlen setzen den Zustand",
                  [this](const Args& a) {
                      if (a.size() > 1) afterRain_.set(std::stof(a[1]), a.size() > 2 ? std::stof(a[2]) : 1.0f);
@@ -677,6 +690,10 @@ void Game::registerCommands() {
         c.bindFloat("orography.rainUp", "Auftrieb, der den Regen verdoppelt (m)", op.rainUp, 1.0f, 5000.0f, refresh);
         c.bindFloat("orography.rainDown", "Absinken, das den Regen austrocknet (m)", op.rainDown, 1.0f, 5000.0f, refresh);
     }
+    c.bindFloat("sky.moonPhase", "Mondphase: 0 Neumond, 0.5 Vollmond (-1 = nach dem Kalender, D-W41)", sky_.moonOverride, -1.0f, 1.0f);
+    c.bindFloat("sky.milkyWay", "Milchstrasse: Helligkeit (0 = aus, D-W41)", sky_.nightSky.milkyWay, 0.0f, 5.0f);
+    c.bindFloat("sky.starlight", "Sternenlicht am Boden in mondlosen Naechten (hoeher = hellere Naechte, D-W41)", sky_.nightSky.starlight, 0.0f, 0.2f);
+    c.bindFloat("sky.meteors", "Sternschnuppen: Faktor auf die Haeufigkeit (0 = aus, D-W41)", sky_.nightSky.meteors, 0.0f, 20.0f);
     c.bindFloat("sky.aurora", "Polarlicht: Staerke des Sonnensturms 0..1 (-1 = nach der Zeit)", sky_.auroraOverride, -1.0f, 1.0f);
     c.bindFloat("sky.latitude", "Breitengrad des Himmels (-100 = vom Ort): Sonne, Sterne, Polarlicht", sky_.latitudeOverride, -100.0f, 89.0f,
                 [this] { climateSampled_ = false; });
