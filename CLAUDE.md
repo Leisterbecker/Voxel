@@ -44,7 +44,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Testszene `scenes/chasm.json`), CavePlaces (Spuren und kleine Orte: Lager, Malerei, Fossilien …, `places`, Modelle in CaveModels, D-H13,
                  Testszene `scenes/cave_places.json`), CaveWater (Untergrundseen, Höhlenflüsse, Eisseen, `water`, Grund `lakeGround`, trockene Gänge `lakePassage`, D-H14,
                  Testszene `scenes/cave_lakes.json`), Mines (Bergwerke hinter den alten Stollen `mine_adit`, `mines`, `minesNear`, zuletzt gezeichnet, D-H15,
-                 Testszene `scenes/mines.json` mit `scenes/headless_mines.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
+                 Testszene `scenes/mines.json` mit `scenes/headless_mines.json`), Wonders (Wunder: Zwergenbrücke mit eigener Schlucht, `wonders`, `wondersNear`, `find dwarf_bridge`, D-H17,
+                 Testszene `scenes/wonders.json` mit `scenes/headless_caves.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
                  kalten Fenstern, `belt`, `beltAt`/`layerDepth`, D-H9, Testszene `scenes/cave_climates.json`; flüssige Lava mit Seen, Strömen, Fällen, `belt.lava`, D-H10), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
                  Underwater (alles unter dem Wasserspiegel: Grund, Unterwasserbiome, Flora, Fundorte; D-U1,
                  `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`; Schaar/Halde D-U2, Seecharaktere D-U3,
@@ -269,6 +270,8 @@ assets/          JSON-Daten (siehe README)
   durch fünf Höhenringe bis 65 km (`WorldGenerator::farGrid`, ohne feine Hydrologie). Ab 6,5 km gilt der Abstand aus `gPos`, nicht `gAlbedo.w`.
   Neue Biome/Bäume erscheinen von selbst; Bedeckung prüfen mit `docs/history/rendering/tools/farcover.cpp`. `renderer.farField 0` = aus, Szene
   `scenes/farfield.json`.
+* Spiegelung (D-R28): Offenes Wasser (`gLight.a == -2`) spiegelt Ufer und Berge, gerechnet in `farfield.comp`; wer die Wasseroberfläche in
+  `raymarch.comp` ändert (Normale, Fresnel, Himmelsanteil), ändert sie dort mit. `renderer.waterFx.mirror 0` = nur der Himmel.
 * Uhrzeitsprung (D-R22): `U.prevCamPos.w` = Höchstzahl gemittelter Lichtbilder (0 = keine History), sinkt mit der Bewegung der
   Sonne je Bild; bei großem Sprung zeichnet `Sky::update` die Wolkenkarte neu, `waitload` wartet darauf.
 * Farben über das Jahr (D-R11): `materials.json` → `"seasons"` (Kurven, bis 4 Stützstellen, `ref` für Varianten) und

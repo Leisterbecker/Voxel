@@ -95,7 +95,9 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       Strahlschnitt als Luft, wenn ihr Hash über dem Belaubungsgrad liegt (alle Strahlen und Ebenen). Nadeln bleiben.
       Astskelette sind vollständig; grobe Ebenen behalten einen Zweigschleier.
 3. - [x] **Fernfeld für Gebirge** (D-R27): fünf Ringe Höhenfeld bis 65 km hinter der Clipmap, eigener Pass, Wald, Fels, Schnee, Dunst.
-   - [ ] Offen: ferne Berge in Wasserspiegelungen, ihre Schatten auf der Voxelwelt, Messung auf echter GPU.
+   - [x] Wasser spiegelt Ufer und Berge (D-R28).
+   - [ ] Offen: Schatten ferner Berge auf der Voxelwelt, Tiere im Spiegelbild, Messung auf echter GPU.
+   - [ ] Seen sind kurz nach Sonnenuntergang (19 Uhr, `trogsee`) fast schwarz, obwohl der Himmel leuchtet; auch ohne D-R28.
 4. - [x] **Laub am Boden** (D-R15): Farbschicht aus Einzelblättern auf den Oberseiten unter Laubkronen (Kronenkarte),
       Menge/Alter aus der Phänologie, Farbe aus der Herbstfarbe der Krone. Statt Höhenfeld, weil die Streu (1–5 cm)
       dünner als ein Voxel ist. Offen: Laub als Relief bei feineren Voxeln, vom Wind verwehte Haufen.
@@ -437,7 +439,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Spuren und kleine Orte: Lager, letzte Rast, Höhlenmalerei, Fossilien, Wegzeichen … (D-H13, Wunsch des Nutzers)
 - [x] Untergrundseen und Höhlenflüsse mit Inseln, Wasserfällen, Eisseen und Spiegelung (D-H14, Wunsch des Nutzers)
 - [x] Bergwerke hinter den alten Stollen: Sohlen, Schacht, Erzadern, drei Zustände (D-H15, Wunsch des Nutzers)
-- [ ] Orte und Bauwerke unter der Erde: Orte, Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
+- [x] Erstes Wunder: Zwergenbrücke über eine Schlucht mit Tor, Wächtern und Pfeilerhalle (D-H17, Wunsch des Nutzers)
+- [ ] Orte und Bauwerke unter der Erde: Orte, weitere Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)
 - [x] E0: Unterwassercode und -daten in eigene Dateien (`Underwater.cpp`, `assets/underwater.json`, D-U1), bitgleich

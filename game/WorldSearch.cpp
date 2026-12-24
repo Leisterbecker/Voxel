@@ -36,6 +36,7 @@ std::vector<SearchTarget> searchTargets(const WorldGenerator& gen) {
     }
     for (const auto& [kind, label] : gen.pointOfInterestKinds())
         out.push_back({SearchTarget::Kind::Poi, -1, kind, label, {}});
+    if (!gen.wonderLabel().empty()) out.push_back({SearchTarget::Kind::Wonder, -1, "dwarf_bridge", gen.wonderLabel(), {}});
     return out;
 }
 
@@ -61,7 +62,7 @@ void WorldSearch::start(const WorldGenerator& gen, const SearchTarget& target, d
     const double vs = gen.voxelSize();
 
     match_.assign(static_cast<size_t>(gen.surfaceBiomeCount()), 0);
-    if (target.kind != SearchTarget::Kind::Poi) {
+    if (target.kind == SearchTarget::Kind::Biome || target.kind == SearchTarget::Kind::MicroBiome) {
         for (int i = 0; i < gen.surfaceBiomeCount(); ++i) {
             const int parent = gen.surfaceBiome(i).parent;
             match_[i] = target.kind == SearchTarget::Kind::MicroBiome ? i == target.biome
@@ -121,6 +122,29 @@ void WorldSearch::submitRing() {
             if (std::max(std::abs(dx), std::abs(dz)) != ring_) continue;
             shared_->pending++;
             const i64 x0 = (tileX_ + dx) * tileVox_, z0 = (tileZ_ + dz) * tileVox_;
+            if (target_.kind == SearchTarget::Kind::Wonder) {
+                jobs_.submit(
+                    -1.0f,
+                    [sh = shared_, g = gen_, x0, z0, size = tileVox_, from = from_] {
+                        if (!sh->cancelled) {
+                            VOX_PROFILE_SCOPE("Suche: Wunder-Kachel");
+                            const double half = 0.5 * static_cast<double>(size);
+                            std::vector<WonderInfo> found;
+                            g->wondersNear(dvec3(static_cast<double>(x0) + half, 0.0, static_cast<double>(z0) + half), half, found);
+                            Best best;
+                            for (const WonderInfo& w : found) {
+                                if (w.position.x < x0 || w.position.x >= x0 + size || w.position.z < z0 || w.position.z >= z0 + size) continue;
+                                const dvec2 d(w.position.x - from.x, w.position.z - from.z);
+                                if (const double d2 = glm::dot(d, d); d2 < best.d2) best = {d2, w.entry, w.label};
+                            }
+                            std::lock_guard lock(sh->mutex);
+                            if (best.d2 < sh->dry.d2) sh->dry = best;
+                        }
+                        sh->pending--;
+                    },
+                    "Suche");
+                continue;
+            }
             if (target_.kind == SearchTarget::Kind::Poi) {
                 jobs_.submit(
                     -1.0f,

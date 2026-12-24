@@ -79,10 +79,16 @@ Stream streamAt(const CaveForm& c, float at) {
     return {c.a * 0.16f * std::sin(x * 3.4f + ph) + c.a * 0.05f * std::sin(x * 8.0f + 2.0f * ph), level + 0.6f * c.w - 0.6f * r, 0.45f * r, std::max(0.3f * r, 7.0f)};
 }
 
+// Middle line of a canyon at x. Under a bridge (D-H17) it runs straight.
+float canyonMid(const CaveForm& c, float at) {
+    const float swing = 2.6f * c.w * meander(at, 0.007f, c.seed + 11);
+    return c.deck > 0.0f ? 0.3f * swing * glm::smoothstep(110.0f, 420.0f, std::abs(at)) : swing;
+}
+
 // River of a canyon (D-H14): one level all along, below the lowest spot of the rolling floor; it swings within the cleft.
 Stream riverAt(const CaveForm& c, float at) {
     const float x = std::clamp(at / c.a, -0.98f, 0.98f), taper = std::pow(1.0f - x * x, 0.4f);
-    return {2.6f * c.w * meander(at, 0.007f, c.seed + 11) + 0.13f * c.w * std::sin(at * 0.03f + 6.0f * c.k[1]), -8.5f, std::max((0.27f + 0.13f * c.k[2]) * c.w * taper * (1.0f + 0.3f * valueNoise3(vec3(at * 0.02f, 0.4f, 0.1f), c.seed + 12)), 3.0f), 9.0f + 6.0f * c.k[0]};
+    return {canyonMid(c, at) + 0.13f * c.w * std::sin(at * 0.03f + 6.0f * c.k[1]), -8.5f, std::max((0.27f + 0.13f * c.k[2]) * c.w * taper * (1.0f + 0.3f * valueNoise3(vec3(at * 0.02f, 0.4f, 0.1f), c.seed + 12)), 3.0f), 9.0f + 6.0f * c.k[0]};
 }
 
 // q = position relative to the form's origin (middle of its floor), turned into its own axes: x along, z across.
@@ -98,13 +104,17 @@ static Field formAt(const CaveForm& c, dvec3 p) {
     case T::Canyon: { // deep meandering cleft with ledges; rock bridges cross it
         const float x = q.x / a;
         if (std::abs(x) >= 1.0f) break;
-        const float mid = 2.6f * w * meander(q.x, 0.007f, s + 11);
+        const float mid = canyonMid(c, q.x);
         const float t = q.y / h, u = q.z - mid;
-        const float top = h * (0.75f + 0.25f * valueNoise3(vec3(q.x * 0.03f, 0.5f, 0.5f), s)) * std::sqrt(1.0f - x * x);
+        const float arch = valueNoise3(vec3(q.x * 0.03f, 0.5f, 0.5f), s);
+        const float top = c.deck > 0.0f ? h * (0.94f + 0.06f * arch) * std::pow(1.0f - x * x, 0.3f) : h * (0.75f + 0.25f * arch) * std::sqrt(1.0f - x * x);
         const float ledge = 0.22f * (fract(q.y / (55.0f + 40.0f * k[2]) + 0.35f * valueNoise3(vec3(q.x * 0.02f, 0.0f, u > 0 ? 9.0f : 0.0f), s)) - 0.4f);
-        const float half = w * ((c.stream ? 0.6f : 0.42f) + 0.75f * std::sin(std::clamp(t, 0.0f, 1.0f) * 2.4f) + ledge) * std::pow(1.0f - x * x, 0.4f);
+        const float natural = w * ((c.stream ? 0.6f : 0.42f) + 0.75f * std::sin(std::clamp(t, 0.0f, 1.0f) * 2.4f) + ledge) * std::pow(1.0f - x * x, 0.4f);
+        // Gorge of a bridge: narrow at the bottom, full width from well below the deck on, even walls beside it.
+        const float level = q.y / std::max(c.deck, 1.0f), plain = glm::smoothstep(90.0f, 260.0f, std::abs(q.x));
+        const float half = c.deck <= 0.0f ? natural : w * (0.5f + 0.5f * glm::smoothstep(0.0f, 0.55f, level) - 0.25f * glm::smoothstep(1.3f, 1.7f, level) + plain * (0.5f * ledge + 0.1f * valueNoise3(q * 0.012f, s + 9))) * std::pow(1.0f - x * x, 0.35f);
         const float floor = ground(q, 7.0f, s);
-        f.open(std::min({roughen(half - std::abs(u), 0.7f, q, s), q.y - floor, (top - q.y) * 0.6f}));
+        f.open(std::min({roughen(half - std::abs(u), c.deck > 0.0f ? 0.25f + 0.55f * plain : 0.7f, q, s), q.y - floor, (top - q.y) * 0.6f}));
         if (c.stream) { // bed of a river (D-H14), left out of the floor and tight towards caves below
             const Stream b = riverAt(c, q.x);
             const float side = std::abs(q.z - b.mid), bottom = b.floor - b.deep, bed = std::min(b.half - side, q.y - bottom);
@@ -114,6 +124,20 @@ static Field formAt(const CaveForm& c, dvec3 p) {
             f.rock(f.bank);
         } else
             slab(f, q.y, floor, half - std::abs(u));
+        if (c.deck > 0.0f) { // rock around what is built, a cave at both ends of the road
+            const float y = q.y - c.deck;
+            for (const dvec3* end : {&c.port, &c.to}) {
+                const vec3 e(*end - c.origin);
+                const float at = -e.x * c.dir.y + e.z * c.dir.x, t = q.z * (at > 0.0f ? 1.0f : -1.0f), stop = std::abs(at), ax = std::abs(q.x);
+                const float court = std::min({t - w - 6.0f, w + 100.0f - t, 96.0f - ax, 134.0f - y}), road = std::min({t - w - 60.0f, stop - 26.0f - t, 58.0f - ax, 82.0f - y});
+                f.bank = std::max(f.bank, std::min(std::max(court, road), y + 40.0f));
+                const float d = len2(q.x, t - stop);
+                f.open(std::min(roughen(36.0f - glm::length(vec3(q.x, 1.2f * std::max(y - 4.0f, 0.0f), t - stop)), 0.6f, q, s + 5), y));
+                f.rock(std::min({-y, y + SLAB, 50.0f - d}));
+            }
+            f.rock(f.bank);
+            break;
+        }
         const int bridges = 2 + static_cast<int>(k[3] * 3.99f);
         for (int i = 0; i < bridges; ++i) {
             const u64 b = hashCombine(s, 40 + i);
@@ -416,16 +440,19 @@ bool WorldGenerator::inLavaStream(const std::vector<const CaveForm*>& forms, dve
 }
 
 vec2 WorldGenerator::formField(const CaveForm* const* forms, size_t n, dvec3 p) const {
-    float air = NONE, solid = NONE, link = NONE, window = NONE, bank = NONE;
+    float air = NONE, solid = NONE, link = NONE, window = NONE, bank = NONE, gorge = NONE, path = NONE;
     for (size_t i = 0; i < n; ++i) {
         const CaveForm& c = *forms[i];
         if (p.x < c.lo.x || p.y < c.lo.y || p.z < c.lo.z || p.x > c.hi.x || p.y > c.hi.y || p.z > c.hi.z) continue;
         const Field f = formAt(c, p);
         const float near = std::max(1.0f - std::abs(air - f.air) / 16.0f, 0.0f); // neighbours melt into each other
-        air = std::max(air, f.air) + 4.0f * near * near, solid = std::max(solid, f.solid), bank = std::max(bank, f.bank);
-        if (c.type == T::Gallery || c.type == T::Spiral) link = std::max(link, f.air);
+        air = std::max(air, f.air) + 4.0f * near * near, bank = std::max(bank, f.bank);
+        if (c.type == T::Gallery || c.type == T::Spiral) link = std::max(link, f.air), path = std::max(path, f.solid);
+        else solid = std::max(solid, f.solid);
+        if (c.deck > 0.0f) gorge = f.air;
         if (c.type == T::Shaft && c.to.y != 0.0 && f.air > 0.0f) window = f.solid;
     }
+    solid = std::max(solid, std::min(path, -gorge)); // no causeways beside a bridge (D-H17)
     // In a cold window (D-H9) nothing cuts or blocks the ledge.
     if (window > NONE) return {std::clamp(air, -24.0f, 24.0f), std::clamp(window, -24.0f, 24.0f)};
     // Links stay open through pillars, walls and floors of what they join, but not through the banks of a river.
@@ -549,6 +576,9 @@ CaveForm WorldGenerator::buildForm(i64vec3 cell) const {
     c.lo = c.origin - dvec3(reach, low, reach);
     c.hi = c.origin + dvec3(reach, high, reach);
     c.links = kind.links;
+    std::vector<const Wonder*> wonders; // forms make room for them (D-H17)
+    wondersNear(c.lo, c.hi, wonders);
+    if (!wonders.empty()) return CaveForm{};
     for (int i = 0, side = beltSide(c.origin); i < 10; ++i) { // the crust under the lava belt stays closed (D-H9)
         const dvec2 q = dvec2(c.origin.x, c.origin.z) + (i < 2 ? dvec2(0.0) : dvec2(i & 2 ? reach : -reach, i & 4 ? reach : -reach));
         if (side == 0 || beltSide(dvec3(q.x, i & 1 ? c.hi.y : c.lo.y, q.y)) != side) return CaveForm{};
@@ -561,26 +591,30 @@ CaveForm WorldGenerator::buildForm(i64vec3 cell) const {
     }
     // Glowing sky (D-H7), with random numbers of its own: the shape does not depend on it.
     Rng skyRng(hashCombine(h, 0x5C1E));
-    if (skyRng.chance(pick->sky)) {
-        auto skyWeight = [&](const CaveSky& s) {
-            const auto it = s.biomes.find(biome);
-            return s.weight * (it != s.biomes.end() ? it->second : 1.0f);
-        };
-        float sum = 0.0f;
-        for (const CaveSky& s : caveSkies_) sum += skyWeight(s);
-        float r = skyRng.uniform() * sum;
-        for (const CaveSky& s : caveSkies_) {
-            const float w = skyWeight(s);
-            if (w <= 0.0f) continue;
-            c.sky = &s;
-            if (r < w) break;
-            r -= w;
-        }
-    }
+    if (skyRng.chance(pick->sky)) c.sky = pickSky(biome, skyRng);
     // Where galleries arrive: just above the middle of the floor.
     c.port = c.origin + dvec3(0.0, c.type == T::LavaTube ? 0.0 : c.type == T::Keyhole ? c.h - 0.6 * c.w : 5.0, 0.0);
     if (c.type == T::Helix) c.port += dvec3(c.dir.x * c.a, 0.0, c.dir.y * c.a);
     return c;
+}
+
+const CaveSky* WorldGenerator::pickSky(int biome, Rng& rng) const {
+    auto weight = [&](const CaveSky& s) {
+        const auto it = s.biomes.find(biome);
+        return s.weight * (it != s.biomes.end() ? it->second : 1.0f);
+    };
+    float sum = 0.0f;
+    for (const CaveSky& s : caveSkies_) sum += weight(s);
+    float r = rng.uniform() * sum;
+    const CaveSky* sky = nullptr;
+    for (const CaveSky& s : caveSkies_) {
+        const float w = weight(s);
+        if (w <= 0.0f) continue;
+        sky = &s;
+        if (r < w) break;
+        r -= w;
+    }
+    return sky;
 }
 
 const CaveFeature* WorldGenerator::skyGrowth(const std::vector<const CaveForm*>& forms, int g, dvec3 p, float roll) const {
@@ -706,7 +740,7 @@ dvec3 WorldGenerator::netNode(i64vec3 cell) const {
         std::vector<const CaveForm*> forms;
         placedForms(lo, hi, forms);
         for (const CaveForm* f : forms) { // both ends of a cold window (D-H9)
-            if (f->type != T::Shaft || f->to.y == 0.0) continue;
+            if ((f->type != T::Shaft && f->deck <= 0.0f) || f->to.y == 0.0) continue; // and of a bridge (D-H17)
             for (const dvec3& end : {f->port, f->to})
                 if (glm::all(glm::greaterThanEqual(end, lo)) && glm::all(glm::lessThan(end, hi))) node = end;
         }
@@ -742,15 +776,24 @@ const std::vector<CaveForm>& WorldGenerator::netLinks(i64vec3 cell) const {
     const dvec3 a = netNode(cell);
     if (!std::isnan(a.y)) {
         const i64vec3 steps[3] = {{1, 0, 0}, {0, 0, 1}, {0, 1, 0}};
+        std::vector<const Wonder*> wonders; // wide passages always lead to the ends of a bridge (D-H17), none from one to the other
+        wondersNear(a - netSize_ * 2.0, a + netSize_ * 2.0, wonders);
+        auto wonderEnd = [&](dvec3 p) {
+            const auto it = std::find_if(wonders.begin(), wonders.end(), [&](const Wonder* w) { return p == w->form->port || p == w->form->to; });
+            return it != wonders.end() ? *it : nullptr;
+        };
         for (int i = 0; i < 3; ++i) {
             Rng rng(hash3(cell.x, cell.y, cell.z, 0x4E71 + i));
-            if (!rng.chance(i == 2 ? netChance_.y : netChance_.x)) continue;
+            const bool chosen = rng.chance(i == 2 ? netChance_.y : netChance_.x);
+            if (!chosen && wonders.empty()) continue;
             const dvec3 b = netNode(cell + steps[i]);
-            if (std::isnan(b.y)) continue;
+            const Wonder *atA = wonderEnd(a), *atB = wonderEnd(b);
+            const bool road = i < 2 && (atA || atB);
+            if (std::isnan(b.y) || !(chosen || road) || (atA && atA == atB)) continue;
             std::vector<const CaveForm*> forms;
             placedForms(glm::min(a, b) - 60.0, glm::max(a, b) + 60.0, forms);
             CaveForm link;
-            if (buildLink(a, b, i == 2, netWidth_, vec2(30.0f, 52.0f), forms, rng.next(), link)) out->push_back(link);
+            if (buildLink(a, b, i == 2, road ? vec2(17.0f, 23.0f) : netWidth_, vec2(30.0f, 52.0f), forms, rng.next(), link)) out->push_back(link);
         }
     }
     std::lock_guard lock(formMutex_);
@@ -827,6 +870,11 @@ void WorldGenerator::placedForms(dvec3 lo, dvec3 hi, std::vector<const CaveForm*
     gather(formMutex_, forms_, i64vec3(glm::floor(lo / formSize_)) - i64vec3(2), i64vec3(glm::floor(hi / formSize_)) + i64vec3(1), lo, hi, cellKey,
            [&](i64vec3 c) -> const std::vector<CaveForm>& { return cellForms(c); }, out);
     windowsNear(lo, hi, out);
+    std::vector<const Wonder*> wonders;
+    wondersNear(lo, hi, wonders);
+    if (wonders.empty()) return;
+    for (const Wonder* w : wonders) out.push_back(w->form);
+    std::sort(out.begin(), out.end(), [](const CaveForm* a, const CaveForm* b) { return a->seed < b->seed; });
 }
 
 void WorldGenerator::formsNear(dvec3 lo, dvec3 hi, std::vector<const CaveForm*>& out) const {
