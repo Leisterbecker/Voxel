@@ -82,7 +82,7 @@
     {"name":"waldsee","pos": [-4292.0, 295.7, 903.0],"look":[-30, -42],"hour":12.0,"note":"Waldsee: Teichrosen, Wasserpest, Schlamm mit Laub (D-U3)"},
     {"name":"flussgrund","pos": [16.0, 315.2, 0.0],"look":[90, -30],"hour":12.0,"note":"Fluss mit Hahnenfuß, Muscheln, Kieseln (D-U3, D-U4)"},
     {"name":"unter_wasser","pos": [1998.0, 304.8, -2536.0],"look":[40, -10],"hour":12.0,"note":"Unter Wasser im klaren See: Laichkraut, Armleuchteralgen (D-U4)"},
-    {"name":"moorsee","pos": [-8195.0, 295.3, 2093.0],"look":[-80, -35],"hour":12.0,"note":"Moorsee: Torf, Hornkraut, Krebsschere, Teichrosen (D-U3)"},
+    {"name":"moorsee","pos": [-13800.0, 341.8, -7600.0],"look":[-80, -35],"hour":12.0,"note":"Moorsee: Torf, Hornkraut, Krebsschere, Teichrosen (D-U3)"},
     {"name":"felsriff","pos": [12300.0, -6.0, 4000.0],"look":[90, -15],"hour":12.0,"note":"Felsriff mit Tang und Riesentang (D-U5)"},
     {"name":"seegraswiese","pos": [12700.0, -8.0, 4000.0],"look":[90, -15],"hour":12.0,"note":"Sandgrund mit Rippeln (D-U5)"},
     {"name":"muschelbank","pos": [13350.0, -9.0, 4000.0],"look":[90, -15],"hour":12.0,"note":"Mischgrund mit Miesmuschelbänken (D-U5)"},
@@ -104,7 +104,7 @@
     {"name": "vulkan", "pos": [6300.0, 1056.6, -34600.0], "look": [45, -4], "hour": 12.5, "note": "Bewaldeter Vulkankegel, 35 km noerdlich (D-G33)"},
     {"name": "basaltsaeulen", "pos": [8900.0, 590.4, -8862.1], "look": [36, -46.8], "hour": 12.5, "note": "Basaltsaeulen, 12,5 km nordoestlich (D-G33)"},
     {"name":"saumriff","pos": [316500.0, 20.0, 592500.0],"look":[90, -35],"hour":12.0,"note":"Saumriff mit Riffdach, Riffkante und Sandrinnen, warmes Meer 730 km SO (D-U7)"},
-    {"name":"lagune","pos": [315810.0, -0.9, 588000.0],"look":[90, -15],"hour":12.0,"note":"Lagune mit Korallensand und Seegras (D-U7)"},
+    {"name":"lagune","pos": [315810.0, -2.2, 588000.0],"look":[90, -15],"hour":12.0,"note":"Lagune mit Korallensand und Seegras (D-U7)"},
     {"name":"korallengarten","pos": [318900.0, -10.0, 588000.0],"look":[90, -12],"hour":12.0,"note":"Korallengarten mit Fleckenriffen (D-U7)"},
     {"name":"riffgrotte","pos": [317748.0, -7.5, 586616.0],"look":[-90, -6],"hour":12.0,"note":"Riffgrotte im Korallengarten (D-U7)"},
     {"name":"gezeitenbank","pos": [26117.0, -13.0, 577533.0],"look":[90, -4],"hour":12.0,"note":"Versunkener Portalschrein der Gezeitenbank, 578 km S (D-U9)"},
@@ -134,6 +134,13 @@
     {"name": "leuchtpilze", "pos": [-147.5, 319.7, -225.5], "look": [45, -20], "hour": 23.0, "note": "Leuchtpilze am Totholz im Fichtenwald, nachts ansehen (D-W33)"},
     {"name": "bergwerk", "pos": [1862.64, 659.55, 1010.45], "look": [-154.0, -6], "hour": 12.0, "note": "Haspelkammer eines Eisenbergwerks, 2,1 km suedoestlich (D-H15)"},
     {"name": "bergwerk_abgesoffen", "pos": [3975.8, 346.3, -4125.2], "look": [24, -32], "hour": 12.0, "note": "Treppengang ins Wasser (D-H15)"},
-    {"name": "bergwerk_durchschlag", "pos": [3003.73, 721.15, 786.39], "look": [63.0, -6], "hour": 12.0, "note": "Strecke bricht in eine Naturhoehle durch (D-H15)"}
+    {"name": "bergwerk_durchschlag", "pos": [3003.73, 721.15, 786.39], "look": [63.0, -6], "hour": 12.0, "note": "Strecke bricht in eine Naturhoehle durch (D-H15)"},
+    {"name": "startschrein", "pos": [424.0, 352.5, 464.0], "look": [103, -6], "hour": 10.0, "note": "Portalschrein nahe dem Start, Tor in den Norden (D-G39)"},
+    {"name": "nordschrein", "pos": [-84456.9, 412.4, -215972.4], "look": [-63, 0], "hour": 10.0, "note": "Portalschrein im Schnee, 232 km nordwestlich (D-G39)"},
+    {"name": "wuestenschrein", "pos": [-1530899.5, 77.4, -1174616.1], "look": [-153, 0], "hour": 10.0, "note": "Portalschrein mit Obelisken in der Wueste (D-G39)"},
+    {"name": "dschungelschrein", "pos": [-2041643.1, 508.1, 989096.9], "look": [-153, 0], "hour": 10.0, "note": "Portalschrein auf der Stufenpyramide im Regenwald (D-G39)"},
+    {"name": "portalstein", "pos": [872.6, 340.5, 817.8], "look": [127, -8], "hour": 10.0, "note": "Fundort eines Portalsteins: der Runenstein aus Schiefer weist in den Norden (D-G39)"},
+    {"name": "zwergenbruecke", "pos": [738.6, 300.55, -1053.3], "look": [-86.6, -4.8], "hour": 12.0, "note": "Zwergenbruecke Narruk von der Seite, in der Schlucht fliegend (D-H17)"},
+    {"name": "zwergentor", "pos": [707.9, 303.65, -1059.3], "look": [2.4, 5.5], "hour": 12.0, "note": "Zwergenbruecke Narruk: Blick auf das Tor (D-H17)"}
   ]
 }

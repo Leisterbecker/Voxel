@@ -31,6 +31,7 @@ struct ShrineSite {
     float yaw = 0.0f;        // the side travellers step out to (radians, 0 = -z, like Transform::yaw)
     dvec3 exit{0};           // feet position of arriving travellers, kept free by the placement
     int sockets = 2;         // 1–3
+    std::vector<dvec3> socketPos; // where the stones rest in shrines drawn by the world (one per socket)
     std::string link;        // name of the fixed connection ("" = none)
     bool primal = false;     // the fixed link works without visiting the target (start <-> north)
     bool reachable = true;   // false: under water/behind something that needs a later skill (shown, not awakened)

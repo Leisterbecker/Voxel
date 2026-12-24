@@ -272,6 +272,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [ ] Meer und Küste
     - [x] Schelf, Steilküsten, Dünen, Watt, Schären, Strand je Gestein (D-G34)
     - [x] Neue Planetenkarte: mehr Land, Binnengebirge mit Vorland, Archipele, Karibik, Fjorde, hohe Klippen, neues Klima (D-G38, Wunsch des Nutzers)
+    - [x] Portalschreine an Land: Verteilung, Urpaar, Partner, Kette der Steine, sechs Bauarten nach Klima (D-G39)
     - [ ] Große Ströme, Flussdeltas und Trichtermündungen
     - [x] Start an der Küste: 13 km bis zum Meer (seit D-G38), Mittelgebirge und Seen in der Nähe (D-G29)
 - [ ] Klimabiome mit eigener Vegetation (Wunsch des Nutzers)
@@ -396,8 +397,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Alle Spielertasten als Aktionen je Spielerentität nach `input.json`, Gamepad (SDL3) (D-P7, D28)
 - [x] Portalschreine, Teil player (D-P5): Netz (Erwecken zu Fuß, Urpaar, Sockel, beidseitige Verbindungen), Menü mit
       Zielen und Steinen, lose Steine aufheben, Kompass im Inventar, Reise mit Blende und Nachladen; Platzhalter `shrine test`
-- [ ] Portalschreine: echte Schreine und Steinfundorte von worldgen/caves/underwater über `ShrineSource`; Warp und
-      Portalblick (rendering), Klang (sound), Mitreisende (creatures), Karte (tools); Speichern
+- [x] Portalschreine: echte Schreine und Steinfundorte an Land (D-G39) und unter Wasser (D-U9) über `ShrineSource`
+- [ ] Portalschreine: Schreine und Steine in Höhlen (caves); Klang (sound), Mitreisende (creatures), Karte (tools); Speichern
 - [x] Klettern an Wänden (Ausdauer) und Leitern (Material `ladder`), Fähigkeit Klettern (D-P9)
 - [ ] Leitern bauen, Kletteranimation
 - [ ] Aussehen anpassen (Farben, Haare, Kleidung), Varianten für NPCs
@@ -434,7 +435,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Spuren und kleine Orte: Lager, letzte Rast, Höhlenmalerei, Fossilien, Wegzeichen … (D-H13, Wunsch des Nutzers)
 - [x] Untergrundseen und Höhlenflüsse mit Inseln, Wasserfällen, Eisseen und Spiegelung (D-H14, Wunsch des Nutzers)
 - [x] Bergwerke hinter den alten Stollen: Sohlen, Schacht, Erzadern, drei Zustände (D-H15, Wunsch des Nutzers)
-- [ ] Orte und Bauwerke unter der Erde: Orte, Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
+- [x] Erstes Wunder: Zwergenbrücke über eine Schlucht mit Tor, Wächtern und Pfeilerhalle (D-H17, Wunsch des Nutzers)
+- [ ] Orte und Bauwerke unter der Erde: Orte, weitere Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)
 - [x] E0: Unterwassercode und -daten in eigene Dateien (`Underwater.cpp`, `assets/underwater.json`, D-U1), bitgleich

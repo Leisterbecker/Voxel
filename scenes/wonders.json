@@ -1,0 +1,19 @@
+{
+ "//": "Zwergenbruecken (D-H17): Bramthal (beschaedigt, Fluss), Narruk (heil, trocken) und Gundandur. Klein genug fuer: --settings scenes/headless_caves.json (kleinere Gitter zeigen hinter 40-80 m schwarzen Ersatzfels)",
+ "size": [960, 540],
+ "defaults": { "hour": 12, "debugView": 0 },
+ "shots": [
+  {"name": "bramthal_strasse", "pos": [-523.2, 387.25, 992.0], "look": [-90.0, 0.6]},
+  {"name": "bramthal_bruecke", "pos": [-533.5, 387.25, 991.5], "look": [-90.9, 2.3]},
+  {"name": "bramthal_seite", "pos": [-549.81, 385.05, 958.68], "look": [-176.4, -4.3]},
+  {"name": "bramthal_tor", "pos": [-556.76, 388.15, 992.7], "look": [-87.8, 5.1]},
+  {"name": "bramthal_halle", "pos": [-575.8, 387.25, 992.6], "look": [-88.1, 2.2]},
+  {"name": "narruk_seite", "pos": [738.6, 300.55, -1053.3], "look": [-86.6, -4.8]},
+  {"name": "narruk_tor", "pos": [707.9, 303.65, -1059.3], "look": [2.4, 5.5]},
+  {"name": "gundandur_bruecke", "pos": [532.5, 529.85, 2211.0], "look": [89.0, 2.5]},
+  {"name": "gundandur_seite", "pos": [547.71, 527.65, 2241.55], "look": [3.5, -4.6]},
+  {"name": "bramthal_waechter", "pos": [-568.0, 387.3, 991.6], "look": [-33.1, 24.1]},
+  {"name": "narruk_waechter", "pos": [709.4, 302.8, -1069.0], "look": [56.9, 24.1]},
+  {"name": "narruk_unten", "pos": [740.0, 265.05, -1053.0], "look": [-86.2, 46.8]}
+ ]
+}
