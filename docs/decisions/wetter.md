@@ -785,3 +785,20 @@ Von oben war jedes Wasser ein glatter Spiegel, bei Flaute wie im Sturm. Kleine W
 - **Geprüft** (lavapipe): Meer bei x = 14900, z = 9000 mit 0,2 bis 19 m/s und im Gewitter, Riesensee, Trogsee, klarer See, Altwasser; `dorf`, `turm`,
   `abend` und das Meer mit `waves.strength 0` gegen `main` gleich; Validierung ohne Meldungen. Kosten: Sturm auf dem Meer nicht messbar
   (473 zu 472 ms je Bild, 640 × 360), Trogsee mit gespiegeltem Ufer 1060 → 1105 ms (960 × 540), beides auf der CPU. Auf echter GPU offen.
+
+## D-W41 – Nachthimmel: Milchstraße, Mondphasen, Sternschnuppen
+Die Sterne waren gleichmäßig verstreut, der Mond jede Nacht fast voll, und durch seine dunkle Seite schienen Sterne.
+- **Sterne** (`shaders/nightsky.glsl`): drei Lagen (viele schwache, mittlere, gut zweihundert helle am ganzen Himmel, die man wiederfindet), Farben nach Hitze, Flackern
+  stärker am Horizont. Nie feiner als ein Bildpunkt, sonst flimmern sie. Sie drehen sich auch einmal im Jahr: Jede Jahreszeit hat eigene Sterne.
+- **Milchstraße**: Band um eine Ebene, 63° gegen den Himmelsäquator geneigt, mit hellem Zentrum, dunklen Staubbahnen und dichteren Sternen.
+- **Mond nach dem Kalender** (`engine/world/NightSky.*`): 8 Tage von Neumond zu Neumond, fünf Umläufe im Spieljahr, am Starttag fast voll. In
+  Skripten bleibt die feste Phase wie bei den Jahreszeiten. Vollmond überstrahlt schwache Sterne; die dunkle Seite der Sichel zeigt Erdschein.
+- **Neumond ist dunkel, aber nicht schwarz**: `starlight` hebt nur das Licht am Boden an, nicht den Himmel; Wolken nehmen es. Wer hellere Nächte
+  will, setzt `sky.starlight` höher.
+- **Sternschnuppen**: je Nacht (acht Minuten) etwa sechs, dazu drei Ströme im Jahr mit bis zu gut achtzig in der besten Nacht. Ihre Bahnen
+  zeigen von einem Punkt am Sternhimmel weg, der sich mitdreht. Höchstens eine zugleich, sie wirft kein Licht.
+- **Ruhiges Wasser** spiegelt Sterne und Milchstraße (`waterStars` in `waves.glsl`, für `raymarch.comp` und `farfield.comp`).
+- Befehl `night [meteor [hold]]`, Variablen `sky.moonPhase|milkyWay|starlight|meteors`, Parameter `atmosphere.json` → `nightSky`.
+- **Geprüft** (lavapipe): Meer und Turmwiese um Mitternacht bei Neumond, Sichel und Vollmond; Mondkalender und Sternschnuppen über 200 Nächte
+  gerechnet; `dorf`, `turm`, `abend`, Meer am Tag gegen `main` gleich; Validierung ohne Meldungen. Kosten bei Nacht 500 → 518 ms je Bild (640 × 360,
+  halbes Bild Wasser, auf der CPU). Auf echter GPU offen.

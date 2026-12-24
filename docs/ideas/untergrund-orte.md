@@ -52,7 +52,7 @@ Spuren von Wesen, einmalige Orte, an die man sich erinnert, und stehendes Wasser
 7. **Kathedrale der Fledermäuse**: Säulenhalle mit Lichtschacht, mittags fällt ein Strahl auf den Altarstein.
 8. **Stadt der Pilzleute**: Häuser in Riesenpilzen, Hängebrücken, Laternen, alles menschenleer und doch gepflegt.
 9. **Der Brunnen ohne Boden**: gemauerter Rand um einen Schacht, tief unten ein Licht.
-10. **Spiegelsee**: vollkommen stiller See unter einem Kristallhimmel, eine Insel mit einem einzigen weißen Baum.
+10. **Spiegelsee** (gebaut, D-H19): vollkommen stiller See unter einem Kristallhimmel, eine Insel mit einem einzigen weißen Baum.
 
 ## D. Wasser unter der Erde (Natur, trägt viele Orte)
 

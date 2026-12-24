@@ -113,6 +113,7 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       Sommerhitze: Luftflimmern, Hitzedunst, Staubwirbel (D-W38).
       Nach dem Regen: Nachtropfen, Dampf, fleckweises Trocknen (D-W39).
       Seegang: Wellen nach Wind und freier Wasserstrecke, Böenflecken, Schaumkronen (D-W40).
+      Nachthimmel: Milchstraße, Mondphasen nach dem Kalender, Sternschnuppen (D-W41).
 - [x] Laub und Laubfarben nach der Phänologie je Höhe statt einer Jahresphase (D-R13, nach D-W17).
 - [x] Gras nach der Phänologie: Frühjahrsgrün mit dem Austrieb, braun in Winterruhe und Trockenheit (D-R14).
 Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen, Messung auf der RTX, Bloom.
@@ -446,6 +447,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Bergwerke hinter den alten Stollen: Sohlen, Schacht, Erzadern, drei Zustände (D-H15, Wunsch des Nutzers)
 - [x] Erstes Wunder: Zwergenbrücke über eine Schlucht mit Tor, Wächtern und Pfeilerhalle (D-H17, Wunsch des Nutzers)
 - [x] Zweites Wunder: Wurzelherz, Wurzelstock mit Leuchtsaft und Herzkammer in einer Kuppelhalle (D-H18, Wunsch des Nutzers)
+- [x] Drittes Wunder: Spiegelsee, stiller See unter leuchtendem Himmel mit weißem Baum auf einer Insel (D-H19, Wunsch des Nutzers)
 - [ ] Orte und Bauwerke unter der Erde: Orte, weitere Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)

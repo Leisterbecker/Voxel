@@ -12,6 +12,7 @@
 #include "world/Phenology.hpp"
 #include "world/Wind.hpp"
 #include "world/Heat.hpp"
+#include "world/NightSky.hpp"
 #include "world/Aurora.hpp"
 #include "world/Frost.hpp"
 
@@ -148,6 +149,10 @@ struct AtmosphereUniforms {
     vec4 devilColor; // rgb: dust (linear)
     // After the rain (D-W39), shaders/afterrain.glsl.
     vec4 after;      // x: water dripping from crowns and eaves 0.., y: 1 = the ground dries in patches, z: damp ground under crowns 0..1, w: steam 0..
+    // Night sky (D-W41), shaders/nightsky.glsl.
+    vec4 nightLook;  // x: brightness of the Milky Way, y: starlight on the ground, z: what the moonlight leaves of faint stars 0..1
+    vec4 meteorFrom; // shooting star: xyz: direction where it lights up, w: way of its head 0..1, up to 2: its train fades
+    vec4 meteorTo;   // xyz: direction where it ends, w: brightness (0 = none)
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -336,7 +341,7 @@ public:
     // Sun and moon direction at `hour` (x east, y up, -z north).
     vec3 sunDirection(float hour) const;
     vec3 moonDirection(float hour) const;
-    float moonPhase = 0.42f; // 0 new moon, 0.5 full moon (editable in the debug UI)
+    float moonPhase = 0.42f; // 0 new moon, 0.5 full moon (setMoonTime)
     float lightning() const { return flash_; }
     const LightningStrike& strike() const { return strike_; }
     const WindField& wind() const { return wind_; }
@@ -349,6 +354,14 @@ public:
         Heat::Devil devil;
     } heat;
     vec4 after{0.0f}; // after the rain (D-W39), filled by the game from world/AfterRain: drops, drying, damp under crowns, steam
+    NightSkyParams nightSky; // D-W41
+    float moonOverride = -1.0f; // fixed phase of the moon, < 0 = by the calendar
+    // Game time (hours) for the moon; `calendar` false (scripts, screenshots): it keeps the phase of the config.
+    void setMoonTime(double hours, bool calendar) {
+        moonPhase = moonOverride >= 0.0f ? moonOverride : calendar ? nightSky.moonPhase(moonStart_, hours) : moonStart_;
+    }
+    Meteors& meteors() { return meteors_; }
+    float nightDarkness(float hour) const; // 0..1
     float meadow = 0.0f; // 0..1 open grassland around the observer
     bool underground = false; // the observer is in a cave: no leaves (D-W36)
     float snowDriftStrength = 1.0f; // blowing snow in strong wind (D-W34), 0 = off
@@ -409,6 +422,10 @@ private:
     PhenologyProfile pheno_;
     FrostProfile frost_;
     double auroraHours_ = 0.0;
+    float moonStart_ = 0.42f; // phase at the start of the game
+    Meteors meteors_;
+    vec3 starPole() const;
+    float starTurn(float hour) const; // rad
     float auroraLatitude_ = 1e9f; // degrees; follows the place smoothly (the climate is sampled every 20 km)
     PhenologyParams phenoParams_;
     float drought_ = 0.0f;

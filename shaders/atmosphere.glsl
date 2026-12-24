@@ -115,6 +115,10 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 devilColor; // rgb: dust (linear)
     // After the rain (D-W39), see afterrain.glsl.
     vec4 after;      // x: water dripping from crowns and eaves 0.., y: 1 = the ground dries in patches, z: damp ground under crowns 0..1, w: steam 0..
+    // Night sky (D-W41), see nightsky.glsl.
+    vec4 nightLook;  // x: brightness of the Milky Way, y: starlight on the ground, z: what the moonlight leaves of faint stars 0..1
+    vec4 meteorFrom; // shooting star: xyz: direction where it lights up, w: way of its head 0..1, up to 2: its train fades
+    vec4 meteorTo;   // xyz: direction where it ends, w: brightness (0 = none)
 } A;
 const int FRONT_SIZE = 64; // FrontProfile::SIZE
 const int PHENO_BANDS = 8; // PhenologyProfile::SIZE
@@ -728,49 +732,7 @@ vec4 cloudsAlong(vec3 rd, vec3 camWorld, int octaves) {
 // Sun, moon, stars
 // ---------------------------------------------------------------------------------------
 
-vec3 rotateAxis(vec3 v, vec3 axis, float angle) {
-    float c = cos(angle), s = sin(angle);
-    return v * c + cross(axis, v) * s + axis * dot(axis, v) * (1.0 - c);
-}
-
-vec3 starField(vec3 rd) {
-    vec3 d = rotateAxis(rd, A.starAxis.xyz, A.starAxis.w);
-    const float N = 150.0;
-    ivec3 cell = ivec3(floor(d * N));
-    uint h = hash3i(cell + ivec3(4099));
-    if ((h & 0xFFu) > 14u) return vec3(0.0); // ~6 % of the cells hold a star
-    vec3 jitter = vec3(float((h >> 8) & 0xFFu), float((h >> 16) & 0xFFu), float(h >> 24)) / 255.0;
-    vec3 sd = normalize(vec3(cell) + 0.15 + 0.7 * jitter);
-    float c = dot(d, sd);
-    if (c < 0.99999) return vec3(0.0);
-    float ang2 = 2.0 * (1.0 - c); // squared angle
-    const float size = 0.0011;
-    float r = hashF(cell + ivec3(7, 1, 3));
-    float brightness = 0.08 + 3.0 * pow(r, 5.0);
-    float twinkle = 0.75 + 0.25 * sin(A.cloudType.w * (2.0 + r * 5.0) + r * 40.0);
-    vec3 tint = mix(vec3(1.0, 0.82, 0.65), vec3(0.75, 0.85, 1.0), hashF(cell + ivec3(3, 9, 2)));
-    return tint * brightness * twinkle * exp(-ang2 / (size * size));
-}
-
-// Moon disc with phase (lit from the sun direction) and a simple pattern of maria.
-vec3 moonDisc(vec3 rd) {
-    vec3 m = A.moonDir.xyz;
-    float rad = A.moonIlluminance.w;
-    float c = dot(rd, m);
-    if (c < cos(rad * 1.02)) return vec3(0.0);
-    vec3 t, b;
-    atmoBasis(m, t, b);
-    vec2 q = vec2(dot(rd, t), dot(rd, b)) / rad;
-    float q2 = dot(q, q);
-    float edge = 1.0 - smoothstep(0.92, 1.0, q2);
-    if (edge <= 0.0) return vec3(0.0);
-    vec3 n = q.x * t + q.y * b - sqrt(max(1.0 - q2, 0.0)) * m; // sphere normal facing the viewer
-    float lit = smoothstep(-0.05, 0.15, dot(n, A.sunDir.xyz));
-    float maria = 0.62 + 0.38 * smoothstep(0.35, 0.65, fbm2(q * 2.2 + 3.7, 3));
-    vec3 radiance = A.moonIlluminance.rgb * maria * (lit * 22.0 + 0.15); // + faint earthshine
-    return radiance * edge;
-}
-
+#include "nightsky.glsl"
 #include "aurora.glsl"
 
 // ---------------------------------------------------------------------------------------
@@ -892,8 +854,10 @@ vec3 skyColor(vec3 rd, float sunDisk) {
         float rad = A.sunDir.w;
         float disc = smoothstep(cos(rad), cos(rad * 0.8), sd);
         col += A.sunIlluminance.rgb * tv * disc * 25.0;
-        if (night > 0.0) col += (starField(rd) * A.storm.z * night + moonDisc(rd)) * tv;
+        if (night > 0.0) col += (starField(rd) * (A.storm.z * night * (1.0 - moonCovers(rd))) + moonDisc(rd) + shootingStar(rd) * night) * tv;
         else col += moonDisc(rd) * tv;
+    } else if (night > 0.0 && rd.y > 0.0) {
+        col += starGlow(rd) * (A.storm.z * night) * transmittanceToTop(cameraRadius(), rd.y);
     }
     if (night > 0.0 && A.aurora.y > 0.0)
         col += auroraLight(rd, sunDisk > 0.0 ? 18 : 5, sunDisk > 0.0 ? skyJitter : 0.5) * night * transmittanceToTop(cameraRadius(), max(rd.y, 0.0));
@@ -914,7 +878,7 @@ vec3 skyAmbient() {
     vec2 sh = normalize(s.xz + vec2(1e-4, 0.0));
     vec3 toward = normalize(vec3(sh.x, 0.15, sh.y)), away = normalize(vec3(-sh.x, 0.15, -sh.y));
     vec3 clear = skyViewRadiance(vec3(0.0, 1.0, 0.0)) * 0.5 + (skyViewRadiance(toward) + skyViewRadiance(away)) * 0.25;
-    clear += A.airglow.rgb + A.moonIlluminance.rgb * A.moonDir.w * max(A.moonDir.y, 0.0) * 0.02;
+    clear += starlight() + A.airglow.rgb + A.moonIlluminance.rgb * A.moonDir.w * max(A.moonDir.y, 0.0) * 0.02;
     float overcast = A.clouds.x * A.clouds.y;
     return mix(clear, cloudAmbient(), overcast * overcast) + LIGHTNING_COLOR * A.storm.y * 0.35;
 }

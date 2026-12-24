@@ -339,3 +339,19 @@ Der Wurzelstock eines uralten Baums füllt eine Kuppelhalle (`docs/ideas/untergr
 - **Licht**: drei neue Materialien `sap_gold`, `sap_teal`, `sap_rose` (Leuchtkraft 2–3, Schlieren laufen abwärts). Der Saft beleuchtet die Halle allein, ohne Kristallhimmel.
 - Werkzeug `rootcheck.cpp` (Liste, Weg von der Kammer bis in beide Gänge, Anschluss, Kameraplätze), Testszene `scenes/root_heart.json`, Bookmarks `wurzelherz`, `herzkammer`.
 - Offen: Zeichen an der Oberfläche über der Halle, Klang (Herzschlag, Tropfen), Beute, Bewohner.
+
+## D-H19 – Wunder: der Spiegelsee
+Ein vollkommen stiller See unter einem leuchtenden Himmel, auf seiner Insel ein einziger weißer Baum (`docs/ideas/untergrund-orte.md`, C10).
+Daten `caves.json` → `wonders.mirrorLake`, Code `engine/world/MirrorLake.cpp`.
+- **Ort**: weite, flache Halle (112–132 m Durchmesser, 36–42 m hoch), Ufer 115–170 m unter der Oberfläche, nicht in Eishöhlen. Zwei Gänge wie beim Wurzelherz.
+- **Häufigkeit**: `share` 0,55 der Zellen, die weder Brücke noch Wurzelherz haben: 15 Seen auf 169 km² um den Start. Brücken und Wurzelherzen bleiben, wo sie sind; der
+  Rest bleibt frei für weitere Wunder. `find`/`goto mirror_lake`, Kartensuche und `inspect` kennen ihn.
+- **Spiegelung**: ohne Änderung am Renderer. Wasser unter Tage hat keine Wellen und spiegelt, was selbst leuchtet, und das Laternenlicht (D-H14). Deshalb ist der Himmel
+  (D-H7) hier immer an, und Laub und Rinde leuchten schwach. Mit mehr Leuchtkraft (Laub 1,0) wurde der Baum zu einer weißen Fläche ohne Form.
+- **Dichtes Becken** (`CaveForm::Type::LakeHall`, `mirrorLakeFloor`): Grund und Rand zählen als `bank`, kein Gang schneidet sie an. Das Höhlenraster ist gröber als die
+  Uferlinie; beim Zeichnen werden die Lücken geschlossen. Der Spiegel liegt auf einem Vielfachen von vier Voxeln und ist so in allen Ebenen gleich hoch.
+- **Ufer**: ein heller Sintersaum ohne Tropfsteine und Pflanzen, sonst verstellen sie den Blick aufs Wasser. Trittsteine führen im Bogen vom Eingang (−x) zur Insel.
+- **Baum**: 16–18 m hoch, Stamm, acht Äste, 41 Laubballen und hängende Blattschnüre; Wurzeln laufen über die Insel ins Wasser, einzelne Blätter treiben darauf.
+  Gleiche Technik wie die Wurzeln in D-H18. Neue Materialien `moon_bark`, `moon_leaf`, `moon_leaf_dim`, `moon_petal`.
+- Werkzeug `lakewonder.cpp` (Liste, Dichtheit, Weg von der Insel in beide Gänge, Kameraplätze), Testszene `scenes/mirror_lake.json`, Bookmarks `spiegelsee`, `weisser_baum`.
+- Offen: Klang, Boot, Tiere im Wasser; dunkler Fels spiegelt sich nicht. Auf echter GPU nicht gemessen.
