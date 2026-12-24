@@ -2819,11 +2819,12 @@
   "temperatureWithoutPlanet": 10,
   "ridgeKm": 40,
   "canyons": {
-   "//": "Unterseeische Canyons (D-U14): Täler im Kontinentalhang, die hangabwärts laufen (Richtung = Gefälle des Küstenabstands der Planetenkarte). depth = Grundtiefe der Köpfe und Mündungen (m), fade = Ein- und Ausblenden darunter bzw. darüber, cut = tiefster Einschnitt (m), spacing = Rauschmaßstab quer zum Hang (≈ Abstand der Canyons, m), stretch = so viel länger hangabwärts, width = halbe Breite am Rand (m), floor = flacher Talboden als Anteil davon, meander = seitliches Schwingen (m), share = Anteil der Hänge mit Canyons (Flecken von regionScale m), minCoastKm = nicht in Fjorden und Meeresstraßen. gullies = feinere, flache Rinnen am oberen Hang bis foot m Grundtiefe.",
+   "//": "Unterseeische Canyons (D-U14): Täler im Kontinentalhang, die hangabwärts laufen (Richtung = Gefälle des Küstenabstands der Planetenkarte). depth = Grundtiefe der Köpfe und Mündungen (m), fade = Ein- und Ausblenden darunter bzw. darüber, cut = tiefster Einschnitt (m), spacing = Rauschmaßstab quer zum Hang (≈ Abstand der Canyons, m), stretch = so viel länger hangabwärts, width = halbe Breite am Rand (m), floor = flacher Talboden als Anteil davon, meander = seitliches Schwingen (m), share = Anteil der Hänge mit Canyons (Flecken von regionScale m), minCoastKm = nicht in Fjorden und Meeresstraßen, maxCoastKm = nur am Hang vor einer Küste (ab 75 % ausgeblendet), nie auf Seebergen (D-U15). gullies = feinere, flache Rinnen am oberen Hang bis foot m Grundtiefe.",
    "enabled": true,
    "depth": [140, 2600],
    "fade": [250, 600],
    "minCoastKm": 8,
+   "maxCoastKm": 120,
    "share": 0.65,
    "regionScale": 120000,
    "spacing": 14000,
@@ -2834,6 +2835,19 @@
    "meander": 900,
    "meanderScale": 7000,
    "gullies": { "cut": 50, "spacing": 3000, "width": 250, "foot": 900 }
+  },
+  "seamounts": {
+   "//": "Feinform der Seeberge (D-U15) auf den untermeerischen Gipfeln der Planetenkarte: wo die Planetenhöhe über jedem Punkt eines Rings (ringKm) liegt, um rise m (Maske 0..1). depth = Feinform ab dieser Grundtiefe (m, eingeblendet). gullies = Erosionsrinnen vom Gipfel abwärts (cut m tief, spacing, width m, stretch, floor wie bei den Canyons). cones = Nebenkegel in Zellen (cell m, chance), radius/height m, craters = Anteil mit Krater, craterDepth = Kratertiefe als Anteil der Höhe. guyots = Anteil (Flecken von scale m) mit abgetragenem flachem Gipfel in depth m, Kante edge m. rough = raue Lava (m, Maßstab roughScale m). Nicht in Inselnähe (minCoastKm).",
+   "enabled": true,
+   "ringKm": 25,
+   "rise": [100, 500],
+   "depth": [250, 400],
+   "minCoastKm": 12,
+   "gullies": { "cut": 70, "spacing": 2500, "width": 250, "stretch": 5, "floor": 0.25 },
+   "cones": { "cell": 2500, "chance": 0.35, "radius": [200, 600], "height": [50, 180], "craters": 0.4, "craterDepth": 0.35 },
+   "guyots": { "share": 0.4, "scale": 60000, "depth": [400, 1400], "edge": 30 },
+   "rough": 3,
+   "roughScale": 60
   }
  },
  "shrines": {

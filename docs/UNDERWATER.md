@@ -73,6 +73,8 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
 - D-U13: Treibeis auf polaren Meeren: Eisschollen-Felder und treibende Eisberge mit Kiel.
 - D-U14: Unterseeische Canyons im Kontinentalhang (hangabwärts vom Schelfrand bis ≈ 2600 m, 150–400 m tief), feine Rinnen
   am oberen Hang. Werkzeug `canyonmap.cpp`, Testszene `scenes/deep.json` (`canyon`).
+- D-U15: Feinform der Seeberge (Guyots, Rinnen, Nebenkegel mit Kratern, raue Lava); Canyons nur am Küstenhang. Werkzeug
+  `smscan.cpp`, Testszene `scenes/deep.json` (`seeberg`, `guyot`).
 
 ## Etappen (vom Nutzer gewählt, 22.12.)
 

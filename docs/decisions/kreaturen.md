@@ -352,3 +352,13 @@ führt. Die Thermik des Bussards wurde zu einer gemeinsamen Funktion, statt sie 
 von Flugsegmenten, sondern eine Bahn über der Zeit (Steigen, Schweben, gestufter Abstieg), weil Höhe und Dauer des Gesangs das Wesentliche sind;
 sein Ende richtet sich nach der Restdauer der Aktion, und andere Aktionen außer der Flucht warten, bis die Lerche unten ist.
 
+## D-C37 – Wandernde Rudel als Punkte auf einem groben Raster (mittlere Stufe von D10)
+Wölfe ziehen in Wirklichkeit Dutzende Kilometer, die Nahstufe kennt aber nur 24-m-Zellen um den Spieler. Statt jede Zelle einen Wolf würfeln
+zu lassen, gibt es Rudel auf einem 18-km-Raster, jedes ein leichter Datensatz: Revier, Punkt, nächster Wegpunkt. Fern rechnet ein Rudel nur
+eine Strecke je Bild; Wegpunkte entstehen aus dem Rudelschlüssel, darum braucht es keine gespeicherte Route, und dieselbe Familie erscheint
+bei jeder Begegnung. Nah wird der Punkt zu Tieren, und umgekehrt folgt der Punkt dann der Leitwölfin: Die vorhandene Utility-AI jagt, ruht und
+heult weiter, nur ihr Heim wird zum Wegpunkt und die Streif-Aktion zieht dorthin (`travel`). Ein Rudel braucht keine Voxel, so kann es auch
+hinter dem geladenen Bereich ziehen und heulen; das Gelände dafür kommt aus der Fernfeld-Abfrage, weil die volle Klimaabfrage für jede neue
+2-km-Kachel die Hydrologie rechnet (277 s im ersten Versuch). Weitere Arten bekommen dasselbe mit einem `pack`-Block (Hirschrudel, Zugvögel
+auf dem Zug), die ferne Stufe je Region (D10) bleibt offen.
+

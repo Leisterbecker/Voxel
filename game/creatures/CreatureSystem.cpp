@@ -110,6 +110,7 @@ void CreatureSystem::update(entt::registry& reg, const CreatureContext& frame) {
         return;
     }
     updatePopulation(reg, ctx);
+    updatePacks(reg, ctx);
     ensureNav(ctx);
     nav_->beginFrame(*ctx.world, ctx.time, 3.0);
     pathBudget_ = pathRequestsPerFrame;
@@ -226,6 +227,8 @@ void CreatureSystem::updatePopulation(entt::registry& reg, const CreatureContext
     for (auto [e, cr, tr] : reg.view<Creature, Transform>().each()) {
         const double d = glm::length(dvec2(tr.position.x, tr.position.z) * toM - pm);
         const float small = cfg_.species[cr.species].spawnRadius;
+        // Animals of a roaming pack (D-C37) go when their pack says so.
+        if (cfg_.species[cr.species].pack.has && std::any_of(roaming_.begin(), roaming_.end(), [&](const Pack& p) { return p.present && p.id == cr.group; })) continue;
         if (d > ps.despawnRadius || (small > 0 && d > small * 1.4f + ps.cellSize)) far.push_back(e);
     }
     for (entt::entity e : far) reg.destroy(e);
@@ -335,7 +338,7 @@ void CreatureSystem::fillCell(entt::registry& reg, const CreatureContext& ctx, i
     const double areaHa = ps.cellSize * ps.cellSize / 10000.0;
     for (int si = 0; si < static_cast<int>(cfg_.species.size()); ++si) {
         const SpeciesDef& sp = cfg_.species[si];
-        if (layerOf(sp) != layer) continue;
+        if (layerOf(sp) != layer || sp.pack.has) continue; // packs place their animals themselves (D-C37)
         Rng rng(hashCombine(hash2(cell.x, cell.y, seed_ ^ 0x5EED), static_cast<u64>(si)));
         auto randomPoint = [&] {
             return dvec3((cell.x + rng.uniform()) * ps.cellSize * toV, 0, (cell.y + rng.uniform()) * ps.cellSize * toV);

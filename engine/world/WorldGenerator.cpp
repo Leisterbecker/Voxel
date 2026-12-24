@@ -650,6 +650,23 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                     else d.structures.push_back(st.stonePlace);
                 }
                 (d.shrine == 1 ? portalShrines_.gatePoi : portalShrines_.stonePoi) = static_cast<int>(poiDefs_.size());
+            } else if (p.contains("span")) { // D-G40
+                const auto& sp = p["span"];
+                PoiDef::Span& o = d.span;
+                o.on = true, o.bridge = sp.value("over", std::string("valley")) == "river";
+                o.bay = std::round(sp.at("bay").get<double>() * toVox);
+                const auto pair = [&](const char* key) { return sp.contains(key) ? dvec2(sp[key][0].get<double>(), sp[key][1].get<double>()) : dvec2(0.0); };
+                o.bays = ivec2(pair("bays")), o.height = pair("height") * static_cast<double>(toVox), o.width = pair("width") * static_cast<double>(toVox);
+                for (const auto& b : sp.at("models")) { // by height, the shortest first
+                    o.bays_.push_back(structureIndex(b.at("bay").get<std::string>())), o.stumps.push_back(structureIndex(b.at("stump").get<std::string>()));
+                    o.heights.push_back(b.at("height").get<double>() * toVox);
+                }
+                if (sp.contains("ramp")) o.ramp = structureIndex(sp["ramp"].get<std::string>());
+                if (sp.contains("rubble")) o.rubble = structureIndex(sp["rubble"].get<std::string>());
+                o.drop = sp.value("drop", 2.2) * toVox;
+                d.structures = o.bays_;
+                d.structures.insert(d.structures.end(), o.stumps.begin(), o.stumps.end());
+                if (o.ramp >= 0) d.structures.push_back(o.ramp);
             } else if (p.contains("structures"))
                 for (const auto& id : p["structures"]) d.structures.push_back(structureIndex(id.get<std::string>()));
             else
@@ -726,7 +743,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                     if (p["lane"].contains("center")) d.centerpiece = structureIndex(p["lane"]["center"].get<std::string>());
                 }
             }
-            if (d.path > 0 || d.lane) pathPoiTypes_.push_back(static_cast<int>(poiDefs_.size()));
+            if (d.path > 0 || d.lane || d.span.ramp >= 0) pathPoiTypes_.push_back(static_cast<int>(poiDefs_.size()));
             if (d.centerpiece >= 0) d.reach = static_cast<double>(structures.get(d.centerpiece).radiusMeters) * toVox;
             for (int si : d.structures) d.reach = std::max(d.reach, static_cast<double>(structures.get(si).radiusMeters) * toVox);
             d.reach += d.spread + d.seekRadius + d.seekGap + std::max(d.reserve, d.clear.x) + d.pad + d.padBlend + d.path + d.clear.x * 2.3 + 16.0;
@@ -1867,10 +1884,10 @@ WorldGenerator::Poi WorldGenerator::buildPoiAt(const PoiDef& d, int type, i64 ce
     const Raw raw = sampleRaw(x, z);
     Composed c = compose(raw, x, z, false);
     c.height = settleVillages(c.rawHeight, x, z, nullptr, &inVillage);
-    if (inVillage || c.river > 0.01f) return p;
+    if (inVillage || (c.river > 0.01f && !d.span.on)) return p; // spans start at the bank
     if (c.height - c.regional < d.minHeight || c.height - c.regional > d.maxHeight) return p; // above the region (D-G19)
     if (c.rawHeight < d.elevation.x || c.rawHeight > d.elevation.y) return p;
-    if (c.rawHeight < std::max(seaLevel_, c.water) + 0.3f / voxelSize_) return p;
+    if (!d.span.on && c.rawHeight < std::max(seaLevel_, c.water) + 0.3f / voxelSize_) return p;
     if (!d.shrine && std::find(d.biomes.begin(), d.biomes.end(), c.biome) == d.biomes.end() &&
         std::find(d.biomes.begin(), d.biomes.end(), rootBiome(c.biome)) == d.biomes.end())
         return p;
@@ -1900,6 +1917,11 @@ WorldGenerator::Poi WorldGenerator::buildPoiAt(const PoiDef& d, int type, i64 ce
     // Members: one at the center, or a field of several in a few loose groups.
     // Single landmarks draw their random numbers exactly as before fields existed (variant, rotation), so existing
     // towers, stone circles etc. keep their look.
+    if (d.span.on) {
+        laySpan(p, d, dvec2(x, z), towards, rng);
+        if (p.valid) surroundPoi(p, d, cellX, cellZ, rng);
+        return p;
+    }
     if (d.lane && planet_) {
         layLane(p, d, c, rng);
         if (p.valid) surroundPoi(p, d, cellX, cellZ, rng);
@@ -1979,7 +2001,9 @@ constexpr float THIN_BAND = 2.2f;  // width of the thinned forest around a place
 
 // Ground plans of the models that places use (D-G36): columns with anything solid between the ground and 2.2 m.
 void WorldGenerator::buildFootprints() {
-    std::vector<int> ids;
+    std::vector<int> ids, spans; // bays have their origin on the deck: what counts is the pier below the arches
+    for (const PoiDef& d : poiDefs_)
+        if (d.span.on) spans.insert(spans.end(), d.structures.begin(), d.structures.end());
     for (const PoiDef& d : poiDefs_) {
         for (int s : d.structures) ids.push_back(s);
         if (d.centerpiece >= 0) ids.push_back(d.centerpiece);
@@ -2003,7 +2027,9 @@ void WorldGenerator::buildFootprints() {
                     for (int x = 0; x < sz.x; ++x) {
                         u8& d = f.dist[x / cell + static_cast<size_t>(z / cell) * f.size.x];
                         if (d == 0) continue;
-                        for (int y = a.y; y < std::min(sz.y, a.y + high); ++y) {
+                        const bool pier = std::find(spans.begin(), spans.end(), ids[i]) != spans.end();
+                        const int y0 = pier ? 0 : a.y, y1 = pier ? a.y - static_cast<int>(5.0f / voxelSize_) : std::min(sz.y, a.y + high);
+                        for (int y = y0; y < y1; ++y) {
                             if (m.brickEmpty(x >> 3, y >> 3, z >> 3)) { y |= 7; continue; }
                             const MaterialId mat = m.get(x, y, z);
                             if (mat != AIR && !mats_.isPlant(mat)) { d = 0; break; }
