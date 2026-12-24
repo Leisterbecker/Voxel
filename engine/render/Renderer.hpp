@@ -121,6 +121,9 @@ struct FrameUniforms {
     vec4 chasmAir;       // x: density of the wisps in it (1/m), y: its depth (m)
     vec4 farInfo{0.0f};  // land beyond the voxels (D-R27): x: 1 = drawn, y: its highest point (m above world zero), z: mirror image in water (D-R28)
     vec4 farRings[FarField::RINGS]; // xy: corner relative to the render origin (m), z: spacing (m), w: 1 = there
+    vec4 waveInfo{0.0f};       // wind on open water (D-W40, waves.glsl): xy: point (0, 0) of the fetch map relative to the render origin (m), z: points per m, w: strength (0 = calm)
+    vec4 waveLook{0.0f};       // x: strength of the foam, yz: wind of the first and of the most whitecaps (m/s)
+    uvec4 waveFetch[256];     // 64 x 64 points, one byte each (Waves::packed)
 };
 
 // One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.

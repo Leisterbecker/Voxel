@@ -624,3 +624,13 @@ Offenes Wasser zeigte bisher nur den gespiegelten Himmel, am Bergsee fehlten Ufe
 * **Kosten** (lavapipe, 640×360, Trogsee, etwa ein Drittel Wasser, je ein Lauf): Pass 34 → 46 ms bei rund 450 ms Bildzeit. **Auf echter GPU nicht gemessen.**
 * Test: `trogsee` in `scenes/farfield.json`, `renderer.waterFx.mirror 0` = nur der Himmel.
 * Grenzen: Tiere und Figuren spiegeln sich nicht; Schatten fehlen im Spiegelbild. Eis und Wasser in Höhlen bleiben wie bisher (D-W25, D-H14).
+
+## D-R29 Nebel leuchtet in der Dämmerung mit
+
+Kurz nach Sonnenuntergang lag über Seen und Tälern eine schwarze Fläche: der Talnebel (D-W24), nicht das Wasser.
+
+* **Ursache**: `ambientShade()` dimmt das Himmelslicht im Nebel nach der Bildhelligkeit, damit unter Kronen und in Höhlen kein grauer Schleier
+  entsteht. Der Vergleichswert war fest (0,22, Tageslicht). In der Dämmerung ist jedes Bild dunkler, der Nebel bekam deshalb nur 8 % des Himmelslichts.
+* **Jetzt** gilt als Maß, was eine offene Landschaft bei diesem Licht zeigt (0,4 × Himmelslicht + 0,2 × Sonne auf der Ebene), höchstens 0,22. Am Tag bleibt alles gleich.
+  In Höhlen (`U.water.z` = 0) bleibt der feste Wert, sonst zeigt Laternenlicht dort abends einen violetten Schleier.
+* Test: `trogsee` in `scenes/farfield.json` mit `hour` 19 und 5.5.

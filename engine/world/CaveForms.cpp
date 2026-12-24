@@ -209,6 +209,24 @@ static Field formAt(const CaveForm& c, dvec3 p) {
         }
         break;
     }
+    case T::RootHall: { // round dome over a level floor, a passage to a cave on either side (D-H18)
+        const float d = len2(q.x, q.z), ang = std::atan2(q.z, q.x);
+        const float R = a * (1.0f + 0.05f * std::sin(ang * 3.0f + 6.0f * k[0]) + 0.03f * std::sin(ang * 7.0f + 6.0f * k[1]));
+        const float e = std::sqrt(sq(d / R) + sq(std::max(q.y, 0.0f) / h));
+        const float calm = glm::smoothstep(0.42f, 0.6f, d / a), floor = calm * ground(q, 9.0f, s);
+        f.open(std::min(roughen((1.0f - e) * std::min(R, h), 1.3f, q, s), q.y - floor));
+        slab(f, q.y, floor, R - d);
+        const float end = len2(static_cast<float>(c.port.x - c.origin.x), static_cast<float>(c.port.z - c.origin.z));
+        const float bend = 9.0f * std::sin((std::abs(q.x) - a) * 0.03f) * glm::smoothstep(a, a + 40.0f, std::abs(q.x)) * glm::smoothstep(end, end - 40.0f, std::abs(q.x));
+        const float side = q.z - bend, low = q.y - calm * ground(q, 4.0f, s);
+        const float tube = std::min(29.0f - len2(side, 0.95f * std::max(q.y - 14.0f, 0.0f)), std::min(std::abs(q.x) - 0.8f * a, end - std::abs(q.x)));
+        f.open(std::min(roughen(tube, 0.7f, q, s + 4), low));
+        f.rock(std::min({-low, q.y + SLAB, 42.0f - std::abs(side), std::abs(q.x) - 0.8f * a, end + 20.0f - std::abs(q.x)}));
+        const float room = len2(std::abs(q.x) - end, q.z);
+        f.open(std::min(roughen(38.0f - glm::length(vec3(std::abs(q.x) - end, 1.2f * std::max(q.y - 4.0f, 0.0f), q.z)), 0.6f, q, s + 5), low));
+        f.rock(std::min({-low, q.y + SLAB, 50.0f - room}));
+        break;
+    }
     case T::Maze: { // storeys of passages along the edges of irregular cells; storeys touch where their floors swing
         const float d = len2(q.x, q.z), rim = a - d + 14.0f * valueNoise3(vec3(q.x, 0.0f, q.z) * 0.03f, s);
         if (rim < -20.0f) break;
@@ -449,10 +467,10 @@ vec2 WorldGenerator::formField(const CaveForm* const* forms, size_t n, dvec3 p) 
         air = std::max(air, f.air) + 4.0f * near * near, bank = std::max(bank, f.bank);
         if (c.type == T::Gallery || c.type == T::Spiral) link = std::max(link, f.air), path = std::max(path, f.solid);
         else solid = std::max(solid, f.solid);
-        if (c.deck > 0.0f) gorge = f.air;
+        if (c.wonder) gorge = f.air;
         if (c.type == T::Shaft && c.to.y != 0.0 && f.air > 0.0f) window = f.solid;
     }
-    solid = std::max(solid, std::min(path, -gorge)); // no causeways beside a bridge (D-H17)
+    solid = std::max(solid, std::min(path, -gorge)); // no causeways in a wonder (D-H17)
     // In a cold window (D-H9) nothing cuts or blocks the ledge.
     if (window > NONE) return {std::clamp(air, -24.0f, 24.0f), std::clamp(window, -24.0f, 24.0f)};
     // Links stay open through pillars, walls and floors of what they join, but not through the banks of a river.
@@ -740,7 +758,7 @@ dvec3 WorldGenerator::netNode(i64vec3 cell) const {
         std::vector<const CaveForm*> forms;
         placedForms(lo, hi, forms);
         for (const CaveForm* f : forms) { // both ends of a cold window (D-H9)
-            if ((f->type != T::Shaft && f->deck <= 0.0f) || f->to.y == 0.0) continue; // and of a bridge (D-H17)
+            if ((f->type != T::Shaft && !f->wonder) || f->to.y == 0.0) continue; // and of a wonder (D-H17)
             for (const dvec3& end : {f->port, f->to})
                 if (glm::all(glm::greaterThanEqual(end, lo)) && glm::all(glm::lessThan(end, hi))) node = end;
         }
@@ -776,7 +794,7 @@ const std::vector<CaveForm>& WorldGenerator::netLinks(i64vec3 cell) const {
     const dvec3 a = netNode(cell);
     if (!std::isnan(a.y)) {
         const i64vec3 steps[3] = {{1, 0, 0}, {0, 0, 1}, {0, 1, 0}};
-        std::vector<const Wonder*> wonders; // wide passages always lead to the ends of a bridge (D-H17), none from one to the other
+        std::vector<const Wonder*> wonders; // wide passages always lead to the ends of a wonder (D-H17), none from one to the other
         wondersNear(a - netSize_ * 2.0, a + netSize_ * 2.0, wonders);
         auto wonderEnd = [&](dvec3 p) {
             const auto it = std::find_if(wonders.begin(), wonders.end(), [&](const Wonder* w) { return p == w->form->port || p == w->form->to; });

@@ -97,7 +97,7 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
 3. - [x] **Fernfeld für Gebirge** (D-R27): fünf Ringe Höhenfeld bis 65 km hinter der Clipmap, eigener Pass, Wald, Fels, Schnee, Dunst.
    - [x] Wasser spiegelt Ufer und Berge (D-R28).
    - [ ] Offen: Schatten ferner Berge auf der Voxelwelt, Tiere im Spiegelbild, Messung auf echter GPU.
-   - [ ] Seen sind kurz nach Sonnenuntergang (19 Uhr, `trogsee`) fast schwarz, obwohl der Himmel leuchtet; auch ohne D-R28.
+   - [x] Schwarzer See kurz nach Sonnenuntergang: es war der Talnebel, in der Dämmerung doppelt abgedunkelt (D-R29).
 4. - [x] **Laub am Boden** (D-R15): Farbschicht aus Einzelblättern auf den Oberseiten unter Laubkronen (Kronenkarte),
       Menge/Alter aus der Phänologie, Farbe aus der Herbstfarbe der Krone. Statt Höhenfeld, weil die Streu (1–5 cm)
       dünner als ein Voxel ist. Offen: Laub als Relief bei feineren Voxeln, vom Wind verwehte Haufen.
@@ -112,6 +112,7 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       Frühling: blühende Kirschen und Büsche, Blütenblätter, Pusteblumen-Schirmchen, Pollen (D-W37).
       Sommerhitze: Luftflimmern, Hitzedunst, Staubwirbel (D-W38).
       Nach dem Regen: Nachtropfen, Dampf, fleckweises Trocknen (D-W39).
+      Seegang: Wellen nach Wind und freier Wasserstrecke, Böenflecken, Schaumkronen (D-W40).
 - [x] Laub und Laubfarben nach der Phänologie je Höhe statt einer Jahresphase (D-R13, nach D-W17).
 - [x] Gras nach der Phänologie: Frühjahrsgrün mit dem Austrieb, braun in Winterruhe und Trockenheit (D-R14).
 Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen, Messung auf der RTX, Bloom.
@@ -442,6 +443,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Untergrundseen und Höhlenflüsse mit Inseln, Wasserfällen, Eisseen und Spiegelung (D-H14, Wunsch des Nutzers)
 - [x] Bergwerke hinter den alten Stollen: Sohlen, Schacht, Erzadern, drei Zustände (D-H15, Wunsch des Nutzers)
 - [x] Erstes Wunder: Zwergenbrücke über eine Schlucht mit Tor, Wächtern und Pfeilerhalle (D-H17, Wunsch des Nutzers)
+- [x] Zweites Wunder: Wurzelherz, Wurzelstock mit Leuchtsaft und Herzkammer in einer Kuppelhalle (D-H18, Wunsch des Nutzers)
 - [ ] Orte und Bauwerke unter der Erde: Orte, weitere Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)

@@ -45,7 +45,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Testszene `scenes/cave_places.json`), CaveWater (Untergrundseen, Höhlenflüsse, Eisseen, `water`, Grund `lakeGround`, trockene Gänge `lakePassage`, D-H14,
                  Testszene `scenes/cave_lakes.json`), Mines (Bergwerke hinter den alten Stollen `mine_adit`, `mines`, `minesNear`, zuletzt gezeichnet, D-H15,
                  Testszene `scenes/mines.json` mit `scenes/headless_mines.json`), Wonders (Wunder: Zwergenbrücke mit eigener Schlucht, `wonders`, `wondersNear`, `find dwarf_bridge`, D-H17,
-                 Testszene `scenes/wonders.json` mit `scenes/headless_caves.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
+                 Testszene `scenes/wonders.json` mit `scenes/headless_caves.json`; Wurzelherz `RootHeart.cpp`, `wonders.rootHeart`, `find root_heart`, D-H18,
+                 Testszene `scenes/root_heart.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
                  kalten Fenstern, `belt`, `beltAt`/`layerDepth`, D-H9, Testszene `scenes/cave_climates.json`; flüssige Lava mit Seen, Strömen, Fällen, `belt.lava`, D-H10), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
                  Underwater (alles unter dem Wasserspiegel: Grund, Unterwasserbiome, Flora, Fundorte; D-U1,
                  `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`; Schaar/Halde D-U2, Seecharaktere D-U3,
@@ -85,7 +86,7 @@ scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (over
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, farfield, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
                  trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, portalscene.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl, farfield.glsl,
-                 seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl, afterrain.glsl
+                 seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl, afterrain.glsl, waves.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -349,6 +350,10 @@ assets/          JSON-Daten (siehe README)
   Dachkanten, Dampf in der Sonne, fleckweises Trocknen (`dryingOrder`), feuchter Waldboden. Die Niederschlagskarte trägt in `w` Höhe und Art
   der obersten Fläche (`precipTop`, `precipKind`). `afterrain.drops|steam|drying` (0 = aus). Test: `--pos -636,350.9,-1360 --look 60,-4 --hour 7.5`,
   `weather clear`, `weather.wetness 1`, `weather.windSpeed 1`, `afterrain 1 1`.
+* Seegang (D-W40, `engine/world/Waves.*`, `shaders/waves.glsl`, `weather.json` → `waves`): Wellen, Rauheit und Schaumkronen auf offenem Wasser aus
+  örtlichem Wind und freier Wasserstrecke (`U.waveFetch`); nur Normale und Farbe, die Fläche bleibt eben. Wer Wasser spiegeln lässt, nimmt `waterFace`
+  + `waterMirror`/`waterFresnel`. `waves [x z]`, `waves.strength|foam` (0 = aus). Test: `--pos 14900,5,9000 --look 90,-8 --hour 8.5 --fly`,
+  `weather.windDir 60`, `weather.windSpeed 3|10|19`.
 * Interaktion (D-W8): Körper am Boden (`CharacterBody`) drücken Pflanzen weg; Karte `interaction.comp` (Binding 26),
   Leser `interactionAt(worldM)` → xy Auslenkung (m), z niedergetreten; in Debug-Ansicht 8 grün/weiß.
 * Wettersimulation (D-W9, `engine/world/WeatherSim.*`, `weather.json` → `simulation`): Jahreszeiten, Wetterlagen,

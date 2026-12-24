@@ -325,3 +325,17 @@ Das erste der großen, seltenen Bauwerke mit eigenem Namen (`docs/ideas/untergru
 - Werkzeug `wondercheck.cpp` (Liste, Weg über die Brücke, führen beide Enden weiter, undichte Stellen, Kameraplätze), Testszene `scenes/wonders.json`,
   Bookmarks `zwergenbruecke`, `zwergentor`.
 - Offen: Vorzeichen auf dem Weg dorthin, Name auf der Karte, wenn man dort war, Zwergenstraße zwischen Brücken, Beute, Klänge.
+
+## D-H18 – Wunder: das Wurzelherz
+Der Wurzelstock eines uralten Baums füllt eine Kuppelhalle (`docs/ideas/untergrund-orte.md`, C6). Daten `caves.json` → `wonders.rootHeart`, Code `engine/world/RootHeart.cpp`.
+- **Ort**: Halle von 76–88 m Durchmesser und rund 40 m Höhe, Boden 105–150 m unter der Oberfläche, bevorzugt unter Wald. Zwei Gänge führen an das Gangnetz,
+  mit denselben breiten Anschlüssen wie bei der Brücke (`CaveForm::wonder`). In jeden kriecht eine Wurzel mit leuchtender Ader hinaus: Wer ihr folgt, findet die Halle.
+- **Selten**: nur in Zellen ohne Zwergenbrücke (`share` 0,35 davon, im Schnitt eines auf rund 16 km²). Vorhandene Brücken bleiben, wo sie sind, und der Rest
+  der freien Zellen bleibt für weitere Wunder. `find`/`goto root_heart`, Kartensuche und `inspect` kennen es; Name aus zwei Silben („Wurzelherz Urholz“).
+- **Aufbau**: Der Stock steht auf zwölf Stelzwurzeln wie eine Mangrove, weitere Wurzeln laufen in die Wände und am Gewölbe entlang, dünne hängen herab. Eine breite Wurzel
+  mit erhöhtem Rand windet sich als Weg zur Kammer im Stock; darin hängt das leuchtende Herz. Darunter sammelt sich Leuchtsaft in einem Becken.
+- **Technik**: Die Wurzeln werden je Herz einmal als Kette von Kegelstücken ausgelegt (≈ 850), gezeichnet wird ein Abstandsfeld je Voxel, Stücke werden je Chunk und je
+  Brick aussortiert. Furchen, Moos und Saftadern hängen am Winkel um die Wurzel, deshalb folgen sie ihr. In groben Ebenen werden Adern und dünne Wurzeln so breit wie ein Voxel.
+- **Licht**: drei neue Materialien `sap_gold`, `sap_teal`, `sap_rose` (Leuchtkraft 2–3, Schlieren laufen abwärts). Der Saft beleuchtet die Halle allein, ohne Kristallhimmel.
+- Werkzeug `rootcheck.cpp` (Liste, Weg von der Kammer bis in beide Gänge, Anschluss, Kameraplätze), Testszene `scenes/root_heart.json`, Bookmarks `wurzelherz`, `herzkammer`.
+- Offen: Zeichen an der Oberfläche über der Halle, Klang (Herzschlag, Tropfen), Beute, Bewohner.
