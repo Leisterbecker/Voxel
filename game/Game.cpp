@@ -230,6 +230,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         renderer_.foamRate = wf->value("foamRate", renderer_.foamRate);
         renderer_.mistDensity = wf->value("mist", renderer_.mistDensity);
         renderer_.caustics = wf->value("caustics", renderer_.caustics);
+        renderer_.waterMirror = wf->value("mirror", renderer_.waterMirror);
         waterSpecks_ = wf->value("specks", waterSpecks_);
         waterShafts_ = wf->value("shafts", waterShafts_);
         bubbles_.density = wf->value("bubbles", bubbles_.density);
