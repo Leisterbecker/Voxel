@@ -172,6 +172,34 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         d.seaSteep = l.value("steep", 1e9f);
         d.seaTempDefault = l.value("temperatureWithoutPlanet", 10.0f);
         d.ridgeKm = l.value("ridgeKm", 40.0f);
+        if (l.contains("canyons")) { // D-U14, lengths in m
+            const auto& j = l["canyons"];
+            auto& cy = d.canyons;
+            cy.enabled = j.value("enabled", true);
+            auto v2 = [&](const char* k, vec2 def) {
+                if (!j.contains(k)) return def;
+                return vec2(j[k][0].get<float>(), j[k][1].get<float>()) * toVox;
+            };
+            cy.depth = v2("depth", cy.depth * voxelSize_);
+            cy.fade = v2("fade", cy.fade * voxelSize_);
+            cy.minCoastKm = j.value("minCoastKm", cy.minCoastKm);
+            cy.share = j.value("share", cy.share);
+            cy.regionScale = j.value("regionScale", cy.regionScale * voxelSize_) * toVox;
+            cy.spacing = j.value("spacing", cy.spacing * voxelSize_) * toVox;
+            cy.stretch = j.value("stretch", cy.stretch);
+            cy.width = j.value("width", cy.width * voxelSize_) * toVox;
+            cy.floorShare = j.value("floor", cy.floorShare);
+            cy.cut = j.value("cut", cy.cut * voxelSize_) * toVox;
+            cy.meander = j.value("meander", cy.meander * voxelSize_) * toVox;
+            cy.meanderScale = j.value("meanderScale", cy.meanderScale * voxelSize_) * toVox;
+            if (j.contains("gullies")) {
+                const auto& g = j["gullies"];
+                cy.gullyCut = g.value("cut", cy.gullyCut * voxelSize_) * toVox;
+                cy.gullySpacing = g.value("spacing", cy.gullySpacing * voxelSize_) * toVox;
+                cy.gullyWidth = g.value("width", cy.gullyWidth * voxelSize_) * toVox;
+                cy.gullyFoot = g.value("foot", cy.gullyFoot * voxelSize_) * toVox;
+            }
+        }
         u64 k = 0;
         for (const auto& j : l.at("characters")) {
             UnderwaterDef::Character c;
@@ -397,6 +425,62 @@ float WorldGenerator::shapeSea(float h, double x, double z) const {
             if (target < depth) add += (depth - target) * inside;
         }
     }
+    // Submarine canyons (D-U14): ridged noise stretched along the local downslope direction (gradient of the planet map's
+    // coast distance), stretched so that its zero lines mostly run downslope. The noise lives in a turned frame, so the direction is quantized to 8 orientations; neighbouring
+    // ones are blended. Voxels below the bed.
+    const auto canyonCut = [&]() -> float {
+        const UnderwaterDef::Canyons& cy = uw_.canyons;
+        if (!cy.enabled || !planet_ || depth <= cy.depth.x || depth >= cy.depth.y) return 0.0f;
+        const float zone = smooth01(cy.depth.x, cy.depth.x + cy.fade.x, depth) * (1.0f - smooth01(cy.depth.y - cy.fade.y, cy.depth.y, depth));
+        if (zone <= 0.0f) return 0.0f;
+        const float region = smooth01(0.88f - cy.share, 1.12f - cy.share, 0.5f * vnoise(x, z, cy.regionScale, 0xCA41) + 0.5f);
+        if (region <= 0.0f) return 0.0f;
+        // Downslope direction from the coast distance, over 8 km so the 2-km cells of the map leave no kinks.
+        const double o = 4000.0 / voxelSize_;
+        auto coast = [&](double ax, double az) { const dvec2 p = planetPosition(ax, az); return planet_->coastDistanceKm(p.x, p.y); };
+        if (coast(x, z) < cy.minCoastKm) return 0.0f;
+        const float gx = coast(x + o, z) - coast(x - o, z), gz = coast(x, z + o) - coast(x, z - o);
+        const float g = std::sqrt(gx * gx + gz * gz) / 8.0f; // km per km: ≈ 1 on an open coast
+        const float sure = smooth01(0.25f, 0.6f, g);
+        if (sure <= 0.0f) return 0.0f;
+        constexpr int K = 8;
+        constexpr float PI = 3.14159265f;
+        float ang = std::atan2(gz, gx);
+        if (ang < 0.0f) ang += PI;
+        if (ang >= PI) ang -= PI;
+        const float f = ang / (PI / K);
+        const int k0 = static_cast<int>(f) % K, k1 = (k0 + 1) % K;
+        const float t = smooth01(0.25f, 0.75f, f - std::floor(f));
+        // The course swings sideways; one warp for all orientations, so a canyon keeps its place when they blend.
+        const double wx = x + cy.meander * vnoise(x, z, cy.meanderScale, 0xCA42), wz = z + cy.meander * vnoise(x, z, cy.meanderScale, 0xCA43);
+        auto profile = [&](int k, float scale, float width, u64 seed) {
+            const float a = k * (PI / K);
+            const double along = wx * std::cos(a) + wz * std::sin(a), across = -wx * std::sin(a) + wz * std::cos(a);
+            auto field = [&](double l, double c) { return vnoise(l / cy.stretch, c, scale, seed + k) + 0.25f * vnoise(l / cy.stretch, c, scale * 0.3f, seed + 16 + k); };
+            const float n = field(along, across);
+            if (std::abs(n) > 0.5f) return 0.0f;
+            // Distance to the zero line (value / gradient), so the width does not follow the steepness of the noise.
+            const double e = 0.02 * scale;
+            const float gc = (field(along, across + e) - field(along, across - e)) / static_cast<float>(2.0 * e);
+            const float gl = (field(along + e, across) - field(along - e, across)) / static_cast<float>(2.0 * e);
+            const float g2 = std::max(gc * gc + gl * gl, 1.0f / (scale * scale));
+            const float u = std::abs(n) / std::sqrt(g2) / width; // 0 on the thalweg, 1 at the rim
+            if (u >= 1.0f) return 0.0f;
+            // Where the course turns across the slope (bottom of a hairpin), the canyon fades out. The floor in the
+            // denominator keeps flat spots of the noise from drawing seams.
+            const float turn = std::abs(gl) / (std::abs(gc) + 0.3f / scale);
+            return (1.0f - smooth01(0.5f, 1.0f, turn)) * (1.0f - smooth01(cy.floorShare, 1.0f, u));
+        };
+        const float strength = (0.7f + 0.3f * vnoise(x, z, cy.spacing * 2.5f, 0xCA44)) * zone * region * sure;
+        float cut = cy.cut * strength * ((1.0f - t) * profile(k0, cy.spacing, cy.width, 0xCA50) + t * profile(k1, cy.spacing, cy.width, 0xCA50));
+        if (cy.gullyCut > 0.0f && depth < cy.gullyFoot) {
+            const float up = 1.0f - smooth01(cy.gullyFoot * 0.6f, cy.gullyFoot, depth);
+            const float gully = (1.0f - t) * profile(k0, cy.gullySpacing, cy.gullyWidth, 0xCA70) + t * profile(k1, cy.gullySpacing, cy.gullyWidth, 0xCA70);
+            cut = std::max(cut, cy.gullyCut * gully * up * zone * region * sure);
+        }
+        return cut;
+    };
+    add -= canyonCut();
     return h + std::min(add, room);
 }
 

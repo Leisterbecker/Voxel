@@ -71,6 +71,8 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
 - **E6** (D-U12): Eismeer unter ≈ 2 °C: polarer Felsgrund (Anemonen, Weichkorallen, Glasschwämme, Findlinge) und
   Schlick (Schlangensterne, Seescheiden, Eisbergfurchen); gestrandete Eisberge, Wracks mit Reif. Testszene `scenes/polar.json`.
 - D-U13: Treibeis auf polaren Meeren: Eisschollen-Felder und treibende Eisberge mit Kiel.
+- D-U14: Unterseeische Canyons im Kontinentalhang (hangabwärts vom Schelfrand bis ≈ 2600 m, 150–400 m tief), feine Rinnen
+  am oberen Hang. Werkzeug `canyonmap.cpp`, Testszene `scenes/deep.json` (`canyon`).
 
 ## Etappen (vom Nutzer gewählt, 22.12.)
 
