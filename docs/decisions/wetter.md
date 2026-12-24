@@ -731,3 +731,57 @@ Gegenstück zum Laubfall (D-W36). Die Phänologie kannte die Blütezeit seit D-W
 - **Geprüft** (lavapipe): Kirsche bei x = −420, z = −1880 am Tag 14, Wiese am Tag 17, Waldrand am Bookmark `waldmantel`, Herbst wie D-W36;
   `dorf`, `turm`, `abend` gegen `main` gleich; Validierung ohne Meldungen. In voller Blüte 514 → 560 ms je
   Bild (800 × 450, auf der CPU, Streuung ähnlich groß). Auf echter GPU offen.
+
+## D-W38 – Sommerhitze: Luftflimmern, Hitzedunst, Staubwirbel
+Kälte hatte Reif, Eis und Schnee, Hitze war nur eine Zahl.
+- **Eine Größe** (`engine/world/Heat.*`): Temperatur (27–35 °C im Schatten), Sonnenhöhe, Wolken, Nässe, Wind und Kronen über dem Spieler
+  ergeben 0–1. Sie steigt und fällt träge. Im Startgebiet kommen 8 von 10 Sommertagen über 30 °C; volle Hitze ist daher erst bei 35 °C.
+- **Flimmern** (`shaders/heat.glsl`, in `taa.comp`): Nur lange, flache Sehstrahlen dicht über dem Boden schlagen Schlieren, der Boden vor
+  den Füßen und der Himmel nicht. Addiert wird der Unterschied der History an zwei Stellen: Das Bild bleibt scharf, die History selbst
+  bleibt unberührt, es kann nichts verschmieren.
+- **Dunst**: bis 2,2-fache Dichte in voller Hitze, die Ferne wird blass.
+- **Staubwirbel**: höchstens einer zugleich, im Mittel einer in 40 s bei voller Hitze, 20–55 s lang, 5–14 m hoch. Er zieht mit dem Wind und
+  entsteht nur über losem Boden (Sand, kahle Biome, verdorrte Wiesen; nicht auf Wasser oder unter Bäumen). Farbe aus dem Boden dort.
+  Gezeichnet im Composite mit 20 Schritten durch einen Zylinder, mit Eigenschatten. Er bewegt keine Pflanzen und bremst niemanden.
+- Unter Tage und unter Wasser aus. Befehl `heat [devil [m] [grad] [hold]]`, Variablen `heat.shimmer|haze|devils`.
+- **Geprüft** (lavapipe): Badlands bei x = 475, z = −2743 mittags und abends, mit und ohne Flimmern, gehaltener und frei ziehender Wirbel;
+  Wiese am Start; `dorf`, `turm`, `abend` gegen `main` gleich; Validierung ohne Meldungen. 524 → 542 ms je Bild (640 × 360, auf der CPU,
+  Streuung ähnlich groß). Auf echter GPU offen.
+
+## D-W39 – Nach dem Regen: Nachtropfen, Dampf, Trocknen
+Ein Schauer hörte einfach auf: Der Boden wurde überall gleichmäßig heller, unter Bäumen war er immer trocken.
+- **Ein kleiner Speicher** (`engine/world/AfterRain.*`): Wasser in Kronen und auf Dächern, feuchter Waldboden, Dampf. Rechnet in Spielstunden;
+  springt das Wetter (Start, anderer Tag, Regler), stellt er sich sofort passend ein.
+- **Niederschlagskarte trägt mehr**: Der bisher freie Wert `w` hält jetzt Höhe und Art der obersten Fläche (Boden, Krone, Wasser; `precipPack`).
+  Kronen erkennt sie am Materialflag `MAT_FOLIAGE` (aus `"acoustic": "foliage"`), damit auch Nadelbäume zählen. Leser prüfen weiter `w > 0.5`.
+- **Tropfen** (`shaders/afterrain.glsl`, nach dem TAA): Jedes Texel der Karte ist eine fallende Säule mit eigener Periode. Unter Kronen
+  tropft es überall, unter Dächern und Überhängen nur an der Kante; auf dem Boden kleine Spritzer. Die Menge entscheidet nur, welche
+  Zyklen einen Tropfen bringen, deshalb springt nichts, während der Speicher leerläuft. Auch bei Regen und wenn Schnee taut.
+- **Trocknen**: fleckweise, Kuppen zuerst, Schatten später, Pfützenmulden zuletzt; unter Kronen etwa fünf Spielstunden feucht. Pfützen gibt
+  es weiter nur unter freiem Himmel: Unter Bäumen spiegelten sie einen Himmel, den man dort nicht sieht.
+- **Dampf** (Composite, 12 Schritte): über nassem Boden in der Sonne, bis Kniehöhe, hell gegen das Licht. Nicht bei Wind, Kälte oder Regen.
+- `afterrain [wasser] [waldboden]`, Variablen `afterrain.drops|steam|drying`, Parameter `weather.json` → `afterRain`.
+- **Offen**: Klang der Tropfen unter Bäumen (Sound). Waldboden unter Kronen wird jetzt auch bei Regen nass.
+- **Geprüft** (lavapipe): Dorf am Morgen im Gegenlicht, Waldrand, Zeitverlauf eines Schauers; `dorf`, `turm`, `abend` gegen `main` gleich;
+  Validierung ohne Meldungen. GPU-Zeit 482 → 513 ms, solange es tropft und dampft (640 × 360, auf der CPU). Auf echter GPU offen.
+
+## D-W40 – Seegang: Wellen, Böenflecken, Schaumkronen
+Von oben war jedes Wasser ein glatter Spiegel, bei Flaute wie im Sturm. Kleine Wellen gab es nur von unten gesehen (D-R19).
+- **Die Fläche bleibt eben**: Normale, Rauheit und Schaum ändern sich, nicht die Geometrie. Schwimmen, Ufer und Tiere bleiben unberührt; echte
+  Wellenberge bräuchten ein Höhenfeld wie beim Schnee.
+- **Windweg** (`engine/world/Waves.*`): Wie weit das Wasser gegen den Wind frei ist, entscheidet über Höhe und Länge der Wellen (JONSWAP-Formeln).
+  64 × 64 Punkte zu 32 m um den Spieler, aus derselben Karte wie die Nebelschleier (D-W32), also ohne neue Abfragen. Außerhalb zählt ein großer
+  See, auf dem Meer 40 km. So bleibt der Teich ruhig, wenn der See schon bricht, und das Ufer im Lee liegt glatt.
+- **Wellen** (`shaders/waves.glsl`): sechs Längen (16 cm bis 10 m) mit je acht festen Richtungen, der Wind gewichtet sie nur. Dreht er, springt
+  nichts. Das Muster wiederholt sich alle 64 m wie die Wellen in `water.glsl`; Rauschen in Phase und Stärke verdeckt das.
+- **Was feiner ist als ein Bildpunkt**, zählt als Rauheit (Summe nach Cox und Munk): Spiegelrichtung höher am Himmel, weniger Spiegelanteil am
+  flachen Blick, breite Glitzerbahn statt Sonnenscheibe. Böen ziehen dadurch als dunkle Flecken übers Wasser (`windAt`).
+- **Schaumkronen** ab 6,5 m/s auf den Kämmen, in Voxelgröße aufgelöst, bei Sturm Schaumstreifen längs zum Wind; in der Ferne ihr Mittelwert.
+- Kein Wind in Höhlen, im Schlund, auf Kaskadenstufen und wo sich Eis bildet. Von unten gesehen bleibt es wie bisher.
+- **Eine Funktion für alle** (`waterFace`, `waterMirror`, `waterFresnel`, `waterGlint`): Wer etwas im Wasser spiegelt, muss sie nehmen, sonst
+  passen Himmel und Spiegelbild nicht zusammen. Das gespiegelte Ufer (D-R28) nutzt sie und verwischt mit der Rauheit.
+- Befehl `waves [x z]`, Variablen `waves.strength|foam`, Parameter `weather.json` → `waves`.
+- Nebenbei: Dampf (D-W39) fragt die Schattenkarte höher über dem Boden ab, sie ist zu grob für die Fläche selbst.
+- **Geprüft** (lavapipe): Meer bei x = 14900, z = 9000 mit 0,2 bis 19 m/s und im Gewitter, Riesensee, Trogsee, klarer See, Altwasser; `dorf`, `turm`,
+  `abend` und das Meer mit `waves.strength 0` gegen `main` gleich; Validierung ohne Meldungen. Kosten: Sturm auf dem Meer nicht messbar
+  (473 zu 472 ms je Bild, 640 × 360), Trogsee mit gespiegeltem Ufer 1060 → 1105 ms (960 × 540), beides auf der CPU. Auf echter GPU offen.

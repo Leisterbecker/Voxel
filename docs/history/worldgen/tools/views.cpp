@@ -1,4 +1,4 @@
-// views x z radius kind [n [near]] : camera poses with a free view of the places of a kind (D-G36), as JSON: {"kind_i": {"pos": [...], "look": [...]}}. Rays through level-1 chunks.
+// views x z radius kind[,kind...] [n [near]] : camera poses with a free view of the places of a kind (D-G36), as JSON: {"kind_i": {"pos": [...], "look": [...]}}. Rays through level-1 chunks.
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -31,7 +31,7 @@ int main(int argc, char** argv) {
     const double x = atof(argv[1]) * 10, z = atof(argv[2]) * 10, r = atof(argv[3]) * 10;
     const int want = argc > 5 ? atoi(argv[5]) : 3;
     const double near = argc > 6 ? atof(argv[6]) * 10 : 60.0; // m: least distance
-    int done = 0;
+    int done = 0, all = 0;
     std::unordered_map<u64, WorldGenerator::Result> chunks;
     const auto solid = [&](dvec3 p) { // level-1 voxel at a level-0 position
         const i64vec3 v(i64(std::floor(p.x)) >> 1, i64(std::floor(p.y)) >> 1, i64(std::floor(p.z)) >> 1), c(v.x >> 5, v.y >> 5, v.z >> 5);
@@ -43,7 +43,8 @@ int main(int argc, char** argv) {
     };
     for (size_t t = 0; t < gen.poiDefs_.size(); ++t) {
         const auto& d = gen.poiDefs_[t];
-        if (d.kind != argv[4]) continue;
+        if (("," + std::string(argv[4]) + ",").find("," + d.kind + ",") == std::string::npos) continue;
+        done = 0;
         const i64 x0 = i64(std::floor((x - r) / d.cellSize)), x1 = i64(std::floor((x + r) / d.cellSize)), z0 = i64(std::floor((z - r) / d.cellSize)), z1 = i64(std::floor((z + r) / d.cellSize));
         for (i64 cz = z0; cz <= z1 && done < want; ++cz)
             for (i64 cx = x0; cx <= x1 && done < want; ++cx) {
@@ -87,7 +88,7 @@ int main(int argc, char** argv) {
                         }
                 if (best < 0) continue;
                 const dvec3 to = mid + dvec3(0, std::min(reach * 0.25, 30.0), 0) - cam;
-                printf("%s\"%s_%d\": {\"pos\": [%.1f, %.1f, %.1f], \"look\": [%.1f, %.1f], \"seen\": %.2f, \"rot\": %d}\n", done ? "," : "{", d.kind.c_str(), done, cam.x / 10, cam.y / 10, cam.z / 10,
+                printf("%s\"%s_%d\": {\"pos\": [%.1f, %.1f, %.1f], \"look\": [%.1f, %.1f], \"seen\": %.2f, \"rot\": %d}\n", all++ ? "," : "{", d.kind.c_str(), done, cam.x / 10, cam.y / 10, cam.z / 10,
                        std::atan2(to.x, -to.z) * 57.29578, std::atan2(to.y, std::hypot(to.x, to.z)) * 57.29578, best, p.members[0].rotation);
                 ++done;
             }

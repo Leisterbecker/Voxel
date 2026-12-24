@@ -3,16 +3,16 @@
   "size": [960, 540],
   "defaults": {"hour": 12},
   "shots": [
-    {"name": "leuchtgrund", "pos": [65.15, 50.7, -196.05], "look": [-140, -45]},
-    {"name": "kristallsee", "pos": [-136.05, 28.2, -164.65], "look": [-88, -36]},
-    {"name": "inselsee", "pos": [214.55, -27.6, -63.05], "look": [106, -9]},
-    {"name": "see_mit_wasserfall", "pos": [194.75, -25.2, -134.85], "look": [89, -22]},
-    {"name": "wasserfall", "pos": [-116.95, -23.0, -112.95], "look": [40, -30]},
-    {"name": "fluss_im_bluetenmoos", "pos": [-209.45, 27.2, 73.45], "look": [-132, -32]},
+    {"name": "leuchtgrund", "pos": [49.65, 44.1, -186.55], "look": [98, -11]},
+    {"name": "kristallsee", "pos": [-235.75, 112.9, -210.75], "look": [175, -17]},
+    {"name": "inselsee", "pos": [271.35, 258.8, -70.25], "look": [-148, -10]},
+    {"name": "see_mit_wasserfall", "pos": [-125.85, 110.6, -239.95], "look": [-11, 2]},
+    {"name": "wasserfall", "pos": [153.75, 259.8, -215.75], "look": [-89, -8]},
+    {"name": "fluss_im_bluetenmoos", "pos": [-214.35, 27.2, 71.05], "look": [-166, -33]},
     {"name": "fluss_im_basalt", "pos": [-44.75, 21.7, 60.35], "look": [-93, -28]},
-    {"name": "dschungelsee", "pos": [406256.45, 170.3, -1582157.75], "look": [83, -16]},
-    {"name": "dschungelsee_leuchtend", "pos": [406427.85, 170.4, -1582047.05], "look": [-80, -16]},
-    {"name": "eissee", "pos": [383770.65, 6557.1, 362738.95], "look": [96, -31]},
-    {"name": "eissee_mit_insel", "pos": [383618.55, 6553.3, 362734.75], "look": [-161, -10]}
+    {"name": "dschungelsee", "pos": [4064.45, 98.9, 888236.05], "look": [84, -12]},
+    {"name": "dschungelsee_leuchtend", "pos": [4170.05, 180.4, 888210.75], "look": [151, -14]},
+    {"name": "eissee", "pos": [-436163.55, 1009.7, -251917.65], "look": [49, -9]},
+    {"name": "eissee_mit_insel", "pos": [-436263.15, 940.9, -252243.95], "look": [-142, -10]}
   ]
 }

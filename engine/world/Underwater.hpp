@@ -76,6 +76,43 @@ struct UnderwaterDef {
     float seaSteep = 1e30f;            // slope above which the sea floor is always rocky (the onSteep character)
     float seaTempDefault = 10.0f;      // deg C: water temperature without the planet map (D-U7)
     float ridgeKm = 40.0f;             // km: width of a mid-ocean ridge zone around diverging plate borders (D-U10)
+    // Submarine canyons (D-U14): valleys cut into the continental slope, running downslope (along the gradient of the
+    // coast distance of the planet map), from heads at the shelf edge to their mouths on the rise. Voxels.
+    struct Canyons {
+        bool enabled = false;
+        vec2 depth{1400.0f, 26000.0f};   // bed depth of the heads and of the mouths
+        vec2 fade{2500.0f, 6000.0f};     // cut ramps in below the head and out above the mouth over this
+        float minCoastKm = 8.0f;         // not in fjords and straits near the coast
+        float maxCoastKm = 120.0f;       // only on the slope off a coast (faded out from 75 %)
+        float share = 0.65f, regionScale = 1.2e6f; // share of the slopes with canyons, patch size
+        float spacing = 1.4e5f;          // noise scale across the slope (≈ distance of neighbouring canyons)
+        float stretch = 6.0f;            // along the slope the noise is this much longer
+        float width = 15000.0f;          // half width at the rim
+        float floorShare = 0.18f;        // flat floor as share of the half width
+        float cut = 3500.0f;             // deepest cut below the slope
+        float meander = 9000.0f, meanderScale = 70000.0f; // sideways swing of the course
+        // Gullies: a finer, shallower set of the same kind on the upper slope.
+        float gullyCut = 600.0f, gullySpacing = 30000.0f, gullyWidth = 2500.0f, gullyFoot = 9000.0f;
+    };
+    Canyons canyons;
+    // Seamount fine form (D-U15) on the planet map's submerged peaks: where the planet elevation stands above every point
+    // of a ring around it. Flank gullies (downslope from the summit), parasitic cones with craters, flat tops of old
+    // seamounts (guyots), rough lava. Voxels unless noted.
+    struct Seamounts {
+        bool enabled = false;
+        float ringKm = 25.0f;                   // ring the peak must rise above
+        vec2 rise{100.0f, 500.0f};              // m above the highest ring point: mask from 0 to 1
+        vec2 depth{2500.0f, 4000.0f};           // the fine form fades in from x to y below the sea
+        float minCoastKm = 12.0f;               // not around islands
+        float gullyCut = 700.0f, gullySpacing = 25000.0f, gullyWidth = 2500.0f, gullyStretch = 5.0f, gullyFloor = 0.25f;
+        float coneCell = 25000.0f, coneChance = 0.35f;
+        vec2 coneRadius{2000.0f, 6000.0f}, coneHeight{500.0f, 1800.0f};
+        float craterShare = 0.4f, craterDepth = 0.35f;
+        float guyotShare = 0.4f, guyotScale = 6.0e5f, guyotEdge = 300.0f;
+        vec2 guyotDepth{4000.0f, 14000.0f};     // depth range of the planed tops
+        float rough = 30.0f, roughScale = 600.0f;
+    };
+    Seamounts seamounts;
     Character river;                   // rivers and streams (bands by depth)
     float riverDepthJitter = 3.0f;     // voxels of noise on band borders
 

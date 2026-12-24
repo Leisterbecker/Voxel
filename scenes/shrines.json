@@ -1,0 +1,16 @@
+{
+  "//": "Portalschreine an Land und Fundorte der Portalsteine (D-G39): Urpaar Start und Norden, dann je Bauart einer. Plaetze: docs/history/worldgen/tools/shrines.cpp (pos).",
+  "size": [960, 540],
+  "defaults": { "hour": 10, "debugView": 0 },
+  "shots": [
+    { "name": "start", "pos": [424.0, 352.5, 464.0], "look": [103, -6] },
+    { "name": "start_stein", "pos": [872.6, 340.5, 817.8], "look": [127, -8] },
+    { "name": "norden", "pos": [-84456.9, 412.4, -215972.4], "look": [-63, 0] },
+    { "name": "norden_stein", "pos": [-84173.2, 294.6, -215130.5], "look": [127, -8] },
+    { "name": "sueden", "pos": [-2229611.4, 649.4, 1475556.0], "look": [-63, 0] },
+    { "name": "wueste", "pos": [-1530899.5, 77.4, -1174616.1], "look": [-153, 0] },
+    { "name": "wueste_stein", "pos": [-1531201.6, 78.2, -1174677.6], "look": [127, -8] },
+    { "name": "regenwald", "pos": [-2041643.1, 508.1, 989096.9], "look": [-153, 0] },
+    { "name": "hochland", "pos": [-1848288.1, 4136.4, 1355595.1], "look": [27, 0] }
+  ]
+}

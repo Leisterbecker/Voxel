@@ -2,6 +2,7 @@
 #include "Bubbles.hpp"
 #include "AssetWatcher.hpp"
 #include "Console.hpp"
+#include "Daylight.hpp"
 #include "DevData.hpp"
 #include "MapView.hpp"
 #include "UserSettings.hpp"
@@ -29,6 +30,8 @@
 #include "render/Sky.hpp"
 #include "render/Renderer.hpp"
 #include "render/VulkanContext.hpp"
+#include "world/AfterRain.hpp"
+#include "world/Waves.hpp"
 #include "world/PortalScene.hpp"
 #include "world/Atmosphere.hpp"
 #include "world/MountainClouds.hpp"
@@ -212,6 +215,8 @@ private:
     vec2 litShareRange_{0.02f, 0.2f};     // automated screenshots: frames to accumulate before capture
     int debugView_ = 0;
     bool lanternAuto_ = true;
+    float lanternDaylight_ = 0.08f; // by day the lantern is lit below this share of open directions (D-H16)
+    Daylight daylight_;
     bool taa_ = true;        // temporal anti-aliasing (also cross-fades the LOD band)
     float lodBand_ = 0.25f;  // dithered LOD transition band, fraction of the region radius
     bool lodRegions_ = true; // switch LOD levels at ellipsoids around the camera instead of at the box faces
@@ -222,6 +227,12 @@ private:
     ValleyFog valleyFog_; // surface of the fog in the valleys around the player (D-W24)
     bool fogValleys_ = true;
     float fogTopHere_ = 0.0f; // m: altitude of the fog's surface at the player
+    Waves waves_; // wind on open water (D-W40)
+    dvec2 wavesCorner_{0.0};
+    std::vector<u8> wavesWater_;
+    AfterRain afterRain_; // dripping crowns, drying ground, steam (D-W39)
+    Heat heat_; // shimmer, haze and dust devils on hot days (D-W38)
+    Heat::Soil dustSoil(dvec2 xz) const;
     PlaceMood placeMood_; // mist, haze, dew and fireflies by the place (D-W32)
     PlaceMood::Air placeAir_;
     std::vector<PlaceMood::Fly> flies_;
@@ -320,6 +331,9 @@ private:
         float t = 0.0f;
         std::string from, to;
     } transit_;
+    // Places of far shrines on land (D-G39) are worked out in jobs: the first look at a place takes seconds.
+    std::unordered_map<std::string, std::shared_future<std::optional<player::ShrineSite>>> shrineLookups_;
+    std::optional<player::ShrineSite> lookUpShrine(const std::string& name); // nullopt while the job runs
     void initShrines();
     void placeTestShrines();
     void updateShrines(float dt);

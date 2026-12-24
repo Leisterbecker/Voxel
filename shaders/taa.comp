@@ -20,6 +20,7 @@ layout(set = 0, binding = 0, rgba16f) uniform writeonly image2D outImage;
 #include "hail.glsl"
 #include "leaves.glsl"
 #include "springair.glsl"
+#include "afterrain.glsl"
 #include "portalwarp.glsl"
 
 vec3 toYCoCg(vec3 c) {
@@ -27,6 +28,9 @@ vec3 toYCoCg(vec3 c) {
 }
 vec3 fromYCoCg(vec3 c) { return vec3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); }
 
+#define HEAT_SHIMMER
+vec3 loadHistory(ivec2 q, ivec2 size);
+#include "heat.glsl"
 vec3 loadHistory(ivec2 q, ivec2 size) { return imageLoad(colorHistory[prevBuf()], clamp(q, ivec2(0), size - 1)).rgb; }
 
 // Bicubic Catmull-Rom fetch of the previous frame's color at continuous pixel coordinates (centers at +0.5).
@@ -86,9 +90,11 @@ void main() {
         }
     }
     imageStore(colorHistory[curBuf()], px, vec4(result, 1.0));
+    if (!divingAt(px, size)) result = applyShimmer(result, px, size); // hot air over the ground (D-W38)
     // Rain and snow go on top, outside the history (weather.glsl).
     // Mist at the foot of waterfalls (waterfx.glsl, D-R10) behind the rain and snow.
     if (!divingAt(px, size)) result = portalCold(result, px, size); // D-R25
+    if (!divingAt(px, size)) result = applyDrips(result, px, size); // D-W39
     if (!divingAt(px, size)) result = applyPrecipitation(applyHail(applySpringAir(applyLeaves(applyFireflies(applyFallMist(result, px, size), px, size), px, size), px, size), px, size), px, size); // fireflies D-W32, leaves D-W36, spring D-W37, hail and sparks D-W35
     else result = waterBubbles(waterSpecks(result, px, size), px, size); // under water (D-R20, D-R23)
     if (U.water.y > 0.25 && U.water.y < 0.75 && U.flags.y == 0u) { // the rim of water on the lens (D-R21)

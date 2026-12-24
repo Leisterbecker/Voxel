@@ -245,6 +245,44 @@
       { "name": "coal", "label": "Kohle", "weight": 0.7, "ore": "charcoal", "rich": "obsidian", "gangue": "shale", "specks": 0.2, "rocks": ["bunter", "limestone", "slate"] }
     ]
   },
+  "wonders": {
+    "//": "Wunder (D-H17): hoechstens eines je Zelle cellSize m (chance). bridge = Zwergenbruecke: depth = Bruecke m unter der Oberflaeche, gap = Breite der Schlucht, length = ihre Laenge, below = Tiefe unter der Bruecke (m), damaged = Anteil mit ausgebrochenem Rand und kopflosem Waechter, sky = Anteil mit leuchtendem Himmel ueber der Schlucht (forms.skies). styles = Baumaterial, names = Vor- und Nachsilben. rootHeart = Wurzelherz (D-H18): share = Anteil der Zellen ohne Bruecke, depth = Hallenboden m unter der Oberflaeche, radius = der Halle (m), styles = Rinde, Holz, Moos und Leuchtsaft.",
+    "cellSize": 1500,
+    "chance": 0.6,
+    "bridge": {
+      "label": "Zwergenbrücke",
+      "depth": [85, 170],
+      "gap": [24, 32],
+      "length": [140, 190],
+      "below": [34, 46],
+      "damaged": 0.55,
+      "sky": 0.9,
+      "styles": [
+        {"weight": 1.0, "wall": "stone_brick", "wallDark": "stone_brick_dark", "trim": "slate_dark", "paving": "stone", "statue": "statue_stone", "armour": "slate", "metal": "bronze_green", "gold": "gold_coin", "lamp": "lantern_glow", "rune": "portal_rune"},
+        {"weight": 0.8, "wall": "basalt_grey", "wallDark": "basalt", "trim": "granite_light", "paving": "slate", "statue": "stone_light", "armour": "basalt_grey", "metal": "bronze_green", "gold": "gold_coin", "lamp": "lantern_glow", "rune": "ember_crystal"},
+        {"weight": 0.7, "wall": "sandstone_weathered", "wallDark": "limestone_dark", "trim": "gneiss_dark", "paving": "limestone_grey", "statue": "limestone", "armour": "gneiss", "metal": "bronze_green", "gold": "gold_coin", "lamp": "lantern_glow", "rune": "sky_crystal_teal"}
+      ],
+      "names": [
+        ["Khar", "Bal", "Thor", "Dur", "Grim", "Nar", "Bram", "Orn", "Gund", "Zir"],
+        ["adun", "garak", "durim", "bolg", "azar", "mund", "thal", "ruk", "hold", "andur"]
+      ]
+    },
+    "rootHeart": {
+      "label": "Wurzelherz",
+      "share": 0.35,
+      "depth": [105, 150],
+      "radius": [38, 44],
+      "styles": [
+        {"weight": 1.0, "bark": "acacia_bark", "barkDark": "oak_bark_dark", "wood": "wood_cut", "woodDark": "deadwood", "moss": "cave_moss", "hair": "root_hair", "sap": "sap_gold", "sapFall": "sap_gold"},
+        {"weight": 0.7, "bark": "beech_bark", "barkDark": "willow_bark_dark", "wood": "driftwood", "woodDark": "deadwood", "moss": "glowmoss", "hair": "root_hair", "sap": "sap_teal", "sapFall": "sap_teal"},
+        {"weight": 0.5, "bark": "cherry_bark", "barkDark": "wood_sunken", "wood": "wood_cut", "woodDark": "pine_bark_upper", "moss": "moss_red", "hair": "root_hair", "sap": "sap_rose", "sapFall": "sap_rose"}
+      ],
+      "names": [
+        ["Alt", "Grau", "Tief", "Moos", "Erd", "Eschen", "Schlaf", "Ur", "Knorr", "Harz", "Dunkel", "Silber"],
+        ["mutter", "wurz", "holz", "vater", "grund", "ahn", "quell", "hain", "horst"]
+      ]
+    }
+  },
   "places": {
     "//": "Spuren und kleine Orte in Hoehlen (D-H13): je Zelle cell [Breite, Hoehe] m hoechstens ein Ort (chance), Wegzeichen auf einem eigenen Raster (markCell, markChance) zeigen auf einen Ort in der Naehe. kinds: weight, depth m, radius = ebener Platz m, room = freie Hoehe m, wall = steht an einer Wand, biomes = nur dort (Faktor) oder not = dort nicht; parts = Teile aus structures.json (count, distance m, chance, wall); picture = Bilder auf dem Fels aus patterns (materials fuer die Ziffern 1-3, pixel = Voxel je Bildpunkt, height m ueber dem Boden).",
     "cell": [24, 14], "chance": 0.8, "markCell": [17, 12], "markChance": 0.09,

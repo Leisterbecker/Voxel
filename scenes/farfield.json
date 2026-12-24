@@ -3,11 +3,12 @@
   "size": [960, 540],
   "defaults": { "hour": 10 },
   "shots": [
-    { "name": "thron", "pos": [-3471.2, 660, 3862.4], "look": [72, -6] },
-    { "name": "burg", "pos": [23522.7, 1498.4, -27848.4], "look": [-63.4, -6] },
-    { "name": "burg_schnee", "pos": [23522.7, 1498.4, -27848.4], "look": [-63.4, -6], "commands": ["weather snow"] },
-    { "name": "bergsee", "pos": [-700, 880, -33300], "look": [78, -6], "commands": ["weather schedule"] },
-    { "name": "kueste", "pos": [8850, 45, 760], "look": [45, -3] },
-    { "name": "hochgebirge", "pos": [10991.8, 4300, 266667], "look": [-31, -10] }
+    { "name": "thron", "pos": [3364.1, 1060, 1664.3], "look": [72, -6] },
+    { "name": "burg", "pos": [-2539.4, 860, 3894], "look": [-18, -6] },
+    { "name": "burg_schnee", "pos": [-2539.4, 860, 3894], "look": [-18, -6], "commands": ["weather snow"] },
+    { "name": "bergsee", "pos": [-5900, 880, -33900], "look": [0, -6], "commands": ["weather schedule"] },
+    { "name": "trogsee", "pos": [-42500, 602.4, -32500], "look": [0, -10], "commands": ["weather schedule"] },
+    { "name": "kueste", "pos": [15400, 45, 9000], "look": [-30, -3] },
+    { "name": "hochgebirge", "pos": [-354500, 5600, 266500], "look": [-30, -20] }
   ]
 }

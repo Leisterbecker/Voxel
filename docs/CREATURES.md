@@ -35,7 +35,7 @@ Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen:
 | Erdhummel | Luftschwarm, Blütenbesucher (D-C27) | Wiese, Heide, Auen, Waldrand, lichter Wald, Dorf | Königin groß, schwarz mit gelbem Kragen, gelber Binde und weißem Hinterende, rauchige Flügel; Drohne mit gelbem Gesichtsbart; kleine Arbeiterin, Arbeiterin | 2–5 Hummeln besuchen tief über dem Boden Blüten (1,5–4 s), nach 5–12 Blüten zurück ins Erdnest; früher im Jahr und am Tag unterwegs als Bienen und auch bei leichtem Regen | `buzz` |
 | Zitronenfalter | Luftschwarm, Blütenbesucher (D-C28) | Waldrand, lichter Wald, Wiese, Auen, Heide, Dorf | Männchen schwefelgelb, Weibchen grünlich weiß, blattförmige Flügel mit Spitze und orangem Punkt; Raupe grün mit heller Seitenlinie, einzeln; frisch geschlüpfter Falter | taumelt 0,4–2,2 m hoch von Blüte zu Blüte, sitzt 4–14 s und öffnet und schließt dabei langsam die Flügel; fliegt als überwinterter Falter schon an den ersten warmen Frühlingstagen, dann wieder im Sommer; nur bei Sonne, nachts und bei Regen versteckt | – |
 | Tagpfauenauge | Luftschwarm, Blütenbesucher (D-C28) | Wiese, Mohnfeld, Auen, Ufer, Heide, Dorf | rotbraun mit vier blau-gelb-schwarzen Augenflecken und dunklem Rand; Raupe schwarz mit weißen Punkten und Dornen, in Gruppen; frisch geschlüpfter Falter | wie der Zitronenfalter, sonnt sich länger (5–18 s); im Frühling wenige, im Hochsommer viele | – |
-| Wolf | Läufer (Physik), Rudel (D-C29) | Taiga, Wald, Heide, selten Wiese; sehr selten | Rüde, Fähe; grau meliert bis gelblich mit dunklerem Sattel, helle Wangen, Bauch und Läufe, hängende Rute mit dunkler Spitze; Jährling hochbeinig, Welpe dunkel graubraun | Rudel aus 2–4 Alttieren mit Jährlingen und Welpen, weite Streifzüge im Trab, heult abends und nachts; jagt Rehe, Hirsche, Wildschweine gemeinsam: Flankierer umgehen die Beute, Treiber warten, dann greifen alle an; große Tiere reißen sich oft los; das Rudel frisst gemeinsam am Riss; Fuchs meidet ihn | `howl`, `bark`, `step` |
+| Wolf | Läufer (Physik), Rudel (D-C29), wandert (D-C37) | Taiga, Wald, Heide, selten Wiese; sehr selten | Rüde, Fähe; grau meliert bis gelblich mit dunklerem Sattel, helle Wangen, Bauch und Läufe, hängende Rute mit dunkler Spitze; Jährling hochbeinig, Welpe dunkel graubraun | Rudel aus 2–4 Alttieren mit Jährlingen und Welpen, weite Streifzüge im Trab, heult abends und nachts; jagt Rehe, Hirsche, Wildschweine gemeinsam: Flankierer umgehen die Beute, Treiber warten, dann greifen alle an; große Tiere reißen sich oft los; das Rudel frisst gemeinsam am Riss; Fuchs meidet ihn | `howl`, `bark`, `step` |
 | Luchs | Läufer (Physik), Einzelgänger (D-C29) | Wald, Taiga, Bergland, Krummholz; sehr selten | Kuder, Katze; rötlich bis graubraun mit schwachen bis starken Flecken, Pinselohren, Backenbart, Stummelschwanz mit schwarzer Spitze, große helle Pfoten; Jungluchs, Kätzchen schlicht und flauschig | liegt morgens und abends auf der höchsten Stelle in der Nähe auf der Lauer (`lookout`), schleicht Rehe und Hasen lautlos an (Tarnung 0,5) und packt nach kurzem Sprint, frisst lange am Riss; ruft im Spätwinter | `call`, `step` |
 | Schweinswal | Fisch-Schwarm, Meeressäuger (D-C30) | kühles Küstenmeer ab 4 m Tiefe | Bulle, Kuh, Kalb an der Seite der Mutter, Jungtier; 1,6 m, dunkelgrauer Rücken, kleine dreieckige Finne, stumpfer Kopf | zu zweit oder dritt 1–6 m tief, alle 5–14 s im flachen Bogen an der Oberfläche (Rücken und Finne), springt nicht, scheu | – |
 | Großer Tümmler | Fisch-Schwarm, Meeressäuger (D-C30) | Küstenmeer ab 6 m Tiefe | Bulle, Kuh, Kalb, Jungtier; 2,8 m, grau mit hellerer Flanke, kurzer Schnabel, hohe gebogene Finne | Gruppen von 3–8, tauchen im Bogen auf, springen oft ganz heraus (18 %), neugierig | – |
@@ -58,6 +58,8 @@ Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen:
 | Seehund | Schwimmer (kinematisch), Robbe (D-C34) | kühle Meeresküsten bis 17 °C | Bulle, Kuh, Jungtier, Heuler; 1,6 m, runder Kopf mit kurzer Schnauze, graubraun mit feinen dunklen Flecken | Gruppen von 2–6 liegen auf Sandbänken und Felsen am Ufer (Bananenhaltung, Kopf hebt und senkt sich), tauchen zum Fischen, ziehen im Meer umher, rufen im Wasser; fliehen bei Störung ins Wasser; Junge folgen der Mutter | `call`, `splash` |
 | Kegelrobbe | Schwimmer (kinematisch), Robbe (D-C34) | kühle Meeresküsten bis 15 °C | Bullen bis 2,3 m, dunkel mit hellen Flecken und langer gerader Schnauze, Kühe hell mit dunklen Flecken, Welpen weiß | wie der Seehund, Gruppen von 1–4 | `call`, `splash` |
 | Gemeiner Tintenfisch | Fisch-Schwarm am Grund (D-C35) | Küstenmeer 6–30 °C ab 2 m | Männchen mit Zebramuster, Weibchen gefleckt, heller Bauch, Flossensaum; Jungtier | schwebt 0,15–1 m über Sand und Fels, der Flossensaum wellt, jagt am Tag, ruht eingegraben (nicht gezeichnet) | – |
+| Weißstorch | Vogel (kinematisch), schreitet (`wade` ab 0 m Tiefe), Zugvogel (D-C36) | feuchte Wiesen, Auen, Moor, Ufer; im Dorf am häufigsten (`village` 3) | Männchen, Weibchen; 1 m hoch, 2 m Spannweite, weiß mit schwarzen Schwungfedern, roter Schnabel und rote Beine, schwarze Haut ums Auge; Jungstorch mit braunrotem Schnabel mit dunkler Spitze; Nestling grauweiß mit schwarzem Schnabel im Horst | Ende März bis Mitte August da; schreitet über die Wiese und sucht mit gesenktem Kopf, pirscht Frösche, Mäuse und Grillen an und stößt zu; kreist mittags in der Thermik; klappert morgens und abends auf dem Horst (Kopf in den Nacken gelegt), schläft dort; Nestlinge betteln im Horst | `clatter`, `beg`, `flap` |
+| Feldlerche | Vogel (kinematisch), Bodenvogel, Teilzieher (D-C36) | offene Wiesen, Felder, Heide, Dünen, Tundra; meidet Waldränder | Männchen, Weibchen; 18 cm, sandbraun dunkel gestreift, gestreifte Brust, kurze Haube, weiße äußere Schwanzfedern; Jungvogel schuppig; Nestling gelbbraun im Grasnapf am Boden | Februar bis Oktober da (wenige bleiben); läuft am Boden und pickt, drückt sich bei Gefahr; Männchen steigen singend 25–55 m hoch, schweben minutenlang singend und lassen sich in Stufen fallen, die letzten Meter im Sturz; schläft am Boden | `song`, `call` |
 | Kalmar | Fisch-Schwarm (D-C35) | Meer 6–28 °C ab 8 m | Mantel 45 cm, rötlich mit braunen Flecken auf blassem Grund, rautenförmige Flossen | Schwärme von 6–18, schwimmen mit dem Mantel voran 2–15 m tief | – |
 | Rothirsch | Läufer (Physik) | Wald, Taiga, Waldrand, Auen | Hirsch mit Geweih vom Sechser bis zum Zwölfender (auch ungerade) und dunkler Mähne, Alttier, Schmaltier/Spießer, geflecktes Kalb; Sommerfell rotbraun, Winterfell graubraun | Rudel nach Geschlecht (Kahlwild, Hirschrudel), äsen in der Dämmerung, suhlen, weit fliehen; im Herbst Brunft: röhren, um das Kahlwild kämpfen | `roar`, `clash`, `alarm`, `step` |
 | Rabenkrähe | Vogel (kinematisch, Warten 4–11 m hoch) | Wiese, Dorf, Waldrand, Ufer | schwarz mit bläulichem bis grünlichem Glanz, Jungkrähe matt braunschwarz, grauer Ästling mit rosa Rachen; Größe | am Boden suchen, krächzen, im Sommer Paare, im Winter Trupps mit gemeinsamem Schlafbaum; bedrängt Bussard, Kauz und Fuchs (Hassen), frisst Reste von Fängen, misstrauisch gegen den Spieler (Warnruf 40 m) | `caw`, `scold`, `flap` |
@@ -246,34 +248,59 @@ die Chance, ein ausgewachsenes Tier bei Kontakt niederzuringen, sonst reißt es 
 auf die höchste Stelle im Umkreis (`radius`) und wartet dort (Luchs). `describe` zeigt „Rudel: Flanke/Treiber“ und „Rudel greift an“, der
 Tiertest „Rudeljagd: n Risse, m losgerissen“; `--creatures grey_wolf:4:adult,roe_deer:6:adult` und `creature do hunt grey_wolf 150`.
 
+**Wandernde Rudel** (D-C37, mittlere Stufe von D10): Wölfe entstehen nicht in den 24-m-Zellen, sondern als Rudel auf einem groben Raster
+(`pack.cell`, 18 km): je Zelle mit `pack.chance` eines, wenn das Revier bewaldet genug ist (`pack.woods`, aus der Fernfeld-Abfrage `farGrid`
+ohne feine Hydrologie, sonst kostet jede neue 2-km-Kachel Sekunden). Ein Rudel ist fern nur ein Punkt mit Revier (`territory`, 5–9 km
+Radius), der von Wegpunkt zu Wegpunkt zieht (`speed` m/s × Kurve `active` über die Uhrzeit: abends, nachts, morgens unterwegs, mittags
+fast still); in der Welpenzeit ist jeder zweite Wegpunkt die Höhle nahe der Reviermitte. Nachts heult es (`howl`, alle `howlEvery` s) als
+bloßer Klang am Punkt, hörbar bis `howlRange` (3 km). Kommt der Punkt näher als `near` (80 m), erscheint die Familie (immer dieselbe aus
+dem Rudelschlüssel, Welpen nur April bis Oktober) als echte Tiere; ihr Heim ist dann der Wegpunkt, die Streif-Aktion mit `"travel": true`
+zieht sie dorthin, die anderen folgen der Fähe. Ist die Leitwölfin weiter als `far` (110 m), wird das Rudel wieder zum Punkt an ihrer
+Stelle. Die Zellen der Umgebung werden nach 1 km Weg neu durchgesehen, eine je Bild. Fern vom Spieler weichen Läufer Wasser jetzt seitlich aus
+(vorher blieben sie davor stehen). Befehle: `creature packs` (bekannte Rudel mit Abstand und Richtung), `creature pack [art] [meter]` (das
+nächste Rudel so weit östlich setzen, es kommt her). Tiertest: `--creature-test 240 --hour 22 --exec "set creatures.ignorePlayer 1; creature
+pack grey_wolf 70"` meldet alle 10 s „Rudel: …“ und am Ende „Rudel (D-C37): n bekannt, km gezogen, erschienen, fern geheult“.
+
 **Meeressäuger** (D-C30): Wale und Delfine sind Schwärme (D-C25) mit `"sea": true` im Lebensraum: Sie siedeln nur, wo das Meer
 `school.minDepth` m tief ist (`waterKind` 0 unter dem Wasserspiegel). Jedes Mitglied taucht alle `school.breathe` Sekunden im Bogen auf
 (`arcTime`, Mitte `crest` m über dem Spiegel) und kehrt in seine Tiefe zurück, manchmal springt es heraus (`leap`, `leapHeight`). Das Modell
 `cetacean` (`appearance.kind`: `porpoise`, `dolphin`, `humpback`, `length` in m) besteht aus Vorderkörper, Schwanzstiel, Fluke, Flippern und beim
 Buckelwal dem Blas, der beim Auftauchen wächst (`AnimState::time`); die Fluke schlägt auf und ab. Jedes Teil darf höchstens 64 Voxel je Achse
 haben (`Renderer::MAX_MODEL_SIZE`); das Laden bricht sonst mit dem Teilnamen ab. Kälber (`follows`) schwimmen neben der Mutter.
-Tiertest: `--creature-test 90 --pos 18000,1,-2500 --fly --creatures harbour_porpoise:2,bottlenose_dolphin:2,humpback_whale:2` meldet
+Tiertest: `--creature-test 90 --pos 17000,1,9000 --fly --creatures harbour_porpoise:2,bottlenose_dolphin:2,humpback_whale:2` meldet
 „Meeressaeuger: n aufgetaucht, m Spruenge“.
 Große Wale und Haie (D-C31): Das Modell (`cetacean` für Wale, `shark` für Haie, `appearance.kind`: `blue`, `fin`, `sperm`, `orca`, `basking`,
 `white`, `blueshark`; `girth` = Radius/Länge) baut den Rumpf als Kette (`body`, `rear`, `rear2`, `rear3`), so viele Glieder, wie die 64-Voxel-Grenze
 bei der gewählten `modelVoxel` verlangt; eine Welle läuft zum Schwanz (Wale auf und ab, Haie seitlich mit aufrechter Schwanzflosse `caudal`).
 Haie atmen nicht (`breathe` fehlt); der Riesenhai schwimmt 0,5–0,9 m tief, sodass die Rückenflosse herausragt. Testort im tiefen Meer:
-`--pos 22000,1,-2500` (33 m).
+`--pos 19000,1,8000` (38 m).
 Grund, Tiefe, Fabelwesen (D-C32): `school.bottom` misst `depth` vom Meeresgrund aus; die Ruhe versteckt Grundbewohner in einer Spalte (Krake).
 Eigene Modelle `octopus` (acht Arme in vier Teilen), `squid` (Mantel voran, Arme, zwei Fangarme in je zwei Teilen), `serpent` (Kopf und sieben
 Glieder; seitliche Welle, beim Auftauchen Buckel aus `AnimState::time`). Der Urhai ist ein Hai mit `kind` `megalodon`. Im Tiertest im tiefen Meer
 sinkt der Spieler auf den Grund: mit kleinem Gitter liegt die Oberfläche dann außerhalb der geladenen Box, also ein hohes Gitter nehmen
 (`{"world":{"levels":3,"grid":[16,20,16]}}`).
 Warmes und kaltes Wasser (D-C33): `habitat.seaTemp` [min, max] °C begrenzt Meeresarten auf die mittlere Meerestemperatur
-(`WorldGenerator::seaTemperature`); Mantas und Leuchtquallen leben im warmen Meer (Saumriff `--pos 337300,1,630264`), die Haarqualle im kühlen.
+(`WorldGenerator::seaTemperature`); Mantas und Leuchtquallen leben im warmen Meer (Saumriff `--pos 316500,1,592500`), die Haarqualle im kühlen.
 Modelle `manta` (Rumpfscheibe, zwei Flügel, Schwanz) und `jelly` (`kind`: `moon`, `lionsmane`, `mauve`; `bellSize`, `tentacles` in m; Schirm
 pulsiert, bleibt aufrecht).
 Robben (D-C34) sind Schwimmer wie der Fischotter (`"swim"`, `"locomotion": "swimmer"`), aber ohne Bau: Ihr Liegeplatz ist der Ansiedlungspunkt am
 Ufer (`Creature::home`), Ruhen und Leerlauf finden dort statt, Aktionen mit `"water": true` im Meer. Modell `seal` (`kind` `harbour`/`grey`) mit Posen
-für Schwimmen (Hinterflossen seitlich), Robben an Land, Sichern und Bananenhaltung. Test: `--creature-test 150 --pos 8850,30,760 --creatures
+für Schwimmen (Hinterflossen seitlich), Robben an Land, Sichern und Bananenhaltung. Test: `--creature-test 150 --pos 14600,12,8950 --creatures
 harbour_seal:4,grey_seal:3`.
 Tintenfische (D-C35): Modell `cuttle` (Mantel, Flossensäume `fin_l`/`fin_r` mit Wellenbewegung, Arme), Kalmar mit dem Modell `squid` des
 Riesenkalmars, dessen Maße jetzt alle relativ zur Mantellänge sind (`mantle`, `arms`, `tentacles`).
+
+**Storch und Lerche** (D-C36): Der Weißstorch ist ein Watvogel (`wade`), dessen Suchtiefe bei 0 m beginnt: Er sucht auf trockener Wiese wie im
+flachen Graben. `wade.nest: "top"` legt je Paar einen Horst auf den höchsten Punkt im Umkreis `nestRadius` (Wipfel, Dach, Turm; mindestens 6 m über
+dem Gelände, von oben gesucht, `findNestTop`); Nestlinge sitzen darin, der Horst selbst ist eine Requisite (`prop` „nest“) und wird einmal je Paar
+gezeichnet. Aktionen mit `"nest": true` (Klappern, Schlafen) führen auf den Horst; liegt eine Krone im Weg, fliegt er zuerst senkrecht über die
+Kronen, dann über den Horst und hinein; unter einer Krone geht er vorher ins Freie. `"soar": true` auf einer Flug-Wanderung lässt Watvögel wie den
+Bussard in der Thermik kreisen (gemeinsamer Code `soar`, große Vögel kreisen weiter und höher). Die Feldlerche ist ein Bodenvogel: Ruhen ohne
+`perch` findet am Boden statt, `"gait": "walk"` beim Suchen läuft statt zu hüpfen, Nestlinge mit `ages.baby.nest` bleiben im Nest. Ein Ruf mit
+`"ascend": [min, max]` ist ein Singflug (`songFlight`): weite Spirale aufwärts (1,6 m/s), Schweben mit Gesang, Abstieg in Stufen und Sturz; wählt
+die Lerche mittendrin etwas anderes, kommt sie zuerst auf dieselbe Weise herunter (nur Flucht bricht sofort ab). Der Tiertest meldet „Singfluege:
+n begonnen, m gelandet, hoechstens h m“ und „Auf dem Horst: n“. Test: `--creature-test 300 --pos -56,248,-16 --hour 6.5 --settings tall.json
+--creatures white_stork:2,white_stork:3:baby,skylark:3` (Horste liegen oft 15–20 m hoch: mit flachem Gitter außerhalb der geladenen Box).
 
 **Jahreszeit** (D-C19): Eingabe `season` = Jahresphase am Ort (0 Mittwinter, 0,25 Frühling, 0,5 Hochsommer, 0,75 Herbst), dieselbe wie bei den
 Pflanzen (im Spiel der Kalender, in Skripten Hochsommer; `set creatures.season 0.78` setzt sie fest, auch im `--creature-test`).
@@ -339,7 +366,7 @@ Stamm, im Flug und abgetaucht still). Ereignisnamen stehen in `creatures.json` �
 `creature.deer.bark`, `creature.deer.step`, `creature.robin.song`, `creature.robin.alarm`, `creature.robin.flap`,
 `creature.frog.croak`, `creature.frog.splash`, `creature.squirrel.scold`, `creature.squirrel.scratch`,
 `creature.owl.hoot`, `creature.owl.kewick`, `creature.cricket.chirp`, `creature.boar.grunt`, `creature.boar.squeal`,
-`creature.fox.bark`, `creature.fox.scream`, `creature.mouse.squeak`, `creature.badger.snuffle`, `creature.jay.screech`, `creature.woodpecker.drum`, `creature.woodpecker.kick`, `creature.buzzard.mew`, `creature.duck.quack`, `creature.duck.flap`, `creature.duck.splash`, `creature.heron.croak`, `creature.heron.flap`, `creature.heron.splash`, `creature.heron.beg`, `creature.beaver.gnaw`, `creature.beaver.slap`, `creature.beaver.splash`, `creature.beaver.whine`, `creature.otter.whistle`, `creature.otter.splash`, `creature.otter.slide`, `creature.red_deer.roar`, `creature.red_deer.clash`, `creature.red_deer.bark`, `creature.red_deer.step`, `creature.crow.caw`, `creature.crow.scold`, `creature.crow.flap`, `creature.hedgehog.snuffle`, `creature.hedgehog.huff`, `creature.cuckoo.call`, `creature.cuckoo.flap`, `creature.bee.buzz`, `creature.bumblebee.buzz`, `creature.wolf.howl`, `creature.wolf.bark`, `creature.lynx.call`, `creature.seal.call`, `creature.seal.splash` (Grillen rufen alle 0,35–0,8 s je Männchen; der
+`creature.fox.bark`, `creature.fox.scream`, `creature.mouse.squeak`, `creature.badger.snuffle`, `creature.jay.screech`, `creature.woodpecker.drum`, `creature.woodpecker.kick`, `creature.buzzard.mew`, `creature.duck.quack`, `creature.duck.flap`, `creature.duck.splash`, `creature.heron.croak`, `creature.heron.flap`, `creature.heron.splash`, `creature.heron.beg`, `creature.beaver.gnaw`, `creature.beaver.slap`, `creature.beaver.splash`, `creature.beaver.whine`, `creature.otter.whistle`, `creature.otter.splash`, `creature.otter.slide`, `creature.red_deer.roar`, `creature.red_deer.clash`, `creature.red_deer.bark`, `creature.red_deer.step`, `creature.crow.caw`, `creature.crow.scold`, `creature.crow.flap`, `creature.hedgehog.snuffle`, `creature.hedgehog.huff`, `creature.cuckoo.call`, `creature.cuckoo.flap`, `creature.bee.buzz`, `creature.bumblebee.buzz`, `creature.wolf.howl`, `creature.wolf.bark`, `creature.lynx.call`, `creature.seal.call`, `creature.seal.splash`, `creature.stork.clatter`, `creature.stork.beg`, `creature.lark.song`, `creature.lark.call` (Grillen rufen alle 0,35–0,8 s je Männchen; der
 Sound-Bereich kann daraus auch einen Chor-Loop machen).
 
 **Schritte** (D-C7): Läufer mit `steps` in `creatures.json` (Reh, Wildschwein, Fuchs, Eichhörnchen) lösen je
@@ -372,7 +399,7 @@ nächste Tiere zuerst. `CreatureSystem::instances` liefert dieselben Daten als M
   Bedürfnisse, Tempo) und am Ende die Sekunden je Aktion, die ausgelösten Klänge, Schlammsuchen samt gefundener
   Suhlen und die Navigationsstatistik. Bilder über 5 ms nennt er einzeln (Zeitpunkt, neue Tiere, Heim-Suchen).
   `--exec "set weather.ice 0.3 10"` legt ab Sekunde 10 Eis von 0,3 m auf alles Wasser (fließendes: 0,1 m), wie es im Spiel das Wetter tut.
-* Im Spiel: `creature spawn <art> [n] [abstand] [baby|juvenile|adult]` (mit Abstand: so viele Meter vor der Kamera, für Nahaufnahmen), `creature look [art] [abstand] [home]` (mit `home` auf Bau oder Burg; Kamera auf
+* Im Spiel: `creature spawn <art> [n] [abstand] [baby|juvenile|adult]` (mit Abstand: so viele Meter vor der Kamera, für Nahaufnahmen), `creature look [art] [abstand] [home]` (mit `home` auf Bau, Burg oder Storchenhorst; `creature packs` / `creature pack [art] [meter]` für wandernde Rudel; Kamera auf
   das nächste Tier; mit Abstand schwebt sie daneben, z. B. für Bilder kreisender Bussarde), `creature do <aktion> [art] [sekunden]` (Aktion erzwingen, Gefahr bricht ab;
   `wallow` setzt den Suhlbedarf auf 1), `set creatures.ignorePlayer 1` (Tiere übersehen den Spieler – für Bilder aus
   der Nähe), `creature clear`, `creature reload` (creatures.json neu), `creatures [filter]`

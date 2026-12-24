@@ -164,9 +164,9 @@ Verhalten (D-C15, `"ages"` in `creatures.json`). Eine neue Art ist erst fertig, 
 2. **Phase 2 – Wasser** (in Arbeit; ✅ Schwimmvögel und Stockente, D-C14; ✅ Graureiher, D-C16;
    ✅ Biber mit Burg und Fraßspuren, D-C17, Damm später; ✅ Fischotter, D-C18): ✅ Fische als Schwarm, Rotauge und Bachforelle, echte Fänge für Otter und Reiher, D-C25.
 3. **Phase 3 – soziale Großtiere und Jahreszeit** (✅ Jahreszeit, Winterfell, Rothirsch mit Brunft, D-C19; ✅ Rabenkrähe mit
-   Hassen und Resten, Igel mit Einrollen und Winterschlaf, D-C21). ✅ Geweihabwurf und Bast, D-C23; ✅ Zugvögel aus dem Kalender, Kuckuck, D-C24). Weitere Zugvögel (Weißstorch, Feldlerche) später.
+   Hassen und Resten, Igel mit Einrollen und Winterschlaf, D-C21). ✅ Geweihabwurf und Bast, D-C23; ✅ Zugvögel aus dem Kalender, Kuckuck, D-C24). ✅ Weißstorch (Horst auf dem höchsten Punkt, Thermik, Klappern) und Feldlerche (Singflug, Bodennest), D-C36.
 4. **Phase 4 – Nacht und Insekten** (in Arbeit; ✅ Zwergfledermaus und Glühwürmchen als Luftschwärme, D-C26; ✅ Honigbiene und Erdhummel als Blütenbesucher mit Nest, D-C27; ✅ Zitronenfalter und Tagpfauenauge mit Raupen, D-C28): Ameisenhaufen.
-5. **Phase 5 – seltene Großräuber** (✅ Wolf mit Rudeljagd und Luchs mit Ansitz, D-C29): weite Wanderungen des Wolfs über die mittlere Simulationsstufe (D10) später.
+5. **Phase 5 – seltene Großräuber** (✅ Wolf mit Rudeljagd und Luchs mit Ansitz, D-C29): ✅ weite Wanderungen des Wolfs als Rudel-Punkte der mittleren Stufe (D-C37).
 
 ## Abhängigkeiten zu anderen Bereichen
 

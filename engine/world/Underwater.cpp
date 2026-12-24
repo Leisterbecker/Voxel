@@ -172,6 +172,73 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         d.seaSteep = l.value("steep", 1e9f);
         d.seaTempDefault = l.value("temperatureWithoutPlanet", 10.0f);
         d.ridgeKm = l.value("ridgeKm", 40.0f);
+        if (l.contains("seamounts")) { // D-U15, lengths in m
+            const auto& j = l["seamounts"];
+            auto& sm = d.seamounts;
+            sm.enabled = j.value("enabled", true);
+            auto v2 = [&](const nlohmann::json& o, const char* k, vec2 def, float f) {
+                return o.contains(k) ? vec2(o[k][0].get<float>(), o[k][1].get<float>()) * f : def;
+            };
+            sm.ringKm = j.value("ringKm", sm.ringKm);
+            sm.rise = v2(j, "rise", sm.rise, 1.0f);
+            sm.depth = v2(j, "depth", sm.depth, toVox);
+            sm.minCoastKm = j.value("minCoastKm", sm.minCoastKm);
+            if (j.contains("gullies")) {
+                const auto& g = j["gullies"];
+                sm.gullyCut = g.value("cut", 70.0f) * toVox;
+                sm.gullySpacing = g.value("spacing", 2500.0f) * toVox;
+                sm.gullyWidth = g.value("width", 250.0f) * toVox;
+                sm.gullyStretch = g.value("stretch", sm.gullyStretch);
+                sm.gullyFloor = g.value("floor", sm.gullyFloor);
+            }
+            if (j.contains("cones")) {
+                const auto& c = j["cones"];
+                sm.coneCell = c.value("cell", 2500.0f) * toVox;
+                sm.coneChance = c.value("chance", sm.coneChance);
+                sm.coneRadius = v2(c, "radius", sm.coneRadius, toVox);
+                sm.coneHeight = v2(c, "height", sm.coneHeight, toVox);
+                sm.craterShare = c.value("craters", sm.craterShare);
+                sm.craterDepth = c.value("craterDepth", sm.craterDepth);
+            }
+            if (j.contains("guyots")) {
+                const auto& g = j["guyots"];
+                sm.guyotShare = g.value("share", sm.guyotShare);
+                sm.guyotScale = g.value("scale", 60000.0f) * toVox;
+                sm.guyotDepth = v2(g, "depth", sm.guyotDepth, toVox);
+                sm.guyotEdge = g.value("edge", 30.0f) * toVox;
+            }
+            sm.rough = j.value("rough", 3.0f) * toVox;
+            sm.roughScale = j.value("roughScale", 60.0f) * toVox;
+        }
+        if (l.contains("canyons")) { // D-U14, lengths in m
+            const auto& j = l["canyons"];
+            auto& cy = d.canyons;
+            cy.enabled = j.value("enabled", true);
+            auto v2 = [&](const char* k, vec2 def) {
+                if (!j.contains(k)) return def;
+                return vec2(j[k][0].get<float>(), j[k][1].get<float>()) * toVox;
+            };
+            cy.depth = v2("depth", cy.depth * voxelSize_);
+            cy.fade = v2("fade", cy.fade * voxelSize_);
+            cy.minCoastKm = j.value("minCoastKm", cy.minCoastKm);
+            cy.maxCoastKm = j.value("maxCoastKm", cy.maxCoastKm);
+            cy.share = j.value("share", cy.share);
+            cy.regionScale = j.value("regionScale", cy.regionScale * voxelSize_) * toVox;
+            cy.spacing = j.value("spacing", cy.spacing * voxelSize_) * toVox;
+            cy.stretch = j.value("stretch", cy.stretch);
+            cy.width = j.value("width", cy.width * voxelSize_) * toVox;
+            cy.floorShare = j.value("floor", cy.floorShare);
+            cy.cut = j.value("cut", cy.cut * voxelSize_) * toVox;
+            cy.meander = j.value("meander", cy.meander * voxelSize_) * toVox;
+            cy.meanderScale = j.value("meanderScale", cy.meanderScale * voxelSize_) * toVox;
+            if (j.contains("gullies")) {
+                const auto& g = j["gullies"];
+                cy.gullyCut = g.value("cut", cy.gullyCut * voxelSize_) * toVox;
+                cy.gullySpacing = g.value("spacing", cy.gullySpacing * voxelSize_) * toVox;
+                cy.gullyWidth = g.value("width", cy.gullyWidth * voxelSize_) * toVox;
+                cy.gullyFoot = g.value("foot", cy.gullyFoot * voxelSize_) * toVox;
+            }
+        }
         u64 k = 0;
         for (const auto& j : l.at("characters")) {
             UnderwaterDef::Character c;
@@ -397,6 +464,146 @@ float WorldGenerator::shapeSea(float h, double x, double z) const {
             if (target < depth) add += (depth - target) * inside;
         }
     }
+    // Channels running downslope (canyons D-U14, seamount gullies D-U15): ridged noise stretched along the local downslope
+    // direction, so that its zero lines mostly run downslope. The noise lives in a turned frame, so the direction is
+    // quantized to 8 orientations; neighbouring ones are blended (`orient`, then `channel` for each of the two).
+    constexpr int K = 8;
+    constexpr float PI = 3.14159265f;
+    struct Orient {
+        int k0 = 0, k1 = 0;
+        float t = 0.0f;
+    };
+    const auto orient = [&](float gx, float gz) {
+        float ang = std::atan2(gz, gx);
+        if (ang < 0.0f) ang += PI;
+        if (ang >= PI) ang -= PI;
+        const float f = ang / (PI / K);
+        Orient o;
+        o.k0 = static_cast<int>(f) % K, o.k1 = (o.k0 + 1) % K;
+        o.t = smooth01(0.25f, 0.75f, f - std::floor(f));
+        return o;
+    };
+    // Depth profile of one orientation's channels at the (warped) point: 1 on the thalweg's flat floor, 0 at the rim.
+    const auto channel = [&](int k, double wx, double wz, float stretch, float floorShare, float scale, float width, u64 seed) {
+        const float a = k * (PI / K);
+        const double along = wx * std::cos(a) + wz * std::sin(a), across = -wx * std::sin(a) + wz * std::cos(a);
+        auto field = [&](double l, double c) { return vnoise(l / stretch, c, scale, seed + k) + 0.25f * vnoise(l / stretch, c, scale * 0.3f, seed + 16 + k); };
+        const float n = field(along, across);
+        if (std::abs(n) > 0.5f) return 0.0f;
+        // Distance to the zero line (value / gradient), so the width does not follow the steepness of the noise.
+        const double e = 0.02 * scale;
+        const float gc = (field(along, across + e) - field(along, across - e)) / static_cast<float>(2.0 * e);
+        const float gl = (field(along + e, across) - field(along - e, across)) / static_cast<float>(2.0 * e);
+        const float g2 = std::max(gc * gc + gl * gl, 1.0f / (scale * scale));
+        const float u = std::abs(n) / std::sqrt(g2) / width; // 0 on the thalweg, 1 at the rim
+        if (u >= 1.0f) return 0.0f;
+        // Where the course turns across the slope (bottom of a hairpin), the channel fades out. The floor in the
+        // denominator keeps flat spots of the noise from drawing seams.
+        const float turn = std::abs(gl) / (std::abs(gc) + 0.3f / scale);
+        return (1.0f - smooth01(0.5f, 1.0f, turn)) * (1.0f - smooth01(floorShare, 1.0f, u));
+    };
+    // Seamounts (D-U15): a peak of the planet map stands above every point of a ring around it (a slope does not: the
+    // shelf side is higher). 0..1, also faded in with the depth.
+    const auto seamountMask = [&]() -> float {
+        const UnderwaterDef::Seamounts& sm = uw_.seamounts;
+        if (!sm.enabled || !planet_ || depth <= sm.depth.x) return 0.0f;
+        const dvec2 p = planetPosition(x, z);
+        const float e = planet_->elevationAt(p.x, p.y);
+        if (e >= 0.0f || planet_->coastDistanceKm(p.x, p.y) < sm.minCoastKm) return 0.0f;
+        const double R = sm.ringKm * 1000.0;
+        float ring = -1e30f;
+        for (int i = 0; i < 12 && ring < e; ++i)
+            ring = std::max(ring, planet_->elevationAt(p.x + R * std::cos(i * PI / 6.0), p.y + R * std::sin(i * PI / 6.0)));
+        return smooth01(sm.rise.x, sm.rise.y, e - ring) * smooth01(sm.depth.x, sm.depth.y, depth);
+    };
+    const float peak = seamountMask();
+    // Submarine canyons (D-U14) in the continental slope, downslope = gradient of the planet map's coast distance.
+    // Voxels below the bed.
+    const auto canyonCut = [&]() -> float {
+        const UnderwaterDef::Canyons& cy = uw_.canyons;
+        if (!cy.enabled || !planet_ || depth <= cy.depth.x || depth >= cy.depth.y) return 0.0f;
+        const float zone = smooth01(cy.depth.x, cy.depth.x + cy.fade.x, depth) * (1.0f - smooth01(cy.depth.y - cy.fade.y, cy.depth.y, depth));
+        if (zone <= 0.0f) return 0.0f;
+        const float region = smooth01(0.88f - cy.share, 1.12f - cy.share, 0.5f * vnoise(x, z, cy.regionScale, 0xCA41) + 0.5f);
+        if (region <= 0.0f) return 0.0f;
+        // Downslope direction from the coast distance, over 8 km so the 2-km cells of the map leave no kinks.
+        const double o = 4000.0 / voxelSize_;
+        auto coast = [&](double ax, double az) { const dvec2 p = planetPosition(ax, az); return planet_->coastDistanceKm(p.x, p.y); };
+        const float c0 = coast(x, z);
+        if (c0 < cy.minCoastKm || c0 >= cy.maxCoastKm) return 0.0f;
+        const float gx = coast(x + o, z) - coast(x - o, z), gz = coast(x, z + o) - coast(x, z - o);
+        const float g = std::sqrt(gx * gx + gz * gz) / 8.0f; // km per km: ≈ 1 on an open coast
+        // Only on the slope off a continent: not far out at sea, not on seamounts (D-U15).
+        const float sure = smooth01(0.25f, 0.6f, g) * (1.0f - smooth01(cy.maxCoastKm * 0.75f, cy.maxCoastKm, c0)) * (1.0f - peak);
+        if (sure <= 0.0f) return 0.0f;
+        const Orient r = orient(gx, gz);
+        // The course swings sideways; one warp for all orientations, so a canyon keeps its place when they blend.
+        const double wx = x + cy.meander * vnoise(x, z, cy.meanderScale, 0xCA42), wz = z + cy.meander * vnoise(x, z, cy.meanderScale, 0xCA43);
+        auto profile = [&](int k, float scale, float width, u64 seed) { return channel(k, wx, wz, cy.stretch, cy.floorShare, scale, width, seed); };
+        const float strength = (0.7f + 0.3f * vnoise(x, z, cy.spacing * 2.5f, 0xCA44)) * zone * region * sure;
+        float cut = cy.cut * strength * ((1.0f - r.t) * profile(r.k0, cy.spacing, cy.width, 0xCA50) + r.t * profile(r.k1, cy.spacing, cy.width, 0xCA50));
+        if (cy.gullyCut > 0.0f && depth < cy.gullyFoot) {
+            const float up = 1.0f - smooth01(cy.gullyFoot * 0.6f, cy.gullyFoot, depth);
+            const float gully = (1.0f - r.t) * profile(r.k0, cy.gullySpacing, cy.gullyWidth, 0xCA70) + r.t * profile(r.k1, cy.gullySpacing, cy.gullyWidth, 0xCA70);
+            cut = std::max(cut, cy.gullyCut * gully * up * zone * region * sure);
+        }
+        return cut;
+    };
+    add -= canyonCut();
+    // Seamount fine form (D-U15) on the submerged peaks of the planet map: planed tops of old seamounts (guyots), gullies
+    // down the flanks, parasitic cones with craters, rough lava. Voxels, + = up.
+    const auto seamount = [&](float mask) -> float {
+        const UnderwaterDef::Seamounts& sm = uw_.seamounts;
+        if (mask <= 0.0f) return 0.0f;
+        float delta = 0.0f;
+        if (sm.guyotShare > 0.0f) { // old seamounts: the top planed at a level, a rounded edge
+            const float old = smooth01(0.9f - sm.guyotShare, 1.1f - sm.guyotShare, 0.5f + 0.5f * vnoise(x, z, sm.guyotScale, 0x5E01));
+            if (old > 0.0f) {
+                const float L = glm::mix(sm.guyotDepth.x, sm.guyotDepth.y, 0.5f + 0.5f * vnoise(x, z, sm.guyotScale * 0.7f, 0x5E02));
+                const float k = sm.guyotEdge, hm = std::clamp(0.5f + 0.5f * (depth - L) / k, 0.0f, 1.0f);
+                const float planed = glm::mix(L, depth, hm) + k * hm * (1.0f - hm) * 0.5f; // smooth max of depth and L
+                delta -= (planed - depth) * old * mask;
+            }
+        }
+        if (sm.gullyCut > 0.0f) { // gullies down the flanks: downslope = away from the summit
+            const double o = 3000.0 / voxelSize_;
+            auto elev = [&](double ax, double az) { const dvec2 q = planetPosition(ax, az); return planet_->elevationAt(q.x, q.y); };
+            const float gx = elev(x - o, z) - elev(x + o, z), gz = elev(x, z - o) - elev(x, z + o);
+            const float sure = smooth01(90.0f, 300.0f, std::sqrt(gx * gx + gz * gz)); // m over 6 km: none on the flat summit
+            if (sure > 0.0f) {
+                const Orient r = orient(gx, gz);
+                const float gully = (1.0f - r.t) * channel(r.k0, x, z, sm.gullyStretch, sm.gullyFloor, sm.gullySpacing, sm.gullyWidth, 0x5E10) +
+                                    r.t * channel(r.k1, x, z, sm.gullyStretch, sm.gullyFloor, sm.gullySpacing, sm.gullyWidth, 0x5E10);
+                delta -= sm.gullyCut * gully * sure * mask;
+            }
+        }
+        if (sm.coneChance > 0.0f) { // parasitic cones in a jittered grid, some with a crater
+            const i64 ci = static_cast<i64>(std::floor(x / sm.coneCell)), cj = static_cast<i64>(std::floor(z / sm.coneCell));
+            float cone = 0.0f;
+            for (i64 dj = -1; dj <= 1; ++dj)
+                for (i64 di = -1; di <= 1; ++di) {
+                    const u64 hc = hash2(ci + di, cj + dj, 0x5E0C0);
+                    if (hashToFloat(hc) >= sm.coneChance) continue;
+                    const double cx = (static_cast<double>(ci + di) + 0.2 + 0.6 * hashToFloat(hashCombine(hc, 1))) * sm.coneCell;
+                    const double cz = (static_cast<double>(cj + dj) + 0.2 + 0.6 * hashToFloat(hashCombine(hc, 2))) * sm.coneCell;
+                    const float r = glm::mix(sm.coneRadius.x, sm.coneRadius.y, hashToFloat(hashCombine(hc, 3)));
+                    const float d = static_cast<float>(std::sqrt((x - cx) * (x - cx) + (z - cz) * (z - cz)));
+                    if (d >= r) continue;
+                    const float H = glm::mix(sm.coneHeight.x, sm.coneHeight.y, hashToFloat(hashCombine(hc, 4)));
+                    float v = H * std::pow(1.0f - d / r, 1.3f);
+                    const float cr = 0.35f * r;
+                    if (hashToFloat(hashCombine(hc, 5)) < sm.craterShare && d < cr) { // bowl below the rim
+                        const float rim = H * std::pow(1.0f - cr / r, 1.3f), q = d / cr;
+                        v = rim - sm.craterDepth * H * (1.0f - q * q);
+                    }
+                    cone = std::max(cone, v);
+                }
+            delta += cone * mask;
+        }
+        if (sm.rough > 0.0f) delta += sm.rough * mask * (vnoise(x, z, sm.roughScale, 0x5E0D) + 0.5f * vnoise(x, z, sm.roughScale * 0.4f, 0x5E0E));
+        return delta;
+    };
+    add += seamount(peak);
     return h + std::min(add, room);
 }
 

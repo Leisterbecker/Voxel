@@ -297,5 +297,45 @@ Der dritte Punkt der Ideensammlung (`docs/ideas/untergrund-orte.md`, B1). Daten 
   Gelände fehlt, bekommen sie Fels darum (`Part::walled`). Eine Umgehung gibt es nur bei genug Deckung, sonst ist das Bergwerk verlassen statt eingestürzt.
 - Werkzeug `minecheck.cpp` (Liste, Begehbarkeit, undichte Stellen, Löcher ins Freie, Kameraplätze), Testszene `scenes/mines.json` mit `scenes/headless_mines.json`.
 - Schachtleitern sind kletterbar (Material `ladder`, D-P9).
-- Offen: Tagsüber geht die Laterne erst 3 m unter dem Gelände an (`Game.cpp`); in eingestürzten Bergwerken sind die ersten rund 6 m der Umgehung deshalb
-  stockdunkel. Fahrende Hunte und bewegliche Haspel, Beute, eigene Geräusche.
+- Offen: Fahrende Hunte und bewegliche Haspel, Beute, eigene Geräusche.
+
+## D-H16 – Laterne nach Tageslicht
+Tagsüber ging die Laterne erst 3 m unter dem Gelände an. In Stollen mit wenig Fels darüber (Umgehung eingestürzter Bergwerke) war es deshalb stockdunkel.
+- Sie geht jetzt zusätzlich an, wenn vom Auge aus kaum eine Richtung ins Freie führt: 128 Strahlen über die ganze Kugel, bis 24 m; Laub, Pflanzen und
+  Glas lassen Licht durch, sonst ginge sie im dichten Wald an (`game/Daylight.*`).
+- Schwelle `render.lanternDaylight` 0,08: 3,5 m hinter einem Mundloch sind rund 5 % offen, im dichten Wald 37 %. Aus geht sie erst beim 1,6-Fachen,
+  damit sie nicht flackert.
+- Gerechnet wird nach 0,3 m Bewegung oder alle 20 Bilder. Im Freien endet die Prüfung nach wenigen Strahlen.
+- Gilt überall, auch in Häusern fast ohne Öffnung. Die Augenanpassung (D-R16) und das Wetter unter Tage hängen weiter an der Tiefe.
+
+## D-H17 – Wunder: die Zwergenbrücke
+Das erste der großen, seltenen Bauwerke mit eigenem Namen (`docs/ideas/untergrund-orte.md`, C1). Daten `caves.json` → `wonders`, Code `engine/world/Wonders.*`.
+- **Ort**: eine 24–32 m breite, 34–46 m tiefe Schlucht 85–170 m unter der Oberfläche, darüber ein gemauerter Bogen mit Brüstung, Laternen und kleinen
+  Bögen über dem großen. An beiden Enden liegt ein Vorplatz im Fels mit zwei Wächtern (Zwerge in Rüstung, 7 m hoch) und Glutschalen. Auf der einen Seite
+  steht das Tor mit Runen, ein Flügel offen, dahinter eine 20 m lange Pfeilerhalle; auf der anderen ein Straßentunnel. Beide zerfallen am Ende in eine Höhle.
+- **Selten**: höchstens eines je Zelle von 1,5 km, im Schnitt eines auf rund 5 km². Name aus zwei Silben („Zwergenbrücke Narruk“), `inspect` nennt ihn,
+  `find`/`goto dwarf_bridge` und die Kartensuche finden die nächste.
+- **Höhle und Bauwerk getrennt**: Die Schlucht ist eine Raumform (`CaveForm` mit `deck` > 0), damit Rauschhöhlen, Flüsse, Bewuchs und Gangnetz sie kennen.
+  Das Mauerwerk wird wie die Bergwerke zuletzt in den fertigen Chunk gezeichnet, eine reine Funktion des Ortes. Andere Raumformen machen Platz.
+- **Anschluss**: Die Höhlen an beiden Enden sind Knoten des Gangnetzes. Waagerechte Gänge entstehen dort immer und breit, sonst nur mit Glück; ein Gang vom
+  einen Ende zum anderen entfällt. In der Schlucht legen Gänge keinen Boden: Im ersten Entwurf hing neben der Brücke eine Felsplatte mit Sinterbecken in der Luft.
+- **Licht**: 90 % der Schluchten haben einen leuchtenden Himmel (D-H7). Laternen, Glutschalen und Lichter an den Pfeilern sind `lantern_glow`; die schwächeren
+  Leuchtkristalle beleuchteten im echten Bild nur sich selbst.
+- **Zustände**: heil oder beschädigt (Stück aus der Fahrbahn gebrochen, ein Wächter ohne Kopf); es bleibt immer Platz zum Vorbeigehen. Drei Baustile.
+- Werkzeug `wondercheck.cpp` (Liste, Weg über die Brücke, führen beide Enden weiter, undichte Stellen, Kameraplätze), Testszene `scenes/wonders.json`,
+  Bookmarks `zwergenbruecke`, `zwergentor`.
+- Offen: Vorzeichen auf dem Weg dorthin, Name auf der Karte, wenn man dort war, Zwergenstraße zwischen Brücken, Beute, Klänge.
+
+## D-H18 – Wunder: das Wurzelherz
+Der Wurzelstock eines uralten Baums füllt eine Kuppelhalle (`docs/ideas/untergrund-orte.md`, C6). Daten `caves.json` → `wonders.rootHeart`, Code `engine/world/RootHeart.cpp`.
+- **Ort**: Halle von 76–88 m Durchmesser und rund 40 m Höhe, Boden 105–150 m unter der Oberfläche, bevorzugt unter Wald. Zwei Gänge führen an das Gangnetz,
+  mit denselben breiten Anschlüssen wie bei der Brücke (`CaveForm::wonder`). In jeden kriecht eine Wurzel mit leuchtender Ader hinaus: Wer ihr folgt, findet die Halle.
+- **Selten**: nur in Zellen ohne Zwergenbrücke (`share` 0,35 davon, im Schnitt eines auf rund 16 km²). Vorhandene Brücken bleiben, wo sie sind, und der Rest
+  der freien Zellen bleibt für weitere Wunder. `find`/`goto root_heart`, Kartensuche und `inspect` kennen es; Name aus zwei Silben („Wurzelherz Urholz“).
+- **Aufbau**: Der Stock steht auf zwölf Stelzwurzeln wie eine Mangrove, weitere Wurzeln laufen in die Wände und am Gewölbe entlang, dünne hängen herab. Eine breite Wurzel
+  mit erhöhtem Rand windet sich als Weg zur Kammer im Stock; darin hängt das leuchtende Herz. Darunter sammelt sich Leuchtsaft in einem Becken.
+- **Technik**: Die Wurzeln werden je Herz einmal als Kette von Kegelstücken ausgelegt (≈ 850), gezeichnet wird ein Abstandsfeld je Voxel, Stücke werden je Chunk und je
+  Brick aussortiert. Furchen, Moos und Saftadern hängen am Winkel um die Wurzel, deshalb folgen sie ihr. In groben Ebenen werden Adern und dünne Wurzeln so breit wie ein Voxel.
+- **Licht**: drei neue Materialien `sap_gold`, `sap_teal`, `sap_rose` (Leuchtkraft 2–3, Schlieren laufen abwärts). Der Saft beleuchtet die Halle allein, ohne Kristallhimmel.
+- Werkzeug `rootcheck.cpp` (Liste, Weg von der Kammer bis in beide Gänge, Anschluss, Kameraplätze), Testszene `scenes/root_heart.json`, Bookmarks `wurzelherz`, `herzkammer`.
+- Offen: Zeichen an der Oberfläche über der Halle, Klang (Herzschlag, Tropfen), Beute, Bewohner.

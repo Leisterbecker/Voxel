@@ -3,18 +3,18 @@
   "size": [960, 540],
   "defaults": { "hour": 12, "debugView": 0 },
   "shots": [
-    { "name": "1_wurzelreich", "pos": [-294.95, 233.8, -119.95], "look": [-110, 0] },
-    { "name": "2_steinhoehle_21m", "pos": [-75.75, 224.1, 1.65], "look": [135, -6] },
-    { "name": "2_tropfstein_40m", "pos": [52.85, 198.5, -74.15], "look": [30, -6] },
-    { "name": "3_kristall_86m", "pos": [26.05, 153.7, 0.45], "look": [120, -6] },
-    { "name": "3_pilzwald_129m", "pos": [0.15, 110.5, -72.15], "look": [75, -6] },
-    { "name": "4_leuchtgrotte_188m", "pos": [-23.45, 54.5, 54.25], "look": [15, -6] },
-    { "name": "4_basalthalle_199m", "pos": [-239.95, 9.2, 280.05], "look": [-152, 0] },
-    { "name": "5_magma", "pos": [-67.15, -167.6, 146.85], "look": [138, -13] },
-    { "name": "w1_bachschwinde", "pos": [-698.7, 261.1, -1609.9], "look": [106, -8] },
-    { "name": "w2_hoehlenbach", "pos": [-658.6, 250.4, -1596.8], "look": [-64, 10] },
-    { "name": "w3_hoehlensee", "pos": [-629.0, 232.9, -1570.6], "look": [-47, 10] },
-    { "name": "w4_seegrotte", "pos": [755.6, 727.6, -33743.9], "look": [151, -4] },
-    { "name": "w5_unterwasserhoehle", "pos": [568.1, 724.3, -33245.9], "look": [50, -12] }
+    { "name": "1_wurzelreich", "pos": [-19.95, 293.9, -74.95], "look": [140.0, 0.0] },
+    { "name": "2_steinhoehle_64m", "pos": [-149.95, 254.5, 0.05], "look": [26.0, 0.0] },
+    { "name": "2_tropfstein_55m", "pos": [110.05, 259.9, -24.95], "look": [58.0, 0.0] },
+    { "name": "3_kristall_146m", "pos": [72.88, 192.8, -181.58], "look": [-135.0, -19.0] },
+    { "name": "3_pilzwald_192m", "pos": [-274.95, 133.9, 90.05], "look": [55.0, 0.0] },
+    { "name": "4_leuchtgrotte_257m", "pos": [-49.95, 57.5, 75.05], "look": [-65.0, 0.0] },
+    { "name": "4_basalthalle_247m", "pos": [40.05, 69.8, 185.05], "look": [-14.0, 0.0] },
+    { "name": "5_magma", "pos": [-53.15, -170.5, 79.65], "look": [136, 1] },
+    { "name": "w1_bachschwinde", "pos": [240.6, 318.0, 158.9], "look": [124, -12] },
+    { "name": "w2_hoehlenbach", "pos": [279.14, 304.77, 185.51], "look": [-54, 8] },
+    { "name": "w3_hoehlensee", "pos": [302.5, 283.47, 210.71], "look": [-43, 8] },
+    { "name": "w4_seegrotte", "pos": [-4915.6, 639.3, -34911.9], "look": [-151, -12] },
+    { "name": "w5_unterwasserhoehle", "pos": [-9638.8, 518.3, -27951.1], "look": [-8, -12] }
   ]
 }

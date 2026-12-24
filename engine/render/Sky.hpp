@@ -11,6 +11,7 @@
 #include "world/ValleyFog.hpp"
 #include "world/Phenology.hpp"
 #include "world/Wind.hpp"
+#include "world/Heat.hpp"
 #include "world/Aurora.hpp"
 #include "world/Frost.hpp"
 
@@ -140,6 +141,13 @@ struct AtmosphereUniforms {
     // Spring air (D-W37, shaders/springair.glsl).
     vec4 seedOffset; // xyz: offset of the seeds' grid (cells), w: cell (m)
     vec4 springAir;  // x: seeds 0..1, y: pollen 0..1
+    // Summer heat (D-W38), shaders/heat.glsl.
+    vec4 heat;       // x: shimmer 0.., y: height of the eye above the ground (m), z: deflection at full strength (rad)
+    vec4 devil;      // dust devil: xyz: foot from the camera (m), w: strength 0..1
+    vec4 devilShape; // x: radius (m), y: height (m), z: turn (rad), w: seed
+    vec4 devilColor; // rgb: dust (linear)
+    // After the rain (D-W39), shaders/afterrain.glsl.
+    vec4 after;      // x: water dripping from crowns and eaves 0.., y: 1 = the ground dries in patches, z: damp ground under crowns 0..1, w: steam 0..
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -335,6 +343,12 @@ public:
     WindField& wind() { return wind_; }
     LeafFall leafFall;
     SpringAir spring;
+    // Summer heat (D-W38), filled by the game from world/Heat: shimmer 0.., factor on the haze, the dust devil.
+    struct HeatLook {
+        float shimmer = 0.0f, haze = 1.0f, eyeHeight = 1.7f, deflection = 0.0016f;
+        Heat::Devil devil;
+    } heat;
+    vec4 after{0.0f}; // after the rain (D-W39), filled by the game from world/AfterRain: drops, drying, damp under crowns, steam
     float meadow = 0.0f; // 0..1 open grassland around the observer
     bool underground = false; // the observer is in a cave: no leaves (D-W36)
     float snowDriftStrength = 1.0f; // blowing snow in strong wind (D-W34), 0 = off

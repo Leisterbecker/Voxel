@@ -70,8 +70,8 @@ void Game::registerCreatureCommands() {
         return v;
     };
     c.addCommand(
-        "creature", "creature spawn <art> [anzahl] [abstand] [baby|juvenile|adult] | creature do <aktion> [art] [sekunden] | creature look [art] [abstand] [home] | creature clear | creature reload",
-        "Tiere setzen (3-10 m um den Spieler, mit Abstand in Metern davor im Blick), eine Aktion erzwingen (z. B. wallow), Kamera auf das naechste Tier richten (mit Abstand: daneben schweben), alle entfernen oder creatures.json neu laden",
+        "creature", "creature spawn <art> [anzahl] [abstand] [baby|juvenile|adult] | creature do <aktion> [art] [sekunden] | creature look [art] [abstand] [home] | creature packs | creature pack [art] [meter] | creature clear | creature reload",
+        "Tiere setzen (3-10 m um den Spieler, mit Abstand in Metern davor im Blick), eine Aktion erzwingen (z. B. wallow), Kamera auf das naechste Tier richten (mit Abstand: daneben schweben), wandernde Rudel auflisten oder das naechste herholen (D-C37), alle entfernen oder creatures.json neu laden",
         [this](const Args& a) {
             if (a.size() >= 2 && a[1] == "reload") {
                 if (creatures_) creatures_->clear(registry_);
@@ -93,6 +93,31 @@ void Game::registerCreatureCommands() {
                 if (a.size() >= 6 && age < 0) throw std::runtime_error("Alter: baby, juvenile oder adult");
                 const int placed = creatures_->spawnNear(registry_, creatureContext(0.0f, 0.0), a[2], n, ptr.position, dist, ptr.yaw, age);
                 log::info("{} x {} gesetzt", placed, a[2]);
+                return;
+            }
+            if (a.size() >= 2 && a[1] == "packs") { // roaming packs (D-C37): nearest first
+                const dvec3 p = registry_.get<Transform>(player_).position;
+                auto dist = [&](const creatures::CreatureSystem::Pack& k) { return std::hypot(k.pos.x - p.x, k.pos.z - p.z) * voxelSize_; };
+                std::vector<const creatures::CreatureSystem::Pack*> list;
+                for (const auto& k : creatures_->packs()) list.push_back(&k);
+                std::sort(list.begin(), list.end(), [&](auto* x, auto* y) { return dist(*x) < dist(*y); });
+                log::info("{} Rudel bekannt", list.size());
+                for (size_t i = 0; i < list.size() && i < 8; ++i) {
+                    const auto& k = *list[i];
+                    const double dx = (k.pos.x - p.x) * voxelSize_, dz = (k.pos.z - p.z) * voxelSize_;
+                    const char* dir[] = {"N", "NO", "O", "SO", "S", "SW", "W", "NW"};
+                    const int sector = static_cast<int>(std::lround(std::atan2(dx, -dz) / (3.14159265 / 4))) & 7;
+                    log::info("  {:6.0f} m {:2}  {} bei ({:.0f}, {:.0f}), Revier {:.1f} km, {:.1f} km gezogen, {}x erschienen", dist(k), dir[sector],
+                              k.present ? "Tiere" : "Punkt", k.pos.x * voxelSize_, k.pos.z * voxelSize_, k.radius * voxelSize_ / 1000.0, k.travelled / 1000.0, k.visits);
+                }
+                return;
+            }
+            if (a.size() >= 2 && a[1] == "pack") { // the nearest pack, set this far east of the player and heading this way
+                const std::string sp = a.size() >= 3 ? a[2] : "grey_wolf";
+                const double m = a.size() >= 4 ? std::stod(a[3]) : 150.0;
+                const dvec3 p = registry_.get<Transform>(player_).position;
+                if (!creatures_->callPack(sp, p + dvec3(m / voxelSize_, 0, 0), p)) throw std::runtime_error("Kein Rudel dieser Art bekannt");
+                log::info("Rudel ({}) {:.0f} m oestlich, kommt her", sp, m);
                 return;
             }
             if (a.size() >= 3 && a[1] == "do") {
@@ -130,10 +155,12 @@ void Game::registerCreatureCommands() {
                         }
                     }
                 }
-                if (a.size() >= 5 && a[4] == "home") { // its hole, sett or lodge instead
+                if (a.size() >= 5 && a[4] == "home") { // its hole, sett, lodge or nest (stork, D-C36) instead
                     const auto* h = registry_.try_get<creatures::Home>(best);
-                    if (!h || !h->found) throw std::runtime_error("Das naechste Tier dieser Art hat keinen Heim-Ort");
-                    target = h->entrance + dvec3(0, 0.6 / voxelSize_, 0);
+                    const auto& bm = registry_.get<creatures::Motion>(best);
+                    if (bm.hasNest) target = bm.nest + dvec3(0, 0.3 / voxelSize_, 0);
+                    else if (!h || !h->found) throw std::runtime_error("Das naechste Tier dieser Art hat keinen Heim-Ort");
+                    else target = h->entrance + dvec3(0, 0.6 / voxelSize_, 0);
                 }
                 dvec3 eye = ptr.position + eyeOffset;
                 if (a.size() >= 4) {
@@ -157,11 +184,11 @@ void Game::registerCreatureCommands() {
                 return;
             }
             throw std::runtime_error("creature spawn <art> [anzahl] [abstand] [baby|juvenile|adult] | creature do <aktion> [art] [sekunden] | creature look [art] [abstand] [home] | "
-                                     "creature clear | creature reload");
+                                     "creature packs | creature pack [art] [meter] | creature clear | creature reload");
         },
         [speciesIds] {
             auto v = speciesIds();
-            v.insert(v.begin(), {"spawn", "do", "look", "clear", "reload"});
+            v.insert(v.begin(), {"spawn", "do", "look", "packs", "pack", "clear", "reload"});
             return v;
         });
     c.addCommand("nav", "nav <x> <z> [art]", "Pfad vom Spieler zu x z (Meter) fuer eine Tierart (Standard: Reh); Laenge, Punkte, Zeit",

@@ -190,6 +190,9 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         if (js.contains("wade")) {
             s.wades = true;
             s.wadeDepth = readVec2(js.at("wade"), "depth", s.wadeDepth);
+            s.nestSite = js.at("wade").value("nest", s.nestSite);
+            s.nestRadius = js.at("wade").value("nestRadius", s.nestRadius);
+            if (!s.nestSite.empty() && s.nestSite != "top") throw std::runtime_error("creatures.json: unbekannter Horst '" + s.nestSite + "' bei " + s.id);
         }
         s.spawnRadius = js.value("spawnRadius", s.spawnRadius);
         if (js.contains("senses")) {
@@ -221,6 +224,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             d.chance = y.value("chance", d.chance);
             if (y.contains("count")) d.count = ivec2(y["count"][0].get<int>(), y["count"][1].get<int>());
             d.follows = y.value("follows", d.follows);
+            d.nest = y.value("nest", d.nest);
         }
         s.variants = std::max(1, js.value("variants", s.variants));
         if (js.contains("steps")) {
@@ -281,6 +285,23 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.school.bottom = js2.value("bottom", s.school.bottom);
             if (js2.contains("trips")) s.school.trips = ivec2(js2.at("trips")[0].get<int>(), js2.at("trips")[1].get<int>());
         }
+        if (js.contains("pack")) {
+            const auto& jp = js.at("pack");
+            auto& pk = s.pack;
+            pk.has = true;
+            pk.cell = jp.value("cell", pk.cell);
+            pk.chance = jp.value("chance", pk.chance);
+            pk.territory = readVec2(jp, "territory", pk.territory);
+            pk.speed = jp.value("speed", pk.speed);
+            pk.near = jp.value("near", pk.near);
+            pk.far = jp.value("far", pk.far);
+            pk.howlRange = jp.value("howlRange", pk.howlRange);
+            pk.woods = jp.value("woods", pk.woods);
+            pk.howlEvery = readVec2(jp, "howlEvery", pk.howlEvery);
+            for (const auto& pt : jp.value("active", nlohmann::json::array())) pk.active.points.emplace_back(pt.at(0).get<float>(), pt.at(1).get<float>());
+            for (const auto& pt : jp.value("howl", nlohmann::json::array())) pk.howl.points.emplace_back(pt.at(0).get<float>(), pt.at(1).get<float>());
+            if (pk.near >= pk.far) throw std::runtime_error("creatures.json: " + s.id + ".pack: near muss kleiner als far sein");
+        }
         if (js.contains("antlerCycle")) {
             const auto& ac = js.at("antlerCycle");
             s.antlers.has = true;
@@ -323,6 +344,10 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             a.lookout = ja.value("lookout", false);
             a.dive = ja.value("dive", false);
             a.slide = ja.value("slide", false);
+            a.soar = ja.value("soar", false);
+            a.travel = ja.value("travel", false);
+            a.nest = ja.value("nest", false);
+            a.ascend = readVec2(ja, "ascend", a.ascend);
             for (const auto& jc : ja.value("considerations", nlohmann::json::array())) {
                 const Input in = static_cast<Input>(indexOf(INPUT_NAMES, jc.at(0).get<std::string>(), "Eingabe"));
                 Curve curve;

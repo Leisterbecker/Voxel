@@ -3,13 +3,13 @@
   "size": [960, 540],
   "defaults": { "hour": 12.5, "debugView": 0 },
   "shots": [
-    { "name": "felsenstadt_oben", "pos": [3850, 705.7, -12230], "look": [45, -14] },
-    { "name": "felsenstadt", "pos": [3941.5, 648.2, -12300], "look": [34, 12] },
-    { "name": "felsburg", "pos": [-669.4, 965.7, -26698], "look": [0, 8] },
-    { "name": "blockmeer", "pos": [-233.8, 996.5, -26158], "look": [0, -14] },
-    { "name": "maar", "pos": [-132490, 531.3, -30580], "look": [-45, -20] },
-    { "name": "vulkan", "pos": [-130800, 408.7, -30570], "look": [-45, 6] },
-    { "name": "basaltsaeulen", "pos": [-131278, 415.3, -30772], "look": [0, 14] },
-    { "name": "drumlins", "pos": [-1900, 508.5, -70200], "look": [45, -12] }
+    { "name": "felsenstadt_oben", "pos": [-34700.0, 581.7, -29000.0], "look": [-30, -14] },
+    { "name": "felsenstadt", "pos": [-34050.0, 485.7, -30450.0], "look": [200, 10] },
+    { "name": "felsburg", "pos": [-25905.0, 747.5, 23690.0], "look": [-90, -2] },
+    { "name": "blockmeer", "pos": [6557.9, 500.0, -8528.6], "look": [-36, -21] },
+    { "name": "maar", "pos": [-35098.0, 631.0, -32950.0], "look": [0, -22] },
+    { "name": "vulkan", "pos": [6300.0, 1056.6, -34600.0], "look": [45, -4] },
+    { "name": "basaltsaeulen", "pos": [8900.0, 590.4, -8862.1], "look": [36, -46.8] },
+    { "name": "drumlins", "pos": [-6750.0, 415.4, -300.0], "look": [0, -12] }
   ]
 }

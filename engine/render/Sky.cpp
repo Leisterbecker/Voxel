@@ -517,7 +517,7 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.mie = vec4(mieScattering_ * turb, mieAbsorption_ * turb, mieH_, mieG_);
     a.ozone = vec4(ozone_, ozoneCenter_);
     a.planet = vec4(groundRadius_, topRadius_, std::max(cameraAltitude, 1.0f), ozoneWidth_);
-    a.haze = vec4(w.hazeDensity, w.hazeFalloff, multipleScattering_, 0.7f);
+    a.haze = vec4(w.hazeDensity * heat.haze, w.hazeFalloff, multipleScattering_, 0.7f);
     a.hazeTint = vec4(w.hazeTint, 2000.0f);
     a.fog = vec4(w.fogDensity, fogBaseAltitude + w.fogTop, w.fogFalloff, w.fogNoise);
     a.fogTint = vec4(w.fogTint, 0.45f);
@@ -578,7 +578,7 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.snowCell = vec4(p.snowCell, p.snowDensity * std::sqrt(snow));
     a.snowOffset = vec4(snowOffset_, p.snowRange);
     a.precipLook = vec4(p.snowRadius, p.snowWobble, p.rainRadius, p.rainOpacity * (0.6f + 0.4f * rain));
-    const bool mapNeeded = rain + snow + w.wetness + w.snowCover + w.hail + w.hailCover + place_.dew + a.leafLook.w * a.leafOffset.w > 1e-3f;
+    const bool mapNeeded = rain + snow + w.wetness + w.snowCover + w.hail + w.hailCover + place_.dew + after.x + after.z + a.leafLook.w * a.leafOffset.w > 1e-3f;
     a.precipMap = vec4(p.mapTexel, p.solidTolerance, p.plantTolerance, mapNeeded ? 1.0f : 0.0f);
     a.surfaceWet = vec4(p.wetDarkening, p.puddles, p.wetReflection, p.puddleScale);
     a.snowSurface = vec4(p.snowAlbedo, p.snowPatchScale);
@@ -656,6 +656,11 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     // Rainbows and halos (D-W28). Diamond dust: hard frost near the ground, humid, calm air without fog.
     const float cold = w.temperature - w.lapseRate * (ground_ - datum_);
     const float dust = smoothstep(-8.0f, -15.0f, cold) * smoothstep(0.5f, 0.75f, w.humidity) * smoothstep(6.0f, 2.0f, w.windSpeed);
+    a.heat = vec4(underground ? 0.0f : heat.shimmer, heat.eyeHeight, heat.deflection, 0.0f);
+    a.devil = vec4(vec3(heat.devil.foot - observer_), heat.devil.alive && !underground ? heat.devil.strength : 0.0f);
+    a.devilShape = vec4(heat.devil.radius, heat.devil.height, heat.devil.spin, heat.devil.seed);
+    a.devilColor = vec4(heat.devil.color, 0.0f);
+    a.after = underground ? vec4(0.0f, after.y, after.z, 0.0f) : after;
     // Blowing snow (D-W34): dry, loose snow of some depth; where the wind is strong enough, the shader decides.
     a.snowDrift = vec4(snowRun_, snowDriftStrength * smoothstep(0.02f, 0.08f, snowDepth_) * smoothstep(0.5f, -2.0f, cold), snowDriftHeight_);
     a.optics = vec4(rainbowStrength, haloStrength, diamondDust * dust, place_.dew);

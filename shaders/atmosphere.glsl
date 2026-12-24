@@ -108,6 +108,13 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     // Spring air (D-W37), see springair.glsl.
     vec4 seedOffset;       // xyz: offset of the seeds' grid (cells), w: cell (m)
     vec4 springAir;        // x: seeds 0..1, y: pollen 0..1
+    // Summer heat (D-W38), see heat.glsl.
+    vec4 heat;       // x: shimmer 0.., y: height of the eye above the ground (m), z: deflection at full strength (rad)
+    vec4 devil;      // dust devil: xyz: foot from the camera (m), w: strength 0..1
+    vec4 devilShape; // x: radius (m), y: height (m), z: turn (rad), w: seed
+    vec4 devilColor; // rgb: dust (linear)
+    // After the rain (D-W39), see afterrain.glsl.
+    vec4 after;      // x: water dripping from crowns and eaves 0.., y: 1 = the ground dries in patches, z: damp ground under crowns 0..1, w: steam 0..
 } A;
 const int FRONT_SIZE = 64; // FrontProfile::SIZE
 const int PHENO_BANDS = 8; // PhenologyProfile::SIZE
@@ -996,7 +1003,12 @@ float fogAt(vec3 worldMeters) {
 
 // The air around the viewer is shaded too (forest, canyon, cave): scale the ambient in-scattering with the
 // measured scene brightness, otherwise eye adaptation turns the haze into a grey veil under a canopy.
-float ambientShade() { return clamp(E.averageLum / 0.22, 0.08, 1.0); }
+// Measured against what an open landscape shows in this light: at dusk everything is dark, that is no shade.
+float ambientShade() {
+    vec3 open = skyAmbient() * 0.4 + U.sunColor.rgb * (U.sunDir.w * max(U.sunDir.y, 0.0) * 0.2);
+    float expected = clamp(dot(open, vec3(0.2126, 0.7152, 0.0722)), 1e-4, 0.22);
+    return clamp(E.averageLum / mix(0.22, expected, U.water.z), 0.08, 1.0); // U.water.z = 0 in caves: lamps are no daylight
+}
 
 // In-scattered light sources of haze and fog for a view direction (without the medium density).
 void mediaSources(vec3 rd, float lightVisibility, out vec3 hazeSrc, out vec3 fogSrc) {

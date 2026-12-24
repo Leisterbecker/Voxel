@@ -964,7 +964,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     }
     // Land beyond the voxels (D-R27): at most one new ring per frame; the uniforms describe what this frame finds there.
     int farUpload = -1;
-    u.farInfo = vec4(0.0f);
+    u.farInfo = vec4(0.0f, 0.0f, waterMirror, 0.0f);
     for (int i = 0; i < FarField::RINGS; ++i) {
         if (farShown_[i] != farWanted_[i] && (!farWanted_[i] || farUpload < 0)) {
             if (farWanted_[i]) {
