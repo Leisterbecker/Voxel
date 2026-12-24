@@ -190,6 +190,9 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         if (js.contains("wade")) {
             s.wades = true;
             s.wadeDepth = readVec2(js.at("wade"), "depth", s.wadeDepth);
+            s.nestSite = js.at("wade").value("nest", s.nestSite);
+            s.nestRadius = js.at("wade").value("nestRadius", s.nestRadius);
+            if (!s.nestSite.empty() && s.nestSite != "top") throw std::runtime_error("creatures.json: unbekannter Horst '" + s.nestSite + "' bei " + s.id);
         }
         s.spawnRadius = js.value("spawnRadius", s.spawnRadius);
         if (js.contains("senses")) {
@@ -221,6 +224,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             d.chance = y.value("chance", d.chance);
             if (y.contains("count")) d.count = ivec2(y["count"][0].get<int>(), y["count"][1].get<int>());
             d.follows = y.value("follows", d.follows);
+            d.nest = y.value("nest", d.nest);
         }
         s.variants = std::max(1, js.value("variants", s.variants));
         if (js.contains("steps")) {
@@ -323,6 +327,9 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             a.lookout = ja.value("lookout", false);
             a.dive = ja.value("dive", false);
             a.slide = ja.value("slide", false);
+            a.soar = ja.value("soar", false);
+            a.nest = ja.value("nest", false);
+            a.ascend = readVec2(ja, "ascend", a.ascend);
             for (const auto& jc : ja.value("considerations", nlohmann::json::array())) {
                 const Input in = static_cast<Input>(indexOf(INPUT_NAMES, jc.at(0).get<std::string>(), "Eingabe"));
                 Curve curve;

@@ -341,3 +341,14 @@ Der Gemeine Tintenfisch ist ein Grundbewohner wie der Krake (D-C32, `school.bott
 Flossensaum, dessen Welle die Pose trägt); der Kalmar ist der Riesenkalmar im Kleinen. Dabei zeigte die Größenprüfung beim Laden (D-C30),
 dass das Kalmarmodell feste Meterangaben enthielt, die nur zum 12-m-Tier passten. Regel für alle Modellfunktionen, die mehrere Arten
 bauen: Maße nur relativ zu den Größen aus `appearance` (Länge, Mantel, Spannweite) und zur Modellvoxelgröße, nie absolut.
+
+## D-C36 – Storch und Lerche: Horst auf dem höchsten Punkt, Singflug als eigene Flugbahn
+Der Storch braucht kein neues Fortbewegungsmodell: Er ist ein Watvogel wie der Reiher, nur dass seine Suchtiefe bei null beginnt, sodass Wiese
+und Graben gleich gut sind. Sein Horst steht nicht in einer worldgen-Struktur, sondern auf dem höchsten Punkt im Umkreis, gesucht von oben
+herab in den geladenen Voxeln. So findet er im Dorf von selbst Dächer und Türme, sonst Wipfel, und die Welt braucht dafür keine Änderung. Der
+Horst ist eine Requisite der Art wie die Biberburg, keine Voxel: Er stört weder Raycasts noch Navigation, und er verschwindet, wenn das Paar
+abzieht. Zum Horst fliegt der Storch erst senkrecht über die Kronen, weil der flache Anflug aus der Wiese fast immer durch Nachbarkronen
+führt. Die Thermik des Bussards wurde zu einer gemeinsamen Funktion, statt sie für Watvögel zu kopieren. Der Singflug der Lerche ist keine Folge
+von Flugsegmenten, sondern eine Bahn über der Zeit (Steigen, Schweben, gestufter Abstieg), weil Höhe und Dauer des Gesangs das Wesentliche sind;
+sein Ende richtet sich nach der Restdauer der Aktion, und andere Aktionen außer der Flucht warten, bis die Lerche unten ist.
+
