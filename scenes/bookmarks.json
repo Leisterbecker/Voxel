@@ -146,6 +146,8 @@
     {"name": "aquaedukt_hoch", "pos": [26848.9, 57.0, -15204.4], "look": [33.0, 8.0], "hour": 10.0, "note": "Zweistoeckiges Aquaedukt, 30 m hoch, 31 km nordoestlich (D-G40)"},
     {"name": "alte_bruecke", "pos": [-3891.8, 308.3, -3096.8], "look": [-62.0, -6.0], "hour": 10.0, "note": "Zerbrochene Steinbruecke am Fluss, 5 km nordwestlich (D-G40)"},
     {"name": "zwergenbruecke", "pos": [738.6, 300.55, -1053.3], "look": [-86.6, -4.8], "hour": 12.0, "note": "Zwergenbruecke Narruk von der Seite, in der Schlucht fliegend (D-H17)"},
-    {"name": "zwergentor", "pos": [707.9, 303.65, -1059.3], "look": [2.4, 5.5], "hour": 12.0, "note": "Zwergenbruecke Narruk: Blick auf das Tor (D-H17)"}
+    {"name": "zwergentor", "pos": [707.9, 303.65, -1059.3], "look": [2.4, 5.5], "hour": 12.0, "note": "Zwergenbruecke Narruk: Blick auf das Tor (D-H17)"},
+    {"name": "wurzelherz", "pos": [-2560.45, 252.85, -2289.4], "look": [119.7, 10.5], "hour": 12.0, "note": "Wurzelherz Urholz mit goldenem Leuchtsaft, in der Halle fliegend (D-H18)"},
+    {"name": "herzkammer", "pos": [-2524.32, 262.85, -2271.79], "look": [-84.4, 23.9], "hour": 12.0, "note": "Wurzelherz Urholz: die Kammer mit dem Herzen (D-H18)"}
   ]
 }

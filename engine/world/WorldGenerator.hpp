@@ -187,7 +187,8 @@ struct CaveSky {
 struct CaveForm {
     enum class Type : u8 {
         None, Canyon, LavaTube, Shaft, Cavern, Maze, Bedding, Terraces, Helix, Keyhole, Cathedral, Bubbles, Needles,
-        Collapse, Fissures, Hidden, Gallery, Spiral // the last two link other forms
+        Collapse, Fissures, Hidden, Gallery, Spiral, // the last two link other forms
+        RootHall // of a wonder (D-H18)
     } type = Type::None;
     const std::string* label = nullptr;
     dvec3 origin{0.0};            // middle of the floor (links: one end)
@@ -200,7 +201,8 @@ struct CaveForm {
     bool links = false;           // links may lead to it
     bool stream = false;          // lava tube with a stream of lava along its floor (D-H10), canyon with a river (D-H14)
     const CaveSky* sky = nullptr; // D-H7
-    float deck = 0.0f;            // > 0: canyon of a dwarven bridge (D-H17), its height above the floor; port, to: caves at its ends
+    float deck = 0.0f;            // > 0: canyon of a dwarven bridge (D-H17), its height above the floor
+    bool wonder = false;          // belongs to a wonder: port, to = caves at both ends, passages always lead there
 };
 
 // Kind of placed cave, caves.json "forms".
@@ -550,7 +552,7 @@ public:
     // Wonders (D-H17): large named places under the earth; name of the one at a position, empty outside.
     void wondersNear(dvec3 center, double radius, std::vector<WonderInfo>& out) const;
     std::string wonderLabelAt(dvec3 p) const;
-    const std::string& wonderLabel() const { return wonders_.label; } // of the kind, empty = none
+    std::vector<std::pair<std::string, std::string>> wonderKinds() const; // name, label; the order is that of Wonder::Kind
     // Mines behind the old adits (D-H15); label of the part of a mine at a position, empty outside.
     void minesNear(dvec3 center, double radius, std::vector<MineInfo>& out) const;
     std::string mineLabelAt(dvec3 p) const;
@@ -1130,6 +1132,8 @@ private:
     };
     void loadWonders(const nlohmann::json& j);
     const Wonder* wonderOf(i64 cellX, i64 cellZ) const;
+    std::unique_ptr<WonderSite> buildRootHeart(i64 cellX, i64 cellZ) const;
+    bool wonderGround(const Wonder& w, int& biome) const;
     void wondersNear(dvec3 lo, dvec3 hi, std::vector<const Wonder*>& out) const;
     void drawWonders(MaterialId* ws, int level, i64vec3 origin) const;
     // Mines (Mines.cpp, D-H15). They are laid out around the natural caves, so those never ask for them.

@@ -246,7 +246,7 @@
     ]
   },
   "wonders": {
-    "//": "Wunder (D-H17): hoechstens eines je Zelle cellSize m (chance). bridge = Zwergenbruecke: depth = Bruecke m unter der Oberflaeche, gap = Breite der Schlucht, length = ihre Laenge, below = Tiefe unter der Bruecke (m), damaged = Anteil mit ausgebrochenem Rand und kopflosem Waechter, sky = Anteil mit leuchtendem Himmel ueber der Schlucht (forms.skies). styles = Baumaterial, names = Vor- und Nachsilben.",
+    "//": "Wunder (D-H17): hoechstens eines je Zelle cellSize m (chance). bridge = Zwergenbruecke: depth = Bruecke m unter der Oberflaeche, gap = Breite der Schlucht, length = ihre Laenge, below = Tiefe unter der Bruecke (m), damaged = Anteil mit ausgebrochenem Rand und kopflosem Waechter, sky = Anteil mit leuchtendem Himmel ueber der Schlucht (forms.skies). styles = Baumaterial, names = Vor- und Nachsilben. rootHeart = Wurzelherz (D-H18): share = Anteil der Zellen ohne Bruecke, depth = Hallenboden m unter der Oberflaeche, radius = der Halle (m), styles = Rinde, Holz, Moos und Leuchtsaft.",
     "cellSize": 1500,
     "chance": 0.6,
     "bridge": {
@@ -265,6 +265,21 @@
       "names": [
         ["Khar", "Bal", "Thor", "Dur", "Grim", "Nar", "Bram", "Orn", "Gund", "Zir"],
         ["adun", "garak", "durim", "bolg", "azar", "mund", "thal", "ruk", "hold", "andur"]
+      ]
+    },
+    "rootHeart": {
+      "label": "Wurzelherz",
+      "share": 0.35,
+      "depth": [105, 150],
+      "radius": [38, 44],
+      "styles": [
+        {"weight": 1.0, "bark": "acacia_bark", "barkDark": "oak_bark_dark", "wood": "wood_cut", "woodDark": "deadwood", "moss": "cave_moss", "hair": "root_hair", "sap": "sap_gold", "sapFall": "sap_gold"},
+        {"weight": 0.7, "bark": "beech_bark", "barkDark": "willow_bark_dark", "wood": "driftwood", "woodDark": "deadwood", "moss": "glowmoss", "hair": "root_hair", "sap": "sap_teal", "sapFall": "sap_teal"},
+        {"weight": 0.5, "bark": "cherry_bark", "barkDark": "wood_sunken", "wood": "wood_cut", "woodDark": "pine_bark_upper", "moss": "moss_red", "hair": "root_hair", "sap": "sap_rose", "sapFall": "sap_rose"}
+      ],
+      "names": [
+        ["Alt", "Grau", "Tief", "Moos", "Erd", "Eschen", "Schlaf", "Ur", "Knorr", "Harz", "Dunkel", "Silber"],
+        ["mutter", "wurz", "holz", "vater", "grund", "ahn", "quell", "hain", "horst"]
       ]
     }
   },

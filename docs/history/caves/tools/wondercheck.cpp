@@ -32,6 +32,7 @@ int main(int argc, char** argv) {
     double t0 = now();
     std::vector<WonderInfo> all;
     gen.wondersNear(dvec3(X, 0, Z), R, all);
+    std::erase_if(all, [](const WonderInfo& w) { return w.wonder->kind != Wonder::Kind::Bridge; }); // the others: rootcheck.cpp
     std::sort(all.begin(), all.end(), [&](auto& a, auto& b) { return glm::length(dvec2(a.position.x - X, a.position.z - Z)) < glm::length(dvec2(b.position.x - X, b.position.z - Z)); });
     printf("%zu wonders in %.0f km2, found in %.1f s\n", all.size(), 4 * R * R * 1e-8, now() - t0);
     nlohmann::json shots = nlohmann::json::array();
