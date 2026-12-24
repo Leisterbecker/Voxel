@@ -36,7 +36,8 @@ std::vector<SearchTarget> searchTargets(const WorldGenerator& gen) {
     }
     for (const auto& [kind, label] : gen.pointOfInterestKinds())
         out.push_back({SearchTarget::Kind::Poi, -1, kind, label, {}});
-    if (!gen.wonderLabel().empty()) out.push_back({SearchTarget::Kind::Wonder, -1, "dwarf_bridge", gen.wonderLabel(), {}});
+    const auto wonders = gen.wonderKinds();
+    for (size_t i = 0; i < wonders.size(); ++i) out.push_back({SearchTarget::Kind::Wonder, static_cast<int>(i), wonders[i].first, wonders[i].second, {}});
     return out;
 }
 
@@ -125,7 +126,7 @@ void WorldSearch::submitRing() {
             if (target_.kind == SearchTarget::Kind::Wonder) {
                 jobs_.submit(
                     -1.0f,
-                    [sh = shared_, g = gen_, x0, z0, size = tileVox_, from = from_] {
+                    [sh = shared_, g = gen_, x0, z0, size = tileVox_, from = from_, kind = target_.biome] {
                         if (!sh->cancelled) {
                             VOX_PROFILE_SCOPE("Suche: Wunder-Kachel");
                             const double half = 0.5 * static_cast<double>(size);
@@ -133,7 +134,7 @@ void WorldSearch::submitRing() {
                             g->wondersNear(dvec3(static_cast<double>(x0) + half, 0.0, static_cast<double>(z0) + half), half, found);
                             Best best;
                             for (const WonderInfo& w : found) {
-                                if (w.position.x < x0 || w.position.x >= x0 + size || w.position.z < z0 || w.position.z >= z0 + size) continue;
+                                if (static_cast<int>(w.wonder->kind) != kind || w.position.x < x0 || w.position.x >= x0 + size || w.position.z < z0 || w.position.z >= z0 + size) continue;
                                 const dvec2 d(w.position.x - from.x, w.position.z - from.z);
                                 if (const double d2 = glm::dot(d, d); d2 < best.d2) best = {d2, w.entry, w.label};
                             }

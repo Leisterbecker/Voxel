@@ -48,7 +48,7 @@ Spuren von Wesen, einmalige Orte, an die man sich erinnert, und stehendes Wasser
 3. **Versunkener Tempel**: halb im Untergrundsee, Säulenreihen spiegeln sich, der Altar steht trocken.
 4. **Uhrwerkhalle**: riesige bronzene Zahnräder, stillstehend, überwachsen. Wer baute das?
 5. **Titanenhand**: eine versteinerte Hand von 40 m ragt aus dem Hallenboden; in der Handfläche ein Garten.
-6. **Wurzelherz**: der Wurzelstock eines uralten Baums füllt eine Halle, Leuchtsaft läuft an ihm hinab.
+6. **Wurzelherz** (gebaut, D-H18): der Wurzelstock eines uralten Baums füllt eine Halle, Leuchtsaft läuft an ihm hinab.
 7. **Kathedrale der Fledermäuse**: Säulenhalle mit Lichtschacht, mittags fällt ein Strahl auf den Altarstein.
 8. **Stadt der Pilzleute**: Häuser in Riesenpilzen, Hängebrücken, Laternen, alles menschenleer und doch gepflegt.
 9. **Der Brunnen ohne Boden**: gemauerter Rand um einen Schacht, tief unten ein Licht.

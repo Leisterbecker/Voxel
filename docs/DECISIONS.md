@@ -6,8 +6,8 @@ mehr alle an dieselbe Datei an (früher die häufigste Konfliktquelle). Nummern 
 
 - [Grundgerüst und bereichsübergreifend (D1–D28)](decisions/allgemein.md) – 28 Einträge
 - [Rendering (D-R)](decisions/rendering.md) – 15 Einträge
-- [Wetter & Atmosphäre (D-W)](decisions/wetter.md) – 39 Einträge
-- [Welt, Biome, Strukturen (D-G)](decisions/welt.md) – 39 Einträge
+- [Wetter & Atmosphäre (D-W)](decisions/wetter.md) – 40 Einträge
+- [Welt, Biome, Strukturen (D-G)](decisions/welt.md) – 40 Einträge
 - [Tools & Debugging (D-T)](decisions/tools.md) – 7 Einträge
 - [Sound (D-S)](decisions/sound.md) – 7 Einträge
 - [Kreaturen (D-C)](decisions/kreaturen.md) – 13 Einträge

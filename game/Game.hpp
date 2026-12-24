@@ -31,6 +31,7 @@
 #include "render/Renderer.hpp"
 #include "render/VulkanContext.hpp"
 #include "world/AfterRain.hpp"
+#include "world/Waves.hpp"
 #include "world/PortalScene.hpp"
 #include "world/Atmosphere.hpp"
 #include "world/MountainClouds.hpp"
@@ -226,6 +227,9 @@ private:
     ValleyFog valleyFog_; // surface of the fog in the valleys around the player (D-W24)
     bool fogValleys_ = true;
     float fogTopHere_ = 0.0f; // m: altitude of the fog's surface at the player
+    Waves waves_; // wind on open water (D-W40)
+    dvec2 wavesCorner_{0.0};
+    std::vector<u8> wavesWater_;
     AfterRain afterRain_; // dripping crowns, drying ground, steam (D-W39)
     Heat heat_; // shimmer, haze and dust devils on hot days (D-W38)
     Heat::Soil dustSoil(dvec2 xz) const;

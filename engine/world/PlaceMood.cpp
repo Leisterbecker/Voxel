@@ -79,6 +79,14 @@ PlaceMood::WetMap PlaceMood::readWet(dvec2 observer, const WetFn& wet) {
     return m;
 }
 
+bool PlaceMood::waterMap(dvec2& corner, std::vector<u8>& water) const {
+    if (!mistValid_ || (corner == wet_.corner && !water.empty())) return false;
+    corner = wet_.corner;
+    water.resize(wet_.cells.size());
+    for (size_t i = 0; i < water.size(); ++i) water[i] = wet_.cells[i].water;
+    return true;
+}
+
 float PlaceMood::wetAt(dvec2 xz) const {
     constexpr int N = FogSurface::SIZE;
     const dvec2 p = (xz - wet_.corner) / static_cast<double>(MIST_CELL) + 0.5;

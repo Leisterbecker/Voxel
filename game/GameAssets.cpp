@@ -219,6 +219,8 @@ bool Game::reloadAssets(bool forceRebuild) {
     shrineLookups_.clear();
     portalView_.scene.reset();
     placeMood_.reset();
+    waves_.reset();
+    wavesWater_.clear();
     heat_.reset();
     sky_.wind().terrain.reset();
     sky_.setStrikeFinder({});

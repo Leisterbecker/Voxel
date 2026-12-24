@@ -109,7 +109,7 @@ vec3 applySteam(vec3 col, vec3 rd, float t, ivec2 px) {
         if (m.w < 0.5 || m.z != precipCellCode(cell) || precipKind(m.w) != PRECIP_GROUND) continue;
         float h = p.y - precipTop(m.w);
         if (h < -0.1 || h > 2.2) continue;
-        float sun = shadows ? sunShadowMapVisibility(vec3(p.x, precipTop(m.w) + 0.1, p.z)) : 1.0;
+        float sun = shadows ? sunShadowMapVisibility(vec3(p.x, precipTop(m.w) + 0.5, p.z)) : 1.0;
         if (sun <= 0.0) continue;
         float wet = clamp((A.weather.z - 0.8 * dryingOrder(p.xz)) * 5.0, 0.0, 1.0);
         vec2 q = p.xz - A.windHere.xy * 0.4 * h; // leaning with the wind
