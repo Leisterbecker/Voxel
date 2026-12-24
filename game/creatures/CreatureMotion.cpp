@@ -1386,8 +1386,9 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
             const double r = rng.range(0.35f, 1.0f) * a.radius * toV;
             dvec3 dir = rotateY(dvec3(1, 0, 0), rng.uniform() * 2 * PI);
             const dvec3 toHome = flat(c.home - tr.position);
-            if (flatLen(toHome) * voxelSize_ > sp.homeRadius * 0.7) dir = rotateY(glm::normalize(toHome), rng.range(-0.5f, 0.5f));
-            b.target = tr.position + dir * r;
+            const double homeM = flatLen(toHome) * voxelSize_;
+            if (homeM > sp.homeRadius * 0.7 || (a.travel && homeM > 30.0)) dir = rotateY(glm::normalize(toHome), rng.range(a.travel ? -0.25f : -0.5f, a.travel ? 0.25f : 0.5f));
+            b.target = tr.position + dir * (a.travel ? std::min(r, homeM * toV) : r);
             b.hasTarget = true;
         }
         gg.has = true;
@@ -1624,7 +1625,10 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
         const dvec3 next = tr.position + wish * static_cast<double>(dt) * toV;
         const auto cl = ctx.generator->climateAt(next.x, next.z);
         if (cl.water > cl.height + 0.3 * toV) {
-            b.hasTarget = false;
+            // Water ahead: a detour to one side (else a target behind the lake is chosen again and again).
+            const double side = ((c.seed >> 5) & 1) ? 1.0 : -1.0;
+            b.target = tr.position + rotateY(forwardOf(tr.yaw), side * rng.range(1.0f, 1.8f)) * (rng.range(15.0f, 35.0f) * toV);
+            b.hasTarget = true;
         } else {
             tr.position = next;
             tr.position.y = terrainHeight(ctx, tr.position + dvec3(0, 2.0 * toV, 0));

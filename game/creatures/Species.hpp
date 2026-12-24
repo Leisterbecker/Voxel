@@ -72,6 +72,7 @@ struct ActionDef {
     bool dive = false;   // swimmers, forage: fishing dives, comes up with a fish now and then
     bool slide = false;  // swimmers, wander: climbs the bank and slides down into the water
     bool lookout = false; // rest/idle (walkers): lie in wait on the highest spot nearby (lynx on a rock, D-C29)
+    bool travel = false;  // walkers, wander: head for the home whenever it is more than 30 m away (pack on its route, D-C37)
     bool soar = false;    // wading birds, wander: circle on a thermal like the buzzard (stork, D-C36)
     bool nest = false;    // wading birds with a nest site: do it standing on the nest (clattering, roosting)
     vec2 ascend{0, 0};    // birds, call: song flight up to this height above the ground (m), singing while it hovers (skylark)
@@ -239,6 +240,20 @@ struct SpeciesDef {
     } school;
     bool lake = true;
     bool migrates() const { return !presence.points.empty(); }
+    // Roaming packs (wolves, D-C37), the middle stage of the simulation (D10): packs live on a coarse grid of `cell` m,
+    // one in a cell with `chance` where the territory is wooded enough (`woods`), each with a territory of `territory` m radius.
+    // Far from the player a pack is only a point that travels between waypoints at `speed` m/s times the `active`
+    // curve over the hour, howls (`howl` over the hour) for up to `howlRange` m; within `near` m its animals appear,
+    // beyond `far` m they become a point again. The species is not spawned by the cells.
+    struct PackDef {
+        bool has = false;
+        float cell = 18000.0f, chance = 0.5f;
+        vec2 territory{5000.0f, 9000.0f};
+        float speed = 2.0f, near = 80.0f, far = 105.0f, howlRange = 3000.0f;
+        float woods = 0.45f; // territory: mean of land 0.3 and woods (8 m and higher) 1 over nine points at least this
+        Curve active, howl;
+        vec2 howlEvery{40.0f, 140.0f}; // s between far howls while `howl` is 1
+    } pack;
     std::unordered_map<std::string, std::string> sounds; // key -> sound event name
     std::vector<ActionDef> actions;
     DietDef diet;

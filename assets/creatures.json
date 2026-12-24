@@ -1285,6 +1285,7 @@
       "speeds": { "walk": 1.4, "trot": 3.8, "run": 13.0, "turn": 4.5 },
       "habitat": { "biomes": { "taiga": 1.0, "forest": 0.8, "birch_forest": 0.7, "heath": 0.5, "meadow": 0.25, "wetland": 0.3 }, "edge": 1.2 },
       "density": 0.03, "group": [2, 4], "homeRadius": 400,
+      "pack": { "//": "Rudel als Punkte auf einem 18-km-Raster mit Revier (D-C37): ziehen abends, nachts und morgens von Wegpunkt zu Wegpunkt, heulen nachts kilometerweit hoerbar, erst nahe beim Spieler Tiere; density gilt fuer Woelfe nicht", "cell": 18000, "chance": 0.55, "territory": [5000, 9000], "speed": 2.2, "active": [[0, 1], [6.5, 1], [9, 0.15], [16, 0.15], [18.5, 1], [24, 1]], "howl": [[0, 0.7], [4, 0.3], [6, 0], [19, 0], [21, 0.9], [22.5, 1], [24, 0.7]], "howlEvery": [40, 150], "howlRange": 3000, "near": 80, "far": 110 },
       "senses": { "alert": 70, "flee": 35, "hearing": 1.8, "nightVision": 1.0, "groupAlarm": 0.7, "heardAlarm": 0.3 },
       "needs": { "hungerPerMinute": 0.08, "fatiguePerMinute": 0.025 },
       "sexes": [ { "id": "male", "label": "Ruede", "share": 0.5 }, { "id": "female", "label": "Faehe", "share": 0.5 } ],
@@ -1310,7 +1311,7 @@
       "actions": [
         { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.8, "duration": [40, 90],
           "considerations": [["prey", [[0, 0], [0.1, 0.5], [0.6, 1]]], ["hunger", [[0, 0.05], [0.4, 0.6], [1, 1]]]] },
-        { "id": "roam", "type": "wander", "weight": 0.8, "duration": [20, 60], "gait": "trot", "radius": 120,
+        { "id": "roam", "type": "wander", "weight": 0.8, "duration": [20, 60], "gait": "trot", "radius": 120, "travel": true,
           "considerations": [["random", [[0, 0.4], [1, 1]]], ["daylight", [[0, 1], [0.5, 0.6], [1, 0.4]]]] },
         { "id": "howl", "type": "call", "from": "adult", "weight": 0.7, "duration": [8, 20], "sound": "howl", "interval": [4, 9],
           "considerations": [["hour", [[0, 0.7], [3, 0.4], [6, 0], [18, 0], [20, 0.8], [22, 1], [24, 0.7]]], ["random", [[0, 0], [0.5, 0.3], [1, 1]]]] },

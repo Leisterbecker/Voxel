@@ -35,7 +35,7 @@ Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen:
 | Erdhummel | Luftschwarm, Blütenbesucher (D-C27) | Wiese, Heide, Auen, Waldrand, lichter Wald, Dorf | Königin groß, schwarz mit gelbem Kragen, gelber Binde und weißem Hinterende, rauchige Flügel; Drohne mit gelbem Gesichtsbart; kleine Arbeiterin, Arbeiterin | 2–5 Hummeln besuchen tief über dem Boden Blüten (1,5–4 s), nach 5–12 Blüten zurück ins Erdnest; früher im Jahr und am Tag unterwegs als Bienen und auch bei leichtem Regen | `buzz` |
 | Zitronenfalter | Luftschwarm, Blütenbesucher (D-C28) | Waldrand, lichter Wald, Wiese, Auen, Heide, Dorf | Männchen schwefelgelb, Weibchen grünlich weiß, blattförmige Flügel mit Spitze und orangem Punkt; Raupe grün mit heller Seitenlinie, einzeln; frisch geschlüpfter Falter | taumelt 0,4–2,2 m hoch von Blüte zu Blüte, sitzt 4–14 s und öffnet und schließt dabei langsam die Flügel; fliegt als überwinterter Falter schon an den ersten warmen Frühlingstagen, dann wieder im Sommer; nur bei Sonne, nachts und bei Regen versteckt | – |
 | Tagpfauenauge | Luftschwarm, Blütenbesucher (D-C28) | Wiese, Mohnfeld, Auen, Ufer, Heide, Dorf | rotbraun mit vier blau-gelb-schwarzen Augenflecken und dunklem Rand; Raupe schwarz mit weißen Punkten und Dornen, in Gruppen; frisch geschlüpfter Falter | wie der Zitronenfalter, sonnt sich länger (5–18 s); im Frühling wenige, im Hochsommer viele | – |
-| Wolf | Läufer (Physik), Rudel (D-C29) | Taiga, Wald, Heide, selten Wiese; sehr selten | Rüde, Fähe; grau meliert bis gelblich mit dunklerem Sattel, helle Wangen, Bauch und Läufe, hängende Rute mit dunkler Spitze; Jährling hochbeinig, Welpe dunkel graubraun | Rudel aus 2–4 Alttieren mit Jährlingen und Welpen, weite Streifzüge im Trab, heult abends und nachts; jagt Rehe, Hirsche, Wildschweine gemeinsam: Flankierer umgehen die Beute, Treiber warten, dann greifen alle an; große Tiere reißen sich oft los; das Rudel frisst gemeinsam am Riss; Fuchs meidet ihn | `howl`, `bark`, `step` |
+| Wolf | Läufer (Physik), Rudel (D-C29), wandert (D-C37) | Taiga, Wald, Heide, selten Wiese; sehr selten | Rüde, Fähe; grau meliert bis gelblich mit dunklerem Sattel, helle Wangen, Bauch und Läufe, hängende Rute mit dunkler Spitze; Jährling hochbeinig, Welpe dunkel graubraun | Rudel aus 2–4 Alttieren mit Jährlingen und Welpen, weite Streifzüge im Trab, heult abends und nachts; jagt Rehe, Hirsche, Wildschweine gemeinsam: Flankierer umgehen die Beute, Treiber warten, dann greifen alle an; große Tiere reißen sich oft los; das Rudel frisst gemeinsam am Riss; Fuchs meidet ihn | `howl`, `bark`, `step` |
 | Luchs | Läufer (Physik), Einzelgänger (D-C29) | Wald, Taiga, Bergland, Krummholz; sehr selten | Kuder, Katze; rötlich bis graubraun mit schwachen bis starken Flecken, Pinselohren, Backenbart, Stummelschwanz mit schwarzer Spitze, große helle Pfoten; Jungluchs, Kätzchen schlicht und flauschig | liegt morgens und abends auf der höchsten Stelle in der Nähe auf der Lauer (`lookout`), schleicht Rehe und Hasen lautlos an (Tarnung 0,5) und packt nach kurzem Sprint, frisst lange am Riss; ruft im Spätwinter | `call`, `step` |
 | Schweinswal | Fisch-Schwarm, Meeressäuger (D-C30) | kühles Küstenmeer ab 4 m Tiefe | Bulle, Kuh, Kalb an der Seite der Mutter, Jungtier; 1,6 m, dunkelgrauer Rücken, kleine dreieckige Finne, stumpfer Kopf | zu zweit oder dritt 1–6 m tief, alle 5–14 s im flachen Bogen an der Oberfläche (Rücken und Finne), springt nicht, scheu | – |
 | Großer Tümmler | Fisch-Schwarm, Meeressäuger (D-C30) | Küstenmeer ab 6 m Tiefe | Bulle, Kuh, Kalb, Jungtier; 2,8 m, grau mit hellerer Flanke, kurzer Schnabel, hohe gebogene Finne | Gruppen von 3–8, tauchen im Bogen auf, springen oft ganz heraus (18 %), neugierig | – |
@@ -248,6 +248,19 @@ die Chance, ein ausgewachsenes Tier bei Kontakt niederzuringen, sonst reißt es 
 auf die höchste Stelle im Umkreis (`radius`) und wartet dort (Luchs). `describe` zeigt „Rudel: Flanke/Treiber“ und „Rudel greift an“, der
 Tiertest „Rudeljagd: n Risse, m losgerissen“; `--creatures grey_wolf:4:adult,roe_deer:6:adult` und `creature do hunt grey_wolf 150`.
 
+**Wandernde Rudel** (D-C37, mittlere Stufe von D10): Wölfe entstehen nicht in den 24-m-Zellen, sondern als Rudel auf einem groben Raster
+(`pack.cell`, 18 km): je Zelle mit `pack.chance` eines, wenn das Revier bewaldet genug ist (`pack.woods`, aus der Fernfeld-Abfrage `farGrid`
+ohne feine Hydrologie, sonst kostet jede neue 2-km-Kachel Sekunden). Ein Rudel ist fern nur ein Punkt mit Revier (`territory`, 5–9 km
+Radius), der von Wegpunkt zu Wegpunkt zieht (`speed` m/s × Kurve `active` über die Uhrzeit: abends, nachts, morgens unterwegs, mittags
+fast still); in der Welpenzeit ist jeder zweite Wegpunkt die Höhle nahe der Reviermitte. Nachts heult es (`howl`, alle `howlEvery` s) als
+bloßer Klang am Punkt, hörbar bis `howlRange` (3 km). Kommt der Punkt näher als `near` (80 m), erscheint die Familie (immer dieselbe aus
+dem Rudelschlüssel, Welpen nur April bis Oktober) als echte Tiere; ihr Heim ist dann der Wegpunkt, die Streif-Aktion mit `"travel": true`
+zieht sie dorthin, die anderen folgen der Fähe. Ist die Leitwölfin weiter als `far` (110 m), wird das Rudel wieder zum Punkt an ihrer
+Stelle. Die Zellen der Umgebung werden nach 1 km Weg neu durchgesehen, eine je Bild. Fern vom Spieler weichen Läufer Wasser jetzt seitlich aus
+(vorher blieben sie davor stehen). Befehle: `creature packs` (bekannte Rudel mit Abstand und Richtung), `creature pack [art] [meter]` (das
+nächste Rudel so weit östlich setzen, es kommt her). Tiertest: `--creature-test 240 --hour 22 --exec "set creatures.ignorePlayer 1; creature
+pack grey_wolf 70"` meldet alle 10 s „Rudel: …“ und am Ende „Rudel (D-C37): n bekannt, km gezogen, erschienen, fern geheult“.
+
 **Meeressäuger** (D-C30): Wale und Delfine sind Schwärme (D-C25) mit `"sea": true` im Lebensraum: Sie siedeln nur, wo das Meer
 `school.minDepth` m tief ist (`waterKind` 0 unter dem Wasserspiegel). Jedes Mitglied taucht alle `school.breathe` Sekunden im Bogen auf
 (`arcTime`, Mitte `crest` m über dem Spiegel) und kehrt in seine Tiefe zurück, manchmal springt es heraus (`leap`, `leapHeight`). Das Modell
@@ -386,7 +399,7 @@ nächste Tiere zuerst. `CreatureSystem::instances` liefert dieselben Daten als M
   Bedürfnisse, Tempo) und am Ende die Sekunden je Aktion, die ausgelösten Klänge, Schlammsuchen samt gefundener
   Suhlen und die Navigationsstatistik. Bilder über 5 ms nennt er einzeln (Zeitpunkt, neue Tiere, Heim-Suchen).
   `--exec "set weather.ice 0.3 10"` legt ab Sekunde 10 Eis von 0,3 m auf alles Wasser (fließendes: 0,1 m), wie es im Spiel das Wetter tut.
-* Im Spiel: `creature spawn <art> [n] [abstand] [baby|juvenile|adult]` (mit Abstand: so viele Meter vor der Kamera, für Nahaufnahmen), `creature look [art] [abstand] [home]` (mit `home` auf Bau, Burg oder Storchenhorst; Kamera auf
+* Im Spiel: `creature spawn <art> [n] [abstand] [baby|juvenile|adult]` (mit Abstand: so viele Meter vor der Kamera, für Nahaufnahmen), `creature look [art] [abstand] [home]` (mit `home` auf Bau, Burg oder Storchenhorst; `creature packs` / `creature pack [art] [meter]` für wandernde Rudel; Kamera auf
   das nächste Tier; mit Abstand schwebt sie daneben, z. B. für Bilder kreisender Bussarde), `creature do <aktion> [art] [sekunden]` (Aktion erzwingen, Gefahr bricht ab;
   `wallow` setzt den Suhlbedarf auf 1), `set creatures.ignorePlayer 1` (Tiere übersehen den Spieler – für Bilder aus
   der Nähe), `creature clear`, `creature reload` (creatures.json neu), `creatures [filter]`

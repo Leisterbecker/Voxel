@@ -169,10 +169,44 @@ public:
     float songTop() const { return songTop_; }
     int nestVisits() const { return nestVisits_; }     // stork arrivals on the nest (D-C36)
     int seaLeaps() const { return seaLeaps_; }
+    // Roaming packs (D-C37): the packs known around the player, for tests and the console.
+    struct Pack {
+        u64 id = 0;            // group key of its animals
+        int species = -1;
+        i64vec2 cell{0};
+        dvec3 center{0};       // territory centre, level-0 voxels
+        double radius = 0;     // territory radius, voxels
+        dvec3 pos{0};          // where the pack is now (generator ground while it is only a point)
+        u32 leg = 0;           // waypoint it is heading for
+        dvec3 goal{0};
+        bool present = false;  // its animals are spawned
+        entt::entity voice = entt::null; // far howls: a bare sound emitter at the pack
+        float howlIn = 0;
+        double travelled = 0;  // m, as a point
+        int visits = 0;        // times its animals appeared
+    };
+    const std::vector<Pack>& packs() const { return roaming_; }
+    int farHowls() const { return farHowls_; }
+    // Moves the nearest pack of the species to `pos`, heading for `around` (console, tests); false if none is known.
+    bool callPack(const std::string& species, dvec3 pos, dvec3 around);
     int warnHeard() const { return warnHeard_; }
     int leapCatches() const { return leapCatches_; }
 
 private:
+    // --- Roaming packs (CreaturePacks.cpp, D-C37) ---
+    void updatePacks(entt::registry& reg, const CreatureContext& ctx);
+    dvec3 packWaypoint(const CreatureContext& ctx, const Pack& p, u32 leg) const;
+    void spawnPack(entt::registry& reg, const CreatureContext& ctx, Pack& p);
+    std::vector<Pack> roaming_;
+    struct PackCell {
+        i64vec2 cell{0};
+        int species = 0;
+    };
+    std::vector<PackCell> packCells_; // cells of the pack grid still to look at (one per frame)
+    void scanPackCell(const CreatureContext& ctx, const PackCell& pc);
+    dvec2 packScanAt_{1e30, 1e30}; // player position (m) of the last scan of the pack grid
+    int farHowls_ = 0;
+
     // --- Population (CreatureSystem.cpp) ---
     void updatePopulation(entt::registry& reg, const CreatureContext& ctx);
     void fillCell(entt::registry& reg, const CreatureContext& ctx, i64vec2 cell, int layer);

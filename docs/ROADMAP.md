@@ -348,7 +348,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Pfadfindung: Nav-Kacheln (0,5-m-Zellen, Bodenhöhe, freie Höhe, Wasser) + A* je Tier, Glättung (D-C5)
 - [ ] Pfadfindung: Kacheln im Job statt im Hauptthread (braucht threadsichere Chunk-Kopien), Kletterer/Hüpfer, feste
       Ziele (Tränke, Schlafplatz), Fluchtziel unter mehreren Richtungen nach Erreichbarkeit wählen
-- [ ] Mittlere Stufe (D10): Gruppen ohne Entitäten bis ~250 m, Wanderungen; ferne Populationen je Region
+- [ ] Mittlere Stufe (D10): Gruppen ohne Entitäten bis ~250 m, Wanderungen (erster Teil: Wolfsrudel, D-C37); ferne Populationen je Region
 - [x] Waldkauz (nachts rufen, tagsüber in der Krone) und Feldgrille (zirpt abends/nachts bei Wärme, eigene Nahzone)
 - [x] Wildschwein (Rotte mit Frischlingen) und Rotfuchs (D-C7)
 - [x] Wildschweine suhlen im Schlamm der Worldgen-Suhlen (D-C8)
@@ -375,7 +375,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Mantarochen und Quallen (Ohren-, Haar-, Leuchtqualle), Meerestemperatur als Lebensraum (D-C33)
 - [x] Seehund und Kegelrobbe mit Liegeplätzen an der Küste (D-C34)
 - [x] Tintenfische: Gemeiner Tintenfisch am Grund, Kalmar-Schwärme (D-C35)
-- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Ameisen; Wanderungen der Wölfe über D10)
+- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Ameisen)
+- [x] Wanderungen der Wölfe: Rudel als Punkte mit Revier und Route, nah als Tiere, fern heulend (D-C37)
 - [x] Tiere auf Eis: Enten, Biber, Otter und Ufertiere bei zugefrorenem Wasser (`World::isIce`, D-W25, D-C22)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
 - [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)
