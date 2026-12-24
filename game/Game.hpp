@@ -327,6 +327,9 @@ private:
         float t = 0.0f;
         std::string from, to;
     } transit_;
+    // Places of far shrines on land (D-G39) are worked out in jobs: the first look at a place takes seconds.
+    std::unordered_map<std::string, std::shared_future<std::optional<player::ShrineSite>>> shrineLookups_;
+    std::optional<player::ShrineSite> lookUpShrine(const std::string& name); // nullopt while the job runs
     void initShrines();
     void placeTestShrines();
     void updateShrines(float dt);

@@ -3,11 +3,13 @@
 #include "../Game.hpp"
 
 #include "core/Log.hpp"
+#include "core/Profiler.hpp"
 #include "world/Planet.hpp"
 
 #include <imgui.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <format>
 
@@ -19,13 +21,60 @@ dvec3 flatDir(float yaw) { return dvec3(std::sin(yaw), 0.0, -std::cos(yaw)); }
 std::string inQuotes(const std::string& s) { return "»" + s + "«"; } // Latin-1: the UI font has no „“
 } // namespace
 
+namespace {
+player::ShrineSite siteOf(const WorldGenerator::PortalShrine& w) {
+    player::ShrineSite s;
+    s.id = w.id, s.name = w.name, s.pos = w.pos, s.yaw = w.yaw, s.exit = w.exit, s.sockets = w.sockets, s.socketPos = w.socketPos;
+    s.link = w.link, s.primal = w.primal;
+    s.model = ""; // the world stamps the shrine
+    return s;
+}
+} // namespace
+
+std::optional<player::ShrineSite> Game::lookUpShrine(const std::string& name) {
+    if (!generator_ || !generator_->isPortalShrine(name)) return std::nullopt;
+    if (const auto it = shrineLookups_.find(name); it != shrineLookups_.end())
+        return it->second.wait_for(std::chrono::seconds(0)) == std::future_status::ready ? it->second.get() : std::nullopt;
+    auto task = std::make_shared<std::packaged_task<std::optional<player::ShrineSite>()>>([gen = generator_.get(), name]() -> std::optional<player::ShrineSite> {
+        VOX_PROFILE_SCOPE("Portalschrein suchen");
+        if (const auto w = gen->portalShrineByName(name)) return siteOf(*w);
+        return std::nullopt;
+    });
+    shrineLookups_.emplace(name, task->get_future().share());
+    jobs_->submit(400.0f, [task] { (*task)(); }, "Portalschrein");
+    return std::nullopt;
+}
+
 void Game::initShrines() {
+    // Shrines on land and the stones that lead to them (worldgen, D-G39).
+    player::ShrineSource land;
+    land.near = [this](dvec3 c, double r, std::vector<player::ShrineSite>& out) {
+        if (!generator_) return;
+        std::vector<WorldGenerator::PortalShrine> found;
+        generator_->portalShrinesNear(c, r, found);
+        for (const auto& w : found) {
+            out.push_back(siteOf(w));
+            if (!w.link.empty()) lookUpShrine(w.link); // its partner is needed for the view through the gate
+        }
+    };
+    land.byName = [this](const std::string& name) { return lookUpShrine(name); };
+    land.stones = [this](dvec3 c, double r, std::vector<player::StoneSite>& out) {
+        if (!generator_) return;
+        std::vector<WorldGenerator::PortalStone> found;
+        generator_->portalStonesNear(c, r, found);
+        for (const auto& s : found) out.push_back({s.id, s.pos, s.target});
+    };
+    shrines_.addSource("land", std::move(land));
+
     // Sunken shrines from the world (underwater, D-U9): shown, awakened only with a later diving skill.
-    auto toSite = [](const WorldGenerator::UnderwaterShrine& u) {
+    auto toSite = [this](const WorldGenerator::UnderwaterShrine& u) {
         player::ShrineSite s;
         s.id = u.id, s.name = u.name, s.pos = u.pos, s.yaw = u.yaw, s.exit = u.exit, s.sockets = u.sockets;
         s.reachable = false;
         s.model = ""; // the world stamps the shrine
+        const dvec3 front(std::sin(u.yaw), 0.0, -std::cos(u.yaw)), right(std::cos(u.yaw), 0.0, std::sin(u.yaw));
+        for (int i = 0; i < u.sockets; ++i) // hollows on the front step of uw_portal_shrine
+            s.socketPos.push_back(u.pos + (right * ((i - (u.sockets - 1) * 0.5) * 1.0) + front * 2.9 + dvec3(0.0, 0.1, 0.0)) / static_cast<double>(voxelSize_));
         return s;
     };
     player::ShrineSource uw;
@@ -94,8 +143,8 @@ void Game::initShrines() {
     using Args = Console::Args;
     c.addCommand(
         "shrine",
-        "shrine test | list | wake <name|all> | use [name] | go <name> | goto <name> | stone <name> | compass | clear",
-        "Portalschreine: Platzhalter-Netz aufstellen (Start vor dem Spieler, Norden, Kueste), auflisten, erwecken, "
+        "shrine test | list | plan | wake <name|all> | use [name] | go <name> | goto <name> | stone <name> | compass | clear",
+        "Portalschreine: Platzhalter-Netz aufstellen (Start vor dem Spieler, Norden, Kueste), auflisten, die naechsten der Welt (plan), erwecken, "
         "Menue des naechsten Schreins (use), vom naechsten Schrein reisen (go) bzw. ohne Portal hinspringen (goto), Stein ins Inventar, Platzhalter entfernen",
         [this](const Args& a) {
             const std::string cmd = a.size() > 1 ? a[1] : "list";
@@ -104,6 +153,14 @@ void Game::initShrines() {
             auto& tr = registry_.get<Transform>(player_);
             if (cmd == "test") {
                 placeTestShrines();
+            } else if (cmd == "plan") { // the nearest shrines of the plan (D-G39)
+                auto plan = generator_->portalShrinePlan();
+                const dvec2 me(tr.position.x, tr.position.z);
+                std::sort(plan.begin(), plan.end(), [&](const auto& a, const auto& b) { return glm::length(a.at - me) < glm::length(b.at - me); });
+                log::info("{} Portalschreine an Land, die naechsten:", plan.size());
+                for (size_t i = 0; i < std::min<size_t>(plan.size(), 12); ++i)
+                    log::info("  {} ({}) {:.0f} km, um ({:.0f}, {:.0f}) m, fest mit {}, Stein nach {}", plan[i].name, plan[i].style, glm::length(plan[i].at - me) * vs / 1000.0,
+                              plan[i].at.x * vs, plan[i].at.y * vs, plan[i].link.empty() ? "-" : plan[i].link, plan[i].stoneFor.empty() ? "-" : plan[i].stoneFor);
             } else if (cmd == "clear") {
                 shrines_.removePlaceholders();
                 log::info("Platzhalter-Schreine entfernt");
@@ -124,6 +181,8 @@ void Game::initShrines() {
                 if (!sh) log::error("Kein Schrein im Umkreis von 50 m");
                 else openShrineMenu(sh->site.name);
             } else if (cmd == "goto") {
+                if (generator_ && generator_->isPortalShrine(arg)) // do not wait for the job here
+                    if (const auto w = generator_->portalShrineByName(arg)) shrines_.add(siteOf(*w));
                 const auto* s = shrines_.find(arg);
                 if (!s) {
                     log::error("Unbekannter Schrein {}", arg);
@@ -324,7 +383,7 @@ void Game::openShrineMenu(const std::string& name) {
 }
 
 bool Game::travelTo(const std::string& from, const std::string& to) {
-    if (transit_.phase != 0 || !shrines_.canTravel(from, to) || !shrines_.find(to)) return false;
+    if (transit_.phase != 0 || !shrines_.canTravel(from, to) || (!shrines_.find(to) && !generator_->isPortalShrine(to))) return false;
     transit_ = {};
     transit_.phase = 1;
     transit_.from = from;
@@ -349,6 +408,7 @@ void Game::updateShrines(float dt) {
         // Behind the veil: move the traveller to the exit of the target shrine.
         const auto* src = shrines_.find(transit_.from);
         const auto* dst = shrines_.find(transit_.to);
+        if (!dst && transit_.t < maxHold && generator_->isPortalShrine(transit_.to)) return; // its place is still being worked out
         if (!dst) {
             transit_.phase = 3, transit_.t = 0.0f;
             return;
@@ -361,11 +421,15 @@ void Game::updateShrines(float dt) {
         body.position = tr.position;
         body.velocity = dvec3(0);
         pc.flying = false; // physics waits until the ground at the target is loaded (updateMovement)
+        if (dst->site.reachable) shrines_.awaken(transit_.to); // only the primal pair is open before the first visit
         shrines_.notifyTravel(ev);
         log::info("Portal: angekommen in {} bei ({:.1f}, {:.1f}, {:.1f}) m", transit_.to, tr.position.x * vs, tr.position.y * vs,
                   tr.position.z * vs);
         transit_.phase = 2, transit_.t = 0.0f;
     } else if (transit_.phase == 2 && transit_.t >= minHold && (world_->isLoadedAround(tr.position) || transit_.t > maxHold)) {
+        // Something may lie where one arrives (a log, a player's wall): stand on it, not in it.
+        auto& body = registry_.get<CharacterBody>(player_);
+        if (const auto hit = world_->raycast(tr.position + dvec3(0, 2.0 / vs, 0), dvec3(0, -1, 0), 2.0 / vs)) tr.position.y = body.position.y = static_cast<double>(hit->voxel.y + 1);
         transit_.phase = 3, transit_.t = 0.0f;
     } else if (transit_.phase == 3 && transit_.t >= fadeIn) {
         transit_ = {};
@@ -407,6 +471,20 @@ void Game::appendShrineInstances(std::vector<VoxelInstance>& out) {
     u32 n = 0;
     for (const auto& s : shrines_.shrines()) {
         ++n;
+        // Shrines the world draws: only the stones in their sockets.
+        if (s.site.model.empty() && glm::length(s.site.pos - eye) * vs < 200.0)
+            for (size_t i = 0; i < std::min(s.sockets.slots.size(), s.site.socketPos.size()); ++i) {
+                const player::ItemDef* sd = nullptr;
+                const int sid = s.sockets.slots[i].empty() ? -1 : model(player::ShrineNetwork::STONE_ITEM, sd);
+                if (sid < 0) continue;
+                VoxelInstance st;
+                st.model = static_cast<u32>(sid);
+                st.pos = s.site.socketPos[i];
+                st.rot = glm::angleAxis(-s.site.yaw, vec3(0, 1, 0));
+                st.scale = sd->voxel / voxelSize_;
+                st.id = 0xFFFD8000u + n * 4 + static_cast<u32>(i);
+                out.push_back(st);
+            }
         if (s.site.model.empty() || glm::length(s.site.pos - eye) * vs > 400.0) continue;
         const player::ItemDef* def = nullptr;
         const int id = model(s.site.model, def);
