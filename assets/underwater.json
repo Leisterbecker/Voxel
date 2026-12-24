@@ -2817,7 +2817,24 @@
    }
   ],
   "temperatureWithoutPlanet": 10,
-  "ridgeKm": 40
+  "ridgeKm": 40,
+  "canyons": {
+   "//": "Unterseeische Canyons (D-U14): Täler im Kontinentalhang, die hangabwärts laufen (Richtung = Gefälle des Küstenabstands der Planetenkarte). depth = Grundtiefe der Köpfe und Mündungen (m), fade = Ein- und Ausblenden darunter bzw. darüber, cut = tiefster Einschnitt (m), spacing = Rauschmaßstab quer zum Hang (≈ Abstand der Canyons, m), stretch = so viel länger hangabwärts, width = halbe Breite am Rand (m), floor = flacher Talboden als Anteil davon, meander = seitliches Schwingen (m), share = Anteil der Hänge mit Canyons (Flecken von regionScale m), minCoastKm = nicht in Fjorden und Meeresstraßen. gullies = feinere, flache Rinnen am oberen Hang bis foot m Grundtiefe.",
+   "enabled": true,
+   "depth": [140, 2600],
+   "fade": [250, 600],
+   "minCoastKm": 8,
+   "share": 0.65,
+   "regionScale": 120000,
+   "spacing": 14000,
+   "stretch": 8,
+   "width": 700,
+   "floor": 0.3,
+   "cut": 800,
+   "meander": 900,
+   "meanderScale": 7000,
+   "gullies": { "cut": 50, "spacing": 3000, "width": 250, "foot": 900 }
+  }
  },
  "shrines": {
   "//": "Versunkene Portalschreine (D-U9, Schreine D-P5): höchstens einer je Planetenzelle (cellKm), wo die Planetenkarte flaches Meer zeigt (planetDepth, m) und der echte Grund in depth (m) liegt. Name = prefix + first + second (eindeutig je Zelle). Der Stein zum Schrein liegt an einer Truhe (chest) in einer Nachbarzelle. cool/warm: Strukturen mit 1, 2, 3 Sockeln; warm ab warmFrom °C Wassertemperatur.",

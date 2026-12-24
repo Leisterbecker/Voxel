@@ -1,5 +1,5 @@
 {
-  "//": "Tiefsee E5 (D-U10): Kaltwasserkorallen (180 m) und Kontinentalhang (500 m) nordöstlich des Starts, Tiefseeebene (4580 m) im Eismeer, Schlotfeld am mittelozeanischen Rücken (1250 m, 1100 km O). Ohne Tageslicht; Leuchtwesen tragen das Bild.",
+  "//": "Tiefsee E5 (D-U10): Kaltwasserkorallen (180 m) und Kontinentalhang (500 m) nordöstlich des Starts, Tiefseeebene (4580 m) im Eismeer, Schlotfeld am mittelozeanischen Rücken (1250 m, 1100 km O). Ohne Tageslicht; Leuchtwesen tragen das Bild. Unterseeischer Canyon (D-U14) in 1350 m, ≈ 980 km W und 360 km N: Normalenansicht für die Form, dazu mit Licht.",
   "size": [
     960,
     540
@@ -28,6 +28,17 @@
       "name": "schlotfeld",
       "pos": [1100000.0, -1250.0, 40000.0],
       "look": [90, -10]
+    },
+    {
+      "name": "canyon",
+      "pos": [-983799.0, -1320.0, -359469.0],
+      "look": [90, -10],
+      "debugView": 1
+    },
+    {
+      "name": "canyon_licht",
+      "pos": [-983799.0, -1347.0, -359469.0],
+      "look": [90, -15]
     }
   ]
 }
