@@ -67,6 +67,27 @@ struct FoliageStyle {
     float branchR = 1.4f;   // twig radius towards each lobe
 };
 
+struct TrunkStyle {
+    float gnarl = 0.3f;
+    float flare = 0.5f;   // extra radius at the base (times r0), in lobes
+    MaterialId barkDark = AIR;
+};
+
+vec3 dirFromAngles(float azimuth, float elevation);
+std::vector<vec3> trunkPath(Rng& rng, float height, float bend, int segments);
+vec3 pathPoint(const std::vector<vec3>& pts, float t);
+void drawTrunk(ModelBuilder& b, const std::vector<vec3>& pts, float r0, float r1, MaterialId m);
+void gnarledTrunk(ModelBuilder& b, const std::vector<vec3>& pts, float r0, float r1, MaterialId bark, u64 seed, const TrunkStyle& ts);
+void roots(ModelBuilder& b, Rng& rng, float trunkR, MaterialId m);
+void surfaceRoots(ModelBuilder& b, Rng& rng, float r0, MaterialId bark, int count);
+std::vector<Puff> scatterPuffs(Rng& rng, vec3 center, vec3 radii, vec2 puffRadius, float shellBias, float bottomCut, float spacing, int maxPuffs);
+std::vector<vec3> limb(Rng& rng, vec3 start, vec3 end, float kink);
+void drawLimb(ModelBuilder& b, const std::vector<vec3>& pts, float r0, float r1, MaterialId m);
+void drawLobes(ModelBuilder& b, Rng& rng, const std::vector<Puff>& lobes, const std::vector<std::vector<vec3>>& skeleton, vec3 crownCenter,
+               vec3 crownRadii, MaterialId bark, const LeafTones& tones, const FoliageStyle& st);
+LeafTones leafTones(Ctx& c, const char* main, const char* dark, const char* light);
+FoliageStyle foliageStyle(Ctx& c, FoliageStyle st);
+int extentFor(float radius);
 vec3 randomInBall(Rng& rng);
 void drawLobe(ModelBuilder& b, Rng& rng, const Puff& lobe, vec3 outward, float up01, const LeafTones& tones,
               const FoliageStyle& st);
@@ -118,6 +139,8 @@ GenFn monumentGenerator(const std::string& name);
 GenFn shrineGenerator(const std::string& name);
 // Monastery, bays of aqueducts and bridges (LargeRuinModels.cpp, D-G40): nullptr likewise.
 GenFn largeRuinGenerator(const std::string& name);
+// Palms, savanna and Mediterranean plants (WarmPlants.cpp, D-G42): nullptr likewise.
+GenFn warmPlantGenerator(const std::string& name);
 // Ruins and traces of the past (RuinModels.cpp, D-G35): nullptr if the name is not one of them.
 GenFn ruinGenerator(const std::string& name);
 // Traces in caves (CaveModels.cpp, D-H13): nullptr likewise.
