@@ -188,7 +188,7 @@ struct CaveForm {
     enum class Type : u8 {
         None, Canyon, LavaTube, Shaft, Cavern, Maze, Bedding, Terraces, Helix, Keyhole, Cathedral, Bubbles, Needles,
         Collapse, Fissures, Hidden, Gallery, Spiral, // the last two link other forms
-        RootHall // of a wonder (D-H18)
+        RootHall, LakeHall // of a wonder (D-H18, D-H19)
     } type = Type::None;
     const std::string* label = nullptr;
     dvec3 origin{0.0};            // middle of the floor (links: one end)
@@ -1176,6 +1176,7 @@ private:
     void loadWonders(const nlohmann::json& j);
     const Wonder* wonderOf(i64 cellX, i64 cellZ) const;
     std::unique_ptr<WonderSite> buildRootHeart(i64 cellX, i64 cellZ) const;
+    std::unique_ptr<WonderSite> buildMirrorLake(i64 cellX, i64 cellZ) const;
     bool wonderGround(const Wonder& w, int& biome) const;
     void wondersNear(dvec3 lo, dvec3 hi, std::vector<const Wonder*>& out) const;
     void drawWonders(MaterialId* ws, int level, i64vec3 origin) const;
