@@ -371,7 +371,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Mantarochen und Quallen (Ohren-, Haar-, Leuchtqualle), Meerestemperatur als Lebensraum (D-C33)
 - [x] Seehund und Kegelrobbe mit Liegeplätzen an der Küste (D-C34)
 - [x] Tintenfische: Gemeiner Tintenfisch am Grund, Kalmar-Schwärme (D-C35)
-- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Ameisen, weitere Zugvögel; Wanderungen der Wölfe über D10)
+- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Ameisen; Wanderungen der Wölfe über D10)
 - [x] Tiere auf Eis: Enten, Biber, Otter und Ufertiere bei zugefrorenem Wasser (`World::isIce`, D-W25, D-C22)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
 - [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)
@@ -379,6 +379,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [ ] Mehr Jagd: Frösche schnappen Grillen (Hüpfer), Eltern verteidigen Junge (Bache greift an)
 - [x] Geweihabwurf und Bast bei Reh und Rothirsch (D-C23)
 - [x] Zugvögel: Anwesenheit über das Jahr, Abzug nach Süden, Kuckuck als erster Zugvogel (D-C24)
+- [x] Weißstorch mit Horst auf dem höchsten Punkt und Thermik, Feldlerche mit Singflug und Bodennest (D-C36)
 - [ ] Weitere Jahreszeiten: Rehbrunft, Gesang im Frühjahr, Jungtiere nur im Frühling und Sommer
 - [ ] NPCs: Dorfbewohner mit Tagesablauf (Wege, Arbeit, Schlafen), Gespräche
 - [x] Interaktionskarte: Körper drücken Pflanzen weg und treten sie nieder, Zurückfedern (`interactionAt`, D-W8)

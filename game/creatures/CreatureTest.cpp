@@ -302,6 +302,8 @@ int runCreatureTest(const LaunchOptions& options) {
         log::info("  Bluetenbesuche: {}, zurueck im Nest: {}", creatures.flowerVisits(), creatures.nestReturns());
     if (creatures.packKills() > 0 || creatures.brokeFree() > 0)
         log::info("  Rudeljagd: {} Risse, {} grosse Tiere losgerissen", creatures.packKills(), creatures.brokeFree());
+    if (creatures.songFlights() > 0) log::info("  Singfluege: {} begonnen, {} gelandet, hoechstens {:.0f} m", creatures.songFlights(), creatures.songLandings(), creatures.songTop());
+    if (creatures.nestVisits() > 0) log::info("  Auf dem Horst: {}x", creatures.nestVisits());
     if (creatures.breaths() > 0) log::info("  Meeressaeuger: {}x aufgetaucht, {} Spruenge", creatures.breaths(), creatures.seaLeaps());
     if (creatures.departures() > 0) log::info("  Zugvoegel: {} abgezogen", creatures.departures());
     if (creatures.warnCalls() > 0)
