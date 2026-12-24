@@ -307,3 +307,21 @@ Tagsüber ging die Laterne erst 3 m unter dem Gelände an. In Stollen mit wenig 
   damit sie nicht flackert.
 - Gerechnet wird nach 0,3 m Bewegung oder alle 20 Bilder. Im Freien endet die Prüfung nach wenigen Strahlen.
 - Gilt überall, auch in Häusern fast ohne Öffnung. Die Augenanpassung (D-R16) und das Wetter unter Tage hängen weiter an der Tiefe.
+
+## D-H17 – Wunder: die Zwergenbrücke
+Das erste der großen, seltenen Bauwerke mit eigenem Namen (`docs/ideas/untergrund-orte.md`, C1). Daten `caves.json` → `wonders`, Code `engine/world/Wonders.*`.
+- **Ort**: eine 24–32 m breite, 34–46 m tiefe Schlucht 85–170 m unter der Oberfläche, darüber ein gemauerter Bogen mit Brüstung, Laternen und kleinen
+  Bögen über dem großen. An beiden Enden liegt ein Vorplatz im Fels mit zwei Wächtern (Zwerge in Rüstung, 7 m hoch) und Glutschalen. Auf der einen Seite
+  steht das Tor mit Runen, ein Flügel offen, dahinter eine 20 m lange Pfeilerhalle; auf der anderen ein Straßentunnel. Beide zerfallen am Ende in eine Höhle.
+- **Selten**: höchstens eines je Zelle von 1,5 km, im Schnitt eines auf rund 5 km². Name aus zwei Silben („Zwergenbrücke Narruk“), `inspect` nennt ihn,
+  `find`/`goto dwarf_bridge` und die Kartensuche finden die nächste.
+- **Höhle und Bauwerk getrennt**: Die Schlucht ist eine Raumform (`CaveForm` mit `deck` > 0), damit Rauschhöhlen, Flüsse, Bewuchs und Gangnetz sie kennen.
+  Das Mauerwerk wird wie die Bergwerke zuletzt in den fertigen Chunk gezeichnet, eine reine Funktion des Ortes. Andere Raumformen machen Platz.
+- **Anschluss**: Die Höhlen an beiden Enden sind Knoten des Gangnetzes. Waagerechte Gänge entstehen dort immer und breit, sonst nur mit Glück; ein Gang vom
+  einen Ende zum anderen entfällt. In der Schlucht legen Gänge keinen Boden: Im ersten Entwurf hing neben der Brücke eine Felsplatte mit Sinterbecken in der Luft.
+- **Licht**: 90 % der Schluchten haben einen leuchtenden Himmel (D-H7). Laternen, Glutschalen und Lichter an den Pfeilern sind `lantern_glow`; die schwächeren
+  Leuchtkristalle beleuchteten im echten Bild nur sich selbst.
+- **Zustände**: heil oder beschädigt (Stück aus der Fahrbahn gebrochen, ein Wächter ohne Kopf); es bleibt immer Platz zum Vorbeigehen. Drei Baustile.
+- Werkzeug `wondercheck.cpp` (Liste, Weg über die Brücke, führen beide Enden weiter, undichte Stellen, Kameraplätze), Testszene `scenes/wonders.json`,
+  Bookmarks `zwergenbruecke`, `zwergentor`.
+- Offen: Vorzeichen auf dem Weg dorthin, Name auf der Karte, wenn man dort war, Zwergenstraße zwischen Brücken, Beute, Klänge.

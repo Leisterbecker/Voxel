@@ -43,7 +43,7 @@ Spuren von Wesen, einmalige Orte, an die man sich erinnert, und stehendes Wasser
 
 ## C. Wunder (groß, selten, mit Namen)
 
-1. **Zwergenbrücke**: gemauerte Bogenbrücke über eine Schlucht, Tor am Ende, Wächterstatuen. Später Teil einer Zwergenstraße.
+1. **Zwergenbrücke** (gebaut, D-H17): gemauerte Bogenbrücke über eine Schlucht, Tor am Ende, Wächterstatuen. Später Teil einer Zwergenstraße.
 2. **Zwergenschmiede am Lavasee**: Essen mit Lavarinnen, Ambosse, Kettenkrane, Schlackenhalden.
 3. **Versunkener Tempel**: halb im Untergrundsee, Säulenreihen spiegeln sich, der Altar steht trocken.
 4. **Uhrwerkhalle**: riesige bronzene Zahnräder, stillstehend, überwachsen. Wer baute das?
