@@ -241,3 +241,21 @@ wo das Rauschen eine kleine geschlossene Nulllinie hat – wirken wie Pockennarb
 Werkzeug `docs/history/underwater/tools/canyonmap.cpp` (Schummerbild und Einschnitt gegen eine Welt ohne Canyons, `FULL=1`
 = Canyons an jedem Hang); Testszene `scenes/deep.json` (`canyon` als Normalenansicht, `canyon_licht`).
 Offen: Feinform der Seeberge, Schuttfächer an den Mündungen, Kaltwasserkorallen bevorzugt an Canyonwänden.
+
+## D-U15 – Feinform der Seeberge; Canyons nur am Küstenhang
+Die Planetenkarte (D-G38) hat einzelne untermeerische Gipfel: alte Teile der Vulkanketten und Ränder der Inselbänke,
+auf dem ganzen Planeten ≈ 500 Stellen (4-km-Raster), die mehr als 300 m über einem Ring von 25 km liegen
+(`smscan.cpp`). Auf dem 2-km-Raster sind sie glatte Kuppen. **Erkennen**: Ein Gipfel liegt über *jedem* Punkt des
+Rings (`ringKm`), ein Hang nicht – auf der Schelfseite ist es höher; Maske 0..1 über `rise` 100–500 m, ab 250 m Grundtiefe,
+nicht näher als 12 km an einer Küste (Inseln). **Feinform** (`shapeSea`, `underwater.json` → `sea.seamounts`):
+**Guyots** – auf 40 % der Seeberge (Flecken von 60 km) ist der Gipfel in 400–1400 m Tiefe flach abgetragen, mit gerundeter
+Kante; **Rinnen** die Flanken hinab (dieselben Kanäle wie die Canyons, Richtung = Gefälle der Planetenhöhe, 70 m tief,
+nicht auf dem flachen Gipfel); **Nebenkegel** (Zellen von 2,5 km, 35 %, 200–600 m Radius, 50–180 m hoch, 40 % mit Krater);
+**raue Lava** (3 m). Die Kanäle der Canyons sind dafür in gemeinsame Teile (`orient`, `channel`) zerlegt – Canyons bitgleich.
+**Canyons nur am Küstenhang** (Korrektur zu D-U14): Sie schnitten auch weit draußen auf Seebergen 500 m tiefe Gräben über
+den Gipfel. Jetzt höchstens 120 km vor der Küste (`maxCoastKm`, ab 90 km ausgeblendet) und nie auf Seebergen.
+Im flachen Meer bitgleich (`uwhash`, `seahash`). Testszene `scenes/deep.json` (`seeberg`, `guyot`, Normalenansicht – in
+940 m ist es sonst fast schwarz); Schummerbild mit `canyonmap.cpp` (schaltet jetzt Canyons und Seeberge ab).
+Gefunden, nicht unser Bereich: Inselchen der Küste (D-G38, `coast.islets`) stehen auch auf Seebergen in 1000 m Tiefe als
+1 km hohe Nadeln (Archipel-Zone) – worldgen.
+Offen: eigener Meeres-Charakter für Seeberggipfel (Kaltwasserkorallen, Schwämme), Schuttfächer am Fuß.
