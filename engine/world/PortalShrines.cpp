@@ -25,7 +25,7 @@ namespace vox {
 
 namespace {
 constexpr double PI = 3.14159265358979;
-constexpr double TRY_REACH = 650.0; // m: farthest second choice from the planned point
+constexpr double TRY_REACH = 3000.0; // m: farthest second choice from the planned point (it may lie in a large lake)
 i64 wrapCell(i64 c, int n) { return ((c % n) + n) % n; }
 i64 nearCell(i64 c, int n) { return c >= (n + 1) / 2 ? c - n : c; } // representative nearest to the world origin
 vec2 range2(const nlohmann::json& j, const char* key, vec2 fallback) {
@@ -190,7 +190,10 @@ void WorldGenerator::planPortalShrines() {
         s.sites[x].link = y, s.sites[y].link = x;
         s.sites[x].primal = s.sites[y].primal = primal;
     };
-    if (north) join(start.cell, north->cell, true);
+    if (north) {
+        join(start.cell, north->cell, true);
+        for (const int c : {start.cell, north->cell}) s.sites[c].sockets = std::max(s.sites[c].sockets, 2);
+    }
     const vec2 linkKm = range2(j, "linkKm", vec2(300, 1400));
     for (const int x : order) {
         if (s.sites[x].link >= 0) continue;
@@ -295,21 +298,32 @@ WorldGenerator::Poi WorldGenerator::buildShrinePoi(const PoiDef& def, int type, 
         to -= glm::round(to / turn) * turn;
         d.turned = std::abs(to.x) > std::abs(to.y) ? (to.x > 0.0 ? 1 : 3) : (to.y > 0.0 ? 2 : 0);
     }
+    const auto ground = [&](dvec2 q) { return compose(sampleRaw(q.x, q.y), q.x, q.y, false).rawHeight; };
+    const float level = def.shrine == 2 ? ground(dvec2(static_cast<double>(cx), static_cast<double>(cz)) * d.cellSize + plan.at) : 0.0f;
     const bool high = def.shrine == 1 && hashToFloat(hashCombine(h, 1)) < 0.5f; // on a hilltop or on level ground
-    constexpr int TRIES = 12;
+    constexpr int TRIES = 18, NEARBY = 10;
     for (int k = 0; k < TRIES; ++k) {
-        const double a = 2.39996 * k + 6.2831853 * hashToFloat(hashCombine(h, 2)), r = k == 0 ? 0.0 : (120.0 + (TRY_REACH - 120.0) * k / TRIES) / voxelSize_;
+        const double a = 2.39996 * k + 6.2831853 * hashToFloat(hashCombine(h, 2)), r = k == 0 ? 0.0 : (k < NEARBY ? 60.0 + 60.0 * k : 600.0 + (TRY_REACH - 600.0) * (k + 1 - NEARBY) / (TRIES - NEARBY)) / voxelSize_;
         const dvec2 p = at + dvec2(std::cos(a), std::sin(a)) * r;
         const double edge = 60.0 / voxelSize_;
         const dvec2 in = p - dvec2(static_cast<double>(cx), static_cast<double>(cz)) * d.cellSize;
         if (std::min(in.x, in.y) < edge || std::max(in.x, in.y) > d.cellSize - edge) continue;
+        if (def.shrine == 2 && k < 15 && std::abs(ground(p) - level) > 160.0f / voxelSize_) continue; // not at the foot of the shrine's mountain
         d.seek = high && k < 3 ? PoiDef::Seek::Summit : PoiDef::Seek::Flat;
         d.prominence = def.prominence;
         d.slope = vec2(-1.0f, k < 6 ? def.slope.y : 0.9f);
-        d.apart = k < 9 ? def.apart : 0.0;
+        d.apart = k < 9 || (k >= NEARBY && k < 15) ? def.apart : 0.0;
         Rng rng(hashCombine(h, 16 + static_cast<u64>(k)));
         Poi poi = buildPoiAt(d, type, cx, cz, p, 0.0f, rng);
-        if (poi.valid) return poi;
+        if (!poi.valid) continue;
+        // No rubble where travellers arrive, or before the table with the stone.
+        const Placement& m = poi.members[0];
+        const double yaw = m.rotation * PI * 0.5, ahead = (def.shrine == 1 ? portalShrines_.styles[plan.style].exit : 1.6) / voxelSize_;
+        const dvec2 free = dvec2(m.anchor.x, m.anchor.z) + dvec2(std::sin(yaw), -std::cos(yaw)) * ahead;
+        std::erase_if(poi.apron, [&](const Placement& a) {
+            return glm::length(dvec2(a.anchor.x, a.anchor.z) - free) < (1.4 + structures_.get(a.structure).radiusMeters) / voxelSize_;
+        });
+        return poi;
     }
     return {};
 }

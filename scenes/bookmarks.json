@@ -134,6 +134,11 @@
     {"name": "leuchtpilze", "pos": [-147.5, 319.7, -225.5], "look": [45, -20], "hour": 23.0, "note": "Leuchtpilze am Totholz im Fichtenwald, nachts ansehen (D-W33)"},
     {"name": "bergwerk", "pos": [1862.64, 659.55, 1010.45], "look": [-154.0, -6], "hour": 12.0, "note": "Haspelkammer eines Eisenbergwerks, 2,1 km suedoestlich (D-H15)"},
     {"name": "bergwerk_abgesoffen", "pos": [3975.8, 346.3, -4125.2], "look": [24, -32], "hour": 12.0, "note": "Treppengang ins Wasser (D-H15)"},
-    {"name": "bergwerk_durchschlag", "pos": [3003.73, 721.15, 786.39], "look": [63.0, -6], "hour": 12.0, "note": "Strecke bricht in eine Naturhoehle durch (D-H15)"}
-  ]
+    {"name": "bergwerk_durchschlag", "pos": [3003.73, 721.15, 786.39], "look": [63.0, -6], "hour": 12.0, "note": "Strecke bricht in eine Naturhoehle durch (D-H15)"},
+    {"name": "startschrein", "pos": [424.0, 352.5, 464.0], "look": [103, -6], "hour": 10.0, "note": "Portalschrein nahe dem Start, Tor in den Norden (D-G39)"},
+    {"name": "nordschrein", "pos": [-84456.9, 412.4, -215972.4], "look": [-63, 0], "hour": 10.0, "note": "Portalschrein im Schnee, 232 km nordwestlich (D-G39)"},
+    {"name": "wuestenschrein", "pos": [-1530899.5, 77.4, -1174616.1], "look": [-153, 0], "hour": 10.0, "note": "Portalschrein mit Obelisken in der Wueste (D-G39)"},
+    {"name": "dschungelschrein", "pos": [-2041643.1, 508.1, 989096.9], "look": [-153, 0], "hour": 10.0, "note": "Portalschrein auf der Stufenpyramide im Regenwald (D-G39)"},
+    {"name": "portalstein", "pos": [872.6, 340.5, 817.8], "look": [127, -8], "hour": 10.0, "note": "Fundort eines Portalsteins: der Runenstein aus Schiefer weist in den Norden (D-G39)"}
+]
 }

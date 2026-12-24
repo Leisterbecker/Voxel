@@ -1,6 +1,7 @@
-// shrines [plan] | shrines check part parts | shrines pos name...
+// shrines [plan] | shrines check part parts | shrines test|pos|front name...
 // The net of portal shrines on land (D-G39): `plan` prints every shrine and the statistics, `check` builds the real
 // places of every parts-th shrine and tests them (stands, floor under the gate, free exit, stone reachable on its table),
+// `test` does so for the named ones, `front` prints the ground before the steps,
 // `pos` prints the camera pose in front of a shrine and of the find spot near it.
 #include "core/Paths.hpp"
 #include "world/Chunk.hpp"
@@ -84,8 +85,9 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
-    const size_t part = atoi(argv[2]), parts = atoi(argv[3]);
     std::vector<const WorldGenerator::PortalShrinePlanInfo*> todo;
+    if (mode == "test") for (int i = 2; i < argc; ++i) if (by.count(argv[i])) todo.push_back(by[argv[i]]);
+    const size_t part = mode == "test" ? plan.size() : atoi(argv[2]), parts = mode == "test" ? 1 : atoi(argv[3]);
     for (size_t i = part; i < plan.size(); i += parts) todo.push_back(&plan[i]);
     std::vector<std::string> notes(todo.size());
     std::atomic<size_t> next{0}, good{0}, stones{0}, wantStones{0};
@@ -101,12 +103,12 @@ int main(int argc, char** argv) {
         for (size_t i; (i = next++) < todo.size();) {
             const auto s = gen.portalShrineByName(todo[i]->name);
             std::string& n = notes[i];
-            if (!s) { n = "NO PLACE"; continue; }
+            if (!s) { char b[80]; snprintf(b, sizeof b, " NO PLACE [%s %.0f %.0f]", todo[i]->style.c_str(), todo[i]->at.x / 10, todo[i]->at.y / 10); n = b; continue; }
             const i64vec3 p(glm::floor(s->pos));
             for (int d = 2; d < 20; d += 4) if (voxel(p + i64vec3(0, d, 0)) != AIR && !mats.isPlant(voxel(p + i64vec3(0, d, 0)))) n += " gate blocked:" + mats.get(voxel(p + i64vec3(0, d, 0))).name;
             if (voxel(p - i64vec3(0, 1, 0)) == AIR) n += " no floor";
             const i64vec3 e(glm::floor(s->exit));
-            for (int d = 0; d < 18; d += 3) { const MaterialId m = voxel(e + i64vec3(0, d, 0)); if (m != AIR && !mats.isPlant(m)) n += " exit blocked"; }
+            for (int d = 0; d < 18; d += 3) { const MaterialId m = voxel(e + i64vec3(0, d, 0)); if (m != AIR && !mats.isPlant(m)) n += " exit blocked:" + mats.get(m).name; }
             int drop = 0; while (drop < 40 && (voxel(e - i64vec3(0, drop, 0)) == AIR || mats.isPlant(voxel(e - i64vec3(0, drop, 0))))) ++drop;
             if (drop > 12) n += " exit " + std::to_string(drop) + " high (" + std::to_string(int(s->exit.y - s->pos.y)) + " from floor, compose " + std::to_string(int(gen.surfaceAt(s->exit.x, s->exit.z).height - s->pos.y)) + ")";
             for (const dvec3& q : s->socketPos) if (voxel(i64vec3(glm::floor(q)) - i64vec3(0, 1, 0)) == AIR || voxel(i64vec3(glm::floor(q))) != AIR) n += " socket:" + mats.get(voxel(i64vec3(glm::floor(q)) - i64vec3(0, 1, 0))).name + "/" + mats.get(voxel(i64vec3(glm::floor(q)))).name;
@@ -114,7 +116,7 @@ int main(int argc, char** argv) {
                 ++wantStones;
                 std::vector<WorldGenerator::PortalStone> t; gen.portalStonesNear(s->pos, 30000, t);
                 if (t.empty()) n += " NO STONE";
-                else if (voxel(i64vec3(glm::floor(t[0].pos)) - i64vec3(0, 1, 0)) == AIR || voxel(i64vec3(glm::floor(t[0].pos))) != AIR) n += " stone table";
+                else if (voxel(i64vec3(glm::floor(t[0].pos)) - i64vec3(0, 1, 0)) == AIR || (voxel(i64vec3(glm::floor(t[0].pos))) != AIR && !mats.isPlant(voxel(i64vec3(glm::floor(t[0].pos)))))) n += " stone table:" + mats.get(voxel(i64vec3(glm::floor(t[0].pos)) - i64vec3(0, 1, 0))).name + "/" + mats.get(voxel(i64vec3(glm::floor(t[0].pos)))).name;
                 else ++stones;
             }
             if (n.empty()) ++good;

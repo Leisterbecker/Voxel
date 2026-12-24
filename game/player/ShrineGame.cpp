@@ -421,11 +421,15 @@ void Game::updateShrines(float dt) {
         body.position = tr.position;
         body.velocity = dvec3(0);
         pc.flying = false; // physics waits until the ground at the target is loaded (updateMovement)
+        if (dst->site.reachable) shrines_.awaken(transit_.to); // only the primal pair is open before the first visit
         shrines_.notifyTravel(ev);
         log::info("Portal: angekommen in {} bei ({:.1f}, {:.1f}, {:.1f}) m", transit_.to, tr.position.x * vs, tr.position.y * vs,
                   tr.position.z * vs);
         transit_.phase = 2, transit_.t = 0.0f;
     } else if (transit_.phase == 2 && transit_.t >= minHold && (world_->isLoadedAround(tr.position) || transit_.t > maxHold)) {
+        // Something may lie where one arrives (a log, a player's wall): stand on it, not in it.
+        auto& body = registry_.get<CharacterBody>(player_);
+        if (const auto hit = world_->raycast(tr.position + dvec3(0, 2.0 / vs, 0), dvec3(0, -1, 0), 2.0 / vs)) tr.position.y = body.position.y = static_cast<double>(hit->voxel.y + 1);
         transit_.phase = 3, transit_.t = 0.0f;
     } else if (transit_.phase == 3 && transit_.t >= fadeIn) {
         transit_ = {};
