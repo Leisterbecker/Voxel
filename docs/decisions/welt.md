@@ -1011,4 +1011,5 @@ Daten in `worldgen.json` → `shrines`):
 - **Badlands** nur noch, wo es trocken ist; in Savanne und Mittelmeerklima überzog der rote Fels vorher ganze Gegenden mit weichem Gestein.
 - Die Welt um den Start und die Welt ohne Planetenkarte sind bitgleich. Strukturen: rund 48 MB mehr. Szene `scenes/warm.json`, Ortssuche
   `tools/warmsites.cpp`, `tools/coastsites.cpp`.
-- Offen: Wüste und Steppe (bisher Wiese oder Badlands), Tropenwald, eigene Tiere.
+- Tiere: die neuen Biome zählen für die bekannten Arten schwach wie Wiese, Wald oder Ufer (`creatures.json` → `biomes.like`).
+- Offen: Wüste und Steppe (bisher Wiese oder Badlands), Tropenwald, eigene Tiere der warmen Klimate.
