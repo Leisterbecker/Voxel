@@ -40,8 +40,11 @@ public:
     // Wet ground, where mist forms: wetness 0..1 and altitude (m) of the ground or water.
     struct Wet {
         float wet = 0.0f, ground = 0.0f;
+        u8 water = 0; // open water: 1 = inland, 2 = sea (Waves::Water, D-W40)
     };
     using WetFn = std::function<Wet(double x, double z)>;
+    // Open water of the same map, for the waves; its corner (world xz, m) tells a new map from the old one.
+    bool waterMap(dvec2& corner, std::vector<u8>& water) const;
     static constexpr float MIST_CELL = 32.0f; // m, map of 2 km
     using SubmitFn = std::function<void(std::function<void()>)>;
 

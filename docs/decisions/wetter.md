@@ -764,3 +764,24 @@ Ein Schauer hörte einfach auf: Der Boden wurde überall gleichmäßig heller, u
 - **Offen**: Klang der Tropfen unter Bäumen (Sound). Waldboden unter Kronen wird jetzt auch bei Regen nass.
 - **Geprüft** (lavapipe): Dorf am Morgen im Gegenlicht, Waldrand, Zeitverlauf eines Schauers; `dorf`, `turm`, `abend` gegen `main` gleich;
   Validierung ohne Meldungen. GPU-Zeit 482 → 513 ms, solange es tropft und dampft (640 × 360, auf der CPU). Auf echter GPU offen.
+
+## D-W40 – Seegang: Wellen, Böenflecken, Schaumkronen
+Von oben war jedes Wasser ein glatter Spiegel, bei Flaute wie im Sturm. Kleine Wellen gab es nur von unten gesehen (D-R19).
+- **Die Fläche bleibt eben**: Normale, Rauheit und Schaum ändern sich, nicht die Geometrie. Schwimmen, Ufer und Tiere bleiben unberührt; echte
+  Wellenberge bräuchten ein Höhenfeld wie beim Schnee.
+- **Windweg** (`engine/world/Waves.*`): Wie weit das Wasser gegen den Wind frei ist, entscheidet über Höhe und Länge der Wellen (JONSWAP-Formeln).
+  64 × 64 Punkte zu 32 m um den Spieler, aus derselben Karte wie die Nebelschleier (D-W32), also ohne neue Abfragen. Außerhalb zählt ein großer
+  See, auf dem Meer 40 km. So bleibt der Teich ruhig, wenn der See schon bricht, und das Ufer im Lee liegt glatt.
+- **Wellen** (`shaders/waves.glsl`): sechs Längen (16 cm bis 10 m) mit je acht festen Richtungen, der Wind gewichtet sie nur. Dreht er, springt
+  nichts. Das Muster wiederholt sich alle 64 m wie die Wellen in `water.glsl`; Rauschen in Phase und Stärke verdeckt das.
+- **Was feiner ist als ein Bildpunkt**, zählt als Rauheit (Summe nach Cox und Munk): Spiegelrichtung höher am Himmel, weniger Spiegelanteil am
+  flachen Blick, breite Glitzerbahn statt Sonnenscheibe. Böen ziehen dadurch als dunkle Flecken übers Wasser (`windAt`).
+- **Schaumkronen** ab 6,5 m/s auf den Kämmen, in Voxelgröße aufgelöst, bei Sturm Schaumstreifen längs zum Wind; in der Ferne ihr Mittelwert.
+- Kein Wind in Höhlen, im Schlund, auf Kaskadenstufen und wo sich Eis bildet. Von unten gesehen bleibt es wie bisher.
+- **Eine Funktion für alle** (`waterFace`, `waterMirror`, `waterFresnel`, `waterGlint`): Wer etwas im Wasser spiegelt, muss sie nehmen, sonst
+  passen Himmel und Spiegelbild nicht zusammen. Das gespiegelte Ufer (D-R28) nutzt sie und verwischt mit der Rauheit.
+- Befehl `waves [x z]`, Variablen `waves.strength|foam`, Parameter `weather.json` → `waves`.
+- Nebenbei: Dampf (D-W39) fragt die Schattenkarte höher über dem Boden ab, sie ist zu grob für die Fläche selbst.
+- **Geprüft** (lavapipe): Meer bei x = 14900, z = 9000 mit 0,2 bis 19 m/s und im Gewitter, Riesensee, Trogsee, klarer See, Altwasser; `dorf`, `turm`,
+  `abend` und das Meer mit `waves.strength 0` gegen `main` gleich; Validierung ohne Meldungen. Kosten: Sturm auf dem Meer nicht messbar
+  (473 zu 472 ms je Bild, 640 × 360), Trogsee mit gespiegeltem Ufer 1060 → 1105 ms (960 × 540), beides auf der CPU. Auf echter GPU offen.

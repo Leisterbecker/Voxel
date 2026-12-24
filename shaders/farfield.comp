@@ -9,11 +9,12 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 #include "trace.glsl"
 #include "water.glsl"
 #include "waterfx.glsl"
+#include "waves.glsl"
 #include "farfield.glsl"
 
 // Light of the land at a hit of the ray `start` + t * `rd` (m, relative to the render origin).
-// lake: what its water takes from the mirrored direction (0 = land).
-vec3 farShade(FarHit h, vec3 start, vec3 rd, float before, ivec2 size, out float lake) {
+// lake: what its water takes from the mirrored direction `bounce` (0 = land).
+vec3 farShade(FarHit h, vec3 start, vec3 rd, float before, ivec2 size, out float lake, out vec3 bounce) {
     float vs = U.camPos.w;
     vec3 col;
     vec3 rel = start + rd * h.t;                                    // relative to the render origin (m)
@@ -48,12 +49,17 @@ vec3 farShade(FarHit h, vec3 start, vec3 rd, float before, ivec2 size, out float
     woods /= max(1.0 - water, 1e-3);
     vec3 sky = skyAmbient();
     lake = 0.0;
+    bounce = rd;
     if (water > 0.5) {
-        vec3 r = reflect(rd, vec3(0.0, 1.0, 0.0));
-        float fr = 0.02 + 0.98 * pow(1.0 - clamp(-rd.y, 0.0, 1.0), 5.0);
-        lake = fr;
+        WaterFace face = waterFace(rel / vs, rd, vec3(0.0, 1.0, 0.0), cell); // the wind roughens it (D-W40)
+        vec3 r = waterMirror(rd, face);
+        r.y = max(r.y, 0.01);
+        bounce = r;
+        float fr = waterFresnel(rd, face);
+        lake = fr * (1.0 - face.foam);
         // The water of the place around the viewer, as raymarch.comp shows it without a bottom.
-        col = waterFog(vec3(0.0), 0.0, refract(rd, vec3(0.0, 1.0, 0.0), 1.0 / WATER_IOR), 200.0) * (1.0 - fr) + skyColor(vec3(r.x, max(r.y, 0.01), r.z), 0.0) * fr;
+        col = waterFog(vec3(0.0), 0.0, refract(rd, vec3(0.0, 1.0, 0.0), 1.0 / WATER_IOR), 200.0) * (1.0 - fr) + skyColor(r, 0.0) * fr;
+        col = mix(col, waterFoamLight(cloudShadow(worldM)), face.foam);
     } else {
         // Structure finer than the samples, as far as the picture resolves it.
         float fine = smoothstep(60.0, 15.0, cell), trees = smoothstep(7.0, 3.0, cell);
@@ -126,10 +132,22 @@ void main() {
         before = seen.w * vs;
         vec3 n = rainRippleNormal((pos.xyz + vec3(U.origin.xyz)) * vs, vec3(0.0, 1.0, 0.0), before * 2.0 * U.camForward.w / float(size.y), 1.0);
         n = fallChurnNormal(pos.xyz, n);
-        vec3 r = reflect(rd, n);
+        WaterFace face = WaterFace(n, 0.0, 0.0);
+        vec3 waterM = (pos.xyz + vec3(U.origin.xyz)) * vs;
+        if (waterIce(waterM.y, MAT_FREEZES) <= 0.0) face = waterFace(pos.xyz, rd, n, before * 2.0 * U.camForward.w / float(size.y)); // waves (D-W40)
+        n = face.n;
+        vec3 r = waterMirror(rd, face);
         if (r.y <= 1e-4) return;
-        share = vec3((0.02 + 0.98 * pow(1.0 - clamp(dot(-rd, n), 0.0, 1.0), 5.0) + rainRippleSheen(n)) * U.farInfo.z);
-        skyThere = skyColor(r, 0.0) * share + U.sunColor.rgb * pow(max(dot(r, U.sunDir.xyz), 0.0), 400.0) * 4.0 * U.sunDir.w * U.farInfo.z;
+        float clear = U.farInfo.z * (1.0 - face.foam);
+        share = vec3((waterFresnel(rd, face) + (face.rough > 0.0 ? 0.0 : rainRippleSheen(n))) * clear);
+        skyThere = skyColor(r, 0.0) * share + U.sunColor.rgb * waterGlint(rd, face) * U.sunDir.w * (face.rough > 0.0 ? cloudShadow(waterM) : 1.0) * clear;
+        if (face.rough > 0.0) { // facets finer than a pixel blur the image: one of them per frame, averaged by taa.comp
+            int frame = int(uint(U.origin.w) & 1023u);
+            float a = 6.2831853 * hashF(ivec3(px, frame)), spread = sqrt(-2.0 * face.rough * log(1.0 - 0.98 * hashF(ivec3(px, frame + 2048))) * 0.5);
+            r = reflect(rd, normalize(n + vec3(cos(a) * spread, 0.0, sin(a) * spread)));
+            r.y = max(abs(r.y), 1e-3);
+            r = normalize(r);
+        }
         rd = r;
         start = pos.xyz * vs;
         v = traceRay(pos.xyz + vec3(0.0, 0.01, 0.0), rd, 0.0, 1e6, int(pos.w) / 6, MAT_LIQUID);
@@ -159,13 +177,14 @@ void main() {
                 break;
             }
             float lake;
-            vec3 c = farShade(g, at, dir, i == 0 ? before : before + h.t, size, lake);
+            vec3 bounce;
+            vec3 c = farShade(g, at, dir, i == 0 ? before : before + h.t, size, lake, bounce);
             if (i == 0) h = g, col = c;
             else if (lake == 0.0) col += (applyAerial(c, dir, 0.0, g.t, 0.5) - skyColor(dir, 0.0)) * share2;
             if (lake == 0.0) break;
             share2 = lake;
             at += dir * g.t;
-            dir.y = max(-dir.y, 0.01);
+            dir = bounce;
             from = 0.5 * U.farRings[g.ring].z;
         }
     }

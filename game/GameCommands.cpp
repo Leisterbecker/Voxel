@@ -206,6 +206,17 @@ void Game::registerCommands() {
                                placeMood_.fireflies(s, placeAir_), placeMood_.homes(), flies_.size(),
                                placeMood_.mushrooms(s, placeAir_));
                  });
+    c.addCommand("waves", "waves [x z]", "Wellen auf offenem Wasser (D-W40): Streichlaenge und Wellenhoehe am Spieler oder bei x z (m)",
+                 [this](const Args& a) {
+                     const dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
+                     const dvec2 at = a.size() > 2 ? dvec2(std::stod(a[1]), std::stod(a[2])) : dvec2(p.x, p.z);
+                     const float wind = glm::length(sky_.wind().localMean(dvec3(at.x, p.y, at.y))), fetch = waves_.fetchAt(at);
+                     size_t cells = 0;
+                     for (const u8 w : wavesWater_) cells += w != 0;
+                     log::info("Wellen: Wind {:.1f} m/s, freies Wasser windaufwaerts {:.0f} m, Wellen {:.2f} m hoch und {:.1f} m lang | Wasser auf {:.0f} % der Karte",
+                               wind, fetch, Waves::height(wind, fetch), Waves::length(wind, fetch),
+                               100.0 * static_cast<double>(cells) / static_cast<double>(std::max<size_t>(wavesWater_.size(), 1)));
+                 });
     c.addCommand("afterrain", "afterrain [wasser 0..1] [feuchter waldboden 0..1]", "Nach dem Regen (D-W39): Tropfen aus Kronen und Traufen, Trocknen, Dampf; Zahlen setzen den Zustand",
                  [this](const Args& a) {
                      if (a.size() > 1) afterRain_.set(std::stof(a[1]), a.size() > 2 ? std::stof(a[2]) : 1.0f);
@@ -647,6 +658,8 @@ void Game::registerCommands() {
         c.bindFloat("spring.petals", "Bluetenblaetter aus bluehenden Kronen (0 = aus, D-W37)", sky_.spring.petals, 0.0f, 5.0f);
         c.bindFloat("spring.seeds", "Schirmchen der Pusteblumen ueber Wiesen (0 = aus, D-W37)", sky_.spring.seeds, 0.0f, 5.0f);
         c.bindFloat("spring.pollen", "Pollen im Gegenlicht (0 = aus, D-W37)", sky_.spring.pollen, 0.0f, 5.0f);
+        c.bindFloat("waves.strength", "Wellen auf offenem Wasser (0 = glatt, D-W40)", waves_.params.strength, 0.0f, 2.0f);
+        c.bindFloat("waves.foam", "Schaumkronen bei starkem Wind (0 = aus, D-W40)", waves_.params.foam, 0.0f, 3.0f);
         c.bindFloat("afterrain.drops", "Tropfen aus Kronen und von Dachkanten (0 = aus, D-W39)", afterRain_.params.drops, 0.0f, 3.0f);
         c.bindFloat("afterrain.steam", "Dampf ueber nassem Boden in der Sonne (0 = aus, D-W39)", afterRain_.params.steam, 0.0f, 5.0f);
         c.bindFloat("afterrain.drying", "Boden trocknet fleckweise, Waldboden bleibt feucht (0 = aus, D-W39)", afterRain_.params.drying, 0.0f, 1.0f);
