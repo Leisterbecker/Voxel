@@ -231,6 +231,12 @@ struct SpeciesDef {
         ivec2 trips{0, 0};       // flowers before going back to the nest (0 = never)
         vec2 inNest{3.0f, 10.0f}; // s in the nest between trips
         bool babyCrawls = false; // babies are caterpillars: each sits on a plant top and feeds (butterflies, D-C28)
+        // Ants (D-C38), nest "mound": a heap of needles (prop "anthill") on a sunny spot near the spawn point; members walk
+        // on its surface and along `trails` ant roads of `trailLength` m (up tree trunks they meet), outbound on one side,
+        // home on the other, often with a load. Babies (small workers) and juveniles (callows) stay on the mound.
+        ivec2 trails{2, 4};
+        vec2 trailLength{5.0f, 15.0f};
+        float drawDistance = 0.0f; // m; > 0: members are drawn only this close (tiny), the mound further
         // Air-breathing swimmers (porpoises, dolphins, whales, D-C30): every member rises to the surface in an arc every
         // `breathe` seconds (arcTime s, centre `crest` m above the surface at the top), sometimes leaping out
         // (`leap` chance, `leapHeight` m). Spawns only where the sea is `minDepth` m deep.
@@ -270,7 +276,7 @@ struct PopulationSettings {
 
 struct CreatureConfig {
     PopulationSettings population;
-    std::vector<std::string> trunkPatterns, foliagePatterns, flowerPatterns;
+    std::vector<std::string> trunkPatterns, foliagePatterns, flowerPatterns, anthillPatterns;
     // Biomes the species do not name: how much they are like others (biome -> [(known biome, weight)]).
     std::unordered_map<std::string, std::vector<std::pair<std::string, float>>> biomeLike;
     std::vector<std::string> wooded; // biomes with a closed canopy (forest edge = wooded next to open)

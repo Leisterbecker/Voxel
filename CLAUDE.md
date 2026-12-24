@@ -194,6 +194,8 @@ assets/          JSON-Daten (siehe README)
   (Häuser an einer Gasse), `planetChance`; neue Orte immer damit anlegen. Kameraplätze mit freier Sicht: `docs/history/worldgen/tools/views.cpp`.
   Große Ruinen (D-G40, `LargeRuins.cpp`, `LargeRuinModels.cpp`, Mauerhelfer `RuinKit.hpp`): Kloster; Aquädukte und Brücken als Reihen von Jochen
   (`span`, Ursprung auf der Fahrbahn, `over`: `valley`/`river`). Szene `scenes/large_ruins.json`.
+  Grenzwall (D-G41, `BorderWall.cpp`, `worldgen.json` → `borderWall`): Nulllinie eines weiten Rauschens, im Spaltendurchlauf gezeichnet (`WallColumn`),
+  Türme und Tore als POI mit `seek` `wall`. Verlauf: `tools/borderwall.cpp`, Szene `scenes/border_wall.json`.
 * **Naturmonumente und Märchenorte** (D-G37, `engine/world/MonumentModels.cpp`): heiße Quellen, versteinerter Wald, Blitzeiche, schlafender Riese,
   Riesenthron, Hexenhaus, Drachengerippe; `center` = Struktur in der Feldmitte. Szene `scenes/monuments.json`.
 * **Portalschreine an Land** (D-G39, `engine/world/PortalShrines.cpp`, `ShrineModels.cpp`, `worldgen.json` → `shrines`): Plan aus der Planetenkarte (Zellen 200 km,

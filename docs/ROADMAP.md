@@ -273,7 +273,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Orte eingebettet: Böschungen, Bewuchs bis an die Mauer, Schutt, Zuwege, Wüstungen an einer Gasse (D-G36)
     - [x] Naturmonumente und märchenhafte Orte: heiße Quellen, versteinerter Wald, Blitzeiche, Riese, Thron, Hexenhaus, Drache (D-G37)
     - [x] Große Ruinen: Kloster mit Kreuzgang, Aquädukte, zerbrochene Brücken (D-G40)
-    - [ ] Grenzwall mit Wachtürmen, versunkene Stadtmauer
+    - [x] Grenzwall mit Graben, Wehrgang, Wachtürmen und Toren (D-G41)
+    - [ ] Kastelle am Grenzwall, versunkene Stadtmauer
     - [ ] Inselberge, Dampf und Ausbrüche der Geysire (Rendering)
   - [ ] Meer und Küste
     - [x] Schelf, Steilküsten, Dünen, Watt, Schären, Strand je Gestein (D-G34)
@@ -379,7 +380,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Mantarochen und Quallen (Ohren-, Haar-, Leuchtqualle), Meerestemperatur als Lebensraum (D-C33)
 - [x] Seehund und Kegelrobbe mit Liegeplätzen an der Küste (D-C34)
 - [x] Tintenfische: Gemeiner Tintenfisch am Grund, Kalmar-Schwärme (D-C35)
-- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Ameisen)
+- [x] Rote Waldameise: Völker in den Ameisenhaufen der Welt (sonst Haufen als Requisite), Ameisenstraßen über Totholz und Stämme hinauf, Alarm (D-C38)
+- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md`
 - [x] Wanderungen der Wölfe: Rudel als Punkte mit Revier und Route, nah als Tiere, fern heulend (D-C37)
 - [x] Tiere auf Eis: Enten, Biber, Otter und Ufertiere bei zugefrorenem Wasser (`World::isIce`, D-W25, D-C22)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen

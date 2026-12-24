@@ -503,8 +503,16 @@
       "clear": [8, 0.6, 0.1], "apron": [{ "structure": "stones_small", "count": [18, 40], "distance": [0.2, 6] }, { "structure": "rock", "count": [4, 9], "distance": [0.6, 9] }] },
     { "kind": "broken_bridge", "label": "Zerbrochene Brücke", "planetOnly": true, "cellSize": 2600, "chance": 0.9, "spread": 60, "seek": { "what": "stream", "radius": 700, "gap": 2 }, "slope": [-1, 0.9], "apart": 30, "biomes": ["meadow", "forest", "birch_forest", "taiga", "wood_pasture", "floodplain", "shore"], "reserve": 2,
       "span": { "over": "river", "bay": 9, "width": [4, 34], "rubble": "rubble_heap", "ramp": "bridge_ramp", "drop": 2.2, "models": [{ "height": 12, "bay": "bridge_bay", "stump": "bridge_stump" }] },
-      "clear": [5, 0.4, 0.1], "apron": [{ "structure": "stones_small", "count": [6, 14], "distance": [0.2, 5] }, { "structure": "rock", "count": [2, 5], "distance": [0.6, 7] }] }
+      "clear": [5, 0.4, 0.1], "apron": [{ "structure": "stones_small", "count": [6, 14], "distance": [0.2, 5] }, { "structure": "rock", "count": [2, 5], "distance": [0.6, 7] }] },
+    { "//": "Orte auf dem Grenzwall (D-G41): seek wall = auf die Linie des Walls, aligned = hoechstens so schraeg zu den Achsen (Grad)", "kind": "wall_gate", "label": "Tor im Grenzwall", "structure": "wall_gate", "planetOnly": true, "cellSize": 1900, "chance": 1, "seek": { "what": "wall", "radius": 1300, "aligned": 30 }, "slope": [-1, 0.3], "pad": 9, "padBlend": 6, "padGrass": 0.8, "padRelief": 0.3, "face": "sought", "apart": 30, "path": 140,
+      "clear": [5, 0.6, 0.2], "apron": [{ "structure": "rubble_heap", "count": [5, 9], "distance": [0.3, 5] }, { "structure": "stones_small", "count": [10, 20], "distance": [0.2, 7] }], "biomes": ["meadow", "forest", "birch_forest", "taiga", "wood_pasture", "mountains", "tundra", "krummholz", "badlands", "floodplain"], "reserve": 3 },
+    { "kind": "watchtower", "label": "Wachturm am Grenzwall", "structure": "watchtower", "planetOnly": true, "cellSize": 430, "chance": 1, "seek": { "what": "wall", "radius": 290 }, "slope": [-1, 0.75], "pad": 5, "padBlend": 4, "padGrass": 0.8, "padRelief": 0.2, "face": "sought", "apart": 70,
+      "clear": [4, 0.6, 0.2], "apron": [{ "structure": "rubble_heap", "count": [2, 5], "distance": [0.3, 4] }, { "structure": "stones_small", "count": [6, 12], "distance": [0.2, 6] }], "biomes": ["meadow", "forest", "birch_forest", "taiga", "wood_pasture", "mountains", "tundra", "krummholz", "badlands", "floodplain"], "reserve": 2 }
   ],
+  "borderWall": {
+    "//": "Grenzwall (D-G41): Hoehenlinie eines sehr weiten Rauschens (scale m) durch den Punkt through (m); share = Anteil der Welt mit erhaltenem Wall; thickness/height/ditch in m; nicht ueber maxElevation (m) und unter minTemperature (Jahresmittel)",
+    "scale": 90000, "through": [-1500, 1500], "share": 0.33, "thickness": 2.4, "height": 5.1, "ditch": 1.5, "maxElevation": 1900, "minTemperature": -2, "rubble": "rubble_heap"
+  },
   "shrines": {
     "//": "Portalschreine an Land (D-G39): ein Schrein je Zelle (cellKm) mit Land, mindestens apartKm auseinander; Urpaar nahe dem Start (startDistance, m) und im naechsten Eisland (northTemperature, Grad) im Norden; extremes = Enden der Welt bekommen sicher einen; linkKm = Abstand der festen Partner; stoneDistance (m) = Fundort des Steins zum naechsten Schrein. styles: der erste passende gilt (Jahresmittel, mm, Hoehe)",
     "cellKm": 200, "apartKm": 130, "candidates": 24, "coastKm": 3, "elevation": [12, 2600],

@@ -467,10 +467,10 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
     WaterView& w = waterView_;
     if (!generator_ || !world_) return;
     const double moved = glm::length(dvec2(eye.x - w.at.x, eye.z - w.at.z)) * voxelSize_;
-    if (moved > 0.5) {
+    if (moved > 0.5 || std::abs(eye.y - w.at.y) * voxelSize_ > 2.0) { // the deep sea darkens with the eye's depth (D-U16)
         const bool jump = moved > 100.0;
         w.at = eye;
-        w.column = generator_->waterAt(eye.x, eye.z);
+        w.column = generator_->waterAt(eye.x, eye.z, eye.y);
         // Color of the water in sight: here, else the nearest one on growing rings.
         bool found = w.column.water > w.column.height;
         if (found) w.target = w.column.medium;

@@ -34,7 +34,13 @@ struct SchoolFish {
     vec3 slot{0};      // place in the school (m, school space: x right, y up, z back)
     float yaw = 0, pitch = 0, phase = 0, size = 1;
     // Flower visitors (D-C27): what the member is doing, where it is going, how long it stays, flowers since the nest.
-    enum class Task : u8 { Free, ToFlower, OnFlower, ToNest, InNest } task = Task::Free;
+    // Ants (D-C38): Free = on the mound, OnTrail = on an ant road (`trail`, `along` m from the mound, `back` = homeward).
+    enum class Task : u8 { Free, ToFlower, OnFlower, ToNest, InNest, OnTrail } task = Task::Free;
+    int trail = -1;      // ants: road taken or headed for (-1: none)
+    float along = 0;     // ants: m along the road; on the mound: distance from the center (m)
+    float angle = 0;     // ants on the mound: direction from the center (rad)
+    bool back = false;   // ants: homeward; on the mound: going inside
+    bool load = false;   // ants: carrying a needle, twig or prey home
     dvec3 goal{0};
     float stay = 0;
     int visits = 0, trips = 0;
@@ -48,6 +54,20 @@ struct School {
     float spread = 1.0f;          // current spacing factor (fleeing: wider)
     double surface = 0, bottom = 0; // water column at the center (level-0 voxels)
     float depth = 0;              // m below the surface
+    // Ants (D-C38): mound radius and height (m, from the anthill model), the roads as points every TRAIL_STEP m
+    // from the mound's foot (level-0 voxels); from `climb` on the road goes up a trunk that faces `trunkYaw`.
+    struct Trail {
+        std::vector<dvec3> pts;
+        size_t climb = SIZE_MAX;
+        float trunkYaw = 0;
+    };
+    float moundR = 0, moundH = 0;
+    std::vector<Trail> trails;
+    // The dome's surface, one cell per level-0 voxel around the center (side `domeN`), in voxels above the center's
+    // foot; from the voxels of a worldgen anthill (`voxelMound`, no prop drawn) or from `anthillHeight` for the prop.
+    std::vector<float> dome;
+    int domeN = 0;
+    bool voxelMound = false;
 };
 
 // Utility AI state.

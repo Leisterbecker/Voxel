@@ -113,6 +113,35 @@ struct UnderwaterDef {
         float rough = 30.0f, roughScale = 600.0f;
     };
     Seamounts seamounts;
+    // Reef systems of warm seas (D-U16): barrier reefs along the coasts (a reef line at a distance from the shore, passes,
+    // a lagoon behind) and atolls on warm seamounts (a reef ring on a contour of the seamount, a lagoon inside, a steep wall
+    // outside). The crest stays just below the untouched top. Voxels unless noted.
+    struct Reefs {
+        bool enabled = false;
+        vec2 temperature{21.0f, 23.0f};         // deg C: reefs fade in between
+        float crest = 15.0f, rough = 4.0f;      // crest depth below the surface, its roughness
+        int reefCharacter = -1, lagoonCharacter = -1; // sea characters on the crest / in the lagoon
+        // Barrier reefs
+        float barrierShare = 0.6f, barrierRegion = 1.5e6f;
+        vec2 barrierKm{2.5f, 9.0f};             // km off the coast (warped like the coast), varying along it
+        float barrierScale = 3.0e5f, barrierWiggleKm = 0.3f, barrierWiggleScale = 40000.0f;
+        float barrierWidth = 2500.0f;           // half width of the flat crest
+        float backSlope = 0.15f, wallSlope = 1.2f; // depth per distance behind (lagoon side) and in front of the crest
+        vec2 barrierBase{350.0f, 700.0f};       // no reef where the bed is deeper than this (fades out)
+        float passScale = 30000.0f, passShare = 0.12f;
+        // Atolls
+        float atollShare = 0.6f, atollScale = 6.0e5f;
+        float atollRise = 800.0f;               // m: the ring follows this rise above the mean of the seamount's ring (D-U15)
+        float atollWidth = 3500.0f;             // half width of the ring's crest
+        vec2 lagoonDepth{250.0f, 500.0f};
+        float atollWall = 1.5f, atollBack = 0.4f;
+    };
+    Reefs reefs;
+    // Result of WorldGenerator::reefSite: what a reef system makes of a column of the warm sea.
+    struct ReefSite {
+        float target = 1e30f;                   // voxels below the surface the bed is raised to (1e30 = nothing)
+        int character = -1;                     // sea character override (crest / lagoon), -1 = none
+    };
     Character river;                   // rivers and streams (bands by depth)
     float riverDepthJitter = 3.0f;     // voxels of noise on band borders
 

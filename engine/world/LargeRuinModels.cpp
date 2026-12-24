@@ -294,10 +294,92 @@ VoxelModel spanRamp(Ctx& c) {
     });
     return b.build();
 }
+
+// ---------------------------------------------------------------------------- places on the border wall (D-G41)
+// Round watchtower: door to the inner side (-Z), openings to the wall-walk on all four sides (the wall may meet it at
+// any angle), floor beams, battlements where it still has its height.
+VoxelModel watchtower(Ctx& c) {
+    Rng& rng = c.rng;
+    const Masonry ms = masonry(c);
+    const MaterialId timber = c.mats.id("timber_dark"), moss = c.mats.id("moss");
+    ModelBuilder b({-70, -30, -70}, {71, 150, 71}, c.scale);
+    const u64 seed = rng.next();
+    const float R = rng.range(38.0f, 43.0f), H = rng.range(92.0f, 124.0f), fa = rng.range(0.0f, 2.0f * PI), loss = rng.chance(0.3f) ? 0.0f : rng.range(0.25f, 0.95f);
+    const vec2 fallen(std::cos(fa), std::sin(fa));
+    b.field(vec3(-R - 6, -26, -R - 6), vec3(R + 6, 146, R + 6), [&](vec3 q) -> MaterialId {
+        const float r = glm::length(vec2(q.x, q.z)), a = std::atan2(q.x, -q.z); // 0 = front
+        const float batter = R + std::max(0.0f, 14.0f - q.y) * 0.16f; // splayed foot
+        if (r > batter) return AIR;
+        const float inner = R - 9.0f + 1.5f * std::clamp(std::floor(q.y / 44.0f), 0.0f, 2.0f);
+        const float lost = smooth01((glm::dot(vec2(q.x, q.z), fallen) / R + 0.15f) / 1.0f) * loss;
+        float top = std::floor((H * (1.0f - lost) + 6.0f * valueNoise3(vec3(q.x, 0, q.z) * 0.09f, seed)) / 3.0f) * 3.0f;
+        if (lost < 0.03f) top = H + (r > R - 4.0f ? (fdiv(static_cast<int>((a + PI) * R), 9) % 2 ? 4.0f : 12.0f) : 0.0f);
+        if (q.y > top) return AIR;
+        if (q.y > 0.0f && r < inner) {
+            if (std::fmod(q.y, 44.0f) > 40.5f && q.y < top && static_cast<int>(q.x + 200.0f) % 9 < 3 && q.z + inner < hashToFloat(hash2(fdiv(static_cast<int>(q.x + 200.0f), 9), static_cast<int>(q.y / 44.0f), seed)) * R * 2.4f) return timber;
+            return AIR;
+        }
+        const float quarter = std::fmod(a + 2.25f * PI, PI * 0.5f) - PI * 0.25f; // around the four sides
+        if (std::abs(a) < 0.5f && pointedArch(a * R, q.y, 6.0f, 0.0f, 14.0f)) return AIR;
+        if (pointedArch(quarter * R, q.y, 5.0f, 46.0f, 59.0f)) return AIR;
+        const float slit = std::fmod(a + 2.0f * PI, PI / 3.0f) - PI / 6.0f;
+        if (std::abs(slit) * r < 1.2f + 0.12f * (R - r) && std::fmod(q.y, 44.0f) > 14.0f && std::fmod(q.y, 44.0f) < 26.0f && q.y > 70.0f) return AIR;
+        return ms.at(static_cast<int>((a + PI) * R), static_cast<int>(std::floor(q.y)) + 60, static_cast<int>(R - r));
+    });
+    if (loss > 0.0f) debris(b, rng, vec3(fallen.x * (R + 10.0f), 0, fallen.y * (R + 10.0f)), 20.0f, static_cast<int>(20 + 40 * loss), ms);
+    if (rng.chance(0.4f)) selfSownTree(b, rng, vec3(rng.range(-10.0f, 10.0f), 0, rng.range(-10.0f, 10.0f)), rng.range(70.0f, 105.0f), c.mats.id("birch_bark"), {c.mats.id("birch_leaves_dark"), c.mats.id("birch_leaves"), c.mats.id("birch_leaves_light")});
+    for (int k = 0; k < 3; ++k) {
+        const float a = rng.range(0.6f, 5.6f);
+        shrub(b, rng, vec3(std::sin(a) * (R + 9.0f), 0, -std::cos(a) * (R + 9.0f)), rng.range(5.0f, 8.0f), wildLeaves(c));
+    }
+    for (const MaterialId m : {ms.main, ms.dark, ms.light}) mossTops(b, {-69, 1, -69}, {69, 148, 69}, m, moss, 0.35f, seed + 13);
+    return b.build();
+}
+
+// Gatehouse over the way through the wall, the wall joins on +-X: passage along Z, guard rooms on both sides, a chamber
+// above the arch.
+VoxelModel wallGate(Ctx& c) {
+    Rng& rng = c.rng;
+    const Masonry ms = masonry(c);
+    const MaterialId timber = c.mats.id("timber_dark"), iron = c.mats.id("iron_dark"), moss = c.mats.id("moss"), cobble = c.mats.id("cobblestone");
+    ModelBuilder b({-100, -30, -92}, {101, 134, 93}, c.scale);
+    const u64 seed = rng.next();
+    const float hx = 66.0f, hz = 46.0f, H = rng.range(76.0f, 92.0f);
+    for (const float z : {-hz, hz}) {
+        const u64 s = rng.next();
+        wallRun(b, {-hx, z}, {hx, z}, 5.0f, -26, ms, [&](float t) { return std::max(broken(t, H * 0.55f, H, 46.0f, s), std::abs(t - hx) < 24.0f ? H * 0.72f : 0.0f); },
+                [&](float t, float y) {
+                    const float u = t - hx;
+                    return pointedArch(u, y, 15.0f, 0.0f, 24.0f) || pointedArch(std::abs(u) - 9.0f, y, 3.6f, 58.0f, 68.0f) || (std::abs(std::abs(u) - 42.0f) < 1.3f && y > 16.0f && y < 28.0f);
+                });
+    }
+    for (const float x : {-hx, -23.0f, 23.0f, hx}) {
+        const u64 s = rng.next();
+        const bool outside = std::abs(x) > 40.0f;
+        wallRun(b, {x, -hz}, {x, hz}, outside ? 5.0f : 4.0f, -26, ms, [&](float t) { return broken(t, H * (outside ? 0.5f : 0.4f), H, 40.0f, s); },
+                [&](float t, float y) { return outside ? pointedArch(t - hz, y, 5.0f, 47.0f, 60.0f) : pointedArch(t - 24.0f, y, 5.0f, 0.0f, 13.0f); });
+    }
+    b.field(vec3(-22, 30, -hz), vec3(22, 50, hz), [&](vec3 q) -> MaterialId { // vault of the passage, half of it fallen
+        if (pointedArch(q.x, q.y, 18.0f, 0.0f, 24.0f) || q.y > 46.0f || valueNoise3(vec3(q.x * 0.05f, 0.5f, q.z * 0.05f), seed) > 0.12f) return AIR;
+        return ms.at(static_cast<int>(q.x) + 60, static_cast<int>(q.y), 0);
+    }, true);
+    for (int x = -13; x <= 13; x += 5) b.box({x, 34 - rng.rangeInt(0, 9), static_cast<int>(hz) - 8}, {x, 46, static_cast<int>(hz) - 8}, iron); // portcullis to the outer side
+    for (int k = 0; k < 6; ++k)
+        if (rng.chance(0.7f)) b.box({-62, 44, -36 + k * 14}, {-62 + rng.rangeInt(14, 38), 45, -34 + k * 14}, timber);
+    for (int z = -90; z <= 90; ++z)
+        for (int x = -12; x <= 12; ++x)
+            if (valueNoise3(vec3(x * 0.2f, 0, z * 0.12f), seed + 5) > -0.25f + std::abs(x) * 0.03f + std::max(0.0f, std::abs(z) - 50.0f) * 0.012f) b.set({x, -1, z}, cobble);
+    debris(b, rng, vec3(rng.chance(0.5f) ? 44.0f : -44.0f, 0, rng.range(-20.0f, 20.0f)), 18.0f, 40, ms);
+    debris(b, rng, vec3(rng.range(-60.0f, 60.0f), 0, hz + 14.0f), 20.0f, 34, ms);
+    if (rng.chance(0.6f)) selfSownTree(b, rng, vec3(rng.chance(0.5f) ? 44.0f : -44.0f, 0, 18), rng.range(80.0f, 110.0f), c.mats.id("oak_bark"), wildLeaves(c));
+    for (const MaterialId m : {ms.main, ms.dark, ms.light}) mossTops(b, {-99, 1, -91}, {99, 132, 91}, m, moss, 0.35f, seed + 13);
+    return b.build();
+}
 } // namespace
 
 GenFn largeRuinGenerator(const std::string& name) {
-    static const std::unordered_map<std::string, GenFn> r = {{"monastery", monastery}, {"span_bay", spanBay}, {"span_ramp", spanRamp}};
+    static const std::unordered_map<std::string, GenFn> r = {{"monastery", monastery}, {"span_bay", spanBay}, {"span_ramp", spanRamp},
+                                                               {"watchtower", watchtower}, {"wall_gate", wallGate}};
     const auto it = r.find(name);
     return it == r.end() ? nullptr : it->second;
 }

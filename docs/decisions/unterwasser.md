@@ -259,3 +259,31 @@ Im flachen Meer bitgleich (`uwhash`, `seahash`). Testszene `scenes/deep.json` (`
 Gefunden, nicht unser Bereich: Inselchen der Küste (D-G38, `coast.islets`) stehen auch auf Seebergen in 1000 m Tiefe als
 1 km hohe Nadeln (Archipel-Zone) – worldgen.
 Offen: eigener Meeres-Charakter für Seeberggipfel (Kaltwasserkorallen, Schwämme), Schuttfächer am Fuß.
+
+## D-U16 – Riffsysteme warmer Meere: Barriereriffe und Atolle
+Offener Punkt aus D-U7/D-U10. Beide entstehen in `reefSite` (`Underwater.cpp`, neue private Methode in `WorldGenerator.hpp`),
+`shapeSea` baut den Grund bis zum Ziel des Riffs auf (höchstes Angebot gewinnt, nie über `keepTop`), `seaCharacter` nimmt auf
+Krone und Wand den Riff-Charakter (`saumriff`), in der Lagune `lagune` – so stimmen Material, Flora und Fleckenriffe. Nur ab
+21–23 °C Wassertemperatur. Parameter `underwater.json` → `sea.reefs`.
+**Barriereriffe**: Rifflinie 2,5–9 km vor der Küste nach dem Küstenabstand der Planetenkarte, über 2,5 km gemittelt (die Linie
+läuft ruhiger als Küste und Buchten; ohne Mittelung zeichnet sie jeden Knick der 2-km-Zellen nach); Schwingen (0,6 km),
+wechselnde Breite der Krone (≈ 300–700 m), Krone 1,5 m unter dem Spiegel, Außenwand steil (1,2), Rückseite flach in die
+Lagune; Durchlässe, wo ein Rauschfeld hoch ist; kein Riff, wo der Grund tiefer als 35–70 m liegt; 60 % der warmen Küsten.
+Weil der Küstenabstand auch zu Inseln zählt, liegen Barriereriffe auch um tropische Inseln.
+**Atolle**: auf warmen Seebergen (D-U15). Der Ring liegt auf der Linie, wo der Seeberg 800 m über dem *Mittel* eines 25-km-Rings
+steht (der Abstand zur Linie aus der Steigung der Planetenhöhe geschätzt), mit Schwingen, wechselnder Breite und Durchlässen;
+innen Lagune 25–50 m, außen eine Wand von 45° bis zum alten Grund (über der Tiefsee bis 4 km hoch). Ob es ein Seeberg ist, sagt eine
+weiche Zählung der höheren Ringpunkte (± 600 m; Gipfel 0, Hang ≈ 6, ausgeblendet von 3 bis 5). Dünen, Rippel und Fleckenriffe
+der Lagune liegen auf dem aufgebauten Grund wieder obenauf.
+Verworfen: Ring und Grenze nach dem *Maximum* des Rings – das ergibt Vielecke, und wo die Grenze den Ring schneidet, Bögen; eine
+schmale Zählung (± 150 m) kippt auf der flachen Tiefsee-Ebene auf einmal um und schneidet die Wand als 2-km-Kliff ab.
+**Dunkelheit nach der Tiefe des Auges**: Über einem Atoll schwimmt man nahe der Oberfläche über 3–4 km Tiefe; das Abyss-Medium
+(D-U11) richtete sich nach der Grundtiefe und machte dort alles schwarz. Jetzt zählt die Tiefe des Auges, höchstens die des Grundes:
+`waterAt(x, z, eyeY)` (ohne Augenhöhe wie bisher), `Game::updateWaterView` gibt die Augenhöhe mit und fragt auch nach 2 m senkrechter
+Bewegung neu. In der Tiefsee unverändert (Augen- ≈ Grundtiefe).
+Kosten: am Gipfel eines warmen Seebergs mit Riffen überall 9,9 statt 6,6 µs je Spalte, sonst kaum (`reeftime.cpp`).
+Inselchen der Küste (worldgen) stehen als Motus in manchen Lagunen. Werkzeuge: `canyonmap.cpp` (Aufbau blau, `FULL=1` = Riffe
+überall), `smscan.cpp` (`WARM=1`: warme Seeberge), `atline.cpp` (Profil über einen Seeberg), `barrierfind.cpp` (Barriereriffe
+suchen). Testszene `scenes/reef.json` (`barriereriff`, `atoll`, `atoll_krone`, `atoll_wand`, `atoll_lagune`). Der Seeberg der Bilder
+`seeberg`/`guyot` (D-U15) trägt jetzt ein Atoll; die Bilder liegen an einem kalten Seeberg 3650 km O / 420 km N.
+Offen: Riffinseln und Sandbänke über dem Spiegel (Land, worldgen), Brandung an der Riffkante (rendering).

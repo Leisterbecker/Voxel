@@ -638,6 +638,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
 
     // Points of interest.
     if (wg.contains("shrines")) loadPortalShrines(wg["shrines"]);
+    if (wg.contains("borderWall")) loadBorderWall(wg["borderWall"]);
     if (wg.contains("pointsOfInterest"))
         for (const auto& p : wg["pointsOfInterest"]) {
             PoiDef d;
@@ -714,7 +715,9 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                 const auto& sk = p["seek"];
                 const std::string what = sk.at("what").get<std::string>();
                 d.seek = what == "summit" ? PoiDef::Seek::Summit : what == "stream" ? PoiDef::Seek::Stream
-                       : what == "track" ? PoiDef::Seek::Track : what == "flat" ? PoiDef::Seek::Flat : PoiDef::Seek::None;
+                       : what == "track" ? PoiDef::Seek::Track : what == "flat" ? PoiDef::Seek::Flat : what == "wall" ? PoiDef::Seek::Wall : PoiDef::Seek::None;
+                if (d.seek == PoiDef::Seek::Wall) wall_.firstPlace = std::min(wall_.firstPlace, static_cast<int>(poiDefs_.size()));
+                d.aligned = std::cos(glm::radians(sk.value("aligned", 90.0f)));
                 if (d.seek == PoiDef::Seek::None) throw std::runtime_error("pointsOfInterest: unknown seek '" + what + "'");
                 d.seekRadius = sk.at("radius").get<double>() * toVox;
                 d.seekGap = sk.value("gap", 0.0f) * toVox;
@@ -1765,6 +1768,7 @@ dvec2 WorldGenerator::poiStart(int type, i64 cellX, i64 cellZ, Rng& rng, float& 
 bool WorldGenerator::poiReaches(int type, i64 cellX, i64 cellZ, double x0, double z0, double x1, double z1) const {
     const PoiDef& d = poiDefs_[type];
     if ((d.needsRock && !rockMap_) || (d.planetOnly && !land_)) return false;
+    if (d.seek == PoiDef::Seek::Wall && !wallNearBox(x0, z0, x1, z1)) return false; // almost everywhere (D-G41)
     Rng rng(0);
     float roll = 0.0f;
     const dvec2 p = poiStart(type, cellX, cellZ, rng, roll);
@@ -1782,6 +1786,7 @@ bool WorldGenerator::seekPoi(const PoiDef& d, i64 cellX, i64 cellZ, double& x, d
     const auto allowed = [&](dvec2 p) {
         return p.x > lo.x && p.y > lo.y && p.x < hi.x && p.y < hi.y && glm::length(p - start) <= d.seekRadius;
     };
+    if (d.seek == PoiDef::Seek::Wall) return seekWall(x, z, towards, d.seekRadius, d.aligned) && allowed(dvec2(x, z));
     const double m = 1.0 / voxelSize_;
     if (d.seek == PoiDef::Seek::Summit) {
         // Pattern search uphill: big steps first, so small bumps on the way do not hold it.
@@ -2190,11 +2195,11 @@ void WorldGenerator::layLane(Poi& p, const PoiDef& d, const Composed& c, Rng& rn
 // Circles (x, z, radius; voxels) that keep vegetation and cave entrances away: villages and every POI member whose
 // circle overlaps the box. Gathered once per column (collectPlacements) instead of per candidate: with many POI types
 // the per-candidate cell lookups (each behind the settlement mutex) cost ~10 % of chunk generation (D-G10).
-void WorldGenerator::reservedCircles(double x0, double z0, double x1, double z1, std::vector<dvec3>& out) const {
+void WorldGenerator::reservedCircles(double x0, double z0, double x1, double z1, std::vector<dvec3>& out, int types) const {
     std::vector<const Village*> near;
     villagesNear(x0, z0, x1, z1, near);
     for (const Village* v : near) out.push_back(dvec3(v->center.x, v->center.y, v->radius * 1.05));
-    for (size_t t = 0; t < poiDefs_.size(); ++t) {
+    for (size_t t = 0; t < std::min(poiDefs_.size(), static_cast<size_t>(types)); ++t) {
         const PoiDef& d = poiDefs_[t];
         const i64 cx0 = static_cast<i64>(std::floor(x0 / d.cellSize)) - 1, cx1 = static_cast<i64>(std::floor(x1 / d.cellSize)) + 1;
         const i64 cz0 = static_cast<i64>(std::floor(z0 / d.cellSize)) - 1, cz1 = static_cast<i64>(std::floor(z1 / d.cellSize)) + 1;
@@ -2378,12 +2383,37 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
                 }
             }
 
+    // Border wall (D-G41): its ditch lowers the ground.
+    const WallLine wallMid = wallLine(dvec2(static_cast<double>(x0) + 0.5 * N * step, static_cast<double>(z0) + 0.5 * N * step), 0.72 * N * step + 12.0 / voxelSize_);
+    const bool wallHere = wallMid.near && level <= 5;
+    const auto wallFrom = [&](dvec2 p, double reach) { // straight within a small column, else its own line per cell
+        if (level > 2) return wallLine(p, reach);
+        WallLine l = wallMid;
+        l.value += glm::dot(l.gradient, p - dvec2(static_cast<double>(x0) + 0.5 * N * step, static_cast<double>(z0) + 0.5 * N * step));
+        l.near = std::abs(l.value) < reach * glm::length(l.gradient);
+        return l;
+    };
+    if (wallHere && level <= 3)
+        for (int j = 0; j < NP; ++j)
+            for (int i = 0; i < NP; ++i) {
+                const dvec2 p(static_cast<double>(bx + i * step), static_cast<double>(bz + j * step));
+                if (const WallLine l = wallFrom(p, 11.0 / voxelSize_); l.near) heights[i + j * NP] -= ditchDepth(p, l);
+            }
+
     Segments poiPaths; // tracks to the places (D-G36)
     if (planet_) poiPathsNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + N * step), static_cast<double>(z0 + N * step), poiPaths);
     // Game trails (D-G7) only near the player and only if a trail can pass through this column at all.
     const bool gameTrailsHere = level <= 2 && hydro_->gameTrailsInBox(static_cast<double>(x0), static_cast<double>(z0),
                                                                       static_cast<double>(x0 + N * step),
                                                                       static_cast<double>(z0 + N * step));
+    const auto patrolTrack = [&](int i, int j) { // worn track behind the wall
+        if (!wallHere) return 1e9f;
+        const dvec2 p(static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step));
+        const WallLine l = wallFrom(p, 9.0 / voxelSize_);
+        if (!l.near || wallStretch(p) < 0.25f) return 1e9f;
+        const float d = static_cast<float>(l.value / glm::length(l.gradient)) + (5.4f + 0.9f * vnoise(p.x, p.y, 22.0f / voxelSize_, 0xB0E0)) / voxelSize_;
+        return std::abs(d) * (1.0f + 0.25f * vnoise(p.x, p.y, 4.0f / voxelSize_, 0xE0B3));
+    };
     for (int j = 0; j < N; ++j)
         for (int i = 0; i < N; ++i) {
             const int k = (i + 1) + (j + 1) * NP;
@@ -2415,7 +2445,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
                     const float gx = (n[k + 1] - n[k - 1]) / (2.0f * step), gz = (n[k + NP] - n[k - NP]) / (2.0f * step);
                     return std::abs(n[k]) / std::max(std::sqrt(gx * gx + gz * gz), 1e-6f);
                 };
-                const Ground g = groundAt(surface_[biomes[k]], iso(groundN[0]), poiPaths.empty() ? iso(groundN[1]) : std::min(iso(groundN[1]), poiPathDistance(poiPaths, static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step))), groundN[2][k], groundN[3][k],
+                const Ground g = groundAt(surface_[biomes[k]], iso(groundN[0]), std::min(patrolTrack(i, j), poiPaths.empty() ? iso(groundN[1]) : std::min(iso(groundN[1]), poiPathDistance(poiPaths, static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step)))), groundN[2][k], groundN[3][k],
                                           static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step), col->slope[o],
                                           gameTrailsHere, pads.empty() ? sites[o].slope : sites[o].slope * (1.0f - padShare(static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step), pads)));
                 flags |= g.flags;
@@ -2482,6 +2512,11 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
     rockColumns(*col, x0, z0, step); // rock type and folds of the layers (D-G32)
     entrancesNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + N * step),
                   static_cast<double>(z0 + N * step), col->entrances);
+    if (wallHere) {
+        col->wall = wallColumn(level, x0, z0, col->height);
+        if (col->wall) col->maxWater = std::max(col->maxWater, *std::max_element(std::begin(col->wall->top), std::end(col->wall->top)));
+        if (level <= 2) wallRubble(col->placements, x0, z0, static_cast<i64>(N) * step);
+    }
     collectPlacements(*col, level, x0, z0, static_cast<i64>(N) * step);
     return col;
 }
@@ -2498,6 +2533,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
         reservesNear(ax, az, bx, bz, reservedHere);
         if (planet_) padsNear(ax, az, bx, bz, pads), poiPathsNear(ax, az, bx, bz, paths);
     }
+    const bool wallNear = wallLine(dvec2(static_cast<double>(x0) + 0.5 * extent, static_cast<double>(z0) + 0.5 * extent), 0.72 * extent + 40.0 / voxelSize_).near; // D-G41
     // Giants (D-G31) come first: the trees of the other canopy layers keep clear of their boles. They are collected in
     // a wider range than their own crowns need, so that every chunk makes the same decision.
     std::vector<int> layerOrder;
@@ -2661,6 +2697,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 if (std::max(std::abs(hx - c.rawHeight), std::abs(hz - c.rawHeight)) > s.maxSlope * 1.2f / voxelSize_) continue;
                 if (blockedByPlace(reservedHere, layer.role, x, z)) continue;
                 if (!paths.empty() && poiPathDistance(paths, x, z) < (layer.role == 1 ? 2.2f : 1.2f) / voxelSize_) continue;
+                if (wallNear && wallBlocks(layer.role, dvec2(x, z))) continue;
                 if (layer.keepClear > 0.0) boles.push_back({x, z, layer.keepClear});
                 else if (layer.role == 1 && insideCircles(boles, x, z)) continue;
                 Placement p;
@@ -2675,6 +2712,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                         ground = std::min(ground, compose(sampleRaw(px, pz, false), px, pz, false).rawHeight);
                     }
                 if (!pads.empty() && !s.onWater) ground = applyPads(ground, x, z, pads);
+                if (wallNear && !s.onWater) ground -= wallDitch(dvec2(x, z));
                 const i64 ay = s.onWater ? static_cast<i64>(std::ceil(waterTop - 0.5f))
                                          : static_cast<i64>(std::ceil(ground - 0.5f)) - s.sink;
                 p.anchor = i64vec3(static_cast<i64>(x), ay, static_cast<i64>(z));
@@ -3101,6 +3139,8 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
         chasms_.carve(ws, level, origin, mats_);
         furnish(ws);
     }
+
+    if (col->wall) drawBorderWall(ws, *col->wall, *col, level, origin); // D-G41
 
     // Grass blades and flowers on top of the surface (levels 0 and 1).
     if (level <= 1) {
