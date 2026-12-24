@@ -139,6 +139,11 @@
     {"name": "nordschrein", "pos": [-84456.9, 412.4, -215972.4], "look": [-63, 0], "hour": 10.0, "note": "Portalschrein im Schnee, 232 km nordwestlich (D-G39)"},
     {"name": "wuestenschrein", "pos": [-1530899.5, 77.4, -1174616.1], "look": [-153, 0], "hour": 10.0, "note": "Portalschrein mit Obelisken in der Wueste (D-G39)"},
     {"name": "dschungelschrein", "pos": [-2041643.1, 508.1, 989096.9], "look": [-153, 0], "hour": 10.0, "note": "Portalschrein auf der Stufenpyramide im Regenwald (D-G39)"},
-    {"name": "portalstein", "pos": [872.6, 340.5, 817.8], "look": [127, -8], "hour": 10.0, "note": "Fundort eines Portalsteins: der Runenstein aus Schiefer weist in den Norden (D-G39)"}
+    {"name": "portalstein", "pos": [872.6, 340.5, 817.8], "look": [127, -8], "hour": 10.0, "note": "Fundort eines Portalsteins: der Runenstein aus Schiefer weist in den Norden (D-G39)"},
+    {"name": "klosterruine", "pos": [-3205.0, 341.0, -2998.0], "look": [138.0, -12.0], "hour": 10.0, "note": "Klosterruine mit Kreuzgang, 4,3 km nordwestlich (D-G40)"},
+    {"name": "kreuzgang", "pos": [-3170.0, 324.9, -2958.0], "look": [170.0, 6.0], "hour": 10.0, "note": "Garten im Kreuzgang der Klosterruine (D-G40)"},
+    {"name": "aquaedukt", "pos": [3618.7, 314.8, 13020.0], "look": [-131.0, -10.0], "hour": 10.0, "note": "Aquaedukt ueber dem Fluss, 13,5 km suedlich (D-G40)"},
+    {"name": "aquaedukt_hoch", "pos": [26848.9, 57.0, -15204.4], "look": [33.0, 8.0], "hour": 10.0, "note": "Zweistoeckiges Aquaedukt, 30 m hoch, 31 km nordoestlich (D-G40)"},
+    {"name": "alte_bruecke", "pos": [-3891.8, 308.3, -3096.8], "look": [-62.0, -6.0], "hour": 10.0, "note": "Zerbrochene Steinbruecke am Fluss, 5 km nordwestlich (D-G40)"}
 ]
 }
