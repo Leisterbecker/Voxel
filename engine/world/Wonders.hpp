@@ -15,6 +15,17 @@ namespace vox {
 
 struct CaveForm;
 
+// Root heart (D-H18, RootHeart.cpp): the stock of an ancient tree in a domed hall, glowing sap, a chamber with the heart.
+struct RootPiece { // piece of a root in the wonder's frame
+    enum class Kind : u8 { Root, Guide, Hair };
+    vec3 a, b;
+    float ra, rb;  // radii at both ends
+    float s;       // length of the root up to `a`
+    vec3 side;     // across the plane the root bends in
+    Kind kind = Kind::Root;
+    u32 id = 0;
+};
+
 // Lengths along the bridge, from the edge of the gorge (voxels).
 struct BridgePlan {
     static constexpr float COURT = 70.0f, WALL = 18.0f;  // depth of a forecourt, thickness of the wall behind it
@@ -23,6 +34,7 @@ struct BridgePlan {
 };
 
 struct Wonder {
+    enum class Kind : u8 { Bridge, RootHeart } kind = Kind::Bridge;
     dvec3 origin{0.0};       // middle of the bridge at the height of the forecourts
     dvec3 lo{0.0}, hi{0.0};  // everything, cave included
     vec2 along{1.0f, 0.0f};  // direction (x, z) of the bridge, towards the gate; a multiple of 90 degrees
@@ -30,6 +42,8 @@ struct Wonder {
     int style = 0;
     float bite = 0.0f, biteAt = 0.0f, biteSide = 1.0f; // radius of the piece that broke out of the deck (0 = whole), where
     u32 broken = 0;          // bit per statue: lost its head
+    float heart = 0.0f, door = 0.0f, turn = 1.0f; // root heart: height of the middle of the stock, angle of its door, sense of the winding root
+    std::vector<RootPiece> roots;
     u64 seed = 0;
     std::string label;
     const CaveForm* form = nullptr;
@@ -45,6 +59,11 @@ struct WonderStyle {
     float weight = 1.0f;
 };
 
+struct RootStyle {
+    MaterialId bark, barkDark, wood, woodDark, moss, hair, sap, sapFall;
+    float weight = 1.0f;
+};
+
 struct WonderSettings { // caves.json "wonders", lengths in voxels
     double cell = 0.0;  // 0 = none
     float chance = 0.0f;
@@ -53,7 +72,21 @@ struct WonderSettings { // caves.json "wonders", lengths in voxels
     std::vector<WonderStyle> styles;
     std::vector<std::string> first, second; // parts of the names
     std::string label;
+    struct {
+        float share = 0.0f; // of the cells without a bridge
+        vec2 depth{0.0f}, radius{0.0f};
+        std::vector<RootStyle> styles;
+        std::vector<std::string> first, second; // parts of the names
+        std::string label;
+    } root;
 };
+
+// Root heart: layout, drawing into a chunk, a spot on the winding root (t = 0 floor .. 1 door), whether a point is inside.
+class MaterialRegistry;
+void layRootHeart(Wonder& w, const CaveForm& f);
+void drawRootHeart(MaterialId* ws, int level, i64vec3 origin, const Wonder& w, const RootStyle& m, const MaterialRegistry& mats);
+dvec3 rootHeartSpot(const Wonder& w, float t);
+bool rootHeartInside(const Wonder& w, vec3 p);
 
 struct WonderInfo { // for tools and the map
     dvec3 position{0.0};

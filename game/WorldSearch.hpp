@@ -22,7 +22,7 @@ using namespace vox;
 struct SearchTarget {
     enum class Kind { Biome, MicroBiome, Poi, Wonder };
     Kind kind = Kind::Biome;
-    int biome = -1;      // Biome, MicroBiome: surface biome index
+    int biome = -1;      // Biome, MicroBiome: surface biome index; Wonder: its kind
     std::string name;    // biome name or POI kind (console)
     std::string label;   // display name
     std::string parent;  // MicroBiome: label of the biome it belongs to

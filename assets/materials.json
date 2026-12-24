@@ -444,6 +444,9 @@
     { "name": "cherry_bark", "color": "#5a3a34", "variation": 0.12, "acoustic": "wood" },
     { "name": "cherry_leaves", "color": "#4c8433", "variation": 0.12, "tint": 0.18, "season": "cherry", "blossom": { "color": "#fbeef0", "share": 0.85, "plants": 1.0 }, "acoustic": "foliage" },
     { "name": "cherry_leaves_dark", "color": "#3c6b2a", "variation": 0.12, "tint": 0.18, "season": "cherry", "blossom": { "color": "#f3d9df", "share": 0.75, "plants": 1.0 }, "acoustic": "foliage" },
-    { "name": "cherry_leaves_light", "color": "#639c40", "variation": 0.12, "tint": 0.18, "season": "cherry", "blossom": { "color": "#fffafa", "share": 0.9, "plants": 1.0 }, "acoustic": "foliage" }
+    { "name": "cherry_leaves_light", "color": "#639c40", "variation": 0.12, "tint": 0.18, "season": "cherry", "blossom": { "color": "#fffafa", "share": 0.9, "plants": 1.0 }, "acoustic": "foliage" },
+    { "name": "sap_gold", "color": "#ffa436", "variation": 0.12, "animate": "fall", "emissive": 3.2, "acoustic": "wood" },
+    { "name": "sap_teal", "color": "#30eab0", "variation": 0.12, "animate": "fall", "emissive": 2.0, "acoustic": "wood" },
+    { "name": "sap_rose", "color": "#ff4c78", "variation": 0.12, "animate": "fall", "emissive": 2.6, "acoustic": "wood" }
   ]
 }
