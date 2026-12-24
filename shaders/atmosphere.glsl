@@ -1003,7 +1003,11 @@ float fogAt(vec3 worldMeters) {
 
 // The air around the viewer is shaded too (forest, canyon, cave): scale the ambient in-scattering with the
 // measured scene brightness, otherwise eye adaptation turns the haze into a grey veil under a canopy.
-float ambientShade() { return clamp(E.averageLum / 0.22, 0.08, 1.0); }
+// Measured against what an open landscape shows in this light: at dusk everything is dark, that is no shade.
+float ambientShade() {
+    vec3 open = skyAmbient() * 0.4 + U.sunColor.rgb * (U.sunDir.w * max(U.sunDir.y, 0.0) * 0.2);
+    return clamp(E.averageLum / clamp(dot(open, vec3(0.2126, 0.7152, 0.0722)), 1e-4, 0.22), 0.08, 1.0);
+}
 
 // In-scattered light sources of haze and fog for a view direction (without the medium density).
 void mediaSources(vec3 rd, float lightVisibility, out vec3 hazeSrc, out vec3 fogSrc) {
