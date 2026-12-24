@@ -27,13 +27,16 @@
       "subalpine": "krummholz",
       "subalpineBand": 2.5,
       "keepAlpine": ["mountains", "snow"],
-      "//zones": "Klimazonen (D-G42): weiche Fenster [von, bis, Rand] auf Jahresmittel, kaeltesten und waermsten Monat (Grad am Ort), Niederschlag (mm/a), humidity = Niederschlag / Trockengrenze (20 T + 200), aboveSea (m), coastKm (km landeinwaerts). swaps: welches Biom zu welchem wird; die erste passende Zone gilt. Im Rand der Fenster ein Mosaik aus Flecken von scale m. Ufer, Auen, Moore und Duenen werden ebenso getauscht.",
+      "//zones": "Klimazonen (D-G42): weiche Fenster [von, bis, Rand] auf Jahresmittel, kaeltesten und waermsten Monat (Grad am Ort), Niederschlag (mm/a), humidity = Niederschlag / Trockengrenze (20 T + 200), aboveSea (m), coastKm (km landeinwaerts). swaps: welches Biom zu welchem wird; die erste passende Zone gilt. Badlands bleiben nur, wo es trocken ist (*_rock). Im Rand der Fenster ein Mosaik aus Flecken von scale m. Ufer, Auen, Moore und Duenen werden ebenso getauscht.",
       "zones": [
         { "name": "tropical_coast", "coldest": [16, 99, 3], "aboveSea": [-10, 5, 3.5], "coastKm": [-9, 1.6, 0.8], "scale": 160, "swaps": { "beach": "palm_beach", "meadow": "palm_grove", "forest": "palm_grove", "birch_forest": "palm_grove", "dunes": "palm_grove" } },
         { "name": "tropical_beach", "coldest": [14, 99, 3], "scale": 700, "swaps": { "beach": "palm_beach" } },
         { "name": "hot_desert", "mean": [15, 99, 2], "humidity": [-1, 0.48, 0.07], "scale": 1500, "swaps": { "shore": "oasis", "floodplain": "oasis", "wetland": "oasis" } },
-        { "name": "savanna", "coldest": [14, 99, 3], "precipitation": [0, 1600, 250], "humidity": [0.5, 99, 0.08], "scale": 1800, "swaps": { "meadow": "savanna", "forest": "savanna_woodland", "birch_forest": "savanna_woodland", "taiga": "savanna_woodland", "shore": "warm_shore", "floodplain": "warm_shore", "wetland": "warm_shore" } },
-        { "name": "mediterranean", "mean": [12.5, 21, 1.5], "coldest": [3, 14, 2.5], "warmest": [19, 99, 2], "humidity": [0.6, 1.7, 0.15], "scale": 1800, "swaps": { "meadow": "garrigue", "forest": "macchia_wood", "birch_forest": "macchia_wood", "taiga": "macchia_wood", "shore": "olive_shore", "floodplain": "olive_shore", "wetland": "olive_shore" } }
+        { "name": "savanna", "coldest": [14, 99, 3], "precipitation": [0, 1600, 250], "humidity": [0.5, 99, 0.08], "scale": 1800, "swaps": { "mountains": "savanna", "snow": "savanna", "meadow": "savanna", "forest": "savanna_woodland", "birch_forest": "savanna_woodland", "taiga": "savanna_woodland", "shore": "warm_shore", "floodplain": "warm_shore", "wetland": "warm_shore" } },
+        { "name": "savanna_rock", "coldest": [14, 99, 3], "precipitation": [0, 1600, 250], "humidity": [0.85, 99, 0.3], "scale": 900, "swaps": { "badlands": "savanna" } },
+        { "name": "mediterranean_rock", "mean": [12.5, 21, 1.5], "coldest": [3, 14, 2.5], "warmest": [19, 99, 2], "humidity": [0.95, 1.7, 0.3], "scale": 900, "swaps": { "badlands": "garrigue" } },
+        { "name": "mediterranean", "mean": [12.5, 21, 1.5], "coldest": [3, 14, 2.5], "warmest": [19, 99, 2], "humidity": [0.6, 1.7, 0.15], "scale": 1800, "swaps": { "mountains": "garrigue", "snow": "garrigue", "meadow": "garrigue", "forest": "macchia_wood", "birch_forest": "macchia_wood", "taiga": "macchia_wood", "shore": "olive_shore", "floodplain": "olive_shore", "wetland": "olive_shore" } },
+        { "name": "hot_peaks", "mean": [14, 99, 1], "swaps": { "snow": "mountains" } }
       ]
     },
     "sizeKm": 5000,

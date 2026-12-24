@@ -71,7 +71,7 @@ VoxelModel VoxelModel::withIcicles(MaterialId icicle, int length, float share, u
     return added > 0 ? VoxelModel(size_, anchor_, d) : *this;
 }
 
-VoxelModel VoxelModel::downsample() const {
+VoxelModel VoxelModel::downsample(int keep) const {
     const ivec3 ns = glm::max((size_ + 1) / 2, ivec3(1));
     std::vector<MaterialId> dense(static_cast<size_t>(ns.x) * ns.y * ns.z, AIR);
     for (int z = 0; z < ns.z; ++z)
@@ -83,7 +83,7 @@ VoxelModel VoxelModel::downsample() const {
                     const MaterialId m = get(x * 2 + (i & 1), y * 2 + ((i >> 1) & 1), z * 2 + (i >> 2));
                     if (m != AIR) mats[count++] = m;
                 }
-                if (count < 3) continue;
+                if (count < keep) continue;
                 MaterialId best = mats[0];
                 int bestN = 0;
                 for (int i = 0; i < count; ++i) {
