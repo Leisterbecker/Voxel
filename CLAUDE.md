@@ -84,7 +84,7 @@ scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (over
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, farfield, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
                  trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, portalscene.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl, farfield.glsl,
-                 seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl
+                 seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl, afterrain.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -335,6 +335,10 @@ assets/          JSON-Daten (siehe README)
 * Sommerhitze (D-W38, `engine/world/Heat.*`, `shaders/heat.glsl`, `weather.json` → `heat`): ab 27 °C bei Sonne und wenig Wind Luftflimmern
   (`taa.comp`, versetzte History), Hitzedunst, Staubwirbel über losem Boden (`Game::dustSoil`, Composite); `heat.shimmer|haze|devils` (0 = aus).
   Test: `--pos 44000,311.6,418000 --look 160,-3 --hour 13`, `weather.temperature 36`, `weather.windSpeed 1.5`, `heat devil 20 157 hold`.
+* Nach dem Regen (D-W39, `engine/world/AfterRain.*`, `shaders/afterrain.glsl`, `weather.json` → `afterRain`): Tropfen aus Kronen und von
+  Dachkanten, Dampf in der Sonne, fleckweises Trocknen (`dryingOrder`), feuchter Waldboden. Die Niederschlagskarte trägt in `w` Höhe und Art
+  der obersten Fläche (`precipTop`, `precipKind`). `afterrain.drops|steam|drying` (0 = aus). Test: `--pos -636,350.9,-1360 --look 60,-4 --hour 7.5`,
+  `weather clear`, `weather.wetness 1`, `weather.windSpeed 1`, `afterrain 1 1`.
 * Interaktion (D-W8): Körper am Boden (`CharacterBody`) drücken Pflanzen weg; Karte `interaction.comp` (Binding 26),
   Leser `interactionAt(worldM)` → xy Auslenkung (m), z niedergetreten; in Debug-Ansicht 8 grün/weiß.
 * Wettersimulation (D-W9, `engine/world/WeatherSim.*`, `weather.json` → `simulation`): Jahreszeiten, Wetterlagen,

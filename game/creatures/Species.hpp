@@ -46,6 +46,7 @@ struct AgeDef {
     float chance = 0.0f;    // a group has a brood of this stage with this probability
     ivec2 count{1, 1};      // animals per brood
     bool follows = false;   // stays with the mother (action `follow`)
+    bool nest = false;      // birds: stays in the nest where it hatched (skylark chicks on the ground)
 };
 
 struct ActionDef {
@@ -71,6 +72,9 @@ struct ActionDef {
     bool dive = false;   // swimmers, forage: fishing dives, comes up with a fish now and then
     bool slide = false;  // swimmers, wander: climbs the bank and slides down into the water
     bool lookout = false; // rest/idle (walkers): lie in wait on the highest spot nearby (lynx on a rock, D-C29)
+    bool soar = false;    // wading birds, wander: circle on a thermal like the buzzard (stork, D-C36)
+    bool nest = false;    // wading birds with a nest site: do it standing on the nest (clattering, roosting)
+    vec2 ascend{0, 0};    // birds, call: song flight up to this height above the ground (m), singing while it hovers (skylark)
     std::vector<std::pair<Input, Curve>> considerations;
 };
 
@@ -178,6 +182,10 @@ struct SpeciesDef {
     // Wading birds (herons): stalk and lurk on foot in shallow water, roost and nest in trees.
     bool wades = false;
     vec2 wadeDepth{0.04f, 0.22f};  // m of water sought for fishing; deeper water is not entered
+    // Nest site of wading birds (D-C36): "" (herons: chicks in a tree near the water), "top" (storks: on the highest
+    // crown or roof within `nestRadius`, the pair and its chicks share it).
+    std::string nestSite;
+    float nestRadius = 45.0f;
     float wingBeat = 0.0f;        // birds: wing beats per second in flapping flight (0 = 13, small songbirds)
 
     // Senses

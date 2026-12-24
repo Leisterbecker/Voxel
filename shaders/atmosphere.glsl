@@ -113,6 +113,8 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 devil;      // dust devil: xyz: foot from the camera (m), w: strength 0..1
     vec4 devilShape; // x: radius (m), y: height (m), z: turn (rad), w: seed
     vec4 devilColor; // rgb: dust (linear)
+    // After the rain (D-W39), see afterrain.glsl.
+    vec4 after;      // x: water dripping from crowns and eaves 0.., y: 1 = the ground dries in patches, z: damp ground under crowns 0..1, w: steam 0..
 } A;
 const int FRONT_SIZE = 64; // FrontProfile::SIZE
 const int PHENO_BANDS = 8; // PhenologyProfile::SIZE

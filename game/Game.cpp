@@ -262,6 +262,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         weather_.load(wj);
         if (wj.contains("orography")) orography_.params.load(wj.at("orography"));
         if (wj.contains("placeMood")) placeMood_.params.load(wj.at("placeMood"));
+        if (wj.contains("afterRain")) afterRain_.params.load(wj.at("afterRain"));
         if (wj.contains("heat")) heat_.params.load(wj.at("heat"));
         if (wj.contains("mountainClouds")) mountainClouds_.params.load(wj.at("mountainClouds"));
         // Weather simulation (D-W9): the game's default source; scripts and screenshots keep the day schedule
@@ -1507,6 +1508,11 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
     sky_.setFogSurface(surface);
     look.mistFalloff = mp.mistFalloff;
     sky_.setPlaceLook(look);
+
+    // After the rain (D-W39). Time that stands still in the game lets the ground dry at the usual speed.
+    afterRain_.update(dt, dt / 60.0f * (timeRuns_ ? timeSpeed_ : 1.0f), w, placeAir_.sunElevation, placeAir_.temperature,
+                      glm::length(sky_.wind().localMean(registry_.get<Transform>(player_).position * vs)));
+    sky_.after = vec4(afterRain_.dripping(), afterRain_.drying(), afterRain_.damp(), afterRain_.steam());
 
     // Hot days (D-W38).
     Heat::Place hot;

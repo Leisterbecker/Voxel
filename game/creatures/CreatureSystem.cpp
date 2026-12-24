@@ -503,17 +503,21 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
         pos = w;
     }
     // Heron chicks sit in a nest high in a tree near the water (without one: on the bank, like nests in the reeds).
+    // Stork pairs share one nest on the highest top nearby (D-C36); their chicks sit in it.
+    const bool topNest = sp.wades && sp.nestSite == "top";
     const bool nestling = sp.wades && age == Age::Baby;
     bool inTree = false;
+    if ((nestling || topNest) && waterGroup_ != group) {
+        waterGroup_ = group;
+        groupWater_ = pos;
+        groupInTree_ = topNest ? findNestTop(ctx, pos, sp.nestRadius * toV, group, groupWater_)
+                               : findPerch(ctx, pos, 25.0 * toV, group, dvec3(0), groupWater_, sp.perchHeight);
+    }
     if (nestling) {
-        if (waterGroup_ != group) {
-            waterGroup_ = group;
-            groupWater_ = pos;
-            groupInTree_ = findPerch(ctx, pos, 25.0 * toV, group, dvec3(0), groupWater_, sp.perchHeight);
-        }
+        if (topNest && !groupInTree_) return entt::null; // no nest, no chicks
         inTree = groupInTree_;
         const double around = hashToFloat(hashCombine(seed, 15)) * 2 * PI;
-        pos = groupWater_ + dvec3(std::cos(around), 0, std::sin(around)) * (0.13 * toV);
+        pos = groupWater_ + dvec3(std::cos(around), 0, std::sin(around)) * ((topNest ? 0.28 : 0.13) * toV);
         pos.y = groupWater_.y;
     }
 
@@ -543,6 +547,10 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
     m.lastPos = pos;
     if (liquid && !sp.wades) m.mode = Motion::Mode::Water;
     if (inTree) m.mode = Motion::Mode::Perch;
+    if (topNest && groupInTree_) {
+        m.nest = groupWater_;
+        m.hasNest = true;
+    }
     if (sp.locomotor == Locomotor::Hopper && !sp.home.has()) m.hasWater = findWater(ctx, pos, sp.waterDistance * 2.0 * toV, m.water);
     if (sp.swims && waterGroup_ == group && glm::length(groupWater_ - pos) * voxelSize_ < 40.0) {
         m.hasWater = true;
@@ -1499,6 +1507,27 @@ void CreatureSystem::renderInstances(entt::registry& reg, dvec3 camera, double m
             vi.id = 0x80000000u | static_cast<u32>(hashCombine(static_cast<u64>(static_cast<i64>(pr.pos.x)) * 73856093ull, static_cast<u64>(static_cast<i64>(pr.pos.z))) & 0x7FFFFFFFu);
             out.push_back(vi);
         }
+    }
+    // Stork nests (D-C36): once per pair, on its top, whether the storks are at home or not.
+    std::vector<dvec3> nests;
+    for (auto [e, c, m] : reg.view<Creature, Motion>().each()) {
+        if (!m.hasNest || std::find(nests.begin(), nests.end(), m.nest) != nests.end()) continue;
+        nests.push_back(m.nest);
+        if (glm::length(m.nest - camera) * voxelSize_ > maxDistance + 20.0) continue;
+        const u64 h = hashCombine(static_cast<u64>(static_cast<i64>(m.nest.x)) * 73856093ull, static_cast<u64>(static_cast<i64>(m.nest.z)));
+        std::vector<int> kinds;
+        for (int mi = 0; mi < static_cast<int>(models_[c.species].size()); ++mi)
+            if (models_[c.species][mi].prop == "nest") kinds.push_back(mi);
+        if (kinds.empty()) continue;
+        const int mi = kinds[h % kinds.size()];
+        if (renderVariant(c.species, mi) != mi) continue;
+        VoxelInstance vi;
+        vi.model = static_cast<u32>(partIds_[c.species][mi][0]);
+        vi.pos = m.nest + dvec3(0, 0.09 / voxelSize_, 0); // the cup floor lies 9 cm under the anchor
+        vi.rot = glm::angleAxis(static_cast<float>(h % 628) * 0.01f, vec3(0, 1, 0));
+        vi.scale = models_[c.species][mi].voxel / voxelSize_;
+        vi.id = 0x80000000u | static_cast<u32>((h ^ 0x5707) & 0x7FFFFFFFu);
+        out.push_back(vi);
     }
 }
 
