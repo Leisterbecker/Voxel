@@ -609,5 +609,18 @@ Hinter der gröbsten Clipmap-Ebene (± 1,6 km) kam bisher Himmel, auf Bergen sah
 * **Kosten** (lavapipe, 640×360, Riesenthron, abwechselnd 4 × 5 Bilder): Pass 23 ms bei rund 500 ms Bildzeit. **Auf echter GPU noch nicht gemessen.**
 * Test: Szene `scenes/farfield.json`, `renderer.farField 0` = aus.
 * Verworfen: `sampleSurfaceGrid` als Quelle (Hydrologie, Minuten je Ring); Blatt- und Grasanteile aus Dichten ohne Messung (viel zu dunkel bzw. grell).
-* Grenzen: Wasser spiegelt nur den Himmel, nicht die fernen Berge; keine Flüsse, kleinen Seen, Orte. Ferne Berge werfen keine Schatten in die
+* Grenzen: Wasser spiegelte hier nur den Himmel (seit D-R28 auch das Land); keine Flüsse, kleinen Seen, Orte. Ferne Berge werfen keine Schatten in die
   Voxelwelt. Höhen springen am Übergang im Bergland um einige Meter. Bei zwei Spielern (D28) bräuchte jede Ansicht ihre Ringe.
+
+## D-R28 Wasser spiegelt Ufer und Berge
+
+Offenes Wasser zeigte bisher nur den gespiegelten Himmel, am Bergsee fehlten Ufer und Hänge.
+
+* **Ort**: `farfield.comp`, denn `raymarch.comp` liegt an der Größengrenze. Das Raymarching markiert offenes Wasser mit `gLight.a = -2` (sonst
+  wie -1: Licht vollständig). Der Pass rechnet dieselbe Normale (Regenringe, Tosbecken) und denselben Fresnel-Anteil, verfolgt den Spiegelstrahl
+  durch die Voxelwelt und danach durch das Fernfeld. Trifft er Land, ersetzt dessen Licht das des Himmels in `gDirect`.
+* **Licht der gespiegelten Voxel**: Sonne und Himmel ohne eigenen Schattenstrahl (nur Wolkenschatten), Schneedecke, Emission. Dunst auf dem Weg.
+* **Ferne Seen** im Fernfeld spiegeln das Land über einen zweiten, kürzeren Lauf und haben die Farbe des Wassers in der Umgebung des Betrachters.
+* **Kosten** (lavapipe, 640×360, Trogsee, etwa ein Drittel Wasser, je ein Lauf): Pass 34 → 46 ms bei rund 450 ms Bildzeit. **Auf echter GPU nicht gemessen.**
+* Test: `trogsee` in `scenes/farfield.json`, `renderer.waterFx.mirror 0` = nur der Himmel.
+* Grenzen: Tiere und Figuren spiegeln sich nicht; Schatten fehlen im Spiegelbild. Eis und Wasser in Höhlen bleiben wie bisher (D-W25, D-H14).

@@ -257,7 +257,7 @@ vec3 mirrorLight(Hit g, vec3 p) {
 }
 
 // gLight.a: AO factor (>= 0) when the indirect sample is still to be added by the temporal pass, -1 when `light`
-// is complete (water bottoms, indirect light switched off).
+// is complete (water bottoms, indirect light switched off), -2 likewise, for water whose mirror image farfield.comp adds.
 void writeOutputs(vec4 pos, vec3 albedo, float fogDist, vec3 direct, vec3 light, float lightW) {
     imageStore(gPos[curBuf()], gPixel, pos);
     imageStore(gAlbedo, gPixel, vec4(albedo, fogDist));
@@ -360,6 +360,7 @@ void main() {
     vec3 from = ro, dir = rd;
     vec3 through = vec3(1.0), over = vec3(0.0); // the target's radiance as it arrives, and what the water adds
     bool viaWater = false, viaIce = false;
+    float openWater = -1.0;
     vec3 iceBelow = vec3(0.0);
     if (debugView == 1u) {
         writeOutputs(noPos, vec3(0.0), -1.0, vec3(h.normal) * 0.5 + 0.5, vec3(0.0));
@@ -497,6 +498,7 @@ void main() {
                 gViewBefore = 0.0;
             } else {
                 surfaceShare = 1.0 - fresnel;
+                if (h.normal.y > 0 && gWaterDay != 0.0 && !withinChasm()) openWater = -2.0; // mirrors the land (D-R28)
                 through *= surfaceShare;
                 over = over * (1.0 - fresnel) + skyColor(waterMirror(rd, face), 0.0) * (fresnel + (face.rough > 0.0 ? 0.0 : rainRippleSheen(n))) * (gWaterDay < 0.0 ? 1.0 : gWaterDay) + mirrored * fresnel;
                 if (gWaterDay == 0.0 && !withinChasm()) over += waterGlimmer(waterM.xz, solid ? -dir.y * dist : 10.0) * (1.0 - fresnel);
@@ -540,7 +542,7 @@ void main() {
             }
         }
         if (viaWater && !solid) {
-            writeOutputs(fromBelow ? noPos : surf, vec3(0.0), h.t, over, vec3(0.0));
+            writeOutputs(fromBelow ? noPos : surf, vec3(0.0), h.t, over, vec3(0.0), openWater);
             return;
         }
     }
@@ -559,7 +561,7 @@ void main() {
         return;
     }
     if (viaWater) {
-        writeOutputs(surf, sh.albedo * through, h.t, sh.direct * through + over, sh.light);
+        writeOutputs(surf, sh.albedo * through, h.t, sh.direct * through + over, sh.light, openWater);
         return;
     }
     if (viaIce) {
