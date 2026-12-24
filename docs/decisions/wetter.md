@@ -747,3 +747,20 @@ Kälte hatte Reif, Eis und Schnee, Hitze war nur eine Zahl.
 - **Geprüft** (lavapipe): Badlands bei x = 475, z = −2743 mittags und abends, mit und ohne Flimmern, gehaltener und frei ziehender Wirbel;
   Wiese am Start; `dorf`, `turm`, `abend` gegen `main` gleich; Validierung ohne Meldungen. 524 → 542 ms je Bild (640 × 360, auf der CPU,
   Streuung ähnlich groß). Auf echter GPU offen.
+
+## D-W39 – Nach dem Regen: Nachtropfen, Dampf, Trocknen
+Ein Schauer hörte einfach auf: Der Boden wurde überall gleichmäßig heller, unter Bäumen war er immer trocken.
+- **Ein kleiner Speicher** (`engine/world/AfterRain.*`): Wasser in Kronen und auf Dächern, feuchter Waldboden, Dampf. Rechnet in Spielstunden;
+  springt das Wetter (Start, anderer Tag, Regler), stellt er sich sofort passend ein.
+- **Niederschlagskarte trägt mehr**: Der bisher freie Wert `w` hält jetzt Höhe und Art der obersten Fläche (Boden, Krone, Wasser; `precipPack`).
+  Kronen erkennt sie am Materialflag `MAT_FOLIAGE` (aus `"acoustic": "foliage"`), damit auch Nadelbäume zählen. Leser prüfen weiter `w > 0.5`.
+- **Tropfen** (`shaders/afterrain.glsl`, nach dem TAA): Jedes Texel der Karte ist eine fallende Säule mit eigener Periode. Unter Kronen
+  tropft es überall, unter Dächern und Überhängen nur an der Kante; auf dem Boden kleine Spritzer. Die Menge entscheidet nur, welche
+  Zyklen einen Tropfen bringen, deshalb springt nichts, während der Speicher leerläuft. Auch bei Regen und wenn Schnee taut.
+- **Trocknen**: fleckweise, Kuppen zuerst, Schatten später, Pfützenmulden zuletzt; unter Kronen etwa fünf Spielstunden feucht. Pfützen gibt
+  es weiter nur unter freiem Himmel: Unter Bäumen spiegelten sie einen Himmel, den man dort nicht sieht.
+- **Dampf** (Composite, 12 Schritte): über nassem Boden in der Sonne, bis Kniehöhe, hell gegen das Licht. Nicht bei Wind, Kälte oder Regen.
+- `afterrain [wasser] [waldboden]`, Variablen `afterrain.drops|steam|drying`, Parameter `weather.json` → `afterRain`.
+- **Offen**: Klang der Tropfen unter Bäumen (Sound). Waldboden unter Kronen wird jetzt auch bei Regen nass.
+- **Geprüft** (lavapipe): Dorf am Morgen im Gegenlicht, Waldrand, Zeitverlauf eines Schauers; `dorf`, `turm`, `abend` gegen `main` gleich;
+  Validierung ohne Meldungen. GPU-Zeit 482 → 513 ms, solange es tropft und dampft (640 × 360, auf der CPU). Auf echter GPU offen.
