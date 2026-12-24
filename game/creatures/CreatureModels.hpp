@@ -9,6 +9,7 @@
 #include "Species.hpp"
 #include "world/VoxelModel.hpp"
 
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -37,7 +38,8 @@ struct CreatureModel {
     int twin = -1;          // same animal in its winter coat, -1: none
     int antlerStage = 0;    // antler cycle (D-C23): 0 hard, 1 growing in velvet, 2 full in velvet, 3 cast
     int antlers[3] = {-1, -1, -1}; // the same animal in antler stages 1..3 (same coat), -1: none
-    std::string prop; // not an animal but something at its home: "lodge", "stump"
+    std::string prop; // not an animal but something at its home: "lodge", "stump", "nest", "anthill"
+    vec2 propSize{0};  // anthill (D-C38): radius and height (m) of the dome the ants walk on
     Age age = Age::Adult;
     float voxel = 0.02f;    // m per model voxel
     Palette palette;
@@ -47,6 +49,13 @@ struct CreatureModel {
     float eyeHeight = 0.0f;           // m (senses, raycasts)
     int find(const std::string& part) const; // -1 if missing
 };
+
+// Surface of an anthill (D-C38), m above its foot at `r` m from the center: a dome of radius R and height H, then a
+// thin ring of litter to 1.25 R. The model is built from it and the ants walk on it.
+inline float anthillHeight(float r, float R, float H) {
+    if (r < R) return H * std::pow(1.0f - (r / R) * (r / R), 0.75f);
+    return r < R * 1.25f ? 0.04f * (1.0f - (r - R) / (0.25f * R)) : 0.0f;
+}
 
 // Animation state written by the creature systems and turned into a pose per body plan.
 enum class PoseKind : u8 { Stand, Move, Forage, Alert, Rest, Call, Fly, Climb, Swim, Jump, Wallow, Dabble, Spar, Curl };
