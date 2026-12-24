@@ -262,6 +262,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         weather_.load(wj);
         if (wj.contains("orography")) orography_.params.load(wj.at("orography"));
         if (wj.contains("placeMood")) placeMood_.params.load(wj.at("placeMood"));
+        if (wj.contains("waves")) waves_.params.load(wj.at("waves"));
         if (wj.contains("afterRain")) afterRain_.params.load(wj.at("afterRain"));
         if (wj.contains("heat")) heat_.params.load(wj.at("heat"));
         if (wj.contains("mountainClouds")) mountainClouds_.params.load(wj.at("mountainClouds"));
@@ -584,6 +585,13 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
             const bool beside = glm::length(vec2(u.chasm.x, u.chasm.z)) < (u.chasm.y > 300.0f ? 2.5f : 1.7f) * u.chasm.w; // deep down it is wider
             u.chasmAir = vec4(generator_->chasms().mist(), s->depth * voxelSize_, beside ? 1.0f : 0.0f, 0.0f);
         }
+    }
+    if (waves_.active()) { // D-W40
+        const dvec2 corner = waves_.corner() - dvec2(static_cast<double>(origin.x), static_cast<double>(origin.z)) * static_cast<double>(voxelSize_);
+        u.waveInfo = vec4(vec2(corner), 1.0f / waves_.cell(), waves_.params.strength);
+        u.waveLook = vec4(waves_.params.foam, waves_.params.whitecaps, 0.0f);
+        static_assert(sizeof(u.waveFetch) == sizeof(waves_.packed()));
+        std::memcpy(u.waveFetch, waves_.packed().data(), sizeof(u.waveFetch));
     }
     u.camForward = vec4(fwd, std::tan(glm::radians(fov) * 0.5f));
     u.camRight = vec4(right, static_cast<float>(ext.width) / static_cast<float>(std::max(1u, ext.height)));
@@ -1456,6 +1464,7 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
                           // Lakes, streams, bogs and wet meadows; the sea makes its own fog (weather).
                           PlaceMood::Wet r;
                           r.wet = k.waterKind == 2 ? 0.9f : k.waterKind == 1 ? 0.8f : 0.0f;
+                          if (k.water > k.height && k.waterKind != 1) r.water = k.waterKind == 2 ? Waves::INLAND : Waves::OCEAN; // on rivers no waves grow
                           if (b == "wetland") r.wet = 1.0f;
                           else if (b == "floodplain" || b == "shore") r.wet = std::max(r.wet, 0.7f);
                           r.wet = std::max(r.wet, 0.9f * s.peat);
@@ -1513,6 +1522,10 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
     afterRain_.update(dt, dt / 60.0f * (timeRuns_ ? timeSpeed_ : 1.0f), w, placeAir_.sunElevation, placeAir_.temperature,
                       glm::length(sky_.wind().localMean(registry_.get<Transform>(player_).position * vs)));
     sky_.after = vec4(afterRain_.dripping(), afterRain_.drying(), afterRain_.damp(), afterRain_.steam());
+
+    // Waves (D-W40).
+    if (placeMood_.waterMap(wavesCorner_, wavesWater_)) waves_.setWater(wavesCorner_, PlaceMood::MIST_CELL, wavesWater_);
+    waves_.update(sky_.wind().mean());
 
     // Hot days (D-W38).
     Heat::Place hot;

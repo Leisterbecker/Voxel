@@ -7,6 +7,8 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 #include "common.glsl"
 #include "trace.glsl"
+#include "water.glsl"
+#include "waves.glsl"
 #include "farfield.glsl"
 
 void main() {
@@ -61,9 +63,11 @@ void main() {
     vec3 col;
     vec3 sky = skyAmbient();
     if (water > 0.5) {
-        vec3 r = reflect(rd, vec3(0.0, 1.0, 0.0));
-        float fr = 0.02 + 0.98 * pow(1.0 - clamp(-rd.y, 0.0, 1.0), 5.0);
+        WaterFace face = waterFace(rel / vs, rd, vec3(0.0, 1.0, 0.0), cell); // the wind roughens it (D-W40)
+        vec3 r = waterMirror(rd, face);
+        float fr = waterFresnel(rd, face);
         col = vec3(0.012, 0.045, 0.06) * sky + skyColor(vec3(r.x, max(r.y, 0.01), r.z), 0.0) * fr;
+        col = mix(col, waterFoamLight(cloudShadow(worldM)), face.foam);
     } else {
         // Structure finer than the samples, as far as the picture resolves it.
         float fine = smoothstep(60.0, 15.0, cell), trees = smoothstep(7.0, 3.0, cell);

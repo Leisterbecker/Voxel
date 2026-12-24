@@ -19,6 +19,7 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 #include "snow.glsl"
 #include "water.glsl"
 #include "waterfx.glsl"
+#include "waves.glsl"
 #include "ice.glsl"
 #include "portal.glsl"
 
@@ -399,6 +400,7 @@ void main() {
         float ice = 0.0, iceDepth = 50.0;
         bool underIce = false;
         vec3 mirrored = vec3(0.0);
+        WaterFace face = WaterFace(n, 0.0, 0.0);
         if (fromBelow) {
             // The surface from below (D-R19): inside a cone of 97 degrees the world above, bent (Snell's window); outside of
             // it the surface mirrors the water and its bottom. composite.comp adds the water in front.
@@ -431,6 +433,15 @@ void main() {
                 }
                 gWaterDay = probe.hit ? 0.0 : 1.0;
                 if (!probe.hit || h.normal.y < 1) break;
+            }
+        }
+        if (!fromBelow) {
+            face.n = n;
+            // Wind on open water (D-W40): not in caves, on the steps of a cascade or where ice begins to form.
+            if (h.normal.y > 0 && gWaterDay != 0.0 && !withinChasm() && waterIce(waterM.y, opticalFlags(h.mat)) <= 0.0) {
+                face = waterFace(surf.xyz, rd, n, h.t * U.camPos.w * 2.0 * U.camForward.w / float(size.y));
+                n = face.n;
+                dir = normalize(rd - 0.25 * vec3(n.x, 0.0, n.z)); // the bottom wobbles with the waves
             }
         }
         if (!fromBelow && withinChasm()) gWaterDay = chasmDay((surf.xyz - U.camPos.xyz) * U.camPos.w); // D-H11
@@ -467,8 +478,7 @@ void main() {
             over = waterFog(vec3(0.0), 0.0, dir, solid ? dist : 200.0);
         }
         if (!fromBelow) {
-            float cosTheta = clamp(dot(-rd, n), 0.0, 1.0);
-            float fresnel = 0.02 + 0.98 * pow(1.0 - cosTheta, 5.0);
+            float fresnel = waterFresnel(rd, face);
             // Ice (D-W25): the sheet is lit like the ground; what lies below shows through by its color only.
             ice = h.normal.y >= 0 ? waterIce(waterM.y, opticalFlags(h.mat)) : 0.0; // sides: steps of a cascade
             if (ice > 0.0 && iceClosed(waterM, ice, target.hit ? -target.t * rd.y * U.camPos.w : 50.0)) {
@@ -488,10 +498,17 @@ void main() {
             } else {
                 surfaceShare = 1.0 - fresnel;
                 through *= surfaceShare;
-                over = over * (1.0 - fresnel) + skyColor(reflect(rd, n), 0.0) * (fresnel + rainRippleSheen(n)) * (gWaterDay < 0.0 ? 1.0 : gWaterDay) + mirrored * fresnel;
+                over = over * (1.0 - fresnel) + skyColor(waterMirror(rd, face), 0.0) * (fresnel + (face.rough > 0.0 ? 0.0 : rainRippleSheen(n))) * (gWaterDay < 0.0 ? 1.0 : gWaterDay) + mirrored * fresnel;
                 if (gWaterDay == 0.0 && !withinChasm()) over += waterGlimmer(waterM.xz, solid ? -dir.y * dist : 10.0) * (1.0 - fresnel);
                 if (withinChasm()) over += chasmGlow() * (0.5 + 0.8 * valueNoise3(vec3((surf.xz + vec2(U.origin.xz)) * U.camPos.w * 0.02, 0.05 * U.camUp.w))) * (1.0 - fresnel);
-                over += U.sunColor.rgb * pow(max(dot(reflect(rd, n), U.sunDir.xyz), 0.0), 400.0) * 4.0 * U.sunDir.w * (gWaterDay < 0.0 ? 1.0 : gWaterDay); // glint
+                float sunHere = face.rough > 0.0 ? cloudShadow(waterM) : 1.0;
+                over += U.sunColor.rgb * waterGlint(rd, face) * U.sunDir.w * sunHere * (gWaterDay < 0.0 ? 1.0 : gWaterDay); // glint
+                if (face.foam > 0.0) {
+                    float far = smoothstep(20.0, 60.0, h.t * U.camPos.w); // the shadow map is coarse: a point well above the water, and only close by
+                    if (far < 1.0 && A.volume.x > 0.5 && (features & FEATURE_SHADOWS) != 0u) sunHere *= mix(sunShadowMapVisibility(waterM + vec3(0.0, 0.8, 0.0)), 1.0, far);
+                    over = mix(over, waterFoamLight(sunHere), face.foam);
+                    through *= 1.0 - face.foam;
+                }
             }
         }
         if (underIce) {
