@@ -268,6 +268,8 @@ assets/          JSON-Daten (siehe README)
   durch fünf Höhenringe bis 65 km (`WorldGenerator::farGrid`, ohne feine Hydrologie). Ab 6,5 km gilt der Abstand aus `gPos`, nicht `gAlbedo.w`.
   Neue Biome/Bäume erscheinen von selbst; Bedeckung prüfen mit `docs/history/rendering/tools/farcover.cpp`. `renderer.farField 0` = aus, Szene
   `scenes/farfield.json`.
+* Spiegelung (D-R28): Offenes Wasser (`gLight.a == -2`) spiegelt Ufer und Berge, gerechnet in `farfield.comp`; wer die Wasseroberfläche in
+  `raymarch.comp` ändert (Normale, Fresnel, Himmelsanteil), ändert sie dort mit. `renderer.waterFx.mirror 0` = nur der Himmel.
 * Uhrzeitsprung (D-R22): `U.prevCamPos.w` = Höchstzahl gemittelter Lichtbilder (0 = keine History), sinkt mit der Bewegung der
   Sonne je Bild; bei großem Sprung zeichnet `Sky::update` die Wolkenkarte neu, `waitload` wartet darauf.
 * Farben über das Jahr (D-R11): `materials.json` → `"seasons"` (Kurven, bis 4 Stützstellen, `ref` für Varianten) und

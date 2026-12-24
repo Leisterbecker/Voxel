@@ -95,7 +95,9 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       Strahlschnitt als Luft, wenn ihr Hash über dem Belaubungsgrad liegt (alle Strahlen und Ebenen). Nadeln bleiben.
       Astskelette sind vollständig; grobe Ebenen behalten einen Zweigschleier.
 3. - [x] **Fernfeld für Gebirge** (D-R27): fünf Ringe Höhenfeld bis 65 km hinter der Clipmap, eigener Pass, Wald, Fels, Schnee, Dunst.
-   - [ ] Offen: ferne Berge in Wasserspiegelungen, ihre Schatten auf der Voxelwelt, Messung auf echter GPU.
+   - [x] Wasser spiegelt Ufer und Berge (D-R28).
+   - [ ] Offen: Schatten ferner Berge auf der Voxelwelt, Tiere im Spiegelbild, Messung auf echter GPU.
+   - [ ] Seen sind kurz nach Sonnenuntergang (19 Uhr, `trogsee`) fast schwarz, obwohl der Himmel leuchtet; auch ohne D-R28.
 4. - [x] **Laub am Boden** (D-R15): Farbschicht aus Einzelblättern auf den Oberseiten unter Laubkronen (Kronenkarte),
       Menge/Alter aus der Phänologie, Farbe aus der Herbstfarbe der Krone. Statt Höhenfeld, weil die Streu (1–5 cm)
       dünner als ein Voxel ist. Offen: Laub als Relief bei feineren Voxeln, vom Wind verwehte Haufen.

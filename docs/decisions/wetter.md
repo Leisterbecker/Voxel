@@ -779,9 +779,9 @@ Von oben war jedes Wasser ein glatter Spiegel, bei Flaute wie im Sturm. Kleine W
 - **Schaumkronen** ab 6,5 m/s auf den Kämmen, in Voxelgröße aufgelöst, bei Sturm Schaumstreifen längs zum Wind; in der Ferne ihr Mittelwert.
 - Kein Wind in Höhlen, im Schlund, auf Kaskadenstufen und wo sich Eis bildet. Von unten gesehen bleibt es wie bisher.
 - **Eine Funktion für alle** (`waterFace`, `waterMirror`, `waterFresnel`, `waterGlint`): Wer etwas im Wasser spiegelt, muss sie nehmen, sonst
-  passen Himmel und Spiegelbild nicht zusammen.
+  passen Himmel und Spiegelbild nicht zusammen. Das gespiegelte Ufer (D-R28) nutzt sie und verwischt mit der Rauheit.
 - Befehl `waves [x z]`, Variablen `waves.strength|foam`, Parameter `weather.json` → `waves`.
 - Nebenbei: Dampf (D-W39) fragt die Schattenkarte höher über dem Boden ab, sie ist zu grob für die Fläche selbst.
 - **Geprüft** (lavapipe): Meer bei x = 14900, z = 9000 mit 0,2 bis 19 m/s und im Gewitter, Riesensee, Trogsee, klarer See, Altwasser; `dorf`, `turm`,
-  `abend` und das Meer mit `waves.strength 0` gegen `main` gleich; Validierung ohne Meldungen. Kosten nicht messbar (473 zu 472 ms je Bild, Sturm auf
-  dem Meer, 640 × 360, auf der CPU). Auf echter GPU offen.
+  `abend` und das Meer mit `waves.strength 0` gegen `main` gleich; Validierung ohne Meldungen. Kosten: Sturm auf dem Meer nicht messbar
+  (473 zu 472 ms je Bild, 640 × 360), Trogsee mit gespiegeltem Ufer 1060 → 1105 ms (960 × 540), beides auf der CPU. Auf echter GPU offen.
