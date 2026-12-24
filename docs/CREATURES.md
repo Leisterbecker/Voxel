@@ -386,7 +386,7 @@ nächste Tiere zuerst. `CreatureSystem::instances` liefert dieselben Daten als M
   Bedürfnisse, Tempo) und am Ende die Sekunden je Aktion, die ausgelösten Klänge, Schlammsuchen samt gefundener
   Suhlen und die Navigationsstatistik. Bilder über 5 ms nennt er einzeln (Zeitpunkt, neue Tiere, Heim-Suchen).
   `--exec "set weather.ice 0.3 10"` legt ab Sekunde 10 Eis von 0,3 m auf alles Wasser (fließendes: 0,1 m), wie es im Spiel das Wetter tut.
-* Im Spiel: `creature spawn <art> [n] [abstand] [baby|juvenile|adult]` (mit Abstand: so viele Meter vor der Kamera, für Nahaufnahmen), `creature look [art] [abstand] [home]` (mit `home` auf Bau oder Burg; Kamera auf
+* Im Spiel: `creature spawn <art> [n] [abstand] [baby|juvenile|adult]` (mit Abstand: so viele Meter vor der Kamera, für Nahaufnahmen), `creature look [art] [abstand] [home]` (mit `home` auf Bau, Burg oder Storchenhorst; Kamera auf
   das nächste Tier; mit Abstand schwebt sie daneben, z. B. für Bilder kreisender Bussarde), `creature do <aktion> [art] [sekunden]` (Aktion erzwingen, Gefahr bricht ab;
   `wallow` setzt den Suhlbedarf auf 1), `set creatures.ignorePlayer 1` (Tiere übersehen den Spieler – für Bilder aus
   der Nähe), `creature clear`, `creature reload` (creatures.json neu), `creatures [filter]`
