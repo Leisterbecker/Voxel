@@ -18,6 +18,7 @@
 #include "world/Landscape.hpp"
 #include "world/Materials.hpp"
 #include "world/Mines.hpp"
+#include "world/Wonders.hpp"
 #include "world/Noise.hpp"
 #include "world/Planet.hpp"
 #include "world/Underwater.hpp"
@@ -199,6 +200,7 @@ struct CaveForm {
     bool links = false;           // links may lead to it
     bool stream = false;          // lava tube with a stream of lava along its floor (D-H10), canyon with a river (D-H14)
     const CaveSky* sky = nullptr; // D-H7
+    float deck = 0.0f;            // > 0: canyon of a dwarven bridge (D-H17), its height above the floor; port, to: caves at its ends
 };
 
 // Kind of placed cave, caves.json "forms".
@@ -545,6 +547,10 @@ public:
     void caveSightsNear(dvec3 center, double r, std::vector<CaveSight>& out) const;
     // Traces and small places in caves (D-H13).
     void cavePlacesNear(dvec3 center, double radius, std::vector<CavePlaceInfo>& out) const;
+    // Wonders (D-H17): large named places under the earth; name of the one at a position, empty outside.
+    void wondersNear(dvec3 center, double radius, std::vector<WonderInfo>& out) const;
+    std::string wonderLabelAt(dvec3 p) const;
+    const std::string& wonderLabel() const { return wonders_.label; } // of the kind, empty = none
     // Mines behind the old adits (D-H15); label of the part of a mine at a position, empty outside.
     void minesNear(dvec3 center, double radius, std::vector<MineInfo>& out) const;
     std::string mineLabelAt(dvec3 p) const;
@@ -1106,6 +1112,15 @@ private:
     void cavePlacesNear(dvec3 lo, dvec3 hi, std::vector<const CavePlace*>& out, int grid) const; // grid < 0: both
     void drawCavePlace(MaterialId* ws, int level, i64vec3 origin, const CavePlace& p) const;
     void drawCavePlaces(MaterialId* ws, int level, i64vec3 origin, std::vector<const CavePlace*>& near) const;
+    // Wonders (Wonders.cpp, D-H17).
+    struct WonderSite {
+        Wonder wonder;
+        CaveForm form;
+    };
+    void loadWonders(const nlohmann::json& j);
+    const Wonder* wonderOf(i64 cellX, i64 cellZ) const;
+    void wondersNear(dvec3 lo, dvec3 hi, std::vector<const Wonder*>& out) const;
+    void drawWonders(MaterialId* ws, int level, i64vec3 origin) const;
     // Mines (Mines.cpp, D-H15). They are laid out around the natural caves, so those never ask for them.
     void loadMines(const nlohmann::json& j);
     Mine buildMine(i64 cellX, i64 cellZ) const; // of the adit in this cell of its places
@@ -1175,6 +1190,7 @@ private:
     void loadCaveForms(const nlohmann::json& forms, const std::function<int(const std::string&)>& layerIndex);
     CaveForm buildForm(i64vec3 cell) const;
     // What grows on the ceiling at p if it belongs to a hall with a glowing sky (D-H7), else null. g = anchor grid.
+    const CaveSky* pickSky(int biome, Rng& rng) const; // a glowing sky that suits the underground biome (D-H7)
     const CaveFeature* skyGrowth(const std::vector<const CaveForm*>& forms, int g, dvec3 p, float roll) const;
     const std::vector<CaveForm>& cellForms(i64vec3 cell) const;
     vec2 formField(const CaveForm* const* forms, size_t n, dvec3 p) const;
@@ -1646,6 +1662,9 @@ private:
     std::array<float, 2> placeChance_{0.5f, 0.5f};
     mutable std::mutex placeMutex_;
     mutable std::unordered_map<u64, std::unique_ptr<CavePlace>> cavePlaces_;
+    WonderSettings wonders_; // D-H17
+    mutable std::mutex wonderMutex_;
+    mutable std::unordered_map<u64, std::unique_ptr<WonderSite>> wonderCache_;
     int minePoi_ = -1; // type of the adits (D-H15)
     MineSettings mines_;
     mutable std::mutex mineMutex_;
