@@ -933,3 +933,29 @@ Klippen, weite Wüsten und Eisflächen. Der Start und fast alle Orte sind dadurc
   danach die Fjordwände noch beschleunigt.
 - Kameraplätze aller Bereiche neu gesucht (Werkzeuge der Bereiche, `tools/views.cpp`, `tools/outview.cpp`).
 - Offen: Klimabiome mit eigener Vegetation (Palmen, Savanne sieht noch wie Wiese aus), Atolle, Packeis, große Ströme und Deltas.
+
+## D-G39 – Portalschreine an Land und Fundorte der Portalsteine
+Teil worldgen der Spezifikation `docs/ideas/portalschreine.md`; Netz, Menü und Reise liegen bei player (D-P5), versunkene Schreine bei
+underwater (D-U9), das Bild im Tor bei rendering (D-R24 bis D-R26). Zwei Schritte, beide reine Funktionen des Seeds (`engine/world/PortalShrines.cpp`,
+Daten in `worldgen.json` → `shrines`):
+- **Plan** beim Start, nur aus der Planetenkarte (Sekundenbruchteil): je Zelle von 200 km höchstens ein Schrein, mindestens 130 km auseinander.
+  Ergebnis: 452 Schreine, nächster Nachbar im Mittel 152 km. Zuerst das **Urpaar** (450–900 m vom Start; nächstes Land unter −5 °C Jahresmittel
+  im Norden, 232 km), dann die **Enden der Welt** (kältestes, höchstes, trockenstes, feuchtheißestes Land, tropische Inseln), dann alle übrigen
+  Zellen in gehashter Reihenfolge.
+- **Bauart nach Klima** (`styles`, die erste passende gilt): Norden, Hochland, Wüste, Regenwald, Süden, gemäßigt. Namen „Schrein am …“ aus Wörtern
+  der Bauart, weltweit eindeutig (Portalsteine tragen den Namen ihres Ziels).
+- **Feste Partner**: jeder Schrein genau einen, 300–1400 km entfernt, möglichst in anderem Klima. Offen ab dem ersten Besuch, das Urpaar sofort.
+- **Kette der Steine**: In der Nähe jedes Schreins (350–1500 m) liegt der Stein für genau einen anderen, meist einen Nachbarn (im Mittel 179 km,
+  höchstens 643 km), im Norden der für den nächsten warmen Süden. Der Fundort ist in Bauweise und Gestein des **Ziels** gebaut und blickt in
+  seine Richtung: roter Obelisk im Schnee = der Stein führt in die Wüste.
+- **Ort** beim Näherkommen: ein Ort wie jeder andere (D-G36: eingeebnet, Schutt, Weg, Bewuchs) mit dem Schalter `"shrine": "gate"|"stone"` in
+  `pointsOfInterest`. Er sucht Kuppe oder ebenes Gelände um den geplanten Punkt, bis zu zwölf Versuche mit sinkenden Ansprüchen, damit jeder
+  geplante Schrein auch steht.
+- **Modelle** (`ShrineModels.cpp`): gemeinsames Tor (Öffnung wie D-U9, der Portalblick passt) und Sockelpfosten neben den Stufen; dazu Steinkreis,
+  Säulenstümpfe, Monolithen mit Windmauer, Obelisken mit Sandwehe oder Stufenpyramide mit Steinköpfen. Mauern aus dem Gestein der Gegend.
+- **Schnittstelle**: `portalShrinesNear`, `portalShrineByName`, `portalStonesNear`, `portalShrinePlan`. Der erste Blick auf einen fernen Ort rechnet
+  dessen Hydrologie (Sekunden); `Game::lookUpShrine` macht das im Job, der Partner des nächsten Schreins wird vorab geholt.
+- **Nebenbei**: Hohlwege graben sich nicht mehr in eingeebnete Plätze (`padShare`), vorher lag vor manchen Stufen ein 1,2 m tiefes Loch.
+- Ohne Planetenkarte sind die Chunks bitgleich. Werkzeug `tools/shrines.cpp` (Plan, Prüfung aller Orte, Kameraplätze), Szene `scenes/shrines.json`,
+  Konsole `shrine plan`, `find portal_shrine`, `find portal_stone_place`.
+- Offen: Schreine und Fundorte in Höhlen (caves), Leuchten und Summen der Steine, Schutz des Austritts gegen Umbauten des Spielers, Speichern.

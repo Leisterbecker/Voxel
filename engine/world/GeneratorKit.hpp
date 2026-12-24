@@ -114,6 +114,8 @@ void slab(ModelBuilder& b, vec3 c, vec3 half, float yaw, float pitch, float roll
 
 // Natural monuments and places out of tales (MonumentModels.cpp, D-G37): nullptr if the name is not one of them.
 GenFn monumentGenerator(const std::string& name);
+// Portal shrines and the find spots of their stones (ShrineModels.cpp, D-G39): nullptr likewise.
+GenFn shrineGenerator(const std::string& name);
 // Ruins and traces of the past (RuinModels.cpp, D-G35): nullptr if the name is not one of them.
 GenFn ruinGenerator(const std::string& name);
 // Traces in caves (CaveModels.cpp, D-H13): nullptr likewise.

@@ -489,7 +489,7 @@ GenFn monumentGenerator(const std::string& name) {
         {"dragon_bones", dragonBones},
     };
     const auto it = r.find(name);
-    return it == r.end() ? nullptr : it->second;
+    return it == r.end() ? shrineGenerator(name) : it->second;
 }
 
 } // namespace vox::generators::kit

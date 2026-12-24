@@ -73,7 +73,42 @@ void WorldSearch::start(const WorldGenerator& gen, const SearchTarget& target, d
     tileX_ = static_cast<i64>(std::floor(from.x / static_cast<double>(tileVox_)));
     tileZ_ = static_cast<i64>(std::floor(from.z / static_cast<double>(tileVox_)));
     ring_ = -1;
-    submitRing();
+    planned_ = target.kind == SearchTarget::Kind::Poi && (target.name == "portal_shrine" || target.name == "portal_stone_place") && !gen.portalShrinePlan().empty();
+    if (!planned_) {
+        submitRing();
+        return;
+    }
+    shared_->pending++;
+    jobs_.submit(
+        -1.0f,
+        [sh = shared_, g = gen_, stone = target.name == "portal_stone_place", from] {
+            VOX_PROFILE_SCOPE("Suche: Portalschrein");
+            auto plan = g->portalShrinePlan();
+            std::sort(plan.begin(), plan.end(), [&](const auto& a, const auto& b) { return glm::length(a.at - dvec2(from.x, from.z)) < glm::length(b.at - dvec2(from.x, from.z)); });
+            Best best;
+            const double south = 6.0 / g->voxelSize(); // finish() stands the player this far south of a place
+            for (const auto& p : plan) {
+                if (sh->cancelled || best.d2 < 1e299) break;
+                const auto s = g->portalShrineByName(p.name);
+                if (!s) continue;
+                dvec3 at = s->exit;
+                std::string name = s->name;
+                if (stone) {
+                    std::vector<WorldGenerator::PortalStone> stones;
+                    g->portalStonesNear(s->pos, 3000.0 / g->voxelSize(), stones);
+                    if (stones.empty()) continue;
+                    at = stones[0].pos + dvec3(0.0, 0.0, south * 0.5), name = "Portalstein (" + stones[0].target + ")";
+                }
+                const dvec2 d(at.x - from.x, at.z - from.z);
+                best = {glm::dot(d, d), at - dvec3(0.0, 0.0, south), name};
+            }
+            {
+                std::lock_guard lock(sh->mutex);
+                sh->dry = best;
+            }
+            sh->pending--;
+        },
+        "Suche");
 }
 
 void WorldSearch::submitRing() {
@@ -148,6 +183,10 @@ bool WorldSearch::update() {
         std::lock_guard lock(shared_->mutex);
         dry = shared_->dry;
         any = shared_->any;
+    }
+    if (planned_) {
+        finish(dry);
+        return true;
     }
     // All points of the next ring are at least ring_ tiles away from the start.
     const double vs = gen_->voxelSize();

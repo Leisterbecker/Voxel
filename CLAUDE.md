@@ -192,6 +192,9 @@ assets/          JSON-Daten (siehe README)
   (Häuser an einer Gasse), `planetChance`; neue Orte immer damit anlegen. Kameraplätze mit freier Sicht: `docs/history/worldgen/tools/views.cpp`.
 * **Naturmonumente und Märchenorte** (D-G37, `engine/world/MonumentModels.cpp`): heiße Quellen, versteinerter Wald, Blitzeiche, schlafender Riese,
   Riesenthron, Hexenhaus, Drachengerippe; `center` = Struktur in der Feldmitte. Szene `scenes/monuments.json`.
+* **Portalschreine an Land** (D-G39, `engine/world/PortalShrines.cpp`, `ShrineModels.cpp`, `worldgen.json` → `shrines`): Plan aus der Planetenkarte (Zellen 200 km,
+  Urpaar, Partner, Kette der Steine, Bauart nach Klima), Ort als POI mit `"shrine"`; `portalShrinesNear`/`portalShrineByName` (ferne Namen nur im Job abfragen).
+  Konsole `shrine plan`, `find portal_shrine`, Werkzeug `tools/shrines.cpp`, Szene `scenes/shrines.json`.
 * **Bergland** (D-G24, `massifHeight`, `planet.relief`): Täler/Rücken 3–10 km, 25 m (Ebene) bis 1800 m (Hochgebirge) nach
   Planetenhöhe und Hochlandzonen; Talnetz auf der Nulllinie des Rauschens, Grate nur oben. Altes Gebirgsrauschen × 0,2;
   Fels/Schnee aus Klima und Steilheit (`cliffSlope` je Biom). Testbilder hoher Berge mit Standardeinstellungen, nicht

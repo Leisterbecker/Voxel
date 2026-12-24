@@ -86,6 +86,7 @@ private:
     dvec3 from_{0.0};
     double maxRadiusM_ = 0, searchedM_ = 0;
     int ring_ = -1;
+    bool planned_ = false; // portal shrines (D-G39): the plan of the planet knows the nearest, no rings needed
     i64 tileVox_ = 0, stepVox_ = 0, tileX_ = 0, tileZ_ = 0;
     bool running_ = false;
     Result result_;
