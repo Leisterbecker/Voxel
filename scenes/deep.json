@@ -1,5 +1,5 @@
 {
-  "//": "Tiefsee E5 (D-U10): Kaltwasserkorallen (650 m) und Kontinentalhang (500 m) nordöstlich des Starts, Tiefseeebene (4580 m) im Eismeer, Schlotfeld am mittelozeanischen Rücken (1250 m, 1100 km O). Ohne Tageslicht; Leuchtwesen tragen das Bild. Unterseeischer Canyon (D-U14) in 1400 m, ≈ 980 km W und 360 km N: Normalenansicht für die Form, dazu mit Licht.",
+  "//": "Tiefsee E5 (D-U10): Kaltwasserkorallen (650 m) und Kontinentalhang (500 m) nordöstlich des Starts, Tiefseeebene (4580 m) im Eismeer, Schlotfeld am mittelozeanischen Rücken (1250 m, 1100 km O). Ohne Tageslicht; Leuchtwesen tragen das Bild. Unterseeischer Canyon (D-U14) in 1400 m, ≈ 980 km W und 360 km N: Normalenansicht für die Form, dazu mit Licht. Seeberg mit Guyot (D-U15) in 940 m, Normalenansicht: Flanke mit rauer Lava, flacher Gipfel.",
   "size": [
     960,
     540
@@ -39,6 +39,18 @@
       "name": "canyon_licht",
       "pos": [-983799.0, -1397.0, -359469.0],
       "look": [90, -15]
+    },
+    {
+      "name": "seeberg",
+      "pos": [3793500.0, -880.0, -1024500.0],
+      "look": [270, -18],
+      "debugView": 1
+    },
+    {
+      "name": "guyot",
+      "pos": [3795500.0, -900.0, -1024500.0],
+      "look": [0, -20],
+      "debugView": 1
     }
   ]
 }
