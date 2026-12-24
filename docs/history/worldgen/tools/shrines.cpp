@@ -114,7 +114,7 @@ int main(int argc, char** argv) {
             for (const dvec3& q : s->socketPos) if (voxel(i64vec3(glm::floor(q)) - i64vec3(0, 1, 0)) == AIR || voxel(i64vec3(glm::floor(q))) != AIR) n += " socket:" + mats.get(voxel(i64vec3(glm::floor(q)) - i64vec3(0, 1, 0))).name + "/" + mats.get(voxel(i64vec3(glm::floor(q)))).name;
             if (!todo[i]->stoneFor.empty()) {
                 ++wantStones;
-                std::vector<WorldGenerator::PortalStone> t; gen.portalStonesNear(s->pos, 30000, t);
+                std::vector<WorldGenerator::PortalStone> t; gen.portalStonesNear(s->pos, 60000, t);
                 if (t.empty()) n += " NO STONE";
                 else if (voxel(i64vec3(glm::floor(t[0].pos)) - i64vec3(0, 1, 0)) == AIR || (voxel(i64vec3(glm::floor(t[0].pos))) != AIR && !mats.isPlant(voxel(i64vec3(glm::floor(t[0].pos)))))) n += " stone table:" + mats.get(voxel(i64vec3(glm::floor(t[0].pos)) - i64vec3(0, 1, 0))).name + "/" + mats.get(voxel(i64vec3(glm::floor(t[0].pos)))).name;
                 else ++stones;

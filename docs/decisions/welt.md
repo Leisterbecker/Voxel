@@ -949,12 +949,14 @@ Daten in `worldgen.json` → `shrines`):
   höchstens 643 km), im Norden der für den nächsten warmen Süden. Der Fundort ist in Bauweise und Gestein des **Ziels** gebaut und blickt in
   seine Richtung: roter Obelisk im Schnee = der Stein führt in die Wüste.
 - **Ort** beim Näherkommen: ein Ort wie jeder andere (D-G36: eingeebnet, Schutt, Weg, Bewuchs) mit dem Schalter `"shrine": "gate"|"stone"` in
-  `pointsOfInterest`. Er sucht Kuppe oder ebenes Gelände um den geplanten Punkt, bis zu zwölf Versuche mit sinkenden Ansprüchen, damit jeder
-  geplante Schrein auch steht.
+  `pointsOfInterest`. Er sucht Kuppe oder ebenes Gelände um den geplanten Punkt, bis zu 18 Versuche bis 3 km weit mit sinkenden Ansprüchen (der Punkt kann in
+  einem See liegen), damit jeder geplante Schrein auch steht. Fundorte liegen höchstens 160 m höher oder tiefer als ihr Schrein, wo es geht;
+  Austritt und Steintisch bleiben frei von Schutt.
 - **Modelle** (`ShrineModels.cpp`): gemeinsames Tor (Öffnung wie D-U9, der Portalblick passt) und Sockelpfosten neben den Stufen; dazu Steinkreis,
   Säulenstümpfe, Monolithen mit Windmauer, Obelisken mit Sandwehe oder Stufenpyramide mit Steinköpfen. Mauern aus dem Gestein der Gegend.
 - **Schnittstelle**: `portalShrinesNear`, `portalShrineByName`, `portalStonesNear`, `portalShrinePlan`. Der erste Blick auf einen fernen Ort rechnet
-  dessen Hydrologie (Sekunden); `Game::lookUpShrine` macht das im Job, der Partner des nächsten Schreins wird vorab geholt.
+  dessen Hydrologie (Sekunden); `Game::lookUpShrine` macht das im Job, der Partner des nächsten Schreins wird vorab geholt. Wer durch ein Tor
+  ankommt, erweckt den Zielschrein und steht auf dem, was dort liegt.
 - **Nebenbei**: Hohlwege graben sich nicht mehr in eingeebnete Plätze (`padShare`), vorher lag vor manchen Stufen ein 1,2 m tiefes Loch.
 - Ohne Planetenkarte sind die Chunks bitgleich. Werkzeug `tools/shrines.cpp` (Plan, Prüfung aller Orte, Kameraplätze), Szene `scenes/shrines.json`,
   Konsole `shrine plan`, `find portal_shrine`, `find portal_stone_place`.
