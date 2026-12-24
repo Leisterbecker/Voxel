@@ -17,7 +17,8 @@
     "//": "Materialgruppen (Namensmuster, * = beliebig): Staemme zum Klettern, Laub als Sitz- und Schlafplatz, Blueten fuer Bienen und Hummeln (D-C27).",
     "trunk": ["*_bark", "*_bark_*"],
     "foliage": ["*_leaves", "*_leaves_*", "*_needles", "*_needles_*"],
-    "flowers": ["flower_*", "heather", "heather_dark"]
+    "flowers": ["flower_*", "heather", "heather_dark"],
+    "anthill": ["anthill", "anthill_light"]
   },
 
   "biomes": {
@@ -1274,6 +1275,44 @@
           "considerations": [["daylight", [[0, 1], [0.5, 0.5], [0.6, 0.25]]]] },
         { "id": "flee", "type": "flee", "weight": 2.0, "duration": [1, 3], "gait": "fly",
           "considerations": [["threat", [[0, 0], [0.7, 0.1], [0.9, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "wood_ant", "label": "Rote Waldameise",
+      "//": "Ameisenvolk (D-C38): ein Schwarm am Boden. Der Haufen (Requisite, keine Voxel) steht auf einem sonnigen, ebenen Platz mit Baeumen in der Naehe; Arbeiterinnen laufen auf der Kuppel und auf 2-4 Ameisenstrassen, hinaus rechts, heim links, oft mit Nadel, Zweig oder Beute, und an Staemmen hinauf zu den Blattlaeusen. Aktiv von Maerz bis Oktober bei Tag und trocken, im Winter im Haufen. Wer zu nahe kommt, loest Alarm aus: Die Ameisen stroemen heraus, laufen schneller und spritzen Saeure (Hinterleib nach vorn). Baby = kleine Arbeiterinnen, Jung = frisch geschluepfte, helle Tiere; beide bleiben auf dem Haufen.",
+      "body": "ant", "locomotion": "swarm", "modelVoxel": 0.0005,
+      "collider": { "width": 0.005, "height": 0.003 },
+      "speeds": { "walk": 0.045, "turn": 8.0 },
+      "school": { "size": [28, 40], "fry": 0.5, "radius": 1.0, "height": [0, 0], "nest": "mound", "inNest": [10, 40],
+                  "trails": [2, 4], "trailLength": [4, 12], "drawDistance": 22 },
+      "habitat": { "biomes": { "taiga": 1.0, "forest": 0.8, "birch_forest": 0.8, "heath": 0.6, "primeval_taiga": 0.8, "primeval_forest": 0.5, "meadow": 0.15 },
+                   "edge": 2.0, "needsTrees": true },
+      "density": 0.35, "group": [1, 1], "homeRadius": 15,
+      "senses": { "alert": 3.0, "flee": 1.5, "hearing": 2.0, "nightVision": 0.3, "groupAlarm": 0.0, "heardAlarm": 0.0 },
+      "needs": { "hungerPerMinute": 0.05, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "female", "label": "Arbeiterin", "share": 1.0 } ],
+      "ages": {
+        "baby": { "label": "kleine Arbeiterin", "scale": 0.6, "chance": 0.5, "count": [1, 1] },
+        "juvenile": { "label": "frisch geschluepft", "scale": 0.95, "chance": 0.3, "count": [1, 1] }
+      },
+      "variants": 4,
+      "appearance": {
+        "//": "Arbeiterin 4-9 mm: Kopf und Bruststueck rostrot mit dunklen Flecken oben, Hinterleib glaenzend schwarzbraun, Beine braun; frisch geschluepft gelblich grau. Haufen aus Nadeln und Zweigen, oben frisches helles Material, Eingaenge dunkel.",
+        "scale": [0.9, 1.15], "red": "#a8462a", "dark": "#2a1a14", "gaster": "#1c1410", "leg": "#5a2e1e", "eye": "#0e0a08", "callow": "#c0a888",
+        "needle": "#8a5430", "twig": "#7a6650", "prey": "#6a9a3a",
+        "mound": ["#6e4428", "#7a4c2c", "#5e3a22"], "fresh": "#9a6c42", "hole": "#1a120a"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "forage", "type": "forage", "weight": 1.3, "duration": [60, 180],
+          "considerations": [["daylight", [[0, 0.1], [0.2, 0.3], [0.4, 1]]],
+                             ["season", [[0, 0], [0.17, 0], [0.24, 1], [0.76, 1], [0.84, 0], [1, 0]]],
+                             ["rain", [[0, 1], [0.15, 0.4], [0.35, 0]]]] },
+        { "id": "nest", "type": "rest", "weight": 1.0, "duration": [60, 240],
+          "considerations": [["daylight", [[0, 1], [0.3, 0.5], [0.4, 0.25]]]] },
+        { "id": "alarm", "type": "flee", "weight": 2.0, "duration": [10, 25],
+          "considerations": [["threat", [[0, 0], [0.5, 0.2], [0.8, 1]]]] }
       ]
     },
 

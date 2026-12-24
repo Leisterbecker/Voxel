@@ -63,6 +63,7 @@ CreatureSystem::CreatureSystem(const nlohmann::json& config, const MaterialRegis
     trunk_.assign(materials.count(), false);
     foliage_.assign(materials.count(), false);
     flower_.assign(materials.count(), false);
+    anthill_.assign(materials.count(), false);
     for (size_t m = 0; m < materials.count(); ++m) {
         const std::string& name = materials.get(static_cast<MaterialId>(m)).name;
         for (const auto& p : cfg_.trunkPatterns)
@@ -71,6 +72,8 @@ CreatureSystem::CreatureSystem(const nlohmann::json& config, const MaterialRegis
             if (matchPattern(p, name)) foliage_[m] = true;
         for (const auto& p : cfg_.flowerPatterns)
             if (matchPattern(p, name)) flower_[m] = true;
+        for (const auto& p : cfg_.anthillPatterns)
+            if (matchPattern(p, name)) anthill_[m] = true;
     }
     homeNear_.assign(cfg_.species.size(), std::vector<bool>(materials.count(), false));
     for (size_t si = 0; si < cfg_.species.size(); ++si)
@@ -523,6 +526,19 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
         pos = groupWater_ + dvec3(std::cos(around), 0, std::sin(around)) * ((topNest ? 0.28 : 0.13) * toV);
         pos.y = groupWater_.y;
     }
+    // Ant colonies (D-C38): one anthill per group, on a sunny spot nearby; no place, no colony.
+    const bool mound = sp.locomotor == Locomotor::Swarm && sp.school.nest == "mound";
+    if (mound) {
+        if (moundGroup_ != group) {
+            moundGroup_ = group;
+            std::vector<dvec3> taken; // mounds of other colonies: one colony per hill
+            for (auto [oe, oc, os] : reg.view<Creature, School>().each())
+                if (oc.group != group && cfg_.species[oc.species].school.nest == "mound") taken.push_back(oc.home);
+            groupHasMound_ = loaded(ctx, pos) && findMound(ctx, pos, group, taken, groupMound_, groupHill_);
+        }
+        if (!groupHasMound_) return entt::null;
+        pos = groupMound_;
+    }
 
     const entt::entity e = reg.create();
     auto& tr = reg.emplace<Transform>(e);
@@ -573,7 +589,41 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
         tr.position = dvec3(p.x, m.water.y - sp.draft * sp.ageScale(c.age) * toV, p.z);
         m.lastPos = tr.position;
     }
-    if (sp.locomotor == Locomotor::Swarm) {
+    if (mound) {
+        // An ant colony (D-C38): the creature sits at the mound; members inside, on the dome and on the roads.
+        auto& s = reg.emplace<School>(e);
+        Rng rng(hashCombine(seed, 0xA27));
+        c.home = pos;
+        m.hasNest = true;
+        m.nest = pos;
+        s.voxelMound = groupHill_.x > 0; // a worldgen anthill: no prop
+        const int hill = anthillModel(si, pos);
+        s.moundR = s.voxelMound ? groupHill_.x : hill >= 0 ? models_[si][hill].propSize.x : 0.7f;
+        s.moundH = s.voxelMound ? groupHill_.y : hill >= 0 ? models_[si][hill].propSize.y : 0.6f;
+        moundSurface(ctx, pos, s);
+        if (age == Age::Adult) buildTrails(ctx, sp, pos, group, s);
+        const int n = std::clamp(static_cast<int>(static_cast<float>(rng.rangeInt(sp.school.size.x, sp.school.size.y)) * (age == Age::Baby ? sp.school.fry : 1.0f)), 1, 40);
+        for (int i = 0; i < n; ++i) {
+            SchoolFish f;
+            f.size = rng.range(0.8f, 1.2f); // workers differ a lot in size
+            f.phase = rng.range(0.0f, 6.28f);
+            f.slot.x = rng.range(0.0f, 6.28f); // heading on the dome
+            f.along = std::sqrt(rng.uniform()) * s.moundR * 0.8f;
+            f.angle = rng.range(0.0f, 6.28f);
+            f.pos = pos + dvec3(std::cos(f.angle) * f.along, s.moundH * (1.0f - f.along / s.moundR), std::sin(f.angle) * f.along) * toV; // placed properly in the first frame
+            f.stay = rng.range(0.0f, 20.0f);
+            if (!s.trails.empty() && rng.chance(0.55f)) { // already on the roads, spread out
+                f.task = SchoolFish::Task::OnTrail;
+                f.trail = rng.rangeInt(0, static_cast<int>(s.trails.size()) - 1);
+                f.along = rng.uniform() * static_cast<float>((s.trails[static_cast<size_t>(f.trail)].pts.size() - 1) * 0.25);
+                f.back = rng.chance(0.5f);
+                f.load = f.back && rng.chance(0.6f);
+                f.stay = 0;
+                f.pos = s.trails[static_cast<size_t>(f.trail)].pts[static_cast<size_t>(f.along / 0.25f)];
+            } else if (rng.chance(0.3f)) f.task = SchoolFish::Task::InNest;
+            s.fish.push_back(f);
+        }
+    } else if (sp.locomotor == Locomotor::Swarm) {
         // A swarm in the air (D-C26): members around a center at its height above the ground.
         auto& s = reg.emplace<School>(e);
         Rng rng(hashCombine(seed, 0xB47));
@@ -740,7 +790,7 @@ void CreatureSystem::sense(entt::registry& reg, const CreatureContext& ctx, entt
         const dvec3 dir = head - eye;
         const double len = glm::length(dir);
         bool visible = true;
-        if (len > 1.0) {
+        if (len > 1.0 && sp.school.nest != "mound") { // ants feel the steps through the ground (D-C38)
             const auto hit = ctx.world->raycast(eye, dir / len, len - 2.0);
             visible = !hit.has_value();
         }
@@ -1299,7 +1349,22 @@ std::string CreatureSystem::describe(entt::registry& reg, entt::entity e) const 
     if (m.chew > 0) hunt += " frisst Fisch";
     if (m.sliding) hunt += " rutscht";
     if (b.leaping) hunt += " springt";
-    if (const auto* s = reg.try_get<School>(e))
+    if (const auto* s = reg.try_get<School>(e); s && sp.school.nest == "mound") { // ant colony (D-C38)
+        int in = 0, dome = 0, road = 0, loads = 0, climbing = 0;
+        for (const SchoolFish& f : s->fish) {
+            if (f.task == SchoolFish::Task::InNest) ++in;
+            else if (f.task == SchoolFish::Task::OnTrail) {
+                ++road;
+                loads += f.load;
+                climbing += f.trail >= 0 && static_cast<size_t>(f.along / 0.25f) >= s->trails[static_cast<size_t>(f.trail)].climb;
+            } else ++dome;
+        }
+        std::string lens;
+        for (const auto& t : s->trails) lens += std::format("{}{:.1f}{}", lens.empty() ? "" : "/", (t.pts.size() - 1) * 0.25, t.climb != SIZE_MAX ? "B" : "");
+        hunt += std::format(" Volk {} Tiere: {} im Haufen, {} auf der Kuppel, {} auf Strassen ({} mit Last, {} am Stamm); {}Haufen {:.2f}x{:.2f} m bei ({:.1f}, {:.1f}), Strassen {} m",
+                            s->fish.size(), in, dome, road, loads, climbing, s->voxelMound ? "Voxel-" : "", s->moundR * 2, s->moundH, c.home.x * voxelSize_, c.home.z * voxelSize_,
+                            lens.empty() ? "-" : lens);
+    } else if (const auto* s = reg.try_get<School>(e))
         hunt += sp.locomotor == Locomotor::Swarm ? std::format(" Schwarm {} Tiere, {:.1f} m hoch", s->fish.size(), s->depth)
                                                  : std::format(" Schwarm {} {}, {:.1f} m tief", s->fish.size(), sp.sea ? "Tiere" : "Fische", s->depth);
     return std::format("{} ({}) {} [{}] Gefahr {:.2f} Alarm {:.2f} Hunger {:.2f} Muede {:.2f} {:.1f} m/s{}{}", sp.label, model(c).label, act,
@@ -1405,6 +1470,22 @@ int CreatureSystem::renderVariant(int species, int model) {
     return -1;
 }
 
+// Props at a nest site, chosen by position: stork nests by the hash `h`, anthills by the mound (D-C38).
+int CreatureSystem::nestModel(int species, u64 h) const {
+    std::vector<int> kinds;
+    for (int mi = 0; mi < static_cast<int>(models_[species].size()); ++mi)
+        if (models_[species][mi].prop == "nest") kinds.push_back(mi);
+    return kinds.empty() ? -1 : kinds[h % kinds.size()];
+}
+
+int CreatureSystem::anthillModel(int species, dvec3 at) const {
+    std::vector<int> kinds;
+    for (int mi = 0; mi < static_cast<int>(models_[species].size()); ++mi)
+        if (models_[species][mi].prop == "anthill") kinds.push_back(mi);
+    const u64 h = hashCombine(static_cast<u64>(static_cast<i64>(at.x)) * 0x9E37ull, static_cast<u64>(static_cast<i64>(at.z)));
+    return kinds.empty() ? -1 : kinds[h % kinds.size()];
+}
+
 void CreatureSystem::renderInstances(entt::registry& reg, dvec3 camera, double maxDistance, std::vector<VoxelInstance>& out) {
     out.clear();
     if (!registerModel_) return;
@@ -1425,11 +1506,16 @@ void CreatureSystem::renderInstances(entt::registry& reg, dvec3 camera, double m
         if (const auto* school = reg.try_get<School>(e)) {
             // A school (D-C25): every fish with its own tail beat, turn and tilt.
             const float toWorld = m.voxel / voxelSize_;
+            const SpeciesDef& ssp = cfg_.species[c.species];
+            if (ssp.school.drawDistance > 0 && d > ssp.school.drawDistance) continue; // tiny (ants): only close by
+            const auto& brain = reg.get<Brain>(e);
+            const bool alarm = brain.action >= 0 && ssp.actions[brain.action].type == ActionType::Flee;
             for (size_t k = 0; k < school->fish.size() && out.size() + m.parts.size() <= 1024; ++k) {
                 const SchoolFish& f = school->fish[k];
                 if (f.task == SchoolFish::Task::InNest) continue; // inside the nest (D-C27)
                 AnimState an;
-                an.pose = PoseKind::Swim;
+                an.pose = alarm && ssp.body == "ant" ? PoseKind::Alert : PoseKind::Swim;
+                an.gaitAmount = f.load ? 1.0f : 0.0f; // ants carrying (D-C38)
                 an.phase = f.phase;
                 an.speed = glm::length(f.vel);
                 an.bodyPitch = f.pitch;
@@ -1511,22 +1597,20 @@ void CreatureSystem::renderInstances(entt::registry& reg, dvec3 camera, double m
             out.push_back(vi);
         }
     }
-    // Stork nests (D-C36): once per pair, on its top, whether the storks are at home or not.
+    // Stork nests (D-C36): once per pair, on its top, whether the storks are at home or not; anthills (D-C38) the same.
     std::vector<dvec3> nests;
     for (auto [e, c, m] : reg.view<Creature, Motion>().each()) {
         if (!m.hasNest || std::find(nests.begin(), nests.end(), m.nest) != nests.end()) continue;
         nests.push_back(m.nest);
         if (glm::length(m.nest - camera) * voxelSize_ > maxDistance + 20.0) continue;
         const u64 h = hashCombine(static_cast<u64>(static_cast<i64>(m.nest.x)) * 73856093ull, static_cast<u64>(static_cast<i64>(m.nest.z)));
-        std::vector<int> kinds;
-        for (int mi = 0; mi < static_cast<int>(models_[c.species].size()); ++mi)
-            if (models_[c.species][mi].prop == "nest") kinds.push_back(mi);
-        if (kinds.empty()) continue;
-        const int mi = kinds[h % kinds.size()];
-        if (renderVariant(c.species, mi) != mi) continue;
+        const bool hill = cfg_.species[c.species].school.nest == "mound"; // anthills (D-C38)
+        if (const auto* sc = reg.try_get<School>(e); hill && sc && sc->voxelMound) continue; // the world's own anthill
+        const int mi = hill ? anthillModel(c.species, m.nest) : nestModel(c.species, h);
+        if (mi < 0 || renderVariant(c.species, mi) != mi) continue;
         VoxelInstance vi;
         vi.model = static_cast<u32>(partIds_[c.species][mi][0]);
-        vi.pos = m.nest + dvec3(0, 0.09 / voxelSize_, 0); // the cup floor lies 9 cm under the anchor
+        vi.pos = m.nest + dvec3(0, hill ? 0.0 : 0.09 / voxelSize_, 0); // the stork's cup floor lies 9 cm under the anchor
         vi.rot = glm::angleAxis(static_cast<float>(h % 628) * 0.01f, vec3(0, 1, 0));
         vi.scale = models_[c.species][mi].voxel / voxelSize_;
         vi.id = 0x80000000u | static_cast<u32>((h ^ 0x5707) & 0x7FFFFFFFu);

@@ -2640,6 +2640,122 @@ void buildBee(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Red wood ant (Formica rufa, D-C38): worker 4-9 mm, head and mesosoma rust red with dark patches on top of the head
+// and the front of the thorax, a scale-like petiole, gaster black-brown and glossy. Parts: "body" (mesosoma, root),
+// "head" (mandibles, elbowed antennae), "gaster", "legs_l", "legs_r" (three legs each, swung as one in the gait) and
+// "load" (a pine needle, a twig or a green caterpillar in the mandibles, scaled to 0 when not carrying).
+// Babies are small workers (minors), juveniles freshly hatched callows, paler and greyish.
+// ---------------------------------------------------------------------------------------------------------------
+void buildAnt(Draft& d, const SpeciesDef& sp, Rng& rng, bool /*male*/, Age age, u64 seed) {
+    (void)seed;
+    const auto& a = sp.appearance;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age);
+    Palette& pal = d.m.palette;
+    const float pale = age == Age::Juvenile ? 0.5f : 0.0f; // callows: the cuticle is still soft and light
+    const vec3 callow = pickColor(a, "callow", rng, 0.04f, "#b8a080");
+    auto col = [&](const char* key, float jitter, float var) { return pal.add(glm::mix(pickColor(a, key, rng, jitter), callow, pale), var); };
+    const u16 red = col("red", 0.06f, 0.06f), dark = col("dark", 0.04f, 0.05f), gaster = col("gaster", 0.04f, 0.04f);
+    const u16 leg = col("leg", 0.05f, 0.05f), eye = pal.add(pickColor(a, "eye", rng, 0.02f), 0.02f);
+    // Load: needle (red-brown), twig (grey-brown) or prey (green), one per variant.
+    const char* loads[] = {"needle", "twig", "prey"};
+    const int loadKind = rng.rangeInt(0, 2);
+    const u16 load = pal.add(pickColor(a, loads[loadKind], rng, 0.08f), 0.08f);
+    const vec3 lo(-0.004f, -0.0008f, -0.0036f), hi(0.004f, 0.0028f, 0.0036f);
+    {   // Mesosoma: a narrow hump, dark on the front top; the petiole scale behind it.
+        Sculpt b(sp.modelVoxel, s, lo, hi);
+        b.capsule(vec3(0, 0.0012f, -0.0012f), vec3(0, 0.0010f, 0.0005f), 0.00048f, 0.00036f, [&](vec3 p) -> u16 {
+            return p.y > 0.0014f && p.z < -0.0006f ? dark : red;
+        });
+        b.ellipsoid(vec3(0, 0.0012f, 0.0010f), vec3(0.00028f, 0.00045f, 0.00016f), solid(red));
+        d.add("body", b.build(), -1, vec3(0));
+    }
+    {   // Head with eyes, mandibles and elbowed antennae; pivot at the neck.
+        Sculpt h(sp.modelVoxel, s, lo, hi);
+        const vec3 hc(0, 0.0002f, -0.0007f);
+        h.ellipsoid(hc, vec3(0.00068f, 0.00058f, 0.00064f), [&](vec3 p) -> u16 { return p.y > hc.y + 0.00025f ? dark : red; });
+        for (int side = -1; side <= 1; side += 2) {
+            const float x = static_cast<float>(side);
+            h.sphere(hc + vec3(0.00058f * x, 0.00012f, 0.0001f), 0.00018f, solid(eye), false);
+            h.capsule(hc + vec3(0.0002f * x, -0.0002f, -0.0005f), hc + vec3(0.00008f * x, -0.00022f, -0.0009f), 0.00014f, 0.0001f, solid(dark));
+            const vec3 root = hc + vec3(0.00025f * x, 0.0004f, -0.00045f), elbow = root + vec3(0.0004f * x, 0.0005f, 0.0001f);
+            h.capsule(root, elbow, 0.0001f, 0.0001f, solid(red));
+            h.capsule(elbow, elbow + vec3(0.0003f * x, -0.0002f, -0.0012f), 0.0001f, 0.00012f, solid(dark));
+        }
+        d.add("head", h.build(), 0, vec3(0, 0.001f, -0.0017f) * s);
+    }
+    {   // Gaster: glossy dark oval behind the petiole; pivot at the waist.
+        Sculpt g(sp.modelVoxel, s, lo, hi);
+        g.ellipsoid(vec3(0, 0.0001f, 0.0013f), vec3(0.00085f, 0.00075f, 0.0012f), solid(gaster));
+        d.add("gaster", g.build(), 0, vec3(0, 0.0011f, 0.0012f) * s);
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        // Three legs: up from the thorax to the knee, down and outwards to the foot (y = 0 at the ground).
+        const float x = static_cast<float>(side);
+        Sculpt l(sp.modelVoxel, s, lo, hi);
+        for (int k = 0; k < 3; ++k) {
+            const float z = -0.0008f + 0.0007f * static_cast<float>(k);
+            const vec3 hip(0.0001f * x, 0, z), knee(0.0012f * x, 0.0005f, z + (k - 1) * 0.0005f), foot(0.0024f * x, -0.0008f, z + (k - 1) * 0.0014f);
+            l.capsule(hip, knee, 0.00014f, 0.00012f, solid(leg));
+            l.capsule(knee, foot, 0.00012f, 0.0001f, solid(leg));
+        }
+        d.add(side < 0 ? "legs_l" : "legs_r", l.build(), 0, vec3(0.0003f * x, 0.0008f, 0) * s);
+    }
+    {   // Load in the mandibles, crosswise (a needle is longer than the ant).
+        Sculpt l(sp.modelVoxel, s, vec3(-0.007f, -0.001f, -0.002f), vec3(0.007f, 0.001f, 0.002f));
+        if (loadKind == 2) l.ellipsoid(vec3(0), vec3(0.0018f, 0.0005f, 0.0005f), solid(load));
+        else l.capsule(vec3(-0.0055f, 0.0002f, 0.0003f), vec3(0.0055f, -0.0002f, -0.0003f), 0.00012f, 0.0001f, solid(load));
+        d.add("load", l.build(), 1, vec3(0, -0.0002f, -0.0019f) * s);
+    }
+    d.m.label = age == Age::Baby ? "kleine Arbeiterin" : age == Age::Juvenile ? "frisch geschluepft" : "Arbeiterin";
+}
+
+// Anthill of the red wood ant (D-C38): a dome of needles and twigs, 0.4-1.1 m high and 1.1-1.8 m wide, on a skirt that
+// reaches into the ground (slopes), a ring of litter around its foot, entrances near the top, fresh lighter material on
+// top. The surface follows `anthillHeight`, so the ants walk on it; `propSize` carries radius and height.
+void buildAnthill(Draft& d, const SpeciesDef& sp, Rng& rng, u64 seed) {
+    const auto& a = sp.appearance;
+    constexpr float VOXEL = 0.04f;
+    Palette& pal = d.m.palette;
+    u16 needles[3];
+    for (u16& c : needles) c = pal.add(pickColor(a, "mound", rng, 0.1f, "#6e4428"), 0.12f);
+    const u16 dark = pal.add(pickColor(a, "mound", rng, 0.06f, "#6e4428") * 0.5f, 0.1f);
+    const u16 fresh = pal.add(pickColor(a, "fresh", rng, 0.08f, "#9a6a40"), 0.1f);
+    const u16 twig = pal.add(pickColor(a, "twig", rng, 0.08f, "#6a5a48"), 0.08f);
+    const u16 hole = pal.add(pickColor(a, "hole", rng, 0.03f, "#1a120a"), 0.03f);
+    const float R = rng.range(0.55f, 0.9f), H = std::clamp(R * rng.range(0.75f, 1.2f), 0.4f, 1.1f);
+    Sculpt n(VOXEL, 1.0f, vec3(-1.13f, -0.35f, -1.13f), vec3(1.13f, H + 0.06f, 1.13f));
+    n.fill(vec3(-R * 1.25f, -0.33f, -R * 1.25f), vec3(R * 1.25f, H + 0.05f, R * 1.25f), [&](vec3 p) -> u16 {
+        const float r = std::sqrt(p.x * p.x + p.z * p.z);
+        if (r > R * 1.25f || (p.y < 0.0f && r > R * 1.02f)) return u16(0);
+        const float top = anthillHeight(r, R, H) + 0.03f * valueNoise3(p * 9.0f, seed);
+        if (p.y > top) return u16(0);
+        const float depth = top - p.y;
+        const u64 cell = hash3(static_cast<i64>(std::floor(p.x * 12)), static_cast<i64>(std::floor(p.y * 12)), static_cast<i64>(std::floor(p.z * 12)), seed);
+        if (depth < 0.06f && r < R * 0.55f && hashToFloat(cell) < 0.05f) return hole; // entrances
+        if (depth < 0.06f && p.y > H * 0.6f) return valueNoise3(p * 11.0f, seed ^ 7) > 0.1f ? fresh : needles[cell % 3];
+        return valueNoise3(p * 16.0f, seed) > 0.35f ? dark : needles[cell % 3];
+    });
+    for (int k = 0; k < 40; ++k) { // twigs lying on the surface
+        const float ang = rng.uniform() * 6.283f, r0 = R * rng.range(0.1f, 1.05f), dirA = ang + rng.range(0.9f, 2.2f);
+        const vec3 at(std::cos(ang) * r0, anthillHeight(r0, R, H) - 0.01f, std::sin(ang) * r0);
+        const vec3 dir(std::cos(dirA), 0, std::sin(dirA));
+        const float len = rng.range(0.08f, 0.22f);
+        vec3 p0 = at - dir * len * 0.5f, p1 = at + dir * len * 0.5f;
+        p0.y = anthillHeight(std::sqrt(p0.x * p0.x + p0.z * p0.z), R, H);
+        p1.y = anthillHeight(std::sqrt(p1.x * p1.x + p1.z * p1.z), R, H);
+        p0 = glm::clamp(p0, vec3(-1.1f, -0.3f, -1.1f), vec3(1.1f, H + 0.04f, 1.1f));
+        p1 = glm::clamp(p1, vec3(-1.1f, -0.3f, -1.1f), vec3(1.1f, H + 0.04f, 1.1f));
+        n.capsule(p0, p1, 0.018f, 0.014f, solid(twig), false);
+    }
+    d.add("body", n.build(), -1, vec3(0));
+    d.m.voxel = VOXEL;
+    d.m.prop = "anthill";
+    d.m.label = "Ameisenhaufen";
+    d.m.propSize = vec2(R, H);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Butterflies (D-C28): slim dark body with antennae, each side one flat wing part (fore and hind wing) with the pattern
 // of `appearance.pattern`: "brimstone" (leaf-shaped, sulphur yellow males, pale green-white females, an orange dot per
 // wing) or "peacock" (red-brown with a big blue-yellow-black eye on each wing, dark edge). Babies are caterpillars
@@ -3518,6 +3634,7 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
         else if (sp.body == "firefly") buildFirefly(d, sp, rng, male, age, vs);
         else if (sp.body == "bee" || sp.body == "bumblebee") buildBee(d, sp, rng, male, age, vs);
         else if (sp.body == "butterfly") buildButterfly(d, sp, rng, male, age, vs);
+        else if (sp.body == "ant") buildAnt(d, sp, rng, male, age, vs);
         else if (sp.body == "cetacean" || sp.body == "shark") buildCetacean(d, sp, rng, male, age, vs);
         else if (sp.body == "octopus") buildOctopus(d, sp, rng, male, age, vs);
         else if (sp.body == "squid") buildSquid(d, sp, rng, male, age, vs);
@@ -3589,6 +3706,15 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
             const u64 vs = hashCombine(hashCombine(base, 0x5707), static_cast<u64>(v));
             Rng rng(vs);
             buildStorkNest(d, sp, rng, vs);
+            finish(d, sp);
+            out.push_back(std::move(d.m));
+        }
+    if (sp.school.nest == "mound") // anthills (D-C38), placed with the colony
+        for (int v = 0; v < 3; ++v) {
+            Draft d;
+            const u64 vs = hashCombine(hashCombine(base, 0xA27), static_cast<u64>(v));
+            Rng rng(vs);
+            buildAnthill(d, sp, rng, vs);
             finish(d, sp);
             out.push_back(std::move(d.m));
         }
@@ -4249,6 +4375,19 @@ void poseBee(const CreatureModel& m, const AnimState& an, std::vector<PartPose>&
     if (const int b = m.find("body"); b >= 0) p[static_cast<size_t>(b)].r = rx(an.bodyPitch);
 }
 
+void poseAnt(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
+    // Walking: each side's three legs swing as one, the sides against each other; antennae feel ahead, the gaster bobs.
+    // Alarm (Alert): gaster bent forward under the body (spraying formic acid), head up. gaitAmount > 0.5: carrying.
+    const bool walks = an.speed > 0.004f, alarm = an.pose == PoseKind::Alert;
+    const float sw = walks ? 0.35f * std::sin(an.phase) : 0.0f, lift = walks ? 0.12f * std::cos(an.phase) : 0.0f;
+    if (const int l = m.find("legs_l"); l >= 0) p[static_cast<size_t>(l)].r = ry(sw) * rz(-lift);
+    if (const int r = m.find("legs_r"); r >= 0) p[static_cast<size_t>(r)].r = ry(sw) * rz(-lift);
+    if (const int h = m.find("head"); h >= 0) p[static_cast<size_t>(h)].r = rx(alarm ? 0.35f : 0.0f) * ry(0.18f * std::sin(an.phase * 0.31f + an.time));
+    if (const int g = m.find("gaster"); g >= 0) p[static_cast<size_t>(g)].r = rx(alarm ? -0.9f : 0.06f * std::sin(an.phase * 0.5f));
+    if (const int c = m.find("load"); c >= 0) p[static_cast<size_t>(c)].scale = vec3(an.gaitAmount > 0.5f ? 1.0f : 0.0f);
+    if (const int b = m.find("body"); b >= 0) p[static_cast<size_t>(b)].r = rx(an.bodyPitch);
+}
+
 void poseButterfly(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
     // Flying: slow, wide beats. Sitting: wings slowly open (basking) and close upright over the back.
     float up;
@@ -4576,6 +4715,7 @@ void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& 
     else if (sp.body == "firefly") poseFirefly(m, an, p);
     else if (sp.body == "bee" || sp.body == "bumblebee") poseBee(m, an, p);
     else if (sp.body == "butterfly") poseButterfly(m, an, p);
+    else if (sp.body == "ant") poseAnt(m, an, p);
     else if (sp.body == "cetacean" || sp.body == "shark") poseCetacean(m, an, p);
     else if (sp.body == "octopus") poseOctopus(m, an, p);
     else if (sp.body == "squid") poseSquid(m, an, p);
