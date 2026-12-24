@@ -252,25 +252,25 @@ Tiertest „Rudeljagd: n Risse, m losgerissen“; `--creatures grey_wolf:4:adult
 `cetacean` (`appearance.kind`: `porpoise`, `dolphin`, `humpback`, `length` in m) besteht aus Vorderkörper, Schwanzstiel, Fluke, Flippern und beim
 Buckelwal dem Blas, der beim Auftauchen wächst (`AnimState::time`); die Fluke schlägt auf und ab. Jedes Teil darf höchstens 64 Voxel je Achse
 haben (`Renderer::MAX_MODEL_SIZE`); das Laden bricht sonst mit dem Teilnamen ab. Kälber (`follows`) schwimmen neben der Mutter.
-Tiertest: `--creature-test 90 --pos 18000,1,-2500 --fly --creatures harbour_porpoise:2,bottlenose_dolphin:2,humpback_whale:2` meldet
+Tiertest: `--creature-test 90 --pos 17000,1,9000 --fly --creatures harbour_porpoise:2,bottlenose_dolphin:2,humpback_whale:2` meldet
 „Meeressaeuger: n aufgetaucht, m Spruenge“.
 Große Wale und Haie (D-C31): Das Modell (`cetacean` für Wale, `shark` für Haie, `appearance.kind`: `blue`, `fin`, `sperm`, `orca`, `basking`,
 `white`, `blueshark`; `girth` = Radius/Länge) baut den Rumpf als Kette (`body`, `rear`, `rear2`, `rear3`), so viele Glieder, wie die 64-Voxel-Grenze
 bei der gewählten `modelVoxel` verlangt; eine Welle läuft zum Schwanz (Wale auf und ab, Haie seitlich mit aufrechter Schwanzflosse `caudal`).
 Haie atmen nicht (`breathe` fehlt); der Riesenhai schwimmt 0,5–0,9 m tief, sodass die Rückenflosse herausragt. Testort im tiefen Meer:
-`--pos 22000,1,-2500` (33 m).
+`--pos 19000,1,8000` (38 m).
 Grund, Tiefe, Fabelwesen (D-C32): `school.bottom` misst `depth` vom Meeresgrund aus; die Ruhe versteckt Grundbewohner in einer Spalte (Krake).
 Eigene Modelle `octopus` (acht Arme in vier Teilen), `squid` (Mantel voran, Arme, zwei Fangarme in je zwei Teilen), `serpent` (Kopf und sieben
 Glieder; seitliche Welle, beim Auftauchen Buckel aus `AnimState::time`). Der Urhai ist ein Hai mit `kind` `megalodon`. Im Tiertest im tiefen Meer
 sinkt der Spieler auf den Grund: mit kleinem Gitter liegt die Oberfläche dann außerhalb der geladenen Box, also ein hohes Gitter nehmen
 (`{"world":{"levels":3,"grid":[16,20,16]}}`).
 Warmes und kaltes Wasser (D-C33): `habitat.seaTemp` [min, max] °C begrenzt Meeresarten auf die mittlere Meerestemperatur
-(`WorldGenerator::seaTemperature`); Mantas und Leuchtquallen leben im warmen Meer (Saumriff `--pos 337300,1,630264`), die Haarqualle im kühlen.
+(`WorldGenerator::seaTemperature`); Mantas und Leuchtquallen leben im warmen Meer (Saumriff `--pos 316500,1,592500`), die Haarqualle im kühlen.
 Modelle `manta` (Rumpfscheibe, zwei Flügel, Schwanz) und `jelly` (`kind`: `moon`, `lionsmane`, `mauve`; `bellSize`, `tentacles` in m; Schirm
 pulsiert, bleibt aufrecht).
 Robben (D-C34) sind Schwimmer wie der Fischotter (`"swim"`, `"locomotion": "swimmer"`), aber ohne Bau: Ihr Liegeplatz ist der Ansiedlungspunkt am
 Ufer (`Creature::home`), Ruhen und Leerlauf finden dort statt, Aktionen mit `"water": true` im Meer. Modell `seal` (`kind` `harbour`/`grey`) mit Posen
-für Schwimmen (Hinterflossen seitlich), Robben an Land, Sichern und Bananenhaltung. Test: `--creature-test 150 --pos 8850,30,760 --creatures
+für Schwimmen (Hinterflossen seitlich), Robben an Land, Sichern und Bananenhaltung. Test: `--creature-test 150 --pos 14600,12,8950 --creatures
 harbour_seal:4,grey_seal:3`.
 Tintenfische (D-C35): Modell `cuttle` (Mantel, Flossensäume `fin_l`/`fin_r` mit Wellenbewegung, Arme), Kalmar mit dem Modell `squid` des
 Riesenkalmars, dessen Maße jetzt alle relativ zur Mantellänge sind (`mantle`, `arms`, `tentacles`).

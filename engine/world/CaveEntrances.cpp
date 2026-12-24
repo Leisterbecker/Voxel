@@ -74,7 +74,9 @@ CaveEntrance WorldGenerator::buildEntrance(i64 cellX, i64 cellZ) const {
         options.push_back({T::Mine, entranceWeights_[3]});
     } else if (slope < 0.25f && !nearSea) {
         options.push_back({T::Sinkhole, entranceWeights_[1]});
-        if (oldTreeStructure_ >= 0) options.push_back({T::Roots, entranceWeights_[2]});
+        // An old oak needs a climate for it: none on firn, in the tundra, in the krummholz belt or in badlands (D-G38).
+        const bool bare = planet_ && (c.biome == nivalBiome_ || c.biome == alpineBiome_ || c.biome == subalpineBiome_ || surface_[c.biome].ownRock);
+        if (oldTreeStructure_ >= 0 && !bare) options.push_back({T::Roots, entranceWeights_[2]});
     }
     float total = 0;
     for (auto& o : options) total += o.second;

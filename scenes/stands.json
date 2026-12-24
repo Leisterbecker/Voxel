@@ -3,13 +3,13 @@
   "size": [960, 540],
   "defaults": { "hour": 11, "debugView": 0 },
   "shots": [
-    { "name": "uralte_eiche", "pos": [-389, 265.9, -1855], "look": [0.0, 14.0] },
-    { "name": "uralte_eiche_krumm", "pos": [-515, 270.7, -1610], "look": [0.0, 14.0] },
-    { "name": "urwald_buche", "pos": [-1528.1, 287.4, -692.5], "look": [20.0, 4.0] },
-    { "name": "urwald_lichtung", "pos": [-1572, 295.6, -690], "look": [0.0, 12.0] },
-    { "name": "urwald_oben", "pos": [-1558, 328.4, -560], "look": [0.0, -20.0] },
-    { "name": "nadelurwald", "pos": [-16, 251.1, -1150], "look": [20.0, 2.0] },
-    { "name": "nadelurwald_oben", "pos": [-16, 289.2, -1040], "look": [0.0, -18.0] },
-    { "name": "mosaik_oben", "pos": [-2300, 390.8, 6500], "look": [20.0, -18.0] }
+    { "name": "uralte_eiche", "pos": [-211.0, 322.1, -80.0], "look": [0, 14] },
+    { "name": "uralte_eiche_krumm", "pos": [-523.0, 334.9, 215.0], "look": [0, 14] },
+    { "name": "urwald_buche", "pos": [32.0, 399.8, 1200.0], "look": [20, 4] },
+    { "name": "urwald_lichtung", "pos": [60.0, 396.1, 1240.0], "look": [-40, 8] },
+    { "name": "urwald_oben", "pos": [32.0, 437.8, 1310.0], "look": [0, -20] },
+    { "name": "nadelurwald", "pos": [-104.0, 320.4, -304.0], "look": [20, 2] },
+    { "name": "nadelurwald_oben", "pos": [-104.0, 356.2, -200.0], "look": [0, -18] },
+    { "name": "mosaik_oben", "pos": [-300.0, 463.9, -3000.0], "look": [20, -18] }
   ]
 }

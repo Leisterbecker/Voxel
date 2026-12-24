@@ -2,14 +2,14 @@
   "//": "Portalblick (D-R24), Reif und Flocken bei Zielen im Frost (D-R25), Ziel als Voxel (D-R26): Platzhalter-Schrein im Dorf mit verschiedenen Zielen, Warp, Blick zurueck aus dem Norden.",
   "size": [960, 540],
   "shots": [
-    {"name": "schnee", "pos": [-208.7, 259.6, -1805.4], "look": [0, 6], "hour": 10, "commands": ["weather clear", "cam -208.7 261.5 -1803.8 0 0", "waitload", "shrine test", "waitframes 5", "cam -208.7 259.6 -1805.4 0 6", "waitload"]},
-    {"name": "nacht", "pos": [-208.7, 259.6, -1805.4], "look": [0, 6], "hour": 22, "commands": ["waitload"]},
-    {"name": "wald", "pos": [-208.7, 259.6, -1805.4], "look": [0, 8], "hour": 10, "commands": ["portal 8640.1 6.5 894.5 110", "waitframes 4", "waitload"]},
-    {"name": "see", "pos": [-208.7, 259.6, -1806.6], "look": [0, 0], "hour": 10, "commands": ["portal 3451.6 172.4 -141.4 23", "waitframes 4", "waitload"]},
-    {"name": "berge", "pos": [-208.7, 259.6, -1805.4], "look": [0, 14], "hour": 10, "commands": ["portal -5950 919.8 16480 -20", "waitframes 4", "waitload"]},
-    {"name": "hoehle", "pos": [-208.7, 259.6, -1805.4], "look": [0, 6], "hour": 10, "commands": ["portal 115 -14 -57 0", "waitframes 4", "waitload"]},
-    {"name": "warp", "pos": [-208.7, 259.6, -1805.4], "look": [0, 6], "hour": 10, "commands": ["portal off", "set renderer.portalWarp 0.6"]},
-    {"name": "norden", "pos": [-370209, 1403.2, -151805.4], "look": [0, 4], "hour": 10, "commands": ["set renderer.portalWarp -1", "waitload"]},
-    {"name": "tangfurt", "pos": [395731.0, -11.0, -40770.0], "look": [90, 6], "hour": 12, "commands": ["portal -208.7 258.9 -1808 180", "waitframes 4", "waitload"]}
+    {"name": "schnee", "pos": [-635.5, 349.3, -1361.5], "look": [20, 6], "hour": 10, "commands": ["weather clear", "cam -636.0 350.9 -1360.0 20 0", "waitload", "shrine test", "waitframes 5", "cam -635.5 349.3 -1361.5 20 6", "waitload"]},
+    {"name": "nacht", "pos": [-635.5, 349.3, -1361.5], "look": [20, 6], "hour": 22, "commands": ["waitload"]},
+    {"name": "wald", "pos": [-635.5, 349.3, -1361.5], "look": [20, 8], "hour": 10, "commands": ["portal 14500 14 9000 110", "waitframes 4", "waitload"]},
+    {"name": "see", "pos": [-635.0, 349.3, -1362.6], "look": [20, 0], "hour": 10, "commands": ["portal 1997 307.1 -2543 23", "waitframes 4", "waitload"]},
+    {"name": "berge", "pos": [-635.5, 349.3, -1361.5], "look": [20, 14], "hour": 10, "commands": ["portal -36140 521.4 -28900 -90", "waitframes 4", "waitload"]},
+    {"name": "hoehle", "pos": [-635.5, 349.3, -1361.5], "look": [20, 6], "hour": 10, "commands": ["portal 115.05 -14.8 -54.95 0", "waitframes 4", "waitload"]},
+    {"name": "warp", "pos": [-635.5, 349.3, -1361.5], "look": [20, 6], "hour": 10, "commands": ["portal off", "set renderer.portalWarp 0.6"]},
+    {"name": "norden", "pos": [-634, 935.0, -411361.4], "look": [0, 4], "hour": 10, "commands": ["set renderer.portalWarp -1", "waitload"]},
+    {"name": "gezeitenbank", "pos": [26123, -13, 577523.5], "look": [180, 2], "hour": 12, "commands": ["portal -634.6 349.2 -1363.9 200", "waitframes 4", "waitload"]}
   ]
 }

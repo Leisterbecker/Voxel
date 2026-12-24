@@ -901,3 +901,35 @@ Seltene Blickfänge, nach Regeln verteilt und wie alle Orte eingebettet (D-G36).
 - Gemeinsame Zeichenhelfer (`Masonry`, `debris`, `slab`, `selfSownTree` …) stehen in `GeneratorKit.hpp`.
 - Ohne Planetenkarte sind die erzeugten Chunks bitgleich. Szene `scenes/monuments.json`, Kameraplätze aus `tools/views.cpp`.
 - Offen: Dampf über Quellen und Geysirausbrüche (Rendering), Klang (Blubbern, Kessel), Inselberge, große Ruinen (Kloster, Aquädukt).
+
+## D-G38 Neue Planetenkarte: Kontinente, Fjorde, Archipele, Klima
+Wunsch des Nutzers: weniger Meer, weniger Steppe, Gebirge auch abseits der Plattengrenzen, natürliche Inseln, Fjorde, verschieden hohe
+Klippen, weite Wüsten und Eisflächen. Der Start und fast alle Orte sind dadurch gewandert.
+
+| | vorher | jetzt |
+|---|---|---|
+| Meer | 65 % | 52 % |
+| Eis / Tundra / borealer Wald | 6 / 8 / 2 % | 7 / 9 / 7 % |
+| kontinental / gemäßigt / feuchte Subtropen | 7 / 13 / 6 % | 8 / 17 / 11 % |
+| Steppe / Wüste / Savanne / Regenwald | 18 / 20 / 15 / 5 % | 10 / 12 / 10 / 8 % |
+| Fjordküsten (Anteil der Küstenzellen) | 0 | 22 % |
+
+- **Karte** (`Planet.cpp`): Meeresarme entlang breiter Nulllinien trennen Kontinente (`seaways`); gewundene junge Hochgebirge im Binnenland
+  (`inlandBelts`); Splitterplatten heben schwächer (`smallPlateShare`); das Land steigt über 100 km zu jedem Hochgebirge an (`foreland`).
+- **Inseln** (`raiseIslands`): flache Bänke, aus denen verzerrtes Rauschen Inseln hebt, Vulkanketten als gewundene Bänder statt runder Kegel,
+  tropische Gruppen auf seichten Bänken (`islands.tropical`, dort mindestens 1000 mm Regen). Kleinste Inselchen setzt `coastHeight` (`coast.islets`):
+  im warmen Meer flache Sandinseln, sonst mit Klippen und Stränden. Zum Rand des Archipels hin kehrt der Meeresboden zu seiner Tiefe zurück.
+- **Fjorde** (`carveFjords`, `drownValleys`): kalte Küsten mit hohem Hinterland; lange Arme auf der Karte, Seitenarme aus dem vorhandenen Talnetz
+  bis 26 km landeinwärts, Wände mit Pfeilern, Terrassen, Uferstreifen; flache Abschnitte dazwischen tragen Wald.
+- **Klippen**: Höhe je Gestein × 0,3–2,6 entlang der Küste (höchstens 260 m), manche in zwei Stufen.
+- **Buchten überall** (`shoreWarp`): Bis 30 km um die Küste wird die Karte um bis zu 2 km verschoben abgefragt, sonst zeichnen die Ufer die
+  2-km-Zellen glatt nach. Gesteinswahl und Rauheit nutzen dieselbe Verschiebung, sonst entstehen Stufen.
+- **Klima**: Innertropen breiter, Trockengürtel nur dort, wo keine Seeluft hinkommt, wandernde Gürtel, kalte Polkappen (`polarCold`),
+  boreale Klasse nach Köppen. Kartenebene `snow` (Frostanteil des Jahres, Meereis).
+- **Start**: Die Karte hält jede Breite zweimal, gespiegelt. Der Start liegt jetzt immer dort, wo −z Norden ist.
+- **Behoben**: Der Schlund durfte am Steilhang liegen (Rand muss jetzt eben sein), Schären hoben den Meeresboden auch ohne Schwarm auf 6 m,
+  Eichen über Höhleneingängen standen auf Firn und in Badlands.
+- Ohne Planetenkarte sind die erzeugten Chunks bitgleich (`tools/chunkhash.cpp`). Erzeugung auf der alten Karte 5–12 % langsamer gemessen,
+  danach die Fjordwände noch beschleunigt.
+- Kameraplätze aller Bereiche neu gesucht (Werkzeuge der Bereiche, `tools/views.cpp`, `tools/outview.cpp`).
+- Offen: Klimabiome mit eigener Vegetation (Palmen, Savanne sieht noch wie Wiese aus), Atolle, Packeis, große Ströme und Deltas.

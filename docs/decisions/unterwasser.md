@@ -162,7 +162,7 @@ acht in gehashter Reihenfolge) – wer eine Meeresregion abtaucht, findet den We
 Kandidaten je Zelle ebenfalls, weil jede Spalte jeder Ebene fragt); Schrein und Truhe werden in `collectPlacements`
 gestempelt (`addUnderwaterShrines`, bis Ebene 5). In `Game::initShrines` als Quelle „underwater“ mit `reachable = false`
 und `model = ""` – sichtbar, erweckbar erst mit der späteren Tauchfähigkeit. Chunks außerhalb der Schrein- und
-Truhenplätze bleiben bitgleich (`uwhash`, `seahash`). Testszene `scenes/shrines_underwater.json`, Bookmark `tangfurt`.
+Truhenplätze bleiben bitgleich (`uwhash`, `seahash`). Testszene `scenes/shrines_underwater.json`, Bookmark `tangfurt` (seit D-G38 Schrein der Gezeitenbank, Bookmark `gezeitenbank`).
 
 ## D-U10 – Tiefsee: Hang, Kaltwasserkorallen, Tiefseeebene, Schlotfelder, Biolumineszenz
 Hinter dem Schelf (D-G34, ≈ 45 km vor der Küste, 130 m) fällt der Kontinentalhang auf ≈ 2400 m, dahinter liegt die
@@ -206,7 +206,7 @@ Schlangensternen (`uw_brittle_stars`), Seescheiden, Seefedern; **Eisbergfurchen*
 gratigem, längs gestrecktem Rauschen, deren Richtung sich langsam dreht – nur nach unten, nicht im flachsten Streifen).
 Selten ein **gestrandeter Eisberg** in 6–15 m Wasser (`uw_grounded_iceberg`, 15–20 m hoch, ragt mit Tafel und Zinnen aus
 dem Wasser, `emerge`; Fundort „Gestrandeter Eisberg“) und ein **Wrack mit Reifkruste** (Fundort „Wrack im Eismeer“).
-Wasser `polar` (klar, blaugrün). Modelle in `UnderwaterDeep.cpp`; Testszene `scenes/polar.json` (≈ 450 km NW, wandert
+Wasser `polar` (klar, blaugrün). Modelle in `UnderwaterDeep.cpp`; Testszene `scenes/polar.json` (≈ 235 km N, umgezogen
 mit dem Planetenumbau D-G38); `warmfind.cpp T n cold` sucht kalte Küsten.
 Nicht bei underwater: Packeis und Eisschollen an der Oberfläche (Meereis im Wetter, D-W25 kennt bisher Seen),
 Eisalgen an der Unterseite des Eises (rendering, D-R23 „Eis von unten“) – Wunsch im Status-Issue.

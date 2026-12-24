@@ -1,5 +1,5 @@
 {
-  "//": "Eismeer E6 (D-U12): polarer Felsgrund und Schlick, gestrandeter Eisberg, Wrack ≈ 450 km NW vom Start (Wasser −2 °C). Orte wandern mit dem Planetenumbau von worldgen. Treibeis (D-U13): Schollen und treibender Eisberg 4,7 km weiter südlich.",
+  "//": "Eismeer E6 (D-U12): polarer Felsgrund und Schlick, gestrandeter Eisberg, Wrack ≈ 235 km N vom Start (Wasser unter −2 °C). Treibeis (D-U13): Schollen und treibende Eisberge 200 km N.",
   "size": [
     960,
     540
@@ -11,87 +11,38 @@
   "shots": [
     {
       "name": "eisfels",
-      "pos": [
-        -403400.0,
-        -20.0,
-        -214000.0
-      ],
-      "look": [
-        90,
-        -15
-      ]
+      "pos": [25200, -48, -197000],
+      "look": [90, -20]
     },
     {
       "name": "eisschlick",
-      "pos": [
-        -401050.0,
-        -21.3,
-        -214000.0
-      ],
-      "look": [
-        90,
-        -20
-      ]
+      "pos": [19600, -20, -234800],
+      "look": [90, -20]
     },
     {
       "name": "eisberg",
-      "pos": [
-        -402535.0,
-        1.5,
-        -209860.7
-      ],
-      "look": [
-        90,
-        6
-      ]
+      "pos": [19225, 1.5, -234669],
+      "look": [90, 6]
     },
     {
       "name": "eisberg_unter",
-      "pos": [
-        -402514.0,
-        -8.5,
-        -209860.7
-      ],
-      "look": [
-        90,
-        2
-      ]
+      "pos": [19236, -7.5, -234669],
+      "look": [90, 2]
     },
     {
       "name": "eiswrack",
-      "pos": [
-        -401028.0,
-        -16.0,
-        -210194.1
-      ],
-      "look": [
-        90,
-        -12
-      ]
+      "pos": [20225, -53, -234962.5],
+      "look": [90, -12]
     },
     {
       "name": "treibeis",
-      "pos": [
-        -404027.0,
-        10.0,
-        -218630.0
-      ],
-      "look": [
-        0,
-        -8
-      ]
+      "pos": [25850, 10, -198570],
+      "look": [0, -8]
     },
     {
       "name": "treibeis_unter",
-      "pos": [
-        -404027.0,
-        -13.0,
-        -218658.0
-      ],
-      "look": [
-        0,
-        10
-      ]
+      "pos": [25850, -13, -198590],
+      "look": [0, 10]
     }
   ]
 }

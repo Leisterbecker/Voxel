@@ -1,5 +1,5 @@
 {
-  "//": "Versunkene Portalschreine (D-U9): Schrein der Tangfurt, 396 km O, 41 km N vom Start, 12 m tief.",
+  "//": "Versunkene Portalschreine (D-U9): Schrein der Gezeitenbank, 578 km S vom Start im warmen Meer, 15 m tief.",
   "size": [
     960,
     540
@@ -10,28 +10,14 @@
   },
   "shots": [
     {
-      "name": "tangfurt",
-      "pos": [
-        395731.0,
-        -11.0,
-        -40770.0
-      ],
-      "look": [
-        90,
-        6
-      ]
+      "name": "gezeitenbank",
+      "pos": [26117.0, -13.0, 577533.0],
+      "look": [90, -4]
     },
     {
-      "name": "tangfurt_oben",
-      "pos": [
-        395725.0,
-        -4.0,
-        -40778.0
-      ],
-      "look": [
-        60,
-        -25
-      ]
+      "name": "gezeitenbank_oben",
+      "pos": [26117.0, -9.0, 577527.0],
+      "look": [45, -20]
     }
   ]
 }

@@ -3,10 +3,10 @@
   "size": [960, 540],
   "defaults": { "hour": 12, "debugView": 0 },
   "shots": [
-    { "name": "amethysthimmel", "pos": [225.35, 114.0, 126.75], "look": [67, 30] },
-    { "name": "schleierhimmel", "pos": [197.05, -32.9, 393.55], "look": [135, 30] },
-    { "name": "kristallhimmel", "pos": [93.05, 29.5, -173.85], "look": [-90, 30] },
-    { "name": "sternenhimmel", "pos": [224.75, 103.0, -389.75], "look": [-90, 30] },
-    { "name": "bernsteinhimmel", "pos": [-203.75, 38.0, -51.65], "look": [-135, 30] }
+    { "name": "amethysthimmel", "pos": [-359.55, 127.6, 93.65], "look": [-68, 24] },
+    { "name": "schleierhimmel", "pos": [235.45, -18.2, 380.95], "look": [67, 24] },
+    { "name": "kristallhimmel", "pos": [89.25, 26.1, -192.05], "look": [90, 24] },
+    { "name": "sternenhimmel", "pos": [412.85, 113.4, 55.85], "look": [-23, 24] },
+    { "name": "bernsteinhimmel", "pos": [-204.95, 35.4, -26.95], "look": [-90, 24] }
   ]
 }

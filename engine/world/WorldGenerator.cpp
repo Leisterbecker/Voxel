@@ -280,7 +280,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             if (rockMap_ && inMaar(x, z)) st.lakes = 100.0f, st.ponds = 100.0f, st.breach = 0.0f, st.compact = 0.0f, st.minRain = 0.0f; // D-G33
             // High mountains (D-G27): lakes fed by snow melt, long and narrow in the troughs, tarns in the cirques.
             if (alpineOn_ && relief_.enabled) {
-                const dvec2 p = planetPosition(x, z);
+                const dvec2 p = planetPosition(x, z) + shoreWarp(x, z);
                 const float a = smoothstep(alpineRugged_.x, alpineRugged_.y, ruggedness(planet_->elevationAt(p.x, p.y), nUpland_.point2D(x, z)));
                 if (a > 0.0f) {
                     const WaterStyle& w = alpineWater_;
@@ -881,7 +881,8 @@ WorldGenerator::PlanetSample WorldGenerator::planetSample(double x, double z, bo
     PlanetSample out;
     if (!planet_) return out;
     const dvec2 p = planetPosition(x, z);
-    out.elevation = planet_->elevationAt(p.x, p.y) / voxelSize_;
+    const dvec2 q = p + shoreWarp(x, z); // bays and points finer than the cells of the map (D-G38)
+    out.elevation = planet_->elevationAt(q.x, q.y) / voxelSize_;
     const PlanetMap::ClimateSample c = planet_->climateAt(p.x, p.y);
     out.tSea = c.tempMean + planet_->lapseRate() * c.elevation;
     out.tAmp = c.tempAmp;
@@ -889,7 +890,8 @@ WorldGenerator::PlanetSample WorldGenerator::planetSample(double x, double z, bo
     if (land_ && withLand) out.land = land_->at(p.x, p.y);
     out.x = x, out.z = z;
     if (rockMap_) out.rock = rockRelief(rockMix(x, z));
-    out.coast = planet_->coastDistanceKm(p.x, p.y);
+    out.coast = planet_->coastDistanceKm(q.x, q.y);
+    out.fjord = planet_->fjordAt(q.x, q.y), out.isles = planet_->islesAt(q.x, q.y);
     if (relief_.enabled) out.massif = nMassif_.point2D(x, z), out.ridge = nRidge_.point2D(x, z), out.upland = nUpland_.point2D(x, z);
     return out;
 }
@@ -948,6 +950,7 @@ void WorldGenerator::planetGrid(PlanetSample* out, i64 x0, i64 z0, int nx, int n
             o.tAmp = bl(&PlanetSample::tAmp);
             o.precip = bl(&PlanetSample::precip);
             o.coast = bl(&PlanetSample::coast);
+            o.fjord = bl(&PlanetSample::fjord), o.isles = bl(&PlanetSample::isles);
             if (rockMap_) {
                 o.rock = RockRelief::zero();
                 o.rock.add(r0[0].rock, (1 - tx) * (1 - tz)), o.rock.add(r0[1].rock, tx * (1 - tz));
@@ -983,7 +986,7 @@ void WorldGenerator::applyPlanet(Raw& r, const PlanetSample& p) const {
     r.x = p.x, r.z = p.z;
     r.massif = p.massif, r.ridge = p.ridge, r.upland = p.upland; // relief (D-G24)
     r.rock = p.rock; // relief style of the rock (D-G32)
-    r.coast = p.coast;
+    r.coast = p.coast, r.fjord = p.fjord, r.isles = p.isles;
 }
 
 int WorldGenerator::climateBiome(int biome, const Raw& r, float hReal, float jitter) const {
@@ -1152,6 +1155,7 @@ float WorldGenerator::baseHeight(const Raw& r, float& mm) const {
     h += r.detail * detailAmp_;
     if (relief_.enabled) h += massifHeight(r);
     if (r.rock.bench > 0.0f && relief_.enabled) h = benches(r, h);
+    if (r.fjord > 0.0f && coast_.enabled && relief_.enabled) h = drownValleys(r, h);
 
     // Biome-specific terrain shaping (badland mesas etc.), blended by climate membership.
     for (const SurfaceBiome& b : surface_) {
@@ -1331,7 +1335,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         // Dunes behind the beach (D-G34).
         if (dunesBiome_ >= 0 && coast_.enabled && water <= -1e29f && r.rock.dunes > 0.0f && r.coast > -3.0f && h > seaLevel_ + 0.6f / voxelSize_ &&
             h < seaLevel_ + 19.0f / voxelSize_) {
-            const float up = (h - seaLevel_) * voxelSize_, sand = coastForm(x, z, r.rock).dunes * smoothstep(-3.0f, -1.6f, r.coast);
+            const float up = (h - seaLevel_) * voxelSize_, sand = coastForm(x, z, r).dunes * smoothstep(-3.0f, -1.6f, r.coast);
             if (sand > 0.35f && up > 0.9f + 0.4f * vnoise(x, z, 25.0f / voxelSize_, 0xC0B2) && up < sand * (12.0f + 5.0f * vnoise(x, z, 90.0f / voxelSize_, 0xC0B3)))
                 c.biome = dunesBiome_;
         }
