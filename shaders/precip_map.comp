@@ -75,16 +75,20 @@ void main() {
 
     float toMeters = vs, originY = float(U.origin.y);
     // Plant cover: top of the first plant voxel when a plant is the first thing below the sky.
-    float plantTop = -1e30, underside = -1e30;
+    float plantTop = -1e30, underside = -1e30, top = -1e30;
+    int kind = PRECIP_GROUND;
     Hit h = firstBelow(p, topL0, L1, 0u);
     if (h.hit && h.mat != 0u && !solidForRain(h.mat)) {
         plantTop = (p.y - h.t + originY) * toMeters;
         h = firstBelow(p, topL0, L1, MAT_PLANT);
     }
     if (h.hit && h.mat != 0u) {
+        top = (p.y - h.t + originY) * toMeters;
+        uint f = materialFlags(h.mat);
+        kind = (f & MAT_LIQUID) != 0u ? PRECIP_WATER : (f & MAT_FOLIAGE) != 0u ? PRECIP_CROWN : PRECIP_GROUND;
         // Below a water surface nothing gets wet or snowy (the lake bottom seen through the water).
         float u = (materialFlags(h.mat) & MAT_LIQUID) != 0u ? p.y - h.t : undersideOf(h);
         if (u > -1e29) underside = (u + originY) * toMeters;
     }
-    imageStore(precipMap, precipMapAddr(cell), vec4(plantTop, underside, precipCellCode(cell), 1.0));
+    imageStore(precipMap, precipMapAddr(cell), vec4(plantTop, underside, precipCellCode(cell), precipPack(top, kind)));
 }
