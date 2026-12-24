@@ -632,4 +632,5 @@ Kurz nach Sonnenuntergang lag über Seen und Tälern eine schwarze Fläche: der 
 * **Ursache**: `ambientShade()` dimmt das Himmelslicht im Nebel nach der Bildhelligkeit, damit unter Kronen und in Höhlen kein grauer Schleier
   entsteht. Der Vergleichswert war fest (0,22, Tageslicht). In der Dämmerung ist jedes Bild dunkler, der Nebel bekam deshalb nur 8 % des Himmelslichts.
 * **Jetzt** gilt als Maß, was eine offene Landschaft bei diesem Licht zeigt (0,4 × Himmelslicht + 0,2 × Sonne auf der Ebene), höchstens 0,22. Am Tag bleibt alles gleich.
+  In Höhlen (`U.water.z` = 0) bleibt der feste Wert, sonst zeigt Laternenlicht dort abends einen violetten Schleier.
 * Test: `trogsee` in `scenes/farfield.json` mit `hour` 19 und 5.5.

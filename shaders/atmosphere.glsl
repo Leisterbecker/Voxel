@@ -1006,7 +1006,8 @@ float fogAt(vec3 worldMeters) {
 // Measured against what an open landscape shows in this light: at dusk everything is dark, that is no shade.
 float ambientShade() {
     vec3 open = skyAmbient() * 0.4 + U.sunColor.rgb * (U.sunDir.w * max(U.sunDir.y, 0.0) * 0.2);
-    return clamp(E.averageLum / clamp(dot(open, vec3(0.2126, 0.7152, 0.0722)), 1e-4, 0.22), 0.08, 1.0);
+    float expected = clamp(dot(open, vec3(0.2126, 0.7152, 0.0722)), 1e-4, 0.22);
+    return clamp(E.averageLum / mix(0.22, expected, U.water.z), 0.08, 1.0); // U.water.z = 0 in caves: lamps are no daylight
 }
 
 // In-scattered light sources of haze and fog for a view direction (without the medium density).
