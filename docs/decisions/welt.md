@@ -961,3 +961,19 @@ Daten in `worldgen.json` → `shrines`):
 - Ohne Planetenkarte sind die Chunks bitgleich. Werkzeug `tools/shrines.cpp` (Plan, Prüfung aller Orte, Kameraplätze), Szene `scenes/shrines.json`,
   Konsole `shrine plan`, `find portal_shrine`, `find portal_stone_place`.
 - Offen: Schreine und Fundorte in Höhlen (caves), Leuchten und Summen der Steine, Schutz des Austritts gegen Umbauten des Spielers, Speichern.
+
+## D-G40 – Große Ruinen: Kloster, Aquädukte, zerbrochene Brücken
+- **Kloster** (`monastery`, 46 × 47 m, ein Modell): Kirche mit Seitenschiffen, Rosenfenster und drei Lanzettfenstern im Ostgiebel, Kreuzgang mit
+  Brunnen und Kräutergarten, Kapitelsaal, Refektorium mit Torweg, Keller. Je Variante ist eine Seite des Schiffs eingestürzt. Ort wie alle anderen (D-G36).
+- **Joche statt Riesenmodell** (`span` in `pointsOfInterest`, `LargeRuins.cpp`): Aquädukte und Brücken sind Reihen gleicher Joche mit ebener Fahrbahn.
+  Der Ursprung eines Jochs liegt auf der Fahrbahn; der Pfeiler reicht so tief wie das Modell, was zu lang ist, verschwindet im Boden. So genügen vier
+  Pfeilerlängen (9, 15, 23, 34 m), und die Länge der Reihe ist frei. Hohe Joche haben Stockwerke in festem Abstand, deshalb passen verschieden
+  hohe nahtlos aneinander.
+- **Aquädukt** (`over: valley`): beginnt an einem Bach, prüft beide Achsen und nimmt die, auf der die höchste Fahrbahn (11–31 m) an beiden Hängen
+  ausläuft; 9–50 Pfeiler, bis 440 m lang. Kein passendes Tal = kein Aquädukt. Etwa eines je 240 km².
+- **Brücke** (`over: river`): von Ufer zu Ufer über 4–34 m Wasser, Rampen bis zum Boden, dahinter ein Stück Weg; quert der Fluss zu schräg, entfällt sie.
+- **Verfall**: einzelne Pfeiler sind Stümpfe (`stump`), die Nachbarn enden in halben Bögen, darunter liegen Trümmer.
+- Grundriss für den Bewuchs (D-G36) sind bei Jochen nur die Pfeiler, unter den Bögen wächst es weiter.
+- Helfer für Mauern (`wallRun`, `pointedArch`, `broken` …) liegen jetzt in `RuinKit.hpp`.
+- Speicher der Strukturen: rund 60 MB mehr. Ohne Planetenkarte sind die Chunks bitgleich. Szene `scenes/large_ruins.json`, Werkzeug `tools/ruins.cpp`.
+- Offen: Grenzwall mit Wachtürmen, versunkene Stadtmauer, Wasser im Aquädukt, Brücken an echten Wegen.

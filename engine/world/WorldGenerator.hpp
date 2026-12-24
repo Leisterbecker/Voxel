@@ -708,6 +708,16 @@ private:
         int centerpiece = -1;       // structure in the middle of the lane or field
         double reach = 0;           // voxels: farthest effect from the random point in the cell
         int shrine = 0;             // 1 portal shrine, 2 find spot of a portal stone (D-G39): planned, not random
+        struct Span {               // rows of bays across a valley or a river (D-G40, LargeRuins.cpp); voxels
+            bool on = false, bridge = false;
+            double bay = 0;                       // from pier to pier
+            ivec2 bays{0};                        // aqueduct: fewest and most piers
+            dvec2 height{0.0}, width{0.0};        // aqueduct: deck above the stream; bridge: width of the water
+            std::vector<int> bays_, stumps;       // structures by reach of the pier, whole and fallen
+            std::vector<double> heights;
+            int ramp = -1, rubble = -1;
+            double drop = 0;                      // of one ramp
+        } span;
         int turned = -1;            // fixed rotation (find spots look towards the shrine they lead to)
     };
     // Portal shrines on land (D-G39, PortalShrines.cpp).
@@ -867,6 +877,7 @@ private:
     bool poiReaches(int type, i64 cellX, i64 cellZ, double x0, double z0, double x1, double z1) const;
     bool seekPoi(const PoiDef& d, i64 cellX, i64 cellZ, double& x, double& z, dvec2& towards) const;
     Poi buildPoiAt(const PoiDef& d, int type, i64 cellX, i64 cellZ, dvec2 start, float roll, Rng& rng) const;
+    void laySpan(Poi& p, const PoiDef& d, dvec2 start, dvec2 towards, Rng& rng) const; // LargeRuins.cpp
     void loadPortalShrines(const nlohmann::json& j);
     void planPortalShrines();
     const ShrineSitePlan& shrineSitePlan(i64 cx, i64 cz) const;

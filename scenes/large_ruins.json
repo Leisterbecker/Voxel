@@ -1,0 +1,16 @@
+{
+  "//": "Grosse Ruinen (D-G40): Kloster mit Kreuzgang, Aquaedukte, zerbrochene Bruecken. Plaetze: docs/history/worldgen/tools/ruins.cpp. Ferne Aquaedukte mit Standardeinstellungen ansehen.",
+  "size": [960, 540],
+  "defaults": { "hour": 10, "debugView": 0 },
+  "shots": [
+    { "name": "kloster", "pos": [-3205.0, 341.0, -2998.0], "look": [138.0, -12.0] },
+    { "name": "kreuzgang", "pos": [-3170.0, 324.9, -2958.0], "look": [170.0, 6.0] },
+    { "name": "klosterkirche", "pos": [-3183.0, 325.0, -2935.0], "look": [90.0, 8.0] },
+    { "name": "aquaedukt_kueste", "pos": [26848.9, 57.0, -15204.4], "look": [33.0, 8.0] },
+    { "name": "aquaedukt_quader", "pos": [-6509.0, 1229.4, 14519.6], "look": [49.0, -10.0] },
+    { "name": "aquaedukt_fluss", "pos": [3618.7, 314.8, 13020.0], "look": [-131.0, -10.0] },
+    { "name": "aquaedukt_basalt", "pos": [14881.7, 930.9, -5222.7], "look": [49.0, -10.0] },
+    { "name": "bruecke_fluss", "pos": [-6062.6, 346.3, -6289.7], "look": [27.0, -20.0] },
+    { "name": "bruecke_ufer", "pos": [-3891.8, 308.3, -3096.8], "look": [-62.0, -6.0] }
+  ]
+}
