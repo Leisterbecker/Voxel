@@ -58,7 +58,8 @@ void Sky::load(const nlohmann::json& j) {
     skyScale_ = j.value("skyScale", skyScale_);
     multipleScattering_ = j.value("multipleScattering", multipleScattering_);
     moonIlluminance_ = j.value("moonIlluminance", 0.16f) * readVec3(j, "moonColor", vec3(1.0f));
-    moonPhase = j.value("moonPhase", moonPhase);
+    moonPhase = moonStart_ = j.value("moonPhase", moonStart_);
+    if (j.contains("nightSky")) nightSky.load(j.at("nightSky"));
     moonRadius_ = glm::radians(j.value("moonAngularRadiusDeg", glm::degrees(moonRadius_)));
     starBrightness_ = j.value("starBrightness", starBrightness_);
     airglow_ = readVec3(j, "airglow", airglow_);
@@ -346,6 +347,7 @@ float Sky::snowTrackAt(dvec3 w) const {
 float Sky::snowDepthAt(dvec3 w) const { return std::max(snowDepth_ - snowTrackAt(w), 0.0f); }
 
 void Sky::update(float dt, float hour, const AtmosphereState& w) {
+    meteors_.update(dt, nightSky, nightDarkness(hour), yearPhase_, starPole(), starTurn(hour));
     const float lat = latitudeDegrees();
     auroraLatitude_ = std::abs(auroraLatitude_ - lat) > 4.0f ? lat : auroraLatitude_ + (lat - auroraLatitude_) * std::min(dt * 0.1f, 1.0f);
     const vec2 wind = windVector(w);
@@ -477,6 +479,16 @@ vec3 Sky::moonDirection(float hour) const {
     return celestialDir(latitude_, dec, (hour - 12.0f) / 12.0f * PI - moonPhase * 2.0f * PI);
 }
 
+float Sky::nightDarkness(float hour) const { return smoothstep(0.02f, -0.18f, sunDirection(hour).y); }
+
+vec3 Sky::starPole() const { return glm::normalize(vec3(0.0f, std::sin(poleElevation_), -std::cos(poleElevation_))); }
+
+// Once a day, and once more over the year: every season has its own stars at midnight.
+float Sky::starTurn(float hour) const {
+    const float turns = hour / 24.0f + (seasonalSun_ ? yearPhase_ : 0.0f);
+    return (turns - std::floor(turns)) * 2.0f * PI;
+}
+
 SkyLight Sky::light(float hour, float cameraAltitude, const AtmosphereState& w) const {
     SkyLight l;
     l.sunDir = sunDirection(hour);
@@ -532,13 +544,19 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.cloudType = vec4(w.cloudCumulus, w.cloudStratus, w.cloudCirrus, std::fmod(time, 10000.0f));
     a.wind = vec4(cloudDrift_, w.windSpeed, w.windGust);
     a.weather = vec4(w.rain, w.snow, w.wetness, w.snowCover);
-    const float night = smoothstep(0.02f, -0.18f, l.sunDir.y);
+    const float night = nightDarkness(hour);
     // Flash: the global part (sky, clouds, ambient) is weaker for distant strikes.
     a.storm = vec4(w.storm, flash_ * strike_.strength, starBrightness_, night);
     a.airglow = vec4(airglow_, 0.0f);
     // Celestial pole towards the north (-z), stars turn once per day.
-    a.starAxis = vec4(glm::normalize(vec3(0.0f, std::sin(poleElevation_), -std::cos(poleElevation_))),
-                      hour / 24.0f * 2.0f * PI);
+    a.starAxis = vec4(starPole(), starTurn(hour));
+    // Moonless nights: the eye gets used to the dark, the stars light the ground a little; clouds take most of it.
+    const float moonHere = moonLit * smoothstep(-0.03f, 0.25f, l.moonDir.y);
+    a.nightLook = vec4(nightSky.milkyWay, nightSky.starlight * night * (1.0f - 0.7f * moonHere) * (1.0f - 0.6f * std::clamp(w.cloudCover * w.cloudDensity, 0.0f, 1.0f)),
+                       1.0f - 0.8f * moonHere, 0.0f);
+    const Meteors::Trail& m = meteors_.trail();
+    a.meteorFrom = vec4(m.from, m.progress);
+    a.meteorTo = vec4(m.to, underground ? 0.0f : m.brightness);
     a.volume = vec4(static_cast<float>(std::max(vol.steps, 0)), vol.range, place_.haze, std::fmod(time, 10000.0f));
     // The sun shadow map (512 texels) covers the volumetric range around the camera with some margin.
     a.fogBase = vec4(fogDrift_, vol.range * 2.2f / 512.0f, 0.0f);

@@ -1017,7 +1017,7 @@ vec3 lightningLight(vec3 pos, vec3 n, int level) {
 vec3 bounceRadiance(vec3 ro, vec3 n0, vec3 dir, int level) {
     const float maxT = 1200.0; // 120 m at 10 cm voxels; beyond that the ray counts as open sky
     Hit g = traceRay(ro, dir, 0.0, maxT, level, MAT_LIQUID);
-    if (!g.hit) return skyColor(dir, 0.0);
+    if (!g.hit) return skyColor(dir, 0.0) + starlight();
     if (g.mat == 0u) return vec3(0.0); // unknown content (no GPU memory): treat as dark occluder
     float s = float(1 << g.level);
     vec3 p = ro + dir * g.t;

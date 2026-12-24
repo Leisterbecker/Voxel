@@ -130,5 +130,10 @@ float waterGlint(vec3 rd, WaterFace w) {
     float tan2 = dot(o, o) / max(dot(h, w.n) * dot(h, w.n), 1e-3), s2 = w.rough + 0.00125;
     return 4.0 * pow(0.00125 / s2, 0.75) * exp(-tan2 / s2) * waterFresnel(rd, w) / 0.1;
 }
+// Stars in it, only while it lies nearly calm (D-W41).
+vec3 waterStars(vec3 rd, WaterFace w) {
+    float still = 1.0 - smoothstep(0.0005, 0.004, w.rough);
+    return A.storm.w > 0.0 && still > 0.0 ? mirroredStars(reflect(rd, w.n)) * (still * waterFresnel(rd, w)) : vec3(0.0);
+}
 // Light of the foam lying on the water, in the sun of a place (0..1).
 vec3 waterFoamLight(float sun) { return vec3(0.86, 0.9, 0.92) * (0.75 * skyAmbient() + 0.8 * U.sunColor.rgb * U.sunDir.w * max(U.sunDir.y, 0.05) * sun); }

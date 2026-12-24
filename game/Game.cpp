@@ -786,7 +786,11 @@ void Game::drawWeatherUi() {
         const float phase = sim->seasonPhase(weather_.gameTime(hour_));
         ImGui::TextDisabled("(%s)", names[static_cast<int>(std::floor(phase * 4.0f + 0.5f)) % 4]);
     }
-    ImGui::SliderFloat("Mondphase", &sky_.moonPhase, 0.0f, 1.0f, "%.2f");
+    bool moonAuto = sky_.moonOverride < 0.0f;
+    float moonNow = sky_.moonPhase;
+    if (ImGui::SliderFloat("Mondphase", &moonNow, 0.0f, 1.0f, "%.2f")) sky_.moonOverride = moonNow, moonAuto = false;
+    ImGui::SameLine();
+    if (ImGui::Checkbox("Auto##moon", &moonAuto)) sky_.moonOverride = moonAuto ? -1.0f : moonNow;
     bool auroraAuto = sky_.auroraOverride < 0.0f;
     float auroraNow = sky_.aurora().activity;
     if (ImGui::SliderFloat("Polarlicht", &auroraNow, 0.0f, 1.0f, "%.2f")) sky_.auroraOverride = auroraNow, auroraAuto = false;
@@ -1126,6 +1130,7 @@ int Game::run() {
                 const double t = weather_.gameTime(hour_);
                 sky_.setYearPhase(sim->yearPhase(t));
                 sky_.setAuroraTime(t);
+                sky_.setMoonTime(t, animTime_ < 0.0f || phenologyMode_ >= 2.0f); // D-W41
                 localSeasonPhase_ = sim->seasonPhase(t); // colors and leaves: season of the place (D-W20)
                 sky_.setPhenology(sim->phenologyProfile(t), sim->phenologyParams(), sim->drought()); // D-W17
             }
