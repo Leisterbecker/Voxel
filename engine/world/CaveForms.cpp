@@ -209,19 +209,25 @@ static Field formAt(const CaveForm& c, dvec3 p) {
         }
         break;
     }
-    case T::RootHall: { // round dome over a level floor, a passage to a cave on either side (D-H18)
+    case T::RootHall: // round dome over a level floor, a passage to a cave on either side (D-H18)
+    case T::LakeHall: { // the same, wide and flat, with a lake in a watertight basin (D-H19)
+        const bool lake = c.type == T::LakeHall;
         const float d = len2(q.x, q.z), ang = std::atan2(q.z, q.x);
-        const float R = a * (1.0f + 0.05f * std::sin(ang * 3.0f + 6.0f * k[0]) + 0.03f * std::sin(ang * 7.0f + 6.0f * k[1]));
-        const float e = std::sqrt(sq(d / R) + sq(std::max(q.y, 0.0f) / h));
-        const float calm = glm::smoothstep(0.42f, 0.6f, d / a), floor = calm * ground(q, 9.0f, s);
+        const float R = hallRadius(c, ang);
+        const float e = std::sqrt((lake ? sq(sq(d / R)) : sq(d / R)) + sq(std::max(q.y, 0.0f) / h));
+        float past = NONE, floor = 0.0f, calm = 0.0f;
+        if (lake) floor = mirrorLakeFloor(c, q, past), calm = glm::smoothstep(-40.0f, -75.0f, past), floor += calm * ground(q, 7.0f, s);
+        else calm = glm::smoothstep(0.42f, 0.6f, d / a), floor = calm * ground(q, 9.0f, s);
         f.open(std::min(roughen((1.0f - e) * std::min(R, h), 1.3f, q, s), q.y - floor));
         slab(f, q.y, floor, R - d);
+        if (lake) f.bank = std::min({floor - q.y, q.y + MirrorPlan::DEEP + 14.0f - MirrorPlan::LEVEL, past + 14.0f}), f.rock(f.bank);
+        const float start = lake ? c.w * 1.08f + 8.0f : 0.8f * a; // of the passages
         const float end = len2(static_cast<float>(c.port.x - c.origin.x), static_cast<float>(c.port.z - c.origin.z));
         const float bend = 9.0f * std::sin((std::abs(q.x) - a) * 0.03f) * glm::smoothstep(a, a + 40.0f, std::abs(q.x)) * glm::smoothstep(end, end - 40.0f, std::abs(q.x));
         const float side = q.z - bend, low = q.y - calm * ground(q, 4.0f, s);
-        const float tube = std::min(29.0f - len2(side, 0.95f * std::max(q.y - 14.0f, 0.0f)), std::min(std::abs(q.x) - 0.8f * a, end - std::abs(q.x)));
+        const float tube = std::min(29.0f - len2(side, 0.95f * std::max(q.y - 14.0f, 0.0f)), std::min(std::abs(q.x) - start, end - std::abs(q.x)));
         f.open(std::min(roughen(tube, 0.7f, q, s + 4), low));
-        f.rock(std::min({-low, q.y + SLAB, 42.0f - std::abs(side), std::abs(q.x) - 0.8f * a, end + 20.0f - std::abs(q.x)}));
+        f.rock(std::min({-low, q.y + SLAB, 42.0f - std::abs(side), std::abs(q.x) - start, end + 20.0f - std::abs(q.x)}));
         const float room = len2(std::abs(q.x) - end, q.z);
         f.open(std::min(roughen(38.0f - glm::length(vec3(std::abs(q.x) - end, 1.2f * std::max(q.y - 4.0f, 0.0f), q.z)), 0.6f, q, s + 5), low));
         f.rock(std::min({-low, q.y + SLAB, 50.0f - room}));

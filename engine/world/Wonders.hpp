@@ -34,7 +34,7 @@ struct BridgePlan {
 };
 
 struct Wonder {
-    enum class Kind : u8 { Bridge, RootHeart } kind = Kind::Bridge;
+    enum class Kind : u8 { Bridge, RootHeart, MirrorLake } kind = Kind::Bridge;
     dvec3 origin{0.0};       // middle of the bridge at the height of the forecourts
     dvec3 lo{0.0}, hi{0.0};  // everything, cave included
     vec2 along{1.0f, 0.0f};  // direction (x, z) of the bridge, towards the gate; a multiple of 90 degrees
@@ -43,7 +43,8 @@ struct Wonder {
     float bite = 0.0f, biteAt = 0.0f, biteSide = 1.0f; // radius of the piece that broke out of the deck (0 = whole), where
     u32 broken = 0;          // bit per statue: lost its head
     float heart = 0.0f, door = 0.0f, turn = 1.0f; // root heart: height of the middle of the stock, angle of its door, sense of the winding root
-    std::vector<RootPiece> roots;
+    std::vector<RootPiece> roots; // also trunk, boughs and hanging strands of the tree in a mirror lake
+    std::vector<vec4> leaves;     // its clusters of leaves: middle, radius
     u64 seed = 0;
     std::string label;
     const CaveForm* form = nullptr;
@@ -64,6 +65,17 @@ struct RootStyle {
     float weight = 1.0f;
 };
 
+// Mirror lake (D-H19, MirrorLake.cpp): a still lake in a wide hall, an island with a single white tree.
+struct MirrorPlan {
+    static constexpr float LEVEL = -4.0f; // of the water below the shore; a multiple of 4: the same height on all levels
+    static constexpr float DEEP = 46.0f;  // of the basin
+};
+
+struct LakeStyle {
+    MaterialId water, shore, bed, rock, turf, stone, bark, barkDark, leaf, leafDim, petal;
+    float weight = 1.0f;
+};
+
 struct WonderSettings { // caves.json "wonders", lengths in voxels
     double cell = 0.0;  // 0 = none
     float chance = 0.0f;
@@ -79,6 +91,13 @@ struct WonderSettings { // caves.json "wonders", lengths in voxels
         std::vector<std::string> first, second; // parts of the names
         std::string label;
     } root;
+    struct {
+        float share = 0.0f; // of the cells without a bridge and without a root heart
+        vec2 depth{0.0f}, radius{0.0f}, height{0.0f};
+        std::vector<LakeStyle> styles;
+        std::vector<std::string> first, second;
+        std::string label;
+    } lake;
 };
 
 // Root heart: layout, drawing into a chunk, a spot on the winding root (t = 0 floor .. 1 door), whether a point is inside.
@@ -87,6 +106,13 @@ void layRootHeart(Wonder& w, const CaveForm& f);
 void drawRootHeart(MaterialId* ws, int level, i64vec3 origin, const Wonder& w, const RootStyle& m, const MaterialRegistry& mats);
 dvec3 rootHeartSpot(const Wonder& w, float t);
 bool rootHeartInside(const Wonder& w, vec3 p);
+
+// Mirror lake: ground of the hall (for CaveForms.cpp), layout, drawing, a spot on the stepping stones (t = 0 shore .. 1 island).
+float hallRadius(const CaveForm& f, float angle); // of the domes of both halls
+float mirrorLakeFloor(const CaveForm& f, vec3 q, float& past);
+void layMirrorLake(Wonder& w, const CaveForm& f);
+void drawMirrorLake(MaterialId* ws, int level, i64vec3 origin, const Wonder& w, const LakeStyle& m, const MaterialRegistry& mats);
+dvec3 mirrorLakeSpot(const Wonder& w, float t);
 
 struct WonderInfo { // for tools and the map
     dvec3 position{0.0};

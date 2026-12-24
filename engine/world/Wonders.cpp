@@ -295,13 +295,27 @@ void WorldGenerator::loadWonders(const nlohmann::json& j) {
         for (const auto& n : h.at("names")[1]) w.root.second.push_back(n.get<std::string>());
         if (w.root.styles.empty() || w.root.first.empty() || w.root.second.empty()) throw std::runtime_error("caves.json wonders.rootHeart: styles or names missing");
     }
-    if (w.cell < 4.0 * (std::max(w.length.y, w.root.radius.y) + 500.0)) throw std::runtime_error("caves.json wonders: cellSize too small");
+    if (const auto it = j.find("mirrorLake"); it != j.end()) { // D-H19
+        const auto& h = *it;
+        auto range = [&](const char* n) { return vec2(h.at(n)[0].get<float>(), h.at(n)[1].get<float>()) * v; };
+        w.lake.share = h.at("share").get<float>(), w.lake.label = h.value("label", "Spiegelsee");
+        w.lake.depth = range("depth"), w.lake.radius = range("radius"), w.lake.height = range("height");
+        for (const auto& s : h.at("styles")) {
+            auto id = [&](const char* n) { return mats_.id(s.at(n).get<std::string>()); };
+            w.lake.styles.push_back({id("water"), id("shore"), id("bed"), id("rock"), id("turf"), id("stone"), id("bark"), id("barkDark"), id("leaf"), id("leafDim"), id("petal"), s.value("weight", 1.0f)});
+        }
+        for (const auto& n : h.at("names")[0]) w.lake.first.push_back(n.get<std::string>());
+        for (const auto& n : h.at("names")[1]) w.lake.second.push_back(n.get<std::string>());
+        if (w.lake.styles.empty() || w.lake.first.empty() || w.lake.second.empty()) throw std::runtime_error("caves.json wonders.mirrorLake: styles or names missing");
+    }
+    if (w.cell < 4.0 * (std::max({w.length.y, w.root.radius.y, w.lake.radius.y}) + 500.0)) throw std::runtime_error("caves.json wonders: cellSize too small");
 }
 
 std::vector<std::pair<std::string, std::string>> WorldGenerator::wonderKinds() const {
     if (wonders_.cell <= 0.0) return {};
     std::vector<std::pair<std::string, std::string>> out{{"dwarf_bridge", wonders_.label}};
     if (wonders_.root.share > 0.0f) out.push_back({"root_heart", wonders_.root.label});
+    if (wonders_.lake.share > 0.0f) out.push_back({"mirror_lake", wonders_.lake.label});
     return out;
 }
 
@@ -372,6 +386,51 @@ std::unique_ptr<WorldGenerator::WonderSite> WorldGenerator::buildRootHeart(i64 c
     return nullptr;
 }
 
+// Mirror lake (D-H19) in a cell without a bridge and without a root heart.
+std::unique_ptr<WorldGenerator::WonderSite> WorldGenerator::buildMirrorLake(i64 cx, i64 cz) const {
+    const auto& set = wonders_.lake;
+    Rng rng(hash3(cx, 0x39, cz, static_cast<u64>(seed_) ^ 0x3173ull));
+    if (!rng.chance(set.share)) return nullptr;
+    for (int attempt = 0; attempt < 20; ++attempt) {
+        auto site = std::make_unique<WonderSite>();
+        Wonder& w = site->wonder;
+        CaveForm& f = site->form;
+        w.kind = Wonder::Kind::MirrorLake, w.seed = rng.next() >> 8;
+        const dvec2 at = glm::floor((dvec2(static_cast<double>(cx), static_cast<double>(cz)) + dvec2(rng.range(0.25f, 0.75f), rng.range(0.25f, 0.75f))) * wonders_.cell);
+        w.along = rng.chance(0.5f) ? vec2(1, 0) : vec2(0, 1);
+        f.type = CaveForm::Type::LakeHall, f.label = &set.label, f.wonder = true;
+        f.a = std::floor(rng.range(set.radius.x, set.radius.y)), f.w = f.a - std::floor(rng.range(105.0f, 125.0f)), f.h = std::floor(rng.range(set.height.x, set.height.y));
+        const float depth = rng.range(set.depth.x, set.depth.y);
+        // The water lies on the raster of all levels.
+        w.origin = f.origin = dvec3(at.x, 4.0 * std::floor((compose(sampleRaw(at.x, at.y), at.x, at.y, false).rawHeight - depth) / 4.0), at.y);
+        f.dir = w.along;
+        for (float& k : f.k) k = rng.uniform();
+        f.seed = rng.next() >> 8;
+        const double end = f.a + 150.0, far = 1.12 * f.a;
+        const dvec3 dir(w.along.x, 0.0, w.along.y);
+        f.port = w.origin + dir * end + dvec3(0, 5, 0), f.to = w.origin - dir * end + dvec3(0, 5, 0);
+        const dvec3 reach(w.along.x > 0 ? end + 60.0 : far, 0.0, w.along.x > 0 ? far : end + 60.0);
+        w.lo = f.lo = w.origin - reach - dvec3(0, MirrorPlan::DEEP + 32.0f, 0), w.hi = f.hi = w.origin + reach + dvec3(0, f.h + 50.0f, 0);
+        int biome = 0;
+        if (!wonderGround(w, biome) || (pools_.enabled && pools_.frozen[static_cast<size_t>(biome)] != 0)) continue; // open water only
+        if (!(f.sky = pickSky(biome, rng))) continue; // its light is what the water shows
+        float total = 0.0f;
+        for (const LakeStyle& s : set.styles) total += s.weight;
+        float roll = rng.uniform() * total;
+        for (size_t i = 0; i < set.styles.size(); ++i) {
+            w.style = static_cast<int>(i);
+            if ((roll -= set.styles[i].weight) < 0.0f) break;
+        }
+        auto part = [&](const std::vector<std::string>& v) { return v[std::min(static_cast<size_t>(rng.uniform() * static_cast<float>(v.size())), v.size() - 1)]; };
+        const std::string a = part(set.first);
+        w.label = set.label + " " + a + part(set.second);
+        w.form = &f;
+        layMirrorLake(w, f);
+        return site;
+    }
+    return nullptr;
+}
+
 // The wonder of a cell, null = none. Asks for nothing that asks for forms: those make room for it.
 const Wonder* WorldGenerator::wonderOf(i64 cx, i64 cz) const {
     const u64 key = hash3(cx, 0x36, cz, 0x3171);
@@ -381,7 +440,10 @@ const Wonder* WorldGenerator::wonderOf(i64 cx, i64 cz) const {
     }
     auto build = [&]() -> std::unique_ptr<WonderSite> {
         Rng rng(hash3(cx, 0x37, cz, static_cast<u64>(seed_) ^ 0x3170ull));
-        if (!rng.chance(wonders_.chance)) return buildRootHeart(cx, cz);
+        if (!rng.chance(wonders_.chance)) {
+            auto heart = buildRootHeart(cx, cz);
+            return heart ? std::move(heart) : buildMirrorLake(cx, cz);
+        }
         for (int attempt = 0; attempt < 14; ++attempt) {
             auto site = std::make_unique<WonderSite>();
             Wonder& w = site->wonder;
@@ -474,7 +536,7 @@ void WorldGenerator::wondersNear(dvec3 lo, dvec3 hi, std::vector<const Wonder*>&
 void WorldGenerator::wondersNear(dvec3 center, double radius, std::vector<WonderInfo>& out) const {
     std::vector<const Wonder*> found;
     wondersNear(center - dvec3(radius, 1e7, radius), center + dvec3(radius, 1e7, radius), found);
-    for (const Wonder* w : found) { // root heart: in the passage, where the hall opens
+    for (const Wonder* w : found) { // halls: in the passage, where the hall opens
         const double back = w->kind == Wonder::Kind::Bridge ? w->gap + 26.0f : w->form->a + 6.0f;
         out.push_back({w->origin, w->origin - dvec3(w->along.x, 0.0, w->along.y) * back + dvec3(0.0, w->kind == Wonder::Kind::Bridge ? 0.0 : 6.0, 0.0), w->label, w});
     }
@@ -485,7 +547,7 @@ std::string WorldGenerator::wonderLabelAt(dvec3 p) const {
     wondersNear(p, p, near);
     for (const Wonder* w : near) {
         const vec3 q = w->local(p);
-        if (w->kind == Wonder::Kind::RootHeart) {
+        if (w->kind != Wonder::Kind::Bridge) { // both halls have the same outline
             if (rootHeartInside(*w, q)) return w->label;
             continue;
         }
@@ -504,6 +566,10 @@ void WorldGenerator::drawWonders(MaterialId* ws, int level, i64vec3 origin) cons
     for (const Wonder* w : near) {
         if (w->kind == Wonder::Kind::RootHeart) {
             drawRootHeart(ws, level, origin, *w, wonders_.root.styles[static_cast<size_t>(w->style)], mats_);
+            continue;
+        }
+        if (w->kind == Wonder::Kind::MirrorLake) {
+            drawMirrorLake(ws, level, origin, *w, wonders_.lake.styles[static_cast<size_t>(w->style)], mats_);
             continue;
         }
         const WonderStyle& m = wonders_.styles[static_cast<size_t>(w->style)];
