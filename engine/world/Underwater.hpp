@@ -111,6 +111,11 @@ struct UnderwaterDef {
         float guyotShare = 0.4f, guyotScale = 6.0e5f, guyotEdge = 300.0f;
         vec2 guyotDepth{4000.0f, 14000.0f};     // depth range of the planed tops
         float rough = 30.0f, roughScale = 600.0f;
+        // Summits (D-U17): the upper part of a seamount takes its own sea character; rubble tongues on the lower flanks.
+        int summitCharacter = -1;
+        vec2 summitRise{250.0f, 600.0f};        // m above the highest ring point: 0..1
+        vec2 summitDepth{1500.0f, 30000.0f};    // bed depth window
+        float apronHeight = 0.0f, apronScale = 12000.0f;
     };
     Seamounts seamounts;
     // Reef systems of warm seas (D-U16): barrier reefs along the coasts (a reef line at a distance from the shore, passes,

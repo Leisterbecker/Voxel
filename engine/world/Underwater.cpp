@@ -209,6 +209,10 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
             }
             sm.rough = j.value("rough", 3.0f) * toVox;
             sm.roughScale = j.value("roughScale", 60.0f) * toVox;
+            if (j.contains("aprons")) {
+                sm.apronHeight = j["aprons"].value("height", 25.0f) * toVox;
+                sm.apronScale = j["aprons"].value("scale", 1200.0f) * toVox;
+            }
         }
         if (l.contains("canyons")) { // D-U14, lengths in m
             const auto& j = l["canyons"];
@@ -244,6 +248,16 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
             UnderwaterDef::Character c;
             readCharacter(j, c, 0x5EA00 + ++k);
             d.sea.push_back(std::move(c));
+        }
+        if (l.contains("seamounts") && l["seamounts"].contains("summit")) { // D-U17 (after the characters)
+            const auto& j = l["seamounts"]["summit"];
+            auto& sm = d.seamounts;
+            const std::string n = j.at("character").get<std::string>();
+            for (size_t i = 0; i < d.sea.size(); ++i)
+                if (d.sea[i].name == n) sm.summitCharacter = static_cast<int>(i);
+            if (sm.summitCharacter < 0) throw std::runtime_error("underwater.json: sea.seamounts.summit: unknown sea character '" + n + "'");
+            if (j.contains("rise")) sm.summitRise = vec2(j["rise"][0].get<float>(), j["rise"][1].get<float>());
+            if (j.contains("depth")) sm.summitDepth = vec2(j["depth"][0].get<float>(), j["depth"][1].get<float>()) * toVox;
         }
         if (l.contains("reefs")) { // D-U16, lengths in m
             const auto& j = l["reefs"];
@@ -432,9 +446,10 @@ int WorldGenerator::seaCharacter(double x, double z, float slope, float depth, f
             if (d.sea[i].onSteep && w[i] > bw) bw = w[i], best = static_cast<int>(i);
         return best;
     }
-    if (d.reefs.enabled && t >= d.reefs.temperature.x) { // crest and lagoon of a reef system (D-U16)
+    const bool summit = d.seamounts.summitCharacter >= 0 && depth > d.seamounts.summitDepth.x && depth < d.seamounts.summitDepth.y;
+    if ((d.reefs.enabled && t >= d.reefs.temperature.x) || summit) { // reef systems (D-U16), seamount summits (D-U17)
         const int r = reefSite(x, z, depth).character;
-        if (r >= 0 && w[r] > 0.0f) return r;
+        if (r >= 0 && (w[r] > 0.0f || r == d.seamounts.summitCharacter)) return r;
     }
     const float n = vnoise(x, z, d.seaScale, 0x5EA1) + 0.3f * vnoise(x, z, d.seaScale * 0.3f, 0x5EA2);
     const float u = std::clamp(0.5f + 0.5f * n / 0.75f, 0.0f, 0.9999f) * total;
@@ -649,6 +664,11 @@ float WorldGenerator::shapeSea(float h, double x, double z) const {
             delta += cone * mask;
         }
         if (sm.rough > 0.0f) delta += sm.rough * mask * (vnoise(x, z, sm.roughScale, 0x5E0D) + 0.5f * vnoise(x, z, sm.roughScale * 0.4f, 0x5E0E));
+        if (sm.apronHeight > 0.0f) { // rubble tongues on the lower flanks (D-U17), where the mask is still low
+            const float band = smooth01(0.0f, 0.15f, mask) * (1.0f - smooth01(0.3f, 0.5f, mask));
+            const float lobe = smooth01(0.1f, 0.6f, 0.5f + 0.5f * vnoise(x, z, sm.apronScale, 0x5E20) + 0.25f * vnoise(x, z, sm.apronScale * 0.35f, 0x5E21));
+            delta += sm.apronHeight * band * lobe;
+        }
         return delta;
     };
     add += seamount(peak);
@@ -681,7 +701,23 @@ float WorldGenerator::shapeSea(float h, double x, double z) const {
 UnderwaterDef::ReefSite WorldGenerator::reefSite(double x, double z, float depth) const {
     UnderwaterDef::ReefSite out;
     const UnderwaterDef::Reefs& rf = uw_.reefs;
-    if (!rf.enabled || !planet_ || depth <= uw_.keepTop) return out;
+    if (!planet_ || depth <= uw_.keepTop) return out;
+    // Seamount summits (D-U17): the upper part of a seamount takes its own character (cold-water reefs on rock).
+    const UnderwaterDef::Seamounts& sm0 = uw_.seamounts;
+    if (sm0.enabled && sm0.summitCharacter >= 0 && depth > sm0.summitDepth.x && depth < sm0.summitDepth.y) {
+        const dvec2 q = planetPosition(x, z);
+        const float e = planet_->elevationAt(q.x, q.y);
+        if (e < 0.0f && planet_->coastDistanceKm(q.x, q.y) >= sm0.minCoastKm) {
+            const double R = sm0.ringKm * 1000.0;
+            float ring = -1e30f;
+            for (int i = 0; i < 12 && ring < e - sm0.summitRise.x; ++i)
+                ring = std::max(ring, planet_->elevationAt(q.x + R * std::cos(i * 0.5235988), q.y + R * std::sin(i * 0.5235988)));
+            const float top = smooth01(sm0.summitRise.x, sm0.summitRise.y, e - ring);
+            // Ragged border: the summit character reaches further down in places.
+            if (top > 0.45f + 0.3f * vnoise(x, z, 8000.0f, 0x5E30)) out.character = sm0.summitCharacter;
+        }
+    }
+    if (!rf.enabled) return out;
     const float warm = smooth01(rf.temperature.x, rf.temperature.y, seaTemperature(x, z));
     if (warm <= 0.0f) return out;
     const float crest = rf.crest + rf.rough * (0.5f + 0.5f * vnoise(x, z, 300.0f, 0xBA05));
