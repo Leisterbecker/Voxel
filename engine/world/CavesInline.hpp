@@ -93,7 +93,7 @@ inline const WorldGenerator::CaveRegion& WorldGenerator::nearestRegion(const Cav
 // Biome of a region in a layer: weighted pick by the region's hash; near the surface the surface biome shifts weights.
 // Down to the lava belt the climate above decides which biomes there are at all (D-H8).
 inline int WorldGenerator::regionBiome(const CaveRegion& region, int layer, int surfaceBiome, int depthStep) const {
-    const int root = rootBiome(surfaceBiome);
+    const int root = akinBiome(surfaceBiome);
     const float depthM = static_cast<float>(depthStep);
     auto weight = [&](const UndergroundBiome& u) {
         float w = u.layerWeight[layer];

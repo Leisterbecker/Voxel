@@ -23,6 +23,7 @@ enum MaterialFlags : u32 {
     MAT_FREEZES = 1u << 8, // still water: a sheet of ice in frost (D-W25)
     MAT_FLOWS = 1u << 9,   // flowing water: freezes later and thinner (D-W25)
     MAT_ICICLE = 1u << 10, // place where an icicle hangs in frost, otherwise air (D-W26)
+    MAT_FOLIAGE = 1u << 12, // leaves and needles of crowns: water drips through them (D-W39)
     MAT_MOLTEN = 1u << 11, // lava: drifting crust over a glowing melt, with MAT_FALL a lava fall (rendering, D-H10)
 };
 
@@ -46,6 +47,9 @@ struct MaterialDef {
     // Dry color of grass (rendering, D-R14): linear RGB, w = 1 if set. With the phenology on, the brown-grass share
     // of the place (winter rest, drought) mixes the curve's green toward it; w < 0 = not grass.
     vec4 dry{-1.0f};
+    // Blossom in spring (D-W37): linear RGB, w = share of leaf voxels in full bloom (0..0.99) + 100 x share of plants
+    // that bloom, in whole percent (0 = none).
+    vec4 blossom{0.0f};
 };
 
 // Foliage share (0..1) of a foliage window at year phase p (0 = midwinter), see MaterialDef::foliage.
@@ -58,6 +62,7 @@ struct GpuSeason {
     vec4 key[4];
     vec4 foliage;
     vec4 dry;
+    vec4 blossom; // MaterialDef::blossom (D-W37)
 };
 
 // Layout must match `Material` in shaders/common.glsl (std430).

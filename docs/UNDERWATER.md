@@ -59,7 +59,7 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
   (Korallensand, Seegras, Korallenköpfe), Korallengarten (Fleckenriffe); Geweih-, Tisch-, Hirn-, Poren-, Fächer- und
   Weichkorallen, Elchgeweih-, Säulen-, Salat- und Peitschenkorallen, Anemonen, Schwämme, Riesenmuscheln (selten mit
   Perle), Seegurken; Korallenstöcke und -köpfe, Riffbögen, Überhänge, Riffgrotten; türkises Wasser `tropical`. Testszene
-  `scenes/reef.json` (≈ 730 km SO vom Start). Atolle und Barriereriffe später mit E5.
+  `scenes/reef.json` (≈ 670 km SO vom Start). Atolle und Barriereriffe seit D-U16.
 - D-U8: Farbinseln in den Nordseeriffen (Juwelenanemonen, Tote Mannshand, bunte Schwämme), sonst gedämpft.
 - D-U9: versunkene Portalschreine (je 250-km-Zelle höchstens einer, auf dem Schelf), Steine an Truhen in der Nachbarregion;
   für die Schreine von player (D-P5), erweckbar erst mit späterer Tauchfähigkeit.
@@ -68,11 +68,20 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
   Testszene `scenes/deep.json`.
 - D-U11: Die Tiefe wird ab 150 m dunkler, ab 900 m fast schwarz (Abyss-Medium); spärliche Leuchtwesen, Riesenasseln,
   Asselspinnen, Dreifußfische. Bewegte Tiefseetiere: Wunsch an creatures.
+- **E6** (D-U12): Eismeer unter ≈ 2 °C: polarer Felsgrund (Anemonen, Weichkorallen, Glasschwämme, Findlinge) und
+  Schlick (Schlangensterne, Seescheiden, Eisbergfurchen); gestrandete Eisberge, Wracks mit Reif. Testszene `scenes/polar.json`.
+- D-U13: Treibeis auf polaren Meeren: Eisschollen-Felder und treibende Eisberge mit Kiel.
+- D-U14: Unterseeische Canyons im Kontinentalhang (hangabwärts vom Schelfrand bis ≈ 2600 m, 150–400 m tief), feine Rinnen
+  am oberen Hang. Werkzeug `canyonmap.cpp`, Testszene `scenes/deep.json` (`canyon`).
+- D-U15: Feinform der Seeberge (Guyots, Rinnen, Nebenkegel mit Kratern, raue Lava); Canyons nur am Küstenhang. Werkzeug
+  `smscan.cpp`, Testszene `scenes/deep.json` (`seeberg`, `guyot`).
+- D-U16: Riffsysteme warmer Meere: Barriereriffe 2,5–9 km vor der Küste (mit Lagune und Durchlässen), Atolle auf warmen
+  Seebergen. Dunkelheit der Tiefsee nach der Tiefe des Auges. Testszene `scenes/reef.json` (`barriereriff`, `atoll`).
 
 ## Etappen (vom Nutzer gewählt, 22.12.)
 
 E0 Auslagerung (bitgleich) + Testwerkzeuge → E1 Seen und Flüsse unter Wasser → E2 kühles Küstenmeer (Seegras, Tang,
-Felsriff, Muschelbank, Rippel) → E3 Wracks und versunkene Ruinen → E4 warmes Meer (Korallenriffe) → E5 Tiefsee. Danach Eismeer.
+Felsriff, Muschelbank, Rippel) → E3 Wracks und versunkene Ruinen → E4 warmes Meer (Korallenriffe) → E5 Tiefsee → E6 Eismeer.
 
 ## Unterwassersicht (rendering)
 

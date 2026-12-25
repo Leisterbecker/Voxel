@@ -39,15 +39,16 @@ PlaceMood::Map PlaceMood::read(dvec2 center, const PlaceFn& place) {
     Map m;
     m.center = center;
     // The air here: mean over a few dozen meters.
-    float wet = 0.0f, canopy = 0.0f;
+    float wet = 0.0f, canopy = 0.0f, meadow = 0.0f;
     int n = 0;
     for (int j = -2; j <= 2; ++j)
         for (int i = -2; i <= 2; ++i, ++n) {
             const Place p = place(center.x + i * 12.0, center.y + j * 12.0);
-            wet += p.moisture, canopy += p.canopy;
+            wet += p.moisture, canopy += p.canopy, meadow += p.meadow;
         }
     m.moisture = wet / static_cast<float>(n);
     m.canopy = canopy / static_cast<float>(n);
+    m.meadow = meadow / static_cast<float>(n);
     // Homes of fireflies on a world grid: the same insect is found from everywhere.
     const i64 cx = static_cast<i64>(std::floor(center.x / FLY_CELL)), cz = static_cast<i64>(std::floor(center.y / FLY_CELL));
     for (i64 z = cz - FLY_CELLS; z <= cz + FLY_CELLS; ++z)
@@ -76,6 +77,14 @@ PlaceMood::WetMap PlaceMood::readWet(dvec2 observer, const WetFn& wet) {
             m.share += (c.wet > 0.3f ? 1.0f : 0.0f) / static_cast<float>(N * N);
         }
     return m;
+}
+
+bool PlaceMood::waterMap(dvec2& corner, std::vector<u8>& water) const {
+    if (!mistValid_ || (corner == wet_.corner && !water.empty())) return false;
+    corner = wet_.corner;
+    water.resize(wet_.cells.size());
+    for (size_t i = 0; i < water.size(); ++i) water[i] = wet_.cells[i].water;
+    return true;
 }
 
 float PlaceMood::wetAt(dvec2 xz) const {
@@ -141,11 +150,12 @@ void PlaceMood::update(dvec2 observer, float dt, const PlaceFn& place, const Wet
         const dvec2 old = map_.center;
         map_ = pending_.get();
         valid_ = true;
-        if (jump || glm::length(map_.center - old) > 10.0 * STEP) moisture_ = map_.moisture, canopy_ = map_.canopy;
+        if (jump || glm::length(map_.center - old) > 10.0 * STEP) moisture_ = map_.moisture, canopy_ = map_.canopy, meadow_ = map_.meadow;
     }
     const float k = 1.0f - std::exp(-dt / 4.0f);
     moisture_ += (map_.moisture - moisture_) * k;
     canopy_ += (map_.canopy - canopy_) * k;
+    meadow_ += (map_.meadow - meadow_) * k;
     if (pending_.valid() || (valid_ && glm::length(observer - map_.center) < STEP)) return;
     auto task = std::make_shared<std::packaged_task<Map()>>([observer, place] { return read(observer, place); });
     pending_ = task->get_future();

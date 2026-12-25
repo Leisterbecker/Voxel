@@ -226,6 +226,53 @@ void Game::registerCommands() {
                                placeMood_.fireflies(s, placeAir_), placeMood_.homes(), flies_.size(),
                                placeMood_.mushrooms(s, placeAir_));
                  });
+    c.addCommand("waves", "waves [x z]", "Wellen auf offenem Wasser (D-W40): Streichlaenge und Wellenhoehe am Spieler oder bei x z (m)",
+                 [this](const Args& a) {
+                     const dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
+                     const dvec2 at = a.size() > 2 ? dvec2(std::stod(a[1]), std::stod(a[2])) : dvec2(p.x, p.z);
+                     const float wind = glm::length(sky_.wind().localMean(dvec3(at.x, p.y, at.y))), fetch = waves_.fetchAt(at);
+                     size_t cells = 0;
+                     for (const u8 w : wavesWater_) cells += w != 0;
+                     log::info("Wellen: Wind {:.1f} m/s, freies Wasser windaufwaerts {:.0f} m, Wellen {:.2f} m hoch und {:.1f} m lang | Wasser auf {:.0f} % der Karte",
+                               wind, fetch, Waves::height(wind, fetch), Waves::length(wind, fetch),
+                               100.0 * static_cast<double>(cells) / static_cast<double>(std::max<size_t>(wavesWater_.size(), 1)));
+                 });
+    c.addCommand("night", "night [meteor [hold]]", "Nachthimmel (D-W41): Mondphase, naechster Voll- und Neumond, Sternschnuppen; meteor laesst eine in Blickrichtung fallen",
+                 [this](const Args& a) {
+                     if (a.size() > 1 && a[1] == "meteor") sky_.meteors().spawn(view_.forward, a.size() > 2 && a[2] == "hold");
+                     const double t = weather_.gameTime(hour_);
+                     const NightSkyParams& n = sky_.nightSky;
+                     const float p = sky_.moonPhase;
+                     auto nights = [&](float phase) { return (phase - p + (phase <= p ? 1.0f : 0.0f)) * n.moonDays; };
+                     log::info("Nachthimmel: Tag {}, {} (Phase {:.2f}), Mond {:.0f} Grad hoch | Vollmond in {:.1f} Tagen, Neumond in {:.1f} Tagen",
+                               static_cast<int>(t / 24.0), NightSkyParams::moonName(p), p, glm::degrees(std::asin(sky_.moonDirection(hour_).y)), nights(0.5f), nights(1.0f));
+                     float rate = 0.0f;
+                     const NightSkyParams::Stream* s = n.stream(sky_.yearPhase(), &rate);
+                     log::info("  Sternschnuppen: {:.1f} je Minute, Strom: {}", n.meteors * (n.sporadic + rate), s ? std::format("{} ({:.1f} je Minute)", s->name, rate) : std::string("keiner"));
+                 });
+    c.addCommand("afterrain", "afterrain [wasser 0..1] [feuchter waldboden 0..1]", "Nach dem Regen (D-W39): Tropfen aus Kronen und Traufen, Trocknen, Dampf; Zahlen setzen den Zustand",
+                 [this](const Args& a) {
+                     if (a.size() > 1) afterRain_.set(std::stof(a[1]), a.size() > 2 ? std::stof(a[2]) : 1.0f);
+                     log::info("Nach dem Regen: Tropfen {:.2f}, Waldboden feucht {:.2f}, Dampf {:.2f} | Naesse {:.2f}, Regen {:.2f}, Sonne {:.1f} Grad, {:.1f} C",
+                               afterRain_.dripping(), afterRain_.damp(), afterRain_.steam(), weather_.state().wetness, weather_.state().rain,
+                               placeAir_.sunElevation, placeAir_.temperature);
+                 });
+    c.addCommand("heat", "heat [devil [entfernung_m] [richtung_grad] [hold]]", "Hitze am Ort (D-W38); devil setzt einen Staubwirbel, hold haelt ihn fuer Bilder fest",
+                 [this](const Args& a) {
+                     const dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
+                     if (a.size() > 1 && a[1] == "devil") {
+                         const double dist = a.size() > 2 ? std::stod(a[2]) : 25.0, dir = glm::radians(a.size() > 3 ? std::stod(a[3]) : 0.0);
+                         heat_.spawn(dvec2(p.x + std::sin(dir) * dist, p.z - std::cos(dir) * dist), a.size() > 4 && a[4] == "hold",
+                                     [this](dvec2 xz) { return dustSoil(xz); });
+                     }
+                     const Heat::Soil s = dustSoil(dvec2(p.x, p.z));
+                     const Heat::Devil& d = heat_.devil();
+                     log::info("Hitze {:.2f}, Flimmern {:.2f}, Dunst x{:.2f} | {:.1f} C, Sonne {:.1f} Grad, loser Boden {:.2f} | Staubwirbel: {}",
+                               heat_.strength(), heat_.shimmer(), heat_.haze(), placeAir_.temperature, placeAir_.sunElevation, s.dust,
+                               d.alive ? std::format("{:.0f} {:.0f} {:.0f}, {:.1f} m breit, {:.0f} m hoch, Staerke {:.2f}", d.foot.x, d.foot.y, d.foot.z,
+                                                     2.0f * d.radius, d.height, d.strength)
+                                       : std::string("keiner"));
+                 });
     c.addCommand("wind", "wind [x z]", "Wind (Mittel und Boeen) an der Position des Spielers oder bei x z (m)",
                  [this](const Args& a) {
                      const Transform& tr = registry_.get<Transform>(player_);
@@ -601,7 +648,9 @@ void Game::registerCommands() {
     c.bindFloat("renderer.waterFx.fallSpeed", "Wasserfall: Fallgeschwindigkeit der Schlieren in m/s", renderer_.fallSpeed, 0.0f, 30.0f);
     c.bindFloat("renderer.waterFx.foamRate", "Schaum: Flackern je Sekunde", renderer_.foamRate, 0.0f, 30.0f);
     c.bindFloat("renderer.waterFx.caustics", "Lichtnetze unter Wasser: Staerke (0 = aus)", renderer_.caustics, 0.0f, 1.0f);
+    c.bindFloat("renderer.waterFx.mirror", "Ufer und Berge spiegeln sich im Wasser: Staerke (0 = nur der Himmel)", renderer_.waterMirror, 0.0f, 1.0f);
     c.bindFloat("renderer.waterFx.shafts", "Lichtstrahlen und Schatten im Wasser: Staerke (0 = aus)", waterShafts_, 0.0f, 1.0f);
+    c.bindBool("renderer.farField", "Gelaende jenseits der Voxel als Hoehenfeld (D-R27)", farField_.enabled);
     c.bindBool("renderer.portalView", "Blick durch offene Portalschreine (D-R24)", portalView_.enabled);
     c.bindBool("renderer.portalVoxels", "Portalblick mit Voxeln am Ziel, sonst nur das Gelaende (D-R26)", portalView_.voxels);
     c.bindFloat("renderer.portalCold", "Reif und Schneetreiben an Portalen in die Kaelte (0 = aus)", portalView_.cold, 0.0f, 1.0f);
@@ -639,6 +688,17 @@ void Game::registerCommands() {
         c.bindFloat("wind.terrain", "Wind im Gelaende: Grate, Windschatten, Taeler (0 = ueberall gleich, D-W34)", sky_.wind().terrain.params.strength, 0.0f, 1.0f);
         c.bindFloat("wind.leaves", "Fallende Blaetter: Menge (0 = aus, D-W36)", sky_.leafFall.strength, 0.0f, 5.0f);
         c.bindFloat("wind.leavesGround", "Laub, das in Boeen ueber den Boden fliegt (0 = aus, D-W36)", sky_.leafFall.ground, 0.0f, 5.0f);
+        c.bindFloat("spring.petals", "Bluetenblaetter aus bluehenden Kronen (0 = aus, D-W37)", sky_.spring.petals, 0.0f, 5.0f);
+        c.bindFloat("spring.seeds", "Schirmchen der Pusteblumen ueber Wiesen (0 = aus, D-W37)", sky_.spring.seeds, 0.0f, 5.0f);
+        c.bindFloat("spring.pollen", "Pollen im Gegenlicht (0 = aus, D-W37)", sky_.spring.pollen, 0.0f, 5.0f);
+        c.bindFloat("waves.strength", "Wellen auf offenem Wasser (0 = glatt, D-W40)", waves_.params.strength, 0.0f, 2.0f);
+        c.bindFloat("waves.foam", "Schaumkronen bei starkem Wind (0 = aus, D-W40)", waves_.params.foam, 0.0f, 3.0f);
+        c.bindFloat("afterrain.drops", "Tropfen aus Kronen und von Dachkanten (0 = aus, D-W39)", afterRain_.params.drops, 0.0f, 3.0f);
+        c.bindFloat("afterrain.steam", "Dampf ueber nassem Boden in der Sonne (0 = aus, D-W39)", afterRain_.params.steam, 0.0f, 5.0f);
+        c.bindFloat("afterrain.drying", "Boden trocknet fleckweise, Waldboden bleibt feucht (0 = aus, D-W39)", afterRain_.params.drying, 0.0f, 1.0f);
+        c.bindFloat("heat.shimmer", "Luftflimmern ueber heissem Boden (0 = aus, D-W38)", heat_.params.shimmer, 0.0f, 5.0f);
+        c.bindFloat("heat.haze", "Hitzedunst (0 = aus, D-W38)", heat_.params.haze, 0.0f, 5.0f);
+        c.bindFloat("heat.devils", "Staubwirbel in der Mittagshitze (0 = aus, D-W38)", heat_.params.devils, 0.0f, 10.0f);
         c.bindFloat("wind.snowDrift", "Schneetreiben am Boden bei starkem Wind (0 = aus, D-W34)", sky_.snowDriftStrength, 0.0f, 5.0f);
         c.bindFloat("clouds.banners", "Fahnenwolken hinter steilen Gipfeln: Staerke (0 = aus, D-W31)", mountainClouds_.params.banners, 0.0f, 5.0f);
         c.bindFloat("clouds.bands", "Wolkenbaender an Berghaengen: Staerke (0 = aus, D-W31)", mountainClouds_.params.bands, 0.0f, 5.0f);
@@ -650,6 +710,10 @@ void Game::registerCommands() {
         c.bindFloat("orography.rainUp", "Auftrieb, der den Regen verdoppelt (m)", op.rainUp, 1.0f, 5000.0f, refresh);
         c.bindFloat("orography.rainDown", "Absinken, das den Regen austrocknet (m)", op.rainDown, 1.0f, 5000.0f, refresh);
     }
+    c.bindFloat("sky.moonPhase", "Mondphase: 0 Neumond, 0.5 Vollmond (-1 = nach dem Kalender, D-W41)", sky_.moonOverride, -1.0f, 1.0f);
+    c.bindFloat("sky.milkyWay", "Milchstrasse: Helligkeit (0 = aus, D-W41)", sky_.nightSky.milkyWay, 0.0f, 5.0f);
+    c.bindFloat("sky.starlight", "Sternenlicht am Boden in mondlosen Naechten (hoeher = hellere Naechte, D-W41)", sky_.nightSky.starlight, 0.0f, 0.2f);
+    c.bindFloat("sky.meteors", "Sternschnuppen: Faktor auf die Haeufigkeit (0 = aus, D-W41)", sky_.nightSky.meteors, 0.0f, 20.0f);
     c.bindFloat("sky.aurora", "Polarlicht: Staerke des Sonnensturms 0..1 (-1 = nach der Zeit)", sky_.auroraOverride, -1.0f, 1.0f);
     c.bindFloat("sky.latitude", "Breitengrad des Himmels (-100 = vom Ort): Sonne, Sterne, Polarlicht", sky_.latitudeOverride, -100.0f, 89.0f,
                 [this] { climateSampled_ = false; });
@@ -658,6 +722,8 @@ void Game::registerCommands() {
     c.bindFloat("aurora.brightness", "Polarlicht: Helligkeit", sky_.auroraSettings.brightness, 0.0f, 1.0f);
     c.bindFloat("render.animTime", "Animationszeit von Himmel und Wolken in s (-1 = echte Zeit; Skripte: 0)", animTime_, -1.0f, 1e6f);
     c.bindBool("render.lanternAuto", "Laterne automatisch (Nacht, Hoehlen)", lanternAuto_);
+    c.bindFloat("render.lanternDaylight", "Laterne am Tag: an, wenn weniger als dieser Anteil der Richtungen ins Freie fuehrt (0 = nur nach Tiefe)",
+                lanternDaylight_, 0.0f, 0.5f);
     c.bindInt("debug.view", "Debug-Ansicht (0 normal, 1 Normalen, 2 LOD, 3 Schritte, 4 Sonne, 5 Himmel, 6 AO, 7 Laterne, 8 Wind)",
               debugView_, 0, 8);
     c.bindBool("ui.show", "Oberflaeche (F1)", showUi_);

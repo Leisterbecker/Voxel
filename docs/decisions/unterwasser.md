@@ -162,7 +162,7 @@ acht in gehashter Reihenfolge) – wer eine Meeresregion abtaucht, findet den We
 Kandidaten je Zelle ebenfalls, weil jede Spalte jeder Ebene fragt); Schrein und Truhe werden in `collectPlacements`
 gestempelt (`addUnderwaterShrines`, bis Ebene 5). In `Game::initShrines` als Quelle „underwater“ mit `reachable = false`
 und `model = ""` – sichtbar, erweckbar erst mit der späteren Tauchfähigkeit. Chunks außerhalb der Schrein- und
-Truhenplätze bleiben bitgleich (`uwhash`, `seahash`). Testszene `scenes/shrines_underwater.json`, Bookmark `tangfurt`.
+Truhenplätze bleiben bitgleich (`uwhash`, `seahash`). Testszene `scenes/shrines_underwater.json`, Bookmark `tangfurt` (seit D-G38 Schrein der Gezeitenbank, Bookmark `gezeitenbank`).
 
 ## D-U10 – Tiefsee: Hang, Kaltwasserkorallen, Tiefseeebene, Schlotfelder, Biolumineszenz
 Hinter dem Schelf (D-G34, ≈ 45 km vor der Küste, 130 m) fällt der Kontinentalhang auf ≈ 2400 m, dahinter liegt die
@@ -195,3 +195,95 @@ von Natur aus stillhalten; `UnderwaterDeep.cpp`): Riesenasseln mit schwach rot g
 auf langen Beinen, Dreifußfische auf ihren Flossenstrahlen. Bewegte Tiefseetiere (Anglerfisch mit Leuchtköder, Viperfisch,
 Riesenkalmar) sind Sache von creatures – Wunsch im Status-Issue. Ob die Augenanpassung die Dunkelheit wieder aufhellt
 (Belichtung am Anschlag 3,5), entscheidet rendering; mit dem Abyss-Medium bleibt das Bild trotzdem fast schwarz.
+
+## D-U12 – Eismeer: polarer Felsgrund und Schlick, Eisbergfurchen, gestrandete Eisberge
+Zwei polare Meeres-Charaktere unter ≈ 2 °C Wassertemperatur (`temperature` [−99, 2], die kühlen aus D-U5 jetzt
+[1,5, 20]; dazwischen mischen sie sich, am Start ändert sich nichts – `seahash` bitgleich). **Polarer Felsgrund**
+(`eisfels`): Fels mit Kalkrotalgen-Kruste, Kies, flache Riffrücken; weiße und orange Seeanemonen, rosa Weichkorallen
+(Paletten-Varianten der Generatoren aus D-U7), Glasschwämme schon im Flachen, Seesterne, Asselspinnen, Findlinge aus
+dem Eis (`uw_dropstones`, Granit, ragen auch heraus). **Polarer Schlick** (`eisschlick`): Kies und Schlick, Teppiche aus
+Schlangensternen (`uw_brittle_stars`), Seescheiden, Seefedern; **Eisbergfurchen** (`scour`: Rinnen bis 1,6 m tief aus
+gratigem, längs gestrecktem Rauschen, deren Richtung sich langsam dreht – nur nach unten, nicht im flachsten Streifen).
+Selten ein **gestrandeter Eisberg** in 6–15 m Wasser (`uw_grounded_iceberg`, 15–20 m hoch, ragt mit Tafel und Zinnen aus
+dem Wasser, `emerge`; Fundort „Gestrandeter Eisberg“) und ein **Wrack mit Reifkruste** (Fundort „Wrack im Eismeer“).
+Wasser `polar` (klar, blaugrün). Modelle in `UnderwaterDeep.cpp`; Testszene `scenes/polar.json` (≈ 235 km N, umgezogen
+mit dem Planetenumbau D-G38); `warmfind.cpp T n cold` sucht kalte Küsten.
+Nicht bei underwater: Packeis und Eisschollen an der Oberfläche (Meereis im Wetter, D-W25 kennt bisher Seen),
+Eisalgen an der Unterseite des Eises (rendering, D-R23 „Eis von unten“) – Wunsch im Status-Issue.
+
+## D-U13 – Treibeis: Eisschollen und treibende Eisberge
+Wunsch des Nutzers (23.12.): Eisberge und Schollen auf dem Eismeer. Feste Modelle auf der Wasseroberfläche (`onWater`,
+y = 0 ist die Oberfläche): **Eisschollen** (`uw_ice_floes`: ein Feld aus 3–7 eckigen, flachen Schollen, 0,2–0,4 m dick,
+verschneit, manchmal mit Presseisrücken) in der Ebene `large` (sichtbar bis Ebene 5), in großen Feldern (`cluster` 120 m,
+`clump` 0,92); **treibende Eisberge** (`uw_drift_iceberg`: etwa ein Viertel über dem Wasser mit Tafel und Zinnen, darunter
+ein breiter Kiel bis 17 m tief, die breiteste Stelle an der Wasserlinie; nur über ≥ 25 m Wasser; Fundort „Treibender
+Eisberg“). Neu je Flora-Eintrag: `temperatureMax` (°C) – Treibeis nur, wo das Meer höchstens −1 °C hat, auch über
+Hang und Tiefsee. Jahreszeitliches Meereis (Zufrieren, Tauen, Tragfähigkeit) bleibt bei weather (D-W25); diese Stücke
+sind immer da. Testszene `scenes/polar.json` (`treibeis`, `treibeis_unter`).
+
+## D-U14 – Unterseeische Canyons im Kontinentalhang
+Offener Punkt aus D-U10. Der Hang (D-G34: ab ≈ 150 m, 35–120 m je km bis zur tektonischen Tiefe) war bisher glatt.
+Jetzt schneiden **Canyons** hinein: Täler mit flachem Boden und steilen Wänden, die hangabwärts laufen, vom Schelfrand
+(Köpfe ab 140 m Grundtiefe) bis auf den Fuß des Hangs (ausgeblendet bis 2600 m). **Richtung**: Gefälle des
+Küstenabstands der Planetenkarte (`coastDistanceKm`, über 8 km gemessen, damit die 2-km-Zellen keine Knicke machen).
+**Verlauf**: Nulllinien eines Rauschfelds, das hangabwärts 8-mal länger gestreckt ist; das Feld liegt in einem gedrehten
+Rahmen, deshalb ist die Richtung auf 8 Orientierungen gerastert und zwischen zwei benachbarten überblendet; eine
+gemeinsame Verwerfung (`meander`) lässt den Lauf schwingen. **Breite** aus dem Abstand zur Nulllinie (Wert / Gradient),
+nicht aus dem Rauschwert, sonst werden Canyons an flachen Stellen des Rauschens fleckig breit. Wo der Lauf quer zum Hang
+abbiegt (Boden einer Haarnadel), blendet der Canyon aus. **Tiefe** bis 800 m × Stärke (0,7–1 nach Rauschen); in der
+Praxis 150–400 m tief, ≈ 1,4 km breit. Am oberen Hang zusätzlich feine **Rinnen** (`gullies`, 50 m, bis 900 m Grundtiefe).
+Nur ein Teil der Hänge hat Canyons (`share` 0,65 in Flecken von 120 km), nicht näher als 8 km an der Küste (Fjorde,
+Meeresstraßen). Steile Wände nehmen wie jeder steile Hang den Charakter mit `onSteep` (Fels). Alles in `shapeSea`
+(`Underwater.cpp`), Parameter `underwater.json` → `sea.canyons`; im flachen Meer bitgleich (`uwhash`, `seahash`).
+Verworfen: Ausblenden nach der Richtung der Nulllinie an der Flanke oder mit Vorzeichenprüfung – beides zieht an flachen
+Stellen des Wertrauschens dünne Nähte bzw. schneidet Köpfe hart ab. Bleibt: selten kleine Gruben (≈ 1 km) in der Tiefe,
+wo das Rauschen eine kleine geschlossene Nulllinie hat – wirken wie Pockennarben im Tiefseeboden.
+Werkzeug `docs/history/underwater/tools/canyonmap.cpp` (Schummerbild und Einschnitt gegen eine Welt ohne Canyons, `FULL=1`
+= Canyons an jedem Hang); Testszene `scenes/deep.json` (`canyon` als Normalenansicht, `canyon_licht`).
+Offen: Feinform der Seeberge, Schuttfächer an den Mündungen, Kaltwasserkorallen bevorzugt an Canyonwänden.
+
+## D-U15 – Feinform der Seeberge; Canyons nur am Küstenhang
+Die Planetenkarte (D-G38) hat einzelne untermeerische Gipfel: alte Teile der Vulkanketten und Ränder der Inselbänke,
+auf dem ganzen Planeten ≈ 500 Stellen (4-km-Raster), die mehr als 300 m über einem Ring von 25 km liegen
+(`smscan.cpp`). Auf dem 2-km-Raster sind sie glatte Kuppen. **Erkennen**: Ein Gipfel liegt über *jedem* Punkt des
+Rings (`ringKm`), ein Hang nicht – auf der Schelfseite ist es höher; Maske 0..1 über `rise` 100–500 m, ab 250 m Grundtiefe,
+nicht näher als 12 km an einer Küste (Inseln). **Feinform** (`shapeSea`, `underwater.json` → `sea.seamounts`):
+**Guyots** – auf 40 % der Seeberge (Flecken von 60 km) ist der Gipfel in 400–1400 m Tiefe flach abgetragen, mit gerundeter
+Kante; **Rinnen** die Flanken hinab (dieselben Kanäle wie die Canyons, Richtung = Gefälle der Planetenhöhe, 70 m tief,
+nicht auf dem flachen Gipfel); **Nebenkegel** (Zellen von 2,5 km, 35 %, 200–600 m Radius, 50–180 m hoch, 40 % mit Krater);
+**raue Lava** (3 m). Die Kanäle der Canyons sind dafür in gemeinsame Teile (`orient`, `channel`) zerlegt – Canyons bitgleich.
+**Canyons nur am Küstenhang** (Korrektur zu D-U14): Sie schnitten auch weit draußen auf Seebergen 500 m tiefe Gräben über
+den Gipfel. Jetzt höchstens 120 km vor der Küste (`maxCoastKm`, ab 90 km ausgeblendet) und nie auf Seebergen.
+Im flachen Meer bitgleich (`uwhash`, `seahash`). Testszene `scenes/deep.json` (`seeberg`, `guyot`, Normalenansicht – in
+940 m ist es sonst fast schwarz); Schummerbild mit `canyonmap.cpp` (schaltet jetzt Canyons und Seeberge ab).
+Gefunden, nicht unser Bereich: Inselchen der Küste (D-G38, `coast.islets`) stehen auch auf Seebergen in 1000 m Tiefe als
+1 km hohe Nadeln (Archipel-Zone) – worldgen.
+Offen: eigener Meeres-Charakter für Seeberggipfel (Kaltwasserkorallen, Schwämme), Schuttfächer am Fuß.
+
+## D-U16 – Riffsysteme warmer Meere: Barriereriffe und Atolle
+Offener Punkt aus D-U7/D-U10. Beide entstehen in `reefSite` (`Underwater.cpp`, neue private Methode in `WorldGenerator.hpp`),
+`shapeSea` baut den Grund bis zum Ziel des Riffs auf (höchstes Angebot gewinnt, nie über `keepTop`), `seaCharacter` nimmt auf
+Krone und Wand den Riff-Charakter (`saumriff`), in der Lagune `lagune` – so stimmen Material, Flora und Fleckenriffe. Nur ab
+21–23 °C Wassertemperatur. Parameter `underwater.json` → `sea.reefs`.
+**Barriereriffe**: Rifflinie 2,5–9 km vor der Küste nach dem Küstenabstand der Planetenkarte, über 2,5 km gemittelt (die Linie
+läuft ruhiger als Küste und Buchten; ohne Mittelung zeichnet sie jeden Knick der 2-km-Zellen nach); Schwingen (0,6 km),
+wechselnde Breite der Krone (≈ 300–700 m), Krone 1,5 m unter dem Spiegel, Außenwand steil (1,2), Rückseite flach in die
+Lagune; Durchlässe, wo ein Rauschfeld hoch ist; kein Riff, wo der Grund tiefer als 35–70 m liegt; 60 % der warmen Küsten.
+Weil der Küstenabstand auch zu Inseln zählt, liegen Barriereriffe auch um tropische Inseln.
+**Atolle**: auf warmen Seebergen (D-U15). Der Ring liegt auf der Linie, wo der Seeberg 800 m über dem *Mittel* eines 25-km-Rings
+steht (der Abstand zur Linie aus der Steigung der Planetenhöhe geschätzt), mit Schwingen, wechselnder Breite und Durchlässen;
+innen Lagune 25–50 m, außen eine Wand von 45° bis zum alten Grund (über der Tiefsee bis 4 km hoch). Ob es ein Seeberg ist, sagt eine
+weiche Zählung der höheren Ringpunkte (± 600 m; Gipfel 0, Hang ≈ 6, ausgeblendet von 3 bis 5). Dünen, Rippel und Fleckenriffe
+der Lagune liegen auf dem aufgebauten Grund wieder obenauf.
+Verworfen: Ring und Grenze nach dem *Maximum* des Rings – das ergibt Vielecke, und wo die Grenze den Ring schneidet, Bögen; eine
+schmale Zählung (± 150 m) kippt auf der flachen Tiefsee-Ebene auf einmal um und schneidet die Wand als 2-km-Kliff ab.
+**Dunkelheit nach der Tiefe des Auges**: Über einem Atoll schwimmt man nahe der Oberfläche über 3–4 km Tiefe; das Abyss-Medium
+(D-U11) richtete sich nach der Grundtiefe und machte dort alles schwarz. Jetzt zählt die Tiefe des Auges, höchstens die des Grundes:
+`waterAt(x, z, eyeY)` (ohne Augenhöhe wie bisher), `Game::updateWaterView` gibt die Augenhöhe mit und fragt auch nach 2 m senkrechter
+Bewegung neu. In der Tiefsee unverändert (Augen- ≈ Grundtiefe).
+Kosten: am Gipfel eines warmen Seebergs mit Riffen überall 9,9 statt 6,6 µs je Spalte, sonst kaum (`reeftime.cpp`).
+Inselchen der Küste (worldgen) stehen als Motus in manchen Lagunen. Werkzeuge: `canyonmap.cpp` (Aufbau blau, `FULL=1` = Riffe
+überall), `smscan.cpp` (`WARM=1`: warme Seeberge), `atline.cpp` (Profil über einen Seeberg), `barrierfind.cpp` (Barriereriffe
+suchen). Testszene `scenes/reef.json` (`barriereriff`, `atoll`, `atoll_krone`, `atoll_wand`, `atoll_lagune`). Der Seeberg der Bilder
+`seeberg`/`guyot` (D-U15) trägt jetzt ein Atoll; die Bilder liegen an einem kalten Seeberg 3650 km O / 420 km N.
+Offen: Riffinseln und Sandbänke über dem Spiegel (Land, worldgen), Brandung an der Riffkante (rendering).

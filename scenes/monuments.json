@@ -3,13 +3,13 @@
   "size": [960, 540],
   "defaults": { "hour": 10, "debugView": 0 },
   "shots": [
-    { "name": "riese", "pos": [-1845.2, 307.3, -3788.0], "look": [-162.0, -26.3] },
-    { "name": "riesenthron", "pos": [-3471.2, 611.7, 3862.4], "look": [72.0, -23.9] },
-    { "name": "drache", "pos": [10983.6, 21.0, -2368.8], "look": [162.0, -13.1] },
-    { "name": "hexenhaus", "pos": [-2399.1, 358.9, -6741.7], "look": [72.0, -9.7], "hour": 17.5 },
-    { "name": "hexenhaus_hang", "pos": [-4118.1, 341.2, -4833.0], "look": [144.0, -12.3], "hour": 17.5 },
-    { "name": "blitzeiche", "pos": [1866.7, 225.5, -867.7], "look": [162.0, -21.2] },
-    { "name": "versteinerter_wald", "pos": [474.8, 261.6, -2743.4], "look": [-54.0, -6.4] },
-    { "name": "heisse_quelle", "pos": [-131590.0, 461.0, -30684.0], "look": [18.0, -26.0] }
+    { "name": "riese", "pos": [-2228.5, 345.6, -3226.6], "look": [108, -25.4] },
+    { "name": "riesenthron", "pos": [3364.1, 1038.8, 1664.3], "look": [-90, -23] },
+    { "name": "drache", "pos": [-2496.0, 325.7, -2527.9], "look": [36, 2.8] },
+    { "name": "hexenhaus", "pos": [-5135.0, 308.4, -2975.0], "look": [36, -4], "hour": 17.5 },
+    { "name": "hexenhaus_hang", "pos": [-8649.0, 335.5, 510.0], "look": [0, -14], "hour": 17.5 },
+    { "name": "blitzeiche", "pos": [-3635.4, 442.5, -1922.4], "look": [180, -13.4] },
+    { "name": "versteinerter_wald", "pos": [8602.6, 425.9, -1052.4], "look": [-72, -15.1] },
+    { "name": "heisse_quelle", "pos": [8266.3, 588.3, -8297.4], "look": [-36, -13.5] }
   ]
 }

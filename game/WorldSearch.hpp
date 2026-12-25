@@ -1,6 +1,6 @@
 #pragma once
-// Search for the nearest place of a kind (D-T7): a surface biome, a micro-biome (patch, D-G4) or a point of
-// interest. Used by the full-screen map ("Suchen") and the console (`find`, `goto`), without GPU by `--find`.
+// Search for the nearest place of a kind (D-T7): a surface biome, a micro-biome (patch, D-G4), a point of
+// interest or a wonder under the earth (D-H17). Used by the full-screen map ("Suchen") and the console (`find`, `goto`), without GPU by `--find`.
 //
 // Square rings of 512-m tiles around the start, one job per tile: biomes sample the tile on an 8-m raster
 // (WorldGenerator::sampleSurfaceGrid), points of interest query WorldGenerator::pointsOfInterest around the tile and
@@ -20,9 +20,9 @@ namespace game {
 using namespace vox;
 
 struct SearchTarget {
-    enum class Kind { Biome, MicroBiome, Poi, Structure }; // Structure (D-T10): biome = structure index
+    enum class Kind { Biome, MicroBiome, Poi, Wonder, Structure }; // Structure (D-T10): biome = structure index
     Kind kind = Kind::Biome;
-    int biome = -1;      // Biome, MicroBiome: surface biome index
+    int biome = -1;      // Biome, MicroBiome: surface biome index; Wonder: its kind
     std::string name;    // biome name or POI kind (console)
     std::string label;   // display name
     std::string parent;  // MicroBiome: label of the biome it belongs to
@@ -86,6 +86,7 @@ private:
     dvec3 from_{0.0};
     double maxRadiusM_ = 0, searchedM_ = 0;
     int ring_ = -1;
+    bool planned_ = false; // portal shrines (D-G39): the plan of the planet knows the nearest, no rings needed
     i64 tileVox_ = 0, stepVox_ = 0, tileX_ = 0, tileZ_ = 0;
     int structureLevel_ = 1; // column level the structure search reads (0 for small ground cover)
     bool running_ = false;

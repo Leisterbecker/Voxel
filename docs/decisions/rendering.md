@@ -588,3 +588,49 @@ Zweiter Schritt aus `docs/ideas/portalschreine.md` (Variante C). Statt einer zwe
 * Verworfen: zweite `World`/`GpuWorld` ab Ebene 3 mit eigenem Durchgang (mehr Speicher und Umbau, gröberes Bild).
 * Grenzen: Sonne, Himmel, Wetter, Laub- und Jahreszeitenfarben sind die des Betrachters. Keine Tiere, keine Umbauten des Spielers am Ziel. Lampen
   leuchten, beleuchten dort aber nichts. Nur ein Portal ist aktiv; bei zwei Spielern (D28) bräuchte jede Ansicht ihren Ausschnitt.
+
+## D-R27 Fernsicht: Gelände jenseits der Voxelwelt
+
+Hinter der gröbsten Clipmap-Ebene (± 1,6 km) kam bisher Himmel, auf Bergen sah man eine blaue Leere. Jetzt geht das Land bis 65 km weiter.
+
+* **Daten** (`engine/world/FarField.*`): fünf ineinanderliegende Ringe zu 256² Proben (32 … 512 m Abstand, 4 … 65 km Radius), je Ring Höhe, zwei
+  Materialien mit Anteil und Max-Mips. Ein Ring entsteht als Job (0,1–0,3 s, einmal je Regionalwasser-Kachel mehr) und wird neu gelesen, wenn der
+  Betrachter 24 Zellen aus der Mitte ist. Ein Ring je Bild geht in einen Gerätepuffer (Binding 35, 4,4 MB).
+* **`WorldGenerator::farGrid`**: dieselben Regeln wie `compose()`, aber ohne feine Hydrologie (die 2-km-Kacheln wären viel zu langsam). Abweichung
+  vom fertigen Gelände im Mittel 1 m am Start, etwa 10 m im Bergland. Große Seen nur bis 128 m Probenabstand (16 km), sonst verdrängen die Ringe
+  die Kacheln der Weltgenerierung aus dem Cache.
+* **Bild** (`farfield.comp` nach dem Raymarching, `farfield.glsl`): nur Himmelspixel, Start am Austritt aus der gröbsten Ebene, hierarchischer Lauf
+  über die Max-Mips. Eigener Pass, weil `raymarch.comp` an der Größengrenze liegt. Ergebnis ist eine Oberfläche ohne Licht-History; Dunst, Wolken,
+  Regen legt der Composite darüber. Sonne mit Schattenstrahl im Höhenfeld, Wolkenschatten, Schneedecke und Schneegrenze, Jahreszeitenfarben.
+* **Wald**: Die Bedeckung je Biom und Landschaftstyp folgt aus den Vegetationseinträgen (`farLooks`), geeicht an echten Chunks
+  (`docs/history/rendering/tools/farcover.cpp`): Wald bedeckt von oben nur 20–45 %. Dicht wirkt er durch den schrägen Blick und die Schatten, beides
+  rechnet der Shader aus dem Winkel. Einzelne Kronen, solange ein Pixel unter 7 m groß ist.
+* **Entfernung**: `gAlbedo.w` (Half Float) endet bei 6,5 km; ab 5,9e4 nimmt der Composite den Abstand aus `gPos`.
+* **Kosten** (lavapipe, 640×360, Riesenthron, abwechselnd 4 × 5 Bilder): Pass 23 ms bei rund 500 ms Bildzeit. **Auf echter GPU noch nicht gemessen.**
+* Test: Szene `scenes/farfield.json`, `renderer.farField 0` = aus.
+* Verworfen: `sampleSurfaceGrid` als Quelle (Hydrologie, Minuten je Ring); Blatt- und Grasanteile aus Dichten ohne Messung (viel zu dunkel bzw. grell).
+* Grenzen: Wasser spiegelte hier nur den Himmel (seit D-R28 auch das Land); keine Flüsse, kleinen Seen, Orte. Ferne Berge werfen keine Schatten in die
+  Voxelwelt. Höhen springen am Übergang im Bergland um einige Meter. Bei zwei Spielern (D28) bräuchte jede Ansicht ihre Ringe.
+
+## D-R28 Wasser spiegelt Ufer und Berge
+
+Offenes Wasser zeigte bisher nur den gespiegelten Himmel, am Bergsee fehlten Ufer und Hänge.
+
+* **Ort**: `farfield.comp`, denn `raymarch.comp` liegt an der Größengrenze. Das Raymarching markiert offenes Wasser mit `gLight.a = -2` (sonst
+  wie -1: Licht vollständig). Der Pass rechnet dieselbe Normale (Regenringe, Tosbecken) und denselben Fresnel-Anteil, verfolgt den Spiegelstrahl
+  durch die Voxelwelt und danach durch das Fernfeld. Trifft er Land, ersetzt dessen Licht das des Himmels in `gDirect`.
+* **Licht der gespiegelten Voxel**: Sonne und Himmel ohne eigenen Schattenstrahl (nur Wolkenschatten), Schneedecke, Emission. Dunst auf dem Weg.
+* **Ferne Seen** im Fernfeld spiegeln das Land über einen zweiten, kürzeren Lauf und haben die Farbe des Wassers in der Umgebung des Betrachters.
+* **Kosten** (lavapipe, 640×360, Trogsee, etwa ein Drittel Wasser, je ein Lauf): Pass 34 → 46 ms bei rund 450 ms Bildzeit. **Auf echter GPU nicht gemessen.**
+* Test: `trogsee` in `scenes/farfield.json`, `renderer.waterFx.mirror 0` = nur der Himmel.
+* Grenzen: Tiere und Figuren spiegeln sich nicht; Schatten fehlen im Spiegelbild. Eis und Wasser in Höhlen bleiben wie bisher (D-W25, D-H14).
+
+## D-R29 Nebel leuchtet in der Dämmerung mit
+
+Kurz nach Sonnenuntergang lag über Seen und Tälern eine schwarze Fläche: der Talnebel (D-W24), nicht das Wasser.
+
+* **Ursache**: `ambientShade()` dimmt das Himmelslicht im Nebel nach der Bildhelligkeit, damit unter Kronen und in Höhlen kein grauer Schleier
+  entsteht. Der Vergleichswert war fest (0,22, Tageslicht). In der Dämmerung ist jedes Bild dunkler, der Nebel bekam deshalb nur 8 % des Himmelslichts.
+* **Jetzt** gilt als Maß, was eine offene Landschaft bei diesem Licht zeigt (0,4 × Himmelslicht + 0,2 × Sonne auf der Ebene), höchstens 0,22. Am Tag bleibt alles gleich.
+  In Höhlen (`U.water.z` = 0) bleibt der feste Wert, sonst zeigt Laternenlicht dort abends einen violetten Schleier.
+* Test: `trogsee` in `scenes/farfield.json` mit `hour` 19 und 5.5.

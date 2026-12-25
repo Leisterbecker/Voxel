@@ -1,0 +1,48 @@
+{
+  "//": "Eismeer E6 (D-U12): polarer Felsgrund und Schlick, gestrandeter Eisberg, Wrack ≈ 235 km N vom Start (Wasser unter −2 °C). Treibeis (D-U13): Schollen und treibende Eisberge 200 km N.",
+  "size": [
+    960,
+    540
+  ],
+  "defaults": {
+    "hour": 12,
+    "debugView": 0
+  },
+  "shots": [
+    {
+      "name": "eisfels",
+      "pos": [25200, -48, -197000],
+      "look": [90, -20]
+    },
+    {
+      "name": "eisschlick",
+      "pos": [19600, -20, -234800],
+      "look": [90, -20]
+    },
+    {
+      "name": "eisberg",
+      "pos": [19225, 1.5, -234669],
+      "look": [90, 6]
+    },
+    {
+      "name": "eisberg_unter",
+      "pos": [19236, -7.5, -234669],
+      "look": [90, 2]
+    },
+    {
+      "name": "eiswrack",
+      "pos": [20225, -53, -234962.5],
+      "look": [90, -12]
+    },
+    {
+      "name": "treibeis",
+      "pos": [25850, 10, -198570],
+      "look": [0, -8]
+    },
+    {
+      "name": "treibeis_unter",
+      "pos": [25850, -13, -198590],
+      "look": [0, 10]
+    }
+  ]
+}

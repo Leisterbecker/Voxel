@@ -170,6 +170,7 @@ void WorldGenerator::loadCaves(const nlohmann::json& caves, const std::function<
     }
     if (underground_.empty()) throw std::runtime_error("caves.json needs at least one underground biome");
     if (caves.contains("forms")) loadCaveForms(caves["forms"], layerIndex); // D-H6
+    if (caves.contains("wonders")) loadWonders(caves["wonders"]); // D-H17
     if (caves.contains("water")) loadCaveWater(caves["water"]); // D-H14
     if (caves.contains("places")) loadCavePlaces(caves["places"]); // D-H13
     if (underground_.size() > 255) throw std::runtime_error("caves.json: at most 255 underground biomes");
@@ -370,8 +371,8 @@ int WorldGenerator::caveLayerAt(dvec3 p) const {
     return caveShape(layerDepth(depth * voxelSize_, beltAt(p.x, p.z)) + nUgC_.point3D(p.x, p.y, p.z) * layerWarp_).layer;
 }
 
-void WorldGenerator::sampleCaves(int count, const double* x, const double* y, const double* z, const float* surfaceHeight,
-                                 const u8* surfaceBiome, CaveSample* out, const float* waterLevel) const {
+void WorldGenerator::sampleRockCaves(int count, const double* x, const double* y, const double* z, const float* surfaceHeight,
+                                     const u8* surfaceBiome, CaveSample* out, const float* waterLevel) const {
     thread_local std::vector<float> ch, cl, ta, tb, ua, ub, uc;
     for (auto* v : {&ch, &cl, &ta, &tb, &ua, &ub, &uc}) v->resize(count);
     nCheese_.positions3D(ch.data(), count, x, y, z);

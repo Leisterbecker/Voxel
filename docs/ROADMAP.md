@@ -94,10 +94,10 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
 2. - [x] **Laubfall** (D-R12): `"foliage"`-Fenster an den Jahreskurven → `MAT_DECIDUOUS`; Blattvoxel gelten beim
       Strahlschnitt als Luft, wenn ihr Hash über dem Belaubungsgrad liegt (alle Strahlen und Ebenen). Nadeln bleiben.
       Astskelette sind vollständig; grobe Ebenen behalten einen Zweigschleier.
-3. - [ ] **Fernfeld für Gebirge**: Höhenfeld hinter der Clipmap (z. B. 1024² × 64 m ≈ 65 km, ringweise per Job aus
-      `sampleSurfaceGrid`/Planetenkarte), Max-Mips, Schnitt nach dem Verlassen der gröbsten Ebene, Farbe aus Biom/Fels/
-      Schnee, Schatten über den Horizont des Höhenfelds, Dunst aus der Atmosphäre. Ca. 2 PRs; sinnvoll ab Teil A der
-      Planetenkarte (heutiges Gelände reicht zum Testen).
+3. - [x] **Fernfeld für Gebirge** (D-R27): fünf Ringe Höhenfeld bis 65 km hinter der Clipmap, eigener Pass, Wald, Fels, Schnee, Dunst.
+   - [x] Wasser spiegelt Ufer und Berge (D-R28).
+   - [ ] Offen: Schatten ferner Berge auf der Voxelwelt, Tiere im Spiegelbild, Messung auf echter GPU.
+   - [x] Schwarzer See kurz nach Sonnenuntergang: es war der Talnebel, in der Dämmerung doppelt abgedunkelt (D-R29).
 4. - [x] **Laub am Boden** (D-R15): Farbschicht aus Einzelblättern auf den Oberseiten unter Laubkronen (Kronenkarte),
       Menge/Alter aus der Phänologie, Farbe aus der Herbstfarbe der Krone. Statt Höhenfeld, weil die Streu (1–5 cm)
       dünner als ein Voxel ist. Offen: Laub als Relief bei feineren Voxeln, vom Wind verwehte Haufen.
@@ -109,6 +109,11 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       mit. Braucht von weather: Laubmenge/-alter je Zelle.
 5. - [x] **Fallende Blätter**: Partikel nach dem TAA wie Schneeflocken, Dichte aus Laubfallrate und Kronenkarte, Farbe
       aus dem Kronenmaterial, Drift mit dem Windfeld; Laub am Boden fliegt in Böen mit (D-W36).
+      Frühling: blühende Kirschen und Büsche, Blütenblätter, Pusteblumen-Schirmchen, Pollen (D-W37).
+      Sommerhitze: Luftflimmern, Hitzedunst, Staubwirbel (D-W38).
+      Nach dem Regen: Nachtropfen, Dampf, fleckweises Trocknen (D-W39).
+      Seegang: Wellen nach Wind und freier Wasserstrecke, Böenflecken, Schaumkronen (D-W40).
+      Nachthimmel: Milchstraße, Mondphasen nach dem Kalender, Sternschnuppen (D-W41).
 - [x] Laub und Laubfarben nach der Phänologie je Höhe statt einer Jahresphase (D-R13, nach D-W17).
 - [x] Gras nach der Phänologie: Frühjahrsgrün mit dem Austrieb, braun in Winterruhe und Trockenheit (D-R14).
 Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen, Messung auf der RTX, Bloom.
@@ -267,15 +272,21 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Ruinen: Burgen, Kapellen, Mühlen, Wüstungen, Gräber, Menhire, Stollen, Hirtenhütten, Lager, Wegzeichen (D-G35)
     - [x] Orte eingebettet: Böschungen, Bewuchs bis an die Mauer, Schutt, Zuwege, Wüstungen an einer Gasse (D-G36)
     - [x] Naturmonumente und märchenhafte Orte: heiße Quellen, versteinerter Wald, Blitzeiche, Riese, Thron, Hexenhaus, Drache (D-G37)
-    - [ ] Inselberge, große Ruinen (Kloster, Aquädukt, Brücke), Dampf und Ausbrüche der Geysire (Rendering)
+    - [x] Große Ruinen: Kloster mit Kreuzgang, Aquädukte, zerbrochene Brücken (D-G40)
+    - [x] Grenzwall mit Graben, Wehrgang, Wachtürmen und Toren (D-G41)
+    - [ ] Kastelle am Grenzwall, versunkene Stadtmauer
+    - [ ] Inselberge, Dampf und Ausbrüche der Geysire (Rendering)
   - [ ] Meer und Küste
     - [x] Schelf, Steilküsten, Dünen, Watt, Schären, Strand je Gestein (D-G34)
-    - [ ] Fjorde, Flussdeltas und Trichtermündungen
-    - [x] Start an der Küste: 9 km bis zum Meer, Mittelgebirge und Seen in der Nähe (D-G29)
+    - [x] Neue Planetenkarte: mehr Land, Binnengebirge mit Vorland, Archipele, Karibik, Fjorde, hohe Klippen, neues Klima (D-G38, Wunsch des Nutzers)
+    - [x] Portalschreine an Land: Verteilung, Urpaar, Partner, Kette der Steine, sechs Bauarten nach Klima (D-G39)
+    - [ ] Große Ströme, Flussdeltas und Trichtermündungen
+    - [x] Start an der Küste: 13 km bis zum Meer (seit D-G38), Mittelgebirge und Seen in der Nähe (D-G29)
 - [ ] Klimabiome mit eigener Vegetation (Wunsch des Nutzers)
   - [x] Krummholz, Tundra, Firn (D-G22)
   - [ ] Steppe, Halbwüste, Wüste
-  - [ ] Mittelmeer-Hartlaub, Savanne, Tropenwald
+  - [x] Savanne, Mittelmeer, Palmenküsten und Oasen (D-G42)
+  - [ ] Tropenwald
 - [ ] B Flussnetz über den Planeten, Fernfeld (Rendering)
   - [x] Wolken in der Höhe: von oben und innen (D-W21), Stau, Gipfelwolken und Föhn nach dem Gelände (D-W23)
   - [x] Talnebel: Nebelseen je Tal, Strahlungsnebel in der Simulation (D-W24)
@@ -343,7 +354,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Pfadfindung: Nav-Kacheln (0,5-m-Zellen, Bodenhöhe, freie Höhe, Wasser) + A* je Tier, Glättung (D-C5)
 - [ ] Pfadfindung: Kacheln im Job statt im Hauptthread (braucht threadsichere Chunk-Kopien), Kletterer/Hüpfer, feste
       Ziele (Tränke, Schlafplatz), Fluchtziel unter mehreren Richtungen nach Erreichbarkeit wählen
-- [ ] Mittlere Stufe (D10): Gruppen ohne Entitäten bis ~250 m, Wanderungen; ferne Populationen je Region
+- [ ] Mittlere Stufe (D10): Gruppen ohne Entitäten bis ~250 m, Wanderungen (erster Teil: Wolfsrudel, D-C37); ferne Populationen je Region
 - [x] Waldkauz (nachts rufen, tagsüber in der Krone) und Feldgrille (zirpt abends/nachts bei Wärme, eigene Nahzone)
 - [x] Wildschwein (Rotte mit Frischlingen) und Rotfuchs (D-C7)
 - [x] Wildschweine suhlen im Schlamm der Worldgen-Suhlen (D-C8)
@@ -369,8 +380,10 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Krake am Grund, Riesenkalmar, Urhai, Seeschlange (D-C32)
 - [x] Mantarochen und Quallen (Ohren-, Haar-, Leuchtqualle), Meerestemperatur als Lebensraum (D-C33)
 - [x] Seehund und Kegelrobbe mit Liegeplätzen an der Küste (D-C34)
-- [ ] Weitere Meerestiere: Tintenfische (`docs/CREATURES_PLAN.md`, Meer)
-- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Ameisen, weitere Zugvögel; Wanderungen der Wölfe über D10)
+- [x] Tintenfische: Gemeiner Tintenfisch am Grund, Kalmar-Schwärme (D-C35)
+- [x] Rote Waldameise: Völker in den Ameisenhaufen der Welt (sonst Haufen als Requisite), Ameisenstraßen über Totholz und Stämme hinauf, Alarm (D-C38)
+- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md`
+- [x] Wanderungen der Wölfe: Rudel als Punkte mit Revier und Route, nah als Tiere, fern heulend (D-C37)
 - [x] Tiere auf Eis: Enten, Biber, Otter und Ufertiere bei zugefrorenem Wasser (`World::isIce`, D-W25, D-C22)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
 - [x] Räuber und Beute: Fuchs schleicht an und sprintet, Waldkauz stößt herab, Beute flieht vor Räubern (D-C9)
@@ -378,6 +391,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [ ] Mehr Jagd: Frösche schnappen Grillen (Hüpfer), Eltern verteidigen Junge (Bache greift an)
 - [x] Geweihabwurf und Bast bei Reh und Rothirsch (D-C23)
 - [x] Zugvögel: Anwesenheit über das Jahr, Abzug nach Süden, Kuckuck als erster Zugvogel (D-C24)
+- [x] Weißstorch mit Horst auf dem höchsten Punkt und Thermik, Feldlerche mit Singflug und Bodennest (D-C36)
 - [ ] Weitere Jahreszeiten: Rehbrunft, Gesang im Frühjahr, Jungtiere nur im Frühling und Sommer
 - [ ] NPCs: Dorfbewohner mit Tagesablauf (Wege, Arbeit, Schlafen), Gespräche
 - [x] Interaktionskarte: Körper drücken Pflanzen weg und treten sie nieder, Zurückfedern (`interactionAt`, D-W8)
@@ -393,9 +407,10 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Alle Spielertasten als Aktionen je Spielerentität nach `input.json`, Gamepad (SDL3) (D-P7, D28)
 - [x] Portalschreine, Teil player (D-P5): Netz (Erwecken zu Fuß, Urpaar, Sockel, beidseitige Verbindungen), Menü mit
       Zielen und Steinen, lose Steine aufheben, Kompass im Inventar, Reise mit Blende und Nachladen; Platzhalter `shrine test`
-- [ ] Portalschreine: echte Schreine und Steinfundorte von worldgen/caves/underwater über `ShrineSource`; Warp und
-      Portalblick (rendering), Klang (sound), Mitreisende (creatures), Karte (tools); Speichern
-- [ ] Klettern und Leitern
+- [x] Portalschreine: echte Schreine und Steinfundorte an Land (D-G39) und unter Wasser (D-U9) über `ShrineSource`
+- [ ] Portalschreine: Schreine und Steine in Höhlen (caves); Klang (sound), Mitreisende (creatures), Karte (tools); Speichern
+- [x] Klettern an Wänden (Ausdauer) und Leitern (Material `ladder`), Fähigkeit Klettern (D-P9)
+- [ ] Leitern bauen, Kletteranimation
 - [ ] Aussehen anpassen (Farben, Haare, Kleidung), Varianten für NPCs
 - [x] Inventar (Stapel mit Zusatz, 24 Plätze, Fenster mit Tab, Werkzeug in die Hand) und Auswahlmenü (D-P4)
 - [x] Schnellleiste; Abbauen gibt Material (Gruppen, `assets/mining.json`), Bauen verbraucht es; Werkzeug und Härte
@@ -429,7 +444,11 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       Unterwasserhöhlen mit Luftkammer (D-H3, Wunsch des Nutzers)
 - [x] Spuren und kleine Orte: Lager, letzte Rast, Höhlenmalerei, Fossilien, Wegzeichen … (D-H13, Wunsch des Nutzers)
 - [x] Untergrundseen und Höhlenflüsse mit Inseln, Wasserfällen, Eisseen und Spiegelung (D-H14, Wunsch des Nutzers)
-- [ ] Orte und Bauwerke unter der Erde: Orte, Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
+- [x] Bergwerke hinter den alten Stollen: Sohlen, Schacht, Erzadern, drei Zustände (D-H15, Wunsch des Nutzers)
+- [x] Erstes Wunder: Zwergenbrücke über eine Schlucht mit Tor, Wächtern und Pfeilerhalle (D-H17, Wunsch des Nutzers)
+- [x] Zweites Wunder: Wurzelherz, Wurzelstock mit Leuchtsaft und Herzkammer in einer Kuppelhalle (D-H18, Wunsch des Nutzers)
+- [x] Drittes Wunder: Spiegelsee, stiller See unter leuchtendem Himmel mit weißem Baum auf einer Insel (D-H19, Wunsch des Nutzers)
+- [ ] Orte und Bauwerke unter der Erde: Orte, weitere Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)
 - [x] E0: Unterwassercode und -daten in eigene Dateien (`Underwater.cpp`, `assets/underwater.json`, D-U1), bitgleich

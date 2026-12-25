@@ -335,3 +335,43 @@ Aufteilung der Aktionen (mit `water` im Meer, ohne an Land). Einen Bau brauchen 
 wird, ist ihr Liegeplatz auf Sandbank oder Fels, und Ruhen führt dorthin zurück. So entstehen Liegeplätze aus der Küste selbst, ohne Strukturen
 oder Kartenwissen. Ob es dort kühl genug ist, entscheidet die Meerestemperatur (D-C33). Fänge im Meer gibt es noch nicht, weil Seefische fehlen;
 das Tauchen bleibt Verhalten ohne Beute.
+
+## D-C35 – Tintenfische aus vorhandenen Bausteinen, Modellmaße nur relativ
+Der Gemeine Tintenfisch ist ein Grundbewohner wie der Krake (D-C32, `school.bottom`), nur mit eigenem Modell (flacher Mantel mit
+Flossensaum, dessen Welle die Pose trägt); der Kalmar ist der Riesenkalmar im Kleinen. Dabei zeigte die Größenprüfung beim Laden (D-C30),
+dass das Kalmarmodell feste Meterangaben enthielt, die nur zum 12-m-Tier passten. Regel für alle Modellfunktionen, die mehrere Arten
+bauen: Maße nur relativ zu den Größen aus `appearance` (Länge, Mantel, Spannweite) und zur Modellvoxelgröße, nie absolut.
+
+## D-C36 – Storch und Lerche: Horst auf dem höchsten Punkt, Singflug als eigene Flugbahn
+Der Storch braucht kein neues Fortbewegungsmodell: Er ist ein Watvogel wie der Reiher, nur dass seine Suchtiefe bei null beginnt, sodass Wiese
+und Graben gleich gut sind. Sein Horst steht nicht in einer worldgen-Struktur, sondern auf dem höchsten Punkt im Umkreis, gesucht von oben
+herab in den geladenen Voxeln. So findet er im Dorf von selbst Dächer und Türme, sonst Wipfel, und die Welt braucht dafür keine Änderung. Der
+Horst ist eine Requisite der Art wie die Biberburg, keine Voxel: Er stört weder Raycasts noch Navigation, und er verschwindet, wenn das Paar
+abzieht. Zum Horst fliegt der Storch erst senkrecht über die Kronen, weil der flache Anflug aus der Wiese fast immer durch Nachbarkronen
+führt. Die Thermik des Bussards wurde zu einer gemeinsamen Funktion, statt sie für Watvögel zu kopieren. Der Singflug der Lerche ist keine Folge
+von Flugsegmenten, sondern eine Bahn über der Zeit (Steigen, Schweben, gestufter Abstieg), weil Höhe und Dauer des Gesangs das Wesentliche sind;
+sein Ende richtet sich nach der Restdauer der Aktion, und andere Aktionen außer der Flucht warten, bis die Lerche unten ist.
+
+## D-C37 – Wandernde Rudel als Punkte auf einem groben Raster (mittlere Stufe von D10)
+Wölfe ziehen in Wirklichkeit Dutzende Kilometer, die Nahstufe kennt aber nur 24-m-Zellen um den Spieler. Statt jede Zelle einen Wolf würfeln
+zu lassen, gibt es Rudel auf einem 18-km-Raster, jedes ein leichter Datensatz: Revier, Punkt, nächster Wegpunkt. Fern rechnet ein Rudel nur
+eine Strecke je Bild; Wegpunkte entstehen aus dem Rudelschlüssel, darum braucht es keine gespeicherte Route, und dieselbe Familie erscheint
+bei jeder Begegnung. Nah wird der Punkt zu Tieren, und umgekehrt folgt der Punkt dann der Leitwölfin: Die vorhandene Utility-AI jagt, ruht und
+heult weiter, nur ihr Heim wird zum Wegpunkt und die Streif-Aktion zieht dorthin (`travel`). Ein Rudel braucht keine Voxel, so kann es auch
+hinter dem geladenen Bereich ziehen und heulen; das Gelände dafür kommt aus der Fernfeld-Abfrage, weil die volle Klimaabfrage für jede neue
+2-km-Kachel die Hydrologie rechnet (277 s im ersten Versuch). Weitere Arten bekommen dasselbe mit einem `pack`-Block (Hirschrudel, Zugvögel
+auf dem Zug), die ferne Stufe je Region (D10) bleibt offen.
+
+
+## D-C38 – Ameisenvolk als Schwarm am Boden, Haufen als Requisite, Straßen als feste Punktketten
+Die Rote Waldameise braucht keine neue Fortbewegung: Ein Volk ist ein Schwarm (D-C26), dessen Mitglieder nicht fliegen, sondern auf einer
+bekannten Fläche laufen. Die Welt hat schon Ameisenhaufen aus Voxeln (worldgen, D25); ein Volk zieht deshalb zuerst in einen solchen Haufen im
+Umkreis von 14 m, damit es keine leeren Haufen neben Ameisen ohne Haufen gibt (ein Volk je Haufen). Nur wo keiner liegt, bringt die Art ihren
+Haufen als Requisite mit (`prop` „anthill“, wie Biberburg und Storchenhorst), auf einem sonnigen, ebenen Platz mit Bäumen in der Nähe; dessen
+Oberfläche ist eine Formel (`anthillHeight`), aus der auch das Modell gebaut wird. In beiden Fällen wird die Kuppel beim Ansiedeln einmal als
+Höhenraster (eine Zelle je Voxel) abgelegt, auf dem die Ameisen laufen – so stimmen Bild und Bewegung ohne Abfragen je Tier und Bild. Die Ameisenstraßen werden einmal
+beim Ansiedeln als Punktketten aus den geladenen Voxeln gelegt (unter Pflanzen hindurch, über Totholz und Stufen, an einem Stamm hinauf; die erste
+führt zum nächsten Baum); danach kostet jede Ameise nur eine Interpolation. Hin- und Rückweg liegen auf zwei Spuren, Heimkehrer tragen oft eine
+Last (eigener Modellteil, im Ruhezustand auf Größe null). Babys und Jungtiere sind kleine Arbeiterinnen und frisch geschlüpfte, helle Tiere,
+die auf dem Haufen bleiben. Ameisen spüren den Spieler durch den Boden (kein Sichtstrahl), Alarm lässt alle herausströmen und schneller laufen.
+Gezeichnet werden die winzigen Tiere nur bis `school.drawDistance`, der Haufen weiter.

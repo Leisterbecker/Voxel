@@ -164,11 +164,50 @@ public:
     int packKills() const { return packKills_; }       // kills by packs (D-C29)
     int brokeFree() const { return brokeFree_; }       // grown big prey that broke free
     int breaths() const { return breaths_; }           // surfacings of air-breathing swimmers (D-C30)
+    int songFlights() const { return songFlights_; }   // song flights begun / landed again, highest climb (m) (D-C36)
+    int songLandings() const { return songLandings_; }
+    float songTop() const { return songTop_; }
+    int nestVisits() const { return nestVisits_; }     // stork arrivals on the nest (D-C36)
+    int antLoads() const { return antLoads_; }         // loads carried into anthills (D-C38)
     int seaLeaps() const { return seaLeaps_; }
+    // Roaming packs (D-C37): the packs known around the player, for tests and the console.
+    struct Pack {
+        u64 id = 0;            // group key of its animals
+        int species = -1;
+        i64vec2 cell{0};
+        dvec3 center{0};       // territory centre, level-0 voxels
+        double radius = 0;     // territory radius, voxels
+        dvec3 pos{0};          // where the pack is now (generator ground while it is only a point)
+        u32 leg = 0;           // waypoint it is heading for
+        dvec3 goal{0};
+        bool present = false;  // its animals are spawned
+        entt::entity voice = entt::null; // far howls: a bare sound emitter at the pack
+        float howlIn = 0;
+        double travelled = 0;  // m, as a point
+        int visits = 0;        // times its animals appeared
+    };
+    const std::vector<Pack>& packs() const { return roaming_; }
+    int farHowls() const { return farHowls_; }
+    // Moves the nearest pack of the species to `pos`, heading for `around` (console, tests); false if none is known.
+    bool callPack(const std::string& species, dvec3 pos, dvec3 around);
     int warnHeard() const { return warnHeard_; }
     int leapCatches() const { return leapCatches_; }
 
 private:
+    // --- Roaming packs (CreaturePacks.cpp, D-C37) ---
+    void updatePacks(entt::registry& reg, const CreatureContext& ctx);
+    dvec3 packWaypoint(const CreatureContext& ctx, const Pack& p, u32 leg) const;
+    void spawnPack(entt::registry& reg, const CreatureContext& ctx, Pack& p);
+    std::vector<Pack> roaming_;
+    struct PackCell {
+        i64vec2 cell{0};
+        int species = 0;
+    };
+    std::vector<PackCell> packCells_; // cells of the pack grid still to look at (one per frame)
+    void scanPackCell(const CreatureContext& ctx, const PackCell& pc);
+    dvec2 packScanAt_{1e30, 1e30}; // player position (m) of the last scan of the pack grid
+    int farHowls_ = 0;
+
     // --- Population (CreatureSystem.cpp) ---
     void updatePopulation(entt::registry& reg, const CreatureContext& ctx);
     void fillCell(entt::registry& reg, const CreatureContext& ctx, i64vec2 cell, int layer);
@@ -192,9 +231,12 @@ private:
     void actClimber(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
     void actBird(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
     void actWader(entt::registry& reg, const CreatureContext& ctx, entt::entity e); // herons: lurking in the shallows, stabbing
+    void soar(entt::registry& reg, const CreatureContext& ctx, entt::entity e);     // circling on a thermal (buzzard, stork)
+    void songFlight(entt::registry& reg, const CreatureContext& ctx, entt::entity e); // climbing, hovering, singing (skylark)
     void actSwimmer(entt::registry& reg, const CreatureContext& ctx, entt::entity e); // beaver: cruising, gnawing, diving
     void actFish(entt::registry& reg, const CreatureContext& ctx, entt::entity e);    // a school (D-C25)
     void actSwarm(entt::registry& reg, const CreatureContext& ctx, entt::entity e);   // bats, fireflies (D-C26)
+    void actAnts(entt::registry& reg, const CreatureContext& ctx, entt::entity e);    // ants on mound and roads (D-C38)
     // Water a fish can be in (D-C25): liquid (not the frozen top), or a plant standing in water; the column through p.
     bool fishWater(const CreatureContext& ctx, i64vec3 v) const;
     bool fishColumn(const CreatureContext& ctx, dvec3 p, double& surface, double& bottom) const;
@@ -220,6 +262,14 @@ private:
     bool findFlower(const CreatureContext& ctx, dvec3 around, double radius, Rng& rng, int tries, dvec3& top, bool anyPlant = false) const;
     // Nest hole on the side of a trunk near `around` (the open voxel in front of the bark), for tree-nesting swarms.
     bool findTreeNest(const CreatureContext& ctx, dvec3 around, u64 seed, dvec3& nest) const;
+    // Anthill (D-C38): a worldgen anthill of voxels nearby (center, radius and height in m), else a sunny, level spot with
+    // wood near for the prop (radius 0).
+    bool findMound(const CreatureContext& ctx, dvec3 around, u64 seed, const std::vector<dvec3>& taken, dvec3& site, vec2& voxelHill) const;
+    void moundSurface(const CreatureContext& ctx, dvec3 center, School& s) const;
+    void buildTrails(const CreatureContext& ctx, const SpeciesDef& sp, dvec3 mound, u64 seed, School& s) const;
+    int anthillModel(int species, dvec3 at) const; // which anthill model stands at a mound (-1: none)
+    int nestModel(int species, u64 h) const;       // which stork nest model (-1: none)
+    bool findNestTop(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3& nest) const; // stork: highest crown or roof
     bool findPerch(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3 away, dvec3& perch,
                    vec2 heights = vec2(2.5f, 5.5f)) const;
     bool findWater(const CreatureContext& ctx, dvec3 around, double radius, dvec3& water) const;
@@ -264,6 +314,7 @@ private:
     std::vector<std::vector<CreatureModel>> models_;
     std::vector<std::vector<std::vector<int>>> modelBuckets_; // species -> (sex*3 + age) -> model indices
     std::vector<bool> trunk_, foliage_, flower_;             // by material id
+    std::vector<bool> anthill_;                              // worldgen anthill materials (D-C38)
     std::vector<std::vector<bool>> homeNear_;                // species -> material id -> beside a home entrance
     std::vector<std::unordered_map<std::string, audio::EventId>> soundIds_;
     std::function<audio::EventId(const std::string&)> findSound_;
@@ -296,7 +347,14 @@ private:
     int departures_ = 0; // migrants that left (D-C24)
     int fishTaken_ = 0;  // fish caught out of schools (D-C25)
     int flowerVisits_ = 0, nestReturns_ = 0; // flower visitors (D-C27)
+    int antLoads_ = 0;                        // ants (D-C38)
+    u64 moundGroup_ = 0;                      // anthill of the group spawned last: its brood lives on the same mound
+    dvec3 groupMound_{0};
+    vec2 groupHill_{0}; // radius, height of a worldgen anthill (0: the prop)
+    bool groupHasMound_ = false;
     int packKills_ = 0, brokeFree_ = 0;       // pack kills, big prey that broke free (D-C29)
+    int songFlights_ = 0, songLandings_ = 0, nestVisits_ = 0; // D-C36
+    float songTop_ = 0.0f;
     int breaths_ = 0, seaLeaps_ = 0;          // surfacings and leaps of whales and dolphins (D-C30)
     // Open water (ducks) or nest (herons) of the group spawned last: families share it instead of searching once per chick.
     u64 waterGroup_ = 0;

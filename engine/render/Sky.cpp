@@ -58,7 +58,8 @@ void Sky::load(const nlohmann::json& j) {
     skyScale_ = j.value("skyScale", skyScale_);
     multipleScattering_ = j.value("multipleScattering", multipleScattering_);
     moonIlluminance_ = j.value("moonIlluminance", 0.16f) * readVec3(j, "moonColor", vec3(1.0f));
-    moonPhase = j.value("moonPhase", moonPhase);
+    moonPhase = moonStart_ = j.value("moonPhase", moonStart_);
+    if (j.contains("nightSky")) nightSky.load(j.at("nightSky"));
     moonRadius_ = glm::radians(j.value("moonAngularRadiusDeg", glm::degrees(moonRadius_)));
     starBrightness_ = j.value("starBrightness", starBrightness_);
     airglow_ = readVec3(j, "airglow", airglow_);
@@ -80,6 +81,23 @@ void Sky::load(const nlohmann::json& j) {
         leafFall.windFactor = std::clamp(l.value("windFactor", leafFall.windFactor), 0.0f, 2.0f);
         leafFall.range = std::clamp(l.value("range", leafFall.range), 1.0f, 80.0f);
         leafFall.ground = std::clamp(l.value("ground", leafFall.ground), 0.0f, 5.0f);
+    }
+    if (j.contains("spring")) {
+        const auto& p = j.at("spring");
+        auto season = [&](const char* key, vec4& v) {
+            if (p.contains(key))
+                for (int i = 0; i < 4; ++i) v[i] = p.at(key).at(i).get<float>();
+        };
+        spring.petals = std::clamp(p.value("petals", spring.petals), 0.0f, 5.0f);
+        spring.seeds = std::clamp(p.value("seeds", spring.seeds), 0.0f, 5.0f);
+        spring.pollen = std::clamp(p.value("pollen", spring.pollen), 0.0f, 5.0f);
+        spring.petalCell = std::max(p.value("petalCell", spring.petalCell), 0.2f);
+        spring.petalSize = std::clamp(p.value("petalSize", spring.petalSize), 0.003f, 0.2f);
+        spring.petalFall = std::max(p.value("petalFall", spring.petalFall), 0.1f);
+        spring.petalRange = std::clamp(p.value("petalRange", spring.petalRange), 1.0f, 60.0f);
+        spring.seedCell = std::max(p.value("seedCell", spring.seedCell), 0.3f);
+        season("seedSeason", spring.seedSeason);
+        season("pollenSeason", spring.pollenSeason);
     }
     if (j.contains("snowDrift")) {
         const auto& d = j.at("snowDrift");
@@ -222,6 +240,20 @@ void Sky::setStrikeFinder(StrikeFinder finder) {
     strikeFinder_ = std::move(finder);
 }
 
+bool Sky::petalTime() const {
+    if (spring.petals <= 0.0f) return false;
+    for (const Phenology& b : pheno_.bands)
+        if (b.bloom > 0.0f) return true;
+    return false;
+}
+
+float Sky::springSeason(vec4 s) const {
+    const float c = std::clamp((ground_ - datum_ - phenoParams_.bandBase) / phenoParams_.bandStep, 0.0f, static_cast<float>(PhenologyProfile::SIZE - 1));
+    const int i = std::min(static_cast<int>(c), PhenologyProfile::SIZE - 2);
+    const float gdd = glm::mix(pheno_.bands[i].gdd, pheno_.bands[i + 1].gdd, c - static_cast<float>(i));
+    return smoothstep(s.x, s.y, gdd) * (1.0f - smoothstep(s.z, s.w, gdd));
+}
+
 void Sky::aimStrike(float dist, float bearingDeg) {
     const float a = glm::radians(bearingDeg);
     const dvec2 leader(observer_.x + std::sin(a) * dist, observer_.z - std::cos(a) * dist);
@@ -315,6 +347,7 @@ float Sky::snowTrackAt(dvec3 w) const {
 float Sky::snowDepthAt(dvec3 w) const { return std::max(snowDepth_ - snowTrackAt(w), 0.0f); }
 
 void Sky::update(float dt, float hour, const AtmosphereState& w) {
+    meteors_.update(dt, nightSky, nightDarkness(hour), yearPhase_, starPole(), starTurn(hour));
     const float lat = latitudeDegrees();
     auroraLatitude_ = std::abs(auroraLatitude_ - lat) > 4.0f ? lat : auroraLatitude_ + (lat - auroraLatitude_) * std::min(dt * 0.1f, 1.0f);
     const vec2 wind = windVector(w);
@@ -367,8 +400,10 @@ void Sky::update(float dt, float hour, const AtmosphereState& w) {
     snowOffset_ = glm::mod(snowOffset_ + snowVelocity * dt / precip_.snowCell, vec3(PERIOD));
 
     const vec3 hailVelocity(windHere.x * precip_.hailWind, -precip_.hailSpeed, windHere.y * precip_.hailWind);
-    const vec3 leafVelocity(windHere.x * leafFall.windFactor, -leafFall.fallSpeed, windHere.y * leafFall.windFactor);
-    leafOffset_ = glm::mod(leafOffset_ + leafVelocity * dt / leafFall.cell, vec3(PERIOD));
+    const bool petals = petalTime();
+    const vec3 leafVelocity(windHere.x * leafFall.windFactor, -(petals ? spring.petalFall : leafFall.fallSpeed), windHere.y * leafFall.windFactor);
+    leafOffset_ = glm::mod(leafOffset_ + leafVelocity * dt / (petals ? spring.petalCell : leafFall.cell), vec3(PERIOD));
+    seedOffset_ = glm::mod(seedOffset_ + vec3(windHere.x * 0.85f, -0.2f, windHere.y * 0.85f) * dt / spring.seedCell, vec3(PERIOD));
     leafRun_ = glm::mod(leafRun_ + windHere * 0.35f * dt, vec2(1.0e5f));
     hailOffset_ = glm::mod(hailOffset_ + hailVelocity * dt / precip_.hailCell, vec3(PERIOD));
 
@@ -444,6 +479,16 @@ vec3 Sky::moonDirection(float hour) const {
     return celestialDir(latitude_, dec, (hour - 12.0f) / 12.0f * PI - moonPhase * 2.0f * PI);
 }
 
+float Sky::nightDarkness(float hour) const { return smoothstep(0.02f, -0.18f, sunDirection(hour).y); }
+
+vec3 Sky::starPole() const { return glm::normalize(vec3(0.0f, std::sin(poleElevation_), -std::cos(poleElevation_))); }
+
+// Once a day, and once more over the year: every season has its own stars at midnight.
+float Sky::starTurn(float hour) const {
+    const float turns = hour / 24.0f + (seasonalSun_ ? yearPhase_ : 0.0f);
+    return (turns - std::floor(turns)) * 2.0f * PI;
+}
+
 SkyLight Sky::light(float hour, float cameraAltitude, const AtmosphereState& w) const {
     SkyLight l;
     l.sunDir = sunDirection(hour);
@@ -484,7 +529,7 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.mie = vec4(mieScattering_ * turb, mieAbsorption_ * turb, mieH_, mieG_);
     a.ozone = vec4(ozone_, ozoneCenter_);
     a.planet = vec4(groundRadius_, topRadius_, std::max(cameraAltitude, 1.0f), ozoneWidth_);
-    a.haze = vec4(w.hazeDensity, w.hazeFalloff, multipleScattering_, 0.7f);
+    a.haze = vec4(w.hazeDensity * heat.haze, w.hazeFalloff, multipleScattering_, 0.7f);
     a.hazeTint = vec4(w.hazeTint, 2000.0f);
     a.fog = vec4(w.fogDensity, fogBaseAltitude + w.fogTop, w.fogFalloff, w.fogNoise);
     a.fogTint = vec4(w.fogTint, 0.45f);
@@ -499,13 +544,19 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.cloudType = vec4(w.cloudCumulus, w.cloudStratus, w.cloudCirrus, std::fmod(time, 10000.0f));
     a.wind = vec4(cloudDrift_, w.windSpeed, w.windGust);
     a.weather = vec4(w.rain, w.snow, w.wetness, w.snowCover);
-    const float night = smoothstep(0.02f, -0.18f, l.sunDir.y);
+    const float night = nightDarkness(hour);
     // Flash: the global part (sky, clouds, ambient) is weaker for distant strikes.
     a.storm = vec4(w.storm, flash_ * strike_.strength, starBrightness_, night);
     a.airglow = vec4(airglow_, 0.0f);
     // Celestial pole towards the north (-z), stars turn once per day.
-    a.starAxis = vec4(glm::normalize(vec3(0.0f, std::sin(poleElevation_), -std::cos(poleElevation_))),
-                      hour / 24.0f * 2.0f * PI);
+    a.starAxis = vec4(starPole(), starTurn(hour));
+    // Moonless nights: the eye gets used to the dark, the stars light the ground a little; clouds take most of it.
+    const float moonHere = moonLit * smoothstep(-0.03f, 0.25f, l.moonDir.y);
+    a.nightLook = vec4(nightSky.milkyWay, nightSky.starlight * night * (1.0f - 0.7f * moonHere) * (1.0f - 0.6f * std::clamp(w.cloudCover * w.cloudDensity, 0.0f, 1.0f)),
+                       1.0f - 0.8f * moonHere, 0.0f);
+    const Meteors::Trail& m = meteors_.trail();
+    a.meteorFrom = vec4(m.from, m.progress);
+    a.meteorTo = vec4(m.to, underground ? 0.0f : m.brightness);
     a.volume = vec4(static_cast<float>(std::max(vol.steps, 0)), vol.range, place_.haze, std::fmod(time, 10000.0f));
     // The sun shadow map (512 texels) covers the volumetric range around the camera with some margin.
     a.fogBase = vec4(fogDrift_, vol.range * 2.2f / 512.0f, 0.0f);
@@ -520,6 +571,21 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.leafOffset = vec4(leafOffset_, underground ? 0.0f : std::min(shed * leafFall.strength, 1.0f));
     a.leafSpeed = vec4(leafFall.fallSpeed, leafFall.windFactor, leafFall.ground * smoothstep(0.5f, 0.2f, w.wetness) * smoothstep(0.3f, 0.05f, w.snowCover), 0.0f);
     a.leafRun = vec4(leafRun_, 0.0f, 0.0f);
+    if (petalTime()) { // the same grid carries petals (D-W37); leaves torn off by a storm wait until the bloom is over
+        float bloom = 0.0f;
+        for (const Phenology& b : pheno_.bands) bloom = std::max(bloom, b.bloom);
+        a.leafLook = vec4(spring.petalCell, spring.petalSize, spring.petalRange, spring.petals);
+        a.leafOffset.w = underground ? 0.0f : std::min(bloom * spring.petals, 1.0f);
+        a.leafSpeed = vec4(spring.petalFall, leafFall.windFactor, 0.0f, 0.0f);
+        a.leafRun.z = 1.0f;
+    }
+    // Dry air by day carries seeds and pollen; rain washes them out.
+    const float airborne = underground ? 0.0f : smoothstep(0.02f, 0.12f, sunDirection(hour).y) * smoothstep(0.45f, 0.15f, w.wetness) *
+                                                    smoothstep(0.05f, 0.0f, w.rain + w.snow);
+    const float breeze = glm::length(wind_.localMean(observer_));
+    a.seedOffset = vec4(seedOffset_, spring.seedCell);
+    a.springAir = vec4(std::min(spring.seeds * springSeason(spring.seedSeason) * meadow * airborne * smoothstep(0.5f, 3.0f, breeze), 1.0f),
+                       spring.pollen * springSeason(spring.pollenSeason) * airborne, 0.0f, 0.0f);
 
     const PrecipitationLook& p = precip_;
     const float rain = std::clamp(w.rain, 0.0f, 1.0f), snow = std::clamp(w.snow, 0.0f, 1.0f);
@@ -530,7 +596,7 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.snowCell = vec4(p.snowCell, p.snowDensity * std::sqrt(snow));
     a.snowOffset = vec4(snowOffset_, p.snowRange);
     a.precipLook = vec4(p.snowRadius, p.snowWobble, p.rainRadius, p.rainOpacity * (0.6f + 0.4f * rain));
-    const bool mapNeeded = rain + snow + w.wetness + w.snowCover + w.hail + w.hailCover + place_.dew + a.leafLook.w * a.leafOffset.w > 1e-3f;
+    const bool mapNeeded = rain + snow + w.wetness + w.snowCover + w.hail + w.hailCover + place_.dew + after.x + after.z + a.leafLook.w * a.leafOffset.w > 1e-3f;
     a.precipMap = vec4(p.mapTexel, p.solidTolerance, p.plantTolerance, mapNeeded ? 1.0f : 0.0f);
     a.surfaceWet = vec4(p.wetDarkening, p.puddles, p.wetReflection, p.puddleScale);
     a.snowSurface = vec4(p.snowAlbedo, p.snowPatchScale);
@@ -608,6 +674,11 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     // Rainbows and halos (D-W28). Diamond dust: hard frost near the ground, humid, calm air without fog.
     const float cold = w.temperature - w.lapseRate * (ground_ - datum_);
     const float dust = smoothstep(-8.0f, -15.0f, cold) * smoothstep(0.5f, 0.75f, w.humidity) * smoothstep(6.0f, 2.0f, w.windSpeed);
+    a.heat = vec4(underground ? 0.0f : heat.shimmer, heat.eyeHeight, heat.deflection, 0.0f);
+    a.devil = vec4(vec3(heat.devil.foot - observer_), heat.devil.alive && !underground ? heat.devil.strength : 0.0f);
+    a.devilShape = vec4(heat.devil.radius, heat.devil.height, heat.devil.spin, heat.devil.seed);
+    a.devilColor = vec4(heat.devil.color, 0.0f);
+    a.after = underground ? vec4(0.0f, after.y, after.z, 0.0f) : after;
     // Blowing snow (D-W34): dry, loose snow of some depth; where the wind is strong enough, the shader decides.
     a.snowDrift = vec4(snowRun_, snowDriftStrength * smoothstep(0.02f, 0.08f, snowDepth_) * smoothstep(0.5f, -2.0f, cold), snowDriftHeight_);
     a.optics = vec4(rainbowStrength, haloStrength, diamondDust * dust, place_.dew);

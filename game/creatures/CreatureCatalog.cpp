@@ -212,7 +212,7 @@ int writeCreatureCatalog(const std::filesystem::path& dir, const std::string& fi
         }
 
         // Things at the home (lodge and stumps have their own voxel sizes: one sheet per kind).
-        for (const char* kind : {"lodge", "stump", "remains"}) {
+        for (const char* kind : {"lodge", "stump", "remains", "nest", "anthill"}) {
             std::vector<CatalogTile> sheet;
             float voxel = sp.modelVoxel;
             size_t k = 0;

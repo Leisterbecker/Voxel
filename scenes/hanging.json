@@ -3,10 +3,10 @@
   "size": [960, 540],
   "defaults": { "hour": 13, "debugView": 0 },
   "shots": [
-    {"name": "1_regenwald", "pos": [406330, 247.6, -1581850], "look": [200, 10]},
-    {"name": "2_uralte_eiche", "pos": [-515, 270.7, -1610], "look": [0, 14]},
-    {"name": "3_urwald", "pos": [-1528.1, 287.4, -692.5], "look": [20, 4]},
-    {"name": "4_mooshoehle", "pos": [-224.95, 211.2, 160.05], "look": [-31, 0]},
-    {"name": "5_regenwaldhoehle", "pos": [406522.55, 143.0, -1582159.25], "look": [2.0, 0.0]}
+    {"name": "1_regenwald", "pos": [4020.0, 276.1, 888050.0], "look": [200, 6]},
+    {"name": "2_uralte_eiche", "pos": [-523.0, 334.9, 215.0], "look": [0, 14]},
+    {"name": "3_urwald", "pos": [32.0, 399.8, 1200.0], "look": [20, 4]},
+    {"name": "4_mooshoehle", "pos": [255.05, 299.0, -274.95], "look": [-116.0, 0.0]},
+    {"name": "5_regenwaldhoehle", "pos": [3970.05, 175.1, 888130.05], "look": [-96.0, 0.0]}
   ]
 }

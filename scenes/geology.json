@@ -3,11 +3,11 @@
   "size": [960, 540],
   "defaults": { "hour": 10, "debugView": 0 },
   "shots": [
-    { "name": "kalkstufe", "pos": [-24650, 783.0, 24560], "look": [-45, 2] },
-    { "name": "quaderstufe", "pos": [3000, 583.0, -14300], "look": [-15, -2] },
-    { "name": "schiefertal", "pos": [22150, 600.4, -27850], "look": [-5, -4] },
-    { "name": "dolomitwand", "pos": [-67750, 1277.4, 211750], "look": [-90, 10] },
-    { "name": "granitdom", "pos": [12430, 1897.4, 267800], "look": [100, 16] },
-    { "name": "falten", "pos": [218380, 1864.7, 243450], "look": [-90, 14] }
+    { "name": "kalkstufe", "pos": [700.0, 394.6, -200.0], "look": [30, -8] },
+    { "name": "quaderstufe", "pos": [-34900.0, 526.5, -29700.0], "look": [-60, -4] },
+    { "name": "schiefertal", "pos": [47500.0, 185.1, -63500.0], "look": [-90, -6] },
+    { "name": "dolomitwand", "pos": [-174280.0, 40.0, -66080.0], "look": [90, 8] },
+    { "name": "granitdom", "pos": [-26900.0, 653.2, 24800.0], "look": [160, -4] },
+    { "name": "falten", "pos": [16000.0, 140.3, -33000.0], "look": [90, -8] }
   ]
 }

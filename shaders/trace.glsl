@@ -778,6 +778,14 @@ vec3 materialAlbedo(uint m, ivec3 absVoxel, vec3 worldMeters) {
     // Leaf fall (D-R12): the last leaves wither to the color of bare twigs, which coarse levels keep as a haze.
     if (U.season.z > 0.0 && deciduous)
         c = mix(vec3(0.085, 0.07, 0.058), c, smoothstep(0.0, 0.3, foliageAmount(m, phase)));
+    if (deciduous) { // blossoms sit on single leaf voxels, denser towards the top of the bloom (D-W37)
+        vec3 petals;
+        float share = blossomAt(m, worldMeters, petals);
+        if (share > 0.0 && hashF(absVoxel + 313) < share) {
+            c = petals;
+            mat.params.z = 0.0;
+        }
+    }
     c *= 1.0 + mat.color.w * (hashF(absVoxel) - 0.5) * 2.0;
     float tint = mat.params.z;
     if (tint > 0.0) {
@@ -1009,7 +1017,7 @@ vec3 lightningLight(vec3 pos, vec3 n, int level) {
 vec3 bounceRadiance(vec3 ro, vec3 n0, vec3 dir, int level) {
     const float maxT = 1200.0; // 120 m at 10 cm voxels; beyond that the ray counts as open sky
     Hit g = traceRay(ro, dir, 0.0, maxT, level, MAT_LIQUID);
-    if (!g.hit) return skyColor(dir, 0.0);
+    if (!g.hit) return skyColor(dir, 0.0) + starlight();
     if (g.mat == 0u) return vec3(0.0); // unknown content (no GPU memory): treat as dark occluder
     float s = float(1 << g.level);
     vec3 p = ro + dir * g.t;

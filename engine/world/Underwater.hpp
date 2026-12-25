@@ -53,6 +53,9 @@ struct UnderwaterDef {
         // only occur on mid-ocean ridges (diverging plate borders of the planet map).
         float depthMin = -1e30f, depthMax = 1e30f, depthFade = 300.0f;
         bool ridgeOnly = false;
+        // Polar sea (D-U12): furrows ploughed by grounded icebergs (long grooves, voxels deep, along a slowly turning
+        // direction).
+        float scour = 0.0f, scourScale = 300.0f, scourWidth = 0.1f;
         // Fringing reef (Saumriff): the bed shallower than `fringeEdge` is built up to a reef flat at `fringeCrest`
         // (a shallow moat behind the crest), dropping at `fringeWall` times the slope back to the old bed; grooves
         // (ridged noise) cut sand channels into the edge. Voxels.
@@ -73,6 +76,72 @@ struct UnderwaterDef {
     float seaSteep = 1e30f;            // slope above which the sea floor is always rocky (the onSteep character)
     float seaTempDefault = 10.0f;      // deg C: water temperature without the planet map (D-U7)
     float ridgeKm = 40.0f;             // km: width of a mid-ocean ridge zone around diverging plate borders (D-U10)
+    // Submarine canyons (D-U14): valleys cut into the continental slope, running downslope (along the gradient of the
+    // coast distance of the planet map), from heads at the shelf edge to their mouths on the rise. Voxels.
+    struct Canyons {
+        bool enabled = false;
+        vec2 depth{1400.0f, 26000.0f};   // bed depth of the heads and of the mouths
+        vec2 fade{2500.0f, 6000.0f};     // cut ramps in below the head and out above the mouth over this
+        float minCoastKm = 8.0f;         // not in fjords and straits near the coast
+        float maxCoastKm = 120.0f;       // only on the slope off a coast (faded out from 75 %)
+        float share = 0.65f, regionScale = 1.2e6f; // share of the slopes with canyons, patch size
+        float spacing = 1.4e5f;          // noise scale across the slope (≈ distance of neighbouring canyons)
+        float stretch = 6.0f;            // along the slope the noise is this much longer
+        float width = 15000.0f;          // half width at the rim
+        float floorShare = 0.18f;        // flat floor as share of the half width
+        float cut = 3500.0f;             // deepest cut below the slope
+        float meander = 9000.0f, meanderScale = 70000.0f; // sideways swing of the course
+        // Gullies: a finer, shallower set of the same kind on the upper slope.
+        float gullyCut = 600.0f, gullySpacing = 30000.0f, gullyWidth = 2500.0f, gullyFoot = 9000.0f;
+    };
+    Canyons canyons;
+    // Seamount fine form (D-U15) on the planet map's submerged peaks: where the planet elevation stands above every point
+    // of a ring around it. Flank gullies (downslope from the summit), parasitic cones with craters, flat tops of old
+    // seamounts (guyots), rough lava. Voxels unless noted.
+    struct Seamounts {
+        bool enabled = false;
+        float ringKm = 25.0f;                   // ring the peak must rise above
+        vec2 rise{100.0f, 500.0f};              // m above the highest ring point: mask from 0 to 1
+        vec2 depth{2500.0f, 4000.0f};           // the fine form fades in from x to y below the sea
+        float minCoastKm = 12.0f;               // not around islands
+        float gullyCut = 700.0f, gullySpacing = 25000.0f, gullyWidth = 2500.0f, gullyStretch = 5.0f, gullyFloor = 0.25f;
+        float coneCell = 25000.0f, coneChance = 0.35f;
+        vec2 coneRadius{2000.0f, 6000.0f}, coneHeight{500.0f, 1800.0f};
+        float craterShare = 0.4f, craterDepth = 0.35f;
+        float guyotShare = 0.4f, guyotScale = 6.0e5f, guyotEdge = 300.0f;
+        vec2 guyotDepth{4000.0f, 14000.0f};     // depth range of the planed tops
+        float rough = 30.0f, roughScale = 600.0f;
+    };
+    Seamounts seamounts;
+    // Reef systems of warm seas (D-U16): barrier reefs along the coasts (a reef line at a distance from the shore, passes,
+    // a lagoon behind) and atolls on warm seamounts (a reef ring on a contour of the seamount, a lagoon inside, a steep wall
+    // outside). The crest stays just below the untouched top. Voxels unless noted.
+    struct Reefs {
+        bool enabled = false;
+        vec2 temperature{21.0f, 23.0f};         // deg C: reefs fade in between
+        float crest = 15.0f, rough = 4.0f;      // crest depth below the surface, its roughness
+        int reefCharacter = -1, lagoonCharacter = -1; // sea characters on the crest / in the lagoon
+        // Barrier reefs
+        float barrierShare = 0.6f, barrierRegion = 1.5e6f;
+        vec2 barrierKm{2.5f, 9.0f};             // km off the coast (warped like the coast), varying along it
+        float barrierScale = 3.0e5f, barrierWiggleKm = 0.3f, barrierWiggleScale = 40000.0f;
+        float barrierWidth = 2500.0f;           // half width of the flat crest
+        float backSlope = 0.15f, wallSlope = 1.2f; // depth per distance behind (lagoon side) and in front of the crest
+        vec2 barrierBase{350.0f, 700.0f};       // no reef where the bed is deeper than this (fades out)
+        float passScale = 30000.0f, passShare = 0.12f;
+        // Atolls
+        float atollShare = 0.6f, atollScale = 6.0e5f;
+        float atollRise = 800.0f;               // m: the ring follows this rise above the mean of the seamount's ring (D-U15)
+        float atollWidth = 3500.0f;             // half width of the ring's crest
+        vec2 lagoonDepth{250.0f, 500.0f};
+        float atollWall = 1.5f, atollBack = 0.4f;
+    };
+    Reefs reefs;
+    // Result of WorldGenerator::reefSite: what a reef system makes of a column of the warm sea.
+    struct ReefSite {
+        float target = 1e30f;                   // voxels below the surface the bed is raised to (1e30 = nothing)
+        int character = -1;                     // sea character override (crest / lagoon), -1 = none
+    };
     Character river;                   // rivers and streams (bands by depth)
     float riverDepthJitter = 3.0f;     // voxels of noise on band borders
 
@@ -87,6 +156,7 @@ struct UnderwaterDef {
         float clusterScale = 0.0f, clump = 0.0f; // voxels; groups and gaps like vegetation clusters
         float steepMax = 1e30f;        // only on gentler bed
         int reef = 0;                  // D-U7: +1 only on patch reefs, -1 only beside them (sand), 0 anywhere
+        float tempMax = 1e30f;         // D-U13: only where the sea temperature is at most this (deg C), e.g. drift ice
         u64 seed = 0;
     };
     std::vector<Flora> flora;

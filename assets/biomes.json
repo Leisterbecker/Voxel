@@ -250,7 +250,8 @@
         { "layer": "large", "structure": "birch", "density": 0.42 },
         { "layer": "large", "structure": "oak", "density": 0.03 },
         { "layer": "large", "structure": "maple", "density": 0.02 },
-        { "layer": "small", "structure": "bush", "density": 0.08 }
+        { "layer": "small", "structure": "bush", "density": 0.08 },
+        { "layer": "large", "structure": "cherry", "density": 0.12, "clearing": false, "site": { "edge": [0.3, 1], "outside": 0 } }
       ]
     },
     {
@@ -352,7 +353,8 @@
         { "layer": "large", "structure": "maple", "density": 0.008 },
         { "layer": "large", "structure": "birch", "density": 0.07 },
         { "layer": "small", "structure": "bush", "density": 0.14 },
-        { "layer": "small", "structure": "rock", "density": 0.02 }
+        { "layer": "small", "structure": "rock", "density": 0.02 },
+        { "layer": "large", "structure": "cherry", "density": 0.14, "clearing": false, "site": { "edge": [0.3, 1], "outside": 0 } }
       ]
     },
     {
@@ -422,7 +424,8 @@
         { "layer": "large", "structure": "oak_old", "density": 0.006 },
         { "layer": "large", "structure": "birch", "density": 0.008 },
         { "layer": "small", "structure": "bush", "density": 0.03 },
-        { "layer": "small", "structure": "rock", "density": 0.008 }
+        { "layer": "small", "structure": "rock", "density": 0.008 },
+        { "layer": "large", "structure": "cherry", "density": 0.014, "cluster": 60, "clump": 0.6 }
       ]
     },
     {
@@ -483,6 +486,199 @@
         { "layer": "small", "structure": "heather", "density": 0.05, "cluster": 14, "clump": 0.85 },
         { "layer": "floor", "structure": "dwarf_willow", "density": 0.05, "cluster": 9, "clump": 0.8 },
         { "layer": "floor", "structure": "shells", "density": 0.01 }
+      ]
+    }
+    ,
+    {
+      "name": "savanna", "label": "Savanne", "mapColor": "#c9ae55", "special": "climate", "akin": "meadow", "cliffSlope": 1.2,
+      "//": "Offene Savanne (D-G42): hohes, strohfarbenes Gras in Horsten, rote Erde, einzelne Schirmakazien und Affenbrotbaeume, Termitenhuegel. special climate = nur ueber die Klimazonen (worldgen.json planet.biomes.zones), akin = zaehlt fuer Orte, Doerfer, Ufer und Hoehlen wie dieses Biom",
+      "surface": "savanna_grass", "subsurface": "savanna_earth", "cliff": "stone", "path": "savanna_earth", "strata": ["stone", "stone_light"], "strataThickness": 2.5,
+      "ground": { "trails": 0.5, "oldPaths": 0.4, "mud": 0.0, "gameTrails": 1.4 },
+      "grass": { "density": 0.85, "maxHeight": 0.9, "variation": 0.4, "variationScale": 14, "tallShare": 0.45, "tallHeight": 1.7, "seed": "savanna_blade_gold", "materials": ["savanna_blade", "savanna_blade", "savanna_blade_gold", "savanna_blade_green"] },
+      "groundPatches": [
+        { "material": "savanna_earth", "share": 0.2, "scale": 3.5, "grass": 0.25 },
+        { "material": "savanna_earth", "share": 0.12, "scale": 14.0, "grass": 0.12 },
+        { "material": "gravel", "share": 0.5, "scale": 2.0, "grass": 0.2, "site": { "scree": [0.3, 1] } }
+      ],
+      "patches": [
+        { "name": "termite_savanna", "label": "Termitensavanne", "mapColor": "#bf9a52", "scale": 180, "share": 0.09,
+          "vegetationExtra": [{ "layer": "small", "structure": "termite_mound", "density": 0.22, "clump": 0.2 }] },
+        { "name": "kopje", "label": "Felskuppe", "mapColor": "#a99b7c", "scale": 70, "share": 0.05,
+          "vegetationExtra": [
+            { "layer": "large", "structure": "tor", "density": 0.16, "clump": 0.4 }, { "layer": "large", "structure": "boulder", "density": 0.2, "clump": 0.4 },
+            { "layer": "small", "structure": "euphorbia", "density": 0.12, "clump": 0.4 }, { "layer": "small", "structure": "rock_bare", "density": 0.12 } ] },
+        { "name": "short_savanna", "label": "Kurzgrassavanne", "mapColor": "#d6c070", "scale": 260, "share": 0.22,
+          "grass": { "density": 0.5, "maxHeight": 0.35, "tallShare": 0.08, "tallHeight": 0.8 } }
+      ],
+      "vegetation": [
+        { "layer": "giant", "structure": "baobab", "density": 0.05, "cluster": 220, "clump": 0.7, "clearing": false },
+        { "layer": "large", "structure": "acacia_umbrella", "density": 0.05, "cluster": 90, "clump": 0.55 },
+        { "layer": "large", "structure": "acacia", "density": 0.02, "cluster": 60, "clump": 0.6 },
+        { "layer": "large", "structure": "acacia_umbrella", "density": 0.18, "site": { "waterDist": [0, 45, 25], "outside": 0 } },
+        { "layer": "small", "structure": "thornbush", "density": 0.05, "cluster": 26, "clump": 0.8 },
+        { "layer": "small", "structure": "termite_mound", "density": 0.012, "cluster": 70, "clump": 0.7 },
+        { "layer": "small", "structure": "rock_bare", "density": 0.008 },
+        { "layer": "small", "structure": "euphorbia", "density": 0.006, "cluster": 50, "clump": 0.8 },
+        { "layer": "floor", "structure": "stones_small", "density": 0.012 },
+        { "layer": "floor", "structure": "log", "density": 0.004 },
+        { "layer": "floor", "structure": "twigs", "density": 0.02 }
+      ]
+    },
+    {
+      "name": "savanna_woodland", "label": "Trockenwald", "mapColor": "#8f9a3f", "special": "climate", "akin": "forest", "canopy": true,
+      "//": "Baumsavanne und Trockenwald (D-G42): lichte Akazien ueber Gras und Dornbusch",
+      "surface": "savanna_grass", "subsurface": "savanna_earth", "cliff": "stone", "path": "savanna_earth", "strata": ["stone", "stone_light"], "strataThickness": 2.5,
+      "ground": { "trails": 0.4, "oldPaths": 0.3, "mud": 0.0, "gameTrails": 1.4 },
+      "clearings": { "scale": 60, "share": 0.3, "edgeBoost": 1.5, "canopyGrass": 0.8 },
+      "grass": { "density": 0.5, "maxHeight": 0.7, "variation": 0.6, "variationScale": 9, "tallShare": 0.3, "tallHeight": 1.4, "seed": "savanna_blade_gold", "materials": ["savanna_blade", "savanna_blade_green", "savanna_blade_green", "savanna_blade_gold"] },
+      "groundPatches": [
+        { "material": "savanna_earth", "share": 0.3, "scale": 4.0, "grass": 0.2 },
+        { "material": "leaf_litter", "share": 0.1, "scale": 5.0, "grass": 0.3 },
+        { "material": "gravel", "share": 0.5, "scale": 2.0, "grass": 0.2, "site": { "scree": [0.3, 1] } }
+      ],
+      "vegetation": [
+        { "layer": "giant", "structure": "baobab", "density": 0.05, "cluster": 160, "clump": 0.6, "clearing": false },
+        { "layer": "large", "structure": "acacia_umbrella", "density": 0.24, "cluster": 60, "clump": 0.4 },
+        { "layer": "large", "structure": "acacia", "density": 0.2, "cluster": 40, "clump": 0.5 },
+        { "layer": "small", "structure": "thornbush", "density": 0.2, "cluster": 20, "clump": 0.7 },
+        { "layer": "small", "structure": "euphorbia", "density": 0.015, "cluster": 40, "clump": 0.7 },
+        { "layer": "small", "structure": "termite_mound", "density": 0.012 },
+        { "layer": "floor", "structure": "log", "density": 0.012 },
+        { "layer": "floor", "structure": "twigs", "density": 0.06 },
+        { "layer": "floor", "structure": "stones_small", "density": 0.01 }
+      ]
+    },
+    {
+      "name": "garrigue", "label": "Felsheide", "mapColor": "#b0a562", "special": "climate", "akin": "meadow", "cliffSlope": 1.1,
+      "//": "Offenes Mittelmeerland (D-G42): karges, helles Gras zwischen Steinen, Lavendel, Zistrosen und Ginster in Polstern, einzelne Oelbaeume, Zypressen und Pinien",
+      "surface": "garrigue_grass", "subsurface": "garrigue_earth", "cliff": "stone", "path": "garrigue_earth", "strata": ["stone_light", "stone"], "strataThickness": 2.0,
+      "ground": { "trails": 0.8, "oldPaths": 1.2, "mud": 0.0 },
+      "grass": { "density": 0.42, "maxHeight": 0.45, "variation": 0.6, "variationScale": 8, "tallShare": 0.15, "tallHeight": 0.9, "materials": ["savanna_blade_green", "savanna_blade", "grass_blade_dry"] },
+      "flowers": { "density": 0.025, "materials": ["flower_poppy", "flower_yellow", "flower_white"], "clump": 0.7 },
+      "groundPatches": [
+        { "material": "garrigue_earth", "share": 0.22, "scale": 3.0, "grass": 0.2 },
+        { "material": "gravel", "share": 0.1, "scale": 2.5, "grass": 0.15 },
+        { "material": "gravel", "share": 0.55, "scale": 2.0, "grass": 0.15, "site": { "scree": [0.3, 1] } }
+      ],
+      "patches": [
+        { "name": "olive_grove", "label": "Alter Olivenhain", "mapColor": "#98a378", "scale": 130, "share": 0.13,
+          "grass": { "density": 0.6, "maxHeight": 0.4, "tallShare": 0.2, "tallHeight": 0.8 },
+          "vegetationExtra": [{ "layer": "large", "structure": "olive", "density": 0.55, "clump": 0.1 }, { "layer": "floor", "structure": "poppies", "density": 0.05, "clump": 0.7 }] },
+        { "name": "lavender_heath", "label": "Lavendelheide", "mapColor": "#9a86b8", "scale": 80, "share": 0.09,
+          "vegetationExtra": [{ "layer": "floor", "structure": "lavender", "density": 0.75, "cluster": 9, "clump": 0.45 }] }
+      ],
+      "vegetation": [
+        { "layer": "large", "structure": "olive", "density": 0.035, "cluster": 50, "clump": 0.75 },
+        { "layer": "large", "structure": "cypress", "density": 0.03, "cluster": 45, "clump": 0.9 },
+        { "layer": "large", "structure": "stone_pine", "density": 0.025, "cluster": 60, "clump": 0.8 },
+        { "layer": "large", "structure": "cork_oak", "density": 0.012 },
+        { "layer": "large", "structure": "boulder", "density": 0.006, "cluster": 60, "clump": 0.9, "clearing": false },
+        { "layer": "small", "structure": "macchia", "density": 0.07, "cluster": 22, "clump": 0.85 },
+        { "layer": "small", "structure": "juniper", "density": 0.02 },
+        { "layer": "small", "structure": "palm_dwarf", "density": 0.012, "cluster": 25, "clump": 0.8 },
+        { "layer": "small", "structure": "rock_bare", "density": 0.03 },
+        { "layer": "floor", "structure": "lavender", "density": 0.035, "cluster": 22, "clump": 0.97 },
+        { "layer": "floor", "structure": "cistus", "density": 0.035, "cluster": 20, "clump": 0.95 },
+        { "layer": "floor", "structure": "broom", "density": 0.02, "cluster": 26, "clump": 0.97 },
+        { "layer": "floor", "structure": "stones_small", "density": 0.05 }
+      ]
+    },
+    {
+      "name": "macchia_wood", "label": "Hartlaubwald", "mapColor": "#5d7a3c", "special": "climate", "akin": "forest", "canopy": true, "cliffSlope": 1.2,
+      "//": "Mittelmeerwald (D-G42): Steineichen, Korkeichen und Pinien, darunter dichte Macchia",
+      "surface": "garrigue_grass", "subsurface": "garrigue_earth", "cliff": "stone", "path": "garrigue_earth", "strata": ["stone_light", "stone"], "strataThickness": 2.0,
+      "ground": { "trails": 0.7, "oldPaths": 0.9, "mud": 0.0 },
+      "clearings": { "scale": 55, "share": 0.28, "edgeBoost": 2.0, "canopyGrass": 0.5 },
+      "grass": { "density": 0.3, "maxHeight": 0.4, "variation": 0.7, "variationScale": 7, "tallShare": 0.1, "tallHeight": 0.7, "materials": ["savanna_blade_green", "grass_blade_dry", "grass_blade"] },
+      "groundPatches": [
+        { "material": "leaf_litter", "share": 0.28, "scale": 4.0, "grass": 0.2 },
+        { "material": "garrigue_earth", "share": 0.18, "scale": 3.0, "grass": 0.25 },
+        { "material": "gravel", "share": 0.55, "scale": 2.0, "grass": 0.15, "site": { "scree": [0.3, 1] } }
+      ],
+      "patches": [
+        { "name": "pineta", "label": "Pinienhain", "mapColor": "#6f9350", "scale": 170, "share": 0.25,
+          "vegetation": [
+            { "layer": "large", "structure": "stone_pine", "density": 0.5, "clump": 0.2 }, { "layer": "small", "structure": "macchia", "density": 0.1, "cluster": 16, "clump": 0.7 },
+            { "layer": "floor", "structure": "cistus", "density": 0.05, "cluster": 12, "clump": 0.8 }, { "layer": "floor", "structure": "twigs", "density": 0.08 } ] },
+        { "name": "macchia_thicket", "label": "Macchia", "mapColor": "#6f7f45", "scale": 90, "share": 0.25,
+          "vegetation": [
+            { "layer": "large", "structure": "holm_oak", "density": 0.05 }, { "layer": "small", "structure": "macchia", "density": 0.6, "clump": 0.3 }, { "layer": "small", "structure": "palm_dwarf", "density": 0.05 },
+            { "layer": "floor", "structure": "broom", "density": 0.14, "cluster": 12, "clump": 0.6 }, { "layer": "floor", "structure": "cistus", "density": 0.14, "cluster": 10, "clump": 0.6 } ] }
+      ],
+      "vegetation": [
+        { "layer": "large", "structure": "holm_oak", "density": 0.34, "cluster": 45, "clump": 0.35 },
+        { "layer": "large", "structure": "cork_oak", "density": 0.16, "cluster": 60, "clump": 0.6 },
+        { "layer": "large", "structure": "stone_pine", "density": 0.1, "cluster": 50, "clump": 0.6 },
+        { "layer": "large", "structure": "cypress", "density": 0.03, "cluster": 40, "clump": 0.8 },
+        { "layer": "small", "structure": "macchia", "density": 0.22, "cluster": 14, "clump": 0.55 },
+        { "layer": "small", "structure": "rock_bare", "density": 0.015 },
+        { "layer": "floor", "structure": "cistus", "density": 0.05, "cluster": 12, "clump": 0.8 },
+        { "layer": "floor", "structure": "log", "density": 0.008 },
+        { "layer": "floor", "structure": "twigs", "density": 0.07 },
+        { "layer": "floor", "structure": "stones_small", "density": 0.02 }
+      ]
+    },
+    {
+      "name": "palm_beach", "label": "Palmenstrand", "mapColor": "#ecdca2", "special": "climate", "akin": "beach",
+      "//": "Tropischer Strand (D-G42)",
+      "surface": "sand", "subsurface": "sand", "cliff": "stone", "strata": ["sandstone_light", "stone"], "strataThickness": 1.5,
+      "vegetation": [
+        { "layer": "large", "structure": "palm_coconut", "density": 0.12, "cluster": 45, "clump": 0.75 },
+        { "layer": "floor", "structure": "shells", "density": 0.07 }, { "layer": "small", "structure": "driftwood", "density": 0.03 } ]
+    },
+    {
+      "name": "palm_grove", "label": "Palmenhain", "mapColor": "#9fb04f", "special": "climate", "akin": "meadow",
+      "//": "Kuestenstreifen der Tropen hinter dem Strand (D-G42): Kokospalmen auf sandigem Boden, Gras und Buesche dazwischen",
+      "surface": "sand", "subsurface": "sand", "subsurfaceDepth": 2.5, "cliff": "stone", "path": "sand", "strata": ["sandstone_light", "stone"], "strataThickness": 1.5,
+      "ground": { "trails": 0.6, "oldPaths": 0.3, "mud": 0.0 },
+      "grass": { "density": 0.35, "maxHeight": 0.5, "variation": 0.6, "variationScale": 7, "tallShare": 0.2, "tallHeight": 0.9, "materials": ["grass_blade_light", "savanna_blade_green", "grass_blade"] },
+      "groundPatches": [ { "material": "grass", "share": 0.42, "scale": 6.0, "grass": 1.8 }, { "material": "savanna_grass", "share": 0.2, "scale": 5.0, "grass": 1.4 } ],
+      "vegetation": [
+        { "layer": "large", "structure": "palm_coconut", "density": 0.42, "cluster": 40, "clump": 0.55 },
+        { "layer": "small", "structure": "bush_large", "density": 0.06, "cluster": 22, "clump": 0.7 },
+        { "layer": "small", "structure": "palm_dwarf", "density": 0.09, "cluster": 20, "clump": 0.6 },
+        { "layer": "small", "structure": "driftwood", "density": 0.01 },
+        { "layer": "floor", "structure": "fern_large", "density": 0.05, "cluster": 14, "clump": 0.8 },
+        { "layer": "floor", "structure": "shells", "density": 0.015 }
+      ]
+    },
+    {
+      "name": "warm_shore", "label": "Galerieufer", "mapColor": "#9db560", "special": "climate", "akin": "shore",
+      "//": "Ufer in warmen Klimaten (D-G42): Schilf, Palmen und Akazien, wo ringsum Gras steht",
+      "surface": "savanna_grass", "subsurface": "savanna_earth", "cliff": "stone", "strata": ["stone", "stone_light"], "strataThickness": 2.5,
+      "grass": { "density": 0.6, "maxHeight": 0.8, "tallShare": 0.35, "tallHeight": 1.4, "materials": ["savanna_blade_green", "grass_blade", "sedge"] },
+      "vegetation": [
+        { "layer": "large", "structure": "acacia_umbrella", "density": 0.14, "clump": 0.4 },
+        { "layer": "large", "structure": "palm_date", "density": 0.2, "cluster": 50, "clump": 0.7 },
+        { "layer": "small", "structure": "bush_large", "density": 0.08, "cluster": 20, "clump": 0.6 },
+        { "layer": "small", "structure": "driftwood", "density": 0.02 },
+        { "layer": "floor", "structure": "reed_belt", "density": 0.6, "cluster": 22, "clump": 0.75 },
+        { "layer": "floor", "structure": "reeds", "density": 0.18 }, { "layer": "floor", "structure": "sedges", "density": 0.08 },
+        { "layer": "floor", "structure": "stones_small", "density": 0.02 }
+      ]
+    },
+    {
+      "name": "oasis", "label": "Oase", "mapColor": "#7fa04a", "special": "climate", "akin": "shore",
+      "//": "Ufer in der Wueste (D-G42): dichte Dattelpalmen um das Wasser",
+      "surface": "savanna_grass", "subsurface": "sand", "cliff": "stone", "strata": ["sandstone_light", "stone"], "strataThickness": 2.0,
+      "grass": { "density": 0.55, "maxHeight": 0.6, "tallShare": 0.25, "tallHeight": 1.1, "materials": ["savanna_blade_green", "grass_blade", "sedge"] },
+      "vegetation": [
+        { "layer": "large", "structure": "palm_date", "density": 0.6, "cluster": 45, "clump": 0.35 },
+        { "layer": "small", "structure": "palm_dwarf", "density": 0.12, "cluster": 20, "clump": 0.5 }, { "layer": "small", "structure": "thornbush", "density": 0.08 },
+        { "layer": "floor", "structure": "reed_belt", "density": 0.7, "cluster": 22, "clump": 0.75 }, { "layer": "floor", "structure": "reeds", "density": 0.2 }, { "layer": "floor", "structure": "sedges", "density": 0.1 }
+      ]
+    },
+    {
+      "name": "olive_shore", "label": "Mittelmeerufer", "mapColor": "#8fae62", "special": "climate", "akin": "shore",
+      "//": "Ufer im Mittelmeerklima (D-G42)",
+      "surface": "garrigue_grass", "subsurface": "garrigue_earth", "cliff": "stone", "strata": ["stone_light", "stone"], "strataThickness": 2.0,
+      "grass": { "density": 0.55, "maxHeight": 0.6, "tallShare": 0.3, "tallHeight": 1.1, "materials": ["grass_blade", "savanna_blade_green", "sedge"] },
+      "flowers": { "density": 0.02, "materials": ["flower_yellow", "flower_white", "flower_pink"] },
+      "vegetation": [
+        { "layer": "large", "structure": "alder", "density": 0.12, "clump": 0.5 }, { "layer": "large", "structure": "stone_pine", "density": 0.06 }, { "layer": "large", "structure": "cypress", "density": 0.05, "clump": 0.8 },
+        { "layer": "small", "structure": "macchia", "density": 0.12, "cluster": 16, "clump": 0.6 }, { "layer": "small", "structure": "driftwood", "density": 0.02 },
+        { "layer": "floor", "structure": "reed_belt", "density": 0.6, "cluster": 22, "clump": 0.75 }, { "layer": "floor", "structure": "reeds", "density": 0.18 },
+        { "layer": "floor", "structure": "stones_small", "density": 0.04 }, { "layer": "floor", "structure": "pebbles", "density": 0.03 }
       ]
     }
   ],
@@ -689,7 +885,31 @@
           "vegetation": { "beech": 1.8, "beech_young": 1.5, "pine": 1.3, "juniper": 4, "spruce_small": 0.5, "alder": 0.2, "willow": 0.2 },
           "add": [ { "biomes": ["meadow", "dry_grassland"], "structure": "juniper", "layer": "small", "density": 0.06, "cluster": 35, "clump": 0.6 } ],
           "patches": { "dry_grassland": 2.5, "mossy_boulders": 1.5 },
-          "places": { "rock_needle": 2, "rock_arch": 1.8, "ruins": 1.3, "tower": 1.3, "castle_ruin": 1.25, "chapel_ruin": 1.2, "mill_ruin": 0.4, "menhirs": 1.5 } } }
+          "places": { "rock_needle": 2, "rock_arch": 1.8, "ruins": 1.3, "tower": 1.3, "castle_ruin": 1.25, "chapel_ruin": 1.2, "mill_ruin": 0.4, "menhirs": 1.5 } } },
+        { "name": "acacia_plains", "label": "Akaziensavanne", "mapColor": "#cdb45a", "weight": 1.0, "size": 1.3, "temperature": [20.5, 99, 1], "precipitation": [550, 1700, 100], "effects": {
+            "patches": { "olive_grove": 0 } } },
+        { "name": "grass_plains", "label": "Weite Grasebene", "mapColor": "#dcc878", "weight": 0.9, "size": 1.5, "temperature": [20.5, 99, 1], "precipitation": [550, 1500, 100], "effects": {
+            "biomes": [{ "from": ["savanna_woodland"], "to": "savanna", "share": 0.9, "scale": 600 }], "cover": { "giant": 0.15, "large": 0.22, "small": 0.35, "floor": 0.6 }, "patches": { "short_savanna": 2.2, "termite_savanna": 0.6, "kopje": 1.2 } } },
+        { "name": "baobab_land", "label": "Affenbrotbaumland", "mapColor": "#b89a62", "weight": 0.35, "temperature": [20.5, 99, 1], "precipitation": [550, 1300, 100], "effects": {
+            "cover": { "giant": 3.6, "large": 0.55 } } },
+        { "name": "thorn_bush", "label": "Dornbuschland", "mapColor": "#a8a24c", "weight": 0.6, "temperature": [20.5, 99, 1], "precipitation": [480, 1100, 80], "effects": {
+            "biomes": [{ "from": ["savanna"], "to": "savanna_woodland", "share": 0.35, "scale": 350 }], "vegetation": { "thornbush": 2.5, "euphorbia": 1.8 }, "cover": { "giant": 0.4, "large": 0.7, "small": 2.0 } } },
+        { "name": "dry_forest_land", "label": "Trockenwaldland", "mapColor": "#8a9440", "weight": 0.5, "temperature": [20.5, 99, 1], "precipitation": [700, 1800, 150], "effects": {
+            "biomes": [{ "from": ["savanna"], "to": "savanna_woodland", "share": 0.7, "scale": 600 }], "cover": { "large": 1.5 } } },
+        { "name": "kopje_land", "label": "Felskuppenland", "mapColor": "#b3a47e", "weight": 0.25, "size": 0.8, "temperature": [20.5, 99, 1], "precipitation": [550, 1500, 100], "effects": {
+            "patches": { "kopje": 6, "termite_savanna": 2.5 }, "cover": { "large": 0.8 }, "places": { "giant_throne": 2, "menhirs": 1.5 } } },
+        { "name": "olive_hills", "label": "Olivenhügel", "mapColor": "#a4ad82", "weight": 0.8, "temperature": [14, 20, 1], "precipitation": [400, 1400, 120], "effects": {
+            "biomes": [{ "from": ["macchia_wood"], "to": "garrigue", "share": 0.5, "scale": 450 }], "patches": { "olive_grove": 4 }, "vegetation": { "olive": 2.5 }, "places": { "farmstead": 2, "deserted_village": 1.8, "chapel_ruin": 1.5, "aqueduct": 2 } } },
+        { "name": "cypress_hills", "label": "Zypressenhügel", "mapColor": "#6f8a55", "weight": 0.5, "temperature": [14, 19, 1], "precipitation": [500, 1400, 120], "effects": {
+            "biomes": [{ "from": ["macchia_wood"], "to": "garrigue", "share": 0.6, "scale": 450 }], "vegetation": { "cypress": 6, "broom": 1.6 }, "cover": { "large": 1.5 }, "patches": { "olive_grove": 1.6 }, "places": { "castle_ruin": 1.5, "monastery": 1.8, "chapel_ruin": 1.5 } } },
+        { "name": "macchia_land", "label": "Macchialand", "mapColor": "#6e7d42", "weight": 0.9, "size": 1.1, "temperature": [14, 21, 1], "precipitation": [400, 1500, 120], "effects": {
+            "biomes": [{ "from": ["garrigue"], "to": "macchia_wood", "share": 0.45, "scale": 500 }], "patches": { "macchia_thicket": 2.4, "pineta": 0.4 } } },
+        { "name": "stone_pine_land", "label": "Pinienland", "mapColor": "#7f9c55", "weight": 0.5, "temperature": [14, 21, 1], "precipitation": [500, 1500, 120], "elevation": [-100, 600, 150], "effects": {
+            "patches": { "pineta": 3, "lavender_heath": 0.5 }, "vegetation": { "stone_pine": 5, "cork_oak": 0.4 } } },
+        { "name": "lavender_upland", "label": "Lavendelhochland", "mapColor": "#a08fb8", "weight": 0.25, "size": 0.8, "temperature": [14, 18, 1], "precipitation": [400, 1200, 120], "elevation": [250, 2500, 120], "effects": {
+            "biomes": [{ "from": ["macchia_wood"], "to": "garrigue", "share": 0.7, "scale": 500 }], "patches": { "lavender_heath": 5 }, "vegetation": { "lavender": 5 }, "cover": { "large": 0.6, "small": 0.7 } } },
+        { "name": "cork_pasture", "label": "Korkeichenweide", "mapColor": "#a7a35c", "weight": 0.5, "temperature": [14, 20, 1], "precipitation": [450, 1400, 120], "effects": {
+            "biomes": [{ "from": ["macchia_wood"], "to": "garrigue", "share": 0.65, "scale": 500 }], "vegetation": { "cork_oak": 14, "cypress": 0.2, "stone_pine": 0.4 }, "cover": { "large": 1.6, "small": 0.35, "floor": 0.5 }, "patches": { "olive_grove": 0.4 }, "places": { "shepherd_hut": 2 } } }
     ]
   }
 }

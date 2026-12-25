@@ -712,3 +712,93 @@ Punkt 5 des Rendering-Plans (Roadmap). Laubfärbung, Laubfall und Laub am Boden 
 - **Geprüft** (lavapipe): Waldrand bei x = −389, z = −1862 am Tag 32 bei Sturm und schwachem Wind, am Tag 36 nur Laub am Boden;
   `dorf`, `turm`, `abend` gegen `main` gleich; Validierung ohne Meldungen. Kosten im dichtesten Laubfall etwa 5 % der Bildzeit (875 →
   920 ms, 960 × 540, auf der CPU; Streuung ähnlich groß). Auf echter GPU offen.
+
+## D-W37 – Frühling: Blüte, Blütenblätter, Schirmchen, Pollen
+Gegenstück zum Laubfall (D-W36). Die Phänologie kannte die Blütezeit seit D-W17, aber keine Pflanze zeigte sie.
+- **Blüte als Farbe des Laubs**: Materialfeld `blossom` (Farbe, `share` = Anteil der Blattvoxel, `plants` = Anteil der Pflanzen, die
+  blühen; siebter Eintrag je Material im Jahreszeitenpuffer). Einzelne Blattvoxel wechseln mit der Blüte der Phänologie die Farbe, in
+  allen Ebenen. Büsche (`bush_leaves`): 40 % blühen cremeweiß.
+- **Vogelkirsche** (`cherry`, Generator `tree_broadleaf`): an Waldrändern und einzeln auf Wiesen, treibt früh aus und blüht weiß. Die
+  Einträge stehen am Ende der `vegetation`-Listen: Sie füllen nur Zellen, die leer geblieben wären, alle anderen Pflanzen bleiben.
+- **Blütenblätter** fallen im Gitter der Herbstblätter (`leaves.glsl`, kleinere Zellen), nur aus blühenden Kronen; darunter liegt ein
+  dünner Teppich (`petalCarpet` in `litter.glsl`). Solange es irgendwo blüht, fallen keine Sturmblätter: ein Gitter, eine Art Teilchen.
+- **Schirmchen** (`springair.glsl`) segeln nach der Blüte an trockenen Tagen über offene Wiesen (`PlaceMood::meadow`), im Gegenlicht
+  leuchten die Haare. **Pollen** glitzern nur gegen die Sonne und nur, wo sie hinscheint. Zeiten als Wärmesumme (`seedSeason`,
+  `pollenSeason`), gelten damit für jedes Klima. Regen, Nässe und Nacht beenden beides.
+- **Kosten**: Erster Entwurf rechnete den Wind je Blatt, das kostete auf der CPU ein Viertel des Bildes. Zwei Proben je Bildpunkt
+  reichen, Böen sind Dutzende Meter breit; das macht auch den Herbst billiger.
+- Ohne Phänologie (Skripte ohne `renderer.phenology 2`) unverändert Sommer.
+- **Geprüft** (lavapipe): Kirsche bei x = −420, z = −1880 am Tag 14, Wiese am Tag 17, Waldrand am Bookmark `waldmantel`, Herbst wie D-W36;
+  `dorf`, `turm`, `abend` gegen `main` gleich; Validierung ohne Meldungen. In voller Blüte 514 → 560 ms je
+  Bild (800 × 450, auf der CPU, Streuung ähnlich groß). Auf echter GPU offen.
+
+## D-W38 – Sommerhitze: Luftflimmern, Hitzedunst, Staubwirbel
+Kälte hatte Reif, Eis und Schnee, Hitze war nur eine Zahl.
+- **Eine Größe** (`engine/world/Heat.*`): Temperatur (27–35 °C im Schatten), Sonnenhöhe, Wolken, Nässe, Wind und Kronen über dem Spieler
+  ergeben 0–1. Sie steigt und fällt träge. Im Startgebiet kommen 8 von 10 Sommertagen über 30 °C; volle Hitze ist daher erst bei 35 °C.
+- **Flimmern** (`shaders/heat.glsl`, in `taa.comp`): Nur lange, flache Sehstrahlen dicht über dem Boden schlagen Schlieren, der Boden vor
+  den Füßen und der Himmel nicht. Addiert wird der Unterschied der History an zwei Stellen: Das Bild bleibt scharf, die History selbst
+  bleibt unberührt, es kann nichts verschmieren.
+- **Dunst**: bis 2,2-fache Dichte in voller Hitze, die Ferne wird blass.
+- **Staubwirbel**: höchstens einer zugleich, im Mittel einer in 40 s bei voller Hitze, 20–55 s lang, 5–14 m hoch. Er zieht mit dem Wind und
+  entsteht nur über losem Boden (Sand, kahle Biome, verdorrte Wiesen; nicht auf Wasser oder unter Bäumen). Farbe aus dem Boden dort.
+  Gezeichnet im Composite mit 20 Schritten durch einen Zylinder, mit Eigenschatten. Er bewegt keine Pflanzen und bremst niemanden.
+- Unter Tage und unter Wasser aus. Befehl `heat [devil [m] [grad] [hold]]`, Variablen `heat.shimmer|haze|devils`.
+- **Geprüft** (lavapipe): Badlands bei x = 475, z = −2743 mittags und abends, mit und ohne Flimmern, gehaltener und frei ziehender Wirbel;
+  Wiese am Start; `dorf`, `turm`, `abend` gegen `main` gleich; Validierung ohne Meldungen. 524 → 542 ms je Bild (640 × 360, auf der CPU,
+  Streuung ähnlich groß). Auf echter GPU offen.
+
+## D-W39 – Nach dem Regen: Nachtropfen, Dampf, Trocknen
+Ein Schauer hörte einfach auf: Der Boden wurde überall gleichmäßig heller, unter Bäumen war er immer trocken.
+- **Ein kleiner Speicher** (`engine/world/AfterRain.*`): Wasser in Kronen und auf Dächern, feuchter Waldboden, Dampf. Rechnet in Spielstunden;
+  springt das Wetter (Start, anderer Tag, Regler), stellt er sich sofort passend ein.
+- **Niederschlagskarte trägt mehr**: Der bisher freie Wert `w` hält jetzt Höhe und Art der obersten Fläche (Boden, Krone, Wasser; `precipPack`).
+  Kronen erkennt sie am Materialflag `MAT_FOLIAGE` (aus `"acoustic": "foliage"`), damit auch Nadelbäume zählen. Leser prüfen weiter `w > 0.5`.
+- **Tropfen** (`shaders/afterrain.glsl`, nach dem TAA): Jedes Texel der Karte ist eine fallende Säule mit eigener Periode. Unter Kronen
+  tropft es überall, unter Dächern und Überhängen nur an der Kante; auf dem Boden kleine Spritzer. Die Menge entscheidet nur, welche
+  Zyklen einen Tropfen bringen, deshalb springt nichts, während der Speicher leerläuft. Auch bei Regen und wenn Schnee taut.
+- **Trocknen**: fleckweise, Kuppen zuerst, Schatten später, Pfützenmulden zuletzt; unter Kronen etwa fünf Spielstunden feucht. Pfützen gibt
+  es weiter nur unter freiem Himmel: Unter Bäumen spiegelten sie einen Himmel, den man dort nicht sieht.
+- **Dampf** (Composite, 12 Schritte): über nassem Boden in der Sonne, bis Kniehöhe, hell gegen das Licht. Nicht bei Wind, Kälte oder Regen.
+- `afterrain [wasser] [waldboden]`, Variablen `afterrain.drops|steam|drying`, Parameter `weather.json` → `afterRain`.
+- **Offen**: Klang der Tropfen unter Bäumen (Sound). Waldboden unter Kronen wird jetzt auch bei Regen nass.
+- **Geprüft** (lavapipe): Dorf am Morgen im Gegenlicht, Waldrand, Zeitverlauf eines Schauers; `dorf`, `turm`, `abend` gegen `main` gleich;
+  Validierung ohne Meldungen. GPU-Zeit 482 → 513 ms, solange es tropft und dampft (640 × 360, auf der CPU). Auf echter GPU offen.
+
+## D-W40 – Seegang: Wellen, Böenflecken, Schaumkronen
+Von oben war jedes Wasser ein glatter Spiegel, bei Flaute wie im Sturm. Kleine Wellen gab es nur von unten gesehen (D-R19).
+- **Die Fläche bleibt eben**: Normale, Rauheit und Schaum ändern sich, nicht die Geometrie. Schwimmen, Ufer und Tiere bleiben unberührt; echte
+  Wellenberge bräuchten ein Höhenfeld wie beim Schnee.
+- **Windweg** (`engine/world/Waves.*`): Wie weit das Wasser gegen den Wind frei ist, entscheidet über Höhe und Länge der Wellen (JONSWAP-Formeln).
+  64 × 64 Punkte zu 32 m um den Spieler, aus derselben Karte wie die Nebelschleier (D-W32), also ohne neue Abfragen. Außerhalb zählt ein großer
+  See, auf dem Meer 40 km. So bleibt der Teich ruhig, wenn der See schon bricht, und das Ufer im Lee liegt glatt.
+- **Wellen** (`shaders/waves.glsl`): sechs Längen (16 cm bis 10 m) mit je acht festen Richtungen, der Wind gewichtet sie nur. Dreht er, springt
+  nichts. Das Muster wiederholt sich alle 64 m wie die Wellen in `water.glsl`; Rauschen in Phase und Stärke verdeckt das.
+- **Was feiner ist als ein Bildpunkt**, zählt als Rauheit (Summe nach Cox und Munk): Spiegelrichtung höher am Himmel, weniger Spiegelanteil am
+  flachen Blick, breite Glitzerbahn statt Sonnenscheibe. Böen ziehen dadurch als dunkle Flecken übers Wasser (`windAt`).
+- **Schaumkronen** ab 6,5 m/s auf den Kämmen, in Voxelgröße aufgelöst, bei Sturm Schaumstreifen längs zum Wind; in der Ferne ihr Mittelwert.
+- Kein Wind in Höhlen, im Schlund, auf Kaskadenstufen und wo sich Eis bildet. Von unten gesehen bleibt es wie bisher.
+- **Eine Funktion für alle** (`waterFace`, `waterMirror`, `waterFresnel`, `waterGlint`): Wer etwas im Wasser spiegelt, muss sie nehmen, sonst
+  passen Himmel und Spiegelbild nicht zusammen. Das gespiegelte Ufer (D-R28) nutzt sie und verwischt mit der Rauheit.
+- Befehl `waves [x z]`, Variablen `waves.strength|foam`, Parameter `weather.json` → `waves`.
+- Nebenbei: Dampf (D-W39) fragt die Schattenkarte höher über dem Boden ab, sie ist zu grob für die Fläche selbst.
+- **Geprüft** (lavapipe): Meer bei x = 14900, z = 9000 mit 0,2 bis 19 m/s und im Gewitter, Riesensee, Trogsee, klarer See, Altwasser; `dorf`, `turm`,
+  `abend` und das Meer mit `waves.strength 0` gegen `main` gleich; Validierung ohne Meldungen. Kosten: Sturm auf dem Meer nicht messbar
+  (473 zu 472 ms je Bild, 640 × 360), Trogsee mit gespiegeltem Ufer 1060 → 1105 ms (960 × 540), beides auf der CPU. Auf echter GPU offen.
+
+## D-W41 – Nachthimmel: Milchstraße, Mondphasen, Sternschnuppen
+Die Sterne waren gleichmäßig verstreut, der Mond jede Nacht fast voll, und durch seine dunkle Seite schienen Sterne.
+- **Sterne** (`shaders/nightsky.glsl`): drei Lagen (viele schwache, mittlere, gut zweihundert helle am ganzen Himmel, die man wiederfindet), Farben nach Hitze, Flackern
+  stärker am Horizont. Nie feiner als ein Bildpunkt, sonst flimmern sie. Sie drehen sich auch einmal im Jahr: Jede Jahreszeit hat eigene Sterne.
+- **Milchstraße**: Band um eine Ebene, 63° gegen den Himmelsäquator geneigt, mit hellem Zentrum, dunklen Staubbahnen und dichteren Sternen.
+- **Mond nach dem Kalender** (`engine/world/NightSky.*`): 8 Tage von Neumond zu Neumond, fünf Umläufe im Spieljahr, am Starttag fast voll. In
+  Skripten bleibt die feste Phase wie bei den Jahreszeiten. Vollmond überstrahlt schwache Sterne; die dunkle Seite der Sichel zeigt Erdschein.
+- **Neumond ist dunkel, aber nicht schwarz**: `starlight` hebt nur das Licht am Boden an, nicht den Himmel; Wolken nehmen es. Wer hellere Nächte
+  will, setzt `sky.starlight` höher.
+- **Sternschnuppen**: je Nacht (acht Minuten) etwa sechs, dazu drei Ströme im Jahr mit bis zu gut achtzig in der besten Nacht. Ihre Bahnen
+  zeigen von einem Punkt am Sternhimmel weg, der sich mitdreht. Höchstens eine zugleich, sie wirft kein Licht.
+- **Ruhiges Wasser** spiegelt Sterne und Milchstraße (`waterStars` in `waves.glsl`, für `raymarch.comp` und `farfield.comp`).
+- Befehl `night [meteor [hold]]`, Variablen `sky.moonPhase|milkyWay|starlight|meteors`, Parameter `atmosphere.json` → `nightSky`.
+- **Geprüft** (lavapipe): Meer und Turmwiese um Mitternacht bei Neumond, Sichel und Vollmond; Mondkalender und Sternschnuppen über 200 Nächte
+  gerechnet; `dorf`, `turm`, `abend`, Meer am Tag gegen `main` gleich; Validierung ohne Meldungen. Kosten bei Nacht 500 → 518 ms je Bild (640 × 360,
+  halbes Bild Wasser, auf der CPU). Auf echter GPU offen.

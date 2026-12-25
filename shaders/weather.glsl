@@ -5,11 +5,15 @@
 // Precipitation map (precip_map.comp): texels on a horizontal grid around the camera, anchored in world space
 // (toroidal addressing). x: top (m) of plant cover when a plant is the first thing below the sky, else -1e30;
 // y: underside (m) of the first solid occluder, -1e30 for ground (thicker than a few meters); z: the texel's cell
-// (packed, validity check), w: 1 = traced.
+// (packed, validity check), w: > 0.5 = traced, holds the top of that occluder and what it is (precipPack, D-W39).
 layout(set = 0, binding = 21, rgba32f) uniform image2D precipMap;
 const ivec2 PRECIP_MAP_SIZE = ivec2(512, 512);
 const int PRECIP_PERIOD = 1024; // hash period of the particle cells; render/Sky.cpp wraps the field offsets with it
 
+const int PRECIP_GROUND = 0, PRECIP_CROWN = 1, PRECIP_WATER = 2; // ground, rock and buildings; leaves; open water
+float precipPack(float topM, int kind) { return clamp(topM, -19000.0, 19000.0) + 20000.0 + 40000.0 * float(kind); }
+int precipKind(float w) { return int(w / 40000.0); }
+float precipTop(float w) { return w - 40000.0 * floor(w / 40000.0) - 20000.0; } // m
 float precipCellCode(ivec2 cell) { return float((cell.x & 0xFFF) | ((cell.y & 0xFFF) << 12)); }
 ivec2 precipMapAddr(ivec2 cell) { return (cell % PRECIP_MAP_SIZE + PRECIP_MAP_SIZE) % PRECIP_MAP_SIZE; }
 ivec2 precipMapCell(vec2 worldXZ) { return ivec2(floor(worldXZ / A.precipMap.x)); }
@@ -144,6 +148,28 @@ float portalFrostAt(vec3 worldM) {
     return U.portalPos.w * (1.0 - smoothstep(0.02, 0.85, d + 0.3 * n));
 }
 
+// Which places dry first (0 = last, puddles; 1 = first), world xz (m). Shares the noise of the puddles (D-W39).
+float puddleNoise(vec2 xz) {
+    float k = A.surfaceWet.w;
+    return valueNoise2(xz * k + 7.3) * 0.7 + valueNoise2(xz * k * 3.1 + 2.9) * 0.3;
+}
+float dryingOrder(vec2 xz) { return 1.0 - smoothstep(0.22, 0.75, puddleNoise(xz)); }
+// Share of crown over a point: it keeps the rain off but drips.
+float crownShare(vec3 w) {
+    if (A.precipMap.w < 0.5) return 0.0;
+    vec2 p = w.xz / A.precipMap.x - 0.5;
+    ivec2 i = ivec2(floor(p));
+    vec2 f = p - vec2(i);
+    float sum = 0.0;
+    for (int k = 0; k < 4; ++k) {
+        ivec2 c = i + ivec2(k & 1, k >> 1);
+        vec4 t = imageLoad(precipMap, precipMapAddr(c));
+        if (t.w > 0.5 && t.z == precipCellCode(c) && precipKind(t.w) == PRECIP_CROWN && t.y > w.y)
+            sum += ((k & 1) != 0 ? f.x : 1.0 - f.x) * ((k >> 1) != 0 ? f.y : 1.0 - f.y);
+    }
+    return sum;
+}
+
 struct SurfaceWeather {
     float wet;    // 0..1
     float snow;   // 0..1
@@ -160,7 +186,7 @@ SurfaceWeather surfaceWeather(vec3 worldM, vec3 n, uint flags, float voxelM) {
     // Snow cover: the weather's, and above the snow line of the last days the ground keeps snow (D-W9).
     float cover = max(A.weather.w, smoothstep(A.climate.x, A.climate.x + A.climate.y, worldM.y) * A.climate.z);
     float frost = frostAt(worldM.y).z;
-    if ((U.flags.x & FEATURE_WEATHER) == 0u || wetness + cover + frost + U.portalPos.w < 1e-3) return s;
+    if ((U.flags.x & FEATURE_WEATHER) == 0u || wetness + cover + frost + U.portalPos.w + A.after.z < 1e-3) return s;
     if ((flags & (MAT_LIQUID | MAT_EMISSIVE)) != 0u || n.y < -0.5) return s;
     bool up = n.y > 0.5;
     // Side faces sample the map just in front of the face (the column above them is their own voxel).
@@ -197,11 +223,19 @@ SurfaceWeather surfaceWeather(vec3 worldM, vec3 n, uint flags, float voxelM) {
         if (up && (flags & MAT_PLANT) == 0u) s.snow = max(s.snow, snowPattern(worldM.xz, 0.9 * draught));
         s.frost = max(s.frost, clamp(draught * (0.55 + 0.6 * h), 0.0, 0.95) * (1.0 - s.snow));
     }
-    s.wet = wetness * e * (up ? 1.0 : 0.75) * (1.0 - s.snow) * (1.0 - s.frost);
+    float amount = wetness;
+    if (A.after.y > 0.0 && wetness > 0.0 && wetness < 1.0) {
+        // Drying (D-W39): patch by patch and voxel by voxel, in the shade later, hollows last.
+        float order = dryingOrder(worldM.xz) + 0.3 * (hashF(ivec3(floor((worldM - n * (0.5 * voxelM)) / voxelM)) + ivec3(0, 311, 0)) - 0.5);
+        if (A.volume.x > 0.5 && (U.flags.x & FEATURE_SHADOWS) != 0u) order -= 0.3 * (1.0 - sunShadowMapVisibility(worldM + n * 0.1));
+        amount = mix(wetness, clamp((wetness - 0.8 * clamp(order, 0.0, 1.0)) * 5.0, 0.0, 1.0), A.after.y);
+    }
+    s.wet = amount * e * (up ? 1.0 : 0.75);
+    if (A.after.z > 0.0 && e < 1.0) s.wet = max(s.wet, 0.75 * A.after.z * crownShare(probe + vec3(0.0, 0.02, 0.0)) * (up ? 1.0 : 0.5));
+    s.wet *= (1.0 - s.snow) * (1.0 - s.frost);
     if (up && (flags & MAT_PLANT) == 0u && A.surfaceWet.y > 0.0) {
-        float k = A.surfaceWet.w;
-        float n1 = valueNoise2(worldM.xz * k + 7.3) * 0.7 + valueNoise2(worldM.xz * k * 3.1 + 2.9) * 0.3;
-        s.puddle = smoothstep(0.62, 0.72, n1 + 0.25 * (wetness - 1.0)) * A.surfaceWet.y * s.wet;
+        float n1 = puddleNoise(worldM.xz);
+        s.puddle = smoothstep(0.62, 0.72, n1 + 0.25 * (wetness - 1.0)) * A.surfaceWet.y * amount * e * (1.0 - s.snow) * (1.0 - s.frost); // not under crowns: no sky to mirror there
     }
     return s;
 }

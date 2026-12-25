@@ -901,3 +901,115 @@ Seltene Blickfänge, nach Regeln verteilt und wie alle Orte eingebettet (D-G36).
 - Gemeinsame Zeichenhelfer (`Masonry`, `debris`, `slab`, `selfSownTree` …) stehen in `GeneratorKit.hpp`.
 - Ohne Planetenkarte sind die erzeugten Chunks bitgleich. Szene `scenes/monuments.json`, Kameraplätze aus `tools/views.cpp`.
 - Offen: Dampf über Quellen und Geysirausbrüche (Rendering), Klang (Blubbern, Kessel), Inselberge, große Ruinen (Kloster, Aquädukt).
+
+## D-G38 Neue Planetenkarte: Kontinente, Fjorde, Archipele, Klima
+Wunsch des Nutzers: weniger Meer, weniger Steppe, Gebirge auch abseits der Plattengrenzen, natürliche Inseln, Fjorde, verschieden hohe
+Klippen, weite Wüsten und Eisflächen. Der Start und fast alle Orte sind dadurch gewandert.
+
+| | vorher | jetzt |
+|---|---|---|
+| Meer | 65 % | 52 % |
+| Eis / Tundra / borealer Wald | 6 / 8 / 2 % | 7 / 9 / 7 % |
+| kontinental / gemäßigt / feuchte Subtropen | 7 / 13 / 6 % | 8 / 17 / 11 % |
+| Steppe / Wüste / Savanne / Regenwald | 18 / 20 / 15 / 5 % | 10 / 12 / 10 / 8 % |
+| Fjordküsten (Anteil der Küstenzellen) | 0 | 22 % |
+
+- **Karte** (`Planet.cpp`): Meeresarme entlang breiter Nulllinien trennen Kontinente (`seaways`); gewundene junge Hochgebirge im Binnenland
+  (`inlandBelts`); Splitterplatten heben schwächer (`smallPlateShare`); das Land steigt über 100 km zu jedem Hochgebirge an (`foreland`).
+- **Inseln** (`raiseIslands`): flache Bänke, aus denen verzerrtes Rauschen Inseln hebt, Vulkanketten als gewundene Bänder statt runder Kegel,
+  tropische Gruppen auf seichten Bänken (`islands.tropical`, dort mindestens 1000 mm Regen). Kleinste Inselchen setzt `coastHeight` (`coast.islets`):
+  im warmen Meer flache Sandinseln, sonst mit Klippen und Stränden. Zum Rand des Archipels hin kehrt der Meeresboden zu seiner Tiefe zurück.
+- **Fjorde** (`carveFjords`, `drownValleys`): kalte Küsten mit hohem Hinterland; lange Arme auf der Karte, Seitenarme aus dem vorhandenen Talnetz
+  bis 26 km landeinwärts, Wände mit Pfeilern, Terrassen, Uferstreifen; flache Abschnitte dazwischen tragen Wald.
+- **Klippen**: Höhe je Gestein × 0,3–2,6 entlang der Küste (höchstens 260 m), manche in zwei Stufen.
+- **Buchten überall** (`shoreWarp`): Bis 30 km um die Küste wird die Karte um bis zu 2 km verschoben abgefragt, sonst zeichnen die Ufer die
+  2-km-Zellen glatt nach. Gesteinswahl und Rauheit nutzen dieselbe Verschiebung, sonst entstehen Stufen.
+- **Klima**: Innertropen breiter, Trockengürtel nur dort, wo keine Seeluft hinkommt, wandernde Gürtel, kalte Polkappen (`polarCold`),
+  boreale Klasse nach Köppen. Kartenebene `snow` (Frostanteil des Jahres, Meereis).
+- **Start**: Die Karte hält jede Breite zweimal, gespiegelt. Der Start liegt jetzt immer dort, wo −z Norden ist.
+- **Behoben**: Der Schlund durfte am Steilhang liegen (Rand muss jetzt eben sein), Schären hoben den Meeresboden auch ohne Schwarm auf 6 m,
+  Eichen über Höhleneingängen standen auf Firn und in Badlands.
+- Ohne Planetenkarte sind die erzeugten Chunks bitgleich (`tools/chunkhash.cpp`). Erzeugung auf der alten Karte 5–12 % langsamer gemessen,
+  danach die Fjordwände noch beschleunigt.
+- Kameraplätze aller Bereiche neu gesucht (Werkzeuge der Bereiche, `tools/views.cpp`, `tools/outview.cpp`).
+- Offen: Klimabiome mit eigener Vegetation (Palmen, Savanne sieht noch wie Wiese aus), Atolle, Packeis, große Ströme und Deltas.
+
+## D-G39 – Portalschreine an Land und Fundorte der Portalsteine
+Teil worldgen der Spezifikation `docs/ideas/portalschreine.md`; Netz, Menü und Reise liegen bei player (D-P5), versunkene Schreine bei
+underwater (D-U9), das Bild im Tor bei rendering (D-R24 bis D-R26). Zwei Schritte, beide reine Funktionen des Seeds (`engine/world/PortalShrines.cpp`,
+Daten in `worldgen.json` → `shrines`):
+- **Plan** beim Start, nur aus der Planetenkarte (Sekundenbruchteil): je Zelle von 200 km höchstens ein Schrein, mindestens 130 km auseinander.
+  Ergebnis: 452 Schreine, nächster Nachbar im Mittel 152 km. Zuerst das **Urpaar** (450–900 m vom Start; nächstes Land unter −5 °C Jahresmittel
+  im Norden, 232 km), dann die **Enden der Welt** (kältestes, höchstes, trockenstes, feuchtheißestes Land, tropische Inseln), dann alle übrigen
+  Zellen in gehashter Reihenfolge.
+- **Bauart nach Klima** (`styles`, die erste passende gilt): Norden, Hochland, Wüste, Regenwald, Süden, gemäßigt. Namen „Schrein am …“ aus Wörtern
+  der Bauart, weltweit eindeutig (Portalsteine tragen den Namen ihres Ziels).
+- **Feste Partner**: jeder Schrein genau einen, 300–1400 km entfernt, möglichst in anderem Klima. Offen ab dem ersten Besuch, das Urpaar sofort.
+- **Kette der Steine**: In der Nähe jedes Schreins (350–1500 m) liegt der Stein für genau einen anderen, meist einen Nachbarn (im Mittel 179 km,
+  höchstens 643 km), im Norden der für den nächsten warmen Süden. Der Fundort ist in Bauweise und Gestein des **Ziels** gebaut und blickt in
+  seine Richtung: roter Obelisk im Schnee = der Stein führt in die Wüste.
+- **Ort** beim Näherkommen: ein Ort wie jeder andere (D-G36: eingeebnet, Schutt, Weg, Bewuchs) mit dem Schalter `"shrine": "gate"|"stone"` in
+  `pointsOfInterest`. Er sucht Kuppe oder ebenes Gelände um den geplanten Punkt, bis zu 18 Versuche bis 3 km weit mit sinkenden Ansprüchen (der Punkt kann in
+  einem See liegen), damit jeder geplante Schrein auch steht. Fundorte liegen höchstens 160 m höher oder tiefer als ihr Schrein, wo es geht;
+  Austritt und Steintisch bleiben frei von Schutt.
+- **Modelle** (`ShrineModels.cpp`): gemeinsames Tor (Öffnung wie D-U9, der Portalblick passt) und Sockelpfosten neben den Stufen; dazu Steinkreis,
+  Säulenstümpfe, Monolithen mit Windmauer, Obelisken mit Sandwehe oder Stufenpyramide mit Steinköpfen. Mauern aus dem Gestein der Gegend.
+- **Schnittstelle**: `portalShrinesNear`, `portalShrineByName`, `portalStonesNear`, `portalShrinePlan`. Der erste Blick auf einen fernen Ort rechnet
+  dessen Hydrologie (Sekunden); `Game::lookUpShrine` macht das im Job, der Partner des nächsten Schreins wird vorab geholt. Wer durch ein Tor
+  ankommt, erweckt den Zielschrein und steht auf dem, was dort liegt.
+- **Nebenbei**: Hohlwege graben sich nicht mehr in eingeebnete Plätze (`padShare`), vorher lag vor manchen Stufen ein 1,2 m tiefes Loch.
+- Ohne Planetenkarte sind die Chunks bitgleich. Werkzeug `tools/shrines.cpp` (Plan, Prüfung aller Orte, Kameraplätze), Szene `scenes/shrines.json`,
+  Konsole `shrine plan`, `find portal_shrine`, `find portal_stone_place`.
+- Offen: Schreine und Fundorte in Höhlen (caves), Leuchten und Summen der Steine, Schutz des Austritts gegen Umbauten des Spielers, Speichern.
+
+## D-G40 – Große Ruinen: Kloster, Aquädukte, zerbrochene Brücken
+- **Kloster** (`monastery`, 46 × 47 m, ein Modell): Kirche mit Seitenschiffen, Rosenfenster und drei Lanzettfenstern im Ostgiebel, Kreuzgang mit
+  Brunnen und Kräutergarten, Kapitelsaal, Refektorium mit Torweg, Keller. Je Variante ist eine Seite des Schiffs eingestürzt. Ort wie alle anderen (D-G36).
+- **Joche statt Riesenmodell** (`span` in `pointsOfInterest`, `LargeRuins.cpp`): Aquädukte und Brücken sind Reihen gleicher Joche mit ebener Fahrbahn.
+  Der Ursprung eines Jochs liegt auf der Fahrbahn; der Pfeiler reicht so tief wie das Modell, was zu lang ist, verschwindet im Boden. So genügen vier
+  Pfeilerlängen (9, 15, 23, 34 m), und die Länge der Reihe ist frei. Hohe Joche haben Stockwerke in festem Abstand, deshalb passen verschieden
+  hohe nahtlos aneinander.
+- **Aquädukt** (`over: valley`): beginnt an einem Bach, prüft beide Achsen und nimmt die, auf der die höchste Fahrbahn (11–31 m) an beiden Hängen
+  ausläuft; 9–50 Pfeiler, bis 440 m lang. Kein passendes Tal = kein Aquädukt. Etwa eines je 240 km².
+- **Brücke** (`over: river`): von Ufer zu Ufer über 4–34 m Wasser, Rampen bis zum Boden, dahinter ein Stück Weg; quert der Fluss zu schräg, entfällt sie.
+- **Verfall**: einzelne Pfeiler sind Stümpfe (`stump`), die Nachbarn enden in halben Bögen, darunter liegen Trümmer.
+- Grundriss für den Bewuchs (D-G36) sind bei Jochen nur die Pfeiler, unter den Bögen wächst es weiter.
+- Helfer für Mauern (`wallRun`, `pointedArch`, `broken` …) liegen jetzt in `RuinKit.hpp`.
+- Speicher der Strukturen: rund 60 MB mehr. Ohne Planetenkarte sind die Chunks bitgleich. Szene `scenes/large_ruins.json`, Werkzeug `tools/ruins.cpp`.
+- Offen: Grenzwall mit Wachtürmen, versunkene Stadtmauer, Wasser im Aquädukt, Brücken an echten Wegen.
+
+## D-G41 – Grenzwall: ein Bauwerk, das sich über viele Kilometer zieht
+- **Linie** (`engine/world/BorderWall.cpp`, `worldgen.json` → `borderWall`): der Wall ist die Nulllinie eines sehr weiten Rauschens (90 km, doppelte
+  Genauigkeit). Jeder Ort weiß dadurch allein, wie weit der Wall entfernt ist und wohin er läuft; niemand muss ihn von einem Ende her bauen. Eine
+  Linie geht durch einen festen Punkt bei (−1500, 1500) m, damit in Startnähe einer steht.
+- **Erhalten** ist er nur in Abschnitten (`wallStretch`: Gegenden, darin Strecken), dort mit Lücken und verschieden hohen Resten. Keine Mauer in
+  Gewässern, an Steilwänden, im Hochgebirge, im Eis und auf älteren Orten.
+- **Kein Modell, sondern gezeichnet**: Der Spaltendurchlauf merkt sich die gefüllten Zellen (`WallColumn`), `generate` füllt sie mit Mauerwerk aus dem
+  Gestein der Gegend. Die Krone ist je 4 m eben (`WallSegment`, zwischengespeichert) und steigt in Stufen mit dem Gelände. Dazu Zinnen zur Außenseite,
+  Graben, Patrouillenweg dahinter, Schutt, Moos, Efeu, ein Streifen mit wenig Bäumen.
+- **Türme und Tore** sind Orte mit `seek: {"what": "wall"}` (Wachtürme alle paar hundert Meter, rund, weil der Wall jeden Winkel haben kann; Tore nur,
+  wo er fast achsenparallel läuft). Die Mauer endet an ihrer Außenwand.
+- **Kosten**: abseits nicht messbar (Türme fragen erst, ob der Wall in der Nähe ist), am Wall 5,6 statt 4,8 ms je Spalte aus vier Chunks. Ohne
+  Planetenkarte bitgleich. Rund ein Zehntel des Landes hat einen Wall in 10 km Umkreis. Werkzeug `tools/borderwall.cpp`, Szene `scenes/border_wall.json`.
+- Offen: Kastelle, versunkene Stadtmauer, Wall auf der Karte.
+
+## D-G42 – Warme Klimate: Savanne, Mittelmeer, Palmenküsten
+- **Klimazonen** (`engine/world/ClimateZones.cpp`, `worldgen.json` → `planet.biomes.zones`): Die Biomfenster sind auf das gemäßigte Klima der
+  Startregion abgestimmt; warme Gegenden bekamen deshalb Wiese und Laubwald. Eine Zone ist ein weiches Fenster auf das echte Klima am Ort
+  (Jahresmittel, kältester und wärmster Monat, Niederschlag, Verhältnis zur Trockengrenze 20 T + 200, Höhe über dem Meer, Küstenabstand) und nennt,
+  welches Biom zu welchem wird. Am Rand der Fenster entsteht ein Mosaik aus Flecken. Ufer, Auen, Moore und Dünen werden ebenso getauscht. Danach
+  gelten die Landschaftsräume wie bisher.
+- **Neue Biome** (`"special": "climate"`): Savanne (Mikrobiome Termitensavanne, Felskuppe, Kurzgras), Trockenwald, Felsheide (Olivenhain,
+  Lavendelheide), Hartlaubwald (Pinienhain, Macchia), Palmenstrand, Palmenhain, Galerieufer, Oase, Mittelmeerufer.
+- **`akin`**: Ein neues Biom zählt für Orte, Dörfer, Ufer und Höhlen wie ein verwandtes (Savanne wie Wiese), damit nicht jede Liste alle Biome nennen
+  muss. `notIn` an einem Ort nimmt Biome aus (keine Blitzeiche, kein Köhler in der Savanne).
+- **Zwölf Landschaftsräume** für warme Klimate, u. a. weite Grasebene, Affenbrotbaumland, Dornbusch, Olivenhügel, Zypressenhügel, Pinienland,
+  Korkeichenweide, Lavendelhochland.
+- **Pflanzen** (`engine/world/WarmPlants.cpp`): Kokos-, Dattel- und Zwergpalme mit gefiederten Wedeln, Schirmakazie, Affenbrotbaum (große oft hohl,
+  begehbar durch einen Spalt), Pinie, Zypresse, Ölbaum aus verdrehten Strängen, Stein- und Korkeiche, Kandelaber-Euphorbie, Termitenhügel, Macchia,
+  Lavendel, Zistrose, Ginster. Gras ohne Winterruhe (Jahreskurve `savanna`).
+- **Badlands** nur noch, wo es trocken ist; in Savanne und Mittelmeerklima überzog der rote Fels vorher ganze Gegenden mit weichem Gestein.
+- Die Welt um den Start und die Welt ohne Planetenkarte sind bitgleich. Strukturen: rund 48 MB mehr. Szene `scenes/warm.json`, Ortssuche
+  `tools/warmsites.cpp`, `tools/coastsites.cpp`.
+- Tiere: die neuen Biome zählen für die bekannten Arten schwach wie Wiese, Wald oder Ufer (`creatures.json` → `biomes.like`).
+- Offen: Wüste und Steppe (bisher Wiese oder Badlands), Tropenwald, eigene Tiere der warmen Klimate.

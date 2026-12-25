@@ -46,6 +46,7 @@ struct AgeDef {
     float chance = 0.0f;    // a group has a brood of this stage with this probability
     ivec2 count{1, 1};      // animals per brood
     bool follows = false;   // stays with the mother (action `follow`)
+    bool nest = false;      // birds: stays in the nest where it hatched (skylark chicks on the ground)
 };
 
 struct ActionDef {
@@ -71,6 +72,10 @@ struct ActionDef {
     bool dive = false;   // swimmers, forage: fishing dives, comes up with a fish now and then
     bool slide = false;  // swimmers, wander: climbs the bank and slides down into the water
     bool lookout = false; // rest/idle (walkers): lie in wait on the highest spot nearby (lynx on a rock, D-C29)
+    bool travel = false;  // walkers, wander: head for the home whenever it is more than 30 m away (pack on its route, D-C37)
+    bool soar = false;    // wading birds, wander: circle on a thermal like the buzzard (stork, D-C36)
+    bool nest = false;    // wading birds with a nest site: do it standing on the nest (clattering, roosting)
+    vec2 ascend{0, 0};    // birds, call: song flight up to this height above the ground (m), singing while it hovers (skylark)
     std::vector<std::pair<Input, Curve>> considerations;
 };
 
@@ -178,6 +183,10 @@ struct SpeciesDef {
     // Wading birds (herons): stalk and lurk on foot in shallow water, roost and nest in trees.
     bool wades = false;
     vec2 wadeDepth{0.04f, 0.22f};  // m of water sought for fishing; deeper water is not entered
+    // Nest site of wading birds (D-C36): "" (herons: chicks in a tree near the water), "top" (storks: on the highest
+    // crown or roof within `nestRadius`, the pair and its chicks share it).
+    std::string nestSite;
+    float nestRadius = 45.0f;
     float wingBeat = 0.0f;        // birds: wing beats per second in flapping flight (0 = 13, small songbirds)
 
     // Senses
@@ -222,6 +231,12 @@ struct SpeciesDef {
         ivec2 trips{0, 0};       // flowers before going back to the nest (0 = never)
         vec2 inNest{3.0f, 10.0f}; // s in the nest between trips
         bool babyCrawls = false; // babies are caterpillars: each sits on a plant top and feeds (butterflies, D-C28)
+        // Ants (D-C38), nest "mound": a heap of needles (prop "anthill") on a sunny spot near the spawn point; members walk
+        // on its surface and along `trails` ant roads of `trailLength` m (up tree trunks they meet), outbound on one side,
+        // home on the other, often with a load. Babies (small workers) and juveniles (callows) stay on the mound.
+        ivec2 trails{2, 4};
+        vec2 trailLength{5.0f, 15.0f};
+        float drawDistance = 0.0f; // m; > 0: members are drawn only this close (tiny), the mound further
         // Air-breathing swimmers (porpoises, dolphins, whales, D-C30): every member rises to the surface in an arc every
         // `breathe` seconds (arcTime s, centre `crest` m above the surface at the top), sometimes leaping out
         // (`leap` chance, `leapHeight` m). Spawns only where the sea is `minDepth` m deep.
@@ -231,6 +246,20 @@ struct SpeciesDef {
     } school;
     bool lake = true;
     bool migrates() const { return !presence.points.empty(); }
+    // Roaming packs (wolves, D-C37), the middle stage of the simulation (D10): packs live on a coarse grid of `cell` m,
+    // one in a cell with `chance` where the territory is wooded enough (`woods`), each with a territory of `territory` m radius.
+    // Far from the player a pack is only a point that travels between waypoints at `speed` m/s times the `active`
+    // curve over the hour, howls (`howl` over the hour) for up to `howlRange` m; within `near` m its animals appear,
+    // beyond `far` m they become a point again. The species is not spawned by the cells.
+    struct PackDef {
+        bool has = false;
+        float cell = 18000.0f, chance = 0.5f;
+        vec2 territory{5000.0f, 9000.0f};
+        float speed = 2.0f, near = 80.0f, far = 105.0f, howlRange = 3000.0f;
+        float woods = 0.45f; // territory: mean of land 0.3 and woods (8 m and higher) 1 over nine points at least this
+        Curve active, howl;
+        vec2 howlEvery{40.0f, 140.0f}; // s between far howls while `howl` is 1
+    } pack;
     std::unordered_map<std::string, std::string> sounds; // key -> sound event name
     std::vector<ActionDef> actions;
     DietDef diet;
@@ -247,7 +276,7 @@ struct PopulationSettings {
 
 struct CreatureConfig {
     PopulationSettings population;
-    std::vector<std::string> trunkPatterns, foliagePatterns, flowerPatterns;
+    std::vector<std::string> trunkPatterns, foliagePatterns, flowerPatterns, anthillPatterns;
     // Biomes the species do not name: how much they are like others (biome -> [(known biome, weight)]).
     std::unordered_map<std::string, std::vector<std::pair<std::string, float>>> biomeLike;
     std::vector<std::string> wooded; // biomes with a closed canopy (forest edge = wooded next to open)

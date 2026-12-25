@@ -33,14 +33,18 @@ public:
         float ground = 0.0f;   // m
         float moisture = 0.5f; // 0..1
         float canopy = 0.0f;   // 0..1 closed crowns
+        float meadow = 0.0f;   // 0..1 open grassland (D-W37)
         float habitat = 0.0f;  // 0..1 for fireflies
     };
     using PlaceFn = std::function<Place(double x, double z)>;
     // Wet ground, where mist forms: wetness 0..1 and altitude (m) of the ground or water.
     struct Wet {
         float wet = 0.0f, ground = 0.0f;
+        u8 water = 0; // open water: 1 = inland, 2 = sea (Waves::Water, D-W40)
     };
     using WetFn = std::function<Wet(double x, double z)>;
+    // Open water of the same map, for the waves; its corner (world xz, m) tells a new map from the old one.
+    bool waterMap(dvec2& corner, std::vector<u8>& water) const;
     static constexpr float MIST_CELL = 32.0f; // m, map of 2 km
     using SubmitFn = std::function<void(std::function<void()>)>;
 
@@ -81,6 +85,7 @@ public:
 
     float moisture() const { return moisture_; } // smoothed, here
     float canopy() const { return canopy_; }
+    float meadow() const { return meadow_; }
     size_t homes() const { return map_.homes.size(); }
 
 private:
@@ -91,7 +96,7 @@ private:
     };
     struct Map {
         dvec2 center{0.0};
-        float moisture = 0.5f, canopy = 0.0f;
+        float moisture = 0.5f, canopy = 0.0f, meadow = 0.0f;
         std::vector<Home> homes;
     };
     static Map read(dvec2 center, const PlaceFn& place);
@@ -112,7 +117,7 @@ private:
     Map map_;
     std::future<Map> pending_;
     bool valid_ = false;
-    float moisture_ = 0.5f, canopy_ = 0.0f;
+    float moisture_ = 0.5f, canopy_ = 0.0f, meadow_ = 0.0f;
 };
 
 } // namespace vox

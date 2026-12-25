@@ -43,16 +43,16 @@ Spuren von Wesen, einmalige Orte, an die man sich erinnert, und stehendes Wasser
 
 ## C. Wunder (groß, selten, mit Namen)
 
-1. **Zwergenbrücke**: gemauerte Bogenbrücke über eine Schlucht, Tor am Ende, Wächterstatuen. Später Teil einer Zwergenstraße.
+1. **Zwergenbrücke** (gebaut, D-H17): gemauerte Bogenbrücke über eine Schlucht, Tor am Ende, Wächterstatuen. Später Teil einer Zwergenstraße.
 2. **Zwergenschmiede am Lavasee**: Essen mit Lavarinnen, Ambosse, Kettenkrane, Schlackenhalden.
 3. **Versunkener Tempel**: halb im Untergrundsee, Säulenreihen spiegeln sich, der Altar steht trocken.
 4. **Uhrwerkhalle**: riesige bronzene Zahnräder, stillstehend, überwachsen. Wer baute das?
 5. **Titanenhand**: eine versteinerte Hand von 40 m ragt aus dem Hallenboden; in der Handfläche ein Garten.
-6. **Wurzelherz**: der Wurzelstock eines uralten Baums füllt eine Halle, Leuchtsaft läuft an ihm hinab.
+6. **Wurzelherz** (gebaut, D-H18): der Wurzelstock eines uralten Baums füllt eine Halle, Leuchtsaft läuft an ihm hinab.
 7. **Kathedrale der Fledermäuse**: Säulenhalle mit Lichtschacht, mittags fällt ein Strahl auf den Altarstein.
 8. **Stadt der Pilzleute**: Häuser in Riesenpilzen, Hängebrücken, Laternen, alles menschenleer und doch gepflegt.
 9. **Der Brunnen ohne Boden**: gemauerter Rand um einen Schacht, tief unten ein Licht.
-10. **Spiegelsee**: vollkommen stiller See unter einem Kristallhimmel, eine Insel mit einem einzigen weißen Baum.
+10. **Spiegelsee** (gebaut, D-H19): vollkommen stiller See unter einem Kristallhimmel, eine Insel mit einem einzigen weißen Baum.
 
 ## D. Wasser unter der Erde (Natur, trägt viele Orte)
 
@@ -74,6 +74,6 @@ Spuren von Wesen, einmalige Orte, an die man sich erinnert, und stehendes Wasser
 
 1. Technik und **Spuren** (A): wirkt sofort überall.
 2. **Untergrundseen und Höhlenflüsse** (D): größte Veränderung der Landschaft. Erledigt (D-H14).
-3. **Mine** (B1), verbunden mit den Stolleneingängen oben.
+3. **Mine** (B1), verbunden mit den Stolleneingängen oben. Erledigt (D-H15).
 4. Erste Wunder: **Zwergenbrücke, Wurzelherz, Spiegelsee, Titanenhand**.
 5. Katakomben, Schmugglerhöhle, Schreine, weitere Wunder.

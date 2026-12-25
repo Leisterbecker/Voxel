@@ -23,6 +23,11 @@ Bauen wie die worldgen-Werkzeuge gegen `build/libengine.a`:
 - `seamcheck.cpp [x z]`: sind Formen an Chunkgrenzen abgeschnitten, entsteht jeder Chunk zweimal gleich? (≈ 15 s)
 - `placefind.cpp ziel.json [x z] [halbe Seite m] [Tiefe m] [je Art]`: Spuren und kleine Orte zählen, Kameraplätze davor (D-H13).
 - `lakecheck.cpp ziel.json [x z] [halbe Seite m] [Seen]`: Wasseranteil, größte Untergrundseen, Flüsse, Fälle, undichte Stellen, Kameraplätze (D-H14).
+- `wondercheck.cpp x z Umkreis_m [ablaufen] [szene.json]`: Wunder (D-H17) auflisten, über die Brücken gehen, Anschluss beider Enden, undichte Stellen, Kameraplätze.
+- `rootcheck.cpp x z Umkreis_m [ablaufen] [szene.json]`: Wurzelherzen (D-H18) auflisten, Weg von der Herzkammer in beide Gänge, Kameraplätze.
+- `lakewonder.cpp x z Umkreis_m [ablaufen] [szene.json]`: Spiegelseen (D-H19) auflisten, Dichtheit, Weg von der Insel in beide Gänge, Kameraplätze (ein See ≈ 1,5 Minuten; Umkreis klein halten).
+- `minecheck.cpp ziel.json [x z] [Umkreis m] [ablaufen] [Kameraplätze] [nur diese]`: Bergwerke auflisten, mit dem Körper des Spielers ablaufen (nennt die Sperre
+  mit Grundriss), undichte Stellen, Kameraplätze (D-H15, ≈ 1 min). Stollen gibt es nur in passendem Gestein, z. B. `23700 -26900 1900`.
 - `chasmview.cpp ordner ebene name dx,dy,dz yaw,pitch ...`: CPU-Ansicht des Schlunds, Kameraplätze auf dem Pfad mit `PATH_AT=60,320` (D-H11).
 - `chasmpath.cpp [ort] [von] [bis]`: ist der Wendelpfad lückenlos begehbar? (D-H11)
 - `lavacheck.cpp ziel.json [x z] [halbe Seite m]`: Lavaanteil im Gürtel, undichte Stellen, Fälle und Ströme mit Kameraplätzen (D-H10).

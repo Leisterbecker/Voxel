@@ -146,7 +146,7 @@ Struktur, Straßen. *Technik:* Schwarm/kleine Ebene, Blüten als Nahrungsorte, A
 
 Große Tiere des Meeres in realistischen Größen: ✅ Schweinswal (1,6 m), Großer Tümmler (2,8 m), Buckelwal (13,5 m), D-C30; ✅ Blauwal (27 m),
 Finnwal (20 m), Pottwal (16 m), Orca (7 m), Riesenhai (9 m), Weißer Hai (5,5 m), Blauhai (3 m), D-C31; ✅ Gemeiner Krake, Riesenkalmar (12 m),
-Urhai (16 m), Seeschlange (36 m), D-C32; ✅ Mantarochen (6 m Spannweite, warme Meere), Ohrenqualle, Gelbe Haarqualle, Leuchtqualle, D-C33; ✅ Seehund und Kegelrobbe, D-C34. Als Nächstes (treibende Schwärme), Tintenfische, Kraken am Grund, Riesenkalmar in der Tiefe, dazu Urhaie (Megalodon) und eine riesige
+Urhai (16 m), Seeschlange (36 m), D-C32; ✅ Mantarochen (6 m Spannweite, warme Meere), Ohrenqualle, Gelbe Haarqualle, Leuchtqualle, D-C33; ✅ Seehund und Kegelrobbe, D-C34; ✅ Gemeiner Tintenfisch und Kalmar, D-C35. Damit ist die Liste des Nutzers abgearbeitet; als Nächstes (treibende Schwärme), Tintenfische, Kraken am Grund, Riesenkalmar in der Tiefe, dazu Urhaie (Megalodon) und eine riesige
 Seeschlange als seltene Fabelwesen der Tiefsee. Seehund und Kegelrobbe an der Küste.
 
 ## Leitlinie: jede Art mit Baby und Jungtier
@@ -164,9 +164,9 @@ Verhalten (D-C15, `"ages"` in `creatures.json`). Eine neue Art ist erst fertig, 
 2. **Phase 2 – Wasser** (in Arbeit; ✅ Schwimmvögel und Stockente, D-C14; ✅ Graureiher, D-C16;
    ✅ Biber mit Burg und Fraßspuren, D-C17, Damm später; ✅ Fischotter, D-C18): ✅ Fische als Schwarm, Rotauge und Bachforelle, echte Fänge für Otter und Reiher, D-C25.
 3. **Phase 3 – soziale Großtiere und Jahreszeit** (✅ Jahreszeit, Winterfell, Rothirsch mit Brunft, D-C19; ✅ Rabenkrähe mit
-   Hassen und Resten, Igel mit Einrollen und Winterschlaf, D-C21). ✅ Geweihabwurf und Bast, D-C23; ✅ Zugvögel aus dem Kalender, Kuckuck, D-C24). Weitere Zugvögel (Weißstorch, Feldlerche) später.
-4. **Phase 4 – Nacht und Insekten** (in Arbeit; ✅ Zwergfledermaus und Glühwürmchen als Luftschwärme, D-C26; ✅ Honigbiene und Erdhummel als Blütenbesucher mit Nest, D-C27; ✅ Zitronenfalter und Tagpfauenauge mit Raupen, D-C28): Ameisenhaufen.
-5. **Phase 5 – seltene Großräuber** (✅ Wolf mit Rudeljagd und Luchs mit Ansitz, D-C29): weite Wanderungen des Wolfs über die mittlere Simulationsstufe (D10) später.
+   Hassen und Resten, Igel mit Einrollen und Winterschlaf, D-C21). ✅ Geweihabwurf und Bast, D-C23; ✅ Zugvögel aus dem Kalender, Kuckuck, D-C24). ✅ Weißstorch (Horst auf dem höchsten Punkt, Thermik, Klappern) und Feldlerche (Singflug, Bodennest), D-C36.
+4. **Phase 4 – Nacht und Insekten** (in Arbeit; ✅ Zwergfledermaus und Glühwürmchen als Luftschwärme, D-C26; ✅ Honigbiene und Erdhummel als Blütenbesucher mit Nest, D-C27; ✅ Zitronenfalter und Tagpfauenauge mit Raupen, D-C28; ✅ Rote Waldameise mit Haufen und Straßen, D-C38).
+5. **Phase 5 – seltene Großräuber** (✅ Wolf mit Rudeljagd und Luchs mit Ansitz, D-C29): ✅ weite Wanderungen des Wolfs als Rudel-Punkte der mittleren Stufe (D-C37).
 
 ## Abhängigkeiten zu anderen Bereichen
 

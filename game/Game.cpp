@@ -164,7 +164,7 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
                         "          [--map file.bmp [--map-radius m] [--map-size px] [--find-caves] [--map-verify]]\n"
                         "          [--find biome|patch|poi [--pos x,y,z] [--find-radius m]]\n"
                         "          [--orography file.bmp [--pos x,y,z] [--weather name]]\n"
-                        "          [--planet-map file.bmp [--planet-layer height|plates|crust|temperature|precipitation|climate] [--map-size px]]\n"
+                        "          [--planet-map file.bmp [--planet-layer height|plates|crust|temperature|precipitation|climate|snow] [--map-size px]]\n"
                         "          [--map-layer biomes|height|temperature|humidity|underground|caves|moisture|soil|aspect|region|stands|rock]\n"
                         "          [--map-depth m | --map-y m] [--exec \"befehl; befehl\"] [--script datei]\n"
                         "          [--scene szene.json [--out ordner]] [--bookmark name] [--compare a b [--out ordner]]\n"
@@ -230,6 +230,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         renderer_.foamRate = wf->value("foamRate", renderer_.foamRate);
         renderer_.mistDensity = wf->value("mist", renderer_.mistDensity);
         renderer_.caustics = wf->value("caustics", renderer_.caustics);
+        renderer_.waterMirror = wf->value("mirror", renderer_.waterMirror);
         waterSpecks_ = wf->value("specks", waterSpecks_);
         waterShafts_ = wf->value("shafts", waterShafts_);
         bubbles_.density = wf->value("bubbles", bubbles_.density);
@@ -262,6 +263,9 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         weather_.load(wj);
         if (wj.contains("orography")) orography_.params.load(wj.at("orography"));
         if (wj.contains("placeMood")) placeMood_.params.load(wj.at("placeMood"));
+        if (wj.contains("waves")) waves_.params.load(wj.at("waves"));
+        if (wj.contains("afterRain")) afterRain_.params.load(wj.at("afterRain"));
+        if (wj.contains("heat")) heat_.params.load(wj.at("heat"));
         if (wj.contains("mountainClouds")) mountainClouds_.params.load(wj.at("mountainClouds"));
         // Weather simulation (D-W9): the game's default source; scripts and screenshots keep the day schedule
         // (stable regression images) unless --weather sim asks for it.
@@ -373,6 +377,7 @@ Game::~Game() {
     audio_.reset();
     map_.reset();
     world_.reset();
+    farField_.reset(); // likewise
     portalView_.scene.reset(); // waits for its jobs
     console_.reset();
     jobs_.reset();
@@ -465,10 +470,10 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
     WaterView& w = waterView_;
     if (!generator_ || !world_) return;
     const double moved = glm::length(dvec2(eye.x - w.at.x, eye.z - w.at.z)) * voxelSize_;
-    if (moved > 0.5) {
+    if (moved > 0.5 || std::abs(eye.y - w.at.y) * voxelSize_ > 2.0) { // the deep sea darkens with the eye's depth (D-U16)
         const bool jump = moved > 100.0;
         w.at = eye;
-        w.column = generator_->waterAt(eye.x, eye.z);
+        w.column = generator_->waterAt(eye.x, eye.z, eye.y);
         // Color of the water in sight: here, else the nearest one on growing rings.
         bool found = w.column.water > w.column.height;
         if (found) w.target = w.column.medium;
@@ -585,6 +590,13 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
             u.chasmAir = vec4(generator_->chasms().mist(), s->depth * voxelSize_, beside ? 1.0f : 0.0f, 0.0f);
         }
     }
+    if (waves_.active()) { // D-W40
+        const dvec2 corner = waves_.corner() - dvec2(static_cast<double>(origin.x), static_cast<double>(origin.z)) * static_cast<double>(voxelSize_);
+        u.waveInfo = vec4(vec2(corner), 1.0f / waves_.cell(), waves_.params.strength);
+        u.waveLook = vec4(waves_.params.foam, waves_.params.whitecaps, 0.0f);
+        static_assert(sizeof(u.waveFetch) == sizeof(waves_.packed()));
+        std::memcpy(u.waveFetch, waves_.packed().data(), sizeof(u.waveFetch));
+    }
     u.camForward = vec4(fwd, std::tan(glm::radians(fov) * 0.5f));
     u.camRight = vec4(right, static_cast<float>(ext.width) / static_cast<float>(std::max(1u, ext.height)));
     u.camUp = vec4(up, time);
@@ -614,8 +626,10 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
     const auto& playerTr = registry_.get<Transform>(player_);
     const bool underground = playerTr.position.y < generator_->surfaceAt(playerTr.position.x, playerTr.position.z).height -
                                                        3.0f / voxelSize_;
-    // Lantern switches on at night and when the sky is far away (caves).
-    if (lanternAuto_ && (day < 0.5f || underground)) features |= FEATURE_LANTERN;
+    // Lantern switches on at night, when the sky is far away (caves) and where hardly any daylight gets in (adits and
+    // cave mouths with little ground above them, D-H16).
+    if (lanternAuto_ && (day < 0.5f || underground || daylight_.dark(*world_, *materials_, eye, voxelSize_, lanternDaylight_)))
+        features |= FEATURE_LANTERN;
     sky_.underground = underground;
     u.flags = uvec4(features, static_cast<u32>(debugView_), 0, 0);
     if (target_) {
@@ -775,7 +789,11 @@ void Game::drawWeatherUi() {
         const float phase = sim->seasonPhase(weather_.gameTime(hour_));
         ImGui::TextDisabled("(%s)", names[static_cast<int>(std::floor(phase * 4.0f + 0.5f)) % 4]);
     }
-    ImGui::SliderFloat("Mondphase", &sky_.moonPhase, 0.0f, 1.0f, "%.2f");
+    bool moonAuto = sky_.moonOverride < 0.0f;
+    float moonNow = sky_.moonPhase;
+    if (ImGui::SliderFloat("Mondphase", &moonNow, 0.0f, 1.0f, "%.2f")) sky_.moonOverride = moonNow, moonAuto = false;
+    ImGui::SameLine();
+    if (ImGui::Checkbox("Auto##moon", &moonAuto)) sky_.moonOverride = moonAuto ? -1.0f : moonNow;
     bool auroraAuto = sky_.auroraOverride < 0.0f;
     float auroraNow = sky_.aurora().activity;
     if (ImGui::SliderFloat("Polarlicht", &auroraNow, 0.0f, 1.0f, "%.2f")) sky_.auroraOverride = auroraNow, auroraAuto = false;
@@ -1115,6 +1133,7 @@ int Game::run() {
                 const double t = weather_.gameTime(hour_);
                 sky_.setYearPhase(sim->yearPhase(t));
                 sky_.setAuroraTime(t);
+                sky_.setMoonTime(t, animTime_ < 0.0f || phenologyMode_ >= 2.0f); // D-W41
                 localSeasonPhase_ = sim->seasonPhase(t); // colors and leaves: season of the place (D-W20)
                 sky_.setPhenology(sim->phenologyProfile(t), sim->phenologyParams(), sim->drought()); // D-W17
             }
@@ -1255,6 +1274,7 @@ int Game::run() {
         const auto& act = registry_.get<player::PlayerActions>(player_);
         players_->control(tr, pc, registry_.get<Locomotion>(player_), act, time);
         applySkillBonuses(); // practice: faster walking and swimming (D-P8)
+        updateClimbing(dt);  // walls and ladders (D-P9)
         auto& rig = registry_.get<player::CameraRig>(player_);
         if (act.hit(player::Action::ToggleView)) rig.thirdPerson = !rig.thirdPerson;
         if (forceCrouch_) pc.sneaking = true;
@@ -1296,6 +1316,8 @@ int Game::run() {
         const dvec3 eye = view_.eye;
         const vec3 fwd = view_.forward;
         updatePortalView(eye, dt); // D-R24
+        farField_.update(dvec2(eye.x, eye.z), *generator_, [this](std::function<void()> job) { jobs_->submit(800.0f, std::move(job), "Fernfeld"); }); // D-R27
+        renderer_.setFarField(farField_.rings());
         updateFogBase(eye, dt);
         world_->update(eye);
         updateEditing(input, eye, fwd);
@@ -1443,6 +1465,7 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
                           r.moisture = s.moisture;
                           r.canopy = gen->surfaceBiome(gen->parentBiome(k.surfaceBiome)).canopy ? 1.0f : 0.0f;
                           const bool wet = k.waterKind != 0 && k.water > k.height;
+                          r.meadow = wet ? 0.0f : (1.0f - r.canopy) * std::min(gen->surfaceBiome(k.surfaceBiome).grassDensity / 0.6f, 1.0f);
                           // Damp woods, and grass along the water; not over open water, on rock or in the dry.
                           const float bank = s.waterDist < 30.0f && s.waterDist > 0.5f ? 0.8f * (1.0f - s.waterDist / 30.0f) + 0.2f : 0.0f;
                           const float wood = r.canopy * std::clamp((s.moisture - 0.45f) / 0.2f, 0.0f, 1.0f);
@@ -1457,6 +1480,7 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
                           // Lakes, streams, bogs and wet meadows; the sea makes its own fog (weather).
                           PlaceMood::Wet r;
                           r.wet = k.waterKind == 2 ? 0.9f : k.waterKind == 1 ? 0.8f : 0.0f;
+                          if (k.water > k.height && k.waterKind != 1) r.water = k.waterKind == 2 ? Waves::INLAND : Waves::OCEAN; // on rivers no waves grow
                           if (b == "wetland") r.wet = 1.0f;
                           else if (b == "floodplain" || b == "shore") r.wet = std::max(r.wet, 0.7f);
                           r.wet = std::max(r.wet, 0.9f * s.peat);
@@ -1486,6 +1510,7 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
 
     Sky::PlaceLook look;
     look.haze = placeMood_.haze(w, placeAir_);
+    sky_.meadow = placeMood_.meadow();
     look.dew = placeMood_.dew(w, placeAir_);
     const float mist = placeMood_.mist(w, placeAir_);
     const PlaceMood::Params& mp = placeMood_.params;
@@ -1508,6 +1533,47 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
     sky_.setFogSurface(surface);
     look.mistFalloff = mp.mistFalloff;
     sky_.setPlaceLook(look);
+
+    // After the rain (D-W39). Time that stands still in the game lets the ground dry at the usual speed.
+    afterRain_.update(dt, dt / 60.0f * (timeRuns_ ? timeSpeed_ : 1.0f), w, placeAir_.sunElevation, placeAir_.temperature,
+                      glm::length(sky_.wind().localMean(registry_.get<Transform>(player_).position * vs)));
+    sky_.after = vec4(afterRain_.dripping(), afterRain_.drying(), afterRain_.damp(), afterRain_.steam());
+
+    // Waves (D-W40).
+    if (placeMood_.waterMap(wavesCorner_, wavesWater_)) waves_.setWater(wavesCorner_, PlaceMood::MIST_CELL, wavesWater_);
+    waves_.update(sky_.wind().mean());
+
+    // Hot days (D-W38).
+    Heat::Place hot;
+    hot.sunElevation = placeAir_.sunElevation;
+    hot.temperature = placeAir_.temperature;
+    hot.moisture = placeMood_.moisture();
+    hot.canopy = placeMood_.canopy();
+    const dvec3 eye = registry_.get<Transform>(player_).position * vs;
+    heat_.update(dt, w, hot, p, sky_.wind().localMean(eye), [this](dvec2 xz) { return dustSoil(xz); });
+    sky_.heat.shimmer = heat_.shimmer();
+    sky_.heat.haze = heat_.haze();
+    sky_.heat.devil = heat_.devil();
+    if (heat_.shimmer() > 0.0f) sky_.heat.eyeHeight = static_cast<float>(eye.y) + 1.6f - gen->climateAt(p.x / vs, p.y / vs).height * voxelSize_;
+}
+
+// Loose soil a dust devil can pick up: sand and bare, stony ground always, meadows once a drought has parched them.
+Heat::Soil Game::dustSoil(dvec2 xz) const {
+    const double x = xz.x / voxelSize_, z = xz.y / voxelSize_;
+    const WorldGenerator::ClimateInfo k = generator_->climateAt(x, z);
+    Heat::Soil s;
+    s.height = k.height * voxelSize_;
+    if (k.waterKind != 0 && k.water > k.height) return s;
+    const SurfaceBiome& b = generator_->surfaceBiome(k.surfaceBiome);
+    if (generator_->surfaceBiome(generator_->parentBiome(k.surfaceBiome)).canopy) return s;
+    const SiteInfo site = generator_->siteAt(x, z);
+    const WeatherSim* sim = weather_.simulation();
+    const float bare = 1.0f - std::min(b.grassDensity / 0.6f, 1.0f);
+    const float parched = std::max(sim && sim->loaded() ? sim->drought() : 0.0f, glm::smoothstep(0.45f, 0.2f, site.moisture));
+    s.dust = std::clamp(std::max({bare, site.sand, 0.8f * parched}), 0.0f, 1.0f);
+    // The color of the ground, of the earth below where grass grows; the finest dust is a little paler.
+    s.color = glm::mix(materials_->get(b.grassDensity > 0.3f ? b.subsurface : b.surface).color, vec3(0.40f, 0.33f, 0.22f), 0.4f) * 0.8f;
+    return s;
 }
 
 void Game::updateLocalClimate() {

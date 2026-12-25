@@ -2,6 +2,7 @@
 #include "Bubbles.hpp"
 #include "AssetWatcher.hpp"
 #include "Console.hpp"
+#include "Daylight.hpp"
 #include "DevData.hpp"
 #include "MapView.hpp"
 #include "StructureBrowser.hpp"
@@ -17,6 +18,7 @@
 #include "player/Mining.hpp"
 #include "player/Gamepad.hpp"
 #include "player/Skills.hpp"
+#include "player/Climbing.hpp"
 #include "WeatherEnvironment.hpp"
 #include "Inspector.hpp"
 #include "creatures/CreatureSystem.hpp"
@@ -29,6 +31,8 @@
 #include "render/Sky.hpp"
 #include "render/Renderer.hpp"
 #include "render/VulkanContext.hpp"
+#include "world/AfterRain.hpp"
+#include "world/Waves.hpp"
 #include "world/PortalScene.hpp"
 #include "world/Atmosphere.hpp"
 #include "world/MountainClouds.hpp"
@@ -212,6 +216,8 @@ private:
     vec2 litShareRange_{0.02f, 0.2f};     // automated screenshots: frames to accumulate before capture
     int debugView_ = 0;
     bool lanternAuto_ = true;
+    float lanternDaylight_ = 0.08f; // by day the lantern is lit below this share of open directions (D-H16)
+    Daylight daylight_;
     bool taa_ = true;        // temporal anti-aliasing (also cross-fades the LOD band)
     float lodBand_ = 0.25f;  // dithered LOD transition band, fraction of the region radius
     bool lodRegions_ = true; // switch LOD levels at ellipsoids around the camera instead of at the box faces
@@ -222,11 +228,18 @@ private:
     ValleyFog valleyFog_; // surface of the fog in the valleys around the player (D-W24)
     bool fogValleys_ = true;
     float fogTopHere_ = 0.0f; // m: altitude of the fog's surface at the player
+    Waves waves_; // wind on open water (D-W40)
+    dvec2 wavesCorner_{0.0};
+    std::vector<u8> wavesWater_;
+    AfterRain afterRain_; // dripping crowns, drying ground, steam (D-W39)
+    Heat heat_; // shimmer, haze and dust devils on hot days (D-W38)
+    Heat::Soil dustSoil(dvec2 xz) const;
     PlaceMood placeMood_; // mist, haze, dew and fireflies by the place (D-W32)
     PlaceMood::Air placeAir_;
     std::vector<PlaceMood::Fly> flies_;
     void updatePlaceMood(dvec2 position, float dt); // position: world xz (m)
     MountainClouds mountainClouds_; // banner clouds and bands on the slopes (D-W31)
+    FarField farField_; // land beyond the voxels (D-R27)
     Orography orography_; // terrain effects on the weather around the player (D-W23)
     // Climate at the player (D-W19): sampled from the planet map, again after climateUpdateMeters of travel.
     void updateLocalClimate();
@@ -300,6 +313,7 @@ private:
     // Keys, mouse and gamepad -> actions of the player entity (D-P7, D28): every player system reads those
     std::unique_ptr<player::Gamepad> gamepad_;
     bool usingGamepad_ = false; // prompts show gamepad buttons
+    std::array<float, player::ACTION_COUNT> heldByScript_{}; // scripts: `hold <action> <s>` (seconds left)
     void updatePlayerActions(const Input& in, float dt);
     std::string promptKey(const std::string& action) const;
     void updateInteraction(float dt);
@@ -318,6 +332,9 @@ private:
         float t = 0.0f;
         std::string from, to;
     } transit_;
+    // Places of far shrines on land (D-G39) are worked out in jobs: the first look at a place takes seconds.
+    std::unordered_map<std::string, std::shared_future<std::optional<player::ShrineSite>>> shrineLookups_;
+    std::optional<player::ShrineSite> lookUpShrine(const std::string& name); // nullopt while the job runs
     void initShrines();
     void placeTestShrines();
     void updateShrines(float dt);
@@ -374,6 +391,11 @@ private:
     void applySkillBonuses(); // after PlayerSystem::control
     void trackMovementXp();   // after the physics step
     void drawSkills();        // in the inventory window
+    // Climbing walls and ladders (D-P9, game/player/ClimbGame.cpp)
+    player::ClimbRules climbRules_;
+    void initClimbing();
+    void updateClimbing(float dt); // after control, before the physics step
+    void drawClimbing();           // stamina bar
     std::unique_ptr<MapView> map_;
     std::unique_ptr<UserSettings> userSettings_; // personal settings, interactive runs only (D-T8)
     double userSettingsTimer_ = 0.0;

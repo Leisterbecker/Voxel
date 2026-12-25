@@ -6,6 +6,8 @@ struct LevelUniform {
                       //    relative to the render origin; only air at and above it)
 };
 
+const int FAR_RINGS = 5; // must match FarField::RINGS
+
 layout(std140, set = 0, binding = 1) uniform Frame {
     vec4 camPos;     // xyz relative to render origin (level-0 voxels), w: voxel size (m)
     vec4 camForward; // w: tan(fovY/2)
@@ -81,6 +83,12 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     vec4 chasm;          // chasm near the camera (chasm.glsl, D-H11): xyz: centre of its rim relative to the camera (m),
                          // w: radius (m, 0 = none)
     vec4 chasmAir;       // x: density of the wisps in it (1/m), y: its depth (m)
+    vec4 farInfo;        // land beyond the voxels (farfield.glsl, D-R27): x: 1 = drawn, y: its highest point (m above world zero),
+                         // z: strength of the land's mirror image in open water (D-R28, 0 = only the sky)
+    vec4 farRings[FAR_RINGS]; // xy: corner of the ring relative to the render origin (m), z: spacing of its samples (m), w: 1 = there
+    vec4 waveInfo;       // wind on open water (D-W40, waves.glsl): xy: point (0, 0) of the fetch map relative to the render origin (m), z: points per m, w: strength (0 = calm)
+    vec4 waveLook;       // x: strength of the foam, yz: wind of the first and of the most whitecaps (m/s)
+    uvec4 waveFetch[256]; // 64 x 64 points, one byte each (Waves::packed)
 } U;
 
 layout(std430, set = 0, binding = 2) readonly buffer GridBuffer { uint gridSlots[]; };
@@ -144,6 +152,7 @@ const uint MAT_DECIDUOUS = 64u; // leaves that drop in autumn (D-R12)
 const uint MAT_FREEZES = 256u; // still water: a sheet of ice in frost (D-W25)
 const uint MAT_FLOWS = 512u; // flowing water: freezes later and thinner (D-W25)
 const uint MAT_ICICLE = 1024u; // place where an icicle hangs in frost, otherwise air (icicles.glsl, D-W26)
+const uint MAT_FOLIAGE = 4096u; // leaves and needles of crowns: water drips through them (D-W39)
 const uint MAT_MOLTEN = 2048u; // lava: drifting crust over a glowing melt, with MAT_FALL a lava fall (lava.glsl, D-H10)
 
 const float GPOS_INSTANCE = -3.0;
@@ -269,8 +278,8 @@ uint brickVoxel(uint brick, ivec3 local) {
 
 // Season data per material (D-R11, D-R12): 4 color keys (rgb, phase; phase < 0 = unused) and the foliage window
 // (leaf-out start/end, leaf fall start/end as year phases; x < 0 = keeps its leaves), then the dry color of grass
-// (rgb, w > 0 = follows the brown grass of the phenology, D-R14). Layout: GpuSeason in engine/world/Materials.hpp.
-const uint SEASON_STRIDE = 6u;
+// (rgb, w > 0 = follows the brown grass of the phenology, D-R14), then the blossom (D-W37, seasoncolor.glsl). Layout: GpuSeason in engine/world/Materials.hpp.
+const uint SEASON_STRIDE = 7u;
 layout(std430, set = 0, binding = 31) readonly buffer SeasonBuffer { vec4 seasonKeys[]; };
 
 uint hash3i(ivec3 p);

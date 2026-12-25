@@ -1,5 +1,5 @@
 {
-  "//": "Tiefsee E5 (D-U10): Kaltwasserkorallen (300 m) und Kontinentalhang (550 m) östlich des Starts, Tiefseeebene (2450 m), Schlotfeld am mittelozeanischen Rücken (4500 m, 213 km NO). Ohne Tageslicht; Leuchtwesen tragen das Bild.",
+  "//": "Tiefsee E5 (D-U10): Kaltwasserkorallen (650 m) und Kontinentalhang (500 m) nordöstlich des Starts, Tiefseeebene (4580 m) im Eismeer, Schlotfeld am mittelozeanischen Rücken (1250 m, 1100 km O). Ohne Tageslicht; Leuchtwesen tragen das Bild. Unterseeischer Canyon (D-U14) in 1400 m, ≈ 980 km W und 360 km N: Normalenansicht für die Form, dazu mit Licht. Seeberg (D-U15) in 1100 m, 3650 km O / 420 km N, Normalenansicht: Flanke mit rauer Lava, Gipfel.",
   "size": [
     960,
     540
@@ -11,51 +11,46 @@
   "shots": [
     {
       "name": "kaltkorallen",
-      "pos": [
-        65000.0,
-        -295.0,
-        -4700.0
-      ],
-      "look": [
-        90,
-        -15
-      ]
+      "pos": [166000.0, -650.1, -156000.0],
+      "look": [90, -15]
     },
     {
       "name": "hang",
-      "pos": [
-        70000.0,
-        -552.0,
-        -4700.0
-      ],
-      "look": [
-        90,
-        -20
-      ]
+      "pos": [184000.0, -496.0, -152000.0],
+      "look": [90, -20]
     },
     {
       "name": "tiefsee",
-      "pos": [
-        105000.0,
-        -2453.5,
-        -4700.0
-      ],
-      "look": [
-        90,
-        -12
-      ]
+      "pos": [174000.0, -4580.0, -202000.0],
+      "look": [90, -12]
     },
     {
       "name": "schlotfeld",
-      "pos": [
-        140000.0,
-        -4523.5,
-        -160000.0
-      ],
-      "look": [
-        90,
-        -10
-      ]
+      "pos": [1100000.0, -1250.0, 40000.0],
+      "look": [90, -10]
+    },
+    {
+      "name": "canyon",
+      "pos": [-983799.0, -1370.0, -359469.0],
+      "look": [90, -10],
+      "debugView": 1
+    },
+    {
+      "name": "canyon_licht",
+      "pos": [-983799.0, -1397.0, -359469.0],
+      "look": [90, -15]
+    },
+    {
+      "name": "seeberg",
+      "pos": [3643000.0, -1070.0, -423000.0],
+      "look": [90, -5],
+      "debugView": 1
+    },
+    {
+      "name": "guyot",
+      "pos": [3646000.0, -1067.0, -421000.0],
+      "look": [0, -20],
+      "debugView": 1
     }
   ]
 }

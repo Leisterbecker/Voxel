@@ -94,6 +94,7 @@ void StructureLibrary::load(const nlohmann::json& j, MaterialRegistry& materials
         s.sink = static_cast<int>(std::lround(def.value("sink", 0.2f) / voxelSize));
         s.replaceSolid = def.value("replaceSolid", false);
         s.maxSlope = def.value("maxSlope", s.maxSlope);
+        s.keepThin = def.value("keepThin", s.keepThin);
         s.nearWater = def.value("nearWater", false);
         s.localRock = def.value("localRock", false);
         s.localGround = def.value("localGround", false);
@@ -173,7 +174,7 @@ void StructureLibrary::load(const nlohmann::json& j, MaterialRegistry& materials
             if (!base.empty()) {
                 StructureVariant& var = baked[i];
                 var.mips.push_back(std::move(base));
-                for (int l = 1; l < levels; ++l) var.mips.push_back(var.mips.back().downsample());
+                for (int l = 1; l < levels; ++l) var.mips.push_back(var.mips.back().downsample(structures_[job.structure].keepThin));
                 // Icicles only in the finest level: they are thinner than a coarse voxel (D-W26).
                 if (const float share = structures_[job.structure].icicles; share > 0.0f)
                     var.mips[0] = var.mips[0].withIcicles(icicle, static_cast<int>(std::lround(ICICLE_LENGTH / voxelSize)), share,

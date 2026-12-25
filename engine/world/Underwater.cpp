@@ -126,6 +126,12 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         }
         c.depthFade = j.value("depthFade", 30.0f) * toVox;
         c.ridgeOnly = j.value("ridgeOnly", false);
+        if (j.contains("scour")) {
+            const auto& sc = j["scour"];
+            c.scour = sc.value("depth", 1.0f) * toVox;
+            c.scourScale = sc.value("scale", 30.0f) * toVox;
+            c.scourWidth = sc.value("width", 0.1f);
+        }
         if (j.contains("fringe")) {
             const auto& f = j["fringe"];
             c.fringeCrest = std::max(f.value("crest", 1.5f) * toVox, d.keepTop);
@@ -166,11 +172,122 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         d.seaSteep = l.value("steep", 1e9f);
         d.seaTempDefault = l.value("temperatureWithoutPlanet", 10.0f);
         d.ridgeKm = l.value("ridgeKm", 40.0f);
+        if (l.contains("seamounts")) { // D-U15, lengths in m
+            const auto& j = l["seamounts"];
+            auto& sm = d.seamounts;
+            sm.enabled = j.value("enabled", true);
+            auto v2 = [&](const nlohmann::json& o, const char* k, vec2 def, float f) {
+                return o.contains(k) ? vec2(o[k][0].get<float>(), o[k][1].get<float>()) * f : def;
+            };
+            sm.ringKm = j.value("ringKm", sm.ringKm);
+            sm.rise = v2(j, "rise", sm.rise, 1.0f);
+            sm.depth = v2(j, "depth", sm.depth, toVox);
+            sm.minCoastKm = j.value("minCoastKm", sm.minCoastKm);
+            if (j.contains("gullies")) {
+                const auto& g = j["gullies"];
+                sm.gullyCut = g.value("cut", 70.0f) * toVox;
+                sm.gullySpacing = g.value("spacing", 2500.0f) * toVox;
+                sm.gullyWidth = g.value("width", 250.0f) * toVox;
+                sm.gullyStretch = g.value("stretch", sm.gullyStretch);
+                sm.gullyFloor = g.value("floor", sm.gullyFloor);
+            }
+            if (j.contains("cones")) {
+                const auto& c = j["cones"];
+                sm.coneCell = c.value("cell", 2500.0f) * toVox;
+                sm.coneChance = c.value("chance", sm.coneChance);
+                sm.coneRadius = v2(c, "radius", sm.coneRadius, toVox);
+                sm.coneHeight = v2(c, "height", sm.coneHeight, toVox);
+                sm.craterShare = c.value("craters", sm.craterShare);
+                sm.craterDepth = c.value("craterDepth", sm.craterDepth);
+            }
+            if (j.contains("guyots")) {
+                const auto& g = j["guyots"];
+                sm.guyotShare = g.value("share", sm.guyotShare);
+                sm.guyotScale = g.value("scale", 60000.0f) * toVox;
+                sm.guyotDepth = v2(g, "depth", sm.guyotDepth, toVox);
+                sm.guyotEdge = g.value("edge", 30.0f) * toVox;
+            }
+            sm.rough = j.value("rough", 3.0f) * toVox;
+            sm.roughScale = j.value("roughScale", 60.0f) * toVox;
+        }
+        if (l.contains("canyons")) { // D-U14, lengths in m
+            const auto& j = l["canyons"];
+            auto& cy = d.canyons;
+            cy.enabled = j.value("enabled", true);
+            auto v2 = [&](const char* k, vec2 def) {
+                if (!j.contains(k)) return def;
+                return vec2(j[k][0].get<float>(), j[k][1].get<float>()) * toVox;
+            };
+            cy.depth = v2("depth", cy.depth * voxelSize_);
+            cy.fade = v2("fade", cy.fade * voxelSize_);
+            cy.minCoastKm = j.value("minCoastKm", cy.minCoastKm);
+            cy.maxCoastKm = j.value("maxCoastKm", cy.maxCoastKm);
+            cy.share = j.value("share", cy.share);
+            cy.regionScale = j.value("regionScale", cy.regionScale * voxelSize_) * toVox;
+            cy.spacing = j.value("spacing", cy.spacing * voxelSize_) * toVox;
+            cy.stretch = j.value("stretch", cy.stretch);
+            cy.width = j.value("width", cy.width * voxelSize_) * toVox;
+            cy.floorShare = j.value("floor", cy.floorShare);
+            cy.cut = j.value("cut", cy.cut * voxelSize_) * toVox;
+            cy.meander = j.value("meander", cy.meander * voxelSize_) * toVox;
+            cy.meanderScale = j.value("meanderScale", cy.meanderScale * voxelSize_) * toVox;
+            if (j.contains("gullies")) {
+                const auto& g = j["gullies"];
+                cy.gullyCut = g.value("cut", cy.gullyCut * voxelSize_) * toVox;
+                cy.gullySpacing = g.value("spacing", cy.gullySpacing * voxelSize_) * toVox;
+                cy.gullyWidth = g.value("width", cy.gullyWidth * voxelSize_) * toVox;
+                cy.gullyFoot = g.value("foot", cy.gullyFoot * voxelSize_) * toVox;
+            }
+        }
         u64 k = 0;
         for (const auto& j : l.at("characters")) {
             UnderwaterDef::Character c;
             readCharacter(j, c, 0x5EA00 + ++k);
             d.sea.push_back(std::move(c));
+        }
+        if (l.contains("reefs")) { // D-U16, lengths in m
+            const auto& j = l["reefs"];
+            auto& rf = d.reefs;
+            rf.enabled = j.value("enabled", true);
+            auto v2 = [&](const nlohmann::json& o, const char* k, vec2 def, float f) {
+                return o.contains(k) ? vec2(o[k][0].get<float>(), o[k][1].get<float>()) * f : def;
+            };
+            rf.temperature = v2(j, "temperature", rf.temperature, 1.0f);
+            rf.crest = j.value("crest", 1.5f) * toVox;
+            rf.rough = j.value("rough", 0.4f) * toVox;
+            auto character = [&](const char* k) {
+                const std::string n = j.at(k).get<std::string>();
+                for (size_t i = 0; i < d.sea.size(); ++i)
+                    if (d.sea[i].name == n) return static_cast<int>(i);
+                throw std::runtime_error("underwater.json: sea.reefs." + std::string(k) + ": unknown sea character '" + n + "'");
+            };
+            rf.reefCharacter = character("reefCharacter");
+            rf.lagoonCharacter = character("lagoonCharacter");
+            if (j.contains("barrier")) {
+                const auto& b = j["barrier"];
+                rf.barrierShare = b.value("share", rf.barrierShare);
+                rf.barrierRegion = b.value("regionScale", 150000.0f) * toVox;
+                rf.barrierKm = v2(b, "km", rf.barrierKm, 1.0f);
+                rf.barrierScale = b.value("scale", 30000.0f) * toVox;
+                rf.barrierWiggleKm = b.value("wiggleKm", rf.barrierWiggleKm);
+                rf.barrierWiggleScale = b.value("wiggleScale", 4000.0f) * toVox;
+                rf.barrierWidth = b.value("width", 250.0f) * toVox;
+                rf.backSlope = b.value("backSlope", rf.backSlope);
+                rf.wallSlope = b.value("wallSlope", rf.wallSlope);
+                rf.barrierBase = v2(b, "maxBase", rf.barrierBase, toVox);
+                rf.passScale = b.value("passScale", 3000.0f) * toVox;
+                rf.passShare = b.value("passShare", rf.passShare);
+            }
+            if (j.contains("atolls")) {
+                const auto& a = j["atolls"];
+                rf.atollShare = a.value("share", rf.atollShare);
+                rf.atollScale = a.value("scale", 60000.0f) * toVox;
+                rf.atollRise = a.value("rise", rf.atollRise);
+                rf.atollWidth = a.value("width", 350.0f) * toVox;
+                rf.lagoonDepth = v2(a, "lagoonDepth", rf.lagoonDepth, toVox);
+                rf.atollWall = a.value("wall", rf.atollWall);
+                rf.atollBack = a.value("back", rf.atollBack);
+            }
         }
         if (d.sea.size() > 14) throw std::runtime_error("underwater.json: at most 14 sea characters");
         if (!d.sea.empty() && !d.sea[0].onSteep) d.sea[0].onSteep = true; // the first one is the rocky default
@@ -200,6 +317,7 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         if (f.contains("cluster")) fl.clusterScale = f["cluster"].get<float>() * toVox;
         fl.clump = f.value("clump", fl.clusterScale > 0.0f ? 0.7f : 0.0f);
         fl.steepMax = f.value("steepMax", 1e9f);
+        fl.tempMax = f.value("temperatureMax", 1e30f);
         if (f.contains("reef")) {
             const std::string r = f["reef"].get<std::string>();
             if (r != "on" && r != "off") throw std::runtime_error("underwater.json: flora " + id + ": reef must be on or off");
@@ -314,6 +432,10 @@ int WorldGenerator::seaCharacter(double x, double z, float slope, float depth, f
             if (d.sea[i].onSteep && w[i] > bw) bw = w[i], best = static_cast<int>(i);
         return best;
     }
+    if (d.reefs.enabled && t >= d.reefs.temperature.x) { // crest and lagoon of a reef system (D-U16)
+        const int r = reefSite(x, z, depth).character;
+        if (r >= 0 && w[r] > 0.0f) return r;
+    }
     const float n = vnoise(x, z, d.seaScale, 0x5EA1) + 0.3f * vnoise(x, z, d.seaScale * 0.3f, 0x5EA2);
     const float u = std::clamp(0.5f + 0.5f * n / 0.75f, 0.0f, 0.9999f) * total;
     float acc = 0.0f;
@@ -360,6 +482,14 @@ float WorldGenerator::shapeSea(float h, double x, double z) const {
         const float phase = static_cast<float>(along / c.rippleLen) * 6.28318f + 0.8f * vnoise(x, z, c.rippleLen * 4.0f, 0x41B2);
         add += c.ripple * inside * (0.5f + 0.5f * std::sin(phase)) * (1.0f - smooth01(c.rippleDepth * 0.6f, c.rippleDepth, depth));
     }
+    if (c.scour > 0.0f) {
+        // Iceberg furrows (D-U12): ridged noise stretched along a slowly turning direction, a groove where it peaks.
+        const float a = 3.14159f * vnoise(x, z, c.scourScale * 20.0f, c.seed ^ 0x5C0);
+        const double along = x * std::cos(a) + z * std::sin(a), across = -x * std::sin(a) + z * std::cos(a);
+        const float g = 1.0f - std::abs(vnoise(along * 0.15, across, c.scourScale, c.seed ^ 0x5C1));
+        const float groove = smooth01(1.0f - c.scourWidth, 1.0f - 0.3f * c.scourWidth, g);
+        add -= c.scour * groove * inside * smooth01(0.0f, 2.0f * c.scour, depth - d.keepTop); // not in the shallowest strip
+    }
     if (c.patchHeight > 0.0f) {
         // Patch reefs (D-U7): flat-topped knolls with a lumpy crown, never above the untouched top.
         const float m = patchReef(c, x, z);
@@ -382,7 +512,248 @@ float WorldGenerator::shapeSea(float h, double x, double z) const {
             if (target < depth) add += (depth - target) * inside;
         }
     }
+    // Channels running downslope (canyons D-U14, seamount gullies D-U15): ridged noise stretched along the local downslope
+    // direction, so that its zero lines mostly run downslope. The noise lives in a turned frame, so the direction is
+    // quantized to 8 orientations; neighbouring ones are blended (`orient`, then `channel` for each of the two).
+    constexpr int K = 8;
+    constexpr float PI = 3.14159265f;
+    struct Orient {
+        int k0 = 0, k1 = 0;
+        float t = 0.0f;
+    };
+    const auto orient = [&](float gx, float gz) {
+        float ang = std::atan2(gz, gx);
+        if (ang < 0.0f) ang += PI;
+        if (ang >= PI) ang -= PI;
+        const float f = ang / (PI / K);
+        Orient o;
+        o.k0 = static_cast<int>(f) % K, o.k1 = (o.k0 + 1) % K;
+        o.t = smooth01(0.25f, 0.75f, f - std::floor(f));
+        return o;
+    };
+    // Depth profile of one orientation's channels at the (warped) point: 1 on the thalweg's flat floor, 0 at the rim.
+    const auto channel = [&](int k, double wx, double wz, float stretch, float floorShare, float scale, float width, u64 seed) {
+        const float a = k * (PI / K);
+        const double along = wx * std::cos(a) + wz * std::sin(a), across = -wx * std::sin(a) + wz * std::cos(a);
+        auto field = [&](double l, double c) { return vnoise(l / stretch, c, scale, seed + k) + 0.25f * vnoise(l / stretch, c, scale * 0.3f, seed + 16 + k); };
+        const float n = field(along, across);
+        if (std::abs(n) > 0.5f) return 0.0f;
+        // Distance to the zero line (value / gradient), so the width does not follow the steepness of the noise.
+        const double e = 0.02 * scale;
+        const float gc = (field(along, across + e) - field(along, across - e)) / static_cast<float>(2.0 * e);
+        const float gl = (field(along + e, across) - field(along - e, across)) / static_cast<float>(2.0 * e);
+        const float g2 = std::max(gc * gc + gl * gl, 1.0f / (scale * scale));
+        const float u = std::abs(n) / std::sqrt(g2) / width; // 0 on the thalweg, 1 at the rim
+        if (u >= 1.0f) return 0.0f;
+        // Where the course turns across the slope (bottom of a hairpin), the channel fades out. The floor in the
+        // denominator keeps flat spots of the noise from drawing seams.
+        const float turn = std::abs(gl) / (std::abs(gc) + 0.3f / scale);
+        return (1.0f - smooth01(0.5f, 1.0f, turn)) * (1.0f - smooth01(floorShare, 1.0f, u));
+    };
+    // Seamounts (D-U15): a peak of the planet map stands above every point of a ring around it (a slope does not: the
+    // shelf side is higher). 0..1, also faded in with the depth.
+    const auto seamountMask = [&]() -> float {
+        const UnderwaterDef::Seamounts& sm = uw_.seamounts;
+        if (!sm.enabled || !planet_ || depth <= sm.depth.x) return 0.0f;
+        const dvec2 p = planetPosition(x, z);
+        const float e = planet_->elevationAt(p.x, p.y);
+        if (e >= 0.0f || planet_->coastDistanceKm(p.x, p.y) < sm.minCoastKm) return 0.0f;
+        const double R = sm.ringKm * 1000.0;
+        float ring = -1e30f;
+        for (int i = 0; i < 12 && ring < e; ++i)
+            ring = std::max(ring, planet_->elevationAt(p.x + R * std::cos(i * PI / 6.0), p.y + R * std::sin(i * PI / 6.0)));
+        return smooth01(sm.rise.x, sm.rise.y, e - ring) * smooth01(sm.depth.x, sm.depth.y, depth);
+    };
+    const float peak = seamountMask();
+    // Submarine canyons (D-U14) in the continental slope, downslope = gradient of the planet map's coast distance.
+    // Voxels below the bed.
+    const auto canyonCut = [&]() -> float {
+        const UnderwaterDef::Canyons& cy = uw_.canyons;
+        if (!cy.enabled || !planet_ || depth <= cy.depth.x || depth >= cy.depth.y) return 0.0f;
+        const float zone = smooth01(cy.depth.x, cy.depth.x + cy.fade.x, depth) * (1.0f - smooth01(cy.depth.y - cy.fade.y, cy.depth.y, depth));
+        if (zone <= 0.0f) return 0.0f;
+        const float region = smooth01(0.88f - cy.share, 1.12f - cy.share, 0.5f * vnoise(x, z, cy.regionScale, 0xCA41) + 0.5f);
+        if (region <= 0.0f) return 0.0f;
+        // Downslope direction from the coast distance, over 8 km so the 2-km cells of the map leave no kinks.
+        const double o = 4000.0 / voxelSize_;
+        auto coast = [&](double ax, double az) { const dvec2 p = planetPosition(ax, az); return planet_->coastDistanceKm(p.x, p.y); };
+        const float c0 = coast(x, z);
+        if (c0 < cy.minCoastKm || c0 >= cy.maxCoastKm) return 0.0f;
+        const float gx = coast(x + o, z) - coast(x - o, z), gz = coast(x, z + o) - coast(x, z - o);
+        const float g = std::sqrt(gx * gx + gz * gz) / 8.0f; // km per km: ≈ 1 on an open coast
+        // Only on the slope off a continent: not far out at sea, not on seamounts (D-U15).
+        const float sure = smooth01(0.25f, 0.6f, g) * (1.0f - smooth01(cy.maxCoastKm * 0.75f, cy.maxCoastKm, c0)) * (1.0f - peak);
+        if (sure <= 0.0f) return 0.0f;
+        const Orient r = orient(gx, gz);
+        // The course swings sideways; one warp for all orientations, so a canyon keeps its place when they blend.
+        const double wx = x + cy.meander * vnoise(x, z, cy.meanderScale, 0xCA42), wz = z + cy.meander * vnoise(x, z, cy.meanderScale, 0xCA43);
+        auto profile = [&](int k, float scale, float width, u64 seed) { return channel(k, wx, wz, cy.stretch, cy.floorShare, scale, width, seed); };
+        const float strength = (0.7f + 0.3f * vnoise(x, z, cy.spacing * 2.5f, 0xCA44)) * zone * region * sure;
+        float cut = cy.cut * strength * ((1.0f - r.t) * profile(r.k0, cy.spacing, cy.width, 0xCA50) + r.t * profile(r.k1, cy.spacing, cy.width, 0xCA50));
+        if (cy.gullyCut > 0.0f && depth < cy.gullyFoot) {
+            const float up = 1.0f - smooth01(cy.gullyFoot * 0.6f, cy.gullyFoot, depth);
+            const float gully = (1.0f - r.t) * profile(r.k0, cy.gullySpacing, cy.gullyWidth, 0xCA70) + r.t * profile(r.k1, cy.gullySpacing, cy.gullyWidth, 0xCA70);
+            cut = std::max(cut, cy.gullyCut * gully * up * zone * region * sure);
+        }
+        return cut;
+    };
+    add -= canyonCut();
+    // Seamount fine form (D-U15) on the submerged peaks of the planet map: planed tops of old seamounts (guyots), gullies
+    // down the flanks, parasitic cones with craters, rough lava. Voxels, + = up.
+    const auto seamount = [&](float mask) -> float {
+        const UnderwaterDef::Seamounts& sm = uw_.seamounts;
+        if (mask <= 0.0f) return 0.0f;
+        float delta = 0.0f;
+        if (sm.guyotShare > 0.0f) { // old seamounts: the top planed at a level, a rounded edge
+            const float old = smooth01(0.9f - sm.guyotShare, 1.1f - sm.guyotShare, 0.5f + 0.5f * vnoise(x, z, sm.guyotScale, 0x5E01));
+            if (old > 0.0f) {
+                const float L = glm::mix(sm.guyotDepth.x, sm.guyotDepth.y, 0.5f + 0.5f * vnoise(x, z, sm.guyotScale * 0.7f, 0x5E02));
+                const float k = sm.guyotEdge, hm = std::clamp(0.5f + 0.5f * (depth - L) / k, 0.0f, 1.0f);
+                const float planed = glm::mix(L, depth, hm) + k * hm * (1.0f - hm) * 0.5f; // smooth max of depth and L
+                delta -= (planed - depth) * old * mask;
+            }
+        }
+        if (sm.gullyCut > 0.0f) { // gullies down the flanks: downslope = away from the summit
+            const double o = 3000.0 / voxelSize_;
+            auto elev = [&](double ax, double az) { const dvec2 q = planetPosition(ax, az); return planet_->elevationAt(q.x, q.y); };
+            const float gx = elev(x - o, z) - elev(x + o, z), gz = elev(x, z - o) - elev(x, z + o);
+            const float sure = smooth01(90.0f, 300.0f, std::sqrt(gx * gx + gz * gz)); // m over 6 km: none on the flat summit
+            if (sure > 0.0f) {
+                const Orient r = orient(gx, gz);
+                const float gully = (1.0f - r.t) * channel(r.k0, x, z, sm.gullyStretch, sm.gullyFloor, sm.gullySpacing, sm.gullyWidth, 0x5E10) +
+                                    r.t * channel(r.k1, x, z, sm.gullyStretch, sm.gullyFloor, sm.gullySpacing, sm.gullyWidth, 0x5E10);
+                delta -= sm.gullyCut * gully * sure * mask;
+            }
+        }
+        if (sm.coneChance > 0.0f) { // parasitic cones in a jittered grid, some with a crater
+            const i64 ci = static_cast<i64>(std::floor(x / sm.coneCell)), cj = static_cast<i64>(std::floor(z / sm.coneCell));
+            float cone = 0.0f;
+            for (i64 dj = -1; dj <= 1; ++dj)
+                for (i64 di = -1; di <= 1; ++di) {
+                    const u64 hc = hash2(ci + di, cj + dj, 0x5E0C0);
+                    if (hashToFloat(hc) >= sm.coneChance) continue;
+                    const double cx = (static_cast<double>(ci + di) + 0.2 + 0.6 * hashToFloat(hashCombine(hc, 1))) * sm.coneCell;
+                    const double cz = (static_cast<double>(cj + dj) + 0.2 + 0.6 * hashToFloat(hashCombine(hc, 2))) * sm.coneCell;
+                    const float r = glm::mix(sm.coneRadius.x, sm.coneRadius.y, hashToFloat(hashCombine(hc, 3)));
+                    const float d = static_cast<float>(std::sqrt((x - cx) * (x - cx) + (z - cz) * (z - cz)));
+                    if (d >= r) continue;
+                    const float H = glm::mix(sm.coneHeight.x, sm.coneHeight.y, hashToFloat(hashCombine(hc, 4)));
+                    float v = H * std::pow(1.0f - d / r, 1.3f);
+                    const float cr = 0.35f * r;
+                    if (hashToFloat(hashCombine(hc, 5)) < sm.craterShare && d < cr) { // bowl below the rim
+                        const float rim = H * std::pow(1.0f - cr / r, 1.3f), q = d / cr;
+                        v = rim - sm.craterDepth * H * (1.0f - q * q);
+                    }
+                    cone = std::max(cone, v);
+                }
+            delta += cone * mask;
+        }
+        if (sm.rough > 0.0f) delta += sm.rough * mask * (vnoise(x, z, sm.roughScale, 0x5E0D) + 0.5f * vnoise(x, z, sm.roughScale * 0.4f, 0x5E0E));
+        return delta;
+    };
+    add += seamount(peak);
+    // Reef systems of warm seas (D-U16): the bed is built up to the reef's target, whatever else shaped it.
+    // The character's small relief (dunes, ripples, patch reefs) is laid on again at the reef's depth: the lagoon floor keeps it.
+    const UnderwaterDef::ReefSite reef = reefSite(x, z, depth);
+    if (reef.target < depth) {
+        const float at = reef.target;
+        float small = 0.0f;
+        if (c.dune > 0.0f) small += c.dune * inside * vnoise(x * 0.7, z * 1.3, c.duneLen, 0xD0E5);
+        if (c.ripple > 0.0f && at < c.rippleDepth) {
+            const float a = 3.14159f * vnoise(x, z, 300.0f / voxelSize_, 0x41B1);
+            const double along = x * std::cos(a) + z * std::sin(a);
+            const float phase = static_cast<float>(along / c.rippleLen) * 6.28318f + 0.8f * vnoise(x, z, c.rippleLen * 4.0f, 0x41B2);
+            small += c.ripple * inside * (0.5f + 0.5f * std::sin(phase)) * (1.0f - smooth01(c.rippleDepth * 0.6f, c.rippleDepth, at));
+        }
+        if (c.patchHeight > 0.0f) {
+            const float m = patchReef(c, x, z);
+            if (m > 0.0f) small += c.patchHeight * inside * m * (0.75f + 0.25f * vnoise(x, z, c.patchScale * 0.15f, c.seed ^ 0xC0A3));
+        }
+        add = std::max(add, depth - at + small);
+    }
     return h + std::min(add, room);
+}
+
+// Reef systems of warm seas (D-U16). Barrier reefs: a reef line at a distance from the coast (the coast distance of the
+// planet map, warped like the coast itself), a flat crest, a steep wall seaward, a gentle back slope into the lagoon, passes
+// where a noise field is high. Atolls: on warm seamounts (D-U15) the ring follows the contour where the seamount rises
+// `atollRise` above its surroundings; the distance to it is estimated from the slope of the planet map. Pure.
+UnderwaterDef::ReefSite WorldGenerator::reefSite(double x, double z, float depth) const {
+    UnderwaterDef::ReefSite out;
+    const UnderwaterDef::Reefs& rf = uw_.reefs;
+    if (!rf.enabled || !planet_ || depth <= uw_.keepTop) return out;
+    const float warm = smooth01(rf.temperature.x, rf.temperature.y, seaTemperature(x, z));
+    if (warm <= 0.0f) return out;
+    const float crest = rf.crest + rf.rough * (0.5f + 0.5f * vnoise(x, z, 300.0f, 0xBA05));
+    // Raise towards `target`, faded by `weight`; the highest offer wins. The character goes with the highest offer that
+    // reaches this column (also when the bed is already there: materials ask with the shaped depth).
+    float reach = 1e30f;
+    auto offer = [&](float target, float weight, int character) {
+        if (weight <= 0.0f) return;
+        const float t = glm::mix(depth, target, std::min(weight, 1.0f));
+        if (t < out.target && t < depth) out.target = t;
+        if (weight > 0.5f && target < depth + 20.0f && target < reach) reach = target, out.character = character;
+    };
+    const dvec2 p = planetPosition(x, z);
+    // Barrier reefs along the coasts.
+    const float region = smooth01(0.88f - rf.barrierShare, 1.12f - rf.barrierShare, 0.5f + 0.5f * vnoise(x, z, rf.barrierRegion, 0xBA01));
+    if (region > 0.0f) {
+        // Smoothed over a few km: the reef line runs calmer than the coast and its bays.
+        float D = 0.0f;
+        constexpr double kR = 2500.0;
+        constexpr double kOff[9][2] = {{0, 0}, {kR, 0}, {-kR, 0}, {0, kR}, {0, -kR}, {0.7 * kR, 0.7 * kR}, {-0.7 * kR, 0.7 * kR}, {0.7 * kR, -0.7 * kR}, {-0.7 * kR, -0.7 * kR}};
+        for (const auto& k : kOff) D += planet_->coastDistanceKm(p.x + k[0], p.y + k[1]);
+        D /= 9.0f;
+        const float Dr = glm::mix(rf.barrierKm.x, rf.barrierKm.y, 0.5f + 0.5f * vnoise(x, z, rf.barrierScale, 0xBA02)) +
+                         rf.barrierWiggleKm * (vnoise(x, z, rf.barrierWiggleScale, 0xBA03) + 0.35f * vnoise(x, z, rf.barrierWiggleScale * 0.3f, 0xBA06));
+        if (D > 0.3f && D < Dr + 3.0f) {
+            const float d = (D - Dr) * 1000.0f / voxelSize_; // voxels, + = seaward of the crest
+            const float W = rf.barrierWidth * (0.6f + 0.8f * (0.5f + 0.5f * vnoise(x, z, rf.barrierWiggleScale * 0.8f, 0xBA07)));
+            const float gap = 1.0f - smooth01(1.0f - 2.0f * rf.passShare, 1.15f - 2.0f * rf.passShare, 0.5f + 0.5f * vnoise(x, z, rf.passScale, 0xBA04));
+            const float base = 1.0f - smooth01(rf.barrierBase.x, rf.barrierBase.y, depth);
+            const float w = region * gap * base * warm;
+            const float tgt = std::abs(d) <= W ? crest : (d > W ? crest + (d - W) * rf.wallSlope : crest + (-d - W) * rf.backSlope);
+            const bool inLagoon = d < -2.0f * W && D > 0.6f;
+            offer(inLagoon ? std::min(tgt, depth) : tgt, w, inLagoon ? rf.lagoonCharacter : rf.reefCharacter);
+            if (inLagoon) offer(tgt, w, rf.lagoonCharacter);
+        }
+    }
+    // Atolls on warm seamounts.
+    const UnderwaterDef::Seamounts& sm = uw_.seamounts;
+    const float pick = smooth01(0.88f - rf.atollShare, 1.12f - rf.atollShare, 0.5f + 0.5f * vnoise(x, z, rf.atollScale, 0xA701));
+    if (pick > 0.0f && sm.enabled) {
+        const float e = planet_->elevationAt(p.x, p.y);
+        if (e < 0.0f && planet_->coastDistanceKm(p.x, p.y) >= sm.minCoastKm) {
+            const double R = sm.ringKm * 1000.0;
+            // Is it a seamount? Count (softly) the ring points above it: none on a peak, half on a slope. The ring itself
+            // follows the mean of the ring, so it runs along the contours (a maximum would make it a polygon).
+            float above = 0.0f, mean = 0.0f;
+            int i = 0;
+            for (; i < 12 && above < 5.0f; ++i) { // most columns stop after a few samples: not a peak
+                const float v = planet_->elevationAt(p.x + R * std::cos(i * 0.5235988), p.y + R * std::sin(i * 0.5235988));
+                above += smooth01(-600.0f, 600.0f, v - e), mean += v / 12.0f; // wide: on a flat plain all points cross at once
+            }
+            const float rise = e - mean;
+            if (i == 12) { // the wall ends by itself where it meets the old bed
+                const double o = 3000.0;
+                const float gx = planet_->elevationAt(p.x + o, p.y) - planet_->elevationAt(p.x - o, p.y);
+                const float gz = planet_->elevationAt(p.x, p.y + o) - planet_->elevationAt(p.x, p.y - o);
+                const float slope = std::max(std::sqrt(gx * gx + gz * gz) / 6000.0f, 0.005f); // m per m
+                // The ring swings in and out, its crest changes width, passes open it to the lagoon.
+                const float level = rf.atollRise * (1.0f + 0.3f * vnoise(x, z, rf.passScale * 2.5f, 0xA703) + 0.1f * vnoise(x, z, rf.passScale * 0.7f, 0xA704));
+                const float dd = (rise - level) / slope / voxelSize_; // voxels, + = inside the ring
+                const float W = rf.atollWidth * (0.6f + 0.8f * (0.5f + 0.5f * vnoise(x, z, rf.passScale * 1.5f, 0xA705)));
+                const float lagoonFloor = glm::mix(rf.lagoonDepth.x, rf.lagoonDepth.y, 0.5f + 0.5f * vnoise(x, z, 20000.0f, 0xA702));
+                const float gap = 1.0f - smooth01(1.0f - 2.0f * rf.passShare, 1.15f - 2.0f * rf.passShare, 0.5f + 0.5f * vnoise(x, z, rf.passScale, 0xA706));
+                const float top = glm::mix(lagoonFloor, crest, gap);
+                const float tgt = dd > W ? std::min(lagoonFloor, top + (dd - W) * rf.atollBack)
+                                         : (dd >= -W ? top : top + (-dd - W) * rf.atollWall);
+                const float w = pick * warm * (1.0f - smooth01(3.0f, 5.0f, above)); // a slope has about 6
+                offer(tgt, w, dd > 2.0f * W ? rf.lagoonCharacter : rf.reefCharacter);
+            }
+        }
+    }
+    return out;
 }
 
 // --- Characters and bed materials (D-U3) ---------------------------------------------------------------------------
@@ -485,10 +856,15 @@ int WorldGenerator::chooseAquatic(int layer, const Composed& c, double x, double
         sea = &d.sea[si];
     }
     int onReef = 0; // patch reef under this candidate: computed when a flora entry asks (D-U7)
+    float seaTemp = 1e30f; // sea temperature, computed when a flora entry asks (D-U13)
     const float slope = glm::length(c.gradient);
     float acc = 0.0f;
     for (const auto& f : d.flora) {
         if (f.layer != layer || !(f.where & where) || depth < f.depth.x || depth > f.depth.y || slope > f.steepMax) continue;
+        if (f.tempMax < 1e29f) {
+            if (seaTemp > 1e29f) seaTemp = seaTemperature(x, z);
+            if (seaTemp > f.tempMax) continue;
+        }
         if (f.reef != 0) {
             if (!onReef) onReef = sea && patchReef(*sea, x, z) > 0.3f ? 1 : -1;
             if (onReef != f.reef) continue;
@@ -595,14 +971,15 @@ void WorldGenerator::loadWaterMedia(const nlohmann::json& uw) {
     }
 }
 
-WorldGenerator::WaterColumn WorldGenerator::waterAt(double x, double z) const {
+WorldGenerator::WaterColumn WorldGenerator::waterAt(double x, double z, double eyeY) const {
     const ClimateInfo c = climateAt(x, z);
     WaterColumn w{c.height, c.water, mediumByKind_[std::min<int>(c.waterKind, 2)]};
     if (c.waterKind == 0) { // the sea: by its floor character (warm reefs, D-U7), else the same along all coasts
         const int si = seaCharacter(x, z, 0.0f, seaLevel_ - c.height);
         if (si >= 0 && mediumBySea_[si]) w.medium = *mediumBySea_[si];
-        if (abyss_) { // the deep sea goes black with the depth of the bed (D-U10)
-            const float t = smooth01(abyssFrom_, abyssTo_, seaLevel_ - c.height);
+        if (abyss_) { // the deep sea goes black with depth (D-U11): the eye's, but never deeper than the bed (D-U16)
+            const float eyeDepth = static_cast<float>(std::max(static_cast<double>(seaLevel_) - eyeY, 0.0));
+            const float t = smooth01(abyssFrom_, abyssTo_, std::min(seaLevel_ - c.height, eyeDepth));
             w.medium.absorb = glm::mix(w.medium.absorb, abyss_->absorb, t);
             w.medium.scatter = glm::mix(w.medium.scatter, abyss_->scatter, t);
         }

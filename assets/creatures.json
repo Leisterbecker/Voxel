@@ -17,17 +17,20 @@
     "//": "Materialgruppen (Namensmuster, * = beliebig): Staemme zum Klettern, Laub als Sitz- und Schlafplatz, Blueten fuer Bienen und Hummeln (D-C27).",
     "trunk": ["*_bark", "*_bark_*"],
     "foliage": ["*_leaves", "*_leaves_*", "*_needles", "*_needles_*"],
-    "flowers": ["flower_*", "heather", "heather_dark"]
+    "flowers": ["flower_*", "heather", "heather_dark"],
+    "anthill": ["anthill", "anthill_light"]
   },
 
   "biomes": {
     "//": "like: Biome, die Arten nicht selbst nennen, zaehlen wie andere (Biom -> Gewicht je bekanntem Biom, das beste gilt). Ohne Eintrag gilt das Elternbiom x 0,9. wooded: geschlossenes Kronendach; habitat.edge bevorzugt Orte, wo es an offenes Land grenzt.",
-    "wooded": ["forest", "birch_forest", "taiga"],
+    "wooded": ["forest", "birch_forest", "taiga", "macchia_wood", "savanna_woodland"],
     "like": {
       "dry_grassland": { "meadow": 0.8 }, "poppy_field": { "meadow": 1.0 }, "wood_pasture": { "meadow": 0.8, "forest": 0.8 },
       "windthrow": { "forest": 0.9, "meadow": 0.4 }, "heath": { "meadow": 0.7, "taiga": 0.6 },
       "floodplain": { "shore": 1.0, "meadow": 0.7, "forest": 0.7, "wetland": 0.7 },
-      "krummholz": { "taiga": 0.4, "meadow": 0.2 }, "mountains": { "taiga": 0.15 }, "tundra": { "meadow": 0.15 }
+      "krummholz": { "taiga": 0.4, "meadow": 0.2 }, "mountains": { "taiga": 0.15 }, "tundra": { "meadow": 0.15 },
+      "garrigue": { "meadow": 0.6 }, "macchia_wood": { "forest": 0.6 }, "olive_shore": { "shore": 0.8 },
+      "savanna": { "meadow": 0.3 }, "savanna_woodland": { "forest": 0.2, "meadow": 0.2 }, "palm_grove": { "meadow": 0.3 }, "palm_beach": { "beach": 1.0 }, "warm_shore": { "shore": 0.5 }, "oasis": { "shore": 0.5 }
     }
   },
 
@@ -1278,6 +1281,44 @@
     },
 
     {
+      "id": "wood_ant", "label": "Rote Waldameise",
+      "//": "Ameisenvolk (D-C38): ein Schwarm am Boden. Der Haufen (Requisite, keine Voxel) steht auf einem sonnigen, ebenen Platz mit Baeumen in der Naehe; Arbeiterinnen laufen auf der Kuppel und auf 2-4 Ameisenstrassen, hinaus rechts, heim links, oft mit Nadel, Zweig oder Beute, und an Staemmen hinauf zu den Blattlaeusen. Aktiv von Maerz bis Oktober bei Tag und trocken, im Winter im Haufen. Wer zu nahe kommt, loest Alarm aus: Die Ameisen stroemen heraus, laufen schneller und spritzen Saeure (Hinterleib nach vorn). Baby = kleine Arbeiterinnen, Jung = frisch geschluepfte, helle Tiere; beide bleiben auf dem Haufen.",
+      "body": "ant", "locomotion": "swarm", "modelVoxel": 0.0005,
+      "collider": { "width": 0.005, "height": 0.003 },
+      "speeds": { "walk": 0.045, "turn": 8.0 },
+      "school": { "size": [28, 40], "fry": 0.5, "radius": 1.0, "height": [0, 0], "nest": "mound", "inNest": [10, 40],
+                  "trails": [2, 4], "trailLength": [4, 12], "drawDistance": 22 },
+      "habitat": { "biomes": { "taiga": 1.0, "forest": 0.8, "birch_forest": 0.8, "heath": 0.6, "primeval_taiga": 0.8, "primeval_forest": 0.5, "meadow": 0.15 },
+                   "edge": 2.0, "needsTrees": true },
+      "density": 0.35, "group": [1, 1], "homeRadius": 15,
+      "senses": { "alert": 3.0, "flee": 1.5, "hearing": 2.0, "nightVision": 0.3, "groupAlarm": 0.0, "heardAlarm": 0.0 },
+      "needs": { "hungerPerMinute": 0.05, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "female", "label": "Arbeiterin", "share": 1.0 } ],
+      "ages": {
+        "baby": { "label": "kleine Arbeiterin", "scale": 0.6, "chance": 0.5, "count": [1, 1] },
+        "juvenile": { "label": "frisch geschluepft", "scale": 0.95, "chance": 0.3, "count": [1, 1] }
+      },
+      "variants": 4,
+      "appearance": {
+        "//": "Arbeiterin 4-9 mm: Kopf und Bruststueck rostrot mit dunklen Flecken oben, Hinterleib glaenzend schwarzbraun, Beine braun; frisch geschluepft gelblich grau. Haufen aus Nadeln und Zweigen, oben frisches helles Material, Eingaenge dunkel.",
+        "scale": [0.9, 1.15], "red": "#a8462a", "dark": "#2a1a14", "gaster": "#1c1410", "leg": "#5a2e1e", "eye": "#0e0a08", "callow": "#c0a888",
+        "needle": "#8a5430", "twig": "#7a6650", "prey": "#6a9a3a",
+        "mound": ["#6e4428", "#7a4c2c", "#5e3a22"], "fresh": "#9a6c42", "hole": "#1a120a"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "forage", "type": "forage", "weight": 1.3, "duration": [60, 180],
+          "considerations": [["daylight", [[0, 0.1], [0.2, 0.3], [0.4, 1]]],
+                             ["season", [[0, 0], [0.17, 0], [0.24, 1], [0.76, 1], [0.84, 0], [1, 0]]],
+                             ["rain", [[0, 1], [0.15, 0.4], [0.35, 0]]]] },
+        { "id": "nest", "type": "rest", "weight": 1.0, "duration": [60, 240],
+          "considerations": [["daylight", [[0, 1], [0.3, 0.5], [0.4, 0.25]]]] },
+        { "id": "alarm", "type": "flee", "weight": 2.0, "duration": [10, 25],
+          "considerations": [["threat", [[0, 0], [0.5, 0.2], [0.8, 1]]]] }
+      ]
+    },
+
+    {
       "id": "grey_wolf", "label": "Wolf",
       "//": "Seltener Grossraeuber (D-C29): Rudel aus Elternpaar, Jaehrlingen und Welpen, weite Streifzuege, heult abends und nachts; jagt Rehe, Hirsche und Wildschweine gemeinsam (Treiber und Flankierer), frisst gemeinsam am Riss. Fuchs meidet ihn, Kraehen kommen zum Riss.",
       "body": "wolf", "locomotion": "walker", "modelVoxel": 0.025,
@@ -1285,6 +1326,7 @@
       "speeds": { "walk": 1.4, "trot": 3.8, "run": 13.0, "turn": 4.5 },
       "habitat": { "biomes": { "taiga": 1.0, "forest": 0.8, "birch_forest": 0.7, "heath": 0.5, "meadow": 0.25, "wetland": 0.3 }, "edge": 1.2 },
       "density": 0.03, "group": [2, 4], "homeRadius": 400,
+      "pack": { "//": "Rudel als Punkte auf einem 18-km-Raster mit Revier (D-C37): ziehen abends, nachts und morgens von Wegpunkt zu Wegpunkt, heulen nachts kilometerweit hoerbar, erst nahe beim Spieler Tiere; density gilt fuer Woelfe nicht", "cell": 18000, "chance": 0.55, "territory": [5000, 9000], "speed": 2.2, "active": [[0, 1], [6.5, 1], [9, 0.15], [16, 0.15], [18.5, 1], [24, 1]], "howl": [[0, 0.7], [4, 0.3], [6, 0], [19, 0], [21, 0.9], [22.5, 1], [24, 0.7]], "howlEvery": [40, 150], "howlRange": 3000, "near": 80, "far": 110 },
       "senses": { "alert": 70, "flee": 35, "hearing": 1.8, "nightVision": 1.0, "groupAlarm": 0.7, "heardAlarm": 0.3 },
       "needs": { "hungerPerMinute": 0.08, "fatiguePerMinute": 0.025 },
       "sexes": [ { "id": "male", "label": "Ruede", "share": 0.5 }, { "id": "female", "label": "Faehe", "share": 0.5 } ],
@@ -1310,7 +1352,7 @@
       "actions": [
         { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.8, "duration": [40, 90],
           "considerations": [["prey", [[0, 0], [0.1, 0.5], [0.6, 1]]], ["hunger", [[0, 0.05], [0.4, 0.6], [1, 1]]]] },
-        { "id": "roam", "type": "wander", "weight": 0.8, "duration": [20, 60], "gait": "trot", "radius": 120,
+        { "id": "roam", "type": "wander", "weight": 0.8, "duration": [20, 60], "gait": "trot", "radius": 120, "travel": true,
           "considerations": [["random", [[0, 0.4], [1, 1]]], ["daylight", [[0, 1], [0.5, 0.6], [1, 0.4]]]] },
         { "id": "howl", "type": "call", "from": "adult", "weight": 0.7, "duration": [8, 20], "sound": "howl", "interval": [4, 9],
           "considerations": [["hour", [[0, 0.7], [3, 0.4], [6, 0], [18, 0], [20, 0.8], [22, 1], [24, 0.7]]], ["random", [[0, 0], [0.5, 0.3], [1, 1]]]] },
@@ -1936,6 +1978,60 @@
     },
 
     {
+      "id": "cuttlefish", "label": "Gemeiner Tintenfisch",
+      "//": "Sepia (D-C35): 30 cm, ovaler flacher Mantel mit welligem Flossensaum, grosse Augen, acht kurze Arme; schwebt dicht ueber Sand und Fels, Maennchen mit Zebramuster, Weibchen gefleckt; ruht eingegraben im Sand.",
+      "body": "cuttle", "locomotion": "fish", "modelVoxel": 0.008,
+      "collider": { "width": 0.2, "height": 0.1 },
+      "speeds": { "swim": 0.3, "turn": 3.0 },
+      "school": { "size": [1, 2], "fry": 2.0, "radius": 0.6, "depth": [0.15, 1.0], "beat": 3.0, "bottom": true, "minDepth": 2 },
+      "habitat": { "sea": true, "seaTemp": [6, 30], "waterDistance": 15, "spawnSites": [1, 2], "siteChance": 0.25 },
+      "density": 0, "group": [1, 1], "homeRadius": 60,
+      "senses": { "alert": 6, "flee": 2.5, "hearing": 1.0, "nightVision": 1.0, "groupAlarm": 0.8, "heardAlarm": 0.0, "habituate": 30 },
+      "needs": { "hungerPerMinute": 0.15, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": { "baby": { "label": "Jungtier (klein)", "scale": 0.25, "chance": 0.2, "count": [1, 1] }, "juvenile": { "label": "Jungtier", "scale": 0.55, "chance": 0.3, "count": [1, 1] } },
+      "variants": 4,
+      "appearance": { "length": 0.3, "scale": [0.85, 1.15], "skin": ["#a08262", "#8a7058", "#b49a7a"], "dark": "#3c2c22", "pale": "#e8ded2", "eye": "#101010" },
+      "sounds": {},
+      "actions": [
+        { "id": "hover", "type": "wander", "weight": 1.0, "duration": [15, 40], "gait": "swim", "radius": 6,
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "hunt", "type": "forage", "weight": 1.0, "duration": [15, 40], "gait": "swim", "radius": 4,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["daylight", [[0, 0.5], [0.5, 1]]]] },
+        { "id": "bury", "type": "rest", "weight": 0.8, "duration": [40, 160],
+          "considerations": [["daylight", [[0, 1], [0.3, 0.5], [0.6, 0.2]]], ["fatigue", [[0, 0.3], [1, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 5], "gait": "swim", "distance": 5,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "european_squid", "label": "Kalmar",
+      "//": "Kalmar (D-C35, Loligo): Mantel 45 cm, schlank mit rautenfoermigen Flossen, roetlich mit braunen Farbflecken auf blassem Grund; Schwaerme im freien Wasser, schwimmen mit dem Mantel voran.",
+      "body": "squid", "locomotion": "fish", "modelVoxel": 0.01,
+      "collider": { "width": 0.2, "height": 0.1 },
+      "speeds": { "swim": 1.0, "turn": 3.0 },
+      "school": { "size": [6, 18], "fry": 1.0, "radius": 2.5, "depth": [2.0, 15.0], "beat": 3.0, "minDepth": 8 },
+      "habitat": { "sea": true, "seaTemp": [6, 28], "waterDistance": 30, "spawnSites": [1, 1], "siteChance": 0.2 },
+      "density": 0, "group": [1, 1], "homeRadius": 60,
+      "senses": { "alert": 6, "flee": 2.5, "hearing": 1.0, "nightVision": 1.0, "groupAlarm": 0.8, "heardAlarm": 0.0, "habituate": 30 },
+      "needs": { "hungerPerMinute": 0.15, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": { "baby": { "label": "Jungtier (klein)", "scale": 0.25, "chance": 0.2, "count": [1, 1] }, "juvenile": { "label": "Jungtier", "scale": 0.55, "chance": 0.3, "count": [1, 1] } },
+      "variants": 4,
+      "appearance": { "mantle": 0.45, "arms": 0.16, "tentacles": 0.36, "scale": [0.85, 1.1], "skin": "#b8705a", "pale": "#ecd6cc", "eye": "#0a0a10", "ring": "#d8dce2" },
+      "sounds": {},
+      "actions": [
+        { "id": "cruise", "type": "wander", "weight": 1.0, "duration": [20, 50], "gait": "swim", "radius": 30,
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "hunt", "type": "forage", "weight": 1.0, "duration": [20, 50], "gait": "swim", "radius": 15,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["daylight", [[0, 1], [0.5, 0.6]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 5], "gait": "swim", "distance": 10,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
       "id": "red_deer", "label": "Rothirsch",
       "body": "red_deer", "locomotion": "walker",
       "modelVoxel": 0.036,
@@ -2089,6 +2185,75 @@
           "considerations": [["season", [[0, 1], [0.17, 1], [0.22, 0], [0.86, 0], [0.91, 1], [1, 1]]]] },
         { "id": "follow", "type": "follow", "weight": 1.4, "duration": [3, 8], "gait": "walk",
           "considerations": [["groupDistance", [[0, 0], [0.3, 0.4], [1, 1]]], ["young", [[0, 0.3], [1, 1.2]]]] }
+      ]
+    },
+    {
+      "id": "white_stork", "label": "Weissstorch",
+      "//": "Zugvogel (D-C24, D-C36): Ende Maerz bis Mitte August da. Schreitet ueber feuchte Wiesen und Auen, Horst auf dem hoechsten Wipfel oder Dach in der Naehe (im Dorf gern), klappert auf dem Horst, kreist mittags in der Thermik.",
+      "body": "stork",
+      "locomotion": "bird",
+      "wingBeat": 1.9,
+      "modelVoxel": 0.018,
+      "collider": { "width": 0.35, "height": 1.0 },
+      "speeds": { "walk": 0.55, "run": 1.6, "fly": 11.0, "turn": 1.8 },
+      "wade": { "//": "Wassertiefe beim Suchen (m): von trockener Wiese bis zum flachen Graben; Horst auf dem hoechsten Punkt im Umkreis", "depth": [0.0, 0.12], "nest": "top", "nestRadius": 50 },
+      "perchHeight": [8, 18],
+      "habitat": { "biomes": { "meadow": 1.0, "wetland": 1.0, "shore": 0.7, "forest": 0.05, "birch_forest": 0.05 }, "edge": 0.6, "village": 3.0 },
+      "presence": [[0, 0], [0.23, 0], [0.3, 1], [0.62, 1], [0.7, 0], [1, 0]],
+      "density": 0.15,
+      "group": [1, 2],
+      "homeRadius": 110,
+      "senses": { "alert": 35, "flee": 14, "hearing": 0.9, "nightVision": 0.3, "groupAlarm": 0.4, "heardAlarm": 0.3, "habituate": 60 },
+      "needs": { "hungerPerMinute": 0.12, "fatiguePerMinute": 0.03 },
+      "sexes": [{ "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 }],
+      "ages": { "baby": { "label": "Nestling", "scale": 0.55, "chance": 0.4, "count": [2, 4] }, "juvenile": { "label": "Jungstorch", "scale": 0.95, "chance": 0.15, "count": [1, 2] } },
+      "variants": 6,
+      "appearance": { "//": "Weissstorch: weiss, Schwungfedern schwarz, Schnabel und Beine rot, schwarze Haut ums dunkle Auge; jung Schnabel braunrot mit dunkler Spitze; Nestling grauweisse Dunen mit schwarzem Schnabel", "scale": [1.08, 1.2], "white": ["#eeece6", "#f2f0ea", "#e8e5dd"], "black": ["#151517", "#1a191b"], "blackYoung": ["#2c2622", "#33302b"], "bill": ["#d0321e", "#c8301c", "#d63a24"], "billYoung": ["#8a4632", "#7d3f2e"], "billChick": "#1c1a1a", "legs": ["#c8402a", "#d04830", "#c03a26"], "legsYoung": ["#9a6a52", "#a07058"], "legsChick": "#c8b8a8", "eye": "#2a1a12", "down": ["#e4e2dc", "#d8d6d0"], "stick": ["#6a5a46", "#76644e", "#5e5040"], "lining": ["#8a8456", "#9a9060"] },
+      "sounds": { "clatter": "creature.stork.clatter", "flap": "creature.heron.flap", "splash": "creature.heron.splash", "beg": "creature.stork.beg" },
+      "diet": { "prey": { "pond_frog": 1.0, "wood_mouse": 0.9, "bank_vole": 1.0, "field_cricket": 0.8, "brown_hare": 0.05 }, "huntRange": 15, "catch": 0.7, "stalk": 0.8, "eat": 8, "satiety": 0.25, "stealth": 0.8 },
+      "actions": [
+        { "id": "forage", "type": "forage", "from": "juvenile", "weight": 1.0, "duration": [40, 120], "gait": "walk", "radius": 14, "considerations": [["hunger", [[0, 0.4], [1, 1]]], ["daylight", [[0, 0], [0.25, 1]]]] },
+        { "id": "stalk", "type": "hunt", "from": "juvenile", "weight": 1.6, "duration": [15, 40], "considerations": [["prey", [[0, 0], [0.1, 0.6], [0.5, 1]]], ["hunger", [[0, 0.3], [0.5, 0.8], [1, 1]]]] },
+        { "id": "soar", "type": "wander", "from": "juvenile", "soar": true, "weight": 0.9, "duration": [60, 180], "gait": "fly", "considerations": [["daylight", [[0, 0], [0.5, 0.3], [0.8, 1]]], ["hour", [[0, 0], [10, 0.2], [12, 1], [16, 1], [18, 0.2], [24, 0]]], ["rain", [[0, 1], [0.3, 0.1]]], ["hunger", [[0, 1], [0.7, 0.4], [1, 0.1]]]] },
+        { "id": "relocate", "type": "wander", "from": "juvenile", "weight": 0.4, "duration": [15, 30], "gait": "fly", "considerations": [["random", [[0, 0], [0.8, 0.2], [1, 1.4]]], ["daylight", [[0, 0], [0.25, 1]]]] },
+        { "id": "clatter", "type": "call", "from": "adult", "nest": true, "weight": 1.0, "duration": [10, 25], "sound": "clatter", "interval": [4, 8], "considerations": [["hour", [[0, 0], [5, 0], [6, 1], [9, 0.5], [16, 0.4], [19, 1], [21, 0.2], [22, 0], [24, 0]]], ["random", [[0, 0.3], [1, 1]]], ["hunger", [[0, 1], [0.7, 0.3]]], ["alarm", [[0, 1], [0.2, 0]]]] },
+        { "id": "preen", "type": "idle", "weight": 0.6, "duration": [20, 60], "considerations": [["random", [[0, 1], [0.6, 0.3], [1, 0.1]]], ["alarm", [[0, 1], [0.1, 0]]]] },
+        { "id": "roost", "type": "rest", "from": "juvenile", "nest": true, "perch": true, "weight": 1.3, "duration": [90, 240], "considerations": [["daylight", [[0, 1], [0.12, 0.5], [0.25, 0]]], ["alarm", [[0, 1], [0.2, 0]]]] },
+        { "id": "beg", "type": "call", "weight": 0.9, "duration": [6, 15], "sound": "beg", "interval": [0.8, 2.0], "considerations": [["young", [[0, 0], [1, 1]]], ["hunger", [[0.2, 0], [1, 1]]], ["daylight", [[0, 0.1], [0.2, 1]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.4, "duration": [3, 8], "considerations": [["alarm", [[0.1, 0], [0.3, 0.7], [0.6, 1]]]] },
+        { "id": "flee", "type": "flee", "from": "juvenile", "weight": 3.0, "duration": [5, 10], "gait": "fly", "distance": 60, "sound": "flap", "soundChance": 0.8, "considerations": [["threat", [[0, 0], [0.55, 0.1], [0.75, 1]]]] }
+      ]
+    },
+    {
+      "id": "skylark", "label": "Feldlerche",
+      "//": "Teilzieher (D-C24, D-C36): von Februar bis Oktober da, wenige ueberwintern. Lebt am Boden im offenen Feld, Maennchen steigen singend 25-55 m hoch, schweben minutenlang und lassen sich in Stufen fallen; Nest am Boden.",
+      "body": "lark",
+      "locomotion": "bird",
+      "wingBeat": 12,
+      "modelVoxel": 0.007,
+      "collider": { "width": 0.1, "height": 0.12 },
+      "speeds": { "walk": 0.6, "hop": 0.6, "fly": 9.0, "turn": 8.0 },
+      "habitat": { "biomes": { "meadow": 1.0, "wetland": 0.3, "shore": 0.2, "tundra": 0.4, "dunes": 0.5, "beach": 0.1, "forest": 0.0, "birch_forest": 0.0, "taiga": 0.0 }, "edge": 0.3 },
+      "presence": [[0, 0.08], [0.14, 0.08], [0.22, 1], [0.8, 1], [0.9, 0.08], [1, 0.08]],
+      "density": 2.0,
+      "group": [1, 2],
+      "homeRadius": 40,
+      "perchHeight": [0.3, 1.5],
+      "senses": { "alert": 18, "flee": 7, "hearing": 1.0, "nightVision": 0.3, "groupAlarm": 0.3, "heardAlarm": 0.5, "habituate": 20 },
+      "needs": { "hungerPerMinute": 0.2, "fatiguePerMinute": 0.04 },
+      "sexes": [{ "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 }],
+      "ages": { "baby": { "label": "Nestling", "scale": 0.6, "chance": 0.15, "count": [2, 4], "nest": true }, "juvenile": { "label": "Jungvogel", "scale": 0.92, "chance": 0.15, "count": [1, 2] } },
+      "variants": 6,
+      "appearance": { "//": "Feldlerche: sandbraun mit dunklen Streifen, gestreifte beige Brust, weisslicher Bauch, kurze Haube, heller Ueberaugenstreif, weisse aeussere Schwanzfedern; jung schuppig hell gesaeumt; Nestling gelbbraune Dunen im Grasnapf", "scale": [0.95, 1.05], "back": ["#8a7252", "#7e6a4c", "#937a58", "#857058"], "streak": ["#3e3226", "#463828"], "buff": ["#d8c2a0", "#d2bc98"], "belly": "#ece6d8", "white": "#eeeae2", "down": ["#c8b070", "#bca868"], "beak": "#6a5a48", "gape": "#e8b838", "eye": "#1a1410", "legs": "#c09a7a", "nest": ["#9a9060", "#8a7e52"] },
+      "sounds": { "song": "creature.lark.song", "call": "creature.lark.call", "flap": "creature.robin.flap" },
+      "actions": [
+        { "id": "forage", "type": "forage", "weight": 1.0, "duration": [8, 25], "gait": "walk", "radius": 5, "considerations": [["hunger", [[0, 0.25], [1, 1]]], ["daylight", [[0, 0], [0.15, 1]]]] },
+        { "id": "songflight", "type": "call", "from": "adult", "ascend": [25, 55], "weight": 1.5, "duration": [60, 150], "sound": "song", "interval": [2.5, 4.5], "considerations": [["male", [[0, 0.2], [1, 1]]], ["hour", [[0, 0], [3.5, 0], [4.5, 1], [10, 0.8], [14, 0.5], [19, 0.7], [21, 0.1], [22, 0], [24, 0]]], ["season", [[0, 0], [0.14, 0.5], [0.24, 1], [0.55, 1], [0.6, 0.3], [0.75, 0.1], [1, 0]]], ["rain", [[0, 1], [0.3, 0.15]]], ["hunger", [[0, 1], [0.85, 0.3]]], ["alarm", [[0, 1], [0.2, 0]]]] },
+        { "id": "sing", "type": "call", "from": "adult", "weight": 0.35, "duration": [10, 30], "sound": "song", "interval": [3, 6], "considerations": [["male", [[0, 0.3], [1, 1]]], ["hour", [[0, 0], [4, 0], [5, 1], [20, 0.6], [21.5, 0], [24, 0]]], ["season", [[0, 0], [0.14, 0.5], [0.24, 1], [0.55, 1], [0.6, 0.3], [0.75, 0.1], [1, 0]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.4, "duration": [2, 6], "crouch": true, "sound": "call", "soundChance": 0.5, "considerations": [["alarm", [[0.1, 0], [0.3, 0.7], [0.6, 1]]]] },
+        { "id": "beg", "type": "call", "weight": 0.9, "duration": [5, 12], "considerations": [["young", [[0, 0], [1, 1]]], ["hunger", [[0.2, 0], [1, 1]]], ["daylight", [[0, 0.1], [0.2, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [3, 7], "gait": "fly", "distance": 25, "sound": "call", "soundChance": 0.8, "considerations": [["threat", [[0, 0], [0.6, 0.1], [0.8, 1]]]] },
+        { "id": "roost", "type": "rest", "weight": 1.0, "duration": [40, 150], "considerations": [["daylight", [[0, 1], [0.08, 0.6], [0.2, 0]]], ["fatigue", [[0, 0.5], [1, 1]]]] }
       ]
     }
   ]

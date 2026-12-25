@@ -74,7 +74,9 @@ CaveEntrance WorldGenerator::buildEntrance(i64 cellX, i64 cellZ) const {
         options.push_back({T::Mine, entranceWeights_[3]});
     } else if (slope < 0.25f && !nearSea) {
         options.push_back({T::Sinkhole, entranceWeights_[1]});
-        if (oldTreeStructure_ >= 0) options.push_back({T::Roots, entranceWeights_[2]});
+        // An old oak needs a climate for it: none on firn, in the tundra, in the krummholz belt or in badlands (D-G38).
+        const bool bare = planet_ && (c.biome == nivalBiome_ || c.biome == alpineBiome_ || c.biome == subalpineBiome_ || surface_[c.biome].ownRock);
+        if (oldTreeStructure_ >= 0 && !bare) options.push_back({T::Roots, entranceWeights_[2]});
     }
     float total = 0;
     for (auto& o : options) total += o.second;
@@ -347,6 +349,8 @@ WorldGenerator::Probe WorldGenerator::probe(dvec3 pos) const {
     if (const int ub = undergroundBiomeAt(pos); ub >= 0) p.undergroundBiome = underground_[ub].name;
     if (const int l = caveLayerAt(pos); l >= 0) p.caveLayer = caveLayers_[l].label;
     if (const CaveForm* f = caveFormAt(pos)) p.caveForm = *f->label + (f->sky ? " mit " + f->sky->label : "");
+    if (std::string mine = mineLabelAt(pos); !mine.empty()) p.caveForm = std::move(mine);
+    if (std::string wonder = wonderLabelAt(pos); !wonder.empty()) p.caveForm = std::move(wonder);
     if (const CaveRoom* r = caveRoomAt(pos)) p.caveRoom = r->label;
     if (const Chasms::Zone* z = chasms_.zoneAt(pos)) p.chasm = z->label;
     {

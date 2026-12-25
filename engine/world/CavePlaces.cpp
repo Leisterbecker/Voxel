@@ -199,7 +199,7 @@ WorldGenerator::CavePlace WorldGenerator::buildCavePlace(int grid, i64vec3 cell)
             if (!kind) continue;
             const CavePlaceKind& k = *kind;
             const double y = floorAt(x, z, rough.y, 3, 4, static_cast<int>(k.room));
-            if (y < -1e29) continue;
+            if (y < -1e29 || !mineLabelAt(dvec3(x, y + 4.0, z)).empty() || !wonderLabelAt(dvec3(x, y + 4.0, z)).empty()) continue; // they have their own things (D-H15, D-H17)
             // Level enough all around?
             bool level = true;
             for (int q = 0; q < 6 && level; ++q) {

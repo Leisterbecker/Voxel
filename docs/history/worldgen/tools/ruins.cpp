@@ -48,7 +48,7 @@ int main(int argc, char** argv) {
                 if (d.seek != WorldGenerator::PoiDef::Seek::None && !gen.seekPoi(d, x0 + i % w, z0 + i / w, q.x, q.y, to)) { ++why["seek"]; continue; }
                 const auto c = gen.compose(gen.sampleRaw(q.x, q.y), q.x, q.y, false);
                 const float slope = glm::length(c.gradient);
-                if (c.rawHeight < std::max(gen.seaLevel_, c.water) + 3 || c.river > 0.01f) ++why["water"];
+                if (!d.span.on && (c.rawHeight < std::max(gen.seaLevel_, c.water) + 3 || c.river > 0.01f)) ++why["water"];
                 else if (std::find(d.biomes.begin(), d.biomes.end(), c.biome) == d.biomes.end() && std::find(d.biomes.begin(), d.biomes.end(), gen.rootBiome(c.biome)) == d.biomes.end()) ++why["biome " + gen.surface_[c.biome].name];
                 else if (slope < d.slope.x || slope > d.slope.y) ++why["slope"];
                 else if (c.rawHeight - c.regional < d.minHeight || c.rawHeight - c.regional > d.maxHeight) ++why["height"];
@@ -60,6 +60,7 @@ int main(int argc, char** argv) {
             const auto& m = p.members[0];
             printf("%-17s %9.1f %7.1f %9.1f rot %d n %zu v %d  %-14s %-10s water %.1f\n", d.kind.c_str(), m.anchor.x / 10.0, m.anchor.y / 10.0, m.anchor.z / 10.0, m.rotation, p.members.size(), m.variant,
                    gen.surface_[s.biome].name.c_str(), gen.rockMap_->type(gen.rockTypeAt(p.center.x, p.center.z)).name.c_str(), s.water / 10);
+            if (d.span.on) printf("    span: middle %.1f %.1f, axis %c, deck %.1f, %.1f m above the middle\n", p.center.x / 10, p.center.z / 10, m.rotation % 2 ? 'z' : 'x', p.members[0].anchor.y / 10.0, (p.members[0].anchor.y - p.center.y) / 10);
         }
         if (r < 6000) // a small radius lists every member
             for (i64 i = 0; i < n; ++i) for (const auto& m : gen.poi(int(t), x0 + i % w, z0 + i / w).members) printf("  %s %.1f %.1f %.1f rot %d\n", gen.structures_.get(m.structure).id.c_str(), m.anchor.x / 10.0, m.anchor.y / 10.0, m.anchor.z / 10.0, m.rotation);

@@ -1,0 +1,73 @@
+{
+ "//": "Bergwerke (D-H15): verlassenes und abgesoffenes Eisenbergwerk und eingestuerztes Silberbergwerk im Umkreis von 6 km um den Start. Klein genug fuer: --settings scenes/headless_mines.json",
+ "size": [
+  960,
+  540
+ ],
+ "defaults": {
+  "hour": 12,
+  "debugView": 0
+ },
+ "shots": [
+  {
+   "name": "eisen_stollen",
+   "pos": [1861.05, 659.65, 957.45],
+   "look": [180.0, -6]
+  },
+  {
+   "name": "eisen_haspel",
+   "pos": [1862.64, 659.55, 1010.45],
+   "look": [-154.0, -6]
+  },
+  {
+   "name": "eisen_barbara",
+   "pos": [1861.05, 659.65, 985.83],
+   "look": [90.0, -6]
+  },
+  {
+   "name": "eisen_abbau",
+   "pos": [1867.07, 659.75, 1012.48],
+   "look": [76.0, 25]
+  },
+  {
+   "name": "eisen_treppe_wasser",
+   "pos": [3973.41, 349.75, -4119.85],
+   "look": [24.0, -25]
+  },
+  {
+   "name": "eisen_wasser",
+   "pos": [3975.8, 346.3, -4125.2],
+   "look": [24, -32]
+  },
+  {
+   "name": "eisen_steigerstube",
+   "pos": [1880.2, 659.65, 1004.43],
+   "look": [-19.0, -6]
+  },
+  {
+   "name": "eisen_pulver",
+   "pos": [1852.14, 659.55, 1020.13],
+   "look": [163.0, -6]
+  },
+  {
+   "name": "eisen_ort",
+   "pos": [1895.29, 659.65, 995.31],
+   "look": [-25.0, -6]
+  },
+  {
+   "name": "silber_umgehung",
+   "pos": [2998.76, 739.85, 727.81],
+   "look": [1.0, -6]
+  },
+  {
+   "name": "silber_fuellort",
+   "pos": [3001.71, 720.95, 784.66],
+   "look": [-162.0, -6]
+  },
+  {
+   "name": "silber_durchschlag",
+   "pos": [3003.73, 721.15, 786.39],
+   "look": [63.0, -6]
+  }
+ ]
+}

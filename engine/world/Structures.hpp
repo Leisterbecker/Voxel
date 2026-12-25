@@ -41,6 +41,7 @@ struct Structure {
     bool localRock = false; // stone, stone_dark, stone_light become the local rock (D-G32)
     bool localGround = false; // grass becomes the surface of the biome at the anchor (turf of burial mounds, D-G35)
     float settle = 0.0f; // m: stands at the lowest ground within this distance (thick boles on slopes, D-G31)
+    int keepThin = 3;          // cells of 8 that fill a coarse voxel; 2 keeps thin leaves in the distance (D-G42)
     SiteRule site;             // vegetation placement: preferred site conditions (D-G5, JSON "site")
     // Smaller structures placed around this one (D-G6, JSON "companions"): mushrooms at dead wood, ...
     struct Companion {

@@ -57,6 +57,10 @@ public:
     // Distance to the coastline in km, bilinear: > 0 at sea, < 0 on land (D-G34).
     float coastDistanceKm(double xMeters, double zMeters) const;
 
+    // 0..1, bilinear (D-G38): fjord coast (steep, drowned valleys) and archipelago waters (many small islets).
+    float fjordAt(double xMeters, double zMeters) const { return share(fjord_, xMeters, zMeters); }
+    float islesAt(double xMeters, double zMeters) const { return share(isles_, xMeters, zMeters); }
+
     // --- Climate (D-G18), per cell at the cell's elevation.
     float temperature(int i, int j) const { return temp_[index(i, j)]; }   // annual mean, deg C
     float seasonality(int i, int j) const { return tamp_[index(i, j)]; }   // half the annual range (warmest - mean), deg C
@@ -81,7 +85,7 @@ public:
     static constexpr int CLIMATE_CLASSES = 10;
 
     // Map images: "height" (hypsometric tints + hillshade, latitude lines), "plates" (plates and their borders:
-    // red converging, blue diverging), "crust", "temperature" (annual mean), "precipitation", "climate" (classes). RGBA8 rows of `size` x `size * height / width` pixels.
+    // red converging, blue diverging), "crust", "temperature" (annual mean), "precipitation", "climate" (classes), "snow" (share of the year with frost, sea ice). RGBA8 rows of `size` x `size * height / width` pixels.
     std::vector<u32> render(const std::string& layer, int size, int* outHeight) const;
 
     struct Stats {
@@ -115,7 +119,11 @@ private:
     std::vector<u8> plate_;
     std::vector<float> elev_, crust_, conv_, bdist_;
     std::vector<float> coast_; // km to the coast, > 0 at sea (D-G34)
-    void buildCoast();
+    std::vector<u8> fjord_, isles_; // 0..255 (D-G38), empty without the feature
+    std::vector<float> coastDistances() const;
+    float share(const std::vector<u8>& f, double xMeters, double zMeters) const;
+    void carveFjords(const nlohmann::json& def, int seed);
+    void raiseIslands(const nlohmann::json& def, int seed); // archipelagos and volcanic chains (D-G38)
     std::vector<float> temp_, tamp_, precip_, cont_; // climate (D-G18)
     void buildClimate(const nlohmann::json& def, int seed);
     Stats stats_;

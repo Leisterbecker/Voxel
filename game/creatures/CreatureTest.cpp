@@ -175,6 +175,8 @@ int runCreatureTest(const LaunchOptions& options) {
     // "creature do <action> [species] [seconds]", "set weather.ice <m> [from second]" (ice on all water, D-W25).
     float iceMeters = -1.0f, iceFrom = 0.0f;
     std::vector<std::pair<float, float>> seasonLater; // "set creatures.season <phase> <from second>"
+    std::string callSpecies;                          // "creature pack <species> <m>": the nearest pack this far east (D-C37)
+    float callMeters = 0.0f;
     for (const std::string& script : options.exec) {
         std::stringstream ss(script);
         for (std::string cmd; std::getline(ss, cmd, ';');) {
@@ -187,6 +189,9 @@ int runCreatureTest(const LaunchOptions& options) {
             else if (w.size() >= 3 && w[0] == "set" && w[1] == "weather.ice") {
                 iceMeters = std::stof(w[2]);
                 iceFrom = w.size() >= 4 ? std::stof(w[3]) : 0.0f;
+            } else if (w.size() >= 4 && w[0] == "creature" && w[1] == "pack") {
+                callSpecies = w[2];
+                callMeters = std::stof(w[3]);
             } else if (w.size() >= 3 && w[0] == "creature" && w[1] == "do")
                 log::info("Creature test: {} Tiere {}", creatures.forceAction(registry, ctx, w[2], w.size() >= 4 ? w[3] : "", w.size() >= 5 ? std::stof(w[4]) : 60.0f), w[2]);
             else if (!w.empty()) log::info("Creature test: --exec '{}' ignoriert", cmd);
@@ -261,6 +266,20 @@ int runCreatureTest(const LaunchOptions& options) {
                 if (registry.get<Motion>(e).inHome) ++actionSeconds[creatures.species(c.species).label]["(im Bau)"];
             }
 
+        if (!callSpecies.empty() && t >= 1.0) {
+            const bool ok = creatures.callPack(callSpecies, tr.position + dvec3(callMeters / voxelSize, 0, 0), tr.position);
+            log::info("Creature test: naechstes Rudel ({}) {} m oestlich gesetzt: {}", callSpecies, callMeters, ok ? "ja" : "keins bekannt");
+            callSpecies.clear();
+        }
+        if (t >= nextReport && static_cast<int>(t) % 10 == 0 && !creatures.packs().empty()) {
+            const CreatureSystem::Pack* best = nullptr;
+            auto far = [&](const CreatureSystem::Pack& p) { return std::hypot(p.pos.x - tr.position.x, p.pos.z - tr.position.z) * voxelSize; };
+            for (const auto& p : creatures.packs())
+                if (!best || far(p) < far(*best)) best = &p;
+            log::info("  Rudel: {} bekannt, naechstes {:.0f} m ({}), Wegpunkt {:.0f} m entfernt, {:.1f} km gezogen, {}x erschienen", creatures.packs().size(),
+                      far(*best), best->present ? "Tiere" : "Punkt", std::hypot(best->goal.x - best->pos.x, best->goal.z - best->pos.z) * voxelSize,
+                      best->travelled / 1000.0, best->visits);
+        }
         if (t >= nextReport) {
             nextReport += 1.0;
             std::map<std::string, int> perSpecies;
@@ -298,11 +317,20 @@ int runCreatureTest(const LaunchOptions& options) {
         log::info("  Heim-Orte: {} Suchen ({:.2f} ms im Mittel, max {:.2f}), {} gefunden ({} unter Wurzeln/Totholz/Steinen), {}x hineingeschlüpft",
                   hs.searches, hs.ms / hs.searches, hs.maxMs, hs.found, hs.covered, hs.entered);
     if (creatures.fishTaken() > 0) log::info("  Fische gefangen: {}", creatures.fishTaken());
+    if (creatures.antLoads() > 0) log::info("  Ameisen: {} Lasten in den Haufen getragen", creatures.antLoads());
     if (creatures.flowerVisits() > 0 || creatures.nestReturns() > 0)
         log::info("  Bluetenbesuche: {}, zurueck im Nest: {}", creatures.flowerVisits(), creatures.nestReturns());
     if (creatures.packKills() > 0 || creatures.brokeFree() > 0)
         log::info("  Rudeljagd: {} Risse, {} grosse Tiere losgerissen", creatures.packKills(), creatures.brokeFree());
+    if (creatures.songFlights() > 0) log::info("  Singfluege: {} begonnen, {} gelandet, hoechstens {:.0f} m", creatures.songFlights(), creatures.songLandings(), creatures.songTop());
+    if (creatures.nestVisits() > 0) log::info("  Auf dem Horst: {}x", creatures.nestVisits());
     if (creatures.breaths() > 0) log::info("  Meeressaeuger: {}x aufgetaucht, {} Spruenge", creatures.breaths(), creatures.seaLeaps());
+    if (!creatures.packs().empty()) {
+        int visits = 0;
+        double km = 0;
+        for (const auto& p : creatures.packs()) visits += p.visits, km += p.travelled / 1000.0;
+        log::info("  Rudel (D-C37): {} bekannt, zusammen {:.1f} km als Punkt gezogen, {}x als Tiere erschienen, {}x fern geheult", creatures.packs().size(), km, visits, creatures.farHowls());
+    }
     if (creatures.departures() > 0) log::info("  Zugvoegel: {} abgezogen", creatures.departures());
     if (creatures.warnCalls() > 0)
         log::info("  Warnrufe: {} Frames mit Rufer, {}x Alarm bei Zuhörern ausgelöst", creatures.warnCalls(), creatures.warnHeard());

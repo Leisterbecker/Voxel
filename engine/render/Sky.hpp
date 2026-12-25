@@ -11,6 +11,8 @@
 #include "world/ValleyFog.hpp"
 #include "world/Phenology.hpp"
 #include "world/Wind.hpp"
+#include "world/Heat.hpp"
+#include "world/NightSky.hpp"
 #include "world/Aurora.hpp"
 #include "world/Frost.hpp"
 
@@ -136,7 +138,21 @@ struct AtmosphereUniforms {
     vec4 leafOffset; // xyz: offset of the moving grid (cells), w: share of its cells that can hold a leaf (0 = none)
     vec4 leafLook;   // x: cell (m), y: leaf size (m), z: range (m), w: strength (0 = off)
     vec4 leafSpeed;  // x: fall speed (m/s), y: share of the wind they take up, z: leaves on the ground can fly 0..1
-    vec4 leafRun;    // xy: distance (m) the leaves on the ground have run
+    vec4 leafRun;    // xy: distance (m) the leaves on the ground have run, z: 1 = petals instead of leaves (D-W37)
+    // Spring air (D-W37, shaders/springair.glsl).
+    vec4 seedOffset; // xyz: offset of the seeds' grid (cells), w: cell (m)
+    vec4 springAir;  // x: seeds 0..1, y: pollen 0..1
+    // Summer heat (D-W38), shaders/heat.glsl.
+    vec4 heat;       // x: shimmer 0.., y: height of the eye above the ground (m), z: deflection at full strength (rad)
+    vec4 devil;      // dust devil: xyz: foot from the camera (m), w: strength 0..1
+    vec4 devilShape; // x: radius (m), y: height (m), z: turn (rad), w: seed
+    vec4 devilColor; // rgb: dust (linear)
+    // After the rain (D-W39), shaders/afterrain.glsl.
+    vec4 after;      // x: water dripping from crowns and eaves 0.., y: 1 = the ground dries in patches, z: damp ground under crowns 0..1, w: steam 0..
+    // Night sky (D-W41), shaders/nightsky.glsl.
+    vec4 nightLook;  // x: brightness of the Milky Way, y: starlight on the ground, z: what the moonlight leaves of faint stars 0..1
+    vec4 meteorFrom; // shooting star: xyz: direction where it lights up, w: way of its head 0..1, up to 2: its train fades
+    vec4 meteorTo;   // xyz: direction where it ends, w: brightness (0 = none)
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -182,6 +198,16 @@ struct LeafFall {
     float windFactor = 0.6f; // share of the wind they drift with
     float range = 28.0f;     // m
     float ground = 1.0f;     // leaves blown along the ground, 0 = off
+};
+
+// Spring (D-W37), assets/atmosphere.json "spring": petals falling from blossoming crowns, dandelion seeds over meadows,
+// pollen in the sun. Seasons in degree-days since midwinter (Phenology::gdd): start, full, waning, over.
+struct SpringAir {
+    float petals = 1.0f, seeds = 1.0f, pollen = 1.0f; // strength, 0 = off
+    float petalCell = 0.6f, petalSize = 0.016f, petalFall = 0.8f, petalRange = 20.0f; // m, m, m/s, m
+    float seedCell = 1.7f;                                                            // m, at most one seed in each
+    vec4 seedSeason{430.0f, 620.0f, 1000.0f, 1300.0f};
+    vec4 pollenSeason{110.0f, 260.0f, 900.0f, 1500.0f};
 };
 
 struct SkyLight {
@@ -315,12 +341,28 @@ public:
     // Sun and moon direction at `hour` (x east, y up, -z north).
     vec3 sunDirection(float hour) const;
     vec3 moonDirection(float hour) const;
-    float moonPhase = 0.42f; // 0 new moon, 0.5 full moon (editable in the debug UI)
+    float moonPhase = 0.42f; // 0 new moon, 0.5 full moon (setMoonTime)
     float lightning() const { return flash_; }
     const LightningStrike& strike() const { return strike_; }
     const WindField& wind() const { return wind_; }
     WindField& wind() { return wind_; }
     LeafFall leafFall;
+    SpringAir spring;
+    // Summer heat (D-W38), filled by the game from world/Heat: shimmer 0.., factor on the haze, the dust devil.
+    struct HeatLook {
+        float shimmer = 0.0f, haze = 1.0f, eyeHeight = 1.7f, deflection = 0.0016f;
+        Heat::Devil devil;
+    } heat;
+    vec4 after{0.0f}; // after the rain (D-W39), filled by the game from world/AfterRain: drops, drying, damp under crowns, steam
+    NightSkyParams nightSky; // D-W41
+    float moonOverride = -1.0f; // fixed phase of the moon, < 0 = by the calendar
+    // Game time (hours) for the moon; `calendar` false (scripts, screenshots): it keeps the phase of the config.
+    void setMoonTime(double hours, bool calendar) {
+        moonPhase = moonOverride >= 0.0f ? moonOverride : calendar ? nightSky.moonPhase(moonStart_, hours) : moonStart_;
+    }
+    Meteors& meteors() { return meteors_; }
+    float nightDarkness(float hour) const; // 0..1
+    float meadow = 0.0f; // 0..1 open grassland around the observer
     bool underground = false; // the observer is in a cave: no leaves (D-W36)
     float snowDriftStrength = 1.0f; // blowing snow in strong wind (D-W34), 0 = off
     // Bodies on the ground near the observer this frame; the 16 nearest are kept.
@@ -353,7 +395,9 @@ private:
     bool aiming_ = false;
     float strikeAge_ = 1e6f; // s
     vec3 hailOffset_{0.0f};
-    vec3 leafOffset_{0.0f};
+    vec3 leafOffset_{0.0f}, seedOffset_{0.0f};
+    bool petalTime() const; // the crowns are in bloom at some altitude
+    float springSeason(vec4 season) const; // 0..1 at the observer
     vec2 leafRun_{0.0f};
 
     float groundRadius_ = 6360000.0f, topRadius_ = 6460000.0f;
@@ -378,6 +422,10 @@ private:
     PhenologyProfile pheno_;
     FrostProfile frost_;
     double auroraHours_ = 0.0;
+    float moonStart_ = 0.42f; // phase at the start of the game
+    Meteors meteors_;
+    vec3 starPole() const;
+    float starTurn(float hour) const; // rad
     float auroraLatitude_ = 1e9f; // degrees; follows the place smoothly (the climate is sampled every 20 km)
     PhenologyParams phenoParams_;
     float drought_ = 0.0f;
