@@ -17,6 +17,7 @@
 #include "world/Hydrology.hpp"
 #include "world/Landscape.hpp"
 #include "world/Materials.hpp"
+#include "world/Catacombs.hpp"
 #include "world/Mines.hpp"
 #include "world/Wonders.hpp"
 #include "world/Noise.hpp"
@@ -574,6 +575,10 @@ public:
     // Mines behind the old adits (D-H15); label of the part of a mine at a position, empty outside.
     void minesNear(dvec3 center, double radius, std::vector<MineInfo>& out) const;
     std::string mineLabelAt(dvec3 p) const;
+    // Catacombs below chapel ruins (Catacombs.cpp, D-H21).
+    void catacombsNear(dvec3 center, double radius, std::vector<CatacombInfo>& out) const;
+    std::string catacombLabelAt(dvec3 p) const;
+    float catacombAir(const Catacomb& c, dvec3 p, const Catacomb::Part** part = nullptr) const; // > 0 inside
     float mineAir(const Mine& m, dvec3 p, const Mine::Part** part = nullptr) const; // voxels, > 0 inside the workings
     const std::vector<CaveLayer>& caveLayers() const { return caveLayers_; }
     const std::vector<UndergroundBiome>& undergroundBiomes() const { return underground_; }
@@ -1233,6 +1238,18 @@ private:
     const Mine& mineOf(i64 cellX, i64 cellZ) const;
     void minesNear(dvec3 lo, dvec3 hi, std::vector<const Mine*>& out) const;
     void drawMines(MaterialId* ws, int level, i64vec3 origin, const Column& col) const;
+    // Catacombs (Catacombs.cpp, D-H21), built the same way.
+    struct RockProbe {
+        std::vector<u8> what;     // 0 rock, 1 air, 2 liquid, 3 above the ground
+        std::vector<float> cover; // rock above (voxels)
+    };
+    void probeRock(const std::vector<dvec3>& pts, RockProbe& out) const;
+    void loadCatacombs(const nlohmann::json& j);
+    Catacomb buildCatacomb(i64 cellX, i64 cellZ) const;
+    const Catacomb& catacombOf(i64 cellX, i64 cellZ) const;
+    void catacombsNear(dvec3 lo, dvec3 hi, std::vector<const Catacomb*>& out) const;
+    void sampleCatacombs(int count, const double* x, const double* y, const double* z, CaveSample* out) const;
+    void drawCatacombs(MaterialId* ws, int level, i64vec3 origin) const;
     void sampleRockCaves(int count, const double* x, const double* y, const double* z, const float* surfaceHeight,
                          const u8* surfaceBiome, CaveSample* out, const float* waterLevel = nullptr) const; // sampleCaves without the mines
     void roomPiecesNear(i64vec3 origin, int extent, std::vector<RoomPiece>& out) const;
@@ -1813,6 +1830,9 @@ private:
     MineSettings mines_;
     mutable std::mutex mineMutex_;
     mutable std::unordered_map<u64, std::unique_ptr<Mine>> mineCache_;
+    int catacombPoi_ = -1; // type of the chapels (D-H21)
+    CatacombSettings catacombs_;
+    mutable std::unordered_map<u64, std::unique_ptr<Catacomb>> catacombCache_; // mineMutex_
     mutable std::mutex shrineMutex_;
     mutable std::unordered_map<u64, std::unique_ptr<ShrineCell>> shrineCells_;                     // D-U9
     mutable std::mutex blueHoleMutex_;
