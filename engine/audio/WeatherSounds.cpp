@@ -164,43 +164,100 @@ RainSounds::RainSounds(const SoundBank& bank, const nlohmann::json& cfg) {
     dropHeight_ = cfg.value("dropHeight", dropHeight_);
     samples_ = cfg.value("samples", samples_);
     raysPerUpdate_ = cfg.value("raysPerUpdate", raysPerUpdate_);
-    distant_.event = bank.id(cfg.value("distant", "rain.distant"));
-    // "surfaces": acoustic category -> event; "default": event for every other category.
+    snowCoverMin_ = cfg.value("snowCoverMin", snowCoverMin_);
+    snowCategory_ = bank.categoryIndex(cfg.value("snowCategory", "snow"));
+    rain_.load(bank, cfg, "rain");
+    if (cfg.contains("hail")) hail_.load(bank, cfg["hail"], "hail");
+    grid_.resize(static_cast<size_t>(std::max(8, samples_)));
+}
+
+void RainSounds::Fall::load(const SoundBank& bank, const nlohmann::json& cfg, const char* fallback) {
     std::unordered_map<std::string, int> kindOfEvent;
     auto kindFor = [&](const std::string& ev) {
         if (auto it = kindOfEvent.find(ev); it != kindOfEvent.end()) return it->second;
         Kind k;
         k.name = ev;
         k.loop.event = bank.id(ev);
-        kinds_.push_back(k);
-        return kindOfEvent[ev] = static_cast<int>(kinds_.size()) - 1;
+        kinds.push_back(k);
+        return kindOfEvent[ev] = static_cast<int>(kinds.size()) - 1;
     };
-    defaultKind_ = kindFor(cfg.value("default", "rain.soft"));
-    hailLoop_.event = bank.id(cfg.value("hail", "rain.hail"));
+    defaultKind = kindFor(cfg.value("default", std::string(fallback) + ".soft"));
+    if (cfg.contains("onSnow")) {
+        snowNear = cfg["onSnow"].at(0).get<float>();
+        snowDistant = cfg["onSnow"].at(1).get<float>();
+    }
     if (cfg.contains("surfaces"))
-        for (const auto& [cat, ev] : cfg["surfaces"].items()) {
-            bank.categoryIndex(cat); // throws on unknown categories
-            kindOfCategory_[cat] = kindFor(ev.get<std::string>());
+        for (const auto& [cat, ev] : cfg["surfaces"].items()) kindOfCategory[bank.categoryIndex(cat)] = kindFor(ev.get<std::string>()); // throws on unknown
+    distant.event = bank.id(cfg.value("distant", std::string(fallback) + ".distant"));
+}
+
+int RainSounds::Fall::kindOf(int category) const {
+    const auto it = kindOfCategory.find(category);
+    return it != kindOfCategory.end() ? it->second : defaultKind;
+}
+
+void RainSounds::Fall::stop(AudioSystem& audio, const CauseContext& ctx) {
+    for (Kind& k : kinds) k.loop.update(audio, 0.0f, ctx.listener, ctx.dt);
+    distant.update(audio, 0.0f, ctx.listener, ctx.dt);
+}
+
+void RainSounds::Fall::update(AudioSystem& audio, const CauseContext& ctx, const std::vector<Sample>& grid, int snowCategory, bool snowy,
+                              float target) {
+    const float dt = ctx.dt;
+    intensity += (target - intensity) * (1.0f - std::exp(-dt / 2.0f));
+    if (kinds.empty() || (intensity < 0.01f && target <= 0.0f)) {
+        stop(audio, ctx);
+        return;
+    }
+    for (Kind& k : kinds) k.count = 0;
+    std::vector<dvec3> sum(kinds.size(), dvec3(0));
+    std::vector<int> onSnow(kinds.size(), 0);
+    for (const Sample& s : grid) {
+        if (s.category < 0) continue;
+        // Snow lies on everything open to the sky except water and crowns: drops land on snow there.
+        const bool snow = snowy && s.open;
+        const int k = kindOf(snow ? snowCategory : s.category);
+        kinds[k].count++;
+        sum[k] += s.position;
+        onSnow[k] += snow ? 1 : 0;
+    }
+    // Each loop sits at the real drop nearest to the centroid of its kind, a little above it: the centroid itself lies
+    // inside the ground on a ridge or a slope, and the loop would be occluded by it.
+    std::vector<dvec3> at(kinds.size(), ctx.listener);
+    std::vector<double> best(kinds.size(), 1e30);
+    for (const Sample& s : grid) {
+        if (s.category < 0) continue;
+        const int k = kindOf(snowy && s.open ? snowCategory : s.category);
+        const double d = glm::length(s.position - sum[k] / static_cast<double>(kinds[k].count));
+        if (d < best[k]) {
+            best[k] = d;
+            at[k] = s.position + dvec3(0.0, 0.5 / ctx.voxelSize, 0.0);
         }
-    grid_.resize(static_cast<size_t>(std::max(8, samples_)));
+    }
+    const float level = std::pow(intensity, 0.8f);
+    for (size_t i = 0; i < kinds.size(); ++i) {
+        Kind& k = kinds[i];
+        const float share = static_cast<float>(k.count) / static_cast<float>(grid.size());
+        const dvec3 pos = k.count ? at[i] : ctx.listener;
+        const float soft = k.count ? 1.0f + (snowNear - 1.0f) * static_cast<float>(onSnow[i]) / static_cast<float>(k.count) : 1.0f;
+        k.loop.update(audio, std::min(1.0f, level * share * 1.6f * soft), pos, dt);
+    }
+    // Further away: a soft hiss, heard where the sky is open (gone in caves).
+    const AcousticState& ac = *ctx.acoustics;
+    const float open = std::clamp(ac.skyOpen * 1.2f, 0.0f, 1.0f) * 0.8f + 0.2f * (1.0f - ac.enclosure);
+    distant.update(audio, level * (ac.underwater ? 0.0f : open) * (snowy ? snowDistant : 1.0f), ctx.listener, dt);
 }
 
 void RainSounds::update(const CauseContext& ctx, AudioSystem& audio) {
     if (!ctx.environment || !ctx.acoustics) return;
     const EnvironmentState& env = *ctx.environment;
-    const AcousticState& ac = *ctx.acoustics;
-    const float vs = ctx.voxelSize, dt = ctx.dt;
-    // Hail (D-W35): stones knock on everything around the listener, muffled under a roof, gone in caves.
-    const float exposed = 0.15f + 0.85f * std::clamp(0.6f * ac.skyOpen + 0.4f * (1.0f - ac.enclosure), 0.0f, 1.0f);
-    hail_ += (env.hail - hail_) * (1.0f - std::exp(-dt / 1.5f));
-    hailLoop_.update(audio, ac.underwater || hail_ < 0.01f ? 0.0f : std::pow(hail_, 0.7f) * exposed, ctx.listener, dt);
-    // Snow falls (almost) silently: only rain is heard here.
-    const float target = env.snow ? 0.0f : env.precipitation;
-    intensity_ += (target - intensity_) * (1.0f - std::exp(-dt / 2.0f));
-    if (intensity_ < 0.01f && target <= 0.0f) {
-        for (Kind& k : kinds_) k.loop.update(audio, 0.0f, ctx.listener, dt);
-        distant_.update(audio, 0.0f, ctx.listener, dt);
-        for (Sample& s : grid_) s.kind = -1;
+    const float vs = ctx.voxelSize;
+    // Snow falls (almost) silently: only rain and hail are heard here.
+    const float rainTarget = env.snow ? 0.0f : env.precipitation, hailTarget = std::clamp(env.hail, 0.0f, 1.0f);
+    if (rain_.intensity < 0.01f && hail_.intensity < 0.01f && rainTarget <= 0.0f && hailTarget <= 0.0f) {
+        rain_.stop(audio, ctx);
+        hail_.stop(audio, ctx);
+        for (Sample& s : grid_) s.category = -1;
         return;
     }
     // Where do the drops land? Rays from above at random points of a disk around the listener.
@@ -215,38 +272,88 @@ void RainSounds::update(const CauseContext& ctx, AudioSystem& audio) {
         const Acoustics::Hit h = ctx.rays->cast(*ctx.world, origin, dvec3(0, -1, 0), 2.0 * dropHeight_ / vs);
         Sample& s = grid_[next_];
         next_ = (next_ + 1) % grid_.size();
-        s.kind = -1;
+        s.category = -1;
         if (!h.hit || h.distance < 1.0) continue; // nothing below, or the column starts inside rock (overhang)
-        const auto it = kindOfCategory_.find(audio.bank().categoryOf(h.material).name);
-        s.kind = it != kindOfCategory_.end() ? it->second : defaultKind_;
+        const std::string& cat = audio.bank().categoryOf(h.material).name;
+        s.category = audio.bank().categoryIndexOf(h.material);
+        // Leaves, crowns and water carry no snow; the first hit from the sky is open by construction.
+        s.open = cat != "foliage" && cat != "leaves" && cat != "thatch" && cat != "water" && !ctx.materials->isPlant(h.material);
         s.position = dvec3(h.voxel) + dvec3(0.5, 1.0, 0.5);
     }
-    for (Kind& k : kinds_) k.count = 0;
-    std::vector<dvec3> sum(kinds_.size(), dvec3(0));
-    for (const Sample& s : grid_)
-        if (s.kind >= 0) {
-            kinds_[s.kind].count++;
-            sum[s.kind] += s.position;
-        }
-    const float level = std::pow(intensity_, 0.8f);
-    for (size_t i = 0; i < kinds_.size(); ++i) {
-        Kind& k = kinds_[i];
-        const float share = static_cast<float>(k.count) / static_cast<float>(grid_.size());
-        const dvec3 pos = k.count ? sum[i] / static_cast<double>(k.count) : ctx.listener;
-        k.loop.update(audio, std::min(1.0f, level * share * 1.6f), pos, dt);
-    }
-    // Rain further away: a soft hiss, heard where the sky is open (gone in caves).
-    const float open = std::clamp(ac.skyOpen * 1.2f, 0.0f, 1.0f) * 0.8f + 0.2f * (1.0f - ac.enclosure);
-    distant_.update(audio, level * (ac.underwater ? 0.0f : open), ctx.listener, dt);
+    const bool snowy = env.snowCover >= snowCoverMin_ && snowCategory_ >= 0;
+    rain_.update(audio, ctx, grid_, snowCategory_, snowy, rainTarget);
+    hail_.update(audio, ctx, grid_, snowCategory_, snowy, hailTarget);
 }
 
 std::string RainSounds::status() const {
-    if (intensity_ < 0.01f) return "kein Regen";
-    std::string s = std::format("Staerke {:.2f}:", intensity_);
-    if (hail_ > 0.01f) s += std::format(" Hagel {:.2f}", hail_);
-    for (const Kind& k : kinds_)
-        if (k.count) s += std::format(" {} {}", k.name.substr(k.name.find('.') + 1), k.count);
+    if (rain_.intensity < 0.01f && hail_.intensity < 0.01f) return "kein Regen";
+    std::string s;
+    for (const Fall* f : {&rain_, &hail_}) {
+        if (f->intensity < 0.01f) continue;
+        s += std::format("{}{} {:.2f}:", s.empty() ? "" : " | ", f == &rain_ ? "Regen" : "Hagel", f->intensity);
+        for (const Kind& k : f->kinds)
+            if (k.count) s += std::format(" {} {}", k.name.substr(k.name.find('.') + 1), k.count);
+    }
     return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Blowing snow
+// ---------------------------------------------------------------------------------------------------------------
+
+SnowDriftSounds::SnowDriftSounds(const SoundBank& bank, const nlohmann::json& cfg) {
+    bed_.event = bank.id(cfg.value("bed", "snow.drift"));
+    pelt_.event = bank.id(cfg.value("pelt", "snow.pelt"));
+    const EventId streak = bank.id(cfg.value("streak", "snow.streak"));
+    for (SmoothLoop& l : streaks_) l.event = streak;
+    streakDistance_ = cfg.value("streakDistance", streakDistance_);
+    streakAngle_ = cfg.value("streakAngle", streakAngle_);
+    if (cfg.contains("blizzard")) {
+        blizzardFrom_ = cfg["blizzard"].at(0).get<float>();
+        blizzardFull_ = cfg["blizzard"].at(1).get<float>();
+    }
+}
+
+void SnowDriftSounds::update(const CauseContext& ctx, AudioSystem& audio) {
+    if (!ctx.environment || !ctx.acoustics) return;
+    const EnvironmentState& env = *ctx.environment;
+    const AcousticState& ac = *ctx.acoustics;
+    const float vs = ctx.voxelSize, dt = ctx.dt;
+    auto windAt = [&](dvec3 pos) {
+        if (env.hasLocalWind && ctx.environmentAt) {
+            const EnvironmentState e = ctx.environmentAt->environmentAt(pos, ctx.time);
+            if (e.hasLocalWind) return glm::length(e.localWind);
+        }
+        return env.windSpeed;
+    };
+    const float wind = env.hasLocalWind ? glm::length(env.localWind) : env.windSpeed;
+    // Blowing snow lies low over open ground: under crowns and roofs, in caves and under water it is gone (as in the image,
+    // where the streaks need the open sky).
+    exposure_ = ac.underwater ? 0.0f : std::clamp(0.75f * ac.skyOpen + 0.25f * (1.0f - ac.enclosure), 0.0f, 1.0f);
+    const vec2 w = env.snowDriftWind;
+    drift_ = std::clamp(env.snowLoose, 0.0f, 1.0f) * ramp(wind, w.x, w.y);
+    // Falling snow in strong wind: the flakes themselves race past (blizzard), also where no snow lies yet.
+    blizzard_ = (env.snow ? std::clamp(env.precipitation, 0.0f, 1.0f) : 0.0f) * ramp(wind, blizzardFrom_, blizzardFull_);
+    const float level = std::clamp(drift_ + 0.7f * blizzard_, 0.0f, 1.0f) * exposure_;
+    bed_.update(audio, std::pow(level, 0.8f), ctx.listener, dt, 0.5f);
+    // Grains pelting hood and clothes once the gusts are strong.
+    pelt_.update(audio, std::max(drift_, blizzard_) * ramp(wind, w.y - 3.0f, w.y + 5.0f) * exposure_, ctx.listener, dt, 0.3f);
+    // Streaks upwind on the ground, each at its own gusts: they sweep past audibly.
+    const float wl = std::max(glm::length(vec2(env.windDirection.x, env.windDirection.z)), 1e-3f);
+    const vec2 up = -vec2(env.windDirection.x, env.windDirection.z) / wl;
+    for (int k = 0; k < 2; ++k) {
+        const float a = glm::radians(k ? streakAngle_ : -streakAngle_);
+        const vec2 d(up.x * std::cos(a) - up.y * std::sin(a), up.x * std::sin(a) + up.y * std::cos(a));
+        dvec3 pos = ctx.listener + dvec3(d.x, 0.0, d.y) * static_cast<double>(streakDistance_ / vs);
+        pos.y = std::max(ctx.listener.y - 1.4 / vs, static_cast<double>(ctx.generator->surfaceAt(pos.x, pos.z).height) + 0.2 / vs);
+        const float local = std::clamp(env.snowLoose, 0.0f, 1.0f) * ramp(windAt(pos), w.x, w.y) + 0.5f * blizzard_;
+        streaks_[k].update(audio, std::clamp(local, 0.0f, 1.0f) * exposure_, pos, dt, 0.35f);
+    }
+}
+
+std::string SnowDriftSounds::status() const {
+    if (drift_ < 0.01f && blizzard_ < 0.01f) return "kein Treiben";
+    return std::format("Treiben {:.2f}, Sturm {:.2f}, ausgesetzt {:.2f}", drift_, blizzard_, exposure_);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -295,6 +402,7 @@ void addWeatherSoundCauses(AudioSystem& audio) {
     const SoundBank& b = audio.bank();
     audio.addProvider(std::make_unique<WindSounds>(b, b.section("wind")));
     audio.addProvider(std::make_unique<RainSounds>(b, b.section("rain")));
+    audio.addProvider(std::make_unique<SnowDriftSounds>(b, b.section("snowDrift")));
     audio.addProvider(std::make_unique<ThunderSounds>(b, b.section("thunder")));
 }
 

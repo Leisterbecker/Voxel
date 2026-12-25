@@ -41,8 +41,9 @@ public:
     // Sound transmission loss in dB along the straight line a -> b (both level-0 voxels).
     float transmissionDb(const World& world, dvec3 a, dvec3 b) const;
 
-    // Advances the room probe around `listener` and smooths the result.
-    void probe(const World& world, dvec3 listener, float dt);
+    // Advances the room probe around `listener` and smooths the result. `snowCover` (0..1, D-W10): upward faces under
+    // the open sky absorb like snow (category `snowCategory`): the reverb gets shorter and duller (D-S8).
+    void probe(const World& world, dvec3 listener, float dt, float snowCover = 0.0f);
     const AcousticState& state() const { return state_; }
     const AcousticsSettings& settings() const { return s_; }
 
@@ -58,11 +59,13 @@ private:
         float distance = 0.0f; // meters
         float absorption = 1.0f;
         bool foliage = false;
+        bool snowy = false; // an upward face under the open sky (snow lies on it when there is snow cover)
     };
     const SoundBank& bank_;
     const MaterialRegistry& materials_;
     float voxelSize_;
     AcousticsSettings s_;
+    float snowAbsorption_ = 0.75f;
     std::vector<vec3> directions_;
     std::vector<RayResult> results_;
     int next_ = 0;

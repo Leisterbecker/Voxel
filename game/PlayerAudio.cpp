@@ -40,6 +40,7 @@ PlayerAudio::PlayerAudio(AudioSystem& audio, const MaterialRegistry& materials, 
     iceCrack_ = bank.find(p.value("iceCrack", "ice.crack"));
     iceBreak_ = bank.find(p.value("iceBreak", "ice.break"));
     snowCat_ = bank.categoryIndex(p.value("snowCategory", "snow"));
+    hailCat_ = bank.categoryIndex(p.value("hailCategory", "gravel"));
     snowMin_ = p.value("snowCoverMin", snowMin_);
     wetMin_ = p.value("wetnessMin", wetMin_);
 }
@@ -118,10 +119,11 @@ void PlayerAudio::update(const Transform& tr, const CharacterBody& body, const P
         if (groundCat != -2) return groundCat;
         groundCat = cat;
         const EnvironmentState& env = audio_.environment();
-        if (cat >= 0 && !wading && bank.category(cat).name != "water" && (env.snowCover >= snowMin_ || env.wetness >= wetMin_)) {
+        if (cat >= 0 && !wading && bank.category(cat).name != "water" && (env.snowCover >= snowMin_ || env.hailCover >= snowMin_ || env.wetness >= wetMin_)) {
             const Acoustics::Hit roof = audio_.acoustics().cast(world, feet + dvec3(0, 0.5 / voxelSize_, 0), dvec3(0, 1, 0), 60.0 / voxelSize_);
             if (!roof.hit) {
                 if (env.snowCover >= snowMin_ && snowCat_ >= 0) groundCat = snowCat_;
+                else if (env.hailCover >= snowMin_ && hailCat_ >= 0) groundCat = hailCat_; // hail stones crunch (D-S8)
                 else if (env.wetness >= wetMin_) wet = true;
             }
         }
@@ -134,6 +136,15 @@ void PlayerAudio::update(const Transform& tr, const CharacterBody& body, const P
         const int gc = ground();
         if (gc < 0) return;
         const AcousticCategory& c = bank.category(gc);
+        if (gc == snowCat_) {
+            // Snow by depth and cold (D-S8): a thin layer crunches bright, deep powder swallows the step (softer, lower),
+            // very cold snow squeaks (higher).
+            const EnvironmentState& env = audio_.environment();
+            const float deep = std::clamp((env.snowDepth - 0.05f) / 0.3f, 0.0f, 1.0f);
+            const float cold = std::clamp((-4.0f - env.temperature) / 8.0f, 0.0f, 1.0f);
+            gain *= 1.0f - 0.35f * deep + 0.15f * cold;
+            pitch *= (1.0f - 0.12f * deep) * (1.0f + 0.15f * cold);
+        }
         if (c.step != NO_EVENT) audio_.playOneShot(c.step, feet, gain, pitch, AudioSystem::SELF);
         if (wet && wetStep_ != NO_EVENT)
             audio_.playOneShot(wetStep_, feet, gain * std::min(1.0f, audio_.environment().wetness * 1.2f), pitch, AudioSystem::SELF);

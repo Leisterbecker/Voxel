@@ -87,7 +87,8 @@ dichten Wald). Mix im Audio-Thread: ~0,3 ms je 1/60 s bei 8–10 Stimmen plus Ha
 * **Wasser**: Eintauchen mit Tempo spritzt, Bewegung im Wasser erzeugt Schwimmzüge (Takt nach Tempo).
 * **Nasser und verschneiter Boden** (D-W5): Liegt der Boden frei unter dem Himmel (Strahl nach oben findet weder
   Dach noch Krone – dieselbe Regel wie die Niederschlagskarte des Bildes), kommt bei `wetness` ≥ 0,15 eine nasse
-  Schicht (`step.wet`, Pegel nach Nässe) dazu, bei `snowCover` ≥ 0,35 knirscht der Schritt im Schnee. Unter Bäumen
+  Schicht (`step.wet`, Pegel nach Nässe) dazu, bei `snowCover` ≥ 0,35 knirscht der Schritt im Schnee: hell bei dünner
+  Schicht, in tiefem Pulver leiser und tiefer, bei strengem Frost (unter −4 °C) höher (D-S8). Unter Bäumen
   und Dächern bleibt es trocken. F1 zeigt den Untergrund mit „(nass)“.
 * **Abbauen und Bauen**: `dig`/`place` der Kategorie des abgebauten bzw. gesetzten Materials, am Pinsel.
 
@@ -125,7 +126,8 @@ Schneedecke. Jeder neue Blitz des Himmels (`Sky::lightning()`, steigende Flanke)
   * *Gras*: Grasmenge aus den Pflanzenmetern der abwärts gerichteten Strahlen.
 * **Regen** (`RainSounds`): Strahlen fallen von oberhalb des Geländes (bzw. des Hörers) auf zufällige Punkte im
   Umkreis von 18 m. Getroffen wird, was der Regen wirklich trifft: Blätter, Wasser, Stein/Dach (`hard`), Holz,
-  sonst Boden. Je Oberflächenart läuft ein Loop am Schwerpunkt der Treffer, Pegel nach Anteil × Regenstärke. Ein
+  sonst Boden. Je Oberflächenart läuft ein Loop am Treffer nächst dem Schwerpunkt (0,5 m darüber, der Schwerpunkt selbst
+  läge auf Graten im Boden), Pegel nach Anteil × Regenstärke. Ein
   Dach über dem Hörer ist eine nahe, unverdeckte Quelle (Trommeln), Regen über einer Höhle liegt hinter Fels
   (verdeckt, außer Reichweite). Dazu fernes Rauschen nach Himmelsöffnung. Schnee fällt lautlos.
 * **Donner** (`ThunderSounds`): je Blitz um Entfernung / 343 m/s verzögert, aus der **Richtung** des Einschlags
@@ -140,6 +142,19 @@ Schneedecke. Jeder neue Blitz des Himmels (`Sky::lightning()`, steigende Flanke)
   unter −4 °C laufen Risse durch die Decke (`ice.boom`, fallende Töne von der Eisfläche). Unter den Füßen knackt dünnes
   Eis (`ice.crack`); trägt es nicht, splittert es beim Einbrechen und Waten (`ice.break`).
 * **Wetterdämpfung**: Nebel und Niederschlag verstärken die Luftdämpfung (Tiefpass über die Entfernung).
+* **Gedämpfte Schneewelt** (D-S8): Mit Schneedecke schlucken Oberseiten unter freiem Himmel in der Raumsonde wie
+  Schnee (Kategorie `snow`), der Hall wird kürzer und dumpfer (F1/Log: „Schnee in der Sonde“). Räumliche Quellen
+  verlieren über Schnee Pegel und Höhen mit der Entfernung (`sounds.json` → `snow`: 8 dB je 100 m ab 5 m), fallender
+  Schnee dämpft die Höhen stärker als Regen. Regen auf Schnee klingt leiser (`rain.onSnow`).
+* **Schneetreiben** (`SnowDriftSounds`, D-S8, Verursacher D-W34): Lockerer, trockener Schnee (`snowLoose`: einige cm
+  tief, unter 0 °C) zischt bei Wind ab der Schwelle des Bildes (`atmosphere.json` → `snowDrift.wind`, 8/15 m/s mit Böen)
+  knapp über dem Boden: ein Rauschen am Hörer, zwei Streifen windaufwärts mit den Böen an ihrem Ort, bei starken Böen
+  Körnchen auf der Kleidung. Fallender Schnee ab 6 m/s wird zum Schneesturm. Der Wind am Ort kommt aus dem Windfeld mit
+  Geländefaktor: Am Grat treibt es, im Lee bleibt es still. Unter Bäumen und Dächern leiser, in Höhlen nichts.
+* **Hagel** (D-S8): wie Regen, eigene Loops je Oberfläche (`rain.hail`): hart auf Stein/Blech/Eis, Klopfen auf Holz,
+  Klatschen im Laub, Plopp im Wasser, dumpf auf Boden und gedämpft auf Schnee. Verursacher: Hagel im Wetter (D-W35,
+  `AtmosphereState::hail`); liegen Körner (`hailCover`), knirschen Schritte unter freiem Himmel (Kategorie `gravel`).
+  Test: `--audio-test … --weather hail`.
 
 Die Wetterklänge (Wind, Regen je Oberfläche, Wellen, Donner) sind **prozedurale Platzhalter**, die beim Laden in
 der Ausgaberate erzeugt werden (`"clips": "synth:wind_bed"`, parallel, ~0,3 s). Sie liegen nicht als Dateien vor;
@@ -174,7 +189,6 @@ allen Quellen. Wann und wie oft ein Tier ruft, entscheidet allein sein Verhalten
 
 | Geräusch | Verursacher (fehlt) | Bedingungen / Wechselwirkung | Andockpunkt |
 |---|---|---|---|
-| Schnee, Hagel | Niederschlag als Schnee/Hagel | Schnee fällt still (gedämpfte Welt: stärkere Absorption), Hagel prasselt je Material | `RainSounds` erweitern |
 | Tropfen von Blättern nach dem Regen | Nässe (`wetness`) | nach dem Regen noch Tropfen unter Bäumen | Provider |
 | Wind in Höhleneingängen | Höhleneingänge (Welt, `worldgen`) | Pfeifen/Rauschen an engen Öffnungen zum Himmel | `WindSounds` |
 | Wasserfall (fallender Vorhang) | Wasserfälle als Geometrie (D27: bisher nur Stufen) | eigenes lautes Rauschen aus Fallhöhe und Abflussmenge | `WaterFlowSounds` erweitern |
@@ -216,7 +230,10 @@ eigene Körper) bleiben mittig; Schritte an den Füßen kommen damit von unten.
 ./build/voxelgame --settings small.json --audio-test 12 --pos 59.5,-118.3,1.7 --gait sneak \
     --audio-out cave.wav --audio-log cave.csv            # Tropfsteinhöhle
 ./build/voxelgame --settings small.json --audio-test 10 --pos 640,40,720 --move 0,0,1 --gait run --jump-every 2.5
-# Wetter: --weather clear|rain|storm|snow|… wie im Spiel
+# Wetter: --weather clear|rain|storm|snow|… wie im Spiel; --exec "set weather.<feld> <wert>" setzt Felder
+# Schneetreiben am Grat (Westwind) bzw. im Lee (ohne windDir):
+./build/voxelgame --settings small.json --audio-test 12 --pos -5950,1060,16480 --weather snow \
+    --exec "set weather.windSpeed 15; set weather.windDir 270" --audio-out drift.wav
 ./build/voxelgame --settings small.json --audio-test 25 --pos 842,80,335 --weather storm --audio-out storm.wav
 ./build/voxelgame --settings small.json --audio-test 6 --pos 283,80,-316 --weather storm   # Seeufer: Brandung
 # HRTF: feste Richtungen mit/ohne HRTF messen und prüfen (Exit-Code), Kreisfahrten als WAV zum Anhören
