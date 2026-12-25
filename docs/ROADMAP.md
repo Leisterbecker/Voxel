@@ -288,6 +288,13 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [ ] Große Ströme, Flussdeltas und Trichtermündungen
     - [x] Start an der Küste: 13 km bis zum Meer (seit D-G38), Mittelgebirge und Seen in der Nähe (D-G29)
 - [ ] Klimabiome mit eigener Vegetation (Wunsch des Nutzers)
+  - **Feste Vorgabe des Nutzers: in jedem Biom mehr Abwechslung** – jedes Hauptbiom bekommt mehrere Mikrobiome, eigene Pflanzen und wechselnde Landschaftsräume. Reihenfolge:
+    - [ ] Norden und Hochgebirge (D-G44): Gletscher, Tundra, Almen, Nordische Taiga, Bergwald, Berge
+    - [ ] Feuchte Subtropen, Küstenregenwald
+    - [ ] Ströme, Deltas, Mangroven, Salzwiesen, Moore, Auen, Ufer
+    - [ ] Badlands, Mesa, Kältewüste, Vulkanland
+    - [ ] Strand, Dünen, Savanne, Trockenwald, Regenwald; Wiese, Wald, Birkenwald, Taiga weiter ausbauen
+    - [ ] Hanglagen (Catena) und seltene Mikrobiome für alle Biome
   - [x] Krummholz, Tundra, Firn (D-G22)
   - [x] Steppe, Stein- und Salzwüste, Dünenmeere mit Verwehungen (D-G43)
   - [ ] Lebendige Wüste (Wunsch des Nutzers): Sandfahnen an den Kämmen, Wanderdünen (Sandstürme und Bodentreiben: D-W42)

@@ -40,6 +40,11 @@
         { "name": "mediterranean_rock", "mean": [12.5, 21, 1.5], "coldest": [3, 14, 2.5], "warmest": [19, 99, 2], "humidity": [0.95, 1.7, 0.3], "scale": 900, "swaps": { "badlands": "garrigue" } },
         { "name": "mediterranean", "mean": [12.5, 21, 1.5], "coldest": [3, 14, 2.5], "warmest": [19, 99, 2], "humidity": [0.6, 1.7, 0.15], "scale": 1800, "swaps": { "mountains": "garrigue", "snow": "garrigue", "meadow": "garrigue", "forest": "macchia_wood", "birch_forest": "macchia_wood", "taiga": "macchia_wood", "shore": "olive_shore", "floodplain": "olive_shore", "wetland": "olive_shore" } },
         { "name": "steppe", "mean": [-4, 99, 2], "humidity": [-1, 0.95, 0.15], "scale": 1800, "swaps": { "meadow": "steppe", "forest": "steppe", "birch_forest": "steppe" } },
+        { "name": "alpine_scree", "aboveSea": [1000, 99999, 150], "warmest": [-99, 6.3, 1], "scale": 350, "swaps": { "tundra": "alpine_scree" } },
+        { "name": "alpine_meadow", "aboveSea": [1000, 99999, 150], "warmest": [6.3, 14, 1], "scale": 350, "swaps": { "tundra": "alpine_meadow" } },
+        { "name": "polar_barrens", "warmest": [-99, 3.2, 1], "scale": 900, "swaps": { "tundra": "alpine_scree" } },
+        { "name": "mountain_forest", "aboveSea": [900, 99999, 150], "warmest": [9, 15.5, 1], "mean": [-4, 9, 1.5], "scale": 500, "swaps": { "taiga": "mountain_forest", "forest": "mountain_forest", "birch_forest": "mountain_forest", "meadow": "alpine_meadow" } },
+        { "name": "cold_taiga", "mean": [-60, 0.5, 1.5], "scale": 1500, "swaps": { "taiga": "cold_taiga", "forest": "cold_taiga", "birch_forest": "cold_taiga", "meadow": "cold_taiga" } },
         { "name": "hot_peaks", "mean": [14, 99, 1], "swaps": { "snow": "mountains" } }
       ]
     },
@@ -379,6 +384,14 @@
     "fjord": { "wall": [15, 430], "depth": [60, 260], "inlandKm": 26 },
     "islets": { "share": 0.13, "scale": 900, "height": 42 },
     "headlandScale": 2400, "stackCell": 85, "stackChance": 0.3, "duneHeight": [3, 11]
+  },
+  "coldLand": {
+    "//": "Kaltes Land (D-G44). glaciers: Talgletscher in rauen Hochgebirgen (ruggedness ohne..volle Dicke), wo der waermste Monat im Talboden unter warmest liegt [volles Eis, keins]; thickness und moraine in m, width = halbe Breite als Vielfaches des Talbodens; Spalten in Feldern (crevasseShare der Flaeche, eine je crevasseCell m). patterns: Muster im Frostboden, cell = Groesse der Vielecke m, width/depth der Raender m (depth < 0 = Wall), edge = Biom des Rands.",
+    "glaciers": { "thickness": 78, "width": 2.1, "warmest": [3.0, 8.0], "ruggedness": [0.42, 0.62], "moraine": 9, "biome": "glacier_tongue", "moraineBiome": "moraine", "crevasseBiome": "glacier_crevasse", "crevasseCell": 26, "crevasseShare": 0.35 },
+    "patterns": [
+      { "biome": "polygon_tundra", "edge": "polygon_trough", "cell": 17, "width": 1.5, "depth": 0.38 },
+      { "biome": "stone_rings", "edge": "stone_ring", "cell": 3.4, "width": 0.55, "depth": -0.14 }
+    ]
   },
   "dunes": {
     "//": "Duenenmeere heisser Wuesten (D-G43): share = Anteil der trockenen Gegend unter Sand, fieldKm = Groesse der Sandfelder, mean = ab diesem Jahresmittel (Grad), humidity = bis zu diesem Verhaeltnis Niederschlag / Trockengrenze; ridge, dune, ripple = [Wellenlaenge, Hoehe] m der grossen Ruecken, Duenen und Windrippel; windDeg = Richtung, in die der Wind weht; drift = Verwehung an Bauwerken von..bis m (Steinwueste gut die Haelfte)",
