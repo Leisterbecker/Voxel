@@ -655,5 +655,7 @@ Sonnenstrahlen endeten an der gröbsten Voxelebene (Standard rund 1,6 km). Bei t
   Voxeltreffer. Beleuchtet wird wie im Hauptbild (`mirrorInstance`), ohne Laterne und eigene Verdeckung; ein Schattenstrahl nur für getroffene Pixel.
 * **Eigener Körper**: In dritter Person spiegelt sich die ganze Figur. In der Ich-Ansicht fehlt der Kopf auch im Wasser; das Spiegelbild liegt
   dort genau unter dem Betrachter und ist kaum zu sehen.
+* **Kosten** (lavapipe, 640×360, Trogsee, 12 Test-Tiere, abwechselnd 4 × 4 Bilder): Pass 82 ms ohne und mit Tieren (± 10 ms). **Auf echter GPU
+  nicht gemessen.**
 * Test: `instances demo 6 <höhe>` stellt Test-Tiere auf eine Welthöhe in m statt auf den Boden, z. B. auf den Trogsee (542,5 m bei `--pos -42500,543,-32500`).
 * Grenzen: Tiere werden nur bis 60 m gezeichnet, also auch nur so weit gespiegelt. Wasser in Höhlen spiegelt sie nicht (eigener Weg, D-H14).
