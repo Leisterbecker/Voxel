@@ -2337,9 +2337,11 @@ void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, en
     const double toV = 1.0 / voxelSize_;
     const float dt = ctx.dt;
     Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 1000.0)));
-    const bool soarAction = a.type == ActionType::Wander && a.gait == Gait::Fly;
+    const bool hoverAction = a.type == ActionType::Wander && a.gait == Gait::Fly && a.hover.y > 0; // kestrel (D-C39)
+    const bool soarAction = a.type == ActionType::Wander && a.gait == Gait::Fly && !hoverAction;
     if (!soarAction || m.mode != Motion::Mode::Air) m.soaring = false;
-    if (!loaded(ctx, tr.position) && !m.soaring && m.ascent == 0) return;
+    if (!hoverAction || m.mode != Motion::Mode::Air) m.hovering = false;
+    if (!loaded(ctx, tr.position) && !m.soaring && !hoverAction && m.ascent == 0 && !(m.moving && m.mode == Motion::Mode::Air)) return; // flights need no voxels
     if (c.age == Age::Baby && sp.ageDef(Age::Baby).nest) { // chicks in the nest on the ground: duck, watch, beg
         if (a.type == ActionType::Alert) tr.yaw = turnTowards(tr.yaw, yawOf(flat(per.threatPos - tr.position)), 1.5f * dt);
         return;
@@ -2430,6 +2432,10 @@ void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, en
     // to a perch, swooping onto prey (hunt) or fleeing.
     if (soarAction) {
         soar(reg, ctx, e);
+        return;
+    }
+    if (hoverAction) {
+        hoverFlight(reg, ctx, e);
         return;
     }
     // Song flight; another action (but flight from danger) first lets the lark come down the usual way.
@@ -2743,6 +2749,97 @@ void CreatureSystem::soar(entt::registry& reg, const CreatureContext& ctx, entt:
         climbTo(entryAt(nearest));
     } else b.pauseIn = 2.0f; // crowns above: wait (or another action takes it to a perch)
     return;
+}
+
+// Rüttelflug (kestrel, D-C39): the bird picks a spot over open ground within its home range, flies there and hangs
+// still in the air at `hover` m, head steady, wings fluttering fast, body tilted up; after a few seconds it either
+// drops a few metres and hovers again (it saw something) or moves on to the next spot. Prey seen from up there starts
+// the hunt action, whose swoop leaves the hover like the buzzard's leaves the thermal.
+void CreatureSystem::hoverFlight(entt::registry& reg, const CreatureContext& ctx, entt::entity e) {
+    const auto& c = reg.get<Creature>(e);
+    const SpeciesDef& sp = cfg_.species[c.species];
+    auto& tr = reg.get<Transform>(e);
+    auto& m = reg.get<Motion>(e);
+    auto& b = reg.get<Brain>(e);
+    auto& an = reg.get<CreatureAnim>(e).state;
+    const ActionDef& a = sp.actions[b.action];
+    const double toV = 1.0 / voxelSize_;
+    const float dt = ctx.dt;
+    auto groundAt = [&](dvec3 p) {
+        double g = ctx.generator->surfaceAt(p.x, p.z).height;
+        if (loaded(ctx, p)) groundBelow(ctx, dvec3(p.x, g + 3.0 * toV, p.z), 8.0 * toV, g);
+        return g;
+    };
+    if (m.mode == Motion::Mode::Air && m.hovering) {
+        const float t = static_cast<float>(ctx.time) + static_cast<float>(c.seed % 13);
+        // Hanging in the wind: a few centimetres of drift, the head stays where it is.
+        const dvec3 at = m.circle + dvec3(0.12 * std::sin(t * 0.9), 0, 0.12 * std::cos(t * 0.7)) * toV;
+        tr.position = dvec3(at.x, m.circle.y + (m.circleAlt + 0.1f * std::sin(t * 1.7f)) * toV, at.z);
+        tr.yaw = turnTowards(tr.yaw, m.circleAngle, 1.5f * dt); // into the wind
+        an.bodyPitch = 0.55f;
+        m.hoverLeft -= dt;
+        if (m.hoverLeft <= 0) {
+            Rng hr(hashCombine(c.seed, static_cast<u64>(ctx.time * 10.0)));
+            if (m.circleAlt > a.hover.x * 0.5f + 2.0f && hr.chance(0.35f)) { // something below: down a step and look again
+                m.circleAlt = std::max(a.hover.x * 0.4f, m.circleAlt - hr.range(2.5f, 5.0f));
+                m.hoverLeft = hr.range(3.0f, 8.0f);
+                ++hoverDrops_;
+            } else {
+                m.hovering = false; // on to the next spot
+                m.hoverLeft = 0.0f;
+            }
+        }
+        return;
+    }
+    if (m.mode == Motion::Mode::Air && m.moving) return; // still on the way (the segment moves it)
+    if (b.pauseIn > 0) {
+        b.pauseIn -= dt;
+        return;
+    }
+    if (m.mode == Motion::Mode::Air && m.hoverLeft < 0) { // arrived at the spot: hover
+        m.hovering = true;
+        m.hoverLeft = Rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 7.0))).range(4.0f, 12.0f);
+        ++hoverSpots_;
+        playSound(reg, e, "call");
+        return;
+    }
+    // The next spot: over open ground (no crown or roof up to above the hover height), not over water.
+    Rng hr(hashCombine(c.seed, static_cast<u64>(ctx.time * 13.0)));
+    const dvec3 start = tr.position + dvec3(0, (m.mode == Motion::Mode::Air ? 0.0 : 0.6) * toV, 0);
+    for (int i = 0; i < 12; ++i) {
+        // Near the last spot first (it works a field), always within the home range.
+        const double ang = hr.uniform() * 2 * PI, r = hr.range(10.0f, i < 6 ? 30.0f : std::max(14.0f, sp.homeRadius)) * toV;
+        const dvec3 base = (i < 6 ? tr.position : c.home) + dvec3(std::cos(ang) * r, 0, std::sin(ang) * r);
+        if (glm::length(flat(base - c.home)) * voxelSize_ > sp.homeRadius) continue;
+        const auto cl = ctx.generator->climateAt(base.x, base.z);
+        if (cl.water > cl.height + 0.1f * static_cast<float>(toV)) continue;
+        const double g = groundAt(base);
+        const float h = hr.range(a.hover.x, a.hover.y);
+        const dvec3 spot(base.x, g + h * toV, base.z);
+        bool open = true;
+        if (loaded(ctx, base))
+            for (double y = 1.0; y < h + 2.0 && open; y += 1.0) open = !ctx.materials->isSolid(ctx.world->voxel(floorToVoxel(dvec3(base.x, g + y * toV, base.z))));
+        if (!open || !pathClear(ctx, start, spot)) continue;
+        m.circle = dvec3(base.x, g, base.z);
+        m.circleAlt = h;
+        m.circleAngle = hr.uniform() * 2 * static_cast<float>(PI);
+        m.hoverLeft = -1.0f; // hover on arrival
+        m.mode = Motion::Mode::Air;
+        m.landing = Motion::Mode::Air;
+        beginSegment(m, tr.position, spot, static_cast<float>(glm::length(spot - tr.position) * voxelSize_ / (sp.speed(Gait::Fly) * 0.7f) + 0.5), 0.0f);
+        playSound(reg, e, "flap");
+        return;
+    }
+    // Under or in a crown: straight up through the leaves until 2 m above the last solid voxel (like the stork, D-C36).
+    double top = -1.0;
+    for (double y = 0.5; y < 35.0; y += 0.5)
+        if (ctx.materials->isSolid(ctx.world->voxel(floorToVoxel(tr.position + dvec3(0, y * toV, 0))))) top = y;
+    const dvec3 above = tr.position + dvec3(0, (top < 0 ? 4.0 : top + 2.0) * toV, 0);
+    m.mode = Motion::Mode::Air;
+    m.landing = Motion::Mode::Air;
+    m.hoverLeft = 0.0f;
+    beginSegment(m, tr.position, above, static_cast<float>(glm::length(above - tr.position) * voxelSize_ / 3.0 + 0.5), 0.0f);
+    b.pauseIn = 0.3f;
 }
 
 // ---------------------------------------------------------------------------------------------------------------

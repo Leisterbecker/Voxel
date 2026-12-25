@@ -119,6 +119,12 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 nightLook;  // x: brightness of the Milky Way, y: starlight on the ground, z: what the moonlight leaves of faint stars 0..1
     vec4 meteorFrom; // shooting star: xyz: direction where it lights up, w: way of its head 0..1, up to 2: its train fades
     vec4 meteorTo;   // xyz: direction where it ends, w: brightness (0 = none)
+    // Sandstorms (D-W42), see sandstorm.glsl.
+    vec4 dust;       // x: m the front is past the camera (< 0: still ahead), yz: direction it moves in (x/z), w: strength (0 = none)
+    vec4 dustShape;  // x: height (m), y: extinction at the ground (1/m), z: extinction above, w: altitude of the ground (m)
+    vec4 dustBody;   // x: length (m), y: share of the dust behind the storm, z: m the camera is beside its middle, w: width (m)
+    vec4 dustColor;  // rgb: single scattering color, w: loose sand for the streaks on the ground 0..
+    vec4 dustHere;   // x: optical depth straight up from the camera, y: time (s), z: speed (m/s), w: scale height at the ground (m)
 } A;
 const int FRONT_SIZE = 64; // FrontProfile::SIZE
 const int PHENO_BANDS = 8; // PhenologyProfile::SIZE
@@ -478,14 +484,15 @@ vec4 cirrusLayer(vec3 rd, vec3 camWorld) {
 }
 
 // Transmittance of the main light through the cloud layer at a world point (moving cloud shadows).
+float dustShadow(vec3 worldMeters);
 float cloudShadow(vec3 worldMeters) {
     vec3 L = U.sunDir.xyz;
-    float cloudAlt = cloudPlane();
-    if (worldMeters.y >= cloudAlt || A.frontAxis.w <= 0.001) return 1.0;
+    float cloudAlt = cloudPlane(), dust = dustShadow(worldMeters); // sandstorm (D-W42)
+    if (worldMeters.y >= cloudAlt || A.frontAxis.w <= 0.001) return dust;
     vec2 xz = worldMeters.xz + L.xz / max(L.y, 0.08) * (cloudAlt - worldMeters.y);
     // Same coverage as the volumetric clouds (D-W12), so shadows match the clouds in the sky.
     float d = cloudDensity(xz, 3, A.cloudMapParams.x > 0.5 ? 1.5 : 0.0);
-    return exp(-d * A.clouds.w / 300.0);
+    return exp(-d * A.clouds.w / 300.0) * dust;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -840,6 +847,7 @@ bool chasmSeesSky(vec3 rd, bool secondary) {
 
 // Sky radiance. `sunDisk` = 0 leaves out the sun disc, moon and stars (indirect rays sample the sun separately)
 // and uses cheaper clouds.
+vec3 dustSky(vec3 sky, vec3 rd);
 vec3 skyColor(vec3 rd, float sunDisk) {
     if (!chasmSeesSky(rd, sunDisk == 0.0)) return chasmGlow() * (sunDisk == 0.0 ? 1.0 : 0.25);
     vec3 col = skyViewRadiance(rd) + A.airglow.rgb;
@@ -869,6 +877,7 @@ vec3 skyColor(vec3 rd, float sunDisk) {
     if (A.optics.z > 0.0 && rd.y > -0.02) col += U.sunColor.rgb * haloPhase(rd, U.sunDir.xyz, 1.0) * (A.optics.z * 0.2 * cloudShadow(camW));
     // The bolt is below the cloud base: in front of the clouds.
     if (sunDisk > 0.0) col += lightningBolt(rd, camW);
+    else if (A.dustHere.x > 1e-3) col = dustSky(col, rd); // the composite does it for the picture itself
     return col;
 }
 
@@ -1078,6 +1087,7 @@ vec3 applyRainbow(vec3 col, vec3 rd, float t1, ivec2 px) {
     return col + U.sunColor.rgb * bow * (lit * A.optics.x);
 }
 
+#include "sandstorm.glsl"
 #include "chasm.glsl"
 
 // Analytic haze + fog between distances t0 and t1 (meters) along rd: color behind * transmittance + in-scatter.

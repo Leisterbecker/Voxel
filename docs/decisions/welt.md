@@ -1029,5 +1029,5 @@ Daten in `worldgen.json` → `shrines`):
 - Bestände warmer Biome zählen nur, wo es warm ist, sonst müsste auch der Wald am Start nach Urwaldriesen fragen.
 - **Höhleneingänge** unter Baumwurzeln tragen den Baum des Bioms (`rootTree`: Affenbrotbaum, Ölbaum, Banyan); im Dünenmeer gibt es keine Eingänge.
 - Elf Landschaftsräume, u. a. Salzebene, Felswüste, Federgrasebene, Bambusland, Farnhochland. Szene `scenes/tropics.json`.
-- Offen (Wunsch des Nutzers): Sandfahnen und Bodentreiben bei Wind, Sandsturm als Wetterlage, Wanderdünen (Dünenphase rückt mit der Spielzeit in
+- Sandstürme und Sandschlieren am Boden bringt das Wetter (D-W42); offen (Wunsch des Nutzers): Sandfahnen an den Kämmen, Wanderdünen (Dünenphase rückt mit der Spielzeit in
   Schritten unter einem Voxel in Windrichtung, Kacheln werden im Hintergrund nachgezogen).

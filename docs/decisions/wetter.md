@@ -802,3 +802,22 @@ Die Sterne waren gleichmäßig verstreut, der Mond jede Nacht fast voll, und dur
 - **Geprüft** (lavapipe): Meer und Turmwiese um Mitternacht bei Neumond, Sichel und Vollmond; Mondkalender und Sternschnuppen über 200 Nächte
   gerechnet; `dorf`, `turm`, `abend`, Meer am Tag gegen `main` gleich; Validierung ohne Meldungen. Kosten bei Nacht 500 → 518 ms je Bild (640 × 360,
   halbes Bild Wasser, auf der CPU). Auf echter GPU offen.
+
+## D-W42 – Sandstürme in trockenen Gegenden
+Die Badlands hatten Hitze und Staubwirbel, aber keinen eigenen Sturm.
+- **Ablauf** (`engine/world/SandStorm.*`): Die Wand entsteht 4,5 km windaufwärts und kommt mit 18 m/s, man sieht sie also gut vier Minuten. Rund
+  zweieinhalb Minuten steht man im dichten Staub, danach sinkt der Rest in einigen Minuten ab. Alles in echter Zeit, auch wenn die Spielzeit schneller läuft.
+- **Wo**: Niederschlag geteilt durch die Trockengrenze (20 T + 200 mm, wie bei den Klimazonen D-G42) unter 0,85, voll ab 0,4; dazu Wärme, trockener und
+  loser Boden (`Game::dustSoil`, zwölf Stellen im Umkreis). Im Startgebiet liegt der Wert bei 2,6, dort kommt nie einer. In den Badlands im Sommer etwa alle vier
+  Tage, bei windigem Wetter alle zwei bis drei, meist nachmittags. Nur mit laufender Wettersimulation, nicht in Skripten.
+- **Der Sturm bringt seinen Wind mit** (`WeatherController::setSandStorm`): Böen schon kurz vor der Wand, 17 m/s darin. Ton, Pflanzen und Teilchen folgen von selbst.
+- **Die Wand** (`shaders/sandwall.glsl`): 32 Schritte durch eine Schicht von 750 m Höhe mit rollenden Quellen, die an der Front hängen. Vorn ist
+  der Staub am dichtesten, am Boden am undurchsichtigsten. Dicker Staub wird dunkler und röter, weil jede Streuung Blau und Grün schluckt.
+- **Licht** (`shaders/sandstorm.glsl`): `cloudShadow` enthält den Schatten des Staubs, `skyColor` für alle Nebenstrahlen den trüben Himmel. Wer Sonnenlicht
+  mit `cloudShadow` malt, bekommt beides ohne Zutun. Unter Dächern und in Höhlen bleibt die Luft klarer (Niederschlagskarte).
+- **Dunst zählt nur bis zum Staub**: sonst läge der blaue Dunst der ganzen Strecke auf der nahen Wand.
+- **Sandschlieren** laufen bei starkem Wind auch ohne Sturm über trockenen Boden (`groundDriftCover`, gemeinsam mit dem Schneetreiben D-W34).
+- Befehl `sandstorm [entfernung_m [hold]] | end`, Variablen `sandstorm.strength|perDay|drift`, Parameter `weather.json` → `sandstorm`.
+- **Geprüft** (lavapipe): Badlands bei x = 44000, z = 418000: Wand von fern bis nah, in Bewegung über den Spieler hinweg, mittendrin, unter einem Felsdach, danach,
+  Schlieren; Häufigkeit über 400 Tage gerechnet (Start, Savanne und Winter: keiner). `dorf`, `turm`, `abend`, Meer gegen `main` gleich, Validierung ohne Meldungen.
+  Kosten nur während eines Sturms: Wand im Bild 782 → 908 ms, mittendrin 994 ms je Bild (800 × 450, auf der CPU). Auf echter GPU offen.

@@ -119,7 +119,7 @@ struct FrameUniforms {
     vec4 chasm;          // chasm near the camera (chasm.glsl, D-H11): xyz: centre of its rim relative to the camera (m),
                          // w: radius (m, 0 = none)
     vec4 chasmAir;       // x: density of the wisps in it (1/m), y: its depth (m)
-    vec4 farInfo{0.0f};  // land beyond the voxels (D-R27): x: 1 = drawn, y: its highest point (m above world zero), z: mirror image in water (D-R28)
+    vec4 farInfo{0.0f};  // land beyond the voxels (D-R27): x: 1 = drawn, y: its highest point (m above world zero), z: mirror image in water (D-R28), w: 1 = it shades the voxels (D-R30)
     vec4 farRings[FarField::RINGS]; // xy: corner relative to the render origin (m), z: spacing (m), w: 1 = there
     vec4 waveInfo{0.0f};       // wind on open water (D-W40, waves.glsl): xy: point (0, 0) of the fetch map relative to the render origin (m), z: points per m, w: strength (0 = calm)
     vec4 waveLook{0.0f};       // x: strength of the foam, yz: wind of the first and of the most whitecaps (m/s)
@@ -199,6 +199,7 @@ public:
     float snowShadowRange = 4.0f; // m the sun shadow rays test against the snow relief (D-R7), 0 = off
     // Water in motion (D-R10, shaders/waterfx.glsl): curtain streaks, foam, mist at the foot of waterfalls.
     float fallSpeed = 4.0f, foamRate = 3.0f, mistDensity = 0.35f;
+    bool farShadows = true;   // mountains beyond the voxels shade the land around the observer (D-R30)
     float waterMirror = 1.0f; // open water mirrors the land, not only the sky (D-R28), 0 = off
     float caustics = 1.0f; // sunlight focused by the waves on what lies under water (D-R20), 0 = off
     struct Waterfall {

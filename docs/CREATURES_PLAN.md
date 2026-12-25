@@ -112,7 +112,7 @@ selten Beute. *Technik:* Weltveränderung (Hügel), Tier nur beim Aufwerfen kurz
 *Varianten:* **stark variabel** (fast weiß bis dunkelbraun) – ideal für Varianten. *Technik:* Kreisflug (neuer Flugmodus),
 Ansitz auf Hochpunkten, Sturzflug wie Kauz.
 
-**Turmfalke** – Rüttelflug über Wiesen, nistet an Kirchtürmen/Ruinen (POI). *Varianten:* Männchen grauer Kopf.
+**Turmfalke** ✅ (D-C39) – Rüttelflug über Wiesen, nistet an Kirchtürmen/Ruinen (POI). *Varianten:* Männchen grauer Kopf.
 *Technik:* Rüttelflug (Schweben auf der Stelle).
 
 **Rabenkrähe** – Gruppen auf Feldern, schlau, misstrauisch gegenüber dem Spieler (merkt sich Nähe), hasst Greife, frisst

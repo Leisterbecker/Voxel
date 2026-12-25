@@ -352,6 +352,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             a.travel = ja.value("travel", false);
             a.nest = ja.value("nest", false);
             a.ascend = readVec2(ja, "ascend", a.ascend);
+            a.hover = readVec2(ja, "hover", a.hover);
             for (const auto& jc : ja.value("considerations", nlohmann::json::array())) {
                 const Input in = static_cast<Input>(indexOf(INPUT_NAMES, jc.at(0).get<std::string>(), "Eingabe"));
                 Curve curve;
