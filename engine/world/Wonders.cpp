@@ -265,6 +265,13 @@ MaterialId court(vec3 p, float t, bool gate, const Wonder& w, const WonderStyle&
 }
 } // namespace
 
+HandStyle loadHandStyle(const nlohmann::json& s, const MaterialRegistry& mats) {
+    auto id = [&](const char* n) { return mats.id(s.at(n).get<std::string>()); };
+    auto flower = [&](size_t i) { return mats.id(s.at("flowers").at(i).get<std::string>()); };
+    return {id("stone"), id("dark"), id("vein"), id("nail"), id("moss"), id("ring"), id("rune"), id("paving"), id("soil"), id("turf"), id("water"), id("fern"), id("fernDark"),
+            {flower(0), flower(1), flower(2)}, id("bark"), id("leaf"), id("leafLight"), id("leafDark"), id("fruit"), id("vine"), id("vineLeaf"), id("vineLeafLight"), id("light"), s.value("weight", 1.0f)};
+}
+
 void WorldGenerator::loadWonders(const nlohmann::json& j) {
     WonderSettings& w = wonders_;
     const float v = 1.0f / voxelSize_;
@@ -308,7 +315,17 @@ void WorldGenerator::loadWonders(const nlohmann::json& j) {
         for (const auto& n : h.at("names")[1]) w.lake.second.push_back(n.get<std::string>());
         if (w.lake.styles.empty() || w.lake.first.empty() || w.lake.second.empty()) throw std::runtime_error("caves.json wonders.mirrorLake: styles or names missing");
     }
-    if (w.cell < 4.0 * (std::max({w.length.y, w.root.radius.y, w.lake.radius.y}) + 500.0)) throw std::runtime_error("caves.json wonders: cellSize too small");
+    if (const auto it = j.find("titanHand"); it != j.end()) { // D-H20
+        const auto& h = *it;
+        auto range = [&](const char* n) { return vec2(h.at(n)[0].get<float>(), h.at(n)[1].get<float>()) * v; };
+        w.hand.share = h.at("share").get<float>(), w.hand.label = h.value("label", "Titanenhand");
+        w.hand.depth = range("depth"), w.hand.radius = range("radius"), w.hand.height = range("height");
+        for (const auto& s : h.at("styles")) w.hand.styles.push_back(loadHandStyle(s, mats_));
+        for (const auto& n : h.at("names")[0]) w.hand.first.push_back(n.get<std::string>());
+        for (const auto& n : h.at("names")[1]) w.hand.second.push_back(n.get<std::string>());
+        if (w.hand.styles.empty() || w.hand.first.empty() || w.hand.second.empty()) throw std::runtime_error("caves.json wonders.titanHand: styles or names missing");
+    }
+    if (w.cell < 4.0 * (std::max({w.length.y, w.root.radius.y, w.lake.radius.y, w.hand.radius.y}) + 500.0)) throw std::runtime_error("caves.json wonders: cellSize too small");
 }
 
 std::vector<std::pair<std::string, std::string>> WorldGenerator::wonderKinds() const {
@@ -316,6 +333,7 @@ std::vector<std::pair<std::string, std::string>> WorldGenerator::wonderKinds() c
     std::vector<std::pair<std::string, std::string>> out{{"dwarf_bridge", wonders_.label}};
     if (wonders_.root.share > 0.0f) out.push_back({"root_heart", wonders_.root.label});
     if (wonders_.lake.share > 0.0f) out.push_back({"mirror_lake", wonders_.lake.label});
+    if (wonders_.hand.share > 0.0f) out.push_back({"titan_hand", wonders_.hand.label});
     return out;
 }
 
@@ -431,6 +449,50 @@ std::unique_ptr<WorldGenerator::WonderSite> WorldGenerator::buildMirrorLake(i64 
     return nullptr;
 }
 
+// Titan's hand (D-H20) in a cell without any of the others.
+std::unique_ptr<WorldGenerator::WonderSite> WorldGenerator::buildTitanHand(i64 cx, i64 cz) const {
+    const auto& set = wonders_.hand;
+    Rng rng(hash3(cx, 0x3A, cz, static_cast<u64>(seed_) ^ 0x3174ull));
+    if (!rng.chance(set.share)) return nullptr;
+    for (int attempt = 0; attempt < 40; ++attempt) {
+        auto site = std::make_unique<WonderSite>();
+        Wonder& w = site->wonder;
+        CaveForm& f = site->form;
+        w.kind = Wonder::Kind::TitanHand, w.seed = rng.next() >> 8;
+        const dvec2 at = glm::floor((dvec2(static_cast<double>(cx), static_cast<double>(cz)) + dvec2(rng.range(0.25f, 0.75f), rng.range(0.25f, 0.75f))) * wonders_.cell);
+        w.along = rng.chance(0.5f) ? vec2(1, 0) : vec2(0, 1);
+        f.type = CaveForm::Type::RootHall, f.label = &set.label, f.wonder = true;
+        f.a = std::floor(rng.range(set.radius.x, set.radius.y)), f.h = std::floor(rng.range(set.height.x, set.height.y));
+        const float depth = rng.range(set.depth.x, set.depth.y);
+        w.origin = f.origin = dvec3(at.x, 4.0 * std::floor((compose(sampleRaw(at.x, at.y), at.x, at.y, false).rawHeight - depth) / 4.0), at.y);
+        f.dir = w.along;
+        for (float& k : f.k) k = rng.uniform();
+        f.seed = rng.next() >> 8;
+        const double end = f.a + 150.0, far = 1.12 * f.a;
+        const dvec3 dir(w.along.x, 0.0, w.along.y);
+        f.port = w.origin + dir * end + dvec3(0, 5, 0), f.to = w.origin - dir * end + dvec3(0, 5, 0);
+        const dvec3 reach(w.along.x > 0 ? end + 60.0 : far, 0.0, w.along.x > 0 ? far : end + 60.0);
+        w.lo = f.lo = w.origin - reach - dvec3(0, 45, 0), w.hi = f.hi = w.origin + reach + dvec3(0, f.h + 50.0f, 0);
+        int biome = 0;
+        if (!wonderGround(w, biome) || (pools_.enabled && pools_.frozen[static_cast<size_t>(biome)] != 0)) continue; // no garden in the ice
+        if (!(f.sky = pickSky(biome, rng))) continue; // light for the garden
+        float total = 0.0f;
+        for (const HandStyle& s : set.styles) total += s.weight;
+        float roll = hashToFloat(hash3(cx, 0x3B, cz, static_cast<u64>(seed_))) * total;
+        for (size_t i = 0; i < set.styles.size(); ++i) {
+            w.style = static_cast<int>(i);
+            if ((roll -= set.styles[i].weight) < 0.0f) break;
+        }
+        auto part = [&](const std::vector<std::string>& v) { return v[std::min(static_cast<size_t>(rng.uniform() * static_cast<float>(v.size())), v.size() - 1)]; };
+        const std::string a = part(set.first);
+        w.label = set.label + " " + a + part(set.second);
+        w.form = &f;
+        layTitanHand(w, f);
+        return site;
+    }
+    return nullptr;
+}
+
 // The wonder of a cell, null = none. Asks for nothing that asks for forms: those make room for it.
 const Wonder* WorldGenerator::wonderOf(i64 cx, i64 cz) const {
     const u64 key = hash3(cx, 0x36, cz, 0x3171);
@@ -442,7 +504,9 @@ const Wonder* WorldGenerator::wonderOf(i64 cx, i64 cz) const {
         Rng rng(hash3(cx, 0x37, cz, static_cast<u64>(seed_) ^ 0x3170ull));
         if (!rng.chance(wonders_.chance)) {
             auto heart = buildRootHeart(cx, cz);
-            return heart ? std::move(heart) : buildMirrorLake(cx, cz);
+            if (heart) return heart;
+            auto lake = buildMirrorLake(cx, cz);
+            return lake ? std::move(lake) : buildTitanHand(cx, cz);
         }
         for (int attempt = 0; attempt < 14; ++attempt) {
             auto site = std::make_unique<WonderSite>();
@@ -547,7 +611,7 @@ std::string WorldGenerator::wonderLabelAt(dvec3 p) const {
     wondersNear(p, p, near);
     for (const Wonder* w : near) {
         const vec3 q = w->local(p);
-        if (w->kind != Wonder::Kind::Bridge) { // both halls have the same outline
+        if (w->kind != Wonder::Kind::Bridge) { // all the halls have the same outline
             if (rootHeartInside(*w, q)) return w->label;
             continue;
         }
@@ -570,6 +634,10 @@ void WorldGenerator::drawWonders(MaterialId* ws, int level, i64vec3 origin) cons
         }
         if (w->kind == Wonder::Kind::MirrorLake) {
             drawMirrorLake(ws, level, origin, *w, wonders_.lake.styles[static_cast<size_t>(w->style)], mats_);
+            continue;
+        }
+        if (w->kind == Wonder::Kind::TitanHand) {
+            drawTitanHand(ws, level, origin, *w, wonders_.hand.styles[static_cast<size_t>(w->style)], mats_);
             continue;
         }
         const WonderStyle& m = wonders_.styles[static_cast<size_t>(w->style)];

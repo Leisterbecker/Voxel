@@ -21,6 +21,7 @@
 namespace vox {
 
 namespace {
+thread_local bool tlShapingSea = false; // shapeSea asks for the character of the bed it shapes (D-U18)
 float smooth01(float a, float b, float x) {
     const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f);
     return t * t * (3.0f - 2.0f * t);
@@ -368,6 +369,7 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
     }
     loadWaterMedia(uw);
     loadUnderwaterShrines(uw);
+    loadBlueHoles(uw.contains("sea") ? uw["sea"] : nlohmann::json::object()); // D-U18 (after the sea characters)
 }
 
 // --- Shape (D-U2) ------------------------------------------------------------------------------------------------------
@@ -422,6 +424,8 @@ int WorldGenerator::seaCharacter(double x, double z, float slope, float depth, f
     const UnderwaterDef& d = uw_;
     if (d.sea.empty()) return -1;
     if (inside) *inside = 1.0f;
+    if (!tlShapingSea && d.blueHoles.enabled) // inside the shaft of a blue hole (D-U18)
+        if (const int h = blueHoleCharacter(x, z); h >= 0) return h;
     // Weights by water temperature (D-U7): cool characters fade out towards the tropics, warm ones in. Characters
     // outside their window get weight 0 and take no share of the noise range.
     const float t = seaTemperature(x, z);
@@ -478,7 +482,9 @@ float WorldGenerator::shapeSea(float h, double x, double z) const {
     const float depth = seaLevel_ - h;
     if (depth <= d.keepTop || d.sea.empty()) return h;
     float inside = 1.0f;
+    tlShapingSea = true; // the bed around a blue hole keeps its own character's relief up to the brink (D-U18)
     const int ci = seaCharacter(x, z, 0.0f, depth, &inside);
+    tlShapingSea = false;
     const UnderwaterDef::Character& c = d.sea[ci];
     const float room = depth - d.keepTop; // never up into the untouched top of the water
     float add = 0.0f;
@@ -691,7 +697,10 @@ float WorldGenerator::shapeSea(float h, double x, double z) const {
         }
         add = std::max(add, depth - at + small);
     }
-    return h + std::min(add, room);
+    h += std::min(add, room);
+    // Blue holes (D-U18): rim, funnel and shaft cut into the shaped bed.
+    if (uw_.blueHoles.enabled) h = seaLevel_ - blueHoleDepth(x, z, seaLevel_ - h);
+    return h;
 }
 
 // Reef systems of warm seas (D-U16). Barrier reefs: a reef line at a distance from the coast (the coast distance of the
