@@ -1182,6 +1182,7 @@ private:
     const Wonder* wonderOf(i64 cellX, i64 cellZ) const;
     std::unique_ptr<WonderSite> buildRootHeart(i64 cellX, i64 cellZ) const;
     std::unique_ptr<WonderSite> buildMirrorLake(i64 cellX, i64 cellZ) const;
+    std::unique_ptr<WonderSite> buildTitanHand(i64 cellX, i64 cellZ) const;
     bool wonderGround(const Wonder& w, int& biome) const;
     void wondersNear(dvec3 lo, dvec3 hi, std::vector<const Wonder*>& out) const;
     void drawWonders(MaterialId* ws, int level, i64vec3 origin) const;
