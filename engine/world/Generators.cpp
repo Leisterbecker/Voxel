@@ -62,12 +62,6 @@ void roots(ModelBuilder& b, Rng& rng, float trunkR, MaterialId m) {
 // Irregular trunk: the radius swells and narrows along the height (bulges), the cross-section has slow ridges
 // that twist upwards (furrows, buttresses), and the base flares into root buttresses. `gnarl` 0..1 scales all of
 // it; `barkDark` (optional) marks the furrows.
-struct TrunkStyle {
-    float gnarl = 0.3f;
-    float flare = 0.5f;   // extra radius at the base (times r0), in lobes
-    MaterialId barkDark = AIR;
-};
-
 void gnarledTrunk(ModelBuilder& b, const std::vector<vec3>& pts, float r0, float r1, MaterialId bark, u64 seed,
                   const TrunkStyle& ts) {
     vec3 lo(1e9f), hi(-1e9f);
@@ -3193,6 +3187,10 @@ VoxelModel generate(const std::string& name, Rng& rng, const MaterialRegistry& m
             return fn(ctx);
         }
         if (const kit::GenFn fn = kit::caveGenerator(name)) { // traces in caves (CaveModels.cpp, D-H13)
+            kit::Ctx ctx{rng, mats, params, 0.1f / voxelSize};
+            return fn(ctx);
+        }
+        if (const kit::GenFn fn = kit::warmPlantGenerator(name)) { // plants of the warm climates (WarmPlants.cpp, D-G42)
             kit::Ctx ctx{rng, mats, params, 0.1f / voxelSize};
             return fn(ctx);
         }

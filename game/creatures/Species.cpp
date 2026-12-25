@@ -123,6 +123,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         c.trunkPatterns = j.at("materials").value("trunk", std::vector<std::string>{});
         c.foliagePatterns = j.at("materials").value("foliage", std::vector<std::string>{});
         c.flowerPatterns = j.at("materials").value("flowers", std::vector<std::string>{});
+        c.anthillPatterns = j.at("materials").value("anthill", std::vector<std::string>{});
     }
     for (const auto& js : j.at("species")) {
         SpeciesDef s;
@@ -271,11 +272,14 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.school.beat = js2.value("beat", s.school.beat);
             s.school.flowers = js2.value("flowers", s.school.flowers);
             s.school.nest = js2.value("nest", s.school.nest);
-            if (!s.school.nest.empty() && s.school.nest != "tree" && s.school.nest != "ground")
+            if (!s.school.nest.empty() && s.school.nest != "tree" && s.school.nest != "ground" && s.school.nest != "mound")
                 throw std::runtime_error("creatures.json: unbekanntes Nest '" + s.school.nest + "' bei " + s.id);
             s.school.visit = readVec2(js2, "visit", s.school.visit);
             s.school.inNest = readVec2(js2, "inNest", s.school.inNest);
             s.school.babyCrawls = js2.value("babyCrawls", s.school.babyCrawls);
+            if (js2.contains("trails")) s.school.trails = ivec2(js2.at("trails")[0].get<int>(), js2.at("trails")[1].get<int>());
+            s.school.trailLength = readVec2(js2, "trailLength", s.school.trailLength);
+            s.school.drawDistance = js2.value("drawDistance", s.school.drawDistance);
             s.school.breathe = readVec2(js2, "breathe", s.school.breathe);
             s.school.arcTime = js2.value("arcTime", s.school.arcTime);
             s.school.crest = js2.value("crest", s.school.crest);

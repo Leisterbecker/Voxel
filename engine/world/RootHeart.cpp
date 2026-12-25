@@ -200,7 +200,7 @@ RampHit rampAt(const Wonder& w, vec3 p) {
 
 bool rootHeartInside(const Wonder& w, vec3 p) {
     const float R = w.form->a, d = std::sqrt(sq(p.x) + sq(p.z));
-    return p.y > -12.0f && ((d < R && p.y < w.form->h) || (std::abs(p.z) < 34.0f && std::abs(p.x) < R + 150.0f && p.y < 50.0f));
+    return p.y > (w.kind == Wonder::Kind::MirrorLake ? -60.0f : -12.0f) && ((d < R && p.y < w.form->h) || (std::abs(p.z) < 34.0f && std::abs(p.x) < R + 150.0f && p.y < 50.0f));
 }
 
 void drawRootHeart(MaterialId* ws, int level, i64vec3 origin, const Wonder& w, const RootStyle& m, const MaterialRegistry& mats) {

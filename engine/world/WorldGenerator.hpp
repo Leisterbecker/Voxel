@@ -55,6 +55,7 @@ struct SurfaceBiome {
     int grassMaxHeight = 4; // voxels
     // Ground features (D26): footpath and old-path networks (multipliers on the path width, 0 = none), mud share.
     float trails = 0.0f, oldPaths = 0.0f, mud = 0.0f;
+    int akin = -1;           // counts as this biome for places, villages, banks and caves ("akin", D-G42)
     bool canopy = false;     // forest-like (D-G8): borders to open biomes form forest edges
     float gameTrails = 0.0f; // width multiplier of animal trails to water (D-G7), default 1 where trails > 0
     MaterialId trailMat = AIR, oldPathMat = AIR, cobbleMat = AIR, mudMat = AIR, mudWetMat = AIR;
@@ -188,7 +189,7 @@ struct CaveForm {
     enum class Type : u8 {
         None, Canyon, LavaTube, Shaft, Cavern, Maze, Bedding, Terraces, Helix, Keyhole, Cathedral, Bubbles, Needles,
         Collapse, Fissures, Hidden, Gallery, Spiral, // the last two link other forms
-        RootHall // of a wonder (D-H18)
+        RootHall, LakeHall // of a wonder (D-H18, D-H19)
     } type = Type::None;
     const std::string* label = nullptr;
     dvec3 origin{0.0};            // middle of the floor (links: one end)
@@ -378,7 +379,8 @@ public:
         float height = 0, water = 0; // ground and water surface (voxels); no water where water <= height
         WaterMedium medium;
     };
-    WaterColumn waterAt(double x, double z) const;
+    // eyeY (voxels): the deep sea goes dark with the eye's depth (at most the bed's, D-U11/D-U16); without it, with the bed's.
+    WaterColumn waterAt(double x, double z, double eyeY = 1e30) const;
 
     // Inspector query (D-G2) for debugging tools: everything the generator knows about one position.
     // Pure and thread-safe like generate(); costs a few noise samples (no chunk generation).
@@ -590,7 +592,7 @@ private:
         float planet = 0.0f; // planet map elevation (voxels, A3), 0 without the map
         // Climate of the planet map (A3b, D-G20): annual mean at sea level (deg C), half the annual range. temp/humid
         // above then hold the climate mapped onto the noise axes (applyClimate).
-        float tSea = 0.0f, tAmp = 0.0f;
+        float tSea = 0.0f, tAmp = 0.0f, precip = 0.0f;
         LandMix land;              // landscape types here (D-G23), n = 0 without regions
         double x = 0.0, z = 0.0;   // position (level-0 voxels), for the landscape's biome swaps
         float massif = 0.0f, ridge = 0.0f, upland = 0.0f; // relief noise (D-G24), 0 without the planet map
@@ -671,6 +673,7 @@ private:
         double cellSize; // voxels
         float chance;
         std::vector<int> biomes;
+        std::vector<int> notIn; // never here, although a kindred biome is listed (D-G42)
         std::vector<int> rocks;     // only on these rocks (D-G33), empty = everywhere
         bool needsRock = false;
         float minHeight, maxHeight; // voxels
@@ -687,9 +690,10 @@ private:
         int face = 0;               // model front (-Z) faces: 0 random, 1 downhill, 2 open land, 3 what `seek` found
         // Places that look for their spot (D-G35): from the random point in the cell to the highest ground, to the bank
         // of a stream, to the edge of a track or to the gentlest dry ground (`seekGap` = its radius) within `seekRadius`; no such spot = no place.
-        enum class Seek { None, Summit, Stream, Track, Flat } seek = Seek::None;
+        enum class Seek { None, Summit, Stream, Track, Flat, Wall } seek = Seek::None;
         double seekRadius = 0;      // voxels
         float seekGap = 0;          // voxels between the anchor and the bank / track
+        float aligned = 0;          // wall: only where it runs along an axis (cosine of the angle)
         float prominence = 0;       // summit: voxels above the mean ground at `seekRadius`
         vec2 elevation{-1e9f, 1e9f}; // voxels above the sea at the anchor (high pastures)
         bool planetOnly = false;    // only in the planet world (the old world keeps its places)
@@ -759,6 +763,30 @@ private:
         double keepClear = 0.0;                  // voxels: no trees of the other canopy layers this near (giants)
         float maxDensity = 1.0f;                 // most any site outside the wanted stands can reach (cheap test)
     };
+    // Border wall (D-G41, BorderWall.cpp).
+    struct WallDef {
+        bool on = false;
+        double scale = 1.0, offset = 0.0, steepest = 1.0; // voxels; field = noise(p / scale) - offset, wall at 0
+        dvec2 through{0.0};
+        float half = 0, height = 0, ditch = 0, maxElevation = 0; // voxels
+        float share = 0.4f, minTemperature = -99.0f;
+        int rubble = -1;
+        int firstPlace = 1 << 30; // first POI type that stands on the wall
+    };
+    struct WallLine {
+        bool near = false;
+        double value = 0.0;
+        dvec2 gradient{0.0}; // per voxel; distance = value / |gradient|, > 0 on the outer side
+    };
+    struct WallSegment {
+        dvec2 center{0.0};
+        float ground = 0, height = 0, ditch = 0; // voxels; height 0 = nothing left
+        u8 rock = 255;
+    };
+    struct WallColumn {
+        float top[CHUNK_SIZE * CHUNK_SIZE], along[CHUNK_SIZE * CHUNK_SIZE], across[CHUNK_SIZE * CHUNK_SIZE];
+        u8 rock[CHUNK_SIZE * CHUNK_SIZE];
+    };
     struct Column {
         float height[CHUNK_SIZE * CHUNK_SIZE];
         float slope[CHUNK_SIZE * CHUNK_SIZE];
@@ -778,6 +806,7 @@ private:
         float minHeight, maxHeight, maxWater;
         std::vector<Placement> placements;
         std::vector<const CaveEntrance*> entrances;
+        std::unique_ptr<WallColumn> wall;        // border wall in this column (D-G41)
     };
     enum ColumnFlags : u8 {
         COL_PATH = 1, COL_RIVERBED = 2,
@@ -816,6 +845,9 @@ private:
     // Biome above the tree line or the snow line of the local climate (D-G20); hReal = real height (voxels).
     int climateBiome(int biome, const Raw& r, float hReal, float jitter) const;
     int landSwap(int biome, const Raw& r) const; // biome swap of the landscape type (D-G23)
+    // Climate zones (D-G42, ClimateZones.cpp): the biome that takes the place of `biome` in the climate here.
+    void loadClimateZones(const nlohmann::json& zones, const std::function<int(const std::string&)>& biomeIndex);
+    int zoneSwap(int biome, const Raw& r, float hReal, float jitter) const;
     // Height the biome windows see (D-G19): the regional rise of the planet map is taken off (so "mountains" means
     // high above the surrounding land, not high above the sea), but never below the height above sea level in the
     // lowland band (old base height, so no inland beaches in hollows).
@@ -880,6 +912,21 @@ private:
     bool seekPoi(const PoiDef& d, i64 cellX, i64 cellZ, double& x, double& z, dvec2& towards) const;
     Poi buildPoiAt(const PoiDef& d, int type, i64 cellX, i64 cellZ, dvec2 start, float roll, Rng& rng) const;
     void laySpan(Poi& p, const PoiDef& d, dvec2 start, dvec2 towards, Rng& rng) const; // LargeRuins.cpp
+    void loadBorderWall(const nlohmann::json& j); // BorderWall.cpp
+    double wallField(dvec2 p) const;
+    WallLine wallLine(dvec2 p, double reach) const;
+    float wallStretch(dvec2 p) const;
+    bool wallNearBox(double x0, double z0, double x1, double z1) const; // towers and gates can matter here
+    const WallSegment& wallSegment(bool alongX, i64 index, double across) const;
+    const WallSegment& wallSegmentAt(dvec2 p, const WallLine& l, dvec2* foot = nullptr) const;
+    float wallDitch(dvec2 p) const;
+    float ditchDepth(dvec2 p, const WallLine& l) const;
+    std::unique_ptr<WallColumn> wallColumn(int level, i64 x0, i64 z0, const float* height) const;
+    void drawBorderWall(MaterialId* ws, const WallColumn& w, const Column& col, int level, i64vec3 origin) const;
+    void wallRubble(std::vector<Placement>& out, i64 x0, i64 z0, i64 extent) const;
+    bool wallBlocks(int role, dvec2 p) const;
+    bool seekWall(double& x, double& z, dvec2& towards, double radius, float aligned) const;
+    float planetTemperature(dvec2 planetMeters) const;
     void loadPortalShrines(const nlohmann::json& j);
     void planPortalShrines();
     const ShrineSitePlan& shrineSitePlan(i64 cx, i64 cz) const;
@@ -906,7 +953,7 @@ private:
     const Poi& poi(int type, i64 cellX, i64 cellZ) const;
     Poi buildPoi(int type, i64 cellX, i64 cellZ) const;
     bool reserved(double x, double z) const;
-    void reservedCircles(double x0, double z0, double x1, double z1, std::vector<dvec3>& out) const;
+    void reservedCircles(double x0, double z0, double x1, double z1, std::vector<dvec3>& out, int types = 1 << 30) const;
     struct Reserve {
         dvec3 circle{0.0}; // x, z, radius
         const Placement* model = nullptr; // set: keep `clear` from its ground plan, not from the whole circle
@@ -921,6 +968,7 @@ private:
     float shapeBed(float h, float water, u8 waterKind, double x, double z) const;
     // Sea floor relief below the untouched top (D-U5): reefs, ripples, dunes.
     float shapeSea(float h, double x, double z) const;
+    UnderwaterDef::ReefSite reefSite(double x, double z, float depth) const; // barrier reefs and atolls (D-U16)
 public:
     // Sunken portal shrines (D-U9): see underwaterShrinesNear.
     struct UnderwaterShrine {
@@ -1133,6 +1181,7 @@ private:
     void loadWonders(const nlohmann::json& j);
     const Wonder* wonderOf(i64 cellX, i64 cellZ) const;
     std::unique_ptr<WonderSite> buildRootHeart(i64 cellX, i64 cellZ) const;
+    std::unique_ptr<WonderSite> buildMirrorLake(i64 cellX, i64 cellZ) const;
     bool wonderGround(const Wonder& w, int& biome) const;
     void wondersNear(dvec3 lo, dvec3 hi, std::vector<const Wonder*>& out) const;
     void drawWonders(MaterialId* ws, int level, i64vec3 origin) const;
@@ -1467,6 +1516,7 @@ private:
     // Micro-biome (patch variant) of `biome` at (x, z), or `biome` itself.
     int patchBiome(int biome, double x, double z, const LandMix& land, float slope = 0.0f) const;
     // The biome a patch variant belongs to (itself for normal biomes).
+    int akinBiome(int biome) const { const int b = rootBiome(biome); return surface_[b].akin >= 0 ? surface_[b].akin : b; } // D-G42
     int rootBiome(int biome) const { return surface_[biome].parent >= 0 ? surface_[biome].parent : biome; }
 
     std::vector<SurfaceBiome> surface_;
@@ -1477,6 +1527,10 @@ private:
     std::unordered_map<int, std::vector<Footprint>> footprints_; // per structure used by a place, per variant
     std::vector<int> pathPoiTypes_;
     ShrinePlan portalShrines_; // D-G39
+    WallDef wall_;             // D-G41
+    MaterialId wallMoss_ = AIR, wallIvy_ = AIR;
+    mutable std::mutex wallMutex_;
+    mutable std::unordered_map<u64, std::unique_ptr<WallSegment>> wallSegments_;
     std::vector<int> padPoiTypes_; // POI types with a pad (D-G15)
 
     // Villages
@@ -1633,6 +1687,17 @@ private:
     float treelineWarm_ = 10.0f, snowWarm_ = 1.0f, climBorder_ = 1.5f, snowPatchBand_ = 4.0f;
     int alpineBiome_ = -1, nivalBiome_ = -1, subalpineBiome_ = -1;
     float subalpineBand_ = 2.5f;   // deg C of the warmest month above the tree line: krummholz belt (D-G22)
+    // Climate zones (D-G42): soft windows [lo, hi, soft] on annual mean, coldest and warmest month (deg C at the spot),
+    // precipitation (mm/a), humidity (precipitation / aridity limit 20 T + 200), height above the sea (m), distance to the
+    // coast inland (km). `scale` = patches in the soft edge (voxels).
+    struct ClimateZone {
+        vec3 mean{-1e3f, 1e3f, 1.5f}, coldest{-1e3f, 1e3f, 2.0f}, warmest{-1e3f, 1e3f, 2.0f}, precipitation{-1.0f, 1e6f, 200.0f};
+        vec3 humidity{-1.0f, 1e6f, 0.15f}, aboveSea{-1e6f, 1e6f, 2.0f}, coastKm{-1e6f, 1e7f, 1.0f};
+        float scale = 0.0f;
+        u64 seed = 0;
+    };
+    std::vector<ClimateZone> zones_;
+    std::vector<std::vector<std::pair<int, int>>> zonesOf_; // per biome: zone and the biome it becomes, first match wins
     std::vector<int> keepAlpine_;  // relative rock/snow biomes that stay above the tree line
     WaterMedium mediumByKind_[3];           // sea, river, lake
     std::vector<std::optional<WaterMedium>> mediumByCharacter_; // of the lake characters, first choice

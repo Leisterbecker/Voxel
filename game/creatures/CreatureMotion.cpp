@@ -889,6 +889,10 @@ void CreatureSystem::actSwarm(entt::registry& reg, const CreatureContext& ctx, e
     const auto& per = reg.get<Perception>(e);
     auto* school = reg.try_get<School>(e);
     if (!school || !loaded(ctx, tr.position)) return;
+    if (sp.school.nest == "mound") { // ants on their mound and roads (D-C38)
+        actAnts(reg, ctx, e);
+        return;
+    }
     const ActionDef& a = sp.actions[b.action];
     const auto& sc = sp.school;
     const double toV = 1.0 / voxelSize_;
@@ -1056,6 +1060,382 @@ void CreatureSystem::actSwarm(entt::registry& reg, const CreatureContext& ctx, e
         if (sp2 > 0.05f) f.yaw = turnTowards(f.yaw, yawOf(dvec3(f.vel)), 8.0f * dt);
         f.pitch = std::clamp(std::atan2(f.vel.y, std::max(sp2, 0.1f)), -0.5f, 0.5f);
     }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Ants (D-C38): a colony is a swarm on the ground. Its anthill (a prop, not voxels) stands on a sunny, fairly level spot
+// near the spawn point, preferably with trees close by; 2-4 roads lead away from it along the ground and up the first
+// trunk they meet (aphids in the crowns). Workers walk on the dome and along the roads, outbound on the right, homeward
+// on the left, many with a load; resting (night, cold, winter) they go inside, alarmed they pour out over the dome.
+// ---------------------------------------------------------------------------------------------------------------
+
+namespace {
+constexpr double TRAIL_STEP = 0.25; // m between road points
+}
+
+bool CreatureSystem::findMound(const CreatureContext& ctx, dvec3 around, u64 seed, const std::vector<dvec3>& taken, dvec3& site,
+                               vec2& voxelHill) const {
+    const double toV = 1.0 / voxelSize_;
+    Rng rng(seed ^ 0xA27);
+    auto solidAt = [&](dvec3 p) { return ctx.materials->isSolid(ctx.world->voxel(floorToVoxel(p))); };
+    auto hillAt = [&](MaterialId w) { return w < anthill_.size() && anthill_[w]; };
+    voxelHill = vec2(0);
+    auto unclaimed = [&](dvec3 p, double m) {
+        for (const dvec3& t : taken)
+            if (flatLen(t - p) * voxelSize_ < m) return false;
+        return true;
+    };
+    // An anthill the world already has (worldgen, D25): columns every metre within 14 m, nearest first; then its top
+    // and extent from the columns around the hit.
+    double nearest = 1e30;
+    dvec3 hit(0);
+    for (int ix = -14; ix <= 14; ++ix)
+        for (int iz = -14; iz <= 14; ++iz) {
+            const double r = std::sqrt(static_cast<double>(ix * ix + iz * iz));
+            if (r > 14.0 || r >= nearest) continue;
+            const dvec3 q = around + dvec3(ix, 0, iz) * toV;
+            double g;
+            if (!loaded(ctx, q) || !groundBelow(ctx, dvec3(q.x, around.y + 5.0 * toV, q.z), 10.0 * toV, g)) continue;
+            if (!hillAt(ctx.world->voxel(floorToVoxel(dvec3(q.x, g - 0.5, q.z)))) || !unclaimed(q, 3.0)) continue;
+            nearest = r;
+            hit = dvec3(q.x, g, q.z);
+        }
+    if (nearest < 1e29) {
+        // The highest anthill column within 1.5 m is the top; the hill reaches as far as anthill voxels lie on top.
+        dvec3 top = hit;
+        const int n = static_cast<int>(1.5 * toV);
+        std::vector<dvec3> cols;
+        for (int ix = -n; ix <= n; ++ix)
+            for (int iz = -n; iz <= n; ++iz) {
+                const dvec3 q = hit + dvec3(ix, 0, iz);
+                double g;
+                if (!groundBelow(ctx, dvec3(q.x, hit.y + 2.0 * toV, q.z), 4.0 * toV, g)) continue;
+                if (!hillAt(ctx.world->voxel(floorToVoxel(dvec3(q.x, g - 0.5, q.z))))) continue;
+                cols.push_back(dvec3(q.x, g, q.z));
+                if (g > top.y) top = dvec3(q.x, g, q.z);
+            }
+        double R = 0.3 * toV, foot = top.y;
+        for (const dvec3& c : cols)
+            if (flatLen(c - top) * voxelSize_ < 1.4) R = std::max(R, flatLen(c - top) + 0.5);
+        double g;
+        for (int k = 0; k < 8; ++k) { // the ground around the hill: its foot
+            const dvec3 q = top + dvec3(std::cos(k * PI / 4), 0, std::sin(k * PI / 4)) * (R + 0.6 * toV);
+            if (groundBelow(ctx, dvec3(q.x, top.y + 1.0 * toV, q.z), 4.0 * toV, g)) foot = std::min(foot, g);
+        }
+        site = dvec3(std::floor(top.x) + 0.5, foot, std::floor(top.z) + 0.5);
+        voxelHill = vec2(static_cast<float>(R * voxelSize_), static_cast<float>((top.y - foot) * voxelSize_));
+        return true;
+    }
+    int bestRank = -1;
+    double best = 1e30;
+    for (int i = 0; i < 60; ++i) {
+        const double a = rng.uniform() * 2 * PI, r = std::sqrt(rng.uniform()) * 14.0 * toV;
+        const dvec3 q = around + dvec3(std::cos(a) * r, 0, std::sin(a) * r);
+        double g;
+        bool liquid = false;
+        if (!loaded(ctx, q) || !groundBelow(ctx, dvec3(q.x, around.y + 4.0 * toV, q.z), 10.0 * toV, g, &liquid) || liquid) continue;
+        const dvec3 foot(std::floor(q.x) + 0.5, g, std::floor(q.z) + 0.5);
+        if (solidAt(foot + dvec3(0, 0.5, 0)) || !unclaimed(foot, 5.0)) continue;
+        // Fairly level under the dome: the ground 1 m around within 0.35 m.
+        bool level = true;
+        for (int k = 0; k < 4 && level; ++k) {
+            double g2;
+            const dvec3 side = foot + dvec3(std::cos(k * PI / 2), 0, std::sin(k * PI / 2)) * toV + dvec3(0, 1.0 * toV, 0);
+            level = groundBelow(ctx, side, 2.0 * toV, g2, &liquid) && !liquid && std::abs(g2 - g) * voxelSize_ < 0.35;
+        }
+        if (!level) continue;
+        // Sun: nothing solid (crowns included) over the dome up to 15 m.
+        bool open = true;
+        for (double y = 1.2; y < 15.0 && open; y += 0.5) open = !solidAt(foot + dvec3(0, y * toV, 0));
+        if (!open) continue;
+        // Wood close by (forest edge, clearing): a trunk or crown within 2-9 m.
+        bool wood = false;
+        for (int k = 0; k < 12 && !wood; ++k) {
+            const dvec3 dir(std::cos(k * PI / 6), 0, std::sin(k * PI / 6));
+            for (double d = 2.0; d <= 9.0 && !wood; d += 1.0)
+                for (double y : {0.6, 3.0, 6.0}) {
+                    const MaterialId w = ctx.world->voxel(floorToVoxel(foot + dir * d * toV + dvec3(0, y * toV, 0)));
+                    if ((w < trunk_.size() && trunk_[w]) || (w < foliage_.size() && foliage_[w])) {
+                        wood = true;
+                        break;
+                    }
+                }
+        }
+        const int rank = wood ? 1 : 0;
+        if (rank < bestRank || (rank == bestRank && r >= best)) continue;
+        bestRank = rank;
+        best = r;
+        site = foot;
+    }
+    return bestRank >= 0;
+}
+
+void CreatureSystem::moundSurface(const CreatureContext& ctx, dvec3 center, School& s) const {
+    // One column per voxel over the dome and its litter ring: the top of the voxels (worldgen anthill) or the formula.
+    const double toV = 1.0 / voxelSize_;
+    const int half = static_cast<int>(std::ceil(s.moundR * 1.3 * toV));
+    s.domeN = 2 * half + 1;
+    s.dome.assign(static_cast<size_t>(s.domeN * s.domeN), 0.0f);
+    for (int ix = -half; ix <= half; ++ix)
+        for (int iz = -half; iz <= half; ++iz) {
+            const dvec3 q = center + dvec3(ix, 0, iz);
+            float h = 0.0f;
+            if (s.voxelMound) {
+                double g;
+                if (groundBelow(ctx, dvec3(q.x, center.y + (s.moundH + 1.0) * toV, q.z), (s.moundH + 2.5) * toV, g))
+                    h = static_cast<float>(g - center.y);
+            } else {
+                double g = center.y;
+                groundBelow(ctx, dvec3(q.x, center.y + 1.0 * toV, q.z), 2.5 * toV, g);
+                h = std::max(static_cast<float>(g - center.y), anthillHeight(static_cast<float>(std::sqrt(ix * ix + iz * iz) * voxelSize_), s.moundR, s.moundH) * static_cast<float>(toV));
+            }
+            s.dome[static_cast<size_t>((iz + half) * s.domeN + ix + half)] = h;
+        }
+}
+
+void CreatureSystem::buildTrails(const CreatureContext& ctx, const SpeciesDef& sp, dvec3 mound, u64 seed, School& s) const {
+    const double toV = 1.0 / voxelSize_;
+    Rng rng(hashCombine(seed, 0x7A11));
+    const int n = rng.rangeInt(sp.school.trails.x, sp.school.trails.y);
+    const float start = rng.range(0.0f, 6.283f);
+    auto trunkAt = [&](dvec3 p) {
+        const MaterialId w = ctx.world->voxel(floorToVoxel(p));
+        return w < trunk_.size() && trunk_[w];
+    };
+    // The first road leads to the nearest tree (aphids in its crown), the others fan out around the mound.
+    dvec3 tree;
+    const bool toTree = findTree(ctx, mound, sp.school.trailLength.y * toV, seed, tree);
+    const double treeHeading = toTree ? std::atan2(tree.z - mound.z, tree.x - mound.x) : 0.0;
+    // The ground under ferns, grass and shrubs: ants run beneath the plants.
+    auto soilBelow = [&](dvec3 p, double& g, bool& liquid) {
+        const i64vec3 v = floorToVoxel(p);
+        for (int k = 0; k < static_cast<int>(2.8 * toV); ++k) { // 1.3 m above to 1.5 m below the last point
+            const MaterialId w = ctx.world->voxel(v - i64vec3(0, k, 0));
+            if (ctx.materials->isLiquid(w)) {
+                liquid = true;
+                return true;
+            }
+            if (ctx.materials->isSolid(w) && !ctx.materials->isPlant(w) && !(w < foliage_.size() && foliage_[w])) {
+                g = static_cast<double>(v.y - k + 1);
+                return true;
+            }
+        }
+        return false;
+    };
+    s.trails.clear();
+    for (int t = 0; t < n; ++t) {
+        School::Trail tr;
+        const bool aim = toTree && t == 0;
+        const double heading = aim ? treeHeading : (toTree ? treeHeading : start) + t * 2 * PI / n + rng.range(-0.4f, 0.4f);
+        const double len = aim ? flatLen(tree - mound) * voxelSize_ + 1.5 : rng.range(sp.school.trailLength.x, sp.school.trailLength.y);
+        const double bend = aim ? 0.0 : rng.range(-0.25f, 0.25f), wave = rng.range(0.6f, 1.4f), phase = rng.range(0.0f, 6.283f);
+        const double swing = aim ? 0.0 : 0.35;
+        double prevY = mound.y;
+        dvec3 prev = mound;
+        for (double d = 0; d <= len; d += TRAIL_STEP) {
+            // A road that wanders a little: heading bends slowly and swings to the sides.
+            const double h = aim ? std::atan2(tree.z - prev.z, tree.x - prev.x) : heading + bend * d / len + swing * std::sin(d * wave * 0.5 + phase);
+            const dvec3 dir(std::cos(h), 0, std::sin(h));
+            const dvec3 xz = tr.pts.empty() ? mound + dvec3(std::cos(heading), 0, std::sin(heading)) * (s.moundR * 1.05 * toV)
+                                            : prev + dir * (TRAIL_STEP * toV);
+            if (!loaded(ctx, xz)) break;
+            // A trunk ahead: up its side (the ants farm aphids in the crown).
+            if (!tr.pts.empty() && trunkAt(dvec3(xz.x, prevY + 0.3 * toV, xz.z))) {
+                dvec3 face = prev;
+                for (int k = 1; k <= 10; ++k) { // the bark within a few cm
+                    const dvec3 p = prev + dir * (k * 0.025 * toV);
+                    if (trunkAt(dvec3(p.x, prevY + 0.3 * toV, p.z))) break;
+                    face = p;
+                }
+                tr.climb = tr.pts.size();
+                tr.trunkYaw = static_cast<float>(std::atan2(dir.x, -dir.z));
+                const double up = rng.range(2.0f, 5.0f);
+                for (double y = 0.05; y <= up; y += TRAIL_STEP) {
+                    const dvec3 p(face.x, prevY + y * toV, face.z);
+                    if (!trunkAt(p + dir * (0.12 * toV)) || ctx.materials->isSolid(ctx.world->voxel(floorToVoxel(p)))) break;
+                    tr.pts.push_back(p);
+                }
+                break;
+            }
+            double g;
+            bool liquid = false;
+            if (!soilBelow(dvec3(xz.x, prevY + 1.3 * toV, xz.z), g, liquid) || liquid) break; // water, a deep drop
+            const double rise = (g - prevY) * voxelSize_;
+            if (std::abs(rise) > 1.2) break; // a wall or a drop
+            if (!tr.pts.empty() && std::abs(rise) > 0.12) {
+                // Over a log or a rock step: straight up the face (at the old column) or down it (at the new one).
+                const dvec3 at = rise > 0 ? prev : dvec3(xz.x, prevY, xz.z);
+                for (double y = TRAIL_STEP; y < std::abs(rise); y += TRAIL_STEP) tr.pts.push_back(at + dvec3(0, (rise > 0 ? y : -y) * toV, 0));
+            }
+            prevY = g;
+            prev = dvec3(xz.x, g, xz.z);
+            tr.pts.push_back(prev);
+        }
+        if (tr.pts.size() >= 4) s.trails.push_back(std::move(tr));
+    }
+}
+
+void CreatureSystem::actAnts(entt::registry& reg, const CreatureContext& ctx, entt::entity e) {
+    using Task = SchoolFish::Task;
+    const auto& c = reg.get<Creature>(e);
+    const SpeciesDef& sp = cfg_.species[c.species];
+    auto& tr = reg.get<Transform>(e);
+    auto& m = reg.get<Motion>(e);
+    auto& b = reg.get<Brain>(e);
+    auto& s = reg.get<School>(e);
+    const ActionDef& a = sp.actions[b.action];
+    const auto& sc = sp.school;
+    const double toV = 1.0 / voxelSize_;
+    const float dt = ctx.dt;
+    const bool resting = a.type == ActionType::Rest, alarmed = a.type == ActionType::Flee;
+    const bool roads = c.age == Age::Adult && !s.trails.empty() && a.type == ActionType::Forage; // the young stay on the mound
+    const float walk = sp.speed(Gait::Walk) * (alarmed ? 2.5f : 1.0f);
+    const float R = s.moundR, H = s.moundH;
+    Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 1000.0)));
+    tr.position = c.home;
+    auto onMound = [&](float r, float ang) { // bilinear on the surface grid
+        const double x = std::cos(ang) * r * toV, z = std::sin(ang) * r * toV;
+        const int half = s.domeN / 2;
+        double y = anthillHeight(r, R, H) * toV;
+        if (s.domeN > 1) {
+            const double fx = std::clamp(x + half, 0.0, s.domeN - 1.001), fz = std::clamp(z + half, 0.0, s.domeN - 1.001);
+            const int ix = static_cast<int>(fx), iz = static_cast<int>(fz);
+            const double tx = fx - ix, tz = fz - iz;
+            auto at = [&](int a, int b) { return static_cast<double>(s.dome[static_cast<size_t>(b * s.domeN + a)]); };
+            y = glm::mix(glm::mix(at(ix, iz), at(ix + 1, iz), tx), glm::mix(at(ix, iz + 1), at(ix + 1, iz + 1), tx), tz);
+        }
+        return c.home + dvec3(x, y + 0.02 * toV, z);
+    };
+    auto onTrail = [&](const School::Trail& t, float along, float lane) {
+        const double u = std::clamp(static_cast<double>(along) / TRAIL_STEP, 0.0, static_cast<double>(t.pts.size() - 1));
+        const size_t i = std::min(static_cast<size_t>(u), t.pts.size() - 2);
+        const dvec3 p = glm::mix(t.pts[i], t.pts[i + 1], u - static_cast<double>(i));
+        if (i >= t.climb) return p;
+        const dvec3 d = t.pts[i + 1] - t.pts[i];
+        const dvec3 side = flatLen(d) > 1e-6 ? glm::normalize(dvec3(-d.z, 0, d.x)) : dvec3(0);
+        return p + side * (static_cast<double>(lane) * toV) + dvec3(0, 0.015 * toV, 0);
+    };
+    bool allIn = true;
+    for (SchoolFish& f : s.fish) {
+        const dvec3 was = f.pos;
+        bool climbing = false;
+        switch (f.task) {
+        case Task::InNest:
+            f.stay -= dt;
+            if (!resting && (f.stay <= 0 || alarmed)) { // out through an entrance near the top
+                f.task = Task::Free;
+                f.along = rng.range(0.05f, 0.3f) * R;
+                f.angle = rng.range(0.0f, 6.283f);
+                f.yaw = rng.range(0.0f, 6.283f);
+                f.back = false;
+                f.trail = -1;
+                f.stay = rng.range(5.0f, 25.0f);
+                f.pos = onMound(f.along, f.angle);
+            }
+            break;
+        case Task::OnTrail: {
+            if (f.trail < 0 || f.trail >= static_cast<int>(s.trails.size())) {
+                f.task = Task::Free;
+                break;
+            }
+            const School::Trail& t = s.trails[static_cast<size_t>(f.trail)];
+            const float len = static_cast<float>((t.pts.size() - 1) * TRAIL_STEP);
+            if (!roads) f.back = true; // evening, rain, alarm: everyone home
+            if (f.stay > 0) f.stay -= dt; // searching at the end of the road
+            else f.along += (f.back ? -1.0f : 1.0f) * walk * dt * (0.8f + 0.4f * hashToFloat(hashCombine(c.seed, static_cast<u64>(&f - s.fish.data()))));
+            if (!f.back && f.along >= len) {
+                f.along = len;
+                f.back = true;
+                f.stay = rng.range(2.0f, 10.0f);
+                f.load = rng.chance(0.65f);
+            }
+            const float lane = (f.back ? -0.03f : 0.03f) + 0.012f * std::sin(f.phase * 0.05f);
+            f.pos = onTrail(t, f.along, lane);
+            if (f.along <= 0) { // at the foot of the mound: up to the top and inside
+                f.task = Task::Free;
+                f.along = R * 0.95f;
+                f.angle = static_cast<float>(std::atan2((t.pts[0].z - c.home.z), (t.pts[0].x - c.home.x)));
+                f.back = true;
+                f.trail = -1;
+                f.pos = onMound(f.along, f.angle);
+            }
+            climbing = f.task == Task::OnTrail && static_cast<size_t>(f.along / TRAIL_STEP) >= t.climb;
+            if (climbing) { // on the bark: head up outbound, head down homeward, belly to the trunk
+                f.yaw = t.trunkYaw + (f.back ? static_cast<float>(PI) : 0.0f);
+                f.pitch = f.back ? -1.45f : 1.45f;
+            }
+            break;
+        }
+        default: { // on the mound
+            f.task = Task::Free;
+            f.stay -= dt;
+            bool hasGoal = f.back || resting;
+            float goal = f.angle + static_cast<float>(PI); // inwards
+            if (!hasGoal && f.trail >= 0 && f.trail < static_cast<int>(s.trails.size())) {
+                hasGoal = true;
+                const dvec3 p0 = s.trails[static_cast<size_t>(f.trail)].pts[0];
+                const float to = static_cast<float>(std::atan2(p0.z - c.home.z, p0.x - c.home.x));
+                const dvec3 at = onMound(f.along, f.angle), want = onMound(R * 0.95f, to);
+                goal = static_cast<float>(std::atan2(want.z - at.z, want.x - at.x));
+                if (flatLen(want - at) * voxelSize_ < 0.06) { // the road begins here
+                    f.task = Task::OnTrail;
+                    f.along = 0;
+                    f.back = false;
+                    f.load = false;
+                    f.stay = 0;
+                    f.pos = onTrail(s.trails[static_cast<size_t>(f.trail)], 0, 0.03f);
+                    break;
+                }
+            }
+            // Heading in the ground plane (x = cos, z = sin, like the mound angle); ants wander in short wiggles.
+            float& head = f.slot.x;
+            if (hasGoal) head = head + std::clamp(wrapAngle(goal - head), -3.0f * dt, 3.0f * dt);
+            else head += rng.range(-2.5f, 2.5f) * dt * 2.0f;
+            if (alarmed) head += std::sin(static_cast<float>(ctx.time) * 3.0f + f.phase * 0.01f) * dt * 4.0f; // running about
+            const float step = walk * dt * (alarmed ? 1.3f : 1.0f);
+            float x = std::cos(f.angle) * f.along + std::cos(head) * step, z = std::sin(f.angle) * f.along + std::sin(head) * step;
+            float r = std::sqrt(x * x + z * z);
+            const float edge = R * (resting || f.back || f.trail >= 0 ? 0.97f : 0.85f);
+            if (r > edge) { // the edge of the dome: turn back in
+                x *= edge / r;
+                z *= edge / r;
+                r = edge;
+                head = std::atan2(-z, -x) + rng.range(-0.8f, 0.8f);
+            }
+            f.along = r;
+            f.angle = std::atan2(z, x);
+            f.pos = onMound(f.along, f.angle);
+            if ((f.back || resting) && r < R * 0.25f) { // in through an entrance
+                f.task = Task::InNest;
+                f.stay = rng.range(sc.inNest.x, sc.inNest.y);
+                if (f.load) ++antLoads_;
+                f.load = false;
+                f.back = false;
+                break;
+            }
+            if (f.stay <= 0 && !f.back && !alarmed) {
+                f.stay = rng.range(5.0f, 25.0f);
+                const float roll = rng.uniform();
+                if (roads && roll < 0.4f) f.trail = rng.rangeInt(0, static_cast<int>(s.trails.size()) - 1);
+                else if (roll < 0.8f) f.back = true;
+                else f.trail = -1;
+            }
+            break;
+        }
+        }
+        if (f.task != Task::InNest) allIn = false;
+        // Pose from the movement: legs by distance, body along the slope.
+        const vec3 v = vec3((f.pos - was) * static_cast<double>(voxelSize_)) / std::max(dt, 1e-4f);
+        f.vel = glm::length(v) > 1.0f ? vec3(0) : v; // jumps (out of the nest, onto a road) are no movement
+        const float sp2 = glm::length(vec2(f.vel.x, f.vel.z));
+        if (!climbing) {
+            if (sp2 > 0.003f) f.yaw = turnTowards(f.yaw, yawOf(dvec3(f.vel)), 10.0f * dt);
+            f.pitch = std::clamp(std::atan2(f.vel.y, std::max(sp2, 0.005f)), -1.45f, 1.45f); // up and down logs
+        }
+        f.phase += dt * glm::length(f.vel) / 0.004f * 6.283f; // a stride of 4 mm
+    }
+    m.mode = allIn ? Motion::Mode::Hidden : Motion::Mode::Air;
+    m.speed = 0;
 }
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -604,6 +604,9 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         throw std::runtime_error("Unknown biome: " + name);
     };
 
+    for (size_t i = 0; i < biomes.at("surface").size(); ++i)
+        if (const auto& b = biomes.at("surface")[i]; b.contains("akin")) surface_[i].akin = biomeIndex(b["akin"].get<std::string>());
+
     // Climate -> biomes on the planet map (D-G20). References default to the start region, so the biome mix there
     // stays close to the old tuning.
     if (planet_) {
@@ -625,6 +628,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         if (pb.contains("subalpine")) subalpineBiome_ = biomeIndex(pb["subalpine"].get<std::string>());
         subalpineBand_ = pb.value("subalpineBand", subalpineBand_);
         for (const auto& n : pb.value("keepAlpine", nlohmann::json::array())) keepAlpine_.push_back(biomeIndex(n.get<std::string>()));
+        if (pb.contains("zones")) loadClimateZones(pb["zones"], biomeIndex);
         log::info("Climate at the start: {:.1f} C, +-{:.1f} C, {:.0f} mm/a; tree line {:.0f} m, snow line {:.0f} m", sc.tempMean,
                   sc.tempAmp, sc.precip, sc.elevation + (sc.tempMean + sc.tempAmp - treelineWarm_) / planet_->lapseRate(),
                   sc.elevation + (sc.tempMean + sc.tempAmp - snowWarm_) / planet_->lapseRate());
@@ -638,6 +642,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
 
     // Points of interest.
     if (wg.contains("shrines")) loadPortalShrines(wg["shrines"]);
+    if (wg.contains("borderWall")) loadBorderWall(wg["borderWall"]);
     if (wg.contains("pointsOfInterest"))
         for (const auto& p : wg["pointsOfInterest"]) {
             PoiDef d;
@@ -691,6 +696,8 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             d.chance = p.value(planet_ && p.contains("planetChance") ? "planetChance" : "chance", 0.5f);
             if (!d.shrine && (planet_ || !p.value("planetOnly", false))) // some biomes exist only on the planet
                 for (const auto& b : p.at("biomes")) d.biomes.push_back(biomeIndex(b.get<std::string>()));
+            if (planet_)
+                for (const auto& b : p.value("notIn", nlohmann::json::array())) d.notIn.push_back(biomeIndex(b.get<std::string>()));
             if (p.contains("rocks")) {
                 d.needsRock = true;
                 for (const auto& name : p["rocks"]) {
@@ -714,7 +721,9 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                 const auto& sk = p["seek"];
                 const std::string what = sk.at("what").get<std::string>();
                 d.seek = what == "summit" ? PoiDef::Seek::Summit : what == "stream" ? PoiDef::Seek::Stream
-                       : what == "track" ? PoiDef::Seek::Track : what == "flat" ? PoiDef::Seek::Flat : PoiDef::Seek::None;
+                       : what == "track" ? PoiDef::Seek::Track : what == "flat" ? PoiDef::Seek::Flat : what == "wall" ? PoiDef::Seek::Wall : PoiDef::Seek::None;
+                if (d.seek == PoiDef::Seek::Wall) wall_.firstPlace = std::min(wall_.firstPlace, static_cast<int>(poiDefs_.size()));
+                d.aligned = std::cos(glm::radians(sk.value("aligned", 90.0f)));
                 if (d.seek == PoiDef::Seek::None) throw std::runtime_error("pointsOfInterest: unknown seek '" + what + "'");
                 d.seekRadius = sk.at("radius").get<double>() * toVox;
                 d.seekGap = sk.value("gap", 0.0f) * toVox;
@@ -791,7 +800,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                     sw.from.assign(surface_.size(), 0);
                     for (const auto& f : b.at("from")) {
                         const int fi = biomeIdx(f.get<std::string>());
-                        if (!surface_[fi].special.empty() || surface_[fi].parent >= 0)
+                        if ((!surface_[fi].special.empty() && surface_[fi].special != "climate") || surface_[fi].parent >= 0)
                             throw std::runtime_error("landscapes: biome swap from " + surface_[fi].name + " (only climate biomes)");
                         sw.from[fi] = 1;
                     }
@@ -1005,6 +1014,7 @@ void WorldGenerator::applyPlanet(Raw& r, const PlanetSample& p) const {
     r.planet = p.elevation;
     r.tSea = p.tSea;
     r.tAmp = p.tAmp;
+    r.precip = p.precip;
     // Regional climate at the regional ground, mapped so that the start region sits where the noise had its mean;
     // a share of the old noise stays as local variation (cold hollows, dry slopes).
     const float t = p.tSea - lapseVox_ * std::max(p.elevation, 0.0f);
@@ -1036,7 +1046,7 @@ int WorldGenerator::climateBiome(int biome, const Raw& r, float hReal, float jit
     if (subalpineBiome_ >= 0 && !rocky && t + r.tAmp < treelineWarm_ + subalpineBand_) return subalpineBiome_;
     // Badlands are carved from soft, layered rock (D-G32): on granite or slate the dry spots carry grass.
     if (rockMap_ && surface_[biome].ownRock && badlandsAs_ >= 0 && !rocks_[rockTypeAt(r.x, r.z)].badlands) biome = badlandsAs_;
-    return landSwap(biome, r);
+    return landSwap(zoneSwap(biome, r, hReal, jitter), r);
 }
 
 int WorldGenerator::landSwap(int biome, const Raw& r) const {
@@ -1336,10 +1346,12 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
             const auto& from = surface_[special].specialFrom;
             // A landscape swap may have put a micro-biome variant here (D-G23): its biome counts.
             return std::find(from.begin(), from.end(), c.biome) != from.end() ||
-                   std::find(from.begin(), from.end(), rootBiome(c.biome)) != from.end();
+                   std::find(from.begin(), from.end(), rootBiome(c.biome)) != from.end() ||
+                   (planet_ && std::find(from.begin(), from.end(), akinBiome(c.biome)) != from.end());
         };
+        const auto special = [&](int b) { return planet_ ? zoneSwap(b, r, h, r.detail * 0.03f) : b; }; // banks of warm climates (D-G42)
         if (hs.wet > 0.45f && allowed(wetlandBiome_)) {
-            c.biome = wetlandBiome_;
+            c.biome = special(wetlandBiome_);
             // Bog pools: small open water spots in the wettest parts. Their surface follows the ground, so only where
             // no neighbour (1 m) lies lower (D-G3): on a slope or a hump the water would end in a step.
             auto flat = [&] {
@@ -1355,9 +1367,9 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
                 c.waterKind = 2;
             }
         } else if (water > -1e29f && h >= water - 0.1f / voxelSize_ && h < water + shoreHeight_ && allowed(shoreBiome_)) {
-            c.biome = shoreBiome_;
+            c.biome = special(shoreBiome_);
         } else if (hs.flood > 0.4f && allowed(floodplainBiome_)) {
-            c.biome = floodplainBiome_; // riparian woods and wet meadows (D-G28)
+            c.biome = special(floodplainBiome_); // riparian woods and wet meadows (D-G28)
         } else {
             c.biome = patchBiome(c.biome, x, z, r.land, glm::length(hs.gradient));
         }
@@ -1366,7 +1378,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
             h < seaLevel_ + 19.0f / voxelSize_) {
             const float up = (h - seaLevel_) * voxelSize_, sand = coastForm(x, z, r).dunes * smoothstep(-3.0f, -1.6f, r.coast);
             if (sand > 0.35f && up > 0.9f + 0.4f * vnoise(x, z, 25.0f / voxelSize_, 0xC0B2) && up < sand * (12.0f + 5.0f * vnoise(x, z, 90.0f / voxelSize_, 0xC0B3)))
-                c.biome = dunesBiome_;
+                c.biome = special(dunesBiome_);
         }
         c.rawHeight = h;
         c.height = applySettlements ? settle(h, x, z, nullptr, nullptr) : h;
@@ -1674,7 +1686,7 @@ WorldGenerator::Village WorldGenerator::buildVillage(i64 cellX, i64 cellZ) const
     v.center = dvec2((cellX + rng.range(0.25f, 0.75f)) * villageCell_, (cellZ + rng.range(0.25f, 0.75f)) * villageCell_);
     v.radius = villageRadius_ * rng.range(0.85f, 1.15f);
     const Composed c = compose(sampleRaw(v.center.x, v.center.y), v.center.x, v.center.y, false);
-    if (std::find(villageBiomes_.begin(), villageBiomes_.end(), rootBiome(c.biome)) == villageBiomes_.end()) return v;
+    if (std::find(villageBiomes_.begin(), villageBiomes_.end(), akinBiome(c.biome)) == villageBiomes_.end()) return v;
     if (c.rawHeight < std::max(seaLevel_, c.water) + 1.5f / voxelSize_ || c.river > 0.01f) return v;
     // Reject steep sites.
     float lo = c.rawHeight, hi = c.rawHeight;
@@ -1765,6 +1777,7 @@ dvec2 WorldGenerator::poiStart(int type, i64 cellX, i64 cellZ, Rng& rng, float& 
 bool WorldGenerator::poiReaches(int type, i64 cellX, i64 cellZ, double x0, double z0, double x1, double z1) const {
     const PoiDef& d = poiDefs_[type];
     if ((d.needsRock && !rockMap_) || (d.planetOnly && !land_)) return false;
+    if (d.seek == PoiDef::Seek::Wall && !wallNearBox(x0, z0, x1, z1)) return false; // almost everywhere (D-G41)
     Rng rng(0);
     float roll = 0.0f;
     const dvec2 p = poiStart(type, cellX, cellZ, rng, roll);
@@ -1782,6 +1795,7 @@ bool WorldGenerator::seekPoi(const PoiDef& d, i64 cellX, i64 cellZ, double& x, d
     const auto allowed = [&](dvec2 p) {
         return p.x > lo.x && p.y > lo.y && p.x < hi.x && p.y < hi.y && glm::length(p - start) <= d.seekRadius;
     };
+    if (d.seek == PoiDef::Seek::Wall) return seekWall(x, z, towards, d.seekRadius, d.aligned) && allowed(dvec2(x, z));
     const double m = 1.0 / voxelSize_;
     if (d.seek == PoiDef::Seek::Summit) {
         // Pattern search uphill: big steps first, so small bumps on the way do not hold it.
@@ -1889,8 +1903,10 @@ WorldGenerator::Poi WorldGenerator::buildPoiAt(const PoiDef& d, int type, i64 ce
     if (c.rawHeight < d.elevation.x || c.rawHeight > d.elevation.y) return p;
     if (!d.span.on && c.rawHeight < std::max(seaLevel_, c.water) + 0.3f / voxelSize_) return p;
     if (!d.shrine && std::find(d.biomes.begin(), d.biomes.end(), c.biome) == d.biomes.end() &&
-        std::find(d.biomes.begin(), d.biomes.end(), rootBiome(c.biome)) == d.biomes.end())
+        std::find(d.biomes.begin(), d.biomes.end(), rootBiome(c.biome)) == d.biomes.end() &&
+        std::find(d.biomes.begin(), d.biomes.end(), akinBiome(c.biome)) == d.biomes.end())
         return p;
+    if (std::find(d.notIn.begin(), d.notIn.end(), rootBiome(c.biome)) != d.notIn.end()) return p; // D-G42
     const float slope = glm::length(c.gradient);
     if (slope < d.slope.x || slope > d.slope.y) return p;
     SiteInfo si;
@@ -2190,11 +2206,11 @@ void WorldGenerator::layLane(Poi& p, const PoiDef& d, const Composed& c, Rng& rn
 // Circles (x, z, radius; voxels) that keep vegetation and cave entrances away: villages and every POI member whose
 // circle overlaps the box. Gathered once per column (collectPlacements) instead of per candidate: with many POI types
 // the per-candidate cell lookups (each behind the settlement mutex) cost ~10 % of chunk generation (D-G10).
-void WorldGenerator::reservedCircles(double x0, double z0, double x1, double z1, std::vector<dvec3>& out) const {
+void WorldGenerator::reservedCircles(double x0, double z0, double x1, double z1, std::vector<dvec3>& out, int types) const {
     std::vector<const Village*> near;
     villagesNear(x0, z0, x1, z1, near);
     for (const Village* v : near) out.push_back(dvec3(v->center.x, v->center.y, v->radius * 1.05));
-    for (size_t t = 0; t < poiDefs_.size(); ++t) {
+    for (size_t t = 0; t < std::min(poiDefs_.size(), static_cast<size_t>(types)); ++t) {
         const PoiDef& d = poiDefs_[t];
         const i64 cx0 = static_cast<i64>(std::floor(x0 / d.cellSize)) - 1, cx1 = static_cast<i64>(std::floor(x1 / d.cellSize)) + 1;
         const i64 cz0 = static_cast<i64>(std::floor(z0 / d.cellSize)) - 1, cz1 = static_cast<i64>(std::floor(z1 / d.cellSize)) + 1;
@@ -2378,12 +2394,37 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
                 }
             }
 
+    // Border wall (D-G41): its ditch lowers the ground.
+    const WallLine wallMid = wallLine(dvec2(static_cast<double>(x0) + 0.5 * N * step, static_cast<double>(z0) + 0.5 * N * step), 0.72 * N * step + 12.0 / voxelSize_);
+    const bool wallHere = wallMid.near && level <= 5;
+    const auto wallFrom = [&](dvec2 p, double reach) { // straight within a small column, else its own line per cell
+        if (level > 2) return wallLine(p, reach);
+        WallLine l = wallMid;
+        l.value += glm::dot(l.gradient, p - dvec2(static_cast<double>(x0) + 0.5 * N * step, static_cast<double>(z0) + 0.5 * N * step));
+        l.near = std::abs(l.value) < reach * glm::length(l.gradient);
+        return l;
+    };
+    if (wallHere && level <= 3)
+        for (int j = 0; j < NP; ++j)
+            for (int i = 0; i < NP; ++i) {
+                const dvec2 p(static_cast<double>(bx + i * step), static_cast<double>(bz + j * step));
+                if (const WallLine l = wallFrom(p, 11.0 / voxelSize_); l.near) heights[i + j * NP] -= ditchDepth(p, l);
+            }
+
     Segments poiPaths; // tracks to the places (D-G36)
     if (planet_) poiPathsNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + N * step), static_cast<double>(z0 + N * step), poiPaths);
     // Game trails (D-G7) only near the player and only if a trail can pass through this column at all.
     const bool gameTrailsHere = level <= 2 && hydro_->gameTrailsInBox(static_cast<double>(x0), static_cast<double>(z0),
                                                                       static_cast<double>(x0 + N * step),
                                                                       static_cast<double>(z0 + N * step));
+    const auto patrolTrack = [&](int i, int j) { // worn track behind the wall
+        if (!wallHere) return 1e9f;
+        const dvec2 p(static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step));
+        const WallLine l = wallFrom(p, 9.0 / voxelSize_);
+        if (!l.near || wallStretch(p) < 0.25f) return 1e9f;
+        const float d = static_cast<float>(l.value / glm::length(l.gradient)) + (5.4f + 0.9f * vnoise(p.x, p.y, 22.0f / voxelSize_, 0xB0E0)) / voxelSize_;
+        return std::abs(d) * (1.0f + 0.25f * vnoise(p.x, p.y, 4.0f / voxelSize_, 0xE0B3));
+    };
     for (int j = 0; j < N; ++j)
         for (int i = 0; i < N; ++i) {
             const int k = (i + 1) + (j + 1) * NP;
@@ -2415,7 +2456,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
                     const float gx = (n[k + 1] - n[k - 1]) / (2.0f * step), gz = (n[k + NP] - n[k - NP]) / (2.0f * step);
                     return std::abs(n[k]) / std::max(std::sqrt(gx * gx + gz * gz), 1e-6f);
                 };
-                const Ground g = groundAt(surface_[biomes[k]], iso(groundN[0]), poiPaths.empty() ? iso(groundN[1]) : std::min(iso(groundN[1]), poiPathDistance(poiPaths, static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step))), groundN[2][k], groundN[3][k],
+                const Ground g = groundAt(surface_[biomes[k]], iso(groundN[0]), std::min(patrolTrack(i, j), poiPaths.empty() ? iso(groundN[1]) : std::min(iso(groundN[1]), poiPathDistance(poiPaths, static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step)))), groundN[2][k], groundN[3][k],
                                           static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step), col->slope[o],
                                           gameTrailsHere, pads.empty() ? sites[o].slope : sites[o].slope * (1.0f - padShare(static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step), pads)));
                 flags |= g.flags;
@@ -2482,6 +2523,11 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
     rockColumns(*col, x0, z0, step); // rock type and folds of the layers (D-G32)
     entrancesNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + N * step),
                   static_cast<double>(z0 + N * step), col->entrances);
+    if (wallHere) {
+        col->wall = wallColumn(level, x0, z0, col->height);
+        if (col->wall) col->maxWater = std::max(col->maxWater, *std::max_element(std::begin(col->wall->top), std::end(col->wall->top)));
+        if (level <= 2) wallRubble(col->placements, x0, z0, static_cast<i64>(N) * step);
+    }
     collectPlacements(*col, level, x0, z0, static_cast<i64>(N) * step);
     return col;
 }
@@ -2498,6 +2544,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
         reservesNear(ax, az, bx, bz, reservedHere);
         if (planet_) padsNear(ax, az, bx, bz, pads), poiPathsNear(ax, az, bx, bz, paths);
     }
+    const bool wallNear = wallLine(dvec2(static_cast<double>(x0) + 0.5 * extent, static_cast<double>(z0) + 0.5 * extent), 0.72 * extent + 40.0 / voxelSize_).near; // D-G41
     // Giants (D-G31) come first: the trees of the other canopy layers keep clear of their boles. They are collected in
     // a wider range than their own crowns need, so that every chunk makes the same decision.
     std::vector<int> layerOrder;
@@ -2661,6 +2708,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 if (std::max(std::abs(hx - c.rawHeight), std::abs(hz - c.rawHeight)) > s.maxSlope * 1.2f / voxelSize_) continue;
                 if (blockedByPlace(reservedHere, layer.role, x, z)) continue;
                 if (!paths.empty() && poiPathDistance(paths, x, z) < (layer.role == 1 ? 2.2f : 1.2f) / voxelSize_) continue;
+                if (wallNear && wallBlocks(layer.role, dvec2(x, z))) continue;
                 if (layer.keepClear > 0.0) boles.push_back({x, z, layer.keepClear});
                 else if (layer.role == 1 && insideCircles(boles, x, z)) continue;
                 Placement p;
@@ -2675,6 +2723,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                         ground = std::min(ground, compose(sampleRaw(px, pz, false), px, pz, false).rawHeight);
                     }
                 if (!pads.empty() && !s.onWater) ground = applyPads(ground, x, z, pads);
+                if (wallNear && !s.onWater) ground -= wallDitch(dvec2(x, z));
                 const i64 ay = s.onWater ? static_cast<i64>(std::ceil(waterTop - 0.5f))
                                          : static_cast<i64>(std::ceil(ground - 0.5f)) - s.sink;
                 p.anchor = i64vec3(static_cast<i64>(x), ay, static_cast<i64>(z));
@@ -3042,7 +3091,7 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                              static_cast<double>(origin.z + z * step), col->biome[ci], biome.underwater, surfaceMat, subMat);
             }
             else if (col->slope[ci] > biome.cliffSlope * (rock ? rock->cliffSlope : 1.0f)) surfaceMat = subMat = biome.cliff, cliff = true;
-            else if (rock && !rock->beach.empty() && col->biome[ci] == beachBiome_) // sand or shingle of the local rock (D-G34)
+            else if (rock && !rock->beach.empty() && akinBiome(col->biome[ci]) == beachBiome_) // sand or shingle of the local rock (D-G34)
                 surfaceMat = subMat = rock->beach[hash2(static_cast<i64>(std::floor((vnoise(origin.x + x * step, origin.z + z * step, 9.0f / voxelSize_, 0xC0B4) + 1.0f) * 2.5f)), 0, 0xC0B5) % rock->beach.size()];
             Bedding bedding{rock, static_cast<double>(origin.x + x * step), static_cast<double>(origin.z + z * step), step};
             const float strataWarp = rock ? col->strata[ci] + 1.4f * (hashToFloat(hash2(origin.x + x * step, origin.z + z * step, 0xBED7)) - 0.5f) : col->strata[ci] * biome.strataThickness * 1.5f;
@@ -3101,6 +3150,8 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
         chasms_.carve(ws, level, origin, mats_);
         furnish(ws);
     }
+
+    if (col->wall) drawBorderWall(ws, *col->wall, *col, level, origin); // D-G41
 
     // Grass blades and flowers on top of the surface (levels 0 and 1).
     if (level <= 1) {

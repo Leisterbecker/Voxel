@@ -147,7 +147,17 @@
     {"name": "alte_bruecke", "pos": [-3891.8, 308.3, -3096.8], "look": [-62.0, -6.0], "hour": 10.0, "note": "Zerbrochene Steinbruecke am Fluss, 5 km nordwestlich (D-G40)"},
     {"name": "zwergenbruecke", "pos": [738.6, 300.55, -1053.3], "look": [-86.6, -4.8], "hour": 12.0, "note": "Zwergenbruecke Narruk von der Seite, in der Schlucht fliegend (D-H17)"},
     {"name": "zwergentor", "pos": [707.9, 303.65, -1059.3], "look": [2.4, 5.5], "hour": 12.0, "note": "Zwergenbruecke Narruk: Blick auf das Tor (D-H17)"},
+    {"name": "savanne", "pos": [154000.0, 404.0, 728000.0], "look": [40, -3], "hour": 10.0, "note": "Savanne mit Affenbrotbaeumen, 740 km suedlich (D-G42)"},
+    {"name": "affenbrotbaeume", "pos": [-32000.0, 307.0, 808000.0], "look": [125, -3], "hour": 10.0, "note": "Affenbrotbaumland ueber einem Flusstal (D-G42)"},
+    {"name": "palmenkueste", "pos": [94000.0, 5.0, 496720.0], "look": [320, -2], "hour": 10.0, "note": "Palmenkueste am Korallenmeer, 505 km suedlich (D-G42)"},
+    {"name": "mittelmeerkueste", "pos": [-6500.0, 46.0, 178000.0], "look": [300, -7], "hour": 10.0, "note": "Lavendel, Zypressen und Pinien ueber dem Meer, 178 km suedlich (D-G42)"},
+    {"name": "zypressenhuegel", "pos": [-456000.0, 313.0, 328000.0], "look": [120, -6], "hour": 10.0, "note": "Zypressen und Korkeichen am Bach (D-G42)"},
+    {"name": "grenzwall", "pos": [-2369.0, 357.1, 2092.0], "look": [58, -12], "hour": 10.0, "note": "Auf dem Wehrgang des Grenzwalls, 3 km suedwestlich (D-G41)"},
+    {"name": "grenzwall_fluss", "pos": [-3191.0, 321.4, 2558.4], "look": [82, -22], "hour": 10.0, "note": "Grenzwall ueber dem Fluss, 4 km suedwestlich (D-G41)"},
+    {"name": "grenzwall_tor", "pos": [-597.0, 551.9, 1163.0], "look": [16, -2], "hour": 10.0, "note": "Tor im Grenzwall auf dem Tafelberg, 1,3 km suedlich (D-G41)"},
     {"name": "wurzelherz", "pos": [-2560.45, 252.85, -2289.4], "look": [119.7, 10.5], "hour": 12.0, "note": "Wurzelherz Urholz mit goldenem Leuchtsaft, in der Halle fliegend (D-H18)"},
-    {"name": "herzkammer", "pos": [-2524.32, 262.85, -2271.79], "look": [-84.4, 23.9], "hour": 12.0, "note": "Wurzelherz Urholz: die Kammer mit dem Herzen (D-H18)"}
+    {"name": "herzkammer", "pos": [-2524.32, 262.85, -2271.79], "look": [-84.4, 23.9], "hour": 12.0, "note": "Wurzelherz Urholz: die Kammer mit dem Herzen (D-H18)"},
+    {"name": "spiegelsee", "pos": [-2572.9, 228.85, 2052.2], "look": [-180.0, 5.4], "hour": 12.0, "note": "Spiegelsee Winterborn: Blick vom Eingang ueber die Trittsteine (D-H19)"},
+    {"name": "weisser_baum", "pos": [-5530.6, 193.35, 3778.1], "look": [64.5, 27.7], "hour": 12.0, "note": "Spiegelsee Himmelsgrund unter Kristallhimmel: der Baum auf der Insel (D-H19)"}
   ]
 }

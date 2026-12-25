@@ -113,6 +113,7 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       Sommerhitze: Luftflimmern, Hitzedunst, Staubwirbel (D-W38).
       Nach dem Regen: Nachtropfen, Dampf, fleckweises Trocknen (D-W39).
       Seegang: Wellen nach Wind und freier Wasserstrecke, Böenflecken, Schaumkronen (D-W40).
+      Nachthimmel: Milchstraße, Mondphasen nach dem Kalender, Sternschnuppen (D-W41).
 - [x] Laub und Laubfarben nach der Phänologie je Höhe statt einer Jahresphase (D-R13, nach D-W17).
 - [x] Gras nach der Phänologie: Frühjahrsgrün mit dem Austrieb, braun in Winterruhe und Trockenheit (D-R14).
 Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen, Messung auf der RTX, Bloom.
@@ -272,7 +273,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Orte eingebettet: Böschungen, Bewuchs bis an die Mauer, Schutt, Zuwege, Wüstungen an einer Gasse (D-G36)
     - [x] Naturmonumente und märchenhafte Orte: heiße Quellen, versteinerter Wald, Blitzeiche, Riese, Thron, Hexenhaus, Drache (D-G37)
     - [x] Große Ruinen: Kloster mit Kreuzgang, Aquädukte, zerbrochene Brücken (D-G40)
-    - [ ] Grenzwall mit Wachtürmen, versunkene Stadtmauer
+    - [x] Grenzwall mit Graben, Wehrgang, Wachtürmen und Toren (D-G41)
+    - [ ] Kastelle am Grenzwall, versunkene Stadtmauer
     - [ ] Inselberge, Dampf und Ausbrüche der Geysire (Rendering)
   - [ ] Meer und Küste
     - [x] Schelf, Steilküsten, Dünen, Watt, Schären, Strand je Gestein (D-G34)
@@ -283,7 +285,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
 - [ ] Klimabiome mit eigener Vegetation (Wunsch des Nutzers)
   - [x] Krummholz, Tundra, Firn (D-G22)
   - [ ] Steppe, Halbwüste, Wüste
-  - [ ] Mittelmeer-Hartlaub, Savanne, Tropenwald
+  - [x] Savanne, Mittelmeer, Palmenküsten und Oasen (D-G42)
+  - [ ] Tropenwald
 - [ ] B Flussnetz über den Planeten, Fernfeld (Rendering)
   - [x] Wolken in der Höhe: von oben und innen (D-W21), Stau, Gipfelwolken und Föhn nach dem Gelände (D-W23)
   - [x] Talnebel: Nebelseen je Tal, Strahlungsnebel in der Simulation (D-W24)
@@ -378,7 +381,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Mantarochen und Quallen (Ohren-, Haar-, Leuchtqualle), Meerestemperatur als Lebensraum (D-C33)
 - [x] Seehund und Kegelrobbe mit Liegeplätzen an der Küste (D-C34)
 - [x] Tintenfische: Gemeiner Tintenfisch am Grund, Kalmar-Schwärme (D-C35)
-- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Ameisen)
+- [x] Rote Waldameise: Völker in den Ameisenhaufen der Welt (sonst Haufen als Requisite), Ameisenstraßen über Totholz und Stämme hinauf, Alarm (D-C38)
+- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md`
 - [x] Wanderungen der Wölfe: Rudel als Punkte mit Revier und Route, nah als Tiere, fern heulend (D-C37)
 - [x] Tiere auf Eis: Enten, Biber, Otter und Ufertiere bei zugefrorenem Wasser (`World::isIce`, D-W25, D-C22)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
@@ -443,6 +447,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Bergwerke hinter den alten Stollen: Sohlen, Schacht, Erzadern, drei Zustände (D-H15, Wunsch des Nutzers)
 - [x] Erstes Wunder: Zwergenbrücke über eine Schlucht mit Tor, Wächtern und Pfeilerhalle (D-H17, Wunsch des Nutzers)
 - [x] Zweites Wunder: Wurzelherz, Wurzelstock mit Leuchtsaft und Herzkammer in einer Kuppelhalle (D-H18, Wunsch des Nutzers)
+- [x] Drittes Wunder: Spiegelsee, stiller See unter leuchtendem Himmel mit weißem Baum auf einer Insel (D-H19, Wunsch des Nutzers)
 - [ ] Orte und Bauwerke unter der Erde: Orte, weitere Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)

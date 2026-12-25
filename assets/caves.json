@@ -246,7 +246,7 @@
     ]
   },
   "wonders": {
-    "//": "Wunder (D-H17): hoechstens eines je Zelle cellSize m (chance). bridge = Zwergenbruecke: depth = Bruecke m unter der Oberflaeche, gap = Breite der Schlucht, length = ihre Laenge, below = Tiefe unter der Bruecke (m), damaged = Anteil mit ausgebrochenem Rand und kopflosem Waechter, sky = Anteil mit leuchtendem Himmel ueber der Schlucht (forms.skies). styles = Baumaterial, names = Vor- und Nachsilben. rootHeart = Wurzelherz (D-H18): share = Anteil der Zellen ohne Bruecke, depth = Hallenboden m unter der Oberflaeche, radius = der Halle (m), styles = Rinde, Holz, Moos und Leuchtsaft.",
+    "//": "Wunder (D-H17): hoechstens eines je Zelle cellSize m (chance). bridge = Zwergenbruecke: depth = Bruecke m unter der Oberflaeche, gap = Breite der Schlucht, length = ihre Laenge, below = Tiefe unter der Bruecke (m), damaged = Anteil mit ausgebrochenem Rand und kopflosem Waechter, sky = Anteil mit leuchtendem Himmel ueber der Schlucht (forms.skies). styles = Baumaterial, names = Vor- und Nachsilben. rootHeart = Wurzelherz (D-H18): share = Anteil der Zellen ohne Bruecke, depth = Hallenboden m unter der Oberflaeche, radius = der Halle (m), styles = Rinde, Holz, Moos und Leuchtsaft. mirrorLake = Spiegelsee (D-H19): share = Anteil der Zellen ohne Bruecke und Wurzelherz, depth = Ufer m unter der Oberflaeche, radius und height = der Halle (m), styles = Wasser, Ufer, Grund, Insel, Trittsteine und Baum.",
     "cellSize": 1500,
     "chance": 0.6,
     "bridge": {
@@ -280,6 +280,20 @@
       "names": [
         ["Alt", "Grau", "Tief", "Moos", "Erd", "Eschen", "Schlaf", "Ur", "Knorr", "Harz", "Dunkel", "Silber"],
         ["mutter", "wurz", "holz", "vater", "grund", "ahn", "quell", "hain", "horst"]
+      ]
+    },
+    "mirrorLake": {
+      "label": "Spiegelsee",
+      "share": 0.55, "depth": [115, 170], "radius": [56, 66], "height": [36, 42],
+      "styles": [
+        { "weight": 1.0, "water": "water_warm", "shore": "flowstone_white", "bed": "slate_dark", "rock": "limestone", "turf": "cave_moss", "stone": "limestone",
+          "bark": "moon_bark", "barkDark": "birch_bark_dark", "leaf": "moon_leaf", "leafDim": "moon_leaf_dim", "petal": "moon_petal" },
+        { "weight": 0.6, "water": "water_warm", "shore": "flowstone_white", "bed": "basalt", "rock": "basalt_grey", "turf": "cave_moss", "stone": "basalt_grey",
+          "bark": "moon_bark", "barkDark": "birch_bark_dark", "leaf": "moon_leaf", "leafDim": "moon_leaf_dim", "petal": "moon_petal" }
+      ],
+      "names": [
+        ["Still", "Silber", "Stern", "Mond", "Schweig", "Perl", "Glas", "Traum", "Nacht", "Licht", "Schleier", "Winter", "Weiß", "Tau", "Schwanen", "Himmels"],
+        ["wasser", "grund", "auge", "schale", "ruh", "weiher", "glanz", "blick", "tiefe", "born", "schein", "rast", "hain", "flut"]
       ]
     }
   },

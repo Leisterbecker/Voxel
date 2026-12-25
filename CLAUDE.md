@@ -46,7 +46,7 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Testszene `scenes/cave_lakes.json`), Mines (Bergwerke hinter den alten Stollen `mine_adit`, `mines`, `minesNear`, zuletzt gezeichnet, D-H15,
                  Testszene `scenes/mines.json` mit `scenes/headless_mines.json`), Wonders (Wunder: Zwergenbrücke mit eigener Schlucht, `wonders`, `wondersNear`, `find dwarf_bridge`, D-H17,
                  Testszene `scenes/wonders.json` mit `scenes/headless_caves.json`; Wurzelherz `RootHeart.cpp`, `wonders.rootHeart`, `find root_heart`, D-H18,
-                 Testszene `scenes/root_heart.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
+                 Testszene `scenes/root_heart.json`; Spiegelsee `MirrorLake.cpp`, `wonders.mirrorLake`, `find mirror_lake`, D-H19, Testszene `scenes/mirror_lake.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
                  kalten Fenstern, `belt`, `beltAt`/`layerDepth`, D-H9, Testszene `scenes/cave_climates.json`; flüssige Lava mit Seen, Strömen, Fällen, `belt.lava`, D-H10), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
                  Underwater (alles unter dem Wasserspiegel: Grund, Unterwasserbiome, Flora, Fundorte; D-U1,
                  `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`; Schaar/Halde D-U2, Seecharaktere D-U3,
@@ -86,7 +86,7 @@ scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (over
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, farfield, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
                  trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, portalscene.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl, farfield.glsl,
-                 seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl, afterrain.glsl, waves.glsl
+                 seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl, afterrain.glsl, waves.glsl, nightsky.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -194,11 +194,16 @@ assets/          JSON-Daten (siehe README)
   (Häuser an einer Gasse), `planetChance`; neue Orte immer damit anlegen. Kameraplätze mit freier Sicht: `docs/history/worldgen/tools/views.cpp`.
   Große Ruinen (D-G40, `LargeRuins.cpp`, `LargeRuinModels.cpp`, Mauerhelfer `RuinKit.hpp`): Kloster; Aquädukte und Brücken als Reihen von Jochen
   (`span`, Ursprung auf der Fahrbahn, `over`: `valley`/`river`). Szene `scenes/large_ruins.json`.
+  Grenzwall (D-G41, `BorderWall.cpp`, `worldgen.json` → `borderWall`): Nulllinie eines weiten Rauschens, im Spaltendurchlauf gezeichnet (`WallColumn`),
+  Türme und Tore als POI mit `seek` `wall`. Verlauf: `tools/borderwall.cpp`, Szene `scenes/border_wall.json`.
 * **Naturmonumente und Märchenorte** (D-G37, `engine/world/MonumentModels.cpp`): heiße Quellen, versteinerter Wald, Blitzeiche, schlafender Riese,
   Riesenthron, Hexenhaus, Drachengerippe; `center` = Struktur in der Feldmitte. Szene `scenes/monuments.json`.
 * **Portalschreine an Land** (D-G39, `engine/world/PortalShrines.cpp`, `ShrineModels.cpp`, `worldgen.json` → `shrines`): Plan aus der Planetenkarte (Zellen 200 km,
   Urpaar, Partner, Kette der Steine, Bauart nach Klima), Ort als POI mit `"shrine"`; `portalShrinesNear`/`portalShrineByName` (ferne Namen nur im Job abfragen).
   Konsole `shrine plan`, `find portal_shrine`, Werkzeug `tools/shrines.cpp`, Szene `scenes/shrines.json`.
+* **Warme Klimate** (D-G42, `engine/world/ClimateZones.cpp`, `worldgen.json` → `planet.biomes.zones`): weiche Klimafenster tauschen Biome (Savanne, Trockenwald,
+  Felsheide, Hartlaubwald, Palmenstrand, Oase …; Biome mit `"special": "climate"`), `akin` = zählt für Orte/Ufer/Höhlen wie dieses Biom, `notIn` an Orten;
+  Pflanzen in `WarmPlants.cpp`. Orte je Landschaft: `docs/history/worldgen/tools/warmsites.cpp`, Szene `scenes/warm.json`.
 * **Bergland** (D-G24, `massifHeight`, `planet.relief`): Täler/Rücken 3–10 km, 25 m (Ebene) bis 1800 m (Hochgebirge) nach
   Planetenhöhe und Hochlandzonen; Talnetz auf der Nulllinie des Rauschens, Grate nur oben. Altes Gebirgsrauschen × 0,2;
   Fels/Schnee aus Klima und Steilheit (`cliffSlope` je Biom). Testbilder hoher Berge mit Standardeinstellungen, nicht
@@ -352,6 +357,10 @@ assets/          JSON-Daten (siehe README)
   örtlichem Wind und freier Wasserstrecke (`U.waveFetch`); nur Normale und Farbe, die Fläche bleibt eben. Wer Wasser spiegeln lässt, nimmt `waterFace`
   + `waterMirror`/`waterFresnel`. `waves [x z]`, `waves.strength|foam` (0 = aus). Test: `--pos 14900,5,9000 --look 90,-8 --hour 8.5 --fly`,
   `weather.windDir 60`, `weather.windSpeed 3|10|19`.
+* Nachthimmel (D-W41, `engine/world/NightSky.*`, `shaders/nightsky.glsl`, `atmosphere.json` → `nightSky`): Sterne, Milchstraße, Mondphase nach dem
+  Kalender (8 Tage; in Skripten fest), Sternschnuppen und Ströme, Sternenlicht am Boden. `night [meteor [hold]]`, `sky.moonPhase` (−1 = Kalender),
+  `sky.milkyWay|starlight|meteors`. Test: `--pos 14900,5,9000 --look 180,14 --hour 23.5 --fly`, `sky.moonPhase 0`, `weather.windSpeed 0.1`,
+  `render.lanternAuto 0`.
 * Interaktion (D-W8): Körper am Boden (`CharacterBody`) drücken Pflanzen weg; Karte `interaction.comp` (Binding 26),
   Leser `interactionAt(worldM)` → xy Auslenkung (m), z niedergetreten; in Debug-Ansicht 8 grün/weiß.
 * Wettersimulation (D-W9, `engine/world/WeatherSim.*`, `weather.json` → `simulation`): Jahreszeiten, Wetterlagen,

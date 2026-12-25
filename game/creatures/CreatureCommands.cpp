@@ -146,9 +146,11 @@ void Game::registerCreatureCommands() {
                 dvec3 target = tr.position + dvec3(0, creatures_->model(registry_.get<creatures::Creature>(best)).height * 0.5 / voxelSize_, 0);
                 if (const auto* school = registry_.try_get<creatures::School>(best)) { // a swarm: one member (bees: one sitting on a flower)
                     double bestM = 1e30;
+                    const bool ants = creatures_->species(registry_.get<creatures::Creature>(best).species).school.nest == "mound";
                     for (const auto& f : school->fish) {
                         if (f.task == creatures::SchoolFish::Task::InNest) continue;
-                        const double dm = glm::length(f.pos - ptr.position) - (f.task == creatures::SchoolFish::Task::OnFlower ? 1e6 : 0.0);
+                        const bool prefer = ants ? f.task == creatures::SchoolFish::Task::Free : f.task == creatures::SchoolFish::Task::OnFlower; // ants: one on the dome
+                        const double dm = glm::length(f.pos - ptr.position) - (prefer ? 1e6 : 0.0);
                         if (dm < bestM) {
                             bestM = dm;
                             target = f.pos;

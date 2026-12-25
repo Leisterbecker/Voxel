@@ -505,6 +505,7 @@ void main() {
                 if (withinChasm()) over += chasmGlow() * (0.5 + 0.8 * valueNoise3(vec3((surf.xz + vec2(U.origin.xz)) * U.camPos.w * 0.02, 0.05 * U.camUp.w))) * (1.0 - fresnel);
                 float sunHere = face.rough > 0.0 ? cloudShadow(waterM) : 1.0;
                 over += U.sunColor.rgb * waterGlint(rd, face) * U.sunDir.w * sunHere * (gWaterDay < 0.0 ? 1.0 : gWaterDay); // glint
+                if (gWaterDay != 0.0) over += waterStars(rd, face);
                 if (face.foam > 0.0) {
                     float far = smoothstep(20.0, 60.0, h.t * U.camPos.w); // the shadow map is coarse: a point well above the water, and only close by
                     if (far < 1.0 && A.volume.x > 0.5 && (features & FEATURE_SHADOWS) != 0u) sunHere *= mix(sunShadowMapVisibility(waterM + vec3(0.0, 0.8, 0.0)), 1.0, far);

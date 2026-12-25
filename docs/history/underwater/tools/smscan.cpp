@@ -1,7 +1,7 @@
 // Seamount scan (D-U15) on the planet map: 4-km cells under the sea that stand above every point of a ring (km, default 20)
 // around them; prints a histogram and peaks far from coasts with the real ground there.
 // Build: TOOLS=/tmp/tools docs/history/worldgen/tools/build.sh $PWD/docs/history/underwater/tools/smscan.cpp /tmp/tools/smscan
-// Run from the repo root: smscan [ringKm]
+// Run from the repo root: [WARM=1] smscan [ringKm]   (WARM: only seas above 23 °C, all hits)
 #include "core/Paths.hpp"
 #include "world/Materials.hpp"
 #include "world/Structures.hpp"
@@ -30,7 +30,7 @@ int main(int argc, char** argv) {
         if (rise < 300) continue;
         ++n; hist[int(rise / 500) * 500]++;
         if (rise > best && e < -800) { best = rise; bx = x; bz = z; }
-        if (rise > 600 && e < -500 && pm.coastDistanceKm(x, z) > 40 && (n % 5) == 0) {
+        if (rise > 500 && e < -300 && pm.coastDistanceKm(x, z) > 15 && (getenv("WARM") ? gen.seaTemperature((x - o.x) / vs, ((z - o.y) * 0.1 / (gen.planetPosition(0, 1) - o).y) / vs) > 23.0f : (n % 5) == 0)) {
             const dvec2 d = gen.planetPosition(0, 1) - o; const double wx = x - o.x, wz = (z - o.y) * 0.1 / d.y;
             const auto s = gen.surfaceAt(wx / vs, wz / vs);
             printf("  peak %.0f m rise %.0f at world %.0f %.0f: ground %.0f, coast %.0f km\n", e, rise, wx, wz, s.height * vs, pm.coastDistanceKm(x, z));

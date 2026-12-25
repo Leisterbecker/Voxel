@@ -362,3 +362,16 @@ hinter dem geladenen Bereich ziehen und heulen; das Gelände dafür kommt aus de
 2-km-Kachel die Hydrologie rechnet (277 s im ersten Versuch). Weitere Arten bekommen dasselbe mit einem `pack`-Block (Hirschrudel, Zugvögel
 auf dem Zug), die ferne Stufe je Region (D10) bleibt offen.
 
+
+## D-C38 – Ameisenvolk als Schwarm am Boden, Haufen als Requisite, Straßen als feste Punktketten
+Die Rote Waldameise braucht keine neue Fortbewegung: Ein Volk ist ein Schwarm (D-C26), dessen Mitglieder nicht fliegen, sondern auf einer
+bekannten Fläche laufen. Die Welt hat schon Ameisenhaufen aus Voxeln (worldgen, D25); ein Volk zieht deshalb zuerst in einen solchen Haufen im
+Umkreis von 14 m, damit es keine leeren Haufen neben Ameisen ohne Haufen gibt (ein Volk je Haufen). Nur wo keiner liegt, bringt die Art ihren
+Haufen als Requisite mit (`prop` „anthill“, wie Biberburg und Storchenhorst), auf einem sonnigen, ebenen Platz mit Bäumen in der Nähe; dessen
+Oberfläche ist eine Formel (`anthillHeight`), aus der auch das Modell gebaut wird. In beiden Fällen wird die Kuppel beim Ansiedeln einmal als
+Höhenraster (eine Zelle je Voxel) abgelegt, auf dem die Ameisen laufen – so stimmen Bild und Bewegung ohne Abfragen je Tier und Bild. Die Ameisenstraßen werden einmal
+beim Ansiedeln als Punktketten aus den geladenen Voxeln gelegt (unter Pflanzen hindurch, über Totholz und Stufen, an einem Stamm hinauf; die erste
+führt zum nächsten Baum); danach kostet jede Ameise nur eine Interpolation. Hin- und Rückweg liegen auf zwei Spuren, Heimkehrer tragen oft eine
+Last (eigener Modellteil, im Ruhezustand auf Größe null). Babys und Jungtiere sind kleine Arbeiterinnen und frisch geschlüpfte, helle Tiere,
+die auf dem Haufen bleiben. Ameisen spüren den Spieler durch den Boden (kein Sichtstrahl), Alarm lässt alle herausströmen und schneller laufen.
+Gezeichnet werden die winzigen Tiere nur bis `school.drawDistance`, der Haufen weiter.
