@@ -1,4 +1,4 @@
-// Dynamic voxel instances (animals, NPCs; D-R3). Included after trace.glsl by raymarch.comp.
+// Dynamic voxel instances (animals, NPCs; D-R3). Included after trace.glsl by raymarch.comp and farfield.comp.
 //
 // Each instance is a small voxel model (u16 materials, 2 per word) with an affine map between the render-origin
 // space (level-0 voxels) and its model grid. Rays test the world-space bounding box, then walk the model grid with

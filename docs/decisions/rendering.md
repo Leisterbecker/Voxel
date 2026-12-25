@@ -623,7 +623,7 @@ Offenes Wasser zeigte bisher nur den gespiegelten Himmel, am Bergsee fehlten Ufe
 * **Ferne Seen** im Fernfeld spiegeln das Land über einen zweiten, kürzeren Lauf und haben die Farbe des Wassers in der Umgebung des Betrachters.
 * **Kosten** (lavapipe, 640×360, Trogsee, etwa ein Drittel Wasser, je ein Lauf): Pass 34 → 46 ms bei rund 450 ms Bildzeit. **Auf echter GPU nicht gemessen.**
 * Test: `trogsee` in `scenes/farfield.json`, `renderer.waterFx.mirror 0` = nur der Himmel.
-* Grenzen: Tiere und Figuren spiegeln sich nicht; Schatten fehlen im Spiegelbild. Eis und Wasser in Höhlen bleiben wie bisher (D-W25, D-H14).
+* Grenzen: Tiere und Figuren spiegelten sich hier noch nicht (seit D-R31 doch); Schatten fehlen im Spiegelbild. Eis und Wasser in Höhlen bleiben wie bisher (D-W25, D-H14).
 
 ## D-R29 Nebel leuchtet in der Dämmerung mit
 
@@ -648,3 +648,14 @@ Sonnenstrahlen endeten an der gröbsten Voxelebene (Standard rund 1,6 km). Bei t
   noch die alte Einstellung.
 * Test: `bergschatten` und `bergschatten_wand` in `scenes/farfield.json`.
 * Grenzen: Höhen ferner Berge im Raster von 32 m und gröber. Dunst jenseits der Volumetrik kennt keine Bergschatten. Im Schlund (D-H11) aus.
+
+## D-R31 Tiere und Figuren im Spiegelbild
+
+* **Umsetzung**: `farfield.comp` prüft den Spiegelstrahl (D-R28) auch gegen die Voxel-Instanzen (`traceInstances`, D-R3) bis zum ersten
+  Voxeltreffer. Beleuchtet wird wie im Hauptbild (`mirrorInstance`), ohne Laterne und eigene Verdeckung; ein Schattenstrahl nur für getroffene Pixel.
+* **Eigener Körper**: In dritter Person spiegelt sich die ganze Figur. In der Ich-Ansicht fehlt der Kopf auch im Wasser; das Spiegelbild liegt
+  dort genau unter dem Betrachter und ist kaum zu sehen.
+* **Kosten** (lavapipe, 640×360, Trogsee, 12 Test-Tiere, abwechselnd 4 × 4 Bilder): Pass 82 ms ohne und mit Tieren (± 10 ms). **Auf echter GPU
+  nicht gemessen.**
+* Test: `instances demo 6 <höhe>` stellt Test-Tiere auf eine Welthöhe in m statt auf den Boden, z. B. auf den Trogsee (542,5 m bei `--pos -42500,543,-32500`).
+* Grenzen: Tiere werden nur bis 60 m gezeichnet, also auch nur so weit gespiegelt. Wasser in Höhlen spiegelt sie nicht (eigener Weg, D-H14).
