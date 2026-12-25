@@ -538,6 +538,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         }
         s.special = b.value("special", std::string());
         s.canopy = b.value("canopy", false);
+        s.rootTree = b.value("rootTree", s.rootTree);
         s.mapColor = b.contains("mapColor") ? hexToSrgb(b["mapColor"].get<std::string>())
                                             : linearToSrgb(mats_.get(s.surface).color);
         return s;
@@ -629,6 +630,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         subalpineBand_ = pb.value("subalpineBand", subalpineBand_);
         for (const auto& n : pb.value("keepAlpine", nlohmann::json::array())) keepAlpine_.push_back(biomeIndex(n.get<std::string>()));
         if (pb.contains("zones")) loadClimateZones(pb["zones"], biomeIndex);
+        if (wg.contains("dunes")) loadDunes(wg["dunes"], biomeIndex(wg["dunes"].at("biome").get<std::string>()));
         log::info("Climate at the start: {:.1f} C, +-{:.1f} C, {:.0f} mm/a; tree line {:.0f} m, snow line {:.0f} m", sc.tempMean,
                   sc.tempAmp, sc.precip, sc.elevation + (sc.tempMean + sc.tempAmp - treelineWarm_) / planet_->lapseRate(),
                   sc.elevation + (sc.tempMean + sc.tempAmp - snowWarm_) / planet_->lapseRate());
@@ -759,7 +761,8 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             if (d.shrine) d.reach += shrineReach() * toVox;
             if (d.spread * 2.0 > d.cellSize) throw std::runtime_error("pointsOfInterest: spread must be at most half the cellSize");
             if (d.pad > 0 && !p.contains("lane") && (d.count.x != 1 || d.count.y != 1)) throw std::runtime_error("pointsOfInterest: a pad needs a single member");
-            if (d.pad > 0) padPoiTypes_.push_back(static_cast<int>(poiDefs_.size()));
+            if (dunes_.enabled && d.pad <= 0) d.sandPad = p.value("sandPad", 0.0f) * toVox, d.reach += 2.5 * d.sandPad;
+            if (d.pad > 0 || d.sandPad > 0) padPoiTypes_.push_back(static_cast<int>(poiDefs_.size()));
             poiDefs_.push_back(d);
         }
 
@@ -1044,6 +1047,7 @@ int WorldGenerator::climateBiome(int biome, const Raw& r, float hReal, float jit
     if (alpineBiome_ >= 0 && t + r.tAmp < treelineWarm_) return rocky ? biome : alpineBiome_; // warmest month < ~10 C
     // Just below the tree line: krummholz belt (mountain pines, stunted spruces) instead of closed forest.
     if (subalpineBiome_ >= 0 && !rocky && t + r.tAmp < treelineWarm_ + subalpineBand_) return subalpineBiome_;
+    if (dunes_.enabled && duneSea(r, r.x, r.z) > 0.12f) return dunes_.biome; // sand sea (D-G43)
     // Badlands are carved from soft, layered rock (D-G32): on granite or slate the dry spots carry grass.
     if (rockMap_ && surface_[biome].ownRock && badlandsAs_ >= 0 && !rocks_[rockTypeAt(r.x, r.z)].badlands) biome = badlandsAs_;
     return landSwap(zoneSwap(biome, r, hReal, jitter), r);
@@ -1294,10 +1298,10 @@ float WorldGenerator::terrainAt(double x, double z) const {
     float m;
     const Raw r = sampleRaw(x, z, false);
     float h = landforms(x, z, mesaHeight(x, z, baseHeight(r, m)), r) + kettles(x, z) + chasms_.lift(x, z);
-    h += relief(x, z, h);
+    h += relief(x, z, h) * (dunes_.enabled ? 1.0f - duneSea(r, x, z) : 1.0f);
     if (!hydro_->enabled()) return h;
     const Hydrology::Sample hs = hydro_->sample(x, z, h);
-    return hs.water > -1e29f || hs.river > 0.0f ? hs.height : hs.height + crags(x, z, hs.height, r.rock, hs.waterDist);
+    return hs.water > -1e29f || hs.river > 0.0f ? hs.height : hs.height + crags(x, z, hs.height, r.rock, hs.waterDist) + dunesAt(r, x, z, hs.waterDist);
 }
 
 WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double z, bool applySettlements) const {
@@ -1307,7 +1311,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
     float h = baseHeight(r, mm);
     float mesaLift = landforms(x, z, mesaHeight(x, z, h), r) - h; // single landforms are no mountains (D-G33)
     h += mesaLift + kettles(x, z) + chasms_.lift(x, z);
-    h += relief(x, z, h);
+    h += relief(x, z, h) * (dunes_.enabled ? 1.0f - duneSea(r, x, z) : 1.0f);
     const float regional = biomeLift(r, h - mesaLift);
     // A lowered shore stays the shore it was (wide beaches), the sea floor has no lift (D-G34).
     if (coast_.enabled) mesaLift = h > seaLevel_ ? std::max(mesaLift, 0.0f) : 0.0f;
@@ -1325,7 +1329,8 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         Composed c;
         if (water <= -1e29f && river <= 0.0f) { // sinkholes and rock cities on dry ground (D-G33)
             c.crag = crags(x, z, h, r.rock, hs.waterDist);
-            h += c.crag, lift += c.crag;
+            const float sand = dunesAt(r, x, z, hs.waterDist); // dune seas (D-G43)
+            h += c.crag + sand, lift += c.crag + sand;
         }
         c.flow = hs.flow;
         c.wet = hs.wet;
@@ -1542,6 +1547,7 @@ float WorldGenerator::applyPads(float h, double x, double z, const std::vector<P
             const float n = vnoise(x, z, 8.0f / voxelSize_, 0xE0B1), fine = vnoise(x, z, 2.6f / voxelSize_, 0xE0B2);
             const float t = (d * (1.0f + 0.15f * n) - p.radius) * voxelSize_, blend = p.blend * voxelSize_;
             if (t >= blend) continue;
+            const float before = h;
             const float rim = 0.45f + 0.55f * smoothstep(p.radius * 0.35f, p.radius, d);
             const float level = p.height + p.relief * rim * std::clamp(0.75f * fine + 0.5f * n + 0.15f, 0.0f, 1.0f);
             float to = level;
@@ -1549,8 +1555,14 @@ float WorldGenerator::applyPads(float h, double x, double z, const std::vector<P
                 const float room = (0.2f * t + 0.03f * t * t) / voxelSize_ + 0.01f;
                 to = glm::mix(level + room * std::tanh((h - level) / room), h, smoothstep(0.7f, 1.0f, t / blend));
             }
-            h = to;
-            if (grass) *grass *= glm::mix(1.0f, p.grass, 1.0f - smoothstep(-p.radius * voxelSize_ * 0.4f, 0.3f * blend, t));
+            h = p.level ? to : before;
+            if (grass && p.level) *grass *= glm::mix(1.0f, p.grass, 1.0f - smoothstep(-p.radius * voxelSize_ * 0.4f, 0.3f * blend, t));
+            if (p.drift > 0.0f) { // sand drift (D-G43): over the walls on the windward side, a long tongue in the lee
+                const vec2 off(dvec2(x, z) - p.center), wind(std::cos(dunes_.windAngle), std::sin(dunes_.windAngle));
+                const float along = glm::dot(off, wind) / p.radius - 0.4f, across = (off.y * wind.x - off.x * wind.y) / p.radius - 0.35f * vnoise(x, z, p.radius, 0xD21F);
+                const float len = along > 0.0f ? 0.85f : 0.5f;
+                h += p.drift * std::exp(-along * along / (len * len) - across * across * 2.2f) * (0.85f + 0.3f * fine) * (1.0f - smoothstep(0.7f, 1.15f, d / (p.radius + p.blend)));
+            }
             continue;
         }
         const float w = 1.0f - smoothstep(p.radius, p.radius + p.blend, d);
@@ -1564,14 +1576,14 @@ float WorldGenerator::applyPads(float h, double x, double z, const std::vector<P
 // 1 on a levelled place, 0 beyond its rim: no hollow way is worn into it right before the steps (D-G39).
 float WorldGenerator::padShare(double x, double z, const std::vector<Pad>& pads) const {
     float share = 0.0f;
-    for (const Pad& p : pads) share = std::max(share, 1.0f - smoothstep(p.radius, p.radius + p.blend, static_cast<float>(glm::length(dvec2(x, z) - p.center))));
+    for (const Pad& p : pads) if (p.level) share = std::max(share, 1.0f - smoothstep(p.radius, p.radius + p.blend, static_cast<float>(glm::length(dvec2(x, z) - p.center))));
     return share;
 }
 
 void WorldGenerator::padsNear(double x0, double z0, double x1, double z1, std::vector<Pad>& out) const {
     for (int t : padPoiTypes_) {
         const PoiDef& d = poiDefs_[t];
-        const double m = (d.pad + d.padBlend) * 1.25 + d.spread * 2.0;
+        const double m = std::max(d.pad > 0 ? d.pad + d.padBlend : 0.0f, 2.0f * d.sandPad) * 1.25 + d.spread * 2.0;
         const i64 cx0 = static_cast<i64>(std::floor((x0 - m) / d.cellSize)), cx1 = static_cast<i64>(std::floor((x1 + m) / d.cellSize));
         const i64 cz0 = static_cast<i64>(std::floor((z0 - m) / d.cellSize)), cz1 = static_cast<i64>(std::floor((z1 + m) / d.cellSize));
         for (i64 cz = cz0; cz <= cz1; ++cz)
@@ -1997,6 +2009,14 @@ WorldGenerator::Poi WorldGenerator::buildPoiAt(const PoiDef& d, int type, i64 ce
             if (const int r = faceRotation(d.face, mx, mz, mc.gradient); r >= 0) pl.rotation = r;
         if (d.turned >= 0) pl.rotation = d.turned;
         if (d.pad > 0) p.pads.push_back({dvec2(static_cast<double>(static_cast<i64>(mx)), static_cast<double>(static_cast<i64>(mz))), ground, d.pad, d.padBlend, d.padGrass, d.relief, planet_ != nullptr});
+        pl.dry = dunes_.enabled && sandDrift(c.biome, 0, 0) > 0.0f;
+        if (d.sandPad > 0)
+            if (const float sand = sandDrift(c.biome, static_cast<i64>(mx), static_cast<i64>(mz)); sand > 0.0f) {
+                Pad pad{dvec2(static_cast<double>(static_cast<i64>(mx)), static_cast<double>(static_cast<i64>(mz))), ground, d.sandPad, d.sandPad, 1.0f, 0.0f, true};
+                pad.level = false, pad.drift = sand;
+                p.pads.push_back(pad);
+            }
+        if (d.pad > 0 && dunes_.enabled && !d.shrine) p.pads.back().drift = sandDrift(c.biome, static_cast<i64>(mx), static_cast<i64>(mz));
         pl.anchor = i64vec3(static_cast<i64>(mx), static_cast<i64>(std::ceil(ground - 0.5f)) - s.sink, static_cast<i64>(mz));
         if (mossOn_ != AIR) {
             if (!haveSite) si = site(raw, c, x, z), haveSite = true;
@@ -2187,6 +2207,7 @@ void WorldGenerator::layLane(Poi& p, const PoiDef& d, const Composed& c, Rng& rn
         pl.anchor = i64vec3(static_cast<i64>(at.x), static_cast<i64>(std::ceil(ground - 0.5f)) - st.sink, static_cast<i64>(at.y));
         if (mossOn_ != AIR) pl.moss = mossStrength(site(sampleRaw(at.x, at.y), q, at.x, at.y));
         p.pads.push_back({dvec2(pl.anchor.x, pl.anchor.z), ground, pad, blend, d.padGrass, d.relief * 0.7f, true});
+        if (dunes_.enabled) p.pads.back().drift = sandDrift(q.biome, static_cast<i64>(at.x), static_cast<i64>(at.y));
         const double rad = st.radiusMeters / voxelSize_;
         p.members.push_back(pl);
         p.reserveRadius.push_back(static_cast<float>(rad) + d.reserve);
@@ -2831,7 +2852,7 @@ void WorldGenerator::stamp(MaterialId* ws, int level, i64vec3 originL, const Pla
         turf = surface_[compose(sampleRaw(ax, az), ax, az, false).biome].surface;
     }
     float coverAmount = 0.0f;
-    if (s.cover.material != AIR) {
+    if (s.cover.material != AIR && !p.dry) {
         const double ax = static_cast<double>(p.anchor.x), az = static_cast<double>(p.anchor.z);
         const Raw raw = sampleRaw(ax, az);
         const float moist = site(raw, compose(raw, ax, az, false), ax, az).moisture;
@@ -2845,7 +2866,7 @@ void WorldGenerator::stamp(MaterialId* ws, int level, i64vec3 originL, const Pla
             for (int y = y0; y <= y1; ++y) {
                 const int my = static_cast<int>(originL.y + y - anchorL.y) + a.y;
                 MaterialId mat = m.get(mxz.x, my, mxz.y);
-                if (mat == AIR) continue;
+                if (mat == AIR || (p.dry && dunes_.withers[mat])) continue;
                 if (rock) mat = mat == stone_ ? rock->stones[0] : mat == stoneDark_ ? rock->stones[1] : mat == stoneLight_ ? rock->stones[2] : mat;
                 if (turf != AIR && mat == turfOf_) mat = turf;
                 MaterialId& dst = ws[voxelIndex(x, y, z)];

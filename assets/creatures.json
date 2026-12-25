@@ -23,14 +23,15 @@
 
   "biomes": {
     "//": "like: Biome, die Arten nicht selbst nennen, zaehlen wie andere (Biom -> Gewicht je bekanntem Biom, das beste gilt). Ohne Eintrag gilt das Elternbiom x 0,9. wooded: geschlossenes Kronendach; habitat.edge bevorzugt Orte, wo es an offenes Land grenzt.",
-    "wooded": ["forest", "birch_forest", "taiga", "macchia_wood", "savanna_woodland"],
+    "wooded": ["forest", "birch_forest", "taiga", "macchia_wood", "savanna_woodland", "rainforest", "cloud_forest"],
     "like": {
       "dry_grassland": { "meadow": 0.8 }, "poppy_field": { "meadow": 1.0 }, "wood_pasture": { "meadow": 0.8, "forest": 0.8 },
       "windthrow": { "forest": 0.9, "meadow": 0.4 }, "heath": { "meadow": 0.7, "taiga": 0.6 },
       "floodplain": { "shore": 1.0, "meadow": 0.7, "forest": 0.7, "wetland": 0.7 },
       "krummholz": { "taiga": 0.4, "meadow": 0.2 }, "mountains": { "taiga": 0.15 }, "tundra": { "meadow": 0.15 },
       "garrigue": { "meadow": 0.6 }, "macchia_wood": { "forest": 0.6 }, "olive_shore": { "shore": 0.8 },
-      "savanna": { "meadow": 0.3 }, "savanna_woodland": { "forest": 0.2, "meadow": 0.2 }, "palm_grove": { "meadow": 0.3 }, "palm_beach": { "beach": 1.0 }, "warm_shore": { "shore": 0.5 }, "oasis": { "shore": 0.5 }
+      "savanna": { "meadow": 0.3 }, "savanna_woodland": { "forest": 0.2, "meadow": 0.2 }, "palm_grove": { "meadow": 0.3 }, "palm_beach": { "beach": 1.0 }, "warm_shore": { "shore": 0.5 }, "oasis": { "shore": 0.5 },
+      "steppe": { "meadow": 0.6 }, "rainforest": { "forest": 0.15 }, "cloud_forest": { "forest": 0.3 }, "jungle_shore": { "shore": 0.5 }
     }
   },
 

@@ -141,6 +141,10 @@ GenFn shrineGenerator(const std::string& name);
 GenFn largeRuinGenerator(const std::string& name);
 // Palms, savanna and Mediterranean plants (WarmPlants.cpp, D-G42): nullptr likewise.
 GenFn warmPlantGenerator(const std::string& name);
+// Feathered leaf of palms and tree ferns: rib of length `len` from `base`, rising at `elev`, drooping by `droop`.
+void frond(ModelBuilder& b, Rng& rng, vec3 base, float az, float elev, float len, float droop, float leaflet, MaterialId rib, MaterialId leaf, MaterialId leafAlt);
+// Plants of the wet tropics (JunglePlants.cpp, D-G43): nullptr likewise.
+GenFn junglePlantGenerator(const std::string& name);
 // Ruins and traces of the past (RuinModels.cpp, D-G35): nullptr if the name is not one of them.
 GenFn ruinGenerator(const std::string& name);
 // Traces in caves (CaveModels.cpp, D-H13): nullptr likewise.

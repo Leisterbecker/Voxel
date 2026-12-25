@@ -133,7 +133,7 @@ void WorldGenerator::loadStands(const nlohmann::json& def) {
             bound = std::max(bound, sum);
         }
         for (const StandSlot& slot : standSlots_) {
-            if (surface_[slot.biome].parent >= 0) continue;
+            if (surface_[slot.biome].parent >= 0 || !surface_[slot.biome].special.empty()) continue; // see standsMayUse
             for (int t : slot.types) {
                 float sum = 0.0f;
                 for (const auto& v : standTypes_[t].trees) sum += v.layer == static_cast<int>(li) ? most(v) : 0.0f;
@@ -172,6 +172,7 @@ const WorldGenerator::StandCell& WorldGenerator::standCell(double x, double z) c
     c.age = si.age;
     for (size_t k = 0; k < standSlots_.size(); ++k) {
         const auto& types = standSlots_[k].types;
+        if (!surface_[standSlots_[k].biome].special.empty() && raw.tSea - raw.tAmp < 6.0f) continue; // no jungle in the cold (D-G43)
         float w[64], sum = 0.0f;
         const size_t n = std::min<size_t>(types.size(), 64);
         for (size_t t = 0; t < n; ++t) {
@@ -209,6 +210,7 @@ bool WorldGenerator::standsMayUse(int layer, double x, double z) const {
     if (c.layers >> layer & 1 && layers_[layer].keepClear <= 0.0) return true;
     for (size_t k = 0; k < standSlots_.size(); ++k) {
         const int b = standSlots_[k].biome;
+        if (!surface_[b].special.empty() && c.type[k] >= 0 && standTypes_[c.type[k]].layers >> layer & 1) return true; // forest giants (D-G43)
         if (surface_[b].parent < 0 || c.type[k] < 0 || !(standTypes_[c.type[k]].layers >> layer & 1)) continue;
         for (const auto& p : surface_[surface_[b].parent].patches)
             if (p.biome == b && vnoise(x, z, p.scale, p.seed) >= c.minNoise[k]) return true;
