@@ -31,6 +31,7 @@ Acoustics::Acoustics(const SoundBank& bank, const MaterialRegistry& materials, f
         directions_.emplace_back(std::cos(a) * r, y, std::sin(a) * r);
     }
     results_.resize(directions_.size());
+    snowAbsorption_ = bank_.category(bank_.categoryIndex("snow")).absorption;
 }
 
 // Voxel DDA over level-0 voxels. Empty (uniform air) chunks and bricks are crossed in one step: the ray jumps to
@@ -167,7 +168,7 @@ void Acoustics::occlusionToFilter(float lossDb, float maxDb, float& gain, float&
     lowpassHz = std::clamp(20000.0f * std::pow(10.0f, -l * 1.5f / 20.0f), 250.0f, 20000.0f);
 }
 
-void Acoustics::probe(const World& world, dvec3 listener, float dt) {
+void Acoustics::probe(const World& world, dvec3 listener, float dt, float snowCover) {
     const float k = 1.0f - std::exp(-dt / std::max(s_.smoothing, 0.01f));
     auto mix = [&](float& a, float b) { a += (b - a) * k; };
     if (materials_.isWater(world.voxel(floorToVoxel(listener)))) {
@@ -195,6 +196,11 @@ void Acoustics::probe(const World& world, dvec3 listener, float dt) {
         r.distance = h.hit ? static_cast<float>(h.distance * voxelSize_) : s_.probeRange;
         r.absorption = h.hit ? bank_.absorptionOf(h.material) : 1.0f;
         r.foliage = h.hit && (materials_.isPlant(h.material) || bank_.categoryOf(h.material).name == "foliage");
+        // Ground the snow can lie on (D-S8): a top face reached from above with nothing over it up to 40 m (no roof, no
+        // crown; the same rule as the footsteps and the precipitation map). Kept per ray, so the cover can change freely.
+        r.snowy = false;
+        if (h.hit && h.normal.y > 0 && d.y < -0.1f && !materials_.isWater(h.material) && !r.foliage)
+            r.snowy = !cast(world, dvec3(h.voxel) + dvec3(0.5, 1.5, 0.5), dvec3(0, 1, 0), 40.0 / voxelSize_).hit;
         if (++next_ >= n) {
             next_ = 0;
             cycle_++;
@@ -204,7 +210,8 @@ void Acoustics::probe(const World& world, dvec3 listener, float dt) {
     if (!haveTarget_) return;
 
     // Summarize the last full set of rays.
-    int horiz = 0, horizHit = 0, up = 0, upOpen = 0, hits = 0, foliage = 0;
+    int horiz = 0, horizHit = 0, up = 0, upOpen = 0, hits = 0, foliage = 0, snowy = 0;
+    const float cover = std::clamp(snowCover, 0.0f, 1.0f);
     float distSum = 0.0f, absSum = 0.0f;
     for (int i = 0; i < n; ++i) {
         const RayResult& r = results_[i];
@@ -220,8 +227,9 @@ void Acoustics::probe(const World& world, dvec3 listener, float dt) {
         if (r.hit) {
             hits++;
             distSum += r.distance;
-            absSum += r.absorption;
+            absSum += r.snowy ? r.absorption + (std::max(r.absorption, snowAbsorption_) - r.absorption) * cover : r.absorption;
             foliage += r.foliage ? 1 : 0;
+            snowy += r.snowy ? 1 : 0;
         }
     }
     AcousticState t;
@@ -231,6 +239,7 @@ void Acoustics::probe(const World& world, dvec3 listener, float dt) {
     t.meanDistance = hits ? std::max(distSum / hits, 0.5f) : s_.probeRange;
     t.absorption = hits ? absSum / hits : 1.0f;
     const float foliageShare = hits ? static_cast<float>(foliage) / hits : 0.0f;
+    t.snow = hits ? cover * static_cast<float>(snowy) / hits : 0.0f;
     // Sabine-like estimate for a sphere of the mean hit distance; open directions absorb everything.
     const float aEff = std::max(hitAll * t.absorption + (1.0f - hitAll), 0.02f);
     // Rough, irregular rock scatters and loses more than the flat-wall formula assumes: cap by room size
@@ -238,7 +247,8 @@ void Acoustics::probe(const World& world, dvec3 listener, float dt) {
     t.reverbTime = std::clamp(0.161f * (t.meanDistance / 3.0f) / aEff, 0.15f, std::min(0.4f + t.meanDistance * 0.2f, 8.0f));
     t.reverbWet = std::clamp(0.05f + 0.75f * std::pow(t.enclosure, 1.5f) * (1.0f - 0.5f * t.skyOpen), 0.0f, 0.8f);
     t.reverbSize = std::clamp(t.meanDistance / 25.0f, 0.05f, 1.0f);
-    t.damping = std::clamp(0.15f + t.absorption * 0.7f + foliageShare * 0.2f, 0.0f, 0.9f);
+    // Snow swallows the highs of the reflections first: a dull, short tail (D-S8).
+    t.damping = std::clamp(0.15f + t.absorption * 0.7f + foliageShare * 0.2f + t.snow * 0.25f, 0.0f, 0.95f);
     if (foliageShare > 0.35f && t.enclosure > 0.25f) t.label = t.skyOpen < 0.3f ? "dichter Wald" : "Wald";
     else if (t.skyOpen < 0.15f && t.enclosure > 0.85f) t.label = t.meanDistance < 4.0f ? "Innenraum/Gang" : "Hoehle/Halle";
     else if (t.enclosure > 0.45f && t.skyOpen > 0.4f) t.label = "Schlucht";
@@ -255,6 +265,7 @@ void Acoustics::probe(const World& world, dvec3 listener, float dt) {
     mix(state_.reverbWet, target_.reverbWet);
     mix(state_.reverbSize, target_.reverbSize);
     mix(state_.damping, target_.damping);
+    mix(state_.snow, target_.snow);
     state_.label = target_.label;
 }
 

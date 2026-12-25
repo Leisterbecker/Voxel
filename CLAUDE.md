@@ -57,7 +57,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Saumriff, Lagune, Korallengarten, Korallen `UnderwaterReef.cpp` D-U7, Testszene `scenes/reef.json`;
                  versunkene Portalschreine `UnderwaterShrines.cpp` D-U9; Tiefsee nach Grundtiefe: Hang, Kaltwasserkorallen,
                  Tiefseeebene, Schlotfelder, Leuchtwesen `UnderwaterDeep.cpp` D-U10, Testszene `scenes/deep.json`; Eismeer unter ≈ 2 °C
-                 mit Eisbergfurchen und gestrandeten Eisbergen D-U12, Testszene `scenes/polar.json`)
+                 mit Eisbergfurchen und gestrandeten Eisbergen D-U12, Testszene `scenes/polar.json`; blaue Löcher `UnderwaterHoles.cpp`,
+                 `blueHolesNear` für caves D-U18, Testszene `scenes/blue_holes.json`)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
@@ -283,6 +284,7 @@ assets/          JSON-Daten (siehe README)
   zwischen den Varianten die Uhrzeit wechseln, sonst bleibt das gemittelte Licht der vorigen stehen.
 * Spiegelung (D-R28): Offenes Wasser (`gLight.a == -2`) spiegelt Ufer und Berge, gerechnet in `farfield.comp`; wer die Wasseroberfläche in
   `raymarch.comp` ändert (Normale, Fresnel, Himmelsanteil), ändert sie dort mit. `renderer.waterFx.mirror 0` = nur der Himmel.
+  Tiere und Figuren spiegeln sich mit (D-R31). Test: `instances demo 6 <höhe in m>`.
 * Uhrzeitsprung (D-R22): `U.prevCamPos.w` = Höchstzahl gemittelter Lichtbilder (0 = keine History), sinkt mit der Bewegung der
   Sonne je Bild; bei großem Sprung zeichnet `Sky::update` die Wolkenkarte neu, `waitload` wartet darauf.
 * Farben über das Jahr (D-R11): `materials.json` → `"seasons"` (Kurven, bis 4 Stützstellen, `ref` für Varianten) und

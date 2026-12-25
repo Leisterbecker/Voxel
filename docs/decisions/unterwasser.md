@@ -300,3 +300,27 @@ Charakter, Flora-Eintrag und Struktur stehen am Ende ihrer Listen – die übrig
 Die Bilder `seeberg`/`guyot` (`scenes/deep.json`) liegen jetzt an einem Seeberg 3320 km O / 645 km N weit vor jeder Küste (der
 vorige lag tiefer am Hang und nicht im Gipfelbereich), dazu `seeberggipfel` mit Licht. `smscan.cpp COLD=1` sucht solche Seeberge,
 `charfind.cpp Seeberggipfel …` den Charakter.
+
+## D-U18 – Blaue Löcher
+Offener Punkt aus der Übergabe vom 25.12., Aufteilung mit caves wie in `docs/UNDERWATER.md` vereinbart (angemeldet im Status-Issue
+#1). Runde Schächte im flachen Grund warmer Meere, `engine/world/UnderwaterHoles.cpp`, `underwater.json` → `sea.blueHoles`:
+- **Lage**: je 4-km-Zelle höchstens ein Loch (Anteil 0,3), 6 gehashte Versuchspunkte; der erste gilt, dessen geformter Grund (ohne
+  Löcher) 2–25 m tief liegt, in Wasser ab 22–24 °C, mit Meer von höchstens 40 m Tiefe ringsum (8 Punkte auf 1,5 Radien: keine Löcher
+  an einer Riffwand oder neben einer Insel). Das trifft Lagunen hinter Barriereriffen und in Atollen, Riffdächer und flache Bänke.
+  Eine Zelle wird nur geprüft (`compose` an bis zu 9 Punkten), wenn eine Spalte in Reichweite eines Versuchspunkts fragt, und das
+  Ergebnis wird je Zelle gemerkt; die Versuchspunkte liegen so weit innen, dass ein Loch nie in die Nachbarzelle reicht. Während der
+  Prüfung sind die Löcher auf diesem Thread aus (`compose` fragt sonst nach dem eigenen Loch).
+- **Form** als Teil des Meeresbodens (Höhenfeld, am Ende von `shapeSea`): Radius 15–150 m (kleine häufiger), Umriss mit Lappen
+  (Rauschen auf dem Umrisskreis, also geschlossen), niedriger Wulst außen, kurzer Trichter, dann **senkrechte Wand** bis zum Boden
+  60–200 m unter dem Spiegel (mindestens 0,6 × Durchmesser tief), Schutthügel in der Mitte. Die Wand zeigt die Gesteinsschichten
+  der Spalten davor, wie jede Steilwand.
+- **Charakter Blaues Loch** (`blaues_loch`, `weight 0`, 14. und letzter Meeres-Charakter, Bit 29): im Schacht dunkler Schlamm, oben
+  Riffschutt, kein Leben in der Tiefe. `seaCharacter` gibt ihn im Schacht zurück, `shapeSea` fragt den Charakter des umgebenden
+  Grundes (der Grund behält seine Kleinformen bis an die Kante).
+- **Für caves**: `blueHolesNear(center, radius)` liefert Mittelpunkt (Mündung auf Randhöhe), Radius, Rand- und Bodentiefe. Was kein
+  Höhenfeld kann – Glocke unter der Kante, Seitengänge, Hallen, Tropfsteine aus der trockenen Eiszeit – baut caves darunter.
+- Bitgleich außerhalb der Löcher: Chunk-Prüfsumme (`chunkhash.cpp`) und alle Meeresszenen (`scenecheck.cpp`) wie vorher.
+  Kosten kaum messbar: in der Lagune 8,6–8,7 µs je Spalte mit Löchern in jeder Zelle wie ohne (`holetime.cpp`, nach dem Aufwärmen).
+Werkzeuge `holefind.cpp x z sizeKm [profile]` (Liste, Schnitt durch das erste Loch), Testszene `scenes/blue_holes.json` (Lagune hinter
+dem Barriereriff 516 km O / 912 km S). Offen: Karstküsten der gemäßigten Zone (Löcher in Kalkgebieten, Geologie von worldgen),
+Halokline und Schwefelwasserstoff-Schicht als Wassermedium (rendering), Haie und Fische am Rand (creatures).

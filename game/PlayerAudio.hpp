@@ -42,6 +42,7 @@ private:
     audio::EventId iceCrack_ = audio::NO_EVENT, iceBreak_ = audio::NO_EVENT;
     u64 iceSteps_ = 0;
     int snowCat_ = -1;                         // acoustic category used on snow cover
+    int hailCat_ = -1;                         // ... and on hail stones lying (D-W35)
     float snowMin_ = 0.35f, wetMin_ = 0.15f;
     int gait_ = WALK;
     std::string surface_;

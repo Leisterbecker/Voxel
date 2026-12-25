@@ -23,11 +23,18 @@ public:
     void onLightning(const vox::LightningStrike& strike) { strike_ = strike; }
     // The wind field (D-W7, owned by Sky): environmentAt() then reports the local wind with its gusts.
     void setWindField(const vox::WindField* wind) { wind_ = wind; }
+    // The sky (owns the wind field): wind as above, plus the blowing snow's strength and wind thresholds (D-W34) so the
+    // drift is heard where it is seen (D-S8).
+    void setSky(const vox::Sky* sky) {
+        sky_ = sky;
+        wind_ = sky ? &sky->wind() : nullptr;
+    }
     // Altitude (m) the weather's temperature refers to (D-W19, the simulation's climate datum).
     void setAltitudeDatum(float meters) { datum_ = meters; }
 
 private:
     const vox::WindField* wind_ = nullptr;
+    const vox::Sky* sky_ = nullptr;
     float datum_ = 0.0f;
     vox::LightningStrike strike_;
     const vox::WeatherController& weather_;

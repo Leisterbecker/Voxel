@@ -957,7 +957,7 @@ void Game::initAudio() {
         audio_ = std::make_unique<audio::AudioSystem>(as, loadJson("sounds.json"), *materials_, voxelSize_,
                                                       !options_.audioOut.empty(), out);
         audio::addWorldSoundCauses(*audio_);
-        weatherEnvironment_.setWindField(&sky_.wind());
+        weatherEnvironment_.setSky(&sky_);
         audio_->setEnvironmentProvider(&weatherEnvironment_);
         playerAudio_ = std::make_unique<PlayerAudio>(*audio_, *materials_, voxelSize_);
         if (creatures_) creatures_->setSoundLookup([this](const std::string& n) { return audio_ ? audio_->bank().find(n) : audio::NO_EVENT; });

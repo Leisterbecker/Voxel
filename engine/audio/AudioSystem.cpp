@@ -80,6 +80,10 @@ AudioSystem::AudioSystem(const AudioSettings& settings, const nlohmann::json& so
     bank_.load(soundsJson, paths::asset("sounds"), engine_.active() ? engine_.sampleRate() : 48000);
     bank_.bindMaterials(materials);
     acoustics_ = std::make_unique<Acoustics>(bank_, materials, voxelSize, s_.acoustics);
+    if (const nlohmann::json& sn = bank_.section("snow"); sn.is_object()) {
+        snowGroundDbPer100m_ = sn.value("groundDbPer100m", snowGroundDbPer100m_);
+        snowfallAir_ = sn.value("fallingAir", snowfallAir_);
+    }
     lastStart_.assign(bank_.eventCount(), -1e9);
     lastClip_.assign(bank_.eventCount(), 0xFFFFFFFFu);
     applyVolumes();
@@ -218,11 +222,20 @@ float AudioSystem::audibility(const Source& s, const Frame& f) const {
         const float dist = static_cast<float>(glm::length(s.position - f.listener)) * voxelSize_;
         if (dist > d.maxDistance) return 0.0f;
         const float c = std::clamp(dist, d.minDistance, d.maxDistance);
-        g *= d.minDistance / (d.minDistance + d.rolloff * (c - d.minDistance));
+        g *= d.minDistance / (d.minDistance + d.rolloff * (c - d.minDistance)) * weatherGain(dist);
     }
     float og = 1.0f, lp = 20000.0f;
     Acoustics::occlusionToFilter(s.occlusionDb, s_.acoustics.maxOcclusionDb, og, lp);
     return g * og;
+}
+
+float AudioSystem::weatherGain(float distanceMeters) const {
+    // Sound grazing over fresh snow loses level with distance (porous ground, D-S8). Near sounds (< 5 m) stay as they are;
+    // in a closed room the ground plays no part. Falling snow adds a little on its own.
+    const float snowfall = env_.snow ? env_.precipitation : 0.0f;
+    const float ground = std::clamp(env_.snowCover, 0.0f, 1.0f) * (1.0f - 0.8f * acoustics_->state().enclosure) + 0.3f * snowfall;
+    const float db = snowGroundDbPer100m_ * ground * std::max(distanceMeters - 5.0f, 0.0f) / 100.0f;
+    return db > 0.0f ? std::pow(10.0f, -std::min(db, 30.0f) / 20.0f) : 1.0f;
 }
 
 VoiceParams AudioSystem::voiceParams(const Source& s, const Frame& f) const {
@@ -238,12 +251,17 @@ VoiceParams AudioSystem::voiceParams(const Source& s, const Frame& f) const {
     Acoustics::occlusionToFilter(s.occlusionDb, s_.acoustics.maxOcclusionDb, og, lp);
     // Air absorption over distance; weather (fog, rain) strengthens it. Neutral while there is no weather system.
     const float dist = static_cast<float>(glm::length(rel));
-    const float airScale = 300.0f / (1.0f + 3.0f * env_.fog + 2.0f * env_.precipitation);
+    // Falling snow scatters and swallows the highs more than rain (D-S8).
+    const float snowfall = env_.snow ? env_.precipitation : 0.0f;
+    // Snow on the ground takes the highs of sound grazing over it as well.
+    const float snowGround = std::clamp(env_.snowCover, 0.0f, 1.0f) * (1.0f - 0.8f * acoustics_->state().enclosure);
+    const float airScale = 300.0f / (1.0f + 3.0f * env_.fog + 2.0f * (env_.precipitation - snowfall) + snowfallAir_ * snowfall + 1.5f * snowGround);
     lp = std::min(lp, 20000.0f / (1.0f + dist / airScale));
+    const float snowLoss = d.spatial ? weatherGain(dist) : 1.0f;
     const AcousticState& as = acoustics_->state();
     if (as.underwater) lp = std::min(lp, 700.0f);
     p.lowpassHz = lp;
-    p.volume = d.gain * s.gain * og * (as.underwater ? 0.6f : 1.0f);
+    p.volume = d.gain * s.gain * og * snowLoss * (as.underwater ? 0.6f : 1.0f);
     const AcousticState& a = acoustics_->state();
     // Occluded sounds reach the listener mostly through the room: relatively more reverb.
     const float occlusionBoost = 1.0f + std::min(s.occlusionDb, 20.0f) / 20.0f;
@@ -313,7 +331,7 @@ void AudioSystem::update(const Frame& f) {
     env_.hour = f.hour;
     engine_.setListener(f.forward, vec3(0, 1, 0));
     if (f.world) {
-        acoustics_->probe(*f.world, f.listener, f.dt);
+        acoustics_->probe(*f.world, f.listener, f.dt, env_.snowCover);
         engine_.setReverb(acoustics_->state());
     }
     phase(0);
