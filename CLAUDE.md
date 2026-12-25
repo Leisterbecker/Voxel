@@ -74,7 +74,8 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  Console (Befehle, cvars, Log-Ansicht), GameCommands (alle Befehle/Variablen),
                  GameAssets (Laden + Hot-Reload), AssetWatcher (Dateiänderungen in assets/),
                  GameTools + DevData (Bookmarks, Kamerapfade, Benchmarks, Szenen), CompareTool (--compare),
-                 ProfilerView (F5), Inspector (F6, `inspect`), InstanceDemo (Test-Tiere für D-R3),
+                 ProfilerView (F5), Inspector (F6, `inspect`, Strukturzugehörigkeit), StructureBrowser (D-T10),
+                 InstanceDemo (Test-Tiere für D-R3),
                  Movement (Physik aller Körper),
                  creatures/ (Tiere: Arten, Modelle, Utility-AI, Fortbewegung, Katalog, Test; docs/CREATURES.md)
                  player/ (Spielerkörper als Voxelfigur, Ego-Kamera im Kopf, dritte Person mit V, D-P1; Gegenstände in der

@@ -97,7 +97,29 @@ std::vector<std::string> Inspector::describe(const InspectorContext& ctx, const 
 
     if (probedVoxel_ != t.voxel) {
         probe_ = ctx.generator->probe(dvec3(t.voxel) + 0.5);
+        structures_ = ctx.generator->structuresAt(t.voxel);
         probedVoxel_ = t.voxel;
+    }
+    {
+        // Structures the voxel belongs to (D-T10). The world may differ from the model where something else won
+        // (plants only fill air, edits) – then the model voxel is named.
+        const StructureLibrary& lib = ctx.generator->structureLibrary();
+        int shown = 0;
+        for (const auto& h : structures_) {
+            if (h.material == AIR || ++shown > 3) continue;
+            const Structure& s = lib.get(h.placement.structure);
+            const dvec3 a = dvec3(h.placement.anchor) * vs;
+            std::string line = std::format("Struktur: {} (Variante {}/{}, Drehung {} Grad, Anker {:.1f} {:.1f} {:.1f} m, Modellvoxel {} {} {})",
+                                           s.id, h.placement.variant + 1, s.variants.size(), h.placement.rotation * 90, a.x, a.y,
+                                           a.z, h.local.x, h.local.y, h.local.z);
+            if (h.material != t.material) line += ", im Modell: " + mats.get(h.material).name;
+            out.push_back(line);
+        }
+        if (shown == 0) {
+            int boxes = 0;
+            for (const auto& h : structures_) boxes += h.material == AIR ? 1 : 0;
+            out.push_back(boxes ? std::format("Struktur: keine (in {} Modellrahmen, dort Luft)", boxes) : "Struktur: keine");
+        }
     }
     const WorldGenerator::Probe& p = probe_;
     const WorldGenerator& gen = *ctx.generator;
@@ -203,6 +225,29 @@ void Inspector::drawOutlines(const InspectorContext& ctx) const {
     if (showChunk) box(chunkMin, CHUNK_SIZE, IM_COL32(80, 200, 255, 220), 2.0f);
     if (showBrick) box(chunkMin + dvec3(d.brick) * double(BRICK_SIZE), BRICK_SIZE, IM_COL32(255, 210, 60, 230), 1.5f);
     if (showVoxel) box(dvec3(target_->voxel), 1.0, IM_COL32(255, 255, 255, 255), 2.0f);
+    // Model box of the structure the voxel belongs to (D-T10).
+    if (showStructure && probedVoxel_ == target_->voxel && !structures_.empty() && structures_[0].material != AIR) {
+        const Placement& p = structures_[0].placement;
+        const VoxelModel& m = ctx.generator->structureLibrary().get(p.structure).variants[p.variant].mips[0];
+        const ivec3 a = m.anchor(), sz = m.size();
+        // Like WorldGenerator::stamp: rotate the first and last voxel index around the anchor (90-degree steps,
+        // (x, z) -> (-z, x) per step), the box spans both plus one voxel.
+        const auto rot = [&](ivec2 c) {
+            for (int r = 0; r < (p.rotation & 3); ++r) c = ivec2(-c.y, c.x);
+            return c;
+        };
+        const ivec2 c0 = rot(ivec2(-a.x, -a.z)), c1 = rot(ivec2(sz.x - 1 - a.x, sz.z - 1 - a.z));
+        const dvec2 lo(glm::min(c0, c1)), hi = dvec2(glm::max(c0, c1)) + 1.0;
+        const dvec3 b0(p.anchor.x + lo.x, p.anchor.y - a.y, p.anchor.z + lo.y);
+        const dvec3 b1(p.anchor.x + hi.x, p.anchor.y - a.y + sz.y, p.anchor.z + hi.y);
+        const dvec3 c[8] = {{b0.x, b0.y, b0.z}, {b1.x, b0.y, b0.z}, {b1.x, b0.y, b1.z}, {b0.x, b0.y, b1.z},
+                            {b0.x, b1.y, b0.z}, {b1.x, b1.y, b0.z}, {b1.x, b1.y, b1.z}, {b0.x, b1.y, b1.z}};
+        for (int i = 0; i < 4; ++i) {
+            line(c[i], c[(i + 1) % 4], IM_COL32(255, 80, 220, 230), 2.0f);
+            line(c[i + 4], c[(i + 1) % 4 + 4], IM_COL32(255, 80, 220, 230), 2.0f);
+            line(c[i], c[i + 4], IM_COL32(255, 80, 220, 230), 2.0f);
+        }
+    }
 }
 
 void Inspector::draw(const InspectorContext& ctx) {
@@ -226,6 +271,8 @@ void Inspector::draw(const InspectorContext& ctx) {
     ImGui::Checkbox("Chunk", &showChunk);
     ImGui::SameLine();
     ImGui::Checkbox("Nachbar-Chunks", &showNeighbors);
+    ImGui::SameLine();
+    ImGui::Checkbox("Struktur", &showStructure);
     ImGui::Separator();
     if (target_) {
         const vec3 c = ctx.materials->get(target_->material).color;
@@ -239,7 +286,8 @@ void Inspector::draw(const InspectorContext& ctx) {
         ImGui::TextUnformatted("Materialfarbe");
     }
     for (const std::string& line : report(ctx)) ImGui::TextUnformatted(line.c_str());
-    ImGui::TextDisabled("Umrisse: weiss Voxel, gelb Brick (0,8 m), blau Chunk (3,2 m) | Konsole: inspect [x y z]");
+    if (targetStructure() >= 0 && ImGui::SmallButton("Im Strukturbrowser")) browseRequested = true;
+    ImGui::TextDisabled("Umrisse: weiss Voxel, gelb Brick (0,8 m), blau Chunk (3,2 m), magenta Struktur | Konsole: inspect [x y z]");
     ImGui::End();
 }
 

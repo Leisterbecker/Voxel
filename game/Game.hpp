@@ -5,6 +5,7 @@
 #include "Daylight.hpp"
 #include "DevData.hpp"
 #include "MapView.hpp"
+#include "StructureBrowser.hpp"
 #include "UserSettings.hpp"
 #include "Player.hpp"
 #include "player/PlayerCamera.hpp"
@@ -403,6 +404,7 @@ private:
     std::unique_ptr<Console> console_;
     ProfilerView profiler_;
     Inspector inspector_;
+    std::unique_ptr<StructureBrowser> structureBrowser_; // D-T10
     InspectorContext inspectorContext() const;
     ProfilerContext profilerContext() const { return {jobs_.get(), world_.get(), &gpuWorld_, &renderer_}; }
     std::unique_ptr<AssetWatcher> watcher_;

@@ -3662,6 +3662,45 @@ WorldGenerator::SwayField WorldGenerator::swayField(i64vec2 min, int size, doubl
     return out;
 }
 
+std::vector<WorldGenerator::StructureHit> WorldGenerator::structuresAt(i64vec3 v) const {
+    std::vector<StructureHit> out;
+    const auto col = column(0, floorDiv(v.x, static_cast<i64>(CHUNK_SIZE)), floorDiv(v.z, static_cast<i64>(CHUNK_SIZE)));
+    for (const Placement& p : col->placements) {
+        const VoxelModel& m = structures_.get(p.structure).variants[p.variant].mips[0];
+        const ivec3 a = m.anchor(), sz = m.size();
+        // Inverse of stamp(): world offset from the anchor, rotated back into the model.
+        const ivec2 mxz = inverseRotateXZ(static_cast<int>(v.x - p.anchor.x), static_cast<int>(v.z - p.anchor.z), p.rotation) +
+                          ivec2(a.x, a.z);
+        const ivec3 local(mxz.x, static_cast<int>(v.y - p.anchor.y) + a.y, mxz.y);
+        if (glm::any(glm::lessThan(local, ivec3(0))) || glm::any(glm::greaterThanEqual(local, sz))) continue;
+        out.push_back({p, local, m.get(local.x, local.y, local.z)});
+    }
+    std::stable_sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return (a.material != AIR) > (b.material != AIR); });
+    return out;
+}
+
+std::vector<Placement> WorldGenerator::placementsNear(dvec3 center, double radius, int level) const {
+    level = std::clamp(level, 0, levels_ - 1);
+    const i64 width = static_cast<i64>(CHUNK_SIZE) << level;
+    const auto columnOf = [&](double v) { return floorDiv(static_cast<i64>(std::floor(v)), width); };
+    std::vector<Placement> out;
+    for (i64 cz = columnOf(center.z - radius); cz <= columnOf(center.z + radius); ++cz)
+        for (i64 cx = columnOf(center.x - radius); cx <= columnOf(center.x + radius); ++cx) {
+            std::shared_ptr<const Column> col;
+            {
+                std::lock_guard lock(columnMutex_);
+                if (auto it = columns_.find(columnKey(level, cx, cz)); it != columns_.end()) col = it->second.first;
+            }
+            if (!col) col = buildColumn(level, cx, cz);
+            for (const Placement& p : col->placements) {
+                // Placements reach over several columns: the one that holds the anchor reports them.
+                if (floorDiv(p.anchor.x, width) != cx || floorDiv(p.anchor.z, width) != cz) continue;
+                if (glm::length(dvec2(p.anchor.x - center.x, p.anchor.z - center.z)) <= radius) out.push_back(p);
+            }
+        }
+    return out;
+}
+
 std::vector<WorldGenerator::Waterfall> WorldGenerator::waterfallsNear(dvec3 center, double radius, bool halls) const {
     std::vector<Waterfall> out;
     if (!hydro_->enabled()) return out;

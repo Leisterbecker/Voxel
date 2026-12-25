@@ -105,3 +105,19 @@ des Ergebnisses). Geschrieben wird über eine temporäre Datei mit Umbenennen; d
 der Dateiwächter lädt ohne Änderung neu. `--json-edit-test` prüft ohne GPU alle Werte aller Asset-Dateien: auf sich
 selbst gesetzt muss der Text byteweise gleich bleiben, geänderte Werte (Stichprobe) und ein angehängter Schlüssel
 müssen genau das erwartete Dokument ergeben.
+
+## D-T10 – Strukturzugehörigkeit und Strukturbrowser
+Welche Struktur einen Voxel erzeugt hat, steht nicht in der Welt (Chunks speichern nur Materialien). Der Generator
+beantwortet es nachträglich: `WorldGenerator::structuresAt(voxel)` nimmt die gecachte Ebene-0-Spalte des Voxels, rechnet
+den Voxel für jede ihrer Platzierungen mit der Umkehrung von `stamp` (Anker, 90°-Drehung, Modellanker) ins Modell und
+meldet, wo das Modell dort nicht Luft ist. Pflanzen füllen nur Luft und Bearbeitungen ändern die Welt; weicht das
+Weltmaterial ab, nennt der Inspektor das Modellmaterial. Der Umriss ist der gedrehte Modellrahmen wie in `stamp`.
+`placementsNear(center, r, level)` liefert Platzierungen nach Anker; Spalten außerhalb des Caches werden gebaut, aber
+nicht eingetragen, damit eine Suche dem Streaming nichts verdrängt. Beides sind reine Leseabfragen im Generator
+(Worldgen-Bereich, im PR genannt).
+Die Suche nach dem nächsten Vorkommen ist eine vierte Zielart der Suche D-T7 (`SearchTarget::Kind::Structure`) statt
+eines eigenen Verfahrens: dieselben Ringe, Jobs, Abbruchregel und Teleportziele, dazu `find`/`goto`/`--find` und die
+Kartensuche. Strukturen brauchen Generator-Spalten statt Kartenproben (viel teurer je Fläche): Kacheln 64 m (Modelle
+unter 1,5 m Höhe 32 m in Ebene-0-Spalten, wo die Bodenpflanzen stehen), höchstens 400 m. Die Vorschau im Browser zeichnet
+Vorder- und Seitenansicht des feinsten Modells als ImGui-Rechtecke (gleichfarbige Läufe je Zeile zusammengefasst, nach
+Tiefe abgedunkelt) statt einer eigenen Textur; das reicht für Form, Größe und Farben und braucht keinen GPU-Pfad.
