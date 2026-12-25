@@ -609,8 +609,8 @@ Hinter der gröbsten Clipmap-Ebene (± 1,6 km) kam bisher Himmel, auf Bergen sah
 * **Kosten** (lavapipe, 640×360, Riesenthron, abwechselnd 4 × 5 Bilder): Pass 23 ms bei rund 500 ms Bildzeit. **Auf echter GPU noch nicht gemessen.**
 * Test: Szene `scenes/farfield.json`, `renderer.farField 0` = aus.
 * Verworfen: `sampleSurfaceGrid` als Quelle (Hydrologie, Minuten je Ring); Blatt- und Grasanteile aus Dichten ohne Messung (viel zu dunkel bzw. grell).
-* Grenzen: Wasser spiegelte hier nur den Himmel (seit D-R28 auch das Land); keine Flüsse, kleinen Seen, Orte. Ferne Berge werfen keine Schatten in die
-  Voxelwelt. Höhen springen am Übergang im Bergland um einige Meter. Bei zwei Spielern (D28) bräuchte jede Ansicht ihre Ringe.
+* Grenzen: Wasser spiegelte hier nur den Himmel (seit D-R28 auch das Land); keine Flüsse, kleinen Seen, Orte. Ferne Berge warfen hier keine Schatten in die
+  Voxelwelt (seit D-R30 doch). Höhen springen am Übergang im Bergland um einige Meter. Bei zwei Spielern (D28) bräuchte jede Ansicht ihre Ringe.
 
 ## D-R28 Wasser spiegelt Ufer und Berge
 
@@ -619,7 +619,7 @@ Offenes Wasser zeigte bisher nur den gespiegelten Himmel, am Bergsee fehlten Ufe
 * **Ort**: `farfield.comp`, denn `raymarch.comp` liegt an der Größengrenze. Das Raymarching markiert offenes Wasser mit `gLight.a = -2` (sonst
   wie -1: Licht vollständig). Der Pass rechnet dieselbe Normale (Regenringe, Tosbecken) und denselben Fresnel-Anteil, verfolgt den Spiegelstrahl
   durch die Voxelwelt und danach durch das Fernfeld. Trifft er Land, ersetzt dessen Licht das des Himmels in `gDirect`.
-* **Licht der gespiegelten Voxel**: Sonne und Himmel ohne eigenen Schattenstrahl (nur Wolkenschatten), Schneedecke, Emission. Dunst auf dem Weg.
+* **Licht der gespiegelten Voxel**: Sonne und Himmel ohne eigenen Schattenstrahl (Wolkenschatten, seit D-R30 auch Schatten ferner Berge), Schneedecke, Emission. Dunst auf dem Weg.
 * **Ferne Seen** im Fernfeld spiegeln das Land über einen zweiten, kürzeren Lauf und haben die Farbe des Wassers in der Umgebung des Betrachters.
 * **Kosten** (lavapipe, 640×360, Trogsee, etwa ein Drittel Wasser, je ein Lauf): Pass 34 → 46 ms bei rund 450 ms Bildzeit. **Auf echter GPU nicht gemessen.**
 * Test: `trogsee` in `scenes/farfield.json`, `renderer.waterFx.mirror 0` = nur der Himmel.
@@ -634,3 +634,17 @@ Kurz nach Sonnenuntergang lag über Seen und Tälern eine schwarze Fläche: der 
 * **Jetzt** gilt als Maß, was eine offene Landschaft bei diesem Licht zeigt (0,4 × Himmelslicht + 0,2 × Sonne auf der Ebene), höchstens 0,22. Am Tag bleibt alles gleich.
   In Höhlen (`U.water.z` = 0) bleibt der feste Wert, sonst zeigt Laternenlicht dort abends einen violetten Schleier.
 * Test: `trogsee` in `scenes/farfield.json` mit `hour` 19 und 5.5.
+
+## D-R30 Ferne Berge werfen Schatten auf die Voxelwelt
+
+Sonnenstrahlen endeten an der gröbsten Voxelebene (Standard rund 1,6 km). Bei tiefer Sonne leuchtete deshalb der Talboden, obwohl die Berge dahinter ihn verdeckten.
+
+* **Umsetzung**: `landShadow` (trace.glsl) setzt einen Sonnenstrahl, der die Voxelwelt verlässt, im Fernfeld (D-R27) fort. `sunShadow` ruft es
+  auf, es gilt also für alles, was dort Sonnenlicht abfragt (Primärtreffer, Abprall, Tiere), dazu für die Schattenkarte (`sun_shadow.comp`:
+  Lichtschächte, Dunst), gespiegelte Voxel und Schaumkronen. Die Kante ist weich, weil der Strahl im Sonnenkegel streut.
+* **Kosten**: Der Strahl entfällt, sobald er über dem höchsten Punkt des Fernfelds austritt. Gemessen (lavapipe, 640×360, 6 Ebenen à 16×8×16 Chunks, 18 Uhr,
+  abwechselnd 4 × 4 Bilder): 406 ms ohne, 401 ms mit, also im Rauschen (± 20 ms); Shader `raymarch` + 1,4 %. **Auf echter GPU nicht gemessen.**
+* **Schalter**: `renderer.farShadows` (`settings.json` und Konsole). Zum Vergleichen vorher die Uhrzeit wechseln: Das gemittelte Licht zeigt sonst
+  noch die alte Einstellung.
+* Test: `bergschatten` und `bergschatten_wand` in `scenes/farfield.json`.
+* Grenzen: Höhen ferner Berge im Raster von 32 m und gröber. Dunst jenseits der Volumetrik kennt keine Bergschatten. Im Schlund (D-H11) aus.

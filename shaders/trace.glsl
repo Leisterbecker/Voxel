@@ -753,6 +753,7 @@ float voxelAO(int L, ivec3 v, ivec3 n, vec3 hitPosL) {
     return 1.0 - occ * 0.2;
 }
 
+#include "farfield.glsl"
 #include "seasoncolor.glsl"
 #include "lava.glsl"
 
@@ -857,13 +858,29 @@ vec3 coneDir(vec3 d, vec2 u, float radius) {
     return normalize(d + t * (r * cos(phi)) + b * (r * sin(phi)));
 }
 
+// Shadow of the mountains beyond the voxels (far view D-R27, shadows D-R30): 1 = the main light reaches `pos` (relative voxels) along
+// `dir` past the land that no level of the clipmap holds any more. Costs nothing as soon as the ray passes above all of it.
+float landShadow(vec3 pos, vec3 dir) {
+    if (U.farInfo.w < 0.5 || withinChasm()) return 1.0;
+    int L = U.grid.w - 1;
+    while (L > 0 && U.levels[L].gridMinRel.w == 0) --L;
+    float vs = U.camPos.w, chunk = float(32 << L);
+    vec3 lo = vec3(U.levels[L].gridMinRel.xyz) * chunk, hi = lo + vec3(U.grid.xyz) * chunk;
+    vec3 leave = (mix(lo, hi, vec3(greaterThan(dir, vec3(0.0)))) - pos) / mix(dir, vec3(1e-7), lessThan(abs(dir), vec3(1e-7)));
+    float from = max(min(leave.x, min(leave.y, leave.z)), 0.0) * vs;
+    vec3 ro = vec3(pos.x, pos.y + float(U.origin.y), pos.z) * vs;
+    if (dir.y > 0.0 && ro.y + dir.y * from > U.farInfo.y) return 1.0;
+    return farTrace(ro, dir, from, 60000.0, 90).hit ? 0.0 : 1.0;
+}
+
 // Visibility of the main light: voxel shadow times the drifting cloud shadow (atmosphere.glsl).
 float sunShadow(vec3 pos, int level, vec2 u) {
     float clouds = cloudShadow((pos + vec3(U.origin.xyz)) * U.camPos.w);
     if (withinChasm() && U.chasm.y > 500.0) clouds *= chasmSun((pos - U.camPos.xyz) * U.camPos.w); // the voxels end below its rim (D-H11)
     if ((U.flags.x & FEATURE_SHADOWS) == 0u || clouds <= 0.0) return clouds;
-    Hit sh = traceRay(pos, coneDir(U.sunDir.xyz, u, U.lighting.x), 0.0, 1e6, level, MAT_LIQUID);
-    return sh.hit ? 0.0 : clouds;
+    vec3 dir = coneDir(U.sunDir.xyz, u, U.lighting.x);
+    Hit sh = traceRay(pos, dir, 0.0, 1e6, level, MAT_LIQUID);
+    return sh.hit ? 0.0 : clouds * landShadow(pos, dir);
 }
 
 // ---------------------------------------------------------------------------------------
