@@ -355,3 +355,23 @@ Daten `caves.json` → `wonders.mirrorLake`, Code `engine/world/MirrorLake.cpp`.
   Gleiche Technik wie die Wurzeln in D-H18. Neue Materialien `moon_bark`, `moon_leaf`, `moon_leaf_dim`, `moon_petal`.
 - Werkzeug `lakewonder.cpp` (Liste, Dichtheit, Weg von der Insel in beide Gänge, Kameraplätze), Testszene `scenes/mirror_lake.json`, Bookmarks `spiegelsee`, `weisser_baum`.
 - Offen: Klang, Boot, Tiere im Wasser; dunkler Fels spiegelt sich nicht. Auf echter GPU nicht gemessen.
+
+## D-H20 – Wunder: die Titanenhand
+Eine versteinerte Hand ragt aus dem Hallenboden, die Finger halb geschlossen, in der Handfläche wächst ein Garten (`docs/ideas/untergrund-orte.md`, C5).
+Daten `caves.json` → `wonders.titanHand`, Code `engine/world/TitanHand.cpp`.
+- **Ort**: Kuppelhalle wie beim Wurzelherz (`CaveForm::Type::RootHall`), 88–100 m Durchmesser, 52–56 m hoch, Boden 130–185 m unter der Oberfläche, nicht in Eishöhlen.
+- **Licht**: Der leuchtende Himmel (D-H7) ist immer an, reicht in einer so hohen Halle aber nicht: Im echten Bild war die Hand eine schwarze Silhouette. Deshalb hängt über der
+  Handfläche ein Sonnenkristall an der Decke, und Splitter davon stehen am Boden, sechs um den Arm und zwei große vor den Fingern. Neue Materialien `sun_crystal` (warm) und
+  `day_crystal` (kühl) mit Leuchtkraft 50 und 44; mit 16 blieb die Rückseite der Finger dunkel. Andere Lichtquellen unter Tage liegen bei 1–4: nur für große Räume verwenden.
+- **Häufigkeit**: alle Zellen, die keines der drei anderen Wunder haben und genug Fels bieten (`share` 1,0): 7 Hände auf 169 km² um den Start. Die anderen Wunder bleiben,
+  wo sie sind. Weitere Wunder brauchen künftig einen kleineren Anteil hier oder ein engeres Zellenraster. `find`/`goto titan_hand`, Kartensuche und `inspect` kennen sie.
+- **Hand**: Unterarm, Handwurzel, vier Mittelhandknochen und fünf Finger aus Kegelstücken (`RootPiece`, D-H18), weich verschmolzen; Gelenke, Beugefalten, Nägel, Risse, Adern,
+  Moos auf flachen Stellen. Jede fällt anders aus: links oder rechts, Krümmung der Finger, drei Gesteine; bei rund zwei Dritteln ist ein Finger abgebrochen und seine Spitze liegt in der
+  Halle. Am Ringfinger steckt ein Ring mit leuchtenden Runen.
+- **Weg**: eine 2,6 m breite Treppe mit Brüstung windet sich um den Arm und endet am Handballen. Sie bleibt unter einer Umdrehung, damit sie nicht in die Handfläche stößt.
+- **Garten**: Farne, Blumen, ein kleiner Teich, ein Baum mit leuchtenden Früchten, Ranken über den Rand. Nur Pflanzen ohne Jahreszeit, sonst wäre der Baum im Winter kahl.
+  Halme und Blumen gibt es nur in Ebene 0.
+- **Geprüft** in echten Chunks: Teich dicht, vom Garten in beide Gänge zu Fuß, bei allen sieben Händen. An jeder führt mindestens ein Gang 70 m weiter; drei der 14 Enden münden in
+  natürliche Gänge, die nach 13–28 m zu eng oder zu steil werden.
+- Werkzeuge `handview.cpp` (Hand ohne Welt), `handcheck.cpp`; Testszene `scenes/titan_hand.json`, Bookmarks `titanenhand`, `titanengarten`.
+- Offen: Klang, Beute, Bewohner, Spuren der Erbauer der Treppe. Auf echter GPU nicht gemessen.

@@ -26,6 +26,9 @@ Bauen wie die worldgen-Werkzeuge gegen `build/libengine.a`:
 - `wondercheck.cpp x z Umkreis_m [ablaufen] [szene.json]`: Wunder (D-H17) auflisten, über die Brücken gehen, Anschluss beider Enden, undichte Stellen, Kameraplätze.
 - `rootcheck.cpp x z Umkreis_m [ablaufen] [szene.json]`: Wurzelherzen (D-H18) auflisten, Weg von der Herzkammer in beide Gänge, Kameraplätze.
 - `lakewonder.cpp x z Umkreis_m [ablaufen] [szene.json]`: Spiegelseen (D-H19) auflisten, Dichtheit, Weg von der Insel in beide Gänge, Kameraplätze (ein See ≈ 1,5 Minuten; Umkreis klein halten).
+- `handview.cpp Ausgabeordner [seed] [stil] [ebene]`: die Titanenhand (D-H20) allein, ohne Welt, sechs Ansichten in ≈ 10 s – für Arbeit an Form und Material.
+- `handcheck.cpp x z Umkreis_m [ablaufen] [szene.json]`: Titanenhände auflisten, Teich dicht, Weg vom Garten in beide Gänge, Kameraplätze (eine Hand ≈ 1,5 Minuten; Umkreis klein
+  halten, sonst rechnet er lange an der Hydrologie).
 - `minecheck.cpp ziel.json [x z] [Umkreis m] [ablaufen] [Kameraplätze] [nur diese]`: Bergwerke auflisten, mit dem Körper des Spielers ablaufen (nennt die Sperre
   mit Grundriss), undichte Stellen, Kameraplätze (D-H15, ≈ 1 min). Stollen gibt es nur in passendem Gestein, z. B. `23700 -26900 1900`.
 - `chasmview.cpp ordner ebene name dx,dy,dz yaw,pitch ...`: CPU-Ansicht des Schlunds, Kameraplätze auf dem Pfad mit `PATH_AT=60,320` (D-H11).
