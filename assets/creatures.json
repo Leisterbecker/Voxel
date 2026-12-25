@@ -768,6 +768,54 @@
     },
 
     {
+      "id": "common_kestrel", "label": "Turmfalke",
+      "//": "Kleiner Falke des Offenlands (D-C39): Ruettelflug 6-20 m ueber Wiese, Feld und Heide, steht im Wind still und schaut nach unten, geht stufenweise tiefer und stoesst auf Maeuse und Grillen; sitzt auf Einzelbaeumen und am Waldrand. Maennchen mit grauem Kopf und grauem Schwanz, Weibchen rotbraun gebaendert. Wird von Kraehen gehasst.",
+      "body": "kestrel", "locomotion": "bird",
+      "wingBeat": 5,
+      "modelVoxel": 0.012,
+      "collider": { "width": 0.25, "height": 0.35 },
+      "speeds": { "walk": 0.3, "hop": 0.5, "fly": 9.0, "turn": 4.0 },
+      "habitat": { "biomes": { "meadow": 1.0, "poppy_field": 1.2, "heath": 1.0, "floodplain": 0.9, "shore": 0.6, "dunes": 0.6, "birch_forest": 0.3, "wetland": 0.4 },
+                   "needsTrees": true, "farSeen": true, "edge": 1.5, "village": 0.6 },
+      "density": 0.2,
+      "group": [1, 1],
+      "homeRadius": 55,
+      "perchHeight": [3.0, 10.0],
+      "senses": { "alert": 35, "flee": 12, "hearing": 1.0, "nightVision": 0.2, "groupAlarm": 0.2, "habituate": 40 },
+      "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.025 },
+      "sexes": [
+        { "id": "male", "label": "Maennchen", "share": 0.5 },
+        { "id": "female", "label": "Weibchen", "share": 0.5 }
+      ],
+      "ages": { "baby": { "label": "Dunenjunges", "scale": 0.6, "chance": 0.12, "count": [2, 4] },
+                "juvenile": { "label": "Jungfalke", "scale": 0.95, "chance": 0.18, "count": [1, 3] } },
+      "variants": 8,
+      "appearance": {
+        "//": "Maennchen: Kopf und Schwanz blaugrau, Schwanz mit schwarzer Endbinde und heller Spitze, Ruecken rotbraun mit schwarzen Tupfen; Weibchen und Junge rotbraun mit dunklen Baendern; Brust rahmfarben mit dunklen Strichen, dunkler Bartstreif, gelbe Wachshaut und Faenge, schwarze Fluegelspitzen; Dunenjunge weiss",
+        "scale": [0.95, 1.05],
+        "rufous": ["#a8582e", "#b4643a", "#9c5028"], "spot": "#2a1e18", "buff": ["#e6d2ae", "#ecd8b8"], "grey": ["#7f8a96", "#8a939c"],
+        "tip": "#1e1a18", "yellow": "#e8c040", "beak": "#38343a", "eye": "#1e1410", "down": "#ece8e0"
+      },
+      "sounds": { "call": "creature.kestrel.call", "flap": "creature.robin.flap" },
+      "diet": { "prey": { "wood_mouse": 1.0, "bank_vole": 1.0, "field_cricket": 0.5, "skylark": 0.05 },
+                "huntRange": 35, "catch": 0.5, "eat": 20, "satiety": 0.35 },
+      "actions": [
+        { "id": "hover", "type": "wander", "from": "juvenile", "weight": 1.2, "duration": [40, 120], "gait": "fly", "hover": [8, 18], "sound": "call", "interval": [15, 40],
+          "considerations": [["daylight", [[0, 0], [0.3, 0.4], [0.5, 1]]], ["rain", [[0, 1], [0.3, 0.2]]], ["fatigue", [[0, 1], [1, 0.3]]], ["hunger", [[0, 0.4], [0.5, 1]]]] },
+        { "id": "watch", "type": "perch", "weight": 0.8, "duration": [30, 90],
+          "considerations": [["daylight", [[0, 0], [0.2, 1]]], ["random", [[0, 0.5], [1, 1]]]] },
+        { "id": "hunt", "type": "hunt", "weight": 1.8, "duration": [8, 20],
+          "considerations": [["prey", [[0, 0], [0.1, 0.6], [0.5, 1]]], ["hunger", [[0, 0.2], [0.5, 0.7], [1, 1]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.2, "duration": [2, 6],
+          "considerations": [["threat", [[0.1, 0], [0.3, 0.8], [0.6, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [4, 9], "gait": "fly", "distance": 30,
+          "considerations": [["threat", [[0, 0], [0.7, 0.1], [0.85, 1]]]] },
+        { "id": "roost", "type": "rest", "weight": 1.0, "duration": [60, 240], "perch": true,
+          "considerations": [["daylight", [[0, 1], [0.15, 0.5], [0.3, 0]]], ["fatigue", [[0, 0.5], [1, 1]]]] }
+      ]
+    },
+
+    {
       "id": "mallard", "label": "Stockente",
       "body": "duck", "locomotion": "bird",
       "wingBeat": 8,
@@ -2121,7 +2169,7 @@
       },
       "sounds": { "caw": "creature.crow.caw", "scold": "creature.crow.scold", "flap": "creature.crow.flap" },
       "scavenges": true,
-      "mobs": ["common_buzzard", "tawny_owl", "red_fox"],
+      "mobs": ["common_buzzard", "common_kestrel", "tawny_owl", "red_fox"],
       "actions": [
         { "id": "forage", "type": "forage", "weight": 1.0, "duration": [10, 30], "gait": "hop", "radius": 8,
           "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 0], [0.2, 1]]]] },
