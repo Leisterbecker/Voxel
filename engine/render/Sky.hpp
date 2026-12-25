@@ -12,6 +12,7 @@
 #include "world/Phenology.hpp"
 #include "world/Wind.hpp"
 #include "world/Heat.hpp"
+#include "world/SandStorm.hpp"
 #include "world/NightSky.hpp"
 #include "world/Aurora.hpp"
 #include "world/Frost.hpp"
@@ -153,6 +154,12 @@ struct AtmosphereUniforms {
     vec4 nightLook;  // x: brightness of the Milky Way, y: starlight on the ground, z: what the moonlight leaves of faint stars 0..1
     vec4 meteorFrom; // shooting star: xyz: direction where it lights up, w: way of its head 0..1, up to 2: its train fades
     vec4 meteorTo;   // xyz: direction where it ends, w: brightness (0 = none)
+    // Sandstorms (D-W42), shaders/sandstorm.glsl.
+    vec4 dust;       // x: m the front is past the camera (< 0: still ahead), yz: direction it moves in (x/z), w: strength (0 = none)
+    vec4 dustShape;  // x: height (m), y: extinction at the ground (1/m), z: extinction above, w: altitude of the ground (m)
+    vec4 dustBody;   // x: length (m), y: share of the dust behind the storm, z: m the camera is beside its middle, w: width (m)
+    vec4 dustColor;  // rgb: single scattering color, w: loose sand for the streaks on the ground 0..
+    vec4 dustHere;   // x: optical depth straight up from the camera, y: time (s), z: speed (m/s), w: scale height at the ground (m)
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -353,6 +360,7 @@ public:
         float shimmer = 0.0f, haze = 1.0f, eyeHeight = 1.7f, deflection = 0.0016f;
         Heat::Devil devil;
     } heat;
+    const SandStorm* sandStorm = nullptr; // D-W42, set by the game
     vec4 after{0.0f}; // after the rain (D-W39), filled by the game from world/AfterRain: drops, drying, damp under crowns, steam
     NightSkyParams nightSky; // D-W41
     float moonOverride = -1.0f; // fixed phase of the moon, < 0 = by the calendar

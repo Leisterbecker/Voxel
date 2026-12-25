@@ -77,6 +77,8 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
   `smscan.cpp`, Testszene `scenes/deep.json` (`seeberg`, `guyot`).
 - D-U16: Riffsysteme warmer Meere: Barriereriffe 2,5–9 km vor der Küste (mit Lagune und Durchlässen), Atolle auf warmen
   Seebergen. Dunkelheit der Tiefsee nach der Tiefe des Auges. Testszene `scenes/reef.json` (`barriereriff`, `atoll`).
+- D-U17: Seeberggipfel als eigener Charakter (Fels, Kaltwasserkorallen, Glasschwämme, Seelilien, Tiefsee-Gorgonien), Schuttzungen
+  am unteren Hang. Testszene `scenes/deep.json` (`seeberggipfel`).
 
 ## Etappen (vom Nutzer gewählt, 22.12.)
 

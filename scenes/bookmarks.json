@@ -158,6 +158,8 @@
     {"name": "wurzelherz", "pos": [-2560.45, 252.85, -2289.4], "look": [119.7, 10.5], "hour": 12.0, "note": "Wurzelherz Urholz mit goldenem Leuchtsaft, in der Halle fliegend (D-H18)"},
     {"name": "herzkammer", "pos": [-2524.32, 262.85, -2271.79], "look": [-84.4, 23.9], "hour": 12.0, "note": "Wurzelherz Urholz: die Kammer mit dem Herzen (D-H18)"},
     {"name": "spiegelsee", "pos": [-2572.9, 228.85, 2052.2], "look": [-180.0, 5.4], "hour": 12.0, "note": "Spiegelsee Winterborn: Blick vom Eingang ueber die Trittsteine (D-H19)"},
-    {"name": "weisser_baum", "pos": [-5530.6, 193.35, 3778.1], "look": [64.5, 27.7], "hour": 12.0, "note": "Spiegelsee Himmelsgrund unter Kristallhimmel: der Baum auf der Insel (D-H19)"}
+    {"name": "weisser_baum", "pos": [-5530.6, 193.35, 3778.1], "look": [64.5, 27.7], "hour": 12.0, "note": "Spiegelsee Himmelsgrund unter Kristallhimmel: der Baum auf der Insel (D-H19)"},
+    {"name": "titanenhand", "pos": [2309.1, 176.0, -493.0], "look": [-71.9, 23.7], "hour": 12.0, "note": "Titanenhand Kranok von der Fingerseite (D-H20)"},
+    {"name": "titanengarten", "pos": [2262.1, 197.6, -504.4], "look": [87.6, 4.8], "hour": 12.0, "note": "Titanenhand Kranok: der Garten in der Handflaeche (D-H20)"}
   ]
 }

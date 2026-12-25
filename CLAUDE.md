@@ -46,7 +46,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Testszene `scenes/cave_lakes.json`), Mines (Bergwerke hinter den alten Stollen `mine_adit`, `mines`, `minesNear`, zuletzt gezeichnet, D-H15,
                  Testszene `scenes/mines.json` mit `scenes/headless_mines.json`), Wonders (Wunder: Zwergenbrücke mit eigener Schlucht, `wonders`, `wondersNear`, `find dwarf_bridge`, D-H17,
                  Testszene `scenes/wonders.json` mit `scenes/headless_caves.json`; Wurzelherz `RootHeart.cpp`, `wonders.rootHeart`, `find root_heart`, D-H18,
-                 Testszene `scenes/root_heart.json`; Spiegelsee `MirrorLake.cpp`, `wonders.mirrorLake`, `find mirror_lake`, D-H19, Testszene `scenes/mirror_lake.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
+                 Testszene `scenes/root_heart.json`; Spiegelsee `MirrorLake.cpp`, `wonders.mirrorLake`, `find mirror_lake`, D-H19, Testszene `scenes/mirror_lake.json`; Titanenhand `TitanHand.cpp`,
+                 `wonders.titanHand`, `find titan_hand`, D-H20, Testszene `scenes/titan_hand.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
                  kalten Fenstern, `belt`, `beltAt`/`layerDepth`, D-H9, Testszene `scenes/cave_climates.json`; flüssige Lava mit Seen, Strömen, Fällen, `belt.lava`, D-H10), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
                  Underwater (alles unter dem Wasserspiegel: Grund, Unterwasserbiome, Flora, Fundorte; D-U1,
                  `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`; Schaar/Halde D-U2, Seecharaktere D-U3,
@@ -87,7 +88,8 @@ scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (over
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, farfield, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
                  trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, portalscene.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl, farfield.glsl,
-                 seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl, afterrain.glsl, waves.glsl, nightsky.glsl
+                 seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl, afterrain.glsl, waves.glsl, nightsky.glsl,
+                 sandstorm.glsl, sandwall.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -277,6 +279,8 @@ assets/          JSON-Daten (siehe README)
   durch fünf Höhenringe bis 65 km (`WorldGenerator::farGrid`, ohne feine Hydrologie). Ab 6,5 km gilt der Abstand aus `gPos`, nicht `gAlbedo.w`.
   Neue Biome/Bäume erscheinen von selbst; Bedeckung prüfen mit `docs/history/rendering/tools/farcover.cpp`. `renderer.farField 0` = aus, Szene
   `scenes/farfield.json`.
+* Bergschatten (D-R30): `landShadow` (trace.glsl) führt Sonnenstrahlen jenseits der Voxel im Fernfeld weiter; `renderer.farShadows 0` = aus. Vergleichsbilder:
+  zwischen den Varianten die Uhrzeit wechseln, sonst bleibt das gemittelte Licht der vorigen stehen.
 * Spiegelung (D-R28): Offenes Wasser (`gLight.a == -2`) spiegelt Ufer und Berge, gerechnet in `farfield.comp`; wer die Wasseroberfläche in
   `raymarch.comp` ändert (Normale, Fresnel, Himmelsanteil), ändert sie dort mit. `renderer.waterFx.mirror 0` = nur der Himmel.
 * Uhrzeitsprung (D-R22): `U.prevCamPos.w` = Höchstzahl gemittelter Lichtbilder (0 = keine History), sinkt mit der Bewegung der
@@ -362,6 +366,10 @@ assets/          JSON-Daten (siehe README)
   Kalender (8 Tage; in Skripten fest), Sternschnuppen und Ströme, Sternenlicht am Boden. `night [meteor [hold]]`, `sky.moonPhase` (−1 = Kalender),
   `sky.milkyWay|starlight|meteors`. Test: `--pos 14900,5,9000 --look 180,14 --hour 23.5 --fly`, `sky.moonPhase 0`, `weather.windSpeed 0.1`,
   `render.lanternAuto 0`.
+* Sandstürme (D-W42, `engine/world/SandStorm.*`, `shaders/sandstorm.glsl` = Medium, `sandwall.glsl` = Bild, `weather.json` → `sandstorm`): nur in
+  trockenen, warmen Gegenden (Niederschlag / Trockengrenze < 0,85) mit losem Boden; Staubwand zieht mit dem Wind heran, `cloudShadow` und `skyColor`
+  enthalten ihren Schatten und ihr Licht, `WeatherController::setSandStorm` den Sturmwind. `sandstorm [m [hold]] | end`, `sandstorm.strength|perDay|drift`.
+  Test: `--pos 44000,311.6,418000 --look 160,8 --hour 10`, `set weather.windDir 340`, `sandstorm 1800 hold` (Wand), `-900 hold` (mittendrin), `-5000 hold` (danach).
 * Interaktion (D-W8): Körper am Boden (`CharacterBody`) drücken Pflanzen weg; Karte `interaction.comp` (Binding 26),
   Leser `interactionAt(worldM)` → xy Auslenkung (m), z niedergetreten; in Debug-Ansicht 8 grün/weiß.
 * Wettersimulation (D-W9, `engine/world/WeatherSim.*`, `weather.json` → `simulation`): Jahreszeiten, Wetterlagen,

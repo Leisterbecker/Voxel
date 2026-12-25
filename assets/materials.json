@@ -500,6 +500,8 @@
     { "name": "garrigue_earth", "color": "#977655", "variation": 0.1, "tint": 0.15, "acoustic": "dirt" },
     { "name": "savanna_blade", "color": "#a99354", "variation": 0.1, "tint": 0.25, "blades": true, "type": "plant", "sway": 1, "season": "savanna", "acoustic": "grass" },
     { "name": "savanna_blade_gold", "color": "#b99f57", "variation": 0.1, "tint": 0.25, "blades": true, "type": "plant", "sway": 1, "season": "savanna", "acoustic": "grass" },
-    { "name": "savanna_blade_green", "color": "#827f48", "variation": 0.1, "tint": 0.25, "blades": true, "type": "plant", "sway": 1, "season": "savanna", "acoustic": "grass" }
+    { "name": "savanna_blade_green", "color": "#827f48", "variation": 0.1, "tint": 0.25, "blades": true, "type": "plant", "sway": 1, "season": "savanna", "acoustic": "grass" },
+    { "name": "sun_crystal", "color": "#ffdca0", "variation": 0.05, "emissive": 50.0, "acoustic": "glass" },
+    { "name": "day_crystal", "color": "#cfe4ff", "variation": 0.05, "emissive": 44.0, "acoustic": "glass" }
   ]
 }

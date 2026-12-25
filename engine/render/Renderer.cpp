@@ -979,6 +979,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
             const dvec2 corner = dvec2(r->corner - i64vec2(u.origin.x, u.origin.z)) * static_cast<double>(u.camPos.w);
             u.farRings[i] = vec4(vec2(corner), r->spacing, 1.0f);
             u.farInfo.x = 1.0f;
+            u.farInfo.w = farShadows ? 1.0f : 0.0f;
             u.farInfo.y = std::max(u.farInfo.y, r->highest);
         }
     }

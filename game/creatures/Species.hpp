@@ -75,6 +75,7 @@ struct ActionDef {
     bool travel = false;  // walkers, wander: head for the home whenever it is more than 30 m away (pack on its route, D-C37)
     bool soar = false;    // wading birds, wander: circle on a thermal like the buzzard (stork, D-C36)
     bool nest = false;    // wading birds with a nest site: do it standing on the nest (clattering, roosting)
+    vec2 hover{0, 0};     // birds, wander in flight: hover (Rüttelflug) this many m above open ground, spot after spot (kestrel, D-C39)
     vec2 ascend{0, 0};    // birds, call: song flight up to this height above the ground (m), singing while it hovers (skylark)
     std::vector<std::pair<Input, Curve>> considerations;
 };

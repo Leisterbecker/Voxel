@@ -96,7 +96,8 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       Astskelette sind vollständig; grobe Ebenen behalten einen Zweigschleier.
 3. - [x] **Fernfeld für Gebirge** (D-R27): fünf Ringe Höhenfeld bis 65 km hinter der Clipmap, eigener Pass, Wald, Fels, Schnee, Dunst.
    - [x] Wasser spiegelt Ufer und Berge (D-R28).
-   - [ ] Offen: Schatten ferner Berge auf der Voxelwelt, Tiere im Spiegelbild, Messung auf echter GPU.
+   - [x] Ferne Berge werfen Schatten auf die Voxelwelt (D-R30).
+   - [ ] Offen: Tiere im Spiegelbild, Messung auf echter GPU.
    - [x] Schwarzer See kurz nach Sonnenuntergang: es war der Talnebel, in der Dämmerung doppelt abgedunkelt (D-R29).
 4. - [x] **Laub am Boden** (D-R15): Farbschicht aus Einzelblättern auf den Oberseiten unter Laubkronen (Kronenkarte),
       Menge/Alter aus der Phänologie, Farbe aus der Herbstfarbe der Krone. Statt Höhenfeld, weil die Streu (1–5 cm)
@@ -114,6 +115,7 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       Nach dem Regen: Nachtropfen, Dampf, fleckweises Trocknen (D-W39).
       Seegang: Wellen nach Wind und freier Wasserstrecke, Böenflecken, Schaumkronen (D-W40).
       Nachthimmel: Milchstraße, Mondphasen nach dem Kalender, Sternschnuppen (D-W41).
+      Sandstürme in trockenen Gegenden: Staubwand, Sturm, gelber Himmel danach (D-W42).
 - [x] Laub und Laubfarben nach der Phänologie je Höhe statt einer Jahresphase (D-R13, nach D-W17).
 - [x] Gras nach der Phänologie: Frühjahrsgrün mit dem Austrieb, braun in Winterruhe und Trockenheit (D-R14).
 Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen, Messung auf der RTX, Bloom.
@@ -382,7 +384,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Seehund und Kegelrobbe mit Liegeplätzen an der Küste (D-C34)
 - [x] Tintenfische: Gemeiner Tintenfisch am Grund, Kalmar-Schwärme (D-C35)
 - [x] Rote Waldameise: Völker in den Ameisenhaufen der Welt (sonst Haufen als Requisite), Ameisenstraßen über Totholz und Stämme hinauf, Alarm (D-C38)
-- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md`
+- [x] Turmfalke mit Rüttelflug und stufenweisem Abstieg, Jagd aus der Luft (D-C39)
+- [ ] Weitere Arten nach `docs/CREATURES_PLAN.md` (Maulwurf)
 - [x] Wanderungen der Wölfe: Rudel als Punkte mit Revier und Route, nah als Tiere, fern heulend (D-C37)
 - [x] Tiere auf Eis: Enten, Biber, Otter und Ufertiere bei zugefrorenem Wasser (`World::isIce`, D-W25, D-C22)
 - [ ] Sichtbare Baue (Erdhaufen am Dachsbau, Mauselöcher) und Spechthöhlen als Worldgen-Strukturen, die `Home` füllen
@@ -448,6 +451,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Erstes Wunder: Zwergenbrücke über eine Schlucht mit Tor, Wächtern und Pfeilerhalle (D-H17, Wunsch des Nutzers)
 - [x] Zweites Wunder: Wurzelherz, Wurzelstock mit Leuchtsaft und Herzkammer in einer Kuppelhalle (D-H18, Wunsch des Nutzers)
 - [x] Drittes Wunder: Spiegelsee, stiller See unter leuchtendem Himmel mit weißem Baum auf einer Insel (D-H19, Wunsch des Nutzers)
+- [x] Viertes Wunder: Titanenhand, versteinerte Hand von 40 m mit einem Garten in der Handfläche (D-H20, Wunsch des Nutzers)
 - [ ] Orte und Bauwerke unter der Erde: Orte, weitere Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)

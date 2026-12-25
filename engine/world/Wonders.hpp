@@ -8,6 +8,8 @@
 #include "core/Types.hpp"
 #include "world/Materials.hpp"
 
+#include <nlohmann/json_fwd.hpp>
+
 #include <string>
 #include <vector>
 
@@ -17,7 +19,7 @@ struct CaveForm;
 
 // Root heart (D-H18, RootHeart.cpp): the stock of an ancient tree in a domed hall, glowing sap, a chamber with the heart.
 struct RootPiece { // piece of a root in the wonder's frame
-    enum class Kind : u8 { Root, Guide, Hair };
+    enum class Kind : u8 { Root, Guide, Hair, Shard };
     vec3 a, b;
     float ra, rb;  // radii at both ends
     float s;       // length of the root up to `a`
@@ -34,7 +36,7 @@ struct BridgePlan {
 };
 
 struct Wonder {
-    enum class Kind : u8 { Bridge, RootHeart, MirrorLake } kind = Kind::Bridge;
+    enum class Kind : u8 { Bridge, RootHeart, MirrorLake, TitanHand } kind = Kind::Bridge;
     dvec3 origin{0.0};       // middle of the bridge at the height of the forecourts
     dvec3 lo{0.0}, hi{0.0};  // everything, cave included
     vec2 along{1.0f, 0.0f};  // direction (x, z) of the bridge, towards the gate; a multiple of 90 degrees
@@ -76,6 +78,13 @@ struct LakeStyle {
     float weight = 1.0f;
 };
 
+// Titan's hand (D-H20, TitanHand.cpp): a petrified hand rises out of the floor, a stair leads to the garden in its palm.
+struct HandStyle {
+    MaterialId stone, dark, vein, nail, moss, ring, rune, paving;                         // the hand and the stair
+    MaterialId soil, turf, water, fern, fernDark, flower[3], bark, leaf, leafLight, leafDark, fruit, vine, vineLeaf, vineLeafLight, light; // the garden and the crystals that light it
+    float weight = 1.0f;
+};
+
 struct WonderSettings { // caves.json "wonders", lengths in voxels
     double cell = 0.0;  // 0 = none
     float chance = 0.0f;
@@ -98,6 +107,13 @@ struct WonderSettings { // caves.json "wonders", lengths in voxels
         std::vector<std::string> first, second;
         std::string label;
     } lake;
+    struct {
+        float share = 0.0f; // of the cells without any of the others
+        vec2 depth{0.0f}, radius{0.0f}, height{0.0f};
+        std::vector<HandStyle> styles;
+        std::vector<std::string> first, second;
+        std::string label;
+    } hand;
 };
 
 // Root heart: layout, drawing into a chunk, a spot on the winding root (t = 0 floor .. 1 door), whether a point is inside.
@@ -113,6 +129,12 @@ float mirrorLakeFloor(const CaveForm& f, vec3 q, float& past);
 void layMirrorLake(Wonder& w, const CaveForm& f);
 void drawMirrorLake(MaterialId* ws, int level, i64vec3 origin, const Wonder& w, const LakeStyle& m, const MaterialRegistry& mats);
 dvec3 mirrorLakeSpot(const Wonder& w, float t);
+
+// Titan's hand: layout, drawing, a spot on the way up (t = 0 floor .. 0.9 head of the stair .. 1 in the garden).
+HandStyle loadHandStyle(const nlohmann::json& j, const MaterialRegistry& mats);
+void layTitanHand(Wonder& w, const CaveForm& f);
+void drawTitanHand(MaterialId* ws, int level, i64vec3 origin, const Wonder& w, const HandStyle& m, const MaterialRegistry& mats);
+dvec3 titanHandSpot(const Wonder& w, float t);
 
 struct WonderInfo { // for tools and the map
     dvec3 position{0.0};

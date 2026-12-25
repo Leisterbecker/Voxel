@@ -48,7 +48,7 @@ void main() {
     float sHit = -1e30; // lit
     // Distant occluders beyond the box (coarse data): shadow the whole column.
     Hit far = traceRay(p, L, 0.0, 3000.0 / vs, min(2, U.grid.w - 1), MAT_LIQUID);
-    if (far.hit) {
+    if (far.hit || landShadow(p, L) < 0.5) {
         sHit = 1e30;
     } else {
         float below = A.volume.y * 1.2 / vs;

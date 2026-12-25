@@ -273,6 +273,17 @@ void Game::registerCommands() {
                                                      2.0f * d.radius, d.height, d.strength)
                                        : std::string("keiner"));
                  });
+    c.addCommand("sandstorm", "sandstorm [entfernung_m [hold]] | end", "Sandsturm (D-W42): Lage am Ort; eine Zahl laesst einen in dieser Entfernung heranziehen (negativ: schon da), hold haelt ihn fest",
+                 [this](const Args& a) {
+                     const dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
+                     if (a.size() > 1 && a[1] == "end") sandStorm_.end();
+                     else if (a.size() > 1) sandStorm_.spawn(dvec2(p.x, p.z), weather_.base().windDir, std::stof(a[1]), a.size() > 2 && a[2] == "hold");
+                     log::info("Sandsturm: {} | trockene Gegend {:.2f}, loser Boden {:.2f}, {:.2f} Stuerme je Tag, {:.1f} C",
+                               !sandStorm_.alive() ? std::string("keiner")
+                               : sandStorm_.past() < 0.0f ? std::format("Wand noch {:.0f} m entfernt", -sandStorm_.past())
+                                                          : std::format("Wand vor {:.0f} m vorbeigezogen, Dichte hier {:.2f}", sandStorm_.past(), sandStorm_.inside()),
+                               sandStorm_.dryness(), sandStorm_.loose(), sandStorm_.perDay(), placeAir_.temperature);
+                 });
     c.addCommand("wind", "wind [x z]", "Wind (Mittel und Boeen) an der Position des Spielers oder bei x z (m)",
                  [this](const Args& a) {
                      const Transform& tr = registry_.get<Transform>(player_);
@@ -650,6 +661,7 @@ void Game::registerCommands() {
     c.bindFloat("renderer.waterFx.caustics", "Lichtnetze unter Wasser: Staerke (0 = aus)", renderer_.caustics, 0.0f, 1.0f);
     c.bindFloat("renderer.waterFx.mirror", "Ufer und Berge spiegeln sich im Wasser: Staerke (0 = nur der Himmel)", renderer_.waterMirror, 0.0f, 1.0f);
     c.bindFloat("renderer.waterFx.shafts", "Lichtstrahlen und Schatten im Wasser: Staerke (0 = aus)", waterShafts_, 0.0f, 1.0f);
+    c.bindBool("renderer.farShadows", "Berge jenseits der Voxel werfen Schatten auf die Umgebung (D-R30)", renderer_.farShadows);
     c.bindBool("renderer.farField", "Gelaende jenseits der Voxel als Hoehenfeld (D-R27)", farField_.enabled);
     c.bindBool("renderer.portalView", "Blick durch offene Portalschreine (D-R24)", portalView_.enabled);
     c.bindBool("renderer.portalVoxels", "Portalblick mit Voxeln am Ziel, sonst nur das Gelaende (D-R26)", portalView_.voxels);
@@ -699,6 +711,9 @@ void Game::registerCommands() {
         c.bindFloat("heat.shimmer", "Luftflimmern ueber heissem Boden (0 = aus, D-W38)", heat_.params.shimmer, 0.0f, 5.0f);
         c.bindFloat("heat.haze", "Hitzedunst (0 = aus, D-W38)", heat_.params.haze, 0.0f, 5.0f);
         c.bindFloat("heat.devils", "Staubwirbel in der Mittagshitze (0 = aus, D-W38)", heat_.params.devils, 0.0f, 10.0f);
+        c.bindFloat("sandstorm.strength", "Dichte der Sandstuerme (0 = keine, D-W42)", sandStorm_.params.strength, 0.0f, 5.0f);
+        c.bindFloat("sandstorm.perDay", "Sandstuerme je Tag, wo es am trockensten ist (D-W42)", sandStorm_.params.perDay, 0.0f, 20.0f);
+        c.bindFloat("sandstorm.drift", "Sandschlieren am Boden bei starkem Wind (0 = aus, D-W42)", sandStorm_.params.drift, 0.0f, 5.0f);
         c.bindFloat("wind.snowDrift", "Schneetreiben am Boden bei starkem Wind (0 = aus, D-W34)", sky_.snowDriftStrength, 0.0f, 5.0f);
         c.bindFloat("clouds.banners", "Fahnenwolken hinter steilen Gipfeln: Staerke (0 = aus, D-W31)", mountainClouds_.params.banners, 0.0f, 5.0f);
         c.bindFloat("clouds.bands", "Wolkenbaender an Berghaengen: Staerke (0 = aus, D-W31)", mountainClouds_.params.bands, 0.0f, 5.0f);

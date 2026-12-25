@@ -1,5 +1,5 @@
 {
-  "//": "Tiefsee E5 (D-U10): Kaltwasserkorallen (650 m) und Kontinentalhang (500 m) nordöstlich des Starts, Tiefseeebene (4580 m) im Eismeer, Schlotfeld am mittelozeanischen Rücken (1250 m, 1100 km O). Ohne Tageslicht; Leuchtwesen tragen das Bild. Unterseeischer Canyon (D-U14) in 1400 m, ≈ 980 km W und 360 km N: Normalenansicht für die Form, dazu mit Licht. Seeberg (D-U15) in 1100 m, 3650 km O / 420 km N, Normalenansicht: Flanke mit rauer Lava, Gipfel.",
+  "//": "Tiefsee E5 (D-U10): Kaltwasserkorallen (650 m) und Kontinentalhang (500 m) nordöstlich des Starts, Tiefseeebene (4580 m) im Eismeer, Schlotfeld am mittelozeanischen Rücken (1250 m, 1100 km O). Ohne Tageslicht; Leuchtwesen tragen das Bild. Unterseeischer Canyon (D-U14) in 1400 m, ≈ 980 km W und 360 km N: Normalenansicht für die Form, dazu mit Licht. Seeberg (D-U15) 3320 km O / 645 km N, Normalenansicht: Flanke in 950 m, Gipfel in 480 m; Seeberggipfel (D-U17) mit Licht.",
   "size": [
     960,
     540
@@ -42,15 +42,20 @@
     },
     {
       "name": "seeberg",
-      "pos": [3643000.0, -1070.0, -423000.0],
-      "look": [90, -5],
+      "pos": [3312000.0, -935.0, -645000.0],
+      "look": [90, 0],
       "debugView": 1
     },
     {
       "name": "guyot",
-      "pos": [3646000.0, -1067.0, -421000.0],
+      "pos": [3324000.0, -470.0, -645000.0],
       "look": [0, -20],
       "debugView": 1
+    },
+    {
+      "name": "seeberggipfel",
+      "pos": [3324000.0, -476.0, -645000.0],
+      "look": [90, -15]
     }
   ]
 }

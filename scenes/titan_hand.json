@@ -1,0 +1,18 @@
+{
+ "//": "Titanenhaende (D-H20): Kranok unter Sternenhimmel, Balgar unter Kristallhimmel, Urthos unter Schleierhimmel. Fuer: --settings scenes/headless_caves.json (kleinere Gitter zeigen hinter 40-80 m schwarzen Ersatzfels)",
+ "size": [960, 540],
+ "defaults": { "hour": 12, "debugView": 0 },
+ "shots": [
+  {"name": "kranok_eingang", "pos": [2220.7, 173.7, -502.0], "look": [86.3, 20.3]},
+  {"name": "kranok_seite", "pos": [2273.3, 173.7, -546.8], "look": [-178.6, 21.9]},
+  {"name": "kranok_finger", "pos": [2309.1, 176.0, -493.0], "look": [-71.9, 23.7]},
+  {"name": "kranok_treppe", "pos": [2275.3, 182.8, -506.0], "look": [-141.1, 28.7]},
+  {"name": "kranok_garten", "pos": [2262.1, 197.6, -504.4], "look": [87.6, 4.8]},
+  {"name": "kranok_baum", "pos": [2278.5, 197.6, -501.6], "look": [-64.4, 3.4]},
+  {"name": "kranok_oben", "pos": [2248.3, 215.0, -520.0], "look": [121.0, -33.8]},
+  {"name": "balgar_finger", "pos": [4052.0, 402.4, -4960.0], "look": [-108.9, 24.6]},
+  {"name": "balgar_garten", "pos": [4006.7, 424.0, -4948.6], "look": [92.4, 4.8]},
+  {"name": "urthos_finger", "pos": [1056.9, 291.6, -1982.5], "look": [18.9, 24.6]},
+  {"name": "urthos_oben", "pos": [1083.9, 330.6, -2041.6], "look": [-149.0, -33.8]}
+ ]
+}
