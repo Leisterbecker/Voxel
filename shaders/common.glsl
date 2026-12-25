@@ -84,7 +84,7 @@ layout(std140, set = 0, binding = 1) uniform Frame {
                          // w: radius (m, 0 = none)
     vec4 chasmAir;       // x: density of the wisps in it (1/m), y: its depth (m)
     vec4 farInfo;        // land beyond the voxels (farfield.glsl, D-R27): x: 1 = drawn, y: its highest point (m above world zero),
-                         // z: strength of the land's mirror image in open water (D-R28, 0 = only the sky)
+                         // z: strength of the land's mirror image in open water (D-R28, 0 = only the sky), w: 1 = its mountains shade the voxels (D-R30)
     vec4 farRings[FAR_RINGS]; // xy: corner of the ring relative to the render origin (m), z: spacing of its samples (m), w: 1 = there
     vec4 waveInfo;       // wind on open water (D-W40, waves.glsl): xy: point (0, 0) of the fetch map relative to the render origin (m), z: points per m, w: strength (0 = calm)
     vec4 waveLook;       // x: strength of the foam, yz: wind of the first and of the most whitecaps (m/s)
