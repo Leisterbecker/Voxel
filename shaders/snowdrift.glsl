@@ -52,5 +52,5 @@ vec3 applySandDrift(vec3 col, vec3 rd, float t, vec3 albedo) {
     float lit = A.volume.x > 0.5 && (U.flags.x & FEATURE_SHADOWS) != 0u ? sunShadowMapVisibility(p) : 1.0;
     float glow = 0.3 + 0.8 * pow(max(dot(rd, U.sunDir.xyz), 0.0), 4.0);
     vec3 light = dustGlow(A.dustHere.x, skyAmbient()) + A.dustColor.rgb * U.sunColor.rgb * U.sunDir.w * cloudShadow(p) * lit * glow;
-    return mix(col, 0.8 * light * A.dustColor.rgb, c);
+    return mix(col, 1.2 * light * sqrt(A.dustColor.rgb), c);
 }

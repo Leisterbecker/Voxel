@@ -90,12 +90,12 @@ vec3 applySandStorm(vec3 col, vec3 rd, float dist, float jitter, out float cover
         lit += T * (1.0 - stepT) * src;
         sum += T * (1.0 - stepT) * t;
         T *= stepT;
-        if (T < 0.025) break;
+        if (T < 0.004) break; // less than that still shows the horizon and leaves the sun pale
     }
     covered = 1.0 - T;
     if (covered < 1e-3) return col;
     at = sum / covered;
     // What still comes through turns red: the dust takes blue first.
-    vec3 through = pow(vec3(T), vec3(0.85, 1.1, 1.7));
+    vec3 through = pow(vec3(T), vec3(0.85, 1.3, 2.0));
     return col * through + lit;
 }
