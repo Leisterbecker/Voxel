@@ -348,6 +348,7 @@
     { "id": "broom", "//": "Ginster (D-G42)", "generator": "scent_shrub", "variants": 6, "sink": 0.0, "params": { "leaves": "macchia_leaves", "leavesAlt": "macchia_leaves_dark", "bloom": "broom_bloom", "bloomAlt": "broom_bloom", "radius": [0.5, 1.0], "spike": 0.2, "flowers": 0.7 } },
     { "id": "euphorbia", "//": "Kandelaber-Euphorbie (D-G42)", "hanging": 0, "generator": "euphorbia", "variants": 6, "sway": -1 },
     { "id": "termite_mound", "//": "Termitenhuegel (D-G42)", "hanging": 0, "generator": "termite_mound", "variants": 8 },
-    { "id": "thornbush", "//": "Dornstrauch der Savanne (D-G42)", "generator": "bush", "variants": 7, "sink": 0.1, "params": { "leaves": "macchia_leaves_light", "leavesAlt": "macchia_leaves", "leavesLight": "acacia_leaves_light", "radius": [0.7, 1.4], "berryChance": 0 } }
+    { "id": "thornbush", "//": "Dornstrauch der Savanne (D-G42)", "generator": "bush", "variants": 7, "sink": 0.1, "params": { "leaves": "macchia_leaves_light", "leavesAlt": "macchia_leaves", "leavesLight": "acacia_leaves_light", "radius": [0.7, 1.4], "berryChance": 0 } },
+    { "id": "uw_deep_sea_fan", "//": "Tiefsee-Gorgonie auf Seeberggipfeln (D-U17)", "generator": "uw_sea_fan", "variants": 10, "sink": 0.0, "inWater": true, "waterDepth": [0.0, 99999.0], "maxSlope": 6.0, "params": { "colors": ["coral_fan_red", "coral_orange", "coral_white_tip"], "height": [20, 36] } }
   ]
 }
