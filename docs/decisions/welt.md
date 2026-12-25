@@ -1013,3 +1013,21 @@ Daten in `worldgen.json` → `shrines`):
   `tools/warmsites.cpp`, `tools/coastsites.cpp`.
 - Tiere: die neuen Biome zählen für die bekannten Arten schwach wie Wiese, Wald oder Ufer (`creatures.json` → `biomes.like`).
 - Offen: Wüste und Steppe (bisher Wiese oder Badlands), Tropenwald, eigene Tiere der warmen Klimate.
+
+## D-G43 – Wüste, Steppe und Tropenwald
+- **Dünenmeere** (`engine/world/Dunes.cpp`, `worldgen.json` → `dunes`): In heißen, trockenen Tiefländern liegt Sand in Feldern von einigen Dutzend
+  Kilometern. Große runde Rücken (34 m) tragen kleinere Dünen (17 m) quer zum Wind: lange Luvseite, scharfer Kamm, steile Leeseite. Wo eine Düne
+  niedrig ist, läuft sie voraus, deshalb biegen sich die Kämme zu Sicheln und enden. Dazu Windrippel. Das Grundgelände darunter ist abgeflacht, zu
+  Wasserläufen hin läuft der Sand aus. Die Höhe kommt nach der Hydrologie dazu (wie die Felsenstädte), die Fernsicht rechnet dieselben Dünen.
+- **Verwehungen** (Wunsch des Nutzers): Orte in der Wüste sind halb zugeweht (`Pad::drift`, Sandzunge im Windschatten; `sandPad` für Orte ohne Platz)
+  und tragen kein Grün (`Placement::dry`).
+- **Steinwüste** mit Wüstenlack, Flugsand, Akazien an Trockentälern; Mikrobiome Salzpfanne und Felswüste. **Steppe** ohne Bäume: Federgras, Wermut,
+  Tulpen. Beide über Klimazonen wie D-G42.
+- **Regenwald in Stockwerken**: Riesen auf Brettwurzeln über dem Kronendach, darunter junge Bäume, Baumfarne, Bananen, große Blätter am Boden. Die
+  Bäume kommen aus Waldbeständen (`stands`: Riesenwald, dichter Wald, Banyanhain, Bambuswald, Palmenwald); dadurch wechselt der Wald alle paar hundert
+  Meter. **Nebelwald** an tropischen Bergen (Mooswald, Baumfarnwald). Pflanzen in `JunglePlants.cpp`.
+- Bestände warmer Biome zählen nur, wo es warm ist, sonst müsste auch der Wald am Start nach Urwaldriesen fragen.
+- **Höhleneingänge** unter Baumwurzeln tragen den Baum des Bioms (`rootTree`: Affenbrotbaum, Ölbaum, Banyan); im Dünenmeer gibt es keine Eingänge.
+- Elf Landschaftsräume, u. a. Salzebene, Felswüste, Federgrasebene, Bambusland, Farnhochland. Szene `scenes/tropics.json`.
+- Sandstürme und Sandschlieren am Boden bringt das Wetter (D-W42); offen (Wunsch des Nutzers): Sandfahnen an den Kämmen, Wanderdünen (Dünenphase rückt mit der Spielzeit in
+  Schritten unter einem Voxel in Windrichtung, Kacheln werden im Hintergrund nachgezogen).

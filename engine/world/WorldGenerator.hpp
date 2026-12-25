@@ -55,6 +55,7 @@ struct SurfaceBiome {
     int grassMaxHeight = 4; // voxels
     // Ground features (D26): footpath and old-path networks (multipliers on the path width, 0 = none), mud share.
     float trails = 0.0f, oldPaths = 0.0f, mud = 0.0f;
+    std::string rootTree = "-"; // tree over a cave mouth between its roots, "" none, "-" the usual old oak (D-G43)
     int akin = -1;           // counts as this biome for places, villages, banks and caves ("akin", D-G42)
     bool canopy = false;     // forest-like (D-G8): borders to open biomes form forest edges
     float gameTrails = 0.0f; // width multiplier of animal trails to water (D-G7), default 1 where trails > 0
@@ -268,6 +269,7 @@ struct Placement {
     int variant = 0;
     int rotation = 0;   // 90° steps around Y
     i64vec3 anchor{0};  // level-0 voxel coords
+    bool dry = false;   // in the desert: nothing green grows on it (D-G43)
     u8 moss = 0;        // 0..255 moss strength on bark/stone facing north (D-G6), from the site moisture
     std::array<u8, 3> hang{}; // 0..255 share of each kind of hanging growth (D-H12, worldgen.json "hanging")
 };
@@ -665,6 +667,8 @@ private:
         float height = 0, radius = 0, blend = 0, grass = 1.0f;
         float relief = 0;     // voxels: small mounds on it
         bool natural = false; // uneven outline, slopes instead of a step (D-G36)
+        bool level = true;    // false: only the drift, the ground stays as it is
+        float drift = 0;      // voxels: sand blown up against the place, highest in its lee (D-G43)
     };
     // Point of interest: a single landmark (tower, rock arch) or a field of several members (erratics, rock needles,
     // D-G10). Every member reserves its own circle, so a field does not clear the forest it lies in.
@@ -687,6 +691,7 @@ private:
         double cellSize; // voxels
         float chance;
         std::vector<int> biomes;
+        float sandPad = 0;      // voxels: radius of the sand drift at a place without a pad (D-G43)
         std::vector<int> notIn; // never here, although a kindred biome is listed (D-G42)
         std::vector<int> rocks;     // only on these rocks (D-G33), empty = everywhere
         bool needsRock = false;
@@ -1530,6 +1535,28 @@ private:
     std::vector<std::pair<dvec3, bool>> volcanoesNear(double x0, double z0, double x1, double z1) const; // summit or crater, maar?
     float landforms(double x, double z, float h, const Raw& r) const; // base terrain: volcanoes, drumlins
     float crags(double x, double z, float h, const RockRelief& rock, float waterDist) const; // added on dry ground
+    // Dune seas of hot deserts (D-G43, Dunes.cpp).
+    struct DuneParams {
+        bool enabled = false;
+        std::vector<u8> withers;      // materials (moss, ivy, grass) that do not grow on places in the desert
+        int biome = -1, stone = -1;   // sand and stone desert
+        vec2 drift{0.0f};             // least and most sand against a place in the dunes (voxels)
+        float fieldScale = 1.0f, threshold = 1.0f; // size (voxels) and noise level of the sand seas
+        float warmFrom = 14.0f, dryTo = 0.42f;     // annual mean (deg C), precipitation / aridity limit
+        float windAngle = 0.0f;
+        vec2 ridge{1.0f, 0.0f}, dune{1.0f, 0.0f}, ripple{1.0f, 0.0f}; // wave length, height (voxels)
+    } dunes_;
+    void loadDunes(const nlohmann::json& j, int sandBiome);
+    float duneSea(const Raw& r, double x, double z) const;
+    float duneHeight(double x, double z, float sea) const;
+    float sandDrift(int biome, i64 x, i64 z) const; // voxels of sand against a place there, 0 outside the desert
+    // Sand on dry ground: thins out towards streams and lakes (waterDist in voxels).
+    float dunesAt(const Raw& r, double x, double z, float waterDist) const {
+        const float sea = duneSea(r, x, z);
+        if (sea <= 0.0f) return 0.0f;
+        const float t = std::clamp((waterDist * voxelSize_ - 18.0f) / 80.0f, 0.0f, 1.0f); // (the distance ends at ~100 m)
+        return duneHeight(x, z, sea * t * t * (3.0f - 2.0f * t));
+    }
     float sinkholes(double x, double z, float amount) const;
     float rockCity(double x, double z, float amount) const;
     float vegetationFactor(const SurfaceBiome::Vegetation& v, double x, double z) const;

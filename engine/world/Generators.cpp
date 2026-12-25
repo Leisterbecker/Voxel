@@ -3190,6 +3190,10 @@ VoxelModel generate(const std::string& name, Rng& rng, const MaterialRegistry& m
             kit::Ctx ctx{rng, mats, params, 0.1f / voxelSize};
             return fn(ctx);
         }
+        if (const kit::GenFn fn = kit::junglePlantGenerator(name)) { // plants of the wet tropics (JunglePlants.cpp, D-G43)
+            kit::Ctx ctx{rng, mats, params, 0.1f / voxelSize};
+            return fn(ctx);
+        }
         if (const kit::GenFn fn = kit::warmPlantGenerator(name)) { // plants of the warm climates (WarmPlants.cpp, D-G42)
             kit::Ctx ctx{rng, mats, params, 0.1f / voxelSize};
             return fn(ctx);

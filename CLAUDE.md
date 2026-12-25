@@ -208,6 +208,8 @@ assets/          JSON-Daten (siehe README)
 * **Warme Klimate** (D-G42, `engine/world/ClimateZones.cpp`, `worldgen.json` → `planet.biomes.zones`): weiche Klimafenster tauschen Biome (Savanne, Trockenwald,
   Felsheide, Hartlaubwald, Palmenstrand, Oase …; Biome mit `"special": "climate"`), `akin` = zählt für Orte/Ufer/Höhlen wie dieses Biom, `notIn` an Orten;
   Pflanzen in `WarmPlants.cpp`. Orte je Landschaft: `docs/history/worldgen/tools/warmsites.cpp`, Szene `scenes/warm.json`.
+  Wüste, Steppe, Tropenwald (D-G43): Dünenmeere `Dunes.cpp` (`worldgen.json` → `dunes`; `duneSea`/`dunesAt`, auch in der Fernsicht), Verwehungen an Orten
+  (`Pad::drift`, `sandPad`), Regenwald aus `stands` (`jungle_*`), Pflanzen in `JunglePlants.cpp`, `rootTree` je Biom. Szene `scenes/tropics.json`.
 * **Bergland** (D-G24, `massifHeight`, `planet.relief`): Täler/Rücken 3–10 km, 25 m (Ebene) bis 1800 m (Hochgebirge) nach
   Planetenhöhe und Hochlandzonen; Talnetz auf der Nulllinie des Rauschens, Grate nur oben. Altes Gebirgsrauschen × 0,2;
   Fels/Schnee aus Klima und Steilheit (`cliffSlope` je Biom). Testbilder hoher Berge mit Standardeinstellungen, nicht
