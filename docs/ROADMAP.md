@@ -464,4 +464,14 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] E1: Seen und Flüsse unter Wasser: Schaar/Halde, Kolke, vier Seecharaktere, 20 Pflanzen und Funde (D-U2–D-U4)
 - [x] E2: kühles Küstenmeer: Fels-, Sand-, Mischgrund mit Tang, Seegras, Muschelbänken, Riffen, Rippeln (D-U5); Schelf: D-G34
 - [x] E3: Wracks und versunkene Ruinen: Kogge, Langschiff, Kahn, Turm, Säulenhalle, Kirchturm, Treibgut, Schatztruhe; `underwaterFindsNear` (D-U6)
-- [ ] Später: warmes Meer, Tiefe (Seeberge, Gräben, Schlote, Biolumineszenz), Eismeer; Unterwassersicht mit rendering
+- [x] E4: warmes Meer nach Wassertemperatur: Saumriff, Lagune, Korallengarten, Korallen (D-U7), Farbinseln (D-U8)
+- [x] Versunkene Portalschreine auf dem Schelf (D-U9)
+- [x] E5: Tiefsee nach Grundtiefe: Hang, Kaltwasserkorallen, Tiefseeebene, Schlotfelder, Leuchtwesen (D-U10, D-U11)
+- [x] E6: Eismeer mit Eisbergfurchen, gestrandeten Eisbergen (D-U12), Treibeis (D-U13)
+- [x] Canyons im Kontinentalhang (D-U14), Feinform der Seeberge (D-U15), Seeberggipfel und Schuttzungen (D-U17)
+- [x] Barriereriffe und Atolle (D-U16), blaue Löcher (D-U18), Kleinrelief gegen Voxelstufen auf Lagunenböden (D-U19)
+- [ ] Blaue Löcher an Karstküsten der gemäßigten Zone (Gesteinskarte von worldgen)
+- [ ] Schuttfächer an Canyonmündungen, Kaltwasserkorallen bevorzugt an Canyonwänden
+- [ ] Ideen: Mangroven an warmen Küsten (mit worldgen), Kelpwälder als eigener Charakter, Brackwasser in Flussmündungen
+- [ ] Andere Bereiche: Höhlen unter den blauen Löchern (caves), Licht im Schacht und Brandung an Riffkanten (rendering), Sandinseln
+      auf Atollen (worldgen), Tiefseetiere und Rifffische (creatures), Packeis (weather)

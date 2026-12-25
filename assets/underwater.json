@@ -2253,7 +2253,7 @@
  ],
  "//flora": "Unterwasserflora (D-U4): Kandidaten der Vegetationsebenen im Wasser, die das Schilf der Biome frei lässt; in: Seecharaktere, river, sea, lake; depth in m; density je Zelle; cluster m; alongFlow = Modell-+x flussabwärts. Untergetauchte Flora wird am Spiegel abgeschnitten; emerge = darf herausragen (Steine, Stämme). find = Fundort (Wrack, Ruine) mit deutschem Namen, abrufbar über underwaterFindsNear (D-U6). Warmes Meer (D-U7): reef = \"on\" nur auf Fleckenriffen, \"off\" nur daneben im Sand. Tiefsee (D-U10): Leuchtquallen schweben 1–6 m über dem Grund (Modell). Treibeis (D-U13): Eisschollen und treibende Eisberge auf dem Wasser (onWater), nur wo das Meer höchstens temperatureMax °C hat.",
  "sea": {
-  "//": "Meeresgrund (D-U5): ein Rauschfeld (characterScale m) wählt Felsgrund, Sandgrund oder Mischgrund; steile Hänge sind immer Fels. reef/ripple/dune in m formen den Grund unterhalb von shape.keepTop. Warmes Meer (D-U7): temperature = Fenster der Wassertemperatur (°C, Jahresmittel auf Meereshöhe aus der Planetenkarte, weicher Rand temperatureFade); die Gewichte gehen außerhalb auf 0. onSteep: steile Hänge nehmen den Charakter mit onSteep und dem größten Gewicht. fringe = Saumriff (Riffdach bis crest unter dem Spiegel, wo der Grund flacher als edge war; moat = Rinne hinter der Kante, wall = Steilheit der Riffkante, grooves = Sandrinnen), patchReefs = Fleckenriffe (Hügel mit flachem Dach, Anteil share). Tiefsee (D-U10): depth = Fenster der Grundtiefe (m, weicher Rand depthFade), ridgeOnly = nur an mittelozeanischen Rücken (auseinanderdriftende Plattengrenzen der Planetenkarte, ridgeKm breit). Eismeer (D-U12): polare Charaktere unter ≈ 2 °C, scour = Furchen gestrandeter Eisberge (depth m, scale m, width).",
+  "//": "Meeresgrund (D-U5): ein Rauschfeld (characterScale m) wählt Felsgrund, Sandgrund oder Mischgrund; steile Hänge sind immer Fels. reef/ripple/dune in m formen den Grund unterhalb von shape.keepTop. Warmes Meer (D-U7): temperature = Fenster der Wassertemperatur (°C, Jahresmittel auf Meereshöhe aus der Planetenkarte, weicher Rand temperatureFade); die Gewichte gehen außerhalb auf 0. onSteep: steile Hänge nehmen den Charakter mit onSteep und dem größten Gewicht. fringe = Saumriff (Riffdach bis crest unter dem Spiegel, wo der Grund flacher als edge war; moat = Rinne hinter der Kante, wall = Steilheit der Riffkante, grooves = Sandrinnen), patchReefs = Fleckenriffe (Hügel mit flachem Dach, Anteil share). Tiefsee (D-U10): depth = Fenster der Grundtiefe (m, weicher Rand depthFade), ridgeOnly = nur an mittelozeanischen Rücken (auseinanderdriftende Plattengrenzen der Planetenkarte, ridgeKm breit). Eismeer (D-U12): polare Charaktere unter ≈ 2 °C, scour = Furchen gestrandeter Eisberge (depth m, scale m, width). mottle = Kleinrelief gegen gerade Voxelstufen auf fast ebenem Grund (D-U19): Buckel mottle m hoch auf mottleScale m.",
   "characterScale": 1200,
   "steep": 1.0,
   "characters": [
@@ -2538,8 +2538,8 @@
     "rippleLength": 0.9,
     "rippleDepth": 12,
     "dune": 0.4,
-    "mottle": 0.3,
-    "mottleScale": 4,
+    "mottle": 0.5,
+    "mottleScale": 6,
     "duneLength": 40,
     "patchReefs": {
      "height": 2.5,
@@ -2588,8 +2588,8 @@
     "name": "korallengarten",
     "label": "Korallengarten",
     "weight": 1.0,
-    "mottle": 0.3,
-    "mottleScale": 4,
+    "mottle": 0.5,
+    "mottleScale": 6,
     "temperature": [
      20,
      99

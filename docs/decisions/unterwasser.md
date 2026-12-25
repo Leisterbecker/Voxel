@@ -324,3 +324,12 @@ Offener Punkt aus der Übergabe vom 25.12., Aufteilung mit caves wie in `docs/UN
 Werkzeuge `holefind.cpp x z sizeKm [profile]` (Liste, Schnitt durch das erste Loch), Testszene `scenes/blue_holes.json` (Lagune hinter
 dem Barriereriff 516 km O / 912 km S). Offen: Karstküsten der gemäßigten Zone (Löcher in Kalkgebieten, Geologie von worldgen),
 Halokline und Schwefelwasserstoff-Schicht als Wassermedium (rendering), Haie und Fische am Rand (creatures).
+
+## D-U19 – Kleinrelief gegen Voxelstufen auf Lagunenböden
+Offener Punkt aus der Übergabe vom 25.12. Breite Lagunenböden (Barriereriffe, Atolle, D-U16) fallen kaum merklich ab, etwa 1 %. Die
+0,1-m-Voxelstufen lagen deshalb alle paar Meter als lange, fast gerade Linien entlang der Höhenlinien; von oben sah man sie als dunkle
+Striche (Verdeckung an jeder Stufe). Neu je Meeres-Charakter `mottle` (m) und `mottleScale` (m): Buckel aus zwei Rauschoktaven, die
+die Stufen in geschlossene, unregelmäßige Flecken zerlegen. Sie wirken im normalen Grund und auf dem Grund, den die Riffe anheben.
+Lagune und Korallengarten haben 0,5 m auf 6 m; 0,3 m auf 4 m zerlegte die Linien nur in Striche, die noch eine Richtung zeigten.
+Bitgleich außerhalb dieser beiden Charaktere (Chunk-Prüfsumme und die Szenen `sea`, `deep`, `wrecks`, `polar`); in `reef` ändern
+sich nur deren Böden um wenige Dezimeter, alle Kameras bleiben über dem Grund.
