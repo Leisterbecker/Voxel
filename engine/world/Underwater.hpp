@@ -46,6 +46,7 @@ struct UnderwaterDef {
         float reef = 0.0f, reefScale = 400.0f;          // voxels: height of reef ridges, their spacing
         float ripple = 0.0f, rippleLen = 12.0f, rippleDepth = 300.0f; // ripples only above rippleDepth (voxels)
         float dune = 0.0f, duneLen = 250.0f;
+        float mottle = 0.0f, mottleScale = 30.0f; // lumpy small relief (D-U19): breaks the voxel steps of wide flat floors
         // Warm sea (D-U7): water temperature window (deg C at sea level, soft by `tempFade`), steep-slope fallback.
         float tempMin = -1e30f, tempMax = 1e30f, tempFade = 1.5f;
         bool onSteep = false;           // steep sea floor takes the onSteep character with the largest weight

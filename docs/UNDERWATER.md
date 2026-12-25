@@ -79,6 +79,7 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
   Seebergen. Dunkelheit der Tiefsee nach der Tiefe des Auges. Testszene `scenes/reef.json` (`barriereriff`, `atoll`).
 - D-U18: Blaue Löcher in Lagunen und auf flachen Bänken warmer Meere (Rand, Trichter, senkrechter Schacht 60–200 m, Schutthügel);
   Hohlräume darunter von caves über `blueHolesNear`. Werkzeug `holefind.cpp`, Testszene `scenes/blue_holes.json`.
+- D-U19: Kleinrelief (`mottle`) auf Lagune und Korallengarten gegen gerade Voxelstufen auf fast ebenen Böden.
 - D-U17: Seeberggipfel als eigener Charakter (Fels, Kaltwasserkorallen, Glasschwämme, Seelilien, Tiefsee-Gorgonien), Schuttzungen
   am unteren Hang. Testszene `scenes/deep.json` (`seeberggipfel`).
 
