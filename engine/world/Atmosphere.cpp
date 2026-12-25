@@ -1,5 +1,6 @@
 #include "world/Atmosphere.hpp"
 #include "world/Orography.hpp"
+#include "world/SandStorm.hpp"
 #include "world/WeatherSim.hpp"
 
 #include <nlohmann/json.hpp>
@@ -185,6 +186,7 @@ void WeatherController::setOrography(const Orography* o) {
 void WeatherController::updateLocal() {
     local_ = current_;
     if (const Orography* o = orography(); o && o->active()) Orography::apply(local_, o->liftAt(observer_), o->params);
+    if (sand_) sand_->apply(local_);
 }
 
 void WeatherController::setObserver(dvec2 xz) {
