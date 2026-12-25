@@ -264,6 +264,26 @@ void Game::registerCommands() {
                                                           : std::format("Wand vor {:.0f} m vorbeigezogen, Dichte hier {:.2f}", sandStorm_.past(), sandStorm_.inside()),
                                sandStorm_.dryness(), sandStorm_.loose(), sandStorm_.perDay(), placeAir_.temperature);
                  });
+    c.addCommand("tornado", "tornado [entfernung_m [richtung_grad]] [hold] | end", "Wirbelsturm, ueber Wasser eine Wasserhose (D-W43): Zahlen setzen einen, hold haelt ihn dort fest",
+                 [this](const Args& a) {
+                     const dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
+                     const auto ground = [this](dvec2 xz) { return tornadoGround(xz); };
+                     if (a.size() > 1 && a[1] == "end") tornado_.end();
+                     else if (a.size() > 1) {
+                         const bool hold = a.back() == "hold";
+                         const double dist = std::stod(a[1]), dir = glm::radians(a.size() > (hold ? 3u : 2u) ? std::stod(a[2]) : 0.0);
+                         const vec2 wind = sky_.wind().mean();
+                         const float speed = glm::length(wind);
+                         tornado_.spawn(dvec2(p.x + std::sin(dir) * dist, p.z - std::cos(dir) * dist),
+                                        speed > 0.5f ? wind * (std::clamp(0.7f * speed, 4.0f, 13.0f) / speed) : vec2(4.0f, 0.0f), hold, tornadoPlace(), ground);
+                     }
+                     const Tornado::Look& l = tornado_.look();
+                     const vec2 v = tornado_.vortex().at(dvec2(p.x, p.z));
+                     if (!tornado_.alive()) log::info("Wirbelsturm: keiner");
+                     else log::info("Wirbelsturm: {} bei {:.0f} {:.0f} {:.0f}, {:.0f} m entfernt, {:.0f} m breit am Boden, {:.0f} % herabgewachsen, Wind davon hier {:.1f} m/s",
+                                    l.water > 0.5f ? "Wasserhose" : "Tornado", l.foot.x, l.foot.y, l.foot.z, glm::length(dvec2(l.foot.x - p.x, l.foot.z - p.z)),
+                                    2.0f * l.radius, 100.0f * l.reach, glm::length(v));
+                 });
     c.addCommand("wind", "wind [x z]", "Wind (Mittel und Boeen) an der Position des Spielers oder bei x z (m)",
                  [this](const Args& a) {
                      const Transform& tr = registry_.get<Transform>(player_);
@@ -694,6 +714,9 @@ void Game::registerCommands() {
         c.bindFloat("sandstorm.strength", "Dichte der Sandstuerme (0 = keine, D-W42)", sandStorm_.params.strength, 0.0f, 5.0f);
         c.bindFloat("sandstorm.perDay", "Sandstuerme je Tag, wo es am trockensten ist (D-W42)", sandStorm_.params.perDay, 0.0f, 20.0f);
         c.bindFloat("sandstorm.drift", "Sandschlieren am Boden bei starkem Wind (0 = aus, D-W42)", sandStorm_.params.drift, 0.0f, 5.0f);
+        c.bindFloat("tornado.strength", "Wirbelstuerme und Wasserhosen (0 = keine, D-W43)", tornado_.params.strength, 0.0f, 3.0f);
+        c.bindFloat("tornado.perStormHour", "Wirbelstuerme je Spielstunde schweren Gewitters (D-W43)", tornado_.params.perStormHour, 0.0f, 20.0f);
+        c.bindFloat("tornado.spoutsPerHour", "Wasserhosen je Spielstunde Schauer ueber warmem Wasser (D-W43)", tornado_.params.spoutsPerHour, 0.0f, 20.0f);
         c.bindFloat("wind.snowDrift", "Schneetreiben am Boden bei starkem Wind (0 = aus, D-W34)", sky_.snowDriftStrength, 0.0f, 5.0f);
         c.bindFloat("clouds.banners", "Fahnenwolken hinter steilen Gipfeln: Staerke (0 = aus, D-W31)", mountainClouds_.params.banners, 0.0f, 5.0f);
         c.bindFloat("clouds.bands", "Wolkenbaender an Berghaengen: Staerke (0 = aus, D-W31)", mountainClouds_.params.bands, 0.0f, 5.0f);

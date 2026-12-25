@@ -223,6 +223,8 @@ bool Game::reloadAssets(bool forceRebuild) {
     wavesWater_.clear();
     heat_.reset();
     sandStorm_.reset();
+    tornado_.reset();
+    sky_.wind().vortex = {};
     sky_.wind().terrain.reset();
     sky_.setStrikeFinder({});
     farField_.reset();                // likewise
