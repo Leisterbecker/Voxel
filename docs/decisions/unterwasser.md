@@ -287,3 +287,16 @@ Inselchen der Küste (worldgen) stehen als Motus in manchen Lagunen. Werkzeuge: 
 suchen). Testszene `scenes/reef.json` (`barriereriff`, `atoll`, `atoll_krone`, `atoll_wand`, `atoll_lagune`). Der Seeberg der Bilder
 `seeberg`/`guyot` (D-U15) trägt jetzt ein Atoll; die Bilder liegen an einem kalten Seeberg 3650 km O / 420 km N.
 Offen: Riffinseln und Sandbänke über dem Spiegel (Land, worldgen), Brandung an der Riffkante (rendering).
+
+## D-U17 – Seeberggipfel: eigener Charakter, Tiefsee-Gorgonien, Schuttzungen
+Offener Punkt aus D-U15. Neuer Meeres-Charakter **Seeberggipfel** (`seeberg`, `weight 0`: nie per Zufall, nur zugewiesen): Der obere
+Teil eines Seebergs (250–600 m über dem höchsten Ringpunkt, Grundtiefe 150–3000 m, mit fransigem Rand) nimmt ihn an – Zuweisung in
+`reefSite` vor den warmen Riffen, die ihn auf Atollen überschreiben; `seaCharacter` fragt `reefSite` jetzt auch in diesem
+Tiefenfenster. Grund: dunkler Fels mit Korallenschutt, Flecken von hellem Schlick, Kaltwasserkorallen-Hügel (Fleckenriffe 5 m);
+Flora: Kaltwasserkorallen und -hügel, Glasschwämme, Seelilien, Leuchtanemonen und -quallen, neu **Tiefsee-Gorgonien**
+(`uw_deep_sea_fan`: der Fächer-Generator aus D-U7 in Rot, Orange und Weiß, 2–3,6 m hoch; auch im Kaltwasserkorallenriff).
+**Schuttzungen** am unteren Hang (`seamounts.aprons`: bis 25 m hohe Lappen, wo die Seeberg-Maske noch gering ist).
+Charakter, Flora-Eintrag und Struktur stehen am Ende ihrer Listen – die übrigen behalten ihre Zufallswerte; flaches Meer bitgleich.
+Die Bilder `seeberg`/`guyot` (`scenes/deep.json`) liegen jetzt an einem Seeberg 3320 km O / 645 km N weit vor jeder Küste (der
+vorige lag tiefer am Hang und nicht im Gipfelbereich), dazu `seeberggipfel` mit Licht. `smscan.cpp COLD=1` sucht solche Seeberge,
+`charfind.cpp Seeberggipfel …` den Charakter.
