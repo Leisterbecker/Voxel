@@ -992,3 +992,24 @@ Daten in `worldgen.json` → `shrines`):
 - **Kosten**: abseits nicht messbar (Türme fragen erst, ob der Wall in der Nähe ist), am Wall 5,6 statt 4,8 ms je Spalte aus vier Chunks. Ohne
   Planetenkarte bitgleich. Rund ein Zehntel des Landes hat einen Wall in 10 km Umkreis. Werkzeug `tools/borderwall.cpp`, Szene `scenes/border_wall.json`.
 - Offen: Kastelle, versunkene Stadtmauer, Wall auf der Karte.
+
+## D-G42 – Warme Klimate: Savanne, Mittelmeer, Palmenküsten
+- **Klimazonen** (`engine/world/ClimateZones.cpp`, `worldgen.json` → `planet.biomes.zones`): Die Biomfenster sind auf das gemäßigte Klima der
+  Startregion abgestimmt; warme Gegenden bekamen deshalb Wiese und Laubwald. Eine Zone ist ein weiches Fenster auf das echte Klima am Ort
+  (Jahresmittel, kältester und wärmster Monat, Niederschlag, Verhältnis zur Trockengrenze 20 T + 200, Höhe über dem Meer, Küstenabstand) und nennt,
+  welches Biom zu welchem wird. Am Rand der Fenster entsteht ein Mosaik aus Flecken. Ufer, Auen, Moore und Dünen werden ebenso getauscht. Danach
+  gelten die Landschaftsräume wie bisher.
+- **Neue Biome** (`"special": "climate"`): Savanne (Mikrobiome Termitensavanne, Felskuppe, Kurzgras), Trockenwald, Felsheide (Olivenhain,
+  Lavendelheide), Hartlaubwald (Pinienhain, Macchia), Palmenstrand, Palmenhain, Galerieufer, Oase, Mittelmeerufer.
+- **`akin`**: Ein neues Biom zählt für Orte, Dörfer, Ufer und Höhlen wie ein verwandtes (Savanne wie Wiese), damit nicht jede Liste alle Biome nennen
+  muss. `notIn` an einem Ort nimmt Biome aus (keine Blitzeiche, kein Köhler in der Savanne).
+- **Zwölf Landschaftsräume** für warme Klimate, u. a. weite Grasebene, Affenbrotbaumland, Dornbusch, Olivenhügel, Zypressenhügel, Pinienland,
+  Korkeichenweide, Lavendelhochland.
+- **Pflanzen** (`engine/world/WarmPlants.cpp`): Kokos-, Dattel- und Zwergpalme mit gefiederten Wedeln, Schirmakazie, Affenbrotbaum (große oft hohl,
+  begehbar durch einen Spalt), Pinie, Zypresse, Ölbaum aus verdrehten Strängen, Stein- und Korkeiche, Kandelaber-Euphorbie, Termitenhügel, Macchia,
+  Lavendel, Zistrose, Ginster. Gras ohne Winterruhe (Jahreskurve `savanna`).
+- **Badlands** nur noch, wo es trocken ist; in Savanne und Mittelmeerklima überzog der rote Fels vorher ganze Gegenden mit weichem Gestein.
+- Die Welt um den Start und die Welt ohne Planetenkarte sind bitgleich. Strukturen: rund 48 MB mehr. Szene `scenes/warm.json`, Ortssuche
+  `tools/warmsites.cpp`, `tools/coastsites.cpp`.
+- Tiere: die neuen Biome zählen für die bekannten Arten schwach wie Wiese, Wald oder Ufer (`creatures.json` → `biomes.like`).
+- Offen: Wüste und Steppe (bisher Wiese oder Badlands), Tropenwald, eigene Tiere der warmen Klimate.

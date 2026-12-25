@@ -604,6 +604,9 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         throw std::runtime_error("Unknown biome: " + name);
     };
 
+    for (size_t i = 0; i < biomes.at("surface").size(); ++i)
+        if (const auto& b = biomes.at("surface")[i]; b.contains("akin")) surface_[i].akin = biomeIndex(b["akin"].get<std::string>());
+
     // Climate -> biomes on the planet map (D-G20). References default to the start region, so the biome mix there
     // stays close to the old tuning.
     if (planet_) {
@@ -625,6 +628,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         if (pb.contains("subalpine")) subalpineBiome_ = biomeIndex(pb["subalpine"].get<std::string>());
         subalpineBand_ = pb.value("subalpineBand", subalpineBand_);
         for (const auto& n : pb.value("keepAlpine", nlohmann::json::array())) keepAlpine_.push_back(biomeIndex(n.get<std::string>()));
+        if (pb.contains("zones")) loadClimateZones(pb["zones"], biomeIndex);
         log::info("Climate at the start: {:.1f} C, +-{:.1f} C, {:.0f} mm/a; tree line {:.0f} m, snow line {:.0f} m", sc.tempMean,
                   sc.tempAmp, sc.precip, sc.elevation + (sc.tempMean + sc.tempAmp - treelineWarm_) / planet_->lapseRate(),
                   sc.elevation + (sc.tempMean + sc.tempAmp - snowWarm_) / planet_->lapseRate());
@@ -692,6 +696,8 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             d.chance = p.value(planet_ && p.contains("planetChance") ? "planetChance" : "chance", 0.5f);
             if (!d.shrine && (planet_ || !p.value("planetOnly", false))) // some biomes exist only on the planet
                 for (const auto& b : p.at("biomes")) d.biomes.push_back(biomeIndex(b.get<std::string>()));
+            if (planet_)
+                for (const auto& b : p.value("notIn", nlohmann::json::array())) d.notIn.push_back(biomeIndex(b.get<std::string>()));
             if (p.contains("rocks")) {
                 d.needsRock = true;
                 for (const auto& name : p["rocks"]) {
@@ -794,7 +800,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                     sw.from.assign(surface_.size(), 0);
                     for (const auto& f : b.at("from")) {
                         const int fi = biomeIdx(f.get<std::string>());
-                        if (!surface_[fi].special.empty() || surface_[fi].parent >= 0)
+                        if ((!surface_[fi].special.empty() && surface_[fi].special != "climate") || surface_[fi].parent >= 0)
                             throw std::runtime_error("landscapes: biome swap from " + surface_[fi].name + " (only climate biomes)");
                         sw.from[fi] = 1;
                     }
@@ -1008,6 +1014,7 @@ void WorldGenerator::applyPlanet(Raw& r, const PlanetSample& p) const {
     r.planet = p.elevation;
     r.tSea = p.tSea;
     r.tAmp = p.tAmp;
+    r.precip = p.precip;
     // Regional climate at the regional ground, mapped so that the start region sits where the noise had its mean;
     // a share of the old noise stays as local variation (cold hollows, dry slopes).
     const float t = p.tSea - lapseVox_ * std::max(p.elevation, 0.0f);
@@ -1039,7 +1046,7 @@ int WorldGenerator::climateBiome(int biome, const Raw& r, float hReal, float jit
     if (subalpineBiome_ >= 0 && !rocky && t + r.tAmp < treelineWarm_ + subalpineBand_) return subalpineBiome_;
     // Badlands are carved from soft, layered rock (D-G32): on granite or slate the dry spots carry grass.
     if (rockMap_ && surface_[biome].ownRock && badlandsAs_ >= 0 && !rocks_[rockTypeAt(r.x, r.z)].badlands) biome = badlandsAs_;
-    return landSwap(biome, r);
+    return landSwap(zoneSwap(biome, r, hReal, jitter), r);
 }
 
 int WorldGenerator::landSwap(int biome, const Raw& r) const {
@@ -1339,10 +1346,12 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
             const auto& from = surface_[special].specialFrom;
             // A landscape swap may have put a micro-biome variant here (D-G23): its biome counts.
             return std::find(from.begin(), from.end(), c.biome) != from.end() ||
-                   std::find(from.begin(), from.end(), rootBiome(c.biome)) != from.end();
+                   std::find(from.begin(), from.end(), rootBiome(c.biome)) != from.end() ||
+                   (planet_ && std::find(from.begin(), from.end(), akinBiome(c.biome)) != from.end());
         };
+        const auto special = [&](int b) { return planet_ ? zoneSwap(b, r, h, r.detail * 0.03f) : b; }; // banks of warm climates (D-G42)
         if (hs.wet > 0.45f && allowed(wetlandBiome_)) {
-            c.biome = wetlandBiome_;
+            c.biome = special(wetlandBiome_);
             // Bog pools: small open water spots in the wettest parts. Their surface follows the ground, so only where
             // no neighbour (1 m) lies lower (D-G3): on a slope or a hump the water would end in a step.
             auto flat = [&] {
@@ -1358,9 +1367,9 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
                 c.waterKind = 2;
             }
         } else if (water > -1e29f && h >= water - 0.1f / voxelSize_ && h < water + shoreHeight_ && allowed(shoreBiome_)) {
-            c.biome = shoreBiome_;
+            c.biome = special(shoreBiome_);
         } else if (hs.flood > 0.4f && allowed(floodplainBiome_)) {
-            c.biome = floodplainBiome_; // riparian woods and wet meadows (D-G28)
+            c.biome = special(floodplainBiome_); // riparian woods and wet meadows (D-G28)
         } else {
             c.biome = patchBiome(c.biome, x, z, r.land, glm::length(hs.gradient));
         }
@@ -1369,7 +1378,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
             h < seaLevel_ + 19.0f / voxelSize_) {
             const float up = (h - seaLevel_) * voxelSize_, sand = coastForm(x, z, r).dunes * smoothstep(-3.0f, -1.6f, r.coast);
             if (sand > 0.35f && up > 0.9f + 0.4f * vnoise(x, z, 25.0f / voxelSize_, 0xC0B2) && up < sand * (12.0f + 5.0f * vnoise(x, z, 90.0f / voxelSize_, 0xC0B3)))
-                c.biome = dunesBiome_;
+                c.biome = special(dunesBiome_);
         }
         c.rawHeight = h;
         c.height = applySettlements ? settle(h, x, z, nullptr, nullptr) : h;
@@ -1677,7 +1686,7 @@ WorldGenerator::Village WorldGenerator::buildVillage(i64 cellX, i64 cellZ) const
     v.center = dvec2((cellX + rng.range(0.25f, 0.75f)) * villageCell_, (cellZ + rng.range(0.25f, 0.75f)) * villageCell_);
     v.radius = villageRadius_ * rng.range(0.85f, 1.15f);
     const Composed c = compose(sampleRaw(v.center.x, v.center.y), v.center.x, v.center.y, false);
-    if (std::find(villageBiomes_.begin(), villageBiomes_.end(), rootBiome(c.biome)) == villageBiomes_.end()) return v;
+    if (std::find(villageBiomes_.begin(), villageBiomes_.end(), akinBiome(c.biome)) == villageBiomes_.end()) return v;
     if (c.rawHeight < std::max(seaLevel_, c.water) + 1.5f / voxelSize_ || c.river > 0.01f) return v;
     // Reject steep sites.
     float lo = c.rawHeight, hi = c.rawHeight;
@@ -1894,8 +1903,10 @@ WorldGenerator::Poi WorldGenerator::buildPoiAt(const PoiDef& d, int type, i64 ce
     if (c.rawHeight < d.elevation.x || c.rawHeight > d.elevation.y) return p;
     if (!d.span.on && c.rawHeight < std::max(seaLevel_, c.water) + 0.3f / voxelSize_) return p;
     if (!d.shrine && std::find(d.biomes.begin(), d.biomes.end(), c.biome) == d.biomes.end() &&
-        std::find(d.biomes.begin(), d.biomes.end(), rootBiome(c.biome)) == d.biomes.end())
+        std::find(d.biomes.begin(), d.biomes.end(), rootBiome(c.biome)) == d.biomes.end() &&
+        std::find(d.biomes.begin(), d.biomes.end(), akinBiome(c.biome)) == d.biomes.end())
         return p;
+    if (std::find(d.notIn.begin(), d.notIn.end(), rootBiome(c.biome)) != d.notIn.end()) return p; // D-G42
     const float slope = glm::length(c.gradient);
     if (slope < d.slope.x || slope > d.slope.y) return p;
     SiteInfo si;
@@ -3080,7 +3091,7 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                              static_cast<double>(origin.z + z * step), col->biome[ci], biome.underwater, surfaceMat, subMat);
             }
             else if (col->slope[ci] > biome.cliffSlope * (rock ? rock->cliffSlope : 1.0f)) surfaceMat = subMat = biome.cliff, cliff = true;
-            else if (rock && !rock->beach.empty() && col->biome[ci] == beachBiome_) // sand or shingle of the local rock (D-G34)
+            else if (rock && !rock->beach.empty() && akinBiome(col->biome[ci]) == beachBiome_) // sand or shingle of the local rock (D-G34)
                 surfaceMat = subMat = rock->beach[hash2(static_cast<i64>(std::floor((vnoise(origin.x + x * step, origin.z + z * step, 9.0f / voxelSize_, 0xC0B4) + 1.0f) * 2.5f)), 0, 0xC0B5) % rock->beach.size()];
             Bedding bedding{rock, static_cast<double>(origin.x + x * step), static_cast<double>(origin.z + z * step), step};
             const float strataWarp = rock ? col->strata[ci] + 1.4f * (hashToFloat(hash2(origin.x + x * step, origin.z + z * step, 0xBED7)) - 0.5f) : col->strata[ci] * biome.strataThickness * 1.5f;

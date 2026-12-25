@@ -285,7 +285,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
 - [ ] Klimabiome mit eigener Vegetation (Wunsch des Nutzers)
   - [x] Krummholz, Tundra, Firn (D-G22)
   - [ ] Steppe, Halbwüste, Wüste
-  - [ ] Mittelmeer-Hartlaub, Savanne, Tropenwald
+  - [x] Savanne, Mittelmeer, Palmenküsten und Oasen (D-G42)
+  - [ ] Tropenwald
 - [ ] B Flussnetz über den Planeten, Fernfeld (Rendering)
   - [x] Wolken in der Höhe: von oben und innen (D-W21), Stau, Gipfelwolken und Föhn nach dem Gelände (D-W23)
   - [x] Talnebel: Nebelseen je Tal, Strahlungsnebel in der Simulation (D-W24)

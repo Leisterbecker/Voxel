@@ -55,6 +55,7 @@ struct SurfaceBiome {
     int grassMaxHeight = 4; // voxels
     // Ground features (D26): footpath and old-path networks (multipliers on the path width, 0 = none), mud share.
     float trails = 0.0f, oldPaths = 0.0f, mud = 0.0f;
+    int akin = -1;           // counts as this biome for places, villages, banks and caves ("akin", D-G42)
     bool canopy = false;     // forest-like (D-G8): borders to open biomes form forest edges
     float gameTrails = 0.0f; // width multiplier of animal trails to water (D-G7), default 1 where trails > 0
     MaterialId trailMat = AIR, oldPathMat = AIR, cobbleMat = AIR, mudMat = AIR, mudWetMat = AIR;
@@ -591,7 +592,7 @@ private:
         float planet = 0.0f; // planet map elevation (voxels, A3), 0 without the map
         // Climate of the planet map (A3b, D-G20): annual mean at sea level (deg C), half the annual range. temp/humid
         // above then hold the climate mapped onto the noise axes (applyClimate).
-        float tSea = 0.0f, tAmp = 0.0f;
+        float tSea = 0.0f, tAmp = 0.0f, precip = 0.0f;
         LandMix land;              // landscape types here (D-G23), n = 0 without regions
         double x = 0.0, z = 0.0;   // position (level-0 voxels), for the landscape's biome swaps
         float massif = 0.0f, ridge = 0.0f, upland = 0.0f; // relief noise (D-G24), 0 without the planet map
@@ -672,6 +673,7 @@ private:
         double cellSize; // voxels
         float chance;
         std::vector<int> biomes;
+        std::vector<int> notIn; // never here, although a kindred biome is listed (D-G42)
         std::vector<int> rocks;     // only on these rocks (D-G33), empty = everywhere
         bool needsRock = false;
         float minHeight, maxHeight; // voxels
@@ -843,6 +845,9 @@ private:
     // Biome above the tree line or the snow line of the local climate (D-G20); hReal = real height (voxels).
     int climateBiome(int biome, const Raw& r, float hReal, float jitter) const;
     int landSwap(int biome, const Raw& r) const; // biome swap of the landscape type (D-G23)
+    // Climate zones (D-G42, ClimateZones.cpp): the biome that takes the place of `biome` in the climate here.
+    void loadClimateZones(const nlohmann::json& zones, const std::function<int(const std::string&)>& biomeIndex);
+    int zoneSwap(int biome, const Raw& r, float hReal, float jitter) const;
     // Height the biome windows see (D-G19): the regional rise of the planet map is taken off (so "mountains" means
     // high above the surrounding land, not high above the sea), but never below the height above sea level in the
     // lowland band (old base height, so no inland beaches in hollows).
@@ -1511,6 +1516,7 @@ private:
     // Micro-biome (patch variant) of `biome` at (x, z), or `biome` itself.
     int patchBiome(int biome, double x, double z, const LandMix& land, float slope = 0.0f) const;
     // The biome a patch variant belongs to (itself for normal biomes).
+    int akinBiome(int biome) const { const int b = rootBiome(biome); return surface_[b].akin >= 0 ? surface_[b].akin : b; } // D-G42
     int rootBiome(int biome) const { return surface_[biome].parent >= 0 ? surface_[biome].parent : biome; }
 
     std::vector<SurfaceBiome> surface_;
@@ -1681,6 +1687,17 @@ private:
     float treelineWarm_ = 10.0f, snowWarm_ = 1.0f, climBorder_ = 1.5f, snowPatchBand_ = 4.0f;
     int alpineBiome_ = -1, nivalBiome_ = -1, subalpineBiome_ = -1;
     float subalpineBand_ = 2.5f;   // deg C of the warmest month above the tree line: krummholz belt (D-G22)
+    // Climate zones (D-G42): soft windows [lo, hi, soft] on annual mean, coldest and warmest month (deg C at the spot),
+    // precipitation (mm/a), humidity (precipitation / aridity limit 20 T + 200), height above the sea (m), distance to the
+    // coast inland (km). `scale` = patches in the soft edge (voxels).
+    struct ClimateZone {
+        vec3 mean{-1e3f, 1e3f, 1.5f}, coldest{-1e3f, 1e3f, 2.0f}, warmest{-1e3f, 1e3f, 2.0f}, precipitation{-1.0f, 1e6f, 200.0f};
+        vec3 humidity{-1.0f, 1e6f, 0.15f}, aboveSea{-1e6f, 1e6f, 2.0f}, coastKm{-1e6f, 1e7f, 1.0f};
+        float scale = 0.0f;
+        u64 seed = 0;
+    };
+    std::vector<ClimateZone> zones_;
+    std::vector<std::vector<std::pair<int, int>>> zonesOf_; // per biome: zone and the biome it becomes, first match wins
     std::vector<int> keepAlpine_;  // relative rock/snow biomes that stay above the tree line
     WaterMedium mediumByKind_[3];           // sea, river, lake
     std::vector<std::optional<WaterMedium>> mediumByCharacter_; // of the lake characters, first choice

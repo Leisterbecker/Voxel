@@ -1,0 +1,17 @@
+{
+  "//": "Warme Klimate (D-G42): Savanne, Affenbrotbaeume, Palmenkueste, Mittelmeer. Weitere Orte: docs/history/worldgen/tools/warmsites.cpp.",
+  "size": [960, 540],
+  "defaults": { "hour": 10, "debugView": 0 },
+  "shots": [
+    { "name": "savanne", "pos": [154000, 404, 728000], "look": [40, -3] },
+    { "name": "affenbrotbaeume", "pos": [-32000, 307, 808000], "look": [125, -3] },
+    { "name": "palmenkueste", "pos": [94000, 5, 496720], "look": [320, -2] },
+    { "name": "mittelmeerkueste", "pos": [-6500, 46, 178000], "look": [300, -7] },
+    { "name": "zypressenhuegel", "pos": [-456000, 313, 328000], "look": [120, -6] },
+    { "name": "grasebene", "pos": [32000, 880, 728000], "look": [200, -4] },
+    { "name": "felskuppen", "pos": [-304000, 304.3, 696000], "look": [40, -8] },
+    { "name": "trockenwald", "pos": [-64000, 350, 864000], "look": [40, -3] },
+    { "name": "felsheide", "pos": [54000, 262, 218000], "look": [300, -5] },
+    { "name": "palmenhain", "pos": [94000, 5, 506420], "look": [250, -2] }
+  ]
+}

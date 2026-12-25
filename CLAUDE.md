@@ -201,6 +201,9 @@ assets/          JSON-Daten (siehe README)
 * **Portalschreine an Land** (D-G39, `engine/world/PortalShrines.cpp`, `ShrineModels.cpp`, `worldgen.json` → `shrines`): Plan aus der Planetenkarte (Zellen 200 km,
   Urpaar, Partner, Kette der Steine, Bauart nach Klima), Ort als POI mit `"shrine"`; `portalShrinesNear`/`portalShrineByName` (ferne Namen nur im Job abfragen).
   Konsole `shrine plan`, `find portal_shrine`, Werkzeug `tools/shrines.cpp`, Szene `scenes/shrines.json`.
+* **Warme Klimate** (D-G42, `engine/world/ClimateZones.cpp`, `worldgen.json` → `planet.biomes.zones`): weiche Klimafenster tauschen Biome (Savanne, Trockenwald,
+  Felsheide, Hartlaubwald, Palmenstrand, Oase …; Biome mit `"special": "climate"`), `akin` = zählt für Orte/Ufer/Höhlen wie dieses Biom, `notIn` an Orten;
+  Pflanzen in `WarmPlants.cpp`. Orte je Landschaft: `docs/history/worldgen/tools/warmsites.cpp`, Szene `scenes/warm.json`.
 * **Bergland** (D-G24, `massifHeight`, `planet.relief`): Täler/Rücken 3–10 km, 25 m (Ebene) bis 1800 m (Hochgebirge) nach
   Planetenhöhe und Hochlandzonen; Talnetz auf der Nulllinie des Rauschens, Grate nur oben. Altes Gebirgsrauschen × 0,2;
   Fels/Schnee aus Klima und Steilheit (`cliffSlope` je Biom). Testbilder hoher Berge mit Standardeinstellungen, nicht

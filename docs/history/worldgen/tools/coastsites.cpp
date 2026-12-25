@@ -1,5 +1,6 @@
 // coastsites worldgen.json seed : places on the planet map (world meters) by distance to the start, planet map only (D-G38):
-// fjord coasts, tropical island groups, other archipelagos, ice caps, deserts, rain forest, savanna, high ranges, tundra, continental slope, deep sea
+// fjord coasts, tropical island groups, other archipelagos, ice caps, deserts, rain forest, savanna, high ranges, tundra, continental slope, deep sea,
+// Mediterranean inland and coast, savanna coast, hot desert (D-G42)
 #include "world/Planet.hpp"
 #include <algorithm>
 #include <cmath>
@@ -16,8 +17,8 @@ int main(int argc, char** argv) {
     const double c = p.cellMeters();
     const ivec2 st = p.startCell();
     struct Site { double d; double x, z; float e, t, a, r; double lat; };
-    const char* names[] = {"fjord", "tropic", "isles", "ice", "desert", "rain", "savanna", "high", "tundra", "slope", "abyss"};
-    std::vector<Site> out[11];
+    const char* names[] = {"fjord", "tropic", "isles", "ice", "desert", "rain", "savanna", "high", "tundra", "slope", "abyss", "medit", "medcoast", "savcoast", "oasis"};
+    std::vector<Site> out[15];
     for (int j = 0; j < H; j += 5)
         for (int i = 0; i < W; i += 5) {
             const double px = (i + 0.5) * c, pz = (j + 0.5) * c, lat = p.latitudeOfRow(j);
@@ -33,11 +34,18 @@ int main(int argc, char** argv) {
             if (e > 0 && coast < -20 && cl == 9) out[5].push_back(s);
             if (e > 0 && coast < -30 && cl == 8) out[6].push_back(s);
             if (e < 0 && coast > 42 && coast < 50 && e < -500) out[9].push_back(s);
+            // Mediterranean and savanna climate (zones of D-G42), inland and at the coast; rivers may cross the desert.
+            const float wet = r / (20 * std::max(t, 0.0f) + 200);
+            const bool med = t > 13.5f && t < 20 && t - a > 4 && t - a < 13 && wet > 0.7f && wet < 1.5f, sav = t - a > 16 && wet > 0.6f && r < 1500;
+            if (e > 0 && med && coast < -15) out[11].push_back(s);
+            if (e > 0 && med && coast > -5) out[12].push_back(s);
+            if (e > 0 && sav && coast > -5) out[13].push_back(s);
+            if (e > 0 && e < 400 && t > 19 && wet < 0.4f && coast < -20) out[14].push_back(s);
             if (e < -1500 && coast > 90) out[10].push_back(s);
             if (e > 3200) out[7].push_back(s);
             if (e > 0 && coast < -20 && cl == 1 && e < 1200) out[8].push_back(s);
         }
-    for (int k = 0; k < 11; ++k) {
+    for (int k = 0; k < 15; ++k) {
         std::sort(out[k].begin(), out[k].end(), [](const Site& a, const Site& b) { return a.d < b.d; });
         std::vector<Site> kept;
         for (const Site& s : out[k]) {

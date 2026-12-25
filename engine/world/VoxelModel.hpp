@@ -34,7 +34,8 @@ public:
     VoxelModel withIcicles(MaterialId icicle, int length, float share, u64 seed) const;
 
     // Half resolution copy (used for coarser levels of detail).
-    VoxelModel downsample() const;
+    // A coarse voxel is filled from `keep` of its 8 cells on; 2 saves thin leaves (palm fronds, D-G42).
+    VoxelModel downsample(int keep = 3) const;
     size_t memoryBytes() const { return bricks_.size() * sizeof(Brick) + brickIdx_.size() * 4; }
     bool empty() const { return bricks_.empty(); }
 
