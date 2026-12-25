@@ -177,6 +177,9 @@ struct Motion {
     bool inHome = false;    // hidden in its home (mode Hidden)
     // Soaring (birds of prey): circling on a thermal around `circle` (level-0 voxels) at `circleAlt` m above ground.
     bool soaring = false;
+    // Hovering (kestrel, D-C39): over `circle` at `circleAlt` m for `hoverLeft` s more, then lower or on to the next spot.
+    bool hovering = false;
+    float hoverLeft = 0;
     dvec3 nest{0};          // wading birds with a nest site (stork, D-C36): on top of it
     bool hasNest = false;
     int ascent = 0;         // song flight (skylark): 0 none, 1 climbing, 2 hovering, 3 coming down

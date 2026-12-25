@@ -375,3 +375,13 @@ führt zum nächsten Baum); danach kostet jede Ameise nur eine Interpolation. Hi
 Last (eigener Modellteil, im Ruhezustand auf Größe null). Babys und Jungtiere sind kleine Arbeiterinnen und frisch geschlüpfte, helle Tiere,
 die auf dem Haufen bleiben. Ameisen spüren den Spieler durch den Boden (kein Sichtstrahl), Alarm lässt alle herausströmen und schneller laufen.
 Gezeichnet werden die winzigen Tiere nur bis `school.drawDistance`, der Haufen weiter.
+
+## D-C39 – Turmfalke: Rüttelflug als eigene Flugbahn, Jagd wie beim Bussard
+Der Turmfalke ist ein Vogel wie der Bussard; neu ist nur, wie er sucht. Statt in der Thermik zu kreisen, steht er im Rüttelflug an einer Stelle
+über offenem Boden: Eine Flug-Wanderung mit `hover` (Höhenfenster in m) wählt Platz um Platz im Heimrevier, über dem bis über die Schwebehöhe
+nichts Festes steht, fliegt hin und hängt dort einige Sekunden still in der Luft (schnelle flache Flügelschläge, Körper aufgerichtet, wenige
+Zentimeter Drift). Danach geht er mit einiger Wahrscheinlichkeit ein paar Meter tiefer und rüttelt erneut, sonst zieht er zum nächsten Platz,
+meist in der Nähe. Beute entdeckt er mit der vorhandenen Wahrnehmung aus der Luft; die Jagdaktion stößt wie beim Bussard aus dem Flug herab. Die
+Schwebe-Plätze brauchen keine geladenen Voxel unter der Schwebehöhe (Boden aus dem Generator), und laufende Flugabschnitte gehen auch über der
+geladenen Box weiter – vorher blieben Vögel dort in der Luft stehen. Steckt er beim Abflug in einer Krone, steigt er senkrecht über sie (wie
+der Storch, D-C36).
