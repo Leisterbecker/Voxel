@@ -686,10 +686,10 @@
       "name": "desert_sand", "rootTree": "", "label": "Sandwüste", "mapColor": "#e2c07c", "special": "climate", "akin": "badlands", "cliffSlope": 6.0,
       "//": "Duenenmeer (D-G43, worldgen.json dunes): blanker Sand mit Windrippeln, selten Grasbueschel und tote Baeume in den Gassen",
       "surface": "desert_sand", "subsurface": "desert_sand", "subsurfaceDepth": 7.0, "cliff": "desert_sand", "path": "desert_sand", "strata": ["sandstone_light", "sandstone_orange"], "strataThickness": 2.0,
-      "grass": { "density": 0.015, "maxHeight": 0.4, "tallShare": 0.2, "tallHeight": 0.7, "materials": ["savanna_blade_gold", "grass_blade_dry"] },
+      "grass": { "density": 0.007, "maxHeight": 0.4, "tallShare": 0.2, "tallHeight": 0.7, "materials": ["savanna_blade_gold", "grass_blade_dry"] },
       "vegetation": [
         { "layer": "large", "structure": "dead_tree", "density": 0.003, "cluster": 90, "clump": 0.9 },
-        { "layer": "small", "structure": "thornbush", "density": 0.004, "cluster": 60, "clump": 0.95 },
+        { "layer": "small", "structure": "thornbush", "density": 0.002, "cluster": 60, "clump": 0.95 },
         { "layer": "floor", "structure": "stones_small", "density": 0.001 }
       ]
     },

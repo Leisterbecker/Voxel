@@ -526,7 +526,7 @@
     { "name": "jungle_floor", "color": "#4c5a2c", "variation": 0.12, "tint": 0.2, "acoustic": "grass" },
     { "name": "jungle_earth", "color": "#5f4530", "variation": 0.12, "tint": 0.1, "acoustic": "dirt" },
     { "name": "jungle_litter", "color": "#6e5334", "variation": 0.16, "tint": 0.12, "acoustic": "dirt" },
-    { "name": "desert_sand", "color": "#bd9558", "variation": 0.05, "tint": 0.08, "acoustic": "sand" },
+    { "name": "desert_sand", "color": "#b8946f", "variation": 0.05, "tint": 0.08, "acoustic": "sand" },
     { "name": "desert_gravel", "color": "#94765a", "variation": 0.14, "tint": 0.12, "acoustic": "gravel" },
     { "name": "desert_varnish", "color": "#6d5545", "variation": 0.12, "tint": 0.1, "acoustic": "gravel" },
     { "name": "salt_crust", "color": "#ddd5c8", "variation": 0.06, "tint": 0.05, "acoustic": "gravel" },

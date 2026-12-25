@@ -284,9 +284,11 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Start an der Küste: 13 km bis zum Meer (seit D-G38), Mittelgebirge und Seen in der Nähe (D-G29)
 - [ ] Klimabiome mit eigener Vegetation (Wunsch des Nutzers)
   - [x] Krummholz, Tundra, Firn (D-G22)
-  - [ ] Steppe, Halbwüste, Wüste
+  - [x] Steppe, Stein- und Salzwüste, Dünenmeere mit Verwehungen (D-G43)
+  - [ ] Lebendige Wüste (Wunsch des Nutzers): Sandfahnen und Bodentreiben, Sandsturm, Wanderdünen
   - [x] Savanne, Mittelmeer, Palmenküsten und Oasen (D-G42)
-  - [ ] Tropenwald
+  - [x] Regenwald in Stockwerken, Nebelwald, Bambus (D-G43)
+  - [ ] Eigene Tiere der warmen Klimate
 - [ ] B Flussnetz über den Planeten, Fernfeld (Rendering)
   - [x] Wolken in der Höhe: von oben und innen (D-W21), Stau, Gipfelwolken und Föhn nach dem Gelände (D-W23)
   - [x] Talnebel: Nebelseen je Tal, Strahlungsnebel in der Simulation (D-W24)

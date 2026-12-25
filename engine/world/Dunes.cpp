@@ -85,8 +85,9 @@ float WorldGenerator::duneHeight(double x, double z, float sea) const {
     float h = d.ridge.y * ridge * sea * sea + d.dune.y * dune * std::sqrt(sea);
     // Wind ripples on the sand.
     const float P = d.ripple.x;
-    const float wave = std::sin(6.2832f * static_cast<float>(std::fmod((u + 2.0 * P * vnoise(x, z, 14.0f * P, 0xD0EA)) / P, 65536.0)));
-    h += d.ripple.y * (0.5f + 0.5f * wave) * smooth(0.05f, 0.3f, sea);
+    const float wave = std::sin(6.2832f * static_cast<float>(std::fmod((u + 2.6 * P * vnoise(x, z, 7.0f * P, 0xD0EA) + 0.5 * P * vnoise(x, z, 1.6f * P, 0xD0EB)) / P, 65536.0)));
+    const float where = vnoise(x, z, 24.0f * P, 0xD0EC) + 0.4f * vnoise(x, z, 5.0f * P, 0xD0ED); // only in patches
+    h += d.ripple.y * (0.5f + 0.5f * wave) * smooth(0.1f, 0.5f, where) * smooth(0.05f, 0.3f, sea);
     return h;
 }
 

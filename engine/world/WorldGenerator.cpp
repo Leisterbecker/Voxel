@@ -2164,7 +2164,7 @@ void WorldGenerator::surroundPoi(Poi& p, const PoiDef& d, i64 cellX, i64 cellZ, 
                 pl.structure = ap.structure;
                 pl.variant = static_cast<int>(rng.next() % s.variants.size());
                 pl.rotation = rng.rangeInt(0, 3);
-                pl.moss = p.members[0].moss;
+                pl.moss = p.members[0].moss, pl.dry = p.members[0].dry;
                 pl.anchor = i64vec3(static_cast<i64>(x), static_cast<i64>(std::ceil(h - 0.5f)) - s.sink, static_cast<i64>(z));
                 p.apron.push_back(pl);
                 p.extent = std::max(p.extent, static_cast<float>(glm::length(dvec2(x - p.center.x, z - p.center.z)) + s.radiusMeters / voxelSize_));
@@ -2748,6 +2748,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 const i64 ay = s.onWater ? static_cast<i64>(std::ceil(waterTop - 0.5f))
                                          : static_cast<i64>(std::ceil(ground - 0.5f)) - s.sink;
                 p.anchor = i64vec3(static_cast<i64>(x), ay, static_cast<i64>(z));
+                p.dry = s.localRock && dunes_.enabled && sandDrift(c.biome, 0, 0) > 0.0f; // bare rock in the desert
                 if (mossOn_ != AIR) {
                     if (!haveSite) si = site(raw, c, x, z), haveSite = true;
                     p.moss = mossStrength(si);
