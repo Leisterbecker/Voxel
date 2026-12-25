@@ -232,7 +232,7 @@ eigene Körper) bleiben mittig; Schritte an den Füßen kommen damit von unten.
 ./build/voxelgame --settings small.json --audio-test 10 --pos 640,40,720 --move 0,0,1 --gait run --jump-every 2.5
 # Wetter: --weather clear|rain|storm|snow|… wie im Spiel; --exec "set weather.<feld> <wert>" setzt Felder
 # Schneetreiben am Grat (Westwind) bzw. im Lee (ohne windDir):
-./build/voxelgame --settings small.json --audio-test 12 --pos -5950,1060,16480 --weather snow \
+./build/voxelgame --settings small.json --audio-test 12 --pos -5950,3000,16480 --weather snow \
     --exec "set weather.windSpeed 15; set weather.windDir 270" --audio-out drift.wav
 ./build/voxelgame --settings small.json --audio-test 25 --pos 842,80,335 --weather storm --audio-out storm.wav
 ./build/voxelgame --settings small.json --audio-test 6 --pos 283,80,-316 --weather storm   # Seeufer: Brandung
