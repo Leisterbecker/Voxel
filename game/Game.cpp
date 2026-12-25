@@ -267,6 +267,9 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         if (wj.contains("waves")) waves_.params.load(wj.at("waves"));
         if (wj.contains("afterRain")) afterRain_.params.load(wj.at("afterRain"));
         if (wj.contains("heat")) heat_.params.load(wj.at("heat"));
+        if (wj.contains("sandstorm")) sandStorm_.params.load(wj.at("sandstorm"));
+        weather_.setSandStorm(&sandStorm_);
+        sky_.sandStorm = &sandStorm_;
         if (wj.contains("mountainClouds")) mountainClouds_.params.load(wj.at("mountainClouds"));
         // Weather simulation (D-W9): the game's default source; scripts and screenshots keep the day schedule
         // (stable regression images) unless --weather sim asks for it.
@@ -1546,6 +1549,17 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
     sky_.heat.haze = heat_.haze();
     sky_.heat.devil = heat_.devil();
     if (heat_.shimmer() > 0.0f) sky_.heat.eyeHeight = static_cast<float>(eye.y) + 1.6f - gen->climateAt(p.x / vs, p.y / vs).height * voxelSize_;
+
+    // Sandstorms (D-W42).
+    SandStorm::Place desert;
+    desert.hour = hour_;
+    desert.temperature = placeAir_.temperature;
+    if (const WeatherSim* sim = weather_.simulation(); sim && sim->loaded()) {
+        desert.meanTemperature = sim->climate().meanTemp;
+        desert.precipitation = sim->climate().precipitation;
+    }
+    desert.simulated = weather_.source() == WeatherController::Source::Simulation;
+    sandStorm_.update(dt, dt / 60.0f * (timeRuns_ ? timeSpeed_ : 1.0f), w, desert, p, [this](dvec2 xz) { return dustSoil(xz); });
 }
 
 // Loose soil a dust devil can pick up: sand and bare, stony ground always, meadows once a drought has parched them.

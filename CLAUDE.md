@@ -86,7 +86,8 @@ scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (over
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, farfield, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
                  trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, portalscene.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl, farfield.glsl,
-                 seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl, afterrain.glsl, waves.glsl, nightsky.glsl
+                 seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl, afterrain.glsl, waves.glsl, nightsky.glsl,
+                 sandstorm.glsl, sandwall.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -363,6 +364,10 @@ assets/          JSON-Daten (siehe README)
   Kalender (8 Tage; in Skripten fest), Sternschnuppen und Ströme, Sternenlicht am Boden. `night [meteor [hold]]`, `sky.moonPhase` (−1 = Kalender),
   `sky.milkyWay|starlight|meteors`. Test: `--pos 14900,5,9000 --look 180,14 --hour 23.5 --fly`, `sky.moonPhase 0`, `weather.windSpeed 0.1`,
   `render.lanternAuto 0`.
+* Sandstürme (D-W42, `engine/world/SandStorm.*`, `shaders/sandstorm.glsl` = Medium, `sandwall.glsl` = Bild, `weather.json` → `sandstorm`): nur in
+  trockenen, warmen Gegenden (Niederschlag / Trockengrenze < 0,85) mit losem Boden; Staubwand zieht mit dem Wind heran, `cloudShadow` und `skyColor`
+  enthalten ihren Schatten und ihr Licht, `WeatherController::setSandStorm` den Sturmwind. `sandstorm [m [hold]] | end`, `sandstorm.strength|perDay|drift`.
+  Test: `--pos 44000,311.6,418000 --look 160,8 --hour 10`, `set weather.windDir 340`, `sandstorm 1800 hold` (Wand), `-900 hold` (mittendrin), `-5000 hold` (danach).
 * Interaktion (D-W8): Körper am Boden (`CharacterBody`) drücken Pflanzen weg; Karte `interaction.comp` (Binding 26),
   Leser `interactionAt(worldM)` → xy Auslenkung (m), z niedergetreten; in Debug-Ansicht 8 grün/weiß.
 * Wettersimulation (D-W9, `engine/world/WeatherSim.*`, `weather.json` → `simulation`): Jahreszeiten, Wetterlagen,

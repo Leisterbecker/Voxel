@@ -233,6 +233,7 @@ private:
     AfterRain afterRain_; // dripping crowns, drying ground, steam (D-W39)
     Heat heat_; // shimmer, haze and dust devils on hot days (D-W38)
     Heat::Soil dustSoil(dvec2 xz) const;
+    SandStorm sandStorm_; // in dry country (D-W42)
     PlaceMood placeMood_; // mist, haze, dew and fireflies by the place (D-W32)
     PlaceMood::Air placeAir_;
     std::vector<PlaceMood::Fly> flies_;
