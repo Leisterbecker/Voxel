@@ -165,7 +165,7 @@ void main() {
     FarHit h;
     if (v.hit) {
         h.t = v.t * vs;
-        col = mirrorShade(v, start / vs + rd * v.t, cloudShadow((start / vs + rd * v.t + vec3(U.origin.xyz)) * vs));
+        col = mirrorShade(v, start / vs + rd * v.t, cloudShadow((start / vs + rd * v.t + vec3(U.origin.xyz)) * vs) * landShadow(start / vs + rd * v.t, U.sunDir.xyz));
     } else {
         if (rd.y > 0.0 && ro.y + rd.y * from > U.farInfo.y) return;
         vec3 at = start, dir = rd;

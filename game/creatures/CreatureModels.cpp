@@ -1503,6 +1503,67 @@ void buildBuzzard(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, 
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Common kestrel (Falco tinnunculus, D-C39): a slim falcon a little smaller than a pigeon in body, long narrow pointed
+// wings and a long tail, robin layout (buildBirdShape). Male with blue-grey head and tail (black band before the pale
+// tip), rufous back with small black spots, buff breast with dark streaks; female rufous brown barred all over, tail
+// barred too. Both with a dark moustache stripe, yellow cere, eye ring and feet, black wing tips. Juveniles like the
+// female, more streaked; chicks white down.
+// ---------------------------------------------------------------------------------------------------------------
+void buildKestrel(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    const bool grey = male && !young && !juv;
+    const auto& a = sp.appearance;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * (male ? 0.95f : 1.04f) * sp.ageScale(age);
+    Palette& pal = d.m.palette;
+    const vec3 downC = pickColor(a, "down", rng, 0.03f, "#e8e4dc");
+    const u16 rufous = pal.add(young ? downC : pickColor(a, "rufous", rng, 0.05f), 0.08f);
+    const u16 spot = pal.add(pickColor(a, "spot", rng, 0.05f), 0.06f);
+    const u16 buff = pal.add(young ? downC * 0.95f : pickColor(a, "buff", rng, 0.04f), 0.06f);
+    const u16 greyC = pal.add(young ? downC : grey ? pickColor(a, "grey", rng, 0.04f) : pickColor(a, "rufous", rng, 0.05f) * 0.9f, 0.06f);
+    const u16 tip = pal.add(pickColor(a, "tip", rng, 0.04f), 0.05f);
+    const u16 yellow = pal.add(pickColor(a, "yellow", rng, 0.04f), 0.04f);
+    const u64 fs = hashCombine(seed, 177);
+    BirdShape b;
+    b.k = 2.3f;
+    b.bodyR = vec3(0.029f, 0.031f, 0.05f);
+    b.headSize = young ? 1.25f : juv ? 1.06f : 1.0f;
+    b.wingLen = young ? 0.6f : 1.35f;
+    b.tailLen = young ? 0.5f : juv ? 1.25f : 1.45f;
+    b.tailWidth = 0.9f;
+    b.beakLen = 0.55f;
+    b.beakThick = 1.1f;
+    b.beakHook = 1.0f;
+    b.beak = pal.add(pickColor(a, "beak", rng, 0.03f), 0.03f);
+    b.eye = pal.add(pickColor(a, "eye", rng, 0.03f), 0.02f);
+    b.legs = yellow;
+    auto dots = [&](vec3 q, float f, float t, u16 base) -> u16 { return !young && valueNoise3(q * f, fs) > t ? spot : base; };
+    b.body = [&](vec3 q) -> u16 {
+        if (q.y < -0.004f) return dots(q, 1200.0f, juv || !male ? 0.45f : 0.55f, buff); // streaked breast
+        return dots(q, 1000.0f, grey ? 0.55f : 0.4f, rufous);                         // spotted (male) or barred back
+    };
+    b.head = [&](vec3 q) -> u16 {
+        if (q.z < -0.028f && q.y < 0.02f && q.y > 0.012f) return yellow;                    // cere
+        if (!young && q.y < 0.012f && q.y > 0.0f && std::abs(q.x) > 0.012f && q.z < -0.012f) return spot; // moustache
+        if (q.y < 0.004f) return buff;
+        return grey ? greyC : dots(q, 1400.0f, 0.5f, rufous);
+    };
+    b.wing = [&](vec3 q) -> u16 {
+        if (std::abs(q.x) > 0.075f) return young ? rufous : tip;             // black wing tips
+        if (q.y < 0.0f) return dots(q, 1500.0f, 0.55f, buff);                 // pale underwing
+        return dots(q, 1000.0f, grey ? 0.5f : 0.35f, rufous);
+    };
+    b.tail = [&](vec3 q) -> u16 {
+        if (young) return rufous;
+        const float u = q.z;                                                  // tip is at the largest z
+        if (grey) return u > 0.075f ? buff : u > 0.062f ? tip : greyC;        // grey with a black band before the pale tip
+        return std::fmod(q.z * 220.0f, 1.0f) < 0.3f ? tip : u > 0.075f ? buff : rufous; // barred
+    };
+    buildBirdShape(d, sp, s, b);
+    d.m.label = male ? "Maennchen" : "Weibchen";
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Mallard (Anas platyrhynchos): boat-shaped body, upright neck, broad flat bill, short legs set far back. Drake with
 // bottle-green head, white collar, chestnut breast, grey flanks and black rump; duck mottled brown with a dark eye
 // stripe; both with the blue, white-edged wing patch. Ducklings yellow below, dark brown above. Bird parts and poses.
@@ -3621,6 +3682,7 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
         else if (sp.body == "jay") buildJay(d, sp, rng, male, age, vs);
         else if (sp.body == "woodpecker") buildWoodpecker(d, sp, rng, male, age, vs);
         else if (sp.body == "buzzard") buildBuzzard(d, sp, rng, male, age, vs);
+        else if (sp.body == "kestrel") buildKestrel(d, sp, rng, male, age, vs);
         else if (sp.body == "duck") buildDuck(d, sp, rng, male, age, vs);
         else if (sp.body == "heron") buildHeron(d, sp, rng, male, age, vs);
         else if (sp.body == "otter") buildOtter(d, sp, rng, male, age, vs);
@@ -4692,7 +4754,7 @@ void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& 
     std::vector<PartPose> p(m.parts.size());
     if (!m.prop.empty()) {} // lodge, stump, remains: no animal, no pose
     else if (sp.body == "deer" || sp.body == "red_deer" || sp.body == "boar" || sp.body == "fox" || sp.body == "wolf" || sp.body == "lynx" || sp.body == "badger") poseDeer(m, an, p);
-    else if (sp.body == "bird" || sp.body == "owl" || sp.body == "jay" || sp.body == "woodpecker" || sp.body == "buzzard" || sp.body == "duck" || sp.body == "crow" || sp.body == "cuckoo" || sp.body == "lark") {
+    else if (sp.body == "bird" || sp.body == "owl" || sp.body == "jay" || sp.body == "woodpecker" || sp.body == "buzzard" || sp.body == "kestrel" || sp.body == "duck" || sp.body == "crow" || sp.body == "cuckoo" || sp.body == "lark") {
         poseBird(m, an, p);
         if (const int c = m.find("crest"); c >= 0 && (an.pose == PoseKind::Call || an.pose == PoseKind::Alert)) p[c].r = rx(0.6f); // crest raised
         if (sp.body == "owl" && an.pose != PoseKind::Fly) {

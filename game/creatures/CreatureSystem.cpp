@@ -1274,6 +1274,7 @@ void CreatureSystem::animate(entt::registry& reg, const CreatureContext& ctx, en
     an.speed = m.speed;
     const float h = std::max(model(c).height, 0.02f);
     if (pose == PoseKind::Fly && m.soaring && !m.moving) an.phase = 0.0f; // gliding: wings spread and still
+    else if (pose == PoseKind::Fly && m.hovering) an.phase += dt * 2 * PI * 9.0f; // Rüttelflug: fast shallow beats (D-C39)
     else if (pose == PoseKind::Fly) an.phase += dt * 2 * PI * (sp.wingBeat > 0 ? sp.wingBeat : 13.0f);
     else if (pose == PoseKind::Swim) an.phase += dt * 2 * PI * 1.6f;
     else if (pose == PoseKind::Climb) an.phase += dt * 2 * PI * 4.0f;

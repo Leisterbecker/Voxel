@@ -225,6 +225,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         renderer_.windSwayLean = ws->value("lean", renderer_.windSwayLean);
         renderer_.windSwayFlutter = ws->value("flutter", renderer_.windSwayFlutter);
     }
+    renderer_.farShadows = rs.value("farShadows", renderer_.farShadows);
     if (const auto wf = rs.find("waterFx"); wf != rs.end() && wf->is_object()) {
         renderer_.fallSpeed = wf->value("fallSpeed", renderer_.fallSpeed);
         renderer_.foamRate = wf->value("foamRate", renderer_.foamRate);
