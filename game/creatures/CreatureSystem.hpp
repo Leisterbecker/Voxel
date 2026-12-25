@@ -167,6 +167,8 @@ public:
     int songFlights() const { return songFlights_; }   // song flights begun / landed again, highest climb (m) (D-C36)
     int songLandings() const { return songLandings_; }
     float songTop() const { return songTop_; }
+    int hoverSpots() const { return hoverSpots_; }       // kestrel: hovering spots reached (D-C39)
+    int hoverDrops() const { return hoverDrops_; }       // kestrel: steps down while hovering
     int nestVisits() const { return nestVisits_; }     // stork arrivals on the nest (D-C36)
     int antLoads() const { return antLoads_; }         // loads carried into anthills (D-C38)
     int seaLeaps() const { return seaLeaps_; }
@@ -232,6 +234,7 @@ private:
     void actBird(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
     void actWader(entt::registry& reg, const CreatureContext& ctx, entt::entity e); // herons: lurking in the shallows, stabbing
     void soar(entt::registry& reg, const CreatureContext& ctx, entt::entity e);     // circling on a thermal (buzzard, stork)
+    void hoverFlight(entt::registry& reg, const CreatureContext& ctx, entt::entity e); // Rüttelflug over the field (kestrel, D-C39)
     void songFlight(entt::registry& reg, const CreatureContext& ctx, entt::entity e); // climbing, hovering, singing (skylark)
     void actSwimmer(entt::registry& reg, const CreatureContext& ctx, entt::entity e); // beaver: cruising, gnawing, diving
     void actFish(entt::registry& reg, const CreatureContext& ctx, entt::entity e);    // a school (D-C25)
@@ -355,6 +358,7 @@ private:
     int packKills_ = 0, brokeFree_ = 0;       // pack kills, big prey that broke free (D-C29)
     int songFlights_ = 0, songLandings_ = 0, nestVisits_ = 0; // D-C36
     float songTop_ = 0.0f;
+    int hoverSpots_ = 0, hoverDrops_ = 0;     // D-C39
     int breaths_ = 0, seaLeaps_ = 0;          // surfacings and leaps of whales and dolphins (D-C30)
     // Open water (ducks) or nest (herons) of the group spawned last: families share it instead of searching once per chick.
     u64 waterGroup_ = 0;
