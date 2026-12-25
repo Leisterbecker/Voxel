@@ -171,6 +171,10 @@ public:
     int hoverDrops() const { return hoverDrops_; }       // kestrel: steps down while hovering
     int nestVisits() const { return nestVisits_; }     // stork arrivals on the nest (D-C36)
     int antLoads() const { return antLoads_; }         // loads carried into anthills (D-C38)
+    int moleHills() const { return moleHills_; }       // molehills pushed up to full size (D-C40)
+    int molePushes() const { return molePushes_; }     // pushes, of them shown with snout and paws
+    int moleShows() const { return moleShows_; }
+    int moleWalks() const { return moleWalks_; }       // moles that came up to walk above ground
     int seaLeaps() const { return seaLeaps_; }
     // Roaming packs (D-C37): the packs known around the player, for tests and the console.
     struct Pack {
@@ -240,6 +244,12 @@ private:
     void actFish(entt::registry& reg, const CreatureContext& ctx, entt::entity e);    // a school (D-C25)
     void actSwarm(entt::registry& reg, const CreatureContext& ctx, entt::entity e);   // bats, fireflies (D-C26)
     void actAnts(entt::registry& reg, const CreatureContext& ctx, entt::entity e);    // ants on mound and roads (D-C38)
+    // Moles (D-C40): true while the mole is handled under the ground (walkers then return), false when it walks above.
+    bool actMole(entt::registry& reg, const CreatureContext& ctx, entt::entity e);
+    bool moleSoil(const CreatureContext& ctx, dvec3 p, double& groundY) const; // diggable soil under grass and litter
+    bool moleHillFree(const Mole& mo, dvec3 p, double minM) const;
+    void seedMoleHills(const CreatureContext& ctx, const Creature& c, Mole& mo) const; // the older hills of its range
+    int moleHillModel(int species, u64 h, bool old) const;
     // Water a fish can be in (D-C25): liquid (not the frozen top), or a plant standing in water; the column through p.
     bool fishWater(const CreatureContext& ctx, i64vec3 v) const;
     bool fishColumn(const CreatureContext& ctx, dvec3 p, double& surface, double& bottom) const;
@@ -351,6 +361,9 @@ private:
     int fishTaken_ = 0;  // fish caught out of schools (D-C25)
     int flowerVisits_ = 0, nestReturns_ = 0; // flower visitors (D-C27)
     int antLoads_ = 0;                        // ants (D-C38)
+    int moleHills_ = 0, molePushes_ = 0, moleShows_ = 0, moleWalks_ = 0; // moles (D-C40)
+    std::vector<bool> moleSoil_;              // by material id (D-C40)
+    std::vector<std::pair<int, MoleHill>> leftHills_; // hills of moles that were caught: they stay (species, hill)
     u64 moundGroup_ = 0;                      // anthill of the group spawned last: its brood lives on the same mound
     dvec3 groupMound_{0};
     vec2 groupHill_{0}; // radius, height of a worldgen anthill (0: the prop)

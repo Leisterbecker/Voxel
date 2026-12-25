@@ -64,6 +64,7 @@ CreatureSystem::CreatureSystem(const nlohmann::json& config, const MaterialRegis
     foliage_.assign(materials.count(), false);
     flower_.assign(materials.count(), false);
     anthill_.assign(materials.count(), false);
+    moleSoil_.assign(materials.count(), false);
     for (size_t m = 0; m < materials.count(); ++m) {
         const std::string& name = materials.get(static_cast<MaterialId>(m)).name;
         for (const auto& p : cfg_.trunkPatterns)
@@ -74,6 +75,8 @@ CreatureSystem::CreatureSystem(const nlohmann::json& config, const MaterialRegis
             if (matchPattern(p, name)) flower_[m] = true;
         for (const auto& p : cfg_.anthillPatterns)
             if (matchPattern(p, name)) anthill_[m] = true;
+        for (const auto& p : cfg_.moleSoilPatterns)
+            if (matchPattern(p, name)) moleSoil_[m] = true;
     }
     homeNear_.assign(cfg_.species.size(), std::vector<bool>(materials.count(), false));
     for (size_t si = 0; si < cfg_.species.size(); ++si)
@@ -211,7 +214,11 @@ void CreatureSystem::update(entt::registry& reg, const CreatureContext& frame) {
         }
     }
     for (entt::entity e : caught_)
-        if (reg.valid(e)) reg.destroy(e);
+        if (reg.valid(e)) {
+            if (const auto* mo = reg.try_get<Mole>(e)) // its hills stay where they are (D-C40)
+                for (const MoleHill& h : mo->hills) leftHills_.emplace_back(reg.get<Creature>(e).species, h);
+            reg.destroy(e);
+        }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -235,6 +242,7 @@ void CreatureSystem::updatePopulation(entt::registry& reg, const CreatureContext
         if (d > ps.despawnRadius || (small > 0 && d > small * 1.4f + ps.cellSize)) far.push_back(e);
     }
     for (entt::entity e : far) reg.destroy(e);
+    std::erase_if(leftHills_, [&](const auto& h) { return glm::length(dvec2(h.second.pos.x, h.second.pos.z) * toM - pm) > ps.despawnRadius; });
 
     // Cells to fill: rebuilt when the player enters a new cell (nearest first).
     if (center != lastCenter_) {
@@ -564,6 +572,13 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
     per.senseIn = hashToFloat(hashCombine(seed, 6)) / cfg_.population.senseHz;
     auto& m = reg.emplace<Motion>(e);
     m.lastPos = pos;
+    if (sp.mole.has) { // a mole (D-C40): starts in its tunnels at the home point
+        auto& mo = reg.emplace<Mole>(e);
+        mo.tunnel = pos;
+        mo.heading = tr.yaw;
+        mo.toNext = 0.5f + hashToFloat(hashCombine(seed, 0x301E)) * 1.5f;
+        m.mode = Motion::Mode::Hidden;
+    }
     if (liquid && !sp.wades) m.mode = Motion::Mode::Water;
     if (inTree) m.mode = Motion::Mode::Perch;
     if (topNest && groupInTree_) {
@@ -1117,7 +1132,8 @@ void CreatureSystem::think(entt::registry& reg, const CreatureContext& ctx, entt
         if (a.type == ActionType::Wallow) ok = m.hasMud && sp.locomotor == Locomotor::Walker;
         if (a.type == ActionType::Follow) ok = b.leader != entt::null && reg.valid(b.leader) && b.leader != e;
         if (a.water && (sp.locomotor == Locomotor::Hopper || sp.swims) && a.type != ActionType::Flee) ok = m.hasWater || m.mode == Motion::Mode::Water;
-        if (c.age < a.minAge) ok = false;
+        if (c.age < a.minAge || c.age > a.maxAge) ok = false;
+        if (a.type == ActionType::Dig) ok = ok && sp.mole.has;
         float s = ok ? a.weight : 0.0f;
         for (const auto& [in, curve] : a.considerations) {
             if (s <= 0.0f) break;
@@ -1240,6 +1256,7 @@ void CreatureSystem::animate(entt::registry& reg, const CreatureContext& ctx, en
         break;
     default:
         if (m.curled) pose = PoseKind::Curl;
+        else if (m.digging) pose = PoseKind::Dig; // mole on its hill (D-C40)
         else if (m.sparring) pose = PoseKind::Spar;
         else if (m.strike > 0) pose = PoseKind::Jump; // stab with the beak (heron)
         else if (m.sliding) pose = PoseKind::Wallow;
@@ -1617,6 +1634,22 @@ void CreatureSystem::renderInstances(entt::registry& reg, dvec3 camera, double m
         vi.id = 0x80000000u | static_cast<u32>((h ^ 0x5707) & 0x7FFFFFFFu);
         out.push_back(vi);
     }
+    // Molehills (D-C40): every hill of every mole, growing ones smaller; those of caught moles stay.
+    auto hill = [&](int species, const MoleHill& h) {
+        if (h.grown <= 0.0f || h.model < 0 || glm::length(h.pos - camera) * voxelSize_ > maxDistance) return;
+        const int mi = renderVariant(species, h.model);
+        if (mi != h.model) return;
+        VoxelInstance vi;
+        vi.model = static_cast<u32>(partIds_[species][mi][0]);
+        vi.pos = h.pos;
+        vi.rot = glm::angleAxis(h.yaw, vec3(0, 1, 0));
+        vi.scale = models_[species][mi].voxel / voxelSize_ * moleHillScale(h.grown);
+        vi.id = 0x80000000u | static_cast<u32>(hashCombine(static_cast<u64>(static_cast<i64>(h.pos.x * 8.0)) * 73856093ull, static_cast<u64>(static_cast<i64>(h.pos.z * 8.0)) ^ 0x301E) & 0x7FFFFFFFu);
+        out.push_back(vi);
+    };
+    for (auto [e, c, mo] : reg.view<Creature, Mole>().each())
+        for (const MoleHill& h : mo.hills) hill(c.species, h);
+    for (const auto& [species, h] : leftHills_) hill(species, h);
 }
 
 } // namespace game::creatures

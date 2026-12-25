@@ -212,7 +212,7 @@ int writeCreatureCatalog(const std::filesystem::path& dir, const std::string& fi
         }
 
         // Things at the home (lodge and stumps have their own voxel sizes: one sheet per kind).
-        for (const char* kind : {"lodge", "stump", "remains", "nest", "anthill"}) {
+        for (const char* kind : {"lodge", "stump", "remains", "nest", "anthill", "molehill"}) {
             std::vector<CatalogTile> sheet;
             float voxel = sp.modelVoxel;
             size_t k = 0;
@@ -244,6 +244,7 @@ int writeCreatureCatalog(const std::filesystem::path& dir, const std::string& fi
         if (sp.body == "deer" || sp.body == "boar" || sp.body == "fox" || sp.body == "wolf" || sp.body == "lynx") kinds.push_back(PoseKind::Jump);
         if (sp.mudDistance > 0) kinds.push_back(PoseKind::Wallow);
         if (sp.body == "hedgehog") kinds.push_back(PoseKind::Curl);
+        if (sp.mole.has) kinds.push_back(PoseKind::Dig);
         if (std::any_of(sp.actions.begin(), sp.actions.end(), [](const ActionDef& a) { return a.type == ActionType::Spar; })) kinds.push_back(PoseKind::Spar);
         std::vector<const CreatureModel*> subjects;
         for (int sx = 0; sx < static_cast<int>(sp.sexes.size()); ++sx)
