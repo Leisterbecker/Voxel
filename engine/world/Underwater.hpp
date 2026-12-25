@@ -142,6 +142,31 @@ struct UnderwaterDef {
         float atollWall = 1.5f, atollBack = 0.4f;
     };
     Reefs reefs;
+    // Blue holes (D-U18, UnderwaterHoles.cpp): round shafts in shallow warm sea floors, at most one per cell. Rim, funnel,
+    // vertical wall and floor are a height field; the caves area adds the hollows below. Voxels unless noted.
+    struct BlueHoles {
+        bool enabled = false;
+        double cell = 40000.0;
+        float chance = 0.5f;
+        int tries = 6;                          // hashed candidates per cell, the first that fits wins
+        vec2 temperature{22.0f, 24.0f};         // deg C: holes fade in between
+        vec2 bed{20.0f, 250.0f};                // shaped bed depth at the center (lagoons, reef flats, shallow banks)
+        vec2 radius{150.0f, 1500.0f};
+        float radiusPow = 2.0f;                 // > 1: small holes are more common
+        vec2 depth{600.0f, 2000.0f};            // floor below sea level
+        float minShaft = 0.6f;                  // the shaft is at least this times its diameter deep
+        float ringMax = 400.0f;                 // around the hole (1.5 radii) the bed must be sea no deeper than this
+        float funnel = 0.1f, funnelDrop = 50.0f; // funnel inside the outline (share of the radius) and its drop
+        float lip = 12.0f, lipWidth = 0.15f;    // raised rim outside the outline
+        float lobes = 0.12f;                    // outline swings in and out by this share of the radius
+        float rough = 5.0f, roughScale = 25.0f; // ragged wall
+        float floorRough = 15.0f;
+        float mound = 0.15f, moundRadius = 0.6f; // debris mound: share of the shaft depth, share of the radius
+        float inner = 0.5f;                     // the hole's character starts this far into the funnel
+        int character = -1;                     // sea character of the shaft
+        float reach = 0.0f;                     // largest distance from a center that a hole changes (computed)
+    };
+    BlueHoles blueHoles;
     // Result of WorldGenerator::reefSite: what a reef system makes of a column of the warm sea.
     struct ReefSite {
         float target = 1e30f;                   // voxels below the surface the bed is raised to (1e30 = nothing)

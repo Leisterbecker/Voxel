@@ -2842,6 +2842,16 @@
     "patches": [ { "material": "deep_ooze_light", "depth": [0, 99999], "share": 0.15, "scale": 25 } ],
     "steep": 1.0,
     "steepMaterial": "sea_rock_dark"
+   },
+   {
+    "//": "Blaues Loch (D-U18): nie per Zufall gewählt (weight 0), nur im Schacht eines blauen Lochs (blueHoles). Oben Riffschutt, darunter feiner dunkler Schlamm am Grund, kein Leben in der Tiefe.",
+    "name": "blaues_loch",
+    "label": "Blaues Loch",
+    "weight": 0,
+    "bands": [ { "depth": 15, "top": "coral_rubble", "alt": "reef_rock_dark", "mix": 0.35, "sub": "reef_rock" },
+               { "depth": 99999, "top": "sea_mud_dark", "alt": "limestone_dark", "mix": 0.1, "sub": "sea_mud" } ],
+    "steep": 1.0,
+    "steepMaterial": "limestone_grey"
    }
   ],
   "temperatureWithoutPlanet": 10,
@@ -2874,6 +2884,31 @@
    "lagoonCharacter": "lagune",
    "barrier": { "share": 0.6, "regionScale": 150000, "km": [2.5, 9], "scale": 30000, "wiggleKm": 0.6, "wiggleScale": 4000, "width": 250, "wallSlope": 1.2, "backSlope": 0.15, "maxBase": [35, 70], "passScale": 2500, "passShare": 0.18 },
    "atolls": { "share": 0.6, "scale": 60000, "rise": 800, "width": 350, "lagoonDepth": [25, 50], "wall": 1.0, "back": 0.4 }
+  },
+  "blueHoles": {
+   "//": "Blaue Löcher (D-U18): runde Schächte im flachen Grund warmer Meere (Lagunen, Riffdächer, Bänke). Je Zelle von cell m höchstens eines (Anteil chance, tries Versuchspunkte); der Grund am Mittelpunkt muss bed m tief sein, ringsum (1,5 Radien) Meer bis ringMax m. radius m (radiusPow > 1: kleine häufiger), Boden depth m unter dem Spiegel, Schacht mindestens minShaft × Durchmesser tief. Rand: Wulst lip m hoch, lipWidth Anteil des Radius breit; Trichter funnel Anteil des Radius, funnelDrop m tief; dann senkrechte Wand. Umriss schwingt um lobes, Wand rau um rough m (roughScale m). Boden: floorRough m Unebenheit, Schutthügel mound Anteil der Schachttiefe auf moundRadius Anteil des Radius. character gilt im Schacht. Hohlräume unter der Kante (Glocke, Gänge, Tropfsteine) baut caves über blueHolesNear.",
+   "character": "blaues_loch",
+   "cell": 4000,
+   "chance": 0.3,
+   "tries": 6,
+   "temperature": [22, 24],
+   "bed": [2, 25],
+   "radius": [15, 150],
+   "radiusPow": 2.0,
+   "depth": [60, 200],
+   "minShaft": 0.6,
+   "ringMax": 40,
+   "funnel": 0.1,
+   "funnelDrop": 5,
+   "lip": 1.2,
+   "lipWidth": 0.15,
+   "lobes": 0.12,
+   "rough": 0.5,
+   "roughScale": 2.5,
+   "floorRough": 1.5,
+   "mound": 0.15,
+   "moundRadius": 0.6,
+   "inner": 0.5
   },
   "seamounts": {
    "//": "Feinform der Seeberge (D-U15) auf den untermeerischen Gipfeln der Planetenkarte: wo die Planetenhöhe über jedem Punkt eines Rings (ringKm) liegt, um rise m (Maske 0..1). depth = Feinform ab dieser Grundtiefe (m, eingeblendet). gullies = Erosionsrinnen vom Gipfel abwärts (cut m tief, spacing, width m, stretch, floor wie bei den Canyons). cones = Nebenkegel in Zellen (cell m, chance), radius/height m, craters = Anteil mit Krater, craterDepth = Kratertiefe als Anteil der Höhe. guyots = Anteil (Flecken von scale m) mit abgetragenem flachem Gipfel in depth m, Kante edge m. rough = raue Lava (m, Maßstab roughScale m). Nicht in Inselnähe (minCoastKm). summit (D-U17) = oberer Teil der Seeberge (rise m über dem höchsten Ringpunkt, Grundtiefe depth m) nimmt den Meeres-Charakter character; aprons = Schuttzungen am unteren Hang (height m, Lappen von scale m).",

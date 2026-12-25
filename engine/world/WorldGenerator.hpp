@@ -1029,6 +1029,28 @@ public:
     void underwaterShrinesNear(dvec3 center, double radius, std::vector<UnderwaterShrine>& out) const;
     std::optional<UnderwaterShrine> underwaterShrineByName(const std::string& name) const;
     void underwaterStonesNear(dvec3 center, double radius, std::vector<UnderwaterStone>& out) const;
+    // Blue holes (D-U18, UnderwaterHoles.cpp): round shafts in shallow warm sea floors. underwater forms the open shaft
+    // (rim, funnel, vertical wall, floor); the caves area builds the hollows below the rim from this list. Level-0 voxels;
+    // `center` = center of the mouth at the rim's bed height. Pure, cached per cell; the first question about a cell
+    // composes a few columns there (call from a job or a tool).
+    struct BlueHole {
+        u64 id = 0;
+        dvec3 center{0};
+        float radius = 0.0f;     // of the outline (it swings in and out by `blueHoles.lobes`)
+        float rimDepth = 0.0f;   // bed below sea level at the mouth
+        float floorDepth = 0.0f; // floor of the shaft below sea level (the debris mound rises from it)
+    };
+    void blueHolesNear(dvec2 center, double radius, std::vector<BlueHole>& out) const;
+private:
+    // Blue holes (UnderwaterHoles.cpp, D-U18).
+    void loadBlueHoles(const nlohmann::json& sea);
+    dvec2 blueHoleCandidate(i64 ci, i64 cj, int k) const;
+    const std::optional<BlueHole>& blueHoleCell(i64 ci, i64 cj) const;
+    float blueHoleDistance(const BlueHole& hole, double x, double z) const;
+    bool blueHoleNear(double x, double z, BlueHole& out, float& dist) const;
+    float blueHoleDepth(double x, double z, float depth) const; // new bed depth of a sea column
+    int blueHoleCharacter(double x, double z) const;            // sea character inside a shaft, -1 elsewhere
+public:
 
     // Portal shrines on land (D-G39, for D-P5) and the stones that lead to them, positions in level-0 voxels. Pure
     // functions of the seed. The first question about a place builds the hydrology around it (seconds): ask for far
@@ -1751,6 +1773,8 @@ private:
     mutable std::unordered_map<u64, std::unique_ptr<Mine>> mineCache_;
     mutable std::mutex shrineMutex_;
     mutable std::unordered_map<u64, std::unique_ptr<ShrineCell>> shrineCells_;                     // D-U9
+    mutable std::mutex blueHoleMutex_;
+    mutable std::unordered_map<u64, std::optional<BlueHole>> blueHoleCells_;                       // D-U18
     mutable std::unordered_map<u64, std::pair<bool, dvec2>> shrineCandidates_;
     mutable std::unordered_map<u64, std::unique_ptr<std::optional<std::pair<Placement, UnderwaterStone>>>> shrineChests_;
     // Cave entrance parameters (voxels unless noted).
