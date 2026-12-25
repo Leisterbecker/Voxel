@@ -35,7 +35,8 @@ double InstanceDemo::groundAt(double x, double z, double fromY) const {
     return hit ? static_cast<double>(hit->voxel.y + 1) : fromY - 20.0;
 }
 
-void InstanceDemo::start(dvec3 eye, float yaw, int count) {
+void InstanceDemo::start(dvec3 eye, float yaw, int count, std::optional<double> floor) {
+    floor_ = floor;
     if (!registered_) {
         // Model x = forward, y = up. Sizes in 0.1-m voxels: body 1.4 x 0.7 x 0.6 m, legs 0.9 m.
         const MaterialId fur = pick(materials_, "clay", "dirt");
@@ -66,7 +67,7 @@ void InstanceDemo::start(dvec3 eye, float yaw, int count) {
             const dvec3 tangent = dvec3(-std::sin(ang), 0.0, std::cos(ang)) * (w.speed > 0.0 ? 1.0 : -1.0);
             const float heading = static_cast<float>(std::atan2(-tangent.z, tangent.x)); // model x -> tangent
             const glm::quat yawQ = glm::angleAxis(heading, vec3(0, 1, 0));
-            const double ground = groundAt(pos.x, pos.z, w.center.y + 60.0 * u);
+            const double ground = floor_ ? *floor_ : groundAt(pos.x, pos.z, w.center.y + 60.0 * u);
             const double stride = time * std::abs(w.speed) * 9.0;
             const double bob = std::abs(std::sin(stride)) * 0.4 * u;
             const dvec3 body = dvec3(pos.x, ground + 12.0 * u + bob, pos.z);

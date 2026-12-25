@@ -550,12 +550,14 @@ void Game::registerCommands() {
 
     // Dynamic voxel instances (D-R3): test animals for the renderer.
     auto demo = std::make_shared<std::unique_ptr<InstanceDemo>>();
-    c.addCommand("instances", "instances [demo n | off]", "Dynamische Voxel-Instanzen: Test-Tiere vor der Kamera",
+    c.addCommand("instances", "instances [demo n [hoehe] | off]", "Dynamische Voxel-Instanzen: Test-Tiere vor der Kamera (auf der Welthoehe in m statt am Boden, z. B. ueber Wasser)",
                  [this, demo](const Args& a) {
                      if (a.size() > 1 && a[1] == "demo") {
                          if (!*demo) *demo = std::make_unique<InstanceDemo>(renderer_, *materials_, *world_, voxelSize_);
                          const auto& tr = registry_.get<Transform>(player_);
-                         (*demo)->start(tr.position, tr.yaw, a.size() > 2 ? std::stoi(a[2]) : 6);
+                         std::optional<double> floor;
+                         if (a.size() > 3) floor = std::stod(a[3]) / voxelSize_;
+                         (*demo)->start(tr.position, tr.yaw, a.size() > 2 ? std::stoi(a[2]) : 6, floor);
                      } else if (a.size() > 1 && a[1] == "off") {
                          if (*demo) (*demo)->stop();
                      }
