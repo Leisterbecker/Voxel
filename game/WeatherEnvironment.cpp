@@ -26,6 +26,14 @@ vox::audio::EnvironmentState environmentFromWeather(const vox::AtmosphereState& 
     e.temperature = w.temperature - w.lapseRate * (altitude - datum);
     e.wetness = w.wetness;
     e.snowCover = w.snowCover;
+    e.snowDepth = std::max(w.snowDepth, 0.0f);
+    e.hailCover = std::clamp(w.hailCover, 0.0f, 1.0f);
+    // Loose snow (D-W34, as Sky::update): some depth, dry and cold; the strength of the blowing snow comes from the sky.
+    auto smooth = [](float a, float b, float x) {
+        const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f);
+        return t * t * (3.0f - 2.0f * t);
+    };
+    e.snowLoose = smooth(0.02f, 0.08f, e.snowDepth) * smooth(0.5f, -2.0f, e.temperature);
     return e;
 }
 
@@ -33,6 +41,10 @@ vox::audio::EnvironmentState WeatherEnvironment::environmentAt(vox::dvec3 positi
     const float altitude = static_cast<float>(position.y) * voxelSize_;
     const vox::AtmosphereState& w = weather_.state();
     vox::audio::EnvironmentState e = environmentFromWeather(w, hour_, altitude, fogTop_, datum_);
+    if (sky_) {
+        e.snowLoose *= std::clamp(sky_->snowDriftStrength, 0.0f, 1.0f);
+        e.snowDriftWind = sky_->snowDriftWind();
+    }
     if (wind_) {
         // Local wind with its travelling gusts (same function as grass, leaves and particles on the GPU).
         e.localWind = wind_->at(position * static_cast<double>(voxelSize_));

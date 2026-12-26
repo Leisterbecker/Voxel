@@ -313,6 +313,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
 
     world_ = std::make_unique<World>(worldSettings_, *generator_, *materials_, *jobs_, gpuWorld_);
     map_ = std::make_unique<MapView>(vk_, renderer_, *jobs_, *generator_);
+    structureBrowser_ = std::make_unique<StructureBrowser>(*jobs_);
     // Personal settings only in interactive runs: scripts, scenes and screenshots stay reproducible (D-T8).
     userSettings_ = std::make_unique<UserSettings>(options.screenshot.empty() && options.exec.empty() &&
                                                    options.script.empty() && options.scene.empty());
@@ -320,6 +321,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     if (const nlohmann::json* j = userSettings_->section("ui")) {
         showUi_ = j->value("debugWindow", showUi_);
         profiler_.open = j->value("profiler", profiler_.open);
+        structureBrowser_->open = j->value("structures", structureBrowser_->open);
         inspector_.open = j->value("inspector", inspector_.open);
     }
     if (const nlohmann::json* j = userSettings_->section("console"); j && j->contains("history") && (*j)["history"].is_array())
@@ -367,7 +369,8 @@ Game::Game(const LaunchOptions& options) : options_(options) {
 
 void Game::storeUserSettings() {
     userSettings_->store("map", map_->settings());
-    userSettings_->store("ui", {{"debugWindow", showUi_}, {"profiler", profiler_.open}, {"inspector", inspector_.open}});
+    userSettings_->store("ui", {{"debugWindow", showUi_}, {"profiler", profiler_.open}, {"inspector", inspector_.open},
+                                {"structures", structureBrowser_->open}});
     const auto& h = console_->history();
     const size_t keep = std::min<size_t>(h.size(), 100);
     userSettings_->store("console", {{"history", std::vector<std::string>(h.end() - static_cast<std::ptrdiff_t>(keep), h.end())}});
@@ -956,7 +959,7 @@ void Game::initAudio() {
         audio_ = std::make_unique<audio::AudioSystem>(as, loadJson("sounds.json"), *materials_, voxelSize_,
                                                       !options_.audioOut.empty(), out);
         audio::addWorldSoundCauses(*audio_);
-        weatherEnvironment_.setWindField(&sky_.wind());
+        weatherEnvironment_.setSky(&sky_);
         audio_->setEnvironmentProvider(&weatherEnvironment_);
         playerAudio_ = std::make_unique<PlayerAudio>(*audio_, *materials_, voxelSize_);
         if (creatures_) creatures_->setSoundLookup([this](const std::string& n) { return audio_ ? audio_->bank().find(n) : audio::NO_EVENT; });
@@ -1365,6 +1368,13 @@ int Game::run() {
             if (!map_->fullscreen()) {
                 profiler_.draw(profilerContext());
                 inspector_.draw(inspectorContext());
+                if (inspector_.browseRequested) {
+                    inspector_.browseRequested = false;
+                    structureBrowser_->select(inspector_.targetStructure(), inspector_.targetVariant());
+                }
+                const StructureBrowserContext sbc{generator_.get(), materials_.get(), voxelSize_,
+                                                  registry_.get<Transform>(player_).position};
+                if (auto t = structureBrowser_->draw(sbc)) teleport(*t);
             }
             if (!map_->fullscreen()) drawInteractionUi(dt);
             console_->draw(); // last: on top of all other windows

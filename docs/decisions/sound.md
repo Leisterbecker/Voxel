@@ -79,3 +79,40 @@ für die Richtung im Kopfsystem gefaltet; der Hall-Send bleibt ungefiltert.
   eigenen Kopf (< 0,25 m) bleiben mittig.
 * **Test** `--hrtf-test` misst ILD, ITD und Klangfarbe aus festen Richtungen mit/ohne HRTF und prüft Grenzwerte; Kreisfahrten
   als WAV mit `--audio-out`.
+
+## D-S8 – Schnee und Hagel: gedämpfte Schneewelt, Schneetreiben, Hagel als Schnittstelle
+
+**Kontext:** Schnee fiel bisher lautlos und änderte nur die Schritte (D-S6). D-W34 brachte Wind im Gelände und
+Schneetreiben im Bild; parallel kam Hagel ins Wetter (D-W35: `hail`, `hailCover`, ein einzelner, nicht räumlicher Loop).
+
+**Entscheidung:**
+* **Umweltzustand** (`EnvironmentState`): neu `snowDepth`, `snowLoose` (lockerer, trockener Schnee 0..1 wie das
+  Schneetreiben im Bild: Tiefe 2–8 cm, Temperatur am Hörer unter 0,5 bis −2 °C, × `wind.snowDrift`), `snowDriftWind`
+  (Schwellen aus `atmosphere.json` → `snowDrift.wind` über `Sky::snowDriftWind()`), `hailCover` (D-W35). `WeatherEnvironment::setSky`
+  ersetzt im Spiel `setWindField`.
+* **Gedämpfte Schneewelt:** Die Raumsonde merkt sich je Strahl, ob er eine Oberseite unter freiem Himmel traf (ein
+  Strahl nach oben, 40 m, wie bei Schritten und Niederschlagskarte). Mit Schneedecke schluckt diese wie die Kategorie
+  `snow` (0,75), der Hall wird kürzer und dumpfer. Räumliche Quellen verlieren über Schnee 8 dB je 100 m ab 5 m
+  (`sounds.json` → `snow.groundDbPer100m`, × Decke, in geschlossenen Räumen weniger) und Höhen; fallender Schnee dämpft
+  die Höhen 4-mal so stark wie Regen (`fallingAir`). Nur als Pegel und Tiefpass, keine Frequenzbänder.
+* **Schneetreiben** (`SnowDriftSounds`, Verursacher: lockerer Schnee und Wind am Ort, D-W34): ein Zischen am Hörer,
+  zwei Streifen windaufwärts mit dem Wind an ihrem Ort (Böen ziehen vorbei), Körnchen auf der Kleidung bei starken
+  Böen; fallender Schnee ab 6 m/s als Schneesturm, auch ohne liegenden Schnee. Unter Kronen, Dächern, in Höhlen nach
+  Ausgesetztheit leiser.
+* **Hagel** in `RainSounds`: dieselben Strahlen wie der Regen, eigene Loops je Oberfläche (`rain.hail`, ersetzt den
+  einzelnen Loop aus D-W35). Liegende Körner (`hailCover ≥ 0,35`) unter freiem Himmel: Schritte wie Kies. Liegt Schnee
+  (`snowCover ≥ 0,35`), treffen Tropfen und Körner auf freien Stellen Schnee: Regen ×0,6, Hagel mit eigener
+  Schnee-Oberfläche, die Ferne leiser (`onSnow`). Test: `--audio-test … --weather hail`.
+* **Schritte im Schnee:** dünne Schicht hell, tiefer Pulver bis −3,5 dB und tiefer, Frost unter −4 °C höher und etwas
+  lauter (Quietschen).
+* Nebenbei behoben: Die Regen-Loops lagen am Schwerpunkt der Auftreffpunkte, auf Graten und Hängen also im Boden
+  (Verdeckung bis 120 dB). Jetzt am echten Auftreffpunkt nächst dem Schwerpunkt, 0,5 m darüber.
+
+**Messung** (`--audio-test`, Grat x −5950, z 16480, Schnee, 15 m/s): Westwind auf dem Grat 22 m/s, Treiben voll,
+8 kHz +4 dB gegenüber ohne Treiben; derselbe Wind aus 70° liegt im Lee (5 m/s), kein Treiben. Hagel auf freiem Boden
++2 dB (Spitzen +3 dB) über Regen gleicher Stärke, auf Schnee 7 dB leiser; Bach in 38 m Entfernung über Schnee −2,6 dB.
+Kosten im Mittel (Hauptthread): Sonde 0,06 ms, alle Verursacher 0,08 ms je Frame (der zusätzliche Strahl nach oben
+läuft nur für Sondenstrahlen, die eine Oberseite treffen).
+
+**Folgen:** Die Werte sind Schätzungen; echte
+Aufnahmen ersetzen die Platzhalter `synth:snow_*`, `synth:hail_*`.

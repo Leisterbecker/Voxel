@@ -26,7 +26,7 @@
 - [x] Konsole: Laufzeit-Patches in die Asset-Dateien schreiben (`patches write`, Diff vorher, formatgetreu, D-T9)
 - [x] Inspektor (F6, `inspect`): Voxel unter dem Fadenkreuz mit Material, Biom/Klima/Wasser/Boden/Untergrund
       (`WorldGenerator::probe`), Chunk/Brick und Zustand je LOD-Ebene; Umrisse von Voxel, Brick, Chunk im Bild
-- [ ] Inspektor: Zugehörigkeit zu Strukturen (Baum/Haus + Variante; braucht Generator-Abfrage), Strukturbrowser
+- [x] Inspektor: Zugehörigkeit zu Strukturen (Art, Variante, Drehung, Anker, Umriss), Strukturbrowser mit Vorschau und Suche (D-T10)
 - [x] Karte: Höhleneingänge (`pointsOfInterest` „cave“) als eigene Markierung, Tooltip und Klick-Teleport für Orte
 - [x] Profiling: Frame-/CPU-/GPU-Zeiten als Graph (F5), Job-Queue je Kategorie, Generierungszeiten je LOD-Ebene,
       Speicher, Trace-Export (Perfetto), `profile`, Tracy optional (`VOX_TRACY`)
@@ -97,7 +97,8 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
 3. - [x] **Fernfeld für Gebirge** (D-R27): fünf Ringe Höhenfeld bis 65 km hinter der Clipmap, eigener Pass, Wald, Fels, Schnee, Dunst.
    - [x] Wasser spiegelt Ufer und Berge (D-R28).
    - [x] Ferne Berge werfen Schatten auf die Voxelwelt (D-R30).
-   - [ ] Offen: Tiere im Spiegelbild, Messung auf echter GPU.
+   - [x] Tiere und Figuren im Spiegelbild (D-R31).
+   - [ ] Offen: Messung auf echter GPU.
    - [x] Schwarzer See kurz nach Sonnenuntergang: es war der Talnebel, in der Dämmerung doppelt abgedunkelt (D-R29).
 4. - [x] **Laub am Boden** (D-R15): Farbschicht aus Einzelblättern auf den Oberseiten unter Laubkronen (Kronenkarte),
       Menge/Alter aus der Phänologie, Farbe aus der Herbstfarbe der Krone. Statt Höhenfeld, weil die Streu (1–5 cm)
@@ -231,7 +232,9 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
 - [x] Wind (Ausgesetztheit, Böen, Laub/Nadeln/Gras), Regen je Oberfläche, Wellen mit Anlauflänge, Donner nach Blitzen,
       Wetterdämpfung (D-S5)
 - [x] Windfeld (wandernde Böen), Schritte auf nassem/verschneitem Boden, Donner aus der Richtung des Blitzes (D-S6)
-- [ ] Schnee/Hagel als Klang, Tropfen nach dem Regen
+- [x] Schnee als Klang: gedämpfte Schneewelt, Schneetreiben nach Wind im Gelände, Schritte nach Tiefe/Kälte (D-S8)
+- [x] Hagel je Oberfläche aus dem Hagel des Wetters (D-W35), Schritte auf liegendem Hagel (D-S8)
+- [ ] Tropfen nach dem Regen
 - [x] Tierklänge (Reh, Rotkehlchen, Frosch, Eichhörnchen) als Platzhalter für die Tier-Entitäten (PR #19)
 - [x] Waldkauz und Feldgrille (PR #25)
 - [ ] Echte Aufnahmen für die Tierklänge
@@ -287,9 +290,11 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Start an der Küste: 13 km bis zum Meer (seit D-G38), Mittelgebirge und Seen in der Nähe (D-G29)
 - [ ] Klimabiome mit eigener Vegetation (Wunsch des Nutzers)
   - [x] Krummholz, Tundra, Firn (D-G22)
-  - [ ] Steppe, Halbwüste, Wüste
+  - [x] Steppe, Stein- und Salzwüste, Dünenmeere mit Verwehungen (D-G43)
+  - [ ] Lebendige Wüste (Wunsch des Nutzers): Sandfahnen an den Kämmen, Wanderdünen (Sandstürme und Bodentreiben: D-W42)
   - [x] Savanne, Mittelmeer, Palmenküsten und Oasen (D-G42)
-  - [ ] Tropenwald
+  - [x] Regenwald in Stockwerken, Nebelwald, Bambus (D-G43)
+  - [ ] Eigene Tiere der warmen Klimate
 - [ ] B Flussnetz über den Planeten, Fernfeld (Rendering)
   - [x] Wolken in der Höhe: von oben und innen (D-W21), Stau, Gipfelwolken und Föhn nach dem Gelände (D-W23)
   - [x] Talnebel: Nebelseen je Tal, Strahlungsnebel in der Simulation (D-W24)
@@ -452,6 +457,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Erstes Wunder: Zwergenbrücke über eine Schlucht mit Tor, Wächtern und Pfeilerhalle (D-H17, Wunsch des Nutzers)
 - [x] Zweites Wunder: Wurzelherz, Wurzelstock mit Leuchtsaft und Herzkammer in einer Kuppelhalle (D-H18, Wunsch des Nutzers)
 - [x] Drittes Wunder: Spiegelsee, stiller See unter leuchtendem Himmel mit weißem Baum auf einer Insel (D-H19, Wunsch des Nutzers)
+- [x] Viertes Wunder: Titanenhand, versteinerte Hand von 40 m mit einem Garten in der Handfläche (D-H20, Wunsch des Nutzers)
 - [ ] Orte und Bauwerke unter der Erde: Orte, weitere Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)
@@ -459,4 +465,14 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] E1: Seen und Flüsse unter Wasser: Schaar/Halde, Kolke, vier Seecharaktere, 20 Pflanzen und Funde (D-U2–D-U4)
 - [x] E2: kühles Küstenmeer: Fels-, Sand-, Mischgrund mit Tang, Seegras, Muschelbänken, Riffen, Rippeln (D-U5); Schelf: D-G34
 - [x] E3: Wracks und versunkene Ruinen: Kogge, Langschiff, Kahn, Turm, Säulenhalle, Kirchturm, Treibgut, Schatztruhe; `underwaterFindsNear` (D-U6)
-- [ ] Später: warmes Meer, Tiefe (Seeberge, Gräben, Schlote, Biolumineszenz), Eismeer; Unterwassersicht mit rendering
+- [x] E4: warmes Meer nach Wassertemperatur: Saumriff, Lagune, Korallengarten, Korallen (D-U7), Farbinseln (D-U8)
+- [x] Versunkene Portalschreine auf dem Schelf (D-U9)
+- [x] E5: Tiefsee nach Grundtiefe: Hang, Kaltwasserkorallen, Tiefseeebene, Schlotfelder, Leuchtwesen (D-U10, D-U11)
+- [x] E6: Eismeer mit Eisbergfurchen, gestrandeten Eisbergen (D-U12), Treibeis (D-U13)
+- [x] Canyons im Kontinentalhang (D-U14), Feinform der Seeberge (D-U15), Seeberggipfel und Schuttzungen (D-U17)
+- [x] Barriereriffe und Atolle (D-U16), blaue Löcher (D-U18), Kleinrelief gegen Voxelstufen auf Lagunenböden (D-U19)
+- [ ] Blaue Löcher an Karstküsten der gemäßigten Zone (Gesteinskarte von worldgen)
+- [ ] Schuttfächer an Canyonmündungen, Kaltwasserkorallen bevorzugt an Canyonwänden
+- [ ] Ideen: Mangroven an warmen Küsten (mit worldgen), Kelpwälder als eigener Charakter, Brackwasser in Flussmündungen
+- [ ] Andere Bereiche: Höhlen unter den blauen Löchern (caves), Licht im Schacht und Brandung an Riffkanten (rendering), Sandinseln
+      auf Atollen (worldgen), Tiefseetiere und Rifffische (creatures), Packeis (weather)

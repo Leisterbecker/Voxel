@@ -46,7 +46,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Testszene `scenes/cave_lakes.json`), Mines (Bergwerke hinter den alten Stollen `mine_adit`, `mines`, `minesNear`, zuletzt gezeichnet, D-H15,
                  Testszene `scenes/mines.json` mit `scenes/headless_mines.json`), Wonders (Wunder: Zwergenbrücke mit eigener Schlucht, `wonders`, `wondersNear`, `find dwarf_bridge`, D-H17,
                  Testszene `scenes/wonders.json` mit `scenes/headless_caves.json`; Wurzelherz `RootHeart.cpp`, `wonders.rootHeart`, `find root_heart`, D-H18,
-                 Testszene `scenes/root_heart.json`; Spiegelsee `MirrorLake.cpp`, `wonders.mirrorLake`, `find mirror_lake`, D-H19, Testszene `scenes/mirror_lake.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
+                 Testszene `scenes/root_heart.json`; Spiegelsee `MirrorLake.cpp`, `wonders.mirrorLake`, `find mirror_lake`, D-H19, Testszene `scenes/mirror_lake.json`; Titanenhand `TitanHand.cpp`,
+                 `wonders.titanHand`, `find titan_hand`, D-H20, Testszene `scenes/titan_hand.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
                  kalten Fenstern, `belt`, `beltAt`/`layerDepth`, D-H9, Testszene `scenes/cave_climates.json`; flüssige Lava mit Seen, Strömen, Fällen, `belt.lava`, D-H10), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
                  Underwater (alles unter dem Wasserspiegel: Grund, Unterwasserbiome, Flora, Fundorte; D-U1,
                  `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`; Schaar/Halde D-U2, Seecharaktere D-U3,
@@ -56,7 +57,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Saumriff, Lagune, Korallengarten, Korallen `UnderwaterReef.cpp` D-U7, Testszene `scenes/reef.json`;
                  versunkene Portalschreine `UnderwaterShrines.cpp` D-U9; Tiefsee nach Grundtiefe: Hang, Kaltwasserkorallen,
                  Tiefseeebene, Schlotfelder, Leuchtwesen `UnderwaterDeep.cpp` D-U10, Testszene `scenes/deep.json`; Eismeer unter ≈ 2 °C
-                 mit Eisbergfurchen und gestrandeten Eisbergen D-U12, Testszene `scenes/polar.json`)
+                 mit Eisbergfurchen und gestrandeten Eisbergen D-U12, Testszene `scenes/polar.json`; blaue Löcher `UnderwaterHoles.cpp`,
+                 `blueHolesNear` für caves D-U18, Testszene `scenes/blue_holes.json`)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
@@ -72,7 +74,8 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  Console (Befehle, cvars, Log-Ansicht), GameCommands (alle Befehle/Variablen),
                  GameAssets (Laden + Hot-Reload), AssetWatcher (Dateiänderungen in assets/),
                  GameTools + DevData (Bookmarks, Kamerapfade, Benchmarks, Szenen), CompareTool (--compare),
-                 ProfilerView (F5), Inspector (F6, `inspect`), InstanceDemo (Test-Tiere für D-R3),
+                 ProfilerView (F5), Inspector (F6, `inspect`, Strukturzugehörigkeit), StructureBrowser (D-T10),
+                 InstanceDemo (Test-Tiere für D-R3),
                  Movement (Physik aller Körper),
                  creatures/ (Tiere: Arten, Modelle, Utility-AI, Fortbewegung, Katalog, Test; docs/CREATURES.md)
                  player/ (Spielerkörper als Voxelfigur, Ego-Kamera im Kopf, dritte Person mit V, D-P1; Gegenstände in der
@@ -205,6 +208,8 @@ assets/          JSON-Daten (siehe README)
 * **Warme Klimate** (D-G42, `engine/world/ClimateZones.cpp`, `worldgen.json` → `planet.biomes.zones`): weiche Klimafenster tauschen Biome (Savanne, Trockenwald,
   Felsheide, Hartlaubwald, Palmenstrand, Oase …; Biome mit `"special": "climate"`), `akin` = zählt für Orte/Ufer/Höhlen wie dieses Biom, `notIn` an Orten;
   Pflanzen in `WarmPlants.cpp`. Orte je Landschaft: `docs/history/worldgen/tools/warmsites.cpp`, Szene `scenes/warm.json`.
+  Wüste, Steppe, Tropenwald (D-G43): Dünenmeere `Dunes.cpp` (`worldgen.json` → `dunes`; `duneSea`/`dunesAt`, auch in der Fernsicht), Verwehungen an Orten
+  (`Pad::drift`, `sandPad`), Regenwald aus `stands` (`jungle_*`), Pflanzen in `JunglePlants.cpp`, `rootTree` je Biom. Szene `scenes/tropics.json`.
 * **Bergland** (D-G24, `massifHeight`, `planet.relief`): Täler/Rücken 3–10 km, 25 m (Ebene) bis 1800 m (Hochgebirge) nach
   Planetenhöhe und Hochlandzonen; Talnetz auf der Nulllinie des Rauschens, Grate nur oben. Altes Gebirgsrauschen × 0,2;
   Fels/Schnee aus Klima und Steilheit (`cliffSlope` je Biom). Testbilder hoher Berge mit Standardeinstellungen, nicht
@@ -281,6 +286,7 @@ assets/          JSON-Daten (siehe README)
   zwischen den Varianten die Uhrzeit wechseln, sonst bleibt das gemittelte Licht der vorigen stehen.
 * Spiegelung (D-R28): Offenes Wasser (`gLight.a == -2`) spiegelt Ufer und Berge, gerechnet in `farfield.comp`; wer die Wasseroberfläche in
   `raymarch.comp` ändert (Normale, Fresnel, Himmelsanteil), ändert sie dort mit. `renderer.waterFx.mirror 0` = nur der Himmel.
+  Tiere und Figuren spiegeln sich mit (D-R31). Test: `instances demo 6 <höhe in m>`.
 * Uhrzeitsprung (D-R22): `U.prevCamPos.w` = Höchstzahl gemittelter Lichtbilder (0 = keine History), sinkt mit der Bewegung der
   Sonne je Bild; bei großem Sprung zeichnet `Sky::update` die Wolkenkarte neu, `waitload` wartet darauf.
 * Farben über das Jahr (D-R11): `materials.json` → `"seasons"` (Kurven, bis 4 Stützstellen, `ref` für Varianten) und

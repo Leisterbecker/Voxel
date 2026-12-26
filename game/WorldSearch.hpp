@@ -20,7 +20,7 @@ namespace game {
 using namespace vox;
 
 struct SearchTarget {
-    enum class Kind { Biome, MicroBiome, Poi, Wonder };
+    enum class Kind { Biome, MicroBiome, Poi, Wonder, Structure }; // Structure (D-T10): biome = structure index
     Kind kind = Kind::Biome;
     int biome = -1;      // Biome, MicroBiome: surface biome index; Wonder: its kind
     std::string name;    // biome name or POI kind (console)
@@ -28,7 +28,7 @@ struct SearchTarget {
     std::string parent;  // MicroBiome: label of the biome it belongs to
 };
 
-// Biomes (a biome includes its micro-biomes), then micro-biomes, then POI kinds.
+// Biomes (a biome includes its micro-biomes), then micro-biomes, then POI kinds, then structures (by id).
 std::vector<SearchTarget> searchTargets(const WorldGenerator& gen);
 // Case-insensitive: exact name or label first, then the first name or label that contains the query.
 const SearchTarget* findSearchTarget(const std::vector<SearchTarget>& targets, const std::string& query);
@@ -88,6 +88,7 @@ private:
     int ring_ = -1;
     bool planned_ = false; // portal shrines (D-G39): the plan of the planet knows the nearest, no rings needed
     i64 tileVox_ = 0, stepVox_ = 0, tileX_ = 0, tileZ_ = 0;
+    int structureLevel_ = 1; // column level the structure search reads (0 for small ground cover)
     bool running_ = false;
     Result result_;
 };

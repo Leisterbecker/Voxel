@@ -1889,7 +1889,8 @@
   {
    "structure": "uw_cold_coral",
    "in": [
-    "kaltkorallen"
+    "kaltkorallen",
+    "seeberg"
    ],
    "depth": [
     150,
@@ -1917,7 +1918,8 @@
    "in": [
     "hang",
     "kaltkorallen",
-    "tiefsee"
+    "tiefsee",
+    "seeberg"
    ],
    "depth": [
     150,
@@ -1931,7 +1933,8 @@
    "in": [
     "hang",
     "kaltkorallen",
-    "tiefsee"
+    "tiefsee",
+    "seeberg"
    ],
    "depth": [
     150,
@@ -1945,7 +1948,8 @@
    "in": [
     "hang",
     "tiefsee",
-    "schlotfeld"
+    "schlotfeld",
+    "seeberg"
    ],
    "depth": [
     150,
@@ -1969,7 +1973,8 @@
   {
    "structure": "uw_cold_coral_mound",
    "in": [
-    "kaltkorallen"
+    "kaltkorallen",
+    "seeberg"
    ],
    "depth": [
     150,
@@ -1997,7 +2002,8 @@
     "hang",
     "kaltkorallen",
     "tiefsee",
-    "schlotfeld"
+    "schlotfeld",
+    "seeberg"
    ],
    "depth": [
     150,
@@ -2232,11 +2238,22 @@
    "layer": "large",
    "temperatureMax": -1,
    "find": "Treibender Eisberg"
-  }
+  },
+   {
+    "//": "Tiefsee-Gorgonien auf Seeberggipfeln (D-U17)",
+    "structure": "uw_deep_sea_fan",
+    "in": [
+     "seeberg",
+     "kaltkorallen"
+    ],
+    "depth": [150, 3000],
+    "density": 0.02,
+    "cluster": 10
+   }
  ],
  "//flora": "Unterwasserflora (D-U4): Kandidaten der Vegetationsebenen im Wasser, die das Schilf der Biome frei lässt; in: Seecharaktere, river, sea, lake; depth in m; density je Zelle; cluster m; alongFlow = Modell-+x flussabwärts. Untergetauchte Flora wird am Spiegel abgeschnitten; emerge = darf herausragen (Steine, Stämme). find = Fundort (Wrack, Ruine) mit deutschem Namen, abrufbar über underwaterFindsNear (D-U6). Warmes Meer (D-U7): reef = \"on\" nur auf Fleckenriffen, \"off\" nur daneben im Sand. Tiefsee (D-U10): Leuchtquallen schweben 1–6 m über dem Grund (Modell). Treibeis (D-U13): Eisschollen und treibende Eisberge auf dem Wasser (onWater), nur wo das Meer höchstens temperatureMax °C hat.",
  "sea": {
-  "//": "Meeresgrund (D-U5): ein Rauschfeld (characterScale m) wählt Felsgrund, Sandgrund oder Mischgrund; steile Hänge sind immer Fels. reef/ripple/dune in m formen den Grund unterhalb von shape.keepTop. Warmes Meer (D-U7): temperature = Fenster der Wassertemperatur (°C, Jahresmittel auf Meereshöhe aus der Planetenkarte, weicher Rand temperatureFade); die Gewichte gehen außerhalb auf 0. onSteep: steile Hänge nehmen den Charakter mit onSteep und dem größten Gewicht. fringe = Saumriff (Riffdach bis crest unter dem Spiegel, wo der Grund flacher als edge war; moat = Rinne hinter der Kante, wall = Steilheit der Riffkante, grooves = Sandrinnen), patchReefs = Fleckenriffe (Hügel mit flachem Dach, Anteil share). Tiefsee (D-U10): depth = Fenster der Grundtiefe (m, weicher Rand depthFade), ridgeOnly = nur an mittelozeanischen Rücken (auseinanderdriftende Plattengrenzen der Planetenkarte, ridgeKm breit). Eismeer (D-U12): polare Charaktere unter ≈ 2 °C, scour = Furchen gestrandeter Eisberge (depth m, scale m, width).",
+  "//": "Meeresgrund (D-U5): ein Rauschfeld (characterScale m) wählt Felsgrund, Sandgrund oder Mischgrund; steile Hänge sind immer Fels. reef/ripple/dune in m formen den Grund unterhalb von shape.keepTop. Warmes Meer (D-U7): temperature = Fenster der Wassertemperatur (°C, Jahresmittel auf Meereshöhe aus der Planetenkarte, weicher Rand temperatureFade); die Gewichte gehen außerhalb auf 0. onSteep: steile Hänge nehmen den Charakter mit onSteep und dem größten Gewicht. fringe = Saumriff (Riffdach bis crest unter dem Spiegel, wo der Grund flacher als edge war; moat = Rinne hinter der Kante, wall = Steilheit der Riffkante, grooves = Sandrinnen), patchReefs = Fleckenriffe (Hügel mit flachem Dach, Anteil share). Tiefsee (D-U10): depth = Fenster der Grundtiefe (m, weicher Rand depthFade), ridgeOnly = nur an mittelozeanischen Rücken (auseinanderdriftende Plattengrenzen der Planetenkarte, ridgeKm breit). Eismeer (D-U12): polare Charaktere unter ≈ 2 °C, scour = Furchen gestrandeter Eisberge (depth m, scale m, width). mottle = Kleinrelief gegen gerade Voxelstufen auf fast ebenem Grund (D-U19): Buckel mottle m hoch auf mottleScale m.",
   "characterScale": 1200,
   "steep": 1.0,
   "characters": [
@@ -2521,6 +2538,8 @@
     "rippleLength": 0.9,
     "rippleDepth": 12,
     "dune": 0.4,
+    "mottle": 0.5,
+    "mottleScale": 6,
     "duneLength": 40,
     "patchReefs": {
      "height": 2.5,
@@ -2569,6 +2588,8 @@
     "name": "korallengarten",
     "label": "Korallengarten",
     "weight": 1.0,
+    "mottle": 0.5,
+    "mottleScale": 6,
     "temperature": [
      20,
      99
@@ -2814,6 +2835,27 @@
     ],
     "steep": 1.4,
     "steepMaterial": "sea_rock_dark"
+   },
+   {
+    "//": "Seeberggipfel (D-U17): nie per Zufall gewählt (weight 0), nur auf den oberen Teilen der Seeberge (seamounts.summit). Fels mit Korallenschutt, Kaltwasserkorallen-Hügel, Glasschwämme, Seelilien, Tiefsee-Gorgonien.",
+    "name": "seeberg",
+    "label": "Seeberggipfel",
+    "weight": 0,
+    "patchReefs": { "height": 5.0, "scale": 24, "share": 0.25, "top": "coral_rubble", "alt": "coral_white_tip", "mix": 0.35 },
+    "bands": [ { "depth": 99999, "top": "sea_rock_dark", "alt": "coral_rubble", "mix": 0.3 } ],
+    "patches": [ { "material": "deep_ooze_light", "depth": [0, 99999], "share": 0.15, "scale": 25 } ],
+    "steep": 1.0,
+    "steepMaterial": "sea_rock_dark"
+   },
+   {
+    "//": "Blaues Loch (D-U18): nie per Zufall gewählt (weight 0), nur im Schacht eines blauen Lochs (blueHoles). Oben Riffschutt, darunter feiner dunkler Schlamm am Grund, kein Leben in der Tiefe.",
+    "name": "blaues_loch",
+    "label": "Blaues Loch",
+    "weight": 0,
+    "bands": [ { "depth": 15, "top": "coral_rubble", "alt": "reef_rock_dark", "mix": 0.35, "sub": "reef_rock" },
+               { "depth": 99999, "top": "sea_mud_dark", "alt": "limestone_dark", "mix": 0.1, "sub": "sea_mud" } ],
+    "steep": 1.0,
+    "steepMaterial": "limestone_grey"
    }
   ],
   "temperatureWithoutPlanet": 10,
@@ -2847,8 +2889,33 @@
    "barrier": { "share": 0.6, "regionScale": 150000, "km": [2.5, 9], "scale": 30000, "wiggleKm": 0.6, "wiggleScale": 4000, "width": 250, "wallSlope": 1.2, "backSlope": 0.15, "maxBase": [35, 70], "passScale": 2500, "passShare": 0.18 },
    "atolls": { "share": 0.6, "scale": 60000, "rise": 800, "width": 350, "lagoonDepth": [25, 50], "wall": 1.0, "back": 0.4 }
   },
+  "blueHoles": {
+   "//": "Blaue Löcher (D-U18): runde Schächte im flachen Grund warmer Meere (Lagunen, Riffdächer, Bänke). Je Zelle von cell m höchstens eines (Anteil chance, tries Versuchspunkte); der Grund am Mittelpunkt muss bed m tief sein, ringsum (1,5 Radien) Meer bis ringMax m. radius m (radiusPow > 1: kleine häufiger), Boden depth m unter dem Spiegel, Schacht mindestens minShaft × Durchmesser tief. Rand: Wulst lip m hoch, lipWidth Anteil des Radius breit; Trichter funnel Anteil des Radius, funnelDrop m tief; dann senkrechte Wand. Umriss schwingt um lobes, Wand rau um rough m (roughScale m). Boden: floorRough m Unebenheit, Schutthügel mound Anteil der Schachttiefe auf moundRadius Anteil des Radius. character gilt im Schacht. Hohlräume unter der Kante (Glocke, Gänge, Tropfsteine) baut caves über blueHolesNear.",
+   "character": "blaues_loch",
+   "cell": 4000,
+   "chance": 0.3,
+   "tries": 6,
+   "temperature": [22, 24],
+   "bed": [2, 25],
+   "radius": [15, 150],
+   "radiusPow": 2.0,
+   "depth": [60, 200],
+   "minShaft": 0.6,
+   "ringMax": 40,
+   "funnel": 0.1,
+   "funnelDrop": 5,
+   "lip": 1.2,
+   "lipWidth": 0.15,
+   "lobes": 0.12,
+   "rough": 0.5,
+   "roughScale": 2.5,
+   "floorRough": 1.5,
+   "mound": 0.15,
+   "moundRadius": 0.6,
+   "inner": 0.5
+  },
   "seamounts": {
-   "//": "Feinform der Seeberge (D-U15) auf den untermeerischen Gipfeln der Planetenkarte: wo die Planetenhöhe über jedem Punkt eines Rings (ringKm) liegt, um rise m (Maske 0..1). depth = Feinform ab dieser Grundtiefe (m, eingeblendet). gullies = Erosionsrinnen vom Gipfel abwärts (cut m tief, spacing, width m, stretch, floor wie bei den Canyons). cones = Nebenkegel in Zellen (cell m, chance), radius/height m, craters = Anteil mit Krater, craterDepth = Kratertiefe als Anteil der Höhe. guyots = Anteil (Flecken von scale m) mit abgetragenem flachem Gipfel in depth m, Kante edge m. rough = raue Lava (m, Maßstab roughScale m). Nicht in Inselnähe (minCoastKm).",
+   "//": "Feinform der Seeberge (D-U15) auf den untermeerischen Gipfeln der Planetenkarte: wo die Planetenhöhe über jedem Punkt eines Rings (ringKm) liegt, um rise m (Maske 0..1). depth = Feinform ab dieser Grundtiefe (m, eingeblendet). gullies = Erosionsrinnen vom Gipfel abwärts (cut m tief, spacing, width m, stretch, floor wie bei den Canyons). cones = Nebenkegel in Zellen (cell m, chance), radius/height m, craters = Anteil mit Krater, craterDepth = Kratertiefe als Anteil der Höhe. guyots = Anteil (Flecken von scale m) mit abgetragenem flachem Gipfel in depth m, Kante edge m. rough = raue Lava (m, Maßstab roughScale m). Nicht in Inselnähe (minCoastKm). summit (D-U17) = oberer Teil der Seeberge (rise m über dem höchsten Ringpunkt, Grundtiefe depth m) nimmt den Meeres-Charakter character; aprons = Schuttzungen am unteren Hang (height m, Lappen von scale m).",
    "enabled": true,
    "ringKm": 25,
    "rise": [100, 500],
@@ -2858,7 +2925,9 @@
    "cones": { "cell": 2500, "chance": 0.35, "radius": [200, 600], "height": [50, 180], "craters": 0.4, "craterDepth": 0.35 },
    "guyots": { "share": 0.4, "scale": 60000, "depth": [400, 1400], "edge": 30 },
    "rough": 3,
-   "roughScale": 60
+   "roughScale": 60,
+   "summit": { "character": "seeberg", "rise": [250, 600], "depth": [150, 3000] },
+   "aprons": { "height": 25, "scale": 1200 }
   }
  },
  "shrines": {

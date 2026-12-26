@@ -287,3 +287,49 @@ Inselchen der Küste (worldgen) stehen als Motus in manchen Lagunen. Werkzeuge: 
 suchen). Testszene `scenes/reef.json` (`barriereriff`, `atoll`, `atoll_krone`, `atoll_wand`, `atoll_lagune`). Der Seeberg der Bilder
 `seeberg`/`guyot` (D-U15) trägt jetzt ein Atoll; die Bilder liegen an einem kalten Seeberg 3650 km O / 420 km N.
 Offen: Riffinseln und Sandbänke über dem Spiegel (Land, worldgen), Brandung an der Riffkante (rendering).
+
+## D-U17 – Seeberggipfel: eigener Charakter, Tiefsee-Gorgonien, Schuttzungen
+Offener Punkt aus D-U15. Neuer Meeres-Charakter **Seeberggipfel** (`seeberg`, `weight 0`: nie per Zufall, nur zugewiesen): Der obere
+Teil eines Seebergs (250–600 m über dem höchsten Ringpunkt, Grundtiefe 150–3000 m, mit fransigem Rand) nimmt ihn an – Zuweisung in
+`reefSite` vor den warmen Riffen, die ihn auf Atollen überschreiben; `seaCharacter` fragt `reefSite` jetzt auch in diesem
+Tiefenfenster. Grund: dunkler Fels mit Korallenschutt, Flecken von hellem Schlick, Kaltwasserkorallen-Hügel (Fleckenriffe 5 m);
+Flora: Kaltwasserkorallen und -hügel, Glasschwämme, Seelilien, Leuchtanemonen und -quallen, neu **Tiefsee-Gorgonien**
+(`uw_deep_sea_fan`: der Fächer-Generator aus D-U7 in Rot, Orange und Weiß, 2–3,6 m hoch; auch im Kaltwasserkorallenriff).
+**Schuttzungen** am unteren Hang (`seamounts.aprons`: bis 25 m hohe Lappen, wo die Seeberg-Maske noch gering ist).
+Charakter, Flora-Eintrag und Struktur stehen am Ende ihrer Listen – die übrigen behalten ihre Zufallswerte; flaches Meer bitgleich.
+Die Bilder `seeberg`/`guyot` (`scenes/deep.json`) liegen jetzt an einem Seeberg 3320 km O / 645 km N weit vor jeder Küste (der
+vorige lag tiefer am Hang und nicht im Gipfelbereich), dazu `seeberggipfel` mit Licht. `smscan.cpp COLD=1` sucht solche Seeberge,
+`charfind.cpp Seeberggipfel …` den Charakter.
+
+## D-U18 – Blaue Löcher
+Offener Punkt aus der Übergabe vom 25.12., Aufteilung mit caves wie in `docs/UNDERWATER.md` vereinbart (angemeldet im Status-Issue
+#1). Runde Schächte im flachen Grund warmer Meere, `engine/world/UnderwaterHoles.cpp`, `underwater.json` → `sea.blueHoles`:
+- **Lage**: je 4-km-Zelle höchstens ein Loch (Anteil 0,3), 6 gehashte Versuchspunkte; der erste gilt, dessen geformter Grund (ohne
+  Löcher) 2–25 m tief liegt, in Wasser ab 22–24 °C, mit Meer von höchstens 40 m Tiefe ringsum (8 Punkte auf 1,5 Radien: keine Löcher
+  an einer Riffwand oder neben einer Insel). Das trifft Lagunen hinter Barriereriffen und in Atollen, Riffdächer und flache Bänke.
+  Eine Zelle wird nur geprüft (`compose` an bis zu 9 Punkten), wenn eine Spalte in Reichweite eines Versuchspunkts fragt, und das
+  Ergebnis wird je Zelle gemerkt; die Versuchspunkte liegen so weit innen, dass ein Loch nie in die Nachbarzelle reicht. Während der
+  Prüfung sind die Löcher auf diesem Thread aus (`compose` fragt sonst nach dem eigenen Loch).
+- **Form** als Teil des Meeresbodens (Höhenfeld, am Ende von `shapeSea`): Radius 15–150 m (kleine häufiger), Umriss mit Lappen
+  (Rauschen auf dem Umrisskreis, also geschlossen), niedriger Wulst außen, kurzer Trichter, dann **senkrechte Wand** bis zum Boden
+  60–200 m unter dem Spiegel (mindestens 0,6 × Durchmesser tief), Schutthügel in der Mitte. Die Wand zeigt die Gesteinsschichten
+  der Spalten davor, wie jede Steilwand.
+- **Charakter Blaues Loch** (`blaues_loch`, `weight 0`, 14. und letzter Meeres-Charakter, Bit 29): im Schacht dunkler Schlamm, oben
+  Riffschutt, kein Leben in der Tiefe. `seaCharacter` gibt ihn im Schacht zurück, `shapeSea` fragt den Charakter des umgebenden
+  Grundes (der Grund behält seine Kleinformen bis an die Kante).
+- **Für caves**: `blueHolesNear(center, radius)` liefert Mittelpunkt (Mündung auf Randhöhe), Radius, Rand- und Bodentiefe. Was kein
+  Höhenfeld kann – Glocke unter der Kante, Seitengänge, Hallen, Tropfsteine aus der trockenen Eiszeit – baut caves darunter.
+- Bitgleich außerhalb der Löcher: Chunk-Prüfsumme (`chunkhash.cpp`) und alle Meeresszenen (`scenecheck.cpp`) wie vorher.
+  Kosten kaum messbar: in der Lagune 8,6–8,7 µs je Spalte mit Löchern in jeder Zelle wie ohne (`holetime.cpp`, nach dem Aufwärmen).
+Werkzeuge `holefind.cpp x z sizeKm [profile]` (Liste, Schnitt durch das erste Loch), Testszene `scenes/blue_holes.json` (Lagune hinter
+dem Barriereriff 516 km O / 912 km S). Offen: Karstküsten der gemäßigten Zone (Löcher in Kalkgebieten, Geologie von worldgen),
+Halokline und Schwefelwasserstoff-Schicht als Wassermedium (rendering), Haie und Fische am Rand (creatures).
+
+## D-U19 – Kleinrelief gegen Voxelstufen auf Lagunenböden
+Offener Punkt aus der Übergabe vom 25.12. Breite Lagunenböden (Barriereriffe, Atolle, D-U16) fallen kaum merklich ab, etwa 1 %. Die
+0,1-m-Voxelstufen lagen deshalb alle paar Meter als lange, fast gerade Linien entlang der Höhenlinien; von oben sah man sie als dunkle
+Striche (Verdeckung an jeder Stufe). Neu je Meeres-Charakter `mottle` (m) und `mottleScale` (m): Buckel aus zwei Rauschoktaven, die
+die Stufen in geschlossene, unregelmäßige Flecken zerlegen. Sie wirken im normalen Grund und auf dem Grund, den die Riffe anheben.
+Lagune und Korallengarten haben 0,5 m auf 6 m; 0,3 m auf 4 m zerlegte die Linien nur in Striche, die noch eine Richtung zeigten.
+Bitgleich außerhalb dieser beiden Charaktere (Chunk-Prüfsumme und die Szenen `sea`, `deep`, `wrecks`, `polar`); in `reef` ändern
+sich nur deren Böden um wenige Dezimeter, alle Kameras bleiben über dem Grund.

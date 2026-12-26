@@ -4,6 +4,7 @@
 // Only for testing the renderer; real animals come from the creatures area.
 #include "core/Types.hpp"
 
+#include <optional>
 #include <vector>
 
 namespace vox {
@@ -16,7 +17,8 @@ class InstanceDemo {
 public:
     InstanceDemo(Renderer& renderer, const MaterialRegistry& materials, const World& world, float voxelSize);
     // Places `count` walkers in a ring in front of `eye` (level-0 voxels), looking along `yaw` (radians).
-    void start(dvec3 eye, float yaw, int count);
+    // `floor`: world height (level-0 voxels) they walk on instead of the ground, e.g. a water surface (mirror images, D-R31).
+    void start(dvec3 eye, float yaw, int count, std::optional<double> floor = {});
     void stop();
 
 private:
@@ -34,6 +36,7 @@ private:
     bool registered_ = false;
     const MaterialRegistry& materials_;
     std::vector<Walker> walkers_;
+    std::optional<double> floor_;
 };
 
 } // namespace vox

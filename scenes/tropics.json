@@ -1,0 +1,15 @@
+{
+  "//": "Wueste, Steppe, Tropenwald (D-G43). Weitere Orte: docs/history/worldgen/tools/warmsites.cpp.",
+  "size": [960, 540],
+  "defaults": { "hour": 9, "debugView": 0 },
+  "shots": [
+    { "name": "duenenmeer", "pos": [71500, 278, 408300], "look": [250, -3] },
+    { "name": "sandruine", "pos": [74660, 258, 421676], "look": [200, -10] },
+    { "name": "steppe", "pos": [172000, 812, 306000], "look": [40, -6] },
+    { "name": "urwald", "pos": [156000, 161.4, 962000], "look": [200, 4] },
+    { "name": "urwald_oben", "pos": [-28000, 249, 978000], "look": [40, -10] },
+    { "name": "nebelwald", "pos": [-264000, 1720.4, 920000], "look": [60, 0] },
+    { "name": "steinwueste", "pos": [34000, 790, 428000], "look": [60, -5] },
+    { "name": "duenen_oben", "pos": [80100, 282.6, 424100], "look": [330, -10] }
+  ]
+}

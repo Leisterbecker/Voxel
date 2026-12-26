@@ -138,6 +138,9 @@ private:
     std::vector<std::unique_ptr<SoundCauseProvider>> providers_;
     const EnvironmentProvider* envProvider_ = nullptr;
     EnvironmentState env_;
+    // Muffled snow world (D-S8, sounds.json "snow"): extra loss over snow-covered ground and in falling snow.
+    float snowGroundDbPer100m_ = 8.0f, snowfallAir_ = 4.0f;
+    float weatherGain(float distanceMeters) const; // level loss of a spatial source from the snow world
 
     std::vector<Source> sources_;
     std::vector<Source> pendingOneShots_;

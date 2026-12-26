@@ -102,8 +102,11 @@ void WorldGenerator::farGrid(i64 x0, i64 z0, int n, int step, FarSample* out) co
         const float mesa = mesaParams_.enabled ? mesaHeight(x, z, h) : h;
         const float lone = (rockMap_ ? landforms(x, z, mesa, r) : mesa) - h;
         h += lone + (kettleMax_ > 0.0f ? kettles(x, z) : 0.0f) + chasms_.lift(x, z);
-        const float lift = lone + biomeLift(r, h - lone) + std::max(carve[k], 0.0f);
+        float lift = lone + biomeLift(r, h - lone) + std::max(carve[k], 0.0f);
         h += carve[k];
+        const float sand = dunes_.enabled ? duneHeight(x, z, duneSea(r, x, z)) : 0.0f; // D-G43
+        h += sand;
+        lift += sand;
         const float level = std::max(seaLevel_, lake[k]);
         wet[k] = h < level;
         const float jitter = r.detail * 0.03f;
