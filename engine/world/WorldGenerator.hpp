@@ -21,6 +21,7 @@
 #include "world/Catacombs.hpp"
 #include "world/SeaCaves.hpp"
 #include "world/Mines.hpp"
+#include "world/Ores.hpp"
 #include "world/Wonders.hpp"
 #include "world/Noise.hpp"
 #include "world/Planet.hpp"
@@ -433,6 +434,7 @@ public:
         std::string caveLayer;        // depth layer label (D-H2) below caves.minDepth
         std::string caveForm;         // placed cave form (D-H6) that contains the point, else ""
         std::string chasm;            // zone of the chasm (D-H11), else ""
+        std::string ore;              // ore deposit (D-H25) that contains the point, else ""
         std::string cavePlace;        // trace or small place within a few metres (D-H13), else ""
         std::string caveRoom;         // character of the cave room (D-H5) below caves.minDepth
         SiteInfo site;                // site conditions of the column (D-G5)
@@ -625,6 +627,10 @@ public:
     void seaCavesNear(dvec3 center, double radius, std::vector<SeaCaveInfo>& out) const;
     std::string seaCaveLabelAt(dvec3 p) const;
     std::vector<std::pair<std::string, std::string>> seaCaveKinds() const; // name, label; the order is that of SeaCave::Kind, then the smugglers
+    // Ore deposits (Ores.cpp, D-H25) in a box around a position (voxels); label of the one at a position, empty outside.
+    void oresNear(dvec3 center, dvec3 radius, std::vector<OreInfo>& out) const;
+    std::string oreLabelAt(dvec3 p) const;
+    std::vector<std::pair<std::string, std::string>> oreKinds() const; // name, label; the order of OreInfo::kind
     float catacombAir(const Catacomb& c, dvec3 p, const Catacomb::Part** part = nullptr) const; // > 0 inside
     float mineAir(const Mine& m, dvec3 p, const Mine::Part** part = nullptr) const; // voxels, > 0 inside the workings
     const std::vector<CaveLayer>& caveLayers() const { return caveLayers_; }
@@ -1374,7 +1380,7 @@ private:
         std::vector<u8> what;     // 0 rock, 1 air, 2 liquid, 3 above the ground
         std::vector<float> cover; // rock above (voxels)
     };
-    void probeRock(const std::vector<dvec3>& pts, RockProbe& out) const;
+    void probeRock(const std::vector<dvec3>& pts, RockProbe& out, double raster = 0.0) const; // raster > 0: the ground is taken from points this far apart (deep down)
     void loadCatacombs(const nlohmann::json& j);
     Catacomb buildCatacomb(i64 cellX, i64 cellZ) const;
     const Catacomb& catacombOf(i64 cellX, i64 cellZ) const;
@@ -1398,6 +1404,12 @@ private:
     float seaCaveAir(const SeaCaveSite& s, vec3 p, const SeaCave::Part* const* parts, size_t n, const SeaCave::Part** at, float wall) const;
     void sampleSeaCaves(int count, const double* x, const double* y, const double* z, CaveSample* out) const;
     void drawSeaCaves(MaterialId* ws, int level, i64vec3 origin, const Column& col) const;
+    // Ore deposits (Ores.cpp, D-H25).
+    void loadOres(const nlohmann::json& j);
+    int pickOre(double x, double z, float depth, bool outcrop, float roll) const;
+    void buildOre(i64vec3 cell, bool outcrop, OreDeposit& out) const;
+    void oresNear(dvec3 lo, dvec3 hi, std::vector<const OreDeposit*>& out) const;
+    void drawOres(MaterialId* ws, int level, i64vec3 origin) const;
     void sampleRockCaves(int count, const double* x, const double* y, const double* z, const float* surfaceHeight,
                          const u8* surfaceBiome, CaveSample* out, const float* waterLevel = nullptr) const; // sampleCaves without the mines
     void roomPiecesNear(i64vec3 origin, int extent, std::vector<RoomPiece>& out) const;
@@ -2013,6 +2025,9 @@ private:
     mutable std::unordered_map<u64, std::unique_ptr<Catacomb>> catacombCache_; // mineMutex_
     SeaCaveSettings seaCaves_; // D-H23
     mutable std::unordered_map<u64, std::unique_ptr<SeaCaveCell>> seaCaveCells_; // mineMutex_
+    OreSettings ores_; // D-H25
+    mutable std::mutex oreMutex_;
+    mutable std::unordered_map<u64, std::unique_ptr<OreCell>> oreCells_;
     mutable std::mutex shrineMutex_;
     mutable std::unordered_map<u64, std::unique_ptr<ShrineCell>> shrineCells_;                     // D-U9
     mutable std::mutex blueHoleMutex_;

@@ -635,6 +635,13 @@
     {"name": "poplar_leaves_dark", "color": "#55783a", "variation": 0.12, "tint": 0.14, "acoustic": "foliage", "season": "birch"},
     {"name": "poplar_leaves_light", "color": "#90ab58", "variation": 0.12, "tint": 0.14, "acoustic": "foliage", "season": "birch"},
     {"name": "tamarisk_leaves", "color": "#8da277", "variation": 0.12, "tint": 0.14, "acoustic": "foliage"},
-    {"name": "tamarisk_bloom", "color": "#cf94a6", "variation": 0.12, "tint": 0.14, "acoustic": "foliage"}
+    {"name": "tamarisk_bloom", "color": "#cf94a6", "variation": 0.12, "tint": 0.14, "acoustic": "foliage"},
+    {"name": "ore_coal", "color": "#1b1b1f", "variation": 0.16, "acoustic": "stone"},
+    {"name": "ore_coal_bright", "color": "#3a3d47", "variation": 0.2, "acoustic": "stone"},
+    {"name": "ore_copper", "color": "#c4703e", "variation": 0.16, "emissive": 0.04, "acoustic": "metal"},
+    {"name": "ore_copper_dark", "color": "#8e4527", "variation": 0.14, "acoustic": "metal"},
+    {"name": "ore_copper_crust", "color": "#3f9c7c", "variation": 0.16, "tint": 0.12, "acoustic": "stone"},
+    {"name": "ore_tin", "color": "#3a2a22", "variation": 0.12, "acoustic": "metal"},
+    {"name": "ore_tin_light", "color": "#7b5b45", "variation": 0.14, "emissive": 0.03, "acoustic": "metal"}
   ]
 }
