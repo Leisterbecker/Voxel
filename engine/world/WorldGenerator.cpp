@@ -817,6 +817,8 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     if (caves.contains("catacombs") && planet_) loadCatacombs(caves["catacombs"]); // D-H21
     if (caves.contains("seaCaves") && planet_) loadSeaCaves(caves["seaCaves"]); // D-H23
 
+    if (caves.contains("ores")) loadOres(caves["ores"]); // D-H25
+
     // Villages.
     if (wg.contains("villages")) {
         const auto& v = wg["villages"];
@@ -3280,7 +3282,9 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
         }
 
     // Cave surfaces and decorations (near levels only, Caves.cpp, CaveFeatures.cpp).
-    if (caves && level <= 2 && paintCaves(ws, ug, level, origin, caveNoise, *col)) placeCaveFeatures(ws, level, origin);
+    const bool painted = caves && level <= 2 && paintCaves(ws, ug, level, origin, caveNoise, *col);
+    if (!ores_.kinds.empty() && level <= 2 && yMin < top) drawOres(ws, level, origin); // D-H25
+    if (painted) placeCaveFeatures(ws, level, origin);
     if (hole == Chasms::Fill::Wall) {
         chasms_.carve(ws, level, origin, mats_);
         furnish(ws);

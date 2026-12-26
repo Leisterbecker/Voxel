@@ -1,0 +1,15 @@
+{
+ "//": "Erzvorkommen (D-H25), mit scenes/headless_mines.json: Startgegend (Kalk), Schiefer 47 km O / 64 km N, Granit 27 km W / 25 km S.",
+ "size": [960, 540],
+ "defaults": {"hour": 11, "debugView": 0},
+ "shots": [
+  {"name": "kohlefloez", "pos": [-26812.33, 461.22, 24868.95], "look": [-45.3, 0.6]},
+  {"name": "kohle_moos", "pos": [47420.8, -35.87, -63573.48], "look": [26.3, -10.4]},
+  {"name": "kohle_felswand", "pos": [47504.95, 44.2, -63540.39], "look": [-156.7, -67.5]},
+  {"name": "kupfergang", "pos": [40.51, 187.11, 3.91], "look": [137.0, -50.4]},
+  {"name": "kupfer_hell", "pos": [-26843.11, 410.85, 24718.38], "look": [-100.9, -37.3]},
+  {"name": "kupfer_moos", "pos": [47434.97, 98.15, -63530.38], "look": [-49.0, -61.0]},
+  {"name": "zinngang", "pos": [-26972.84, 551.12, 24838.54], "look": [-10.8, 20.7]},
+  {"name": "zinn_doppelgang", "pos": [47531.33, -71.88, -63530.21], "look": [40.1, 66.0]}
+ ]
+}

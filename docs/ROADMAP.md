@@ -152,7 +152,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
 - [ ] Seltene Bauwerke als Würze: verlassenes Haus, Köhlerplatz, Wegkreuz, Hochsitz
 - [ ] Mehr Biome (Wüste, Vulkan, Pilzwald)
 - [ ] Größere Bauwerke (Burgen, Brücken), Innenräume, Dorfvarianten nach Biom
-- [ ] Erzadern, Untergrundseen, unterirdische Flüsse
+- [x] Erzadern (D-H15, D-H25), Untergrundseen, unterirdische Flüsse (D-H14)
 - [ ] Strukturen in MagicaVoxel modellieren (`assets/models/`)
 
 ### Persistenz
@@ -473,7 +473,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Schwefel, Asche, Obsidian, Frostbasalt und Gips ausgebaut: 25 neue Kammern, sieben neue Formen (D-H22, Wunsch des Nutzers)
 - [x] Unterwasserhöhlen: hinter blauen Löchern und Karstlöchern, in Klippen, unter dem Meeresgrund; 13 eigene Biome, Luftglocken, versunkener Schrein (D-H23, Wunsch des Nutzers)
 - [x] Schmugglerhöhle an Meeresgrotten: Steg, Boot, Waren, verborgener Gang mit Leiter zu einem Ausgang zwischen Felsen an Land (D-H24, Wunsch des Nutzers)
-- [ ] Erze und abbaubare Vorkommen mit eigenen Formen (`docs/ideas/erze.md`, im Gespräch)
+- [x] Erze I: gemeinsames System mit eigener 3D-Form je Sorte; Kohle, Kupfer, Zinn in Höhlen und an Felswänden (D-H25, Wunsch des Nutzers)
+- [ ] Erze II: Eisen, Blei, Schwefel, danach die höheren Stufen (`docs/ideas/erze.md`)
 - [ ] Orte und Bauwerke unter der Erde: Orte, weitere Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)
