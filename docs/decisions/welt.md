@@ -1031,3 +1031,27 @@ Daten in `worldgen.json` → `shrines`):
 - Elf Landschaftsräume, u. a. Salzebene, Felswüste, Federgrasebene, Bambusland, Farnhochland. Szene `scenes/tropics.json`.
 - Sandstürme und Sandschlieren am Boden bringt das Wetter (D-W42); offen (Wunsch des Nutzers): Sandfahnen an den Kämmen, Wanderdünen (Dünenphase rückt mit der Spielzeit in
   Schritten unter einem Voxel in Windrichtung, Kacheln werden im Hintergrund nachgezogen).
+
+## D-G44 – Kleinstellen: viele kleine Flecken in jedem Biom
+- **Anlass** (Wunsch des Nutzers): mehr Abwechslung in jedem Biom durch Details und kleine Stellen mit eigenem Charakter, nicht durch noch mehr große
+  Biome. Die Mikrobiome (`patches`) sind Schwellen in einem Rauschen: 60 bis 300 m groß, alle ähnlich geformt, ohne Mitte.
+- **Einzelne Formen statt Schwellen** (`engine/world/Spots.cpp`, `biomes.json` → `spots`): drei Raster (14, 38, 90 m) mit höchstens einer Stelle je
+  Zelle, Radius etwa 1 bis 30 m, viele kleine und wenige große, unregelmäßig ausgefranst, oft länglich. Die Stelle liegt ganz in ihrer Zelle, deshalb
+  sieht jeder Punkt nur drei Zellen nach. Was dort wächst, entscheidet die Mitte: Biom, Standort (Feuchte, Boden, Nordhang …), Gefälle. Jede Art hat
+  ihre Gegenden (`groups`): im einen Tal häufig, im nächsten gar nicht.
+- **Eine Stelle bringt mit**: eigenen Boden (auch nackten Fels der Gegend), Dichte und Höhe des Grases, Blumen einer Farbe, eigene Pflanzen nach Abstand von
+  der Mitte, den Anteil der sonstigen Pflanzen, der bleibt, eine Mulde oder Kuppe, einen Tümpel, Einzelstücke in der Mitte oder rundherum.
+- **166 Arten** für alle Biome: Moosmulde, Waldtümpel, Windwurf, Bärlauch, Dachsbau, Mohninsel, Hochstauden, Lesesteinhaufen, Moorauge, Kiesbank,
+  Biberplatz, Schneefleck, Frostbeule, Schmelztümpel, Gezeitentümpel, Windanriss, Karrenfeld, Wasserloch, Termitenstadt, Brandfläche, Lehmpfanne,
+  blühende Wüste, Lichtinsel, Bambusdickicht … Rund 10 bis 30 je Hektar, 5 bis 20 % des Bodens. Die überall gleichmäßig verstreuten Blumen sind auf
+  40 % zurückgenommen (`flowersAround`), sonst gehen die Inseln darin unter.
+- **Tümpel sind dicht** (wie D-G3): Der Spiegel steht unter dem tiefsten Punkt des Randes, ein Ring hält den Boden darüber; auf zu geneigtem Boden
+  entsteht keiner.
+- **Über `compose()`, nicht darin**: Orte, Höhlen und Hydrologie sehen das Land ohne Kleinstellen, die Stellen halten Abstand zu Orten, Zuwegen,
+  Höhleneingängen und Grenzwall. So gibt es keinen Kreis in den Abfragen. `surfaceAt`/`climateAt` enthalten sie; Aufrufer im Generator, die selbst
+  darüber entscheiden, wo Stellen liegen dürfen (Höhleneingänge, Untergrundbiome), fragen mit `withSpots = false`.
+- Neue Pflanzen (`engine/world/WildPlants.cpp`): Stauden (Brennnessel, Mädesüß, Weidenröschen, Disteln, Schachtelhalm …), Brombeere und Himbeere,
+  Schwertlilien, Bauten von Dachs, Kaninchen und Murmeltier, vom Biber gefällte Bäume.
+- Kosten: Generierung + 4 % am Start, + 2 % in der Savanne. Ohne Planetenkarte und ohne den Block `spots` bitgleich zu vorher.
+- `inspect` nennt die Kleinstelle; Suche und Zählung mit `tools/outview.cpp` (Befehle `k`, `c`), Szene `scenes/spots.json`.
+- Neue Biome bekommen von Anfang an eigene Kleinstellen (mindestens fünf Arten, darunter eine seltene).

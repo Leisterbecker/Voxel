@@ -371,7 +371,7 @@ public:
         float water = 0;      // water surface (voxels): sea level or the river/lake surface, whichever is higher
         float river = 0;      // 0..1 river channel/bank influence
     };
-    SurfaceInfo surfaceAt(double x, double z) const;
+    SurfaceInfo surfaceAt(double x, double z, bool withSpots = true) const; // withSpots false: without the small spots (D-G44), for caves
 
     // Water as a medium for the renderer (D-R19, underwater.json -> media): light absorbed and scattered per meter.
     struct WaterMedium {
@@ -394,6 +394,7 @@ public:
         float temperature = 0, humidity = 0; // 0..1
         float river = 0;              // 0..1 river channel/bank influence
         std::string waterKind;        // "", "sea", "river", "lake"
+        std::string spot;             // small spot (D-G44): German label, "" = none
         std::string ground;           // "", "trail", "old path", "cobbles", "mud", "wallow"
         bool inVillage = false;
         double depth = 0;             // m below the surface at the queried height (negative above it)
@@ -458,6 +459,14 @@ public:
     // Placements anchored within `radiusVoxels` (horizontal) of `center`, from the columns of `level` (1 = trees, rocks
     // and places; 0 also has the small ground cover). Columns not in the cache are built without caching them, so a
     // wide search does not push out what the streaming needs.
+    // Small spots of the biomes (D-G44): what lies at a position (German label, "" = nothing) and around it.
+    struct SpotInfo {
+        std::string name, label;
+        dvec2 center; // voxels
+        float radius; // voxels
+    };
+    std::string spotLabelAt(double x, double z) const;
+    std::vector<SpotInfo> spotsNear(double x, double z, double radiusVoxels) const;
     std::vector<Placement> placementsNear(dvec3 center, double radiusVoxels, int level = 1) const;
     const StructureLibrary& structureLibrary() const { return structures_; }
     // Cave entrances (D-G1, D-H3) whose extent touches the square around `center`; pointers stay valid as long as the
@@ -527,7 +536,7 @@ public:
         int biome = 0;                             // climate biome (selectBiome)
         int surfaceBiome = 0;                      // biome used for the surface, incl. "shore"/"wetland" (D27)
     };
-    ClimateInfo climateAt(double x, double z) const;
+    ClimateInfo climateAt(double x, double z, bool withSpots = true) const;
     // Site conditions (D-G5): moisture, soil, aspect, drainage, distance to water. For vegetation rules, maps and
     // other systems (fauna, fog in hollows, sounds).
     SiteInfo siteAt(double x, double z) const;
@@ -823,6 +832,8 @@ private:
         u8 foam[CHUNK_SIZE * CHUNK_SIZE];        // foam on the plunge pool * 255 (D-G13)
         u8 spring[CHUNK_SIZE * CHUNK_SIZE];      // karst spring pot and rim * 255 (D-G14)
         float minHeight, maxHeight, maxWater;
+        MaterialId spotMat[CHUNK_SIZE * CHUNK_SIZE]; // ground of a small spot (D-G44), AIR = the biome's
+        u8 spot[CHUNK_SIZE * CHUNK_SIZE];        // kind of the spot + 1, 0 = none
         std::vector<Placement> placements;
         std::vector<const CaveEntrance*> entrances;
         std::unique_ptr<WallColumn> wall;        // border wall in this column (D-G41)
@@ -966,6 +977,85 @@ private:
     std::shared_ptr<const Column> column(int level, i64 cx, i64 cz) const;
     std::shared_ptr<Column> buildColumn(int level, i64 cx, i64 cz) const;
     void collectPlacements(Column& col, int level, i64 x0, i64 z0, i64 extent) const;
+
+    // ---- Small spots (D-G44, Spots.cpp, biomes.json "spots")
+    static constexpr MaterialId SPOT_ROCK = 0xFFFF; // ground "@rock": bare rock of the province
+    struct SpotKind {
+        std::string name, label;
+        int cell = 0;                    // grid: 0 small, 1 medium, 2 large cells
+        float chance = 0.0f;             // per cell of its grid
+        float groups = 0.0f;             // voxels: size of the districts where it is common or missing
+        u64 seed = 0;
+        vec2 radius{0.0f}, stretch{1.0f}; // voxels; long axis / short axis
+        float skew = 1.0f;               // > 1: mostly small ones, few large ones
+        float slope = 1.0f;              // steepest ground
+        vec2 rise{0.0f}, water{0.0f};    // voxels: mound (< 0 hollow); depth of a pool
+        MaterialId bed = AIR;            // of the pool, else as in small lakes
+        SiteRule site;
+        bool nearWater = false, shaped = false;
+        float grass = 1.0f, grassHeight = 1.0f, flowerDensity = 0.0f; // factors on the biome's grass
+        std::vector<MaterialId> flowers;
+        vec3 keep{1.0f};                 // share of the biome's own plants that stays, by layer role (floor, canopy, understory)
+        struct Ground {
+            MaterialId material = AIR;
+            float threshold = -1.0f, scale = 10.0f;
+            bool all = true;
+            vec2 range{0.0f, 1.0f};      // 0 middle .. 1 rim
+        };
+        std::vector<Ground> ground;
+        struct Plant {
+            int layer = -1, structure = 0;
+            float density = 0.0f;
+            vec2 range{0.0f, 1.0f};
+        };
+        std::vector<Plant> plants;
+        u32 layers = 0;                  // vegetation layers with own plants
+        struct Piece {
+            std::vector<int> structures;
+            float chance = 1.0f;
+            ivec2 count{1, 1};
+            vec2 distance{0.0f};         // in radii from the middle
+            float clear = 0.0f;          // voxels around it without plants
+            int maxLevel = 1;
+        };
+        std::vector<Piece> pieces;
+        std::vector<u8> biomes;          // allowed, by surface biome
+    };
+    struct SpotGrid {
+        double size = 140.0;             // voxels
+        float cover = 0.7f;              // share of the cells that may hold a spot
+        float density = 1.0f;            // factor on the chances of its kinds
+        double pieceReach = 0.0;
+        std::vector<std::vector<int>> kinds; // by surface biome
+    };
+    struct SpotCell {
+        int kind = -1;
+        dvec2 center{0.0};
+        vec2 along{1.0f, 0.0f};
+        float radius = 0.0f, squeeze = 1.0f, rise = 0.0f, level = 0.0f, depth = 0.0f;
+        u64 hash = 0;
+    };
+    struct SpotHit {
+        int kind = -1;
+        float t = 1.0f; // 0 middle .. 1 rim
+        u64 hash = 0;
+        float distance = 0.0f; // voxels to the middle
+    };
+    void loadSpots(const nlohmann::json& j, const std::function<int(const std::string&)>& biomeIndex);
+    const SpotCell& spotCell(int size, i64 cx, i64 cz) const; // valid until the next call
+    SpotCell makeSpot(int size, i64 cx, i64 cz) const;
+    // The spot at a position; shapes the ground and may add a pool. compose() itself knows no spots: places and caves are
+    // set into the land without them.
+    SpotHit applySpots(Composed& c, double x, double z, int level) const;
+    MaterialId spotGround(const SpotHit& hit, double x, double z, bool wet) const; // AIR = as around
+    float spotClear(const SpotHit& hit) const;
+    bool spotsUse(int layer, double x, double z) const; // may a spot here fill this vegetation layer?
+    void collectSpotPieces(Column& col, int level, i64 x0, i64 z0, i64 extent) const;
+    float settledGround(float ground, const Structure& s, double x, double z) const;
+    std::vector<SpotKind> spotKinds_;
+    std::array<SpotGrid, 3> spotCells_;
+    u64 spotGeneration_ = 0;
+    float spotFlowers_ = 1.0f; // factor on the flowers strewn evenly over a biome, so that the islands stand out
     const Village& village(i64 cellX, i64 cellZ) const;
     Village buildVillage(i64 cellX, i64 cellZ) const;
     void villagesNear(double x0, double z0, double x1, double z1, std::vector<const Village*>& out) const;

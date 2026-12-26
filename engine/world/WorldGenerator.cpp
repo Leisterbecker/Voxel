@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <cmath>
 #include <future>
 #include <nlohmann/json.hpp>
@@ -636,6 +637,9 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                   sc.elevation + (sc.tempMean + sc.tempAmp - snowWarm_) / planet_->lapseRate());
     }
 
+    // Small spots in every biome (Spots.cpp, D-G44).
+    if (planet_ && biomes.contains("spots")) loadSpots(biomes["spots"], biomeIndex);
+
     // Below the water surface (Underwater.cpp, underwater.json).
     loadUnderwater(underwater);
 
@@ -1078,7 +1082,7 @@ void WorldGenerator::surfaceHeights(float* out, dvec2 corner, int n, float spaci
     for (int j = 0; j < n; ++j)
         for (int i = 0; i < n; ++i) {
             const ClimateInfo c = climateAt((corner.x + i * static_cast<double>(spacing)) / voxelSize_,
-                                            (corner.y + j * static_cast<double>(spacing)) / voxelSize_);
+                                            (corner.y + j * static_cast<double>(spacing)) / voxelSize_, false);
             out[i + j * n] = std::max(c.height, c.water) * voxelSize_;
         }
 }
@@ -2364,6 +2368,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
     std::array<float, N * N> curtains, crags;
     std::array<u8, N * N> foams;
     std::array<u8, N * N> springs;
+    std::array<SpotHit, N * N> spots;
     const float curtainThick = std::max(curtainThick_, static_cast<float>(step));
     for (int j = 0; j < NP; ++j)
         for (int i = 0; i < NP; ++i) {
@@ -2372,7 +2377,8 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             applyPlanet(r, planetH[k]);
             raw[5][k] = r.temp, raw[6][k] = r.humid; // later passes read the climate from here
             raws[k] = r;
-            const Composed c = compose(r, static_cast<double>(bx + i * step), static_cast<double>(bz + j * step), false);
+            Composed c = compose(r, static_cast<double>(bx + i * step), static_cast<double>(bz + j * step), false);
+            const SpotHit spot = applySpots(c, static_cast<double>(bx + i * step), static_cast<double>(bz + j * step), level); // D-G44
             heights[k] = c.rawHeight;
             biomes[k] = c.biome;
             lifts[k] = c.lift;
@@ -2383,6 +2389,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             if (i > 0 && j > 0 && i <= N && j <= N) {
                 const int o = (i - 1) + (j - 1) * N;
                 crags[o] = c.crag;
+                spots[o] = spot;
                 sites[o] = site(r, c, static_cast<double>(bx + i * step), static_cast<double>(bz + j * step));
                 curtains[o] = c.fallDist < curtainThick ? c.fallTop : -1e30f;
                 foams[o] = static_cast<u8>(std::clamp(c.foam, 0.0f, 1.0f) * 255.0f);
@@ -2525,6 +2532,16 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
                         }
                     }
                 if (extra & EXT_VERGE) gf *= 1.6f;
+                col->spot[o] = 0, col->spotMat[o] = AIR;
+                if (spots[o].kind >= 0) {
+                    const bool wet = h < waters[k];
+                    if (!(flags & (COL_TRAIL | COL_OLDPATH | COL_MUD | COL_PATH))) col->spotMat[o] = spotGround(spots[o], wx, wz, wet);
+                    if (hashToFloat(hash2(x0 + i * step, z0 + j * step, 0x5B77)) > (spots[o].t - 0.85f) * 5.0f) {
+                        col->spot[o] = static_cast<u8>(spots[o].kind + 1);
+                        if (col->spotMat[o] != AIR) gf /= std::max(patch ? sb.groundPatches[patch - 1].grass : 1.0f, 0.05f);
+                        gf *= spotKinds_[spots[o].kind].grass;
+                    }
+                }
                 if (!pads.empty()) applyPads(0.0f, wx, wz, pads, &gf);
                 col->grassFactor[o] = static_cast<u8>(std::clamp(gf * 100.0f, 0.0f, 255.0f));
                 extra = static_cast<u8>((extra & 0x0F) | (patch << 4));
@@ -2594,9 +2611,13 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 const double z = (cz + rng.uniform()) * layer.cellSize;
                 const float roll = rng.uniform();
                 if (layer.keepClear > 0.0 || layer.standsOnly) // cheap test before the terrain
-                    if ((layer.standsOnly || roll >= layer.maxDensity) && !standsMayUse(li, x, z)) continue;
+                    if ((layer.standsOnly || roll >= layer.maxDensity) && !standsMayUse(li, x, z) && !(layer.standsOnly && spotsUse(li, x, z))) continue;
                 const Raw raw = sampleRaw(x, z);
-                const Composed c = compose(raw, x, z, false);
+                Composed c = compose(raw, x, z, false);
+                const float land = c.rawHeight; // without the small spots (D-G44)
+                const SpotHit spotHit = applySpots(c, x, z, 0);
+                const SpotKind* spot = spotHit.kind >= 0 ? &spotKinds_[spotHit.kind] : nullptr;
+                if (spot && spotHit.distance < spotClear(spotHit)) continue;
                 const float waterTop = std::max(seaLevel_, c.water);
                 const bool wet = c.rawHeight < waterTop + 0.3f / voxelSize_ || c.river > 0.3f;
                 // Few trees find a hold on rock towers (D-G33).
@@ -2606,7 +2627,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 int chosen = -1;
                 float standAge = 0.5f;
                 const StandType* stand = standAt(x, z, c.biome, &standAge); // forest stand (D-G31)
-                if (layer.standsOnly && (!stand || !(stand->layers >> li & 1))) continue;
+                if (layer.standsOnly && (!stand || !(stand->layers >> li & 1)) && !(spot && spot->layers >> li & 1)) continue;
                 // Clearings (D-G4): canopy trees thin out, the understory thickens along the edge.
                 float forest = 1.0f, edge = 0.0f;
                 if (biome.clearingScale > 0.0f && layer.role != 0) {
@@ -2641,7 +2662,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 };
                 bool landVeg = false; // landscape type (D-G23) changes the species mix here
                 for (int t = 0; t < raw.land.n; ++t) landVeg |= landFx_[raw.land.type[t]].changesVegetation;
-                if (!landVeg && !stand) {
+                if (!landVeg && !stand && !spot) {
                     for (const auto& v : biome.vegetation) {
                         const float w = entryWeight(v);
                         if (w < 0.0f) continue;
@@ -2683,6 +2704,18 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                             cand.emplace_back(w, v.structure);
                             total += w;
                         }
+                    if (spot) { // small spot: its own plants, and only a share of the usual ones
+                        const float keep = spot->keep[layer.role];
+                        for (auto& e : cand) e.first *= keep;
+                        total *= keep;
+                        for (const SpotKind::Plant& v : spot->plants) {
+                            if (v.layer != li || spotHit.t < v.range.x || spotHit.t > v.range.y) continue;
+                            const Structure& vs = structures_.get(v.structure);
+                            if (vs.inWater || vs.onWater ? (depthHere < vs.waterDepth.x || depthHere > vs.waterDepth.y) : wet) continue;
+                            cand.emplace_back(v.density, v.structure);
+                            total += v.density;
+                        }
+                    }
                     const float limit = std::max(1.0f, ownOrig);
                     const float scale = total > limit ? limit / total : 1.0f;
                     for (const auto& [w, st] : cand) {
@@ -2726,7 +2759,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 const double probe = 1.2 / voxelSize_;
                 const float hx = compose(sampleRaw(x + probe, z, false), x + probe, z, false).rawHeight; // height only
                 const float hz = compose(sampleRaw(x, z + probe, false), x, z + probe, false).rawHeight;
-                if (std::max(std::abs(hx - c.rawHeight), std::abs(hz - c.rawHeight)) > s.maxSlope * 1.2f / voxelSize_) continue;
+                if (std::max(std::abs(hx - land), std::abs(hz - land)) > s.maxSlope * 1.2f / voxelSize_) continue;
                 if (blockedByPlace(reservedHere, layer.role, x, z)) continue;
                 if (!paths.empty() && poiPathDistance(paths, x, z) < (layer.role == 1 ? 2.2f : 1.2f) / voxelSize_) continue;
                 if (wallNear && wallBlocks(layer.role, dvec2(x, z))) continue;
@@ -2737,12 +2770,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 p.variant = static_cast<int>(rng.next() % s.variants.size());
                 p.rotation = rng.rangeInt(0, 3);
                 if (aquatic) p.rotation = aquaticRotation(chosen, x, z, p.rotation); // streamers along the flow (D-U4)
-                float ground = c.rawHeight;
-                if (s.settle > 0.0f)
-                    for (int k = 0; k < 8; ++k) {
-                        const double px = x + std::cos(k * 0.7854) * s.settle / voxelSize_, pz = z + std::sin(k * 0.7854) * s.settle / voxelSize_;
-                        ground = std::min(ground, compose(sampleRaw(px, pz, false), px, pz, false).rawHeight);
-                    }
+                float ground = settledGround(c.rawHeight, s, x, z);
                 if (!pads.empty() && !s.onWater) ground = applyPads(ground, x, z, pads);
                 if (wallNear && !s.onWater) ground -= wallDitch(dvec2(x, z));
                 const i64 ay = s.onWater ? static_cast<i64>(std::ceil(waterTop - 0.5f))
@@ -2761,6 +2789,8 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 }
             }
     }
+
+    if (!spotKinds_.empty()) collectSpotPieces(col, level, x0, z0, extent);
 
     // Old trees over root caves.
     for (const CaveEntrance* e : col.entrances)
@@ -2995,7 +3025,8 @@ void WorldGenerator::addCompanions(Column& col, const Placement& host, int level
             const double x = static_cast<double>(host.anchor.x) + std::cos(az) * d;
             const double z = static_cast<double>(host.anchor.z) + std::sin(az) * d;
             const Raw raw = sampleRaw(x, z);
-            const Composed c = compose(raw, x, z, false);
+            Composed c = compose(raw, x, z, false);
+            applySpots(c, x, z, 0);
             if (c.rawHeight < std::max(seaLevel_, c.water) + 0.3f / voxelSize_ || onGroundFeature(x, z, c.biome)) continue;
             Placement p;
             p.structure = comp.structure;
@@ -3116,6 +3147,10 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
             else if (rock && !rock->beach.empty() && akinBiome(col->biome[ci]) == beachBiome_) // sand or shingle of the local rock (D-G34)
                 surfaceMat = subMat = rock->beach[hash2(static_cast<i64>(std::floor((vnoise(origin.x + x * step, origin.z + z * step, 9.0f / voxelSize_, 0xC0B4) + 1.0f) * 2.5f)), 0, 0xC0B5) % rock->beach.size()];
             Bedding bedding{rock, static_cast<double>(origin.x + x * step), static_cast<double>(origin.z + z * step), step};
+            if (const MaterialId sm = col->spotMat[ci]; sm != AIR && !cliff && col->spring[ci] <= 90) { // small spot (D-G44)
+                if (sm != SPOT_ROCK) surfaceMat = sm;
+                else surfaceMat = subMat = biome.cliff, cliff = true;
+            }
             const float strataWarp = rock ? col->strata[ci] + 1.4f * (hashToFloat(hash2(origin.x + x * step, origin.z + z * step, 0xBED7)) - 0.5f) : col->strata[ci] * biome.strataThickness * 1.5f;
             const float strataThickness = rock ? rock->thickness : biome.strataThickness;
             const std::vector<MaterialId>& strata = rock ? rock->strata : biome.strata;
@@ -3204,7 +3239,21 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                 const u64 hsh = hash2(w.x, w.z, static_cast<u64>(seed_) ^ 0x6A55);
                 const float r = hashToFloat(hsh);
                 // Flowers in clumps of mostly one color (D-G4), more along path verges.
-                float flowerDensity = biome.flowerDensity * ((ext & EXT_VERGE) ? 2.5f : 1.0f);
+                const SpotKind* spot = col->spot[ci] ? &spotKinds_[col->spot[ci] - 1] : nullptr; // D-G44
+                float flowerDensity = biome.flowerDensity * spotFlowers_ * ((ext & EXT_VERGE) ? 2.5f : 1.0f);
+                if (spot) flowerDensity *= std::min(spot->grass, 1.0f);
+                if (spot && !spot->flowers.empty()) {
+                    // An island of its own flowers, denser and sparser within.
+                    const float u = vnoise(static_cast<double>(w.x), static_cast<double>(w.z), 1.6f / voxelSize_, 0xF10D);
+                    if (level == 0 && hashToFloat(hashCombine(hsh, 91)) < spot->flowerDensity * std::clamp(1.0f + 1.3f * u, 0.1f, 2.0f)) {
+                        const int stem = 1 + static_cast<int>((hsh >> 8) % 4);
+                        for (int k = 0; k <= stem; ++k)
+                            if (const int y = firstAir + k; y >= 0 && y < N && ws[voxelIndex(x, y, z)] == AIR)
+                                ws[voxelIndex(x, y, z)] = k < stem ? (biome.flowerStem != AIR ? biome.flowerStem : biome.grass[0]) : spot->flowers[(hsh >> 16) % spot->flowers.size()];
+                        continue;
+                    }
+                    flowerDensity = 0.0f;
+                }
                 if (biome.flowerClump > 0.0f && flowerDensity > 0.0f &&
                     r < flowerDensity * ((1.0f - biome.flowerClump) + biome.flowerClump / clusterNorm_)) {
                     const float u = vnoise(static_cast<double>(w.x), static_cast<double>(w.z), 4.0f / voxelSize_, 0xF10E) * 0.5f + 0.5f;
@@ -3257,6 +3306,7 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                     const float k = glm::smoothstep(thr, thr + 0.2f, n);
                     maxH = glm::mix(maxH, static_cast<float>(biome.grassTallHeight), k);
                 }
+                if (spot) maxH *= spot->grassHeight;
                 if (ext & EXT_VERGE) maxH *= 1.45f; // overgrown verge along paths
                 if (ext & EXT_STRIP) maxH *= 0.8f;  // grassy middle strip of a cart track: a little shorter
                 if (best <= 1.0f) {
@@ -3440,9 +3490,10 @@ bool WorldGenerator::onGroundFeature(double x, double z, int biome, float coarse
            g.lower > 0.3f / voxelSize_; // banks of a sunken lane
 }
 
-WorldGenerator::SurfaceInfo WorldGenerator::surfaceAt(double x, double z) const {
+WorldGenerator::SurfaceInfo WorldGenerator::surfaceAt(double x, double z, bool withSpots) const {
     const Raw raw = sampleRaw(x, z);
     Composed c = compose(raw, x, z, false);
+    if (withSpots) applySpots(c, x, z, 0);
     SurfaceInfo info;
     bool inVillage = false;
     info.height = settle(c.rawHeight, x, z, nullptr, &inVillage);
@@ -3460,9 +3511,10 @@ WorldGenerator::SurfaceInfo WorldGenerator::surfaceAt(double x, double z) const 
     return info;
 }
 
-WorldGenerator::ClimateInfo WorldGenerator::climateAt(double x, double z) const {
+WorldGenerator::ClimateInfo WorldGenerator::climateAt(double x, double z, bool withSpots) const {
     const Raw raw = sampleRaw(x, z);
-    const Composed c = compose(raw, x, z, false);
+    Composed c = compose(raw, x, z, false);
+    if (withSpots) applySpots(c, x, z, 0);
     ClimateInfo info;
     info.temperature = raw.temp * 0.5f + 0.5f;
     info.humidity = raw.humid * 0.5f + 0.5f;
@@ -3572,7 +3624,8 @@ void WorldGenerator::sampleSurfaceGrid(i64 x0, i64 z0, int nx, int nz, int step,
             Raw r{raw[0][k], raw[1][k], raw[2][k], raw[3][k], raw[4][k], raw[5][k], raw[6][k], raw[7][k], raw[8][k]};
             applyPlanet(r, planetH[k]);
             const double x = static_cast<double>(x0 + i64(i) * step), z = static_cast<double>(z0 + i64(j) * step);
-            const Composed c = compose(r, x, z, false);
+            Composed c = compose(r, x, z, false);
+            applySpots(c, x, z, std::bit_width(static_cast<unsigned>(step)) - 1);
             MapSample& s = out[k];
             s.stand = 255; // the sample array is reused between tiles
             s.temperature = r.temp * 0.5f + 0.5f;

@@ -210,6 +210,10 @@ assets/          JSON-Daten (siehe README)
   Pflanzen in `WarmPlants.cpp`. Orte je Landschaft: `docs/history/worldgen/tools/warmsites.cpp`, Szene `scenes/warm.json`.
   Wüste, Steppe, Tropenwald (D-G43): Dünenmeere `Dunes.cpp` (`worldgen.json` → `dunes`; `duneSea`/`dunesAt`, auch in der Fernsicht), Verwehungen an Orten
   (`Pad::drift`, `sandPad`), Regenwald aus `stands` (`jungle_*`), Pflanzen in `JunglePlants.cpp`, `rootTree` je Biom. Szene `scenes/tropics.json`.
+* **Kleinstellen** (D-G44, `engine/world/Spots.cpp`, `biomes.json` → `spots`): kleine Flecken (Radius 1–30 m) in jedem Biom mit eigenem Boden, Pflanzen, Mulde/
+  Kuppe/Tümpel, Einzelstücken; eine je Zelle dreier Raster, Art nach Biom und Standort der Mitte. Liegen über `compose()` (`applySpots`), Orte und Höhlen sehen
+  sie nicht. Pflanzen in `WildPlants.cpp`; `inspect` nennt die Stelle, `tools/outview.cpp` sucht (`k`) und zählt (`c`). Szene `scenes/spots.json`. Neue Biome
+  bekommen von Anfang an eigene Kleinstellen.
 * **Bergland** (D-G24, `massifHeight`, `planet.relief`): Täler/Rücken 3–10 km, 25 m (Ebene) bis 1800 m (Hochgebirge) nach
   Planetenhöhe und Hochlandzonen; Talnetz auf der Nulllinie des Rauschens, Grate nur oben. Altes Gebirgsrauschen × 0,2;
   Fels/Schnee aus Klima und Steilheit (`cliffSlope` je Biom). Testbilder hoher Berge mit Standardeinstellungen, nicht

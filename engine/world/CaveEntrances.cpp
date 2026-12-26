@@ -329,6 +329,7 @@ WorldGenerator::Probe WorldGenerator::probe(dvec3 pos) const {
     settleVillages(c.height, pos.x, pos.z, nullptr, &inVillage);
     p.inVillage = inVillage;
     const SurfaceInfo si = surfaceAt(pos.x, pos.z);
+    p.spot = spotLabelAt(pos.x, pos.z);
     if (si.ground & COL_WET) p.ground = "wallow";
     else if (si.ground & COL_MUD) p.ground = "mud";
     else if (si.ground & COL_COBBLE) p.ground = "cobbles";

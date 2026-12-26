@@ -536,6 +536,21 @@
     { "name": "wormwood_leaves", "color": "#8f9a84", "variation": 0.1, "tint": 0.1, "acoustic": "foliage" },
     { "name": "feather_grass", "color": "#c9bf96", "variation": 0.1, "tint": 0.2, "blades": true, "type": "plant", "sway": 1.2, "season": "steppe", "acoustic": "grass" },
     { "name": "steppe_blade", "color": "#a39a58", "variation": 0.1, "tint": 0.2, "blades": true, "type": "plant", "sway": 1.2, "season": "steppe", "acoustic": "grass" },
-    { "name": "steppe_blade_green", "color": "#7f8a4a", "variation": 0.1, "tint": 0.2, "blades": true, "type": "plant", "sway": 1.2, "season": "steppe", "acoustic": "grass" }
+    { "name": "steppe_blade_green", "color": "#7f8a4a", "variation": 0.1, "tint": 0.2, "blades": true, "type": "plant", "sway": 1.2, "season": "steppe", "acoustic": "grass" },
+    {"name": "herb_leaves", "color": "#4c7a33", "variation": 0.12, "tint": 0.2, "type": "plant", "sway": 0.7, "season": "grass", "acoustic": "foliage"},
+    {"name": "herb_leaves_light", "color": "#6b9543", "variation": 0.12, "tint": 0.2, "type": "plant", "sway": 0.7, "season": "grass", "acoustic": "foliage"},
+    {"name": "bramble_leaves", "color": "#3f6a2f", "variation": 0.14, "tint": 0.15, "season": "shrub", "acoustic": "foliage"},
+    {"name": "bramble_leaves_dark", "color": "#2f5226", "variation": 0.14, "tint": 0.15, "season": "shrub", "acoustic": "foliage"},
+    {"name": "thistle_leaves", "color": "#71896a", "variation": 0.1, "tint": 0.15, "type": "plant", "sway": 0.5, "season": "grass", "acoustic": "foliage"},
+    {"name": "horsetail", "color": "#5f8c46", "variation": 0.1, "tint": 0.15, "type": "plant", "sway": 0.6, "season": "grass", "acoustic": "foliage"},
+    {"name": "meadowsweet_bloom", "color": "#e9e2c4", "variation": 0.06, "type": "plant", "sway": 0.9, "acoustic": "foliage"},
+    {"name": "loosestrife_bloom", "color": "#a6489a", "variation": 0.1, "type": "plant", "sway": 0.9, "acoustic": "foliage"},
+    {"name": "blackberry", "color": "#241a33", "variation": 0.12, "acoustic": "foliage"},
+    {"name": "berry_orange", "color": "#e0801c", "variation": 0.1, "acoustic": "foliage"},
+    {"name": "glasswort", "color": "#6a8a4a", "variation": 0.12, "acoustic": "foliage"},
+    {"name": "glasswort_red", "color": "#9a4a42", "variation": 0.14, "acoustic": "foliage"},
+    {"name": "marram_blade", "blades": true, "color": "#9aa867", "variation": 0.12, "tint": 0.15, "type": "plant", "sway": 1.1, "season": "steppe", "acoustic": "grass"},
+    {"name": "herb_carpet", "color": "#48762f", "variation": 0.16, "tint": 0.2, "season": "grass", "acoustic": "grass"},
+    {"name": "bamboo_litter", "color": "#a08a58", "variation": 0.16, "acoustic": "leaves"}
   ]
 }
