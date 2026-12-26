@@ -468,6 +468,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Viertes Wunder: Titanenhand, versteinerte Hand von 40 m mit einem Garten in der Handfläche (D-H20, Wunsch des Nutzers)
 - [x] Katakomben unter den Kapellenruinen: Grabgänge, Beinhaus, Krypta, Stiftergruft, Durchbruch in die Höhlen (D-H21, Wunsch des Nutzers)
 - [x] Schwefel, Asche, Obsidian, Frostbasalt und Gips ausgebaut: 25 neue Kammern, sieben neue Formen (D-H22, Wunsch des Nutzers)
+- [x] Unterwasserhöhlen: hinter blauen Löchern und Karstlöchern, in Klippen, unter dem Meeresgrund; 13 eigene Biome, Luftglocken, versunkener Schrein (D-H23, Wunsch des Nutzers)
+- [ ] Erze und abbaubare Vorkommen mit eigenen Formen (`docs/ideas/erze.md`, im Gespräch)
 - [ ] Orte und Bauwerke unter der Erde: Orte, weitere Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)

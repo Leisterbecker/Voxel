@@ -48,7 +48,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Testszene `scenes/wonders.json` mit `scenes/headless_caves.json`; Wurzelherz `RootHeart.cpp`, `wonders.rootHeart`, `find root_heart`, D-H18,
                  Testszene `scenes/root_heart.json`; Spiegelsee `MirrorLake.cpp`, `wonders.mirrorLake`, `find mirror_lake`, D-H19, Testszene `scenes/mirror_lake.json`; Titanenhand `TitanHand.cpp`,
                  `wonders.titanHand`, `find titan_hand`, D-H20, Testszene `scenes/titan_hand.json`), Catacombs (Katakomben unter den Kapellenruinen, `catacombs`, `catacombsNear`, D-H21,
-                 Testszene `scenes/catacombs.json` mit `scenes/headless_mines.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
+                 Testszene `scenes/catacombs.json` mit `scenes/headless_mines.json`), SeaCaves (Höhlen des Meeres: hinter blauen Löchern, in Klippen, unter dem Meeresgrund, `seaCaves`,
+                 `seaCavesNear`, `find sea_cave_…`, Werkzeug `docs/history/caves/tools/seacaves.cpp`, D-H23, Testszene `scenes/sea_caves.json` mit `scenes/headless_mines.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
                  kalten Fenstern, `belt`, `beltAt`/`layerDepth`, D-H9, Testszene `scenes/cave_climates.json`; flüssige Lava mit Seen, Strömen, Fällen, `belt.lava`, D-H10), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
                  Underwater (alles unter dem Wasserspiegel: Grund, Unterwasserbiome, Flora, Fundorte; D-U1,
                  `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`; Schaar/Halde D-U2, Seecharaktere D-U3,
@@ -59,7 +60,7 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  versunkene Portalschreine `UnderwaterShrines.cpp` D-U9; Tiefsee nach Grundtiefe: Hang, Kaltwasserkorallen,
                  Tiefseeebene, Schlotfelder, Leuchtwesen `UnderwaterDeep.cpp` D-U10, Testszene `scenes/deep.json`; Eismeer unter ≈ 2 °C
                  mit Eisbergfurchen und gestrandeten Eisbergen D-U12, Testszene `scenes/polar.json`; blaue Löcher `UnderwaterHoles.cpp`,
-                 `blueHolesNear` für caves D-U18, Testszene `scenes/blue_holes.json`)
+                 `blueHolesNear`, Höhlen dahinter D-H23, D-U18, Testszene `scenes/blue_holes.json`)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe

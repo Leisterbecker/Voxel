@@ -1,0 +1,121 @@
+{
+ "//": "Höhlen des Meeres (D-H23), mit scenes/headless_mines.json: Meeresgrotte, Einsturz im Meeresgrund und Klippenhöhle an der Basaltküste ≈ 29 km O / 10 km N, Eisgrotte ≈ 197 km N, blaues Loch ≈ 516 km O / 912 km S.",
+ "size": [
+  960,
+  540
+ ],
+ "defaults": {
+  "hour": 12,
+  "debugView": 0
+ },
+ "shots": [
+  {
+   "name": "grotte_tor",
+   "pos": [
+    29044.65,
+    -3.1,
+    -12992.68
+   ],
+   "look": [
+    -44.8,
+    0.0
+   ]
+  },
+  {
+   "name": "luftglocke",
+   "pos": [
+    28966.64,
+    -23.58,
+    -12977.95
+   ],
+   "look": [
+    -115.8,
+    -5.7
+   ]
+  },
+  {
+   "name": "leuchtgarten",
+   "pos": [
+    27631.61,
+    -66.86,
+    -8467.5
+   ],
+   "look": [
+    13.0,
+    -5.7
+   ]
+  },
+  {
+   "name": "gipsschwerter",
+   "pos": [
+    27581.42,
+    -91.96,
+    -8459.51
+   ],
+   "look": [
+    -5.1,
+    -5.7
+   ]
+  },
+  {
+   "name": "glutspalten",
+   "pos": [
+    29617.75,
+    -85.88,
+    -7236.59
+   ],
+   "look": [
+    49.4,
+    -5.7
+   ]
+  },
+  {
+   "name": "eisdom",
+   "pos": [
+    23501.76,
+    -18.27,
+    -196700.2
+   ],
+   "look": [
+    -28.9,
+    -5.7
+   ]
+  },
+  {
+   "name": "blaues_loch_galerie",
+   "pos": [
+    516391.67,
+    -31.94,
+    911547.46
+   ],
+   "look": [
+    -89.3,
+    0.0
+   ]
+  },
+  {
+   "name": "tropfsteine",
+   "pos": [
+    516308.86,
+    -43.77,
+    911552.39
+   ],
+   "look": [
+    -148.0,
+    -5.7
+   ]
+  },
+  {
+   "name": "meeresschrein",
+   "pos": [
+    29593.4,
+    -97.07,
+    -7270.35
+   ],
+   "look": [
+    46.4,
+    -8.5
+   ]
+  }
+ ]
+}

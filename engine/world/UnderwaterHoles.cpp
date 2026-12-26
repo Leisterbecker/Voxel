@@ -114,9 +114,19 @@ dvec2 WorldGenerator::blueHoleCandidate(i64 ci, i64 cj, int k) const {
 
 const std::optional<WorldGenerator::BlueHole>& WorldGenerator::blueHoleCell(i64 ci, i64 cj) const {
     const u64 key = cellKey(ci, cj);
+    // The columns of a chunk ask for the same cell again and again: without the memo the threads queue for the lock (D-H23).
+    struct Memo {
+        u64 instance = 0, key = 0;
+        const std::optional<BlueHole>* hole = nullptr;
+    };
+    thread_local Memo memo;
+    if (memo.hole && memo.instance == instance_ && memo.key == key) return *memo.hole;
     {
         std::lock_guard lock(blueHoleMutex_);
-        if (auto it = blueHoleCells_.find(key); it != blueHoleCells_.end()) return it->second;
+        if (auto it = blueHoleCells_.find(key); it != blueHoleCells_.end()) {
+            memo = {instance_, key, &it->second}; // entries stay where they are
+            return it->second;
+        }
     }
     const auto& b = uw_.blueHoles;
     std::optional<BlueHole> res;
