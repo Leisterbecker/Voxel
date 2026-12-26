@@ -84,7 +84,7 @@ keine konkreten Orte.
 
 | Volk | Aussehen | Anmerkung |
 |---|---|---|
-| Orks | ≈ 1,95 m, massig, leicht vorgebeugt; ascholiv, Unterbiss mit Hauern, schwarzer Kamm, Narben; Flickrüstung aus Schrott der alten Schlachtfelder, Fell, Knochenkette | eigene Note: Plünderer der Schlachtfelder |
+| Orks | ≈ 2,3 m, deutlich größer und bulliger als Menschen (Schultern ≈ 0,9 m, Arme wie Keulen), Kopf tief zwischen den Schultern; ascholiv, große Hauer, wilde Mähne mit Zöpfen und Strähnen, rote Kriegsbemalung, Narben; Flickrüstung aus Schrott der alten Schlachtfelder, riesiger Schulterpanzer mit Dornen, zerrissenes Fell, Trophäen aus Zähnen und Knochen | Wunsch des Nutzers: groß, bullig, wild; Plünderer der Schlachtfelder |
 | Trolle | 4–5 m, märchenhaft (nordische Sagen): steingraue Haut mit Flechten, riesige Nase, kleine Augen, Moos, Farne und ein Bäumchen auf dem Rücken, lange Arme, kurze Beine, Schwanz mit Quaste, Sackleinen | im Spiel eher gröbere Voxel (z. B. 5 cm) |
 | Goblins | ≈ 1,1 m, sehnig, dünne Glieder, lange spitze Nase und Kinn, nach oben gerichtete Ohren, gelbe Augen; zerlumpter Kapuzenumhang | klar vom Kobold getrennt (Hausgeist, rund, rote Mütze) |
 | Rattenvolk (Arbeitsname) | ≈ 1,5 m, gebeugt; Rattenkopf mit langer Schnauze, runden Ohren, Schnurrhaaren, nacktem Schwanz; Lumpenmantel, Binden, Fläschchen mit fahlem Leuchten | eigene Gestaltung (nicht die geschützten „Skaven“); Vorschlag: aus Schlachtfeld-Ratten durch Magie entstanden, Träger der Seuchen |
