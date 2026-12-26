@@ -281,6 +281,8 @@ assets/          JSON-Daten (siehe README)
   Baums zurückgebogen (Voxel bleiben stehen); je Baum ein gedämpfter Schwinger am Windfeld, Karte 256² × 0,75 m
   (Binding 33) aus `WorldGenerator::swayField`; beleuchtet wird die Ruhelage (`treeRestPos`). `structures.json` →
   `"sway"` (< 0 = starr, hält Kronen daneben fest); `renderer.treeSway.strength 0` = aus.
+* Büsche weichen Körpern aus (D-R32): Laub höchstens 2 m über Boden ist durchlässig (`World::isBrush`, bremst und raschelt; `blocks` statt `isSolid`
+  für Kollision nehmen), `brushPush`/`brushGap` in trace.glsl öffnen eine Lücke um die Körper (`A.pushers`, z = Höhe, w = am Boden).
 * Schnee als Höhenfeld (D-R6, `shaders/snow.glsl`): Säulen je Ebene-0-Spalte über dem ersten festen Nicht-Pflanzen-
   Voxel, Höhe aus `snowDepthAt` (Spuren sind Rinnen); Bodenkarte, Oberfläche, Maxima in Bindings 28–30, nur bei
   Schnee aktiv (`snow_surface.comp`, `snow_max.comp` im Slot „sky“), Schnitt im Primärstrahl vor dem Voxeltreffer;

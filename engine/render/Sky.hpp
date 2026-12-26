@@ -73,8 +73,8 @@ struct AtmosphereUniforms {
     vec4 interactionPrev; // xy: the same in the previous frame, z: pusher count, w: 1 = previous frame valid
     vec4 interactionLook; // x: push (m), y: lean per m/s of motion (m·s), z: spring-back time (s), w: flatten recovery (s)
     vec4 interactionRate; // x: flatten rate (1/s), yzw: unused
-    vec4 pushers[16];     // x, z: feet (world m), y: unused, w: radius (m)
-    vec4 pusherVel[16];   // xy: horizontal velocity (m/s, x/z), zw: unused
+    vec4 pushers[16];     // x, z: feet (world m), y: their height, w: radius (m)
+    vec4 pusherVel[16];   // xy: horizontal velocity (m/s, x/z), z: height of the body (m), w: 1 = on the ground
     vec4 climate;         // x: snow line (m), y: its transition width (m), z: snow cover above it, w: humidity
     vec4 snow;            // D-W10: x: snow depth on open ground (m), y: fresh snow this frame (m), z: share of the depth
                           // left under a foot (compacted), w: rim raised beside tracks (share of the depth)
@@ -175,6 +175,8 @@ struct PlantPusher {
     dvec3 position{0.0}; // feet
     float radius = 0.3f;
     vec2 velocity{0.0f}; // m/s, x/z
+    float height = 0.0f;  // m, how far up it parts the leaves of bushes (D-R32)
+    bool grounded = true; // in the air a body only parts bushes, it leaves no track
 };
 
 // Look of the interaction map (assets/atmosphere.json "interaction").

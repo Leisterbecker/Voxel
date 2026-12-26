@@ -37,6 +37,7 @@ void main() {
     int count = int(A.interactionPrev.z);
     for (int i = 0; i < count; ++i) {
         vec4 q = A.pushers[i];
+        if (A.pusherVel[i].w < 0.5) continue; // jumping: only parts bushes (D-R32)
         vec2 d = p - q.xz;
         float dist = length(d);
         float r = q.w;

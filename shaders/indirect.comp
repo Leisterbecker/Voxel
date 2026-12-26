@@ -28,6 +28,7 @@ void main() {
         int level = int(pos.w) / 6;
         float s = float(1 << level);
         vec3 ro = pos.xyz;
+        brushAround(ro);
         if (!isGrassSurface(pos)) ro = treeRestPos(ro, treeBend(ro), n, s); // light rays meet trees at rest (D-R18)
         ro += n * (0.02 * s);
         vec3 radiance = bounceRadiance(ro, n, cosineDir(n, sample2(2u)), level);

@@ -178,7 +178,18 @@ const CameraView& PlayerCamera::update(CameraRig& rig, PlayerAvatar& avatar, con
         const dvec3 d = glm::normalize(dir);
         const double want = s_.thirdPersonDistance / voxelSize_;
         double dist = want;
-        if (const auto hit = world.raycast(v.eye, d, want)) dist = std::max(0.0, hit->distance - 0.25 / voxelSize_);
+        // Bushes give way (D-R32): the camera looks through them, but does not stop among their leaves.
+        const double gap = 0.25 / voxelSize_;
+        double from = 0.0, open = 0.0;
+        for (;;) {
+            const auto hit = world.raycast(v.eye + d * from, d, want - from);
+            const double end = hit ? from + hit->distance : want;
+            if (end - from > gap || from == 0.0) open = std::max(0.0, hit ? end - gap : want);
+            if (!hit || !world.isBrush(hit->voxel, hit->material)) break;
+            from = end + 0.5;
+            if (from >= want) break;
+        }
+        dist = open;
         v.eye += d * dist;
     }
 
