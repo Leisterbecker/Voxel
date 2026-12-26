@@ -91,6 +91,19 @@ void CharacterController::move(CharacterBody& b, const World& world, const Mater
             break;
         }
     }
+    // Swimming up at the edge of a floe or in a hole: once the waist is out of the water, it pulls itself onto the ice (D-W45).
+    if (!ice && world.hasIce() && delta.y > 0 && !b.onGround && inIce(world, mn, mx)) {
+        for (int s = 1; s <= static_cast<int>(0.5 * b.height); ++s) {
+            if (overlaps(world, mats, mn + dvec3(0, s, 0), mx + dvec3(0, s, 0), true)) continue;
+            b.position.y = std::floor(b.position.y + SKIN) + s;
+            b.stepOffset -= s;
+            b.velocity.y = 0;
+            b.onGround = ice = true;
+            delta.y = 0;
+            bounds(mn, mx);
+            break;
+        }
+    }
     const double dy = sweepAxis(world, mats, mn, mx, 1, delta.y, ice);
     b.position.y += dy;
     const bool hitY = std::abs(dy - delta.y) > 1e-9;

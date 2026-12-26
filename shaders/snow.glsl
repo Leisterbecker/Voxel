@@ -52,7 +52,7 @@ SnowHit snowTrace(vec3 ro, vec3 rd, float tMax) {
     // Only where the ray is below the highest snow top of the window (sky rays leave at once).
     float gmax = imageLoad(snowMax, ivec2(128, 16)).x;
     if (rd.y > 1e-7) tEnd = min(tEnd, (gmax - ro.y) / rd.y);
-    else if (rd.y < -1e-7) t = max(t, (gmax - ro.y) / rd.y);
+    else if (rd.y < -1e-7) t = max(t, (gmax + 0.01 - ro.y) / rd.y); // just above it: level snow (sea ice) would look like a side face
     else if (ro.y >= gmax) return r;
     int k = 2; // 2: 64^2 cells, 1: 8^2 cells, 0: columns
     float exit1 = 0.0, exit2 = 0.0; // where the ray leaves the cell it descended from (levels 1, 2)

@@ -51,7 +51,7 @@ int runWeatherTest(const LaunchOptions& options) {
         const PlanetMap::ClimateSample c = planet.climateAt((sc.x + 0.5) * cm + pos.x, (sc.y + 0.5) * cm + north * pos.z);
         const dvec2 pp((sc.x + 0.5) * cm + pos.x, (sc.y + 0.5) * cm + north * pos.z);
         const float monsoon = monsoonAt(planet, pp.x, pp.y);
-        sim.setClimate({c.tempMean, c.tempAmp, c.precip, c.latitude, c.continentality, monsoon});
+        sim.setClimate({c.tempMean, c.tempAmp, c.precip, c.latitude, c.continentality, monsoon, c.elevation});
         ground = pos.y > 0.0 ? static_cast<float>(pos.y) - c.elevation : 10.0f;
         log::info("Klima am Ort ({:.0f}, {:.0f}): {:.1f} C (+-{:.1f} C), {:.0f} mm, {:.1f} Grad, Monsun {:.2f}, Bezugshoehe {:.0f} m, Klasse {}",
                   pos.x, pos.z, c.tempMean, c.tempAmp, c.precip, c.latitude, monsoon, c.elevation,
@@ -111,6 +111,8 @@ int runWeatherTest(const LaunchOptions& options) {
                   d, in.season, tMin, tMax, rainH, snowH, fogH, valleyH, stormH, s.wetness, s.snowCover, s.snowLine, s.snowLineCover,
                   s.ice * 100.0f, sim.frostProfile().at(sim.frostProfile().ice, ground + 600.0f) * 100.0f, sim.frostProfile().flowing(s.ice) * 100.0f,
                   frostMax, s.icicles, regimes);
+        if (s.seaIce > 0.0f || sim.seaIce().water < 0.5f)
+            log::info("        Meer {:.1f} C, Eis {:.0f} cm, offen {:.2f}", sim.seaIce().water, s.seaIce * 100.0f, s.seaIceOpen); // D-W45
         if (hailH > 0.0f) log::info("        Hagel {:.2f} h, Koerner am Boden bis {:.2f}", hailH, hailMax);
         // Vegetation (D-W17, D-W20) at noon on the valley floor and 600 m higher (heights above the climate datum).
         for (float alt : {ground, ground + 600.0f}) {

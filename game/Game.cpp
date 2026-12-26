@@ -604,6 +604,14 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
         static_assert(sizeof(u.waveFetch) == sizeof(waves_.packed()));
         std::memcpy(u.waveFetch, waves_.packed().data(), sizeof(u.waveFetch));
     }
+    { // ice on the sea (D-W45)
+        const SeaIceField& f = world_->frost().sea;
+        const vec2 at(dvec2(static_cast<double>(origin.x), static_cast<double>(origin.z)) * static_cast<double>(voxelSize_) - f.ref);
+        u.seaIce = vec4(f.level + glm::dot(f.levelAcross, at), f.levelAcross, f.carry);
+        u.seaIceOpen = vec4(f.open + glm::dot(f.openAcross, at), f.openAcross, std::max(std::round(f.floeSize / voxelSize_), 1.0f));
+        const float thaw = weather_.state().temperature; // melt ponds
+        u.seaIceLook = vec4(f.seaLevel, f.any(65000.0) ? 1.0f : 0.0f, glm::smoothstep(0.0f, 4.0f, thaw) * glm::smoothstep(0.02f, 0.3f, f.open), 0.0f);
+    }
     u.camForward = vec4(fwd, std::tan(glm::radians(fov) * 0.5f));
     u.camRight = vec4(right, static_cast<float>(ext.width) / static_cast<float>(std::max(1u, ext.height)));
     u.camUp = vec4(up, time);
@@ -1151,7 +1159,18 @@ int Game::run() {
             frost = sim->frostProfile();
             frost.base += climateDatum_;
         }
-        if (weather_.source() != WeatherController::Source::Simulation) frost.fill(weather_.state().ice, weather_.state().frost, weather_.state().icicles);
+        if (weather_.source() != WeatherController::Source::Simulation) {
+            const AtmosphereState& s = weather_.state();
+            frost.fill(s.ice, s.frost, s.icicles);
+            frost.sea.level = s.seaIce > 0.0f ? s.seaIce : -1.0f; // D-W45
+            frost.sea.open = s.seaIceOpen;
+            frost.sea.levelAcross = frost.sea.openAcross = vec2(0.0f);
+        }
+        {
+            const dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
+            frost.sea.seaLevel = generator_->seaLevelVoxels() * voxelSize_;
+            frost.seaHere = frost.sea.thickness(dvec2(p.x, p.z)) * (1.0f - glm::smoothstep(0.05f, 0.8f, frost.sea.openAt(dvec2(p.x, p.z))));
+        }
         sky_.setFrost(frost);
         world_->setFrost(frost);
         // Colors over the year (D-R11): the calendar's season; fixed in scripts and screenshots (like the cloud
@@ -1643,7 +1662,19 @@ void Game::updateLocalClimate() {
     lc.latitude = c.latitude;
     lc.continentality = c.continentality;
     lc.monsoon = monsoonAt(*planet, pp.x, pp.y);
+    lc.elevation = c.elevation;
     sim->setClimate(lc);
+    // How the winter changes across the sea: where its ice ends (D-W45).
+    constexpr double AROUND = 15000.0;
+    std::array<WeatherSim::LocalClimate, 4> around;
+    for (int i = 0; i < 4; ++i) {
+        const double d = (i & 1) != 0 ? AROUND : -AROUND;
+        const dvec2 q = generator_->planetPosition(p.x + (i < 2 ? d / voxelSize_ : 0.0), p.z + (i < 2 ? 0.0 : d / voxelSize_));
+        const PlanetMap::ClimateSample a = planet->climateAt(q.x, q.y);
+        around[i] = lc;
+        around[i].meanTemp = a.tempMean, around[i].seasonAmp = a.tempAmp, around[i].elevation = a.elevation;
+    }
+    sim->setSeaAround(xz, around, static_cast<float>(AROUND));
     sky_.setLatitude(static_cast<float>(c.latitude));
     log::info("Klima am Ort: {:.1f} C (+-{:.1f} C), {:.0f} mm, {:.1f} Grad {}, Bezugshoehe {:.0f} m", c.tempMean, c.tempAmp,
               c.precip, std::abs(c.latitude), c.latitude >= 0.0 ? "N" : "S", c.elevation);

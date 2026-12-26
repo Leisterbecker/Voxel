@@ -63,6 +63,8 @@ struct AtmosphereState {
     float ice = 0.0f;       // m of ice on still water (D-W25); the simulation knows it per altitude (FrostProfile)
     float frost = 0.0f;     // hoarfrost 0..1
     float icicles = 0.0f;   // icicles 0..1 of their full length (D-W26)
+    float seaIce = 0.0f;     // m of ice on the sea around (D-W45, world/SeaIce.hpp)
+    float seaIceOpen = 0.0f; // 0 = closed sheet .. 1 = open water between the last floes
 };
 
 AtmosphereState lerp(const AtmosphereState& a, const AtmosphereState& b, float t);
