@@ -1,0 +1,28 @@
+{
+  "//": "Tangwald (D-U22): kühles Küstenmeer (10,5 °C) ≈ 17 km östlich des Starts, Grund 12–17 m. Von oben, unter Wasser waagerecht und vom Grund nach oben zum Blätterdach.",
+  "size": [
+    960,
+    540
+  ],
+  "defaults": {
+    "hour": 12,
+    "debugView": 0
+  },
+  "shots": [
+    {
+      "name": "tangwald",
+      "pos": [16900.0, 2.5, 4400.0],
+      "look": [90, -45]
+    },
+    {
+      "name": "tangwald_unter",
+      "pos": [16893.5, -5.0, 4396.5],
+      "look": [90, -12]
+    },
+    {
+      "name": "tangwald_dach",
+      "pos": [16893.5, -10.0, 4396.5],
+      "look": [60, 30]
+    }
+  ]
+}

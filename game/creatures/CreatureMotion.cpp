@@ -199,6 +199,8 @@ bool CreatureSystem::findLookout(const CreatureContext& ctx, dvec3 around, doubl
         if (!loaded(ctx, q)) continue;
         double g;
         if (!groundBelow(ctx, dvec3(q.x, base + 6.0 * toV, q.z), 12.0 * toV, g, nullptr, true)) continue;
+        const MaterialId top = ctx.world->voxel(floorToVoxel(dvec3(q.x, g - 0.5, q.z)));
+        if (ctx.materials->isPlant(top) || (top < foliage_.size() && foliage_[top])) continue; // a rock, not the top of a bush
         if (g > best) {
             best = g;
             spot = dvec3(q.x, g, q.z);

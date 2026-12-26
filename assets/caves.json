@@ -267,6 +267,11 @@
     "camp": 0.55,
     "shrine": 0.05,
     "heatNear": 110,
+    "hideout": {
+      "//": "Schmugglerhoehle (D-H24): Anteil der Meeresgrotten mit genug Platz, deren Halle Schmuggler ausgebaut haben: Steg, Boot, Waren am Ufer, verborgener Gang mit Leiter zu einem Ausgang zwischen Felsen an Land. temperature = Jahresmittel des Meeres in Grad.",
+      "chance": 0.8, "label": "Schmugglerhöhle", "temperature": [3, 40],
+      "materials": {"plank": "planks_old", "plankWet": "plank_wet", "timber": "timber_dark", "cloth": "sail_rot", "sack": "cloth_faded", "rope": "wattle", "iron": "iron_rust", "ironDark": "iron_dark", "lamp": "lantern_glow", "coin": "gold_coin", "straw": "thatch", "bottle": "pottery", "map": "plaster_cream", "sand": "sand", "moss": "moss", "ivy": "ivy", "ladder": "ladder", "tar": "hull_tar"}
+    },
     "labels": {"hole": "Höhlen im blauen Loch", "grotto": "Meeresgrotte", "cliff": "Unterwasserhöhle", "pit": "Einsturz im Meeresgrund"},
     "materials": {"block": "stone_ruin", "blockDark": "stone_ruin_dark", "bronze": "bronze_green", "pearl": "pearl_glow", "shell": "oyster_nacre", "rune": "glow_blue", "plank": "planks_old", "cloth": "sail_rot", "lamp": "lantern_glow", "ash": "charcoal", "bone": "bone", "iron": "iron_rust"},
     "looks": [

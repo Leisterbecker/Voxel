@@ -183,6 +183,7 @@ struct SeaCaveSettings {
     float grotto = 0.0f, cliff = 0.0f, pit = 0.0f, dome = 0.0f, shrine = 0.0f, camp = 0.0f;
     float coastRise = 0.0f, bedRise = 0.0f, heatNear = 0.0f; // heatNear in m
     std::array<std::string, 4> labels;
+    HideoutSettings hideout; // D-H24
     std::vector<SeaCaveLook> looks;
     MaterialId block, blockDark, bronze, pearl, shell, rune, plank, cloth, lamp, ash, bone, iron;
 };
@@ -623,7 +624,7 @@ public:
     // Caves of the sea (SeaCaves.cpp, D-H23): behind blue holes, in cliffs and below the sea bed.
     void seaCavesNear(dvec3 center, double radius, std::vector<SeaCaveInfo>& out) const;
     std::string seaCaveLabelAt(dvec3 p) const;
-    std::vector<std::pair<std::string, std::string>> seaCaveKinds() const; // name, label; the order is that of SeaCave::Kind
+    std::vector<std::pair<std::string, std::string>> seaCaveKinds() const; // name, label; the order is that of SeaCave::Kind, then the smugglers
     float catacombAir(const Catacomb& c, dvec3 p, const Catacomb::Part** part = nullptr) const; // > 0 inside
     float mineAir(const Mine& m, dvec3 p, const Mine::Part** part = nullptr) const; // voxels, > 0 inside the workings
     const std::vector<CaveLayer>& caveLayers() const { return caveLayers_; }

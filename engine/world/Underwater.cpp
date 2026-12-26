@@ -318,7 +318,7 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
                 rf.atollBack = a.value("back", rf.atollBack);
             }
         }
-        if (d.sea.size() > 40) throw std::runtime_error("underwater.json: at most 40 sea characters"); // bits 16..55
+        if (d.sea.size() > UnderwaterDef::MAX_SEA) throw std::runtime_error("underwater.json: at most 46 sea characters"); // bits 16..61
         if (!d.sea.empty() && !d.sea[0].onSteep) d.sea[0].onSteep = true; // the first one is the rocky default
     }
     if (uw.contains("rivers")) {
@@ -449,7 +449,7 @@ int WorldGenerator::seaCharacter(double x, double z, float slope, float depth, f
     // Weights by water temperature (D-U7): cool characters fade out towards the tropics, warm ones in. Characters
     // outside their window get weight 0 and take no share of the noise range.
     const float t = seaTemperature(x, z);
-    float w[16];
+    float w[UnderwaterDef::MAX_SEA];
     float total = 0.0f;
     int first = -1, last = -1;
     for (size_t i = 0; i < d.sea.size(); ++i) {

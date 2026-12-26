@@ -1109,7 +1109,7 @@ Daten in `worldgen.json` → `shrines`):
   Maulbeerfeige, Strandflieder, Strandaster, Schlickgras, angeschwemmte Bäume.
 - **36 eigene Kleinstellen** (D-G44), jedes neue Biom hat mindestens fünf eigene und viele vorhandene.
 - **Unter Wasser**: Sand- und Schluffbett statt Bachkies (`sandyRiver`, `greatRivers` in `underwater.json`), trübes Wasser, vor Mündungen Schlick und keine
-  Korallen (`sea.riverMouth`). Bis zu 40 Meerescharaktere (vorher 15).
+  Korallen (`sea.riverMouth`). Die Flora-Masken (D-U22) haben dafür ein eigenes Bit.
 - Durchbrüche der Entwässerung enden am Meeresspiegel statt darunter; Toteislöcher liegen nicht in den Auen der Ströme.
 - Welt um den Start (ohne Kleinstellen) und Welt ohne Planetenkarte bitgleich. Nächste Mündung: ein Delta 24 km südlich vom Start. Szene `scenes/rivers.json`.
 - Offen: Moortypen, Gezeiten, Schiffe und Fähren, Tiere der Flüsse (Kreaturen), Strömung zieht den Spieler (player).

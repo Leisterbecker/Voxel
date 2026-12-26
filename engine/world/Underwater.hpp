@@ -200,7 +200,7 @@ struct UnderwaterDef {
         int layer = 0;
         vec2 depth{0.0f, 1e30f};       // voxels
         float fade = 3.0f;             // voxels: weight fades in/out at the window edges
-        u64 where = 0;                 // bits 0..15: lake characters, 16..55: sea characters, 62: great rivers, 63: rivers
+        u64 where = 0;                 // bits 0..15: lake characters, 16..61: sea characters, 62: great rivers, 63: rivers
         float density = 0.1f;
         float clusterScale = 0.0f, clump = 0.0f; // voxels; groups and gaps like vegetation clusters
         float steepMax = 1e30f;        // only on gentler bed
@@ -213,7 +213,7 @@ struct UnderwaterDef {
     std::vector<u8> submerged;         // per structure index: stamped only into water (cut at the surface)
     std::vector<std::string> findLabel; // per structure index: label of a find (wreck, ruin), "" for plain flora (D-U6)
     static constexpr u64 RIVER = 1ull << 63, GREAT_RIVER = 1ull << 62;
-    static constexpr u32 SEA_SHIFT = 16;
+    static constexpr u32 SEA_SHIFT = 16, MAX_SEA = 46; // sea characters take bits 16..61 of Flora::where
 
     // --- Sunken portal shrines (D-U9, portal shrines D-P5): at most one per planet cell of `cellKm`, on the shelf.
     struct Shrines {
