@@ -1,7 +1,7 @@
 # Echtes Überleben: Wetter, Körper, Versorgung
 
 Stand: 2026-12-26, Auftrag des Nutzers im Wetter-Chat: „Wetter spüren“ als **echtes Überleben mit Gefahr**, „bitte vorbereiten“.
-Plan und Aufteilung; die Punkte unter „Entscheidungen des Nutzers“ sind Vorschläge und noch nicht bestätigt.
+Plan und Aufteilung; die drei Grundsatzfragen hat der Nutzer am 2026-12-26 entschieden (letzter Abschnitt).
 
 ## Ziel
 
@@ -74,8 +74,8 @@ Stufe 1 und 2 gehören zusammen veröffentlicht: Gefahr ohne Gegenmittel macht k
 **Zu bedenken**: Das Urpaar der Portalschreine führt sofort in den eisigen Norden (`portalschreine.md`). Mit echtem Überleben braucht es dort warme Kleidung am
 Startschrein oder einen geschützten, warmen Austritt.
 
-## Entscheidungen des Nutzers (offen, mit Vorschlag)
+## Entscheidungen des Nutzers (2026-12-26)
 
-1. **Tod**: Aufwachen am letzten Feuer oder Bett, die Sachen liegen am Unglücksort und lassen sich holen. *(Vorschlag)* – Andere: alles behalten; oder Spielstand endgültig weg.
-2. **Hunger und Durst**: beide, aber langsam (Essen etwa einmal, Trinken zweimal je Spieltag). *(Vorschlag)* – Andere: nur Hunger; oder keins von beiden.
-3. **Strenge**: fordernd, aber fair, wie in der Tabelle oben. *(Vorschlag)* – Andere: milder (halbes Tempo); oder hart.
+1. **Tod**: Aufwachen am letzten Feuer oder Bett. Die Sachen liegen am Unglücksort und lassen sich holen.
+2. **Hunger und Durst**: beide, aber langsam. Essen etwa einmal, Trinken etwa zweimal je Spieltag; wer friert, braucht mehr Essen, wer schwitzt, mehr Wasser.
+3. **Strenge**: fordernd, aber fair, wie in der Tabelle oben (`body.speed` 12).
