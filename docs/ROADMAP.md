@@ -288,19 +288,20 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [ ] Große Ströme, Flussdeltas und Trichtermündungen
     - [x] Start an der Küste: 13 km bis zum Meer (seit D-G38), Mittelgebirge und Seen in der Nähe (D-G29)
 - [ ] Klimabiome mit eigener Vegetation (Wunsch des Nutzers)
-  - **Feste Vorgabe des Nutzers: in jedem Biom mehr Abwechslung** – jedes Hauptbiom bekommt mehrere Mikrobiome, eigene Pflanzen und wechselnde Landschaftsräume. Reihenfolge:
-    - [ ] Norden und Hochgebirge (D-G44): Gletscher, Tundra, Almen, Nordische Taiga, Bergwald, Berge
-    - [ ] Feuchte Subtropen, Küstenregenwald
-    - [ ] Ströme, Deltas, Mangroven, Salzwiesen, Moore, Auen, Ufer
-    - [ ] Badlands, Mesa, Kältewüste, Vulkanland
-    - [ ] Strand, Dünen, Savanne, Trockenwald, Regenwald; Wiese, Wald, Birkenwald, Taiga weiter ausbauen
-    - [ ] Hanglagen (Catena) und seltene Mikrobiome für alle Biome
   - [x] Krummholz, Tundra, Firn (D-G22)
   - [x] Steppe, Stein- und Salzwüste, Dünenmeere mit Verwehungen (D-G43)
   - [ ] Lebendige Wüste (Wunsch des Nutzers): Sandfahnen an den Kämmen, Wanderdünen (Sandstürme und Bodentreiben: D-W42)
   - [x] Savanne, Mittelmeer, Palmenküsten und Oasen (D-G42)
   - [x] Regenwald in Stockwerken, Nebelwald, Bambus (D-G43)
   - [ ] Eigene Tiere der warmen Klimate
+  - **Feste Vorgabe des Nutzers: in jedem Biom mehr Abwechslung** – mehr Details, Variationen und Abweichungen, viele kleine Stellen mit eigenem Charakter in
+    jedem Biom, nicht nur neue große Biome. Gilt auch für alle künftigen Biome.
+    - [x] Kleinstellen: 166 Arten kleiner Flecken für alle Biome (D-G44)
+    - [ ] Norden und Hochgebirge ausbauen, mit eigenen Kleinstellen (Zwischenstand im Branch `worldgen-norden`)
+    - [ ] Feuchte Subtropen, Küstenregenwald
+    - [ ] Ströme, Deltas, Mangroven, Salzwiesen, Moore, Auen, Ufer
+    - [ ] Badlands, Mesa, Kältewüste, Vulkanland
+    - [ ] Hanglagen (Catena) und seltene Mikrobiome für alle Biome
 - [ ] B Flussnetz über den Planeten, Fernfeld (Rendering)
   - [x] Wolken in der Höhe: von oben und innen (D-W21), Stau, Gipfelwolken und Föhn nach dem Gelände (D-W23)
   - [x] Talnebel: Nebelseen je Tal, Strahlungsnebel in der Simulation (D-W24)
@@ -464,6 +465,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Zweites Wunder: Wurzelherz, Wurzelstock mit Leuchtsaft und Herzkammer in einer Kuppelhalle (D-H18, Wunsch des Nutzers)
 - [x] Drittes Wunder: Spiegelsee, stiller See unter leuchtendem Himmel mit weißem Baum auf einer Insel (D-H19, Wunsch des Nutzers)
 - [x] Viertes Wunder: Titanenhand, versteinerte Hand von 40 m mit einem Garten in der Handfläche (D-H20, Wunsch des Nutzers)
+- [x] Katakomben unter den Kapellenruinen: Grabgänge, Beinhaus, Krypta, Stiftergruft, Durchbruch in die Höhlen (D-H21, Wunsch des Nutzers)
 - [ ] Orte und Bauwerke unter der Erde: Orte, weitere Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)

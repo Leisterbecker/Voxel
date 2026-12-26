@@ -1,4 +1,4 @@
-// Cold country (D-G44, worldgen.json "coldLand"): glaciers that flow out of the firn down the valleys of high ranges, their
+// Cold country (D-G45, worldgen.json "coldLand"): glaciers that flow out of the firn down the valleys of high ranges, their
 // crevasses and moraines, and the patterned ground of the tundra (ice wedge polygons, stone rings).
 #include "core/Hash.hpp"
 #include "world/WorldGenerator.hpp"

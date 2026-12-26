@@ -104,7 +104,7 @@ kühl/schnell), Seen (Rotauge). *Interaktion:* Beute für Reiher, Otter; fliehen
 duckt sich statt zu fliehen, bis der Räuber nah ist. *Varianten:* Größe, Fell grau-/rotbraun, Junghasen. *Technik:*
 Flucht im Zickzack, „Drücken“ als Alarmreaktion.
 
-**Maulwurf** – meist unsichtbar, nur **Maulwurfshügel** zeigen ihn, sie wachsen. *Ort:* feuchte Wiesen. *Interaktion:*
+**Maulwurf** ✅ (D-C40, Hügel als Requisiten bis zur Persistenz der Edits) – meist unsichtbar, nur **Maulwurfshügel** zeigen ihn, sie wachsen. *Ort:* feuchte Wiesen. *Interaktion:*
 selten Beute. *Technik:* Weltveränderung (Hügel), Tier nur beim Aufwerfen kurz sichtbar.
 
 **Mäusebussard** – kreist über offenem Land (Thermik am Tag), sitzt auf Pfählen und Einzelbäumen, stößt auf Mäuse.

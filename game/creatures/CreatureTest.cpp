@@ -318,6 +318,8 @@ int runCreatureTest(const LaunchOptions& options) {
                   hs.searches, hs.ms / hs.searches, hs.maxMs, hs.found, hs.covered, hs.entered);
     if (creatures.fishTaken() > 0) log::info("  Fische gefangen: {}", creatures.fishTaken());
     if (creatures.antLoads() > 0) log::info("  Ameisen: {} Lasten in den Haufen getragen", creatures.antLoads());
+    if (creatures.molePushes() > 0 || creatures.moleWalks() > 0)
+        log::info("  Maulwurf: {} Schuebe, davon {} sichtbar, {} Huegel fertig, {}x oberirdisch", creatures.molePushes(), creatures.moleShows(), creatures.moleHills(), creatures.moleWalks());
     if (creatures.flowerVisits() > 0 || creatures.nestReturns() > 0)
         log::info("  Bluetenbesuche: {}, zurueck im Nest: {}", creatures.flowerVisits(), creatures.nestReturns());
     if (creatures.packKills() > 0 || creatures.brokeFree() > 0)

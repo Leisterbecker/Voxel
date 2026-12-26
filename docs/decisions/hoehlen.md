@@ -375,3 +375,20 @@ Daten `caves.json` → `wonders.titanHand`, Code `engine/world/TitanHand.cpp`.
   natürliche Gänge, die nach 13–28 m zu eng oder zu steil werden.
 - Werkzeuge `handview.cpp` (Hand ohne Welt), `handcheck.cpp`; Testszene `scenes/titan_hand.json`, Bookmarks `titanenhand`, `titanengarten`.
 - Offen: Klang, Beute, Bewohner, Spuren der Erbauer der Treppe. Auf echter GPU nicht gemessen.
+
+## D-H21 – Katakomben unter den Kapellenruinen
+Eine Treppe im Kirchenschiff führt in Grabgänge hinab (`docs/ideas/untergrund-orte.md`, B2). Daten `caves.json` → `catacombs`, Code `engine/world/Catacombs.*`, gebaut wie die
+Bergwerke (D-H15): einmal je Kapelle ein Plan aus Teilen, jeder Voxel eine reine Funktion davon, zuletzt in den fertigen Chunk gezeichnet.
+- **Ort**: jede Kapellenruine (`chapel_ruin`), unter der genug gesunder Fels liegt: 8 von 9 im 12-km-Quadrat um den Start. Der Eingang ist im Schiff zu sehen, deshalb kein eigenes
+  Suchziel: `find chapel_ruin`. `inspect` nennt den Teil der Katakomben.
+- **Plan**: Treppe quer durchs Schiff, Absatz, zweite Treppe, Gittertor, dann ein Netz aus 13–20 Knoten im Raster von 9,2 m, 14–23 m unter dem Kirchenboden, 130–230 m Gänge.
+  An den Enden Krypta, Beinhaus, Stiftergruft (die am weitesten entfernten) und Grabkammern; ein Teil der Nachbarn ist zu Ringen verbunden.
+- **Grabgänge**: drei Reihen Nischen, mit Platte verschlossen (Kreuz, Schrift, Ring), aufgebrochen, mit Skelett, Leichentuch oder leer.
+- **Räume**: Krypta mit Kreuzgewölbe auf vier Säulen, Bänken, Altar, Engel und brennender Lampe; Beinhaus aus Langknochen und Schädelreihen; Stiftergruft mit liegender Figur und
+  Kerzen; Grabkammern mit bemaltem Putz und Steinsarg, Paar oder Holzsärgen. Mauerwerk aus dem Gestein der Gegend, keine neuen Materialien.
+- **Durchbruch**: Eine Wand ist zur nächsten natürlichen Höhle hin durchbrochen (höchstens 45 m), der Gang endet auf dem Höhlenboden. Ohne passende Höhle entfällt er.
+- **Portal**: Der Weg durchs Kirchenportal wird von Efeu und Steinen frei gehalten, sonst käme man bei manchen Kapellen nicht hinein.
+- **Geprüft** mit `docs/history/caves/tools/catacheck.cpp` in echten Chunks, zu Fuß vom Platz vor dem Portal: alle 8 Katakomben im Umkreis
+  vollständig erreichbar, kein auslaufendes Wasser. 7 haben einen Durchbruch; bei einem davon ist die Höhle dahinter nach 4 m zu eng. Kosten je Höhlenchunk unverändert (3873 gegen 3841 ms).
+- Testszene `scenes/catacombs.json` mit `scenes/headless_mines.json`, Bookmarks `katakomben`, `beinhaus`, `krypta`.
+- Offen: Hügelgräber und Klosterruine als weitere Eingänge, Klang, Beute, Bewohner. Auf echter GPU nicht gemessen.

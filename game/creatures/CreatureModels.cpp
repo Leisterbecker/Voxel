@@ -3615,6 +3615,124 @@ void buildHedgehog(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age,
     d.m.label = male ? "Maennchen" : "Weibchen";
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// European mole (Talpa europaea, D-C40): a velvety black cylinder without a neck, pointed pink snout with whiskers, eyes
+// hidden in the fur, no outer ears, huge pink digging hands turned outwards beside the head, small hind feet, a short
+// bristly tail held up. Babies are naked and pink (they stay in the nest), juveniles greyer and a little smaller.
+// ---------------------------------------------------------------------------------------------------------------
+void buildMole(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    const auto& a = sp.appearance;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 1.04f : 0.96f);
+    const float bulk = rng.range(0.93f, 1.08f);
+    Palette& pal = d.m.palette;
+    vec3 furC = pickColor(a, "furs", rng, 0.05f);
+    if (juv) furC = glm::mix(furC, pickColor(a, "juvenile", rng, 0.03f), 0.55f);
+    const vec3 skinC = pickColor(a, "skin", rng, 0.04f);
+    const u16 fur = pal.add(young ? skinC : furC, young ? 0.05f : 0.07f);
+    const u16 sheen = pal.add(young ? skinC * 1.05f : glm::mix(furC, vec3(0.3f, 0.29f, 0.31f), 0.18f), 0.05f); // velvet catching the light
+    const u16 belly = pal.add(young ? skinC * 0.92f : furC * 0.85f, 0.05f);
+    const u16 pink = pal.add(skinC, 0.05f);
+    const u16 nail = pal.add(pickColor(a, "nails", rng, 0.03f), 0.03f);
+    const u16 eye = pal.add(pickColor(a, "eye", rng, 0.0f), 0.0f);
+    const u64 fs = hashCombine(seed, 401);
+    auto coat = [&](vec3 p) -> u16 {
+        if (p.y < -0.012f) return belly;
+        return p.y > 0.008f && valueNoise3(p * 160.0f, fs) > 0.2f ? sheen : fur;
+    };
+    const float bodyY = 0.024f * bulk;
+    {
+        // Barrel without a waist: shoulders broad, rump round.
+        Sculpt b(sp.modelVoxel, s, vec3(-0.045f, -0.04f, -0.08f), vec3(0.045f, 0.04f, 0.08f));
+        b.ellipsoid(vec3(0, 0.0f, 0.004f), vec3(0.027f * bulk, 0.023f * bulk, 0.064f), coat);
+        b.ellipsoid(vec3(0, 0.001f, -0.03f), vec3(0.03f * bulk, 0.024f * bulk, 0.03f), coat); // shoulders
+        d.add("body", b.build(), -1, vec3(0, bodyY * s, 0));
+    }
+    {
+        // Head: a cone running into the long naked snout, whiskers, eyes like pinheads in the fur.
+        const float k = young ? 1.2f : juv ? 1.06f : 1.0f;
+        Sculpt h(sp.modelVoxel, s * k, vec3(-0.03f, -0.025f, -0.06f), vec3(0.03f, 0.025f, 0.012f));
+        h.ellipsoid(vec3(0, 0.0f, -0.008f), vec3(0.021f * bulk, 0.018f * bulk, 0.024f), coat);
+        h.capsule(vec3(0, -0.001f, -0.02f), vec3(0, -0.004f, -0.042f), 0.011f, 0.005f, coat);
+        h.capsule(vec3(0, -0.004f, -0.04f), vec3(0, -0.004f, -0.053f), 0.0045f, 0.0035f, solid(pink)); // snout
+        for (int side = -1; side <= 1; side += 2) {
+            const float x = static_cast<float>(side);
+            if (!young) h.sphere(vec3(0.011f * x, 0.004f, -0.024f), 0.0016f, solid(eye), false); // babies: eyes closed
+            h.capsule(vec3(0.004f * x, -0.004f, -0.045f), vec3(0.013f * x, -0.002f, -0.04f), 0.0007f, 0.0006f, solid(pink)); // whiskers
+        }
+        d.add("head", h.build(), 0, vec3(0, -0.001f, -0.058f) * s);
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        // Digging hand: a short furred arm out to the side, the broad pink palm upright and turned outwards, the claws
+        // pointing forwards; its lower edge rests on the ground.
+        const float x = static_cast<float>(side);
+        Sculpt f(sp.modelVoxel, s, vec3(-0.03f), vec3(0.03f));
+        f.capsule(vec3(0), vec3(0.01f * x, -0.006f, -0.004f), 0.0065f, 0.0055f, coat);
+        const vec3 palm(0.016f * x, -0.008f, -0.007f);
+        const float ps = young ? 0.75f : 1.0f;
+        f.ellipsoid(palm, vec3(0.0035f, 0.0085f, 0.0085f) * ps, solid(pink), true, rotZ(0.35f * x));
+        for (int c = 0; c < 5; ++c) {
+            const float t = (static_cast<float>(c) - 2.0f) * 0.0034f * ps;
+            f.capsule(palm + vec3(0.001f * x, t, -0.006f * ps), palm + vec3(0.003f * x, t * 1.1f, -0.012f * ps), 0.0013f, 0.0009f, solid(young ? pink : nail), false);
+        }
+        d.add(side < 0 ? "leg_fl" : "leg_fr", f.build(), 0, vec3(0.022f * x * bulk, -0.006f, -0.05f) * s);
+        Sculpt hl(sp.modelVoxel, s, vec3(-0.02f), vec3(0.02f));
+        hl.ellipsoid(vec3(0, -0.004f, 0), vec3(0.006f, 0.008f, 0.008f), coat);
+        hl.capsule(vec3(0, -0.012f, 0.002f), vec3(0, -0.013f, -0.008f), 0.0028f, 0.0022f, solid(pink));
+        d.add(side < 0 ? "leg_hl" : "leg_hr", hl.build(), 0, vec3(0.017f * x * bulk, -0.01f, 0.045f) * s);
+    }
+    {
+        Sculpt t(sp.modelVoxel, s, vec3(-0.01f, -0.01f, -0.005f), vec3(0.01f, 0.03f, 0.04f));
+        t.capsule(vec3(0), vec3(0, 0.006f, 0.017f), young ? 0.0025f : 0.0045f, young ? 0.002f : 0.0035f, solid(young ? pink : fur));
+        d.add("tail", t.build(), 0, vec3(0, 0.006f, 0.064f) * s);
+    }
+    d.m.label = male ? "Maennchen" : "Weibchen";
+}
+
+// Molehill (D-C40): a round heap of crumbly soil, fresh ones dark and loose with clods, old ones settled, grey and
+// grassed over. The foot is the origin; the mole comes out at the top.
+void buildMolehill(Draft& d, const SpeciesDef& sp, Rng& rng, u64 seed, bool old) {
+    const auto& a = sp.appearance;
+    constexpr float VOXEL = 0.012f;
+    Palette& pal = d.m.palette;
+    u16 soil[3];
+    for (u16& c : soil) c = pal.add(pickColor(a, old ? "oldSoil" : "soil", rng, 0.08f, "#3a2a1e"), 0.14f);
+    const u16 clod = pal.add(pickColor(a, old ? "oldSoil" : "soil", rng, 0.05f, "#3a2a1e") * 0.7f, 0.1f);
+    const u16 grass = pal.add(pickColor(a, "sprout", rng, 0.1f, "#4a6a2a"), 0.15f);
+    const float R = rng.range(0.16f, 0.24f) * (old ? 1.1f : 1.0f), H = R * rng.range(0.5f, 0.68f) * (old ? 0.7f : 1.0f);
+    auto height = [&](float r) { return r < R ? H * std::pow(1.0f - (r / R) * (r / R), 0.6f) : 0.0f; };
+    Sculpt n(VOXEL, 1.0f, vec3(-R * 1.3f, -0.05f, -R * 1.3f), vec3(R * 1.3f, H + 0.04f, R * 1.3f));
+    n.fill(vec3(-R * 1.25f, -0.04f, -R * 1.25f), vec3(R * 1.25f, H + 0.03f, R * 1.25f), [&](vec3 p) -> u16 {
+        const float r = std::sqrt(p.x * p.x + p.z * p.z);
+        const u64 cell = hash3(static_cast<i64>(std::floor(p.x * 60)), static_cast<i64>(std::floor(p.y * 60)), static_cast<i64>(std::floor(p.z * 60)), seed);
+        if (r >= R) { // crumbs thrown around the foot
+            return !old && p.y < 0.012f && p.y > -0.01f && r < R * 1.22f && hashToFloat(cell) < 0.35f * (1.25f - r / R) * 4.0f ? soil[cell % 3] : u16(0);
+        }
+        const float top = height(r) + (old ? 0.008f : 0.02f) * valueNoise3(p * 40.0f, seed);
+        if (p.y > top || p.y < -0.04f) return u16(0);
+        if (old && top - p.y < VOXEL * 1.2f && hashToFloat(cell ^ 0x9A55) < 0.12f) return grass;
+        return valueNoise3(p * 70.0f, seed ^ 3) > (old ? 0.55f : 0.3f) ? clod : soil[cell % 3];
+    });
+    if (old)
+        for (int k = 0; k < 14; ++k) { // grass growing through the settled soil
+            const float ang = rng.uniform() * 6.283f, r0 = R * std::sqrt(rng.uniform()) * 0.95f;
+            const vec3 at(std::cos(ang) * r0, height(r0) - 0.005f, std::sin(ang) * r0);
+            n.capsule(at, at + vec3(rng.range(-0.015f, 0.015f), rng.range(0.025f, 0.06f), rng.range(-0.015f, 0.015f)), 0.004f, 0.003f, solid(grass), false);
+        }
+    else
+        for (int k = 0; k < 7; ++k) { // fresh clods on top
+            const float ang = rng.uniform() * 6.283f, r0 = R * std::sqrt(rng.uniform()) * 0.8f;
+            n.sphere(vec3(std::cos(ang) * r0, height(r0), std::sin(ang) * r0), rng.range(0.012f, 0.022f), solid(clod), false);
+        }
+    d.add("body", n.build(), -1, vec3(0));
+    d.m.voxel = VOXEL;
+    d.m.prop = "molehill";
+    d.m.propOld = old;
+    d.m.label = old ? "Maulwurfshuegel (alt)" : "Maulwurfshuegel";
+    d.m.propSize = vec2(R, H);
+}
+
 void finish(Draft& d, const SpeciesDef& sp) {
     CreatureModel& m = d.m;
     if (m.prop.empty()) m.voxel = sp.modelVoxel;
@@ -3707,6 +3825,7 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
         else if (sp.body == "jelly") buildJelly(d, sp, rng, male, age, vs);
         else if (sp.body == "hedgehog") buildHedgehog(d, sp, rng, male, age, vs);
         else if (sp.body == "badger") buildBadger(d, sp, rng, male, age, vs);
+        else if (sp.body == "mole") buildMole(d, sp, rng, male, age, vs);
         else throw std::runtime_error("creatures.json: unbekannter Koerperbau '" + sp.body + "' bei " + sp.id);
         d.m.sexIndex = sexIndex;
         d.m.age = age;
@@ -3777,6 +3896,15 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
             const u64 vs = hashCombine(hashCombine(base, 0xA27), static_cast<u64>(v));
             Rng rng(vs);
             buildAnthill(d, sp, rng, vs);
+            finish(d, sp);
+            out.push_back(std::move(d.m));
+        }
+    if (sp.mole.has) // molehills (D-C40): four fresh, three old, placed with the mole
+        for (int v = 0; v < 7; ++v) {
+            Draft d;
+            const u64 vs = hashCombine(hashCombine(base, 0x301E), static_cast<u64>(v));
+            Rng rng(vs);
+            buildMolehill(d, sp, rng, vs, v >= 4);
             finish(d, sp);
             out.push_back(std::move(d.m));
         }
@@ -4750,6 +4878,59 @@ void poseHare(const CreatureModel& m, const AnimState& an, std::vector<PartPose>
 
 } // namespace
 
+// Mole (D-C40): waddling on the turned-out hands above ground; digging means shoving soil up and out with the hands in
+// turn while the snout feels about (the body is pitched up by the creature system, the rest of it stays in the hill).
+void poseMole(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
+    auto at = [&](const char* n) -> PartPose* {
+        const int i = m.find(n);
+        return i >= 0 ? &p[i] : nullptr;
+    };
+    PartPose *body = at("body"), *head = at("head"), *tail = at("tail"), *fl = at("leg_fl"), *fr = at("leg_fr"), *hl = at("leg_hl"), *hr = at("leg_hr");
+    if (!body || !head || !tail || !fl || !fr || !hl || !hr) return;
+    const float h = m.parts[0].offset.y * m.voxel, ph = an.phase, t = an.time;
+    switch (an.pose) {
+    case PoseKind::Move:
+    case PoseKind::Jump: {
+        // Hands swing out and back like oars, the body rolls a little, the snout sweeps from side to side.
+        fl->r = rz(-0.35f * std::max(0.0f, wave(ph, 0.0f))) * rx(0.6f * wave(ph, 0.0f));
+        fr->r = rz(0.35f * std::max(0.0f, wave(ph, 0.5f))) * rx(0.6f * wave(ph, 0.5f));
+        hl->r = rx(0.7f * wave(ph, 0.55f));
+        hr->r = rx(0.7f * wave(ph, 0.05f));
+        body->r = rz(0.08f * std::sin(ph));
+        body->t.y = -0.12f * h;
+        head->r = ry(0.25f * std::sin(t * 3.1f)) * rx(-0.12f);
+        tail->r = rx(0.2f);
+        break;
+    }
+    case PoseKind::Dig: {
+        // Shoving: one hand pushes up and out while the other comes back, in quick bouts; the head lifts the soil.
+        const float bout = std::sin(t * 8.5f), k = 0.5f + 0.5f * std::sin(t * 1.3f);
+        fl->r = rz(-0.6f - 0.5f * bout * k) * rx(-0.7f + 0.4f * bout);
+        fr->r = rz(0.6f - 0.5f * bout * k) * rx(-0.7f - 0.4f * bout);
+        head->r = rx(0.35f + 0.2f * std::sin(t * 4.0f)) * ry(0.35f * std::sin(t * 2.3f));
+        break;
+    }
+    case PoseKind::Alert:
+    case PoseKind::Call:
+        head->r = ry(std::clamp(an.headYaw, -0.8f, 0.8f)) * rx(0.3f + 0.08f * std::sin(t * 9.0f)); // snout up, sniffing
+        fl->r = rz(-0.3f);
+        fr->r = rz(0.3f);
+        break;
+    case PoseKind::Rest:
+        body->t.y = -0.15f * h;
+        head->r = rx(-0.6f); // snout tucked under
+        fl->r = rz(-0.3f);
+        fr->r = rz(0.3f);
+        break;
+    case PoseKind::Forage:
+        head->r = rx(-0.35f + 0.1f * std::sin(t * 7.0f)) * ry(0.4f * std::sin(t * 1.9f));
+        fl->r = rz(-0.25f) * rx(0.3f * std::sin(t * 5.0f));
+        fr->r = rz(0.25f) * rx(-0.3f * std::sin(t * 5.0f));
+        break;
+    default: head->r = ry(0.3f * std::sin(t * 1.1f)); break;
+    }
+}
+
 void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& an, std::vector<mat4>& out) {
     std::vector<PartPose> p(m.parts.size());
     if (!m.prop.empty()) {} // lodge, stump, remains: no animal, no pose
@@ -4771,6 +4952,7 @@ void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& 
     else if (sp.body == "beaver") poseBeaver(m, an, p);
     else if (sp.body == "hedgehog") poseHedgehog(m, an, p);
     else if (sp.body == "mouse") poseMouse(m, an, p);
+    else if (sp.body == "mole") poseMole(m, an, p);
     else if (sp.body == "hare") poseHare(m, an, p);
     else if (sp.body == "fish") poseFish(m, an, p);
     else if (sp.body == "bat") poseBat(m, an, p);
@@ -4794,7 +4976,7 @@ void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& 
                      glm::scale(mat4(1.0f), p[i].scale);
         if (part.parent < 0) {
             // Root: whole-body pitch (climbing) around the pivot.
-            if (sp.body == "squirrel" || sp.body == "deer" || sp.body == "red_deer" || sp.body == "boar" || sp.body == "fox" || sp.body == "wolf" || sp.body == "lynx" || sp.body == "badger" || sp.body == "hare" ||
+            if (sp.body == "squirrel" || sp.body == "deer" || sp.body == "red_deer" || sp.body == "boar" || sp.body == "fox" || sp.body == "wolf" || sp.body == "lynx" || sp.body == "badger" || sp.body == "hare" || sp.body == "mole" ||
                 (an.pose == PoseKind::Climb && sp.locomotor == Locomotor::Bird))
                 local = local * glm::mat4_cast(rx(an.bodyPitch));
             out[i] = local;

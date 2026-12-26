@@ -12,8 +12,8 @@ constexpr std::array<const char*, static_cast<size_t>(Input::Count)> INPUT_NAMES
     "threat", "alarm", "hunger", "fatigue", "daylight", "rain", "temperature", "inWater", "nearWater", "onTree",
     "onGround", "groupDistance", "young", "male", "random", "hour", "nearMud", "wallowNeed", "prey", "predator", "heardAlarm", "season", "rival", "raptor", "carrion"};
 
-constexpr std::array<const char*, 14> ACTION_NAMES = {"idle", "wander", "forage", "alert", "flee",  "rest",
-                                                      "call", "follow", "climb", "perch", "wallow", "hunt", "spar", "mob"};
+constexpr std::array<const char*, 15> ACTION_NAMES = {"idle", "wander", "forage", "alert", "flee",  "rest",
+                                                      "call", "follow", "climb", "perch", "wallow", "hunt", "spar", "mob", "dig"};
 constexpr std::array<const char*, 8> GAIT_NAMES = {"stand", "walk", "hop", "trot", "run", "fly", "swim", "climb"};
 
 template <size_t N> int indexOf(const std::array<const char*, N>& names, const std::string& s, const char* what) {
@@ -124,6 +124,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         c.foliagePatterns = j.at("materials").value("foliage", std::vector<std::string>{});
         c.flowerPatterns = j.at("materials").value("flowers", std::vector<std::string>{});
         c.anthillPatterns = j.at("materials").value("anthill", std::vector<std::string>{});
+        c.moleSoilPatterns = j.at("materials").value("moleSoil", std::vector<std::string>{});
     }
     for (const auto& js : j.at("species")) {
         SpeciesDef s;
@@ -248,6 +249,21 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.home.bank = h.value("bank", s.home.bank);
             if (h.contains("site")) s.home.site.parse(h.at("site"));
         }
+        if (js.contains("mole")) { // moles (D-C40)
+            const auto& h = js.at("mole");
+            s.mole.has = true;
+            s.mole.dig = h.value("dig", s.mole.dig);
+            s.mole.tunnel = h.value("tunnel", s.mole.tunnel);
+            s.mole.spacing = readVec2(h, "spacing", s.mole.spacing);
+            s.mole.burst = readVec2(h, "burst", s.mole.burst);
+            s.mole.pause = readVec2(h, "pause", s.mole.pause);
+            s.mole.growth = h.value("growth", s.mole.growth);
+            s.mole.show = h.value("show", s.mole.show);
+            s.mole.sense = h.value("sense", s.mole.sense);
+            s.mole.maxHills = std::clamp(h.value("maxHills", s.mole.maxHills), 1, 64);
+            if (h.contains("start")) s.mole.start = ivec2(h["start"][0].get<int>(), h["start"][1].get<int>());
+            s.mole.radius = h.value("radius", s.mole.radius);
+        }
         if (js.contains("hop")) {
             const auto& h = js.at("hop");
             s.hop.set = true;
@@ -343,6 +359,9 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             if (const std::string from = ja.value("from", "baby"); from == "juvenile") a.minAge = Age::Juvenile;
             else if (from == "adult") a.minAge = Age::Adult;
             else if (from != "baby") throw std::runtime_error("creatures.json: " + s.id + "." + a.id + ": unbekanntes Alter '" + from + "'");
+            if (const std::string to = ja.value("to", "adult"); to == "juvenile") a.maxAge = Age::Juvenile;
+            else if (to == "baby") a.maxAge = Age::Baby;
+            else if (to != "adult") throw std::runtime_error("creatures.json: " + s.id + "." + a.id + ": unbekanntes Alter '" + to + "'");
             a.crouch = ja.value("crouch", false);
             a.curl = ja.value("curl", false);
             a.lookout = ja.value("lookout", false);

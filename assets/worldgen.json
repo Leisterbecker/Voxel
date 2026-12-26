@@ -386,7 +386,7 @@
     "headlandScale": 2400, "stackCell": 85, "stackChance": 0.3, "duneHeight": [3, 11]
   },
   "coldLand": {
-    "//": "Kaltes Land (D-G44). glaciers: Talgletscher in rauen Hochgebirgen (ruggedness ohne..volle Dicke), wo der waermste Monat im Talboden unter warmest liegt [volles Eis, keins]; thickness und moraine in m, width = halbe Breite als Vielfaches des Talbodens; Spalten in Feldern (crevasseShare der Flaeche, eine je crevasseCell m). patterns: Muster im Frostboden, cell = Groesse der Vielecke m, width/depth der Raender m (depth < 0 = Wall), edge = Biom des Rands.",
+    "//": "Kaltes Land (D-G45). glaciers: Talgletscher in rauen Hochgebirgen (ruggedness ohne..volle Dicke), wo der waermste Monat im Talboden unter warmest liegt [volles Eis, keins]; thickness und moraine in m, width = halbe Breite als Vielfaches des Talbodens; Spalten in Feldern (crevasseShare der Flaeche, eine je crevasseCell m). patterns: Muster im Frostboden, cell = Groesse der Vielecke m, width/depth der Raender m (depth < 0 = Wall), edge = Biom des Rands.",
     "glaciers": { "thickness": 78, "width": 2.1, "warmest": [3.0, 8.0], "ruggedness": [0.42, 0.62], "moraine": 9, "biome": "glacier_tongue", "moraineBiome": "moraine", "crevasseBiome": "glacier_crevasse", "crevasseCell": 26, "crevasseShare": 0.35 },
     "patterns": [
       { "biome": "polygon_tundra", "edge": "polygon_trough", "cell": 17, "width": 1.5, "depth": 0.38 },
