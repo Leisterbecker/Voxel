@@ -76,16 +76,16 @@ Bereichscode. Der Nutzer kann ihn fragen: „Was ist offen, in welcher Reihenfol
 | Rendering | Voxel: rendering / `session_013DcUwKXoG9UcqkPu8XCahF` | `rendering` | `shaders/`, `engine/render/` |
 | Wetter & Atmosphäre | Voxel: weather / `session_013DcUwNbMApTPoQJiPEsGva` | `weather` | Wetterzustand, Himmel, Wolken, Nebel (Shader-Teile in Absprache mit Rendering) |
 | Welt, Biome, Strukturen | Voxel: worldgen / `session_013DcUwJHQo6b3zeMMjpVH7q` | `worldgen` | `engine/world/` (außer `World.*`), `assets/biomes.json`, `assets/worldgen.json`, `assets/structures.json`, `assets/models/` |
-| Tools & Debugging | Voxel: tools / `session_013DcUwJhok4hemep85e54vY` | `tools` | `game/MapTool.*`, Konsole, Profiler, `scenes/`, Debug-UI |
+| Tools & Debugging | Voxel: tools / `session_013DcUwKCsEKQ83gbpiA9GLL` | `tools` | `game/MapTool.*`, Konsole, Profiler, `scenes/`, Debug-UI |
 | Sound | Voxel: sound / `session_013DcUwNWu1zwJ2myVb9gnP8` | `sound` | `engine/audio/`, `assets/sounds/`, `assets/audio*.json`, `docs/SOUND.md` |
 | Build | Build-Anleitung und Build-Hilfe (Windows) / `session_013DcUwKuC82Av1Kv1TkuqdZ` | `build` (bei Bedarf anlegen) | `CMakeLists.txt`, `CMakePresets.json`, `cmake/`, `.github/`, Start-Skripte |
 | Merge-Koordination | Voxel: merge / `session_013DcUwLJsQek753yX3Zqjqs` | – | Status-Issue, Reihenfolge der PRs; `docs/COORDINATION.md` per PR |
 | Architektur / Grundgerüst | Voxel: main / `session_013DcUwJQWvtdAHRV3zZ3aVX` | `architecture` (Doku-PRs) | ruht; Ansprechpartner für übergreifende Architekturfragen |
-| Kreaturen (NPCs, Tiere, Verhalten) | Voxel: creatures / `session_013DcUwM4gAXRbDGyqcs4Gwj` | `creatures` | `game/creatures/`, `engine/ai/`, `assets/creatures.json`, `docs/CREATURES.md` |
+| Kreaturen (NPCs, Tiere, Verhalten) | Voxel: creatures / `session_013DcUwKG8Bx2PoFoYzTwEDG` | `creatures` | `game/creatures/`, `engine/ai/`, `assets/creatures.json`, `docs/CREATURES.md` |
 | Höhlen und Untergrund | Voxel: caves / `session_013DcUwMZX1Vnv7hdkwtRE5P` | `caves` | `engine/world/Caves.cpp`, `engine/world/CaveEntrances.cpp`, `assets/caves.json` |
 | Spieler (Kamera, Steuerung, Aussehen, Inventar, Skills) | Voxel: player / `session_013DcUwLEGqEcJM5xM5B8LuS` | `player` | `game/Player.*`; teilt `Locomotion`/`CharacterController`/`Movement` mit creatures, `PlayerAudio` mit sound |
 | Ideen und Spezifikationen | Voxel: ideas / `session_013DcUwP3Zk4vfDU4V3KTDw9` | `ideas` | `docs/ideas/` – Brainstorming, nach Einigung mit dem Nutzer Spezifikationen für die Bereiche (per PR) |
-| Unterwasser (alles unter der Wasseroberfläche) | Voxel: underwater / `session_013DcUwMpBp379drkhZtGSYQ` | `underwater` | `engine/world/Underwater*`, `engine/world/UnderwaterFlora*`, `assets/underwater.json`, `docs/UNDERWATER.md` |
+| Unterwasser (alles unter der Wasseroberfläche) | Voxel: underwater / `session_013DcUwMRsskCeA6XjQdJGif` | `underwater` | `engine/world/Underwater*`, `engine/world/UnderwaterFlora*`, `assets/underwater.json`, `docs/UNDERWATER.md` |
 | Testberichte vom PC | voxel-engine tester (lokal) | `test-results/pc` | `test-results/` – wird nicht in `main` gemergt |
 
 Gesicherte Übergaben und Chatverläufe je Bereich: `docs/history/<bereich>/` (siehe Regel 9).
