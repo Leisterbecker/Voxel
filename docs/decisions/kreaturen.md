@@ -406,3 +406,11 @@ am höchsten liegt – ins steile Gelände, wohin ihr Räuber schlecht folgen. D
 beim Fluchtbeginn), der Weg selbst bleibt Sache der Navigation und der großen Sprunghöhe (2 m). Sie läuft nie auf die Gefahr zu; kommt diese von
 oben, weicht sie seitlich oder talwärts aus. Beute für Wolf und Luchs.
 
+## D-C42 – Murmeltier: Familie am Bau, Pfiff nur auf eigene Gefahr
+Das Murmeltier ist ein Läufer mit Bau (Heim-Ort `sett` zwischen Steinen) und braucht keine neue Fortbewegung; sein Körper hat die Teile der Maus,
+damit es mit deren Posen läuft und beim Sichern Männchen macht. Wie die Gämse warnt es mit einem Pfiff, den alle Arten in Hörweite hören (D-C12).
+Zwei laute Rufer nebeneinander schaukelten sich dabei auf: Jeder Pfiff hob den Alarm der anderen, die selbst wieder pfiffen. Deshalb pfeifen
+Murmeltier und Gämse nur auf eigene Gefahr (Eingabe `threat`, die gehörte Rufe nicht enthält); ein gehörter Pfiff hebt den Alarm und lässt das
+Tier aufrecht sichern, bis es die Gefahr selbst sieht. Sonnenbaden ist Ruhe auf einem Ausguck wie beim Luchs; Ausguckplätze liegen jetzt nur auf
+Fels und Boden, nicht auf Büschen und Laub (vorher standen Tiere auf Kronen). Winterschlaf wie beim Igel als Ruhe im Bau nach Jahreszeit.
+
