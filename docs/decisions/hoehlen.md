@@ -424,4 +424,21 @@ ein Plan aus Teilen (Röhre, Halle, Nische), jeder Voxel eine reine Funktion dav
   Grotte (8) und Eisgrotte (4) vollständig erreichbar, nirgends Wasser neben Luft. In drei Meeresgebieten 11–13 Höhlen je 100 km². Ein Chunk mit Meereshöhle kostet
   7–11 statt 3–6 ms; die Planung einer Zelle einmalig 1–3 s Rechenzeit samt neuer Hydrologie-Kacheln (im Job), weiter als 9 km im Land entfällt sie.
 - Testszene `scenes/sea_caves.json` mit `scenes/headless_mines.json`, Bookmarks `meeresgrotte`, `leuchtgarten`, `glutspalten`, `eisdom`, `meeresschrein`.
-- Offen: Schmugglerhöhle an den Grotten, Tiere, Strömung, Klang, Beute. Auf echter GPU nicht gemessen.
+- Offen: Tiere, Strömung, Klang, Beute. Auf echter GPU nicht gemessen.
+
+## D-H24 – Schmugglerhöhle
+Ausgebaute Halle hinter einer Meeresgrotte (D-H23), auf Wunsch des Nutzers. Daten `caves.json` → `seaCaves.hideout`, Code `engine/world/SeaHideout.*`; Plan und Gang legt der
+Erbauer der Meereshöhlen in `SeaCaves.cpp` (`hideout`) an.
+- **Was da ist**: Steg auf Pfählen, vertäutes Boot, Kran mit Kiste darüber, am Ufer Fässer, Kisten, Säcke, Tisch mit Karte und Münzen, Hängematte, Truhe mit Gold, Laternen. Wo etwas steht,
+  würfelt jede Höhle neu; der Weg vom Steg zum Gang bleibt frei.
+- **Verborgener zweiter Ausgang**: Hinter einem halb zugezogenen Segeltuch steigt ein gehauener Gang mit Holzrahmen landeinwärts, zuletzt führt eine Leiter (Material `ladder`, D-P9) in einen Hohlraum
+  zwischen drei bemoosten Felsen. Er liegt nie an Wasser, an Orten oder am Steilhang; findet sich keine Stelle, bleibt die Grotte unbewohnt.
+- **Häufigkeit**: 80 % der Grotten, in die ein Boot passt und deren Meer im Mittel wärmer als 3 °C ist. In Fjorden mit hohen Steilwänden findet der Gang meist keinen Ausgang.
+- **Neu an den Meereshöhlen**: `Part::cut` = von Menschen gehauen (glatte Wände, Gestein der Gegend, kein Bewuchs). Behoben: Felsblöcke in engen Gängen konnten den Weg versperren (Fjordgrotte
+  25,3 km O / 29,6 km N, zwei Hallen unerreichbar) und sind dort jetzt kleiner; Fundstücke liegen nicht mehr vor Gangöffnungen.
+- **Leitern** (`game/player/Climbing.cpp`): Die Klettererkennung tastete nur 25 cm vor dem Körper und griff an einer 10 cm dicken Leiter vorbei, auch in den Bergwerken; sie prüft jetzt jeden Voxel
+  bis dahin und die Lücken zwischen den Sprossen.
+- Suche `find smuggler_cave`, `inspect` nennt den Ort „Schmugglerhöhle“.
+- **Geprüft** mit `seacaves.cpp` (Art 4 = nur Schmuggler) in echten Chunks: in zwei Höhlen Ufer, Ausgang und alle Hallen vom Meer aus erreichbar, nirgends Wasser neben Luft.
+- Testszene `scenes/smugglers.json` mit `scenes/headless_mines.json`, Bookmarks `schmuggler`, `schmuggler_ausgang`.
+- Offen: Truhe und Kisten öffnen (Beute, Schnittstelle `Usable` von player), Schmugglerhöhlen an Seen, Klang. Auf echter GPU nicht gemessen.
