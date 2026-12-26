@@ -899,3 +899,4 @@ groben blauen Klötzen (beim Vergröbern gewinnt das Eis gegen den dünnen Schne
   Bruchflächen, ausgewaschener Wasserlinie und altem Schnee. Im Sommer treiben sie im offenen Meer, im Winter sind sie eingefroren. Seltener als die Schollen davor.
 - **Farbe**: Brocken und Eisberge bestehen aus Gletschereis (`glacier_ice`, blau nur `glacier_blue` in Tiefen und Rissen) und passen so zu Gletschern und Meereis.
 - Flaches Eis kommt nur noch aus `SeaIce`; es folgt der Jahreszeit und lässt sich begehen.
+- **Geprüft** (lavapipe): Modellkatalog, Eismeer 235 km nördlich im Sommer, im Aufbruch und von oben. Im Startgebiet ändert sich nichts (`temperatureMax` −1 °C).
