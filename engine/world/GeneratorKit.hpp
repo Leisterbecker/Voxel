@@ -147,6 +147,8 @@ void frond(ModelBuilder& b, Rng& rng, vec3 base, float az, float elev, float len
 GenFn junglePlantGenerator(const std::string& name);
 // Herbs, brambles, burrows of the small spots (WildPlants.cpp, D-G44): nullptr likewise.
 GenFn wildPlantGenerator(const std::string& name);
+// Swamp cypress, pampas grass, lotus (SubtropicPlants.cpp, D-G46): nullptr likewise.
+GenFn subtropicPlantGenerator(const std::string& name);
 // Ruins and traces of the past (RuinModels.cpp, D-G35): nullptr if the name is not one of them.
 GenFn ruinGenerator(const std::string& name);
 // Traces in caves (CaveModels.cpp, D-H13): nullptr likewise.

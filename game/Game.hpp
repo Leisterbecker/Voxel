@@ -31,6 +31,7 @@
 #include "render/Sky.hpp"
 #include "render/Renderer.hpp"
 #include "render/VulkanContext.hpp"
+#include "world/BodyClimate.hpp"
 #include "world/AfterRain.hpp"
 #include "world/Waves.hpp"
 #include "world/PortalScene.hpp"
@@ -238,6 +239,17 @@ private:
     Tornado tornado_;     // in severe thunderstorms, waterspouts over the sea (D-W43)
     Tornado::Ground tornadoGround(dvec2 xz) const;
     Tornado::Place tornadoPlace() const;
+    // Weather at the player's body (D-W44, game/BodyWeather.cpp): only measured, the player's side draws the consequences.
+    BodyClimate bodyClimate_;
+    bool bodyClimateOn_ = true;
+    struct BodyShelter {
+        float open = 1.0f, windward = 1.0f, sun = 1.0f; // share of rain, wind and sun that gets through
+        float lava = 0.0f;                              // share of the surroundings that glows
+    } bodyShelter_;
+    int bodyShelterAge_ = 1000;
+    BodyClimate::Surroundings bodySurroundings();
+    void updateBodyClimate(float dt);
+    void registerBodyCommands();
     PlaceMood placeMood_; // mist, haze, dew and fireflies by the place (D-W32)
     PlaceMood::Air placeAir_;
     std::vector<PlaceMood::Fly> flies_;

@@ -118,6 +118,7 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       Nachthimmel: Milchstraße, Mondphasen nach dem Kalender, Sternschnuppen (D-W41).
       Sandstürme in trockenen Gegenden: Staubwand, Sturm, gelber Himmel danach (D-W42).
       Wirbelstürme bei schweren Gewittern, Wasserhosen über Meer und Seen (D-W43).
+- [ ] **Echtes Überleben** (Plan `docs/ideas/ueberleben.md`): Wetter am Körper wird gemessen (D-W44); Lebenspunkte, Feuer, Kleidung, Hunger und Durst fehlen.
 - [x] Laub und Laubfarben nach der Phänologie je Höhe statt einer Jahresphase (D-R13, nach D-W17).
 - [x] Gras nach der Phänologie: Frühjahrsgrün mit dem Austrieb, braun in Winterruhe und Trockenheit (D-R14).
 Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen, Messung auf der RTX, Bloom.
@@ -299,7 +300,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     jedem Biom, nicht nur neue große Biome. Gilt auch für alle künftigen Biome.
     - [x] Kleinstellen: 166 Arten kleiner Flecken für alle Biome (D-G44)
     - [x] Norden und Hochgebirge: Talgletscher, Almen, Bergwald, Nordische Taiga, Frostmuster, eigene Kleinstellen (D-G45)
-    - [ ] Feuchte Subtropen, Küstenregenwald
+    - [x] Feuchte Subtropen (Lorbeerwald, Hochgrasland, Zypressensumpf) und Küstenregenwald mit eigenen Kleinstellen (D-G46)
     - [ ] Ströme, Deltas, Mangroven, Salzwiesen, Moore, Auen, Ufer
     - [ ] Badlands, Mesa, Kältewüste, Vulkanland
     - [ ] Hanglagen (Catena) und seltene Mikrobiome für alle Biome
@@ -468,6 +469,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Viertes Wunder: Titanenhand, versteinerte Hand von 40 m mit einem Garten in der Handfläche (D-H20, Wunsch des Nutzers)
 - [x] Katakomben unter den Kapellenruinen: Grabgänge, Beinhaus, Krypta, Stiftergruft, Durchbruch in die Höhlen (D-H21, Wunsch des Nutzers)
 - [x] Schwefel, Asche, Obsidian, Frostbasalt und Gips ausgebaut: 25 neue Kammern, sieben neue Formen (D-H22, Wunsch des Nutzers)
+- [x] Unterwasserhöhlen: hinter blauen Löchern und Karstlöchern, in Klippen, unter dem Meeresgrund; 13 eigene Biome, Luftglocken, versunkener Schrein (D-H23, Wunsch des Nutzers)
+- [x] Schmugglerhöhle an Meeresgrotten: Steg, Boot, Waren, verborgener Gang mit Leiter zu einem Ausgang zwischen Felsen an Land (D-H24, Wunsch des Nutzers)
+- [ ] Erze und abbaubare Vorkommen mit eigenen Formen (`docs/ideas/erze.md`, im Gespräch)
 - [ ] Orte und Bauwerke unter der Erde: Orte, weitere Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)
@@ -482,7 +486,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Canyons im Kontinentalhang (D-U14), Feinform der Seeberge (D-U15), Seeberggipfel und Schuttzungen (D-U17)
 - [x] Barriereriffe und Atolle (D-U16), blaue Löcher (D-U18), Kleinrelief gegen Voxelstufen auf Lagunenböden (D-U19)
 - [x] Blaue Löcher an Karstküsten der gemäßigten Zone (Gesteinskarte von worldgen, D-U20)
-- [ ] Schuttfächer an Canyonmündungen, Kaltwasserkorallen bevorzugt an Canyonwänden
-- [ ] Ideen: Mangroven an warmen Küsten (mit worldgen), Kelpwälder als eigener Charakter, Brackwasser in Flussmündungen
+- [x] Schuttfächer an Canyonmündungen (D-U21)
+- [ ] Kaltwasserkorallen bevorzugt an Canyonwänden
+- [x] Tangwälder als eigener Charakter, Flora-Masken auf 64 Bit (D-U22)
+- [ ] Ideen: Mangroven an warmen Küsten (mit worldgen), Brackwasser in Flussmündungen
 - [ ] Andere Bereiche: Höhlen unter den blauen Löchern (caves), Licht im Schacht und Brandung an Riffkanten (rendering), Sandinseln
       auf Atollen (worldgen), Tiefseetiere und Rifffische (creatures), Packeis (weather)

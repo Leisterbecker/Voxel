@@ -270,6 +270,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         if (wj.contains("sandstorm")) sandStorm_.params.load(wj.at("sandstorm"));
         if (wj.contains("tornado")) tornado_.params.load(wj.at("tornado"));
         sky_.tornado = &tornado_;
+        if (wj.contains("body")) bodyClimate_.params.load(wj.at("body"));
         weather_.setSandStorm(&sandStorm_);
         sky_.sandStorm = &sandStorm_;
         if (wj.contains("mountainClouds")) mountainClouds_.params.load(wj.at("mountainClouds"));
@@ -522,7 +523,7 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
         } else {
             i64vec3 p = v;
             while (p.y < v.y + 512 && wet(p)) ++p.y;
-            w.top = static_cast<double>(p.y);
+            w.top = static_cast<double>(world_->voxel(p) == AIR ? p.y : v.y + 512); // full up to the rock: no surface (D-H23)
         }
         w.mode = 1.0f;
     } else {
@@ -1576,6 +1577,7 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
     // Tornadoes and waterspouts (D-W43).
     tornado_.update(dt, dt / 60.0f * (timeRuns_ ? timeSpeed_ : 1.0f), w, tornadoPlace(), p, sky_.wind().mean(), [this](dvec2 xz) { return tornadoGround(xz); });
     sky_.wind().vortex = tornado_.vortex();
+    updateBodyClimate(dt);
 }
 
 Tornado::Place Game::tornadoPlace() const {

@@ -173,6 +173,13 @@
     {"name": "blaues_feuer", "pos": [251.38, -16.3, 21.52], "look": [-135.0, -4.0], "hour": 12.0, "note": "Schwefelhoehlen: Kammer Blaues Feuer (D-H22)"},
     {"name": "regenbogensalze", "pos": [202.85, -14.1, -29.75], "look": [-45.0, -8.0], "hour": 12.0, "note": "Schwefelhoehlen: Kammer Regenbogensalze (D-H22)"},
     {"name": "wuestenrose", "pos": [43829.6, 176.5, 418225.85], "look": [90.0, 38.0], "hour": 12.0, "note": "Gipshoehlen: Kammer Wuestenrosen (D-H22)"},
-    {"name": "reifgarten", "pos": [1119.05, 53.8, 518.59], "look": [-180.0, -9.0], "hour": 12.0, "note": "Frostbasalt: Kammer Reifgarten (D-H22)"}
+    {"name": "reifgarten", "pos": [1119.05, 53.8, 518.59], "look": [-180.0, -9.0], "hour": 12.0, "note": "Frostbasalt: Kammer Reifgarten (D-H22)"},
+    {"name": "meeresgrotte", "pos": [29044.65, -3.1, -12992.68], "look": [-44.8, 0.0], "hour": 12.0, "note": "Meeresgrotte: Tor in der Steilkueste (D-H23)"},
+    {"name": "leuchtgarten", "pos": [27631.61, -66.86, -8467.5], "look": [13.0, -5.7], "hour": 12.0, "note": "Unterwasserhoehle: Leuchtgarten unter dem Meeresgrund (D-H23)"},
+    {"name": "glutspalten", "pos": [29617.75, -85.88, -7236.59], "look": [49.4, -5.7], "hour": 12.0, "note": "Klippenhoehle: Schlot zwischen Glutspalten (D-H23)"},
+    {"name": "eisdom", "pos": [23501.76, -18.27, -196700.2], "look": [-28.9, -5.7], "hour": 12.0, "note": "Eisdom hinter einer Grotte im Eismeer (D-H23)"},
+    {"name": "meeresschrein", "pos": [29593.4, -97.07, -7270.35], "look": [46.4, -8.5], "hour": 12.0, "note": "Versunkener Schrein mit Perle (D-H23)"},
+    {"name": "schmuggler", "pos": [29021.63, 1.35, -13014.79], "look": [-44.8, -14.0], "hour": 11.0, "note": "Schmugglerhoehle: Steg und Waren am Ufer einer Meeresgrotte (D-H24)"},
+    {"name": "schmuggler_ausgang", "pos": [29031.92, 20.85, -13034.87], "look": [-37.0, -6.5], "hour": 11.0, "note": "Schmugglerhoehle: verborgener Ausgang zwischen Felsen (D-H24)"}
   ]
 }

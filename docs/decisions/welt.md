@@ -1076,3 +1076,19 @@ Daten in `worldgen.json` → `shrines`):
 - Über Höhleneingängen in Tundra, Firn und Krummholz steht keine alte Eiche mehr (`rootTree`).
 - Welt um den Start (ohne Kleinstellen) und Welt ohne Planetenkarte bitgleich. Szene `scenes/north.json`.
 - Offen: Tiere des Nordens (Kreaturen), Gletscherbäche mit eigener Farbe, Kalben ins Meer.
+
+## D-G46 – Feuchte Subtropen und Küstenregenwald
+- **Klima** (`planet.biomes.zones`): `humid_subtropics` (warme Sommer, milde Winter, Niederschlag deutlich über dem Mittelmeerklima; gut 2 % des Landes) und
+  `temperate_rainforest` (kühl, nass, bis rund 110 km von der Küste, unter 900 m; gut 3 %). Vorher standen dort Buchen und Birken wie am Start.
+- **Neue Biome**: Lorbeerwald (Bambushain, Moosschlucht, Azaleenhang), Hochgrasland (Pampasfeld, Rotes Grasland, Azaleenheide), Zypressensumpf an Auen und
+  Mooren, subtropisches Ufer, Küstenregenwald (Mooshalle, Farnmeer, Sumpflichtung).
+- **Pflanzen** (`engine/world/SubtropicPlants.cpp`): Sumpfzypresse mit gefaltetem, breitem Fuß und Atemknien, auch im Wasser stehend; Pampasgras, Lotos. Aus
+  vorhandenen Generatoren: Mammutbaum (44–60 m), Kampferbaum, Lorbeer, Magnolie (blüht im Frühling), Fächerahorn, Moosahorn, Kamelie, Azalee, Hortensie, Ammenstamm …
+  Sumpfzypressen werden im Herbst rostrot und kahl, der Rest ist immergrün.
+- **Bestände** `laurel_*` und `rainy_*`. Mikrobiome können Bestände ihres Bioms mitbenutzen; ihr Klimafenster (`standMean`) kommt vom Hauptbiom. Bis zu 24 Biome
+  dürfen Bestände haben (vorher 12).
+- **Neun Landschaftsräume**: Lorbeerhügel, Bambushügel, Azaleenhügel, Zypressenniederung, Pampasland, Kegelkarst, Mammutbaumküste, Moosland, Farnküste.
+- **25 eigene Kleinstellen** (D-G44): Moosgarten, Lotosteich, Zypressentümpel, Kniegarten, Mammutbaumring, Ammenstamm, Sauerkleeteppich …; viele vorhandene gelten auch hier.
+- Die Lage der Eiskeilpolygone und Steinringe (D-G45) hängt jetzt am Namen statt an der Nummer des Bioms, damit weitere Biome sie nicht verschieben (einmalige Änderung).
+- Welt um den Start und Welt ohne Planetenkarte bitgleich. Szene `scenes/subtropics.json`.
+- Offen: eigene Tiere (Kreaturen), Fluss- und Mündungslandschaften der Subtropen, Mangroven.

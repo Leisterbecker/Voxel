@@ -18,6 +18,7 @@
 #include "world/Landscape.hpp"
 #include "world/Materials.hpp"
 #include "world/Catacombs.hpp"
+#include "world/SeaCaves.hpp"
 #include "world/Mines.hpp"
 #include "world/Wonders.hpp"
 #include "world/Noise.hpp"
@@ -159,6 +160,30 @@ struct CaveRoom {
     std::vector<CaveFeature> features[2][3]; // [small, large grid][floor, ceiling, wall]
     std::vector<CaveFeature> centre;         // one of them in the middle of the room (chance each)
     vec2 density{0.7f, 1.25f};               // factor on all chances, one value per room
+};
+
+// Caves of the sea (D-H23, caves.json "seaCaves"), lengths in voxels.
+struct SeaCaveLook { // underwater biome of a hall and the passages to it
+    struct Find {
+        int structure;
+        float chance;
+        bool onShore;
+    };
+    CaveRoom room;
+    float weight = 1.0f, mouth = 0.0f; // as a room, as the way in
+    bool heat = false;                 // belongs to the lava belt
+    u8 kinds = 0;                      // bits of SeaCave::Kind
+    vec2 depth{0.0f}, temperature{0.0f}; // m below the sea, deg C of the sea at its surface
+    std::vector<Find> finds;
+};
+struct SeaCaveSettings {
+    i64 cell = 0; // 0 = none
+    float grotto = 0.0f, cliff = 0.0f, pit = 0.0f, dome = 0.0f, shrine = 0.0f, camp = 0.0f;
+    float coastRise = 0.0f, bedRise = 0.0f, heatNear = 0.0f; // heatNear in m
+    std::array<std::string, 4> labels;
+    HideoutSettings hideout; // D-H24
+    std::vector<SeaCaveLook> looks;
+    MaterialId block, blockDark, bronze, pearl, shell, rune, plank, cloth, lamp, ash, bone, iron;
 };
 
 // Depth layer of the underground (D-H2, caves.json "layers"): from `top` m below the surface down to the next layer.
@@ -589,6 +614,10 @@ public:
     // Catacombs below chapel ruins (Catacombs.cpp, D-H21).
     void catacombsNear(dvec3 center, double radius, std::vector<CatacombInfo>& out) const;
     std::string catacombLabelAt(dvec3 p) const;
+    // Caves of the sea (SeaCaves.cpp, D-H23): behind blue holes, in cliffs and below the sea bed.
+    void seaCavesNear(dvec3 center, double radius, std::vector<SeaCaveInfo>& out) const;
+    std::string seaCaveLabelAt(dvec3 p) const;
+    std::vector<std::pair<std::string, std::string>> seaCaveKinds() const; // name, label; the order is that of SeaCave::Kind, then the smugglers
     float catacombAir(const Catacomb& c, dvec3 p, const Catacomb::Part** part = nullptr) const; // > 0 inside
     float mineAir(const Mine& m, dvec3 p, const Mine::Part** part = nullptr) const; // voxels, > 0 inside the workings
     const std::vector<CaveLayer>& caveLayers() const { return caveLayers_; }
@@ -1344,6 +1373,23 @@ private:
     void catacombsNear(dvec3 lo, dvec3 hi, std::vector<const Catacomb*>& out) const;
     void sampleCatacombs(int count, const double* x, const double* y, const double* z, CaveSample* out) const;
     void drawCatacombs(MaterialId* ws, int level, i64vec3 origin) const;
+    // Caves of the sea (SeaCaves.cpp, D-H23), built the same way.
+    struct SeaCaveSite {
+        SeaCave cave;
+        BlueHole hole; // SeaCave::Kind::Hole: the one it belongs to
+    };
+    struct SeaCaveCell {
+        std::once_flag once;
+        std::vector<std::unique_ptr<SeaCaveSite>> sites;
+    };
+    struct SeaCaveBuilder;
+    void loadSeaCaves(const nlohmann::json& j);
+    void buildSeaCaves(i64 cx, i64 cz, std::vector<std::unique_ptr<SeaCaveSite>>& out) const;
+    void seaCavesNear(dvec3 lo, dvec3 hi, std::vector<const SeaCaveSite*>& out) const;
+    float seaCaveWall(const SeaCaveSite& s, double x, double z) const;
+    float seaCaveAir(const SeaCaveSite& s, vec3 p, const SeaCave::Part* const* parts, size_t n, const SeaCave::Part** at, float wall) const;
+    void sampleSeaCaves(int count, const double* x, const double* y, const double* z, CaveSample* out) const;
+    void drawSeaCaves(MaterialId* ws, int level, i64vec3 origin, const Column& col) const;
     void sampleRockCaves(int count, const double* x, const double* y, const double* z, const float* surfaceHeight,
                          const u8* surfaceBiome, CaveSample* out, const float* waterLevel = nullptr) const; // sampleCaves without the mines
     void roomPiecesNear(i64vec3 origin, int extent, std::vector<RoomPiece>& out) const;
@@ -1648,7 +1694,7 @@ private:
     float crags(double x, double z, float h, const RockRelief& rock, float waterDist) const; // added on dry ground
     // Cold country (D-G45, ColdLand.cpp): valley glaciers with crevasses and moraines, patterned ground.
     struct ValleyIce { float ice = 0.0f, moraine = 0.0f; bool debris = false; }; // voxels
-    struct Pattern { int biome = -1, edge = -1; float cell = 1.0f, width = 1.0f, depth = 0.0f; }; // voxels; depth < 0 raises the border
+    struct Pattern { int biome = -1, edge = -1; float cell = 1.0f, width = 1.0f, depth = 0.0f; u64 salt = 0; }; // voxels; depth < 0 raises the border
     struct ColdParams {
         bool enabled = false;
         float thickness = 0.0f, width = 2.0f, moraine = 0.0f; // voxels, half width as a multiple of the valley floor, voxels
@@ -1825,13 +1871,13 @@ public:
     const StandType* standAt(double x, double z, int biome, float* age = nullptr) const;
 
 private:
-    static constexpr size_t MAX_STAND_SLOTS = 12;
+    static constexpr size_t MAX_STAND_SLOTS = 24;
     struct StandCell {
         u64 owner = 0, hash = 0;
         float age = 0.5f;
         u32 layers = 0;   // vegetation layers a stand here uses (bits), without micro-biomes
         float minNoise[MAX_STAND_SLOTS] = {}; // slots of a micro-biome: patch noise needed for it to grow here
-        i16 type[MAX_STAND_SLOTS] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}; // per slot (biome)
+        std::array<i16, MAX_STAND_SLOTS> type = [] { std::array<i16, MAX_STAND_SLOTS> a; a.fill(-1); return a; }(); // per slot (biome)
     };
     struct StandSlot {
         int biome;
@@ -1943,6 +1989,8 @@ private:
     int catacombPoi_ = -1; // type of the chapels (D-H21)
     CatacombSettings catacombs_;
     mutable std::unordered_map<u64, std::unique_ptr<Catacomb>> catacombCache_; // mineMutex_
+    SeaCaveSettings seaCaves_; // D-H23
+    mutable std::unordered_map<u64, std::unique_ptr<SeaCaveCell>> seaCaveCells_; // mineMutex_
     mutable std::mutex shrineMutex_;
     mutable std::unordered_map<u64, std::unique_ptr<ShrineCell>> shrineCells_;                     // D-U9
     mutable std::mutex blueHoleMutex_;

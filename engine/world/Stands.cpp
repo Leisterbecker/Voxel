@@ -173,7 +173,7 @@ const WorldGenerator::StandCell& WorldGenerator::standCell(double x, double z) c
     const float high = std::max(raw.planet, 0.0f) * voxelSize_, mean = raw.tSea - lapseVox_ * std::max(raw.planet, 0.0f);
     for (size_t k = 0; k < standSlots_.size(); ++k) {
         const auto& types = standSlots_[k].types;
-        if (const SurfaceBiome& sb = surface_[standSlots_[k].biome]; !sb.special.empty() && // no jungle in the cold, no arolla pines in the lowland (D-G43)
+        if (const SurfaceBiome& sb = surface_[rootBiome(standSlots_[k].biome)]; !sb.special.empty() && // no jungle in the cold, no arolla pines in the lowland (D-G43)
             (mean < sb.standMean.x || mean > sb.standMean.y || high < sb.standAbove)) continue;
         float w[64], sum = 0.0f;
         const size_t n = std::min<size_t>(types.size(), 64);

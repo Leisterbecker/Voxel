@@ -48,7 +48,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Testszene `scenes/wonders.json` mit `scenes/headless_caves.json`; Wurzelherz `RootHeart.cpp`, `wonders.rootHeart`, `find root_heart`, D-H18,
                  Testszene `scenes/root_heart.json`; Spiegelsee `MirrorLake.cpp`, `wonders.mirrorLake`, `find mirror_lake`, D-H19, Testszene `scenes/mirror_lake.json`; Titanenhand `TitanHand.cpp`,
                  `wonders.titanHand`, `find titan_hand`, D-H20, Testszene `scenes/titan_hand.json`), Catacombs (Katakomben unter den Kapellenruinen, `catacombs`, `catacombsNear`, D-H21,
-                 Testszene `scenes/catacombs.json` mit `scenes/headless_mines.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
+                 Testszene `scenes/catacombs.json` mit `scenes/headless_mines.json`), SeaCaves (Höhlen des Meeres: hinter blauen Löchern, in Klippen, unter dem Meeresgrund, `seaCaves`,
+                 `seaCavesNear`, `find sea_cave_…`, Werkzeug `docs/history/caves/tools/seacaves.cpp`, D-H23, Testszene `scenes/sea_caves.json` mit `scenes/headless_mines.json`; Schmugglerhöhle in Meeresgrotten `SeaHideout.cpp`, `seaCaves.hideout`, `find smuggler_cave`, D-H24, Testszene `scenes/smugglers.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
                  kalten Fenstern, `belt`, `beltAt`/`layerDepth`, D-H9, Testszene `scenes/cave_climates.json`; flüssige Lava mit Seen, Strömen, Fällen, `belt.lava`, D-H10), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
                  Underwater (alles unter dem Wasserspiegel: Grund, Unterwasserbiome, Flora, Fundorte; D-U1,
                  `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`; Schaar/Halde D-U2, Seecharaktere D-U3,
@@ -59,7 +60,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  versunkene Portalschreine `UnderwaterShrines.cpp` D-U9; Tiefsee nach Grundtiefe: Hang, Kaltwasserkorallen,
                  Tiefseeebene, Schlotfelder, Leuchtwesen `UnderwaterDeep.cpp` D-U10, Testszene `scenes/deep.json`; Eismeer unter ≈ 2 °C
                  mit Eisbergfurchen und gestrandeten Eisbergen D-U12, Testszene `scenes/polar.json`; blaue Löcher `UnderwaterHoles.cpp`,
-                 `blueHolesNear` für caves D-U18, Testszene `scenes/blue_holes.json`)
+                 `blueHolesNear`, Höhlen dahinter D-H23, D-U18, Testszene `scenes/blue_holes.json`; Tangwald D-U22, Testszene
+                 `scenes/kelp.json`; Flora-Masken 64 Bit, bis 47 Meeres-Charaktere; neue Strukturen ans Ende von `structures.json`)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
@@ -214,6 +216,8 @@ assets/          JSON-Daten (siehe README)
 * **Norden und Hochgebirge** (D-G45, `engine/world/ColdLand.cpp`, `worldgen.json` → `coldLand`): Talgletscher (`valleyIce`, Funktion der Geländeabfrage, auch in der
   Fernsicht) mit Moränen und Spalten, Frostmuster (`patterns`); Zonen `cold_taiga`, `mountain_forest`, `alpine_meadow`, `alpine_scree`; `standMean`/`standAbove` je
   Biom. Szene `scenes/north.json`.
+* **Feuchte Subtropen, Küstenregenwald** (D-G46, `engine/world/SubtropicPlants.cpp`): Zonen `humid_subtropics` und `temperate_rainforest`; Biome `laurel_forest`,
+  `subtropic_meadow`, `cypress_swamp`, `subtropic_shore`, `rainy_forest`; Bestände `laurel_*`, `rainy_*` (auch für Mikrobiome). Szene `scenes/subtropics.json`.
 * **Kleinstellen** (D-G44, `engine/world/Spots.cpp`, `biomes.json` → `spots`): kleine Flecken (Radius 1–30 m) in jedem Biom mit eigenem Boden, Pflanzen, Mulde/
   Kuppe/Tümpel, Einzelstücken; eine je Zelle dreier Raster, Art nach Biom und Standort der Mitte. Liegen über `compose()` (`applySpots`), Orte und Höhlen sehen
   sie nicht. Pflanzen in `WildPlants.cpp`; `inspect` nennt die Stelle, `tools/outview.cpp` sucht (`k`) und zählt (`c`). Szene `scenes/spots.json`. Neue Biome
@@ -386,6 +390,9 @@ assets/          JSON-Daten (siehe README)
   Land, öfter als Wasserhose unter Schauern über Meer und großen Seen; der Wind dreht sich darum (`WindField::Vortex` = `twisterWind` in weather.glsl), nichts wird
   zerstört. `tornado [m [richtung]] [hold] | end`, `tornado.strength|perStormHour|spoutsPerHour`. Test: `--weather storm --pos 650,362,-315 --look 100,6 --hour 15`,
   `tornado 300 100 hold`; am Meer `--pos 14900,6,9000 --look 90,8`, `weather showers`, `tornado 600 90 hold`.
+* Wetter am Körper (D-W44, `engine/world/BodyClimate.*`, `game/BodyWeather.cpp`, `weather.json` → `body`): Wärmebilanz und Nässe des Spielers aus Luft, Wind, Regen,
+  Sonne, Wasser, Lava und Schutz am Ort; misst nur im Überleben, die Folgen baut player (Plan `docs/ideas/ueberleben.md`). `body [reset | wet <0..1>]`,
+  `body.climate|speed`. Test: `set player.mode survival`, `weather rain`, `waitframes 60`, `body`.
 * Interaktion (D-W8): Körper am Boden (`CharacterBody`) drücken Pflanzen weg; Karte `interaction.comp` (Binding 26),
   Leser `interactionAt(worldM)` → xy Auslenkung (m), z niedergetreten; in Debug-Ansicht 8 grün/weiß.
 * Wettersimulation (D-W9, `engine/world/WeatherSim.*`, `weather.json` → `simulation`): Jahreszeiten, Wetterlagen,
