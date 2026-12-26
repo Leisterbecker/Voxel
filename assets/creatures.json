@@ -2283,7 +2283,7 @@
       "body": "chamois", "locomotion": "walker", "modelVoxel": 0.02,
       "collider": { "width": 0.42, "height": 0.8, "stepHeight": 0.6, "jumpHeight": 2.0 },
       "speeds": { "walk": 1.0, "trot": 2.6, "run": 9.0, "turn": 4.5 },
-      "habitat": { "biomes": { "mountains": 1.0, "krummholz": 0.9, "tundra": 0.7, "snow": 0.25, "taiga": 0.2 }, "edge": 0.5 },
+      "habitat": { "biomes": { "mountains": 1.0, "alpine_scree": 1.0, "alpine_meadow": 0.7, "krummholz": 0.9, "tundra": 0.7, "mountain_forest": 0.3, "snow": 0.25, "taiga": 0.2 }, "edge": 0.5 },
       "density": 0.6, "group": [3, 6], "homeRadius": 120,
       "herds": [
         { "//": "Geissenrudel mit Kitzen und Jaehrlingen; Boecke allein, zur Brunft (Mitte November) beim Rudel", "id": "geissen", "weight": 1.0, "female": [3, 8],
@@ -2333,7 +2333,7 @@
       "body": "marmot", "locomotion": "walker", "modelVoxel": 0.012,
       "collider": { "width": 0.22, "height": 0.22, "stepHeight": 0.25, "jumpHeight": 0.5 },
       "speeds": { "walk": 0.6, "run": 3.5, "turn": 5.0 },
-      "habitat": { "biomes": { "tundra": 1.0, "mountains": 0.8, "krummholz": 0.6, "snow": 0.1 }, "edge": 0.3 },
+      "habitat": { "biomes": { "alpine_meadow": 1.0, "alpine_scree": 0.8, "tundra": 1.0, "mountains": 0.8, "krummholz": 0.6, "snow": 0.1 }, "edge": 0.3 },
       "density": 2.0, "group": [2, 4], "homeRadius": 35,
       "home": { "type": "sett", "label": "Murmeltierbau", "radius": 25, "hideDistance": 0.4, "bank": 0.3,
                 "near": ["stone*", "granite*", "*rock*", "gravel*", "limestone*", "slate*"] },
