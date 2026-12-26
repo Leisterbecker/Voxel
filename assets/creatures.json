@@ -386,7 +386,7 @@
         "cub": "#7a6658", "white": "#efe9de", "black": "#1e1916", "eye": "#b8862a"
       },
       "sounds": { "bark": "creature.fox.bark", "scream": "creature.fox.scream" },
-      "diet": { "prey": { "european_mole": 0.3, "hedgehog": 0.3, "red_squirrel": 1.0, "robin": 0.6, "pond_frog": 0.7, "field_cricket": 0.15, "wood_mouse": 0.9, "bank_vole": 0.9, "brown_hare": 0.35, "jay": 0.2, "great_spotted_woodpecker": 0.1, "mallard": 0.6 },
+      "diet": { "prey": { "alpine_marmot": 0.5, "european_mole": 0.3, "hedgehog": 0.3, "red_squirrel": 1.0, "robin": 0.6, "pond_frog": 0.7, "field_cricket": 0.15, "wood_mouse": 0.9, "bank_vole": 0.9, "brown_hare": 0.35, "jay": 0.2, "great_spotted_woodpecker": 0.1, "mallard": 0.6 },
                 "huntRange": 25, "pounce": 4, "catch": 0.4, "stalk": 0.45, "rushTime": 3.5, "eat": 25, "satiety": 0.7,
                 "leap": { "//": "Maeusesprung: anschleichen bis distance, still lauschen (listen s), dann im hohen Bogen (height m) auf die Beute",
                           "prey": ["wood_mouse", "bank_vole", "field_cricket"], "distance": [1.0, 2.4], "listen": [1.0, 2.5], "height": 0.75 } },
@@ -754,7 +754,7 @@
         "yellow": "#e0b83a", "beak": "#2a2624", "eye": "#5a3a1e"
       },
       "sounds": { "mew": "creature.buzzard.mew", "flap": "creature.robin.flap" },
-      "diet": { "prey": { "european_mole": 0.4, "wood_mouse": 1.0, "bank_vole": 1.0, "pond_frog": 0.3, "brown_hare": 0.15, "jay": 0.05, "great_spotted_woodpecker": 0.05 },
+      "diet": { "prey": { "alpine_marmot": 0.15, "european_mole": 0.4, "wood_mouse": 1.0, "bank_vole": 1.0, "pond_frog": 0.3, "brown_hare": 0.15, "jay": 0.05, "great_spotted_woodpecker": 0.05 },
                 "huntRange": 70, "catch": 0.6, "eat": 30, "satiety": 0.5 },
       "actions": [
         { "id": "soar", "type": "wander", "from": "juvenile", "weight": 1.0, "duration": [40, 120], "gait": "fly", "sound": "mew", "interval": [8, 25],
@@ -1396,7 +1396,7 @@
       },
       "sounds": { "howl": "creature.wolf.howl", "bark": "creature.wolf.bark" },
       "diet": {
-        "prey": { "chamois": 0.7, "roe_deer": 1.0, "red_deer": 0.8, "wild_boar": 0.6, "brown_hare": 0.5, "red_fox": 0.15, "badger": 0.1, "beaver": 0.4 },
+        "prey": { "alpine_marmot": 0.4, "chamois": 0.7, "roe_deer": 1.0, "red_deer": 0.8, "wild_boar": 0.6, "brown_hare": 0.5, "red_fox": 0.15, "badger": 0.1, "beaver": 0.4 },
         "huntRange": 80, "pounce": 25, "catch": 0.6, "stalk": 0.55, "rushTime": 14, "eat": 90, "satiety": 0.9, "stealth": 0.9,
         "pack": true, "flank": 14,
         "overpower": { "chamois": 0.7, "red_deer": 0.35, "wild_boar": 0.3, "roe_deer": 0.8 }
@@ -1443,7 +1443,7 @@
       },
       "sounds": { "call": "creature.lynx.call" },
       "diet": {
-        "prey": { "chamois": 0.8, "roe_deer": 1.0, "brown_hare": 0.8, "red_fox": 0.3, "red_squirrel": 0.3, "red_deer": 0.4, "wood_mouse": 0.15, "bank_vole": 0.15, "jay": 0.15 },
+        "prey": { "alpine_marmot": 0.6, "chamois": 0.8, "roe_deer": 1.0, "brown_hare": 0.8, "red_fox": 0.3, "red_squirrel": 0.3, "red_deer": 0.4, "wood_mouse": 0.15, "bank_vole": 0.15, "jay": 0.15 },
         "huntRange": 45, "pounce": 12, "catch": 1.0, "stalk": 0.3, "rushTime": 3.5, "eat": 150, "satiety": 1.0, "stealth": 0.5,
         "overpower": { "chamois": 0.85, "red_deer": 0.25, "roe_deer": 0.9 }
       },
@@ -2283,7 +2283,7 @@
       "body": "chamois", "locomotion": "walker", "modelVoxel": 0.02,
       "collider": { "width": 0.42, "height": 0.8, "stepHeight": 0.6, "jumpHeight": 2.0 },
       "speeds": { "walk": 1.0, "trot": 2.6, "run": 9.0, "turn": 4.5 },
-      "habitat": { "biomes": { "mountains": 1.0, "krummholz": 0.9, "tundra": 0.7, "snow": 0.25, "taiga": 0.2 }, "edge": 0.5 },
+      "habitat": { "biomes": { "mountains": 1.0, "alpine_scree": 1.0, "alpine_meadow": 0.7, "krummholz": 0.9, "tundra": 0.7, "mountain_forest": 0.3, "snow": 0.25, "taiga": 0.2 }, "edge": 0.5 },
       "density": 0.6, "group": [3, 6], "homeRadius": 120,
       "herds": [
         { "//": "Geissenrudel mit Kitzen und Jaehrlingen; Boecke allein, zur Brunft (Mitte November) beim Rudel", "id": "geissen", "weight": 1.0, "female": [3, 8],
@@ -2316,6 +2316,8 @@
         { "id": "wander", "type": "wander", "weight": 0.5, "duration": [15, 40], "radius": 30,
           "considerations": [["random", [[0, 0.3], [1, 1]]]] },
         { "id": "whistle", "type": "alert", "weight": 1.6, "duration": [2, 5], "sound": "whistle", "interval": [1.5, 4], "warn": 150,
+          "considerations": [["threat", [[0.1, 0], [0.25, 0.8], [0.45, 1]]]] },
+        { "id": "watch", "type": "alert", "weight": 1.3, "duration": [3, 8],
           "considerations": [["alarm", [[0.18, 0], [0.35, 0.8], [0.6, 1]]]] },
         { "id": "flee", "type": "flee", "weight": 3.0, "duration": [6, 14], "gait": "run", "distance": 60, "uphill": true, "sound": "whistle", "soundChance": 0.6,
           "considerations": [["threat", [[0, 0], [0.45, 0.1], [0.65, 1]]]] },
@@ -2323,6 +2325,52 @@
           "considerations": [["fatigue", [[0, 0.2], [1, 1]]], ["hour", [[0, 1], [5, 0.8], [8, 0.3], [11, 1], [15, 1], [17, 0.3], [21, 0.8], [24, 1]]]] },
         { "id": "follow", "type": "follow", "weight": 1.4, "duration": [3, 8], "gait": "trot",
           "considerations": [["groupDistance", [[0, 0], [0.5, 0.2], [1, 1]]]] }
+      ]
+    },
+    {
+      "id": "alpine_marmot", "label": "Murmeltier",
+      "//": "Alpenmurmeltier (D-C42): Familien an einem Bau zwischen Steinen auf Almwiesen ueber der Waldgrenze. Aesen morgens und abends in der Naehe des Baus, sonnen sich auf Steinen, einer sitzt oft aufrecht Wache. Bei Gefahr ein gellender Pfiff (alle in Hoerweite, auch Gaemsen), dann rennen alle in den Bau. Nachts und von Oktober bis April (Winterschlaf) im Bau. Beute fuer Fuchs, Wolf, Luchs und Bussard.",
+      "body": "marmot", "locomotion": "walker", "modelVoxel": 0.012,
+      "collider": { "width": 0.22, "height": 0.22, "stepHeight": 0.25, "jumpHeight": 0.5 },
+      "speeds": { "walk": 0.6, "run": 3.5, "turn": 5.0 },
+      "habitat": { "biomes": { "alpine_meadow": 1.0, "alpine_scree": 0.8, "tundra": 1.0, "mountains": 0.8, "krummholz": 0.6, "snow": 0.1 }, "edge": 0.3 },
+      "density": 2.0, "group": [2, 4], "homeRadius": 35,
+      "home": { "type": "sett", "label": "Murmeltierbau", "radius": 25, "hideDistance": 0.4, "bank": 0.3,
+                "near": ["stone*", "granite*", "*rock*", "gravel*", "limestone*", "slate*"] },
+      "senses": { "alert": 50, "flee": 22, "hearing": 1.3, "nightVision": 0.4, "groupAlarm": 0.8, "heardAlarm": 0.5, "habituate": 20 },
+      "needs": { "hungerPerMinute": 0.08, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Baer", "share": 0.5 }, { "id": "female", "label": "Katze", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Junges", "scale": 0.45, "chance": 0.5, "count": [2, 4], "follows": true },
+        "juvenile": { "label": "Jaehrling", "scale": 0.75, "chance": 0.5, "count": [1, 3], "follows": true }
+      },
+      "variants": 6,
+      "steps": { "perCycle": 4, "gain": 0.15, "pitch": 1.4, "minSpeed": 0.4 },
+      "appearance": {
+        "//": "Rücken grau- bis gelbbraun meliert, Bauch rostgelb, Scheitel dunkel, Schnauze hell, Schwanz zur Spitze dunkel; Junge dunkelgrau",
+        "scale": [0.92, 1.08], "backs": ["#8a7a62", "#7e6e58", "#94836a", "#76685a"], "young": "#5a5450", "belly": "#b08a5a", "cap": "#3e342c",
+        "muzzle": "#d8cfc0", "nose": "#1e1a18", "eye": "#0e0c0a", "tailTip": "#2e2620", "claws": "#1a1614"
+      },
+      "sounds": { "whistle": "creature.marmot.whistle" },
+      "actions": [
+        { "id": "graze", "type": "forage", "weight": 1.0, "duration": [15, 45], "gait": "walk", "radius": 6,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["hour", [[0, 0], [6, 0], [7, 1], [11, 0.6], [13, 0.2], [16, 0.6], [18, 1], [20, 0.3], [21, 0], [24, 0]]]] },
+        { "id": "bask", "type": "rest", "weight": 0.6, "duration": [30, 90], "lookout": true, "radius": 6,
+          "considerations": [["hour", [[0, 0], [7, 0], [8, 1], [11, 1], [12, 0.3], [24, 0.3]]], ["rain", [[0, 1], [0.2, 0]]]] },
+        { "id": "watch", "type": "alert", "weight": 0.5, "duration": [5, 15],
+          "considerations": [["random", [[0, 0], [0.6, 0.3], [1, 1]]], ["daylight", [[0, 0], [0.3, 1]]]] },
+        { "id": "whistle", "type": "alert", "weight": 1.8, "duration": [2, 5], "sound": "whistle", "interval": [0.8, 2.5], "warn": 200,
+          "considerations": [["threat", [[0.08, 0], [0.2, 0.8], [0.4, 1]]]] },
+        { "id": "listen", "type": "alert", "weight": 1.4, "duration": [3, 8],
+          "considerations": [["alarm", [[0.15, 0], [0.3, 0.8], [0.5, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [20, 60], "gait": "run", "distance": 15, "home": true, "sound": "whistle", "soundChance": 0.7,
+          "considerations": [["threat", [[0, 0], [0.35, 0.1], [0.55, 1]]]] },
+        { "id": "sleep", "type": "rest", "weight": 1.0, "duration": [120, 400], "home": true,
+          "considerations": [["daylight", [[0, 1], [0.2, 0.6], [0.4, 0.05]]]] },
+        { "id": "hibernate", "type": "rest", "weight": 2.0, "duration": [300, 900], "home": true,
+          "considerations": [["season", [[0, 1], [0.27, 1], [0.31, 0], [0.76, 0], [0.8, 1], [1, 1]]]] },
+        { "id": "follow", "type": "follow", "weight": 1.3, "duration": [3, 8], "gait": "walk",
+          "considerations": [["groupDistance", [[0, 0], [0.4, 0.3], [1, 1]]], ["young", [[0, 0.3], [1, 1.2]]]] }
       ]
     },
     {

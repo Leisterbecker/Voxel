@@ -3846,6 +3846,82 @@ void buildChamois(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, 
     d.offsetM[0] = vec3(0, bodyY * s, 0);
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Alpine marmot (Marmota marmota, D-C42): a stout ground squirrel of 50 cm with a 15 cm bushy tail, short legs and a blunt
+// head. Grizzled grey-brown above, rusty yellow below, the top of the head dark, the muzzle pale, small round ears, the
+// tail dark towards the tip. Young of the year are smaller and dark grey. Built from the mouse's parts, so it sits up
+// and scurries with the mouse poses.
+// ---------------------------------------------------------------------------------------------------------------
+void buildMarmot(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    const auto& a = sp.appearance;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 1.04f : 0.97f);
+    const float fat = rng.range(0.92f, 1.1f); // fat before the winter sleep, lean in spring
+    Palette& pal = d.m.palette;
+    vec3 backC = pickColor(a, "backs", rng, 0.05f);
+    if (young) backC = glm::mix(backC, pickColor(a, "young", rng, 0.03f), 0.7f);
+    else if (juv) backC = glm::mix(backC, pickColor(a, "young", rng, 0.03f), 0.35f);
+    const u16 back = pal.add(backC, 0.1f);
+    const u16 grizzle = pal.add(glm::mix(backC, vec3(0.75f, 0.7f, 0.6f), 0.2f), 0.08f); // pale hair tips
+    const u16 belly = pal.add(young ? glm::mix(backC, pickColor(a, "belly", rng, 0.03f), 0.4f) : pickColor(a, "belly", rng, 0.04f), 0.07f);
+    const u16 cap = pal.add(pickColor(a, "cap", rng, 0.04f), 0.06f);
+    const u16 muzzle = pal.add(pickColor(a, "muzzle", rng, 0.03f), 0.05f);
+    const u16 nose = pal.add(pickColor(a, "nose", rng, 0.03f), 0.03f);
+    const u16 eye = pal.add(pickColor(a, "eye", rng, 0.0f), 0.0f);
+    const u16 tailTip = pal.add(pickColor(a, "tailTip", rng, 0.04f), 0.06f);
+    const u16 claw = pal.add(pickColor(a, "claws", rng, 0.03f), 0.03f);
+    const u64 fs = hashCombine(seed, 77);
+    auto coat = [&](vec3 p) -> u16 {
+        if (p.y < -0.04f) return belly;
+        return valueNoise3(p * 60.0f, fs) > 0.5f ? grizzle : back;
+    };
+    const float bodyY = 0.11f * fat;
+    {
+        Sculpt b(sp.modelVoxel, s, vec3(-0.15f, -0.13f, -0.25f), vec3(0.15f, 0.13f, 0.27f));
+        b.ellipsoid(vec3(0, 0.0f, -0.02f), vec3(0.1f * fat, 0.095f * fat, 0.2f), coat);
+        b.ellipsoid(vec3(0, -0.005f, 0.1f), vec3(0.115f * fat, 0.1f * fat, 0.13f), coat); // heavy rump
+        d.add("body", b.build(), -1, vec3(0, bodyY * s, 0));
+    }
+    {
+        const float k = young ? 1.2f : juv ? 1.07f : 1.0f;
+        Sculpt h(sp.modelVoxel, s * k, vec3(-0.08f, -0.07f, -0.12f), vec3(0.08f, 0.08f, 0.06f));
+        auto headCol = [&](vec3 p) -> u16 {
+            if (p.z < -0.085f) return p.y > -0.01f ? nose : muzzle;
+            if (p.z < -0.05f && p.y < 0.01f) return muzzle; // pale cheeks and lips
+            if (p.y > 0.02f && p.z < 0.02f) return cap;     // dark crown
+            return coat(p);
+        };
+        h.ellipsoid(vec3(0, 0.005f, -0.02f), vec3(0.058f, 0.052f, 0.06f), headCol);
+        h.capsule(vec3(0, -0.005f, -0.05f), vec3(0, -0.012f, -0.088f), 0.04f, 0.026f, headCol);
+        for (int side = -1; side <= 1; side += 2) {
+            const float x = static_cast<float>(side);
+            h.sphere(vec3(0.036f * x, 0.018f, -0.05f), 0.008f, solid(eye), false);
+            h.ellipsoid(vec3(0.04f * x, 0.04f, -0.005f), vec3(0.013f, 0.012f, 0.007f), solid(back)); // small round ears in the fur
+        }
+        d.add("head", h.build(), 0, vec3(0, 0.03f, -0.2f) * s);
+    }
+    {
+        const float L = (young ? 0.6f : juv ? 0.85f : 1.0f) * rng.range(0.13f, 0.17f);
+        Sculpt t(sp.modelVoxel, s, vec3(-0.05f, -0.05f, -0.02f), vec3(0.05f, 0.08f, 0.2f));
+        t.capsule(vec3(0), vec3(0, 0.02f, L), 0.034f, 0.03f, [&](vec3 p) { return p.z > L * 0.55f ? tailTip : coat(p); });
+        d.add("tail", t.build(), 0, vec3(0, 0.0f, 0.23f) * s);
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        const float x = static_cast<float>(side);
+        Sculpt f(sp.modelVoxel, s, vec3(-0.05f, -0.1f, -0.06f), vec3(0.05f, 0.03f, 0.05f));
+        f.capsule(vec3(0), vec3(0, -0.06f, -0.005f), 0.03f, 0.022f, coat);
+        f.capsule(vec3(0, -0.062f, -0.005f), vec3(0, -0.068f, -0.03f), 0.019f, 0.015f, solid(cap));
+        f.capsule(vec3(0, -0.068f, -0.03f), vec3(0, -0.07f, -0.042f), 0.007f, 0.005f, solid(claw), false);
+        d.add(side < 0 ? "leg_fl" : "leg_fr", f.build(), 0, vec3(0.06f * x * fat, -0.04f, -0.13f) * s);
+        Sculpt hl(sp.modelVoxel, s, vec3(-0.06f, -0.1f, -0.08f), vec3(0.06f, 0.05f, 0.06f));
+        hl.ellipsoid(vec3(0, -0.015f, 0), vec3(0.04f, 0.05f, 0.055f), coat);
+        hl.capsule(vec3(0, -0.055f, 0.01f), vec3(0, -0.07f, -0.035f), 0.02f, 0.016f, solid(cap)); // long hind foot
+        d.add(side < 0 ? "leg_hl" : "leg_hr", hl.build(), 0, vec3(0.07f * x * fat, -0.035f, 0.11f) * s);
+    }
+    d.m.label = male ? "Baer" : "Katze";
+}
+
 void finish(Draft& d, const SpeciesDef& sp) {
     CreatureModel& m = d.m;
     if (m.prop.empty()) m.voxel = sp.modelVoxel;
@@ -3940,6 +4016,7 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
         else if (sp.body == "badger") buildBadger(d, sp, rng, male, age, vs);
         else if (sp.body == "mole") buildMole(d, sp, rng, male, age, vs);
         else if (sp.body == "chamois") buildChamois(d, sp, rng, male, age, vs);
+        else if (sp.body == "marmot") buildMarmot(d, sp, rng, male, age, vs);
         else throw std::runtime_error("creatures.json: unbekannter Koerperbau '" + sp.body + "' bei " + sp.id);
         d.m.sexIndex = sexIndex;
         d.m.age = age;
@@ -5065,7 +5142,7 @@ void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& 
     else if (sp.body == "otter") poseOtter(m, an, p);
     else if (sp.body == "beaver") poseBeaver(m, an, p);
     else if (sp.body == "hedgehog") poseHedgehog(m, an, p);
-    else if (sp.body == "mouse") poseMouse(m, an, p);
+    else if (sp.body == "mouse" || sp.body == "marmot") poseMouse(m, an, p);
     else if (sp.body == "mole") poseMole(m, an, p);
     else if (sp.body == "hare") poseHare(m, an, p);
     else if (sp.body == "fish") poseFish(m, an, p);
