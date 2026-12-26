@@ -363,3 +363,23 @@ Mit 900 m Tiefe und 3-facher Breite blieben am steilen Hang nur kurze Zipfel. Fl
 werden 15–20 m aufgefüllt – gewollt, Schutt läuft in Senken. Werkzeug: `canyonmap.cpp` (blau = aufgeschüttet).
 Bitgleich oberhalb von 2000 m Tiefe und außerhalb der Canyonlinien (Chunk-Prüfsumme mit und ohne Fächer gleich; Szenen `sea`,
 `deep`, `wrecks`, `polar`, `reef` wie vorher).
+
+## D-U22 – Tangwälder als eigener Meeres-Charakter, Flora-Masken auf 64 Bit
+Idee aus der Übergabe vom 26.12., vom Nutzer gewählt mitsamt der Erweiterung der Masken. Bisher gab es Riesentang nur einzeln
+im Felsgrund (`riff`), und alle 15 Plätze für Meeres-Charaktere waren belegt (Bits 16–30 der Flora-Masken, 31 = Flüsse).
+- **Masken auf 64 Bit** (`UnderwaterDef::Flora::where` ist `u64`): Bits 0–15 Seen, 16–62 Meer (`MAX_SEA` = 47), 63 Flüsse. Der
+  Gewichtspuffer in `seaCharacter` wächst mit. Bitgleich: mit dem neuen Charakter auf `weight 0` gleiche Chunk-Prüfsumme wie `main`
+  (`uwhash.cpp`, altes und neues Binary).
+- **Neue Strukturen immer ans Ende von `structures.json`**: Ein Eintrag mitten in der Liste verschiebt die Nummern aller folgenden
+  Strukturen und ändert damit Chunks weit weg (gemessen: zwei von drei Prüfstellen in `uwhash.cpp` anders).
+- **Charakter `tangwald`** (16. Meeres-Charakter, Bit 31): kühles Küstenmeer 5–17 °C, Grund bis ≈ 30 m (`depthFade` 6), Gewicht 0,7
+  neben Fels-, Sand- und Mischgrund. Felsgrund mit Riffbuckeln (3 m auf 25 m) und Kleinrelief, Flecken aus Kalkrotalgen-Kruste
+  (Seeigelwüsten) und Muschelschill. Steile Hänge bleiben Felsgrund (`onSteep` nur dort).
+- **Riesentang bis an die Oberfläche** (Generator `uw_kelp_forest`, Strukturen `uw_kelp_forest_low|mid|tall`, 5–9, 9–15, 15–23 m):
+  8–16 Stängel aus einem Haftorgan, Blätter mit Schwimmblasen; oben neigen sie sich mit der Strömung um und treiben als Blätterdach
+  flach weiter (länger, je höher die Pflanze). Die Flora wählt die Höhe nach der Tiefe (3–9, 9–16, 16–32 m); zu hoher Tang wird wie
+  alle untergetauchte Flora am Spiegel abgeschnitten, zu niedriger hat sein Dach etwas tiefer. Dicht auf der Ebene `large` (7-m-Zellen),
+  Umriss höchstens 8 m, damit die Suchweite dieser Ebene (9 m) nicht wächst. Darunter Fingertang, Rotalgen, Seeigel, Blasentang,
+  Juwelanemonen, Felsblöcke.
+- Ein Stängel ist ein Voxel dünn: In gröberen Ebenen verschwinden einzelne Stängel, erst die Bündel bleiben sichtbar.
+Testszene `scenes/kelp.json` (≈ 17 km O / 4,4 km S des Starts, Grund 12–17 m); die Orte in `scenes/sea.json` behalten ihre Charaktere.

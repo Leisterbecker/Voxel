@@ -1,0 +1,15 @@
+{
+ "//": "Schmugglerhöhlen (D-H24), mit scenes/headless_mines.json: Basaltküste ≈ 29 km O / 13 km N und ≈ 107 km O / 33 km S.",
+ "size": [960, 540],
+ "defaults": {"hour": 11, "debugView": 0},
+ "shots": [
+  {"name": "schmuggler_steg", "pos": [29029.69, 0.75, -13008.67], "look": [-53.4, -6.8]},
+  {"name": "schmuggler_ufer", "pos": [29021.63, 1.35, -13014.79], "look": [-44.8, -14.0]},
+  {"name": "schmuggler_ausblick", "pos": [29017.96, 1.55, -13019.53], "look": [135.2, -14.0]},
+  {"name": "schmuggler_vorhang", "pos": [29017.9, 1.6, -13021.59], "look": [33.8, 24.4]},
+  {"name": "schmuggler_ausgang", "pos": [29031.92, 20.85, -13034.87], "look": [-37.0, -6.5]},
+  {"name": "schmuggler2_ufer", "pos": [107129.14, 1.35, 32806.28], "look": [127.0, -14.0]},
+  {"name": "schmuggler2_leiter", "pos": [107228.92, 50.74, 32804.76], "look": [81.9, 28.3]},
+  {"name": "schmuggler2_versteck", "pos": [107235.07, 59.95, 32800.88], "look": [-146.2, -8.5]}
+ ]
+}

@@ -7,7 +7,9 @@
 // Data: assets/caves.json "seaCaves".
 #include "core/Types.hpp"
 #include "world/Materials.hpp"
+#include "world/SeaHideout.hpp"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -28,6 +30,7 @@ struct SeaCave {
         bool shore = false;           // Hall: the floor rises above `level` at its far end
         bool dome = false;            // Hall: trapped air above `level`
         bool mouth = false;           // may lie outside of the rock
+        bool cut = false;             // hewn by people: even walls, plain rock, nothing grows there
         float level = 0.0f;
         int look = 0;
         u64 seed = 0;
@@ -65,10 +68,12 @@ struct SeaCave {
     std::vector<Relic> relics;
     std::vector<Find> finds;
     std::vector<Spot> spots;
+    std::optional<SeaHideout> hideout; // smugglers (D-H24)
 };
 
 struct SeaCaveInfo { // for tools and the search
     dvec3 entry{0.0};
+    dvec3 hideout{0.0}; // on the smugglers' shore, if there is one
     std::string label;
     const SeaCave* cave = nullptr;
 };

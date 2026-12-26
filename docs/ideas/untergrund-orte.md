@@ -33,7 +33,7 @@ Spuren von Wesen, einmalige Orte, an die man sich erinnert, und stehendes Wasser
 1. **Stollen und Mine**: Holzverbau, Schienen, Loren, Schacht mit Seilwinde, Erzadern an der Ortsbrust. Drei Zustände: verlassen, eingestürzt,
    abgesoffen. Beginnt an den Stolleneingängen, die worldgen an der Oberfläche schon baut.
 2. **Katakomben** (gebaut unter Kapellenruinen, D-H21): Gänge mit Grabnischen, Beinhaus, Kapelle; unter Kapellenruinen und Hügelgräbern.
-3. **Schmugglerhöhle**: an Küste und Seen, Bootssteg im Höhlenwasser, Fässer, versteckter zweiter Ausgang.
+3. **Schmugglerhöhle** (an der Küste gebaut, D-H24; Seen offen): an Küste und Seen, Bootssteg im Höhlenwasser, Fässer, versteckter zweiter Ausgang.
 4. **Schatzkammer**: versiegelt, nur ein Riss oder ein anderer Klang in der Wand verrät sie.
 5. **Pilzgarten**: angelegte Beete, Wasserrinnen, Trockengestelle; jemand hat hier lange gelebt.
 6. **Einsiedelei in der Tiefe**: eine Kammer mit Bett, Büchern und einem Fenster in eine Kristallhalle.

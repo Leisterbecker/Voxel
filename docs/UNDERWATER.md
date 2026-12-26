@@ -82,6 +82,8 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
 - D-U19: Kleinrelief (`mottle`) auf Lagune und Korallengarten gegen gerade Voxelstufen auf fast ebenen Böden.
 - D-U20: Karstlöcher an kühleren Kalk-, Kreide- und Dolomitküsten (Gesteinskarte), Werkzeug `karstscan.cpp`.
 - D-U21: Schuttfächer unter den Canyonmündungen (`canyons.fans`).
+- D-U22: Tangwälder als eigener Meeres-Charakter (`tangwald`, Riesentang bis an die Oberfläche); Flora-Masken auf 64 Bit
+  (bis 47 Meeres-Charaktere). Testszene `scenes/kelp.json`.
 - D-U17: Seeberggipfel als eigener Charakter (Fels, Kaltwasserkorallen, Glasschwämme, Seelilien, Tiefsee-Gorgonien), Schuttzungen
   am unteren Hang. Testszene `scenes/deep.json` (`seeberggipfel`).
 

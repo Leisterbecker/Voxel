@@ -200,9 +200,10 @@ void WorldSearch::submitRing() {
                             g->seaCavesNear(dvec3(static_cast<double>(x0) + half, 0.0, static_cast<double>(z0) + half), half, found);
                             Best best;
                             for (const SeaCaveInfo& w : found) {
-                                if (static_cast<int>(w.cave->kind) != kind || w.cave->origin.x < x0 || w.cave->origin.x >= x0 + size || w.cave->origin.z < z0 || w.cave->origin.z >= z0 + size) continue;
+                                const bool hideout = kind == 4; // the smugglers (D-H24) follow the kinds of SeaCave
+                                if ((hideout ? !w.cave->hideout : static_cast<int>(w.cave->kind) != kind) || w.cave->origin.x < x0 || w.cave->origin.x >= x0 + size || w.cave->origin.z < z0 || w.cave->origin.z >= z0 + size) continue;
                                 const dvec2 d(w.cave->origin.x - from.x, w.cave->origin.z - from.z);
-                                if (const double d2 = glm::dot(d, d); d2 < best.d2) best = {d2, w.entry, w.label};
+                                if (const double d2 = glm::dot(d, d); d2 < best.d2) best = {d2, hideout ? w.hideout : w.entry, hideout ? g->seaCaveKinds()[4].second : w.label};
                             }
                             std::lock_guard lock(sh->mutex);
                             if (best.d2 < sh->dry.d2) sh->dry = best;

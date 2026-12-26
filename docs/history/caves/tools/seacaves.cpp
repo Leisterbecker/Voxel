@@ -1,7 +1,7 @@
 // Caves of the sea (D-H23): lists them around a place and checks some in real chunks: is water tight against air, how much
 // of the site can be swum to from its mouth, how many shapes grow there.
 // With 0 to check it measures instead what a chunk costs with and without them.
-// Usage: seacaves x z radius_m [how many to check = 1] [shots.json] [kind 0 hole, 1 grotto, 2 cliff, 3 pit, -1 all]
+// Usage: seacaves x z radius_m [how many to check = 1] [shots.json] [kind 0 hole, 1 grotto, 2 cliff, 3 pit, 4 smugglers, -1 all]
 //        -> scene with camera spots for cavepreview / --scene
 #include "core/Hash.hpp"
 #include "core/Paths.hpp"
@@ -41,7 +41,7 @@ int main(int argc, char** argv) {
     }
     std::vector<SeaCaveInfo> all;
     gen.seaCavesNear(dvec3(X, 0, Z), R, all);
-    if (kind >= 0) std::erase_if(all, [&](const SeaCaveInfo& i) { return int(i.cave->kind) != kind; });
+    if (kind >= 0) std::erase_if(all, [&](const SeaCaveInfo& i) { return kind == 4 ? !i.cave->hideout : int(i.cave->kind) != kind; });
     std::sort(all.begin(), all.end(), [&](auto& a, auto& b) { return glm::length(dvec2(a.entry.x - X, a.entry.z - Z)) < glm::length(dvec2(b.entry.x - X, b.entry.z - Z)); });
     printf("%zu sea caves in %.0f km2, found in %.1f s\n", all.size(), 4 * R * R * 1e-8, now() - t0);
     nlohmann::json shots = nlohmann::json::array();
@@ -49,7 +49,7 @@ int main(int argc, char** argv) {
         const SeaCave& c = *all[i].cave;
         int halls = 0, domes = 0; float low = 0;
         for (const auto& p : c.parts) halls += p.type == SeaCave::Part::Type::Hall, domes += p.dome, low = std::min(low, p.a.y);
-        printf("%2zu %-26s at %.0f,%.1f,%.0f  %zu parts, %d halls, %d domes, down to %.0f m, %zu shapes, %zu finds, %zu relics\n", i, all[i].label.c_str(), all[i].entry.x * .1, all[i].entry.y * .1, all[i].entry.z * .1, c.parts.size(), halls, domes, low * .1, c.growth.size(), c.finds.size(), c.relics.size());
+        printf("%2zu %-26s at %.0f,%.1f,%.0f  %zu parts, %d halls, %d domes, down to %.0f m, %zu shapes, %zu finds, %zu relics%s\n", i, all[i].label.c_str(), all[i].entry.x * .1, all[i].entry.y * .1, all[i].entry.z * .1, c.parts.size(), halls, domes, low * .1, c.growth.size(), c.finds.size(), c.relics.size(), c.hideout ? ", HIDEOUT" : "");
         std::map<std::string, int> looks;
         for (const auto& s : c.spots) if (const auto b = s.label.find(' '); b != std::string::npos) ++looks[s.label.substr(b + 1)];
         for (const auto& [name, count] : looks) printf("     %dx %s", count, name.c_str());
@@ -152,6 +152,16 @@ int main(int argc, char** argv) {
             for (int a = -6; a <= 6 && !ok; ++a) for (int b = -6; b <= 6 && !ok; ++b) for (int e = -6; e <= 6 && !ok; ++e) { const i64vec3 r = q + i64vec3(a, b, e); ok = glm::all(glm::greaterThanEqual(r, i64vec3(0))) && glm::all(glm::lessThan(r, g)) && seen[size_t(r.x + g.x * (r.y + g.y * r.z))]; }
             reached += ok;
             if (!ok) printf("     not reached: hall at %.1f,%.1f,%.1f\n", (c.origin.x + p.a.x) * .1, (c.origin.y + p.a.y) * .1, (c.origin.z + p.a.z) * .1);
+        }
+        if (c.hideout) { // smugglers (D-H24): the way from the sea to the hollow between the boulders
+            auto near = [&](vec3 m) {
+                const i64vec3 q = (i64vec3(glm::floor(c.origin + dvec3(m))) - base) / i64(4);
+                for (int a = -2; a <= 2; ++a) for (int b = -2; b <= 2; ++b) for (int e = -2; e <= 2; ++e) { const i64vec3 r = q + i64vec3(a, b, e); if (glm::all(glm::greaterThanEqual(r, i64vec3(0))) && glm::all(glm::lessThan(r, g)) && seen[size_t(r.x + g.x * (r.y + g.y * r.z))]) return true; }
+                return false;
+            };
+            const auto& h = *c.hideout;
+            const vec3 e = c.origin + dvec3(h.exit), o(h.exitU.x, 0, h.exitU.y);
+            printf("     hideout: exit at %.1f,%.1f,%.1f, %zu props, shore %s, exit %s, outside %s\n", e.x * .1, e.y * .1, e.z * .1, h.props.size(), near(h.place(h.edge + 8, h.pier, 20)) ? "reached" : "NOT REACHED", near(h.exit + 13.0f * o + vec3(0, 10, 0)) ? "reached" : "NOT REACHED", near(h.exit + 34.0f * o + vec3(0, 10, 0)) ? "reached" : "NOT REACHED");
         }
         printf("     %lld chunks in %.1f s (%.2f ms each), %zu water voxels, %zu beside air (first %lld,%lld,%lld; %zu more without sea caves), %d of %d halls reached\n", (long long)todo.size(), now() - t0, double(busy) / 1000.0 / double(todo.size()), water, leaks, (long long)where.x, (long long)where.y, (long long)where.z, old, reached, halls);
     }

@@ -127,7 +127,10 @@ Mäuse. *Technik:* Nest auf Gebäuden (Dorf-POI, Bereich worldgen), Zugvogel (Ja
 ### Hochgebirge
 
 **Gämse** ✅ (D-C41) – Rudel an Steilhängen und Felsbändern über der Waldgrenze, Pfiff als Warnruf, Flucht bergauf, ruht auf Felskanzeln.
-*Interaktion:* Beute für Wolf und Luchs. *Varianten:* Sommer- und Winterfell, Böcke mit stärker gehakten Krucken. Später: Steinbock, Murmeltier.
+*Interaktion:* Beute für Wolf und Luchs. *Varianten:* Sommer- und Winterfell, Böcke mit stärker gehakten Krucken. Später: Steinbock.
+
+**Murmeltier** ✅ (D-C42) – Familien am Bau auf Almwiesen, Wache sitzt aufrecht, Warnpfiff, Flucht in den Bau, Winterschlaf.
+*Interaktion:* Beute für Fuchs, Wolf, Luchs, Bussard; pfeift auch, wenn Gämsen in der Nähe sind.
 
 ### Nacht
 
