@@ -312,7 +312,7 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
                 rf.atollBack = a.value("back", rf.atollBack);
             }
         }
-        if (d.sea.size() > 15) throw std::runtime_error("underwater.json: at most 15 sea characters"); // bits 16..30
+        if (d.sea.size() > UnderwaterDef::MAX_SEA) throw std::runtime_error("underwater.json: at most 47 sea characters"); // bits 16..62
         if (!d.sea.empty() && !d.sea[0].onSteep) d.sea[0].onSteep = true; // the first one is the rocky default
     }
     if (uw.contains("rivers")) {
@@ -362,14 +362,14 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         for (const auto& w : f.at("in")) {
             const std::string n = w.get<std::string>();
             if (n == "river") fl.where |= UnderwaterDef::RIVER;
-            else if (n == "sea") fl.where |= ((1u << d.sea.size()) - 1u) << UnderwaterDef::SEA_SHIFT;
-            else if (n == "lake") fl.where |= (1u << d.characters.size()) - 1u;
+            else if (n == "sea") fl.where |= ((1ull << d.sea.size()) - 1ull) << UnderwaterDef::SEA_SHIFT;
+            else if (n == "lake") fl.where |= (1ull << d.characters.size()) - 1ull;
             else {
                 bool found = false;
                 for (size_t i = 0; i < d.characters.size(); ++i)
-                    if (d.characters[i].name == n) fl.where |= 1u << i, found = true;
+                    if (d.characters[i].name == n) fl.where |= 1ull << i, found = true;
                 for (size_t i = 0; i < d.sea.size(); ++i)
-                    if (d.sea[i].name == n) fl.where |= 1u << (UnderwaterDef::SEA_SHIFT + i), found = true;
+                    if (d.sea[i].name == n) fl.where |= 1ull << (UnderwaterDef::SEA_SHIFT + i), found = true;
                 if (!found) throw std::runtime_error("underwater.json: flora " + id + ": unknown water " + n);
             }
         }
@@ -437,7 +437,7 @@ int WorldGenerator::seaCharacter(double x, double z, float slope, float depth, f
     // Weights by water temperature (D-U7): cool characters fade out towards the tropics, warm ones in. Characters
     // outside their window get weight 0 and take no share of the noise range.
     const float t = seaTemperature(x, z);
-    float w[16];
+    float w[UnderwaterDef::MAX_SEA];
     float total = 0.0f;
     int first = -1, last = -1;
     for (size_t i = 0; i < d.sea.size(); ++i) {
@@ -923,17 +923,17 @@ void WorldGenerator::bedMaterials(u8 waterKind, float depth, float slope, float 
 int WorldGenerator::chooseAquatic(int layer, const Composed& c, double x, double z, float depth, float roll) const {
     const UnderwaterDef& d = uw_;
     if (d.flora.empty()) return -1;
-    u32 where = 0;
+    u64 where = 0;
     const UnderwaterDef::Character* sea = nullptr;
     if (c.waterKind == 1) where = UnderwaterDef::RIVER;
     else if (c.waterKind == 2) {
         const int ci = lakeCharacter(x, z, c.water, c.biome);
         if (ci < 0) return -1;
-        where = 1u << ci;
+        where = 1ull << ci;
     } else {
         const int si = seaCharacter(x, z, glm::length(c.gradient), depth);
         if (si < 0) return -1;
-        where = 1u << (UnderwaterDef::SEA_SHIFT + si);
+        where = 1ull << (UnderwaterDef::SEA_SHIFT + si);
         sea = &d.sea[si];
     }
     int onReef = 0; // patch reef under this candidate: computed when a flora entry asks (D-U7)

@@ -500,6 +500,55 @@ VoxelModel kelp(Ctx& c) {
     return b.build();
 }
 
+// Kelp forest (Tangwald, D-U22): a few tall stipes from one holdfast that rise from the bed to the surface; the upper
+// part bends over and streams down-current as a floating canopy of blades and bladders. `height` (m) is chosen to
+// match the depth the entry is placed in: taller kelp is cut at the surface, shorter kelp leaves its canopy below it.
+VoxelModel kelpForest(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId stipe = c.mat("stipe", "kelp_stipe"), blade = c.mat("material", "kelp"), bladeDark = c.mat("materialAlt", "kelp_dark");
+    const MaterialId bladder = c.mat("bladder", "kelp_bladder"), hold = c.mat("holdfast", "kelp_stipe");
+    const float hMax = c.params.contains("height") ? c.params["height"][1].get<float>() * 10.0f : 120.0f;
+    const float spread = c.lenRange("radius", 6.0f, 14.0f);
+    const float canopy = c.lenRange("canopy", 25.0f, 40.0f) + 0.15f * hMax; // length of the streaming top
+    const int ext = 82; // 8 m: the "large" vegetation layer searches 9 m around a cell, wider models would widen it
+    const auto inside = [&](vec3 q) { return q.x * q.x + q.z * q.z < 78.0f * 78.0f; };
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, static_cast<int>(hMax) + 4, ext + 1}, c.scale);
+    const vec2 drift = glm::normalize(vec2(rng.range(-1.0f, 1.0f), rng.range(-1.0f, 1.0f)) + vec2(0.01f));
+    const vec2 across(-drift.y, drift.x);
+    b.blob(vec3(0, 0.8f, 0), vec3(spread + 2.0f, 1.5f, spread + 2.0f), hold, 0.35f, 0.8f, rng.next(), true);
+    for (int i = rng.rangeInt(8, 16); i > 0; --i) {
+        vec3 p(rng.range(-spread, spread), 0.5f, rng.range(-spread, spread));
+        const float h = c.lenRange("height", 60.0f, 120.0f);
+        const float cl = std::min(canopy * rng.range(0.7f, 1.1f), h * 0.7f);
+        const float bend = h - cl * 0.5f; // the stipe starts to lean over here
+        vec2 lean = drift * rng.range(0.02f, 0.08f) + across * rng.range(-0.04f, 0.04f);
+        const MaterialId bm = rng.chance(0.4f) ? bladeDark : blade;
+        int k = 0;
+        while (p.y < h && k < 600 && inside(p)) {
+            const float over = std::clamp((p.y - bend) / std::max(1.0f, h - bend), 0.0f, 1.0f); // 0 upright, 1 lying
+            const vec2 horiz = lean + drift * (over * 1.6f);
+            p += vec3(horiz.x, 1.0f - 0.8f * over, horiz.y);
+            lean += vec2(rng.range(-0.015f, 0.015f), rng.range(-0.015f, 0.015f));
+            b.setIfAir(fl(p), stipe);
+            if (++k % 3 == 0) { // a blade on a bladder, alternating sides; the canopy carries more and longer blades
+                const float side = (k / 3) % 2 ? 1.0f : -1.0f;
+                const vec3 a(across.x * side, 0.0f, across.y * side);
+                b.setIfAir(fl(p + a), bladder);
+                const int len = over > 0.0f ? rng.rangeInt(6, 11) : rng.rangeInt(3, 7);
+                for (int t = 1; t <= len; ++t)
+                    b.setIfAir(fl(p + a * (1.0f + 0.3f * t) + vec3(drift.x * t, -0.25f * t * (1.0f - over), drift.y * t)), bm);
+            }
+        }
+        // The tip streams on flat under the surface.
+        for (int t = 0; t < static_cast<int>(cl * 0.6f) && inside(p); ++t) {
+            p += vec3(drift.x, 0.0f, drift.y) + vec3(across.x, 0, across.y) * std::sin(t * 0.4f) * 0.4f;
+            b.setIfAir(fl(p), t % 4 == 0 ? bladder : bm);
+            if (t % 2 == 0) b.setIfAir(fl(p + vec3(across.x, 0, across.y)), bm);
+        }
+    }
+    return b.build();
+}
+
 // Bladderwrack (Blasentang): olive-brown bushy fronds on the rock near the surface, dotted with gas bladders.
 VoxelModel wrack(Ctx& c) {
     Rng& rng = c.rng;
@@ -693,7 +742,7 @@ const std::unordered_map<std::string, GenFn>& registry() {
         {"uw_streamer", streamer},     {"uw_water_soldier", waterSoldier}, {"uw_mussels", mussels},
         {"uw_sunken_log", sunkenLog},  {"uw_branches", branches},   {"uw_moss_boulder", mossBoulder},
         {"uw_nixhair", nixhair},       {"uw_relic", relic},         {"uw_water_lily", waterLily},
-        {"uw_seagrass", seagrass},     {"uw_kelp", kelp},           {"uw_wrack", wrack},
+        {"uw_seagrass", seagrass},     {"uw_kelp", kelp}, {"uw_kelp_forest", kelpForest},           {"uw_wrack", wrack},
         {"uw_red_algae", redAlgae},    {"uw_anemones", anemones},   {"uw_sponges", sponges},
         {"uw_urchins_stars", urchinsStars}, {"uw_mussel_bed", musselBed}, {"uw_scallops", scallops},
         {"uw_seapens", seapens},       {"uw_pearl_oyster", pearlOyster},
