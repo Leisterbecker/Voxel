@@ -47,8 +47,8 @@ void Game::updateClimbing(float dt) {
     f.voxelSize = voxelSize_;
     f.dt = dt;
     f.speedFactor = skills_.climbSpeedFactor(sk);
-    f.staminaFactor = skills_.climbStaminaFactor(sk);
-    f.allowed = !pc.flying && !pc.noclip && transit_.phase == 0 && world_->isLoadedAround(registry_.get<Transform>(player_).position);
+    f.staminaFactor = skills_.climbStaminaFactor(sk) * survivalStaminaFactor(); // freezing tires (D-P10)
+    f.allowed = !survivalDying() && !pc.flying && !pc.noclip && transit_.phase == 0 && world_->isLoadedAround(registry_.get<Transform>(player_).position);
     const float up = player::updateClimb(st, climbRules_, f, registry_.get<Transform>(player_).yaw, registry_.get<CharacterBody>(player_),
                                          registry_.get<Locomotion>(player_), registry_.get<player::PlayerActions>(player_));
     if (st.mantle >= 0.999f) registry_.get<Transform>(player_).position = registry_.get<CharacterBody>(player_).position; // pulled over
@@ -58,7 +58,7 @@ void Game::updateClimbing(float dt) {
 
 void Game::drawClimbing() {
     const auto& st = registry_.get<player::ClimbState>(player_);
-    const float maxStamina = climbRules_.stamina * skills_.climbStaminaFactor(registry_.get<player::Skills>(player_));
+    const float maxStamina = climbRules_.stamina * skills_.climbStaminaFactor(registry_.get<player::Skills>(player_)) * survivalStaminaFactor();
     if (st.stamina < 0.0f || (st.stamina >= maxStamina - 0.01f && !st.climbing) || (st.climbing && st.ladder)) return;
     const ImGuiIO& io = ImGui::GetIO();
     ImDrawList* dl = ImGui::GetForegroundDrawList();

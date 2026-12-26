@@ -119,7 +119,9 @@ void Game::updateBodyClimate(float dt) {
         bodyClimate_.reset();
         return;
     }
-    bodyClimate_.update(dt, bodySurroundings());
+    BodyClimate::Surroundings s = bodySurroundings();
+    addSurvivalSurroundings(s); // clothing and campfires (D-P10)
+    bodyClimate_.update(dt, s);
 }
 
 void Game::registerBodyCommands() {
@@ -128,12 +130,14 @@ void Game::registerBodyCommands() {
                              if (a.size() > 1 && a[1] == "reset") bodyClimate_.reset();
                              if (a.size() > 2 && a[1] == "wet") bodyClimate_.soak(std::stof(a[2]));
                              bodyShelterAge_ = 1000;
-                             const BodyClimate::Surroundings s = bodySurroundings();
+                             BodyClimate::Surroundings s = bodySurroundings();
+                             addSurvivalSurroundings(s); // clothing and campfires (D-P10)
                              log::info("Koerper: {:.1f} C ({}), Kleidung {:.0f} % nass, gefuehlt {:.0f} C, Bilanz {:.0f} W/m2, zittert {:.0f} %, schwitzt {:.0f} %{}",
                                        bodyClimate_.core(), bodyClimate_.label(), 100.0f * bodyClimate_.wetness(), bodyClimate_.felt(), bodyClimate_.balance(),
                                        100.0f * bodyClimate_.shivering(), 100.0f * bodyClimate_.sweating(), survivalMode() ? "" : " (Kreativ: steht still)");
-                             log::info("  Luft {:.1f} C, Feuchte {:.0f} %, Wind am Koerper {:.1f} m/s, Sonne {:.2f}, Regen {:.2f}, Schnee {:.2f}, im Wasser {:.0f} % ({:.0f} C), Glut +{:.0f} C, Tempo {:.1f} m/s",
-                                       s.air, 100.0f * s.humidity, s.wind, s.sun, s.rain, s.snow, 100.0f * s.submerged, s.water, s.radiant, s.speed);
+                             log::info("  Luft {:.1f} C, Feuchte {:.0f} %, Wind am Koerper {:.1f} m/s, Sonne {:.2f}, Regen {:.2f}, Schnee {:.2f}, im Wasser {:.0f} % ({:.0f} C), Glut +{:.0f} C, Tempo {:.1f} m/s, Kleidung +{:.1f} clo, {:.0f} % regendicht",
+                                       s.air, 100.0f * s.humidity, s.wind, s.sun, s.rain, s.snow, 100.0f * s.submerged, s.water, s.radiant, s.speed,
+                                       s.clothing, 100.0f * s.waterproof);
                              log::info("  offen nach oben {:.0f} %, gegen den Wind {:.0f} %, Sonne {:.0f} %", 100.0f * bodyShelter_.open,
                                        100.0f * bodyShelter_.windward, 100.0f * bodyShelter_.sun);
                          });

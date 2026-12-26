@@ -54,6 +54,23 @@ ItemDef parseItem(const nlohmann::json& j) {
         names.push_back(name);
         it.palette.push_back(hexToLinear(hex.get<std::string>(), it.id));
     }
+    it.base.assign(it.palette.size(), "vox_default");
+    if (j.contains("glow")) // {"flame": "lantern_glow"}: these colors glow like that material
+        for (const auto& [name, mat] : j.at("glow").items()) {
+            const auto f = std::find(names.begin(), names.end(), name);
+            if (f == names.end()) throw std::runtime_error("items.json: " + it.id + ": glow nennt unbekannte Farbe '" + name + "'");
+            it.base[1 + (f - names.begin())] = mat.get<std::string>();
+        }
+    if (j.contains("wear")) {
+        const auto& w = j.at("wear");
+        it.wear.slot = w.at("slot").get<std::string>();
+        if (it.wear.slot != "head" && it.wear.slot != "body" && it.wear.slot != "hands" && it.wear.slot != "feet")
+            throw std::runtime_error("items.json: " + it.id + ": wear.slot '" + it.wear.slot + "' (head, body, hands, feet)");
+        it.wear.clo = w.value("clo", 0.0f);
+        it.wear.waterproof = w.value("waterproof", 0.0f);
+        if (w.contains("look"))
+            for (const auto& [part, hex] : w.at("look").items()) it.wear.look.emplace_back(part, hexToLinear(hex.get<std::string>(), it.id));
+    }
     auto colorIndex = [&](const std::string& n) {
         const auto f = std::find(names.begin(), names.end(), n);
         if (f == names.end()) throw std::runtime_error("items.json: " + it.id + ": unbekannte Farbe '" + n + "'");
@@ -131,13 +148,15 @@ const ItemDef* ItemLibrary::find(const std::string& id) const {
 void ItemLibrary::addMaterials(MaterialRegistry& materials, const nlohmann::json& itemsJson) {
     ItemLibrary lib;
     lib.load(itemsJson);
-    for (const ItemDef& it : lib.items())
-        for (size_t i = 1; i < it.palette.size(); ++i) materials.addColorMaterial("vox_default", it.palette[i]);
+    for (const ItemDef& it : lib.items()) {
+        for (size_t i = 1; i < it.palette.size(); ++i) materials.addColorMaterial(it.base[i], it.palette[i]);
+        for (const auto& [part, color] : it.wear.look) materials.addColorMaterial("vox_default", color); // on the body (D-P10)
+    }
 }
 
 VoxelModel ItemLibrary::toMaterials(const ItemDef& it, MaterialRegistry& materials) {
     std::vector<MaterialId> map(it.palette.size(), AIR);
-    for (size_t i = 1; i < map.size(); ++i) map[i] = materials.addColorMaterial("vox_default", it.palette[i]);
+    for (size_t i = 1; i < map.size(); ++i) map[i] = materials.addColorMaterial(it.base[i], it.palette[i]);
     const ivec3 n = it.model.size();
     std::vector<MaterialId> dense(static_cast<size_t>(n.x) * n.y * n.z, AIR);
     for (int z = 0; z < n.z; ++z)

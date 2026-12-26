@@ -1281,6 +1281,7 @@ int Game::run() {
         const auto& act = registry_.get<player::PlayerActions>(player_);
         players_->control(tr, pc, registry_.get<Locomotion>(player_), act, time);
         applySkillBonuses(); // practice: faster walking and swimming (D-P8)
+        applySurvivalEffects(); // freezing or overheated: slower; dying: still (D-P10)
         updateClimbing(dt);  // walls and ladders (D-P9)
         auto& rig = registry_.get<player::CameraRig>(player_);
         if (act.hit(player::Action::ToggleView)) rig.thirdPerson = !rig.thirdPerson;
@@ -1309,6 +1310,7 @@ int Game::run() {
             body.velocity = dvec3(0);
             pc.flying = true;
         }
+        updateSurvival(dt); // harm, death and waking up, campfires (D-P10)
         updatePlayback(dt);
         {
             player::PlayerCamera::Frame cf;
