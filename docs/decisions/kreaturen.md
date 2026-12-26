@@ -398,3 +398,11 @@ das Abwandern der Jungtiere im Frühsommer (oberirdisch, Beute für Fuchs, Bussa
 Aktionsart `dig` und das Feld `"to"` (ältestes Alter einer Aktion) kommen hinzu. Hügel gefangener Tiere bleiben stehen; beim Entfernen eines Tiers
 mit der Population gehen sie mit (neu gesät, wenn es wiederkommt). Die worldgen-Maulwurfshügel bleiben unabhängig davon Deko.
 
+## D-C41 – Gämse: Hochgebirgstier aus vorhandenen Bausteinen, Flucht bergauf
+Das Hochgebirge hatte keine Tiere. Die Gämse braucht kaum Neues: Sie ist ein Läufer mit eigenem Körper (Huftier wie das Reh, gleiche Posen), lebt
+in Rudeln nach Geschlecht und Jahreszeit wie der Rothirsch (D-C21), warnt mit einem Pfiff wie die Warnrufer (D-C12) und ruht auf erhöhten Plätzen
+wie der Luchs (D-C29). Neu ist nur, wohin sie flieht: Mit `uphill` sucht die Flucht unter mehreren Richtungen weg von der Gefahr die, deren Gelände
+am höchsten liegt – ins steile Gelände, wohin ihr Räuber schlecht folgen. Das Ziel wird nur aus der Geländehöhe gewählt (eine Abfrage je Richtung
+beim Fluchtbeginn), der Weg selbst bleibt Sache der Navigation und der großen Sprunghöhe (2 m). Sie läuft nie auf die Gefahr zu; kommt diese von
+oben, weicht sie seitlich oder talwärts aus. Beute für Wolf und Luchs.
+
