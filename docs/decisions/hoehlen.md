@@ -392,3 +392,18 @@ Bergwerke (D-H15): einmal je Kapelle ein Plan aus Teilen, jeder Voxel eine reine
   vollständig erreichbar, kein auslaufendes Wasser. 7 haben einen Durchbruch; bei einem davon ist die Höhle dahinter nach 4 m zu eng. Kosten je Höhlenchunk unverändert (3873 gegen 3841 ms).
 - Testszene `scenes/catacombs.json` mit `scenes/headless_mines.json`, Bookmarks `katakomben`, `beinhaus`, `krypta`.
 - Offen: Hügelgräber und Klosterruine als weitere Eingänge, Klang, Beute, Bewohner. Auf echter GPU nicht gemessen.
+
+## D-H22 – Mehr Eigenleben in den dünnen Höhlenbiomen
+Schwefel-, Asche- und Obsidianhöhlen, Frostbasalt und Gipshöhlen hatten nur 3–5 Kammern und 6–9 Formen, die anderen Biome 6–9 und 8–14. Jetzt 8–10 Kammern und
+10–12 Formen je Biom, zusammen 25 neue Kammern (Muster von D-H4 und D-H5, Daten in `caves.json`).
+- **Neue Kammern**: Schwefel: Blaues Feuer, Schlammtöpfe, Säurefäden, Schwefelrosen, Regenbogensalze. Asche: Aschepyramiden, Schlackenkegel, Aschefälle, Lapillikammer.
+  Obsidian: Glasblasen, Stricklava, Regenbogenglas, Schneeflockenglas, Glastränen. Frostbasalt: Reifgarten, Erstarrte Fälle, Eisblasen, Blauer Kessel, Eislocken, Erfrorener Hain.
+  Gips: Widderhörner, Wüstenrosen, Gipsdünen, Honigschwerter, Nadelteppich. Der verkohlte Wald hat jetzt echte Baumgerippe.
+- **Sieben neue Formen** in `CaveFeatures.cpp`: `rose` (Scheiben durch eine Mitte), `curl` (eingerollte Fasern), `bubble` (geplatzte Blasen), `ropes` (Stricklava),
+  `snag` (Baumgerippe), `feather` (Reiffedern), `hoodoo` (Erdpyramiden mit Deckstein). Alle Biome können sie benutzen.
+- **Kontrast**: Weiße Formen auf weißer Wand sah man nicht. Kammern mit hellen Formen bekommen deshalb dunkle oder farbige Gesteinsbänder. Keine neuen Materialien.
+- **Geprüft**: Jede der 45 Kammern der fünf Biome kommt in der Welt vor (`roomfind.cpp`), Chunks sind reproduzierbar, Formen an Chunkgrenzen nicht häufiger abgeschnitten als vorher
+  (`seamcheck.cpp`). Kosten im Rauschen der Messung: 230–390 m tief 5500–5800 gegen
+  vorher 5560–5620 ms (`cavebench deep`), flache Höhlen 4070–4360 gegen 3970–4450 ms. `featurereach.py` prüft die Größen gegen die Reichweite der Raster ohne Spielstart.
+- Testszene `scenes/cave_belt_rooms.json` mit `scenes/headless_caves.json`, Bookmarks `blaues_feuer`, `regenbogensalze`, `wuestenrose`, `reifgarten`.
+- Offen: Klang und Dampf an den Schloten, Gefahr durch Gase. Auf echter GPU nicht gemessen.

@@ -124,6 +124,11 @@ folgt Wölfen. *Varianten:* Größe, Glanz. *Technik:* Hassen, Reste, Gruppensch
 **Weißstorch** (Dorf) – Nest auf Dächern/Masten im Dorf, schreitet über feuchte Wiesen, klappert. *Interaktion:* Frösche,
 Mäuse. *Technik:* Nest auf Gebäuden (Dorf-POI, Bereich worldgen), Zugvogel (Jahreszeit).
 
+### Hochgebirge
+
+**Gämse** ✅ (D-C41) – Rudel an Steilhängen und Felsbändern über der Waldgrenze, Pfiff als Warnruf, Flucht bergauf, ruht auf Felskanzeln.
+*Interaktion:* Beute für Wolf und Luchs. *Varianten:* Sommer- und Winterfell, Böcke mit stärker gehakten Krucken. Später: Steinbock, Murmeltier.
+
 ### Nacht
 
 **Zwergfledermaus** – ab Dämmerung, Jagdflug um Baumkronen, Laternen (D-R2 Lichtkästen) und über Wasser, Quartier in

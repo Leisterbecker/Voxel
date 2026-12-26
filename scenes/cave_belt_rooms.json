@@ -1,0 +1,33 @@
+{
+  "//": "Kammern der frueher duennen Hoehlenbiome (Bereich caves, D-H22): Schwefel, Asche, Obsidian, Frostbasalt, Gips. Auswahl aus docs/history/caves/tools/roomfind.cpp; hell ausgeleuchtet zeigt sie cavepreview.cpp. Im Spiel: xvfb-run -a voxelgame --settings scenes/headless_caves.json --scene scenes/cave_belt_rooms.json --out dir.",
+  "size": [960, 540],
+  "defaults": { "hour": 12, "debugView": 0 },
+  "shots": [
+    { "name": "ash_caves__ash_falls", "pos": [-59.95, -98.1, -259.95], "look": [106.0, 0.0] },
+    { "name": "ash_caves__ash_pyramids", "pos": [739.41, 111.6, 393.21], "look": [135.0, -13.0] },
+    { "name": "ash_caves__burnt_forest", "pos": [46.89, -95.1, -184.19], "look": [45.0, -9.0] },
+    { "name": "ash_caves__cinder_cones", "pos": [-30.81, -80.6, -207.45], "look": [90.0, -1.0] },
+    { "name": "ash_caves__lapilli", "pos": [-4.95, -84.7, -259.95], "look": [-29.0, 0.0] },
+    { "name": "frost_basalt__blue_cauldron", "pos": [1131.05, 67.1, 491.85], "look": [-0.0, -20.0] },
+    { "name": "frost_basalt__frozen_falls", "pos": [1130.05, -43.5, 475.05], "look": [-29.0, 0.0] },
+    { "name": "frost_basalt__frozen_grove", "pos": [-436303.53, 887.6, -252405.87], "look": [-135.0, 7.0] },
+    { "name": "frost_basalt__hoar_garden", "pos": [1119.05, 53.8, 518.59], "look": [-180.0, -9.0] },
+    { "name": "frost_basalt__ice_bubbles", "pos": [1106.26, 31.3, 590.95], "look": [-90.0, 46.0] },
+    { "name": "frost_basalt__ice_curls", "pos": [1090.05, 44.2, 630.05], "look": [119.0, 0.0] },
+    { "name": "gypsum_caves__desert_roses", "pos": [43829.6, 176.5, 418225.85], "look": [90.0, 38.0] },
+    { "name": "gypsum_caves__honey_swords", "pos": [43804.88, 310.2, 417760.92], "look": [-135.0, 2.0] },
+    { "name": "gypsum_caves__needle_carpet", "pos": [44070.05, 7.8, 418180.05], "look": [23.0, 0.0] },
+    { "name": "gypsum_caves__rams_horns", "pos": [43865.05, 276.4, 417865.05], "look": [-35.0, 0.0] },
+    { "name": "gypsum_caves__white_dunes", "pos": [44015.05, 184.9, 418065.05], "look": [-48.0, 0.0] },
+    { "name": "obsidian_fields__glass_bubbles", "pos": [-242.76, 6.4, 206.14], "look": [135.0, 17.0] },
+    { "name": "obsidian_fields__glass_tears", "pos": [-259.95, 63.2, 220.05], "look": [-97.0, 0.0] },
+    { "name": "obsidian_fields__rainbow_glass", "pos": [-236.98, -11.9, 254.52], "look": [-45.0, 36.0] },
+    { "name": "obsidian_fields__rope_lava", "pos": [-1.89, 117.2, 179.99], "look": [45.0, -11.0] },
+    { "name": "obsidian_fields__snowflakes", "pos": [120.05, 109.4, -129.95], "look": [42.0, 0.0] },
+    { "name": "sulfur_caves__acid_threads", "pos": [220.05, 129.6, 190.05], "look": [-169.0, 0.0] },
+    { "name": "sulfur_caves__blue_fire", "pos": [251.38, -16.3, 21.52], "look": [-135.0, -4.0] },
+    { "name": "sulfur_caves__mud_pots", "pos": [995.05, -89.1, 430.05], "look": [89.0, 0.0] },
+    { "name": "sulfur_caves__rainbow_salts", "pos": [202.85, -14.1, -29.75], "look": [-45.0, -8.0] },
+    { "name": "sulfur_caves__sulfur_roses", "pos": [1105.05, -56.8, 370.05], "look": [-79.0, 0.0] }
+  ]
+}

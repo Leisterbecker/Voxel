@@ -355,6 +355,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             a.water = ja.value("water", false);
             a.home = ja.value("home", false);
             a.zigzag = ja.value("zigzag", 0.0f);
+            a.uphill = ja.value("uphill", false);
             a.warn = ja.value("warn", 0.0f);
             if (const std::string from = ja.value("from", "baby"); from == "juvenile") a.minAge = Age::Juvenile;
             else if (from == "adult") a.minAge = Age::Adult;

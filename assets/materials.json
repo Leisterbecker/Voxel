@@ -569,7 +569,7 @@
     { "name": "burnt_ground", "color": "#3b3530", "variation": 0.18, "tint": 0.1, "acoustic": "dirt" },
     { "name": "alpine_grass", "color": "#6a8f3e", "variation": 0.12, "tint": 0.22, "season": "grass", "acoustic": "grass" },
     { "name": "scree_ground", "color": "#8c8880", "variation": 0.16, "tint": 0.12, "acoustic": "gravel" },
-    { "name": "reindeer_lichen", "color": "#c3c7ab", "variation": 0.1, "tint": 0.1, "acoustic": "grass" },
+    { "name": "reindeer_lichen", "color": "#aeb394", "variation": 0.1, "tint": 0.1, "acoustic": "grass" },
     { "name": "alprose_leaves", "color": "#4c6a35", "variation": 0.12, "tint": 0.12, "acoustic": "foliage" },
     { "name": "alprose_bloom", "color": "#d0476f", "variation": 0.12, "tint": 0.08, "acoustic": "foliage" },
     { "name": "cushion_green", "color": "#5f7f45", "variation": 0.1, "tint": 0.1, "acoustic": "foliage" },

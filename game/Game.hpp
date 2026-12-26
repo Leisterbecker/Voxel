@@ -235,6 +235,9 @@ private:
     Heat heat_; // shimmer, haze and dust devils on hot days (D-W38)
     Heat::Soil dustSoil(dvec2 xz) const;
     SandStorm sandStorm_; // in dry country (D-W42)
+    Tornado tornado_;     // in severe thunderstorms, waterspouts over the sea (D-W43)
+    Tornado::Ground tornadoGround(dvec2 xz) const;
+    Tornado::Place tornadoPlace() const;
     PlaceMood placeMood_; // mist, haze, dew and fireflies by the place (D-W32)
     PlaceMood::Air placeAir_;
     std::vector<PlaceMood::Fly> flies_;

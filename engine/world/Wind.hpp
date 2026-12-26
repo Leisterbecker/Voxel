@@ -31,7 +31,17 @@ public:
     vec3 at(dvec3 worldMeters, dvec3 gustShift = dvec3(0.0)) const;
     vec2 mean() const { return mean_; } // of the region
     // Mean wind at a place: the region's wind bent by the terrain (D-W34).
-    vec2 localMean(dvec3 worldMeters) const { return terrain.at(dvec2(worldMeters.x, worldMeters.z), mean_); }
+    vec2 localMean(dvec3 worldMeters) const {
+        const dvec2 xz(worldMeters.x, worldMeters.z);
+        return terrain.at(xz, mean_) + vortex.at(xz);
+    }
+    // Wind turning around a tornado or waterspout (D-W43), `twisterWind` in weather.glsl.
+    struct Vortex {
+        dvec2 center{0.0};
+        float speed = 0.0f; // m/s at `radius`, > 0: counterclockwise seen from above; 0 = none
+        float radius = 10.0f, reach = 500.0f; // m
+        vec2 at(dvec2 xz) const;
+    } vortex;
     TerrainWind terrain;
     float gustiness() const { return gustiness_; }
 

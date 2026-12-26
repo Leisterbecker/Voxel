@@ -61,6 +61,16 @@ void WindField::update(float dt, const AtmosphereState& w) {
 
 vec4 WindField::uniformGusts() const { return vec4(vec2(offset_), phase_, settings_.veer); }
 
+vec2 WindField::Vortex::at(dvec2 xz) const {
+    if (speed == 0.0f) return vec2(0.0f);
+    const vec2 d(xz - center);
+    const float r = std::max(glm::length(d), 1e-3f);
+    if (r >= reach) return vec2(0.0f);
+    // Still in the middle, fastest at the edge, then falling off; the air also flows inwards.
+    const float x = r / radius, v = (x < 1.0f ? x : std::pow(x, -0.6f)) * (1.0f - glm::smoothstep(0.4f * reach, reach, r));
+    return (vec2(d.y, -d.x) * speed - d * (0.35f * std::abs(speed))) * (v / r);
+}
+
 vec3 WindField::at(dvec3 p, dvec3 gustShift) const {
     // Gust pattern coordinates: world position minus the drift, in gust cells, wrapped like the offset (the shader
     // does the same with floats relative to the same wrap).

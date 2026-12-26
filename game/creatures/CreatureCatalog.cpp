@@ -241,7 +241,7 @@ int writeCreatureCatalog(const std::filesystem::path& dir, const std::string& fi
             kinds.push_back(PoseKind::Jump);
             kinds.push_back(PoseKind::Swim);
         }
-        if (sp.body == "deer" || sp.body == "boar" || sp.body == "fox" || sp.body == "wolf" || sp.body == "lynx") kinds.push_back(PoseKind::Jump);
+        if (sp.body == "deer" || sp.body == "boar" || sp.body == "fox" || sp.body == "wolf" || sp.body == "lynx" || sp.body == "chamois") kinds.push_back(PoseKind::Jump);
         if (sp.mudDistance > 0) kinds.push_back(PoseKind::Wallow);
         if (sp.body == "hedgehog") kinds.push_back(PoseKind::Curl);
         if (sp.mole.has) kinds.push_back(PoseKind::Dig);

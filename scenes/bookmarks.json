@@ -169,6 +169,10 @@
     {"name": "titanengarten", "pos": [2262.1, 197.6, -504.4], "look": [87.6, 4.8], "hour": 12.0, "note": "Titanenhand Kranok: der Garten in der Handflaeche (D-H20)"},
     {"name": "katakomben", "pos": [-473.65, 363.95, -1768.25], "look": [180.0, -8.0], "hour": 12.0, "note": "Kapellenruine mit der Treppe hinab in die Katakomben (D-H21)"},
     {"name": "beinhaus", "pos": [674.25, 316.35, 959.65], "look": [0.0, -8.0], "hour": 12.0, "note": "Katakomben: Beinhaus aus Knochen und Schaedeln (D-H21)"},
-    {"name": "krypta", "pos": [683.45, 316.35, 990.05], "look": [180.0, -8.0], "hour": 12.0, "note": "Katakomben: Krypta mit Altar und brennender Lampe (D-H21)"}
+    {"name": "krypta", "pos": [683.45, 316.35, 990.05], "look": [180.0, -8.0], "hour": 12.0, "note": "Katakomben: Krypta mit Altar und brennender Lampe (D-H21)"},
+    {"name": "blaues_feuer", "pos": [251.38, -16.3, 21.52], "look": [-135.0, -4.0], "hour": 12.0, "note": "Schwefelhoehlen: Kammer Blaues Feuer (D-H22)"},
+    {"name": "regenbogensalze", "pos": [202.85, -14.1, -29.75], "look": [-45.0, -8.0], "hour": 12.0, "note": "Schwefelhoehlen: Kammer Regenbogensalze (D-H22)"},
+    {"name": "wuestenrose", "pos": [43829.6, 176.5, 418225.85], "look": [90.0, 38.0], "hour": 12.0, "note": "Gipshoehlen: Kammer Wuestenrosen (D-H22)"},
+    {"name": "reifgarten", "pos": [1119.05, 53.8, 518.59], "look": [-180.0, -9.0], "hour": 12.0, "note": "Frostbasalt: Kammer Reifgarten (D-H22)"}
   ]
 }

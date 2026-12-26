@@ -68,6 +68,7 @@ struct ActionDef {
     Age maxAge = Age::Adult;  // oldest stage that does this (young moles roaming above ground, D-C40)
     float warn = 0.0f;        // m: while it runs with alarm, a warning call heard this far by every listening species
     float zigzag = 0.0f;      // flee (walkers): hooks of this angle (rad), alternating sides (hare)
+    bool uphill = false;      // flee (walkers): up the slope onto higher, steeper ground (chamois, D-C41)
     bool curl = false;        // alert: roll up into a ball of spines, hunters give up (hedgehog)
     bool crouch = false;      // alert: press flat instead of standing up (hare in its form)
     bool dive = false;   // swimmers, forage: fishing dives, comes up with a fish now and then
