@@ -1394,10 +1394,10 @@
       },
       "sounds": { "howl": "creature.wolf.howl", "bark": "creature.wolf.bark" },
       "diet": {
-        "prey": { "roe_deer": 1.0, "red_deer": 0.8, "wild_boar": 0.6, "brown_hare": 0.5, "red_fox": 0.15, "badger": 0.1, "beaver": 0.4 },
+        "prey": { "chamois": 0.7, "roe_deer": 1.0, "red_deer": 0.8, "wild_boar": 0.6, "brown_hare": 0.5, "red_fox": 0.15, "badger": 0.1, "beaver": 0.4 },
         "huntRange": 80, "pounce": 25, "catch": 0.6, "stalk": 0.55, "rushTime": 14, "eat": 90, "satiety": 0.9, "stealth": 0.9,
         "pack": true, "flank": 14,
-        "overpower": { "red_deer": 0.35, "wild_boar": 0.3, "roe_deer": 0.8 }
+        "overpower": { "chamois": 0.7, "red_deer": 0.35, "wild_boar": 0.3, "roe_deer": 0.8 }
       },
       "actions": [
         { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.8, "duration": [40, 90],
@@ -1441,9 +1441,9 @@
       },
       "sounds": { "call": "creature.lynx.call" },
       "diet": {
-        "prey": { "roe_deer": 1.0, "brown_hare": 0.8, "red_fox": 0.3, "red_squirrel": 0.3, "red_deer": 0.4, "wood_mouse": 0.15, "bank_vole": 0.15, "jay": 0.15 },
+        "prey": { "chamois": 0.8, "roe_deer": 1.0, "brown_hare": 0.8, "red_fox": 0.3, "red_squirrel": 0.3, "red_deer": 0.4, "wood_mouse": 0.15, "bank_vole": 0.15, "jay": 0.15 },
         "huntRange": 45, "pounce": 12, "catch": 1.0, "stalk": 0.3, "rushTime": 3.5, "eat": 150, "satiety": 1.0, "stealth": 0.5,
-        "overpower": { "red_deer": 0.25, "roe_deer": 0.9 }
+        "overpower": { "chamois": 0.85, "red_deer": 0.25, "roe_deer": 0.9 }
       },
       "actions": [
         { "id": "stalk", "type": "hunt", "from": "juvenile", "weight": 1.8, "duration": [30, 60],
@@ -2273,6 +2273,54 @@
           "considerations": [["threat", [[0, 0], [0.3, 0.5], [0.6, 1]]]] },
         { "id": "flee", "type": "flee", "weight": 2.0, "duration": [4, 10], "gait": "run", "distance": 3,
           "considerations": [["threat", [[0.4, 0], [0.7, 1]]]] }
+      ]
+    },
+    {
+      "id": "chamois", "label": "Gaemse",
+      "//": "Gaemse (D-C41): Tier der steilen Felsen ueber und an der Waldgrenze. Geissen mit Kitzen und Jaehrlingen in Rudeln, Boecke allein, zur Brunft im November beim Rudel. Aesen auf Rasenbaendern, ruhen auf Felskanzeln mit Blick ins Tal (lookout). Bei Gefahr ein scharfer Pfiff (Warnruf, alle Arten in Hoerweite), dann Flucht bergauf ins steile Gelaende (uphill), grosse Spruenge. Sommerfell rot- bis gelbbraun mit dunklem Aalstrich, Winterfell lang und schwarzbraun. Beute fuer Wolf und Luchs.",
+      "body": "chamois", "locomotion": "walker", "modelVoxel": 0.02,
+      "collider": { "width": 0.42, "height": 0.8, "stepHeight": 0.6, "jumpHeight": 2.0 },
+      "speeds": { "walk": 1.0, "trot": 2.6, "run": 9.0, "turn": 4.5 },
+      "habitat": { "biomes": { "mountains": 1.0, "krummholz": 0.9, "tundra": 0.7, "snow": 0.25, "taiga": 0.2 }, "edge": 0.5 },
+      "density": 0.6, "group": [3, 6], "homeRadius": 120,
+      "herds": [
+        { "//": "Geissenrudel mit Kitzen und Jaehrlingen; Boecke allein, zur Brunft (Mitte November) beim Rudel", "id": "geissen", "weight": 1.0, "female": [3, 8],
+          "season": [[0, 1], [0.8, 1], [0.84, 0.2], [0.94, 0.2], [0.97, 1], [1, 1]] },
+        { "id": "bock", "weight": 0.5, "male": [1, 1], "season": [[0, 1], [0.8, 1], [0.84, 0.2], [0.94, 0.2], [0.97, 1], [1, 1]] },
+        { "id": "brunft", "weight": 1.5, "male": [1, 1], "female": [3, 6], "season": [[0, 0], [0.8, 0], [0.84, 1], [0.94, 1], [0.97, 0], [1, 0]] }
+      ],
+      "senses": { "alert": 60, "flee": 32, "hearing": 1.2, "nightVision": 0.6, "groupAlarm": 0.9, "heardAlarm": 0.6, "habituate": 30 },
+      "needs": { "hungerPerMinute": 0.06, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Bock", "share": 0.45 }, { "id": "female", "label": "Geiss", "share": 0.55 } ],
+      "ages": {
+        "baby": { "label": "Kitz", "scale": 0.45, "chance": 0.5, "count": [1, 2], "follows": true },
+        "juvenile": { "label": "Jaehrling", "scale": 0.75, "chance": 0.4, "count": [1, 2], "follows": true }
+      },
+      "variants": 8,
+      "steps": { "perCycle": 4, "gain": 0.4, "pitch": 1.1, "minSpeed": 0.3, "rustle": 0.3 },
+      "appearance": {
+        "//": "Sommer rot- bis gelbbraun, dunkler Aalstrich und dunkle Laeufe; Kopf weiss mit schwarzem Zuegel vom Horn ueber das Auge zum Maul; Krucken schwarz, oben nach hinten gebogen (Boecke staerker); Kitze hell graubraun",
+        "scale": [0.93, 1.07],
+        "coats": ["#a8784a", "#9c6c42", "#b38552", "#8f6640", "#a57a50"], "kid": "#9a8466", "stripe": "#2e2218", "legs": "#3e2e22",
+        "belly": "#d6c6a6", "face": "#ece4d2", "mask": "#1c1612", "nose": "#1a1614", "eye": "#110e0c", "hoof": "#24201c", "horn": "#141110",
+        "inner_ear": "#5a4636",
+        "winter": { "//": "langes, schwarzbraunes Winterfell, Bauch und Kopf heller", "coats": ["#2e241e", "#38291f", "#2a221c", "#33271f"], "kid": "#4a3c30",
+                    "stripe": "#14100c", "legs": "#1a1510", "belly": "#8a7a66" }
+      },
+      "sounds": { "whistle": "creature.chamois.whistle", "step": "creature.chamois.step" },
+      "actions": [
+        { "id": "graze", "type": "forage", "weight": 1.0, "duration": [20, 60], "radius": 12,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]]] },
+        { "id": "wander", "type": "wander", "weight": 0.5, "duration": [15, 40], "radius": 30,
+          "considerations": [["random", [[0, 0.3], [1, 1]]]] },
+        { "id": "whistle", "type": "alert", "weight": 1.6, "duration": [2, 5], "sound": "whistle", "interval": [1.5, 4], "warn": 150,
+          "considerations": [["alarm", [[0.18, 0], [0.35, 0.8], [0.6, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [6, 14], "gait": "run", "distance": 60, "uphill": true, "sound": "whistle", "soundChance": 0.6,
+          "considerations": [["threat", [[0, 0], [0.45, 0.1], [0.65, 1]]]] },
+        { "id": "bed", "type": "rest", "weight": 1.0, "duration": [60, 200], "lookout": true, "radius": 25,
+          "considerations": [["fatigue", [[0, 0.2], [1, 1]]], ["hour", [[0, 1], [5, 0.8], [8, 0.3], [11, 1], [15, 1], [17, 0.3], [21, 0.8], [24, 1]]]] },
+        { "id": "follow", "type": "follow", "weight": 1.4, "duration": [3, 8], "gait": "trot",
+          "considerations": [["groupDistance", [[0, 0], [0.5, 0.2], [1, 1]]]] }
       ]
     },
     {

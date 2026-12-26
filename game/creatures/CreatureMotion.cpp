@@ -2084,6 +2084,24 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
                 b.zigSide = -b.zigSide;
                 away = rotateY(glm::normalize(away), b.zigSide * a.zigzag * rng.range(0.6f, 1.15f));
                 b.pauseIn = rng.range(0.6f, 1.3f);
+            } else if (a.uphill) {
+                // Up the slope (chamois, D-C41): of seven directions away from the danger, the one that climbs most
+                // within half the flight distance, then onwards in it.
+                const dvec3 base = glm::normalize(away);
+                const double here = terrainHeight(ctx, tr.position + dvec3(0, 2.0 * toV, 0)), reach = static_cast<double>(a.distance) * 0.5 * toV;
+                double best = -1e30;
+                dvec3 pick = base;
+                for (int k = -3; k <= 3; ++k) {
+                    const dvec3 dir = rotateY(base, k * 0.5 + rng.range(-0.1f, 0.1f)); // up to 1.5 rad aside: across the slope and up
+                    const dvec3 q = tr.position + dir * reach;
+                    const double score = (terrainHeight(ctx, q + dvec3(0, 30.0 * toV, 0)) - here) * voxelSize_ - std::abs(k) * 0.4;
+                    if (score > best) {
+                        best = score;
+                        pick = dir;
+                    }
+                }
+                away = pick;
+                b.pauseIn = 2.5f;
             } else {
                 away = rotateY(glm::normalize(away), rng.range(-0.45f, 0.45f));
                 b.pauseIn = 1.5f;
