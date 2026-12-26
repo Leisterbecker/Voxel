@@ -225,6 +225,12 @@ float WorldGenerator::coastHeight(double x, double z, float h, const Raw& r) con
         const float size = glm::mix(coast_.duneHeight.x, coast_.duneHeight.y, 0.5f + 0.5f * vnoise(x, z, 1500.0f * mpv, 0xC0AE));
         v += (1.0f - r.fjord) * (1.0f - 0.7f * f.cay) * size * band * ridge * ridge * (0.75f + 0.35f * vnoise(x, z, 17.0f * mpv, 0xC0AF)) * f.dunes * near;
     }
+    if (u < 9.0f) // marshes behind tidal flats (D-G47): the tide levels the ground just above its high water
+        if (const float marsh = marshCoast(x, z, r) * near; marsh > 0.0f) {
+            v = glm::mix(v, 0.3f + 0.16f * u + 0.2f * vnoise(x, z, 60.0f * mpv, 0xC0BC), marsh * (1.0f - smoothstep(3.5f, 9.0f, u)));
+            const float creek = std::abs(vnoiseTurned(x, z, 310.0f * mpv, 0xC0BD) + 0.45f * vnoiseTurned(x, z, 105.0f * mpv, 0xC0BE));
+            v -= marsh * 1.5f * (1.0f - smoothstep(0.012f, 0.075f, creek)) * (1.0f - smoothstep(2.0f, 5.0f, u));
+        }
     if (f.cliff > 1.0f && r.fjord < 0.5f) {
         // Cliff: the ground gains the cliff height within a few steps; inland the old land catches up with it.
         const float foot = 1.0f + 0.5f * vnoise(x, z, 34.0f * mpv, 0xC0B0) + 0.25f * vnoise(x, z, 8.0f * mpv, 0xC0B1);

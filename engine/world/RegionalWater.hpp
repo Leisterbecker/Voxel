@@ -53,13 +53,15 @@ struct WaterStyle {
     float flood = 1.0f;   // factor on the width of floodplains along rivers (0 = none, D-G28)
 };
 using WaterStyleFn = std::function<WaterStyle(double x, double z)>;
+// Water surface (voxels) of the great rivers (D-G47) on an n*n grid, -1e30 off their channels; false = none here.
+using RiverLevelFn = std::function<bool(float* out, i64 x0, i64 z0, int n, int step)>;
 
 class RegionalWater {
 public:
     // Same contract as Hydrology::BaseFn: base terrain (voxels), regional datum, relative rain on an n*n grid.
     using BaseFn = std::function<void(float* out, float* datum, float* rain, i64 x0, i64 z0, int n, int step)>;
 
-    RegionalWater(const nlohmann::json& cfg, float voxelSize, float seaLevelVox, BaseFn base, WaterStyleFn style = {});
+    RegionalWater(const nlohmann::json& cfg, float voxelSize, float seaLevelVox, BaseFn base, WaterStyleFn style = {}, RiverLevelFn rivers = {});
     ~RegionalWater();
 
     bool enabled() const { return enabled_; }
@@ -113,6 +115,7 @@ private:
     float voxelSize_, sea_;
     BaseFn base_;
     WaterStyleFn style_;
+    RiverLevelFn rivers_;
     int cellVox_ = 1280, coreCells_ = 256, marginCells_ = 96;
     float minArea_ = 0;      // km^2: smaller basins are left to the fine hydrology
     float minDepth_ = 0;     // voxels: shallower basins are drained

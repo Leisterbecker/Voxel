@@ -43,7 +43,7 @@ public:
     // regionalBase: smooth terrain for the regional water map (D-G25, `regional` in cfg); empty = no regional lakes.
     // style: water style of the landscape at a position (D-G26), empty = rules as configured.
     Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelVox, BaseFn base, BaseFn regionalBase = {},
-              WaterStyleFn style = {});
+              WaterStyleFn style = {}, RiverLevelFn rivers = {});
     ~Hydrology();
 
     bool enabled() const { return enabled_; }
@@ -171,6 +171,7 @@ private:
     BaseFn base_;
     std::unique_ptr<RegionalWater> regional_;
     WaterStyleFn style_;
+    RiverLevelFn rivers_; // great rivers (D-G47): open water like regional lakes, with a falling surface
     // Parameters (voxels unless noted).
     // Valley shapes (D-G30, hydrology.valleys): random preference in the flow routing, catchment (as A^m) below which
     // rills do not cut in, steepest valley side made by erosion (rise per distance), deepest cut of a stream. 0 = off.

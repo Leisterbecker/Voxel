@@ -84,6 +84,16 @@ public:
     static vec3 climateClassColor(int c);
     static constexpr int CLIMATE_CLASSES = 10;
 
+    // Great rivers (D-G47, PlanetRivers.cpp): the drainage of the whole planet at the resolution of the cells, streams of
+    // `rivers.minDischarge` and more. A river runs from its source cell to the first sea cell or to a cell of the
+    // larger river it joins (`parent`, listed before it).
+    struct River {
+        std::vector<int> cells;       // index i + j * width, source .. mouth
+        std::vector<float> discharge; // m3/s, per cell
+        int parent = -1;
+    };
+    const std::vector<River>& rivers() const { return rivers_; }
+
     // Map images: "height" (hypsometric tints + hillshade, latitude lines), "plates" (plates and their borders:
     // red converging, blue diverging), "crust", "temperature" (annual mean), "precipitation", "climate" (classes), "snow" (share of the year with frost, sea ice). RGBA8 rows of `size` x `size * height / width` pixels.
     std::vector<u32> render(const std::string& layer, int size, int* outHeight) const;
@@ -126,6 +136,8 @@ private:
     void raiseIslands(const nlohmann::json& def, int seed); // archipelagos and volcanic chains (D-G38)
     std::vector<float> temp_, tamp_, precip_, cont_; // climate (D-G18)
     void buildClimate(const nlohmann::json& def, int seed);
+    std::vector<River> rivers_;
+    void buildRivers(const nlohmann::json& def);
     Stats stats_;
 };
 
