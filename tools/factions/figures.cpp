@@ -73,6 +73,7 @@ struct Figure {
     vec3 lo{-0.55f, -0.01f, -0.45f}, hi{0.55f, 2.1f, 0.45f};
     float headLo = 1.5f, headHi = 1.8f; // close-up window (y)
     vec3 fineLo{1e9f}, fineHi{-1e9f};    // region of the head part (finer voxels), empty = none
+    float view = 0.55f;                  // half width of the full-figure render (m)
 
     int col(const char* hex, bool emissive = false) {
         unsigned r = 0, g = 0, b = 0;
@@ -319,8 +320,8 @@ std::vector<Figure> makeFigures() {
     std::vector<Figure> out;
     auto setHead = [](Figure& f, const Body& b) {
         f.height = b.H;
-        f.headLo = b.chinY - 0.1f * b.h - 0.06f;
-        f.headHi = b.H + 0.10f;
+        f.headLo = b.headC.y - 0.6f * b.h - 0.06f;
+        f.headHi = b.headC.y + 0.5f * b.h + 0.10f;
         f.hi.y = b.H + 0.25f;
         f.fineLo = b.headC - vec3(0.8f * b.h, 0.62f * b.h, 0.8f * b.h);
         f.fineHi = b.headC + vec3(0.8f * b.h, 0.75f * b.h, 0.9f * b.h);
@@ -664,40 +665,88 @@ std::vector<Figure> makeFigures() {
         out.push_back(f);
     }
 
-    { // Orks: big, heavy, slightly stooped; ash-olive skin, underbite with tusks, black crest, scars; patchwork armour
-      // scavenged from the old battlefields (rusted plate, hides, bone)
+    { // Orks: much bigger and bulkier than humans, wild; ash-olive skin, head low between huge shoulders and a trapezius
+      // hump, massive arms, underbite with big tusks, wild black mane with braids, war paint, scars; patchwork armour
+      // scavenged from the old battlefields, torn fur, trophies of teeth and bone
         Figure f{"orc", "Orks"};
-        Body b; b.H = 1.95f; b.heads = 6.6f; b.legShare = 0.45f; b.shoulder = 0.64f; b.hip = 0.45f; b.depth = 0.33f; b.limb = 1.6f; b.belly = 0.35f;
-        b.armOut = 0.22f; b.neckFwd = 0.07f; b.neckDrop = 0.04f; vary(b); b.build(); setHead(f, b);
-        Face fc; fc.skin = f.col("#6b7550"); fc.hair = f.col("#1a1a14"); fc.eyes = f.col("#c8a028"); fc.brows = f.col("#3a4028"); fc.mouth = f.col("#2a2018");
-        fc.jaw = 1.45f; fc.browHeavy = 1.0f; fc.nose = 0.9f; fc.noseWidth = 1.7f; fc.pointedEars = true; fc.ears = 0.55f; fc.faceWidth = 1.12f;
+        Body b; b.H = 2.30f; b.heads = 6.6f; b.legShare = 0.46f; b.shoulder = 0.88f; b.hip = 0.56f; b.depth = 0.44f; b.limb = 2.15f; b.belly = 0.4f;
+        b.armOut = 0.30f; b.neckFwd = 0.12f; b.neckDrop = 0.06f; vary(b); b.build(); setHead(f, b);
+        f.lo.x = -0.9f, f.hi.x = 0.9f, f.lo.z = -0.6f, f.hi.z = 0.6f;
+        f.view = 0.85f;
+        Face fc; fc.skin = f.col("#68724c"); fc.hair = f.col("#16140e"); fc.eyes = f.col("#d0a020"); fc.eyeWhite = 0; fc.brows = f.col("#2e3420"); fc.mouth = f.col("#241a12");
+        fc.jaw = 1.6f; fc.browHeavy = 1.0f; fc.nose = 0.9f; fc.noseWidth = 1.9f; fc.pointedEars = true; fc.ears = 0.6f; fc.faceWidth = 1.2f;
         body(f, b, fc.skin);
+        const int skinD = f.col("#545d3c");
+        // trapezius hump and huge shoulder muscles, forearms like clubs
+        f.add(ell(vec3(0, b.shoulderY - 0.04f, -0.07f), vec3(b.shoulder * 0.34f, 0.14f, b.depth * 0.45f)), fc.skin);
+        for (int s = 0; s < 2; ++s) {
+            const vec3 sh = s ? b.shR : b.shL, el = s ? b.elR : b.elL, wr = s ? b.wrR : b.wrL;
+            f.add(ell(sh + vec3(0, -0.02f, 0), vec3(0.17f, 0.15f, 0.16f)), fc.skin);                 // deltoid
+            f.add(ell(glm::mix(sh, el, 0.55f), vec3(0.13f, 0.17f, 0.13f)), fc.skin);                 // biceps
+            f.add(ell(glm::mix(el, wr, 0.35f), vec3(0.11f, 0.14f, 0.11f)), fc.skin);                 // forearm
+            const vec3 hd = glm::normalize(wr - el);
+            f.add(box(wr + hd * 0.08f, vec3(0.06f, 0.09f, 0.08f), 0.03f), fc.skin);                   // big hands
+        }
         head(f, b, fc);
-        const int tusk = f.col("#e8dcc0"), scar = f.col("#8a9468"), hide = f.col("#7a5a3a"), hideD = f.col("#4a3424"), rust = f.col("#8a5a3a"), iron = f.col("#5a5a58"),
-                  fur = f.col("#3a3028"), bone = f.col("#d8ccb0"), cloth = f.col("#5a2a22");
-        for (int s = -1; s <= 1; s += 2) // tusks out of the lower jaw
-            f.add(cone(b.headC + vec3(s * 0.12f * b.h, -0.36f * b.h, 0.40f * b.h), b.headC + vec3(s * 0.16f * b.h, -0.12f * b.h, 0.50f * b.h), 0.018f, 0.008f), tusk);
-        f.add(box(b.headC + vec3(0, 0.42f * b.h, -0.05f * b.h), vec3(0.06f, 0.10f * b.h, 0.42f * b.h), 0.02f), fc.hair); // crest
-        f.add(cone(b.headC + vec3(0, 0.3f * b.h, -0.45f * b.h), vec3(0, b.shoulderY - 0.05f, b.headC.z - 0.2f), 0.05f, 0.03f), fc.hair); // crest tail
-        f.add(box(b.headC + vec3(0.12f * b.h, 0.0f, 0.4f * b.h), vec3(0.4f * V, 0.22f * b.h, 0.2f)), scar, PAINT); // scar over the eye
-        trousers(f, b, hideD, 0.8f, 0.02f);
-        skirt(f, b, hide, b.knL.y + 0.10f, 0.06f, 0.03f); // leather skirt strips
-        for (float x = -0.24f; x < 0.25f; x += 0.08f) f.add(box(vec3(x, b.knL.y + 0.2f, 0.3f), vec3(0.4f * V, 0.15f, 0.5f)), hideD, PAINT);
-        belt(f, b, hideD, b.waistY - 0.04f, 0.05f, 0.05f);
-        f.add(box(vec3(0, b.waistY - 0.04f, b.depth * (0.5f + 0.25f * b.belly) + 0.08f), vec3(0.07f, 0.06f, 0.02f), 0.01f), iron); // buckle plate
-        // breastplate of rusted scrap, one big pauldron, fur over the other shoulder, bone necklace
-        f.add(ell(vec3(0, b.waistY + 0.22f, b.depth * 0.18f), vec3(b.shoulder * 0.38f, 0.22f, b.depth * 0.42f)), rust).clips = {front(0.0f)};
-        mail(f, iron, vec3(-0.3f, b.waistY + 0.05f, 0.0f), vec3(0.3f, b.waistY + 0.4f, 0.4f));
-        f.add(ell(b.shL + vec3(-0.02f, 0.03f, 0), vec3(0.17f, 0.12f, 0.19f)), iron);
-        f.add(ell(b.shL + vec3(-0.04f, -0.04f, 0), vec3(0.16f, 0.07f, 0.18f)), rust);
-        f.add(cone(b.shL + vec3(-0.05f, 0.10f, 0), b.shL + vec3(-0.12f, 0.28f, -0.03f), 0.03f, 0.008f), iron); // spike
-        f.add(ell(b.shR + vec3(0.0f, 0.02f, 0), vec3(0.16f, 0.10f, 0.18f)), fur);
-        for (int i = -3; i <= 3; ++i) f.add(cone(vec3(i * 0.04f, b.shoulderY - 0.06f - 0.012f * std::abs(i), b.depth * 0.5f + 0.05f), vec3(i * 0.045f, b.shoulderY - 0.13f - 0.01f * std::abs(i), b.depth * 0.5f + 0.06f), 0.012f, 0.005f), bone);
-        boots(f, b, hideD, 0.35f, 0.03f);
-        gloves(f, b, cloth, 0.25f);
-        for (int s = 0; s < 2; ++s) { // scars on the upper arms
-            const vec3 sh = s ? b.shR : b.shL, el = s ? b.elR : b.elL;
-            f.add(ell(glm::mix(sh, el, 0.6f), vec3(0.09f, 0.4f * V, 0.09f)), scar, PAINT);
+        const int tusk = f.col("#ece2c6"), scar = f.col("#8f9a6c"), paint = f.col("#9a2a1c"), hide = f.col("#7a5a3a"), hideD = f.col("#4a3424"),
+                  rust = f.col("#8a5530"), iron = f.col("#55524e"), fur = f.col("#3a3026"), furL = f.col("#5a4a38"), bone = f.col("#dccfb0"), wrap = f.col("#6a3a26");
+        const float h = b.h;
+        for (int s = -1; s <= 1; s += 2) { // big tusks out of the lower jaw
+            f.add(cone(b.headC + vec3(s * 0.15f * h, -0.38f * h, 0.42f * h), b.headC + vec3(s * 0.22f * h, -0.02f * h, 0.56f * h), 0.03f, 0.009f), tusk);
+            // war paint: red stripes over the eyes and down the cheeks
+            f.add(box(vec3(s * 0.17f * h, b.headC.y - 0.05f * h, b.headC.z + 0.4f * h), vec3(0.6f * V, 0.22f * h, 0.15f * h)), paint, PAINT);
+        }
+        f.add(box(vec3(0, b.headC.y + 0.20f * h, b.headC.z + 0.4f * h), vec3(0.30f * h, 0.6f * V, 0.2f * h)), paint, PAINT);
+        // wild mane: thick crest, braids and loose strands down the back and over the shoulders
+        f.add(ell(b.headC + vec3(0, 0.26f * h, -0.18f * h), vec3(0.22f * h, 0.30f * h, 0.45f * h)), fc.hair).clips = {above(b.headC.y + 0.30f * h)};
+        for (int k = 0; k < 7; ++k) { // spiky tufts standing up and back
+            const float z = 0.25f * h - k * 0.12f * h, x = (k % 2 ? 1.0f : -1.0f) * 0.05f * h;
+            f.add(cone(b.headC + vec3(x, 0.45f * h, z), b.headC + vec3(x * 3.0f, 0.75f * h + 0.05f * (k % 3) * h, z - 0.25f * h), 0.035f, 0.008f), fc.hair);
+        }
+        for (int k = 0; k < 9; ++k) {
+            const float a = -1.2f + k * 0.3f;
+            const vec3 root = b.headC + vec3(std::sin(a) * 0.30f * h, 0.30f * h, -std::cos(a) * 0.30f * h);
+            const vec3 tip = vec3(std::sin(a) * 0.30f, b.shoulderY - 0.18f - 0.06f * (k % 3), b.headC.z - 0.25f - 0.08f * std::cos(a));
+            f.add(cone(root, tip, 0.045f, 0.018f), fc.hair);
+            if (k % 3 == 1) f.add(ell(glm::mix(root, tip, 0.7f), vec3(0.03f, 0.02f, 0.03f)), bone);
+        }
+        f.add(box(b.headC + vec3(0.13f * h, 0.0f, 0.42f * h), vec3(0.4f * V, 0.25f * h, 0.2f)), scar, PAINT); // scar over the eye
+        // legs: wrapped, fur boots; leather kilt of strips
+        trousers(f, b, hideD, 0.75f, 0.025f);
+        skirt(f, b, hide, b.knL.y + 0.22f, 0.03f, 0.04f);
+        for (float x = -0.32f; x < 0.33f; x += 0.08f) f.add(box(vec3(x, b.knL.y + 0.22f, 0), vec3(0.018f, 0.07f, 0.5f)), 0, CUT);
+        boots(f, b, fur, 0.5f, 0.04f);
+        for (int s = 0; s < 2; ++s) {
+            const vec3 kn = s ? b.knR : b.knL, an = s ? b.anR : b.anL;
+            for (float t = 0.55f; t < 1.0f; t += 0.15f) f.add(ell(glm::mix(an, kn, t), vec3(0.11f, 0.45f * V, 0.11f)), wrap, PAINT);
+        }
+        belt(f, b, hideD, b.waistY - 0.04f, 0.07f, 0.06f);
+        f.add(ell(vec3(0, b.waistY - 0.04f, b.depth * (0.5f + 0.25f * b.belly) + 0.09f), vec3(0.09f, 0.08f, 0.04f)), bone); // skull buckle
+        f.add(box(vec3(0, b.waistY - 0.03f, b.depth * (0.5f + 0.25f * b.belly) + 0.13f), vec3(0.05f, 0.015f, 0.01f)), hideD, PAINT);
+        // armour: rusted scrap plate on the chest (asymmetric), one huge pauldron with spikes, torn fur over the other shoulder
+        f.add(ell(vec3(-0.06f, b.waistY + 0.26f, b.depth * 0.22f), vec3(b.shoulder * 0.30f, 0.24f, b.depth * 0.45f)), rust).clips = {front(0.02f)};
+        mail(f, iron, vec3(-0.4f, b.waistY + 0.05f, 0.0f), vec3(0.2f, b.waistY + 0.5f, 0.5f));
+        f.add(cone(vec3(-0.25f, b.waistY + 0.05f, 0.25f), vec3(0.2f, b.shoulderY - 0.02f, 0.2f), 0.025f, 0.025f), hideD); // strap
+        f.add(ell(b.shL + vec3(-0.04f, 0.06f, 0), vec3(0.24f, 0.17f, 0.25f)), iron);
+        f.add(ell(b.shL + vec3(-0.07f, -0.04f, 0), vec3(0.22f, 0.10f, 0.24f)), rust);
+        for (int k = 0; k < 3; ++k)
+            f.add(cone(b.shL + vec3(-0.08f + 0.06f * k, 0.18f, -0.08f + 0.08f * k), b.shL + vec3(-0.20f + 0.08f * k, 0.48f, -0.14f + 0.1f * k), 0.035f, 0.006f), iron);
+        f.add(ell(b.shR + vec3(0.02f, 0.06f, -0.02f), vec3(0.22f, 0.15f, 0.24f)), fur);
+        f.add(ell(vec3(0.05f, b.shoulderY - 0.10f, -0.20f), vec3(0.42f, 0.30f, 0.12f)), fur).clips = {behind(-0.1f)}; // fur over the back
+        for (float x = -0.35f; x < 0.4f; x += 0.07f) f.add(box(vec3(x, b.shoulderY - 0.38f, -0.25f), vec3(0.02f, 0.08f, 0.2f)), 0, CUT);
+        stripes(f, furL, b.shoulderY - 0.35f, b.shoulderY + 0.2f, 3 * V, vec3(0.1f, 0, -0.4f), vec3(0.6f, 0, 0.3f));
+        // trophies: necklace of teeth and finger bones
+        for (int i = -4; i <= 4; ++i)
+            f.add(cone(vec3(i * 0.045f, b.shoulderY - 0.04f - 0.016f * std::abs(i), b.depth * 0.5f + 0.06f), vec3(i * 0.05f, b.shoulderY - 0.13f - 0.012f * std::abs(i), b.depth * 0.5f + 0.08f), 0.016f, 0.006f), bone);
+        // bracers of wrapped leather and iron bands, scars and paint on the arms
+        for (int s = 0; s < 2; ++s) {
+            const vec3 sh = s ? b.shR : b.shL, el = s ? b.elR : b.elL, wr = s ? b.wrR : b.wrL;
+            f.add(cone(glm::mix(el, wr, 0.45f), glm::mix(el, wr, 0.92f), 0.10f, 0.085f), hideD);
+            f.add(ell(glm::mix(el, wr, 0.6f), vec3(0.11f, 0.02f, 0.11f)), iron);
+            f.add(ell(glm::mix(el, wr, 0.8f), vec3(0.10f, 0.02f, 0.10f)), iron);
+            f.add(ell(glm::mix(sh, el, 0.65f), vec3(0.15f, 0.5f * V, 0.15f)), scar, PAINT);
+            f.add(ell(glm::mix(sh, el, 0.45f), vec3(0.16f, 0.6f * V, 0.16f)), paint, PAINT);
+            f.add(ell(glm::mix(sh, el, 0.35f), vec3(0.16f, 0.6f * V, 0.16f)), skinD, PAINT);
         }
         out.push_back(f);
     }
@@ -1144,13 +1193,13 @@ int main(int argc, char** argv) {
         const Grid g = voxelize(f);
         const bool big = f.id == "fungus_l" || f.id == "troll";
         const bool troll = f.id == "troll";
-        const float halfW = troll ? 2.0f : big ? 2.6f : 0.55f;
+        const float halfW = troll ? 2.0f : big ? 2.6f : f.view;
         const float scale = troll ? 120.0f : big ? 60.0f : 220.0f;
         render(f, g, -0.05f, f.hi.y, halfW, scale).save(out + "/" + f.id + ".ppm");
         if (!big) {
             const float hw = (f.headHi - f.headLo) * 0.62f;
             render(f, g, f.headLo, f.headHi, hw, 1500.0f / (f.headHi - f.headLo) * 0.5f, -0.35f, 0.08f).save(out + "/" + f.id + "_head.ppm");
-            render(f, g, -0.05f, f.hi.y, 0.55f, 220.0f, 0.0f, 0.05f).save(out + "/" + f.id + "_front.ppm");
+            render(f, g, -0.05f, f.hi.y, f.view, 220.0f, 0.0f, 0.05f).save(out + "/" + f.id + "_front.ppm");
             render(f, g, -0.05f, f.hi.y, 0.75f, 220.0f, -1.5f, 0.05f).save(out + "/" + f.id + "_side.ppm");
         }
         std::fprintf(list, "%s|%s|%.2f\n", f.id.c_str(), f.label.c_str(), f.height);
@@ -1164,7 +1213,7 @@ int main(int argc, char** argv) {
         const Grid g = voxelizeFine(f);
         const float hw = (f.headHi - f.headLo) * 0.62f;
         render(f, g, f.headLo, f.headHi, hw, 1500.0f / (f.headHi - f.headLo) * 0.5f, -0.35f, 0.08f).save(out + "/" + f.id + "_headfine.ppm");
-        render(f, g, -0.05f, f.hi.y, 0.55f, 220.0f).save(out + "/" + f.id + "_fine.ppm");
+        render(f, g, -0.05f, f.hi.y, f.view, 220.0f).save(out + "/" + f.id + "_fine.ppm");
     }
     g_fine = false;
     // individual variation: five people of some peoples next to the standard figure
