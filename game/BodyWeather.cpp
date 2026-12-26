@@ -15,14 +15,13 @@ constexpr double SHELTER_RANGE = 14.0; // m: walls and roofs farther away do not
 constexpr int SHELTER_FRAMES = 12;     // probe again after so many frames
 
 // Share (0..1) of wind, rain or sun a ray lets through: walls and rock nothing, leaves about half.
-float passes(const World& world, const MaterialRegistry& materials, dvec3 from, dvec3 dir, double range, bool* lava = nullptr) {
+float passes(const World& world, const MaterialRegistry& materials, dvec3 from, dvec3 dir, double range) {
     float left = 1.0f;
     while (range > 0.0) {
         const auto hit = world.raycast(from, dir, range);
         if (!hit) return left;
         const std::string& kind = materials.get(hit->material).acoustic;
-        if (lava && kind == "lava") *lava = true;
-        if (materials.isSolid(hit->material) && kind != "foliage") return 0.0f;
+        if (materials.isSolid(hit->material) && kind != "foliage") return left < 1.0f ? 0.1f : 0.0f; // a branch in the crown, or a roof
         if (kind == "foliage") left *= 0.8f; // per voxel of crown, hedge or reed
         if (left < 0.15f) return 0.15f; // even a dense crown drips and lets some light and wind in
         const double step = std::max(hit->distance, 0.0) + 1.0;
@@ -30,6 +29,15 @@ float passes(const World& world, const MaterialRegistry& materials, dvec3 from, 
         range -= step;
     }
     return left;
+}
+
+// Does a ray meet lava before anything solid? (World::raycast looks through liquids.)
+bool seesLava(const World& world, const MaterialRegistry& materials, dvec3 from, dvec3 dir, double range) {
+    const auto hit = world.raycast(from, dir, range);
+    const double end = hit ? hit->distance : range;
+    for (double t = 2.0; t < end; t += 3.0)
+        if (materials.isLava(world.voxel(i64vec3(glm::floor(from + dir * t))))) return true;
+    return false;
 }
 } // namespace
 
@@ -63,11 +71,9 @@ BodyClimate::Surroundings Game::bodySurroundings() {
             upwind += weight * passes(*world_, *materials_, chest, glm::normalize(dvec3(std::cos(a), 0.12, std::sin(a))), range);
             weights += weight;
         }
-        for (int i = 0; i < 24; ++i) { // the glow of lava, all around
-            const double y = 1.0 - (2.0 * i + 1.0) / 24.0, r = std::sqrt(1.0 - y * y), a = 2.399963 * i + 0.7;
-            bool hot = false;
-            passes(*world_, *materials_, chest, dvec3(std::cos(a) * r, y, std::sin(a) * r), range, &hot);
-            lava += hot, ++rays;
+        for (; rays < 48; ++rays) { // the glow of lava, all around
+            const double y = 1.0 - (2.0 * rays + 1.0) / 48.0, r = std::sqrt(1.0 - y * y), a = 2.399963 * rays + 0.7;
+            lava += seesLava(*world_, *materials_, chest, dvec3(std::cos(a) * r, y, std::sin(a) * r), 0.7 * range);
         }
         bodyShelter_ = {rain / 5.0f, upwind / weights, sun.y > 0.02f ? passes(*world_, *materials_, chest, dvec3(sun), 4.0 * range) : 0.0f,
                         static_cast<float>(lava) / static_cast<float>(rays)};
