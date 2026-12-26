@@ -3782,10 +3782,20 @@ void buildChamois(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, 
         d.add("body", b.build(), -1, vec3(0, bodyY, 0));
     }
     {
-        // Neck held up, short head; horns between the ears.
-        Sculpt h(sp.modelVoxel, s, vec3(-0.2f, -0.15f, -0.45f), vec3(0.2f, 0.65f, 0.25f));
+        // Neck held up, short head; horns between the ears. The neck is its own part, from low in the chest up to the poll, so
+        // grazing can bend it down and lift the face again (D-C43). Shapes below are in the old head space (pivot at the
+        // front of the chest); n0 is the neck's root and c the poll in that space.
+        const vec3 n0(0.0f, -0.1f, 0.04f), c(0.0f, 0.2f, -0.09f);
+        int neck = -1;
+        {
+            Sculpt nk(sp.modelVoxel, s, vec3(-0.15f, -0.1f, -0.25f), vec3(0.15f, 0.45f, 0.12f));
+            nk.capsule(vec3(0, 0.06f, -0.02f), vec3(0, 0.31f, -0.14f), 0.085f * bulk, 0.064f,
+                       [&](vec3 p) { return furColor(p + n0, 0.45f, -1.0f); });
+            neck = d.add("neck", nk.build(), 0, (vec3(0, 0.04f, -0.33f) + n0) * s);
+        }
+        Sculpt h(sp.modelVoxel, s, vec3(-0.2f, -0.15f, -0.45f) - c, vec3(0.2f, 0.65f, 0.25f) - c);
         const float k = headK;
-        auto headCol = [&](vec3 p) -> u16 {
+        auto headCol0 = [&](vec3 p) -> u16 {
             if (p.z < -0.275f * k) return nose;
             // Black band from the horn base over the eye down to the corner of the mouth on each side.
             const float t = std::clamp((p.z + 0.1f * k) / (-0.17f * k), 0.0f, 1.0f); // 0 at the horns .. 1 at the muzzle
@@ -3795,14 +3805,15 @@ void buildChamois(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, 
             if (p.z < -0.2f * k) return face;
             return furColor(p, 0.4f, 0.12f);
         };
-        h.capsule(vec3(0, -0.02f, 0.02f), vec3(0, 0.21f, -0.1f), 0.085f * bulk, 0.064f, [&](vec3 p) { return furColor(p, 0.45f, -1.0f); });
-        h.ellipsoid(vec3(0, 0.27f, -0.13f) * k, vec3(0.06f, 0.065f, 0.08f) * k, headCol);
-        h.capsule(vec3(0, 0.255f, -0.17f) * k, vec3(0, 0.215f, -0.285f) * k, 0.048f * k, 0.03f * k, headCol);
+        auto headCol = [&](vec3 p) { return headCol0(p + c); };
+        h.capsule(vec3(0, 0.12f, -0.05f) - c, vec3(0, 0.21f, -0.1f) - c, 0.07f * bulk, 0.064f, [&](vec3 p) { return furColor(p + c, 0.45f, -1.0f); }); // throat
+        h.ellipsoid(vec3(0, 0.27f, -0.13f) * k - c, vec3(0.06f, 0.065f, 0.08f) * k, headCol);
+        h.capsule(vec3(0, 0.255f, -0.17f) * k - c, vec3(0, 0.215f, -0.285f) * k - c, 0.048f * k, 0.03f * k, headCol);
         for (int side = -1; side <= 1; side += 2) {
             const float x = static_cast<float>(side);
-            h.sphere(vec3(0.05f * x, 0.285f, -0.165f) * k, 0.014f * k, solid(eye), false);
+            h.sphere(vec3(0.05f * x, 0.285f, -0.165f) * k - c, 0.014f * k, solid(eye), false);
             const mat3 r = rotZ(-0.45f * x) * rotX(-0.1f);
-            const vec3 ec = vec3(0.058f * x, 0.355f, -0.09f) * k;
+            const vec3 ec = vec3(0.058f * x, 0.355f, -0.09f) * k - c;
             h.ellipsoid(ec, vec3(0.022f, 0.06f, 0.012f) * k * (young ? 1.15f : 1.0f),
                         [&](vec3 p) { return p.z < ec.z - 0.003f && std::abs(p.x - ec.x) < 0.012f * k ? innerEar : coat; }, true, r);
             if (young) continue;
@@ -3810,7 +3821,7 @@ void buildChamois(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, 
             const float L = (juv ? 0.4f : 1.0f) * rng.range(0.17f, 0.24f) * (male ? 1.05f : 0.95f);
             const float th = (male ? 1.25f : 1.0f) * (juv ? 0.8f : 1.0f);
             const float hook = juv ? 0.0f : (male ? 1.0f : 0.7f);
-            const vec3 b0 = vec3(0.022f * x, 0.335f, -0.135f) * k;
+            const vec3 b0 = vec3(0.022f * x, 0.335f, -0.135f) * k - c;
             const vec3 b1 = b0 + vec3(0.008f * x, L * 0.62f, 0.004f);
             const vec3 b2 = b1 + vec3(0.003f * x, L * (0.38f - 0.18f * hook), 0.03f * hook);
             const vec3 b3 = b2 + vec3(0.0f, -0.045f * hook, 0.03f * hook);
@@ -3818,7 +3829,7 @@ void buildChamois(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, 
             h.capsule(b1, b2, 0.014f * th, 0.012f * th, solid(horn), false);
             if (hook > 0) h.capsule(b2, b3, 0.012f * th, 0.01f, solid(horn), false);
         }
-        d.add("head", h.build(), 0, vec3(0, 0.04f, -0.33f) * s); // neck carried forward, not upright
+        d.add("head", h.build(), neck, (c - n0) * s); // neck carried forward, not upright
     }
     const float hipY = bodyY - 0.02f, shoulderY = bodyY - 0.05f;
     const float lt = young ? 1.35f : 1.05f; // sturdy legs
@@ -4135,6 +4146,8 @@ quat rz(float a) { return glm::angleAxis(a, vec3(0, 0, 1)); }
 
 float wave(float phase, float offset) { return std::sin(phase + offset * 2.0f * PI); }
 
+constexpr float GRAZE_NECK = 2.1f, GRAZE_POLL = 0.5f;
+
 void poseDeer(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
     // Heights scale with the body (deer 0.58 m; boar, fox and fawns differ).
     const float q = m.parts.empty() ? 1.0f : m.parts[0].offset.y * m.voxel / 0.58f;
@@ -4143,6 +4156,7 @@ void poseDeer(const CreatureModel& m, const AnimState& an, std::vector<PartPose>
         return i >= 0 ? &p[i] : nullptr;
     };
     PartPose *body = at("body"), *head = at("head"), *fl = at("leg_fl"), *fr = at("leg_fr"), *hl = at("leg_hl"), *hr = at("leg_hr");
+    PartPose* neck = at("neck"); // chamois: own neck joint (D-C43)
     const float ph = an.phase;
     switch (an.pose) {
     case PoseKind::Move: {
@@ -4172,6 +4186,15 @@ void poseDeer(const CreatureModel& m, const AnimState& an, std::vector<PartPose>
     }
     case PoseKind::Forage: {
         // Grazing: neck down, small nibbling movements; one step now and then is done by the AI. Red deer reach further.
+        if (neck) {
+            // Short-necked chamois: the neck swings far down from low in the chest, the face is lifted again at the poll
+            // and the forelegs straddle a little, so the muzzle reaches the grass.
+            neck->r = rx(-GRAZE_NECK + 0.04f * std::sin(an.time * 0.9f)) * ry(0.12f * std::sin(an.time * 0.7f));
+            head->r = rx(GRAZE_POLL + 0.06f * std::sin(an.time * 7.0f));
+            fl->r = rz(-0.12f) * rx(0.12f);
+            fr->r = rz(0.12f) * rx(0.05f);
+            break;
+        }
         head->r = rx((q > 1.2f ? -1.8f : -1.15f) + 0.05f * std::sin(an.time * 7.0f)) * ry(0.15f * std::sin(an.time * 0.7f));
         fl->r = rx(0.05f);
         break;
@@ -4238,6 +4261,11 @@ void poseDeer(const CreatureModel& m, const AnimState& an, std::vector<PartPose>
         head->r = q > 1.2f ? rx(-0.35f + 0.05f * std::sin(an.time * 9.0f)) : rx(0.35f);
         break;
     default: head->r = rx(-0.05f) * ry(0.25f * std::sin(an.time * 0.4f)); break;
+    }
+    if (neck && an.pose != PoseKind::Forage) {
+        // Everything but grazing turns neck and head as one, as before the neck had its own part.
+        neck->r = head->r;
+        head->r = quat(1, 0, 0, 0);
     }
 }
 
@@ -4937,7 +4965,7 @@ void poseHedgehog(const CreatureModel& m, const AnimState& an, std::vector<PartP
     }
 }
 
-void poseMouse(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
+void poseMouse(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p, bool upright) {
     auto at = [&](const char* n) -> PartPose* {
         const int i = m.find(n);
         return i >= 0 ? &p[i] : nullptr;
@@ -4984,6 +5012,20 @@ void poseMouse(const CreatureModel& m, const AnimState& an, std::vector<PartPose
     }
     case PoseKind::Alert:
     case PoseKind::Call: {
+        if (upright) {
+            // Marmot on guard (D-C43): fully upright on the hind feet, tipped back around the rump, front paws hanging
+            // at the chest, head level and turning, tail flat on the ground behind.
+            const float a = 1.38f;
+            const quat r = rx(a);
+            const vec3 pivot(0.0f, -0.85f * h, 0.9f * h); // rump on the ground, body space
+            body->r = r;
+            body->t = pivot - r * pivot + vec3(0.0f, 0.3f * h, 0.0f);
+            hl->r = hr->r = rx(-a) * rx(0.25f);
+            fl->r = fr->r = rx(-a + 0.35f);
+            head->r = ry(std::clamp(an.headYaw, -1.0f, 1.0f)) * rx(-a + 0.05f);
+            tail->r = rx(-a + 0.3f);
+            break;
+        }
         sitUp(0.7f);
         head->r = ry(std::clamp(an.headYaw, -1.0f, 1.0f)) * rx(-0.45f);
         break;
@@ -5142,7 +5184,7 @@ void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& 
     else if (sp.body == "otter") poseOtter(m, an, p);
     else if (sp.body == "beaver") poseBeaver(m, an, p);
     else if (sp.body == "hedgehog") poseHedgehog(m, an, p);
-    else if (sp.body == "mouse" || sp.body == "marmot") poseMouse(m, an, p);
+    else if (sp.body == "mouse" || sp.body == "marmot") poseMouse(m, an, p, sp.body == "marmot");
     else if (sp.body == "mole") poseMole(m, an, p);
     else if (sp.body == "hare") poseHare(m, an, p);
     else if (sp.body == "fish") poseFish(m, an, p);
