@@ -889,3 +889,5 @@ Rückmeldung des Nutzers zu D-W45: Die Schollen seien unnatürlich geformt, oft 
   Wasser runden sich ab.
 - **Zwischen den Platten** treiben lose Schollen und Trümmer, nie größer als die Rinne, und schmelzen einzeln weg.
 - CPU und GPU rechnen weiter dasselbe (`SeaIceField::floe` = `seaFloe`); die Kollision merkt sich die zuletzt gefragten Spalten.
+- **Geprüft** (lavapipe): simulierter Frühlingstag 60 km nördlich und Öffnungen von 0,2 bis 0,5 an der Testküste, von Nahem, von oben, von unten; Hochziehen aus einer
+  Rinne. `dorf`, `abend`, `turm`, Meer am Start gegen `main` gleich, Validierung ohne Meldungen. Auf echter GPU offen.
