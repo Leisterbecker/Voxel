@@ -84,6 +84,23 @@ keine konkreten Orte.
 
 Weitere Völker; Unterschiede der beiden lebenden Zwergenfraktionen; Ursache der ausgelöschten; Namen.
 
+## Aussehen der Figuren (abgestimmt 2026-12-26)
+
+Konzeptfiguren: `tools/factions/figures.cpp` (CPU, ≈ 8 s, nur glm) → `docs/img/factions/figuren.png`, `gesichter.png`,
+`groessen.png`, `varianten.png`. Raster wie der Spielerkörper (2,5-cm-Voxel, D-P1). Gefällt dem Nutzer; Regeln:
+
+* **Proportionen** tragen den Unterschied der Völker (Größe, Kopf-zu-Körper, Gliederstärke, Bauch); Menschen im Standard
+  kräftig, nicht schlank. Zwerge bullig (Beine ≈ 35 % der Höhe, sehr breite Schultern, Bauch), sehr viel Bart.
+* **Individuelle Körpermaße** je Person in Grenzen: Größe ±5,5 %, Schultern ±9 %, Hüfte ±8 %, Tiefe ±10 %, Glieder ±12 %,
+  Bauch ±0,45, Kopfanteil ±0,25 (aus dem Seed, wie die Tiervarianten D-C2).
+* **Gesichter** stilisiert (≈ 8 × 10 Voxel): Auge 1 Voxel, Braue, Nase, Mund; Charakter über Nase, Kiefer, Brauen, Bart
+  und Bemalung (Tätowierung, Kohl, Adern). Offen: Köpfe feiner auflösen (1,25 cm), braucht Voxelgröße je Teil.
+* **Haare** als Volumen, Kopfbedeckungen ersetzen sie. **Kleidung** in Schichten (Körper → Unter- → Obergewand →
+  Rüstung → Zubehör), je 1–2 Voxel dicker; Muster nur als Farbe. Röcke, Mäntel, Roben brauchen im Spiel eigene starre
+  Teile (offen, creatures/player).
+* **Leitfarben** je Volk (Landvolk Leinen/Grün, Eisvolk Fellweiß, Wüste Indigo/Sand, Seevolk Rot-Weiß-Blau, unter Tage
+  Pilzbraun, Schlund Moos/Kristallblau, Verderbte Violett/Gold).
+
 ## Gebiete der Oberfläche
 
 Werkzeug `tools/factions/regions.cpp` (nur Planetenkarte, ≈ 9 s; Schlünde aus `tools/factions/chasms.cpp`), Bauen mit
