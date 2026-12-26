@@ -62,7 +62,38 @@ struct Shape {
     Op op = ADD;
     int col = 0;
     std::vector<vec4> clips; // keep where dot(n, q) + d <= 0
+    float shearZ = 0, shearY0 = 0, shearY1 = 1; // stoop: local z shifted forward by shearZ * t^2 above shearY0
+    vec3 offset{0};                              // placement in a scene
 };
+// Local position of a world point for a shape (scene offset, stoop).
+vec3 localQ(const Shape& s, vec3 q) {
+    vec3 p = q - s.offset;
+    if (s.shearZ != 0) {
+        const float t = std::clamp((p.y - s.shearY0) / (s.shearY1 - s.shearY0), 0.0f, 1.0f);
+        p.z -= s.shearZ * t * t;
+    }
+    return p;
+}
+// Conservative world bounds of a shape.
+void shapeBounds(const Shape& s, vec3& lo, vec3& hi) {
+    const Prim& p = s.p;
+    switch (p.k) {
+    case BOX: lo = p.a - p.b, hi = p.a + p.b; break;
+    case ELL: lo = p.a - p.b, hi = p.a + p.b; break;
+    case CONE: {
+        const float r = std::max(p.r0, p.r1);
+        lo = glm::min(p.a, p.b) - r, hi = glm::max(p.a, p.b) + r;
+        break;
+    }
+    case FRUST: {
+        const float r = std::max(p.r0, p.r1);
+        lo = vec3(p.a.x - r, p.a.y, p.a.z - r * std::max(1.0f, p.b.z)), hi = vec3(p.a.x + r, p.b.y, p.a.z + r * std::max(1.0f, p.b.z));
+        break;
+    }
+    }
+    lo += s.offset - vec3(0.01f), hi += s.offset + vec3(0.01f);
+    hi.z += std::max(0.0f, s.shearZ), lo.z += std::min(0.0f, s.shearZ);
+}
 
 struct Figure {
     std::string id, label;
@@ -87,9 +118,15 @@ struct Figure {
         glow.push_back(emissive);
         return static_cast<int>(pal.size()) - 1;
     }
+    float shearZ = 0, shearY0 = 0, shearY1 = 1; // stoop for the shapes added from now on
     Shape& add(Prim p, int c, Op op = ADD) {
-        shapes.push_back({p, false, {}, op, c, {}});
+        shapes.push_back({p, false, {}, op, c, {}, shearZ, shearY0, shearY1, vec3(0)});
         return shapes.back();
+    }
+    float stoopAt(float y) const {
+        if (shearZ == 0) return 0;
+        const float t = std::clamp((y - shearY0) / (shearY1 - shearY0), 0.0f, 1.0f);
+        return shearZ * t * t;
     }
 };
 
@@ -114,6 +151,7 @@ struct Body {
     float belly = 0.2f;   // 0 flat .. 1 big
     float armOut = 0.10f; // A-pose (rad)
     float neckFwd = 0.0f, neckDrop = 0.0f; // hunched posture: head forward and down (m)
+    float armFwd = 0.0f;                    // hands forward (m), for stooped figures
     // derived
     float h = 0, chinY = 0, shoulderY = 0, waistY = 0, hipY = 0;
     vec3 shL, shR, elL, elR, wrL, wrR, hpL, hpR, knL, knR, anL, anR;
@@ -130,6 +168,7 @@ struct Body {
         const vec3 dl(-std::sin(armOut), -std::cos(armOut), 0.03f), dr(std::sin(armOut), -std::cos(armOut), 0.03f);
         elL = shL + dl * upper, elR = shR + dr * upper;
         wrL = elL + vec3(dl.x * 0.8f, dl.y, 0.08f) * fore, wrR = elR + vec3(dr.x * 0.8f, dr.y, 0.08f) * fore;
+        elL.z += 0.5f * armFwd, elR.z += 0.5f * armFwd, wrL.z += armFwd, wrR.z += armFwd;
         const float hx = hip * 0.5f - 0.075f * limb;
         hpL = vec3(-hx, hipY, 0), hpR = vec3(hx, hipY, 0);
         anL = vec3(-hx - 0.02f, 0.075f, 0), anR = vec3(hx + 0.02f, 0.075f, 0);
@@ -154,6 +193,12 @@ void vary(Body& b) {
     b.limb *= 1.0f + 0.12f * varRand(5);
     b.belly = std::clamp(b.belly + 0.45f * varRand(6), 0.0f, 1.0f);
     b.heads += 0.25f * varRand(7);
+}
+
+// Individual colour variation of a palette entry (skin, cloth), only for varied individuals.
+void tint(std::vector<vec3>& pal, int idx, float amount, int k) {
+    if (!g_varSeed) return;
+    pal[idx] = glm::clamp(pal[idx] * vec3(1.0f + amount * varRand(k), 1.0f + amount * varRand(k + 1), 1.0f + amount * varRand(k + 2)), vec3(0), vec3(1));
 }
 
 struct Face {
@@ -670,9 +715,11 @@ std::vector<Figure> makeFigures() {
       // scavenged from the old battlefields, torn fur, trophies of teeth and bone
         Figure f{"orc", "Orks"};
         Body b; b.H = 2.30f; b.heads = 6.6f; b.legShare = 0.46f; b.shoulder = 0.88f; b.hip = 0.56f; b.depth = 0.44f; b.limb = 2.15f; b.belly = 0.4f;
-        b.armOut = 0.30f; b.neckFwd = 0.12f; b.neckDrop = 0.06f; vary(b); b.build(); setHead(f, b);
-        f.lo.x = -0.9f, f.hi.x = 0.9f, f.lo.z = -0.6f, f.hi.z = 0.6f;
+        b.armOut = 0.30f; b.neckFwd = 0.16f; b.neckDrop = 0.10f; b.armFwd = 0.30f; vary(b); b.build(); setHead(f, b);
+        f.lo.x = -0.9f, f.hi.x = 0.9f, f.lo.z = -0.6f, f.hi.z = 1.0f;
         f.view = 0.85f;
+        f.shearZ = 0.36f, f.shearY0 = b.hipY - 0.1f, f.shearY1 = b.H; // stooped: upper body leans forward
+        f.fineLo.z += f.stoopAt(b.headC.y), f.fineHi.z += f.stoopAt(b.headC.y);
         Face fc; fc.skin = f.col("#68724c"); fc.hair = f.col("#16140e"); fc.eyes = f.col("#d0a020"); fc.eyeWhite = 0; fc.brows = f.col("#2e3420"); fc.mouth = f.col("#241a12");
         fc.jaw = 1.6f; fc.browHeavy = 1.0f; fc.nose = 0.9f; fc.noseWidth = 1.9f; fc.pointedEars = true; fc.ears = 0.6f; fc.faceWidth = 1.2f;
         body(f, b, fc.skin);
@@ -735,6 +782,19 @@ std::vector<Figure> makeFigures() {
         f.add(ell(vec3(0.05f, b.shoulderY - 0.10f, -0.20f), vec3(0.42f, 0.30f, 0.12f)), fur).clips = {behind(-0.1f)}; // fur over the back
         for (float x = -0.35f; x < 0.4f; x += 0.07f) f.add(box(vec3(x, b.shoulderY - 0.38f, -0.25f), vec3(0.02f, 0.08f, 0.2f)), 0, CUT);
         stripes(f, furL, b.shoulderY - 0.35f, b.shoulderY + 0.2f, 3 * V, vec3(0.1f, 0, -0.4f), vec3(0.6f, 0, 0.3f));
+        // wilder: bone spikes along the spine, a skull on the hip, claws, chain
+        for (int k = 0; k < 5; ++k) {
+            const float y = b.shoulderY - 0.05f - k * 0.13f;
+            f.add(cone(vec3(0, y, -b.depth * 0.5f - 0.02f), vec3(0, y + 0.10f, -b.depth * 0.5f - 0.20f + 0.02f * k), 0.035f, 0.006f), bone);
+        }
+        f.add(ell(vec3(0.30f, b.hipY + 0.02f, 0.18f), vec3(0.07f, 0.08f, 0.07f)), bone);
+        f.add(box(vec3(0.30f, b.hipY + 0.03f, 0.25f), vec3(0.04f, 0.012f, 0.01f)), hideD, PAINT);
+        for (int s = 0; s < 2; ++s) {
+            const vec3 el = s ? b.elR : b.elL, wr = s ? b.wrR : b.wrL;
+            const vec3 hd = glm::normalize(wr - el);
+            for (int k = -1; k <= 1; ++k) f.add(cone(wr + hd * 0.15f + vec3(k * 0.03f, 0, 0.05f), wr + hd * 0.22f + vec3(k * 0.035f, 0, 0.09f), 0.015f, 0.004f), bone);
+        }
+        for (int k = 0; k < 6; ++k) f.add(ell(vec3(-0.30f + k * 0.03f, b.hipY - 0.05f - 0.03f * std::sin(k * 0.6f), 0.28f), vec3(0.018f, 0.012f, 0.012f)), iron);
         // trophies: necklace of teeth and finger bones
         for (int i = -4; i <= 4; ++i)
             f.add(cone(vec3(i * 0.045f, b.shoulderY - 0.04f - 0.016f * std::abs(i), b.depth * 0.5f + 0.06f), vec3(i * 0.05f, b.shoulderY - 0.13f - 0.012f * std::abs(i), b.depth * 0.5f + 0.08f), 0.016f, 0.006f), bone);
@@ -750,6 +810,53 @@ std::vector<Figure> makeFigures() {
         }
         out.push_back(f);
     }
+    { // kleine, verformte Orks: shorter, heavily stooped, lopsided: a hump on one shoulder, one club arm, growths, one big tusk,
+      // a squinting and a bulging eye, patchy hair; rags and rope
+        Figure f{"orc_small", "Orks (klein, verformt)"};
+        Body b; b.H = 1.55f; b.heads = 5.0f; b.legShare = 0.40f; b.shoulder = 0.60f; b.hip = 0.44f; b.depth = 0.38f; b.limb = 1.5f; b.belly = 0.55f;
+        b.armOut = 0.28f; b.neckFwd = 0.12f; b.neckDrop = 0.09f; b.armFwd = 0.25f; vary(b); b.build(); setHead(f, b);
+        f.lo.x = -0.8f, f.hi.x = 0.8f, f.lo.z = -0.6f, f.hi.z = 0.9f;
+        f.view = 0.7f;
+        f.shearZ = 0.30f, f.shearY0 = b.hipY - 0.05f, f.shearY1 = b.H;
+        f.fineLo.z += f.stoopAt(b.headC.y), f.fineHi.z += f.stoopAt(b.headC.y);
+        Face fc; fc.skin = f.col("#7a7a56"); fc.hair = f.col("#1e1a12"); fc.eyes = f.col("#c89a20"); fc.brows = f.col("#3a3a26"); fc.mouth = f.col("#241a12");
+        fc.jaw = 1.5f; fc.browHeavy = 1.0f; fc.nose = 1.2f; fc.noseWidth = 1.6f; fc.pointedEars = true; fc.ears = 0.7f; fc.earUp = 0.04f; fc.faceWidth = 1.15f;
+        body(f, b, fc.skin);
+        tint(f.pal, fc.skin, 0.12f, 20);
+        const int lump = f.col("#686a48"), tusk = f.col("#e4d8b8"), rag = f.col("#5a4a36"), ragD = f.col("#3a3024"), rope = f.col("#8a7448"), wrap = f.col("#9a8a6a"),
+                  white = f.col("#d8d0b0");
+        const float h = b.h;
+        // lopsided: hump on the right shoulder, club-like right arm, thin left arm stays
+        f.add(ell(b.shR + vec3(-0.05f, 0.10f, -0.08f), vec3(0.20f, 0.17f, 0.20f)), fc.skin);
+        f.add(ell(vec3(0, b.shoulderY - 0.03f, -0.10f), vec3(b.shoulder * 0.30f, 0.12f, b.depth * 0.42f)), fc.skin);
+        f.add(ell(glm::mix(b.shR, b.elR, 0.5f), vec3(0.11f, 0.15f, 0.11f)), fc.skin);
+        f.add(ell(glm::mix(b.elR, b.wrR, 0.5f), vec3(0.10f, 0.14f, 0.10f)), fc.skin);
+        f.add(box(b.wrR + glm::normalize(b.wrR - b.elR) * 0.07f, vec3(0.06f, 0.08f, 0.07f), 0.03f), fc.skin);
+        head(f, b, fc);
+        for (vec3 p : {b.headC + vec3(0.25f * h, 0.30f * h, 0.1f * h), b.headC + vec3(-0.32f * h, 0.1f * h, -0.1f * h), b.shR + vec3(0.02f, 0.2f, -0.12f),
+                       vec3(-0.12f, b.waistY + 0.15f, -b.depth * 0.5f), vec3(0.18f, b.waistY + 0.05f, b.depth * 0.45f)})
+            f.add(ell(p, vec3(0.05f, 0.045f, 0.05f)), lump);
+        // one big tusk left, a broken stump right; bulging left eye, squinting right eye
+        f.add(cone(b.headC + vec3(-0.14f * h, -0.38f * h, 0.42f * h), b.headC + vec3(-0.22f * h, 0.02f * h, 0.58f * h), 0.03f, 0.01f), tusk);
+        f.add(cone(b.headC + vec3(0.14f * h, -0.38f * h, 0.42f * h), b.headC + vec3(0.15f * h, -0.25f * h, 0.47f * h), 0.025f, 0.02f), tusk);
+        f.add(ell(b.headC + vec3(-0.15f * h, 0.06f * h, 0.38f * h), vec3(0.06f * h, 0.06f * h, 0.05f * h)), white);
+        f.add(ell(b.headC + vec3(-0.15f * h, 0.06f * h, 0.42f * h), vec3(0.025f, 0.025f, 0.02f)), fc.eyes);
+        f.add(box(vec3(0.15f * h, b.headC.y + 0.06f * h, b.headC.z + 0.4f * h), vec3(0.06f * h, 0.4f * V, 0.1f)), fc.brows, PAINT);
+        for (int k = 0; k < 4; ++k) // patchy hair strands
+            f.add(cone(b.headC + vec3(-0.15f * h + k * 0.1f * h, 0.42f * h, -0.1f * h - k * 0.05f * h), b.headC + vec3(-0.25f * h + k * 0.15f * h, 0.25f * h, -0.55f * h), 0.025f, 0.01f), fc.hair);
+        // rags: loincloth, rope belt, torn shirt on one side, wrapped feet
+        trousers(f, b, ragD, 0.55f, 0.02f);
+        skirt(f, b, rag, b.knL.y + 0.15f, 0.04f, 0.03f);
+        for (float x = -0.3f; x < 0.31f; x += 0.07f) f.add(box(vec3(x, b.knL.y + 0.15f, 0), vec3(0.015f, 0.06f, 0.5f)), 0, CUT);
+        f.add(frust(b.waistY - 0.05f, b.shoulderY - 0.02f, b.hip * 0.5f + 0.04f, b.shoulder * 0.5f - 0.02f, b.depth / b.shoulder * 1.3f), rag).clips = {{1, 0, 0, 0.02f}};
+        belt(f, b, rope, b.waistY - 0.04f, 0.025f, 0.06f);
+        for (int s = 0; s < 2; ++s) {
+            const vec3 kn = s ? b.knR : b.knL, an = s ? b.anR : b.anL;
+            f.add(cone(an, glm::mix(an, kn, 0.4f), 0.07f * b.limb * 0.6f, 0.07f * b.limb * 0.6f), wrap);
+            f.add(box(vec3(an.x, 0.04f, 0.05f), vec3(0.075f, 0.045f, 0.13f), 0.03f), wrap);
+        }
+        out.push_back(f);
+    }
     { // Goblins: small, wiry, thin limbs, long pointed nose and chin, big ears, yellow eyes; ragged hooded cape
         Figure f{"goblin", "Goblins"};
         Body b; b.H = 1.12f; b.heads = 4.2f; b.legShare = 0.42f; b.shoulder = 0.30f; b.hip = 0.24f; b.depth = 0.17f; b.limb = 0.62f; b.belly = 0.25f;
@@ -760,6 +867,7 @@ std::vector<Figure> makeFigures() {
         head(f, b, fc);
         f.add(cone(b.headC + vec3(0, -0.45f * b.h, 0.25f * b.h), b.headC + vec3(0, -0.62f * b.h, 0.42f * b.h), 0.05f, 0.015f), fc.skin); // pointed chin
         const int rag = f.col("#6a3a2a"), ragD = f.col("#4a2a1e"), wrap = f.col("#8a7a5a"), beltC = f.col("#3a2a1a"), brass = f.col("#b8903a"), teeth = f.col("#e0d8b8");
+        tint(f.pal, fc.skin, 0.14f, 20), tint(f.pal, rag, 0.35f, 30), tint(f.pal, ragD, 0.3f, 40), tint(f.pal, wrap, 0.25f, 50);
         f.add(box(b.headC + vec3(0, -0.27f * b.h, 0.42f * b.h), vec3(0.12f * b.h, 0.4f * V, 0.1f)), teeth, PAINT);
         trousers(f, b, wrap, 1.0f, 0.008f);
         stripes(f, ragD, 0.05f, b.hipY, 2.5f * V, vec3(-0.3f, 0, -0.2f), vec3(0.3f, 0, 0.2f));
@@ -956,6 +1064,17 @@ std::vector<Figure> makeFigures() {
     return out;
 }
 
+// Copies a figure into a scene at `offset` (palette merged).
+void placeInto(Figure& scene, const Figure& src, vec3 offset) {
+    const int base = static_cast<int>(scene.pal.size()) - 1;
+    for (size_t i = 1; i < src.pal.size(); ++i) scene.pal.push_back(src.pal[i]), scene.glow.push_back(src.glow[i]);
+    for (Shape sh : src.shapes) {
+        if (sh.col) sh.col += base;
+        sh.offset += offset;
+        scene.shapes.push_back(sh);
+    }
+}
+
 // ---------------------------------------------------------------- voxels and rendering
 struct Grid {
     vec3 origin;
@@ -970,24 +1089,40 @@ struct Grid {
     }
 };
 
-int sampleAt(const Figure& f, vec3 q) {
+int sampleList(const Figure& f, const std::vector<int>& list, vec3 q) {
     int col = 0;
-    for (const Shape& s : f.shapes) {
+    for (int si : list) {
+        const Shape& s = f.shapes[si];
         if (s.op == PAINT && col == 0) continue;
-        if (sdf(s.p, q) > 0) continue;
+        const vec3 p = localQ(s, q);
+        if (sdf(s.p, p) > 0) continue;
         bool ok = true;
-        for (const vec4& cl : s.clips) ok = ok && glm::dot(vec3(cl), q) + cl.w <= 0;
+        for (const vec4& cl : s.clips) ok = ok && glm::dot(vec3(cl), p) + cl.w <= 0;
         if (!ok) continue;
-        if (s.hasSub && sdf(s.sub, q) <= 0) continue;
+        if (s.hasSub && sdf(s.sub, p) <= 0) continue;
         col = s.op == CUT ? 0 : s.col;
     }
     return col;
 }
+std::vector<vec3> g_boundsLo, g_boundsHi; // per shape of the figure being voxelized
+std::vector<int> shapesIn(const Figure& f, vec3 lo, vec3 hi) {
+    std::vector<int> list;
+    for (size_t i = 0; i < f.shapes.size(); ++i)
+        if (g_boundsLo[i].x <= hi.x && g_boundsHi[i].x >= lo.x && g_boundsLo[i].y <= hi.y && g_boundsHi[i].y >= lo.y && g_boundsLo[i].z <= hi.z && g_boundsHi[i].z >= lo.z)
+            list.push_back(static_cast<int>(i));
+    return list;
+}
+void computeBounds(const Figure& f) {
+    g_boundsLo.resize(f.shapes.size()), g_boundsHi.resize(f.shapes.size());
+    for (size_t i = 0; i < f.shapes.size(); ++i) shapeBounds(f.shapes[i], g_boundsLo[i], g_boundsHi[i]);
+}
+int sampleAt(const Figure& f, vec3 q) { return sampleList(f, shapesIn(f, q, q), q); }
 
 Grid voxelize(const Figure& f);
 // Figure with a finer head part: grid of U voxels; inside the head region sampled at U, elsewhere copied from the V grid.
 Grid voxelizeFine(const Figure& f) {
     const Grid coarse = voxelize(f);
+    computeBounds(f);
     Grid g;
     g.origin = coarse.origin, g.vs = U, g.fineLo = f.fineLo, g.fineHi = f.fineHi;
     g.nx = coarse.nx * 2, g.ny = coarse.ny * 2, g.nz = coarse.nz * 2;
@@ -1008,22 +1143,19 @@ Grid voxelize(const Figure& f) {
     g.ny = static_cast<int>(std::ceil((f.hi.y - f.lo.y) / V));
     g.nz = static_cast<int>(std::ceil((f.hi.z - f.lo.z) / V));
     g.c.assign(static_cast<size_t>(g.nx) * g.ny * g.nz, 0);
-    // coarse culling: bounding test per shape is skipped, shapes are few
-    for (int k = 0; k < g.nz; ++k)
-        for (int j = 0; j < g.ny; ++j)
-            for (int i = 0; i < g.nx; ++i) {
-                const vec3 q = g.origin + (vec3(i, j, k) + 0.5f) * V;
-                int col = 0;
-                for (const Shape& s : f.shapes) {
-                    if (s.op == PAINT && col == 0) continue;
-                    if (sdf(s.p, q) > 0) continue;
-                    bool ok = true;
-                    for (const vec4& cl : s.clips) ok = ok && glm::dot(vec3(cl), q) + cl.w <= 0;
-                    if (!ok) continue;
-                    if (s.hasSub && sdf(s.sub, q) <= 0) continue;
-                    col = s.op == CUT ? 0 : s.col;
-                }
-                g.c[(static_cast<size_t>(k) * g.ny + j) * g.nx + i] = static_cast<uint8_t>(col);
+    computeBounds(f);
+    constexpr int B = 8; // blocks of 8^3 voxels with the shapes that can touch them
+    for (int bk = 0; bk < g.nz; bk += B)
+        for (int bj = 0; bj < g.ny; bj += B)
+            for (int bi = 0; bi < g.nx; bi += B) {
+                const vec3 lo = g.origin + vec3(bi, bj, bk) * V, hi = g.origin + vec3(bi + B, bj + B, bk + B) * V;
+                const std::vector<int> list = shapesIn(f, lo, hi);
+                if (list.empty()) continue;
+                for (int k = bk; k < std::min(bk + B, g.nz); ++k)
+                    for (int j = bj; j < std::min(bj + B, g.ny); ++j)
+                        for (int i = bi; i < std::min(bi + B, g.nx); ++i)
+                            g.c[(static_cast<size_t>(k) * g.ny + j) * g.nx + i] =
+                                static_cast<uint8_t>(sampleList(f, list, g.origin + (vec3(i, j, k) + 0.5f) * V));
             }
     return g;
 }
@@ -1233,5 +1365,39 @@ int main(int argc, char** argv) {
     }
     std::fclose(vl);
     g_varSeed = 0;
+    // scene: orcs and goblins hanging around a camp fire
+    {
+        Figure scene{"camp", "Orks und Goblins"};
+        scene.lo = vec3(-2.5f, -0.01f, -1.6f), scene.hi = vec3(2.5f, 2.75f, 2.2f);
+        struct Place { const char* id; uint32_t seed; vec3 at; };
+        const Place places[] = {{"orc", 0, vec3(-0.35f, 0, -0.55f)},    {"orc_small", 0, vec3(-1.45f, 0, 0.05f)}, {"orc_small", 3, vec3(1.55f, 0, -0.75f)},
+                                {"goblin", 0, vec3(0.75f, 0, 0.45f)},   {"goblin", 11, vec3(1.35f, 0, 0.75f)},   {"goblin", 23, vec3(-0.95f, 0, 1.05f)},
+                                {"goblin", 37, vec3(1.85f, 0, 0.35f)}};
+        for (const Place& pl : places) {
+            g_varSeed = pl.seed;
+            for (Figure& f : makeFigures())
+                if (f.id == pl.id) placeInto(scene, f, pl.at);
+        }
+        g_varSeed = 0;
+        // camp fire: stone ring, logs, flames
+        const int stone = scene.col("#6a6660"), log = scene.col("#4a3424"), ember = scene.col("#ff7a20", true), flame = scene.col("#ffb030", true),
+                  flame2 = scene.col("#ffe070", true), ash = scene.col("#3a3634");
+        const vec3 fire(0.25f, 0, 0.95f);
+        for (int k = 0; k < 9; ++k) {
+            const float a = k * 0.698f;
+            scene.add(ell(fire + vec3(std::cos(a) * 0.33f, 0.04f, std::sin(a) * 0.33f), vec3(0.08f, 0.06f, 0.07f)), stone);
+        }
+        scene.add(ell(fire + vec3(0, 0.0f, 0), vec3(0.27f, 0.03f, 0.27f)), ash);
+        for (int k = 0; k < 4; ++k) {
+            const float a = k * 1.57f + 0.4f;
+            scene.add(cone(fire + vec3(std::cos(a) * 0.30f, 0.03f, std::sin(a) * 0.30f), fire + vec3(0, 0.22f, 0), 0.04f, 0.03f), log);
+        }
+        scene.add(ell(fire + vec3(0, 0.06f, 0), vec3(0.14f, 0.05f, 0.14f)), ember);
+        scene.add(cone(fire + vec3(0, 0.08f, 0), fire + vec3(0.02f, 0.55f, 0.0f), 0.12f, 0.015f), flame);
+        scene.add(cone(fire + vec3(0.06f, 0.08f, 0.04f), fire + vec3(0.1f, 0.40f, 0.06f), 0.07f, 0.01f), flame2);
+        scene.add(cone(fire + vec3(-0.07f, 0.08f, -0.02f), fire + vec3(-0.1f, 0.35f, -0.03f), 0.06f, 0.01f), flame2);
+        const Grid g = voxelize(scene);
+        render(scene, g, -0.75f, 2.7f, 2.6f, 160.0f, -0.35f, 0.22f).save(out + "/camp.ppm");
+    }
     return 0;
 }
