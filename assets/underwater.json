@@ -107,7 +107,7 @@
    "klar": "alpine",
    "moor": "bog"
   },
-  "biomes": { "willow_bank": "strom", "river_bar": "strom", "delta_reeds": "strom", "papyrus_swamp": "strom", "gallery_forest": "strom", "varzea": "strom", "mangrove": "strom", "salt_marsh": "strom",
+  "biomes": { "willow_bank": "strom", "river_bar": "strom", "delta_reeds": "strom", "papyrus_swamp": "strom", "gallery_forest": "strom", "varzea": "strom", "mangrove": "strom", "salt_marsh": "strom", "subtropic_shore": "strom",
    "wetland": "bog",
    "snow": "alpine",
    "mountains": "alpine",

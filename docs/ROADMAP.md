@@ -274,7 +274,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Trogtalseen und Karseen im Hochgebirge (D-G27)
     - [x] Verlandungszonen mit Schilfgürtel, Moore als Landschaft (D-G28)
     - [x] Verzweigte Täler statt gerader Diagonalrinnen an Hängen (D-G30)
-    - [ ] Große Ströme aus der regionalen Abflusskarte
+    - [x] Große Ströme aus dem Flussnetz der Planetenkarte (D-G47)
   - [ ] Naturmonumente und Ruinen je Biom/Raum
     - [x] Ruinen: Burgen, Kapellen, Mühlen, Wüstungen, Gräber, Menhire, Stollen, Hirtenhütten, Lager, Wegzeichen (D-G35)
     - [x] Orte eingebettet: Böschungen, Bewuchs bis an die Mauer, Schutt, Zuwege, Wüstungen an einer Gasse (D-G36)
@@ -287,7 +287,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Schelf, Steilküsten, Dünen, Watt, Schären, Strand je Gestein (D-G34)
     - [x] Neue Planetenkarte: mehr Land, Binnengebirge mit Vorland, Archipele, Karibik, Fjorde, hohe Klippen, neues Klima (D-G38, Wunsch des Nutzers)
     - [x] Portalschreine an Land: Verteilung, Urpaar, Partner, Kette der Steine, sechs Bauarten nach Klima (D-G39)
-    - [ ] Große Ströme, Flussdeltas und Trichtermündungen
+    - [x] Große Ströme, Flussdeltas und Trichtermündungen (D-G47)
     - [x] Start an der Küste: 13 km bis zum Meer (seit D-G38), Mittelgebirge und Seen in der Nähe (D-G29)
 - [ ] Klimabiome mit eigener Vegetation (Wunsch des Nutzers)
   - [x] Krummholz, Tundra, Firn (D-G22)
@@ -301,7 +301,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Kleinstellen: 166 Arten kleiner Flecken für alle Biome (D-G44)
     - [x] Norden und Hochgebirge: Talgletscher, Almen, Bergwald, Nordische Taiga, Frostmuster, eigene Kleinstellen (D-G45)
     - [x] Feuchte Subtropen (Lorbeerwald, Hochgrasland, Zypressensumpf) und Küstenregenwald mit eigenen Kleinstellen (D-G46)
-    - [ ] Ströme, Deltas, Mangroven, Salzwiesen, Moore, Auen, Ufer
+    - [x] Ströme, Deltas, Mangroven, Salzwiesen, Weichholzauen, Galeriewälder mit eigenen Kleinstellen (D-G47)
+    - [ ] Moortypen: Hochmoor, Niedermoor, Strangmoor, Quellmoor
     - [ ] Badlands, Mesa, Kältewüste, Vulkanland
     - [ ] Hanglagen (Catena) und seltene Mikrobiome für alle Biome
 - [ ] B Flussnetz über den Planeten, Fernfeld (Rendering)
@@ -487,6 +488,6 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Blaue Löcher an Karstküsten der gemäßigten Zone (Gesteinskarte von worldgen, D-U20)
 - [x] Schuttfächer an Canyonmündungen (D-U21)
 - [ ] Kaltwasserkorallen bevorzugt an Canyonwänden
-- [ ] Ideen: Mangroven an warmen Küsten (mit worldgen), Kelpwälder als eigener Charakter, Brackwasser in Flussmündungen
+- [ ] Ideen: Fische und Jungtiere zwischen den Mangrovenwurzeln (Mangroven: D-G47), Kelpwälder als eigener Charakter, Brackwasser in Flussmündungen
 - [ ] Andere Bereiche: Höhlen unter den blauen Löchern (caves), Licht im Schacht und Brandung an Riffkanten (rendering), Sandinseln
       auf Atollen (worldgen), Tiefseetiere und Rifffische (creatures), Packeis (weather)

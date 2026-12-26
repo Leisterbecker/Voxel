@@ -542,7 +542,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             const float breachDepth = breachDepth_ * styleAt(p).breach;
             bool ok = false;
             for (int k = recv[p], steps = 0; k >= 0 && steps < maxSteps; k = recv[k], ++steps) {
-                level -= fall;
+                level = std::max(level - fall, std::min(level, sea_)); // never cuts below the sea (D-G47)
                 // Runs downhill from here - but only outside every basin: a notch into a lower basin that keeps its
                 // water would just extend that lake along the notch, so it continues through it and over its rim.
                 if (h[k] < level && filled[k] - h[k] <= lakeMinDepth_) {

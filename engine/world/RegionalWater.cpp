@@ -193,7 +193,7 @@ std::shared_ptr<RegionalWater::Tile> RegionalWater::buildTile(i64 tx, i64 tz) co
             for (int k = recv[pit], steps = 0; k >= 0 && steps < 400; k = recv[k], ++steps) {
                 left = left || comp[k] != id;
                 if (left) {
-                    lv -= fall;
+                    lv = std::max(lv - fall, std::min(lv, sea_)); // across low coastal plains a notch ends at the sea, not below it (D-G47)
                     if (h[k] < lv || (filled[k] - h[k] > eps && comp[k] != id)) break;
                 }
                 if (h[k] > lv) {

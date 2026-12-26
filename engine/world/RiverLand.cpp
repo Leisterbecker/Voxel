@@ -41,7 +41,7 @@ int WorldGenerator::riverLandBiome(double x, double z, float h, float water, con
         const float brine = s->brine + 0.22f * vnoise(x, z, 520.0f * mpv, 0x3A55) + 0.08f * vnoise(x, z, 70.0f * mpv, 0x3A56);
         if (brine > 0.5f) return up < 1.35f + 0.35f * ragged ? p.marsh : -1; // the bars stay beach and dunes
         if (s->fan > 0.5f || brine > 0.25f) {
-            if (up < 0.72f + 0.28f * vnoise(x, z, 130.0f * mpv, 0x3A57)) return p.delta;
+            if (up < 0.95f + 0.3f * vnoise(x, z, 130.0f * mpv, 0x3A57)) return p.delta;
             return bank < 90.0f + 60.0f * ragged ? p.bank : floodplainBiome_;
         }
     }

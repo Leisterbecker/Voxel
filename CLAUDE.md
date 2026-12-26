@@ -217,6 +217,9 @@ assets/          JSON-Daten (siehe README)
   Biom. Szene `scenes/north.json`.
 * **Feuchte Subtropen, Küstenregenwald** (D-G46, `engine/world/SubtropicPlants.cpp`): Zonen `humid_subtropics` und `temperate_rainforest`; Biome `laurel_forest`,
   `subtropic_meadow`, `cypress_swamp`, `subtropic_shore`, `rainy_forest`; Bestände `laurel_*`, `rainy_*` (auch für Mikrobiome). Szene `scenes/subtropics.json`.
+* **Große Ströme** (D-G47): Flussnetz des Planeten `PlanetRivers.cpp` (`planet.rivers`), Gelände `GreatRivers.cpp` (`worldgen.json` → `greatRivers`: Aue, Mäander, Inseln,
+  Delta, Trichter; wird je Strom beim ersten Zugriff ausgearbeitet, steckt in `landforms()`), Biome am Ufer `RiverLand.cpp` (`special`: `tidal_marsh`, `delta`, `river_bank`,
+  `river_bar`; Klimavarianten über `planet.biomes.zones`), Pflanzen `RiverPlants.cpp`. Karte und Liste aller Ströme in Sekunden: `docs/history/worldgen/tools/rivermap.cpp`. Szene `scenes/rivers.json`.
 * **Kleinstellen** (D-G44, `engine/world/Spots.cpp`, `biomes.json` → `spots`): kleine Flecken (Radius 1–30 m) in jedem Biom mit eigenem Boden, Pflanzen, Mulde/
   Kuppe/Tümpel, Einzelstücken; eine je Zelle dreier Raster, Art nach Biom und Standort der Mitte. Liegen über `compose()` (`applySpots`), Orte und Höhlen sehen
   sie nicht. Pflanzen in `WildPlants.cpp`; `inspect` nennt die Stelle, `tools/outview.cpp` sucht (`k`) und zählt (`c`). Szene `scenes/spots.json`. Neue Biome

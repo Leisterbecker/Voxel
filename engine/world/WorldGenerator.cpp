@@ -1314,7 +1314,9 @@ float WorldGenerator::kettles(double x, double z) const {
     const float depth = landBlend(m, [](const LandFx& f) { return f.kettles; });
     if (depth <= 0.0f) return 0.0f;
     const float u = std::min((-t - n) / 0.25f, 1.0f);
-    return -depth * u * u * (3.0f - 2.0f * u);
+    float keep = 1.0f; // the great rivers have filled the hollows of their plains (D-G47)
+    if (GreatRivers::Site s; greatRiverAt(x, z, seaLevel_, s)) keep = 1.0f - std::max(s.plain, s.fan);
+    return -depth * u * u * (3.0f - 2.0f * u) * keep;
 }
 
 float WorldGenerator::vegetationFactor(const SurfaceBiome::Vegetation& v, double x, double z) const {
@@ -1345,11 +1347,15 @@ int WorldGenerator::patchBiome(int biome, double x, double z, const LandMix& lan
 float WorldGenerator::terrainAt(double x, double z) const {
     float m;
     const Raw r = sampleRaw(x, z, false);
-    float h = landforms(x, z, mesaHeight(x, z, baseHeight(r, m)), r) + kettles(x, z) + chasms_.lift(x, z);
+    float h = landforms(x, z, mesaHeight(x, z, baseHeight(r, m)), r);
+    GreatRivers::Site great;
+    const bool nearGreat = lastGreatRiver(x, z, great);
+    h += kettles(x, z) + chasms_.lift(x, z);
     h += relief(x, z, h) * (dunes_.enabled ? 1.0f - duneSea(r, x, z) : 1.0f);
     if (!hydro_->enabled()) return h;
     const Hydrology::Sample hs = hydro_->sample(x, z, h);
-    return hs.water > -1e29f || hs.river > 0.0f ? hs.height : hs.height + crags(x, z, hs.height, r.rock, hs.waterDist) + dunesAt(r, x, z, hs.waterDist);
+    if (hs.water > -1e29f || hs.river > 0.0f) return hs.height;
+    return hs.height + crags(x, z, hs.height, r.rock, hs.waterDist) + dunesAt(r, x, z, hs.waterDist) * (nearGreat ? 1.0f - great.plain : 1.0f);
 }
 
 WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double z, bool applySettlements) const {
@@ -1379,7 +1385,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         Composed c;
         if (water <= -1e29f && river <= 0.0f) { // sinkholes and rock cities on dry ground (D-G33)
             c.crag = crags(x, z, h, r.rock, hs.waterDist);
-            const float sand = dunesAt(r, x, z, hs.waterDist); // dune seas (D-G43)
+            const float sand = dunesAt(r, x, z, hs.waterDist) * (nearGreat ? 1.0f - great.plain : 1.0f); // dune seas (D-G43), washed away on river plains (D-G47)
             h += c.crag + sand, lift += c.crag + sand;
         }
         c.flow = hs.flow;

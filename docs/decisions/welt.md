@@ -1092,3 +1092,24 @@ Daten in `worldgen.json` → `shrines`):
 - Die Lage der Eiskeilpolygone und Steinringe (D-G45) hängt jetzt am Namen statt an der Nummer des Bioms, damit weitere Biome sie nicht verschieben (einmalige Änderung).
 - Welt um den Start und Welt ohne Planetenkarte bitgleich. Szene `scenes/subtropics.json`.
 - Offen: eigene Tiere (Kreaturen), Fluss- und Mündungslandschaften der Subtropen, Mangroven.
+
+## D-G47 – Große Ströme, Deltas, Mangroven, Salzwiesen
+- **Flussnetz** (`engine/world/PlanetRivers.cpp`, `planet.rivers.minDischarge`): Der ganze Planet wird einmal entwässert (2-km-Zellen, Abfluss aus Niederschlag
+  minus Verdunstung). Ströme ab 100 m³/s, der größte rund 4900 m³/s und gut 970 km lang. Bäche und kleine Flüsse macht weiter `Hydrology`.
+- **Gelände** (`engine/world/GreatRivers.cpp`, `worldgen.json` → `greatRivers`): Ein Strom wird erst ausgearbeitet, wenn jemand in seine Nähe kommt, und danach nur
+  gelesen; das Ergebnis hängt nicht davon ab, wer zuerst fragt. Der Wasserspiegel fällt immer nur. Die Aue ist breit im Tiefland, eng als Durchbruchstal im
+  Bergland, mit Prallhängen, Terrassen und Uferwällen. Das Bett mäandriert (Sinus-erzeugte Kurve), hat Sandbänke innen, Steilufer außen, Inseln, Altarme,
+  bei starkem Gefälle viele Rinnen zwischen Kiesbänken. Breite 50 bis über 1000 m.
+- **Mündungen**: rund zwei Drittel an seichten Küsten als Delta (Arme, Priele, Lagunen, Strandwälle), die anderen als Trichter, der sich zum Meer weitet.
+- **Ein Weg für alle Abfragen**: Das Tal steckt in `landforms()`, also in Chunks, Karte, Fernsicht und Regionalkarte gleich. Für beide Hydrologien sind die
+  Rinnen Auslässe wie große Seen (`RiverLevelFn`), Seitenbäche münden darin.
+- **Lebensräume** (`RiverLand.cpp`, `riverLand`): Flussbank, Weichholzaue, Schilfdelta, Salzwiese; die Klimazonen tauschen sie gegen Mangrove, Papyrussumpf,
+  Galeriewald und Überschwemmungswald (`varzea`). Salzwiesen und Mangroven auch ohne Strom an geschützten Küsten mit Watt (`marshShare`).
+- **Pflanzen** (`RiverPlants.cpp`): Mangrove auf Stelzwurzeln, Atemwurzeln, Nipapalme, Papyrus, Riesenseerose; dazu Schwarzpappel, alte Weide, Tamariske,
+  Maulbeerfeige, Strandflieder, Strandaster, Schlickgras, angeschwemmte Bäume.
+- **36 eigene Kleinstellen** (D-G44), jedes neue Biom hat mindestens fünf eigene und viele vorhandene.
+- **Unter Wasser**: Sand- und Schluffbett statt Bachkies (`sandyRiver`, `greatRivers` in `underwater.json`), trübes Wasser, vor Mündungen Schlick und keine
+  Korallen (`sea.riverMouth`). Bis zu 40 Meerescharaktere (vorher 15).
+- Durchbrüche der Entwässerung enden am Meeresspiegel statt darunter; Toteislöcher liegen nicht in den Auen der Ströme.
+- Welt um den Start (ohne Kleinstellen) und Welt ohne Planetenkarte bitgleich. Nächste Mündung: ein Delta 24 km südlich vom Start. Szene `scenes/rivers.json`.
+- Offen: Moortypen, Gezeiten, Schiffe und Fähren, Tiere der Flüsse (Kreaturen), Strömung zieht den Spieler (player).

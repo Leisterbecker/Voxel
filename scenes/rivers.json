@@ -1,0 +1,12 @@
+{
+  "//": "Grosse Stroeme, Deltas, Mangroven, Salzwiesen (D-G47).",
+  "size": [960, 540],
+  "defaults": {"hour": 10, "debugView": 0},
+  "shots": [
+    {"name": "strom", "pos": [1284000.0, 70.0, 220000.0], "look": [200, -15]},
+    {"name": "salzwiese", "pos": [5150.0, 3.7, 23990.0], "look": [60, -5]},
+    {"name": "mangroven", "pos": [540950.0, 3.3, 1068950.0], "look": [40, -2]},
+    {"name": "weichholzaue", "pos": [89600.0, 35.5, 65300.0], "look": [0, -15]},
+    {"name": "galeriewald", "pos": [98300.0, 17.4, 652000.0], "look": [250, -5]}
+  ]
+}
