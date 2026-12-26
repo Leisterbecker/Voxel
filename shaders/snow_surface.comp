@@ -13,6 +13,7 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 #include "common.glsl"
 #include "trace.glsl"
 #include "snow.glsl"
+#include "seaice.glsl"
 
 shared float topOf[64];
 
@@ -37,7 +38,14 @@ float traceGround(ivec2 cell) {
     if (!h.hit || h.mat == 0u) return SNOW_NONE;
     float top = start - h.t + float(U.origin.y);
     uint flags = materialFlags(h.mat);
-    // Water holds no snow unless its ice carries (D-W25).
+    // Water holds no snow unless its ice carries (D-W25); on the sea it lies on the floes (D-W45).
+    if ((flags & MAT_LIQUID) != 0u && (flags & MAT_FLOWS) != 0u && isSea(top * U.camPos.w)) {
+        if (!seaIceNear()) return SNOW_NONE;
+        vec2 relM = xz * U.camPos.w;
+        if (seaIceAt(relM) < U.seaIce.w) return SNOW_NONE;
+        SeaFloe f = seaFloe(cell, seaOpenAt(relM));
+        return f.edge > 0.06 || (f.edge > f.seam - 0.01 && (f.side & 0x400u) != 0u) ? top : SNOW_NONE; // some cracks have drifted over
+    }
     if ((flags & MAT_LIQUID) != 0u && (A.frostRange.w == 0.0 || waterIce(top * U.camPos.w, flags) < A.frostRange.z)) return SNOW_NONE;
     return top;
 }

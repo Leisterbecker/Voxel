@@ -5,6 +5,7 @@
 #include "core/Types.hpp"
 #include "world/Materials.hpp"
 #include "world/Phenology.hpp"
+#include "world/SeaIce.hpp"
 
 #include <algorithm>
 
@@ -18,6 +19,8 @@ struct FrostProfile {
     float base = 0.0f, step = 150.0f; // altitude (m) of band 0 and between bands
     // Flowing water freezes later and thinner; ice carries a person from `carry` m on.
     float flowShare = 0.6f, flowDelay = 0.08f, carry = 0.06f;
+    SeaIceField sea;       // the sea freezes on its own terms (D-W45)
+    float seaHere = 0.0f;  // m of ice on the sea around the observer, averaged over floes and open water
 
     void fill(float iceMeters, float frostAmount, float icicleAmount) {
         std::fill(std::begin(ice), std::end(ice), iceMeters);
@@ -33,6 +36,7 @@ struct FrostProfile {
     // Ice (m) on water of a material (MaterialDef flags) at an altitude; 0 for warm water (springs, caves) and lava.
     float iceOn(u32 flags, float altitude) const {
         if ((flags & (MAT_FREEZES | MAT_FLOWS)) == 0) return 0.0f;
+        if ((flags & MAT_FLOWS) != 0 && sea.isSea(altitude)) return seaHere;
         const float still = at(ice, altitude);
         return (flags & MAT_FLOWS) != 0 ? flowing(still) : still;
     }

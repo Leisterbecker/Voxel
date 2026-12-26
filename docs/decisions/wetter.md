@@ -854,3 +854,20 @@ Auftrag des Nutzers: Wetter soll den Spieler wirklich gefährden. Plan und Aufte
 - **Grenzen**: Feuerstellen wärmen noch nicht (es gibt keine brennenden), Kleidung ist immer dieselbe, Höhlen im Frostklima sind nicht kälter als das Jahresmittel.
 - **Geprüft**: 26 Lagen gerechnet (Tabelle im Plan); im Spiel (lavapipe, `player.mode survival`) Dorf bei Sonne, Regen und Frost, Fichtenwald, Mooshöhle, Lavagürtel,
   Bachschwinde, Meer, Lava in der Nähe. Kosten 0,1 ms je Bild auf der CPU, höchstens 0,5 ms (Strahlen alle zwölf Bilder). Kein Bildvergleich nötig, das Bild ändert sich nicht.
+
+## D-W45 – Meereis: das Meer friert zu und bricht wieder auf
+Auftrag des Nutzers, Wunsch von underwater (D-U12). Bisher galt das Meer als Fluss und fror mit ihm.
+- **Eigener Zustand** (`engine/world/SeaIce.*`, `weather.json` → `seaIce`): Salzwasser gefriert bei −1,8 °C, und das Meer gibt seine Sommerwärme nur
+  langsam ab. Es friert deshalb Wochen nach den Seen und nur bei langem, kaltem Winter. Das Jahr zählt wie ein echtes (365 Tage), nach einem Zeitsprung
+  rechnet das Modell erst drei Jahre Jahreszeiten, dann die letzten Tage mit ihrem Wetter. Die Küste am Start bleibt offen; 40 km nördlich gibt es Ende
+  des Winters bis 45 cm, 200 km nördlich fast 1 m und zwei eisfreie Monate, ab ≈ 235 km bleibt es das ganze Jahr.
+- **Eisrand**: Aus dem Klima 15 km in jeder Richtung folgt, wie sich Dicke und Öffnung über die Karte ändern. So liegt der Rand an einem Ort, statt mit
+  dem Spieler zu wandern, und nichts springt, wenn das Klima neu gelesen wird.
+- **Ablauf**: Ein Film beruhigt die Wellen, dann Pfannkucheneis, ab 10 cm eine geschlossene Decke mit Pressrücken und zugefrorenen Rinnen. Im Frühjahr öffnen
+  sich die Nähte, Schollen bleiben übrig und schwinden; Schmelzwasser steht auf ihnen. Sturm reißt Rinnen auf.
+- **Schollen sind eine reine Funktion der Voxelspalte**, auf CPU (`SeaIceField::floeEdge`) und GPU (`shaders/seaice.glsl`) gleich: Man steht genau auf dem, was
+  man sieht. Sie treiben nicht. Meer ist fließendes Wasser auf Meereshöhe, Flussmündungen gehören dazu.
+- **Aufs Eis**: Wer zwischen den Schollen schwimmt, zieht sich mit der Sprungtaste hoch (`CharacterController`); das gilt auch für Löcher im See.
+- **Bild**: Schnee liegt als Höhenfeld auf den Schollen, Wellen und Schaum enden am Eis, von unten Tageslicht durch die Rinnen und Eisalgen. In der Fernsicht
+  sind Meer und zugefrorene Seen jetzt ebenfalls weiß. Der Shader liest das Muster nur einmal je Bildpunkt (`readSea`).
+- `weather.seaIce` (m) und `weather.seaIceOpen` (0–1) stellen es von Hand, `--weather-test` druckt Wassertemperatur und Eis.

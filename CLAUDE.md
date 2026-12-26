@@ -392,6 +392,10 @@ assets/          JSON-Daten (siehe README)
 * Wetter am Körper (D-W44, `engine/world/BodyClimate.*`, `game/BodyWeather.cpp`, `weather.json` → `body`): Wärmebilanz und Nässe des Spielers aus Luft, Wind, Regen,
   Sonne, Wasser, Lava und Schutz am Ort; misst nur im Überleben, die Folgen baut player (Plan `docs/ideas/ueberleben.md`). `body [reset | wet <0..1>]`,
   `body.climate|speed`. Test: `set player.mode survival`, `weather rain`, `waitframes 60`, `body`.
+* Meereis (D-W45, `engine/world/SeaIce.*`, `shaders/seaice.glsl`, `weather.json` → `seaIce`): eigener Zustand neben dem Eis der Seen, Eisrand aus dem Klima
+  ringsum; Schollen sind eine Funktion der Voxelspalte, gleich auf CPU und GPU (`SeaIceField::floeEdge` = `seaFloe`). Meer = `water_flow` auf Meereshöhe
+  (`isSea`). Shader lesen es einmal je Bildpunkt mit `readSea`. Test: `--pos 25850,8,-198570 --look 300,-12`, `weather.seaIce 0.6`,
+  `weather.seaIceOpen 0.35`, `weather.temperature -8`; Szene `scenes/sea_ice.json`.
 * Interaktion (D-W8): Körper am Boden (`CharacterBody`) drücken Pflanzen weg; Karte `interaction.comp` (Binding 26),
   Leser `interactionAt(worldM)` → xy Auslenkung (m), z niedergetreten; in Debug-Ansicht 8 grün/weiß.
 * Wettersimulation (D-W9, `engine/world/WeatherSim.*`, `weather.json` → `simulation`): Jahreszeiten, Wetterlagen,

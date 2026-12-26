@@ -89,6 +89,9 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     vec4 waveInfo;       // wind on open water (D-W40, waves.glsl): xy: point (0, 0) of the fetch map relative to the render origin (m), z: points per m, w: strength (0 = calm)
     vec4 waveLook;       // x: strength of the foam, yz: wind of the first and of the most whitecaps (m/s)
     uvec4 waveFetch[256]; // 64 x 64 points, one byte each (Waves::packed)
+    vec4 seaIce;         // ice on the sea (D-W45, seaice.glsl): x: thickness (m) at the render origin (< 0: none yet), yz: change per m, w: carries from (m)
+    vec4 seaIceOpen;     // x: open water between the floes 0..1 there, yz: change per m, w: size of the floes (voxels)
+    vec4 seaIceLook;     // x: sea level (m), y: 1 = any ice in sight, z: melt ponds 0..1
 } U;
 
 layout(std430, set = 0, binding = 2) readonly buffer GridBuffer { uint gridSlots[]; };

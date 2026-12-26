@@ -1,0 +1,108 @@
+{
+  "//": "Meereis (D-W45) an der Küste 200 km nördlich des Starts: vom Pfannkucheneis bis zu den letzten Schollen, dazu von oben und von unten.",
+  "size": [960, 540],
+  "defaults": {
+    "hour": 12.5,
+    "debugView": 0
+  },
+  "shots": [
+    {
+      "name": "pfannkucheneis",
+      "pos": [25850, 8, -198570],
+      "look": [300, -14],
+      "commands": [
+        "set weather.seaIce 0.05",
+        "set weather.seaIceOpen 0",
+        "set weather.snowDepth 0",
+        "set weather.snowCover 0",
+        "set weather.temperature -10",
+        "set weather.windSpeed 5",
+        "waitframes 40"
+      ]
+    },
+    {
+      "name": "decke",
+      "pos": [25850, 8, -198570],
+      "look": [300, -10],
+      "commands": [
+        "set weather.seaIce 0.4",
+        "set weather.seaIceOpen 0",
+        "set weather.snowDepth 0",
+        "set weather.snowCover 0",
+        "set weather.temperature -10",
+        "set weather.windSpeed 5",
+        "waitframes 40"
+      ]
+    },
+    {
+      "name": "winter",
+      "pos": [25850, 8, -198570],
+      "look": [300, -10],
+      "commands": [
+        "set weather.seaIce 0.8",
+        "set weather.seaIceOpen 0.06",
+        "set weather.snowDepth 0.12",
+        "set weather.snowCover 1",
+        "set weather.temperature -10",
+        "set weather.windSpeed 5",
+        "waitframes 40"
+      ]
+    },
+    {
+      "name": "aufbruch",
+      "pos": [25850, 8, -198570],
+      "look": [300, -12],
+      "commands": [
+        "set weather.seaIce 0.6",
+        "set weather.seaIceOpen 0.35",
+        "set weather.snowDepth 0.06",
+        "set weather.snowCover 1",
+        "set weather.temperature 2",
+        "set weather.windSpeed 5",
+        "waitframes 40"
+      ]
+    },
+    {
+      "name": "letzte_schollen",
+      "pos": [25850, 8, -198570],
+      "look": [300, -12],
+      "commands": [
+        "set weather.seaIce 0.3",
+        "set weather.seaIceOpen 0.6",
+        "set weather.snowDepth 0",
+        "set weather.snowCover 0",
+        "set weather.temperature 4",
+        "set weather.windSpeed 5",
+        "waitframes 40"
+      ]
+    },
+    {
+      "name": "von_oben",
+      "pos": [25850, 90, -198570],
+      "look": [45, -12],
+      "commands": [
+        "set weather.seaIce 0.6",
+        "set weather.seaIceOpen 0.35",
+        "set weather.snowDepth 0.06",
+        "set weather.snowCover 1",
+        "set weather.temperature 2",
+        "set weather.windSpeed 5",
+        "waitframes 40"
+      ]
+    },
+    {
+      "name": "unter_dem_eis",
+      "pos": [25850, -4, -198570],
+      "look": [30, 30],
+      "commands": [
+        "set weather.seaIce 0.5",
+        "set weather.seaIceOpen 0.3",
+        "set weather.snowDepth 0",
+        "set weather.snowCover 0",
+        "set weather.temperature 2",
+        "set weather.windSpeed 5",
+        "waitframes 40"
+      ]
+    }
+  ]
+}

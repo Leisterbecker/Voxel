@@ -3,6 +3,8 @@
 // Clear water as a medium (D-R19): absorption and scattering per meter (U.waterAbsorb / U.waterScatter, from
 // underwater.json by place). Daylight fades with depth, sight fades with distance, red goes first.
 
+#include "seaice.glsl"
+
 const float WATER_IOR = 1.33;
 const float WATER_SHAFT_RANGE = 24.0; // m, sunlight in the water with shadows (volumetric.comp)
 float gWaterDay = -1.0;  // daylight on the water being looked through, < 0: as at the camera (U.water.z)
@@ -110,7 +112,10 @@ float waterBeams(vec2 p, float depth) {
 float waterCaustics(vec3 pos, float depth, float footprint) {
     float strength = U.waterAbsorb.w * exp(-0.35 * U.waterScatter.g * depth) * (1.0 - smoothstep(0.05, 0.22, footprint)) *
                      smoothstep(0.02, 0.35, depth) * smoothstep(0.05, 0.3, U.sunDir.y);
-    if (strength <= 0.01 || waterIce((pos.y + float(U.origin.y)) * U.camPos.w + depth, MAT_FREEZES) > 0.0) return 1.0;
+    float surface = (pos.y + float(U.origin.y)) * U.camPos.w + depth;
+    if (isSea(surface)) strength *= 1.0 - seaCover(pos.xz * U.camPos.w);
+    else if (waterIce(surface, MAT_FREEZES) > 0.0) return 1.0;
+    if (strength <= 0.01) return 1.0;
     vec3 sun = refract(-U.sunDir.xyz, vec3(0.0, 1.0, 0.0), 1.0 / WATER_IOR);
     float t = U.swayTime.x;
     vec2 p = waterPlane(pos.xz) + sun.xz / sun.y * depth; // where the light came in

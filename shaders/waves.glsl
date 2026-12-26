@@ -3,6 +3,8 @@
 // fetch (engine/world/Waves.*, U.waveFetch). Any pass that mirrors something in water calls waterFace with the same
 // arguments and gets the same surface. Needs water.glsl (waterPlane).
 
+#include "seaice.glsl"
+
 struct WaterFace {
     vec3 n;      // normal of the waves a pixel resolves
     float rough; // variance of the slopes finer than that
@@ -55,6 +57,12 @@ WaterFace waterFace(vec3 p, vec3 rd, vec3 n, float footprint) {
     // Variance of the slope of all waves together (Cox and Munk), less where the water is sheltered.
     float shelter = 1.0 - exp(-fetch / 45.0);
     float variance = 0.0045 * speed * smoothstep(0.6, 3.5, speed) * mix(0.1, 1.0, shelter) * U.waveInfo.w * U.waveInfo.w;
+    float free = 1.0; // ice on the sea damps them, a film of it already (D-W45)
+    if (seaIceNear() && isSea((p.y + float(U.origin.y)) * U.camPos.w)) {
+        float o = seaOpenAt(relM);
+        free = mix(1.0, 0.7 * o * o, smoothstep(0.0, 0.02, seaIceAt(relM)));
+        variance *= free * free;
+    }
     float seen = footprint / sqrt(max(-rd.y, 0.03)); // a pixel covers more of the surface at a flat angle
     vec2 q = waterPlane(p.xz);
     float t = U.swayTime.x;
@@ -83,7 +91,7 @@ WaterFace waterFace(vec3 p, vec3 rd, vec3 n, float footprint) {
     }
     w.rough = rest;
     // Whitecaps break on the crests of waves with enough room, in strong wind foam lies in streaks along it.
-    float storm = smoothstep(U.waveLook.y, U.waveLook.z, speed) * smoothstep(1.0, 3.5, longest) * U.waveLook.x;
+    float storm = smoothstep(U.waveLook.y, U.waveLook.z, speed) * smoothstep(1.0, 3.5, longest) * U.waveLook.x * smoothstep(0.3, 1.0, free);
     if (storm > 0.0) {
         float mean = 0.055 * storm * storm + 0.003 * storm;
         float fine = 1.0 - smoothstep(0.25, 0.8, seen);

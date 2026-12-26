@@ -88,7 +88,7 @@ public:
     // collision test (solid voxels, with `ice` also ice), `isIce` tells whether a voxel is such a surface.
     void setFrost(const FrostProfile& f) {
         frost_ = f;
-        hasIce_ = std::any_of(std::begin(f.ice), std::end(f.ice), [&](float v) { return v >= f.carry; });
+        hasIce_ = std::any_of(std::begin(f.ice), std::end(f.ice), [&](float v) { return v >= f.carry; }) || f.sea.any(3000.0);
     }
     // Ice (m) on water of a material at a height (level-0 voxels), also where it does not carry yet.
     float iceThickness(MaterialId m, double y) const {
