@@ -118,10 +118,17 @@ void main() {
         col = applySandStorm(col, cameraRay(vec2(px), size), albedo.w >= 0.0 ? distM : 1e9, grain, dusty, dustAt);
         distM = mix(distM, min(distM, dustAt), dusty);
         col = applyAerial(col, cameraRay(vec2(px), size), volumetric ? min(A.volume.y, distM) : 0.0, distM, grain);
-        bool clear = albedo.w < 0.0 && dusty < 0.5 && hidden < 0.3; // nothing between the eye and the sky
-        // Rain shafts under distant showers (D-W15, weather): the sky looks through them up to the cloud base.
-        col = applyRainShafts(col, cameraRay(vec2(px), size), clear ? 1e9 : distM, px);
-        col = applyRainbow(col, cameraRay(vec2(px), size), clear ? 1e9 : distM, px); // D-W28
+        // Rain shafts under distant showers (D-W15, weather) and the rainbow in them (D-W28): the sky looks through them up
+        // to the cloud base; what hides behind a funnel or a wall of dust only up to there.
+        vec3 ray = cameraRay(vec2(px), size), open = col;
+        float veil = albedo.w >= 0.0 ? distM : 1e9, cover = max(hidden, dusty);
+        if (cover < 0.99) open = applyRainbow(applyRainShafts(col, ray, veil, px), ray, veil, px);
+        if (cover > 0.01) {
+            float near = min(veil, hidden > dusty ? funnelAt : dustAt);
+            vec3 front = applyRainbow(applyRainShafts(col, ray, near, px), ray, near, px);
+            open = mix(open, front, cover);
+        }
+        col = open;
         if (volumetric) {
             vec4 v = upsampleVolume(px, size, albedo.w >= 0.0 ? distM : 1e9);
             col = col * v.a + v.rgb;
