@@ -337,7 +337,11 @@ bool World::isSolid(i64vec3 p) const { return materials_.isSolid(voxel(p)); }
 
 bool World::isIce(i64vec3 p, MaterialId m) const {
     const u32 f = materials_.flags(m);
-    if (!hasIce_ || !frost_.carries(f, static_cast<float>(static_cast<double>(p.y) * generator_.voxelSize()))) return false;
+    if (!hasIce_) return false;
+    const double vs = generator_.voxelSize(), altitude = static_cast<double>(p.y) * vs;
+    if ((f & (MAT_FLOWS | MAT_FALL)) == MAT_FLOWS && frost_.sea.isSea(altitude)) { // floes (D-W45)
+        if (!frost_.sea.carries({p.x, p.z}, vs)) return false;
+    } else if (!frost_.carries(f, static_cast<float>(altitude))) return false;
     if ((f & MAT_FALL) != 0) return true; // a frozen waterfall is ice all through
     const u32 above = materials_.flags(voxel(p + i64vec3(0, 1, 0)));
     return (above & (MAT_FREEZES | MAT_FLOWS | MAT_LIQUID)) == 0;

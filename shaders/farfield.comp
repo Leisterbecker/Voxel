@@ -60,7 +60,16 @@ vec3 farShade(FarHit h, vec3 start, vec3 rd, float before, ivec2 size, out float
         lake = fr * (1.0 - face.foam);
         // The water of the place around the viewer, as raymarch.comp shows it without a bottom.
         col = waterFog(vec3(0.0), 0.0, refract(rd, vec3(0.0, 1.0, 0.0), 1.0 / WATER_IOR), 200.0) * (1.0 - fr) + skyColor(r, 0.0) * fr;
-        col = mix(col, waterFoamLight(cloudShadow(worldM)), face.foam);
+        float clear = cloudShadow(worldM);
+        col = mix(col, waterFoamLight(clear), face.foam);
+        // Ice (D-W45): the sea by its floes, lakes where they carry.
+        float cover = isSea(worldM.y) ? seaCover(rel.xz) : smoothstep(0.5, 1.0, waterIce(worldM.y, MAT_FREEZES) / A.frostRange.z);
+        if (cover > 0.0) {
+            vec3 sheet = mix(vec3(0.5, 0.6, 0.65), vec3(0.72, 0.78, 0.82), valueNoise2(worldM.xz / 47.0) * 0.6 + valueNoise2(worldM.xz / 330.0) * 0.4);
+            if ((U.flags.x & FEATURE_WEATHER) != 0u) sheet = mix(sheet, A.snowSurface.rgb, clamp(A.weather.w * 1.2 - 0.1, 0.0, 0.95));
+            col = mix(col, sheet * (sky * U.sunColor.w * U.lighting.y + U.sunColor.rgb * U.sunDir.w * max(U.sunDir.y, 0.0) * clear), cover);
+            lake *= 1.0 - cover;
+        }
     } else {
         // Structure finer than the samples, as far as the picture resolves it.
         float fine = smoothstep(60.0, 15.0, cell), trees = smoothstep(7.0, 3.0, cell);
@@ -148,11 +157,15 @@ void main() {
         n = fallChurnNormal(pos.xyz, n);
         WaterFace face = WaterFace(n, 0.0, 0.0);
         vec3 waterM = (pos.xyz + vec3(U.origin.xyz)) * vs;
-        if (waterIce(waterM.y, MAT_FREEZES) <= 0.0) face = waterFace(pos.xyz, rd, n, before * 2.0 * U.camForward.w / float(size.y)); // waves (D-W40)
+        if (isSea(waterM.y) || waterIce(waterM.y, MAT_FREEZES) <= 0.0) face = waterFace(pos.xyz, rd, n, before * 2.0 * U.camForward.w / float(size.y)); // waves (D-W40)
         n = face.n;
         vec3 r = waterMirror(rd, face);
         if (r.y <= 1e-4) return;
         float clear = U.farInfo.z * (1.0 - face.foam);
+        if (isSea(waterM.y)) { // D-W45
+            readSea(pos.xyz);
+            clear *= 1.0 - seaDull(waterFresnel(rd, face));
+        }
         share = vec3((waterFresnel(rd, face) + (face.rough > 0.0 ? 0.0 : rainRippleSheen(n))) * clear);
         skyThere = skyColor(r, 0.0) * share + U.sunColor.rgb * waterGlint(rd, face) * U.sunDir.w * (face.rough > 0.0 ? cloudShadow(waterM) : 1.0) * clear + waterStars(rd, face) * clear;
         if (face.rough > 0.0) { // facets finer than a pixel blur the image: one of them per frame, averaged by taa.comp
