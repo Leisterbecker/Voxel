@@ -21,7 +21,7 @@ namespace {
 constexpr float PI = std::numbers::pi_v<float>;
 constexpr float RAY = 72.0f;    // how far from the origin the sheet is followed through the open
 constexpr float STEP = 4.0f;    // along the rays
-constexpr float STAIN = 22.0f;  // coloured rock beside the sheet
+constexpr float STAIN = 16.0f;  // coloured rock beside the sheet
 constexpr float EMBED = 3.0f;   // pieces start this deep in the rock
 constexpr float ROOMY = 11.0f;  // least mean free distance around a deposit in a cave
 constexpr int OPEN = 1;
@@ -364,7 +364,7 @@ void WorldGenerator::buildOre(i64vec3 cell, bool outcrop, OreDeposit& out) const
             if (open(i * around.size() + q)) sum += around[q];
         d.pieces[i].normal = glm::length(sum) > 0.5f ? glm::normalize(sum) : glm::normalize(-d.pieces[i].at);
     }
-    d.reach = d.radius + 14.0f;
+    d.reach = d.radius + 14.0f, d.rest = d.bend(vec3(0.0f));
     d.lo = d.origin - dvec3(d.reach), d.hi = d.origin + dvec3(d.reach);
     out = std::move(d);
 }
@@ -433,30 +433,43 @@ void WorldGenerator::drawOres(MaterialId* ws, int level, i64vec3 origin) const {
         const OreKind& k = ores_.kinds[static_cast<size_t>(d.kind)];
         const vec3 base(dvec3(origin) - d.origin);
         const float middle = 0.5f * static_cast<float>(d.sheets - 1), side = middle * k.gap + STAIN;
-        // The sheets in the rock.
-        for (int z = 0; z < N; ++z)
-            for (int y = 0; y < N; ++y)
-                for (int x = 0; x < N; ++x) {
+        // The sheets in the rock, if they reach this chunk.
+        const vec3 middleOf = base + 0.5f * size, outside = glm::max(glm::abs(middleOf) - 0.5f * size, vec3(0.0f));
+        const float slab = 0.5f * size * (std::abs(d.n.x) + std::abs(d.n.y) + std::abs(d.n.z));
+        const float bends = 3.0f + std::abs(d.rest), sheet = std::max(1.35f * d.thick, 0.5f * w);
+        const bool here = glm::length(outside) < d.radius && std::abs(glm::dot(middleOf, d.n)) < side + bends + slab;
+        for (int z = 0; here && z < N; ++z)
+            for (int y = 0; y < N; ++y) {
+                // Along x the sphere leaves one stretch.
+                const vec2 q(base.y + (static_cast<float>(y) + 0.5f) * w, base.z + (static_cast<float>(z) + 0.5f) * w);
+                const float left = d.radius * d.radius - glm::dot(q, q);
+                if (left <= 0.0f) continue;
+                const float half2 = std::sqrt(left);
+                const int x0 = std::max(static_cast<int>(std::floor((-half2 - base.x) / w - 0.5f)), 0), x1 = std::min(static_cast<int>(std::ceil((half2 - base.x) / w - 0.5f)), N - 1);
+                for (int x = x0; x <= x1; ++x) {
                     MaterialId& v = ws[voxelIndex(x, y, z)];
-                    if (v == AIR || mats_.isLiquid(v) || mats_.isPlant(v)) continue;
-                    const vec3 p = base + (vec3(x, y, z) + 0.5f) * w;
-                    const float r = glm::length(p), across = glm::dot(p, d.n);
-                    if (r > d.radius || std::abs(across) > side + 4.0f) continue;
-                    const float h = across + d.bend(p) - d.bend(vec3(0.0f));
-                    const float s = std::clamp(std::round(h / k.gap + middle), 0.0f, 2.0f * middle), off = std::abs(h - (s - middle) * k.gap);
-                    const float edge = 1.0f - r / d.radius; // thins out towards the rim
-                    const float half = std::max(d.thick * std::clamp(3.0f * edge, 0.0f, 1.0f) * (0.85f + 0.5f * valueNoise3(p * 0.09f, d.seed + 3)), edge > 0.12f ? 0.5f * w : 0.0f);
+                    if (v == AIR) continue;
+                    const vec3 p(base.x + (static_cast<float>(x) + 0.5f) * w, q.x, q.y);
+                    const float across = glm::dot(p, d.n), r2 = glm::dot(p, p);
+                    if (std::abs(across) > side + bends || r2 > d.radius * d.radius || mats_.isLiquid(v) || mats_.isPlant(v)) continue;
+                    const float edge = 1.0f - std::sqrt(r2) / d.radius; // thins out towards the rim
+                    auto offset = [&](float h) { return std::abs(h - (std::clamp(std::round(h / k.gap + middle), 0.0f, 2.0f * middle) - middle) * k.gap); };
                     const float roll = hashToFloat(cellHash(p, d.seed));
-                    if (off < half) {
-                        const float grain = 0.5f + 0.5f * valueNoise3(p * (k.form == OreKind::Form::Ledge ? 0.12f : 0.32f), d.seed + 4);
-                        if (grain * 0.8f + roll * 0.2f > k.share) v = k.gangue;
-                        else if (k.form == OreKind::Form::Ledge) v = std::fmod(std::abs(h) + 0.3f, 3.0f) < 1.0f ? k.second : k.ore;
-                        else v = roll < 0.35f ? k.second : k.ore;
-                    } else if (k.stainShare > 0.0f && off < STAIN) {
-                        const float n = 0.5f + 0.5f * valueNoise3(p * vec3(0.16f, 0.07f, 0.16f), d.seed + 5); // runs down the wall
-                        if (n + 0.25f * (roll - 0.5f) < k.stainShare * (1.0f - off / STAIN) * std::min(2.0f * edge, 1.0f)) v = k.stain;
+                    if (offset(across) < sheet + bends) {
+                        const float h = across + d.bend(p) - d.rest;
+                        const float half = std::max(d.thick * std::clamp(3.0f * edge, 0.0f, 1.0f) * (0.85f + 0.5f * valueNoise3(p * 0.09f, d.seed + 3)), edge > 0.12f ? 0.5f * w : 0.0f);
+                        if (offset(h) < half) {
+                            const float grain = 0.5f + 0.5f * valueNoise3(p * (k.form == OreKind::Form::Ledge ? 0.12f : 0.32f), d.seed + 4);
+                            if (grain * 0.8f + roll * 0.2f > k.share) v = k.gangue;
+                            else if (k.form == OreKind::Form::Ledge) v = std::fmod(std::abs(h) + 0.3f, 3.0f) < 1.0f ? k.second : k.ore;
+                            else v = roll < 0.35f ? k.second : k.ore;
+                            continue;
+                        }
                     }
+                    const float most = k.stainShare * (1.0f - offset(across) / STAIN) * std::min(2.0f * edge, 1.0f) - 0.25f * (roll - 0.5f);
+                    if (most > 0.08f && 0.5f + 0.5f * valueNoise3(p * vec3(0.16f, 0.07f, 0.16f), d.seed + 5) < most) v = k.stain; // runs down the wall
                 }
+            }
         if (level > 2) continue;
         const Brush brush{ws, base, w, mats_};
         for (const OreDeposit::Piece& p : d.pieces) {
@@ -464,7 +477,7 @@ void WorldGenerator::drawOres(MaterialId* ws, int level, i64vec3 origin) const {
             if (glm::any(glm::lessThan(p.at + r, base)) || glm::any(glm::greaterThan(p.at - r, base + size))) continue;
             if (level == 2 && p.size < 6.0f) continue;
             const Rng rng(p.seed);
-            const vec3 at = p.at - d.n * (d.bend(p.at) - d.bend(vec3(0.0f)));
+            const vec3 at = p.at - d.n * (d.bend(p.at) - d.rest);
             switch (k.form) {
             case OreKind::Form::Ledge: ledge(brush, k, at, p.normal, d.n, p.size, d.thick, rng); break;
             case OreKind::Form::Branch: branch(brush, k, p.at, p.normal, p.size, rng); break;

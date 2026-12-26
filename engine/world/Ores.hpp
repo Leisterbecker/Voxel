@@ -48,7 +48,9 @@ struct OreDeposit {
     dvec3 lo{0.0}, hi{0.0};
     std::vector<Piece> pieces;
 
-    float bend(vec3 p) const; // offset of the sheets along n
+    float rest = 0.0f;       // bend at the origin
+
+    float bend(vec3 p) const; // offset of the sheets along n, at most 3 voxels each way before `rest`
 };
 
 struct OreSettings { // caves.json "ores", lengths in voxels

@@ -454,5 +454,7 @@ Gemeinsames System für alle abbaubaren Vorkommen, auf Wunsch des Nutzers plasti
 - **Bergwerke** nutzen dieselben Materialien, neu mit Zinn im Granit. **Abbauen** (`mining.json`, Bereich player): Gruppen dürfen mit `materials` einzelne Materialien nennen; Kohle, Kupfererz und Zinnerz
   sind eigene Gegenstände und geben Bergbau-Erfahrung (`skills.json`).
 - `probeRock` kann den Boden auf einem Raster abfragen (`raster`): tief unter der Oberfläche zählt die genaue Höhe nicht. Planung rund 4 ms je Zelle, einmalig.
+- **Geprüft**: in Kalk, Schiefer und Granit je rund 40 Vorkommen auf 180 × 180 × 260 m; im Spiel Kupfer abgebaut (Gegenstand und Erfahrung kommen an), Suche, Inspektor, Bilder im echten Renderer. Höhlenchunks
+  kosten 6 % mehr Rechenzeit (`cavebench.cpp`), doppelt erzeugte Chunks sind gleich (`seamcheck.cpp`).
 - Suche `find ore_coal|ore_copper|ore_tin` (bis 150 m über und unter der eigenen Höhe), `inspect` nennt das Vorkommen. Testszene `scenes/ores.json`, Bookmarks `kohlefloez`, `kupfergang`, `zinngang`.
 - Offen: höhere Stufen, Verwendung (Herstellen), metallischer Glanz (Wunsch an Rendering), Spuren an flacher Oberfläche. Auf echter GPU nicht gemessen.
