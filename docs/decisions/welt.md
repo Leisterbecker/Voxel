@@ -1050,6 +1050,7 @@ Daten in `worldgen.json` → `shrines`):
 - **Über `compose()`, nicht darin**: Orte, Höhlen und Hydrologie sehen das Land ohne Kleinstellen, die Stellen halten Abstand zu Orten, Zuwegen,
   Höhleneingängen und Grenzwall. So gibt es keinen Kreis in den Abfragen. `surfaceAt`/`climateAt` enthalten sie; Aufrufer im Generator, die selbst
   darüber entscheiden, wo Stellen liegen dürfen (Höhleneingänge, Untergrundbiome), fragen mit `withSpots = false`.
+- **Fernwirkung**: Blumeninseln stehen auch in Ebene 1 als Halme, ab Ebene 2 färben sie den Boden; ein Teppich endet nicht 25 m vor der Kamera.
 - Neue Pflanzen (`engine/world/WildPlants.cpp`): Stauden (Brennnessel, Mädesüß, Weidenröschen, Disteln, Schachtelhalm …), Brombeere und Himbeere,
   Schwertlilien, Bauten von Dachs, Kaninchen und Murmeltier, vom Biber gefällte Bäume.
 - Kosten: Generierung + 4 % am Start, + 2 % in der Savanne. Ohne Planetenkarte und ohne den Block `spots` bitgleich zu vorher.

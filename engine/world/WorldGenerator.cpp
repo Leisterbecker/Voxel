@@ -3152,6 +3152,11 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                 if (sm != SPOT_ROCK) surfaceMat = sm;
                 else surfaceMat = subMat = biome.cliff, cliff = true;
             }
+            if (level >= 2 && col->spot[ci] && h > col->water[ci]) { // no blades out here: islands of flowers colour the ground
+                const SpotKind& k = spotKinds_[col->spot[ci] - 1];
+                const u64 fh = hash2(origin.x + x * step, origin.z + z * step, 0xF10E);
+                if (!k.flowers.empty() && hashToFloat(fh) < 1.6f * k.flowerDensity) surfaceMat = k.flowers[(fh >> 16) % k.flowers.size()];
+            }
             const float strataWarp = rock ? col->strata[ci] + 1.4f * (hashToFloat(hash2(origin.x + x * step, origin.z + z * step, 0xBED7)) - 0.5f) : col->strata[ci] * biome.strataThickness * 1.5f;
             const float strataThickness = rock ? rock->thickness : biome.strataThickness;
             const std::vector<MaterialId>& strata = rock ? rock->strata : biome.strata;
@@ -3246,8 +3251,8 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                 if (spot && !spot->flowers.empty()) {
                     // An island of its own flowers, denser and sparser within.
                     const float u = vnoise(static_cast<double>(w.x), static_cast<double>(w.z), 1.6f / voxelSize_, 0xF10D);
-                    if (level == 0 && hashToFloat(hashCombine(hsh, 91)) < spot->flowerDensity * std::clamp(1.0f + 1.3f * u, 0.1f, 2.0f)) {
-                        const int stem = 1 + static_cast<int>((hsh >> 8) % 4);
+                    if (hashToFloat(hashCombine(hsh, 91)) < spot->flowerDensity * (level ? 1.6f : 1.0f) * std::clamp(1.0f + 1.3f * u, 0.1f, 2.0f)) {
+                        const int stem = level ? static_cast<int>((hsh >> 8) % 3) : 1 + static_cast<int>((hsh >> 8) % 4);
                         for (int k = 0; k <= stem; ++k)
                             if (const int y = firstAir + k; y >= 0 && y < N && ws[voxelIndex(x, y, z)] == AIR)
                                 ws[voxelIndex(x, y, z)] = k < stem ? (biome.flowerStem != AIR ? biome.flowerStem : biome.grass[0]) : spot->flowers[(hsh >> 16) % spot->flowers.size()];
