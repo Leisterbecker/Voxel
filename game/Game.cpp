@@ -522,7 +522,7 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
         } else {
             i64vec3 p = v;
             while (p.y < v.y + 512 && wet(p)) ++p.y;
-            w.top = static_cast<double>(p.y);
+            w.top = static_cast<double>(world_->voxel(p) == AIR ? p.y : v.y + 512); // full up to the rock: no surface (D-H23)
         }
         w.mode = 1.0f;
     } else {
