@@ -72,13 +72,19 @@ früher. Verteilung folgt später. Die Abtrünnigen (Verderbten) zählen bewusst
 | **Haldinger** | Kernlande | Altes Kernvolk, Erben der bodenständigen Seite im großen Krieg: feudal, gläubig (Erde, Ahnen), Burgen, Dörfer, Mühlen, Tavernen. Mühlbach gehört zu ihnen. |
 | **Brennoren** | Kernlande: Hügel, Wälder | Sippen in Weilern und Ringwällen, Holz- und Steinbau, Viehzucht, alte Naturbräuche; eigensinnig, selten Städte. |
 | **Ruvaner** | Kernlande: Flusstäler, Ebenen | Händler- und Handwerkervolk an Flüssen; Märkte, Zünfte, die wenigen großen Städte der Kernlande, Brücken, Flusshäfen. |
+| **Teyren** | Kernlande: Heide, offene Ebenen, Grenze zur Steppe | Pferdezüchter und Reiter, Gestüte und Gutshöfe, berittene Ritterschaft der Grenzmarken; halten die Grenze gegen Steppe und Plünderer. |
 | **Azhur** | Wüste, Steppe | Nomaden mit Zelten und Karawanen, ziehen zwischen Wasserstellen; Reiter, Führer durch die Wüste. |
 | **Tamareth** | Wüste: Oasen | Sesshaft in Oasenstädten, Herren über Wasser und Zisternen, Gelehrte und Schriftenhüter; standen im Verdacht, mit den Turmmagiern gehandelt zu haben. |
 | **Halyten** | Wüste: Salzpfannen, Felsschluchten | Bauen Häuser in den Fels, gewinnen Salz und Erz; zäh, verschlossen, Salzhandel. |
 | **Kaerlen** | Tundra | Hirtennomaden mit großen Herden, Zelte aus Fell, ziehen mit den Jahreszeiten. |
 | **Nauri** | Eisküsten | Jäger auf dem Eis und im Meer, Boote aus Haut, Grassoden- und Walknochenhäuser; Kinntätowierung (Figur „Eisvolk“). |
 | **Skarren** | Fjorde, kalte Bergtäler | Sippen mit Langhäusern, Schmiede, Seefahrer und Plünderer; Handel mit Zwergen. |
-| **Hollen** | Unter der Erde, vereinzelte Enklaven | Nachfahren derer, die beim Niedergang in die Tiefe flohen; blass, große Augen, Pilzzucht, verschlossen (Figur „Volk unter Tage“). |
+| **Hollen** | Unter der Erde, vereinzelte Enklaven | Nachfahren derer, die beim Niedergang in die Tiefe flohen; blass, große Augen, Pilzzucht, verschlossen (Figur „Volk unter Tage“). Eine Enklave lebt **am Schlund** (Terrassen am Rand, Wendelpfad, Bergung aus der Tiefe; Figur „Volk am Schlund“). |
+
+Vorschlag, noch nicht abgestimmt: Für die warmen Zonen (Savanne 15 %, Regenwald 5 %, feuchte Subtropen 6 % des Landes)
+gibt es bisher kein Menschenvolk → **Saruwen** (Flussdeltas, Savanne, Regenwaldrand; Pfahldörfer, Boote, Kräuter- und
+Giftkunde, leben zwischen Tempelruinen der Schreinbauer). Optional ein Hochgebirgsvolk (**Aldren**: Hirten,
+Passhüter, Bergklöster).
 
 ### Gruppen ohne eigenes Gebiet (Menschen, gemischt)
 
