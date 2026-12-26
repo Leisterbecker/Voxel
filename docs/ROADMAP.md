@@ -482,7 +482,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Canyons im Kontinentalhang (D-U14), Feinform der Seeberge (D-U15), Seeberggipfel und Schuttzungen (D-U17)
 - [x] Barriereriffe und Atolle (D-U16), blaue Löcher (D-U18), Kleinrelief gegen Voxelstufen auf Lagunenböden (D-U19)
 - [x] Blaue Löcher an Karstküsten der gemäßigten Zone (Gesteinskarte von worldgen, D-U20)
-- [ ] Schuttfächer an Canyonmündungen, Kaltwasserkorallen bevorzugt an Canyonwänden
+- [x] Schuttfächer an Canyonmündungen (D-U21)
+- [ ] Kaltwasserkorallen bevorzugt an Canyonwänden
 - [ ] Ideen: Mangroven an warmen Küsten (mit worldgen), Kelpwälder als eigener Charakter, Brackwasser in Flussmündungen
 - [ ] Andere Bereiche: Höhlen unter den blauen Löchern (caves), Licht im Schacht und Brandung an Riffkanten (rendering), Sandinseln
       auf Atollen (worldgen), Tiefseetiere und Rifffische (creatures), Packeis (weather)

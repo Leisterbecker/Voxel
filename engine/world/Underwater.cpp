@@ -245,6 +245,12 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
                 cy.gullyWidth = g.value("width", cy.gullyWidth * voxelSize_) * toVox;
                 cy.gullyFoot = g.value("foot", cy.gullyFoot * voxelSize_) * toVox;
             }
+            if (j.contains("fans")) { // D-U21
+                const auto& f = j["fans"];
+                cy.fanHeight = f.value("height", 0.0f) * toVox;
+                cy.fanDepth = f.value("depth", 900.0f) * toVox;
+                cy.fanSpread = f.value("spread", cy.fanSpread);
+            }
         }
         u64 k = 0;
         for (const auto& j : l.at("characters")) {
@@ -598,9 +604,12 @@ float WorldGenerator::shapeSea(float h, double x, double z) const {
     // Voxels below the bed.
     const auto canyonCut = [&]() -> float {
         const UnderwaterDef::Canyons& cy = uw_.canyons;
-        if (!cy.enabled || !planet_ || depth <= cy.depth.x || depth >= cy.depth.y) return 0.0f;
-        const float zone = smooth01(cy.depth.x, cy.depth.x + cy.fade.x, depth) * (1.0f - smooth01(cy.depth.y - cy.fade.y, cy.depth.y, depth));
-        if (zone <= 0.0f) return 0.0f;
+        const float end = cy.fanHeight > 0.0f ? cy.depth.y + cy.fanDepth : cy.depth.y; // debris fans below the mouth (D-U21)
+        if (!cy.enabled || !planet_ || depth <= cy.depth.x || depth >= end) return 0.0f;
+        const float zone = depth >= cy.depth.y ? 0.0f : smooth01(cy.depth.x, cy.depth.x + cy.fade.x, depth) * (1.0f - smooth01(cy.depth.y - cy.fade.y, cy.depth.y, depth));
+        const float fanZone = cy.fanHeight > 0.0f ? smooth01(cy.depth.y - cy.fade.y, cy.depth.y, depth) *
+                                                        (1.0f - smooth01(cy.depth.y + 0.5f * cy.fanDepth, end, depth)) : 0.0f;
+        if (zone <= 0.0f && fanZone <= 0.0f) return 0.0f;
         const float region = smooth01(0.88f - cy.share, 1.12f - cy.share, 0.5f * vnoise(x, z, cy.regionScale, 0xCA41) + 0.5f);
         if (region <= 0.0f) return 0.0f;
         // Downslope direction from the coast distance, over 8 km so the 2-km cells of the map leave no kinks.
@@ -617,12 +626,30 @@ float WorldGenerator::shapeSea(float h, double x, double z) const {
         // The course swings sideways; one warp for all orientations, so a canyon keeps its place when they blend.
         const double wx = x + cy.meander * vnoise(x, z, cy.meanderScale, 0xCA42), wz = z + cy.meander * vnoise(x, z, cy.meanderScale, 0xCA43);
         auto profile = [&](int k, float scale, float width, u64 seed) { return channel(k, wx, wz, cy.stretch, cy.floorShare, scale, width, seed); };
-        const float strength = (0.7f + 0.3f * vnoise(x, z, cy.spacing * 2.5f, 0xCA44)) * zone * region * sure;
-        float cut = cy.cut * strength * ((1.0f - r.t) * profile(r.k0, cy.spacing, cy.width, 0xCA50) + r.t * profile(r.k1, cy.spacing, cy.width, 0xCA50));
-        if (cy.gullyCut > 0.0f && depth < cy.gullyFoot) {
-            const float up = 1.0f - smooth01(cy.gullyFoot * 0.6f, cy.gullyFoot, depth);
-            const float gully = (1.0f - r.t) * profile(r.k0, cy.gullySpacing, cy.gullyWidth, 0xCA70) + r.t * profile(r.k1, cy.gullySpacing, cy.gullyWidth, 0xCA70);
-            cut = std::max(cut, cy.gullyCut * gully * up * zone * region * sure);
+        float cut = 0.0f;
+        if (zone > 0.0f) {
+            const float strength = (0.7f + 0.3f * vnoise(x, z, cy.spacing * 2.5f, 0xCA44)) * zone * region * sure;
+            cut = cy.cut * strength * ((1.0f - r.t) * profile(r.k0, cy.spacing, cy.width, 0xCA50) + r.t * profile(r.k1, cy.spacing, cy.width, 0xCA50));
+            if (cy.gullyCut > 0.0f && depth < cy.gullyFoot) {
+                const float up = 1.0f - smooth01(cy.gullyFoot * 0.6f, cy.gullyFoot, depth);
+                const float gully = (1.0f - r.t) * profile(r.k0, cy.gullySpacing, cy.gullyWidth, 0xCA70) + r.t * profile(r.k1, cy.gullySpacing, cy.gullyWidth, 0xCA70);
+                cut = std::max(cut, cy.gullyCut * gully * up * zone * region * sure);
+            }
+        }
+        if (fanZone > 0.0f) {
+            // Debris fan (D-U21): the canyon's line continues, widening downslope, rounded across (no flat floor),
+            // with a lobed edge; it fills the last part of the canyon and spreads on the rise below.
+            const float p = std::clamp((depth - (cy.depth.y - cy.fade.y)) / (cy.fade.y + cy.fanDepth), 0.0f, 1.0f);
+            const float W = cy.width * (1.0f + cy.fanSpread * p);
+            auto lobe = [&](int k) { return channel(k, wx, wz, cy.stretch, 0.0f, cy.spacing, W, 0xCA50); };
+            const float edge = 0.7f + 0.3f * vnoise(x, z, cy.spacing * 0.35f, 0xCA45) + 0.15f * vnoise(x, z, cy.spacing * 0.1f, 0xCA46);
+            // Only on an even slope: where the coast distance has a crest (equally far from two coasts) the downslope
+            // direction flips, and the lines of the noise run along the crest – a fan there would be a long wall.
+            const float gl = std::max(std::sqrt(gx * gx + gz * gz), 1e-6f);
+            const double ux = gx / gl * o, uz = gz / gl * o;
+            const float even = smooth01(0.1f, 0.3f, std::min(coast(x + ux, z + uz) - c0, c0 - coast(x - ux, z - uz)) / 4.0f);
+            const float fan = cy.fanHeight * fanZone * region * sure * even * edge * ((1.0f - r.t) * lobe(r.k0) + r.t * lobe(r.k1));
+            cut -= fan;
         }
         return cut;
     };
