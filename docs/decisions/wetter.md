@@ -891,3 +891,11 @@ Rückmeldung des Nutzers zu D-W45: Die Schollen seien unnatürlich geformt, oft 
 - CPU und GPU rechnen weiter dasselbe (`SeaIceField::floe` = `seaFloe`); die Kollision merkt sich die zuletzt gefragten Spalten.
 - **Geprüft** (lavapipe): simulierter Frühlingstag 60 km nördlich und Öffnungen von 0,2 bis 0,5 an der Testküste, von Nahem, von oben, von unten; Hochziehen aus einer
   Rinne. `dorf`, `abend`, `turm`, Meer am Start gegen `main` gleich, Validierung ohne Meldungen. Auf echter GPU offen.
+
+## D-W47 – Eisbrocken statt fester Schollen
+Auftrag des Nutzers, Folge aus D-W45/46, underwater (D-U13) ist informiert: Seit das Meer selbst zufriert, lagen die festen Schollen doppelt da, und aus der Ferne wurden sie zu
+groben blauen Klötzen (beim Vergröbern gewinnt das Eis gegen den dünnen Schnee).
+- **`uw_bergy_bits`** ersetzt `uw_ice_floes`: Brocken von Gletschern und Eisbergen, 1 bis 7 m groß, je 2 bis 6 beieinander, gut ein Viertel über Wasser, mit
+  Bruchflächen, ausgewaschener Wasserlinie und altem Schnee. Im Sommer treiben sie im offenen Meer, im Winter sind sie eingefroren. Seltener als die Schollen davor.
+- **Farbe**: Brocken und Eisberge bestehen aus Gletschereis (`glacier_ice`, blau nur `glacier_blue` in Tiefen und Rissen) und passen so zu Gletschern und Meereis.
+- Flaches Eis kommt nur noch aus `SeaIce`; es folgt der Jahreszeit und lässt sich begehen.

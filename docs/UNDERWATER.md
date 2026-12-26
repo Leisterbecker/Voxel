@@ -70,7 +70,7 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
   Asselspinnen, Dreifußfische. Bewegte Tiefseetiere: Wunsch an creatures.
 - **E6** (D-U12): Eismeer unter ≈ 2 °C: polarer Felsgrund (Anemonen, Weichkorallen, Glasschwämme, Findlinge) und
   Schlick (Schlangensterne, Seescheiden, Eisbergfurchen); gestrandete Eisberge, Wracks mit Reif. Testszene `scenes/polar.json`.
-- D-U13: Treibeis auf polaren Meeren: Eisschollen-Felder und treibende Eisberge mit Kiel.
+- D-U13: Treibeis auf polaren Meeren: Eisbrocken (D-W47, vorher Eisschollen-Felder) und treibende Eisberge mit Kiel.
 - D-U14: Unterseeische Canyons im Kontinentalhang (hangabwärts vom Schelfrand bis ≈ 2600 m, 150–400 m tief), feine Rinnen
   am oberen Hang. Werkzeug `canyonmap.cpp`, Testszene `scenes/deep.json` (`canyon`).
 - D-U15: Feinform der Seeberge (Guyots, Rinnen, Nebenkegel mit Kratern, raue Lava); Canyons nur am Küstenhang. Werkzeug

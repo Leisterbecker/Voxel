@@ -2216,7 +2216,7 @@
    "find": "Wrack im Eismeer"
   },
   {
-   "structure": "uw_ice_floes",
+   "structure": "uw_bergy_bits",
    "in": [
     "eisfels",
     "eisschlick",
@@ -2225,13 +2225,13 @@
     "tiefsee"
    ],
    "depth": [
-    2,
+    6,
     99999
    ],
-   "density": 0.12,
+   "density": 0.035,
    "layer": "large",
-   "cluster": 120,
-   "clump": 0.92,
+   "cluster": 300,
+   "clump": 0.75,
    "temperatureMax": -1
   },
   {

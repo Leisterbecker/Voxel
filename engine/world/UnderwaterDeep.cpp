@@ -302,6 +302,14 @@ VoxelModel brittleStars(Ctx& c) {
     return b.build();
 }
 
+// Above the water the ice is white with a few blue veins (D-W47): seen from afar, coarse voxels take the color of the mass.
+void whiten(ModelBuilder& b, vec3 lo, vec3 hi, MaterialId ice, MaterialId deep, u64 seed) {
+    b.edit(lo, hi, [&](vec3 q, MaterialId m) -> MaterialId {
+        if (m == AIR) return m;
+        return std::abs(valueNoise3(vec3(q.x, q.y * 2.2f + q.x * 0.6f, q.z) / 26.0f, seed)) < 0.045f ? deep : ice;
+    });
+}
+
 // Grounded iceberg (gestrandeter Eisberg, D-U12): a blocky mass of old blue ice sitting on the bed in shallow polar
 // water and rising above the surface (placed with "emerge"), its foot undercut and fluted by the water.
 VoxelModel groundedIceberg(Ctx& c) {
@@ -324,47 +332,64 @@ VoxelModel groundedIceberg(Ctx& c) {
         if (m == AIR) return m;
         return (q.x + q.z * 0.5f) > 0.0f ? AIR : m;
     });
+    whiten(b, vec3(-ext, h * 0.4f, -ext), vec3(ext, h * 1.2f + 4.0f, ext), ice, deep, rng.next());
     for (int z = -ext; z <= ext; ++z) // snow crust on every top face
         for (int x = -ext; x <= ext; ++x) {
             int y = static_cast<int>(h * 1.2f) + 4;
             while (y > 0 && b.get({x, y, z}) == AIR) --y;
-            if (y > h * 0.4f) b.set({x, y, z}, snowTop);
+            for (int k = 0; k < 4 && y - k > h * 0.4f; ++k)
+                if (b.get({x, y - k, z}) != AIR) b.set({x, y - k, z}, snowTop);
         }
     return b.build();
 }
 
 // Drift ice (Treibeis, D-U13), stamped on the water surface ("onWater": y = 0 is the surface voxel).
-// Ice floes (Eisschollen): a field of flat, irregular slabs riding a hand high above the water, snow on top, pressure
-// ridges where two floes were pushed together.
-VoxelModel iceFloes(Ctx& c) {
+// Bergy bits (Eisbrocken, D-W47): lumps broken off glaciers and icebergs, a few together, a quarter to a third of each above the
+// water. Flat floes are the business of the sea ice (world/SeaIce.hpp), which comes and goes with the seasons.
+VoxelModel bergyBits(Ctx& c) {
     Rng& rng = c.rng;
-    const MaterialId ice = c.mat("material", "ice"), snow = c.mat("top", "snow"), deep = c.mat("materialAlt", "ice_deep");
-    const float spread = c.lenRange("radius", 30.0f, 45.0f);
-    const int ext = static_cast<int>(spread) + 30;
-    ModelBuilder b({-ext, -5, -ext}, {ext + 1, 5, ext + 1}, c.scale);
-    for (int i = rng.rangeInt(3, 7); i > 0; --i) {
-        const vec2 p(rng.range(-spread, spread), rng.range(-spread, spread));
-        const float r = rng.range(8.0f, 25.0f);
-        const u64 seed = rng.next();
-        const int under = rng.rangeInt(2, 4), above = rng.rangeInt(0, 1);
-        b.field(vec3(p.x - r - 1, -under, p.y - r - 1), vec3(p.x + r + 1, above + 1, p.y + r + 1), [&](vec3 q) -> MaterialId {
-            const vec2 d(q.x - p.x, q.z - p.y);
-            const float ang = std::atan2(d.y, d.x);
-            const float edge = r * (0.75f + 0.25f * hashToFloat(hash2(static_cast<i64>((ang + 4.0f) * 2.2f), 0, seed))); // angular, broken outline
-            if (glm::length(d) > edge) return AIR;
-            if (q.y >= above) return snow;
-            return q.y < -under + 1 ? deep : ice;
-        });
-        if (rng.chance(0.5f)) { // pressure ridge: a jumble of blocks across the floe
-            const float a = rng.range(0.0f, PI);
-            const vec2 dir(std::cos(a), std::sin(a));
-            for (float t = -r * 0.7f; t < r * 0.7f; t += 2.0f) {
-                const vec2 q = p + dir * t + vec2(rng.range(-1.5f, 1.5f), rng.range(-1.5f, 1.5f));
-                const vec3 sz(rng.range(1.0f, 2.5f), rng.range(1.0f, 3.0f), rng.range(1.0f, 2.5f));
-                b.blob(vec3(q.x, above + sz.y * 0.5f, q.y), sz, rng.chance(0.6f) ? ice : snow, 0.2f, 0.4f, rng.next(), true);
-            }
+    const MaterialId ice = c.mat("material", "glacier_ice"), deep = c.mat("materialAlt", "glacier_blue"), snow = c.mat("top", "firn");
+    const float largest = c.lenRange("radius", 10.0f, 34.0f), spread = 10.0f * c.num("spread", 4.2f);
+    const int ext = static_cast<int>(spread + largest * 1.2f) + 4, up = static_cast<int>(largest * 0.9f) + 6, down = static_cast<int>(largest * 1.6f) + 4;
+    ModelBuilder b({-ext, -down, -ext}, {ext + 1, up, ext + 1}, c.scale);
+    std::vector<vec3> placed; // xy: place, z: radius
+    for (int i = rng.rangeInt(2, 6), tries = 30; i > 0 && tries > 0; --tries) {
+        const float r = placed.empty() ? largest : largest * rng.range(0.12f, 0.5f);
+        const vec2 p = placed.empty() ? vec2(rng.range(-0.3f, 0.3f), rng.range(-0.3f, 0.3f)) * spread : vec2(rng.range(-1.0f, 1.0f), rng.range(-1.0f, 1.0f)) * spread;
+        if (std::any_of(placed.begin(), placed.end(), [&](const vec3& o) { return glm::length(p - vec2(o)) < 1.15f * (o.z + r) + 2.0f; })) continue;
+        placed.emplace_back(p, r);
+        --i;
+        // Two or three lumps grown together, worn round by the water, then flat faces where it broke off.
+        const float a = rng.range(0.0f, 2.0f * PI);
+        const vec2 along(std::cos(a), std::sin(a));
+        std::vector<vec3> cut;
+        for (int k = rng.rangeInt(2, 4); k > 0; --k) {
+            const float q = rng.range(0.0f, 2.0f * PI);
+            cut.emplace_back(glm::normalize(vec3(std::cos(q), rng.range(0.25f, 1.1f), std::sin(q))));
         }
+        const float tall = r * rng.range(0.5f, 0.95f), side = rng.range(0.55f, 0.85f), lump = rng.range(0.2f, 0.6f), face = r * rng.range(0.4f, 0.6f);
+        const u64 seed = rng.next();
+        b.field(vec3(p.x - r - 2, -down + 1, p.y - r - 2), vec3(p.x + r + 2, up - 1, p.y + r + 2), [&](vec3 q) -> MaterialId {
+            const vec3 d(q.x - p.x, q.y + 0.42f * tall, q.z - p.y);
+            const float u = d.x * along.x + d.z * along.y, v = -d.x * along.y + d.z * along.x;
+            const auto body = [&](vec3 at, float size) { return glm::length(vec3((u - at.x) / (r * size), (d.y - at.y) / (tall * size * (d.y < at.y ? 1.35f : 1.0f)), (v - at.z) / (r * side * size))); };
+            float e = std::min(body(vec3(0.0f), 0.8f), body(vec3(r * 0.42f, tall * (lump - 0.3f), r * 0.15f), 0.55f));
+            const float n = 0.5f * valueNoise3(q / std::max(0.4f * r, 3.0f), seed);
+            e += 0.35f * n;
+            e += 0.11f * glm::smoothstep(5.0f, 0.0f, std::abs(q.y - 0.5f)); // the swell gnaws a notch at the waterline
+            if (e > 1.0f) return AIR;
+            for (const vec3& f : cut)
+                if (glm::dot(d, f) > face) return AIR;
+            return q.y < -1.0f ? (e < 0.8f ? deep : ice) : (std::abs(n) < 0.02f ? deep : ice);
+        });
     }
+    for (int z = -ext; z <= ext; ++z) // old snow on what faces up
+        for (int x = -ext; x <= ext; ++x) {
+            int y = up - 1;
+            while (y > 0 && b.get({x, y, z}) == AIR) --y;
+            for (int k = 0; k < 2 && y - k > 1; ++k)
+                if (b.get({x, y - k, z}) != AIR) b.set({x, y - k, z}, snow);
+        }
     return b.build();
 }
 
@@ -391,11 +416,13 @@ VoxelModel driftIceberg(Ctx& c) {
     b.edit(vec3(-ext, table, -ext), vec3(ext, above * 1.3f + 6.0f, ext), [&](vec3 q, MaterialId m) -> MaterialId {
         return m != AIR && (q.x - q.z * 0.4f) > r * 0.1f ? AIR : m;
     });
+    whiten(b, vec3(-ext, 1.0f, -ext), vec3(ext, above * 1.3f + 6.0f, ext), ice, deep, rng.next());
     for (int z = -ext; z <= ext; ++z)
         for (int x = -ext; x <= ext; ++x) {
             int y = static_cast<int>(above * 1.3f) + 5;
             while (y > 0 && b.get({x, y, z}) == AIR) --y;
-            if (y > 0) b.set({x, y, z}, snowTop);
+            for (int k = 0; k < 4 && y - k > 1; ++k)
+                if (b.get({x, y - k, z}) != AIR) b.set({x, y - k, z}, snowTop);
         }
     return b.build();
 }
@@ -406,7 +433,7 @@ const std::unordered_map<std::string, GenFn>& registry() {
         {"uw_glass_sponges", glassSponges}, {"uw_sea_lilies", seaLilies},   {"uw_black_smoker", blackSmoker},
         {"uw_whale_fall", whaleFall},       {"uw_glow_jellies", glowJellies},   {"uw_giant_isopods", giantIsopods},
         {"uw_sea_spiders", seaSpiders},     {"uw_tripod_fish", tripodFish},     {"uw_brittle_stars", brittleStars},
-        {"uw_grounded_iceberg", groundedIceberg}, {"uw_ice_floes", iceFloes},       {"uw_drift_iceberg", driftIceberg},
+        {"uw_grounded_iceberg", groundedIceberg}, {"uw_bergy_bits", bergyBits},     {"uw_drift_iceberg", driftIceberg},
     };
     return r;
 }

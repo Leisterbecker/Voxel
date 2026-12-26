@@ -212,6 +212,7 @@ Nicht bei underwater: Packeis und Eisschollen an der Oberfläche (Meereis im Wet
 Eisalgen an der Unterseite des Eises (rendering, D-R23 „Eis von unten“) – Wunsch im Status-Issue.
 
 ## D-U13 – Treibeis: Eisschollen und treibende Eisberge
+*(Die festen Schollen sind seit D-W47 durch Eisbrocken `uw_bergy_bits` ersetzt, flaches Eis kommt aus dem Meereis des Wetters.)*
 Wunsch des Nutzers (23.12.): Eisberge und Schollen auf dem Eismeer. Feste Modelle auf der Wasseroberfläche (`onWater`,
 y = 0 ist die Oberfläche): **Eisschollen** (`uw_ice_floes`: ein Feld aus 3–7 eckigen, flachen Schollen, 0,2–0,4 m dick,
 verschneit, manchmal mit Presseisrücken) in der Ebene `large` (sichtbar bis Ebene 5), in großen Feldern (`cluster` 120 m,
