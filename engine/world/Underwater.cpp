@@ -306,7 +306,7 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
                 rf.atollBack = a.value("back", rf.atollBack);
             }
         }
-        if (d.sea.size() > 14) throw std::runtime_error("underwater.json: at most 14 sea characters");
+        if (d.sea.size() > 15) throw std::runtime_error("underwater.json: at most 15 sea characters"); // bits 16..30
         if (!d.sea.empty() && !d.sea[0].onSteep) d.sea[0].onSteep = true; // the first one is the rocky default
     }
     if (uw.contains("rivers")) {

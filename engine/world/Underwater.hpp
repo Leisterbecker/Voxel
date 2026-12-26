@@ -166,6 +166,19 @@ struct UnderwaterDef {
         float inner = 0.5f;                     // the hole's character starts this far into the funnel
         int character = -1;                     // sea character of the shaft
         float reach = 0.0f;                     // largest distance from a center that a hole changes (computed)
+        // Karst holes (D-U20): cooler coastal sea on karst rock (limestone, chalk, dolomite of the rock map), checked in
+        // a cell only when it has no warm hole. Smaller, with a bare rock rim; never reach further than warm holes.
+        struct Karst {
+            bool enabled = false;
+            float chance = 0.4f;
+            std::vector<u8> rock;               // per rock type: 1 = karst
+            float coastKm = 10.0f;              // planet coast distance at most
+            vec2 bed{30.0f, 400.0f}, radius{100.0f, 800.0f}, depth{300.0f, 1200.0f};
+            float radiusPow = 2.0f, ringMax = 600.0f;
+            float funnel = 0.15f, funnelDrop = 30.0f, lip = 3.0f, lobes = 0.2f, mound = 0.2f;
+            int character = -1;
+        };
+        Karst karst;
     };
     BlueHoles blueHoles;
     // Result of WorldGenerator::reefSite: what a reef system makes of a column of the warm sea.

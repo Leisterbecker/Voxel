@@ -1063,6 +1063,7 @@ public:
         float radius = 0.0f;     // of the outline (it swings in and out by `blueHoles.lobes`)
         float rimDepth = 0.0f;   // bed below sea level at the mouth
         float floorDepth = 0.0f; // floor of the shaft below sea level (the debris mound rises from it)
+        bool karst = false;      // a karst hole on cooler coasts (D-U20), else a warm one (D-U18)
     };
     void blueHolesNear(dvec2 center, double radius, std::vector<BlueHole>& out) const;
 private:
