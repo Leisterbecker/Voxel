@@ -118,6 +118,7 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       Nachthimmel: Milchstraße, Mondphasen nach dem Kalender, Sternschnuppen (D-W41).
       Sandstürme in trockenen Gegenden: Staubwand, Sturm, gelber Himmel danach (D-W42).
       Wirbelstürme bei schweren Gewittern, Wasserhosen über Meer und Seen (D-W43).
+- [ ] **Echtes Überleben** (Plan `docs/ideas/ueberleben.md`): Wetter am Körper wird gemessen (D-W44); Lebenspunkte, Feuer, Kleidung, Hunger und Durst fehlen.
 - [x] Laub und Laubfarben nach der Phänologie je Höhe statt einer Jahresphase (D-R13, nach D-W17).
 - [x] Gras nach der Phänologie: Frühjahrsgrün mit dem Austrieb, braun in Winterruhe und Trockenheit (D-R14).
 Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen, Messung auf der RTX, Bloom.

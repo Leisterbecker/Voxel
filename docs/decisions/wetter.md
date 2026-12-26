@@ -840,3 +840,17 @@ Gewitter hatten Blitze, Hagel und Sturmböen, aber nichts, was man von Weitem ko
 - **Geprüft** (lavapipe): Wiese beim Turm aus 120 bis 900 m, Herabwachsen, Aufsetzen und Weiterziehen in Bewegung; Wasserhose am Meer morgens und abends;
   Häufigkeit über 200 Jahre gerechnet. `dorf`, `turm`, `abend`, Meer gegen `main` gleich, Validierung ohne Meldungen. Kosten nur, solange einer da ist: 934 → 1042 ms
   je Bild aus 200 m (640 × 360, auf der CPU). Auf echter GPU offen.
+
+## D-W44 – Wetter am Körper: die Grundlage für echtes Überleben
+Auftrag des Nutzers: Wetter soll den Spieler wirklich gefährden. Plan und Aufteilung: `docs/ideas/ueberleben.md`.
+- **Getrennt**: Das Wetter sagt, was am Körper ankommt und wie warm und nass er ist. Was daraus folgt (Lebenspunkte, Tempo, Hunger, Kleidung), gehört zum
+  Spieler-Bereich. Bis der das nutzt, wird **nur gemessen**, am Spiel ändert sich nichts.
+- **Körper** (`engine/world/BodyClimate.*`): eine Wärmebilanz statt Punkten je Wetterart. Arbeit und Zittern wärmen; Luft, Wind, nasse Kleidung und Wasser kühlen;
+  Sonne, Feuer und Lava heizen; Schwitzen kühlt, bei feuchter Luft schlechter. So ergibt sich von selbst, dass Wind bei Nässe schlimmer ist, Bewegung hilft
+  und ein Mantel im Wasser wenig nützt. Zittern braucht Nahrung, Schwitzen Wasser. Der Körper rechnet zwölfmal so schnell wie ein echter.
+- **Am Ort** (`game/BodyWeather.cpp`): Strahlen nach oben, gegen den Wind und zur Sonne finden Dach, Wand und Schatten; Laub hält je Voxel ein Fünftel
+  ab. Unter Tage gilt das Jahresmittel, zur Tiefe hin wärmer, am Lavagürtel heiß (D-H9). Wasser folgt der Jahreszeit, unter Eis 0,5 °C.
+- Nur im Modus Überleben. Befehl `body [reset | wet <0..1>]`, Variablen `body.climate|speed`, Parameter `weather.json` → `body`.
+- **Grenzen**: Feuerstellen wärmen noch nicht (es gibt keine brennenden), Kleidung ist immer dieselbe, Höhlen im Frostklima sind nicht kälter als das Jahresmittel.
+- **Geprüft**: 26 Lagen gerechnet (Tabelle im Plan); im Spiel (lavapipe, `player.mode survival`) Dorf bei Sonne, Regen und Frost, Fichtenwald, Mooshöhle, Lavagürtel,
+  Bachschwinde, Meer, Lava in der Nähe. Kosten 0,1 ms je Bild auf der CPU, höchstens 0,5 ms (Strahlen alle zwölf Bilder). Kein Bildvergleich nötig, das Bild ändert sich nicht.
