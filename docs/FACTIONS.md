@@ -141,6 +141,13 @@ Konzeptfiguren: `tools/factions/figures.cpp` (CPU, ≈ 8 s, nur glm) → `docs/i
 * **Haare** als Volumen, Kopfbedeckungen ersetzen sie. **Kleidung** in Schichten (Körper → Unter- → Obergewand →
   Rüstung → Zubehör), je 1–2 Voxel dicker; Muster nur als Farbe. Röcke, Mäntel, Roben brauchen im Spiel eigene starre
   Teile (offen, creatures/player).
+* **Alle Menschenvölker** als Figur: `docs/img/factions/menschen.png` (2026-12-26). Leitbilder: Seyrin Seemantel mit
+  Messingknöpfen und Strickmütze; Brennoren rote Zöpfe, Schnurrbart, karierter Umhang, Torques; Ruvaner Wams mit
+  Puffärmeln, zweifarbige Beinlinge, Sendelbinde; Teyren Reitmantel mit Seitenschlitz, hohe Stiefel mit Sporen,
+  breiter Hut; Azhur erdfarbene Wickel, Kopftuch mit Schwanz, Punkttätowierung; Tamareth Indigo-Schleier; Halyten
+  helles Tuch, Schlitzblende gegen Salzglanz; Kaerlen blauer Filzmantel mit bunten Webbändern, hohe Mütze; Nauri
+  Pelzparka; Skarren blonde Zöpfe, Pelzmantel mit Fibel, Wickelgamaschen; Saruwen Perlenzöpfe, Punktbemalung,
+  gemusterter Wickelrock; Aldren gestreifter Poncho, Filzhut mit Ohrenklappen, Stab; Hollen Kapuze, große Augen.
 * **Leitfarben** je Volk (Landvolk Leinen/Grün, Eisvolk Fellweiß, Wüste Indigo/Sand, Seevolk Rot-Weiß-Blau, unter Tage
   Pilzbraun, Schlund Moos/Kristallblau, Verderbte Violett/Gold).
 

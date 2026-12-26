@@ -353,6 +353,10 @@ void gloves(Figure& f, const Body& b, int c, float cuff = 0.3f) {
 void stripes(Figure& f, int c, float y0, float y1, float period, vec3 lo, vec3 hi) {
     for (float y = y0; y < y1; y += period) f.add(box(vec3((lo.x + hi.x) * 0.5f, y, (lo.z + hi.z) * 0.5f), vec3((hi.x - lo.x) * 0.5f, 0.45f * V, (hi.z - lo.z) * 0.5f)), c, PAINT);
 }
+// vertical stripes painted every `period` along x
+void vstripes(Figure& f, int c, float x0, float x1, float period, float w, vec3 lo, vec3 hi) {
+    for (float x = x0; x < x1; x += period) f.add(box(vec3(x, (lo.y + hi.y) * 0.5f, (lo.z + hi.z) * 0.5f), vec3(w * 0.5f, (hi.y - lo.y) * 0.5f, (hi.z - lo.z) * 0.5f)), c, PAINT);
+}
 // mail: checker of dark voxels over a region
 void mail(Figure& f, int c, vec3 lo, vec3 hi) {
     for (float y = lo.y; y < hi.y; y += 2 * V)
@@ -373,7 +377,7 @@ std::vector<Figure> makeFigures() {
     };
 
     { // Landvolk, Mann: linen shirt, green wool tunic, hose, turnshoes, hood with shoulder cape (down)
-        Figure f{"land_m", "Landvolk (Mann)"};
+        Figure f{"land_m", "Haldinger (Mann)"};
         Body b; b.H = 1.76f; vary(b); b.build(); setHead(f, b);
         Face fc; fc.skin = f.col("#d9a47f"); fc.hair = f.col("#5a3a20"); fc.eyes = f.col("#2a2420"); fc.brows = fc.hair; fc.mouth = f.col("#9a5a48");
         body(f, b, fc.skin);
@@ -397,7 +401,7 @@ std::vector<Figure> makeFigures() {
         out.push_back(f);
     }
     { // Landvolk, Frau: dress, apron, laced bodice, linen coif, long braid
-        Figure f{"land_f", "Landvolk (Frau)"};
+        Figure f{"land_f", "Haldinger (Frau)"};
         Body b; b.H = 1.66f; b.shoulder = 0.41f; b.hip = 0.39f; b.depth = 0.22f; b.limb = 1.0f; vary(b); b.build(); setHead(f, b);
         Face fc; fc.skin = f.col("#e0ae8a"); fc.hair = f.col("#8a5a2a"); fc.eyes = f.col("#3a4a3a"); fc.brows = fc.hair; fc.mouth = f.col("#8a4a44");
         fc.jaw = 0.85f; fc.nose = 0.7f;
@@ -419,7 +423,7 @@ std::vector<Figure> makeFigures() {
         out.push_back(f);
     }
     { // Landvolk, Waffenknecht: quilted gambeson, mail coif, kettle hat (armour over clothing)
-        Figure f{"land_soldier", "Landvolk (Rüstung)"};
+        Figure f{"land_soldier", "Haldinger (Rüstung)"};
         Body b; b.H = 1.78f; b.shoulder = 0.48f; vary(b); b.build(); setHead(f, b);
         Face fc; fc.skin = f.col("#c99474"); fc.hair = f.col("#3a2a1a"); fc.eyes = f.col("#2a2420"); fc.brows = fc.hair; fc.mouth = f.col("#8a5040");
         body(f, b, fc.skin);
@@ -449,7 +453,7 @@ std::vector<Figure> makeFigures() {
         out.push_back(f);
     }
     { // Eisvolk: stocky, round broad face, knee-length fur parka with ruff, chin tattoo
-        Figure f{"ice", "Eisvolk"};
+        Figure f{"ice", "Nauri"};
         Body b; b.H = 1.68f; b.heads = 6.4f; b.shoulder = 0.50f; b.hip = 0.40f; b.depth = 0.27f; b.limb = 1.25f; b.belly = 0.35f; vary(b); b.build(); setHead(f, b);
         Face fc; fc.skin = f.col("#c99a72"); fc.hair = f.col("#1e1a18"); fc.eyes = f.col("#1a1410"); fc.brows = fc.hair; fc.mouth = f.col("#8a5040");
         fc.faceWidth = 1.12f; fc.nose = 0.6f; fc.noseWidth = 1.3f; fc.jaw = 1.1f;
@@ -478,7 +482,7 @@ std::vector<Figure> makeFigures() {
         out.push_back(f);
     }
     { // Wüstenvolk: tall and slender, layered robe, indigo turban and veil, kohl, brass sash
-        Figure f{"desert", "Wüstenvolk"};
+        Figure f{"desert", "Tamareth"};
         Body b; b.H = 1.83f; b.heads = 7.0f; b.shoulder = 0.43f; b.hip = 0.33f; b.depth = 0.21f; b.limb = 0.95f; b.legShare = 0.49f; b.belly = 0.1f; vary(b); b.build(); setHead(f, b);
         Face fc; fc.skin = f.col("#8d5a3b"); fc.hair = f.col("#1a1210"); fc.eyes = f.col("#1a1210"); fc.brows = fc.hair; fc.mouth = f.col("#5a3022");
         fc.faceWidth = 0.92f; fc.nose = 1.3f; fc.noseWidth = 0.8f;
@@ -503,7 +507,7 @@ std::vector<Figure> makeFigures() {
         out.push_back(f);
     }
     { // Seevolk: wiry, tanned, bandana, striped sleeveless shirt, sash, breeches, barefoot, tattoos, earring
-        Figure f{"sea", "Seevolk"};
+        Figure f{"sea", "Piraten (Gruppe)"};
         Body b; b.H = 1.74f; b.shoulder = 0.48f; b.hip = 0.34f; b.limb = 1.08f; b.belly = 0.1f; vary(b); b.build(); setHead(f, b);
         Face fc; fc.skin = f.col("#b9805a"); fc.hair = f.col("#2a1e14"); fc.eyes = f.col("#2a3a4a"); fc.brows = fc.hair; fc.mouth = f.col("#7a4030");
         fc.nose = 1.1f;
@@ -530,7 +534,7 @@ std::vector<Figure> makeFigures() {
         out.push_back(f);
     }
     { // Volk unter Tage: small, slim, pale, big light eyes, deep hood and cape, wrapped legs, glow lantern
-        Figure f{"under", "Volk unter Tage"};
+        Figure f{"under", "Hollen"};
         Body b; b.H = 1.60f; b.heads = 6.5f; b.shoulder = 0.41f; b.hip = 0.32f; b.depth = 0.21f; b.limb = 0.95f; b.belly = 0.05f; vary(b); b.build(); setHead(f, b);
         Face fc; fc.skin = f.col("#d4cec8"); fc.hair = f.col("#cfc8bc"); fc.eyes = f.col("#20262a"); fc.eyeWhite = f.col("#a8b4b8"); fc.brows = f.col("#b8b0a4");
         fc.mouth = f.col("#9a8a88"); fc.nose = 0.7f; fc.ears = 1.3f;
@@ -555,7 +559,7 @@ std::vector<Figure> makeFigures() {
         out.push_back(f);
     }
     { // Volk am Schlund: lean, climbing harness, moss jerkin, rope coil, leather cap with crystal goggles, braid
-        Figure f{"chasm", "Volk am Schlund"};
+        Figure f{"chasm", "Hollen am Schlund"};
         Body b; b.H = 1.71f; b.shoulder = 0.45f; b.hip = 0.34f; b.limb = 1.05f; b.belly = 0.05f; vary(b); b.build(); setHead(f, b);
         Face fc; fc.skin = f.col("#c4906a"); fc.hair = f.col("#6a4a2a"); fc.eyes = f.col("#2a3a2a"); fc.brows = fc.hair; fc.mouth = f.col("#8a5040");
         body(f, b, fc.skin);
@@ -710,6 +714,330 @@ std::vector<Figure> makeFigures() {
         out.push_back(f);
     }
 
+
+    { // Seyrin: seafaring people; weathered, long open sea coat with brass buttons, white shirt, sash, high boots, knit cap, queue
+        Figure f{"seyrin", "Seyrin"};
+        Body b; b.H = 1.78f; vary(b); b.build(); setHead(f, b);
+        Face fc; fc.skin = f.col("#c08a62"); fc.hair = f.col("#2e2218"); fc.eyes = f.col("#2a4a5a"); fc.brows = fc.hair; fc.mouth = f.col("#7a4434"); fc.nose = 1.15f;
+        body(f, b, fc.skin);
+        head(f, b, fc);
+        hairCap(f, b, fc.hair, 0.12f, -0.35f);
+        f.add(cone(b.headC + vec3(0, -0.1f * b.h, -0.45f * b.h), vec3(0, b.shoulderY - 0.18f, b.headC.z - 0.17f), 0.035f, 0.02f), fc.hair);
+        beard(f, b, fc.hair, 0.75f);
+        const int coat = f.col("#1f4a5a"), coatL = f.col("#2e6070"), shirtC = f.col("#e4ddcc"), sash = f.col("#b8402a"), brass = f.col("#c9a13a"), boot = f.col("#2a1e16"),
+                  trous = f.col("#8a7a60"), cap = f.col("#a84a2a"), capD = f.col("#7a3420"), shell = f.col("#f0e8dc");
+        trousers(f, b, trous);
+        shirt(f, b, shirtC, 1.0f);
+        // long coat, open at the front, turned-back cuffs
+        shirt(f, b, coat, 0.95f, 0.03f);
+        f.add(frust(b.knL.y - 0.02f, b.waistY + 0.02f, b.hip * 0.5f + 0.10f, b.hip * 0.5f + 0.04f, b.depth / b.hip * 1.3f), coat).hasSub = true;
+        f.shapes.back().sub = box(vec3(0, 0.6f, 0.3f), vec3(0.08f, 0.6f, 0.2f));
+        f.add(box(vec3(0, (b.waistY + b.shoulderY) * 0.5f, 0.3f), vec3(0.07f, (b.shoulderY - b.waistY) * 0.5f - 0.02f, 0.2f)), shirtC, PAINT);
+        for (int s = -1; s <= 1; s += 2)
+            for (int k = 0; k < 4; ++k) f.add(box(vec3(s * 0.09f, b.waistY + 0.04f + k * 0.07f, b.depth * 0.5f + 0.05f), vec3(0.6f * V, 0.6f * V, 0.6f * V)), brass);
+        for (int s = 0; s < 2; ++s) {
+            const vec3 el = s ? b.elR : b.elL, wr = s ? b.wrR : b.wrL;
+            f.add(cone(glm::mix(el, wr, 0.62f), glm::mix(el, wr, 0.82f), 0.058f * b.limb, 0.058f * b.limb), coatL);
+        }
+        belt(f, b, sash, b.waistY - 0.03f, 0.045f, 0.045f);
+        boots(f, b, boot, 0.6f, 0.025f);
+        // knit cap with turned-up brim, earring, shell necklace
+        f.add(ell(b.headC + vec3(0, 0.12f * b.h, -0.05f * b.h), vec3(0.43f * b.h, 0.50f * b.h, 0.52f * b.h)), cap).clips = {above(b.headC.y + 0.22f * b.h)};
+        f.add(frust(b.headC.y + 0.20f * b.h, b.headC.y + 0.30f * b.h, 0.46f * b.h, 0.45f * b.h, 1.1f, vec3(0, 0, -0.04f * b.h)), capD);
+        f.add(box(b.headC + vec3(-0.37f * b.h, -0.12f * b.h, -0.02f * b.h), vec3(0.6f * V, 0.6f * V, 0.6f * V)), brass);
+        for (int i = -2; i <= 2; ++i) f.add(ell(vec3(i * 0.035f, b.shoulderY - 0.03f - 0.012f * std::abs(i), b.depth * 0.5f + 0.03f), vec3(0.014f, 0.014f, 0.01f)), shell);
+        out.push_back(f);
+    }
+    { // Brennoren: hill and forest clans; long red hair in braids, big moustache, freckles, check cloak with a brooch, torc,
+      // tunic and trousers with cross-garters
+        Figure f{"brennor", "Brennoren"};
+        Body b; b.H = 1.77f; b.shoulder = 0.48f; b.limb = 1.15f; vary(b); b.build(); setHead(f, b);
+        Face fc; fc.skin = f.col("#e8b896"); fc.hair = f.col("#a8502a"); fc.eyes = f.col("#3a5a4a"); fc.brows = fc.hair; fc.mouth = f.col("#a0605a"); fc.nose = 1.1f;
+        body(f, b, fc.skin);
+        head(f, b, fc);
+        hairCap(f, b, fc.hair, 0.16f, -0.45f, 0.08f);
+        for (int s = -1; s <= 1; s += 2) f.add(cone(b.headC + vec3(s * 0.38f * b.h, -0.1f * b.h, 0.0f), vec3(s * 0.12f, b.shoulderY - 0.16f, 0.08f), 0.03f, 0.02f), fc.hair); // braids
+        f.add(box(b.headC + vec3(0, -0.20f * b.h, 0.43f * b.h), vec3(0.22f * b.h, 0.045f * b.h, 0.05f * b.h), 0.01f), fc.hair);   // moustache
+        for (int s = -1; s <= 1; s += 2) f.add(cone(b.headC + vec3(s * 0.2f * b.h, -0.2f * b.h, 0.43f * b.h), b.headC + vec3(s * 0.26f * b.h, -0.42f * b.h, 0.42f * b.h), 0.018f, 0.01f), fc.hair);
+        const int freck = f.col("#c88a66");
+        for (vec2 q : {vec2(-0.2f, -0.05f), vec2(0.18f, -0.08f), vec2(-0.12f, -0.12f), vec2(0.22f, -0.02f)})
+            f.add(box(vec3(q.x * b.h, b.headC.y + q.y * b.h, b.headC.z + 0.4f * b.h), vec3(0.4f * V, 0.4f * V, 0.1f)), freck, PAINT);
+        const int tunic = f.col("#7a6a3a"), cloak = f.col("#3e5a2a"), checkA = f.col("#a88a3a"), checkB = f.col("#2a3a1e"), trous = f.col("#8a5a3a"),
+                  garter = f.col("#3a2a1a"), gold = f.col("#d0a43a"), shoe = f.col("#4a3424");
+        trousers(f, b, trous);
+        for (int s = 0; s < 2; ++s) { // cross-garters
+            const vec3 kn = s ? b.knR : b.knL, an = s ? b.anR : b.anL;
+            for (float t = 0.15f; t < 0.9f; t += 0.18f) f.add(ell(glm::mix(an, kn, t), vec3(0.07f * b.limb, 0.45f * V, 0.07f * b.limb)), garter, PAINT);
+        }
+        shirt(f, b, tunic, 0.9f, 0.015f);
+        skirt(f, b, tunic, b.hipY - 0.15f, 0.03f);
+        belt(f, b, garter, b.waistY - 0.03f);
+        boots(f, b, shoe, 0.06f);
+        // check cloak over the back and left shoulder, pinned with a round brooch on the right
+        f.add(frust(b.hipY - 0.10f, b.shoulderY + 0.03f, b.hip * 0.5f + 0.11f, b.shoulder * 0.5f + 0.035f, b.depth / b.shoulder * 1.25f), cloak).clips = {behind(0.02f)};
+        f.add(ell(b.shL + vec3(0, 0.0f, 0.02f), vec3(0.11f, 0.08f, 0.14f)), cloak);
+        stripes(f, checkA, b.hipY - 0.1f, b.shoulderY + 0.06f, 4 * V, vec3(-0.4f, 0, -0.35f), vec3(0.4f, 0, 0.1f));
+        vstripes(f, checkB, -0.4f, 0.4f, 4 * V, V, vec3(0, b.hipY - 0.1f, -0.35f), vec3(0, b.shoulderY + 0.1f, 0.1f));
+        f.add(ell(vec3(0.13f, b.shoulderY - 0.04f, b.depth * 0.5f + 0.03f), vec3(0.035f, 0.035f, 0.015f)), gold);
+        // torc
+        f.add(frust(b.shoulderY - 0.01f, b.shoulderY + 0.02f, 0.085f, 0.085f, 0.95f, vec3(0, 0, 0.01f)), gold).hasSub = true;
+        f.shapes.back().sub = frust(b.shoulderY - 0.1f, b.shoulderY + 0.1f, 0.06f, 0.06f, 0.95f, vec3(0, 0, 0.01f));
+        out.push_back(f);
+    }
+    { // Ruvaner: river traders and craftsmen of the towns; doublet with padded sleeves, two-tone hose, chaperon hat with a
+      // falling tail, purse and keys, clean-shaven, bob of dark hair
+        Figure f{"ruvan", "Ruvaner"};
+        Body b; b.H = 1.74f; b.belly = 0.35f; vary(b); b.build(); setHead(f, b);
+        Face fc; fc.skin = f.col("#dcaa86"); fc.hair = f.col("#2a2018"); fc.eyes = f.col("#3a3020"); fc.brows = fc.hair; fc.mouth = f.col("#9a5a4a"); fc.jaw = 0.95f;
+        body(f, b, fc.skin);
+        head(f, b, fc);
+        hairCap(f, b, fc.hair, 0.1f, -0.15f, 0.07f);
+        const int doublet = f.col("#7a2032"), sleeve = f.col("#a8304a"), hoseA = f.col("#2a4a6a"), hoseB = f.col("#d8c8a0"), hat = f.col("#3a2a4a"), shoe = f.col("#2a1e16"),
+                  purse = f.col("#6a4a2a"), brass = f.col("#c9a13a"), shirtC = f.col("#e8e0cc");
+        // two-tone hose
+        trousers(f, b, hoseA);
+        f.add(cone(b.hpR, b.knR, 0.078f * b.limb + 0.011f, 0.057f * b.limb + 0.011f), hoseB);
+        f.add(cone(b.knR, b.anR, 0.057f * b.limb + 0.011f, 0.043f * b.limb + 0.011f), hoseB);
+        shirt(f, b, shirtC, 1.0f);
+        shirt(f, b, doublet, 0.5f, 0.025f);
+        skirt(f, b, doublet, b.hipY - 0.06f, 0.05f);
+        for (int s = 0; s < 2; ++s) { // padded upper sleeves
+            const vec3 sh = s ? b.shR : b.shL, el = s ? b.elR : b.elL;
+            f.add(ell(glm::mix(sh, el, 0.45f), vec3(0.09f, 0.15f, 0.09f)), sleeve);
+        }
+        stripes(f, sleeve, b.hipY - 0.04f, b.shoulderY, 3 * V, vec3(-0.25f, 0, -0.3f), vec3(0.25f, 0, 0.3f));
+        belt(f, b, purse, b.waistY - 0.02f, 0.02f, 0.03f);
+        f.add(box(vec3(-0.12f, b.waistY - 0.10f, 0.12f), vec3(0.045f, 0.06f, 0.025f), 0.015f), purse);
+        f.add(ell(vec3(0.12f, b.waistY - 0.10f, 0.13f), vec3(0.02f, 0.04f, 0.01f)), brass);
+        boots(f, b, shoe, 0.05f, 0.008f);
+        for (int s = 0; s < 2; ++s) { const vec3 an = s ? b.anR : b.anL; f.add(cone(vec3(an.x, 0.03f, 0.1f), vec3(an.x, 0.02f, 0.26f), 0.04f, 0.01f), shoe); }
+        // chaperon: rolled brim, draped top, tail falling to the shoulder
+        f.add(frust(b.headC.y + 0.18f * b.h, b.headC.y + 0.34f * b.h, 0.50f * b.h, 0.48f * b.h, 1.08f, vec3(0, 0, -0.03f * b.h)), hat);
+        f.add(ell(b.headC + vec3(0.08f * b.h, 0.42f * b.h, -0.05f * b.h), vec3(0.42f * b.h, 0.18f * b.h, 0.45f * b.h)), hat);
+        f.add(cone(b.headC + vec3(0.30f * b.h, 0.35f * b.h, -0.1f * b.h), vec3(0.22f, b.shoulderY - 0.05f, -0.05f), 0.04f, 0.03f), hat);
+        out.push_back(f);
+    }
+    { // Teyren: horse breeders and riders of the marches; riding coat split at the sides, short cape, high riding boots with
+      // spurs, gauntlets, broad hat with a band; long braided hair, drooping moustache
+        Figure f{"teyren", "Teyren"};
+        Body b; b.H = 1.80f; b.shoulder = 0.47f; vary(b); b.build(); setHead(f, b);
+        Face fc; fc.skin = f.col("#d0a07a"); fc.hair = f.col("#6a5030"); fc.eyes = f.col("#4a5a6a"); fc.brows = fc.hair; fc.mouth = f.col("#8a5040"); fc.nose = 1.2f;
+        body(f, b, fc.skin);
+        head(f, b, fc);
+        hairCap(f, b, fc.hair, 0.15f, -0.35f);
+        f.add(cone(b.headC + vec3(0, -0.15f * b.h, -0.45f * b.h), vec3(0, b.waistY + 0.1f, b.headC.z - 0.17f), 0.035f, 0.02f), fc.hair);
+        for (int s = -1; s <= 1; s += 2) f.add(cone(b.headC + vec3(s * 0.08f * b.h, -0.18f * b.h, 0.44f * b.h), b.headC + vec3(s * 0.22f * b.h, -0.45f * b.h, 0.40f * b.h), 0.02f, 0.01f), fc.hair);
+        const int coat = f.col("#4a5a70"), coatD = f.col("#323e50"), ochre = f.col("#b88a3a"), boot = f.col("#2a1c14"), gaunt = f.col("#6a4a2a"), hat = f.col("#3a2e24"),
+                  trous = f.col("#c8b890"), iron = f.col("#8a8a88");
+        trousers(f, b, trous);
+        shirt(f, b, coat, 1.0f, 0.03f);
+        // coat to the knee, split at the sides for riding
+        f.add(frust(b.knL.y + 0.02f, b.waistY + 0.02f, b.hip * 0.5f + 0.08f, b.hip * 0.5f + 0.04f, b.depth / b.hip * 1.3f), coat).hasSub = true;
+        f.shapes.back().sub = box(vec3(0, b.knL.y + 0.15f, 0), vec3(0.6f, 0.15f, 0.025f));
+        f.add(frust(b.knL.y + 0.02f, b.knL.y + 0.06f, b.hip * 0.5f + 0.085f, b.hip * 0.5f + 0.083f, b.depth / b.hip * 1.3f), ochre);
+        stripes(f, ochre, b.shoulderY - 0.15f, b.shoulderY - 0.12f, 1.0f, vec3(-0.3f, 0, -0.3f), vec3(0.3f, 0, 0.3f));
+        belt(f, b, gaunt, b.waistY - 0.03f, 0.03f, 0.045f);
+        boots(f, b, boot, 0.85f, 0.03f);
+        for (int s = 0; s < 2; ++s) { const vec3 an = s ? b.anR : b.anL; f.add(cone(vec3(an.x, 0.07f, -0.06f), vec3(an.x, 0.06f, -0.13f), 0.012f, 0.008f), iron); }
+        gloves(f, b, gaunt, 0.45f);
+        // short cape over the shoulders
+        f.add(frust(b.shoulderY - 0.25f, b.shoulderY + 0.04f, b.shoulder * 0.5f + 0.09f, 0.12f, 0.85f), coatD).clips = {behind(0.05f)};
+        // broad hat with band
+        f.add(ell(b.headC + vec3(0, 0.30f * b.h, -0.03f * b.h), vec3(0.44f * b.h, 0.32f * b.h, 0.50f * b.h)), hat).clips = {above(b.headC.y + 0.22f * b.h)};
+        f.add(frust(b.headC.y + 0.20f * b.h, b.headC.y + 0.25f * b.h, 0.95f * b.h, 0.92f * b.h, 1.0f, vec3(0, 0, -0.03f * b.h)), hat);
+        f.add(frust(b.headC.y + 0.25f * b.h, b.headC.y + 0.31f * b.h, 0.47f * b.h, 0.46f * b.h, 1.08f, vec3(0, 0, -0.03f * b.h)), ochre);
+        out.push_back(f);
+    }
+    { // Azhur: desert nomads; warm brown skin, dotted face tattoos, layered earth-coloured wraps, head wrap with a tail,
+      // bead strings, leather bandolier, sandals
+        Figure f{"azhur", "Azhur"};
+        Body b; b.H = 1.80f; b.shoulder = 0.44f; b.limb = 1.0f; b.belly = 0.05f; b.legShare = 0.48f; vary(b); b.build(); setHead(f, b);
+        Face fc; fc.skin = f.col("#9a6440"); fc.hair = f.col("#1a1410"); fc.eyes = f.col("#1a1410"); fc.brows = fc.hair; fc.mouth = f.col("#5a3022"); fc.nose = 1.2f; fc.faceWidth = 0.95f;
+        body(f, b, fc.skin);
+        head(f, b, fc);
+        beard(f, b, fc.hair, 0.6f);
+        const int dot = f.col("#2a3a5a");
+        for (int k = -1; k <= 1; ++k) f.add(box(vec3(k * 0.06f * b.h, b.headC.y - 0.40f * b.h, b.headC.z + 0.38f * b.h), vec3(0.4f * V, 0.4f * V, 0.1f)), dot, PAINT);
+        f.add(box(vec3(0, b.headC.y + 0.22f * b.h, b.headC.z + 0.42f * b.h), vec3(0.4f * V, 0.4f * V, 0.1f)), dot, PAINT);
+        const int robe = f.col("#c8a070"), wrapA = f.col("#a0502a"), wrapB = f.col("#6a4a2a"), bead = f.col("#3a8a8a"), bead2 = f.col("#d8b040"), leather = f.col("#5a3a22"),
+                  sandal = f.col("#5a3a22");
+        shirt(f, b, robe, 1.0f, 0.025f);
+        skirt(f, b, robe, b.knL.y - 0.18f, 0.06f, 0.025f);
+        // wraps: a rust shawl over one shoulder, layered sash
+        f.add(cone(b.shL + vec3(0, 0.04f, 0), vec3(0.16f, b.waistY - 0.02f, 0.0f), 0.10f, 0.08f), wrapA);
+        belt(f, b, wrapB, b.waistY - 0.04f, 0.06f, 0.04f);
+        stripes(f, wrapA, b.waistY - 0.1f, b.waistY + 0.02f, 3 * V, vec3(-0.3f, 0, -0.3f), vec3(0.3f, 0, 0.3f));
+        f.add(cone(vec3(-0.18f, b.shoulderY, 0.12f), vec3(0.17f, b.waistY, 0.15f), 0.02f, 0.02f), leather); // bandolier
+        for (int i = -3; i <= 3; ++i) f.add(ell(vec3(i * 0.03f, b.shoulderY - 0.04f - 0.015f * std::abs(i), b.depth * 0.5f + 0.03f), vec3(0.012f, 0.012f, 0.01f)), i % 2 ? bead : bead2);
+        boots(f, b, sandal, 0.0f, 0.004f);
+        // head wrap with a tail down the back
+        f.add(ell(b.headC + vec3(0, 0.22f * b.h, -0.04f * b.h), vec3(0.47f * b.h, 0.40f * b.h, 0.53f * b.h)), wrapA).clips = {above(b.headC.y + 0.12f * b.h)};
+        stripes(f, wrapB, b.headC.y + 0.18f * b.h, b.H + 0.1f, 3 * V, vec3(-0.3f, 0, -0.3f), vec3(0.3f, 0, 0.3f));
+        f.add(cone(b.headC + vec3(0, 0.2f * b.h, -0.48f * b.h), vec3(0.04f, b.waistY + 0.05f, b.headC.z - 0.2f), 0.06f, 0.04f), wrapA);
+        out.push_back(f);
+    }
+    { // Halyten: salt and rock dwellers; stocky, olive skin, tight pale headcloth, slit visor of dark glass against the glare,
+      // salt-crusted pale clothes, leather apron, wrapped forearms
+        Figure f{"halyt", "Halyten"};
+        Body b; b.H = 1.68f; b.shoulder = 0.49f; b.hip = 0.39f; b.depth = 0.26f; b.limb = 1.2f; vary(b); b.build(); setHead(f, b);
+        Face fc; fc.skin = f.col("#a88460"); fc.hair = f.col("#2a2218"); fc.eyes = f.col("#1a1410"); fc.brows = fc.hair; fc.mouth = f.col("#6a4030"); fc.jaw = 1.1f;
+        body(f, b, fc.skin);
+        head(f, b, fc);
+        beard(f, b, fc.hair, 0.65f);
+        const int cloth = f.col("#e0dccf"), salt = f.col("#f4f2ea"), apron = f.col("#7a5a3a"), wrap = f.col("#b8ab90"), visor = f.col("#20262a"), frame = f.col("#6a5a46"),
+                  boot = f.col("#5a4430");
+        trousers(f, b, cloth);
+        shirt(f, b, cloth, 1.0f, 0.02f);
+        skirt(f, b, cloth, b.knL.y + 0.05f, 0.04f);
+        for (vec3 p : {vec3(-0.12f, b.knL.y + 0.08f, 0.15f), vec3(0.15f, b.knL.y + 0.1f, 0.1f), vec3(0.05f, b.hipY - 0.2f, 0.18f), vec3(-0.18f, 0.25f, 0.05f)})
+            f.add(ell(p, vec3(0.07f, 0.05f, 0.4f)), salt, PAINT);
+        f.add(box(vec3(0, (b.knL.y + b.shoulderY) * 0.5f - 0.05f, b.depth * (0.5f + 0.22f * b.belly) + 0.03f), vec3(0.15f, (b.shoulderY - b.knL.y) * 0.5f - 0.05f, 0.018f), 0.01f), apron);
+        for (int s = 0; s < 2; ++s) {
+            const vec3 el = s ? b.elR : b.elL, wr = s ? b.wrR : b.wrL;
+            f.add(cone(el, wr, 0.05f * b.limb, 0.042f * b.limb), wrap);
+            for (float t = 0.1f; t < 1.0f; t += 0.18f) f.add(ell(glm::mix(el, wr, t), vec3(0.06f, 0.4f * V, 0.06f)), frame, PAINT);
+        }
+        boots(f, b, boot, 0.3f, 0.02f);
+        // tight headcloth over head and neck, slit visor
+        f.add(ell(b.headC + vec3(0, 0.08f * b.h, -0.04f * b.h), vec3(0.44f * b.h, 0.54f * b.h, 0.52f * b.h)), cloth).hasSub = true;
+        f.shapes.back().sub = box(b.headC + vec3(0, -0.12f * b.h, 0.5f * b.h), vec3(0.28f * b.h, 0.32f * b.h, 0.25f * b.h), 0.04f);
+        f.add(frust(b.shoulderY - 0.03f, b.chinY + 0.05f, 0.14f, 0.12f, 0.95f), cloth);
+        f.add(box(b.headC + vec3(0, 0.07f * b.h, 0.47f * b.h), vec3(0.34f * b.h, 0.07f * b.h, 0.03f), 0.01f), frame);
+        f.add(box(b.headC + vec3(0, 0.07f * b.h, 0.47f * b.h + 0.02f), vec3(0.30f * b.h, 0.025f * b.h, 0.02f)), visor, PAINT);
+        out.push_back(f);
+    }
+    { // Kaerlen: tundra herders; round face, fur-trimmed felt coat in dark blue with bright woven bands (red, yellow) at hem,
+      // cuffs and collar, fur cap with a tall crown, boots with upturned toes
+        Figure f{"kaerl", "Kaerlen"};
+        Body b; b.H = 1.66f; b.heads = 6.5f; b.shoulder = 0.48f; b.hip = 0.40f; b.depth = 0.26f; b.limb = 1.2f; b.belly = 0.3f; vary(b); b.build(); setHead(f, b);
+        Face fc; fc.skin = f.col("#d0a47e"); fc.hair = f.col("#2a2018"); fc.eyes = f.col("#1a1410"); fc.brows = fc.hair; fc.mouth = f.col("#8a5040"); fc.faceWidth = 1.1f; fc.nose = 0.8f;
+        body(f, b, fc.skin);
+        head(f, b, fc);
+        hairCap(f, b, fc.hair, 0.1f, -0.3f);
+        const int coat = f.col("#2a3a6a"), red = f.col("#c03028"), yellow = f.col("#e0b030"), green = f.col("#2a7a4a"), fur = f.col("#d8ccb4"), boot = f.col("#8a6a4a"),
+                  cap = f.col("#c03028"), trous = f.col("#5a4a3a");
+        trousers(f, b, trous);
+        shirt(f, b, coat, 1.0f, 0.035f);
+        skirt(f, b, coat, b.knL.y - 0.08f, 0.07f, 0.04f);
+        // woven bands
+        stripes(f, red, b.knL.y - 0.07f, b.knL.y - 0.03f, 2 * V, vec3(-0.5f, 0, -0.5f), vec3(0.5f, 0, 0.5f));
+        stripes(f, yellow, b.knL.y - 0.02f, b.knL.y + 0.0f, 2 * V, vec3(-0.5f, 0, -0.5f), vec3(0.5f, 0, 0.5f));
+        stripes(f, green, b.knL.y + 0.01f, b.knL.y + 0.03f, 2 * V, vec3(-0.5f, 0, -0.5f), vec3(0.5f, 0, 0.5f));
+        f.add(box(vec3(0, (b.knL.y + b.shoulderY) * 0.5f, 0.3f), vec3(0.03f, (b.shoulderY - b.knL.y) * 0.5f, 0.2f)), red, PAINT);
+        f.add(box(vec3(0.035f, (b.knL.y + b.shoulderY) * 0.5f, 0.3f), vec3(0.4f * V, (b.shoulderY - b.knL.y) * 0.5f, 0.2f)), yellow, PAINT);
+        for (int s = 0; s < 2; ++s) {
+            const vec3 el = s ? b.elR : b.elL, wr = s ? b.wrR : b.wrL;
+            f.add(cone(glm::mix(el, wr, 0.70f), glm::mix(el, wr, 0.85f), 0.062f * b.limb, 0.062f * b.limb), red);
+        }
+        f.add(frust(b.shoulderY - 0.02f, b.chinY + 0.03f, 0.15f, 0.13f, 0.9f), fur);
+        belt(f, b, red, b.waistY - 0.03f, 0.03f, 0.06f);
+        boots(f, b, boot, 0.4f, 0.03f);
+        for (int s = 0; s < 2; ++s) { const vec3 an = s ? b.anR : b.anL; f.add(cone(vec3(an.x, 0.04f, 0.14f), vec3(an.x, 0.09f, 0.22f), 0.035f, 0.012f), boot); }
+        // fur cap with a tall cloth crown and a tassel
+        f.add(frust(b.headC.y + 0.12f * b.h, b.headC.y + 0.32f * b.h, 0.50f * b.h, 0.48f * b.h, 1.08f, vec3(0, 0, -0.03f * b.h)), fur);
+        f.add(frust(b.headC.y + 0.30f * b.h, b.headC.y + 0.85f * b.h, 0.42f * b.h, 0.30f * b.h, 1.0f, vec3(0, 0, -0.04f * b.h)), cap);
+        f.add(ell(b.headC + vec3(0, 0.92f * b.h, -0.04f * b.h), vec3(0.10f * b.h, 0.10f * b.h, 0.10f * b.h)), yellow);
+        out.push_back(f);
+    }
+    { // Skarren: fjord and mountain clans; tall and broad, long braided hair and beard, wool tunic, fur mantle pinned with a
+      // brooch, leg wraps, broad belt with a knife
+        Figure f{"skarr", "Skarren"};
+        Body b; b.H = 1.86f; b.shoulder = 0.52f; b.hip = 0.39f; b.depth = 0.26f; b.limb = 1.25f; b.belly = 0.3f; vary(b); b.build(); setHead(f, b);
+        Face fc; fc.skin = f.col("#e0b494"); fc.hair = f.col("#c8a868"); fc.eyes = f.col("#4a6a8a"); fc.brows = fc.hair; fc.mouth = f.col("#a0605a"); fc.nose = 1.2f; fc.jaw = 1.1f;
+        body(f, b, fc.skin);
+        head(f, b, fc);
+        hairCap(f, b, fc.hair, 0.2f, -0.5f, 0.07f);
+        f.add(box(b.headC + vec3(0, -0.2f * b.h, -0.45f * b.h), vec3(0.3f * b.h, 0.35f * b.h, 0.06f * b.h), 0.03f), fc.hair);
+        beard(f, b, fc.hair, 1.2f, 0.14f, 1.1f);
+        for (int s = -1; s <= 1; s += 2) f.add(cone(b.headC + vec3(s * 0.40f * b.h, -0.05f * b.h, 0.0f), vec3(s * 0.15f, b.shoulderY - 0.20f, 0.09f), 0.028f, 0.02f), fc.hair);
+        const int tunic = f.col("#5a6670"), tunicD = f.col("#3a4450"), fur = f.col("#5a4a3a"), furL = f.col("#7a6650"), wrap = f.col("#8a7a62"), wrapD = f.col("#5a4a3a"),
+                  belt2 = f.col("#3a2a1e"), silver = f.col("#c0c4c8"), trous = f.col("#4a4a40");
+        trousers(f, b, trous);
+        for (int s = 0; s < 2; ++s) {
+            const vec3 kn = s ? b.knR : b.knL, an = s ? b.anR : b.anL;
+            f.add(cone(an, kn, 0.052f * b.limb, 0.062f * b.limb), wrap);
+            for (float t = 0.08f; t < 1.0f; t += 0.14f) f.add(ell(glm::mix(an, kn, t), vec3(0.08f * b.limb, 0.45f * V, 0.08f * b.limb)), wrapD, PAINT);
+        }
+        shirt(f, b, tunic, 1.0f, 0.02f);
+        skirt(f, b, tunic, b.hipY - 0.2f, 0.04f);
+        f.add(frust(b.hipY - 0.2f, b.hipY - 0.17f, b.hip * 0.5f + 0.065f, b.hip * 0.5f + 0.06f, b.depth / b.hip * 1.25f), tunicD);
+        belt(f, b, belt2, b.waistY - 0.04f, 0.04f, 0.04f);
+        f.add(box(vec3(0.14f, b.waistY - 0.14f, 0.13f), vec3(0.02f, 0.09f, 0.015f), 0.005f), belt2);
+        boots(f, b, belt2, 0.1f);
+        // fur mantle over the shoulders, round silver brooch
+        f.add(frust(b.waistY - 0.05f, b.shoulderY + 0.06f, b.shoulder * 0.5f + 0.10f, 0.13f, 0.9f), fur).clips = {behind(0.03f)};
+        f.add(ell(vec3(0, b.shoulderY + 0.01f, 0), vec3(b.shoulder * 0.5f + 0.06f, 0.09f, b.depth * 0.5f + 0.06f)), fur);
+        stripes(f, furL, b.waistY, b.shoulderY + 0.1f, 3 * V, vec3(-0.5f, 0, -0.5f), vec3(0.5f, 0, 0.0f));
+        f.add(ell(vec3(-0.13f, b.shoulderY - 0.02f, b.depth * 0.5f + 0.07f), vec3(0.04f, 0.04f, 0.015f)), silver);
+        out.push_back(f);
+    }
+    { // Saruwen: warm river deltas and savanna; dark skin, white dot body paint, many beaded braids, wrap skirt in vivid
+      // patterns, light open vest, broad bead collar, bracelets, barefoot
+        Figure f{"saruw", "Saruwen"};
+        Body b; b.H = 1.79f; b.shoulder = 0.46f; b.hip = 0.35f; b.limb = 1.05f; b.belly = 0.05f; b.legShare = 0.49f; vary(b); b.build(); setHead(f, b);
+        Face fc; fc.skin = f.col("#5a3624"); fc.hair = f.col("#16100c"); fc.eyes = f.col("#120c08"); fc.brows = fc.hair; fc.mouth = f.col("#3a2018"); fc.nose = 1.0f; fc.noseWidth = 1.3f;
+        body(f, b, fc.skin);
+        head(f, b, fc);
+        hairCap(f, b, fc.hair, 0.22f, -0.2f, 0.09f);
+        const int beadA = f.col("#e0b030"), beadB = f.col("#2a8a8a"), beadC = f.col("#c03a28"), white = f.col("#ece6d8"), wrapA = f.col("#d86a20"), wrapB = f.col("#1a6a5a"),
+                  vest = f.col("#c8b080"), gold = f.col("#d0a43a");
+        for (int k = 0; k < 10; ++k) { // beaded braids
+            const float a = -1.3f + k * 0.29f;
+            const vec3 root = b.headC + vec3(std::sin(a) * 0.38f * b.h, 0.15f * b.h, -std::cos(a) * 0.40f * b.h);
+            const vec3 tip = root + vec3(std::sin(a) * 0.05f, -0.30f - 0.04f * (k % 3), -0.03f);
+            f.add(cone(root, tip, 0.018f, 0.014f), fc.hair);
+            f.add(ell(tip, vec3(0.016f, 0.016f, 0.016f)), k % 3 == 0 ? beadA : k % 3 == 1 ? beadB : beadC);
+        }
+        for (vec2 q : {vec2(-0.16f, 0.24f), vec2(0.16f, 0.24f), vec2(-0.22f, -0.08f), vec2(0.22f, -0.08f), vec2(0, 0.3f)})
+            f.add(box(vec3(q.x * b.h, b.headC.y + q.y * b.h, b.headC.z + 0.4f * b.h), vec3(0.4f * V, 0.4f * V, 0.1f)), white, PAINT);
+        for (int s = 0; s < 2; ++s) { // arm paint and bracelets
+            const vec3 sh = s ? b.shR : b.shL, el = s ? b.elR : b.elL, wr = s ? b.wrR : b.wrL;
+            for (float t = 0.3f; t < 0.8f; t += 0.2f) f.add(ell(glm::mix(sh, el, t) + vec3(0, 0, 0.05f), vec3(0.03f, 0.4f * V, 0.03f)), white, PAINT);
+            f.add(cone(glm::mix(el, wr, 0.85f), glm::mix(el, wr, 0.95f), 0.042f * b.limb, 0.04f * b.limb), gold);
+        }
+        // wrap skirt with a pattern, light open vest, broad bead collar
+        skirt(f, b, wrapA, b.anL.y + 0.12f, 0.06f, 0.02f);
+        stripes(f, wrapB, b.anL.y + 0.15f, b.waistY, 5 * V, vec3(-0.5f, 0, -0.5f), vec3(0.5f, 0, 0.5f));
+        vstripes(f, beadA, -0.4f, 0.4f, 6 * V, V, vec3(0, b.anL.y + 0.15f, -0.5f), vec3(0, b.hipY - 0.1f, 0.5f));
+        f.add(frust(b.waistY - 0.02f, b.shoulderY - 0.02f, b.hip * 0.48f + 0.02f, b.shoulder * 0.5f - 0.01f, b.depth / b.shoulder * 1.15f), vest).hasSub = true;
+        f.shapes.back().sub = box(vec3(0, (b.waistY + b.shoulderY) * 0.5f, 0.3f), vec3(0.09f, 0.5f, 0.2f));
+        f.add(frust(b.shoulderY - 0.09f, b.shoulderY + 0.03f, 0.21f, 0.10f, 0.9f), beadB);
+        stripes(f, beadA, b.shoulderY - 0.08f, b.shoulderY + 0.03f, 2 * V, vec3(-0.3f, 0, -0.3f), vec3(0.3f, 0, 0.3f));
+        stripes(f, beadC, b.shoulderY - 0.07f, b.shoulderY - 0.05f, 1.0f, vec3(-0.3f, 0, -0.3f), vec3(0.3f, 0, 0.3f));
+        out.push_back(f);
+    }
+    { // Aldren: high mountain herders and pass keepers; ruddy weathered cheeks, felt hat with ear flaps, striped poncho in deep
+      // red with cream and black bands, thick trousers, sturdy boots, a staff
+        Figure f{"aldren", "Aldren"};
+        Body b; b.H = 1.70f; b.shoulder = 0.47f; b.hip = 0.38f; b.depth = 0.26f; b.limb = 1.15f; b.belly = 0.2f; vary(b); b.build(); setHead(f, b);
+        Face fc; fc.skin = f.col("#b48460"); fc.hair = f.col("#1e1812"); fc.eyes = f.col("#1a1410"); fc.brows = fc.hair; fc.mouth = f.col("#7a4034"); fc.nose = 1.3f; fc.faceWidth = 1.05f;
+        body(f, b, fc.skin);
+        head(f, b, fc);
+        hairCap(f, b, fc.hair, 0.1f, -0.3f);
+        const int cheek = f.col("#b86a50");
+        for (int s = -1; s <= 1; s += 2) f.add(box(vec3(s * 0.22f * b.h, b.headC.y - 0.10f * b.h, b.headC.z + 0.38f * b.h), vec3(0.05f * b.h, 0.04f * b.h, 0.1f)), cheek, PAINT);
+        const int poncho = f.col("#8a2028"), cream = f.col("#e4d8c0"), black = f.col("#1e1a1a"), trous = f.col("#5a4a3a"), boot = f.col("#3a2a1e"), felt = f.col("#4a3a30"),
+                  wood = f.col("#6a4a2a");
+        trousers(f, b, trous, 1.0f, 0.02f);
+        shirt(f, b, trous, 1.0f, 0.02f);
+        boots(f, b, boot, 0.35f, 0.035f);
+        // poncho: wide, falls over the arms to the hip
+        f.add(frust(b.hipY - 0.06f, b.shoulderY + 0.05f, b.shoulder * 0.5f + 0.17f, 0.13f, 0.75f), poncho);
+        for (float y : {b.hipY + 0.02f, b.waistY + 0.10f, b.shoulderY - 0.08f}) {
+            stripes(f, cream, y, y + 0.03f, 1.0f, vec3(-0.6f, 0, -0.6f), vec3(0.6f, 0, 0.6f));
+            stripes(f, black, y + 0.025f, y + 0.04f, 1.0f, vec3(-0.6f, 0, -0.6f), vec3(0.6f, 0, 0.6f));
+        }
+        for (float x = -0.38f; x < 0.39f; x += 0.05f) f.add(cone(vec3(x, b.hipY - 0.06f, 0.0f), vec3(x, b.hipY - 0.12f, 0.0f), 0.012f, 0.008f), cream); // fringe (front/back approx.)
+        // felt hat with ear flaps and a small brim
+        f.add(ell(b.headC + vec3(0, 0.22f * b.h, -0.03f * b.h), vec3(0.46f * b.h, 0.40f * b.h, 0.52f * b.h)), felt).clips = {above(b.headC.y + 0.12f * b.h)};
+        f.add(frust(b.headC.y + 0.12f * b.h, b.headC.y + 0.17f * b.h, 0.62f * b.h, 0.6f * b.h, 1.0f, vec3(0, 0.0f, 0.02f * b.h)), felt).clips = {front(b.headC.z)};
+        for (int s = -1; s <= 1; s += 2) f.add(box(b.headC + vec3(s * 0.42f * b.h, -0.08f * b.h, -0.03f * b.h), vec3(0.05f * b.h, 0.25f * b.h, 0.20f * b.h), 0.02f), felt);
+        stripes(f, poncho, b.headC.y + 0.22f * b.h, b.headC.y + 0.30f * b.h, 1.0f, vec3(-0.3f, 0, -0.3f), vec3(0.3f, 0, 0.3f));
+        // staff in the right hand
+        const vec3 hand = b.wrR + glm::normalize(b.wrR - b.elR) * 0.06f;
+        f.add(cone(vec3(hand.x + 0.02f, 0.0f, hand.z + 0.02f), vec3(hand.x - 0.02f, b.H + 0.05f, hand.z), 0.018f, 0.016f), wood);
+        out.push_back(f);
+    }
     { // Orks: much bigger and bulkier than humans, wild; ash-olive skin, head low between huge shoulders and a trapezius
       // hump, massive arms, underbite with big tusks, wild black mane with braids, war paint, scars; patchwork armour
       // scavenged from the old battlefields, torn fur, trophies of teeth and bone
