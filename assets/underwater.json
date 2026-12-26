@@ -2886,7 +2886,8 @@
    "cut": 800,
    "meander": 900,
    "meanderScale": 7000,
-   "gullies": { "cut": 50, "spacing": 3000, "width": 250, "foot": 900 }
+   "gullies": { "cut": 50, "spacing": 3000, "width": 250, "foot": 900 },
+   "fans": { "height": 60, "depth": 1500, "spread": 4 }
   },
   "reefs": {
    "//": "Riffsysteme warmer Meere (D-U16), eingeblendet zwischen temperature °C Wassertemperatur. Riffkrone in crest m unter dem Spiegel (rough m Unebenheit), Charaktere reefCharacter auf Krone und Wand, lagoonCharacter in der Lagune. barrier = Barriereriffe: Rifflinie km vor der Küste (Küstenabstand der Planetenkarte, verschoben wie die Küste; scale m Rauschen entlang, wiggleKm/wiggleScale feines Schwingen), Krone width m halbe Breite, wallSlope = Steilheit der Außenwand, backSlope = Rückseite zur Lagune, kein Riff wo der Grund tiefer als maxBase m liegt, Durchlässe (passShare, passScale m); share = Anteil der warmen Küsten (Flecken von regionScale m). atolls = Atolle auf warmen Seebergen (D-U15): Ring auf der Höhenlinie rise m über dem Mittel eines Rings von seamounts.ringKm, Krone width m halbe Breite, Lagune lagoonDepth m, wall/back = Außenwand und Rückseite, share = Anteil der Seeberge (Flecken von scale m).",

@@ -94,6 +94,9 @@ struct UnderwaterDef {
         float meander = 9000.0f, meanderScale = 70000.0f; // sideways swing of the course
         // Gullies: a finer, shallower set of the same kind on the upper slope.
         float gullyCut = 600.0f, gullySpacing = 30000.0f, gullyWidth = 2500.0f, gullyFoot = 9000.0f;
+        // Debris fans (D-U21): below the mouth the canyon's load spreads as a raised lobe along its line, widening with
+        // the distance; it starts where the cut fades out. 0 height = none.
+        float fanHeight = 0.0f, fanDepth = 9000.0f, fanSpread = 3.0f;
     };
     Canyons canyons;
     // Seamount fine form (D-U15) on the planet map's submerged peaks: where the planet elevation stands above every point

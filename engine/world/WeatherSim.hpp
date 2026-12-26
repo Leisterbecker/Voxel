@@ -62,6 +62,7 @@ public:
     // summer monsoon has set in.
     float rainSeason(double t) const;
     float monsoonAt(double t) const;
+    float seasonMean(double t) const { return seasonTemperature(t); } // deg C at the datum, without weather and time of day
     float dailyAmplitude(double t) const; // half the difference between day and night under a clear sky (deg C)
     int daysPerYear() const { return static_cast<int>(daysPerYear_); } // local season: 0 = midwinter; half a year after the calendar south of the equator
     vec2 frontAxis() const;                    // unit vector (x, z) the fronts move along
