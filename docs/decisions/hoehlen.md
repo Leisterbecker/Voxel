@@ -436,6 +436,8 @@ Erbauer der Meereshöhlen in `SeaCaves.cpp` (`hideout`) an.
 - **Häufigkeit**: 80 % der Grotten, in die ein Boot passt und deren Meer im Mittel wärmer als 3 °C ist. In Fjorden mit hohen Steilwänden findet der Gang meist keinen Ausgang.
 - **Neu an den Meereshöhlen**: `Part::cut` = von Menschen gehauen (glatte Wände, Gestein der Gegend, kein Bewuchs). Behoben: Felsblöcke in engen Gängen konnten den Weg versperren (Fjordgrotte
   25,3 km O / 29,6 km N, zwei Hallen unerreichbar) und sind dort jetzt kleiner; Fundstücke liegen nicht mehr vor Gangöffnungen.
+- **Leitern** (`game/player/Climbing.cpp`): Die Klettererkennung tastete nur 25 cm vor dem Körper und griff an einer 10 cm dicken Leiter vorbei, auch in den Bergwerken; sie prüft jetzt jeden Voxel
+  bis dahin und die Lücken zwischen den Sprossen.
 - Suche `find smuggler_cave`, `inspect` nennt den Ort „Schmugglerhöhle“.
 - **Geprüft** mit `seacaves.cpp` (Art 4 = nur Schmuggler) in echten Chunks: in zwei Höhlen Ufer, Ausgang und alle Hallen vom Meer aus erreichbar, nirgends Wasser neben Luft.
 - Testszene `scenes/smugglers.json` mit `scenes/headless_mines.json`, Bookmarks `schmuggler`, `schmuggler_ausgang`.
