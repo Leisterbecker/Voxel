@@ -166,11 +166,13 @@ void World::update(dvec3 camera) {
         done.swap(completed_);
     }
     chunksGenerated_ += done.size();
+    lastCompleted_ = done.size();
     for (Completed& c : done) {
         Level& level = levels_[c.level];
         auto it = level.chunks.find(c.key);
         if (it == level.chunks.end()) continue;
         Entry& e = it->second;
+        e.submitted = false;
         const bool inTarget = level.hasTarget && inBox(c.key, level.targetMin);
         const bool inCommitted = level.hasCommitted && inBox(c.key, level.committedMin);
         if (!inTarget && !inCommitted) {
@@ -189,6 +191,7 @@ void World::update(dvec3 camera) {
         }
     }
 
+    dispatch();
     retryUploads();
     for (int l = 0; l < settings_.levels; ++l) {
         Level& level = levels_[l];
@@ -202,6 +205,9 @@ void World::setTarget(int l, i64vec3 min, dvec3 camera) {
     level.targetMin = min;
     level.hasTarget = true;
     level.missing = 0;
+    // The queue is rebuilt for the new box and the current camera (D-T11): chunks the camera left behind are never
+    // generated, and the order follows the camera instead of where it was when the chunk entered a box.
+    level.queue.clear();
     const i64 chunkVoxels = static_cast<i64>(CHUNK_SIZE) << l;
     for (i64 z = 0; z < settings_.grid.z; ++z)
         for (i64 y = 0; y < settings_.grid.y; ++y)
@@ -209,12 +215,11 @@ void World::setTarget(int l, i64vec3 min, dvec3 camera) {
                 const i64vec3 key = min + i64vec3(x, y, z);
                 auto [it, inserted] = level.chunks.try_emplace(key);
                 Entry& e = it->second;
-                if (!inserted) {
-                    if (e.ready) ensureGpu(l, key, e);
-                    else level.missing++;
+                if (e.ready) {
+                    ensureGpu(l, key, e);
                     continue;
                 }
-                if (l == 0) {
+                if (inserted && l == 0) {
                     if (auto m = modified_.find(key); m != modified_.end()) {
                         e.ready = true;
                         e.chunk = m->second;
@@ -223,26 +228,59 @@ void World::setTarget(int l, i64vec3 min, dvec3 camera) {
                     }
                 }
                 level.missing++;
+                if (e.submitted) continue;
                 const dvec3 center = (dvec3(key) + 0.5) * static_cast<double>(chunkVoxels);
                 const double dist = glm::length(center - camera);
                 // Near chunks first; coarse levels slightly favored so the horizon fills early.
-                const float priority = static_cast<float>(dist / (1.0 + 0.6 * l));
-                auto inFlight = inFlight_;
-                (*inFlight)++;
-                static constexpr const char* CATEGORY[MAX_LEVELS] = {"Chunk L0", "Chunk L1", "Chunk L2", "Chunk L3",
-                                                                     "Chunk L4", "Chunk L5", "Chunk L6", "Chunk L7"};
-                jobs_.submit(
-                    priority,
-                    [this, l, key, inFlight] {
-                        WorldGenerator::Result r = generator_.generate(l, key);
-                        {
-                            std::lock_guard lock(completedMutex_);
-                            completed_.push_back({l, key, std::move(r)});
-                        }
-                        (*inFlight)--;
-                    },
-                    CATEGORY[std::min(l, MAX_LEVELS - 1)]);
+                level.queue.push_back({static_cast<float>(dist / (1.0 + 0.6 * l)), key});
             }
+    std::sort(level.queue.begin(), level.queue.end(),
+              [](const Queued& a, const Queued& b) { return a.priority > b.priority; });
+}
+
+void World::submitChunk(int l, const i64vec3& key, float priority) {
+    auto inFlight = inFlight_;
+    (*inFlight)++;
+    static constexpr const char* CATEGORY[MAX_LEVELS] = {"Chunk L0", "Chunk L1", "Chunk L2", "Chunk L3",
+                                                         "Chunk L4", "Chunk L5", "Chunk L6", "Chunk L7"};
+    jobs_.submit(
+        priority,
+        [this, l, key, inFlight] {
+            WorldGenerator::Result r = generator_.generate(l, key);
+            {
+                std::lock_guard lock(completedMutex_);
+                completed_.push_back({l, key, std::move(r)});
+            }
+            (*inFlight)--;
+        },
+        CATEGORY[std::min(l, MAX_LEVELS - 1)]);
+}
+
+// Hands the nearest queued chunks of all levels to the job system, only as many as the workers finish in about two
+// updates (D-T11). Before, every chunk of a new box was submitted at once: flying fast queued hundreds of thousands
+// of jobs, most of them for boxes the camera had long left, while the chunks in front of it waited.
+void World::dispatch() {
+    const size_t budget = 8 * static_cast<size_t>(jobs_.threadCount()) + 2 * lastCompleted_;
+    while (static_cast<size_t>(std::max(inFlight_->load(), 0)) < budget) {
+        int best = -1;
+        for (int l = 0; l < settings_.levels; ++l) {
+            Level& level = levels_[l];
+            while (!level.queue.empty()) { // drop stale entries
+                const Queued& q = level.queue.back();
+                auto it = level.chunks.find(q.key);
+                if (it != level.chunks.end() && !it->second.ready && !it->second.submitted) break;
+                level.queue.pop_back();
+            }
+            if (!level.queue.empty() && (best < 0 || level.queue.back().priority < levels_[best].queue.back().priority))
+                best = l;
+        }
+        if (best < 0) return;
+        Level& level = levels_[best];
+        const Queued q = level.queue.back();
+        level.queue.pop_back();
+        level.chunks[q.key].submitted = true;
+        submitChunk(best, q.key, q.priority);
+    }
 }
 
 void World::commit(int l) {
@@ -259,9 +297,10 @@ void World::commit(int l) {
             }
     gpu_.uploadGrid(l, level.slots, level.committedMin);
     level.gridDirty = false;
-    // Evict everything outside the box (pending jobs are discarded when they finish).
+    // Evict everything outside the box: also chunks still waiting in the queue (never generated); running jobs are
+    // discarded when they finish.
     for (auto it = level.chunks.begin(); it != level.chunks.end();) {
-        if (it->second.ready && !inBox(it->first, level.committedMin)) {
+        if ((it->second.ready || !it->second.submitted) && !inBox(it->first, level.committedMin)) {
             releaseGpu(it->second);
             it = level.chunks.erase(it);
         } else {
@@ -530,7 +569,9 @@ World::Stats World::stats() const {
     }
     s.gpuChunks = gpuChunks_;
     s.chunksGenerated = chunksGenerated_;
-    s.pendingJobs = jobs_.pending();
+    for (const Level& level : levels_) s.queuedChunks += level.queue.size(); // may hold a few stale entries
+    s.chunkJobs = static_cast<size_t>(std::max(inFlight_->load(), 0));
+    s.pendingJobs = jobs_.pending() + s.queuedChunks;
     s.modifiedChunks = modified_.size();
     return s;
 }

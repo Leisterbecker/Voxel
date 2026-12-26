@@ -121,3 +121,29 @@ Kartensuche. Strukturen brauchen Generator-Spalten statt Kartenproben (viel teur
 unter 1,5 m Höhe 32 m in Ebene-0-Spalten, wo die Bodenpflanzen stehen), höchstens 400 m. Die Vorschau im Browser zeichnet
 Vorder- und Seitenansicht des feinsten Modells als ImGui-Rechtecke (gleichfarbige Läufe je Zeile zusammengefasst, nach
 Tiefe abgedunkelt) statt einer eigenen Textur; das reicht für Form, Größe und Farben und braucht keinen GPU-Pfad.
+
+## D-T11 – Streaming: Chunk-Warteliste in der Welt, Nebenjobs begrenzt, Trace im Hintergrund
+Beim schnellen Fliegen reichte `World::setTarget` jeden noch fehlenden Chunk einer neuen Box sofort an das JobSystem
+weiter, mit der Entfernung zur damaligen Kamera als fester Priorität. Die Warteschlange wuchs ohne Grenze (Messung
+40 m/s: 60 000 Aufträge nach 30 s mit dem Testgitter, 340 000 mit dem Standardgitter), die meisten für Boxen, die die
+Kamera längst verlassen hatte; ihre nicht fertigen Einträge blieben in `Level::chunks`, und `commit` lief bei jedem
+Boxwechsel über alle (Hauptthread-Spitzen, die mit der Flugzeit wachsen).
+Jetzt hält jede Ebene eine eigene Warteliste (`Level::queue`), die `setTarget` für die neue Box und die aktuelle Kamera
+neu aufbaut und sortiert. `World::dispatch` gibt je Update nur so viele Chunks (nächste zuerst, über alle Ebenen mit
+derselben Gewichtung wie bisher) an das JobSystem, wie die Worker in etwa zwei Updates schaffen
+(`8 × Threads + 2 × im letzten Update fertig`). Chunks, die die Box verlassen, bevor sie dran sind, werden nie erzeugt und
+von `commit` entfernt; nur die wenigen laufenden Aufträge werden nach dem Ende verworfen. Ergebnis mit
+`--stream-test 30 --pos 0,400,0 --fly --move 0,0,-40` (Testgitter, 3 Worker): Warteschlange ≈ 4 500 statt 53 000 und
+konstant, `World::update` im Mittel 0,06 statt 0,31 ms, Spitze 0,6 statt 5,4 ms (wachsend). Der Durchsatz ist gleich;
+mit 3 Workern kommt keine Variante bei 40 m/s nach. `Stats::pendingJobs` zählt die Warteliste mit (`waitload` und
+Tests warten weiter auf alles); `queuedChunks`/`chunkJobs` getrennt, `--stream-test` zeigt sie mit erzeugten Chunks je
+Sekunde und der längsten Update-Zeit.
+Lange Nebenjobs (Talnebel, Stimmung, Bäume im Wind, Orographie, Wind im Gelände, Bergwolken, Fernfeld) markiert `Game`
+als Hintergrund (`JobSystem::setBackground`); höchstens `max(1, Threads / 3)` davon laufen gleichzeitig, die übrigen
+warten in einer eigenen Schlange (in Prioritätsreihenfolge) und kommen nach, sobald einer fertig ist. Vorher konnten
+sie alle Worker sekundenlang belegen, während Chunks warteten.
+`profile trace` formatierte die Datei am Ende auf dem Hauptthread (Sekunden ohne Bild bei vielen Ereignissen). Jetzt
+nimmt `endFrame` die Ereignisse nur aus den Puffern (`takeTrace`), geschrieben wird auf einem eigenen Thread;
+`prof::tracing()` bleibt wahr, bis die Datei fertig ist.
+Offen (Worldgen-Bereich): Hydrologie-Kacheln (≈ 1 s) blockieren alle Worker, deren Chunks auf dieselbe Kachel warten;
+Abhilfe wäre, Kacheln in Flugrichtung vorab als Hintergrundjob zu bauen.

@@ -122,10 +122,15 @@ int runStreamTest(const LaunchOptions& options) {
     const double dt = 1.0 / 60.0;
     const auto start = clock::now();
     double nextReport = 1.0;
+    double updateSumMs = 0, updateMaxMs = 0, secondMaxMs = 0; // main-thread cost of World::update
+    u64 lastGenerated = world.stats().chunksGenerated;
     for (double t = 0.0; t < options.streamTest; t += dt) {
         pos += velocity * dt;
         if (!fly) pos = groundCamera(pos);
+        const auto u0 = clock::now();
         world.update(pos);
+        const double updateMs = std::chrono::duration<double, std::milli>(clock::now() - u0).count();
+        updateSumMs += updateMs, updateMaxMs = std::max(updateMaxMs, updateMs), secondMaxMs = std::max(secondMaxMs, updateMs);
         frames++;
         const World::Stats st = world.stats();
         maxWaiting = std::max(maxWaiting, st.waitingForGpu);
@@ -161,14 +166,20 @@ int runStreamTest(const LaunchOptions& options) {
             nextReport += 1.0;
             std::string line;
             for (int l = 0; l < L; ++l) line += std::format(" L{}:{}c/{:+.1f}", l, commits[l], worstMargin[l]);
-            log::info("t={:4.1f}s jobs={:5} gpuWaiting={:5} bricks={:5.0f}MB |{}", t, st.pendingJobs, st.waitingForGpu,
-                      sink.bricks() / 1024.0, line);
+            log::info("t={:4.1f}s jobs={:6} (chunks queued {:5}, running {:3}) generated {:4}/s update max {:5.1f} ms "
+                      "gpuWaiting={:5} bricks={:5.0f}MB |{}",
+                      t, st.pendingJobs, st.queuedChunks, st.chunkJobs, st.chunksGenerated - lastGenerated, secondMaxMs,
+                      st.waitingForGpu, sink.bricks() / 1024.0, line);
+            lastGenerated = st.chunksGenerated;
+            secondMaxMs = 0;
         }
         // Real time: the generator gets as much wall-clock time as in the game.
         std::this_thread::sleep_until(start + std::chrono::duration_cast<clock::duration>(std::chrono::duration<double>(t + dt)));
     }
     log::info("Frames {}, max chunks waiting for GPU memory {}, upload failures {}, peak {:.0f} MB", frames, maxWaiting,
               sink.failures, sink.peakBricks / 1024.0);
+    log::info("World::update on the main thread: avg {:.2f} ms, max {:.1f} ms", updateSumMs / std::max(frames, 1),
+              updateMaxMs);
     for (int l = 0; l < L; ++l)
         log::info("  level {}: {} commits, region outside box {:.0f}% (margin {:+.1f}), chunks shown coarser: "
                   "avg {:.1f} / max {} in region, avg {:.1f} / max {} in inner half",
