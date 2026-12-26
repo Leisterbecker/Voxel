@@ -125,7 +125,7 @@ struct FrameUniforms {
     vec4 waveLook{0.0f};       // x: strength of the foam, yz: wind of the first and of the most whitecaps (m/s)
     uvec4 waveFetch[256];     // 64 x 64 points, one byte each (Waves::packed)
     vec4 seaIce{-1.0f, 0.0f, 0.0f, 0.1f};     // ice on the sea (D-W45, seaice.glsl): x: thickness (m) at the render origin (< 0: none yet), yz: change per m, w: carries from (m)
-    vec4 seaIceOpen{0.0f, 0.0f, 0.0f, 96.0f}; // x: open water between the floes 0..1 there, yz: change per m, w: size of the floes (voxels)
+    vec4 seaIceOpen{0.0f, 0.0f, 0.0f, 1500.0f}; // x: open water between the floes 0..1 there, yz: change per m, w: size of the largest floes (voxels)
     vec4 seaIceLook{0.0f};                    // x: sea level (m), y: 1 = any ice in sight, z: melt ponds 0..1
 };
 

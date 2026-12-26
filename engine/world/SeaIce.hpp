@@ -20,7 +20,7 @@ struct SeaIceParams {
     float closing = 60.0f;       // deg C days of frost until open leads have closed
     float stormWind = 11.0f, stormOpening = 0.05f; // m/s from which leads open, share per real day at twice that
     float carry = 0.10f;         // m that carries a person
-    float floeSize = 9.6f;       // m
+    float floeSize = 150.0f;     // m of the largest floes
     void load(const nlohmann::json& j);
 };
 
@@ -41,16 +41,23 @@ struct SeaIceField {
     float level = -1.0f, open = 0.0f;         // at `ref`
     vec2 levelAcross{0.0f}, openAcross{0.0f}; // change per m along x and z
     dvec2 ref{0.0};                           // world xz (m)
-    float carry = 0.10f, floeSize = 9.6f;
+    float carry = 0.10f, floeSize = 150.0f;
     float seaLevel = 0.0f; // m
+    bool operator==(const SeaIceField&) const = default;
 
     // Flowing water at this altitude (m, of the voxel or its top) is the sea or a river mouth, not a river.
     bool isSea(double altitude) const { return altitude > seaLevel - 0.35 && altitude < seaLevel + 0.15; }
     bool any(double reach) const { return level + (glm::abs(levelAcross.x) + glm::abs(levelAcross.y)) * static_cast<float>(reach) > -0.05f; }
     float thickness(dvec2 xz) const; // m
     float openAt(dvec2 xz) const;    // 0..1
-    // How far a voxel column lies inside its floe (m), below 0 between the floes.
-    float floeEdge(i64vec2 column, double voxelSize) const;
+    struct Floe {
+        float edge = 1e9f; // m a voxel column lies inside its floe, below 0 between the floes
+        float seam = 1e9f; // m to the nearest seam that has not opened yet
+        float tone = 0.0f; // 0..1, its own shade
+    };
+    // Plates of `floeSize` break into smaller ones as the sheet opens, some early, some late: so large floes lie
+    // among smaller ones and rubble.
+    Floe floe(i64vec2 column, double voxelSize) const;
     // Ice that carries under this column?
     bool carries(i64vec2 column, double voxelSize) const;
 };

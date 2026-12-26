@@ -45,7 +45,7 @@ float traceGround(ivec2 cell) {
         vec2 relM = xz * U.camPos.w;
         if (seaIceAt(relM) < U.seaIce.w) return SNOW_NONE;
         SeaFloe f = seaFloe(cell, seaOpenAt(relM));
-        return f.edge > 0.06 || (f.edge > f.seam - 0.01 && (f.side & 0x400u) != 0u) ? top : SNOW_NONE; // some cracks have drifted over
+        return f.edge > 0.06 && (f.seam > 0.06 || (f.side & 0x400u) != 0u) ? top : SNOW_NONE; // some cracks have drifted over
     }
     if ((flags & MAT_LIQUID) != 0u && (A.frostRange.w == 0.0 || waterIce(top * U.camPos.w, flags) < A.frostRange.z)) return SNOW_NONE;
     return top;
