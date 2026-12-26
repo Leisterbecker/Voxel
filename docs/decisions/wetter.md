@@ -871,3 +871,5 @@ Auftrag des Nutzers, Wunsch von underwater (D-U12). Bisher galt das Meer als Flu
 - **Bild**: Schnee liegt als Höhenfeld auf den Schollen, Wellen und Schaum enden am Eis, von unten Tageslicht durch die Rinnen und Eisalgen. In der Fernsicht
   sind Meer und zugefrorene Seen jetzt ebenfalls weiß. Der Shader liest das Muster nur einmal je Bildpunkt (`readSea`).
 - `weather.seaIce` (m) und `weather.seaIceOpen` (0–1) stellen es von Hand, `--weather-test` druckt Wassertemperatur und Eis.
+- **Grenzen**: Schollen liegen still und schaukeln nicht, das Eis hat keine eigene Höhe über dem Wasser. Robben oder Eisbären gibt es nicht (creatures), eigene
+  Klänge wie Knirschen zwischen Schollen auch nicht (Sound). Im Fernbild jenseits der Voxel sieht man die Bedeckung, keine einzelnen Schollen.

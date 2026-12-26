@@ -26,7 +26,8 @@ float traceGround(ivec2 cell) {
     float boxTop1 = float((U.levels[L1].gridMinRel.y + U.grid.y) * 32) * s1;
     float contentTop1 = float(U.levels[L1].slotOffset.w * 32) * s1;
     float topL0 = float((U.levels[0].gridMinRel.y + U.grid.y) * 32);
-    float start = min(boxTop1, contentTop1) - 0.5;
+    // From above the content: the open sea ends exactly at its top, a start inside it would find the wrong height.
+    float start = min(boxTop1 - 0.5, contentTop1 + 0.5);
     const vec3 down = vec3(0.0, -1.0, 0.0);
     Hit h;
     h.hit = false;
@@ -36,7 +37,7 @@ float traceGround(ivec2 cell) {
         h = traceRay(vec3(xz.x, start, xz.y), down, 0.0, 400.0 / U.camPos.w, 0, MAT_PLANT);
     }
     if (!h.hit || h.mat == 0u) return SNOW_NONE;
-    float top = start - h.t + float(U.origin.y);
+    float top = ceil(start - h.t + float(U.origin.y) - 0.01); // whole voxels, also where the ray began inside one
     uint flags = materialFlags(h.mat);
     // Water holds no snow unless its ice carries (D-W25); on the sea it lies on the floes (D-W45).
     if ((flags & MAT_LIQUID) != 0u && (flags & MAT_FLOWS) != 0u && isSea(top * U.camPos.w)) {
