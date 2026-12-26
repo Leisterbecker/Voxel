@@ -91,7 +91,7 @@ shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surf
                  raymarch, farfield, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
                  trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, portalscene.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl, farfield.glsl,
                  seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl, afterrain.glsl, waves.glsl, nightsky.glsl,
-                 sandstorm.glsl, sandwall.glsl
+                 sandstorm.glsl, sandwall.glsl, tornado.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -379,6 +379,10 @@ assets/          JSON-Daten (siehe README)
   trockenen, warmen Gegenden (Niederschlag / Trockengrenze < 0,85) mit losem Boden; Staubwand zieht mit dem Wind heran, `cloudShadow` und `skyColor`
   enthalten ihren Schatten und ihr Licht, `WeatherController::setSandStorm` den Sturmwind. `sandstorm [m [hold]] | end`, `sandstorm.strength|perDay|drift`.
   Test: `--pos 44000,311.6,418000 --look 160,8 --hour 10`, `set weather.windDir 340`, `sandstorm 1800 hold` (Wand), `-900 hold` (mittendrin), `-5000 hold` (danach).
+* Wirbelstürme und Wasserhosen (D-W43, `engine/world/Tornado.*`, `shaders/tornado.glsl`, `weather.json` → `tornado`): sehr selten in schweren Gewittern über
+  Land, öfter als Wasserhose unter Schauern über Meer und großen Seen; der Wind dreht sich darum (`WindField::Vortex` = `twisterWind` in weather.glsl), nichts wird
+  zerstört. `tornado [m [richtung]] [hold] | end`, `tornado.strength|perStormHour|spoutsPerHour`. Test: `--weather storm --pos 650,362,-315 --look 100,6 --hour 15`,
+  `tornado 300 100 hold`; am Meer `--pos 14900,6,9000 --look 90,8`, `weather showers`, `tornado 600 90 hold`.
 * Interaktion (D-W8): Körper am Boden (`CharacterBody`) drücken Pflanzen weg; Karte `interaction.comp` (Binding 26),
   Leser `interactionAt(worldM)` → xy Auslenkung (m), z niedergetreten; in Debug-Ansicht 8 grün/weiß.
 * Wettersimulation (D-W9, `engine/world/WeatherSim.*`, `weather.json` → `simulation`): Jahreszeiten, Wetterlagen,
