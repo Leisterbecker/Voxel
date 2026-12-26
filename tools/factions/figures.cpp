@@ -100,8 +100,9 @@ struct Body {
     float H = 1.75f;      // height
     float heads = 6.8f;   // height in head heights (stylisation)
     float legShare = 0.47f;
-    float shoulder = 0.42f, hip = 0.33f, depth = 0.21f;
-    float limb = 1.0f;    // limb thickness factor
+    float shoulder = 0.46f, hip = 0.36f, depth = 0.24f;
+    float limb = 1.1f;    // limb thickness factor
+    float belly = 0.2f;   // 0 flat .. 1 big
     float armOut = 0.10f; // A-pose (rad)
     // derived
     float h = 0, chinY = 0, shoulderY = 0, waistY = 0, hipY = 0;
@@ -126,6 +127,24 @@ struct Body {
         headC = vec3(0, chinY + 0.5f * h, 0.0f);
     }
 };
+
+// Individual variation (seed 0 = the standard figure of a people): height, shoulders, hips, depth, limbs, belly, head.
+uint32_t g_varSeed = 0;
+float varRand(int k) {
+    uint32_t h = g_varSeed * 2654435761u ^ static_cast<uint32_t>(k) * 40503u;
+    h ^= h >> 15, h *= 0x2c1b3c6du, h ^= h >> 12, h *= 0x297a2d39u, h ^= h >> 15;
+    return (h & 0xFFFF) / 32767.5f - 1.0f; // -1..1
+}
+void vary(Body& b) {
+    if (!g_varSeed) return;
+    b.H *= 1.0f + 0.055f * varRand(1);
+    b.shoulder *= 1.0f + 0.09f * varRand(2);
+    b.hip *= 1.0f + 0.08f * varRand(3);
+    b.depth *= 1.0f + 0.10f * varRand(4);
+    b.limb *= 1.0f + 0.12f * varRand(5);
+    b.belly = std::clamp(b.belly + 0.45f * varRand(6), 0.0f, 1.0f);
+    b.heads += 0.25f * varRand(7);
+}
 
 struct Face {
     int skin = 0, hair = 0, eyes = 0, brows = 0, mouth = 0;
@@ -159,6 +178,7 @@ void body(Figure& f, const Body& b, int skin) {
     f.add(frust(b.shoulderY - 0.05f, b.shoulderY + 0.01f, b.shoulder * 0.5f - 0.06f, 0.07f, b.depth / b.shoulder * 1.1f), skin);
     f.add(ell(vec3(0, b.shoulderY - 0.045f, 0), vec3(b.shoulder * 0.5f, 0.055f, b.depth * 0.5f)), skin); // shoulders
     f.add(cone(vec3(0, b.shoulderY - 0.04f, 0), vec3(0, b.chinY + 0.03f, -0.01f), 0.055f * L, 0.05f * L), skin); // neck
+    if (b.belly > 0.02f) f.add(ell(vec3(0, b.waistY + 0.01f, b.depth * 0.08f * b.belly), vec3(b.hip * 0.46f + 0.02f * b.belly, 0.15f, b.depth * (0.42f + 0.28f * b.belly))), skin);
 }
 
 void head(Figure& f, const Body& b, const Face& fc) {
@@ -201,17 +221,18 @@ void hairCap(Figure& f, const Body& b, int c, float fringe = 0.15f, float back =
     f.add(ell(hc, r), c).clips = {above(b.headC.y + fringe * h)};
     f.add(ell(hc, r), c).clips = {behind(-0.08f * h), above(b.headC.y + back * h)};
 }
-void beard(Figure& f, const Body& b, int c, float size = 1.0f, float len = 0.0f) {
+void beard(Figure& f, const Body& b, int c, float size = 1.0f, float len = 0.0f, float width = 1.0f) {
     const float h = b.h;
     const vec3 c0 = b.headC + vec3(0, -0.27f * h, 0.12f * h);
-    f.add(ell(c0, vec3(0.33f * h, 0.30f * h * size, 0.32f * h)), c).clips = {below(b.headC.y - 0.12f * h), front(-0.05f * h)};
-    f.add(box(b.headC + vec3(0, -0.17f * h, 0.42f * h), vec3(0.14f * h, 0.035f * h, 0.05f * h), 0.01f), c); // moustache
-    if (len > 0) f.add(cone(c0 + vec3(0, -0.1f * h, 0.05f * h), c0 + vec3(0, -0.1f * h - len, 0.12f * h), 0.26f * h, 0.12f * h), c);
+    f.add(ell(c0, vec3(0.33f * h * width, 0.30f * h * size, 0.32f * h * std::sqrt(width))), c).clips = {below(b.headC.y - 0.12f * h + (width - 1.0f) * 0.1f * h), front(-0.05f * h)};
+    f.add(box(b.headC + vec3(0, -0.17f * h, 0.42f * h), vec3(0.14f * h * width, 0.035f * h * width, 0.05f * h), 0.01f), c); // moustache
+    if (len > 0) f.add(cone(c0 + vec3(0, -0.1f * h, 0.05f * h), c0 + vec3(0, -0.1f * h - len, 0.14f * h + 0.05f * len), 0.26f * h * width, 0.14f * h * width), c);
 }
 
 // Clothing helpers (outer layers, slightly bigger than the body)
 void shirt(Figure& f, const Body& b, int c, float sleeve = 1.0f, float e = 0.012f) {
     const float L = b.limb;
+    if (b.belly > 0.02f) f.add(ell(vec3(0, b.waistY + 0.01f, b.depth * 0.08f * b.belly), vec3(b.hip * 0.46f + 0.02f * b.belly + e, 0.15f + e, b.depth * (0.42f + 0.28f * b.belly) + e)), c);
     f.add(frust(b.waistY - 0.08f, b.shoulderY - 0.03f, b.hip * 0.48f + e, b.shoulder * 0.5f - 0.03f + e, b.depth / b.shoulder * 1.1f), c);
     f.add(frust(b.shoulderY - 0.05f, b.shoulderY + 0.015f, b.shoulder * 0.5f - 0.06f + e, 0.075f + e, b.depth / b.shoulder * 1.15f), c); // trapezius slope
     f.add(ell(vec3(0, b.shoulderY - 0.045f, 0), vec3(b.shoulder * 0.5f + e, 0.058f + e, b.depth * 0.5f + e)), c);
@@ -242,7 +263,8 @@ void skirt(Figure& f, const Body& b, int c, float bottom, float flare, float e =
     f.add(frust(bottom, b.waistY + 0.02f, b.hip * 0.5f + e + flare, b.hip * 0.46f + e, b.depth / b.hip * 1.25f), c);
 }
 void belt(Figure& f, const Body& b, int c, float y, float w = 0.035f, float e = 0.025f) {
-    f.add(frust(y - w, y + w, b.hip * 0.49f + e, b.hip * 0.49f + e, b.depth / b.hip * 1.2f), c);
+    e += 0.035f * b.belly;
+    f.add(frust(y - w, y + w, b.hip * 0.49f + e, b.hip * 0.49f + e, b.depth / b.hip * 1.2f + 0.3f * b.belly), c);
 }
 void gloves(Figure& f, const Body& b, int c, float cuff = 0.3f) {
     for (int s = 0; s < 2; ++s) {
@@ -275,7 +297,7 @@ std::vector<Figure> makeFigures() {
 
     { // Landvolk, Mann: linen shirt, green wool tunic, hose, turnshoes, hood with shoulder cape (down)
         Figure f{"land_m", "Landvolk (Mann)"};
-        Body b; b.H = 1.76f; b.build(); setHead(f, b);
+        Body b; b.H = 1.76f; vary(b); b.build(); setHead(f, b);
         Face fc; fc.skin = f.col("#d9a47f"); fc.hair = f.col("#5a3a20"); fc.eyes = f.col("#2a2420"); fc.brows = fc.hair; fc.mouth = f.col("#9a5a48");
         body(f, b, fc.skin);
         head(f, b, fc);
@@ -299,7 +321,7 @@ std::vector<Figure> makeFigures() {
     }
     { // Landvolk, Frau: dress, apron, laced bodice, linen coif, long braid
         Figure f{"land_f", "Landvolk (Frau)"};
-        Body b; b.H = 1.66f; b.shoulder = 0.38f; b.hip = 0.35f; b.depth = 0.20f; b.limb = 0.9f; b.build(); setHead(f, b);
+        Body b; b.H = 1.66f; b.shoulder = 0.41f; b.hip = 0.39f; b.depth = 0.22f; b.limb = 1.0f; vary(b); b.build(); setHead(f, b);
         Face fc; fc.skin = f.col("#e0ae8a"); fc.hair = f.col("#8a5a2a"); fc.eyes = f.col("#3a4a3a"); fc.brows = fc.hair; fc.mouth = f.col("#8a4a44");
         fc.jaw = 0.85f; fc.nose = 0.7f;
         body(f, b, fc.skin);
@@ -321,7 +343,7 @@ std::vector<Figure> makeFigures() {
     }
     { // Landvolk, Waffenknecht: quilted gambeson, mail coif, kettle hat (armour over clothing)
         Figure f{"land_soldier", "Landvolk (Rüstung)"};
-        Body b; b.H = 1.78f; b.shoulder = 0.45f; b.build(); setHead(f, b);
+        Body b; b.H = 1.78f; b.shoulder = 0.48f; vary(b); b.build(); setHead(f, b);
         Face fc; fc.skin = f.col("#c99474"); fc.hair = f.col("#3a2a1a"); fc.eyes = f.col("#2a2420"); fc.brows = fc.hair; fc.mouth = f.col("#8a5040");
         body(f, b, fc.skin);
         head(f, b, fc);
@@ -351,7 +373,7 @@ std::vector<Figure> makeFigures() {
     }
     { // Eisvolk: stocky, round broad face, knee-length fur parka with ruff, chin tattoo
         Figure f{"ice", "Eisvolk"};
-        Body b; b.H = 1.68f; b.heads = 6.4f; b.shoulder = 0.47f; b.hip = 0.38f; b.depth = 0.25f; b.limb = 1.15f; b.build(); setHead(f, b);
+        Body b; b.H = 1.68f; b.heads = 6.4f; b.shoulder = 0.50f; b.hip = 0.40f; b.depth = 0.27f; b.limb = 1.25f; b.belly = 0.35f; vary(b); b.build(); setHead(f, b);
         Face fc; fc.skin = f.col("#c99a72"); fc.hair = f.col("#1e1a18"); fc.eyes = f.col("#1a1410"); fc.brows = fc.hair; fc.mouth = f.col("#8a5040");
         fc.faceWidth = 1.12f; fc.nose = 0.6f; fc.noseWidth = 1.3f; fc.jaw = 1.1f;
         body(f, b, fc.skin);
@@ -380,7 +402,7 @@ std::vector<Figure> makeFigures() {
     }
     { // Wüstenvolk: tall and slender, layered robe, indigo turban and veil, kohl, brass sash
         Figure f{"desert", "Wüstenvolk"};
-        Body b; b.H = 1.83f; b.heads = 7.0f; b.shoulder = 0.40f; b.hip = 0.31f; b.depth = 0.19f; b.limb = 0.85f; b.legShare = 0.49f; b.build(); setHead(f, b);
+        Body b; b.H = 1.83f; b.heads = 7.0f; b.shoulder = 0.43f; b.hip = 0.33f; b.depth = 0.21f; b.limb = 0.95f; b.legShare = 0.49f; b.belly = 0.1f; vary(b); b.build(); setHead(f, b);
         Face fc; fc.skin = f.col("#8d5a3b"); fc.hair = f.col("#1a1210"); fc.eyes = f.col("#1a1210"); fc.brows = fc.hair; fc.mouth = f.col("#5a3022");
         fc.faceWidth = 0.92f; fc.nose = 1.3f; fc.noseWidth = 0.8f;
         body(f, b, fc.skin);
@@ -405,7 +427,7 @@ std::vector<Figure> makeFigures() {
     }
     { // Seevolk: wiry, tanned, bandana, striped sleeveless shirt, sash, breeches, barefoot, tattoos, earring
         Figure f{"sea", "Seevolk"};
-        Body b; b.H = 1.74f; b.shoulder = 0.44f; b.hip = 0.31f; b.limb = 0.95f; b.build(); setHead(f, b);
+        Body b; b.H = 1.74f; b.shoulder = 0.48f; b.hip = 0.34f; b.limb = 1.08f; b.belly = 0.1f; vary(b); b.build(); setHead(f, b);
         Face fc; fc.skin = f.col("#b9805a"); fc.hair = f.col("#2a1e14"); fc.eyes = f.col("#2a3a4a"); fc.brows = fc.hair; fc.mouth = f.col("#7a4030");
         fc.nose = 1.1f;
         body(f, b, fc.skin);
@@ -432,7 +454,7 @@ std::vector<Figure> makeFigures() {
     }
     { // Volk unter Tage: small, slim, pale, big light eyes, deep hood and cape, wrapped legs, glow lantern
         Figure f{"under", "Volk unter Tage"};
-        Body b; b.H = 1.60f; b.heads = 6.5f; b.shoulder = 0.38f; b.hip = 0.30f; b.depth = 0.19f; b.limb = 0.85f; b.build(); setHead(f, b);
+        Body b; b.H = 1.60f; b.heads = 6.5f; b.shoulder = 0.41f; b.hip = 0.32f; b.depth = 0.21f; b.limb = 0.95f; b.belly = 0.05f; vary(b); b.build(); setHead(f, b);
         Face fc; fc.skin = f.col("#d4cec8"); fc.hair = f.col("#cfc8bc"); fc.eyes = f.col("#20262a"); fc.eyeWhite = f.col("#a8b4b8"); fc.brows = f.col("#b8b0a4");
         fc.mouth = f.col("#9a8a88"); fc.nose = 0.7f; fc.ears = 1.3f;
         body(f, b, fc.skin);
@@ -457,7 +479,7 @@ std::vector<Figure> makeFigures() {
     }
     { // Volk am Schlund: lean, climbing harness, moss jerkin, rope coil, leather cap with crystal goggles, braid
         Figure f{"chasm", "Volk am Schlund"};
-        Body b; b.H = 1.71f; b.shoulder = 0.42f; b.hip = 0.31f; b.limb = 0.95f; b.build(); setHead(f, b);
+        Body b; b.H = 1.71f; b.shoulder = 0.45f; b.hip = 0.34f; b.limb = 1.05f; b.belly = 0.05f; vary(b); b.build(); setHead(f, b);
         Face fc; fc.skin = f.col("#c4906a"); fc.hair = f.col("#6a4a2a"); fc.eyes = f.col("#2a3a2a"); fc.brows = fc.hair; fc.mouth = f.col("#8a5040");
         body(f, b, fc.skin);
         head(f, b, fc);
@@ -492,7 +514,7 @@ std::vector<Figure> makeFigures() {
     }
     { // Die Verderbten (Zirkel): tall and gaunt, bald with runes, glowing veins, high collar, violet robe, crystal growth
         Figure f{"corrupt", "Die Verderbten"};
-        Body b; b.H = 1.88f; b.heads = 7.3f; b.shoulder = 0.40f; b.hip = 0.29f; b.depth = 0.18f; b.limb = 0.78f; b.legShare = 0.48f; b.build(); setHead(f, b);
+        Body b; b.H = 1.88f; b.heads = 7.3f; b.shoulder = 0.41f; b.hip = 0.30f; b.depth = 0.19f; b.limb = 0.84f; b.belly = 0.0f; b.legShare = 0.48f; vary(b); b.build(); setHead(f, b);
         Face fc; fc.skin = f.col("#cfc3c8"); fc.hair = fc.skin; fc.eyes = f.col("#d080ff", true); fc.brows = f.col("#8a7a88"); fc.mouth = f.col("#6a5060");
         fc.faceWidth = 0.88f; fc.nose = 1.2f; fc.noseWidth = 0.7f; fc.jaw = 0.8f;
         body(f, b, fc.skin);
@@ -530,7 +552,7 @@ std::vector<Figure> makeFigures() {
     }
     { // Zwerge A: short, very broad, big head and nose, long braided beard with rings, mail under a leather apron
         Figure f{"dwarf_a", "Zwerge A"};
-        Body b; b.H = 1.38f; b.heads = 4.6f; b.legShare = 0.36f; b.shoulder = 0.54f; b.hip = 0.42f; b.depth = 0.30f; b.limb = 1.35f; b.armOut = 0.16f; b.build(); setHead(f, b);
+        Body b; b.H = 1.38f; b.heads = 4.6f; b.legShare = 0.36f; b.shoulder = 0.62f; b.hip = 0.48f; b.depth = 0.36f; b.limb = 1.6f; b.belly = 0.75f; b.armOut = 0.16f; vary(b); b.build(); setHead(f, b);
         Face fc; fc.skin = f.col("#d49c7a"); fc.hair = f.col("#7a3e1f"); fc.eyes = f.col("#20262a"); fc.brows = fc.hair; fc.mouth = fc.hair;
         fc.nose = 2.0f; fc.noseWidth = 1.5f; fc.browHeavy = 1.0f; fc.faceWidth = 1.1f; fc.jaw = 1.1f;
         body(f, b, fc.skin);
@@ -544,29 +566,31 @@ std::vector<Figure> makeFigures() {
         shirt(f, b, mailC, 0.6f, 0.025f);
         skirt(f, b, mailC, b.hipY - 0.06f, 0.03f);
         mail(f, mailD, vec3(-0.5f, b.hipY - 0.06f, -0.4f), vec3(0.5f, b.shoulderY + 0.1f, 0.4f));
-        f.add(box(vec3(0, (b.knL.y + b.waistY) * 0.5f, b.depth * 0.5f + 0.03f), vec3(0.17f, (b.waistY - b.knL.y) * 0.5f, 0.02f), 0.01f), apron);
+        f.add(box(vec3(0, (b.knL.y + b.waistY) * 0.5f, b.depth * (0.5f + 0.22f * b.belly) + 0.03f), vec3(0.17f, (b.waistY - b.knL.y) * 0.5f, 0.02f), 0.01f), apron);
         belt(f, b, beltC, b.waistY - 0.02f, 0.05f, 0.05f);
-        f.add(box(vec3(0, b.waistY - 0.02f, b.depth * 0.5f + 0.08f), vec3(0.05f, 0.045f, 0.015f), 0.01f), brass);
+        f.add(box(vec3(0, b.waistY - 0.02f, b.depth * (0.5f + 0.25f * b.belly) + 0.07f), vec3(0.05f, 0.045f, 0.015f), 0.01f), brass);
         boots(f, b, boot, 0.45f, 0.03f);
         gloves(f, b, beltC, 0.35f);
         // long beard with two braids and brass rings
-        beard(f, b, fc.hair, 1.2f, 0.20f);
-        for (int s = -1; s <= 1; s += 2) {
-            const vec3 a0 = b.headC + vec3(s * 0.16f * b.h, -0.5f * b.h, 0.3f * b.h), a1 = vec3(s * 0.07f, b.waistY - 0.05f, b.depth * 0.5f + 0.06f);
-            f.add(cone(a0, a1, 0.035f, 0.02f), fc.hair);
-            f.add(ell(glm::mix(a0, a1, 0.75f), vec3(0.03f, 0.018f, 0.03f)), brass);
+        beard(f, b, fc.hair, 1.6f, 0.30f, 1.35f);
+        for (int s = -1; s <= 1; s += 2) { // sideburns into the hair, two thick braids down past the belt
+            f.add(box(b.headC + vec3(s * 0.36f * b.h, -0.12f * b.h, 0.08f * b.h), vec3(0.07f * b.h, 0.25f * b.h, 0.22f * b.h), 0.03f), fc.hair);
+            const vec3 a0 = b.headC + vec3(s * 0.20f * b.h, -0.55f * b.h, 0.32f * b.h), a1 = vec3(s * 0.09f, b.hipY - 0.02f, b.depth * 0.5f + 0.14f);
+            f.add(cone(a0, a1, 0.045f, 0.028f), fc.hair);
+            f.add(ell(glm::mix(a0, a1, 0.6f), vec3(0.04f, 0.02f, 0.04f)), brass);
+            f.add(ell(glm::mix(a0, a1, 0.85f), vec3(0.035f, 0.018f, 0.035f)), brass);
         }
         out.push_back(f);
     }
     { // Zwerge B: even more massive, dark plate, closed face mask with eye slit and crystal studs, pale beard below
         Figure f{"dwarf_b", "Zwerge B"};
-        Body b; b.H = 1.32f; b.heads = 4.4f; b.legShare = 0.35f; b.shoulder = 0.56f; b.hip = 0.44f; b.depth = 0.32f; b.limb = 1.4f; b.armOut = 0.2f; b.build(); setHead(f, b);
+        Body b; b.H = 1.32f; b.heads = 4.4f; b.legShare = 0.35f; b.shoulder = 0.64f; b.hip = 0.50f; b.depth = 0.38f; b.limb = 1.65f; b.belly = 0.6f; b.armOut = 0.2f; vary(b); b.build(); setHead(f, b);
         Face fc; fc.skin = f.col("#b89a8a"); fc.hair = f.col("#c8c4bc"); fc.eyes = f.col("#20262a"); fc.brows = fc.hair; fc.mouth = fc.hair;
         fc.nose = 1.2f; fc.faceWidth = 1.1f;
         body(f, b, fc.skin);
         head(f, b, fc);
         const int plate = f.col("#3a3d44"), plateL = f.col("#5a5e66"), dark = f.col("#141416"), crystal = f.col("#6fd0ff", true), trous = f.col("#2a2a30"), beltC = f.col("#2a2018");
-        beard(f, b, fc.hair, 1.3f, 0.28f);
+        beard(f, b, fc.hair, 1.7f, 0.36f, 1.4f);
         trousers(f, b, trous);
         shirt(f, b, plate, 1.0f, 0.04f);
         skirt(f, b, plate, b.hipY - 0.10f, 0.05f, 0.04f);
@@ -590,7 +614,7 @@ std::vector<Figure> makeFigures() {
     }
     { // Kobold: small, big head, big pointed ears, long nose, red pointed cap, smock, bare big feet
         Figure f{"kobold", "Kobold"};
-        Body b; b.H = 0.80f; b.heads = 3.2f; b.legShare = 0.30f; b.shoulder = 0.24f; b.hip = 0.21f; b.depth = 0.14f; b.limb = 0.6f; b.armOut = 0.2f; b.build(); setHead(f, b);
+        Body b; b.H = 0.80f; b.heads = 3.2f; b.legShare = 0.30f; b.shoulder = 0.24f; b.hip = 0.21f; b.depth = 0.14f; b.limb = 0.6f; b.belly = 0.3f; b.armOut = 0.2f; vary(b); b.build(); setHead(f, b);
         f.hi.y = 1.25f;
         f.headHi = 1.2f;
         Face fc; fc.skin = f.col("#c98f62"); fc.hair = f.col("#5a3a22"); fc.eyes = f.col("#101010"); fc.brows = fc.hair; fc.mouth = f.col("#5a2a1a");
@@ -884,5 +908,22 @@ int main(int argc, char** argv) {
         std::printf("%-14s %3d x %3d x %3d voxels, %.2f m\n", f.id.c_str(), g.nx, g.ny, g.nz, f.height);
     }
     std::fclose(list);
+    // individual variation: five people of some peoples next to the standard figure
+    FILE* vl = std::fopen((out + "/variants.txt").c_str(), "w");
+    for (const char* id : {"land_m", "land_f", "sea", "ice", "desert", "dwarf_a"}) {
+        std::fprintf(vl, "%s", id);
+        for (uint32_t seed = 0; seed <= 5; ++seed) {
+            g_varSeed = seed ? seed * 7919u + static_cast<uint32_t>(std::string(id).size()) : 0;
+            for (Figure& f : makeFigures())
+                if (f.id == id) {
+                    const Grid g = voxelize(f);
+                    render(f, g, -0.05f, 2.15f, 0.55f, 220.0f).save(out + "/" + f.id + "_v" + std::to_string(seed) + ".ppm");
+                    std::fprintf(vl, " %.2f", f.height);
+                }
+        }
+        std::fprintf(vl, "\n");
+    }
+    std::fclose(vl);
+    g_varSeed = 0;
     return 0;
 }
