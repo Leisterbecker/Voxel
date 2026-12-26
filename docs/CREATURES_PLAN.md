@@ -104,7 +104,7 @@ kühl/schnell), Seen (Rotauge). *Interaktion:* Beute für Reiher, Otter; fliehen
 duckt sich statt zu fliehen, bis der Räuber nah ist. *Varianten:* Größe, Fell grau-/rotbraun, Junghasen. *Technik:*
 Flucht im Zickzack, „Drücken“ als Alarmreaktion.
 
-**Maulwurf** – meist unsichtbar, nur **Maulwurfshügel** zeigen ihn, sie wachsen. *Ort:* feuchte Wiesen. *Interaktion:*
+**Maulwurf** ✅ (D-C40, Hügel als Requisiten bis zur Persistenz der Edits) – meist unsichtbar, nur **Maulwurfshügel** zeigen ihn, sie wachsen. *Ort:* feuchte Wiesen. *Interaktion:*
 selten Beute. *Technik:* Weltveränderung (Hügel), Tier nur beim Aufwerfen kurz sichtbar.
 
 **Mäusebussard** – kreist über offenem Land (Thermik am Tag), sitzt auf Pfählen und Einzelbäumen, stößt auf Mäuse.
@@ -123,6 +123,11 @@ folgt Wölfen. *Varianten:* Größe, Glanz. *Technik:* Hassen, Reste, Gruppensch
 
 **Weißstorch** (Dorf) – Nest auf Dächern/Masten im Dorf, schreitet über feuchte Wiesen, klappert. *Interaktion:* Frösche,
 Mäuse. *Technik:* Nest auf Gebäuden (Dorf-POI, Bereich worldgen), Zugvogel (Jahreszeit).
+
+### Hochgebirge
+
+**Gämse** ✅ (D-C41) – Rudel an Steilhängen und Felsbändern über der Waldgrenze, Pfiff als Warnruf, Flucht bergauf, ruht auf Felskanzeln.
+*Interaktion:* Beute für Wolf und Luchs. *Varianten:* Sommer- und Winterfell, Böcke mit stärker gehakten Krucken. Später: Steinbock, Murmeltier.
 
 ### Nacht
 

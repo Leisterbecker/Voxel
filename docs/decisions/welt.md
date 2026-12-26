@@ -1013,3 +1013,66 @@ Daten in `worldgen.json` → `shrines`):
   `tools/warmsites.cpp`, `tools/coastsites.cpp`.
 - Tiere: die neuen Biome zählen für die bekannten Arten schwach wie Wiese, Wald oder Ufer (`creatures.json` → `biomes.like`).
 - Offen: Wüste und Steppe (bisher Wiese oder Badlands), Tropenwald, eigene Tiere der warmen Klimate.
+
+## D-G43 – Wüste, Steppe und Tropenwald
+- **Dünenmeere** (`engine/world/Dunes.cpp`, `worldgen.json` → `dunes`): In heißen, trockenen Tiefländern liegt Sand in Feldern von einigen Dutzend
+  Kilometern. Große runde Rücken (34 m) tragen kleinere Dünen (17 m) quer zum Wind: lange Luvseite, scharfer Kamm, steile Leeseite. Wo eine Düne
+  niedrig ist, läuft sie voraus, deshalb biegen sich die Kämme zu Sicheln und enden. Dazu Windrippel. Das Grundgelände darunter ist abgeflacht, zu
+  Wasserläufen hin läuft der Sand aus. Die Höhe kommt nach der Hydrologie dazu (wie die Felsenstädte), die Fernsicht rechnet dieselben Dünen.
+- **Verwehungen** (Wunsch des Nutzers): Orte in der Wüste sind halb zugeweht (`Pad::drift`, Sandzunge im Windschatten; `sandPad` für Orte ohne Platz)
+  und tragen kein Grün (`Placement::dry`).
+- **Steinwüste** mit Wüstenlack, Flugsand, Akazien an Trockentälern; Mikrobiome Salzpfanne und Felswüste. **Steppe** ohne Bäume: Federgras, Wermut,
+  Tulpen. Beide über Klimazonen wie D-G42.
+- **Regenwald in Stockwerken**: Riesen auf Brettwurzeln über dem Kronendach, darunter junge Bäume, Baumfarne, Bananen, große Blätter am Boden. Die
+  Bäume kommen aus Waldbeständen (`stands`: Riesenwald, dichter Wald, Banyanhain, Bambuswald, Palmenwald); dadurch wechselt der Wald alle paar hundert
+  Meter. **Nebelwald** an tropischen Bergen (Mooswald, Baumfarnwald). Pflanzen in `JunglePlants.cpp`.
+- Bestände warmer Biome zählen nur, wo es warm ist, sonst müsste auch der Wald am Start nach Urwaldriesen fragen.
+- **Höhleneingänge** unter Baumwurzeln tragen den Baum des Bioms (`rootTree`: Affenbrotbaum, Ölbaum, Banyan); im Dünenmeer gibt es keine Eingänge.
+- Elf Landschaftsräume, u. a. Salzebene, Felswüste, Federgrasebene, Bambusland, Farnhochland. Szene `scenes/tropics.json`.
+- Sandstürme und Sandschlieren am Boden bringt das Wetter (D-W42); offen (Wunsch des Nutzers): Sandfahnen an den Kämmen, Wanderdünen (Dünenphase rückt mit der Spielzeit in
+  Schritten unter einem Voxel in Windrichtung, Kacheln werden im Hintergrund nachgezogen).
+
+## D-G44 – Kleinstellen: viele kleine Flecken in jedem Biom
+- **Anlass** (Wunsch des Nutzers): mehr Abwechslung in jedem Biom durch Details und kleine Stellen mit eigenem Charakter, nicht durch noch mehr große
+  Biome. Die Mikrobiome (`patches`) sind Schwellen in einem Rauschen: 60 bis 300 m groß, alle ähnlich geformt, ohne Mitte.
+- **Einzelne Formen statt Schwellen** (`engine/world/Spots.cpp`, `biomes.json` → `spots`): drei Raster (14, 38, 90 m) mit höchstens einer Stelle je
+  Zelle, Radius etwa 1 bis 30 m, viele kleine und wenige große, unregelmäßig ausgefranst, oft länglich. Die Stelle liegt ganz in ihrer Zelle, deshalb
+  sieht jeder Punkt nur drei Zellen nach. Was dort wächst, entscheidet die Mitte: Biom, Standort (Feuchte, Boden, Nordhang …), Gefälle. Jede Art hat
+  ihre Gegenden (`groups`): im einen Tal häufig, im nächsten gar nicht.
+- **Eine Stelle bringt mit**: eigenen Boden (auch nackten Fels der Gegend), Dichte und Höhe des Grases, Blumen einer Farbe, eigene Pflanzen nach Abstand von
+  der Mitte, den Anteil der sonstigen Pflanzen, der bleibt, eine Mulde oder Kuppe, einen Tümpel, Einzelstücke in der Mitte oder rundherum.
+- **166 Arten** für alle Biome: Moosmulde, Waldtümpel, Windwurf, Bärlauch, Dachsbau, Mohninsel, Hochstauden, Lesesteinhaufen, Moorauge, Kiesbank,
+  Biberplatz, Schneefleck, Frostbeule, Schmelztümpel, Gezeitentümpel, Windanriss, Karrenfeld, Wasserloch, Termitenstadt, Brandfläche, Lehmpfanne,
+  blühende Wüste, Lichtinsel, Bambusdickicht … Rund 10 bis 30 je Hektar, 5 bis 20 % des Bodens. Die überall gleichmäßig verstreuten Blumen sind auf
+  40 % zurückgenommen (`flowersAround`), sonst gehen die Inseln darin unter.
+- **Tümpel sind dicht** (wie D-G3): Der Spiegel steht unter dem tiefsten Punkt des Randes, ein Ring hält den Boden darüber; auf zu geneigtem Boden
+  entsteht keiner.
+- **Über `compose()`, nicht darin**: Orte, Höhlen und Hydrologie sehen das Land ohne Kleinstellen, die Stellen halten Abstand zu Orten, Zuwegen,
+  Höhleneingängen und Grenzwall. So gibt es keinen Kreis in den Abfragen. `surfaceAt`/`climateAt` enthalten sie; Aufrufer im Generator, die selbst
+  darüber entscheiden, wo Stellen liegen dürfen (Höhleneingänge, Untergrundbiome), fragen mit `withSpots = false`.
+- **Fernwirkung**: Blumeninseln stehen auch in Ebene 1 als Halme, ab Ebene 2 färben sie den Boden; ein Teppich endet nicht 25 m vor der Kamera.
+- Neue Pflanzen (`engine/world/WildPlants.cpp`): Stauden (Brennnessel, Mädesüß, Weidenröschen, Disteln, Schachtelhalm …), Brombeere und Himbeere,
+  Schwertlilien, Bauten von Dachs, Kaninchen und Murmeltier, vom Biber gefällte Bäume.
+- Kosten: Generierung + 4 % am Start, + 2 % in der Savanne. Ohne Planetenkarte und ohne den Block `spots` bitgleich zu vorher.
+- `inspect` nennt die Kleinstelle; Suche und Zählung mit `tools/outview.cpp` (Befehle `k`, `c`), Szene `scenes/spots.json`.
+- Neue Biome bekommen von Anfang an eigene Kleinstellen (mindestens fünf Arten, darunter eine seltene).
+
+## D-G45 – Norden und Hochgebirge
+- **Anlass** (Auswahl des Nutzers): Taiga, Tundra und Gebirge waren dünn ausgebaut; über der Baumgrenze folgte überall dieselbe Tundra, darüber Firn.
+- **Kalte Zonen** (`planet.biomes.zones`, wie D-G42): Nordische Taiga (Jahresmittel um 0 °C und darunter), Bergwald und Alm in hohen Gebirgen, Fels- und
+  Schuttflur über den Almen und im kargen hohen Norden. Die Tundra bleibt für das kalte Flachland.
+- **Talgletscher** (`engine/world/ColdLand.cpp`, `worldgen.json` → `coldLand.glaciers`): In rauen Hochgebirgen füllt Eis die Täler, solange der wärmste
+  Monat im Talboden kühl genug ist. Eine Funktion der Geländeabfrage allein (`valleyIce`), deshalb stimmen Gelände, Biom und Fernsicht überein. Gewölbter
+  Rücken, steile Zunge, Seitenmoränen, Schuttbänder, wo zwei Ströme zusammengeflossen sind. Spalten quer zum Fluss in Feldern, 4 bis 17 m tief.
+- **Frostmuster** (`coldLand.patterns`): Eiskeilpolygone mit nassen Rinnen, Steinringe; nur auf ebenem Boden, als eigene Randbiome.
+- **Neue Biome**: Nordische Taiga (Brandfläche, Muskeg, Flechtenheide), Bergwald (Lawinenbahn, Lärchenwiese), Alm (Alpenrosenheide, Blockhalde, Quellflur,
+  Blumenalm), Fels- und Schuttflur (Polsterflur, Blockmeer), Gletscherzunge, Moräne; dazu Mikrobiome für Tundra, Firn und Berge.
+- **Bestände** `north_*` und `alpine_*` aus Lärche, Zirbe, Fichte, Kiefer, Moorbirke. `standMean` und `standAbove` am Biom sagen, in welchem Klima und ab
+  welcher Höhe seine Bestände zählen. Lärchen werden im Herbst golden und stehen im Winter kahl.
+- **Neun Landschaftsräume**, u. a. Eisschild, Nunatakland, Tümpeltundra, Fjell, Rote Tundra, Lärchenland, Brandland, Muskegland.
+- **26 eigene Kleinstellen** (D-G44): Rentierflechten, Moltebeeren, betrunkener Wald, Tautümpel, Zirben- und Lärchengruppen, Enzianwiese, Lägerflur,
+  Edelweiß, Schmelzrand, Lawinenrest, Kristallkluft (selten), Gletschertisch, Gletschermühle, Schuttkegel, erste Pioniere, Pingo, Vogelhügel …; viele
+  vorhandene Arten gelten auch hier. In Eis- und Felstümpeln wächst keine Wasserflora (`flora: false`).
+- Über Höhleneingängen in Tundra, Firn und Krummholz steht keine alte Eiche mehr (`rootTree`).
+- Welt um den Start (ohne Kleinstellen) und Welt ohne Planetenkarte bitgleich. Szene `scenes/north.json`.
+- Offen: Tiere des Nordens (Kreaturen), Gletscherbäche mit eigener Farbe, Kalben ins Meer.

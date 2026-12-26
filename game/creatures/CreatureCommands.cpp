@@ -70,7 +70,7 @@ void Game::registerCreatureCommands() {
         return v;
     };
     c.addCommand(
-        "creature", "creature spawn <art> [anzahl] [abstand] [baby|juvenile|adult] | creature do <aktion> [art] [sekunden] | creature look [art] [abstand] [home] | creature packs | creature pack [art] [meter] | creature clear | creature reload",
+        "creature", "creature spawn <art> [anzahl] [abstand] [baby|juvenile|adult] | creature do <aktion> [art] [sekunden] | creature look [art] [abstand] [home|hill] | creature packs | creature pack [art] [meter] | creature clear | creature reload",
         "Tiere setzen (3-10 m um den Spieler, mit Abstand in Metern davor im Blick), eine Aktion erzwingen (z. B. wallow), Kamera auf das naechste Tier richten (mit Abstand: daneben schweben), wandernde Rudel auflisten oder das naechste herholen (D-C37), alle entfernen oder creatures.json neu laden",
         [this](const Args& a) {
             if (a.size() >= 2 && a[1] == "reload") {
@@ -157,7 +157,12 @@ void Game::registerCreatureCommands() {
                         }
                     }
                 }
-                if (a.size() >= 5 && a[4] == "home") { // its hole, sett, lodge or nest (stork, D-C36) instead
+                if (a.size() >= 5 && a[4] == "hill") { // a mole's hill (D-C40): the one being pushed up, else the newest
+                    const auto* mo = registry_.try_get<creatures::Mole>(best);
+                    if (!mo || mo->hills.empty()) throw std::runtime_error("Das naechste Tier dieser Art hat keine Huegel");
+                    const auto& hl = mo->hills[static_cast<size_t>(mo->pushing >= 0 ? mo->pushing : static_cast<int>(mo->hills.size()) - 1)];
+                    target = hl.pos + dvec3(0, 0.08 / voxelSize_, 0);
+                } else if (a.size() >= 5 && a[4] == "home") { // its hole, sett, lodge or nest (stork, D-C36) instead
                     const auto* h = registry_.try_get<creatures::Home>(best);
                     const auto& bm = registry_.get<creatures::Motion>(best);
                     if (bm.hasNest) target = bm.nest + dvec3(0, 0.3 / voxelSize_, 0);
@@ -185,7 +190,7 @@ void Game::registerCreatureCommands() {
                 log::info("Blick auf {}", creatures_->describe(registry_, best));
                 return;
             }
-            throw std::runtime_error("creature spawn <art> [anzahl] [abstand] [baby|juvenile|adult] | creature do <aktion> [art] [sekunden] | creature look [art] [abstand] [home] | "
+            throw std::runtime_error("creature spawn <art> [anzahl] [abstand] [baby|juvenile|adult] | creature do <aktion> [art] [sekunden] | creature look [art] [abstand] [home|hill] | "
                                      "creature packs | creature pack [art] [meter] | creature clear | creature reload");
         },
         [speciesIds] {

@@ -1,4 +1,4 @@
-// Cave features (D-H4, D-H5): dripstone, columns, curtains, terraces, rubble, crystals, basalt columns, giant mushrooms,
+// Cave features (D-H4, D-H5, D-H22): dripstone, columns, curtains, terraces, rubble, crystals, basalt columns, giant mushrooms,
 // roots, ferns; on walls bracket fungi, flowstone, vines, cushions, webs; in rooms with a story bones, geodes, pools ...
 // Part of WorldGenerator, data per underground biome and room in assets/caves.json ("features", "centre").
 //
@@ -779,6 +779,171 @@ void pools(const Canvas& c, float size, int count, const Mats& m, Rng rng) {
         level = std::max(2.0f, level - rng.range(2.0f, 4.5f));
     }
 }
+
+// Desert rose, sulphur rose, shard bush: thin round plates through one middle, bright at their rims. m = plate, rim, core.
+void rose(const Canvas& c, vec3 n, float size, const Mats& m, Rng rng) {
+    constexpr int MAX = 13;
+    std::array<vec3, MAX> axis, mid;
+    std::array<float, MAX> rad;
+    const int count = std::clamp(static_cast<int>(7.0f + size * 0.12f) + rng.rangeInt(0, 2), 6, MAX);
+    const vec3 o = n * (size * 0.3f);
+    for (int i = 0; i < count; ++i) {
+        const float y = rng.range(-1.0f, 1.0f), a = 2.39996f * static_cast<float>(i) + rng.range(-0.4f, 0.4f), q = std::sqrt(1.0f - y * y);
+        axis[i] = vec3(q * std::cos(a), y, q * std::sin(a));
+        rad[i] = size * (i == 0 ? 0.75f : rng.range(0.4f, 0.75f));
+        mid[i] = vec3(rng.range(-1.0f, 1.0f), rng.range(-1.0f, 1.0f), rng.range(-1.0f, 1.0f)) * (size * 0.12f);
+    }
+    const float half = std::max(size * 0.045f, c.thin()), core = size * 0.24f;
+    c.draw(o - size * 0.96f, o + size * 0.96f, [&](vec3 p) -> MaterialId {
+        const vec3 q = p - o;
+        if (m[2] != AIR && glm::dot(q, q) < core * core) return m[2];
+        MaterialId hit = AIR;
+        for (int i = 0; i < count; ++i) {
+            const vec3 d = q - mid[i];
+            const float h = glm::dot(d, axis[i]), r2 = (glm::dot(d, d) - h * h) / (rad[i] * rad[i]);
+            if (r2 > 1.0f || std::abs(h) > std::max(half * (1.25f - 0.6f * r2), c.thin())) continue;
+            if (r2 < 0.72f || m[1] == AIR) return m[0];
+            hit = m[1];
+        }
+        return hit;
+    });
+}
+
+// Curls of fibrous gypsum or ice pressed out of the rock ("ram's horns"): bundles that bend over and roll up.
+// m = fibre, second fibre.
+void curls(const Canvas& c, vec3 n, float size, const Mats& m, Rng rng) {
+    vec3 t, b;
+    tangents(n, t, b);
+    for (int i = rng.rangeInt(3, 6); i > 0; --i) {
+        const float a = rng.range(0.0f, 2.0f * PI), l = size * rng.range(0.55f, 1.0f), r = l * rng.range(0.08f, 0.13f);
+        const vec3 side = t * std::cos(a) + b * std::sin(a), drift = glm::cross(n, side) * rng.range(-0.02f, 0.02f) * l;
+        const float turns = rng.range(3.5f, 8.0f); // radians rolled up
+        constexpr int SEG = 16;
+        vec3 at = side * rng.range(0.0f, 0.3f) * size - n * 2.0f;
+        float angle = 0.0f;
+        const MaterialId mat = m[1] != AIR && rng.chance(0.4f) ? m[1] : m[0];
+        for (int j = 0; j < SEG; ++j) {
+            const float u = static_cast<float>(j) / SEG, step = l * 0.13f * (1.0f - 0.8f * u);
+            const vec3 next = at + (n * std::cos(angle) + side * std::sin(angle)) * step + drift;
+            capsule(c, at, next, r * (1.0f - 0.55f * u), r * (1.0f - 0.55f * (u + 1.0f / SEG)), mat);
+            at = next, angle += turns / SEG * (0.5f + u);
+        }
+    }
+}
+
+// Blisters: hollow shells, most of them burst open. m = shell, broken rim and inside, what lies in them.
+void bubbles(const Canvas& c, vec3 n, float size, const Mats& m, Rng rng) {
+    vec3 t, b;
+    tangents(n, t, b);
+    for (int i = 0, count = rng.rangeInt(1, 5); i < count; ++i) {
+        const float r = std::max(size * (i == 0 ? 1.0f : rng.range(0.25f, 0.6f)), 1.8f), a = rng.range(0.0f, 2.0f * PI);
+        const vec3 o = (t * std::cos(a) + b * std::sin(a)) * (i == 0 ? 0.0f : std::min(size * 1.6f - r, size + r * 0.65f)) + n * (r * rng.range(0.05f, 0.4f));
+        const vec3 open = glm::normalize(n + (t * rng.range(-1.0f, 1.0f) + b * rng.range(-1.0f, 1.0f)) * 0.8f);
+        const float wall = std::max(r * 0.09f, 1.05f * static_cast<float>(c.step)), cut = rng.chance(0.25f) ? 2.0f : rng.range(0.25f, 0.75f), low = n.y > 0.5f ? EMBED : 3.0f;
+        const u64 seed = rng.next();
+        c.draw(o - vec3(r) - glm::abs(n) * low, o + vec3(r), [&](vec3 p) -> MaterialId {
+            const vec3 q = p - o;
+            const float h = glm::dot(q, n), d = h < 0.0f ? glm::length(q - n * h) : glm::length(q);
+            if (d > r || h < -low) return AIR;
+            const float edge = glm::dot(q, open) / r + 0.22f * valueNoise3(q * (4.0f / r), seed);
+            if (edge > cut) return AIR;
+            if (d < r - wall) return h < -0.25f * r || (m[2] != AIR && h < 0.0f) ? (m[2] != AIR ? m[2] : m[0]) : AIR;
+            return m[1] != AIR && (edge > cut - 0.14f || valueNoise3(q * 0.3f, seed + 1) > 0.45f) ? m[1] : m[0];
+        });
+    }
+}
+
+// Ropy lava: a low tongue wrinkled into bent ropes. m = crust, shaded furrows, glow in the deepest cracks.
+void ropes(const Canvas& c, float size, float height, const Mats& m, u64 seed) {
+    const float ang = 2.0f * PI * hashToFloat(seed), wave = std::clamp(size * 0.11f, 2.6f, 5.0f), s = static_cast<float>(c.step);
+    const vec2 along(std::cos(ang), std::sin(ang));
+    c.draw(vec3(-size, -EMBED, -size), vec3(size, height + 2.0f, size), [&](vec3 p) -> MaterialId {
+        const float u = (p.x * along.x + p.z * along.y) / size, v = (p.z * along.x - p.x * along.y) / size;
+        const vec3 flat = vec3(p.x, 0.0f, p.z);
+        const float d = std::sqrt(u * u + 1.7f * v * v) * (1.0f + 0.25f * valueNoise3(flat * (3.0f / size), seed + 1));
+        if (d > 1.0f || p.y < -EMBED) return AIR;
+        // The ropes bow downstream where the flow was fastest.
+        const float rope = std::sin((u * size + 2.6f * v * v * size + 2.0f * valueNoise3(flat * 0.1f, seed + 2)) * 2.0f * PI / wave);
+        const float top = height * std::sqrt(1.0f - d) + 1.1f * rope;
+        if (p.y > top) return AIR;
+        if (p.y < top - 1.4f * s || rope > -0.45f) return m[0];
+        return m[2] != AIR && valueNoise3(flat * 0.14f, seed + 3) > 0.05f ? m[2] : m[1] != AIR ? m[1] : m[0];
+    });
+}
+
+// Bare dead tree: charred, frozen or turned to stone. m = wood, cracks (embers, ice), broken ends.
+void snag(const Canvas& c, float height, const Mats& m, Rng rng) {
+    const float r0 = std::max(height * rng.range(0.055f, 0.085f), 0.9f), bend = rng.range(-0.1f, 0.1f) * height, turn = rng.range(0.0f, 2.0f * PI);
+    const vec3 lean(std::cos(turn), 0.0f, std::sin(turn));
+    const u64 seed = rng.next();
+    auto trunk = [&](float u) { return lean * (bend * u * u) + vec3(0.0f, u * height * 0.9f, 0.0f); };
+    const float R = r0 * 2.2f + std::abs(bend) + 1.0f;
+    c.draw(vec3(-R, -EMBED, -R), vec3(R, height, R), [&](vec3 p) -> MaterialId {
+        const float u = std::clamp(p.y / (height * 0.9f), 0.0f, 1.0f), a = std::atan2(p.z, p.x);
+        const vec3 q = p - trunk(u);
+        const float d = glm::length(vec2(q.x, q.z));
+        const float flare = 1.0f + 0.9f * std::pow(1.0f - std::min(u * 5.0f, 1.0f), 2.0f) * (0.6f + 0.4f * std::sin(a * 5.0f + turn));
+        const float r = std::max(r0 * (1.0f - 0.6f * u) * flare, c.thin());
+        if (d > r || p.y > height * (0.9f + 0.08f * valueNoise3(vec3(p.x, 0.0f, p.z) * 0.8f, seed))) return AIR; // splintered top
+        if (m[2] != AIR && u >= 1.0f) return m[2];
+        return m[1] != AIR && d > r - 1.5f && valueNoise3(vec3(p.x * 0.55f, p.y * 0.13f, p.z * 0.55f), seed + 1) > 0.42f ? m[1] : m[0];
+    });
+    for (int i = 0, n = rng.rangeInt(4, 9); i < n; ++i) {
+        const float u = rng.range(0.3f, 0.95f), a = 2.4f * static_cast<float>(i) + turn, l = height * rng.range(0.14f, 0.36f) * (1.25f - u * 0.6f), r = r0 * (0.5f - 0.25f * u);
+        const vec3 out(std::cos(a), 0.0f, std::sin(a)), from = trunk(u);
+        const vec3 elbow = from + out * (l * 0.55f) + vec3(0.0f, l * rng.range(0.0f, 0.3f), 0.0f), end = elbow + out * (l * 0.3f) + vec3(0.0f, l * rng.range(0.2f, 0.55f), 0.0f);
+        capsule(c, from, elbow, r, r * 0.7f, m[0]);
+        capsule(c, elbow, end, r * 0.7f, r * 0.35f, m[0]);
+        const vec3 fork = elbow + glm::cross(out, vec3(0, 1, 0)) * (rng.chance(0.5f) ? 0.3f * l : -0.3f * l) + out * (0.2f * l) + vec3(0.0f, 0.1f * l, 0.0f);
+        capsule(c, elbow, fork, r * 0.5f, r * 0.3f, m[2] != AIR ? m[2] : m[0]);
+    }
+}
+
+// Hoar feathers: flat blades with slanting barbs, spread like a fan. m = shaft and barbs, tips.
+void feathers(const Canvas& c, vec3 n, float size, const Mats& m, Rng rng) {
+    vec3 t, b;
+    tangents(n, t, b);
+    for (int i = 0, count = rng.rangeInt(4, 9); i < count; ++i) {
+        const float a = 2.39996f * static_cast<float>(i) + rng.range(-0.3f, 0.3f), tilt = i == 0 ? rng.range(0.0f, 0.3f) : rng.range(0.3f, 1.15f), l = size * (i == 0 ? 1.0f : rng.range(0.5f, 0.95f));
+        const vec3 out = t * std::cos(a) + b * std::sin(a), axis = n * std::cos(tilt) + out * std::sin(tilt);
+        const vec3 wide = glm::normalize(glm::cross(axis, i % 2 ? out + b * 0.3f : n + out * 0.7f)), face = glm::cross(axis, wide);
+        const float w = l * rng.range(0.16f, 0.26f), pitch = std::max(3.0f, l * 0.11f), half = std::max(0.62f, 0.6f * static_cast<float>(c.step));
+        const vec3 tip = axis * l, reach = glm::abs(wide) * w + glm::abs(face) * half + 1.0f;
+        c.draw(glm::min(axis * -2.5f, tip) - reach, glm::max(axis * -2.5f, tip) + reach, [&](vec3 p) -> MaterialId {
+            const float h = glm::dot(p, axis), x = std::abs(glm::dot(p, wide));
+            if (h < -2.5f || h > l || std::abs(glm::dot(p, face)) > half) return AIR;
+            const float u = std::max(h, 0.0f) / l;
+            if (x < std::max(0.03f * l * (1.0f - u), c.thin())) return u > 0.8f && m[1] != AIR ? m[1] : m[0];
+            const float edge = w * std::sin(PI * std::pow(u, 0.6f));
+            const float barb = (h - x) / pitch;
+            if (x > edge || (c.step == 1 && barb - std::floor(barb) > 0.55f)) return AIR;
+            return m[1] != AIR && x > edge * 0.7f ? m[1] : m[0];
+        });
+    }
+}
+
+// Earth pyramids: soft pillars, each spared by the slab that still lies on top. m = pillar, bands, slab.
+void hoodoos(const Canvas& c, float height, const Mats& m, Rng rng) {
+    for (int i = 0, count = rng.rangeInt(1, 5); i < count; ++i) {
+        const float h = height * (i == 0 ? 1.0f : rng.range(0.35f, 0.8f)), r = std::max(h * rng.range(0.1f, 0.16f), 1.2f), a = 2.4f * static_cast<float>(i) + rng.range(-0.5f, 0.5f);
+        const vec3 o = i == 0 ? vec3(0.0f) : vec3(std::cos(a), 0.0f, std::sin(a)) * (height * rng.range(0.25f, 0.42f));
+        const float slab = std::max(h * 0.1f, 1.5f), lid = r * rng.range(1.15f, 1.7f), band = rng.range(4.0f, 9.0f);
+        const vec2 slope(rng.range(-0.18f, 0.18f), rng.range(-0.18f, 0.18f));
+        const u64 seed = rng.next();
+        const float R = std::max(lid * 1.25f, r * 2.1f);
+        c.draw(o + vec3(-R, -EMBED, -R), o + vec3(R, h, R), [&](vec3 p) -> MaterialId {
+            const vec3 q = p - o;
+            const float u = std::clamp(q.y / h, 0.0f, 1.0f), d = glm::length(vec2(q.x, q.z));
+            const float y = q.y - (h - slab) - (q.x * slope.x + q.z * slope.y);
+            if (y > 0.0f) return y < slab * 0.8f && d < lid * (1.0f + 0.22f * valueNoise3(q * (2.5f / lid), seed)) ? (m[2] != AIR ? m[2] : m[0]) : AIR;
+            const float gully = 0.12f * std::sin(std::atan2(q.z, q.x) * 7.0f + valueNoise3(q * 0.1f, seed + 1) * 3.0f);
+            const float run = r * (0.55f + 1.35f * std::pow(1.0f - u, 1.8f)) * (1.0f + gully * (1.0f - u) + 0.1f * valueNoise3(q * 0.25f, seed + 2));
+            if (d > std::max(run, c.thin())) return AIR;
+            const float layer = (q.y + 2.0f * valueNoise3(vec3(q.x, 0.0f, q.z) * 0.08f, seed + 3)) / band;
+            return m[1] != AIR && layer - std::floor(layer) < 0.28f ? m[1] : m[0];
+        });
+    }
+}
 } // namespace
 
 CaveFeature WorldGenerator::loadCaveFeature(const nlohmann::json& f, float maxReach) const {
@@ -805,7 +970,11 @@ CaveFeature WorldGenerator::loadCaveFeature(const nlohmann::json& f, float maxRe
                                  {"vent", T::Vent, {FLOOR}, 1.2f},               {"geode", T::Geode, {FLOOR, WALL}, 1.7f},
                                  {"pool", T::Pool, {FLOOR}, 2.0f},               {"dune", T::Dune, {FLOOR}, 1.1f},
                                  {"eggs", T::Eggs, {FLOOR, CEILING, WALL}, 1.5f}, {"comb", T::Comb, {WALL, CEILING}, 1.2f},
-                                 {"beard", T::Beard, {CEILING}, 1.1f},           {"lianas", T::Lianas, {CEILING}, 1.1f}};
+                                 {"beard", T::Beard, {CEILING}, 1.1f},           {"lianas", T::Lianas, {CEILING}, 1.1f},
+                                 {"rose", T::Rose, {FLOOR, CEILING, WALL}, 1.3f}, {"curl", T::Curl, {FLOOR, CEILING, WALL}, 1.1f},
+                                 {"bubble", T::Bubble, {FLOOR, CEILING, WALL}, 1.65f}, {"ropes", T::Ropes, {FLOOR}, 1.1f},
+                                 {"snag", T::Snag, {FLOOR}, 1.0f},               {"feather", T::Feather, {FLOOR, CEILING, WALL}, 1.1f},
+                                 {"hoodoo", T::Hoodoo, {FLOOR}, 1.0f}};
     CaveFeature c;
     const std::string type = f.at("type").get<std::string>();
     const auto* k = std::find_if(std::begin(kinds), std::end(kinds), [&](const Kind& e) { return type == e.name; });
@@ -833,7 +1002,7 @@ float WorldGenerator::supportedSize(const CaveFeature& f, float size, dvec3 at, 
                                     const std::vector<const CaveForm*>& forms) const {
     using T = CaveFeature::Type;
     if (f.surface != CaveFeature::FLOOR) return size;
-    const float wide = f.type == T::Basalt || f.type == T::Terrace || f.type == T::Pool ? 0.85f : f.type == T::Dune ? 0.75f : f.type == T::Vent || f.type == T::Cushion ? 0.5f : f.type == T::Skeleton ? 0.3f : 0.0f;
+    const float wide = f.type == T::Basalt || f.type == T::Terrace || f.type == T::Pool ? 0.85f : f.type == T::Dune || f.type == T::Ropes ? 0.75f : f.type == T::Vent || f.type == T::Cushion || f.type == T::Bubble ? 0.5f : f.type == T::Hoodoo ? 0.4f : f.type == T::Skeleton ? 0.3f : 0.0f;
     if (wide == 0.0f) return size;
     if (f.type == T::Pool) { // entrances are carved afterwards and could cut a rim open (D-H3)
         std::vector<const CaveEntrance*> es;
@@ -847,7 +1016,7 @@ float WorldGenerator::supportedSize(const CaveFeature& f, float size, dvec3 at, 
     for (float part : {1.0f, 0.6f, 0.36f}) {
         const float r = size * part;
         if (r < 4.0f) break;
-        const float deep = f.type == T::Vent || f.type == T::Skeleton ? EMBED : f.type == T::Cushion || f.type == T::Dune ? 5.0f : foot(r);
+        const float deep = f.type == T::Vent || f.type == T::Skeleton || f.type == T::Bubble || f.type == T::Hoodoo || f.type == T::Ropes ? EMBED : f.type == T::Cushion || f.type == T::Dune ? 5.0f : foot(r);
         for (int q = 0; q < 8; ++q) {
             const float a = static_cast<float>(q) * 0.25f * PI;
             px[q] = at.x + std::cos(a) * r * wide, py[q] = at.y - static_cast<double>(deep) + 1.0, pz[q] = at.z + std::sin(a) * r * wide;
@@ -1268,6 +1437,13 @@ void WorldGenerator::drawCaveFeature(MaterialId* ws, vec3 lo, int step, const Ca
     case T::Dune: dune(c, size, std::min(size * 0.3f, room * 0.5f), m, seed); break;
     case T::Eggs: eggs(c, normal, size, m, rng); break;
     case T::Comb: comb(c, normal, size, m, seed); break;
+    case T::Rose: rose(c, normal, f.surface == CaveFeature::WALL ? size : std::min(size, room * 0.7f), m, rng); break;
+    case T::Curl: curls(c, normal, f.surface == CaveFeature::WALL ? size : std::min(size, room * 0.8f), m, rng); break;
+    case T::Bubble: bubbles(c, normal, f.surface == CaveFeature::WALL ? size : std::min(size, room * 0.6f), m, rng); break;
+    case T::Ropes: ropes(c, size, std::min(std::clamp(size * 0.22f, 3.0f, 10.0f), room * 0.3f), m, seed); break;
+    case T::Snag: snag(c, std::min(size, room * 0.9f), m, rng); break;
+    case T::Feather: feathers(c, normal, f.surface == CaveFeature::WALL ? size : std::min(size, room * 0.8f), m, rng); break;
+    case T::Hoodoo: hoodoos(c, std::min(size, room * 0.85f), m, rng); break;
     case T::Pool: pools(c, size, size > 14.0f ? rng.rangeInt(1, 3) : 1, m, rng); break;
     }
 }

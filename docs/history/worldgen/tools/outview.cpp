@@ -3,6 +3,8 @@
 //   v name x z up yaw pitch   feet `up` m above ground or water; prints the pose as JSON, writes outdir/name.ppm
 //   V name x y z yaw pitch    absolute feet height
 //   s x z                     ground, water, biome
+//   k kind x z radius         nearest small spot (D-G44) of a kind around a place, seen from close by; writes outdir/kind.ppm
+//   c x z radius              small spots around a place: number per hectare, share of the ground, kinds
 #include "core/Paths.hpp"
 #include "world/Chunk.hpp"
 #include "world/Materials.hpp"
@@ -19,6 +21,7 @@
 #include <thread>
 #include <unordered_map>
 #include <iostream>
+#include <map>
 #include <sstream>
 #include <shared_mutex>
 #include <vector>
@@ -35,7 +38,27 @@ int main(int argc, char** argv) {
         std::istringstream in(line); std::string cmd, name; double x, y = 0, z, up = 0; float yawD, pitchD;
         in >> cmd;
         if (cmd == "s") { in >> x >> z; const auto s = gen.surfaceAt(x * 10, z * 10); printf("s %.1f %.1f ground %.1f water %.1f biome %d\n", x, z, s.height * .1, s.water * .1, s.biome); fflush(stdout); continue; }
-        if (cmd == "v") { in >> name >> x >> z >> up >> yawD >> pitchD; const auto s = gen.surfaceAt(x * 10, z * 10); y = std::max(s.height, s.water) * 0.1 + up; }
+        if (cmd == "c") {
+            double r; in >> x >> z >> r; std::map<std::string, int> kinds; double area = 0;
+            const auto all = gen.spotsNear(x * 10, z * 10, r * 10);
+            for (const auto& k : all) kinds[k.name]++, area += 3.1416 * k.radius * k.radius * 0.01;
+            const double ha = 3.1416 * r * r / 1e4; printf("c %.0f %.0f biome %d: %.1f per ha, %.1f %% of the ground:", x, z, gen.surfaceAt(x * 10, z * 10).biome, all.size() / ha, area / ha / 100);
+            for (const auto& [n, c] : kinds) printf(" %s %d", n.c_str(), c);
+            printf("\n"); fflush(stdout); continue;
+        }
+        if (cmd == "k") {
+            double r; in >> name >> x >> z >> r; const WorldGenerator::SpotInfo* best = nullptr; const auto all = gen.spotsNear(x * 10, z * 10, r * 10);
+            for (const auto& k : all) if (k.name == name && (!best || glm::length(k.center - dvec2(x, z) * 10.0) < glm::length(best->center - dvec2(x, z) * 10.0))) best = &k;
+            if (!best) { printf("%s: none\n", name.c_str()); fflush(stdout); continue; }
+            // From the side where the ground allows a free look down on it.
+            const double at = best->radius * 0.1 + 4.5, gy = gen.surfaceAt(best->center.x, best->center.y).height * 0.1; double top = -1e9;
+            for (int a = 0; a < 8; ++a) {
+                const double az = a * 0.7854, ex = best->center.x * 0.1 + std::sin(az) * at, ez = best->center.y * 0.1 + std::cos(az) * at;
+                const auto s = gen.surfaceAt(ex * 10, ez * 10); const double g = std::max(s.height, s.water) * 0.1;
+                if (g - gy > top) top = g - gy, x = ex, z = ez, y = g + 0.5 + 0.2 * at, yawD = float(-az * 57.2958);
+            }
+            pitchD = float(-std::atan2(y + 1.65 - gy, at) * 57.2958 * 0.85);
+        } else if (cmd == "v") { in >> name >> x >> z >> up >> yawD >> pitchD; const auto s = gen.surfaceAt(x * 10, z * 10); y = std::max(s.height, s.water) * 0.1 + up; }
         else if (cmd == "V") in >> name >> x >> y >> z >> yawD >> pitchD;
         else continue;
         const dvec3 eye(x * 10, y * 10 + 16.5, z * 10);

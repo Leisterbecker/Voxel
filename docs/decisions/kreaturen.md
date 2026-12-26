@@ -385,3 +385,24 @@ meist in der Nähe. Beute entdeckt er mit der vorhandenen Wahrnehmung aus der Lu
 Schwebe-Plätze brauchen keine geladenen Voxel unter der Schwebehöhe (Boden aus dem Generator), und laufende Flugabschnitte gehen auch über der
 geladenen Box weiter – vorher blieben Vögel dort in der Luft stehen. Steckt er beim Abflug in einer Krone, steigt er senkrecht über sie (wie
 der Storch, D-C36).
+
+## D-C40 – Maulwurf: Gänge ohne Voxel, Hügel als wachsende Requisiten
+Der Maulwurf lebt unter der Erde; gezeigt wird nur, was man von ihm sieht. Seine Gänge sind keine Voxel, sondern ein Punkt, der als Zufallsweg
+durch das Revier (12 m) läuft und nur grabbaren Boden betritt (Materialgruppe `moleSoil` unter Gras und Streu, nicht unter Wasser, Holz, Fels,
+Sand). Alle 1–2,6 m wirft er einen Hügel auf. Weil Edits noch nicht gespeichert werden (Plan: „erst nach Persistenz“), sind die Hügel Requisiten
+wie Biberburg und Ameisenhaufen, gehören dem Tier und wachsen in Schüben über die Größe der Instanz; frische und alte (gesetzt, begrünt) sind
+eigene Modelle. Beim Ansiedeln liegen schon ältere Hügel entlang einiger Gänge, damit ein Revier nicht leer beginnt; über 18 verschwindet der
+älteste außer Sicht. In einem Teil der Schübe schaut das Tier aufgerichtet mit Rüssel und Händen aus der Spitze – nur dann ist es Beute. Schritte
+in der Nähe lassen es still halten, wer stillsteht, wird nach wenigen Sekunden vergessen, damit man es beobachten kann. Er ist ein Läufer: Für
+das Abwandern der Jungtiere im Frühsommer (oberirdisch, Beute für Fuchs, Bussard, Kauz, Storch) dient der vorhandene Läufercode; eine neue
+Aktionsart `dig` und das Feld `"to"` (ältestes Alter einer Aktion) kommen hinzu. Hügel gefangener Tiere bleiben stehen; beim Entfernen eines Tiers
+mit der Population gehen sie mit (neu gesät, wenn es wiederkommt). Die worldgen-Maulwurfshügel bleiben unabhängig davon Deko.
+
+## D-C41 – Gämse: Hochgebirgstier aus vorhandenen Bausteinen, Flucht bergauf
+Das Hochgebirge hatte keine Tiere. Die Gämse braucht kaum Neues: Sie ist ein Läufer mit eigenem Körper (Huftier wie das Reh, gleiche Posen), lebt
+in Rudeln nach Geschlecht und Jahreszeit wie der Rothirsch (D-C21), warnt mit einem Pfiff wie die Warnrufer (D-C12) und ruht auf erhöhten Plätzen
+wie der Luchs (D-C29). Neu ist nur, wohin sie flieht: Mit `uphill` sucht die Flucht unter mehreren Richtungen weg von der Gefahr die, deren Gelände
+am höchsten liegt – ins steile Gelände, wohin ihr Räuber schlecht folgen. Das Ziel wird nur aus der Geländehöhe gewählt (eine Abfrage je Richtung
+beim Fluchtbeginn), der Weg selbst bleibt Sache der Navigation und der großen Sprunghöhe (2 m). Sie läuft nie auf die Gefahr zu; kommt diese von
+oben, weicht sie seitlich oder talwärts aus. Beute für Wolf und Luchs.
+

@@ -111,6 +111,8 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         c.rippleDepth = j.value("rippleDepth", 30.0f) * toVox;
         c.dune = j.value("dune", 0.0f) * toVox;
         c.duneLen = j.value("duneLength", 25.0f) * toVox;
+        c.mottle = j.value("mottle", 0.0f) * toVox;
+        c.mottleScale = j.value("mottleScale", 3.0f) * toVox;
         c.steep = j.value("steep", 1e9f);
         c.steepMat = j.contains("steepMaterial") ? mats_.id(j["steepMaterial"].get<std::string>()) : AIR;
         c.seed = seed;
@@ -304,7 +306,7 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
                 rf.atollBack = a.value("back", rf.atollBack);
             }
         }
-        if (d.sea.size() > 14) throw std::runtime_error("underwater.json: at most 14 sea characters");
+        if (d.sea.size() > 15) throw std::runtime_error("underwater.json: at most 15 sea characters"); // bits 16..30
         if (!d.sea.empty() && !d.sea[0].onSteep) d.sea[0].onSteep = true; // the first one is the rocky default
     }
     if (uw.contains("rivers")) {
@@ -496,6 +498,12 @@ float WorldGenerator::shapeSea(float h, double x, double z) const {
         add += c.reef * ridge * inside; // faded in from the character's border, no wall where the sand begins
     }
     if (c.dune > 0.0f) add += c.dune * inside * vnoise(x * 0.7, z * 1.3, c.duneLen, 0xD0E5);
+    // Lumpy small relief (D-U19): on a wide, almost flat floor the 0.1-m voxel steps run as long straight lines along the
+    // contours; small lumps of a few metres break them into closed, irregular patches.
+    const auto mottle = [&]() {
+        return c.mottle > 0.0f ? c.mottle * inside * (vnoise(x, z, c.mottleScale, c.seed ^ 0x307E) + 0.5f * vnoise(x, z, c.mottleScale * 0.37f, c.seed ^ 0x307F)) : 0.0f;
+    };
+    add += mottle();
     if (c.ripple > 0.0f && depth < c.rippleDepth) {
         // Wave ripples: long crests across a slowly turning direction, weaker towards the depth limit.
         const float a = 3.14159f * vnoise(x, z, 300.0f / voxelSize_, 0x41B1);
@@ -685,6 +693,7 @@ float WorldGenerator::shapeSea(float h, double x, double z) const {
         const float at = reef.target;
         float small = 0.0f;
         if (c.dune > 0.0f) small += c.dune * inside * vnoise(x * 0.7, z * 1.3, c.duneLen, 0xD0E5);
+        small += mottle();
         if (c.ripple > 0.0f && at < c.rippleDepth) {
             const float a = 3.14159f * vnoise(x, z, 300.0f / voxelSize_, 0x41B1);
             const double along = x * std::cos(a) + z * std::sin(a);

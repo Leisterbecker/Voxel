@@ -1,11 +1,85 @@
 {
- "//": "Blaue Löcher (D-U18): Loch in der Lagune hinter dem Barriereriff ≈ 516 km O / 912 km S (Radius 68 m, Rand 17 m, Boden 125 m tief). Von oben, an der Kante, im Schacht und am Grund; Höhlen darunter baut caves.",
- "size": [960, 540],
- "defaults": { "hour": 12, "debugView": 0 },
+ "//": "Blaue Löcher (D-U18): Loch in der Lagune hinter dem Barriereriff ≈ 516 km O / 912 km S (Radius 68 m, Rand 17 m, Boden 125 m tief). Von oben, an der Kante, im Schacht und am Grund; Höhlen darunter baut caves. Karstloch (D-U20) an der Kreideküste ≈ 763 km W / 2396 km N in 14 °C kühlem Wasser (Radius 63 m, Rand 11 m, Boden 90 m).",
+ "size": [
+  960,
+  540
+ ],
+ "defaults": {
+  "hour": 12,
+  "debugView": 0
+ },
  "shots": [
-  { "name": "blaues_loch", "pos": [516330.0, 45.0, 911548.0], "look": [90, -38] },
-  { "name": "blaues_loch_kante", "pos": [516412.0, -40.0, 911548.0], "look": [270, 35] },
-  { "name": "blaues_loch_schacht", "pos": [516395.0, -45.0, 911548.0], "look": [270, -8] },
-  { "name": "blaues_loch_grund", "pos": [516420.0, -105.0, 911548.0], "look": [90, -12] }
+  {
+   "name": "blaues_loch",
+   "pos": [
+    516330.0,
+    45.0,
+    911548.0
+   ],
+   "look": [
+    90,
+    -38
+   ]
+  },
+  {
+   "name": "blaues_loch_kante",
+   "pos": [
+    516412.0,
+    -40.0,
+    911548.0
+   ],
+   "look": [
+    270,
+    35
+   ]
+  },
+  {
+   "name": "blaues_loch_schacht",
+   "pos": [
+    516395.0,
+    -45.0,
+    911548.0
+   ],
+   "look": [
+    270,
+    -8
+   ]
+  },
+  {
+   "name": "blaues_loch_grund",
+   "pos": [
+    516420.0,
+    -105.0,
+    911548.0
+   ],
+   "look": [
+    90,
+    -12
+   ]
+  },
+  {
+   "name": "karstloch",
+   "pos": [
+    -763420.0,
+    40.0,
+    -2395621.0
+   ],
+   "look": [
+    90,
+    -38
+   ]
+  },
+  {
+   "name": "karstloch_innen",
+   "pos": [
+    -763349.0,
+    -40.0,
+    -2395621.0
+   ],
+   "look": [
+    270,
+    35
+   ]
+  }
  ]
 }

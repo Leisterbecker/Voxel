@@ -38,8 +38,9 @@ struct CreatureModel {
     int twin = -1;          // same animal in its winter coat, -1: none
     int antlerStage = 0;    // antler cycle (D-C23): 0 hard, 1 growing in velvet, 2 full in velvet, 3 cast
     int antlers[3] = {-1, -1, -1}; // the same animal in antler stages 1..3 (same coat), -1: none
-    std::string prop; // not an animal but something at its home: "lodge", "stump", "nest", "anthill"
-    vec2 propSize{0};  // anthill (D-C38): radius and height (m) of the dome the ants walk on
+    std::string prop; // not an animal but something at its home: "lodge", "stump", "nest", "anthill", "molehill"
+    vec2 propSize{0};  // anthill (D-C38), molehill (D-C40): radius and height (m) of the dome
+    bool propOld = false; // molehill: settled, grey and grassed over (D-C40)
     Age age = Age::Adult;
     float voxel = 0.02f;    // m per model voxel
     Palette palette;
@@ -58,7 +59,7 @@ inline float anthillHeight(float r, float R, float H) {
 }
 
 // Animation state written by the creature systems and turned into a pose per body plan.
-enum class PoseKind : u8 { Stand, Move, Forage, Alert, Rest, Call, Fly, Climb, Swim, Jump, Wallow, Dabble, Spar, Curl };
+enum class PoseKind : u8 { Stand, Move, Forage, Alert, Rest, Call, Fly, Climb, Swim, Jump, Wallow, Dabble, Spar, Curl, Dig }; // Dig: mole pushing soil out of a hill (D-C40)
 struct AnimState {
     PoseKind pose = PoseKind::Stand;
     float phase = 0.0f;  // gait cycle (radians), advanced by the speed

@@ -112,6 +112,10 @@ float WorldGenerator::landforms(double x, double z, float h, const Raw& r) const
     if (!rockMap_) return h;
     const RockRelief& rock = r.rock;
     if (coast_.enabled) h = coastHeight(x, z, h, r); // shelf, cliffs, beaches (D-G34)
+    if (cold_.enabled) // glaciers in the valleys of high ranges (D-G45)
+        if (const ValleyIce v = valleyIce(r); v.ice > 0.0f || v.moraine > 0.0f) h += v.ice + v.moraine;
+    if (dunes_.enabled) // sand seas fill wide basins: the hills under them are low (D-G43)
+        if (const float sea = duneSea(r, x, z); sea > 0.0f) h = glm::mix(h, r.planet, smoothstep(0.0f, 0.6f, sea));
     const LandformParams& p = landforms_;
     if (rock.volcanoes > 0.0f && p.volcanoCell > 0.0) {
         const float ground = h;

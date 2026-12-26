@@ -324,3 +324,31 @@ Offener Punkt aus der Übergabe vom 25.12., Aufteilung mit caves wie in `docs/UN
 Werkzeuge `holefind.cpp x z sizeKm [profile]` (Liste, Schnitt durch das erste Loch), Testszene `scenes/blue_holes.json` (Lagune hinter
 dem Barriereriff 516 km O / 912 km S). Offen: Karstküsten der gemäßigten Zone (Löcher in Kalkgebieten, Geologie von worldgen),
 Halokline und Schwefelwasserstoff-Schicht als Wassermedium (rendering), Haie und Fische am Rand (creatures).
+
+## D-U19 – Kleinrelief gegen Voxelstufen auf Lagunenböden
+Offener Punkt aus der Übergabe vom 25.12. Breite Lagunenböden (Barriereriffe, Atolle, D-U16) fallen kaum merklich ab, etwa 1 %. Die
+0,1-m-Voxelstufen lagen deshalb alle paar Meter als lange, fast gerade Linien entlang der Höhenlinien; von oben sah man sie als dunkle
+Striche (Verdeckung an jeder Stufe). Neu je Meeres-Charakter `mottle` (m) und `mottleScale` (m): Buckel aus zwei Rauschoktaven, die
+die Stufen in geschlossene, unregelmäßige Flecken zerlegen. Sie wirken im normalen Grund und auf dem Grund, den die Riffe anheben.
+Lagune und Korallengarten haben 0,5 m auf 6 m; 0,3 m auf 4 m zerlegte die Linien nur in Striche, die noch eine Richtung zeigten.
+Bitgleich außerhalb dieser beiden Charaktere (Chunk-Prüfsumme und die Szenen `sea`, `deep`, `wrecks`, `polar`); in `reef` ändern
+sich nur deren Böden um wenige Dezimeter, alle Kameras bleiben über dem Grund.
+
+## D-U20 – Karstlöcher an kühleren Kalkküsten
+Offener Punkt aus D-U18. Blaue Löcher gab es nur in warmem Wasser (Lagunen, Riffdächer). Neu: **Karstlöcher** im kühleren Küstenmeer
+auf Karstgestein der Gesteinskarte (D-G32), `underwater.json` → `sea.blueHoles.karst`:
+- **Lage**: Wasser kühler als die warmen Löcher (`blueHoles.temperature`), Gestein am Ort `limestone`, `chalk` oder `dolomite`
+  (`rockTypeAt`, die Gesteinskarte reicht auch unter das Meer), höchstens 10 km von der Küste (Planetenkarte), Grund 3–40 m tief,
+  ringsum Meer bis 60 m. Auf der ganzen Karte liegen gut 1600 Küstenfelder zu 6 km auf Kalk, dazu Kreide und Dolomit
+  (`karstscan.cpp`, ohne Hydrologie in Sekunden); die meisten Küsten sind Mergel und bleiben ohne Löcher.
+- **Gleiche Zellen wie die warmen Löcher** (D-U18): Eine Zelle prüft erst alle warmen Versuchspunkte wie bisher und nur ohne
+  Treffer die Karst-Variante (eigener Anteil 0,4, eigene Zufallswerte). Die Versuchspunkte hängen an der Reichweite der warmen
+  Löcher; Karstlöcher dürfen nicht weiter reichen (prüft das Laden). So bleiben die warmen Löcher bitgleich.
+- **Form**: kleiner (Radius 10–80 m, Boden 30–120 m), Rand aus nacktem Fels (Wulst 0,3 m), weiterer Trichter (15 % des Radius,
+  3 m), stärker gelappter Umriss, größerer Schutthügel.
+- **Charakter Karstloch** (`karstloch`, `weight 0`): nackter Kalk an der Kante, darunter dunkler Schlamm. Er ist der 15. Meeres-
+  Charakter; das Bit 30 der Flora-Masken war frei (31 = Flüsse), die Grenze steigt von 14 auf 15 – mehr passen nicht.
+- `BlueHole::karst` sagt caves, welche Art ein Loch ist (Hohlräume darunter, später).
+Bitgleich: warme Löcher (`holefind.cpp`, dieselben 9 im Barriereriff), Chunk-Prüfsumme, Szenen `sea`, `deep`, `wrecks`, `polar`,
+`reef`. Beispiel: drei Karstlöcher an der Kreideküste 763–767 km W / 2389–2401 km N (14 °C), Bilder `karstloch` und
+`karstloch_innen` in `scenes/blue_holes.json`.

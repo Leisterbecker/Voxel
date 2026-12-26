@@ -147,6 +147,12 @@
     {"name": "alte_bruecke", "pos": [-3891.8, 308.3, -3096.8], "look": [-62.0, -6.0], "hour": 10.0, "note": "Zerbrochene Steinbruecke am Fluss, 5 km nordwestlich (D-G40)"},
     {"name": "zwergenbruecke", "pos": [738.6, 300.55, -1053.3], "look": [-86.6, -4.8], "hour": 12.0, "note": "Zwergenbruecke Narruk von der Seite, in der Schlucht fliegend (D-H17)"},
     {"name": "zwergentor", "pos": [707.9, 303.65, -1059.3], "look": [2.4, 5.5], "hour": 12.0, "note": "Zwergenbruecke Narruk: Blick auf das Tor (D-H17)"},
+    {"name": "duenenmeer", "pos": [71500.0, 278.0, 408300.0], "look": [250, -3], "hour": 9.0, "note": "Duenenmeer, 415 km suedlich (D-G43)"},
+    {"name": "sandruine", "pos": [74660.0, 258.0, 421676.0], "look": [200, -10], "hour": 9.0, "note": "halb verwehte Ruine im Duenenmeer (D-G43)"},
+    {"name": "steppe", "pos": [172000.0, 812.0, 306000.0], "look": [40, -6], "hour": 9.0, "note": "Federgrassteppe, 350 km suedoestlich (D-G43)"},
+    {"name": "urwald", "pos": [156000.0, 161.4, 962000.0], "look": [200, 4], "hour": 9.0, "note": "Regenwald am Seeufer, 975 km suedlich (D-G43)"},
+    {"name": "urwald_oben", "pos": [-28000.0, 249.0, 978000.0], "look": [40, -10], "hour": 9.0, "note": "ueber dem Kronendach des Regenwalds (D-G43)"},
+    {"name": "nebelwald", "pos": [-264000.0, 1720.4, 920000.0], "look": [60, 0], "hour": 9.0, "note": "Nebelwald am tropischen Berg (D-G43)"},
     {"name": "savanne", "pos": [154000.0, 404.0, 728000.0], "look": [40, -3], "hour": 10.0, "note": "Savanne mit Affenbrotbaeumen, 740 km suedlich (D-G42)"},
     {"name": "affenbrotbaeume", "pos": [-32000.0, 307.0, 808000.0], "look": [125, -3], "hour": 10.0, "note": "Affenbrotbaumland ueber einem Flusstal (D-G42)"},
     {"name": "palmenkueste", "pos": [94000.0, 5.0, 496720.0], "look": [320, -2], "hour": 10.0, "note": "Palmenkueste am Korallenmeer, 505 km suedlich (D-G42)"},
@@ -160,6 +166,13 @@
     {"name": "spiegelsee", "pos": [-2572.9, 228.85, 2052.2], "look": [-180.0, 5.4], "hour": 12.0, "note": "Spiegelsee Winterborn: Blick vom Eingang ueber die Trittsteine (D-H19)"},
     {"name": "weisser_baum", "pos": [-5530.6, 193.35, 3778.1], "look": [64.5, 27.7], "hour": 12.0, "note": "Spiegelsee Himmelsgrund unter Kristallhimmel: der Baum auf der Insel (D-H19)"},
     {"name": "titanenhand", "pos": [2309.1, 176.0, -493.0], "look": [-71.9, 23.7], "hour": 12.0, "note": "Titanenhand Kranok von der Fingerseite (D-H20)"},
-    {"name": "titanengarten", "pos": [2262.1, 197.6, -504.4], "look": [87.6, 4.8], "hour": 12.0, "note": "Titanenhand Kranok: der Garten in der Handflaeche (D-H20)"}
+    {"name": "titanengarten", "pos": [2262.1, 197.6, -504.4], "look": [87.6, 4.8], "hour": 12.0, "note": "Titanenhand Kranok: der Garten in der Handflaeche (D-H20)"},
+    {"name": "katakomben", "pos": [-473.65, 363.95, -1768.25], "look": [180.0, -8.0], "hour": 12.0, "note": "Kapellenruine mit der Treppe hinab in die Katakomben (D-H21)"},
+    {"name": "beinhaus", "pos": [674.25, 316.35, 959.65], "look": [0.0, -8.0], "hour": 12.0, "note": "Katakomben: Beinhaus aus Knochen und Schaedeln (D-H21)"},
+    {"name": "krypta", "pos": [683.45, 316.35, 990.05], "look": [180.0, -8.0], "hour": 12.0, "note": "Katakomben: Krypta mit Altar und brennender Lampe (D-H21)"},
+    {"name": "blaues_feuer", "pos": [251.38, -16.3, 21.52], "look": [-135.0, -4.0], "hour": 12.0, "note": "Schwefelhoehlen: Kammer Blaues Feuer (D-H22)"},
+    {"name": "regenbogensalze", "pos": [202.85, -14.1, -29.75], "look": [-45.0, -8.0], "hour": 12.0, "note": "Schwefelhoehlen: Kammer Regenbogensalze (D-H22)"},
+    {"name": "wuestenrose", "pos": [43829.6, 176.5, 418225.85], "look": [90.0, 38.0], "hour": 12.0, "note": "Gipshoehlen: Kammer Wuestenrosen (D-H22)"},
+    {"name": "reifgarten", "pos": [1119.05, 53.8, 518.59], "look": [-180.0, -9.0], "hour": 12.0, "note": "Frostbasalt: Kammer Reifgarten (D-H22)"}
   ]
 }

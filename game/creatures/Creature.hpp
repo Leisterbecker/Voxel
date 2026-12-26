@@ -70,6 +70,39 @@ struct School {
     bool voxelMound = false;
 };
 
+// A mole (D-C40): lives under the ground, the hills it pushes up are props (no voxels). The Transform follows the
+// tunnel just under the surface; the mole is drawn only while it shows itself on a hill or walks above ground.
+struct MoleHill {
+    dvec3 pos{0};     // foot (level-0 voxels, on the ground)
+    float yaw = 0;
+    float grown = 1;  // 0..1 of the full size
+    float age = 0;    // s since it was finished (older hills look settled and grassed over)
+    int model = 0;    // index into the species' models (prop "molehill")
+    bool fading = false; // flattening (too many hills): shrinks and goes
+};
+struct Mole {
+    std::vector<MoleHill> hills;
+    bool seeded = false;  // the older hills of its range are placed (once the voxels are loaded)
+    bool under = true;    // in the tunnels (else above ground: walking, or coming up / digging in)
+    dvec3 tunnel{0};      // level-0 voxels: the surface point above the tunnel end
+    float heading = 0;    // rad, direction of the tunnel (yaw convention)
+    float toNext = 2.0f;  // m of tunnel until the next hill
+    int pushing = -1;     // hill being pushed up
+    float burst = 0;      // s left of the current push
+    float pauseIn = 0;    // s until the next push
+    bool showing = false; // the current push shows snout and paws
+    float burstLen = 1;   // s the current push lasts
+    float emerge = 0;     // 0..1 out of the ground (coming up to walk, digging in again)
+    float stuck = 0;      // s without a usable tunnel step (turns around)
+    bool travel = false;  // along old tunnels to `goal` (the nest, the newest hill)
+    dvec3 goal{0};
+    bool wasDigging = false;
+    dvec3 lastPlayer{0};
+    float quiet = 100;    // s since footsteps were felt close by
+};
+// Drawn size of a molehill while it grows (D-C40): a small heap at once, then up to the full model.
+inline float moleHillScale(float grown) { return 0.3f + 0.7f * grown; }
+
 // Utility AI state.
 struct Brain {
     int action = -1;                 // index into SpeciesDef::actions
@@ -175,6 +208,7 @@ struct Motion {
     bool sparring = false;  // antlers locked with a rival right now
     bool wallowing = false; // lying in the mud right now
     bool inHome = false;    // hidden in its home (mode Hidden)
+    bool digging = false;   // mole pushing soil up through a hill (D-C40)
     // Soaring (birds of prey): circling on a thermal around `circle` (level-0 voxels) at `circleAlt` m above ground.
     bool soaring = false;
     // Hovering (kestrel, D-C39): over `circle` at `circleAlt` m for `hoverLeft` s more, then lower or on to the next spot.
