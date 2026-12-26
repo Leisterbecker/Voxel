@@ -53,17 +53,41 @@ keine konkreten Orte.
 | Schreinbauer | Uralte Hochkultur; Portalschreine, Relikte, Stätten. Verschwunden. | überall, auch in Höhlen und unter Wasser (Schreine) |
 | Turmmagier | Ausbeuter der Schreinbauer-Relikte; Magie, Alchemie, dunkle Magie, wollen das Göttliche an sich reißen; Turmstädte, Akademien, unterirdische Versuchsanlagen. Im großen Krieg fast ausgelöscht. | Turmstädte in heute magiegetränkter Region |
 
-### Menschen
+### Gliederung
 
-| Volk / Fraktion | Beschreibung | Lebensraum |
+* **Volk**: Kultur (Aussehen, Bauweise, Sprache und Namen, Glaube, Lebensweise).
+* **Fraktion**: politische Einheit mit Gebiet und Diplomatie; ein Volk hat eine oder mehrere. Bündnisse gelten je Fraktion.
+* **Gruppe**: ohne eigenes Gebiet, entsteht und vergeht in der Simulation (Meso-Schicht): Piraten, Banditen,
+  Wegelagerer, fahrende Händler … Mitglieder stammen aus verschiedenen Völkern.
+* **Splittergruppe / Stamm**: kleine Volksgruppe ohne richtige Fraktion (z. B. Insektenstämme), später.
+
+### Menschen (Nutzer 2026-12-26; Namen sind Vorschläge)
+
+Gründeten Tavernen, Höfe, Siedlungen, Burgen, Städte, Häfen, Mühlen. Nicht mehr alle sind so stark und zahlreich wie
+früher. Verteilung folgt später. Die Abtrünnigen (Verderbten) zählen bewusst nicht dazu und kommen später.
+
+| Volk | Lebensraum | Beschreibung (Entwurf) |
 |---|---|---|
-| Die Verderbten | Reste und Erben der Turmmagier: kleiner Zirkel, wahnsinnige Magier, Mutierte. Magie hoch, Mentalität Chaos und Verderbtheit. | magiegetränkte Region um die alten Turmstädte |
-| Gemäßigtes Volk | Erben der bodenständigen Seite: gläubig, praktisch, leicht mechanisiert, feudal; Burgen, Dörfer, kleine Städte; Ackerbau, Handel mit Zwergen. Magie verpönt. Mühlbach gehört dazu. | gemäßigte Zone, Oberfläche |
-| Eisvolk | Vorschlag: wenige, zäh; Jagd, Fischfang, Tran; Wissen über alte Wege nach Norden. | Eis und Tundra, Küsten |
-| Wüstenvolk | Vorschlag: Oasen, Karawanen, Salz; Händler zwischen den Zonen. | Wüste und Steppe |
-| Seevolk / Piraten | Seefahrend, dem Meer zugewandt; Handel und Raub, Inseln und Häfen. | Küsten, Inseln, Meer |
-| Volk unter Tage | Vorschlag: Nachfahren derer, die beim Niedergang in den Untergrund flohen; Pilzanbau, Nachbarn von Zwergen und Pilzwesen. | Höhlen, Untergrund |
-| Volk am Schlund | Lebt an einem der Schlünde. Vorschlag: Terrassen am Rand und am Wendelpfad, Abstieg als Kult oder Gewerbe. | Rand und obere Zonen eines Schlunds |
+| **Seyrin** | Küsten, Inseln, Meer | Seefahrervolk, weit verteilt, wenige Siedlungen, aber einige große Küstenstädte und die größte Schiffsmacht. Handel, Fischfang, Werften. |
+| **Haldinger** | Kernlande | Altes Kernvolk, Erben der bodenständigen Seite im großen Krieg: feudal, gläubig (Erde, Ahnen), Burgen, Dörfer, Mühlen, Tavernen. Mühlbach gehört zu ihnen. |
+| **Brennoren** | Kernlande: Hügel, Wälder | Sippen in Weilern und Ringwällen, Holz- und Steinbau, Viehzucht, alte Naturbräuche; eigensinnig, selten Städte. |
+| **Ruvaner** | Kernlande: Flusstäler, Ebenen | Händler- und Handwerkervolk an Flüssen; Märkte, Zünfte, die wenigen großen Städte der Kernlande, Brücken, Flusshäfen. |
+| **Azhur** | Wüste, Steppe | Nomaden mit Zelten und Karawanen, ziehen zwischen Wasserstellen; Reiter, Führer durch die Wüste. |
+| **Tamareth** | Wüste: Oasen | Sesshaft in Oasenstädten, Herren über Wasser und Zisternen, Gelehrte und Schriftenhüter; standen im Verdacht, mit den Turmmagiern gehandelt zu haben. |
+| **Halyten** | Wüste: Salzpfannen, Felsschluchten | Bauen Häuser in den Fels, gewinnen Salz und Erz; zäh, verschlossen, Salzhandel. |
+| **Kaerlen** | Tundra | Hirtennomaden mit großen Herden, Zelte aus Fell, ziehen mit den Jahreszeiten. |
+| **Nauri** | Eisküsten | Jäger auf dem Eis und im Meer, Boote aus Haut, Grassoden- und Walknochenhäuser; Kinntätowierung (Figur „Eisvolk“). |
+| **Skarren** | Fjorde, kalte Bergtäler | Sippen mit Langhäusern, Schmiede, Seefahrer und Plünderer; Handel mit Zwergen. |
+| **Hollen** | Unter der Erde, vereinzelte Enklaven | Nachfahren derer, die beim Niedergang in die Tiefe flohen; blass, große Augen, Pilzzucht, verschlossen (Figur „Volk unter Tage“). |
+
+### Gruppen ohne eigenes Gebiet (Menschen, gemischt)
+
+| Gruppe | Entsteht wo (Vorschlag für die Simulation) |
+|---|---|
+| Piraten | an Seewegen bei Armut und Krieg, oft Seyrin und Skarren |
+| Banditen, Wegelagerer | in zerfallenen oder ausgezehrten Gebieten, aus Deserteuren, Vertriebenen, Hungernden |
+| Fahrende Händler | an Handelswegen, oft Ruvaner, Tamareth, Azhur |
+| Weitere (Vorschlag) | Söldnerkompanien, Schmuggler, Pilger, Gaukler, Schatzsucher, Flüchtlingszüge |
 
 ### Zwerge
 
