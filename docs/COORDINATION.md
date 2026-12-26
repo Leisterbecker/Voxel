@@ -85,7 +85,7 @@ Bereichscode. Der Nutzer kann ihn fragen: „Was ist offen, in welcher Reihenfol
 | Höhlen und Untergrund | Voxel: caves / `session_013DcUwMZX1Vnv7hdkwtRE5P` | `caves` | `engine/world/Caves.cpp`, `engine/world/CaveEntrances.cpp`, `assets/caves.json` |
 | Spieler (Kamera, Steuerung, Aussehen, Inventar, Skills) | Voxel: player / `session_013DcUwLEGqEcJM5xM5B8LuS` | `player` | `game/Player.*`; teilt `Locomotion`/`CharacterController`/`Movement` mit creatures, `PlayerAudio` mit sound |
 | Ideen und Spezifikationen | Voxel: ideas / `session_013DcUwP3Zk4vfDU4V3KTDw9` | `ideas` | `docs/ideas/` – Brainstorming, nach Einigung mit dem Nutzer Spezifikationen für die Bereiche (per PR) |
-| Unterwasser (alles unter der Wasseroberfläche) | Voxel: underwater / `session_013DcUwMpBp379drkhZtGSYQ` | `underwater` | `engine/world/Underwater*`, `engine/world/UnderwaterFlora*`, `assets/underwater.json`, `docs/UNDERWATER.md` |
+| Unterwasser (alles unter der Wasseroberfläche) | Voxel: underwater / `session_013DcUwMRsskCeA6XjQdJGif` | `underwater` | `engine/world/Underwater*`, `engine/world/UnderwaterFlora*`, `assets/underwater.json`, `docs/UNDERWATER.md` |
 | Testberichte vom PC | voxel-engine tester (lokal) | `test-results/pc` | `test-results/` – wird nicht in `main` gemergt |
 
 Gesicherte Übergaben und Chatverläufe je Bereich: `docs/history/<bereich>/` (siehe Regel 9).
