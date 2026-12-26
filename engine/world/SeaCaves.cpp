@@ -34,7 +34,8 @@ constexpr float COVER = 42.0f;        // rock between a ceiling and the ground a
 constexpr float MARGIN = 24.0f;       // of the bounds of a part
 constexpr double REACH = 3500.0;      // farthest part from the origin
 constexpr float SLOPE = 0.55f;        // of a shore
-constexpr float SHORE_TOP = 9.0f;     // of a shore above its water
+constexpr float SHORE_TOP = SeaHideout::TERRACE; // of a shore above its water
+constexpr double TOP = 900.0;         // highest a cave reaches above the sea: the way out of a hideout
 
 vec2 heading(float yaw) { return {std::cos(yaw), std::sin(yaw)}; }
 
@@ -70,6 +71,7 @@ float partField(const Part& s, vec3 p, float notchWall) {
 }
 
 float rough(const Part& s, vec3 p) {
+    if (s.cut) return std::abs(s.b.y - s.a.y) > 0.75f * glm::length(s.b - s.a) ? 0.0f : 0.9f * valueNoise3(p * 0.13f, s.seed);
     const float size = s.type == PT::Hall ? 5.5f : s.type == PT::Notch ? 4.0f : std::min(0.24f * s.ra, 5.0f);
     return size * (valueNoise3(p * 0.045f, s.seed) + 0.45f * valueNoise3(p * 0.13f, s.seed + 1));
 }
@@ -133,6 +135,14 @@ void WorldGenerator::loadSeaCaves(const nlohmann::json& j) {
     auto id = [&](const char* n) { return mats_.id(j.at("materials").at(n).get<std::string>()); };
     c.block = id("block"), c.blockDark = id("blockDark"), c.bronze = id("bronze"), c.pearl = id("pearl"), c.shell = id("shell"), c.rune = id("rune");
     c.plank = id("plank"), c.cloth = id("cloth"), c.lamp = id("lamp"), c.ash = id("ash"), c.bone = id("bone"), c.iron = id("iron");
+    if (j.contains("hideout")) {
+        const auto& h = j["hideout"];
+        auto hid = [&](const char* n) { return mats_.id(h.at("materials").at(n).get<std::string>()); };
+        c.hideout.chance = h.at("chance").get<float>(), c.hideout.label = h.at("label").get<std::string>();
+        c.hideout.temperature = {h.at("temperature")[0].get<float>(), h.at("temperature")[1].get<float>()};
+        c.hideout.m = {hid("plank"), hid("plankWet"), hid("timber"), hid("cloth"), hid("sack"), hid("rope"), hid("iron"), hid("ironDark"), hid("lamp"),
+                       hid("coin"), hid("straw"), hid("bottle"), hid("map"), hid("sand"), hid("moss"), hid("ivy"), hid("ladder"), hid("tar")};
+    }
     for (const auto& l : j.at("looks")) {
         SeaCaveLook k;
         k.weight = l.value("weight", 1.0f);
@@ -390,7 +400,7 @@ struct WorldGenerator::SeaCaveBuilder {
         o.size = glm::mix(f.size.x, f.size.y, std::pow(r.uniform(), 1.7f));
         if (wide > 0.0f) { // passages stay open
             if (f.type == CaveFeature::Type::Column) return;
-            o.size = std::min(o.size, 0.85f * wide);
+            o.size = std::min(o.size, (f.type == CaveFeature::Type::Rubble ? 0.45f : 0.7f) * wide);
         }
         o.normal = f.surface == CaveFeature::WALL ? normal : vec3(0.0f, f.surface == CaveFeature::CEILING ? -1.0f : 1.0f, 0.0f);
         vec3 other;
@@ -404,6 +414,7 @@ struct WorldGenerator::SeaCaveBuilder {
     void plant() {
         for (size_t i = 0; i < cave.parts.size(); ++i) {
             const Part s = cave.parts[i];
+            if (s.cut) continue;
             const CaveRoom& room = g.seaCaves_.looks[static_cast<size_t>(s.look)].room;
             const float r = 0.5f * (s.ra + s.rb);
             const float area = s.type == PT::Hall ? 4.0f * PI * std::pow((std::pow(s.ra * s.rb, 1.6f) + std::pow(s.ra * s.up, 1.6f) + std::pow(s.rb * s.up, 1.6f)) / 3.0f, 0.625f) * 0.75f
@@ -464,6 +475,7 @@ struct WorldGenerator::SeaCaveBuilder {
     void furnish() {
         bool shrine = false;
         for (const int i : halls) {
+            if (cave.hideout && i == halls.front()) continue; // other people live here
             const Part s = cave.parts[static_cast<size_t>(i)];
             const SeaCaveLook& look = g.seaCaves_.looks[static_cast<size_t>(s.look)];
             const vec2 u = heading(s.turn);
@@ -490,12 +502,22 @@ struct WorldGenerator::SeaCaveBuilder {
                 const float a = rng.range(0.0f, 2.0f * PI), out = taken ? 0.6f : rng.range(0.1f, 0.55f);
                 const vec3 q = f.onShore ? s.a + vec3(u.x * 0.6f * s.ra, 0.25f * s.up, u.y * 0.6f * s.ra) : s.a + vec3(std::cos(a) * out * s.rb, 0.0f, std::sin(a) * out * s.rb);
                 if (f.onShore != s.shore || r > 0.55f * s.rb || !standing(q, std::min(r, 24.0f), at)) continue;
+                bool blocks = false; // the way in or out
+                for (const Part& t : cave.parts)
+                    if (t.type == PT::Tube)
+                        for (const vec3& e : {t.a, t.b}) blocks |= glm::length(vec2(e.x - at.x, e.z - at.z)) < r + std::max(t.ra, t.rb) + 4.0f && std::abs(e.y - at.y) < 80.0f && glm::length(vec2(e.x - s.a.x, e.z - s.a.z)) > 8.0f;
+                if (blocks) continue;
                 const dvec3 w = cave.origin + dvec3(at);
                 cave.finds.push_back({f.structure, rng.rangeInt(0, static_cast<int>(st.variants.size()) - 1), rng.rangeInt(0, 3), i64vec3(glm::floor(w)) + i64vec3(0, 1, 0), r + 4.0f});
             }
         }
         // Nothing large in the way of what stands there.
         std::erase_if(cave.growth, [&](const SeaCave::Growth& o) {
+            if (cave.hideout && o.pos.y > -60.0f && (o.normal.y > -0.5f || o.pos.y - o.size < SeaHideout::TERRACE + 26.0f)) {
+                const SeaHideout& h = *cave.hideout;
+                const vec2 q = h.local(o.pos);
+                if (h.inside(q.x, q.y, 0.0f, 1.05f) && (q.x > h.edge - 20.0f || (o.normal.y > 0.5f && q.x > h.edge - h.pierLength - 20.0f && std::abs(q.y - h.pier) < 45.0f))) return true;
+            }
             for (const auto& r : cave.relics)
                 if (o.normal.y > 0.5f && glm::length(vec2(o.pos.x - r.at.x, o.pos.z - r.at.z)) < (r.kind == SeaCave::Relic::Kind::Shrine ? 60.0f : 22.0f) && o.pos.y < r.at.y + 14.0f) return true;
             for (const auto& f : cave.finds)
@@ -525,6 +547,22 @@ struct WorldGenerator::SeaCaveBuilder {
             const vec2 u = heading(s.turn);
             const vec3 eye = s.a - vec3(u.x, 0.0f, u.y) * (0.62f * s.ra) + vec3(0.0f, s.shore ? 0.1f * s.up : 0.0f, 0.0f);
             cave.spots.push_back({std::string(s.dome ? "dome " : s.shore ? "shore " : "hall ") + g.seaCaves_.looks[static_cast<size_t>(s.look)].room.name, eye, vec3(u.x, -0.1f, u.y)});
+        }
+        if (cave.hideout) {
+            const SeaHideout& h = *cave.hideout;
+            const vec3 in(h.u.x, 0, h.u.y), side(-h.u.y, 0, h.u.x), out(h.exitU.x, 0, h.exitU.y);
+            cave.spots.push_back({"hideout_boat", h.place(h.edge - h.pierLength - 25.0f, h.pier + 14.0f, 24.0f), in - 0.12f * vec3(0, 1, 0) - 0.15f * side});
+            cave.spots.push_back({"hideout_shore", h.place(h.edge - 26.0f, h.pier, 30.0f), in - vec3(0, 0.25f, 0)});
+            cave.spots.push_back({"hideout_jetty", h.place(0.72f * h.ra, 0.0f, 32.0f), -in - vec3(0, 0.25f, 0)});
+            vec3 climb(0.0f);
+            for (const Part& s : cave.parts)
+                if (s.cut && climb == vec3(0.0f)) climb = glm::normalize(s.b - s.a);
+            for (const auto& p : h.props)
+                if (p.type == SeaHideout::Prop::Type::Curtain) cave.spots.push_back({"hideout_curtain", p.at + vec3(0, 17, 0) - 26.0f * climb, climb});
+            const Part& last = *(cave.parts.end() - 2);
+            cave.spots.push_back({"hideout_ladder", last.b - 45.0f * glm::normalize(last.b - last.a) + vec3(0, 7, 0), last.b - last.a});
+            cave.spots.push_back({"hideout_exit", h.exit + 85.0f * out + 30.0f * vec3(-out.z, 0, out.x) + vec3(0, 26, 0), -out - 0.35f * vec3(-out.z, 0, out.x) - vec3(0, 0.12f, 0)});
+            cave.spots.push_back({"hideout_hollow", h.exit + 40.0f * out + vec3(0, 17, 0), -out - vec3(0, 0.15f, 0)});
         }
         for (const auto& r : cave.relics) cave.spots.push_back({r.kind == SeaCave::Relic::Kind::Shrine ? "shrine" : "camp", r.at - vec3(r.u.x, 0, r.u.y) * (r.kind == SeaCave::Relic::Kind::Shrine ? 62.0f : -40.0f) + vec3(0, 20, 0), (r.kind == SeaCave::Relic::Kind::Shrine ? 1.0f : -1.0f) * vec3(r.u.x, -0.15f, r.u.y)});
     }
@@ -624,6 +662,102 @@ struct WorldGenerator::SeaCaveBuilder {
             gallery(from, a, rng.range(-0.55f, -0.3f), rr, look, k ? 2 : 3, false);
         }
         joinHalls();
+        const HideoutSettings& hs = g.seaCaves_.hideout;
+        // A boat has to fit through the gate.
+        if (cave.parts.front().a.y + 0.85f * r * tall > 14.0f && temperature > hs.temperature.x && temperature < hs.temperature.y && rng.chance(hs.chance)) hideout(h);
+        return true;
+    }
+    // Smugglers on the shore of the first hall: from its end a passage climbs inland, a ladder leads out between boulders.
+    bool hideout(const Part& h) {
+        constexpr float R = 12.0f, TALL = 1.15f, FLOOR = 0.7f * R * TALL; // of the passage
+        SeaHideout o;
+        o.centre = vec3(h.a.x, 0.0f, h.a.z), o.u = heading(h.turn), o.ra = h.ra, o.rb = h.rb, o.up = h.up, o.edge = 0.5f * h.ra;
+        if (h.ra < 75.0f || h.rb < 50.0f) return false;
+        const vec3 start = o.place(0.8f * h.ra, 0.0f, SeaHideout::TERRACE + FLOOR);
+        float best = 1e9f, shaft = 0.0f, turn = 0.0f;
+        vec3 end(0.0f);
+        vec2 out(1.0f, 0.0f);
+        for (int k = 0; k < 260; ++k) {
+            const float t = rng.range(-1.2f, 1.2f), D = rng.range(180.0f, 1500.0f);
+            const vec2 d = heading(h.turn + t);
+            const vec3 p = start + vec3(d.x, 0.0f, d.y) * D;
+            if (glm::length(vec2(p.x, p.z)) > static_cast<float>(REACH) - 120.0f) continue;
+            const float top = std::round(ground(p)), need = std::max(top - start.y - 0.55f * D, 52.0f), deep = std::max(need, rng.range(52.0f, 80.0f));
+            const vec3 foot(p.x, std::max(top - deep, start.y), p.z);
+            if (deep > 150.0f || top - foot.y < 48.0f || top > static_cast<float>(TOP) - 60.0f) continue;
+            const float cost = D + 4.0f * (top - foot.y) + (top < 60.0f ? 200.0f : 0.0f);
+            if (cost >= best) continue;
+            // Even ground around the way out, and rock above all of the passage.
+            const double wx = cave.origin.x + p.x, wz = cave.origin.z + p.z;
+            const Composed at = g.compose(g.sampleRaw(wx, wz), wx, wz, false);
+            if (at.waterKind != 0 || at.waterDist < 60.0f) continue;
+            vec2 fall(0.0f);
+            bool ok = true;
+            for (int q = 0; q < 8 && ok; ++q) {
+                const vec2 w = heading(static_cast<float>(q) * 0.25f * PI);
+                const float dy = ground(p + vec3(w.x, 0, w.y) * 34.0f) - top;
+                fall -= w * dy, ok = std::abs(dy) < 23.0f;
+            }
+            for (float s = 0.0f; s < D && ok; s += 25.0f) {
+                const vec3 m = glm::mix(start, foot, s / D);
+                ok = ground(m) - m.y > 34.0f;
+            }
+            if (!ok) continue;
+            best = cost, end = foot, shaft = top - foot.y, turn = t, out = glm::length(fall) > 1.0f ? glm::normalize(fall) : heading(h.turn + t);
+        }
+        if (best > 1e8f) return false;
+        o.exit = vec3(end.x, end.y + shaft, end.z), o.exitU = out;
+        if (!g.pointsOfInterest(cave.origin + dvec3(o.exit), 450.0).empty()) return false; // somebody lives there
+        // The passage, a little winding.
+        const float D = glm::length(vec2(end.x - start.x, end.z - start.z));
+        const vec2 d = heading(h.turn + turn);
+        const int n = std::max(3, static_cast<int>(D / 70.0f));
+        const float sway = std::min(0.07f * D, 40.0f) * (rng.chance(0.5f) ? 1.0f : -1.0f);
+        std::vector<Part> chain;
+        std::vector<std::pair<vec3, vec2>> frames;
+        vec3 last = start;
+        for (int q = 1; q <= n; ++q) {
+            const float t = static_cast<float>(q) / static_cast<float>(n), s = sway * std::sin(2.0f * PI * t) * std::min(1.0f, 4.0f * (1.0f - t));
+            Part e;
+            e.a = last, e.b = q == n ? end : glm::mix(start, end, t) + vec3(-d.y, 0.0f, d.x) * s;
+            e.ra = e.rb = R, e.up = TALL, e.look = h.look, e.cut = true, e.seed = rng.next() >> 16;
+            bounds(e);
+            if (!fits(e) || !covered(e.b, -10.0f)) return false;
+            const vec2 along = glm::normalize(vec2(e.b.x - e.a.x, e.b.z - e.a.z));
+            if (q > 1) frames.push_back({glm::mix(e.a, e.b, 0.3f), along});
+            if (q > 1 && q < n) frames.push_back({glm::mix(e.a, e.b, 0.8f), along});
+            chain.push_back(e), last = e.b;
+        }
+        // The ladder hangs on the side of the way out: the passage must not come in there.
+        const vec2 back = glm::normalize(vec2(chain.back().a.x - end.x, chain.back().a.z - end.z));
+        if (glm::dot(o.exitU, back) > 0.2f) o.exitU = vec2(-back.y, back.x) * (o.exitU.y * back.x - o.exitU.x * back.y < 0.0f ? -1.0f : 1.0f);
+        Part up; // the shaft; its foot is the end of the passage
+        up.a = end, up.b = o.exit, up.ra = up.rb = 9.0f, up.up = 1.0f, up.look = h.look, up.cut = true, up.seed = rng.next() >> 16;
+        bounds(up);
+        up.lo -= vec3(24.0f, 0.0f, 24.0f), up.hi += vec3(24.0f, 16.0f, 24.0f); // with the boulders
+        chain.push_back(up);
+        cave.parts.insert(cave.parts.end(), chain.begin(), chain.end());
+
+        o.seed = rng.next() >> 16;
+        if (g.rockMap_) o.rock = g.rockTypeAt(cave.origin.x + o.exit.x, cave.origin.z + o.exit.z);
+        o.furnish(rng, std::tan(turn));
+        const auto add = [&](SeaHideout::Prop::Type type, vec3 at, vec2 u, vec3 size, float reach) { o.props.push_back({type, at, u, size, rng.next() >> 16, reach}); };
+        using P = SeaHideout::Prop::Type;
+        for (size_t k = 0; k < frames.size(); ++k) add(P::Frame, frames[k].first - vec3(0, FLOOR, 0), frames[k].second, vec3(k % 3 == 1 ? 1.0f : 0.0f, 0, 0), 26.0f);
+        // Where the passage leaves the hall.
+        for (float s = 0.0f; s < 0.6f * h.ra; s += 2.0f) {
+            const vec3 q = start + vec3(d.x, 0.0f, d.y) * s;
+            const vec2 l = o.local(q);
+            if (o.inside(l.x, l.y, q.y, 1.0f)) continue;
+            const Part& first = chain.front();
+            const float along = glm::length(vec2(q.x - first.a.x, q.z - first.a.z)) / std::max(glm::length(vec2(first.b.x - first.a.x, first.b.z - first.a.z)), 1.0f);
+            const vec3 on = glm::mix(first.a, first.b, std::min(along, 1.0f));
+            add(P::Curtain, on - vec3(0, FLOOR, 0), glm::normalize(vec2(first.b.x - first.a.x, first.b.z - first.a.z)), vec3(0), 30.0f);
+            break;
+        }
+        add(P::Boulders, o.exit, o.exitU, vec3(0), 56.0f);
+        add(P::Ladder, end - vec3(0, FLOOR, 0), o.exitU, vec3(shaft + FLOOR, 0, 0), shaft + FLOOR + 2.0f);
+        cave.hideout = std::move(o);
         return true;
     }
     bool cliff(dvec3 at, float yaw) {
@@ -822,13 +956,15 @@ void WorldGenerator::seaCavesNear(dvec3 center, double radius, std::vector<SeaCa
     for (const SeaCaveSite* s : found) {
         const SeaCave& c = s->cave;
         const vec3 before = c.kind == Kind::Pit ? c.mouth + vec3(0.0f, 60.0f, 0.0f) : c.mouth - c.inward * 80.0f;
-        out.push_back({c.origin + dvec3(before), seaCaves_.labels[static_cast<size_t>(c.kind)], &c});
+        SeaCaveInfo i{c.origin + dvec3(before), {}, seaCaves_.labels[static_cast<size_t>(c.kind)], &c};
+        if (c.hideout) i.hideout = c.origin + dvec3(c.hideout->place(c.hideout->edge + 6.0f, c.hideout->pier, SeaHideout::TERRACE + 1.0f));
+        out.push_back(std::move(i));
     }
 }
 
 std::vector<std::pair<std::string, std::string>> WorldGenerator::seaCaveKinds() const {
     if (seaCaves_.cell <= 0 || !planet_) return {};
-    return {{"sea_cave_hole", seaCaves_.labels[0]}, {"sea_cave_grotto", seaCaves_.labels[1]}, {"sea_cave_cliff", seaCaves_.labels[2]}, {"sea_cave_pit", seaCaves_.labels[3]}};
+    return {{"sea_cave_hole", seaCaves_.labels[0]}, {"sea_cave_grotto", seaCaves_.labels[1]}, {"sea_cave_cliff", seaCaves_.labels[2]}, {"sea_cave_pit", seaCaves_.labels[3]}, {"smuggler_cave", seaCaves_.hideout.label}};
 }
 
 std::string WorldGenerator::seaCaveLabelAt(dvec3 p) const {
@@ -840,6 +976,11 @@ std::string WorldGenerator::seaCaveLabelAt(dvec3 p) const {
         const Part* at = nullptr;
         if (seaCaveAir(*s, vec3(p - s->cave.origin), parts.data(), parts.size(), &at, -1e9f) <= 0.0f || !at) continue;
         if (const double x = p.x, z = p.z; p.y >= compose(sampleRaw(x, z), x, z, false).rawHeight) continue;
+        if (s->cave.hideout) {
+            const vec3 q(p - s->cave.origin);
+            const vec2 l = s->cave.hideout->local(q);
+            if (at->cut || (q.y >= 0.0f && s->cave.hideout->inside(l.x, l.y, 0.0f, 1.1f))) return seaCaves_.hideout.label;
+        }
         return seaCaves_.looks[static_cast<size_t>(at->look)].room.label + " (" + seaCaves_.labels[static_cast<size_t>(s->cave.kind)] + (inDome(*at, vec3(p - s->cave.origin)) ? ", Luftglocke)" : ")");
     }
     return {};
@@ -849,7 +990,7 @@ void WorldGenerator::sampleSeaCaves(int count, const double* x, const double* y,
     if (seaCaves_.cell <= 0 || count == 0) return;
     dvec3 lo(x[0], y[0], z[0]), hi = lo;
     for (int i = 1; i < count; ++i) lo = glm::min(lo, dvec3(x[i], y[i], z[i])), hi = glm::max(hi, dvec3(x[i], y[i], z[i]));
-    if (lo.y > seaLevel_ + 400.0) return;
+    if (lo.y > seaLevel_ + TOP) return;
     std::vector<const SeaCaveSite*> near;
     seaCavesNear(lo, hi, near);
     for (const SeaCaveSite* s : near) {
@@ -936,7 +1077,7 @@ MaterialId campAt(vec3 q, u64 seed, const SeaCaveSettings& m) {
 void WorldGenerator::drawSeaCaves(MaterialId* ws, int level, i64vec3 origin, const Column& col) const {
     constexpr int N = CHUNK_SIZE;
     const float step = static_cast<float>(1 << level), size = N * step;
-    if (static_cast<double>(origin.y) > seaLevel_ + 260.0) return;
+    if (static_cast<double>(origin.y) > seaLevel_ + TOP) return;
     thread_local std::vector<const SeaCaveSite*> near;
     seaCavesNear(dvec3(origin), dvec3(origin) + dvec3(size), near);
     for (const SeaCaveSite* site : near) {
@@ -1008,6 +1149,10 @@ void WorldGenerator::drawSeaCaves(MaterialId* ws, int level, i64vec3 origin, con
                             continue;
                         }
                         const CaveRoom& room = seaCaves_.looks[static_cast<size_t>(at->look)].room;
+                        if (at->cut) { // plain rock
+                            if (dst == AIR || mats_.isLiquid(dst) || mats_.isPlant(dst)) dst = stone_;
+                            continue;
+                        }
                         const bool solid = dst != AIR && !mats_.isLiquid(dst) && !mats_.isPlant(dst);
                         if (d <= -SKIN * std::max(1.0f, 0.7f * step)) {
                             if (!solid) dst = room.wall != AIR ? room.wall : stone_;
@@ -1023,6 +1168,12 @@ void WorldGenerator::drawSeaCaves(MaterialId* ws, int level, i64vec3 origin, con
                         dst = rockFace(room, rock, face, origin + i64vec3(x, y, z) * static_cast<i64>(1 << level), static_cast<double>(seaLevel_));
                     }
                 }
+        }
+        if (c.hideout) {
+            MaterialId rock[3] = {stone_, stoneDark_, stone_};
+            if (c.hideout->rock >= 0)
+                for (int i = 0; i < 3; ++i) rock[i] = rocks_[static_cast<size_t>(c.hideout->rock)].stones[i];
+            c.hideout->draw(ws, base, step, seaCaves_.hideout.m, rock, mats_);
         }
         if (!open) continue;
         auto touches = [&](vec3 a, float r) { return glm::all(glm::lessThan(a - r, base + size)) && glm::all(glm::greaterThan(a + r, base)); };
