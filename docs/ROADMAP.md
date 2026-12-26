@@ -487,6 +487,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Blaue Löcher an Karstküsten der gemäßigten Zone (Gesteinskarte von worldgen, D-U20)
 - [x] Schuttfächer an Canyonmündungen (D-U21)
 - [ ] Kaltwasserkorallen bevorzugt an Canyonwänden
-- [ ] Ideen: Mangroven an warmen Küsten (mit worldgen), Kelpwälder als eigener Charakter, Brackwasser in Flussmündungen
+- [x] Tangwälder als eigener Charakter, Flora-Masken auf 64 Bit (D-U22)
+- [ ] Ideen: Mangroven an warmen Küsten (mit worldgen), Brackwasser in Flussmündungen
 - [ ] Andere Bereiche: Höhlen unter den blauen Löchern (caves), Licht im Schacht und Brandung an Riffkanten (rendering), Sandinseln
       auf Atollen (worldgen), Tiefseetiere und Rifffische (creatures), Packeis (weather)

@@ -999,6 +999,18 @@
    "density": 0.08
   },
   {
+   "//": "Tangwald (D-U22): hoher Riesentang je nach Tiefe, darunter Fingertang und Bodenbewuchs.",
+   "structure": "uw_kelp_forest_low", "in": ["tangwald"], "depth": [3, 9], "density": 0.85, "cluster": 40, "clump": 0.3, "layer": "large"
+  },
+  { "structure": "uw_kelp_forest_mid", "in": ["tangwald"], "depth": [9, 16], "density": 0.9, "cluster": 40, "clump": 0.3, "layer": "large" },
+  { "structure": "uw_kelp_forest_tall", "in": ["tangwald"], "depth": [16, 32], "density": 0.8, "cluster": 40, "clump": 0.35, "layer": "large" },
+  { "structure": "uw_kelp", "in": ["tangwald"], "depth": [2, 25], "density": 0.3, "cluster": 8 },
+  { "structure": "uw_red_algae", "in": ["tangwald"], "depth": [3, 35], "density": 0.3, "cluster": 8 },
+  { "structure": "uw_urchins_stars", "in": ["tangwald"], "depth": [2, 30], "density": 0.12, "cluster": 12, "clump": 0.9 },
+  { "structure": "uw_wrack", "in": ["tangwald"], "depth": [0.5, 4], "density": 0.3, "cluster": 6 },
+  { "structure": "uw_jewel_anemones", "in": ["tangwald"], "depth": [5, 35], "density": 0.15, "cluster": 18, "clump": 0.95 },
+  { "structure": "uw_sea_boulder", "in": ["tangwald"], "depth": [1.5, 30], "density": 0.05, "layer": "small", "emerge": true },
+  {
    "structure": "uw_kelp_giant",
    "in": [
     "riff"
@@ -2866,6 +2878,25 @@
                { "depth": 99999, "top": "sea_mud_dark", "alt": "limestone_dark", "mix": 0.15, "sub": "sea_mud" } ],
     "steep": 1.0,
     "steepMaterial": "limestone_grey"
+   },
+   {
+    "//": "Tangwald (D-U22): Felsgrund kühler Küstenmeere (5–17 °C) bis ≈ 30 m, dicht mit Riesentang bis an die Oberfläche; darunter Fingertang, Rotalgen, Seeigel. Kahle Flecken (Seeigelwüsten) als Kalkrotalgen-Kruste.",
+    "name": "tangwald",
+    "label": "Tangwald",
+    "weight": 0.7,
+    "reef": 3.0,
+    "reefScale": 25,
+    "mottle": 0.4,
+    "mottleScale": 8,
+    "bands": [ { "depth": 22, "top": "sea_rock", "alt": "crust_pink", "mix": 0.3, "sub": "stone" },
+               { "depth": 9999, "top": "sea_rock_dark", "alt": "shell_gravel", "mix": 0.25, "sub": "stone" } ],
+    "patches": [ { "material": "crust_pink", "depth": [3, 30], "share": 0.12, "scale": 9 },
+                 { "material": "shell_gravel", "depth": [6, 40], "share": 0.08, "scale": 5 } ],
+    "steep": 1.4,
+    "steepMaterial": "sea_rock_dark",
+    "temperature": [5, 17],
+    "depth": [-99, 30],
+    "depthFade": 6
    }
   ],
   "temperatureWithoutPlanet": 10,
