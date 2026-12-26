@@ -352,3 +352,14 @@ auf Karstgestein der Gesteinskarte (D-G32), `underwater.json` → `sea.blueHoles
 Bitgleich: warme Löcher (`holefind.cpp`, dieselben 9 im Barriereriff), Chunk-Prüfsumme, Szenen `sea`, `deep`, `wrecks`, `polar`,
 `reef`. Beispiel: drei Karstlöcher an der Kreideküste 763–767 km W / 2389–2401 km N (14 °C), Bilder `karstloch` und
 `karstloch_innen` in `scenes/blue_holes.json`.
+
+## D-U21 – Schuttfächer unter den Canyonmündungen
+Offener Punkt aus D-U14/D-U15. Unter der Mündung eines Canyons (D-U14, Schnitt endet bei 2600 m) lagert sich sein Schutt ab:
+`underwater.json` → `sea.canyons.fans` (`height` 60 m, `depth` 1500 m, `spread` 4). Der Fächer folgt der Linie des Canyons im selben
+Rauschen (`channel` ohne flachen Boden, also gerundet), beginnt dort, wo der Schnitt ausläuft (füllt das letzte Stück auf), und
+verbreitert sich hangabwärts bis auf das Fünffache der Canyonbreite; der Rand ist gelappt. Kein Fächer, wo die Küstenentfernung
+der Planetenkarte in Hangrichtung nicht gleichmäßig steigt (Grat zwischen zwei Küsten: die Linien liefen dort entlang).
+Mit 900 m Tiefe und 3-facher Breite blieben am steilen Hang nur kurze Zipfel. Flache Rinnen im Grund, die eine Canyonlinie kreuzt,
+werden 15–20 m aufgefüllt – gewollt, Schutt läuft in Senken. Werkzeug: `canyonmap.cpp` (blau = aufgeschüttet).
+Bitgleich oberhalb von 2000 m Tiefe und außerhalb der Canyonlinien (Chunk-Prüfsumme mit und ohne Fächer gleich; Szenen `sea`,
+`deep`, `wrecks`, `polar`, `reef` wie vorher).
