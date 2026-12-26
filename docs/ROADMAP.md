@@ -466,6 +466,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Drittes Wunder: Spiegelsee, stiller See unter leuchtendem Himmel mit weißem Baum auf einer Insel (D-H19, Wunsch des Nutzers)
 - [x] Viertes Wunder: Titanenhand, versteinerte Hand von 40 m mit einem Garten in der Handfläche (D-H20, Wunsch des Nutzers)
 - [x] Katakomben unter den Kapellenruinen: Grabgänge, Beinhaus, Krypta, Stiftergruft, Durchbruch in die Höhlen (D-H21, Wunsch des Nutzers)
+- [x] Schwefel, Asche, Obsidian, Frostbasalt und Gips ausgebaut: 25 neue Kammern, sieben neue Formen (D-H22, Wunsch des Nutzers)
 - [ ] Orte und Bauwerke unter der Erde: Orte, weitere Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)
