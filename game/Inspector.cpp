@@ -145,6 +145,7 @@ std::vector<std::string> Inspector::describe(const InspectorContext& ctx, const 
         if (st.edge > 0.01f || st.scree > 0.01f) site += std::format(", Waldrand {:.2f}, Hangfuss {:.2f}", st.edge, st.scree);
         out.push_back(site);
     }
+    if (!p.spot.empty()) out.push_back("Kleinstelle: " + p.spot);
     if (!p.ground.empty() || p.inVillage)
         out.push_back("Boden: " + (p.ground.empty() ? std::string("-") : groundLabel(p.ground)) + (p.inVillage ? ", im Dorf" : ""));
     std::string depth = p.depth >= 0 ? std::format("{:.1f} m unter der Oberflaeche", p.depth)

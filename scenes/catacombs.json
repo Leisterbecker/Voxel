@@ -1,0 +1,15 @@
+{
+ "//": "Katakomben (D-H21) unter zwei Kapellenruinen nahe dem Start. Klein genug fuer: --settings scenes/headless_mines.json",
+ "size": [960, 540],
+ "defaults": { "hour": 12, "debugView": 0 },
+ "shots": [
+  { "name": "katakomben_treppe", "pos": [-473.65, 363.95, -1768.25], "look": [180.0, -8] },
+  { "name": "katakomben_gittertor", "pos": [648.45, 316.35, 975.25], "look": [90.0, -8] },
+  { "name": "katakomben_grabgang", "pos": [665.05, 316.45, 967.45], "look": [180.0, -8] },
+  { "name": "katakomben_beinhaus", "pos": [674.25, 316.35, 959.65], "look": [0.0, -8] },
+  { "name": "katakomben_krypta", "pos": [683.45, 316.35, 990.05], "look": [180.0, -8] },
+  { "name": "katakomben_stiftergruft", "pos": [672.25, 316.55, 975.25], "look": [90.0, -8] },
+  { "name": "katakomben_saerge", "pos": [674.25, 316.35, 992.15], "look": [180.0, -8] },
+  { "name": "katakomben_durchbruch", "pos": [-445.56, 348.35, -1734.24], "look": [79.0, -8] }
+ ]
+}

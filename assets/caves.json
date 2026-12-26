@@ -245,6 +245,16 @@
       { "name": "coal", "label": "Kohle", "weight": 0.7, "ore": "charcoal", "rich": "obsidian", "gangue": "shale", "specks": 0.2, "rocks": ["bunter", "limestone", "slate"] }
     ]
   },
+  "catacombs": {
+    "//": "Katakomben (D-H21) unter den Kapellenruinen (poi = Ort aus worldgen.json). chance = Anteil der Kapellen, depth = Tiefe der Gaenge unter dem Kirchenboden (m), nodes = Zahl der Kreuzungen und Kammern.",
+    "poi": "chapel_ruin",
+    "label": "Katakomben",
+    "chance": 1.0,
+    "depth": [13, 19],
+    "nodes": [13, 20],
+    "materials": { "bone": "bone", "boneDark": "bone_dark", "socket": "charcoal", "slab": "statue_stone", "mark": "timber_dark", "cloth": "sail_rot", "web": "cobweb", "dirt": "clay", "gravel": "gravel",
+      "plaster": "plaster_cream", "paint": "iron_rust", "wax": "plaster_white", "glow": "lantern_glow", "iron": "iron_dark", "bronze": "bronze_green", "statue": "plaster_white" }
+  },
   "wonders": {
     "//": "Wunder (D-H17): hoechstens eines je Zelle cellSize m (chance). bridge = Zwergenbruecke: depth = Bruecke m unter der Oberflaeche, gap = Breite der Schlucht, length = ihre Laenge, below = Tiefe unter der Bruecke (m), damaged = Anteil mit ausgebrochenem Rand und kopflosem Waechter, sky = Anteil mit leuchtendem Himmel ueber der Schlucht (forms.skies). styles = Baumaterial, names = Vor- und Nachsilben. rootHeart = Wurzelherz (D-H18): share = Anteil der Zellen ohne Bruecke, depth = Hallenboden m unter der Oberflaeche, radius = der Halle (m), styles = Rinde, Holz, Moos und Leuchtsaft. mirrorLake = Spiegelsee (D-H19): share = Anteil der Zellen ohne Bruecke und Wurzelherz, depth = Ufer m unter der Oberflaeche, radius und height = der Halle (m), styles = Wasser, Ufer, Grund, Insel, Trittsteine und Baum. titanHand = Titanenhand (D-H20): share = Anteil der Zellen ohne die anderen drei, depth = Hallenboden m unter der Oberflaeche, radius und height = der Halle (m), styles = Stein, Naegel, Ring, Treppe und Garten.",
     "cellSize": 1500,

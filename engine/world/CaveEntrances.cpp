@@ -329,6 +329,7 @@ WorldGenerator::Probe WorldGenerator::probe(dvec3 pos) const {
     settleVillages(c.height, pos.x, pos.z, nullptr, &inVillage);
     p.inVillage = inVillage;
     const SurfaceInfo si = surfaceAt(pos.x, pos.z);
+    p.spot = spotLabelAt(pos.x, pos.z);
     if (si.ground & COL_WET) p.ground = "wallow";
     else if (si.ground & COL_MUD) p.ground = "mud";
     else if (si.ground & COL_COBBLE) p.ground = "cobbles";
@@ -355,6 +356,7 @@ WorldGenerator::Probe WorldGenerator::probe(dvec3 pos) const {
     if (const int l = caveLayerAt(pos); l >= 0) p.caveLayer = caveLayers_[l].label;
     if (const CaveForm* f = caveFormAt(pos)) p.caveForm = *f->label + (f->sky ? " mit " + f->sky->label : "");
     if (std::string mine = mineLabelAt(pos); !mine.empty()) p.caveForm = std::move(mine);
+    if (std::string grave = catacombLabelAt(pos); !grave.empty()) p.caveForm = std::move(grave);
     if (std::string wonder = wonderLabelAt(pos); !wonder.empty()) p.caveForm = std::move(wonder);
     if (const CaveRoom* r = caveRoomAt(pos)) p.caveRoom = r->label;
     if (const Chasms::Zone* z = chasms_.zoneAt(pos)) p.chasm = z->label;
