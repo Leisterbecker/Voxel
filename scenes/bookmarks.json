@@ -166,6 +166,9 @@
     {"name": "spiegelsee", "pos": [-2572.9, 228.85, 2052.2], "look": [-180.0, 5.4], "hour": 12.0, "note": "Spiegelsee Winterborn: Blick vom Eingang ueber die Trittsteine (D-H19)"},
     {"name": "weisser_baum", "pos": [-5530.6, 193.35, 3778.1], "look": [64.5, 27.7], "hour": 12.0, "note": "Spiegelsee Himmelsgrund unter Kristallhimmel: der Baum auf der Insel (D-H19)"},
     {"name": "titanenhand", "pos": [2309.1, 176.0, -493.0], "look": [-71.9, 23.7], "hour": 12.0, "note": "Titanenhand Kranok von der Fingerseite (D-H20)"},
-    {"name": "titanengarten", "pos": [2262.1, 197.6, -504.4], "look": [87.6, 4.8], "hour": 12.0, "note": "Titanenhand Kranok: der Garten in der Handflaeche (D-H20)"}
+    {"name": "titanengarten", "pos": [2262.1, 197.6, -504.4], "look": [87.6, 4.8], "hour": 12.0, "note": "Titanenhand Kranok: der Garten in der Handflaeche (D-H20)"},
+    {"name": "katakomben", "pos": [-473.65, 363.95, -1768.25], "look": [180.0, -8.0], "hour": 12.0, "note": "Kapellenruine mit der Treppe hinab in die Katakomben (D-H21)"},
+    {"name": "beinhaus", "pos": [674.25, 316.35, 959.65], "look": [0.0, -8.0], "hour": 12.0, "note": "Katakomben: Beinhaus aus Knochen und Schaedeln (D-H21)"},
+    {"name": "krypta", "pos": [683.45, 316.35, 990.05], "look": [180.0, -8.0], "hour": 12.0, "note": "Katakomben: Krypta mit Altar und brennender Lampe (D-H21)"}
   ]
 }
