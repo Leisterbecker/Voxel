@@ -407,3 +407,19 @@ Schwefel-, Asche- und Obsidianhöhlen, Frostbasalt und Gipshöhlen hatten nur 3�
   vorher 5560–5620 ms (`cavebench deep`), flache Höhlen 4070–4360 gegen 3970–4450 ms. `featurereach.py` prüft die Größen gegen die Reichweite der Raster ohne Spielstart.
 - Testszene `scenes/cave_belt_rooms.json` mit `scenes/headless_caves.json`, Bookmarks `blaues_feuer`, `regenbogensalze`, `wuestenrose`, `reifgarten`.
 - Offen: Klang und Dampf an den Schloten, Gefahr durch Gase. Auf echter GPU nicht gemessen.
+
+## D-H23 – Höhlen des Meeres
+Geflutete Höhlen mit eigenen Biomen, auf Wunsch des Nutzers. Daten `caves.json` → `seaCaves`, Code `engine/world/SeaCaves.*`, gebaut wie die Bergwerke (D-H15): je Zelle von 2 km einmal
+ein Plan aus Teilen (Röhre, Halle, Nische), jeder Voxel eine reine Funktion davon, zuletzt in den fertigen Chunk gezeichnet.
+- **Vier Arten**: hinter der Wand jedes blauen Lochs und Karstlochs (`blueHolesNear`, D-U18/D-U20) mit Galerien in mehreren Tiefen; Meeresgrotten in Steilküsten mit halb
+  gefluteter Halle; Höhlen in Hängen unter Wasser; Einstürze im offenen Meeresgrund. Suche: `find sea_cave_hole|grotto|cliff|pit`, `inspect` nennt Höhle und Biom.
+- **13 Unterwasser-Höhlenbiome** (`looks`) nach Tiefe, Wassertemperatur, Art und Hitze: Brandungsgrotte, Algentor, Korallengewölbe, Versunkene Tropfsteine, Gipsschwerter, Leuchtgarten,
+  Schwefelschleier, Glutspalten, Schwarzer Grund, Eisdom, Perlengrund, Kreidelabyrinth, Knochengrund. Jede Höhle mischt höchstens drei; nahe am Lavagürtel kommen heiße dazu.
+- **Orte darin**: Luftglocken mit Ufer, manche mit Lager; versunkener Schrein mit Perle; Boote, Treibgut.
+- **Wasserdicht**: Um jeden Hohlraum schließt ein Mantel aus Fels die Naturhöhlen ab, darüber bleiben 4,2 m Fels bis zum Grund. Alles unter dem Meeresspiegel ist Wasser außer in den Luftglocken.
+- **Bewuchs** wird mit dem Plan ausgerechnet (Strahlen von den Achsen an die Wand), nicht über die weltweiten Anker: Die kennen diese Hohlräume nicht.
+- **Geänderte Nachbarn**: `Game::updateWaterView` sucht den Wasserspiegel nicht mehr in der Felsdecke eines gefluteten Gangs. `blueHoleCell` merkt sich die letzte Zelle je Thread, vorher
+  warteten die Generator-Threads am blauen Loch aufeinander.
+@@CHECK@@
+- Testszene `scenes/sea_caves.json` mit `scenes/headless_mines.json`, Bookmarks `meeresgrotte`, `leuchtgarten`, `glutspalten`, `meeresschrein`.
+- Offen: Schmugglerhöhle an den Grotten, Tiere, Strömung, Klang, Beute. Auf echter GPU nicht gemessen.
