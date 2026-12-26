@@ -865,7 +865,7 @@ Auftrag des Nutzers, Wunsch von underwater (D-U12). Bisher galt das Meer als Flu
   dem Spieler zu wandern, und nichts springt, wenn das Klima neu gelesen wird.
 - **Ablauf**: Ein Film beruhigt die Wellen, dann Pfannkucheneis, ab 10 cm eine geschlossene Decke mit Pressrücken und zugefrorenen Rinnen. Im Frühjahr öffnen
   sich die Nähte, Schollen bleiben übrig und schwinden; Schmelzwasser steht auf ihnen. Sturm reißt Rinnen auf.
-- **Schollen sind eine reine Funktion der Voxelspalte**, auf CPU (`SeaIceField::floeEdge`) und GPU (`shaders/seaice.glsl`) gleich: Man steht genau auf dem, was
+- **Schollen sind eine reine Funktion der Voxelspalte**, auf CPU (`SeaIceField::floe`) und GPU (`shaders/seaice.glsl`) gleich: Man steht genau auf dem, was
   man sieht. Sie treiben nicht. Meer ist fließendes Wasser auf Meereshöhe, Flussmündungen gehören dazu.
 - **Aufs Eis**: Wer zwischen den Schollen schwimmt, zieht sich mit der Sprungtaste hoch (`CharacterController`); das gilt auch für Löcher im See.
 - **Bild**: Schnee liegt als Höhenfeld auf den Schollen, Wellen und Schaum enden am Eis, von unten Tageslicht durch die Rinnen und Eisalgen. In der Fernsicht
@@ -879,3 +879,13 @@ Auftrag des Nutzers, Wunsch von underwater (D-U12). Bisher galt das Meer als Flu
   auf einer Scholle stehen, in eine Rinne fallen und sich hochziehen; drei Jahre gerechnet für drei Küsten. `dorf`, `abend`, `turm`, Meer am Start und das
   verschneite Dorf gegen `main` gleich (Rauschen und Flocken), Validierung ohne Meldungen. Kosten je Bild (640 × 360, auf der CPU): Schollen 634 ms,
   dieselbe Stelle offen 782 ms. Auf echter GPU offen.
+
+## D-W46 – Schollen in natürlichen Formen und Größen
+Rückmeldung des Nutzers zu D-W45: Die Schollen seien unnatürlich geformt, oft zu klein und zu gleich groß (ein gleichmäßiges Vieleck-Netz mit 9,6 m).
+- **Zerbrechen in Stufen**: Platten bis 150 m (`floeSize`) teilen sich beim Aufgehen in Stücke von etwa 55, 20 und 8 m. Jede hat ihre eigene Schwelle, manche
+  hält bis zuletzt. So liegen sehr große neben kleinen, wie bei echtem Treibeis. Auch jede Naht hat ihre Schwelle: Bis dahin sind beide Seiten eine Scholle, was
+  Formen mit Buchten und Ecken ergibt.
+- **Ränder**: Der Ort wird vor der Suche durch Rauschen in vier Größen verschoben (47 bis 1,3 m), Risse laufen dadurch krumm und ausgebrochen; Ecken an offenem
+  Wasser runden sich ab.
+- **Zwischen den Platten** treiben lose Schollen und Trümmer, nie größer als die Rinne, und schmelzen einzeln weg.
+- CPU und GPU rechnen weiter dasselbe (`SeaIceField::floe` = `seaFloe`); die Kollision merkt sich die zuletzt gefragten Spalten.

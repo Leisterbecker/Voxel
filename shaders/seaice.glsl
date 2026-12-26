@@ -24,41 +24,106 @@ float seaOpenAt(vec2 relM) {
 
 struct SeaFloe {
     float edge; // m inside the floe, < 0: water between floes
-    float seam; // m to the nearest seam, also where it is closed
-    uint id;    // of the floe
+    float seam; // m to the nearest seam that has not opened yet
+    float tone; // 0..1, its own shade
     uint side;  // of that seam, the same from both sides
 };
-// `column`: level-0 voxel column in the world.
+// Cell of `size` voxels and the place in it 0..1.
+ivec2 seaCell(ivec2 v, int size, out vec2 f) {
+    ivec2 c = ivec2(floor(vec2(v) / float(size)));
+    c += ivec2(greaterThanEqual(v - c * size, ivec2(size))) - ivec2(lessThan(v - c * size, ivec2(0))); // floats are not exact far out
+    f = (vec2(v - c * size) + 0.5) / float(size);
+    return c;
+}
+vec2 seaSeed(ivec2 c, uint salt, out uint h) {
+    h = hash3i(ivec3(c, int(salt & 0x7FFFFFFFu)));
+    return 0.08 + 0.84 * vec2(h & 1023u, (h >> 10) & 1023u) / 1023.0;
+}
+// Large plates break into smaller ones as the sheet opens, some early, some late; smaller floes and rubble drift in the
+// leads between them. Twin of SeaIceField::floe. `column`: level-0 voxel column in the world.
 SeaFloe seaFloe(ivec2 column, float open) {
-    int size = int(U.seaIceOpen.w);
-    ivec2 c = ivec2(floor(vec2(column) / float(size)));
-    c += ivec2(greaterThanEqual(column - c * size, ivec2(size))) - ivec2(lessThan(column - c * size, ivec2(0))); // floats are not exact far out
-    vec2 f = (vec2(column - c * size) + 0.5) / float(size);
-    ivec2 best = ivec2(0);
-    vec2 a = vec2(0.0);
-    uint ha = 0u;
-    float da = 1e9;
-    for (int k = 0; k < 9; ++k) {
-        ivec2 at = ivec2(k % 3, k / 3) - 1;
-        uint h = hash3i(ivec3(c + at, 6011));
-        vec2 s = vec2(at) + 0.15 + 0.7 * vec2(h & 1023u, (h >> 10) & 1023u) / 1023.0;
-        float d = dot(f - s, f - s);
-        if (d < da) da = d, a = s, ha = h, best = at;
+    float o = 1.0 - pow(1.0 - open, 1.7); // so that `open` is about the share of water
+    float vs = U.camPos.w, largest = U.seaIceOpen.w * vs;
+    // Breaks are neither straight nor smooth: the place is shifted by noise of four sizes.
+    const vec4 LENGTH = vec4(47.0, 15.0, 4.7, 1.3), SHIFT = vec4(20.0, 7.5, 2.2, 0.6);
+    vec2 bend = vec2(0.0);
+    for (int k = 0; k < 4; ++k) {
+        vec2 f;
+        ivec2 c = seaCell(column, max(int(LENGTH[k] / vs + 0.5), 1), f);
+        f = f * f * (3.0 - 2.0 * f);
+        for (int i = 0; i < 4; ++i) {
+            uint h = hash3i(ivec3(c + ivec2(i & 1, i >> 1), 6047 + k));
+            bend += (vec2(h & 0xFFFFu, h >> 16) / 65535.0 - 0.5) * (SHIFT[k] * ((i & 1) != 0 ? f.x : 1.0 - f.x) * ((i >> 1) != 0 ? f.y : 1.0 - f.y));
+        }
     }
-    SeaFloe r = SeaFloe(1e9, 1e9, ha, 0u);
-    for (int k = 0; k < 9; ++k) {
-        if (k == 4) continue;
-        ivec2 at = best + ivec2(k % 3, k / 3) - 1;
-        uint h = hash3i(ivec3(c + at, 6011));
-        vec2 s = vec2(at) + 0.15 + 0.7 * vec2(h & 1023u, (h >> 10) & 1023u) / 1023.0;
-        float hold = 0.6 * float(hash32(ha ^ h) & 1023u) / 1023.0; // this seam breaks at that openness
-        float d = dot(0.5 * (a + s) - f, normalize(s - a));
-        if (d < r.seam) r.seam = d, r.side = ha ^ h;
-        r.edge = min(r.edge, d - 0.75 * max(open - hold, 0.0) / (1.0 - hold));
+    SeaFloe r = SeaFloe(1e9, 1e9, 0.0, 0u);
+    float size = largest, from = 0.0; // from: openness at which the plate around has broken
+    float room = 0.0;  // m from here to the plates or larger floes around
+    float width = 0.0; // m, half the lead here
+    uint parent = 6011u;
+    for (int level = 0; level < 8; ++level) { // 0..3 plates breaking up, 4..7 what drifts in the water between them
+        bool loose = level >= 4;
+        vec2 f;
+        ivec2 c = seaCell(column, max(int(size / vs + 0.5), 1), f);
+        f += bend / size;
+        c += ivec2(floor(f));
+        f -= floor(f);
+        ivec2 best = ivec2(0);
+        vec2 a = vec2(0.0);
+        uint ha = 0u, h;
+        float da = 1e9;
+        for (int k = 0; k < 9; ++k) {
+            ivec2 at = ivec2(k % 3, k / 3) - 1;
+            vec2 s = vec2(at) + seaSeed(c + at, parent, h);
+            float d = dot(f - s, f - s);
+            if (d < da) da = d, a = s, ha = h, best = at;
+        }
+        float own = float(ha >> 20) / 4095.0;
+        float shown = loose ? 1.0 : smoothstep(from - 0.1, from + 0.05, o); // seams of a plate about to break
+        r.tone = level == 0 || loose ? own : mix(r.tone, own, shown);
+        float left = clamp((0.55 + 0.45 * own - o) / 0.25, 0.0, 1.0); // loose floes melt one by one
+        bool there = loose && (hash32(ha) & 1023u) < 560u && left > 0.0 && size < 1.6 * width; // no larger than the lead
+        float edge = 1e9, border = 1e9;
+        for (int k = 0; k < 9; ++k) {
+            if (k == 4) continue;
+            ivec2 at = best + ivec2(k % 3, k / 3) - 1;
+            vec2 s = vec2(at) + seaSeed(c + at, parent, h);
+            float d = dot(0.5 * (a + s) - f, normalize(s - a)) * size;
+            // Every seam gives way at its own openness: until then its two sides are one floe.
+            float hold = from + (1.0 - from) * 0.45 * float(hash32(ha ^ h) & 1023u) / 1023.0;
+            float x = max(o - hold, 0.0) / (1.0 - hold);
+            border = min(border, d);
+            if (!loose && x <= 0.0) {
+                float seam = d + 2.0 * (1.0 - shown);
+                if (seam < r.seam) r.seam = seam, r.side = ha ^ h;
+                continue;
+            }
+            float gap = loose ? size * (0.05 + 0.12 * own + 0.45 * (1.0 - left)) + 0.2 : size * (0.06 * x + 0.7 * x * x * x * x) + 1.6 * x;
+            float e = d - gap, worn = min(1.5 * gap, 0.2 * size); // corners are worn off
+            float t = max(worn - abs(edge - e), 0.0) / max(worn, 1e-3);
+            edge = min(edge, e) - 0.25 * worn * t * t;
+            if (!loose && edge < r.edge && e <= edge + 0.25 * worn) width = gap;
+        }
+        parent = ha;
+        size /= 2.7;
+        if (!loose) {
+            r.edge = min(r.edge, edge);
+            from += (1.0 - from) * (0.04 + 0.8 * own);
+            if (level < 3 && o > from - 0.1) continue;
+            if (r.edge > -0.8) break; // on a plate, or right beside it
+            room = -r.edge - 0.5;
+            level = 3;
+            size = 0.24 * largest;
+            parent = 6053u;
+        } else {
+            if (there) {
+                r.edge = max(r.edge, min(edge, room));
+                break;
+            }
+            room = min(room, border);
+            if (room < 0.3) break;
+        }
     }
-    float m = float(size) * U.camPos.w;
-    r.edge *= m;
-    r.seam *= m;
     return r;
 }
 
@@ -96,7 +161,7 @@ struct SeaSurface {
     vec2 cake;    // seaPancake
     vec2 xz;      // m, middle of the voxel; wraps far away from any seam one would notice
 };
-SeaSurface gSea = SeaSurface(0.0, false, SeaFloe(1.0, 1.0, 0u, 0u), vec2(0.0), vec2(0.0));
+SeaSurface gSea = SeaSurface(0.0, false, SeaFloe(1.0, 1.0, 0.0, 0u), vec2(0.0), vec2(0.0));
 void readSea(vec3 p) { // relative level-0 units
     ivec2 column = ivec2(floor(p.xz)) + U.origin.xz;
     vec2 relM = p.xz * U.camPos.w;
@@ -144,9 +209,9 @@ vec4 seaIceLook(float footprint) {
     if (ice >= U.seaIce.w) {
         // Seams: some are ridges of broken blocks pushed up, some leads that froze over again, dark and smooth.
         float kind = float((f.side >> 10) & 1023u) / 1023.0;
-        if (f.edge > f.seam - 0.01) { // still closed
-            float wide = mix(0.25, 1.1, float((f.side >> 20) & 1023u) / 1023.0);
-            if (kind < 0.38) {
+        if (f.seam < f.edge) { // still closed
+            float wide = mix(0.25, 1.4, float((f.side >> 20) & 1023u) / 1023.0);
+            if (kind < 0.45) {
                 float ridge = 1.0 - smoothstep(0.4 * wide, wide, f.seam + 0.5 * (vox - 0.5));
                 col = mix(col, mix(vec3(0.52, 0.68, 0.76), vec3(0.9, 0.93, 0.95), vox), ridge * thick);
             } else if (kind > 0.8) {
@@ -154,9 +219,10 @@ vec4 seaIceLook(float footprint) {
                 col = mix(col, vec3(0.24, 0.33, 0.38), 0.85 * lead);
             }
             col = mix(col, vec3(0.3, 0.42, 0.48), fine * 0.7 * (1.0 - smoothstep(0.03, 0.1, f.seam)));
-        } else col = mix(col, vec3(0.88, 0.92, 0.94), 0.75 * (1.0 - smoothstep(0.15, 0.55, f.edge + 0.2 * (vox - 0.5)))); // rim washed up by the swell
+        }
+        col = mix(col, vec3(0.88, 0.92, 0.94), 0.75 * (1.0 - smoothstep(0.15, 0.55, f.edge + 0.2 * (vox - 0.5)))); // rim washed up by the swell
         // Each floe has its own shade.
-        col *= mix(1.0, 0.88 + 0.2 * float(f.id >> 24) / 255.0, smoothstep(0.0, 0.2, U.seaIceOpen.x));
+        col *= mix(1.0, 0.88 + 0.2 * f.tone, smoothstep(0.0, 0.2, U.seaIceOpen.x));
     }
     // Melt ponds in the warm part of the year.
     float pond = U.seaIceLook.z * smoothstep(0.56, 0.6, valueNoise2(xz * 0.31 + 61.0) * 0.7 + valueNoise2(xz * 1.3 + 17.0) * 0.3) * step(0.8, f.edge);
