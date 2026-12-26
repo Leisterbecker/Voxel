@@ -215,6 +215,8 @@ assets/          JSON-Daten (siehe README)
 * **Norden und Hochgebirge** (D-G45, `engine/world/ColdLand.cpp`, `worldgen.json` → `coldLand`): Talgletscher (`valleyIce`, Funktion der Geländeabfrage, auch in der
   Fernsicht) mit Moränen und Spalten, Frostmuster (`patterns`); Zonen `cold_taiga`, `mountain_forest`, `alpine_meadow`, `alpine_scree`; `standMean`/`standAbove` je
   Biom. Szene `scenes/north.json`.
+* **Feuchte Subtropen, Küstenregenwald** (D-G46, `engine/world/SubtropicPlants.cpp`): Zonen `humid_subtropics` und `temperate_rainforest`; Biome `laurel_forest`,
+  `subtropic_meadow`, `cypress_swamp`, `subtropic_shore`, `rainy_forest`; Bestände `laurel_*`, `rainy_*` (auch für Mikrobiome). Szene `scenes/subtropics.json`.
 * **Kleinstellen** (D-G44, `engine/world/Spots.cpp`, `biomes.json` → `spots`): kleine Flecken (Radius 1–30 m) in jedem Biom mit eigenem Boden, Pflanzen, Mulde/
   Kuppe/Tümpel, Einzelstücken; eine je Zelle dreier Raster, Art nach Biom und Standort der Mitte. Liegen über `compose()` (`applySpots`), Orte und Höhlen sehen
   sie nicht. Pflanzen in `WildPlants.cpp`; `inspect` nennt die Stelle, `tools/outview.cpp` sucht (`k`) und zählt (`c`). Szene `scenes/spots.json`. Neue Biome

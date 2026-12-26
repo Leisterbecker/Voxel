@@ -300,7 +300,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     jedem Biom, nicht nur neue große Biome. Gilt auch für alle künftigen Biome.
     - [x] Kleinstellen: 166 Arten kleiner Flecken für alle Biome (D-G44)
     - [x] Norden und Hochgebirge: Talgletscher, Almen, Bergwald, Nordische Taiga, Frostmuster, eigene Kleinstellen (D-G45)
-    - [ ] Feuchte Subtropen, Küstenregenwald
+    - [x] Feuchte Subtropen (Lorbeerwald, Hochgrasland, Zypressensumpf) und Küstenregenwald mit eigenen Kleinstellen (D-G46)
     - [ ] Ströme, Deltas, Mangroven, Salzwiesen, Moore, Auen, Ufer
     - [ ] Badlands, Mesa, Kältewüste, Vulkanland
     - [ ] Hanglagen (Catena) und seltene Mikrobiome für alle Biome

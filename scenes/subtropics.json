@@ -1,0 +1,19 @@
+{
+  "//": "Feuchte Subtropen und Kuestenregenwald (D-G46): Lorbeerwald, Hochgrasland, Zypressensumpf, Mammutbaeume.",
+  "size": [960, 540],
+  "defaults": {"hour": 10, "debugView": 0},
+  "shots": [
+    {"name": "lorbeerwald", "pos": [-888572.3, 304.4, -816622.9], "look": [0, -20.1]},
+    {"name": "moosgarten", "pos": [-888664.2, 293.7, -816396.2], "look": [315.0, -23.3]},
+    {"name": "faecherahorne", "pos": [-888529.1, 308.3, -816645.6], "look": [270.0, -22.7]},
+    {"name": "pampasgras", "pos": [-888511.9, 310.6, -816615.6], "look": [135.0, -18.7]},
+    {"name": "zypressensumpf", "pos": [-889915.0, 228.9, -813670.0], "look": [0, -2]},
+    {"name": "zypressentuempel", "pos": [-889944.5, 233.3, -813251.9], "look": [90.0, -24.5]},
+    {"name": "lotosteich", "pos": [-889880.8, 232.1, -813606.3], "look": [135.0, -23.8]},
+    {"name": "sumpflilien", "pos": [-889903.4, 234.5, -813662.9], "look": [0, -33.5]},
+    {"name": "kuestenregenwald", "pos": [471330.0, 51.8, -40635.0], "look": [0, -2]},
+    {"name": "moosahorne", "pos": [541500.0, 355.4, -27500.0], "look": [180, -2]},
+    {"name": "mammutbaumring", "pos": [471318.2, 61.7, -43716.4], "look": [45.0, -23.1]},
+    {"name": "sauerklee", "pos": [471321.6, 52.8, -40557.7], "look": [90.0, -19.8]}
+  ]
+}

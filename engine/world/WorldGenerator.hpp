@@ -1693,7 +1693,7 @@ private:
     float crags(double x, double z, float h, const RockRelief& rock, float waterDist) const; // added on dry ground
     // Cold country (D-G45, ColdLand.cpp): valley glaciers with crevasses and moraines, patterned ground.
     struct ValleyIce { float ice = 0.0f, moraine = 0.0f; bool debris = false; }; // voxels
-    struct Pattern { int biome = -1, edge = -1; float cell = 1.0f, width = 1.0f, depth = 0.0f; }; // voxels; depth < 0 raises the border
+    struct Pattern { int biome = -1, edge = -1; float cell = 1.0f, width = 1.0f, depth = 0.0f; u64 salt = 0; }; // voxels; depth < 0 raises the border
     struct ColdParams {
         bool enabled = false;
         float thickness = 0.0f, width = 2.0f, moraine = 0.0f; // voxels, half width as a multiple of the valley floor, voxels
@@ -1870,13 +1870,13 @@ public:
     const StandType* standAt(double x, double z, int biome, float* age = nullptr) const;
 
 private:
-    static constexpr size_t MAX_STAND_SLOTS = 12;
+    static constexpr size_t MAX_STAND_SLOTS = 24;
     struct StandCell {
         u64 owner = 0, hash = 0;
         float age = 0.5f;
         u32 layers = 0;   // vegetation layers a stand here uses (bits), without micro-biomes
         float minNoise[MAX_STAND_SLOTS] = {}; // slots of a micro-biome: patch noise needed for it to grow here
-        i16 type[MAX_STAND_SLOTS] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}; // per slot (biome)
+        std::array<i16, MAX_STAND_SLOTS> type = [] { std::array<i16, MAX_STAND_SLOTS> a; a.fill(-1); return a; }(); // per slot (biome)
     };
     struct StandSlot {
         int biome;
