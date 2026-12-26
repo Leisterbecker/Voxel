@@ -108,8 +108,43 @@ const WorldGenerator::Volcano& WorldGenerator::volcano(i64 cx, i64 cz) const {
     return *it->second;
 }
 
-float WorldGenerator::landforms(double x, double z, float h, const Raw& r) const {
+namespace {
+struct LastRiver {
+    const void* of = nullptr;
+    double x = 0.0, z = 0.0;
+    bool near = false;
+    GreatRivers::Site site;
+};
+thread_local LastRiver lastRiver; // of landforms(): compose() asks for the same column again
+} // namespace
+
+float WorldGenerator::landforms(double x, double z, float h, const Raw& r, bool rivers) const {
     if (!rockMap_) return h;
+    h = singleForms(x, z, h, r);
+    if (!rivers || !greatRivers_) return h;
+    GreatRivers::Site s; // valleys and channels of the great rivers cut through everything (D-G47)
+    const bool near = greatRiverAt(x, z, h, s);
+    lastRiver = {this, x, z, near, s};
+    return near ? s.ground / voxelSize_ + seaLevel_ : h;
+}
+
+bool WorldGenerator::lastGreatRiver(double x, double z, GreatRivers::Site& s) const {
+    if (!greatRivers_ || !lastRiver.near || lastRiver.of != this || lastRiver.x != x || lastRiver.z != z) return false;
+    s = lastRiver.site;
+    return true;
+}
+
+bool WorldGenerator::greatRiverAt(double x, double z, float h, GreatRivers::Site& s, float minHalf) const {
+    return greatRivers_ && greatRivers_->at(planetPosition(x, z), (h - seaLevel_) * voxelSize_, s, minHalf);
+}
+
+float WorldGenerator::greatRiverLevel(double x, double z, int step) const {
+    // Coarse grids would miss a channel between two samples.
+    const float level = greatRivers_ ? greatRivers_->levelAt(planetPosition(x, z), step * voxelSize_ > 30.0f ? 0.55f * step * voxelSize_ : 0.0f) : -1e30f;
+    return level <= -1e29f ? -1e30f : level / voxelSize_ + seaLevel_;
+}
+
+float WorldGenerator::singleForms(double x, double z, float h, const Raw& r) const {
     const RockRelief& rock = r.rock;
     if (coast_.enabled) h = coastHeight(x, z, h, r); // shelf, cliffs, beaches (D-G34)
     if (cold_.enabled) // glaciers in the valleys of high ranges (D-G45)

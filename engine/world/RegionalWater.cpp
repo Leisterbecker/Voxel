@@ -21,8 +21,8 @@ u64 tileKey(i64 tx, i64 tz) { return (static_cast<u64>(tx) << 32) ^ (static_cast
 
 } // namespace
 
-RegionalWater::RegionalWater(const nlohmann::json& cfg, float voxelSize, float seaLevelVox, BaseFn base, WaterStyleFn style)
-    : voxelSize_(voxelSize), sea_(seaLevelVox), base_(std::move(base)), style_(std::move(style)) {
+RegionalWater::RegionalWater(const nlohmann::json& cfg, float voxelSize, float seaLevelVox, BaseFn base, WaterStyleFn style, RiverLevelFn rivers)
+    : voxelSize_(voxelSize), sea_(seaLevelVox), base_(std::move(base)), style_(std::move(style)), rivers_(std::move(rivers)) {
     static std::atomic<u64> instances{0};
     instanceId_ = ++instances;
     enabled_ = cfg.value("enabled", false);
@@ -97,7 +97,12 @@ std::shared_ptr<RegionalWater::Tile> RegionalWater::buildTile(i64 tx, i64 tz) co
 
     std::vector<float> filled;
     std::vector<int> recv, order;
-    hydro::priorityFlood(h, n, sea_, filled, recv, order);
+    // Great rivers (D-G47) take the water of the land around them like the sea does.
+    std::vector<float> open(N, sea_), great;
+    if (rivers_ && (great.resize(N), rivers_(great.data(), t->x0, t->z0, n, cellVox_)))
+        for (size_t k = 0; k < N; ++k)
+            if (great[k] > sea_) open[k] = std::max(great[k], h[k] + 1.0f);
+    hydro::priorityFlood(h, n, sea_, filled, recv, order, open.data());
     const float cellKm2 = (cellVox_ * voxelSize_) * (cellVox_ * voxelSize_) / 1e6f;
     std::vector<float> area(N);
     for (size_t k = 0; k < N; ++k) area[k] = cellKm2 * rain[k];
@@ -113,7 +118,7 @@ std::shared_ptr<RegionalWater::Tile> RegionalWater::buildTile(i64 tx, i64 tz) co
     int basins = 0, cut = 0, small = 0, dry = 0, drained = 0;
     const int c0 = marginCells_, c1 = marginCells_ + coreCells_;
     for (size_t s0 = 0; s0 < N; ++s0) {
-        if (comp[s0] >= 0 || h[s0] < sea_ || filled[s0] - h[s0] <= eps) continue;
+        if (comp[s0] >= 0 || h[s0] < open[s0] || filled[s0] - h[s0] <= eps) continue;
         const int id = static_cast<int>(s0);
         cells.clear();
         stack.push_back(id);
@@ -133,7 +138,7 @@ std::shared_ptr<RegionalWater::Tile> RegionalWater::buildTile(i64 tx, i64 tz) co
                 const int ni = i + DX[d], nj = j + DZ[d];
                 if (ni < 0 || nj < 0 || ni >= n || nj >= n) continue;
                 const int nk = ni + nj * n;
-                if (comp[nk] >= 0 || h[nk] < sea_ || filled[nk] - h[nk] <= eps) continue;
+                if (comp[nk] >= 0 || h[nk] < open[nk] || filled[nk] - h[nk] <= eps) continue;
                 comp[nk] = id;
                 stack.push_back(nk);
             }

@@ -292,8 +292,32 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             }
             return st;
         };
+    // Great rivers (D-G47): worked out on first use, when everything below has been loaded.
+    if (planet_ && rockMap_ && wg.contains("greatRivers")) {
+        greatRivers_ = std::make_unique<GreatRivers>(wg["greatRivers"], planet_, seed_, [this](dvec2 p) {
+            const dvec2 at = worldPosition(p);
+            float mm;
+            const Raw r = sampleRaw(at.x, at.y, false);
+            return (landforms(at.x, at.y, mesaHeight(at.x, at.y, baseHeight(r, mm)), r, false) - seaLevel_) * voxelSize_;
+        });
+        if (!greatRivers_->enabled()) greatRivers_.reset();
+    }
+    RiverLevelFn riverLevel;
+    if (greatRivers_)
+        riverLevel = [this](float* out, i64 x0, i64 z0, int n, int step) {
+            const double half = 0.5 * static_cast<double>(n - 1) * step;
+            if (greatRivers_->farFrom(planetPosition(static_cast<double>(x0) + half, static_cast<double>(z0) + half), half * voxelSize_ + 1.0)) return false;
+            bool any = false;
+            for (int j = 0; j < n; ++j)
+                for (int i = 0; i < n; ++i) {
+                    float& level = out[i + static_cast<size_t>(j) * n];
+                    level = greatRiverLevel(static_cast<double>(x0 + static_cast<i64>(i) * step), static_cast<double>(z0 + static_cast<i64>(j) * step), step);
+                    any = any || level > seaLevel_;
+                }
+            return any;
+        };
     hydro_ = std::make_unique<Hydrology>(hydroDef, voxelSize, seaLevel_, baseFn(false),
-                                         planet_ ? Hydrology::BaseFn(baseFn(true)) : Hydrology::BaseFn(), waterStyle);
+                                         planet_ ? Hydrology::BaseFn(baseFn(true)) : Hydrology::BaseFn(), waterStyle, riverLevel);
     if (wg.contains("ground")) {
         const auto& g = wg["ground"];
         grassKinks_ = g.value("grassKinks", grassKinks_);
@@ -538,6 +562,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             s.terraceStrength = tr.value("terraceStrength", 0.0f);
         }
         s.special = b.value("special", std::string());
+        s.sandyRiver = b.value("sandyRiver", false);
         s.canopy = b.value("canopy", false);
         s.rootTree = b.value("rootTree", s.rootTree);
         s.standMean = readRange(b, "standMean", s.standMean);
@@ -596,6 +621,12 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                 if (sb.special == "shore") shoreBiome_ = static_cast<int>(bi);
                 if (sb.special == "dunes") dunesBiome_ = static_cast<int>(bi);
                 if (sb.special == "floodplain") floodplainBiome_ = static_cast<int>(bi);
+                if (planet_ && greatRivers_) { // D-G47
+                    if (sb.special == "tidal_marsh") riverLand_.marsh = static_cast<int>(bi);
+                    if (sb.special == "delta") riverLand_.delta = static_cast<int>(bi);
+                    if (sb.special == "river_bank") riverLand_.bank = static_cast<int>(bi);
+                    if (sb.special == "river_bar") riverLand_.bar = static_cast<int>(bi);
+                }
             }
             ++bi;
         }
@@ -608,6 +639,12 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         throw std::runtime_error("Unknown biome: " + name);
     };
 
+    if (riverLand_.marsh >= 0) {
+        if (std::min({riverLand_.delta, riverLand_.bank, riverLand_.bar}) < 0) throw std::runtime_error("biomes.json: tidal_marsh, delta, river_bank and river_bar belong together");
+        const nlohmann::json rl = wg.value("riverLand", nlohmann::json::object());
+        riverLand_.marshShare = rl.value("marshShare", 0.0f);
+        for (const auto& n : rl.value("keep", nlohmann::json::array())) riverLand_.frozen.push_back(biomeIndex(n.get<std::string>()));
+    }
     for (size_t i = 0; i < biomes.at("surface").size(); ++i)
         if (const auto& b = biomes.at("surface")[i]; b.contains("akin")) surface_[i].akin = biomeIndex(b["akin"].get<std::string>());
 
@@ -1329,6 +1366,8 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
     float lift = mesaLift + regional;
     float river = 0.0f;
     float water = -1e30f;
+    GreatRivers::Site great;
+    const bool nearGreat = lastGreatRiver(x, z, great); // D-G47
     if (hydro_->enabled()) {
         const Hydrology::Sample hs = hydro_->sample(x, z, h);
         // Ground raised by the hydrology (silted-up basins, D-G25) is regional ground, not a mountain: without this a
@@ -1349,6 +1388,10 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         c.gradient = hs.gradient;
         c.scree = hs.scree;
         c.waterKind = water > -1e29f ? (hs.lake > 0.0f ? 2 : 1) : 0;
+        if (nearGreat) {
+            c.greatPlain = great.plain, c.brine = great.brine;
+            if (c.waterKind == 2 && great.dist < great.half + 3.0f && great.kind != GreatRivers::Oxbow) c.waterKind = 1; // flows
+        }
         // Bed below the untouched top of the water (underwater area, D-U2); not in spring pots and plunge pools.
         if (c.waterKind && hs.spring <= 0.0f && hs.foam <= 0.0f) h = shapeBed(h, water, c.waterKind, x, z);
         else if (!c.waterKind && h < seaLevel_) h = shapeSea(h, x, z); // sea floor relief (D-U5)
@@ -1366,7 +1409,10 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
                    (planet_ && std::find(from.begin(), from.end(), akinBiome(c.biome)) != from.end());
         };
         const auto special = [&](int b) { return planet_ ? zoneSwap(b, r, h, r.detail * 0.03f) : b; }; // banks of warm climates (D-G42)
-        if (hs.wet > 0.45f && allowed(wetlandBiome_)) {
+        const int along = planet_ ? riverLandBiome(x, z, h, water, r, nearGreat ? &great : nullptr, c.biome) : -1; // D-G47
+        if (along >= 0) {
+            c.biome = special(along);
+        } else if (hs.wet > 0.45f && allowed(wetlandBiome_)) {
             c.biome = special(wetlandBiome_);
             // Bog pools: small open water spots in the wettest parts. Their surface follows the ground, so only where
             // no neighbour (1 m) lies lower (D-G3): on a slope or a hump the water would end in a step.
@@ -1384,14 +1430,14 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
             }
         } else if (water > -1e29f && h >= water - 0.1f / voxelSize_ && h < water + shoreHeight_ && allowed(shoreBiome_)) {
             c.biome = special(shoreBiome_);
-        } else if (hs.flood > 0.4f && allowed(floodplainBiome_)) {
+        } else if ((hs.flood > 0.4f || (c.greatPlain > 0.5f && c.brine < 0.6f)) && allowed(floodplainBiome_)) {
             c.biome = special(floodplainBiome_); // riparian woods and wet meadows (D-G28)
         } else {
             c.biome = patchBiome(c.biome, x, z, r.land, glm::length(hs.gradient));
             if (water <= -1e29f && river <= 0.05f) coldForms(r, x, z, glm::length(hs.gradient), h, c.biome); // D-G45
         }
         // Dunes behind the beach (D-G34).
-        if (dunesBiome_ >= 0 && coast_.enabled && water <= -1e29f && r.rock.dunes > 0.0f && r.coast > -3.0f && h > seaLevel_ + 0.6f / voxelSize_ &&
+        if (dunesBiome_ >= 0 && along < 0 && coast_.enabled && water <= -1e29f && r.rock.dunes > 0.0f && r.coast > -3.0f && h > seaLevel_ + 0.6f / voxelSize_ &&
             h < seaLevel_ + 19.0f / voxelSize_) {
             const float up = (h - seaLevel_) * voxelSize_, sand = coastForm(x, z, r).dunes * smoothstep(-3.0f, -1.6f, r.coast);
             if (sand > 0.35f && up > 0.9f + 0.4f * vnoise(x, z, 25.0f / voxelSize_, 0xC0B2) && up < sand * (12.0f + 5.0f * vnoise(x, z, 90.0f / voxelSize_, 0xC0B3)))

@@ -3,6 +3,7 @@
 //   v name x z up yaw pitch   feet `up` m above ground or water; prints the pose as JSON, writes outdir/name.ppm
 //   V name x y z yaw pitch    absolute feet height
 //   s x z                     ground, water, biome
+// VARIANTS=2 in the environment bakes only that many variants of each structure (fast start).
 //   k kind x z radius         nearest small spot (D-G44) of a kind around a place, seen from close by; writes outdir/kind.ppm
 //   c x z radius              small spots around a place: number per hectare, share of the ground, kinds
 #include "core/Paths.hpp"
@@ -29,7 +30,15 @@ using namespace vox;
 static nlohmann::json loadAsset(const std::string& n) { return nlohmann::json::parse(paths::readText(paths::asset(n)), nullptr, true, true); }
 int main(int argc, char** argv) {
     MaterialRegistry mats; mats.loadFromJson(loadAsset("materials.json"));
-    StructureLibrary st; st.load(loadAsset("structures.json"), mats, 6, 0.1f);
+    StructureLibrary st;
+    {
+        auto j = loadAsset("structures.json");
+        if (const char* q = getenv("VARIANTS")) { // few variants of every structure: starts much faster, good enough for terrain
+            const int most = atoi(q);
+            for (auto& c : j) for (auto& v : c) if (v.is_object() && v.contains("variants") && v["variants"].is_number()) v["variants"] = std::min(v["variants"].get<int>(), most);
+        }
+        st.load(j, mats, 6, 0.1f);
+    }
     const nlohmann::json biomes = loadAsset("biomes.json");
     WorldGenerator gen(loadAsset("worldgen.json"), biomes, loadAsset("caves.json"), loadAsset("underwater.json"), mats, st, 0.1f, 6);
     const int W = 480, H = 270;

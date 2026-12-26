@@ -390,6 +390,7 @@ PlanetMap::PlanetMap(const nlohmann::json& def, int seed) {
 
     buildClimate(def, seed);
     coast_ = coastDistances();
+    buildRivers(def);
 
     // --- Start region: temperate hill country near the start latitude.
     {

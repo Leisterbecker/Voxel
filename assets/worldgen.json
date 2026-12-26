@@ -1,7 +1,16 @@
 {
   "//": "World generation. Distances in meters, noise frequencies in 1/m. A noise entry may also use {\"encoded\": \"...\"} from the FastNoise2 NoiseTool.",
   "seed": 1337,
+  "greatRivers": {
+    "//": "Grosse Stroeme (D-G47) aus dem Flussnetz der Planetenkarte (planet.rivers.minDischarge, m3/s). width: Breite = width * Wurzel(Abfluss) m, depth: Tiefe = depth * Abfluss^0,38 m, plain: halbe Breite der Aue in halben Flussbreiten, deltaShare: Anteil der Muendungen an seichten Kuesten mit Delta (sonst Trichter).",
+    "enabled": true, "width": 5.2, "depth": 0.42, "plain": [9, 22], "deltaShare": 0.65
+  },
+  "riverLand": {
+    "//": "Lebensraeume an grossen Stroemen und Flachkuesten (D-G47, RiverLand.cpp): marshShare = Anteil geschuetzter Abschnitte an Kuesten mit Watt (Salzwiese, in den Tropen Mangrove), keep = Biome, die ihre eigenen Ufer behalten.",
+    "marshShare": 0.4, "keep": ["snow", "glacier", "glacier_tongue", "glacier_crevasse", "mountains", "alpine_scree", "moraine"]
+  },
   "planet": {
+    "rivers": { "minDischarge": 100 },
     "//": "Planetenkarte (D-G17, docs/ideas/planet-klima.md A): Torus sizeKm x sizeKm, Zellen cellKm; Grundhoehe der Welt seit A3 (D-G19), enabled false = altes Tiefland. --planet-map zeigt sie.",
     "enabled": true,
     "continentalScale": 0.6,
@@ -29,15 +38,17 @@
       "keepAlpine": ["mountains", "snow"],
       "//zones": "Klimazonen (D-G42): weiche Fenster [von, bis, Rand] auf Jahresmittel, kaeltesten und waermsten Monat (Grad am Ort), Niederschlag (mm/a), humidity = Niederschlag / Trockengrenze (20 T + 200), aboveSea (m), coastKm (km landeinwaerts). swaps: welches Biom zu welchem wird; die erste passende Zone gilt. Badlands bleiben nur, wo es trocken ist (*_rock). Im Rand der Fenster ein Mosaik aus Flecken von scale m. Ufer, Auen, Moore und Duenen werden ebenso getauscht.",
       "zones": [
+        {"name": "mangrove_coast", "coldest": [14.5, 99, 1.5], "scale": 900, "swaps": {"salt_marsh": "mangrove"}},
+        {"name": "cold_rivers", "warmest": [-99, 9.5, 1], "scale": 700, "swaps": {"willow_bank": "tundra", "delta_reeds": "wetland"}},
         { "name": "tropical_coast", "coldest": [16, 99, 3], "aboveSea": [-10, 5, 3.5], "coastKm": [-9, 1.6, 0.8], "scale": 160, "swaps": { "beach": "palm_beach", "meadow": "palm_grove", "forest": "palm_grove", "birch_forest": "palm_grove", "dunes": "palm_grove" } },
         { "name": "tropical_beach", "coldest": [14, 99, 3], "scale": 700, "swaps": { "beach": "palm_beach" } },
-        { "name": "rainforest_coast", "coldest": [16, 99, 2], "precipitation": [1550, 99999, 250], "scale": 1500, "swaps": { "shore": "jungle_shore", "floodplain": "jungle_shore", "wetland": "jungle_shore", "meadow": "rainforest", "forest": "rainforest", "birch_forest": "rainforest", "taiga": "rainforest", "mountains": "rainforest", "snow": "rainforest", "badlands": "rainforest" } },
-        { "name": "cloud_forest", "coldest": [9, 99, 2], "warmest": [-9, 27, 2], "precipitation": [1450, 99999, 200], "scale": 1200, "swaps": { "shore": "jungle_shore", "floodplain": "jungle_shore", "wetland": "jungle_shore", "meadow": "cloud_forest", "forest": "cloud_forest", "birch_forest": "cloud_forest", "taiga": "cloud_forest", "mountains": "cloud_forest", "snow": "cloud_forest", "badlands": "cloud_forest" } },
+        {"name": "rainforest_coast", "coldest": [16, 99, 2], "precipitation": [1550, 99999, 250], "scale": 1500, "swaps": {"shore": "jungle_shore", "floodplain": "varzea", "wetland": "jungle_shore", "meadow": "rainforest", "forest": "rainforest", "birch_forest": "rainforest", "taiga": "rainforest", "mountains": "rainforest", "snow": "rainforest", "badlands": "rainforest", "willow_bank": "varzea", "delta_reeds": "varzea"}},
+        {"name": "cloud_forest", "coldest": [9, 99, 2], "warmest": [-9, 27, 2], "precipitation": [1450, 99999, 200], "scale": 1200, "swaps": {"shore": "jungle_shore", "floodplain": "varzea", "wetland": "jungle_shore", "meadow": "cloud_forest", "forest": "cloud_forest", "birch_forest": "cloud_forest", "taiga": "cloud_forest", "mountains": "cloud_forest", "snow": "cloud_forest", "badlands": "cloud_forest", "willow_bank": "varzea", "delta_reeds": "varzea"}},
         { "name": "desert", "mean": [9, 99, 3], "humidity": [-1, 0.44, 0.1], "scale": 1500, "swaps": { "meadow": "desert_stone", "forest": "desert_stone", "birch_forest": "desert_stone", "taiga": "desert_stone", "mountains": "desert_stone", "snow": "desert_stone" } },
-        { "name": "hot_desert", "mean": [15, 99, 2], "humidity": [-1, 0.48, 0.07], "scale": 1500, "swaps": { "shore": "oasis", "floodplain": "oasis", "wetland": "oasis" } },
-        { "name": "savanna", "coldest": [14, 99, 3], "precipitation": [0, 1600, 250], "humidity": [0.5, 99, 0.08], "scale": 1800, "swaps": { "mountains": "savanna", "snow": "savanna", "meadow": "savanna", "forest": "savanna_woodland", "birch_forest": "savanna_woodland", "taiga": "savanna_woodland", "shore": "warm_shore", "floodplain": "warm_shore", "wetland": "warm_shore" } },
+        {"name": "hot_desert", "mean": [15, 99, 2], "humidity": [-1, 0.48, 0.07], "scale": 1500, "swaps": {"shore": "oasis", "floodplain": "oasis", "wetland": "oasis", "willow_bank": "gallery_forest", "delta_reeds": "papyrus_swamp"}},
+        {"name": "savanna", "coldest": [14, 99, 3], "precipitation": [0, 1600, 250], "humidity": [0.5, 99, 0.08], "scale": 1800, "swaps": {"mountains": "savanna", "snow": "savanna", "meadow": "savanna", "forest": "savanna_woodland", "birch_forest": "savanna_woodland", "taiga": "savanna_woodland", "shore": "warm_shore", "floodplain": "warm_shore", "wetland": "warm_shore", "willow_bank": "gallery_forest", "delta_reeds": "papyrus_swamp"}},
         { "name": "savanna_rock", "coldest": [14, 99, 3], "precipitation": [0, 1600, 250], "humidity": [0.85, 99, 0.3], "scale": 900, "swaps": { "badlands": "savanna" } },
-        {"name": "humid_subtropics", "mean": [13.3, 23, 1.5], "coldest": [2, 14.5, 2], "warmest": [20, 99, 2], "humidity": [1.85, 99, 0.2], "scale": 1800, "swaps": {"forest": "laurel_forest", "birch_forest": "laurel_forest", "taiga": "laurel_forest", "meadow": "subtropic_meadow", "mountains": "laurel_forest", "snow": "laurel_forest", "badlands": "subtropic_meadow", "wetland": "cypress_swamp", "floodplain": "cypress_swamp", "shore": "subtropic_shore"}},
+        {"name": "humid_subtropics", "mean": [13.3, 23, 1.5], "coldest": [2, 14.5, 2], "warmest": [20, 99, 2], "humidity": [1.85, 99, 0.2], "scale": 1800, "swaps": {"forest": "laurel_forest", "birch_forest": "laurel_forest", "taiga": "laurel_forest", "meadow": "subtropic_meadow", "mountains": "laurel_forest", "snow": "laurel_forest", "badlands": "subtropic_meadow", "wetland": "cypress_swamp", "floodplain": "cypress_swamp", "shore": "subtropic_shore", "willow_bank": "subtropic_shore", "delta_reeds": "cypress_swamp"}},
         { "name": "mediterranean_rock", "mean": [12.5, 21, 1.5], "coldest": [3, 14, 2.5], "warmest": [19, 99, 2], "humidity": [0.95, 1.7, 0.3], "scale": 900, "swaps": { "badlands": "garrigue" } },
         { "name": "mediterranean", "mean": [12.5, 21, 1.5], "coldest": [3, 14, 2.5], "warmest": [19, 99, 2], "humidity": [0.6, 1.7, 0.15], "scale": 1800, "swaps": { "mountains": "garrigue", "snow": "garrigue", "meadow": "garrigue", "forest": "macchia_wood", "birch_forest": "macchia_wood", "taiga": "macchia_wood", "shore": "olive_shore", "floodplain": "olive_shore", "wetland": "olive_shore" } },
         { "name": "steppe", "mean": [-4, 99, 2], "humidity": [-1, 0.95, 0.15], "scale": 1800, "swaps": { "meadow": "steppe", "forest": "steppe", "birch_forest": "steppe" } },

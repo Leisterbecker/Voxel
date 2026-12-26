@@ -14,6 +14,7 @@
 //   5. Structure stamping from the pre-baked StructureLibrary.
 #include "world/Chasm.hpp"
 #include "world/Chunk.hpp"
+#include "world/GreatRivers.hpp"
 #include "world/Hydrology.hpp"
 #include "world/Landscape.hpp"
 #include "world/Materials.hpp"
@@ -51,6 +52,7 @@ struct SurfaceBiome {
     float cliffSlope = 1.5f; // slope (rise per voxel) above which the cliff material shows ("cliffSlope", D-G24)
     float subsurfaceDepth = 0.6f; // meters
     std::vector<MaterialId> strata;
+    bool sandyRiver = false; // rivers here flow over sand and silt (D-G47)
     bool ownRock = false; // keeps its strata on every rock (D-G32), e.g. badlands
     float strataThickness = 2.0f; // meters
     float grassDensity = 0.0f;
@@ -533,6 +535,11 @@ public:
     dvec2 planetPosition(double x, double z) const {
         return {planetOrigin_.x + x * voxelSize_, planetOrigin_.y + planetNorth_ * z * voxelSize_};
     }
+    dvec2 worldPosition(dvec2 p) const { // the inverse
+        return {(p.x - planetOrigin_.x) / voxelSize_, (p.y - planetOrigin_.y) / (planetNorth_ * voxelSize_)};
+    }
+    // Great rivers (D-G47), null without them; the river at a position (nullptr-like false = none near).
+    const GreatRivers* greatRivers() const { return greatRivers_.get(); }
     // Altitude (m) the climate of the weather simulation refers to (its "sea level" climate holds there): the regional
     // ground of the start area minus the old lowland base, 0 without the planet map. Until weather reads the local
     // climate (planet-klima.md C), snow line, phenology bands and cloud base are shifted by this datum.
@@ -682,6 +689,7 @@ private:
         float fallTop = -1e30f, fallDist = 1e9f, foam = 0.0f; // waterfall curtain and pool foam (D-G13)
         float spring = 0.0f;                                  // karst spring pot and rim (D-G14)
         float crag = 0.0f;    // voxels: height of a rock tower, < 0 depth of a sinkhole (D-G33)
+        float greatPlain = 0.0f, brine = 0.0f; // great rivers (D-G47): on the flood plain; salt water
         u8 waterKind = 0;     // 0 none/sea, 1 river, 2 lake/pond/bog pool
         // Hydrology context for site conditions (D-G5)
         float flow = 0.0f, wet = 0.0f, waterDist = 1e9f, scree = 0.0f; // waterDist in voxels
@@ -1689,7 +1697,21 @@ private:
     const Volcano& volcano(i64 cx, i64 cz) const;
     bool inMaar(double x, double z) const;
     std::vector<std::pair<dvec3, bool>> volcanoesNear(double x0, double z0, double x1, double z1) const; // summit or crater, maar?
-    float landforms(double x, double z, float h, const Raw& r) const; // base terrain: volcanoes, drumlins
+    float landforms(double x, double z, float h, const Raw& r, bool rivers = true) const; // single forms, then the great rivers
+    float singleForms(double x, double z, float h, const Raw& r) const;
+    // Great rivers (D-G47); h = ground without them. Level: water surface in voxels, -1e30 off their channels.
+    bool greatRiverAt(double x, double z, float h, GreatRivers::Site& s, float minHalf = 0.0f) const;
+    float greatRiverLevel(double x, double z, int step) const;
+    bool lastGreatRiver(double x, double z, GreatRivers::Site& s) const; // of the column landforms() saw last on this thread
+    std::unique_ptr<GreatRivers> greatRivers_;
+    struct RiverLand { // biomes along great rivers and on flat shores (RiverLand.cpp, D-G47), -1 without them
+        int marsh = -1, delta = -1, bank = -1, bar = -1;
+        std::vector<int> frozen;   // biomes that keep their own banks
+        float marshShare = 0.0f;   // share of the coasts with tidal flats that lie sheltered enough for a marsh
+    } riverLand_;
+    float marshCoast(double x, double z, const Raw& r) const; // 0..1
+    // Biome of a column near a great river (`s`) or on a flat shore (null), -1 = as the climate says. Voxels.
+    int riverLandBiome(double x, double z, float h, float water, const Raw& r, const GreatRivers::Site* s, int biome) const;
     float crags(double x, double z, float h, const RockRelief& rock, float waterDist) const; // added on dry ground
     // Cold country (D-G45, ColdLand.cpp): valley glaciers with crevasses and moraines, patterned ground.
     struct ValleyIce { float ice = 0.0f, moraine = 0.0f; bool debris = false; }; // voxels

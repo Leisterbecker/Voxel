@@ -111,10 +111,10 @@ void hydro::priorityFlood(const std::vector<float>& h, int n, float sea, std::ve
 }
 
 Hydrology::Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelVox, BaseFn base, BaseFn regionalBase,
-                     WaterStyleFn style)
-    : voxelSize_(voxelSize), sea_(seaLevelVox), base_(std::move(base)), style_(std::move(style)) {
+                     WaterStyleFn style, RiverLevelFn rivers)
+    : voxelSize_(voxelSize), sea_(seaLevelVox), base_(std::move(base)), style_(std::move(style)), rivers_(std::move(rivers)) {
     if (regionalBase && cfg.contains("regional") && cfg["regional"].value("enabled", false) && cfg.value("enabled", false))
-        regional_ = std::make_unique<RegionalWater>(cfg["regional"], voxelSize, seaLevelVox, std::move(regionalBase), style_);
+        regional_ = std::make_unique<RegionalWater>(cfg["regional"], voxelSize, seaLevelVox, std::move(regionalBase), style_, rivers_);
     static std::atomic<u64> instances{0};
     instanceId_ = ++instances;
     enabled_ = cfg.value("enabled", false);
@@ -336,6 +336,13 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             inflow[k] += l.catchment / cellKm2;
             outflows.push_back({l.outflow, l.level, l.catchment / cellKm2, k});
         }
+    }
+
+    std::vector<float> great(N); // great rivers (D-G47): outlets as well, their beds and banks are part of the terrain
+    if (!rivers_ || !rivers_(great.data(), t->x0, t->z0, n, cellVox_)) great.clear();
+    if (!great.empty()) {
+        for (size_t k = 0; k < N; ++k) outlet[k] = std::max(outlet[k], great[k]);
+        outletPtr = outlet.data();
     }
 
     // Water style of the landscape (D-G26) on a grid every 8 cells (world-aligned, so neighbouring tiles agree),
@@ -739,6 +746,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
         t->delta[k] = h[k] - h0[k];
         if (keepWater[k] && h[k] >= sea_ && filled[k] - h[k] > lakeMinDepth_) t->lake[k] = filled[k];
         if (!regional.empty() && h[k] < regional[k] && regional[k] > sea_) t->lake[k] = regional[k];
+        if (!great.empty() && h[k] < great[k] && great[k] > sea_) t->lake[k] = great[k];
     }
     // Lakes need some area: drop single-cell puddles (their noise detail would make them look random).
     for (size_t k = 0; k < N; ++k) {

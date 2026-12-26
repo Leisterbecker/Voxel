@@ -107,10 +107,17 @@ void WorldGenerator::farGrid(i64 x0, i64 z0, int n, int step, FarSample* out) co
         const float sand = dunes_.enabled ? duneHeight(x, z, duneSea(r, x, z)) : 0.0f; // D-G43
         h += sand;
         lift += sand;
+        if (greatRivers_)
+            if (const float river = greatRiverLevel(x, z, step); river > -1e29f) h = std::min(h, river - 1.0f), lake[k] = std::max(lake[k], river); // D-G47
         const float level = std::max(seaLevel_, lake[k]);
         wet[k] = h < level;
         const float jitter = r.detail * 0.03f;
         biome[k] = climateBiome(selectBiome(seenHeight(h, lift), r.temp * 0.5f + 0.5f, r.humid * 0.5f + 0.5f, jitter), r, h, jitter);
+        if (GreatRivers::Site great; planet_) { // D-G47
+            const bool near = lastGreatRiver(x, z, great);
+            if (const int along = riverLandBiome(x, z, h, level, r, near ? &great : nullptr, biome[k]); along >= 0) biome[k] = zoneSwap(along, r, h, jitter);
+            else if (near && great.plain > 0.5f && great.brine < 0.6f && floodplainBiome_ >= 0 && surface_[biome[k]].special.empty()) biome[k] = zoneSwap(floodplainBiome_, r, h, jitter);
+        }
         out[k].height = std::max(h, level);
         out[k].trees = 0.0f;
     }

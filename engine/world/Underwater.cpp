@@ -268,6 +268,12 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
             if (j.contains("rise")) sm.summitRise = vec2(j["rise"][0].get<float>(), j["rise"][1].get<float>());
             if (j.contains("depth")) sm.summitDepth = vec2(j["depth"][0].get<float>(), j["depth"][1].get<float>()) * toVox;
         }
+        if (l.contains("riverMouth")) { // D-G47
+            const std::string n = l["riverMouth"].get<std::string>();
+            for (size_t i = 0; i < d.sea.size(); ++i)
+                if (d.sea[i].name == n) d.riverMouth = static_cast<int>(i);
+            if (d.riverMouth < 0) throw std::runtime_error("underwater.json: sea.riverMouth: unknown sea character '" + n + "'");
+        }
         if (l.contains("reefs")) { // D-U16, lengths in m
             const auto& j = l["reefs"];
             auto& rf = d.reefs;
@@ -312,13 +318,14 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
                 rf.atollBack = a.value("back", rf.atollBack);
             }
         }
-        if (d.sea.size() > 15) throw std::runtime_error("underwater.json: at most 15 sea characters"); // bits 16..30
+        if (d.sea.size() > 40) throw std::runtime_error("underwater.json: at most 40 sea characters"); // bits 16..55
         if (!d.sea.empty() && !d.sea[0].onSteep) d.sea[0].onSteep = true; // the first one is the rocky default
     }
     if (uw.contains("rivers")) {
         readCharacter(uw["rivers"], d.river, 0x21AE5);
         d.riverDepthJitter = uw["rivers"].value("depthJitter", 0.3f) * toVox;
     }
+    if (uw.contains("greatRivers")) readCharacter(uw["greatRivers"], d.greatRiver, 0x21AE6);
     // --- Flora (D-U4).
     auto layerIndex = [&](const std::string& name) {
         for (size_t i = 0; i < layers_.size(); ++i)
@@ -362,14 +369,15 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         for (const auto& w : f.at("in")) {
             const std::string n = w.get<std::string>();
             if (n == "river") fl.where |= UnderwaterDef::RIVER;
-            else if (n == "sea") fl.where |= ((1u << d.sea.size()) - 1u) << UnderwaterDef::SEA_SHIFT;
-            else if (n == "lake") fl.where |= (1u << d.characters.size()) - 1u;
+            else if (n == "greatRiver") fl.where |= UnderwaterDef::GREAT_RIVER;
+            else if (n == "sea") fl.where |= ((1ull << d.sea.size()) - 1ull) << UnderwaterDef::SEA_SHIFT;
+            else if (n == "lake") fl.where |= (1ull << d.characters.size()) - 1ull;
             else {
                 bool found = false;
                 for (size_t i = 0; i < d.characters.size(); ++i)
-                    if (d.characters[i].name == n) fl.where |= 1u << i, found = true;
+                    if (d.characters[i].name == n) fl.where |= 1ull << i, found = true;
                 for (size_t i = 0; i < d.sea.size(); ++i)
-                    if (d.sea[i].name == n) fl.where |= 1u << (UnderwaterDef::SEA_SHIFT + i), found = true;
+                    if (d.sea[i].name == n) fl.where |= 1ull << (UnderwaterDef::SEA_SHIFT + i), found = true;
                 if (!found) throw std::runtime_error("underwater.json: flora " + id + ": unknown water " + n);
             }
         }
@@ -434,6 +442,10 @@ int WorldGenerator::seaCharacter(double x, double z, float slope, float depth, f
     if (inside) *inside = 1.0f;
     if (!tlShapingSea && d.blueHoles.enabled) // inside the shaft of a blue hole (D-U18)
         if (const int h = blueHoleCharacter(x, z); h >= 0) return h;
+    if (greatRivers_ && uw_.riverMouth >= 0 && depth < 40.0f / voxelSize_ && greatRivers_->muddyAt(planetPosition(x, z))) { // D-G47
+        if (inside) *inside = 1.0f;
+        return uw_.riverMouth;
+    }
     // Weights by water temperature (D-U7): cool characters fade out towards the tropics, warm ones in. Characters
     // outside their window get weight 0 and take no share of the noise range.
     const float t = seaTemperature(x, z);
@@ -747,6 +759,7 @@ UnderwaterDef::ReefSite WorldGenerator::reefSite(double x, double z, float depth
     UnderwaterDef::ReefSite out;
     const UnderwaterDef::Reefs& rf = uw_.reefs;
     if (!planet_ || depth <= uw_.keepTop) return out;
+    if (greatRivers_ && greatRivers_->muddyAt(planetPosition(x, z))) return out; // no corals in muddy water (D-G47)
     // Seamount summits (D-U17): the upper part of a seamount takes its own character (cold-water reefs on rock).
     const UnderwaterDef::Seamounts& sm0 = uw_.seamounts;
     if (sm0.enabled && sm0.summitCharacter >= 0 && depth > sm0.summitDepth.x && depth < sm0.summitDepth.y) {
@@ -871,7 +884,8 @@ void WorldGenerator::bedMaterials(u8 waterKind, float depth, float slope, float 
                                   MaterialId fallback, MaterialId& top, MaterialId& sub) const {
     const UnderwaterDef& d = uw_;
     const UnderwaterDef::Character* c = nullptr;
-    if (waterKind == 1 && !d.river.bands.empty()) c = &d.river;
+    if (waterKind == 1 && surface_[biome].sandyRiver && !d.greatRiver.bands.empty()) c = &d.greatRiver; // D-G47
+    else if (waterKind == 1 && !d.river.bands.empty()) c = &d.river;
     else if (waterKind == 2) {
         const int ci = lakeCharacter(x, z, water, biome);
         if (ci >= 0) c = &d.characters[ci];
@@ -923,17 +937,17 @@ void WorldGenerator::bedMaterials(u8 waterKind, float depth, float slope, float 
 int WorldGenerator::chooseAquatic(int layer, const Composed& c, double x, double z, float depth, float roll) const {
     const UnderwaterDef& d = uw_;
     if (d.flora.empty()) return -1;
-    u32 where = 0;
+    u64 where = 0;
     const UnderwaterDef::Character* sea = nullptr;
-    if (c.waterKind == 1) where = UnderwaterDef::RIVER;
+    if (c.waterKind == 1) where = surface_[c.biome].sandyRiver && !d.greatRiver.bands.empty() ? UnderwaterDef::GREAT_RIVER : UnderwaterDef::RIVER;
     else if (c.waterKind == 2) {
         const int ci = lakeCharacter(x, z, c.water, c.biome);
         if (ci < 0) return -1;
-        where = 1u << ci;
+        where = 1ull << ci;
     } else {
         const int si = seaCharacter(x, z, glm::length(c.gradient), depth);
         if (si < 0) return -1;
-        where = 1u << (UnderwaterDef::SEA_SHIFT + si);
+        where = 1ull << (UnderwaterDef::SEA_SHIFT + si);
         sea = &d.sea[si];
     }
     int onReef = 0; // patch reef under this candidate: computed when a flora entry asks (D-U7)

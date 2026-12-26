@@ -149,6 +149,8 @@ GenFn junglePlantGenerator(const std::string& name);
 GenFn wildPlantGenerator(const std::string& name);
 // Swamp cypress, pampas grass, lotus (SubtropicPlants.cpp, D-G46): nullptr likewise.
 GenFn subtropicPlantGenerator(const std::string& name);
+// Mangroves, papyrus, giant water lilies (RiverPlants.cpp, D-G47): nullptr likewise.
+GenFn riverPlantGenerator(const std::string& name);
 // Ruins and traces of the past (RuinModels.cpp, D-G35): nullptr if the name is not one of them.
 GenFn ruinGenerator(const std::string& name);
 // Traces in caves (CaveModels.cpp, D-H13): nullptr likewise.
