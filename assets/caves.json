@@ -265,7 +265,7 @@
     "bedRise": 4,
     "dome": 0.3,
     "camp": 0.55,
-    "shrine": 0.3,
+    "shrine": 0.05,
     "heatNear": 110,
     "labels": {"hole": "Höhlen im blauen Loch", "grotto": "Meeresgrotte", "cliff": "Unterwasserhöhle", "pit": "Einsturz im Meeresgrund"},
     "materials": {"block": "stone_ruin", "blockDark": "stone_ruin_dark", "bronze": "bronze_green", "pearl": "pearl_glow", "shell": "oyster_nacre", "rune": "glow_blue", "plank": "planks_old", "cloth": "sail_rot", "lamp": "lantern_glow", "ash": "charcoal", "bone": "bone", "iron": "iron_rust"},
@@ -346,7 +346,7 @@
           {"type": "column", "materials": ["flowstone", "flowstone_white"], "size": [1.2, 3.4], "chance": 0.3, "large": true},
           {"type": "curtain", "materials": ["flowstone", "flowstone_white"], "size": [1.4, 4.2], "chance": 0.2, "large": true},
           {"type": "stalagmite", "materials": ["flowstone", "flowstone_white"], "size": [1.4, 4.8], "chance": 0.24, "large": true},
-          {"type": "flow", "materials": ["flowstone_white", "flowstone"], "size": [1.5, 4], "chance": 0.3, "large": true}],
+          {"type": "flow", "materials": ["flowstone_white", "flowstone"], "size": [1.5, 4], "chance": 0.3, "large": true}, {"type": "glowworms", "materials": ["glow_thread", "glow_blue"], "size": [0.4, 1.3], "chance": 0.07}],
         "centre": [
           {"type": "terrace", "materials": ["flowstone_white", "flowstone"], "size": [4, 7.5], "chance": 0.35},
           {"type": "stalagmite", "materials": ["flowstone_white", "flowstone"], "size": [6, 9.5], "chance": 0.5}] },
@@ -402,7 +402,7 @@
           {"structure": "uw_sunken_log", "chance": 0.4}] },
       {"name": "glutspalten", "label": "Glutspalten", "weight": 1.6, "heat": true, "depth": [60, 9000], "wall": "basalt", "floor": "basalt", "ceiling": "basalt",
         "rock": { "patches": [
-          {"material": "magma_rock", "share": 0.07, "scale": 2.6, "pattern": "cracks", "on": "floor wall"},
+          {"material": "lava", "share": 0.06, "scale": 2.6, "pattern": "cracks", "on": "floor"}, {"material": "magma_rock", "share": 0.09, "scale": 2.6, "pattern": "cracks", "on": "floor wall"},
           {"material": "obsidian", "share": 0.3, "scale": 2.4, "on": "wall ceiling"},
           {"material": "sulfur", "share": 0.14, "scale": 2, "on": "wall floor"},
           {"material": "smoker_rock", "share": 0.3, "scale": 3, "on": "floor"}] },

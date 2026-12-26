@@ -416,10 +416,12 @@ ein Plan aus Teilen (Röhre, Halle, Nische), jeder Voxel eine reine Funktion dav
 - **13 Unterwasser-Höhlenbiome** (`looks`) nach Tiefe, Wassertemperatur, Art und Hitze: Brandungsgrotte, Algentor, Korallengewölbe, Versunkene Tropfsteine, Gipsschwerter, Leuchtgarten,
   Schwefelschleier, Glutspalten, Schwarzer Grund, Eisdom, Perlengrund, Kreidelabyrinth, Knochengrund. Jede Höhle mischt höchstens drei; nahe am Lavagürtel kommen heiße dazu.
 - **Orte darin**: Luftglocken mit Ufer, manche mit Lager; versunkener Schrein mit Perle; Boote, Treibgut.
-- **Wasserdicht**: Um jeden Hohlraum schließt ein Mantel aus Fels die Naturhöhlen ab, darüber bleiben 4,2 m Fels bis zum Grund. Alles unter dem Meeresspiegel ist Wasser außer in den Luftglocken.
+- **Wasserdicht**: Um jeden Hohlraum und um den Schacht der blauen Löcher schließt ein Mantel aus Fels die Naturhöhlen ab (der Schacht von 516 km O / 912 km S grenzte vorher an trockene Höhlen), darüber bleiben 4,2 m Fels bis zum Grund. Alles unter dem Meeresspiegel ist Wasser außer in den Luftglocken.
 - **Bewuchs** wird mit dem Plan ausgerechnet (Strahlen von den Achsen an die Wand), nicht über die weltweiten Anker: Die kennen diese Hohlräume nicht.
 - **Geänderte Nachbarn**: `Game::updateWaterView` sucht den Wasserspiegel nicht mehr in der Felsdecke eines gefluteten Gangs. `blueHoleCell` merkt sich die letzte Zelle je Thread, vorher
   warteten die Generator-Threads am blauen Loch aufeinander.
-@@CHECK@@
-- Testszene `scenes/sea_caves.json` mit `scenes/headless_mines.json`, Bookmarks `meeresgrotte`, `leuchtgarten`, `glutspalten`, `meeresschrein`.
+- **Geprüft** mit `docs/history/caves/tools/seacaves.cpp` in echten Chunks, schwimmend von den Eingängen: blaues Loch (25 Hallen), Karstloch (28), Einsturz an der Küste (11) und in 940 m Tiefe (22), Klippe (11),
+  Grotte (8) und Eisgrotte (4) vollständig erreichbar, nirgends Wasser neben Luft. In drei Meeresgebieten 11–13 Höhlen je 100 km². Ein Chunk mit Meereshöhle kostet
+  7–11 statt 3–6 ms; die Planung einer Zelle einmalig 1–3 s Rechenzeit samt neuer Hydrologie-Kacheln (im Job), weiter als 9 km im Land entfällt sie.
+- Testszene `scenes/sea_caves.json` mit `scenes/headless_mines.json`, Bookmarks `meeresgrotte`, `leuchtgarten`, `glutspalten`, `eisdom`, `meeresschrein`.
 - Offen: Schmugglerhöhle an den Grotten, Tiere, Strömung, Klang, Beute. Auf echter GPU nicht gemessen.

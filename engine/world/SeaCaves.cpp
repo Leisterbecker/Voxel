@@ -778,6 +778,14 @@ void WorldGenerator::buildSeaCaves(i64 cx, i64 cz, std::vector<std::unique_ptr<S
     if (coast.rise > 0.0f && rollCoast < c.grotto && climb(coast, true)) return;
     if (slope.rise > 0.0f && rollCliff < c.cliff && climb(slope, false)) return;
     if (deepest < -350.0f && rollPit < c.pit) {
+        // Anywhere in the open bed; the deepest point alone would line the pits up along the cells.
+        for (int k = 0; k < 6; ++k) {
+            const dvec2 p(x0 + inset + (size - 2.0 * inset) * rng.uniform(), z0 + inset + (size - 2.0 * inset) * rng.uniform());
+            const Composed at = height(p);
+            if (at.waterKind != 0 || at.rawHeight - seaLevel_ > -350.0f || !free(p)) continue;
+            deepAt = p, deepest = at.rawHeight - seaLevel_;
+            break;
+        }
         auto s = make(rng.next());
         SeaCaveBuilder w(*this, *s);
         w.temperature = seaTemperature(deepAt.x, deepAt.y);
@@ -929,7 +937,6 @@ void WorldGenerator::drawSeaCaves(MaterialId* ws, int level, i64vec3 origin, con
     constexpr int N = CHUNK_SIZE;
     const float step = static_cast<float>(1 << level), size = N * step;
     if (static_cast<double>(origin.y) > seaLevel_ + 260.0) return;
-    if (col.minHeight > seaLevel_ + 6000.0f) return;
     thread_local std::vector<const SeaCaveSite*> near;
     seaCavesNear(dvec3(origin), dvec3(origin) + dvec3(size), near);
     for (const SeaCaveSite* site : near) {
