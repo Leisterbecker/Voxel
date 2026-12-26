@@ -334,7 +334,7 @@ void WorldGenerator::loadCatacombs(const nlohmann::json& j) {
 }
 
 // What is at these points of the natural world, and how much rock lies above them.
-void WorldGenerator::probeRock(const std::vector<dvec3>& pts, RockProbe& out) const {
+void WorldGenerator::probeRock(const std::vector<dvec3>& pts, RockProbe& out, double raster) const {
     const size_t n = pts.size();
     std::vector<double> x(n), y(n), z(n);
     std::vector<float> ground(n);
@@ -343,9 +343,20 @@ void WorldGenerator::probeRock(const std::vector<dvec3>& pts, RockProbe& out) co
     out.what.resize(n), out.cover.resize(n);
     dvec2 last(1e300);
     Composed c;
+    thread_local std::unordered_map<u64, Composed> known;
+    known.clear();
     for (size_t i = 0; i < n; ++i) {
         x[i] = pts[i].x, y[i] = pts[i].y, z[i] = pts[i].z;
-        if (dvec2(x[i], z[i]) != last) last = {x[i], z[i]}, c = compose(sampleRaw(x[i], z[i]), x[i], z[i], false);
+        const dvec2 at = raster > 0.0 ? (glm::floor(dvec2(x[i], z[i]) / raster) + 0.5) * raster : dvec2(x[i], z[i]);
+        if (at != last) {
+            last = at;
+            if (raster > 0.0) {
+                const auto [it, fresh] = known.try_emplace(hash2(static_cast<i64>(at.x), static_cast<i64>(at.y), 0));
+                if (fresh) it->second = compose(sampleRaw(at.x, at.y), at.x, at.y, false);
+                c = it->second;
+            } else
+                c = compose(sampleRaw(at.x, at.y), at.x, at.y, false);
+        }
         ground[i] = c.rawHeight, top[i] = static_cast<u8>(c.biome);
         out.cover[i] = c.rawHeight - static_cast<float>(y[i]) - (std::max(c.water, seaLevel_) > c.rawHeight ? 90.0f : 0.0f);
     }
