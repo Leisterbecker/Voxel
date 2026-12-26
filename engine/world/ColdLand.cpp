@@ -35,6 +35,7 @@ void WorldGenerator::loadColdLand(const nlohmann::json& j, const std::function<i
         Pattern q;
         q.biome = biomeIndex(p.at("biome")), q.edge = biomeIndex(p.at("edge"));
         q.cell = p.at("cell").get<float>() * vox, q.width = p.at("width").get<float>() * vox, q.depth = p.at("depth").get<float>() * vox;
+        q.salt = std::hash<std::string>{}(p.at("biome").get<std::string>()) ^ 0x70E1; // by name: more biomes don't move the pattern
         c.patterns.push_back(q);
     }
     c.enabled = true;
@@ -140,7 +141,7 @@ void WorldGenerator::coldForms(const Raw& r, double x, double z, float slope, fl
     if (slope > 0.12f) return; // patterned ground lies flat
     for (const Pattern& p : c.patterns) {
         if (biome != p.biome) continue;
-        const float d = polygonBorder(x, z, p.cell, static_cast<u64>(p.biome) * 0x9E37 + 0x70E1);
+        const float d = polygonBorder(x, z, p.cell, p.salt);
         if (d >= p.width) return;
         const float t = 1.0f - d / p.width;
         h -= p.depth * t * (2.0f - t);
