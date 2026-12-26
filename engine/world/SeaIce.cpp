@@ -3,6 +3,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace vox {
@@ -97,41 +98,118 @@ float SeaIceField::openAt(dvec2 xz) const {
     return std::clamp(o + 1.8f * std::min(o, 1.0f - o) * (valueNoise2(xz / 140.0) - 0.5f), 0.0f, 1.0f);
 }
 
-float SeaIceField::floeEdge(i64vec2 column, double voxelSize) const {
-    const float o = openAt((dvec2(column) + 0.5) * voxelSize);
-    const int size = std::max(static_cast<int>(std::lround(floeSize / voxelSize)), 1);
-    const i64vec2 cell = i64vec2(glm::floor(dvec2(column) / static_cast<double>(size)));
-    const ivec2 c(cell);
-    const vec2 f = (vec2(ivec2(column - cell * static_cast<i64>(size))) + 0.5f) / static_cast<float>(size);
-    const auto seed = [&](ivec2 at, u32& h) {
-        h = hash3i(ivec3(c + at, 6011));
-        return vec2(at) + 0.15f + 0.7f * vec2(static_cast<float>(h & 1023u), static_cast<float>((h >> 10) & 1023u)) / 1023.0f;
+SeaIceField::Floe SeaIceField::floe(i64vec2 column, double voxelSize) const {
+    const float o = 1.0f - std::pow(1.0f - openAt((dvec2(column) + 0.5) * voxelSize), 1.7f); // so that `open` is about the share of water
+    const float vs = static_cast<float>(voxelSize);
+    const auto cells = [](i64vec2 v, int size, vec2& f) { // cell of `size` voxels and the place in it 0..1
+        const i64vec2 c = i64vec2(glm::floor(dvec2(v) / static_cast<double>(size)));
+        f = (vec2(ivec2(v - c * static_cast<i64>(size))) + 0.5f) / static_cast<float>(size);
+        return ivec2(c);
     };
-    ivec2 best(0);
-    vec2 a(0.0f);
-    u32 ha = 0;
-    float da = 1e9f;
-    for (int y = -1; y <= 1; ++y)
-        for (int x = -1; x <= 1; ++x) {
+    // Breaks are neither straight nor smooth: the place is shifted by noise of four sizes.
+    constexpr float LENGTH[4] = {47.0f, 15.0f, 4.7f, 1.3f}, SHIFT[4] = {20.0f, 7.5f, 2.2f, 0.6f};
+    vec2 bend(0.0f);
+    for (int k = 0; k < 4; ++k) {
+        vec2 f;
+        const ivec2 c = cells(column, std::max(static_cast<int>(std::lround(LENGTH[k] / vs)), 1), f);
+        f = f * f * (3.0f - 2.0f * f);
+        const auto two = [&](int x, int y) {
+            const u32 h = hash3i(ivec3(c + ivec2(x, y), 6047 + k));
+            return vec2(static_cast<float>(h & 0xFFFFu), static_cast<float>(h >> 16)) / 65535.0f - 0.5f;
+        };
+        bend += SHIFT[k] * glm::mix(glm::mix(two(0, 0), two(1, 0), f.x), glm::mix(two(0, 1), two(1, 1), f.x), f.y);
+    }
+    const auto smooth = [](float a, float b, float x) {
+        const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f);
+        return t * t * (3.0f - 2.0f * t);
+    };
+    Floe r;
+    float size = floeSize, from = 0.0f; // from: openness at which the plate around has broken
+    u32 parent = 6011;
+    float room = 0.0f;  // m from here to the plates or larger floes around
+    float width = 0.0f; // m, half the lead here
+    for (int level = 0; level < 8; ++level) { // 0..3 plates breaking up, 4..7 what drifts in the water between them
+        const bool loose = level >= 4;
+        vec2 f;
+        ivec2 c = cells(column, std::max(static_cast<int>(std::lround(size / vs)), 1), f);
+        f += bend / size;
+        const vec2 whole = glm::floor(f);
+        c += ivec2(whole);
+        f -= whole;
+        const auto seed = [&](ivec2 at, u32& h) {
+            h = hash3i(ivec3(c + at, static_cast<int>(parent & 0x7FFFFFFFu)));
+            return vec2(at) + 0.08f + 0.84f * vec2(static_cast<float>(h & 1023u), static_cast<float>((h >> 10) & 1023u)) / 1023.0f;
+        };
+        ivec2 best(0);
+        vec2 a(0.0f);
+        u32 ha = 0;
+        float da = 1e9f;
+        for (int k = 0; k < 9; ++k) {
+            const ivec2 at = ivec2(k % 3, k / 3) - 1;
             u32 h;
-            const vec2 s = seed(ivec2(x, y), h);
-            if (const float d = glm::dot(f - s, f - s); d < da) da = d, a = s, ha = h, best = ivec2(x, y);
+            const vec2 s = seed(at, h);
+            if (const float d = glm::dot(f - s, f - s); d < da) da = d, a = s, ha = h, best = at;
         }
-    float edge = 1e9f;
-    for (int y = -1; y <= 1; ++y)
-        for (int x = -1; x <= 1; ++x) {
-            if (x == 0 && y == 0) continue;
+        const float own = static_cast<float>(ha >> 20) / 4095.0f;
+        const float shown = loose ? 1.0f : smooth(from - 0.1f, from + 0.05f, o); // seams of a plate about to break
+        r.tone = level == 0 ? own : loose ? own : glm::mix(r.tone, own, shown);
+        const float left = std::clamp((0.55f + 0.45f * own - o) / 0.25f, 0.0f, 1.0f); // loose floes melt one by one
+        const bool there = loose && (hash32(ha) & 1023u) < 560u && left > 0.0f && size < 1.6f * width; // no larger than the lead
+        float edge = 1e9f, border = 1e9f;
+        for (int k = 0; k < 9; ++k) {
+            if (k == 4) continue;
             u32 h;
-            const vec2 s = seed(best + ivec2(x, y), h);
-            const float hold = 0.6f * static_cast<float>(hash32(ha ^ h) & 1023u) / 1023.0f; // this seam breaks at that openness
-            const float gap = 0.75f * std::max(o - hold, 0.0f) / (1.0f - hold);
-            edge = std::min(edge, glm::dot(0.5f * (a + s) - f, glm::normalize(s - a)) - gap);
+            const vec2 s = seed(best + ivec2(k % 3, k / 3) - 1, h);
+            const float d = glm::dot(0.5f * (a + s) - f, glm::normalize(s - a)) * size;
+            // Every seam gives way at its own openness: until then its two sides are one floe.
+            const float hold = from + (1.0f - from) * 0.45f * static_cast<float>(hash32(ha ^ h) & 1023u) / 1023.0f;
+            const float x = std::max(o - hold, 0.0f) / (1.0f - hold);
+            border = std::min(border, d);
+            if (!loose && x <= 0.0f) {
+                r.seam = std::min(r.seam, d + 2.0f * (1.0f - shown));
+                continue;
+            }
+            const float gap = loose ? size * (0.05f + 0.12f * own + 0.45f * (1.0f - left)) + 0.2f : size * (0.06f * x + 0.7f * x * x * x * x) + 1.6f * x;
+            const float e = d - gap, round = std::min(1.5f * gap, 0.2f * size); // corners are worn off
+            const float t = std::max(round - std::abs(edge - e), 0.0f) / std::max(round, 1e-3f);
+            edge = std::min(edge, e) - 0.25f * round * t * t;
+            if (!loose && edge < r.edge && e <= edge + 0.25f * round) width = gap;
         }
-    return edge * floeSize;
+        parent = ha;
+        size /= 2.7f;
+        if (!loose) {
+            r.edge = std::min(r.edge, edge);
+            from += (1.0f - from) * (0.04f + 0.8f * own);
+            if (level < 3 && o > from - 0.1f) continue;
+            if (r.edge > -0.8f) break; // on a plate, or right beside it
+            room = -r.edge - 0.5f;
+            level = 3;
+            size = 0.24f * floeSize;
+            parent = 6053;
+        } else {
+            if (there) {
+                r.edge = std::max(r.edge, std::min(edge, room));
+                break;
+            }
+            room = std::min(room, border);
+            if (room < 0.3f) break;
+        }
+    }
+    return r;
 }
 
 bool SeaIceField::carries(i64vec2 column, double voxelSize) const {
-    return thickness((dvec2(column) + 0.5) * voxelSize) >= carry && floeEdge(column, voxelSize) > 0.0f;
+    // The collision asks for the same few columns many times a frame.
+    struct Entry {
+        i64vec2 column{0};
+        SeaIceField field;
+        bool known = false, carries = false;
+    };
+    thread_local std::array<Entry, 1024> cache;
+    Entry& e = cache[static_cast<size_t>((column.x & 31) | ((column.y & 31) << 5))];
+    if (e.known && e.column == column && e.field == *this) return e.carries;
+    e = {column, *this, true, thickness((dvec2(column) + 0.5) * voxelSize) >= carry && floe(column, voxelSize).edge > 0.0f};
+    return e.carries;
 }
 
 } // namespace vox
