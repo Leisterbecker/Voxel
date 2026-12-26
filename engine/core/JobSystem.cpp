@@ -13,6 +13,7 @@ JobSystem::JobSystem(unsigned threadCount) {
         const unsigned hw = std::max(2u, std::thread::hardware_concurrency());
         threadCount = std::max(1u, hw - 1); // leave one core for the main thread
     }
+    backgroundLimit_ = std::max(1u, threadCount / 3);
     busyNs_ = std::make_unique<std::atomic<unsigned long long>[]>(threadCount);
     for (unsigned i = 0; i < threadCount; ++i) busyNs_[i] = 0;
     workers_.reserve(threadCount);
@@ -55,7 +56,22 @@ void JobSystem::submit(float priority, std::function<void()> job, const char* ca
 
 size_t JobSystem::pending() const {
     std::lock_guard lock(mutex_);
-    return queue_.size() + running_.load();
+    return queue_.size() + parked_.size() + running_.load();
+}
+
+void JobSystem::setBackground(const char* name) { categories_[category(name)].background = true; }
+
+void JobSystem::setBackgroundLimit(unsigned n) {
+    {
+        std::lock_guard lock(mutex_);
+        backgroundLimit_ = std::max(1u, n);
+        for (unsigned free = backgroundLimit_ > backgroundRunning_ ? backgroundLimit_ - backgroundRunning_ : 0;
+             free > 0 && !parked_.empty(); --free) {
+            queue_.push(std::move(const_cast<Job&>(parked_.top())));
+            parked_.pop();
+        }
+    }
+    cv_.notify_all();
 }
 
 std::vector<JobSystem::CategoryStats> JobSystem::categoryStats() const {
@@ -83,12 +99,22 @@ void JobSystem::workerLoop(unsigned index) {
     }
     for (;;) {
         Job job;
+        bool background = false;
         {
             std::unique_lock lock(mutex_);
-            cv_.wait(lock, [this] { return stop_ || !queue_.empty(); });
-            if (stop_) return;
-            job = std::move(const_cast<Job&>(queue_.top()));
-            queue_.pop();
+            for (;;) {
+                cv_.wait(lock, [this] { return stop_ || !queue_.empty(); });
+                if (stop_) return;
+                job = std::move(const_cast<Job&>(queue_.top()));
+                queue_.pop();
+                background = categories_[job.category].background.load(std::memory_order_relaxed);
+                if (!background) break;
+                if (backgroundRunning_ < backgroundLimit_) {
+                    backgroundRunning_++;
+                    break;
+                }
+                parked_.push(std::move(job)); // back when a running background job finishes
+            }
             running_++;
         }
         Category& c = categories_[job.category];
@@ -111,6 +137,19 @@ void JobSystem::workerLoop(unsigned index) {
         }
         c.running--;
         c.completed++;
+        if (background) {
+            bool woke = false;
+            {
+                std::lock_guard lock(mutex_);
+                backgroundRunning_--;
+                if (!parked_.empty()) {
+                    queue_.push(std::move(const_cast<Job&>(parked_.top())));
+                    parked_.pop();
+                    woke = true;
+                }
+            }
+            if (woke) cv_.notify_one();
+        }
         running_--;
     }
 }
