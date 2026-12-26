@@ -873,3 +873,9 @@ Auftrag des Nutzers, Wunsch von underwater (D-U12). Bisher galt das Meer als Flu
 - `weather.seaIce` (m) und `weather.seaIceOpen` (0–1) stellen es von Hand, `--weather-test` druckt Wassertemperatur und Eis.
 - **Grenzen**: Schollen liegen still und schaukeln nicht, das Eis hat keine eigene Höhe über dem Wasser. Robben oder Eisbären gibt es nicht (creatures), eigene
   Klänge wie Knirschen zwischen Schollen auch nicht (Sound). Im Fernbild jenseits der Voxel sieht man die Bedeckung, keine einzelnen Schollen.
+- **Nebenbei behoben**: Auf völlig ebenem Schnee hielt `snowTrace` die Oberseite für eine Seitenfläche (dunkel, körnig), und über offenem Meer begann die Suche
+  nach dem Boden unter dem Schnee im Wasser. Die Spiegelung im Meer rechnete bei beginnendem Frost ohne Wellen und wurde zu grell.
+- **Geprüft** (lavapipe): 200 km nördlich alle Stufen von Hand, dazu ein simulierter Frühlingstag 60 km nördlich von Nahem, von oben, am Eisrand und unter dem Eis;
+  auf einer Scholle stehen, in eine Rinne fallen und sich hochziehen; drei Jahre gerechnet für drei Küsten. `dorf`, `abend`, `turm`, Meer am Start und das
+  verschneite Dorf gegen `main` gleich (Rauschen und Flocken), Validierung ohne Meldungen. Kosten je Bild (640 × 360, auf der CPU): Schollen 634 ms,
+  dieselbe Stelle offen 782 ms. Auf echter GPU offen.
