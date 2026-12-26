@@ -999,6 +999,18 @@
    "density": 0.08
   },
   {
+   "//": "Tangwald (D-U22): hoher Riesentang je nach Tiefe, darunter Fingertang und Bodenbewuchs.",
+   "structure": "uw_kelp_forest_low", "in": ["tangwald"], "depth": [3, 9], "density": 0.85, "cluster": 40, "clump": 0.3, "layer": "large"
+  },
+  { "structure": "uw_kelp_forest_mid", "in": ["tangwald"], "depth": [9, 16], "density": 0.9, "cluster": 40, "clump": 0.3, "layer": "large" },
+  { "structure": "uw_kelp_forest_tall", "in": ["tangwald"], "depth": [16, 32], "density": 0.8, "cluster": 40, "clump": 0.35, "layer": "large" },
+  { "structure": "uw_kelp", "in": ["tangwald"], "depth": [2, 25], "density": 0.3, "cluster": 8 },
+  { "structure": "uw_red_algae", "in": ["tangwald"], "depth": [3, 35], "density": 0.3, "cluster": 8 },
+  { "structure": "uw_urchins_stars", "in": ["tangwald"], "depth": [2, 30], "density": 0.12, "cluster": 12, "clump": 0.9 },
+  { "structure": "uw_wrack", "in": ["tangwald"], "depth": [0.5, 4], "density": 0.3, "cluster": 6 },
+  { "structure": "uw_jewel_anemones", "in": ["tangwald"], "depth": [5, 35], "density": 0.15, "cluster": 18, "clump": 0.95 },
+  { "structure": "uw_sea_boulder", "in": ["tangwald"], "depth": [1.5, 30], "density": 0.05, "layer": "small", "emerge": true },
+  {
    "structure": "uw_kelp_giant",
    "in": [
     "riff"
@@ -2253,7 +2265,7 @@
  ],
  "//flora": "Unterwasserflora (D-U4): Kandidaten der Vegetationsebenen im Wasser, die das Schilf der Biome frei lässt; in: Seecharaktere, river, sea, lake; depth in m; density je Zelle; cluster m; alongFlow = Modell-+x flussabwärts. Untergetauchte Flora wird am Spiegel abgeschnitten; emerge = darf herausragen (Steine, Stämme). find = Fundort (Wrack, Ruine) mit deutschem Namen, abrufbar über underwaterFindsNear (D-U6). Warmes Meer (D-U7): reef = \"on\" nur auf Fleckenriffen, \"off\" nur daneben im Sand. Tiefsee (D-U10): Leuchtquallen schweben 1–6 m über dem Grund (Modell). Treibeis (D-U13): Eisschollen und treibende Eisberge auf dem Wasser (onWater), nur wo das Meer höchstens temperatureMax °C hat.",
  "sea": {
-  "//": "Meeresgrund (D-U5): ein Rauschfeld (characterScale m) wählt Felsgrund, Sandgrund oder Mischgrund; steile Hänge sind immer Fels. reef/ripple/dune in m formen den Grund unterhalb von shape.keepTop. Warmes Meer (D-U7): temperature = Fenster der Wassertemperatur (°C, Jahresmittel auf Meereshöhe aus der Planetenkarte, weicher Rand temperatureFade); die Gewichte gehen außerhalb auf 0. onSteep: steile Hänge nehmen den Charakter mit onSteep und dem größten Gewicht. fringe = Saumriff (Riffdach bis crest unter dem Spiegel, wo der Grund flacher als edge war; moat = Rinne hinter der Kante, wall = Steilheit der Riffkante, grooves = Sandrinnen), patchReefs = Fleckenriffe (Hügel mit flachem Dach, Anteil share). Tiefsee (D-U10): depth = Fenster der Grundtiefe (m, weicher Rand depthFade), ridgeOnly = nur an mittelozeanischen Rücken (auseinanderdriftende Plattengrenzen der Planetenkarte, ridgeKm breit). Eismeer (D-U12): polare Charaktere unter ≈ 2 °C, scour = Furchen gestrandeter Eisberge (depth m, scale m, width).",
+  "//": "Meeresgrund (D-U5): ein Rauschfeld (characterScale m) wählt Felsgrund, Sandgrund oder Mischgrund; steile Hänge sind immer Fels. reef/ripple/dune in m formen den Grund unterhalb von shape.keepTop. Warmes Meer (D-U7): temperature = Fenster der Wassertemperatur (°C, Jahresmittel auf Meereshöhe aus der Planetenkarte, weicher Rand temperatureFade); die Gewichte gehen außerhalb auf 0. onSteep: steile Hänge nehmen den Charakter mit onSteep und dem größten Gewicht. fringe = Saumriff (Riffdach bis crest unter dem Spiegel, wo der Grund flacher als edge war; moat = Rinne hinter der Kante, wall = Steilheit der Riffkante, grooves = Sandrinnen), patchReefs = Fleckenriffe (Hügel mit flachem Dach, Anteil share). Tiefsee (D-U10): depth = Fenster der Grundtiefe (m, weicher Rand depthFade), ridgeOnly = nur an mittelozeanischen Rücken (auseinanderdriftende Plattengrenzen der Planetenkarte, ridgeKm breit). Eismeer (D-U12): polare Charaktere unter ≈ 2 °C, scour = Furchen gestrandeter Eisberge (depth m, scale m, width). mottle = Kleinrelief gegen gerade Voxelstufen auf fast ebenem Grund (D-U19): Buckel mottle m hoch auf mottleScale m.",
   "characterScale": 1200,
   "steep": 1.0,
   "characters": [
@@ -2538,6 +2550,8 @@
     "rippleLength": 0.9,
     "rippleDepth": 12,
     "dune": 0.4,
+    "mottle": 0.5,
+    "mottleScale": 6,
     "duneLength": 40,
     "patchReefs": {
      "height": 2.5,
@@ -2586,6 +2600,8 @@
     "name": "korallengarten",
     "label": "Korallengarten",
     "weight": 1.0,
+    "mottle": 0.5,
+    "mottleScale": 6,
     "temperature": [
      20,
      99
@@ -2852,6 +2868,35 @@
                { "depth": 99999, "top": "sea_mud_dark", "alt": "limestone_dark", "mix": 0.1, "sub": "sea_mud" } ],
     "steep": 1.0,
     "steepMaterial": "limestone_grey"
+   },
+   {
+    "//": "Karstloch (D-U20): nie per Zufall gewählt (weight 0), nur im Schacht eines Karstlochs (blueHoles.karst). Nackter Kalk an der Kante, darunter Schlamm.",
+    "name": "karstloch",
+    "label": "Karstloch",
+    "weight": 0,
+    "bands": [ { "depth": 10, "top": "limestone_grey", "alt": "sea_rock", "mix": 0.3, "sub": "limestone_grey" },
+               { "depth": 99999, "top": "sea_mud_dark", "alt": "limestone_dark", "mix": 0.15, "sub": "sea_mud" } ],
+    "steep": 1.0,
+    "steepMaterial": "limestone_grey"
+   },
+   {
+    "//": "Tangwald (D-U22): Felsgrund kühler Küstenmeere (5–17 °C) bis ≈ 30 m, dicht mit Riesentang bis an die Oberfläche; darunter Fingertang, Rotalgen, Seeigel. Kahle Flecken (Seeigelwüsten) als Kalkrotalgen-Kruste.",
+    "name": "tangwald",
+    "label": "Tangwald",
+    "weight": 0.7,
+    "reef": 3.0,
+    "reefScale": 25,
+    "mottle": 0.4,
+    "mottleScale": 8,
+    "bands": [ { "depth": 22, "top": "sea_rock", "alt": "crust_pink", "mix": 0.3, "sub": "stone" },
+               { "depth": 9999, "top": "sea_rock_dark", "alt": "shell_gravel", "mix": 0.25, "sub": "stone" } ],
+    "patches": [ { "material": "crust_pink", "depth": [3, 30], "share": 0.12, "scale": 9 },
+                 { "material": "shell_gravel", "depth": [6, 40], "share": 0.08, "scale": 5 } ],
+    "steep": 1.4,
+    "steepMaterial": "sea_rock_dark",
+    "temperature": [5, 17],
+    "depth": [-99, 30],
+    "depthFade": 6
    }
   ],
   "temperatureWithoutPlanet": 10,
@@ -2872,7 +2917,8 @@
    "cut": 800,
    "meander": 900,
    "meanderScale": 7000,
-   "gullies": { "cut": 50, "spacing": 3000, "width": 250, "foot": 900 }
+   "gullies": { "cut": 50, "spacing": 3000, "width": 250, "foot": 900 },
+   "fans": { "height": 60, "depth": 1500, "spread": 4 }
   },
   "reefs": {
    "//": "Riffsysteme warmer Meere (D-U16), eingeblendet zwischen temperature °C Wassertemperatur. Riffkrone in crest m unter dem Spiegel (rough m Unebenheit), Charaktere reefCharacter auf Krone und Wand, lagoonCharacter in der Lagune. barrier = Barriereriffe: Rifflinie km vor der Küste (Küstenabstand der Planetenkarte, verschoben wie die Küste; scale m Rauschen entlang, wiggleKm/wiggleScale feines Schwingen), Krone width m halbe Breite, wallSlope = Steilheit der Außenwand, backSlope = Rückseite zur Lagune, kein Riff wo der Grund tiefer als maxBase m liegt, Durchlässe (passShare, passScale m); share = Anteil der warmen Küsten (Flecken von regionScale m). atolls = Atolle auf warmen Seebergen (D-U15): Ring auf der Höhenlinie rise m über dem Mittel eines Rings von seamounts.ringKm, Krone width m halbe Breite, Lagune lagoonDepth m, wall/back = Außenwand und Rückseite, share = Anteil der Seeberge (Flecken von scale m).",
@@ -2908,7 +2954,24 @@
    "floorRough": 1.5,
    "mound": 0.15,
    "moundRadius": 0.6,
-   "inner": 0.5
+   "inner": 0.5,
+   "karst": {
+    "//": "Karstlöcher (D-U20): kühleres Küstenmeer (unter blueHoles.temperature) auf Karstgestein der Gesteinskarte (rocks), höchstens coastKm von der Küste, nur in Zellen ohne warmes Loch (Anteil chance). Kleiner als die warmen, Rand aus nacktem Fels (lip m), weiterer Trichter. Gleiche Bedeutung der Felder wie oben.",
+    "character": "karstloch",
+    "rocks": ["limestone", "chalk", "dolomite"],
+    "chance": 0.4,
+    "coastKm": 10,
+    "bed": [3, 40],
+    "radius": [10, 80],
+    "radiusPow": 2.0,
+    "depth": [30, 120],
+    "ringMax": 60,
+    "funnel": 0.15,
+    "funnelDrop": 3,
+    "lip": 0.3,
+    "lobes": 0.2,
+    "mound": 0.2
+   }
   },
   "seamounts": {
    "//": "Feinform der Seeberge (D-U15) auf den untermeerischen Gipfeln der Planetenkarte: wo die Planetenhöhe über jedem Punkt eines Rings (ringKm) liegt, um rise m (Maske 0..1). depth = Feinform ab dieser Grundtiefe (m, eingeblendet). gullies = Erosionsrinnen vom Gipfel abwärts (cut m tief, spacing, width m, stretch, floor wie bei den Canyons). cones = Nebenkegel in Zellen (cell m, chance), radius/height m, craters = Anteil mit Krater, craterDepth = Kratertiefe als Anteil der Höhe. guyots = Anteil (Flecken von scale m) mit abgetragenem flachem Gipfel in depth m, Kante edge m. rough = raue Lava (m, Maßstab roughScale m). Nicht in Inselnähe (minCoastKm). summit (D-U17) = oberer Teil der Seeberge (rise m über dem höchsten Ringpunkt, Grundtiefe depth m) nimmt den Meeres-Charakter character; aprons = Schuttzungen am unteren Hang (height m, Lappen von scale m).",

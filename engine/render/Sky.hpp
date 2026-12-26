@@ -13,6 +13,7 @@
 #include "world/Wind.hpp"
 #include "world/Heat.hpp"
 #include "world/SandStorm.hpp"
+#include "world/Tornado.hpp"
 #include "world/NightSky.hpp"
 #include "world/Aurora.hpp"
 #include "world/Frost.hpp"
@@ -160,6 +161,13 @@ struct AtmosphereUniforms {
     vec4 dustBody;   // x: length (m), y: share of the dust behind the storm, z: m the camera is beside its middle, w: width (m)
     vec4 dustColor;  // rgb: single scattering color, w: loose sand for the streaks on the ground 0..
     vec4 dustHere;   // x: optical depth straight up from the camera, y: time (s), z: speed (m/s), w: scale height at the ground (m)
+    // Tornadoes and waterspouts (D-W43), shaders/tornado.glsl.
+    vec4 twister;      // xyz: foot from the camera (m), w: strength (0 = none)
+    vec4 twisterShape; // x: radius at the ground (m), y: below the cloud, z: how far it has come down 0..1, w: spin (rad)
+    vec4 twisterLook;  // rgb: color of the dust, w: 0 over land, 1 over water
+    vec4 twisterLean;  // xy: the top is ahead of the foot (per m of height), z: dust 0..1, w: swing of the funnel (m)
+    vec4 twisterWind;  // x: m/s at its edge (> 0: counterclockwise from above), y: radius (m), z: reach of the wind (m)
+    vec4 twisterTop;   // xy: where it meets the cloud (world xz, m)
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -361,6 +369,7 @@ public:
         Heat::Devil devil;
     } heat;
     const SandStorm* sandStorm = nullptr; // D-W42, set by the game
+    const Tornado* tornado = nullptr;     // D-W43, likewise
     vec4 after{0.0f}; // after the rain (D-W39), filled by the game from world/AfterRain: drops, drying, damp under crowns, steam
     NightSkyParams nightSky; // D-W41
     float moonOverride = -1.0f; // fixed phase of the moon, < 0 = by the calendar

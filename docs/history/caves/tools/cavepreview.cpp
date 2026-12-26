@@ -73,7 +73,7 @@ int main(int argc, char** argv) {
                         vec3 n(0.0f); n[axis] = float(-s[axis]);
                         // Corner darkening from the neighbours in front of the face.
                         int occ = 0; const i64vec3 fv = v + i64vec3(n);
-                        for (int a = -1; a <= 1; ++a) for (int b = -1; b <= 1; ++b) { i64vec3 q = fv; q[(axis + 1) % 3] += a; q[(axis + 2) % 3] += b; bool ii; occ += at(q, ii) != AIR; }
+                        for (int a = -1; a <= 1; ++a) for (int b = -1; b <= 1; ++b) { i64vec3 q = fv; q[(axis + 1) % 3] += a; q[(axis + 2) % 3] += b; bool ii; const MaterialId o = at(q, ii); occ += o != AIR && !mats.isWater(o); }
                         const float light = (0.3f + 0.5f * std::abs(glm::dot(n, d)) + 0.2f * (0.5f + 0.5f * n.y)) * (1.0f - 0.07f * occ) * (0.25f + 1.0f / (1.0f + dist * dist / fall));
                         const u64 h = hash3(v.x, v.y, v.z, 5);
                         col = def.color * light * (1.0f + def.variation * (hashToFloat(h) - 0.5f) * 2.0f) + def.color * std::min(def.emissive, 1.5f);
@@ -82,7 +82,7 @@ int main(int argc, char** argv) {
                     axis = tm.x < tm.y ? (tm.x < tm.z ? 0 : 2) : (tm.y < tm.z ? 1 : 2);
                     dist = tm[axis]; tm[axis] += inv[axis]; v[axis] += s[axis];
                 }
-                if (wet > 0) col = glm::mix(vec3(0.05f, 0.16f, 0.24f), col, 0.8f * std::exp(-(dist - wet) / 90.0f));
+                if (wet > 0) col = glm::mix(vec3(0.05f, 0.16f, 0.24f), col, (wet < 1.0f ? 0.95f : 0.8f) * std::exp(-(dist - wet) / (wet < 1.0f ? 320.0f : 90.0f))); // under water: clearer than in the game
                 for (int k = 0; k < 3; ++k) img[(x + y * W) * 3 + k] = (unsigned char)(std::pow(std::clamp(col[k], 0.0f, 1.0f), 1 / 2.2f) * 255);
             }
         });

@@ -40,6 +40,8 @@ std::vector<SearchTarget> searchTargets(const WorldGenerator& gen) {
         out.push_back({SearchTarget::Kind::Poi, -1, kind, label, {}});
     const auto wonders = gen.wonderKinds();
     for (size_t i = 0; i < wonders.size(); ++i) out.push_back({SearchTarget::Kind::Wonder, static_cast<int>(i), wonders[i].first, wonders[i].second, {}});
+    const auto seaCaves = gen.seaCaveKinds(); // D-H23
+    for (size_t i = 0; i < seaCaves.size(); ++i) out.push_back({SearchTarget::Kind::SeaCave, static_cast<int>(i), seaCaves[i].first, seaCaves[i].second, {}});
     const StructureLibrary& lib = gen.structureLibrary();
     const size_t first = out.size();
     for (size_t i = 0; i < lib.count(); ++i)
@@ -178,6 +180,30 @@ void WorldSearch::submitRing() {
                                 if (static_cast<int>(w.wonder->kind) != kind || w.position.x < x0 || w.position.x >= x0 + size || w.position.z < z0 || w.position.z >= z0 + size) continue;
                                 const dvec2 d(w.position.x - from.x, w.position.z - from.z);
                                 if (const double d2 = glm::dot(d, d); d2 < best.d2) best = {d2, w.entry, w.label};
+                            }
+                            std::lock_guard lock(sh->mutex);
+                            if (best.d2 < sh->dry.d2) sh->dry = best;
+                        }
+                        sh->pending--;
+                    },
+                    "Suche");
+                continue;
+            }
+            if (target_.kind == SearchTarget::Kind::SeaCave) {
+                jobs_.submit(
+                    -1.0f,
+                    [sh = shared_, g = gen_, x0, z0, size = tileVox_, from = from_, kind = target_.biome] {
+                        if (!sh->cancelled) {
+                            VOX_PROFILE_SCOPE("Suche: Meereshoehlen-Kachel");
+                            const double half = 0.5 * static_cast<double>(size);
+                            std::vector<SeaCaveInfo> found;
+                            g->seaCavesNear(dvec3(static_cast<double>(x0) + half, 0.0, static_cast<double>(z0) + half), half, found);
+                            Best best;
+                            for (const SeaCaveInfo& w : found) {
+                                const bool hideout = kind == 4; // the smugglers (D-H24) follow the kinds of SeaCave
+                                if ((hideout ? !w.cave->hideout : static_cast<int>(w.cave->kind) != kind) || w.cave->origin.x < x0 || w.cave->origin.x >= x0 + size || w.cave->origin.z < z0 || w.cave->origin.z >= z0 + size) continue;
+                                const dvec2 d(w.cave->origin.x - from.x, w.cave->origin.z - from.z);
+                                if (const double d2 = glm::dot(d, d); d2 < best.d2) best = {d2, hideout ? w.hideout : w.entry, hideout ? g->seaCaveKinds()[4].second : w.label};
                             }
                             std::lock_guard lock(sh->mutex);
                             if (best.d2 < sh->dry.d2) sh->dry = best;

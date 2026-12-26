@@ -45,9 +45,14 @@ float updateClimb(ClimbState& st, const ClimbRules& rules, const ClimbFrame& f, 
     const dvec3 front = body.position + fwd * (body.halfWidth + rules.reach / vs);
     auto at = [&](double meters) { return floorToVoxel(front + dvec3(0.0, meters / vs, 0.0)); };
     auto solid = [&](double meters) { return f.world->blocks(at(meters)); };
+    // A ladder may be one voxel thick with gaps between its rungs: look at every voxel up to the reach, and a little higher.
     auto ladderAt = [&](double meters) {
-        const MaterialId m = f.world->voxel(at(meters));
-        return std::find(rules.ladders.begin(), rules.ladders.end(), m) != rules.ladders.end();
+        for (double ahead = 0.5; ahead <= rules.reach / vs + 0.5; ahead += 1.0)
+            for (double up = 0.0; up < 3.0; up += 1.0) {
+                const MaterialId m = f.world->voxel(floorToVoxel(body.position + fwd * (body.halfWidth + ahead) + dvec3(0.0, meters / vs + up, 0.0)));
+                if (std::find(rules.ladders.begin(), rules.ladders.end(), m) != rules.ladders.end()) return true;
+            }
+        return false;
     };
     const double height = body.height * vs;
     const bool low = solid(0.3), mid = solid(height * 0.55), high = solid(height + 0.15);

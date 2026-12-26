@@ -199,6 +199,8 @@ bool CreatureSystem::findLookout(const CreatureContext& ctx, dvec3 around, doubl
         if (!loaded(ctx, q)) continue;
         double g;
         if (!groundBelow(ctx, dvec3(q.x, base + 6.0 * toV, q.z), 12.0 * toV, g, nullptr, true)) continue;
+        const MaterialId top = ctx.world->voxel(floorToVoxel(dvec3(q.x, g - 0.5, q.z)));
+        if (ctx.materials->isPlant(top) || (top < foliage_.size() && foliage_[top])) continue; // a rock, not the top of a bush
         if (g > best) {
             best = g;
             spot = dvec3(q.x, g, q.z);
@@ -1439,6 +1441,303 @@ void CreatureSystem::actAnts(entt::registry& reg, const CreatureContext& ctx, en
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Moles (D-C40): a mole lives in its tunnels and is drawn only when it shows itself. Digging drives a tunnel through
+// the home range (diggable soil under grass and litter, never under water, wood, rock or sand) and pushes up a hill
+// every few metres; the hill grows in bursts and in some of them snout and hands come out on top. Footsteps close by
+// make it keep still, a player standing still is forgotten. Resting it travels the old tunnels to the nest at the
+// home point; `wander` brings it up to walk above ground (young moles leaving home), any other action down again.
+// ---------------------------------------------------------------------------------------------------------------
+
+bool CreatureSystem::moleSoil(const CreatureContext& ctx, dvec3 p, double& groundY) const {
+    const double toV = 1.0 / voxelSize_;
+    const i64vec3 v = floorToVoxel(p + dvec3(0, 1.0 * toV, 0));
+    for (int k = 0; k < static_cast<int>(3.0 * toV); ++k) {
+        bool l = false;
+        const MaterialId w = ctx.world->voxel(v - i64vec3(0, k, 0), &l);
+        if (!l || ctx.materials->isLiquid(w)) return false;
+        if (!ctx.materials->isSolid(w) || ctx.materials->isPlant(w) || (w < foliage_.size() && foliage_[w])) continue;
+        if (w >= moleSoil_.size() || !moleSoil_[w]) return false; // wood, rock, sand, a path
+        groundY = static_cast<double>(v.y - k + 1);
+        return true;
+    }
+    return false;
+}
+
+bool CreatureSystem::moleHillFree(const Mole& mo, dvec3 p, double minM) const {
+    for (const MoleHill& h : mo.hills)
+        if (flatLen(h.pos - p) * voxelSize_ < minM) return false;
+    return true;
+}
+
+int CreatureSystem::moleHillModel(int species, u64 h, bool old) const {
+    std::vector<int> kinds;
+    for (int mi = 0; mi < static_cast<int>(models_[species].size()); ++mi)
+        if (models_[species][mi].prop == "molehill" && models_[species][mi].propOld == old) kinds.push_back(mi);
+    return kinds.empty() ? -1 : kinds[h % kinds.size()];
+}
+
+void CreatureSystem::seedMoleHills(const CreatureContext& ctx, const Creature& c, Mole& mo) const {
+    // The range has been dug for a long time: hills along a few tunnels from the nest, older ones settled and grassed over.
+    const SpeciesDef& sp = cfg_.species[c.species];
+    const double toV = 1.0 / voxelSize_;
+    const float radius = sp.mole.radius > 0 ? sp.mole.radius : sp.homeRadius;
+    Rng rng(hashCombine(c.seed, 0x5EED));
+    const int n = c.age == Age::Adult ? rng.rangeInt(sp.mole.start.x, sp.mole.start.y) : rng.rangeInt(0, 2);
+    dvec3 p = c.home;
+    float heading = rng.range(0.0f, 6.283f);
+    for (int tries = 1; static_cast<int>(mo.hills.size()) < n && tries < n * 10; ++tries) {
+        if (tries % 7 == 0) { // a side tunnel from an older hill
+            p = mo.hills.empty() ? c.home : mo.hills[static_cast<size_t>(rng.rangeInt(0, static_cast<int>(mo.hills.size()) - 1))].pos;
+            heading = rng.range(0.0f, 6.283f);
+        }
+        heading += rng.range(-0.7f, 0.7f);
+        dvec3 q = p + forwardOf(heading) * (static_cast<double>(rng.range(sp.mole.spacing.x, sp.mole.spacing.y)) * toV);
+        if (flatLen(q - c.home) * voxelSize_ > radius) {
+            heading += static_cast<float>(PI);
+            continue;
+        }
+        double g;
+        if (!moleSoil(ctx, q, g) || !moleHillFree(mo, q, 0.7)) continue;
+        q.y = g;
+        MoleHill h;
+        h.pos = q;
+        h.yaw = rng.range(0.0f, 6.283f);
+        h.age = static_cast<float>(n - static_cast<int>(mo.hills.size())) * rng.range(3000.0f, 30000.0f); // the last is the newest
+        h.model = moleHillModel(c.species, rng.next(), h.age > 40000.0f || rng.chance(0.25f));
+        if (h.model < 0) break;
+        mo.hills.push_back(h);
+        p = q;
+    }
+    mo.tunnel = mo.hills.empty() ? c.home : mo.hills.back().pos;
+    mo.heading = heading;
+    mo.seeded = true;
+}
+
+bool CreatureSystem::actMole(entt::registry& reg, const CreatureContext& ctx, entt::entity e) {
+    const auto& c = reg.get<Creature>(e);
+    const SpeciesDef& sp = cfg_.species[c.species];
+    const auto& md = sp.mole;
+    auto& tr = reg.get<Transform>(e);
+    auto& m = reg.get<Motion>(e);
+    auto& b = reg.get<Brain>(e);
+    auto& mo = reg.get<Mole>(e);
+    auto& body = reg.get<CharacterBody>(e);
+    auto& loco = reg.get<Locomotion>(e);
+    auto& an = reg.get<CreatureAnim>(e).state;
+    const ActionDef& a = sp.actions[b.action];
+    const double toV = 1.0 / voxelSize_;
+    const float dt = ctx.dt;
+    Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 1000.0)) ^ 0x301E);
+    const float radius = md.radius > 0 ? md.radius : sp.homeRadius;
+    m.digging = false;
+    if (!mo.seeded && ctx.world->isLoadedAround(c.home)) {
+        // The nest lies on the ground (a mole set from the air by the console comes down to it).
+        auto& home = reg.get<Creature>(e).home;
+        home.y = terrainHeight(ctx, home + dvec3(0, 1.0 * toV, 0));
+        mo.tunnel = home;
+        seedMoleHills(ctx, c, mo);
+    }
+    for (MoleHill& h : mo.hills)
+        if (h.grown >= 1.0f) h.age += dt;
+    if (static_cast<int>(mo.hills.size()) > md.maxHills) { // the oldest hill flattens, out of sight
+        int oldest = -1;
+        for (int i = 0; i < static_cast<int>(mo.hills.size()); ++i)
+            if (i != mo.pushing && (oldest < 0 || mo.hills[i].age > mo.hills[oldest].age) && flatLen(mo.hills[i].pos - ctx.player) * voxelSize_ > 25.0) oldest = i;
+        if (oldest >= 0) {
+            mo.hills.erase(mo.hills.begin() + oldest);
+            if (mo.pushing > oldest) --mo.pushing;
+        }
+    }
+    // Footsteps close by: it keeps still and down; a player standing still is forgotten after a few seconds.
+    const float playerSpeed = static_cast<float>(flatLen(ctx.player - mo.lastPlayer) * voxelSize_) / std::max(dt, 1e-4f);
+    const bool near = flatLen(ctx.player - mo.tunnel) * voxelSize_ < md.sense;
+    mo.quiet = (near && playerSpeed > 0.4f && playerSpeed < 40.0f) ? 0.0f : mo.quiet + dt;
+    mo.lastPlayer = ctx.player;
+    const bool scared = mo.quiet < 5.0f || reg.get<Perception>(e).predator > 0.3f;
+
+    auto still = [&] {
+        m.physics = false;
+        loco.mode = Locomotion::Mode::Kinematic;
+        loco.wish = dvec3(0);
+        body.velocity = dvec3(0);
+    };
+    auto hide = [&](dvec3 at) {
+        still();
+        m.mode = Motion::Mode::Hidden;
+        tr.position = at - dvec3(0, 0.12 * toV, 0);
+        body.position = tr.position;
+        an.bodyPitch = 0.0f;
+    };
+    auto travelTo = [&](dvec3 goal) { // along an old tunnel: true when there
+        const dvec3 d = flatLen(goal - mo.tunnel) > 1e-6 ? goal - mo.tunnel : dvec3(0);
+        const double len = flatLen(d), step = static_cast<double>(md.tunnel * dt) * toV;
+        if (len <= step) {
+            mo.tunnel = goal;
+            return true;
+        }
+        mo.tunnel += d * (step / len);
+        return false;
+    };
+
+    if (c.age == Age::Baby) { // naked and blind in the nest
+        m.inHome = true;
+        hide(c.home);
+        return true;
+    }
+    const bool dig = a.type == ActionType::Dig, walkUp = a.type == ActionType::Wander;
+
+    // Above ground: coming up, walking (the walker does it), digging in again nose first.
+    if (!mo.under) {
+        if (walkUp || (a.type == ActionType::Alert && mo.emerge >= 1.0f)) {
+            if (mo.emerge >= 1.0f) return false;
+            mo.emerge = std::min(1.0f, mo.emerge + dt / 1.5f);
+            double g = mo.tunnel.y;
+            moleSoil(ctx, mo.tunnel, g);
+            still();
+            m.mode = Motion::Mode::Ground;
+            m.digging = mo.emerge < 0.8f;
+            tr.position = dvec3(mo.tunnel.x, g - (1.0 - mo.emerge) * 0.07 * toV, mo.tunnel.z);
+            tr.yaw = mo.heading;
+            an.bodyPitch = 0.6f * (1.0f - mo.emerge);
+            body.position = tr.position;
+            if (mo.emerge >= 1.0f) ++moleWalks_;
+            return true;
+        }
+        if (mo.emerge >= 1.0f) {
+            mo.tunnel = tr.position;
+            mo.heading = tr.yaw;
+        }
+        mo.emerge -= dt / (a.type == ActionType::Flee ? 0.8f : 2.0f);
+        still();
+        m.mode = Motion::Mode::Ground;
+        m.digging = true;
+        tr.position = mo.tunnel - dvec3(0, (1.0 - std::max(mo.emerge, 0.0f)) * 0.1 * toV, 0);
+        an.bodyPitch = -0.7f;
+        body.position = tr.position;
+        if (mo.emerge <= 0.0f) {
+            mo.emerge = 0.0f;
+            mo.under = true;
+            mo.travel = false;
+        }
+        return true;
+    }
+
+    // Under the ground.
+    if (walkUp) {
+        if (!scared && mo.pushing < 0 && !mo.travel) {
+            m.inHome = false;
+            mo.under = false;
+            mo.emerge = 0.0f;
+        }
+        hide(mo.tunnel);
+        return true;
+    }
+    if (!dig) { // resting in the nest; alarmed or anything else: keeping still where it is
+        mo.wasDigging = false;
+        if (a.type == ActionType::Rest && !m.inHome && travelTo(c.home)) {
+            m.inHome = true;
+            ++homeStats_.entered;
+        }
+        hide(m.inHome ? c.home : mo.tunnel);
+        return true;
+    }
+    m.inHome = false;
+    if (!mo.wasDigging) { // back to work: along the old tunnels to the hill being pushed or one of the newest
+        mo.wasDigging = true;
+        if (mo.pushing >= 0) mo.goal = mo.hills[static_cast<size_t>(mo.pushing)].pos;
+        else if (!mo.hills.empty()) {
+            const int nh = static_cast<int>(mo.hills.size());
+            mo.goal = mo.hills[static_cast<size_t>(std::max(0, nh - 1 - rng.rangeInt(0, std::min(2, nh - 1))))].pos;
+            mo.heading = yawOf(mo.goal - c.home) + rng.range(-1.0f, 1.0f);
+        } else mo.goal = mo.tunnel;
+        mo.travel = flatLen(mo.goal - mo.tunnel) * voxelSize_ > 0.3;
+    }
+    if (mo.travel) {
+        if (travelTo(mo.goal)) mo.travel = false;
+        hide(mo.tunnel);
+        return true;
+    }
+    if (mo.pushing >= 0 && mo.pushing < static_cast<int>(mo.hills.size())) {
+        MoleHill& h = mo.hills[static_cast<size_t>(mo.pushing)];
+        mo.tunnel = h.pos;
+        if (mo.burst > 0.0f) {
+            mo.burst -= dt;
+            h.grown = std::min(1.0f, h.grown + md.growth * 2.0f / (md.burst.x + md.burst.y) * dt);
+            if (scared) mo.showing = false; // pulls back in at once
+            if (mo.burst <= 0.0f) {
+                mo.burst = 0.0f;
+                mo.showing = false;
+            }
+        } else if (!scared && (mo.pauseIn -= dt) <= 0.0f) {
+            mo.burstLen = mo.burst = rng.range(md.burst.x, md.burst.y);
+            mo.pauseIn = rng.range(md.pause.x, md.pause.y);
+            mo.showing = rng.chance(md.show) && h.grown > 0.15f;
+            ++molePushes_;
+            if (mo.showing) ++moleShows_;
+        }
+        if (h.grown >= 1.0f && mo.burst <= 0.0f) { // done: on to the next one
+            mo.pushing = -1;
+            ++moleHills_;
+            mo.toNext = rng.range(md.spacing.x, md.spacing.y);
+            mo.heading += rng.range(-1.0f, 1.0f);
+        }
+        if (mo.showing && mo.burst > 0.0f && h.model >= 0) { // snout and hands out of the top, the rest in the hill
+            const float out = std::sin(std::clamp(1.0f - mo.burst / std::max(mo.burstLen, 0.1f), 0.0f, 1.0f) * static_cast<float>(PI));
+            const CreatureModel& hm = models_[c.species][static_cast<size_t>(h.model)];
+            const CreatureModel& me = model(c);
+            const double top = h.pos.y + hm.propSize.y * moleHillScale(h.grown) * toV;
+            const double pivot = me.parts.empty() ? 0.02 : me.parts[0].offset.y * me.voxel;
+            still();
+            m.mode = Motion::Mode::Ground;
+            m.digging = true;
+            tr.position = dvec3(h.pos.x, top - (pivot + 0.035 - 0.025 * out) * toV, h.pos.z);
+            tr.yaw = h.yaw;
+            an.bodyPitch = 1.0f;
+            body.position = tr.position;
+            return true;
+        }
+        hide(h.pos);
+        return true;
+    }
+    mo.pushing = -1;
+    // Driving the tunnel on: a slow wander through the range, back towards the nest near its edge.
+    mo.heading += rng.range(-1.2f, 1.2f) * dt;
+    const dvec3 fromHome = mo.tunnel - c.home;
+    if (flatLen(fromHome) * voxelSize_ > radius * 0.85) mo.heading = turnTowards(mo.heading, yawOf(-fromHome), 0.8f * dt);
+    const double step = static_cast<double>(md.dig * dt);
+    dvec3 q = mo.tunnel + forwardOf(mo.heading) * (step * toV);
+    double g;
+    if (moleSoil(ctx, q, g) && std::abs(g - mo.tunnel.y) * voxelSize_ < 0.5) {
+        mo.tunnel = dvec3(q.x, g, q.z);
+        mo.toNext -= static_cast<float>(step);
+        mo.stuck = 0.0f;
+    } else { // stone, a trunk, water, the edge of the loaded world: turn
+        mo.stuck += dt;
+        mo.heading += 1.5f * dt * ((c.seed & 1) ? 1.0f : -1.0f);
+        if (mo.stuck > 4.0f) {
+            mo.heading += static_cast<float>(PI);
+            mo.stuck = 0.0f;
+        }
+    }
+    if (mo.toNext <= 0.0f && !scared && moleHillFree(mo, mo.tunnel, 0.8)) {
+        MoleHill h;
+        h.pos = mo.tunnel;
+        h.yaw = rng.range(0.0f, 6.283f);
+        h.grown = 0.0f;
+        h.model = moleHillModel(c.species, rng.next(), false);
+        if (h.model >= 0) {
+            mo.hills.push_back(h);
+            mo.pushing = static_cast<int>(mo.hills.size()) - 1;
+            mo.pauseIn = rng.range(0.5f, 2.0f);
+            mo.burst = 0.0f;
+        }
+        mo.toNext = rng.range(md.spacing.x, md.spacing.y);
+    }
+    hide(mo.tunnel);
+    return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Dispatch and shared parts
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -1512,6 +1811,7 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
     const float scale = sp.ageScale(c.age);
     const float dt = ctx.dt;
     Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 1000.0)));
+    if (reg.all_of<Mole>(e) && actMole(reg, ctx, e)) return; // under the ground (D-C40)
 
     // Physics near the player with loaded chunks, kinematic on the generator surface further out.
     const double distPlayer = flatLen(tr.position - ctx.player) * voxelSize_;
@@ -1786,6 +2086,24 @@ void CreatureSystem::actWalker(entt::registry& reg, const CreatureContext& ctx, 
                 b.zigSide = -b.zigSide;
                 away = rotateY(glm::normalize(away), b.zigSide * a.zigzag * rng.range(0.6f, 1.15f));
                 b.pauseIn = rng.range(0.6f, 1.3f);
+            } else if (a.uphill) {
+                // Up the slope (chamois, D-C41): of seven directions away from the danger, the one that climbs most
+                // within half the flight distance, then onwards in it.
+                const dvec3 base = glm::normalize(away);
+                const double here = terrainHeight(ctx, tr.position + dvec3(0, 2.0 * toV, 0)), reach = static_cast<double>(a.distance) * 0.5 * toV;
+                double best = -1e30;
+                dvec3 pick = base;
+                for (int k = -3; k <= 3; ++k) {
+                    const dvec3 dir = rotateY(base, k * 0.5 + rng.range(-0.1f, 0.1f)); // up to 1.5 rad aside: across the slope and up
+                    const dvec3 q = tr.position + dir * reach;
+                    const double score = (terrainHeight(ctx, q + dvec3(0, 30.0 * toV, 0)) - here) * voxelSize_ - std::abs(k) * 0.4;
+                    if (score > best) {
+                        best = score;
+                        pick = dir;
+                    }
+                }
+                away = pick;
+                b.pauseIn = 2.5f;
             } else {
                 away = rotateY(glm::normalize(away), rng.range(-0.45f, 0.45f));
                 b.pauseIn = 1.5f;

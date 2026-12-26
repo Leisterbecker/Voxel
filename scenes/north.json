@@ -1,0 +1,19 @@
+{
+  "//": "Norden und Hochgebirge (D-G45): Taiga, Bergwald, Almen, Tundra, Gletscher.",
+  "size": [960, 540],
+  "defaults": {"hour": 10, "debugView": 0},
+  "shots": [
+    {"name": "nordische_taiga", "pos": [-94390.0, 1065.8, -70670.0], "look": [0, -4]},
+    {"name": "flechtentaiga", "pos": [-62473.9, 988.5, -70892.2], "look": [90.0, -30.3512]},
+    {"name": "bergwald", "pos": [-126155.2, 852.2, -86618.4], "look": [90.0, -26.9516]},
+    {"name": "alpenrosen", "pos": [-126158.1, 854.4, -86658.6], "look": [90.0, -28.7355]},
+    {"name": "enzianwiese", "pos": [-61978.9, 2029.3, -86603.8], "look": [315.0, -29.9666]},
+    {"name": "schmelzrand", "pos": [-61960.6, 2032.6, -86625.4], "look": [270.0, -29.8489]},
+    {"name": "tundra", "pos": [-61914.7, 794.7, -134593.0], "look": [180, -25.8143]},
+    {"name": "vogelhuegel", "pos": [-61990.0, 794.7, -134639.4], "look": [135.0, -22.3842]},
+    {"name": "gletscher", "pos": [17600.0, 1049.6, -176000.0], "look": [0, -8]},
+    {"name": "gletschertisch", "pos": [64758.5, 964.0, -166962.3], "look": [180, -34.2041]},
+    {"name": "gletschermuehle", "pos": [64586.4, 1008.4, -167119.4], "look": [0, -37.9001]},
+    {"name": "pioniere", "pos": [64740.7, 954.6, -166927.2], "look": [180, -31.8999]}
+  ]
+}

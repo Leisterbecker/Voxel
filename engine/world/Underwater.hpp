@@ -46,6 +46,7 @@ struct UnderwaterDef {
         float reef = 0.0f, reefScale = 400.0f;          // voxels: height of reef ridges, their spacing
         float ripple = 0.0f, rippleLen = 12.0f, rippleDepth = 300.0f; // ripples only above rippleDepth (voxels)
         float dune = 0.0f, duneLen = 250.0f;
+        float mottle = 0.0f, mottleScale = 30.0f; // lumpy small relief (D-U19): breaks the voxel steps of wide flat floors
         // Warm sea (D-U7): water temperature window (deg C at sea level, soft by `tempFade`), steep-slope fallback.
         float tempMin = -1e30f, tempMax = 1e30f, tempFade = 1.5f;
         bool onSteep = false;           // steep sea floor takes the onSteep character with the largest weight
@@ -93,6 +94,9 @@ struct UnderwaterDef {
         float meander = 9000.0f, meanderScale = 70000.0f; // sideways swing of the course
         // Gullies: a finer, shallower set of the same kind on the upper slope.
         float gullyCut = 600.0f, gullySpacing = 30000.0f, gullyWidth = 2500.0f, gullyFoot = 9000.0f;
+        // Debris fans (D-U21): below the mouth the canyon's load spreads as a raised lobe along its line, widening with
+        // the distance; it starts where the cut fades out. 0 height = none.
+        float fanHeight = 0.0f, fanDepth = 9000.0f, fanSpread = 3.0f;
     };
     Canyons canyons;
     // Seamount fine form (D-U15) on the planet map's submerged peaks: where the planet elevation stands above every point
@@ -165,6 +169,19 @@ struct UnderwaterDef {
         float inner = 0.5f;                     // the hole's character starts this far into the funnel
         int character = -1;                     // sea character of the shaft
         float reach = 0.0f;                     // largest distance from a center that a hole changes (computed)
+        // Karst holes (D-U20): cooler coastal sea on karst rock (limestone, chalk, dolomite of the rock map), checked in
+        // a cell only when it has no warm hole. Smaller, with a bare rock rim; never reach further than warm holes.
+        struct Karst {
+            bool enabled = false;
+            float chance = 0.4f;
+            std::vector<u8> rock;               // per rock type: 1 = karst
+            float coastKm = 10.0f;              // planet coast distance at most
+            vec2 bed{30.0f, 400.0f}, radius{100.0f, 800.0f}, depth{300.0f, 1200.0f};
+            float radiusPow = 2.0f, ringMax = 600.0f;
+            float funnel = 0.15f, funnelDrop = 30.0f, lip = 3.0f, lobes = 0.2f, mound = 0.2f;
+            int character = -1;
+        };
+        Karst karst;
     };
     BlueHoles blueHoles;
     // Result of WorldGenerator::reefSite: what a reef system makes of a column of the warm sea.
@@ -181,7 +198,7 @@ struct UnderwaterDef {
         int layer = 0;
         vec2 depth{0.0f, 1e30f};       // voxels
         float fade = 3.0f;             // voxels: weight fades in/out at the window edges
-        u32 where = 0;                 // bits 0..15: lake characters, 16..29: sea characters, 31: rivers
+        u64 where = 0;                 // bits 0..15: lake characters, 16..62: sea characters, 63: rivers
         float density = 0.1f;
         float clusterScale = 0.0f, clump = 0.0f; // voxels; groups and gaps like vegetation clusters
         float steepMax = 1e30f;        // only on gentler bed
@@ -193,7 +210,8 @@ struct UnderwaterDef {
     std::vector<u8> alongFlow;         // per structure index: model's +x points downstream
     std::vector<u8> submerged;         // per structure index: stamped only into water (cut at the surface)
     std::vector<std::string> findLabel; // per structure index: label of a find (wreck, ruin), "" for plain flora (D-U6)
-    static constexpr u32 RIVER = 1u << 31, SEA_SHIFT = 16;
+    static constexpr u64 RIVER = 1ull << 63;
+    static constexpr u32 SEA_SHIFT = 16, MAX_SEA = 47; // sea characters take bits 16..62 of Flora::where
 
     // --- Sunken portal shrines (D-U9, portal shrines D-P5): at most one per planet cell of `cellKm`, on the shelf.
     struct Shrines {

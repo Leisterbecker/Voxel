@@ -31,7 +31,7 @@ struct Curve {
     float operator()(float x) const;
 };
 
-enum class ActionType : u8 { Idle, Wander, Forage, Alert, Flee, Rest, Call, Follow, Climb, Perch, Wallow, Hunt, Spar, Mob };
+enum class ActionType : u8 { Idle, Wander, Forage, Alert, Flee, Rest, Call, Follow, Climb, Perch, Wallow, Hunt, Spar, Mob, Dig }; // Dig: moles under the ground (D-C40)
 const char* actionTypeName(ActionType t);
 
 enum class Gait : u8 { Stand, Walk, Hop, Trot, Run, Fly, Swim, Climb };
@@ -65,8 +65,10 @@ struct ActionDef {
     bool water = false;       // hoppers: do it in / towards water
     bool home = false;        // flee/rest: into the home (burrow, hole) and stay hidden there
     Age minAge = Age::Baby;   // youngest stage that does this (singing, soaring: adults)
+    Age maxAge = Age::Adult;  // oldest stage that does this (young moles roaming above ground, D-C40)
     float warn = 0.0f;        // m: while it runs with alarm, a warning call heard this far by every listening species
     float zigzag = 0.0f;      // flee (walkers): hooks of this angle (rad), alternating sides (hare)
+    bool uphill = false;      // flee (walkers): up the slope onto higher, steeper ground (chamois, D-C41)
     bool curl = false;        // alert: roll up into a ball of spines, hunters give up (hedgehog)
     bool crouch = false;      // alert: press flat instead of standing up (hare in its form)
     bool dive = false;   // swimmers, forage: fishing dives, comes up with a fish now and then
@@ -261,6 +263,23 @@ struct SpeciesDef {
         Curve active, howl;
         vec2 howlEvery{40.0f, 140.0f}; // s between far howls while `howl` is 1
     } pack;
+    // Moles (D-C40): live under the ground, seen only by their hills. Actions of type `dig` drive a tunnel at `dig` m/s
+    // through the home range and push up a hill (prop "molehill") every `spacing` m; a hill grows in bursts of `burst` s
+    // every `pause` s by `growth` of its size, and in `show` of the bursts the mole shows snout and paws on top. The range
+    // starts with `start` older hills along its tunnels; beyond `maxHills` the oldest flatten and go. Every other action
+    // but `wander` is done underground (resting in the nest at the home point); `wander` comes up and walks.
+    struct MoleDef {
+        bool has = false;
+        float dig = 0.05f;          // m/s driving a new tunnel
+        float tunnel = 0.25f;       // m/s along old tunnels (to the nest)
+        vec2 spacing{1.2f, 3.0f};   // m of tunnel between two hills
+        vec2 burst{1.2f, 2.4f}, pause{3.0f, 9.0f};
+        float growth = 0.14f, show = 0.35f;
+        float sense = 6.0f;         // m: footsteps closer than this make it stop and keep down
+        int maxHills = 16;
+        ivec2 start{5, 12};
+        float radius = 0.0f;        // m of the hill field around the home (0: homeRadius)
+    } mole;
     std::unordered_map<std::string, std::string> sounds; // key -> sound event name
     std::vector<ActionDef> actions;
     DietDef diet;
@@ -277,7 +296,7 @@ struct PopulationSettings {
 
 struct CreatureConfig {
     PopulationSettings population;
-    std::vector<std::string> trunkPatterns, foliagePatterns, flowerPatterns, anthillPatterns;
+    std::vector<std::string> trunkPatterns, foliagePatterns, flowerPatterns, anthillPatterns, moleSoilPatterns;
     // Biomes the species do not name: how much they are like others (biome -> [(known biome, weight)]).
     std::unordered_map<std::string, std::vector<std::pair<std::string, float>>> biomeLike;
     std::vector<std::string> wooded; // biomes with a closed canopy (forest edge = wooded next to open)

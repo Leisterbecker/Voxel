@@ -1,4 +1,5 @@
 // Cave chunk benchmark: level-0/1 chunks 5..40 m below the surface around the start and two cave entrances, best of 5.
+// "deep" as an argument: 230..390 m below the surface in the lava belt, gypsum caves and a cold window (D-H22) instead.
 // Build like chunkhash.cpp (-DOLD_CTOR for builds before D-H1).
 #include "core/Paths.hpp"
 #include "world/Materials.hpp"
@@ -28,7 +29,9 @@ int main(int argc, char** argv) {
         for (auto& u : caves["underground"]) u["features"] = nlohmann::json::array(), u.erase("rooms");
     WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), caves, loadAsset("underwater.json"), mats, st, vs, levels);
 #endif
+    const bool deep = argc > 1 && std::string(argv[1]).find("deep") != std::string::npos;
     std::vector<dvec2> places = {{0, 0}, {-667.2, -1485.9}, {215.3, -1383.2}};
+    if (deep) places = {{0, 0}, {900, 500}, {44000, 418000}, {-436200, -252280}};
     for (auto p : places) gen.surfaceAt(p.x / vs, p.y / vs);
     double best = 1e30;
     for (int run = 0; run < 5; ++run) {
@@ -37,9 +40,9 @@ int main(int argc, char** argv) {
         for (auto p : places) {
             const auto s = gen.surfaceAt(p.x / vs, p.y / vs);
             for (int lvl = 0; lvl < 2; ++lvl) {
-                const i64 cs = 32 << lvl, n = lvl == 0 ? 8 : 4;
+                const i64 cs = 32 << lvl, n = (lvl == 0 ? 8 : 4) / (deep ? 2 : 1);
                 const i64 cx = i64(p.x / vs) / cs, cz = i64(p.y / vs) / cs;
-                const i64 y0 = i64((s.height - 400) / cs), y1 = i64((s.height - 50) / cs);
+                const i64 y0 = i64((s.height - (deep ? 3900 : 400)) / cs), y1 = i64((s.height - (deep ? 2300 : 50)) / cs);
                 for (int z = 0; z < n; ++z) fs.push_back(std::async(std::launch::async, [&, z, lvl, n, cx, cz, y0, y1, run] {
                     for (int x = 0; x < n; ++x) for (i64 y = y0; y <= y1; ++y)
                         gen.generate(lvl, i64vec3(cx - n / 2 + x + run * 16, y, cz - n / 2 + z));

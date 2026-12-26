@@ -268,6 +268,9 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         if (wj.contains("afterRain")) afterRain_.params.load(wj.at("afterRain"));
         if (wj.contains("heat")) heat_.params.load(wj.at("heat"));
         if (wj.contains("sandstorm")) sandStorm_.params.load(wj.at("sandstorm"));
+        if (wj.contains("tornado")) tornado_.params.load(wj.at("tornado"));
+        sky_.tornado = &tornado_;
+        if (wj.contains("body")) bodyClimate_.params.load(wj.at("body"));
         weather_.setSandStorm(&sandStorm_);
         sky_.sandStorm = &sandStorm_;
         if (wj.contains("mountainClouds")) mountainClouds_.params.load(wj.at("mountainClouds"));
@@ -523,7 +526,7 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
         } else {
             i64vec3 p = v;
             while (p.y < v.y + 512 && wet(p)) ++p.y;
-            w.top = static_cast<double>(p.y);
+            w.top = static_cast<double>(world_->voxel(p) == AIR ? p.y : v.y + 512); // full up to the rock: no surface (D-H23)
         }
         w.mode = 1.0f;
     } else {
@@ -1573,6 +1576,33 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
     }
     desert.simulated = weather_.source() == WeatherController::Source::Simulation;
     sandStorm_.update(dt, dt / 60.0f * (timeRuns_ ? timeSpeed_ : 1.0f), w, desert, p, [this](dvec2 xz) { return dustSoil(xz); });
+
+    // Tornadoes and waterspouts (D-W43).
+    tornado_.update(dt, dt / 60.0f * (timeRuns_ ? timeSpeed_ : 1.0f), w, tornadoPlace(), p, sky_.wind().mean(), [this](dvec2 xz) { return tornadoGround(xz); });
+    sky_.wind().vortex = tornado_.vortex();
+    updateBodyClimate(dt);
+}
+
+Tornado::Place Game::tornadoPlace() const {
+    Tornado::Place r;
+    r.temperature = placeAir_.temperature;
+    r.cloudBase = weather_.state().cloudBase + climateDatum_;
+    r.latitude = sky_.latitudeDegrees();
+    r.simulated = weather_.source() == WeatherController::Source::Simulation;
+    return r;
+}
+
+Tornado::Ground Game::tornadoGround(dvec2 xz) const {
+    const double x = xz.x / voxelSize_, z = xz.y / voxelSize_;
+    const WorldGenerator::ClimateInfo k = generator_->climateAt(x, z);
+    Tornado::Ground g;
+    g.height = std::max(k.height, k.water > k.height ? k.water : k.height) * voxelSize_;
+    g.water = k.water > k.height && k.waterKind != 1; // no rivers
+    const Heat::Soil s = dustSoil(xz);
+    g.dust = s.dust;
+    g.color = s.color;
+    g.open = generator_->surfaceBiome(generator_->parentBiome(k.surfaceBiome)).canopy ? 0.0f : 1.0f;
+    return g;
 }
 
 // Loose soil a dust devil can pick up: sand and bare, stony ground always, meadows once a drought has parched them.

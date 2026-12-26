@@ -690,6 +690,17 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
         a.dustColor = vec4(glm::mix(vec3(0.92f, 0.70f, 0.44f), 0.92f * soil, 0.45f), underground ? 0.0f : d.drift);
         a.dustHere = vec4(underground ? 0.0f : d.above, d.time, q.speed, q.groundHeight);
     }
+    if (tornado && tornado->look().strength > 0.0f && !underground) { // D-W43
+        const Tornado::Look& t = tornado->look();
+        const WindField::Vortex v = tornado->vortex();
+        a.twister = vec4(vec3(t.foot - observer_), t.strength);
+        a.twisterShape = vec4(t.radius, t.top, t.reach, t.spin);
+        a.twisterLook = vec4(t.color, t.water);
+        a.twisterLean = vec4(t.lean, t.dust, t.rope);
+        a.twisterWind = vec4(v.speed, v.radius, v.reach, 0.0f);
+        const vec2 over = vec2(t.lean) * std::max(w.cloudBase + datum_ - static_cast<float>(t.foot.y), 0.0f);
+        a.twisterTop = vec4(vec2(t.foot.x, t.foot.z) + over, 0.0f, 0.0f);
+    }
     a.after = underground ? vec4(0.0f, after.y, after.z, 0.0f) : after;
     // Blowing snow (D-W34): dry, loose snow of some depth; where the wind is strong enough, the shader decides.
     a.snowDrift = vec4(snowRun_, snowDriftStrength * smoothstep(0.02f, 0.08f, snowDepth_) * smoothstep(0.5f, -2.0f, cold), snowDriftHeight_);

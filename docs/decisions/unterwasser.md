@@ -324,3 +324,62 @@ Offener Punkt aus der Übergabe vom 25.12., Aufteilung mit caves wie in `docs/UN
 Werkzeuge `holefind.cpp x z sizeKm [profile]` (Liste, Schnitt durch das erste Loch), Testszene `scenes/blue_holes.json` (Lagune hinter
 dem Barriereriff 516 km O / 912 km S). Offen: Karstküsten der gemäßigten Zone (Löcher in Kalkgebieten, Geologie von worldgen),
 Halokline und Schwefelwasserstoff-Schicht als Wassermedium (rendering), Haie und Fische am Rand (creatures).
+
+## D-U19 – Kleinrelief gegen Voxelstufen auf Lagunenböden
+Offener Punkt aus der Übergabe vom 25.12. Breite Lagunenböden (Barriereriffe, Atolle, D-U16) fallen kaum merklich ab, etwa 1 %. Die
+0,1-m-Voxelstufen lagen deshalb alle paar Meter als lange, fast gerade Linien entlang der Höhenlinien; von oben sah man sie als dunkle
+Striche (Verdeckung an jeder Stufe). Neu je Meeres-Charakter `mottle` (m) und `mottleScale` (m): Buckel aus zwei Rauschoktaven, die
+die Stufen in geschlossene, unregelmäßige Flecken zerlegen. Sie wirken im normalen Grund und auf dem Grund, den die Riffe anheben.
+Lagune und Korallengarten haben 0,5 m auf 6 m; 0,3 m auf 4 m zerlegte die Linien nur in Striche, die noch eine Richtung zeigten.
+Bitgleich außerhalb dieser beiden Charaktere (Chunk-Prüfsumme und die Szenen `sea`, `deep`, `wrecks`, `polar`); in `reef` ändern
+sich nur deren Böden um wenige Dezimeter, alle Kameras bleiben über dem Grund.
+
+## D-U20 – Karstlöcher an kühleren Kalkküsten
+Offener Punkt aus D-U18. Blaue Löcher gab es nur in warmem Wasser (Lagunen, Riffdächer). Neu: **Karstlöcher** im kühleren Küstenmeer
+auf Karstgestein der Gesteinskarte (D-G32), `underwater.json` → `sea.blueHoles.karst`:
+- **Lage**: Wasser kühler als die warmen Löcher (`blueHoles.temperature`), Gestein am Ort `limestone`, `chalk` oder `dolomite`
+  (`rockTypeAt`, die Gesteinskarte reicht auch unter das Meer), höchstens 10 km von der Küste (Planetenkarte), Grund 3–40 m tief,
+  ringsum Meer bis 60 m. Auf der ganzen Karte liegen gut 1600 Küstenfelder zu 6 km auf Kalk, dazu Kreide und Dolomit
+  (`karstscan.cpp`, ohne Hydrologie in Sekunden); die meisten Küsten sind Mergel und bleiben ohne Löcher.
+- **Gleiche Zellen wie die warmen Löcher** (D-U18): Eine Zelle prüft erst alle warmen Versuchspunkte wie bisher und nur ohne
+  Treffer die Karst-Variante (eigener Anteil 0,4, eigene Zufallswerte). Die Versuchspunkte hängen an der Reichweite der warmen
+  Löcher; Karstlöcher dürfen nicht weiter reichen (prüft das Laden). So bleiben die warmen Löcher bitgleich.
+- **Form**: kleiner (Radius 10–80 m, Boden 30–120 m), Rand aus nacktem Fels (Wulst 0,3 m), weiterer Trichter (15 % des Radius,
+  3 m), stärker gelappter Umriss, größerer Schutthügel.
+- **Charakter Karstloch** (`karstloch`, `weight 0`): nackter Kalk an der Kante, darunter dunkler Schlamm. Er ist der 15. Meeres-
+  Charakter; das Bit 30 der Flora-Masken war frei (31 = Flüsse), die Grenze steigt von 14 auf 15 – mehr passen nicht.
+- `BlueHole::karst` sagt caves, welche Art ein Loch ist (Hohlräume darunter, später).
+Bitgleich: warme Löcher (`holefind.cpp`, dieselben 9 im Barriereriff), Chunk-Prüfsumme, Szenen `sea`, `deep`, `wrecks`, `polar`,
+`reef`. Beispiel: drei Karstlöcher an der Kreideküste 763–767 km W / 2389–2401 km N (14 °C), Bilder `karstloch` und
+`karstloch_innen` in `scenes/blue_holes.json`.
+
+## D-U21 – Schuttfächer unter den Canyonmündungen
+Offener Punkt aus D-U14/D-U15. Unter der Mündung eines Canyons (D-U14, Schnitt endet bei 2600 m) lagert sich sein Schutt ab:
+`underwater.json` → `sea.canyons.fans` (`height` 60 m, `depth` 1500 m, `spread` 4). Der Fächer folgt der Linie des Canyons im selben
+Rauschen (`channel` ohne flachen Boden, also gerundet), beginnt dort, wo der Schnitt ausläuft (füllt das letzte Stück auf), und
+verbreitert sich hangabwärts bis auf das Fünffache der Canyonbreite; der Rand ist gelappt. Kein Fächer, wo die Küstenentfernung
+der Planetenkarte in Hangrichtung nicht gleichmäßig steigt (Grat zwischen zwei Küsten: die Linien liefen dort entlang).
+Mit 900 m Tiefe und 3-facher Breite blieben am steilen Hang nur kurze Zipfel. Flache Rinnen im Grund, die eine Canyonlinie kreuzt,
+werden 15–20 m aufgefüllt – gewollt, Schutt läuft in Senken. Werkzeug: `canyonmap.cpp` (blau = aufgeschüttet).
+Bitgleich oberhalb von 2000 m Tiefe und außerhalb der Canyonlinien (Chunk-Prüfsumme mit und ohne Fächer gleich; Szenen `sea`,
+`deep`, `wrecks`, `polar`, `reef` wie vorher).
+
+## D-U22 – Tangwälder als eigener Meeres-Charakter, Flora-Masken auf 64 Bit
+Idee aus der Übergabe vom 26.12., vom Nutzer gewählt mitsamt der Erweiterung der Masken. Bisher gab es Riesentang nur einzeln
+im Felsgrund (`riff`), und alle 15 Plätze für Meeres-Charaktere waren belegt (Bits 16–30 der Flora-Masken, 31 = Flüsse).
+- **Masken auf 64 Bit** (`UnderwaterDef::Flora::where` ist `u64`): Bits 0–15 Seen, 16–62 Meer (`MAX_SEA` = 47), 63 Flüsse. Der
+  Gewichtspuffer in `seaCharacter` wächst mit. Bitgleich: mit dem neuen Charakter auf `weight 0` gleiche Chunk-Prüfsumme wie `main`
+  (`uwhash.cpp`, altes und neues Binary).
+- **Neue Strukturen immer ans Ende von `structures.json`**: Ein Eintrag mitten in der Liste verschiebt die Nummern aller folgenden
+  Strukturen und ändert damit Chunks weit weg (gemessen: zwei von drei Prüfstellen in `uwhash.cpp` anders).
+- **Charakter `tangwald`** (16. Meeres-Charakter, Bit 31): kühles Küstenmeer 5–17 °C, Grund bis ≈ 30 m (`depthFade` 6), Gewicht 0,7
+  neben Fels-, Sand- und Mischgrund. Felsgrund mit Riffbuckeln (3 m auf 25 m) und Kleinrelief, Flecken aus Kalkrotalgen-Kruste
+  (Seeigelwüsten) und Muschelschill. Steile Hänge bleiben Felsgrund (`onSteep` nur dort).
+- **Riesentang bis an die Oberfläche** (Generator `uw_kelp_forest`, Strukturen `uw_kelp_forest_low|mid|tall`, 5–9, 9–15, 15–23 m):
+  8–16 Stängel aus einem Haftorgan, Blätter mit Schwimmblasen; oben neigen sie sich mit der Strömung um und treiben als Blätterdach
+  flach weiter (länger, je höher die Pflanze). Die Flora wählt die Höhe nach der Tiefe (3–9, 9–16, 16–32 m); zu hoher Tang wird wie
+  alle untergetauchte Flora am Spiegel abgeschnitten, zu niedriger hat sein Dach etwas tiefer. Dicht auf der Ebene `large` (7-m-Zellen),
+  Umriss höchstens 8 m, damit die Suchweite dieser Ebene (9 m) nicht wächst. Darunter Fingertang, Rotalgen, Seeigel, Blasentang,
+  Juwelanemonen, Felsblöcke.
+- Ein Stängel ist ein Voxel dünn: In gröberen Ebenen verschwinden einzelne Stängel, erst die Bündel bleiben sichtbar.
+Testszene `scenes/kelp.json` (≈ 17 km O / 4,4 km S des Starts, Grund 12–17 m); die Orte in `scenes/sea.json` behalten ihre Charaktere.

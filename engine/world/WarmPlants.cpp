@@ -17,34 +17,6 @@ float smoothstep(float a, float b, float v) {
     return t * t * (3.0f - 2.0f * t);
 }
 
-// One palm frond: a rib that arches out from `base` and droops, leaflets hanging from it on both sides in single thin
-// strips with gaps between them, so the sky shows through and the frond reads as a feather.
-void frond(ModelBuilder& b, Rng& rng, vec3 base, float az, float elev, float len, float droop, float leaflet, MaterialId rib, MaterialId leaf,
-           MaterialId leafAlt) {
-    const vec3 out(std::cos(az), 0, std::sin(az)), side(-out.z, 0, out.x);
-    const float twist = rng.range(-0.25f, 0.25f); // the wind turns the tip a little sideways
-    const auto at = [&](float t) {
-        const float run = len * (std::cos(elev) * t + 0.12f * t * (1.0f - t));
-        return base + out * run + side * (twist * len * t * t * 0.5f) + vec3(0, len * (std::sin(elev) * t - droop * t * t), 0);
-    };
-    const int n = std::max(6, static_cast<int>(len / 3.0f));
-    for (int i = 0; i < n; ++i)
-        b.capsule(at(static_cast<float>(i) / n), at(static_cast<float>(i + 1) / n), glm::mix(0.9f, 0.45f, static_cast<float>(i) / n), glm::mix(0.9f, 0.45f, static_cast<float>(i + 1) / n), rib, true);
-    const float step = 1.9f / len;
-    int k = 0;
-    for (float t = 0.14f; t <= 1.0f; t += step, ++k) {
-        const vec3 p = at(t), dir = glm::normalize(at(std::min(t + 0.02f, 1.02f)) - at(t - 0.02f));
-        const float l = leaflet * std::pow(std::sin(PI * std::clamp(0.12f + 0.86f * t, 0.0f, 1.0f)), 0.6f) * rng.range(0.85f, 1.1f);
-        for (int s = -1; s <= 1; s += 2) {
-            const vec3 d = glm::normalize(side * static_cast<float>(s) + dir * 0.55f + vec3(0, -0.35f - 0.35f * t, 0));
-            const vec3 mid = p + d * l * 0.55f, tip = mid + glm::normalize(d + vec3(0, -0.7f, 0)) * l * 0.45f;
-            const MaterialId m = (k + (s > 0)) % 4 == 0 ? leafAlt : leaf;
-            b.capsule(p, mid, 0.5f, 0.45f, m, true);
-            b.capsule(mid, tip, 0.45f, 0.35f, m, true);
-        }
-    }
-}
-
 // Rings and scars: every other course of the trunk darker, broken up around the stem.
 void scarTrunk(ModelBuilder& b, vec3 lo, vec3 hi, MaterialId bark, MaterialId dark, float ring, float share, u64 seed) {
     b.edit(lo, hi, [&](vec3 p, MaterialId m) {
@@ -492,6 +464,34 @@ VoxelModel scentShrub(Ctx& c) {
 }
 
 } // namespace
+
+// One palm frond: a rib that arches out from `base` and droops, leaflets hanging from it on both sides in single thin
+// strips with gaps between them, so the sky shows through and the frond reads as a feather.
+void frond(ModelBuilder& b, Rng& rng, vec3 base, float az, float elev, float len, float droop, float leaflet, MaterialId rib, MaterialId leaf,
+           MaterialId leafAlt) {
+    const vec3 out(std::cos(az), 0, std::sin(az)), side(-out.z, 0, out.x);
+    const float twist = rng.range(-0.25f, 0.25f); // the wind turns the tip a little sideways
+    const auto at = [&](float t) {
+        const float run = len * (std::cos(elev) * t + 0.12f * t * (1.0f - t));
+        return base + out * run + side * (twist * len * t * t * 0.5f) + vec3(0, len * (std::sin(elev) * t - droop * t * t), 0);
+    };
+    const int n = std::max(6, static_cast<int>(len / 3.0f));
+    for (int i = 0; i < n; ++i)
+        b.capsule(at(static_cast<float>(i) / n), at(static_cast<float>(i + 1) / n), glm::mix(0.9f, 0.45f, static_cast<float>(i) / n), glm::mix(0.9f, 0.45f, static_cast<float>(i + 1) / n), rib, true);
+    const float step = 1.9f / len;
+    int k = 0;
+    for (float t = 0.14f; t <= 1.0f; t += step, ++k) {
+        const vec3 p = at(t), dir = glm::normalize(at(std::min(t + 0.02f, 1.02f)) - at(t - 0.02f));
+        const float l = leaflet * std::pow(std::sin(PI * std::clamp(0.12f + 0.86f * t, 0.0f, 1.0f)), 0.6f) * rng.range(0.85f, 1.1f);
+        for (int s = -1; s <= 1; s += 2) {
+            const vec3 d = glm::normalize(side * static_cast<float>(s) + dir * 0.55f + vec3(0, -0.35f - 0.35f * t, 0));
+            const vec3 mid = p + d * l * 0.55f, tip = mid + glm::normalize(d + vec3(0, -0.7f, 0)) * l * 0.45f;
+            const MaterialId m = (k + (s > 0)) % 4 == 0 ? leafAlt : leaf;
+            b.capsule(p, mid, 0.5f, 0.45f, m, true);
+            b.capsule(mid, tip, 0.45f, 0.35f, m, true);
+        }
+    }
+}
 
 GenFn warmPlantGenerator(const std::string& name) {
     static const std::unordered_map<std::string, GenFn> r = {

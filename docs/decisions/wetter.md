@@ -821,3 +821,36 @@ Die Badlands hatten Hitze und Staubwirbel, aber keinen eigenen Sturm.
 - **Geprüft** (lavapipe): Badlands bei x = 44000, z = 418000: Wand von fern bis nah, in Bewegung über den Spieler hinweg, mittendrin, unter einem Felsdach, danach,
   Schlieren; Häufigkeit über 400 Tage gerechnet (Start, Savanne und Winter: keiner). `dorf`, `turm`, `abend`, Meer gegen `main` gleich, Validierung ohne Meldungen.
   Kosten nur während eines Sturms: Wand im Bild 782 → 908 ms, mittendrin 994 ms je Bild (800 × 450, auf der CPU). Auf echter GPU offen.
+
+## D-W43 – Wirbelstürme und Wasserhosen
+Gewitter hatten Blitze, Hagel und Sturmböen, aber nichts, was man von Weitem kommen sieht.
+- **Selten** (`engine/world/Tornado.*`): nur bei schweren Gewittern in warmer Luft, in offenem Land eher als im Wald; im Startgebiet nicht ganz einer je
+  Spieljahr. Wasserhosen hängen öfter unter Schauern, nur über Meer und Seen mit mindestens 180 m offenem Wasser ringsum. Nur mit laufender Wettersimulation.
+- **Ablauf in echter Zeit**: Der Trichter kommt 1–2 km windaufwärts in 35 s herab, zieht schlingernd mit dem Wind in 130–700 m Abstand vorbei
+  und wird nach gut vier Minuten dünn. Wasserhosen vergehen am Ufer.
+- **Er zerstört nichts** und schleudert niemanden weg. Bäume, Gras, Blätter, Wellen und Ton folgen dem Wind, der sich um ihn dreht: `WindField::Vortex`
+  auf der CPU, `twisterWind` im Shader, beide Teil des mittleren Winds am Ort. Südlich des Äquators dreht er andersherum.
+- **Bild** (`shaders/tornado.glsl`): Strahlen springen im Abstand zur Trichterwand voran, erst darin wird fein gerechnet; außerhalb eines Zylinders um
+  den Trichter kostet er nichts. Über Land Staub in der Farbe des Bodens und fliegende Trümmer, über Wasser ein durchscheinendes Rohr mit Gischt.
+- **Oben** geht er in die Wolke über, die darum herum dunkler wird; `cloudCoverage` sorgt dafür, dass dort immer eine ist. Ein eigener Wolkenkegel
+  sah von Weitem wie ein Pilz aus.
+- **Regenschleier und Regenbogen** zählen vor Trichter und Staubwand nur bis dorthin, stufenlos nach ihrer Deckung, sonst verschluckt der ferne Regen den Fuß.
+- Befehl `tornado [m [richtung]] [hold] | end`, Variablen `tornado.strength|perStormHour|spoutsPerHour`, Parameter `weather.json` → `tornado`.
+- **Grenzen**: spiegelt sich nicht im Wasser und wirft keinen eigenen Schatten; ein eigenes Tosen fehlt (Sound).
+- **Geprüft** (lavapipe): Wiese beim Turm aus 120 bis 900 m, Herabwachsen, Aufsetzen und Weiterziehen in Bewegung; Wasserhose am Meer morgens und abends;
+  Häufigkeit über 200 Jahre gerechnet. `dorf`, `turm`, `abend`, Meer gegen `main` gleich, Validierung ohne Meldungen. Kosten nur, solange einer da ist: 934 → 1042 ms
+  je Bild aus 200 m (640 × 360, auf der CPU). Auf echter GPU offen.
+
+## D-W44 – Wetter am Körper: die Grundlage für echtes Überleben
+Auftrag des Nutzers: Wetter soll den Spieler wirklich gefährden. Plan und Aufteilung: `docs/ideas/ueberleben.md`.
+- **Getrennt**: Das Wetter sagt, was am Körper ankommt und wie warm und nass er ist. Was daraus folgt (Lebenspunkte, Tempo, Hunger, Kleidung), gehört zum
+  Spieler-Bereich. Bis der das nutzt, wird **nur gemessen**, am Spiel ändert sich nichts.
+- **Körper** (`engine/world/BodyClimate.*`): eine Wärmebilanz statt Punkten je Wetterart. Arbeit und Zittern wärmen; Luft, Wind, nasse Kleidung und Wasser kühlen;
+  Sonne, Feuer und Lava heizen; Schwitzen kühlt, bei feuchter Luft schlechter. So ergibt sich von selbst, dass Wind bei Nässe schlimmer ist, Bewegung hilft
+  und ein Mantel im Wasser wenig nützt. Zittern braucht Nahrung, Schwitzen Wasser. Der Körper rechnet zwölfmal so schnell wie ein echter.
+- **Am Ort** (`game/BodyWeather.cpp`): Strahlen nach oben, gegen den Wind und zur Sonne finden Dach, Wand und Schatten; Laub hält je Voxel ein Fünftel
+  ab, die dichteste Krone lässt gut ein Zehntel durch. Unter Tage gilt das Jahresmittel, zur Tiefe hin wärmer, am Lavagürtel heiß (D-H9). Wasser folgt der Jahreszeit, unter Eis 0,5 °C.
+- Nur im Modus Überleben. Befehl `body [reset | wet <0..1>]`, Variablen `body.climate|speed`, Parameter `weather.json` → `body`.
+- **Grenzen**: Feuerstellen wärmen noch nicht (es gibt keine brennenden), Kleidung ist immer dieselbe, Höhlen im Frostklima sind nicht kälter als das Jahresmittel.
+- **Geprüft**: 26 Lagen gerechnet (Tabelle im Plan); im Spiel (lavapipe, `player.mode survival`) Dorf bei Sonne, Regen und Frost, Fichtenwald, Mooshöhle, Lavagürtel,
+  Bachschwinde, Meer, Lava in der Nähe. Kosten 0,1 ms je Bild auf der CPU, höchstens 0,5 ms (Strahlen alle zwölf Bilder). Kein Bildvergleich nötig, das Bild ändert sich nicht.

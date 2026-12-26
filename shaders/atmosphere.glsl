@@ -125,6 +125,13 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 dustBody;   // x: length (m), y: share of the dust behind the storm, z: m the camera is beside its middle, w: width (m)
     vec4 dustColor;  // rgb: single scattering color, w: loose sand for the streaks on the ground 0..
     vec4 dustHere;   // x: optical depth straight up from the camera, y: time (s), z: speed (m/s), w: scale height at the ground (m)
+    // Tornadoes and waterspouts (D-W43), see tornado.glsl.
+    vec4 twister;      // xyz: foot from the camera (m), w: strength (0 = none)
+    vec4 twisterShape; // x: radius at the ground (m), y: below the cloud, z: how far it has come down 0..1, w: spin (rad)
+    vec4 twisterLook;  // rgb: color of the dust, w: 0 over land, 1 over water
+    vec4 twisterLean;  // xy: the top is ahead of the foot (per m of height), z: dust 0..1, w: swing of the funnel (m)
+    vec4 twisterWind;  // x: m/s at its edge (> 0: counterclockwise from above), y: radius (m), z: reach of the wind (m)
+    vec4 twisterTop;   // xy: where it meets the cloud (world xz, m)
 } A;
 const int FRONT_SIZE = 64; // FrontProfile::SIZE
 const int PHENO_BANDS = 8; // PhenologyProfile::SIZE
@@ -381,8 +388,12 @@ vec4 frontMoreAt(vec2 xz) {
 // `soft` widens the cumulus edge band (the volume grows domes from it: tall in the middle, low at the rim).
 // `fc` = frontCloudsAt(xz): cover, density, cumulus, stratus here (fronts D-W13, terrain D-W23).
 float cloudCoverage(vec2 xz, vec4 fc, int octaves, float soft) {
-    float cover = fc.x;
-    if (cover <= 0.001) return 0.0;
+    float cover = fc.x, funnel = 0.0;
+    if (A.twister.w > 0.0) { // a funnel always hangs from a cloud (D-W43)
+        vec2 d = xz - A.twisterTop.xy;
+        funnel = A.twister.w * exp(-dot(d, d) / (700.0 * 700.0));
+    }
+    if (cover <= 0.001) return funnel;
     vec2 p = xz + A.wind.xy;
     float wCu = fc.z, wSt = fc.w;
     float d = 0.0;
@@ -397,7 +408,7 @@ float cloudCoverage(vec2 xz, vec4 fc, int octaves, float soft) {
         float n = fbm2(p / vec2(9000.0, 5000.0), max(octaves - 2, 2));
         d += wSt * smoothstep(0.9 - cover * 0.95, 1.2 - cover * 0.9, n);
     }
-    return clamp(d / max(wCu + wSt, 1e-3), 0.0, 1.0);
+    return max(clamp(d / max(wCu + wSt, 1e-3), 0.0, 1.0), funnel);
 }
 // Cloud optical density 0..1 at a point of the cloud layer (world xz in meters).
 float cloudCoverage(vec2 xz, int octaves, float soft) { return cloudCoverage(xz, frontCloudsAt(xz), octaves, soft); }

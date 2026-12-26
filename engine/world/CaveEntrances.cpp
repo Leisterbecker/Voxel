@@ -65,6 +65,8 @@ CaveEntrance WorldGenerator::buildEntrance(i64 cellX, i64 cellZ) const {
     const bool nearSea = c.rawHeight < seaLevel_ + 4.0f * toVox && c.water <= seaLevel_;
     if (c.rawHeight < waterTop + 0.5f * toVox && !nearSea) return e;
 
+    if (planet_ && c.biome == dunes_.biome && dunes_.enabled) return e; // drifting sand keeps no mouth open (D-G43)
+
     // Type by terrain, weighted (caves.entrances.weights).
     using T = CaveEntrance::Type;
     std::vector<std::pair<T, float>> options;
@@ -75,7 +77,7 @@ CaveEntrance WorldGenerator::buildEntrance(i64 cellX, i64 cellZ) const {
     } else if (slope < 0.25f && !nearSea) {
         options.push_back({T::Sinkhole, entranceWeights_[1]});
         // An old oak needs a climate for it: none on firn, in the tundra, in the krummholz belt or in badlands (D-G38).
-        const bool bare = planet_ && (c.biome == nivalBiome_ || c.biome == alpineBiome_ || c.biome == subalpineBiome_ || surface_[c.biome].ownRock);
+        const bool bare = planet_ && (c.biome == nivalBiome_ || c.biome == alpineBiome_ || c.biome == subalpineBiome_ || surface_[c.biome].ownRock || surface_[c.biome].rootTree.empty());
         if (oldTreeStructure_ >= 0 && !bare) options.push_back({T::Roots, entranceWeights_[2]});
     }
     float total = 0;
@@ -154,12 +156,15 @@ CaveEntrance WorldGenerator::buildEntrance(i64 cellX, i64 cellZ) const {
         node(vec3(dir.x, 0, dir.y) * (4.0f * toVox) + vec3(0, -3.0f * toVox, 0), r);
         descend(vec3(dir.x, 0, dir.y) * (4.0f * toVox) + vec3(0, -3.0f * toVox, 0), dir, r * 1.2f, 5.0f * toVox, 3.0f * toVox, 0.6f);
         e.hasTree = true;
-        e.tree.structure = oldTreeStructure_;
-        e.tree.variant = static_cast<int>(rng.next() % structures_.get(oldTreeStructure_).variants.size());
+        const std::string& own = surface_[c.biome].rootTree; // a baobab in the savanna, an olive by the Mediterranean (D-G43)
+        const int tree = own == "-" ? oldTreeStructure_ : structures_.index(own);
+        if (tree < 0) throw std::runtime_error("rootTree: unknown structure " + own);
+        e.tree.structure = tree;
+        e.tree.variant = static_cast<int>(rng.next() % structures_.get(tree).variants.size());
         e.tree.rotation = rng.rangeInt(0, 3);
-        const dvec2 tp = dvec2(x, z) - dvec2(dir) * (3.2 * toVox);
+        const dvec2 tp = dvec2(x, z) - dvec2(dir) * ((tree == oldTreeStructure_ ? 3.2 : 4.6) * toVox);
         const float th = compose(sampleRaw(tp.x, tp.y), tp.x, tp.y, false).rawHeight;
-        e.tree.anchor = i64vec3(static_cast<i64>(tp.x), static_cast<i64>(std::ceil(th - 0.5f)) - structures_.get(oldTreeStructure_).sink,
+        e.tree.anchor = i64vec3(static_cast<i64>(tp.x), static_cast<i64>(std::ceil(th - 0.5f)) - structures_.get(tree).sink,
                                 static_cast<i64>(tp.y));
         e.name = "Wurzelhöhle";
         break;
@@ -324,6 +329,7 @@ WorldGenerator::Probe WorldGenerator::probe(dvec3 pos) const {
     settleVillages(c.height, pos.x, pos.z, nullptr, &inVillage);
     p.inVillage = inVillage;
     const SurfaceInfo si = surfaceAt(pos.x, pos.z);
+    p.spot = spotLabelAt(pos.x, pos.z);
     if (si.ground & COL_WET) p.ground = "wallow";
     else if (si.ground & COL_MUD) p.ground = "mud";
     else if (si.ground & COL_COBBLE) p.ground = "cobbles";
@@ -350,6 +356,8 @@ WorldGenerator::Probe WorldGenerator::probe(dvec3 pos) const {
     if (const int l = caveLayerAt(pos); l >= 0) p.caveLayer = caveLayers_[l].label;
     if (const CaveForm* f = caveFormAt(pos)) p.caveForm = *f->label + (f->sky ? " mit " + f->sky->label : "");
     if (std::string mine = mineLabelAt(pos); !mine.empty()) p.caveForm = std::move(mine);
+    if (std::string grave = catacombLabelAt(pos); !grave.empty()) p.caveForm = std::move(grave);
+    if (std::string sea = seaCaveLabelAt(pos); !sea.empty()) p.caveForm = std::move(sea);
     if (std::string wonder = wonderLabelAt(pos); !wonder.empty()) p.caveForm = std::move(wonder);
     if (const CaveRoom* r = caveRoomAt(pos)) p.caveRoom = r->label;
     if (const Chasms::Zone* z = chasms_.zoneAt(pos)) p.chasm = z->label;

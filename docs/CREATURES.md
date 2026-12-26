@@ -67,6 +67,9 @@ Bewegung in `engine/physics/Locomotion.*` und `game/Movement.*`. Entscheidungen:
 | Rabenkrähe | Vogel (kinematisch, Warten 4–11 m hoch) | Wiese, Dorf, Waldrand, Ufer | schwarz mit bläulichem bis grünlichem Glanz, Jungkrähe matt braunschwarz, grauer Ästling mit rosa Rachen; Größe | am Boden suchen, krächzen, im Sommer Paare, im Winter Trupps mit gemeinsamem Schlafbaum; bedrängt Bussard, Kauz und Fuchs (Hassen), frisst Reste von Fängen, misstrauisch gegen den Spieler (Warnruf 40 m) | `caw`, `scold`, `flap` |
 | Kuckuck | Vogel (kinematisch, Warten 3–10 m hoch), Zugvogel | Auen, Ufer, Moor, Wiese mit Bäumen, Waldrand, lichter Wald; von weit her besiedelt | Männchen aschgrau mit fein gebänderter weißer Unterseite, gelbem Augenring und gelben Füßen; Weibchen mit bräunlicher Brust, manche rotbraun (hepatisch); Jungvogel graubraun gebändert mit weißem Nackenfleck, Nestling mit orangem Rachen | Mitte April bis August da (`presence`), Männchen rufen von Warten (morgens am meisten), am Boden und in Büschen nach Raupen suchen, auffliegen, nachts auf Warten schlafen; zieht nach Süden ab | `call`, `flap` |
 | Igel | Läufer (Physik) | Dorfgärten, Waldrand, Wiese, lichter Wald | Stacheln hell bis dunkel gebändert, Gesicht hell bis graubraun, Jungigel, Igelbaby mit wenigen weißen Stacheln; Größe | nachts schnüffelnd suchen, sich bei Gefahr einrollen (Räuber geben auf), tagsüber im Nest, Winterschlaf von November bis März, Junge folgen der Mutter | `snuffle`, `huff` |
+| Maulwurf | Läufer, gräbt unter der Erde (D-C40) | Wiese, Auen, Dorfgärten, Waldrand, lichter Wald | Männchen, Weibchen; samtig schwarzgrau, rosa Rüssel, riesige rosa Grabhände mit hellen Krallen, Stummelschwanz; Jungmaulwurf graubraun, Nestjunges nackt und rosa (bleibt im Nest); Hügel frisch dunkel und krümelig, alt grau, gesetzt und begrünt | meist unsichtbar: treibt Gänge durchs Revier (12 m) und wirft alle 1–2,6 m einen Hügel auf, der in Schüben wächst; bei 40 % der Schübe schauen Rüssel und Hände oben heraus; Schritte in 6 m Nähe lassen ihn still halten; Graben und Ruhen im Nest rund um die Uhr; Jungtiere wandern im Frühsommer oberirdisch ab (Beute für Fuchs, Bussard, Kauz, Storch, Reiher, Dachs) | – |
+| Gämse | Läufer (Physik), Rudel (D-C41) | Hochgebirge, Krummholz, Tundra, Firn, oberer Bergwald | Bock, Geiß; Sommerfell rot- bis gelbbraun mit dunklem Aalstrich und dunklen Läufen, Winterfell lang und schwarzbraun; Kopf weiß mit schwarzem Zügel, schwarze Krucken (Bock stärker gehakt); Jährling mit Spießen, Kitz hell graubraun ohne Hörner | Geißenrudel mit Kitzen und Jährlingen, Böcke allein, zur Brunft im November beim Rudel; äsen auf Rasenbändern, ruhen auf Felskanzeln (`lookout`); bei Gefahr scharfer Pfiff (Warnruf 150 m), dann Flucht bergauf ins steile Gelände (`uphill`); Beute für Wolf und Luchs | `whistle`, `step` |
+| Murmeltier | Läufer (Physik), Familie mit Bau (D-C42) | Tundra, Hochgebirge, Krummholz | Bär, Katze; grau- bis gelbbraun meliert, Bauch rostgelb, dunkler Scheitel, helle Schnauze, buschiger Schwanz mit dunkler Spitze; Jährling, Junges dunkelgrau | Familien an einem Bau zwischen Steinen; äsen morgens und abends, sonnen sich auf Steinen (`lookout`), einer macht oft Männchen; wer die Gefahr selbst bemerkt, pfeift gellend (200 m), die anderen sichern, dann alle in den Bau; nachts und von Oktober bis April (Winterschlaf) im Bau; Beute für Fuchs, Wolf, Luchs, Bussard | `whistle` |
 | Eichhörnchen | Kletterer (Physik + Stamm) | Wald, Taiga, Birkenwald, braucht Bäume | Männchen, Weibchen; Fell fuchsrot bis fast schwarz, Ohrpinsel von keinen bis lang, Größe | am Boden suchen und sitzend fressen, umherspringen, Stamm hinauf und hinab (kopfüber), schimpfen mit Schwanzzucken, in den Baum flüchten, im Kobel schlafen | `scold`, `scratch` |
 
 ### Altersstufen (D-C15)
@@ -307,6 +310,28 @@ Pflanzen, Stufen bis 1,2 m senkrecht (Totholz), an einem Stamm 2–5 m hinauf (`
 `school.drawDistance` begrenzt, wie weit die Tiere gezeichnet werden. `creature look wood_ant 0.4` zeigt eine Ameise, `… 2.5 home` den Haufen;
 der Tiertest nennt je Volk Haufen (Voxel- oder Requisite), Straßen (B = mit Stamm) und Verteilung, am Ende die heimgetragenen Lasten.
 
+**Maulwurf** (D-C40): Läufer mit dem Block `mole` und der Aktionsart `dig`; `actMole` übernimmt vor dem Läufercode alles unter der Erde
+(Komponente `Mole`). Die Hügel sind Requisiten (`prop` „molehill“, vier frische, drei alte mit `propOld`; `propSize` = Radius, Höhe) in
+`Mole::hills`, gezeichnet mit `moleHillScale(grown)`; Hügel gefangener Maulwürfe bleiben (`leftHills_`). Beim Ansiedeln legt `seedMoleHills`
+`mole.start` ältere Hügel entlang einiger Gänge vom Nest. `dig`: Gang mit `mole.dig` m/s auf grabbarem Boden (`moleSoil`: Materialgruppe
+`materials.moleSoil` unter Gras und Streu, nicht unter Wasser, Holz, Fels, Sand), am Rand des Reviers zurück; nach `mole.spacing` m ein neuer Hügel,
+der in Schüben (`burst`, Pause `pause`) um `growth` wächst; zeigt er sich (`show`), steht er aufgerichtet (`bodyPitch` 1) mit Rüssel und Händen
+über der Spitze, Pose `Dig` (`Motion::digging`). Schritte des Spielers näher als `mole.sense` m: still und unten, Stehenbleiben wird nach 5 s
+vergessen. Ruhen: durch alte Gänge (`mole.tunnel` m/s) ins Nest am Heimpunkt; Alarm unter der Erde: still. `wander` (für Jungtiere: `"to":
+"juvenile"`, neues Feld `maxAge`) bringt ihn hoch, danach läuft der normale Läufercode; jede andere Aktion gräbt ihn wieder ein (bei Flucht
+schnell). Babys bleiben im Nest. `creature look european_mole 3 hill` zeigt den Hügel, der gerade wächst (sonst den neuesten); der Tiertest zählt
+Schübe, sichtbare Schübe, fertige Hügel und Auftauchen.
+
+**Gämse** (D-C41): Läufer mit eigenem Körper `chamois` (Posen wie Reh, `poseDeer`), Rudel über `herds` (Geißen, Bock, Brunft), Winterfell über
+`appearance.winter`. Neu ist nur die Flucht bergauf: `"uphill": true` an einer Flucht-Aktion wählt von sieben Richtungen bis 1,5 rad neben „weg von der
+Gefahr“ die, deren Gelände in halber Fluchtweite am höchsten liegt (`terrainHeight`). Kommt die Gefahr von oben, weichen sie seitlich oder talwärts aus.
+Pfiff = Alarm-Aktion mit `warn` (D-C12), Ruhe auf Felskanzeln = `lookout` (D-C29). `jumpHeight` 2 m für Felsstufen.
+
+**Murmeltier** (D-C42): Läufer mit Körper `marmot` aus den Teilen der Maus (Posen `poseMouse`: Männchen beim Sichern), Bau als Heim-Ort
+`sett` zwischen Steinen. Warnrufe nach Art der Gämse und des Murmeltiers: Gepfiffen wird nur auf eigene Gefahr (`threat`), ein gehörter Pfiff
+hebt nur den Alarm und führt zum Sichern (`listen`/`watch`) – sonst schaukeln sich Rufer gegenseitig auf. Ausguckplätze (`findLookout`, auch
+Luchs) liegen auf Fels oder Boden, nicht mehr auf Büschen und Laub.
+
 **Storch und Lerche** (D-C36): Der Weißstorch ist ein Watvogel (`wade`), dessen Suchtiefe bei 0 m beginnt: Er sucht auf trockener Wiese wie im
 flachen Graben. `wade.nest: "top"` legt je Paar einen Horst auf den höchsten Punkt im Umkreis `nestRadius` (Wipfel, Dach, Turm; mindestens 6 m über
 dem Gelände, von oben gesucht, `findNestTop`); Nestlinge sitzen darin, der Horst selbst ist eine Requisite (`prop` „nest“) und wird einmal je Paar
@@ -416,7 +441,7 @@ nächste Tiere zuerst. `CreatureSystem::instances` liefert dieselben Daten als M
   Bedürfnisse, Tempo) und am Ende die Sekunden je Aktion, die ausgelösten Klänge, Schlammsuchen samt gefundener
   Suhlen und die Navigationsstatistik. Bilder über 5 ms nennt er einzeln (Zeitpunkt, neue Tiere, Heim-Suchen).
   `--exec "set weather.ice 0.3 10"` legt ab Sekunde 10 Eis von 0,3 m auf alles Wasser (fließendes: 0,1 m), wie es im Spiel das Wetter tut.
-* Im Spiel: `creature spawn <art> [n] [abstand] [baby|juvenile|adult]` (mit Abstand: so viele Meter vor der Kamera, für Nahaufnahmen), `creature look [art] [abstand] [home]` (mit `home` auf Bau, Burg, Storchenhorst oder Ameisenhaufen; `creature packs` / `creature pack [art] [meter]` für wandernde Rudel; Kamera auf
+* Im Spiel: `creature spawn <art> [n] [abstand] [baby|juvenile|adult]` (mit Abstand: so viele Meter vor der Kamera, für Nahaufnahmen), `creature look [art] [abstand] [home|hill]` (mit `home` auf Bau, Burg, Storchenhorst oder Ameisenhaufen, mit `hill` auf einen Maulwurfshügel; `creature packs` / `creature pack [art] [meter]` für wandernde Rudel; Kamera auf
   das nächste Tier; mit Abstand schwebt sie daneben, z. B. für Bilder kreisender Bussarde), `creature do <aktion> [art] [sekunden]` (Aktion erzwingen, Gefahr bricht ab;
   `wallow` setzt den Suhlbedarf auf 1), `set creatures.ignorePlayer 1` (Tiere übersehen den Spieler – für Bilder aus
   der Nähe), `creature clear`, `creature reload` (creatures.json neu), `creatures [filter]`

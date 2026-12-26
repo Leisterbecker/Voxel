@@ -935,6 +935,9 @@ VoxelModel bush(Ctx& c) {
     const auto lobes = scatterPuffs(rng, vec3(0, r * 0.5f, 0), vec3(r * 0.8f, r * 0.4f, r * 0.8f),
                                     vec2(r * 0.45f, r * 0.65f), 0.7f, -0.6f, 0.85f, rng.rangeInt(2, 5));
     for (const Puff& l : lobes) drawLobe(b, rng, l, l.center / r, 0.4f + 0.4f * l.center.y / r, tones, st);
+    if (c.params.contains("stem")) // tall shrubs show their stems (D-G44)
+        for (const Puff& l : lobes) b.capsule(vec3(l.center.x * 0.15f, -3.0f, l.center.z * 0.15f), l.center, 0.8f, 0.5f, c.mat("stem", "deadwood"), true);
+    const float berryShare = c.num("berryShare", 0.06f); // of the topmost leaves; large for shrubs in bloom
     const bool berries = rng.chance(c.num("berryChance", 0.35f));
     if (berries) {
         const MaterialId leafA = tones.main, leafB = tones.dark, leafC = tones.light;
@@ -944,7 +947,7 @@ VoxelModel bush(Ctx& c) {
                 for (int x = -ext; x < ext; ++x) {
                     const MaterialId m = b.get({x, y, z});
                     if ((m == leafA || m == leafB || m == leafC) && b.get({x, y + 1, z}) == AIR &&
-                        hashToFloat(hash3(x, y, z, seed)) < 0.06f)
+                        hashToFloat(hash3(x, y, z, seed)) < berryShare)
                         b.set({x, y, z}, berry);
                 }
     }
@@ -3187,6 +3190,18 @@ VoxelModel generate(const std::string& name, Rng& rng, const MaterialRegistry& m
             return fn(ctx);
         }
         if (const kit::GenFn fn = kit::caveGenerator(name)) { // traces in caves (CaveModels.cpp, D-H13)
+            kit::Ctx ctx{rng, mats, params, 0.1f / voxelSize};
+            return fn(ctx);
+        }
+        if (const kit::GenFn fn = kit::junglePlantGenerator(name)) { // plants of the wet tropics (JunglePlants.cpp, D-G43)
+            kit::Ctx ctx{rng, mats, params, 0.1f / voxelSize};
+            return fn(ctx);
+        }
+        if (const kit::GenFn fn = kit::wildPlantGenerator(name)) { // herbs, brambles, burrows of small spots (WildPlants.cpp, D-G44)
+            kit::Ctx ctx{rng, mats, params, 0.1f / voxelSize};
+            return fn(ctx);
+        }
+        if (const kit::GenFn fn = kit::subtropicPlantGenerator(name)) { // humid subtropics (SubtropicPlants.cpp, D-G46)
             kit::Ctx ctx{rng, mats, params, 0.1f / voxelSize};
             return fn(ctx);
         }

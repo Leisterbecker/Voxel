@@ -57,7 +57,15 @@ vec2 windPoint(ivec2 i) {
     int k = i.x + i.y * 12;
     return unpackHalf2x16(A.windPoints[k >> 2][k & 3]);
 }
-vec2 windMeanAt(vec2 xz) {
+// Wind turning around a tornado or waterspout (D-W43): same function as WindField::Vortex::at.
+vec2 twisterWind(vec2 xz) {
+    vec2 d = xz - (cameraWorldMeters().xz + A.twister.xz);
+    float r = max(length(d), 1e-3), reach = A.twisterWind.z;
+    if (r >= reach) return vec2(0.0);
+    float x = r / A.twisterWind.y, v = (x < 1.0 ? x : pow(x, -0.6)) * (1.0 - smoothstep(0.4 * reach, reach, r));
+    return (vec2(d.y, -d.x) * A.twisterWind.x - d * (0.35 * abs(A.twisterWind.x))) * (v / r);
+}
+vec2 windTerrainAt(vec2 xz) {
     vec2 region = A.windMean.xy;
     if (A.windGrid.z <= 0.0) return region;
     vec2 p = (xz - A.windGrid.xy) * A.windGrid.z;
@@ -68,6 +76,11 @@ vec2 windMeanAt(vec2 xz) {
     vec2 f = p - vec2(i);
     return mix(region, mix(mix(windPoint(i), windPoint(i + ivec2(1, 0)), f.x),
                            mix(windPoint(i + ivec2(0, 1)), windPoint(i + ivec2(1, 1)), f.x), f.y), w);
+}
+
+vec2 windMeanAt(vec2 xz) {
+    vec2 w = windTerrainAt(xz);
+    return A.twisterWind.x != 0.0 ? w + twisterWind(xz) : w;
 }
 
 // Wind velocity (m/s, horizontal) at a world point (m): the mean wind, gusts travelling with it, veering inside them.

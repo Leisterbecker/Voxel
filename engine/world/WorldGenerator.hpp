@@ -17,6 +17,8 @@
 #include "world/Hydrology.hpp"
 #include "world/Landscape.hpp"
 #include "world/Materials.hpp"
+#include "world/Catacombs.hpp"
+#include "world/SeaCaves.hpp"
 #include "world/Mines.hpp"
 #include "world/Wonders.hpp"
 #include "world/Noise.hpp"
@@ -55,6 +57,9 @@ struct SurfaceBiome {
     int grassMaxHeight = 4; // voxels
     // Ground features (D26): footpath and old-path networks (multipliers on the path width, 0 = none), mud share.
     float trails = 0.0f, oldPaths = 0.0f, mud = 0.0f;
+    std::string rootTree = "-"; // tree over a cave mouth between its roots, "" none, "-" the usual old oak (D-G43)
+    vec2 standMean{12.0f, 1e6f}; // climate biomes: annual mean (deg C) and height (m) where their stands count (D-G45)
+    float standAbove = -1e6f;
     int akin = -1;           // counts as this biome for places, villages, banks and caves ("akin", D-G42)
     bool canopy = false;     // forest-like (D-G8): borders to open biomes form forest edges
     float gameTrails = 0.0f; // width multiplier of animal trails to water (D-G7), default 1 where trails > 0
@@ -120,7 +125,7 @@ struct CaveFeature {
     enum class Type {
         Stalactite, Stalagmite, Column, Curtain, Straws, Terrace, Rubble, Crystals, Basalt, Mushrooms, Roots, Fern,
         Shelf, Flow, Vines, Cushion, Web, Glowworms, Bones, Skeleton, Tuft, Lantern, Vent, Geode, Pool,
-        Dune, Eggs, Comb, Beard, Lianas
+        Dune, Eggs, Comb, Beard, Lianas, Rose, Curl, Bubble, Ropes, Snag, Feather, Hoodoo
     } type;
     enum Surface : u8 { FLOOR = 0, CEILING = 1, WALL = 2 } surface = FLOOR;
     std::array<MaterialId, 3> materials{AIR, AIR, AIR}; // main, second colour, detail (depends on the type)
@@ -155,6 +160,30 @@ struct CaveRoom {
     std::vector<CaveFeature> features[2][3]; // [small, large grid][floor, ceiling, wall]
     std::vector<CaveFeature> centre;         // one of them in the middle of the room (chance each)
     vec2 density{0.7f, 1.25f};               // factor on all chances, one value per room
+};
+
+// Caves of the sea (D-H23, caves.json "seaCaves"), lengths in voxels.
+struct SeaCaveLook { // underwater biome of a hall and the passages to it
+    struct Find {
+        int structure;
+        float chance;
+        bool onShore;
+    };
+    CaveRoom room;
+    float weight = 1.0f, mouth = 0.0f; // as a room, as the way in
+    bool heat = false;                 // belongs to the lava belt
+    u8 kinds = 0;                      // bits of SeaCave::Kind
+    vec2 depth{0.0f}, temperature{0.0f}; // m below the sea, deg C of the sea at its surface
+    std::vector<Find> finds;
+};
+struct SeaCaveSettings {
+    i64 cell = 0; // 0 = none
+    float grotto = 0.0f, cliff = 0.0f, pit = 0.0f, dome = 0.0f, shrine = 0.0f, camp = 0.0f;
+    float coastRise = 0.0f, bedRise = 0.0f, heatNear = 0.0f; // heatNear in m
+    std::array<std::string, 4> labels;
+    HideoutSettings hideout; // D-H24
+    std::vector<SeaCaveLook> looks;
+    MaterialId block, blockDark, bronze, pearl, shell, rune, plank, cloth, lamp, ash, bone, iron;
 };
 
 // Depth layer of the underground (D-H2, caves.json "layers"): from `top` m below the surface down to the next layer.
@@ -268,6 +297,7 @@ struct Placement {
     int variant = 0;
     int rotation = 0;   // 90° steps around Y
     i64vec3 anchor{0};  // level-0 voxel coords
+    bool dry = false;   // in the desert: nothing green grows on it (D-G43)
     u8 moss = 0;        // 0..255 moss strength on bark/stone facing north (D-G6), from the site moisture
     std::array<u8, 3> hang{}; // 0..255 share of each kind of hanging growth (D-H12, worldgen.json "hanging")
 };
@@ -369,7 +399,7 @@ public:
         float water = 0;      // water surface (voxels): sea level or the river/lake surface, whichever is higher
         float river = 0;      // 0..1 river channel/bank influence
     };
-    SurfaceInfo surfaceAt(double x, double z) const;
+    SurfaceInfo surfaceAt(double x, double z, bool withSpots = true) const; // withSpots false: without the small spots (D-G44), for caves
 
     // Water as a medium for the renderer (D-R19, underwater.json -> media): light absorbed and scattered per meter.
     struct WaterMedium {
@@ -392,6 +422,7 @@ public:
         float temperature = 0, humidity = 0; // 0..1
         float river = 0;              // 0..1 river channel/bank influence
         std::string waterKind;        // "", "sea", "river", "lake"
+        std::string spot;             // small spot (D-G44): German label, "" = none
         std::string ground;           // "", "trail", "old path", "cobbles", "mud", "wallow"
         bool inVillage = false;
         double depth = 0;             // m below the surface at the queried height (negative above it)
@@ -456,6 +487,14 @@ public:
     // Placements anchored within `radiusVoxels` (horizontal) of `center`, from the columns of `level` (1 = trees, rocks
     // and places; 0 also has the small ground cover). Columns not in the cache are built without caching them, so a
     // wide search does not push out what the streaming needs.
+    // Small spots of the biomes (D-G44): what lies at a position (German label, "" = nothing) and around it.
+    struct SpotInfo {
+        std::string name, label;
+        dvec2 center; // voxels
+        float radius; // voxels
+    };
+    std::string spotLabelAt(double x, double z) const;
+    std::vector<SpotInfo> spotsNear(double x, double z, double radiusVoxels) const;
     std::vector<Placement> placementsNear(dvec3 center, double radiusVoxels, int level = 1) const;
     const StructureLibrary& structureLibrary() const { return structures_; }
     // Cave entrances (D-G1, D-H3) whose extent touches the square around `center`; pointers stay valid as long as the
@@ -525,7 +564,7 @@ public:
         int biome = 0;                             // climate biome (selectBiome)
         int surfaceBiome = 0;                      // biome used for the surface, incl. "shore"/"wetland" (D27)
     };
-    ClimateInfo climateAt(double x, double z) const;
+    ClimateInfo climateAt(double x, double z, bool withSpots = true) const;
     // Site conditions (D-G5): moisture, soil, aspect, drainage, distance to water. For vegetation rules, maps and
     // other systems (fauna, fog in hollows, sounds).
     SiteInfo siteAt(double x, double z) const;
@@ -572,6 +611,14 @@ public:
     // Mines behind the old adits (D-H15); label of the part of a mine at a position, empty outside.
     void minesNear(dvec3 center, double radius, std::vector<MineInfo>& out) const;
     std::string mineLabelAt(dvec3 p) const;
+    // Catacombs below chapel ruins (Catacombs.cpp, D-H21).
+    void catacombsNear(dvec3 center, double radius, std::vector<CatacombInfo>& out) const;
+    std::string catacombLabelAt(dvec3 p) const;
+    // Caves of the sea (SeaCaves.cpp, D-H23): behind blue holes, in cliffs and below the sea bed.
+    void seaCavesNear(dvec3 center, double radius, std::vector<SeaCaveInfo>& out) const;
+    std::string seaCaveLabelAt(dvec3 p) const;
+    std::vector<std::pair<std::string, std::string>> seaCaveKinds() const; // name, label; the order is that of SeaCave::Kind, then the smugglers
+    float catacombAir(const Catacomb& c, dvec3 p, const Catacomb::Part** part = nullptr) const; // > 0 inside
     float mineAir(const Mine& m, dvec3 p, const Mine::Part** part = nullptr) const; // voxels, > 0 inside the workings
     const std::vector<CaveLayer>& caveLayers() const { return caveLayers_; }
     const std::vector<UndergroundBiome>& undergroundBiomes() const { return underground_; }
@@ -665,6 +712,8 @@ private:
         float height = 0, radius = 0, blend = 0, grass = 1.0f;
         float relief = 0;     // voxels: small mounds on it
         bool natural = false; // uneven outline, slopes instead of a step (D-G36)
+        bool level = true;    // false: only the drift, the ground stays as it is
+        float drift = 0;      // voxels: sand blown up against the place, highest in its lee (D-G43)
     };
     // Point of interest: a single landmark (tower, rock arch) or a field of several members (erratics, rock needles,
     // D-G10). Every member reserves its own circle, so a field does not clear the forest it lies in.
@@ -687,6 +736,7 @@ private:
         double cellSize; // voxels
         float chance;
         std::vector<int> biomes;
+        float sandPad = 0;      // voxels: radius of the sand drift at a place without a pad (D-G43)
         std::vector<int> notIn; // never here, although a kindred biome is listed (D-G42)
         std::vector<int> rocks;     // only on these rocks (D-G33), empty = everywhere
         bool needsRock = false;
@@ -818,6 +868,8 @@ private:
         u8 foam[CHUNK_SIZE * CHUNK_SIZE];        // foam on the plunge pool * 255 (D-G13)
         u8 spring[CHUNK_SIZE * CHUNK_SIZE];      // karst spring pot and rim * 255 (D-G14)
         float minHeight, maxHeight, maxWater;
+        MaterialId spotMat[CHUNK_SIZE * CHUNK_SIZE]; // ground of a small spot (D-G44), AIR = the biome's
+        u8 spot[CHUNK_SIZE * CHUNK_SIZE];        // kind of the spot + 1, 0 = none
         std::vector<Placement> placements;
         std::vector<const CaveEntrance*> entrances;
         std::unique_ptr<WallColumn> wall;        // border wall in this column (D-G41)
@@ -961,6 +1013,86 @@ private:
     std::shared_ptr<const Column> column(int level, i64 cx, i64 cz) const;
     std::shared_ptr<Column> buildColumn(int level, i64 cx, i64 cz) const;
     void collectPlacements(Column& col, int level, i64 x0, i64 z0, i64 extent) const;
+
+    // ---- Small spots (D-G44, Spots.cpp, biomes.json "spots")
+    static constexpr MaterialId SPOT_ROCK = 0xFFFF; // ground "@rock": bare rock of the province
+    struct SpotKind {
+        std::string name, label;
+        int cell = 0;                    // grid: 0 small, 1 medium, 2 large cells
+        float chance = 0.0f;             // per cell of its grid
+        float groups = 0.0f;             // voxels: size of the districts where it is common or missing
+        u64 seed = 0;
+        vec2 radius{0.0f}, stretch{1.0f}; // voxels; long axis / short axis
+        float skew = 1.0f;               // > 1: mostly small ones, few large ones
+        float slope = 1.0f;              // steepest ground
+        vec2 rise{0.0f}, water{0.0f};    // voxels: mound (< 0 hollow); depth of a pool
+        MaterialId bed = AIR;            // of the pool, else as in small lakes
+        SiteRule site;
+        bool nearWater = false, shaped = false;
+        bool flora = true;               // the aquatic flora of small lakes grows in its pool
+        float grass = 1.0f, grassHeight = 1.0f, flowerDensity = 0.0f; // factors on the biome's grass
+        std::vector<MaterialId> flowers;
+        vec3 keep{1.0f};                 // share of the biome's own plants that stays, by layer role (floor, canopy, understory)
+        struct Ground {
+            MaterialId material = AIR;
+            float threshold = -1.0f, scale = 10.0f;
+            bool all = true;
+            vec2 range{0.0f, 1.0f};      // 0 middle .. 1 rim
+        };
+        std::vector<Ground> ground;
+        struct Plant {
+            int layer = -1, structure = 0;
+            float density = 0.0f;
+            vec2 range{0.0f, 1.0f};
+        };
+        std::vector<Plant> plants;
+        u32 layers = 0;                  // vegetation layers with own plants
+        struct Piece {
+            std::vector<int> structures;
+            float chance = 1.0f;
+            ivec2 count{1, 1};
+            vec2 distance{0.0f};         // in radii from the middle
+            float clear = 0.0f;          // voxels around it without plants
+            int maxLevel = 1;
+        };
+        std::vector<Piece> pieces;
+        std::vector<u8> biomes;          // allowed, by surface biome
+    };
+    struct SpotGrid {
+        double size = 140.0;             // voxels
+        float cover = 0.7f;              // share of the cells that may hold a spot
+        float density = 1.0f;            // factor on the chances of its kinds
+        double pieceReach = 0.0;
+        std::vector<std::vector<int>> kinds; // by surface biome
+    };
+    struct SpotCell {
+        int kind = -1;
+        dvec2 center{0.0};
+        vec2 along{1.0f, 0.0f};
+        float radius = 0.0f, squeeze = 1.0f, rise = 0.0f, level = 0.0f, depth = 0.0f;
+        u64 hash = 0;
+    };
+    struct SpotHit {
+        int kind = -1;
+        float t = 1.0f; // 0 middle .. 1 rim
+        u64 hash = 0;
+        float distance = 0.0f; // voxels to the middle
+    };
+    void loadSpots(const nlohmann::json& j, const std::function<int(const std::string&)>& biomeIndex);
+    const SpotCell& spotCell(int size, i64 cx, i64 cz) const; // valid until the next call
+    SpotCell makeSpot(int size, i64 cx, i64 cz) const;
+    // The spot at a position; shapes the ground and may add a pool. compose() itself knows no spots: places and caves are
+    // set into the land without them.
+    SpotHit applySpots(Composed& c, double x, double z, int level) const;
+    MaterialId spotGround(const SpotHit& hit, double x, double z, bool wet) const; // AIR = as around
+    float spotClear(const SpotHit& hit) const;
+    bool spotsUse(int layer, double x, double z) const; // may a spot here fill this vegetation layer?
+    void collectSpotPieces(Column& col, int level, i64 x0, i64 z0, i64 extent) const;
+    float settledGround(float ground, const Structure& s, double x, double z) const;
+    std::vector<SpotKind> spotKinds_;
+    std::array<SpotGrid, 3> spotCells_;
+    u64 spotGeneration_ = 0;
+    float spotFlowers_ = 1.0f; // factor on the flowers strewn evenly over a biome, so that the islands stand out
     const Village& village(i64 cellX, i64 cellZ) const;
     Village buildVillage(i64 cellX, i64 cellZ) const;
     void villagesNear(double x0, double z0, double x1, double z1, std::vector<const Village*>& out) const;
@@ -1053,6 +1185,7 @@ public:
         float radius = 0.0f;     // of the outline (it swings in and out by `blueHoles.lobes`)
         float rimDepth = 0.0f;   // bed below sea level at the mouth
         float floorDepth = 0.0f; // floor of the shaft below sea level (the debris mound rises from it)
+        bool karst = false;      // a karst hole on cooler coasts (D-U20), else a warm one (D-U18)
     };
     void blueHolesNear(dvec2 center, double radius, std::vector<BlueHole>& out) const;
 private:
@@ -1228,6 +1361,35 @@ private:
     const Mine& mineOf(i64 cellX, i64 cellZ) const;
     void minesNear(dvec3 lo, dvec3 hi, std::vector<const Mine*>& out) const;
     void drawMines(MaterialId* ws, int level, i64vec3 origin, const Column& col) const;
+    // Catacombs (Catacombs.cpp, D-H21), built the same way.
+    struct RockProbe {
+        std::vector<u8> what;     // 0 rock, 1 air, 2 liquid, 3 above the ground
+        std::vector<float> cover; // rock above (voxels)
+    };
+    void probeRock(const std::vector<dvec3>& pts, RockProbe& out) const;
+    void loadCatacombs(const nlohmann::json& j);
+    Catacomb buildCatacomb(i64 cellX, i64 cellZ) const;
+    const Catacomb& catacombOf(i64 cellX, i64 cellZ) const;
+    void catacombsNear(dvec3 lo, dvec3 hi, std::vector<const Catacomb*>& out) const;
+    void sampleCatacombs(int count, const double* x, const double* y, const double* z, CaveSample* out) const;
+    void drawCatacombs(MaterialId* ws, int level, i64vec3 origin) const;
+    // Caves of the sea (SeaCaves.cpp, D-H23), built the same way.
+    struct SeaCaveSite {
+        SeaCave cave;
+        BlueHole hole; // SeaCave::Kind::Hole: the one it belongs to
+    };
+    struct SeaCaveCell {
+        std::once_flag once;
+        std::vector<std::unique_ptr<SeaCaveSite>> sites;
+    };
+    struct SeaCaveBuilder;
+    void loadSeaCaves(const nlohmann::json& j);
+    void buildSeaCaves(i64 cx, i64 cz, std::vector<std::unique_ptr<SeaCaveSite>>& out) const;
+    void seaCavesNear(dvec3 lo, dvec3 hi, std::vector<const SeaCaveSite*>& out) const;
+    float seaCaveWall(const SeaCaveSite& s, double x, double z) const;
+    float seaCaveAir(const SeaCaveSite& s, vec3 p, const SeaCave::Part* const* parts, size_t n, const SeaCave::Part** at, float wall) const;
+    void sampleSeaCaves(int count, const double* x, const double* y, const double* z, CaveSample* out) const;
+    void drawSeaCaves(MaterialId* ws, int level, i64vec3 origin, const Column& col) const;
     void sampleRockCaves(int count, const double* x, const double* y, const double* z, const float* surfaceHeight,
                          const u8* surfaceBiome, CaveSample* out, const float* waterLevel = nullptr) const; // sampleCaves without the mines
     void roomPiecesNear(i64vec3 origin, int extent, std::vector<RoomPiece>& out) const;
@@ -1530,6 +1692,44 @@ private:
     std::vector<std::pair<dvec3, bool>> volcanoesNear(double x0, double z0, double x1, double z1) const; // summit or crater, maar?
     float landforms(double x, double z, float h, const Raw& r) const; // base terrain: volcanoes, drumlins
     float crags(double x, double z, float h, const RockRelief& rock, float waterDist) const; // added on dry ground
+    // Cold country (D-G45, ColdLand.cpp): valley glaciers with crevasses and moraines, patterned ground.
+    struct ValleyIce { float ice = 0.0f, moraine = 0.0f; bool debris = false; }; // voxels
+    struct Pattern { int biome = -1, edge = -1; float cell = 1.0f, width = 1.0f, depth = 0.0f; u64 salt = 0; }; // voxels; depth < 0 raises the border
+    struct ColdParams {
+        bool enabled = false;
+        float thickness = 0.0f, width = 2.0f, moraine = 0.0f; // voxels, half width as a multiple of the valley floor, voxels
+        vec2 warmest{2.5f, 7.0f}, rugged{0.4f, 0.6f};          // warmest month on the valley floor: full ice .. none; ruggedness
+        int tongue = -1, till = -1, crack = -1;                // biomes: ice, moraine, crevasse
+        float crackCell = 1.0f, crackShare = 1.0f;
+        std::vector<Pattern> patterns;
+    } cold_;
+    void loadColdLand(const nlohmann::json& j, const std::function<int(const std::string&)>& biomeIndex);
+    ValleyIce valleyIce(const Raw& r) const;
+    float crevasse(const Raw& r, double x, double z, bool tongue) const;
+    float polygonBorder(double x, double z, float cell, u64 salt) const;
+    void coldForms(const Raw& r, double x, double z, float slope, float& h, int& biome) const;
+    // Dune seas of hot deserts (D-G43, Dunes.cpp).
+    struct DuneParams {
+        bool enabled = false;
+        std::vector<u8> withers;      // materials (moss, ivy, grass) that do not grow on places in the desert
+        int biome = -1, stone = -1;   // sand and stone desert
+        vec2 drift{0.0f};             // least and most sand against a place in the dunes (voxels)
+        float fieldScale = 1.0f, threshold = 1.0f; // size (voxels) and noise level of the sand seas
+        float warmFrom = 14.0f, dryTo = 0.42f;     // annual mean (deg C), precipitation / aridity limit
+        float windAngle = 0.0f;
+        vec2 ridge{1.0f, 0.0f}, dune{1.0f, 0.0f}, ripple{1.0f, 0.0f}; // wave length, height (voxels)
+    } dunes_;
+    void loadDunes(const nlohmann::json& j, int sandBiome);
+    float duneSea(const Raw& r, double x, double z) const;
+    float duneHeight(double x, double z, float sea) const;
+    float sandDrift(int biome, i64 x, i64 z) const; // voxels of sand against a place there, 0 outside the desert
+    // Sand on dry ground: thins out towards streams and lakes (waterDist in voxels).
+    float dunesAt(const Raw& r, double x, double z, float waterDist) const {
+        const float sea = duneSea(r, x, z);
+        if (sea <= 0.0f) return 0.0f;
+        const float t = std::clamp((waterDist * voxelSize_ - 18.0f) / 80.0f, 0.0f, 1.0f); // (the distance ends at ~100 m)
+        return duneHeight(x, z, sea * t * t * (3.0f - 2.0f * t));
+    }
     float sinkholes(double x, double z, float amount) const;
     float rockCity(double x, double z, float amount) const;
     float vegetationFactor(const SurfaceBiome::Vegetation& v, double x, double z) const;
@@ -1671,13 +1871,13 @@ public:
     const StandType* standAt(double x, double z, int biome, float* age = nullptr) const;
 
 private:
-    static constexpr size_t MAX_STAND_SLOTS = 8;
+    static constexpr size_t MAX_STAND_SLOTS = 24;
     struct StandCell {
         u64 owner = 0, hash = 0;
         float age = 0.5f;
         u32 layers = 0;   // vegetation layers a stand here uses (bits), without micro-biomes
         float minNoise[MAX_STAND_SLOTS] = {}; // slots of a micro-biome: patch noise needed for it to grow here
-        i16 type[MAX_STAND_SLOTS] = {-1, -1, -1, -1, -1, -1, -1, -1}; // per slot (biome)
+        std::array<i16, MAX_STAND_SLOTS> type = [] { std::array<i16, MAX_STAND_SLOTS> a; a.fill(-1); return a; }(); // per slot (biome)
     };
     struct StandSlot {
         int biome;
@@ -1786,6 +1986,11 @@ private:
     MineSettings mines_;
     mutable std::mutex mineMutex_;
     mutable std::unordered_map<u64, std::unique_ptr<Mine>> mineCache_;
+    int catacombPoi_ = -1; // type of the chapels (D-H21)
+    CatacombSettings catacombs_;
+    mutable std::unordered_map<u64, std::unique_ptr<Catacomb>> catacombCache_; // mineMutex_
+    SeaCaveSettings seaCaves_; // D-H23
+    mutable std::unordered_map<u64, std::unique_ptr<SeaCaveCell>> seaCaveCells_; // mineMutex_
     mutable std::mutex shrineMutex_;
     mutable std::unordered_map<u64, std::unique_ptr<ShrineCell>> shrineCells_;                     // D-U9
     mutable std::mutex blueHoleMutex_;
