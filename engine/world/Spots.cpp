@@ -69,6 +69,7 @@ void WorldGenerator::loadSpots(const nlohmann::json& j, const std::function<int(
         if (k.contains("bed")) s.bed = k["bed"] == "@rock" ? SPOT_ROCK : mats_.id(k["bed"].get<std::string>());
         if (k.contains("site")) s.site.parse(k["site"]);
         s.nearWater = k.value("nearWater", false);
+        s.flora = k.value("flora", true);
         s.grass = k.value("grass", 1.0f);
         s.grassHeight = k.value("grassHeight", 1.0f);
         if (k.contains("flowers")) {

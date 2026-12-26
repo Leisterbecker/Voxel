@@ -57,6 +57,8 @@ struct SurfaceBiome {
     // Ground features (D26): footpath and old-path networks (multipliers on the path width, 0 = none), mud share.
     float trails = 0.0f, oldPaths = 0.0f, mud = 0.0f;
     std::string rootTree = "-"; // tree over a cave mouth between its roots, "" none, "-" the usual old oak (D-G43)
+    vec2 standMean{12.0f, 1e6f}; // climate biomes: annual mean (deg C) and height (m) where their stands count (D-G45)
+    float standAbove = -1e6f;
     int akin = -1;           // counts as this biome for places, villages, banks and caves ("akin", D-G42)
     bool canopy = false;     // forest-like (D-G8): borders to open biomes form forest edges
     float gameTrails = 0.0f; // width multiplier of animal trails to water (D-G7), default 1 where trails > 0
@@ -998,6 +1000,7 @@ private:
         MaterialId bed = AIR;            // of the pool, else as in small lakes
         SiteRule site;
         bool nearWater = false, shaped = false;
+        bool flora = true;               // the aquatic flora of small lakes grows in its pool
         float grass = 1.0f, grassHeight = 1.0f, flowerDensity = 0.0f; // factors on the biome's grass
         std::vector<MaterialId> flowers;
         vec3 keep{1.0f};                 // share of the biome's own plants that stays, by layer role (floor, canopy, understory)
@@ -1643,6 +1646,22 @@ private:
     std::vector<std::pair<dvec3, bool>> volcanoesNear(double x0, double z0, double x1, double z1) const; // summit or crater, maar?
     float landforms(double x, double z, float h, const Raw& r) const; // base terrain: volcanoes, drumlins
     float crags(double x, double z, float h, const RockRelief& rock, float waterDist) const; // added on dry ground
+    // Cold country (D-G45, ColdLand.cpp): valley glaciers with crevasses and moraines, patterned ground.
+    struct ValleyIce { float ice = 0.0f, moraine = 0.0f; bool debris = false; }; // voxels
+    struct Pattern { int biome = -1, edge = -1; float cell = 1.0f, width = 1.0f, depth = 0.0f; }; // voxels; depth < 0 raises the border
+    struct ColdParams {
+        bool enabled = false;
+        float thickness = 0.0f, width = 2.0f, moraine = 0.0f; // voxels, half width as a multiple of the valley floor, voxels
+        vec2 warmest{2.5f, 7.0f}, rugged{0.4f, 0.6f};          // warmest month on the valley floor: full ice .. none; ruggedness
+        int tongue = -1, till = -1, crack = -1;                // biomes: ice, moraine, crevasse
+        float crackCell = 1.0f, crackShare = 1.0f;
+        std::vector<Pattern> patterns;
+    } cold_;
+    void loadColdLand(const nlohmann::json& j, const std::function<int(const std::string&)>& biomeIndex);
+    ValleyIce valleyIce(const Raw& r) const;
+    float crevasse(const Raw& r, double x, double z, bool tongue) const;
+    float polygonBorder(double x, double z, float cell, u64 salt) const;
+    void coldForms(const Raw& r, double x, double z, float slope, float& h, int& biome) const;
     // Dune seas of hot deserts (D-G43, Dunes.cpp).
     struct DuneParams {
         bool enabled = false;
@@ -1806,13 +1825,13 @@ public:
     const StandType* standAt(double x, double z, int biome, float* age = nullptr) const;
 
 private:
-    static constexpr size_t MAX_STAND_SLOTS = 8;
+    static constexpr size_t MAX_STAND_SLOTS = 12;
     struct StandCell {
         u64 owner = 0, hash = 0;
         float age = 0.5f;
         u32 layers = 0;   // vegetation layers a stand here uses (bits), without micro-biomes
         float minNoise[MAX_STAND_SLOTS] = {}; // slots of a micro-biome: patch noise needed for it to grow here
-        i16 type[MAX_STAND_SLOTS] = {-1, -1, -1, -1, -1, -1, -1, -1}; // per slot (biome)
+        i16 type[MAX_STAND_SLOTS] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}; // per slot (biome)
     };
     struct StandSlot {
         int biome;

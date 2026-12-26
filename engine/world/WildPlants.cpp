@@ -136,6 +136,23 @@ VoxelModel beaverStump(Ctx& c) {
     return b.build();
 }
 
+// Glacier table: a slab of rock that has shaded the ice below it and now stands on a pedestal of it.
+VoxelModel glacierTable(Ctx& c) {
+    Rng& rng = c.rng;
+    const Masonry ms = masonry(c);
+    const MaterialId ice = c.mat("ice", "ice"), blue = c.mat("iceDeep", "ice_deep");
+    const float r = c.lenRange("radius", 9.0f, 17.0f), h = r * rng.range(0.55f, 1.0f), foot = r * rng.range(0.3f, 0.45f);
+    const int ext = static_cast<int>(r * 1.5f) + 5;
+    ModelBuilder b({-ext, -6, -ext}, {ext, static_cast<int>(h + r) + 8, ext}, c.scale);
+    const vec2 lean(rng.range(-0.15f, 0.15f), rng.range(-0.15f, 0.15f));
+    for (float y = -5.0f; y <= h + 1.0f; y += 0.5f) {
+        const float t = std::clamp(y / h, 0.0f, 1.0f), q = foot * (1.0f + 0.7f * (1.0f - t) * (1.0f - t) + 0.35f * t * t);
+        b.blob(vec3(lean.x * y, y, lean.y * y), vec3(q, 0.9f, q), t < 0.35f ? blue : ice, 0.12f, 0.3f, 7, true);
+    }
+    slab(b, vec3(lean.x * h, h + r * 0.2f, lean.y * h), vec3(r, r * 0.24f, r * rng.range(0.65f, 0.9f)), rng.range(0.0f, PI), rng.range(-0.14f, 0.14f), rng.range(-0.14f, 0.14f), ms, rng.next());
+    return b.build();
+}
+
 // Mouth of a burrow: a low heap of dug-out earth with a dark hole in its side and a fan of loose soil before it.
 VoxelModel burrow(Ctx& c) {
     Rng& rng = c.rng;
@@ -161,7 +178,7 @@ VoxelModel burrow(Ctx& c) {
 
 GenFn wildPlantGenerator(const std::string& name) {
     static const std::unordered_map<std::string, GenFn> r = {{"herb_stalks", herbStalks}, {"bramble", bramble}, {"burrow", burrow},
-                                                             {"iris", irisClump}, {"beaver_stump", beaverStump}};
+                                                             {"iris", irisClump}, {"beaver_stump", beaverStump}, {"glacier_table", glacierTable}};
     const auto it = r.find(name);
     return it == r.end() ? nullptr : it->second;
 }

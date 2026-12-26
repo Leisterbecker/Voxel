@@ -1056,3 +1056,23 @@ Daten in `worldgen.json` → `shrines`):
 - Kosten: Generierung + 4 % am Start, + 2 % in der Savanne. Ohne Planetenkarte und ohne den Block `spots` bitgleich zu vorher.
 - `inspect` nennt die Kleinstelle; Suche und Zählung mit `tools/outview.cpp` (Befehle `k`, `c`), Szene `scenes/spots.json`.
 - Neue Biome bekommen von Anfang an eigene Kleinstellen (mindestens fünf Arten, darunter eine seltene).
+
+## D-G45 – Norden und Hochgebirge
+- **Anlass** (Auswahl des Nutzers): Taiga, Tundra und Gebirge waren dünn ausgebaut; über der Baumgrenze folgte überall dieselbe Tundra, darüber Firn.
+- **Kalte Zonen** (`planet.biomes.zones`, wie D-G42): Nordische Taiga (Jahresmittel um 0 °C und darunter), Bergwald und Alm in hohen Gebirgen, Fels- und
+  Schuttflur über den Almen und im kargen hohen Norden. Die Tundra bleibt für das kalte Flachland.
+- **Talgletscher** (`engine/world/ColdLand.cpp`, `worldgen.json` → `coldLand.glaciers`): In rauen Hochgebirgen füllt Eis die Täler, solange der wärmste
+  Monat im Talboden kühl genug ist. Eine Funktion der Geländeabfrage allein (`valleyIce`), deshalb stimmen Gelände, Biom und Fernsicht überein. Gewölbter
+  Rücken, steile Zunge, Seitenmoränen, Schuttbänder, wo zwei Ströme zusammengeflossen sind. Spalten quer zum Fluss in Feldern, 4 bis 17 m tief.
+- **Frostmuster** (`coldLand.patterns`): Eiskeilpolygone mit nassen Rinnen, Steinringe; nur auf ebenem Boden, als eigene Randbiome.
+- **Neue Biome**: Nordische Taiga (Brandfläche, Muskeg, Flechtenheide), Bergwald (Lawinenbahn, Lärchenwiese), Alm (Alpenrosenheide, Blockhalde, Quellflur,
+  Blumenalm), Fels- und Schuttflur (Polsterflur, Blockmeer), Gletscherzunge, Moräne; dazu Mikrobiome für Tundra, Firn und Berge.
+- **Bestände** `north_*` und `alpine_*` aus Lärche, Zirbe, Fichte, Kiefer, Moorbirke. `standMean` und `standAbove` am Biom sagen, in welchem Klima und ab
+  welcher Höhe seine Bestände zählen. Lärchen werden im Herbst golden und stehen im Winter kahl.
+- **Neun Landschaftsräume**, u. a. Eisschild, Nunatakland, Tümpeltundra, Fjell, Rote Tundra, Lärchenland, Brandland, Muskegland.
+- **26 eigene Kleinstellen** (D-G44): Rentierflechten, Moltebeeren, betrunkener Wald, Tautümpel, Zirben- und Lärchengruppen, Enzianwiese, Lägerflur,
+  Edelweiß, Schmelzrand, Lawinenrest, Kristallkluft (selten), Gletschertisch, Gletschermühle, Schuttkegel, erste Pioniere, Pingo, Vogelhügel …; viele
+  vorhandene Arten gelten auch hier. In Eis- und Felstümpeln wächst keine Wasserflora (`flora: false`).
+- Über Höhleneingängen in Tundra, Firn und Krummholz steht keine alte Eiche mehr (`rootTree`).
+- Welt um den Start (ohne Kleinstellen) und Welt ohne Planetenkarte bitgleich. Szene `scenes/north.json`.
+- Offen: Tiere des Nordens (Kreaturen), Gletscherbäche mit eigener Farbe, Kalben ins Meer.

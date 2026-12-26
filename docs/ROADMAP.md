@@ -298,7 +298,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - **Feste Vorgabe des Nutzers: in jedem Biom mehr Abwechslung** – mehr Details, Variationen und Abweichungen, viele kleine Stellen mit eigenem Charakter in
     jedem Biom, nicht nur neue große Biome. Gilt auch für alle künftigen Biome.
     - [x] Kleinstellen: 166 Arten kleiner Flecken für alle Biome (D-G44)
-    - [ ] Norden und Hochgebirge ausbauen, mit eigenen Kleinstellen (Zwischenstand im Branch `worldgen-norden`)
+    - [x] Norden und Hochgebirge: Talgletscher, Almen, Bergwald, Nordische Taiga, Frostmuster, eigene Kleinstellen (D-G45)
     - [ ] Feuchte Subtropen, Küstenregenwald
     - [ ] Ströme, Deltas, Mangroven, Salzwiesen, Moore, Auen, Ufer
     - [ ] Badlands, Mesa, Kältewüste, Vulkanland

@@ -540,6 +540,8 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         s.special = b.value("special", std::string());
         s.canopy = b.value("canopy", false);
         s.rootTree = b.value("rootTree", s.rootTree);
+        s.standMean = readRange(b, "standMean", s.standMean);
+        s.standAbove = b.value("standAbove", s.standAbove);
         s.mapColor = b.contains("mapColor") ? hexToSrgb(b["mapColor"].get<std::string>())
                                             : linearToSrgb(mats_.get(s.surface).color);
         return s;
@@ -631,6 +633,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         subalpineBand_ = pb.value("subalpineBand", subalpineBand_);
         for (const auto& n : pb.value("keepAlpine", nlohmann::json::array())) keepAlpine_.push_back(biomeIndex(n.get<std::string>()));
         if (pb.contains("zones")) loadClimateZones(pb["zones"], biomeIndex);
+        if (wg.contains("coldLand")) loadColdLand(wg["coldLand"], biomeIndex);
         if (wg.contains("dunes")) loadDunes(wg["dunes"], biomeIndex(wg["dunes"].at("biome").get<std::string>()));
         log::info("Climate at the start: {:.1f} C, +-{:.1f} C, {:.0f} mm/a; tree line {:.0f} m, snow line {:.0f} m", sc.tempMean,
                   sc.tempAmp, sc.precip, sc.elevation + (sc.tempMean + sc.tempAmp - treelineWarm_) / planet_->lapseRate(),
@@ -1042,6 +1045,8 @@ int WorldGenerator::climateBiome(int biome, const Raw& r, float hReal, float jit
     const float t = r.tSea - lapseVox_ * std::max(hReal, 0.0f) + jitter / 0.03f * climBorder_;
     // Rocky local peaks (relative windows "mountains"/"snow", D-G19) stay rock above the tree line.
     const bool rocky = std::find(keepAlpine_.begin(), keepAlpine_.end(), biome) != keepAlpine_.end();
+    if (cold_.enabled) // glaciers and moraines in the valleys below the firn (D-G45)
+        if (const ValleyIce v = valleyIce(r); v.ice > 3.0f / voxelSize_ || v.moraine > 1.0f / voxelSize_) return v.debris ? cold_.till : cold_.tongue;
     if (nivalBiome_ >= 0 && t + r.tAmp < snowWarm_) return nivalBiome_;    // even summer below ~1 C: firn and ice
     // Transition: snow fields that survive the summer in patches (hollows, shade), rarer the warmer it gets.
     if (nivalBiome_ >= 0 && snowPatchBand_ > 0.0f) {
@@ -1049,7 +1054,7 @@ int WorldGenerator::climateBiome(int biome, const Raw& r, float hReal, float jit
         const float hollow = std::clamp(0.5f - 0.6f * r.hills + 0.15f * r.detail, 0.0f, 1.0f); // hollows keep snow longest
         if (f < 1.0f && hollow > 0.3f + 0.7f * f) return nivalBiome_;
     }
-    if (alpineBiome_ >= 0 && t + r.tAmp < treelineWarm_) return rocky ? biome : alpineBiome_; // warmest month < ~10 C
+    if (alpineBiome_ >= 0 && t + r.tAmp < treelineWarm_) return rocky ? biome : zoneSwap(alpineBiome_, r, hReal, jitter); // warmest month < ~10 C
     // Just below the tree line: krummholz belt (mountain pines, stunted spruces) instead of closed forest.
     if (subalpineBiome_ >= 0 && !rocky && t + r.tAmp < treelineWarm_ + subalpineBand_) return subalpineBiome_;
     if (dunes_.enabled && duneSea(r, r.x, r.z) > 0.12f) return dunes_.biome; // sand sea (D-G43)
@@ -1382,6 +1387,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
             c.biome = special(floodplainBiome_); // riparian woods and wet meadows (D-G28)
         } else {
             c.biome = patchBiome(c.biome, x, z, r.land, glm::length(hs.gradient));
+            if (water <= -1e29f && river <= 0.05f) coldForms(r, x, z, glm::length(hs.gradient), h, c.biome); // D-G45
         }
         // Dunes behind the beach (D-G34).
         if (dunesBiome_ >= 0 && coast_.enabled && water <= -1e29f && r.rock.dunes > 0.0f && r.coast > -3.0f && h > seaLevel_ + 0.6f / voxelSize_ &&
@@ -2728,7 +2734,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                     }
                 }
                 // Water: candidates the biome's own species (reeds) leave free go to the aquatic flora (D-U4).
-                if (chosen < 0 && depthHere > 0.05f) chosen = chooseAquatic(static_cast<int>(li), c, x, z, depthHere / voxelSize_, rng.uniform());
+                if (chosen < 0 && depthHere > 0.05f && !(spot && !spot->flora)) chosen = chooseAquatic(static_cast<int>(li), c, x, z, depthHere / voxelSize_, rng.uniform());
                 if (chosen < 0) continue;
                 // Avoid steep slopes (per structure: fallen logs need almost flat ground).
                 const Structure& s = structures_.get(chosen);

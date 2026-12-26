@@ -40,6 +40,11 @@
         { "name": "mediterranean_rock", "mean": [12.5, 21, 1.5], "coldest": [3, 14, 2.5], "warmest": [19, 99, 2], "humidity": [0.95, 1.7, 0.3], "scale": 900, "swaps": { "badlands": "garrigue" } },
         { "name": "mediterranean", "mean": [12.5, 21, 1.5], "coldest": [3, 14, 2.5], "warmest": [19, 99, 2], "humidity": [0.6, 1.7, 0.15], "scale": 1800, "swaps": { "mountains": "garrigue", "snow": "garrigue", "meadow": "garrigue", "forest": "macchia_wood", "birch_forest": "macchia_wood", "taiga": "macchia_wood", "shore": "olive_shore", "floodplain": "olive_shore", "wetland": "olive_shore" } },
         { "name": "steppe", "mean": [-4, 99, 2], "humidity": [-1, 0.95, 0.15], "scale": 1800, "swaps": { "meadow": "steppe", "forest": "steppe", "birch_forest": "steppe" } },
+        { "name": "alpine_scree", "aboveSea": [1000, 99999, 150], "warmest": [-99, 6.3, 1], "scale": 350, "swaps": { "tundra": "alpine_scree" } },
+        { "name": "alpine_meadow", "aboveSea": [1000, 99999, 150], "warmest": [6.3, 14, 1], "scale": 350, "swaps": { "tundra": "alpine_meadow" } },
+        { "name": "polar_barrens", "warmest": [-99, 3.2, 1], "scale": 900, "swaps": { "tundra": "alpine_scree" } },
+        { "name": "mountain_forest", "aboveSea": [900, 99999, 150], "warmest": [9, 15.5, 1], "mean": [-4, 9, 1.5], "scale": 500, "swaps": { "taiga": "mountain_forest", "forest": "mountain_forest", "birch_forest": "mountain_forest", "meadow": "alpine_meadow" } },
+        { "name": "cold_taiga", "mean": [-60, 0.5, 1.5], "scale": 1500, "swaps": { "taiga": "cold_taiga", "forest": "cold_taiga", "birch_forest": "cold_taiga", "meadow": "cold_taiga" } },
         { "name": "hot_peaks", "mean": [14, 99, 1], "swaps": { "snow": "mountains" } }
       ]
     },
@@ -380,6 +385,14 @@
     "islets": { "share": 0.13, "scale": 900, "height": 42 },
     "headlandScale": 2400, "stackCell": 85, "stackChance": 0.3, "duneHeight": [3, 11]
   },
+  "coldLand": {
+    "//": "Kaltes Land (D-G45). glaciers: Talgletscher in rauen Hochgebirgen (ruggedness ohne..volle Dicke), wo der waermste Monat im Talboden unter warmest liegt [volles Eis, keins]; thickness und moraine in m, width = halbe Breite als Vielfaches des Talbodens; Spalten in Feldern (crevasseShare der Flaeche, eine je crevasseCell m). patterns: Muster im Frostboden, cell = Groesse der Vielecke m, width/depth der Raender m (depth < 0 = Wall), edge = Biom des Rands.",
+    "glaciers": { "thickness": 78, "width": 2.1, "warmest": [3.0, 8.0], "ruggedness": [0.42, 0.62], "moraine": 9, "biome": "glacier_tongue", "moraineBiome": "moraine", "crevasseBiome": "glacier_crevasse", "crevasseCell": 26, "crevasseShare": 0.35 },
+    "patterns": [
+      { "biome": "polygon_tundra", "edge": "polygon_trough", "cell": 17, "width": 1.5, "depth": 0.38 },
+      { "biome": "stone_rings", "edge": "stone_ring", "cell": 3.4, "width": 0.55, "depth": -0.14 }
+    ]
+  },
   "dunes": {
     "//": "Duenenmeere heisser Wuesten (D-G43): share = Anteil der trockenen Gegend unter Sand, fieldKm = Groesse der Sandfelder, mean = ab diesem Jahresmittel (Grad), humidity = bis zu diesem Verhaeltnis Niederschlag / Trockengrenze; ridge, dune, ripple = [Wellenlaenge, Hoehe] m der grossen Ruecken, Duenen und Windrippel; windDeg = Richtung, in die der Wind weht; drift = Verwehung an Bauwerken von..bis m (Steinwueste gut die Haelfte)",
     "biome": "desert_sand", "stone": "desert_stone", "drift": [0.8, 2.6], "share": 0.55, "fieldKm": 26, "mean": 14, "humidity": 0.42, "windDeg": 25, "ridge": [820, 34], "dune": [150, 17], "ripple": [2.2, 0.1]
@@ -433,7 +446,7 @@
       "clear": [4, 0.6, 0.1], "apron": [{ "structure": "stones_small", "count": [4, 9], "distance": [0.2, 6] }, { "structure": "rock", "count": [0, 3], "distance": [1, 8] }], "cellSize": 520, "planetChance": 0.1, "chance": 0.45, "biomes": ["meadow", "birch_forest", "taiga"], "minHeight": 1.5, "maxHeight": 60, "reserve": 4 },
     { "structure": "ruins", "sandPad": 7,
       "clear": [3, 0.6, 0.15], "apron": [{ "structure": "rubble_heap", "count": [4, 8], "distance": [0.2, 4] }, { "structure": "stones_small", "count": [6, 14], "distance": [0.2, 6] }], "cellSize": 400, "planetChance": 0.2, "chance": 0.5, "biomes": ["badlands", "meadow"], "minHeight": 1.0, "maxHeight": 80, "reserve": 6 },
-    { "structure": "oak_ancient", "notIn": ["savanna", "savanna_woodland", "palm_grove", "garrigue", "macchia_wood", "rainforest", "cloud_forest"], "cellSize": 300, "chance": 0.35, "biomes": ["meadow", "wood_pasture"], "minHeight": 2.0, "maxHeight": 70, "reserve": 8 },
+    { "structure": "oak_ancient", "notIn": ["alpine_meadow", "savanna", "savanna_woodland", "palm_grove", "garrigue", "macchia_wood", "rainforest", "cloud_forest"], "cellSize": 300, "chance": 0.35, "biomes": ["meadow", "wood_pasture"], "minHeight": 2.0, "maxHeight": 70, "reserve": 8 },
     { "structure": "fairy_ring", "notIn": ["savanna", "savanna_woodland", "palm_grove", "garrigue", "macchia_wood", "rainforest", "cloud_forest"], "cellSize": 220, "chance": 0.3, "biomes": ["forest", "birch_forest", "beech_hall"], "minHeight": 1.5, "maxHeight": 70, "reserve": 3, "maxLevel": 2 },
     {"//": "Großformen (D-G10): Findlingsfelder, einzelne Riesenfindlinge, Felsbögen, Felsnadeln, Hoodoo-Gruppen",
      "kind": "erratic_field", "notIn": ["savanna", "savanna_woodland", "palm_grove", "garrigue", "macchia_wood", "rainforest", "cloud_forest"], "label": "Findlingsfeld", "structures": ["erratic", "erratic", "erratic", "boulder"], "cellSize": 700, "chance": 0.5,
@@ -451,7 +464,7 @@
     {"kind": "hoodoos", "notIn": ["desert_sand"], "label": "Hoodoos", "structures": ["hoodoo"], "cellSize": 600, "chance": 0.6, "count": [4, 12], "spread": 60, "groups": 0,
      "biomes": ["badlands", "mesa_peaks"], "minHeight": 2, "reserve": 1, "footprint": true},
     {"//": "Handgemachte Bausteine (D-G15): Orte von Menschen im Wald; pad = eingeebneter Platz (m), face = Vorderseite",
-     "kind": "hunting_stand", "notIn": ["savanna", "savanna_woodland", "palm_grove", "garrigue", "macchia_wood", "rainforest", "cloud_forest"], "label": "Hochsitz", "structure": "hunting_stand", "cellSize": 200, "chance": 0.55,
+     "kind": "hunting_stand", "notIn": ["alpine_meadow", "savanna", "savanna_woodland", "palm_grove", "garrigue", "macchia_wood", "rainforest", "cloud_forest"], "label": "Hochsitz", "structure": "hunting_stand", "cellSize": 200, "chance": 0.55,
      "biomes": ["meadow", "forest", "birch_forest", "taiga", "wood_pasture"], "slope": [-1, 0.2], "site": {"edge": [0.3, 1], "inside": 1, "outside": 0.03},
      "face": "open", "footprint": true, "minHeight": 1.5, "maxHeight": 80, "reserve": 2},
     {"kind": "charcoal_site", "notIn": ["savanna", "savanna_woodland", "palm_grove", "rainforest", "cloud_forest"], "label": "Köhlerplatz", "structure": "charcoal_site",
@@ -463,7 +476,7 @@
      "biomes": ["forest", "birch_forest", "taiga", "beech_hall", "wood_pasture", "meadow"], "slope": [-1, 0.16],
      "site": {"waterDist": [0, 70, 25], "inside": 1, "outside": 0.15},
      "pad": 8, "padBlend": 6, "padGrass": 0.7, "face": "downhill", "minHeight": 1.5, "maxHeight": 70, "reserve": 3},
-    {"kind": "farmstead", "notIn": ["savanna", "savanna_woodland", "palm_grove", "rainforest", "cloud_forest"], "label": "Verlassener Hof", "structure": "farmstead",
+    {"kind": "farmstead", "notIn": ["alpine_meadow", "savanna", "savanna_woodland", "palm_grove", "rainforest", "cloud_forest"], "label": "Verlassener Hof", "structure": "farmstead",
       "padRelief": 0.35, "clear": [3, 0.7, 0.2], "path": 100, "apron": [{ "structure": "rubble_heap", "count": [3, 6], "distance": [0.2, 3] }, { "structure": "stones_small", "count": [10, 18], "distance": [0.2, 7] }, { "structure": "rock", "count": [2, 5], "distance": [1, 9] }], "cellSize": 900, "chance": 0.6,
      "biomes": ["meadow", "wood_pasture"], "slope": [-1, 0.1], "site": {"moisture": [0.25, 0.7], "inside": 1, "outside": 0.2},
      "pad": 15, "padBlend": 10, "padGrass": 1.2, "face": "downhill", "minHeight": 2, "maxHeight": 60, "reserve": 4},
@@ -479,7 +492,7 @@
       "padRelief": 0.4, "clear": [3.5, 0.7, 0.2], "path": 90, "apron": [{ "structure": "rubble_heap", "count": [4, 8], "distance": [0.2, 3] }, { "structure": "stones_small", "count": [10, 18], "distance": [0.2, 6] }, { "structure": "rock", "count": [2, 5], "distance": [1, 9] }], "planetOnly": true, "cellSize": 2300, "chance": 0.38, "seek": { "what": "flat", "radius": 90, "gap": 16 }, "slope": [-1, 0.18], "pad": 14, "padBlend": 9, "padGrass": 0.9, "face": "downhill", "apart": 25, "biomes": ["meadow", "forest", "birch_forest", "taiga", "wood_pasture"], "minHeight": 1.5, "reserve": 2 },
     { "kind": "mill_ruin", "notIn": ["savanna", "savanna_woodland", "palm_grove", "rainforest", "cloud_forest"], "label": "Verfallene Mühle", "structure": "mill_ruin",
       "padRelief": 0.35, "clear": [3, 0.7, 0.2], "path": 90, "apron": [{ "structure": "rubble_heap", "count": [3, 6], "distance": [0.2, 3] }, { "structure": "stones_small", "count": [8, 14], "distance": [0.2, 6] }, { "structure": "rock", "count": [2, 5], "distance": [1, 8] }], "planetOnly": true, "cellSize": 1700, "chance": 0.85, "seek": { "what": "stream", "radius": 420, "gap": 14 }, "slope": [-1, 0.32], "pad": 8.5, "padBlend": 4.5, "padGrass": 0.9, "face": "sought", "apart": 20, "biomes": ["meadow", "forest", "birch_forest", "taiga", "wood_pasture", "floodplain"], "reserve": 2 },
-    { "kind": "deserted_village", "notIn": ["savanna", "savanna_woodland", "palm_grove", "rainforest", "cloud_forest"], "label": "Wüstung", "structure": "village_house", "planetOnly": true, "cellSize": 3300, "chance": 0.55, "count": [7, 11], "spread": 62, "seek": { "what": "flat", "radius": 380, "gap": 34 }, "lane": { "spacing": 13, "setback": 6.5, "center": "village_well" },
+    { "kind": "deserted_village", "notIn": ["alpine_meadow", "savanna", "savanna_woodland", "palm_grove", "rainforest", "cloud_forest"], "label": "Wüstung", "structure": "village_house", "planetOnly": true, "cellSize": 3300, "chance": 0.55, "count": [7, 11], "spread": 62, "seek": { "what": "flat", "radius": 380, "gap": 34 }, "lane": { "spacing": 13, "setback": 6.5, "center": "village_well" },
       "padRelief": 0.35, "clear": [2.5, 0.6, 0.2], "path": 110, "apron": [{ "structure": "rubble_heap", "count": [9, 16], "distance": [0.2, 3] }, { "structure": "stones_small", "count": [16, 28], "distance": [0.2, 7] }, { "structure": "rock", "count": [3, 7], "distance": [1, 9] }],
       "slope": [-1, 0.2], "pad": 4.6, "padBlend": 4.5, "padGrass": 0.8, "apart": 40, "biomes": ["meadow", "wood_pasture", "birch_forest", "forest"], "minHeight": 1.5, "reserve": 2 },
     { "kind": "barrow_field",
@@ -500,7 +513,7 @@
       "clear": [2.5, 0.5, 0.2], "apron": [{ "structure": "stones_small", "count": [14, 30], "distance": [0.2, 7] }], "biomes": ["badlands"], "reserve": 1 },
     { "kind": "petrified_forest", "label": "Versteinerter Wald", "structures": ["petrified_log", "petrified_log", "petrified_log", "petrified_stump", "petrified_stump"], "rocks": ["bunter", "quader"], "planetOnly": true, "cellSize": 2600, "chance": 0.45, "count": [8, 16], "spread": 48, "groups": 3, "slope": [-1, 0.3], "footprint": true, "apart": 40,
       "clear": [2.5, 0.5, 0.2], "apron": [{ "structure": "stones_small", "count": [10, 22], "distance": [0.2, 7] }, { "structure": "rock", "count": [2, 5], "distance": [1, 8] }], "biomes": ["meadow", "forest", "birch_forest", "taiga", "wood_pasture"], "reserve": 1 },
-    { "kind": "lightning_oak", "notIn": ["savanna", "savanna_woodland", "palm_grove", "garrigue", "macchia_wood", "rainforest", "cloud_forest"], "label": "Blitzeiche", "structure": "lightning_oak", "planetOnly": true, "cellSize": 1400, "chance": 0.4, "seek": { "what": "summit", "radius": 130 }, "slope": [-1, 0.45], "footprint": true, "apart": 25,
+    { "kind": "lightning_oak", "notIn": ["alpine_meadow", "savanna", "savanna_woodland", "palm_grove", "garrigue", "macchia_wood", "rainforest", "cloud_forest"], "label": "Blitzeiche", "structure": "lightning_oak", "planetOnly": true, "cellSize": 1400, "chance": 0.4, "seek": { "what": "summit", "radius": 130 }, "slope": [-1, 0.45], "footprint": true, "apart": 25,
       "clear": [9, 0.6, 0.2], "apron": [{ "structure": "twigs", "count": [5, 10], "distance": [0.5, 8] }, { "structure": "rock", "count": [1, 4], "distance": [1, 10] }], "biomes": ["meadow", "wood_pasture"], "reserve": 2 },
     { "kind": "sleeping_giant", "label": "Schlafender Riese", "structure": "sleeping_giant", "planetOnly": true, "cellSize": 7500, "chance": 0.8, "seek": { "what": "flat", "radius": 500, "gap": 20 }, "slope": [-1, 0.3], "pad": 9, "padBlend": 9, "padGrass": 1, "padRelief": 0.6, "face": "downhill", "apart": 60,
       "clear": [5, 0.6, 0.2], "apron": [{ "structure": "boulder", "count": [3, 7], "distance": [0.8, 14] }, { "structure": "rock", "count": [6, 12], "distance": [0.5, 12] }, { "structure": "stones_small", "count": [12, 24], "distance": [0.2, 9] }], "biomes": ["meadow", "forest", "birch_forest", "taiga", "wood_pasture"], "minHeight": 1.5, "reserve": 3 },
