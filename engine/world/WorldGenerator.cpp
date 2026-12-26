@@ -773,6 +773,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     planPortalShrines();
     if (planet_) buildFootprints();
     if (caves.contains("mines") && planet_) loadMines(caves["mines"]); // D-H15: behind places on the surface
+    if (caves.contains("catacombs") && planet_) loadCatacombs(caves["catacombs"]); // D-H21
 
     // Villages.
     if (wg.contains("villages")) {
@@ -3356,6 +3357,7 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
     for (const Placement* p : placements) stamp(ws, level, originL, *p);
     if (entranceHere) carveEntrances(ws, *col, level, origin);
     if (minePoi_ >= 0 && level <= caveMaxLevel_) drawMines(ws, level, origin, *col);
+    if (catacombPoi_ >= 0 && level <= caveMaxLevel_) drawCatacombs(ws, level, origin);
     if (wonders_.cell > 0.0 && level <= caveMaxLevel_) drawWonders(ws, level, origin);
 
     // Uniform check (cheap early-out for the common all-air/all-stone case).

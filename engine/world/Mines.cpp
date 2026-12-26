@@ -892,6 +892,7 @@ std::string WorldGenerator::mineLabelAt(dvec3 p) const {
 void WorldGenerator::sampleCaves(int count, const double* x, const double* y, const double* z, const float* surfaceHeight,
                                  const u8* surfaceBiome, CaveSample* out, const float* waterLevel) const {
     sampleRockCaves(count, x, y, z, surfaceHeight, surfaceBiome, out, waterLevel);
+    sampleCatacombs(count, x, y, z, out);
     if (minePoi_ < 0 || count == 0) return;
     dvec3 lo(x[0], y[0], z[0]), hi = lo;
     for (int i = 1; i < count; ++i) lo = glm::min(lo, dvec3(x[i], y[i], z[i])), hi = glm::max(hi, dvec3(x[i], y[i], z[i]));
