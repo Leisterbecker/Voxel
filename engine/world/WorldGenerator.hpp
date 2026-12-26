@@ -122,7 +122,7 @@ struct CaveFeature {
     enum class Type {
         Stalactite, Stalagmite, Column, Curtain, Straws, Terrace, Rubble, Crystals, Basalt, Mushrooms, Roots, Fern,
         Shelf, Flow, Vines, Cushion, Web, Glowworms, Bones, Skeleton, Tuft, Lantern, Vent, Geode, Pool,
-        Dune, Eggs, Comb, Beard, Lianas
+        Dune, Eggs, Comb, Beard, Lianas, Rose, Curl, Bubble, Ropes, Snag, Feather, Hoodoo
     } type;
     enum Surface : u8 { FLOOR = 0, CEILING = 1, WALL = 2 } surface = FLOOR;
     std::array<MaterialId, 3> materials{AIR, AIR, AIR}; // main, second colour, detail (depends on the type)

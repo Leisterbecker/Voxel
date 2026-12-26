@@ -38,7 +38,7 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Geology (Gesteinsprovinzen, D-G32), Landforms (Einzelformen, D-G33), Coast (Schelf und Küsten, D-G34),
                  Caves (Höhlenschicht, Untergrundbiome, Höhlendeko; Eingänge in CaveEntrances, D-H1, `assets/caves.json`;
                  Tiefenschichten und 3D-Großregionen D-H2, Testszene `scenes/caves.json`), CaveFeatures (Tropfsteine, Kristalle,
-                 Pilze … an weltweiten Ankern, D-H4; Kammern mit eigenem Charakter und Herzstück, Wandbewuchs, `rooms`, D-H5,
+                 Pilze … an weltweiten Ankern, D-H4; Kammern mit eigenem Charakter und Herzstück, Wandbewuchs, `rooms`, D-H5, Testszene der Gürtel-, Frost- und Gipskammern `scenes/cave_belt_rooms.json`, D-H22,
                  Testszene `scenes/cave_rooms.json`), CaveForms (15 platzierte Raumformen und Verbindungsgänge, `forms`, D-H6; leuchtender Himmel in manchen Hallen, `forms.skies`, D-H7,
                  Testszene `scenes/cave_forms.json`), Chasm (Der Schlund: zwei gigantische Löcher, Zonen, Wendelpfad, `chasm`, Luft in `chasm.glsl`, D-H11,
                  Testszene `scenes/chasm.json`), CavePlaces (Spuren und kleine Orte: Lager, Malerei, Fossilien …, `places`, Modelle in CaveModels, D-H13,
