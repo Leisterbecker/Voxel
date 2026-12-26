@@ -671,6 +671,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         for (const auto& n : pb.value("keepAlpine", nlohmann::json::array())) keepAlpine_.push_back(biomeIndex(n.get<std::string>()));
         if (pb.contains("zones")) loadClimateZones(pb["zones"], biomeIndex);
         if (wg.contains("coldLand")) loadColdLand(wg["coldLand"], biomeIndex);
+        if (wg.contains("bogs")) loadBogs(wg["bogs"], biomeIndex);
         if (wg.contains("dunes")) loadDunes(wg["dunes"], biomeIndex(wg["dunes"].at("biome").get<std::string>()));
         log::info("Climate at the start: {:.1f} C, +-{:.1f} C, {:.0f} mm/a; tree line {:.0f} m, snow line {:.0f} m", sc.tempMean,
                   sc.tempAmp, sc.precip, sc.elevation + (sc.tempMean + sc.tempAmp - treelineWarm_) / planet_->lapseRate(),
@@ -1355,6 +1356,9 @@ float WorldGenerator::terrainAt(double x, double z) const {
     if (!hydro_->enabled()) return h;
     const Hydrology::Sample hs = hydro_->sample(x, z, h);
     if (hs.water > -1e29f || hs.river > 0.0f) return hs.height;
+    if (BogForm bog; bogs_.enabled && hs.wet > 0.45f && !(nearGreat && great.plain > 0.5f) && zoneSwap(wetlandBiome_, r, hs.height, r.detail * 0.03f) == wetlandBiome_ &&
+                     bogForm(r, x, z, hs, hs.height, bog))
+        return bog.height;
     return hs.height + crags(x, z, hs.height, r.rock, hs.waterDist) + dunesAt(r, x, z, hs.waterDist) * (nearGreat ? 1.0f - great.plain : 1.0f);
 }
 
@@ -1420,6 +1424,12 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
             c.biome = special(along);
         } else if (hs.wet > 0.45f && allowed(wetlandBiome_)) {
             c.biome = special(wetlandBiome_);
+            BogForm bog;
+            const bool formed = c.biome == wetlandBiome_ && bogForm(r, x, z, hs, h, bog); // mires of the cooler climates (D-G48)
+            if (formed) {
+                c.biome = bog.biome, c.lift += std::max(bog.height - h, 0.0f), h = bog.height;
+                if (bog.water > -1e29f) water = bog.water, c.waterKind = 2;
+            }
             // Bog pools: small open water spots in the wettest parts. Their surface follows the ground, so only where
             // no neighbour (1 m) lies lower (D-G3): on a slope or a hump the water would end in a step.
             auto flat = [&] {
@@ -1429,7 +1439,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
                 return heightAt(x + d, z) > lowest && heightAt(x - d, z) > lowest && heightAt(x, z + d) > lowest &&
                        heightAt(x, z - d) > lowest;
             };
-            if (hs.wet > 0.6f && r.detail < -0.3f && water < -1e29f && hs.river <= 0.0f && flat()) {
+            if (!formed && hs.wet > 0.6f && r.detail < -0.3f && water < -1e29f && hs.river <= 0.0f && flat()) {
                 water = h - 0.05f / voxelSize_;
                 h -= bogPoolDepth_ * std::min(1.0f, (-0.3f - r.detail) * 5.0f + 0.4f);
                 c.waterKind = 2;
@@ -1440,7 +1450,10 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
             c.biome = special(floodplainBiome_); // riparian woods and wet meadows (D-G28)
         } else {
             c.biome = patchBiome(c.biome, x, z, r.land, glm::length(hs.gradient));
-            if (water <= -1e29f && river <= 0.05f) coldForms(r, x, z, glm::length(hs.gradient), h, c.biome); // D-G45
+            if (water <= -1e29f && river <= 0.05f) {
+                coldForms(r, x, z, glm::length(hs.gradient), h, c.biome); // D-G45
+                blanketGullies(x, z, glm::length(hs.gradient), h, c.biome); // D-G48
+            }
         }
         // Dunes behind the beach (D-G34).
         if (dunesBiome_ >= 0 && along < 0 && coast_.enabled && water <= -1e29f && r.rock.dunes > 0.0f && r.coast > -3.0f && h > seaLevel_ + 0.6f / voxelSize_ &&
@@ -2597,7 +2610,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
                     const bool wet = h < waters[k];
                     if (!(flags & (COL_TRAIL | COL_OLDPATH | COL_MUD | COL_PATH))) col->spotMat[o] = spotGround(spots[o], wx, wz, wet);
                     if (hashToFloat(hash2(x0 + i * step, z0 + j * step, 0x5B77)) > (spots[o].t - 0.85f) * 5.0f) {
-                        col->spot[o] = static_cast<u8>(spots[o].kind + 1);
+                        col->spot[o] = static_cast<u16>(spots[o].kind + 1);
                         if (col->spotMat[o] != AIR) gf /= std::max(patch ? sb.groundPatches[patch - 1].grass : 1.0f, 0.05f);
                         gf *= spotKinds_[spots[o].kind].grass;
                     }

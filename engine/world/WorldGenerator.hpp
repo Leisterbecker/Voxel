@@ -877,7 +877,7 @@ private:
         u8 spring[CHUNK_SIZE * CHUNK_SIZE];      // karst spring pot and rim * 255 (D-G14)
         float minHeight, maxHeight, maxWater;
         MaterialId spotMat[CHUNK_SIZE * CHUNK_SIZE]; // ground of a small spot (D-G44), AIR = the biome's
-        u8 spot[CHUNK_SIZE * CHUNK_SIZE];        // kind of the spot + 1, 0 = none
+        u16 spot[CHUNK_SIZE * CHUNK_SIZE];        // kind of the spot + 1, 0 = none
         std::vector<Placement> placements;
         std::vector<const CaveEntrance*> entrances;
         std::unique_ptr<WallColumn> wall;        // border wall in this column (D-G41)
@@ -1705,6 +1705,21 @@ private:
     float greatRiverLevel(double x, double z, int step) const;
     bool lastGreatRiver(double x, double z, GreatRivers::Site& s) const; // of the column landforms() saw last on this thread
     std::unique_ptr<GreatRivers> greatRivers_;
+    // Kinds of mires (Bogs.cpp, D-G48). Lengths in m.
+    struct BogParams {
+        bool enabled = false;
+        int raised = -1, string = -1, palsa = -1, fen = -1, carr = -1, blanket = -1, gully = -1; // biomes
+        float raisedHumidity = 1.7f;               // precipitation / dryness limit from which bogs live on rain alone
+        float stringMean = 2.5f, palsaMean = -3.0f; // annual mean below which string bogs, palsas form
+        vec2 dome{1.2f, 3.4f}, mound{1.2f, 3.6f}, gullyDepth{0.6f, 1.6f};
+    } bogs_;
+    struct BogForm {
+        int biome;
+        float height, water; // voxels, water -1e30 outside pools
+    };
+    void loadBogs(const nlohmann::json& def, const std::function<int(const std::string&)>& biomeIndex);
+    bool bogForm(const Raw& r, double x, double z, const Hydrology::Sample& hs, float h, BogForm& out) const; // false = plain wetland
+    void blanketGullies(double x, double z, float slope, float& h, int& biome) const;
     struct RiverLand { // biomes along great rivers and on flat shores (RiverLand.cpp, D-G47), -1 without them
         int marsh = -1, delta = -1, bank = -1, bar = -1;
         std::vector<int> frozen;   // biomes that keep their own banks

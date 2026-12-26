@@ -635,6 +635,17 @@
     {"name": "poplar_leaves_dark", "color": "#55783a", "variation": 0.12, "tint": 0.14, "acoustic": "foliage", "season": "birch"},
     {"name": "poplar_leaves_light", "color": "#90ab58", "variation": 0.12, "tint": 0.14, "acoustic": "foliage", "season": "birch"},
     {"name": "tamarisk_leaves", "color": "#8da277", "variation": 0.12, "tint": 0.14, "acoustic": "foliage"},
-    {"name": "tamarisk_bloom", "color": "#cf94a6", "variation": 0.12, "tint": 0.14, "acoustic": "foliage"}
+    {"name": "tamarisk_bloom", "color": "#cf94a6", "variation": 0.12, "tint": 0.14, "acoustic": "foliage"},
+    {"name": "peat_moss_red", "color": "#74432f", "variation": 0.18, "tint": 0.15, "acoustic": "mud"},
+    {"name": "peat_moss_green", "color": "#77883a", "variation": 0.16, "tint": 0.2, "acoustic": "mud"},
+    {"name": "peat_moss_gold", "color": "#a08a3e", "variation": 0.16, "tint": 0.15, "acoustic": "mud"},
+    {"name": "peat_bare", "color": "#46331f", "variation": 0.16, "acoustic": "dirt"},
+    {"name": "tufa", "color": "#b9ad8c", "variation": 0.12, "acoustic": "stone"},
+    {"name": "bog_oak", "color": "#33291f", "variation": 0.12, "acoustic": "wood"},
+    {"name": "ling", "color": "#846478", "variation": 0.12, "tint": 0.14, "acoustic": "foliage"},
+    {"name": "asphodel_bloom", "color": "#e2a93a", "variation": 0.1, "acoustic": "foliage"},
+    {"name": "bog_shrub", "color": "#5d6f4a", "variation": 0.12, "tint": 0.14, "acoustic": "foliage"},
+    {"name": "bog_shrub_red", "color": "#8d5a48", "variation": 0.12, "tint": 0.14, "acoustic": "foliage"},
+    {"name": "sundew", "color": "#b5432f", "variation": 0.12, "acoustic": "foliage"}
   ]
 }
