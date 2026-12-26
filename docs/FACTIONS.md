@@ -79,12 +79,9 @@ früher. Verteilung folgt später. Die Abtrünnigen (Verderbten) zählen bewusst
 | **Kaerlen** | Tundra | Hirtennomaden mit großen Herden, Zelte aus Fell, ziehen mit den Jahreszeiten. |
 | **Nauri** | Eisküsten | Jäger auf dem Eis und im Meer, Boote aus Haut, Grassoden- und Walknochenhäuser; Kinntätowierung (Figur „Eisvolk“). |
 | **Skarren** | Fjorde, kalte Bergtäler | Sippen mit Langhäusern, Schmiede, Seefahrer und Plünderer; Handel mit Zwergen. |
+| **Saruwen** | Warme Zonen: Flussdeltas, Savanne, Regenwaldrand | Pfahldörfer, Boote, Kräuter- und Giftkunde; leben zwischen Tempelruinen der Schreinbauer. |
+| **Aldren** | Hochgebirge | Hirten, Hüter der Pässe, Bergklöster; Nachbarn und Handelspartner der Zwerge. |
 | **Hollen** | Unter der Erde, vereinzelte Enklaven | Nachfahren derer, die beim Niedergang in die Tiefe flohen; blass, große Augen, Pilzzucht, verschlossen (Figur „Volk unter Tage“). Eine Enklave lebt **am Schlund** (Terrassen am Rand, Wendelpfad, Bergung aus der Tiefe; Figur „Volk am Schlund“). |
-
-Vorschlag, noch nicht abgestimmt: Für die warmen Zonen (Savanne 15 %, Regenwald 5 %, feuchte Subtropen 6 % des Landes)
-gibt es bisher kein Menschenvolk → **Saruwen** (Flussdeltas, Savanne, Regenwaldrand; Pfahldörfer, Boote, Kräuter- und
-Giftkunde, leben zwischen Tempelruinen der Schreinbauer). Optional ein Hochgebirgsvolk (**Aldren**: Hirten,
-Passhüter, Bergklöster).
 
 ### Gruppen ohne eigenes Gebiet (Menschen, gemischt)
 
