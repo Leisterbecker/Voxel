@@ -87,8 +87,11 @@ keine konkreten Orte.
 | Orks | ≈ 2,3 m, stark gebückt (Oberkörper nach vorn, Hände vor dem Körper), deutlich größer und bulliger als Menschen (Schultern ≈ 0,9 m, Arme wie Keulen), Kopf tief zwischen den Schultern; ascholiv, große Hauer, wilde Mähne mit Zöpfen und Strähnen, rote Kriegsbemalung, Narben; Flickrüstung aus Schrott der alten Schlachtfelder, riesiger Schulterpanzer mit Dornen, zerrissenes Fell, Trophäen aus Zähnen und Knochen | Wunsch des Nutzers: groß, bullig, wild; Plünderer der Schlachtfelder |
 | Orks, klein und verformt | ≈ 1,55 m, stark gebückt, schief: Buckel auf einer Schulter, ein keulenartiger Arm, Wucherungen, ein großer Hauer und ein abgebrochener, ein vorquellendes und ein zugekniffenes Auge, schüttere Strähnen; Lumpen, Strick, umwickelte Füße | Variante der Orks (Wunsch des Nutzers) |
 | Trolle | 4–5 m, märchenhaft (nordische Sagen): steingraue Haut mit Flechten, riesige Nase, kleine Augen, Moos, Farne und ein Bäumchen auf dem Rücken, lange Arme, kurze Beine, Schwanz mit Quaste, Sackleinen | im Spiel eher gröbere Voxel (z. B. 5 cm) |
-| Goblins | Leben in Banden zusammen mit Orks (Bild `orks_goblins_lager.png`); ≈ 1,1 m, sehnig, dünne Glieder, lange spitze Nase und Kinn, nach oben gerichtete Ohren, gelbe Augen; zerlumpter Kapuzenumhang | klar vom Kobold getrennt (Hausgeist, rund, rote Mütze) |
+| Goblins | Eigenes Volk, mit den Orks **nur teilweise verbündet** (manche Sippen ziehen mit Ork-Banden, andere bleiben für sich oder sind verfeindet; Bild `orks_goblins_lager.png`); ≈ 1,1 m, sehnig, dünne Glieder, lange spitze Nase und Kinn, nach oben gerichtete Ohren, gelbe Augen; zerlumpter Kapuzenumhang | klar vom Kobold getrennt (Hausgeist, rund, rote Mütze) |
 | Rattenvolk (Arbeitsname) | ≈ 1,5 m, gebeugt; Rattenkopf mit langer Schnauze, runden Ohren, Schnurrhaaren, nacktem Schwanz; Lumpenmantel, Binden, Fläschchen mit fahlem Leuchten | eigene Gestaltung (nicht die geschützten „Skaven“); Vorschlag: aus Schlachtfeld-Ratten durch Magie entstanden, Träger der Seuchen |
+
+Beziehungen gelten je **Fraktion**, nicht je Volk: Ein Volk kann Fraktionen mit ganz verschiedenen Bündnissen haben
+(Beispiel Goblin-Sippen und Ork-Banden).
 
 ### Noch offen
 
