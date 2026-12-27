@@ -74,7 +74,7 @@ bool CreatureSystem::groundBelow(const CreatureContext& ctx, dvec3 p, double max
         // Ice that carries (D-W25) is ground: nothing swims there, everything walks on it.
         const bool ice = isLiquid && ctx.world->hasIce() && ctx.world->isIce(wet, wm);
         if (ice) isLiquid = false;
-        if ((isLiquid && stopAtLiquid) || ice || ctx.materials->isSolid(m)) {
+        if ((isLiquid && stopAtLiquid) || ice || (ctx.materials->isSolid(m) && !ctx.world->isBrush(at, m))) { // bushes carry nobody (D-R32)
             groundY = static_cast<double>(v.y - i + 1);
             if (liquid) *liquid = isLiquid;
             return true;
