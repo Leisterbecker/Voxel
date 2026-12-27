@@ -55,6 +55,7 @@ struct SurfaceBiome {
     std::vector<MaterialId> strata;
     bool sandyRiver = false; // rivers here flow over sand and silt (D-G47)
     bool ownRock = false; // keeps its strata on every rock (D-G32), e.g. badlands
+    int beds = -1;        // its own layers, laid like those of the rock provinces ("beds", D-G49)
     float strataThickness = 2.0f; // meters
     float grassDensity = 0.0f;
     int grassMaxHeight = 4; // voxels
@@ -652,13 +653,15 @@ private:
         float soilRock = 0.0f, soilSand = 0.0f, moisture = 0.0f; // shifts of the site conditions (D-G5)
         float volcanoes = 0.0f, drumlins = 0.0f, sinkholes = 0.0f, city = 0.0f;  // amount of single landforms (D-G33)
         float seaCliff = 0.0f, dunes = 0.0f, flats = 0.0f, skerries = 0.0f;     // coast (D-G34): m, 0..1, 0..1, 0..1
-        static RockRelief zero() { return {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}; }
+        float gullies = 0.0f, domes = 0.0f, pillars = 0.0f, buttes = 0.0f, gorges = 0.0f; // forms of the badlands (D-G49), 0..1
+        static RockRelief zero() { return {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}; }
         void add(const RockRelief& o, float w) {
             rugged += w * o.rugged, height += w * o.height, hills += w * o.hills, crest += w * o.crest, valley += w * o.valley;
             dome += w * o.dome, wall += w * o.wall, bench += w * o.bench, towers += w * o.towers;
             soilRock += w * o.soilRock, soilSand += w * o.soilSand, moisture += w * o.moisture;
             volcanoes += w * o.volcanoes, drumlins += w * o.drumlins, sinkholes += w * o.sinkholes, city += w * o.city;
             seaCliff += w * o.seaCliff, dunes += w * o.dunes, flats += w * o.flats, skerries += w * o.skerries;
+            gullies += w * o.gullies, domes += w * o.domes, pillars += w * o.pillars, buttes += w * o.buttes, gorges += w * o.gorges;
         }
     };
     struct Raw {
@@ -1734,6 +1737,50 @@ private:
     void loadBogs(const nlohmann::json& def, const std::function<int(const std::string&)>& biomeIndex);
     bool bogForm(const Raw& r, double x, double z, const Hydrology::Sample& hs, float h, BogForm& out) const; // false = plain wetland
     void blanketGullies(double x, double z, float slope, float& h, int& biome) const;
+    // Badlands (DryLand.cpp, D-G49): forms raised on dry ground after the hydrology. Lengths in m.
+    enum class DryPart : u8 { None, Slope, Wash, Dome, Pillar, Top };
+    struct DryParams {
+        bool enabled = false;
+        int source = -1; // the climate biome that stands for all badlands
+        std::vector<std::array<int, 4>> parts; // per biome: micro-biome of the washes, domes, pillars, tops, -1 = the biome itself
+        float patchy = 0.3f; // share of the local climate noise in their outline
+        vec2 ridge{16, 64}, dome{8, 28}, pillar{17, 48}, butte{34, 125}, gorge{14, 48}; // heights, m
+    } dry_;
+    void loadDryLand(const nlohmann::json& def, const std::function<int(const std::string&)>& biomeIndex);
+    float badlandShare(const Raw& r, float h) const;
+    float dryForm(const Raw& r, double x, double z, float h, float waterDist, DryPart& part) const; // voxels above the ground
+    int dryBiome(int biome, DryPart part) const;
+    static float rainGullies(dvec2 at, vec2 gradient, float wave, int octaves, float depth, u64 seed); // m
+    // Volcanic land (Volcanic.cpp, D-G49).
+    struct GreatVolcano {
+        dvec2 center{0.0};                       // m on the planet
+        float radius = 0, height = 0, crater = 0; // m
+        bool active = false;                     // young lava on its flanks
+        u64 seed = 0;
+    };
+    struct VolcanicParams {
+        bool enabled = false;
+        int fresh = -1, old = -1, smooth = -1, ash = -1, cinder = -1; // biomes
+        float share = 0.35f, provinceKm = 60.0f;
+        vec2 thickness{2.5f, 8.0f}; // of a lava flow, m
+        std::vector<GreatVolcano> great;
+        std::vector<int> greatAt; // per cell, -1 = none
+        int greatCells = 0;
+        double greatSize = 1.0; // m around the planet
+        float threshold() const { return 0.55f - 1.1f * share; }
+    } volcanic_;
+    struct Lava {
+        float youth = 0.0f, height = 0.0f, edge = 0.0f; // 0..1, m of lava on the ground
+        int kind = 0;                                   // 0 none, 1 old flow, 2 young and blocky, 3 young and smooth
+    };
+    void loadVolcanic(const nlohmann::json& def, const std::function<int(const std::string&)>& biomeIndex);
+    const GreatVolcano* greatVolcano(double x, double z, float& q, vec2& dir) const;
+    float greatVolcanoHeight(double x, double z) const; // voxels
+    float volcanicYouth(const Raw& r, double x, double z) const;
+    Lava lavaAt(const Raw& r, double x, double z) const;
+    int volcanicBiome(const Raw& r, double x, double z) const;
+    float lavaForm(const Raw& r, double x, double z, float h, float waterDist) const; // voxels
+    bool onYoungCone(double x, double z) const;
     struct RiverLand { // biomes along great rivers and on flat shores (RiverLand.cpp, D-G47), -1 without them
         int marsh = -1, delta = -1, bank = -1, bar = -1;
         std::vector<int> frozen;   // biomes that keep their own banks
@@ -1867,6 +1914,8 @@ private:
         MaterialId stones[3] = {0, 0, 0}; // loose stones and boulders: replaces stone, stone_dark, stone_light
         RockRelief relief;
         bool badlands = false;            // biomes with their own rock (badlands) may stand here
+        std::string badlandName;          // the badlands of this rock (D-G49)
+        int badlandBiome = -1;
         float volcanoes = 0.0f;           // share of the volcano candidates on this rock (D-G33)
         float mesas = 0.0f;               // share of the table mountain candidates that stand on this rock (D-G11)
         float lakes = 1, ponds = 1, streams = 1, springs = 1, wet = 1, bog = 1, erosion = 1, talus = 1; // factors on the water style
@@ -1877,9 +1926,11 @@ private:
     };
     std::shared_ptr<const LandscapeMap> rockMap_;
     std::vector<RockType> rocks_;
+    std::vector<RockType> beds_; // layers of biomes with "beds" (D-G49)
     std::vector<int> landRock_; // per landscape type: rock it stands on, -1 = the province's
     RockForm rockForm_;
     std::string badlandsAsName_;
+    int volcanoRock_ = 0; // the first rock with volcanoes
     int badlandsAs_ = -1; // biome that replaces badlands on other rocks
     float contactScale_ = 600.0f, contactFray_ = 0.35f;
     void loadGeology(const nlohmann::json& def, const nlohmann::json& planetDef);
@@ -1985,6 +2036,7 @@ private:
         u64 seed = 0;
     };
     std::vector<ClimateZone> zones_;
+    float zoneWeight(const ClimateZone& z, const Raw& r, float t, float hReal) const; // 0..1, t = annual mean here
     std::vector<std::vector<std::pair<int, int>>> zonesOf_; // per biome: zone and the biome it becomes, first match wins
     std::vector<int> keepAlpine_;  // relative rock/snow biomes that stay above the tree line
     WaterMedium mediumByKind_[3];           // sea, river, lake
