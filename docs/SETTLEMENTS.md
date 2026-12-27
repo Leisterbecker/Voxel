@@ -508,6 +508,30 @@ Je Volk: Bausatz (Baustoffe, Dach, Merkmale), Gebäudearten, Ortsformen der klei
 * **Selkhar** – kaum Bauten: Grotten mit geglätteten Liegeplätzen, Muschel- und Treibholzschmuck, verborgene Kammern für
   die Robbenfelle. Ortsformen: Robbengrotte, Steinkreis am Strand (nur bei Mondlicht), Sodenhaus am Rand eines Nauri-Dorfs.
 
+### Interieur (Nutzer 2026-12-27: bei allen Völkern bedenken)
+
+Jedes Gebäude ist begehbar und eingerichtet; Einrichtung aus Bauregeln wie das Haus (Raumaufteilung nach Gebäudeart,
+Möbel und Kleinkram nach Volk, Stand und Zustand). Verlassene Häuser zeigen umgestürzte, geplünderte Einrichtung.
+
+* **Haldinger**: Herdfeuer mit Kesselhaken, offene Balkendecke mit Kräutern und Würsten, Tisch und Bänke, Truhen,
+  Bettkästen, Ahnenwinkel mit Kerzen und Ahnentafel, Stall hinter der Wand; Taverne mit Schanktisch und Fässern, Burg mit
+  Wandteppichen und Waffen, Rittersaal.
+* **Brennoren**: Feuerstelle in der Mitte, Rauch unter dem Dach, Schlafplätze an der Wand hinter Flechtwänden,
+  Fellhaufen, Webstuhl, Kessel, Schädel und Geweihe, Schwerter und Torques des Sippenhaupts.
+* **Ruvaner**: Laden im Erdgeschoss mit Theke und Waren, Werkstatt dahinter, Wohnstube mit Kachelofen und Bildern im
+  Obergeschoss, Speicher mit Säcken und Kisten unter dem Dach; Zunfthaus mit langer Tafel und Zunftlade.
+* **Teyren**: Saal mit Kamin, Waffen und Sätteln an der Wand, Trophäen, Geschirrkammer, Stallgasse mit Boxen, Stroh, Heuboden.
+* **Orlen**: niedrige Decken, gemütliche Nischen, Werkbänke mit Zahnrädern und Werkzeug, Braukessel, Fässer im Keller,
+  Messingrohre an den Wänden, kleine Mechaniken (Uhr, Bratenwender).
+* **Seyrin**: Seekisten, Hängematten, Karten und Kompasse, Netze und Laternen, Kontor mit Pult und Waagen, Kapelle mit
+  Votivschiffen; Hafenkneipe mit Schiffsholz.
+* **Skarren**: Langfeuer in der Mitte, Erdbänke an den Wänden mit Fellen, Hochsitz des Jarls, Schilde und Äxte, Webstuhl,
+  Trinkhörner, Vorräte im Giebel.
+* **Nauri**: Schlafpodest mit Fellen, Tranlampe aus Stein, Trockengestelle, Werkzeug aus Knochen, Harpunen, Kajakteile.
+* **Kaerlen**: Jurte mit Ofen in der Mitte, Teppiche und Filzmatten, Truhen am Rand, Ehrenplatz gegenüber der Tür,
+  Hausaltar; Höhlen mit Vorräten und Fellvorhängen.
+* **Selkhar**: Liegeplätze, Muschelschalen, Treibholz, versteckte Felle in Kammern.
+
 ## Offen
 
 * Aurdun: wie man die Feste öffnet (Zeitsiegel gefällt dem Nutzer).
