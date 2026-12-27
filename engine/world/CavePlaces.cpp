@@ -91,6 +91,7 @@ void WorldGenerator::loadCavePlaces(const nlohmann::json& j) {
         }
         placeKinds_.push_back(std::move(k));
     }
+    if (j.contains("states")) loadCavePlaceStates(j); // D-H29
 }
 
 // Exact cave field on a column: 1 = air, 0 = rock, 2 = liquid, 3 = above the ground.
@@ -266,6 +267,7 @@ WorldGenerator::CavePlace WorldGenerator::buildCavePlace(int grid, i64vec3 cell)
             }
             if (!whole) continue;
             p.picture = picture, p.kind = &k, p.valid = true;
+            settleCavePlace(p, floorAt);
             out = std::move(p);
         }
     }
@@ -309,7 +311,7 @@ void WorldGenerator::cavePlacesNear(dvec3 center, double radius, std::vector<Cav
     std::vector<const CavePlace*> found;
     cavePlacesNear(center - radius, center + radius, found, -1);
     for (const CavePlace* p : found)
-        if (glm::length(p->pos - center) <= radius) out.push_back({p->kind->name, p->kind->label, p->pos, p->kind->wall || (p->picture && !p->kind->onFloor) ? p->normal : vec3(0.0f), p->wall, p->kind->mark});
+        if (glm::length(p->pos - center) <= radius) out.push_back({p->kind->name, p->kind->label, p->pos, p->kind->wall || (p->picture && !p->kind->onFloor) ? p->normal : vec3(0.0f), p->wall, p->kind->mark, p->state, p->stateLabel});
 }
 
 void WorldGenerator::drawCavePlace(MaterialId* ws, int level, i64vec3 origin, const CavePlace& p) const {
@@ -320,6 +322,7 @@ void WorldGenerator::drawCavePlace(MaterialId* ws, int level, i64vec3 origin, co
         return &ws[voxelIndex(static_cast<int>(x - origin.x) >> level, static_cast<int>(y - origin.y) >> level, static_cast<int>(z - origin.z) >> level)];
     };
     const i64vec3 originL = floorDiv(origin, static_cast<i64>(step));
+    digCavePlace(ws, level, origin, p);
     for (const CavePlace::Item& it : p.items) {
         const VoxelModel& m = structures_.get(it.at.structure).variants[it.at.variant].mips[0];
         const ivec3 a = m.anchor(), sz = m.size();
@@ -346,6 +349,7 @@ void WorldGenerator::drawCavePlace(MaterialId* ws, int level, i64vec3 origin, co
         }
         stamp(ws, level, originL, it.at);
     }
+    weatherCavePlace(ws, level, origin, p);
     if (!p.picture || level > 1) return;
     // Pictures: bitmaps side by side on the wall (or a sign on the floor), drawn into the rock surface.
     const CavePlaceKind& k = *p.kind;
