@@ -136,6 +136,23 @@ Beziehungen gelten je **Fraktion**, nicht je Volk: Ein Volk kann Fraktionen mit 
 | **Hurnen** (Hornvolk) | Steppe, Heide | regional | Zeltlager, Viehpferche, Steinkreise | gehörnte Hirten- und Kriegerstämme; Gegenüber von Teyren und Azhur |
 | **Ignarr** (Glutvolk, Vorschlag) | Lavagürtel und heiße Tiefe (D-H9, D-H10) | sehr selten | Hallen an Lavaseen | hitzefeste Steinhäute, Schmiede der Tiefe; Handel und Streit mit den Vaskar |
 
+### Völker unter der Erde und im Wasser (Nutzer 2026-12-27; Namen sind Vorschläge)
+
+| Volk | Lebensraum | Verbreitung | Kurz |
+|---|---|---|---|
+| **Sirrith** (Kristallgeborene) | Kristallhallen, Kristalldornen der Schlünde | selten | lebendige Kristallwesen, wachsen statt geboren zu werden, Verständigung über Klang; Vorschlag: aus der verdichteten Energie der großen Schlacht entstanden (gleicher Stoff wie das Magiemineral) |
+| **Olmar** (Grottenvolk) | Seegrotten, unterirdische Seen und Flüsse (D-H3) | regional | blasse, blinde Amphibienwesen, fühlen Erschütterungen; Fischer der dunklen Seen |
+| **Talpen** (Grabvolk) | weiches Gestein, Lehm, unter Wiesen und Feldern | regional | maulwurfartige Gräber, Tunnelnetze schneiden Keller und Stollen an; Streit mit Zwergen und Bauern |
+| **Umbren** (Schattenvolk) | lichtloses Meer am Grund der Schlünde, tiefste Hallen | sehr selten | kaum gesehen, leben bei den Titanengerippen; bewusst ein Rätsel |
+| **Chitinstamm** | tiefe Hallen | Splittergruppe | Insektenstamm mit Bau und Königin |
+| **Vhoss** (Tiefseevolk) | Tiefsee, Gräben | sehr selten | biolumineszent, Leuchtorgane, fremdartig |
+| **Nöcken** (Wassergeister) | Flüsse, Mühlteiche, Wasserfälle (D-G13) | selten, verstreut | nach den Sagen (Nix, Nöck): ortsgebunden, locken, warnen, verhandeln |
+| **Karkinen** (Panzervolk) | Watt, Gezeitenküsten, Wrackfelder (D-G34, D-U6) | regional | krabbenartig mit Panzer, plündern Wracks, handeln mit Fundstücken |
+| **Selkhar** (Robbenvolk) | kalte Küsten, Eisränder | selten | nach den Selkie-Sagen: wechseln zwischen Robben- und Menschengestalt (zwei Modelle); Nachbarn der Nauri |
+
+Aufwand: Völker ganz unter Wasser (Nereth, Vhoss) brauchen eigene Fortbewegung, Siedlungen und KI; Ufer-, Watt- und
+Grottenvölker sind günstiger. Gestaltwandel (Selkhar) ist ein Sonderfall.
+
 ### Verbreitung und Siedlungsform der übrigen Völker (Nutzer 2026-12-27)
 
 | Volk | Verbreitung | Siedlungsform |
