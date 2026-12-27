@@ -99,6 +99,27 @@ static u8 stateOf(const CaveSample& s) {
     return s.state == CaveSample::ROCK ? 0 : s.state == CaveSample::AIR ? 1 : s.state == CaveSample::LIQUID ? 2 : 3;
 }
 
+double WorldGenerator::caveFloorAt(dvec3 p, int up, int down, int room) const {
+    const int n = up + down + room + 1;
+    const double x = std::floor(p.x) + 0.5, z = std::floor(p.z) + 0.5, y0 = std::floor(p.y) + up + room + 0.5;
+    const Composed c = compose(sampleRaw(x, z), x, z, false);
+    std::vector<double> ys(static_cast<size_t>(n));
+    for (int i = 0; i < n; ++i) ys[static_cast<size_t>(i)] = y0 - i;
+    const std::vector<double> xs(ys.size(), x), zs(ys.size(), z);
+    const std::vector<float> ground(ys.size(), c.rawHeight);
+    const std::vector<u8> top(ys.size(), static_cast<u8>(c.biome));
+    std::vector<CaveSample> got(ys.size());
+    sampleCaves(n, xs.data(), ys.data(), zs.data(), ground.data(), top.data(), got.data());
+    int open = 0;
+    for (size_t i = 0; i < got.size(); ++i) {
+        const u8 s = stateOf(got[i]);
+        if (s == 1) ++open;
+        else if (s == 0 && open >= room) return ys[i] + 0.5;
+        else open = 0;
+    }
+    return -1e30;
+}
+
 WorldGenerator::CavePlace WorldGenerator::buildCavePlace(int grid, i64vec3 cell) const {
     CavePlace out;
     const u64 h = hash3(cell.x, cell.y, cell.z, static_cast<u64>(seed_) ^ (0x7ACEull + static_cast<u64>(grid)));
@@ -122,21 +143,7 @@ WorldGenerator::CavePlace WorldGenerator::buildCavePlace(int grid, i64vec3 cell)
         sampleCaves(static_cast<int>(p.size()), xs.data(), ys.data(), zs.data(), ground.data(), top.data(), got.data());
     };
     std::vector<dvec3> pts;
-    // Height of the floor near y at (x, z): lower edge of the lowest air voxel above rock; -1e30 = none, or not enough room.
-    auto floorAt = [&](double x, double z, double y, int up, int down, int room) {
-        pts.clear();
-        const double y0 = std::floor(y) + up + room + 0.5;
-        for (int i = 0; i <= up + down + room; ++i) pts.push_back(dvec3(std::floor(x) + 0.5, y0 - i, std::floor(z) + 0.5));
-        ask(pts);
-        int open = 0;
-        for (size_t i = 0; i < pts.size(); ++i) {
-            const u8 s = stateOf(got[i]);
-            if (s == 1) ++open;
-            else if (s == 0 && open >= room) return pts[i].y + 0.5;
-            else open = 0;
-        }
-        return -1e30;
-    };
+    auto floorAt = [&](double x, double z, double y, int up, int down, int room) { return caveFloorAt(dvec3(x, y, z), up, down, room); };
     // Wall around p, looked for level at the height of p: where it is and which way it faces.
     auto wallAt = [&](dvec3 p, float reach, dvec3& at, vec3& normal) {
         constexpr int RAYS = 16;
@@ -310,6 +317,7 @@ void WorldGenerator::cavePlacesNear(dvec3 lo, dvec3 hi, std::vector<const CavePl
 void WorldGenerator::cavePlacesNear(dvec3 center, double radius, std::vector<CavePlaceInfo>& out) const {
     std::vector<const CavePlace*> found;
     cavePlacesNear(center - radius, center + radius, found, -1);
+    trailSignsNear(center - radius, center + radius, found);
     for (const CavePlace* p : found)
         if (glm::length(p->pos - center) <= radius) out.push_back({p->kind->name, p->kind->label, p->pos, p->kind->wall || (p->picture && !p->kind->onFloor) ? p->normal : vec3(0.0f), p->wall, p->kind->mark, p->state, p->stateLabel});
 }
@@ -408,6 +416,7 @@ void WorldGenerator::drawCavePlaces(MaterialId* ws, int level, i64vec3 origin, s
     near.clear();
     const dvec3 lo(origin), hi = lo + dvec3(CHUNK_SIZE << level);
     cavePlacesNear(lo - PLACE_REACH, hi + PLACE_REACH, near, -1);
+    trailSignsNear(lo - PLACE_REACH, hi + PLACE_REACH, near);
     for (const CavePlace* p : near) drawCavePlace(ws, level, origin, *p);
 }
 

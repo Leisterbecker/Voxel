@@ -817,7 +817,7 @@ const std::vector<CaveForm>& WorldGenerator::netLinks(i64vec3 cell) const {
             std::vector<const CaveForm*> forms;
             placedForms(glm::min(a, b) - 60.0, glm::max(a, b) + 60.0, forms);
             CaveForm link;
-            if (buildLink(a, b, i == 2, road ? vec2(17.0f, 23.0f) : netWidth_, vec2(30.0f, 52.0f), forms, rng.next(), link)) out->push_back(link);
+            if (buildLink(a, b, i == 2, road ? vec2(17.0f, 23.0f) : netWidth_, vec2(30.0f, 52.0f), forms, rng.next(), link)) link.axis = i, out->push_back(link);
         }
     }
     std::lock_guard lock(formMutex_);

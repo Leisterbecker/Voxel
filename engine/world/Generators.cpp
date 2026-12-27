@@ -3193,6 +3193,10 @@ VoxelModel generate(const std::string& name, Rng& rng, const MaterialRegistry& m
             kit::Ctx ctx{rng, mats, params, 0.1f / voxelSize};
             return fn(ctx);
         }
+        if (const kit::GenFn fn = kit::trailGenerator(name)) { // signs on the way to the wonders (TrailModels.cpp, D-H30)
+            kit::Ctx ctx{rng, mats, params, 0.1f / voxelSize};
+            return fn(ctx);
+        }
         if (const kit::GenFn fn = kit::junglePlantGenerator(name)) { // plants of the wet tropics (JunglePlants.cpp, D-G43)
             kit::Ctx ctx{rng, mats, params, 0.1f / voxelSize};
             return fn(ctx);
