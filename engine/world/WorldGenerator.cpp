@@ -1359,8 +1359,9 @@ float WorldGenerator::vegetationFactor(const SurfaceBiome::Vegetation& v, double
 void WorldGenerator::patchWarp(double& x, double& z) const {
     if (!planet_) return;
     const float mpv = 1.0f / voxelSize_;
-    const double dx = (17.0f * vnoiseTurned(x, z, 74.0f * mpv, 0xA7C1) + 6.0f * vnoiseTurned(x, z, 23.0f * mpv, 0xA7C2)) * mpv;
-    const double dz = (17.0f * vnoiseTurned(x, z, 74.0f * mpv, 0xA7C3) + 6.0f * vnoiseTurned(x, z, 23.0f * mpv, 0xA7C4)) * mpv;
+    const double u = 0.8 * x - 0.6 * z, v = 0.6 * x + 0.8 * z;
+    const double dx = (17.0f * vnoise(u, v, 74.0f * mpv, 0xA7C1) + 6.0f * vnoise(u, v, 23.0f * mpv, 0xA7C2)) * mpv;
+    const double dz = (17.0f * vnoise(u, v, 74.0f * mpv, 0xA7C3) + 6.0f * vnoise(u, v, 23.0f * mpv, 0xA7C4)) * mpv;
     x += dx, z += dz;
 }
 
