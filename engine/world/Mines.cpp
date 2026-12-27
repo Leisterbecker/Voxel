@@ -706,13 +706,13 @@ Mine WorldGenerator::buildMine(i64 cellX, i64 cellZ) const {
                                 to2 = door + (to2 - door) * (l2 / whole);
                                 Part& x = drift(door, to2, Use::Plain, 8.0f, 21.0f);
                                 x.endB = !open2;
-                                if (open2) ++m.breakthroughs, spot("Durchschlag", to2 - at3(out * 25.0f, 0.0f), out);
+                                if (open2) ++m.breakthroughs, m.doors.push_back(to2), spot("Durchschlag", to2 - at3(out * 25.0f, 0.0f), out);
                                 else faces.push_back({to2, out, m.parts.size() - 1});
                             }
                         }
                     }
                 }
-                if (through) ++m.breakthroughs, spot("Durchschlag", to - at3(u * 25.0f, 0.0f), u);
+                if (through) ++m.breakthroughs, m.doors.push_back(to), spot("Durchschlag", to - at3(u * 25.0f, 0.0f), u);
                 else if (stop || next >= reach) {
                     m.parts[host].endB = true, stop = true;
                     faces.push_back({to, u, host});
@@ -760,7 +760,7 @@ Mine WorldGenerator::buildMine(i64 cellX, i64 cellZ) const {
             drift(from.at, glm::mix(from.at, goal, halt && open2 ? got2 / len : 1.0f), Use::Rough, 8.5f, 22.0f);
             std::erase_if(m.items, [&](const Mine::Item& i) { return glm::length(vec3(dvec3(i.anchor) - m.origin) - from.at) < 14.0f; });
             std::erase_if(m.props, [&](const Prop& p) { return (p.type == Prop::Type::Rubble || p.type == Prop::Type::Tub) && glm::length(p.at - from.at) < 25.0f; });
-            ++m.breakthroughs;
+            ++m.breakthroughs, m.doors.push_back(m.parts.back().b);
             spot("Durchschlag", glm::mix(from.at, goal, 0.6f), glm::normalize(flat(goal) - flat(from.at)));
         }
     }

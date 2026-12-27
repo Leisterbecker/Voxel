@@ -617,7 +617,7 @@
     }
   },
   "trails": {
-    "//": "Vorzeichen und Spurenketten (D-H30): Zeichen in den Gaengen, die zu einem Wunder fuehren. reach = Weg durch die Gaenge (m), arms = Zahl der Spuren je Wunder (zuerst zu Hoehleneingaengen, dann zu den hoechsten Enden des Gangnetzes), spacing = Abstand zweier Zeichen m [am Wunder, am fernen Ende]. signs je Wunder: structures mit # = eine je Stil des Wunders (styles), near = Faktor auf weight [fern, nah], side = Abstand von der Gangmitte in halben Gangbreiten. Wo Gaenge sich treffen, zeigt ein Kreidepfeil den Weg.",
+    "//": "Vorzeichen und Spurenketten (D-H30, D-H31): Zeichen in den Gaengen, die zu einem Wunder, einem Bergwerk (mine) oder Katakomben (catacomb) fuehren, und an Land um den Ausgang der Schmuggler (smugglers). reach = Weg durch die Gaenge (m), arms = Zahl der Spuren je Ziel (zuerst zu Hoehleneingaengen, dann zu den hoechsten Enden des Gangnetzes), spacing = Abstand zweier Zeichen m [am Wunder, am fernen Ende]. signs je Ziel (reach und arms dort ueberschreibbar): structures mit # = eine je Stil (styles; bei mine das Erz), near = Faktor auf weight [fern, nah], side = Abstand von der Gangmitte in halben Gangbreiten. Wo Gaenge sich treffen, zeigt ein Kreidepfeil den Weg.",
     "reach": 420,
     "arms": 3,
     "spacing": [13, 38],
@@ -635,7 +635,19 @@
         { "structure": "trail_sapling", "weight": 0.5, "near": [0.1, 1.8], "side": 0.7 } ] },
       "titanHand": { "label": "Spur zur Titanenhand", "styles": 3, "signs": [
         { "structure": "trail_finger_#", "weight": 0.8, "near": [0.5, 1.5], "side": 0.65 },
-        { "structure": "trail_print_#", "weight": 1.0, "side": 0.1 } ] }
+        { "structure": "trail_print_#", "weight": 1.0, "side": 0.1 } ] },
+      "mine": { "label": "Spur zum Bergwerk", "reach": 260, "arms": 2, "styles": ["iron", "copper", "silver", "gold", "tin", "coal", "lead"], "signs": [
+        { "structure": "trail_rails", "weight": 1.0, "near": [0.4, 1.7], "side": 0.05 },
+        { "structure": "trail_spoil_#", "weight": 1.0, "side": 0.7 },
+        { "structure": "trail_prop", "weight": 0.8, "side": 0.7 } ] },
+      "catacomb": { "label": "Spur zu den Katakomben", "reach": 260, "arms": 2, "signs": [
+        { "structure": "trail_candles", "weight": 1.0, "side": 0.7 },
+        { "structure": "trail_skulls", "weight": 0.7, "near": [0.3, 1.7], "side": 0.65 },
+        { "structure": "trail_grave", "weight": 0.8, "near": [1.3, 0.7], "side": 0.7 } ] },
+      "smugglers": { "label": "Zeichen der Schmuggler", "reach": 160, "arms": 3, "signs": [
+        { "structure": "trail_cairn", "weight": 1.2, "near": [1.4, 0.6] },
+        { "structure": "trail_hook", "weight": 0.8, "near": [0.5, 1.5] },
+        { "structure": "trail_cargo", "weight": 0.6, "near": [0.6, 1.4] } ] }
     }
   },
   "places": {

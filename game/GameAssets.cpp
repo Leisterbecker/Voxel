@@ -232,6 +232,7 @@ bool Game::reloadAssets(bool forceRebuild) {
     sky_.setStrikeFinder({});
     farField_.reset();                // likewise
     sandPlumes_.reset();
+    surf_.reset();
     orography_.reset();               // waits for its job that reads the old generator
     treeWind_.reset(); // like the orography: waits for its job
     const vec2 waterStage(generator_->waterStage(), generator_->waterMark());
