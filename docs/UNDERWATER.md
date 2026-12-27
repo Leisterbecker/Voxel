@@ -90,6 +90,8 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
 - D-U25: Brackwasser mit Muschelbänken bis 20 m, Seegras bis 7 m, Rotalgen. Werkzeug `plume.cpp` (Tiefenkarte einer Fahne).
 - D-U26: Meeresflora wählt nach der Steilheit des fertigen Grundes (`sea.bedSlopeFlora`, Flora-Feld `steepMin`): Korallen und
   Gorgonien direkt an Canyonwänden.
+- D-U27: Seegraswiesen als Auflage auf Sand- und Mischgrund (`sea.meadows`, Charakter `seegraswiese`): kühl Zostera, warm Neptungras
+  (`uw_posidonia`); Flora-Feld `temperatureMin`. Testszene `scenes/seagrass.json`.
 - D-U17: Seeberggipfel als eigener Charakter (Fels, Kaltwasserkorallen, Glasschwämme, Seelilien, Tiefsee-Gorgonien), Schuttzungen
   am unteren Hang. Testszene `scenes/deep.json` (`seeberggipfel`).
 

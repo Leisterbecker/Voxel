@@ -441,6 +441,10 @@ VoxelModel seagrass(Ctx& c) {
     const MaterialId m = c.mat("material", "seagrass_blade"), mAlt = c.mat("materialAlt", "seagrass_blade_dark");
     const float spread = c.lenRange("radius", 6.0f, 11.0f);
     const vec2 hr(c.lenRange("heightMin", 3.0f, 4.0f), c.lenRange("heightMax", 6.0f, 10.0f));
+    // Optional "tip" (D-U27): a share of the leaves ("tipShare") ends in a faded, brownish tip (Posidonia).
+    const bool tips = c.params.contains("tip");
+    const MaterialId mTip = tips ? c.mat("tip", "reed_dry") : AIR;
+    const float tipShare = c.num("tipShare", 0.5f), tipLength = c.num("tipLength", 0.25f);
     const int ext = static_cast<int>(spread) + 3;
     ModelBuilder b({-ext, -1, -ext}, {ext + 1, static_cast<int>(hr.y) + 2, ext + 1}, c.scale);
     for (int i = static_cast<int>(spread * spread * 0.8f); i > 0; --i) {
@@ -449,9 +453,10 @@ VoxelModel seagrass(Ctx& c) {
         const int h = static_cast<int>(rng.range(hr.x, hr.y));
         const vec2 bend(rng.range(-0.18f, 0.18f), rng.range(-0.18f, 0.18f));
         const MaterialId mm = rng.chance(0.35f) ? mAlt : m;
+        const int tipFrom = tips && rng.chance(tipShare) ? static_cast<int>(h * (1.0f - tipLength * rng.range(0.6f, 1.4f))) : h;
         for (int y = 0; y < h; ++y) {
             const float t = static_cast<float>(y) / h;
-            b.setIfAir(ivec3(static_cast<int>(std::floor(q.x + bend.x * y * t)), y, static_cast<int>(std::floor(q.y + bend.y * y * t))), mm);
+            b.setIfAir(ivec3(static_cast<int>(std::floor(q.x + bend.x * y * t)), y, static_cast<int>(std::floor(q.y + bend.y * y * t))), y >= tipFrom ? mTip : mm);
         }
     }
     return b.build();
