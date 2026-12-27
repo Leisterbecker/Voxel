@@ -440,3 +440,10 @@ wo `WorldGenerator::seaCharacter` einen davon meldet; dafür gibt der Generator 
 neben `seaCharacterLabel`). Die ersten Arten sind Pollack (Schwarm im freien Wasser zwischen den Stängeln) und Gefleckter Lippfisch (einzeln am
 Grund, `bottom`). Beide sind neue Formen des vorhandenen Fischmodells statt eigener Körper: Sie schwimmen und schlagen mit dem Schwanz wie
 Rotauge und Forelle. Robben, Delfine und Schweinswal jagen sie noch nicht; die Meeresjäger haben noch keine Beutelisten.
+
+## D-C46 – Hering und Makrele: Schwärme des offenen Meers
+Damit das Meer überall belebt ist, nicht nur an Tangwald und Riff, schwimmen Hering (kühles Wasser bis 16 °C, ab 8 m Tiefe) und Makrele (8–20 °C,
+ab 6 m) in großen Schwärmen im freien Wasser; ihr Ort hängt nur an Tiefe und Wassertemperatur, nicht am Meeres-Charakter. Ein Schwarm ist wie
+bisher eine Kreatur mit bis zu 40 Mitgliedern (Obergrenze der Schwärme); wirklich große Heringsschwärme bräuchten eine höhere Grenze oder mehrere
+Schwärme dicht beieinander (offen).
+Beide sind weitere Formen des Fischmodells (`herring`, `mackerel`). Als Beute der Meeresjäger kommen sie in einem eigenen Schritt dazu.
