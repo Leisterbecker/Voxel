@@ -86,6 +86,7 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
   (bis 46 Meeres-Charaktere; Bit 62 nahm D-G47 für die großen Ströme). Testszene `scenes/kelp.json`.
 - D-U23: Brackwasser vor Flussmündungen (`sea.estuaries`, `estuaryAt`, Mündungen aus `Hydrology::mouthsNear`). Testszene
   `scenes/estuary.json`, Werkzeug `mouthfind.cpp`.
+- D-U24: Kaltwasserkorallen-Charakter an steilen Canyonwänden (`sea.coralWalls`), Werkzeug `wallfind.cpp`.
 - D-U17: Seeberggipfel als eigener Charakter (Fels, Kaltwasserkorallen, Glasschwämme, Seelilien, Tiefsee-Gorgonien), Schuttzungen
   am unteren Hang. Testszene `scenes/deep.json` (`seeberggipfel`).
 
