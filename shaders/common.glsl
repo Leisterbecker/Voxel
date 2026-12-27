@@ -92,6 +92,13 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     vec4 seaIce;         // ice on the sea (D-W45, seaice.glsl): x: thickness (m) at the render origin (< 0: none yet), yz: change per m, w: carries from (m)
     vec4 seaIceOpen;     // x: open water between the floes 0..1 there, yz: change per m, w: size of the largest floes (voxels)
     vec4 seaIceLook;     // x: sea level (m), y: 1 = any ice in sight, z: melt ponds 0..1
+    vec4 avalancheInfo;     // avalanche (D-W50, avalanche.glsl): x: nodes of its path (0 = none), y: s since the slide began (< 0: only cracked), z: how much of its track is left 0..1, w: m the front has come
+    vec4 avalancheLook;     // x: s in which the powder thins out, y: density of the cloud (0 = none), z: length of the path (m), w: s from the crack to the slide
+    vec4 avalancheMarkBox;  // xz corners around the track (m from the render origin)
+    vec4 avalancheBoxMin;   // xyz: corner around the cloud (m from the render origin), w: first node with a cloud
+    vec4 avalancheBoxMax;   // likewise, w: last node
+    vec4 avalancheNodes[32];  // xyz: ground (m from the render origin), w: half the width (m)
+    vec4 avalancheRun[32];    // x: m from the start, y: s after the slide began, z: m/s, w of the first: m of snow heaped up at the end
     vec4 treeSnow;       // snow on branches (D-W49, treesnow.glsl): x: load 0..1, y: load above the snow line, z: share of the places that let go of some in calm air, w: more in gusts
     vec4 snowDrifts;     // snowdrifts (D-W48, snowdrifts.glsl): xy: wind that carried the snow (x, z), length 0..1, z: 1 = the map is in use
 } U;

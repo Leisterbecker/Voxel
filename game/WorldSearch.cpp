@@ -229,8 +229,13 @@ void WorldSearch::submitRing() {
                             const double half = 0.5 * static_cast<double>(size);
                             const dvec3 c(static_cast<double>(x0) + half, 0.0, static_cast<double>(z0) + half);
                             const double y = std::min(from.y, static_cast<double>(g->surfaceAt(c.x, c.z).height)); // as deep as one stands
-                            std::vector<OreInfo> found;
-                            g->oresNear(dvec3(c.x, y, c.z), dvec3(half, 150.0 / g->voxelSize(), half), found);
+                            const double reach = 150.0 / g->voxelSize(), at = g->oreHeight(kind, c.x, c.z); // some kinds lie far below (D-H28)
+                            std::vector<OreInfo> found, deep;
+                            g->oresNear(dvec3(c.x, y, c.z), dvec3(half, reach, half), found);
+                            if (!std::isnan(at) && std::abs(at - y) > 0.5 * reach) {
+                                g->oresNear(dvec3(c.x, at, c.z), dvec3(half, reach, half), deep);
+                                found.insert(found.end(), deep.begin(), deep.end());
+                            }
                             Best best;
                             for (const OreInfo& o : found) {
                                 if (o.kind != kind || o.position.x < x0 || o.position.x >= x0 + size || o.position.z < z0 || o.position.z >= z0 + size) continue;

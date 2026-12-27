@@ -127,7 +127,7 @@ void TreeWind::follow(dvec3 center, float voxelSize, const Gather& gather, const
     submit([promise, gather, min, texel, voxelSize] { promise->set_value(build(gather(min, MAP_SIZE, texel), min, voxelSize)); });
 }
 
-void TreeWind::update(float dt, float time, const std::function<vec3(dvec3)>& wind) {
+void TreeWind::update(float dt, float time, const std::function<vec3(dvec3)>& wind, std::span<const Body> bodies) {
     if (!map_) return;
     for (size_t i = 0; i < states_.size(); ++i) {
         const TreeInfo& t = map_->trees[i];
@@ -149,7 +149,14 @@ void TreeWind::update(float dt, float time, const std::function<vec3(dvec3)>& wi
             s.vel = vec2(0.0f);
             continue;
         }
-        const vec2 target = (dir * (1.0f + along) + vec2(-dir.y, dir.x) * across) * lean;
+        vec2 target = (dir * (1.0f + along) + vec2(-dir.y, dir.x) * across) * lean;
+        if (h < BUSH_HEIGHT)
+            for (const Body& b : bodies) {
+                const dvec3 d = b.position - t.base * static_cast<double>(voxelSize_);
+                const float reach = t.radius * voxelSize_ + b.radius;
+                if (std::abs(d.y) > h || glm::length(dvec2(d.x, d.z)) > reach) continue;
+                target += b.velocity * (0.05f * (1.0f - 0.5f * static_cast<float>(glm::length(dvec2(d.x, d.z))) / reach));
+            }
         const int steps = std::clamp(static_cast<int>(std::ceil(dt * omega / 0.3f)), 1, 16);
         const float k = std::min(dt, 0.25f) / static_cast<float>(steps);
         for (int j = 0; j < steps; ++j) {

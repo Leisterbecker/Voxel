@@ -441,6 +441,10 @@ VoxelModel seagrass(Ctx& c) {
     const MaterialId m = c.mat("material", "seagrass_blade"), mAlt = c.mat("materialAlt", "seagrass_blade_dark");
     const float spread = c.lenRange("radius", 6.0f, 11.0f);
     const vec2 hr(c.lenRange("heightMin", 3.0f, 4.0f), c.lenRange("heightMax", 6.0f, 10.0f));
+    // Optional "tip" (D-U27): a share of the leaves ("tipShare") ends in a faded, brownish tip (Posidonia).
+    const bool tips = c.params.contains("tip");
+    const MaterialId mTip = tips ? c.mat("tip", "reed_dry") : AIR;
+    const float tipShare = c.num("tipShare", 0.5f), tipLength = c.num("tipLength", 0.25f);
     const int ext = static_cast<int>(spread) + 3;
     ModelBuilder b({-ext, -1, -ext}, {ext + 1, static_cast<int>(hr.y) + 2, ext + 1}, c.scale);
     for (int i = static_cast<int>(spread * spread * 0.8f); i > 0; --i) {
@@ -449,9 +453,10 @@ VoxelModel seagrass(Ctx& c) {
         const int h = static_cast<int>(rng.range(hr.x, hr.y));
         const vec2 bend(rng.range(-0.18f, 0.18f), rng.range(-0.18f, 0.18f));
         const MaterialId mm = rng.chance(0.35f) ? mAlt : m;
+        const int tipFrom = tips && rng.chance(tipShare) ? static_cast<int>(h * (1.0f - tipLength * rng.range(0.6f, 1.4f))) : h;
         for (int y = 0; y < h; ++y) {
             const float t = static_cast<float>(y) / h;
-            b.setIfAir(ivec3(static_cast<int>(std::floor(q.x + bend.x * y * t)), y, static_cast<int>(std::floor(q.y + bend.y * y * t))), mm);
+            b.setIfAir(ivec3(static_cast<int>(std::floor(q.x + bend.x * y * t)), y, static_cast<int>(std::floor(q.y + bend.y * y * t))), y >= tipFrom ? mTip : mm);
         }
     }
     return b.build();
@@ -734,6 +739,34 @@ VoxelModel pearlOyster(Ctx& c) {
     return b.build();
 }
 
+// Maerl (D-U28): a drift of loose, branched nodules of coralline red algae on the gravel, piled a little higher in the
+// middle. Live nodules pink to purple-red, dead ones pale; a few branch upwards or sideways by one voxel.
+VoxelModel maerl(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId live = c.mat("material", "crust_pink"), dead = c.mat("dead", "shell_pink"), deep = c.mat("dark", "red_algae");
+    const float spread = c.lenRange("radius", 5.0f, 11.0f);
+    const float deadShare = c.num("deadShare", 0.3f), darkShare = c.num("darkShare", 0.12f);
+    const int ext = static_cast<int>(spread) + 2;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 4, ext + 1}, c.scale);
+    for (int i = static_cast<int>(spread * spread * 1.6f); i > 0; --i) {
+        const vec2 q(rng.range(-spread, spread), rng.range(-spread, spread));
+        const float r = glm::length(q) / spread;
+        if (r > rng.range(0.75f, 1.05f)) continue;
+        const float u = rng.uniform();
+        const MaterialId m = u < deadShare ? dead : u < deadShare + darkShare ? deep : live;
+        ivec3 p(static_cast<int>(std::floor(q.x)), 0, static_cast<int>(std::floor(q.y)));
+        while (b.get(p) != AIR && p.y < 2) ++p.y; // pile up, higher in the middle
+        if (p.y > (r < 0.5f ? 2 : r < 0.8f ? 1 : 0)) continue;
+        b.setIfAir(p, m);
+        if (rng.chance(0.25f)) { // a branch
+            const int k = rng.rangeInt(0, 3);
+            const ivec3 d = k == 0 ? ivec3(0, 1, 0) : k == 1 ? ivec3(1, 0, 0) : k == 2 ? ivec3(0, 0, 1) : ivec3(-1, 0, 0);
+            b.setIfAir(p + d, m);
+        }
+    }
+    return b.build();
+}
+
 using GenFn = VoxelModel (*)(Ctx&);
 const std::unordered_map<std::string, GenFn>& registry() {
     static const std::unordered_map<std::string, GenFn> r = {
@@ -745,7 +778,7 @@ const std::unordered_map<std::string, GenFn>& registry() {
         {"uw_seagrass", seagrass},     {"uw_kelp", kelp}, {"uw_kelp_forest", kelpForest},           {"uw_wrack", wrack},
         {"uw_red_algae", redAlgae},    {"uw_anemones", anemones},   {"uw_sponges", sponges},
         {"uw_urchins_stars", urchinsStars}, {"uw_mussel_bed", musselBed}, {"uw_scallops", scallops},
-        {"uw_seapens", seapens},       {"uw_pearl_oyster", pearlOyster},
+        {"uw_seapens", seapens},       {"uw_pearl_oyster", pearlOyster}, {"uw_maerl", maerl},
     };
     return r;
 }

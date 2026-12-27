@@ -2,7 +2,9 @@
 
 #include "core/Log.hpp"
 #include "core/Paths.hpp"
+#include "world/Avalanche.hpp"
 #include "world/Atmosphere.hpp"
+#include "world/DuneMotion.hpp"
 #include "world/Materials.hpp"
 #include "world/Monsoon.hpp"
 #include "world/MountainClouds.hpp"
@@ -17,6 +19,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <format>
@@ -60,6 +63,18 @@ int runWeatherTest(const LaunchOptions& options) {
     const int days = static_cast<int>(options.weatherTest);
     log::info("Wettertest: {} Tage ab Tag {}, Talboden {:.0f} m ueber dem Bezug", days, startDay, ground);
     std::map<std::string, float> regimeHours;
+    Avalanche avalanche; // as if there were a steep slope at hand (D-W50)
+    if (wj.contains("avalanche")) avalanche.params.load(wj.at("avalanche"));
+    const Avalanche::SearchFn slope = [](dvec2, Avalanche::CoverFn, u64) {
+        Avalanche::Path p;
+        for (int k = 0; k < 8; ++k) p.nodes.push_back({dvec3(k * 80.0, k * -60.0, 0.0), 30.0f, k * 80.0f, 25.0f, k * 4.0f});
+        std::promise<std::optional<Avalanche::Path>> r;
+        r.set_value(p);
+        return r.get_future();
+    };
+    DuneMotion dunes; // as far as the dunes of a desert would wander here (D-G51)
+    if (wg.contains("dunes") && wg["dunes"].contains("motion")) dunes.load(wg["dunes"]["motion"]);
+    std::array<int, 6> windHours{}; // quarters of an hour by wind: steps of 2 m/s from 4 m/s
     float totalRain = 0.0f, totalSnow = 0.0f, maxDepth = 0.0f, snowDays = 0.0f;
     for (int d = startDay; d < startDay + days; ++d) {
         float tMin = 1e9f, tMax = -1e9f, frostMax = 0.0f, rainH = 0.0f, snowH = 0.0f, fogH = 0.0f, valleyH = 0.0f, stormH = 0.0f, hailH = 0.0f, hailMax = 0.0f;
@@ -68,10 +83,14 @@ int runWeatherTest(const LaunchOptions& options) {
         const double along = 30000.0 / (static_cast<double>(sim.frontSpeed()) * 3600.0);
         float firstRain[3] = {-1.0f, -1.0f, -1.0f};
         float frontGap = 0.0f, frontHour = 0.0f, coverHere = 0.0f, coverUp = 0.0f; // largest cloud difference upstream
+        float danger = 0.0f;
+        const u32 slides = avalanche.count();
         for (int q = 0; q < 96; ++q) { // every 15 minutes
             const double t = d * 24.0 + q * 0.25;
             sim.advance(t, ground);
             const AtmosphereState& s = sim.state();
+            dunes.advance(0.25f, s.windSpeed);
+            ++windHours[static_cast<size_t>(std::clamp((s.windSpeed - 2.0f) * 0.5f, 0.0f, 5.0f))];
             for (int k = 0; k < 3; ++k) {
                 const AtmosphereState a = sim.airAt(t, sim.frontShiftHours(dvec2(0.0)) + (k - 1) * along);
                 if (firstRain[k] < 0.0f && std::max(a.rain, a.snow) > 0.1f) firstRain[k] = q * 0.25f;
@@ -86,6 +105,8 @@ int runWeatherTest(const LaunchOptions& options) {
                 }
             }
             const float temp = s.temperature - s.lapseRate * ground;
+            avalanche.update(15.0f, 0.25f, {s.snowCover, s.snowLine, 150.0f, s.snowLineCover, std::max(s.rain, s.snow), s.windSpeed, temp, true}, dvec3(0.0), slope);
+            danger = std::max(danger, avalanche.danger());
             tMin = std::min(tMin, temp);
             tMax = std::max(tMax, temp);
             frostMax = std::max(frostMax, s.frost); // hoarfrost (D-W25)
@@ -113,6 +134,7 @@ int runWeatherTest(const LaunchOptions& options) {
                   frostMax, s.icicles, regimes);
         if (s.snowDepth > 0.01f)
             log::info("        Schnee {:.0f} cm, auf Aesten {:.2f}, verweht nach ({:.2f}, {:.2f})", s.snowDepth * 100.0f, s.treeSnow, s.driftX, s.driftZ); // D-W48, D-W49
+        if (danger > 0.1f) log::info("        Lawinengefahr bis {:.2f}, Abgaenge an einem steilen Hang: {}", danger, avalanche.count() - slides); // D-W50
         if (s.seaIce > 0.0f || sim.seaIce().water < 0.5f)
             log::info("        Meer {:.1f} C, Eis {:.0f} cm, offen {:.2f}", sim.seaIce().water, s.seaIce * 100.0f, s.seaIceOpen); // D-W45
         if (hailH > 0.0f) log::info("        Hagel {:.2f} h, Koerner am Boden bis {:.2f}", hailH, hailMax);
@@ -132,6 +154,10 @@ int runWeatherTest(const LaunchOptions& options) {
                       hm(firstRain[2]));
     }
     std::string share;
+    const float quarters = static_cast<float>(std::max(days * 96, 1)) / 100.0f;
+    log::info("Wind: unter 4 m/s {:.0f} %, 4-6 {:.0f} %, 6-8 {:.0f} %, 8-10 {:.0f} %, 10-12 {:.0f} %, darueber {:.0f} % | Duenen wanderten hier {:.1f} m, {:.2f} m je Tag",
+              windHours[0] / quarters, windHours[1] / quarters, windHours[2] / quarters, windHours[3] / quarters, windHours[4] / quarters, windHours[5] / quarters,
+              dunes.distance, dunes.distance / std::max(days, 1));
     for (const auto& [name, hours] : regimeHours)
         share += std::format("{}{} {:.0f} %", share.empty() ? "" : ", ", name, 100.0f * hours / (24.0f * std::max(days, 1)));
     log::info("Summe: Regen {:.0f} h, Schnee {:.0f} h, {} Tage mit Schneedecke, groesste Schneehoehe {:.0f} cm | {}", totalRain,

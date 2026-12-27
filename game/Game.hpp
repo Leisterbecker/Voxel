@@ -34,6 +34,7 @@
 #include "render/VulkanContext.hpp"
 #include "world/BodyClimate.hpp"
 #include "world/AfterRain.hpp"
+#include "world/Avalanche.hpp"
 #include "world/Waves.hpp"
 #include "world/PortalScene.hpp"
 #include "world/Atmosphere.hpp"
@@ -44,6 +45,8 @@
 #include "world/WeatherSim.hpp"
 #include "world/Materials.hpp"
 #include "world/Structures.hpp"
+#include "world/DuneMotion.hpp"
+#include "world/SandPlumes.hpp"
 #include "world/World.hpp"
 #include "world/WorldGenerator.hpp"
 #include "world/WorldMap.hpp"
@@ -237,9 +240,19 @@ private:
     Heat heat_; // shimmer, haze and dust devils on hot days (D-W38)
     Heat::Soil dustSoil(dvec2 xz) const;
     SandStorm sandStorm_; // in dry country (D-W42)
+    DuneMotion duneMotion_; // wandering dunes (D-G51)
+    SandPlumes sandPlumes_; // sand blowing off their crests (D-G52)
+    double duneClock_ = -1.0; // game days at the last update
+    void updateDunes(float dt);
     Tornado tornado_;     // in severe thunderstorms, waterspouts over the sea (D-W43)
     Tornado::Ground tornadoGround(dvec2 xz) const;
     Tornado::Place tornadoPlace() const;
+    Avalanche avalanche_; // on steep snowy mountainsides (D-W50, game/AvalancheGame.cpp)
+    float avalancheGrip_ = 0.0f, carriedHarm_ = 0.0f; // how much it holds the player, harm done by this one
+    void updateAvalanche(float dt, float gameHours);
+    void applyAvalanche(); // before the movement: carries the player along
+    void avalancheUniforms(FrameUniforms& u, const i64vec3& origin) const;
+    void registerAvalancheCommands();
     // Weather at the player's body (D-W44, game/BodyWeather.cpp): only measured, the player's side draws the consequences.
     BodyClimate bodyClimate_;
     bool bodyClimateOn_ = true;

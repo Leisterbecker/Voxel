@@ -15,6 +15,7 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 #include "snow.glsl"
 #include "seaice.glsl"
 #include "snowdrifts.glsl"
+#include "avalanche.glsl"
 
 shared float topOf[64];
 
@@ -90,7 +91,14 @@ void main() {
         float lies = driftedDepth(w.xz, A.snow.x);
         float depth = lies * precipExposure(w + vec3(0.0, 0.02, 0.0));
         if (depth > 0.004) depth = max(depth - snowTrackSmooth(w.xz) * lies / A.snow.x, 0.0) * snowPattern(w.xz, cover); // tracks go as deep as the snow
+        vec3 slide = avalancheMarks((vec2(cell - U.origin.xz) + 0.5) * vs, 0.0); // D-W50
+        depth = depth * (1.0 - 0.75 * slide.x) + slide.y * U.avalancheRun[0].w * (0.25 + 1.25 * avalancheClods(w.xz));
         if (tree) depth = 0.12 * treeSnowAt(w - vec3(0.0, 0.5 * vs, 0.0)); // a cushion on the branch (D-W49)
+        if (tree) // bodies shake it off the bushes they part (D-R32)
+            for (int i = 0; i < int(A.interactionPrev.z); ++i) {
+                vec3 d = w - A.pushers[i].xyz;
+                if (d.y > 0.0 && d.y < A.pusherVel[i].z + 0.5) depth *= smoothstep(A.pushers[i].w + 0.2, A.pushers[i].w + BRUSH_WIDTH, length(d.xz));
+            }
         vec2 edge = min(vec2(local), vec2(SNOW_MAP_SIZE - 1 - local));
         depth *= smoothstep(0.0, max(U.snowRelief.z, 1.0), min(edge.x, edge.y));
         if (depth > 0.004) top = groundRel + depth / vs;

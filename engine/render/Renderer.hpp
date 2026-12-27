@@ -16,6 +16,7 @@
 #include "render/VulkanContext.hpp"
 #include "world/FarField.hpp"
 #include "world/FarView.hpp"
+#include "world/SandPlumes.hpp"
 
 #include <array>
 #include <filesystem>
@@ -127,6 +128,13 @@ struct FrameUniforms {
     vec4 seaIce{-1.0f, 0.0f, 0.0f, 0.1f};     // ice on the sea (D-W45, seaice.glsl): x: thickness (m) at the render origin (< 0: none yet), yz: change per m, w: carries from (m)
     vec4 seaIceOpen{0.0f, 0.0f, 0.0f, 1500.0f}; // x: open water between the floes 0..1 there, yz: change per m, w: size of the largest floes (voxels)
     vec4 seaIceLook{0.0f};                    // x: sea level (m), y: 1 = any ice in sight, z: melt ponds 0..1
+    vec4 avalancheInfo{0.0f};     // avalanche (D-W50, avalanche.glsl): x: nodes of its path (0 = none), y: s since the slide began (< 0: only cracked), z: how much of its track is left 0..1, w: m the front has come
+    vec4 avalancheLook{0.0f};     // x: s in which the powder thins out, y: density of the cloud (0 = none), z: length of the path (m), w: s from the crack to the slide
+    vec4 avalancheMarkBox{0.0f};  // xz corners around the track (m from the render origin)
+    vec4 avalancheBoxMin{0.0f};   // xyz: corner around the cloud (m from the render origin), w: first node with a cloud
+    vec4 avalancheBoxMax{0.0f};   // likewise, w: last node
+    vec4 avalancheNodes[32]{};  // xyz: ground (m from the render origin), w: half the width (m)
+    vec4 avalancheRun[32]{};    // x: m from the start, y: s after the slide began, z: m/s, w of the first: m of snow heaped up at the end
     vec4 treeSnow{0.0f};   // snow on branches (D-W49, treesnow.glsl): x: load 0..1, y: load above the snow line, z: share of the places that let go of some in calm air, w: more in gusts
     vec4 snowDrifts{0.0f}; // snowdrifts (D-W48, snowdrifts.glsl): xy: wind that carried the snow (x, z), length 0..1, z: 1 = the map is in use
 };
@@ -276,6 +284,8 @@ public:
     float exposure() const;
     float averageLuminance() const;
     TreeWind* treeWind = nullptr; // trees in the wind (D-R18), owned by the game
+    const SandPlumes* sandPlumes = nullptr; // sand on the crests of dunes (D-G52), owned by the game
+    bool sandPlumesHidden = false;          // the camera is under ground
     float windSpeed = 0.0f;       // mean wind (m/s), for the flutter of the foliage
     float litShare() const; // share of the view lit by more than the lantern (D-R16), smoothed
     double gpuLastFrameMs() const { return gpuLastMs_; } // all passes of the last measured frame (benchmarks)
@@ -305,6 +315,8 @@ private:
         Buffer trees;  // TreeWind map (D-R18, binding 33)
         Buffer portal; // FarView cells (D-R24, binding 34)
         u32 portalVersion = 0;
+        Buffer plumes; // SandPlumes map (D-G52, binding 37)
+        std::shared_ptr<const SandPlumes::Map> plumesShown;
         Buffer farStaging; // one ring on its way to farBuffer_ (D-R27)
         Buffer lights; // MAX_LIGHTS GpuLight
         Buffer instances; // MAX_INSTANCES VoxelInstanceGpu

@@ -1152,3 +1152,49 @@ Daten in `worldgen.json` → `shrines`):
 - Welt um den Start (ohne Kleinstellen) und Welt ohne Planetenkarte bitgleich. Nächstes junges Vulkanland: 29 km nordöstlich vom Start. Szene `scenes/dryland.json`, Fundorte mit
   `docs/history/worldgen/tools/drysites.cpp`, Formen allein in Sekunden mit `tools/formview.cpp`.
 - Offen: glühende Lava an der Oberfläche, Dampf über Fumarolen und Geysiren (Rendering), eigene Tiere (Kreaturen).
+
+## D-G50 – Hanglagen (Catena) und seltene Mikrobiome
+- **Lage am Hang** (`Hydrology::Sample::position`, `SiteInfo::position`): 1 = Kuppe oder Grat, etwa 0 = Hang und Ebene, −1 = Hangfuß und Senke. Sie kommt aus der Höhe über
+  dem Mittel der Umgebung, gemessen an deren Rauheit, einmal für den einzelnen Hügel (60 m) und einmal für den Bergrücken (190 m). Ebenes Land hat keine Lage.
+- **Mikrobiome mit Ort** (`patches[].place`: `position`, `north`, `slope` als weiche Fenster): `share` gilt dann innerhalb des Fensters. Auf Kuppen ist der Boden flach und
+  trocken, am Hangfuß tief und feucht. 36 Paare und Einzelne, z. B. Kuppenwald mit Krüppeleichen und Schluchtwald mit Bärlauch, Magerrasen und Fettwiese, rote Kuppe und
+  Schwarzerde der Savanne, Elfenwald und Baumfarnschlucht im Nebelwald, Windheide und Schneetälchen der Tundra.
+- **Seltene Mikrobiome** (`patches[].rare`): Ein zweites, viel weiteres Rauschen gibt Gegenden vor. Dort liegen mehrere Flecken beisammen, danach kilometerweit keiner. 13 Arten:
+  Hasenglöckchenwald, Eibenhain, Zitterpappelhain, Silberwald, Orchideenhang, Krokuswiese, Märzenbecherwald, Pfingstrosensteppe u. a.
+- `"position"` gibt es auch in den `site`-Fenstern von Pflanzen, Bodenflecken, Beständen und Kleinstellen. Neue Mikrobiome stehen hinter den alten, deren Anteile bleiben.
+- **Umrisse**: Das Rauschen der Mikrobiome liegt auf einem Quadratraster und machte manche Flecken eckig. `patchWarp` verschiebt die Abfrage um bis zu gut 20 m. Dadurch
+  verschieben sich alte Flecken leicht (nur Planetenwelt).
+- **Bäume** (`HillPlants.cpp`): krumme Bäume mit offener Krone (Krüppeleiche, Elfenbaum, Eibe), Gerippe toter Nadelbäume mit Bartflechten.
+- Karte `--map-layer position`, `inspect` nennt die Lage. Werkzeuge: `tools/slopeview.cpp` (Lage und Mikrobiome im Schummerbild), `tools/patchsites.cpp` (beste Stelle je Mikrobiom
+  um einen Ort). Szene `scenes/slopes.json`.
+- Welt ohne Planetenkarte bitgleich; die Welt um den Start ändert sich, das ist gewollt.
+- Grenze: höchstens 255 Oberflächenbiome samt Mikrobiomen, 225 sind vergeben. Die Fernsicht kennt die Lage nicht und zeigt das Hauptbiom.
+
+## D-G51 – Wanderdünen
+Wunsch des Nutzers: Die Wüste soll leben. Bisher lagen die Dünen fest.
+- **Eine Zahl statt gespeicherter Welt**: `WorldGenerator::setSandShift` sagt, wie viele Meter die Dünen gewandert sind. Der Boden bleibt eine reine Funktion aus Seed, Ort und
+  dieser Zahl; nichts muss gespeichert werden. Es wandern die Dünen und ihre Rippeln, die großen Rücken sind zu schwer.
+- **Der Wind bestimmt das Tempo** (`engine/world/DuneMotion.hpp`, `worldgen.json` → `dunes.motion`): Sand fliegt erst ab 3,5 m/s und dann mit der dritten Potenz. Bei gewöhnlichem Wind
+  sind es 0,6 m je Spieltag, im Sandsturm so viel wie sonst in Tagen. Die Richtung ist immer die des vorherrschenden Windes, der die Dünen geformt hat. In Skripten stehen sie.
+- **Nachziehen im Hintergrund** (`World::sandMoved`): Jeder Chunk weiß, wie weit er von der Dünenoberfläche entfernt liegt und bei welchem Stand er entstand. Nach je 0,3 m werden nur
+  die betroffenen neu erzeugt, nahe zuerst und nach allen fehlenden; der alte bleibt bis dahin sichtbar. Grobe Ebenen folgen erst, wenn sich bei ihnen ein Voxel ändert.
+  Die beiden feinen Ringe der Fernsicht folgen nach 6 m.
+- **Orte bleiben stehen**: Um Ruinen, Schreine, Höhleneingänge und den Grenzwall ruhen die Dünen, 70 m weit geht das über. Sonst hinge mancher Fels in der Luft.
+  Alles, was sich der Generator je Zelle merkt (Orte, Kleinstellen, Eingänge), rechnet mit den Dünen von Anfang an (`SandScope`), sonst hinge die Welt davon ab, wann man fragt.
+  Kleinstellen verschwinden unter einer Düne, die über sie zieht. Höhlen kennen nur den alten Boden, sie atmen nicht mit.
+- **Arbeit des Spielers bleibt**: Zu bearbeiteten Chunks wird der unberührte Zustand behalten. Was davon abweicht, ist vom Spieler und bleibt, der Rest folgt dem Sand. Bauten werden
+  verschüttet und wieder frei. Eine Grube ist weg, wenn die Düne ganz über sie hinweggezogen ist.
+- Wer von Sand überrascht wird, steht wieder oben (`CharacterController`).
+- **Geprüft** (`docs/history/worldgen/tools/dunetest.cpp`): Nach jedem Schritt sind alle geladenen Chunks voxelgleich mit denen eines zweiten, frischen Generators, auch nach großen Sprüngen und dem Weg
+  zurück. Ohne Wanderung ist die Welt bitgleich mit vorher.
+- Befehl `dunes [m | +m]`, Variable `dunes.perDay` (0 = sie stehen).
+
+## D-G52 – Sandfahnen an den Dünenkämmen
+- Bei starkem Wind schießt der Sand über die scharfe Kante und hängt als dünner Schleier über dem Lee (`engine/world/SandPlumes.*`, `shaders/sandplume.glsl`, `weather.json` → `sandPlumes`).
+- **Karte statt Suche im Bild**: Ein Hintergrundjob liest den fertigen Boden im Umkreis von 512 m (4-m-Zellen), findet für den Wind am Ort die Kämme (Anstieg davor, Abfall dahinter) und trägt
+  ihren Sand windabwärts in eine Karte (Höhe, Dichte, Weg). Dreht der Wind, wird nur dieser zweite Schritt wiederholt.
+- **Bild**: Der Sehstrahl läuft in Schritten von 2 bis 16 m durch die Karte und überspringt leere Blöcke von 32 m. Die Schritte liegen für alle Strahlen gleich, sonst sähe man die Blockkanten. Weil die Fahne an der Kante kaum einen halben Meter dick ist, wird ihr
+  Anteil am Strahl ausgerechnet statt abgetastet. Schlieren ziehen mit dem Wind, Böen lassen ganze Strecken aufrauchen oder ruhen. Gegen die Sonne leuchten sie.
+- Eigener Speicherpuffer (Bindung 37), weil der Atmosphären-Block voll ist. Ohne Dünen in der Nähe, bei Flaute, nassem Sand und unter Tage kostet es nichts.
+- Sandstürme, Staubwand und Schlieren am Boden (D-W42) sind unverändert; der Staub hat dieselbe Farbe und dasselbe Licht.
+- Variable `dunes.plumes` (0 = aus). Kammstellen findet `docs/history/worldgen/tools/plumeview.cpp`.

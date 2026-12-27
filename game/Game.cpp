@@ -166,7 +166,7 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
                         "          [--find biome|patch|poi [--pos x,y,z] [--find-radius m]]\n"
                         "          [--orography file.bmp [--pos x,y,z] [--weather name]]\n"
                         "          [--planet-map file.bmp [--planet-layer height|plates|crust|temperature|precipitation|climate|snow] [--map-size px]]\n"
-                        "          [--map-layer biomes|height|temperature|humidity|underground|caves|moisture|soil|aspect|region|stands|rock]\n"
+                        "          [--map-layer biomes|height|temperature|humidity|underground|caves|moisture|soil|aspect|region|stands|rock|position]\n"
                         "          [--map-depth m | --map-y m] [--exec \"befehl; befehl\"] [--script datei]\n"
                         "          [--scene szene.json [--out ordner]] [--bookmark name] [--compare a b [--out ordner]]\n"
                         "          [--audio-test seconds [--gait sneak|walk|run] [--jump-every s] [--audio-device]] [--audio-out mix.wav]\n"
@@ -271,8 +271,12 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         if (wj.contains("sandstorm")) sandStorm_.params.load(wj.at("sandstorm"));
         if (wj.contains("tornado")) tornado_.params.load(wj.at("tornado"));
         sky_.tornado = &tornado_;
+        if (wj.contains("avalanche")) avalanche_.params.load(wj.at("avalanche"));
         if (wj.contains("body")) bodyClimate_.params.load(wj.at("body"));
         weather_.setSandStorm(&sandStorm_);
+        if (const auto& d = assetJson_.worldgen; d.contains("dunes") && d["dunes"].contains("motion")) duneMotion_.load(d["dunes"]["motion"]); // D-G51
+        if (wj.contains("sandPlumes")) sandPlumes_.params.load(wj.at("sandPlumes"));
+        renderer_.sandPlumes = &sandPlumes_;
         sky_.sandStorm = &sandStorm_;
         if (wj.contains("mountainClouds")) mountainClouds_.params.load(wj.at("mountainClouds"));
         // Weather simulation (D-W9): the game's default source; scripts and screenshots keep the day schedule
@@ -389,6 +393,7 @@ Game::~Game() {
     map_.reset();
     world_.reset();
     farField_.reset(); // likewise
+    sandPlumes_.reset();
     portalView_.scene.reset(); // waits for its jobs
     console_.reset();
     jobs_.reset();
@@ -615,6 +620,7 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
         u.seaIceOpen = vec4(f.open + glm::dot(f.openAcross, at), f.openAcross, std::max(std::round(f.floeSize / voxelSize_), 1.0f));
         const float thaw = weather_.state().temperature; // melt ponds
         const AtmosphereState& w = weather_.state(); // snowdrifts (D-W48)
+        avalancheUniforms(u, origin);
         renderer_.snowDrift = vec4(vec2(w.driftX, w.driftZ) * snowDrifts_, w.snowDepth > 0.004f && snowDrifts_ * glm::length(vec2(w.driftX, w.driftZ)) > 0.02f ? 1.0f : 0.0f, 0.0f);
         const float load = std::clamp(w.treeSnow, 0.0f, 1.0f) * treeSnowShown_; // snow on branches (D-W49)
         u.treeSnow = vec4(load, 0.6f * treeSnowShown_, snowSlides_ * load * (0.012f + 0.25f * glm::smoothstep(-0.5f, 3.0f, placeAir_.temperature)), snowSlides_ * load * 0.35f);
@@ -1216,14 +1222,17 @@ int Game::run() {
                 return result;
             });
         }
+        std::vector<TreeWind::Body> bushBodies;
         {
-            // Bodies on the ground push plants aside (D-W8): player and animals.
+            // Bodies on the ground push plants aside (D-W8): player and animals. Jumping ones still part bushes (D-R32).
             std::vector<PlantPusher> pushers;
             const double vs = voxelSize_;
             for (auto [entity, body] : registry_.view<CharacterBody>().each()) {
-                if (!body.onGround) continue;
+                if (!body.onGround && entity == player_ && registry_.get<PlayerControl>(player_).flying) continue;
                 pushers.push_back({body.position * vs, static_cast<float>(body.halfWidth * vs * 1.2),
-                                   vec2(static_cast<float>(body.velocity.x * vs), static_cast<float>(body.velocity.z * vs))});
+                                   vec2(static_cast<float>(body.velocity.x * vs), static_cast<float>(body.velocity.z * vs)),
+                                   static_cast<float>(body.height * vs), body.onGround});
+                bushBodies.push_back({pushers.back().position, pushers.back().radius, pushers.back().velocity});
             }
             sky_.setPushers(pushers);
         }
@@ -1274,7 +1283,7 @@ int Game::run() {
             const vec4 mean = sky_.wind().uniformMean();
             const dvec3 drift = fixed ? dvec3(mean.x, 0.0, mean.y) * static_cast<double>(renderer_.windSwayTime) : dvec3(0.0);
             treeWind_.update(fixed ? renderer_.windSwayStep : dt, fixed ? renderer_.windSwayTime : static_cast<float>(time),
-                             [&](dvec3 m) { return sky_.wind().at(m, -drift); });
+                             [&](dvec3 m) { return sky_.wind().at(m, -drift); }, bushBodies);
             renderer_.treeWind = &treeWind_;
             renderer_.windSpeed = glm::length(sky_.wind().localMean(registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_)));
         }
@@ -1309,6 +1318,7 @@ int Game::run() {
         players_->control(tr, pc, registry_.get<Locomotion>(player_), act, time);
         applySkillBonuses(); // practice: faster walking and swimming (D-P8)
         applySurvivalEffects(); // freezing or overheated: slower; dying: still (D-P10)
+        applyAvalanche();       // carried along by flowing snow (D-W50)
         updateClimbing(dt);  // walls and ladders (D-P9)
         auto& rig = registry_.get<player::CameraRig>(player_);
         if (act.hit(player::Action::ToggleView)) rig.thirdPerson = !rig.thirdPerson;
@@ -1323,8 +1333,13 @@ int Game::run() {
             for (auto [entity, body, loco] : registry_.view<CharacterBody, Locomotion>().each()) {
                 float depth = sky_.snowDepthAt(body.position * vs);
                 if (entity == player_ && depth > 0.0f) depth *= playerSnowDrift(body.position);
+                const Avalanche::Snow left = avalanche_.snowAt(dvec2(body.position.x, body.position.z) * vs); // D-W50
+                depth = depth * left.share + left.heap;
                 const float knee = static_cast<float>(body.height * vs) * 0.3f;
-                loco.groundSpeed = 1.0f - 0.55f * glm::smoothstep(0.0f, std::max(knee, 0.05f), depth);
+                loco.groundSpeed = 1.0f - 0.55f * (entity == player_ ? 1.0f - avalancheGrip_ : 1.0f) * glm::smoothstep(0.0f, std::max(knee, 0.05f), depth);
+                // Pushing through bushes is slower too (D-R32).
+                const dvec3 side(body.halfWidth, 0.0, body.halfWidth);
+                loco.groundSpeed *= 1.0f - 0.5f * (entity == player_ ? 1.0f - avalancheGrip_ : 1.0f) * world_->brushShare(body.position - side, body.position + side + dvec3(0.0, body.height, 0.0));
                 loco.iceGrip = glm::mix(0.12f, 0.8f, glm::smoothstep(0.005f, 0.04f, depth)); // bare ice is slippery (D-W25)
             }
         }
@@ -1356,6 +1371,7 @@ int Game::run() {
         farField_.update(dvec2(eye.x, eye.z), *generator_, [this](std::function<void()> job) { jobs_->submit(800.0f, std::move(job), "Fernfeld"); }); // D-R27
         renderer_.setFarField(farField_.rings());
         updateFogBase(eye, dt);
+        updateDunes(dt);
         world_->update(eye);
         updateEditing(input, eye, fwd);
         if (inspector_.open) inspector_.update(inspectorContext());
@@ -1483,6 +1499,24 @@ int Game::run() {
     return console_->timeouts() > 0 ? 1 : 0;
 }
 
+// Wandering dunes (D-G51): the wind of the game moves them, in scripts they stand where they began.
+void Game::updateDunes(float dt) {
+    if (!generator_->movesDunes()) return;
+    const double now = weather_.day() + hour_ / 24.0;
+    const bool simulated = weather_.source() == WeatherController::Source::Simulation;
+    if (simulated && duneClock_ >= 0.0 && std::abs(now - duneClock_) > 0.2) duneMotion_.skip(static_cast<float>(now - duneClock_)); // the day was set
+    if (simulated && timeRuns_) {
+        // Sand only flies where it is dry; elsewhere the dunes far away have their ordinary wind.
+        const float hours = dt / 60.0f * timeSpeed_;
+        duneMotion_.advance(hours, sandStorm_.dryness() > 0.3f ? weather_.state().windSpeed : duneMotion_.usual);
+    }
+    duneClock_ = now;
+    const float shift = duneMotion_.shift();
+    if (std::abs(shift - generator_->sandShift()) < 0.5f * duneMotion_.step || !world_->sandSettled()) return; // one step at a time
+    generator_->setSandShift(shift);
+    world_->sandMoved();
+}
+
 void Game::updatePlaceMood(dvec2 p, float dt) {
     const WorldGenerator* gen = generator_.get();
     const double vs = voxelSize_;
@@ -1604,9 +1638,20 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
     desert.simulated = weather_.source() == WeatherController::Source::Simulation;
     sandStorm_.update(dt, dt / 60.0f * (timeRuns_ ? timeSpeed_ : 1.0f), w, desert, p, [this](dvec2 xz) { return dustSoil(xz); });
 
+    // Sand blowing off the crests of dunes (D-G52): dry sand only.
+    if (gen->movesDunes()) {
+        const vec2 blow = sky_.wind().localMean(eye);
+        sandPlumes_.update(p, w.wetness > 0.3f || w.snowCover > 0.3f ? vec2(0.0f) : blow, gen->sandShift(),
+                           [gen](float* out, dvec2 corner, int n, float spacing) { gen->surfaceHeights(out, corner, n, spacing); },
+                           [gen, vs](double x, double z) { return gen->movingSand(x / vs, z / vs); },
+                           [this](std::function<void()> job) { jobs_->submit(900.0f, std::move(job), "Sandfahnen"); });
+        renderer_.sandPlumesHidden = eye.y / vs < gen->surfaceAt(eye.x / vs, eye.z / vs).height - 3.0 / vs;
+    }
+
     // Tornadoes and waterspouts (D-W43).
     tornado_.update(dt, dt / 60.0f * (timeRuns_ ? timeSpeed_ : 1.0f), w, tornadoPlace(), p, sky_.wind().mean(), [this](dvec2 xz) { return tornadoGround(xz); });
     sky_.wind().vortex = tornado_.vortex();
+    updateAvalanche(dt, dt / 60.0f * (timeRuns_ ? timeSpeed_ : 1.0f));
     updateBodyClimate(dt);
 }
 

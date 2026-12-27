@@ -49,7 +49,14 @@ public:
     void follow(dvec3 center, float voxelSize, const Gather& gather, const Submit& submit, const Standing& standing);
 
     // Advances the oscillators by dt. dt <= 0: the trees stand still in their mean lean (scripts).
-    void update(float dt, float time, const std::function<vec3(dvec3 worldM)>& wind);
+    // `bodies` drag the bushes they walk through along; behind them the bush swings back (D-R32).
+    struct Body {
+        dvec3 position{0.0}; // feet, world m
+        float radius = 0.3f;
+        vec2 velocity{0.0f}; // m/s
+    };
+    void update(float dt, float time, const std::function<vec3(dvec3 worldM)>& wind, std::span<const Body> bodies = {});
+    static constexpr float BUSH_HEIGHT = 3.5f; // m; must match trace.glsl
 
     // Writes the map for the shader into the buffer of a frame. First half: xy sway of the tree top (voxels), z ground
     // relative to originY, w whole number of 1/8 voxels: height above it, fraction: how much the foliage flutters.

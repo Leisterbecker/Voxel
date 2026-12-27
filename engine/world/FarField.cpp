@@ -74,6 +74,7 @@ std::vector<WorldGenerator::FarLook> WorldGenerator::farLooks() const {
 }
 
 void WorldGenerator::farGrid(i64 x0, i64 z0, int n, int step, FarSample* out) const {
+    const SandScope drift(sandShift_); // D-G51
     const std::vector<FarLook> looks = farLooks();
     const size_t count = static_cast<size_t>(n) * n;
     std::array<std::vector<float>, 8> raw;
@@ -106,9 +107,10 @@ void WorldGenerator::farGrid(i64 x0, i64 z0, int n, int step, FarSample* out) co
         h += carve[k];
         GreatRivers::Site great;
         const bool near = lastGreatRiver(x, z, great);
-        const float sand = dunes_.enabled ? duneHeight(x, z, duneSea(r, x, z)) * (near ? 1.0f - great.plain : 1.0f) : 0.0f; // D-G43
+        const float sand = dunes_.enabled ? dunesNow(x, z, duneSea(r, x, z), nullptr) * (near ? 1.0f - great.plain : 1.0f) : 0.0f; // D-G43
         h += sand;
         lift += sand;
+        out[k].dunes = sand > 0.0f;
         if (planet_ && static_cast<float>(step) * voxelSize_ <= 130.0f && lake[k] <= -1e29f) { // buttes and lava (D-G49)
             DryPart part;
             const float form = dryForm(r, x, z, h, 1e9f, part) + lavaForm(r, x, z, h, 1e9f);
@@ -137,8 +139,9 @@ void WorldGenerator::farGrid(i64 x0, i64 z0, int n, int step, FarSample* out) co
                 continue;
             }
             const auto at = [&](int a, int c) { return out[std::clamp(a, 0, n - 1) + static_cast<size_t>(std::clamp(c, 0, n - 1)) * n].height; };
-            const float slope = std::hypot(at(i + 1, j) - at(i - 1, j), at(i, j + 1) - at(i, j - 1)) / (2.0f * static_cast<float>(step));
-            const int seen = patchBiome(biome[k], static_cast<double>(x0 + static_cast<i64>(i) * step), static_cast<double>(z0 + static_cast<i64>(j) * step), ps[k].land, slope);
+            const vec2 gradient = vec2(at(i + 1, j) - at(i - 1, j), at(i, j + 1) - at(i, j - 1)) / (2.0f * static_cast<float>(step));
+            const float slope = glm::length(gradient);
+            const int seen = patchBiome(biome[k], static_cast<double>(x0 + static_cast<i64>(i) * step), static_cast<double>(z0 + static_cast<i64>(j) * step), ps[k].land, gradient, 0.0f);
             const SurfaceBiome& b = surface_[seen];
             const FarLook& look = looks[(ps[k].land.n ? ps[k].land.type[0] : landFx_.size()) * surface_.size() + static_cast<size_t>(seen)];
             s.ground = b.surface, s.other = b.surface, s.share = 0.0f;
@@ -168,7 +171,9 @@ std::shared_ptr<const FarRing> FarRing::build(const WorldGenerator& gen, i64vec2
     r->spacing = static_cast<float>(step) * gen.voxelSize();
     r->words.resize(WORDS);
     std::vector<FarSample> s(static_cast<size_t>(N) * N);
+    r->sandShift = gen.sandShift();
     gen.farGrid(corner.x, corner.y, N, step, s.data());
+    r->dunes = std::any_of(s.begin(), s.end(), [](const FarSample& q) { return q.dunes; });
     for (size_t k = 0; k < s.size(); ++k) {
         r->words[2 * k] = std::bit_cast<u32>(s[k].height * gen.voxelSize());
         r->words[2 * k + 1] = (s[k].ground & 0xFFFu) | ((s[k].other & 0xFFFu) << 12) |
@@ -214,7 +219,8 @@ void FarField::update(dvec2 observer, const WorldGenerator& gen, const SubmitFn&
         const dvec2 middle = observer / static_cast<double>(step);
         if (const auto& r = rings_[i]) {
             const dvec2 off = glm::abs(middle - dvec2(r->corner) / static_cast<double>(step) - dvec2(0.5 * FarRing::N));
-            if (std::max(off.x, off.y) < SHIFT) continue;
+            const bool drifted = r->dunes && r->spacing < 100.0f && std::abs(gen.sandShift() - r->sandShift) > DUNE_STEP;
+            if (std::max(off.x, off.y) < SHIFT && !drifted) continue;
             if (std::max(off.x, off.y) > FarRing::N / 2) rings_[i] = nullptr; // jumped away
         }
         complete_ = false;

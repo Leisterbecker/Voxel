@@ -49,8 +49,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Testszene `scenes/root_heart.json`; Spiegelsee `MirrorLake.cpp`, `wonders.mirrorLake`, `find mirror_lake`, D-H19, Testszene `scenes/mirror_lake.json`; Titanenhand `TitanHand.cpp`,
                  `wonders.titanHand`, `find titan_hand`, D-H20, Testszene `scenes/titan_hand.json`), Catacombs (Katakomben unter den Kapellenruinen, `catacombs`, `catacombsNear`, D-H21,
                  Testszene `scenes/catacombs.json` mit `scenes/headless_mines.json`), SeaCaves (Höhlen des Meeres: hinter blauen Löchern, in Klippen, unter dem Meeresgrund, `seaCaves`,
-                 `seaCavesNear`, `find sea_cave_…`, Werkzeug `docs/history/caves/tools/seacaves.cpp`, D-H23, Testszene `scenes/sea_caves.json` mit `scenes/headless_mines.json`; Schmugglerhöhle in Meeresgrotten `SeaHideout.cpp`, `seaCaves.hideout`, `find smuggler_cave`, D-H24, Testszene `scenes/smugglers.json`), Ores (Erzvorkommen: Gänge und Flöze, an Höhlen- und Felswänden mit eigener 3D-Form je Sorte, `ores`, `oresNear`, `find ore_coal|ore_copper|ore_tin|ore_iron|ore_lead|ore_sulfur`, Werkzeug `docs/history/caves/tools/orefind.cpp`,
-                 D-H25, D-H26, Testszene `scenes/ores.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
+                 `seaCavesNear`, `find sea_cave_…`, Werkzeug `docs/history/caves/tools/seacaves.cpp`, D-H23, Testszene `scenes/sea_caves.json` mit `scenes/headless_mines.json`; Schmugglerhöhle in Meeresgrotten `SeaHideout.cpp`, `seaCaves.hideout`, `find smuggler_cave`, D-H24, Testszene `scenes/smugglers.json`), Ores (Erzvorkommen: Gänge und Flöze, an Höhlen- und Felswänden mit eigener 3D-Form je Sorte, `ores`, `oresNear`, `find ore_coal|ore_copper|ore_tin|ore_iron|ore_lead|ore_sulfur|ore_silver|ore_gold|ore_tungsten|ore_obsidian|ore_mithril`, Werkzeug `docs/history/caves/tools/orefind.cpp`,
+                 D-H25 bis D-H28, Testszene `scenes/ores.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
                  kalten Fenstern, `belt`, `beltAt`/`layerDepth`, D-H9, Testszene `scenes/cave_climates.json`; flüssige Lava mit Seen, Strömen, Fällen, `belt.lava`, D-H10), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
                  Underwater (alles unter dem Wasserspiegel: Grund, Unterwasserbiome, Flora, Fundorte; D-U1,
                  `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`; Schaar/Halde D-U2, Seecharaktere D-U3,
@@ -96,7 +96,7 @@ shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surf
                  raymarch, farfield, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
                  trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, portalscene.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl, farfield.glsl,
                  seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl, afterrain.glsl, waves.glsl, nightsky.glsl,
-                 sandstorm.glsl, sandwall.glsl, tornado.glsl
+                 sandstorm.glsl, sandwall.glsl, tornado.glsl, sandplume.glsl, avalanche.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -216,6 +216,9 @@ assets/          JSON-Daten (siehe README)
   Pflanzen in `WarmPlants.cpp`. Orte je Landschaft: `docs/history/worldgen/tools/warmsites.cpp`, Szene `scenes/warm.json`.
   Wüste, Steppe, Tropenwald (D-G43): Dünenmeere `Dunes.cpp` (`worldgen.json` → `dunes`; `duneSea`/`dunesAt`, auch in der Fernsicht), Verwehungen an Orten
   (`Pad::drift`, `sandPad`), Regenwald aus `stands` (`jungle_*`), Pflanzen in `JunglePlants.cpp`, `rootTree` je Biom. Szene `scenes/tropics.json`.
+  Lebendige Wüste (D-G51, D-G52): Dünen wandern mit dem Wind (`WorldGenerator::setSandShift`, `DuneMotion`, `World::sandMoved` erzeugt betroffene Chunks neu; um Orte ruhen sie, `sandFree`). Wer etwas je Zelle
+  aus Geländehöhen merkt, setzt davor `SandScope still(0)`, Höhlentiefe zählt ab `caveGround`. Sandfahnen an den Kämmen: `SandPlumes`, `sandplume.glsl` (Bindung 37), `weather.json` → `sandPlumes`. Befehl `dunes [m | +m]`,
+  `dunes.perDay|plumes` (0 = aus); Prüfung `tools/dunetest.cpp`, Kämme `tools/plumeview.cpp`, Szene `scenes/dunes.json`. Test: `weather.windDir 115`, `weather.windSpeed 13`.
 * **Norden und Hochgebirge** (D-G45, `engine/world/ColdLand.cpp`, `worldgen.json` → `coldLand`): Talgletscher (`valleyIce`, Funktion der Geländeabfrage, auch in der
   Fernsicht) mit Moränen und Spalten, Frostmuster (`patterns`); Zonen `cold_taiga`, `mountain_forest`, `alpine_meadow`, `alpine_scree`; `standMean`/`standAbove` je
   Biom. Szene `scenes/north.json`.
@@ -231,6 +234,9 @@ assets/          JSON-Daten (siehe README)
   Pflanzen in `DryPlants.cpp`. Formen allein in Sekunden: `docs/history/worldgen/tools/formview.cpp`, Fundorte `tools/drysites.cpp`, Szene `scenes/dryland.json`.
 * **Vulkanland** (D-G49, `engine/world/Volcanic.cpp`, `worldgen.json` → `volcanic`): junge Lava und Asche in Basaltprovinzen (`volcanicYouth`, `lavaAt`), Klimavarianten über
   `planet.biomes.zones`, große Vulkane des Planeten (`greatVolcano`, ohne Sperren, Teil von `landforms()`).
+* **Hanglagen, seltene Mikrobiome** (D-G50): `Sample::position`/`SiteInfo::position` (1 Kuppe … −1 Hangfuß), Mikrobiome mit `"place"` (Fenster `position`, `north`, `slope`) und `"rare"`
+  (`scale`, `share` der Gegenden); auch `site.position` für Pflanzen. Bäume in `HillPlants.cpp`. Karte `--map-layer position`, Werkzeuge `tools/slopeview.cpp`, `tools/patchsites.cpp`,
+  Szene `scenes/slopes.json`. Höchstens 255 Biome samt Mikrobiomen.
 * **Kleinstellen** (D-G44, `engine/world/Spots.cpp`, `biomes.json` → `spots`): kleine Flecken (Radius 1–30 m) in jedem Biom mit eigenem Boden, Pflanzen, Mulde/
   Kuppe/Tümpel, Einzelstücken; eine je Zelle dreier Raster, Art nach Biom und Standort der Mitte. Liegen über `compose()` (`applySpots`), Orte und Höhlen sehen
   sie nicht. Pflanzen in `WildPlants.cpp`; `inspect` nennt die Stelle, `tools/outview.cpp` sucht (`k`) und zählt (`c`). Szene `scenes/spots.json`. Neue Biome
@@ -281,6 +287,8 @@ assets/          JSON-Daten (siehe README)
   Baums zurückgebogen (Voxel bleiben stehen); je Baum ein gedämpfter Schwinger am Windfeld, Karte 256² × 0,75 m
   (Binding 33) aus `WorldGenerator::swayField`; beleuchtet wird die Ruhelage (`treeRestPos`). `structures.json` →
   `"sway"` (< 0 = starr, hält Kronen daneben fest); `renderer.treeSway.strength 0` = aus.
+* Büsche weichen Körpern aus (D-R32): Laub höchstens 2 m über Boden ist durchlässig (`World::isBrush`, bremst und raschelt; `blocks` statt `isSolid`
+  für Kollision nehmen), `brushPush`/`brushGap` in trace.glsl öffnen eine Lücke um die Körper (`A.pushers`, `pusherVel.z` = Höhe, `.w` = am Boden). Szene `scenes/bushes.json`.
 * Schnee als Höhenfeld (D-R6, `shaders/snow.glsl`): Säulen je Ebene-0-Spalte über dem ersten festen Nicht-Pflanzen-
   Voxel, Höhe aus `snowDepthAt` (Spuren sind Rinnen); Bodenkarte, Oberfläche, Maxima in Bindings 28–30, nur bei
   Schnee aktiv (`snow_surface.comp`, `snow_max.comp` im Slot „sky“), Schnitt im Primärstrahl vor dem Voxeltreffer;
@@ -470,6 +478,10 @@ assets/          JSON-Daten (siehe README)
 * Schnee auf Ästen (D-W49, `shaders/treesnow.glsl`, `snowslide.glsl`): Feld `treeSnow` (0–1, `WeatherSim`), Leser `treeSnowAt` (weather.glsl); Rinden brauchen in `materials.json`
   `"bark": true`. Schneewolken aus den Kronen nach dem TAA. `snow.trees|slides` (0 = aus). Test: `--pos -703.7,366.1,-3559.1 --look 126,-2`, `renderer.phenology 2`,
   `weather day 38`, `weather clear`, `weather.snowDepth 0.3`, `weather.snowCover 1`, `weather.treeSnow 1`, `weather.temperature -6`, `waitframes 140`.
+* Lawinen (D-W50, `engine/world/Avalanche.*`, `game/AvalancheGame.cpp`, `shaders/avalanche.glsl`, `weather.json` → `avalanche`): Job sucht einen steilen, waldfreien Hang, Bahn = 32 Knoten mit
+  Ankunftszeit, alles andere folgt aus dem Alter (Wolke im Composite, Spuren `avalancheAlbedo`, Schneehaufen im Schnee-Höhenfeld). Im Überleben reißt sie mit (`gripAt`) und verletzt
+  (`survival.json`). `avalanche [now | hold <s> | end]`, `avalanche.strength|perHour`. Test: `--pos -69558.1,2874.8,-319626.1 --look -119,3 --hour 10`, `weather clear`,
+  `weather.snowDepth 0.4`, `weather.snowCover 1`, `weather.temperature -6`, `avalanche hold 25`, `waitframes 60`; Szene `scenes/avalanche.json`, weitere Plätze `docs/history/weather/tools/avalanches.cpp`.
 
 ### ECS
 

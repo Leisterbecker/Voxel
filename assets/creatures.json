@@ -2088,6 +2088,152 @@
     },
 
     {
+      "id": "pollack", "label": "Pollack",
+      "//": "Pollack (D-C45, Pollachius pollachius): Schwarmfisch des Tangwalds und der Felsriffe im kuehlen Kuestenmeer, 60 cm; schlank, Ruecken bronze-oliv, Flanken goldbraun, dunkle Seitenlinie im Bogen ueber der Brustflosse, vorstehender Unterkiefer, drei Rueckenflossen. Steht in losen Schwaermen zwischen den Tangstaengeln und am Rand des Walds, Jungfische dicht im Tang.",
+      "body": "fish", "locomotion": "fish", "modelVoxel": 0.012,
+      "collider": { "width": 0.12, "height": 0.12 },
+      "speeds": { "swim": 0.7, "turn": 4.0 },
+      "school": { "size": [6, 18], "fry": 2.0, "radius": 2.2, "depth": [1.5, 9.0], "minDepth": 4 },
+      "habitat": { "sea": true, "seaTemp": [4, 18], "seaCharacters": ["tangwald", "riff"], "waterDistance": 20, "spawnSites": [1, 3], "siteChance": 0.6 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 35,
+      "senses": { "alert": 8, "flee": 3.5, "hearing": 1.0, "nightVision": 0.8, "groupAlarm": 0.8, "heardAlarm": 0.0, "habituate": 30 },
+      "needs": { "hungerPerMinute": 0.15, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Milchner", "share": 0.5 }, { "id": "female", "label": "Rogner", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Brut", "scale": 0.1, "chance": 0.25, "count": [1, 1] },
+        "juvenile": { "label": "Jungfisch", "scale": 0.35, "chance": 0.35, "count": [1, 1] }
+      },
+      "variants": 4,
+      "appearance": {
+        "//": "Pollack: Ruecken bronze-oliv, Flanken goldbraun bis messingfarben, Bauch hell, Seitenlinie dunkel, Flossen braun",
+        "form": "pollack", "length": 0.6, "scale": [0.8, 1.25],
+        "back": ["#3e3a22", "#46402a", "#3a3a26"], "flank": ["#9a7c44", "#a8894c", "#8f7646"], "belly": "#d8d0b8",
+        "fins": ["#5a4a30", "#62503a"], "eye": "#b0a070", "line": "#2e2a1c", "fry": "#a89c7a"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "hold", "type": "wander", "weight": 1.0, "duration": [20, 50], "gait": "swim", "radius": 12,
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "hunt", "type": "forage", "weight": 1.0, "duration": [15, 40], "gait": "swim", "radius": 25,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["daylight", [[0, 1], [0.3, 0.7], [0.7, 0.5]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 6], "gait": "swim", "distance": 8,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "ballan_wrasse", "label": "Gefleckter Lippfisch",
+      "//": "Gefleckter Lippfisch (D-C45, Labrus bergylta): Standfisch des Tangwalds und der Felsriffe, 40 cm; gedrungen, dicke Lippen, eine lange stachelige Rueckenflosse, runder Schwanz; gruen bis rotbraun mit einem Netz heller Flecken, Junge leuchtend gruen. Einzeln am Grund zwischen den Haftkrallen und Steinen, pickt Schnecken und Krebse, ruht nachts in Spalten.",
+      "body": "fish", "locomotion": "fish", "modelVoxel": 0.008,
+      "collider": { "width": 0.1, "height": 0.1 },
+      "speeds": { "swim": 0.35, "turn": 5.0 },
+      "school": { "size": [1, 2], "fry": 3.0, "radius": 0.8, "depth": [0.3, 1.5], "bottom": true, "minDepth": 3 },
+      "habitat": { "sea": true, "seaTemp": [6, 18], "seaCharacters": ["tangwald", "riff"], "waterDistance": 15, "spawnSites": [1, 3], "siteChance": 0.6 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 10,
+      "senses": { "alert": 5, "flee": 2.0, "hearing": 1.0, "nightVision": 0.4, "groupAlarm": 0.4, "heardAlarm": 0.0, "habituate": 60 },
+      "needs": { "hungerPerMinute": 0.15, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.3 }, { "id": "female", "label": "Weibchen", "share": 0.7 } ],
+      "ages": {
+        "baby": { "label": "Brut", "scale": 0.12, "chance": 0.2, "count": [1, 1] },
+        "juvenile": { "label": "Jungfisch", "scale": 0.4, "chance": 0.35, "count": [1, 1] }
+      },
+      "variants": 6,
+      "appearance": {
+        "//": "Lippfisch: Grundfarbe gruen, oliv oder rotbraun, darauf ein Netz heller Flecken; Lippen hell, Flossen dunkel gesaeumt; Junge leuchtend gruen",
+        "form": "wrasse", "length": 0.4, "scale": [0.8, 1.2],
+        "back": ["#2f4a2e", "#5a3424", "#3e4a28", "#6a3a26"], "flank": ["#3e5a34", "#7a4630", "#4f5a30", "#844a2e"], "belly": "#c8b890",
+        "fins": ["#3a3a2a", "#5a3020"], "eye": "#c8a050", "net": ["#d8d4a8", "#e0c8a0"], "lips": "#d0b490", "young": "#3f8a3a", "fry": "#8aa070"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "pick", "type": "forage", "weight": 1.0, "duration": [15, 40], "gait": "swim", "radius": 4,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 0], [0.2, 1]]]] },
+        { "id": "patrol", "type": "wander", "weight": 0.6, "duration": [10, 25], "gait": "swim", "radius": 6,
+          "considerations": [["daylight", [[0, 0], [0.2, 1]]], ["random", [[0, 0.4], [1, 1]]]] },
+        { "id": "rest", "type": "rest", "weight": 0.8, "duration": [40, 120],
+          "considerations": [["daylight", [[0, 1], [0.15, 0.6], [0.3, 0.05]]], ["fatigue", [[0, 0.5], [1, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 5], "gait": "swim", "distance": 4,
+          "considerations": [["threat", [[0, 0], [0.6, 0.1], [0.85, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "atlantic_herring", "label": "Hering",
+      "//": "Atlantischer Hering (D-C46, Clupea harengus): Schwarmfisch des offenen, kuehlen Kuestenmeers, 30 cm; schlank, silbern mit blaugruenem Ruecken, eine Rueckenflosse, gegabelter Schwanz. Grosse dichte Schwaerme im freien Wasser, tagsueber tiefer, nachts naeher an der Oberflaeche.",
+      "body": "fish", "locomotion": "fish", "modelVoxel": 0.006,
+      "collider": { "width": 0.06, "height": 0.06 },
+      "speeds": { "swim": 0.9, "turn": 5.0 },
+      "school": { "size": [25, 40], "fry": 1.5, "radius": 3.5, "depth": [2.0, 18.0], "minDepth": 8 },
+      "habitat": { "sea": true, "seaTemp": [-1, 16], "waterDistance": 40, "spawnSites": [1, 2], "siteChance": 0.45 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 80,
+      "senses": { "alert": 7, "flee": 3.0, "hearing": 1.0, "nightVision": 0.7, "groupAlarm": 0.9, "heardAlarm": 0.0, "habituate": 20 },
+      "needs": { "hungerPerMinute": 0.15, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Milchner", "share": 0.5 }, { "id": "female", "label": "Rogner", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Brut", "scale": 0.15, "chance": 0.2, "count": [1, 1] },
+        "juvenile": { "label": "Jungfisch", "scale": 0.45, "chance": 0.3, "count": [1, 1] }
+      },
+      "variants": 4,
+      "appearance": {
+        "//": "Hering: Ruecken blaugruen, Flanken und Bauch silbern, Flossen grau",
+        "form": "herring", "length": 0.3, "scale": [0.85, 1.15],
+        "back": ["#2c4a52", "#30505a", "#2a4450"], "flank": ["#b8c4c8", "#c4ccd0", "#aeb8bf"], "belly": "#e8ecec",
+        "fins": ["#7a8a90", "#6e7e86"], "eye": "#c8ccc8", "fry": "#a8b4b6"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "cruise", "type": "wander", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 40,
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "feed", "type": "forage", "weight": 1.0, "duration": [20, 50], "gait": "swim", "radius": 20,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["daylight", [[0, 1], [0.5, 0.6]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 5], "gait": "swim", "distance": 10,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "atlantic_mackerel", "label": "Makrele",
+      "//": "Atlantische Makrele (D-C46, Scomber scombrus): schneller Schwarmfisch des Kuestenmeers im Sommer, 35 cm; spindelfoermig, Ruecken blaugruen mit schwarzen Wellenbaendern, Bauch silbrig weiss, zwei Rueckenflossen, kleine Floesschen vor dem tief gegabelten Schwanz. Jagt in Schwaermen dicht unter der Oberflaeche.",
+      "body": "fish", "locomotion": "fish", "modelVoxel": 0.007,
+      "collider": { "width": 0.07, "height": 0.07 },
+      "speeds": { "swim": 1.5, "turn": 4.0 },
+      "school": { "size": [15, 35], "fry": 1.5, "radius": 3.0, "depth": [1.0, 12.0], "minDepth": 6 },
+      "habitat": { "sea": true, "seaTemp": [8, 20], "waterDistance": 40, "spawnSites": [1, 2], "siteChance": 0.4 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 100,
+      "senses": { "alert": 7, "flee": 3.0, "hearing": 1.0, "nightVision": 0.5, "groupAlarm": 0.9, "heardAlarm": 0.0, "habituate": 20 },
+      "needs": { "hungerPerMinute": 0.2, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Milchner", "share": 0.5 }, { "id": "female", "label": "Rogner", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Brut", "scale": 0.15, "chance": 0.15, "count": [1, 1] },
+        "juvenile": { "label": "Jungfisch", "scale": 0.5, "chance": 0.3, "count": [1, 1] }
+      },
+      "variants": 4,
+      "appearance": {
+        "//": "Makrele: Ruecken blaugruen schillernd mit schwarzen Wellenbaendern, Flanken silbrig mit Perlmuttschimmer, Bauch weiss",
+        "form": "mackerel", "length": 0.35, "scale": [0.85, 1.15],
+        "back": ["#2a6a6a", "#2e6460", "#28626e"], "flank": ["#b8c8c0", "#c2ccc4", "#b0c0bc"], "belly": "#eceeea",
+        "fins": ["#4a5a5a", "#56645e"], "eye": "#b8b8a8", "spots": "#121818", "fry": "#a8b8b4"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "cruise", "type": "wander", "weight": 1.0, "duration": [15, 40], "gait": "swim", "radius": 50,
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "hunt", "type": "forage", "weight": 1.2, "duration": [15, 40], "gait": "swim", "radius": 30,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["daylight", [[0, 0.4], [0.3, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 5], "gait": "swim", "distance": 12,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
       "id": "red_deer", "label": "Rothirsch",
       "body": "red_deer", "locomotion": "walker",
       "modelVoxel": 0.036,

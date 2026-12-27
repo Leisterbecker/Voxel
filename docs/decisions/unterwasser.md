@@ -446,3 +446,32 @@ Offener Punkt aus D-U24 (lebende Korallen direkt an der Wand).
   Korallenvoxel (+28 %). Kosten im Rauschen (drei Gegenden, je 88–105 s mit und ohne). `uwhash.cpp`: alle Orte bitgleich mit und ohne.
 - Bilder in 1000 m Tiefe bleiben fast schwarz (D-U11); Prüfung über Zählungen.
 - Vorsicht beim Vergleich: Eine alte Binary kennt `steepMin` nicht und setzt die Wandeinträge überall.
+
+## D-U27 – Seegraswiesen
+Idee aus der Übergabe vom 27.12., vom Nutzer gewählt.
+- **Charakter `seegraswiese`** (Gewicht 0): flacher Sandgrund, unter dem Seegras Bodenmaterial `seagrass` gemischt mit Sand, flache Buckel
+  der Wurzelmatte (`reef` 0,5 m auf 14 m), Lücken aus blankem Sand und Schill.
+- **Als Auflage, nicht im gemeinsamen Rauschen**: Ein Charakter mit Gewicht verschiebt die Anteile aller anderen im selben Temperatur- und
+  Tiefenfenster. Im ersten Versuch (Gewicht 0,45) wurden so die Aufnahmen `tangwald` zur Seegraswiese, `meer_misch` zum Tangwald und
+  `saumriff_wand` zur Lagune (`scenecheck.cpp`). Deshalb ersetzt die Wiese wie die Korallenwände (D-U24) fleckweise nur Sand- und Mischgrund
+  (`underwater.json` → `sea.meadows`: `replace`, `share` 0,45, Flecken von 700 m, bis 12 m Grund, im Temperaturfenster 3–26 °C). Danach
+  ändern sich in allen Meeresszenen nur Aufnahmen auf Sand- oder Mischgrund: `wrack_kogge` liegt jetzt in einer Wiese, `karstloch` (Blick von oben) auch.
+- **Arten nach Wassertemperatur**: bis 15 °C Zostera (`uw_seagrass`), darüber (weich von 14 bis 16 °C) Neptungras `uw_posidonia` (gleicher Generator,
+  länger und dunkler, ein Teil der Blätter mit brauner Spitze: neue Parameter `tip`, `tipShare`, `tipLength`). Neues Flora-Feld `temperatureMin`.
+  Dazwischen Kammmuscheln, Seesterne, ab 15 °C Seegurken. Wiesen liegen dicht auf der Ebene `floor` mit Lücken (`cluster`/`clump`).
+- Zählung je 35 × 35 m: kühle Wiese (10,6 °C) ≈ 150 000 Seegrasvoxel, dazu Seesterne, Seeigel, Muscheln; warme Wiese an der
+  Mittelmeerküste (16 °C) ≈ 175 000 Neptungrasvoxel, davon ≈ 37 000 braune Spitzen, kein Zostera mehr. Neue Struktur `uw_posidonia` am Ende von `structures.json`.
+Testszene `scenes/seagrass.json` (kühl und warm).
+- Werkzeuge gegen die Bibliothek neu bauen, wenn sich der Code ändert: ein altes `matall` zählte nach dem Umbau auf die Auflage gar keine Wiese.
+
+## D-U28 – Maërl-Grund (Rotalgenkies)
+Idee aus der Übergabe vom 27.12., vom Nutzer gewählt.
+- **Auflagen als Liste** (`underwater.json` → `sea.overlays`, vorher `sea.meadows`): Jede Auflage ersetzt fleckweise die Charaktere aus `replace`
+  zwischen `minDepth` und `maxDepth` (neu: Untergrenze) im Temperaturfenster ihres Charakters; die erste, die eine Stelle nimmt, gilt. Die
+  Seegraswiese bleibt die erste und behält ihr Rauschen (Startwert `0x5E61` + 0x100 je Platz).
+- **Charakter `maerl`** (Gewicht 0, 7–21 °C): Sand- und Mischgrund 8–30 m wird zu 30 % (Flecken von 500 m) Rotalgenkies, rosa Kruste gemischt
+  mit Schill, grobe Rippeln (2,2 m), Flecken dunklen Sands und blasser toter Knollen. Im Flachen gehen Seegraswiesen vor.
+- **Knollen** `uw_maerl` (Generator in `UnderwaterFlora.cpp`, Struktur am Ende von `structures.json`): flache Haufen loser, teils verzweigter
+  Knollen, lebend rosa bis purpur, tot blass, in der Mitte bis 3 Voxel hoch. Dazu Kammmuscheln (Maërl ist ihre Kinderstube), Seeigel,
+  Seesterne, Rotalgen.
+Testszene `scenes/maerl.json`.

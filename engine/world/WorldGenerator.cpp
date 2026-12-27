@@ -593,7 +593,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             merged.erase("special");
             merged.erase("from");
             nlohmann::json patch = p;
-            for (const char* k : {"scale", "share", "steep", "flat", "planetOnly"}) patch.erase(k);
+            for (const char* k : {"scale", "share", "steep", "flat", "place", "rare", "planetOnly"}) patch.erase(k);
             merged.merge_patch(patch);
             if (!p.contains("mapColor")) merged.erase("mapColor");
             SurfaceBiome v = parseBiome(merged);
@@ -606,6 +606,16 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             sp.share = p.value("share", 0.1f);
             sp.steep = p.value("steep", 0.0f), sp.flat = p.value("flat", 0.0f);
             sp.threshold = shareThreshold(sp.share);
+            if (p.contains("place")) {
+                const auto read = [&](const char* key, vec3& w) {
+                    if (!p["place"].contains(key)) return;
+                    const auto& a = p["place"][key];
+                    w = vec3(a.at(0).get<float>(), a.at(1).get<float>(), a.size() > 2 ? a[2].get<float>() : w.z);
+                };
+                sp.placed = true;
+                read("position", sp.position), read("north", sp.north), read("slope", sp.slope);
+            }
+            if (p.contains("rare")) sp.rareScale = p["rare"].value("scale", 2500.0f) * toVox, sp.rareThreshold = shareThreshold(p["rare"].value("share", 0.05f));
             sp.seed = std::hash<std::string>{}(v.name) ^ 0x9A7C;
             surface_[bi].patches.push_back(sp);
             surface_.push_back(std::move(v));
@@ -1345,7 +1355,20 @@ float WorldGenerator::vegetationFactor(const SurfaceBiome::Vegetation& v, double
     return (1.0f - v.clump) + v.clump * smoothstep(0.35f, 0.75f, u) / clusterNorm_;
 }
 
-int WorldGenerator::patchBiome(int biome, double x, double z, const LandMix& land, float slope) const {
+// The noise of the micro-biomes lies on a square grid; swaying the position hides it (D-G50).
+void WorldGenerator::patchWarp(double& x, double& z) const {
+    if (!planet_) return;
+    const float mpv = 1.0f / voxelSize_;
+    const double u = 0.8 * x - 0.6 * z, v = 0.6 * x + 0.8 * z;
+    const double dx = (17.0f * vnoise(u, v, 74.0f * mpv, 0xA7C1) + 6.0f * vnoise(u, v, 23.0f * mpv, 0xA7C2)) * mpv;
+    const double dz = (17.0f * vnoise(u, v, 74.0f * mpv, 0xA7C3) + 6.0f * vnoise(u, v, 23.0f * mpv, 0xA7C4)) * mpv;
+    x += dx, z += dz;
+}
+
+int WorldGenerator::patchBiome(int biome, double x, double z, const LandMix& land, vec2 gradient, float position) const {
+    const float slope = glm::length(gradient);
+    if (surface_[biome].patches.empty()) return biome;
+    patchWarp(x, z);
     for (const auto& p : surface_[biome].patches) {
         // Landscape type (D-G23): some regions have a micro-biome often, others hardly at all.
         float threshold = p.threshold;
@@ -1353,8 +1376,21 @@ int WorldGenerator::patchBiome(int biome, double x, double z, const LandMix& lan
             const float f = landBlend(land, [&](const LandFx& fx) { return fx.patch[p.biome]; });
             if (f != 1.0f) threshold = shareThreshold(p.share * f);
         }
+        float shift = 0.0f;
+        if (p.placed) { // place on the hill (D-G50): the border follows the terrain, the noise breaks it up
+            const auto window = [](const vec3& w, float v) { return std::min(std::clamp((v - w.x) / w.z + 1.0f, 0.0f, 1.0f), std::clamp((w.y - v) / w.z + 1.0f, 0.0f, 1.0f)); };
+            const float north = slope > 1e-4f ? gradient.y / slope * smoothstep(0.06f, 0.3f, slope) : 0.0f;
+            const float in = std::min({window(p.position, position), window(p.north, north), window(p.slope, slope)});
+            if (in <= 0.0f) continue;
+            shift = 1.6f * (1.0f - in);
+        }
+        if (p.rareScale > 0.0f) {
+            const float r = vnoise(x, z, p.rareScale, p.seed + 7) - p.rareThreshold;
+            if (r <= 0.0f) continue;
+            shift += std::max(0.4f - 6.0f * r, 0.0f);
+        }
         // Irregular outline: a smaller octave frays the edge of the patch.
-        float n = vnoise(x, z, p.scale, p.seed);
+        float n = vnoise(x, z, p.scale, p.seed) - shift;
         if (p.steep > 0.0f) n += p.steep * smoothstep(0.35f, 0.75f, slope);
         if (p.flat > 0.0f && slope > p.flat) n -= 2.0f * (slope / p.flat - 1.0f);
         if (n < threshold - 0.2f) continue;
@@ -1410,14 +1446,19 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         DryPart part = DryPart::None; // of the badlands (D-G49)
         if (water <= -1e29f && river <= 0.0f) { // sinkholes and rock cities on dry ground (D-G33)
             c.crag = crags(x, z, h, r.rock, hs.waterDist) + dryForm(r, x, z, h, hs.waterDist, part) + lavaForm(r, x, z, h, hs.waterDist);
-            const float sand = dunesAt(r, x, z, hs.waterDist) * (nearGreat ? 1.0f - great.plain : 1.0f); // dune seas (D-G43), washed away on river plains (D-G47)
+            float still = -1.0f;
+            const float dry = nearGreat ? 1.0f - great.plain : 1.0f;
+            const float sand = dunesAt(r, x, z, hs.waterDist, &still) * dry; // dune seas (D-G43), washed away on river plains (D-G47)
+            const float bare = h;
             h += c.crag + sand, lift += c.crag + sand;
+            if (still >= 0.0f) c.dunes = true, c.sandMoved = sand - still * dry, c.still = bare + (c.crag + still * dry); // D-G51
         }
         c.flow = hs.flow;
         c.wet = hs.wet;
         c.waterDist = hs.waterDist;
         c.gradient = hs.gradient;
         c.scree = hs.scree;
+        c.position = hs.position;
         c.waterKind = water > -1e29f ? (hs.lake > 0.0f ? 2 : 1) : 0;
         if (nearGreat) {
             c.greatPlain = great.plain, c.brine = great.brine;
@@ -1470,7 +1511,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         } else if ((hs.flood > 0.4f || (c.greatPlain > 0.5f && c.brine < 0.6f)) && allowed(floodplainBiome_)) {
             c.biome = special(floodplainBiome_); // riparian woods and wet meadows (D-G28)
         } else {
-            c.biome = part == DryPart::None ? patchBiome(c.biome, x, z, r.land, glm::length(hs.gradient)) : dryBiome(c.biome, part);
+            c.biome = part == DryPart::None ? patchBiome(c.biome, x, z, r.land, hs.gradient, hs.position) : dryBiome(c.biome, part);
             if (water <= -1e29f && river <= 0.05f) {
                 coldForms(r, x, z, glm::length(hs.gradient), h, c.biome); // D-G45
                 blanketGullies(x, z, glm::length(hs.gradient), h, c.biome); // D-G48
@@ -1524,6 +1565,7 @@ SiteInfo WorldGenerator::site(const Raw& r, const Composed& c, double x, double 
     s.waterDist = c.waterDist < 1e8f ? c.waterDist * voxelSize_ : 1e9f;
     s.flow = c.flow;
     s.scree = c.scree;
+    s.position = c.position;
     s.slope = glm::length(c.gradient);
     // Aspect: a slope facing north rises towards the south (+z). Flat ground has no aspect.
     if (s.slope > 1e-4f) s.north = c.gradient.y / s.slope * smoothstep(0.06f, 0.3f, s.slope);
@@ -1778,6 +1820,7 @@ float WorldGenerator::settleVillages(float h, double x, double z, bool* onPath, 
 // ------------------------------------------------------------------------------------------
 
 const WorldGenerator::Village& WorldGenerator::village(i64 cellX, i64 cellZ) const {
+    const SandScope still(0.0f); // remembered: dunes where they began (D-G51)
     const u64 key = cellKey(-1, cellX, cellZ);
     {
         std::lock_guard lock(settlementMutex_);
@@ -1859,6 +1902,7 @@ void WorldGenerator::villagesNear(double x0, double z0, double x1, double z1, st
 }
 
 const WorldGenerator::Poi& WorldGenerator::poi(int type, i64 cellX, i64 cellZ) const {
+    const SandScope still(0.0f); // remembered: dunes where they began (D-G51)
     const u64 key = cellKey(type, cellX, cellZ);
     {
         std::lock_guard lock(settlementMutex_);
@@ -2416,14 +2460,17 @@ std::shared_ptr<const WorldGenerator::Column> WorldGenerator::column(int level, 
     const u64 key = columnKey(level, cx, cz);
     {
         std::lock_guard lock(columnMutex_);
-        if (auto it = columns_.find(key); it != columns_.end()) {
+        if (auto it = columns_.find(key); it != columns_.end() && !(it->second.first->dunes && it->second.first->sandShift != sandShift_)) {
             columnLru_.splice(columnLru_.begin(), columnLru_, it->second.second);
             return it->second.first;
         }
     }
     std::shared_ptr<const Column> col = buildColumn(level, cx, cz);
     std::lock_guard lock(columnMutex_);
-    if (auto it = columns_.find(key); it != columns_.end()) return it->second.first;
+    if (auto it = columns_.find(key); it != columns_.end()) {
+        if (col->dunes) it->second.first = col; // the dunes have moved since (D-G51)
+        return it->second.first;
+    }
     columnLru_.push_front(key);
     columns_.emplace(key, std::make_pair(col, columnLru_.begin()));
     while (columns_.size() > COLUMN_CACHE_SIZE) {
@@ -2465,6 +2512,10 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
     std::array<u8, N * N> springs;
     std::array<SpotHit, N * N> spots;
     const float curtainThick = std::max(curtainThick_, static_cast<float>(step));
+    const float shift = sandShift_;
+    bool dunes = false;
+    std::array<float, N * N> still;
+    const SandScope sand(shift); // D-G51; what is remembered per cell (places, spots) steps out of it again
     for (int j = 0; j < NP; ++j)
         for (int i = 0; i < NP; ++i) {
             const int k = i + j * NP;
@@ -2475,6 +2526,8 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             Composed c = compose(r, static_cast<double>(bx + i * step), static_cast<double>(bz + j * step), false);
             const SpotHit spot = applySpots(c, static_cast<double>(bx + i * step), static_cast<double>(bz + j * step), level); // D-G44
             heights[k] = c.rawHeight;
+            dunes |= c.dunes;
+            if (i > 0 && j > 0 && i <= N && j <= N) still[(i - 1) + (j - 1) * N] = c.dunes ? c.still : 1e30f;
             biomes[k] = c.biome;
             lifts[k] = c.lift;
             rivers[k] = c.river;
@@ -2493,6 +2546,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
         }
 
     auto col = std::make_shared<Column>();
+    col->dunes = dunes, col->sandShift = shift;
     col->minHeight = 1e30f;
     col->maxHeight = -1e30f;
     col->maxWater = seaLevel_;
@@ -2653,6 +2707,11 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             col->maxHeight = std::max(col->maxHeight, h);
         }
 
+    if (dunes) {
+        col->still.assign(still.begin(), still.end());
+        for (int o = 0; o < N * N; ++o)
+            if (still[o] > 1e29f) col->still[o] = col->height[o];
+    }
     rockColumns(*col, x0, z0, step); // rock type and folds of the layers (D-G32)
     entrancesNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + N * step),
                   static_cast<double>(z0 + N * step), col->entrances);
@@ -3151,6 +3210,25 @@ void WorldGenerator::addCompanions(Column& col, const Placement& host, int level
 }
 
 WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
+    std::shared_ptr<const Column> col;
+    Result r = makeChunk(level, cc, col);
+    if (!col || !col->dunes) return r;
+    // Dunes wander (D-G51): which chunks change with them? Those at the surface and what stands on it; below it the layers
+    // and the roofs of caves follow the ground for some meters.
+    r.sandShift = col->sandShift;
+    const i64 size = static_cast<i64>(CHUNK_SIZE) << level;
+    const float yMin = static_cast<float>(cc.y * size), yMax = yMin + static_cast<float>(size);
+    float top = col->maxHeight + static_cast<float>(2 << level) + 4.0f / voxelSize_; // room for a shrub that finds a hold now
+    for (const Placement& p : col->placements) {
+        const VoxelModel& m = structures_.get(p.structure).variants[p.variant].mips[0];
+        top = std::max(top, static_cast<float>(p.anchor.y - m.anchor().y + m.size().y));
+    }
+    const float bottom = col->minHeight - std::max(7.0f / voxelSize_, static_cast<float>(5 << level)); // layers under the surface, roofs of caves
+    r.sandGap = std::max(0.0f, std::max(yMin - top, bottom - yMax));
+    return r;
+}
+
+WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::shared_ptr<const Column>& col) const {
     constexpr int N = CHUNK_SIZE;
     const int step = 1 << level;
     const i64vec3 origin = cc * static_cast<i64>(N * step); // level-0 voxel coords
@@ -3188,7 +3266,7 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
         furnish(open.data());
         return finish(open.data());
     }
-    const auto col = column(level, cc.x, cc.z);
+    col = column(level, cc.x, cc.z);
     const float yMin = static_cast<float>(origin.y);
     const float yMax = yMin + static_cast<float>(N * step);
 
@@ -3225,13 +3303,13 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
 
     // Cave noise at half resolution (17^3 lattice), trilinearly interpolated (Caves.cpp).
     CaveNoise caveNoise{};
-    if (caves) sampleCaveNoise(caveNoise, origin, step, (col->maxHeight - yMin) * voxelSize_);
+    if (caves) sampleCaveNoise(caveNoise, origin, step, ((col->still.empty() ? col->maxHeight : *std::max_element(col->still.begin(), col->still.end())) - yMin) * voxelSize_);
 
     for (int z = 0; z < N; ++z)
         for (int x = 0; x < N; ++x) {
             const int ci = x + z * N;
             if (caves) prepareCaveColumn(caveNoise, x, z);
-            const float h = col->height[ci];
+            const float h = col->height[ci], below = col->caveGround(ci) - h; // D-G51
             const SurfaceBiome& biome = surface_[col->biome[ci]];
             const u8 flags = col->flags[ci];
             MaterialId surfaceMat = biome.surface, subMat = biome.subsurface;
@@ -3311,7 +3389,7 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
                     else if (depth <= std::max(static_cast<float>(step), 1.0f)) m = surfaceMat;
                     else if (depth < biome.subsurfaceDepth + step) m = subMat;
                     else m = layer();
-                    if (caves && depth > caveMinDepth_) m = carveCave(caveNoise, x, y, z, depth, wy, col->biome[ci], m, ug);
+                    if (caves && depth > caveMinDepth_ && depth + below > caveMinDepth_) m = carveCave(caveNoise, x, y, z, depth + below, wy, col->biome[ci], m, ug);
                     if (wy > openFace && m != AIR) ug[voxelIndex(x, y, z)] = 0xFF; // outside face of a cliff, no cave wall
                 }
                 ws[voxelIndex(x, y, z)] = m;
@@ -3612,6 +3690,7 @@ bool WorldGenerator::onGroundFeature(double x, double z, int biome, float coarse
 }
 
 WorldGenerator::SurfaceInfo WorldGenerator::surfaceAt(double x, double z, bool withSpots) const {
+    const SandScope sand(sandShift_); // D-G51
     const Raw raw = sampleRaw(x, z);
     Composed c = compose(raw, x, z, false);
     if (withSpots) applySpots(c, x, z, 0);
@@ -3633,6 +3712,7 @@ WorldGenerator::SurfaceInfo WorldGenerator::surfaceAt(double x, double z, bool w
 }
 
 WorldGenerator::ClimateInfo WorldGenerator::climateAt(double x, double z, bool withSpots) const {
+    const SandScope sand(sandShift_); // D-G51
     const Raw raw = sampleRaw(x, z);
     Composed c = compose(raw, x, z, false);
     if (withSpots) applySpots(c, x, z, 0);
@@ -3641,6 +3721,7 @@ WorldGenerator::ClimateInfo WorldGenerator::climateAt(double x, double z, bool w
     info.humidity = raw.humid * 0.5f + 0.5f;
     info.river = c.river;
     info.height = settle(c.rawHeight, x, z, nullptr, nullptr);
+    info.caveGround = c.dunes ? c.still : info.height;
     info.water = std::max(seaLevel_, c.water);
     info.waterKind = c.water > seaLevel_ ? c.waterKind : 0;
     info.biome = climateBiome(selectBiome(seenHeight(info.height, c.lift), info.temperature, info.humidity, raw.detail * 0.03f), raw,
@@ -3773,6 +3854,7 @@ void WorldGenerator::sampleSurfaceGrid(i64 x0, i64 z0, int nx, int nz, int step,
                 const SiteInfo si = site(r, c, x, z);
                 s.moisture = si.moisture;
                 s.north = si.north;
+                s.position = si.position;
                 s.soil = static_cast<u8>(si.soil);
             }
             s.rock = static_cast<u8>(rockTypeAt(x, z)); // 255 = none

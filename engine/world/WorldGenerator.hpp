@@ -111,6 +111,11 @@ struct SurfaceBiome {
         float scale = 0.0f, threshold = 1.0f;
         float share = 0.0f; // of the area (landscape types scale it, D-G23)
         float flat = 0.0f;  // only on ground up to this slope (salt flats, clay pans, D-G49), 0 = anywhere
+        // Where on the hill it lies (D-G50, "place"): soft windows [lo, hi, soft]; share then counts inside of them.
+        bool placed = false;
+        vec3 position{-2, 2, 0.15f}, north{-2, 2, 0.2f}, slope{-1, 9, 0.05f};
+        // Rare ones ("rare"): only inside a second, much wider noise, so several patches lie together and then none for kilometres.
+        float rareScale = 0.0f, rareThreshold = 2.0f;
         float steep = 0.0f; // more of it on steep ground (added to the noise): places that were never logged (D-G31)
         u64 seed = 0;
     };
@@ -281,6 +286,7 @@ struct MapSample {
     // Site conditions (D-G5)
     float moisture = 0;    // 0..1
     float north = 0;       // -1 south-facing .. 1 north-facing
+    float position = 0;    // -1 foot .. 1 crest (D-G50)
     u8 soil = 0;           // Soil
     // Landscape region (D-G23): strongest and second type (255 = none), weight of the strongest, region id.
     u8 land = 255, land2 = 255;
@@ -393,8 +399,21 @@ public:
     struct Result {
         std::unique_ptr<Chunk> chunk; // null if the chunk is uniform
         MaterialId uniform = AIR;
+        // Wandering dunes (D-G51): how far (voxels) the dunes had moved when the chunk was made, and how far above or below
+        // their surface it lies; < 0 = no dunes here, the chunk never changes.
+        float sandShift = 0.0f, sandGap = -1.0f;
     };
     Result generate(int level, i64vec3 chunkCoord) const;
+
+    // Wandering dunes (D-G51): the dunes of the sand seas have moved this far (m) along the prevailing wind. The ground is a
+    // function of the seed and this one number; places and everything found once per cell belong to a shift of 0.
+    // Thread-safe. World::sandMoved() refreshes the loaded chunks.
+    void setSandShift(float meters) { sandShift_ = dunes_.enabled ? meters / voxelSize_ : 0.0f; }
+    float sandShift() const { return sandShift_.load() * voxelSize_; }
+    // 0..1: share of dunes that move at a position (0 outside sand seas and around places), a hint for the game.
+    float movingSand(double x, double z) const;
+    bool movesDunes() const { return dunes_.enabled; }
+    float duneWindAngle() const { return dunes_.windAngle; } // radians, towards +x, +z
 
     struct SurfaceInfo {
         float height = 0;     // level-0 voxels
@@ -570,6 +589,7 @@ public:
         float temperature = 0.5f, humidity = 0.5f; // 0..1
         float river = 0.0f;                        // 0..1 river channel influence
         float height = 0.0f;                       // terrain surface, level-0 voxels (settled)
+        float caveGround = 0.0f;                   // the same without the way the dunes have gone (D-G51): depth of caves
         float water = 0.0f;                        // water surface (voxels): sea level or river/lake surface
         u8 waterKind = 0;                          // 0 none/sea, 1 river, 2 lake/pond/bog pool
         int biome = 0;                             // climate biome (selectBiome)
@@ -632,6 +652,7 @@ public:
     // Ore deposits (Ores.cpp, D-H25) in a box around a position (voxels); label of the one at a position, empty outside.
     void oresNear(dvec3 center, dvec3 radius, std::vector<OreInfo>& out) const;
     std::string oreLabelAt(dvec3 p) const;
+    double oreHeight(int kind, double x, double z) const; // where to look for a kind bound to the lava belt, NaN = anywhere
     std::vector<std::pair<std::string, std::string>> oreKinds() const; // name, label; the order of OreInfo::kind
     float catacombAir(const Catacomb& c, dvec3 p, const Catacomb::Part** part = nullptr) const; // > 0 inside
     float mineAir(const Mine& m, dvec3 p, const Mine::Part** part = nullptr) const; // voxels, > 0 inside the workings
@@ -704,7 +725,11 @@ private:
         u8 waterKind = 0;     // 0 none/sea, 1 river, 2 lake/pond/bog pool
         // Hydrology context for site conditions (D-G5)
         float flow = 0.0f, wet = 0.0f, waterDist = 1e9f, scree = 0.0f; // waterDist in voxels
+        float position = 0.0f; // 1 crest .. -1 foot (D-G50)
         vec2 gradient{0.0f};
+        bool dunes = false;      // in a sand sea, and
+        float sandMoved = 0.0f;  // voxels the wandering dunes stand higher here than where they began (D-G51)
+        float still = 0.0f;      // rawHeight with the dunes where they began, to the last bit (only with `dunes`)
     };
     struct House {
         dvec2 pos;
@@ -891,6 +916,10 @@ private:
         std::vector<Placement> placements;
         std::vector<const CaveEntrance*> entrances;
         std::unique_ptr<WallColumn> wall;        // border wall in this column (D-G41)
+        bool dunes = false;                      // sand that wanders (D-G51) ...
+        float sandShift = 0.0f;                  // ... as far (voxels) as when the column was built
+        std::vector<float> still;                // with `dunes`: the ground where they began. The caves know only that
+        float caveGround(int ci) const { return still.empty() ? height[ci] : still[ci]; }
     };
     enum ColumnFlags : u8 {
         COL_PATH = 1, COL_RIVERBED = 2,
@@ -1179,6 +1208,8 @@ public:
     // Mid-ocean ridge (D-U10): 0..1 near a diverging plate border of the planet map.
     float ridgeAt(double x, double z) const;
     const std::string& seaCharacterLabel(int c) const { return uw_.sea[c].label; }
+    const std::string& seaCharacterName(int c) const { return uw_.sea[c].name; } // id in underwater.json (fauna, D-C45)
+    int seaCharacterCount() const { return static_cast<int>(uw_.sea.size()); }
     // Sea water temperature (D-U7): annual mean at sea level from the planet map (deg C), the default without it.
     float seaTemperature(double x, double z) const;
     // Finds under water (D-U6): wrecks, ruins, treasure – placements whose flora entry has a "find" label, anchored
@@ -1826,15 +1857,28 @@ private:
     } dunes_;
     void loadDunes(const nlohmann::json& j, int sandBiome);
     float duneSea(const Raw& r, double x, double z) const;
-    float duneHeight(double x, double z, float sea) const;
+    float duneHeight(double x, double z, float sea, float shift = 0.0f) const;
+    // Terrain as it is now, with the dunes `shift` voxels on their way (D-G51). Without a scope the dunes lie where they
+    // began: for everything remembered per cell, whose answer must not depend on when it was asked for.
+    struct SandScope {
+        explicit SandScope(float shift);
+        ~SandScope();
+        float before;
+    };
+    static float scopeShift();
+    float sandFree(double x, double z) const; // 0 at places, 1 where the dunes move freely
+    std::atomic<float> sandShift_{0.0f}; // voxels
     float sandDrift(int biome, i64 x, i64 z) const; // voxels of sand against a place there, 0 outside the desert
     // Sand on dry ground: thins out towards streams and lakes (waterDist in voxels).
-    float dunesAt(const Raw& r, double x, double z, float waterDist) const {
+    float dunesAt(const Raw& r, double x, double z, float waterDist, float* still = nullptr) const {
         const float sea = duneSea(r, x, z);
         if (sea <= 0.0f) return 0.0f;
         const float t = std::clamp((waterDist * voxelSize_ - 18.0f) / 80.0f, 0.0f, 1.0f); // (the distance ends at ~100 m)
-        return duneHeight(x, z, sea * t * t * (3.0f - 2.0f * t));
+        return dunesNow(x, z, sea * t * t * (3.0f - 2.0f * t), still);
     }
+    // `still`: the height where the dunes began.
+    float dunesNow(double x, double z, float sea, float* still) const;
+    Result makeChunk(int level, i64vec3 cc, std::shared_ptr<const Column>& col) const;
     float sinkholes(double x, double z, float amount) const;
     float rockCity(double x, double z, float amount) const;
     float vegetationFactor(const SurfaceBiome::Vegetation& v, double x, double z) const;
@@ -1856,7 +1900,8 @@ private:
     // Terrain height (voxels) before special biomes: base terrain + relief + hydrology (erosion, rivers, shores).
     float terrainAt(double x, double z) const;
     // Micro-biome (patch variant) of `biome` at (x, z), or `biome` itself.
-    int patchBiome(int biome, double x, double z, const LandMix& land, float slope = 0.0f) const;
+    void patchWarp(double& x, double& z) const;
+    int patchBiome(int biome, double x, double z, const LandMix& land, vec2 gradient, float position) const;
     // The biome a patch variant belongs to (itself for normal biomes).
     int akinBiome(int biome) const { const int b = rootBiome(biome); return surface_[b].akin >= 0 ? surface_[b].akin : b; } // D-G42
     int rootBiome(int biome) const { return surface_[biome].parent >= 0 ? surface_[biome].parent : biome; }

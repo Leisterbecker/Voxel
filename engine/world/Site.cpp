@@ -46,6 +46,7 @@ void SiteRule::parse(const nlohmann::json& j) {
     read("scree", scree);
     read("edge", edge);
     read("age", age);
+    read("position", position);
     usesEdge = j.contains("edge");
     inside = j.value("inside", inside);
     outside = j.value("outside", outside);
@@ -60,6 +61,7 @@ float SiteRule::membership(const SiteInfo& s) const {
     m = std::min(m, window(waterDist, std::min(s.waterDist, 1e11f)));
     m = std::min(m, window(scree, s.scree));
     m = std::min(m, window(age, s.age));
+    m = std::min(m, window(position, s.position));
     if (usesEdge) m = std::min(m, window(edge, s.edge));
     return m;
 }

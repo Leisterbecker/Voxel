@@ -284,7 +284,15 @@ void Game::registerCommands() {
                                                           : std::format("Wand vor {:.0f} m vorbeigezogen, Dichte hier {:.2f}", sandStorm_.past(), sandStorm_.inside()),
                                sandStorm_.dryness(), sandStorm_.loose(), sandStorm_.perDay(), placeAir_.temperature);
                  });
+    c.addCommand("dunes", "dunes [m | +m]", "Wanderduenen (D-G51): wie weit sie gewandert sind; eine Zahl setzt es (Meter in Windrichtung)", [this](const Args& a) {
+        if (a.size() > 1) duneMotion_.distance = (a[1][0] == '+' || a[1][0] == '-' ? duneMotion_.distance : 0.0) + std::stod(a[1]);
+        const dvec3 p = registry_.get<Transform>(player_).position;
+        const float wind = weather_.state().windSpeed;
+        log::info("Duenen: {:.1f} m gewandert, {:.2f} m je Tag bei {:.1f} m/s | hier beweglich {:.2f} | Chunks im Rueckstand: {}", duneMotion_.distance,
+                  duneMotion_.perDay * duneMotion_.rate(wind), wind, generator_->movingSand(p.x, p.z), world_->stats().staleChunks);
+    });
     registerBodyCommands();
+    registerAvalancheCommands();
     c.addCommand("tornado", "tornado [entfernung_m [richtung_grad]] [hold] | end", "Wirbelsturm, ueber Wasser eine Wasserhose (D-W43): Zahlen setzen einen, hold haelt ihn dort fest",
                  [this](const Args& a) {
                      const dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
@@ -736,6 +744,8 @@ void Game::registerCommands() {
         c.bindFloat("heat.devils", "Staubwirbel in der Mittagshitze (0 = aus, D-W38)", heat_.params.devils, 0.0f, 10.0f);
         c.bindFloat("sandstorm.strength", "Dichte der Sandstuerme (0 = keine, D-W42)", sandStorm_.params.strength, 0.0f, 5.0f);
         c.bindFloat("sandstorm.perDay", "Sandstuerme je Tag, wo es am trockensten ist (D-W42)", sandStorm_.params.perDay, 0.0f, 20.0f);
+        c.bindFloat("dunes.plumes", "Sandfahnen an den Kaemmen der Duenen (0 = aus, D-G52)", sandPlumes_.params.strength, 0.0f, 5.0f);
+        c.bindFloat("dunes.perDay", "Weg der Wanderduenen je Tag bei gewoehnlichem Wind in m (0 = sie stehen, D-G51)", duneMotion_.perDay, 0.0f, 200.0f);
         c.bindFloat("sandstorm.drift", "Sandschlieren am Boden bei starkem Wind (0 = aus, D-W42)", sandStorm_.params.drift, 0.0f, 5.0f);
         c.bindFloat("tornado.strength", "Wirbelstuerme und Wasserhosen (0 = keine, D-W43)", tornado_.params.strength, 0.0f, 3.0f);
         c.bindFloat("tornado.perStormHour", "Wirbelstuerme je Spielstunde schweren Gewitters (D-W43)", tornado_.params.perStormHour, 0.0f, 20.0f);

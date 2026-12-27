@@ -226,10 +226,12 @@ bool Game::reloadAssets(bool forceRebuild) {
     heat_.reset();
     sandStorm_.reset();
     tornado_.reset();
+    avalanche_.reset();               // waits for its job that reads the old generator
     sky_.wind().vortex = {};
     sky_.wind().terrain.reset();
     sky_.setStrikeFinder({});
     farField_.reset();                // likewise
+    sandPlumes_.reset();
     orography_.reset();               // waits for its job that reads the old generator
     treeWind_.reset(); // like the orography: waits for its job
     generator_ = std::move(a.generator);
@@ -248,6 +250,8 @@ bool Game::reloadAssets(bool forceRebuild) {
     body.position = tr.position;
     body.velocity = dvec3(0);
     worldSettings_ = a.world;
+    if (const auto& d = a.json.worldgen; d.contains("dunes") && d["dunes"].contains("motion")) duneMotion_.load(d["dunes"]["motion"]);
+    generator_->setSandShift(duneMotion_.shift()); // D-G51
     gpuWorld_.shutdown();
     initGpuWorld(a.json.settings);
     renderer_.rebindWorld();

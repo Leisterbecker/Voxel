@@ -138,8 +138,8 @@ std::vector<std::string> Inspector::describe(const InspectorContext& ctx, const 
         const SiteInfo& st = p.site; // D-G5
         static const char* const SOILS[] = {"Lehm", "Sand", "Fels", "Torf"};
         std::string site = std::format("Standort: Bodenfeuchte {:.2f}, Boden {} (Sand {:.2f}, Fels {:.2f}, Torf {:.2f}), "
-                                       "Exposition {:+.2f} (Nord +), Gefaelle {:.2f}, Abfluss {:.2f}",
-                                       st.moisture, SOILS[static_cast<int>(st.soil) & 3], st.sand, st.rock, st.peat, st.north,
+                                       "Exposition {:+.2f} (Nord +), Lage {:+.2f} (Kuppe +, Hangfuss -), Gefaelle {:.2f}, Abfluss {:.2f}",
+                                       st.moisture, SOILS[static_cast<int>(st.soil) & 3], st.sand, st.rock, st.peat, st.north, st.position,
                                        st.slope, st.flow);
         if (st.waterDist < 1e8f) site += std::format(", Wasser {:.0f} m entfernt", st.waterDist);
         if (st.edge > 0.01f || st.scree > 0.01f) site += std::format(", Waldrand {:.2f}, Hangfuss {:.2f}", st.edge, st.scree);

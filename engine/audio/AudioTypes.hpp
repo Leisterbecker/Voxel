@@ -46,6 +46,10 @@ struct EnvironmentState {
     u32 lightningCount = 0;
     float lightningDistance = 3000.0f; // meters from the listener
     vec3 lightningDirection{0, 0, -1}; // horizontal, from the listener towards the strike (D-W6)
+    // An avalanche (D-W50): loudness of its roar 0..1 and where its front is; slabs broken so far (a counter) and the last place.
+    float avalanche = 0.0f;
+    u32 avalancheCracks = 0;
+    dvec3 avalancheFront{0.0}, avalancheStart{0.0}; // level-0 voxels
 };
 
 // Anything that knows the weather implements this; until then a neutral default is used.

@@ -45,8 +45,8 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 interactionPrev; // xy: the same last frame, z: pusher count, w: 1 = last frame valid
     vec4 interactionLook; // x: push (m), y: lean (m per m/s), z: spring-back time (s), w: flatten recovery (s)
     vec4 interactionRate; // x: flatten rate (1/s)
-    vec4 pushers[16];     // x, z: feet (world m), w: radius (m)
-    vec4 pusherVel[16];   // xy: velocity (m/s, x/z)
+    vec4 pushers[16];     // xyz: feet (world m), w: radius (m)
+    vec4 pusherVel[16];   // xy: velocity (m/s, x/z), z: height (m), w: 1 = on the ground
     vec4 climate;         // x: snow line (m), y: transition width (m), z: snow cover above it, w: humidity
     vec4 snow;            // x: snow depth (m), y: fresh snow this frame (m), z: compacted share, w: rim share
     vec4 ripples;         // D-W11: x: drop cell (m), y: ring speed (m/s), z: ring life (s), w: ring slope (0 = off)

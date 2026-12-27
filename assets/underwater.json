@@ -1012,6 +1012,21 @@
   { "structure": "uw_branches", "in": ["brackwasser"], "depth": [0.4, 10], "density": 0.04, "layer": "small", "emerge": true },
   { "structure": "uw_rowboat", "in": ["brackwasser"], "depth": [1.5, 15], "density": 0.0004, "layer": "large", "find": "Versunkener Kahn" },
   {
+   "//": "Seegraswiese (D-U27): dichtes Seegras auf Sand im flachen Meer, mit sandigen Lücken; kühl Zostera (uw_seagrass), warm Neptungras (uw_posidonia, länger, braune Spitzen). Dazwischen Kammmuscheln, Seesterne, im Warmen Seegurken.",
+   "structure": "uw_seagrass", "in": ["seegraswiese"], "depth": [0.5, 12], "density": 0.85, "cluster": 9, "clump": 0.45, "temperatureMax": 15
+  },
+  { "structure": "uw_posidonia", "in": ["seegraswiese"], "depth": [0.8, 18], "density": 0.85, "cluster": 9, "clump": 0.45, "temperatureMin": 15 },
+  { "structure": "uw_scallops", "in": ["seegraswiese"], "depth": [1, 15], "density": 0.05, "layer": "small", "cluster": 10 },
+  { "structure": "uw_urchins_stars", "in": ["seegraswiese"], "depth": [1, 15], "density": 0.03, "layer": "small" },
+  { "structure": "uw_sea_cucumbers", "in": ["seegraswiese"], "depth": [2, 18], "density": 0.03, "layer": "small", "temperatureMin": 15 },
+  {
+   "//": "Maërl (D-U28): Haufen loser Rotalgenknollen, Kammmuscheln (Maërl ist ihre Kinderstube), Seeigel und Seesterne, ein paar Rotalgen.",
+   "structure": "uw_maerl", "in": ["maerl"], "depth": [4, 40], "density": 0.6, "cluster": 7, "clump": 0.5
+  },
+  { "structure": "uw_scallops", "in": ["maerl"], "depth": [4, 40], "density": 0.1, "layer": "small", "cluster": 12 },
+  { "structure": "uw_urchins_stars", "in": ["maerl"], "depth": [4, 40], "density": 0.05, "layer": "small" },
+  { "structure": "uw_red_algae", "in": ["maerl"], "depth": [4, 30], "density": 0.05, "cluster": 8 },
+  {
    "//": "Tangwald (D-U22): hoher Riesentang je nach Tiefe, darunter Fingertang und Bodenbewuchs.",
    "structure": "uw_kelp_forest_low", "in": ["tangwald"], "depth": [3, 9], "density": 0.85, "cluster": 40, "clump": 0.3, "layer": "large"
   },
@@ -2934,6 +2949,63 @@
                  { "material": "mud_wet", "depth": [0, 6], "share": 0.15, "scale": 12 } ],
     "steep": 1.2,
     "steepMaterial": "sea_mud_dark"
+   },
+   {
+    "//": "Seegraswiese (D-U27): nie per Zufall gewählt (weight 0), nur fleckweise anstelle von Sand- und Mischgrund (sea.meadows). Flacher Sandgrund mit Seegras (Arten nach Wassertemperatur in der Flora), flache Buckel der Wurzelmatte (reef), Lücken aus blankem Sand und Schill.",
+    "name": "seegraswiese",
+    "label": "Seegraswiese",
+    "weight": 0,
+    "ripple": 0.06,
+    "rippleLength": 1.0,
+    "rippleDepth": 8,
+    "reef": 0.5,
+    "reefScale": 14,
+    "mottle": 0.3,
+    "mottleScale": 6,
+    "bands": [ { "depth": 9999, "top": "sea_sand", "alt": "seagrass", "mix": 0.45, "sub": "sea_sand_dark" } ],
+    "patches": [ { "material": "sea_sand", "depth": [0, 20], "share": 0.12, "scale": 6 },
+                 { "material": "shell_gravel", "depth": [2, 20], "share": 0.06, "scale": 4 } ],
+    "steep": 1.0,
+    "steepMaterial": "sea_rock",
+    "temperature": [3, 26]
+   },
+   {
+    "//": "Maërl (D-U28): nie per Zufall gewählt (weight 0), nur als Auflage auf Sand- und Mischgrund 8–30 m (sea.overlays). Lose Knollen kalkiger Rotalgen, lebend rosa bis purpur, tot blass; grobe Rippeln wie in Kies, dazwischen dunkler Sand.",
+    "name": "maerl",
+    "label": "Maërl-Grund (Rotalgenkies)",
+    "weight": 0,
+    "ripple": 0.18,
+    "rippleLength": 2.2,
+    "rippleDepth": 35,
+    "mottle": 0.45,
+    "mottleScale": 3,
+    "bands": [ { "depth": 9999, "top": "crust_pink", "alt": "shell_gravel", "mix": 0.35, "sub": "shell_gravel" } ],
+    "patches": [ { "material": "sea_sand_dark", "depth": [0, 60], "share": 0.12, "scale": 5 },
+                 { "material": "shell_pink", "depth": [0, 60], "share": 0.15, "scale": 2 } ],
+    "steep": 1.1,
+    "steepMaterial": "sea_rock",
+    "temperature": [7, 21]
+   }
+  ],
+  "overlays": [
+   {
+    "//": "Auflagen (D-U27, D-U28; die erste, die eine Stelle nimmt, gilt). Seegraswiesen (D-U27): Sand- und Mischgrund (replace) wird im flachen Wasser bis maxDepth m (weicher Rand depthFade) fleckweise zur Seegraswiese: share = Anteil, scale = Fleckengröße (m); nur im Temperaturfenster der Seegraswiese. Eine Auflage wie die Korallenwände: alle anderen Orte behalten ihren Charakter.",
+    "character": "seegraswiese",
+    "replace": ["sand", "misch"],
+    "share": 0.45,
+    "scale": 700,
+    "maxDepth": 12,
+    "depthFade": 3
+   },
+   {
+    "//": "Maërl (D-U28): Sand- und Mischgrund wird zwischen minDepth und maxDepth m fleckweise zu Rotalgenkies, wo Strömung das Feine fortträgt; Seegraswiesen gehen vor.",
+    "character": "maerl",
+    "replace": ["sand", "misch"],
+    "share": 0.3,
+    "scale": 500,
+    "minDepth": 8,
+    "maxDepth": 30,
+    "depthFade": 4
    }
   ],
   "coralWalls": {

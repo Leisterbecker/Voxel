@@ -19,6 +19,7 @@ constexpr LayerInfo LAYERS[] = {
     {"humidity", "Feuchte"},     {"underground", "Untergrundbiome"}, {"caves", "Hoehlen-Querschnitt"},
     {"moisture", "Bodenfeuchte"}, {"soil", "Boden"},           {"aspect", "Exposition"},
     {"region", "Landschaftsraeume"}, {"stands", "Waldbestaende"},     {"rock", "Gestein"},
+    {"position", "Lage am Hang"},
 };
 
 struct Stop {
@@ -47,6 +48,7 @@ constexpr Stop HUMID_STOPS[] = {{0.0f, {0.78f, 0.56f, 0.30f}}, {0.5f, {0.55f, 0.
 constexpr Stop MOIST_STOPS[] = {{0.0f, {0.85f, 0.70f, 0.40f}}, {0.4f, {0.70f, 0.78f, 0.45f}}, {0.7f, {0.30f, 0.62f, 0.45f}},
                                 {1.0f, {0.10f, 0.30f, 0.70f}}};
 const vec3 SOIL_COLORS[] = {{0.55f, 0.42f, 0.28f}, {0.92f, 0.82f, 0.52f}, {0.55f, 0.55f, 0.58f}, {0.25f, 0.18f, 0.12f}};
+constexpr Stop POSITION_STOPS[] = {{-1.0f, {0.15f, 0.4f, 0.9f}}, {0.0f, {0.85f, 0.85f, 0.80f}}, {1.0f, {0.95f, 0.35f, 0.2f}}}; // D-G50
 constexpr Stop ASPECT_STOPS[] = {{-1.0f, {0.95f, 0.65f, 0.25f}}, {0.0f, {0.85f, 0.85f, 0.80f}}, {1.0f, {0.25f, 0.40f, 0.75f}}};
 
 const vec3 WATER_SHALLOW{0.25f, 0.55f, 0.75f}, WATER_DEEP{0.05f, 0.18f, 0.40f};
@@ -186,9 +188,11 @@ void renderMapTile(const WorldGenerator& gen, const MapLayerParams& params, i64 
             }
             case MapLayer::Moisture:
             case MapLayer::Soil:
+            case MapLayer::Position:
             case MapLayer::Aspect: {
                 c = params.layer == MapLayer::Moisture ? ramp(MOIST_STOPS, 4, s.moisture)
                     : params.layer == MapLayer::Soil   ? SOIL_COLORS[std::min<int>(s.soil, 3)]
+                                                       : params.layer == MapLayer::Position ? ramp(POSITION_STOPS, 3, s.position)
                                                        : ramp(ASPECT_STOPS, 3, s.north);
                 c *= 0.6f + 0.5f * lambert;
                 if (water) c = waterColor;
@@ -286,6 +290,9 @@ std::vector<MapLegendEntry> mapLegend(const WorldGenerator& gen, const MapLayerP
         break;
     case MapLayer::Soil:
         out = {{SOIL_COLORS[0], "Lehm"}, {SOIL_COLORS[1], "Sand"}, {SOIL_COLORS[2], "Fels, flachgruendig"}, {SOIL_COLORS[3], "Torf"}};
+        break;
+    case MapLayer::Position:
+        out = {{POSITION_STOPS[2].c, "Kuppe, Grat"}, {POSITION_STOPS[1].c, "Hang, Ebene"}, {POSITION_STOPS[0].c, "Hangfuss, Senke"}};
         break;
     case MapLayer::Aspect:
         out = {{ASPECT_STOPS[0].c, "Suedhang"}, {ASPECT_STOPS[1].c, "eben / Ost-West"}, {ASPECT_STOPS[2].c, "Nordhang"}};

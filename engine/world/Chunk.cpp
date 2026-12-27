@@ -89,4 +89,12 @@ std::unique_ptr<Chunk> Chunk::clone() const {
     return c;
 }
 
+bool Chunk::same(const Chunk& o) const {
+    for (int b = 0; b < BRICKS_PER_CHUNK; ++b) {
+        if (!dense_[b] != !o.dense_[b]) return false;
+        if (dense_[b] ? dense_[b]->v != o.dense_[b]->v : uniform_[b] != o.uniform_[b]) return false;
+    }
+    return true;
+}
+
 } // namespace vox
