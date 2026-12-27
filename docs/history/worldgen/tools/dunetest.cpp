@@ -3,6 +3,7 @@
 // Loads a small world at the place (m), lets the dunes walk and compares the chunks in memory with freshly made ones;
 // checks that an edit survives and that the way back gives the first world again. Exit code 1 if something differs.
 #include "core/JobSystem.hpp"
+#include "physics/CharacterController.hpp"
 #include "core/Paths.hpp"
 #include "world/World.hpp"
 #include "world/WorldGenerator.hpp"
@@ -99,6 +100,28 @@ int main(int argc, char** argv) {
     const MaterialId wood = mats.id("planks");
     world.editSphere(dig, 8, AIR);
     world.editSphere(post, 5, wood);
+    // Bodies on the windward side, the crest and the lee: they must neither sink in nor hang in the air.
+    std::vector<CharacterBody> bodies(9);
+    for (int i = 0; i < 9; ++i) {
+        CharacterBody& b = bodies[i];
+        b.position = dvec3(cam.x + (i - 4) * 45.0 + 0.5, 0, cam.z + (i - 4) * 20.0 + 60.5);
+        b.position.y = gen.surfaceAt(b.position.x, b.position.z).height + 25;
+    }
+    const auto stand = [&] {
+        int stuck = 0, hanging = 0;
+        for (CharacterBody& b : bodies) {
+            for (int k = 0; k < 400; ++k) CharacterController::move(b, world, mats, dvec3(0, -0.5, 0), true);
+            const dvec3 mn = b.position - dvec3(b.halfWidth, 0, b.halfWidth), mx = b.position + dvec3(b.halfWidth, b.height, b.halfWidth);
+            const bool in = CharacterController::overlaps(world, mats, mn, mx, false);
+            if (in) std::printf("  in the ground: %.1f %.1f %.1f, surface %.1f, in %s\n", b.position.x * 0.1, b.position.y * 0.1, b.position.z * 0.1,
+                                gen.surfaceAt(b.position.x, b.position.z).height * 0.1, mats.get(world.voxel(floorToVoxel(b.position))).name.c_str());
+            stuck += in;
+            hanging += !b.onGround;
+        }
+        if (stuck || hanging) std::printf("  bodies: %d stuck, %d hanging\n", stuck, hanging);
+        return stuck + hanging;
+    };
+    wrong += stand();
     float shift = 0;
     for (int i = 0; i <= steps; ++i) {
         shift = i < steps ? shift + step : 0.0f; // at the end all the way back
@@ -111,7 +134,7 @@ int main(int argc, char** argv) {
         std::printf("shift %.1f m (queue %.1f ms, %zu stale), ground %.1f m\n", shift, ms, world.stats().staleChunks, gen.surfaceAt(cam.x, cam.z).height * 0.1);
         settle();
         std::printf("%llu chunks made, %zu uploads, %.1f MB, ", static_cast<unsigned long long>(world.stats().chunksGenerated - made), sink.uploads - before, (sink.bytes - bytes) / 1048576.0);
-        wrong += check(true);
+        wrong += check(true) + stand();
         const bool hole = world.voxel(floorToVoxel(dig) - i64vec3(0, 5, 0)) == AIR || step > 2.0f, built = world.voxel(floorToVoxel(post)) == wood;
         if (!hole || !built) std::printf("  edit lost: hole %d, post %d\n", hole, built), ++wrong;
     }

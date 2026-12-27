@@ -744,6 +744,7 @@ void Game::registerCommands() {
         c.bindFloat("heat.devils", "Staubwirbel in der Mittagshitze (0 = aus, D-W38)", heat_.params.devils, 0.0f, 10.0f);
         c.bindFloat("sandstorm.strength", "Dichte der Sandstuerme (0 = keine, D-W42)", sandStorm_.params.strength, 0.0f, 5.0f);
         c.bindFloat("sandstorm.perDay", "Sandstuerme je Tag, wo es am trockensten ist (D-W42)", sandStorm_.params.perDay, 0.0f, 20.0f);
+        c.bindFloat("dunes.plumes", "Sandfahnen an den Kaemmen der Duenen (0 = aus, D-G52)", sandPlumes_.params.strength, 0.0f, 5.0f);
         c.bindFloat("dunes.perDay", "Weg der Wanderduenen je Tag bei gewoehnlichem Wind in m (0 = sie stehen, D-G51)", duneMotion_.perDay, 0.0f, 200.0f);
         c.bindFloat("sandstorm.drift", "Sandschlieren am Boden bei starkem Wind (0 = aus, D-W42)", sandStorm_.params.drift, 0.0f, 5.0f);
         c.bindFloat("tornado.strength", "Wirbelstuerme und Wasserhosen (0 = keine, D-W43)", tornado_.params.strength, 0.0f, 3.0f);

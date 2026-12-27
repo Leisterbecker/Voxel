@@ -275,6 +275,8 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         if (wj.contains("body")) bodyClimate_.params.load(wj.at("body"));
         weather_.setSandStorm(&sandStorm_);
         if (const auto& d = assetJson_.worldgen; d.contains("dunes") && d["dunes"].contains("motion")) duneMotion_.load(d["dunes"]["motion"]); // D-G51
+        if (wj.contains("sandPlumes")) sandPlumes_.params.load(wj.at("sandPlumes"));
+        renderer_.sandPlumes = &sandPlumes_;
         sky_.sandStorm = &sandStorm_;
         if (wj.contains("mountainClouds")) mountainClouds_.params.load(wj.at("mountainClouds"));
         // Weather simulation (D-W9): the game's default source; scripts and screenshots keep the day schedule
@@ -391,6 +393,7 @@ Game::~Game() {
     map_.reset();
     world_.reset();
     farField_.reset(); // likewise
+    sandPlumes_.reset();
     portalView_.scene.reset(); // waits for its jobs
     console_.reset();
     jobs_.reset();
@@ -1635,6 +1638,16 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
     }
     desert.simulated = weather_.source() == WeatherController::Source::Simulation;
     sandStorm_.update(dt, dt / 60.0f * (timeRuns_ ? timeSpeed_ : 1.0f), w, desert, p, [this](dvec2 xz) { return dustSoil(xz); });
+
+    // Sand blowing off the crests of dunes (D-G52): dry sand only.
+    if (gen->movesDunes()) {
+        const vec2 blow = sky_.wind().localMean(eye);
+        sandPlumes_.update(p, w.wetness > 0.3f || w.snowCover > 0.3f ? vec2(0.0f) : blow, gen->sandShift(),
+                           [gen](float* out, dvec2 corner, int n, float spacing) { gen->surfaceHeights(out, corner, n, spacing); },
+                           [gen, vs](double x, double z) { return gen->movingSand(x / vs, z / vs); },
+                           [this](std::function<void()> job) { jobs_->submit(900.0f, std::move(job), "Sandfahnen"); });
+        renderer_.sandPlumesHidden = eye.y / vs < gen->surfaceAt(eye.x / vs, eye.z / vs).height - 3.0 / vs;
+    }
 
     // Tornadoes and waterspouts (D-W43).
     tornado_.update(dt, dt / 60.0f * (timeRuns_ ? timeSpeed_ : 1.0f), w, tornadoPlace(), p, sky_.wind().mean(), [this](dvec2 xz) { return tornadoGround(xz); });

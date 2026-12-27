@@ -298,7 +298,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
 - [ ] Klimabiome mit eigener Vegetation (Wunsch des Nutzers)
   - [x] Krummholz, Tundra, Firn (D-G22)
   - [x] Steppe, Stein- und Salzwüste, Dünenmeere mit Verwehungen (D-G43)
-  - [ ] Lebendige Wüste (Wunsch des Nutzers): Sandfahnen an den Kämmen, Wanderdünen (Sandstürme und Bodentreiben: D-W42)
+  - [x] Lebendige Wüste (Wunsch des Nutzers): Wanderdünen (D-G51), Sandfahnen an den Kämmen (D-G52); Sandstürme und Bodentreiben: D-W42
   - [x] Savanne, Mittelmeer, Palmenküsten und Oasen (D-G42)
   - [x] Regenwald in Stockwerken, Nebelwald, Bambus (D-G43)
   - [ ] Eigene Tiere der warmen Klimate

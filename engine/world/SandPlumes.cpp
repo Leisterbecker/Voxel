@@ -34,6 +34,8 @@ void SandPlumes::Params::load(const nlohmann::json& j) {
     };
     strength = j.value("strength", strength);
     length = j.value("length", length);
+    density = j.value("density", density);
+    range = j.value("range", range);
     pair("wind", wind), pair("drop", drop);
 }
 
@@ -76,6 +78,14 @@ std::shared_ptr<const SandPlumes::Map> SandPlumes::blow(const Ground& g, vec2 di
             const float loose = bilinear(g.sand, GS, static_cast<float>(i) / S, static_cast<float>(j) / S);
             crest[i + static_cast<size_t>(j) * G] = smooth(p.drop.x, p.drop.y, behind) * smooth(-0.02f, 0.1f, before) * run * smooth(0.05f, 0.4f, loose);
         }
+    // The edge runs between the cells: closed to an even line, or the veil would be combed.
+    std::vector<float> even(crest.size(), 0.0f);
+    for (int j = 1; j < G - 1; ++j)
+        for (int i = 1; i < G - 1; ++i) {
+            const float* c = &crest[i + static_cast<size_t>(j) * G];
+            even[i + static_cast<size_t>(j) * G] = std::min(1.0f, 1.8f * (0.25f * c[0] + 0.125f * (c[1] + c[-1] + c[G] + c[-G]) + 0.0625f * (c[1 + G] + c[1 - G] + c[-1 + G] + c[-1 - G])));
+        }
+    crest = std::move(even);
     // Every cell takes the crest upwind whose sand is densest there.
     const int reach = std::min(static_cast<int>(MARGIN), static_cast<int>(std::ceil(3.0f * p.length / CELL)));
     std::vector<u32> lo(static_cast<size_t>(BLOCKS) * BLOCKS, 0xFFFFu), hi(lo.size(), 0u);
@@ -90,7 +100,7 @@ std::shared_ptr<const SandPlumes::Map> SandPlumes::blow(const Ground& g, vec2 di
                 if (c <= best) continue;
                 best = c, way = s * CELL;
                 // Up a little behind the edge, then the sand sinks.
-                height = bilinear(g.height, G, qx, qz) + 0.25f + 0.07f * way - 0.0022f * way * way;
+                height = bilinear(g.height, G, qx, qz) + 0.4f + 0.2f * way - 0.004f * way * way;
             }
             const u32 a = static_cast<u32>(std::min(best, 1.0f) * 255.0f + 0.5f);
             if (a == 0) continue;

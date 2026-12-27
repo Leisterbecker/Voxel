@@ -26,6 +26,8 @@ public:
         float strength = 1.0f;     // 0 = off
         vec2 wind{5.5f, 13.0f};    // m/s at the ground: first wisps, full banners
         float length = 16.0f;      // m: the veil thins to a third
+        float density = 0.35f;     // extinction 1/m in the middle of a full banner at the edge
+        float range = 420.0f;      // m from the camera
         vec2 drop{0.12f, 0.45f};   // slope behind the edge: begins to count as a crest, full
         void load(const nlohmann::json& j);
     } params;
@@ -50,7 +52,7 @@ public:
     bool settled() const { return ground_ && !pending_.valid(); }
     // Null without dunes around.
     const std::shared_ptr<const Map>& map() const { return map_; }
-    float amount() const { return amount_; } // 0..1 in the wind of the moment
+    float amount() const { return map_ ? amount_ : 0.0f; } // 0..1 in the wind of the moment
 
 private:
     struct Ground { // read once per place

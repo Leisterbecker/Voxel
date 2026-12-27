@@ -729,6 +729,7 @@ private:
         vec2 gradient{0.0f};
         bool dunes = false;      // in a sand sea, and
         float sandMoved = 0.0f;  // voxels the wandering dunes stand higher here than where they began (D-G51)
+        float still = 0.0f;      // rawHeight with the dunes where they began, to the last bit (only with `dunes`)
     };
     struct House {
         dvec2 pos;
@@ -917,7 +918,7 @@ private:
         std::unique_ptr<WallColumn> wall;        // border wall in this column (D-G41)
         bool dunes = false;                      // sand that wanders (D-G51) ...
         float sandShift = 0.0f;                  // ... as far (voxels) as when the column was built
-        std::vector<float> still;                // ground where the dunes began: the caves know only that. Empty = `height`
+        std::vector<float> still;                // with `dunes`: the ground where they began. The caves know only that
         float caveGround(int ci) const { return still.empty() ? height[ci] : still[ci]; }
     };
     enum ColumnFlags : u8 {

@@ -55,7 +55,7 @@ void computeBarrier(VkCommandBuffer cmd, VkPipelineStageFlags2 srcStage = VK_PIP
     vkCmdPipelineBarrier2(cmd, &dep);
 }
 
-constexpr uint32_t BINDING_COUNT = 37;
+constexpr uint32_t BINDING_COUNT = 38;
 constexpr VkExtent2D TRANSMITTANCE_LUT_SIZE{256, 64}; // must match atmosphere.glsl
 constexpr VkExtent2D SKY_VIEW_LUT_SIZE{192, 108};
 constexpr VkExtent2D SUN_SHADOW_SIZE{512, 512};
@@ -109,6 +109,8 @@ void Renderer::init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, cons
         VK_CHECK(vkCreateSemaphore(vk.device, &sci, nullptr, &f.imageAvailable));
         f.uniforms = vk.createBuffer(sizeof(FrameUniforms), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true, "frame.uniforms");
         f.atmosphere = vk.createBuffer(sizeof(AtmosphereUniforms), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true, "frame.atmosphere");
+        f.plumes = vk.createBuffer(sizeof(vec4) * 3 + sizeof(u32) * SandPlumes::WORDS, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.plumes");
+        std::memset(f.plumes.mapped, 0, sizeof(vec4) * 3);
         f.trees = vk.createBuffer(sizeof(vec4) * TreeWind::MAP_VALUES, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.trees");
         f.portal = vk.createBuffer(sizeof(u32) * 2 * (FarView::NEAR * FarView::NEAR + FarView::FAR * FarView::FAR),
                                    VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.portal");
@@ -165,6 +167,7 @@ void Renderer::shutdown() {
         vk_->destroyBuffer(f.uniforms);
         vk_->destroyBuffer(f.atmosphere);
         vk_->destroyBuffer(f.trees);
+        vk_->destroyBuffer(f.plumes);
         vk_->destroyBuffer(f.portal);
         vk_->destroyBuffer(f.farStaging);
         vk_->destroyBuffer(f.lights);
@@ -406,6 +409,7 @@ void Renderer::createPipelines() {
     bindings[34] = {34, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // portal view (D-R24)
     bindings[35] = {35, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // far field (D-R27)
     bindings[36] = {36, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // snowdrifts (D-W48)
+    bindings[37] = {37, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // sand on the crests of dunes (D-G52)
     VkDescriptorSetLayoutCreateInfo lci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     lci.bindingCount = BINDING_COUNT;
     lci.pBindings = bindings;
@@ -757,6 +761,9 @@ void Renderer::writeDescriptors() {
         writes[35].pBufferInfo = &farBuf;
         const VkDescriptorImageInfo drifts = info(snowDriftMap_);
         writes[36].pImageInfo = &drifts;
+        VkDescriptorBufferInfo plumeBuf{f.plumes.buffer, 0, VK_WHOLE_SIZE};
+        writes[37].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        writes[37].pBufferInfo = &plumeBuf;
         vkUpdateDescriptorSets(vk_->device, BINDING_COUNT, writes, 0, nullptr);
     }
 }
@@ -968,6 +975,23 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     if (portalView_ && f.portalVersion != portalVersion_) {
         std::memcpy(f.portal.mapped, portalView_->cells.data(), portalView_->cells.size() * sizeof(u32));
         f.portalVersion = portalVersion_;
+    }
+    // Sand on the crests of dunes (D-G52): the map when it changed, its place relative to the camera always.
+    {
+        vec4 head[3] = {};
+        if (const auto map = sandPlumes ? sandPlumes->map() : nullptr; map && sandPlumes->amount() > 0.0f && !sandPlumesHidden) {
+            if (f.plumesShown != map) {
+                std::memcpy(static_cast<char*>(f.plumes.mapped) + sizeof(head), map->words.data(), map->words.size() * sizeof(u32));
+                f.plumesShown = map;
+            }
+            const double vs = u.camPos.w;
+            const dvec3 eye = dvec3(u.origin.x + static_cast<double>(u.camPos.x), u.origin.y + static_cast<double>(u.camPos.y), u.origin.z + static_cast<double>(u.camPos.z)) * vs;
+            const dvec2 at = map->corner - dvec2(eye.x, eye.z);
+            head[0] = vec4(vec2(at), static_cast<float>(map->base - eye.y), sandPlumes->amount());
+            head[1] = vec4(vec2(map->corner - glm::floor(map->corner / 4096.0) * 4096.0), map->dir);
+            head[2] = vec4(sandPlumes->params.density, sandPlumes->params.range, 0.0f, 0.0f);
+        }
+        std::memcpy(f.plumes.mapped, head, sizeof(head));
     }
     // Land beyond the voxels (D-R27): at most one new ring per frame; the uniforms describe what this frame finds there.
     int farUpload = -1;
