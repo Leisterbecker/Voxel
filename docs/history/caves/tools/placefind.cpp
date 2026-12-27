@@ -1,4 +1,4 @@
-// Lists the traces and small places in caves (D-H13): how many per kind, and a camera spot in front of each kind.
+// Lists the traces and small places in caves (D-H13): how many per kind and state (D-H29), and a camera spot in front of each kind.
 // Usage: placefind out.json [x z = 0 0 m] [half size m = 200] [max depth m = 400] [per kind = 2]
 #include "core/Paths.hpp"
 #include "world/Chunk.hpp"
@@ -6,6 +6,7 @@
 #include "world/Structures.hpp"
 #include "world/WorldGenerator.hpp"
 #include <nlohmann/json.hpp>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -43,18 +44,25 @@ int main(int argc, char** argv) {
     for (auto& t : pool) t.join();
     const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     std::map<std::string, std::vector<const CavePlaceInfo*>> kinds;
-    for (const auto& p : all) kinds[p.kind].push_back(&p);
+    static const char* states[] = {"left", "fresh", "overgrown", "buried", "flooded"};
+    std::map<std::string, int> labels;
+    for (const auto& p : all) kinds[p.kind + "_" + states[p.state]].push_back(&p), ++labels[p.stateLabel];
+    for (const auto& [l, n] : labels) printf("  %4d %s\n", n, l.empty() ? "(unchanged)" : l.c_str());
     const double cells = double(tiles.size());
     printf("%zu places in %.0f x %.0f x %.0f m, %.1f s\n", all.size(), half * 0.2, half * 0.2, deep * 0.1, s);
+    std::map<std::array<i64, 3>, decltype(gen.generate(0, {0, 0, 0}))> chunks;
     auto solid = [&](dvec3 p) {
         const i64vec3 v(glm::floor(p));
-        const auto r = gen.generate(0, {v.x >> 5, v.y >> 5, v.z >> 5});
+        const std::array<i64, 3> key{v.x >> 5, v.y >> 5, v.z >> 5};
+        auto it = chunks.find(key);
+        if (it == chunks.end()) it = chunks.emplace(key, gen.generate(0, {key[0], key[1], key[2]})).first;
+        const auto& r = it->second;
         const MaterialId m = r.chunk ? r.chunk->get(int(v.x & 31), int(v.y & 31), int(v.z & 31)) : r.uniform;
         return m != AIR && !mats.isPlant(m);
     };
     nlohmann::json shots = nlohmann::json::array();
     for (auto& [kind, list] : kinds) {
-        printf("  %-12s %4zu   one per %.0f m x %.0f m x 14 m\n", kind.c_str(), list.size(), std::sqrt(cells * T * T * T / 140.0 / list.size()) * 0.1, std::sqrt(cells * T * T * T / 140.0 / list.size()) * 0.1);
+        printf("  %-22s %4zu   one per %.0f m x %.0f m x 14 m\n", kind.c_str(), list.size(), std::sqrt(cells * T * T * T / 140.0 / list.size()) * 0.1, std::sqrt(cells * T * T * T / 140.0 / list.size()) * 0.1);
         std::sort(list.begin(), list.end(), [&](auto* a, auto* b) { return a->position.x < b->position.x; });
         int n = 0;
         for (const CavePlaceInfo* p : list) {
@@ -76,6 +84,7 @@ int main(int argc, char** argv) {
             eye.y = fy + 1;
             const dvec3 w = p->position - eye;
             const double yaw = std::atan2(w.x, -w.z) * 57.29578, pitch = std::atan2(p->position.y + (glm::length(p->normal) > 0.1f && !p->mark ? 9 : 3) - eye.y - 16.5, std::hypot(w.x, w.z)) * 57.29578;
+            fprintf(stderr, "%s_%d %s %.1f %.1f %.1f\n", kind.c_str(), n + 1, p->stateLabel.c_str(), p->position.x * 0.1, p->position.y * 0.1, p->position.z * 0.1);
             shots.push_back({{"name", kind + "_" + std::to_string(++n)}, {"pos", {eye.x * 0.1, eye.y * 0.1 + 0.05, eye.z * 0.1}}, {"look", {std::round(yaw), std::round(pitch)}}});
         }
     }
