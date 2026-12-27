@@ -1720,7 +1720,7 @@
       "variants": 3,
       "appearance": { "kind": "white", "length": 5.5, "girth": 0.1, "scale": [0.85, 1.1], "back": "#5c6268", "flank": "#5c6268", "belly": "#ecece8", "dark": "#141618", "eye": "#050505", "blow": "#ffffff" },
       "sounds": {},
-      "diet": { "prey": { "harbour_seal": 1.0, "grey_seal": 0.9, "harbour_porpoise": 0.5, "atlantic_mackerel": 0.3 }, "huntRange": 50, "pounce": 12, "catch": 1.0, "rushTime": 10, "eat": 40, "satiety": 0.7, "stealth": 0.6 },
+      "diet": { "prey": { "harbour_seal": 1.0, "grey_seal": 0.9, "harbour_porpoise": 0.5, "atlantic_mackerel": 0.3, "green_sea_turtle": 0.3 }, "huntRange": 50, "pounce": 12, "catch": 1.0, "rushTime": 10, "eat": 40, "satiety": 0.7, "stealth": 0.6 },
       "actions": [
         { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.5, "duration": [15, 40],
           "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0.15, 0], [0.5, 0.8], [1, 1]]]] },
@@ -2439,6 +2439,159 @@
         { "id": "feed", "type": "forage", "weight": 0.6, "duration": [20, 50], "gait": "swim", "radius": 60,
           "considerations": [["hunger", [[0, 0.2], [1, 1]]]] },
         { "id": "flee", "type": "flee", "weight": 3.0, "duration": [3, 8], "gait": "swim", "distance": 30,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+    {
+      "id": "stoplight_parrotfish", "label": "Signal-Papageifisch",
+      "//": "Signal-Papageifisch (D-C49, Sparisoma viride): Rifffisch warmer Meere, 45 cm; grosse Schuppen, schnabelartig verwachsene Zaehne, Weibchen und Junge rotbraun-grau mit hellen Schuppenraendern, Endphasen-Maennchen leuchtend gruen mit rosa Raendern und gelbem Fleck. Kleine Gruppen weiden tagsueber Algen von den Korallen, nachts schlafen sie in Spalten.",
+      "body": "fish", "locomotion": "fish", "modelVoxel": 0.009,
+      "collider": { "width": 0.1, "height": 0.12 },
+      "speeds": { "swim": 0.45, "turn": 4.0 },
+      "school": { "size": [2, 6], "fry": 3.0, "radius": 1.8, "depth": [0.4, 2.5], "bottom": true, "minDepth": 2 },
+      "habitat": { "sea": true, "seaTemp": [21, 32], "seaCharacters": ["saumriff", "korallengarten", "lagune"], "waterDistance": 15, "spawnSites": [1, 3], "siteChance": 0.6 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 25,
+      "senses": { "alert": 6, "flee": 2.5, "hearing": 1.0, "nightVision": 0.4, "groupAlarm": 0.7, "heardAlarm": 0.0, "habituate": 40 },
+      "needs": { "hungerPerMinute": 0.15, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.3 }, { "id": "female", "label": "Weibchen", "share": 0.7 } ],
+      "ages": {
+        "baby": { "label": "Brut", "scale": 0.1, "chance": 0.2, "count": [1, 1] },
+        "juvenile": { "label": "Jungfisch", "scale": 0.4, "chance": 0.35, "count": [1, 1] }
+      },
+      "variants": 6,
+      "appearance": {
+        "//": "Weibchen: Ruecken rotbraun, Flanken grau mit hellen Schuppenraendern, Bauch rot; Maennchen: gruen mit rosa Schuppenraendern",
+        "form": "parrot", "length": 0.45, "scale": [0.8, 1.15],
+        "back": ["#6a3a32", "#5e3a34"], "flank": ["#8a7a74", "#7e706c"], "belly": "#c04a3a",
+        "fins": ["#b04a3a", "#a84434"], "eye": "#d0b050", "net": ["#d8ccc4", "#cfc2b8"], "lips": "#e0e4d8", "fry": "#b8a898",
+        "maleBack": ["#1e7a5a", "#1a7066"], "maleFlank": ["#28a07a", "#2a9a84"], "maleNet": ["#e07aa0", "#e88aa8"], "maleFins": ["#3aa0b0", "#d86a8a"]
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "graze", "type": "forage", "weight": 1.2, "duration": [20, 50], "gait": "swim", "radius": 10,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 0], [0.2, 1]]]] },
+        { "id": "roam", "type": "wander", "weight": 0.6, "duration": [15, 30], "gait": "swim", "radius": 15,
+          "considerations": [["daylight", [[0, 0], [0.2, 1]]], ["random", [[0, 0.4], [1, 1]]]] },
+        { "id": "sleep", "type": "rest", "weight": 0.8, "duration": [60, 200],
+          "considerations": [["daylight", [[0, 1], [0.2, 0.1], [0.4, 0]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 5], "gait": "swim", "distance": 6,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "palette_tang", "label": "Paletten-Doktorfisch",
+      "//": "Paletten-Doktorfisch (D-C49, Paracanthurus hepatus): Rifffisch warmer Meere, 25 cm; hochrueckig und seitlich flach, koenigsblau mit schwarzem Band in Form einer Malerpalette, gelber Schwanz. Lose Schwaerme ueber den Korallen, fluechten bei Gefahr zwischen die Aeste.",
+      "body": "fish", "locomotion": "fish", "modelVoxel": 0.005,
+      "collider": { "width": 0.05, "height": 0.1 },
+      "speeds": { "swim": 0.5, "turn": 5.0 },
+      "school": { "size": [6, 20], "fry": 2.0, "radius": 1.6, "depth": [0.6, 3.0], "bottom": true, "minDepth": 2 },
+      "habitat": { "sea": true, "seaTemp": [22, 32], "seaCharacters": ["saumriff", "korallengarten"], "waterDistance": 15, "spawnSites": [1, 2], "siteChance": 0.6 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 20,
+      "senses": { "alert": 5, "flee": 2.0, "hearing": 1.0, "nightVision": 0.4, "groupAlarm": 0.9, "heardAlarm": 0.0, "habituate": 40 },
+      "needs": { "hungerPerMinute": 0.15, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Brut", "scale": 0.15, "chance": 0.2, "count": [1, 1] },
+        "juvenile": { "label": "Jungfisch", "scale": 0.45, "chance": 0.35, "count": [1, 1] }
+      },
+      "variants": 4,
+      "appearance": {
+        "//": "koenigsblau, schwarzes Palettenband, Schwanz und Brustflossen gelb",
+        "form": "tang", "length": 0.25, "scale": [0.85, 1.15],
+        "back": ["#1a48b8", "#1c4cc0"], "flank": ["#2058d0", "#1e54c8"], "belly": "#2a60d0",
+        "fins": ["#f0c820", "#e8c018"], "eye": "#101418", "spots": "#0a0c14", "fry": "#7a90c0"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "pick", "type": "forage", "weight": 1.0, "duration": [15, 40], "gait": "swim", "radius": 8,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 0], [0.2, 1]]]] },
+        { "id": "roam", "type": "wander", "weight": 0.7, "duration": [15, 30], "gait": "swim", "radius": 12,
+          "considerations": [["daylight", [[0, 0], [0.2, 1]]], ["random", [[0, 0.4], [1, 1]]]] },
+        { "id": "sleep", "type": "rest", "weight": 0.8, "duration": [60, 200],
+          "considerations": [["daylight", [[0, 1], [0.2, 0.1], [0.4, 0]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 5], "gait": "swim", "distance": 4,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "great_barracuda", "label": "Grosser Barrakuda",
+      "//": "Grosser Barrakuda (D-C49, Sphyraena barracuda): Lauerjaeger warmer Meere, 1,4 m; lang und schlank, silbern mit schraegen dunklen Balken, vorstehender Unterkiefer, zwei weit getrennte Rueckenflossen. Steht einzeln oder zu wenigen fast reglos im freien Wasser ueber dem Riff und schiesst blitzschnell auf Rifffische und Meeraeschen (D-C47); Jungtiere in kleinen Trupps in der Lagune.",
+      "body": "fish", "locomotion": "fish", "modelVoxel": 0.024,
+      "collider": { "width": 0.15, "height": 0.15 },
+      "speeds": { "swim": 0.6, "turn": 3.0 },
+      "school": { "size": [1, 3], "fry": 4.0, "radius": 2.5, "depth": [1.0, 8.0], "minDepth": 4 },
+      "habitat": { "sea": true, "seaTemp": [20, 32], "seaCharacters": ["saumriff", "korallengarten", "lagune", "seegraswiese"], "waterDistance": 30, "spawnSites": [1, 1], "siteChance": 0.25 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 60,
+      "senses": { "alert": 12, "flee": 4, "hearing": 1.2, "nightVision": 0.8, "groupAlarm": 0.5, "heardAlarm": 0.0, "habituate": 30 },
+      "needs": { "hungerPerMinute": 0.12, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Brut", "scale": 0.1, "chance": 0.15, "count": [1, 1] },
+        "juvenile": { "label": "Jungfisch", "scale": 0.35, "chance": 0.35, "count": [1, 1] }
+      },
+      "variants": 4,
+      "appearance": {
+        "//": "Ruecken dunkelgrau-gruen, Flanken silbern mit schraegen dunklen Balken und einzelnen Flecken, Flossen dunkel",
+        "form": "barracuda", "length": 1.4, "scale": [0.85, 1.1],
+        "back": ["#3a4448", "#38423e"], "flank": ["#b8c0c4", "#c0c6c8"], "belly": "#e8eaea",
+        "fins": ["#2a3034", "#30363a"], "eye": "#c8c8b0", "spots": "#4a5458", "fry": "#a8b0a8"
+      },
+      "sounds": {},
+      "diet": { "prey": { "palette_tang": 0.8, "stoplight_parrotfish": 0.6, "thicklip_mullet": 1.0, "atlantic_mackerel": 0.6, "european_squid": 0.4 }, "huntRange": 20, "pounce": 5, "catch": 0.4, "rushTime": 4, "eat": 15, "satiety": 0.4, "stealth": 0.6 },
+      "actions": [
+        { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.5, "duration": [10, 25],
+          "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0.15, 0], [0.5, 0.8], [1, 1]]]] },
+        { "id": "lurk", "type": "rest", "weight": 1.0, "duration": [20, 60],
+          "considerations": [["random", [[0, 0.5], [1, 1]]]] },
+        { "id": "patrol", "type": "wander", "weight": 0.6, "duration": [15, 40], "gait": "swim", "radius": 30,
+          "considerations": [["random", [[0, 0.4], [1, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [3, 6], "gait": "swim", "distance": 15,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "green_sea_turtle", "label": "Gruene Meeresschildkroete",
+      "//": "Gruene Meeresschildkroete (D-C49, Chelonia mydas): 1 m Panzerlaenge, flacher Panzer mit braun-oliv-bernsteinfarbenen Strahlen in jedem Schild, heller Bauchpanzer, stumpfer Kopf mit kurzem Schnabel, lange Vorderflossen. Weidet einzeln Seegras und Algen in Lagunen und am Riff, gleitet mit langsamen Flossenschlaegen und kommt alle ein bis drei Minuten zum Atmen an die Oberflaeche. Schluepflinge dunkel.",
+      "body": "turtle", "locomotion": "fish", "modelVoxel": 0.026,
+      "collider": { "width": 0.8, "height": 0.4 },
+      "speeds": { "swim": 0.6, "turn": 1.5 },
+      "school": { "size": [1, 1], "fry": 1.0, "radius": 1.0, "depth": [0.8, 6.0], "beat": 1.2, "breathe": [60, 180], "arcTime": 4.0, "crest": -0.05, "minDepth": 2 },
+      "habitat": { "sea": true, "seaTemp": [20, 32], "seaCharacters": ["seegraswiese", "lagune", "saumriff", "korallengarten"], "waterDistance": 30, "spawnSites": [1, 2], "siteChance": 0.2 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 80,
+      "senses": { "alert": 10, "flee": 3, "hearing": 1.0, "nightVision": 0.7, "groupAlarm": 0.2, "heardAlarm": 0.0, "habituate": 60 },
+      "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.4 }, { "id": "female", "label": "Weibchen", "share": 0.6 } ],
+      "ages": {
+        "baby": { "label": "Schluepfling", "scale": 0.06, "chance": 0.1, "count": [1, 1] },
+        "juvenile": { "label": "Jungtier", "scale": 0.4, "chance": 0.35, "count": [1, 1] }
+      },
+      "variants": 4,
+      "appearance": {
+        "//": "Panzer braun bis oliv mit bernsteinfarbenen Strahlen, Naehte hell; Haut grau-braun, grosse Kopfschuppen mit hellen Raendern; Bauchpanzer hellgelb",
+        "length": 1.0, "scale": [0.85, 1.1],
+        "shell": ["#5a4a2a", "#4e4a2e", "#62502e"], "streak": ["#a87a3a", "#b08440", "#8a6a34"], "seam": "#cdbf96",
+        "plastron": "#e2d6a2", "skin": ["#6e6656", "#5e5a4c"], "scales": ["#8a7a58", "#7a6e50"], "hatchling": "#2a2a26"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "graze", "type": "forage", "weight": 1.2, "duration": [40, 120], "gait": "swim", "radius": 15,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 0.3], [0.3, 1]]]] },
+        { "id": "glide", "type": "wander", "weight": 0.8, "duration": [30, 80], "gait": "swim", "radius": 50,
+          "considerations": [["random", [[0, 0.5], [1, 1]]]] },
+        { "id": "rest", "type": "rest", "weight": 0.7, "duration": [60, 200],
+          "considerations": [["daylight", [[0, 1], [0.3, 0.3]]], ["fatigue", [[0, 0.3], [1, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [3, 8], "gait": "swim", "distance": 15,
           "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
       ]
     },
