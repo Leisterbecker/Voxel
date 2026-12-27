@@ -330,20 +330,24 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
             d.coralWalls.share = j.value("share", 0.5f);
             d.coralWalls.scale = j.value("scale", 400.0f) * toVox;
         }
-        if (l.contains("meadows")) { // D-U27
-            const auto& j = l["meadows"];
+        if (l.contains("overlays")) { // D-U27, D-U28
             auto seaIndex = [&](const std::string& n) {
                 for (size_t i = 0; i < d.sea.size(); ++i)
                     if (d.sea[i].name == n) return static_cast<int>(i);
-                throw std::runtime_error("underwater.json: sea.meadows: unknown sea character '" + n + "'");
+                throw std::runtime_error("underwater.json: sea.overlays: unknown sea character '" + n + "'");
             };
-            auto& m = d.meadows;
-            if (j.value("enabled", true)) m.character = seaIndex(j.at("character").get<std::string>());
-            for (const auto& r : j.at("replace")) m.replace |= 1ull << seaIndex(r.get<std::string>());
-            m.share = j.value("share", 0.3f);
-            m.scale = j.value("scale", 600.0f) * toVox;
-            m.maxDepth = j.value("maxDepth", 12.0f) * toVox;
-            m.depthFade = j.value("depthFade", 3.0f) * toVox;
+            for (const auto& j : l["overlays"]) {
+                UnderwaterDef::Overlay m;
+                m.character = seaIndex(j.at("character").get<std::string>());
+                for (const auto& r : j.at("replace")) m.replace |= 1ull << seaIndex(r.get<std::string>());
+                m.share = j.value("share", 0.3f);
+                m.scale = j.value("scale", 600.0f) * toVox;
+                m.minDepth = j.contains("minDepth") ? j["minDepth"].get<float>() * toVox : -1e30f;
+                m.maxDepth = j.value("maxDepth", 12.0f) * toVox;
+                m.depthFade = j.value("depthFade", 3.0f) * toVox;
+                m.seed = 0x5E61 + 0x100 * static_cast<u64>(d.overlays.size()); // the first (seagrass, D-U27) keeps its noise
+                if (j.value("enabled", true)) d.overlays.push_back(m);
+            }
         }
         if (l.contains("estuaries")) { // D-U23, lengths in m
             const auto& j = l["estuaries"];
@@ -579,12 +583,14 @@ int WorldGenerator::seaCharacter(double x, double z, float slope, float depth, f
         if (u < acc || i == last) {
             // How far inside its share of the noise range: 0 at a border to another character, 1 well inside.
             if (inside) *inside = smooth01(0.0f, 0.08f * total, std::min(i != first ? u - lo : 1e9f, i != last ? acc - u : 1e9f));
-            if (const auto& m = d.meadows; m.character >= 0 && (m.replace >> i & 1ull) && depth < m.maxDepth + m.depthFade) { // D-U27
+            for (const auto& m : d.overlays) { // seagrass meadows, maerl ... (D-U27, D-U28)
+                if (!(m.replace >> i & 1ull) || depth > m.maxDepth + m.depthFade || depth < m.minDepth - m.depthFade) continue;
                 const auto& mc = d.sea[m.character];
-                const float k = m.share * (1.0f - smooth01(m.maxDepth - m.depthFade, m.maxDepth + m.depthFade, depth)) *
-                                smooth01(mc.tempMin - mc.tempFade, mc.tempMin + mc.tempFade, t) *
-                                (1.0f - smooth01(mc.tempMax - mc.tempFade, mc.tempMax + mc.tempFade, t));
-                const float v = 0.5f + 0.5f * (vnoise(x, z, m.scale, 0x5E61) + 0.3f * vnoise(x, z, m.scale * 0.25f, 0x5E62)) / 1.1f;
+                float k = m.share * (1.0f - smooth01(m.maxDepth - m.depthFade, m.maxDepth + m.depthFade, depth)) *
+                          smooth01(mc.tempMin - mc.tempFade, mc.tempMin + mc.tempFade, t) *
+                          (1.0f - smooth01(mc.tempMax - mc.tempFade, mc.tempMax + mc.tempFade, t));
+                if (m.minDepth > -1e29f) k *= smooth01(m.minDepth - m.depthFade, m.minDepth + m.depthFade, depth);
+                const float v = 0.5f + 0.5f * (vnoise(x, z, m.scale, m.seed) + 0.3f * vnoise(x, z, m.scale * 0.25f, m.seed + 1)) / 1.1f;
                 if (v < k) {
                     if (inside) *inside = std::min(*inside, smooth01(0.0f, 0.06f, k - v));
                     return m.character;

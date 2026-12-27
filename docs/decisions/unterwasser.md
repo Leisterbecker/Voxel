@@ -463,3 +463,15 @@ Idee aus der Übergabe vom 27.12., vom Nutzer gewählt.
   Mittelmeerküste (16 °C) ≈ 175 000 Neptungrasvoxel, davon ≈ 37 000 braune Spitzen, kein Zostera mehr. Neue Struktur `uw_posidonia` am Ende von `structures.json`.
 Testszene `scenes/seagrass.json` (kühl und warm).
 - Werkzeuge gegen die Bibliothek neu bauen, wenn sich der Code ändert: ein altes `matall` zählte nach dem Umbau auf die Auflage gar keine Wiese.
+
+## D-U28 – Maërl-Grund (Rotalgenkies)
+Idee aus der Übergabe vom 27.12., vom Nutzer gewählt.
+- **Auflagen als Liste** (`underwater.json` → `sea.overlays`, vorher `sea.meadows`): Jede Auflage ersetzt fleckweise die Charaktere aus `replace`
+  zwischen `minDepth` und `maxDepth` (neu: Untergrenze) im Temperaturfenster ihres Charakters; die erste, die eine Stelle nimmt, gilt. Die
+  Seegraswiese bleibt die erste und behält ihr Rauschen (Startwert `0x5E61` + 0x100 je Platz).
+- **Charakter `maerl`** (Gewicht 0, 7–21 °C): Sand- und Mischgrund 8–30 m wird zu 30 % (Flecken von 500 m) Rotalgenkies, rosa Kruste gemischt
+  mit Schill, grobe Rippeln (2,2 m), Flecken dunklen Sands und blasser toter Knollen. Im Flachen gehen Seegraswiesen vor.
+- **Knollen** `uw_maerl` (Generator in `UnderwaterFlora.cpp`, Struktur am Ende von `structures.json`): flache Haufen loser, teils verzweigter
+  Knollen, lebend rosa bis purpur, tot blass, in der Mitte bis 3 Voxel hoch. Dazu Kammmuscheln (Maërl ist ihre Kinderstube), Seeigel,
+  Seesterne, Rotalgen.
+Testszene `scenes/maerl.json`.

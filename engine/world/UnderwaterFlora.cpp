@@ -739,6 +739,34 @@ VoxelModel pearlOyster(Ctx& c) {
     return b.build();
 }
 
+// Maerl (D-U28): a drift of loose, branched nodules of coralline red algae on the gravel, piled a little higher in the
+// middle. Live nodules pink to purple-red, dead ones pale; a few branch upwards or sideways by one voxel.
+VoxelModel maerl(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId live = c.mat("material", "crust_pink"), dead = c.mat("dead", "shell_pink"), deep = c.mat("dark", "red_algae");
+    const float spread = c.lenRange("radius", 5.0f, 11.0f);
+    const float deadShare = c.num("deadShare", 0.3f), darkShare = c.num("darkShare", 0.12f);
+    const int ext = static_cast<int>(spread) + 2;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 4, ext + 1}, c.scale);
+    for (int i = static_cast<int>(spread * spread * 1.6f); i > 0; --i) {
+        const vec2 q(rng.range(-spread, spread), rng.range(-spread, spread));
+        const float r = glm::length(q) / spread;
+        if (r > rng.range(0.75f, 1.05f)) continue;
+        const float u = rng.uniform();
+        const MaterialId m = u < deadShare ? dead : u < deadShare + darkShare ? deep : live;
+        ivec3 p(static_cast<int>(std::floor(q.x)), 0, static_cast<int>(std::floor(q.y)));
+        while (b.get(p) != AIR && p.y < 2) ++p.y; // pile up, higher in the middle
+        if (p.y > (r < 0.5f ? 2 : r < 0.8f ? 1 : 0)) continue;
+        b.setIfAir(p, m);
+        if (rng.chance(0.25f)) { // a branch
+            const int k = rng.rangeInt(0, 3);
+            const ivec3 d = k == 0 ? ivec3(0, 1, 0) : k == 1 ? ivec3(1, 0, 0) : k == 2 ? ivec3(0, 0, 1) : ivec3(-1, 0, 0);
+            b.setIfAir(p + d, m);
+        }
+    }
+    return b.build();
+}
+
 using GenFn = VoxelModel (*)(Ctx&);
 const std::unordered_map<std::string, GenFn>& registry() {
     static const std::unordered_map<std::string, GenFn> r = {
@@ -750,7 +778,7 @@ const std::unordered_map<std::string, GenFn>& registry() {
         {"uw_seagrass", seagrass},     {"uw_kelp", kelp}, {"uw_kelp_forest", kelpForest},           {"uw_wrack", wrack},
         {"uw_red_algae", redAlgae},    {"uw_anemones", anemones},   {"uw_sponges", sponges},
         {"uw_urchins_stars", urchinsStars}, {"uw_mussel_bed", musselBed}, {"uw_scallops", scallops},
-        {"uw_seapens", seapens},       {"uw_pearl_oyster", pearlOyster},
+        {"uw_seapens", seapens},       {"uw_pearl_oyster", pearlOyster}, {"uw_maerl", maerl},
     };
     return r;
 }
