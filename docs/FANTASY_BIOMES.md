@@ -105,4 +105,42 @@ Angenommen (Nutzer 2026-12-27: alle behalten):
 
 ## 3. Unterreich und Innere Welt
 
+Angenommen (Nutzer 2026-12-27: alle behalten). Vorrang des Gewöhnlichen: In den Randreichen bleiben die heutigen Kristall-,
+Pilz- und Basaltbiome die Mehrheit, in den Weiten die ruhigen Landschaften (Lichtwiesen, Pilzbaumwald, Leuchtmoos-Ebenen).
+Überleitungen folgen dem Licht (Lichtwiesen → Leuchtmoos, Pilzbaumwald → Bleichwald), zum Riss hin kippt alles in die
+Fraßkante. Der Abgrund bleibt leer. Hintergrund: `docs/ideas/unterwelt.md`.
+
+*A. Randreiche (unter der Kruste, auch außerhalb des Umrisses)*
+* **Kaltes Feuer** – blaue, kühlende Flammen, Glut mit Reif, Funken fallen wie Schnee.
+* **Titanengrab** – Wände aus Knochen gigantischer Wesen, Gänge durch Rippen und Wirbel; Umbren.
+* **Glaswurzeln** – gläserne, leuchtende Wurzeln der Sonnenblüten hängen durch die Decke; weisen den Weg hinab.
+* **Spiegelhöhlen** – schwarzes Glas, vielfache Spiegelung der Laterne, Orientierung schwer.
+* **Geodenwelt** – Höhlenzüge aus aneinandergereihten Geoden.
+* **Versunkene Stadt** – Ruinen einer abgesunkenen Stadt, schiefe Türme, Straßen an der Wand; Erbauer offen.
+* **Schattengrund** – Licht wird schwächer, Schatten bewegen sich gegen das Licht; kurze Strecken.
+
+*B. Weiten im Licht einer Sonnenblüte (Blütenland)*
+* **Lichtwiesen** (häufigste) – Kristallgras, Blumen drehen sich nach der Blüte und schließen sich mit ihr.
+* **Pilzbaumwald** – baumhohe bunte Pilze mit Lamellenkronen, gefiltertes Licht.
+* **Rankenwald** – Ranken hunderte Meter an Weltsäulen hinauf, Wege in die Höhe.
+* **Deckenfall-Auen** – Auen unter Wasserfällen von der Decke, Gischtwiesen, Regenbögen.
+* **Hängewälder** – Wälder kopfüber an der Decke, ein grüner Himmel.
+* **Säulenterrassen** – natürliche Terrassen an Weltsäulen mit Wasserfällen und Gärten; Siedlungsplätze.
+
+*C. Weiten im Dunkel (Zwischenland)*
+* **Leuchtmoos-Ebenen** (häufigste) – glimmendes Moos, Glimmerschwärme.
+* **Bleichwald** – bleiche Farne, weiße Bäume, die von Wärme aus der Tiefe leben.
+* **Lichtloses Meer** – unterirdischer Ozean, schwarz, kilometerweit, Inseln, leuchtende Wesen.
+* **Sporensenken** – Mulden voller Sporen, Ursprung der Sporenstürme.
+
+*D. Wandel und Gefahr*
+* **Welke Blüte** – Land unter einer gestorbenen Sonnenblüte: zerfallene Riesenblätter, Pilze übernehmen, Aasfresser.
+* **Fraßkante** – Rand der Risse: angefressener Fels, Wucherungen, warme Aufwinde, lichtschluckende Schwärze.
+* **Aschegrund** – nahe am Lavagürtel: Ascheregen von der Decke, graue Steppe, glühende Spalten.
+
+*E. Kulturland*
+* **Spiegelgärten der Aurdun** – Terrassen und hängende Gärten unter den Lichtbahnen, dunkle Streifen mit Leuchtmoos dazwischen.
+
+## 4. Unterwasser
+
 Vorschläge: siehe Chat 2026-12-27, offen.
