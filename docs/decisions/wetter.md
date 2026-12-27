@@ -975,4 +975,8 @@ Auftrag des Nutzers („Soll ich stattdessen Hochwasser und Dürre bauen?“ –
 - Felder `weather.waterStage`, `weather.waterMark`; `weather` nennt den Pegel, `--weather-test` druckt ihn je Tag. Skripte und Szenen: 0, wenn nicht gesetzt.
 - **Bekannt**: An manchen Kachelgrenzen der Hydrologie liegt derselbe Bach auf zwei Höhen (schon vorher, z. B. bei −2013, −51: 304,0 und 306,5 m). Dort steht der Pegel still,
   die alte Wand bleibt; Sache der Weltgenerierung.
+- **Geprüft**: Bei Pegel 0 sind je 1521 Chunks an 12 Orten auf 4 Ebenen Voxel für Voxel gleich wie `main`. Zwölf Täler bei −0,8 bis +1,8 m ohne neue Wasserwände außer an der genannten
+  Naht (`stagetest check`; wo zwei Gewässer verschiedener Höhe in einer Flut zusammentreffen, bleiben einzelne kleine Stufen). Nachgeführte Welt gleich frisch erzeugter, Grube und Mauer
+  des Spielers bleiben (`stagetest follow`): je Schritt ≈ 1000 Chunks in 0,1–0,4 s auf 4 Kernen. Simulierter Frühling im Spiel, vier Zustände an zwei Bächen, Validierung ohne Meldungen;
+  das Meer vor und nach der Änderung am Shader gleich. Auf echter GPU offen.
 - **Offen**: keine Strömung, die den Spieler mitnimmt; Karte zeigt den gewöhnlichen Stand; Fernsicht ebenso.
