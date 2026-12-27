@@ -458,6 +458,10 @@ assets/          JSON-Daten (siehe README)
   Befehl `phenology [höhe]`, Zeitpunkt mit `weather day <n>`; `--weather-test` druckt die Werte.
 * Schnee (D-W10): `snowDepth` (m) aus der Simulation, Spuren im Kanal w der Interaktionskarte (+ CPU-Zwilling
   `Sky::snowDepthAt` für die Physik), Leser `snowDepthAt(worldM)`; tiefer Schnee bremst (`Locomotion::groundSpeed`).
+* Schneeverwehungen (D-W48, `engine/world/SnowDrift.*` = `shaders/snow_drift.comp`, Karte Binding 36, Leser `driftedDepth` in `snowdrifts.glsl`): `driftX`/`driftZ` =
+  Wind, der den Schnee der letzten Tage formte (Länge 0–1, `WeatherSim`), daraus Wehen hinter Hindernissen, Mulden am Fuß, blanke Kuppen, Rippeln; nur im
+  Schnee-Höhenfeld. `wind.snowDrifts 0` = aus. Test: `--pos -636,350.9,-1360 --look 20,-6 --hour 15.5`, `weather.snowDepth 0.3`, `weather.snowCover 1`,
+  `weather.temperature -6`, `weather.driftX 0.9`, `waitframes 120`.
 
 ### ECS
 
