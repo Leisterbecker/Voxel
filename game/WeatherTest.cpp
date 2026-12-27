@@ -4,6 +4,7 @@
 #include "core/Paths.hpp"
 #include "world/Avalanche.hpp"
 #include "world/Atmosphere.hpp"
+#include "world/DuneMotion.hpp"
 #include "world/Materials.hpp"
 #include "world/Monsoon.hpp"
 #include "world/MountainClouds.hpp"
@@ -18,6 +19,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <format>
@@ -70,6 +72,9 @@ int runWeatherTest(const LaunchOptions& options) {
         r.set_value(p);
         return r.get_future();
     };
+    DuneMotion dunes; // as far as the dunes of a desert would wander here (D-G51)
+    if (wg.contains("dunes") && wg["dunes"].contains("motion")) dunes.load(wg["dunes"]["motion"]);
+    std::array<int, 6> windHours{}; // quarters of an hour by wind: steps of 2 m/s from 4 m/s
     float totalRain = 0.0f, totalSnow = 0.0f, maxDepth = 0.0f, snowDays = 0.0f;
     for (int d = startDay; d < startDay + days; ++d) {
         float tMin = 1e9f, tMax = -1e9f, frostMax = 0.0f, rainH = 0.0f, snowH = 0.0f, fogH = 0.0f, valleyH = 0.0f, stormH = 0.0f, hailH = 0.0f, hailMax = 0.0f;
@@ -84,6 +89,8 @@ int runWeatherTest(const LaunchOptions& options) {
             const double t = d * 24.0 + q * 0.25;
             sim.advance(t, ground);
             const AtmosphereState& s = sim.state();
+            dunes.advance(0.25f, s.windSpeed);
+            ++windHours[static_cast<size_t>(std::clamp((s.windSpeed - 2.0f) * 0.5f, 0.0f, 5.0f))];
             for (int k = 0; k < 3; ++k) {
                 const AtmosphereState a = sim.airAt(t, sim.frontShiftHours(dvec2(0.0)) + (k - 1) * along);
                 if (firstRain[k] < 0.0f && std::max(a.rain, a.snow) > 0.1f) firstRain[k] = q * 0.25f;
@@ -147,6 +154,10 @@ int runWeatherTest(const LaunchOptions& options) {
                       hm(firstRain[2]));
     }
     std::string share;
+    const float quarters = static_cast<float>(std::max(days * 96, 1)) / 100.0f;
+    log::info("Wind: unter 4 m/s {:.0f} %, 4-6 {:.0f} %, 6-8 {:.0f} %, 8-10 {:.0f} %, 10-12 {:.0f} %, darueber {:.0f} % | Duenen wanderten hier {:.1f} m, {:.2f} m je Tag",
+              windHours[0] / quarters, windHours[1] / quarters, windHours[2] / quarters, windHours[3] / quarters, windHours[4] / quarters, windHours[5] / quarters,
+              dunes.distance, dunes.distance / std::max(days, 1));
     for (const auto& [name, hours] : regimeHours)
         share += std::format("{}{} {:.0f} %", share.empty() ? "" : ", ", name, 100.0f * hours / (24.0f * std::max(days, 1)));
     log::info("Summe: Regen {:.0f} h, Schnee {:.0f} h, {} Tage mit Schneedecke, groesste Schneehoehe {:.0f} cm | {}", totalRain,

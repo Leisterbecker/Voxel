@@ -1,0 +1,12 @@
+{
+  "//": "Lebendige Wueste (D-G51, D-G52): Sandfahnen an den Kaemmen bei starkem Wind, dieselbe Stelle vor und nach 25 m Wanderung. Weitere Kaemme: docs/history/worldgen/tools/plumeview.cpp.",
+  "size": [960, 540],
+  "defaults": { "hour": 10, "debugView": 0 },
+  "shots": [
+    { "name": "sandfahnen", "pos": [79774, 292, 423840], "look": [10, -4], "hour": 17, "commands": ["set weather.windDir 115", "set weather.windSpeed 13"] },
+    { "name": "duenenkamm", "pos": [79830, 286, 423700], "look": [208, 3], "commands": ["set weather.windDir 115", "set weather.windSpeed 13"] },
+    { "name": "wanderduene_vorher", "pos": [79990, 318, 424010], "look": [307, -13], "hour": 8.5, "commands": ["dunes 0"] },
+    { "name": "wanderduene_nachher", "pos": [79990, 318, 424010], "look": [307, -13], "hour": 8.6, "commands": ["dunes 25"] },
+    { "name": "sandruine_nach_40_m", "pos": [74660, 260, 421676], "look": [200, -10], "hour": 9, "commands": ["dunes 40"] }
+  ]
+}

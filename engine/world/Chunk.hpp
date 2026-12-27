@@ -53,6 +53,7 @@ public:
     bool isUniform(MaterialId& material) const;
     int denseBrickCount() const;
     std::unique_ptr<Chunk> clone() const;
+    bool same(const Chunk& other) const; // brick by brick (a uniform brick stored densely counts as different)
 
 private:
     std::array<MaterialId, BRICKS_PER_CHUNK> uniform_;

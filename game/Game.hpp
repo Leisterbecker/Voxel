@@ -45,6 +45,8 @@
 #include "world/WeatherSim.hpp"
 #include "world/Materials.hpp"
 #include "world/Structures.hpp"
+#include "world/DuneMotion.hpp"
+#include "world/SandPlumes.hpp"
 #include "world/World.hpp"
 #include "world/WorldGenerator.hpp"
 #include "world/WorldMap.hpp"
@@ -238,6 +240,10 @@ private:
     Heat heat_; // shimmer, haze and dust devils on hot days (D-W38)
     Heat::Soil dustSoil(dvec2 xz) const;
     SandStorm sandStorm_; // in dry country (D-W42)
+    DuneMotion duneMotion_; // wandering dunes (D-G51)
+    SandPlumes sandPlumes_; // sand blowing off their crests (D-G52)
+    double duneClock_ = -1.0; // game days at the last update
+    void updateDunes(float dt);
     Tornado tornado_;     // in severe thunderstorms, waterspouts over the sea (D-W43)
     Tornado::Ground tornadoGround(dvec2 xz) const;
     Tornado::Place tornadoPlace() const;

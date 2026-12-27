@@ -72,6 +72,7 @@ void WorldGenerator::loadUnderwaterShrines(const nlohmann::json& uw) {
 }
 
 bool WorldGenerator::shrineCandidate(i64 ci, i64 cj, u64 salt, dvec2& out) const {
+    const SandScope still(0.0f); // remembered: dunes where they began (D-G51)
     // Asked for every column of every level: cached per cell and salt.
     const u64 key = hashCombine(cellKey(ci, cj), salt);
     {
@@ -105,6 +106,7 @@ bool WorldGenerator::shrineCandidateSearch(i64 ci, i64 cj, u64 salt, dvec2& out)
 }
 
 const WorldGenerator::ShrineCell& WorldGenerator::shrineCell(i64 ci, i64 cj) const {
+    const SandScope still(0.0f); // remembered: dunes where they began (D-G51)
     const u64 key = cellKey(ci, cj);
     {
         std::lock_guard lock(shrineMutex_);
@@ -163,6 +165,7 @@ bool WorldGenerator::shrineChestHost(i64 ci, i64 cj, i64& hi, i64& hj) const {
 }
 
 const std::optional<std::pair<Placement, WorldGenerator::UnderwaterStone>>& WorldGenerator::shrineChest(i64 ci, i64 cj) const {
+    const SandScope still(0.0f); // remembered: dunes where they began (D-G51)
     const u64 key = cellKey(ci, cj);
     {
         std::lock_guard lock(shrineMutex_);

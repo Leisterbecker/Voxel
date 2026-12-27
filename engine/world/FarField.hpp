@@ -20,6 +20,7 @@ struct FarSample {
     float trees = 0.0f;      // m: how high the woods stand here
     u16 ground = 0, other = 0; // materials, `share` of the second (0..1)
     float share = 0.0f;
+    bool dunes = false;      // in a sand sea
 };
 
 struct FarRing {
@@ -29,6 +30,8 @@ struct FarRing {
     i64vec2 corner{0};               // sample (0, 0), world voxels (x/z)
     float spacing = 0.0f;            // m
     float highest = 0.0f;            // m above world zero
+    bool dunes = false;              // some of it wanders (D-G51) ...
+    float sandShift = 0.0f;          // ... and had come so far (m)
     // Per sample: height (float bits, m above world zero, with the woods), materials (12 bits each), share of the
     // second (7 bits), bit 31: the second are the crowns of trees. Then the maxima of the heights, level by level.
     std::vector<u32> words;
@@ -41,6 +44,7 @@ public:
     static constexpr int RINGS = 5;            // must match common.glsl
     static constexpr float SPACING = 32.0f;    // m between the samples of the finest ring, doubles per ring
     static constexpr int SNAP = 16;            // cells: corners lie on multiples of this
+    static constexpr float DUNE_STEP = 6.0f;   // m the dunes may be ahead of a ring that still shows their shape (spacing below 100 m)
     static constexpr int SHIFT = 24;           // cells the observer may leave the middle before the ring is read again
 
     bool enabled = true;

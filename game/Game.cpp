@@ -274,6 +274,9 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         if (wj.contains("avalanche")) avalanche_.params.load(wj.at("avalanche"));
         if (wj.contains("body")) bodyClimate_.params.load(wj.at("body"));
         weather_.setSandStorm(&sandStorm_);
+        if (const auto& d = assetJson_.worldgen; d.contains("dunes") && d["dunes"].contains("motion")) duneMotion_.load(d["dunes"]["motion"]); // D-G51
+        if (wj.contains("sandPlumes")) sandPlumes_.params.load(wj.at("sandPlumes"));
+        renderer_.sandPlumes = &sandPlumes_;
         sky_.sandStorm = &sandStorm_;
         if (wj.contains("mountainClouds")) mountainClouds_.params.load(wj.at("mountainClouds"));
         // Weather simulation (D-W9): the game's default source; scripts and screenshots keep the day schedule
@@ -390,6 +393,7 @@ Game::~Game() {
     map_.reset();
     world_.reset();
     farField_.reset(); // likewise
+    sandPlumes_.reset();
     portalView_.scene.reset(); // waits for its jobs
     console_.reset();
     jobs_.reset();
@@ -1367,6 +1371,7 @@ int Game::run() {
         farField_.update(dvec2(eye.x, eye.z), *generator_, [this](std::function<void()> job) { jobs_->submit(800.0f, std::move(job), "Fernfeld"); }); // D-R27
         renderer_.setFarField(farField_.rings());
         updateFogBase(eye, dt);
+        updateDunes(dt);
         world_->update(eye);
         updateEditing(input, eye, fwd);
         if (inspector_.open) inspector_.update(inspectorContext());
@@ -1494,6 +1499,24 @@ int Game::run() {
     return console_->timeouts() > 0 ? 1 : 0;
 }
 
+// Wandering dunes (D-G51): the wind of the game moves them, in scripts they stand where they began.
+void Game::updateDunes(float dt) {
+    if (!generator_->movesDunes()) return;
+    const double now = weather_.day() + hour_ / 24.0;
+    const bool simulated = weather_.source() == WeatherController::Source::Simulation;
+    if (simulated && duneClock_ >= 0.0 && std::abs(now - duneClock_) > 0.2) duneMotion_.skip(static_cast<float>(now - duneClock_)); // the day was set
+    if (simulated && timeRuns_) {
+        // Sand only flies where it is dry; elsewhere the dunes far away have their ordinary wind.
+        const float hours = dt / 60.0f * timeSpeed_;
+        duneMotion_.advance(hours, sandStorm_.dryness() > 0.3f ? weather_.state().windSpeed : duneMotion_.usual);
+    }
+    duneClock_ = now;
+    const float shift = duneMotion_.shift();
+    if (std::abs(shift - generator_->sandShift()) < 0.5f * duneMotion_.step || !world_->sandSettled()) return; // one step at a time
+    generator_->setSandShift(shift);
+    world_->sandMoved();
+}
+
 void Game::updatePlaceMood(dvec2 p, float dt) {
     const WorldGenerator* gen = generator_.get();
     const double vs = voxelSize_;
@@ -1614,6 +1637,16 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
     }
     desert.simulated = weather_.source() == WeatherController::Source::Simulation;
     sandStorm_.update(dt, dt / 60.0f * (timeRuns_ ? timeSpeed_ : 1.0f), w, desert, p, [this](dvec2 xz) { return dustSoil(xz); });
+
+    // Sand blowing off the crests of dunes (D-G52): dry sand only.
+    if (gen->movesDunes()) {
+        const vec2 blow = sky_.wind().localMean(eye);
+        sandPlumes_.update(p, w.wetness > 0.3f || w.snowCover > 0.3f ? vec2(0.0f) : blow, gen->sandShift(),
+                           [gen](float* out, dvec2 corner, int n, float spacing) { gen->surfaceHeights(out, corner, n, spacing); },
+                           [gen, vs](double x, double z) { return gen->movingSand(x / vs, z / vs); },
+                           [this](std::function<void()> job) { jobs_->submit(900.0f, std::move(job), "Sandfahnen"); });
+        renderer_.sandPlumesHidden = eye.y / vs < gen->surfaceAt(eye.x / vs, eye.z / vs).height - 3.0 / vs;
+    }
 
     // Tornadoes and waterspouts (D-W43).
     tornado_.update(dt, dt / 60.0f * (timeRuns_ ? timeSpeed_ : 1.0f), w, tornadoPlace(), p, sky_.wind().mean(), [this](dvec2 xz) { return tornadoGround(xz); });

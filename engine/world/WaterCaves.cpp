@@ -41,6 +41,7 @@ float capsuleDistance(const Basin::Capsule& c, vec3 p, float wobble) {
 } // namespace
 
 const CaveEntrance& WorldGenerator::waterEntrance(i64 cellX, i64 cellZ) const {
+    const SandScope still(0.0f); // remembered: dunes where they began (D-G51)
     const u64 key = hash3(cellX, 0x3A7E2, cellZ, 0xE47B);
     {
         std::lock_guard lock(settlementMutex_);

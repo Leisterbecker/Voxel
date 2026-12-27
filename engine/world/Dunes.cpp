@@ -66,17 +66,19 @@ float WorldGenerator::duneSea(const Raw& r, double x, double z) const {
     return w * (1.0f - smooth(0.25f, 0.6f, r.rock.rugged)) * (1.0f - smooth(500.0f, 1000.0f, r.planet * voxelSize_));
 }
 
-// Height of the sand (voxels) on top of the ground.
-float WorldGenerator::duneHeight(double x, double z, float sea) const {
+// Height of the sand (voxels) on top of the ground. `shift`: the dunes and ripples have moved so far with the wind; the
+// great ridges are too heavy to follow (D-G51).
+float WorldGenerator::duneHeight(double x, double z, float sea, float shift) const {
     if (sea <= 0.0f) return 0.0f;
     const DuneParams& d = dunes_;
     const double ca = std::cos(d.windAngle), sa = std::sin(d.windAngle);
-    const double u = x * ca + z * sa, v = z * ca - x * sa; // along and across the wind
     // Ridges: long, rounded waves, bent by large noise; their height varies along the crest.
     const float R = d.ridge.x, D = d.dune.x;
     const double bend = 0.9 * R * vnoise(x, z, 3.2f * R, 0xD0E4) + 0.22 * R * vnoise(x, z, 1.1f * R, 0xD0E5);
     const float along = 0.5f + 0.5f * vnoise(x, z, 2.6f * R, 0xD0E6);
-    const float ridge = smooth(0.0f, 1.0f, profile(static_cast<float>(std::fmod((u + bend) / R, 4096.0)), 0.62f)) * smooth(0.1f, 0.75f, along);
+    const float ridge = smooth(0.0f, 1.0f, profile(static_cast<float>(std::fmod((x * ca + z * sa + bend) / R, 4096.0)), 0.62f)) * smooth(0.1f, 0.75f, along);
+    x -= shift * ca, z -= shift * sa;
+    const double u = x * ca + z * sa, v = z * ca - x * sa; // along and across the wind
     // Dunes: where they are low the wind drives them faster, so the crest bends into horns there, thins out and ends. In
     // the lanes between them the hard ground looks through.
     const float size = 0.5f + 0.5f * vnoise(u, v, 2.1f * D, 0xD0E9);
@@ -89,6 +91,70 @@ float WorldGenerator::duneHeight(double x, double z, float sea) const {
     const float where = vnoise(x, z, 24.0f * P, 0xD0EC) + 0.4f * vnoise(x, z, 5.0f * P, 0xD0ED); // only in patches
     h += d.ripple.y * (0.5f + 0.5f * wave) * smooth(0.1f, 0.5f, where) * smooth(0.05f, 0.3f, sea);
     return h;
+}
+
+namespace {
+thread_local float scopeShift_ = 0.0f;
+} // namespace
+
+WorldGenerator::SandScope::SandScope(float shift) : before(scopeShift_) { scopeShift_ = shift; }
+WorldGenerator::SandScope::~SandScope() { scopeShift_ = before; }
+float WorldGenerator::scopeShift() { return scopeShift_; }
+
+float WorldGenerator::dunesNow(double x, double z, float sea, float* still) const {
+    const float shift = scopeShift_, began = duneHeight(x, z, sea);
+    if (still) *still = began;
+    if (shift == 0.0f || sea <= 0.0f) return began;
+    // Around places the dunes stay where they were when the place was laid out: nothing is left hanging in the air.
+    const float free = sandFree(x, z);
+    return free <= 0.0f ? began : glm::mix(began, duneHeight(x, z, sea, shift), free);
+}
+
+float WorldGenerator::sandFree(double x, double z) const {
+    // Places near the last few squares a thread asked for.
+    struct Square {
+        u64 generation = 0;
+        i64 x = 0, z = 0;
+        std::vector<vec3> circles; // relative to the corner, radius
+    };
+    constexpr size_t SLOTS = 64;
+    thread_local std::vector<Square> squares(SLOTS);
+    const double size = 128.0 / voxelSize_;
+    const float band = 70.0f / voxelSize_;
+    const i64 sx = static_cast<i64>(std::floor(x / size)), sz = static_cast<i64>(std::floor(z / size));
+    const dvec2 corner(sx * size, sz * size);
+    Square& s = squares[hash2(sx, sz, 0xD051) % SLOTS];
+    if (s.generation != spotGeneration_ || s.x != sx || s.z != sz) {
+        std::vector<vec3> circles;
+        {
+            const SandScope still(0.0f);
+            std::vector<Reserve> places;
+            std::vector<Pad> pads;
+            const double m = band;
+            reservesNear(corner.x - m, corner.y - m, corner.x + size + m, corner.y + size + m, places);
+            padsNear(corner.x - m, corner.y - m, corner.x + size + m, corner.y + size + m, pads);
+            for (const Reserve& r : places) circles.emplace_back(vec2(dvec2(r.circle) - corner), static_cast<float>(r.circle.z));
+            for (const Pad& p : pads) circles.emplace_back(vec2(p.center - corner), p.radius + p.blend);
+            std::vector<const CaveEntrance*> mouths;
+            entrancesNear(corner.x - m, corner.y - m, corner.x + size + m, corner.y + size + m, mouths);
+            for (const CaveEntrance* e : mouths) circles.emplace_back(vec2(dvec2(e->origin.x, e->origin.z) - corner), 12.0f / voxelSize_);
+        }
+        s.generation = spotGeneration_, s.x = sx, s.z = sz, s.circles = std::move(circles);
+    }
+    const vec2 at(dvec2(x, z) - corner);
+    float free = 1.0f;
+    for (const vec3& c : s.circles) free = std::min(free, smooth(0.0f, band, glm::length(at - vec2(c)) - c.z));
+    if (free > 0.0f && wall_.on) { // the border wall runs on through the desert (D-G41)
+        const WallLine l = wallLine(dvec2(x, z), band + 15.0f / voxelSize_);
+        if (l.near) free = std::min(free, smooth(0.0f, band, static_cast<float>(std::abs(l.value) / std::max(glm::length(l.gradient), 1e-9)) - 15.0f / voxelSize_));
+    }
+    return free;
+}
+
+float WorldGenerator::movingSand(double x, double z) const {
+    if (!dunes_.enabled) return 0.0f;
+    const float sea = duneSea(sampleRaw(x, z), x, z);
+    return sea > 0.0f ? sea * sandFree(x, z) : 0.0f;
 }
 
 float WorldGenerator::sandDrift(int biome, i64 x, i64 z) const {

@@ -167,6 +167,7 @@ const WorldGenerator::StandCell& WorldGenerator::standCell(double x, double z) c
     if (c.owner == standInstance_ && c.hash == bh) return c;
     c = StandCell{};
     c.owner = standInstance_, c.hash = bh;
+    const SandScope still(0.0f); // remembered (D-G51)
     const Raw raw = sampleRaw(bx, bz);
     const SiteInfo si = site(raw, compose(raw, bx, bz, false), bx, bz);
     c.age = si.age;
