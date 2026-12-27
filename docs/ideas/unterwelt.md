@@ -102,12 +102,79 @@ nach oben greift.
 **Völker**: Aurdun (versiegelte Stadt); Kandidaten: Umbren am Abgrund, Sirrith in Geodenwelten, Pilzwesen in Pilzurwäldern;
 eigene Völker der Inneren Welt später.
 
-## Technische Fragen (nicht jetzt)
+## Größe und Technik durchdacht (Entwurf factions, 2026-12-27)
 
-* Ausdehnung: 50 % eines Torus von 5000 km sind ≈ 12 Mio. km² – nur als Funktion des Generators denkbar (Umriss aus
-  Rauschen, Weiten als Zellen mit Säulen).
-* Tiefe: Die Weiten brauchen Kilometer Höhe; Weltkoordinaten sind `i64`, uniforme Chunks kosten fast nichts – machbar,
-  aber Ebenen und Streaming müssen die Höhe tragen.
-* Fernsicht unter Tage: Boden und Decke als Höhenfelder wie die Fernsicht (D-R27), Dunst statt Himmel.
-* Licht: Sonnenblüten als eigene Lichtquellen (Richtung/Punkt) neben `U.sunDir`; die 32 Leuchtkästen (D-R2) reichen nicht.
-* Wetter: eigener `AtmosphereState` je Weite (weather).
+Noch nichts entschieden; Grundlage für die Abstimmung mit caves, worldgen, rendering, weather.
+
+### Ausgangslage
+
+* Voxel sieht man mit Standardeinstellungen (6 Ebenen, Gitter 32 × 16 × 32 Chunks) etwa **±1,6 km waagerecht und ±0,8 km
+  senkrecht** um die Kamera (gröbste Ebene: 3,2-m-Voxel). Eine Weite von 10–100 km mit 1–5 km hoher Decke ist also fast
+  ganz außerhalb – wie die Oberwelt jenseits von 1,6 km, die die Fernsicht (D-R27) bis 65 km zeigt.
+* Der Generator ist schon eine reine Funktion je Chunk, mit einer vorab gerechneten Planetenkarte (2-km-Zellen) als grober
+  Wahrheit. Die Innere Welt kann genauso gebaut werden.
+
+### Größe: drei Stufen wie an der Oberfläche
+
+1. **Umriss** (Funktion): weites Rauschen auf dem Torus (`NoiseField::torus2D`), zur Mitte hin angehoben, mit Verzerrung für
+   die wilde Form; Schwelle so, dass ≈ 50 % der Fläche innen liegen. Außerhalb, aber nahe dem Rand: Randreiche.
+2. **Innenkarte** (einmal beim Erstellen der Welt, wie die Planetenkarte): 2-km-Zellen, ≈ 3 Mio. Zellen. Je Zelle Höhe von
+   Boden und Decke, Zugehörigkeit zu einer Weite (Voronoi-Zellen 10–100 km), Weltsäulen (Punkte mit Radius 0,5–3 km),
+   Sonnenblüten (Ort, Höhe, Takt), Risse (Linien eines Rauschens), grobe Flüsse. Speicher wie die Planetenkarte.
+3. **Feines** (je Chunk): Relief des Bodens, Deckenzapfen, Säulenoberfläche, Bewuchs – aus der Karte plus Rauschen.
+
+**Hebel**: Der Boden einer Weite ist eine **zweite Oberfläche** mit eigener „Himmelshöhe“ (der Decke). Statt neuer
+Generatoren dieselbe Kette wie oben benutzen: Relief → Hydrologie (Flüsse, Seen) → Biome (eigene Tabelle) → Bestände und
+Pflanzen (eigene Arten) → Orte. Spalten-Cache und Hydrologie-Kacheln bekommen einen Schlüssel „Ebene“ (Oberwelt/Innenwelt).
+Das spart den größten Teil der Arbeit und hält beide Welten gleich gut.
+
+**Tiefe**: Decke der Weiten knapp unter Gürtel und Kruste (≈ 400–900 m), Boden 1–5 km tiefer; Risse ohne Grund. Unter
+dem Boden und in den Rissen liefert der Generator Fels bzw. Luft sofort aus der Karte – uniforme Chunks kosten fast
+nichts.
+
+### Fernsicht unter Tage
+
+* Zwei Höhenfelder je Ring statt einem: **Boden** (Höhe, Material, Farbe, wie heute) und **Decke** (Höhe). Strahlen, die die
+  Voxel verlassen, laufen zwischen beiden weiter; wo die Decke den Boden berührt, ist eine Weltsäule – Säulen kommen ohne
+  Zusatz heraus. Wände der Weite ebenso (Decke = Boden).
+* Bau aus der Innenkarte wie `WorldGenerator::farGrid`; Shader in `farfield.comp` umschaltbar.
+* Dunst ab wenigen Kilometern verbirgt die Grenzen – die Weite muss nicht bis 65 km genau sein.
+
+### Licht der Sonnenblüten
+
+* Heute: ein Hauptlicht als feste Richtung (`U.sunDir`), Schattenstrahl dorthin, Himmel aus LUTs, 32 Leuchtkästen (D-R2).
+* Unter Tage: Die nächste offene Sonnenblüte ist das Hauptlicht, aber als **Punktlicht** (Richtung je Bildpunkt zum
+  Blütenort, Abfall mit der Entfernung, weich begrenzt). Der Schattenstrahl läuft zum Blütenort – die Säulen werfen
+  kilometerlange Schatten. Eine zweite Blüte als schwaches Fülllicht.
+* „Himmel“ = Dunst und Deckenfarbe, beleuchtet von der Blüte; der indirekte Strahl liefert diese statt Himmelsfarbe.
+* Volumetrik (D-W3) mit Lichtschächten gibt Strahlen durch Lücken zwischen Säulen. Die **Spiegelbahnen der Aurdun**: Liste
+  von Lichtsegmenten (Spiegel → Ziel) als Uniforms, im Volumetrik-Pass als helle Bahnen im Dunst und am Ziel als Licht.
+* Takt der Blüten aus der Zeit (eigener Tag), Zustand (offen, welk) aus der Simulation.
+
+### Wetter
+
+* `AtmosphereState` bleibt die einzige Quelle; eigene Voreinstellungen für die Innenwelt in `weather.json` (klar, Dunst,
+  Deckenregen, Sporensturm, Ascheregen, Leuchtstaub) und eine eigene kleine Simulation (keine Jahreszeiten; Takt der
+  Blüten, Feuchte aus Flüssen, Aufwinde an Rissen).
+* Niederschlagskarte von oben funktioniert: Die Decke ist das Hindernis; Regen fällt nur unter nassen Deckenstellen.
+* Wolkenschicht als **Deckennebel**: Basis knapp unter der Decke, verhüllt sie stellenweise.
+* Umschalten Oberwelt ↔ Innenwelt wie das Wassermedium (`Game::updateWaterView`): je Bild ein Modus, Überblendung am
+  Übergang (Ausblick, Schlund).
+
+### Weitere Folgen
+
+* Karte und Minimap: eigene Ebene „Innenwelt“. Akustik: riesiger Raum, ferne Echos statt Freifeld. Tiere: eigene Arten
+  (creatures). Speicher: wie oben, nur nahe Chunks.
+
+### Stufenplan (Vorschlag)
+
+| Stufe | Inhalt | Bereich |
+|---|---|---|
+| 1 | Umriss und Innenkarte, Kartenbild ohne GPU (wie `--planet-map`) | caves, worldgen |
+| 2 | Weiten in Chunks: Boden, Decke, Säulen, Risse; Bild mit Laterne | caves |
+| 3 | Sonnenblüten als Hauptlicht, Dunst, Lichtschächte | rendering |
+| 4 | Fernsicht unter Tage (Boden- und Deckenfeld) | rendering |
+| 5 | Boden als zweite Oberfläche: Flüsse, Biome, Pflanzen | worldgen, caves |
+| 6 | Wetter der Innenwelt | weather |
+| 7 | Randreiche, Aurdun-Stadt mit Spiegeln, Ausblicke, Zugang über den Schlund | caves, factions |
+| später | Zerrüttung im Abgrund (Schwerkraft, schwebende Fragmente) | player, rendering |
