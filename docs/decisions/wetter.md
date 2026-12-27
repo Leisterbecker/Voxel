@@ -956,3 +956,27 @@ Auftrag des Nutzers („Winter ausbauen“), dritter Teil. Seine Entscheidung: I
   Validierung ohne Meldungen; ein Jahr gerechnet (`--weather-test` druckt Gefahr und Abgänge: in schneereichen Wochen etwa einer je zwei Tage neben einem steilen Hang).
   Dorf und Meer ohne Lawine unverändert. Kosten: Suche ≈ 60 ms im Job, Bild mit Wolke 706 → 803 ms (960 × 540, auf der CPU). Auf echter GPU offen.
 - **Offen**: Druckwelle in Bäumen, Tiere fliehen nicht.
+
+## D-W51 – Hochwasser und Niedrigwasser
+Auftrag des Nutzers („Soll ich stattdessen Hochwasser und Dürre bauen?“ – „Ja“).
+- **Eine Zahl für alle Gewässer**: Der Pegel (m über dem gewöhnlichen Stand, −0,9 … +2) steht am Generator wie die Drift der Dünen (D-G51). Boden, Biome und Pflanzen bleiben,
+  nur die Wasseroberfläche wird beim Füllen der Chunks anders gesetzt. Chunks, in denen sich Wasser bewegen kann, merken sich das (`Result::waterMoves`) und entstehen bei jedem
+  Schritt von 10 cm im Hintergrund neu, gröbere Ebenen seltener. Verworfen: Wasser als eigene Fläche im Shader (Schwimmen, Klang, Tiere und Graben lesen Voxel).
+- **Was der Pegel an einem Ort bedeutet** (`HydrologyStage.cpp`): Jede Kachel weiß für jede Zelle, zu welchem Gewässer sie gehört (Suche von Flüssen und Seen nach außen, 24–194 m
+  je nach Einzugsgebiet) und wie viel des Anstiegs dort ankommt: breite Flüsse voll, steile Bäche kaum, Seen ein Drittel, Meer nichts. An Fällen und Stufen steht der Pegel still.
+  Neben dem Bett hält das Ufer bis etwa einen halben Meter, dann läuft das Wasser darüber; am Rand der Flut taucht der Spiegel in den Boden, so entsteht nirgends eine Wasserwand.
+- **Wann** (`WeatherSim::stepRivers`, `simulation.rivers`): Regen und Schmelzwasser füllen zwei Speicher (Stunden, Tage), dazu Quellen, die in Dürren versiegen. Maß ist der übliche
+  Niederschlag des Klimas am Ort. Am Start: ein großes Hochwasser zur Schneeschmelze alle ein bis zwei Jahre, kleine jedes Jahr, Niedrigwasser im trockenen Hochsommer. Monsun: die
+  halbe Zeit Flut, die halbe Zeit trockene Betten; Wüste: seltene Sturzfluten.
+- **Bild**: Flutwasser ist braun und trüb (Medium `flood`). Danach liegt Schlamm (`flood_silt`), so hoch die Flut stand, und verschwindet in einigen Tagen. Trockengefallene Betten
+  zeigen ihren Kies, auf flachen Stellen getrockneten Schlamm mit Rissen (`mud_dry`). Seerosen schwimmen mit. Einstufige Absätze der Wasserfläche werden wie die Fläche selbst
+  gezeichnet (`raymarch.comp`), sonst zog jede Stufe eine Linie über den Fluss.
+- **Spieler**: Gebautes und Gegrabenes bleibt (`keepEdits`); in Gruben läuft die Flut hinein und bleibt dort stehen. Klang folgt von selbst (Wassertiefe und Gefälle je Zelle).
+- Felder `weather.waterStage`, `weather.waterMark`; `weather` nennt den Pegel, `--weather-test` druckt ihn je Tag. Skripte und Szenen: 0, wenn nicht gesetzt.
+- **Bekannt**: An manchen Kachelgrenzen der Hydrologie liegt derselbe Bach auf zwei Höhen (schon vorher, z. B. bei −2013, −51: 304,0 und 306,5 m). Dort steht der Pegel still,
+  die alte Wand bleibt; Sache der Weltgenerierung.
+- **Geprüft**: Bei Pegel 0 sind je 1521 Chunks an 12 Orten auf 4 Ebenen Voxel für Voxel gleich wie `main`. Zwölf Täler bei −0,8 bis +1,8 m ohne neue Wasserwände außer an der genannten
+  Naht (`stagetest check`; wo zwei Gewässer verschiedener Höhe in einer Flut zusammentreffen, bleiben einzelne kleine Stufen). Nachgeführte Welt gleich frisch erzeugter, Grube und Mauer
+  des Spielers bleiben (`stagetest follow`): je Schritt ≈ 1000 Chunks in 0,1–0,4 s auf 4 Kernen. Simulierter Frühling im Spiel, vier Zustände an zwei Bächen, Validierung ohne Meldungen;
+  das Meer vor und nach der Änderung am Shader gleich. Auf echter GPU offen.
+- **Offen**: keine Strömung, die den Spieler mitnimmt; Karte zeigt den gewöhnlichen Stand; Fernsicht ebenso.

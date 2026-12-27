@@ -767,6 +767,44 @@ VoxelModel maerl(Ctx& c) {
     return b.build();
 }
 
+// Ball sponges (D-U29, Geodia of the deep sponge grounds): a group of lumpy, half-buried bulbs, pale cream to grey,
+// each with a dark opening (osculum) on top. Sizes in meters per "radius"; "count" = most bulbs in a group.
+VoxelModel ballSponge(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId pale = c.mat("material", "sponge_pale"), grey = c.mat("materialAlt", "sponge_grey"), pit = c.mat("pit", "deep_ooze");
+    const int n = rng.rangeInt(1, static_cast<int>(c.num("count", 3.0f)));
+    struct Bulb { vec3 c; float r, squash; };
+    Bulb bulbs[8];
+    float ext = 0.0f;
+    for (int i = 0; i < n && i < 8; ++i) {
+        Bulb& s = bulbs[i];
+        s.r = c.lenRange("radius", 1.5f, 3.5f);
+        s.squash = rng.range(0.65f, 1.0f);
+        const float off = i == 0 ? 0.0f : rng.range(1.2f, 2.0f) * s.r;
+        const float a = rng.range(0.0f, 6.2832f);
+        s.c = vec3(off * std::cos(a), s.r * s.squash * 0.75f, off * std::sin(a));
+        ext = std::max(ext, std::max(std::abs(s.c.x), std::abs(s.c.z)) + s.r * 1.3f);
+    }
+    const int e = static_cast<int>(std::ceil(ext)) + 1;
+    float top = 0.0f;
+    for (int i = 0; i < n && i < 8; ++i) top = std::max(top, bulbs[i].c.y + bulbs[i].r * bulbs[i].squash * 1.3f);
+    ModelBuilder b({-e, -1, -e}, {e + 1, static_cast<int>(std::ceil(top)) + 2, e + 1}, c.scale);
+    const u64 seed = rng.next();
+    b.field(vec3(-ext, 0, -ext), vec3(ext, top, ext), [&](vec3 q) -> MaterialId {
+        for (int i = 0; i < n && i < 8; ++i) {
+            const Bulb& s = bulbs[i];
+            const vec3 d = (q - s.c) / vec3(1.0f, s.squash, 1.0f);
+            const float lump = 1.0f + 0.22f * valueNoise3(q * (1.6f / s.r), seed + static_cast<u64>(i));
+            if (glm::length(d) > s.r * lump) continue;
+            const float h = glm::length(vec2(d.x, d.z));
+            if (d.y > s.r * 0.55f && h < s.r * 0.22f) return d.y > s.r * 0.8f ? AIR : pit; // osculum on top
+            return valueNoise3(q * 0.35f, seed ^ 0x5B0) > 0.15f ? grey : pale;
+        }
+        return AIR;
+    });
+    return b.build();
+}
+
 using GenFn = VoxelModel (*)(Ctx&);
 const std::unordered_map<std::string, GenFn>& registry() {
     static const std::unordered_map<std::string, GenFn> r = {
@@ -778,7 +816,7 @@ const std::unordered_map<std::string, GenFn>& registry() {
         {"uw_seagrass", seagrass},     {"uw_kelp", kelp}, {"uw_kelp_forest", kelpForest},           {"uw_wrack", wrack},
         {"uw_red_algae", redAlgae},    {"uw_anemones", anemones},   {"uw_sponges", sponges},
         {"uw_urchins_stars", urchinsStars}, {"uw_mussel_bed", musselBed}, {"uw_scallops", scallops},
-        {"uw_seapens", seapens},       {"uw_pearl_oyster", pearlOyster}, {"uw_maerl", maerl},
+        {"uw_seapens", seapens},       {"uw_pearl_oyster", pearlOyster}, {"uw_maerl", maerl}, {"uw_ball_sponge", ballSponge},
     };
     return r;
 }

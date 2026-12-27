@@ -1,0 +1,8 @@
+{
+  "//": "Schwammgarten (D-U29) am arktischen Kontinentalhang südlich des Canyons der Szene deep.json (Grund 789 m): nur im Licht der Laterne.",
+  "size": [960, 540],
+  "defaults": { "hour": 12, "debugView": 0 },
+  "shots": [
+    { "name": "schwammgarten", "pos": [-977345.0, -787.6, -368853.0], "look": [180, -32] }
+  ]
+}

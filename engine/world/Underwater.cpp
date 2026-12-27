@@ -1165,7 +1165,8 @@ void WorldGenerator::loadWaterMedia(const nlohmann::json& uw) {
         if (!known) throw std::runtime_error("underwater.json: unknown lake character " + name);
     }
     // Deep sea (D-U10): the medium blends into a nearly black one with the depth of the bed.
-    abyss_.reset();
+    abyss_.reset(), flood_.reset();
+    if (media.contains("types") && media["types"].contains("flood")) flood_ = medium("flood"); // D-W51
     if (media.contains("abyss")) {
         const auto& a = media["abyss"];
         abyss_ = medium(a.at("medium").get<std::string>());
@@ -1209,6 +1210,10 @@ WorldGenerator::WaterColumn WorldGenerator::waterAt(double x, double z, double e
             w.medium = *mediumByBiome_[biome];
             break;
         }
+    if (const float mud = smooth01(0.15f, 0.9f, waterStage_); mud > 0.0f && flood_) { // a flood carries the soil of the fields (D-W51)
+        const float k = mud * (c.waterKind == 1 ? 1.0f : 0.45f);
+        w.medium.absorb = glm::mix(w.medium.absorb, flood_->absorb, k), w.medium.scatter = glm::mix(w.medium.scatter, flood_->scatter, k);
+    }
     return w;
 }
 

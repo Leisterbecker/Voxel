@@ -1,0 +1,109 @@
+{
+  "//": "Hochwasser und Niedrigwasser (D-W51) an zwei Baechen westlich des Starts: normal, Flut, Schlamm danach, Duerre mit Rissen. weather.waterStage = Pegel in m (-0,9 ... 2), weather.waterMark = Hoehe der letzten Flut.",
+  "defaults": {
+    "hour": 10.5
+  },
+  "shots": [
+    {
+      "name": "pegel_1_normal",
+      "pos": [
+        -1912,
+        309.3,
+        220
+      ],
+      "look": [
+        315,
+        -9
+      ],
+      "commands": [
+        "weather clear",
+        "set weather.waterStage 0",
+        "set weather.waterMark 0",
+        "waitframes 6"
+      ]
+    },
+    {
+      "name": "pegel_2_flut",
+      "pos": [
+        -1912,
+        309.3,
+        220
+      ],
+      "look": [
+        315,
+        -9
+      ],
+      "commands": [
+        "set weather.waterStage 1.6",
+        "set weather.waterMark 1.6",
+        "waitframes 6"
+      ]
+    },
+    {
+      "name": "pegel_3_schlamm",
+      "pos": [
+        -1912,
+        309.3,
+        220
+      ],
+      "look": [
+        315,
+        -9
+      ],
+      "commands": [
+        "set weather.waterStage 0",
+        "set weather.waterMark 1.6",
+        "waitframes 6"
+      ]
+    },
+    {
+      "name": "pegel_4_duerre",
+      "pos": [
+        -1912,
+        309.3,
+        220
+      ],
+      "look": [
+        315,
+        -9
+      ],
+      "commands": [
+        "set weather.waterStage -0.9",
+        "set weather.waterMark 0",
+        "waitframes 6"
+      ]
+    },
+    {
+      "name": "pegel_5_risse",
+      "pos": [
+        -1914,
+        308.6,
+        218
+      ],
+      "look": [
+        315,
+        -30
+      ],
+      "commands": [
+        "waitframes 2"
+      ]
+    },
+    {
+      "name": "pegel_6_birken",
+      "pos": [
+        -1776,
+        309.6,
+        468
+      ],
+      "look": [
+        292.5,
+        -9
+      ],
+      "commands": [
+        "set weather.waterStage 1.2",
+        "set weather.waterMark 1.2",
+        "waitframes 6"
+      ]
+    }
+  ]
+}

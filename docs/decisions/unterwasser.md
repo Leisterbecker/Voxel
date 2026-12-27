@@ -475,3 +475,14 @@ Idee aus der Übergabe vom 27.12., vom Nutzer gewählt.
   Knollen, lebend rosa bis purpur, tot blass, in der Mitte bis 3 Voxel hoch. Dazu Kammmuscheln (Maërl ist ihre Kinderstube), Seeigel,
   Seesterne, Rotalgen.
 Testszene `scenes/maerl.json`.
+
+## D-U29 – Schwammgärten
+Idee aus der Übergabe vom 27.12., vom Nutzer gewählt.
+- **Dritte Auflage** (`sea.overlays`): flacher Kontinentalhang (`hang`) wird zwischen 220 und 1300 m (weicher Rand 60 m) zu 35 % (Flecken von 3 km)
+  zum Charakter `schwammgarten` (Gewicht 0, −10 bis 22 °C Oberflächentemperatur; auch arktische Hänge): heller Schlick mit Steinen und Schill. Steile Stellen bleiben Fels bzw. Korallenwand.
+- **Kugelschwämme** (Geodia, neuer Generator `uw_ball_sponge` in `UnderwaterFlora.cpp`): Gruppen knolliger, halb eingesunkener Kugeln, cremefarben
+  bis grau (neue Materialien `sponge_pale`, `sponge_grey`), oben eine dunkle Öffnung. Strukturen `uw_ball_sponge` (0,12–0,28 m, bis 4 je Gruppe,
+  dicht auf `floor`) und `uw_ball_sponge_large` (0,3–0,45 m, auf `small`), am Ende von `structures.json`. Dazu Glasschwämme, leuchtende
+  Seefedern, Asselspinnen, Dreifußfische.
+- Bilder in diesen Tiefen sind ohne Laterne fast schwarz (D-U11).
+Testszene `scenes/sponges.json`.
