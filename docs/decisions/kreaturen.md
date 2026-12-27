@@ -506,3 +506,11 @@ sobald die Art `diet.plunge` hat:
 Modell `gannet` über `buildBirdShape` (zigarrenförmig, lange schmale Flügel, spitzer Schwanz, Dolchschnabel ohne Haken). Die Klänge sind Platzhalter
 (Reiher, Robbe), eigene Rufe und ein Aufschlag sind ein Wunsch an sound.
 
+
+## D-C52 – Robben fliehen vor Orca und Hai an Land
+Bisher tauchten Robben vor jeder Gefahr ab, auch vor Jägern des Wassers. Jetzt gilt: Ist die Gefahr eine Art mit Fortbewegung `fish` (Orca, Weißer Hai),
+merkt sich die Robbe das 30 s lang (`Motion::seaFear`, auch wenn der Jäger abtaucht oder kurz außer Sicht ist). Bei Flucht oder Sichern in dieser Zeit
+- taucht sie nicht ab (ist sie schon unter Wasser, kommt sie hoch), sondern schwimmt zum nächsten flachen Ufer, 0,3–2 m über dem Wasser (keine Klippen):
+  erst ihr Liegeplatz (`home`), wenn er höchstens 60 m entfernt ist, sonst der nächste solche Punkt im Umkreis von 40 m, Punkte vom Jäger weg zählen näher;
+- an Land kriecht sie ein Stück vom Wasser weg und schaut zum Wasser; andere Aktionen, die ins Wasser führen, wartet sie ab.
+An Land wirkt ein Jäger des Wassers nur mit 35 % (`senseCreatures`). Der Test zählt „Robbenflucht“.

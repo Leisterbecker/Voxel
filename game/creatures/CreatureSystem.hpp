@@ -188,6 +188,7 @@ public:
     int plunges() const { return plunges_; }             // gannet dives into a school (D-C51)
     int plungeCatches() const { return plungeCatches_; }
     int seaFlights() const { return seaFlights_; }
+    int hauledOut() const { return hauledOut_; }
     // Roaming packs (D-C37): the packs known around the player, for tests and the console.
     struct Pack {
         u64 id = 0;            // group key of its animals
@@ -402,6 +403,7 @@ private:
     int hoverSpots_ = 0, hoverDrops_ = 0;     // D-C39
     int breaths_ = 0, seaLeaps_ = 0;          // surfacings and leaps of whales and dolphins (D-C30)
     int plunges_ = 0, plungeCatches_ = 0, seaFlights_ = 0; // D-C51
+    int hauledOut_ = 0;                                    // seals out onto land from an orca or shark (D-C52)
     int seaRushes_ = 0, baitBalls_ = 0;       // sea hunters rushing a school or a seal, schools balling up (D-C47)
     // Open water (ducks) or nest (herons) of the group spawned last: families share it instead of searching once per chick.
     u64 waterGroup_ = 0;
