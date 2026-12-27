@@ -450,6 +450,37 @@ Schnitzwerk nicht. Speicher: Städte sind dichte Bricks, aber nur nah an der Kam
 Ortsplan und Gebäude ohne GPU zeigt (wie `--catalog`). Danach Stilbausätze der übrigen Völker, dann Städte, dann
 Zwergenstädte (eigene Regeln für Hallen und Tore).
 
+## Bausätze und Ortsformen je Volk
+
+Je Volk: Bausatz (Baustoffe, Dach, Merkmale), Gebäudearten, Ortsformen der kleinen Orte (wechseln von Ort zu Ort).
+
+### Gruppe 1: Kernlande (abgestimmt 2026-12-27)
+
+* **Haldinger** – Bausatz: Bruchstein-Erdgeschoss, Fachwerk mit dunklen Balken und Lehmputz in Ocker/Kalk, steile Dächer
+  (Schiefer im Bergland, sonst Stroh, Ziegel bei Wohlhabenden), kleine Fenster mit Läden, Rundbogentüren, Ahnentafel am
+  Giebel. Gebäude: Hallenhaus (Mensch und Vieh), Scheune, Backhaus, Brunnen mit Dach, Ahnenkapelle, Zehntscheuer, Mühle,
+  Schmiede, Taverne mit Hof; Burg (Bergfried, Palas, Zwinger); Stadt: Rathaus, Zunfthaus, Ahnendom. Ortsformen: Haufendorf
+  um Kapelle und Linde (häufig), Angerdorf mit Teich, Straßendorf, Gutshof mit Gesindehäusern, Mühlenweiler, Einzelhof mit
+  Obstwiese; Gemeindewald, Streifenfelder, Hecken, Wegkreuze mit Ahnenstein. Verfall: etwa jeder dritte Ort teils verlassen.
+* **Brennoren** – Bausatz: Lesestein-Trockenmauer, Eiche/Kiefer, Rund- und Langhäuser mit tiefem Stroh- oder Rasendach,
+  Rauch durchs Dach, Pfosten mit Tierköpfen, Tierschädel über der Tür. Gebäude: Rundhaus, Langhaus des Sippenhaupts,
+  Stelzenspeicher, Schmiede, Flechtwerkpferch, heiliger Hain mit Opferstein, Hügelgrab, Steinkreis. Ortsformen: Ringwall
+  auf Kuppe, offener Weiler (3–6 Rundhäuser), Einzelgehöft am Waldrand, Sommerhütte auf der Bergweide, Pfahlbauweiler am
+  Seeufer; Waldweiden, Lesesteinmauern, Hohlwege. Selten Gräben und Wälle an Sippengrenzen mit Warnschädel.
+* **Ruvaner** – Bausatz: schmale hohe Giebelhäuser, Backstein und Fachwerk, bunte Läden, vorkragende Obergeschosse, Erker,
+  Lastkran am Giebel, Zunftzeichen, rote Ziegel. Gebäude: Kaufmannshaus mit Speicher, Markthalle, Zunfthäuser, Zollhaus,
+  Uferkran, Lagerhaus, Schiffmühle, Gerberei, Brücke mit Kapelle. Ortsformen: Brückenort an der Furt, Straßendorf am
+  Treidelpfad, Fährort mit Gasthaus, Markt an der Flussgabel, Ziegelei am Lehmufer, Zollburg auf der Insel; Kopfweiden,
+  Bootsstege.
+* **Teyren** – Bausatz: Bruchstein und Holz, lange niedrige Bauten, Schindeldächer, ummauerte Höfe mit Torbogen,
+  Pferdewappen, Wimpelstangen, Pferdeschädel am Stall. Gebäude: Vierseit-Gutshof, Stallungen, Reithalle, Koppeln,
+  Wachturm mit Signalfeuer, Grenzburg, Turnierplatz, Kapelle. Ortsformen: Gutshof mit Gesindedorf, Wehrdorf mit Wall und
+  Graben, Turmhof, Gestüt in der Talweide, Hirtenhütte; Grenzsteine, Landwehren, Heidewege. Etwa jeder zweite Wachturm verlassen.
+* **Orlen** – Bausatz: halb im Hang, dicke Natursteinmauern, kleine Rundfenster, Grasdach, Kupfer und Messing (Rohre,
+  Wetterfahnen, Zahnräder, Kessel), viele Schornsteine, Dampf. Gebäude: Brauerei, Werkstatt mit Wasserrad, Seilbahn,
+  Lagerkeller, Gasthaus mit Bierkeller, kleiner Uhrturm. Ortsformen: Hangdorf in Terrassen, Werkweiler mit Wasserrädern,
+  Kellerdorf fast unter der Erde, Viertel in Menschenstädten; Hopfengärten, Obstbaumreihen, kleine Steinbrüche.
+
 ## Offen
 
 * Aurdun: wie man die Feste öffnet (Zeitsiegel gefällt dem Nutzer).
