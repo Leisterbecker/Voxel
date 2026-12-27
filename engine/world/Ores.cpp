@@ -239,6 +239,98 @@ void needle(const Brush& c, const OreKind& k, vec3 at, vec3 normal, float size, 
     }
 }
 
+// Silver: wires that curl out of the rock like shavings, tarnished black in places.
+void wire(const Brush& c, const OreKind& k, vec3 at, vec3 normal, float size, Rng rng) {
+    vec3 t, b;
+    tangents(normal, t, b);
+    const u64 seed = rng.next();
+    const int count = rng.rangeInt(2, 4);
+    constexpr int PARTS = 12;
+    for (int i = 0; i < count; ++i) {
+        const float a = rng.range(0.0f, 2.0f * PI);
+        const vec3 side = t * std::cos(a) + b * std::sin(a);
+        vec3 p = at + side * (rng.range(0.0f, 0.3f) * size) - normal * EMBED, dir = glm::normalize(normal + side * rng.range(0.1f, 0.6f));
+        const vec3 axis = glm::normalize(glm::cross(normal, side) + normal * rng.range(-0.35f, 0.35f));
+        const float len = 1.7f * size * rng.range(0.6f, 1.0f), part = len / static_cast<float>(PARTS), r = std::max((i == 0 ? 0.12f : 0.09f) * size, 1.3f * c.thin());
+        const float curl = rng.range(0.4f, 0.65f);
+        const int dark = rng.rangeInt(0, 4);
+        for (int s = 0; s < PARTS; ++s) {
+            const float along = static_cast<float>(s) / static_cast<float>(PARTS);
+            const vec3 from = p, end = p + dir * (part + (s == 0 ? EMBED : 0.0f));
+            c.draw(glm::min(from, end) - r, glm::max(from, end) + r, [&](vec3 q) -> MaterialId {
+                const vec3 d = end - from;
+                const float h = std::clamp(glm::dot(q - from, d) / glm::dot(d, d), 0.0f, 1.0f);
+                if (glm::length(q - from - d * h) > std::max(r * (1.0f - 0.3f * along), 1.15f * c.thin())) return AIR;
+                return s < dark || hashToFloat(cellHash(q, seed)) < 0.05f ? k.second : k.ore; // tarnish near the rock
+            });
+            p = end;
+            const float turn = curl * (0.3f + 1.1f * along); // tighter towards the tip
+            dir = glm::normalize(dir * std::cos(turn) + glm::cross(axis, dir) * std::sin(turn) + axis * (glm::dot(axis, dir) * (1.0f - std::cos(turn))));
+        }
+    }
+}
+
+// Gold: a hump of quartz with nuggets in it and thin leaves of metal standing out.
+void flake(const Brush& c, const OreKind& k, vec3 at, vec3 normal, float size, Rng rng) {
+    vec3 t, b;
+    tangents(normal, t, b);
+    const u64 seed = rng.next();
+    const float wide = 0.62f * size, high = std::max(0.42f * size, c.thin());
+    c.draw(at - wide * 1.2f, at + wide * 1.2f, [&](vec3 p) -> MaterialId {
+        const vec3 q = p - at;
+        const float h = glm::dot(q, normal), d = glm::length(q - normal * h) / (wide * (0.75f + 0.45f * valueNoise3(p * 0.35f, seed)));
+        if (h < -EMBED || d * d + (h > 0.0f ? h * h / (high * high) : 0.0f) > 1.0f) return AIR;
+        return valueNoise3(p * 0.55f, seed + 1) > 0.42f ? k.ore : k.crust; // nuggets
+    });
+    const int count = rng.rangeInt(3, 6);
+    for (int i = 0; i < count; ++i) {
+        const float a = rng.range(0.0f, 2.0f * PI);
+        const vec3 side = t * std::cos(a) + b * std::sin(a), foot = at + side * (rng.range(0.0f, 0.5f) * wide);
+        const vec3 up = glm::normalize(normal + side * rng.range(0.0f, 0.8f));
+        const vec3 flat = glm::normalize(glm::cross(up, side + b * rng.range(-0.6f, 0.6f) + t * 0.05f)), face = glm::cross(up, flat);
+        const float len = size * rng.range(0.55f, 1.0f), broad = std::max(len * rng.range(0.3f, 0.5f), 1.3f * c.thin()), wave = rng.range(0.0f, 2.0f * PI);
+        const float pad = len + broad;
+        c.draw(foot - pad, foot + pad, [&](vec3 p) -> MaterialId {
+            const vec3 q = p - foot;
+            const float h = glm::dot(q, up), x = std::abs(glm::dot(q, flat)), y = glm::dot(q, face);
+            if (h < -EMBED || h > len) return AIR;
+            const float s = std::max(h, 0.0f) / len, bent = 0.12f * len * std::sin(2.5f * s + wave) - 0.12f * len * std::sin(wave);
+            if (std::abs(y - bent) > 0.9f * c.thin() || x > broad * (0.45f + 1.5f * s * (1.0f - s)) * (0.8f + 0.4f * hashToFloat(cellHash(vec3(std::floor(h * 0.6f), 0.0f, 0.0f), seed + static_cast<u64>(i))))) return AIR;
+            return hashToFloat(cellHash(p, seed)) < 0.25f ? k.second : k.ore;
+        });
+    }
+}
+
+// Tungsten: heavy flat blades with slanting ends, crossing one another, and between them small crystals that glow by themselves.
+void blade(const Brush& c, const OreKind& k, vec3 at, vec3 normal, float size, Rng rng) {
+    vec3 t, b;
+    tangents(normal, t, b);
+    const u64 seed = rng.next();
+    const int count = rng.rangeInt(3, 5);
+    for (int i = 0; i < count; ++i) {
+        const float a = rng.range(0.0f, 2.0f * PI);
+        const vec3 side = t * std::cos(a) + b * std::sin(a), up = glm::normalize(normal + side * (i == 0 ? rng.range(0.0f, 0.3f) : rng.range(0.3f, 1.0f)));
+        const vec3 flat = glm::normalize(glm::cross(up, side)), face = glm::cross(up, flat), foot = at + side * (0.18f * size * static_cast<float>(i > 0));
+        const float len = size * (i == 0 ? 1.0f : rng.range(0.5f, 0.85f)), broad = std::max(0.17f * len, 1.6f * c.thin()), thick = std::max(0.06f * len, 0.95f * c.thin()), slant = rng.range(-1.1f, 1.1f);
+        const float pad = broad + thick;
+        const vec3 from = foot - up * EMBED, tip = foot + up * len;
+        c.draw(glm::min(from, tip) - pad, glm::max(from, tip) + pad, [&](vec3 p) -> MaterialId {
+            const vec3 q = p - foot;
+            const float h = glm::dot(q, up), x = glm::dot(q, flat), y = std::abs(glm::dot(q, face));
+            if (h < -EMBED || h > len - broad + slant * x || std::abs(x) > broad || y > thick) return AIR;
+            return std::abs(x) > broad - 0.8f * c.step ? k.crust : k.ore; // paler edges
+        });
+    }
+    for (int i = rng.rangeInt(2, 4); i > 0; --i) {
+        const float a = rng.range(0.0f, 2.0f * PI), r = std::max(size * rng.range(0.09f, 0.17f), 1.1f * c.thin());
+        const vec3 mid = at + (t * std::cos(a) + b * std::sin(a)) * (size * rng.range(0.2f, 0.5f)) + normal * (0.4f * r);
+        c.draw(mid - 1.8f * r, mid + 1.8f * r, [&](vec3 p) -> MaterialId { // double pyramids
+            const vec3 q = glm::abs(p - mid);
+            return q.x + q.z + 0.7f * q.y < 1.35f * r ? k.second : AIR;
+        });
+    }
+}
+
 } // namespace
 
 float OreDeposit::bend(vec3 p) const {
@@ -256,7 +348,7 @@ void WorldGenerator::loadOres(const nlohmann::json& j) {
         OreKind k;
         k.name = o.at("name").get<std::string>(), k.label = o.value("label", k.name);
         const std::string form = o.at("form").get<std::string>();
-        k.form = form == "ledge" ? OreKind::Form::Ledge : form == "branch" ? OreKind::Form::Branch : form == "stub" ? OreKind::Form::Stub : form == "knob" ? OreKind::Form::Knob : form == "cube" ? OreKind::Form::Cube : form == "needle" ? OreKind::Form::Needle : throw std::runtime_error("ores: unknown form " + form);
+        k.form = form == "ledge" ? OreKind::Form::Ledge : form == "branch" ? OreKind::Form::Branch : form == "stub" ? OreKind::Form::Stub : form == "knob" ? OreKind::Form::Knob : form == "cube" ? OreKind::Form::Cube : form == "needle" ? OreKind::Form::Needle : form == "wire" ? OreKind::Form::Wire : form == "flake" ? OreKind::Form::Flake : form == "blade" ? OreKind::Form::Blade : throw std::runtime_error("ores: unknown form " + form);
         auto id = [&](const char* key) { return mats_.id(o.at(key).get<std::string>()); };
         k.ore = id("ore"), k.second = id("second"), k.crust = id("crust"), k.gangue = id("gangue"), k.stain = id("stain");
         k.share = o.value("share", k.share), k.stainShare = o.value("stainShare", k.stainShare);
@@ -454,7 +546,7 @@ void WorldGenerator::buildOre(i64vec3 cell, bool outcrop, OreDeposit& out) const
             if (open(i * around.size() + q)) sum += around[q];
         d.pieces[i].normal = glm::length(sum) > 0.5f ? glm::normalize(sum) : glm::normalize(-d.pieces[i].at);
     }
-    d.reach = d.radius + 14.0f, d.rest = d.bend(vec3(0.0f));
+    d.reach = d.radius + k.margin(), d.rest = d.bend(vec3(0.0f));
     d.lo = d.origin - dvec3(d.reach), d.hi = d.origin + dvec3(d.reach);
     out = std::move(d);
 }
@@ -475,7 +567,7 @@ void WorldGenerator::oresNear(dvec3 lo, dvec3 hi, std::vector<const OreDeposit*>
         if (d.kind >= 0 && glm::all(glm::lessThanEqual(d.lo, hi)) && glm::all(glm::greaterThanEqual(d.hi, lo))) out.push_back(&d);
     };
     float reach = 0.0f;
-    for (const OreKind& k : ores_.kinds) reach = std::max(reach, k.radius.y + 14.0f);
+    for (const OreKind& k : ores_.kinds) reach = std::max(reach, k.radius.y + k.margin());
     if (ores_.cell.x > 0.0) { // the origin lies up to 24 m from the point in the cell
         const i64vec3 a(glm::floor((lo - static_cast<double>(reach) - 240.0) / ores_.cell)), b(glm::floor((hi + static_cast<double>(reach) + 240.0) / ores_.cell));
         for (i64 z = a.z; z <= b.z; ++z)
@@ -552,7 +644,7 @@ void WorldGenerator::drawOres(MaterialId* ws, int level, i64vec3 origin) const {
                             const float grain = 0.5f + 0.5f * valueNoise3(p * (k.form == OreKind::Form::Ledge ? 0.12f : 0.32f), d.seed + 4);
                             if (grain * 0.8f + roll * 0.2f > k.share) v = k.gangue;
                             else if (k.form == OreKind::Form::Ledge) v = std::fmod(std::abs(h) + 0.3f, 3.0f) < 1.0f ? k.second : k.ore;
-                            else v = roll < 0.35f ? k.second : k.ore;
+                            else v = roll < (k.form == OreKind::Form::Wire ? 0.08f : k.form == OreKind::Form::Blade ? 0.05f : 0.35f) ? k.second : k.ore;
                             continue;
                         }
                     }
@@ -575,6 +667,9 @@ void WorldGenerator::drawOres(MaterialId* ws, int level, i64vec3 origin) const {
             case OreKind::Form::Knob: knob(brush, k, p.at, p.normal, p.size, rng); break;
             case OreKind::Form::Cube: cube(brush, k, p.at, p.normal, p.size, rng); break;
             case OreKind::Form::Needle: needle(brush, k, p.at, p.normal, p.size, rng); break;
+            case OreKind::Form::Wire: wire(brush, k, p.at, p.normal, p.size, rng); break;
+            case OreKind::Form::Flake: flake(brush, k, p.at, p.normal, p.size, rng); break;
+            case OreKind::Form::Blade: blade(brush, k, p.at, p.normal, p.size, rng); break;
             }
         }
     }
