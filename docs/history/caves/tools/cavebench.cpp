@@ -22,9 +22,13 @@ int main(int argc, char** argv) {
     WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), mats, st, vs, levels);
 #else
     nlohmann::json caves = loadAsset("caves.json");
-    const std::string without = argc > 1 ? argv[1] : ""; // "forms", "growth", "wonders" or several: what they cost
+    const std::string without = argc > 1 ? argv[1] : ""; // "forms", "growth", "wonders", "states" or several: what they cost
     if (without.find("forms") != std::string::npos) caves.erase("forms");
     if (without.find("wonders") != std::string::npos) caves.erase("wonders");
+    if (without.find("states") != std::string::npos) { // every small place as it was left (D-H29)
+        for (auto& [name, s] : caves["places"]["states"].items()) if (s.is_object() && s.contains("weight")) s["weight"] = name == "left" ? 1.0 : 0.0;
+        for (auto& k : caves["places"]["kinds"]) k.erase("states");
+    }
     if (without.find("growth") != std::string::npos)
         for (auto& u : caves["underground"]) u["features"] = nlohmann::json::array(), u.erase("rooms");
     WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), caves, loadAsset("underwater.json"), mats, st, vs, levels);

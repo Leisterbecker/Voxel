@@ -41,7 +41,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Pilze … an weltweiten Ankern, D-H4; Kammern mit eigenem Charakter und Herzstück, Wandbewuchs, `rooms`, D-H5, Testszene der Gürtel-, Frost- und Gipskammern `scenes/cave_belt_rooms.json`, D-H22,
                  Testszene `scenes/cave_rooms.json`), CaveForms (15 platzierte Raumformen und Verbindungsgänge, `forms`, D-H6; leuchtender Himmel in manchen Hallen, `forms.skies`, D-H7,
                  Testszene `scenes/cave_forms.json`), Chasm (Der Schlund: zwei gigantische Löcher, Zonen, Wendelpfad, `chasm`, Luft in `chasm.glsl`, D-H11,
-                 Testszene `scenes/chasm.json`), CavePlaces (Spuren und kleine Orte: Lager, Malerei, Fossilien …, `places`, Modelle in CaveModels, D-H13,
+                 Testszene `scenes/chasm.json`), CavePlaces (Spuren und kleine Orte: Lager, Malerei, Fossilien …, `places`, Modelle in CaveModels, D-H13; Zustände je Ort in
+                 `CavePlaceStates.cpp`, `places.states|growth`, D-H29, Testszene `scenes/cave_states.json`,
                  Testszene `scenes/cave_places.json`), CaveWater (Untergrundseen, Höhlenflüsse, Eisseen, `water`, Grund `lakeGround`, trockene Gänge `lakePassage`, D-H14,
                  Testszene `scenes/cave_lakes.json`), Mines (Bergwerke hinter den alten Stollen `mine_adit`, `mines`, `minesNear`, zuletzt gezeichnet, D-H15,
                  Testszene `scenes/mines.json` mit `scenes/headless_mines.json`), Wonders (Wunder: Zwergenbrücke mit eigener Schlucht, `wonders`, `wondersNear`, `find dwarf_bridge`, D-H17,

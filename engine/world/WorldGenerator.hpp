@@ -340,6 +340,27 @@ struct CavePlaceKind {
     vec2 height{6.0f, 12.0f};
     float pictureChance = 1.0f;
     bool onFloor = false;
+    // What became of it (D-H29, CavePlaceStates.cpp): weight per state.
+    enum State : u8 { LEFT, FRESH, OVERGROWN, BURIED, FLOODED, STATES };
+    std::array<float, STATES> states{1.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+};
+struct PlaceState {
+    std::string label, frozenLabel;
+    std::vector<float> biomes;               // factor per underground biome
+    std::vector<std::pair<int, int>> swap;   // structures replaced (fire pit -> burning fire)
+    std::vector<int> frozen;                 // biomes where water is ice
+    MaterialId ice = AIR, bed = AIR;         // bed = silt on the ground of the water
+};
+struct PlaceGrowth { // per underground biome: how it takes a place back
+    std::string label;                       // empty = it does not
+    std::vector<MaterialId> skin;            // on everything that lies open
+    float share = 0.5f;
+    MaterialId drift = AIR;                  // sand or ash blown over it
+    std::vector<CaveFeature> features;       // sprout around the things
+    ivec2 count{3, 7};
+    std::vector<MaterialId> blocks;          // of a rock fall (default: the rock around)
+    MaterialId floor = AIR;                  // ground of the rooms
+    CaveFeature rubble;
 };
 struct CavePlaceInfo {
     std::string kind, label;
@@ -347,6 +368,8 @@ struct CavePlaceInfo {
     vec3 normal;     // of the wall, 0 = none
     dvec3 wall;
     bool mark = false;
+    CavePlaceKind::State state = CavePlaceKind::LEFT;
+    std::string stateLabel;
 };
 
 // Cave entrance (D-G1): a tunnel/shaft from the surface down into the cave layer, carved after everything else.
@@ -1388,7 +1411,26 @@ private:
         bool picture = false, valid = false;
         int biome = 0;
         u64 seed = 0;
+        // State (D-H29); heap and pool are relative to pos.
+        struct Sprout {
+            dvec3 pos;
+            const CaveFeature* feature;
+            float size;
+            u64 seed;
+        };
+        CavePlaceKind::State state = CavePlaceKind::LEFT;
+        std::string stateLabel;
+        std::vector<Sprout> sprouts;
+        float reach = 0.0f;           // overgrown or flooded up to here
+        vec2 heap{0.0f};
+        float heapRadius = 0.0f, heapHeight = 0.0f;
+        int depth = 0;                // of the water (voxels)
+        MaterialId liquid = AIR;
     };
+    void loadCavePlaceStates(const nlohmann::json& j);
+    void settleCavePlace(CavePlace& p, const std::function<double(double, double, double, int, int, int)>& floorAt) const;
+    void digCavePlace(MaterialId* ws, int level, i64vec3 origin, const CavePlace& p) const;
+    void weatherCavePlace(MaterialId* ws, int level, i64vec3 origin, const CavePlace& p) const;
     void loadCavePlaces(const nlohmann::json& j);
     CavePlace buildCavePlace(int grid, i64vec3 cell) const;
     const CavePlace& cavePlace(int grid, i64vec3 cell) const; // cached
@@ -2131,6 +2173,8 @@ private:
     mutable std::unordered_map<u64, RoomPiece> roomPieces_; // by room hash
     std::vector<CavePlaceKind> placeKinds_;                 // D-H13
     std::vector<CavePattern> cavePatterns_;
+    std::array<PlaceState, CavePlaceKind::STATES> placeStates_; // D-H29
+    std::vector<PlaceGrowth> placeGrowth_;                      // per underground biome
     std::array<dvec3, 2> placeCell_{dvec3(300.0), dvec3(200.0)};
     std::array<float, 2> placeChance_{0.5f, 0.5f};
     mutable std::mutex placeMutex_;
