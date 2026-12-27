@@ -1,0 +1,10 @@
+{
+  "//": "Büsche weichen Körpern aus (D-R32): Figur in einem Busch, von hinten und aus Ich-Sicht. --settings scenes/headless.json --scene scenes/bushes.json",
+  "size": [960, 540],
+  "shots": [
+    { "name": "busch_figur", "pos": [15.1, 317.7, -47.9], "look": [215, -14], "hour": 12,
+      "commands": ["weather clear", "set weather.windSpeed 1.5", "set player.camera.thirdPerson 1", "set player.flying 0", "waitframes 12"] },
+    { "name": "busch_ich", "pos": [15.1, 317.7, -48.2], "look": [215, -25], "hour": 12,
+      "commands": ["weather clear", "set weather.windSpeed 1.5", "set player.camera.thirdPerson 0", "set player.flying 0", "waitframes 12"] }
+  ]
+}

@@ -174,6 +174,7 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         const auto& l = uw["sea"];
         d.seaScale = l.value("characterScale", 1500.0f) * toVox;
         d.seaSteep = l.value("steep", 1e9f);
+        d.bedSlopeFlora = l.value("bedSlopeFlora", true);
         d.seaTempDefault = l.value("temperatureWithoutPlanet", 10.0f);
         d.ridgeKm = l.value("ridgeKm", 40.0f);
         if (l.contains("seamounts")) { // D-U15, lengths in m
@@ -378,6 +379,7 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         if (f.contains("cluster")) fl.clusterScale = f["cluster"].get<float>() * toVox;
         fl.clump = f.value("clump", fl.clusterScale > 0.0f ? 0.7f : 0.0f);
         fl.steepMax = f.value("steepMax", 1e9f);
+        fl.steepMin = f.value("steepMin", -1.0f);
         fl.tempMax = f.value("temperatureMax", 1e30f);
         if (f.contains("reef")) {
             const std::string r = f["reef"].get<std::string>();
@@ -1010,28 +1012,28 @@ void WorldGenerator::bedMaterials(u8 waterKind, float depth, float slope, float 
 
 // --- Flora (D-U4) ---------------------------------------------------------------------------------------------------
 
-int WorldGenerator::chooseAquatic(int layer, const Composed& c, double x, double z, float depth, float roll) const {
+int WorldGenerator::chooseAquatic(int layer, const Composed& c, double x, double z, float depth, float roll, float bedSlope) const {
     const UnderwaterDef& d = uw_;
     if (d.flora.empty()) return -1;
     u64 where = 0;
     const UnderwaterDef::Character* sea = nullptr;
+    const float slope = bedSlope >= 0.0f ? bedSlope : glm::length(c.gradient);
     if (c.waterKind == 1) where = surface_[c.biome].sandyRiver && !d.greatRiver.bands.empty() ? UnderwaterDef::GREAT_RIVER : UnderwaterDef::RIVER;
     else if (c.waterKind == 2) {
         const int ci = lakeCharacter(x, z, c.water, c.biome);
         if (ci < 0) return -1;
         where = 1ull << ci;
     } else {
-        const int si = seaCharacter(x, z, glm::length(c.gradient), depth);
+        const int si = seaCharacter(x, z, slope, depth);
         if (si < 0) return -1;
         where = 1ull << (UnderwaterDef::SEA_SHIFT + si);
         sea = &d.sea[si];
     }
     int onReef = 0; // patch reef under this candidate: computed when a flora entry asks (D-U7)
     float seaTemp = 1e30f; // sea temperature, computed when a flora entry asks (D-U13)
-    const float slope = glm::length(c.gradient);
     float acc = 0.0f;
     for (const auto& f : d.flora) {
-        if (f.layer != layer || !(f.where & where) || depth < f.depth.x || depth > f.depth.y || slope > f.steepMax) continue;
+        if (f.layer != layer || !(f.where & where) || depth < f.depth.x || depth > f.depth.y || slope > f.steepMax || slope < f.steepMin) continue;
         if (f.tempMax < 1e29f) {
             if (seaTemp > 1e29f) seaTemp = seaTemperature(x, z);
             if (seaTemp > f.tempMax) continue;

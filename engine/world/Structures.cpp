@@ -145,7 +145,10 @@ void StructureLibrary::load(const nlohmann::json& j, MaterialRegistry& materials
             };
             const float sway = is({"tree_conifer", "tree_pine"}) ? 0.7f
                                : gen.starts_with("tree_") || gen == "krummholz" ? 1.0f
-                               : gen == "bush" ? 2.0f
+                               : is({"bush", "bramble", "scent_shrub"}) ? 2.0f
+                               : is({"palm_coconut", "palm_date", "palm_dwarf", "nipa", "bamboo", "paddle_herb"}) ? 1.0f
+                               : is({"cypress", "olive", "stone_pine", "acacia_umbrella"}) ? 0.6f
+                               : is({"herb_stalks", "iris", "papyrus", "pampas", "lotus", "giant_lily"}) ? 0.0f // their voxels bend (D-R4)
                                : is({"fern", "flower_clump", "reeds", "waterweed", "lily_pads", "mushrooms", "twigs"}) ? 0.0f
                                                                                                                       : -1.0f;
             s.sway = def.value("sway", sway);

@@ -1216,14 +1216,17 @@ int Game::run() {
                 return result;
             });
         }
+        std::vector<TreeWind::Body> bushBodies;
         {
-            // Bodies on the ground push plants aside (D-W8): player and animals.
+            // Bodies on the ground push plants aside (D-W8): player and animals. Jumping ones still part bushes (D-R32).
             std::vector<PlantPusher> pushers;
             const double vs = voxelSize_;
             for (auto [entity, body] : registry_.view<CharacterBody>().each()) {
-                if (!body.onGround) continue;
+                if (!body.onGround && entity == player_ && registry_.get<PlayerControl>(player_).flying) continue;
                 pushers.push_back({body.position * vs, static_cast<float>(body.halfWidth * vs * 1.2),
-                                   vec2(static_cast<float>(body.velocity.x * vs), static_cast<float>(body.velocity.z * vs))});
+                                   vec2(static_cast<float>(body.velocity.x * vs), static_cast<float>(body.velocity.z * vs)),
+                                   static_cast<float>(body.height * vs), body.onGround});
+                bushBodies.push_back({pushers.back().position, pushers.back().radius, pushers.back().velocity});
             }
             sky_.setPushers(pushers);
         }
@@ -1274,7 +1277,7 @@ int Game::run() {
             const vec4 mean = sky_.wind().uniformMean();
             const dvec3 drift = fixed ? dvec3(mean.x, 0.0, mean.y) * static_cast<double>(renderer_.windSwayTime) : dvec3(0.0);
             treeWind_.update(fixed ? renderer_.windSwayStep : dt, fixed ? renderer_.windSwayTime : static_cast<float>(time),
-                             [&](dvec3 m) { return sky_.wind().at(m, -drift); });
+                             [&](dvec3 m) { return sky_.wind().at(m, -drift); }, bushBodies);
             renderer_.treeWind = &treeWind_;
             renderer_.windSpeed = glm::length(sky_.wind().localMean(registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_)));
         }
@@ -1325,6 +1328,9 @@ int Game::run() {
                 if (entity == player_ && depth > 0.0f) depth *= playerSnowDrift(body.position);
                 const float knee = static_cast<float>(body.height * vs) * 0.3f;
                 loco.groundSpeed = 1.0f - 0.55f * glm::smoothstep(0.0f, std::max(knee, 0.05f), depth);
+                // Pushing through bushes is slower too (D-R32).
+                const dvec3 side(body.halfWidth, 0.0, body.halfWidth);
+                loco.groundSpeed *= 1.0f - 0.5f * world_->brushShare(body.position - side, body.position + side + dvec3(0.0, body.height, 0.0));
                 loco.iceGrip = glm::mix(0.12f, 0.8f, glm::smoothstep(0.005f, 0.04f, depth)); // bare ice is slippery (D-W25)
             }
         }

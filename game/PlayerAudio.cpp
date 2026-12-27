@@ -75,7 +75,7 @@ int PlayerAudio::surfaceCategory(const Transform& tr, const CharacterBody& body,
         for (i64 dy = 0; dy < static_cast<i64>(0.6f / voxelSize_); ++dy) {
             const MaterialId m = world.voxel({x, y0 + dy, z});
             if (materials_.isWater(m)) wading = true;
-            if (!materials_.isPlant(m)) continue;
+            if (!materials_.isPlant(m) && !world.isBrush({x, y0 + dy, z}, m)) continue; // bushes too (D-R32)
             const AcousticCategory& pc = bank.categoryOf(m);
             if (dy <= 1 && pc.name == "leaves") leaves = bank.categoryIndexOf(m);
             if (pc.rustle != NO_EVENT && rustle == NO_EVENT) rustle = pc.rustle;
