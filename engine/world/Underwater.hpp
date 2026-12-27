@@ -100,6 +100,19 @@ struct UnderwaterDef {
         float fanHeight = 0.0f, fanDepth = 9000.0f, fanSpread = 3.0f;
     };
     Canyons canyons;
+    // River mouths (D-U23): a brackish character in a plume in front of every river that reaches the sea; the plume
+    // reaches `reach` + `perWidth` x the river's half width, `stretch` times as far out along the flow as across it.
+    struct Estuary {
+        bool enabled = false;
+        int character = -1;
+        float reach = 3000.0f, perWidth = 30.0f, maxReach = 25000.0f; // voxels; perWidth: per voxel of half width
+        float stretch = 1.8f, back = 0.5f;      // along the flow out to sea / back towards the land
+        float minHalfWidth = 30.0f;             // voxels: smaller streams make no brackish water
+        float maxDepth = 250.0f, depthFade = 50.0f; // voxels
+        float edge = 0.12f, edgeScale = 600.0f;  // ragged border: noise amplitude (of 0..1 strength), scale (voxels)
+        u64 epoch = 0;                          // unique per load: key of the per-thread mouth cache
+    };
+    Estuary estuary;
     // Seamount fine form (D-U15) on the planet map's submerged peaks: where the planet elevation stands above every point
     // of a ring around it. Flank gullies (downslope from the summit), parasitic cones with craters, flat tops of old
     // seamounts (guyots), rough lava. Voxels unless noted.

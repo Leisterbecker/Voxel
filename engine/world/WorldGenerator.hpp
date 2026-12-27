@@ -1170,6 +1170,8 @@ public:
     // `inside` (optional) is 0 at the border to another character, 1 well inside.
     // `depth` = bed depth below sea level in voxels (deep-sea characters, D-U10).
     int seaCharacter(double x, double z, float slope, float depth, float* inside = nullptr) const;
+    // 0..1 brackish plume in front of river mouths (D-U23); riverHalfWidth = half width (voxels) of the river it comes from.
+    float estuaryAt(double x, double z, float* riverHalfWidth = nullptr) const;
     // Mid-ocean ridge (D-U10): 0..1 near a diverging plate border of the planet map.
     float ridgeAt(double x, double z) const;
     const std::string& seaCharacterLabel(int c) const { return uw_.sea[c].label; }

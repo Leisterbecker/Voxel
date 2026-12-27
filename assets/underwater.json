@@ -39,6 +39,7 @@
      0.22
     ]
    },
+   "brackish": { "absorb": [0.42, 0.15, 0.14], "scatter": [0.14, 0.17, 0.14] },
    "bog": {
     "absorb": [
      0.75,
@@ -120,8 +121,7 @@
    "lagune": "tropical",
    "korallengarten": "tropical",
    "eisfels": "polar",
-   "eisschlick": "polar"
-  },
+   "eisschlick": "polar", "brackwasser": "brackish"},
   "//seaCharacters": "Meer-Charaktere mit eigenem Wasser (D-U7), sonst \"sea\".",
   "abyss": {
    "medium": "abyss",
@@ -999,6 +999,17 @@
    ],
    "density": 0.08
   },
+  {
+   "//": "Brackwasser vor Flussmündungen (D-U23): Muschelbänke, Seegras, Blasentang, Laichkraut, Treibholz, mal ein versunkener Kahn.",
+   "structure": "uw_mussel_bed", "in": ["brackwasser"], "depth": [0.5, 12], "density": 0.25, "cluster": 14, "clump": 0.9
+  },
+  { "structure": "uw_seagrass", "in": ["brackwasser"], "depth": [0.8, 5], "density": 0.35, "cluster": 16, "clump": 0.85 },
+  { "structure": "uw_wrack", "in": ["brackwasser"], "depth": [0.3, 3], "density": 0.12, "cluster": 8 },
+  { "structure": "uw_pondweed", "in": ["brackwasser"], "depth": [0.5, 3], "density": 0.1, "cluster": 10 },
+  { "structure": "uw_mussels", "in": ["brackwasser"], "depth": [0.4, 6], "density": 0.05, "cluster": 10 },
+  { "structure": "uw_sunken_log", "in": ["brackwasser"], "depth": [0.8, 15], "density": 0.03, "layer": "small", "emerge": true },
+  { "structure": "uw_branches", "in": ["brackwasser"], "depth": [0.4, 10], "density": 0.04, "layer": "small", "emerge": true },
+  { "structure": "uw_rowboat", "in": ["brackwasser"], "depth": [1.5, 15], "density": 0.0004, "layer": "large", "find": "Versunkener Kahn" },
   {
    "//": "Tangwald (D-U22): hoher Riesentang je nach Tiefe, darunter Fingertang und Bodenbewuchs.",
    "structure": "uw_kelp_forest_low", "in": ["tangwald"], "depth": [3, 9], "density": 0.85, "cluster": 40, "clump": 0.3, "layer": "large"
@@ -2899,8 +2910,40 @@
     "depth": [-99, 30],
     "depthFade": 6
    },
-   {"name": "muendung", "label": "Schlickgrund vor Strömen", "weight": 0, "ripple": 0.05, "rippleLength": 0.9, "rippleDepth": 10, "dune": 0.3, "duneLength": 45, "mottle": 0.4, "mottleScale": 7, "bands": [{"depth": 5, "top": "tide_mud", "alt": "sea_mud", "mix": 0.35, "sub": "mud"}, {"depth": 9999, "top": "sea_mud", "alt": "sea_mud_dark", "mix": 0.3}], "patches": [{"material": "shell_gravel", "depth": [1, 20], "share": 0.06, "scale": 5}, {"material": "seagrass", "depth": [1, 5], "share": 0.08, "scale": 9}], "steep": 1.3, "steepMaterial": "sea_rock", "depth": [-99, 260], "depthFade": 40}
+   {"name": "muendung", "label": "Schlickgrund vor Strömen", "weight": 0, "ripple": 0.05, "rippleLength": 0.9, "rippleDepth": 10, "dune": 0.3, "duneLength": 45, "mottle": 0.4, "mottleScale": 7, "bands": [{"depth": 5, "top": "tide_mud", "alt": "sea_mud", "mix": 0.35, "sub": "mud"}, {"depth": 9999, "top": "sea_mud", "alt": "sea_mud_dark", "mix": 0.3}], "patches": [{"material": "shell_gravel", "depth": [1, 20], "share": 0.06, "scale": 5}, {"material": "seagrass", "depth": [1, 5], "share": 0.08, "scale": 9}], "steep": 1.3, "steepMaterial": "sea_rock", "depth": [-99, 260], "depthFade": 40},
+   {
+    "//": "Brackwasser (D-U23): nie per Zufall gewählt (weight 0), nur in der Fahne vor einer Flussmündung (sea.estuaries). Schlick, den der Fluss bringt, Muschelbänke, Seegras, Treibholz; trübes, bräunliches Wasser.",
+    "name": "brackwasser",
+    "label": "Brackwasser vor einer Flussmündung",
+    "weight": 0,
+    "ripple": 0.08,
+    "rippleLength": 1.4,
+    "rippleDepth": 6,
+    "mottle": 0.25,
+    "mottleScale": 10,
+    "bands": [ { "depth": 4, "top": "lake_mud", "alt": "sea_sand_dark", "mix": 0.3, "sub": "lake_mud_dark" },
+               { "depth": 9999, "top": "sea_mud", "alt": "lake_mud_dark", "mix": 0.3, "sub": "sea_mud_dark" } ],
+    "patches": [ { "material": "shell_gravel", "depth": [1, 20], "share": 0.12, "scale": 7 },
+                 { "material": "mud_wet", "depth": [0, 6], "share": 0.15, "scale": 12 } ],
+    "steep": 1.2,
+    "steepMaterial": "sea_mud_dark"
+   }
   ],
+  "estuaries": {
+   "//": "Flussmündungen (D-U23): Vor jedem Fluss, der das Meer erreicht (Hydrologie, mouthsNear), liegt eine Fahne mit dem Charakter character. Reichweite reach + perWidth × halbe Flussbreite (m), höchstens maxReach; stretch = so viel weiter hinaus in Fließrichtung, back = zurück zum Land. Bäche unter minHalfWidth (m) machen kein Brackwasser. Nur bis maxDepth m Grundtiefe (weicher Rand depthFade). edge = ausgefranster Rand (Rauschen auf der Stärke 0..1, Maßstab edgeScale m).",
+   "enabled": true,
+   "character": "brackwasser",
+   "reach": 150,
+   "perWidth": 60,
+   "maxReach": 1500,
+   "stretch": 1.8,
+   "back": 0.5,
+   "minHalfWidth": 3,
+   "maxDepth": 22,
+   "depthFade": 5,
+   "edge": 0.12,
+   "edgeScale": 60
+  },
   "temperatureWithoutPlanet": 10,
   "ridgeKm": 40,
   "canyons": {

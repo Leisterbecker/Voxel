@@ -84,6 +84,13 @@ public:
     void springsNear(double x0, double z0, double x1, double z1, std::vector<Spring>& out) const;
     // Waterfalls whose lip lies in the box (voxels). Pure, deterministic; each fall reported once.
     void fallsNear(double x0, double z0, double x1, double z1, std::vector<Fall>& out) const;
+    // River mouth (D-U23): where a river reaches the sea. p = first sea cell (voxels, x/z), dir = flow direction (unit),
+    // halfWidth = river half width there (voxels). Mouths whose point lies in the box; each reported once.
+    struct Mouth {
+        vec2 p{0.0f}, dir{0.0f};
+        float halfWidth = 0.0f;
+    };
+    void mouthsNear(double x0, double z0, double x1, double z1, std::vector<Mouth>& out) const;
     // h: base height (voxels) at (x, z) as produced by the noise terrain (same function as BaseFn).
     Sample sample(double x, double z, float h) const;
 
@@ -139,6 +146,7 @@ private:
         std::vector<u8> waterDist;    // distance (grid cells * 16) to the nearest river or lake cell, 255 = beyond cap
         std::vector<Segment> segs;
         std::vector<Fall> falls; // lips in the tile core only (D-G13)
+        std::vector<Mouth> mouths; // river mouths in the tile core only (D-U23)
         std::vector<Spring> springs;                 // all springs of the tile (D-G14)
         std::vector<std::vector<int>> springBuckets; // same layout as `buckets`
         std::vector<std::vector<int>> buckets; // spatial hash over the tile
