@@ -918,3 +918,22 @@ Auftrag des Nutzers („Winter ausbauen“), erster Teil. Der Schnee lag überal
 - **Geprüft** (lavapipe): Dorf bei Sonne und an einem simulierten Wintertag mit und ohne Verwehungen, Grenzwall, Steinkreis; ein Winter am Start gerechnet (verweht und
   zugeschneit wechseln sich ab). `dorf`, `abend`, Meer ohne Schnee gegen `main` gleich, Validierung ohne Meldungen. Kosten nur bei Schnee: 673 → 694 ms je Bild
   (640 × 360, auf der CPU). Auf echter GPU offen.
+
+## D-W49 – Schnee auf Ästen
+Auftrag des Nutzers („Winter ausbauen“), zweiter Teil. Bisher lag Schnee am Boden und auf Dächern, Bäume blieben von unten gesehen dunkel und kahl.
+- **Eigene Größe `treeSnow`** (0–1) in der Wettersimulation: 6 cm Neuschnee beladen die Bäume, Wind ab 6 m/s schüttelt sie in Stunden leer, Tauwetter und Regen
+  schneller, die Sonne langsam auch im Frost (`simulation.ground.tree…`). Über der Schneegrenze tragen die Bäume immer etwas.
+- **Bild** (`shaders/treesnow.glsl`): Der Schnee ist dünner als ein Voxel, also wird er auf die Flächen des Astvoxels gezeichnet: oben weiß, an den Seiten ein weißer Rand
+  mit unregelmäßiger Unterkante, unten dunkel. Nur wo über dem Voxel Luft ist; Äste darüber fangen einen Teil ab. Der Rand wächst mit der Voxelgröße, deshalb sehen ferne
+  Bäume gleich aus. Beim Leerwerden verliert Ast um Ast seinen Schnee (`treeSnowAt`). Treibschnee klebt an der Windseite der Stämme (Wind aus D-W48).
+- **Material `"bark": true`** (`MAT_BARK`) kennzeichnet Rinden; zusammen mit `MAT_FOLIAGE` weiß der Shader, was Baum ist. Im Schnee-Höhenfeld bekommen Äste nur ein Polster von
+  12 cm statt der vollen Schneehöhe.
+- **Herabrutschender Schnee** (`shaders/snowslide.glsl`, nach dem TAA): Ab und zu gibt ein Ast nach, Klumpen fallen voraus, eine Pulverwolke sinkt hinterher und zieht mit
+  dem Wind. Selten bei Ruhe, öfter bei Tauwetter und in Böen. Reine Funktion der Zeit auf einem Raster von 6 m, kein Zustand.
+- **Fernsicht**: Wälder werden mit ihrer Last heller oder dunkler (`farfield.comp`).
+- `snow.trees` und `snow.slides` (0 = aus). Test: `weather.treeSnow 1`, dazu `weather.snowDepth 0.3`, `weather.snowCover 1`, `weather.temperature -6`.
+- **Schneetreiben (D-W34)** lief auch über senkrechte Steinflächen und Äste und übermalte sie weiß; jetzt nur noch über Flächen, die unter freiem Himmel liegen und nicht
+  nach beiden Seiten abfallen.
+- **Geprüft** (lavapipe): Dorf am simulierten Wintertag, Steinkreis von Nahem mit voller und halber Last, Tauwetter mit rutschendem Schnee, starker Wind; Winter am Start
+  gerechnet (verschneite und leergewehte Tage wechseln). Szenen ohne Schnee gegen den Stand davor, Validierung ohne Meldungen. Kosten bei einem Bild voller verschneiter
+  Bäume: 1137 → 1201 ms (960 × 540, auf der CPU). Auf echter GPU offen.

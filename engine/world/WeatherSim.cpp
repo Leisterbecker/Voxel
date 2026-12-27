@@ -104,6 +104,9 @@ void WeatherSim::load(const nlohmann::json& j, const std::vector<WeatherPreset>&
         meltDepthRate_ = g.value("meltDepthRate", meltDepthRate_);
         driftHours_ = std::max(g.value("driftHours", driftHours_), 0.1f);
         driftBury_ = std::max(g.value("driftBury", driftBury_), 0.01f);
+        treeFull_ = std::max(g.value("treeFull", treeFull_), 0.001f);
+        treeHours_ = std::max(g.value("treeHours", treeHours_), 0.1f);
+        if (g.contains("treeWind")) treeWind_ = vec2(g["treeWind"][0].get<float>(), g["treeWind"][1].get<float>());
         if (g.contains("driftWind")) driftWind_ = vec2(g["driftWind"][0].get<float>(), g["driftWind"][1].get<float>());
     }
     if (j.contains("seaIce")) seaParams_.load(j.at("seaIce"));
@@ -513,6 +516,11 @@ void WeatherSim::stepGround(double t, double dtHours, float groundAltitude) {
         drift_ += (vec2(std::sin(d), -std::cos(d)) - drift_) * moved;
         drift_ *= std::exp(-(fresh * (1.0f - gale) + 0.5f * meltDepth) / driftBury_);
     } else drift_ = vec2(0.0f);
+    // On the branches (D-W49) snow stays only while it is cold and calm; the sun loosens it even in frost.
+    treeSnow_ += (temp < 1.0f ? 1.0f : 0.2f) * fresh / treeFull_;
+    treeSnow_ -= dt * (smoothstepf(treeWind_.x, treeWind_.y, a.windSpeed * (1.0f + 0.4f * a.windGust)) / treeHours_ + 0.15f * std::max(temp, 0.0f) +
+                       0.5f * a.rain + 0.02f * (1.0f - a.cloudCover * a.cloudDensity));
+    treeSnow_ = std::clamp(treeSnow_, 0.0f, 1.0f);
     const float drying = dryRate_ * dt * (1.0f + std::max(temp, 0.0f) / 10.0f + a.windSpeed / 8.0f) *
                          (1.2f - a.humidity) * (1.0f - 0.5f * a.cloudCover);
     wet_ = std::clamp(wet_ + a.rain * wetRate_ * dt + melt * 2.0f - drying * (1.0f - 0.8f * snow_),
@@ -537,6 +545,7 @@ void WeatherSim::advance(double t, float groundAltitude) {
         hailCover_ = 0.0f;
         depth_ = 0.0f;
         drift_ = vec2(0.0f);
+        treeSnow_ = 0.0f;
         highSnow_ = 0.0f;
         drought_ = 0.0f;
         tAvg_ = air(std::max(t - spin, 0.0), frontShiftHours(observer_)).temperature;
@@ -559,6 +568,7 @@ void WeatherSim::advance(double t, float groundAltitude) {
     state_.snowCover = snow_;
     state_.hailCover = hailCover_;
     state_.snowDepth = depth_;
+    state_.treeSnow = treeSnow_;
     state_.driftX = drift_.x;
     state_.driftZ = drift_.y;
     state_.ice = frost_.at(frost_.ice, groundAltitude);

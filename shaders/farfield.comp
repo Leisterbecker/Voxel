@@ -93,7 +93,7 @@ vec3 farShade(FarHit h, vec3 start, vec3 rd, float before, ivec2 size, out float
         woods = cov;
         float cover = max(A.weather.w, smoothstep(A.climate.x, A.climate.x + A.climate.y, worldM.y) * A.climate.z);
         if ((U.flags.x & FEATURE_WEATHER) != 0u && cover > 1e-3)
-            albedo = mix(albedo, A.snowSurface.rgb, smoothstep(0.35, 0.65, n.y + 0.1 * rough) * clamp(cover * 1.2 - 0.1 + 0.2 * rough, 0.0, 1.0) * mix(1.0, 0.55, woods));
+            albedo = mix(albedo, A.snowSurface.rgb, smoothstep(0.35, 0.65, n.y + 0.1 * rough) * clamp(cover * 1.2 - 0.1 + 0.2 * rough, 0.0, 1.0) * mix(1.0, 0.25 + 0.45 * treeSnowLoad(worldM.y), woods));
         float ndl = max(dot(n, U.sunDir.xyz), 0.0);
         vec3 light = sky * (0.55 + 0.45 * n.y) * U.sunColor.w * U.lighting.y;
         light += U.sunColor.rgb * U.sunDir.w * max(U.sunDir.y, 0.0) * 0.1 * (1.3 - n.y); // from the land around
@@ -114,6 +114,7 @@ vec3 mirrorShade(Hit v, vec3 rel, float sun) {
     vec3 worldM = (rel + vec3(U.origin.xyz)) * U.camPos.w, n = vec3(v.normal);
     vec3 albedo = materialAlbedo(v.mat, v.voxel - v.shift + U.origin.xyz / (1 << v.level), worldM);
     float cover = max(A.weather.w, smoothstep(A.climate.x, A.climate.x + A.climate.y, worldM.y) * A.climate.z);
+    if ((materialFlags(v.mat) & (MAT_FOLIAGE | MAT_BARK)) != 0u) cover = 0.7 * treeSnowLoad(worldM.y); // D-W49
     if ((U.flags.x & FEATURE_WEATHER) != 0u && n.y > 0.5) albedo = mix(albedo, A.snowSurface.rgb, clamp(cover * 1.2 - 0.1, 0.0, 1.0));
     float glow = materials[v.mat].params.x;
     vec3 light = skyAmbient() * (0.4 + 0.25 * n.y) * U.sunColor.w * U.lighting.y;

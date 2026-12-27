@@ -596,7 +596,7 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.snowCell = vec4(p.snowCell, p.snowDensity * std::sqrt(snow));
     a.snowOffset = vec4(snowOffset_, p.snowRange);
     a.precipLook = vec4(p.snowRadius, p.snowWobble, p.rainRadius, p.rainOpacity * (0.6f + 0.4f * rain));
-    const bool mapNeeded = rain + snow + w.wetness + w.snowCover + w.hail + w.hailCover + place_.dew + after.x + after.z + a.leafLook.w * a.leafOffset.w +
+    const bool mapNeeded = rain + snow + w.wetness + w.snowCover + w.treeSnow + w.hail + w.hailCover + place_.dew + after.x + after.z + a.leafLook.w * a.leafOffset.w +
                                (sandStorm ? sandStorm->look().strength + sandStorm->look().drift : 0.0f) > 1e-3f;
     a.precipMap = vec4(p.mapTexel, p.solidTolerance, p.plantTolerance, mapNeeded ? 1.0f : 0.0f);
     a.surfaceWet = vec4(p.wetDarkening, p.puddles, p.wetReflection, p.puddleScale);

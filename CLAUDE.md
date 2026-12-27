@@ -462,6 +462,9 @@ assets/          JSON-Daten (siehe README)
   Wind, der den Schnee der letzten Tage formte (Länge 0–1, `WeatherSim`), daraus Wehen hinter Hindernissen, Mulden am Fuß, blanke Kuppen, Rippeln; nur im
   Schnee-Höhenfeld. `wind.snowDrifts 0` = aus. Test: `--pos -636,350.9,-1360 --look 20,-6 --hour 15.5`, `weather.snowDepth 0.3`, `weather.snowCover 1`,
   `weather.temperature -6`, `weather.driftX 0.9`, `waitframes 120`.
+* Schnee auf Ästen (D-W49, `shaders/treesnow.glsl`, `snowslide.glsl`): Feld `treeSnow` (0–1, `WeatherSim`), Leser `treeSnowAt` (weather.glsl); Rinden brauchen in `materials.json`
+  `"bark": true`. Schneewolken aus den Kronen nach dem TAA. `snow.trees|slides` (0 = aus). Test: `--pos -703.7,366.1,-3559.1 --look 126,-2`, `renderer.phenology 2`,
+  `weather day 38`, `weather clear`, `weather.snowDepth 0.3`, `weather.snowCover 1`, `weather.treeSnow 1`, `weather.temperature -6`, `waitframes 140`.
 
 ### ECS
 

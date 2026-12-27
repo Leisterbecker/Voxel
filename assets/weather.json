@@ -102,7 +102,7 @@
       "fogDensity": 0.004, "fogTop": 30, "fogNoise": 0.5, "fogTint": [0.96, 0.98, 1.0],
       "cloudCover": 1.0, "cloudDensity": 0.95, "cloudBase": 800,
       "windSpeed": 3, "windGust": 0.3,
-      "snow": 0.7, "snowCover": 1.0, "snowDepth": 0.25, "driftX": 0.55, "driftZ": 0.3, "ice": 0.15, "frost": 0.3, "icicles": 0.6
+      "snow": 0.7, "snowCover": 1.0, "snowDepth": 0.25, "treeSnow": 0.9, "driftX": 0.55, "driftZ": 0.3, "ice": 0.15, "frost": 0.3, "icicles": 0.6
     },
     "frost": {
       "label": "Frost",
@@ -131,7 +131,9 @@
     "ground": { "hailRate": 5.0, "hailMelt": 0.06, "wetRate": 2.0, "dryRate": 0.12, "snowRate": 0.3, "meltRate": 0.015, "snowLineWidth": 150, "memoryHours": 36,
                 "snowDepthRate": 0.03, "settleHours": 120, "meltDepthRate": 0.004,
                 "//drift": "Schneeverwehungen (D-W48): ab driftWind[0] m/s (mit Boeen, voll ab [1]) formt der Wind den lockeren Schnee in driftHours Stunden um; driftBury m ruhiger Neuschnee deckt die Formen wieder zu.",
-                "driftWind": [4.5, 11], "driftHours": 5, "driftBury": 0.12 },
+                "driftWind": [4.5, 11], "driftHours": 5, "driftBury": 0.12,
+                "//tree": "Schnee auf Aesten (D-W49): treeFull m Neuschnee beladen die Baeume ganz; Wind ab treeWind[0] m/s (mit Boeen, voll ab [1]) schuettelt ihn in treeHours Stunden ab, Tauwetter schneller.",
+                "treeFull": 0.06, "treeWind": [6, 14], "treeHours": 5 },
     "//ice": "Eis und Raureif (D-W25, engine/world/Frost.hpp): Eisdicke auf stehendem Wasser waechst mit der Wurzel der Kaeltesumme (growth m je Wurzel aus Grad x Tag), sobald das Wasser abgekuehlt ist (waterLagHours), und taut mit melt m je Grad x Tag; ein Spieltag zaehlt dafuer daysPerDay Tage. Fliessendes Wasser: Dicke x flowShare - flowDelay. Ab carry m traegt das Eis. frostHours: Stunden bis zu vollem Raureif in klarer, feuchter Frostnacht. icicleHours (D-W26): Stunden Schmelzwasser bis zu voll ausgewachsenen Eiszapfen.",
     "ice": { "growth": 0.025, "melt": 0.008, "daysPerDay": 4, "waterLagHours": 24, "flowShare": 0.6, "flowDelay": 0.08, "carry": 0.06, "frostHours": 5, "icicleHours": 20 },
     "//seaIce": "Meereis (D-W45, engine/world/SeaIce.*): Salzwasser gefriert bei freezeAt, die Deckschicht folgt der Luft auf Meereshoehe mit waterLagDays (echte Tage; ein Spieljahr zaehlt 365). growth m je Wurzel(Grad Tag), melt m je Grad Tag, hoechstens maxIce m; breakUp: Anteil der Schollen im Fruehjahr ~ (Resteis)^breakUp; closing: Frostsumme, bis offene Rinnen zu sind; ab stormWind m/s reissen Rinnen auf (stormOpening je Tag bei doppeltem Wind); carry m traegt einen Menschen; floeSize m die groessten Schollen; sie zerbrechen nach und nach in kleinere.",
