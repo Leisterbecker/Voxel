@@ -153,6 +153,39 @@ Beziehungen gelten je **Fraktion**, nicht je Volk: Ein Volk kann Fraktionen mit 
 Aufwand: Völker ganz unter Wasser (Nereth, Vhoss) brauchen eigene Fortbewegung, Siedlungen und KI; Ufer-, Watt- und
 Grottenvölker sind günstiger. Gestaltwandel (Selkhar) ist ein Sonderfall.
 
+### Kleinere Völker, Wesen, Konstrukte (Nutzer 2026-12-27; Namen sind Vorschläge)
+
+**Splittergruppen** (Stämme ohne richtige Fraktion):
+
+| Name | Lebensraum | Kurz |
+|---|---|---|
+| Skorpionstamm | Wüste, Felsschluchten | nachtaktive Jäger, giftig; Gefahr für Karawanen |
+| Spinnenstamm | Höhlen, dunkle Wälder | Netze über Schluchten und Gängen |
+| Mottenstamm | Wälder, nachts | von Licht und Feuer angezogen, Seide und Staub (Falter D-C28) |
+| Bienenstamm | hohle Uraltbäume, Wildwiesen | winziges geflügeltes Honigvolk (Bienen D-C27), wehrhaft |
+| Krähenvolk | Schlachtfelder, Ruinen, Galgenhügel | Aasfresser, Sammler von Glänzendem, Unheilsboten; Gegenstück zum Rattenvolk |
+| Unkenvolk | Teiche, Weiher, Moore | kleine Froschwesen, wetterkundig |
+
+**Wesen** (aus Sagen, ortsgebunden, einzeln oder in kleinen Grüppchen):
+
+| Name | Lebensraum | Kurz |
+|---|---|---|
+| Moosleute | alte Wälder, Bartflechten und Moos (D-H12) | winzig, scheu; ihr Wohl hängt am Wald |
+| Irrlichter | Moore, Sümpfe (D-G28) | schwebende Lichter, locken Wanderer ins Moor |
+| Geröllwichte | Schutthalden, Blockmeere (D-G8, D-G33) | steinfarben, kaum von Felsen zu unterscheiden |
+| Frostwichte | Gletscher, Firn, Eiszapfen (D-W25) | nur bei Frost zu sehen |
+| Salzgeister | Salzpfannen | flimmernde Gestalten in der Hitze |
+| Glimmer | Hallen mit leuchtendem Himmel (D-H7) | winzige Lichtwesen |
+| Hausgeister | Höfe, Mühlen | helfen oder schaden, je nach Behandlung (neben den Kobolden) |
+
+**Konstrukte und Elementare** (keine Völker):
+
+| Name | Ort | Kurz |
+|---|---|---|
+| Konstrukte der Morrdan | Ruinen der Morrdan | laufende, halb kaputte Maschinenwesen mit Runenkern |
+| Golems der Schreinbauer | alte Schreine und Stätten | steinerne Wächter, meist ruhend |
+| Elementare | Feuer-, Eis-, Blitzregionen | Ergebnisse der Magierexperimente; mit den Abtrünnigen später |
+
 ### Verbreitung und Siedlungsform der übrigen Völker (Nutzer 2026-12-27)
 
 | Volk | Verbreitung | Siedlungsform |
