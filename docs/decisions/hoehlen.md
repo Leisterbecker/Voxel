@@ -442,3 +442,19 @@ Erbauer der Meereshöhlen in `SeaCaves.cpp` (`hideout`) an.
 - **Geprüft** mit `seacaves.cpp` (Art 4 = nur Schmuggler) in echten Chunks: in zwei Höhlen Ufer, Ausgang und alle Hallen vom Meer aus erreichbar, nirgends Wasser neben Luft.
 - Testszene `scenes/smugglers.json` mit `scenes/headless_mines.json`, Bookmarks `schmuggler`, `schmuggler_ausgang`.
 - Offen: Truhe und Kisten öffnen (Beute, Schnittstelle `Usable` von player), Schmugglerhöhlen an Seen, Klang. Auf echter GPU nicht gemessen.
+
+## D-H25 – Erzvorkommen
+Gemeinsames System für alle abbaubaren Vorkommen, auf Wunsch des Nutzers plastisch: Jede Sorte hat eine eigene Form, die aus dem Fels ragt. Gebaut ist Stufe 1 aus `docs/ideas/erze.md`:
+**Kohle** (Flöze, die als gebrochene Kanten vorstehen), **Kupfer** (verästelte Bäumchen mit grüner Kruste), **Zinn** (kurze dunkle Kristalle auf Quarz). Daten `caves.json` → `ores`, Code `engine/world/Ores.*`.
+- **Vorkommen = dünne, gebogene Lage** von 4–9 m Radius im Fels (Gang oder zwei bis drei Flöze) um einen Punkt im Freien. Im Fels ist sie Erz und taubes Gestein und lässt sich weitergraben; Strahlen in der
+  Lage finden, wo sie die Wand trifft, dort wachsen die Stücke senkrecht zum Fels. Daneben ist der Fels verfärbt.
+- **Wo**: je Zelle (40 × 40 × 26 m) höchstens eines, am geräumigsten von bis zu fünf zufälligen Höhlenpunkten; dazu an Wänden unter freiem Himmel (steilste Stelle je 170-m-Zelle, nicht bei Orten). Die Sorte
+  folgt Gestein und Tiefe: `rocks` volle Häufigkeit, sonst `elsewhere`. Zinn liegt fast nur im Granit, Kupfer im Schiefer, Gneis, Dolomit, Basalt, Buntsandstein, Kohle in Schichtgesteinen.
+- **Reihenfolge**: nach der Höhlenwand, vor Bewuchs, Bauten, Bergwerken und Wundern; diese dürfen ein Vorkommen anschneiden. Nur Ebenen 0–2.
+- **Bergwerke** nutzen dieselben Materialien, neu mit Zinn im Granit. **Abbauen** (`mining.json`, Bereich player): Gruppen dürfen mit `materials` einzelne Materialien nennen; Kohle, Kupfererz und Zinnerz
+  sind eigene Gegenstände und geben Bergbau-Erfahrung (`skills.json`).
+- `probeRock` kann den Boden auf einem Raster abfragen (`raster`): tief unter der Oberfläche zählt die genaue Höhe nicht. Planung rund 4 ms je Zelle, einmalig.
+- **Geprüft**: in Kalk, Schiefer und Granit je rund 40 Vorkommen auf 180 × 180 × 260 m; im Spiel Kupfer abgebaut (Gegenstand und Erfahrung kommen an), Suche, Inspektor, Bilder im echten Renderer. Höhlenchunks
+  kosten 6 % mehr Rechenzeit (`cavebench.cpp`), doppelt erzeugte Chunks sind gleich (`seamcheck.cpp`).
+- Suche `find ore_coal|ore_copper|ore_tin` (bis 150 m über und unter der eigenen Höhe), `inspect` nennt das Vorkommen. Testszene `scenes/ores.json`, Bookmarks `kohlefloez`, `kupfergang`, `zinngang`.
+- Offen: höhere Stufen, Verwendung (Herstellen), metallischer Glanz (Wunsch an Rendering), Spuren an flacher Oberfläche. Auf echter GPU nicht gemessen.

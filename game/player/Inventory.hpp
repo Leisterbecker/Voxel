@@ -28,6 +28,17 @@ struct Inventory {
     int usedSlots() const;
 };
 
+// ECS component: something that holds items in the world – a chest, the belongings left where one died (D-P10).
+// Drawn with the item model `closed` (or `open` while open); `takeAll`: using it takes everything at once.
+struct Container {
+    std::string label = "Truhe";
+    std::string closed = "chest", open = "chest_open";
+    bool isOpen = false;
+    bool takeAll = false;
+    float yaw = 0.0f;
+    Inventory contents{std::vector<ItemStack>(8)};
+};
+
 // Display name of a stack: item name, the tag in brackets ("Portalstein (Norden)").
 std::string stackName(const ItemLibrary& items, const ItemStack& s);
 

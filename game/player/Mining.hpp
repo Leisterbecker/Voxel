@@ -22,6 +22,7 @@ using namespace vox;
 struct MiningGroup {
     std::string id, name;
     std::vector<std::string> sounds; // acoustic categories of materials.json
+    std::vector<MaterialId> materials; // belong here whatever they sound like (ores, D-H25)
     MaterialId material = 0;         // built with this (0 = not buildable)
     float hardness = 1.0f;           // seconds per bite with the right tool at digSpeed 1
     std::string tool;                // items.json id of the right tool

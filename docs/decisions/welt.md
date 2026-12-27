@@ -1092,3 +1092,41 @@ Daten in `worldgen.json` → `shrines`):
 - Die Lage der Eiskeilpolygone und Steinringe (D-G45) hängt jetzt am Namen statt an der Nummer des Bioms, damit weitere Biome sie nicht verschieben (einmalige Änderung).
 - Welt um den Start und Welt ohne Planetenkarte bitgleich. Szene `scenes/subtropics.json`.
 - Offen: eigene Tiere (Kreaturen), Fluss- und Mündungslandschaften der Subtropen, Mangroven.
+
+## D-G47 – Große Ströme, Deltas, Mangroven, Salzwiesen
+- **Flussnetz** (`engine/world/PlanetRivers.cpp`, `planet.rivers.minDischarge`): Der ganze Planet wird einmal entwässert (2-km-Zellen, Abfluss aus Niederschlag
+  minus Verdunstung). Ströme ab 100 m³/s, der größte rund 4900 m³/s und gut 970 km lang. Bäche und kleine Flüsse macht weiter `Hydrology`.
+- **Gelände** (`engine/world/GreatRivers.cpp`, `worldgen.json` → `greatRivers`): Ein Strom wird erst ausgearbeitet, wenn jemand in seine Nähe kommt, und danach nur
+  gelesen; das Ergebnis hängt nicht davon ab, wer zuerst fragt. Der Wasserspiegel fällt immer nur. Die Aue ist breit im Tiefland, eng als Durchbruchstal im
+  Bergland, mit Prallhängen, Terrassen und Uferwällen. Das Bett mäandriert (Sinus-erzeugte Kurve), hat Sandbänke innen, Steilufer außen, Inseln, Altarme,
+  bei starkem Gefälle viele Rinnen zwischen Kiesbänken. Breite 50 bis über 1000 m.
+- **Mündungen**: rund zwei Drittel an seichten Küsten als Delta (Arme, Priele, Lagunen, Strandwälle), die anderen als Trichter, der sich zum Meer weitet.
+- **Ein Weg für alle Abfragen**: Das Tal steckt in `landforms()`, also in Chunks, Karte, Fernsicht und Regionalkarte gleich. Für beide Hydrologien sind die
+  Rinnen Auslässe wie große Seen (`RiverLevelFn`), Seitenbäche münden darin.
+- **Lebensräume** (`RiverLand.cpp`, `riverLand`): Flussbank, Weichholzaue, Schilfdelta, Salzwiese; die Klimazonen tauschen sie gegen Mangrove, Papyrussumpf,
+  Galeriewald und Überschwemmungswald (`varzea`). Salzwiesen und Mangroven auch ohne Strom an geschützten Küsten mit Watt (`marshShare`).
+- **Pflanzen** (`RiverPlants.cpp`): Mangrove auf Stelzwurzeln, Atemwurzeln, Nipapalme, Papyrus, Riesenseerose; dazu Schwarzpappel, alte Weide, Tamariske,
+  Maulbeerfeige, Strandflieder, Strandaster, Schlickgras, angeschwemmte Bäume.
+- **36 eigene Kleinstellen** (D-G44), jedes neue Biom hat mindestens fünf eigene und viele vorhandene.
+- **Unter Wasser**: Sand- und Schluffbett statt Bachkies (`sandyRiver`, `greatRivers` in `underwater.json`), trübes Wasser, vor Mündungen Schlick und keine
+  Korallen (`sea.riverMouth`). Die Flora-Masken (D-U22) haben dafür ein eigenes Bit.
+- Durchbrüche der Entwässerung enden am Meeresspiegel statt darunter; Toteislöcher liegen nicht in den Auen der Ströme.
+- Welt um den Start (ohne Kleinstellen) und Welt ohne Planetenkarte bitgleich. Nächste Mündung: ein Delta 24 km südlich vom Start. Szene `scenes/rivers.json`.
+- Offen: Moortypen, Gezeiten, Schiffe und Fähren, Tiere der Flüsse (Kreaturen), Strömung zieht den Spieler (player).
+
+## D-G48 – Moortypen
+- **Aufteilung**: Wo es nass ist, sagt weiter die Hydrologie (Verlandung, `hydrology.bogs`, `fen`). Welche Art Moor dort wächst, entscheiden Jahresmittel, Niederschlag und
+  die Gegend (`engine/world/Bogs.cpp`, `worldgen.json` → `bogs`). Nasse Flecken unter etwa 15 m Breite bleiben das alte Feuchtgebiet.
+- **Hochmoor** (genug Regen): gewölbte Kuppel, Bulten, Kolke in Ringen, am Fuß ein nasser Rand mit Erlen. **Strangmoor** (Norden): Rücken quer zum Gefälle, dahinter
+  Wasserstreifen. **Palsamoor** (Dauerfrost): Torfhügel und Tautümpel. **Niedermoor** und **Erlenbruch** (Grundwasser): Seggen, Schilf, Bruchwald.
+- **Deckenmoor** (`blanket_bog`, Klimazone): Torfdecke über ganzen Hügeln kühler, nasser Küstenländer mit Torfrinnen, Heidemoor und Wollgrasmeer.
+- **Wasser bleibt dicht** (D-G3) ohne Nachbarabfragen: Der Boden ist entlang der Höhenlinien einer glatten Höhe gestuft. Jedes Becken liegt auf seiner Stufe hinter
+  einem Rücken, der höher ist als sein Wasser; die nächste Stufe beginnt darüber. Die Hydrologie liefert dafür die glatte Höhe und den Abstand zum Moorrand
+  (`Sample::ground`, `Sample::wetInside`).
+- Die Moore des Feuchtgebiets sind seine Mikrobiome (`share` 0, der Code wählt sie). Tiere, Moorwasser und Kleinstellen des Feuchtgebiets gelten dort weiter.
+- **Pflanzen**: Moorkiefer, Moorbirke, Moosbeere, Sonnentau, Moorlilie, Rosmarinheide, Fieberklee, Seggenhorst, Mooreiche. **20 eigene Kleinstellen**, u. a. alter
+  Torfstich, Quellmoorkuppe, Schwarzer Bruchtümpel, Torfinsel. Es dürfen jetzt mehr als 254 Kleinstellen-Arten sein.
+- **Drei Landschaftsräume**: Hochmoorland, Strangmoorland, Palsaland. Ihre Klimafenster sind so gewählt, dass sich um den Start keine Landschaft verschiebt.
+- Außerhalb der Moore ist die Welt um den Start (ohne Kleinstellen) unverändert, ebenso die Welt ohne Planetenkarte. Nächstes Hochmoor: 7,8 km westlich vom Start.
+  Szene `scenes/bogs.json`, Fundorte mit `docs/history/worldgen/tools/bogsites.cpp`.
+- Offen: Einsinken im Moor (player), Irrlichter (Fantasy, später mit dem Nutzer), Torfstecher-Spuren.

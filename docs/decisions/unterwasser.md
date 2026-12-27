@@ -212,6 +212,7 @@ Nicht bei underwater: Packeis und Eisschollen an der Oberfläche (Meereis im Wet
 Eisalgen an der Unterseite des Eises (rendering, D-R23 „Eis von unten“) – Wunsch im Status-Issue.
 
 ## D-U13 – Treibeis: Eisschollen und treibende Eisberge
+*(Die festen Schollen sind seit D-W47 durch Eisbrocken `uw_bergy_bits` ersetzt, flaches Eis kommt aus dem Meereis des Wetters.)*
 Wunsch des Nutzers (23.12.): Eisberge und Schollen auf dem Eismeer. Feste Modelle auf der Wasseroberfläche (`onWater`,
 y = 0 ist die Oberfläche): **Eisschollen** (`uw_ice_floes`: ein Feld aus 3–7 eckigen, flachen Schollen, 0,2–0,4 m dick,
 verschneit, manchmal mit Presseisrücken) in der Ebene `large` (sichtbar bis Ebene 5), in großen Feldern (`cluster` 120 m,
@@ -383,3 +384,41 @@ im Felsgrund (`riff`), und alle 15 Plätze für Meeres-Charaktere waren belegt (
   Juwelanemonen, Felsblöcke.
 - Ein Stängel ist ein Voxel dünn: In gröberen Ebenen verschwinden einzelne Stängel, erst die Bündel bleiben sichtbar.
 Testszene `scenes/kelp.json` (≈ 17 km O / 4,4 km S des Starts, Grund 12–17 m); die Orte in `scenes/sea.json` behalten ihre Charaktere.
+
+## D-U23 – Brackwasser vor Flussmündungen
+Idee aus der Übergabe vom 26.12., vom Nutzer gewählt. Flüsse endeten bisher einfach im Meer; ihr Wasser zählt ab dem Meeresspiegel
+als Meer (`waterKind` 0), der Grund davor war Fels-, Sand- oder Mischgrund wie überall.
+- **Mündungen aus der Hydrologie** (kleine Schnittstelle in `Hydrology`, Bereich worldgen): Wo eine Flusskette in einer Meereszelle
+  endet (nicht in einem großen See, D-G25), merkt sich die Kachel die Mündung (Punkt, Fließrichtung, halbe Flussbreite), nur im Kern
+  der Kachel, damit jede einmal vorkommt. `Hydrology::mouthsNear` liefert sie wie `fallsNear`; sonst ändert sich an der Hydrologie nichts.
+- **Fahne** (`WorldGenerator::estuaryAt`, `underwater.json` → `sea.estuaries`): Stärke 0..1 um jede Mündung, Reichweite 150 m + 60 m je
+  Meter halber Flussbreite (höchstens 1,5 km), in Fließrichtung 1,8-mal so weit hinaus wie quer dazu, zum Land hin halb so weit. Bäche
+  unter 6 m Breite machen kein Brackwasser. Nur bis 22 m Grundtiefe (weicher Rand 5 m); der Rand ist mit Rauschen ausgefranst.
+  `estuaryAt` nennt auf Wunsch die Breite des Flusses, aus dem die Fahne kommt (für Klang oder Licht später).
+- **Charakter `brackwasser`** (18. Meeres-Charakter, `weight 0`, nur in der Fahne, nach den blauen Löchern vor allen anderen; steile
+  Hänge bleiben Fels): Schlick, den der Fluss bringt, dunkler Sand, Flecken aus Muschelschill und nassem Schlamm, flache Rippeln.
+  Muschelbänke, Seegras, Blasentang, Laichkraut, Flussmuscheln, Treibholz, selten ein versunkener Kahn. Eigenes Wasser `brackish`
+  (trüb, bräunlich-grün, zwischen Fluss und Meer).
+- Mündungen liegen auf dem 8-m-Raster der Hydrologie vor der Küstenformung (D-G34); an Steilküsten liegt der Punkt deshalb manchmal
+  an Land über der Klippe, die Fahne reicht trotzdem ins Wasser davor.
+- **Große Ströme** (D-G47, worldgen, parallel entstanden): Vor ihren Mündungen setzt `muddyAt` der Strom-Karte den Charakter `muendung`;
+  das hat Vorrang. Das Brackwasser hier gilt für die übrigen Flüsse der feinen Hydrologie.
+- **Kosten**: Die Mündungen im Umkreis einer 256-m-Zelle hält jeder Thread fest (Schlüssel: Zelle und eine Nummer je Laden der
+  Assets); `seaCharacter` kostet so 0,41 statt 0,31 µs (`estuarytime.cpp`, 46 000 Meeresspalten), ohne den Zwischenspeicher waren es
+  3 µs. Die Suche reicht 1,5 km × 1,8 über die Zelle hinaus und kann am Rand der geladenen Welt Hydrologie-Kacheln anstoßen.
+- Bitgleich mit `estuaries.enabled: false` (Chunk-Prüfsumme `uwhash.cpp`, altes und neues Binary).
+Werkzeug `mouthfind.cpp x z sizeKm stepM` (Mündungen mit Flussbreite, Karte der Fahne). Testszene `scenes/estuary.json` (11 m breiter
+Fluss ≈ 27 km O / 12 km N des Starts). Mangroven in warmen Mündungen später zusammen mit worldgen.
+
+## D-U24 – Kaltwasserkorallen an Canyonwänden
+Offener Punkt aus D-U14. Steiler Meeresgrund nahm bisher immer den Felscharakter mit `onSteep` (meist `hang`): die Wände der Canyons
+waren nackter dunkler Fels. Jetzt nimmt steiler Grund im Tiefen- und Temperaturfenster der Kaltwasserkorallen (220–1100 m) fleckweise den
+Charakter `kaltkorallen` (`underwater.json` → `sea.coralWalls`: `share` 0,55, Flecken von 300 m; dünnt am Rand des Fensters aus).
+Im Hang sind die steilen Stellen vor allem Canyonwände und Rinnen; die Form des Grundes ändert sich nicht (beim Formen fragt `shapeSea`
+ohne Steilheit).
+- Wirkung (Werkzeug `wallfind.cpp`, Canyon der Szene `deep.json`): 302 von 557 steilen Stellen tragen Korallen; an einer Wand in 1000 m
+  Tiefe ist dunkler Fels von 40 000 auf 12 000 Voxel zurückgegangen, Korallenschutt von 82 000 auf 116 000.
+- **Offen**: lebende Korallen direkt an der Wand. Die Flora wählt nach der Steilheit des groben Geländes der Hydrologie (`Composed::gradient`),
+  das die Canyons nicht kennt; ein Flora-Eintrag mit Mindeststeilheit wirkte deshalb kaum (+1 600 Korallenvoxel) und ist wieder entfernt.
+  Dafür bräuchte die Flora-Wahl die echte Steilheit des fertigen Grundes (`WorldGenerator.cpp`, gemeinsame Datei).
+- In 1000 m Tiefe sind die Bilder fast schwarz (D-U11); Aufnahmen `canyonwand`, `canyonwand_weit` in `scenes/deep.json` nur mit Laterne.

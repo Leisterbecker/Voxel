@@ -115,7 +115,8 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     uint flags = uint(mat.params.y);
     o.solid = 1.0;
     if ((flags & MAT_LIQUID) != 0u && (flags & MAT_EMISSIVE) == 0u) { // only frozen water is shaded here (D-W25)
-        vec4 ice = iceLook(h.normal.y != 0 ? worldMeters.xz : vec2(worldMeters.x + worldMeters.z, worldMeters.y), waterIce(worldMeters.y, flags), footprint);
+        vec4 ice = seaWater(worldMeters.y, flags) ? seaIceLook(footprint)
+                                                  : iceLook(h.normal.y != 0 ? worldMeters.xz : vec2(worldMeters.x + worldMeters.z, worldMeters.y), waterIce(worldMeters.y, flags), footprint);
         o.albedo = ice.rgb;
         o.solid = ice.a;
         flags &= ~MAT_LIQUID; // it gets wet and carries snow like the ground
@@ -399,7 +400,7 @@ void main() {
         bool window = false;
         float surfaceShare = 1.0; // of the light that crosses the surface
         float ice = 0.0, iceDepth = 50.0;
-        bool underIce = false;
+        bool underIce = false, sea = seaWater(waterM.y, opticalFlags(h.mat));
         vec3 mirrored = vec3(0.0);
         WaterFace face = WaterFace(n, 0.0, 0.0);
         if (fromBelow) {
@@ -407,7 +408,9 @@ void main() {
             // it the surface mirrors the water and its bottom. composite.comp adds the water in front.
             n = waterWaveNormal(waterPlane(surf.xz));
             uint m = voxelAt(0, ivec3(floor(surf.xyz - vec3(0.0, 0.5, 0.0))));
-            ice = waterIce(waterM.y, (opticalFlags(m) & MAT_LIQUID) != 0u ? opticalFlags(m) : uint(U.bubbleInfo.y));
+            uint flags = (opticalFlags(m) & MAT_LIQUID) != 0u ? opticalFlags(m) : uint(U.bubbleInfo.y);
+            sea = seaWater(waterM.y, flags);
+            ice = waterIce(waterM.y, flags);
         } else {
             // From above: reflection of the sky plus the bottom seen through the surface.
             // Rain rings (D-W11): only the reflection and the glint see the disturbed surface.
@@ -415,9 +418,13 @@ void main() {
             n = fallChurnNormal(surf.xyz, n); // stirred up below waterfalls (D-R10)
             from = surf.xyz + rd * 0.01;
         }
+        if (sea) { // D-W45
+            readSea(surf.xyz);
+            ice = gSea.ice;
+        }
         // Seen out of a cave: a pool in it lies in the dark, the lake in front of its mouth does not. From below: thin ice
         // starts in the shallows, so the depth tells whether it is closed (D-R23).
-        bool thin = ice > 0.0 && ice < 0.85 * A.frostRange.z;
+        bool thin = ice > 0.0 && ice < 0.85 * A.frostRange.z && !sea;
         if (fromBelow ? thin : U.water.z < 0.5) {
             // Second round, for water in a cave: what its surface mirrors (D-H14). A loop, each inlined traceRay costs compile time.
             for (int i = 0; i < 2; ++i) {
@@ -439,14 +446,14 @@ void main() {
         if (!fromBelow) {
             face.n = n;
             // Wind on open water (D-W40): not in caves, on the steps of a cascade or where ice begins to form.
-            if (h.normal.y > 0 && gWaterDay != 0.0 && !withinChasm() && waterIce(waterM.y, opticalFlags(h.mat)) <= 0.0) {
+            if (h.normal.y > 0 && gWaterDay != 0.0 && !withinChasm() && (sea || waterIce(waterM.y, opticalFlags(h.mat)) <= 0.0)) {
                 face = waterFace(surf.xyz, rd, n, h.t * U.camPos.w * 2.0 * U.camForward.w / float(size.y));
                 n = face.n;
                 dir = normalize(rd - 0.25 * vec3(n.x, 0.0, n.z)); // the bottom wobbles with the waves
             }
         }
         if (!fromBelow && withinChasm()) gWaterDay = chasmDay((surf.xyz - U.camPos.xyz) * U.camPos.w); // D-H11
-        if (fromBelow && ice > 0.0 && iceClosed(waterM, ice, iceDepth)) {
+        if (fromBelow && ice > 0.0 && (sea ? gSea.closed : iceClosed(waterM, ice, iceDepth))) {
             // Under ice there are no waves; its underside is only a little uneven.
             vec2 q = waterM.xz * 1.7;
             vec2 bump = vec2(valueNoise2(q + 11.0), valueNoise2(q + 83.0)) - 0.5;
@@ -481,8 +488,8 @@ void main() {
         if (!fromBelow) {
             float fresnel = waterFresnel(rd, face);
             // Ice (D-W25): the sheet is lit like the ground; what lies below shows through by its color only.
-            ice = h.normal.y >= 0 ? waterIce(waterM.y, opticalFlags(h.mat)) : 0.0; // sides: steps of a cascade
-            if (ice > 0.0 && iceClosed(waterM, ice, target.hit ? -target.t * rd.y * U.camPos.w : 50.0)) {
+            if (!sea) ice = h.normal.y >= 0 ? waterIce(waterM.y, opticalFlags(h.mat)) : 0.0; // sides: steps of a cascade
+            if (ice > 0.0 && (sea ? gSea.closed : iceClosed(waterM, ice, target.hit ? -target.t * rd.y * U.camPos.w : 50.0))) {
                 iceBelow = vec3(0.03, 0.08, 0.1);
                 if (solid) {
                     vec3 p = from + rd * target.t;
@@ -513,13 +520,19 @@ void main() {
                     over = mix(over, waterFoamLight(sunHere), face.foam);
                     through *= 1.0 - face.foam;
                 }
+                if (sea && ice > 0.0) { // D-W45: the foot of the floes shines through the water beside them, slush between young ice is dull
+                    bool young = ice < U.seaIce.w;
+                    float foot = seaDull(fresnel);
+                    over = mix(over, (young ? vec3(0.14, 0.2, 0.24) : vec3(0.2, 0.46, 0.5)) * (0.7 * skyAmbient() + 0.6 * U.sunColor.rgb * U.sunDir.w * max(U.sunDir.y, 0.05) * cloudShadow(waterM)), foot);
+                    through *= 1.0 - foot;
+                }
             }
         }
         if (underIce) {
             bool sunMap = A.volume.x > 0.5 && (features & FEATURE_SHADOWS) != 0u;
             vec3 day = U.sunColor.rgb * U.sunDir.w * max(U.sunDir.y, 0.0) * cloudShadow(waterM) * (sunMap ? sunShadowMapVisibility(waterM + vec3(0.0, 0.1, 0.0)) : 1.0) +
                        waterDaySky();
-            vec4 sheet = iceFromBelow(waterM, ice, h.t * U.camPos.w * 2.0 * U.camForward.w / float(size.y), day * U.water.z,
+            vec4 sheet = iceFromBelow(waterM, ice, sea, h.t * U.camPos.w * 2.0 * U.camForward.w / float(size.y), day * U.water.z,
                                       waterFog(vec3(0.0), 0.0, vec3(rd.x, -abs(rd.y), rd.z), 200.0));
             over = min(over, day * mix(40.0, 0.6, smoothstep(0.02, 0.15, ice + snowDepthAt(waterM)))); // the ice scatters the sun's disc
             over = mix(over, sheet.rgb, sheet.a);

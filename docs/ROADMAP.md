@@ -35,6 +35,9 @@
 - [x] Bookmarks (`scenes/bookmarks.json`, Konsole `bm`, auf der Karte)
 - [x] Karteneinstellungen speichern (Ebene, Schnitt, Overlays, Minimap, Zoom, Suchziel) in `user/settings.json` (D-T8)
 - [x] Offene Fenster (F1, F5, F6) und Konsolenverlauf (100 Befehle) speichern (D-T8)
+- [x] Streaming beim schnellen Fliegen: Chunk-Warteliste je Ebene statt unbegrenzter Jobs, lange Nebenjobs begrenzt,
+      Trace im Hintergrund schreiben (D-T11)
+- [ ] Hydrologie-Kacheln in Flugrichtung vorab bauen (Worldgen), damit Worker nicht auf eine Kachel warten
 
 ## Nächste Schritte (Vorschlag, Reihenfolge offen)
 
@@ -118,6 +121,7 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       Nachthimmel: Milchstraße, Mondphasen nach dem Kalender, Sternschnuppen (D-W41).
       Sandstürme in trockenen Gegenden: Staubwand, Sturm, gelber Himmel danach (D-W42).
       Wirbelstürme bei schweren Gewittern, Wasserhosen über Meer und Seen (D-W43).
+      Meereis: Zufrieren, Pfannkucheneis, Schollen im Frühjahr, begehbar (D-W45), in natürlichen Formen und Größen (D-W46), Eisbrocken statt fester Schollen (D-W47).
 - [ ] **Echtes Überleben** (Plan `docs/ideas/ueberleben.md`): Wetter am Körper wird gemessen (D-W44); Lebenspunkte, Feuer, Kleidung, Hunger und Durst fehlen.
 - [x] Laub und Laubfarben nach der Phänologie je Höhe statt einer Jahresphase (D-R13, nach D-W17).
 - [x] Gras nach der Phänologie: Frühjahrsgrün mit dem Austrieb, braun in Winterruhe und Trockenheit (D-R14).
@@ -151,7 +155,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
 - [ ] Seltene Bauwerke als Würze: verlassenes Haus, Köhlerplatz, Wegkreuz, Hochsitz
 - [ ] Mehr Biome (Wüste, Vulkan, Pilzwald)
 - [ ] Größere Bauwerke (Burgen, Brücken), Innenräume, Dorfvarianten nach Biom
-- [ ] Erzadern, Untergrundseen, unterirdische Flüsse
+- [x] Erzadern (D-H15, D-H25), Untergrundseen, unterirdische Flüsse (D-H14)
 - [ ] Strukturen in MagicaVoxel modellieren (`assets/models/`)
 
 ### Persistenz
@@ -267,14 +271,14 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [ ] Catena
   - [ ] Mikrobiome mit Seltenheit und Größe
   - [x] Bestände: Mosaik mit vorherrschenden Arten, Urwald als Mikrobiom, uralte Bäume (D-G31)
-  - [ ] Gewässer: Seen aller Größen, Moore/Auen, Gewässerstil je Raum
+  - [x] Gewässer: Seen aller Größen, Moore/Auen, Gewässerstil je Raum
     - [x] Regionale Wasserkarte: große Seen ohne Kachelkanten, Durchbruch/Verlandung großer Becken, Seeabfluss (D-G25)
     - [x] Gewässerstil je Landschaftsraum: Seenplatte, Moor- und Bruchland, Karst-Hochfläche (D-G26)
     - [x] Auen mit Altarmen, Auwald und Auenwiesen (D-G28)
     - [x] Trogtalseen und Karseen im Hochgebirge (D-G27)
     - [x] Verlandungszonen mit Schilfgürtel, Moore als Landschaft (D-G28)
     - [x] Verzweigte Täler statt gerader Diagonalrinnen an Hängen (D-G30)
-    - [ ] Große Ströme aus der regionalen Abflusskarte
+    - [x] Große Ströme aus dem Flussnetz der Planetenkarte (D-G47)
   - [ ] Naturmonumente und Ruinen je Biom/Raum
     - [x] Ruinen: Burgen, Kapellen, Mühlen, Wüstungen, Gräber, Menhire, Stollen, Hirtenhütten, Lager, Wegzeichen (D-G35)
     - [x] Orte eingebettet: Böschungen, Bewuchs bis an die Mauer, Schutt, Zuwege, Wüstungen an einer Gasse (D-G36)
@@ -287,7 +291,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Schelf, Steilküsten, Dünen, Watt, Schären, Strand je Gestein (D-G34)
     - [x] Neue Planetenkarte: mehr Land, Binnengebirge mit Vorland, Archipele, Karibik, Fjorde, hohe Klippen, neues Klima (D-G38, Wunsch des Nutzers)
     - [x] Portalschreine an Land: Verteilung, Urpaar, Partner, Kette der Steine, sechs Bauarten nach Klima (D-G39)
-    - [ ] Große Ströme, Flussdeltas und Trichtermündungen
+    - [x] Große Ströme, Flussdeltas und Trichtermündungen (D-G47)
     - [x] Start an der Küste: 13 km bis zum Meer (seit D-G38), Mittelgebirge und Seen in der Nähe (D-G29)
 - [ ] Klimabiome mit eigener Vegetation (Wunsch des Nutzers)
   - [x] Krummholz, Tundra, Firn (D-G22)
@@ -301,7 +305,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Kleinstellen: 166 Arten kleiner Flecken für alle Biome (D-G44)
     - [x] Norden und Hochgebirge: Talgletscher, Almen, Bergwald, Nordische Taiga, Frostmuster, eigene Kleinstellen (D-G45)
     - [x] Feuchte Subtropen (Lorbeerwald, Hochgrasland, Zypressensumpf) und Küstenregenwald mit eigenen Kleinstellen (D-G46)
-    - [ ] Ströme, Deltas, Mangroven, Salzwiesen, Moore, Auen, Ufer
+    - [x] Ströme, Deltas, Mangroven, Salzwiesen, Weichholzauen, Galeriewälder mit eigenen Kleinstellen (D-G47)
+    - [x] Moortypen: Hochmoor, Niedermoor, Erlenbruch, Strangmoor, Palsamoor, Deckenmoor, Quellmoorkuppen (D-G48)
     - [ ] Badlands, Mesa, Kältewüste, Vulkanland
     - [ ] Hanglagen (Catena) und seltene Mikrobiome für alle Biome
 - [ ] B Flussnetz über den Planeten, Fernfeld (Rendering)
@@ -471,7 +476,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Schwefel, Asche, Obsidian, Frostbasalt und Gips ausgebaut: 25 neue Kammern, sieben neue Formen (D-H22, Wunsch des Nutzers)
 - [x] Unterwasserhöhlen: hinter blauen Löchern und Karstlöchern, in Klippen, unter dem Meeresgrund; 13 eigene Biome, Luftglocken, versunkener Schrein (D-H23, Wunsch des Nutzers)
 - [x] Schmugglerhöhle an Meeresgrotten: Steg, Boot, Waren, verborgener Gang mit Leiter zu einem Ausgang zwischen Felsen an Land (D-H24, Wunsch des Nutzers)
-- [ ] Erze und abbaubare Vorkommen mit eigenen Formen (`docs/ideas/erze.md`, im Gespräch)
+- [x] Erze I: gemeinsames System mit eigener 3D-Form je Sorte; Kohle, Kupfer, Zinn in Höhlen und an Felswänden (D-H25, Wunsch des Nutzers)
+- [ ] Erze II: Eisen, Blei, Schwefel, danach die höheren Stufen (`docs/ideas/erze.md`)
 - [ ] Orte und Bauwerke unter der Erde: Orte, weitere Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)
@@ -487,8 +493,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Barriereriffe und Atolle (D-U16), blaue Löcher (D-U18), Kleinrelief gegen Voxelstufen auf Lagunenböden (D-U19)
 - [x] Blaue Löcher an Karstküsten der gemäßigten Zone (Gesteinskarte von worldgen, D-U20)
 - [x] Schuttfächer an Canyonmündungen (D-U21)
-- [ ] Kaltwasserkorallen bevorzugt an Canyonwänden
+- [x] Kaltwasserkorallen bevorzugt an Canyonwänden (D-U24; lebende Korallen direkt an der Wand offen)
 - [x] Tangwälder als eigener Charakter, Flora-Masken auf 64 Bit (D-U22)
-- [ ] Ideen: Mangroven an warmen Küsten (mit worldgen), Brackwasser in Flussmündungen
+- [x] Brackwasser vor kleineren Flussmündungen (D-U23; große Ströme: D-G47)
+- [ ] Ideen: Fische und Jungtiere zwischen den Mangrovenwurzeln (Mangroven: D-G47)
 - [ ] Andere Bereiche: Höhlen unter den blauen Löchern (caves), Licht im Schacht und Brandung an Riffkanten (rendering), Sandinseln
-      auf Atollen (worldgen), Tiefseetiere und Rifffische (creatures), Packeis (weather)
+      auf Atollen (worldgen), Tiefseetiere und Rifffische (creatures), Packeis (weather, D-W45)

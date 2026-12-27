@@ -103,6 +103,7 @@ void WeatherSim::load(const nlohmann::json& j, const std::vector<WeatherPreset>&
         settleHours_ = std::max(g.value("settleHours", settleHours_), 1.0f);
         meltDepthRate_ = g.value("meltDepthRate", meltDepthRate_);
     }
+    if (j.contains("seaIce")) seaParams_.load(j.at("seaIce"));
     if (j.contains("ice")) {
         const auto& i = j.at("ice");
         iceGrowth_ = i.value("growth", iceGrowth_);
@@ -459,10 +460,40 @@ void WeatherSim::stepFrost(double t, float dt, const AtmosphereState& a) {
     }
 }
 
+SeaIceState WeatherSim::seaSeason(const LocalClimate& c, double t) const {
+    return SeaIceState::season(seaParams_, c.meanTemp + lapse_ * c.elevation, c.seasonAmp, seasonPhase(t));
+}
+
+void WeatherSim::setSeaAround(dvec2 at, const std::array<LocalClimate, 4>& around, float distance) {
+    seaAt_ = at;
+    seaAround_ = around;
+    seaDistance_ = distance;
+}
+
+// The ice around the observer: its state here (with the weather), its change across the map from the seasons there.
+void WeatherSim::updateSeaField(double t) {
+    SeaIceField& f = frost_.sea;
+    f.ref = seaAt_;
+    f.carry = seaParams_.carry;
+    f.floeSize = seaParams_.floeSize;
+    f.levelAcross = f.openAcross = vec2(0.0f);
+    if (seaDistance_ <= 0.0f) return;
+    float level[4], open[4];
+    for (int i = 0; i < 4; ++i) {
+        const SeaIceState s = seaSeason(seaAround_[i], t);
+        level[i] = s.level(seaParams_);
+        open[i] = s.open;
+    }
+    const float k = 0.5f / seaDistance_;
+    f.levelAcross = k * vec2(level[1] - level[0], level[3] - level[2]);
+    f.openAcross = k * vec2(open[1] - open[0], open[3] - open[2]);
+}
+
 void WeatherSim::stepGround(double t, double dtHours, float groundAltitude) {
     const AtmosphereState a = atObserver(air(t, frontShiftHours(observer_)));
     const float dt = static_cast<float>(dtHours);
     stepFrost(t, dt, a);
+    sea_.step(seaParams_, a.temperature + lapse_ * climate_.elevation, a.windSpeed, seaDays(dtHours));
     const float temp = a.temperature - lapse_ * groundAltitude;
     // Snow falls and stays below freezing, melts above it (faster in rain); melt water wets the ground.
     // Snow depth (m, D-W10): falls with the snow intensity, settles slowly, melts above 0 °C (faster in rain).
@@ -501,10 +532,15 @@ void WeatherSim::advance(double t, float groundAltitude) {
         frost_.fill(0.0f, 0.0f, 0.0f);
         for (int i = 0; i < FrostProfile::SIZE; ++i)
             water_[i] = std::max(tAvg_ - lapse_ * (frost_.base + frost_.step * static_cast<float>(i)), 0.0f);
+        sea_ = seaSeason(climate_, std::max(t - spin, 0.0));
         for (double s = std::max(t - spin, 0.0); s < t; s += 0.25) stepGround(s, std::min(0.25, t - s), groundAltitude);
+        updateSeaField(t);
     } else if (t > time_) {
         for (double s = time_; s < t; s += 0.25) stepGround(s, std::min(0.25, t - s), groundAltitude);
+        if (std::floor(t) != std::floor(time_)) updateSeaField(t);
     }
+    frost_.sea.level = sea_.level(seaParams_);
+    frost_.sea.open = sea_.open;
     time_ = t;
     groundAltitude_ = groundAltitude;
     state_ = air(t, frontShiftHours(observer_));
@@ -515,6 +551,8 @@ void WeatherSim::advance(double t, float groundAltitude) {
     state_.ice = frost_.at(frost_.ice, groundAltitude);
     state_.frost = frost_.at(frost_.frost, groundAltitude);
     state_.icicles = frost_.at(frost_.icicles, groundAltitude);
+    state_.seaIce = sea_.ice;
+    state_.seaIceOpen = sea_.open;
     // Freezing level of the last days: above it the ground keeps snow (mountains white while the valley is green).
     state_.snowLine = tAvg_ > 0.0f ? tAvg_ / std::max(lapse_, 1e-4f) : -1000.0f;
     state_.snowLineCover = highSnow_;

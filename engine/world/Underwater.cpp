@@ -6,6 +6,7 @@
 //   - lake characters (D-U3): clear, sandy, forest and bog lakes with their own bed bands and patches;
 //   - aquatic flora (D-U4): vegetation candidates that fall into water draw from underwater.json "flora".
 // All functions are pure (noise and hashes of the position), like the rest of the generator.
+#include <atomic>
 #include "world/WorldGenerator.hpp"
 
 #include "core/Hash.hpp"
@@ -268,6 +269,12 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
             if (j.contains("rise")) sm.summitRise = vec2(j["rise"][0].get<float>(), j["rise"][1].get<float>());
             if (j.contains("depth")) sm.summitDepth = vec2(j["depth"][0].get<float>(), j["depth"][1].get<float>()) * toVox;
         }
+        if (l.contains("riverMouth")) { // D-G47
+            const std::string n = l["riverMouth"].get<std::string>();
+            for (size_t i = 0; i < d.sea.size(); ++i)
+                if (d.sea[i].name == n) d.riverMouth = static_cast<int>(i);
+            if (d.riverMouth < 0) throw std::runtime_error("underwater.json: sea.riverMouth: unknown sea character '" + n + "'");
+        }
         if (l.contains("reefs")) { // D-U16, lengths in m
             const auto& j = l["reefs"];
             auto& rf = d.reefs;
@@ -312,13 +319,44 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
                 rf.atollBack = a.value("back", rf.atollBack);
             }
         }
-        if (d.sea.size() > UnderwaterDef::MAX_SEA) throw std::runtime_error("underwater.json: at most 47 sea characters"); // bits 16..62
+        if (d.sea.size() > UnderwaterDef::MAX_SEA) throw std::runtime_error("underwater.json: at most 46 sea characters"); // bits 16..61
+        if (l.contains("coralWalls")) { // D-U24
+            const auto& j = l["coralWalls"];
+            const std::string n = j.at("character").get<std::string>();
+            for (size_t i = 0; i < d.sea.size(); ++i)
+                if (d.sea[i].name == n) d.coralWalls.character = static_cast<int>(i);
+            if (d.coralWalls.character < 0) throw std::runtime_error("underwater.json: sea.coralWalls.character: unknown sea character '" + n + "'");
+            d.coralWalls.share = j.value("share", 0.5f);
+            d.coralWalls.scale = j.value("scale", 400.0f) * toVox;
+        }
+        if (l.contains("estuaries")) { // D-U23, lengths in m
+            const auto& j = l["estuaries"];
+            auto& e = d.estuary;
+            e.enabled = j.value("enabled", true);
+            static std::atomic<u64> epochs{0};
+            e.epoch = ++epochs;
+            const std::string n = j.at("character").get<std::string>();
+            for (size_t i = 0; i < d.sea.size(); ++i)
+                if (d.sea[i].name == n) e.character = static_cast<int>(i);
+            if (e.character < 0) throw std::runtime_error("underwater.json: sea.estuaries.character: unknown sea character '" + n + "'");
+            e.reach = j.value("reach", 300.0f) * toVox;
+            e.perWidth = j.value("perWidth", e.perWidth);
+            e.maxReach = j.value("maxReach", 2500.0f) * toVox;
+            e.stretch = j.value("stretch", e.stretch);
+            e.back = j.value("back", e.back);
+            e.minHalfWidth = j.value("minHalfWidth", 3.0f) * toVox;
+            e.maxDepth = j.value("maxDepth", 25.0f) * toVox;
+            e.depthFade = j.value("depthFade", 5.0f) * toVox;
+            e.edge = j.value("edge", e.edge);
+            e.edgeScale = j.value("edgeScale", 60.0f) * toVox;
+        }
         if (!d.sea.empty() && !d.sea[0].onSteep) d.sea[0].onSteep = true; // the first one is the rocky default
     }
     if (uw.contains("rivers")) {
         readCharacter(uw["rivers"], d.river, 0x21AE5);
         d.riverDepthJitter = uw["rivers"].value("depthJitter", 0.3f) * toVox;
     }
+    if (uw.contains("greatRivers")) readCharacter(uw["greatRivers"], d.greatRiver, 0x21AE6);
     // --- Flora (D-U4).
     auto layerIndex = [&](const std::string& name) {
         for (size_t i = 0; i < layers_.size(); ++i)
@@ -362,6 +400,7 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         for (const auto& w : f.at("in")) {
             const std::string n = w.get<std::string>();
             if (n == "river") fl.where |= UnderwaterDef::RIVER;
+            else if (n == "greatRiver") fl.where |= UnderwaterDef::GREAT_RIVER;
             else if (n == "sea") fl.where |= ((1ull << d.sea.size()) - 1ull) << UnderwaterDef::SEA_SHIFT;
             else if (n == "lake") fl.where |= (1ull << d.characters.size()) - 1ull;
             else {
@@ -428,12 +467,57 @@ float WorldGenerator::ridgeAt(double x, double z) const {
     return smooth01(-0.15f, -0.45f, conv) * (1.0f - smooth01(uw_.ridgeKm * 0.5f, uw_.ridgeKm, dist));
 }
 
+float WorldGenerator::estuaryAt(double x, double z, float* riverHalfWidth) const {
+    const UnderwaterDef::Estuary& e = uw_.estuary;
+    if (!e.enabled || !hydro_->enabled()) return 0.0f;
+    // Mouths within reach of a 256 m cell, kept per thread: neighbouring columns ask about the same cell.
+    const double r = e.maxReach * std::max(e.stretch, 1.0f), cell = 2560.0;
+    const i64 cx = static_cast<i64>(std::floor(x / cell)), cz = static_cast<i64>(std::floor(z / cell));
+    thread_local std::vector<Hydrology::Mouth> mouths;
+    thread_local i64 lastX = INT64_MIN, lastZ = INT64_MIN;
+    thread_local u64 lastEpoch = 0;
+    if (cx != lastX || cz != lastZ || lastEpoch != e.epoch) {
+        mouths.clear();
+        hydro_->mouthsNear(cx * cell - r, cz * cell - r, (cx + 1) * cell + r, (cz + 1) * cell + r, mouths);
+        std::erase_if(mouths, [&](const Hydrology::Mouth& m) { return m.halfWidth < e.minHalfWidth; });
+        lastX = cx, lastZ = cz, lastEpoch = e.epoch;
+    }
+    float best = 0.0f;
+    for (const Hydrology::Mouth& m : mouths) {
+        const vec2 d(static_cast<float>(x - m.p.x), static_cast<float>(z - m.p.y));
+        const float along = glm::dot(d, m.dir), across = m.dir.x * d.y - m.dir.y * d.x;
+        const float a = along / (along > 0.0f ? e.stretch : e.back);
+        const float reach = std::min(e.reach + e.perWidth * m.halfWidth, e.maxReach);
+        const float v = 1.0f - std::sqrt(a * a + across * across) / reach;
+        if (v > best) {
+            best = v;
+            if (riverHalfWidth) *riverHalfWidth = m.halfWidth;
+        }
+    }
+    return best;
+}
+
 int WorldGenerator::seaCharacter(double x, double z, float slope, float depth, float* inside) const {
     const UnderwaterDef& d = uw_;
     if (d.sea.empty()) return -1;
     if (inside) *inside = 1.0f;
     if (!tlShapingSea && d.blueHoles.enabled) // inside the shaft of a blue hole (D-U18)
         if (const int h = blueHoleCharacter(x, z); h >= 0) return h;
+    if (greatRivers_ && uw_.riverMouth >= 0 && depth < 40.0f / voxelSize_ && greatRivers_->muddyAt(planetPosition(x, z))) { // D-G47
+        if (inside) *inside = 1.0f;
+        return uw_.riverMouth;
+    }
+    if (d.estuary.enabled && depth < d.estuary.maxDepth + d.estuary.depthFade && slope <= d.seaSteep) { // river mouths (D-U23)
+        const UnderwaterDef::Estuary& e = d.estuary;
+        const float s = estuaryAt(x, z) * (1.0f - smooth01(e.maxDepth - e.depthFade, e.maxDepth + e.depthFade, depth));
+        if (s > 0.0f) {
+            const float v = s + e.edge * vnoise(x, z, e.edgeScale, 0xE57A);
+            if (v > 0.5f) {
+                if (inside) *inside = smooth01(0.5f, 0.6f, v);
+                return e.character;
+            }
+        }
+    }
     // Weights by water temperature (D-U7): cool characters fade out towards the tropics, warm ones in. Characters
     // outside their window get weight 0 and take no share of the noise range.
     const float t = seaTemperature(x, z);
@@ -456,6 +540,10 @@ int WorldGenerator::seaCharacter(double x, double z, float slope, float depth, f
         float bw = 0.0f;
         for (size_t i = 0; i < d.sea.size(); ++i)
             if (d.sea[i].onSteep && w[i] > bw) bw = w[i], best = static_cast<int>(i);
+        if (const int cw = d.coralWalls.character; cw >= 0 && last >= 0 && w[cw] > 0.0f) { // corals on canyon walls (D-U24)
+            const float n = 0.5f + 0.5f * vnoise(x, z, d.coralWalls.scale, 0xC0A1);
+            if (n < d.coralWalls.share * std::min(1.0f, 2.0f * w[cw] / d.sea[cw].weight)) return cw;
+        }
         return best;
     }
     const bool summit = d.seamounts.summitCharacter >= 0 && depth > d.seamounts.summitDepth.x && depth < d.seamounts.summitDepth.y;
@@ -747,6 +835,7 @@ UnderwaterDef::ReefSite WorldGenerator::reefSite(double x, double z, float depth
     UnderwaterDef::ReefSite out;
     const UnderwaterDef::Reefs& rf = uw_.reefs;
     if (!planet_ || depth <= uw_.keepTop) return out;
+    if (greatRivers_ && greatRivers_->muddyAt(planetPosition(x, z))) return out; // no corals in muddy water (D-G47)
     // Seamount summits (D-U17): the upper part of a seamount takes its own character (cold-water reefs on rock).
     const UnderwaterDef::Seamounts& sm0 = uw_.seamounts;
     if (sm0.enabled && sm0.summitCharacter >= 0 && depth > sm0.summitDepth.x && depth < sm0.summitDepth.y) {
@@ -871,7 +960,8 @@ void WorldGenerator::bedMaterials(u8 waterKind, float depth, float slope, float 
                                   MaterialId fallback, MaterialId& top, MaterialId& sub) const {
     const UnderwaterDef& d = uw_;
     const UnderwaterDef::Character* c = nullptr;
-    if (waterKind == 1 && !d.river.bands.empty()) c = &d.river;
+    if (waterKind == 1 && surface_[biome].sandyRiver && !d.greatRiver.bands.empty()) c = &d.greatRiver; // D-G47
+    else if (waterKind == 1 && !d.river.bands.empty()) c = &d.river;
     else if (waterKind == 2) {
         const int ci = lakeCharacter(x, z, water, biome);
         if (ci >= 0) c = &d.characters[ci];
@@ -925,7 +1015,7 @@ int WorldGenerator::chooseAquatic(int layer, const Composed& c, double x, double
     if (d.flora.empty()) return -1;
     u64 where = 0;
     const UnderwaterDef::Character* sea = nullptr;
-    if (c.waterKind == 1) where = UnderwaterDef::RIVER;
+    if (c.waterKind == 1) where = surface_[c.biome].sandyRiver && !d.greatRiver.bands.empty() ? UnderwaterDef::GREAT_RIVER : UnderwaterDef::RIVER;
     else if (c.waterKind == 2) {
         const int ci = lakeCharacter(x, z, c.water, c.biome);
         if (ci < 0) return -1;

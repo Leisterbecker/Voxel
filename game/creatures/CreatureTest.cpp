@@ -138,6 +138,7 @@ int runCreatureTest(const LaunchOptions& options) {
     ctx.world = &world;
     ctx.materials = &materials;
     ctx.generator = &gen;
+    ctx.jobs = &jobs;
     ctx.voxelSize = voxelSize;
     ctx.playerEntity = player;
     auto fillContext = [&](double t, float dt) {
@@ -327,6 +328,9 @@ int runCreatureTest(const LaunchOptions& options) {
     if (creatures.songFlights() > 0) log::info("  Singfluege: {} begonnen, {} gelandet, hoechstens {:.0f} m", creatures.songFlights(), creatures.songLandings(), creatures.songTop());
     if (creatures.hoverSpots() > 0) log::info("  Ruettelflug: {} Plaetze, {}x tiefer gegangen", creatures.hoverSpots(), creatures.hoverDrops());
     if (creatures.nestVisits() > 0) log::info("  Auf dem Horst: {}x", creatures.nestVisits());
+    if (creatures.buildingSearches() > 0)
+        log::info("  Gebaeude (D-C44): {} Suchen (max {:.2f} ms), {} gefunden, {}x auf Mauer/Turm gesetzt", creatures.buildingSearches(),
+                  creatures.buildingMaxMs(), creatures.buildingsFound(), creatures.ledgeFlights());
     if (creatures.breaths() > 0) log::info("  Meeressaeuger: {}x aufgetaucht, {} Spruenge", creatures.breaths(), creatures.seaLeaps());
     if (!creatures.packs().empty()) {
         int visits = 0;

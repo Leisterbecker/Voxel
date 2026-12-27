@@ -19,6 +19,7 @@
 #include "player/Gamepad.hpp"
 #include "player/Skills.hpp"
 #include "player/Climbing.hpp"
+#include "player/Survival.hpp"
 #include "WeatherEnvironment.hpp"
 #include "Inspector.hpp"
 #include "creatures/CreatureSystem.hpp"
@@ -412,6 +413,36 @@ private:
     void initClimbing();
     void updateClimbing(float dt); // after control, before the physics step
     void drawClimbing();           // stamina bar
+    // Real survival: health, death and waking up, clothing, campfires (D-P10, game/player/SurvivalGame.cpp)
+    player::SurvivalRules survival_;
+    bool survivalHarm_ = true;     // survival.harm: weather, water, falls and lava harm (only in survival)
+    dvec3 spawnPos_{0};            // waking up without a fire
+    bool suppliesPlaced_ = false;  // the chest with warm clothes at the start
+    MaterialId emberMat_ = AIR, ashMat_ = AIR;
+    double survivalClock_ = 0.0;
+    u32 nextFireId_ = 1;
+    void initSurvival();
+    void applySurvivalEffects();   // after the skill bonuses: slower when freezing or overheated
+    void updateSurvival(float dt); // after the physics step: harm, death, fires
+    void addSurvivalSurroundings(BodyClimate::Surroundings& s) const; // clothing and fires for the body climate
+    float survivalStaminaFactor() const;
+    float survivalHandFactor() const;
+    bool survivalDying() const;
+    void dieNow(player::Harm cause);
+    void updateDying(float dt);
+    void updateFires(float dt);
+    bool buildCampfire();
+    void useCampfire(entt::entity fire);
+    void setFireEmbers(const player::Campfire& f, bool lit);
+    void placeSupplies();
+    bool wearItem(int inventorySlot);
+    bool takeOff(int slot);
+    void updateOutfit();
+    void drawSurvival();           // health, breath, how the body feels, red edge, veil when dying
+    void drawClothing();           // in the inventory window
+    void appendSurvivalInstances(std::vector<VoxelInstance>& out);
+    player::Usable containerUsable(const player::Container& box); // chests and belongings (PlayerGame.cpp)
+    void openContainer(entt::entity self);
     std::unique_ptr<MapView> map_;
     std::unique_ptr<UserSettings> userSettings_; // personal settings, interactive runs only (D-T8)
     double userSettingsTimer_ = 0.0;

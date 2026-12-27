@@ -43,7 +43,7 @@ public:
     // regionalBase: smooth terrain for the regional water map (D-G25, `regional` in cfg); empty = no regional lakes.
     // style: water style of the landscape at a position (D-G26), empty = rules as configured.
     Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelVox, BaseFn base, BaseFn regionalBase = {},
-              WaterStyleFn style = {});
+              WaterStyleFn style = {}, RiverLevelFn rivers = {});
     ~Hydrology();
 
     bool enabled() const { return enabled_; }
@@ -56,6 +56,8 @@ public:
         float river = 0.0f;   // 0..1 influence of a river channel/bank (biomes, vegetation, materials)
         float lake = 0.0f;    // 1 inside a lake or pond
         float width = 0.0f;   // river width (voxels) of the nearest river, 0 if none
+        float ground = -1e30f; // voxels: the eroded ground on the 8-m grid, smooth (D-G48); -inf without it
+        float wetInside = 0.0f; // voxels to the edge of the wet ground, up to 200 m, 0 on dry ground (D-G48)
         float wet = 0.0f;     // 0..1 silted-up basin (moor, swamp, wet meadow)
         // Site context (D-G5), from the coarse eroded grid:
         float flow = 0.0f;         // 0..1 drainage (log catchment between a ridge and a stream): valley floors, hollows
@@ -84,6 +86,13 @@ public:
     void springsNear(double x0, double z0, double x1, double z1, std::vector<Spring>& out) const;
     // Waterfalls whose lip lies in the box (voxels). Pure, deterministic; each fall reported once.
     void fallsNear(double x0, double z0, double x1, double z1, std::vector<Fall>& out) const;
+    // River mouth (D-U23): where a river reaches the sea. p = first sea cell (voxels, x/z), dir = flow direction (unit),
+    // halfWidth = river half width there (voxels). Mouths whose point lies in the box; each reported once.
+    struct Mouth {
+        vec2 p{0.0f}, dir{0.0f};
+        float halfWidth = 0.0f;
+    };
+    void mouthsNear(double x0, double z0, double x1, double z1, std::vector<Mouth>& out) const;
     // h: base height (voxels) at (x, z) as produced by the noise terrain (same function as BaseFn).
     Sample sample(double x, double z, float h) const;
 
@@ -127,6 +136,7 @@ private:
         i64 x0 = 0, z0 = 0; // voxel coords of grid sample (0,0)
         int n = 0;          // samples per side
         std::vector<float> delta; // erosion delta (voxels)
+        std::vector<u8> wetInside; // cells * 10 to the nearest dry cell (D-G48), empty without wet ground
         std::vector<float> coarse; // eroded coarse terrain (voxels), only with gorges (D-G12)
         std::vector<float> lake;  // lake surface (voxels) or -inf
         std::vector<float> lakeDist;  // distance (grid cells) to the nearest lake cell, capped at lakeCap_
@@ -139,6 +149,7 @@ private:
         std::vector<u8> waterDist;    // distance (grid cells * 16) to the nearest river or lake cell, 255 = beyond cap
         std::vector<Segment> segs;
         std::vector<Fall> falls; // lips in the tile core only (D-G13)
+        std::vector<Mouth> mouths; // river mouths in the tile core only (D-U23)
         std::vector<Spring> springs;                 // all springs of the tile (D-G14)
         std::vector<std::vector<int>> springBuckets; // same layout as `buckets`
         std::vector<std::vector<int>> buckets; // spatial hash over the tile
@@ -171,6 +182,7 @@ private:
     BaseFn base_;
     std::unique_ptr<RegionalWater> regional_;
     WaterStyleFn style_;
+    RiverLevelFn rivers_; // great rivers (D-G47): open water like regional lakes, with a falling surface
     // Parameters (voxels unless noted).
     // Valley shapes (D-G30, hydrology.valleys): random preference in the flow routing, catchment (as A^m) below which
     // rills do not cut in, steepest valley side made by erosion (rise per distance), deepest cut of a stream. 0 = off.

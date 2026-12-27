@@ -160,6 +160,8 @@ int runAudioTest(const LaunchOptions& options) {
         weather.update(static_cast<float>(dt), hour);
         FrostProfile frost; // frozen water carries (D-W25)
         frost.fill(weather.state().ice, weather.state().frost, 0.0f);
+        if (weather.state().seaIce > 0.0f) frost.sea.level = frost.seaHere = weather.state().seaIce; // D-W45
+        frost.sea.open = weather.state().seaIceOpen;
         world.setFrost(frost);
         sky.setObserver(eye * static_cast<double>(voxelSize), fogBase);
         sky.wind().terrain.update(dvec2(eye.x, eye.z) * static_cast<double>(voxelSize),

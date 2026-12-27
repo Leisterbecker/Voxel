@@ -17,6 +17,7 @@ constexpr double SAMPLE_M = 8.0;   // raster; micro-biome patches are 50-100 m w
 constexpr double DRY_MARGIN_M = 0.1;
 // Structures (D-T10): placements come from generator columns, which cost far more per area than map samples.
 constexpr double STRUCTURE_TILE_M = 64.0, SMALL_STRUCTURE_TILE_M = 32.0, STRUCTURE_MAX_RADIUS_M = 400.0;
+constexpr double ORE_TILE_M = 160.0, ORE_MAX_RADIUS_M = 2400.0;
 
 std::string lowerAscii(std::string s) {
     std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -42,6 +43,8 @@ std::vector<SearchTarget> searchTargets(const WorldGenerator& gen) {
     for (size_t i = 0; i < wonders.size(); ++i) out.push_back({SearchTarget::Kind::Wonder, static_cast<int>(i), wonders[i].first, wonders[i].second, {}});
     const auto seaCaves = gen.seaCaveKinds(); // D-H23
     for (size_t i = 0; i < seaCaves.size(); ++i) out.push_back({SearchTarget::Kind::SeaCave, static_cast<int>(i), seaCaves[i].first, seaCaves[i].second, {}});
+    const auto ores = gen.oreKinds(); // D-H25
+    for (size_t i = 0; i < ores.size(); ++i) out.push_back({SearchTarget::Kind::Ore, static_cast<int>(i), ores[i].first, ores[i].second, {}});
     const StructureLibrary& lib = gen.structureLibrary();
     const size_t first = out.size();
     for (size_t i = 0; i < lib.count(); ++i)
@@ -88,6 +91,10 @@ void WorldSearch::start(const WorldGenerator& gen, const SearchTarget& target, d
         structureLevel_ = m.size().y * vs < 1.5 ? 0 : 1;
         tileVox_ = std::max<i64>(1, std::llround((structureLevel_ == 0 ? SMALL_STRUCTURE_TILE_M : STRUCTURE_TILE_M) / vs));
         maxRadiusM_ = std::min(maxRadiusM_, STRUCTURE_MAX_RADIUS_M);
+    }
+    if (target.kind == SearchTarget::Kind::Ore) { // deposits (D-H25) are small, and there are many of them
+        tileVox_ = std::max<i64>(1, std::llround(ORE_TILE_M / vs));
+        maxRadiusM_ = std::min(maxRadiusM_, ORE_MAX_RADIUS_M);
     }
     tileX_ = static_cast<i64>(std::floor(from.x / static_cast<double>(tileVox_)));
     tileZ_ = static_cast<i64>(std::floor(from.z / static_cast<double>(tileVox_)));
@@ -204,6 +211,31 @@ void WorldSearch::submitRing() {
                                 if ((hideout ? !w.cave->hideout : static_cast<int>(w.cave->kind) != kind) || w.cave->origin.x < x0 || w.cave->origin.x >= x0 + size || w.cave->origin.z < z0 || w.cave->origin.z >= z0 + size) continue;
                                 const dvec2 d(w.cave->origin.x - from.x, w.cave->origin.z - from.z);
                                 if (const double d2 = glm::dot(d, d); d2 < best.d2) best = {d2, hideout ? w.hideout : w.entry, hideout ? g->seaCaveKinds()[4].second : w.label};
+                            }
+                            std::lock_guard lock(sh->mutex);
+                            if (best.d2 < sh->dry.d2) sh->dry = best;
+                        }
+                        sh->pending--;
+                    },
+                    "Suche");
+                continue;
+            }
+            if (target_.kind == SearchTarget::Kind::Ore) {
+                jobs_.submit(
+                    -1.0f,
+                    [sh = shared_, g = gen_, x0, z0, size = tileVox_, from = from_, kind = target_.biome] {
+                        if (!sh->cancelled) {
+                            VOX_PROFILE_SCOPE("Suche: Erz-Kachel");
+                            const double half = 0.5 * static_cast<double>(size);
+                            const dvec3 c(static_cast<double>(x0) + half, 0.0, static_cast<double>(z0) + half);
+                            const double y = std::min(from.y, static_cast<double>(g->surfaceAt(c.x, c.z).height)); // as deep as one stands
+                            std::vector<OreInfo> found;
+                            g->oresNear(dvec3(c.x, y, c.z), dvec3(half, 150.0 / g->voxelSize(), half), found);
+                            Best best;
+                            for (const OreInfo& o : found) {
+                                if (o.kind != kind || o.position.x < x0 || o.position.x >= x0 + size || o.position.z < z0 || o.position.z >= z0 + size) continue;
+                                const dvec2 d(o.position.x - from.x, o.position.z - from.z);
+                                if (const double d2 = glm::dot(d, d); d2 < best.d2) best = {d2, o.position, o.label};
                             }
                             std::lock_guard lock(sh->mutex);
                             if (best.d2 < sh->dry.d2) sh->dry = best;

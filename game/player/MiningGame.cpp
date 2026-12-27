@@ -99,7 +99,7 @@ void Game::updateSurvivalEditing() {
     simDig_ = std::max(simDig_ - dt, 0.0f);
     const bool dig = simulated || act.held(Action::Dig);
     const bool build = simPlace_ > 0 || act.hit(Action::Place);
-    if (!target_ || !(dig || build)) {
+    if (!target_ || !(dig || build) || survivalDying()) {
         digProgress_ = 0.0f;
         return;
     }
@@ -146,7 +146,8 @@ void Game::updateSurvivalEditing() {
     }
     const player::ItemDef* tool = rightHandItem_.empty() ? nullptr : items_.find(rightHandItem_);
     const float bite = mining_.biteSeconds(target_->material, tool && tool->kind == "tool" ? tool->id : "", tool ? tool->digSpeed : 1.0f) /
-                       skills_.digFactor(registry_.get<player::Skills>(player_), mining_.groupOf(target_->material)); // practice (D-P8)
+                       skills_.digFactor(registry_.get<player::Skills>(player_), mining_.groupOf(target_->material)) / // practice (D-P8)
+                       survivalHandFactor(); // shaking hands (D-P10)
     if (!std::isfinite(bite)) {
         if (act.hit(Action::Dig)) interaction_.notify("Das lässt sich nicht abbauen.");
         digProgress_ = 0.0f;

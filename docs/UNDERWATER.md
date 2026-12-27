@@ -70,7 +70,7 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
   Asselspinnen, Dreifußfische. Bewegte Tiefseetiere: Wunsch an creatures.
 - **E6** (D-U12): Eismeer unter ≈ 2 °C: polarer Felsgrund (Anemonen, Weichkorallen, Glasschwämme, Findlinge) und
   Schlick (Schlangensterne, Seescheiden, Eisbergfurchen); gestrandete Eisberge, Wracks mit Reif. Testszene `scenes/polar.json`.
-- D-U13: Treibeis auf polaren Meeren: Eisschollen-Felder und treibende Eisberge mit Kiel.
+- D-U13: Treibeis auf polaren Meeren: Eisbrocken (D-W47, vorher Eisschollen-Felder) und treibende Eisberge mit Kiel.
 - D-U14: Unterseeische Canyons im Kontinentalhang (hangabwärts vom Schelfrand bis ≈ 2600 m, 150–400 m tief), feine Rinnen
   am oberen Hang. Werkzeug `canyonmap.cpp`, Testszene `scenes/deep.json` (`canyon`).
 - D-U15: Feinform der Seeberge (Guyots, Rinnen, Nebenkegel mit Kratern, raue Lava); Canyons nur am Küstenhang. Werkzeug
@@ -83,7 +83,10 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
 - D-U20: Karstlöcher an kühleren Kalk-, Kreide- und Dolomitküsten (Gesteinskarte), Werkzeug `karstscan.cpp`.
 - D-U21: Schuttfächer unter den Canyonmündungen (`canyons.fans`).
 - D-U22: Tangwälder als eigener Meeres-Charakter (`tangwald`, Riesentang bis an die Oberfläche); Flora-Masken auf 64 Bit
-  (bis 47 Meeres-Charaktere). Testszene `scenes/kelp.json`.
+  (bis 46 Meeres-Charaktere; Bit 62 nahm D-G47 für die großen Ströme). Testszene `scenes/kelp.json`.
+- D-U23: Brackwasser vor Flussmündungen (`sea.estuaries`, `estuaryAt`, Mündungen aus `Hydrology::mouthsNear`). Testszene
+  `scenes/estuary.json`, Werkzeug `mouthfind.cpp`.
+- D-U24: Kaltwasserkorallen-Charakter an steilen Canyonwänden (`sea.coralWalls`), Werkzeug `wallfind.cpp`.
 - D-U17: Seeberggipfel als eigener Charakter (Fels, Kaltwasserkorallen, Glasschwämme, Seelilien, Tiefsee-Gorgonien), Schuttzungen
   am unteren Hang. Testszene `scenes/deep.json` (`seeberggipfel`).
 

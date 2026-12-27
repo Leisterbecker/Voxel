@@ -854,3 +854,49 @@ Auftrag des Nutzers: Wetter soll den Spieler wirklich gefährden. Plan und Aufte
 - **Grenzen**: Feuerstellen wärmen noch nicht (es gibt keine brennenden), Kleidung ist immer dieselbe, Höhlen im Frostklima sind nicht kälter als das Jahresmittel.
 - **Geprüft**: 26 Lagen gerechnet (Tabelle im Plan); im Spiel (lavapipe, `player.mode survival`) Dorf bei Sonne, Regen und Frost, Fichtenwald, Mooshöhle, Lavagürtel,
   Bachschwinde, Meer, Lava in der Nähe. Kosten 0,1 ms je Bild auf der CPU, höchstens 0,5 ms (Strahlen alle zwölf Bilder). Kein Bildvergleich nötig, das Bild ändert sich nicht.
+
+## D-W45 – Meereis: das Meer friert zu und bricht wieder auf
+Auftrag des Nutzers, Wunsch von underwater (D-U12). Bisher galt das Meer als Fluss und fror mit ihm.
+- **Eigener Zustand** (`engine/world/SeaIce.*`, `weather.json` → `seaIce`): Salzwasser gefriert bei −1,8 °C, und das Meer gibt seine Sommerwärme nur
+  langsam ab. Es friert deshalb Wochen nach den Seen und nur bei langem, kaltem Winter. Das Jahr zählt wie ein echtes (365 Tage), nach einem Zeitsprung
+  rechnet das Modell erst drei Jahre Jahreszeiten, dann die letzten Tage mit ihrem Wetter. Die Küste am Start bleibt offen; 40 km nördlich gibt es Ende
+  des Winters bis 45 cm, 200 km nördlich fast 1 m und zwei eisfreie Monate, ab ≈ 235 km bleibt es das ganze Jahr.
+- **Eisrand**: Aus dem Klima 15 km in jeder Richtung folgt, wie sich Dicke und Öffnung über die Karte ändern. So liegt der Rand an einem Ort, statt mit
+  dem Spieler zu wandern, und nichts springt, wenn das Klima neu gelesen wird.
+- **Ablauf**: Ein Film beruhigt die Wellen, dann Pfannkucheneis, ab 10 cm eine geschlossene Decke mit Pressrücken und zugefrorenen Rinnen. Im Frühjahr öffnen
+  sich die Nähte, Schollen bleiben übrig und schwinden; Schmelzwasser steht auf ihnen. Sturm reißt Rinnen auf.
+- **Schollen sind eine reine Funktion der Voxelspalte**, auf CPU (`SeaIceField::floe`) und GPU (`shaders/seaice.glsl`) gleich: Man steht genau auf dem, was
+  man sieht. Sie treiben nicht. Meer ist fließendes Wasser auf Meereshöhe, Flussmündungen gehören dazu.
+- **Aufs Eis**: Wer zwischen den Schollen schwimmt, zieht sich mit der Sprungtaste hoch (`CharacterController`); das gilt auch für Löcher im See.
+- **Bild**: Schnee liegt als Höhenfeld auf den Schollen, Wellen und Schaum enden am Eis, von unten Tageslicht durch die Rinnen und Eisalgen. In der Fernsicht
+  sind Meer und zugefrorene Seen jetzt ebenfalls weiß. Der Shader liest das Muster nur einmal je Bildpunkt (`readSea`).
+- `weather.seaIce` (m) und `weather.seaIceOpen` (0–1) stellen es von Hand, `--weather-test` druckt Wassertemperatur und Eis.
+- **Grenzen**: Schollen liegen still und schaukeln nicht, das Eis hat keine eigene Höhe über dem Wasser. Robben oder Eisbären gibt es nicht (creatures), eigene
+  Klänge wie Knirschen zwischen Schollen auch nicht (Sound). Im Fernbild jenseits der Voxel sieht man die Bedeckung, keine einzelnen Schollen.
+- **Nebenbei behoben**: Auf völlig ebenem Schnee hielt `snowTrace` die Oberseite für eine Seitenfläche (dunkel, körnig), und über offenem Meer begann die Suche
+  nach dem Boden unter dem Schnee im Wasser. Die Spiegelung im Meer rechnete bei beginnendem Frost ohne Wellen und wurde zu grell.
+- **Geprüft** (lavapipe): 200 km nördlich alle Stufen von Hand, dazu ein simulierter Frühlingstag 60 km nördlich von Nahem, von oben, am Eisrand und unter dem Eis;
+  auf einer Scholle stehen, in eine Rinne fallen und sich hochziehen; drei Jahre gerechnet für drei Küsten. `dorf`, `abend`, `turm`, Meer am Start und das
+  verschneite Dorf gegen `main` gleich (Rauschen und Flocken), Validierung ohne Meldungen. Kosten je Bild (640 × 360, auf der CPU): Schollen 634 ms,
+  dieselbe Stelle offen 782 ms. Auf echter GPU offen.
+
+## D-W46 – Schollen in natürlichen Formen und Größen
+Rückmeldung des Nutzers zu D-W45: Die Schollen seien unnatürlich geformt, oft zu klein und zu gleich groß (ein gleichmäßiges Vieleck-Netz mit 9,6 m).
+- **Zerbrechen in Stufen**: Platten bis 150 m (`floeSize`) teilen sich beim Aufgehen in Stücke von etwa 55, 20 und 8 m. Jede hat ihre eigene Schwelle, manche
+  hält bis zuletzt. So liegen sehr große neben kleinen, wie bei echtem Treibeis. Auch jede Naht hat ihre Schwelle: Bis dahin sind beide Seiten eine Scholle, was
+  Formen mit Buchten und Ecken ergibt.
+- **Ränder**: Der Ort wird vor der Suche durch Rauschen in vier Größen verschoben (47 bis 1,3 m), Risse laufen dadurch krumm und ausgebrochen; Ecken an offenem
+  Wasser runden sich ab.
+- **Zwischen den Platten** treiben lose Schollen und Trümmer, nie größer als die Rinne, und schmelzen einzeln weg.
+- CPU und GPU rechnen weiter dasselbe (`SeaIceField::floe` = `seaFloe`); die Kollision merkt sich die zuletzt gefragten Spalten.
+- **Geprüft** (lavapipe): simulierter Frühlingstag 60 km nördlich und Öffnungen von 0,2 bis 0,5 an der Testküste, von Nahem, von oben, von unten; Hochziehen aus einer
+  Rinne. `dorf`, `abend`, `turm`, Meer am Start gegen `main` gleich, Validierung ohne Meldungen. Auf echter GPU offen.
+
+## D-W47 – Eisbrocken statt fester Schollen
+Auftrag des Nutzers, Folge aus D-W45/46, underwater (D-U13) ist informiert: Seit das Meer selbst zufriert, lagen die festen Schollen doppelt da, und aus der Ferne wurden sie zu
+groben blauen Klötzen (beim Vergröbern gewinnt das Eis gegen den dünnen Schnee).
+- **`uw_bergy_bits`** ersetzt `uw_ice_floes`: Brocken von Gletschern und Eisbergen, 1 bis 7 m groß, je 2 bis 6 beieinander, gut ein Viertel über Wasser, mit
+  Bruchflächen, ausgewaschener Wasserlinie und altem Schnee. Im Sommer treiben sie im offenen Meer, im Winter sind sie eingefroren. Seltener als die Schollen davor.
+- **Farbe**: Brocken und Eisberge bestehen aus Gletschereis (`glacier_ice`, blau nur `glacier_blue` in Tiefen und Rissen) und passen so zu Gletschern und Meereis.
+- Flaches Eis kommt nur noch aus `SeaIce`; es folgt der Jahreszeit und lässt sich begehen.
+- **Geprüft** (lavapipe): Modellkatalog, Eismeer 235 km nördlich im Sommer, im Aufbruch und von oben. Im Startgebiet ändert sich nichts (`temperatureMax` −1 °C).

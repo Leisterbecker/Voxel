@@ -49,7 +49,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Testszene `scenes/root_heart.json`; Spiegelsee `MirrorLake.cpp`, `wonders.mirrorLake`, `find mirror_lake`, D-H19, Testszene `scenes/mirror_lake.json`; Titanenhand `TitanHand.cpp`,
                  `wonders.titanHand`, `find titan_hand`, D-H20, Testszene `scenes/titan_hand.json`), Catacombs (Katakomben unter den Kapellenruinen, `catacombs`, `catacombsNear`, D-H21,
                  Testszene `scenes/catacombs.json` mit `scenes/headless_mines.json`), SeaCaves (Höhlen des Meeres: hinter blauen Löchern, in Klippen, unter dem Meeresgrund, `seaCaves`,
-                 `seaCavesNear`, `find sea_cave_…`, Werkzeug `docs/history/caves/tools/seacaves.cpp`, D-H23, Testszene `scenes/sea_caves.json` mit `scenes/headless_mines.json`; Schmugglerhöhle in Meeresgrotten `SeaHideout.cpp`, `seaCaves.hideout`, `find smuggler_cave`, D-H24, Testszene `scenes/smugglers.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
+                 `seaCavesNear`, `find sea_cave_…`, Werkzeug `docs/history/caves/tools/seacaves.cpp`, D-H23, Testszene `scenes/sea_caves.json` mit `scenes/headless_mines.json`; Schmugglerhöhle in Meeresgrotten `SeaHideout.cpp`, `seaCaves.hideout`, `find smuggler_cave`, D-H24, Testszene `scenes/smugglers.json`), Ores (Erzvorkommen: Gänge und Flöze, an Höhlen- und Felswänden mit eigener 3D-Form je Sorte, `ores`, `oresNear`, `find ore_coal|ore_copper|ore_tin`, Werkzeug `docs/history/caves/tools/orefind.cpp`,
+                 D-H25, Testszene `scenes/ores.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
                  kalten Fenstern, `belt`, `beltAt`/`layerDepth`, D-H9, Testszene `scenes/cave_climates.json`; flüssige Lava mit Seen, Strömen, Fällen, `belt.lava`, D-H10), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
                  Underwater (alles unter dem Wasserspiegel: Grund, Unterwasserbiome, Flora, Fundorte; D-U1,
                  `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`; Schaar/Halde D-U2, Seecharaktere D-U3,
@@ -61,7 +62,7 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Tiefseeebene, Schlotfelder, Leuchtwesen `UnderwaterDeep.cpp` D-U10, Testszene `scenes/deep.json`; Eismeer unter ≈ 2 °C
                  mit Eisbergfurchen und gestrandeten Eisbergen D-U12, Testszene `scenes/polar.json`; blaue Löcher `UnderwaterHoles.cpp`,
                  `blueHolesNear`, Höhlen dahinter D-H23, D-U18, Testszene `scenes/blue_holes.json`; Tangwald D-U22, Testszene
-                 `scenes/kelp.json`; Flora-Masken 64 Bit, bis 47 Meeres-Charaktere; neue Strukturen ans Ende von `structures.json`)
+                 `scenes/kelp.json`; Brackwasser vor Flussmündungen `estuaryAt`, `Hydrology::mouthsNear`, D-U23, Testszene `scenes/estuary.json`; Flora-Masken 64 Bit, bis 46 Meeres-Charaktere (Bit 62 = große Ströme, D-G47); neue Strukturen ans Ende von `structures.json`)
 engine/render    VulkanContext (volk+VMA), GpuWorld (Grid/Records/Brick-Pool + Uploads), Renderer,
                  Sky (Sonne/Mond, Licht nach Transmission, Wolkendrift, Blitze, Atmosphären-Uniforms)
 engine/platform  SDL3-Fenster und Eingabe
@@ -87,7 +88,9 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  Quellen `ShrineSource` für worldgen/caves, Platzhalter `shrine test`, D-P5; Modi Überleben/Kreativ
                  (`player.mode`), Schnellleiste, Abbauen sammelt Materialgruppen aus `assets/mining.json`, D-P6; alle Tasten
                  als Aktionen je Spieler `PlayerActions` aus `assets/input.json`, Gamepad, D-P7; Fähigkeiten durch Tun aus
-                 `assets/skills.json`, Befehl `skills`, D-P8; Klettern an Wänden und Leitern `assets/climbing.json`, D-P9)
+                 `assets/skills.json`, Befehl `skills`, D-P8; Klettern an Wänden und Leitern `assets/climbing.json`, D-P9;
+                 echtes Überleben: Leben, Tod und Aufwachen am Feuer, Kleidung, Lagerfeuer `assets/survival.json`, `Survival.*`,
+                 Befehle `health`/`wear`/`campfire`, D-P10)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, farfield, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
@@ -218,6 +221,11 @@ assets/          JSON-Daten (siehe README)
   Biom. Szene `scenes/north.json`.
 * **Feuchte Subtropen, Küstenregenwald** (D-G46, `engine/world/SubtropicPlants.cpp`): Zonen `humid_subtropics` und `temperate_rainforest`; Biome `laurel_forest`,
   `subtropic_meadow`, `cypress_swamp`, `subtropic_shore`, `rainy_forest`; Bestände `laurel_*`, `rainy_*` (auch für Mikrobiome). Szene `scenes/subtropics.json`.
+* **Große Ströme** (D-G47): Flussnetz des Planeten `PlanetRivers.cpp` (`planet.rivers`), Gelände `GreatRivers.cpp` (`worldgen.json` → `greatRivers`: Aue, Mäander, Inseln,
+  Delta, Trichter; wird je Strom beim ersten Zugriff ausgearbeitet, steckt in `landforms()`), Biome am Ufer `RiverLand.cpp` (`special`: `tidal_marsh`, `delta`, `river_bank`,
+  `river_bar`; Klimavarianten über `planet.biomes.zones`), Pflanzen `RiverPlants.cpp`. Karte und Liste aller Ströme in Sekunden: `docs/history/worldgen/tools/rivermap.cpp`. Szene `scenes/rivers.json`.
+* **Moore** (D-G48, `engine/world/Bogs.cpp`, `worldgen.json` → `bogs`): Hochmoor, Strangmoor, Palsamoor, Niedermoor, Erlenbruch als Mikrobiome von `wetland` (Art nach Klima und
+  Gegend, Form nach `Sample::ground`/`wetInside`), Deckenmoor als Klimabiom `blanket_bog` mit Torfrinnen. Fundorte: `docs/history/worldgen/tools/bogsites.cpp`, Szene `scenes/bogs.json`.
 * **Kleinstellen** (D-G44, `engine/world/Spots.cpp`, `biomes.json` → `spots`): kleine Flecken (Radius 1–30 m) in jedem Biom mit eigenem Boden, Pflanzen, Mulde/
   Kuppe/Tümpel, Einzelstücken; eine je Zelle dreier Raster, Art nach Biom und Standort der Mitte. Liegen über `compose()` (`applySpots`), Orte und Höhlen sehen
   sie nicht. Pflanzen in `WildPlants.cpp`; `inspect` nennt die Stelle, `tools/outview.cpp` sucht (`k`) und zählt (`c`). Szene `scenes/spots.json`. Neue Biome
@@ -393,6 +401,10 @@ assets/          JSON-Daten (siehe README)
 * Wetter am Körper (D-W44, `engine/world/BodyClimate.*`, `game/BodyWeather.cpp`, `weather.json` → `body`): Wärmebilanz und Nässe des Spielers aus Luft, Wind, Regen,
   Sonne, Wasser, Lava und Schutz am Ort; misst nur im Überleben, die Folgen baut player (Plan `docs/ideas/ueberleben.md`). `body [reset | wet <0..1>]`,
   `body.climate|speed`. Test: `set player.mode survival`, `weather rain`, `waitframes 60`, `body`.
+* Meereis (D-W45, `engine/world/SeaIce.*`, `shaders/seaice.glsl`, `weather.json` → `seaIce`): eigener Zustand neben dem Eis der Seen, Eisrand aus dem Klima
+  ringsum; Schollen sind eine Funktion der Voxelspalte, gleich auf CPU und GPU (`SeaIceField::floe` = `seaFloe`). Meer = `water_flow` auf Meereshöhe
+  (`isSea`). Muster (D-W46): Platten bis 150 m zerbrechen stufenweise, dazwischen lose Schollen und Trümmer. Shader lesen es einmal je Bildpunkt mit `readSea`. Test: `--pos 25850,8,-198570 --look 300,-12`, `weather.seaIce 0.6`,
+  `weather.seaIceOpen 0.35`, `weather.temperature -8`; Szene `scenes/sea_ice.json`.
 * Interaktion (D-W8): Körper am Boden (`CharacterBody`) drücken Pflanzen weg; Karte `interaction.comp` (Binding 26),
   Leser `interactionAt(worldM)` → xy Auslenkung (m), z niedergetreten; in Debug-Ansicht 8 grün/weiß.
 * Wettersimulation (D-W9, `engine/world/WeatherSim.*`, `weather.json` → `simulation`): Jahreszeiten, Wetterlagen,

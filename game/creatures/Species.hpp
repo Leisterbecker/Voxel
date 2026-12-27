@@ -190,6 +190,11 @@ struct SpeciesDef {
     // crown or roof within `nestRadius`, the pair and its chicks share it).
     std::string nestSite;
     float nestRadius = 45.0f;
+    // Ledges (kestrel, D-C44): birds whose range lies near a place of one of these kinds (towers, ruins, farmsteads, the
+    // village; kinds of pointsOfInterest) within `ledgeRadius` m move their home to it, perch and roost on its tops and
+    // ledges (share `ledgeShare` of the perch flights).
+    std::vector<std::string> ledges;
+    float ledgeRadius = 0.0f, ledgeShare = 0.7f;
     float wingBeat = 0.0f;        // birds: wing beats per second in flapping flight (0 = 13, small songbirds)
 
     // Senses

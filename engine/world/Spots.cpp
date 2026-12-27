@@ -146,7 +146,7 @@ void WorldGenerator::loadSpots(const nlohmann::json& j, const std::function<int(
         mark("notIn", 0);
         spotKinds_.push_back(std::move(s));
     }
-    if (spotKinds_.size() > 254) throw std::runtime_error("spots: at most 254 kinds");
+    if (spotKinds_.size() > 65534) throw std::runtime_error("spots: at most 65534 kinds"); // Column::spot
     // Kinds per cell size and biome, the largest first look at the chance.
     for (size_t c = 0; c < spotCells_.size(); ++c) {
         spotCells_[c].kinds.resize(surface_.size());

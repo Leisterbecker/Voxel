@@ -180,6 +180,14 @@
     {"name": "eisdom", "pos": [23501.76, -18.27, -196700.2], "look": [-28.9, -5.7], "hour": 12.0, "note": "Eisdom hinter einer Grotte im Eismeer (D-H23)"},
     {"name": "meeresschrein", "pos": [29593.4, -97.07, -7270.35], "look": [46.4, -8.5], "hour": 12.0, "note": "Versunkener Schrein mit Perle (D-H23)"},
     {"name": "schmuggler", "pos": [29021.63, 1.35, -13014.79], "look": [-44.8, -14.0], "hour": 11.0, "note": "Schmugglerhoehle: Steg und Waren am Ufer einer Meeresgrotte (D-H24)"},
-    {"name": "schmuggler_ausgang", "pos": [29031.92, 20.85, -13034.87], "look": [-37.0, -6.5], "hour": 11.0, "note": "Schmugglerhoehle: verborgener Ausgang zwischen Felsen (D-H24)"}
+    {"name": "schmuggler_ausgang", "pos": [29031.92, 20.85, -13034.87], "look": [-37.0, -6.5], "hour": 11.0, "note": "Schmugglerhoehle: verborgener Ausgang zwischen Felsen (D-H24)"},
+    {"name": "delta", "pos": [5150.0, 3.7, 23990.0], "look": [60.0, -5.0], "hour": 10.0, "note": "Salzwiese im Delta suedlich vom Start (D-G47)"},
+    {"name": "strom", "pos": [1284000.0, 70.0, 220000.0], "look": [200.0, -15.0], "hour": 10.0, "note": "Grosser Strom ueber seinem Delta (D-G47)"},
+    {"name": "mangroven", "pos": [540950.0, 3.3, 1068950.0], "look": [40.0, -2.0], "hour": 10.0, "note": "Mangrovenwald an einer tropischen Muendung (D-G47)"},
+    {"name": "kohlefloez", "pos": [-26812.33, 461.22, 24868.95], "look": [-45.3, 0.6], "hour": 11.0, "note": "Kohlefloeze in einer Hoehle der Granitgegend (D-H25)"},
+    {"name": "kupfergang", "pos": [40.51, 187.11, 3.91], "look": [137.0, -50.4], "hour": 11.0, "note": "Kupferbaeumchen im Amethystfels unter dem Start (D-H25)"},
+    {"name": "zinngang", "pos": [-26972.84, 551.12, 24838.54], "look": [-10.8, 20.7], "hour": 11.0, "note": "Zinnkristalle auf Quarz im Granit (D-H25)"},
+    {"name": "hochmoor", "pos": [-7590.0, 331.3, 1905.0], "look": [0.0, -17.0], "hour": 10.0, "note": "Hochmoor mit Kolken westlich vom Start (D-G48)"},
+    {"name": "strangmoor", "pos": [-52900.0, 905.9, -53420.0], "look": [330.0, -17.0], "hour": 10.0, "note": "Strangmoor (D-G48)"}
   ]
 }
