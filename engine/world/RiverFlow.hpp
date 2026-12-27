@@ -21,7 +21,7 @@ public:
         float look = 1.0f;   // how clearly the surface shows the current (0 = off)
         float pull = 1.0f;   // share of it that takes a swimmer along (0 = off)
         float drift = 1.0f;  // how much floats by (0 = nothing)
-        vec2 stand{0.45f, 1.5f}; // depth (m) times speed (m/s): begins to push somebody who stands in it, sweeps them away
+        vec2 stand{0.8f, 1.9f}; // depth (m) times speed (m/s): begins to push somebody who stands in it, sweeps them away
         void load(const nlohmann::json& j);
     } params;
 

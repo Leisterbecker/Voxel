@@ -77,7 +77,7 @@ void Game::registerRiverCommands() {
     c.addCommand("drift", "drift [now | end]", "Treibgut auf Baechen und Fluessen (D-W52): now setzt es sofort aus, auch in Skripten", [this](const Console::Args& a) {
         if (a.size() > 1 && a[1] == "now") driftForced_ = true, riverDrift_.clear(), riverDrift_.fill();
         else if (a.size() > 1 && a[1] == "end") driftForced_ = false, riverDrift_.clear();
-        log::info("Treibgut: {} Stueck", riverDrift_.count());
+        log::info("Treibgut: {} Stueck, Modelle im Renderer {} von {}", riverDrift_.count(), renderer_.voxelModelCount(), Renderer::MAX_INSTANCE_MODELS);
     });
     c.bindFloat("current.pull", "Stroemung nimmt den Spieler mit (0 = nicht, D-W52)", riverFlow_.params.pull, 0.0f, 3.0f);
     c.bindFloat("current.look", "Fliessendes Wasser sichtbar (0 = glatt, D-W52)", riverFlow_.params.look, 0.0f, 2.0f);
