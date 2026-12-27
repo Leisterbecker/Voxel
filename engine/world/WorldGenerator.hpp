@@ -1886,7 +1886,7 @@ private:
     float sandFree(double x, double z) const; // 0 at places, 1 where the dunes move freely
     std::atomic<float> sandShift_{0.0f}; // voxels
     std::atomic<float> waterStage_{0.0f}, waterMark_{0.0f}; // m (D-W51)
-    MaterialId dryBed(MaterialId bed, double x, double z, int step, bool& crack) const; // bed of a lake or brook that fell dry
+    MaterialId dryBed(MaterialId bed, bool mud, double x, double z, int step, bool& crack) const; // bed of a lake or brook that fell dry
     float sandDrift(int biome, i64 x, i64 z) const; // voxels of sand against a place there, 0 outside the desert
     // Sand on dry ground: thins out towards streams and lakes (waterDist in voxels).
     float dunesAt(const Raw& r, double x, double z, float waterDist, float* still = nullptr) const {

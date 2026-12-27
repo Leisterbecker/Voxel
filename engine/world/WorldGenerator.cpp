@@ -3385,7 +3385,11 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
             const float surf = col->stage ? (*col->stage)[ci].surface(col->water[ci], h, stage, voxelSize_) : col->water[ci]; // D-W51
             bool crack = false;
             if (surf <= h && col->stage && !cliff) {
-                if (h < col->water[ci] - 1.0f) surfaceMat = dryBed(surfaceMat, origin.x + x * step, origin.z + z * step, step, crack); // the water has gone
+                if (h < col->water[ci] - 1.0f) { // the water has gone; it leaves mud on level ground, much of it in a lake
+                    const double wx = static_cast<double>(origin.x + x * step), wz = static_cast<double>(origin.z + z * step);
+                    const bool mud = col->slope[ci] < 0.3f && vnoise(wx, wz, 7.0f / voxelSize_, 0xC7AD) + 0.3f * vnoise(wx, wz, 0.9f / voxelSize_, 0xC7AE) > (col->waterKind[ci] == 2 ? -0.15f : 0.4f);
+                    surfaceMat = dryBed(surfaceMat, mud, wx, wz, step, crack);
+                }
                 else if (mark > stage && h >= col->water[ci] && !(flags & (COL_PATH | COL_COBBLE))) {
                     // A flood leaves silt, thick in the hollows and thin where it was shallow.
                     const float deep = ((*col->stage)[ci].surface(col->water[ci], h, mark, voxelSize_) - h) * voxelSize_;
@@ -3771,8 +3775,8 @@ WorldGenerator::SurfaceInfo WorldGenerator::surfaceAt(double x, double z, bool w
 }
 
 // Mud that dries shrinks into plates with cracks between them (D-W51); sand and pebbles stay what they are.
-MaterialId WorldGenerator::dryBed(MaterialId bed, double x, double z, int step, bool& crack) const {
-    if (bed >= muddy_.size() || !muddy_[bed]) return bed;
+MaterialId WorldGenerator::dryBed(MaterialId bed, bool mud, double x, double z, int step, bool& crack) const {
+    if (!mud && (bed >= muddy_.size() || !muddy_[bed])) return bed;
     const float size = 0.8f / voxelSize_; // of a plate (voxels)
     const double gx = x / size, gz = z / size;
     const i64 ix = static_cast<i64>(std::floor(gx)), iz = static_cast<i64>(std::floor(gz));
