@@ -162,6 +162,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.lake = h.value("lake", s.lake);
             s.sea = h.value("sea", s.sea);
             s.seaTemp = readVec2(h, "seaTemp", s.seaTemp);
+            s.seaCharacters = h.value("seaCharacters", s.seaCharacters);
             s.farSeen = h.value("farSeen", s.farSeen);
             s.siteChance = h.value("siteChance", s.siteChance);
             s.waterDistance = h.value("waterDistance", s.waterDistance);
