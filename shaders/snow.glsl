@@ -83,7 +83,7 @@ SnowHit snowTrace(vec3 ro, vec3 rd, float tMax) {
                     r.t = t;
                     vec2 ent = (lo + step(d, vec2(0.0)) * size - o) * inv; // entry distances per axis
                     r.normal = ent.x > ent.y ? ivec3(-int(sign(d.x)), 0, 0) : ivec3(0, 0, -int(sign(d.y)));
-                    if (t <= 0.0) r.normal = ivec3(0, 1, 0);
+                    if (t <= 0.0 || gt.y - y0 < 0.7) r.normal = ivec3(0, 1, 0); // steps of a gentle slope are one surface (D-W48)
                     return r;
                 }
                 if (rd.y < 0.0 && y0 > gt.y) {
@@ -103,6 +103,18 @@ SnowHit snowTrace(vec3 ro, vec3 rd, float tMax) {
         if (k == 1 && t >= exit2) k = 2;
     }
     return r;
+}
+
+// Lie of the snow at p (D-W48): x/z slope over a few columns, so drifts and waves are shaded as round shapes.
+vec2 snowSlope(vec3 p) {
+    ivec2 c = ivec2(floor(p.xz)) + U.origin.xz - snowWindowMin();
+    if (any(lessThan(c, ivec2(3))) || any(greaterThanEqual(c, ivec2(SNOW_MAP_SIZE - 3)))) return vec2(0.0);
+    vec4 h;
+    for (int k = 0; k < 4; ++k) {
+        vec2 gt = imageLoad(snowSurface, c + ivec2(k == 0 ? 2 : k == 1 ? -2 : 0, k == 2 ? 2 : k == 3 ? -2 : 0)).xy;
+        h[k] = gt.y > gt.x && abs(gt.y - p.y) < 4.0 ? gt.y : p.y;
+    }
+    return clamp(vec2(h.x - h.y, h.z - h.w) * 0.25, vec2(-1.2), vec2(1.2));
 }
 
 // Sun shadow of the snow relief at p (relative level-0 units) towards the light: track walls, rims and snow edges

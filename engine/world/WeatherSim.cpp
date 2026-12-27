@@ -102,6 +102,12 @@ void WeatherSim::load(const nlohmann::json& j, const std::vector<WeatherPreset>&
         snowDepthRate_ = g.value("snowDepthRate", snowDepthRate_);
         settleHours_ = std::max(g.value("settleHours", settleHours_), 1.0f);
         meltDepthRate_ = g.value("meltDepthRate", meltDepthRate_);
+        driftHours_ = std::max(g.value("driftHours", driftHours_), 0.1f);
+        driftBury_ = std::max(g.value("driftBury", driftBury_), 0.01f);
+        treeFull_ = std::max(g.value("treeFull", treeFull_), 0.001f);
+        treeHours_ = std::max(g.value("treeHours", treeHours_), 0.1f);
+        if (g.contains("treeWind")) treeWind_ = vec2(g["treeWind"][0].get<float>(), g["treeWind"][1].get<float>());
+        if (g.contains("driftWind")) driftWind_ = vec2(g["driftWind"][0].get<float>(), g["driftWind"][1].get<float>());
     }
     if (j.contains("seaIce")) seaParams_.load(j.at("seaIce"));
     if (j.contains("ice")) {
@@ -503,6 +509,18 @@ void WeatherSim::stepGround(double t, double dtHours, float groundAltitude) {
     depth_ = std::max((depth_ + fresh - meltDepth) * std::exp(-dt / settleHours_), 0.0f);
     const float melt = meltDepth * 25.0f; // melt water in "wetness" units (4 cm of snow soak the ground)
     snow_ = smooth01(depth_ / 0.03f);
+    // Drifts (D-W48): strong wind carries loose snow and shapes it anew, calm snowfall buries the shapes, thaw levels them.
+    if (depth_ > 0.01f) {
+        const float d = glm::radians(a.windDir), gale = smoothstepf(driftWind_.x, driftWind_.y, a.windSpeed * (1.0f + 0.4f * a.windGust));
+        const float moved = 1.0f - std::exp(-dt * gale * smoothstepf(1.0f, -1.5f, temp) / driftHours_);
+        drift_ += (vec2(std::sin(d), -std::cos(d)) - drift_) * moved;
+        drift_ *= std::exp(-(fresh * (1.0f - gale) + 0.5f * meltDepth) / driftBury_);
+    } else drift_ = vec2(0.0f);
+    // On the branches (D-W49) snow stays only while it is cold and calm; the sun loosens it even in frost.
+    treeSnow_ += (temp < 1.0f ? 1.0f : 0.2f) * fresh / treeFull_;
+    treeSnow_ -= dt * (smoothstepf(treeWind_.x, treeWind_.y, a.windSpeed * (1.0f + 0.4f * a.windGust)) / treeHours_ + 0.15f * std::max(temp, 0.0f) +
+                       0.5f * a.rain + 0.02f * (1.0f - a.cloudCover * a.cloudDensity));
+    treeSnow_ = std::clamp(treeSnow_, 0.0f, 1.0f);
     const float drying = dryRate_ * dt * (1.0f + std::max(temp, 0.0f) / 10.0f + a.windSpeed / 8.0f) *
                          (1.2f - a.humidity) * (1.0f - 0.5f * a.cloudCover);
     wet_ = std::clamp(wet_ + a.rain * wetRate_ * dt + melt * 2.0f - drying * (1.0f - 0.8f * snow_),
@@ -526,6 +544,8 @@ void WeatherSim::advance(double t, float groundAltitude) {
         snow_ = 0.0f;
         hailCover_ = 0.0f;
         depth_ = 0.0f;
+        drift_ = vec2(0.0f);
+        treeSnow_ = 0.0f;
         highSnow_ = 0.0f;
         drought_ = 0.0f;
         tAvg_ = air(std::max(t - spin, 0.0), frontShiftHours(observer_)).temperature;
@@ -548,6 +568,9 @@ void WeatherSim::advance(double t, float groundAltitude) {
     state_.snowCover = snow_;
     state_.hailCover = hailCover_;
     state_.snowDepth = depth_;
+    state_.treeSnow = treeSnow_;
+    state_.driftX = drift_.x;
+    state_.driftZ = drift_.y;
     state_.ice = frost_.at(frost_.ice, groundAltitude);
     state_.frost = frost_.at(frost_.frost, groundAltitude);
     state_.icicles = frost_.at(frost_.icicles, groundAltitude);

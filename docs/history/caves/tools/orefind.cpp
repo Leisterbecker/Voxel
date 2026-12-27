@@ -35,7 +35,7 @@ int main(int argc, char** argv) {
     std::map<std::string, std::pair<int, int>> n;
     int pieces = 0;
     for (const auto& o : found) (o.outcrop ? n[o.label].second : n[o.label].first)++, pieces += o.pieces;
-    printf("%s: ground %.0f m, %s: %zu deposits, %.1f pieces each, about %.0f cells, %.2f s (%.2f ms per cell)\n", argv[site], top * 0.1, gen.rocks() ? gen.rocks()->type(rock).name.c_str() : "-", found.size(), found.empty() ? 0.0 : double(pieces) / found.size(), cells, s, 1000 * s / cells);
+    printf("%s: ground %.0f m, belt from %.0f m down, %s: %zu deposits, %.1f pieces each, about %.0f cells, %.2f s (%.2f ms per cell)\n", argv[site], top * 0.1, gen.beltAt(x, z).x, gen.rocks() ? gen.rocks()->type(rock).name.c_str() : "-", found.size(), found.empty() ? 0.0 : double(pieces) / found.size(), cells, s, 1000 * s / cells);
     for (const auto& [k, v] : n) printf("  %s: %d in caves, %d in cliffs\n", k.c_str(), v.first, v.second);
     std::map<std::string, int> used;
     std::sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return glm::length(a.look) * 20 + a.pieces > glm::length(b.look) * 20 + b.pieces; });

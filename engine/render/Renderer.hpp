@@ -127,6 +127,8 @@ struct FrameUniforms {
     vec4 seaIce{-1.0f, 0.0f, 0.0f, 0.1f};     // ice on the sea (D-W45, seaice.glsl): x: thickness (m) at the render origin (< 0: none yet), yz: change per m, w: carries from (m)
     vec4 seaIceOpen{0.0f, 0.0f, 0.0f, 1500.0f}; // x: open water between the floes 0..1 there, yz: change per m, w: size of the largest floes (voxels)
     vec4 seaIceLook{0.0f};                    // x: sea level (m), y: 1 = any ice in sight, z: melt ponds 0..1
+    vec4 treeSnow{0.0f};   // snow on branches (D-W49, treesnow.glsl): x: load 0..1, y: load above the snow line, z: share of the places that let go of some in calm air, w: more in gusts
+    vec4 snowDrifts{0.0f}; // snowdrifts (D-W48, snowdrifts.glsl): xy: wind that carried the snow (x, z), length 0..1, z: 1 = the map is in use
 };
 
 // One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.
@@ -199,6 +201,7 @@ public:
     float windSwayTime = -1.0f; // >= 0: fixed animation time (scripts, recordings), else the frame time
     // Snow as a height field over the voxel tops (D-R6, shaders/snow.glsl): 0 = off (snow only shaded).
     float snowRelief = 1.0f, snowReliefFade = 64.0f;
+    vec4 snowDrift{0.0f};       // snowdrifts (D-W48): xy: wind that carried the snow, z: 1 = on
     float snowShadowRange = 4.0f; // m the sun shadow rays test against the snow relief (D-R7), 0 = off
     // Water in motion (D-R10, shaders/waterfx.glsl): curtain streaks, foam, mist at the foot of waterfalls.
     float fallSpeed = 4.0f, foamRate = 3.0f, mistDensity = 0.35f;
@@ -346,6 +349,7 @@ private:
     Image snowGround_, snowSurface_, snowMax_; // snow height field (D-R6, shaders/snow.glsl)
     float lastSwayTime_ = 0.0f;
     dvec2 grassDrift_{0.0};                    // drift of the grass waves in the last frame (m, D-R17)
+    Image snowDriftMap_;                       // share and extra depth of the snow after the wind (D-W48)
     Image canopyMap_;                          // deciduous crowns seen from above, for the leaf litter (D-R15)
     AtmosphereUniforms atmosphere_{};
     bool historyValid_ = false;
@@ -385,6 +389,7 @@ private:
     VkPipeline cloudsAdvectPipeline_ = VK_NULL_HANDLE; // moves last frame's cloud map with the drift (D-W12)
     VkPipeline snowSurfacePipeline_ = VK_NULL_HANDLE, snowMaxPipeline_ = VK_NULL_HANDLE;
     VkPipeline canopyMapPipeline_ = VK_NULL_HANDLE;
+    VkPipeline snowDriftPipeline_ = VK_NULL_HANDLE; // D-W48
     Buffer exposureBuffer_; // persistent eye adaptation state (host visible for the debug UI)
 
     std::array<Frame, FRAMES> frames_;

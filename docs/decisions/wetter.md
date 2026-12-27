@@ -900,3 +900,40 @@ groben blauen Klötzen (beim Vergröbern gewinnt das Eis gegen den dünnen Schne
 - **Farbe**: Brocken und Eisberge bestehen aus Gletschereis (`glacier_ice`, blau nur `glacier_blue` in Tiefen und Rissen) und passen so zu Gletschern und Meereis.
 - Flaches Eis kommt nur noch aus `SeaIce`; es folgt der Jahreszeit und lässt sich begehen.
 - **Geprüft** (lavapipe): Modellkatalog, Eismeer 235 km nördlich im Sommer, im Aufbruch und von oben. Im Startgebiet ändert sich nichts (`temperatureMax` −1 °C).
+
+## D-W48 – Schneeverwehungen
+Auftrag des Nutzers („Winter ausbauen“), erster Teil. Der Schnee lag überall gleich hoch, egal wie der Wind wehte.
+- **Gedächtnis statt Karte**: Die Simulation merkt sich nur einen Vektor, den Wind, der den lockeren Schnee zuletzt geformt hat (`driftX`/`driftZ`, Länge 0–1).
+  Starker Wind dreht ihn in etwa fünf Stunden um, ruhiger Neuschnee deckt die Formen zu, Tauwetter ebnet sie ein. Deshalb stimmt das Bild auch nach einem
+  Zeitsprung, und es muss nichts gespeichert werden.
+- **Form aus den Höhen ringsum** (`shaders/snow_drift.comp`): Je 0,3-m-Texel der Niederschlagskarte werden die Höhen bis 9 m vor und hinter dem Wind lückenlos gelesen (sonst werden dünne Mauern übersehen). Hinter
+  einem Hindernis: Lücke am Fuß, Wehe bis zur halben Höhe des Hindernisses, langer Auslauf; davor ein Graben und ein niedriger Wall. Kanten und Kuppen (bis
+  30 m Umkreis) werden blank, Mulden voller. Ein gleichmäßiger Hang zählt nicht als Hindernis. Baumkronen zählen nicht, darunter ist der Boden unbekannt.
+- **Grenzen der Menge**: höchstens das Sechsfache der Schneehöhe und 1,2 m; keine Wehe ist steiler, als Schnee liegen bleibt (die Karte gleicht das über einige
+  Bilder aus).
+- **Offene Flächen**: Rippeln längs und flache Wellen quer zum Wind, als entlang der Richtung gemitteltes Rauschen (springt nicht, wenn der Wind dreht).
+- **Bild**: Flache Schrägen im Schnee-Höhenfeld gelten als eine Fläche, ihre Neigung schattiert sie (`snowSlope`); vorher rauschten die Stufen.
+- **Physik**: `snowDriftAt` (CPU) rechnet dieselbe Formel für den Spieler; tiefe Wehen bremsen ihn. Tiere sehen die mittlere Schneehöhe.
+- **Schneesäulen**: Neben einem Absturz (Mauerkrone, Schornstein, Ast) kann keine Wehe stehen; Äste kahler Bäume zählen wie ihre Krone (`crownOver`).
+- **Geprüft** (lavapipe): Dorf bei Sonne und an einem simulierten Wintertag mit und ohne Verwehungen, Grenzwall, Steinkreis; ein Winter am Start gerechnet (verweht und
+  zugeschneit wechseln sich ab). `dorf`, `abend`, Meer ohne Schnee gegen `main` gleich, Validierung ohne Meldungen. Kosten nur bei Schnee: 673 → 694 ms je Bild
+  (640 × 360, auf der CPU). Auf echter GPU offen.
+
+## D-W49 – Schnee auf Ästen
+Auftrag des Nutzers („Winter ausbauen“), zweiter Teil. Bisher lag Schnee am Boden und auf Dächern, Bäume blieben von unten gesehen dunkel und kahl.
+- **Eigene Größe `treeSnow`** (0–1) in der Wettersimulation: 6 cm Neuschnee beladen die Bäume, Wind ab 6 m/s schüttelt sie in Stunden leer, Tauwetter und Regen
+  schneller, die Sonne langsam auch im Frost (`simulation.ground.tree…`). Über der Schneegrenze tragen die Bäume immer etwas.
+- **Bild** (`shaders/treesnow.glsl`): Der Schnee ist dünner als ein Voxel, also wird er auf die Flächen des Astvoxels gezeichnet: oben weiß, an den Seiten ein weißer Rand
+  mit unregelmäßiger Unterkante, unten dunkel. Nur wo über dem Voxel Luft ist; Äste darüber fangen einen Teil ab. Der Rand wächst mit der Voxelgröße, deshalb sehen ferne
+  Bäume gleich aus. Beim Leerwerden verliert Ast um Ast seinen Schnee (`treeSnowAt`). Treibschnee klebt an der Windseite der Stämme (Wind aus D-W48).
+- **Material `"bark": true`** (`MAT_BARK`) kennzeichnet Rinden; zusammen mit `MAT_FOLIAGE` weiß der Shader, was Baum ist. Im Schnee-Höhenfeld bekommen Äste nur ein Polster von
+  12 cm statt der vollen Schneehöhe.
+- **Herabrutschender Schnee** (`shaders/snowslide.glsl`, nach dem TAA): Ab und zu gibt ein Ast nach, Klumpen fallen voraus, eine Pulverwolke sinkt hinterher und zieht mit
+  dem Wind. Selten bei Ruhe, öfter bei Tauwetter und in Böen. Reine Funktion der Zeit auf einem Raster von 6 m, kein Zustand.
+- **Fernsicht**: Wälder werden mit ihrer Last heller oder dunkler (`farfield.comp`).
+- `snow.trees` und `snow.slides` (0 = aus). Test: `weather.treeSnow 1`, dazu `weather.snowDepth 0.3`, `weather.snowCover 1`, `weather.temperature -6`.
+- **Schneetreiben (D-W34)** lief auch über senkrechte Steinflächen und Äste und übermalte sie weiß; jetzt nur noch über Flächen, die unter freiem Himmel liegen und nicht
+  nach beiden Seiten abfallen.
+- **Geprüft** (lavapipe): Dorf am simulierten Wintertag, Steinkreis von Nahem mit voller und halber Last, Tauwetter mit rutschendem Schnee, starker Wind; Winter am Start
+  gerechnet (verschneite und leergewehte Tage wechseln). Szenen ohne Schnee gegen den Stand davor, Validierung ohne Meldungen. Kosten bei einem Bild voller verschneiter
+  Bäume: 1137 → 1201 ms (960 × 540, auf der CPU). Auf echter GPU offen.

@@ -238,12 +238,13 @@
     "drop": [13, 19],
     "drift": [28, 80],
     "ores": [
-      { "name": "iron", "label": "Eisenerz", "weight": 1.2, "ore": "rust_rock", "rich": "iron_rust_dark", "gangue": "ochre_rock", "specks": 0.3 },
+      { "name": "iron", "label": "Eisenerz", "weight": 1.2, "ore": "ore_iron", "rich": "ore_iron_dark", "gangue": "ochre_rock", "specks": 0.3 },
       { "name": "copper", "label": "Kupfererz", "weight": 1.1, "ore": "ore_copper_crust", "rich": "ore_copper", "gangue": "ochre_rock", "specks": 0.3, "rocks": ["slate", "gneiss", "dolomite", "basalt", "bunter"] },
       { "name": "silver", "label": "Silbererz", "weight": 0.8, "ore": "slate_light", "rich": "pyrite", "gangue": "quartz", "specks": 0.25, "rocks": ["granite", "gneiss", "slate", "limestone"] },
       { "name": "gold", "label": "Goldquarz", "weight": 0.4, "ore": "quartz", "rich": "gold_coin", "gangue": "ochre_rock", "specks": 0.12, "rocks": ["granite", "gneiss", "slate"] },
       { "name": "tin", "label": "Zinnerz", "weight": 0.9, "ore": "ore_tin", "rich": "ore_tin_light", "gangue": "quartz", "specks": 0.3, "rocks": ["granite"] },
-      { "name": "coal", "label": "Kohle", "weight": 0.7, "ore": "ore_coal", "rich": "ore_coal_bright", "gangue": "shale", "specks": 0.2, "rocks": ["bunter", "limestone", "slate"] }
+      { "name": "coal", "label": "Kohle", "weight": 0.7, "ore": "ore_coal", "rich": "ore_coal_bright", "gangue": "shale", "specks": 0.2, "rocks": ["bunter", "limestone", "slate"] },
+      { "name": "lead", "label": "Bleierz", "weight": 0.7, "ore": "ore_lead", "rich": "ore_lead_light", "gangue": "ore_lead_crust", "specks": 0.3, "rocks": ["limestone", "dolomite"] }
     ]
   },
   "catacombs": {
@@ -257,7 +258,7 @@
       "plaster": "plaster_cream", "paint": "iron_rust", "wax": "plaster_white", "glow": "lantern_glow", "iron": "iron_dark", "bronze": "bronze_green", "statue": "plaster_white" }
   },
   "ores": {
-    "//": "Erzvorkommen (D-H25): Gaenge und Floeze als duenne, gebogene Lagen im Fels; wo sie eine Hoehlenwand oder Felswand treffen, wachsen Stuecke heraus. cell = Raster unter Tage [waagerecht, senkrecht] m, je Zelle hoechstens ein Vorkommen (chance), outcropCell = Raster an der Oberflaeche m (nur an Waenden steiler als outcropSlope, outcropChance). kinds: weight = Anteil unter Tage und outcrop = Anteil an Felswaenden (Summe unter 1 laesst Plaetze leer), depth = Tiefe m [von, bis], rocks = volle Haeufigkeit in diesen Gesteinen (worldgen.json geology), elsewhere = Faktor in allen anderen. radius, thick (halbe Dicke), gap (Abstand der Lagen), size (Stuecke), spacing (Abstand der Stuecke) in m, sheets = Zahl der Lagen, dip = Neigung 0 waagerecht .. 1 senkrecht. form: ledge = Kanten eines Floezes, branch = veraestelte Baeumchen, stub = kurze Kristalle. ore, second = Farben der Stuecke, crust = Kruste oder Sockel, gangue = taubes Gestein der Lage (share = Anteil Erz), stain = verfaerbter Fels daneben (stainShare).",
+    "//": "Erzvorkommen (D-H25): Gaenge und Floeze als duenne, gebogene Lagen im Fels; wo sie eine Hoehlenwand oder Felswand treffen, wachsen Stuecke heraus. cell = Raster unter Tage [waagerecht, senkrecht] m, je Zelle hoechstens ein Vorkommen (chance), outcropCell = Raster an der Oberflaeche m (nur an Waenden steiler als outcropSlope, outcropChance). kinds: weight = Anteil unter Tage und outcrop = Anteil an Felswaenden (Summe unter 1 laesst Plaetze leer), depth = Tiefe m [von, bis], rocks = volle Haeufigkeit in diesen Gesteinen (worldgen.json geology), elsewhere = Faktor in allen anderen. radius, thick (halbe Dicke), gap (Abstand der Lagen), size (Stuecke), spacing (Abstand der Stuecke) in m, sheets = Zahl der Lagen, dip = Neigung 0 waagerecht .. 1 senkrecht. form: ledge = Kanten eines Floezes, branch = veraestelte Baeumchen, stub = kurze Kristalle, knob = runde Knollen, cube = Wuerfeltreppen, needle = Nadelbueschel. heat = Meter ueber dem Lavaguertel [voll, keines]: dort und im Guertel selbst in jedem Gestein. ore, second = Farben der Stuecke, crust = Kruste oder Sockel, gangue = taubes Gestein der Lage (share = Anteil Erz), stain = verfaerbter Fels daneben (stainShare).",
     "cell": [40, 26], "chance": 0.45,
     "outcropCell": 170, "outcropChance": 0.6, "outcropSlope": 0.85,
     "kinds": [
@@ -269,7 +270,16 @@
         "radius": [4, 7.5], "thick": [0.18, 0.35], "size": [0.7, 1.9], "spacing": 0.95, "dip": [0.5, 1] },
       { "name": "tin", "label": "Zinn", "form": "stub", "ore": "ore_tin", "second": "ore_tin_light", "crust": "quartz", "gangue": "quartz", "stain": "stone_light",
         "share": 0.36, "stainShare": 0.15, "weight": 0.45, "outcrop": 0.4, "depth": [0, 220], "rocks": ["granite"], "elsewhere": 0.05,
-        "radius": [4, 7], "thick": [0.2, 0.35], "size": [0.4, 1.05], "spacing": 0.7, "sheets": [1, 2], "gap": 1.8, "dip": [0.55, 1] }
+        "radius": [4, 7], "thick": [0.2, 0.35], "size": [0.4, 1.05], "spacing": 0.7, "sheets": [1, 2], "gap": 1.8, "dip": [0.55, 1] },
+      { "name": "iron", "label": "Eisen", "form": "knob", "ore": "ore_iron", "second": "ore_iron_dark", "crust": "ore_iron_crust", "gangue": "ore_iron_crust", "stain": "rust_rock",
+        "share": 0.5, "stainShare": 0.6, "weight": 0.4, "outcrop": 0.4, "depth": [0, 260], "rocks": ["bunter", "marl", "basalt", "gneiss", "chalk"], "elsewhere": 0.5,
+        "radius": [4.5, 8.5], "thick": [0.25, 0.5], "size": [0.5, 1.3], "spacing": 0.9, "dip": [0.15, 0.8] },
+      { "name": "lead", "label": "Blei", "form": "cube", "ore": "ore_lead", "second": "ore_lead_light", "crust": "ore_lead_crust", "gangue": "ore_lead_crust", "stain": "limestone_grey",
+        "share": 0.34, "stainShare": 0.2, "weight": 0.35, "outcrop": 0.3, "depth": [10, 240], "rocks": ["limestone", "dolomite", "marl"], "elsewhere": 0.08,
+        "radius": [4, 7], "thick": [0.18, 0.35], "size": [0.6, 1.5], "spacing": 1.15, "dip": [0.4, 1] },
+      { "name": "sulfur", "label": "Schwefel", "form": "needle", "ore": "ore_sulfur", "second": "ore_sulfur_light", "crust": "sulfur", "gangue": "sulfur", "stain": "ash_rock",
+        "share": 0.5, "stainShare": 0.35, "weight": 0.45, "outcrop": 0.25, "depth": [0, 220], "heat": [25, 90], "rocks": ["basalt"], "elsewhere": 0,
+        "radius": [4, 7.5], "thick": [0.1, 0.18], "size": [1.1, 2.3], "spacing": 1.35, "dip": [0.2, 1] }
     ]
   },
   "seaCaves": {

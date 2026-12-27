@@ -24,6 +24,7 @@ enum MaterialFlags : u32 {
     MAT_FLOWS = 1u << 9,   // flowing water: freezes later and thinner (D-W25)
     MAT_ICICLE = 1u << 10, // place where an icicle hangs in frost, otherwise air (D-W26)
     MAT_FOLIAGE = 1u << 12, // leaves and needles of crowns: water drips through them (D-W39)
+    MAT_BARK = 1u << 13, // trunks and branches: snow stays on them (D-W49)
     MAT_MOLTEN = 1u << 11, // lava: drifting crust over a glowing melt, with MAT_FALL a lava fall (rendering, D-H10)
 };
 

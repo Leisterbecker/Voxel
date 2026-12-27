@@ -161,6 +161,12 @@ private:
     double time_ = -1e9;
     float groundAltitude_ = 0.0f;
     float depth_ = 0.0f;    // snow depth on the valley floor (m)
+    float treeSnow_ = 0.0f;  // on the branches (D-W49), 0..1
+    vec2 treeWind_{6.0f, 14.0f}; // m/s with gusts: branches begin to shake it off, do so within `treeHours_`
+    float treeFull_ = 0.06f, treeHours_ = 5.0f; // fresh snow (m) that loads them fully
+    vec2 drift_{0.0f};      // wind that shaped it (D-W48), length 0..1
+    vec2 driftWind_{4.5f, 11.0f}; // m/s with gusts: loose snow begins to move, all of it
+    float driftHours_ = 5.0f, driftBury_ = 0.12f; // time to shape it, calm fresh snow (m) that buries the shapes
     float highSnow_ = 0.0f; // snow above the freezing level: any precipitation there is snow
     float drought_ = 0.0f; // 0..1: dry, warm days lately
     // Ice (D-W25): grows with the square root of the frost sum once the water has cooled down, melts linearly. A game

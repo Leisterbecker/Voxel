@@ -92,6 +92,8 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     vec4 seaIce;         // ice on the sea (D-W45, seaice.glsl): x: thickness (m) at the render origin (< 0: none yet), yz: change per m, w: carries from (m)
     vec4 seaIceOpen;     // x: open water between the floes 0..1 there, yz: change per m, w: size of the largest floes (voxels)
     vec4 seaIceLook;     // x: sea level (m), y: 1 = any ice in sight, z: melt ponds 0..1
+    vec4 treeSnow;       // snow on branches (D-W49, treesnow.glsl): x: load 0..1, y: load above the snow line, z: share of the places that let go of some in calm air, w: more in gusts
+    vec4 snowDrifts;     // snowdrifts (D-W48, snowdrifts.glsl): xy: wind that carried the snow (x, z), length 0..1, z: 1 = the map is in use
 } U;
 
 layout(std430, set = 0, binding = 2) readonly buffer GridBuffer { uint gridSlots[]; };
@@ -156,6 +158,7 @@ const uint MAT_FREEZES = 256u; // still water: a sheet of ice in frost (D-W25)
 const uint MAT_FLOWS = 512u; // flowing water: freezes later and thinner (D-W25)
 const uint MAT_ICICLE = 1024u; // place where an icicle hangs in frost, otherwise air (icicles.glsl, D-W26)
 const uint MAT_FOLIAGE = 4096u; // leaves and needles of crowns: water drips through them (D-W39)
+const uint MAT_BARK = 8192u;    // trunks and branches: snow stays on them (D-W49)
 const uint MAT_MOLTEN = 2048u; // lava: drifting crust over a glowing melt, with MAT_FALL a lava fall (lava.glsl, D-H10)
 
 const float GPOS_INSTANCE = -3.0;

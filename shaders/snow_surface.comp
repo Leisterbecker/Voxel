@@ -14,12 +14,14 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 #include "trace.glsl"
 #include "snow.glsl"
 #include "seaice.glsl"
+#include "snowdrifts.glsl"
 
 shared float topOf[64];
 
 // Top of the first solid non-plant voxel below the sky in a column (absolute level-0 units), SNOW_NONE for water or
-// nothing. From the top of level 1's content (tall trees, cliffs above level 0's box) straight down.
-float traceGround(ivec2 cell) {
+// nothing. `tree`: it belongs to a crown. From the top of level 1's content (tall trees, cliffs above level 0's box) straight down.
+float traceGround(ivec2 cell, out bool tree) {
+    tree = false;
     vec2 xz = vec2(cell - U.origin.xz) + 0.5; // relative level-0 units
     int L1 = min(1, U.grid.w - 1);
     float s1 = float(1 << L1);
@@ -39,6 +41,7 @@ float traceGround(ivec2 cell) {
     if (!h.hit || h.mat == 0u) return SNOW_NONE;
     float top = ceil(start - h.t + float(U.origin.y) - 0.01); // whole voxels, also where the ray began inside one
     uint flags = materialFlags(h.mat);
+    tree = (flags & (MAT_FOLIAGE | MAT_BARK)) != 0u;
     // Water holds no snow unless its ice carries (D-W25); on the sea it lies on the floes (D-W45).
     if ((flags & MAT_LIQUID) != 0u && (flags & MAT_FLOWS) != 0u && isSea(top * U.camPos.w)) {
         if (!seaIceNear()) return SNOW_NONE;
@@ -70,9 +73,10 @@ void main() {
     float code = snowCellCode(cell);
     uint frame = uint(U.origin.w);
     vec2 g = imageLoad(snowGround, addr).xy;
-    bool known = g.y == code;
+    bool known = abs(g.y) == code, tree = g.y < 0.0; // negative: a branch
     if (known ? (uint(local.y) & 63u) == (frame & 63u) : (uint(local.y) & 3u) == (frame & 3u)) {
-        g = vec2(traceGround(cell), code);
+        g.x = traceGround(cell, tree);
+        g.y = tree ? -code : code;
         imageStore(snowGround, addr, vec4(g, 0.0, 0.0));
         known = true;
     }
@@ -83,8 +87,10 @@ void main() {
         groundRel = g.x - float(U.origin.y);
         vec3 w = vec3((float(cell.x) + 0.5) * vs, g.x * vs, (float(cell.y) + 0.5) * vs); // world meters
         float cover = max(A.weather.w, smoothstep(A.climate.x, A.climate.x + A.climate.y, w.y) * A.climate.z);
-        float depth = A.snow.x * precipExposure(w + vec3(0.0, 0.02, 0.0));
-        if (depth > 0.004) depth = max(depth - snowTrackSmooth(w.xz), 0.0) * snowPattern(w.xz, cover);
+        float lies = driftedDepth(w.xz, A.snow.x);
+        float depth = lies * precipExposure(w + vec3(0.0, 0.02, 0.0));
+        if (depth > 0.004) depth = max(depth - snowTrackSmooth(w.xz) * lies / A.snow.x, 0.0) * snowPattern(w.xz, cover); // tracks go as deep as the snow
+        if (tree) depth = 0.12 * treeSnowAt(w - vec3(0.0, 0.5 * vs, 0.0)); // a cushion on the branch (D-W49)
         vec2 edge = min(vec2(local), vec2(SNOW_MAP_SIZE - 1 - local));
         depth *= smoothstep(0.0, max(U.snowRelief.z, 1.0), min(edge.x, edge.y));
         if (depth > 0.004) top = groundRel + depth / vs;
